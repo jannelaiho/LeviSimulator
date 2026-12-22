@@ -64,7 +64,7 @@ const SKIS: StolenSkis[] = [
   { itemId: 0, label: "Atomik Redsterr GS race skis", kind: "race" },
 ];
 const KID_SKIS: StolenSkis = { itemId: 0, label: "Little Lumi kid's skis, 90 cm", kind: "kids" };
-const BYSTANDER = ["Varas!", "He's taking their skis!", "Poliisi! POLIISI!", "Not cool, tourist!", "Ski thief!"];
+const BYSTANDER = ["Varas!", "Those aren't your skis!", "Poliisi! POLIISI!", "Not cool, tourist!", "Ski thief!"];
 const SNATCHED = ["MY SKIS! VARAS!", "HEI! Ne on mun sukset!", "Come back with those!!", "Perkele! My skis!"];
 const HOLD_ON = ["Hands OFF!", "Nice try, varas!", "These are MINE!", "Hei! Hei! HEI!"];
 const HAND_OVER = ["O-okay! Take them!", "Just… take them. They pinch anyway.", "Fine! They were rentals!", "Please don't hit me with that."];
@@ -246,7 +246,7 @@ function takeDown(r: Rob, s: SimState, b: Body, c: Command[]): void {
   const m = takeFrom(r, s, b);
   const h = (kid ? 26 : 10) + witnesses(r, b);
   heat(c, h, kid ? "taking a child's skis" : `taking a ${label}'s ${gear(b)}`);
-  say(r, b, kid ? "MUMMY! He took my skis!" : pick(DOWN_SAD));
+  say(r, b, kid ? "MUMMY! My skis!" : pick(DOWN_SAD));
   const fallen = !b.fight;
   toast(
     s,

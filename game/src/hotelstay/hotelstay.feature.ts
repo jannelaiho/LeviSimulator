@@ -124,7 +124,7 @@ export default defineFeature("hotelstay", {
       }),
     );
 
-    ctx.onPromptOverride((s) => (promptText && performance.now() < promptUntil && active(stayOf(s)) ? promptText : null));
+    ctx.onPromptNote((s) => (promptText && performance.now() < promptUntil && active(stayOf(s)) ? promptText : null));
 
     let lastState: SimState | null = null;
     let since = CHECK_S;

@@ -74,6 +74,7 @@ function open(state) {
     onTick: (at, fn) => (ticks[at] ??= []).push(fn),
     onFrame: (at, fn) => (frames[at] ??= []).push(fn),
     onPromptOverride: noop,
+    onPromptNote: noop,
     onDispose: (f) => offs.push(f),
     debug: (_n, h) => {
       debug = h;

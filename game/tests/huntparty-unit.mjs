@@ -787,4 +787,121 @@ const joined = (opts, friendOpts) => {
   check(friend.hunt.party.leader === 12 && !stranger.hunt.party.in, "a stranger who gets the leader's old id is not taken for the leader");
 }
 
+const three = () => {
+  const { room, lead, friend } = together();
+  const third = room.join(3, { x: X - 6 });
+  room.run(4);
+  talk(friend);
+  talk(third);
+  room.run(1);
+  return { room, lead, friend, third };
+};
+
+{
+  const { room, lead, friend, third } = three();
+  friend.hunt.party.mates.delete(3);
+  bull(third);
+  room.run(1);
+  shoot(friend, "moose", 12);
+  room.run(1);
+  check(room.relayed.filter((r) => r[1] === "done").length === 2, "the shooter tells of a kill whose owner they do not know to be in the party");
+  check(
+    [lead, friend, third].every((p) => p.state.hunt.meat === 25),
+    "a moose that two players tell of is shared once",
+  );
+  room.run(1);
+  bull(lead);
+  room.run(1);
+  shoot(friend, "moose", 12);
+  room.run(1);
+  check(
+    [lead, friend, third].every((p) => p.state.hunt.meat === 50),
+    "the next moose is shared again",
+  );
+}
+
+for (const leads of [false, true]) {
+  const { room, lead, friend, third } = three();
+  const p = leads ? lead : friend;
+  bull(p);
+  room.run(1);
+  p.online = false;
+  const { id } = p;
+  p.id = 0;
+  p.npcs.moose.list[0].react.strike(12, 1, 0, true);
+  room.run(2);
+  p.id = 9;
+  p.online = true;
+  for (const o of room.players) if (o !== p) o.remotes.delete(id), room.meet(o, p);
+  room.run(4);
+  check(
+    [lead, friend, third].every((q) => q.state.hunt.meat === 25),
+    `a moose the ${leads ? "leader" : "guest"} shot while offline is shared after they return under a new id`,
+  );
+}
+
+const returns = (room, p, id) => {
+  const old = p.id;
+  p.id = id;
+  p.online = true;
+  for (const o of room.players) if (o !== p) o.remotes.delete(old), room.meet(o, p);
+};
+const goes = (p) => {
+  p.online = false;
+};
+
+{
+  const { room, lead, friend, third } = three();
+  goes(lead);
+  room.run(1);
+  returns(room, lead, 9);
+  bull(lead);
+  room.run(0.5);
+  lead.npcs.moose.list[0].react.strike(12, 1, 0, true);
+  room.run(0.5);
+  goes(lead);
+  room.run(1);
+  returns(room, lead, 10);
+  room.run(4);
+  check(
+    [lead, friend, third].every((q) => q.state.hunt.meat === 25),
+    "a leader's kill just before a second lost connection is still shared",
+  );
+}
+
+{
+  const { room, lead, friend, third } = three();
+  bull(lead);
+  room.run(1);
+  room.busy = 1e6;
+  lead.npcs.moose.list[0].react.strike(12, 1, 0, true);
+  room.run(0.5);
+  goes(lead);
+  room.busy = 0;
+  room.run(1);
+  returns(room, lead, 9);
+  room.run(4);
+  check(
+    [lead, friend, third].every((q) => q.state.hunt.meat === 25),
+    "a kill the server had no room for goes out under the new id",
+  );
+}
+
+{
+  const { room, lead, friend, third } = three();
+  bull(friend);
+  bull(lead);
+  room.run(1);
+  goes(friend);
+  friend.npcs.moose.list[0].react.strike(12, 1, 0, true);
+  room.run(29);
+  returns(room, friend, 9);
+  room.run(0.5);
+  shoot(friend, "moose", 12);
+  room.run(0.5);
+  check(lead.npcs.moose.list[0].wound === 12 || lead.npcs.moose.list[0].state === "killed", "a shot does not wait behind the news of a kill");
+  room.run(3);
+  check(third.state.hunt.meat >= 25, "news of a kill does not grow too old while it waits for the new id to be known");
+}
+
 process.exit(failures ? 1 : 0);

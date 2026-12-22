@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { eagerModules } from "./eagerModules.ts";
 import { flagsOverride } from "./flagsOverride.ts";
+import { pagePolicy } from "./pagePolicy.ts";
 import { placeId, placeJson as place, root } from "./placeConfig.ts";
 import { placePack } from "./placePack.ts";
 
@@ -14,6 +15,7 @@ export default defineConfig({
     placePack(root, placeId),
     flagsOverride(),
     eager.plugin,
+    pagePolicy(),
     { name: "place-title", transformIndexHtml: (html: string) => html.replace(/<title>[^<]*<\/title>/, `<title>${place.title}</title>`) },
   ],
   // `npm run dev` alone has no server behind /api; start-local-env.sh starts the Worker and sets this port.

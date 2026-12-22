@@ -19,7 +19,9 @@ const out = await build({
     contents: [
       `export { newState } from "./src/sim/state.ts";`,
       `export { applyCommand } from "./src/sim/commands.ts";`,
-      `export { tickParty } from "./src/sim/party.ts";`,
+      `export { armBetsLeft, tickParty } from "./src/sim/party.ts";`,
+      `export { CrimeGlue } from "./src/player/crime.ts";`,
+      `export { audio } from "./src/audio/index.ts";`,
       `export { BarGamesCore } from "./src/interiors/barGamesCore.ts";`,
       `export { PerspectiveCamera, Scene } from "three";`,
     ].join("\n"),
@@ -34,6 +36,8 @@ const out = await build({
   define: { "import.meta.env": '{"DEV":false}' },
 });
 const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+m.audio.start = m.audio.play = () => {};
 
 let failures = 0;
 const check = (c, name) => {
@@ -111,6 +115,83 @@ for (const [action, price] of [
   act(exact, action);
   check(exact.stats.money === 0, `${action}: the last €${price} is enough`);
 }
+{
+  const s = inBar(100);
+  const bout = (bet, friend) => m.applyCommand(s, { type: "bargame", game: "arm", outcome: "win", bet, n: 9, vs: "Raimo", friend }, world);
+  bout(0);
+  bout(20, true);
+  check(m.armBetsLeft(s) === 3, "arm wrestling for honour or against a friend uses up no bets");
+  for (let i = 0; i < 3; i++) bout(20);
+  check(m.armBetsLeft(s) === 0 && s.stats.money === 180, "the locals bet until they have lost three times in a day");
+
+  const menus = [];
+  const prop = { t: "armTable", x: 0, z: 0 };
+  const layout = {
+    props: [prop],
+    seats: [
+      { x: 0.6, z: 0 },
+      { x: -0.6, z: 0 },
+    ],
+    spots: [{ role: "arm wrestler", seat: 1 }],
+  };
+  const life = { playerBatch: { group: {} }, playerSeats: new Set(), lookForRole: () => null };
+  const duel = { offer: null, bout: null };
+  const core = new m.BarGamesCore({ push() {}, scene: new m.Scene(), layout: () => layout, life, duel }, { append() {} });
+  core.ui.pick = (_title, line, opts) => menus.push({ line, stakes: opts.map((o) => o.v).join() });
+  core.arm.open(s);
+  s.time += 1440;
+  core.arm.open(s);
+  check(menus[0].stakes === "0" && /enough money/.test(menus[0].line), "after that the arm wrestler plays for honour only, and says why");
+  s.time -= 1440;
+  bout(20);
+  bout(20);
+  bout(20);
+  check(m.armBetsLeft(s) === 0, "his bets are used up again");
+  duel.link = { company: () => true, nick: () => "" };
+  core.ui.pick = (_title, line, opts, done) => {
+    menus.push({ line, stakes: opts.map((o) => o.v).join() });
+    if (menus.length === 3) done(opts.at(-1).v);
+  };
+  core.arm.open(s);
+  check(menus[3]?.stakes === "0,5,10,20", `a friend can still be challenged for money (${menus[3]?.stakes})`);
+  s.time += 1440;
+  check(menus[1].stakes === "0,5,10,20" && m.armBetsLeft(s) === 3, "the next day he bets again");
+}
+
+{
+  const coins = [];
+  let turn = 0;
+  const someone = (x) => ({ role: "tourist", kind: "adult", x, y: 0, z: 0, h: 1.8 });
+  const glue = Object.assign(Object.create(m.CrimeGlue.prototype), {
+    buskT: 0,
+    buskGave: new Map(),
+    buskCrowdT: 0,
+    rng: { next: () => 0, pick: (list) => list[turn++ % list.length], chance: () => false },
+    o: { npcs: { bodies: [someone(1), someone(2)], say() {} } },
+    target: () => ({ k: "busk" }),
+    cmd: (c) => {
+      if (c.a === "coin") coins.push(c);
+      else s.crime.busk = c.on ? { t: 0, coins: 0, x: 0, z: 0 } : null;
+    },
+  });
+  const s = m.newState();
+  s.crime = { busk: null };
+  s.player.x = s.player.z = s.player.speed = 0;
+  const sing = (secs) => {
+    for (let i = 0; i < secs; i++) glue.tickBusk(s, 1);
+    return coins.length;
+  };
+  glue.interact(s);
+  check(sing(40) === 4, `two listeners give two coins each (${coins.length})`);
+  glue.o.npcs.bodies.push(someone(3));
+  check(sing(20) === 6, `someone new who stops to listen gives as well (${coins.length})`);
+  glue.interact(s);
+  sing(3);
+  glue.interact(s);
+  check(!!s.crime.busk && sing(20) === 6, `stopping and starting again at once pays nothing more (${coins.length})`);
+  check(sing(40) === 12, `after a minute and a half the same people pay again (${coins.length})`);
+}
+
 {
   const seen = new Set();
   const s = inBar(1000);

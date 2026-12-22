@@ -17,7 +17,9 @@ await build({
       `export { legendOf } from "./src/legend/state.ts";`,
       `export { localsHtml } from "./src/legend/locals.ts";`,
       `export * from "./src/cutscene/listen.ts";`,
-      `export { PROMOTION } from "./src/cutscene/scenes.ts";`,
+      `export { CutscenePlayer } from "./src/cutscene/player.ts";`,
+      `export { PerspectiveCamera } from "three";`,
+      `export { PROMOTION, promotionFor } from "./src/cutscene/scenes.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -48,7 +50,7 @@ for (const sc of C.SCENES) {
   ok(C.ARC_BY_GIVER.has(sc.giver), `${sc.id} belongs to a giver with an arc`);
   ok(sc.id === `${sc.giver}_${sc.kind}`, `${sc.id} is named after its giver and kind`);
   const len = C.duration(sc);
-  ok(sc.kind === "meet" ? len >= 5 && len <= 9 : len >= 12 && len <= 30, `${sc.id} lasts ${len.toFixed(1)} s`);
+  ok(sc.kind === "meet" ? len >= 5 && len <= 14 : len >= 12 && len <= 30, `${sc.id} lasts ${len.toFixed(1)} s`);
   ok(
     sc.shots.every((sh) => !sh.say || sh.say.text.length <= 90),
     `${sc.id} keeps every line short enough to read`,
@@ -60,10 +62,15 @@ for (const g of ["bartender", "instructor", "teemu", "reception", "tourist", "sc
 
 ok(C.PROMOTION.kind === "promotion" && C.SCENE_BY_ID.get("legend_promotion") === C.PROMOTION, "the promotion is a scene of its own");
 ok(!C.SCENES.includes(C.PROMOTION), "the promotion is not one of a giver's scenes");
-ok(C.problems(C.PROMOTION).length === 0, "the promotion passes the script checks");
+for (const g of C.ARC_BY_GIVER.keys()) {
+  const sc = C.promotionFor(g);
+  const p = C.problems(sc);
+  ok(p.length === 0, `the promotion at ${g} passes the script checks${p.length ? `: ${p.join("; ")}` : ""}`);
+  ok(!sc.cast.some((c) => c.as === g), `${g} is not in two places at the promotion`);
+}
 ok(
-  C.PROMOTION.shots.every((sh) => !sh.say || (sh.say.text.length <= 90 && sh.say.who !== "giver")),
-  "the promotion's lines are short and name their speakers",
+  C.PROMOTION.shots.every((sh) => !sh.say || sh.say.text.length <= 90),
+  "the promotion's lines are short",
 );
 
 const sc = { id: "t", giver: "bartender", kind: "meet", shots: [{ s: 2 }, { s: 3 }] };
@@ -93,6 +100,63 @@ ok(near(g.fx, -1) && near(g.fz, 0), "standing on the giver falls back to the way
 
 const broken = { id: "b", giver: "bartender", kind: "meet", shots: [{ s: 0, from: { at: "giver", eye: [0, 0.1, 0], look: [0, 0.2, 0] } }] };
 ok(C.problems(broken).length >= 3, `broken shots are reported: ${C.problems(broken).join("; ")}`);
+
+ok(C.readS("x".repeat(64)) > 4 && C.readS("Hi.") < 1, "a longer line takes longer to read");
+{
+  const behind = { at: "giver", eye: [-0.85, 1.9, -1.5], look: [0, 1.5, 2.2] };
+  const shoulder = { at: "player", eye: [0.85, 1.9, 1.5], look: [0, 1.6, -2.2] };
+  const aside = { at: "giver", eye: [0.6, 1.6, 1.6], look: [-1.7, 1.55, 0.4] };
+  ok(!C.shows(behind, 0, 0), "a camera behind the giver does not show them speaking");
+  ok(C.shows(shoulder, 0, 0), "a camera over the player's shoulder shows the giver");
+  ok(C.shows(aside, -1.7, 0.4) && !C.shows(aside, 1.8, 0.2), "a close-up of one bystander leaves out the other");
+  const say = { who: "giver", text: "Moi." };
+  ok(C.problems({ id: "p", giver: "bartender", kind: "meet", shots: [{ s: 2, from: behind, say }] }).length === 1, "a speaker out of the picture is reported");
+  ok(
+    C.problems({ id: "p", giver: "bartender", kind: "meet", shots: [{ s: 2, from: shoulder, say: { who: "giver", text: "x".repeat(60) } }] }).length === 1,
+    "a line too short to read is reported",
+  );
+}
+
+{
+  const node = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, append() {}, remove() {}, querySelector: node });
+  const doc = globalThis.document;
+  const win = globalThis.window;
+  globalThis.document = { createElement: node, getElementById: () => null, head: node(), documentElement: node(), addEventListener() {} };
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  const from = { at: "giver", eye: [2, 1.6, 2], look: [0, 1.5, 0] };
+  const film = { id: "p", giver: "bartender", kind: "meet", shots: [{ s: 3, from }] };
+  const eyeX = (wall, people) => {
+    const camera = new C.PerspectiveCamera();
+    const player = new C.CutscenePlayer({
+      app: node(),
+      camera,
+      world: { heightAt: () => 0, collide: (p) => wall(p) },
+      quests: { giverActs: new Map(), cast: [], quiet: false },
+      people: () => people,
+      rig: { yaw: 0, pitch: 0, dist: 5 },
+    });
+    player.play(film, C.frameOf(0, 0, 0, -2, 0), () => {});
+    player.frame(0.1);
+    const at = camera.position.clone();
+    player.dispose();
+    return at;
+  };
+  const open = eyeX(() => false, []);
+  ok(near(open.x, 2) && near(open.z, -2), "in an open place the camera stands where the scene is written");
+  ok(eyeX((p) => p.x > 0.8, []).x < 0, "with a wall on that side the camera takes the other side");
+  ok(eyeX(() => false, [{ x: 1, z: -1, r: 0.3 }]).x < 0, "with a bystander in front of the giver the camera takes the other side");
+  globalThis.document = doc;
+  globalThis.window = win;
+}
+{
+  const from = { at: "giver", eye: [0.6, 1.6, 1.6], look: [-1.7, 1.55, 0.4] };
+  const cast = [
+    { key: "a", at: "giver", off: [-1.7, 0.4] },
+    { key: "b", at: "giver", off: [1.8, 0.2], as: "guide" },
+  ];
+  const shots = [{ s: 2, from, say: { who: "Raimo", text: "Moi.", as: "guide" } }];
+  ok(C.problems({ id: "p", giver: "bartender", kind: "promotion", cast, shots }).length === 1, "a stranger in the picture does not stand in for a named local");
+}
 
 const fresh = () => ({ player: {}, stats: {}, quests: { v: 1, active: [], done: {}, total: 0, focus: 0 } });
 let s = fresh();

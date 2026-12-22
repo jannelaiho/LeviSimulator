@@ -129,7 +129,7 @@ const boostNow = (h: HeatSource): number => (boostState ? boostOf(boostState, h)
 const SINGE = [
   "Your mitten starts smoking. You wave it about. It smokes more. Lesson learned. Probably.",
   "A smell of burnt wool. That's your mitten. Step back, firestarter.",
-  "Your eyebrows are now 20 % shorter and 100 % more interesting.",
+  "Your eyebrows are now 20% shorter and 100% more interesting.",
   "The bottom of your jacket is steaming like a reindeer stew. A little back, maybe.",
 ];
 const WARM = [
@@ -213,13 +213,17 @@ function atmDay(s: SimState): { a: AtmState; d: number } {
   return { a: thingsOf(s).atm, d: day(s) };
 }
 
+const withdrawable = (a: AtmState): number => Math.min(ATM.WITHDRAW, Math.max(0, a.bank - a.debt));
+
 export function atmMenu(s: SimState): MenuEntry[] {
   const a = thingsView(s).atm,
     d = day(s);
   if (a.eatenDay === d) return [{ kind: "action", id: "atm:eaten", label: "Your card is inside the machine. Stare at it" }];
   const out: MenuEntry[] = [];
-  const room = Math.min(ATM.WITHDRAW, Math.max(0, a.bank));
+  const room = withdrawable(a);
   if (a.wdDay !== d && room > ATM.FEE) out.push({ kind: "action", id: "atm:withdraw", label: `Withdraw €${room} (daily limit, €${ATM.FEE} fee)` });
+  else if (room <= ATM.FEE && a.debt > 0 && a.bank > 0)
+    out.push({ kind: "action", id: "atm:repay", label: `Pay €${Math.round(Math.min(a.debt, a.bank))} off the overdraft` });
   else if (a.wdDay === d) out.push({ kind: "action", id: "atm:limit", label: "Withdraw (today's limit is used up)" });
   out.push({ kind: "action", id: "atm:balance", label: "Balance + receipt" });
   if (a.parentsDay !== d && s.stats.money + a.bank < ATM.PARENTS_BELOW)
@@ -255,12 +259,22 @@ export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
   switch (id) {
     case "atm:withdraw": {
       if (a.wdDay === d) return (void toast(s, "Daily limit reached. The machine suggests 'budgeting'. You don't know that word.", "bad"), true);
-      const amt = Math.min(ATM.WITHDRAW, Math.max(0, a.bank));
+      const amt = withdrawable(a);
       if (amt <= ATM.FEE) return (void toast(s, `${name}: INSUFFICIENT FUNDS. Even the machine looks embarrassed.`, "bad"), true);
+      const paid = payDebt(a);
       a.bank -= amt;
       a.wdDay = d;
       st.money += amt - ATM.FEE;
-      toast(s, `${name} counts out €${amt}. (€${ATM.FEE} fee, because Lapland.) Account: €${Math.round(a.bank)}.`, "good");
+      toast(
+        s,
+        `${name} counts out €${amt}. (€${ATM.FEE} fee, because Lapland.)${paid ? ` €${paid} went straight to the overdraft.` : ""} Account: €${Math.round(a.bank)}.`,
+        "good",
+      );
+      return true;
+    }
+    case "atm:repay": {
+      const paid = payDebt(a);
+      toast(s, `€${Math.round(paid)} went straight to the overdraft. ${a.debt ? `You still owe €${Math.round(a.debt)}.` : "You owe nothing."}`, "good");
       return true;
     }
     case "atm:limit":

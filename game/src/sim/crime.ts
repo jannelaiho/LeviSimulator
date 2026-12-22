@@ -88,7 +88,7 @@ function takeWeapon(s: SimState, cmd: Extract<CrimeCommand, { a: "take" }>): voi
   toast(
     s,
     cmd.text ??
-      `You pick up ${WEAPONS[cmd.w].a}. ${WEAPONS[cmd.w].throwOnly ? "LMB: throw." : WEAPONS[cmd.w].throwable ? "LMB: swing · Shift+LMB: throw." : "LMB: swing it."} (Put it down like a drink.)`,
+      `You pick up ${WEAPONS[cmd.w].a}. ${WEAPONS[cmd.w].throwOnly ? "Q: throw." : WEAPONS[cmd.w].throwable ? "Q: swing · hold Q: throw." : "Q: swing it."} (Put it down like a drink.)`,
     "good",
   );
   return;

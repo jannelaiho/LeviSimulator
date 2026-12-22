@@ -90,7 +90,8 @@ with its own data; run it again with `-f action=delete` to remove it. A preview 
 
 - Open the pull request as a draft, and push to it or change its title or body only with `tools/open-pr.sh`, which
   keeps the `Closes #N` line the merge needs (a plain `git push` to the branch is not enough: use the tool again to
-  update it). Name an issue in words, not by number alone.
+  update it). Name an issue in words, not by number alone. After a push it names the open pull requests that
+  change the same source files: agree with their author when both change the same function.
 - Once a review with no blocking findings is **posted on the pull request** with `tools/review-pr.sh post` and T1
   has passed on the final head (`test:pr` posts its record on the pull request), run `tools/ship-pr.sh N --confirm`:
   it marks it ready, checks the branch merged with the newest main (`tools/merge-check.mjs`: types, lint and the tests that both sides touch, usually 10 to 90 seconds, about 3 minutes for a change that many tests depend on; a merge that would break main is refused with the files), waits for the T0 check on GitHub (a red one stops the merge, whatever passed locally), adds the `ready to merge` label and waits for the workflow (it refuses when `main` changed one of the same files after the label; `ship-pr.sh` then checks and labels again), which squash-merges it as one

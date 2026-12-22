@@ -83,7 +83,7 @@ const stillLife: QuestDef = {
     const g = c.giver("sculptor");
     return d2(p.x, p.z, g.x, g.z) >= POSE_R ? "stand next to Veikko" : r.n > 0 ? `posing… ${r.n.toFixed(0)} / ${POSE_S} s` : "stand still";
   },
-  done: "Veikko steps back, squints, and writes 'Visitor Contemplating Snow, 2026' on a plank. You are now exhibited.",
+  done: "Veikko steps back, squints, and writes 'Visitor Contemplating Snow' on a plank. You are now exhibited.",
 };
 
 const postSpot = (r: QuestRun, c: QCtx, i: number): Pt2 => ringSpot(c, "herder", r.a, r.b, i, 70, 60, 40);
@@ -165,8 +165,8 @@ const testRide: QuestDef = {
   id: "test_ride",
   giver: "guide",
   title: "Safari test ride",
-  pitch: `"Before I let you near the guests, one test. ${RIDE_M} metres on skis, a snowmobile or a kicksled. If you fall off, we start again. The guests do that part for free."`,
-  steps: [`Cover ${RIDE_M} m on skis, a snowmobile or a kicksled without crashing`],
+  pitch: `"Before I let you near the guests, one test. ${RIDE_M} metres on skis, a snowmobile or a kick sled. If you fall off, we start again. The guests do that part for free."`,
+  steps: [`Cover ${RIDE_M} m on skis, a snowmobile or a kick sled without crashing`],
   reward: { money: 40, fun: 25 },
   tick(r, c) {
     if (c.crashed && r.n > 0) {

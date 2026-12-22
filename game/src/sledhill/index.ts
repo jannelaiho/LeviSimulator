@@ -103,7 +103,7 @@ interface RemoteSled {
 const PATROL = [
   "SKI PATROL: 'Sledges on a piste? €20, and walk it back up.'",
   "SKI PATROL: 'This is a ski run, not a toboggan run. €20.'",
-  "SKI PATROL: 'Sir. SIR. That is a snow tube. On a red. €20.'",
+  "SKI PATROL: 'Hello. HELLO. That is a snow tube. On a red. €20.'",
 ];
 const SKIER_MAD = [
   "Get that thing off the piste!",

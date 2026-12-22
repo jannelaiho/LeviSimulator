@@ -1,3 +1,4 @@
+import { socketAddress } from "./serverAddress";
 import { cleanRoom, DEFAULT_ROOM, PROTO, validParked, type Welcome, type WireLook, type WireParked } from "./protocol";
 import { validInvite, type WireInvite } from "./protocol";
 import { validLook } from "./protocol";
@@ -88,9 +89,7 @@ function helloInfo(): [number, number, number, string] | [number, number, number
 }
 
 function serverUrl(room: string): string {
-  const q = new URLSearchParams(location.search).get("server");
-  const env = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
-  const base = q || env || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`;
+  const base = socketAddress();
   return `${base}${base.includes("?") ? "&" : "?"}room=${encodeURIComponent(room)}`;
 }
 
@@ -166,6 +165,14 @@ export class NetClient {
     this.fails = this.bounces = 0;
     this.hops = 0;
     this.open();
+  }
+
+  get outdated(): boolean {
+    return this.fatal;
+  }
+
+  get trying(): boolean {
+    return !this.stopped && !this.fatal && !this.isOnline;
   }
 
   stop(): void {

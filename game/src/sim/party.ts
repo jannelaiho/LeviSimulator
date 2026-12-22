@@ -17,9 +17,13 @@ export function partyOf(s: SimState): PartyState {
     P.day = day(s);
     P.today = 0;
     P.shotsToday = 0;
+    delete P.armWon;
   }
   return P;
 }
+
+const ARM_BETS_A_DAY = 3;
+export const armBetsLeft = (s: SimState): number => Math.max(0, ARM_BETS_A_DAY - (partyOf(s).armWon ?? 0));
 
 const venueOf = (s: SimState, w: SimWorld) => (s.player.venueId ? w.features.venues.find((v) => v.id === s.player.venueId) : undefined);
 
@@ -146,7 +150,7 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
       const r = rand(s);
       if (r < 1 / 6) {
         st.fun += 12;
-        return say("BANG! You got the evil one: chili-salmiakki-fisu. Your face is a sauna. The bar applauds your suffering.", "drunk");
+        return say("BANG! You got the evil one: chilli-salmiakki-fisu. Your face is a sauna. The bar applauds your suffering.", "drunk");
       }
       st.fun += 4 + 3 * sweet(st.intox);
       return say(

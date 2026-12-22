@@ -1,4 +1,5 @@
 import { build } from "./helpers/build.mjs";
+import { anything, loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
 const out = await build({
   stdin: {
@@ -49,5 +50,60 @@ ok(M.payout("sell", false) > M.payout("return", false), "selling pays more than 
 ok(M.payout("sell", true) < M.payout("sell", false) && M.payout("return", true) < M.payout("return", false), "a wreck pays less than a whole drone");
 ok(M.LAND_MIN > M.TRIGGER_R && M.LAND_MAX > M.LAND_MIN, "the landing is further out than the trigger ring");
 ok(M.LINES.sold(100).includes("100") && M.LINES.returned(80).includes("80"), "the payout lines name the amount");
+
+const { M: F } = await loadFeature(
+  `export { default as droneShow } from "./src/droneShow/droneShow.feature.ts"; export { actionById } from "./src/player/actions.ts";`,
+);
+{
+  const state = { time: 1200, player: { x: 30, z: 0, y: 0, mode: "walk" }, stats: {} };
+  let mark = null;
+  const show = { id: "620000:drone:0", kind: "drone", start: 1190, end: 1300 };
+  const events = anything({
+    places: { square: [0, 0] },
+    rules: { active: (t) => (t >= show.start && t < show.end ? show : null) },
+    setErrand: (_owner, target, uninvited) => (mark = target && { ...target, uninvited }),
+  });
+  const world = anything({ heightAt: () => 0, collide: () => false, isOnRoad: () => false });
+  const { handle, run } = mountFeature(F.droneShow, state, { own: { world }, handles: { events } });
+  run(M.GLITCH_S - 1);
+  ok(mark === null, "nothing is marked while the show still looks whole");
+  run(2);
+  ok(mark?.label === "Lost drone" && mark.uninvited, "the landing place is marked once the drone falls");
+  const at = [mark.x, mark.z];
+  run(M.FALL_S);
+  ok(handle.phase === "limp" && Math.hypot(handle.rogue[0] - at[0], handle.rogue[2] - at[1]) < 0.5, "the drone lands at the marker");
+  state.player.x = at[0];
+  state.player.z = at[1];
+  F.actionById("droneShow.catch").run(state, []);
+  run(1);
+  ok(handle.held === "whole" && mark?.label === "Crew chief with the show", "after the catch the marker leads to the crew chief");
+  state.time = show.end + 5;
+  run(1);
+  ok(handle.held === "whole" && mark !== null, "a drone in hand can still be delivered after the show has ended");
+  state.time = show.end + 200;
+  run(1);
+  ok(handle.held === null && mark === null, "a drone kept for hours is given up");
+}
+{
+  const state = { time: 1200, player: { x: 0, z: 0, mode: "walk" } };
+  let mark = null;
+  const show = { id: "620001:drone:0", kind: "drone", start: 1190, end: 1300 };
+  const events = anything({
+    places: { square: [0, 0] },
+    rules: { active: (t) => (t < show.end ? show : null) },
+    setErrand: (_owner, target) => (mark = target),
+  });
+  const world = anything({ heightAt: () => 0, collide: () => false, isOnRoad: () => false });
+  const { handle, run } = mountFeature(F.droneShow, state, { own: { world }, handles: { events } });
+  run(M.GLITCH_S + 1);
+  state.time = show.end + 5;
+  run(1);
+  ok(mark !== null && handle.phase === "fall", "a marked drone still comes down when the show ends meanwhile");
+  run(M.MARK_S);
+  ok(mark === null, "nobody came: the marker goes away");
+}
+{
+  ok(M.markLost(M.GLITCH_S) && M.markLost(M.GLITCH_S + M.FALL_S + M.LIMP_S) && !M.markLost(M.MARK_S), "the marker outlives the crash and then goes away");
+}
 
 process.exit(bad ? 1 : 0);

@@ -12,7 +12,8 @@ Of two pull requests whose changes conflict with each other, the one whose first
 test:pr run is not thrown away. npm run test:pr asks this before its browser tests. Another pull request counts only while its
 latest review is clean, it merges with main without a conflict itself and something happened on it within the last 2 hours
 (MERGE_ORDER_IDLE_SECONDS), so an abandoned one holds nobody up.
-One that conflicts with main loses its place until it has merged main in. A branch without a pull request of its own in the
+A conflict in documents alone (Markdown that is not an agent rule) only gives a warning: resolving it keeps the review and the
+test:pr record. One that conflicts with main loses its place until it has merged main in. A branch without a pull request of its own in the
 repository that is based on main (a fork's, a stacked one) waits for nobody.
 Exit codes: 0 nothing goes first, 3 another one does, or this branch itself conflicts with main (the output says what to do),
 any other: could not tell (75 when a call after the first found GitHub down).
@@ -78,15 +79,22 @@ clean_since() {
     | if length > 0 and .[-1].clean then [.[] | select(.clean)][0].at else "" end'
 }
 
+# only_documents FILES: resolving a conflict in these files keeps the review and the test:pr record.
+only_documents() {
+  printf '%s\n' "$1" | while IFS= read -r file; do doc_path "$file" || exit 1; done
+}
+
 indented() { printf '%s\n' "$1" | sed 's/^/  /'; }
 
 status=0
 files=$(conflicts HEAD "$refs/main") || status=$?
-if [ "$status" = 0 ]; then
+if [ "$status" = 0 ] && only_documents "$files"; then
+  printf 'merge-order: warning: this branch conflicts with main in documents, which stops no test run; merge main in before the merge:\n%s\n' "$(indented "$files")"
+elif [ "$status" = 0 ]; then
   printf 'merge-order: this branch conflicts with main in:\n%s\nmerge main in (tools/open-pr.sh --confirm --merge-main names the files too), have the conflict reviewed, then run again\n' "$(indented "$files")"
   exit 3
 fi
-[ "$status" = 1 ] || exit "$status"
+[ "$status" -le 1 ] || exit "$status"
 
 my_time=$(clean_since "$mine") || exit $?
 first=0
@@ -108,6 +116,11 @@ for n in $others; do
   goes_first "$n" || answer=$?
   case "$answer" in
     0)
+      if only_documents "$files"; then
+        printf 'merge-order: warning: pull request %s was reviewed first and conflicts with this one in documents, which stops no test run:\n%s\n' \
+          "https://github.com/$repo/pull/$n" "$(indented "$files")"
+        continue
+      fi
       first=3
       printf 'merge-order: pull request %s goes first (reviewed clean at %s); this one conflicts with it in:\n%s\n' \
         "https://github.com/$repo/pull/$n" "$time" "$(indented "$files")"

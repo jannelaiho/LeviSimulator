@@ -1,4 +1,5 @@
 import { IOS, TOUCH } from "./device";
+import { settingGroup } from "./settingToggle";
 
 type FsDoc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
 type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
@@ -84,7 +85,7 @@ export function initPwa(title: HTMLElement | null): void {
   document.head.append(st);
   if (STANDALONE) document.documentElement.classList.add("standalone");
 
-  const box = document.querySelector(".snd-panel .extra");
+  const box = settingGroup("picture");
   const fs = !TOUCH && canFullscreen();
   if (box && (fs || STANDALONE)) {
     const row = document.createElement("div");

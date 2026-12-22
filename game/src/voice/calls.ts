@@ -277,7 +277,7 @@ export class CallManager {
           unavailable: "Not available right now.",
           declined: "They just declined. Give it a moment.",
           rate: "Slow down: one call every few seconds.",
-          off: "Turn on voice chat (Sound & settings) to call.",
+          off: "Turn on voice chat (Settings, Online) to call.",
         };
         if (this.st === "out") this.end(txt[why] ?? "Call failed.");
         else if (this.st === "live") this.say(txt[why] ?? "Call failed.");
@@ -492,7 +492,7 @@ export class CallManager {
   private fillList(box: HTMLElement): void {
     const v = this.v;
     let html = `<div class="ph-sec">Calls</div>`;
-    if (!v.settings.on) html += `<div class="ph-card">Turn on voice chat in Sound &amp; settings to make calls.</div>`;
+    if (!v.settings.on) html += `<div class="ph-card">Turn on voice chat in Settings, under Online, to make calls.</div>`;
     else {
       const rows = [...v.net.remotes.map.values()]
         .sort((a, b) => a.nick.localeCompare(b.nick))

@@ -309,6 +309,7 @@ try {
   await B.evaluate((a) => window.__leviVoice.setMuted(a, false), ids.a);
 
   await A.click(".snd-btn");
+  await A.click("#snd-tab-online");
   await A.click(".vc-set [data-vc=on]");
   await A.click(".snd-btn");
   const off = await until(

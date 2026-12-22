@@ -157,6 +157,7 @@ export interface SimState {
   seasonRockets?: number;
   seasonGifts?: string[];
   lastParcels?: import("../lastParcels/rules").Round;
+  nuutti?: import("../nuutti/rules").NuuttiState;
   sunExcuse?: boolean;
   sunSeen?: string;
   ice?: import("./iceTypes").IceState;

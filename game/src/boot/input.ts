@@ -34,7 +34,10 @@ export const bindInput = (g: Game): void => {
     if (social.onKey(code, e, choice.isOpen || map.isOpen || help.isOpen)) return;
     const p = state.player;
     if (code === "KeyH") return help.toggle();
-    if (help.isOpen && code === "Escape") return help.toggle(false);
+    if (help.isOpen) {
+      if (code === "Escape") help.toggle(false);
+      return;
+    }
     if (map.isOpen) {
       if (code === "KeyM" || code === "Escape" || code === "KeyE") toggleMap(g, false);
       return;

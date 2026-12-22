@@ -49,6 +49,7 @@ await page.keyboard.press("Escape");
 check((await group()) === "", "Esc closes Settings");
 
 // the browser drops mouse capture on Esc or lost focus
+const helpUp = () => page.evaluate(() => document.querySelector(".overlay.help").classList.contains("show"));
 const relock = async () => {
   await page.mouse.click(640, 360);
   return until(page, () => !!document.pointerLockElement, null, 3000);
@@ -75,6 +76,26 @@ if (await relock()) {
   await page.waitForTimeout(1200);
   await dropLock();
   check(await up(), "a plain lock loss with nothing else open still opens the menu");
+  await page.keyboard.press("KeyH");
+  check((await helpUp()) && !(await up()), "H in the menu opens the controls card, as its row says");
+  await page.keyboard.press("KeyI");
+  check(!(await page.evaluate(() => document.documentElement.classList.contains("wheel-open"))), "the item wheel stays shut behind the controls card");
+  await page.keyboard.press("KeyH");
+  const kept = async (open, isUp, name) => {
+    await page.waitForTimeout(1200);
+    await relock();
+    await page.waitForTimeout(1500);
+    await open();
+    check(await isUp(), `${name} is up with the mouse grabbed`);
+    await dropLock();
+    check(!(await isUp()) && !(await up()), `an Esc the browser kept closes ${name}, not opening the menu`);
+  };
+  await kept(() => page.keyboard.press("KeyH"), helpUp, "the controls card");
+  await kept(
+    () => page.evaluate(() => window.__levi.today.show()),
+    () => page.evaluate(() => document.querySelector(".today").classList.contains("show")),
+    "the Today card",
+  );
 } else check(true, "pointer lock is not available here, lock checks skipped");
 
 checkNoErrors("game-menu", page);

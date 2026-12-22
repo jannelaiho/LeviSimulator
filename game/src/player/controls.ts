@@ -61,7 +61,7 @@ export class Controls {
     });
     // a lock request granted after an overlay opened is handed straight back
     document.addEventListener("pointerlockchange", () => {
-      if (document.pointerLockElement === this.canvas && !this.wantLock) document.exitPointerLock?.();
+      if (document.pointerLockElement === this.canvas && !this.wantLock) this.unlock();
     });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener(

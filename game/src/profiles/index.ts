@@ -33,7 +33,7 @@ export interface Carry {
 
 const LEAVE_WAIT_MS = 2500;
 
-export type StartHow = "play" | "fresh" | "hotel";
+export type StartHow = "play" | "fresh" | "hotel" | "fly";
 
 export interface ProfilesOptions {
   titleSlot: HTMLElement;
@@ -73,6 +73,8 @@ export class Profiles {
   private pendingCarry = new Map<string, Map<string, unknown>>();
   readonly cloud: CloudSync | null = null;
   private starting = false;
+  /** The next start asked to fly in to the airport. */
+  flyIn = false;
 
   constructor(private o: ProfilesOptions) {
     this.titleEl = o.titleSlot.closest(".title") ?? o.titleSlot.parentElement!;
@@ -215,7 +217,10 @@ export class Profiles {
 
   private startWith(how: StartHow, run: () => void): void {
     if (this.starting) return;
-    this.starting = true;
+    const chosen = this.store.active;
+    this.store.refresh();
+    if (chosen && this.store.active !== chosen) return this.render();
+    this.busyStarting(true);
     const btn = this.box.querySelector<HTMLButtonElement>(".pf-play");
     if (btn) {
       btn.disabled = true;
@@ -225,9 +230,15 @@ export class Profiles {
       .catch((e) => (console.warn("[profiles] checks before play failed", e), false))
       .then((left) => {
         if (left) return;
-        this.starting = false;
-        run();
+        this.busyStarting(false);
+        if (this.store.active === chosen) run();
+        else this.render();
       });
+  }
+
+  private busyStarting(on: boolean): void {
+    this.starting = on;
+    this.box.inert = on;
   }
 
   private async beforeStart(how: StartHow): Promise<boolean> {
@@ -502,7 +513,7 @@ export class Profiles {
     this.menuOpen = false;
     this.confirm = "";
     this.releasePreview();
-    this.startWith("play", () => this.o.start(!this.store.readSave(act.id)));
+    this.startWith(this.flyIn ? "fly" : "play", () => this.o.start(!this.store.readSave(act.id)));
   }
 
   private playFresh(): void {
@@ -549,6 +560,7 @@ export class Profiles {
   }
 
   playActive(how: StartHow = "play"): void {
+    this.flyIn = how === "fly";
     if (how === "fresh") this.playFresh();
     else if (how !== "hotel" || !this.startAtHotel()) this.play();
   }
@@ -572,6 +584,7 @@ export class Profiles {
   }
 
   private select(id: string, focus = false): void {
+    if (this.starting) return;
     this.menuOpen = false;
     this.confirm = "";
     this.store.setActive(id);
@@ -590,6 +603,7 @@ export class Profiles {
     const titleUp = () =>
       this.titleEl.classList.contains("show") &&
       !this.playing &&
+      !this.starting &&
       !this.creator.isOpen &&
       !document.querySelector(".pf-code.show, .overlay.help.show, .air-invite");
     addEventListener(

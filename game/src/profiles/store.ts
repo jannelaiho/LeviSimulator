@@ -7,6 +7,7 @@ export const MAX_CHARS = 4;
 const INDEX = "levisim.chars.v1";
 const OLD_SAVE = "levisim.save.v1";
 const OLD_ID = "levisim.net.v1";
+const NO_ROOM = "This browser has no room left for the character. Free some space and try again.";
 const GONE_KEEP = 20;
 const SLOTS_TAKEN = `All ${MAX_CHARS} character slots are taken. Delete one first.`;
 const PER_CHAR_KEYS = ["levi.race.results.", "levi.recap.mark.", "levi.voice.mutes.", "levi.voice.dnd."];
@@ -235,7 +236,10 @@ export class CharStore {
     if (this.full) throw new Error(SLOTS_TAKEN);
     const c = this.create(d.name, d.look);
     if (!c) throw new Error(SLOTS_TAKEN);
-    if (d.save) this.writeSave(c.id, d.save);
+    if (d.save && !this.writeSave(c.id, d.save)) {
+      this.remove(c.id);
+      throw new Error(NO_ROOM);
+    }
     this.change(c.id, { played: Date.now() });
     return c;
   }
@@ -243,8 +247,9 @@ export class CharStore {
   replace(id: string, d: Packed): void {
     const c = this.idx.list.find((x) => x.id === id);
     if (!c) return;
-    if (d.save) this.writeSave(id, d.save);
-    else this.clearSave(id);
+    if (d.save) {
+      if (!this.writeSave(id, d.save)) throw new Error(NO_ROOM);
+    } else this.clearSave(id);
     this.change(id, { name: d.name, look: d.look });
   }
 

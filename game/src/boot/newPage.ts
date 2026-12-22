@@ -30,7 +30,7 @@ export function takeStart(): Start | null {
     const s = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Partial<Start> | null;
     sessionStorage.removeItem(KEY);
     if (!s || typeof s.id !== "string") return null;
-    return s.how === "play" || s.how === "fresh" || s.how === "hotel" ? { how: s.how, id: s.id } : null;
+    return s.how === "play" || s.how === "fresh" || s.how === "hotel" || s.how === "fly" ? { how: s.how, id: s.id } : null;
   } catch {
     return null;
   }

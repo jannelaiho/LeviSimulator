@@ -72,7 +72,6 @@ function createState(ctx: AppContext) {
     arriveT: 0,
     waitT: -1,
     midSaid: false,
-    flyNext: false,
     skipHall: search.has("debug") && search.has("noairport"),
   };
 }
@@ -252,8 +251,7 @@ function installInvite(st: AirportSt): void {
   // players with a trip already: one big invite on the title, then a small link until they have flown in once
   const FLY_KEY = "KeyF";
   const fly = () => {
-    st.flyNext = true;
-    st.profiles.playActive();
+    st.profiles.playActive("fly");
   };
   let linked = false;
   let closeInvite: (() => void) | null = null;
@@ -261,7 +259,7 @@ function installInvite(st: AirportSt): void {
   let inviteT = 0;
   st.ctx.onFrame("late", (fr) => {
     // a fly-in request belongs to the start it was made for: a start that never asked (?meet, one already running) drops it
-    if (st.flyNext && st.ctx.playing()) st.flyNext = false;
+    if (st.profiles.flyIn && st.ctx.playing()) st.profiles.flyIn = false;
     if ((inviteT -= fr.dt) > 0) return;
     inviteT = 0.5;
     // a trip saved since the arrival shipped has flown in already
@@ -291,8 +289,8 @@ function installInvite(st: AirportSt): void {
 function buildApi(st: AirportSt): Airport {
   return {
     arrive(s, fresh) {
-      const once = st.flyNext;
-      st.flyNext = false;
+      const once = st.profiles.flyIn;
+      st.profiles.flyIn = false;
       if (st.skipHall || (fresh ? prefs.spawnNear : !once)) return false;
       // the jump to the village strands a vehicle, a chase or a swim, as it would for the title's hotel start
       if (!fresh && hotelStartBlock(s)) return false;

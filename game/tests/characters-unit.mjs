@@ -25,6 +25,7 @@ const load = async (contents) => {
     bundle: true,
     format: "esm",
     platform: "neutral",
+    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
     mainFields: ["module", "main"],
     define: { "import.meta.env": "{}" },
     loader: { ".css": "empty" },
@@ -35,6 +36,7 @@ const load = async (contents) => {
 };
 const M = await load(`
   export { CharStore, packBody } from "./src/profiles/store";
+  export { Profiles } from "./src/profiles";
   export { CloudSync } from "./src/cloudsave/sync";
   export { randomCharLook } from "./src/profiles/look";
   export { needsNewPage, openNewPage, takeStart } from "./src/boot/newPage";
@@ -122,6 +124,15 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   two.create("D", look);
   one.update(uusi.id, { played: 5 });
   ok(new M.CharStore().list.length === 5 && new M.CharStore().full, "five characters are all read back rather than one cut off");
+  full = true;
+  let room = "";
+  try {
+    two.replace(eero.id, { name: "X", look, save: "{}", extra: {} });
+  } catch (e) {
+    room = e.message;
+  }
+  full = false;
+  ok(/no room/.test(room) && two.list.some((c) => c.name === "Eero2"), "a newer trip that does not fit is refused, and the old one stays whole");
   let why = "";
   try {
     one.add({ name: "F", look, save: null, extra: {} });
@@ -232,7 +243,45 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   store.writeSave(c.id, `{"money":3}`);
   cloud.leave(c);
   await until(() => told > 0);
+  await cloud.settled(3000);
   ok(told > 0 && /another device/.test(cloud.note), "the title hears at once that another device played on");
+}
+
+{
+  disk.clear();
+  const store = new M.CharStore();
+  const aino = store.create("Aino", look);
+  const bertta = store.create("Bertta", look);
+  store.setActive(aino.id);
+  let finish;
+  const started = [];
+  const p = Object.create(M.Profiles.prototype);
+  Object.assign(p, {
+    store,
+    o: { start: (fresh) => started.push([store.active.name, fresh]) },
+    cloud: { beforePlay: () => new Promise((r) => (finish = r)) },
+    box: { querySelector: () => null },
+    preview: { stop() {}, dispose() {} },
+    render() {},
+  });
+  p.playActive("fresh");
+  await new Promise((r) => setTimeout(r, 5));
+  p.select(bertta.id);
+  ok(store.active === aino, "nobody else can be chosen while a trip is about to start");
+  store.setActive(bertta.id);
+  finish();
+  await new Promise((r) => setTimeout(r, 5));
+  ok(started.length === 0, "a new trip never starts over another character than the chosen one");
+  store.setActive(aino.id);
+  p.playActive("fresh");
+  await new Promise((r) => setTimeout(r, 5));
+  finish();
+  await new Promise((r) => setTimeout(r, 5));
+  ok(started.join() === "Aino,true", "and starts as the chosen one");
+  new M.CharStore().remove(aino.id);
+  p.playActive("play");
+  await new Promise((r) => setTimeout(r, 5));
+  ok(started.length === 1 && !store.list.includes(aino), "a character deleted in another tab is not brought back by playing");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

@@ -32,6 +32,9 @@
   --good: var(--k-spruce);
   --bad: var(--k-brick);
   --drunk: var(--k-wine);
+  --mark-ring: var(--k-butter);
+  --mark-glyph: var(--k-paper);
+  --mark-good: var(--k-green-lit);
   --wheel-line: transparent;
   --wheel-on: var(--k-blue);
   --r: 2px;
@@ -219,6 +222,9 @@
   .drv-dmg {
     height: 7px;
   }
+  .hud-chill .fill {
+    background: var(--k-blue) !important;
+  }
   .hud-piste .dot {
     box-shadow: var(--pen);
   }
@@ -279,9 +285,19 @@
     font-weight: 700;
     color: inherit;
   }
+  &.phone .title-menu {
+    width: calc(min(440px, 58vw) + 12px);
+    max-height: calc(100% - 12px);
+    margin-left: calc(12px + env(safe-area-inset-left));
+    padding: 14px 16px;
+  }
+  &.phone .overlay.title::before {
+    left: calc(44px + env(safe-area-inset-left));
+    width: calc(min(440px, 58vw) - 52px);
+  }
   &.phone .title h1 {
-    margin-bottom: 8px;
-    font-size: 36px;
+    margin-bottom: 6px;
+    font-size: 26px;
   }
   .net-title {
     box-shadow: none;
@@ -465,6 +481,28 @@
   .sub-line.old {
     opacity: 1;
   }
+  .net-chat .ln b {
+    color: var(--k-blue) !important;
+  }
+  .sub-cue,
+  .chat-bubble b {
+    color: var(--k-line) !important;
+  }
+  .ui [style*="color:#7dff9a"] {
+    color: var(--k-spruce) !important;
+  }
+  .ui [style*="color:#ff7a6a"] {
+    color: var(--k-brick) !important;
+  }
+  .ui [style*="color:#ff5a5a"] {
+    color: var(--k-brick) !important;
+  }
+  .ui [style*="color:#5a8cff"] {
+    color: var(--k-blue) !important;
+  }
+  .ui [style*="color:#ffe9a8"] {
+    color: var(--k-line) !important;
+  }
   .sub-line b,
   .sub-line span {
     color: inherit !important;
@@ -603,6 +641,9 @@
     box-shadow: var(--pen);
   }
   .conga-cue {
+    background: var(--k-paper) !important;
+    box-shadow: var(--pen);
+    color: var(--k-line) !important;
     i {
       background: var(--k-paper);
       box-shadow: var(--pen-in);
@@ -611,11 +652,11 @@
       background: var(--k-butter);
     }
     &.hit {
-      background: var(--k-green);
+      background: var(--k-green) !important;
     }
     &.miss {
-      background: var(--k-brick);
-      color: var(--k-paper);
+      background: var(--k-brick) !important;
+      color: var(--k-paper) !important;
     }
   }
 
@@ -651,6 +692,14 @@
   .tc .b.tc-e.danger {
     background: var(--k-brick);
     color: var(--k-paper);
+  }
+  .tc .b.tc-e.danger.dn {
+    background: var(--k-wine);
+  }
+  &.touch .bg-hud .opt,
+  &.touch .mg .extra > div {
+    background: var(--k-paper);
+    box-shadow: var(--pen-in);
   }
   .tc-stick {
     background: none;
@@ -801,6 +850,13 @@
     background: var(--k-butter);
     box-shadow: var(--pen-in);
   }
+  .ph-sf .bar button:not(.snap) {
+    background: var(--k-paper);
+    box-shadow: var(--pen-in);
+  }
+  .ph-sf .bar button:is(:hover, :focus-visible) {
+    background: var(--k-green-lit);
+  }
   .pi {
     border-radius: 2px;
     box-shadow: var(--pen);
@@ -840,6 +896,15 @@
   .vc-pip .ln button {
     background: var(--k-brick);
     color: var(--k-paper);
+  }
+  .vc-zoom,
+  > body > div[style*="z-index: 300"] {
+    --paper: var(--k-paper);
+    --muted: var(--k-slush);
+    background: var(--k-line) !important;
+  }
+  > body > div[style*="z-index: 300"] {
+    --sign: var(--k-butter);
   }
   .vc-chip.live i {
     background: var(--k-brick);

@@ -6,7 +6,6 @@ import { lowGradeUniforms } from "../render/lowGrade";
 import { quality } from "../render/quality";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
 
-/** The wind the falling snow is drawn with: the weather's, plus the gusts of the open fell. */
 export const flakeWind = new THREE.Vector2();
 
 export class Snowfall {

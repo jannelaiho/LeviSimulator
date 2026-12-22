@@ -10,12 +10,16 @@ const REACH_M = HALF_M - CELL_M;
 const SHEETS = 2;
 const BARE_FROM_Y = fellY(425);
 const BARE_FULL_Y = fellY(470);
+const VIEW_FADE_FROM_M = 35;
 const VIEW_ABOVE_M = 60;
 const PAN_WRAP_M = 240;
 const RUN = 0.8;
 const RUN_MAX_MS = 15;
 const TURN_RATE = 0.05;
 const RISE_TAU = 3;
+const VEER_TAU = 0.8;
+const VEER_COS = Math.cos(0.6);
+const SEEN = 0.01;
 
 export const driftAmount = (windMs: number, tempC: number): number =>
   THREE.MathUtils.smoothstep(windMs, 1.2, 4.2) * (1 - THREE.MathUtils.smoothstep(tempC, -1.5, 1));
@@ -41,6 +45,8 @@ export class Spindrift {
   private readonly ambient = new THREE.Color();
   private readonly sun = new THREE.Color();
   private readonly sunDir = new THREE.Vector3(0, 1, 0);
+  private lifted = 0;
+  private fresh = true;
   private cellX = NaN;
   private cellZ = NaN;
 
@@ -147,21 +153,28 @@ export class Spindrift {
 
   hide(): void {
     this.mesh.visible = false;
-    this.amount.value = 0;
+    this.lifted = 0;
+    this.fresh = true;
   }
 
   update(dt: number, camera: THREE.Vector3, air: DriftAir, light: PlumeLight): void {
-    const target = camera.y > BARE_FROM_Y ? driftAmount(air.windMs, air.tempC) : 0;
     const blow = Math.hypot(air.blowX, air.blowZ);
-    const starting = !this.mesh.visible;
-    if (starting && blow > 0.01) this.dir.set(air.blowX / blow, air.blowZ / blow);
-    this.amount.value += (target - this.amount.value) * (starting ? 1 : 1 - Math.exp(-dt / RISE_TAU));
-    const shown = this.amount.value > 0.01 && camera.y - this.heightAt(camera.x, camera.z) < VIEW_ABOVE_M;
+    const x = blow > 0.01 ? air.blowX / blow : this.dir.x;
+    const z = blow > 0.01 ? air.blowZ / blow : this.dir.y;
+    const starting = this.lifted <= SEEN;
+    if (starting) this.dir.set(x, z);
+    const veered = this.dir.x * x + this.dir.y * z < VEER_COS;
+    const target = camera.y > BARE_FROM_Y && !veered ? driftAmount(air.windMs, air.tempC) : 0;
+    this.lifted += (target - this.lifted) * (this.fresh ? 1 : 1 - Math.exp(-dt / (veered ? VEER_TAU : RISE_TAU)));
+    this.fresh = false;
+    const above = this.lifted > SEEN ? camera.y - this.heightAt(camera.x, camera.z) : VIEW_ABOVE_M;
+    this.amount.value = this.lifted * (1 - THREE.MathUtils.smoothstep(above, VIEW_FADE_FROM_M, VIEW_ABOVE_M));
+    const shown = this.amount.value > 0;
     this.mesh.visible = shown;
     if (!shown) return;
-    if (!starting) this.follow(camera);
+    this.follow(camera);
     this.cam.copy(camera);
-    if (blow > 0.01) this.turn(air.blowX / blow, air.blowZ / blow, dt);
+    this.turn(x, z, dt);
     const step = Math.min(RUN_MAX_MS, blow * RUN) * dt;
     this.run.set(wrap(this.run.x + step), wrap(this.run.y + step * 0.7), wrap(this.run.z + step * 0.5));
     this.layGround(Math.round(camera.x / CELL_M), Math.round(camera.z / CELL_M));

@@ -18,6 +18,12 @@ import { driveOf } from "../sim/vehicle";
 import { CRASH_HIT, DRIVE_WOBBLE_CAP, LINES, payout, REACH, sharedPayout, SHOP_REACH, type Stage, TAXI_HIT, WARN, wobbleRate } from "./rules";
 import { onFoot } from "../player/onFoot";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    cake: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     weddingCake: { stage: Stage | null; cake: number; share: CakeShare };

@@ -16,6 +16,12 @@ import { resultsPage } from "./resultsPage";
 import { drawField, type Entrant } from "./villagers";
 import { AHEAD_M, BACK_M, OFF_ROUTE, buildRoutes, nextGate, pointAt, projectSpan, raceKindOf, type RaceCourse, type RaceKind } from "./routes";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    race: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     race: {

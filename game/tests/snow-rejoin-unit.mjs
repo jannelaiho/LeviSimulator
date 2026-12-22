@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import { installStorageStub } from "./helpers/browser.mjs";
+import { questNet } from "./helpers/questNet.mjs";
 
 const out = await build({
   stdin: {
@@ -35,7 +36,7 @@ performance.now = () => now;
 
 const room = { keep: new M.SnowKeep(() => -12), players: [] };
 const post = (id, d) => {
-  for (const p of room.players) if (p.net.client.isOnline) p.net.onQuest(id, "", "mark", "knock", d);
+  for (const p of room.players) if (p.net.client.isOnline) p.net.hearQuest(id, "", "mark", "knock", d);
 };
 
 function player(tok) {
@@ -43,7 +44,7 @@ function player(tok) {
     selfId: 0,
     client: { isOnline: false, watch: false },
     budget: Infinity,
-    onQuest: null,
+    ...questNet(),
     onWelcome: null,
     sendQuest(_op, _qid, data) {
       if (net.budget < 1) return false;
@@ -68,7 +69,7 @@ const join = (p, id, { resumed = false, roomName = "levi" } = {}) => {
   p.net.selfId = id;
   p.net.client.isOnline = true;
   p.net.onWelcome(roomName, resumed);
-  for (const [by, d] of room.keep.joinMessages()) p.net.onQuest(by, "", "mark", "knock", d);
+  for (const [by, d] of room.keep.joinMessages()) p.net.hearQuest(by, "", "mark", "knock", d);
 };
 const drop = (p) => {
   p.net.client.isOnline = false;
@@ -417,13 +418,13 @@ const downToTwo = (p, x) => {
   drop(e);
   expire(2);
   join(e, 3);
-  const prev = e.net.onQuest;
+  const prev = e.net.hearQuest;
   const late = [];
-  e.net.onQuest = (id, ...rest) => late.push([id, ...rest]);
+  e.net.hearQuest = (id, ...rest) => late.push([id, ...rest]);
   run(6);
   flatten(e, -10);
   e.men.knock(e.men.list[0], 0, 1, 5, 0, true);
-  e.net.onQuest = prev;
+  e.net.hearQuest = prev;
   for (const m of late) prev(...m);
   run(8);
   ok(keys(d) === "" && keys(e) === "", `flattened while the room was handing them back, they are gone for all (${keys(d)})`);

@@ -99,7 +99,7 @@ function atDoor(st: JobSt, s: SimState): boolean {
 
 function take(st: JobSt, s: SimState, p: Placed): boolean {
   if (!st.run && st.events.jobTarget) {
-    st.ctx.toast("You have a ski class on the slope. Three parents will ask where you went.", "info");
+    st.ctx.toast("You already have a job on the slope. Somebody up there will ask where you went.", "info");
     return true;
   }
   const r = pickRun(p.venue, st.venues, Math.random(), st.last);

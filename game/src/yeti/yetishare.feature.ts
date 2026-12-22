@@ -24,11 +24,7 @@ export default defineFeature("yetiShare", {
       yeti,
     );
     const now = (): number => performance.now() / 1000;
-    const prevQ = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === YETI_QID) share.onMsg(id, op, data, now());
-      else prevQ?.(id, nick, op, qid, data);
-    };
+    ctx.onDispose(net.listenQuest(YETI_QID, (id, _nick, op, data) => share.onMsg(id, op, data, now())));
     // Bound once so walking the remotes every frame makes no iterator or closure.
     const heir = { id: 0, d: 0 };
     const nearer = (r: { cur: { x: number; z: number; interior: string; mode: string } | null }, id: number): void => {
@@ -53,9 +49,6 @@ export default defineFeature("yetiShare", {
       share.tick(now(), mine, heir.id ? heir : null);
     });
     ctx.debug("yetiShare", share);
-    ctx.onDispose(() => {
-      net.onQuest = prevQ;
-    });
     return share;
   },
 });

@@ -550,6 +550,8 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   align-items: flex-start;
   padding-left: 8vw;
   box-sizing: border-box;
+  position: fixed;
+  z-index: 90;
   background: #0e1218;
   color: var(--paper);
 }
@@ -567,7 +569,9 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   position: absolute;
   top: 0;
   bottom: 0;
+  left: 0;
   width: 96px;
+  transform: translateX(-96px);
   background: var(--sign);
   animation: fly 1.4s ease-in-out infinite;
 }
@@ -582,6 +586,9 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   color: var(--muted);
   font-size: 15px;
 }
+.loading .status:empty {
+  display: none;
+}
 .loading .err {
   color: var(--bad);
   margin-top: 10px;
@@ -590,22 +597,23 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   white-space: pre-wrap;
 }
 .loading.failed .plane::after {
-  left: 0;
+  transform: none;
   width: 100%;
   background: var(--bad);
   animation: none;
 }
+/* Only a transform keeps moving while the game is too busy to draw. */
 @keyframes fly {
   from {
-    left: -96px;
+    transform: translateX(-96px);
   }
   to {
-    left: 100%;
+    transform: translateX(min(360px, 84vw));
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .loading .plane::after {
-    left: 0;
+    transform: none;
     width: 100%;
     animation: none;
   }

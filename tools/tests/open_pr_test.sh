@@ -146,7 +146,7 @@ grep -Fq 'ctx.txt' "$tmp/out"
 export GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid
 before=$(git rev-parse HEAD)
 run 0 --body-file "$tmp/body.md"
-grep -Fq 'note: the title or description is updated; the branch itself is behind main' "$tmp/out" || { echo 'FAIL a branch left behind main is not mentioned' >&2; exit 1; }
+grep -Fq 'note: only the title or description changes; the branch itself is behind main' "$tmp/out" || { echo 'FAIL a branch left behind main is not mentioned' >&2; exit 1; }
 [[ $(git rev-parse HEAD) = "$before" && ! -f behind.txt ]] || { echo 'FAIL a new description moved the branch' >&2; exit 1; }
 (cd "$tmp/other" && sed -i.bak 's/l4/clash/' ctx.txt && rm ctx.txt.bak && g commit -qam 'fix: l4 again' && g push -q -f origin m:main)
 run 2 --body-file "$tmp/body.md"

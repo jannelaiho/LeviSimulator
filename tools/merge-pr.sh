@@ -441,7 +441,7 @@ if [ "$docs_only" != true ]; then
   if [ "$review_count" -eq 0 ]; then
     # Say which line the review lacks: a missing attestation looks like a valid review to the person reading it.
     [ "$same_account_agent_review" = true ] && printf '%s\n' "$reviews" | jq -e --arg sha "$reviewed_sha" \
-      "$REVIEW_JQ"'any(.[][]; .commit_id == $sha and verdict == "clean")' \
+      "$REVIEW_JQ"'any(.[][]; .commit_id == $sha and by_maintainer and verdict == "clean")' \
       >/dev/null &&
       refuse "the review of $reviewed_sha lacks the \"Independent agent review: <who>\" line; post it again with that line"
     refuse "no independent \"Verdict: no blocking findings\" review of $reviewed_sha; post a delta review on the head (tools/review-pr.sh handoff $pr --repo $repo); if an agent reviewed from the author's own account, verify its independence and rerun with --same-account-agent-review"

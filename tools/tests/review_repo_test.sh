@@ -38,6 +38,15 @@ grep -Fq '"## Independent review of abcdef1234567"' <<<"$handoff"
 grep -Fq 'Verdict: no blocking findings' <<<"$handoff"
 re=$("$root/tools/review-pr.sh" handoff 42 --repo upstream/project --re-review)
 grep -Fq 'Follow-up review after old' <<<"$re"
+stranger=$(REVIEWS='[[{"state":"COMMENTED","commit_id":"old","author_association":"OWNER","body":"Verdict: blocking findings"},
+  {"state":"COMMENTED","commit_id":"abcdef1234567","author_association":"NONE","body":"Verdict: no blocking findings"}]]' \
+  "$root/tools/review-pr.sh" handoff 42 --repo upstream/project)
+grep -Fq 'Follow-up review after old' <<<"$stranger" || { echo 'FAIL a review by a stranger shortened the next review' >&2; exit 1; }
+printf '%s\n' '## Independent review of abcdef1234567' '> Verdict: blocking findings' '' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/two.md"
+if "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/two.md" --confirm 2>"$tmp/two.err"; then
+  echo 'FAIL a review with two verdicts was posted' >&2; exit 1
+fi
+grep -Fq 'lines that disagree' "$tmp/two.err"
 defaulted=$("$root/tools/review-pr.sh" handoff 42)
 grep -Fq 'Follow-up review after old' <<<"$defaulted"
 [[ $("$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.json" --confirm) == review-link ]]

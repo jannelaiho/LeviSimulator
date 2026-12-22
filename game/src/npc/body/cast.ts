@@ -464,7 +464,7 @@ export function castLook(look: Look, outfit: string, name?: RoleName): Look {
       limb: role.limb ?? look.limb,
       scale: look.scale * (role.scale ?? 1),
       stoop: role.stoop ?? 0,
-      feat: (longHair ? feat & ~(FEAT.BEARD | FEAT.MUSTACHE) : feat) & ~(role.hat === HAT.hood && !helmet ? FEAT.PONYTAIL : 0),
+      feat: longHair ? feat & ~(FEAT.BEARD | FEAT.MUSTACHE) : feat,
     },
     KINDS.indexOf(chosen),
   );

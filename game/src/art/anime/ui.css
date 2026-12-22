@@ -367,6 +367,9 @@
       background: var(--teal);
       color: var(--snow);
     }
+    .vc-info .note {
+      color: var(--snow);
+    }
     .warn {
       background: var(--snow);
     }

@@ -4,22 +4,53 @@ import "../style";
 
 export const RETRO = import.meta.env?.VITE_RETRO === "1" || (typeof location !== "undefined" && new URLSearchParams(location.search).has("retro"));
 
-const LINES = 225;
+const LINES = 300;
 export const RETRO_VIEW = 165;
 
 export function retroPixelRatio(): number {
   return 1 / Math.max(1, Math.round(innerHeight / LINES));
 }
 
+const PALETTE = [
+  "#07090f",
+  "#0e1420",
+  "#182233",
+  "#263447",
+  "#3a4a5a",
+  "#566870",
+  "#7c8c8c",
+  "#a9b4ab",
+  "#1d0f0a",
+  "#3b1d0c",
+  "#6a340f",
+  "#a5560f",
+  "#e08a1c",
+  "#ffc456",
+  "#fff0b8",
+  "#12302a",
+  "#1f5a45",
+  "#58a06c",
+  "#5a1418",
+  "#b3281f",
+  "#4a4238",
+  "#7b6f5e",
+  "#c8d430",
+  "#1f3f74",
+];
+const glslColour = (hex: string): string => `vec3(${[1, 3, 5].map((i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(4)).join(", ")})`;
+
 export const RETRO_OUT = `
 {
+  const vec3 pal[${PALETTE.length}] = vec3[${PALETTE.length}](${PALETTE.map(glslColour).join(", ")});
   vec3 rc = clamp( gl_FragColor.rgb, 0.0, 1.0 );
-  float rl = dot( rc, vec3( 0.299, 0.587, 0.114 ) );
-  rc = clamp( mix( vec3( rl ), rc, 1.28 ), 0.0, 1.0 );
-  ivec2 rp = ivec2( gl_FragCoord.xy ) & 3;
-  int rx = rp.x ^ rp.y;
-  float rb = float( ( ( rx & 1 ) << 3 ) | ( ( rp.y & 1 ) << 2 ) | ( rx & 2 ) | ( ( rp.y & 2 ) >> 1 ) ) / 16.0 + 0.03125;
-  gl_FragColor.rgb = floor( rc * 15.0 + rb ) / 15.0;
+  vec3 best = pal[0];
+  float bd = 1e9;
+  for ( int i = 0; i < ${PALETTE.length}; i ++ ) {
+    vec3 e = ( pal[i] - rc ) * vec3( 1.1, 1.5, 0.85 );
+    float dd = dot( e, e );
+    if ( dd < bd ) { bd = dd; best = pal[i]; }
+  }
+  gl_FragColor.rgb = best;
 }
 `;
 
@@ -38,10 +69,10 @@ const PAINT = `
   float grain = floor( rHash( vec3( tx, 7.0 ) ) * 4.0 ) / 3.0 - 0.5;
   vec3 dc = diffuseColor.rgb;
   float hi = max( dc.r, max( dc.g, dc.b ) ), lo = min( dc.r, min( dc.g, dc.b ) );
-  float k = 1.0 + grain * 0.24;
+  float k = 1.0 + grain * 0.06;
   float tl = 1.0;
   if ( lo > 0.42 ) {
-    k = 1.0 - 0.16 * step( 0.8, rHash( vec3( tx, 3.0 ) ) );
+    k = 1.0 - 0.05 * step( 0.8, rHash( vec3( tx, 3.0 ) ) );
   } else if ( dc.r > dc.b * 1.35 && upright > 0.5 ) {
     float row = floor( ruv.y / 0.375 + 0.01 );
     float seam = step( ruv.y / 0.375 + 0.01 - row, rt / 0.375 );

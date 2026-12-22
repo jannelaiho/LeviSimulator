@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { RETRO, RETRO_OUT } from "./retro/retro";
+import { RETRO } from "./retro/retro";
 
 const R = 80;
 
@@ -108,9 +108,8 @@ export class Aurora {
           #ifndef AURORA_LOW
           lit = lit / (1.0 + 0.45 * lit);
           #endif
-          gl_FragColor = vec4(lit${RETRO ? " * vec3(0.1, 0.3, 0.16)" : ""}, 1.0);
-          #include <colorspace_fragment>
-          ${RETRO ? RETRO_OUT : ""}
+          gl_FragColor = vec4(${RETRO ? "a < 0.16 ? vec3(0.0) : a < 0.42 ? vec3(0.035, 0.11, 0.085) : vec3(0.09, 0.25, 0.165)" : "lit"}, 1.0);
+          ${RETRO ? "" : "#include <colorspace_fragment>"}
         }`,
       transparent: true,
       blending: THREE.AdditiveBlending,

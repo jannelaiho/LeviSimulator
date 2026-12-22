@@ -1,4 +1,5 @@
 import { quality } from "../render/quality";
+import { RETRO } from "../render/retro/retro";
 import { VillageLightMap } from "./villageLight";
 import { power } from "./power";
 import { CameraGate } from "./cameraGate";
@@ -325,7 +326,7 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
   return (hours) => {
     p.sky.setTimeOfDay(hours);
     p.pistes.updateWeather();
-    const night = 1 - p.sky.twilight;
+    const night = Math.max(1 - p.sky.twilight, RETRO ? 0.85 : 0);
     p.terrain.uniforms.uSnowDay.value = p.sky.twilight;
     // a power cut darkens the buildings, signs and lamp glow only; the sky and the forest keep their light
     const lit = night * (1 - power.cut);

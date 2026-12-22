@@ -119,6 +119,7 @@ export class Sky {
         uCirrus: { value: 0 },
         uFogCol: { value: new THREE.Color() },
         uDay: { value: 1 },
+        uFell: { value: new THREE.Vector4(1, 0, 0.2, 1) },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -465,22 +466,25 @@ export class Sky {
     u.uCirrus.value = Math.max(t, s) * (1 - cl) * (1 - bz) * 0.8;
   }
 
-  private retroAir(): void {
+  private retroAir(camera: THREE.Camera): void {
     const u = this.domeMat.uniforms;
     const day = THREE.MathUtils.smoothstep(this.twilight, 0.1, 0.8);
-    const grey = Math.max(weather.cloud * 0.6, weather.snow * 0.8);
     u.uDay.value = day;
-    this.fog.color.setRGB(0.1 + 0.6 * day, 0.11 + 0.7 * day, 0.32 + 0.64 * day, THREE.SRGBColorSpace);
-    this.fog.color.lerp(_oc.setRGB(0.14 + 0.56 * day, 0.15 + 0.58 * day, 0.24 + 0.54 * day, THREE.SRGBColorSpace), grey);
-    this.fog.near = 16 - 24 * weather.snow;
-    this.fog.far = RETRO_VIEW * (1 - 0.6 * weather.snow) * (0.85 + 0.15 * day);
-    this.hemi.color.setRGB(0.36 + 0.56 * day, 0.42 + 0.52 * day, 0.9 + 0.1 * day);
-    this.hemi.groundColor.setRGB(0.2 + 0.2 * day, 0.22 + 0.26 * day, 0.5 + 0.12 * day);
-    this.hemi.intensity = 1.25 + 0.65 * day;
-    this.dir.color.setRGB(0.6 + 0.4 * day, 0.7 + 0.2 * day, 1 - 0.3 * day);
-    this.dir.intensity = 1.0 + 1.5 * day * (1 - 0.6 * grey);
-    this.dir.position.normalize().setY(0.55).normalize().multiplyScalar(1000);
+    this.fog.color.setRGB(0.055 + 0.17 * day, 0.08 + 0.2 * day, 0.125 + 0.21 * day, THREE.SRGBColorSpace);
+    this.fog.near = 30 - 34 * weather.snow;
+    this.fog.far = RETRO_VIEW * (1 - 0.6 * weather.snow);
+    this.hemi.color.setRGB(0.5, 0.72, 1);
+    this.hemi.groundColor.setRGB(0.2, 0.26, 0.36);
+    this.hemi.intensity = 0.24 + 0.62 * day;
+    this.dir.color.setRGB(0.55, 0.78, 1);
+    this.dir.intensity = 0.22 + 0.4 * day;
+    this.dir.position.normalize().setY(0.35).normalize().multiplyScalar(1000);
     this.fog.color.getRGB(u.uFogCol.value as THREE.Color, THREE.SRGBColorSpace);
+    const dx = 554 - camera.position.x;
+    const dz = 626 - camera.position.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const near = THREE.MathUtils.smoothstep(d, 900, 2400);
+    (u.uFell.value as THREE.Vector4).set(dx / d, dz / d, 0.24 * near, near);
   }
 
   private auroraVis(): number {
@@ -497,6 +501,6 @@ export class Sky {
     (this.domeMat.uniforms.uCloudOff.value as THREE.Vector2).set(this.cloudX, this.cloudZ);
     this.aurora.setLow(quality.tier === "low");
     this.aurora.update(dt, this.auroraVis(), weather.activity);
-    if (RETRO) this.retroAir();
+    if (RETRO) this.retroAir(camera);
   }
 }

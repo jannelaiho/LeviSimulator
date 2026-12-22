@@ -1,5 +1,6 @@
 import { highWeather } from "../world/stormVisual";
 import * as THREE from "three";
+import { RETRO } from "../render/retro/retro";
 import { audio } from "../audio";
 import { Rng } from "../npc/rng";
 import { firePlan } from "./firePlan";
@@ -257,7 +258,7 @@ export class Aurora {
           float a = rays * band * vert * edge * uAmt * 1.8;
           vec3 col = mix(vec3(0.1, 1.0, 0.45), vec3(0.75, 0.2, 0.9), smoothstep(0.25, 0.9, v));
           col += vec3(0.9, 0.1, 0.3) * smoothstep(0.0, 0.05, v) * (1.0 - smoothstep(0.05, 0.12, v)) * 0.5;
-          gl_FragColor = vec4(col * a, 1.0);
+          gl_FragColor = vec4(${RETRO ? "a < 0.22 ? vec3(0.0) : a < 0.5 ? vec3(0.02, 0.075, 0.06) : vec3(0.10, 0.27, 0.18)" : "col * a"}, 1.0);
           #include <colorspace_fragment>
         }`,
       transparent: true,

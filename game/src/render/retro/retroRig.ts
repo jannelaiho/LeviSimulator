@@ -28,228 +28,384 @@ function block(a: End, b: End): Geo {
 }
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0): Geo => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
-interface Ink {
-  c: THREE.ColorRepresentation;
-  src?: number;
-  anim?: number;
-}
+type Ring = [y: number, halfW: number, front: number, back: number, x?: number];
 
-/** Pixel art on a -z facing plane, one quad per run of equal pixels. */
-function paint(k: Kit, rows: string[], inks: Record<string, Ink>, texel: number, cx: number, top: number, zAt: (y: number) => number, feat = 0): Geo[] {
-  const out: Geo[] = [];
-  const w = rows[0].length;
-  rows.forEach((row, j) => {
-    for (let i = 0; i < w; ) {
-      const ch = row[i];
-      let n = 1;
-      while (i + n < w && row[i + n] === ch) n++;
-      const ink = inks[ch];
-      if (ink) {
-        const x0 = cx + (w / 2 - i) * texel;
-        const x1 = x0 - n * texel;
-        const y1 = top - j * texel;
-        const y0 = y1 - texel;
-        const z1 = zAt(y1);
-        const z0 = zAt(y0);
-        const g = new THREE.BufferGeometry();
-        g.setAttribute("position", new THREE.Float32BufferAttribute([x0, y1, z1, x1, y1, z1, x0, y0, z0, x1, y0, z0], 3));
-        g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1], 3));
-        g.setIndex([0, 2, 1, 1, 2, 3]);
-        out.push(k.prep(g, ink.c, ink.src ?? 1, feat, ink.anim ?? 0));
-      }
-      i += n;
+/** Eight-sided hull through a stack of rings, open at both ends unless capped. */
+function loft(rings: Ring[], cap = true): Geo {
+  const pos: number[] = [];
+  const at = ([y, w, f, b, x = 0]: Ring): number[][] => [
+    [x - w * 0.5, y, -f],
+    [x + w * 0.5, y, -f],
+    [x + w, y, -f * 0.45],
+    [x + w, y, b * 0.5],
+    [x + w * 0.55, y, b],
+    [x - w * 0.55, y, b],
+    [x - w, y, b * 0.5],
+    [x - w, y, -f * 0.45],
+  ];
+  const loops = rings.map(at);
+  for (let r = 0; r + 1 < loops.length; r++)
+    for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8;
+      const [a, b, c, d] = [loops[r][i], loops[r][j], loops[r + 1][i], loops[r + 1][j]];
+      pos.push(...a, ...c, ...b, ...b, ...c, ...d);
     }
-  });
-  return out;
+  if (cap)
+    for (let i = 1; i < 7; i++) {
+      const lo = loops[0];
+      const hi = loops[loops.length - 1];
+      pos.push(...lo[0], ...lo[i], ...lo[i + 1], ...hi[0], ...hi[i + 1], ...hi[i]);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
-const HW = 0.125;
-const HD = 0.115;
-const FACE_Z = -HD - 0.004;
-const T = 0.25 / 14;
+function facet(...p: [number, number, number][]): Geo {
+  const g = new THREE.BufferGeometry();
+  const pos: number[] = [];
+  for (let i = 1; i + 1 < p.length; i++) pos.push(...p[0], ...p[i], ...p[i + 1]);
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
 
 function head(k: Kit): Geo {
   const { FEAT, ACC, INST, SWAY, BLINK } = k;
-  const flat = () => FACE_Z;
-  const skull = k.prep(block([0.02, 0.092, 0.095], [0.1, HW, HD]));
-  const crown = k.prep(block([0.1, HW, HD], [0.27, HW * 0.94, HD * 0.96]));
-  const neck = k.prep(block([-0.06, 0.055, 0.055], [0.04, 0.055, 0.055]), 0xd8c0b8);
-  const nose = k.prep(block([0.1, 0.02, 0.018, FACE_Z - 0.008], [0.15, 0.01, 0.006, FACE_Z]), 0xffe2d4);
-  const face = paint(
-    k,
-    ["..bbb....bbb..", "..............", "..kkk....kkk..", "..wik....kiw..", "..wik....kiw..", "...s......s...", ".rr........rr.", ".rr........rr."],
-    {
-      b: { c: 0x8a6a58, src: ACC },
-      k: { c: 0x1a1420, anim: BLINK },
-      w: { c: 0xfbfbff, anim: BLINK },
-      i: { c: 0x2a6fc0, anim: BLINK },
-      s: { c: 0xd8a89a, src: INST },
-      r: { c: 0xffa79a, src: INST },
-    },
-    T,
-    0,
-    0.205,
-    flat,
+  const skull = k.prep(
+    loft([
+      [0.0, 0.05, 0.085, 0.03, 0.004],
+      [0.035, 0.074, 0.106, 0.05, 0.003],
+      [0.1, 0.086, 0.104, 0.085],
+      [0.158, 0.09, 0.1, 0.1],
+      [0.182, 0.092, 0.116, 0.105],
+      [0.25, 0.086, 0.1, 0.105],
+      [0.29, 0.055, 0.06, 0.075],
+    ]),
   );
-  const smile = paint(k, ["d......d", ".dwwwwd.", "..dddd.."], { d: { c: 0x6e1f2c }, w: { c: 0xffffff } }, T * 0.8, 0, 0.088, flat, FEAT.SMILE);
-  const oh = paint(k, [".dd.", "drrd", "drrd", ".dd."], { d: { c: 0x3a0f18 }, r: { c: 0xb03a48 } }, T * 0.8, 0, 0.092, flat, FEAT.MOUTH_O);
-  const line = paint(k, ["dddddd"], { d: { c: 0x6e2f2c } }, T * 0.8, 0, 0.072, flat, FEAT.FLAT);
+  const neck = k.prep(
+    loft([
+      [-0.09, 0.072, 0.06, 0.07],
+      [0.04, 0.062, 0.05, 0.07],
+    ]),
+    0xb09890,
+  );
+  const nose = k.prep(
+    loft([
+      [0.084, 0.021, 0.128, -0.09, 0.004],
+      [0.1, 0.026, 0.146, -0.09, 0.005],
+      [0.135, 0.014, 0.13, -0.09, 0.003],
+      [0.172, 0.011, 0.112, -0.09],
+    ]),
+    0xf0c4b4,
+  );
+  const socket = [-1, 1].map((s) =>
+    k.prep(facet([s * 0.012, 0.168, -0.113], [s * 0.06, 0.17, -0.1], [s * 0.064, 0.143, -0.088], [s * 0.02, 0.138, -0.107]), 0x5a4038),
+  );
+  const eye = [-1, 1].map((s) =>
+    k.prep(facet([s * 0.026, 0.158, -0.114], [s * 0.05, 0.157, -0.106], [s * 0.05, 0.149, -0.104], [s * 0.026, 0.15, -0.112]), 0x14100e, 1, 0, BLINK),
+  );
+  const cheek = [-1, 1].map((s) =>
+    k.prep(facet([s * 0.03, 0.12, -0.108], [s * 0.076, 0.13, -0.07], [s * 0.066, 0.05, -0.066], [s * 0.044, 0.062, -0.1]), 0xb88c7c, INST),
+  );
+  const brow = [-1, 1].map((s) => k.prep(box(0.052, 0.014, 0.02, s * 0.036, 0.178 + (s > 0 ? 0.006 : 0), -0.112), 0x9a9a9a, ACC));
+  const mouth = (x0: number, y0: number, x1: number, y1: number, h: number, feat: number) =>
+    k.prep(facet([x0, y0, -0.11], [x1, y1, -0.11], [x1, y1 - h, -0.111], [x0, y0 - h, -0.111]), 0x4a2420, 1, feat);
+  const ear = [-1, 1].map((s) => k.prep(box(0.014, 0.05, 0.03, s * 0.094, 0.14, 0.02), 0xd8a898));
   const hair = [
-    k.prep(block([0.12, HW + 0.012, 0.05, 0.075], [0.29, HW + 0.01, 0.06, 0.07]), 0xffffff, ACC, FEAT.HAIR),
-    k.prep(block([0.225, HW + 0.012, HD + 0.012], [0.3, HW * 0.85, HD * 0.85]), 0xffffff, ACC, FEAT.HAIR),
-    ...paint(
-      k,
-      ["hhhhhhhhhhhhhh", "hh.hhh..hhhhhh", "h...........hh", "h............h"],
-      { h: { c: 0xe0e0e0, src: ACC } },
-      T,
-      0,
-      0.245,
-      () => FACE_Z - 0.003,
+    k.prep(
+      loft([
+        [0.05, 0.08, -0.03, 0.1],
+        [0.15, 0.1, 0.0, 0.118],
+        [0.23, 0.1, 0.05, 0.12],
+        [0.3, 0.07, 0.07, 0.09],
+      ]),
+      0xffffff,
+      ACC,
+      FEAT.HAIR,
+    ),
+    k.prep(
+      loft([
+        [0.225, 0.098, 0.112, 0.05, 0.004],
+        [0.27, 0.092, 0.118, 0.05, 0.01],
+        [0.305, 0.05, 0.06, 0.05],
+      ]),
+      0xe0e0e0,
+      ACC,
       FEAT.HAIR,
     ),
   ];
-  const beard = paint(
-    k,
-    ["h............h", "hh..........hh", "hhhhhhhhhhhhhh", ".hhh......hhh.", ".hhhhhhhhhhhh.", "..hhhhhhhhhh.."],
-    { h: { c: 0xf0f0f0, src: ACC } },
-    T * 0.93,
-    0,
-    0.115,
-    () => FACE_Z - 0.002,
+  const beard = k.prep(
+    loft([
+      [-0.07, 0.034, 0.09, -0.02, 0.012],
+      [-0.01, 0.07, 0.118, 0.0, 0.006],
+      [0.05, 0.088, 0.116, 0.02],
+      [0.078, 0.092, 0.106, 0.03],
+      [0.12, 0.094, 0.06, 0.03],
+    ]),
+    0xe0e0e0,
+    ACC,
     FEAT.BEARD,
   );
-  const tache = paint(k, [".hhhhhh.", "hh.hh.hh"], { h: { c: 0xf0f0f0, src: ACC } }, T, 0, 0.108, () => FACE_Z - 0.003, FEAT.MUSTACHE);
-  const braids = [-1, 1].map((s) =>
-    k.prep(block([-0.11, 0.014, 0.014, 0.02], [0.12, 0.026, 0.026, 0.02]), 0xffffff, ACC, FEAT.BRAIDS, SWAY, 0.1).translate(s * (HW + 0.01), 0, 0),
+  const tache = [-1, 1].map((s) =>
+    k.prep(
+      facet([0, 0.094, -0.15], [s * 0.034, 0.094, -0.138], [s * 0.072, 0.034 - (s > 0 ? 0.01 : 0), -0.112], [s * 0.04, 0.044, -0.134], [0, 0.062, -0.146]),
+      0xffffff,
+      ACC,
+      FEAT.MUSTACHE,
+    ),
   );
-  const pony = k.prep(block([-0.06, 0.018, 0.018, 0.17], [0.17, 0.042, 0.04, 0.13]), 0xffffff, ACC, FEAT.PONYTAIL, SWAY, 0.13);
-  return k.merge(skull, crown, neck, nose, ...face, ...smile, ...oh, ...line, ...hair, ...beard, ...tache, ...braids, pony);
+  const braids = [-1, 1].map((s) =>
+    k.prep(block([-0.13, 0.012, 0.012, 0.0], [0.1, 0.026, 0.024, 0.02]), 0xffffff, ACC, FEAT.BRAIDS, SWAY, 0.1).translate(s * 0.09, 0, 0),
+  );
+  const pony = k.prep(block([-0.08, 0.014, 0.014, 0.14], [0.17, 0.036, 0.034, 0.12]), 0xffffff, ACC, FEAT.PONYTAIL, SWAY, 0.13);
+  return k.merge(
+    skull,
+    neck,
+    nose,
+    ...socket,
+    ...eye,
+    ...cheek,
+    ...brow,
+    mouth(-0.026, 0.062, 0.03, 0.068, 0.007, FEAT.SMILE),
+    mouth(-0.016, 0.07, 0.016, 0.07, 0.03, FEAT.MOUTH_O),
+    mouth(-0.028, 0.064, 0.026, 0.06, 0.007, FEAT.FLAT),
+    ...ear,
+    ...hair,
+    beard,
+    ...tache,
+    ...braids,
+    pony,
+  );
 }
 
 function beanie(k: Kit): Geo {
-  const { FEAT, ACC } = k;
-  const w = HW + 0.022;
-  const d = HD + 0.022;
-  const cuff = k.prep(block([0.2, w, d], [0.262, w, d]), 0xd0d0d0, 3);
-  const dome = k.prep(block([0.262, w - 0.008, d - 0.008], [0.36, w * 0.6, d * 0.6]));
-  const knit = paint(k, ["z.z.z.z.z.z.z.z.", ".z.z.z.z.z.z.z.z"], { z: { c: 0xffffff, src: ACC } }, (2 * w) / 16, 0, 0.25, () => -d - 0.003, FEAT.STRIPE);
-  const back = knit.map((g) => g.clone().rotateY(Math.PI));
-  const pom = k.prep(box(0.07, 0.07, 0.07, 0, 0.385, 0), 0xffffff, ACC);
-  const goggles = k.fixed(box(2 * w + 0.01, 0.05, 0.03, 0, 0.285, -d + 0.012), 0x16161c, FEAT.GOGGLES_UP);
-  const lens = paint(k, ["ooyyoooooo", "oyyooooooo"], { o: { c: 0xf08020 }, y: { c: 0xffe27a } }, 0.021, 0, 0.306, () => -d - 0.006, FEAT.GOGGLES_UP);
-  return k.merge(cuff, dome, ...knit, ...back, pom, goggles, ...lens);
+  const { FEAT } = k;
+  return k.merge(
+    k.prep(
+      loft([
+        [0.195, 0.102, 0.122, 0.12],
+        [0.24, 0.104, 0.12, 0.122],
+      ]),
+      0xb0b0b0,
+    ),
+    k.prep(
+      loft([
+        [0.24, 0.1, 0.112, 0.12],
+        [0.3, 0.09, 0.09, 0.13],
+        [0.345, 0.045, 0.02, 0.13, 0.008],
+      ]),
+    ),
+    k.fixed(
+      loft([
+        [0.2, 0.106, 0.134, 0.125],
+        [0.236, 0.106, 0.134, 0.125],
+      ]),
+      0x16181a,
+      FEAT.GOGGLES_UP,
+    ),
+  );
 }
 
 function helmet(k: Kit): Geo {
-  const w = HW + 0.026;
-  const d = HD + 0.026;
-  const shell = k.prep(block([0.19, w, d, 0.004], [0.27, w, d, 0.004]));
-  const top = k.prep(block([0.27, w, d, 0.004], [0.345, w * 0.66, d * 0.68]));
-  const pads = [-1, 1].map((s) => k.prep(box(0.03, 0.12, 0.1, s * (HW + 0.012), 0.13, 0.01), 0x606060));
-  const strap = k.fixed(box(2 * w + 0.006, 0.026, 2 * d + 0.004, 0, 0.175, 0.004), 0x1a1a22);
-  const frame = k.fixed(box(0.25, 0.082, 0.03, 0, 0.165, -d + 0.004), 0x14141a);
-  const lens = paint(
-    k,
-    ["ooyyooooooo", "oyyoooooorr", "yyooooorrrr"],
-    { o: { c: 0xf08020 }, y: { c: 0xffe27a }, r: { c: 0xa83a20 } },
-    0.0205,
-    0,
-    0.196,
-    () => -d - 0.014,
+  return k.merge(
+    k.prep(
+      loft([
+        [0.1, 0.112, 0.0, 0.12],
+        [0.2, 0.118, 0.125, 0.13],
+        [0.28, 0.108, 0.115, 0.125],
+        [0.33, 0.062, 0.06, 0.08],
+      ]),
+    ),
+    k.prep(box(0.2, 0.014, 0.05, 0, 0.215, -0.135), 0x707070),
+    k.fixed(
+      loft([
+        [0.125, 0.092, 0.128, 0.0],
+        [0.17, 0.1, 0.134, 0.0],
+        [0.198, 0.096, 0.128, 0.0],
+      ]),
+      0x1a1c1e,
+    ),
+    k.fixed(facet([-0.05, 0.19, -0.134], [0.0, 0.19, -0.137], [0.02, 0.135, -0.134], [-0.02, 0.135, -0.134]), 0x8a8468),
   );
-  return k.merge(shell, top, ...pads, strap, frame, ...lens);
 }
 
 function fur(k: Kit): Geo {
-  const w = HW + 0.03;
-  const d = HD + 0.03;
-  return k.merge(
-    k.prep(block([0.27, w * 0.85, d * 0.85], [0.36, w * 0.8, d * 0.8]), 0xc0b0a8),
-    k.prep(block([0.2, w, d], [0.285, w + 0.006, d + 0.006])),
-    k.prep(box(0.045, 0.16, 0.12, -w + 0.005, 0.13, 0.01)),
-    k.prep(box(0.045, 0.16, 0.12, w - 0.005, 0.13, 0.01)),
+  const flapUp = k.prep(box(0.03, 0.115, 0.13, 0.112, 0.255, 0.015).rotateZ(-0.12), 0x8c7c70);
+  const flapDown = k.prep(
+    loft([
+      [0.0, 0.012, 0.03, 0.05, -0.106],
+      [0.06, 0.017, 0.05, 0.08, -0.108],
+      [0.21, 0.017, 0.06, 0.09, -0.1],
+    ]),
+    0x8c7c70,
   );
+  const string = k.fixed(box(0.008, 0.1, 0.008, -0.106, -0.04, 0.0), 0x7b6f5e);
+  return k.merge(
+    k.prep(
+      loft([
+        [0.2, 0.1, 0.108, 0.122],
+        [0.28, 0.102, 0.1, 0.12],
+        [0.335, 0.07, 0.06, 0.09, 0.008],
+      ]),
+    ),
+    k.prep(
+      loft([
+        [0.198, 0.1, 0.124, 0.0, 0.0],
+        [0.275, 0.09, 0.132, 0.0, 0.006],
+      ]),
+      0x8c7c70,
+    ),
+    flapUp,
+    flapDown,
+    string,
+    k.fixed(
+      loft([
+        [0.222, 0.108, 0.138, 0.128],
+        [0.242, 0.108, 0.138, 0.128],
+      ]),
+      0x16181a,
+    ),
+    k.fixed(box(0.05, 0.036, 0.03, 0.006, 0.234, -0.148), 0x3a3c3e),
+    k.fixed(box(0.03, 0.024, 0.006, 0.006, 0.234, -0.166), 0xfff0b8),
+  );
+}
+
+function band(k: Kit, rings: Ring[], feat = 0): Geo[] {
+  const [lo, hi] = rings;
+  const third = (t: number) => lo.map((v, i) => (v ?? 0) + ((hi[i] ?? 0) - (v ?? 0)) * t) as Ring;
+  return [
+    k.prep(loft([lo, hi], false), 0xffffff, k.ACC, feat),
+    k.prep(
+      loft(
+        [third(0.35), third(0.65)].map((r) => [r[0], r[1] + 0.004, r[2] + 0.004, r[3] + 0.004, r[4]] as Ring),
+        false,
+      ),
+      0xc8ccc8,
+      1,
+      feat,
+    ),
+  ];
 }
 
 function torso(k: Kit): Geo {
   const { FEAT, ACC, INST } = k;
-  const zFront = (y: number) => -(0.112 + (0.15 - 0.112) * Math.min(1, Math.max(0, (y + 0.17) / 0.55))) - 0.004;
-  const lower = k.prep(block([-0.17, 0.165, 0.112], [0.38, 0.215, 0.15]));
-  const upper = k.prep(block([0.38, 0.215, 0.15], [0.57, 0.13, 0.1]), 0xf0f0f0);
-  const hem = k.prep(block([-0.19, 0.172, 0.12], [-0.13, 0.174, 0.122]), 0x909090);
-  const collar = k.prep(block([0.52, 0.105, 0.1], [0.62, 0.115, 0.11]), 0xc8c8c8);
-  const X = 0.4 / 18;
-  const quilt = paint(
-    k,
-    ["", "", "", "", "dddddddddddddddddd", "", "", "", "", "dddddddddddddddddd", "", "", "", "", "dddddddddddddddddd", "", "", "", "dddddddddddddddddd"].map(
-      (r) => r.padEnd(18, "."),
-    ),
-    { d: { c: 0xa8a0a8, src: INST } },
-    X * 0.93,
-    0,
-    0.37,
-    zFront,
+  const body = k.prep(
+    loft([
+      [-0.17, 0.172, 0.125, 0.135],
+      [-0.03, 0.19, 0.188, 0.13, 0.006],
+      [0.1, 0.196, 0.198, 0.125, 0.006],
+      [0.24, 0.202, 0.172, 0.135],
+      [0.4, 0.21, 0.142, 0.155],
+      [0.5, 0.17, 0.105, 0.15],
+      [0.575, 0.088, 0.075, 0.11],
+    ]),
   );
-  const stripe = paint(
+  const stripe = band(
     k,
-    ["aaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaa", "eeeeeeeeeeeeeeeeee"],
-    { a: { c: 0xffffff, src: ACC }, e: { c: 0x909090, src: ACC } },
-    X,
-    0,
-    0.32,
-    (y) => zFront(y) - 0.002,
+    [
+      [0.255, 0.21, 0.177, 0.145],
+      [0.325, 0.213, 0.166, 0.152],
+    ],
     FEAT.STRIPE,
   );
-  const back = [...quilt, ...stripe].map((g) => g.clone().rotateY(Math.PI));
-  const zip = paint(
-    k,
-    Array.from({ length: 24 }, (_, i) => (i % 2 ? "k" : "g")),
-    { k: { c: 0x20202a }, g: { c: 0xc8ccd8 } },
-    X,
-    0,
-    0.37,
-    (y) => zFront(y) - 0.004,
+  const placket = k.prep(facet([0.018, 0.5, -0.112], [-0.022, 0.5, -0.112], [-0.016, 0.1, -0.204], [0.022, 0.1, -0.204]), 0x585858, INST);
+  const placketLow = k.prep(facet([0.022, 0.1, -0.204], [-0.016, 0.1, -0.204], [-0.014, -0.15, -0.14], [0.022, -0.15, -0.14]), 0x585858, INST);
+  const chest = k.prep(
+    facet([0.05, 0.42, -0.146], [0.15, 0.42, -0.108], [0.15, 0.335, -0.122], [0.05, 0.335, -0.166]).translate(0, 0, -0.01),
+    0x808080,
+    INST,
+    FEAT.POCKETS,
   );
-  const pockets = [-0.105, 0.105].flatMap((x) =>
-    paint(
-      k,
-      ["kkkkk", "ddddd", "ddddd", "ddddd"],
-      { k: { c: 0x505050, src: INST }, d: { c: 0xc4bcc4, src: INST } },
-      X,
-      x,
-      0.05,
-      (y) => zFront(y) - 0.003,
-      FEAT.POCKETS,
+  const radio = [
+    k.fixed(box(0.05, 0.1, 0.034, -0.115, 0.4, -0.155), 0x16181a, FEAT.POCKETS),
+    k.fixed(box(0.01, 0.11, 0.01, -0.1, 0.5, -0.15), 0x16181a, FEAT.POCKETS),
+  ];
+  const grease = k.prep(
+    facet([0.05, 0.05, -0.205], [0.13, 0.08, -0.135], [0.12, -0.04, -0.14], [0.07, -0.06, -0.19]).translate(0, 0, -0.008),
+    0x4c4440,
+    INST,
+    FEAT.POCKETS,
+  );
+  const trim = k.prep(
+    loft(
+      [
+        [0.52, 0.14, 0.12, 0.17],
+        [0.6, 0.15, 0.13, 0.19],
+        [0.66, 0.13, 0.1, 0.18],
+      ],
+      false,
+    ),
+    0xd0d0d0,
+    ACC,
+    FEAT.FUR_TRIM,
+  );
+  const pack = k.merge(
+    k.prep(
+      loft([
+        [0.0, 0.14, -0.1, 0.27],
+        [0.2, 0.16, -0.1, 0.31],
+        [0.42, 0.12, -0.1, 0.25],
+      ]),
+      0xffffff,
+      ACC,
+      FEAT.BACKPACK,
     ),
   );
-  const trim = k.prep(block([0.55, 0.15, 0.14], [0.64, 0.15, 0.14]), 0xffffff, ACC, FEAT.FUR_TRIM);
-  const pack = k.merge(
-    k.prep(box(0.28, 0.36, 0.14, 0, 0.22, 0.21), 0xffffff, ACC, FEAT.BACKPACK),
-    k.prep(box(0.2, 0.14, 0.05, 0, 0.14, 0.3), 0x909090, ACC, FEAT.BACKPACK),
-  );
-  return k.merge(lower, upper, hem, collar, ...quilt, ...stripe, ...back, ...zip, ...pockets, trim, pack);
+  return k.merge(body, ...stripe, placket, placketLow, chest, ...radio, grease, trim, pack);
 }
 
 export function retroParts(k: Kit): Record<number, Geo> {
-  const { FEAT, PART, ACC, INST, CLOTH, SWAY } = k;
+  const { FEAT, PART, ACC, INST } = k;
   const glove = k.merge(
-    k.prep(block([-0.29, 0.062, 0.066], [-0.215, 0.07, 0.074]), 0xffffff, ACC, CLOTH),
-    k.prep(block([-0.4, 0.05, 0.062], [-0.285, 0.056, 0.074])),
-    k.prep(box(0.04, 0.07, 0.045, 0, -0.31, -0.085)),
+    k.prep(
+      loft([
+        [-0.285, 0.055, 0.058, 0.055],
+        [-0.2, 0.066, 0.068, 0.064],
+      ]),
+      0x9a9a9a,
+    ),
+    k.prep(
+      loft([
+        [-0.39, 0.026, 0.05, 0.02],
+        [-0.34, 0.042, 0.062, 0.04],
+        [-0.28, 0.045, 0.05, 0.044],
+      ]),
+    ),
+    k.prep(box(0.028, 0.075, 0.034, 0, -0.32, -0.07).rotateX(-0.12)),
   );
   const boot = k.merge(
-    k.prep(block([-0.09, 0.075, 0.085, 0.008], [0.09, 0.08, 0.085, 0.008])),
-    k.prep(block([-0.1, 0.078, 0.165, -0.075], [-0.01, 0.07, 0.12, -0.05])),
-    k.fixed(box(0.166, 0.03, 0.345, 0, -0.105, -0.072), 0x20202a, CLOTH),
-    k.fixed(box(0.165, 0.022, 0.175, 0, 0.05, 0.008), 0x30303a, CLOTH),
-    ...paint(k, ["l.l", ".l.", "l.l"], { l: { c: 0xfff4d0 } }, 0.022, 0, 0.03, () => -0.082, FEAT.LACES),
+    k.prep(
+      loft([
+        [-0.1, 0.07, 0.09, 0.1],
+        [0.02, 0.066, 0.075, 0.09],
+        [0.12, 0.08, 0.085, 0.1],
+      ]),
+    ),
+    k.prep(
+      loft([
+        [-0.105, 0.072, 0.25, 0.09],
+        [-0.06, 0.072, 0.245, 0.09],
+        [-0.01, 0.055, 0.13, 0.08],
+      ]),
+      0xd0d0d0,
+    ),
+    k.fixed(
+      loft([
+        [-0.125, 0.078, 0.262, 0.105],
+        [-0.095, 0.078, 0.262, 0.105],
+      ]),
+      0x16181a,
+    ),
+    k.prep(box(0.15, 0.03, 0.18, 0, 0.115, 0), 0xb8b0a0, 1, FEAT.LACES),
   );
   const ski = k.merge(
     k.prep(box(0.11, 0.03, 1.5, 0, -0.12, -0.05)),
     k.prep(box(0.11, 0.03, 0.2, 0, 0, 0).rotateX(0.55).translate(0, -0.075, -0.87)),
     k.fixed(box(0.114, 0.034, 0.16, 0, -0.12, -0.6), 0xffffff),
-    k.fixed(box(0.114, 0.034, 0.08, 0, -0.12, -0.42), 0xd02848),
-    k.fixed(box(0.114, 0.034, 0.16, 0, -0.12, 0.52), 0x2040b0),
+    k.fixed(box(0.114, 0.034, 0.08, 0, -0.12, -0.42), 0xb3281f),
+    k.fixed(box(0.114, 0.034, 0.16, 0, -0.12, 0.52), 0x3a4a5a),
     k.fixed(box(0.09, 0.05, 0.3, 0, -0.095, -0.05), 0x30303a),
   );
   const pole = k.merge(
@@ -258,45 +414,133 @@ export function retroParts(k: Kit): Record<number, Geo> {
     k.fixed(box(0.1, 0.018, 0.1, 0, -1.02, 0), 0x20202a),
   );
   const scarf = k.merge(
-    k.prep(block([0.5, 0.135, 0.13], [0.59, 0.12, 0.115])),
-    k.prep(block([0.24, 0.035, 0.012, -0.176], [0.52, 0.04, 0.016, -0.14]), 0xe8e8e8, INST, 0, SWAY, 0.57).translate(0.06, 0, 0),
-    k.prep(box(0.08, 0.03, 0.03, 0.06, 0.25, -0.176), 0x909090),
+    k.prep(
+      loft([
+        [0.47, 0.13, 0.09, 0.19],
+        [0.54, 0.115, 0.1, 0.2, -0.006],
+        [0.6, 0.09, 0.075, 0.15],
+      ]),
+    ),
+    k.prep(box(0.05, 0.075, 0.02, 0.05, 0.5, -0.105).rotateZ(0.05), 0x909090, INST),
   );
   const lowBody = k.merge(
-    k.prep(block([-0.17, 0.165, 0.112], [0.4, 0.215, 0.15])),
-    k.prep(block([0.4, 0.215, 0.15], [0.6, 0.11, 0.1])),
-    k.prep(block([-0.1, 0.055, 0.06], [0.5, 0.068, 0.07]), 0xd0d0d0).translate(-0.25, 0, 0),
-    k.prep(block([-0.1, 0.055, 0.06], [0.5, 0.068, 0.07]), 0xd0d0d0).translate(0.25, 0, 0),
+    k.prep(
+      loft([
+        [-0.17, 0.17, 0.12, 0.13],
+        [0.08, 0.195, 0.19, 0.125],
+        [0.4, 0.21, 0.14, 0.15],
+        [0.58, 0.09, 0.08, 0.11],
+      ]),
+    ),
+    k.prep(block([-0.1, 0.055, 0.06], [0.48, 0.065, 0.07]), 0xd0d0d0).translate(-0.25, 0, 0),
+    k.prep(block([-0.1, 0.055, 0.06], [0.48, 0.065, 0.07]), 0xd0d0d0).translate(0.25, 0, 0),
   );
   const lowHead = k.merge(
-    k.prep(block([0.02, 0.1, 0.1], [0.22, HW, HD])),
-    k.prep(block([0.2, HW + 0.02, HD + 0.02], [0.35, HW * 0.7, HD * 0.7]), 0xffffff, ACC),
-    ...paint(k, ["k..k", "....", ".kk."], { k: { c: 0x1a1420 } }, 0.035, 0, 0.17, () => FACE_Z),
+    k.prep(
+      loft([
+        [0.0, 0.05, 0.085, 0.03],
+        [0.1, 0.086, 0.106, 0.09],
+        [0.24, 0.088, 0.1, 0.1],
+      ]),
+    ),
+    k.prep(
+      loft([
+        [0.2, 0.1, 0.12, 0.12],
+        [0.33, 0.05, 0.06, 0.08],
+      ]),
+      0xffffff,
+      ACC,
+    ),
+    k.fixed(facet([-0.055, 0.17, -0.106], [0.055, 0.17, -0.106], [0.05, 0.145, -0.107], [-0.05, 0.145, -0.107]), 0x2a1c18),
   );
-  const lowLeg = k.merge(k.prep(block([-0.86, 0.07, 0.08], [0.02, 0.095, 0.1])), k.fixed(box(0.15, 0.1, 0.3, 0, -0.87, -0.05), 0x202028));
+  const lowLeg = k.merge(k.prep(block([-0.86, 0.075, 0.085], [0.02, 0.095, 0.1])), k.fixed(box(0.14, 0.1, 0.3, 0, -0.87, -0.06), 0x16181a));
   const lowFull = k.merge(
-    k.prep(block([0.85, 0.2, 0.13], [1.5, 0.26, 0.15])),
-    k.prep(block([0, 0.075, 0.09], [0.88, 0.09, 0.1]), 0x404048).translate(-0.1, 0, 0),
-    k.prep(block([0, 0.075, 0.09], [0.88, 0.09, 0.1]), 0x404048).translate(0.1, 0, 0),
-    k.fixed(block([1.52, 0.1, 0.1], [1.72, 0.12, 0.11]), 0xe8bfa4),
-    k.prep(block([1.7, 0.14, 0.13], [1.85, 0.09, 0.09]), 0xb0b0b0),
+    k.prep(
+      loft([
+        [0.85, 0.18, 0.13, 0.13],
+        [1.1, 0.2, 0.18, 0.13],
+        [1.4, 0.24, 0.13, 0.15],
+        [1.54, 0.09, 0.08, 0.1],
+      ]),
+    ),
+    k.prep(block([0, 0.075, 0.09], [0.88, 0.09, 0.1]), 0x606060).translate(-0.1, 0, 0),
+    k.prep(block([0, 0.075, 0.09], [0.88, 0.09, 0.1]), 0x606060).translate(0.1, 0, 0),
+    k.fixed(block([1.52, 0.08, 0.09], [1.74, 0.09, 0.1]), 0xb08a74),
+    k.prep(block([1.72, 0.1, 0.12], [1.84, 0.06, 0.08]), 0x808080),
   );
   return {
-    [PART.Pelvis]: k.prep(block([-0.13, 0.13, 0.1], [0.11, 0.16, 0.115])),
+    [PART.Pelvis]: k.prep(
+      loft([
+        [-0.16, 0.11, 0.1, 0.12],
+        [-0.04, 0.172, 0.12, 0.14],
+        [0.11, 0.175, 0.125, 0.135],
+      ]),
+    ),
     [PART.Torso]: torso(k),
     [PART.Scarf]: scarf,
     [PART.Head]: head(k),
     [PART.Beanie]: beanie(k),
     [PART.Helmet]: helmet(k),
     [PART.Fur]: fur(k),
-    [PART.UArm]: k.merge(k.prep(block([-0.3, 0.062, 0.066], [0.06, 0.08, 0.085]), 0xffffff, 3), k.prep(box(0.15, 0.03, 0.155, 0, -0.17, 0), 0xb0b0b0, 3)),
-    [PART.FArm]: k.prep(block([-0.25, 0.062, 0.066], [0.03, 0.062, 0.066]), 0xe8e8e8, 3),
+    [PART.UArm]: k.merge(
+      k.prep(
+        loft([
+          [-0.31, 0.062, 0.066, 0.066],
+          [-0.12, 0.072, 0.078, 0.076],
+          [0.02, 0.078, 0.086, 0.088],
+          [0.07, 0.05, 0.06, 0.06],
+        ]),
+        0xffffff,
+        3,
+      ),
+      ...band(
+        k,
+        [
+          [-0.19, 0.075, 0.08, 0.078],
+          [-0.135, 0.077, 0.083, 0.08],
+        ],
+        FEAT.STRIPE,
+      ),
+    ),
+    [PART.FArm]: k.prep(
+      loft([
+        [-0.25, 0.066, 0.07, 0.066],
+        [-0.2, 0.06, 0.064, 0.06],
+        [0.03, 0.064, 0.068, 0.072],
+      ]),
+      0xe0e0e0,
+      3,
+    ),
     [PART.Glove]: glove,
     [PART.Thigh]: k.merge(
-      k.prep(block([-0.43, 0.08, 0.085], [0.06, 0.1, 0.108])),
-      ...[-1, 1].map((s) => k.prep(box(0.012, 0.42, 0.045, s * 0.092, -0.2, 0), 0xffffff, ACC, FEAT.STRIPE)),
+      k.prep(
+        loft([
+          [-0.44, 0.082, 0.092, 0.08],
+          [-0.2, 0.092, 0.1, 0.105],
+          [0.06, 0.1, 0.11, 0.12],
+        ]),
+      ),
+      k.prep(facet([-0.05, -0.33, -0.098], [0.05, -0.33, -0.098], [0.046, -0.45, -0.094], [-0.046, -0.45, -0.094]), 0x605448, INST, FEAT.POCKETS),
     ),
-    [PART.Shin]: k.merge(k.prep(block([-0.4, 0.09, 0.095], [0.04, 0.078, 0.084]), 0xe0e0e0), k.prep(box(0.13, 0.12, 0.02, 0, -0.02, -0.09), 0xa0a0a0)),
+    [PART.Shin]: k.merge(
+      k.prep(
+        loft([
+          [-0.4, 0.1, 0.1, 0.112],
+          [-0.33, 0.084, 0.086, 0.1],
+          [-0.15, 0.09, 0.09, 0.105],
+          [0.04, 0.082, 0.092, 0.082],
+        ]),
+        0xe0e0e0,
+      ),
+      ...band(
+        k,
+        [
+          [-0.2, 0.09, 0.092, 0.107],
+          [-0.14, 0.092, 0.094, 0.107],
+        ],
+        FEAT.STRIPE,
+      ),
+    ),
     [PART.Boot]: boot,
     [PART.Ski]: ski,
     [PART.Pole]: pole,

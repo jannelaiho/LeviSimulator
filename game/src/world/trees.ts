@@ -132,41 +132,43 @@ class G {
 
 const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
 
+const LADEN: Record<TreeType, { w: number; lean: number; dark: number; rings: number }> = {
+  0: { w: 0.15, lean: 0.1, dark: 0.6, rings: 7 },
+  1: { w: 0.2, lean: 0.26, dark: 0.25, rings: 7 },
+  2: { w: 0.17, lean: -0.14, dark: 0.75, rings: 6 },
+  3: { w: 0.07, lean: 0.55, dark: 0.35, rings: 6 },
+};
+
 function retroTree(type: TreeType, simple: boolean): THREE.BufferGeometry {
   const g = new G();
-  const green = new THREE.Color(type === 2 ? "#2f6b4a" : "#1d5a48");
-  const deep = new THREE.Color(type === 2 ? "#1f4a3a" : "#123c3a");
-  const snow = new THREE.Color("#dfe8fb");
-  const segs = 5;
-  const cone = (y0: number, y1: number, r0: number, r1: number, c: THREE.Color, rot: number) => {
+  const { w, lean, dark, rings } = LADEN[type];
+  const snow = new THREE.Color("#b4bdb9");
+  const under = new THREE.Color("#1c2a2c");
+  const n = simple ? 4 : rings;
+  const segs = simple ? 4 : 5;
+  const r = rng(11 + type);
+  const row: number[][][] = [];
+  for (let k = 0; k <= n; k++) {
+    const y = k / n;
+    const lump = (k % 2 ? 1.22 : 0.72) + (r() - 0.5) * 0.3;
+    const rad = k === n ? 0.012 : w * (1 - 0.72 * y ** 1.4) * lump * (k === 0 ? 0.8 : 1);
+    const off = lean * y ** 2.6;
+    const droop = lean > 0.4 ? 0.3 * y ** 4 : 0.05 * Math.abs(lean) * y ** 4;
+    const pts: number[][] = [];
     for (let s = 0; s < segs; s++) {
-      const p = (k: number, r: number, y: number) => {
-        const a = (k / segs) * Math.PI * 2 + rot;
-        return [Math.cos(a) * r, y, Math.sin(a) * r];
-      };
-      g.tri(p(s, r0, y0), p(s, r1, y1), p(s + 1, r0, y0), c);
-      if (r1 > 0) g.tri(p(s + 1, r0, y0), p(s, r1, y1), p(s + 1, r1, y1), c);
+      const a = (s / segs) * Math.PI * 2 + k * 0.5;
+      const q = rad * (0.82 + r() * 0.4);
+      pts.push([off + Math.cos(a) * q, y - droop, Math.sin(a) * q]);
     }
-  };
-  if (type === 3) {
-    g.tube(0.022, 0.012, 0, 0.7, 3, new THREE.Color("#c9c6d2"));
-    cone(0.34, 0.62, 0.05, 0.2, new THREE.Color("#8d8fb0"), 0);
-    cone(0.62, 1, 0.2, 0, new THREE.Color("#c3cbea"), 0);
-    return g.geometry();
+    row.push(pts);
   }
-  g.tube(0.035, 0.03, 0, 0.2, 3, new THREE.Color("#5a3a2a"));
-  const tiers = simple ? 2 : type === 1 ? 4 : 3;
-  const width = type === 1 ? 0.21 : type === 2 ? 0.2 : 0.25;
-  for (let i = 0; i < tiers; i++) {
-    const f = i / tiers;
-    const y0 = 0.14 + f * 0.8;
-    const top = i === tiers - 1 ? 1 : 0.14 + ((i + 1.45) / tiers) * 0.8;
-    const r = width * (1 - f * 0.72);
-    const cut = type === 1 ? 0.25 : 0.5;
-    const ym = y0 + (top - y0) * cut;
-    cone(y0, ym, r, r * (1 - cut * 0.9), i % 2 ? green : deep, i * 0.6);
-    cone(ym, top, r * (1 - cut * 0.9), 0, snow, i * 0.6);
-  }
+  for (let k = 0; k < n; k++)
+    for (let s = 0; s < segs; s++) {
+      const t = (s + 1) % segs;
+      const c = k % 2 === 0 && (s + k) % segs < segs * dark ? under : snow;
+      g.tri(row[k][s], row[k + 1][s], row[k][t], c);
+      g.tri(row[k][t], row[k + 1][s], row[k + 1][t], c);
+    }
   return g.geometry();
 }
 

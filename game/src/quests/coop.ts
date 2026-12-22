@@ -913,10 +913,10 @@ export class Coop {
     g.members.forEach((id, i) => {
       const m = ms[i];
       const n = this.name(g, id);
-      if (!m) bad.push(`${n} not in sight`);
-      else if (m.interior) bad.push(`${n} is indoors`);
+      if (!m) bad.push(`${n}: not in sight`);
+      else if (m.interior) bad.push(`${n}: indoors, come out`);
       else if (m.mode !== "walk" && m.mode !== "crashed") bad.push(m.mode === "ski" ? `${n}: skis off (${SKIS_KEY})` : `${n} must walk`);
-      else if (!ms.some((o, j) => j !== i && o && d2(m.x, m.z, o.x, o.z) <= CONGA_GAP)) bad.push(`${n} too far from the line`);
+      else if (!ms.some((o, j) => j !== i && o && d2(m.x, m.z, o.x, o.z) <= CONGA_GAP)) bad.push(`${n}: too far from the line`);
     });
     return { ok: !bad.length, why: bad.slice(0, 2).join(" · ") };
   }

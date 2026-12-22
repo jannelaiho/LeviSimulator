@@ -7,6 +7,7 @@ import { ArmWrestle } from "./armwrestle";
 import type { BarCtx, BarGame } from "./bargamesTypes";
 
 import { stripEmoji } from "../ui/theme";
+import { onTouch } from "../ui/touchTexts";
 
 const CSS = `
 .bg-hud{position:absolute;left:50%;top:16px;transform:translateX(-50%);min-width:300px;max-width:560px;padding:9px 16px 10px;text-align:center;display:none;z-index:6;pointer-events:none;font:400 14px/1.35 var(--f-body)}
@@ -88,7 +89,7 @@ export class BarUi {
   }
 
   show(title: string, msg: string, help = ""): void {
-    this.hud.innerHTML = `<div class="t">${stripEmoji(title)}</div><div class="m">${msg}</div>${help ? `<div class="h">${help}</div>` : ""}`;
+    this.hud.innerHTML = `<div class="t">${stripEmoji(title)}</div><div class="m">${msg}</div>${help ? `<div class="h">${onTouch(help)}</div>` : ""}`;
     this.hud.classList.add("show");
     this.closeAt = 0;
   }

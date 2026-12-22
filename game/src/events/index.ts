@@ -67,6 +67,7 @@ import type { Outfit } from "../npc/look";
 import type { Role } from "../npc/talk";
 import type { Look } from "../npc/rig";
 import type { Rng } from "../npc/rng";
+import { onTouch } from "../ui/touchTexts";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
 
@@ -981,7 +982,7 @@ export class EventSystem {
     if (this.hooted.size > 300) this.hooted.clear();
     let h = 0;
     for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
-    this.say(lines[Math.abs(h + k) % lines.length], x, y, z);
+    this.say(onTouch(lines[Math.abs(h + k) % lines.length]), x, y, z);
   }
 
   private spectators(

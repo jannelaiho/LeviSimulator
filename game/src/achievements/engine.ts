@@ -385,7 +385,7 @@ export class AchEngine {
     if (!def || !(value >= def.min && value <= def.max)) return;
     this.add(`r:${board}`, 1);
     if (def.best === "max") this.max(`b:${board}`, value);
-    if (board === "hunt.fur" || board === "hunt.bird") this.add("hunt_legal", 1);
+    if (board === "hunt.fur" || board === "hunt.bird" || board === "hunt.moose") this.add("hunt_legal", 1);
     else if (board === "town.conga") this.max("conga", value);
     else if (board === "fish.big") this.max("fish_kg", value);
   }
@@ -403,6 +403,7 @@ export class AchEngine {
         if (!/^[a-z]{2,16}$/.test(m)) continue;
         this.put("fg_moments", m);
         this.flag(`fg_${m}`);
+        if (m === "bear") this.put("fg_animals", m);
         if (m === "mate" && counts) this.add("fg_mates", 1);
       }
     } else if (e.k === "best") this.max("fg_best", Number(e.n));

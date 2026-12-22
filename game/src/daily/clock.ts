@@ -28,6 +28,11 @@ export function helsinki(ms: number): { y: number; m: number; d: number; ofDay: 
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), ofDay: ms + 2 * 3600_000 - Math.floor((ms + 2 * 3600_000) / DAY_MS) * DAY_MS };
 }
 
+export function dateOf(ms: number): string {
+  const { y, m, d } = helsinki(ms);
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
 export function dayOf(ms: number): number {
   const h = helsinki(ms);
   return Math.round(Date.UTC(h.y, h.m - 1, h.d) / DAY_MS);

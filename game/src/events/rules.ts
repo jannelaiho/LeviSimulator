@@ -113,10 +113,20 @@ const LICHEN_S = 2.5;
 export const grazing = (left: number): number => (left > 0 ? Math.min(1, (LICHEN_S - left) * 2.5, left * 2.5) : 0);
 const ON_PLACE_M = 1.2;
 
-/** A start place nobody stands on: `turn` parts friends who sign up in the same moment, before they see each other move. */
-export function freeStart(places: readonly (readonly number[])[], players: readonly { x: number; z: number }[], turn: number): number {
-  const free = places.map((_, i) => i).filter((i) => !players.some((p) => Math.hypot(p.x - places[i][0], p.z - places[i][1]) < ON_PLACE_M));
-  return free.length ? free[turn % free.length] : turn % places.length;
+/** Friends at one sign-up point, which reaches 12 m to each side, or at the start it leads to. */
+const SIGN_UP_M = 25;
+type Spot = { x: number; z: number };
+const apart = (p: Spot, q: Spot) => Math.hypot(p.x - q.x, p.z - q.z);
+
+/** The place of this player's rank by id among those signing up or already at the start, so friends who cannot yet see each other move still part; else the next one nobody stands on. */
+export function startPlace(places: readonly (readonly number[])[], me: Spot & { id: number }, others: readonly (Spot & { id: number })[]): number {
+  const spots = places.map(([x, z]) => ({ x, z }));
+  const rank = others.filter((o) => o.id < me.id && (apart(o, me) < SIGN_UP_M || apart(o, spots[0]) < SIGN_UP_M)).length;
+  for (let k = 0; k < spots.length; k++) {
+    const i = (rank + k) % spots.length;
+    if (!others.some((o) => apart(o, spots[i]) < ON_PLACE_M)) return i;
+  }
+  return rank % spots.length;
 }
 export const DERBY_LANES = [-4, -1.4, 1.4, 4];
 export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;

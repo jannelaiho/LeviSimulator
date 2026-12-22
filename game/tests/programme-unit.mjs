@@ -6,7 +6,7 @@ const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { Rules, DERBY_GRID, DERBY_HEAT, DERBY_HERDER, DERBY_LINEUP, freeStart, grazing } from "./src/events/rules.ts";`,
+      `export { Rules, DERBY_GRID, DERBY_HEAT, DERBY_HERDER, DERBY_LINEUP, grazing, startPlace } from "./src/events/rules.ts";`,
       `export { slalomField, bigairField, raceOrder, REINDEER_ODDS } from "./src/events/schedule.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
       `export { EventJoin } from "./src/events/join.ts";`,
@@ -206,13 +206,42 @@ const DAY3 = 2 * 1440;
     [1.4, 0],
     [-1.4, 0],
   ];
-  const on = (...spots) => spots.map(([x, z]) => ({ x, z }));
-  ok(g.freeStart(places, [], 0) === 0, "an empty start gives the first place");
-  ok(g.freeStart(places, on([20, 0], [0, 9]), 0) === 0, "bystanders do not matter");
-  ok(g.freeStart(places, on([0.2, 0]), 0) === 1, "a place somebody stands on is skipped");
-  ok(g.freeStart(places, on([0, 0]), 1) === 2, "friends who sign up in the same moment part, also when a place is taken");
-  ok(g.freeStart(places, on([-1.4, 0]), 2) === 0, "more friends than free places still get a free one");
-  ok(g.freeStart(places, on([0, 0], [1.4, 0], [-1.4, 0]), 4) === 1, "a full start still gives a place");
+  const on = (...spots) => spots.map(([x, z], i) => ({ id: 100 + i, x, z }));
+  const place = (others, me = { id: 1, x: 60, z: 0 }) => g.startPlace(places, me, others);
+  ok(place([]) === 0, "an empty start gives the first place");
+  ok(place(on([20, 0], [0, 9])) === 0, "bystanders do not matter");
+  ok(place(on([0.2, 0])) === 1, "a place somebody stands on is skipped");
+  ok(place(on([0, 0], [1.4, 0], [-1.4, 0])) === 0, "a full start still gives a place");
+  ok(place([{ id: 2, x: 61, z: 0 }], { id: 7, x: 60, z: 0 }) === 1, "the second of two friends takes the second place");
+}
+
+{
+  const places = [0, 1.4, -1.4, 2.8, -2.8].map((x) => [x, 0]);
+  const SEEN_AFTER_MS = 300;
+  const shared = (office, order, gap) => {
+    const taken = new Map();
+    order.forEach((id, turn) => {
+      const others = order
+        .filter((o) => o !== id)
+        .map((o) => {
+          const t = taken.get(o);
+          const seen = t && (turn - t.turn) * gap > SEEN_AFTER_MS;
+          return { id: o, x: seen ? places[t.place][0] : office + o * 0.5, z: 0 };
+        });
+      taken.set(id, { turn, place: g.startPlace(places, { id, x: office + id * 0.5, z: 0 }, others) });
+    });
+    return new Set([...taken.values()].map((t) => t.place)).size < order.length;
+  };
+  const orders = (ids) => (ids.length < 2 ? [ids] : ids.flatMap((id) => orders(ids.filter((i) => i !== id)).map((rest) => [id, ...rest])));
+  const all = orders([1, 2, 3, 4, 5]);
+  for (const [name, office] of [
+    ["beside the start", 10],
+    ["far from the start", 300],
+  ])
+    ok(
+      [0, 100, 200, 400].every((gap) => !all.some((order) => shared(office, order, gap))),
+      `five friends who sign up ${name} in any order and pace never share a place`,
+    );
 }
 
 {

@@ -53,11 +53,25 @@ export function validSnowball(op: string, d: Data, s: St): boolean {
   return false;
 }
 
+const validMatch = (d: Data): boolean =>
+  d.length === 5 && n(d, 0, 0, FIGHT_SPOTS - 1) && n(d, 1, 0, CLOCK_MOD - 1) && n(d, 2, 0, 1e7) && n(d, 3, 1, FIGHT_MAX_ROUNDS) && n(d, 4, 20, 600);
+
+function validHistory(d: Data): boolean {
+  if (!n(d, 0, 0, CLOCK_MOD - 1) || !n(d, 1, 0, 1e7)) return false;
+  if (d[1] === 0) return d.length === 3 && n(d, 2, 0, 1e4);
+  if (d.length < 3 || d.length > 8) return false;
+  return d.every((v, i) => i < 2 || (typeof v === "string" && /^([\w-]{8}){1,4}$/.test(v)));
+}
+
 export function validFight(op: string, d: Data, s: St): boolean {
+  // the history of a match may also come from somebody indoors, and be asked for before the first position is sent
+  if (op === "prog") return d.length === 1 && d[0] === 0;
+  if (op === "roster") return d.length === 6 && validMatch([d[1], d[0], d[2], d[3], d[4]]) && n(d, 5, 0, 1);
+  if (op === "pass") return validHistory(d);
   if (!s || s[11]) return false;
   switch (op) {
     case "open":
-      return d.length === 5 && n(d, 0, 0, FIGHT_SPOTS - 1) && n(d, 1, 0, CLOCK_MOD - 1) && n(d, 2, 0, 1e7) && n(d, 3, 1, FIGHT_MAX_ROUNDS) && n(d, 4, 20, 600);
+      return validMatch(d);
     case "join":
       return d.length === 3 && n(d, 0, 0, CLOCK_MOD - 1) && n(d, 1, 0, 1) && n(d, 2, 0, CLOCK_MOD - 1);
     case "leave":

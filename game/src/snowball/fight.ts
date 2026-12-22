@@ -34,10 +34,26 @@ export interface Spot {
   az: number;
 }
 
-type Ev =
+export type Ev =
   | { t: number; k: "hitP"; victim: number; by: number; slot: number; head: boolean }
   | { t: number; k: "hitN"; slot: number; by: number; head: boolean }
   | { t: number; k: "grab" | "cap" | "drop"; who: number; team: number };
+
+export interface Entry {
+  id: number;
+  team: number;
+  t: number;
+}
+
+const same = (a: Ev, b: Ev): boolean =>
+  a.t === b.t &&
+  a.k === b.k &&
+  (a.k === "hitP"
+    ? a.victim === (b as typeof a).victim
+    : a.k === "hitN"
+      ? a.by === (b as typeof a).by && a.slot === (b as typeof a).slot
+      : a.who === (b as typeof a).who);
+const order = (e: Ev): number => (e.k === "hitP" ? e.victim * 32 + 31 : e.k === "hitN" ? e.by * 32 + e.slot : e.who * 32 + 16 + e.team);
 
 interface Seg {
   t: number;
@@ -58,8 +74,10 @@ export interface Match {
   roundS: number;
   sched: boolean;
   host: number;
-  roster: { id: number; team: number; t: number }[];
+  roster: Entry[];
   log: Ev[];
+  /** What came in live while the match's history was on its way. */
+  fresh: { roster: Entry[]; log: Ev[] } | null;
   score: [number, number];
   hits: Map<number, number>;
   out: Map<string, number>;
@@ -238,6 +256,7 @@ export class Fight {
       host,
       roster: [],
       log: [],
+      fresh: null,
       score: [0, 0],
       hits: new Map(),
       out: new Map(),
@@ -285,6 +304,41 @@ export class Fight {
     return m;
   }
 
+  /** Adds one event; a repeated one counts once, and the order is the same for everybody. */
+  note(m: Match, e: Ev): void {
+    e.t = Math.round(e.t);
+    m.fresh?.log.push(e);
+    if (m.log.some((q) => same(q, e))) return;
+    m.log.push(e);
+    m.log.sort((a, b) => a.t - b.t || order(a) - order(b));
+    m.dirty = true;
+  }
+  enter(m: Match, r: Entry): void {
+    r.t = Math.round(r.t);
+    m.fresh?.roster.push(r);
+    if (m.roster.some((q) => q.id === r.id && q.t === r.t && q.team === r.team)) return;
+    m.roster.push(r);
+    m.roster.sort((a, b) => a.t - b.t || a.id - b.id || a.team - b.team);
+    m.dirty = true;
+  }
+
+  /** Another room: none of its matches are ours. */
+  forget(): void {
+    for (const m of this.matches.values()) this.walkOff(m);
+    this.matches.clear();
+    this.joined = 0;
+  }
+  /** Drops what was noted on the clock of a lost connection. */
+  dropStray(m: Match): void {
+    const from = m.key - 2 * GATHER_S * 1000;
+    m.log = m.log.filter((e) => e.t >= from);
+    m.roster = m.roster.filter((r) => r.t >= from);
+    m.dirty = true;
+  }
+  allOut(m: Match, t: number): void {
+    for (const id of this.players(m).keys()) this.enter(m, { id, team: -1, t });
+  }
+
   private counts(m: Match, t: number): [number, number] {
     const team = new Map<number, number>();
     for (const r of m.roster)
@@ -322,8 +376,7 @@ export class Fight {
     const me = this.o.selfId();
     const c = this.counts(m, now);
     const team = c[0] <= c[1] ? 0 : 1;
-    m.roster.push({ id: me, team, t: now });
-    m.dirty = true;
+    this.enter(m, { id: me, team, t: now });
     this.joined = m.key;
     this.o.send("join", [modT(m.key), team, modT(now)]);
     return team;
@@ -333,9 +386,8 @@ export class Fight {
     const now = this.o.now();
     const me = this.o.selfId();
     if (this.teamOf(m, me) < 0) return;
-    m.roster.push({ id: me, team: -1, t: now });
+    this.enter(m, { id: me, team: -1, t: now });
     if (m.flag[0] === me || m.flag[1] === me) this.event(m, "drop", m.flag[0] === me ? 0 : 1);
-    m.dirty = true;
     if (this.joined === m.key) this.joined = 0;
     this.o.send("leave", [modT(m.key), modT(now)]);
   }
@@ -343,48 +395,49 @@ export class Fight {
   event(m: Match, k: "grab" | "cap" | "drop", team: number): void {
     const now = this.o.now();
     const me = this.o.selfId();
-    m.log.push({ t: now, k, who: me, team });
-    m.dirty = true;
+    this.note(m, { t: now, k, who: me, team });
     this.o.send("mark", [modT(m.key), k === "grab" ? 2 : k === "cap" ? 3 : 4, team, 0, modT(now)]);
   }
 
   playerHit(m: Match, victim: number, by: number, slot: number, head: boolean, t: number): void {
-    m.log.push({ t, k: "hitP", victim, by, slot, head });
-    m.dirty = true;
+    this.note(m, { t, k: "hitP", victim, by, slot, head });
   }
   npcHit(m: Match, slot: number, by: number, head: boolean, t: number, send: boolean): void {
-    m.log.push({ t, k: "hitN", slot, by, head });
-    m.dirty = true;
+    this.note(m, { t, k: "hitN", slot, by, head });
     if (send) this.o.send("mark", [modT(m.key), 1, slot, head ? 1 : 0, modT(t)]);
+  }
+
+  /** The match with this key, made if the spot is free; of two at one spot the earlier stays. */
+  ensure(spotId: number, key: number, seed: number, rounds: number, roundS: number, sched: boolean, host = 0): Match | null {
+    const spot = this.spots[spotId];
+    const have = this.matches.get(key);
+    if (!spot || have) return have ?? null;
+    const other = this.at(spot.id);
+    if (other) {
+      if (other.key <= key) return null;
+      this.matches.delete(other.key);
+      if (this.joined === other.key) this.joined = 0;
+    }
+    const m = this.make(spot, key, seed, rounds, roundS, sched, host);
+    this.matches.set(key, m);
+    return m;
   }
 
   receive(id: number, op: string, d: number[], unwrap: (tMod: number) => number): void {
     if (op === "open") {
-      const spot = this.spots[d[0]];
-      if (!spot) return;
-      const key = unwrap(d[1]);
-      if (this.matches.has(key)) return;
-      const other = this.at(spot.id);
-      if (other) {
-        if (other.key <= key) return;
-        this.matches.delete(other.key);
-        if (this.joined === other.key) this.joined = 0;
-      }
-      this.matches.set(key, this.make(spot, key, d[2], d[3], d[4], false, id));
-      this.stats.opened++;
+      const known = this.matches.size;
+      if (this.ensure(d[0], unwrap(d[1]), d[2], d[3], d[4], false, id) && this.matches.size > known) this.stats.opened++;
       return;
     }
     const m = this.matches.get(unwrap(d[0]));
     if (!m) return;
-    if (op === "join") m.roster.push({ id, team: d[1] ? 1 : 0, t: unwrap(d[2] ?? 0) });
-    else if (op === "leave") m.roster.push({ id, team: -1, t: unwrap(d[1] ?? 0) });
+    if (op === "join") this.enter(m, { id, team: d[1] ? 1 : 0, t: unwrap(d[2] ?? 0) });
+    else if (op === "leave") this.enter(m, { id, team: -1, t: unwrap(d[1] ?? 0) });
     else if (op === "mark") {
       const t = unwrap(d[4]);
-      if (d[1] === 1) m.log.push({ t, k: "hitN", slot: d[2], by: id, head: !!d[3] });
-      else m.log.push({ t, k: d[1] === 2 ? "grab" : d[1] === 3 ? "cap" : "drop", who: id, team: d[2] });
+      if (d[1] === 1) this.note(m, { t, k: "hitN", slot: d[2], by: id, head: !!d[3] });
+      else this.note(m, { t, k: d[1] === 2 ? "grab" : d[1] === 3 ? "cap" : "drop", who: id, team: d[2] });
     }
-    m.roster.sort((a, b) => a.t - b.t);
-    m.dirty = true;
   }
 
   private P(m: Match, t: number, u: number, w: number, out = _o): number[] {

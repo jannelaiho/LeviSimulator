@@ -4,6 +4,7 @@ import type { FlipState, VehicleState } from "../sim/driveTypes";
 import { driveOf } from "../sim/vehicle";
 import { isMoving } from "../sim/vehicleBase";
 import type { Net } from "../net";
+import { senderNear } from "../net/heard";
 import { PK, wireToYaw, yawToWire, type WireParked } from "../net/protocol";
 import { propsRegistry } from "../world/props";
 import { PROP_KIND } from "./propKinds";
@@ -12,8 +13,8 @@ import type { DriveSystem } from ".";
 const SEND_MS = 100;
 // slightly under the sim's 80 m wakeProp range
 const WAKE_RANGE = 75;
-/** whoever reports a car must have found it about where it stood */
-const FOUND_M = 100;
+/** only from here can a car be taken from the player who drives it */
+const TAKE_OVER_M = 100;
 const B = 101;
 
 interface Track {
@@ -23,7 +24,6 @@ interface Track {
   wakeAt: number;
   owner?: number;
   driving?: boolean;
-  at?: { x: number; z: number };
 }
 
 const keyOf = (p: WireParked): string => `${p.slice(0, 8).join(",")},${p[8] & ~PK.alarm}`;
@@ -84,10 +84,9 @@ export class ParkedSync {
 
   private receive(owner: number, p: WireParked): void {
     this.stats.recv++;
-    if (owner && !this.found(owner, p)) return;
+    if (owner && !this.free(owner, p)) return;
     const t = this.track(p[0]);
     t.key = keyOf(p);
-    t.at = { x: p[1] / 100, z: p[2] / 100 };
     if (p[8] & PK.taken) {
       this.drive.netTaken.add(p[0]);
       t.owner = owner || undefined;
@@ -99,12 +98,10 @@ export class ParkedSync {
     t.target = p;
   }
 
-  private found(owner: number, p: WireParked): boolean {
-    const t = this.tracks.get(p[0]);
-    if (this.drive.netTaken.has(p[0]) && (!t?.owner || t.owner === owner)) return true;
-    const props = propsRegistry.current?.takeables();
-    const at = t?.at ?? props?.[p[0]];
-    return at ? Math.hypot(at.x - p[1] / 100, at.z - p[2] / 100) <= FOUND_M : !props;
+  private free(sender: number, p: WireParked): boolean {
+    const driver = this.tracks.get(p[0])?.owner;
+    if (!driver || driver === sender || !this.net.remotes.map.get(driver)?.cur) return true;
+    return senderNear(this.net.remotes.map, driver, p[1] / 100, p[2] / 100, TAKE_OVER_M);
   }
 
   private release(owner: number): void {
@@ -157,7 +154,6 @@ export class ParkedSync {
         this.tok -= 1;
         this.stats.sent++;
         t.key = key;
-        t.at = { x: v.x, z: v.z };
         t.sentAt = this.time;
       }
     }
@@ -197,7 +193,6 @@ export class ParkedSync {
     this.stats.sent++;
     t.sentAt = this.time;
     t.key = keyOf(w);
-    t.at = { x: v.x, z: v.z };
     t.target = null;
     t.driving = driving;
   }

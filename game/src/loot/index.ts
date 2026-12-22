@@ -69,7 +69,7 @@ type Target = { k: "spot"; sp: LootSpot; st: Stocked } | { k: "drop"; d: Drop };
 
 const SCATTER = ["AAH!", "Mitä?!", "Gunshots?!", "Not again!", "PERKELE!", "Was that a bear?!"];
 const V = new THREE.Vector3();
-const DROPS_EACH = 8;
+const DROPS_EACH = 20;
 const dropId = (d: Drop) => `d${d.who}:${d.gid}`;
 
 interface LampFx {

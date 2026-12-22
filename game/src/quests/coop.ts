@@ -1010,7 +1010,7 @@ export class Coop {
       case "shared_round": {
         if (c.drinks > 0) {
           const venue = (s.interior?.id ?? (s.player.mode === "inside" ? (s.player.venueId ?? "") : "")).split(":")[0];
-          if (venue) this.send("mark", g.qid, [g.host, venue.slice(0, 32)]);
+          if (venue && this.send("mark", g.qid, [g.host, venue.slice(0, 32)])) g.marks.set(self, { venue: venue.slice(0, 32), t: now() });
         }
         if (!host) break;
         const tt = now();

@@ -2,16 +2,17 @@ import assert from "node:assert/strict";
 import { buildArt } from "./helpers/art.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
-const clock = 100_000;
+let clock = 100_000;
 performance.now = () => clock;
 
 const out = await buildArt({
   contents: `
 export * from "./src/net/heard.ts";
 export { LootNet } from "./src/loot/net.ts";
-export { GiveNet } from "./src/social/give.ts";`,
+export { GiveNet } from "./src/social/give.ts";
+export { PlayerGive } from "./src/social/players.ts";`,
 });
-const { senderNear, HeardLimit, firstTime, LootNet, GiveNet } = await import(
+const { senderNear, HeardLimit, LootNet, GiveNet, PlayerGive } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -38,8 +39,6 @@ const { senderNear, HeardLimit, firstTime, LootNet, GiveNet } = await import(
 {
   const l = new HeardLimit(2, 10);
   assert.deepEqual([l.ok(1, 0), l.ok(1, 1), l.ok(1, 2), l.ok(2, 2), l.ok(1, 10.5)], [true, true, false, true, true], "each sender has their own allowance");
-  const seen = new Set();
-  assert.deepEqual([firstTime(seen, "A", "#1"), firstTime(seen, "B", "#1"), firstTime(seen, "A", "#2")], [true, false, false]);
 }
 
 {
@@ -54,16 +53,18 @@ const { senderNear, HeardLimit, firstTime, LootNet, GiveNet } = await import(
   loot.onEvent = (_f, kind) => events.push(kind);
   const says = (id, op, data) => net.hearQuest(id, "x", op, "loot", data);
   says(3, "mark", [1, 1, 0, 1, 2]);
-  says(3, "prog", [1, 0, 0, 0]);
+  says(3, "prog", [1, 0, 80000, 100]);
   says(3, "roster", [1, 1, 0x7fffff, 0, 0, 0, 0, 0]);
   assert.deepEqual([taken, events], [[], []], "a stranger far away empties no spots and throws no firecrackers here");
   says(2, "mark", [1, 1, 4, 400]);
-  says(2, "prog", [1, 0, 0, 0]);
+  says(2, "prog", [1, 0, 80000, 100]);
   assert.deepEqual([taken, events], [[4], [1]], "who is there does");
   loot.flush(1, 1);
   says(3, "roster", [1, 1, 1, 0, 0, 0, 0, 0]);
+  assert.deepEqual(taken, [4, 0], "a newcomer believes the answers to their question");
+  clock += 60_000;
   says(3, "roster", [1, 1, 2, 0, 0, 0, 0, 0]);
-  assert.deepEqual(taken, [4, 0], "a newcomer believes the first answer to their question only");
+  assert.deepEqual(taken, [4, 0], "but not later");
 }
 
 {
@@ -74,5 +75,21 @@ const { senderNear, HeardLimit, firstTime, LootNet, GiveNet } = await import(
   near = true;
   assert.equal(offers("constructor"), null, "nor one that does not exist");
   assert.ok(offers("beer"), "a friend at arm's length does");
+}
+
+{
+  const state = { player: { x: 0, z: 0 }, interior: null };
+  const net = { ...questNet(), selfId: 1, client: { isOnline: true }, sendQuest: () => true, remotes: { map: new Map() } };
+  const { give } = new PlayerGive({ net, getState: () => state, toast: () => {}, commands: [], choice: {} });
+  const offered = (cur) => {
+    give.inc = null;
+    net.remotes.map.set(5, { id: 5, nick: "Friend", cur });
+    net.hearQuest(5, "Friend", "open", "give", [1, 5, "drink", "beer", 1, 3, 4]);
+    return !!give.pendingLabel();
+  };
+  const outdoors = [offered({ x: 5, z: 0, interior: "" }), offered({ x: 50, z: 0, interior: "" }), offered({ x: 1, z: 0, interior: "bar" }), offered(null)];
+  assert.deepEqual(outdoors, [true, false, false, false], "a hand-over needs a giver beside me in the same place");
+  state.interior = { id: "bar", x: 3, z: 3 };
+  assert.deepEqual([offered({ x: 4, z: 3, interior: "bar" }), offered({ x: 4, z: 3, interior: "pub" })], [true, false], "indoors too");
 }
 console.log("heard-unit: ok");

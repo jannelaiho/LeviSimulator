@@ -111,6 +111,7 @@ export interface FightOptions {
   send: (op: string, data: number[]) => boolean;
   npcThrow: (m: Match, slot: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, t0: number, lob: boolean, aim: number) => void;
   me: () => { x: number; y: number; z: number } | null;
+  near: (id: number, at: Spot, metres: number) => boolean;
   other: (id: number) => { x: number; y: number; z: number } | null;
   say: (text: string, x: number, y: number, z: number) => void;
 }
@@ -430,7 +431,7 @@ export class Fight {
     if (!spot || have) return have ?? null;
     const other = this.at(spot.id);
     if (other) {
-      if (other.key <= key || other.sched || other.key <= this.o.now()) return null;
+      if (other.key <= key || other.key <= this.o.now()) return null;
       this.matches.delete(other.key);
       if (this.joined === other.key) this.joined = 0;
     }
@@ -442,8 +443,7 @@ export class Fight {
   private believesOpen(id: number, d: number[], key: number): boolean {
     if (!this.mayBeOn(key, d[3], d[4])) return false;
     const spot = this.spots[d[0]];
-    const p = this.o.other(id);
-    return !!spot && (!p || Math.hypot(p.x - spot.x, p.z - spot.z) <= OPENER_M);
+    return !!spot && this.o.near(id, spot, OPENER_M);
   }
   /** Whether a match somebody tells about can be on now. */
   mayBeOn(key: number, rounds: number, roundS: number): boolean {

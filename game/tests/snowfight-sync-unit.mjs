@@ -63,6 +63,7 @@ const enter = (nick, { old = false, resume = null, renew = false } = {}) => {
       send: (op, d) => (p.online ? (post(p, op, d), true) : false),
       npcThrow: noop,
       me: () => null,
+      near: (id, at, metres) => p.near?.(id, at, metres) ?? true,
       other: () => null,
       say: noop,
     });
@@ -476,22 +477,25 @@ for (const wait of [1, 1.7, 2.4, 3.1]) {
   said(9, "open", [0, at(400), 1, 2, 60]);
   said(9, "open", [0, at(8), 1, 5, 600]);
   ok(a.fight.matches.size === 0, "nor one far ahead, or one that takes the spot for an hour");
-  a.fight.o.other = () => ({ x: spot.x + 300, y: 0, z: spot.z });
+  a.near = (_id, at, metres) => Math.hypot(at.x - spot.x - 300, at.z - spot.z) <= metres;
   said(9, "open", [0, at(8), 1, 2, 60]);
   ok(a.fight.matches.size === 0, "nor one opened from across the map");
   const m = a.fight.open(spot);
   a.fight.join(m);
   run(12);
-  a.fight.o.other = () => null;
+  a.near = null;
   said(9, "open", [0, M.modT(m.key - 1000), 1, 2, 60]);
   ok(only(a) === m && a.fight.joined === m.key, "a match under way is not replaced");
+  said(9, "mark", [M.modT(m.key), 1, 15, 0, at(0)]);
+  said(9, "mark", [M.modT(m.key), 3, 7, 0, at(0)]);
+  said(9, "mark", [M.modT(m.key), 3, 1, 0, at(60)]);
+  said(9, "mark", [M.modT(m.key), 3, 1, 0, at(-600)]);
+  ok(!m.log.some((e) => e.who === 9 || e.by === 9), "a hit on nobody, a third team and another time are dropped");
   for (let i = 0; i < 1000; i++) {
     said(9, "join", [M.modT(m.key), 0, M.modT(now - i)]);
     said(9, "mark", [M.modT(m.key), 1, 3, 0, M.modT(now - i)]);
   }
-  said(9, "mark", [M.modT(m.key), 1, 15, 0, at(0)]);
-  said(9, "mark", [M.modT(m.key), 3, 7, 0, at(0)]);
-  ok(m.roster.length <= 45 && m.log.length <= 210 && !m.log.some((e) => e.slot > 11 || e.team > 1), "one player cannot fill the match's history");
+  ok(m.roster.length <= 45 && m.log.length <= 210, "one player cannot fill the match's history");
   fresh();
 }
 

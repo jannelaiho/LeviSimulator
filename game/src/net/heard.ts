@@ -28,10 +28,3 @@ export class HeardLimit<K = number> {
     return true;
   }
 }
-
-/** Notes something heard under each of its names (a player may change one of them); true when none was known. */
-export function firstTime(seen: Set<string>, ...names: string[]): boolean {
-  const fresh = !names.some((n) => seen.has(n));
-  for (const n of names) seen.add(n);
-  return fresh;
-}

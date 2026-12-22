@@ -5,7 +5,7 @@ export const LOOT_QID = "loot";
 const BITS = 23;
 const MASKS = 6;
 /** a message may wait a while in the sender's queue */
-const NEAR_M = 80;
+const NEAR_M = 250;
 const ANSWER_MS = 20_000;
 export const ROSTER_SPOTS = BITS * MASKS;
 
@@ -47,7 +47,6 @@ export class LootNet {
       if (idx.length && this.marks.ok(from)) this.onTaken?.(day, room, idx);
     } else if (op === "roster") {
       if (performance.now() - this.askedAt > ANSWER_MS) return;
-      this.askedAt = -Infinity;
       const idx: number[] = [];
       for (let j = 0; j < MASKS; j++) {
         const m = d[2 + j] ?? 0;

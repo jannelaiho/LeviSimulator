@@ -17,8 +17,9 @@ const ANSWER_SPREAD_MS = 1500;
 const MAX_CM = 1_000_000;
 const MAX_LEFT = 6;
 const DENT_STEPS = 15;
-/** just back in the room, I may hear of a car that was taken while I was away, from a driver who is far off by now */
+/** a car taken while its owner or its new driver was offline is told of late, from far off */
 const CATCH_UP_MS = 60_000;
+const ASKED_OFTEN_MS = 20_000;
 
 export interface LeftCar {
   owner: number;
@@ -120,6 +121,7 @@ export class LeftCars {
   private justIn = false;
   private catchUpTill = 0;
   private readonly asks = new HeardLimit(3, 60);
+  private readonly cameIn = new Map<number, number>();
 
   constructor(
     private send: Send,
@@ -142,8 +144,9 @@ export class LeftCars {
   receive(from: number, self: number, op: string, data: unknown, now: number, current: number): void {
     if (op === "join") {
       for (const [k, c] of this.others) if (c.owner === from) this.others.delete(k);
-      if (!this.asks.ok(from, now / 1000)) return;
-      this.answerAt ||= now + ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS;
+      this.cameIn.set(from, now);
+      const often = !this.asks.ok(from, now / 1000);
+      this.answerAt ||= now + (often ? ASKED_OFTEN_MS : ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS);
     } else if (op === "mark") {
       const c = decodeLeft(from, data);
       if (c) this.marked(leftKey(from, c.car), c);
@@ -158,7 +161,7 @@ export class LeftCars {
   }
 
   private believes(from: number, self: number, owner: number, car: number, now: number): boolean {
-    if (this.justIn || now < this.catchUpTill) return true;
+    if (this.justIn || now < this.catchUpTill || now - (this.cameIn.get(from) ?? -Infinity) < CATCH_UP_MS) return true;
     const at = owner === self ? { mine: car } : this.others.get(leftKey(owner, car));
     return !at || this.near(from, at);
   }

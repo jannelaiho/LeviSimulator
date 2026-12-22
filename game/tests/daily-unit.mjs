@@ -66,8 +66,12 @@ again.step(0.3);
 check(told(again.toasts) === 0, "nor after a reload the same day");
 
 const today = Math.floor(NOW / 86_400_000);
-for (let i = 0; i < 50; i++) hear(9, i % 2 ? "Mallory" : `Mallory${i}`, "mark", [3, today + i * 7]);
-check(lines.length === 1, "one player's cleared challenges are told once, whatever day or name they give");
+for (let i = 0; i < 50; i++) hear(9, "Mallory", "mark", [3, today + i * 7]);
+check(lines.length === 1, "one player's cleared challenges are told once, whatever day they give");
+hear(9, "Aino", "mark", [1, today - 1]);
+check(lines.length === 2, "another player under the same number is told too, also from the day before");
+for (let i = 0; i < 50; i++) hear(9, `Mallory${i}`, "mark", [3, today]);
+check(lines.length === 2, "but new names do not fill the chat");
 
 storage.removeItem(KEY);
 const plain = open(false);

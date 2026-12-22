@@ -38,15 +38,16 @@ const net = {
   net.remotes.map.set(9, { id: 9, nick: "P9", cur: { interior: "meetroom" } });
   says(9, "open", [2, 5, 0]);
   assert.equal(s.debug, null, "nor in another player's name");
-  says(9, "open", [9, 5, 0]);
+  says(9, "prog", [9, 5, 60_000]);
+  assert.deepEqual([s.debug.run, s.debug.elapsed], [5, 60_000], "a newcomer hears of the meeting under way");
   says(9, "open", [9, 6, 0]);
-  assert.equal(s.debug.run, 5, "a meeting under way is not started again");
+  assert.equal(s.debug.run, 6, "who missed the end of a meeting still hears the next one start");
   toasts.length = 0;
   for (let i = 10; i < 60; i++) {
     says(9, "done", [9, s.debug.run, 1]);
     says(9, "open", [9, i, 0]);
   }
-  assert.ok(toasts.length <= 4, "starting and ending over and over is not told each time");
+  assert.ok(toasts.length <= 8, "starting and ending over and over is not told each time");
 }
 
 {

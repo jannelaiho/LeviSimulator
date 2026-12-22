@@ -64,6 +64,10 @@ const drive = (p, v) => {
         return true;
       },
       () => 0,
+      (from, at) => {
+        const car = "mine" in at ? p.d.vehicles.find((v) => v.id === at.mine) : at;
+        return !car || Math.hypot(room[from - 1].s.player.x - car.x, room[from - 1].s.player.z - car.z) < 150;
+      },
     );
     p.cars.welcome(false);
   };
@@ -215,10 +219,12 @@ const drive = (p, v) => {
   B.cars.welcome(true);
   run(4);
   deaf.delete(2);
+  B.d.vehicles[0].x = B.s.player.x = 900;
   run();
-  out(B, 40);
+  out(B, 900);
+  for (const p of room) p.s.player.x = 900;
   run();
-  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 40), "a take whose message was refused is told after the connection comes back");
+  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 900), "a take whose message was refused is told after the connection comes back");
   B.cars.forget = C.cars.forget = held;
 
   fresh(A, 20);
@@ -334,7 +340,7 @@ const drive = (p, v) => {
   g.propsRegistry.current = { takeables: () => takeables };
   const [A, B] = [1, 2].map((id) => {
     const p = player(id);
-    const net = { client: { isOnline: true } };
+    const net = { client: { isOnline: true }, remotes: { map: new Map() } };
     p.system = { netTaken: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
     p.sync = new g.ParkedSync(net, flat, p.system);
     p.net = net;
@@ -420,13 +426,13 @@ const drive = (p, v) => {
     hear(4, "join", [], 100_000 + i * 400);
     tick(100_000 + i * 400);
   }
-  ok(sent.filter((q) => q[0] === "mark").length <= 3, "somebody who keeps asking does not keep me answering");
+  ok(sent.filter((q) => q[0] === "mark").length <= 6, "somebody who keeps asking does not keep me answering");
 }
 
 {
   g.propsRegistry.current = { takeables: () => [{ id: 0, kind: "car", x: 0, z: 0, yaw: 0, color: "#ffffff" }] };
   const p = player(1);
-  const net = { client: { isOnline: true }, sendParked: () => true };
+  const net = { client: { isOnline: true }, remotes: { map: new Map() }, sendParked: () => true };
   const system = { netTaken: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
   const sync = new g.ParkedSync(net, flat, system);
   const x = () => {
@@ -434,15 +440,19 @@ const drive = (p, v) => {
     return p.d.vehicles.find((v) => v.propId === 0)?.x;
   };
   const pose = (m, flags = 0, id = 0) => [id, m * 100, 0, 0, 0, 0, 0, 0, flags];
+  const at = (id, m) => net.remotes.map.set(id, { cur: { x: m, z: 0, interior: "" } });
   p.s.player.x = 480;
-  net.onParked(3, pose(500));
-  net.onParked(3, pose(500, 0, 99));
-  ok(x() === undefined, "a stranger cannot fetch a parked car from across the map");
+  at(2, 0);
   net.onParked(2, pose(3, g.PK.taken));
+  at(2, 300);
   net.onParked(3, pose(480));
-  ok(system.netTaken.has(0), "nor park the car another player drives");
+  ok(system.netTaken.has(0), "a stranger far away cannot park the car another player drives");
   net.onParked(2, pose(500));
   ok(Math.abs(x() - 500) < 0.1, "who drove it there can");
+  net.onParked(3, pose(500, g.PK.taken));
+  net.onParkedLeave(3);
+  net.onParked(3, pose(520));
+  ok(Math.abs(x() - 520) < 0.1, "so can a driver who was away for so long that the room gave the car back");
   g.propsRegistry.current = null;
 }
 

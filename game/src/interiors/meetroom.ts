@@ -589,7 +589,7 @@ export class Standup {
   private self(): number {
     return this.o.net.client.isOnline ? this.o.net.selfId : 0;
   }
-  private readonly starts = new HeardLimit(2, 30);
+  private readonly starts = new HeardLimit(4, 30);
 
   private inRoom(): boolean {
     return !!meetSite(this.o.getState().interior?.id);
@@ -637,7 +637,7 @@ export class Standup {
       if (this.replyT && this.replyT.run === run) this.replyT = null;
       if (c && !c.done) return;
     } else if (op !== "open") return;
-    else if ((c && !c.done) || (from !== this.self() && (host !== from || !this.starts.ok(from)))) return;
+    else if (from !== this.self() && (host !== from || !this.starts.ok(from))) return;
     this.cur = { run, host: Number.isFinite(host) ? host : from, t0: now - ms, done: 0, seen: new Map() };
     if (op === "open") this.o.toast(`Meeting started by ${this.name(this.cur.host)}. Speak whenever you like; the clock is watching.`, "good");
     this.draw();

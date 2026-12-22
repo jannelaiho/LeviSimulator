@@ -52,7 +52,7 @@ export function drawSpark(m: THREE.Material): void {
     m,
     "manga-spark",
     "#include <opaque_fragment>",
-    () => `if ( diffuseColor.a * max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) < 0.4 ) discard;
+    () => `${m instanceof THREE.PointsMaterial ? "if ( length( gl_PointCoord - 0.5 ) > 0.5 ) discard;\n" : ""}if ( diffuseColor.a * max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) < 0.4 ) discard;
 gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );`,
   );
 }

@@ -59,7 +59,7 @@ ok(
   "tracks: today's vertex shader sends all the ink reads",
 );
 const spray = { vertexShader: source("fx/skiSpray.ts"), fragmentShader: "" };
-groundMaterials.skiSpray(spray);
+manga.materials.skiSpray(spray);
 ok(spray.vertexShader.includes("aSize * 1.8") && spray.vertexShader.includes("varying float vA;"), "ski spray is drawn as bigger lumps");
 const feet = new THREE.ShaderMaterial({ fragmentShader: source("npc/rig.ts"), uniforms: {}, transparent: true });
 groundMaterials.footShadows(feet);
@@ -89,7 +89,7 @@ drift("roads", compile("roads").sh.fragmentShader, "world/roads.ts", "world/stre
 drift("skiTrails", compile("skiTrails").sh.fragmentShader, "world/xcTracks.ts");
 let threw = false;
 try {
-  groundMaterials.skiSpray({ vertexShader: "", fragmentShader: "" });
+  manga.materials.skiSpray({ vertexShader: "", fragmentShader: "" });
 } catch {
   threw = true;
 }

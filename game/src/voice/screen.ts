@@ -126,6 +126,8 @@ export class ScreenShare {
       this.stop();
       this.h.toast(`${this.h.nick(l.id)} started presenting first.`);
     }
+    // ours was never agreed on: left in, it makes the next offer too long to send
+    if (l.vtx && l.vtx !== tx && !l.vtx.mid) l.vtx.stop();
     l.vtx = tx;
     this.afterAnswer(l);
   }

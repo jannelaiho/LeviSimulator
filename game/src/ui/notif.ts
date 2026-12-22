@@ -46,7 +46,7 @@ const MODE_KEY = "levi.notif.mode";
 
 const CSS = `
 .nt-ban{position:relative;display:flex;align-items:center;gap:9px;margin-top:6px;width:max-content;max-width:min(340px,calc(100vw - 32px));min-height:44px;box-sizing:border-box;
-  padding:7px 12px 7px 8px;background:var(--plate-solid);color:var(--paper);border-left:4px solid var(--sign);font:500 13.5px/1.25 var(--f-body);
+  padding:7px 12px 7px 8px;border-radius:var(--r);background:var(--plate-solid);color:var(--paper);font:500 13.5px/1.25 var(--f-body);
   pointer-events:auto;cursor:pointer;transform:translateX(-12px);opacity:0;transition:transform .25s ease-out,opacity .25s;box-shadow:0 3px 10px #0005}
 .nt-ban.show{transform:none;opacity:1}
 .nt-ban .ic{width:28px;height:28px;flex:none}
@@ -63,7 +63,7 @@ html.touch .nt-ban.show{transform:translate(-50%,0)}
 .nt-alert .tx b{font:700 17px/1.15 var(--f-display);white-space:normal}
 .nt-alert .tx span.ln{font:500 13.5px/1.3 var(--f-body);margin-top:3px;opacity:.92}
 .nt-alert .tx small{margin-top:5px}
-.nt-chip{display:flex;width:max-content;margin-top:6px;padding:4px 7px 3px;background:var(--plate-solid);color:var(--paper);font:600 12px/1 var(--f-display);align-items:center;gap:5px;pointer-events:none}
+.nt-chip{display:flex;width:max-content;margin-top:6px;padding:4px 7px;border-radius:var(--r-sm);background:var(--plate-solid);color:var(--paper);font:600 12px/1 var(--f-display);align-items:center;gap:5px;pointer-events:none}
 .nt-chip b{display:inline-block;min-width:14px;padding:2px 3px 1px;background:#e8452c;color:#fff;text-align:center}
 .nt-chip kbd{font:700 11px/1 var(--f-body);padding:1px 4px;border:1.5px solid currentColor;border-radius:3px}
 html.touch .nt-chip{display:none!important}

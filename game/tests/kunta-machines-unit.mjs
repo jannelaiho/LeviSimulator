@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { buildArt } from "./helpers/art.mjs";
 
 const out = await buildArt({
@@ -113,6 +114,35 @@ const hood = new THREE.MeshLambertMaterial({ transparent: true });
 drawBubble(hood);
 ok(markOf(hood, "lambert") === 0.24, "a chair's hood shows its riders");
 ok(hood.blendEquationAlpha === THREE.MaxEquation, "two walls of a hood do not fill the sky behind them");
+ok("USE_UV" in hood.defines && /vUv\.y.*turned/.test(compiled(hood, "lambert")), "a hood inks its own open edge and its outline, whatever is behind it");
+
+const hex = (c) => [1, 3, 5].map((k) => Number.parseInt(c.slice(k, k + 2), 16) / 255);
+const inkedRule = /bool inked = ([^;]+);/.exec(readFileSync("src/art/kunta/screen.ts", "utf8"))[1].replaceAll("max(", "Math.max(");
+const inked = new Function("g", "own", `return ${inkedRule};`);
+/** What stands in front of the empty sky, drawn in order: each layer is a colour, the alpha it blends with, and how the marks combine. */
+const overSky = (...layers) => {
+  let rgb = [0, 0, 0],
+    a = 0;
+  for (const [c, alpha, mark] of layers) {
+    rgb = rgb.map((v, k) => v * (1 - alpha) + c[k] * alpha);
+    a = mark(alpha, a);
+  }
+  const [r, g, b] = rgb.map((v) => v / Math.max(a, 0.01));
+  return inked({ a }, { r, g, b });
+};
+const higher = Math.max,
+  added = (alpha, a) => Math.min(1, alpha + a * windows.blendAlpha),
+  plain = (alpha, a) => alpha + a * (1 - alpha);
+const hoodInk = [hex("#1f1e1d"), 0.9, higher];
+ok(overSky(hoodInk), "a hood's near line is ink");
+for (const tint of ["#3f7fc4", "#4a4f57", "#c8742a", "#e0a020"]) {
+  const wall = [hex(tint), 0.24, higher];
+  ok(overSky(hoodInk, wall), `a hood's far line is ink behind a ${tint} wall`);
+  ok(!overSky(wall, wall), `two ${tint} walls are no ink`);
+}
+const pane = [hex("#7fa3b8"), 0.42, added];
+for (const n of [1, 2, 3, 4]) ok(!overSky(...Array(n).fill(pane)), `${n} panes of a car in front of the sky are no ink`);
+ok(!overSky([[1, 1, 1], 0.75, plain]), "the dots of a throw stay white");
 
 const beam = new THREE.MeshBasicMaterial({ transparent: true });
 drawLampPool(beam);

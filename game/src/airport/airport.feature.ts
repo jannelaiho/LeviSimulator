@@ -84,7 +84,9 @@ const near = (s: SimState, at: { x: number; z: number; r: number }) => {
 
 function welcome(st: AirportSt): void {
   st.ctx.toast("Welcome to Levi. −22 °C, no sun until January. Your hotel is right here.", "info");
-  st.ctx.toast("Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (P) → SkiBuddy delivers.", "good");
+  // a new character has the arrival steps, which say this one step at a time
+  if (!st.ctx.maybe("arrival")?.now())
+    st.ctx.toast("Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (P) → SkiBuddy delivers.", "good");
   const gh = st.guide.firstHint(TOUCH);
   if (gh) st.ctx.toast(gh, "info");
 }

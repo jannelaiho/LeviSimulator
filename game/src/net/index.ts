@@ -676,7 +676,8 @@ export class Net {
 
   private watchPassengers(s: SimState): void {
     const d = (s as SimState & { drive?: DriveState }).drive;
-    const driving = s.player.mode === "drive" && !!d && d.current >= 0 && this.client.isOnline;
+    const driving = s.player.mode === "drive" && !!d && d.current >= 0;
+    if (driving && !this.client.isOnline && this.remotes.map.size) return;
     const now = new Map<number, string>();
     if (driving) {
       for (const [id, r] of this.remotes.map) {

@@ -442,6 +442,8 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       if (b.s.noRing.size > 32) for (const [k, t] of b.s.noRing) if (now - t > CALL_REDIAL_MS) b.s.noRing.delete(k);
       return { toB: reason === "u" ? ["Z", "decline", a.id, "u"] : ["Z", "decline", a.id] };
     case "hangup": {
+      // a friend who lost the connection may still wait for this player to go on with the call
+      if (!ca && b && b.id !== a.id) return { toB: ["Z", "hangup", a.id] };
       if (!ca || (ca.st !== "live" && (!b || ca.peer !== bid))) return {};
       const r = leaveCall(a, ca, lookup, now);
       const mine = r.also!.find(([id]) => id === bid);

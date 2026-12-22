@@ -213,6 +213,7 @@ export class CallManager {
     if (!r) return this.render();
     if (!(this.v.net.serverFx & FX_GROUPCALL)) return this.say("This server cannot do group calls yet.");
     this.v.net.client.send(["z", "invite", id]);
+    this.keep.hold(performance.now());
     this.say(`Calling ${r.nick}…`);
   }
 
@@ -263,7 +264,8 @@ export class CallManager {
     if (this.st === "idle") return;
     const op = this.st === "out" ? "cancel" : this.st === "in" ? "decline" : "hangup";
     if (this.st === "back") this.withdraw();
-    else if (!this.v.net.client.send(["z", op, this.peer])) this.loseMembers();
+    else this.v.net.client.send(["z", op, this.peer]);
+    for (const id of this.members) this.keep.leave(id, this.nickOf(id), this.links, performance.now());
     this.members.clear();
     this.end(this.st === "in" ? "Declined" : "Call ended");
   }
@@ -283,7 +285,8 @@ export class CallManager {
         const nick = String(m[3] ?? this.v.net.remotes.map.get(id)?.nick ?? "Someone").slice(0, 24);
         const group = m[4] === "g";
         this.noticeBreak();
-        if (this.keep.refuses(id, nick, performance.now())) return void this.v.net.client.send(["z", "decline", id]);
+        if (this.st === "idle" && this.keep.hasLeft(id, nick, this.v.net.client.links, performance.now()))
+          return void this.v.net.client.send(["z", "hangup", id]);
         if (this.st === "back" && this.keep.expects(id, nick, performance.now())) {
           this.asked = id;
           return void this.v.net.client.send(["z", "accept", id]);
@@ -300,10 +303,12 @@ export class CallManager {
         return;
       }
       case "ringing":
+        if (id === this.asked) this.keep.ringing(id, performance.now());
         if (this.st === "out" && id === this.peer) (this.line = "Ringing…"), this.startTone("back"), this.render();
         return;
       case "fail": {
-        if (this.asked) return void (this.asked = 0);
+        // 0: the friend is not back yet
+        if (this.st === "back" || (this.asked && (id === this.asked || !id))) return void (this.asked = 0);
         const why = String(m[3] ?? "");
         const txt: Record<string, string> = {
           busy: "Busy. Try again later.",
@@ -337,7 +342,7 @@ export class CallManager {
           this.note = "";
           this.startVideo(!again);
           this.render();
-        }
+        } else if (this.st !== "live") this.v.net.client.send(["z", "hangup", id]);
         return;
       case "join":
         if (this.st === "live" && !this.members.has(id) && this.members.size + 1 < CALL_MAX) {
@@ -350,9 +355,9 @@ export class CallManager {
         }
         return;
       case "decline":
+        if (this.st === "back") return this.forget(id);
         if (id === this.asked) this.asked = 0;
         this.keep.gone(id);
-        if (this.st === "back") return this.keep.waiting ? undefined : this.end("Call ended");
         if (this.st === "live") this.say(`${this.v.net.remotes.map.get(id)?.nick ?? "They"} did not join`);
         else if (this.st === "out" && id === this.peer) this.end(m[3] === "u" ? "Not available right now." : "Declined.");
         return;
@@ -361,10 +366,10 @@ export class CallManager {
         if (this.st === "in" && id === this.peer) this.end(`Missed call from ${this.nick}`), this.missed();
         return;
       case "hangup":
-        if (id === this.asked) this.asked = 0;
-        if (this.st === "back") return;
+        if (this.st === "idle") return this.keep.alsoLeft(id);
+        if (this.st === "back") return m[3] === "lost" ? this.lose(id) : this.forget(id);
         if (this.st === "live") this.leave(id, m[3] === "lost");
-        else if (this.st !== "idle" && id === this.peer) this.end("Call ended");
+        else if (id === this.peer) this.end("Call ended");
         return;
     }
   }
@@ -372,14 +377,24 @@ export class CallManager {
   private leave(id: number, lost = false): void {
     if (!this.members.has(id)) return this.keep.gone(id);
     const nick = this.nicks.get(id) ?? "Someone";
-    if (lost) {
-      this.keep.lose(id, this.nickOf(id), performance.now());
-      this.v.lostTouch(id);
-    }
+    if (lost) this.lose(id);
     this.members.delete(id);
     if (!this.members.size) return this.keep.waiting ? this.pause() : this.end("Call ended");
     if (id === this.peer) this.repoint();
     this.say(lost ? `${nick} is reconnecting…` : `${nick} left`);
+  }
+
+  private lose(id: number): void {
+    if (id === this.asked) this.asked = 0;
+    this.keep.lose(id, this.nickOf(id), performance.now());
+    this.v.lostTouch(id);
+  }
+
+  /** a friend the call waits for has ended it */
+  private forget(id: number): void {
+    if (id === this.asked) this.asked = 0;
+    this.keep.gone(id);
+    if (!this.keep.waiting) this.end("Call ended");
   }
 
   private nickOf(id: number): string {
@@ -417,11 +432,19 @@ export class CallManager {
     this.asked = 0;
   }
 
+  private readonly here = (id: number, nick: string) => this.v.callable(id) && this.v.net.remotes.map.get(id)?.nick === nick;
+
+  private sayGoodbye(now: number): void {
+    const c = this.v.net.client;
+    const id = c.isOnline ? this.keep.goodbye(this.here, c.links, now) : 0;
+    if (id) c.send(["z", "hangup", id]);
+  }
+
   private askBack(now: number): void {
     const { net } = this.v;
+    if (this.st === "back" && this.asked && this.keep.rings(this.asked, now)) return;
     if (!this.keep.waiting || !net.client.isOnline || (this.st === "live" && !(net.serverFx & FX_GROUPCALL))) return;
-    const here = (id: number) => this.v.callable(id) && this.keep.expects(id, net.remotes.map.get(id)?.nick, now);
-    const id = this.keep.pick(net.selfId, this.members, here, now);
+    const id = this.keep.pick(net.selfId, this.members, this.here, now);
     if (!id) return;
     this.asked = id;
     net.client.send(["z", this.st === "live" ? "invite" : "ring", id]);
@@ -477,8 +500,11 @@ export class CallManager {
   }
 
   private tick(): void {
-    if (this.st === "idle") return;
     const now = performance.now();
+    if (this.st === "idle") {
+      this.keep.expire(now);
+      return this.sayGoodbye(now);
+    }
     const age = (now - this.t0) / 1000;
     this.noticeBreak();
     this.keep.expire(now);

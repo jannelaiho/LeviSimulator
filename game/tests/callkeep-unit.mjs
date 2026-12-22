@@ -181,12 +181,13 @@ const asks = (v) => v.log.filter((m) => m[1] === "z").map((m) => `${m[0]} ${m[2]
   ok(a.micClosed + b.micClosed === 0, "the microphone stays with the call while it waits");
   v.join(b);
   v.run(2);
-  ok(asks(v).length === 0, "nobody is dialled before being back");
+  ok(asks(v).length === 0, "nobody dials a friend who is not back");
   v.join(a);
   v.run(1);
   ok(v.states() === "live2 live1", `two friends go on talking (${v.states()})`);
   ok(asks(v).join() === "Aino ring 2,Bert accept 1", `the lower number dials once and the other answers by itself (${asks(v)})`);
   ok(b.calls.muted && !a.calls.muted, "a muted microphone is still muted");
+  ok(a.calls.t0 < now - 12_000 && b.calls.t0 < now - 12_000, "the call clock goes on");
   ok(b.phoneOpened === 0, "the phone is not opened over the game");
 }
 
@@ -233,10 +234,10 @@ const asks = (v) => v.log.filter((m) => m[1] === "z").map((m) => `${m[0]} ${m[2]
   v.join(a);
   v.join(b);
   v.run(3);
-  ok(v.states() === "idle idle" && asks(v).includes("Bert decline 1"), `hanging up while reconnecting ends it for both (${v.states()})`);
-  v.run(31);
+  ok(v.states() === "idle idle" && !asks(v).includes("Bert accept 1"), `hanging up while reconnecting ends it for both (${v.states()})`);
+  v.run(10);
   a.calls.dial(b.id);
-  ok(b.calls.st === "in", "a new call after that rings as usual");
+  ok(b.calls.st === "in", "a new call soon after that rings as usual");
 }
 
 {
@@ -354,6 +355,99 @@ const asks = (v) => v.log.filter((m) => m[1] === "z").map((m) => `${m[0]} ${m[2]
   v.run(TURN_MS / 1000 + 1);
   b.calls.hangup();
   ok(v.states() === "idle idle", "hanging up while it rings there stops the ringing");
+}
+
+for (const [how, end] of [
+  ["hanging up late in the ring", (v, b) => (v.run(8), b.calls.hangup())],
+  ["giving up after half a minute", (v) => v.run(KEEP_MS / 1000)],
+]) {
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  a.old = true;
+  talk(v);
+  v.drop(b);
+  v.run(1);
+  v.join(b);
+  v.run(TURN_MS / 1000 + 1);
+  end(v, b);
+  ok(v.states() === "idle idle", `${how} stops the ringing too (${v.states()})`);
+  ok(asks(v).filter((x) => x === "Bert ring 1").length === 1, "and the friend was rung only once");
+  v.run(31); // a friend who let it ring out cannot be rung again for half a minute
+  b.calls.dial(a.id);
+  ok(a.calls.st === "in", "and leaves nobody busy");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  a.calls.dial(b.id);
+  a.calls.st = "idle";
+  b.calls.answer();
+  ok(b.calls.st === "idle", "an answer that comes after the caller gave up does not leave a call with nobody");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  a.calls.hangup();
+  b.calls.hangup();
+  v.join(a);
+  v.join(b);
+  v.run(1);
+  a.calls.dial(b.id);
+  ok(b.calls.st === "in", "both hung up while reconnecting: a new call right away rings");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  const { send } = a.net.client;
+  a.net.client.send = () => true;
+  a.calls.hangup();
+  a.net.client.send = send;
+  v.drop(a);
+  v.run(1);
+  ok(b.calls.st === "back", "a hang-up on a dead connection has not reached the friend");
+  v.join(a);
+  v.run(2);
+  ok(v.states() === "idle idle" && a.phoneOpened === 0, `but does when the player is back (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  v.join(a);
+  v.run(4);
+  ok(!asks(v).length, "the lowest number, back first, stays silent until the friend is back");
+  a.voice.settings.on = false;
+  v.run(1);
+  v.join(b);
+  v.run(1);
+  ok(a.calls.st === "idle" && a.micClosed === 1, "turning voice off while waiting ends the call and closes the microphone");
+}
+
+for (const n of [4, 5, 6]) {
+  const v = village(...["Aino", "Bert", "Cilla", "Daavid", "Eeva", "Frans"].slice(0, n));
+  talk(v);
+  v.restart();
+  v.run(1);
+  const [a, b, ...rest] = v.players;
+  for (const p of rest) v.join(p);
+  v.run(1);
+  v.join(a);
+  v.join(b);
+  v.run(20);
+  ok(
+    v.players.every((p) => p.calls.livePeers.size === n - 1),
+    `${n} friends, the two lowest numbers back last: one call, not two (${v.states()})`,
+  );
 }
 
 {

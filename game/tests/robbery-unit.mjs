@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { flatSource } from "./flat-source.mjs";
 
 const out = await build({

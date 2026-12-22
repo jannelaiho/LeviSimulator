@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
@@ -24,7 +24,6 @@ const out = await build({
   format: "esm",
   platform: "neutral",
   mainFields: ["module", "main"],
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   define: { __PLACE__: "undefined" },
   write: false,
   logLevel: "silent",

@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./build.mjs";
 import { fileURLToPath } from "node:url";
 
 const GAME = fileURLToPath(new URL("../..", import.meta.url));

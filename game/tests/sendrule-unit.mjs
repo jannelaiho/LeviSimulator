@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installStorageStub } from "./helpers/browser.mjs";
 import { loadRoom, standRoom } from "./helpers/room.mjs";
 

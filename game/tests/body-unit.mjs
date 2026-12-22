@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const flagOn = {
   name: "flag-on",

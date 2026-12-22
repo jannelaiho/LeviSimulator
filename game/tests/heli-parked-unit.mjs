@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
@@ -15,7 +15,6 @@ const out = await build({
   format: "esm",
   platform: "node",
   define: { "import.meta.env": "{}" },
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });

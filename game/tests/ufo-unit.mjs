@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({ entryPoints: ["src/ufo/rules.ts"], bundle: true, write: false, format: "esm", platform: "node" });
 const R = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));

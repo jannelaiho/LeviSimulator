@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBeasts } from "./helpers/beasts.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
@@ -27,7 +27,6 @@ export * as THREE from "three";
   bundle: true,
   format: "esm",
   platform: "node",
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   loader: { ".glsl": "text", ".css": "text" },
   write: false,
   logLevel: "silent",

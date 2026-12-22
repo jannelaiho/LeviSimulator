@@ -1,5 +1,5 @@
 import { installBrowserStubs, memStorage, noop } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
 const storage = memStorage();
@@ -16,7 +16,6 @@ const out = await build({
   bundle: true,
   format: "esm",
   platform: "node",
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });

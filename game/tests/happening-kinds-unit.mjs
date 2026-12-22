@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();

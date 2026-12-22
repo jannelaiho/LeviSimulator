@@ -9,6 +9,8 @@ const REACH = 46;
 const CELL = 1.7;
 const MAX = 700;
 const MOVE = 7;
+/** The square is trodden flat. */
+const SQUARE = 26;
 
 const hash = (x: number, z: number, k: number) => {
   const v = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
@@ -39,7 +41,9 @@ export default defineFeature("groundPlants", {
       s = new THREE.Vector3();
     const w = ctx.world,
       place = w.placement;
+    const [squareX, squareZ] = w.stats.square;
     const free = (x: number, z: number) =>
+      Math.hypot(x - squareX, z - squareZ) > SQUARE &&
       !place?.obstacleNear(x, z, 0.25) &&
       !place?.nearBuilding(x, z, 0.3) &&
       !w.isOnRoad(x, z) &&

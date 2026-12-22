@@ -142,6 +142,7 @@ const mount = (m) => {
   const scene = new m.THREE.Scene();
   const frames = [];
   const world = {
+    stats: { square: [0, 500] },
     features: { lakes: [] },
     heightAt: () => 5,
     isOnRoad: (x) => x > 0,

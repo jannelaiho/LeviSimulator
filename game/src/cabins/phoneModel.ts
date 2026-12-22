@@ -1,5 +1,5 @@
 import type { SimState } from "../sim/types";
-import { BUY_PRICE, CABINS, cabinDef, cabinOf, hasKey, owns, RENT_NIGHTS, RENT_PRICE, rentLeftText, rents } from "./catalogue";
+import { BUY_PRICE, CABINS, canStayOn, cabinDef, cabinOf, hasKey, owns, RENT_NIGHTS, RENT_PRICE, rentLeftText, rents } from "./catalogue";
 
 export type CabinStatus = "owned" | "rented" | "free";
 
@@ -35,6 +35,7 @@ export function cabinCards(s: SimState, at: (id: string) => { x: number; z: numb
     const owned = owns(s, c.id);
     const rented = !owned && rents(s, c.id);
     const other = held && held.id !== c.id && s.time < held.until ? cabinDef(held.id)?.name : undefined;
+    const more = rented && canStayOn(s, c.id);
     out.push({
       id: c.id,
       name: c.name,
@@ -42,9 +43,13 @@ export function cabinCards(s: SimState, at: (id: string) => { x: number; z: numb
       line: owned ? "Yours" : rented ? `Rented ${rentLeftText(s) ?? ""}`.trim() : `€${RENT_PRICE} for ${RENT_NIGHTS} nights · €${BUY_PRICE} to keep`,
       dist: Math.round(Math.hypot(pos.x - s.player.x, pos.z - s.player.z)),
       arrow: arrowTo(s.player.x, s.player.z, pos.x, pos.z),
-      rent: hasKey(s, c.id) ? null : { price: RENT_PRICE, label: other ? `Rent instead of ${other}` : `Rent ${RENT_NIGHTS} nights` },
+      rent: more
+        ? { price: RENT_PRICE, label: `Stay ${RENT_NIGHTS} more nights` }
+        : hasKey(s, c.id)
+          ? null
+          : { price: RENT_PRICE, label: other ? `Rent instead of ${other}` : `Rent ${RENT_NIGHTS} nights` },
       buy: owned ? null : { price: BUY_PRICE },
-      rentShort: !hasKey(s, c.id) && money < RENT_PRICE,
+      rentShort: (more || !hasKey(s, c.id)) && money < RENT_PRICE,
       buyShort: !owned && money < BUY_PRICE,
     });
   }

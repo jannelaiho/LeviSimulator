@@ -1,6 +1,6 @@
 import { audio } from "../audio";
 import { defineFeature } from "../features/context";
-import { buyCabin, cabinDef, CABINS, BUY_PRICE, rentCabin, rentLeftText, RENT_PRICE } from "./catalogue";
+import { buyCabin, cabinDef, CABINS, BUY_PRICE, rentCabin, rentLeftText, RENT_PRICE, rents, stayOn } from "./catalogue";
 import { cabinsPhoneApp } from "./phoneApp";
 import { cabinCards } from "./phoneModel";
 
@@ -25,7 +25,8 @@ export default defineFeature("cabinsPhone", {
 
     const deal = (id: string, kind: "rent" | "buy"): boolean => {
       const s = ctx.state();
-      const r = kind === "rent" ? rentCabin(s, id) : buyCabin(s, id);
+      const more = kind === "rent" && rents(s, id);
+      const r = more ? stayOn(s, id) : kind === "rent" ? rentCabin(s, id) : buyCabin(s, id);
       if (!r.ok) {
         if (r.why === "money") {
           const price = kind === "rent" ? RENT_PRICE : BUY_PRICE;
@@ -37,9 +38,11 @@ export default defineFeature("cabinsPhone", {
       profiles.save(s);
       const name = cabinDef(id)?.name ?? "The cabin";
       ctx.toast(
-        kind === "rent"
-          ? `${name} is yours ${rentLeftText(s) ?? "for now"}. The key was under the mat, like the owner said.`
-          : `${name} is yours. The owner shakes your hand, leaves the sauna wood and points at the empty snowmobile place outside.`,
+        more
+          ? `${name} stays yours ${rentLeftText(s) ?? "for now"}. The owner answers with a thumbs up.`
+          : kind === "rent"
+            ? `${name} is yours ${rentLeftText(s) ?? "for now"}. The key was under the mat, like the owner said.`
+            : `${name} is yours. The owner shakes your hand, leaves the sauna wood and points at the empty snowmobile place outside.`,
         "good",
       );
       return true;

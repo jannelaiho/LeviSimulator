@@ -14,6 +14,7 @@ await build({
       `import "./src/render/flagSim.ts";`,
       `export * from "./src/cabins/catalogue.ts";`,
       `export * from "./src/cabins/guests.ts";`,
+      `export * from "./src/cabins/checkout.ts";`,
       `export { cabinLayout, CATALOGUE_AT } from "./src/cabins/layout.ts";`,
       `export { makeCollider } from "./src/interiors/layout.ts";`,
       `export { newState, serialize, deserialize, day } from "./src/sim/state.ts";`,
@@ -68,6 +69,28 @@ const fresh = (money = 5000) => {
   g.rentCabin(s, "cabin1");
   g.rentCabin(s, "cabin2");
   ok(!g.hasKey(s, "cabin1") && g.hasKey(s, "cabin2"), "a new rent replaces the old key");
+}
+{
+  const s = fresh();
+  g.rentCabin(s, "cabin1");
+  const until = s.cabins.rent.until;
+  const paid = s.stats.money;
+  ok(!g.stayOn(s, "cabin1").ok && s.stats.money === paid, "more nights are not sold days ahead");
+  s.time = until - 1441;
+  ok(!g.canStayOn(s, "cabin1"), "nor a minute before the last day");
+  s.time = until - 1440;
+  ok(g.canStayOn(s, "cabin1"), "they are offered through the last day");
+  s.time = until - 20;
+  ok(g.minutesToCheckOut(s, "cabin1") === 20 && g.minutesToCheckOut(s, "cabin2") === null, "the minutes to check-out are known for the rented cabin only");
+  ok(!g.stayOn(s, "cabin2").ok, "nor for a cabin that is not rented");
+  s.stats.money = g.RENT_PRICE - 1;
+  ok(g.stayOn(s, "cabin1").why === "money" && s.cabins.rent.until === until, "a short wallet gets no more nights");
+  s.stats.money = g.RENT_PRICE;
+  ok(g.stayOn(s, "cabin1").ok && s.stats.money === 0 && s.cabins.rent.until === until + g.RENT_NIGHTS * 1440, "on the last day more nights cost the rent once");
+  s.stats.money = 5000;
+  ok(!g.stayOn(s, "cabin1").ok && s.stats.money === 5000, "a second press pays nothing");
+  s.time = until;
+  ok(g.checkOut(s) === null && g.hasKey(s, "cabin1"), "the key stays past the old check-out");
 }
 {
   const s = fresh(90);
@@ -236,6 +259,77 @@ const fresh = (money = 5000) => {
   ok(G.passFor("cabin3", online) === null, "a pass ends when its host leaves");
   G.prune(online);
   ok(G.passes.length === 0 && dropped.includes(room3), "and is dropped with its room");
+  ok(!G.answered(9, "Pekka", room3) && !G.answered(9, "Anna", room), "nobody else can answer for a host who went away");
+  ok(G.answered(9, "Anna", room3) && G.passFor("cabin3", () => true)?.host === 9, "a host who comes back, even under a new number, still has their guest");
+}
+{
+  const room = g.roomId("cabin1", "abc123");
+  let kept = null;
+  const page = () => {
+    const G = new g.Guests();
+    G.restore(kept);
+    G.onKeep = (k) => (kept = k);
+    return G;
+  };
+  page().invited(7, "Anna", room);
+  const G = page();
+  ok(G.passes.length === 0, "after a reload an invitation waits for its host");
+  const asked = [];
+  const ask = (t, here = true) =>
+    G.askAgain(
+      t,
+      () => here,
+      (r) => !!asked.push(r),
+    );
+  ask(0, false);
+  ok(asked.length === 0, "nobody is asked while the host is away");
+  let refused = 0;
+  G.askAgain(
+    0,
+    () => true,
+    () => ++refused < 0,
+  );
+  G.askAgain(
+    0,
+    () => true,
+    () => ++refused < 0,
+  );
+  ok(refused === 2, "a question that could not be sent is sent again at once");
+  for (let t = 1; t <= 3600; t++) ask(t);
+  ok(asked[0] === room && asked.length > 12 && asked.length < 20, `a silent host is asked ever more rarely (${asked.length} times in an hour)`);
+  ok(G.answered(7, "Anna", room) && G.passFor("cabin1", () => true)?.nick === "Anna", "and the invitation holds again when the host answers");
+  ok(page().answered(7, "Anna", room), "a second reload keeps it too");
+  const H = page();
+  H.onKeep = (k) => (kept = k);
+  ok(H.ended(7, room, "Anna") && !page().answered(7, "Anna", room), "a key that went back during the reload ends it for good");
+  page().invited(7, "Anna", room);
+  page().withdrawn(7, "Anna");
+  ok(!page().answered(7, "Anna", room), "so does an invitation taken back");
+  ok(!page().ended(7, g.roomId("cabin2", "abc123"), "Anna"), "a key to another room ends nothing");
+  page().invited(7, "Anna", room);
+  const two = page();
+  const pekka = g.roomId("cabin2", "zzz999");
+  two.invited(8, "Pekka", pekka);
+  ok(page().answered(7, "Anna", room) && page().answered(8, "Pekka", pekka), "an invitation still waiting and a new one are both kept");
+  two.renamed("Pekka", "Pekka II");
+  two.renamed("Anna", "Anna II");
+  ok(page().answered(7, "Anna II", room) && page().answered(8, "Pekka II", pekka), "and follow a host who takes another name");
+  const many = page();
+  for (let i = 0; i < 9; i++) {
+    many.invited(20 + i, `gone${i}`, room);
+    many.prune(() => false);
+  }
+  many.invited(40, "Last", pekka);
+  ok(page().answered(40, "Last", pekka), "the newest invitation is never the one forgotten");
+  for (const junk of ["{", "null", "5", '[["Anna","hotel"]]', "[[5,6],null]"]) {
+    const J = new g.Guests();
+    J.restore(junk);
+    J.askAgain(
+      1,
+      () => true,
+      () => ok(false, `${junk} asks for a room`),
+    );
+  }
 }
 
 {
@@ -267,6 +361,43 @@ const fresh = (money = 5000) => {
   ok(!H.greet(one, [4]) && H.greet(one, [4, 5]), "once each");
   ok(!H.greet(one, [5]) && H.greet(one, [4, 5]), "and again after leaving and coming back");
   ok(!H.greet("", []) && H.greet(one, [4, 5]), "a host who lost the connection or stepped out shows everyone again");
+}
+
+{
+  const inside = (id, s = fresh()) => Object.assign(s, { interior: { id, x: 0, y: 0, z: 0, yaw: 0, seat: -1 } });
+  const s = fresh();
+  g.rentCabin(s, "cabin1");
+  const mine = g.roomId("cabin1", g.roomToken(s));
+  const C = new g.CheckOut();
+  inside(mine, s);
+  const until = s.cabins.rent.until;
+  s.time = until - g.WARN_MIN - 1;
+  ok(!C.step(s).say && !C.step(s).out, "a host is left alone until shortly before noon");
+  s.time = until - g.WARN_MIN;
+  ok(/noon/.test(C.step(s).say) && !C.step(s).say && !C.step(s).out, "then hears of the check-out once");
+  s.time = until;
+  ok(C.step(s).out && C.step(s).say === "", "and is shown out at noon, with the warning taken back");
+  s.interior = null;
+  ok(!C.step(s).out, "but only from the cabin");
+  ok(C.step(inside("cabin1")).out && !C.step(inside("hotel:3")).out, "a room of a cabin without any key is left too, other rooms are not");
+
+  const friend = g.roomId("cabin2", "abc123"),
+    other = g.roomId("cabin3", "zzz999");
+  const G = new g.Guests();
+  G.invited(7, "Anna", friend);
+  G.invited(8, "Pekka", other);
+  const guest = inside(friend);
+  ok(!C.step(guest).out, "an invited guest stays");
+  ok(!C.hear(G, 9, "Troll", friend, true) && !C.step(guest).out, "nobody but the host can end the visit");
+  ok(C.hear(G, 7, "Anna", friend, false) && C.hear(G, 8, "Pekka", other, false), "two hosts check out at the same noon");
+  const first = C.step(guest);
+  ok(first.out && /Anna/.test(first.say) && C.step(guest).out && !C.step(guest).say, "the guest is shown out of the room they are in, and told once");
+  C.welcomeAgain(friend);
+  ok(!C.step(guest).out, "a new invitation lets them stay");
+  const bare = new g.Guests();
+  ok(!C.hear(bare, 5, "Olli", friend, false) && !C.step(guest).out, "a stranger elsewhere cannot send out somebody without an invitation");
+  C.hear(bare, 5, "Olli", friend, true);
+  ok(C.step(guest).out, "a host in the room can");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

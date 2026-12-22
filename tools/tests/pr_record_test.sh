@@ -13,6 +13,7 @@ git -C "$repo" config user.email test@example.invalid
 cp "$root/tools/pr.sh" "$root/tools/test-record.sh" "$root/tools/gh-list.sh" "$repo/tools/"
 printf '#!/bin/sh\nexit 0\n' >"$repo/tools/ensure-game-deps.sh"
 printf '#!/bin/sh\nexit 0\n' >"$repo/tools/sync-main.sh"
+printf '#!/bin/sh\n[ -z "${ORDER_RC:-}" ] || echo "merge-order: pull request 9 goes first"\nexit "${ORDER_RC:-0}"\n' >"$repo/tools/merge-order.sh"
 printf '#!/bin/sh\necho "check $*" >>"$STAGES"\n[ "$1" = --tests-only ] && echo "unit: 3 passed"\nexit "${CHECK_RC:-0}"\n' >"$repo/tools/check.sh"
 cat >"$repo/tools/run-e2e.sh" <<'EOF'
 #!/bin/sh
@@ -66,6 +67,13 @@ run() {
 }
 posted() { grep -qx posted "$STAGES"; }
 
+ORDER_RC=3 run 3 'merge-order: pull request 9 goes first'
+[ ! -s "$STAGES" ]
+grep -Fq -- '--ignore-order runs now' "$tmp/out"
+ORDER_RC=3 SELECTION=NONE CHECK_RC=1 run 1 'test:pr: T0 FAILED'
+ORDER_RC=3 CHECK_RC=1 run 1 'test:pr: T0 FAILED' --ignore-order
+ORDER_RC=75 CHECK_RC=1 run 1 'could not tell whether another pull request goes first, so running anyway: merge-order: pull request 9'
+grep -Fq 'test:pr: T0 FAILED' "$tmp/out"
 CHECK_RC=1 run 1 'test:pr: T0 FAILED'
 ! posted && { grep -Fq "record: not posted (the run did not pass)" "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }; }
 ART_RC=1 run 1 'test:pr: art style shaders FAILED'

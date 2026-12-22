@@ -108,6 +108,9 @@ export const DERBY_GRID = [
 /** How far the herder stands from the tent towards the start line, 0 to 1. */
 export const DERBY_HERDER = 0.25;
 const COURSE_LIMIT_M = 8;
+const LICHEN_S = 2.5;
+/** How far down the head of a tired reindeer is, 0 to 1, with `left` seconds of its meal to go. */
+export const grazing = (left: number): number => (left > 0 ? Math.min(1, (LICHEN_S - left) * 2.5, left * 2.5) : 0);
 const ON_PLACE_M = 1.2;
 
 /** A start place nobody stands on: `turn` parts friends who sign up in the same moment, before they see each other move. */
@@ -643,6 +646,11 @@ export class Rules {
     return null;
   }
 
+  sledding(s: S): boolean {
+    const r = this.state(s).sled;
+    return !!r && !r.done;
+  }
+
   giveUp(s: S): boolean {
     const hs = this.state(s);
     if (hs.run) {
@@ -880,7 +888,7 @@ export class Rules {
         r.stam -= 13 * dt;
         if (r.stam <= 0) {
           r.stam = 0;
-          r.stop = 2.5;
+          r.stop = LICHEN_S;
           this.toast(s, "Your reindeer is out of puff and stops to eat lichen. Ease off the W!", "bad");
         }
       } else r.stam = Math.min(100, r.stam + 9 * dt);
@@ -951,6 +959,8 @@ export class Rules {
     p.vx = p.vy = p.vz = 0;
     p.speed = 0;
     p.grounded = true;
+    p.mode = "walk";
+    p.butt = false;
   }
 
   sledStatus(s: S): (SledRun & { wait: number; lap: number; laps: number; cps: number }) | null {

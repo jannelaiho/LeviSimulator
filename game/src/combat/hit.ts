@@ -2,27 +2,20 @@ import { loc } from "../npc/localMatrix";
 import * as THREE from "three";
 import { NEUTRAL_POSE, type Pose } from "../npc/rig";
 import { MOVES, type Limb, type MoveId, type Zone } from "./moves";
+import { FARM, HIP_H, HIP_X, newArmFrame, placeArm, SHIN, THIGH, TORSO_Y } from "../npc/skeleton";
 import { movePose } from "./poses";
 
-const HIP_H = 0.92;
 const NEUTRAL = NEUTRAL_POSE;
 const resetPose = (p: Pose): Pose => Object.assign(p, NEUTRAL);
-const THIGH = 0.42,
-  SHIN = 0.42,
-  UARM = 0.29,
-  FARM = 0.27,
-  SHOULDER_X = 0.2,
-  HIP_X = 0.1;
 const _e = new THREE.Euler(),
   _s = new THREE.Vector3();
 const R = new THREE.Matrix4(),
   R0 = new THREE.Matrix4(),
   Pm = new THREE.Matrix4(),
   Tm = new THREE.Matrix4(),
-  Sm = new THREE.Matrix4(),
-  Em = new THREE.Matrix4(),
   Lm = new THREE.Matrix4(),
   Km = new THREE.Matrix4();
+const ARM = newArmFrame();
 export function limbTip(
   out: THREE.Vector3,
   p: Pose,
@@ -43,12 +36,9 @@ export function limbTip(
   loc(R, R0, 0, 0, 0, p.rootPitch, 0, p.rootRoll, "XYZ");
   loc(Pm, R, 0, HIP_H - p.crouch, 0, 0, p.pelvisYaw, 0, "XYZ");
   if (which === "handR" || which === "handL") {
-    const s = which === "handL" ? -1 : 1,
-      L = s < 0;
-    loc(Tm, Pm, 0, 0.05, 0, -p.torsoPitch, p.torsoYaw, p.torsoRoll, "XZY");
-    loc(Sm, Tm, s * SHOULDER_X * bulk, 0.48, 0, L ? p.shL : p.shR, s * ((L ? p.twistL : p.twistR) ?? 0), s * (L ? p.armOutL : p.armOutR), "ZXY");
-    loc(Em, Sm, 0, -UARM, 0, L ? p.elbowL : p.elbowR, 0, 0, "XYZ");
-    return out.set(0, -FARM - 0.04, 0).applyMatrix4(Em);
+    loc(Tm, Pm, 0, TORSO_Y, 0, -p.torsoPitch, p.torsoYaw, p.torsoRoll, "XZY");
+    placeArm(ARM, Tm, p, which === "handL", bulk);
+    return out.set(0, -FARM - 0.04, 0).applyMatrix4(ARM.fore);
   }
   const s = which === "footL" ? -1 : 1,
     L = s < 0;

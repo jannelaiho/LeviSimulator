@@ -9,7 +9,7 @@ import { reportScore } from "../scores/report";
 import { weather } from "../render/weather";
 import { bandNow, gigOn } from "../../../places/levi/content/interiors/band";
 import { hourOfDay } from "../sim";
-import { torchS, type Rules } from "./rules";
+import { grazing, torchS, type HappState, type Rules } from "./rules";
 import type { Happening } from "./schedule";
 import { BusLine } from "../bus/line";
 import { JK } from "../bus/wire";
@@ -321,7 +321,14 @@ export class EventJoin {
     void h;
   }
 
+  private readonly derby: JoinLocal = { kind: JK.derby, lift: 0 };
+
   local(): JoinLocal | null {
+    const sled = (this.o.getState() as SimState & { happenings?: HappState }).happenings?.sled;
+    if (sled) {
+      this.derby.lift = grazing(sled.stop);
+      return this.derby;
+    }
     if (this.lie) return { kind: JK.lie, lift: 0 };
     if (this.torch?.lit) return { kind: JK.torch, lift: 0 };
     if (this.time < this.sparkUntil) return { kind: JK.sparkler, lift: 0 };

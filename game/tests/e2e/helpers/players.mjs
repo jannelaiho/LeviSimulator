@@ -6,7 +6,9 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { chromium, devices, webkit } from "playwright";
 import * as lib from "../lib.mjs";
-import { formatResult } from "../helpers/stepResult.mjs"; // the runner starts a copy of this file from a folder beside helpers/
+// the runner starts a copy of this file from a folder beside helpers/, hence "../helpers/"
+import { shiftedClock } from "../helpers/shiftedClock.mjs";
+import { formatResult } from "../helpers/stepResult.mjs";
 
 const IDLE_MS = 30 * 60_000;
 const STEP_MS = 10 * 60_000;
@@ -16,11 +18,14 @@ const engine = process.env.E2E_WEBKIT ? webkit : chromium;
 const PHONE =
   engine === webkit ? devices["iPhone 13 landscape"] : { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const view = process.env.E2E_PHONE ? PHONE : { viewport: { width: 1280, height: 720 } };
-const query = `&noairport${lib.debugQuery(process.env.E2E_QUERY ?? "")}`;
+// with --clock the season follows that clock, where a test run would otherwise switch it off
+const season = process.env.LEVI_CLOCK_FILE && !/(^|&)(date|season)=/.test(process.env.E2E_QUERY ?? "") ? "&season=clock" : "";
+const query = `&noairport${season}${lib.debugQuery(process.env.E2E_QUERY ?? "")}`;
 const stop = path.join(dir, "stop");
 const rebuild = path.join(dir, "rebuild");
 const game = path.resolve(import.meta.dirname, "../../..");
 const dist = process.env.E2E_DIST || path.join(game, "dist");
+const shifted = process.env.LEVI_CLOCK_FILE ? shiftedClock(process.env.LEVI_CLOCK_FILE) : null;
 const outFile = (name) => path.join(dir, `${name}.out`);
 mkdirSync(dir, { recursive: true });
 
@@ -61,11 +66,20 @@ const browser = await engine.launch(engine === chromium ? { args: lib.GPU_ARGS }
 try {
   const players = [];
   const join = async (options) => {
-    const page = lib.watchErrors(await (await browser.newContext(options)).newPage());
+    const context = await browser.newContext(options);
+    await shifted?.install(context);
+    const page = lib.watchErrors(await context.newPage());
     players.push(await lib.startQuiet(page, { online: true, query }));
     return page;
   };
   const openPhone = () => join(PHONE);
+  const clock = (iso) => {
+    if (!shifted) throw new Error("clock: start the run with --clock to move the server's clock");
+    return shifted.set(
+      iso,
+      players.filter((page) => !page.isClosed()),
+    );
+  };
   for (let i = 0; i < count; i++) await join(view);
   lib.check(players.length === count, `${count} players online`);
   report("ready", `${count} online`);
@@ -104,7 +118,7 @@ try {
       try {
         const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
         const [A, B, C, D] = players;
-        report(name, formatResult(await timed(step({ A, B, C, D, players, browser, lib, openPhone }))));
+        report(name, formatResult(await timed(step({ A, B, C, D, players, browser, lib, openPhone, clock }))));
       } catch (e) {
         report(name, `ERROR ${e?.stack ?? e}`);
       }

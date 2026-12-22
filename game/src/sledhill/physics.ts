@@ -316,5 +316,20 @@ export function bounceSleds(a: Sled, ma: number, b: Sled, mb: number): number {
 export const newEvents = (): SledEvents => ({ spill: 0, spillWhy: "", hit: 0, hitNx: 0, hitNz: 0, took: false, landed: 0 });
 export const newCtl = (): SledCtl => ({ lean: 0, brake: 0, push: 0, flat: false, load: 1 });
 
+const TOW_TURN = 5;
+const TOW_SLIP = 3;
+
+/** Turning further from the way it slides than TOW_SLIP allows would tip the sled over. */
+export function pulledHeading(b: Pick<Sled, "vx" | "vz" | "heading">, pull: number, dt: number): number {
+  const v = Math.hypot(b.vx, b.vz);
+  let to = pull;
+  if (v > TOW_SLIP) {
+    const travel = Math.atan2(-b.vx, -b.vz);
+    const most = Math.asin(TOW_SLIP / v);
+    to = travel + Math.max(-most, Math.min(most, angDiff(travel, pull)));
+  }
+  return b.heading + angDiff(b.heading, to) * Math.min(1, dt * TOW_TURN);
+}
+
 export const stillFor = (still: number, v: number, grounded: boolean, towed: boolean, dt: number): number => (v < 0.3 && grounded && !towed ? still + dt : 0);
 export const catchUpScale = (speed: number, driverSpeed: number): number => Math.min(1, (driverSpeed + 2) / Math.max(0.01, speed));

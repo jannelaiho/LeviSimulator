@@ -106,6 +106,8 @@ export const rents = (s: SimState, id: string): boolean => {
   const r = cabinOf(s).rent;
   return !!r && r.id === id && s.time < r.until;
 };
+/** Sim minutes until the rent of this cabin ends, or null without one. */
+export const minutesToCheckOut = (s: SimState, id: string): number | null => (rents(s, id) && !owns(s, id) ? cabinOf(s).rent!.until - s.time : null);
 export const hasKey = (s: SimState, id: string): boolean => owns(s, id) || rents(s, id);
 export const hasAnyKey = (s: SimState): boolean => CABINS.some((c) => hasKey(s, c.id));
 
@@ -121,6 +123,20 @@ export function rentCabin(s: SimState, id: string): CabinDeal {
   s.stats.money -= RENT_PRICE;
   // one rent at a time: a new key replaces the old one
   cabinOf(s).rent = { id, until: rentUntil(s) };
+  return { ok: true };
+}
+
+/** Another stay can be paid from this long before check-out, in sim minutes; not sooner, so a second press pays nothing. */
+const STAY_ON_MIN = 24 * 60;
+
+export const canStayOn = (s: SimState, id: string): boolean => rents(s, id) && cabinOf(s).rent!.until - s.time <= STAY_ON_MIN;
+
+export function stayOn(s: SimState, id: string): CabinDeal {
+  if (!isCabin(id)) return { ok: false, why: "unknown" };
+  if (!canStayOn(s, id)) return { ok: false, why: "owned" };
+  if (s.stats.money < RENT_PRICE) return { ok: false, why: "money" };
+  s.stats.money -= RENT_PRICE;
+  cabinOf(s).rent!.until += RENT_NIGHTS * 1440;
   return { ok: true };
 }
 

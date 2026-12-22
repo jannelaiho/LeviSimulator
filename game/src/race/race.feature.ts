@@ -43,7 +43,7 @@ const CSS = `
 html.phone .race-plate{left:calc(env(safe-area-inset-left) + 312px);top:calc(env(safe-area-inset-top) + 8px);transform:none;white-space:normal;
   max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 525px);min-width:140px;box-sizing:border-box;padding:5px 10px}
 html.phone .race-plate i{font-size:11px}
-@media (max-width:720px){html.phone .race-plate{flex-wrap:wrap;row-gap:2px}}
+@media (max-width:720px){html.phone .race-plate{flex-wrap:wrap;row-gap:2px}html.phone .race-plate span{white-space:normal}}
 .race-plate span{white-space:nowrap}
 .race-plate.on{display:flex}
 .race-plate.off{visibility:hidden}

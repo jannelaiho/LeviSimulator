@@ -127,6 +127,8 @@ export interface ArtValues {
   squareTree: { lean(height: number): number; starY: number };
   /** How many of today's snowflakes are drawn, 0 to 1. */
   flakeShare: number;
+  /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
+  sunLift: number;
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
   outline: { line: number; lineFar: number; ao: number; allowed: boolean };
   /** How far a snowstorm event pulls the fog to its own blue-white, 0 to 1. */

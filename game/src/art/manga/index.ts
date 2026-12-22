@@ -62,6 +62,7 @@ export default {
     flakeShare: () => 0.45,
     buildings: () => mangaBuildings,
     roomPlan: inkLayout,
+    sunLift: () => 0,
     roomShade: () => [0.04],
     signOrder: () => 5,
     peopleParts: inkParts,

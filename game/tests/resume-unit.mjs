@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import { flatSource } from "./flat-source.mjs";
+import { installStorageStub } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
@@ -54,6 +55,100 @@ ok(/\.re=1/.test(room), "the room tells a resumed player it is a resume");
 ok(/this\.expireHeld\(\);let\w+/.test(room), "a hello first announces slots past their time, so none is dropped silently");
 ok(/failed\(\w+:string\):void\{this\.drop\(CLOSE_RECONNECTING\)/.test(client), "a client that gives up on a socket says it is coming back");
 ok(/if\(!\w+\.persisted\)\{?this\.drop\(\);/.test(client), "a page that goes away says goodbye with 1000");
+
+installStorageStub();
+let now = 1000;
+performance.now = () => now;
+let slept = 0;
+Date.now = () => now + slept;
+const timers = [];
+const sockets = [];
+globalThis.window = { setTimeout: (f) => timers.push(f), setInterval: () => 0, addEventListener() {} };
+globalThis.document = { addEventListener() {}, visibilityState: "visible" };
+globalThis.location = { search: "", protocol: "https:", host: "levi.test" };
+globalThis.WebSocket = class {
+  static OPEN = 1;
+  readyState = 1;
+  constructor() {
+    sockets.push(this);
+  }
+  send() {}
+  close() {}
+};
+const net = await build({
+  stdin: { contents: `export { NetClient } from "./src/net/client.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const { NetClient } = await import("data:text/javascript;base64," + Buffer.from(net.outputFiles[0].text).toString("base64"));
+
+const resumes = [];
+const nc = new NetClient({ welcome: (w) => resumes.push(!!w.re), status() {} }, () => ["P", [0, 0, 0]]);
+const hello = () => sockets.at(-1).onopen();
+const welcome = (re) => sockets.at(-1).onmessage({ data: JSON.stringify(["w", { room: "levi", ...(re ? { re: 1 } : {}) }]) });
+const lose = (after) => {
+  sockets.at(-1).onclose({ code: 1006, reason: "" });
+  now += after;
+  timers.at(-1)();
+};
+const last = (after, ...welcomes) => {
+  nc.start();
+  hello();
+  welcome(false);
+  for (let i = 0; i < welcomes.length - 1; i++) {
+    lose(after);
+    hello();
+  }
+  lose(after);
+  hello();
+  welcome(welcomes.at(-1));
+  nc.stop();
+  return resumes.at(-1);
+};
+ok(last(5000, true) === true, "a resume after a short drop is one");
+ok(last(5000, null, true) === true, "also when a welcome was lost within the grace");
+ok(last(RESUME_GRACE_MS + 5000, true) === true, "a slot the room still held after a long silence is a resume");
+ok(last(RESUME_GRACE_MS + 1000, null, true) === false, "a welcome lost after a long drop does not make the next one a resume");
+nc.start();
+hello();
+welcome(false);
+for (let i = 0; i < 20; i++) {
+  now += 4000;
+  sockets.at(-1).onmessage({ data: "pong" });
+}
+lose(1000);
+hello();
+lose(1000);
+hello();
+welcome(true);
+nc.stop();
+ok(resumes.at(-1) === true, "the silence is counted from the last word, not from the welcome");
+ok(last(20000, null, true) === true, "one late hello after an early lost one still resumes the held slot");
+
+const lostThen = (away) => {
+  nc.start();
+  hello();
+  welcome(false);
+  away();
+  hello();
+  lose(1000);
+  hello();
+  welcome(true);
+  nc.stop();
+  return resumes.at(-1);
+};
+ok(lostThen(() => lose(RESUME_GRACE_MS + 1000)) === false, "nor when the retry after the lost welcome is quick");
+ok(lostThen(() => lose(RESUME_GRACE_MS - 500)) === false, "a hello close to the end of the grace counts as late");
+const asleep = () => {
+  slept += 300_000;
+  lose(1000);
+};
+ok(lostThen(asleep) === false, "time a phone spent asleep counts");
+ok(lostThen(() => (nc.stop(), nc.start())) === false, "leaving on purpose gives the slot up at once");
+ok(lostThen(() => (nc.switchRoom("other"), undefined)) === false, "so does changing rooms");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

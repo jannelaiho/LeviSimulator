@@ -25,6 +25,16 @@ export interface ScreenHost {
 const SELF = -1;
 const SHARE_TRIES = 3;
 
+/** Every format a browser knows would make an offer too long to send (VOICE_SDP_MAX). */
+function oneVideoFormat(tx: RTCRtpTransceiver, known: RTCRtpCapabilities | null | undefined): void {
+  const vp8 = known?.codecs.filter((c) => c.mimeType.toLowerCase() === "video/vp8");
+  try {
+    if (vp8?.length) tx.setCodecPreferences(vp8);
+  } catch (e) {
+    console.warn("[screen] video format", e);
+  }
+}
+
 export class ScreenShare {
   from = 0;
   readonly video = document.createElement("video");
@@ -121,6 +131,7 @@ export class ScreenShare {
   }
 
   onTrack(l: ShareLink, tx: RTCRtpTransceiver): void {
+    oneVideoFormat(tx, RTCRtpReceiver.getCapabilities?.("video"));
     if (this.from === SELF) {
       if (this.h.selfId() < l.id) return;
       this.stop();
@@ -238,8 +249,7 @@ export class ScreenShare {
           streams: [this.stream],
           sendEncodings: [{ maxBitrate: SCREEN_KBPS * 1000, maxFramerate: SCREEN_FPS }],
         });
-        const vp8 = RTCRtpSender.getCapabilities?.("video")?.codecs.filter((c) => c.mimeType.toLowerCase() === "video/vp8");
-        if (vp8?.length) l.vtx.setCodecPreferences(vp8);
+        oneVideoFormat(l.vtx, RTCRtpSender.getCapabilities?.("video"));
       }
       l.vsent = true;
       this.h.renegotiate(l.id);

@@ -1,7 +1,9 @@
 import { activeStyle, styleOptions, switchStyle } from "../art/styles";
 import { addSettingSelect, addSettingSlider, addSettingToggle } from "../ui/audioSettings";
+import { PHONE } from "../ui/device";
 import { onPrefs, prefs, setPrefs } from "../ui/prefs";
 import { mountMarkerSetting } from "../ui/markers";
+import { finePrint } from "../ui/screens";
 import type { Game } from "./game";
 
 export const mountArtSetting = (playing: () => boolean, save: () => boolean): void => {
@@ -22,6 +24,14 @@ export const mountArtSetting = (playing: () => boolean, save: () => boolean): vo
   });
   sel?.addEventListener("pointerdown", () => (typing = false));
   sel?.addEventListener("blur", apply);
+};
+
+export const mountCredits = (attribution: string[]): void => {
+  if (!PHONE) return;
+  const el = document.createElement("div");
+  el.className = "hint";
+  el.innerHTML = finePrint(attribution);
+  document.querySelector(".snd-panel")?.append(el);
 };
 
 export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">): void => {

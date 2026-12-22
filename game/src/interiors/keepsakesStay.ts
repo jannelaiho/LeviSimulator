@@ -134,7 +134,7 @@ const cricket: Draw = (c, p) => {
     b.boxC(0.9, -0.1, z - 0.24, 0.5, 0.045, 0.04, "#2f2119", "solid", 0, 0, -0.25);
     b.boxC(0.4, -0.12, z - 0.34, 0.95, 0.022, 0.022, "#e9dfc6", "solid", 0, 0, 0.95);
   });
-  insect.scale.setScalar(1.35);
+  insect.scale.set(1.35, 1.35, 0.85);
 };
 
 const clocks: Draw = (c, p) => {

@@ -124,9 +124,9 @@ export class Spindrift {
           float strands = texture2D(uNoise, vec2((w.x - uRun.x) / 48.0 + 0.2, w.y / 3.0 + vSheet * 0.43)).r;
           ribbon *= 0.55 + 0.9 * smoothstep(0.35, 0.65, strands);
           float haze = smoothstep(0.42, 0.75, b) * (0.5 + strands);
-          float swell = smoothstep(0.62 - 0.3 * uAmount, 0.74 - 0.2 * uAmount, gust);
+          float swell = smoothstep(0.6 - 0.25 * uAmount, 0.76 - 0.2 * uAmount, gust);
           float near = smoothstep(0.6, 3.5, length(vRay));
-          float alpha = vA * near * (0.12 + 0.88 * swell) * (1.25 * ribbon * ribbon + 0.32 * haze);
+          float alpha = vA * near * (0.12 + 0.88 * swell) * (1.1 * ribbon * ribbon + 0.32 * haze);
           float glow = pow(max(dot(normalize(vRay), uSunDir), 0.0), 5.0);
           gl_FragColor = vec4(uAmbient + uSun * (0.55 + 0.9 * glow), min(alpha, 0.85));
           #include <fog_linear_fragment>

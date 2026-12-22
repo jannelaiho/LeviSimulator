@@ -900,9 +900,10 @@ export class VoiceSystem {
       await this.gathered(p.pc);
       if (p.closed || p.pc.signalingState !== "have-local-offer") return;
       const sdp = this.localSdp(p);
-      if (!sdp && again && p.vsent) {
+      if (!sdp && again && p.connected) {
         if (p.pc.signalingState === "have-local-offer") await p.pc.setLocalDescription({ type: "rollback" });
-        return this.share.giveUp(p);
+        if (p.vsent) this.share.giveUp(p);
+        return;
       }
       if (!sdp) return this.drop(id, false, 30_000);
       this.sendSignal(id, "o", sdp);

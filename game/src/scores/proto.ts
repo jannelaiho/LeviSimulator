@@ -12,6 +12,8 @@ export const SCORES_KEEP = 100;
 export const SCORES_TOP = 50;
 export const SCORES_BATCH = 12;
 export const SCORES_DETAIL_MAX = 28;
+/** how late a score may arrive and still count for the day and week it was made in */
+export const SCORES_LATE_MS = 13 * 86_400_000;
 export const SCORES_BURST = 6;
 export const SCORES_REFILL_MS = 5000;
 export const SCORE_KEY_RE = /^[a-z0-9]{24,48}$/;
@@ -25,6 +27,8 @@ export function validScore(board: unknown, value: unknown): { def: BoardDef; val
   if (v < def.min || v > def.max) return null;
   return { def, value: v };
 }
+
+export const lateBy = (age: unknown): number => (typeof age === "number" && age > 0 ? Math.min(SCORES_LATE_MS, age) : 0);
 
 export const better = (def: BoardDef, a: number, b: number): boolean => (def.best === "max" ? a > b : a < b);
 

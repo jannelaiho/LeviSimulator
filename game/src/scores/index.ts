@@ -2,21 +2,10 @@ import { notify } from "../ui/notif";
 import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { boardOf, BOARDS, type BoardDef } from "./boards";
-import {
-  better,
-  cleanDetail,
-  fmtScore,
-  PERIOD_NAME,
-  periodsAt,
-  SCORES_BATCH,
-  validScore,
-  type BoardReply,
-  type Period,
-  type SubmitReply,
-  type SummaryReply,
-} from "./proto";
+import { better, cleanDetail, fmtScore, PERIOD_NAME, periodsAt, validScore, type BoardReply, type Period, type SubmitReply, type SummaryReply } from "./proto";
 import { onScore, reportScore, type ScoreReport } from "./report";
 import { ScoreStore, type CharScores, type Pb } from "./store";
+import { owe, owedNow } from "./owed";
 import { ScoreWatch } from "./watch";
 import { ScoresApp, type PhoneExtra, type PhoneScoresApp } from "./app";
 
@@ -27,14 +16,8 @@ export interface ScoresOptions {
   charIds?: () => string[];
 }
 
-interface Queued {
-  char: string;
-  v: number;
-  d: string;
-  t: number;
-}
-
-const STALE_MS = 15 * 60_000;
+const RETRY_S = 15;
+const RETRY_MAX_S = 600;
 const REAL = 0.005;
 
 function mayUpload(): boolean {
@@ -67,8 +50,9 @@ export class Scores {
   readonly store = new ScoreStore();
   private watch = new ScoreWatch();
   private base = apiBase();
-  private pending = new Map<string, Queued>();
   private flushT = 0;
+  private retryS = RETRY_S;
+  private lastChar = "";
   private busy = false;
   private saveT = 0;
   readonly uploads = mayUpload();
@@ -142,12 +126,8 @@ export class Scores {
       }
     }
     if (!this.uploads) return;
-    const day = periodsAt(this.now()).d;
-    const sent = c.sent[def.id];
-    if (sent && sent[0] === day && !better(def, value, sent[1])) return;
-    const q = this.pending.get(def.id);
-    if (q && q.char === ch.id && !better(def, value, q.v)) return;
-    this.pending.set(def.id, { char: ch.id, v: value, d: detail, t: performance.now() });
+    if (!owe(c, def, value, detail, this.now())) return;
+    this.store.touch();
     if (this.flushT <= 0) this.flushT = 2.5;
   }
 
@@ -173,6 +153,10 @@ export class Scores {
   update(dt: number, state: SimState, playing: boolean): void {
     const ch = playing ? this.o.char() : null;
     if (!ch) return;
+    if (ch.id !== this.lastChar) {
+      this.lastChar = ch.id;
+      if (this.flushT <= 0) this.flushT = 5;
+    }
     this.watch.update(state, dt, this.store.of(ch.id), () => this.store.touch());
     if ((this.saveT += dt) > 3) {
       this.saveT = 0;
@@ -184,46 +168,46 @@ export class Scores {
 
   private async flush(): Promise<void> {
     const ch = this.o.char();
-    const now = performance.now();
-    for (const [b, q] of this.pending) if (now - q.t > STALE_MS || (ch && q.char !== ch.id)) this.pending.delete(b);
-    if (!this.pending.size || !ch || !this.uploads) return;
+    if (!ch || !this.uploads) return;
+    const now = this.now();
+    const items = owedNow(this.store.of(ch.id), now);
+    if (!items.length) return;
     if (this.busy || !this.o.net.client.isOnline) {
       this.flushT = 5;
       return;
     }
-    const items = [...this.pending].slice(0, SCORES_BATCH);
-    for (const [b] of items) this.pending.delete(b);
     this.busy = true;
-    const day = periodsAt(this.now());
-    const r = await this.api<SubmitReply>("POST", "", { nick: this.o.net.id.nick, c: ch.id, s: items.map(([b, q]) => [b, q.v, q.d]) });
+    const r = await this.api<SubmitReply>("POST", "", { nick: this.o.net.id.nick, c: ch.id, s: items.map((q) => [q.def.id, q.v, q.d, q.age]) });
     this.busy = false;
+    const c = this.store.of(ch.id);
+    const done = () => {
+      for (const q of items) if (c.owed[q.key]?.[0] === q.v) delete c.owed[q.key];
+      this.store.touch();
+    };
     if (!r || !Array.isArray(r.res)) {
-      // put them back (unless something better came in meanwhile) and wait a little
-      const bad = r && r.status !== 429 && (r.status ?? 500) < 500;
-      if (!bad)
-        for (const [b, q] of items) {
-          const def = boardOf(b);
-          const cur = this.pending.get(b);
-          if (def && (!cur || better(def, q.v, cur.v))) this.pending.set(b, q);
-        }
-      this.flushT = 15;
+      if (r?.error && (r.status === 400 || r.status === 413)) done();
+      this.flushT = this.retryS;
+      this.retryS = Math.min(RETRY_MAX_S, this.retryS * 2);
       return;
     }
+    this.retryS = RETRY_S;
+    done();
     this.lastReply = r;
     this.sum = null;
-    const c = this.store.of(ch.id);
-    for (const res of r.res) {
-      const def = boardOf(res.b);
-      const q = items.find(([b]) => b === res.b)?.[1];
-      if (!def || !q) continue;
-      c.sent[def.id] = [day.d, q.v];
+    const today = periodsAt(now);
+    for (const [i, res] of r.res.entries()) {
+      const q = items[i];
+      if (!q || q.def.id !== res.b) continue;
+      const def = q.def;
+      const day = q.at;
+      if (!c.sent[def.id] || c.sent[def.id][0] <= day.d) c.sent[def.id] = [day.d, q.v];
       if (!res.ok) continue;
       const seen = (c.seen[def.id] ??= {});
       const was = seen.a;
       if (res.r?.a) seen.a = res.r.a;
-      if (res.r?.w) (seen.w = res.r.w), (seen.wk = day.w);
+      if (res.r?.w && day.w === today.w) (seen.w = res.r.w), (seen.wk = day.w);
       // news worth telling: a #1 (the widest period; today's only if it was taken from somebody), or a better top-10 all-time rank
-      const p = (["a", "w", "d"] as Period[]).find((x) => res.took && x in res.took && (x !== "d" || res.took[x]));
+      const p = (["a", "w", "d"] as Period[]).find((x) => res.took && x in res.took && day[x] === today[x] && (x !== "d" || res.took[x]));
       let news = "";
       if (p) news = `#1 ${p === "a" ? "ALL TIME" : PERIOD_NAME[p].toLowerCase()}${res.took![p] ? `, sorry ${res.took![p]}` : ""}!`;
       else if (res.up?.includes("a") && res.r?.a && res.r.a <= 10 && (!was || res.r.a < was)) news = `#${res.r.a} all time.`;
@@ -235,7 +219,7 @@ export class Scores {
     this.announce();
     this.store.touch();
     this.store.flush();
-    if (this.pending.size) this.flushT = 2.5;
+    if (Object.keys(c.owed).length) this.flushT = 2.5;
   }
 
   private async api<T>(
@@ -256,7 +240,7 @@ export class Scores {
       try {
         j = (await res.json()) as Record<string, unknown>;
       } catch {
-        j = { error: `Server said ${res.status}` };
+        j = {};
       }
       this.lastError = res.ok ? "" : String(j.error ?? res.status);
       return { ...(j as T), status: res.status } as T & { error?: string; status?: number };

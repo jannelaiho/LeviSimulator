@@ -46,7 +46,8 @@ export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Wel
 const FX =
   FX_LOOT | FX_ROBBERY | FX_DROPS | FX_GROUPCALL | FX_EMOTE_EXT | FX_NPCS | FX_CROWD | FX_BEARS | FX_SKIERS | FX_ANIMALS | FX_HUNTERS | FX_TALK | FX_AUDIENCE;
 
-const BACKOFF = [1, 3, 6, 12, 25, 45, 60];
+const BACKOFF = [1, 3, 6, 12, 25, 45, 60, 60, 60, 60, 60, 120, 180];
+const STEADY_MS = 30_000;
 const PONG_TIMEOUT_MS = 13_000;
 const ANSWER_TIMEOUT_MS = 13_000;
 const LATE_TICK_MS = 8_000;
@@ -96,6 +97,10 @@ export class NetClient {
   private ws: WebSocket | null = null;
   private hops = 0;
   private fails = 0;
+  /** connections in a row that the server ended soon after its welcome */
+  private bounces = 0;
+  private welcomedAt = 0;
+  private wanted = DEFAULT_ROOM;
   private retryTimer = 0;
   private pingTimer = 0;
   private pingSent = 0;
@@ -148,7 +153,7 @@ export class NetClient {
   start(room = DEFAULT_ROOM): void {
     this.stopped = false;
     this.fatal = false;
-    this.room = cleanRoom(room) || DEFAULT_ROOM;
+    this.room = this.wanted = cleanRoom(room) || DEFAULT_ROOM;
     this.hops = 0;
     this.open();
   }
@@ -162,7 +167,7 @@ export class NetClient {
   }
 
   switchRoom(room: string): void {
-    this.room = room;
+    this.room = this.wanted = room;
     this.hops = 0;
     this.drop();
     this.forgetSlot();
@@ -259,19 +264,20 @@ export class NetClient {
       this.ws = null;
       clearInterval(this.pingTimer);
       if (ev.code === 4001) return;
-      if (ev.code === 4003) (SESSION = tabToken(true)), (this.fails = 0), this.forgetSlot();
-      if (ev.code === 4004) this.fails = 0;
+      if (ev.code === 4003) (SESSION = tabToken(true)), this.forgetSlot();
       this.failed(ev.reason || `closed ${ev.code}`);
     };
   }
 
   private failed(why: string): void {
     this.drop(CLOSE_RECONNECTING);
-    this.setStatus("offline", why);
+    if (this.status === "online") this.fails = this.bounces = performance.now() - this.welcomedAt < STEADY_MS ? this.bounces + 1 : 0;
+    this.setStatus("offline", this.fatal ? "version" : why);
     if (this.stopped || this.fatal) return;
     const s = BACKOFF[Math.min(this.fails, BACKOFF.length - 1)];
     this.fails++;
-    this.retryTimer = window.setTimeout(() => this.open(), s * 1000);
+    // spread out, or everyone the server lost would come back in the same instant
+    this.retryTimer = window.setTimeout(() => this.open(), s * (700 + 300 * Math.random()));
   }
 
   private message(data: string): void {
@@ -295,7 +301,8 @@ export class NetClient {
       case "w": {
         const w = m[1] as Welcome;
         this.room = w.room;
-        this.fails = 0;
+        this.hops = 0;
+        this.welcomedAt = performance.now();
         // after two late hellos, a resume is of the slot made by the first one, whose welcome never arrived
         if (this.lateHellos > 1) delete w.re;
         this.lateHellos = 0;
@@ -310,7 +317,11 @@ export class NetClient {
       }
       case "f": {
         const next = cleanRoom(m[1]);
-        if (!next || ++this.hops > 20) return this.failed("all rooms full");
+        if (!next || ++this.hops > 20) {
+          this.hops = 0;
+          this.room = this.wanted;
+          return this.failed("all rooms full");
+        }
         h.notice("full", `Room ${this.room} is full, heading over to ${next}.`);
         this.room = next;
         this.open();

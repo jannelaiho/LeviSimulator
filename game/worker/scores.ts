@@ -21,6 +21,7 @@ import { BOARDS, boardOf, type BoardDef } from "../src/scores/boards";
 import {
   cleanDetail,
   cleanNick,
+  lateBy,
   PERIODS,
   periodsAt,
   SCORE_CHAR_RE,
@@ -164,7 +165,6 @@ export class Scores extends DurableObject<Env> {
     if (!list.length) return err(400, "No scores");
     const who = await hashWho(key, char);
     const nick = cleanNick(body.nick) || "Tourist";
-    const P = periodsAt(now);
     this.sql.exec(`UPDATE scores SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
     this.sql.exec(`UPDATE ghosts SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
     this.sql.exec(`UPDATE dayruns SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
@@ -178,7 +178,8 @@ export class Scores extends DurableObject<Env> {
         res.push({ b: String(a[0] ?? "").slice(0, 32), ok: false });
         continue;
       }
-      const r = this.put(ok.def, ok.value, cleanDetail(a[2]), who, nick, now, P);
+      const made = now - lateBy(a[3]);
+      const r = this.put(ok.def, ok.value, cleanDetail(a[2]), who, nick, made, periodsAt(made));
       res.push(r);
       const p = (["a", "w"] as const).find((q) => r.took?.[q]);
       if (p) pushes.push({ board: ok.def.id, value: ok.value, period: p });

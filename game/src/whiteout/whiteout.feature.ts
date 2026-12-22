@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
+import { audio, type PlayOpts } from "../audio";
+import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import type { Happening } from "../events/schedule";
@@ -75,6 +77,8 @@ function createState(ctx: Ctx) {
     shout: 0,
     est: 0,
     coldStep: 0,
+    call: new Repeat(4, 7),
+    child: false,
     at: new THREE.Vector3(),
     target: { x: 0, z: 0, label: "", icon: "" },
   };
@@ -108,6 +112,15 @@ function close(st: WhiteoutState, id: string) {
 
 function say(st: WhiteoutState, text: string, y: number) {
   st.ctx.npcs.bubbles.say(text, st.at.set(st.fam.x, y + 2.1, st.fam.z), { who: "Family" });
+}
+
+function sound(st: WhiteoutState, name: string, opts: PlayOpts, x = st.fam.x, z = st.fam.z) {
+  audio.playOutdoors(name, x, st.ctx.world.heightAt(x, z) + 1.5, z, opts);
+}
+
+function hail(st: WhiteoutState) {
+  st.child = !st.child;
+  sound(st, "hail", { ref: 12, pitch: st.child ? 1.45 : 1 });
 }
 
 function releaseWeather() {
@@ -200,19 +213,28 @@ function walkStep(st: WhiteoutState, s: GameState, dt: number, y: number, onF: b
   if (hit) {
     const eur = pay(Math.hypot(hit[0] - st.h0.x, hit[1] - st.h0.z), st.warm, shelters.warm, hit === shelters.far);
     close(st, st.jobId);
+    sound(st, "door", {}, hit[0], hit[1]);
+    sound(st, "cheer", { gain: 0.6, delay: 0.3 });
     ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.win(eur), kind: "good" } });
   } else if (st.warm <= 0) {
     close(st, st.jobId);
     ctx.toast(LINES.froze, "bad");
+    sound(st, "groan", { pitch: 1.3 });
   } else if (lostThem(s.player.x, s.player.z, fam.x, fam.z)) {
     close(st, st.jobId);
     ctx.toast(LINES.lost, "bad");
+    hail(st);
   } else {
     st.said -= dt;
     if (st.said <= 0 && onF) {
       st.said = 9;
-      if (pd > 14) say(st, LINES.slow[Math.floor(Math.random() * LINES.slow.length)], y);
-      else if (st.warm / shelters.warm < 0.66) say(st, LINES.cold[Math.min(st.coldStep++, LINES.cold.length - 1)], y);
+      if (pd > 14) {
+        say(st, LINES.slow[Math.floor(Math.random() * LINES.slow.length)], y);
+        hail(st);
+      } else if (st.warm / shelters.warm < 0.66) {
+        sound(st, "groan", { gain: 0.5, pitch: 1.4 });
+        say(st, LINES.cold[Math.min(st.coldStep++, LINES.cold.length - 1)], y);
+      }
     }
   }
 }
@@ -226,6 +248,7 @@ function searchStep(st: WhiteoutState, s: GameState, dt: number, y: number, onF:
     const found = pd < FOUND_M;
     aim(st, e[0], e[1], found ? "Family" : "Shouts in the snow", found ? "🧑‍🤝‍🧑" : "📣");
   }
+  if (st.call.tick(dt)) hail(st);
   st.shout -= dt;
   if (st.shout <= 0 && onF && pd < 45) {
     st.shout = 7;
@@ -261,6 +284,7 @@ function installAction(st: WhiteoutState) {
         st.warm = sh.warm;
         st.said = 4;
         st.coldStep = 0;
+        sound(st, "cheer", { gain: 0.5 });
         const dn = Math.round(Math.hypot(sh.near[0] - fam.x, sh.near[1] - fam.z));
         const df = sh.far ? Math.round(Math.hypot(sh.far[0] - fam.x, sh.far[1] - fam.z)) : null;
         aim(st, sh.near[0], sh.near[1], "Shelter", "🏨");

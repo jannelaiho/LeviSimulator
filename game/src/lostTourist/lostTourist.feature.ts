@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
+import { audio } from "../audio";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
@@ -43,6 +44,8 @@ export default defineFeature("lostTourist", {
       const h = today;
       return !!h && !walk && claimed !== h.id && onFoot(s) && Math.hypot(s.player.x - h.x, s.player.z - h.z) < REACH;
     };
+    const sound = (name: string, x: number, z: number, variant = 0) =>
+      audio.playOutdoors(name, x, ctx.world.heightAt(x, z) + 1.5, z, { variant, gain: 0.7, pitch: name === "hail" ? 1.15 : 1 });
     const stop = () => {
       walk = null;
       events.setErrand("lost", null);
@@ -73,16 +76,19 @@ export default defineFeature("lostTourist", {
         if (arrived(s.player.x, s.player.z, walk.x, walk.z, walk.hx, walk.hz)) {
           const eur = FEE + tip(secs, Math.hypot(walk.hx - h.x, walk.hz - h.z));
           claim(h.id);
+          sound("door", walk.hx, walk.hz);
           stop();
           ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.win(eur), kind: "good" } });
         } else if (lostThem(s.player.x, s.player.z, walk.x, walk.z)) {
           claim(h.id);
+          sound("hail", walk.x, walk.z);
           stop();
           ctx.toast(LINES.lost, "bad");
         }
       } else if (asked > 0) asked -= f.dt;
       else if (onFoot(s) && Math.hypot(s.player.x - h.x, s.player.z - h.z) < 12) {
         asked = 25;
+        sound("hail", h.x, h.z);
         ctx.npcs.bubbles.say(LINES.ask[Math.floor(Math.random() * LINES.ask.length)], at.set(h.x, ctx.world.heightAt(h.x, h.z) + 2.1, h.z), { who: "Tourist" });
       }
       const tx = walk ? walk.x : h.x;

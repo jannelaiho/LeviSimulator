@@ -11,6 +11,7 @@ const out = await build({
       export { bearPose, bearStride } from "./src/npc/beast/bear.ts";
       export { BONE, BONES, installBeast } from "./src/npc/beast/data.ts";
       export { newBeastPose, resetBeastPose, solveBeast } from "./src/npc/beast/pose.ts";
+      export { newDogPose, solveDog } from "./src/npc/beast/dogSolve.ts";
       export { antlersOf, deerPose, deerStunt, fallenDeerPose } from "./src/npc/beast/deer.ts";
       export { REINDEER_COATS, reindeerTintOf } from "./src/npc/beast/coats.ts";
       export { solveYeti, yetiPose, YETI_COATS } from "./src/npc/beast/yeti.ts";`,
@@ -37,7 +38,7 @@ const ok = (c, m) => {
 const { BONE, BONES } = M;
 const bones = Array.from({ length: BONES }, () => new THREE.Matrix4());
 const body = installBeasts(M);
-const SOLVERS = { yeti: [M.solveYeti, M.newBeastPose()] };
+const SOLVERS = { yeti: [M.solveYeti, M.newBeastPose()], husky: [M.solveDog, M.newDogPose()] };
 ok(
   [0, 1, 2, 3, 4].every((tint) => [0.86, 0.93, 1, 1.04].every((s) => M.antlersOf(tint, s) === M.antlersOf(tint, 0.7 + Math.round((s - 0.7) / 0.025) * 0.025))),
   "a ridden reindeer keeps its antlers on every player's screen",

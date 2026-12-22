@@ -153,6 +153,15 @@ sc.shareableScenes((b) => {
   if (!sc.isSceneBody(b)) seen.hunters++;
 });
 check(other && seen.people >= 1 && seen.hunters === 0, "a non-hunting forest scene shares its people, flagged as scene bodies");
+const lostIn = new m.ForestLife(world, 28);
+lostIn.lastCtx = sc.lastCtx;
+const lost = lostIn.startScene(lostIn.lastCtx, "lost", true);
+const lostSeen = [];
+lostIn.shareableScenes((b) => lostSeen.push(b));
+check(
+  lost && lost.people[0].mode === "wave" && lostSeen.length === 1 && lostSeen[0] === lost.people[0].body,
+  "a lost skier waving for help is shared before anyone leads them",
+);
 let huntSeen = 0;
 hu.shareableScenes(() => huntSeen++);
 check(huntSeen === 0, "a hunting party is not shared as a scene");

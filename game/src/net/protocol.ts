@@ -264,7 +264,8 @@ export const QUEST_OPS = ["open", "roster", "join", "leave", "done", "pass", "ma
 export type QuestOp = (typeof QUEST_OPS)[number];
 export type QuestData = (number | string)[];
 export const QUEST_RATE = 3;
-export const QUEST_BURST = 6;
+/** what a client sends at its full pace while its connection stalls for some 6 s arrives at once */
+export const QUEST_BURST = 24;
 
 export function validQuest(op: unknown, qid: unknown, data: unknown): { op: QuestOp; qid: string; data: QuestData } | null {
   if (typeof op !== "string" || !(QUEST_OPS as readonly string[]).includes(op)) return null;

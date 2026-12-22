@@ -315,6 +315,58 @@ for (const [away, keeper] of [
     `a cake set down twice beside another pair's leaves the one carried further (${wrong.length} of ${games} wrong) ${wrong.slice(0, 3).join("; ")}`,
   );
 }
+{
+  const wrong = [];
+  // found by random play: both give their cake up for the other's within one message delay
+  for (const [lag, ...drops] of [
+    [0.6, "a", 10.54, 2.16, "a", 6.91, 4.75, "b", 4.11, 16],
+    [0.6, "a", 9.87, 5.07, "a", 6.51, 4.16, "b", 4.74, 5.95, "a", 6.57, 16],
+    [0.6, "a", 10.4, 3.1, "a", 5.54, 1.63, "a", 1, 5.57, "b", 3.8, 16],
+    [0.3, "a", 9.97, 5.19, "a", 7.7, 2.73, "b", 6.19, 16],
+    [0.6, "a", 9.65, 4.82, "a", 5.76, 4.17, "b", 4.6, 16],
+    [0.6, "a", 10.62, 3.29, "a", 7.66, 5.8, "b", 6.75, 16],
+  ]) {
+    const { w, a, b } = pair();
+    w.lag = lag;
+    walk(1, a, b);
+    w.run(2);
+    walk(0, a, b);
+    for (let i = 0; i < drops.length; i += 3) {
+      const p = drops[i] === "a" ? a : b;
+      p.online = false;
+      w.run(drops[i + 1]);
+      p.online = true;
+      w.run(drops[i + 2]);
+    }
+    const cakes = [a, b].filter((p) => p.job.mine).length;
+    if (b.log.includes("gone")) wrong.push(`the friend is told it is gone: ${drops}`);
+    if (cakes !== 1 || a.job.theirs.size + b.job.theirs.size !== 1) wrong.push(`${cakes} cakes: ${drops}`);
+  }
+  ok(!wrong.length, `two who give in to each other at once are left with one cake ${wrong.join("; ")}`);
+}
+{
+  const wrong = [];
+  let cuts = 0;
+  for (const lag of [0.1, 0.3, 0.6])
+    for (let away = 13; away < 24; away += 2)
+      for (let after = 0.2; after < 4; after += 0.4) {
+        const { w, a, b } = pair();
+        w.lag = lag;
+        walk(1, a, b);
+        w.run(3);
+        walk(0, a, b);
+        a.online = false;
+        w.run(away);
+        a.online = true;
+        w.run(after);
+        if (!b.job.mine || a.job.mine) continue;
+        cuts++;
+        b.job.cut();
+        w.run(6);
+        if (a.job.mine) wrong.push(`away ${away} s, cut after ${after.toFixed(1)} s, delay ${lag}`);
+      }
+  ok(cuts > 50 && !wrong.length, `a piece cut from the cake just after the other gave theirs up does not bring that one back ${wrong.slice(0, 3).join("; ")}`);
+}
 for (const lag of [0.1, 0.3, 0.6]) {
   const { w, a, b } = pair();
   w.lag = lag;

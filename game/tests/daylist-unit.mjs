@@ -43,7 +43,7 @@ const ui = new EventsUi(element());
 const shown = () => ui.panel.classList.contains("show");
 const button = ui.panel.children.find((c) => c.className === "ev-x");
 check(!shown(), "a list left open in an older version starts closed");
-check(!ui.close(), "with no list open, Esc is free for the menu");
+check(!ui.close(), "with no list open there is nothing to close");
 ui.toggle();
 check(shown(), "J opens the list");
 ui.renderPanel(1, 600, [], "", [], null);
@@ -54,5 +54,5 @@ check(
 button.click();
 check(!shown(), "the button closes the list");
 ui.toggle();
-check(ui.close() && !shown(), "Esc closes an open list and is used up by it");
+check(ui.close() && !shown(), "closing an open list says that it did");
 process.exit(failures ? 1 : 0);

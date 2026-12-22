@@ -126,7 +126,7 @@ export default defineFeature("gameMenu", {
     addEventListener(
       "keydown",
       (e) => {
-        if (e.code === "Escape" && ctx.ui.overlayOpen()) overlayEscAt = performance.now();
+        if (e.code === "Escape" && (ctx.ui.overlayOpen() || ctx.get("events").todayOpen)) overlayEscAt = performance.now();
       },
       true,
     );

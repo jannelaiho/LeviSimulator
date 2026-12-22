@@ -739,6 +739,10 @@ export class EventSystem {
     this.lastClock = 1;
   }
 
+  get todayOpen(): boolean {
+    return this.ui.open;
+  }
+
   closeToday(): boolean {
     return this.ui.close();
   }

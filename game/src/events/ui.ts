@@ -15,6 +15,7 @@ const CSS = `
 .ev-panel .ev-x:is(:hover,:focus-visible){background:var(--sign);color:var(--ink);outline:none}
 html.touch .ev-panel .ev-x{min-width:44px;height:44px;justify-content:center}
 html.touch .ev-panel .ev-x kbd{display:none}
+html.phone .ev-panel .ev-x::after{content:"";position:absolute;inset:-4px -6px -20px -18px}
 .ev-panel .row{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--rule);color:var(--muted)}
 .ev-panel .row .t{width:74px;flex:none;font:600 14px/17px var(--f-display);font-variant-numeric:tabular-nums}
 .ev-panel .row small{color:var(--muted);font-size:11.5px}
@@ -77,7 +78,7 @@ export class EventsUi {
     x.type = "button";
     x.className = "ev-x";
     x.setAttribute("aria-label", "Close today's list");
-    x.innerHTML = "<kbd>J</kbd>×";
+    x.innerHTML = "<kbd>Esc</kbd>×";
     x.addEventListener("click", () => {
       x.blur();
       this.close();

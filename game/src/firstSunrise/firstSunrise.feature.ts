@@ -302,6 +302,7 @@ export default defineFeature("firstSunrise", {
         at: () => (sunrise.today ? sunrise.fireAt : null),
       }),
     );
+    ctx.debug("firstSunrise", sunrise);
     ctx.onDispose(() => sunrise.dispose());
     return sunrise;
   },

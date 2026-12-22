@@ -1,5 +1,3 @@
-import { ANIME_ENABLED } from "../../flags";
-import { animeBodyVertex, animePeople } from "../../render/anime/people";
 import type { Joints } from "./mesh";
 
 const TEXEL = 25 * 3;
@@ -508,16 +506,14 @@ interface Shader {
 }
 type Uniforms = Record<string, { value: unknown }>;
 
-const drawn = ANIME_ENABLED ? animeBodyVertex : (glsl: string): string => glsl;
-
 export function surfacePatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
   Object.assign(sh.uniforms, uniforms);
   sh.vertexShader = sh.vertexShader
-    .replace("#include <common>", `#include <common>\n${drawn(vertexHead(j))}`)
+    .replace("#include <common>", `#include <common>\n${vertexHead(j)}`)
     .replace("#include <beginnormal_vertex>", `${SKIN}vec3 objectNormal = mat3(skin) * normal;`)
     .replace("#include <begin_vertex>", POSITION);
   sh.fragmentShader = sh.fragmentShader
-    .replace("void main() {", `${ANIME_ENABLED ? animePeople(fragmentHead(j)) : fragmentHead(j)}\nvoid main() {\nfloat bodyRoughness = 0.8;`)
+    .replace("void main() {", `${fragmentHead(j)}\nvoid main() {\nfloat bodyRoughness = 0.8;`)
     .replace("#include <color_fragment>", "shadeCharacter(diffuseColor.rgb, bodyRoughness);")
     .replace("#include <roughnessmap_fragment>", "float roughnessFactor = bodyRoughness;")
     .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
@@ -525,5 +521,5 @@ export function surfacePatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
 
 export function depthPatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
   Object.assign(sh.uniforms, uniforms);
-  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${drawn(vertexHead(j))}`).replace("#include <begin_vertex>", SKIN + POSITION);
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${vertexHead(j)}`).replace("#include <begin_vertex>", SKIN + POSITION);
 }

@@ -1,0 +1,109 @@
+import { MathUtils, Vector3 } from "three";
+import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
+import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
+import { animeHeads } from "./heads";
+import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
+import { ANIME_LOW_TONE, animeTone, patchAnimeTone } from "./lowTier";
+import { animeCloudTones, animePalette } from "./palette";
+import { animeBodyVertex, animePeople } from "./people";
+import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
+import { ANIME_SNOW_F } from "./snow";
+
+function edit(text: string, from: string, to: string): string {
+  if (!text.includes(from)) throw new Error(`anime: the game's shader changed near "${from}"`);
+  return text.replace(from, () => to);
+}
+
+function newMain(text: string, main: string): string {
+  const at = text.indexOf("void main() {");
+  if (at < 0) throw new Error("anime: a shader has no main");
+  return text.slice(0, at) + main;
+}
+
+const rush = { value: 0 };
+const seen = new Vector3();
+
+function onFrame(f: ArtFrame): void {
+  f.lightSteps[2] = f.outdoor ? 0 : 1;
+  if (f.dt > 0) {
+    const speed = seen.distanceTo(f.focus) / f.dt;
+    seen.copy(f.focus);
+    const want = f.outdoor && speed < 80 ? MathUtils.smoothstep(speed, 2, 10) : 0;
+    rush.value += (want - rush.value) * Math.min(1, f.dt * 3);
+  }
+  if (!f.bloom || !f.picture) return;
+  f.bloom.skip = false;
+  f.bloom.threshold = f.outdoor ? 2.6 - 1.2 * f.night : 1.2;
+  f.bloom.strength = f.outdoor ? 0.16 + 0.12 * f.night : 0.25;
+  f.bloom.radius = 0.7;
+  f.picture.uBloomOn.value = f.bloom.enabled ? 1 : 0;
+}
+
+function onSky(sky: ArtSkyFrame): void {
+  const u = sky.uniforms;
+  u.uDay.value = Math.max(sky.twilight, sky.sun);
+  animeCloudTones(u.uCloudLit.value, u.uCloudDark.value, sky.twilight, sky.sun, sky.cloud);
+}
+
+export default {
+  setup() {
+    patchCelShading();
+    patchAnimeTone();
+  },
+  shaders: {
+    lightRamp: () => CEL_RAMP_GLSL,
+    rimLight: () => "",
+    hillShade: (today) => `terrShade = smoothstep( 0.42, 0.5, terrShade );\n\t\t\t${today}`,
+    snow: (today) => edit(today, "diffuseColor.rgb = col;", `${ANIME_SNOW_F}diffuseColor.rgb = col;`),
+    snowGlow: (today) => edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"),
+    lowTone: () => ANIME_LOW_TONE,
+  },
+  materials: {
+    sky(m) {
+      m.uniforms.uDay = { value: 0 };
+      m.fragmentShader = newMain(m.fragmentShader, ANIME_SKY_MAIN);
+    },
+    stars(m) {
+      m.vertexShader = edit(m.vertexShader, "gl_PointSize = 1.4 + big * 1.6;", "gl_PointSize = 2.4 + big * (5.0 + 9.0 * fract(seed * 91.0));");
+      m.fragmentShader = ANIME_STAR_FRAGMENT;
+    },
+    aurora(m) {
+      m.fragmentShader = newMain(m.fragmentShader, ANIME_AURORA_MAIN);
+    },
+    eventAurora(m) {
+      m.visible = false;
+    },
+    body(m) {
+      const today = m.onBeforeCompile;
+      m.onBeforeCompile = (shader, renderer) => {
+        today.call(m, shader, renderer);
+        shader.fragmentShader = animePeople(shader.fragmentShader);
+        shader.vertexShader = animeBodyVertex(shader.vertexShader);
+      };
+    },
+    bodyShadow(m) {
+      const today = m.onBeforeCompile;
+      m.onBeforeCompile = (shader, renderer) => {
+        today.call(m, shader, renderer);
+        shader.vertexShader = animeBodyVertex(shader.vertexShader);
+      };
+    },
+    outline(m) {
+      m.fragmentShader = newMain(m.fragmentShader, ANIME_INK_MAIN);
+      m.uniforms.uInk.value.setRGB(0.16, 0.24, 0.25);
+    },
+    picture(m) {
+      m.uniforms.uRush = rush;
+      m.fragmentShader = ANIME_FINAL_FS;
+    },
+  },
+  values: {
+    shadow: (today) => ({ ...today, bias: -0.0008, normalBias: 0.14, radius: 1.1 }),
+    outline: (today) => ({ ...today, line: today.allowed ? 1 : 0, lineFar: 420, ao: 0 }),
+    body: animeHeads,
+  },
+  paintSky: animePalette,
+  lowColor: animeTone,
+  onSky,
+  onFrame,
+} satisfies ArtStyle;

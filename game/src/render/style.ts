@@ -1,8 +1,6 @@
 // so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
 import * as THREE from "three";
-import { ANIME_ENABLED } from "../flags";
-import { CEL_RAMP_GLSL, patchCelShading } from "./anime/celShade";
-import { ANIME_COMPOSE_FS } from "./anime/inkPass";
+import { artMaterial, artShader } from "../art/hooks";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
 export const STYLE_L = new Float32Array([0, 0, 0, 0]);
@@ -13,25 +11,24 @@ const C = THREE.ShaderChunk as Record<string, string>;
 C.lights_pars_begin += `
 uniform vec4 styleL;
 uniform vec4 styleRim;
-${
-  ANIME_ENABLED
-    ? CEL_RAMP_GLSL
-    : `float styleRamp( float x ) {
+${artShader(
+  "lightRamp",
+  `float styleRamp( float x ) {
   // three soft steps (lit / half tone / shade) with smooth, not cel-hard, transitions
   float b = x * 3.0;
   float s = ( floor( b ) + smoothstep( 0.28, 0.72, fract( b ) ) ) / 3.0;
   return mix( x, s, styleL.x );
-}`
-}
+}`,
+)}
 `;
-if (ANIME_ENABLED) patchCelShading();
 const DOT_NL = "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );";
 for (const k of ["lights_lambert_pars_fragment", "lights_phong_pars_fragment", "lights_physical_pars_fragment"]) {
   if (C[k].includes(DOT_NL)) C[k] = C[k].replace(DOT_NL, "float dotNL = styleRamp( saturate( dot( geometryNormal, directLight.direction ) ) );");
   else console.warn("[style] ramp chunk not found in", k);
 }
-if (!ANIME_ENABLED)
-  C.lights_fragment_end += `
+C.lights_fragment_end += artShader(
+  "rimLight",
+  `
 #ifdef STYLE_RIM
 {
   float rimF = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
@@ -40,7 +37,8 @@ if (!ANIME_ENABLED)
   reflectedLight.directDiffuse += styleRim.rgb * rim * styleL.y * ( 0.3 + material.diffuseColor );
 }
 #endif
-`;
+`,
+);
 const extra = () => ({ styleL: { value: STYLE_L }, styleRim: { value: STYLE_RIM } });
 Object.assign(THREE.UniformsLib.lights, extra());
 for (const lib of Object.values(THREE.ShaderLib)) {
@@ -225,7 +223,7 @@ export class StylePass extends Pass {
     });
     this.compMat = new THREE.ShaderMaterial({
       ...common,
-      fragmentShader: ANIME_ENABLED ? DEPTH_FNS + ANIME_COMPOSE_FS : COMP_FS,
+      fragmentShader: COMP_FS,
       uniforms: {
         tColor: { value: this.rt.texture },
         tDepth: { value: depth },
@@ -238,9 +236,10 @@ export class StylePass extends Pass {
         uLineFar: { value: 140 },
         uLineW: { value: 1 },
         uDebug: { value: 0 },
-        uInk: { value: ANIME_ENABLED ? new THREE.Color(0.16, 0.24, 0.25) : new THREE.Color(0.1, 0.11, 0.24) },
+        uInk: { value: new THREE.Color(0.1, 0.11, 0.24) },
       },
     });
+    artMaterial("outline", this.compMat);
     this.quad = new FullScreenQuad(this.aoMat);
   }
 
@@ -257,7 +256,7 @@ export class StylePass extends Pass {
     (this.aoMat.uniforms.uDepthSize.value as THREE.Vector2).set(w, h);
     this.sizeAO();
     (this.compMat.uniforms.uTexel.value as THREE.Vector2).set(1 / w, 1 / h);
-    this.compMat.uniforms.uLineW.value = ANIME_ENABLED ? h / 900 : Math.max(1, Math.round(h / 900));
+    this.compMat.uniforms.uLineW.value = Math.max(1, Math.round(h / 900));
   }
 
   private sizeAO(): void {

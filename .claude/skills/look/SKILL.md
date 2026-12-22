@@ -45,6 +45,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--low` | Low graphics (`&lowgfx=1`) |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
 | `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
+| `--style <id>` | Opens the game in that art style (`game/src/art/README.md`), finished or not |
 | `--front` | Camera in front of the avatar (also `@front=1` on one stop) |
 | `--do <js>` | Repeatable, run in order; `wait:<ms>` waits real time and `frames:<n>` waits that many animation frames. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do` |
 | `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops. Repeat it for several pictures in one start: each takes the `--do` steps given since the `--shot` before it, and `--time`, `--weather` and `--cam` hold until given again (with several stops, give the first picture its own `--time` and `--weather` if a later one has them). One line of output per picture; `--perf`, `--profile` and `--roots` measure once a stop, after the last |

@@ -40,7 +40,12 @@ const ANYBODY: Face[] = [
 
 const FACES = [...KINDS.map((k) => (k in PEOPLE ? PEOPLE[k as Kind] : ANYBODY[0])), ...ANYBODY];
 const table = (name: string, row: (f: Face) => number[]): string =>
-  `const vec4 ${name}[${FACES.length}] = vec4[${FACES.length}](${FACES.map((f) => `vec4(${row(f).map((n) => n.toFixed(4)).join(", ")})`).join(", ")});\n`;
+  `const vec4 ${name}[${FACES.length}] = vec4[${FACES.length}](${FACES.map(
+    (f) =>
+      `vec4(${row(f)
+        .map((n) => n.toFixed(4))
+        .join(", ")})`,
+  ).join(", ")});\n`;
 const kind = (name: (typeof KINDS)[number]): number => KINDS.indexOf(name);
 
 /** Skin, eyes and hair of the character body in the anime style. The names used here come from npc/body/shader.ts. */

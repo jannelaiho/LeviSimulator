@@ -1,0 +1,88 @@
+import { readFile } from "node:fs/promises";
+import { build } from "esbuild";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
+
+const bin = await readFile(new URL("../src/npc/body/character.bin", import.meta.url));
+const body = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
+
+async function load(style) {
+  const out = await build({
+    stdin: {
+      contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
+        import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
+        import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
+        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, Sky, Aurora, EventAurora };`,
+      resolveDir: new URL("..", import.meta.url).pathname,
+      loader: "ts",
+    },
+    bundle: true,
+    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
+    format: "esm",
+    platform: "neutral",
+    mainFields: ["module", "main"],
+    write: false,
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "use-style",
+        setup(b) {
+          b.onResolve({ filter: /^\.\/use-style$/ }, () => ({ path: "use-style", namespace: "test" }));
+          b.onLoad({ filter: /.*/, namespace: "test" }, () => ({
+            contents: style ? `import { useArtStyle } from "./src/art/hooks.ts"; import style from "./src/art/${style}/index.ts"; useArtStyle(style);` : "",
+            resolveDir: new URL("..", import.meta.url).pathname,
+          }));
+        },
+      },
+    ],
+  });
+  const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+  const person = {
+    uniforms: {},
+    vertexShader: "#include <common>\n#include <beginnormal_vertex>\n#include <begin_vertex>",
+    fragmentShader: "void main() {\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <emissivemap_fragment>\n}",
+  };
+  const cloth = new m.THREE.MeshStandardMaterial();
+  cloth.onBeforeCompile = (shader) => m.surfacePatch(shader, {}, m.parseBody(body).joints);
+  m.artMaterial("body", cloth);
+  cloth.onBeforeCompile(person);
+  return { ...m, person: person.fragmentShader };
+}
+
+let bad = 0;
+const ok = (condition, message) => {
+  console.log(`${condition ? "PASS" : "FAIL"} ${message}`);
+  if (!condition) bad++;
+};
+
+const today = await load(null);
+const anime = await load("anime");
+
+ok(!Object.values(today.THREE.ShaderChunk).some((c) => /anime/i.test(c)) && !/anime/i.test(today.person), "today's look carries no anime code");
+ok(new today.EventAurora().mesh.material.visible, "today's look keeps the aurora event's own aurora");
+
+const lights = anime.THREE.ShaderChunk;
+ok(
+  /animeCut\( getShadow/.test(lights.lights_fragment_begin) && /animePool\( directLight/.test(lights.lights_fragment_begin),
+  "sun shadows and lamps get hard edges",
+);
+ok(
+  /animeShade\(/.test(lights.lights_fragment_end) && !/STYLE_RIM/.test(lights.lights_fragment_end),
+  "every material gets the two-paint shadow and no rim light",
+);
+ok(/animeTone\(/.test(lights.tonemapping_fragment) && /vec3 animeTone\(/.test(lights.tonemapping_pars_fragment), "low graphics gets the anime tone curve");
+ok(
+  ["animeFace(col", "animeEye(col", "animeHair(col", "animeCloth(col"].every((call) => anime.person.includes(call)),
+  "faces, eyes, hair and clothes go through the anime paint",
+);
+ok(!new anime.EventAurora().mesh.material.visible, "the aurora event does not add a second aurora");
+
+const sky = new anime.Sky(new anime.THREE.Scene());
+sky.setTimeOfDay(12);
+ok(sky.domeMat.fragmentShader.includes("vec3 bars(") && sky.domeMat.uniforms.uDay.value > 0.5, "the painted sky is drawn and knows it is day");
+ok(new anime.StylePass(0).compMat.fragmentShader.includes("float inkAt("), "the ink lines replace today's outlines");
+const grey = anime.finishColor(new anime.THREE.Color().setRGB(0.4, 0.4, 0.4, anime.THREE.LinearSRGBColorSpace), 1, new anime.THREE.Color());
+ok(Math.abs(grey.r - 0.4) < 1e-6, "fog on low graphics takes the same tone curve");
+
+process.exit(bad ? 1 : 0);

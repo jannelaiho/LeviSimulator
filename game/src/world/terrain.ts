@@ -1,9 +1,8 @@
-import { ANIME_ENABLED } from "../flags";
-import { ANIME_SNOW_F } from "../render/anime/snow";
 import { FLOOD_TINT_GLSL } from "./lights";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";
+import { artMaterial, artShader } from "../art/hooks";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
@@ -438,7 +437,7 @@ if (uBare > 0.0) {
   col = mix(col, soil, bareM);
   surfN.xz *= 1.0 - bareM * 0.6;
 }
-${ANIME_ENABLED ? ANIME_SNOW_F : ""}diffuseColor.rgb = col;
+diffuseColor.rgb = col;
 `;
 
 const NORMAL_F = `
@@ -473,7 +472,7 @@ if (uHiDetail > 0.5) {
 #if NUM_DIR_LIGHTS > 0
   float snl = dot(normal, directionalLights[0].direction);
   float scatter = smoothstep(-0.45, 0.0, snl) * (1.0 - smoothstep(0.0, 0.5, snl));
-  totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.82) * scatter * uSnowDay * (1.0 - lake) * (1.0 - rmask) * (1.0 - fr * 0.6) * ${ANIME_ENABLED ? "0.0" : "0.2"};
+  totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.82) * scatter * uSnowDay * (1.0 - lake) * (1.0 - rmask) * (1.0 - fr * 0.6) * 0.2;
 #endif
 }
 // sparkling snow crystals near the viewer, twinkling as the camera moves
@@ -582,11 +581,12 @@ vWN = objectNormal;`,
     shader.vertexShader = vs;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\n" + COMMON_F)
-      .replace("#include <map_fragment>", "#include <map_fragment>\n" + SURFACE_F)
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + NORMAL_F)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + EMISSIVE_F);
+      .replace("#include <map_fragment>", "#include <map_fragment>\n" + artShader("snow", SURFACE_F))
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + artShader("snowNormal", NORMAL_F))
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + artShader("snowGlow", EMISSIVE_F));
   };
   mat.customProgramCacheKey = () => (isDetail ? "terrain-detail" : "terrain-base");
+  artMaterial("ground", mat);
   return mat;
 }
 

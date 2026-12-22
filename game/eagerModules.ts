@@ -1,5 +1,8 @@
 import type { Plugin } from "vite";
 
+// start.ts imports it dynamically, only to run after the art style is in place: every player still loads it at once
+const MAIN = /[\\/]src[\\/]main\.ts$/;
+
 export function eagerModules(): { plugin: Plugin; isEager: (id: string) => boolean } {
   let eager: Set<string> | null = null;
   const plugin: Plugin = {
@@ -9,6 +12,9 @@ export function eagerModules(): { plugin: Plugin; isEager: (id: string) => boole
     buildEnd() {
       const seen = new Set<string>();
       const stack = [...this.getModuleIds()].filter((id) => this.getModuleInfo(id)?.isEntry);
+      const main = [...this.getModuleIds()].filter((id) => MAIN.test(id));
+      if (stack.length && !main.length) this.error("eager-modules: src/main.ts is not in the build");
+      stack.push(...main);
       while (stack.length) {
         const id = stack.pop() as string;
         if (seen.has(id)) continue;

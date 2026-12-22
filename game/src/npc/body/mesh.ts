@@ -1,6 +1,5 @@
-import { ANIME_ENABLED } from "../../flags";
-import { animeHeads } from "../../render/anime/heads";
 import * as THREE from "three";
+import { artMaterial, artValue } from "../../art/hooks";
 import { FEAT, type Look } from "../rigTypes";
 import { castOf, ownHat, ownJacket } from "./cast";
 import type { Motions } from "./motion";
@@ -127,8 +126,7 @@ export async function loadBody(): Promise<void> {
   if (data) return;
   const r = await fetch(new URL("./character.bin", import.meta.url).href);
   if (!r.ok) throw new Error(`character body: ${r.status}`);
-  const body = parseBody(await r.arrayBuffer());
-  data = ANIME_ENABLED ? animeHeads(body) : body;
+  data = artValue("body", parseBody(await r.arrayBuffer()));
 }
 
 const NO_COLOR = new THREE.Color("#4a3426");
@@ -158,9 +156,11 @@ export class BodyMeshes {
     surface.defines = { ...(surface.defines ?? {}), STYLE_RIM: "" };
     surface.onBeforeCompile = (sh) => surfacePatch(sh, shared, body.joints);
     surface.customProgramCacheKey = () => "character-body";
+    artMaterial("body", surface);
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     depth.onBeforeCompile = (sh) => depthPatch(sh, shared, body.joints);
     depth.customProgramCacheKey = () => "character-body-depth";
+    artMaterial("bodyShadow", depth);
     body.levels.forEach((level, i) => {
       const g = new THREE.InstancedBufferGeometry();
       g.index = level.index;

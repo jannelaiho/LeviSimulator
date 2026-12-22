@@ -46,18 +46,20 @@ export interface ChoiceHooks {
 const CSS = `
 .rwheel.choice{touch-action:none}
 .rwheel.choice .ring,.rwheel.choice .hl{-webkit-mask:radial-gradient(closest-side,transparent 0 48.5%,#000 49% 99.3%,transparent 99.8%);mask:radial-gradient(closest-side,transparent 0 48.5%,#000 49% 99.3%,transparent 99.8%)}
-.rwheel.choice .slot{width:var(--sw,110px);margin:0 0 0 calc(var(--sw,110px) / -2);transform:translateY(-50%)}
-.rwheel.choice .slot .lb{font:600 15px/1.05 var(--f-display);padding-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rwheel.choice .slot{container-type:inline-size;width:var(--sw,110px);margin:0 0 0 calc(var(--sw,110px) / -2);transform:translateY(-50%)}
+.rwheel.choice .hub{padding:1px;background-clip:content-box;box-shadow:none}
+.rwheel.choice .slot.side:not(.long){width:var(--side);margin-left:calc(var(--side) / -2)}
+.rwheel.choice .slot .lb{font:600 15px/1.05 var(--f-display);overflow-wrap:anywhere;padding-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rwheel.choice .slot .sb{font:600 12px/1.15 var(--f-body);color:var(--sign);margin-top:3px}
 .rwheel.choice .slot.sel .sb{color:var(--ink)}
-.rwheel.choice .slot.off{opacity:.42}
+.rwheel.choice .slot.off .sb{color:inherit}
 .rwheel.choice .stick{display:none}
 .rwheel.choice .mid .t{line-height:1.15}
 .rwheel.choice .mid .c{font:600 19px/1.05 var(--f-display);max-height:3.2em;overflow:hidden;min-height:0}
 html.touch .rwheel.choice .slot .n{display:none}
 html.touch .rwheel.choice .slot .lb{font-size:14px}
-html.phone .rwheel.choice{transform:scale(.96)}
-html.phone .rwheel.choice.show{transform:none}
+@container (max-width:125px){.rwheel.choice .slot.long .lb,html.touch .rwheel.choice .slot.long .lb{font-size:12.5px}}
+@container (max-width:85px){.rwheel.choice .slot.side .lb,html.touch .rwheel.choice .slot.side .lb{font-size:12.5px}}
 html.touch.choice-open .ui .hud-prompt{bottom:6px!important;max-width:calc(100vw - 120px)}
 html.phone.choice-open .ui .hud-prompt{zoom:.8}
 html.tc-dup.choice-open .ui .hud-prompt{visibility:visible}
@@ -78,6 +80,8 @@ const HIGHLIGHT_MAX_DEG = 90;
 const TOUCH_LINE_ROOM = 62;
 const TOUCH_TOP = 50;
 const TOUCH_MAX_H = 260;
+const SIDE_GAP = 22;
+const SIDE_MIN = 72;
 
 type Ring = { node: WheelNode | null; choice: number };
 
@@ -380,10 +384,11 @@ export class ChoiceWheel {
 
   private sizeSlots(): void {
     this.w.element.style.setProperty("--sw", `${Math.round(slotWidth(this.geo, this.ring.length || 8))}px`);
+    this.w.element.style.setProperty("--side", `${Math.round(Math.max(SIDE_MIN, (this.geo.w * (1 - HUB)) / 2 - SIDE_GAP))}px`);
   }
 }
 
 function slotWidth(g: WheelGeometry, n: number): number {
   const around = (2 * Math.PI * Math.min(g.rx, g.ry * 1.6)) / Math.max(n, 3);
-  return Math.max(88, Math.min(150, around * 0.86));
+  return Math.max(88, Math.min(150, around * 0.95));
 }

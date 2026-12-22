@@ -112,6 +112,12 @@ defSfx("snort", 2, 0.9, (e, t, out, g, p) => {
   for (let i = 0; i < 6; i++) burst(e, t + 0.14 + i * 0.045, out, "bandpass", (520 - i * 25) * p, 1.2, (0.6 - i * 0.08) * g, 0.006, 0.03);
 });
 
+defSfx("bleat", 4, 1.3, (e, t, out, g, p, v) => {
+  const f = [205, 168, 236, 150][v % 4] * p;
+  const beats = 5 + (v % 3);
+  for (let i = 0; i < beats; i++) voice(e, t + i * 0.13, out, f * (1.12 - i * 0.03), f * (0.98 - i * 0.03), 720, 1650, (0.95 - i * 0.09) * g, 0.12);
+});
+
 defSfx("cannonHum", 2, 2.8, (e, t, out, g, p) => {
   const gg = e.gain(0, out);
   const lp = e.filter("lowpass", 620 * p, 1.2, gg);

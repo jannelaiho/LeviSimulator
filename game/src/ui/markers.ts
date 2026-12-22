@@ -1,3 +1,5 @@
+import { settingGroup } from "./settingToggle";
+
 export type MarkerMode = "all" | "nearby" | "off";
 
 const KEY = "levi.markers";
@@ -51,7 +53,7 @@ export function fadeBand(d: number, near: number, far: number): number {
 }
 
 export function mountMarkerSetting(): void {
-  const box = document.querySelector(".snd-panel .extra");
+  const box = settingGroup("picture");
   if (!box || box.querySelector("[data-k=markers]")) return;
   const l = document.createElement("label");
   l.textContent = "Quest & event markers";

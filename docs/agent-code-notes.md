@@ -19,6 +19,7 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **Horizon.** The land beyond the map is painted by the sky shader (`game/src/world/skyline.ts`) from three rings of real
   hill heights in `places/<id>/skyline.json`, baked with `tools/build_skyline.py`. Heights are stretched with distance, so do not measure from it.
 - **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.
+- **Things that fly** land on roofs, crates and the ground through `game/src/world/landing.ts`; `heightAt` alone is only the ground.
 - **Controls** are registered in `game/src/player/actions.ts`. Three rules pick the key: E acts on the world
   (talk, sit, open, ride, get off), Q uses what is in the hand (`game/src/sim/equipped.ts`), C is the skis. Every wheel slot, phone tile and menu entry has
   exactly one key (`game/src/ui/wheelKeys.ts`).

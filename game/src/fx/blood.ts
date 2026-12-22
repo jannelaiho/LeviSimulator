@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { World } from "../types";
+import { settingGroup } from "../ui/settingToggle";
 
 const KEY = "levisim.blood";
 const MAX_DROPS = 260;
@@ -247,7 +248,7 @@ export class BloodFx {
 }
 
 function mountBloodToggle(onChange: (on: boolean) => void, tries = 0): void {
-  const panel = document.querySelector(".snd-panel");
+  const panel = settingGroup("picture");
   if (!panel) {
     if (tries < 40) setTimeout(() => mountBloodToggle(onChange, tries + 1), 250);
     return;
@@ -255,9 +256,7 @@ function mountBloodToggle(onChange: (on: boolean) => void, tries = 0): void {
   if (panel.querySelector("[data-blood]")) return;
   const row = document.createElement("label");
   row.innerHTML = `Blood<input type="checkbox" data-blood="1">`;
-  const hint = panel.querySelector(".hint");
-  if (hint) panel.insertBefore(row, hint);
-  else panel.append(row);
+  panel.append(row);
   const box = row.querySelector("input") as HTMLInputElement;
   box.checked = bloodEnabled();
   box.addEventListener("change", (e) => {

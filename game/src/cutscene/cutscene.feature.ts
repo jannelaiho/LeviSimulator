@@ -102,6 +102,7 @@ export default defineFeature("cutscene", {
     }
 
     addSettingToggle(
+      "picture",
       "Story cutscenes",
       () => prefs.cutscenes,
       (on) => setPrefs({ cutscenes: on }),

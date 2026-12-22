@@ -1,0 +1,283 @@
+import { walkRoutes } from "../events/busRoute";
+import type { Pt, RoadData } from "../types";
+import { GOATS } from "./rules";
+
+export const PACE = 1.9;
+const GAP_M = 1.9;
+const EASE_M = 5;
+const BUS_M = 30;
+const DOOR_REACH_M = 60;
+const WALK_MAX_M = 900;
+const ARC_M = 2.3;
+/** where each goat stands at a door, as an angle from straight out */
+const ARC = [-0.95, -0.3, 0.35, 1.0];
+
+export interface CabinDoor {
+  id: string;
+  door: Pt;
+  yaw: number;
+}
+
+interface Stop {
+  /** index in the cabins given, or -1 where the bus stopped */
+  cabin: number;
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+interface Leg {
+  xs: number[];
+  zs: number[];
+  at: number[];
+  length: number;
+  secs: number;
+}
+
+export interface Spot {
+  x: number;
+  z: number;
+  yaw: number;
+  walking: boolean;
+}
+
+/** All of it follows from the map and the clock, so every player sees the goats at the same door. */
+export interface GoatRoute {
+  stops: Stop[];
+  legs: Leg[];
+  staySecs: number;
+}
+
+function legOf(pts: Pt[]): Leg {
+  const xs = pts.map((p) => p[0]);
+  const zs = pts.map((p) => p[1]);
+  const at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]));
+  const length = at[at.length - 1];
+  return { xs, zs, at, length, secs: (length + GAP_M * (GOATS - 1)) / PACE };
+}
+
+const outside = (s: Stop, m: number): Pt => [s.x - Math.sin(s.yaw) * m, s.z - Math.cos(s.yaw) * m];
+
+function backwards(l: Leg): Leg {
+  const pts = l.xs.map((x, i): Pt => [x, l.zs[i]]);
+  return legOf(pts.reverse());
+}
+
+type Clear = (x: number, z: number) => boolean;
+const MARGIN_M = 14;
+
+function wayIsClear(a: Pt, b: Pt, clear: Clear): boolean {
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.7);
+  for (let i = 0; i <= n; i++) if (!clear(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false;
+  return true;
+}
+
+/** The shortest way on a grid of one metre, pulled straight; just the two ends when there is none. */
+function goRound(a: Pt, b: Pt, clear: Clear): Pt[] {
+  const x0 = Math.min(a[0], b[0]) - MARGIN_M;
+  const z0 = Math.min(a[1], b[1]) - MARGIN_M;
+  const w = Math.ceil(Math.abs(a[0] - b[0]) + 2 * MARGIN_M) + 1;
+  const h = Math.ceil(Math.abs(a[1] - b[1]) + 2 * MARGIN_M) + 1;
+  const cell = (p: Pt) => Math.round(p[1] - z0) * w + Math.round(p[0] - x0);
+  const at = (c: number): Pt => [x0 + (c % w), z0 + Math.floor(c / w)];
+  const start = cell(a);
+  const goal = cell(b);
+  const cameFrom = new Int32Array(w * h).fill(-1);
+  cameFrom[goal] = goal;
+  const queue = [goal];
+  for (let q = 0; q < queue.length && cameFrom[start] < 0; q++) {
+    const c = queue[q];
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const x = (c % w) + dx;
+      const z = Math.floor(c / w) + dz;
+      const n = z * w + x;
+      if (x < 0 || z < 0 || x >= w || z >= h || cameFrom[n] >= 0) continue;
+      if (n !== start && !clear(x0 + x, z0 + z)) continue;
+      cameFrom[n] = c;
+      queue.push(n);
+    }
+  }
+  if (cameFrom[start] < 0) return [a, b];
+  const steps: Pt[] = [a];
+  for (let c = cameFrom[start]; c !== goal; c = cameFrom[c]) steps.push(at(c));
+  steps.push(b);
+  const out: Pt[] = [a];
+  for (let i = 0; i < steps.length - 1; ) {
+    let j = steps.length - 1;
+    while (j > i + 1 && !wayIsClear(steps[i], steps[j], clear)) j--;
+    out.push(steps[j]);
+    i = j;
+  }
+  return out;
+}
+
+/** Between a door and its road there may be a house. */
+function roundHouses(pts: Pt[], clear: Clear): Pt[] {
+  const out: Pt[] = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    if (wayIsClear(pts[i - 1], pts[i], clear)) out.push(pts[i]);
+    else out.push(...goRound(pts[i - 1], pts[i], clear).slice(1));
+  }
+  return out;
+}
+
+function shortestRound(legs: Leg[][]): number[] {
+  const n = legs.length;
+  let best: number[] = [];
+  let least = Number.POSITIVE_INFINITY;
+  const go = (order: number[], length: number) => {
+    if (length >= least) return;
+    if (order.length === n) {
+      least = length;
+      best = order;
+      return;
+    }
+    for (let i = 0; i < n; i++) if (!order.includes(i)) go([...order, i], length + (order.length ? legs[order[order.length - 1]][i].length : 0));
+  };
+  go([], 0);
+  return best;
+}
+
+/** The bus lets them off a little way up the road they will leave by. */
+function offTheBus(first: Stop, way: Leg | undefined): { stop: Stop; leg: Leg } {
+  const pts: Pt[] = [outside(first, ARC_M)];
+  if (way) for (let i = 1; i < way.xs.length && way.at[i - 1] < BUS_M; i++) pts.push([way.xs[i], way.zs[i]]);
+  else pts.push(outside(first, BUS_M));
+  const [x, z] = pts[pts.length - 1];
+  const [px, pz] = pts[pts.length - 2];
+  return { stop: { cabin: -1, x, z, yaw: Math.atan2(x - px, z - pz) }, leg: legOf(pts.reverse()) };
+}
+
+/** Finding the ways takes a while on a phone, so it is done one door at a time: call `step` until it returns the route. */
+export class RoutePlan {
+  private readonly stops: Stop[];
+  private readonly legs: Leg[][];
+  private from = 0;
+
+  constructor(
+    private readonly roads: RoadData[],
+    cabins: readonly CabinDoor[],
+    private readonly secs: number,
+    private readonly clear: Clear,
+  ) {
+    this.stops = cabins.map((c, i) => ({ cabin: i, x: c.door[0], z: c.door[1], yaw: c.yaw }));
+    this.legs = cabins.map(() => []);
+  }
+
+  step(): GoatRoute | null {
+    const { stops, legs } = this;
+    const i = this.from++;
+    if (i < stops.length - 1) {
+      this.walkFrom(i);
+      return null;
+    }
+    const order = shortestRound(legs);
+    const ways = order.slice(1).map((to, k) => legs[order[k]][to]);
+    const bus = offTheBus(stops[order[0]], ways[0]);
+    const all = [bus.leg, ...ways];
+    const walked = all.reduce((t, l) => t + l.secs, 0);
+    return { stops: [bus.stop, ...order.map((k) => stops[k])], legs: all, staySecs: Math.max(20, (this.secs - walked) / stops.length) };
+  }
+
+  private walkFrom(i: number): void {
+    const { stops, legs } = this;
+    const from = stops[i];
+    const a = outside(from, ARC_M);
+    const rest = stops.slice(i + 1);
+    const ways = walkRoutes(
+      this.roads,
+      a,
+      [-Math.sin(from.yaw), -Math.cos(from.yaw)],
+      rest.map((to) => ({ front: outside(to, ARC_M), door: outside(to, ARC_M) })),
+      WALK_MAX_M,
+      DOOR_REACH_M,
+    );
+    rest.forEach((to, k) => {
+      const way = ways[k];
+      const leg = legOf(roundHouses(way ? [a, ...way.pts] : [a, outside(to, ARC_M)], this.clear));
+      legs[i][i + 1 + k] = leg;
+      legs[i + 1 + k][i] = backwards(leg);
+    });
+  }
+}
+
+export interface Phase {
+  /** the leg being walked, or the one that led to this door */
+  leg: number;
+  /** seconds since it began */
+  t: number;
+  atDoor: boolean;
+}
+
+export function phaseAt(r: GoatRoute, secs: number, out: Phase): Phase {
+  let t = Math.max(0, secs);
+  for (let i = 0; i < r.legs.length; i++) {
+    const walk = r.legs[i].secs;
+    const last = i === r.legs.length - 1;
+    if (t < walk || last || t < walk + r.staySecs) {
+      out.leg = i;
+      out.t = t;
+      out.atDoor = t >= walk;
+      return out;
+    }
+    t -= walk + r.staySecs;
+  }
+  return out;
+}
+
+const _a = { x: 0, z: 0 };
+const _b = { x: 0, z: 0 };
+
+function standAt(s: Stop, goat: number, out: { x: number; z: number }): void {
+  const a = s.yaw + ARC[goat % ARC.length];
+  out.x = s.x - Math.sin(a) * ARC_M;
+  out.z = s.z - Math.cos(a) * ARC_M;
+}
+
+const smooth = (k: number): number => k * k * (3 - 2 * k);
+
+export function goatAt(r: GoatRoute, p: Phase, goat: number, out: Spot): Spot {
+  const leg = r.legs[p.leg];
+  const from = r.stops[p.leg];
+  const to = r.stops[p.leg + 1];
+  const s = Math.min(leg.length, Math.max(0, p.t * PACE - goat * GAP_M));
+  if (s >= leg.length) {
+    standAt(to, goat, out);
+    out.yaw = Math.atan2(out.x - to.x, out.z - to.z);
+    out.walking = false;
+    return out;
+  }
+  let i = 1;
+  while (i < leg.at.length - 1 && leg.at[i] < s) i++;
+  const span = leg.at[i] - leg.at[i - 1] || 1;
+  const k = (s - leg.at[i - 1]) / span;
+  const dx = leg.xs[i] - leg.xs[i - 1];
+  const dz = leg.zs[i] - leg.zs[i - 1];
+  out.x = leg.xs[i - 1] + dx * k;
+  out.z = leg.zs[i - 1] + dz * k;
+  out.yaw = Math.atan2(-dx, -dz);
+  out.walking = s > 0;
+  const ease = Math.min(EASE_M, leg.length / 2);
+  if (s < ease) {
+    standAt(from, goat, _a);
+    const w = smooth(s / ease);
+    out.x = _a.x + (out.x - _a.x) * w;
+    out.z = _a.z + (out.z - _a.z) * w;
+    if (!out.walking) out.yaw = Math.atan2(_a.x - from.x, _a.z - from.z);
+  } else if (leg.length - s < ease) {
+    standAt(to, goat, _b);
+    const w = smooth((leg.length - s) / ease);
+    out.x = _b.x + (out.x - _b.x) * w;
+    out.z = _b.z + (out.z - _b.z) * w;
+  }
+  return out;
+}
+
+/** For the map and the beacon, which ask outside the feature. */
+export const goatRoute: { now: GoatRoute | null } = { now: null };

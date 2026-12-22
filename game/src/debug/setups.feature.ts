@@ -117,6 +117,7 @@ export default defineFeature("setups", {
           warned: false,
           rosterT: 0,
           rosterAt: 0,
+          leaderAt: t,
           seen: t,
           started: true,
           doneSent: false,

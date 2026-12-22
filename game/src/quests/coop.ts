@@ -35,6 +35,7 @@ export interface Group {
   warned: boolean;
   rosterT: number;
   rosterAt: number;
+  leaderAt: number;
   seen: number;
   started: boolean;
   doneSent: boolean;
@@ -95,6 +96,7 @@ const JOIN_FRESH = 5;
 const LEAVE_REPEAT = 2;
 const FINISHED_S = 60;
 const REJOIN_ANSWER = 8;
+const LEADER_SILENT = 35;
 const ROSTER_GAP = 1;
 const ROSTER_MAX = 7; // the host and these fit the 8 values validQuest allows
 const LEGS_PER_TEXT = 3;
@@ -354,7 +356,7 @@ export class Coop {
       g.seen = now();
       if (g.members.includes(id) && g.away.has(id) && !this.same(g, id, nick)) this.vacate(g, id);
       if (op !== "join") g.nicks.set(id, nick);
-      if (g.rejoinT && id !== self && g.members.includes(id)) g.rejoinT = 0;
+      if (g.rejoinT && op !== "done" && id !== self && g.members.includes(id)) g.rejoinT = 0;
     }
     const c: Recv = { id, nick, qid, def: def as CoopDef, host, key, data };
     switch (op) {
@@ -371,7 +373,7 @@ export class Coop {
         if (g) this.recvLeave(c, g);
         return;
       case "done":
-        if (g) this.recvDone(c, g);
+        if (g && (g.host === host || g.rejoinT)) this.recvDone(c, g);
         return;
       case "pass":
         if (g) this.recvPass(c, g);
@@ -406,6 +408,7 @@ export class Coop {
       warned: false,
       rosterT: 0,
       rosterAt: -99,
+      leaderAt: now(),
       seen: now(),
       started: false,
       doneSent: false,
@@ -447,6 +450,7 @@ export class Coop {
     this.finished = this.finished.filter((f) => t - f.t < FINISHED_S);
     const f = this.finished.find((q) => q.qid === qid && q.members.includes(oldId) && (q.nicks.get(oldId) ?? nick) === nick);
     if (!f || this.groups.has(`${f.host}:${qid}`)) return false;
+    for (const g of this.groups.values()) if (g.qid === qid && (g.members.includes(oldId) || g.members.some((m) => g.nicks.get(m) === nick))) return false;
     const remotes = this.net!.remotes.map;
     const first = Math.min(...f.members.filter((m) => m !== oldId && m !== id && (m === this.self || remotes.has(m))));
     if (first === this.self) this.send("done", qid, f.winner > 0 ? [f.host, f.winner === oldId ? id : f.winner] : [f.host]);
@@ -484,10 +488,17 @@ export class Coop {
     if (!grp) grp = this.newGroup(def, host);
     else if (grp.host !== host) this.rekey(grp, host);
     g = grp;
+    g.leaderAt = now();
     const wasIn = g.members.includes(self);
     // members whose join is newer than this roster (it crossed their join on the wire) stay in
     const tn = now();
-    const keep = g.members.filter((m) => !list.includes(m) && (tn - (g.joinedAt.get(m) ?? -99) < JOIN_FRESH || (m === self && g.rejoinT > 0)));
+    const keep = g.members.filter(
+      (m) =>
+        !list.includes(m) &&
+        (tn - (g.joinedAt.get(m) ?? -99) < JOIN_FRESH ||
+          (m === self && g.rejoinT > 0) ||
+          (m < 0 && !list.some((q) => q !== self && this.nick(q) === g.nicks.get(m)))),
+    );
     g.members = [...list, ...keep];
     for (const m of g.away.keys()) if (!g.members.includes(m)) g.away.delete(m);
     if (wasIn && !g.members.includes(self)) {
@@ -541,6 +552,7 @@ export class Coop {
     if (g.members.includes(id)) return 0;
     const byNick = g.members.find((m) => m !== this.self && g.nicks.get(m) === nick && !this.present(g, m));
     if (byNick) return byNick;
+    if (!oldId && g.members.includes(-id) && now() - (g.joinedAt.get(this.self) ?? -99) < JOIN_FRESH) return -id;
     return oldId && oldId !== this.self && g.members.includes(oldId) && this.same(g, oldId, nick) ? oldId : 0;
   }
 
@@ -580,17 +592,17 @@ export class Coop {
 
   private sendRoster(g: Group): void {
     const t = now();
-    const sent = t - g.rosterAt >= ROSTER_GAP && this.send("roster", g.qid, [g.host, ...g.members]);
+    const sent = t - g.rosterAt >= ROSTER_GAP && this.send("roster", g.qid, [g.host, ...g.members.filter((m) => m > 0)]);
     if (sent) g.rosterAt = t;
     if (!sent || !this.sendRelay(g)) g.rosterT = Math.min(g.rosterT, ROSTER_GAP);
   }
 
   private sendRelay(g: Group): boolean {
     if (g.qid !== "relay" || !g.started) return true;
-    const legs = g.members.filter((m) => g.legs.has(m)).map((m) => `${m}:${Math.min(RELAY_LEG, Math.floor(g.legs.get(m)!))}`);
+    const legs = g.members.filter((m) => m > 0 && g.legs.has(m)).map((m) => `${m}:${Math.min(RELAY_LEG, Math.floor(g.legs.get(m)!))}`);
     const texts: string[] = [];
     for (let i = 0; i < legs.length; i += LEGS_PER_TEXT) texts.push(legs.slice(i, i + LEGS_PER_TEXT).join("."));
-    return this.send("prog", g.qid, [g.host, g.passes, g.holder, ...texts]);
+    return this.send("prog", g.qid, [g.host, g.passes, Math.max(0, g.holder), ...texts]);
   }
 
   private recvRelay(g: Group, id: number, data: unknown[]): void {
@@ -603,6 +615,7 @@ export class Coop {
         if (who && m >= 0) g.legs.set(who, Math.max(g.legs.get(who) ?? 0, m));
       }
     }
+    if (passes < g.passes && g.holder === this.self && id === g.host) this.sendRelay(g);
     if (passes < g.passes || (passes === g.passes && id !== g.host) || !g.members.includes(holder)) return;
     g.passes = passes;
     g.holder = holder;
@@ -819,7 +832,9 @@ export class Coop {
             break;
           }
           g.nicks.set(m, r.nick);
-          if (g.away.delete(m) && mineG && !g.rejoinT) this.h.toast(`📡 ${this.name(g, m)} is back.`, "good");
+          if (!g.away.delete(m) || !mineG) continue;
+          if (m === g.host) g.leaderAt = t - LEADER_SILENT + JOIN_FRESH;
+          if (!g.rejoinT) this.h.toast(`📡 ${this.name(g, m)} is back.`, "good");
         } else if (!g.away.has(m)) {
           g.away.set(m, t);
           if (mineG && g.started) this.h.toast(`📡 ${this.name(g, m)} lost the connection. '${g.def.title}' waits up to ${AWAY_GRACE} s for them.`, "info");
@@ -847,7 +862,7 @@ export class Coop {
       g.seen = t;
       if (g.rejoinT && !g.members.some((m) => m !== self && this.present(g, m))) g.rejoinT = g.members.length > 1 ? t : 0;
       if (g.rejoinT && t - g.rejoinT > REJOIN_ANSWER && g.host === self) g.rejoinT = 0; // friends on an older version do not answer
-      if (g.rejoinT && t - g.rejoinT > REJOIN_ANSWER) {
+      if (g.rejoinT && t - g.rejoinT > AWAY_GRACE) {
         this.dropped = { self, host: g.host, qid: g.qid };
         this.bury(g, 5);
         this.h.toast(`👥 '${g.def.title}' finished or broke up while you were offline. Talk to ${GIVERS[g.def.giver].name} to start again.`, "bad");
@@ -859,6 +874,10 @@ export class Coop {
           g.rosterT = g.started ? 15 : 5;
           this.sendRoster(g);
         }
+      }
+      if (g.host !== self && !g.away.size && t - g.leaderAt > LEADER_SILENT) {
+        g.leaderAt = t;
+        this.send("join", g.qid, [g.host]);
       }
       if (g.doneSent && t - g.doneT > 5) g.doneSent = false;
       if (!g.started || g.doneSent || g.rejoinT) continue;

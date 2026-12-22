@@ -34,6 +34,11 @@ function room() {
       for (const p of all) if (p.online) p.as(() => p.net.hearQuest(from.id, from.nick, m.op, m.qid, m.data));
     }
   };
+  const lowest = () => {
+    let id = 1;
+    while (all.some((q) => q.id === id)) id++;
+    return id;
+  };
   const player = (id, nick = `P${id}`) => {
     const p = {
       id,
@@ -124,9 +129,7 @@ function room() {
       p.id = 0;
     };
     p.open = () => {
-      const taken = new Set(all.map((q) => q.id));
-      p.id = 1;
-      while (taken.has(p.id)) p.id++;
+      p.id = lowest();
       p.online = true;
       p.closed = false;
       p.boot();
@@ -141,8 +144,10 @@ function room() {
     p.drop = () => {
       p.online = false;
       p.held = true;
+      p.heldT = clock;
     };
     p.resume = () => {
+      if (!p.held) p.id = lowest();
       p.online = true;
       p.held = false;
       pass(3);
@@ -154,6 +159,11 @@ function room() {
   const pass = (seconds) => {
     for (let t = 0; t < seconds; t += 0.5) {
       clock += 500;
+      for (const p of all)
+        if (p.held && clock - p.heldT > 30_000) {
+          p.held = false;
+          p.id = 0;
+        }
       for (const p of all) if (!p.closed && !p.loading) p.tick();
       flush();
     }
@@ -173,6 +183,16 @@ const relay = () => {
   assert.ok(a.pass(b), "the baton is handed over");
   r.pass(2);
   return { ...r, a, b };
+};
+const relayOfFour = () => {
+  const r = relay();
+  const c = r.player(3);
+  const d = r.player(4);
+  r.pass(2);
+  assert.ok(c.join());
+  assert.ok(d.join());
+  r.pass(3);
+  return { ...r, c, d };
 };
 const finishRelay = (p) => {
   p.ski(120);
@@ -554,5 +574,127 @@ for (const back of ["reload", "drop"]) {
   p.tab.set("levisim.coop", JSON.stringify({ at: Date.now(), qid: "relay", self: 1, host: 1, members: [1] }));
   p.boot();
   assert.equal(p.tab.size, 0, "a broken save is thrown away");
+}
+for (const gap of [3, 10, 20]) {
+  const r = relay();
+  r.a.drop();
+  r.b.drop();
+  r.pass(4);
+  r.b.resume();
+  r.pass(gap);
+  r.a.resume();
+  agree(`both friends drop and return ${gap} s apart`, r.a, r.b);
+}
+
+{
+  const { a, b, c, d, pass } = relayOfFour();
+  a.close();
+  pass(3);
+  assert.ok(b.pass(c));
+  pass(3);
+  c.close();
+  pass(3);
+  c.open();
+  pass(3);
+  c.drop();
+  pass(5);
+  a.open();
+  pass(3);
+  c.resume();
+  pass(40);
+  agree("the baton holder drops while the leader is away", a, b, c, d);
+  assert.equal(a.group().holder, c.id, "the leader learns who holds the baton");
+}
+
+{
+  const { a, b, c, d, pass } = relayOfFour();
+  d.close();
+  pass(4);
+  a.close();
+  pass(3);
+  d.open();
+  pass(3);
+  assert.ok(b.pass(c));
+  pass(3);
+  d.drop();
+  pass(4);
+  c.close();
+  pass(6);
+  a.open();
+  pass(2);
+  c.open();
+  pass(1);
+  d.resume();
+  pass(40);
+  agree("the leader is away for a handover and everyone swaps numbers", a, b, c, d);
+  assert.equal(a.group().holder, c.id, "the holder tells a leader who is behind");
+}
+
+for (const [away, back] of [
+  ["close", "open"],
+  ["drop", "resume"],
+]) {
+  const r = three("group_photo");
+  for (const p of [r.a, r.b, r.c]) Object.assign(p, TOP);
+  r.pass(10);
+  r.b.start("group_photo");
+  for (const p of [r.a, r.b, r.c]) Object.assign(p, BASE);
+  r.a.join();
+  r.c.join();
+  r.pass(2);
+  r.c[away]();
+  r.pass(4);
+  r.c[back]();
+  r.pass(10);
+  agree(`a friend returns to the second of two photos (${away})`, r.a, r.b, r.c);
+  assert.deepEqual(r.c.paid, ["group_photo"], "the first photo is not paid again");
+}
+
+{
+  const r = three("group_photo");
+  for (const p of [r.a, r.b]) Object.assign(p, TOP);
+  r.pass(1);
+  r.c.drop();
+  Object.assign(r.c, TOP);
+  r.pass(3);
+  assert.equal(r.a.paid.length, 1);
+  const d = r.player(4);
+  const e = r.player(5);
+  r.pass(1);
+  d.start("group_photo");
+  e.join();
+  Object.assign(r.a, BASE);
+  r.a.join();
+  r.pass(2);
+  r.c.resume();
+  r.pass(5);
+  assert.deepEqual(r.c.paid, ["group_photo"], "the friend who missed the photo is paid");
+  assert.deepEqual([d.paid, e.paid, r.a.paid.length], [[], [], 1], "a photo of other players goes on");
+  agree("their group stays", d, e, r.a);
+}
+
+for (const who of ["a", "c"]) {
+  const r = three("conga");
+  r[who].close();
+  r[who].tab.clear();
+  r.pass(3);
+  r[who].open();
+  r.pass(20);
+  assert.equal(r[who].group(), null, "a player who comes back without the quest is not put in it");
+  agree(`${who} comes back in a new tab`, ...["a", "b", "c"].filter((k) => k !== who).map((k) => r[k]));
+}
+
+{
+  const r = three("relay");
+  r.a.ski(120);
+  r.a.pass(r.b);
+  r.a.drop();
+  r.pass(2);
+  r.b.nick = "Renamed";
+  r.pass(2);
+  r.a.resume();
+  r.pass(2);
+  agree("a friend changes name while the leader is away", r.a, r.b, r.c);
+  ski3(r);
 }
 console.log("coop-unit: ok");

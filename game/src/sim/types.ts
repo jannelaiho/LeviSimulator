@@ -167,6 +167,8 @@ export interface SimState {
   pee?: import("./peeTypes").PeeState;
   minigames?: import("./minigamesTypes").MinigameState;
   fishnet?: import("../fishnet/simTypes").FishnetState;
+  hunt?: import("../player/huntSave").HuntSave;
+  bait?: number;
   prizeDeer?: import("../prizeDeer/simTypes").PrizeDeerState;
   shotski?: import("./shotskiTypes").ShotSkiState;
   xc?: import("./xcTypes").XcState;

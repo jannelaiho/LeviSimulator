@@ -42,8 +42,11 @@ const DAY = 20809;
   );
   const rec = { days: [DAY], fell: [80], owed: 0, fine: 0, door: 0 };
   ok(
-    Snow.snowAge(rec, 0, 0, DAY) === 0 && Snow.snowAge(rec, 0, 0, DAY + 3) === 3 && Snow.snowAge(rec, 0, 0, DAY + 90) === 7,
-    "a cleared part grows for a week and stays",
+    Snow.snowAge(rec, 0, 0, DAY) === 0 &&
+      Snow.snowAge(rec, 0, 0, DAY + 3) === 3 &&
+      Snow.snowAge(rec, 0, 0, DAY + 6) === 6 &&
+      Snow.snowAge(rec, 0, 0, DAY + 90) === Snow.snowAge(undefined, 0, 0, DAY + 90),
+    "a cleared part grows for a week, then it goes like a roof nobody cleared",
   );
   ok(
     Snow.snowAge(rec, 0, 0, DAY - 1) === 0 && Snow.snowAge(rec, 3, 0, DAY - 400) === Snow.snowAge(undefined, 3, 0, DAY - 400),
@@ -386,6 +389,7 @@ const FAR_DAY = 30_000;
   const villager = { x: 0, y: 0, z: 0, role: "tourist", kind: "walker" };
   const net = {
     selfId: "me",
+    client: { isOnline: true },
     sendQuest: (op, _qid, data) => sent.push([op, data]),
     listenQuest: (_qid, fn) => {
       heard = fn;
@@ -467,9 +471,12 @@ const FAR_DAY = 30_000;
   );
   villager.x = s.drive.vehicles[0].x = 0;
 
-  heard("me", "", "mark", [1, 1, 60, 0, 0]);
-  for (let i = 0; i < 2; i++) heard("b", "", "mark", [1, 1, 60, 0, 0]);
-  heard("b", "", "mark", [1, 23, 60, 0, 0]);
+  const eave = [Math.round(roof.x * 100), Math.round(roof.z * 100)];
+  heard("me", "", "mark", [1, 1, 60, ...eave]);
+  heard("b", "", "mark", [1, 1, 60, eave[0] + 9000, eave[1]]);
+  ok(cmds.filter((c) => c.a === "clear").length === 1, "a slab at a place where that roof is not is not believed");
+  for (let i = 0; i < 2; i++) heard("b", "", "mark", [1, 1, 60, ...eave]);
+  heard("b", "", "mark", [1, 23, 60, ...eave]);
   heard("b", "", "mark", [31, 1, 60, 0, 0]);
   const clears = cmds.filter((c) => c.a === "clear");
   ok(clears.length === 2 && clears[1].part === 1 && !clears[1].paid && sent.length === 1, "a friend's slab comes down once here, unpaid and not told again");
@@ -535,7 +542,7 @@ const FAR_DAY = 30_000;
     roster(today).slice(0, 4),
     roster(today, { roof: 32 }),
     roster(today, { fell: Array(24).fill(251) }),
-    roster(today - 3),
+    roster(today - 7),
   ];
   heard("b", "", "roster", roster(today));
   for (const b of bad) heard(-1, "", "roster", b);
@@ -570,6 +577,53 @@ const FAR_DAY = 30_000;
   ok(s.roofload[other.roof.key].days[0] === today + 3, "a device that slept for days takes the news of the day it wakes on");
   slept = 0;
   work.setDayShift(work.dayShift);
+
+  const away = work.sites[0];
+  const own = Array(24).fill(0);
+  const spare = { days: [today - 2, today - 1, today - 9], fell: [70, 0, 50], owed: 0, fine: 0, door: today - 1 };
+  s.roofload[away.roof.key] = structuredClone(spare);
+  sent.length = 0;
+  run(1);
+  ok(!sent.length, "what I cleared alone waits until I am at that roof");
+  Object.assign(p, { x: away.roof.x + away.roof.reach + 5, z: away.roof.z });
+  run(3);
+  const place = [Math.round(away.roof.x * 100), Math.round(away.roof.z * 100)];
+  own[0] = 70;
+  const first = [...roster(today - 2, { roof: 0, door: 0, fell: own }), ...place];
+  own[0] = 0;
+  own[1] = 1;
+  const second = [...roster(today - 1, { roof: 0, door: 1, fell: own }), ...place];
+  ok(
+    JSON.stringify(sent) ===
+      JSON.stringify([
+        ["prog", first],
+        ["prog", second],
+      ]),
+    "there the room is told, once and a day at a time, not of what is older than a week",
+  );
+  net.onWelcome("levi", true);
+  run(2);
+  ok(sent.length === 2, "after a short drop it is not told again");
+  net.onWelcome("other", false);
+  run(2);
+  ok(sent.length === 4, "another room is told too");
+
+  sent.length = 0;
+  s.roofload = {};
+  heard("b", "", "prog", [...second.slice(0, 5), place[0] + 9000, place[1]]);
+  run(0.2);
+  ok(!s.roofload[away.roof.key]?.days[1], "a roster from another place is not believed");
+  heard("b", "", "prog", second);
+  run(1);
+  const heardOf = s.roofload[away.roof.key];
+  ok(
+    heardOf.days[1] === today - 1 && heardOf.door === today - 1 && heardOf.owed === 0 && !work.slabs.falling(away.roof) && !sent.length,
+    "a friend's roster clears the parts here at once, with nothing sliding",
+  );
+  s.roofload = undefined;
+  work.seen = null;
+  run(0.2);
+  ok(s.roofload?.[away.roof.key]?.days[1] === today - 1, "another character in the same room gets the roofs of the room");
 
   const [, , torn] = ids;
   const all = work;

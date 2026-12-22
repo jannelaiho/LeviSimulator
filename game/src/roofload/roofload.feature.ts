@@ -21,7 +21,7 @@ import { alongOf, type Face, faceAt, faceOf, gableOf, type LoadedRoof, partAt, p
 import { FallenView } from "./fallen";
 import { LoadView } from "./loadMesh";
 import { type Slab, Slabs, slideSeconds } from "./slabs";
-import { type KeptRoof, ROOF_ROOM_ID, readRoster } from "./keep";
+import { type Cleared, isRecent, noParts, ROOF_ROOM_ID, RoofKeep, readRoster, readTold, rosterOf } from "./keep";
 import { fellToday, isHeavy, isOverdue, snowAge, snowDepth } from "./snow";
 import type { RoofCommand, RoofRecord } from "./simTypes";
 import { ROOF_QID } from "./wire";
@@ -36,6 +36,8 @@ const LIFT = 0.5;
 const MAX_LIFT_M = 0.4;
 const NEAR_M = 450;
 const DAY_EVERY_S = 10;
+const TELL_NEAR_M = 60;
+const AT_ROOF_M = 5;
 const GOES_NEAR_M = 40;
 const GOES_EVERY_S = [35, 80] as const;
 const WARNING_S = 2.6;
@@ -87,7 +89,9 @@ class RoofWork {
   private swing = 0;
   private doorStrokes = 0;
   private puffs = 0;
-  private told: (KeptRoof & { day: number })[] = [];
+  private told: Cleared[] = [];
+  /** what the room I am in knows of the roofs */
+  private room = new RoofKeep();
 
   constructor(private readonly ctx: AppContext) {
     const { world, scene } = ctx;
@@ -265,7 +269,8 @@ class RoofWork {
     this.cmd({ a: "clear", roof: roof.key, part, day: this.day, cm, paid: mine });
     audio.playOutdoors("treeCrack", x, f.eaveY, z, CRACK);
     audio.playOutdoors("whoosh", x, f.eaveY, z, CRACK);
-    if (tell) this.net.sendQuest("mark", ROOF_QID, [roof.index, part, cm, Math.round(x * 100), Math.round(z * 100)]);
+    if (!tell || this.net.sendQuest("mark", ROOF_QID, [roof.index, part, cm, Math.round(x * 100), Math.round(z * 100)]))
+      this.room.clear(roof.index, part, this.day, cm);
   }
 
   /** kept until the game runs: the room sends it while the player is still joining */
@@ -274,26 +279,70 @@ class RoofWork {
     if (roster) this.told.push(roster);
   }
 
+  /** Another room knows nothing of what this one was told. */
+  joined(resumed: boolean): void {
+    if (resumed) return;
+    this.room = new RoofKeep();
+    this.told.length = 0;
+  }
+
   private takeTold(): void {
     this.readDay();
-    for (const { roof: index, day, door, fell } of this.told) {
-      const site = this.sites.find((q) => q.roof.index === index);
-      if (!site || Math.abs(day - this.day) > 1) continue;
-      const { key, parts } = site.roof;
-      for (let part = 0; part < parts; part++)
-        if (fell[part] && (this.record(site)?.days[part] ?? 0) < day) this.cmd({ a: "clear", roof: key, part, day, cm: fell[part], paid: false });
-      if (door && (this.record(site)?.door ?? 0) < day) this.cmd({ a: "door", roof: key, day });
-    }
+    for (const c of this.told) if (c.day <= this.day + 1 && isRecent(c.day, this.day)) this.room.put(c);
     this.told.length = 0;
+    this.catchUp();
+  }
+
+  /** My roofs get what was cleared in this room later than I know. */
+  private catchUp(): void {
+    for (const site of this.sites) {
+      const kept = this.room.known(site.roof.index);
+      if (!kept) continue;
+      const { key, parts } = site.roof;
+      const rec = this.record(site);
+      for (let part = 0; part < parts; part++) {
+        const day = kept.days[part];
+        if (day > (rec?.days[part] ?? 0)) this.cmd({ a: "clear", roof: key, part, day, cm: kept.fell[part], paid: false });
+      }
+      if (kept.door > (rec?.door ?? 0)) this.cmd({ a: "door", roof: key, day: kept.door });
+    }
+  }
+
+  /** Tells the room, a day at a time, what I cleared on this roof in another room or alone. */
+  private tellRoom(site: Site): void {
+    const { roof } = site;
+    const rec = this.record(site);
+    if (!rec || !this.net.client.isOnline) return;
+    const kept = this.room.known(roof.index);
+    const isNews = (day: number, known = 0): boolean => day > known && day <= this.day && isRecent(day, this.day);
+    let day = isNews(rec.door, kept?.door) ? rec.door : 0;
+    for (let p = 0; p < roof.parts; p++) if (isNews(rec.days[p], kept?.days[p]) && (!day || rec.days[p] < day)) day = rec.days[p];
+    if (!day) return;
+    const fell = noParts();
+    for (let p = 0; p < roof.parts; p++) if (rec.days[p] === day) fell[p] = Math.max(1, rec.fell[p] ?? 0);
+    const c = { roof: roof.index, day, door: rec.door === day, fell };
+    if (this.net.sendQuest("prog", ROOF_QID, [...rosterOf(c), Math.round(roof.x * 100), Math.round(roof.z * 100)])) this.room.put(c);
   }
 
   hear(op: string, data: readonly unknown[]): void {
     const site = this.sites.find((q) => q.roof.index === data[0]);
     if (!site) return;
-    if (op === "done") return this.cmd({ a: "door", roof: site.roof.key, day: this.day });
+    const { roof } = site;
+    const [x, z] = data.slice(-2) as number[];
+    if (Math.hypot(roof.x - x / 100, roof.z - z / 100) > roof.reach + AT_ROOF_M) return;
+    if (op === "prog") {
+      const c = readTold(data);
+      if (c) this.told.push(c);
+      return;
+    }
+    if (op === "done") {
+      this.room.put({ roof: roof.index, day: this.day, door: true, fell: [] });
+      return this.cmd({ a: "door", roof: roof.key, day: this.day });
+    }
     const part = data[1] as number,
       cm = data[2] as number;
-    if (op !== "mark" || !(part >= 0 && part < site.roof.parts) || !(cm > 0)) return;
+    if (op !== "mark" || !(part >= 0 && part < roof.parts) || !(cm > 0)) return;
+    this.room.clear(roof.index, part, this.day, cm);
     if (this.record(site)?.days[part] === this.day) return;
     this.letGo(site, part, cm / 100, false, false);
   }
@@ -367,7 +416,8 @@ class RoofWork {
     if (++this.doorStrokes < DOOR_STROKES) return true;
     this.doorStrokes = 0;
     this.cmd({ a: "door", roof: site.roof.key, day: this.day });
-    this.net.sendQuest("done", ROOF_QID, [site.roof.index, Math.round(door.x * 100), Math.round(door.z * 100)]);
+    if (this.net.sendQuest("done", ROOF_QID, [site.roof.index, Math.round(door.x * 100), Math.round(door.z * 100)]))
+      this.room.put({ roof: site.roof.index, day: this.day, door: true, fell: [] });
     audio.playOutdoors("door", door.x, s.player.y + 1, door.z);
     this.ctx.npcs.say('"Kiitos."', door.x, s.player.y + 2.1, door.z);
     return true;
@@ -425,6 +475,7 @@ class RoofWork {
     if (s !== this.seen) {
       cleanRoofBook(s);
       this.seen = s;
+      this.catchUp();
     }
     if (this.dayTick.tick(dt)) this.readDay();
     if (this.told.length) this.takeTold();
@@ -444,6 +495,7 @@ class RoofWork {
       this.refresh(site);
       if (away < GOES_NEAR_M) this.goByItself(site, dt, s);
       if (settle) this.settle(site);
+      if (settle && away < TELL_NEAR_M) this.tellRoom(site);
       if (knock && roof.door && Math.hypot(roof.door.x - x, roof.door.z - z) < KNOCK_NEAR_M && this.buried(site))
         this.ctx.npcs.say("*knock knock*", roof.door.x, this.ctx.world.heightAt(roof.door.x, roof.door.z) + 1.8, roof.door.z);
     }
@@ -509,6 +561,14 @@ export default defineFeature("roofload", {
         else if (id !== net.selfId) work.hear(op, data);
       }),
     );
+    const prevWelcome = net.onWelcome;
+    net.onWelcome = (room, resumed) => {
+      prevWelcome?.(room, resumed);
+      work.joined(resumed);
+    };
+    ctx.onDispose(() => {
+      net.onWelcome = prevWelcome;
+    });
     const prev = avatar.emote;
     avatar.emote = (t, mode, time) => (mode === "walk" && work.pose(t, time)) || (prev ? prev(t, mode, time) : null);
     ctx.onFrame("afterVehicles", (f) => {

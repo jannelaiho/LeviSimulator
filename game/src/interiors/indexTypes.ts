@@ -5,5 +5,6 @@ export interface RemoteLike {
   nick: string;
   look: Look;
   talking?: boolean;
+  muted?: boolean;
   cur: { x: number; y: number; z: number; yaw: number; speed: number; intox: number; flags: number; interior: string } | null;
 }

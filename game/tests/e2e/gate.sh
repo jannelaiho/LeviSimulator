@@ -12,7 +12,7 @@
 # for its slots is logged on stderr.
 #
 # E2E_GATE_SLOTS  how many browsers may run at once on the machine (default 5)
-# A look run (look.mjs, tools/profile-frame.sh) takes every slot on software WebGL (no GPU, such as a cloud container; E2E_RENDER overrides).
+# A look run (look.mjs, look-menus.mjs, tools/profile-frame.sh) takes every slot on software WebGL (no GPU, such as a cloud container; E2E_RENDER overrides).
 # E2E_GATE_NEED   slots this command takes (default: 1, or the worker count of a suite run); capped at E2E_GATE_SLOTS
 # A gate inside a gate runs its command at once, on the slots the outer one holds.
 # E2E_GATE_DIR    where the slot locks live (default: a directory under the system temp dir, shared by all checkouts)
@@ -36,7 +36,7 @@ if [ "$suite" = 1 ]; then
 fi
 # software WebGL draws on the processor and takes several GB: two look runs at once time out or run out of memory
 case " $* " in
-  *" look.mjs "* | *"/look.mjs "* | *profile-frame.sh*)
+  *" look.mjs "* | *"/look.mjs "* | *look-menus.mjs* | *profile-frame.sh*)
     render=${E2E_RENDER:-}
     [ -n "$render" ] || { [ "$(uname)" = Darwin ] && render=gpu || render=software; }
     [ "$render" = software ] && need=$SLOTS

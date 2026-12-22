@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
-import { canGrab, hookBack, hookOf, mustRelease, ropePull, smoothVelocity, towedRiders, type RopePull } from "./rope";
+import { canGrab, hookBack, hookOf, isReversing, mateSpread, mustRelease, pullYaw, ropePull, towedRiders, type RopePull } from "./rope";
 import { TOW_TANDEM_ENABLED } from "../flags";
 import { currentVehicle } from "../sim/vehicle";
 import { towToWire, towerOf } from "./wire";
@@ -26,7 +26,7 @@ export class Tow {
   private readonly ropes: THREE.Line[] = [];
   private readonly ends: Float32Array[] = [];
   private readonly prevHook = { x: 0, z: 0 };
-  private readonly hookV = { x: 0, z: 0 };
+  private reversing = false;
   private tracked = -1;
   private loadT = 0;
   private ownKind = "snowmobile";
@@ -51,6 +51,7 @@ export class Tow {
     }
     net.towBits = () => (this.towing >= 0 ? towToWire(this.towing) : 0);
     net.towDriver = () => this.towing;
+    net.towYaw = () => (TOW_TANDEM_ENABLED && this.towing >= 0 ? pullYaw(this.pull) : null);
     this.registerActions();
   }
 
@@ -142,21 +143,37 @@ export class Tow {
       return;
     }
     hookOf(c.x, c.z, c.yaw, this.hook, hookBack(c.kind));
-    let hvx = -Math.sin(c.yaw) * c.speed;
-    let hvz = -Math.cos(c.yaw) * c.speed;
     if (TOW_TANDEM_ENABLED) {
-      smoothVelocity(this.prevHook, this.hook, dt, this.hookV, this.tracked === this.towing);
-      this.tracked = this.towing;
-      hvx = this.hookV.x;
-      hvz = this.hookV.z;
+      if (this.tracked !== this.towing) {
+        this.tracked = this.towing;
+        this.reversing = false;
+        this.prevHook.x = this.hook.x;
+        this.prevHook.z = this.hook.z;
+      }
+      this.reversing = isReversing(this.prevHook, this.hook, c.yaw, c.speed, this.reversing);
     }
-    ropePull(p.x, p.z, p.vx, p.vz, this.hook.x, this.hook.z, hvx, hvz, this.pull);
+    const along = this.reversing ? -c.speed : c.speed;
+    ropePull(p.x, p.z, p.vx, p.vz, this.hook.x, this.hook.z, -Math.sin(c.yaw) * along, -Math.cos(c.yaw) * along, this.pull);
     if (mustRelease(c.kind, 0, this.pull.dist)) {
       this.towing = -1;
       return;
     }
     p.vx += this.pull.ax * dt;
     p.vz += this.pull.az * dt;
+    if (TOW_TANDEM_ENABLED) this.spreadFromMates(p, c.yaw, dt);
+  }
+
+  private spreadFromMates(p: SimState["player"], yaw: number, dt: number): void {
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    for (const r of this.net.remotes.list) {
+      if (!r.visible || r.cur?.mode !== "ski" || towerOf(r.cur.vcol) !== this.towing) continue;
+      const dx = r.cur.x - p.x;
+      const dz = r.cur.z - p.z;
+      const a = mateSpread(dx * rx + dz * rz, dx * rz - dz * rx, this.net.selfId > r.id);
+      p.vx += rx * a * dt;
+      p.vz += rz * a * dt;
+    }
   }
 
   private countLoad(dt: number): void {

@@ -12,7 +12,22 @@ import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { reportScore } from "../scores/report";
 import { audio } from "../audio";
 import { FENCE_E, FENCE_W, GATE_S, LANES, RACK, TRAP_S, YAW_DOWN, D, laneAt, onSite, sOf, toWorld, uOf, CARPET } from "./site";
-import { angDiff, bounceSleds, newCtl, newEvents, newSled, SLED_R, stepSled, TOBOGGAN, TUBE, type Sled, type SledCtl, type SledKind } from "./physics";
+import {
+  angDiff,
+  bounceSleds,
+  catchUpScale,
+  newCtl,
+  newEvents,
+  newSled,
+  SLED_R,
+  stepSled,
+  stillFor,
+  TOBOGGAN,
+  TUBE,
+  type Sled,
+  type SledCtl,
+  type SledKind,
+} from "./physics";
 import { HillView, SledPool, TOBOGGAN_COLORS, TUBE_COLORS, groundTilt, hillSolids } from "./models";
 import { riderPose, towPose } from "./pose";
 import { SledNpcs, hillLife, hillLit, type LooseSled, type Sledder } from "./npc";
@@ -107,6 +122,7 @@ const NEAR: Sledder[] = [];
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const BUMP_SAME_S = 0.6;
+const TOW_TURN = 5;
 const colorOf = (kind: SledKind, i: number): THREE.Color => (kind === TUBE ? TUBE_COLORS[i % TUBE_COLORS.length] : TOBOGGAN_COLORS[i % TOBOGGAN_COLORS.length]);
 
 export class SledHill {
@@ -170,6 +186,7 @@ export class SledHill {
     sledSim.step = (s, inp, w, dt) => this.step(s, inp, w, dt);
     this.registerActions();
     o.net.sledBits = () => this.wireBits();
+    o.net.sledHost = () => this.ride?.behind ?? -1;
     const prevEm = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => {
       const r = this.ride;
@@ -637,6 +654,8 @@ export class SledHill {
       b.spinRate *= 0.9;
     }
     r.jumpHold = c.push > 0.3;
+    const towYaw = this.o.net.towYaw?.() ?? null;
+    if (towYaw !== null && b.kind === TOBOGGAN) b.heading += angDiff(b.heading, towYaw) * Math.min(1, dt * TOW_TURN);
     if (!r.hold) stepSled(b, c, w, dt, EV);
     else {
       EV.spill = EV.hit = EV.landed = 0;
@@ -667,7 +686,7 @@ export class SledHill {
       return true;
     }
     if (v > 2.5) r.moved = true;
-    r.still = v < 0.3 && b.grounded ? r.still + dt : 0;
+    r.still = stillFor(r.still, v, b.grounded, (this.o.net.towDriver?.() ?? -1) >= 0, dt);
     if (r.moved && r.still > 1.4 && !r.hold) {
       this.finish(s, true);
       this.standUp(s, true);
@@ -704,6 +723,9 @@ export class SledHill {
     p.y = w.heightAt(p.x, p.z);
     p.vx = (p.x - ox) / dt;
     p.vz = (p.z - oz) / dt;
+    const slow = catchUpScale(Math.hypot(p.vx, p.vz), c.speed);
+    p.vx *= slow;
+    p.vz *= slow;
     p.vy = 0;
     p.yaw = c.yaw;
     p.grounded = true;

@@ -208,6 +208,11 @@ export function bootSystems(g: Game): void {
     avatar,
     net,
     start: (fresh) => void startTrip(g, fresh),
+    unsaved: () =>
+      hud.toast({
+        text: "This browser won't save your trip: its storage is full or blocked. Free some space and saving goes on by itself.",
+        kind: "bad",
+      }),
     needsNewPage: (how) => needsNewPage(g.run, g.profiles.activeSave(), how),
     openNewPage,
     controls,

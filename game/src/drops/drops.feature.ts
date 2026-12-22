@@ -33,7 +33,7 @@ export default defineFeature("drops", {
     ctx.onFrame("beforeNet", (f) => {
       if (f.playing) drops.update(f.dt);
     });
-    ctx.onPromptOverride(() => drops.prompt());
+    ctx.onPromptNote(() => drops.prompt());
     ctx.debug("drops", drops);
     ctx.onDispose(() => {
       wheels.drop = null;

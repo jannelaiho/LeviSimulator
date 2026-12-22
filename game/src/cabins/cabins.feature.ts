@@ -292,7 +292,7 @@ function checkOutInside(ctx: AppContext, checkOutOf: CheckOut) {
   let notice = "";
   let noticeUntil = 0;
   // the time runs from when the line can be read: it does not ask while a menu is open, and the chat covers it
-  ctx.onPromptOverride(() => {
+  ctx.onPromptNote(() => {
     if (!notice) return null;
     const now = performance.now();
     if (ctx.hud.chatOpen) return null;

@@ -68,7 +68,8 @@ const drift = (slot, text, ...files) => {
   const lost = [...names(text)].filter((n) => !known.has(n));
   ok(names(text).size > 2 && !lost.length, `${slot}: ${files} no longer has ${lost.join(", ")}`);
 };
-drift("ground", shaders.ground.fragmentShader, "world/terrain.ts");
+ok(shaders.ground.uniforms.uRunMap && shaders.ground.uniforms.uHillMap, "ground: knows the runs and the fall of the fell");
+drift("ground", shaders.ground.fragmentShader, "world/terrain.ts", "art/slopeMap.ts");
 drift("roads", shaders.roads.fragmentShader, "world/roads.ts", "world/streets.ts");
 drift("skiTrails", shaders.skiTrails.fragmentShader, "world/xcTracks.ts");
 

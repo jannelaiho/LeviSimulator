@@ -6,7 +6,7 @@ import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
 import type { Part } from "../world/mesh";
 import type { Builder } from "../world/roofs";
-import type { Pt, VenueData } from "../types";
+import type { PisteData, Pt, VenueData } from "../types";
 import type { MatClass } from "../interiors/geo";
 import type { InteriorLayout } from "../interiors/layoutTypes";
 
@@ -273,6 +273,7 @@ export interface ArtWorld {
   people(): readonly ArtPerson[];
   /** Feet of the player while they are on foot or on skis. */
   player(): { readonly x: number; readonly y: number; readonly z: number } | null;
+  pistes: readonly PisteData[];
   /** Points at the sun or the moon. */
   toLight: THREE.Vector3;
 }

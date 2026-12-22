@@ -1,5 +1,6 @@
 import { type IUniform, MathUtils, Vector3 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
+import { animeAnimals } from "./animals";
 import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
 import { animeHeads } from "./heads";
 import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
@@ -87,6 +88,7 @@ export default {
         shader.fragmentShader = animePeople(shader.fragmentShader);
       };
     },
+    animals: animeAnimals,
     glass: animeGlass,
     things: animeThings,
     lampPools: animeLampPools,

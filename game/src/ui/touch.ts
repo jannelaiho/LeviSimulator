@@ -158,11 +158,13 @@ html.phone.touch .hunt-lic{right:calc(224px + env(safe-area-inset-right));bottom
 @media (orientation:portrait){html.phone .tc-rot{display:flex}}
 /* phones: smaller HUD plates (the 3D view needs the room) */
 html.phone .hud-tl,html.phone .hud-tr,html.phone .hud-bl,html.phone .toasts,html.phone .minimap,html.phone .minimap-zoom,html.phone .drv-panel,
-html.phone .drv-heat,html.phone .wanted,html.phone .net-chat,html.phone .net-status,html.phone .so-line,html.phone .ev-panel:not(.ev-mirror),html.phone .q-tracker,
+html.phone .wanted,html.phone .net-chat,html.phone .net-status,html.phone .so-line,html.phone .ev-panel:not(.ev-mirror),html.phone .q-tracker,
 html.phone .hud-prompt,html.phone .bg-hud,html.phone .mg,html.phone .bg-meter{zoom:.66}
 /* minigame panels: top left beside Quit, clear of the left stick */
 html.phone .mg{left:200px;top:10px}
-html.phone .minimap{zoom:.5;right:auto;left:16px;bottom:auto;top:150px}
+html.phone .drv-heat{top:8px;font-size:12px;padding:6px 8px 4px;white-space:nowrap}
+html.phone .drv-police{left:210px;top:134px;transform:none;font-size:14px;padding:8px 9px 6px;white-space:nowrap}
+html.phone .wanted{left:473px;transform:none}
 html.phone .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:92px}
 html.phone .net-chat{bottom:auto;top:calc(100% - 330px);left:160px}
 html.phone .hud-prompt{bottom:190px}
@@ -455,20 +457,26 @@ export class TouchControls {
       touchWords(this.jumpLabel);
       this.placePhone();
       this.placeLeftPills();
+      if (PHONE) this.placeHeat();
     }
     if (game && !this.m3.padOwned) this.buildPad(c);
-    if (PHONE) this.placeMinimap();
     if (!this.stick) this.placeHome();
   }
 
-  private placeMinimap(): void {
-    const mm = document.querySelector<HTMLElement>(".minimap");
-    const tl = document.querySelector<HTMLElement>(".hud-tl");
-    if (!mm || !tl || mm.classList.contains("mm2")) return;
-    const zoom = 0.5;
-    const ui = tl.parentElement!.getBoundingClientRect();
-    const top = `${Math.round((tl.getBoundingClientRect().bottom - ui.top + 6) / zoom)}px`;
-    if (mm.style.top !== top) mm.style.top = top;
+  private placeHeat(): void {
+    const heat = document.querySelector<HTMLElement>(".drv-heat");
+    const ui = heat?.offsetParent;
+    if (!heat || !ui) return;
+    const map = document.querySelector<HTMLElement>(".minimap");
+    const under = !!map?.offsetParent;
+    const by = under ? map : document.querySelector<HTMLElement>(".hud-tl");
+    if (!by) return;
+    const r = by.getBoundingClientRect(),
+      o = ui.getBoundingClientRect();
+    const left = `${Math.round(under ? r.left - o.left : r.right - o.left + 8)}px`;
+    const top = under ? `${Math.round(r.bottom - o.top + 6)}px` : "";
+    if (heat.style.left !== left) heat.style.left = left;
+    if (heat.style.top !== top) heat.style.top = top;
   }
 
   private button(parent: HTMLElement, cls: string, label: string, code: string, kind: "tap" | "hold" | "wheel"): HTMLDivElement {

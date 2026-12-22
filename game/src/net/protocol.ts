@@ -128,7 +128,7 @@ export const EMOTE_MAX = 15; // 15 = playing a minigame (mölkky, ice fishing; G
  * Emote ids above EMOTE_MAX (the four-bit field is full): flags bit 30 means "second page", the id is then 16 plus the
  * field (src/player/emotes.ts emoteFromBits). Sent only to a server that announced FX_EMOTE_EXT; an older one clamps
  * flags to 0x3fffffff, which would turn every bit on. A client older than the second page never reads the
- * bit and shows the first-page emote with the same field: none for 16, a wave for 17 (src/fishnet/pose.ts NET_EMOTE).
+ * bit and shows the first-page emote with the same field: none for 16, a wave for 17 (src/fishnet/pose.ts NET_EMOTE), a dance for 19 (BUSK_EMOTE, a busking player).
  */
 export const EMOTE_EXT_BIT = 1 << 30;
 export const FLAGS_MAX = 0x7fffffff;
@@ -636,6 +636,7 @@ export function validTours(op: string, data: QuestData, s: WireState | null): bo
  *   join  [room]          a guest asks the host of that room for its decorations
  *   prog  [room, mask, finds?]  the host's decorations, one bit each in catalogue order (sent on a join or a change),
  *                         and since the fishing net the finds on their shelf, one bit each in FINDS order (src/fishnet/finds.ts)
+ *   leave [room]          the host's key to that room is gone, so the invitation ends (older games ignore it)
  * The generic validQuest check is all the server does; a guest takes a room's decorations from the player who
  * invited them into it, and only without an invitation (reloaded inside) from a player standing in the room.
  */

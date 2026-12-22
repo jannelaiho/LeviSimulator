@@ -14,6 +14,7 @@ export { weather } from "./src/render/weather.ts";
 export { wx, wxFrame } from "./src/weather/runtime.ts";
 export { newState } from "./src/sim/state.ts";
 export { applyCrimeCommand } from "./src/sim/crime.ts";
+export { wantedOf } from "./src/sim/wanted.ts";
 export * from "./src/firstSunrise/rules.ts";
 export { FirstSunrise } from "./src/firstSunrise/firstSunrise.feature.ts";
 export { SUN_DISC } from "./src/render/atmosphere.ts";
@@ -315,6 +316,7 @@ const caught = (excuse) => {
   c.stats.money = 500;
   c.sunExcuse = excuse;
   c.brawl = { ...c.brawl, knockdowns: 9 };
+  Object.assign(M.wantedOf(c), { phase: "chase", talk: true });
   M.applyCrimeCommand(c, { a: "police", choice: "apologise" }, W);
   return c;
 };

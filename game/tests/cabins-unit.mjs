@@ -146,6 +146,19 @@ const fresh = (money = 5000) => {
     bare.seats.some((q) => q.type === "bed"),
     "the bed can be lain in",
   );
+  const benches = bare.seats.map((q, i) => ({ ...q, i })).filter((q) => q.type === "bench");
+  ok(
+    benches.length === 3 && benches.every((q, i) => i === 0 || benches.slice(0, i).every((r) => Math.hypot(q.x - r.x, q.z - r.z) >= 0.7)),
+    "three friends fit side by side in the sauna",
+  );
+  ok(
+    benches.every((q) => full.seats[q.i].x === q.x && full.seats[q.i].type === "bench"),
+    "a delivered armchair moves nobody to another seat",
+  );
+  ok(
+    /^Your friend's cabin/.test(g.cabinLayout("cabin1", "Kelo cabin", [], [], true).greeting) && /^Your cabin/.test(bare.greeting),
+    "a guest is not told the cabin is theirs",
+  );
   const col = g.makeCollider(full);
   const free = (x, z) => !col.collide({ x, z }, 0.3);
   ok(free(full.spawn.x, full.spawn.z), "the player arrives clear of the furniture with everything out");
@@ -156,6 +169,13 @@ const fresh = (money = 5000) => {
   const s = fresh();
   const t = g.roomToken(s);
   ok(g.ROOM_TOKEN.test(t) && g.roomToken(s) === t, "a character's room token is made once and kept");
+  ok(g.ownRooms(s).length === 0, "a character without a key has no room to invite to");
+  s.stats.money = 5000;
+  g.rentCabin(s, "cabin2");
+  g.buyCabin(s, "cabin1");
+  ok(g.ownRooms(s).join() === `cabin1:${t},cabin2:${t}`, "both keys open a room");
+  s.time = g.cabinOf(s).rent.until;
+  ok(g.ownRooms(s).join() === `cabin1:${t}`, "check-out closes the rented one");
   const back = g.deserialize(g.serialize(s));
   ok(g.cleanCabins(back).room === t, "the room token survives a save");
   ok(g.roomToken(fresh()) !== t, "another character gets another room");
@@ -206,10 +226,47 @@ const fresh = (money = 5000) => {
   G.invited(8, "Pekka", room);
   G.withdrawn(8);
   ok(!G.passFor("cabin1", online) && dropped.join() === room, "a withdrawn invitation ends the pass and lets its room go");
+  G.invited(8, "Pekka", room);
+  G.ended(7, room);
+  G.ended(8, room3);
+  ok(G.passFor("cabin1", online)?.host === 8 && G.passFor("cabin3", online)?.host === 7, "a host can only end the invitations to their own room");
+  ok(G.ended(8, room) && !G.ended(8, room), "ending an invitation says whether there was one");
+  ok(!G.passFor("cabin1", online), "a host whose key went back ends the invitation");
   up.delete(7);
   ok(G.passFor("cabin3", online) === null, "a pass ends when its host leaves");
   G.prune(online);
   ok(G.passes.length === 0 && dropped.includes(room3), "and is dropped with its room");
+}
+
+{
+  const H = new g.Hosting();
+  const sent = [];
+  let up = false;
+  const send = (room) => up && !!sent.push(room);
+  const one = g.roomId("cabin1", "abc123"),
+    two = g.roomId("cabin2", "abc123");
+  H.tellEnded([one, two], send);
+  H.tellEnded([one], send);
+  ok(sent.length === 0, "check-out while offline is not told yet");
+  up = true;
+  H.tellEnded([one], send);
+  H.tellEnded([one], send);
+  ok(sent.join() === two, `and is told once when the connection is back (${sent.join()})`);
+  H.askedFor(two, "abc123");
+  H.askedFor(one, "abc123");
+  H.askedFor(g.roomId("cabin3", "zzz999"), "abc123");
+  H.tellEnded([one], send);
+  ok(sent.join() === `${two},${two}`, "a guest who missed it and asks for that room is told again, and nobody else's room is touched");
+  up = false;
+  H.tellEnded([], send);
+  up = true;
+  H.tellEnded([one], send);
+  ok(sent.length === 2, "a key that came back before anyone was told ends nothing");
+
+  ok(!H.greet(one, []) && H.greet(one, [4]), "a guest who shows up after the host is shown the decorations");
+  ok(!H.greet(one, [4]) && H.greet(one, [4, 5]), "once each");
+  ok(!H.greet(one, [5]) && H.greet(one, [4, 5]), "and again after leaving and coming back");
+  ok(!H.greet("", []) && H.greet(one, [4, 5]), "a host who lost the connection or stepped out shows everyone again");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

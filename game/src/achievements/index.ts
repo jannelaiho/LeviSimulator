@@ -5,6 +5,7 @@ import type { Net } from "../net";
 import type { Toast } from "../sim/types";
 import type { PhoneScoresApp } from "../scores/app";
 import { onScore, reportScore } from "../scores/report";
+import { grantLiftPass } from "../sim/liftPass";
 import { progOf, REWARDS } from "../sim/progress";
 import { QUESTS } from "../quests/defs";
 import { weather } from "../render/weather";
@@ -234,7 +235,7 @@ export class Achievements {
     for (const ow of list) {
       const got = e.claim(ow, {
         money: (n) => void (st.stats.money += n),
-        pass: () => (st.stats.hasLiftPass ? false : (st.stats.hasLiftPass = true)),
+        pass: () => (st.stats.hasLiftPass ? false : (grantLiftPass(st), true)),
         look: (id) => {
           const un = progOf(st).unlocked;
           if (!un.includes(id)) un.push(id);

@@ -128,7 +128,7 @@ export const TEMPLATES: Tpl[] = [
   T("s_bounce", "spicy", "law", "Escorted Exit", "Leave a bar in the arms of the bouncer.", "eject"),
   T("s_escape", "spicy", "law", "Smoke and Mirrors", "Lose a poliisi pursuit. They will say they let you go.", "escaped"),
   T("s_arrest", "spicy", "law", "Free Ride in a Van", "Get arrested. The van has heated seats.", "arrests"),
-  T("s_putka", "spicy", "law", "Overnight Stay", "Spend a night in the putka. Breakfast is not included.", "putka"),
+  T("s_putka", "spicy", "law", "Repeat Offence", "Lift a wallet {n}. The second one is a habit.", "wallets", [2], { unit: "×" }),
   T("s_wanted", "spicy", "law", "Local Celebrity", "Reach {n} of poliisi interest.", "wanted", [2, 3], { unit: "stars" }),
   T("s_knock", "spicy", "law", "Snow Is Soft", "Knock somebody down {n}. Mostly soft.", "knockdowns", [1, 2], { unit: "×" }),
   T("s_wallet", "spicy", "law", "Finders Keepers", "Lift a wallet. Ethics end at −20 °C.", "wallets"),

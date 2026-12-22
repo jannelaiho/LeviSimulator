@@ -95,11 +95,11 @@ ok(!c.decided(3) && c.won(4), "another room's winner is forgotten, my own win is
 
 let clock = 1000;
 performance.now = () => clock * 1000;
-const player = (room, tripTime = 5000, dayShift = 0) => {
+const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   const sent = [];
   const paid = [];
   const ice = { camp: null, setCrowd: noop };
-  const net = { client: { isOnline: true, room }, selfId: 1, remotes: { map: new Map([[2, {}]]) }, sendQuest: (...q) => (sent.push(q), true) };
+  const net = { client: { isOnline, room }, selfId: 1, remotes: { map: new Map([[2, {}]]) }, sendQuest: (...q) => (sent.push(q), true) };
   const handles = { net, events: {}, phone: { sceneShot: noop }, worldClock: { dayShift }, minigames: { whenLoaded: (fn) => fn(null, ice) } };
   let frame;
   const pf = R.feature.mount({
@@ -180,8 +180,7 @@ A.tick(R.HOLD_S + 0.1);
 ok(A.paid.length === 1 && storage.getItem("levi.pike.won") === null, "a pike landed after sleeping offline is paid but is not the room's next pike");
 
 storage.setItem("levi.pike.won", `a:${DAY}`);
-A = player("");
-A.online(false);
+A = player("", 5000, 0, false);
 A.ice.onGiant(17);
 A.tick();
 A.tick(R.HOLD_S + 0.1);

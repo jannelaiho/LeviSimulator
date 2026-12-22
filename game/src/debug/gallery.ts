@@ -3,12 +3,19 @@ import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
 import { Jet } from "../../../places/levi/content/intro/props";
-import { CharacterBatch, newPose } from "../npc/rig";
-import { makeLook, type Outfit } from "../npc/look";
+import { CharacterBatch, FEAT, newPose, type Look } from "../npc/rig";
+import { bareLook, makeLook, playerLook, type Outfit } from "../npc/look";
+import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
 
+import { CHARACTER_BODY_ENABLED } from "../flags";
+import { loadBody } from "../npc/body/mesh";
+import { idlePose, walkPose, skiPose, seatedPose, boardPose, buttPose, crashPose } from "../npc/anim";
+import { sledRidePose } from "../player/ridePose";
+import { benchPose } from "../player/sit";
 const q = new URLSearchParams(location.search);
+if (CHARACTER_BODY_ENABLED) await loadBody();
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const width = Number(q.get("w")) || 1400;
 const height = Number(q.get("h")) || 600;
@@ -18,7 +25,7 @@ renderer.setClearColor(0x9fb4cc);
 const scene = new THREE.Scene();
 scene.add(new THREE.HemisphereLight(0xdfeaff, 0x6a6f88, 1.5));
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
-sun.position.set(-3, 4, -2);
+sun.position.set(-3, 4, Number(q.get("sunz")) || -2);
 scene.add(sun);
 const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
@@ -35,6 +42,17 @@ function reindeer(low: boolean, phase: number, run: number): THREE.Group {
       g.add(m);
     }
   return g;
+}
+
+const pick = (key: string, i: number): string | undefined => q.get(key)?.split(",")[i % q.get(key)!.split(",").length];
+function dressed(l: Look, wear: string | undefined): Look {
+  const feat = l.feat ?? 0;
+  if (wear === "bare") return bareLook(l);
+  if (wear === "knit") return shirtLook(l);
+  if (wear === "fur") return { ...l, hatType: 2, feat: feat | FEAT.FUR_TRIM | FEAT.BRAIDS };
+  if (wear === "flames") return { ...l, hatType: 0, feat: feat | FEAT.FLAMES };
+  if (wear === "goggles") return { ...l, hatType: 0, feat: feat | FEAT.GOGGLES_UP | FEAT.BACKPACK };
+  return l;
 }
 
 const phase = Number(q.get("phase")) || 0;
@@ -57,14 +75,15 @@ if (set === "reindeer") {
   jet.place(0, 0, 0, 0, 0, 0, 0, 0);
   items.push(holder);
 } else if (set === "people") {
-  const batch = new CharacterBatch(12, "gallery-people");
+  const batch = new CharacterBatch(24, "gallery-people");
   const outfits: Outfit[] = q.get("o") ? (q.get("o")!.split(",") as Outfit[]) : ["ski", "street", "local", "kid", "ski", "street", "local", "street"];
   const n = Number(q.get("n")) || 6;
   const rng = new Rng(Number(q.get("seed")) || 7);
   const walk = Number(q.get("walk")) || 0;
   const looks = outfits.slice(0, n).map((o) => makeLook(rng, o));
   batch.begin();
-  looks.forEach((l, i) => {
+  looks.forEach((l0, i) => {
+    let l = l0;
     const pose = newPose();
     if (walk) {
       pose.hipL = Math.sin(walk) * 0.5;
@@ -72,7 +91,20 @@ if (set === "reindeer") {
       pose.shL = -pose.hipL * 0.8;
       pose.shR = -pose.hipR * 0.8;
     }
-    batch.add((i - (n - 1) / 2) * 0.9, 0, 0, Number(q.get("yaw") ?? 0.5), pose, l);
+    const act = pick("act", i);
+    if (act === "idle") idlePose(pose, 2 + i, 5, i);
+    if (act === "hands") idlePose(pose, 2 + i, 2, i);
+    if (act === "walk") walkPose(pose, 1 + i, 1.5);
+    if (act === "run") walkPose(pose, 1.2 + i, 5);
+    if (act === "ski") skiPose(pose, 0.35, 0, 0, 0, 1, i);
+    if (act === "sit") seatedPose(pose, 1, i, false);
+    if (act === "bench") benchPose(pose, 1, i, 0.45);
+    if (act === "board") boardPose(pose, 0.4, 0, 1, i);
+    if (act === "sled") sledRidePose(pose, { role: 0, speed: 4, steer: 0, time: 1, scale: l.scale, bulk: l.bulk });
+    if (act === "butt") buttPose(pose, 3, 0, 1);
+    if (act?.startsWith("crash")) crashPose(pose, Number(act.slice(5)) || 0, 1, 0);
+    if (q.get("player")) looks[i] = l = playerLook();
+    batch.add((i - (n - 1) / 2) * 0.9, 0, 0, Number(q.get("yaw") ?? 0.5), pose, dressed(l, pick("wear", i)), Number(pick("lod", i)) || 0);
   });
   batch.end();
   scene.add(batch.group);

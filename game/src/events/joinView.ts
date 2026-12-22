@@ -1,7 +1,6 @@
-import { loc } from "../npc/localMatrix";
 import * as THREE from "three";
 import type { Pose, Look } from "../npc/rig";
-import { HIP_H } from "../npc/rig";
+import { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../npc/skeleton";
 import { crashPose } from "../npc/anim";
 import { benchPose } from "../player/sit";
 import { remoteSled } from "../net/remotes";
@@ -31,34 +30,13 @@ export interface JoinViewOpts {
 }
 
 const SEAT_H = 0.45;
-const UARM = 0.29,
-  FARM = 0.27,
-  SHOULDER_X = 0.2;
-const _e = new THREE.Euler(),
-  _s = new THREE.Vector3();
-const R0 = new THREE.Matrix4(),
-  R = new THREE.Matrix4(),
-  Pm = new THREE.Matrix4(),
-  Tm = new THREE.Matrix4(),
-  Sm = new THREE.Matrix4(),
-  Em = new THREE.Matrix4();
+const BODY = newBodyFrame(),
+  ARM = newArmFrame();
 const V = new THREE.Vector3();
 function fist(x: number, y: number, z: number, yaw: number, p: Pose, look: Partial<Look> | null, out: THREE.Vector3): THREE.Vector3 {
-  const sc = look?.scale ?? 1,
-    bulk = look?.bulk ?? 1,
-    stoop = look?.stoop ?? 0;
-  _e.set(0, yaw, 0, "YXZ");
-  R0.makeRotationFromEuler(_e);
-  R0.scale(_s.set(sc, sc, sc));
-  R0.elements[12] = x;
-  R0.elements[13] = y + p.rootY;
-  R0.elements[14] = z;
-  loc(R, R0, 0, 0, 0, p.rootPitch, 0, p.rootRoll, "XYZ");
-  loc(Pm, R, 0, HIP_H - p.crouch, 0, 0, p.pelvisYaw, 0, "XYZ");
-  loc(Tm, Pm, 0, 0.05, 0, -(p.torsoPitch + stoop), p.torsoYaw, p.torsoRoll, "XZY");
-  loc(Sm, Tm, SHOULDER_X * bulk, 0.48, 0, p.shR, p.twistR ?? 0, p.armOutR, "ZXY");
-  loc(Em, Sm, 0, -UARM, 0, p.elbowR, 0, 0, "XYZ");
-  return out.set(0, -FARM - 0.05, 0).applyMatrix4(Em);
+  const m = placeFigure(BODY, x, y, z, yaw, p, look);
+  placeArm(ARM, BODY.torso, m.pose, false, look?.bulk ?? 1, m);
+  return out.set(0, -FARM - 0.05, 0).applyMatrix4(ARM.fore);
 }
 
 export function joinPose(t: Pose, kind: number, lift: number, time: number, seed: number): number | null {

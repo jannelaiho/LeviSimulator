@@ -1,22 +1,13 @@
 // The film's own props: shot glasses and a shot ski, a rifle / pistol / flare gun with a muzzle flash,
-import { loc } from "../../../../game/src/npc/localMatrix";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { HIP_H, type Look, type Pose } from "../../../../game/src/npc/rig";
+import type { Look, Pose } from "../../../../game/src/npc/rig";
+import { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../../../../game/src/npc/skeleton";
 
-const UARM = 0.29,
-  FARM = 0.27,
-  SHOULDER_X = 0.2;
-const _e = new THREE.Euler(),
-  _s = new THREE.Vector3();
-const R0 = new THREE.Matrix4(),
-  R = new THREE.Matrix4(),
-  Pm = new THREE.Matrix4(),
-  Tm = new THREE.Matrix4();
-const Sm = new THREE.Matrix4(),
-  Em = new THREE.Matrix4(),
-  LSm = new THREE.Matrix4(),
-  LEm = new THREE.Matrix4();
+const _s = new THREE.Vector3();
+const BODY = newBodyFrame(),
+  RIGHT = newArmFrame(),
+  LEFT = newArmFrame();
 export class Hands {
   readonly r = new THREE.Vector3();
   readonly l = new THREE.Vector3();
@@ -24,30 +15,19 @@ export class Hands {
   readonly up = new THREE.Vector3();
   private sc = 1;
   set(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): this {
-    const sc = (this.sc = look.scale ?? 1),
-      bulk = look.bulk ?? 1,
-      stoop = look.stoop ?? 0;
-    _e.set(0, yaw, 0, "YXZ");
-    R0.makeRotationFromEuler(_e);
-    R0.scale(_s.set(sc, sc, sc));
-    R0.elements[12] = x;
-    R0.elements[13] = y + pose.rootY;
-    R0.elements[14] = z;
-    loc(R, R0, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
-    loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
-    loc(Sm, Tm, SHOULDER_X * bulk, 0.48, 0, pose.shR, pose.twistR ?? 0, pose.armOutR, "ZXY");
-    loc(Em, Sm, 0, -UARM, 0, pose.elbowR, 0, 0, "XYZ");
-    loc(LSm, Tm, -SHOULDER_X * bulk, 0.48, 0, pose.shL, -(pose.twistL ?? 0), -pose.armOutL, "ZXY");
-    loc(LEm, LSm, 0, -UARM, 0, pose.elbowL, 0, 0, "XYZ");
-    this.r.set(0, -FARM - 0.03, -0.01).applyMatrix4(Em);
-    this.l.set(0, -FARM - 0.03, -0.01).applyMatrix4(LEm);
-    this.fwd.set(0, 0, -1).transformDirection(R);
-    this.up.set(0, 1, 0).transformDirection(R);
+    this.sc = look.scale ?? 1;
+    const bulk = look.bulk ?? 1;
+    const m = placeFigure(BODY, x, y, z, yaw, pose, look);
+    placeArm(RIGHT, BODY.torso, m.pose, false, bulk, m);
+    placeArm(LEFT, BODY.torso, m.pose, true, bulk, m);
+    this.r.set(0, -FARM - 0.03, -0.01).applyMatrix4(RIGHT.fore);
+    this.l.set(0, -FARM - 0.03, -0.01).applyMatrix4(LEFT.fore);
+    this.fwd.set(0, 0, -1).transformDirection(BODY.root);
+    this.up.set(0, 1, 0).transformDirection(BODY.root);
     return this;
   }
   hold(o: THREE.Object3D, twoHand: boolean): void {
-    const A = V1.set(0, -1, 0).transformDirection(Em);
+    const A = V1.set(0, -1, 0).transformDirection(RIGHT.fore);
     if (twoHand) {
       V2.copy(this.l).sub(this.r);
       const len = V2.length() / this.sc;

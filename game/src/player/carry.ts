@@ -1,28 +1,20 @@
-import { loc } from "../npc/localMatrix";
 import * as THREE from "three";
 import type { GroundItem, SimState } from "../sim";
 import type { Avatar } from "./avatar";
-import { HIP_H } from "../npc/rig";
+import { FARM, MOUTH, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../npc/skeleton";
+import { CHARACTER_BODY_ENABLED } from "../flags";
 import { audio } from "../audio";
 import { drinkModel, skiModel } from "./propModels";
 import type { World } from "../types";
 
-const UARM = 0.29,
-  FARM = 0.27,
-  SHOULDER_X = 0.2,
-  NECK_Y = 0.6;
+const EXHALE = CHARACTER_BODY_ENABLED ? MOUTH : new THREE.Vector3(0, 0.12, -0.14);
 const DRAG_T = 1.6;
 
 const _e = new THREE.Euler();
 const _t = new THREE.Matrix4();
 const _s = new THREE.Vector3();
-const R0 = new THREE.Matrix4(),
-  R = new THREE.Matrix4(),
-  Pm = new THREE.Matrix4(),
-  Tm = new THREE.Matrix4();
-const Sm = new THREE.Matrix4(),
-  Em = new THREE.Matrix4(),
-  Hm = new THREE.Matrix4();
+const BODY = newBodyFrame(),
+  ARM = newArmFrame();
 function puffTexture(): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = c.height = 32;
@@ -123,12 +115,12 @@ export class CarryView {
     if (showCig) {
       this.limbs(p.yaw);
       this.cig.matrixAutoUpdate = false;
-      this.cig.matrix.copy(Em).multiply(_t.makeTranslation(0, -FARM - 0.035, -0.02));
+      this.cig.matrix.copy(ARM.fore).multiply(_t.makeTranslation(0, -FARM - 0.035, -0.02));
       this.cig.matrix.decompose(this.cig.position, this.cig.quaternion, this.cig.scale);
       this.cig.matrixAutoUpdate = true;
       this.hand.set(0, 0, -0.088).applyMatrix4(this.cig.matrix);
       (this.tip.material as THREE.MeshBasicMaterial).color.setHSL(0.05, 1, 0.45 + 0.2 * dr + 0.05 * Math.sin(time * 9));
-      this.mouth.set(0, 0.12, -0.14).applyMatrix4(Hm);
+      this.mouth.copy(EXHALE).applyMatrix4(BODY.head);
       this.fwd.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
       this.emitAcc += dt * 7;
       while (this.emitAcc > 1) {
@@ -192,23 +184,9 @@ export class CarryView {
 
   private limbs(yaw: number): void {
     const av = this.avatar;
-    const pose = av.pose,
-      look = av.look;
-    const sc = look.scale ?? 1,
-      bulk = look.bulk ?? 1,
-      stoop = look.stoop ?? 0;
-    _e.set(0, yaw + pose.rootYaw, 0, "YXZ");
-    R0.makeRotationFromEuler(_e);
-    R0.scale(_s.set(sc, sc, sc));
-    R0.elements[12] = av.root.position.x + pose.rootX;
-    R0.elements[13] = av.root.position.y + pose.rootY;
-    R0.elements[14] = av.root.position.z + pose.rootZ;
-    loc(R, R0, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
-    loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
-    loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
-    loc(Sm, Tm, -SHOULDER_X * bulk, 0.48, 0, pose.shL, 0, -pose.armOutL, "ZXY");
-    loc(Em, Sm, 0, -UARM, 0, pose.elbowL, 0, 0, "XYZ");
+    const at = av.root.position;
+    const m = placeFigure(BODY, at.x, at.y, at.z, yaw, av.pose, av.look);
+    placeArm(ARM, BODY.torso, m.pose, true, av.look.bulk ?? 1, m);
   }
 
   private sounds(s: SimState): void {

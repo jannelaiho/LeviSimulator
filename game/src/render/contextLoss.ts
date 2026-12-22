@@ -1,5 +1,6 @@
 // iOS drops the context under memory pressure: a second loss in 10 minutes forces the lowest settings, a third stops reloading.
 import { MIN_GFX_KEY } from "../ui/device";
+import { rememberSmoothTrouble } from "./smoothEdges";
 
 const LOST_KEY = "levisim.gfx.lost";
 const WINDOW_MS = 10 * 60 * 1000;
@@ -32,6 +33,7 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => void): v
       try {
         save();
       } catch {}
+      rememberSmoothTrouble();
       const list = [...losses(), Date.now()];
       try {
         localStorage.setItem(LOST_KEY, JSON.stringify(list));

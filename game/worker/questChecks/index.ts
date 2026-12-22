@@ -6,6 +6,7 @@ import "./conga";
 import "./fallentree";
 import "./hands";
 import "./heli";
+import "./horn";
 import "./hunt";
 import "./husky";
 import "./minigames";

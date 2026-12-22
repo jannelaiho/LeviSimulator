@@ -1,6 +1,7 @@
 // e2e: ios full
 // covers: game/src/ui/device.ts
 // covers: game/src/render/quality.ts
+// covers: game/src/render/smoothEdges.ts
 // covers: game/src/render/budget.ts
 // covers: game/src/render/index.ts
 // covers: game/src/render/atmosphere.ts

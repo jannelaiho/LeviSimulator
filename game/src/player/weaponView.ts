@@ -1,8 +1,8 @@
-import { loc } from "../npc/localMatrix";
 import * as THREE from "three";
 import { WEAPONS, type WeaponId } from "../combat/weapons";
 import { lootWeaponModel } from "../loot/models";
-import { HIP_H, type Look, type Pose } from "../npc/rig";
+import type { Look, Pose } from "../npc/rig";
+import { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../npc/skeleton";
 import type { Avatar } from "./avatar";
 import type { World } from "../types";
 import { SnowPuffs } from "../fx/snowPuff";
@@ -12,18 +12,11 @@ import type { Knockable } from "../world/props";
 import type { WeaponModel } from "./weaponViewTypes";
 export type { WeaponModel } from "./weaponViewTypes";
 
-const UARM = 0.29,
-  FARM = 0.27,
-  SHOULDER_X = 0.2;
-
 const _e = new THREE.Euler();
 const _s = new THREE.Vector3();
-const R0 = new THREE.Matrix4(),
-  R = new THREE.Matrix4(),
-  Pm = new THREE.Matrix4(),
-  Tm = new THREE.Matrix4();
-const Sm = new THREE.Matrix4(),
-  Em = new THREE.Matrix4();
+const BODY = newBodyFrame(),
+  RIGHT = newArmFrame(),
+  LEFT = newArmFrame();
 const mats = new Map<string, THREE.Material>();
 const mat = (c: string, o?: { opacity?: number; basic?: boolean }): THREE.Material => {
   const k = c + (o?.opacity ?? "") + (o?.basic ? "b" : "");
@@ -299,24 +292,10 @@ const P0 = new THREE.Vector3();
 const NEAR: Knockable[] = [];
 
 function handFrame(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): void {
-  const sc = look.scale ?? 1,
-    bulk = look.bulk ?? 1,
-    stoop = look.stoop ?? 0;
-  _e.set(0, yaw, 0, "YXZ");
-  R0.makeRotationFromEuler(_e);
-  R0.scale(_s.set(sc, sc, sc));
-  R0.elements[12] = x;
-  R0.elements[13] = y + pose.rootY;
-  R0.elements[14] = z;
-  loc(R, R0, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
-  loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
-  loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
-  loc(Sm, Tm, SHOULDER_X * bulk, 0.48, 0, pose.shR, pose.twistR ?? 0, pose.armOutR, "ZXY");
-  loc(Em, Sm, 0, -UARM, 0, pose.elbowR, 0, 0, "XYZ");
+  placeFigure(BODY, x, y, z, yaw, pose, look);
+  placeArm(RIGHT, BODY.torso, pose, false, look.bulk ?? 1);
 }
 
-const LSm = new THREE.Matrix4(),
-  LEm = new THREE.Matrix4();
 const GA = new THREE.Vector3(),
   GU = new THREE.Vector3(),
   GX = new THREE.Vector3(),
@@ -326,18 +305,16 @@ const GA = new THREE.Vector3(),
   GH = new THREE.Vector3();
 function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | null = null, aimK = 0): void {
   const mat = h.holder.matrix;
-  mat.copy(Em).multiply(M.makeTranslation(0, -FARM - 0.03, -0.01));
+  mat.copy(RIGHT.fore).multiply(M.makeTranslation(0, -FARM - 0.03, -0.01));
   h.holder.matrixWorldNeedsUpdate = true;
   if (!h.m.hold) return;
   GH.setFromMatrixPosition(mat);
-  GA.copy(h.m.hold).transformDirection(Em);
-  GF.set(0, 0, -1).transformDirection(R);
+  GA.copy(h.m.hold).transformDirection(RIGHT.fore);
+  GF.set(0, 0, -1).transformDirection(BODY.root);
   if (h.m.twoHand) {
-    const bulk = look.bulk ?? 1;
-    loc(LSm, Tm, -SHOULDER_X * bulk, 0.48, 0, pose.shL, -(pose.twistL ?? 0), -pose.armOutL, "ZXY");
-    loc(LEm, LSm, 0, -UARM, 0, pose.elbowL, 0, 0, "XYZ");
+    placeArm(LEFT, BODY.torso, pose, true, look.bulk ?? 1);
     GL.set(0, -FARM - 0.03, 0)
-      .applyMatrix4(LEm)
+      .applyMatrix4(LEFT.fore)
       .sub(GH);
     const sc = look.scale ?? 1;
     const len = GL.length() / sc;
@@ -354,7 +331,7 @@ function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | nul
       }
     }
   }
-  GU.set(0, 1, 0).transformDirection(R);
+  GU.set(0, 1, 0).transformDirection(BODY.root);
   GU.addScaledVector(GA, -GU.dot(GA));
   if (GU.lengthSq() < 1e-4) GU.copy(GF).addScaledVector(GA, -GF.dot(GA));
   GU.normalize();
@@ -436,7 +413,7 @@ export class WeaponView {
 
   handPos(out: THREE.Vector3, yaw: number): THREE.Vector3 {
     this.rightHand(yaw);
-    return out.set(0, -FARM - 0.03, 0).applyMatrix4(Em);
+    return out.set(0, -FARM - 0.03, 0).applyMatrix4(RIGHT.fore);
   }
 
   private rightHand(yaw: number): void {
@@ -491,7 +468,7 @@ export class WeaponView {
     handFrame(x, y, z, yaw, pose, look);
     o.holder.visible = true;
     placeHeld(o, pose, look);
-    out?.set(0, -FARM - 0.03, 0).applyMatrix4(Em);
+    out?.set(0, -FARM - 0.03, 0).applyMatrix4(RIGHT.fore);
     return true;
   }
 

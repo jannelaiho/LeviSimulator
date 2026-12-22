@@ -10,7 +10,7 @@ measuring frames at each. Use it instead of writing another ad-hoc look script.
 
 ## Rules
 
-- **Run it through the gate**, always: `sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. It takes one browser slot.
+- **Run it through the gate**, always: `sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. It takes one browser slot; `--gfx high` takes every slot on a machine under 24 GB, so those run one at a time.
 - **One browser per script.** Several places are several `--at` stops of one run, not several runs.
 - **A frozen build**, never a hot-reloading dev server and never another checkout's `dist`:
   `npx vite build --outDir <dir>`, and your own `npx wrangler dev --port <free port> --ip 127.0.0.1 --persist-to <fresh dir> --var FEED_DEBUG:1`

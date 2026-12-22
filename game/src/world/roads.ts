@@ -1,3 +1,4 @@
+import { LAMP_GLSL } from "../realistic/lamp";
 import { VILLAGE_LIGHT_GLSL } from "./villageLight";
 import { WIDE_STREETS } from "../place/venues";
 import * as THREE from "three";
@@ -176,7 +177,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
 {
   float gl = texture2D(uGlowMap, (vRW.xz + uHalf) / (2.0 * uHalf)).r;
   totalEmissiveRadiance += diffuseColor.rgb * villageLight(vRW.xz, uGlowStrength);
-  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength;
+  totalEmissiveRadiance += diffuseColor.rgb * ${LAMP_GLSL} * gl * gl * uGlowStrength;
 }${STREET_GLSL.emis}`,
           );
       };

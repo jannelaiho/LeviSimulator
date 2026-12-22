@@ -1,4 +1,8 @@
 // Street furniture and ski-resort clutter, placed procedurally (and deterministically) from features.json:
+import { REALISTIC_ENABLED } from "../flags";
+import { CANDLE, realSpruce, SPRUCE_HERO, SPRUCE_NEAR } from "../realistic/spruce";
+import { patchFlame, realFlame } from "../realistic/flame";
+import { carvedReindeer, shovelledSnow, starGeometry } from "../realistic/sculpture";
 import { hiDetail } from "../render/quality";
 import { place as snowPlace } from "../place";
 import { placeLooks } from "./looksProps";
@@ -340,6 +344,7 @@ function torchProto(): Proto {
 }
 
 function flameProto(r: number, h: number): Proto {
+  if (REALISTIC_ENABLED) return new Proto([{ geo: realFlame(r, h), color: C("#ffffff"), vertexColors: true }]);
   return new Proto([
     { geo: new THREE.ConeGeometry(r, h, 7, 1, true).translate(0, h / 2, 0), color: C("#c83c08") },
     { geo: new THREE.ConeGeometry(r * 0.75, h * 0.8, 6, 1, true).rotateY(0.5).translate(r * 0.15, h * 0.4, 0), color: C("#e0640e") },
@@ -506,6 +511,7 @@ function cannonProto(): Proto {
 }
 
 function snowPileProto(): Proto {
+  if (REALISTIC_ENABLED) return new Proto([{ geo: shovelledSnow(), color: SNOW }]);
   const mound = (w: number, h: number, d: number, x: number, y: number, z: number, phase: number) =>
     deform(sphere(1, 10, 4), (v) => {
       const a = Math.atan2(v.z, v.x);
@@ -567,6 +573,11 @@ function winterSpruce(seed: number): Proto {
   return new Proto(parts);
 }
 
+function realSpruceProto(h: number, hero: boolean, seed: number): Proto {
+  const geo = realSpruce(hero ? SPRUCE_HERO : { ...SPRUCE_NEAR, seed }).scale(h, h, h);
+  return new Proto([{ geo, color: C("#ffffff"), vertexColors: true }]);
+}
+
 function spruceProto(h: number, seed: number): Proto {
   const r = rng(seed);
   const up = new THREE.Vector3(0, 1, 0);
@@ -615,6 +626,7 @@ function spruceProto(h: number, seed: number): Proto {
 }
 
 function reindeerSculptureProto(): Proto {
+  if (REALISTIC_ENABLED) return new Proto([{ geo: carvedReindeer(), color: C("#ffffff"), vertexColors: true }]);
   const s = C("#e6eef8");
   const parts: Part[] = [
     { geo: deform(box(6.5, 1.0, 8.5, 0, 0.45, 0), (v) => v.set(v.x, v.y, v.z)), color: SNOW2 },
@@ -1535,11 +1547,14 @@ export class Props {
     this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
     this.glowB
       .at(x, z)
-      .add(new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(0, 12.3, 0), color: C("#fff2b0") }]), place(x, g, z, 0, 1, 1, 1, this.m));
+      .add(
+        new Proto([{ geo: (REALISTIC_ENABLED ? starGeometry(0.42) : new THREE.OctahedronGeometry(0.55)).translate(0, 12.3, 0), color: C("#fff2b0") }]),
+        place(x, g, z, 0, 1, 1, 1, this.m),
+      );
     const turns = 7;
     for (let i = 0; i < 520; i++) {
       const t = i / 520;
-      const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
+      const rad = REALISTIC_ENABLED ? 12 * 0.185 * CANDLE * (1 - t ** 1.7) ** 0.9 + 0.1 : 12 * 0.2 * (1 - t * 0.82) + 0.12;
       const a = t * turns * Math.PI * 2;
       const c = MULTI[i % MULTI.length];
       this.xmasPos.push(x + Math.cos(a) * rad, g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
@@ -1549,7 +1564,7 @@ export class Props {
     this.occ.add(x, z, 3.5);
     this.avoid.push(x, z, 6);
     this.glow.add(x, z, 12, 0.65);
-    this.lights.push({ x, y: g + 5, z, color: new THREE.Color("#ffd9a0"), intensity: 80, distance: 20 });
+    this.lights.push({ x, y: g + 5, z, color: new THREE.Color("#ffd9a0"), intensity: REALISTIC_ENABLED ? 16 : 80, distance: 20 });
     this.count("christmasTree");
     const bench = hiDetail() ? benchProto(true, true) : P.benchFur;
     for (let i = 0; i < 4; i++) {
@@ -2888,6 +2903,7 @@ float bankNoise(vec2 p) {
 }`,
       );
     };
+    if (REALISTIC_ENABLED) patchFlame(flameMat);
     flameMat.customProgramCacheKey = () => "flame";
     return flameMat;
   }
@@ -2895,7 +2911,7 @@ float bankNoise(vec2 p) {
   private addChristmasBulbs(): void {
     if (!(this.xmasPos.length || this.yardBulbs?.size)) return;
     const m = new THREE.PointsMaterial({
-      size: 0.42,
+      size: REALISTIC_ENABLED ? 0.2 : 0.42,
       map: haloTexture(),
       vertexColors: true,
       transparent: true,
@@ -2993,6 +3009,7 @@ const P = {
     return (seed: number, detailed: boolean) => {
       const k = detailed ? seed + 10 : seed;
       let p = cache.get(k);
+      if (!p && REALISTIC_ENABLED) cache.set(k, (p = realSpruceProto(5, seed === 7 && detailed, 100 + seed)));
       if (!p) cache.set(k, (p = detailed ? winterSpruce(100 + seed) : spruceProto(5, 100 + seed)));
       return p;
     };

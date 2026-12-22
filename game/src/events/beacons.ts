@@ -1,3 +1,4 @@
+import { REALISTIC_ENABLED } from "../flags";
 import * as THREE from "three";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 
@@ -67,7 +68,7 @@ export class Beacons {
             float core = 1.0 - rim;
             float fade = (1.0 - vY) * smoothstep(0.0, 0.03, vY);
             float wave = 0.75 + 0.25 * sin(vY * 40.0 - uT * 3.0);
-            gl_FragColor = vec4(uCol * core * fade * wave * uA, 1.0);
+            gl_FragColor = vec4(uCol * core * fade * wave * uA${REALISTIC_ENABLED ? " * 0.05" : ""}, 1.0);
           }`,
         transparent: true,
         depthWrite: false,

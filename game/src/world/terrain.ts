@@ -1,3 +1,6 @@
+import { LAMP_GLSL } from "../realistic/lamp";
+import { REALISTIC_ENABLED } from "../flags";
+import { SNOW_NORMAL, SNOW_PARS, SNOW_SURFACE } from "../realistic/snow";
 import { FLOOD_TINT_GLSL } from "./lights";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
@@ -151,6 +154,7 @@ uniform float uSnowDay;
 float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float nz(vec2 p) { return texture2D(uDetail, p).r; }
 ${VILLAGE_LIGHT_GLSL}
+${REALISTIC_ENABLED ? SNOW_PARS : ""}
 `;
 
 const HI_GROUND_F = `
@@ -207,7 +211,7 @@ if (uHiDetail > 0.5 && dist < 320.0) {
   }
   // Snow grain underfoot: the baked photo and the 2 m noise are soft at arm's length, so add a centimetre-scale
   // normal and albedo grain that fades out by about 18 m (mipmaps keep it from shimmering).
-  float grainF = (1.0 - smoothstep(3.0, 18.0, dist)) * off * (1.0 - lake);
+  float grainF = ${REALISTIC_ENABLED ? "0.0 * " : ""}(1.0 - smoothstep(3.0, 18.0, dist)) * off * (1.0 - lake);
   if (grainF > 0.0) {
     vec2 gq = wp / 0.11;
     surfN.xz += (vec2(nz(gq), nz(gq + 0.37)) - 0.5) * 1.8 * grainF;
@@ -436,10 +440,13 @@ if (uBare > 0.0) {
   col = mix(col, soil, bareM);
   surfN.xz *= 1.0 - bareM * 0.6;
 }
+${REALISTIC_ENABLED ? SNOW_SURFACE : ""}
 diffuseColor.rgb = col;
 `;
 
-const NORMAL_F = `
+const NORMAL_F = REALISTIC_ENABLED
+  ? SNOW_NORMAL
+  : `
 normal = normalize(normal + mat3(viewMatrix) * vec3(surfN.x, 0.0, surfN.z) * 0.55 * (0.4 + 0.6 * uSnowDay));
 `;
 
@@ -447,7 +454,7 @@ const EMISSIVE_F = `
 vec2 glow2 = texture2D(uGlowMap, suv).rg;
 float glow = max(glow2.r, glow2.g);
 totalEmissiveRadiance += diffuseColor.rgb * villageLight(wp, uGlowStrength) * (1.0 - lake);
-totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow2.r * glow2.r * uGlowStrength;
+totalEmissiveRadiance += diffuseColor.rgb * ${LAMP_GLSL} * glow2.r * glow2.r * uGlowStrength;
 totalEmissiveRadiance += diffuseColor.rgb * ${FLOOD_TINT_GLSL} * glow2.g * glow2.g * uGlowStrength * (1.0 - lake);
 // Polished ice reflects the sky softly, with stronger reflection at grazing angles.
 if (polishedIce > 0.001) {
@@ -471,7 +478,7 @@ if (uHiDetail > 0.5) {
 #if NUM_DIR_LIGHTS > 0
   float snl = dot(normal, directionalLights[0].direction);
   float scatter = smoothstep(-0.45, 0.0, snl) * (1.0 - smoothstep(0.0, 0.5, snl));
-  totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.82) * scatter * uSnowDay * (1.0 - lake) * (1.0 - rmask) * (1.0 - fr * 0.6) * 0.2;
+  totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.82) * scatter * uSnowDay * (1.0 - lake) * (1.0 - rmask) * (1.0 - fr * 0.6) * ${REALISTIC_ENABLED ? "0.07" : "0.2"};
 #endif
 }
 // sparkling snow crystals near the viewer, twinkling as the camera moves
@@ -493,7 +500,7 @@ if (uHiDetail > 0.5) {
   float lit = clamp(dot(directionalLights[0].color, vec3(0.333)), 0.0, 1.0);
   gl *= (1.0 - smoothstep(10.0, 45.0, dist)) * (1.0 - rmask) * (1.0 - lake) * lit * (1.0 - smoothstep(0.3, 0.6, slope));
   vec3 gcol = mix(vec3(1.0, 0.97, 0.92), vec3(0.75, 0.9, 1.0), hsh(gc + 11.3));
-  totalEmissiveRadiance += gcol * gl * (1.2 + glow * 1.6);
+  totalEmissiveRadiance += gcol * gl * (${REALISTIC_ENABLED ? "3.5" : "1.2"} + glow * 1.6);
 #endif
 } else {
   float spk2 = step(mix(0.993, 0.986, deepP), hsh(floor(wp * 13.0) + floor(dot(cameraPosition, vec3(0.37, 0.21, 0.29)) * 3.0)));
@@ -580,7 +587,8 @@ vWN = objectNormal;`,
       .replace("#include <common>", "#include <common>\n" + COMMON_F)
       .replace("#include <map_fragment>", "#include <map_fragment>\n" + SURFACE_F)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + NORMAL_F)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + EMISSIVE_F);
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + EMISSIVE_F)
+      .replace("#include <real_surface>", "");
   };
   mat.customProgramCacheKey = () => (isDetail ? "terrain-detail" : "terrain-base");
   return mat;

@@ -1,3 +1,4 @@
+import { LAMP_GLSL, SKY_FILL } from "../realistic/lamp";
 import { hiDetail } from "../render/quality";
 import { VILLAGE_LIGHT_GLSL, type VillageLightMap, type VillageLightUniforms } from "./villageLight";
 // Cheap night lighting: a baked "glow map" for light pools on the terrain,
@@ -38,7 +39,7 @@ export function applyGlow(mat: THREE.Material, u: GlowUniforms, half: number, op
         `#include <common>
 varying vec3 vGWPos;
 varying float vGH;
-${opts.groundAttr ? "attribute float aGround;" : ""}`,
+${opts.groundAttr ? `attribute float aGround;` : ""}`,
       )
       .replace(
         "#include <project_vertex>",
@@ -72,9 +73,9 @@ ${spill ? VILLAGE_LIGHT_GLSL : ""}`,
   vec2 gl2 = texture2D(uGlowMap, (vGWPos.xz + ${half.toFixed(1)}) / ${(half * 2).toFixed(1)}).rg;
   float gl = gl2.r;
   float fall = clamp(1.0 - vGH / uGlowFade, 0.0, 1.0);
-  ${opts.groundAttr ? "diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.0, 0.45, vGH));\n  totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 2.2 * (1.0 - 0.6 * smoothstep(0.3, 9.0, vGH));" : ""}
+  ${opts.groundAttr ? "diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.0, 0.45, vGH));\n  totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * " + SKY_FILL + " * (1.0 - 0.6 * smoothstep(0.3, 9.0, vGH));" : ""}
   ${spill ? "totalEmissiveRadiance += diffuseColor.rgb * villageLight(vGWPos.xz, uGlowStrength) * (1.0 - smoothstep(0.1, 2.8, vGH));" : ""}
-  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength * uGlowScale * fall;
+  totalEmissiveRadiance += diffuseColor.rgb * ${LAMP_GLSL} * gl * gl * uGlowStrength * uGlowScale * fall;
   totalEmissiveRadiance += diffuseColor.rgb * ${FLOOD_TINT_GLSL} * gl2.g * gl2.g * uGlowStrength * uGlowScale * fall;
 }`,
       );

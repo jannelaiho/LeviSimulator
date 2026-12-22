@@ -1,6 +1,14 @@
 import * as THREE from "three";
+import { REALISTIC_ENABLED } from "../flags";
 
 const R = 80;
+
+/** What a camera sees: mostly one thin green band, soft rays, the upper reaches fading out before they turn violet. */
+const REAL_AURORA = `
+lit *= vec3(0.62, 0.8, 0.62) * (vIdx < 0.5 ? 0.34 : vIdx < 1.5 ? 0.09 : 0.04);
+lit *= 0.35 + 0.65 * exp(-max(v - edge0, 0.0) * 3.5);
+lit = mix(vec3(dot(lit, vec3(0.3, 0.6, 0.1))), lit, 0.8);
+`;
 
 interface Curtain {
   a0: number;
@@ -106,6 +114,7 @@ export class Aurora {
           #ifndef AURORA_LOW
           lit = lit / (1.0 + 0.45 * lit);
           #endif
+          ${REALISTIC_ENABLED ? REAL_AURORA : ""}
           gl_FragColor = vec4(lit, 1.0);
           #include <colorspace_fragment>
         }`,

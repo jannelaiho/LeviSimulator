@@ -19,5 +19,8 @@
  * the server half of a flag.
  */
 
+/** Prototype of a photographic look: real human bodies, simulated cloth, physical sky, snow and exposure (src/realistic). */
+export const REALISTIC_ENABLED: boolean = false;
+
 /** The tow rope follows the machine's measured motion, so a reversing driver no longer drags the skier the wrong way (src/tow). */
 export const TOW_TANDEM_ENABLED: boolean = false;

@@ -8,6 +8,9 @@ import { fallingSnowVisual, stormVisual } from "./stormVisual";
 import { quality } from "../render/quality";
 import { place } from "../place";
 import { sunAltAz, type SunPos } from "../season/solar";
+import { REALISTIC_ENABLED } from "../flags";
+import { DAY } from "../realistic/film";
+import { Atmosphere, SUN_E } from "../realistic/atmosphere";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
 
@@ -85,6 +88,7 @@ export class Sky {
   private domeMat: THREE.ShaderMaterial;
   private starMat: THREE.ShaderMaterial;
   private aurora: Aurora;
+  private air = REALISTIC_ENABLED ? new Atmosphere() : null;
   private sunDir = new THREE.Vector3(0, 0.04, 1).normalize();
   private moonDir = new THREE.Vector3(0.55, 0.38, 0.55).normalize();
   private southDir = new THREE.Vector3(0.3, 0.3, 1).normalize();
@@ -115,7 +119,11 @@ export class Sky {
         uCloudLit: { value: new THREE.Color() },
         uCloudDark: { value: new THREE.Color() },
         uCirrus: { value: 0 },
+        uAir: { value: this.air?.texture ?? null },
+        uReal: { value: 0 },
+        uSnowLit: { value: new THREE.Color() },
       },
+      defines: REALISTIC_ENABLED ? { REAL_SKY: 1 } : {},
       vertexShader: `
         varying vec3 vDir;
         void main() {
@@ -132,6 +140,9 @@ export class Sky {
         uniform float uSunAmt, uCover, uOct, uCirrus;
         uniform vec2 uCloudOff;
         varying vec3 vDir;
+        uniform sampler2D uAir;
+        uniform float uReal;
+        uniform vec3 uSnowLit;
         float hash(vec2 p) {
           p = fract(p * vec2(123.34, 456.21));
           p += dot(p, p + 45.32);
@@ -176,6 +187,14 @@ export class Sky {
           col += vec3(1.0, 0.62, 0.38) * uGlowAmt * 0.55 * pow(south, 10.0) * exp(-el * 12.0);
           // faint high-altitude veil so the zenith isn't a flat fill
           col *= 0.96 + 0.08 * smoothstep(0.0, 0.6, el) * (0.5 + 0.5 * sin(d.x * 3.0 + d.z * 2.0));
+          #ifdef REAL_SKY
+          vec3 air = vec3(0.0);
+          {
+            float ph = acos(clamp(dot(flat_.xz, normalize(uSunDir.xz + vec2(1e-5))), -1.0, 1.0)) / 3.14159265;
+            air = texture2D(uAir, vec2(ph, sqrt(asin(clamp(d.y, 0.0, 1.0)) / 1.5707963))).rgb;
+            col = mix(col, air, uReal);
+          }
+          #endif
           // drifting clouds on a flat deck: soft where thin, lit on the edge that faces the light, dark in the thick middle
           float cloudA = 0.0;
           if (d.y > 0.02) {
@@ -227,6 +246,15 @@ export class Sky {
               rc = mix(rc, rc * vec3(0.8, 0.86, 0.92), smoothstep(0.55, 0.15, rel) * 0.55);
               rc = mix(rc, haze, 0.55 * foot * (1.0 - fi * 0.25));
               rc = mix(rc, vec3(0.96, 0.9, 0.84), uSunAmt * lit0 * smoothstep(top * 0.45, top, d.y) * 0.45 * (1.0 - fi * 0.25));
+              #ifdef REAL_SKY
+              float n = vnoise(vec2(az * 70.0 + fi * 13.0, d.y * 900.0)) * 0.5 + vnoise(vec2(az * 260.0, d.y * 2600.0)) * 0.5;
+              float rt = mix(0.07, 0.026, fi / 3.0) * (0.3 + 0.7 * fh) + (vnoise(vec2(az * 40.0, fi)) - 0.5) * 0.0018;
+              cover = 1.0 - smoothstep(rt - 0.0006, rt + 0.0006, d.y);
+              float bare = smoothstep(0.5, 0.72, clamp(d.y / 0.05, 0.0, 1.4) + (n - 0.5) * 0.5);
+              vec3 land = uSnowLit * mix(vec3(0.13, 0.15, 0.17) * (0.7 + 0.7 * n), vec3(0.8) * (0.75 + 0.35 * lit0 + 0.2 * (n - 0.5)), bare);
+              vec3 far = mix(land, mix(col, air, 0.5), 0.86 - 0.14 * fi);
+              rc = mix(rc, far, uReal);
+              #endif
               col = mix(col, rc, cover * uRidge);
             }
           }
@@ -430,9 +458,67 @@ export class Sky {
     u.uSunAmt.value = S * (1 - cl) * (1 - cl) * (1 - bz) * THREE.MathUtils.smoothstep(_pos.alt / DEG, 0, 1.5);
     if (S > 0.001) this.sunDir.copy(_sunDir).normalize();
     this.setClouds(t, S, cl, bz);
+    if (this.air) this.setRealLight(this.air, S * (1 - cl) * (1 - bz) * (1 - storm), Math.max(_pos.alt, 0.035), t, cl * (1 - storm));
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
+  }
+
+  private setRealLight(air: Atmosphere, k: number, alt: number, t: number, cover: number): void {
+    const u = this.domeMat.uniforms;
+    u.uReal.value = k;
+    DAY.level = Math.max(t, k);
+    const night = 1 - Math.max(t, k);
+    this.hemi.intensity *= 1 - 0.62 * night;
+    this.hemi.color.lerp(_oc.setRGB(0.1, 0.14, 0.24), 0.75 * night);
+    this.hemi.groundColor.lerp(_oc.setRGB(0.09, 0.11, 0.17), 0.75 * night);
+    this.dir.intensity *= 1 - 0.55 * night;
+    this.dir.color.lerp(_oc.setRGB(0.72, 0.82, 1), 0.8 * night);
+    for (const c of [u.uHorizon.value, u.uMid.value, u.uZenith.value] as THREE.Color[]) c.lerp(_oc.setRGB(0.004, 0.007, 0.016), 0.6 * night);
+    this.fog.color.lerp(_oc.setRGB(0.008, 0.012, 0.022), 0.6 * night);
+    u.uPaint.value *= 1 - cover;
+    DAY.cover = cover;
+    if (cover > 0.001) {
+      // a closed deck: flat grey-green daylight, and after dark the village's own lamps thrown back by the cloud
+      const e = 0.05 + 1.25 * t * t;
+      const day = (a: number, b: number, d: number, na: number, nb: number, nd: number, m: number) =>
+        _oc.setRGB(a * e * m + na * (1 - t), b * e * m + nb * (1 - t), d * e * m + nd * (1 - t));
+      this.hemi.color.lerp(day(0.9, 1, 1.03, 0.085, 0.064, 0.046, 1), cover);
+      this.hemi.groundColor.lerp(day(0.86, 0.95, 0.96, 0.07, 0.05, 0.034, 0.62), cover);
+      this.hemi.intensity = THREE.MathUtils.lerp(this.hemi.intensity, 1, cover);
+      this.dir.intensity *= 1 - 0.93 * cover;
+      (u.uHorizon.value as THREE.Color).lerp(day(0.9, 1, 1.03, 0.034, 0.022, 0.0125, 0.27), cover);
+      (u.uZenith.value as THREE.Color).lerp(day(0.86, 0.99, 1.05, 0.012, 0.01, 0.009, 0.33), cover);
+      (u.uMid.value as THREE.Color).copy(u.uHorizon.value as THREE.Color).lerp(u.uZenith.value as THREE.Color, 0.5);
+      (u.uCloudLit.value as THREE.Color).lerp(day(0.9, 1, 1.02, 0.027, 0.018, 0.011, 0.31), cover);
+      (u.uCloudDark.value as THREE.Color).lerp(day(0.86, 0.98, 1.05, 0.016, 0.012, 0.009, 0.24), cover);
+      this.fog.color.lerp(u.uHorizon.value as THREE.Color, cover);
+      for (let i = 0; i < 3; i++) FOG_A[i] *= 1 - cover;
+      FOG_A[3] = THREE.MathUtils.lerp(FOG_A[3], 0.0011, cover);
+      this.fog.far = THREE.MathUtils.lerp(this.fog.far, 3200, cover);
+      this.fog.near = this.fog.far * 0.03;
+      u.uGlowAmt.value *= 1 - cover;
+      u.uRidge.value *= 1 - 0.8 * cover;
+    }
+    if (k < 0.001) return;
+    air.update(alt);
+    this.dir.color.lerp(_oc.copy(air.sun).multiplyScalar(1 / SUN_E), k);
+    this.dir.intensity = THREE.MathUtils.lerp(this.dir.intensity, SUN_E, k);
+    this.hemi.color.lerp(air.skyLight, k);
+    this.hemi.groundColor.lerp(air.bounce, k);
+    this.hemi.intensity = THREE.MathUtils.lerp(this.hemi.intensity, 1, k);
+    this.fog.color.lerp(air.horizon, k);
+    FOG_A[0] = THREE.MathUtils.lerp(FOG_A[0], air.sunward.r, k);
+    FOG_A[1] = THREE.MathUtils.lerp(FOG_A[1], air.sunward.g, k);
+    FOG_A[2] = THREE.MathUtils.lerp(FOG_A[2], air.sunward.b, k);
+    FOG_A[3] *= 1 - 0.55 * k;
+    this.fog.far = THREE.MathUtils.lerp(this.fog.far, 14000, k);
+    this.fog.near = this.fog.far * 0.08;
+    const snow = u.uSnowLit.value as THREE.Color;
+    snow.copy(air.bounce).multiplyScalar(1 / (0.62 * Math.PI));
+    (u.uCloudLit.value as THREE.Color).lerp(_oc.copy(air.sun).multiplyScalar(0.16).add(air.horizon), k * 0.8);
+    (u.uCloudDark.value as THREE.Color).lerp(_oc.copy(air.horizon).multiplyScalar(0.7), k);
+    u.uGlowAmt.value *= 1 - k;
   }
 
   get zenithColor(): THREE.Color {

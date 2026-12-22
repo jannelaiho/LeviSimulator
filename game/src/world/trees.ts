@@ -1,4 +1,6 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
+import { REALISTIC_ENABLED } from "../flags";
+import { realSpruce, SPRUCE_FAR, SPRUCE_NEAR } from "../realistic/spruce";
 import * as THREE from "three";
 import { season } from "../season";
 import { alpineModel, loadAlpine } from "./alpine";
@@ -132,6 +134,7 @@ class G {
 const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
 
 function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void, crown: SpruceShape = SPRUCE_LOW): THREE.BufferGeometry {
+  if (REALISTIC_ENABLED && type === 0) return realSpruce(lod === 0 && crown !== SPRUCE_LOW_FAR ? SPRUCE_NEAR : SPRUCE_FAR);
   const g = new G();
   const simple = lod === 1;
   if (type === 0) {
@@ -291,6 +294,7 @@ function hdClump(g: G, x: number, y: number, z: number, w: number, ht: number, r
 const SPRUCE_PALETTE: SprucePalette = { mix, green: GREEN, green2: GREEN2, under: UNDER, snow: SNOW, shade: SNOW_SHADE, clump: CLUMP };
 
 function treeGeometryHd(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
+  if (REALISTIC_ENABLED && type === 0) return realSpruce(lod === 0 ? SPRUCE_NEAR : SPRUCE_FAR);
   const g = new G();
   if (type === 0 && lod === 0) {
     g.tube(0.018, 0.012, 0, 0.14, 4, BARK);

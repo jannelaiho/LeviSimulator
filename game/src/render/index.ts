@@ -11,10 +11,14 @@ import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
 import { TERRAIN_SHADE_P } from "./next/terrainShade";
+import { REALISTIC_ENABLED } from "../flags";
+import { weather } from "./weather";
+import { DAY, FILM_GLSL, filmBalance } from "../realistic/film";
 
 export { quality, mountQualitySetting } from "./quality";
 
 const FinalShader = {
+  defines: REALISTIC_ENABLED ? { REALISTIC: 1 } : {},
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     uExposure: { value: 1 },
@@ -30,6 +34,7 @@ const FinalShader = {
     tBloom3: { value: null as THREE.Texture | null },
     uBloomW: { value: new THREE.Vector3(0, 0, 0) },
     uBloomOn: { value: 0 },
+    uBalance: { value: new THREE.Vector3(1, 1, 1) },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -38,6 +43,7 @@ const FinalShader = {
     uniform sampler2D tDiffuse;
     uniform float uExposure, uNight, uAspect, uTime;
     uniform vec3 uLo, uHi, uLift;
+    uniform vec3 uBalance;
     uniform float uSat, uBloomOn;
     uniform sampler2D tBloom1, tBloom2, tBloom3;
     uniform vec3 uBloomW;
@@ -52,11 +58,16 @@ const FinalShader = {
       const mat3 outM = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
       return clamp(outM * lsRRTFit(inM * (color / 0.6)), 0.0, 1.0);
     }
+    ${REALISTIC_ENABLED ? FILM_GLSL : ""}
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       if (any(isnan(c))) c = vec3(0.0);
       if (uBloomOn > 0.5) c += uBloomW.x * texture2D(tBloom1, vUv).rgb + uBloomW.y * texture2D(tBloom2, vUv).rgb + uBloomW.z * texture2D(tBloom3, vUv).rgb;
       c = clamp(c, 0.0, 64.0);
+      #ifdef REALISTIC
+      gl_FragColor = vec4(film(c * uExposure, vUv, uAspect, uTime, uBalance), 1.0);
+      return;
+      #endif
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       // split toning: shadow / highlight tints from the time-of-day palette (style: was a fixed day / night pair)
       c *= mix(uLo, uHi, smoothstep(0.03, 0.9, l));
@@ -218,7 +229,7 @@ export class Graphics {
       }
       this.style.setSamples(s.msaa);
       this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
-      this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
+      this.style.line = s.outlines && stylePrefs.outlines && !REALISTIC_ENABLED ? 1 : 0;
       this.style.lineFar = s.ao > 0 ? 150 : 110;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
@@ -339,7 +350,7 @@ export class Graphics {
     L.target.updateMatrixWorld();
     L.position.copy(f).addScaledVector(this.sunDir, 450);
     this.lastSet.copy(L.position);
-    L.shadow.intensity = 0.85;
+    L.shadow.intensity = REALISTIC_ENABLED ? 1 : 0.85;
     L.shadow.autoUpdate = s.shadow >= 2048 ? this.shadowCadence.due(dt, idle ? SHADOW_IDLE_INTERVAL_S : SHADOW_INTERVAL_S) : ++this.mediumShadowFrame % 2 === 0;
     if (!L.shadow.autoUpdate) L.shadow.needsUpdate = false;
   }
@@ -355,7 +366,7 @@ export class Graphics {
       sunHaze = SUN_HAZE_DIR[3];
       TERRAIN_SHADE_P[2] = SUN_HAZE_DIR[3] = 0;
     }
-    const lit = this.spec.styleLight && stylePrefs.lighting;
+    const lit = this.spec.styleLight && stylePrefs.lighting && !REALISTIC_ENABLED;
     STYLE_L[0] = lit ? 0.5 : 0;
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
@@ -369,6 +380,7 @@ export class Graphics {
       u.uAspect.value = innerWidth / innerHeight;
       u.uTime.value = (this.time * 60) % 1000;
       const n = outdoor ? this.night : 0.3;
+      if (REALISTIC_ENABLED) filmBalance(u.uBalance.value as THREE.Vector3, outdoor ? DAY.level : 0.3, outdoor ? weather.cloud : 0);
       const old: GradeKey = [
         0,
         [0.96 + (0.88 - 0.96) * n, 0.99 + (0.98 - 0.99) * n, 1.05 + (1.12 - 1.05) * n],

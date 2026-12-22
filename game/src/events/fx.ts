@@ -1,3 +1,5 @@
+import { REALISTIC_ENABLED } from "../flags";
+import { DAY } from "../realistic/film";
 import { highWeather } from "../world/stormVisual";
 import * as THREE from "three";
 import { audio } from "../audio";
@@ -257,6 +259,7 @@ export class Aurora {
           float a = rays * band * vert * edge * uAmt * 1.8;
           vec3 col = mix(vec3(0.1, 1.0, 0.45), vec3(0.75, 0.2, 0.9), smoothstep(0.25, 0.9, v));
           col += vec3(0.9, 0.1, 0.3) * smoothstep(0.0, 0.05, v) * (1.0 - smoothstep(0.05, 0.12, v)) * 0.5;
+          ${REALISTIC_ENABLED ? "col = mix(col, vec3(0.16, 0.62, 0.3), 0.55); a *= vR < 0.5 ? 0.24 : vR < 1.5 ? 0.09 : 0.02;" : ""}
           gl_FragColor = vec4(col * a, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -314,7 +317,8 @@ export class Aurora {
   }
   update(dt: number, target: number, cam: THREE.Vector3): void {
     this.time += dt;
-    this.amount += (target - this.amount) * Math.min(1, dt * 0.8);
+    const seen = REALISTIC_ENABLED ? target * (1 - DAY.cover) : target;
+    this.amount += (seen - this.amount) * Math.min(1, dt * 0.8);
     if (this.amount < 0.003) {
       this.mesh.visible = false;
       return;

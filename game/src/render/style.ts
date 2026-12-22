@@ -1,5 +1,7 @@
 // so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
 import * as THREE from "three";
+import { REALISTIC_ENABLED } from "../flags";
+import { patchSurfaces } from "../realistic/surfaces";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
 export const STYLE_L = new Float32Array([0, 0, 0, 0]);
@@ -32,6 +34,7 @@ C.lights_fragment_end += `
 }
 #endif
 `;
+if (REALISTIC_ENABLED) patchSurfaces();
 const extra = () => ({ styleL: { value: STYLE_L }, styleRim: { value: STYLE_RIM } });
 Object.assign(THREE.UniformsLib.lights, extra());
 for (const lib of Object.values(THREE.ShaderLib)) {
@@ -129,7 +132,7 @@ void main() {
     // AO darkens ambient-lit surfaces; very bright pixels (lamps, windows, fires) keep their light
     float k = uAO * ( 1.0 - smoothstep( 1.2, 5.0, l0 ) );
     // tint the occlusion a little towards blue, like a painted shadow
-    c.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.55, 0.62, 0.85 ), vec3( 1.0 ), ao ) * ao, k );
+    c.rgb *= mix( vec3( 1.0 ), mix( ${REALISTIC_ENABLED ? "vec3( 0.86, 0.9, 1.0 )" : "vec3( 0.55, 0.62, 0.85 )"}, vec3( 1.0 ), ao ) * ao, k );
   }
   if ( uLine > 0.0 ) {
     vec2 t = uTexel * uLineW;

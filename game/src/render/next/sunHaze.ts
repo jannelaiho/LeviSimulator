@@ -1,7 +1,10 @@
 import * as THREE from "three";
+import { REALISTIC_ENABLED } from "../../flags";
 
 export const SUN_HAZE_DIR = new Float32Array(4);
 export const SUN_HAZE_COL = new Float32Array(4);
+
+const GAIN = REALISTIC_ENABLED ? 0.05 : 1;
 
 let patched = false;
 export function patchSunHaze(): void {
@@ -36,7 +39,7 @@ export function setSunHaze(light: THREE.DirectionalLight, toLight: THREE.Vector3
   SUN_HAZE_DIR[1] = toLight.y;
   SUN_HAZE_DIR[2] = toLight.z;
   SUN_HAZE_DIR[3] = sun;
-  SUN_HAZE_COL[0] = light.color.r * light.intensity;
-  SUN_HAZE_COL[1] = light.color.g * light.intensity;
-  SUN_HAZE_COL[2] = light.color.b * light.intensity;
+  SUN_HAZE_COL[0] = light.color.r * light.intensity * GAIN;
+  SUN_HAZE_COL[1] = light.color.g * light.intensity * GAIN;
+  SUN_HAZE_COL[2] = light.color.b * light.intensity * GAIN;
 }

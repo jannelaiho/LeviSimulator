@@ -4,6 +4,7 @@ import type { RemotePlayer } from "../net/remotes";
 import { wx } from "../weather/state";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { LOW_END } from "../ui/device";
+import { artMaterial } from "../art/hooks";
 
 const N = LOW_END ? 16 : 40;
 const REMOTE_RANGE_M = 25;
@@ -64,6 +65,7 @@ export class Breath {
       depthWrite: false,
       fog: true,
     });
+    artMaterial("breath", this.mat);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 14;

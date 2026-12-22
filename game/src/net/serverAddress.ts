@@ -4,6 +4,7 @@ const isLocal = (host: string): boolean => host === "localhost" || host === "127
 export function otherServer(page: { search: string; hostname: string }, built: string | undefined): string {
   const asked = new URLSearchParams(page.search).get("server");
   if (asked && /^wss?:\/\//.test(asked) && URL.canParse(asked) && (isLocal(page.hostname) || isLocal(new URL(asked).hostname))) return asked;
+  if (asked) console.warn("?server= is ignored: it needs ws:// or wss://, and this page or that server must be on this computer");
   return built ?? "";
 }
 

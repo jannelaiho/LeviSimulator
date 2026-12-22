@@ -3,7 +3,7 @@ import type { Plugin } from "vite";
 
 /** The Content-Security-Policy of the built page: only its own files run as scripts, and the inline ones it was built with. */
 export function policyFor(html: string): string {
-  const inline = [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(
+  const inline = [...html.replaceAll("\r\n", "\n").matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(
     (m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`,
   );
   return [`script-src ${["'self'", ...inline].join(" ")}`, "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'"].join("; ");

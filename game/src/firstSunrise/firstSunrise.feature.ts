@@ -93,14 +93,15 @@ export class FirstSunrise {
     this.clock += dt;
     const minute = Math.floor(s.time);
     if (minute !== this.lastMinute || s !== this.lastState) {
-      if (s !== this.lastState) {
-        this.cupOf = "";
-        if (this.today) doneEncounters.delete(this.today.id);
-      }
+      if (s !== this.lastState) this.cupOf = "";
       this.lastState = s;
       this.lastMinute = minute;
       this.today = this.events.rules.active(s.time, "sunrise");
-      if (this.today) this.lay(this.today);
+      if (this.today) {
+        if (s.sunSeen === season().dateKey) doneEncounters.add(this.today.id);
+        else doneEncounters.delete(this.today.id);
+        this.lay(this.today);
+      }
     }
     const h = this.today;
     this.actors.begin();

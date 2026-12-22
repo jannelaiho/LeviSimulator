@@ -14,7 +14,7 @@ export class Snowfall {
   private mat: THREE.ShaderMaterial;
   private gust = 0;
   private time = 0;
-  private readonly share = artValue("flakeShare", 1);
+  private readonly flakeCount = artValue("flakeCount", (amount: number, most: number) => amount * most);
   constructor(
     private count = 30000,
     private box = 60,
@@ -196,7 +196,7 @@ export class Snowfall {
     drift.x = (drift.x + flakeWind.x * dt) % this.box;
     drift.z = (drift.z + flakeWind.y * dt) % this.box;
     const amt = Math.min(1, weather.snow + exposure * (0.25 + 0.3 * weather.snow));
-    const n = Math.min(this.count, Math.round(amt * weather.maxFlakes * this.share));
+    const n = Math.min(this.count, Math.round(this.flakeCount(amt, weather.maxFlakes)));
     this.points.geometry.setDrawRange(0, n);
     this.points.visible = n > 0;
     u.uDensity.value = 1;

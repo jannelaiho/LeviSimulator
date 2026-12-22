@@ -5,7 +5,7 @@ import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
-import { artMaterial, artModel } from "../art/hooks";
+import { artMaterial, artModel, artValue } from "../art/hooks";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -109,10 +109,13 @@ const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2b
 function shapeProto(kind: ShapeKind, variant = 1, detailed = false): Proto {
   const sh = vehicleShape(kind, variant, true);
   const src = [...sh.parts, ...placedWheelParts(sh, 0)].filter((p) => detailed || keepParkedPart(p, BUDGET.on));
-  const parts: Part[] = src.map((p) => ({
-    geo: p.geo.clone().rotateY(Math.PI),
-    color: p.role === "paint" ? PAINT : new THREE.Color(ROLE_HEX[p.role]),
-  }));
+  const parts: Part[] = src.map((p) =>
+    artValue("parkedPart", {
+      geo: p.geo.clone().rotateY(Math.PI),
+      color: p.role === "paint" ? PAINT : new THREE.Color(ROLE_HEX[p.role]),
+      role: p.role,
+    }),
+  );
   return new Proto(parts);
 }
 const carProtos = new Map<string, Proto>();
@@ -2732,7 +2735,7 @@ export class Props {
   private build(glowU: GlowUniforms): void {
     const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(solidMat, glowU, this.hf.half, { scale: 1.1 });
-    this.solidMat = solidMat;
+    this.solidMat = artMaterial("props", solidMat);
     const bankMat = this.makeBankMaterial(glowU);
     this.bankMat = bankMat;
     const signMat = new THREE.MeshLambertMaterial({

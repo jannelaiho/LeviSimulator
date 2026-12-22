@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { animeGlass, animeLampPools, animeLayHeadlights, animeThings, animeVehiclePart } from "../src/art/anime/vehicles.ts";
+import { animeGlass, animeLampPools, animeLayHeadlights, animeParkedPart, animeProps, animeThings, animeVehiclePart } from "../src/art/anime/vehicles.ts";
 
 const compile = (m, lib) => {
   const sh = { vertexShader: THREE.ShaderLib[lib].vertexShader, fragmentShader: THREE.ShaderLib[lib].fragmentShader };
@@ -50,6 +50,22 @@ const part = (role) => {
 assert.deepEqual([...part("paint").getAttribute("color").array.slice(0, 6)], [1, 0, 0, 1, 0, 0]);
 assert.equal(part("paint").getAttribute("dirt").getX(0), 0.5);
 assert.equal(part("tint").getAttribute("dirt").getX(0), -1);
+
+const parked = (role) => animeParkedPart({ geo: new THREE.BoxGeometry(0.1, 0.5, 2), color: new THREE.Color(0.2, 0.2, 0.2), role });
+assert.equal(parked("trim").vertexColors, undefined, "only windows change");
+const pane = parked("glass");
+const code = pane.geo.getAttribute("color");
+assert.ok(pane.vertexColors && pane.geo.index === null);
+for (let i = 0; i < code.count; i++) {
+  assert.deepEqual([code.getX(i), code.getY(i)], [1, 0]);
+  assert.ok(Math.abs(code.getZ(i) - 0.5) < 0.3, "clear of the red and blue that props.ts swaps for the car's paint");
+}
+const props = new THREE.MeshLambertMaterial();
+let glow = 0;
+props.onBeforeCompile = () => glow++;
+animeProps(props);
+assert.match(compile(props, "lambert").fragmentShader, /animeStrokes\( \( vColor\.b/);
+assert.equal(glow, 1, "the lamp glow already on the material still runs");
 
 const root = new THREE.Group();
 root.position.set(40, 6, -25);

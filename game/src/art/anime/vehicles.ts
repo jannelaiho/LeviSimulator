@@ -1,26 +1,33 @@
 import * as THREE from "three";
+import type { Part } from "../../world/mesh";
 import type { ArtModels, ArtValues } from "../hooks";
 
 /** Written into the `dirt` attribute to mark window parts that nobody sees through. */
 const WINDOW_MARK = -1;
 
-const GLASS_GLSL = `
-varying vec3 vPanePos;
-varying vec3 vPaneNormal;
-vec3 animePane() {
+const SLANT = 0.75;
+const STROKES_GLSL = `
+// one flat tone with a wide and a thin stroke, drawn where s, in metres, passes them
+vec3 animeStrokes( float s, float show ) {
   #if NUM_HEMI_LIGHTS > 0
     vec3 sky = hemisphereLights[ 0 ].skyColor;
   #else
     vec3 sky = vec3( 0.1, 0.15, 0.16 );
   #endif
-  vec3 n = abs( vPaneNormal );
-  float s = ( n.x > n.z ? vPanePos.z : vPanePos.x ) + vPanePos.y * 0.75;
   float w = fwidth( s ) + 1e-4;
   s = mod( s + 0.2, 1.7 );
   float wide = smoothstep( 0.0, w, s - 0.3 ) * smoothstep( 0.0, w, 0.5 - s );
   float thin = smoothstep( 0.0, w, s - 0.57 ) * smoothstep( 0.0, w, 0.62 - s );
-  float stroke = gl_FrontFacing && n.y < 0.9 ? max( wide, thin ) * ( 1.0 - smoothstep( 0.2, 0.6, w ) ) : 0.0;
+  float stroke = show * max( wide, thin ) * ( 1.0 - smoothstep( 0.2, 0.6, w ) );
   return mix( vec3( 0.004, 0.007, 0.009 ) + sky * 0.2, sky * 1.25, stroke );
+}
+`;
+const GLASS_GLSL = `${STROKES_GLSL}
+varying vec3 vPanePos;
+varying vec3 vPaneNormal;
+vec3 animePane() {
+  vec3 n = abs( vPaneNormal );
+  return animeStrokes( ( n.x > n.z ? vPanePos.z : vPanePos.x ) + vPanePos.y * ${SLANT}, gl_FrontFacing && n.y < 0.9 ? 1.0 : 0.0 );
 }
 `;
 const PANE_VERTEX = `#include <begin_vertex>
@@ -146,3 +153,52 @@ function subdivide(beam: THREE.Mesh): void {
   beam.geometry.dispose();
   beam.geometry = new THREE.PlaneGeometry(max.x - min.x, max.z - min.z, 4, 12).rotateX(-Math.PI / 2).translate((min.x + max.x) / 2, min.y, (min.z + max.z) / 2);
 }
+
+const PANE_SPAN = 16;
+
+/**
+ * Parked cars share one mesh whose vertices carry a colour and nothing else, so a window is written as a red
+ * that no paint uses (red 1, green 0) with the place of its strokes in blue; `animeProps` reads it back.
+ */
+export const animeParkedPart = <P extends Part & { role: string }>(part: P): P => {
+  if (part.role !== "glass" && part.role !== "tint") return part;
+  const geo = part.geo.index ? part.geo.toNonIndexed() : part.geo;
+  const at = geo.getAttribute("position");
+  const code = new Float32Array(at.count * 3);
+  const [a, b, c, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < at.count; i += 3) {
+    a.fromBufferAttribute(at, i);
+    b.fromBufferAttribute(at, i + 1).sub(a);
+    n.crossVectors(b, c.fromBufferAttribute(at, i + 2).sub(a));
+    const side = Math.abs(n.x) > Math.abs(n.z);
+    for (let k = i; k < i + 3; k++) {
+      const s = (side ? at.getZ(k) : at.getX(k)) + at.getY(k) * SLANT;
+      code.set([1, 0, 0.5 + s / PANE_SPAN], k * 3);
+    }
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(code, 3));
+  return { ...part, geo, color: new THREE.Color(1, 1, 1), vertexColors: true };
+};
+
+export const animeProps = (m: THREE.MeshLambertMaterial): void => {
+  const today = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  patch(
+    m,
+    `animeProps:${key}`,
+    [],
+    [
+      ["#include <lights_pars_begin>", `#include <lights_pars_begin>${STROKES_GLSL}`],
+      [
+        "#include <opaque_fragment>",
+        `if ( vColor.r > 0.9995 && vColor.g < 0.0005 && abs( vColor.b - 0.5 ) < 0.3 ) outgoingLight = animeStrokes( ( vColor.b - 0.5 ) * ${PANE_SPAN}.0, 1.0 );
+#include <opaque_fragment>`,
+      ],
+    ],
+  );
+  const drawn = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    today.call(m, shader, renderer);
+    drawn.call(m, shader, renderer);
+  };
+};

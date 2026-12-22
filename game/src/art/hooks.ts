@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { Role } from "../drive/vehicleLook";
 import type { BodyData } from "../npc/body/mesh";
 import type { SlimBloomPass } from "../render/bloom";
+import type { Part } from "../world/mesh";
 import type { SkyPalette } from "../world/sky";
 
 export interface ArtMaterials {
@@ -25,6 +26,8 @@ export interface ArtMaterials {
   sparks: THREE.Material;
   /** Headlight beams, halos round lamps and the glow round a fire. */
   lampPools: THREE.Material;
+  /** Everything solid standing about outdoors, parked cars included: one mesh with vertex colours. */
+  props: THREE.MeshLambertMaterial;
   beacons: THREE.ShaderMaterial;
   beaconIcons: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
@@ -48,6 +51,8 @@ export interface ArtShaders {
 export interface ArtValues {
   /** Each part of a vehicle, once, with today's colours painted in; `dirt` runs 0..1 down the bodywork. */
   vehiclePart: { geometry: THREE.BufferGeometry; role: Role; color: THREE.Color };
+  /** Each part of a parked car, once per model, before all of them are packed into the shared props mesh. */
+  parkedPart: Part & { role: Role };
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   shadow: { size: number; bias: number; normalBias: number; radius: number };
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */

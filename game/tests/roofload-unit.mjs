@@ -514,6 +514,51 @@ const FAR_DAY = 30_000;
   turn("2027-01-15T12:00:00Z");
   ok(boards() === inWinter, "and they are back with the winter");
 
+  const later = work.sites[3];
+  const today = work.day;
+  const fell = Array(24).fill(0);
+  fell[0] = 80;
+  fell[1] = 250;
+  const roster = (day, over = {}) => {
+    const r = { roof: 3, door: 1, fell, ...over };
+    const half = (from) =>
+      r.fell
+        .slice(from, from + 12)
+        .map((n) => n.toString(36).padStart(2, "0"))
+        .join("");
+    return [r.roof, day, r.door, half(0), half(12)];
+  };
+  const before = { sent: sent.length, cmds: cmds.length };
+  const bad = [
+    ["x", today, 1, "", ""],
+    roster(today).slice(0, 4),
+    roster(today, { roof: 32 }),
+    roster(today, { fell: Array(24).fill(251) }),
+    roster(today - 3),
+  ];
+  heard("b", "", "roster", roster(today));
+  for (const b of bad) heard(-1, "", "roster", b);
+  run(0.2);
+  ok(cmds.length === before.cmds, "another player, a broken message and an old day clear no roof");
+  Object.assign(p, { x: later.roof.x + later.roof.reach + 5, z: later.roof.z });
+  heard(-1, "", "roster", roster(today));
+  ok(cmds.length === before.cmds, "what the room tells waits for the game to run");
+  run(0.2);
+  const rec = s.roofload[later.roof.key];
+  ok(
+    rec.days[0] === today && rec.days[1] === today && !rec.days[2] && rec.door === today && rec.owed === 0,
+    "who joins later has the parts and the door cleared today, unpaid",
+  );
+  ok(
+    later.depths[0] === 0 && later.fell[0] === 0.8 && later.fell[1] === 2.5 && !work.slabs.falling(later.roof) && sent.length === before.sent,
+    "the roof is bare and the heap lies below at once, with nothing sliding and nothing told again",
+  );
+  const known = cmds.length;
+  heard(-1, "", "roster", roster(today));
+  heard(-1, "", "roster", roster(today - 1));
+  run(0.2);
+  ok(cmds.length === known && rec.door === today, "heard again after a reconnect, or from yesterday, it changes nothing");
+
   const [, , torn] = ids;
   const all = work;
   const warn = console.warn;

@@ -172,7 +172,8 @@ export class LeftCars {
       const often = !this.asks.ok(from, now / 1000);
       this.heardPage(from, data);
       if (!often) for (const t of this.taken.values()) if (t.owner === from && t.page !== undefined) t.due = true;
-      this.answerAt ||= now + (often ? ASKED_OFTEN_MS : ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS);
+      const at = now + (often ? ASKED_OFTEN_MS : ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS);
+      this.answerAt = this.answerAt ? Math.min(this.answerAt, at) : at;
     } else if (op === "roster") {
       this.heardPage(from, data);
     } else if (op === "mark") {

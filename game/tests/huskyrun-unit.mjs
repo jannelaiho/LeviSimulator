@@ -306,9 +306,17 @@ ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).dat
   const nowCs = Math.round((liar.c.time - liar.c.h.start) * 2 * 100);
   liar.glue.heard(4, WORLD_DAY, nowCs);
   liar.glue.heard(4, WORLD_DAY, nowCs - 2000);
+  liar.glue.heard(4, WORLD_DAY, 100);
   ok(liar.glue.calmedAt < 0, "a catch by someone seen far from the dogs all along is not believed, also when it is backdated");
   liar.glue.heard(5, WORLD_DAY, nowCs);
   ok(liar.glue.calmedAt >= 0, "one by the player beside the dogs is");
+
+  const joined = mk();
+  joined.c.time += 10;
+  joined.c.others = [[4, () => [500, 400]]];
+  joined.run(10, () => 0);
+  joined.glue.heard(4, WORLD_DAY, 100);
+  ok(joined.glue.calmedAt >= 0, "who came in the middle believes a catch from before");
 
   const left = mk();
   let gone = false;

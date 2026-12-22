@@ -1335,7 +1335,7 @@ export class EventSystem {
     }
     this.chant(
       `${h.id}:q`,
-      ["Who's playing tonight?", "I heard they cover Lordi… no, not THAT Lordi.", "Is this the queue for the queue?", "My toes are a rumour"],
+      ["Who's playing tonight?", "I heard the singer is a monster… no, a real one.", "Is this the queue for the queue?", "My toes are a rumour"],
       x + tx * 6,
       this.y(x, z) + 2.3,
       z + tz * 6,

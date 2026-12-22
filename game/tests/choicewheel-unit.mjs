@@ -33,7 +33,7 @@ ok(shortLabel("Bye!") === "Bye!", "a short label stays as it is");
 ok(shortLabel("Salmari shot (salty liquorice vodka)") === "Salmari shot", "an aside in brackets goes");
 ok(shortLabel("Sautéed reindeer, mash & lingonberries") === "Sautéed reindeer", "a list after a comma goes");
 ok(shortLabel("Erä-Pöllö: day hunting permit (today)") === "Day hunting permit", "a seller before a colon goes");
-ok(shortLabel("📜 Black diamond, white knuckles") === "Black diamond", "emoji go");
+ok(shortLabel("📜 Black run, white knuckles") === "Black run", "emoji go");
 ok(refusal({ price: 35, sub: "€35" }, 34.6) === "You need €35", "a row that costs too much says its price");
 ok(refusal({ sub: "limit used up" }, 500) === "limit used up", "a row that is off for another reason says that reason");
 const long = shortLabel("Antidisestablishmentarianism of the reindeer herding cooperative board");

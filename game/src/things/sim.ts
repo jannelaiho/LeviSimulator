@@ -129,7 +129,7 @@ const boostNow = (h: HeatSource): number => (boostState ? boostOf(boostState, h)
 const SINGE = [
   "Your mitten starts smoking. You wave it about. It smokes more. Lesson learned. Probably.",
   "A smell of burnt wool. That's your mitten. Step back, firestarter.",
-  "Your eyebrows are now 20 % shorter and 100 % more interesting.",
+  "Your eyebrows are now 20% shorter and 100% more interesting.",
   "The bottom of your jacket is steaming like a reindeer stew. A little back, maybe.",
 ];
 const WARM = [

@@ -149,8 +149,12 @@ for (const mesh of [ground.mesh, ground.detail]) {
   mesh.material.onBeforeCompile(shader);
   const s = shader.fragmentShader;
   ok(
-    s.includes("vec3 fresh = ") && s.includes("* 0.42 * uSnowDay") && !s.includes("(1.0 - fr * 0.6) * 0.2;") && s.includes("float glintF = 0.0 * "),
+    s.includes("vec3 CREAM = ") && s.includes("* 0.42 * uSnowDay") && !s.includes("(1.0 - fr * 0.6) * 0.2;") && s.includes("float glintF = 0.0 * "),
     `${mesh.name || "ground"}: painted snow, no glow or glitter`,
+  );
+  ok(
+    shader.uniforms.uRunMap && shader.uniforms.uHillMap && s.includes("bool runAt(") && s.indexOf("const float KNEE") < s.indexOf("#include <opaque_fragment>"),
+    `${mesh.name || "ground"}: knows the runs and the fall of the fell, and holds the lamps back before the light is written`,
   );
 }
 

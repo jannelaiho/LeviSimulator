@@ -1,27 +1,108 @@
-/** Snow as somebody would mix it: two or three close whites, and drift edges cut with the side of the brush. */
+import type * as THREE from "three";
+import { fellY } from "../../world/fell";
+import { HILL_GLSL, RUN_GLSL, slopeUniforms } from "../slopeMap";
+import { repaint } from "./tag";
+
+/**
+ * Snow as a painter of the northern winter mixes it: hardly ever white, and every change of tone says something.
+ * Cooler and darker is steeper, or turned from the south. Creamy is loose snow, blue-grey is snow pressed hard.
+ * A groomed run is ruled in passes of the machine; where it is steep and busy it is scraped to the hard snow.
+ */
 export const PAINTED_SNOW_F = `
 {
   float hi = max(col.r, max(col.g, col.b)), lo = min(col.r, min(col.g, col.b));
   float white = smoothstep(0.26, 0.4, dot(col, vec3(0.3333))) * (1.0 - smoothstep(0.14, 0.3, hi - lo)) * (1.0 - lake * 0.5);
+  const vec3 CREAM = vec3(0.98, 0.935, 0.85), PLAIN = vec3(0.87, 0.88, 0.87), COOL = vec3(0.67, 0.745, 0.80), DEEP = vec3(0.47, 0.57, 0.67);
+  vec3 trod = vec3(0.79, 0.81, 0.79);
   vec2 wd = vec2(0.8, 0.6), wc = vec2(-0.6, 0.8);
   vec2 q = vec2(dot(wp, wd), dot(wp, wc));
-  float broad = nz(q / vec2(47.0, 19.0) + 0.2) * 0.65 + nz(q / vec2(17.0, 7.0)) * 0.35;
-  vec3 fresh = vec3(0.95, 0.94, 0.90), old = vec3(0.88, 0.90, 0.885), trod = vec3(0.79, 0.81, 0.79);
-  vec3 paint = mix(old, fresh, smoothstep(0.42, 0.56, broad));
+  vec3 hill = hillAt(wp);
+  float climb = length(hill.xy);
+  float ragged = nz(wp / 5.3) - 0.5;
+
+  // the big planes of the fell, each laid in as one mixed tone with a brushed edge
+  float plane = 0.74 + dot(-hill.xy, vec2(-0.33, 0.94)) * 0.75 - climb * 1.0 + hill.z * 0.7 + (nz(q / vec2(83.0, 37.0) + 0.2) - 0.5) * 0.75 + ragged * 0.16;
+  vec3 paint = mix(DEEP, COOL, smoothstep(0.10, 0.18, plane));
+  paint = mix(paint, mix(COOL, PLAIN, 0.5), smoothstep(0.30, 0.37, plane));
+  paint = mix(paint, PLAIN, smoothstep(0.47, 0.54, plane));
+  paint = mix(paint, CREAM, smoothstep(0.66, 0.74, plane));
+
   float walked = clamp(max(smoothstep(0.02, 0.3, fpath), yt * 0.8) + village * 0.35, 0.0, 1.0) * off;
   float patchy = nz(wp / 9.0) * 0.7 + nz(wp / 2.6) * 0.3;
   paint = mix(paint, trod, walked * smoothstep(0.44, 0.52, patchy));
   float steps = smoothstep(0.66, 0.70, nz(wp / 0.33) * 0.7 + nz(wp / 1.5) * 0.3) * walked * nearF;
   paint = mix(paint, trod * 0.86, steps * 0.55);
-  if (pcov > 0.0) paint = mix(paint, mix(vec3(0.91, 0.92, 0.90), vec3(0.96, 0.95, 0.91), smoothstep(0.45, 0.55, fract(dot(wp, vec2(-pdv.y, pdv.x)) / 4.6))), pcov);
-  col = mix(col, paint, white);
-  // a wind drift: long gentle back, short lee that falls into shade
-  float ph = q.x / 5.2 + nz(q / vec2(16.0, 9.0)) * 3.2;
+
+  // loose snow: a long gentle back, a creamy crest and a short lee that falls into shade
+  float wildF = (1.0 - pcov) * (1.0 - rmask) * (1.0 - walked) * (1.0 - smoothstep(90.0, 320.0, dist));
+  float windy = smoothstep(${fellY(440).toFixed(1)}, ${fellY(485).toFixed(1)}, vWPos.y);
+  float ph = q.x / mix(6.4, 3.4, step(0.5, windy)) + nz(q / vec2(16.0, 9.0)) * 3.2;
   float saw = fract(ph);
-  float edge = smoothstep(0.80, 0.86, saw) * (1.0 - smoothstep(0.95, 1.0, saw));
-  float where = smoothstep(0.5, 0.62, nz(q / vec2(29.0, 13.0) + 0.7)) * (1.0 - pcov) * (1.0 - rmask) * (1.0 - walked) * white * (1.0 - smoothstep(60.0, 200.0, dist));
-  vec2 tilt = (vec2(nz(wp / 23.0 + 0.13), nz(wp / 23.0 + 0.61)) - 0.5) * 0.42 + (vec2(nz(wp / 6.0 + 0.37), nz(wp / 6.0 + 0.81)) - 0.5) * 0.12;
-  surfN.xz = mix(surfN.xz, tilt * (1.0 - rmask) + wd * edge * where * 0.9, white);
+  float where = smoothstep(0.46, 0.56, nz(q / vec2(29.0, 13.0) + 0.7) + windy * 0.12) * wildF;
+  float lee = smoothstep(0.78, 0.84, saw) * (1.0 - smoothstep(0.95, 1.0, saw)) * where;
+  float crest = smoothstep(0.55, 0.74, saw) * (1.0 - smoothstep(0.78, 0.81, saw)) * where;
+  paint = mix(paint, mix(paint, CREAM, 0.75) * 1.02, crest);
+  paint = mix(paint, paint * vec3(0.76, 0.83, 0.90), lee);
+
+  vec2 down;
+  float across, which;
+  float edge = 0.0, seamN = 0.0;
+  vec2 over = vec2(0.0);
+  if (runAt(wp, down, across, which) && lake < 0.5) {
+    over = vec2(-down.y, down.x);
+    float along = dot(wp, down), firm = pcov * (1.0 - rmask);
+    float wob = (nz(vec2(along / 37.0, which * 0.13)) - 0.5) * 1.1;
+    // passes of the machine: up is brushed one way and down the other, with a low ridge of spilled snow between two
+    float t = (across + wob) / 5.0, lane = floor(t), f = fract(t);
+    float turnOf = mod(lane, 2.0), tone = hsh(vec2(lane, which));
+    float seen = 1.0 - smoothstep(260.0, 700.0, dist);
+    vec3 pressed = mix(paint, COOL, 0.5);
+    pressed *= 1.0 + ((turnOf - 0.5) * 0.21 + (tone - 0.5) * 0.06) * seen * (1.0 - uPowder);
+    // comb marks of the tiller, as dry bristles
+    float comb = nz(vec2(along / 13.0, across / 0.42)) - 0.5;
+    pressed *= 1.0 + comb * 0.34 * (1.0 - smoothstep(18.0, 60.0, dist)) * (1.0 - uPowder);
+    // skied out: hard snow shows through in long lanes, and what was scraped off lies in soft heaps beside them
+    float busy = smoothstep(0.13, 0.30, climb) * 0.30 + hsh(vec2(which, 3.0)) * 0.12 - 0.07;
+    float worn = nz(vec2(along / 58.0, across / 17.0) + which * 0.37) * 0.62 + nz(vec2(along / 36.0, across / 4.6)) * 0.38 + busy;
+    float scraped = smoothstep(0.60, 0.65, worn), heap = smoothstep(0.53, 0.57, worn) * (1.0 - scraped);
+    pressed = mix(pressed, mix(COOL, DEEP, 0.45 + (nz(vec2(along / 9.0, across / 0.9)) - 0.5) * 0.7), scraped * 0.75 * (1.0 - uPowder));
+    pressed = mix(pressed, mix(PLAIN, CREAM, 0.6), heap * 0.65);
+    // a few long turns, each one stroke with its thrown snow beside it
+    float cut = 0.0, thrown = 0.0;
+    float cuts = (1.0 - smoothstep(50.0, 150.0, dist)) * (1.0 - uPowder * 0.8);
+    float wide = max(0.11, 0.8 * fwidth(across));
+    if (cuts > 0.0) for (int k = 0; k < 2; k++) {
+      float fk = float(k), bend = 9.0 + fk * 6.0;
+      float s = across + (2.2 + fk * 1.4) * sin(along / bend + fk * 2.3 + which);
+      float u = s / 7.5 + fk * 0.37, d = (fract(u) - 0.5) * 7.5;
+      float on = step(0.45, hsh(vec2(floor(u), fk + which + floor(along / 70.0))));
+      cut = max(cut, on * (1.0 - smoothstep(wide * 0.6, wide, abs(d))) * min(1.0, 0.16 / wide));
+      thrown = max(thrown, on * (1.0 - smoothstep(0.12, 0.3, abs(d - 0.32))) * min(1.0, 0.16 / wide));
+    }
+    pressed = mix(pressed, pressed * vec3(0.74, 0.80, 0.86), cut * cuts);
+    pressed = mix(pressed, CREAM, thrown * cuts * 0.5);
+    float ridge = (1.0 - smoothstep(0.03, 0.06, f)) * smoothstep(0.35, 0.5, nz(vec2(along / 7.0, lane * 0.31)));
+    float ridgeShade = smoothstep(0.03, 0.05, f) * (1.0 - smoothstep(0.08, 0.13, f));
+    float fine = (1.0 - smoothstep(70.0, 200.0, dist)) * (1.0 - uPowder) * (1.0 - scraped);
+    pressed = mix(pressed, CREAM, ridge * fine * 0.7);
+    pressed *= 1.0 - ridgeShade * fine * 0.10;
+    paint = mix(paint, pressed, firm);
+    // the bank the machine leaves along the edge: a creamy lip, and its shade on the untouched side
+    float rim = abs(across) + (nz(wp / 3.1) - 0.5) * 1.6;
+    // where two runs flow into one there is no untouched side, only a low ridge
+    float outer = 1.0 - smoothstep(0.3, 0.5, length(texture2D(uSurf, suv + over * sign(across) * 5.0 / (2.0 * uHalf)).rg * 2.0 - 1.0));
+    float away = (1.0 - smoothstep(180.0, 420.0, dist)) * mix(0.22, 1.0, outer);
+    float lip = smoothstep(14.6, 15.4, rim) * (1.0 - smoothstep(16.6, 17.3, rim));
+    float foot = smoothstep(16.9, 17.5, rim) * (1.0 - smoothstep(18.4, 20.2, rim));
+    paint = mix(paint, CREAM * 1.02, lip * away * (1.0 - rmask) * 0.85);
+    paint = mix(paint, mix(COOL, DEEP, 0.6), foot * away * (1.0 - pcov) * off * 0.75);
+    edge = (lip - foot) * away;
+    seamN = ridge * fine;
+  }
+
+  col = mix(col, paint, white);
+  vec2 tilt = (vec2(nz(wp / 23.0 + 0.13), nz(wp / 23.0 + 0.61)) - 0.5) * 0.3 + (vec2(nz(wp / 6.0 + 0.37), nz(wp / 6.0 + 0.81)) - 0.5) * 0.12;
+  surfN.xz = mix(surfN.xz, tilt * (1.0 - rmask) * (1.0 - pcov * 0.6) + wd * lee * 0.7 + over * (seamN * 0.2), white);
 }
 `;
 
@@ -30,3 +111,29 @@ export const PAINTED_SNOW_NORMAL_F = `#if NUM_DIR_LIGHTS > 0
 normal = normalize(normal + directionalLights[0].direction * 0.42 * uSnowDay);
 #endif
 `;
+
+/** Under a floodlight the paint still shows: only the light is held back, never the difference between two tones. */
+const LAMP_SHOULDER_F = `{
+  vec3 paintC = max(diffuseColor.rgb, vec3(0.02)), lightC = outgoingLight / paintC;
+  float most = max(lightC.r, max(lightC.g, lightC.b));
+  const float KNEE = 0.45, TOP = 0.86;
+  if (most > KNEE) outgoingLight = paintC * lightC * ((KNEE + (TOP - KNEE) * (1.0 - exp(-(most - KNEE) / (TOP - KNEE)))) / most);
+}
+#include <opaque_fragment>`;
+
+export function paintedGround(m: THREE.Material): void {
+  repaint(
+    m,
+    (sh) => {
+      Object.assign(sh.uniforms, slopeUniforms);
+      for (const [at, by] of [
+        ["void main() {", `${HILL_GLSL}${RUN_GLSL}void main() {`],
+        ["#include <opaque_fragment>", LAMP_SHOULDER_F],
+      ]) {
+        if (!sh.fragmentShader.includes(at)) throw new Error(`painted: the ground has no ${at}`);
+        sh.fragmentShader = sh.fragmentShader.replace(at, by);
+      }
+    },
+    "slopes",
+  );
+}

@@ -12,6 +12,8 @@ const BOARD_X = 0.34;
 const BOARD_Y = 0.395;
 const ANKLE_UP = 0.085;
 
+const TOW_HOLD = { sh: 0.3, elbow: 2.1, out: 0.12 };
+
 export const SLED_ANCHOR: readonly (readonly [number, number])[] = [
   [0.35, 0.3],
   [0.35, 0.82],
@@ -168,3 +170,19 @@ export function kickSledPose(t: Pose, speed: number, time: number): Pose {
   return t;
 }
 export { legIK as rideLegIK, armIK as rideArmIK };
+
+/** Pulled uphill by a stick that `heldTow` puts beside the right hand; `left` mirrors the hold. */
+export function towPose(t: Pose, left = false): void {
+  t.rootPitch = 0.12;
+  if (left) {
+    t.shL = TOW_HOLD.sh;
+    t.elbowL = TOW_HOLD.elbow;
+    t.armOutL = TOW_HOLD.out;
+    t.poleL = 0;
+  } else {
+    t.shR = TOW_HOLD.sh;
+    t.elbowR = TOW_HOLD.elbow;
+    t.armOutR = TOW_HOLD.out;
+    t.poleR = 0;
+  }
+}

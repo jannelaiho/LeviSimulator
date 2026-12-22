@@ -4,7 +4,6 @@ import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
-import { RAISE_OUT } from "../npc/skeleton";
 import {
   buttPose,
   crashPose,
@@ -39,8 +38,9 @@ import { jumpLevel } from "../sim/jumpCharge";
 import { buskPose, peePose } from "./emotes";
 import { benchPose } from "./sit";
 import { NUM_KEYS, ROOT_KEYS } from "./poseKeys";
-import { kickSledPose, sledRidePose } from "./ridePose";
+import { kickSledPose, sledRidePose, towPose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
+import { heldTow, seatedChair, towKind } from "../world/liftShapes";
 import { isHotTubSeat } from "../world/seats";
 import type { GrabKind } from "../sim/tricks";
 
@@ -49,21 +49,6 @@ const _fq = new THREE.Quaternion();
 const _fq2 = new THREE.Quaternion();
 const _UP = new THREE.Vector3(0, 1, 0);
 
-function chairProp(): THREE.Group {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: "#c0392b" });
-  const metal = new THREE.MeshLambertMaterial({ color: "#3a3d42" });
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.55), mat);
-  seat.position.set(0, -0.02, 0.0);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.65, 0.08), mat);
-  back.position.set(0, 0.33, 0.3);
-  const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.5, 0.07), metal);
-  hanger.position.set(0, 1.3, 0.3);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.05), metal);
-  bar.position.set(0, 0.45, -0.5);
-  g.add(seat, back, hanger, bar);
-  return g;
-}
 function gondolaProp(): THREE.Group {
   const g = new THREE.Group();
   const frame = new THREE.MeshLambertMaterial({ color: "#d0302a" });
@@ -125,7 +110,8 @@ export class Avatar {
   board = false;
   private skid = 0;
   rollFor = 0.45;
-  private chair = chairProp();
+  private chair = seatedChair();
+  private tows = { tbar: heldTow("tbar"), platter: heldTow("platter") };
   private gondola = gondolaProp();
   private liftTypes = new Map<string, string>();
   fight: BrawlState | null = null;
@@ -150,8 +136,8 @@ export class Avatar {
   constructor(features?: WorldFeatures) {
     this.root.name = "player";
     this.batch.glow.value = 0.12;
-    this.root.add(this.batch.group, this.chair, this.gondola);
-    this.chair.visible = this.gondola.visible = false;
+    this.root.add(this.batch.group, this.chair, this.gondola, this.tows.tbar, this.tows.platter);
+    this.chair.visible = this.gondola.visible = this.tows.tbar.visible = this.tows.platter.visible = false;
     if (features) for (const l of features.lifts) this.liftTypes.set(l.id, l.type);
   }
 
@@ -213,6 +199,9 @@ export class Avatar {
     const t = this.target;
     this.chair.visible = liftType === "chair_lift";
     this.gondola.visible = liftType === "gondola";
+    const tow = towKind(liftType);
+    this.tows.tbar.visible = tow === "tbar";
+    this.tows.platter.visible = tow === "platter";
     if (mode !== "walk") gaitReset(this.gt);
     let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, slopePitch, dt, time);
     const h = this.hold;
@@ -276,6 +265,7 @@ export class Avatar {
     }
     this.drawYaw = yaw;
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
+    this.tows.tbar.rotation.y = this.tows.platter.rotation.y = p.yaw;
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);
     this.batch.begin();
@@ -441,11 +431,8 @@ export class Avatar {
         t.poles = false;
         t.board = false;
       }
-      t.rootPitch = 0.12;
-      t.shR = 2.6;
-      t.elbowR = 0.5;
-      t.armOutR += RAISE_OUT;
       t.torsoPitch = 0.1;
+      if (towKind(liftType)) towPose(t);
     }
   }
 

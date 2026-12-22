@@ -6,7 +6,7 @@ const out = await build({
       `export * from "./src/ui/choiceLayout.ts";`,
       `export { FLAT_MAX, RING_MAX, slotKey } from "./src/ui/wheelKeys.ts";`,
       `export * from "./src/ui/counterChoices.ts";`,
-      `export { joinAt, backAt, nextAt } from "./src/ui/toastQueue.ts";`,
+      `export { joinAt, backAt, nextAt, takeTurn } from "./src/ui/toastQueue.ts";`,
       `export { ITEMS, venueMenu, styleMenu } from "./src/sim/items.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -20,7 +20,7 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { shortLabel, layoutChoices, choiceKey, stepSlot, LABEL_MAX, FLAT_MAX, RING_MAX, slotKey } = M;
-const { joinAt, backAt, nextAt } = M;
+const { joinAt, backAt, nextAt, takeTurn } = M;
 const { counterChoices, leavesCounter, COUNTER_GROUPS, COUNTER_REST, ITEMS, venueMenu, styleMenu } = M;
 
 let bad = 0;
@@ -212,6 +212,14 @@ ok(stepSlot([true, true], -1, 1) === -1, "nothing enabled: nothing");
   ok(nextAt(q, true) === 0 && q[0].id === "next order", "a later ordinary line still passes the held tips");
   q.splice(0, 1);
   ok(nextAt(q, false) === 0 && q.map((t) => t.id).join() === "tip1,tip2,tip3", "once it closes the tips show in their order");
+}
+
+{
+  const q = [{ id: "2" }];
+  ok(takeTurn(q, { id: "1" }, false).id === "2" && q[0].id === "1", "a line that arrives between two others waits for the one before it");
+  ok(takeTurn([], { id: "served" }, false).id === "served", "with nothing waiting it shows at once");
+  const held = [{ id: "tip", after: true }];
+  ok(takeTurn(held, { id: "served" }, true).id === "served" && held.length === 1, "it does not wait behind a tip that the wheel holds back");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

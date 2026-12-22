@@ -3,6 +3,7 @@ import { phoneRoute } from "../ui/hints";
 import type { Command, SimState, Toast } from "../sim/types";
 import type { World } from "../types";
 import type { Net } from "../net";
+import { firstTime } from "../net/heard";
 import type { PhoneScoresApp } from "../scores/app";
 import { onScore, reportScore } from "../scores/report";
 import { QUESTS } from "../quests/defs";
@@ -132,9 +133,8 @@ export class Daily {
     o.net.listenQuest(QID, (id, nick, op, data) => {
       if (op !== "mark" || id === o.net.selfId) return;
       const streak = Math.max(1, Math.min(9999, Math.floor(Number(data[0]) || 1)));
-      const k = `${nick}:${Number(data[1]) || 0}`;
-      if (this.roomSeen.has(k)) return;
-      this.roomSeen.add(k);
+      const day = Number(data[1]);
+      if (!(Math.abs(day - dayOf(this.now())) <= 1) || !firstTime(this.roomSeen, `${nick}:${day}`, `#${id}:${day}`)) return;
       o.net.chat.line("sys", `${nick.slice(0, 16)} cleared today's three challenges${streak > 1 ? ` (streak: ${streak} days)` : ""}.`);
     });
     this.ui = new DailyUi({

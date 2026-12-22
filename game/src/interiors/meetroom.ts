@@ -8,6 +8,7 @@ import type { World } from "../types";
 import type { SimState, ToastKind } from "../sim/types";
 import type { RemoteLike } from "./indexTypes";
 import type { ListenQuest } from "../net/questListeners";
+import { HeardLimit } from "../net/heard";
 import { voiceApi } from "../voice/flag";
 import type { ChoiceWheel } from "../ui/choiceWheel";
 import { onTouch } from "../ui/touchTexts";
@@ -588,6 +589,8 @@ export class Standup {
   private self(): number {
     return this.o.net.client.isOnline ? this.o.net.selfId : 0;
   }
+  private readonly starts = new HeardLimit(2, 30);
+
   private inRoom(): boolean {
     return !!meetSite(this.o.getState().interior?.id);
   }
@@ -610,7 +613,7 @@ export class Standup {
     if (!this.inRoom()) return;
     if (from !== this.self() && op !== "join") {
       const r = this.o.net.remotes.map.get(from);
-      if (r && r.cur?.interior !== this.o.getState().interior?.id) return;
+      if (r?.cur?.interior !== this.o.getState().interior?.id) return;
     }
     const now = performance.now();
     const c = this.cur;
@@ -634,6 +637,7 @@ export class Standup {
       if (this.replyT && this.replyT.run === run) this.replyT = null;
       if (c && !c.done) return;
     } else if (op !== "open") return;
+    else if ((c && !c.done) || (from !== this.self() && (host !== from || !this.starts.ok(from)))) return;
     this.cur = { run, host: Number.isFinite(host) ? host : from, t0: now - ms, done: 0, seen: new Map() };
     if (op === "open") this.o.toast(`Meeting started by ${this.name(this.cur.host)}. Speak whenever you like; the clock is watching.`, "good");
     this.draw();

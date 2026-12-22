@@ -2,6 +2,7 @@ import { phoneRoute } from "../ui/hints";
 import type { Command, SimState } from "../sim/types";
 import type { World } from "../types";
 import type { Net } from "../net";
+import { firstTime, HeardLimit } from "../net/heard";
 import type { Toast } from "../sim/types";
 import type { PhoneScoresApp } from "../scores/app";
 import { onScore, reportScore } from "../scores/report";
@@ -55,6 +56,8 @@ export class Achievements {
   private app: AchApp;
   private playingId = "";
   readonly log: string[] = [];
+  private readonly roomSeen = new Set<string>();
+  private readonly roomLines = new HeardLimit(5, 60);
 
   constructor(private o: AchOptions) {
     const ids = o.charIds?.();
@@ -80,6 +83,8 @@ export class Achievements {
       const d = ACH_BY_ID.get(String(data[0]));
       const tier = Number(data[1]);
       if (!d || !Number.isInteger(tier) || tier < 0 || tier >= d.n.length || !(d.hidden || tier === 2)) return;
+      const what = `${d.id}:${tier}`;
+      if (!firstTime(this.roomSeen, `${nick}:${what}`, `#${id}:${what}`) || !this.roomLines.ok(id)) return;
       o.net.chat.line("sys", `${nick.slice(0, 16)} earned ★ ${d.name}${d.n.length > 1 ? ` (${TIER_NAMES[tier]})` : ""}.`);
     });
     this.app = new AchApp({

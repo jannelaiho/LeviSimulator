@@ -37,8 +37,8 @@ const open = (cardDue, onSave = () => {}, kept = () => true) => {
     net: {
       client: { isOnline: false },
       remotes: { map: new Map(), clockKnown: () => false, serverDate: () => NOW },
-      listenQuest: () => {},
-      chat: { line: () => {} },
+      listenQuest: (_qid, f) => (hear = f),
+      chat: { line: (_k, t) => lines.push(t) },
     },
     getState: () => state,
     char: () => ({ id: "a" }),
@@ -53,6 +53,8 @@ const open = (cardDue, onSave = () => {}, kept = () => true) => {
   });
   return { daily, state, toasts, step: (dt) => daily.update(dt, state, true) };
 };
+let hear;
+const lines = [];
 const told = (toasts) => toasts.filter((t) => t.includes("three challenges are up")).length;
 
 const carded = open(true);
@@ -62,6 +64,10 @@ carded.daily.flush(true);
 const again = open(false);
 again.step(0.3);
 check(told(again.toasts) === 0, "nor after a reload the same day");
+
+const today = Math.floor(NOW / 86_400_000);
+for (let i = 0; i < 50; i++) hear(9, i % 2 ? "Mallory" : `Mallory${i}`, "mark", [3, today + i * 7]);
+check(lines.length === 1, "one player's cleared challenges are told once, whatever day or name they give");
 
 storage.removeItem(KEY);
 const plain = open(false);

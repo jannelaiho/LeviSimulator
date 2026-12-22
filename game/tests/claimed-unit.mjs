@@ -22,6 +22,11 @@ eq("empty", m.loadClaimed("k"), "");
 m.saveClaimed("k", "day7");
 eq("saved", m.loadClaimed("k"), "day7");
 eq("other key", m.loadClaimed("j"), "");
+eq("not dealt with yet", m.doneEncounters.has("day7"), false);
+eq("recalled", m.recallClaimed("k"), "day7");
+eq("dealt with after a reload", m.doneEncounters.has("day7"), true);
+eq("nothing to recall", m.recallClaimed("j"), "");
+eq("nothing is not a surprise", m.doneEncounters.size, 1);
 globalThis.localStorage = {
   getItem: () => {
     throw new Error("blocked");

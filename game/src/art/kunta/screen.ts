@@ -116,6 +116,9 @@ void main() {
   }
   if ( dp < 0.999999 ) c = mix( c, uSky, sheets( dist * uReach ) );
   float r = max( 0.75, uS * mix( 0.85, 1.35, 1.0 - smoothstep( 4.0, 40.0, dist ) ) );
+  // the ground draws its own lines; seen flat, its facets would leave rows of specks
+  bool ground = abs( g.a - 0.96 ) < 0.012 || abs( g.a - 0.34 ) < 0.02;
+  float lo = ground ? 0.06 : 0.03, hi = ground ? 0.2 : 0.14;
   float edge = 0.0, seam = 0.0, darkest = 1.0, nearest = w0;
   for ( int i = 0; i < 4; i++ ) {
     float an = float( i ) * 0.7854;
@@ -125,7 +128,7 @@ void main() {
       vec2 p = dir * max( 0.5, r + ( float( k ) - 1.0 ) * 0.9 );
       float a = invZ( uv + p ), b = invZ( uv - p );
       nearest = max( nearest, max( a, b ) );
-      hit += 0.3334 * smoothstep( 0.03, 0.14, abs( w0 * 2.0 - a - b ) / max( w0, max( a, b ) ) );
+      hit += 0.3334 * smoothstep( lo, hi, abs( w0 * 2.0 - a - b ) / max( w0, max( a, b ) ) );
     }
     edge = max( edge, hit );
     vec3 ca = texture2D( tColor, uv + o * 0.8 ).rgb, cb = texture2D( tColor, uv - o * 0.8 ).rgb;
@@ -136,6 +139,7 @@ void main() {
   }
   // beside drawn ink, such as lettering, a second line would only thicken it
   seam *= smoothstep( 0.6, 0.9, darkest ) * step( 0.02, abs( g.a - 0.9 ) ) * ( 1.0 - smoothstep( 18.0, 60.0, dist ) );
+  if ( ground ) seam = 0.0;
   edge *= 1.0 - 0.82 * smoothstep( 30.0, 160.0, dist );
   c = mix( c, LINE, max( edge, seam ) * ( 1.0 - smoothstep( 0.25, 0.85, uReach / nearest ) ) );
   if ( uAir > 0.5 ) {

@@ -200,6 +200,8 @@ export interface ArtModels {
 export interface ArtSkyFrame {
   hours: number;
   twilight: number;
+  /** Height of the real sun in degrees, below zero under the horizon, whatever the weather or the season. */
+  sunDeg: number;
   sun: number;
   cloud: number;
   snow: number;

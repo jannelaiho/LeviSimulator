@@ -1,0 +1,293 @@
+import * as THREE from "three";
+import type { ArtStyle } from "../hooks";
+import { airLight } from "./sky";
+import { repaint } from "./tag";
+
+/**
+ * Scene alpha of paint that hangs in the air: the brush leaves it alone. The blend writes it, not the shader, so a
+ * canvas, which cannot hold more than 1, ends up opaque. Paint thinner than 0.22 is left out: over a tree it would
+ * come out with the mark of the living and get a drawn line.
+ */
+const TAG_AIR = 2;
+
+function swap(text: string, from: string, to: string): string {
+  if (!text.includes(from)) throw new Error(`painted: a particle shader changed near "${from}"`);
+  return text.replace(from, () => to);
+}
+
+function hangs(m: THREE.Material): void {
+  m.blending = THREE.CustomBlending;
+  m.blendSrc = THREE.SrcAlphaFactor;
+  m.blendDst = THREE.OneMinusSrcAlphaFactor;
+  m.blendSrcAlpha = THREE.ConstantAlphaFactor;
+  m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  m.blendAlpha = TAG_AIR;
+}
+
+/** Thin veils and added light: what stands behind them keeps its own mark. */
+function keepsTag(m: THREE.Material): void {
+  m.blendDst = m.blending === THREE.AdditiveBlending ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor;
+  m.blending = THREE.CustomBlending;
+  m.blendSrc = THREE.SrcAlphaFactor;
+  m.blendSrcAlpha = THREE.ZeroFactor;
+  m.blendDstAlpha = THREE.OneFactor;
+}
+
+const DAB_V = `
+varying float vPx, vId;
+float idOf(float n) { return fract(n * 0.61803 + 0.13); }
+`;
+
+/** One touch of a round brush: blunt where it lands, frayed where it lifts off. \`c\` runs from -1 to 1. */
+const DAB_F = `
+uniform vec3 uAirLit, uAirShade, uFlake, uFlakeHigh;
+varying float vPx, vId;
+float h1(float n) { return fract(sin(n * 91.73) * 4375.85); }
+float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 4375.85); }
+float n2(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+vec2 turned(vec2 c, float a) { return mat2(cos(a), -sin(a), sin(a), cos(a)) * c; }
+float dab(vec2 c, float wide) {
+  float v = c.y / wide + (vId - 0.5) * 0.7 * c.x * c.x;
+  float fray = 0.62 + 0.36 * h1(floor(v * 4.0) + vId * 57.0);
+  float r = max(abs(v), max(-c.x * 1.08, c.x / fray));
+  r = max(r, sqrt(c.x * c.x * 0.9 + v * v * 0.75));
+  return clamp((1.0 - r) * vPx * wide * 0.5 + 0.45, 0.0, 1.0);
+}
+`;
+
+const FINISH = `
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`;
+
+const vertexDab = (vertex: string): string => {
+  const at = vertex.lastIndexOf("}");
+  return `${DAB_V}${vertex.slice(0, at)}  vPx = gl_PointSize;\n  vId = idOf(float(gl_VertexID));\n}`;
+};
+
+function paint(m: THREE.ShaderMaterial, main: string, pars = ""): void {
+  Object.assign(m.uniforms, airLight);
+  m.vertexShader = vertexDab(m.vertexShader);
+  m.fragmentShader = `${DAB_F}${pars}\nvoid main() {${main}${FINISH}`;
+  hangs(m);
+}
+
+/** Fewer and bigger flakes than today: white against the ground, grey against the sky. */
+function paintFlakes(m: THREE.ShaderMaterial): void {
+  let v = m.vertexShader;
+  v = swap(v, "varying float vA;", "varying float vA, vHigh;");
+  v = swap(
+    v,
+    "gl_PointSize = clamp(flakeSize * vStretch, 1.0, 14.0);",
+    `float rare = fract(seed * 91.7), few = mix(1.0, mix(0.9, 0.4, uSnowStyle.x), smoothstep(4.0, 26.0, d));
+          vStretch *= 1.0 + 1.1 * uSnowStyle.y;
+          vHigh = smoothstep(-0.04, 0.1, (p.y - uCam.y) / max(length(p - uCam), 0.1));
+          vA = smoothstep(0.0, 0.2, vA) * step(rare, few);
+          gl_PointSize = vA > 0.0 ? clamp(flakeSize * vStretch * mix(3.0, 2.3, uSnowStyle.x) * (1.0 - smoothstep(few * 0.8, few, rare)), uScale * 0.011, uScale * mix(0.035, 0.075, uSnowStyle.y)) : 0.0;`,
+  );
+  m.vertexShader = v;
+  paint(
+    m,
+    `
+  vec2 o = (gl_PointCoord - 0.5) * 2.0;
+  vec2 c = turned(vec2(dot(o, vFlakeAxis), dot(o, vec2(-vFlakeAxis.y, vFlakeAxis.x))), (vId - 0.5) * 1.3 / vStretch);
+  float a = dab(c, min(0.62, 1.15 / vStretch)) * vA;
+  if (a < 0.22) discard;
+  vec3 col = mix(uFlake * 1.04, uFlakeHigh * mix(vec3(0.44, 0.49, 0.52), vec3(0.76, 0.81, 0.83), vId), vHigh);
+  gl_FragColor = vec4(col, a);`,
+    "varying float vA, vStretch, vHigh;\nvarying vec2 vFlakeAxis;",
+  );
+}
+
+function paintNearFlakes(m: THREE.ShaderMaterial): void {
+  m.vertexShader = swap(
+    m.vertexShader,
+    "gl_PointSize = clamp(uScale * (0.05 + seed * 0.05) / max(d, 0.3), 1.0, 64.0);",
+    "gl_PointSize = clamp(uScale * (0.024 + seed * 0.014) / max(d, 0.3), 1.0, uScale * 0.034);",
+  );
+  paint(
+    m,
+    `
+  float a = dab(turned((gl_PointCoord - 0.5) * 2.0, vId * 6.2832), 0.6) * smoothstep(0.1, 0.5, vA);
+  if (a < 0.22) discard;
+  gl_FragColor = vec4(mix(uFlake, uFlakeHigh * 0.9, step(0.55, vId) * 0.6), a);`,
+    "varying float vA;",
+  );
+}
+
+const PUFF_F = `
+float puff(vec2 c, float seed, float worn) {
+  float r = length(c);
+  float n = n2(c * 2.1 + seed) * 0.6 + n2(c * vec2(5.5, 3.5) + seed * 1.7) * 0.4;
+  float body = 1.0 - r + (n - 0.5) * 0.75;
+  float cut = mix(0.24, 0.86, worn);
+  return smoothstep(cut, cut + 0.05, body) * (1.0 - smoothstep(0.93, 1.0, r));
+}
+`;
+
+/** Chimney smoke in two tones. It thins by losing pieces, not by fading. */
+function paintSmoke(m: THREE.ShaderMaterial): void {
+  paint(
+    m,
+    `
+  vec2 c = (gl_PointCoord - 0.5) * 2.0;
+  float a = puff(c, vSeed, clamp(1.0 - vA * 1.05, 0.0, 1.0)) * 0.88;
+  if (a < 0.22) discard;
+  vec3 bulge = normalize(vec3(c.x, -c.y, sqrt(max(0.05, 1.0 - dot(c, c)))));
+  float lit = smoothstep(0.02, 0.12, dot(bulge, vSun) + (n2(c * 3.0 + vSeed) - 0.5) * 0.7);
+  float lamp = (1.0 - vLife) * (1.0 - vLife) * (0.35 + 0.65 * smoothstep(-0.1, 0.1, c.y));
+  gl_FragColor = vec4(mix(uAirShade * vec3(0.66, 0.72, 0.75), uAirLit * 0.86, lit) + uLamp * vec3(0.3, 0.7, 1.0) * lamp, a);
+  #include <fog_linear_fragment>`,
+    `${PUFF_F}
+uniform vec3 uLamp;
+varying float vA, vLife, vSeed;
+varying vec3 vSun;
+#include <fog_pars_fragment>`,
+  );
+}
+
+const SCRAP_PARS = "varying float vA;\n#include <fog_pars_fragment>";
+
+function paintSnowCannon(m: THREE.ShaderMaterial): void {
+  paint(
+    m,
+    `
+  float a = puff((gl_PointCoord - 0.5) * 2.0, vId * 40.0, clamp(1.0 - vA * 1.5, 0.0, 1.0)) * 0.85;
+  if (a < 0.22) discard;
+  gl_FragColor = vec4(mix(uAirShade * 1.25, uAirLit, step(0.35, vId)), a);
+  #include <fog_linear_fragment>`,
+    `${PUFF_F}${SCRAP_PARS}`,
+  );
+}
+
+function paintBreath(m: THREE.ShaderMaterial): void {
+  paint(
+    m,
+    `
+  float a = puff((gl_PointCoord - 0.5) * vec2(2.0, 2.4), vId * 40.0, clamp(1.0 - vA * 2.6, 0.0, 1.0)) * 0.84;
+  if (a < 0.22) discard;
+  gl_FragColor = vec4(mix(uAirShade, uAirLit, 0.7), a);
+  #include <fog_linear_fragment>`,
+    `${PUFF_F}${SCRAP_PARS}`,
+  );
+}
+
+/** Half as many scraps of snow, shrinking as they fall apart. */
+function paintSkiSpray(m: THREE.ShaderMaterial): void {
+  m.vertexShader = swap(
+    m.vertexShader,
+    "gl_PointSize = clamp(uScale * aSize / d, 0.0, 32.0);",
+    "gl_PointSize = clamp(uScale * aSize * mix(0.5, 1.1, smoothstep(0.0, 0.3, aAlpha)) / d, 0.0, uScale * 0.045) * step(0.5, fract(float(gl_VertexID) * 0.5 + 0.25));",
+  );
+  paint(
+    m,
+    `
+  float a = dab(turned((gl_PointCoord - 0.5) * 2.0, (vId - 0.5) * 2.4), 0.46) * smoothstep(0.0, 0.05, vA);
+  if (a < 0.22) discard;
+  gl_FragColor = vec4(mix(uAirShade * 1.3, uAirLit, step(0.35, vId)), a);
+  #include <fog_linear_fragment>`,
+    SCRAP_PARS,
+  );
+}
+
+function paintPuffs(m: THREE.ShaderMaterial): void {
+  paint(
+    m,
+    `
+  float a = dab(turned((gl_PointCoord - 0.5) * 2.0, vId * 6.2832), 0.68) * smoothstep(0.05, 0.4, vC.a);
+  if (a < 0.22) discard;
+  gl_FragColor = vec4(vC.rgb * mix(uAirShade, uAirLit, step(0.4, vId)), a);`,
+    "varying vec4 vC;",
+  );
+}
+
+function paintLight(m: THREE.ShaderMaterial, pars: string, light: string): void {
+  Object.assign(m.uniforms, airLight);
+  m.vertexShader = vertexDab(m.vertexShader);
+  m.fragmentShader = `${DAB_F}
+${pars}
+void main() {
+  float a = dab(turned((gl_PointCoord - 0.5) * 2.0, 1.57 + (vId - 0.5) * 0.9), 0.5);
+  if (a < 0.02) discard;
+  gl_FragColor = vec4(${light}, a);
+}`;
+  keepsTag(m);
+}
+
+/** One program serves every puff, so all of them share these functions. */
+const puffShader: THREE.Material["onBeforeCompile"] = (shader) => {
+  Object.assign(shader.uniforms, airLight);
+  shader.fragmentShader = swap(
+    swap(shader.fragmentShader, "void main() {", `#define vPx 1.0\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}${PUFF_F}\nvoid main() {`),
+    "#include <map_fragment>",
+    `
+  vec2 c = (vMapUv - 0.5) * 2.0;
+  float a = puff(c, 11.0, clamp(1.0 - opacity * 1.9, 0.0, 1.0)) * 0.88;
+  if (a < 0.22) discard;
+  diffuseColor = vec4(mix(uAirShade * 1.2, uAirLit, smoothstep(-0.25, -0.1, c.y + (n2(c * 3.0) - 0.5) * 0.7)), a);`,
+  );
+};
+
+const looseShader: THREE.Material["onBeforeCompile"] = (shader) => {
+  Object.assign(shader.uniforms, airLight);
+  shader.vertexShader = vertexDab(shader.vertexShader);
+  shader.fragmentShader = swap(
+    swap(shader.fragmentShader, "void main() {", `${DAB_F}\nvoid main() {`),
+    "#include <map_particle_fragment>",
+    `
+  float a = dab(turned((gl_PointCoord - 0.5) * 2.0, (vId - 0.5) * 2.4), 0.5);
+  if (a < 0.22) discard;
+  diffuseColor = vec4(mix(uAirShade * 1.3, uFlake, step(0.35, vId)), a);`,
+  );
+};
+
+export const weather = {
+  snowfall: paintFlakes,
+  snowfallNear: paintNearFlakes,
+  smoke: paintSmoke,
+  cannonSpray: paintSnowCannon,
+  breath: paintBreath,
+  coldBreath(m) {
+    m.visible = false;
+  },
+  skiSpray: paintSkiSpray,
+  snowPuffs(m) {
+    m.onBeforeCompile = puffShader;
+    hangs(m);
+  },
+  looseSnow(m) {
+    m.onBeforeCompile = looseShader;
+    hangs(m);
+  },
+  spindrift(m) {
+    m.fragmentShader = swap(
+      m.fragmentShader,
+      "gl_FragColor = vec4(uAmbient + uSun * (0.55 + 0.9 * glow), min(alpha, 0.85));",
+      "gl_FragColor = vec4(uAmbient + uSun * 0.7, 0.75 * smoothstep(0.12, 0.2, alpha));",
+    );
+    keepsTag(m);
+  },
+  eventPuffs: paintPuffs,
+  eventFlames(m) {
+    paintLight(m, "varying vec4 vC;", "vC.rgb * vC.a");
+  },
+  fireworks(m) {
+    paintLight(m, "varying vec3 vC; varying float vA;", "vC * vA * 1.2");
+  },
+  eventVeil(m) {
+    repaint(m, (sh) => {
+      sh.uniforms.uVeil = airLight.uVeil;
+      sh.fragmentShader = swap(
+        swap(sh.fragmentShader, "vec4 diffuseColor = vec4( diffuse, opacity );", "vec4 diffuseColor = vec4( uVeil, opacity );"),
+        "void main() {",
+        "uniform vec3 uVeil;\nvoid main() {",
+      );
+    });
+    keepsTag(m);
+  },
+  lampHalos: keepsTag,
+} satisfies ArtStyle["materials"];

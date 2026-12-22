@@ -1,6 +1,6 @@
 import { deed } from "../sim/deeds";
 import * as THREE from "three";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
 import { Actors, type Actor } from "../events/actors";
 import { makeVehicleModel, disposeModel, type VehicleModel } from "../drive/models";
 import { defineFeature } from "../features/context";
@@ -119,7 +119,7 @@ export class Rescue {
   id = "";
   private patrol: Patrol | null = null;
   private forced = false;
-  private claimed = loadClaimed(CLAIMED_KEY);
+  private claimed = recallClaimed(CLAIMED_KEY);
   private fr = newFrame();
   private sp = { x: 0, z: 0 };
   private readonly plea = new Repeat(7, 12);

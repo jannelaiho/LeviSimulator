@@ -22,7 +22,8 @@ the arguments for tools/merge-pr.sh from the pull request itself:
 - a change of comments alone in .ts, .mjs, .js and .py files, proved by tools/comment-only-check.mjs, merges once its
   T0 check has passed, with no review or test:pr record;
 - any other change needs a passing test:pr record (the comment `npm run test:pr` posts) and a posted
-  review whose verdict is "no blocking findings", each on the head or on a commit with the same patch.
+  review whose verdict is "no blocking findings", each on the head or on a commit with the same patch;
+- tools/merge-pr.sh then waits for the T0 check on GitHub and refuses the merge when it did not pass.
 Exit codes: 0 merged, 3 refused (the pull request does not meet a requirement), 2 any other error.
 EOF2
 }

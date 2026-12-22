@@ -21,7 +21,7 @@ labelled() { grep -q '^label$' "$CALLS"; }
 case "$*" in
   'api repos/up/project/pulls/7')
     jq -n --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
-      '{state:"open",merged:$merged,draft:$draft,labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
+      '{state:"open",merged:$merged,draft:$draft,head:{sha:"abc123"},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
   'api repos/up/project/pulls/7 --jq .merged')
     if labelled && [ "$OUTCOME" = merge ]; then echo true; else echo false; fi ;;
   'api --paginate --slurp repos/up/project/issues/7/comments?per_page=100')
@@ -41,6 +41,9 @@ case "$*" in
   'api -X DELETE repos/up/project/issues/7/labels/ready%20to%20merge') echo unlabel >>"$CALLS"; lost unlabel
     [ "$(grep -c '^unlabel$' "$CALLS")" = 1 ] || { echo 'gh: Label does not exist (HTTP 404)' >&2; exit 1; } ;;
   'api repos/up/project/issues/7/labels -f labels[]=ready to merge') echo label >>"$CALLS"; lost label ;;
+  'api repos/up/project/commits/abc123/check-runs?check_name=T0&per_page=100')
+    labelled && { echo 'the T0 check was read after the label' >&2; exit 1; }
+    jq -n --arg c "${T0:-success}" '{check_runs:[{id:1,name:"T0",status:"completed",conclusion:$c,app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/5/job/6"}]}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
@@ -77,12 +80,15 @@ NO_RECORD=1 ship 0 'warning: no test:pr record on this pull request' --confirm
 ALREADY_MERGED=true ship 0 'already merged' --confirm
 [ ! -s "$CALLS" ]
 ship 2 'whole number' --confirm --timeout soon
-for at in 'api repos/up/project/pulls/7' /comments ready_for_review '--jq .merged' 'labels[]'; do
+T0=failure ship 1 'NOT MERGED: the T0 check on GitHub did not pass' --confirm
+grep -Fq 'did not pass for abc123 (failure): https://example.invalid/actions/runs/5/job/6' "$tmp/output"
+[ "$(paste -sd' ' "$CALLS")" = ready ]
+for at in 'api repos/up/project/pulls/7' /comments ready_for_review /check-runs '--jq .merged' 'labels[]'; do
   DOWN=2 DOWN_AT=$at ship 0 'MERGED pull request 7' --confirm
   [ "$(paste -sd' ' "$CALLS")" = 'ready label' ]
 done
 again='Run the same command again in a few minutes: tools/ship-pr.sh 7 --repo up/project --confirm'
-for at in 'api repos/up/project/pulls/7' /comments ready_for_review '--jq .merged' 'labels[]'; do
+for at in 'api repos/up/project/pulls/7' /comments ready_for_review /check-runs '--jq .merged' 'labels[]'; do
   DOWN=99 DOWN_AT=$at ship 2 "GitHub was down; nothing needs fixing. $again" --confirm
 done
 # A refusal is not an outage and stops the merge before the label; once the workflow is at work, it only waits for the next poll.
@@ -102,4 +108,4 @@ DRAFT=false LOST=label ship 0 'MERGED' --confirm
 OUTCOME=refuse REFUSAL='Merge state unknown: GitHub was down, so this run cannot say' ship 1 "nothing needs fixing. $again" --confirm
 OUTCOME=refuse REFUSAL='Not merged: merge-ready: GitHub was down: could not read the pull request' ship 1 "NOT MERGED: GitHub was down; nothing needs fixing. $again" --confirm
 
-printf '%s\n' 'PASS ship-pr marks ready, relabels once, and reports the merge, the refusal, the timeout or an outage'
+printf '%s\n' 'PASS ship-pr marks ready, relabels once, and reports the merge, the refusal, a red T0 check, the timeout or an outage'

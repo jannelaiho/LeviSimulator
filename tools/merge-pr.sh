@@ -35,6 +35,8 @@ Open pull requests based on the merged branch are moved to main before it is del
 --comment-only skips review and local checks for a change of comments and blank lines in .ts, .mjs, .js and .py files
 only, proved by tools/comment-only-check.mjs (code tokens identical to the merge base); the T0 check still runs.
 --docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
+Every merge waits for the T0 check on GitHub (tools/t0-gate.sh): one that did not pass refuses the merge, whatever ran locally. When
+GitHub starts none within 3 minutes, or leaves it unfinished for 30, the merge goes on without it.
 main gets one commit per pull request: the pull request title plus " (#N)", with no body and no trailers.
 GitHub makes it, so a branch that is only behind main needs no rebase; one that conflicts with main is refused.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
@@ -55,6 +57,7 @@ refuse() {
 
 GH_LIST_WHO=merge-pr
 . "$(dirname "$0")/gh-list.sh"
+. "$(dirname "$0")/t0-gate.sh"
 
 pr=
 worktree=
@@ -186,6 +189,11 @@ fi
 
 local_sha=$(git -C "$worktree" rev-parse HEAD)
 [ "$local_sha" = "$head_sha" ] || refuse "worktree HEAD does not match the PR head"
+# Before main is fetched, so that the checks below still compare with the newest main after a wait.
+t0_status=0
+t0_gate "$repo" "$head_sha" || t0_status=$?
+[ "$t0_status" != 3 ] || exit 3
+[ "$t0_status" = 0 ] || exit 2
 github_retry 'fetch main' git -C "$worktree" fetch origin || exit 2
 main_sha=$(git -C "$worktree" rev-parse origin/main)
 NL='

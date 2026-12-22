@@ -8,11 +8,12 @@ Merge a reviewed pull request in one blocking command, through the "Merge when r
 Usage:
   tools/ship-pr.sh PR --confirm [--repo OWNER/REPO] [--timeout SECONDS]
 
-It marks the pull request ready for review, adds the `ready to merge` label once (taking an old one off first,
+It marks the pull request ready for review, waits for the T0 check on GitHub and stops when that did not pass (when GitHub
+starts none within 3 minutes, or leaves it unfinished for 30, it goes on with the recorded local run), adds the `ready to merge` label once (taking an old one off first,
 since only a new label starts the workflow), waits for the workflow's answer and prints it with the pull
 request's newest test:pr record. It warns up front when a pull request that changes more than documents or comments has no
 test:pr record yet (a tools-only change needs one too). It exits 0 once the pull request is merged and 1 with the workflow's reason when
-it is refused or nothing happens within the timeout (default 900 s). When the refusal says the branch is behind
+it is refused or nothing happens within the timeout (default 900 s, counted from the label). When the refusal says the branch is behind
 main or its head moved, and the checked-out branch is the pull request's with a clean tree, it rebases once with
 tools/open-pr.sh (merges main in instead on a claude/… branch, which may not be force-pushed; a conflict aborts and is reported, a changed patch is never kept silently: the review and test:pr
 record are matched by patch) and adds the label again; set SHIP_PR_NO_RETRY=1 to turn that off. The workflow does the checking:
@@ -38,6 +39,14 @@ gh_failed() {
 }
 GH_LIST_WHO=ship-pr
 . "$(dirname "$0")/gh-list.sh"
+. "$(dirname "$0")/t0-gate.sh"
+
+wait_for_t0() {
+  t0_status=0
+  t0_gate "$repo" "$1" || t0_status=$?
+  [ "$t0_status" != 3 ] || fail "NOT MERGED: the T0 check on GitHub did not pass (see above)" 1
+  [ "$t0_status" = 0 ] || gh_failed "$t0_status"
+}
 
 again="tools/ship-pr.sh $*"
 pr=
@@ -132,6 +141,8 @@ if ! printf '%s\n' "$comments" |
   fi
 fi
 
+wait_for_t0 "$(printf '%s\n' "$pr_json" | jq -r .head.sha)"
+
 # The workflow answers with a comment; only comments newer than this one count.
 read_last_comment() {
   comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed $?
@@ -191,6 +202,7 @@ while :; do
         before=$(git rev-parse HEAD)
         if sh "$(dirname "$0")/open-pr.sh" --confirm --repo "$repo" $update >/dev/null; then
           pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed $?
+          wait_for_t0 "$(git rev-parse HEAD)"
           read_last_comment
           add_label
           waited=0

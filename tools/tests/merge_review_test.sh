@@ -59,6 +59,8 @@ Related to #8, fixes #9, still unresolved #10}" \
     count=$((count + 1))
     echo "$count" > "$STATE_COUNT"
     if [ "$count" -le "$OPEN_CHECKS" ]; then echo open; else echo merged; fi ;;
+  'api repos/upstream/project/commits/'*'/check-runs?check_name=T0&per_page=100')
+    jq -n --arg c "${T0:-success}" '{check_runs:[{id:1,name:"T0",status:"completed",conclusion:$c,app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/5/job/6"}]}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF
@@ -99,6 +101,9 @@ REVIEW_BODY='Verdict: blocking findings' check_gate 3
 grep -Fq 'post a delta review on the head' "$tmp/output"
 ASSOCIATION=NONE REVIEWER=outsider REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 3 --same-account-agent-review
 REVIEWER=other REACHED=true check_gate 3
+T0=failure REVIEWER=other check_gate 3
+grep -Fq 'merge-pr: the T0 check on GitHub did not pass' "$tmp/output"
+! grep -Fq 'GitHub refused the squash merge' "$tmp/output"
 COMMIT_AUTHOR='' REVIEWER=other check_gate 3
 mkdir "$tmp/worktree/subdir"
 if (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree/subdir" --reviewed-sha "$sha" --checks-passed --confirm) >"$tmp/output" 2>&1; then

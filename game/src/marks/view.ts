@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { InteractionKind } from "./points";
+import { lowGradeUniforms } from "../render/lowGrade";
 
 const CELL_OF: Record<InteractionKind, number> = { buy: 1, cash: 2, ticket: 3, lift: 4, game: 5, info: 6, door: 7, fire: 8 };
 const CELLS = 9;
@@ -150,7 +151,7 @@ export class MarkView {
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 1;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: this.tex } },
+      uniforms: { ...lowGradeUniforms(), map: { value: this.tex } },
       vertexShader: `
         attribute vec3 iPos;
         attribute vec4 iData; // size, alpha, cell, glyph mix

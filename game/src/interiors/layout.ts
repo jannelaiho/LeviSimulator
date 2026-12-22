@@ -154,7 +154,13 @@ function barCounter(c: BarCtx): void {
   });
   l.solid((cx0 + cx1) / 2, cz, L_, 0.75);
   l.solid(cx1 - 0.3, (-D / 2 + cz) / 2, 0.6, cz + D / 2);
-  l.prop("backbar", (cx0 + cx1) / 2 + 0.3, -D / 2 + 0.25, { w: L_ - 1.2, h: 2.4, c2: kara ? "#3a1d4a" : undefined });
+  l.prop("backbar", (cx0 + cx1) / 2 + 0.3, -D / 2 + 0.25, {
+    w: L_ - 1.2,
+    h: 2.4,
+    yaw: FACE.south,
+    c: kara ? "#4e1a48" : undefined,
+    c2: kara ? "#3a1d4a" : undefined,
+  });
   l.prop("taps", (cx0 + cx1) / 2 + 0.6, cz - 0.1, { y: 1.1, n: pub ? 8 : 4 });
   l.prop("sign", (cx0 + cx1) / 2 + 0.3, -D / 2 + 0.08, {
     y: 2.85,
@@ -332,8 +338,8 @@ function barDecor(c: BarCtx): void {
 
 function barFinish(c: BarCtx): InteriorLayout {
   const { l, inp, seed, D, pub, kara, h, doorX, cx0, cx1, cz } = c;
-  l.light(-1, h - 0.3, 0, kara ? "#c89aff" : pub ? "#ffb070" : "#ffc27a", pub ? 4 : 5, 14);
-  l.light((cx0 + cx1) / 2, h - 0.5, cz + 0.5, "#ffb35a", 4, 9);
+  l.light(-1, h - 0.3, 0, kara ? "#c89aff" : pub ? "#ffb070" : "#ffc27a", pub ? 9 : 8, 16);
+  l.light((cx0 + cx1) / 2, h - 0.5, cz + 0.5, "#ffc587", 7, 9);
   const greet = kara
     ? "Karaoke bar! Someone is murdering a power ballad. The crowd is helping."
     : pub
@@ -341,10 +347,10 @@ function barFinish(c: BarCtx): InteriorLayout {
       : "Après-ski! Someone is dancing on a table in ski boots.";
   return l.build("bar", inp.id, inp.name, greet, seed, {
     hemi: kara
-      ? { sky: "#c08ae8", ground: "#2a1838", i: 0.85 }
+      ? { sky: "#d0a8f0", ground: "#4c3460", i: 1.9 }
       : pub
-        ? { sky: "#f0b880", ground: "#3a2212", i: 0.8 }
-        : { sky: "#ffcf9a", ground: "#3a2416", i: 0.75 },
+        ? { sky: "#ffe8d2", ground: "#8a6a4c", i: 3.4 }
+        : { sky: "#ffe6cc", ground: "#7a5a40", i: 2.3 },
     background: kara ? "#08040c" : "#120a06",
     spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
     music: kara ? "eurodance" : pub ? "boogie" : "schlager",
@@ -417,7 +423,7 @@ function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   l.solid(bx, (bz0 + bz1) / 2, 0.75, bz1 - bz0);
   l.solid((-W / 2 + bx) / 2, bz0 - 0.2, bx + W / 2, 0.4);
   l.solid((-W / 2 + bx) / 2, bz1 + 0.2, bx + W / 2, 0.4);
-  l.prop("backbar", -W / 2 + 0.25, (bz0 + bz1) / 2, { w: bz1 - bz0 - 0.6, h: 2.4, yaw: FACE.west, c2: "#3a1d4a" });
+  l.prop("backbar", -W / 2 + 0.25, (bz0 + bz1) / 2, { w: bz1 - bz0 - 0.6, h: 2.4, yaw: FACE.west, c: "#4e1a48", c2: "#3a1d4a" });
   l.prop("neon", -W / 2 + 0.07, (bz0 + bz1) / 2, { y: 3.1, s: "SHOTS SHOTS", c: "#ff3b3b", w: 2.6, h: 0.5, yaw: FACE.west });
   const nSt = Math.floor((bz1 - bz0 - 0.6) / 0.85);
   for (let i = 0; i < nSt; i++) {
@@ -775,7 +781,7 @@ function hotel(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): I
     l.solid(xm, bz, x1 - x0, 0.65);
     l.solid(x0 - 0.15, 0.95, 0.3, 1.3);
     l.solid(x1 + 0.15, 0.95, 0.3, 1.3);
-    l.prop("backbar", xm, 0.45, { w: x1 - x0 - 0.2, h: 2.2, c2: "#3a2416" });
+    l.prop("backbar", xm, 0.45, { w: x1 - x0 - 0.2, h: 2.2, yaw: FACE.south, c2: "#3a2416" });
     l.prop("backPanel", xm, 0.19, { w: x1 - x0 - 0.2, h: 2.25, yaw: PI });
     l.solid(xm, 0.45, x1 - x0, 0.5);
     l.prop("sign", xm, 0.68, { y: 2.65, w: 1.6, h: 0.32, s: "LOBBY BAR", c: "#f6e2b0", c2: "#3a2416", yaw: FACE.south });
@@ -827,7 +833,7 @@ function hotel(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): I
     inp.own ? "Your hotel. The receptionist recognises you, sadly." : "A hotel lobby. Warm, quiet, smells of pine and expensive coffee.",
     seed,
     {
-      hemi: { sky: "#ffe2b8", ground: "#3a2818", i: 0.9 },
+      hemi: { sky: "#ffe6c4", ground: "#6a4e36", i: 1.7 },
       background: "#100a06",
       spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
       music: "lounge",

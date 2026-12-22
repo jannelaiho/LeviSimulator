@@ -105,6 +105,7 @@ export default defineFeature("setups", {
           members: [self, ...ids],
           nicks: new Map(ids.map((id, i) => [id, `Testi${i + 1}`])),
           holder: self,
+          passes: 0,
           legs: new Map(),
           myLeg: 0,
           marks: new Map(),

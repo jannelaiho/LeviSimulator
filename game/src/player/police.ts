@@ -74,7 +74,7 @@ export class PoliceGlue {
     };
     npcs.police.onAssault = () => {
       const s = this.getState();
-      if (s.blackout) return;
+      if (s.blackout || wantedOf(s).bust) return;
       escalate(s, "Assaulted a poliisi officer", '★★★ You hit a POLIISI. They radio for backup. "Tarvitaan lisää partioita!"');
     };
   }

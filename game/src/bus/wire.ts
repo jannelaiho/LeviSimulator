@@ -13,3 +13,6 @@ export function joinFromWire(v: number): { kind: number; lift: number } | null {
 
 /** Driving a sleigh in the reindeer derby: 0 to 1, how far the reindeer's head is down eating; -1 when not in a sleigh. */
 export const derbyFromWire = (v: number): number => ((v & (JOIN_TAG_MASK | 15)) === (JOIN_TAG | JK.derby) ? Math.min(1, ((v >> 4) & 127) / 100) : -1);
+
+/** The same for another player; in a car the value is its paint. */
+export const derbyOf = (c: { mode: string; interior: string; vcol: number }): number => (c.mode === "walk" && !c.interior ? derbyFromWire(c.vcol) : -1);

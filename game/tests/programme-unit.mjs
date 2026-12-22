@@ -10,7 +10,7 @@ const out = await build({
       `export { slalomField, bigairField, raceOrder, REINDEER_ODDS } from "./src/events/schedule.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
       `export { EventJoin } from "./src/events/join.ts";`,
-      `export { derbyFromWire, JK, joinFromWire, joinToWire } from "./src/bus/wire.ts";`,
+      `export { derbyFromWire, derbyOf, JK, joinFromWire, joinToWire } from "./src/bus/wire.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -263,6 +263,9 @@ const DAY3 = 2 * 1440;
     others.every((v) => derbyFromWire(v) === -1),
     "nothing else, nor the previous client, counts as a sleigh",
   );
+  const friend = (mode, vcol, interior = "") => g.derbyOf({ mode, vcol, interior });
+  ok(friend("walk", joinToWire(JK.derby)) === 0 && friend("walk", joinToWire(JK.derby), "bar") === -1, "a friend's sleigh is drawn outdoors only");
+  ok(derbyFromWire(0x1f2a36) >= 0 && friend("drive", 0x1f2a36) === -1, "the paint of a friend's car is not a sleigh");
   const happenings = { sled: { stop: 1.2 } };
   const join = new g.EventJoin({ getState: () => ({ happenings }) }, {});
   const said = join.local();

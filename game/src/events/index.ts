@@ -64,7 +64,7 @@ import { kindDef } from "./kinds/registry";
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
 import { hash01 } from "../npc/rng";
-import { derbyFromWire } from "../bus/wire";
+import { derbyOf } from "../bus/wire";
 import { HerdWalk } from "./herd";
 import { EventsUi, type ArrowTarget } from "./ui";
 import type { Outfit } from "../npc/look";
@@ -1814,8 +1814,8 @@ export class EventSystem {
     for (let i = 0; i < friends.length; i++) {
       const f = friends[i],
         c = f.cur;
-      if (!c || !f.visible || c.interior) continue;
-      const graze = derbyFromWire(c.vcol);
+      if (!c || !f.visible) continue;
+      const graze = derbyOf(c);
       // friends move on after this in the frame, so the sleigh is put where its driver is about to be
       if (graze >= 0) this.playerSled(c.x + f.velocityX * dt, c.z + f.velocityZ * dt, c.yaw, Math.hypot(f.velocityX, f.velocityZ), graze, i + 1);
     }

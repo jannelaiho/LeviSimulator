@@ -11,7 +11,7 @@ Run browser tests against a fresh local Worker through the shared browser gate.
 Usage:
   tools/run-e2e.sh --tests REGEX [--workers N] [--port PORT] [--out DIR]
   tools/run-e2e.sh --script PATH [--gfx low|full] [--workers N] [--port PORT] [--out DIR]
-  tools/run-e2e.sh --players N [--steps DIR] [--gfx low|full] [--port PORT] [--out DIR]
+  tools/run-e2e.sh --players N [--phone] [--steps DIR] [--gfx low|full] [--port PORT] [--out DIR]
   tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--no-smoke] [--workers N] [--port PORT] [--out DIR]
 
 --tests runs the feature tests selected by the contributor.
@@ -21,6 +21,7 @@ Usage:
 --players keeps N (1 to 4) online players open in one room and runs each step file (NAME.mjs) saved into --steps
   (default: a new folder, printed at the start), writing its result to NAME.out; a file named "stop" there ends it. See
   game/tests/e2e/helpers/players.mjs and docs/agent-testing-run.md.
+--phone opens every --players player as a phone (844x390, touch).
 --turn starts a local TURN relay (game/tests/e2e/turn.mjs) and gives the Worker VOICE_DEV_TURN, so the voice test
   checks signalling and media instead of skipping them. It works with --tests, --script and --players.
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
@@ -51,6 +52,7 @@ output=
 script=
 script_gfx=low
 players=
+phone=
 steps=
 turn=false
 while [ "$#" -gt 0 ]; do
@@ -76,6 +78,10 @@ while [ "$#" -gt 0 ]; do
       mode=script
       players=$2
       shift 2
+      ;;
+    --phone)
+      phone=1
+      shift
       ;;
     --steps)
       [ "$#" -ge 2 ] || fail "--steps requires a directory"
@@ -137,6 +143,7 @@ done
 
 [ -n "$mode" ] || fail "choose --tests, --script, --players or --affected"
 [ -z "$steps" ] || [ -n "$players" ] || fail "--steps requires --players"
+[ -z "$phone" ] || [ -n "$players" ] || fail "--phone requires --players"
 if [ -n "$players" ]; then
   script=$(cd "$(dirname "$0")/.." && pwd)/game/tests/e2e/helpers/players.mjs
   steps=${steps:-$(mktemp -d "${TMPDIR:-/tmp}/levi-steps.XXXXXX")}
@@ -146,7 +153,7 @@ if [ -n "$players" ]; then
     [ ! -e "$used" ] || fail "--steps: $used is left from another run; choose a new folder"
   done
   printf 'e2e: save step files into %s\n' "$steps"
-  export E2E_PLAYERS=$players E2E_STEPS=$steps E2E_TEST_TIMEOUT="${E2E_TEST_TIMEOUT:-7200}" E2E_RETRY=0
+  export E2E_PHONE="$phone" E2E_PLAYERS=$players E2E_STEPS=$steps E2E_TEST_TIMEOUT="${E2E_TEST_TIMEOUT:-7200}" E2E_RETRY=0
 fi
 [ -n "$selection" ] || [ "$mode" != tests ] || fail "--tests requires a regular expression"
 [ "$turn" = false ] || [ "$mode" != affected ] || fail "--turn works with --tests, --script or --players"

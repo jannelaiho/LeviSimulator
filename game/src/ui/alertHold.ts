@@ -8,7 +8,7 @@ interface Held {
   send: () => void;
 }
 
-/** Alerts that came while a new player was busy with the arrival steps, told later one at a time if they still hold. */
+/** Alerts that came while a new player was busy with the arrival steps or anybody was in a race on a touch screen, told later one at a time if they still hold. */
 export class AlertHold {
   private readonly held = new Map<string, Held>();
   private next = 0;

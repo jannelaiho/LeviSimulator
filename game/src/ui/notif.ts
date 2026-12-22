@@ -152,7 +152,7 @@ export class Notifier {
   push(n: NotifIn): boolean {
     if (this.mode === "off" || !n || !n.text) return false;
     const now = Date.now();
-    if (n.alert && !n.alert.own && this.holdAlerts()) {
+    if (n.alert && (this.racing() || (!n.alert.own && this.holdAlerts()))) {
       this.hold.add(n.key, n.alert, () => this.push(n));
       return true;
     }
@@ -241,14 +241,14 @@ export class Notifier {
 
   update(dt: number, s: SimState | null, playing: boolean): void {
     const now = Date.now();
-    if (this.shown && (now >= this.shown.until || this.o.covered())) this.hide();
+    if (this.shown && (now >= this.shown.until || this.o.covered() || this.racing())) this.hide();
     if ((this.t += dt) < 0.25) return;
     this.t = 0;
     if (this.listed.size && !document.querySelector(".nt-list")) {
       for (let i = this.items.length - 1; i >= 0; i--) if (this.listed.has(this.items[i].id)) this.items.splice(i, 1);
       this.listed.clear();
     }
-    if (playing && !this.holdAlerts()) this.hold.release(now / 1000);
+    if (playing && !this.racing() && !this.holdAlerts()) this.hold.release(now / 1000);
     this.badges(playing);
     if (this.mode !== "on" || !playing || !s) return;
     for (const [k, q] of this.queue) if (now - q.t0 > MAX_WAIT_MS) this.queue.delete(k);
@@ -297,8 +297,13 @@ export class Notifier {
     }
   }
 
+  /** On a touch screen a banner would lie over the score panel of a race or match. */
+  private racing(): boolean {
+    return this.o.hudRoot.classList.contains("racing");
+  }
+
   private calm(s: SimState): boolean {
-    if (this.o.phoneOpen() || s.blackout || this.o.covered()) return false;
+    if (this.racing() || this.o.phoneOpen() || s.blackout || this.o.covered()) return false;
     if (this.o.hudRoot.classList.contains("pregame")) return false;
     const p = s.player;
     if (p.airTime > 0.05 || p.liftDrop || p.clm) return false;

@@ -699,7 +699,7 @@ export class CrashFx {
     const A = bodyOf(v, TA);
     for (const [id, rp] of net.remotes.map) {
       const car = rp.car;
-      if (!rp.visible || !car) continue;
+      if (rp.muted || !rp.visible || !car) continue;
       const qs = VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car;
       if (Math.abs(car.x - v.x) > 14 || Math.abs(car.z - v.z) > 14) continue;
       const B = TB;

@@ -1698,8 +1698,8 @@ export class InteriorSystem {
       rp.flags = c.flags;
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
       rp.tag.scale.set(h * 4, h, 1);
-      rp.tag.visible = !hidden;
-      rp.hidden = hidden;
+      rp.tag.visible = !hidden && !r.muted;
+      rp.hidden = hidden || !!r.muted;
       rp.talking = r.talking ?? false;
     }
     rb.end();

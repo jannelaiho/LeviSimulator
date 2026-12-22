@@ -209,7 +209,7 @@ export class Phone {
   private refreshT = 0;
   private taxiFilter = "";
   private taxiListOf = "";
-  private chatLog: { sys: boolean; text: string }[] = [];
+  private chatLog: { sys: boolean; text: string; nick?: string }[] = [];
   private saved: { pitch: number; dist: number; follow: boolean } | null = null;
   private look = 0;
   private lens: "front" | "back" = "front";
@@ -300,7 +300,7 @@ export class Phone {
       for (const r of recs)
         for (const n of r.addedNodes) {
           if (!(n instanceof HTMLElement)) continue;
-          this.chatLog.push({ sys: !n.classList.contains("chat"), text: n.textContent ?? "" });
+          this.chatLog.push({ sys: !n.classList.contains("chat"), text: n.textContent ?? "", nick: n.dataset.nick });
         }
       if (this.chatLog.length > 60) this.chatLog.splice(0, this.chatLog.length - 60);
       if (this.app === "friends") this.renderLog();
@@ -853,6 +853,7 @@ export class Phone {
     if (!log) return;
     log.innerHTML =
       this.chatLog
+        .filter((l) => !l.nick || !this.o.net.mutes.hasName(l.nick))
         .slice(-14)
         .map((l) => `<div class="${l.sys ? "sys" : ""}">${esc(l.text)}</div>`)
         .join("") || `<div class="sys">No messages yet. Say "moi".</div>`;

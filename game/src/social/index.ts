@@ -286,8 +286,16 @@ export class SocialSystem {
     o.net.onInvite = (id, nick, inv) => this.receive(id, nick, inv);
     o.net.onInviteAnswer = (id, nick, ok) => this.answered(id, nick, ok);
     o.net.onInviteWithdrawn = (id, act) => this.dropInvites((q) => q.from === id && q.act === act);
+    o.net.onMute((id, on) => this.onMute(id, on));
     const ping0 = o.net.onPing;
     o.net.onPing = (id, nick, x, z, label) => (ping0?.(id, nick, x, z, label), this.meetPing(id, nick, x, z, label));
+  }
+
+  private onMute(id: number, on: boolean): void {
+    if (!on || !id) return;
+    if (this.invites.some((q) => q.from === id)) this.o.net.answerInvite(id, false);
+    this.dropInvites((q) => q.from === id);
+    if (this.line?.ids.includes(id)) this.line = null;
   }
 
   tune(t: Partial<typeof T>): void {
@@ -399,6 +407,7 @@ export class SocialSystem {
     if (!this.o.net.client.isOnline) return out;
     const s = this.o.getState();
     for (const r of this.o.net.remotes.map.values()) {
+      if (r.muted) continue;
       const d = this.describe(r.id, r.nick, r.cur, s);
       if (d) out.push(d);
     }
@@ -943,7 +952,8 @@ export class SocialSystem {
     const s = this.o.getState();
     const p = s.player;
     const ds = this.doings().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-    if (!ds.length) {
+    const muted = this.o.net.remotes.list.filter((r) => r.muted);
+    if (!ds.length && !muted.length) {
       if (this.phoneHtml !== "") el.innerHTML = this.phoneHtml = "";
       return;
     }
@@ -951,10 +961,17 @@ export class SocialSystem {
     const rows = ds
       .map((d) => {
         const dist = Math.hypot(d.x - p.x, d.z - p.z);
-        return `<div class="ph-tg"><span class="n"><b>${escapeHtml(d.nick)}</b> <span class="m">${escapeHtml(d.what)} · ${km(dist)}</span></span><button class="ph-btn alt" data-go="${d.id}" title="Arrow to them">Go</button><button class="ph-btn alt" data-inv="${d.id}" title="Invite: ${escapeHtml(mine.label)}">Invite</button></div>${this.meetRow(d, s)}`;
+        return `<div class="ph-tg"><span class="n"><b>${escapeHtml(d.nick)}</b> <span class="m">${escapeHtml(d.what)} · ${km(dist)}</span></span><button class="ph-btn alt" data-go="${d.id}" title="Arrow to them">Go</button><button class="ph-btn alt" data-inv="${d.id}" title="Invite: ${escapeHtml(mine.label)}">Invite</button><button class="ph-btn alt" data-mute="${d.id}" title="Hear and see nothing more from them">Mute</button></div>${this.meetRow(d, s)}`;
       })
       .join("");
-    const html = `<div class="ph-sec">Together</div>${rows}<button class="ph-btn" data-invall>Invite everyone: ${escapeHtml(mine.label)}</button>`;
+    const quiet = muted
+      .map(
+        (r) =>
+          `<div class="ph-tg"><span class="n"><b>${escapeHtml(r.nick)}</b> <span class="m">muted</span></span><button class="ph-btn alt" data-unmute="${r.id}">Unmute</button></div>`,
+      )
+      .join("");
+    const all = ds.length ? `<button class="ph-btn" data-invall>Invite everyone: ${escapeHtml(mine.label)}</button>` : "";
+    const html = `<div class="ph-sec">Together</div>${rows}${quiet}${all}`;
     if (html === this.phoneHtml && el.childElementCount) return;
     this.phoneHtml = html;
     el.innerHTML = html;
@@ -973,9 +990,11 @@ export class SocialSystem {
       el.querySelectorAll<HTMLButtonElement>(sel).forEach(
         (b) => (b.onclick = () => this.meetup?.go(kind, this.meetup.playerDest(Number(b.dataset.mt ?? b.dataset.mb))) && this.o.closePhone?.()),
       );
-    const all = el.querySelector<HTMLButtonElement>("[data-invall]");
-    if (all)
-      all.onclick = () => {
+    el.querySelectorAll<HTMLButtonElement>("[data-mute]").forEach((b) => (b.onclick = () => this.o.net.setMuted(Number(b.dataset.mute), true)));
+    el.querySelectorAll<HTMLButtonElement>("[data-unmute]").forEach((b) => (b.onclick = () => this.o.net.setMuted(Number(b.dataset.unmute), false)));
+    const everyone = el.querySelector<HTMLButtonElement>("[data-invall]");
+    if (everyone)
+      everyone.onclick = () => {
         const m = this.myOffer(this.o.getState());
         this.offer(m.act, m.x, m.z, m.interior, { label: m.label, need: m.need });
       };

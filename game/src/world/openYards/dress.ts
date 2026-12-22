@@ -1,4 +1,5 @@
 // Open-area dressing: makes the empty courtyards, squares, car parks and wide gaps of the villages look
+import { onTowLine } from "../liftShapes";
 import * as THREE from "three";
 import type { BuildingKind, VenueData } from "../../types";
 import type { DoorInfo } from "../town";
@@ -144,6 +145,10 @@ const PLAZA_R = 130,
   BANK_STEP = 4.5;
 const WALL_STEP = 3.6;
 const FILL_R = 4.5;
+/** From the middle of a drag lift to past the rider on its way up. */
+const TOW_CLEAR_M = 2.5;
+/** Scenes that own things saves name, or that light lamps and smoke of their own. */
+const BUILT_WHOLE: ReadonlySet<Vig> = new Set(["board", "rink", "tub", "kiosk", "lights"]);
 const FILL_BIG: Vig[] = ["snowFamily", "kiosk", "fire", "sledgePile", "mound", "picnicZone", "sculpture", "playground", "igloo"];
 const FILL_MID: Vig[] = ["sculpture", "picnic", "benches", "snowman", "sledgePile", "board", "skiRack", "igloo", "heap"];
 const FILL_SMALL: Vig[] = ["heap", "sleds", "oldPulkka", "heap", "feeder"];
@@ -231,6 +236,8 @@ class Dresser {
   private centreVenues: [number, number][] = [];
   private kiosks: number[] = [];
   private lastSink = 0;
+  /** Plans a scene without building it: a scene that is left out must not renumber the cars and sleds after it, which saves name. */
+  private planOnly = false;
   private lastPut = [0, 0, -1];
   private recent = new Map<string, number[]>();
   private reach = new Map<Proto, number>();
@@ -360,6 +367,9 @@ class Dresser {
     let knock = false;
     return {
       ...k,
+      fire: (x, z, seed) => {
+        if (!this.planOnly) k.fire(x, z, seed);
+      },
       kBegin: (x, z) => {
         knock = true;
         k.kBegin(x, z);
@@ -369,6 +379,7 @@ class Dresser {
         k.kEnd(kind, r, yaw, hw);
       },
       put: (p, x, z, yaw, o = {}) => {
+        if (this.planOnly && !knock) return;
         if (!place.snow && p === k.P.snowPile) return;
         openYardStats.items.push(x, z, this.reachOf(p) * (o.s ?? 1));
         const own = o.dy !== undefined || o.layer === "bank" || knock;
@@ -564,7 +575,10 @@ class Dresser {
         if (!this.ok(x, z, need)) continue;
         let yaw = Math.atan2(a.inX - x, a.inZ - z);
         if (Math.hypot(a.inX - x, a.inZ - z) < 2) yaw = Math.atan2(a.ax, a.az) + (r() < 0.5 ? 0 : Math.PI / 2);
-        if (this.vignette(v, x, z, yaw, a, theme)) {
+        this.planOnly = !BUILT_WHOLE.has(v) && onTowLine(this.k.f.lifts, x, z, NEED[v] + TOW_CLEAR_M);
+        const fits = this.vignette(v, x, z, yaw, a, theme);
+        this.planOnly = false;
+        if (fits) {
           slots.push([x, z]);
           done.push(v);
           this.remember(v === "barFire" ? "fire" : v, x, z);
@@ -618,10 +632,12 @@ class Dresser {
     return Math.hypot(x - px, z - pz) <= r ? this.lastSink : 0;
   }
   private box(x: number, z: number, hw: number, hd: number, yaw: number, h: number): void {
+    if (this.planOnly) return;
     this.k.q.addBox(x, z, hw, hd, yaw, h + this.sunkTop(x, z));
     this.hits.push(x, z, Math.hypot(hw, hd));
   }
   private circle(x: number, z: number, r: number, h: number): void {
+    if (this.planOnly) return;
     this.k.q.addCircle(x, z, r, h + this.sunkTop(x, z));
     this.hits.push(x, z, r);
   }
@@ -636,7 +652,8 @@ class Dresser {
     const pre = name === "picnic" ? "y:picnicTables" : name === "swing" ? "y:swings" : name === "tub" ? "y:hotTubs" : "y:hideBenches";
     const y = this.y(px, pz) + this.sink(prop, px, pz, 1);
     const coords = `${Math.round(x * 10)}:${Math.round(z * 10)}`;
-    addSeat(name === "tub" ? `${pre}:oy:${coords}` : `${pre}:oy${this.seatN++}:${coords}`, x, z, y, yaw, h, w, true);
+    const id = name === "tub" ? `${pre}:oy:${coords}` : `${pre}:oy${this.seatN++}:${coords}`;
+    if (!this.planOnly) addSeat(id, x, z, y, yaw, h, w, true);
   }
   private count(name: string, n = 1): void {
     this.k.count("yard:" + name, n);

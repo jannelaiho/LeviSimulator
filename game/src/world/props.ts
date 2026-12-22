@@ -58,6 +58,7 @@ import { addSeat } from "./seats";
 import { dressOpenYards, type YardKit } from "./openYards/dress";
 import { registerHeat } from "./heat";
 import { xcNet } from "../sim/xcTrack";
+import { onTowLine } from "./liftShapes";
 import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
@@ -2735,6 +2736,10 @@ export class Props {
         if (this.occ.hit(cx, cz, 2) || this.q.nearBuilding(cx, cz, 2) || this.q.isOnRoad(cx, cz)) return;
         const yaw = Math.atan2(dz * side, -dx * side) + (r() - 0.5) * 0.5;
         const lance = r() < 0.3;
+        if (onTowLine(this.f.lifts, cx, cz, 4)) {
+          r();
+          return;
+        }
         this.put(lance ? P.lance : P.cannon, cx, cz, yaw, { builder: this.far });
         if (!lance) {
           const sx = cx + Math.sin(yaw) * 2.2,

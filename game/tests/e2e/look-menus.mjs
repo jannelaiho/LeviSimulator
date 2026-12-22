@@ -13,7 +13,6 @@ import { GPU_ARGS, SOFTWARE, realErrors, setClock, skipIntro, startNew, suppress
 import { auditLayout } from "./look-menus-audit.mjs";
 
 const GAME = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const APPS = ["home", "taxi", "friends", "selfie", "extra", "feed", "ski", "scores", "tours", "achv", "guide", "cabins", "quests"];
 const DEVICES = {
   desktop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
   phone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -21,6 +20,9 @@ const DEVICES = {
 const SQUARE = { x: -1336.5, z: -1662 };
 
 const styleIds = [...fs.readFileSync(path.join(GAME, "src/art/styles.ts"), "utf8").matchAll(/\{ id: "(\w+)", name:/g)].map((m) => m[1]);
+
+// the phone's own list, so a new app is pictured too and none is asked for that the phone does not have
+const APPS = [.../^type App = (.+);$/m.exec(fs.readFileSync(path.join(GAME, "src/player/phone.ts"), "utf8"))[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -86,6 +88,7 @@ const MENUS = {
   "day so far": ".recap.show",
   phone: ".ph.show",
   camera: ".ph-sf.show",
+  chat: ".net-chat-in input",
 };
 const openMenus = (page) =>
   page.evaluate((menus) => {
@@ -378,11 +381,12 @@ function report(results, finished) {
 }
 
 fs.mkdirSync(out, { recursive: true });
-const server = opt.base ? { url: opt.base.replace(/\/$/, ""), stop: () => {} } : await serve();
 const results = [];
-const browser = await chromium.launch({ args: GPU_ARGS });
 let finished = 0;
+// written first, so a build or a browser that fails to start leaves no earlier run's report behind
 report(results, finished);
+const server = opt.base ? { url: opt.base.replace(/\/$/, ""), stop: () => {} } : await serve();
+const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   for (const style of styles) {
     for (const device of devices) {

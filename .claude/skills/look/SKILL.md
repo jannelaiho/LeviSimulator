@@ -83,7 +83,7 @@ sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --only hud --only 
 - It exits 1 when a state did not open or the page logged an error. One style on a phone takes about two minutes on
   software WebGL.
 - It serves offline, so the phone apps show their offline screens. Give `--base` with a Worker behind it for the online ones.
-- A new menu or phone app belongs in its `playStates` or `APPS` list.
+- A new menu belongs in its `playStates` list; phone apps are read from `phone.ts`.
 
 ## Rooms: use `rooms.mjs` first
 

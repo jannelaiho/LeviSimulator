@@ -9,8 +9,6 @@ import { CharacterBatch, FEAT, newPose, type Look, type RestPose } from "../npc/
 import { bareLook, makeLook, playerLook, type Outfit } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
-import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
-
 import { showBeasts } from "./beastShow";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "../npc/body/cast";
@@ -70,7 +68,7 @@ if (set === "beasts") {
   const jet = new Jet(holder);
   jet.place(0, 0, 0, 0, 0, 0, 0, 0);
   items.push(holder);
-} else if (set === "people") {
+} else {
   const batch = new CharacterBatch(24, "gallery-people");
   const outfits: Outfit[] = q.get("o") ? (q.get("o")!.split(",") as Outfit[]) : ["ski", "street", "local", "kid", "ski", "street", "local", "street"];
   const n = Number(q.get("n")) || 6;
@@ -132,8 +130,6 @@ if (set === "beasts") {
   });
   batch.end();
   scene.add(batch.group);
-} else {
-  for (const geo of [hareGeo, foxGeo, wolverineGeo, dogGeo]) items.push(new THREE.Mesh(geo(), mat));
 }
 items.forEach((o, i) => {
   o.position.x = (i - (items.length - 1) / 2) * (set === "vehicles" ? 5 : 1.6);

@@ -108,7 +108,7 @@ void main() {
       c = mix( c, LINE, ( hi - lo ) * step( dp, 1.0 ) );
       // the soft rim of a house is lost in the snow together with the house
       if ( close > w0 * 1.01 ) c = mix( c, uSky, sheets( uReach / close ) );
-    } else c = uSky;
+    } else c = g.rgb; // a room brings its own backdrop (rooms.ts), with whatever hangs in the air in front of it
   } else {
     if ( uOutdoor > 0.5 ) c = mix( c, ${glsl(INKS.paper)}, 0.4 * smoothstep( 45.0, 320.0, dist ) );
     vec3 dark = c * vec3( 0.40, 0.53, 0.66 ) + vec3( 0.03, 0.05, 0.08 );

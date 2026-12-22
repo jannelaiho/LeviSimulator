@@ -4,6 +4,8 @@ export type Animator = (c: AnimCtx) => void;
 
 export interface BuiltInterior {
   root: THREE.Group;
+  /** What shows where the room has no wall. */
+  background: string;
   anims: Animator[];
   doors: SwingDoor[];
   lights: { light: THREE.PointLight; base: number; fx?: string; color: THREE.Color; phase: number }[];

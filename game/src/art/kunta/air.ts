@@ -101,7 +101,7 @@ const patched = (m: THREE.Material, key: string, code: string) => {
 
 let eventAurora: THREE.IUniform = { value: 0 };
 let whiteout = { opacity: 0 };
-const hide = (m: THREE.Material): void => void (m.visible = false);
+export const hide = (m: THREE.Material): void => void (m.visible = false);
 
 export function readSky(sky: ArtSkyFrame): void {
   const smooth = THREE.MathUtils.smoothstep;

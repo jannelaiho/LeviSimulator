@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
+import { clearSpot, type Spot } from "../ui/clearSpot";
+import { TouchBoxes } from "../ui/touchBoxes";
 import { mmToClock, weekdayName, type Happening } from "./schedule";
 
 const CSS = `
@@ -47,10 +49,14 @@ export class EventsUi {
   private tag: HTMLSpanElement;
   private html = "";
   private v = new THREE.Vector3();
+  private touch = new TouchBoxes();
+  private spot: Spot = { x: 0, y: 0 };
+  private lastSpot: Spot = { x: 0, y: 0 };
+  private shown = false;
   open = false;
   mirror: HTMLElement | null = null;
 
-  constructor(parent: HTMLElement) {
+  constructor(private parent: HTMLElement) {
     if (!document.getElementById("ev-css")) {
       const st = document.createElement("style");
       st.id = "ev-css";
@@ -107,6 +113,7 @@ export class EventsUi {
     this.arrow.style.opacity = alpha >= 0.99 ? "" : alpha.toFixed(2);
     if (!t) {
       this.arrow.style.display = "none";
+      this.shown = false;
       return;
     }
     const d = Math.hypot(t.x - px, t.z - pz);
@@ -144,7 +151,21 @@ export class EventsUi {
     this.arr.style.display = onScreen ? "none" : "inline-block";
     this.arr.style.transform = `rotate(${ang.toFixed(2)}rad)`;
     const w = this.arrow.offsetWidth || 160;
-    const left = Math.max(6, Math.min(W - w - 6, sx - w / 2));
-    this.arrow.style.transform = `translate(${left.toFixed(0)}px, ${(sy - 12).toFixed(0)}px)`;
+    const spot = this.spot;
+    spot.x = Math.max(6, Math.min(W - w - 6, sx - w / 2));
+    spot.y = sy - 12;
+    this.touch.update(this.parent);
+    if (this.touch.boxes.n) {
+      const h = this.arrow.offsetHeight;
+      const maxX = this.parent.clientWidth - w - 6;
+      const maxY = this.parent.clientHeight - h - 6;
+      spot.x = Math.max(6, Math.min(maxX, spot.x - this.touch.left));
+      spot.y -= this.touch.top;
+      clearSpot(spot, w, h, this.touch.boxes, maxX, maxY, this.shown ? this.lastSpot : null);
+      this.lastSpot.x = spot.x;
+      this.lastSpot.y = spot.y;
+      this.shown = true;
+    }
+    this.arrow.style.transform = `translate(${spot.x.toFixed(0)}px, ${spot.y.toFixed(0)}px)`;
   }
 }

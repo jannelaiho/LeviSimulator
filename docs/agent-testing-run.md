@@ -27,7 +27,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
 
 **One-off script through the runner.** `tools/run-e2e.sh --script PATH [--gfx low|full]` runs one uncommitted script through the same build, Worker, lock and gate as a listed test, with no header and no change to `tests/`. The script imports the helpers as `../lib.mjs`, like the ones in `tests/` (the runner copies it beside `tests/` for the run and removes the copy). `--tests '<regex>'` instead runs committed scripts whose `// e2e: <name> <low|full>` header name matches. End it with `check(...)` calls and `await finish(browser)`: a script with no check counts as failed. The runner exports `ONLY`, so a script must not read a variable of that name for itself (every step would be skipped without a word). `run.sh --one NAME GFX SCRIPT` is the lower-level route; it takes the name and graphics tier as arguments and does not read the header.
 
-**Several players, many tries.** `tools/run-e2e.sh --players 2 --steps DIR` opens the players once (about a minute after the build) and keeps them open, so each further try takes seconds. Start it detached, wait until `DIR/ready.out` says `2 online` (stop waiting also when it says `ended`, or when the runner exits before the file appears, as after a failed build), then save step files into the folder (files already there run at once). Use a new folder for every run:
+**Several players, many tries.** `tools/run-e2e.sh --players 2 --steps DIR` opens the players once (about a minute after the build) and keeps them open, so each further try takes seconds. Start it detached, wait until `DIR/ready.out` says `2 online` (stop waiting also when it says `ended`, or when the runner exits before the file appears, as after a failed build), then save step files into the folder (files already there run at once). Add `--phone` to open every player as a phone (844x390, touch). Use a new folder for every run:
 
 ```js
 export default async ({ A, B, players, browser, lib }) => {
@@ -38,6 +38,8 @@ export default async ({ A, B, players, browser, lib }) => {
 ```
 
 The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again to rerun it. Player A joined first, so it has the lowest id and is the keeper of shared villagers. `touch stop` in the folder ends the run, as do half an hour without a new step, two hours in all and a browser that crashed, and `ready.out` then says `ended`. A step may take ten minutes, and `stop` waits for it. End the run before any other browser run, because it holds the runner slot. The players run the build made at the start: restart after a code change.
+
+**Close-ups and the action key.** `shot()` uses the game camera. `lib.closeUps(page, label, { x, z }, { side: [4, 1, 0], top: [0, 6, 0.1] })` saves one picture of that point from each camera offset. Without `y` it aims 1 m above the ground or floor, so give `y` for anything in the air; `null` for the point means the page's own player, at their height. Call `lib.warmCloseUps(page)` before the players do anything together (in a script, before the second one joins): the first picture blocks the page long enough for the other player to think it has left. `await lib.pressAction(page, "lift")` presses E and returns the id of the action that ran; with an id it throws, naming what E offered, instead of pressing when something else stands nearer.
 
 **After a reload** use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button.
 

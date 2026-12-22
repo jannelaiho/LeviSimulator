@@ -20,7 +20,7 @@ export class HuskyRunView {
   private readonly at = [0, 0, 0, 0];
   private readonly tail = [0, 0, 0, 0];
   private readonly mats: THREE.Material[];
-  readonly lead = { x: 0, z: 0, near: Infinity };
+  readonly lead = { x: 0, z: 0, near: Infinity, on: false, speed: 0 };
 
   constructor(private heightAt: (x: number, z: number) => number) {
     this.group.name = "husky-run";
@@ -40,7 +40,8 @@ export class HuskyRunView {
     this.lead.x = a[0];
     this.lead.z = a[1];
     this.lead.near = Math.hypot(a[0] - camX, a[1] - camZ);
-    this.group.visible = this.lead.near < SEE;
+    this.lead.speed = speed;
+    this.lead.on = this.group.visible = this.lead.near < SEE;
     if (!this.group.visible) return;
     const step = dist - this.lastDist;
     this.lastDist = dist;
@@ -88,7 +89,7 @@ export class HuskyRunView {
 
   hide(): void {
     this.fade(1);
-    this.group.visible = false;
+    this.lead.on = this.group.visible = false;
     this.lead.near = Infinity;
   }
 

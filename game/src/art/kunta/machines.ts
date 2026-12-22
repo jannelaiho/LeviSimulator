@@ -174,10 +174,11 @@ export function drawFleece(m: THREE.Material): void {
     "fleece",
     LAST,
     (chunk) => `${chunk}
+float lockStep = fwidth( vLock );
 if ( styleL.w > 0.5 ) {
   if ( vLock > -0.5 ) {
     gl_FragColor.rgb = stripWool( vTint );
-    if ( vLock < 0.12 && fwidth( vLock ) < 0.12 ) gl_FragColor.rgb = ${glsl(INKS.line)};
+    if ( vLock < 0.12 && lockStep < 0.12 ) gl_FragColor.rgb = ${glsl(INKS.line)};
   }
   gl_FragColor.a = 1.0;
 }`,

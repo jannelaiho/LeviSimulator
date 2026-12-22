@@ -77,6 +77,7 @@ float mangaFloor = 0.0;
     else if (tone > 0.4) {
       // a fair beard is hatched, or it reads as a bare chin
       bool beard = vMat == 5 && h.z < 0.03 && h.y < 0.1;
+      if (beard && h.y > 0.045 && hx < 0.03) mangaFloor = 0.85;
       tone = beard ? 0.36 : tuft > 0.7 - 0.2 * smoothstep(0.9, 0.2, key) ? 0.0 : 0.85;
     }
     else tone = vMat == 5 ? 0.0 : 0.33;

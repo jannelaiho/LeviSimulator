@@ -30,6 +30,8 @@ const NOTICE = 40;
 const CALM_R = 9;
 export const MOOSE_CALM_SPEED = 2.2;
 const CALM_WAIT = 3;
+/** bluff charges at another player, whom no kick can reach, before it gives up and goes */
+const FRIEND_BLUFFS = 3;
 const CHARGE_SPEED = 10.5;
 const BLUFF_SPEED = 8;
 export const MOOSE_BLIPS: { x: number; z: number }[] = [];
@@ -1121,6 +1123,11 @@ export class MooseHerd {
     } else if (dThreat > thr + 4 || (vr > 0.8 && dThreat > thr * 0.7)) m.agit = Math.max(0, m.agit - dt * 0.6);
     else m.agit += dt * 0.2;
     if (m.agit < 0.5) {
+      this.setState(m, "leave");
+      this.tellHere("calmLeave", m);
+      return;
+    }
+    if (m.t <= 0 && m.who !== 0 && m.bluffs >= FRIEND_BLUFFS) {
       this.setState(m, "leave");
       this.tellHere("calmLeave", m);
       return;

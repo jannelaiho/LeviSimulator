@@ -8,7 +8,7 @@ import { HELLO_WATCH, validCamId } from "./protocol";
 import { FX_BEARS, FX_EMOTE_EXT, FX_CROWD, FX_GROUPCALL, FX_NPCS, FX_SKIERS, FX_ANIMALS, FX_HUNTERS, FX_TALK } from "./protocol";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
 import { statsOptOut } from "../telemetry/optout";
-import { CLOSE_RECONNECTING } from "./resume";
+import { CLOSE_RECONNECTING, RESUME_GRACE_MS } from "./resume";
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
 
@@ -93,6 +93,8 @@ export class NetClient {
   private pingTimer = 0;
   private pingSent = 0;
   private lastRx = 0;
+  private heardAt = 0;
+  private lateHellos = 0;
   private pingOut = 0;
   private openTimer = 0;
   private stopped = true;
@@ -206,6 +208,7 @@ export class NetClient {
       const [nick, look] = this.hello();
       ws.send(JSON.stringify(this.watch ? ["h", PROTO, nick, look, null, helloInfo(), FX, HELLO_WATCH] : ["h", PROTO, nick, look, SESSION, helloInfo(), FX]));
       this.lastRx = performance.now();
+      if (this.heardAt && this.lastRx - this.heardAt > RESUME_GRACE_MS) this.lateHellos++;
       this.pingOut = 0;
       this.pingTimer = window.setInterval(() => {
         const now = performance.now();
@@ -241,6 +244,7 @@ export class NetClient {
 
   private message(data: string): void {
     this.lastRx = performance.now();
+    if (this.status === "online") this.heardAt = this.lastRx;
     if (data === "pong") {
       const rtt = performance.now() - this.pingSent;
       this.ping = this.ping < 0 ? rtt : this.ping * 0.7 + rtt * 0.3;
@@ -259,6 +263,10 @@ export class NetClient {
         const w = m[1] as Welcome;
         this.room = w.room;
         this.fails = 0;
+        // after two late hellos, a resume is of the slot made by the first one, whose welcome never arrived
+        if (this.lateHellos > 1) delete w.re;
+        this.lateHellos = 0;
+        this.heardAt = this.lastRx;
         this.setStatus("online", "");
         h.welcome(w);
         dropsHook.welcome?.(w);

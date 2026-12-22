@@ -20,6 +20,9 @@ new base without a conflict and gives exactly the head's files (main changed lin
 the branch's own). A conflict resolved by hand in Markdown (not CLAUDE.md, AGENTS.md or .claude/) or in a shared e2e test list
 (covers.json, known-failures.txt) that is exactly git's union of both sides, or a Markdown-only difference, keeps the review
 too; any other hand-resolved conflict or change still requires a review of the current head.
+A review posted while the pull request was based on another branch records the commit it was compared with. After the
+parent is squash-merged and the pull request's own commits are moved to main, the reviewed patch is taken from there, so
+the same rule compares exactly the change the reviewer saw. That does not hold when main was merged into it after that commit.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
 (a Markdown-only difference or conflict resolution also counts; test list changes do not).
@@ -197,7 +200,7 @@ if [ "$comment_only" = true ]; then
 fi
 current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
   git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
-# same_patch OLD: whether the change OLD made to its base is the head's change. Answers 0 when the verbatim patch
+# same_patch OLD [OLD_BASE]: whether the change OLD made to its base (its merge base with main by default) is the head's change. Answers 0 when the verbatim patch
 # ids match (a plain patch id ignores whitespace, which can change what code does), or when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
 # (main changed lines next to the branch's own); 1 when that replay conflicts; 2 when the head differs. A conflict
 # resolved by hand can place or change lines in ways a patch comparison does not see, so it does not count, except in
@@ -269,7 +272,7 @@ delta_in_conflicts() {
   done
 }
 same_patch() {
-  old_base=$(git -C "$worktree" merge-base "$main_sha" "$1")
+  old_base=${2:-$(git -C "$worktree" merge-base "$main_sha" "$1")}
   old_patch=$(git -C "$worktree" diff --binary "$old_base" "$1" | git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
   [ -z "$old_patch" ] || [ "$old_patch" != "$current_patch" ] || return 0
   head_tree=$(git -C "$worktree" rev-parse "$head_sha^{tree}") || return 2
@@ -288,6 +291,23 @@ same_patch() {
   # Only a review survives a comment-only fix: test:pr also checks formatting, which a comment can break.
   [ "$comment_fix_ok" = true ] && sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || return 2
 }
+# stack_base OLD: the base the clean review of OLD was posted against, when tools/review-pr.sh recorded one other than main.
+stack_base() {
+  stack_reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || return 2
+  recorded=$(printf '%s\n' "$stack_reviews" | jq -r --arg sha "$1" '[.[][]
+    | select(.commit_id == $sha and .state == "COMMENTED"
+      and ((.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings"))
+      and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))
+    | .body][-1] // ""') || return 2
+  recorded=$(printf '%s\n' "$recorded" | tr -d '\r' | sed -n 's/^<!-- reviewed against: \([0-9a-f]\{40\}\) -->$/\1/p' | tail -n 1)
+  [ -n "$recorded" ] || return 0
+  [ "$recorded" != "$1" ] && git -C "$worktree" merge-base --is-ancestor "$recorded" "$1" 2>/dev/null ||
+    refuse "the review of $1 records the base $recorded, which is not in its history; review the new head $head_sha"
+  # When OLD took main in after that base, the change recorded also holds main's own changes, which main may since have undone.
+  shared=$(git -C "$worktree" merge-base "$main_sha" "$1") || return 2
+  git -C "$worktree" merge-base --is-ancestor "$shared" "$recorded" || return 0
+  printf '%s\n' "$recorded"
+}
 if [ "$head_sha" != "$reviewed_sha" ] && sh "$(dirname "$0")/flag-flip-delta.sh" "$worktree" "$reviewed_sha" "$head_sha" "$main_sha"; then
   :
 elif [ "$head_sha" != "$reviewed_sha" ]; then
@@ -298,7 +318,8 @@ elif [ "$head_sha" != "$reviewed_sha" ]; then
   same=0
   comment_fix_ok=true
   delta_kind=lists
-  same_patch "$reviewed_sha" || same=$?
+  reviewed_base=$(stack_base "$reviewed_sha") || exit $?
+  same_patch "$reviewed_sha" "$reviewed_base" || same=$?
   [ "$same" != 1 ] ||
     refuse "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
   [ "$same" = 0 ] ||

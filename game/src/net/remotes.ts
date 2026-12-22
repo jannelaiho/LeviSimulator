@@ -49,6 +49,7 @@ import { feetDrop } from "../world/drawnRoofs";
 import { seatHeightAt } from "../world/seats";
 import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
+import { LOD } from "../npc/common";
 
 export interface CarPose {
   x: number;
@@ -1300,6 +1301,8 @@ export class RemotePlayers {
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.batch.glow.value = 0.08 + 0.25 * dark;
     const now = this.serverNow();
+    this.batch.cam.copy(this.camPos);
+    this.batch.liteR2 = LOD.full ** 2;
     this.batch.begin();
     const riders: RemotePlayer[] = [];
     for (const r of this.map.values()) {

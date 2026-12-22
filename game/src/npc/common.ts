@@ -90,7 +90,7 @@ export interface Ctx {
 }
 
 const sph = new THREE.Sphere();
-export const LOD = { near: 55, mid: 180, budget: 1 };
+export const LOD = { near: 55, mid: 180, budget: 1, full: 28 };
 /** -1 = don't draw, 0 = full detail, 1 = low-poly blocks, 2 = far single figure. */
 export function lodFor(c: Ctx, x: number, y: number, z: number, far = 380): number {
   const d2 = (x - c.cam.x) ** 2 + (y - c.cam.y) ** 2 + (z - c.cam.z) ** 2;

@@ -133,6 +133,7 @@ export class SledHill {
   carry: Carry | null = null;
   /** a place off the hill where sitting down on the sled comes before the people around, and the sled then waits for the push */
   wanted: ((x: number, z: number) => boolean) | null = null;
+  rescuing: (() => boolean) | null = null;
   private race: Race | null = null;
   private remotes = new Map<number, RemoteSled>();
   private time = 0;
@@ -1037,7 +1038,7 @@ export class SledHill {
 
   private pisteRules(s: SimState, r: Ride, dt: number): void {
     const p = s.player;
-    if (!p.pisteId || onSite(p.x, p.z) || p.speed < 1.5) {
+    if (!p.pisteId || onSite(p.x, p.z) || p.speed < 1.5 || this.rescuing?.()) {
       this.pisteT = Math.max(0, this.pisteT - dt * 0.2);
       return;
     }

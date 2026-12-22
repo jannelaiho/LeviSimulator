@@ -343,6 +343,7 @@ export default defineFeature("rescue", {
       // with others around the world goes on behind an open map
       r.update(f.paused && !net.client.isOnline ? 0 : f.dt, p.x, p.z, p.vx, p.vz, sled.driving);
     });
+    sled.rescuing = () => r.job.hauling;
     sled.wanted = (x, z) => r.canTake(x, z) && friendNear(x, z);
     const friendNear = (x: number, z: number): boolean => {
       for (const f of net.remotes.list) if (f.cur && !f.cur.interior && Math.hypot(f.cur.x - x, f.cur.z - z) < FRIEND_M) return true;
@@ -397,6 +398,7 @@ export default defineFeature("rescue", {
     ctx.onDispose(() => {
       stopListening();
       sled.wanted = null;
+      sled.rescuing = null;
       net.onWelcome = prevWelcome;
       r.dispose();
       audio.motors.splice(audio.motors.indexOf(r.motor), 1);

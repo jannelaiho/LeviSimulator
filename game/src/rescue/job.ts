@@ -267,6 +267,10 @@ export class RescueJob {
     return this.by > NOBODY || this.helper !== NOBODY;
   }
 
+  get hauling(): boolean {
+    return this.by === ME && this.cas?.phase === "loaded";
+  }
+
   /** somebody has answered the skier since they last asked, so they lie still */
   get calm(): boolean {
     return this.by !== NOBODY && this.askKey >= this.key(0) && this.calmedKey >= this.askKey;

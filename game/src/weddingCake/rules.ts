@@ -45,6 +45,8 @@ export const LINES = {
   dropped: "The barrow hits the snow. Lift it again, both of you.",
   inherited: "Your friend is gone. The cake is yours now.",
   gone: "The long cake is gone. The shop has another.",
+  goneOther: "The long cake is gone.",
+  ruinedOther: "The cake is a heap of cream.",
   helped: "The couple remembers you from the last cake. You get coffee this time.",
   done: (eur: number, cond: number) => `The couple cuts a ${grade(cond)} cake. The groom's mother gives you €${eur} and a very long hug.`,
   doneShared: (eur: number, cond: number) => `The couple cuts a ${grade(cond)} cake for the whole table. Nobody asks who Raimo is. €${eur} each.`,

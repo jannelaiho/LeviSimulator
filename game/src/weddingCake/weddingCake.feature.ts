@@ -105,13 +105,18 @@ function aim(st: WeddingSt, x: number, z: number, label: string, icon: string) {
   st.events.setErrand("wedding", st.target);
 }
 
+const shopFor = (st: WeddingSt, h: Happening): [number, number] => {
+  const [x, z] = pickFar(st.P.shops, [h.x, h.z], hash01(seedT(h), 89, 0x7764));
+  return [x, z];
+};
+
 function toShop(st: WeddingSt) {
   const h = live(st);
   if (!h) return reset(st);
   st.stage = "fetch";
   st.stageId = h.id;
   st.started = true;
-  [st.shop[0], st.shop[1]] = pickFar(st.P.shops, [h.x, h.z], hash01(seedT(h), 89, 0x7764));
+  st.shop = shopFor(st, h);
   aim(st, st.shop[0], st.shop[1], "Shop: wedding cake", "🎂");
 }
 
@@ -192,7 +197,7 @@ function startCarry(st: WeddingSt, h: Happening, cond: number, secs: number): vo
 }
 
 function tripMetres(st: WeddingSt, h: Happening): number {
-  const [x, z] = pickFar(st.P.shops, [h.x, h.z], hash01(seedT(h), 89, 0x7764));
+  const [x, z] = shopFor(st, h);
   return Math.hypot(x - h.x, z - h.z);
 }
 
@@ -218,8 +223,8 @@ function createShare(st: WeddingSt): CakeShare {
     lost: (why, b) => {
       if (why === "ruined") {
         sound(st, "splat", b.x, b.z);
-        say(LINES.ruined, "bad");
-      } else if (why === "gone") say(LINES.gone);
+        say(st.wanted ? LINES.ruined : LINES.ruinedOther, "bad");
+      } else if (why === "gone") say(st.wanted ? LINES.gone : LINES.goneOther);
       if (st.wanted) toShop(st);
       else reset(st);
     },
@@ -238,6 +243,7 @@ function createShare(st: WeddingSt): CakeShare {
       const h = live(st);
       if (!h) return reset(st);
       say(LINES.cut);
+      st.shop = shopFor(st, h);
       st.metres = tripMetres(st, h);
       startCarry(st, h, b.cond, b.secs);
     },

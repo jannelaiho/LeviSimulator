@@ -9,6 +9,8 @@ export const STRAIN_RATE = 9;
 export const TROT_MPS = 4.8;
 export const PAIR_SAFE_MPS = 4.2;
 export const PAIR_WOBBLE = 0.5;
+/** two who reach for their ends from the far side of each may stand this far apart until they have settled */
+export const LOOSE_M = SPAN_M + BREAK_M + 1.5;
 export const DROP_HIT = 15;
 export const FALL_HIT = 30;
 export const ARRIVE_M = 4.5;
@@ -28,6 +30,8 @@ const JOIN_REACH = 8;
 const SAME_CAKE_M = 4;
 /** what is seen of a friend is about this old */
 const VIEW_LAG_S = 0.2;
+const SETTLE_S = 2;
+const SAME_SECS = 1.5;
 const PAY_LATE_S = 5;
 const PAY_RANGE_M = 25;
 const LET_GO = 0;
@@ -112,6 +116,8 @@ export class BarrowJob {
   private readonly a: Mover = { x: 0, z: 0, vx: 0, vz: 0 };
   private readonly b: Mover = { x: 0, z: 0, vx: 0, vz: 0 };
   private offline = 0;
+  private lastSelf = 0;
+  private settling = 0;
   private readonly outbox: { op: CakeOp; data: number[] }[] = [];
   private lastHeld = { owner: 0, ago: Infinity };
 
@@ -181,8 +187,13 @@ export class BarrowJob {
   offered(x: number, z: number): Barrow | null {
     if (this.held || this.asked || !this.self) return null;
     if (this.mine) return this.canTake(this.mine, x, z) ? this.mine : null;
-    for (const b of this.theirs.values()) if (this.canTake(b, x, z)) return b;
+    for (const b of this.theirs.values()) if (!this.helped(b) && this.canTake(b, x, z)) return b;
     return null;
+  }
+
+  /** the other end is for the owner, who alone can tell how the cake is */
+  private helped(b: Barrow): boolean {
+    return (b.ends[0] !== 0 && b.ends[0] !== b.owner) || (b.ends[1] !== 0 && b.ends[1] !== b.owner);
   }
 
   /** the player's own cake lies here with nobody at it, connection or not */
@@ -292,7 +303,8 @@ export class BarrowJob {
     const moved = room !== this.room;
     this.self = self;
     this.room = room;
-    this.outbox.length = 0;
+    if (moved || self !== this.lastSelf) this.outbox.length = 0;
+    this.lastSelf = self;
     if (this.mine) {
       this.mine.owner = self;
       this.sayIn = 0;
@@ -316,13 +328,13 @@ export class BarrowJob {
   }
 
   /** Puts a cake between its two carriers. False, with the cake left where it was, when one is not to be seen or they are too far apart. */
-  private place(b: Barrow): boolean {
+  private place(b: Barrow, limit = LOOSE_M): boolean {
     const { a, b: k } = this;
     if (!this.seen(b.ends[0], a) || !this.seen(b.ends[1], k)) return false;
     const dx = a.x - k.x;
     const dz = a.z - k.z;
     const dist = Math.hypot(dx, dz);
-    if (dist > SPAN_M + BREAK_M) return false;
+    if (dist > limit) return false;
     b.x = (a.x + k.x) / 2;
     b.z = (a.z + k.z) / 2;
     if (dist > 0.3) b.yaw = Math.atan2(-dx, -dz);
@@ -337,12 +349,15 @@ export class BarrowJob {
     if (holding >= 0 && !able) return this.drop(b, fell ? FALL_HIT : DROP_HIT);
     if (b.ends[0] && b.ends[1]) {
       if (b.secs === 0) b.secs = dt;
-      if (!this.place(b)) return this.drop(b, DROP_HIT);
+      this.settling -= dt;
+      const settled = this.settling <= 0;
+      if (!this.place(b, settled ? SPAN_M + BREAK_M : LOOSE_M)) return this.drop(b, DROP_HIT);
       const mps = Math.hypot(this.a.vx + this.b.vx, this.a.vz + this.b.vz) / 2;
-      this.hurt(b, pairWobble(b.strain, mps) * dt);
+      this.hurt(b, pairWobble(settled ? b.strain : 0, mps) * dt);
       if (this.mine === b && Math.hypot(b.x - this.goal.x, b.z - this.goal.z) < ARRIVE_M) this.arrive(b);
       return;
     }
+    this.settling = SETTLE_S;
     if (holding >= 0) {
       if (this.endGap(b, holding, this.me.x, this.me.z) > END_REACH) this.letGo();
       return;
@@ -514,14 +529,14 @@ export class BarrowJob {
   private sameCake(mine: Barrow, b: Barrow): boolean {
     if (Math.hypot(mine.x - b.x, mine.z - b.z) > SAME_CAKE_M || (b.ends[0] && b.ends[1])) return false;
     if (this.endOf(mine, this.self) >= 0 && this.mateOf(mine)) return false;
-    return Math.abs(b.secs - mine.secs) > 0.1 ? b.secs > mine.secs : b.owner < this.self;
+    return Math.abs(b.secs - mine.secs) > SAME_SECS ? b.secs > mine.secs : b.owner < this.self;
   }
 
   private heardJoin(from: number, owner: number): void {
     const b = this.mine;
     if (!b || owner !== this.self) return;
     this.sayIn = 0;
-    if (this.endOf(b, from) >= 0 || !this.o.friends.motion(from, this.a)) return;
+    if (this.helped(b) || !this.o.friends.motion(from, this.a)) return;
     const e = this.nearestFree(b, this.a.x, this.a.z);
     if (e >= 0 && this.endGap(b, e, this.a.x, this.a.z) < JOIN_REACH) b.ends[e] = from;
   }

@@ -237,4 +237,24 @@ const arrive = (g) => {
   ok(g.label("couple") !== null, "which the couple can still give them");
 }
 
+{
+  const g = game();
+  g.go([0, 131.3]);
+  g.friend(0, 128.7);
+  g.hear("prog", [DAY, 900, 100, 0, 1300, 0, FRIEND, 0]);
+  g.secs(0.3);
+  g.press("lift");
+  g.hear("prog", [DAY, 900, 100, 0, 1300, 0, FRIEND, ME]);
+  g.secs(9);
+  ok(g.toasts.includes(M.LINES.inherited), "a passer-by inherits the cake of a friend who leaves");
+  g.net.remotes.map.clear();
+  g.net.remotes.list = [];
+  g.secs(11);
+  g.press("alone");
+  Object.assign(g.state.player, { vx: 30 });
+  g.secs(4);
+  g.state.player.vx = 0;
+  ok(g.handle.stage === "fetch" && g.errand.x === SHOP[0] && g.errand.z === SHOP[1], "and having ruined it is sent to the real shop");
+}
+
 process.exit(bad ? 1 : 0);

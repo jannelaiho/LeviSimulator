@@ -132,6 +132,7 @@ const walk = (v, ...ps) => ps.forEach((p) => (p.vz = -v));
 }
 {
   const { w, a, b } = pair();
+  w.run(2);
   walk(3, a);
   w.run(0.5);
   const strained = a.job.mine.strain;
@@ -176,20 +177,27 @@ const walk = (v, ...ps) => ps.forEach((p) => (p.vz = -v));
   ok(b.log.at(-1) === "left" && !b.job.current && b.job.theirs.size === 1, "somebody who walks away is free of it, but still sees it");
   ok(a.job.mine, "and the owner keeps it");
 }
-{
+for (const [away, keeper] of [
+  [14, 2],
+  [9, 1],
+]) {
   const { w, a, b } = pair();
   a.online = false;
   w.players = w.players.filter((p) => p !== a);
-  w.run(10);
+  w.run(away);
   ok(b.log.includes("inherited") && b.job.mine?.owner === 2, "when the owner leaves, the friend at the other end inherits the cake");
   a.online = true;
   a.job.mine.secs = 1;
   w.players.push(a);
   w.run(4);
-  ok(!a.job.mine && b.job.mine, "an owner who comes back gives way instead of a second cake");
-  lift(a);
+  const [has, other] = keeper === 1 ? [a, b] : [b, a];
+  ok(has.job.mine && !other.job.mine, `an owner back after ${away} s makes no second cake`);
+  has.job.letGo();
   w.run(0.5);
-  ok(b.job.mateOf(b.job.held) === 1, "and can take the other end");
+  lift(has);
+  lift(other);
+  w.run(1);
+  ok(has.job.held && has.job.mateOf(has.job.held) === other.id, "and the two can carry on with it");
 }
 {
   const { w, a, b } = pair();
@@ -279,6 +287,46 @@ for (const [fell, hit] of [
     `the friend ${fell ? "falling" : "driving off"} drops it as well`,
   );
   ok(a.log.length === 1 && b.log.length === 1, "and each is told once");
+}
+{
+  const { w, a, b } = pair();
+  const c = w.join(3, 0, -1);
+  a.job.letGo();
+  w.run(1);
+  ok(!near(c) && near(a), "with a friend at one end the other is for the owner only");
+  c.job.take(c.job.theirs.get(1));
+  w.run(1);
+  ok(!a.job.mine.ends.includes(3) && b.job.held, "whatever another version asks for");
+}
+{
+  const w = new World();
+  const [a, b] = [w.join(1, 0, -1.7), w.join(2, 0, M.SPAN_M + 1.7)];
+  w.run(0.5);
+  a.job.start(0, M.SPAN_M / 2, 0);
+  w.run(0.5);
+  lift(a);
+  w.run(0.3);
+  lift(b);
+  w.run(1);
+  ok(a.job.held && b.job.held && a.job.mine.cond === 100, "lifting from the far side of each end costs nothing");
+  a.z += 1.7;
+  b.z -= 1.7;
+  w.run(3);
+  ok(a.job.held && a.job.mine.cond === 100, "when they step in");
+}
+{
+  const { w, a, b } = pair();
+  w.run(2);
+  a.refuse = (op) => op === "done";
+  walk(3, a, b);
+  while (!a.paid && w.t < 90) w.run(0.1);
+  walk(0, a, b);
+  a.online = false;
+  w.run(1);
+  a.refuse = null;
+  a.online = true;
+  w.run(1);
+  ok(a.paid === 1 && b.paid === 1, "an arrival nobody heard of before the connection dropped is told afterwards");
 }
 for (const far of ["a", "b"]) {
   const p = pair();

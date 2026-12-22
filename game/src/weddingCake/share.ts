@@ -4,7 +4,7 @@ import { remoteSled } from "../net/remotes";
 import type { Pose } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
 import type { SimInput, SimState } from "../sim";
-import { ALONE_AFTER_S, type Barrow, BREAK_M, BarrowJob, type BarrowDeps, FRIEND_M, type Mover, polePace, SPAN_M, TROT_MPS } from "./barrow";
+import { ALONE_AFTER_S, type Barrow, LOOSE_M, BarrowJob, type BarrowDeps, FRIEND_M, type Mover, polePace, TROT_MPS } from "./barrow";
 import { BarrowView, disposeCake } from "./model";
 import { polePose } from "./pose";
 import { CAKE_QID } from "./proto";
@@ -125,7 +125,7 @@ export class CakeShare {
     }
     const [f, k] = this.ends;
     let { x, z, yaw } = b;
-    if (b.ends[0] && b.ends[1] && this.at(b.ends[0], f, pos) && this.at(b.ends[1], k, pos) && Math.hypot(f.x - k.x, f.z - k.z) < SPAN_M + BREAK_M) {
+    if (b.ends[0] && b.ends[1] && this.at(b.ends[0], f, pos) && this.at(b.ends[1], k, pos) && Math.hypot(f.x - k.x, f.z - k.z) < LOOSE_M) {
       x = (f.x + k.x) / 2;
       z = (f.z + k.z) / 2;
       yaw = Math.atan2(k.x - f.x, k.z - f.z);

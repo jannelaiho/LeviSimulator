@@ -89,6 +89,7 @@ export class CharStore {
   private idx: Index;
   private unwritten = new Map<string, Partial<CharMeta>>();
   private removed = new Set<string>();
+  private unkept = new Set<string>();
   /** The character on the slopes in this tab, who outlives a delete in another one. */
   playing: string | null = null;
   migrated = false;
@@ -193,7 +194,7 @@ export class CharStore {
     this.idx.gone = [...(this.idx.gone ?? []), id].slice(-GONE_KEEP);
     this.unwritten.delete(id);
     this.removed.add(id);
-    ls.del(saveKey(id));
+    this.clearSave(id);
     for (const k of PER_CHAR_KEYS) ls.del(k + id);
     if (this.idx.active === id) this.idx.active = this.idx.list[0]?.id ?? null;
     this.write();
@@ -203,9 +204,17 @@ export class CharStore {
     return ls.get(saveKey(id));
   }
   writeSave(id: string, json: string): boolean {
-    return ls.set(saveKey(id), json);
+    const kept = ls.set(saveKey(id), json);
+    if (kept) this.unkept.delete(id);
+    else this.unkept.add(id);
+    return kept;
+  }
+  /** Whether the last save of that character reached the disk. */
+  isKept(id: string): boolean {
+    return !this.unkept.has(id);
   }
   clearSave(id: string): void {
+    this.unkept.delete(id);
     ls.del(saveKey(id));
   }
 

@@ -54,6 +54,17 @@ ok(
   !M.readHeap(JSON.stringify(h), h.until) && !M.readHeap("{", now) && !M.readHeap('{"place":{}}', now) && !M.readHeap(null, now),
   "an old or broken one does not",
 );
+const own = M.newHeap(place, cannon, 3, now);
+const half = 30 * 60_000;
+const keep = (at, newState, drift = 0) => M.keepOwnDay(own, at, false, false, newState, drift);
+keep(now, true);
+const before = M.heapGrown(own, now);
+ok(keep(now + half, true) && Math.abs(M.heapGrown(own, now + half) - before) < 1e-9, "a long stay on the title screen leaves the heap as grown");
+ok(!keep(now + half + 16, false, -16), "an ordinary frame waits for the next save");
+ok(keep(now + half + 32, false, -M.realMs(8 * 60)), "a night slept through is saved at once");
+ok(M.heapGrown(own, now + half + 32) === 1, "and the saved heap is whole");
+const loaded = M.readHeap(JSON.stringify(own), now + 2 * half);
+ok(loaded?.seenOffline === now + 2 * half, "a loaded heap remembers when the own day was last followed");
 const late = M.newHeap(place, cannon, 6.9999, now);
 ok(M.heapGrown(late, late.ready) === 1, "a cannon fixed at the last moment still makes a heap");
 const closed = M.readHeap(JSON.stringify({ ...h, seenOffline: now + 1000 }), h.until + 5000);

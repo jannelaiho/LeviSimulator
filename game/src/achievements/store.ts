@@ -24,6 +24,14 @@ export class AchStore extends KeptJson<Data> {
     return (this.d.chars[char] = cleanChar(c));
   }
 
+  get stored(): boolean {
+    try {
+      return localStorage.getItem(KEY) !== null;
+    } catch {
+      return false;
+    }
+  }
+
   peek(char: string): CharAch | undefined {
     return this.d.chars[char];
   }

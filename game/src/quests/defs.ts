@@ -116,7 +116,7 @@ export interface QuestPlaces {
   blackPistes: Set<string>;
   bars: { x: number; z: number; id: string }[];
   gondolaTop: Pt2;
-  funPark: Pt2 | null;
+  funPark: Target | null;
   village: Pt2;
 }
 
@@ -191,6 +191,7 @@ export const handsFull = (c: QCtx): string => (c.s.carry?.hand?.sips ? "your han
 const giverT = (c: QCtx, id: GiverId, icon = "❗"): Target => ({ ...c.giver(id), label: `Talk to ${GIVERS[id].name}`, icon });
 export const REINDEER_PACE = 8;
 export const lostT = (r: QuestRun, name: string, icon: string): Target => ({ x: r.x, z: r.z, label: `${name} (go back for him)`, icon });
+const funParkT = (_r: QuestRun, c: QCtx): Target | null => c.places.funPark;
 const inVenue = (s: SimState, id: string) => s.player.venueId === id || (!!s.interior?.id && s.interior.id.split(":")[0] === id);
 
 const happyHourAhead = (s: SimState): boolean => hourOfDay(s) >= 12 && hourOfDay(s) < 17;
@@ -300,8 +301,9 @@ export const QUESTS: QuestDef[] = [
     id: "backflip",
     giver: "instructor",
     title: "Send it",
-    pitch: '"Today\'s lesson: the backflip. Jump, hold S in the air to rotate back, let go, land on your feet. Skis or no skis. Insurance is your problem."',
-    steps: ["Land a clean backflip (jump, hold S in the air)"],
+    pitch:
+      '"Today\'s lesson: the backflip. Find a big jump, hold S in the air to rotate back, let go, land on your feet. Skis or no skis. Insurance is your problem."',
+    steps: ["Land a clean backflip off a big jump (hold S in the air)"],
     reward: { money: 35, fun: 20 },
     tick(r, c) {
       if (c.landed === 1) return "done";
@@ -310,14 +312,15 @@ export const QUESTS: QuestDef[] = [
         c.toast("That was a FRONT flip. Pirjo said BACK. Pirjo is disappointed but also impressed.", "info");
       }
     },
+    target: funParkT,
     done: "Backflip landed! Somewhere a physiotherapist just got a little richer.",
   },
   {
     id: "butt_slide",
     giver: "instructor",
     title: "Bum boarding 101",
-    pitch: `"Before skis, the basics. Sit down on a slope and slide 200 metres on your butt. ${SKIS_KEY} without skis. Every Finn learns this before walking."`,
-    steps: ["Butt-slide 200 m down any slope"],
+    pitch: `"Before skis, the basics. Sit down on a slope (Shift+${SKIS_KEY}) and slide 200 metres on your butt. Every Finn learns this before walking."`,
+    steps: [`Sit down on any slope (Shift+${SKIS_KEY}) and slide 200 m`],
     reward: { money: 20, fun: 15 },
     tick(r, c) {
       const p = c.s.player;
@@ -668,7 +671,7 @@ export const QUESTS: QuestDef[] = [
     giver: "instructor",
     title: "Style points",
     pitch:
-      "\"The judges at the Fun Park want a chain. Land tricks one after another, no crash, a few seconds apart: the multiplier grows. 300 points in one combo. Then I'll stop calling you 'the fridge'.\"",
+      "\"The judges at the Junior Park want a chain. Land tricks one after another, no crash, a few seconds apart: the multiplier grows. 300 points in one combo. Then I'll stop calling you 'the fridge'.\"",
     steps: ["Score a 300-point trick combo (land flips/spins back to back, no crash)"],
     reward: { money: 50, fun: 30 },
     start(r, c) {
@@ -683,7 +686,7 @@ export const QUESTS: QuestDef[] = [
         c.sayAt(c.s.player.x, c.s.player.z, "Combo broken. The judges look away politely.");
       }
     },
-    target: (r, c) => (c.places.funPark && r.n === 0 ? { ...c.places.funPark, label: "Fun Park (jumps)", icon: "🛹" } : null),
+    target: (r, c) => (r.n === 0 ? funParkT(r, c) : null),
     progress: (r, c) => `combo now ${liveChain(c.s)} · best ${r.n} / 300`,
     done: "300-point combo! Pirjo holds up a scorecard. It says '7'. Then she flips it: it was a '10' upside down. Probably.",
   },

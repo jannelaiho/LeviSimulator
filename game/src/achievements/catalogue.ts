@@ -1016,6 +1016,16 @@ const DEFS: AchDef[] = [
     rw: R3,
   },
   {
+    id: "sunrise",
+    group: "Village life",
+    name: "Is That the Sun?",
+    desc: "Stand on top of the fell when the sun comes back after the polar night.",
+    m: "deed:sunrise",
+    n: [1],
+    pts: [25],
+    rw: [M],
+  },
+  {
     id: "cabin",
     group: "Collecting",
     name: "Mökki Magnate",

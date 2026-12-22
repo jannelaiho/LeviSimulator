@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { type ArtSkyFrame, artMaterial, artOnSky, artPaintSky, artValue } from "../art/hooks";
 import { rng } from "./util";
-import { makeSkylineTexture, SKYLINE_GLSL } from "./skyline";
+import { makeSkylineTexture, SKYLINE_GLSL, skylineSlope } from "./skyline";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { Aurora } from "../render/aurora";
@@ -10,6 +10,7 @@ import { weather } from "../render/weather";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
 import { quality } from "../render/quality";
 import { place } from "../place";
+import { sunEdge } from "../season/firstSunrise";
 import { sunAltAz, type SunPos } from "../season/solar";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
@@ -64,6 +65,13 @@ const LOW_SUN = {
   dir: new THREE.Color("#ffb074"),
   glow: new THREE.Color("#ffb47a"),
 };
+const DISC_EDGE = [0.99994, 0.999958] as const;
+const LOW_DISC_EDGE = [0.99974, 0.9998] as const;
+const SUN_DISC_R = 0.0215;
+const EDGE_LIGHT_SLOPE = 0.05;
+const EDGE_GLARE = 1.6;
+const FELL_SHADE_M = 400;
+const FELL_LIT_M = 530;
 const SUN_LIFT = artValue("sunLift", 0.5);
 const _sunDir = new THREE.Vector3();
 const _pos: SunPos = { alt: 0, az: 0 };
@@ -141,6 +149,7 @@ export class Sky {
   private readonly artSky: ArtSkyFrame;
   twilight = 0;
   sunUp = 0;
+  private wisps = 1;
 
   constructor(scene: THREE.Scene) {
     this.group.name = "sky";
@@ -157,6 +166,7 @@ export class Sky {
         uRidge: { value: 1 },
         uSunDir: { value: this.sunDir },
         uSunAmt: { value: 0 },
+        uDisc: { value: new THREE.Vector2(...DISC_EDGE) },
         uCover: { value: 0.3 },
         uOct: { value: quality.tier === "low" ? 3 : 5 },
         uCloudOff: { value: new THREE.Vector2() },
@@ -180,7 +190,7 @@ export class Sky {
         uniform float uRidge;
         uniform vec3 uSunDir, uCloudLit, uCloudDark;
         uniform float uSunAmt, uCover, uOct, uCirrus;
-        uniform vec2 uCloudOff;
+        uniform vec2 uCloudOff, uDisc;
         varying vec3 vDir;
         float hash(vec2 p) {
           p = fract(p * vec2(123.34, 456.21));
@@ -246,8 +256,8 @@ export class Sky {
           }
           // the sun: a hard bright disc with a tight halo, hidden behind thick cloud
           float sm = dot(d, uSunDir);
-          float sunVis = uSunAmt * step(0.0, d.y) * (1.0 - cloudA * 0.9);
-          col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.1 + pow(max(sm, 0.0), 14.0) * 0.03)
+          float sunVis = uSunAmt * step(-0.03, d.y) * (1.0 - cloudA * 0.9);
+          col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(uDisc.x, uDisc.y, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.1 + pow(max(sm, 0.0), 14.0) * 0.03)
             + vec3(1.0, 0.72, 0.45) * uSunAmt * (1.0 - cloudA * 0.6) * pow(max(sm, 0.0), 5.0) * 0.05;
           if (uRidge > 0.0 && d.y < SKYLINE_TOP) {
             float glowTint = uGlowAmt * (0.35 + 0.65 * pow(south, 3.0));
@@ -483,6 +493,8 @@ export class Sky {
         this.twilight = Math.max(this.twilight, S);
       }
     }
+    const edge = D > 0.01 ? 0 : this.showSunEdge(h, cl, bz);
+    if (edge > 0) lift = Math.max(lift, edge * SUN_LIFT);
     // Apply snow visibility after the sun has chosen the sky palette and clear-air range.
     const snow = THREE.MathUtils.smoothstep(fallingSnowVisual(), 0.26, 0.83);
     const storm = stormVisual(bz);
@@ -500,12 +512,15 @@ export class Sky {
       u.uGlowAmt.value *= 1 - veil;
       for (let i = 0; i < 3; i++) FOG_A[i] *= 1 - veil;
     }
-    SUN_DISC.amount = S;
+    SUN_DISC.amount = Math.max(S, edge);
     SUN_DISC.lift = lift;
     // The disc is hidden by overcast and blizzard, and stays down while the real sun is below the horizon (the light's height is clamped).
     u.uSunAmt.value = S * (1 - cl) * (1 - cl) * (1 - bz) * THREE.MathUtils.smoothstep(_pos.alt / DEG, 0, 1.5);
+    (u.uDisc.value as THREE.Vector2).fromArray(edge > 0 ? LOW_DISC_EDGE : DISC_EDGE);
+    if (edge > 0) u.uSunAmt.value = edge * (this.artOnSky ? 1 : EDGE_GLARE);
     if (S > 0.001) this.sunDir.copy(_sunDir).normalize();
-    this.setClouds(t, S, cl, bz, grey, greyLight);
+    this.setClouds(t, Math.max(S, edge * 0.5), cl, bz, grey, greyLight);
+    if (D <= 0.01) u.uCover.value *= this.wisps;
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     this.hemi.color.lerp(AURORA_LIGHT.color, AURORA_LIGHT.amount * this.auroraVis());
@@ -522,6 +537,40 @@ export class Sky {
       a.blizzard = bz;
       this.artOnSky(a);
     }
+  }
+
+  /** The first days after the polar night: only the upper edge of the sun rolls along the southern fells, and the village stays in the shade of its own. */
+  private showSunEdge(h: number, cl: number, bz: number): number {
+    const noon = weather.sunNoon ?? 12;
+    const half = weather.sunHalf ?? 0;
+    const eye = this.group.position;
+    const share = sunEdge(h, noon, half);
+    this.wisps = half > 0 && half < 1 ? THREE.MathUtils.smoothstep(Math.abs(h - noon) - half, 0.1, 1.2) : 1;
+    if (share <= 0) return 0;
+    const lit = share ** 0.6 * (1 - cl) * (1 - cl) * (1 - bz) * THREE.MathUtils.smoothstep(eye.y, FELL_SHADE_M, FELL_LIT_M);
+    if (lit < 0.002) return 0;
+    sunAltAz(place.latitude, weather.sunElev ?? 0, h - noon, _pos);
+    const x = -Math.sin(_pos.az),
+      z = Math.cos(_pos.az);
+    this.sunDir.set(x, skylineSlope(eye.x, eye.y, eye.z, x, z) + SUN_DISC_R * (1.9 * share - 1), z).normalize();
+    const u = this.domeMat.uniforms;
+    (u.uHorizon.value as THREE.Color).lerp(LOW_SUN.horizon, lit * 0.9);
+    (u.uMid.value as THREE.Color).lerp(LOW_SUN.mid, lit * 0.5);
+    (u.uZenith.value as THREE.Color).lerp(LOW_SUN.zenith, lit * 0.35);
+    (u.uGlow.value as THREE.Color).lerp(LOW_SUN.glow, lit);
+    u.uGlowAmt.value = Math.max(u.uGlowAmt.value, 1.15 * lit);
+    this.fog.color.copy(u.uHorizon.value as THREE.Color);
+    this.hemi.color.lerp(LOW_SUN.hemiSky, lit * 0.7);
+    this.hemi.groundColor.lerp(LOW_SUN.hemiGround, lit * 0.7);
+    this.hemi.intensity *= 1 - 0.35 * lit;
+    this.dir.color.lerp(LOW_SUN.dir, lit);
+    this.dir.intensity = THREE.MathUtils.lerp(this.dir.intensity, SUNNY.dirI, lit);
+    this.dir.position
+      .normalize()
+      .lerp(_sunDir.set(x, EDGE_LIGHT_SLOPE, z), lit)
+      .multiplyScalar(1000);
+    this.sunUp = Math.max(this.sunUp, lit);
+    return lit;
   }
 
   get zenithColor(): THREE.Color {

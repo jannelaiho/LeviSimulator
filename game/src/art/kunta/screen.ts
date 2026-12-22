@@ -1,18 +1,21 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ArtFrame, ArtScreen } from "../hooks";
-import { backdrop } from "./hour";
+import { Air } from "./air";
+import { AIR, Backdrop } from "./hour";
 import { glsl, INKS } from "./inks";
 import { clearHaze } from "./patch";
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }";
 const FS = `
-uniform sampler2D tColor, tDepth;
+uniform sampler2D tColor, tDepth, tAir;
 uniform vec4 uProj;
 uniform vec2 uRes, uSlide;
 uniform mat4 uCam;
 uniform vec3 uSky, uHill, uSun;
-uniform float uNight, uOutdoor, uS;
+uniform float uNight, uOutdoor, uS, uAir;
+uniform vec4 uWeather; // lid of cloud, row of clouds, falling snow, aurora curtain
+uniform float uReach, uQueue;
 varying vec2 vUv;
 const vec3 LINE = ${glsl(INKS.line)};
 
@@ -24,36 +27,57 @@ float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.
   return mix( mix( hash( i ), hash( i + vec2( 1, 0 ) ), f.x ), mix( hash( i + vec2( 0, 1 ) ), hash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
 float pen( float d, float px, float w ) { return 1.0 - smoothstep( w - 0.5, w + 0.5, abs( d ) / px ); }
 
+// falling snow hangs in three sheets of tracing paper, one behind the other
+float sheets( float far ) { return 0.4 * smoothstep( 0.25, 0.32, far ) + 0.35 * smoothstep( 0.5, 0.6, far ) + 0.25 * smoothstep( 0.85, 1.0, far ); }
+
 // lamplight marks alpha without adding colour: over the sky that is no smoke
 float puffAt( vec4 t ) { return smoothstep( 0.14, 0.32, t.a ) * step( 0.02, max( t.r, max( t.g, t.b ) ) ); }
 
 vec3 backcloth( vec3 d, float px ) {
   float el = asin( clamp( d.y, -1.0, 1.0 ) ), az = atan( d.x, -d.z );
   vec3 c = uSky;
-  if ( uNight > 0.5 ) {
+  float open = 1.0 - uWeather.x;
+  if ( uNight > 0.01 ) {
     vec2 g = vec2( az, el ) * 9.0, id = floor( g ), f = fract( g ) - 0.2 - 0.6 * vec2( hash( id ), hash( id + 3.7 ) );
-    if ( hash( id + 9.1 ) > 0.72 && el > 0.12 ) c = mix( c, ${glsl(INKS.paper)}, 1.0 - smoothstep( 1.0 * uS, 1.0 * uS + 1.0, length( f ) / 9.0 / px ) );
-    // the aurora is a curtain with a hem: one fill, one outline, four folds
-    float a = az - 0.1, on = smoothstep( -1.25, -1.2, a ) * smoothstep( 1.35, 1.3, a );
-    float hem = 0.44 + 0.13 * sin( a * 1.7 + 0.4 ) + 0.02 * abs( sin( a * 9.0 ) );
-    float top = hem + 0.34 + 0.07 * sin( a * 2.6 + 2.0 );
-    float in_ = min( min( el - hem, top - el ), min( a + 1.25, 1.35 - a ) );
-    if ( in_ > 0.0 ) c = ${glsl("#7fc29a")};
-    float fold = abs( fract( a * 2.8648 ) - 0.5 ) / 2.8648;
-    float inkA = max( pen( in_, px, 1.1 * uS ), in_ > 0.0 && el < top - 0.09 - 0.08 * hash( vec2( floor( a * 2.8648 ), 2.0 ) ) ? pen( 0.1745 - fold, px, 0.8 * uS ) : 0.0 );
-    c = mix( c, LINE, inkA );
-  } else {
+    if ( hash( id + 9.1 ) > 0.72 && el > 0.12 ) c = mix( c, ${glsl(INKS.paper)}, uNight * open * ( 1.0 - smoothstep( 1.0 * uS, 1.0 * uS + 1.0, length( f ) / 9.0 / px ) ) );
+    float moon = acos( clamp( dot( d, vec3( 0.6352, 0.4388, 0.6352 ) ), -1.0, 1.0 ) ) - 0.04;
+    c = mix( c, mix( moon < 0.0 ? ${glsl(INKS.paper)} : c, LINE, pen( moon, px, 1.1 * uS ) ), uNight * open );
+    // the aurora is a curtain with a hem, drawn along its rail as in a school hall: closed it hangs in tight pleats at one end
+    float pull = uWeather.w * uNight;
+    if ( pull > 0.02 ) {
+      float w = 2.6 * pull, a = az + 1.15, t = a / pull - 1.25;
+      float hem = 0.44 + 0.13 * sin( t * 1.7 + 0.4 ) + 0.02 * abs( sin( t * 9.0 ) );
+      float top = hem + 0.34 + 0.07 * sin( t * 2.6 + 2.0 );
+      float in_ = min( min( el - hem, top - el ), min( a, w - a ) );
+      if ( in_ > 0.0 ) c = ${glsl("#7fc29a")};
+      float pleat = t * 2.8648, fold = ( 0.5 - abs( fract( pleat ) - 0.5 ) ) / 2.8648 * pull;
+      float ink = max( pen( in_, px, 1.1 * uS ), in_ > 0.0 && el < top - 0.09 - 0.08 * hash( vec2( floor( pleat ), 2.0 ) ) ? pen( fold, px, 0.8 * uS ) : 0.0 );
+      c = mix( c, LINE, ink );
+    }
+  }
+  if ( uNight < 0.99 ) {
     vec3 s = normalize( vec3( uSun.x, 0.17, uSun.z ) );
     float r = acos( clamp( dot( d, s ), -1.0, 1.0 ) ) - 0.05;
-    if ( r < 0.0 ) c = ${glsl(INKS.butter)};
-    c = mix( c, LINE, pen( r, px, 1.1 * uS ) );
+    c = mix( c, mix( r < 0.0 ? ${glsl(INKS.butter)} : c, LINE, pen( r, px, 1.1 * uS ) ), ( 1.0 - uNight ) * open );
+  }
+  // clouds are all of one approved size, and wait in a row
+  if ( uWeather.y > 0.02 && el > 0.2 && el < 0.5 ) {
+    float slot = ( az + uQueue ) * 2.2282, id = mod( floor( slot ), 14.0 );
+    float grown = smoothstep( 0.0, 0.25, uWeather.y * 1.3 - hash( vec2( id, 4.0 ) ) );
+    if ( grown > 0.45 ) {
+      vec2 q = vec2( ( fract( slot ) - 0.5 ) * 0.42, el - 0.31 ) / grown;
+      float body = min( min( length( q - vec2( -0.075, 0.018 ) ) - 0.036, length( q - vec2( -0.008, 0.034 ) ) - 0.056 ), length( q - vec2( 0.072, 0.012 ) ) - 0.04 );
+      body = max( body, -q.y ) * grown;
+      vec3 fill = mix( ${glsl(INKS.paper)}, uHill, uNight );
+      c = mix( c, mix( body < 0.0 ? fill : c, LINE, pen( body, px, 1.0 * uS ) ), ( 1.0 - uWeather.z ) * smoothstep( 0.45, 0.65, grown ) );
+    }
   }
   // the fells are bald, round and few
   float ridge = 0.028 + 0.010 * sin( az * 3.0 + 2.0 ) + 0.007 * sin( az * 7.0 + 4.6 );
   float x = mod( az - 0.95 + 3.14159, 6.28318 ) - 3.14159, x2 = mod( az + 2.0 + 3.14159, 6.28318 ) - 3.14159;
   ridge = max( ridge, max( 0.13 * exp( -pow( abs( x ) / 0.85, 2.6 ) ), 0.072 * exp( -pow( abs( x2 ) / 0.7, 2.4 ) ) ) );
   if ( el < ridge ) c = uHill;
-  return mix( c, LINE, pen( el - ridge, px, 0.9 * uS ) );
+  return mix( c, LINE, pen( el - ridge, px, 0.9 * uS ) * ( 1.0 - uWeather.z ) );
 }
 
 void main() {
@@ -72,28 +96,30 @@ void main() {
       float puff = puffAt( g );
       vec3 own = g.rgb / max( g.a, 0.01 );
       bool dyed = max( own.r, max( own.g, own.b ) ) - min( own.r, min( own.g, own.b ) ) > 0.25;
-      c = mix( c, dyed ? min( own, 1.0 ) : uNight > 0.5 ? vec3( 0.52, 0.62, 0.70 ) : ${glsl(INKS.paper)}, puff );
+      c = mix( c, dyed ? min( own, 1.0 ) : mix( ${glsl(INKS.paper)}, vec3( 0.52, 0.62, 0.70 ), uNight ), puff );
       vec2 t = 1.3 * uS / uRes;
-      float lo = 1.0, hi = 0.0;
+      float lo = 1.0, hi = 0.0, close = w0;
       for ( int i = 0; i < 4; i++ ) {
         vec2 o = i < 2 ? vec2( i == 0 ? t.x : -t.x, 0.0 ) : vec2( 0.0, i == 2 ? t.y : -t.y );
         float a = puffAt( texture2D( tColor, uv + o ) );
+        close = max( close, invZ( uv + o ) );
         lo = min( lo, a ); hi = max( hi, a );
       }
       c = mix( c, LINE, ( hi - lo ) * step( dp, 1.0 ) );
+      // the soft rim of a house is lost in the snow together with the house
+      if ( close > w0 * 1.01 ) c = mix( c, uSky, sheets( uReach / close ) );
     } else c = g.rgb; // a room brings its own backdrop (rooms.ts), with whatever hangs in the air in front of it
   } else {
     if ( uOutdoor > 0.5 ) c = mix( c, ${glsl(INKS.paper)}, 0.4 * smoothstep( 45.0, 320.0, dist ) );
-    if ( uNight > 0.5 ) {
     vec3 dark = c * vec3( 0.40, 0.53, 0.66 ) + vec3( 0.03, 0.05, 0.08 );
-    c = mix( dark, c, smoothstep( 0.62, 0.8, g.a ) );
-    }
+    c = mix( c, dark, uNight * ( 1.0 - smoothstep( 0.62, 0.8, g.a ) ) );
   }
+  if ( dp < 0.999999 ) c = mix( c, uSky, sheets( dist * uReach ) );
   float r = max( 0.75, uS * mix( 0.85, 1.35, 1.0 - smoothstep( 4.0, 40.0, dist ) ) );
   // the ground draws its own lines; seen flat, its facets would leave rows of specks
   bool ground = abs( g.a - 0.96 ) < 0.012 || abs( g.a - 0.34 ) < 0.02;
   float lo = ground ? 0.06 : 0.03, hi = ground ? 0.2 : 0.14;
-  float edge = 0.0, seam = 0.0, darkest = 1.0;
+  float edge = 0.0, seam = 0.0, darkest = 1.0, nearest = w0;
   for ( int i = 0; i < 4; i++ ) {
     float an = float( i ) * 0.7854;
     vec2 dir = vec2( cos( an ), sin( an ) ) / uRes, o = dir * r;
@@ -101,6 +127,7 @@ void main() {
     for ( int k = 0; k < 3; k++ ) {
       vec2 p = dir * max( 0.5, r + ( float( k ) - 1.0 ) * 0.9 );
       float a = invZ( uv + p ), b = invZ( uv - p );
+      nearest = max( nearest, max( a, b ) );
       hit += 0.3334 * smoothstep( lo, hi, abs( w0 * 2.0 - a - b ) / max( w0, max( a, b ) ) );
     }
     edge = max( edge, hit );
@@ -114,7 +141,18 @@ void main() {
   seam *= smoothstep( 0.6, 0.9, darkest ) * step( 0.02, abs( g.a - 0.9 ) ) * ( 1.0 - smoothstep( 18.0, 60.0, dist ) );
   if ( ground ) seam = 0.0;
   edge *= 1.0 - 0.82 * smoothstep( 30.0, 160.0, dist );
-  c = mix( c, LINE, max( edge, seam ) );
+  c = mix( c, LINE, max( edge, seam ) * ( 1.0 - smoothstep( 0.25, 0.85, uReach / nearest ) ) );
+  if ( uAir > 0.5 ) {
+    vec4 air = texture2D( tAir, uv );
+    if ( air.a > 0.01 ) c = mix( c, min( air.rgb / air.a, 1.0 ), min( air.a * 2.0, 1.0 ) );
+    vec2 t = 0.9 * uS / uRes;
+    float lo = 1.0, hi = 0.0;
+    for ( int i = 0; i < 4; i++ ) {
+      float a = smoothstep( 0.6, 0.85, texture2D( tAir, uv + ( i < 2 ? vec2( i == 0 ? t.x : -t.x, 0.0 ) : vec2( 0.0, i == 2 ? t.y : -t.y ) ) ).a );
+      lo = min( lo, a ); hi = max( hi, a );
+    }
+    c = mix( c, LINE, hi - lo );
+  }
   gl_FragColor = vec4( c, 1.0 );
 }`;
 
@@ -149,12 +187,15 @@ export class StripScreen implements ArtScreen {
   private readonly draw: THREE.ShaderMaterial;
   private readonly drawQuad: FullScreenQuad;
   private readonly printQuad: FullScreenQuad;
+  private readonly air: Air;
+  private readonly cloth = new Backdrop();
 
   constructor(private readonly sun: THREE.Vector3) {
     clearHaze();
     const depth = new THREE.DepthTexture(1, 1);
     depth.type = THREE.UnsignedIntType;
     this.rt = new THREE.WebGLRenderTarget(1, 1, { depthTexture: depth });
+    this.air = new Air(this.rt);
     const uRes = { value: new THREE.Vector2(1, 1) };
     this.draw = new THREE.ShaderMaterial({
       depthTest: false,
@@ -164,12 +205,17 @@ export class StripScreen implements ArtScreen {
       uniforms: {
         tColor: { value: this.rt.texture },
         tDepth: { value: depth },
+        tAir: { value: this.air.rt.texture },
+        uAir: { value: 0 },
+        uWeather: { value: new THREE.Vector4() },
+        uReach: { value: 0 },
+        uQueue: { value: 0 },
         uProj: { value: new THREE.Vector4() },
         uRes,
         uSlide: { value: new THREE.Vector2() },
         uCam: { value: new THREE.Matrix4() },
-        uSky: { value: new THREE.Vector3() },
-        uHill: { value: new THREE.Vector3() },
+        uSky: { value: this.cloth.sky },
+        uHill: { value: this.cloth.hill },
         uSun: { value: this.sun },
         uNight: { value: 0 },
         uOutdoor: { value: 1 },
@@ -195,12 +241,17 @@ export class StripScreen implements ArtScreen {
     }
     this.rt.setSize(w, h);
     this.plate.setSize(w, h);
+    this.air.setSize(w, h);
     (this.draw.uniforms.uRes.value as THREE.Vector2).set(w, h);
     this.draw.uniforms.uS.value = Math.max(0.6, h / 900);
   }
 
-  render(renderer: THREE.WebGLRenderer, { scene, camera: view, night, outdoor, lightSteps }: ArtFrame): void {
+  render(renderer: THREE.WebGLRenderer, { dt, scene, camera: view, night, outdoor, lightSteps }: ArtFrame): void {
     const camera = view as THREE.PerspectiveCamera;
+    const cloth = this.cloth;
+    // a storm event pulls the fog in after the sky has spoken
+    if (outdoor && scene.fog) AIR.fogFar = (scene.fog as THREE.Fog).far;
+    cloth.update(dt, night, outdoor);
     renderer.setRenderTarget(this.rt);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
@@ -208,17 +259,17 @@ export class StripScreen implements ArtScreen {
     renderer.render(scene, camera);
     lightSteps[3] = 0;
     const u = this.draw.uniforms;
+    u.uAir.value = this.air.render(renderer, scene, camera, dt, cloth.reach, cloth.night) ? 1 : 0;
     const P = camera.projectionMatrix.elements;
     (u.uProj.value as THREE.Vector4).set(1 / P[0], 1 / P[5], camera.near, camera.far);
     (u.uCam.value as THREE.Matrix4).copy(camera.matrixWorld);
     camera.getWorldDirection(_d);
     const focal = (u.uRes.value as THREE.Vector2).y * 0.5 * P[5];
     (u.uSlide.value as THREE.Vector2).set(Math.atan2(_d.x, -_d.z) * focal, Math.asin(_d.y) * focal);
-    const dark = outdoor && night > 0.5;
-    const cloth = backdrop(dark, outdoor);
-    u.uSky.value = cloth.sky;
-    u.uHill.value = cloth.hill;
-    u.uNight.value = dark ? 1 : 0;
+    (u.uWeather.value as THREE.Vector4).set(cloth.lid, cloth.clouds, cloth.veil, cloth.curtain);
+    u.uReach.value = cloth.reach;
+    u.uQueue.value = cloth.slide;
+    u.uNight.value = cloth.night;
     u.uOutdoor.value = outdoor ? 1 : 0;
     renderer.setRenderTarget(this.plate);
     this.drawQuad.render(renderer);

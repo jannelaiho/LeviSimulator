@@ -5,12 +5,13 @@ export const TAG_TREE = 0.25;
 
 /**
  * Scene alpha tells the brush what it is looking at: what lives gets a drawn line, the rest is brushwork.
- * Low graphics draws straight to the screen, where the same alpha would let the page shine through.
+ * Only a render target gets it, told by its linear colours: on a canvas (low graphics, the profile portraits)
+ * the same alpha would let the page shine through.
  */
 export function tagged(fragmentShader: string, tag: number): string {
   const at = "#include <dithering_fragment>";
   if (!fragmentShader.includes(at)) throw new Error("painted: a material has no place for its tag");
-  return fragmentShader.replace(at, `${at}\n#ifndef TONE_MAPPING\ngl_FragColor.a = ${tag.toFixed(2)};\n#endif`);
+  return fragmentShader.replace(at, `${at}\nif (linearToOutputTexel(vec4(0.5)).r < 0.51) gl_FragColor.a = ${tag.toFixed(2)};`);
 }
 
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];

@@ -10,10 +10,10 @@ async function load(style) {
   const start = style ? `import { useArtStyle } from "./src/art/hooks.ts"; import style from "./src/art/${style}/index.ts"; useArtStyle(style);` : "";
   const out = await build({
     stdin: {
-      contents: `import "./use-style"; import * as THREE from "three"; import { StylePass } from "./src/render/style.ts"; import { artMaterial, artOnFrame, artModel } from "./src/art/hooks.ts";
+      contents: `import "./use-style"; import * as THREE from "three"; import { StylePass } from "./src/render/style.ts"; import { artMaterial, artOnFrame, artModel, artValue } from "./src/art/hooks.ts";
         import { surfacePatch } from "./src/npc/body/shader.ts"; import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts";
         import { Aurora } from "./src/render/aurora.ts"; import { treeColors } from "./src/art/painted/spruce.ts";
-        export { THREE, StylePass, artMaterial, artOnFrame, artModel, surfacePatch, parseBody, Sky, buildTerrain, Aurora, treeColors };`,
+        export { THREE, StylePass, artMaterial, artOnFrame, artModel, artValue, surfacePatch, parseBody, Sky, buildTerrain, Aurora, treeColors };`,
       resolveDir: root,
       loader: "ts",
     },
@@ -61,7 +61,8 @@ const person = (m) => {
 
 const figure = person(painted);
 ok(
-  figure.fragmentShader.includes("gl_FragColor.a = 0.50;") && !person(today).fragmentShader.includes("gl_FragColor.a = 0.50;"),
+  figure.fragmentShader.includes("if (linearToOutputTexel(vec4(0.5)).r < 0.51) gl_FragColor.a = 0.50;") &&
+    !person(today).fragmentShader.includes("gl_FragColor.a = 0.50;"),
   "people are marked as alive, only in this style",
 );
 ok(
@@ -106,11 +107,7 @@ for (const mesh of [ground.mesh, ground.detail]) {
   mesh.material.onBeforeCompile(shader);
   const s = shader.fragmentShader;
   ok(
-    s.includes("vec3 fresh = ") &&
-      s.includes("* 0.42 * uSnowDay") &&
-      !s.includes("(1.0 - fr * 0.6) * 0.2;") &&
-      !s.includes("float gl = lobe") &&
-      !s.includes("float spk2 = step"),
+    s.includes("vec3 fresh = ") && s.includes("* 0.42 * uSnowDay") && !s.includes("(1.0 - fr * 0.6) * 0.2;") && s.includes("float glintF = 0.0 * "),
     `${mesh.name || "ground"}: painted snow, no glow or glitter`,
   );
 }
@@ -121,6 +118,13 @@ ok(
 );
 const tree = painted.artModel("tree");
 const size = (g) => g.getAttribute("position").count / 3;
+ok(new painted.StylePass(0).compMat.uniforms.tDab.value === brush.uniforms.tDab.value, "one sheet of dabs serves every new pass");
+const outline = (allowed) => painted.artValue("outline", { line: 0, lineFar: 110, ao: 0, allowed }).line;
+ok(outline(true) === 1 && outline(false) > 0 && outline(false) < 0.05, "turning outlines off keeps the brush and drops the lines");
+ok(
+  [0, 1].every((t) => size(tree(t, 1)) < 160 && size(tree(t, 2)) < 420),
+  "far and low graphics spruces stay light",
+);
 ok(
   size(tree(0, 0)) > size(tree(0, 2)) && size(tree(0, 2)) > size(tree(0, 1)) && tree(2, 0) === null,
   "spruces get lighter with distance and pines stay as they are",

@@ -26,6 +26,12 @@ const told = (keep, now = NOON) => keep.joinMarks(now).map(readRoster);
     keep.joinMarks(NOON).every((d) => validQuest("roster", "roofload", d)),
     "the message fits the limits of a quest message",
   );
+  const busy = new RoofKeep();
+  busy.hear("mark", [2, 5, 80, 0, 0], NOON);
+  ok(
+    busy.hear("mark", [2, 5, 30, 0, 0], MIDNIGHT + 1000) && told(busy, MIDNIGHT + 1000)[0].fell[5] === 30,
+    "the same part cleared again after midnight is news, also when nobody joined in between",
+  );
   const woken = new RoofKeep();
   woken.load(JSON.parse(JSON.stringify(keep.save())));
   ok(JSON.stringify(told(woken)) === JSON.stringify([a, b]), "the room remembers them asleep");

@@ -373,6 +373,7 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
 }
 const FAR_DAY = 30_000;
 {
+  let slept = 0;
   let work = null,
     frame = null,
     heard = null;
@@ -395,7 +396,7 @@ const FAR_DAY = 30_000;
     world: { ...world, isOnRoad: () => false, roofs: town.roofInfo, doors: town.doors, roofMaterial: new M.THREE.MeshLambertMaterial(), shapeRoof() {} },
     scene: new M.THREE.Scene(),
     get: (k) => (k === "net" ? net : { plan }),
-    maybe: (k) => (k === "daily" ? { now: () => (FAR_DAY + 0.5) * 86_400_000 } : undefined),
+    maybe: (k) => (k === "daily" ? { now: () => (FAR_DAY + 0.5 + slept) * 86_400_000 } : undefined),
     state: () => s,
     push: (c) => {
       cmds.push(c.cmd);
@@ -542,6 +543,7 @@ const FAR_DAY = 30_000;
   ok(cmds.length === before.cmds, "another player, a broken message and an old day clear no roof");
   Object.assign(p, { x: later.roof.x + later.roof.reach + 5, z: later.roof.z });
   heard(-1, "", "roster", roster(today));
+  frame({ playing: false, paused: false, dt: 1 / 20, state: s });
   ok(cmds.length === before.cmds, "what the room tells waits for the game to run");
   run(0.2);
   const rec = s.roofload[later.roof.key];
@@ -558,6 +560,16 @@ const FAR_DAY = 30_000;
   heard(-1, "", "roster", roster(today - 1));
   run(0.2);
   ok(cmds.length === known && rec.door === today, "heard again after a reconnect, or from yesterday, it changes nothing");
+  const other = work.sites[5];
+  heard(-1, "", "roster", roster(today - 1, { roof: 5, door: 0 }));
+  run(0.2);
+  ok(s.roofload[other.roof.key].days[0] === today - 1, "what was cleared just before midnight counts for that day");
+  slept = 3;
+  heard(-1, "", "roster", roster(today + 3, { roof: 5, door: 0 }));
+  run(0.2);
+  ok(s.roofload[other.roof.key].days[0] === today + 3, "a device that slept for days takes the news of the day it wakes on");
+  slept = 0;
+  work.setDayShift(work.dayShift);
 
   const [, , torn] = ids;
   const all = work;

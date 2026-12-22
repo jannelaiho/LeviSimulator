@@ -275,6 +275,7 @@ class RoofWork {
   }
 
   private takeTold(): void {
+    this.readDay();
     for (const { roof: index, day, door, fell } of this.told) {
       const site = this.sites.find((q) => q.roof.index === index);
       if (!site || Math.abs(day - this.day) > 1) continue;

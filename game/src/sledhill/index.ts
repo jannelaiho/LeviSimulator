@@ -257,9 +257,11 @@ export class SledHill {
     return this.ride?.behind === null;
   }
 
-  /** The sled stays where it is until the player pushes off. */
-  waitForPush(): void {
-    if (this.ride && this.driving) this.ride.hold = true;
+  /** The sled stays where it is until the player pushes off; false when it cannot, as behind a snowmobile. */
+  waitForPush(): boolean {
+    if (!this.ride || !this.driving || (this.o.net.towDriver?.() ?? -1) >= 0) return false;
+    this.ride.hold = true;
+    return true;
   }
 
   private nearRack(s: SimState, r = 3.2): boolean {

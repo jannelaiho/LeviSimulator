@@ -342,34 +342,37 @@ export default defineFeature("rescue", {
       for (const f of net.remotes.list) if (f.cur && !f.cur.interior && Math.hypot(f.cur.x - x, f.cur.z - z) < FRIEND_M) return true;
       return false;
     };
-    const near = (s: { player: { x: number; z: number }; interior?: unknown }) => !s.interior && r.canTake(s.player.x, s.player.z);
-    registerAction({
-      id: "rescue.load",
-      key: "E",
-      blocks: true,
-      priority: PRIORITY.seat + 12,
-      label: (s) => (sled.driving && near(s) ? "Load the skier onto your sled" : null),
-      run: (s) => {
-        if (!sled.driving || !near(s)) return false;
-        const wait = s.player.speed < WAIT_SPEED && friendNear(s.player.x, s.player.z);
-        if (wait) sled.waitForPush();
-        ctx.toast(wait ? r.load() + WAIT_LINE : r.load(), "good");
-      },
-      at: () => (r.job.cas ? { x: r.job.cas.x, z: r.job.cas.z, y: r.group.position.y } : null),
-    });
-    registerAction({
-      id: "rescue.call",
-      key: "E",
-      blocks: true,
-      priority: 736,
-      // not while carrying a sled: E there sits down on it, which is how a tow starts
-      label: (s) => (!sled.carry && near(s) ? "Call ski patrol" : null),
-      run: (s) => {
-        if (sled.carry || !near(s)) return false;
-        ctx.toast(r.call(), "good");
-      },
-      at: () => (r.job.cas ? { x: r.job.cas.x, z: r.job.cas.z, y: r.group.position.y } : null),
-    });
+    const near = (s: SimState): boolean => !s.interior && r.canTake(s.player.x, s.player.z);
+    // a friend beside the skier must not take E away from the skier; alone the nearest thing wins as anywhere
+    for (const withFriend of [true, false]) {
+      const offered = (s: SimState): boolean => near(s) && friendNear(s.player.x, s.player.z) === withFriend;
+      registerAction({
+        id: withFriend ? "rescue.loadWithFriend" : "rescue.load",
+        key: "E",
+        blocks: withFriend,
+        priority: PRIORITY.seat + 12,
+        label: (s) => (sled.driving && offered(s) ? "Load the skier onto your sled" : null),
+        run: (s) => {
+          if (!sled.driving || !near(s)) return false;
+          const wait = s.player.speed < WAIT_SPEED && friendNear(s.player.x, s.player.z) && sled.waitForPush();
+          ctx.toast(wait ? r.load() + WAIT_LINE : r.load(), "good");
+        },
+        at: () => (r.job.cas ? { x: r.job.cas.x, z: r.job.cas.z, y: r.group.position.y } : null),
+      });
+      registerAction({
+        id: withFriend ? "rescue.callWithFriend" : "rescue.call",
+        key: "E",
+        blocks: withFriend,
+        priority: 736,
+        // not while carrying a sled: E there sits down on it, which is how a tow starts
+        label: (s) => (!sled.carry && offered(s) ? "Call ski patrol" : null),
+        run: (s) => {
+          if (sled.carry || !near(s)) return false;
+          ctx.toast(r.call(), "good");
+        },
+        at: () => (r.job.cas ? { x: r.job.cas.x, z: r.job.cas.z, y: r.group.position.y } : null),
+      });
+    }
     const caring = (s: SimState): boolean => onFeet(s) && !join.busy && !sled.seatOffered(s) && r.canCare(s.player.x, s.player.z, !!s.player.butt);
     registerAction({
       id: "rescue.care",

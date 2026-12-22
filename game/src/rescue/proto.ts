@@ -3,9 +3,10 @@ import type { WireState } from "../net/protocol";
 /**
  * A shared injured skier rides on the quest relay with quest id "rescue". `day` is the world day of the happening; `step` goes up
  * by one each time somebody takes the skier or lets them go, so the later step is always the true one:
- *   open  [day, step, ageDs, xDm, zDm]   I called the ski patrol this long ago for the skier lying at x, z
+ *   open  [day, step, ageDs, xDm, zDm]   the ski patrol was called this long ago for the skier lying at x, z
  *   prog  [day, step, ageDs, xDm, zDm]   I have had the skier on my sled this long
- *   leave [day, step, ageDs, xDm, zDm]   the skier was let go this long ago and lies at x, z
+ *   leave [day, step, ageDs, xDm, zDm, sure]  the skier was let go this long ago and lies at x, z; sure = 1 when their driver
+ *                                             said so, 0 when the driver fell silent and the place is where they were last seen
  *   mark  [day, step, ask]               I calmed the skier when they asked for the nth time
  *   done  [day, step, lead]              the skier is safe; lead = the player who saw to it, 0 when not known
  * Old servers relay these unchecked, so a client runs validRescue on what it hears too.
@@ -28,7 +29,8 @@ export function validRescue(op: string, d: readonly unknown[], s?: WireState | n
   if (op === "mark") return d.length === 3 && n(2, 0, MAX_ASK);
   if (op === "done") return d.length === 3 && n(2, 0, MAX_ID - 1);
   if (op !== "open" && op !== "prog" && op !== "leave") return false;
-  if (d.length !== 5 || !n(1, 1, MAX_STEP) || !n(2, 0, MAX_AGE_DS) || !n(3, -MAX_POS_DM, MAX_POS_DM) || !n(4, -MAX_POS_DM, MAX_POS_DM)) return false;
+  if (d.length !== (op === "leave" ? 6 : 5) || (op === "leave" && !n(5, 0, 1))) return false;
+  if (!n(1, 1, MAX_STEP) || !n(2, 0, MAX_AGE_DS) || !n(3, -MAX_POS_DM, MAX_POS_DM) || !n(4, -MAX_POS_DM, MAX_POS_DM)) return false;
   if (op !== "prog" || s === undefined) return true;
   return !!s && !s[11] && Math.hypot((d[3] as number) * 10 - s[0], (d[4] as number) * 10 - s[2]) <= SLED_RANGE_CM;
 }

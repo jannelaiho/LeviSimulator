@@ -7,7 +7,9 @@ const out = await build({
     contents: [
       `export { RescueJob } from "./src/rescue/job.ts";`,
       `export * from "./src/rescue/rules.ts";`,
-      `export { Rescue } from "./src/rescue/rescue.feature.ts";`,
+      `export { Rescue, default as rescueFeature } from "./src/rescue/rescue.feature.ts";`,
+      `export { SledHill } from "./src/sledhill/index.ts";`,
+      `export { actionById } from "./src/player/actions.ts";`,
       `export { Actors } from "./src/events/actors.ts";`,
       `export { Group } from "three";`,
       `export { validRescue } from "./src/rescue/proto.ts";`,
@@ -46,7 +48,8 @@ class World {
   now = SKIER.start + 0.5;
   room = "levi";
 
-  join(id, x = SKIER.x, z = SKIER.z) {
+  /** `keep`: the same browser as before, so what it saved is still there. */
+  join(id, x = SKIER.x, z = SKIER.z, keep = false) {
     const p = { id, x, z, vx: 0, vz: 0, sledding: false, online: true, paid: [], lines: [], standing: 0, towed: 0 };
     const players = {
       get: () => undefined,
@@ -55,7 +58,7 @@ class World {
           .map((o) => [o.id, { cur: { x: o.x, z: o.z } }])
           [Symbol.iterator](),
     };
-    store.clear();
+    if (!keep) store.clear();
     p.job = new M.RescueJob({
       base: () => BASE,
       pay: (eur, text) => p.paid.push({ eur, text }),
@@ -74,7 +77,7 @@ class World {
         },
         players,
         send: (op, data) => {
-          if (!p.online) return false;
+          if (!p.online || p.refuse?.(op)) return false;
           const q = M.validQuest(op, "rescue", data);
           this.sent.push([p.id, op, ...q.data]);
           this.queue.push({ from: p.id, op, data: q.data });
@@ -98,7 +101,8 @@ class World {
       for (const p of this.players) {
         p.x += p.vx * DT;
         p.z += p.vz * DT;
-        p.job.sync(SKIER, this.now);
+        if (p.asleep) continue;
+        p.job.sync(this.gone ? null : SKIER, this.now);
         for (const m of mail) if (p.online && m.from !== p.id) p.job.hear(m.from, m.op, m.data);
         p.job.update(DT, p.x, p.z, p.vx, p.vz, p.sledding);
       }
@@ -114,6 +118,12 @@ class World {
 const load = (p) => {
   p.job.load();
   p.sledding = true;
+};
+/** `p` keeps up with `driver` and answers the skier every time. */
+const beside = (p, driver) => {
+  p.x = driver.x;
+  p.z = driver.z;
+  if (p.job.canCare(p.x, p.z)) p.job.care();
 };
 const phases = (w) => w.players.map((p) => p.job.cas?.phase ?? "none").join();
 const apart = (a, b) => Math.hypot(a.job.cas.x - b.job.cas.x, a.job.cas.z - b.job.cas.z);
@@ -256,7 +266,8 @@ const apart = (a, b) => Math.hypot(a.job.cas.x - b.job.cas.x, a.job.cas.z - b.jo
   w.queue.push({ from: 2, op: "done", data: [DAY, 1, 2] }, { from: 2, op: "open", data: [DAY, 5, 10, 10000, 10000] });
   w.run(1);
   ok(a.job.cas?.phase === "down" && b.job.cas, "news from a player who was never near the skier is ignored");
-  w.queue.push({ from: 2, op: "done", data: [DAY - 1, 1, 0] });
+  w.join(3);
+  w.queue.push({ from: 3, op: "done", data: [DAY - 1, 1, 0] });
   w.run(1);
   ok(a.job.cas?.phase === "down", "yesterday's news changes nothing");
 }
@@ -279,6 +290,222 @@ const apart = (a, b) => Math.hypot(a.job.cas.x - b.job.cas.x, a.job.cas.z - b.jo
   w.room = "other";
   w.run(0.2);
   ok(a.job.cas.phase === "loaded", "a driver who changes rooms keeps the skier");
+}
+
+for (const helper of [false, true]) {
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  load(a);
+  w.tow(a, 70, () => beside(b, a));
+  const again = new World().join(helper ? 2 : 1, SKIER.x, SKIER.z, true);
+  again.job.sync(SKIER, w.now);
+  ok(
+    !again.job.cas && !again.job.load() && !again.paid.length,
+    `${helper ? "helper" : "driver"}: after a reload the skier is still safe and cannot be earned again`,
+  );
+}
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  load(a);
+  w.tow(a, 45, () => beside(b, a));
+  a.online = false;
+  w.run(15);
+  ok(!a.job.cas && b.job.cas?.phase === "down", "the driver brings the skier in while offline");
+  a.online = true;
+  w.run(5);
+  ok(!b.job.cas && b.paid.length === 1 && a.paid.length === 1, "once back, the helper hears of it and is paid too");
+}
+
+{
+  const w = new World();
+  const [a, b, c] = [w.join(1), w.join(2), w.join(3)];
+  w.run(1);
+  load(a);
+  w.tow(a, 5);
+  a.online = false;
+  w.run(12);
+  for (const p of [b, c]) Object.assign(p, { x: b.job.cas.x, z: b.job.cas.z });
+  load(b);
+  w.run(60, () => c.job.canCare(c.x, c.z) && c.job.care());
+  a.online = true;
+  const before = w.sent.length;
+  w.run(20);
+  ok(!a.job.cas && b.job.cas?.phase === "loaded" && c.job.cas?.phase === "loaded", "an old rescue does not end the one a friend is helping with");
+  ok(w.sent.length - before < 25, `and nobody argues about it (${w.sent.length - before} messages in 20 s)`);
+  w.tow(b, 70, () => beside(c, b));
+  ok(b.paid.length === 1 && c.paid.length === 1, "the new driver and the helper are both paid");
+}
+
+{
+  const w = new World();
+  const [low, a] = [w.join(2), w.join(9)];
+  w.run(1);
+  load(a);
+  w.tow(a, 5);
+  a.online = false;
+  w.run(14);
+  a.sledding = false;
+  a.vz = 0;
+  w.run(1);
+  ok(apart(low, a) > 30, "a silent driver takes the skier further before letting go");
+  a.online = true;
+  w.run(10);
+  ok(apart(low, a) < 1 && low.job.cas.phase === "down", "the driver's word on where the skier lies goes before a guess");
+}
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  load(a);
+  w.run(4);
+  a.asleep = true;
+  w.run(12);
+  load(b);
+  w.run(20);
+  a.asleep = false;
+  a.job.hear(2, "leave", [DAY, 2, 5, 10000, 10000, 0]);
+  w.run(5);
+  ok(b.job.cas.phase === "loaded" && !b.job.canCare(b.x, b.z) && a.job.canCare(a.x, a.z), "a driver whose phone slept does not take the skier back");
+}
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  b.job.hear(1, "leave", [DAY, 9999, 0, 10000, 10000, 1]);
+  load(a);
+  w.run(0.3);
+  ok(b.job.cas.phase === "loaded", "a made-up step does not end the sharing");
+  b.job.hear(1, "prog", [DAY, 2, 0, 5000]);
+  b.job.hear(1, "prog", [DAY, 2, 0, "a", 0]);
+  ok(b.job.cas.x > 900, "malformed news is ignored, whatever the server lets through");
+  let tries = 0;
+  b.refuse = (op) => op === "mark" && ++tries < 3;
+  w.run(4);
+  b.job.care();
+  ok(!a.job.calm, "an answer the message limit holds back");
+  w.run(3);
+  ok(a.job.calm && tries === 3, "is sent again until it gets through");
+}
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  a.job.call();
+  w.run(3);
+  a.online = false;
+  w.run(14);
+  const late = w.join(3);
+  w.run(10);
+  ok(late.job.cas?.phase === "patrol" && Math.abs(late.job.patrol.t - b.job.patrol.t) < 1, "the caller left: the others tell a newcomer about the patrol");
+  w.run(30);
+  ok(!late.job.cas && !b.job.cas && !b.job.patrol && !b.paid.length, "and it takes the skier away for all of them");
+}
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  a.job.call();
+  w.run(5, () => b.job.canCare(b.x, b.z) && b.job.care());
+  b.job.hear(1, "done", [DAY, 1, 1]);
+  w.run(60);
+  ok(b.paid.length === 1 && !b.job.patrol, "news of the rescue ahead of the patrol pays the helper once");
+}
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  load(a);
+  let tries = 0;
+  a.refuse = (op) => op === "done" && ++tries < 3;
+  w.run(0.5);
+  w.gone = true;
+  w.tow(a, 70, () => beside(b, a));
+  ok(tries === 3 && b.paid.length === 1, "the happening is over before the news got out: the helper still hears of it");
+}
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  load(a);
+  w.run(0.5);
+  a.online = false;
+  w.room = "other";
+  w.run(0.3);
+  ok(b.job.cas?.phase === "down" && b.job.canTake(SKIER.x, SKIER.z), "somebody who changes rooms finds that room's own skier");
+  ok(!b.job.canTake(SKIER.x + M.REACH_M + 1, SKIER.z), "who can be taken only from close by");
+}
+
+{
+  store.clear();
+  const sent = [];
+  let heard = null;
+  let frame = null;
+  const none = () => {};
+  const state = { player: { x: 20, z: 0, vx: 0, vz: 0, yaw: 0, speed: 0, mode: "walk" }, time: SKIER.start + 2 };
+  const net = {
+    client: { isOnline: true, room: "levi" },
+    selfId: 2,
+    remotes: { map: new Map(), list: [] },
+    sendQuest: (op, id) => sent.push(`${id} ${op}`),
+    listenQuest: (_id, f) => {
+      heard = f;
+      return none;
+    },
+  };
+  const today = { ...SKIER, x: 20, z: 0, end: SKIER.start + 240 };
+  const parts = {
+    events: { places: { torch: { base: [500, 0] } }, rules: { active: () => today } },
+    sledHill: { driving: false, carry: null, seatOffered: () => false, waitForPush: () => true },
+    net,
+    join: { busy: false },
+  };
+  M.rescueFeature.mount({
+    get: (k) => parts[k],
+    world: { heightAt: () => 0 },
+    scene: new M.Group(),
+    npcs: { extras: [] },
+    state: () => state,
+    push: none,
+    toast: none,
+    debug: none,
+    onDispose: none,
+    onFrame: (_phase, f) => {
+      frame = f;
+    },
+  });
+  const secs = (n) => {
+    for (let t = 0; t < n; t += DT) frame({ state, dt: DT, paused: false });
+  };
+  const offered = () => ["call", "callWithFriend", "care"].filter((k) => M.actionById(`rescue.${k}`).label(state)).join();
+  secs(0.3);
+  ok(offered() === "call", "in the game: beside the skier E calls the patrol");
+  net.remotes.list.push({ cur: { x: 21, z: 0 } });
+  ok(offered() === "callWithFriend", "with a friend there too, before anything else");
+  heard(1, "P1", "prog", [DAY, 1, 0, 200, 0]);
+  secs(4);
+  ok(offered() === "care", "a friend's message reaches the rescue, and E then keeps the skier calm");
+  M.actionById("rescue.care").run(state);
+  ok(sent.includes("rescue mark"), "and the answer is sent");
+}
+
+{
+  const hill = (ride, tow = -1) => Object.assign(Object.create(M.SledHill.prototype), { ride, o: { net: { towDriver: () => tow } } });
+  ok(hill({ behind: null, hold: true }).driving && hill({ behind: null, hold: false }).driving, "an own sled counts as driving, also while it waits");
+  ok(!hill({ behind: 4 }).driving && !hill(null).driving, "a passenger or somebody on foot drives none");
+  const free = hill({ behind: null, hold: false });
+  ok(free.waitForPush() && free.ride.hold && !free.towable, "a sled can be told to wait for the push");
+  const roped = hill({ behind: null, hold: false }, 3);
+  ok(!roped.waitForPush() && !roped.ride.hold && roped.towable, "but not behind a snowmobile, which would lose it");
 }
 
 {
@@ -306,7 +533,10 @@ const apart = (a, b) => Math.hypot(a.job.cas.x - b.job.cas.x, a.job.cas.z - b.jo
   ok(M.validRescue("prog", prog, s(1000, 1005)) && !M.validRescue("prog", prog, s(1200, 1000)), "only somebody beside the skier can say they tow them");
   ok(!M.validRescue("prog", prog, null) && !M.validRescue("prog", prog, s(1000, 1000, "v1")), "nobody tows from indoors or before being seen");
   ok(
-    !M.validRescue("leave", [DAY, 1, 0, 0]) && !M.validRescue("done", [1e7, 1, 0]) && !M.validRescue("join", [DAY, 1, 0]),
+    M.validRescue("leave", [DAY, 1, 0, 0, 0, 1]) &&
+      !M.validRescue("leave", [DAY, 1, 0, 0, 0]) &&
+      !M.validRescue("done", [1e7, 1, 0]) &&
+      !M.validRescue("join", [DAY, 1, 0]),
     "malformed rescue messages are refused",
   );
 }

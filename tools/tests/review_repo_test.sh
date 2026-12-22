@@ -17,7 +17,7 @@ case "$*" in
   'api repos/upstream/project/pulls/42')
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
-    echo '[[{"state":"COMMENTED","commit_id":"old","body":"Verdict: blocking findings"}]]' ;;
+    printf '[[{"state":"COMMENTED","commit_id":"%s","body":"Verdict: blocking findings"}]]\n' "${REVIEWED_SHA:-old}" ;;
   'api --paginate --slurp repos/upstream/project/pulls/43/files?per_page=100') cat "$BIG" ;;
   'api repos/upstream/project/pulls/43')
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
@@ -98,11 +98,11 @@ cd "$repo"
 git config user.name t
 git config user.email t@example.com
 save() { git add -A && git commit -qm "$1" && git rev-parse HEAD; }
-seq 1 40 >a.txt
+{ seq 1 40; seq 11 40; } >a.txt
 echo b >b.txt
 save base >/dev/null
 git checkout -q -b some-branch
-sed -i.bak 's/^20$/twenty/' a.txt && rm a.txt.bak
+sed -i.bak '20s/.*/twenty/' a.txt && rm a.txt.bak
 reviewed=$(save change)
 git checkout -q main
 sed -i.bak 's/^2$/two/' a.txt && rm a.txt.bak
@@ -133,12 +133,17 @@ jq -Rs --arg sha "$reviewed" '{commit_id: $sha, event: "COMMENT", body: ., comme
 accepts "$merged" "$tmp/before-main.json"
 jq '.comments[0].path = "a.txt"' "$tmp/before-main.json" >"$tmp/moved-lines.json"
 refuses "$merged" "$tmp/moved-lines.json" 'line numbers may be off'
+REVIEWED_SHA=$merged refuses "$merged" "$tmp/before-main.md" 'already has a review of its own'
 BASE_REF=parent-branch refuses "$merged" "$tmp/before-main.md" 'pull request head is now'
 echo more >>b.txt
 refuses "$(save 'a change nobody reviewed')" "$tmp/before-main.md" 'pull request head is now'
 git checkout -q -b rewritten origin/main
-sed -i.bak 's/^20$/twenty/' a.txt && rm a.txt.bak
+sed -i.bak '20s/.*/twenty/' a.txt && rm a.txt.bak
 refuses "$(save 'the same change, not on top of the reviewed commit')" "$tmp/before-main.md" 'pull request head is now'
+git checkout -q -B some-branch "$reviewed"
+git merge -q --no-commit --no-ff main
+sed -i.bak -e '20s/.*/20/' -e '50s/.*/twenty/' a.txt && rm a.txt.bak
+refuses "$(save 'a merge that moves the reviewed line to a twin place')" "$tmp/before-main.md" 'pull request head is now'
 git checkout -q -B some-branch "$reviewed"
 git merge -q --no-commit --no-ff main
 echo slipped >>b.txt

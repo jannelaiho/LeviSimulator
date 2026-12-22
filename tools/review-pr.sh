@@ -18,7 +18,7 @@ A review without the heading "## Independent review of <hash>" gets it for the p
 unless it is Markdown that names other commits and not that head. A heading that is there must name that head (7 or more hex digits);
 post refuses a review written for an older commit, because the merge gate reads the latest review. A review of an
 older commit of the branch is accepted, and the output says so, when only main was merged in since: the change against
-main is then the same (as tools/open-pr.sh leaves a claude/… branch). --force skips that check, for a review that really covers the head although its heading names another commit.
+main is then the same (as tools/open-pr.sh leaves a claude/… branch), and the head has no review of its own. --force skips that check, for a review that really covers the head although its heading names another commit.
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
 A review of a pull request based on another branch than main gets a last line naming the commit it was compared with,
 which lets tools/merge-pr.sh keep the review after the parent is merged.
@@ -47,17 +47,16 @@ default_repo() {
   case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
 }
 
-# only_main_since REVIEWED HEAD: REVIEWED is an ancestor of HEAD and both make the same change to main. Prints REVIEWED in full.
+# only_main_since REVIEWED HEAD: REVIEWED is an ancestor of HEAD, and replaying its change on the main that HEAD holds gives
+# exactly HEAD's files. Patch ids would not do: they ignore where in a file a line sits. Prints REVIEWED in full.
 only_main_since() {
   old=$(git rev-parse -q --verify "$1^{commit}" 2>/dev/null) || return 1
   git merge-base --is-ancestor "$old" "$2" 2>/dev/null || return 1
-  old_patch=$(patch_of "$old") && new_patch=$(patch_of "$2") || return 1
-  [ -n "$old_patch" ] && [ "$old_patch" = "$new_patch" ] || return 1
+  old_base=$(git merge-base origin/main "$old" 2>/dev/null) || return 1
+  new_base=$(git merge-base origin/main "$2" 2>/dev/null) || return 1
+  replayed=$(git merge-tree --write-tree --merge-base="$old_base" "$new_base" "$old" 2>/dev/null) || return 1
+  [ "$replayed" = "$(git rev-parse "$2^{tree}")" ] || return 1
   printf '%s\n' "$old"
-}
-patch_of() {
-  patch_base=$(git merge-base origin/main "$1" 2>/dev/null) || return 1
-  git diff --binary "$patch_base" "$1" | git patch-id --verbatim | cut -d' ' -f1
 }
 
 mode=${1-}
@@ -231,8 +230,12 @@ case "$mode" in
         *) [ -n "$covers" ] || fail "the review is for $reviewed but the pull request head is now $head_sha; review the new head, or pass --force if it still covers it" ;;
       esac
     fi
-    [ -z "$covers" ] ||
+    if [ -n "$covers" ]; then
+      reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || exit 2
+      ! printf '%s\n' "$reviews" | jq -e --arg sha "$head_sha" 'any(.[][]; .commit_id == $sha and ((.body // "") | contains("Verdict:")))' >/dev/null ||
+        fail "the head $head_sha already has a review of its own, which this one of the older $covers would override; pass --force if it should"
       printf 'review-pr: the review is of %s; the head %s only took in main since and makes the same change, so it is accepted\n' "$covers" "$head_sha" >&2
+    fi
     # The review is posted on the pushed head; commits only on this machine were not reviewed, and a plain git push
     # to a pull request's branch has silently not arrived before.
     local_branch=$(git branch --show-current 2>/dev/null || true)

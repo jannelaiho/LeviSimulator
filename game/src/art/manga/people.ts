@@ -43,7 +43,7 @@ float mangaFloor = 0.0;
       float jaw = smoothstep(0.08, 0.066, h.y + hx * 0.1) * smoothstep(0.004, 0.02, h.y);
       lines += jaw * step(0.35, vFace.w) * step(0.012, abs(h.y - my) + max(0.0, hx - wide))
         * line(fract(h.y * 95.0 + hx * 20.0) - 0.5, 0.11) * step(0.5, fract(h.x * 70.0 + floor(h.y * 95.0 + hx * 20.0) * 0.37));
-      ink = step(0.5, vAway < 1.6 ? max(ink, lines) : ink);
+      ink = step(0.5, vAway < 1.1 ? max(ink, lines) : ink);
       if (ink > 0.5) mangaFloor = 1.0;
     }
     diffuseColor.rgb = skin * (1.0 - clamp(ink, 0.0, 1.0));

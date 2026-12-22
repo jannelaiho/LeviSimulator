@@ -1,4 +1,5 @@
-import { clamp, day, pick, rand, toast } from "./state";
+import { CLUB_CLOSE_H } from "./clubs";
+import { clamp, pick, rand, toast } from "./state";
 import { tempC } from "./pee";
 import type { SimState, SimWorld } from "./types";
 import type { CoatCommand, CoatState } from "./coatTypes";
@@ -11,6 +12,23 @@ export function coatOf(s: SimState): CoatState {
 }
 
 export const jacketOff = (s: SimState): boolean => !!s.coat?.at;
+
+const nightOf = (s: SimState): number => Math.floor((s.time - CLUB_CLOSE_H * 60) / 1440) + 1;
+
+function clearTicket(c: CoatState): void {
+  c.at = null;
+  c.name = "";
+  c.ticket = 0;
+  c.chill = Math.min(c.chill, 30);
+  c.warned = false;
+}
+
+export function giveJacketBack(s: SimState, venueId: string): boolean {
+  const c = s.coat;
+  if (c?.at !== venueId) return false;
+  clearTicket(c);
+  return true;
+}
 
 const kindOf = (s: SimState, w: SimWorld, id: string | null | undefined) => (id ? w.features.venues.find((v) => v.id === id)?.kind : undefined);
 
@@ -30,7 +48,7 @@ export function applyCoatCommand(s: SimState, cmd: CoatCommand, w: SimWorld): vo
     c.ticket = rand(s) < 0.04 ? 666 : 10 + Math.floor(rand(s) * 290);
     c.at = it.id;
     c.name = name;
-    c.day = day(s);
+    c.day = nightOf(s);
     c.warned = false;
     c.sweat = 0;
     toast(
@@ -46,7 +64,7 @@ export function applyCoatCommand(s: SimState, cmd: CoatCommand, w: SimWorld): vo
   }
   if (!c.at) return void toast(s, "You're already wearing your jacket. The attendant offers to take it. €3.");
   if (c.at !== it.id) return void toast(s, `Wrong narikka. Your jacket (#${c.ticket}) is at ${c.name}.`, "bad");
-  const overnight = day(s) > c.day;
+  const overnight = nightOf(s) > c.day;
   toast(
     s,
     overnight
@@ -57,11 +75,7 @@ export function applyCoatCommand(s: SimState, cmd: CoatCommand, w: SimWorld): vo
         ]),
     "good",
   );
-  c.at = null;
-  c.name = "";
-  c.ticket = 0;
-  c.chill = Math.min(c.chill, 30);
-  c.warned = false;
+  clearTicket(c);
 }
 
 export function coatStopsLeave(s: SimState, w: SimWorld): boolean {

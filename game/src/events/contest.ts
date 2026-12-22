@@ -150,7 +150,7 @@ export class Contests {
 
   /** I have been away and may not have heard yet what friends did meanwhile. */
   get catchingUp(): boolean {
-    return this.catchUp > 0;
+    return this.catchUp > 0 || (!this.link.online() && this.lost < LOST_S);
   }
 
   /** Friends still in the race whose result could change mine. */

@@ -320,6 +320,25 @@ const best = Math.min(...g.derbyHeat(HEAT, loop.total).map((n) => n.T));
   ok(c.c.results(w.h.id).length === 2, "a result from the save is told after a reload");
 }
 
+{
+  const w = new World("derby", 2);
+  const [a, b] = w.players;
+  for (const p of w.players) w.lineUp(p);
+  w.run(4);
+  w.clock = START + best - 2;
+  a.on = false;
+  w.finish(a, best - 1.5);
+  a.rules.settleHeat(a.s, a.rules.state(a.s).heat);
+  ok(place(a) === 0, "derby: no place is given in the moment the connection drops");
+  a.rules.state(a.s).sled = null;
+  const c = w.enter(5, "P1b");
+  c.s = a.s;
+  c.rules.recallBest(c.s);
+  c.c.welcome(false);
+  w.run(4);
+  ok(b.rules.friends.better(`derby:${HEAT}`, Math.round((best - 1) * 100)) === 1, "derby: a time that waits for its place is told after a reload");
+}
+
 ok(
   !["derby:x", "derby:01000", "3:storm:0", "<b>", "derby:1:2"].some((c) => g.validContest("leave", [c])) && g.validContest("leave", ["derby:1000"]),
   "only contests are accepted",

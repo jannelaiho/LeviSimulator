@@ -660,7 +660,8 @@ export class Rules {
   }
 
   recallBest(s: S): void {
-    const { best, air } = this.state(s);
+    const { best, air, heat } = this.state(s);
+    if (heat) this.friends?.recall(this.heatContest(heat.heat), hundredths(heat.time));
     if (best) this.friends?.recall(best.id, hundredths(best.t));
     if (air?.best) this.friends?.recall(air.id, Math.round(air.best * 10));
   }

@@ -8,6 +8,7 @@ import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/
 import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import { HANDS_QID, validHands } from "../src/hands/proto";
 import { TREE_QID, validTree } from "../src/fallentree/proto";
+import { HUSKY_QID, validHusky } from "../src/huskyrun/proto";
 import { KNOCK_QID, SnowKeep, type SnowKeepSave, type SnowOut } from "../src/snowman/keep";
 import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom, type WireCall } from "./voice";
 import { VOICE_MSG_MAX } from "../src/voice/proto";
@@ -95,8 +96,8 @@ import {
   FX_NPCS,
   npcKindOk,
   NPC_MSG_MAX,
-  NPC_RANGE_CM,
   NPC_RELAY_CM,
+  npcInRange,
   NPC_RATE,
   validNpcEntries,
   INVITE_ALL_MS,
@@ -600,6 +601,7 @@ export class Room extends DurableObject<Env> {
       c.sledT = now;
     }
     if (q.qid === TREE_QID && !validTree(q.op, q.data, now - c.born)) return;
+    if (q.qid === HUSKY_QID && !validHusky(q.op, q.data)) return;
     if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
     let snowOut: SnowOut[] = [];
     if (q.qid === KNOCK_QID) {
@@ -732,7 +734,7 @@ export class Room extends DurableObject<Env> {
     if (c.npcTok < 1) return this.strike(ws, c, 1);
     c.npcTok -= 1;
     const a = c.a.s;
-    const list = validNpcEntries(m, 1, (x, z) => !!a && !a[11] && Math.hypot(a[0] - x, a[2] - z) <= NPC_RANGE_CM);
+    const list = validNpcEntries(m, 1, (x, z, kind) => !!a && !a[11] && npcInRange(kind, Math.hypot(a[0] - x, a[2] - z)));
     if (!list) return this.strike(ws, c, 2);
     if (!list.length && m.length > 1) return;
     const out = ["L", c.a.id, now, ...list];

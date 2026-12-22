@@ -165,14 +165,14 @@ const hash = (id: string): number => {
   return (h ^ (h >>> 13)) >>> 0;
 };
 
-/** The screen reads brightness as sqrt of the colour: up to 0.17 is solid ink, around 0.3 has a paper side in the sun. */
+/** The screen reads brightness as sqrt of the colour: up to 0.17 is solid ink, and 0.3 and 0.42 part the dark, middle and pale paints. */
 const DARK_WALL = 0.24;
 const WOOD_WALL = 0.31;
 const PAPER_WALL = 0.8;
 
 const brightness = (c: THREE.Color): number => 0.32 * Math.sqrt(c.r) + 0.53 * Math.sqrt(c.g) + 0.15 * Math.sqrt(c.b);
 
-/** Three kinds of house instead of thirty paints: black, bare wood and, now and then, white. */
+/** Three kinds of house instead of thirty paints: dark, bare wood and, now and then, white. */
 function wallColor(id: string, today: THREE.Color): THREE.Color {
   const n = hash(id) % 20;
   const pale = brightness(today) > 0.8;

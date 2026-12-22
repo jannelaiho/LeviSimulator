@@ -797,7 +797,7 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
  * says "I share NPCs" (sent every few seconds), which tells a player near me that I keep the area's animals. An entry is
  *   [slot, kind, x, y, z, yaw, speed, flags, ...look]
  * slot 0..255 is the owner's handle for that NPC while it is sent, kind an NPC_KIND, x/y/z cm (near the sender:
- * NPC_RANGE_CM), yaw 0..4095, speed cm/s, flags as in WireState for people (down, swing and move bits) or the
+ * npcInRange), yaw 0..4095, speed cm/s, flags as in WireState for people (down, swing and move bits) or the
  * kind's own state code, and the look (0 or NPC_LOOK_LEN ints) when the receiver may not have it yet.
  * With FX_CROWD: a van's flags are its state (0 arriving, 1 parked, 2 leaving); a walker is a villager of the
  * sender's crowd, shown to the players who cede that area to the sender; and a take entry
@@ -836,6 +836,9 @@ export const NPC_MSG_MAX = 2560;
 export const NPC_LOOK_LEN = 18;
 export const NPC_RATE = 6;
 export const NPC_RANGE_CM = 15_000;
+/** a skier leaves its sender behind quickly, so it may be further off (an older server drops it past NPC_RANGE_CM) */
+export const NPC_SKI_RANGE_CM = 40_000;
+export const npcInRange = (kind: number, cm: number): boolean => cm <= (kind === NPC_KIND.skier ? NPC_SKI_RANGE_CM : NPC_RANGE_CM);
 export const NPC_RELAY_CM = 50_000;
 const NPC_HEAD: [number, number][] = [
   [0, 255],
@@ -849,7 +852,7 @@ const NPC_HEAD: [number, number][] = [
 ];
 export const NPC_HEAD_LEN = NPC_HEAD.length;
 
-export function validNpcEntries(a: unknown[], from: number, near: (x: number, z: number) => boolean): number[][] | null {
+export function validNpcEntries(a: unknown[], from: number, near: (x: number, z: number, kind: number) => boolean): number[][] | null {
   const n = a.length - from;
   if (n < 0 || n > NPC_ENTRIES_MAX) return null;
   const out: number[][] = [];
@@ -863,7 +866,7 @@ export function validNpcEntries(a: unknown[], from: number, near: (x: number, z:
       const [lo, hi] = k < NPC_HEAD_LEN ? NPC_HEAD[k] : [-1, 0xffffff];
       v.push(clampInt(x, lo, hi));
     }
-    if (near(v[2], v[4])) out.push(v);
+    if (near(v[2], v[4], v[1])) out.push(v);
   }
   return out;
 }

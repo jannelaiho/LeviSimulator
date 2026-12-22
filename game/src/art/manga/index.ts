@@ -1,22 +1,27 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
+import { inkFlakes, inkHalo, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./buildings";
 import { gigGear } from "./gear";
+import { groundMaterials, groundShaders, INK_CLOUD, INK_NIGHT } from "./ground";
 import { inkBoard, plainRoof, plainWall } from "./village";
 import { inkMap } from "./map";
-import { groundMaterials, groundShaders, INK_NIGHT } from "./ground";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
 import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
 import { keepLightUnderGlass } from "./seeThrough";
+import { AIR } from "./stocks";
 import { drawAnimal, drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 import css from "./ui.css?inline";
 
 /** The artist's sun never drops low: long shadows at noon in December would fill every page with black. */
 const LOWEST_SUN = 0.55;
+
+let eventAurora: THREE.IUniform = { value: 0 };
+let stormVeil = { opacity: 0 };
 
 function repaint(m: THREE.Material, key: string, ink: (sh: Parameters<THREE.Material["onBeforeCompile"]>[0]) => void): void {
   const today = m.onBeforeCompile;
@@ -37,19 +42,31 @@ export default {
   onSky(sky) {
     PAGE.hour = sky.hours;
     sky.group.visible = false;
+    AIR.night = 1 - Math.max(sky.twilight, sky.sun);
+    setLamps(AIR.night);
+    AIR.cloud = sky.cloud;
+    AIR.snow = sky.snow;
+    const drifting = 0.86 * THREE.MathUtils.smoothstep(sky.snow, 0.6, 1) * THREE.MathUtils.smoothstep(sky.wind, 3.5, 11);
+    AIR.storm = Math.max(sky.blizzard, drifting, Math.min(1, stormVeil.opacity * 3));
+    AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value) * (1 - sky.snow));
+    AIR.fog = sky.fog;
+    if (sky.uniforms.uCloudOff) AIR.drift = sky.uniforms.uCloudOff.value;
     const p = sky.light.position;
     p.y = Math.max(p.y, LOWEST_SUN * Math.hypot(p.x, p.z));
   },
   onFrame(frame) {
-    INK_NIGHT.value = frame.outdoor && frame.night > 0.5 ? 1 : 0;
+    INK_NIGHT.value = frame.outdoor ? AIR.night : 0;
+    INK_CLOUD.value = AIR.cloud;
   },
   shaders: groundShaders,
   values: {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: ROOF_SNOW_M }),
     map: inkMap,
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
+    flakeShare: () => 0.45,
     buildings: () => mangaBuildings,
     roomPlan: inkLayout,
+    sunLift: () => 0,
     roomShade: () => [0.04],
     signOrder: () => 5,
     peopleParts: inkParts,
@@ -57,6 +74,21 @@ export default {
   },
   materials: {
     ...groundMaterials,
+    snowfall: inkFlakes,
+    snowfallNear: inkFlakes,
+    smoke: inkSmoke,
+    cannonSpray: inkSpray,
+    spindrift: inkSpindrift,
+    lampHalos: inkHalo,
+    signHalo: (m) => void (m.visible = false),
+    eventAurora(m) {
+      m.visible = false;
+      eventAurora = m.uniforms.uAmt;
+    },
+    eventVeil(m) {
+      m.visible = false;
+      stormVeil = m;
+    },
     walls: plainWall,
     logs: plainWall,
     fittings: plainWall,

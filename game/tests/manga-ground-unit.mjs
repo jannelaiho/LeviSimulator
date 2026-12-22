@@ -31,7 +31,7 @@ const compile = (slot, patch = () => {}) => {
     patch(sh);
   };
   m.customProgramCacheKey = () => "today";
-  groundMaterials[slot](m);
+  manga.materials[slot](m);
   const lib = THREE.ShaderLib.lambert;
   const sh = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
   // the phone colours move the fog to this chunk
@@ -74,8 +74,8 @@ ok(spray.vertexShader.includes("aSize * 1.8") && spray.vertexShader.includes("va
 const feet = { fragmentShader: source("npc/rig.ts"), uniforms: {} };
 groundMaterials.footShadows(feet);
 ok(
-  feet.uniforms.uInkPass?.value === 0 && feet.fragmentShader.includes("uInkPass > 0.5 ? step(0.3, a) : a"),
-  "foot shadows are solid in the ink pass and soft in portraits",
+  feet.uniforms.uInkPass?.value === 0 && feet.fragmentShader.includes("uInkPass > 0.5 ? 0.45 * step(0.3, a) : a"),
+  "foot shadows are a flat middle tone in the ink pass and soft in portraits",
 );
 
 const names = (text) => new Set(text.match(/\b[uv][A-Z]\w*/g));

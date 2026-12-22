@@ -3,14 +3,15 @@ import { fellY } from "../../world/fell";
 import type { ArtMaterials } from "../hooks";
 import { INK_PASS } from "./page";
 
-/** 1 while the page is printed on the night paper. */
+/** 0 by day to 1 at night, through dusk. */
 export const INK_NIGHT = { value: 0 };
+export const INK_CLOUD = { value: 0 };
 
 // The ground inks itself: every mark is fixed to the snow in metres, so it stays put when the camera moves.
 // It hands the ink pass finished ink: alpha 0.35 means "already inked", green is bare paper. Blue is the mark alone, which is
 // what is left of the ink where a pool of light lowers the alpha. It stays below 1, so that nothing white is taken for a mark.
 const LIB = `
-uniform float uInkNight;
+uniform float uInkNight, uInkCloud;
 vec2 mgX, mgY;
 void mgInit(vec2 wp) { mgX = dFdx(wp); mgY = dFdy(wp); }
 float mgPx(vec2 d) { return length(vec2(dot(mgX, d), dot(mgY, d))); }
@@ -48,8 +49,10 @@ vec2 mgLight(float a) { return a < 0.35 ? vec2(1.0, 1.0 - a / 0.3) : vec2((a - 0
 float mgShade(vec2 light) {
   float w = clamp(0.7 * fwidth(light.x), 0.0005, 0.02);
   float away = 1.0 - smoothstep(0.24 - w, 0.24 + w, light.x);
-  if (uInkNight > 0.5) return mix(0.5 + 0.08 * away, 0.0, smoothstep(0.12, 0.2, light.y));
-  return max(0.16 * away, 0.5 * (1.0 - smoothstep(0.06 - w, 0.06 + w, light.x)));
+  float cast_ = 1.0 - smoothstep(0.06 - w, 0.06 + w, light.x);
+  float byDay = max(0.16 * away, 0.5 * cast_) * mix(1.0, 0.3, smoothstep(0.2, 0.8, uInkCloud));
+  float byNight = mix(0.5 + 0.08 * away, 0.0, smoothstep(0.12, 0.2, light.y));
+  return mix(byDay, byNight, uInkNight);
 }
 // a mark is only a little darker than the snow it is on, and gone before marks crowd together
 vec4 mgOut(float shade, float mark, float strength, float far) {
@@ -270,6 +273,7 @@ function swap(text: string, piece: string, by: string): string {
 
 function addInk(sh: Shader, noise: string, out: string): void {
   sh.uniforms.uInkNight = INK_NIGHT;
+  sh.uniforms.uInkCloud = INK_CLOUD;
   // after the material's own helpers, which define the noise texture
   let f = swap(sh.fragmentShader, "void main() {", `${noise}${LIB}\nvoid main() {`);
   f = swap(f, "#include <opaque_fragment>", `#include <opaque_fragment>\n${out}`);
@@ -405,23 +409,6 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
       sh.vertexShader = swap(sh.vertexShader, "vMarkerHeight = position.y;", "vMarkerHeight = position.y;\ntransformed.xz *= 1.9;");
       addInk(sh, HASH_NOISE, MARKER_INK);
     }),
-  // The ink pass gets solid marks, not see-through ones: blending would change the alpha that says the snow is already inked.
-  lampHalos(m) {
-    m.blending = THREE.NoBlending;
-    wrap(m, "halo", null, (sh) => {
-      Object.assign(sh.uniforms, { uInkNight: INK_NIGHT, uInkPass: INK_PASS });
-      sh.fragmentShader = swap(
-        sh.fragmentShader,
-        "void main() {",
-        "uniform float uInkNight, uInkPass;\nvoid main() {\n  if (uInkNight * uInkPass < 0.5) discard;",
-      );
-      sh.fragmentShader = swap(
-        sh.fragmentShader,
-        "#include <opaque_fragment>",
-        "#include <opaque_fragment>\nif (diffuseColor.a < 0.5) discard;\ngl_FragColor = vec4(1.0, 1.0, 0.0, 0.35);",
-      ).replace(/#include <fog(_linear)?_fragment>/g, "");
-    });
-  },
   footShadows(m) {
     m.uniforms.uInkPass = INK_PASS;
     m.fragmentShader = `uniform float uInkPass;\n${swap(

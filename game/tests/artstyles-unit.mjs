@@ -264,20 +264,23 @@ for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M
 
 {
   const text = fs.readFileSync(path.join(src, "art/manga/screen.ts"), "utf8");
-  const when = /if \( (g\.a > 0\.03 .*) \) \{/.exec(text)?.[1];
-  const mark = /step\( ([\d.]+), g\.b \)/.exec(text)?.[1];
-  ok(when && mark, "the ink pass still draws ground marks in a pool of light");
+  const [, when, level] = /if \( (g\.a > 0\.03 .*?) \) return vec2\( (.*?), 1\.0 \);/.exec(text) ?? [];
+  ok(when && level, "the ink pass still draws ground marks in a pool of light");
   const isGround = new Function("g", `return ${when};`);
+  const inkOf = new Function("g", `return ${level};`);
   const pool = 0.05;
   const ground = fs.readFileSync(path.join(src, "art/manga/ground.ts"), "utf8");
-  const blue = Number(/1\.0 - ink, ([\d.]+) \* mgPlain/.exec(ground)?.[1]);
-  ok(isGround({ r: 1, g: 0, b: blue, a: pool }) && blue > Number(mark), "a tyre rut in a headlight beam is ink");
-  ok(isGround({ r: 1, g: 1, b: 0, a: pool }) && 0 < Number(mark), "bare snow in a headlight beam is paper");
+  const blue = Number(/shade \+ mark\), ([\d.]+) \* mark/.exec(ground)?.[1]);
+  const rut = { r: 1, g: 0.2, b: blue * 0.3, a: pool };
+  ok(isGround(rut) && inkOf(rut) > 0 && inkOf(rut) < 0.5, "a tyre rut in a headlight beam is a soft mark");
+  const bare = { r: 1, g: 0.5, b: 0, a: pool };
+  ok(isGround(bare) && inkOf(bare) === 0, "bare snow in a headlight beam is paper");
   ok(!isGround({ r: 1, g: 1, b: 1, a: pool }), "a white lens in its own glow is not taken for a tyre rut");
   ok(!isGround({ r: 1, g: 1, b: blue, a: 0.35 }) && !isGround({ r: 1, g: 1, b: blue, a: 0 }), "only ground in a pool of light is drawn by its marks alone");
   const red = Number(/vec3\( ([\d.]+), 1\.0, 1\.0 \) \);/.exec(fs.readFileSync(path.join(src, "art/manga/patch.ts"), "utf8"))?.[1]);
   ok(red < 1 && Math.sqrt(red) > 0.985 && !isGround({ r: red, g: 0.9, b: 0.72, a: 0.23 }), "a cream lens under a street lamp is not taken for a tyre rut");
-  ok(ground.includes(`gl_FragColor = vec4(0.0, m, ${blue} * m, 1.0);`), "a fresh track flips the mark under it as well as the ink");
+  const track = Number(/gl_FragColor = vec4\(0\.0, ([\d.]+) \* m, 0\.0, 1\.0\);/.exec(ground)?.[1]);
+  ok(track > 0.2 && track < 0.6, "a fresh track darkens the snow without turning it to ink");
 }
 
 if (bad) process.exit(1);

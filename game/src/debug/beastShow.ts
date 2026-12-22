@@ -12,6 +12,10 @@ export interface BeastShow {
   wears?: number;
   acts: Record<string, (at: number) => BeastPose>;
   solve?: typeof solveBeast;
+  /** How the whole body stands or leans in an act. */
+  stand?(act: string, at: number): THREE.Matrix4;
+  /** Acts whose animal the game tips over sideways, and how far. */
+  rolls?: Record<string, number>;
 }
 
 const shows = import.meta.glob<BeastShow>("./beasts/*.ts", { eager: true, import: "default" });
@@ -36,15 +40,11 @@ export async function showBeasts(scene: THREE.Scene, q: URLSearchParams): Promis
       batches.set(kind, batch);
     }
     const world = new THREE.Matrix4()
-      .makeRotationY(Number(pick("yaw", i) ?? 1.2))
+      .makeRotationFromEuler(new THREE.Euler(0, Number(pick("yaw", i) ?? 1.2), show.rolls?.[act] ?? 0, "YXZ"))
       .setPosition((i - (acts.length - 1) / 2) * (Number(q.get("gap")) || 2.6), 0, 0);
-    batch.add(
-      world,
-      show.acts[act](Number(pick("at", i)) || 0),
-      show.coats[Number(pick("coat", i)) || 0],
-      Number(pick("wears", i) ?? show.wears ?? 0),
-      Number(pick("lod", i)) || 0,
-    );
+    const at = Number(pick("at", i)) || 0;
+    if (show.stand) world.multiply(show.stand(act, at));
+    batch.add(world, show.acts[act](at), show.coats[Number(pick("coat", i)) || 0], Number(pick("wears", i) ?? show.wears ?? 0), Number(pick("lod", i)) || 0);
   });
   for (const batch of batches.values()) batch.end();
 }

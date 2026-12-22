@@ -82,6 +82,8 @@ for _ in $(seq 1 100); do
   sleep 0.1
 done
 listening "$port" || fail 'look-serve.sh --dist never served'
+if sh tests/e2e/look-serve.sh --dist "$tmp/dist" "$port" >"$tmp/busy.log" 2>&1; then fail 'a port in use was served again'; fi
+grep -q 'is in use' "$tmp/busy.log" || fail 'a port in use was refused without saying why'
 kill "$serve"
 wait "$serve" || true
 [[ -f $tmp/dist/index.html ]] || fail 'look-serve.sh removed a build it did not make'

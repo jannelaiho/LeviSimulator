@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { ArtMaterials } from "../hooks";
+import { HILL_GLSL, RUN_GLSL, slopeUniforms } from "../slopeMap";
 import { glsl, INKS } from "./inks";
 import { PEN } from "./snow";
 
@@ -158,7 +159,17 @@ void main() {
 `;
 
 export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K]) => void } = {
-  ground: (m) => redraw(m, "snow", () => {}, addPen),
+  ground: (m) =>
+    redraw(
+      m,
+      "snow",
+      () => {},
+      (sh) => {
+        Object.assign(sh.uniforms, slopeUniforms);
+        addPen(sh);
+        sh.fragmentShader = swap(sh.fragmentShader, "void main() {", `${HILL_GLSL}${RUN_GLSL}void main() {`);
+      },
+    ),
   roads(m) {
     m.transparent = false;
     redraw(

@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { defineFeature } from "../features/context";
 import { MENU } from "./names";
 
@@ -60,7 +61,7 @@ export default defineFeature("gameMenu", {
       b.append(e.label);
       if (e.hint) {
         const k = document.createElement("kbd");
-        k.textContent = e.hint;
+        ctx.onDispose(withKeyLayout(() => (k.textContent = keyText(e.hint))));
         b.append(k);
       }
       b.addEventListener("click", () => {

@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { markerCtx } from "../ui/markers";
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
@@ -94,6 +95,8 @@ export class Webcams {
       </div>`;
     d.parent.append(r);
     this.root = r;
+    const autoKey = r.querySelector("[data-w=auto] kbd")!;
+    withKeyLayout(() => (autoKey.textContent = keyText("A")));
     this.place = r.querySelector(".wc-place")!;
     this.stamp = r.querySelector(".wc-stamp")!;
     this.name = r.querySelector(".wc-name b")!;

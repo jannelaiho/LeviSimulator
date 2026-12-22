@@ -239,7 +239,9 @@ void shadeCharacter(inout vec3 col, inout float ro) {
   else if (vMat == 15) slimTop(col, ro, sleeve, s);
   if (vMat < 4) col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.9) * 0.97 + vec3(0.004, 0.005, 0.007);
   col = inked(col, gPen);
-  if (vMat < 15) col *= vMat == 4 ? 1.0 : mix(0.66, 1.0, smoothstep(0.5, 0.54, vAo));
+  bool bare = vMat == 4 || vMat == 2 && vBits.z > 0 || vBits.z == 2 && (vMat == 15 || vMat == 16);
+  if (bare) col *= 1.3 / (1.0 + 0.3 * max(col.r, max(col.g, col.b)));
+  if (vMat < 15 && vMat != 4) col *= mix(0.66, 1.0, smoothstep(0.5, 0.54, vAo));
 }
 
 `;

@@ -1,0 +1,125 @@
+// Renders every sound effect and holds its loudness, its peak and its end. `node tests/soundlevels-unit.mjs --table` prints them.
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { ending, loudness } from "./helpers/loudness.mjs";
+import { MiniContext, Param } from "./helpers/miniAudio.mjs";
+
+installBrowserStubs();
+globalThis.AudioParam = Param;
+const GAME = fileURLToPath(new URL("..", import.meta.url));
+const out = await build({
+  stdin: {
+    contents: `
+      import "./src/audio/encounterSfx.ts";
+      import "./src/season/fireworksAudio.ts";
+      export { SFX_NAMES, hasSfx, playRecipe } from "./src/audio/sfx.ts";
+      export { Engine, noiseBuffer } from "./src/audio/engine.ts";`,
+    resolveDir: GAME,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+let bad = 0;
+const ok = (c, m) => {
+  if (!c) bad++;
+  if (!c || !m.startsWith("  ")) console.log(`${c ? "PASS" : "FAIL"} ${m.trim()}`);
+};
+
+let state = 1;
+const seed = (n) => (state = n);
+Math.random = () => {
+  state = (state + 0x6d2b79f5) | 0;
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+const noiseCtx = new MiniContext(0);
+const white = M.noiseBuffer(noiseCtx, 4, "white");
+const brown = M.noiseBuffer(noiseCtx, 4, "brown");
+const START = 0.05;
+
+function render(name, variant) {
+  const e = Object.assign(Object.create(M.Engine.prototype), { ctx: new MiniContext(10.5), white, brown, claimed: 0 });
+  e.claim = (n, dur) => {
+    Object.assign(e, { claimed: n, claimedFor: dur });
+    return true;
+  };
+  seed(77);
+  M.playRecipe(e, name, START, e.ctx.destination, { variant });
+  // the noise and the tones run on a little after the sound has faded, so give the page what they need and no more
+  e.ctx.length = Math.ceil(Math.max(...e.ctx.sources.map((s) => s.until), 0.4) * e.ctx.sampleRate) + 2000;
+  const x = [e.ctx.render()];
+  const { loud, peak } = loudness(x, e.ctx.sampleRate, 0.4);
+  const end = ending(x, e.ctx.sampleRate);
+  return {
+    name,
+    variant,
+    loud,
+    peak,
+    length: end.end - START,
+    cut: end.cut,
+    voices: e.claimed,
+    claimedFor: e.claimedFor,
+    runsOut: e.ctx.sources.some((s) => s.buffer && !s.loop),
+  };
+}
+
+const VARIANTS = { step: 5, horn: 3, toast: 4, beep: 2, gunshot: 4, gunAction: 3, crunch: 3, fwBoom: 3, toot: 3, bleat: 4, wingWhirr: 3, dogBark: 5 };
+const TWO = ["breath", "door", "glass", "grunt", "hoho", "foxBark", "jayCall"];
+const rows = M.SFX_NAMES().flatMap((name) => Array.from({ length: VARIANTS[name] ?? (TWO.includes(name) ? 2 : 1) }, (_, v) => render(name, v)));
+rows.sort((a, b) => b.loud - a.loud);
+
+if (process.argv.includes("--table")) {
+  console.log("effect             loudness   peak  seconds  voices   (dB at gain 1, before the sliders)");
+  for (const r of rows)
+    console.log(
+      `${r.name}${r.variant ? ` ${r.variant}` : ""}`.padEnd(18),
+      r.loud.toFixed(1).padStart(8),
+      r.peak.toFixed(1).padStart(6),
+      r.length.toFixed(2).padStart(8),
+      String(r.voices).padStart(7),
+    );
+}
+
+const LOUDEST = -11.5;
+const QUIETEST = -45;
+const label = (r) => `${r.name} (variant ${r.variant})`;
+for (const r of rows) {
+  ok(r.loud <= LOUDEST && r.loud >= QUIETEST, `  ${label(r)} is ${r.loud.toFixed(1)} dB, outside ${QUIETEST} to ${LOUDEST}`);
+  ok(r.peak <= 6, `  ${label(r)} peaks at ${r.peak.toFixed(1)} dB`);
+  ok(r.cut < -10, `  ${label(r)} stops dead at ${r.length.toFixed(2)} s, only ${(-r.cut).toFixed(0)} dB under its peak`);
+  ok(!r.runsOut, `  ${label(r)} can run out of noise before it ends`);
+  ok(r.length <= r.claimedFor + 0.3, `  ${label(r)} sounds for ${r.length.toFixed(2)} s but holds its voices for ${r.claimedFor} s`);
+  ok(r.voices <= 12, `  ${label(r)} asks for ${r.voices} of the 24 voices, so it is dropped whenever something else sounds`);
+}
+ok(!bad, `${rows.length} effects are heard, none far louder than the rest, and each fades out`);
+
+const loudOf = (name, variant = 0) => rows.find((r) => r.name === name && r.variant === variant).loud;
+for (const name of ["click", "open", "close", "toast", "beep", "jingle", "cash"])
+  ok(loudOf(name) < loudOf("horn") - 8, `  the menu sound ${name} is close to a car horn`);
+const outdoors = [0, 1, 3, 4].map((v) => loudOf("step", v));
+ok(Math.max(...outdoors) - Math.min(...outdoors) < 8, "footsteps are about as loud on road, piste and deep snow");
+
+const files = [`${GAME}src`, `${GAME}../places`].flatMap((dir) =>
+  readdirSync(dir, { recursive: true })
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => `${dir}/${f}`),
+);
+const unknown = files.flatMap((f) =>
+  [...readFileSync(f, "utf8").matchAll(/\baudio\??\.play(?:Outdoors)?\(\s*"(\w+)"/g)]
+    .filter((m) => !M.hasSfx(m[1]))
+    .map((m) => `${m[1]} in ${f.slice(GAME.length)}`),
+);
+ok(!unknown.length, `every sound that is asked for exists ${unknown.join(", ")}`);
+
+console.log(bad ? `${bad} FAILED` : "ALL PASSED");
+process.exit(bad ? 1 : 0);

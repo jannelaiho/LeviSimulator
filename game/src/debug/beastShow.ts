@@ -21,7 +21,7 @@ export interface BeastShow {
 const shows = import.meta.glob<BeastShow>("./beasts/*.ts", { eager: true, import: "default" });
 
 /** /gallery.html?set=beasts&kind=reindeer&act=stand,walk,gallop&at=0.1,0.4&coat=0,1&wears=3&yaw=1.2&lod=1&gap=2.6 */
-export async function showBeasts(scene: THREE.Scene, q: URLSearchParams): Promise<void> {
+export async function showBeasts(scene: THREE.Object3D, q: URLSearchParams): Promise<void> {
   await loadBeasts();
   const pick = (k: string, i: number) => {
     const all = q.get(k)?.split(",");

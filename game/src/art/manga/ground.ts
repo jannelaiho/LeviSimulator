@@ -321,23 +321,24 @@ float ln(float d, float w, float px) {
 float spot(vec2 p, vec2 r, float px) { return 1.0 - smoothstep(1.0 - px / r.x, 1.0 + px / r.x, length(p / r)); }
 void main() {
   float x = vL.x * vI.y * vI.z, ax = abs(x), w = vI.z * 0.5;
-  bool tiled = vI.x == 2.0 || vI.x == 3.0 || vI.x == 4.0 || vI.x == 5.0 || vI.x == 7.0;
+  int kind = int(vI.x + 0.5);
+  bool tiled = kind == 2 || kind == 3 || kind == 4 || kind == 5 || kind == 7;
   float y = tiled ? vL.y : vL.y * vI.w;
   float px = max(length(vec2(dFdx(vL.x), dFdy(vL.x))) * vI.z, 1e-5), py = max(length(vec2(dFdx(y), dFdy(y))), 1e-5);
   // tread bars, until they are too fine to draw one by one
   float bar = smoothstep(0.25 - py / 0.16, 0.25 + py / 0.16, abs(fract((y + ax * 0.3) / 0.16) - 0.5));
   bar = mix(bar, 1.0, smoothstep(0.03, 0.06, py));
   float m;
-  if (vI.x == 2.0) m = ln(ax - w * 0.4, 0.045, px);
-  else if (vI.x == 3.0) m = step(ax, w * 0.76) * bar;
-  else if (vI.x == 4.0) m = max(ln(ax - w * 0.92, 0.04, px), step(ax, w * 0.34) * bar);
-  else if (vI.x == 5.0) m = ln(ax - w * (0.7 + 0.08 * sin(y * 5.3) + 0.05 * sin(y * 13.1)), 0.06, px);
-  else if (vI.x == 7.0) m = max(ln(ax - w * 0.9, 0.05, px), step(ax, w * 0.9) * bar * (1.0 - smoothstep(0.03, 0.06, py)));
-  else if (vI.x == 0.0) m = max(spot(vec2(x, y - vI.w * 0.18), vI.w * vec2(0.16, 0.24), px), spot(vec2(x, y + vI.w * 0.23), vI.w * vec2(0.13, 0.17), px));
-  else if (vI.x == 1.0) m = spot(vec2(x, y - vI.w * 0.1), vec2(w * 0.55, vI.w * 0.3), px);
+  if (kind == 2) m = ln(ax - w * 0.4, 0.045, px);
+  else if (kind == 3) m = step(ax, w * 0.76) * bar;
+  else if (kind == 4) m = max(ln(ax - w * 0.92, 0.04, px), step(ax, w * 0.34) * bar);
+  else if (kind == 5) m = ln(ax - w * (0.7 + 0.08 * sin(y * 5.3) + 0.05 * sin(y * 13.1)), 0.06, px);
+  else if (kind == 7) m = max(ln(ax - w * 0.9, 0.05, px), step(ax, w * 0.9) * bar * (1.0 - smoothstep(0.03, 0.06, py)));
+  else if (kind == 0) m = max(spot(vec2(x, y - vI.w * 0.18), vI.w * vec2(0.16, 0.24), px), spot(vec2(x, y + vI.w * 0.23), vI.w * vec2(0.13, 0.17), px));
+  else if (kind == 1) m = spot(vec2(x, y - vI.w * 0.1), vec2(w * 0.55, vI.w * 0.3), px);
   else m = ln(length(vec2(x + w * 0.85, y)) - w * 0.8, 0.09, px) * step(-w * 0.35, x);
   // an old track wears away in gaps
-  m *= step(0.12 + 0.3 * fract(sin(floor(y * 2.3) * 12.9898 + vI.x) * 43758.5453) * step(vF.z, 0.4), vF.z);
+  m *= step(0.12 + 0.3 * fract(sin(floor(y * 2.3) * 12.9898 + float(kind)) * 43758.5453) * step(vF.z, 0.4), vF.z);
   if (m < 0.02) discard;
   gl_FragColor = vec4(0.0, 0.42 * m, 0.42 * m, 1.0);
 }

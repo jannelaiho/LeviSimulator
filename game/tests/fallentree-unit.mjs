@@ -1,4 +1,7 @@
 import { build } from "esbuild";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
 
 const out = await build({
   stdin: {
@@ -22,6 +25,7 @@ const glue = await build({
   format: "esm",
   platform: "neutral",
   mainFields: ["module", "main"],
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });

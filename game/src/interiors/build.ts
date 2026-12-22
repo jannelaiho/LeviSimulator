@@ -322,11 +322,13 @@ const PROPS: Record<string, PropFn> = {
   backbar(c, p) {
     const b = c.b;
     const w = p.w ?? 3;
+    const backlight = p.c ?? "#5e3614";
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0, w, 0.95, 0.45, shade(p.c2 ?? "#3b2414", 1.2));
-    b.box(0, 1.25, 0.18, w, 1.0, 0.04, "#7e95a8", "glow");
-    b.box(0, 1.25, 0.16, w * 0.98, 0.96, 0.02, "#2e3842");
+    b.box(0, 1.22, 0.18, w, 1.3, 0.04, shade(p.c2 ?? "#3b2414", 0.8));
     for (const y of [1.25, 1.65, 2.05]) {
+      b.box(0, y + 0.04, 0.155, w - 0.06, 0.36, 0.01, backlight, "glow");
+      b.box(0, y + 0.04, 0.145, w - 0.06, 0.05, 0.01, shade(backlight, 3.2), "glow");
       b.box(0, y, 0.02, w, 0.04, 0.3, p.c2 ?? "#3b2414");
       for (let x = -w / 2 + 0.12; x < w / 2 - 0.08; x += 0.13 + c.r.next() * 0.06) {
         const bh = 0.2 + c.r.next() * 0.14;

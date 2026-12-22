@@ -5,6 +5,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { SlimBloomPass } from "./bloom";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { FOG_A, SUN_DISC } from "./atmosphere";
+import { capFog, distanceCull, restoreCull } from "./budget";
 import { beginLowGrade, endLowGrade, GRADE_GLSL } from "./lowGrade";
 import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
@@ -146,7 +147,7 @@ export class Graphics {
     });
     stylePrefs.listeners.push(() => this.applyStyle());
     addEventListener("resize", () => this.resize());
-    if (location.search.includes("debug")) Object.assign(window, { __gfx: this });
+    if (location.search.includes("debug")) Object.assign(window, { __gfx: this, __cull: { capFog, distanceCull, restoreCull } });
   }
 
   private applyTier(): void {

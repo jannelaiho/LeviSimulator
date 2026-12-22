@@ -13,10 +13,24 @@ import { AIRPORT_PROPS } from "../airport/props";
 
 const WALL_T = 0.12;
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
+import { PANEL, LOG_COURSE, surfaceOf, type Finish } from "./surfaces";
 import type { BuiltInterior, SwingDoor } from "./buildTypes";
 export type { AnimCtx, Animator, BuiltInterior, SwingDoor } from "./buildTypes";
 export { mats, plane, shade, wpos };
 export type { Ctx };
+const RAG: Finish = { surface: "weave" };
+const WOOL: Finish = { surface: "wool" };
+const TILE_SHEEN = 0.5;
+const BOARD_SHEEN = 0.3;
+const CLUB_SHEEN = 0.6;
+
+/** Panelling goes up in strips one texture repeat wide, so the same knots do not line up along a wall. */
+function strips(from: number, to: number, put: (mid: number, width: number) => void): void {
+  const n = Math.max(1, Math.round((to - from) / PANEL));
+  const w = (to - from) / n;
+  for (let i = 0; i < n; i++) put(from + (i + 0.5) * w, w);
+}
+
 function shell(c: Ctx, rm: Room): void {
   const b = c.b;
   const { x0, z0, x1, z1, h } = rm;
@@ -25,7 +39,7 @@ function shell(c: Ctx, rm: Room): void {
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
   if (rm.outdoor) {
-    b.box(cx, -0.3, cz, w + 30, 0.3, d + 30, rm.floor);
+    b.as({ surface: "none" }, () => b.box(cx, -0.3, cz, w + 30, 0.3, d + 30, rm.floor));
     for (let i = 0; i < 26; i++)
       b.sphere(x0 - 8 + c.r.next() * (w + 16), -0.05, z0 - 8 + c.r.next() * (d + 16), 0.6 + c.r.next() * 1.4, "#f4f8ff", 7, "solid", 0.25);
     return;
@@ -36,25 +50,31 @@ function shell(c: Ctx, rm: Room): void {
     for (let x = x0; x < x1 - 1e-3; x += t)
       for (let z = z0; z < z1 - 1e-3; z += t) {
         const odd = (Math.round((x - x0) / t) + Math.round((z - z0) / t)) & 1;
-        b.box(
-          x + Math.min(t, x1 - x) / 2,
-          -0.01,
-          z + Math.min(t, z1 - z) / 2,
-          Math.min(t, x1 - x) - 0.015,
-          0.012,
-          Math.min(t, z1 - z) - 0.015,
-          odd ? shade(rm.floor, 0.9) : rm.floor,
+        b.as({ surface: "none", sheen: TILE_SHEEN }, () =>
+          b.box(
+            x + Math.min(t, x1 - x) / 2,
+            -0.01,
+            z + Math.min(t, z1 - z) / 2,
+            Math.min(t, x1 - x) - 0.015,
+            0.012,
+            Math.min(t, z1 - z) - 0.015,
+            odd ? shade(rm.floor, 0.9) : rm.floor,
+          ),
         );
       }
   } else if (rm.name !== "Club") {
     const pw = 0.22;
+    const boards = rm.logs || surfaceOf(rm.floor, d) === "wood";
+    const planks: Finish = rm.carpet ? WOOL : { surface: boards ? "wood" : "plaster", grain: 2, sheen: BOARD_SHEEN };
     let i = 0;
     for (let x = x0; x < x1 - 1e-3; x += pw, i++) {
       const k = 0.88 + (((i * 7919) % 13) / 13) * 0.24;
-      b.box(x + Math.min(pw, x1 - x) / 2, -0.01, cz, Math.min(pw, x1 - x) - 0.012, 0.012, d, shade(rm.floor, k));
+      b.as(planks, () => b.box(x + Math.min(pw, x1 - x) / 2, -0.01, cz, Math.min(pw, x1 - x) - 0.012, 0.012, d, shade(rm.floor, k)));
     }
-  } else b.box(cx, -0.01, cz, w, 0.012, d, rm.floor);
-  b.box(cx, h, cz, w + WALL_T * 2, 0.1, d + WALL_T * 2, rm.ceil);
+  } else b.as({ surface: "plaster", sheen: CLUB_SHEEN }, () => b.box(cx, -0.01, cz, w, 0.012, d, rm.floor));
+  if (surfaceOf(rm.ceil, w) === "wood")
+    b.as({ surface: "wood", grain: 2 }, () => strips(x0 - WALL_T, x1 + WALL_T, (x, sw) => b.box(x, h, cz, sw, 0.1, d + WALL_T * 2, rm.ceil)));
+  else b.as({ surface: "plaster" }, () => b.box(cx, h, cz, w + WALL_T * 2, 0.1, d + WALL_T * 2, rm.ceil));
   if (rm.logs) for (let x = x0 + 1.2; x < x1 - 0.5; x += 1.8) b.box(x, h - 0.22, cz, 0.2, 0.22, d, shade(rm.ceil, 0.75));
 
   const edges: { axis: "x" | "z"; at: number; a: number; bnd: number; out: number }[] = [
@@ -78,13 +98,16 @@ function shell(c: Ctx, rm: Room): void {
       const m = (s0 + s1) / 2;
       const L = s1 - s0;
       const off = e.at + (e.out * WALL_T) / 2;
-      if (e.axis === "x") b.box(m, y0, off, L, y1 - y0, WALL_T, rm.wall);
-      else b.box(off, y0, m, WALL_T, y1 - y0, L, rm.wall);
+      const wall = (at: number, len: number) =>
+        e.axis === "x" ? b.box(at, y0, off, len, y1 - y0, WALL_T, rm.wall) : b.box(off, y0, at, WALL_T, y1 - y0, len, rm.wall);
+      if (rm.logs) b.as({ surface: "log", grain: e.axis === "x" ? 0 : 2 }, () => wall(m, L));
+      else if (surfaceOf(rm.wall, L) === "wood") b.as({ surface: "wood", grain: 1 }, () => strips(s0, s1, wall));
+      else b.as({ surface: "plaster", grain: e.axis === "x" ? 0 : 2 }, () => wall(m, L));
       if (!decor) return;
       const inner = e.at - e.out * 0.012;
       if (rm.logs) {
         const groove = shade(rm.wall, 0.62);
-        for (let y = Math.ceil(y0 / 0.27) * 0.27; y < y1 - 0.05; y += 0.27) {
+        for (let y = Math.ceil(y0 / LOG_COURSE) * LOG_COURSE; y < y1 - 0.05; y += LOG_COURSE) {
           if (e.axis === "x") b.box(m, y, inner, L, 0.03, 0.02, groove);
           else b.box(inner, y, m, 0.02, 0.03, L, groove);
         }
@@ -234,6 +257,13 @@ function chairGeo(b: GeoBag, color: string, fur: boolean, arm = false): void {
     b.sphere(0, 0.74, 0.19, 0.24, "#ddd5c6", 7, "solid", 0.9);
   }
 }
+
+const STONE: Finish = { surface: "plaster" };
+const PLAIN: Finish = { surface: "none" };
+const clad =
+  (finish: Finish, draw: PropFn): PropFn =>
+  (c, p) =>
+    c.b.as(finish, () => draw(c, p));
 
 const PROPS: Record<string, PropFn> = {
   guitar(c, p) {
@@ -405,7 +435,7 @@ const PROPS: Record<string, PropFn> = {
     b.cyl(0, h * 0.25, -0.23, 0.12, 0.02, "#333", 12, "solid", 1, Math.PI / 2);
     b.pop();
   },
-  rug(c, p) {
+  rug: clad(RAG, (c, p) => {
     const b = c.b;
     const w = p.w ?? 2,
       d = p.d ?? 1.5;
@@ -413,7 +443,7 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 0.001, p.z, w - 0.3, 0.016, d - 0.3, p.c2 ?? "#e8c27a");
     b.box(p.x, 0.002, p.z, w - 0.5, 0.017, d - 0.5, p.c ?? "#7a2a22");
     for (let i = 0; i < 4; i++) b.box(p.x, 0.003, p.z - d / 2 + 0.45 + i * ((d - 0.9) / 3), w - 0.7, 0.018, 0.05, p.c2 ?? "#e8c27a");
-  },
+  }),
   fireplace(c, p) {
     const b = c.b;
     b.push(p.x, 0, p.z, p.yaw);
@@ -421,10 +451,10 @@ const PROPS: Record<string, PropFn> = {
     for (let y = 0; y < 1.3; y += 0.22)
       for (let x = -0.9; x < 0.9; x += 0.3) {
         if (y < 0.85 && Math.abs(x + 0.15) < 0.5) continue;
-        b.box(x + 0.15 + ((y * 10) % 2 ? 0.07 : 0), y, 0.1, 0.29, 0.21, 0.7, c.r.pick(stone));
+        b.as(STONE, () => b.box(x + 0.15 + ((y * 10) % 2 ? 0.07 : 0), y, 0.1, 0.29, 0.21, 0.7, c.r.pick(stone)));
       }
     b.box(0, 1.3, 0.05, 2.0, 0.12, 0.85, "#4a2e1a");
-    b.box(0, 1.42, 0.3, 1.1, 2.0, 0.4, "#77716b");
+    b.as(STONE, () => b.box(0, 1.42, 0.3, 1.1, 2.0, 0.4, "#77716b"));
     b.box(0, 0, 0.25, 0.9, 0.85, 0.3, "#141010");
     b.box(0, 0, -0.1, 1.6, 0.06, 0.5, "#5a5550");
     b.cyl(-0.15, 0.08, 0.05, 0.06, 0.6, "#5a3a22", 6, "solid", 1, 0, Math.PI / 2);
@@ -467,11 +497,11 @@ const PROPS: Record<string, PropFn> = {
     }
     b.pop();
   },
-  armchair(c, p) {
+  armchair: clad(WOOL, (c, p) => {
     c.b.push(p.x, 0, p.z, p.yaw);
     chairGeo(c.b, p.c ?? "#6b2f2a", false, true);
     c.b.pop();
-  },
+  }),
   fur(c, p) {
     c.b.push(p.x, p.y ?? 0.45, p.z, p.yaw);
     c.b.sphere(0, 0.05, 0, 0.27, "#e8e0d0", 7, "solid", 0.25);
@@ -542,7 +572,7 @@ const PROPS: Record<string, PropFn> = {
   pelt(c, p) {
     const b = c.b;
     b.push(p.x, p.y ?? 1.8, p.z, p.yaw);
-    b.box(0, -0.6, 0.0, 0.9, 1.2, 0.03, "#a08a70");
+    b.as(PLAIN, () => b.box(0, -0.6, 0.0, 0.9, 1.2, 0.03, "#a08a70"));
     b.box(0, -0.5, -0.01, 0.6, 0.9, 0.03, "#e8dcc4");
     b.pop();
   },
@@ -742,7 +772,7 @@ const PROPS: Record<string, PropFn> = {
       }
     }
   },
-  sofa(c, p) {
+  sofa: clad(WOOL, (c, p) => {
     const b = c.b;
     const w = p.w ?? 2;
     b.push(p.x, p.y ?? 0, p.z, p.yaw);
@@ -752,7 +782,7 @@ const PROPS: Record<string, PropFn> = {
     for (let x = -w / 2 + 0.5; x < w / 2 - 0.3; x += 0.7) b.box(x, 0.45, -0.02, 0.6, 0.08, 0.6, shade(p.c ?? "#5a3a2a", 1.15));
     b.box(-w / 2 + 0.45, 0.5, 0.15, 0.35, 0.35, 0.12, c.r.pick(["#e8c27a", "#c83a3a", "#f0f0f0"]), "solid", 0.3);
     b.pop();
-  },
+  }),
   champagne(c, p) {
     const b = c.b;
     b.cyl(p.x, p.y ?? 0, p.z, 0.3, 0.45, "#c0c0c8", 12);
@@ -855,7 +885,7 @@ const PROPS: Record<string, PropFn> = {
   },
   plant(c, p) {
     const b = c.b;
-    b.cyl(p.x, 0, p.z, 0.22, 0.4, "#8a5a3a", 10, "solid", 1.2);
+    b.as(STONE, () => b.cyl(p.x, 0, p.z, 0.22, 0.4, "#8a5a3a", 10, "solid", 1.2));
     for (let i = 0; i < 5; i++) b.cyl(p.x, 0.35, p.z, 0.25 - i * 0.04, 0.3, "#2a5a2a", 7, "solid", 0.1);
   },
   keyRack(c, p) {
@@ -906,8 +936,10 @@ const PROPS: Record<string, PropFn> = {
     b.sphere(0, 1.6, -0.34, 0.11, "#6a4a30", 6);
     for (const s of [-1, 1]) {
       b.sphere(s * 0.17, 1.86, -0.08, 0.08, "#4a3020", 6);
-      b.cyl(s * 0.18, 0, 0, 0.13, 0.6, "#4a3020", 7);
-      b.cyl(s * 0.35, 1.2, -0.15, 0.1, 0.5, "#4a3020", 7, "solid", 1, -1.0, -s * 0.3);
+      b.as(PLAIN, () => {
+        b.cyl(s * 0.18, 0, 0, 0.13, 0.6, "#4a3020", 7);
+        b.cyl(s * 0.35, 1.2, -0.15, 0.1, 0.5, "#4a3020", 7, "solid", 1, -1.0, -s * 0.3);
+      });
     }
     b.box(0, 0, 0, 0.9, 0.1, 0.8, "#3a2a1a");
     b.pop();
@@ -931,8 +963,10 @@ const PROPS: Record<string, PropFn> = {
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0, w, 0.35, d, "#6a4428");
     b.box(0, 0.35, 0.02, w - 0.06, 0.18, d - 0.08, "#f4f2ee");
-    b.box(0, 0.5, 0.25, w - 0.02, 0.08, d - 0.55, p.c2 ?? "#7a2a2a");
-    b.box(0, 0.5, 0.25 + (d - 0.55) / 2 - 0.25, w - 0.02, 0.085, 0.25, shade(p.c2 ?? "#7a2a2a", 1.3));
+    b.as(WOOL, () => {
+      b.box(0, 0.5, 0.25, w - 0.02, 0.08, d - 0.55, p.c2 ?? "#7a2a2a");
+      b.box(0, 0.5, 0.25 + (d - 0.55) / 2 - 0.25, w - 0.02, 0.085, 0.25, shade(p.c2 ?? "#7a2a2a", 1.3));
+    });
     for (const s of [-1, 1]) b.box(s * w * 0.24, 0.53, -d / 2 + 0.3, w * 0.4, 0.14, 0.38, "#ffffff");
     b.box(0, 0, -d / 2 - 0.04, w + 0.1, 1.1, 0.08, "#4a2e1a");
     b.box(0, 0.6, -d / 2 - 0.0, w * 0.9, 0.3, 0.02, "#8a6a4a");
@@ -1012,14 +1046,14 @@ const PROPS: Record<string, PropFn> = {
     for (const s of [-1, 1]) b.box(s * (w / 2 - 0.15), 0, 0, 0.08, 0.4, 0.4, "#9a6a3a");
     b.pop();
   },
-  towels(c, p) {
+  towels: clad(WOOL, (c, p) => {
     const b = c.b;
     const n = p.n ?? 4;
     b.push(p.x, p.y ?? 1.6, p.z, p.yaw);
     b.box(0, 0.05, 0, n * 0.4, 0.05, 0.04, "#8a6a4a");
     for (let i = 0; i < n; i++) b.box((i - (n - 1) / 2) * 0.4, -0.65, -0.04, 0.32, 0.7, 0.04, c.r.pick(["#f4f4f0", "#e84a4a", "#2a6fdb", "#ffd23a"]));
     b.pop();
-  },
+  }),
   cooler(c, p) {
     const b = c.b;
     b.push(p.x, 0, p.z, p.yaw);
@@ -1471,7 +1505,7 @@ const VENUE_PROPS: Record<string, PropFn> = {
   pizzaOven(c, p) {
     const b = c.b;
     b.push(p.x, 0, p.z, p.yaw);
-    b.box(0, 0, 0, 1.4, 0.9, 1.1, "#8a5a3a");
+    b.as(STONE, () => b.box(0, 0, 0, 1.4, 0.9, 1.1, "#8a5a3a"));
     b.sphere(0, 0.9, 0.05, 0.7, "#b0563a", 12, "solid", 0.65);
     b.box(0, 0.95, -0.5, 0.5, 0.28, 0.12, "#ff7a2a", "glow");
     b.cyl(0.35, 1.25, 0.25, 0.1, 0.9, "#555", 8);

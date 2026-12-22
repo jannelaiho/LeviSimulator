@@ -15,7 +15,7 @@ globalThis.localStorage = storage(disk);
 globalThis.sessionStorage = storage(tab);
 globalThis.requestAnimationFrame = () => 0;
 const el = () => ({ textContent: "", classList: { add() {} }, append() {}, querySelector: el });
-globalThis.document = { createElement: el, body: el() };
+globalThis.document = { createElement: el, getElementById: () => null, body: el() };
 globalThis.location = { search: "", href: "http://localhost/", reload() {} };
 globalThis.addEventListener ??= () => {};
 

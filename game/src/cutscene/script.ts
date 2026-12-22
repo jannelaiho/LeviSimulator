@@ -18,13 +18,16 @@ export interface Shot {
   s: number;
   from: CamKey;
   to?: CamKey;
-  say?: { who: string; text: string };
+  /** `as` names the giver who speaks when it is one in the cast. */
+  say?: { who: string; text: string; as?: GiverId };
   act?: Act;
   castAct?: Act;
 }
 
 export interface CastSpot {
   key: string;
+  /** a giver who has come along, in their own clothes */
+  as?: GiverId;
   outfit: Outfit;
   role: Role;
   at: Anchor;
@@ -70,6 +73,31 @@ export function place(f: Frame, at: Anchor, right: number, front: number, out: {
   out.z = az + f.fx * right + f.fz * front;
 }
 
+const READ_CPS = 17;
+const FIND_S = 0.4;
+
+export const readS = (text: string): number => FIND_S + text.length / READ_CPS;
+
+export const paced = (sc: Scene): Scene => ({
+  ...sc,
+  shots: sc.shots.map((sh) => (sh.say ? { ...sh, s: Math.max(sh.s, Math.round(readS(sh.say.text) * 10) / 10) } : sh)),
+});
+
+const TALK_M = 2;
+const SEEN_DEG = 40;
+
+/** Whether somebody `right` and `front` of the giver is in the picture and turned to the camera, with the player 2 m away. */
+export function shows(k: CamKey, right: number, front: number): boolean {
+  const shift = k.at === "player" ? TALK_M : 0;
+  const ez = k.eye[2] + shift;
+  const lx = k.look[0] - k.eye[0];
+  const lz = k.look[2] + shift - ez;
+  const x = right - k.eye[0];
+  const z = front - ez;
+  const cos = (lx * x + lz * z) / (Math.hypot(lx, lz) * Math.hypot(x, z) || 1);
+  return cos > Math.cos((SEEN_DEG * Math.PI) / 180) && ez > front;
+}
+
 export const duration = (sc: Scene): number => {
   let t = 0;
   for (const sh of sc.shots) t += sh.s;
@@ -106,6 +134,13 @@ export function problems(sc: Scene): string[] {
       if (d < 0.5) out.push(`${sc.id} shot ${i}: the eye is on what it looks at`);
       if (Math.hypot(k.eye[0], k.eye[2]) > 14) out.push(`${sc.id} shot ${i}: the eye is more than 14 m from its anchor`);
       if (k.eye[1] < 0.3) out.push(`${sc.id} shot ${i}: the eye is in the ground`);
+    }
+    if (sh.say && sh.say.text.length > 0 && sh.s < readS(sh.say.text) - 0.06) out.push(`${sc.id} shot ${i}: ${sh.s} s is too short to read`);
+    if (sh.say && sh.from) {
+      const who = sh.say.who;
+      const spots = who === "giver" ? [[0, 0]] : (sc.cast ?? []).filter((c) => c.as === sh.say!.as).map((c) => c.off);
+      const seen = spots.some(([r, f]) => shows(sh.from, r, f) && shows(sh.to ?? sh.from, r, f));
+      if (!seen) out.push(`${sc.id} shot ${i}: the speaker is not in the picture`);
     }
     if (sh.say && !sh.say.text.trim()) out.push(`${sc.id} shot ${i}: an empty line`);
   }

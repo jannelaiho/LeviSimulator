@@ -8,6 +8,7 @@ Merge a reviewed pull request in one blocking command, through the "Merge when r
 Usage:
   tools/ship-pr.sh PR --confirm [--repo OWNER/REPO] [--timeout SECONDS]
 
+It refuses at the start a pull request whose description links no issue (`Closes #N` or `Related to #N`).
 It marks the pull request ready for review, checks that its merge with the newest main still type-checks and passes the tests that both sides touch
 (tools/merge-check.mjs: 10 to 90 seconds for most changes, about 3 minutes for one that many tests depend on; nothing when the branch holds the newest main), waits for the T0 check on GitHub and stops when that did not pass (when GitHub
 starts none within 3 minutes, or leaves it unfinished for 30, it goes on with the recorded local run), adds the `ready to merge` label once (taking an old one off first,
@@ -162,9 +163,13 @@ fi
 # A pull request of comments alone is exempt from the record too (tools/comment-only-check.mjs); a fetch or check that fails means "not proven".
 comment_only_change() {
   base_ref=$(printf '%s\n' "$pr_json" | jq -r .base.ref)
-  git fetch -q "https://github.com/$repo.git" "+$base_ref:refs/ship-pr/base" "+pull/$pr/head:refs/ship-pr/head" 2>/dev/null || return 1
-  merge_base=$(git merge-base refs/ship-pr/base refs/ship-pr/head 2>/dev/null) || return 1
-  node "$(dirname "$0")/comment-only-check.mjs" "$(git rev-parse --show-toplevel)" "$merge_base" refs/ship-pr/head >/dev/null 2>&1
+  git fetch -q "https://github.com/$repo.git" "+$base_ref:refs/ship-pr/$$/base" "+pull/$pr/head:refs/ship-pr/$$/head" 2>/dev/null || return 1
+  comment_head=$(git rev-parse "refs/ship-pr/$$/head")
+  merge_base=$(git merge-base "refs/ship-pr/$$/base" "$comment_head" 2>/dev/null) || merge_base=
+  git update-ref -d "refs/ship-pr/$$/base"
+  git update-ref -d "refs/ship-pr/$$/head"
+  [ -n "$merge_base" ] || return 1
+  node "$(dirname "$0")/comment-only-check.mjs" "$(git rev-parse --show-toplevel)" "$merge_base" "$comment_head" >/dev/null 2>&1
 }
 
 # Say up front what the gate will want: only a pull request of documents or comments alone is exempt from the test:pr record,

@@ -42,7 +42,8 @@ export default {
     rimLight: () => "",
     snow: (today) => edit(today, "diffuseColor.rgb = col;", `${PAINTED_SNOW_F}diffuseColor.rgb = col;`),
     snowNormal: (today) => `${today}${PAINTED_SNOW_NORMAL_F}`,
-    snowGlow: (today) => edit(edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"), "float gl = lobe", "float gl = 0.0 * lobe"),
+    snowGlow: (today) =>
+      edit(edit(edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"), "float gl = lobe", "float gl = 0.0 * lobe"), "float spk2 = step", "float spk2 = 0.0 * step"),
   },
   materials: {
     sky(m) {

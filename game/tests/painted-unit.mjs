@@ -106,7 +106,11 @@ for (const mesh of [ground.mesh, ground.detail]) {
   mesh.material.onBeforeCompile(shader);
   const s = shader.fragmentShader;
   ok(
-    s.includes("vec3 fresh = ") && s.includes("* 0.42 * uSnowDay") && !s.includes("(1.0 - fr * 0.6) * 0.2;") && !s.includes("float gl = lobe"),
+    s.includes("vec3 fresh = ") &&
+      s.includes("* 0.42 * uSnowDay") &&
+      !s.includes("(1.0 - fr * 0.6) * 0.2;") &&
+      !s.includes("float gl = lobe") &&
+      !s.includes("float spk2 = step"),
     `${mesh.name || "ground"}: painted snow, no glow or glitter`,
   );
 }

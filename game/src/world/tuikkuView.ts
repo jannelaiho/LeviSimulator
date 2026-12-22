@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { WorldFeatures } from "../types";
 import type { TuikkuPlan } from "./tuikkuPlan";
 import { quality } from "../render/quality";
@@ -443,5 +444,6 @@ export function panoramaMaterial(): { mat: THREE.MeshBasicMaterial; u: PanoUnifo
       );
   };
   mat.customProgramCacheKey = () => "tuikku-pano";
+  artMaterial("panorama", mat);
   return { mat, u };
 }

@@ -1,6 +1,6 @@
 import type { Act } from "../events/actors";
-import type { GiverId } from "../quests/defs";
-import type { CastSpot, Scene, Shot } from "./script";
+import { GIVERS, type GiverId } from "../quests/defs";
+import { type CastSpot, paced, type Scene, type Shot } from "./script";
 
 type Line = readonly [text: string, act?: Act];
 
@@ -71,8 +71,8 @@ function finale(
     },
     {
       s: 3.4,
-      from: { at: "giver", eye: [-0.85, 1.9, -1.5], look: [0, 1.5, 2.2], fov: 45 },
-      to: { at: "giver", eye: [-0.8, 1.88, -1.2], look: [0, 1.5, 2.2], fov: 42 },
+      from: { at: "player", eye: [-0.85, 1.9, 1.4], look: [0, 1.6, -2.2], fov: 42 },
+      to: { at: "player", eye: [-0.75, 1.85, 0.9], look: [0, 1.6, -2.2], fov: 36 },
       say: { who: "giver", text: lines[4] },
       act: thanks,
       castAct: "idle",
@@ -190,53 +190,62 @@ export const SCENES_MORE: readonly Scene[] = [
   ),
 ];
 
-const VILLAGE: readonly CastSpot[] = [
-  spot("vl-a", "street", "local", -1.9, 0.6, "giver"),
-  spot("vl-b", "ski", "tourist", 2.0, 0.4, "giver"),
-  spot("vl-c", "local", "local", -1.0, -1.6, "player"),
-  spot("vl-d", "street", "local", 1.1, -1.7, "player"),
-];
+const GUESTS_OF_HONOUR: readonly GiverId[] = ["bartender", "instructor", "reception"];
 
-export const PROMOTION: Scene = {
-  id: "legend_promotion",
-  giver: "bartender",
-  kind: "promotion",
-  cast: VILLAGE,
-  shots: [
-    {
-      s: 3.6,
-      from: { at: "giver", eye: [6.0, 4.0, 5.5], look: [0, 1.2, 0.6] },
-      to: { at: "giver", eye: [5.0, 3.2, 4.6], look: [0, 1.2, 0.6] },
-      say: { who: "Sirkka", text: "Word travels fast in a village this small." },
-      castAct: "idle",
-    },
-    {
-      s: 3.6,
-      from: { at: "giver", eye: [0.6, 1.6, 1.8], look: [-1.9, 1.55, 0.6], fov: 45 },
-      to: { at: "giver", eye: [0.4, 1.6, 1.6], look: [-1.9, 1.55, 0.6], fov: 42 },
-      say: { who: "Jonna", text: "Every one of the locals has a story with you in it." },
-      castAct: "point",
-    },
-    {
-      s: 3.4,
-      from: { at: "player", eye: [0.85, 1.9, 1.5], look: [0, 1.6, -2.2], fov: 42 },
-      to: { at: "player", eye: [0.8, 1.88, 1.2], look: [0, 1.6, -2.2], fov: 40 },
-      say: { who: "Pirjo", text: "Ski school, sauna, fence, fire. You did all of it." },
-      castAct: "cheer",
-    },
-    {
-      s: 3.6,
-      from: { at: "giver", eye: [-4.5, 2.2, 3.0], look: [0, 1.3, 0.2] },
-      to: { at: "giver", eye: [-3.2, 2.0, 4.6], look: [0, 1.3, 0.2] },
-      say: { who: "Veikko", text: "I will carve you in snow. Nobody will stop me." },
-      castAct: "cheer",
-    },
-    {
-      s: 4.0,
-      from: { at: "player", eye: [0.9, 1.7, 3.2], look: [0, 1.7, -2.2], fov: 50 },
-      to: { at: "player", eye: [0.6, 1.5, 2.2], look: [0, 2.0, -2.2], fov: 40 },
-      say: { who: "Sirkka", text: "From today you are a Legend of Levi." },
-      castAct: "cheer",
-    },
-  ],
-};
+/** The whole village turns up, two of the other locals among them, wherever the player finished the last arc. */
+export function promotionFor(giver: GiverId): Scene {
+  const [first, second] = GUESTS_OF_HONOUR.filter((g) => g !== giver);
+  return paced({
+    id: "legend_promotion",
+    giver,
+    kind: "promotion",
+    cast: [
+      { ...spot("vl-a", "street", "local", -1.9, 0.6, "player"), as: first },
+      { ...spot("vl-b", "ski", "tourist", 2.0, 0.4, "player"), as: second },
+      spot("vl-c", "local", "local", -1.0, -1.6, "player"),
+      spot("vl-d", "street", "local", 1.1, -1.7, "player"),
+    ],
+    shots: [
+      {
+        s: 3.6,
+        from: { at: "giver", eye: [6.0, 4.0, 5.5], look: [0, 1.2, 0.6] },
+        to: { at: "giver", eye: [5.0, 3.2, 4.6], look: [0, 1.2, 0.6] },
+        say: { who: "Sirkka", text: "Word travels fast in a village this small." },
+        castAct: "idle",
+      },
+      {
+        s: 3.6,
+        from: { at: "giver", eye: [0.6, 1.6, 1.6], look: [-1.9, 1.55, 0.6], fov: 45 },
+        to: { at: "giver", eye: [0.4, 1.6, 1.4], look: [-1.9, 1.55, 0.6], fov: 42 },
+        say: { who: GIVERS[first].name, as: first, text: "Every one of the locals has a story with you in it." },
+        castAct: "wave",
+      },
+      {
+        s: 3.4,
+        from: { at: "player", eye: [0.85, 1.9, 1.5], look: [0, 1.6, -2.2], fov: 42 },
+        to: { at: "player", eye: [0.8, 1.88, 1.2], look: [0, 1.6, -2.2], fov: 40 },
+        say: { who: "giver", text: "Ski school, sauna, fence, fire. You did all of it." },
+        act: "point",
+        castAct: "idle",
+      },
+      {
+        s: 3.6,
+        from: { at: "giver", eye: [-0.6, 1.6, 1.6], look: [2.0, 1.55, 0.4], fov: 45 },
+        to: { at: "giver", eye: [-0.4, 1.6, 1.4], look: [2.0, 1.55, 0.4], fov: 42 },
+        say: { who: GIVERS[second].name, as: second, text: "Somebody should carve you in snow. Veikko has already started." },
+        act: "idle",
+        castAct: "wave",
+      },
+      {
+        s: 4.0,
+        from: { at: "player", eye: [0.9, 1.7, 3.2], look: [0, 1.7, -2.2], fov: 50 },
+        to: { at: "player", eye: [0.6, 1.5, 2.2], look: [0, 2.0, -2.2], fov: 40 },
+        say: { who: "Sirkka", text: "From today you are a Legend of Levi." },
+        act: "cheer",
+        castAct: "cheer",
+      },
+    ],
+  });
+}
+
+export const PROMOTION: Scene = promotionFor("bartender");

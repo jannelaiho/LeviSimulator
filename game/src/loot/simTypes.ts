@@ -10,7 +10,7 @@ export interface LootState {
 
 export type LootCommand =
   | { a: "taken"; key: string; idx: number[] }
-  | { a: "pocket"; id: PocketId; owner?: number }
+  | { a: "pocket"; id: PocketId; owner?: number; left?: number }
   | { a: "gun"; id: GunId }
   | { a: "use"; i: number }
   | { a: "spend"; i: number }

@@ -2168,6 +2168,8 @@ function returnSkis(s: SimState, x: number, z: number): void {
   );
 }
 
+export const CHASE_AFTER_S = 0.8;
+export const CHASE_MS = 5.4;
 function stepChaser(s: SimState, dt: number): void {
   const d = driveOf(s);
   const c = d.chaser!;
@@ -2205,7 +2207,7 @@ function stepChaser(s: SimState, dt: number): void {
     d.chaser = null;
     return;
   }
-  const sp = c.t < 0.8 ? 0 : 5.4;
+  const sp = c.t < CHASE_AFTER_S ? 0 : CHASE_MS;
   if (dist > 0.01) {
     c.x += (dx / dist) * Math.min(dist, sp * dt);
     c.z += (dz / dist) * Math.min(dist, sp * dt);

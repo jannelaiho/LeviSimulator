@@ -18,7 +18,7 @@ const out = await build({
       `export * from "./src/npc/skeleton.ts";`,
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
-      `export { idlePose, mixPose, walkPose } from "./src/npc/anim.ts";`,
+      `export { idlePose, mixPose, seatedPose, skiPose, walkPose } from "./src/npc/anim.ts";`,
       `export { cleanCharLook, randomCharLook, toRigLook, toWire } from "./src/profiles/look.ts";`,
       `export { toLook } from "./src/net/identity.ts";`,
       `export { climbPose } from "./src/player/climbPose.ts";`,
@@ -151,6 +151,24 @@ const committed = (l) => {
   const [feat, hat] = batch.body.bones.value.image.data.slice(OUTFIT - 2, OUTFIT);
   return { hat, ponytail: (feat & M.FEAT.PONYTAIL) !== 0 };
 };
+const HEM = (M.BONES * 3 + 11) * 4 + 1;
+const coat = M.castLook(M.makeLook(new M.Rng(5), "street", null), "street", "pensioner");
+const hemIn = (pose) => {
+  batch.begin();
+  batch.add(0, 0, 0, 0, pose, coat);
+  batch.end();
+  return batch.body.array[HEM];
+};
+const long = M.castOf(coat).hem;
+ok(
+  long > 1 &&
+    [M.newPose(), M.walkPose(M.newPose(), 2, 1.5), M.walkPose(M.newPose(), 2, 5), M.skiPose(M.newPose(), 0.35, 1, 0, 0, 1, 1)].every(
+      (p) => Math.abs(hemIn(p) - long) < 1e-5,
+    ),
+  "a long coat keeps its length standing, walking, running and skiing",
+);
+ok(hemIn(M.seatedPose(M.newPose(), 1, 1, false)) < 0.5, "a long coat does not hang through the seat of somebody who sits");
+
 const hooded = M.castLook({ ...M.makeLook(new M.Rng(5), "street"), hatType: 0, feat: M.FEAT.PONYTAIL }, "street", "teenager");
 ok(committed(hooded).hat === M.HAT.hood && !committed(hooded).ponytail, "a hood keeps the ponytail inside");
 ok(committed(M.shirtLook(hooded)).ponytail && committed(M.bareLook(hooded)).ponytail, "and the ponytail shows once the coat is off");

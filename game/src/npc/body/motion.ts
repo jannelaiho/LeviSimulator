@@ -98,6 +98,9 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   return s;
 }
 
+/** 1 for a pose with both thighs out in front, as on a chair, down to 0 for one that stands, walks or skis. */
+export const seated = (p: Pose): number => Math.min(1, Math.max(0, (Math.min(p.hipL, p.hipR) - 1.1) / 0.3));
+
 /** How somebody carries themselves, standing or walking. */
 function bear(s: State, p: Pose, c: Cast, standing: number, walking: number): void {
   p.torsoPitch += c.slump * 0.16 - c.leanBack * 0.11;

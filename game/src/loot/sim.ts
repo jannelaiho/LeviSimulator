@@ -39,7 +39,8 @@ function pickUpPocket(s: SimState, cmd: Extract<LootCommand, { a: "pocket" }>): 
   const L = lootOf(s);
   if (!isPocketId(cmd.id) || L.pocket.length >= POCKET_MAX) return;
   const def = POCKET[cmd.id];
-  L.pocket.push({ id: cmd.id, n: def.uses, ...(cmd.id === "wallet" ? { owner: Math.max(0, Math.min(WALLET_OWNERS.length - 1, cmd.owner ?? 0)) } : {}) });
+  const n = cmd.left && cmd.left > 0 ? Math.min(def.uses, Math.floor(cmd.left)) : def.uses;
+  L.pocket.push({ id: cmd.id, n, ...(cmd.id === "wallet" ? { owner: Math.max(0, Math.min(WALLET_OWNERS.length - 1, cmd.owner ?? 0)) } : {}) });
   toast(s, `${def.found} (Hold I to use it.)`, "good");
   return;
 }

@@ -66,7 +66,9 @@ const ok = (c, m) => {
 {
   const net = flatSource(new URL("../src/net/index.ts", import.meta.url));
   ok(
-    net.includes("quest:(id,nick,op,qid,data)=>!this.client.watch&&this.questListeners.hear(id,nick,op,qid,data)"),
+    net.includes(
+      "quest:(id,nick,op,qid,data)=>!this.client.watch&&!(isPersonalQuest(qid,op)&&this.isMuted(id))&&this.questListeners.hear(id,nick,op,qid,data)",
+    ),
     "the game hands every quest message to the listeners, except while only watching",
   );
 }

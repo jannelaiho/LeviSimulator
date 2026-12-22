@@ -3,10 +3,23 @@ import * as THREE from "three";
 import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
+import type { Look } from "../npc/rig";
 import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
-import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
+import {
+  CHASE_AFTER_S,
+  CHASE_MS,
+  currentVehicle,
+  driveOf,
+  licenceBanned,
+  propSnow,
+  registerImpact,
+  RIDE_SEATS,
+  skiLabel,
+  VEHICLE_SPECS,
+  visibilityLoss,
+} from "../sim/vehicle";
 import { NO_OFFERS, type Net, type RideOffer } from "../net";
 import { carSeat, remoteCarModel, type CarPose } from "../net/remotes";
 import { PROP_KIND } from "./propKinds";
@@ -15,7 +28,8 @@ import { RemoteCars, viewZoom } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud } from "./hud";
-import { disposeModel, makeVehicleModel, Runner, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
+import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
+import { type Runner, Runners } from "./runner";
 import { vehicleLighting } from "./vehicleLook";
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
@@ -146,6 +160,7 @@ export class DriveSystem {
   private models = new Map<number, VehicleModel>();
   private police: VehicleModel | null = null;
   private taxi: VehicleModel | null = null;
+  private readonly runners: Runners;
   private chaser: Runner | null = null;
   private chaserKey = -1;
   private chaserShoutT = 0;
@@ -190,6 +205,7 @@ export class DriveSystem {
   constructor(private d: DriveDeps) {
     this.group.name = "drive";
     d.scene.add(this.group);
+    this.runners = new Runners(d.npcs);
     this.hud = new DriveHud(d.hudRoot);
     this.roost = new Roost(this.group);
     this.remoteCars = new RemoteCars(
@@ -569,12 +585,11 @@ export class DriveSystem {
   }
 
   private evictDriver(c: NpcCar, lines: string[]): void {
-    const r = new Runner(["#2a3f66", "#7a1820", "#3a4a3a", "#5a4632", "#222"][Math.floor(Math.random() * 5)]);
+    const r = this.runners.add((c.look as Look | null) ?? undefined);
     const rx = Math.cos(c.yaw),
       rz = -Math.sin(c.yaw);
     const x = c.x - rx * 1.8,
       z = c.z - rz * 1.8;
-    this.group.add(r.root);
     const a = Math.random() * 0.8 - 0.4;
     this.fleers.push({ r, x, z, dx: -rx * Math.cos(a) + rz * Math.sin(a), dz: -rz * Math.cos(a) - rx * Math.sin(a), t: 0 });
     this.d.npcs.say(lines[Math.floor(Math.random() * lines.length)], x, this.d.world.heightAt(x, z) + 2.1, z);
@@ -582,9 +597,9 @@ export class DriveSystem {
 
   private evictRider(c: NpcCar, thrown?: boolean): void {
     const rolling = thrown ?? Math.abs(c.v) > 0.6;
-    c.look = null;
     const before = this.fleers.length;
     this.evictDriver(c, rolling ? SLED_THROWN_SHOUTS : SLED_RIDER_SHOUTS);
+    c.look = null;
     const f = this.fleers[before];
     if (!f) return;
     const rx = Math.cos(c.yaw),
@@ -651,7 +666,7 @@ export class DriveSystem {
     this.updateVehicles(d, cur, pos, dt, time, paused, dark);
     this.updatePolice(d, p, dt, time, paused, dark);
     this.updateTaxi(d, p, pos, dt, dark);
-    this.updateChaser(d, p, dt, time, paused);
+    this.updateChaser(d, p, dt, paused);
     this.updateFleers(dt, paused);
     this.roost.update(paused ? 0 : dt);
     this.updatePuffs(dt);
@@ -791,21 +806,24 @@ export class DriveSystem {
     }
   }
 
-  private updateChaser(d: DriveState, p: Player, dt: number, time: number, paused: boolean): void {
+  private updateChaser(d: DriveState, p: Player, dt: number, paused: boolean): void {
     const w = this.d.world;
     if (d.chaser) {
       const c = d.chaser;
       if (!this.chaser || this.chaserKey !== c.itemId) {
-        if (this.chaser) this.chaser.root.removeFromParent();
-        this.chaser = new Runner("#7a1820");
-        this.group.add(this.chaser.root);
+        if (this.chaser) this.runners.remove(this.chaser);
+        this.chaser = this.runners.add();
         this.chaserKey = c.itemId;
         this.chaserShoutT = 4;
         this.d.npcs.say(c.shout, c.x, w.heightAt(c.x, c.z) + 2.1, c.z);
       }
-      this.chaser.root.position.set(c.x, w.heightAt(c.x, c.z), c.z);
-      this.chaser.root.rotation.y = Math.atan2(-(p.x - c.x), -(p.z - c.z));
-      this.chaser.pose(time * 11, c.t < 0.8 ? 0 : 1, c.t < 0.8);
+      const waiting = c.t < CHASE_AFTER_S;
+      this.chaser.x = c.x;
+      this.chaser.y = w.heightAt(c.x, c.z);
+      this.chaser.z = c.z;
+      this.chaser.yaw = Math.atan2(-(p.x - c.x), -(p.z - c.z));
+      this.chaser.speed = waiting ? 0 : CHASE_MS;
+      this.chaser.armsUp = waiting;
       this.chaserShoutT -= dt;
       if (this.chaserShoutT <= 0 && !paused) {
         this.chaserShoutT = 4.5;
@@ -813,7 +831,7 @@ export class DriveSystem {
         this.d.npcs.say(lines[Math.floor(Math.random() * lines.length)], c.x, w.heightAt(c.x, c.z) + 2.1, c.z);
       }
     } else if (this.chaser) {
-      this.chaser.root.removeFromParent();
+      this.runners.remove(this.chaser);
       this.chaser = null;
       this.chaserKey = -1;
     }
@@ -827,11 +845,14 @@ export class DriveSystem {
       const sp = f.t < 0.6 ? 0 : 4.5;
       f.x += f.dx * sp * dt;
       f.z += f.dz * sp * dt;
-      f.r.root.position.set(f.x, w.heightAt(f.x, f.z), f.z);
-      f.r.root.rotation.y = Math.atan2(-f.dx, -f.dz);
-      f.r.pose(f.t * 11, sp > 0 ? 1 : 0, f.t > 0.6 && f.t < 2.5);
+      f.r.x = f.x;
+      f.r.y = w.heightAt(f.x, f.z);
+      f.r.z = f.z;
+      f.r.yaw = Math.atan2(-f.dx, -f.dz);
+      f.r.speed = sp;
+      f.r.armsUp = f.t > 0.6 && f.t < 2.5;
       if (f.t > 9) {
-        f.r.root.removeFromParent();
+        this.runners.remove(f.r);
         this.fleers.splice(i, 1);
       }
     }

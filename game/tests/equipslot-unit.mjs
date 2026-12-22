@@ -34,6 +34,8 @@ ok(slotVerb(E("drink", "beer"), "use:item", "Drag (4 left)") === "Drag", "a drin
 ok(name(E("drink", "beer")) === "drink:beer", "a drink is named");
 ok(slotIcon(E("snowball", "snowball")) === "ball" && slotVerb(E("snowball", "snowball"), "use:item", "Throw the snowball") === "Throw", "a snowball: Throw");
 ok(slotIcon(E("weapon", "chair")) === "weapon" && slotVerb(E("weapon", "chair"), "use:item", "Swing the chair") === "Swing", "a weapon: Swing");
+ok(slotVerb(E("weapon", "slingshot"), "use:item", "") === "Shoot", "a slingshot: Shoot");
+ok(slotVerb(E("weapon", "ice"), "use:item", "") === "Throw", "a chunk of ice can only be thrown: Throw");
 ok(
   slotIcon(E("gun", "rifle")) === "gun" && slotVerb(E("gun", "rifle"), "use:gun", "Fire the rifle") === "Fire" && name(E("gun", "rifle")) === "w:rifle",
   "a gun: Fire",

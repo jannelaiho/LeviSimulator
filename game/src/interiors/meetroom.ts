@@ -9,6 +9,7 @@ import type { SimState, ToastKind } from "../sim/types";
 import type { RemoteLike } from "./indexTypes";
 import { voiceApi } from "../voice/flag";
 import type { ChoiceWheel } from "../ui/choiceWheel";
+import { onTouch } from "../ui/touchTexts";
 
 const PI = Math.PI,
   H_PI = PI / 2;
@@ -208,7 +209,7 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
     "hotel",
     inp.id,
     inp.name,
-    `${site.title[0]}${site.title.slice(1).toLowerCase()}. Booked "daily, recurring, forever". E at the screen starts the meeting clock.`,
+    onTouch(`${site.title[0]}${site.title.slice(1).toLowerCase()}. Booked "daily, recurring, forever". E at the screen starts the meeting clock.`),
     seed,
     {
       hemi: { sky: "#f4f6ff", ground: "#4a4e56", i: 1.0 },
@@ -724,7 +725,7 @@ export class Standup {
       g.textAlign = "center";
       g.fillStyle = "#9fb6d6";
       g.font = "22px 'Trebuchet MS', sans-serif";
-      g.fillText("E at the screen: start the meeting", Wd / 2, Hd - 30);
+      g.fillText(onTouch("E at the screen: start the meeting"), Wd / 2, Hd - 30);
       screenDirty = true;
       return;
     }
@@ -753,7 +754,7 @@ export class Standup {
     g.textAlign = "center";
     g.font = "20px 'Trebuchet MS', sans-serif";
     g.fillStyle = "#9fb6d6";
-    g.fillText(running ? "E at the screen (anyone): end the meeting" : "Action items: 0. Pulla: gone. E: start a new one", Wd / 2, Hd - 26);
+    g.fillText(onTouch(running ? "E at the screen (anyone): end the meeting" : "Action items: 0. Pulla: gone. E: start a new one"), Wd / 2, Hd - 26);
     screenDirty = true;
   }
 }

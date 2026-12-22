@@ -37,7 +37,7 @@ const CSS = `
 .rwheel.one.tabbed .slot .mk{display:inline-flex;align-items:center;gap:2px;margin-top:3px;padding:1px 2px;border-radius:9px;background:rgba(255,255,255,.08);font:700 11px/1 var(--f-display);color:var(--paper)}
 .rwheel.one.tabbed .slot.sel .mk{background:rgba(35,42,51,.18);color:var(--ink)}
 .rwheel.one.tabbed .slot .mk .cy{display:inline-block;padding:2px 6px;font-size:13px;cursor:pointer}
-html.touch .rwheel.one.tabbed .slot .mk{margin-top:4px}
+html.touch .rwheel.one.tabbed .slot .mk{position:relative;left:50%;transform:translateX(-50%);gap:0;padding:0;margin-top:4px;white-space:nowrap}
 html.touch .rwheel.one.tabbed .slot .mk .cy{position:relative;display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:0;font-size:20px}
 html.touch .rwheel.one.tabbed .slot .mk .cy::after{content:"";position:absolute;inset:-8px}
 .rwheel.one.tabbed .tabbar{position:absolute;transform:translateX(-50%);display:flex;gap:4px;z-index:1}
@@ -46,11 +46,13 @@ html.touch .rwheel.one.tabbed .slot .mk .cy::after{content:"";position:absolute;
 .rwheel.one.tabbed .tabbar b.on{background:var(--sign);color:var(--ink)}
 .rwheel.one.tabbed .tabbar b.on .k{background:var(--ink);color:var(--sign)}
 .rwheel.one.tabbed .tabbar b.off{background:none;color:var(--wheel-off)}
-html.touch .rwheel.one.tabbed .tabbar b{padding:0 20px;min-height:48px;display:inline-grid;place-items:center;font-size:15px;border-radius:24px}
+html.touch .rwheel.one.tabbed .tabbar b{padding:0 16px;min-height:48px;display:inline-grid;place-items:center;font-size:15px;border-radius:24px}
 html.touch .rwheel.one.tabbed .tabbar b .k{display:none}
-html.touch .rwheel.one.tabbed .tabbar{margin-top:28px}
-html.touch .rwheel.one.tabbed .mid{top:calc(50% + 18px);transform:none}
-html.touch .rwheel.one.tabbed .mid .c{max-height:2.1em}
+html.touch .rwheel.one.tabbed .tabbar{margin-top:35px}
+html.touch .rwheel.one.tabbed .mid{top:calc(50% + 22px);transform:none}
+html.touch .rwheel.one.tabbed .mid .c{font-size:17px;max-height:2.1em}
+html.touch .rwheel.one.tabbed .mid :is(.s,.w){max-width:156px;margin:2px auto 0;overflow:hidden;font-size:12px;line-height:1.1;white-space:nowrap;text-overflow:ellipsis}
+html.touch .rwheel.one.tabbed .mid:has(.w) .s,html.touch .rwheel.one.tabbed.picked .mid .h{display:none}
 .rwheel.one.tabbed .tabbar .sw{align-self:center;font:700 11px/1 var(--f-display);color:var(--wheel-soft);white-space:nowrap}
 html.touch .rwheel.one.tabbed .tabbar .sw{display:none}
 `;

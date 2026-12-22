@@ -37,10 +37,11 @@ export function dayOf(ms: number): number {
 export class ServerWall {
   private ahead: number | null = null;
 
-  heard(serverMs: number, wall: number): void {
+  /** `fresh`: just asked for, so it cannot be a message that waited while the device slept. */
+  heard(serverMs: number, wall: number, fresh = false): void {
     const ahead = serverMs - wall;
     // a late message only looks behind; a device clock that was set forward is followed slowly
-    this.ahead = this.ahead === null || ahead > this.ahead ? ahead : this.ahead + (ahead - this.ahead) * 0.01;
+    this.ahead = fresh || this.ahead === null || ahead > this.ahead ? ahead : this.ahead + (ahead - this.ahead) * 0.01;
   }
 
   at(wall: number): number {

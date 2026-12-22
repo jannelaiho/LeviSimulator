@@ -230,6 +230,8 @@ export const animeParkedPart = <P extends Part & { role: string }>(part: P): P =
 };
 
 export const animeProps = (m: THREE.MeshLambertMaterial): void => {
+  // the snow lying in this mesh is outlined in its own shade, or the rim of every heap is a black splinter
+  m.defines = { ...m.defines, ANIME_SNOW_PEN: "" };
   const today = m.onBeforeCompile;
   const key = m.customProgramCacheKey();
   patch(

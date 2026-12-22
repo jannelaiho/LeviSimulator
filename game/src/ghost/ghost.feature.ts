@@ -47,15 +47,7 @@ const SAMPLE_S = 0.25;
 const RESULT_S = 7;
 const LOCK_M = 40;
 
-const CSS = `
-.ghost-plate{position:fixed;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 44px));transform:translateX(-50%);z-index:40;display:none;align-items:baseline;gap:10px;
-  padding:6px 14px;border-radius:8px;background:var(--plate);color:var(--paper);font:500 13px/1.2 var(--f-body);font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
-.ghost-plate.on{display:flex}
-.ghost-plate.off{visibility:hidden}
-.ghost-plate b{font:600 20px/1 var(--f-display)}
-.ghost-plate i{font-style:normal;color:var(--muted);font-size:12px}
-.ghost-plate .ahead{color:var(--sign)}
-`;
+const CSS = `.ghost-plate .ahead{color:var(--sign)}`;
 
 interface Rival {
   id: string;
@@ -195,7 +187,7 @@ function createPlate() {
   style.textContent = CSS;
   document.head.append(style);
   const el = document.createElement("div");
-  el.className = "ghost-plate";
+  el.className = "clock-plate ghost-plate";
   el.setAttribute("aria-live", "off");
   document.body.append(el);
   const set = (html: string): void => {

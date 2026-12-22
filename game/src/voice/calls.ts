@@ -303,6 +303,7 @@ export class CallManager {
           this.muted = false;
           this.line = "";
           this.members = new Set([id]);
+          this.v.linkNow(id);
           this.nicks.set(id, this.nick);
           this.adding = false;
           this.note = "";
@@ -313,6 +314,7 @@ export class CallManager {
       case "join":
         if (this.st === "live" && !this.members.has(id) && this.members.size + 1 < CALL_MAX) {
           this.members.add(id);
+          this.v.linkNow(id);
           this.nicks.set(id, this.v.net.remotes.map.get(id)?.nick ?? "Someone");
           this.say(`${this.nicks.get(id)} joined`);
         }
@@ -380,7 +382,7 @@ export class CallManager {
     const age = (performance.now() - this.t0) / 1000;
     if (this.st === "live") for (const id of this.members) if (!this.v.net.remotes.map.has(id)) this.leave(id);
     if ((this.st as St) === "idle") return;
-    if (!this.v.net.client.isOnline || !this.v.net.remotes.map.has(this.peer) || !this.v.settings.on || !this.v.inTrip) {
+    if (!this.v.net.client.isOnline || !this.v.net.remotes.map.has(this.peer) || (!this.v.settings.on && this.st !== "in") || !this.v.inTrip) {
       if (this.v.net.client.isOnline) this.v.net.client.send(["z", this.st === "out" ? "cancel" : this.st === "in" ? "decline" : "hangup", this.peer]);
       return this.end("Call ended");
     }

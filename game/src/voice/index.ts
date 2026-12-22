@@ -66,6 +66,8 @@ const KEY = "levi.voice";
 const OFFER_TIMEOUT_MS = 12_000;
 const GATHER_MS = 4000;
 const VOICE_FRAME_MS = 28;
+/** the server ignores a second announcement within 1.5 s and would never send the list of who has voice on */
+const ANNOUNCE_GAP_MS = 1800;
 
 function loadSettings(): Settings {
   const d: Settings = { on: true, off: false, mode: "ptt", deviceId: "", gate: 0.02, meetOpen: false };
@@ -154,6 +156,7 @@ export class VoiceSystem {
   private hadMic = false;
   private sentTalker = -1;
   private sentTalkerT = 0;
+  private announcedT = -Infinity;
   private touchTalk = false;
   meetMuted = false;
   openMuted = false;
@@ -342,6 +345,9 @@ export class VoiceSystem {
     this.micUnwanted = this.micAsking;
     this.closeMic();
   }
+  linkNow(id: number): void {
+    this.backoff.delete(id);
+  }
   get handsBusy(): boolean {
     const s = this.o.getState();
     return !s.interior && (s.player.mode === "drive" || s.player.mode === "ski");
@@ -378,7 +384,10 @@ export class VoiceSystem {
     this.closeMic();
     this.ice = null;
     this.iceExp = 0;
-    if (this.announcedFor) this.o.net.client.send(["a", 0]);
+    if (this.announcedFor) {
+      this.o.net.client.send(["a", 0]);
+      this.announcedT = performance.now();
+    }
     this.announcedFor = "";
     if (!keepSetting) {
       this.settings.on = false;
@@ -627,6 +636,8 @@ export class VoiceSystem {
     }
     const sess = `${net.client.room}:${net.selfId}`;
     if (this.announcedFor !== sess) {
+      if (now - this.announcedT < ANNOUNCE_GAP_MS) return;
+      this.announcedT = now;
       this.announcedFor = sess;
       this.earlyOffers.clear();
       this.voiceOn.clear();
@@ -645,6 +656,7 @@ export class VoiceSystem {
     const talker = this.wantsLinks ? 1 : 0;
     if (talker !== this.sentTalker && now - this.sentTalkerT > 2000) {
       this.sentTalkerT = now;
+      this.announcedT = now;
       net.client.send(["a", 1, talker, this.caps()]);
     }
     for (const id of this.voiceOn) if (!net.remotes.map.has(id)) this.voiceOn.delete(id), this.screenCap.delete(id), this.talkers.delete(id);

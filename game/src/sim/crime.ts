@@ -236,11 +236,7 @@ function busk(s: SimState, cmd: Extract<CrimeCommand, { a: "busk" }>): void {
   } else if (c.busk) {
     const got = c.busk.coins;
     c.busk = null;
-    toast(
-      s,
-      got > 0 ? `Set over. You made €${got.toFixed(2)} in coins and one button.` : "Set over. Tough crowd.",
-      got > 0 ? "good" : "info",
-    );
+    toast(s, got > 0 ? `Set over. You made €${got.toFixed(2)} in coins and one button.` : "Set over. Tough crowd.", got > 0 ? "good" : "info");
   }
   return;
 }

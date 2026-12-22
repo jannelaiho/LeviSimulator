@@ -63,7 +63,7 @@ const LOAD_PAINT_TIMEOUT_MS = 50;
 export type WorldLoadProgress = (message: string) => void;
 
 export interface ExtraSolids {
-  collide(pos: { x: number; z: number }, r: number, feetY: number | undefined, minPost: number): boolean;
+  collide(pos: { x: number; z: number }, r: number, feetY: number | undefined, minPost: number, thrown?: boolean): boolean;
   climbShapes(x: number, z: number, r: number, out: ClimbShape[], n: number): number;
   near(x: number, z: number, r: number): boolean;
 }
@@ -237,7 +237,7 @@ function worldCollide(
     hit = true;
   }
   for (let i = 0; i < extras.length && radius <= 3; i++)
-    if (extras[i].collide(pos, radius, feetY, minPost ?? 0)) {
+    if (extras[i].collide(pos, radius, feetY, minPost ?? 0, thrown)) {
       queries.collide(pos, radius, feetY, thrown);
       hit = true;
     }

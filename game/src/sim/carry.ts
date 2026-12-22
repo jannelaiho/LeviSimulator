@@ -43,6 +43,7 @@ const SIP_T = 1.3;
 const DRAG_T = 1.6;
 export const REACH = 2.2;
 export const REACH_UP = 2;
+const ON_TOP = 0.3;
 
 export function drinkName(id: ItemId): string {
   switch (id) {
@@ -70,7 +71,7 @@ export function reachable(s: SimState): GroundItem | null {
   for (const g of c.ground) {
     if (g.kind === "skis" ? s.stats.hasSkis : !!c.hand) continue;
     if (c.fly && c.fly.id === g.id) continue;
-    if (Math.abs(g.y - p.y) > REACH_UP) continue;
+    if (g.high && Math.abs(g.y - p.y) > REACH_UP) continue;
     const d = Math.hypot(g.x - p.x, g.z - p.z);
     if (d < bd) {
       bd = d;
@@ -138,6 +139,7 @@ export function applyCarryCommand(s: SimState, cmd: CarryCommand, w: SimWorld): 
       item: cmd.item,
       sips: 0,
       total: Math.max(1, Math.min(10, Math.round(cmd.total) || 4)),
+      ...(cmd.y > w.heightAt(cmd.x, cmd.z) + ON_TOP ? { high: true } : {}),
     });
     return;
   }

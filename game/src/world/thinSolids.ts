@@ -75,6 +75,35 @@ export function setThinSolids(owner: string, list: number[], heights?: number[],
     dynTops.push(tops);
   }
 }
+const SAME_M = 0.005;
+/** Round things of one owner, added again every frame and handed on only when one moved. */
+export class RoundSolids {
+  private list: number[] = [];
+  private tops: number[] = [];
+  private shown: number[] = [];
+  private shownTops: number[] = [];
+
+  constructor(private owner: string) {}
+
+  add(x: number, z: number, r: number, top: number): void {
+    this.list.push(x, z, r, 0, 0);
+    this.tops.push(top);
+  }
+
+  publish(): void {
+    if (!same(this.list, this.shown) || !same(this.tops, this.shownTops)) {
+      [this.list, this.shown] = [this.shown, this.list];
+      [this.tops, this.shownTops] = [this.shownTops, this.tops];
+      setThinSolids(this.owner, this.shown, undefined, this.shownTops);
+    }
+    this.list.length = this.tops.length = 0;
+  }
+}
+function same(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > SAME_M) return false;
+  return true;
+}
 export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[], n: number, groundAt: (x: number, z: number) => number): number {
   for (let di = 0; di < dynLists.length; di++) {
     const l = dynLists[di];

@@ -16,7 +16,7 @@ import { toast } from "../sim/state";
 import { audio } from "../audio";
 import { KnockNet, HOW_NAME, dirOf } from "./knockNet";
 import { Snowmen, type Snowman } from "../snowman/snowmen";
-import { setThinSolids } from "../world/thinSolids";
+import { RoundSolids } from "../world/thinSolids";
 import type { SnowballGlue } from "../snowball";
 import type { BuiltForts } from "../snowfort/builtForts";
 
@@ -427,22 +427,13 @@ export class FootKnock {
     }
   }
 
-  private headSig = "";
+  private headless = new RoundSolids("knock:headless");
   private headlessSolids(s: SimState): void {
     const pp = propPhysicsRegistry.current;
     if (!pp) return;
-    const p = s.player,
-      sol: number[] = [],
-      tops: number[] = [];
-    for (const k of pp.partial(p.x, p.z, 80, HALF))
-      if (k.kind === "snowman" && pp.stateOf(k.id) === "headless") {
-        sol.push(k.x, k.z, Math.max(0.25, Math.min(0.6, k.r * 0.85)), 0, 0);
-        tops.push(k.y + HEADLESS_H);
-      }
-    const sig = sol.map((v) => v.toFixed(2)).join(",");
-    if (sig === this.headSig) return;
-    this.headSig = sig;
-    setThinSolids("knock:headless", sol, undefined, tops);
+    for (const k of pp.partial(s.player.x, s.player.z, 80, HALF))
+      if (k.kind === "snowman" && pp.stateOf(k.id) === "headless") this.headless.add(k.x, k.z, Math.max(0.25, Math.min(0.6, k.r * 0.85)), k.y + HEADLESS_H);
+    this.headless.publish();
   }
 
   private watchStrikes(s: SimState): void {

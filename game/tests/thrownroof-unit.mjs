@@ -7,6 +7,9 @@ export { Balls, SMALL, H } from "./src/snowball/balls.ts";
 export { outdoorEnv } from "./src/player/throwables.ts";
 export { landingY, landingNormal, landsInSnow, thrownIntoSide } from "./src/world/landing.ts";
 export { setThinSolids } from "./src/world/thinSolids.ts";
+export { applyCarryCommand, reachable } from "./src/sim/carry.ts";
+export { newState } from "./src/sim/state.ts";
+export { RoofSolids } from "./src/roofstairs/solids.ts";
 export * as THREE from "three";
 `);
 const { THREE } = M;
@@ -92,6 +95,18 @@ const n = M.landingNormal(world, slope.x, slope.z, slope.top + 1, new THREE.Vect
 ok(Math.abs(n.length() - 1) < 1e-6 && n.y > 0.5, "a roof has a normal that points up");
 ok(M.landsInSnow(world, slope.x, slope.z, slope.top + 1), "a roof is snowy");
 ok(M.landingY(world, slope.x, slope.z, slope.g + 1.5) === slope.g, "nobody indoors or below lands on the roof above");
+
+const lands = (y) => {
+  const s = M.newState(slope.x, slope.z, 1);
+  Object.assign(s.player, { mode: "walk", x: slope.x, y: slope.g, z: slope.z });
+  M.applyCarryCommand(s, { a: "tossLand", item: "beer", x: slope.x, y, z: slope.z, yaw: 0, total: 4 }, world);
+  return s;
+};
+const up = lands(slope.top);
+ok(up.carry.ground[0].high && !M.reachable(up), "nobody on the street picks up a can that lies on the roof");
+up.player.y = slope.top;
+ok(M.reachable(up)?.item === "beer", "someone on the roof does");
+ok(!lands(slope.g).carry.ground[0].high && M.reachable(lands(slope.g)), "a can on the street is picked up as before");
 
 let walls = 0;
 let tried = 0;

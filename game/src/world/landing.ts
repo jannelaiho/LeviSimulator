@@ -39,8 +39,9 @@ export function landingNormal(w: LandingWorld, x: number, z: number, was: number
   landingY(w, x, z, was);
   if (!under) return w.normalAt(x, z, out);
   if (!under.poly) return out.set(0, 1, 0);
-  const at = (dx: number, dz: number) => surfaceAt(under!, x + dx, z + dz, EDGE_M);
-  return out.set(at(-SLOPE_STEP_M, 0) - at(SLOPE_STEP_M, 0), 2 * SLOPE_STEP_M, at(0, -SLOPE_STEP_M) - at(0, SLOPE_STEP_M)).normalize();
+  const dx = surfaceAt(under, x - SLOPE_STEP_M, z, EDGE_M) - surfaceAt(under, x + SLOPE_STEP_M, z, EDGE_M);
+  const dz = surfaceAt(under, x, z - SLOPE_STEP_M, EDGE_M) - surfaceAt(under, x, z + SLOPE_STEP_M, EDGE_M);
+  return out.set(dx, 2 * SLOPE_STEP_M, dz).normalize();
 }
 
 export function landsInSnow(w: LandingWorld, x: number, z: number, was: number): boolean {

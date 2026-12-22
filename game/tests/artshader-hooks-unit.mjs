@@ -96,18 +96,17 @@ mkdirSync(`${ROOT}node_modules/.cache`, { recursive: true });
 const bundle = `${ROOT}node_modules/.cache/artshader-hooks-bundle.mjs`;
 writeFileSync(bundle, out.outputFiles[0].text);
 
-// a renderer that accepts every call and draws nothing
-const anything = (known = {}) =>
+const acceptsAnyCall = (known = {}) =>
   new Proxy(function () {}, {
     get: (_, key) => {
       if (key === Symbol.toPrimitive) return () => 16;
       if (key === "then") return undefined;
-      known[key] ??= anything();
+      known[key] ??= acceptsAnyCall();
       return known[key];
     },
-    apply: () => anything(),
+    apply: () => acceptsAnyCall(),
   });
-const renderer = anything({ isContextLost: undefined, getContext: () => ({ isContextLost: () => false }), info: anything({ programs: [] }) });
+const renderer = acceptsAnyCall({ isContextLost: undefined, getContext: () => ({ isContextLost: () => false }), info: acceptsAnyCall({ programs: [] }) });
 
 const { log, info, warn, error } = console;
 const errors = [];

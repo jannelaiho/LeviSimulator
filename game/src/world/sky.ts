@@ -153,6 +153,7 @@ export class Sky {
   twilight = 0;
   sunUp = 0;
   private wisps = 1;
+  private inSun = 1;
 
   constructor(scene: THREE.Scene) {
     this.group.name = "sky";
@@ -529,7 +530,7 @@ export class Sky {
       THREE.MathUtils.lerp(DISC_EDGE[1], LOW_DISC_EDGE[1], shortDay),
     );
     this.setClouds(t, Math.max(S, edge * 0.5), cl, bz, grey, greyLight);
-    u.uCover.value *= THREE.MathUtils.lerp(this.wisps, 1, cl);
+    u.uCover.value *= THREE.MathUtils.lerp(this.wisps, 1, THREE.MathUtils.smoothstep(cl, 0, 0.3));
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     this.hemi.color.lerp(AURORA_LIGHT.color, AURORA_LIGHT.amount * this.auroraVis());
@@ -539,7 +540,7 @@ export class Sky {
       a.twilight = t;
       a.sunDeg = sunDeg;
       a.sun = S;
-      a.sunClear = Math.min(1, Math.max(S > 0 ? dayDisc / S : 0, shortDay > 0 ? edge / shortDay : 0));
+      a.sunClear = Math.min(1, Math.max(S > 0 ? (dayDisc / S) * THREE.MathUtils.lerp(1, this.inSun, shortDay) : 0, shortDay > 0 ? edge / shortDay : 0));
       a.cloud = cl;
       a.snow = weather.snow;
       a.aurora = this.auroraVis();
@@ -556,6 +557,8 @@ export class Sky {
     const eye = this.group.position;
     const share = sunEdge(h, noon, half);
     this.wisps = THREE.MathUtils.lerp(1, THREE.MathUtils.smoothstep(Math.abs(h - noon) - half, 0.1, 1.2), low);
+    const drop = THREE.MathUtils.smoothstep((weather.sunElev ?? 0) / DEG, -0.2, 4);
+    this.inSun = THREE.MathUtils.smoothstep(eye.y, FELL_SHADE_M - SHADE_DROPS_M * drop, FELL_LIT_M - LIT_DROPS_M * drop);
     if (share <= 0 || low <= 0) return 0;
     sunAltAz(place.latitude, weather.sunElev ?? 0, h - noon, _pos);
     const x = -Math.sin(_pos.az),
@@ -564,9 +567,7 @@ export class Sky {
     const rolling = skylineSlope(eye.x, eye.y, eye.z, x, z) + SUN_DISC_R * (1.9 * share - 1) + above;
     const daySlope = this.sunDir.y / Math.hypot(this.sunDir.x, this.sunDir.z);
     this.sunDir.set(x, daySun > 0.001 ? THREE.MathUtils.lerp(daySlope, rolling, low) : rolling, z).normalize();
-    const drop = THREE.MathUtils.smoothstep((weather.sunElev ?? 0) / DEG, -0.2, 4);
-    const inSun = THREE.MathUtils.smoothstep(eye.y, FELL_SHADE_M - SHADE_DROPS_M * drop, FELL_LIT_M - LIT_DROPS_M * drop);
-    const lit = low * share ** 0.6 * (1 - cl) * (1 - cl) * (1 - bz) * inSun;
+    const lit = low * share ** 0.6 * (1 - cl) * (1 - cl) * (1 - bz) * this.inSun;
     if (lit < 0.002) return 0;
     const u = this.domeMat.uniforms;
     (u.uHorizon.value as THREE.Color).lerp(LOW_SUN.horizon, lit * 0.9);

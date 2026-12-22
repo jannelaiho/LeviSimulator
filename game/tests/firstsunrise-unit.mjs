@@ -177,9 +177,9 @@ let artClear = 0;
 sky.artOnSky = (a) => {
   artClear = a.sunClear;
 };
-const clearness = (n, cloud) => {
+const clearness = (n, cloud, y = top) => {
   const { sun: day, daylight } = M.seasonAt(helsinki(2027, 1, n));
-  sky.group.position.set(view.x, top, view.z);
+  sky.group.position.set(view.x, y, view.z);
   Object.assign(M.weather, { cloud, daylight: daylight * 1.6 * (1 - 0.55 * cloud), sunNoon: day.noon, sunHalf: day.half, sunElev: day.maxElev });
   sky.setTimeOfDay(day.noon);
   return artClear;
@@ -188,7 +188,16 @@ ok(
   [5, 9, 15, 25, 50].every((n) => clearness(n, 0) > 0.9 && clearness(n, 0.8) < 0.1),
   "a style that draws its own sun shows it in the clear and hides it behind cloud",
 );
+const drawn = Array.from({ length: 45 }, (_, i) => clearness(i + 8, 0, square));
+ok(drawn[0] < 0.01 && drawn.at(-1) > 0.9 && drawn.every((c, i) => !i || c - drawn[i - 1] < 0.25), "and lets it reach the village little by little");
 sky.artOnSky = null;
+const coverOn = (cloud) => {
+  onDay(15, top);
+  M.weather.cloud = cloud;
+  sky.setTimeOfDay(12.5);
+  return sky.domeMat.uniforms.uCover.value;
+};
+ok(coverOn(0) < 0.05 && coverOn(0.4) > 0.4, "light cloud stays in the sky at noon");
 let flicker = 0;
 for (const n of [9, 14, 20, 27]) {
   let was = null;

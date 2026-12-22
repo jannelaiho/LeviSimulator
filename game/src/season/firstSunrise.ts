@@ -3,14 +3,21 @@ import type { Sun } from "./solar";
 const CLEAR_FROM_H = 9.5;
 const CLEAR_UNTIL_H = 14.5;
 const CLEARING_H = 1;
-/** Days with more daylight than this have a sun of their own in the sky. */
-const SHORT_DAY_HALF_H = 1;
+const LOW_SUN_FADES_FROM_H = 1;
+const LOW_SUN_ENDS_H = 4;
 
 const DARKENS_THE_FELL = new Set(["storm", "whiteout"]);
 
-/** How far the edge of the sun has come over the horizon, 0 to 1, on the days it only just makes it. */
+/** How much of the sky belongs to the low sun of the shortest days, 0 to 1. The day's own strength takes over as `half`, half the day's length in hours, grows. */
+export function lowSunShare(half: number): number {
+  if (half <= 0) return 0;
+  const k = Math.min(1, Math.max(0, (half - LOW_SUN_FADES_FROM_H) / (LOW_SUN_ENDS_H - LOW_SUN_FADES_FROM_H)));
+  return 1 - k * k * (3 - 2 * k);
+}
+
+/** How far along its low path the sun has come over the horizon, 0 to 1, on a short day. */
 export function sunEdge(hour: number, noon: number, half: number): number {
-  if (half <= 0 || half >= SHORT_DAY_HALF_H) return 0;
+  if (half <= 0 || half >= LOW_SUN_ENDS_H) return 0;
   const x = (hour - noon) / half;
   return x <= -1 || x >= 1 ? 0 : 1 - x * x;
 }

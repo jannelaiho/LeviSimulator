@@ -171,7 +171,8 @@ export class MolkkyFollow {
 
   mySeat(): number {
     const g = this.game;
-    const i = g ? g.friends.indexOf(this.selfId()) : -1;
+    const me = this.selfId();
+    const i = g && me > 0 ? g.friends.indexOf(me) : -1;
     return i < 0 ? -1 : FRIEND_SEAT0 + i;
   }
 }

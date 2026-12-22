@@ -13,6 +13,36 @@ export interface NameBox {
 
 export const newNameBox = (): NameBox => ({ x: 0, y: 0, halfW: 0, halfH: 0, rank: 0, keep: false, shown: true });
 
+const PLATE_TOP = 10 / 64;
+export const PLATE_ROWS = 44 / 64;
+
+type Matrix = { elements: ArrayLike<number> };
+
+/** Puts `b` over the plate of a name sprite that stands on its bottom edge; false when it is behind the camera. */
+export function placeName(
+  b: NameBox,
+  at: { x: number; y: number; z: number },
+  width: number,
+  height: number,
+  plate: number,
+  rows: number,
+  view: Matrix,
+  projection: Matrix,
+): boolean {
+  const v = view.elements;
+  const depth = -(v[2] * at.x + v[6] * at.y + v[10] * at.z + v[14]);
+  if (depth < 0.1) return false;
+  const px = projection.elements[0] / depth;
+  const py = projection.elements[5] / depth;
+  b.halfW = (width * plate * px) / 2;
+  b.halfH = (height * rows * py) / 2;
+  b.x = (v[0] * at.x + v[4] * at.y + v[8] * at.z + v[12]) * px;
+  b.y = (v[1] * at.x + v[5] * at.y + v[9] * at.z + v[13] + height * PLATE_TOP) * py + b.halfH;
+  return true;
+}
+
+export const NAME_FADE = 10;
+
 const OVERLAP_OK = 0.9;
 const KEEP_SHOWN = 0.85;
 const TALKING_FIRST = 1e6;

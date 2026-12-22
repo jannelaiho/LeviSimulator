@@ -80,6 +80,28 @@ b.tz = -30;
 run(b, 0, -29, 1, 5);
 ok(Math.hypot(b.tx - b.x, b.tz - b.z) > 10 || Math.hypot(b.tx, b.tz + 30) > 100, "a leaving yeti picks a new goal when its old one is reached");
 
+let closer = 0;
+for (const state of ["leave", "bolt"])
+  for (let i = 0; i <= 20; i++) {
+    const y = { ...mk(10, 0), state };
+    R.wayRound(y, 0, 0, () => i / 20);
+    if (Math.hypot(y.tx, y.tz) <= 10) closer++;
+  }
+ok(closer === 0, "a Yeti going away never turns back towards the player at a tree");
+const shut = { ...mk(10, 0), state: "leave" };
+R.wayRound(shut, 0, 0, () => 0, 30);
+ok(Math.hypot(shut.tx, shut.tz) < 60, "a Yeti shut in on every other side may pass the player");
+const held = { x: 0, z: 0, s: 0 };
+const walker = mk(0, 0);
+let longest = 0;
+for (let i = 0; i < 600; i++) {
+  walker.x += 0.1;
+  longest = Math.max(longest, R.heldFor(held, walker, 1 / 60));
+}
+ok(longest < 1.1, "trees passed on the way never count as being shut in");
+for (let i = 0; i < 300; i++) R.heldFor(held, walker, 1 / 60);
+ok(held.s > 4, "pushing at one spot does");
+
 // loot: the first photo always drops the parka, later pieces are rare, in order, and never repeat
 const L = R.YETI_LOOT.map((l) => l.id);
 ok(R.yetiDrop([], 0.99)?.id === L[0], "first photo always drops the parka");

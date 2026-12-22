@@ -53,6 +53,7 @@ export interface Body {
   r: number;
   h: number;
   role: Role | null;
+  noTalk?: boolean;
   onTalk?: (px: number, pz: number) => void;
   holdTalk?: (seconds: number) => void;
   /** pushable bodies yield to the player (pedestrians), static ones don't move */

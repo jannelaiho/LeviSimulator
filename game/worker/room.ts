@@ -1,12 +1,13 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
 import { pruneChat } from "./chatKeep";
-import { hasPlace, HeldSlots, keepsSlot, type Held } from "../src/net/resume";
+import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type RosterEntry } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, feedDebug } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
 import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import "./questChecks";
 import { questAllowed } from "./questChecks/registry";
+import { HEAP_ROOM_ID, HeapKeep } from "../src/snowcannon/keep";
 import { KNOCK_QID, SnowKeep, type SnowKeepSave, type SnowOut } from "../src/snowman/keep";
 import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom, type WireCall } from "./voice";
 import { VOICE_MSG_MAX } from "../src/voice/proto";
@@ -29,6 +30,7 @@ import { helloOptOut } from "./statsAgg";
 import { StatsPend, statsAdd, statsErrAdd, statsUniqAdd, statsFbAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats";
 import {
   BATCH_MS,
+  CANNON_QID,
   CHAT_HISTORY,
   cleanChat,
   cleanNick,
@@ -196,6 +198,8 @@ const SILENT_MS = 90_000;
 /** above ROOM_CAP, because only its hello tells whether a new socket belongs to a player who already has a place */
 const SOCKETS_MAX = ROOM_CAP * 2;
 const REAP_EVERY_MS = 10_000;
+/** the saved roster is written again this often while somebody plays, so that its age tells a restart from an old, empty room */
+const ROSTER_FRESH_MS = 600_000;
 const HIT_RATE = 3;
 const DRIVE_MODE = MODES.indexOf("drive");
 const INSIDE_MODE = MODES.indexOf("inside");
@@ -224,7 +228,11 @@ export class Room extends DurableObject<Env> {
   private lastFlush = 0;
   private parked = new Map<number, [number, ...WireParked]>();
   private parkedSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private rosterSavedT = 0;
+  private rosterSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private snow = new SnowKeep();
+  private heaps = new HeapKeep();
+  private heapSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private snowSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private snowSweepT = 0;
   /** no-op unless STATS_KEY is set */
@@ -233,6 +241,8 @@ export class Room extends DurableObject<Env> {
   private stHolder: WebSocket | null = null;
   private reapT = 0;
   private drops = new DropTable();
+  private dropsSaved = 0;
+  private dropsSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private dpHolder: WebSocket | null = null;
   private held: HeldSlots;
   private heldTimer: ReturnType<typeof setTimeout> | null = null;
@@ -257,8 +267,18 @@ export class Room extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
       const pk = (await ctx.storage.get<[number, ...WireParked][]>("parked")) ?? [];
+      const live = new Set<number>();
       const owned = new Set<number>();
-      for (const c of this.conns.values()) for (const propId of c.a.pk ?? []) owned.add(propId);
+      for (const c of this.conns.values()) {
+        live.add(c.a.id);
+        for (const propId of c.a.pk ?? []) owned.add(propId);
+      }
+      const roster = await ctx.storage.get<{ at: number; players: RosterEntry[] }>("roster");
+      this.rosterSavedT = roster?.at ?? 0;
+      if (roster && Date.now() - roster.at < ROSTER_FRESH_MS * 1.5 && this.held.holdLost(roster.players, live, Date.now())) this.armHeld();
+      for (const h of this.held.map.values()) for (const propId of h.pk ?? []) owned.add(propId);
+      if (dh < 0) this.drops.restore(await ctx.storage.get<DropSnap>("drops"));
+      this.dropsSaved = this.drops.ver;
       const legacyOwner = [...this.conns.values()].some((c) => c.a.id > 0 && c.a.pk === undefined);
       let changed = false;
       for (const e of pk) {
@@ -274,6 +294,7 @@ export class Room extends DurableObject<Env> {
       }
       if (changed) void ctx.storage.put("parked", [...this.parked.values()]);
       this.snow.load(await ctx.storage.get<SnowKeepSave>("snowmen"));
+      this.heaps.load(await ctx.storage.get("cannonheaps"));
       this.snowSweep(Date.now());
     });
   }
@@ -428,6 +449,7 @@ export class Room extends DurableObject<Env> {
     c.nickT = now;
     c.a.nick = this.uniqueNick(nick, ws);
     ws.serializeAttachment(c.a);
+    this.saveRoster();
     this.broadcast(["n", c.a.id, c.a.nick]);
     return;
   }
@@ -586,6 +608,13 @@ export class Room extends DurableObject<Env> {
       if (!r.relay) return;
       snowOut = r.out;
     }
+    if (q.qid === CANNON_QID) {
+      const r = this.heaps.hear(c.a.tok ?? `#${c.a.id}`, q.data, now);
+      if (r.kept) this.send(ws, ["Q", HEAP_ROOM_ID, "", "mark", CANNON_QID, r.kept]);
+      if (!r.relay) return;
+      for (const d of r.gone) this.broadcast(["Q", HEAP_ROOM_ID, "", "mark", CANNON_QID, d]);
+      this.saveHeaps();
+    }
     c.questTok -= 1;
     this.st.f(`q:${q.qid}`);
     if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);
@@ -618,11 +647,13 @@ export class Room extends DurableObject<Env> {
       }
     }
     this.parked.set(pk[0], [now, ...pk]);
+    let ownersChanged = !!c.a.pk?.includes(pk[0]) !== !!(pk[8] & PK.taken);
     for (const [otherWs, other] of this.conns) {
       if (!other.a.pk?.includes(pk[0])) continue;
       other.a.pk = other.a.pk.filter((id) => id !== pk[0]);
       if (!other.a.pk.length) delete other.a.pk;
       if (otherWs !== ws) {
+        ownersChanged = true;
         try {
           otherWs.serializeAttachment(other.a);
         } catch {}
@@ -630,6 +661,7 @@ export class Room extends DurableObject<Env> {
     }
     if (pk[8] & PK.taken) (c.a.pk ??= []).push(pk[0]);
     ws.serializeAttachment(c.a);
+    if (ownersChanged) this.saveRoster();
     if (!(pk[8] & PK.moving)) this.saveParked();
     this.st.f("park");
     this.broadcast(["K", c.a.id, ...pk], ws);
@@ -680,6 +712,7 @@ export class Room extends DurableObject<Env> {
     this.st.f("outfit");
     c.a.look = look;
     ws.serializeAttachment(c.a);
+    this.saveRoster();
     for (const [w2, o] of this.conns) if (w2 !== ws && o.a.id) this.send(w2, ["O", c.a.id, look]);
     return;
   }
@@ -848,6 +881,7 @@ export class Room extends DurableObject<Env> {
       c.a.pk = ghost.pk;
     } else c.a.pk = [];
     ws.serializeAttachment(c.a);
+    this.saveRoster();
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look && !o.a.w) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
     // a dropped player is still in the room until their slot expires; the newcomer hears the "l" then
@@ -874,6 +908,7 @@ export class Room extends DurableObject<Env> {
         for (const o of this.conns.values()) if (by > 0 && o.a.id === by) nick = o.a.nick;
         this.send(ws, ["Q", by, nick, "mark", KNOCK_QID, d]);
       }
+      for (const d of this.heaps.joinMarks(Date.now())) this.send(ws, ["Q", HEAP_ROOM_ID, "", "mark", CANNON_QID, d]);
     }
     if (!this.dpHolder && !this.drops.empty) this.dropsStash();
     if (!watch) this.broadcast(["j", id, c.a.nick, look], ws);
@@ -890,6 +925,7 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     this.reapT = now;
     this.expireHeld();
+    if (now - this.rosterSavedT > ROSTER_FRESH_MS) this.saveRoster();
     for (const [w, o] of [...this.conns]) {
       if (w === self || o.a.id <= 0) continue;
       let last = Math.max(o.born, o.a.rx);
@@ -982,7 +1018,11 @@ export class Room extends DurableObject<Env> {
       try {
         ws.serializeAttachment({ ...a, id: 0, dp: undefined }); // a second close or error event on it must not hold the slot again
       } catch {}
-    } else this.releaseCars(c?.a.pk ?? [], c?.a.id ?? 0);
+    } else {
+      if (c?.a.id && c.a.tok) this.held.map.delete(c.a.tok);
+      this.releaseCars(c?.a.pk ?? [], c?.a.id ?? 0);
+    }
+    if (c?.a.id && c.a.tok) this.saveRoster();
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false);
     if (c && c.a.id > 0 && !keep && !c.a.w) this.broadcast(["l", c.a.id]);
     if (c?.a.w && c.a.cam) this.viewersSoon();
@@ -1011,7 +1051,7 @@ export class Room extends DurableObject<Env> {
       for (const parked of this.parked.values()) if (parked[9] & PK.taken) release(parked[1]);
   }
 
-  /** a pending timer keeps the object from hibernating; a lost hold on eviction leaves no ghost, fresh welcome replaces the roster */
+  /** a pending timer keeps the object from hibernating; when it is evicted anyway, the saved roster holds everyone again */
   private armHeld(): void {
     if (this.heldTimer) clearTimeout(this.heldTimer);
     this.heldTimer = null;
@@ -1028,7 +1068,10 @@ export class Room extends DurableObject<Env> {
       this.releaseCars(h.pk ?? [], h.id);
       this.snowSent(this.snow.leave(h.id, Date.now()), Date.now());
     }
-    if (gone.length) this.statsTick(true);
+    if (gone.length) {
+      this.statsTick(true);
+      this.saveRoster();
+    }
     this.armHeld();
   }
 
@@ -1070,6 +1113,7 @@ export class Room extends DurableObject<Env> {
         return;
       }
       this.dropCast(["M", OP_GONE, id, c.a.id]);
+      this.saveDrops(); // at once: a restart must not lay out again what somebody has taken
       this.dropsStash();
       return;
     }
@@ -1090,7 +1134,17 @@ export class Room extends DurableObject<Env> {
         } catch {}
   }
 
+  private saveDrops(): void {
+    this.dropsSaved = this.drops.ver;
+    void this.ctx.storage.put("drops", this.drops.snapshot());
+  }
+
   private dropsStash(): void {
+    if (this.drops.ver !== this.dropsSaved)
+      this.dropsSaveTimer ??= setTimeout(() => {
+        this.dropsSaveTimer = null;
+        this.saveDrops();
+      }, 2000);
     try {
       let h: WebSocket | null = this.dpHolder && this.conns.get(this.dpHolder)?.a.id ? this.dpHolder : null;
       if (!h) for (const [w, o] of this.conns) if (o.a.id > 0) h = w;
@@ -1176,6 +1230,15 @@ export class Room extends DurableObject<Env> {
     }, 2000);
   }
 
+  private saveRoster(): void {
+    this.rosterSaveTimer ??= setTimeout(() => {
+      this.rosterSaveTimer = null;
+      this.rosterSavedT = Date.now();
+      const live = [...this.conns.values()].filter((c) => !c.a.w).map((c) => c.a);
+      void this.ctx.storage.put("roster", { at: this.rosterSavedT, players: rosterOf(live, this.held) });
+    }, 500);
+  }
+
   private snowSent(out: SnowOut[], now: number): void {
     for (const [id, d] of out) this.broadcast(["Q", id, "", "mark", KNOCK_QID, d]);
     if (now - this.snowSweepT > 60_000) this.snowSweep(now);
@@ -1197,6 +1260,13 @@ export class Room extends DurableObject<Env> {
     this.snowSaveTimer = setTimeout(() => {
       this.snowSaveTimer = null;
       void this.ctx.storage.put("snowmen", this.snow.save());
+    }, 2000);
+  }
+
+  private saveHeaps(): void {
+    this.heapSaveTimer ??= setTimeout(() => {
+      this.heapSaveTimer = null;
+      void this.ctx.storage.put("cannonheaps", this.heaps.list);
     }, 2000);
   }
 

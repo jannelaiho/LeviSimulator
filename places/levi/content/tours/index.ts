@@ -18,6 +18,7 @@ import { reportScore } from "../../../../game/src/scores/report";
 import { weather } from "../../../../game/src/render/weather";
 import { audio } from "../../../../game/src/audio";
 import { TOUCH } from "../../../../game/src/ui/device";
+import { onTouch } from "../../../../game/src/ui/touchTexts";
 import { inHand, type Equipped } from "../../../../game/src/sim/equipped";
 import {
   AURORA_GUIDE,
@@ -953,7 +954,7 @@ export class ToursGlue {
     this.pin(s, x - Math.cos(yaw) * 1.0, z + Math.sin(yaw) * 1.0, yaw);
     this.o.commands.push({ type: "drive", cmd: { a: "enterOwn", id: v.id } });
     this.active = { kind: "safari", run: newConvoy(loop, 0), vehId: v.id, over: false, age: 0 };
-    this.guideSay(GUIDE_BRIEF);
+    this.guideSay(onTouch(GUIDE_BRIEF));
     void p;
   }
 

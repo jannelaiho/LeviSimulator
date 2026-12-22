@@ -32,6 +32,8 @@ case "$*" in
       jq -n --argjson id "$((11 + answers))" --arg refusal "${REFUSAL:-Not merged: no passing test:pr record}" '[[{id:10,user:{login:"github-actions[bot]"},body:"Not merged: an old refusal"},
                {id:11,body:"<!-- test:pr record -->\n- Tested: `abc`\n- Selection: `smoke`",html_url:"https://example.invalid/r"},
                {id:$id,user:{login:"github-actions[bot]"},body:$refusal}]]'
+    elif [ -n "${OLD_ANSWER:-}" ] && [ -e "$CALLS.old" ]; then
+      jq -n '[[{id:12,user:{login:"github-actions[bot]"},body:"Not merged: the label was taken off"}]]'
     elif [ -n "${NO_RECORD:-}" ]; then
       jq -n '[[]]'
     else
@@ -113,7 +115,7 @@ MOVES="[ CHECK -gt 3 ] || git -C $hub update-ref refs/heads/main refs/next/CHECK
 [ "$(wc -l <"$CHECKS")" -eq 4 ] && tail -1 "$CHECKS" | grep -q "^$(git -C "$hub" rev-parse refs/next/3) "
 git -C "$hub" update-ref refs/heads/main "$first_main"
 MOVES="git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 1 'NOT MERGED: main moved during each of 5 checks in a row' --confirm
-! grep -q '^label$' "$CALLS"
+[ "$(paste -sd' ' "$CALLS")" = ready ]
 git -C "$hub" update-ref refs/heads/main "$first_main"
 pushed_head=$(commit pushed)
 MOVES="git -C $hub update-ref refs/pull/7/head $pushed_head" ship 0 'MERGED' --confirm
@@ -136,8 +138,9 @@ rm -f "$CALLS.looks"
 SLOW=1 OUTCOME=refuse REFUSALS=2 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'ready label label label' ]
 [ "$(wc -l <"$CALLS.looks")" -ge 2 ]
-OUTCOME=refuse REFUSAL=${same_files/a.ts/merge_behind_test.sh} ship 1 'NOT MERGED: pull request 7 was refused' --confirm
-[ "$(paste -sd' ' "$CALLS")" = 'ready label label label label' ]
+# An old run's refusal that arrives during the check is not the answer to the new label.
+MOVES='touch "$CALLS.old"' OLD_ANSWER=1 OUTCOME=silent ship 1 'no answer from the merge workflow within 0 s' --confirm --timeout 0
+rm -f "$CALLS.old"
 OUTCOME=silent ship 1 'no answer from the merge workflow within 0 s' --confirm --timeout 0
 # A refusal about main moving retries only from the pull request's own branch (the mock reports none), so here it just fails.
 OUTCOME=refuse REFUSAL='Not merged: GitHub refused the squash merge; rebase it' ship 1 'NOT MERGED' --confirm
@@ -151,6 +154,8 @@ git -C "$tmp/repo" -c user.name=Tester -c user.email=test@example.invalid commit
 root_before=$root
 root=$tmp
 cd "$tmp/repo"
+OUTCOME=refuse REFUSAL=${same_files/a.ts/merge_behind_test.sh} ship 1 'NOT MERGED: pull request 7 was refused' --confirm
+[ "$(paste -sd' ' "$CALLS")" = 'ready label label label label' ]
 RETRY=$(git rev-parse HEAD) OUTCOME=refuse REFUSAL='Not merged: GitHub refused the squash merge; rebase it' \
   ship 1 'NOT MERGED: no passing T0 check on GitHub' --confirm --timeout 0
 [ "$(paste -sd' ' "$CALLS")" = 'ready label update' ]

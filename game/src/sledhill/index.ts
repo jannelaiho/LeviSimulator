@@ -21,6 +21,7 @@ import {
   newSled,
   SLED_R,
   stepSled,
+  pulledHeading,
   stillFor,
   TOBOGGAN,
   TUBE,
@@ -127,7 +128,6 @@ const NEAR: Sledder[] = [];
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const BUMP_SAME_S = 0.6;
-const TOW_TURN = 5;
 const colorOf = (kind: SledKind, i: number): THREE.Color => (kind === TUBE ? TUBE_COLORS[i % TUBE_COLORS.length] : TOBOGGAN_COLORS[i % TOBOGGAN_COLORS.length]);
 
 export class SledHill {
@@ -138,6 +138,7 @@ export class SledHill {
   carry: Carry | null = null;
   /** a place off the hill where sitting down on the sled comes before the people around, and the sled then waits for the push */
   wanted: ((x: number, z: number) => boolean) | null = null;
+  rescuing: ((driver: number | null) => boolean) | null = null;
   private race: Race | null = null;
   private remotes = new Map<number, RemoteSled>();
   private time = 0;
@@ -254,7 +255,7 @@ export class SledHill {
   }
 
   get towable(): boolean {
-    return this.driving && !this.ride?.hold;
+    return this.driving && !(this.ride?.hold && this.race);
   }
 
   /** a sled of this player's own, also while it waits for the push */
@@ -664,6 +665,8 @@ export class SledHill {
     if (b.kind === TUBE && jump && !r.jumpWas) b.spinRate += (b.spinRate >= 0 ? 1 : -1) * 3.2;
     r.jumpWas = jump;
     c.load = r.passenger ? 1.45 : 1;
+    const towYaw = this.o.net.towYaw?.() ?? null;
+    if (towYaw !== null && !this.race) r.hold = false;
     if (r.hold) {
       if (c.push > 0.3 && !r.jumpHold) {
         if (this.race && !this.race.go) this.falseStart();
@@ -673,8 +676,7 @@ export class SledHill {
       b.spinRate *= 0.9;
     }
     r.jumpHold = c.push > 0.3;
-    const towYaw = this.o.net.towYaw?.() ?? null;
-    if (towYaw !== null && b.kind === TOBOGGAN) b.heading += angDiff(b.heading, towYaw) * Math.min(1, dt * TOW_TURN);
+    if (towYaw !== null && b.kind === TOBOGGAN) b.heading = pulledHeading(b, towYaw, dt);
     if (!r.hold) stepSled(b, c, w, dt, EV);
     else {
       EV.spill = EV.hit = EV.landed = 0;
@@ -1041,7 +1043,7 @@ export class SledHill {
 
   private pisteRules(s: SimState, r: Ride, dt: number): void {
     const p = s.player;
-    if (!p.pisteId || onSite(p.x, p.z) || p.speed < 1.5) {
+    if (!p.pisteId || onSite(p.x, p.z) || p.speed < 1.5 || this.rescuing?.(r.behind)) {
       this.pisteT = Math.max(0, this.pisteT - dt * 0.2);
       return;
     }

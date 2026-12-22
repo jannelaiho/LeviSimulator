@@ -1,5 +1,5 @@
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
-import { CK, onShape, rayShape, STAIR_ID, slopeAt, surfaceAt, type ClimbShape } from "./climbShape";
+import { CK, feetOn, onShape, rayShape, STAIR_ID, slopeAt, surfaceAt, type ClimbShape } from "./climbShape";
 import { rand } from "./state";
 import { brawlState } from "./brawlState";
 import { crash } from "./crashState";
@@ -46,45 +46,55 @@ function drive(s: SimState): DriveState | undefined {
   return (s as SimState & { drive?: DriveState }).drive;
 }
 
+function putVehicle(x: number, z: number, r: number, id: number, vx: number, vy: number, vz: number, yaw: number, kind: string, cop = false): void {
+  const hk = VH[kind];
+  const sp = VEHICLE_SPECS[kind as keyof typeof VEHICLE_SPECS];
+  if (!hk || !sp) return;
+  if (Math.abs(vx - x) > r + sp.len || Math.abs(vz - z) > r + sp.len) return;
+  const o = (SH[shN] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
+  shN++;
+  o.id = id;
+  o.x = vx;
+  o.z = vz;
+  o.c = Math.cos(yaw);
+  o.s = Math.sin(yaw);
+  o.hw = sp.wid / 2;
+  o.hd = sp.len / 2;
+  o.circle = false;
+  o.base = vy;
+  o.h = hk[0];
+  o.ck = hk[1];
+  o.poly = null;
+  o.pitch = 0;
+  o.rise = 0;
+  o.slick = 0;
+  o.cop = cop || kind === "police";
+  o.grid = null;
+}
+
+function gatherVehicles(s: SimState, w: Pick<SimWorld, "heightAt">, x: number, z: number, r: number): void {
+  const d = drive(s);
+  if (!d) return;
+  for (const q of d.vehicles) {
+    if (s.player.mode === "drive" && q.id === d.current) continue;
+    if (q.flip && !q.flip.rest) continue;
+    putVehicle(x, z, r, q.id, q.x, Number.isFinite(q.y) ? q.y : w.heightAt(q.x, q.z), q.z, q.yaw, q.kind);
+  }
+  const pc = d.police as { x?: number; z?: number; yaw?: number } | null | undefined;
+  if (pc && typeof pc.x === "number" && typeof pc.z === "number" && typeof pc.yaw === "number")
+    putVehicle(x, z, r, 99999, pc.x, w.heightAt(pc.x, pc.z), pc.z, pc.yaw, "police", true);
+}
+
+export function onVehicleTop(s: SimState, w: Pick<SimWorld, "heightAt">, x: number, y: number, z: number): boolean {
+  shN = 0;
+  gatherVehicles(s, w, x, z, 0.5);
+  for (let i = 0; i < shN; i++) if (feetOn(SH[i], x, y, z)) return true;
+  return false;
+}
+
 function gather(s: SimState, w: SimWorld, x: number, z: number, r: number): number {
   shN = w.climbShapes ? w.climbShapes(x, z, r, SH) : 0;
-  const d = drive(s);
-  const p = s.player;
-  const put = (id: number, vx: number, vy: number, vz: number, yaw: number, kind: string, cop = false): void => {
-    const hk = VH[kind];
-    const sp = VEHICLE_SPECS[kind as keyof typeof VEHICLE_SPECS];
-    if (!hk || !sp) return;
-    if (Math.abs(vx - x) > r + sp.len || Math.abs(vz - z) > r + sp.len) return;
-    const o = (SH[shN] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
-    shN++;
-    o.id = id;
-    o.x = vx;
-    o.z = vz;
-    o.c = Math.cos(yaw);
-    o.s = Math.sin(yaw);
-    o.hw = sp.wid / 2;
-    o.hd = sp.len / 2;
-    o.circle = false;
-    o.base = vy;
-    o.h = hk[0];
-    o.ck = hk[1];
-    o.poly = null;
-    o.pitch = 0;
-    o.rise = 0;
-    o.slick = 0;
-    o.cop = cop || kind === "police";
-    o.grid = null;
-  };
-  if (d) {
-    for (const q of d.vehicles) {
-      if (p.mode === "drive" && q.id === d.current) continue;
-      if (q.flip && !q.flip.rest) continue;
-      put(q.id, q.x, Number.isFinite(q.y) ? q.y : w.heightAt(q.x, q.z), q.z, q.yaw, q.kind);
-    }
-    const pc = d.police as { x?: number; z?: number; yaw?: number } | null | undefined;
-    if (pc && typeof pc.x === "number" && typeof pc.z === "number" && typeof pc.yaw === "number")
-      put(99999, pc.x, w.heightAt(pc.x, pc.z), pc.z, pc.yaw, "police", true);
-  }
+  gatherVehicles(s, w, x, z, r);
   for (let i = 0; i < climbExtra.n; i++) {
     const e = climbExtra.list[i];
     if (Math.abs(e.x - x) > r + 8 || Math.abs(e.z - z) > r + 8) continue;

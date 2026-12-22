@@ -8,6 +8,7 @@ export interface CounterChoice extends Choice {
 }
 
 export const COUNTER_GROUPS: readonly ChoiceGroup[] = [
+  { id: "today", label: "Today" },
   { id: "beer", label: "Beer & cider" },
   { id: "shot", label: "Shots" },
   { id: "drink", label: "Wine & cocktails" },

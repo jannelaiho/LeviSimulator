@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Pose, Look } from "../npc/rig";
 import { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../npc/skeleton";
-import { crashPose } from "../npc/anim";
+import { crashPose, seatedPose } from "../npc/anim";
 import { benchPose } from "../player/sit";
 import { remoteSled } from "../net/remotes";
 import { quality } from "../render/quality";
@@ -48,6 +48,15 @@ export function joinPose(t: Pose, kind: number, lift: number, time: number, seed
       t.rootY = lift;
       t.skis = 0;
       t.poles = false;
+      return 10;
+    case JK.derby:
+      seatedPose(t, time, seed, false);
+      t.rootY = -0.27;
+      t.shL = t.shR = 0.95 + Math.sin(time * 3 + seed) * 0.06;
+      t.elbowL = t.elbowR = 0.35;
+      t.skis = 0;
+      t.poles = false;
+      t.cup = false;
       return 10;
     case JK.torch:
       t.shR = 2.75;
@@ -96,7 +105,7 @@ export class JoinView {
       const l = o.local();
       if (l && (mode === "walk" || mode === "ski")) {
         const r = joinPose(t, l.kind, l.lift, time, 0.4);
-        if (l.kind === JK.bus || l.kind === JK.coach || l.kind === JK.lie) return r;
+        if (l.kind === JK.bus || l.kind === JK.coach || l.kind === JK.lie || l.kind === JK.derby) return r;
         const prev = prevEm?.(t, mode, time) ?? null;
         joinPose(t, l.kind, l.lift, time, 0.4);
         return r ?? prev;

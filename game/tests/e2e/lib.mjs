@@ -482,8 +482,28 @@ export async function suppressDraws(page) {
     });
   });
 }
+/** A start that fails prints the page's own errors: a feature that cannot mount only shows as a click that timed out. */
+export function tellingPageErrors(start) {
+  return async (page, options) => {
+    const errors = [];
+    const onError = (e) => errors.push(e.message);
+    const onConsole = (m) => m.type() === "error" && errors.push(m.text());
+    page.on("pageerror", onError);
+    page.on("console", onConsole);
+    try {
+      return await start(page, options);
+    } catch (e) {
+      const shown = [...new Set(errors)].slice(0, 8);
+      console.log(shown.length ? `${start.name} failed; errors on the page:\n  ${shown.join("\n  ")}` : `${start.name} failed; no errors on the page`);
+      throw e;
+    } finally {
+      page.off("pageerror", onError);
+      page.off("console", onConsole);
+    }
+  };
+}
 /** Like boot() for ad-hoc flow checks on software WebGL: no chunk build, only shot() frames drawn, so clicks do not time out. */
-export async function startQuiet(page, { query = "", online = false, airport = false } = {}) {
+export const startQuiet = tellingPageErrors(async function startQuiet(page, { query = "", online = false, airport = false } = {}) {
   query = debugQuery(query);
   page.setDefaultTimeout(120000 * SLOW);
   await page.addInitScript(() => {
@@ -499,8 +519,8 @@ export async function startQuiet(page, { query = "", online = false, airport = f
   if (!airport && (await inAirport(page)) && !(await leaveAirport(page))) throw new Error("startQuiet: could not leave the airport hall");
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
-}
-export async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
+});
+export const boot = tellingPageErrors(async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
   query = debugQuery(query);
   await page.addInitScript(() => {
     try {
@@ -519,7 +539,7 @@ export async function boot(page, { query = "", online = false, seed = false, air
   if (!airport && (await inAirport(page)) && !(await leaveAirport(page))) throw new Error("boot: could not leave the airport hall");
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
-}
+});
 export const sharedClock = (page, timeout = 30000) =>
   page.waitForFunction(() => window.__leviNet?.client.status === "online" && !!window.__levi.state.clockShared, null, {
     timeout: timeout * SLACK,
@@ -533,6 +553,25 @@ export async function worldTo(page, minutes) {
   }, minutes);
   return until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
 }
+
+/**
+ * worldTo for several players: one offset, worked out on the first page and set on all, so they stay together.
+ * Returns it; `worldTogether([page], null, offset)` gives it to a page that joined or reloaded.
+ */
+export async function worldTogether(pages, minutes, offset) {
+  offset ??= await pages[0].evaluate((m) => {
+    const s = window.__levi.state,
+      c = window.__leviClock;
+    return c.debugOffsetMs + (((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000) / c.timeScale;
+  }, minutes);
+  await Promise.all(pages.map((page) => page.evaluate((ms) => (window.__leviClock.debugOffsetMs = ms), offset)));
+  if (minutes != null)
+    for (const page of pages) await until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
+  return offset;
+}
+
+/** The season's date (as `?date=` takes it) on every page. */
+export const dateTogether = (pages, date) => Promise.all(pages.map((page) => page.evaluate((d) => window.__leviSeason.setDate(d), date)));
 
 // the world's schedule follows the real time of the run: a storm holds the lifts, and it bends the weather for a minute after it ends
 export const holdOffHappenings = (page, kinds = ["storm"]) =>

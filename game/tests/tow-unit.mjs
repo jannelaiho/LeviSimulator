@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/tow/wire.ts"; export * from "./src/tow/rope.ts"; export { xcSafe, validState, MODES } from "./src/net/protocol.ts"; export { sledToWire, sledFromWire } from "./src/sledhill/wire.ts"; export * from "./src/sim/towLoad.ts"; export { stillFor, catchUpScale } from "./src/sledhill/physics.ts";`,
+    contents: `export * from "./src/tow/wire.ts"; export * from "./src/tow/rope.ts"; export { xcSafe, validState, MODES } from "./src/net/protocol.ts"; export { sledToWire, sledFromWire } from "./src/sledhill/wire.ts"; export * from "./src/sim/towLoad.ts"; export { stillFor, catchUpScale, pulledHeading, newSled, newCtl, newEvents, stepSled, TOBOGGAN } from "./src/sledhill/physics.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -169,8 +169,66 @@ ok(together([...remotes], -1, 7, 6) && !together([...remotes], -1, -1, 6), "a to
 ok(together([...remotes], 5, -1, 8), "and the skier with the passenger");
 ok(!together([[8, { cur: { mode: "walk", vcol: M.towToWire(7) } }]], -1, 7, 8), "a player on foot rides with nobody");
 
+{
+  const flat = {
+    heightAt: () => 0,
+    normalAt: (_x, _z, o) => Object.assign(o, { x: 0, y: 1, z: 0 }),
+    collide: () => false,
+    pisteAt: () => true,
+    isOnRoad: () => false,
+  };
+  const dt = 1 / 60;
+  let spills = 0;
+  for (let run = 0; run < 20; run++) {
+    const b = M.newSled(M.TOBOGGAN, 900, 0, 904, 0);
+    const car = { x: 900, z: 900, yaw: 0 };
+    const [ctl, ev, pull, hook] = [M.newCtl(), M.newEvents(), { ax: 0, az: 0, dist: 0 }, { x: 0, z: 0 }];
+    for (let t = 0; t < 20 && !ev.spill; t += dt) {
+      const v = Math.min(12, t * 4);
+      car.yaw += Math.cos(t * 1.2) * 0.7 * dt;
+      const [vx, vz] = [-Math.sin(car.yaw) * v, -Math.cos(car.yaw) * v];
+      car.x += vx * dt;
+      car.z += vz * dt;
+      M.hookOf(car.x, car.z, car.yaw, hook);
+      M.ropePull(b.x, b.z, b.vx, b.vz, hook.x, hook.z, vx, vz, pull);
+      b.vx += pull.ax * dt;
+      b.vz += pull.az * dt;
+      const yaw = M.pullYaw(pull);
+      if (yaw !== null) b.heading = M.pulledHeading(b, yaw, dt);
+      M.stepSled(b, ctl, flat, dt, ev);
+    }
+    if (ev.spill) spills++;
+  }
+  ok(spills === 0, `a sled behind a weaving snowmobile stays upright (${spills} of 20 spilled)`);
+}
+
+const mates = new Map([...remotes, [4, skiCode(0)], [3, { cur: { mode: "walk", vcol: M.towToWire(7) } }]]);
+ok(
+  [5, 6, 8].every((id) => M.hangsFrom(mates, 7, id)),
+  "a sled, the passenger on it and a skier hang from their own driver, who cannot run them over",
+);
+ok(
+  ![5, 6, 8].some((id) => M.hangsFrom(mates, 9, id)) && ![3, 4, 99].some((id) => M.hangsFrom(mates, 7, id)),
+  "another driver, or somebody without a rope, has no such luck",
+);
+
 ok(M.mateSpread(0.5, 0, false) < 0 && M.mateSpread(-0.5, 0, false) > 0, "rope mates drift away from each other");
 ok(M.mateSpread(0, 0, true) === -M.mateSpread(0, 0, false), "mates on the same line pick opposite sides");
 ok(M.mateSpread(2, 0, true) === 0 && M.mateSpread(0.2, 6, true) === 0, "mates with room are left alone");
+const sliding = (v, heading = 0) => ({ vx: 0, vz: -v, heading });
+const turned = (b, pull, s) => {
+  for (let t = 0; t < s; t += 1 / 60) b.heading = M.pulledHeading(b, pull, 1 / 60);
+  return b.heading;
+};
+ok(Math.abs(turned(sliding(0), 2, 3) - 2) < 0.01, "a standing sled turns all the way to the rope");
+ok(Math.abs(turned(sliding(12), 0.1, 3) - 0.1) < 0.01, "a fast sled follows a small pull");
+for (const pull of [1.5, -1.5, 3]) {
+  const b = sliding(12);
+  turned(b, pull, 3);
+  ok(
+    Math.abs(Math.sin(b.heading) * 12) < 3.05 && Math.sign(b.heading) === Math.sign(pull),
+    `a fast sled pulled ${pull} rad sideways turns that way without sliding sideways`,
+  );
+}
 if (fails) process.exit(1);
 console.log("tow-unit ok");

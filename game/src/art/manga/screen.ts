@@ -78,11 +78,13 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   float snow = step( 0.7, lum ) * step( mx - mn, 0.22 );
   float soft = mix( 0.002, 0.015, turn );
   float shade = 1.0 - smoothstep( need - soft, need + soft, edge );
-  // dark paint is a step darker than pale paint, in the light and in the shade
-  float dark = 1.0 - smoothstep( 0.4, 0.42, lum );
-  float day = mix( 0.28 * dark, 0.5 + 0.26 * dark, shade );
-  if ( uNight > 0.5 && uOutdoor > 0.5 ) {
-    if ( lamp > 0.02 ) return vec2( max( body, 0.28 * dark ), snow );
+  // three paints: pale, middle and dark, each a step darker than the last, in the light and in the shade
+  float dark = 1.0 - 0.5 * smoothstep( 0.28, 0.3, lum ) - 0.5 * smoothstep( 0.4, 0.42, lum );
+  bool moonlit = uNight > 0.5 && uOutdoor > 0.5;
+  // unlit snow is the middle tone at night, so the lit side of a person has to stay well above it
+  float day = mix( ( moonlit ? 0.2 : 0.42 ) * dark, 0.5 + 0.3 * dark, shade );
+  if ( moonlit ) {
+    if ( lamp > 0.02 ) return vec2( max( body, 0.42 * dark ), snow );
     if ( snow > 0.5 && flat_ > 0.5 ) return vec2( 0.36, 1.0 );
     return vec2( max( body, day ), 0.0 );
   }

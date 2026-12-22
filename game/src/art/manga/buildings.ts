@@ -166,7 +166,7 @@ const hash = (id: string): number => {
 };
 
 /** The screen reads brightness as sqrt of the colour: up to 0.17 is solid ink, around 0.3 has a paper side in the sun. */
-const INK_WALL = 0.13;
+const DARK_WALL = 0.24;
 const WOOD_WALL = 0.31;
 const PAPER_WALL = 0.8;
 
@@ -176,7 +176,7 @@ const brightness = (c: THREE.Color): number => 0.32 * Math.sqrt(c.r) + 0.53 * Ma
 function wallColor(id: string, today: THREE.Color): THREE.Color {
   const n = hash(id) % 20;
   const pale = brightness(today) > 0.8;
-  const to = pale && n < 5 ? PAPER_WALL : n % 2 ? INK_WALL : WOOD_WALL;
+  const to = pale && n < 5 ? PAPER_WALL : n % 2 ? DARK_WALL : WOOD_WALL;
   return today.clone().multiplyScalar((to / Math.max(0.05, brightness(today))) ** 2);
 }
 

@@ -1,3 +1,6 @@
+import { configureRenderer } from "../render/configure";
+import { loadBody } from "../npc/body/mesh";
+import { CHARACTER_BODY_ENABLED } from "../flags";
 import { quality } from "../render/quality";
 import { VillageLightMap } from "./villageLight";
 import { power } from "./power";
@@ -449,12 +452,6 @@ function buildForestLayer(
   return { forest, nature, dressing, roadside, wallDrifts, bankField };
 }
 
-function configureRenderer(renderer: THREE.WebGLRenderer): void {
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-}
-
 function buildVillageLayer(
   hf: Heightfield,
   features: WorldFeatures,
@@ -482,7 +479,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const t0 = performance.now();
   deferredMeshes.drawRange = BUDGET.on ? BUDGET.range : Infinity;
   await reportLoad("Downloading the map and terrain…", onProgress);
-  const { meta, features, heightBuf, terrainImg, forestBuf } = await fetchWorldAssets();
+  const [{ meta, features, heightBuf, terrainImg, forestBuf }] = await Promise.all([fetchWorldAssets(), CHARACTER_BODY_ENABLED ? loadBody() : null]);
   const stationBuildings = stationBuildingIds(features);
   features.buildings = features.buildings.filter((b) => !stationBuildings.has(b.id));
   await reportLoad("Preparing the forest…", onProgress);

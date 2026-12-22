@@ -1092,6 +1092,8 @@ function fix(t: string): string {
     .replace(/\bLMB\b/g, "HIT")
     .replace(/\bRMB aim\b/g, "AIM to aim")
     .replace(/\bRMB\b/g, "AIM")
+    .replace(/\bHold I to\b/g, "Tap the bag to")
+    .replace(/\(hold I\)/g, "(tap the bag)")
     .replace(/\bClick\b/g, "Tap")
     .replace(/\bclick\b/g, "tap");
 }
@@ -1105,7 +1107,7 @@ function touchWords(jump: string): void {
         continue;
       }
     }
-    if (!/LMB|RMB|[Cc]lick|Space|SPACE|·/.test(txt)) continue;
+    if (!/LMB|RMB|[Cc]lick|[Hh]old I\b|Space|SPACE|·/.test(txt)) continue;
     for (const b of el.querySelectorAll("b")) if (/^space$/i.test(b.textContent ?? "") && b.textContent !== jump) b.textContent = jump;
     for (const n of textNodes(el)) {
       let v = n.nodeValue ?? "";

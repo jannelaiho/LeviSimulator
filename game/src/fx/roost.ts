@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { LOW_END } from "../ui/device";
 import type { VehicleState } from "../sim/driveTypes";
 import { wheelPositions } from "../sim/vehicle";
@@ -47,6 +48,7 @@ export class Roost {
     const map = softTexture();
     for (let i = 0; i < POOL; i++) {
       const m = new THREE.SpriteMaterial({ map, color: 0xf4f7fc, transparent: true, depthWrite: false, opacity: 0 });
+      artMaterial("snowPuffs", m);
       const s = new THREE.Sprite(m);
       s.visible = false;
       s.frustumCulled = false;

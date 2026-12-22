@@ -38,12 +38,15 @@ const CHECK_S = 1;
 const LINE_S = 7;
 const NEWS_S = 11;
 const BOOK_S = 60;
+const ENTER_AGE_MS = 4000;
 const FRIEND_JITTER_MS = 1500;
 const AXES = 3;
 const SHOULDER_M = 1.42;
 const ARM_M = 0.58;
 const NO_ANSWER = "Your fingers are too cold to manage it. Try again in a moment.";
 
+const beenToday = ({ me }: HutReply): boolean => me.left > 0 || me.took > 0 || me.line !== NO_LINE;
+const named = (nick: string): string => (nick === "The warden" ? "the warden" : nick);
 const plain = (text: string): string => escapeHtml(text);
 
 class Hut {
@@ -214,7 +217,7 @@ class Hut {
 
   private lookInBox(r: HutReply): void {
     if (!r.wood) return this.say("Bark, dust and one mitten. No wood.");
-    const from = r.from ? ` The ones on top are from ${r.from}.` : "";
+    const from = r.from ? ` The ones on top are from ${named(r.from)}.` : "";
     this.say(`${r.wood === 1 ? "One log" : `${r.wood} logs`}, dry.${from}`);
   }
 
@@ -256,7 +259,8 @@ class Hut {
     }
     if (r.wood < FIRE_LOGS) return this.say(`A fire takes ${FIRE_LOGS} logs and the box has ${r.wood || "none"}. The axe is outside, by the block.`);
     if (!mayBurn(r.wood, r.me.took)) return this.say("You have had your two fires for today. The rest is for the next one.");
-    const thanks = r.from && r.from !== this.ctx.get("scores").link.nick() ? `The wood is from ${r.from}. Chop some for the next one.` : "It catches at once.";
+    const thanks =
+      r.from && r.from !== this.ctx.get("scores").link.nick() ? `The wood is from ${named(r.from)}. Chop some for the next one.` : "It catches at once.";
     if (!this.client.shared()) {
       this.ctx.push({ type: "hut", cmd: { a: "ownLight", day: r.day } });
       return this.caught(thanks);
@@ -355,9 +359,12 @@ class Hut {
     return hutLayout(this.shownWood, this.shownLit);
   }
 
-  private stepIn(s: SimState): void {
+  private async stepIn(s: SimState): Promise<void> {
+    await this.client.read(ENTER_AGE_MS);
+    if (s !== this.state || s.interior?.id !== HUT_ID) return;
     const r = this.client.now(s);
-    this.news = newsText(r?.since ?? null);
+    if (!r || beenToday(r)) return;
+    this.news = newsText(r.since);
     if (this.news) this.say(this.news, NEWS_S);
   }
 
@@ -367,7 +374,7 @@ class Hut {
       this.wasIn = inside;
       this.lineT = 0;
       this.pop.hide();
-      if (inside) this.stepIn(s);
+      if (inside) void this.stepIn(s);
     }
     if (this.pop.isOpen() && !this.at(s, BOOK_AT)) this.pop.hide();
     if (inside && (this.shownLit !== stoveBurns(s) || this.shownWood !== this.wood(s))) this.ctx.get("interiors").refreshRoom(HUT_ID);
@@ -556,6 +563,7 @@ class Hut {
       door: DOOR,
       block: BLOCK_AT,
       yaw: HUT_YAW,
+      y: this.model.group.position.y,
       reply: this.client.now(this.ctx.state()),
       shared: this.client.shared(),
       line: this.line,

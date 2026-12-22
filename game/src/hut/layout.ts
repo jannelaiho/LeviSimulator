@@ -22,7 +22,7 @@ export function hutLayout(wood: number, lit: boolean): InteriorLayout {
 
   l.prop("hutPlatform", 0, -D / 2 + PLATFORM_D / 2, { w: W, d: PLATFORM_D, h: 0.5 });
   l.solid(0, -D / 2 + PLATFORM_D / 2, W, PLATFORM_D);
-  for (const x of [-1.3, -0.2, 0.9]) l.seat(x, -D / 2 + PLATFORM_D - 0.2, Math.PI, 0.5, "bench");
+  for (const x of [-0.65, 0.1]) l.seat(x, -D / 2 + PLATFORM_D - 0.2, Math.PI, 0.5, "bench");
 
   l.prop("hutStove", STOVE_AT.x, STOVE_AT.z, { yaw: FACE.east, h: H, s: lit ? "lit" : "" });
   l.solid(STOVE_AT.x + 0.1, STOVE_AT.z, 0.75, 0.6);
@@ -35,13 +35,13 @@ export function hutLayout(wood: number, lit: boolean): InteriorLayout {
   l.prop("hutBroom", -W / 2 + 0.12, D / 2 - 0.35, {});
 
   if (lit) {
-    l.light(STOVE_AT.x - 0.55, 0.7, STOVE_AT.z - 0.05, "#ff8a34", 5.5, 7, "flicker");
+    l.light(STOVE_AT.x - 0.55, 0.7, STOVE_AT.z - 0.05, "#ffa45c", 4.6, 7, "flicker");
     l.light(BOOK_AT.x + 0.1, 1.15, BOOK_AT.z - 0.25, "#ffc67a", 1.6, 4, "flicker");
-  } else l.light(0.45, 1.4, D / 2 - 0.6, "#9db8d8", 2.2, 6);
+  } else l.light(0.45, 1.4, D / 2 - 0.6, "#a9c2e0", 3.4, 6);
 
   const greeting = lit ? "Somebody has been here. It is warm." : "It is exactly as cold inside as outside, but without the wind.";
   return l.build("hotel", HUT_ID, HUT_NAME, greeting, seed, {
-    hemi: lit ? { sky: "#ffcf9a", ground: "#3a2416", i: 0.75 } : { sky: "#a9bdd6", ground: "#2a2c33", i: 0.8 },
+    hemi: lit ? { sky: "#ffdcb8", ground: "#4a382a", i: 1.15 } : { sky: "#b9cbe0", ground: "#41464f", i: 1.9 },
     background: "#0a0a0c",
     spawn: { x: DOOR_X, z: D / 2 - 0.95, yaw: 0 },
     music: "",

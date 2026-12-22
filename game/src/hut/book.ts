@@ -30,16 +30,16 @@ function dayName(day: number, today: number): string {
 }
 
 function woodText(left: number, took: number): string {
-  const parts = [left ? `left ${logs(left)}` : "", took ? `burned ${took}` : ""].filter(Boolean);
+  const parts = [left ? `left ${logs(left)}` : "", took ? `burned ${logs(took)}` : ""].filter(Boolean);
   return parts.join(", ") || "left no wood";
 }
 
 function row([day, nick, line, left, took, mine, warmed]: HutRow, today: number): string {
   const when = `<time>${dayName(day, today)}</time>`;
   if (line < 0) {
-    const who = mine ? "You" : "Somebody";
-    const wood = left || took ? woodText(left, took) : "warmed up";
-    return `<li class="anon">${when}<p>${who} ${wood} and did not sign.${mine ? thanks(warmed) : ""}</p></li>`;
+    const wood = woodText(left, took);
+    if (!mine) return `<li class="anon">${when}<p>Somebody ${wood} and ${day >= today ? "has not signed" : "did not sign"}.</p></li>`;
+    return `<li class="anon">${when}<div><p>You ${wood}. ${day >= today ? "Not signed yet." : "You did not sign."}</p>${thanks(warmed)}</div></li>`;
   }
   const name = `${escapeHtml(nick)}${mine ? " (you)" : ""}`;
   return `<li>${when}<div><p>${escapeHtml(lineText(line))}</p><small>${name}, ${woodText(left, took)}</small>${thanks(warmed)}</div></li>`;

@@ -137,6 +137,7 @@ const call = (st, peer, others) => {
     st,
     peer,
     members: new Set(others),
+    nicks: new Map(),
     keep: { leave: noop },
     v: { net: { remotes: { map: new Map() }, client: { send: (m) => sent.push(m[1]) } } },
     end: noop,

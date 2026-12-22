@@ -59,6 +59,8 @@ export const BONE = {
   hand: [23, 24],
 } as const;
 const HALF = { shoulder: [13, 14], elbow: [15, 16], hip: [17, 18], knee: [19, 20], neck: 21, waist: 22 } as const;
+/** The bones that have a half bone on one side or the other. */
+const JOINED = [BONE.pelvis, BONE.torso, BONE.head, ...BONE.upperArm, ...BONE.foreArm, ...BONE.thigh, ...BONE.shin];
 
 let data: BodyData | null = null;
 export const bodyData = (): BodyData | null => data;
@@ -141,6 +143,8 @@ export class BodyMeshes {
   private array: Float32Array;
   private height: number;
   private readonly bone = Array.from({ length: BONES }, () => new THREE.Matrix4());
+  private readonly turn = Array.from({ length: BONES }, () => new THREE.Quaternion());
+  private readonly size = Array.from({ length: BONES }, () => new THREE.Vector3());
   private n = 0;
 
   constructor(
@@ -211,6 +215,7 @@ export class BodyMeshes {
   /** Bones that sit halfway between two others keep a bent elbow or knee round. */
   private joints(level: number): void {
     const j = this.body.joints;
+    if (level <= 1) for (const b of JOINED) this.bone[b].decompose(_p, this.turn[b], this.size[b]);
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1;
       this.between(level, HALF.shoulder[i], BONE.torso, BONE.upperArm[i], side * j.shoulder[0], j.shoulder[1]);
@@ -228,9 +233,8 @@ export class BodyMeshes {
       h.copy(this.bone[b]);
       return;
     }
-    this.bone[a].decompose(_p, _qa, _sa);
-    this.bone[b].decompose(_p, _qb, _sb);
-    h.compose(_p, _qa.slerp(_qb, 0.5), _sa.lerp(_sb, 0.5));
+    _q.copy(this.turn[a]).slerp(this.turn[b], 0.5);
+    h.compose(_p, _q, _s.copy(this.size[a]).lerp(this.size[b], 0.5));
     const to = this.bone[b].elements;
     const e = h.elements;
     for (let r = 0; r < 3; r++) e[12 + r] = to[r] * x + to[4 + r] * y + to[12 + r] - (e[r] * x + e[4 + r] * y);
@@ -317,7 +321,5 @@ export class BodyMeshes {
 }
 const _v = new THREE.Vector3();
 const _p = new THREE.Vector3();
-const _sa = new THREE.Vector3();
-const _sb = new THREE.Vector3();
-const _qa = new THREE.Quaternion();
-const _qb = new THREE.Quaternion();
+const _s = new THREE.Vector3();
+const _q = new THREE.Quaternion();

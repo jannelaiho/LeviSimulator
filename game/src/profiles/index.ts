@@ -212,12 +212,13 @@ export class Profiles {
     const kept = this.store.writeSave(c.id, json ?? JSON.stringify({ ...state, events: [] }));
     if (!kept && !this.warned) this.o.unsaved?.();
     this.warned = !kept;
+    if (!kept) return false;
     const p = progOf(state);
     const levels: Record<string, number> = {};
     for (const k of SKILLS) levels[k.id] = levelOf(p.xp[k.id]);
     this.store.update(c.id, { sum: { day: day(state), money: Math.round(state.stats.money), levels } });
     this.cloud?.saved(c, document.hidden);
-    return kept;
+    return true;
   }
 
   private startWith(how: StartHow, run: () => void): void {

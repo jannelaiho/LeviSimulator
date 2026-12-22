@@ -57,7 +57,7 @@ html.touch .vc-call .keys{display:none}
 .vc-pip .ln button:focus-visible{outline:2px solid #f2f4f6}
 .vc-pip .hint{padding-top:3px;font:500 10.5px/1.1 var(--f-body,sans-serif);opacity:.65}
 html.touch .vc-pip .hint{display:none}
-html.phone .vc-pip{top:calc(70px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:92px}
+html.phone .vc-pip{top:calc(50px + env(safe-area-inset-top));transform:none;right:calc(12px + env(safe-area-inset-right));width:92px}
 `;
 
 const videoCanvas = (cls: string): HTMLCanvasElement => {

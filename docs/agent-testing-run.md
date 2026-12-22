@@ -50,7 +50,7 @@ The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again t
 **Firefox in a cloud container.** Firefox is not installed, and started headless it gets no WebGL. Take the build that matches the installed Playwright (on Ubuntu 24.04; run from `game/`):
 
 ```sh
-rev=$(node -p "require('playwright-core/browsers.json').browsers.find(b => b.name === 'firefox').revision")
+rev=$(node -p "require('./node_modules/playwright-core/browsers.json').browsers.find(b => b.name === 'firefox').revision")
 mkdir -p /tmp/ff && curl -sSfLo /tmp/ff/ff.zip "https://cdn.playwright.dev/builds/firefox/$rev/firefox-ubuntu-24.04.zip" && unzip -qo /tmp/ff/ff.zip -d /tmp/ff
 Xvfb :99 -screen 0 1280x800x24 >/tmp/ff/xvfb.log 2>&1 & echo $! > /tmp/ff/xvfb.pid
 ```

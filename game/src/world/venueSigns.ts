@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { VenueData } from "../types";
 
 const GUTTER = 8;
@@ -78,7 +79,9 @@ export function venueSignMesh(items: VenueSignPlacement[], drawBoard: (v: VenueD
   const tex = new THREE.CanvasTexture(atlas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide, toneMapped: false, fog: true }));
+  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide, toneMapped: false, fog: true });
+  artMaterial("signs", mat);
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.name = "venue-signs";
   mesh.matrixAutoUpdate = false;
   mesh.userData.signRanges = ranges;

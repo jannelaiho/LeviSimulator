@@ -2746,6 +2746,7 @@ export class Props {
       emissiveIntensity: 0.25,
     });
     applyGlow(signMat, glowU, this.hf.half, { scale: 0.8 });
+    artMaterial("signs", signMat);
     this.signMat = signMat;
     this.sm.texture.anisotropy = 8;
     this.mapMat = new THREE.MeshLambertMaterial({

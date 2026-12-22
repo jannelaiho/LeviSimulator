@@ -1,8 +1,8 @@
 import { MathUtils } from "three";
 
 const JUMP_MPS = 80;
-/** Seconds without a drawn picture, as behind the full-screen map, after which the way covered says nothing about speed. */
-const PAUSE_S = 0.5;
+/** The picture tools skip drawing for seconds at a time; the way covered over such a gap says nothing about speed. The game's own gaps are far shorter. */
+const PAUSE_S = 0.7;
 
 /** How far the picture is dragged into paint streaks, 0 to 1, after moving `metres` in `seconds`. A jump to a new place counts as none. */
 export function streaks(metres: number, seconds: number): number {

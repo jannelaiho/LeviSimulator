@@ -1,3 +1,4 @@
+import { TOUCH } from "../ui/device";
 import type { ScreenShare } from "./screen";
 
 export const ZOOM_CSS = `
@@ -27,7 +28,7 @@ export function mountZoom(sh: ScreenShare): ZoomView {
   box.className = "vc-zoom";
   const cap = document.createElement("span");
   const close = document.createElement("button");
-  close.textContent = "Close · Esc";
+  close.textContent = TOUCH ? "Close" : "Close · Esc";
   const head = document.createElement("header");
   head.append(cap, close);
   const vid = document.createElement("video");

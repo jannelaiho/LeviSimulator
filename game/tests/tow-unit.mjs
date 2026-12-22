@@ -169,6 +169,39 @@ ok(together([...remotes], -1, 7, 6) && !together([...remotes], -1, -1, 6), "a to
 ok(together([...remotes], 5, -1, 8), "and the skier with the passenger");
 ok(!together([[8, { cur: { mode: "walk", vcol: M.towToWire(7) } }]], -1, 7, 8), "a player on foot rides with nobody");
 
+{
+  const flat = {
+    heightAt: () => 0,
+    normalAt: (_x, _z, o) => Object.assign(o, { x: 0, y: 1, z: 0 }),
+    collide: () => false,
+    pisteAt: () => true,
+    isOnRoad: () => false,
+  };
+  const dt = 1 / 60;
+  let spills = 0;
+  for (let run = 0; run < 20; run++) {
+    const b = M.newSled(M.TOBOGGAN, 900, 0, 904, 0);
+    const car = { x: 900, z: 900, yaw: 0 };
+    const [ctl, ev, pull, hook] = [M.newCtl(), M.newEvents(), { ax: 0, az: 0, dist: 0 }, { x: 0, z: 0 }];
+    for (let t = 0; t < 20 && !ev.spill; t += dt) {
+      const v = Math.min(12, t * 4);
+      car.yaw += Math.cos(t * 1.2) * 0.7 * dt;
+      const [vx, vz] = [-Math.sin(car.yaw) * v, -Math.cos(car.yaw) * v];
+      car.x += vx * dt;
+      car.z += vz * dt;
+      M.hookOf(car.x, car.z, car.yaw, hook);
+      M.ropePull(b.x, b.z, b.vx, b.vz, hook.x, hook.z, vx, vz, pull);
+      b.vx += pull.ax * dt;
+      b.vz += pull.az * dt;
+      const yaw = M.pullYaw(pull);
+      if (yaw !== null) b.heading = M.pulledHeading(b, yaw, dt);
+      M.stepSled(b, ctl, flat, dt, ev);
+    }
+    if (ev.spill) spills++;
+  }
+  ok(spills === 0, `a sled behind a weaving snowmobile stays upright (${spills} of 20 spilled)`);
+}
+
 const mates = new Map([...remotes, [4, skiCode(0)], [3, { cur: { mode: "walk", vcol: M.towToWire(7) } }]]);
 ok(
   [5, 6, 8].every((id) => M.hangsFrom(mates, 7, id)),

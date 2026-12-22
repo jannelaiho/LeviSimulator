@@ -259,10 +259,8 @@ for (const [away, keeper] of [
           walk(0, a, b);
           const offline = (secs) => {
             a.online = false;
-            w.players = w.players.filter((p) => p !== a);
             w.run(secs);
             a.online = true;
-            w.players.push(a);
           };
           offline(11.6);
           w.run(back);
@@ -273,6 +271,49 @@ for (const [away, keeper] of [
           if (cakes !== 1) wrong.push(`${cakes} cakes: owner ${owner}, back ${back.toFixed(1)} s, away ${away.toFixed(2)} s, delay ${lag}`);
         }
   ok(!wrong.length, `an owner who drops off twice in a row leaves one cake (${wrong.length} of ${games} wrong) ${wrong.slice(0, 3).join("; ")}`);
+}
+{
+  const wrong = [];
+  let games = 0;
+  for (const lag of [0.1, 0.3, 0.6])
+    for (let gap = 0.2; gap < 3; gap += 0.2)
+      for (const rest of [3, 4, 5]) {
+        const { w, a, b } = pair(2, 4);
+        w.lag = lag;
+        w.run(5);
+        b.job.letGo();
+        w.run(0.5);
+        a.job.letGo();
+        const c = w.join(1, 20, 0);
+        const d = w.join(3, 20, M.SPAN_M);
+        w.run(0.5);
+        c.job.start(20, M.SPAN_M / 2, 0);
+        w.run(1);
+        lift(c);
+        w.run(1);
+        lift(d);
+        w.run(rest);
+        c.vx = d.vx = -3;
+        w.run(5.7);
+        c.vx = d.vx = 0;
+        w.run(0.3);
+        d.job.letGo();
+        w.run(gap);
+        if (!c.job.mine) continue;
+        lift(d);
+        w.run(9.5);
+        if (!c.job.mine || !a.job.mine) continue;
+        games++;
+        const further = a.job.mine.secs > c.job.mine.secs ? a : c;
+        d.job.letGo();
+        w.run(12);
+        const left = w.players.filter((p) => p.job.mine);
+        if (left.length !== 1 || left[0] !== further) wrong.push(`${left.length} cakes: gap ${gap.toFixed(1)} s, rest ${rest} s, delay ${lag}`);
+      }
+  ok(
+    games > 20 && !wrong.length,
+    `a cake set down twice beside another pair's leaves the one carried further (${wrong.length} of ${games} wrong) ${wrong.slice(0, 3).join("; ")}`,
+  );
 }
 for (const lag of [0.1, 0.3, 0.6]) {
   const { w, a, b } = pair();

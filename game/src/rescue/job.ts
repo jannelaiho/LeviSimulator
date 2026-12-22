@@ -269,8 +269,9 @@ export class RescueJob {
     return this.by > NOBODY || this.helper !== NOBODY;
   }
 
-  get hauling(): boolean {
-    return this.by === ME && this.cas?.phase === "loaded";
+  /** the player, or the friend whose sled they sit on, has the skier with them */
+  hauledBy(driver: number | null): boolean {
+    return this.by === (driver ?? ME) && this.cas?.phase === "loaded";
   }
 
   /** somebody has answered the skier since they last asked, so they lie still */

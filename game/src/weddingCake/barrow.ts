@@ -525,7 +525,9 @@ export class BarrowJob {
       b.z = d[4] / 10;
       b.yaw = d[5] / 100;
     }
-    if (this.mine && this.sameCake(this.mine, b) && this.yields(this.mine, b)) {
+    const same = this.mine && this.sameCake(this.mine, b);
+    if (!same && this.clash.owner === from) this.clash.owner = 0;
+    if (this.mine && same && this.yields(this.mine, b)) {
       const { heir } = this;
       this.mine = null;
       this.forget();

@@ -111,7 +111,7 @@ if (set === "beasts") {
     if (act?.startsWith("crash")) crashPose(pose, Number(act.slice(5)) || 0, 1, 0);
     const [verb, arg] = (act ?? "").split(":");
     const at = Number(pick("at", i)) || 0.5;
-    if (verb === "kick") kickSledPose(pose, 3, 0.65);
+    if (verb === "kick") kickSledPose(pose, 3, 0.65, l.scale, l.bulk);
     if (verb === "xc") xcPose(pose, newXcAnim(), { tech: Number(arg), phase: at, lean: 0, slopePitch: 0, speed: 3, time: 1, seed: i, sink: 0, tired: 0 }, 1);
     if (verb === "climb") climbPose(pose, Number(arg), at, 1.2, 1, 0, false);
     if (verb === "emote") applyEmote(pose, Number(arg), at);

@@ -101,6 +101,20 @@ function armIK(t: Pose, s: number, tx: number, ty: number, tz: number, bulk: num
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
+/** In a car seat the shins reach forward to the pedals: hanging down, the feet came out through the floor. */
+export function carRidePose(t: Pose, time: number, seed: number, atWheel: boolean): Pose {
+  seatedPose(t, time, seed, false);
+  t.crouch = 0.5;
+  t.hipL = t.hipR = 1.75;
+  t.kneeL = t.kneeR = 0.3;
+  t.footPitch = 0;
+  if (atWheel) {
+    t.shL = t.shR = 0.45;
+    t.elbowL = t.elbowR = 1.7;
+  }
+  return t;
+}
+
 export function sledRidePose(t: Pose, o: RideOpts): Pose {
   seatedPose(t, o.time, o.seed ?? 0, false);
   const role = o.role > 0 ? 1 : 0;
@@ -155,14 +169,26 @@ export function sledRidePose(t: Pose, o: RideOpts): Pose {
   return t;
 }
 
-export function kickSledPose(t: Pose, speed: number, time: number): Pose {
+/** Where whoever pushes a kick sled stands, up and back from the middle of the sled. */
+export const KICKSLED_ANCHOR = [0.05, 0.65] as const;
+const KICKSLED_GRIP = [0.27, 1.02, 0] as const;
+const KICKSLED_PAD_Z = 1.03;
+const KICKSLED_PAD_TOP = 0.09;
+
+export function kickSledPose(t: Pose, speed: number, time: number, scale: number, bulk: number): Pose {
   idlePose(t, time, 5, 0);
-  t.torsoPitch = 0.3;
-  t.shL = t.shR = 1.1;
-  t.elbowL = t.elbowR = 0.5;
-  const kick = Math.max(0, Math.sin(time * 2.4)) * Math.min(1, Math.abs(speed) / 3);
-  t.hipR = -0.5 * kick;
-  t.kneeR = 0.4 * kick;
+  const sc = scale > 0.2 ? scale : 1;
+  const [rootY, rootZ] = KICKSLED_ANCHOR;
+  t.torsoPitch = 0.5;
+  t.headPitch = -0.35;
+  t.crouch = 0.06;
+  const pelvisY = HIP_H - t.crouch;
+  const kick = Math.min(1, Math.abs(speed) / 3);
+  const footY = (KICKSLED_PAD_TOP - rootY) / sc + ANKLE_UP - pelvisY;
+  const footZ = (KICKSLED_PAD_Z - rootZ) / sc;
+  legIK(t, -1, -0.1 / sc, footY, footZ);
+  legIK(t, 1, (0.1 + 0.12 * kick) / sc, footY + 0.12 * kick * Math.max(0, Math.cos(time * 4.8)), footZ + (0.2 * Math.sin(time * 4.8) - 0.12) * kick);
+  for (const s of [-1, 1]) armIK(t, s, (s * KICKSLED_GRIP[0]) / sc, (KICKSLED_GRIP[1] - rootY) / sc - pelvisY, (KICKSLED_GRIP[2] - rootZ) / sc, bulk);
   t.skis = 0;
   t.poles = false;
   return t;

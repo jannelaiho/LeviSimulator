@@ -24,7 +24,7 @@ import { applySink } from "./sink";
 import { Roost } from "../fx/roost";
 import { carTraits } from "../sim/snowCar";
 import { lakeAt } from "../sim/iceField";
-import { SLED_ANCHOR } from "../player/ridePose";
+import { KICKSLED_ANCHOR, SLED_ANCHOR } from "../player/ridePose";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
@@ -893,7 +893,7 @@ export class DriveSystem {
         const m = this.models.get(cur.id);
         if (m) {
           if (cur.kind === "snowmobile") V3.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]);
-          else V3.set(0, 0.05, cur.kind === "kicksled" ? 0.95 : 0.45);
+          else V3.set(0, KICKSLED_ANCHOR[0], cur.kind === "kicksled" ? KICKSLED_ANCHOR[1] : 0.45);
           m.root.localToWorld(V3);
           avatar.position.copy(V3);
           avatar.rotation.y = cur.yaw - p.yaw;

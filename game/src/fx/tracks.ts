@@ -11,6 +11,7 @@ import { VEHICLE_SPECS, vehicleSink } from "../sim/vehicle";
 import { onBoard } from "../sim/board";
 import type { VehicleKind } from "../sim/driveTypes";
 import { npcBodies, npcCars } from "../drive/npcBridge";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { quality, type Tier } from "../render/quality";
 import { initSnowDepth, snowSoftness } from "./snowDepth";
 
@@ -321,6 +322,7 @@ const FRAG = `
 uniform sampler2D uAtlas;
 uniform vec3 uLight;
 uniform float uLightK;
+uniform vec4 gradeHi;
 varying vec2 vL;
 varying vec4 vI;
 varying vec3 vF;
@@ -362,6 +364,7 @@ void main() {
   col *= 1.0 + lip * 0.16;
   col *= mix(1.0, shade, clamp(a * 3.0, 0.0, 1.0) * vF.z);
   col = clamp(col, vec3(0.6), vec3(1.12)); // one decal darkens / brightens the snow by a bounded amount
+  if (gradeHi.w > 0.0) col = pow(col, vec3(0.6)); // low multiplies finished screen colours, which one factor darkens more
   gl_FragColor = vec4(col * 0.5, 1.0);
 }
 `;
@@ -458,6 +461,7 @@ export class Tracks {
     this.geo = geo;
     const u = g.uniforms;
     this.uni = {
+      gradeHi: lowGradeUniforms().gradeHi,
       uHeight: { value: g.heightTex },
       uDetail: { value: g.detailTex },
       uSurf: u.uSurf,

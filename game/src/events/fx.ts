@@ -1,5 +1,6 @@
 import { highWeather } from "../world/stormVisual";
 import * as THREE from "three";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { audio } from "../audio";
 import { Rng } from "../npc/rng";
 import { firePlan } from "./firePlan";
@@ -26,7 +27,7 @@ export class Sprites {
     g.setAttribute("aCol", new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 400 } },
+      uniforms: { ...lowGradeUniforms(), uScale: { value: 400 } },
       vertexShader: `
         attribute vec4 aCol; attribute float aSize; uniform float uScale; varying vec4 vC;
         void main() {
@@ -42,6 +43,7 @@ export class Sprites {
           float d = length(c);
           float a = ${additive ? "pow(smoothstep(0.5, 0.0, d), 1.6)" : "smoothstep(0.5, 0.2, d)"};
           gl_FragColor = vec4(vC.rgb * ${additive ? "a * vC.a" : "1.0"}, ${additive ? "1.0" : "a * vC.a"});
+          ${additive ? "" : "#include <tonemapping_fragment>\n#include <colorspace_fragment>"}
         }`,
       transparent: true,
       depthWrite: false,

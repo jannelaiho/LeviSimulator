@@ -7,7 +7,7 @@ const ALONE_MS = 3_000;
 const APART_MS = 450;
 const KEEPALIVE_MS = 20_000;
 const NEAR_M = 450;
-/** metres from a building's door within which people outdoors and in it can see each other through the windows, or are about to meet at the door */
+/** metres from a building's door within which someone outdoors can see in through the windows, or is about to meet whoever steps out */
 const DOOR_M = 150;
 /** seconds of travel towards each other added to NEAR_M and DOOR_M, so that the full rate is back before two players meet */
 const LEAD_S = 3;

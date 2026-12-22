@@ -5,8 +5,13 @@ const SIZE = 512;
 export const REACH = 1 / 8;
 const REACH_PX = SIZE * REACH;
 
+let made: THREE.DataTexture | null = null;
+
+/** Shared by both brushes: painting it takes a fifth of a second. */
+export const dabTexture = (): THREE.DataTexture => (made ??= paintDabs());
+
 /** Short loaded dabs of a round brush, laid over each other. RG: way to the dab's middle, B: bristle marks, A: which dab. */
-export function dabTexture(): THREE.DataTexture {
+function paintDabs(): THREE.DataTexture {
   const px = new Uint8Array(SIZE * SIZE * 4).fill(128);
   const r = rng(23);
   const enc = (v: number) => Math.round((v / REACH_PX) * 127.5 + 127.5);

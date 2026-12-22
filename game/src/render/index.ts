@@ -110,7 +110,8 @@ export class Graphics {
   private mediumShadowFrame = 0;
   private shadowCadence = new ShadowCadence();
   private lastFocus = new THREE.Vector3(NaN, 0, 0);
-  private readonly art = { screen: artScreen(), lowScreen: artLowScreen(), onFrame: artOnFrame() };
+  private readonly art = { screen: artScreen(), onFrame: artOnFrame() };
+  private lowScreen: ArtScreen | null = null;
   private readonly artFrame: ArtFrame;
   night = 0;
   spec: TierSpec;
@@ -266,16 +267,17 @@ export class Graphics {
   }
 
   private artScreen(): ArtScreen | null {
-    return this.art.screen ?? (this.composer ? null : this.art.lowScreen);
+    return this.art.screen ?? (this.composer ? null : this.lowScreen);
   }
 
   private resize(): void {
+    if (!this.composer && !this.art.screen) this.lowScreen ??= artLowScreen();
     const screen = this.artScreen();
     if (screen) {
       const r = this.renderer.getPixelRatio();
       screen.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r), this.spec.msaa);
     }
-    if (screen !== this.art.lowScreen) this.art.lowScreen?.rest?.();
+    if (this.composer) this.lowScreen?.rest?.();
     if (!this.composer) return;
     const pr = this.renderer.getPixelRatio();
     this.composer.setPixelRatio(pr);

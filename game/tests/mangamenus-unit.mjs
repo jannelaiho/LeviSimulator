@@ -62,7 +62,11 @@ ok(PAL.snow === LOOK.day.snow, "and its day colours");
   const css = fs.readFileSync("src/art/manga/ui.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const others = (css.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? []).filter((c) => !["#d3cfc2", "#2b1a16", "#fff", "#000"].includes(c));
   ok(!others.length, `the menus use the page's paper and ink, not ${others}`);
-  ok(css.trim().startsWith(':root[data-art="manga"] {') && css.split("\n").filter((l) => l === "}").length === 1, "every rule is inside the style's own block");
+  const rules = css.replace(/^@keyframes manga-[\s\S]*?^\}$/gm, "");
+  ok(
+    rules.trim().startsWith(':root[data-art="manga"] {') && rules.split("\n").filter((l) => l === "}").length === 1,
+    "every rule is inside the style's own block",
+  );
 }
 
 console.log(bad ? `${bad} manga menu checks failed` : "manga menu checks ok");

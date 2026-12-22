@@ -114,7 +114,8 @@
     outline-color: var(--mp);
   }
 
-  .bar .track {
+  .bar .track,
+  .drv-dmg {
     height: 5px;
     background: transparent;
     box-shadow: inset 0 0 0 1px var(--mp);
@@ -161,12 +162,23 @@
   .overlay.title {
     background: linear-gradient(94deg, var(--mi) 41%, var(--mp) calc(41% + 0.5px) calc(41% + 5px), transparent calc(41% + 5.5px));
   }
+  &.phone .overlay.title {
+    background: linear-gradient(94deg, var(--mi) 64%, var(--mp) calc(64% + 0.5px) calc(64% + 4px), transparent calc(64% + 4.5px));
+  }
   .title .fine {
     background: var(--mi);
     border-radius: var(--sag);
   }
   .loading {
     background: var(--mi);
+  }
+  .loading .plane {
+    height: 5px;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--mp);
+  }
+  .drv-police {
+    animation-name: manga-police;
   }
   .fx-fade,
   .drv-fade {
@@ -289,7 +301,24 @@
     color: var(--mi);
     font-style: italic;
   }
-  .ph-scr :is(input, textarea, .ph-btn.alt, .qa-btn.alt, .cb-btn.alt, .ac-btn.lite, .ph-app .pi.off, .sc-seg, .dl-bar, .bar, .tiers em) {
+  .ph-scr
+    :is(
+      input,
+      textarea,
+      .ph-btn.alt,
+      .qa-btn.alt,
+      .cb-btn.alt,
+      .ac-btn.lite,
+      .ph-app .pi.off,
+      .sc-seg,
+      .sc-chip,
+      .sc-b.more,
+      .rw button.off,
+      .dl-bar,
+      .ac-bar,
+      .bar,
+      .tiers em
+    ) {
     box-shadow: inset 0 0 0 1px var(--mi);
   }
   .ph-scr
@@ -311,6 +340,9 @@
       .fg-tabs button.on,
       .sc-seg button.on,
       .sc-news,
+      .sc-you,
+      .sc-row.me,
+      .sc-chip.top,
       .ac-msg,
       .ac-owed .h,
       .tiers em.on,
@@ -321,16 +353,77 @@
       .rw button:not(.off)
     ),
   .ph-scr :is(.ph-btn, .qa-btn, .cb-btn, .ac-btn).alt:is(:hover, :focus-visible),
-  .ph-scr :is(.ph-app, .ph-row, .ac-g):is(:hover, :focus-visible) {
+  .ph-scr :is(.ph-app, .ph-row, .ac-g, .sc-b):is(:hover, :focus-visible) {
     background: var(--mi);
     color: var(--mp);
     border-color: var(--mi);
   }
-  .ph-scr :is(.bar i, .dl-bar i, .meter i) {
+  .ph-scr :is(.bar i, .dl-bar i, .ac-bar i, .meter i) {
     background: var(--mi);
   }
   .ph-scr :is(.ph-btn, .qa-btn, .cb-btn, .ac-btn, .ph-card, .dl, .ac-top, .qa-top, .cb-top, .gd-hero) {
     border-radius: var(--sag);
+  }
+  .ph-scr :is(.ac-top .ac-bar, .ac-g:is(:hover, :focus-visible) .ac-bar) {
+    box-shadow: inset 0 0 0 1px var(--mp);
+    i {
+      background: var(--mp);
+    }
+  }
+  /* what colour or fading says in today's look, a line says here */
+  .ph-scr {
+    :is(.qa-c.on, .cb-c.mine) {
+      box-shadow: inset 4px 0 0 var(--mi);
+    }
+    .sc-b.best {
+      box-shadow: inset 0 0 0 1.5px var(--mi);
+    }
+    .gd-tk.on {
+      background: var(--mi);
+    }
+    .gd-tk.on::after {
+      border-color: var(--mp);
+    }
+    .ac-a.lock .m {
+      color: transparent;
+      -webkit-text-stroke: 1px var(--mi);
+    }
+    .ac-a.lock .t b,
+    .rw.locked {
+      font-weight: 400;
+      font-style: italic;
+      opacity: 1;
+    }
+    .dl-c.done .t b {
+      text-decoration: line-through;
+    }
+    :is(.fg-like, .fg-cmt) svg {
+      stroke: currentcolor;
+    }
+    :is(.fg-like, .fg-cmt).on svg {
+      fill: currentcolor;
+      stroke: currentcolor;
+    }
+    .fg-post.fg-hi {
+      outline-color: var(--mi);
+    }
+  }
+  .ph-sf {
+    .vf {
+      --c: var(--mp);
+    }
+    .rec {
+      background: var(--mi);
+      color: var(--mp);
+    }
+    .bar button:not(.snap) {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--mp);
+      &:is(:hover, :focus-visible) {
+        background: var(--mp);
+        color: var(--mi);
+      }
+    }
   }
   .ph-scr [disabled] {
     text-decoration: line-through;
@@ -468,8 +561,15 @@
     circle {
       stroke: var(--mp);
     }
-    circle {
+    svg > circle:not([fill="none"]) {
       fill: var(--mp);
+    }
+    svg > path {
+      stroke: var(--mp);
+    }
+    circle[stroke-opacity] {
+      stroke-opacity: 1;
+      stroke-width: 1px;
     }
   }
 
@@ -502,8 +602,8 @@
       0 0 0 1.5px var(--mp),
       0 0 0 3px var(--mi);
   }
-  .tc .tc-top .b,
-  .tc .tc-act .b:is(.tc-ph, .tc-items),
+  .tc .tc-top .b:not(.dn),
+  .tc .tc-act .b:is(.tc-ph, .tc-items):not(.dn),
   &.touch .snd-btn {
     background-color: var(--mi) !important;
     box-shadow: 0 0 0 1.5px var(--mp);
@@ -523,6 +623,10 @@
       background: var(--mi);
       box-shadow: 0 0 0 1.5px var(--mp);
       opacity: 1;
+    }
+    &.run i {
+      background: var(--mp);
+      box-shadow: 0 0 0 1.5px var(--mi);
     }
   }
 
@@ -635,8 +739,8 @@
     }
   }
   .conga-cue {
-    background: var(--mi);
-    color: var(--mp);
+    background: var(--mi) !important;
+    color: var(--mp) !important;
     box-shadow: var(--cut);
     i {
       background: transparent;
@@ -646,11 +750,15 @@
       background: var(--mp);
     }
     &.hit {
-      background: var(--mp);
-      color: var(--mi);
+      background: var(--mp) !important;
+      color: var(--mi) !important;
+    }
+    &.hit i {
+      background: var(--mi);
     }
     &.miss {
-      background: var(--mi);
+      background: var(--mi) !important;
+      text-decoration: line-through;
     }
   }
   .xc-hud {
@@ -730,5 +838,16 @@
       color: var(--mp);
       box-shadow: inset 0 0 0 1.5px var(--mp);
     }
+  }
+}
+
+@keyframes manga-police {
+  0% {
+    background: var(--mi);
+    color: var(--mp);
+  }
+  100% {
+    background: var(--mp);
+    color: var(--mi);
   }
 }

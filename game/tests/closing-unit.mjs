@@ -61,6 +61,15 @@ contest.time = DAY + 215;
 tickClosing(contest, world);
 ok(isIn(contest), "a drinking contest under way is finished before closing");
 
+const brawler = inside("club", DAY + 200);
+brawler.brawl = { calm: 1 };
+brawler.time = DAY + 215;
+tickClosing(brawler, world);
+ok(isIn(brawler), "a fight under way is finished before closing");
+brawler.brawl.calm = 4;
+tickClosing(brawler, world);
+ok(!isIn(brawler), "once the fight is over the club closes");
+
 const checked = inside("club", DAY - 60);
 checked.stats.money = 100;
 jacket(checked, "check");

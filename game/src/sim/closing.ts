@@ -14,7 +14,19 @@ const HOME_LINES = [
   "The DJ has already gone home. The staff walk the last of you to the door, politely and quickly.",
 ];
 
-const midway = (s: SimState): boolean => !!(s.blackout || s.shotski?.run || s.party?.contest || s.brawl?.eject || s.brawl?.putka || (s.brawl?.downT ?? 0) > 0);
+const FIGHT_QUIET_S = 3;
+
+const midway = (s: SimState): boolean =>
+  !!(
+    s.brawl?.swing ||
+    (s.brawl?.calm ?? 99) < FIGHT_QUIET_S ||
+    s.blackout ||
+    s.shotski?.run ||
+    s.party?.contest ||
+    s.brawl?.eject ||
+    s.brawl?.putka ||
+    (s.brawl?.downT ?? 0) > 0
+  );
 
 export function tickClosing(s: SimState, w: SimWorld): void {
   const p = s.player;

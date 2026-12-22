@@ -270,8 +270,8 @@ export function auroraForecast(plan: Happening[]): string {
     : "Aurora forecast: KP 1 — cloudy with a chance of disappointment";
 }
 
-export function raceOrder(h: Happening): number[] {
-  const day = seedDay(h);
+export const raceOrder = (h: Happening): number[] => raceOrderOn(seedDay(h));
+export function raceOrderOn(day: number): number[] {
   const idx = REINDEER.map((_, i) => i);
   const score = idx.map((i) => r(day, "reindeer", 20 + i) * (1 + REINDEER_ODDS[i] * 0.05) + (i === 5 && r(day, "reindeer", 40) < 0.2 ? 2 : 0));
   return idx.sort((a, b) => score[b] - score[a]);

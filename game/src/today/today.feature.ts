@@ -1,5 +1,5 @@
 import { defineFeature } from "../features/context";
-import { fmtLeft, msToReset } from "../daily/clock";
+import { dayOf, fmtLeft, msToReset } from "../daily/clock";
 import { descOf, TPL_BY_ID } from "../daily/templates";
 import { streakTag } from "../daily/streak";
 import { driveOf, taxiFee } from "../sim/vehicle";
@@ -39,11 +39,6 @@ const CSS = `
 .today button:hover,.today button:focus-visible{background:var(--sign);color:var(--ink)}
 .today footer{display:flex;justify-content:flex-end;margin-top:8px}
 `;
-
-const ymd = (): string => {
-  const d = new Date();
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-};
 
 export default defineFeature("today", {
   after: ["guide", "quests", "events"],
@@ -164,13 +159,14 @@ export default defineFeature("today", {
       activeS += f.dt;
       if (activeS < ARRIVE_DELAY_S || ctx.ui.overlayOpen()) return;
       arrived = true;
+      const day = String(dayOf(ctx.maybe("daily")?.now() ?? Date.now()));
       let seen = "";
       try {
         seen = localStorage.getItem(SEEN_KEY) ?? "";
       } catch {}
-      if (seen === ymd() || ctx.debugOn) return;
+      if (seen === day || ctx.debugOn) return;
       try {
-        localStorage.setItem(SEEN_KEY, ymd());
+        localStorage.setItem(SEEN_KEY, day);
       } catch {}
       show(true);
     });

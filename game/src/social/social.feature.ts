@@ -53,7 +53,8 @@ export default defineFeature("social", {
     });
     ctx.onFrame("afterVehicles", (f) => {
       // Runs just before the phone updates, so the list sees it open one extra frame when it closes itself.
-      social.update(f.dt, f.state, f.playing, f.paused || choice.isOpen || phone.isOpen);
+      const inShow = events.karaoke.visible || interiors.bar.busy;
+      social.update(f.dt, f.state, f.playing, f.paused || choice.isOpen || phone.isOpen || inShow);
       extras.update(f.dt, f.state, f.paused || !f.playing);
     });
     ctx.debug("social", social);

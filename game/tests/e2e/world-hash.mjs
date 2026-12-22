@@ -2,21 +2,25 @@
 //   node tests/e2e/world-hash.mjs <base url> <out.json>            record one build
 //   node tests/e2e/world-hash.mjs <base url A> <base url B>        record both and compare
 //   node tests/e2e/world-hash.mjs --diff <a.json> <b.json>        compare two recordings
+//   node tests/e2e/world-hash.mjs --engines <base url>            one build in Chromium and in WebKit (Safari's engine)
+// The engines round floats differently, so --engines compares each mesh's vertex and instance counts, their mean and spread,
+// and only the size of each ground texture: it does not see colours, materials, or how instances are turned and scaled.
 // Exit 0 when nothing but the known animated objects differ, 1 otherwise. Add --all to also list those, --ignore <regex> to skip more paths, --tier to set graphics (default low: on high the HD tree models load in the background and rewrite the tree instances, so two loads differ).
 // Two builds from one checkout: `vite preview` takes a command lock per project, so serve the second build from another worktree (git worktree add) or with a plain static server (python3 -m http.server) on another port.
 // Run it on main twice first when in doubt: the two recordings of one build must match.
 import fs from "node:fs";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { GPU_ARGS, neutralQuery, waitTitle } from "./lib.mjs";
 
 const a = process.argv.slice(2);
 const opt = (k, d) => (a.includes(`--${k}`) ? a[a.indexOf(`--${k}`) + 1] : d);
-const flagged = new Set(["--all", "--diff"]);
+const flagged = new Set(["--all", "--diff", "--engines"]);
 const valued = new Set(["--ignore", "--tier"]);
 const pos = a.filter((x, i) => !flagged.has(x) && !valued.has(x) && !valued.has(a[i - 1]));
-if (pos.length !== 2) {
+const engines = a.includes("--engines");
+if (pos.length !== (engines ? 1 : 2)) {
   console.error(
-    "usage: node tests/e2e/world-hash.mjs <base url> <out.json> | <base url A> <base url B> | --diff <a.json> <b.json>  [--all] [--ignore regex] [--tier t]",
+    "usage: node tests/e2e/world-hash.mjs <base url> <out.json> | <base url A> <base url B> | --diff <a.json> <b.json> | --engines <base url>  [--all] [--ignore regex] [--tier t]",
   );
   process.exit(2);
 }
@@ -27,8 +31,11 @@ const ANIMATED = [/^Mesh:lift-carrier/, /^Mesh:chair-bubbles/, /^Mesh:venue-wind
 const extraRe = opt("ignore", "") ? new RegExp(opt("ignore", "")) : null;
 const isAnimated = (p) => extraRe?.test(p) || ANIMATED.some((r) => r.test(p.split("/").pop().replace(/#\d+$/, "")));
 
-async function record(base, tag) {
-  const browser = await chromium.launch({ args: GPU_ARGS, channel: "chromium" });
+// metres
+const TOLERANCE = 0.05;
+
+async function record(base, tag, engine = chromium) {
+  const browser = await engine.launch(engine === chromium ? { args: GPU_ARGS, channel: "chromium" } : {});
   try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await ctx.addInitScript((t) => localStorage.setItem("levisim.gfx", t), tier);
@@ -36,7 +43,7 @@ async function record(base, tag) {
     page.setDefaultTimeout(180000);
     await page.goto(`${base.replace(/\/$/, "")}/?debug${neutralQuery("")}`);
     await waitTitle(page);
-    const result = await page.evaluate(() => {
+    const result = await page.evaluate((loose) => {
       const world = window.__levi.world;
       world.buildDeferred();
       const prime = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
@@ -77,8 +84,38 @@ async function record(base, tag) {
         );
         return hashNums([...(m.type + (m.name ?? "")).split("").map((c) => c.charCodeAt(0))], h);
       };
+      const middle = (count, at) => {
+        const sum = [0, 0, 0],
+          squares = [0, 0, 0];
+        for (let i = 0; i < count; i++) {
+          const p = at(i);
+          for (let k = 0; k < 3; k++) {
+            sum[k] += p[k];
+            squares[k] += p[k] * p[k];
+          }
+        }
+        const n = Math.max(1, count);
+        const mean = sum.map((v) => v / n);
+        return { mean, spread: squares.map((v, k) => Math.sqrt(Math.max(0, v / n - mean[k] * mean[k]))) };
+      };
+      const measureObject = (o) => {
+        const m = o.matrixWorld.elements;
+        const position = o.geometry?.attributes.position;
+        const vertices = middle(position?.count ?? 0, (i) => [position.getX(i), position.getY(i), position.getZ(i)]);
+        const instances = o.isInstancedMesh ? o.count : 0;
+        const inst = o.instanceMatrix?.array;
+        return {
+          counts: [position?.count ?? 0, o.geometry?.index?.count ?? 0, instances],
+          at: [
+            ...[0, 1, 2].map((k) => m[k] * vertices.mean[0] + m[4 + k] * vertices.mean[1] + m[8 + k] * vertices.mean[2] + m[12 + k]),
+            ...vertices.spread,
+            ...Object.values(middle(instances, (i) => [inst[i * 16 + 12], inst[i * 16 + 13], inst[i * 16 + 14]])).flat(),
+          ],
+        };
+      };
       const hashObject = (o) => {
         o.updateWorldMatrix(true, false);
+        if (loose) return measureObject(o);
         let h = hashArray(new Float32Array(o.matrixWorld.elements));
         h = hashNums([o.visible ? 1 : 0, o.renderOrder, o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0, o.layers.mask], h);
         if (o.geometry) h = hashGeometry(o.geometry, h);
@@ -107,7 +144,8 @@ async function record(base, tag) {
       const tex = (name, t) => {
         if (!t?.image) return;
         const img = t.image;
-        if (img.data) textures[name] = hashArray(img.data).toString(16);
+        if (loose) textures[name] = `${img.width}x${img.height}`;
+        else if (img.data) textures[name] = hashArray(img.data).toString(16);
         else if (img.getContext || img instanceof HTMLCanvasElement) {
           const c = img.getContext("2d");
           if (c) textures[name] = hashArray(new Uint8Array(c.getImageData(0, 0, img.width, img.height).data.buffer)).toString(16);
@@ -119,12 +157,17 @@ async function record(base, tag) {
         for (const m of [o.material].flat()) if (m?.map && (o.name === "terrain" || /terrain|ground/i.test(o.name))) tex(`${o.name}.map`, m.map);
       });
       return { objects, textures };
-    });
+    }, engines);
     console.log(`${tag}: ${Object.keys(result.objects).length} objects, ${Object.keys(result.textures).length} ground textures`);
     return result;
   } finally {
     await browser.close();
   }
+}
+
+function same(p, q) {
+  if (typeof p !== "object") return p === q;
+  return p.counts.every((v, i) => v === q.counts[i]) && p.at.every((v, i) => Math.abs(v - q.at[i]) <= TOLERANCE);
 }
 
 function compare(x, y) {
@@ -135,14 +178,15 @@ function compare(x, y) {
     ["texture", x.textures, y.textures],
   ]) {
     for (const k of new Set([...Object.keys(ma), ...Object.keys(mb)])) {
-      const kind = !(k in mb) ? "removed" : !(k in ma) ? "added" : ma[k] !== mb[k] ? "changed" : "";
+      const kind = !(k in mb) ? "removed" : !(k in ma) ? "added" : !same(ma[k], mb[k]) ? "changed" : "";
       if (!kind) continue;
       if (isAnimated(k)) {
         ignored++;
         if (a.includes("--all")) lines.push(`  (animated) ${what} ${kind}: ${k}`);
         continue;
       }
-      lines.push(`${what} ${kind}: ${k}`);
+      const detail = kind === "changed" && typeof ma[k] === "object" ? ` ${JSON.stringify(ma[k])} -> ${JSON.stringify(mb[k])}` : "";
+      lines.push(`${what} ${kind}: ${k}${detail}`);
     }
   }
   return { lines, ignored };
@@ -150,7 +194,10 @@ function compare(x, y) {
 
 let ra;
 let rb;
-if (a.includes("--diff")) {
+if (engines) {
+  ra = await record(pos[0], "chromium");
+  rb = await record(pos[0], "webkit", webkit);
+} else if (a.includes("--diff")) {
   [ra, rb] = pos.map((f) => JSON.parse(fs.readFileSync(f, "utf8")));
 } else if (pos[1].endsWith(".json")) {
   ra = await record(pos[0], "world");
@@ -167,6 +214,6 @@ const real = lines.filter((l) => !l.startsWith("  (animated)"));
 console.log(
   real.length
     ? `\nWORLD DIFFERS: ${real.length} differences (${ignored} animated ones ignored)`
-    : `\nWORLD UNCHANGED (${ignored} animated differences ignored)`,
+    : `\nWORLD UNCHANGED${engines ? " in counts and positions" : ""} (${ignored} animated differences ignored)`,
 );
 process.exit(real.length ? 1 : 0);

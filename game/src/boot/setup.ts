@@ -20,7 +20,7 @@ import { BigMap } from "../maps/bigMap";
 import { HelpScreen, LoadingScreen, styleMessage, TitleScreen } from "../ui/screens";
 import { Net } from "../net";
 import { WorldClock } from "../net/worldClock";
-import { mountAudioSettings } from "../ui/audioSettings";
+import { closeAudioSettings, mountAudioSettings } from "../ui/audioSettings";
 import { onPrefs, prefs } from "../ui/prefs";
 import { ActionKeys } from "../player/actions";
 import { PromptFade } from "../player/promptFade";
@@ -284,6 +284,7 @@ export function bootUi(g: Game): void {
     g.run.left = g.profiles.activeSave() ?? "";
     if (g.profiles.playing) g.profiles.cloud?.leave(g.profiles.playing);
     host.get("phone").close();
+    closeAudioSettings();
     choice.close();
     if (map.isOpen) toggleMap(g, false);
     if (help.isOpen) help.toggle(false);

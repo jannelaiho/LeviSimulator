@@ -1,6 +1,6 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
 import { pruneChat } from "./chatKeep";
-import { HeldSlots, keepsSlot, type Held } from "../src/net/resume";
+import { hasPlace, HeldSlots, keepsSlot, type Held } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, feedDebug } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
@@ -83,6 +83,7 @@ import {
   PARK_RANGE_CM,
   PARK_RATE,
   PK,
+  FX_AUDIENCE,
   FX_BEARS,
   FX_CROWD,
   FX_SKIERS,
@@ -192,6 +193,8 @@ const NICK_COOLDOWN_MS = 10_000;
 const MAX_STRIKES = 300;
 /** a joined socket silent this long is a ghost whose close never reached us; hidden tabs can ping once a minute */
 const SILENT_MS = 90_000;
+/** above ROOM_CAP, because only its hello tells whether a new socket belongs to a player who already has a place */
+const SOCKETS_MAX = ROOM_CAP * 2;
 const REAP_EVERY_MS = 10_000;
 const HIT_RATE = 3;
 const DRIVE_MODE = MODES.indexOf("drive");
@@ -310,10 +313,8 @@ export class Room extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    if (this.ctx.getWebSockets().length > ROOM_CAP) {
-      server.send(JSON.stringify(["f", nextRoom(room)]));
-      server.close(4001, "Room full");
-      this.st.f("full");
+    if (this.ctx.getWebSockets().length > SOCKETS_MAX) {
+      this.turnAway(server, room);
       return new Response(null, { status: 101, webSocket: client });
     }
     const a: Attachment = { room, id: 0, nick: "", look: null, s: null, rx: 0 };
@@ -780,6 +781,12 @@ export class Room extends DurableObject<Env> {
     return c;
   }
 
+  private turnAway(ws: WebSocket, room: string): void {
+    this.send(ws, ["f", nextRoom(room)]);
+    ws.close(4001, "Room full");
+    this.st.f("full");
+  }
+
   private hello(ws: WebSocket, c: Conn, m: unknown[]): void {
     if (m[1] !== PROTO) {
       this.send(ws, ["e", "version", "The game was updated. Please reload the page."]);
@@ -797,6 +804,8 @@ export class Room extends DurableObject<Env> {
     // a watcher takes no player's slot back and leaves none behind: it has no page token here
     const tok = !watch && typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
     this.expireHeld(); // a slot past its time is announced as gone before this hello could take it
+    const others = [...this.conns].filter(([w]) => w !== ws).map(([, o]) => o.a);
+    if (!hasPlace(tok, others, this.held)) return this.turnAway(ws, c.a.room);
     let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[] } | null = this.held.take(
       tok,
       Date.now(),
@@ -854,6 +863,8 @@ export class Room extends DurableObject<Env> {
       const dv = this.drops.vouch(c.a.tok);
       if (dv) welcome.dv = dv;
     }
+    const watchers = this.watchers();
+    if (c.a.fx & FX_AUDIENCE && watchers) welcome.wt = watchers;
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked);
     this.send(ws, ["w", welcome]);
     if (!watch) {
@@ -866,7 +877,10 @@ export class Room extends DurableObject<Env> {
     }
     if (!this.dpHolder && !this.drops.empty) this.dropsStash();
     if (!watch) this.broadcast(["j", id, c.a.nick, look], ws);
-    else this.send(ws, ["W", this.viewers()]);
+    else {
+      this.send(ws, ["W", this.viewers()]);
+      this.tellAudience();
+    }
     this.statsTick();
     this.reap(ws);
   }
@@ -916,6 +930,17 @@ export class Room extends DurableObject<Env> {
     return n;
   }
 
+  private watchers(): number {
+    let n = 0;
+    for (const o of this.conns.values()) if (o.a.id > 0 && o.a.w) n++;
+    return n;
+  }
+
+  private tellAudience(): void {
+    const m = ["E", this.watchers()];
+    for (const [w, o] of this.conns) if (o.a.id > 0 && !o.a.w && (o.a.fx ?? 0) & FX_AUDIENCE) this.send(w, m);
+  }
+
   private viewersSoon(): void {
     if (this.viewersTimer) return;
     this.viewersTimer = setTimeout(() => {
@@ -961,6 +986,7 @@ export class Room extends DurableObject<Env> {
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false);
     if (c && c.a.id > 0 && !keep && !c.a.w) this.broadcast(["l", c.a.id]);
     if (c?.a.w && c.a.cam) this.viewersSoon();
+    if (c?.a.w) this.tellAudience();
     if (c && c.a.id > 0 && !keep && !c.a.w) this.st.leave(c.a.jt, c.a.tok);
     if (c && c.a.id > 0 && !keep && !c.a.w) this.snowSent(this.snow.leave(c.a.id, Date.now()), Date.now());
     if (ws === this.dpHolder) {

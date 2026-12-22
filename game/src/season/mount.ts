@@ -27,7 +27,7 @@ import type { LocalHands } from "../hands/local";
 import type { Net } from "../net";
 import { buildTreeGeometry, TREE_LIGHTS, treeLightLocal } from "./treeGeo";
 import { crowdSize, midnightShow, type ShowSites, showSites, signSpot, signStep, signText } from "./newYear";
-import { rocketActionLabel, rocketCount, rocketWheelSlots } from "./rockets";
+import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
 import { pointAnchor } from "../place/anchors";
 import { EVE_SHUT_H } from "./christmasEve";
 
@@ -547,9 +547,7 @@ export class SeasonWx {
     const nearHouse = W.collide(v, 8);
     const onPiste = !!W.pisteAt(x, z);
     const crowd = Math.hypot(x - this.o.places.square[0], z - this.o.places.square[1]) < 30;
-    const inWin = season().id === "nye";
-    const h = hh(wx.now);
-    const nyeHours = inWin && (h >= 18 || h < 2);
+    const nyeHours = rocketsAllowed(season(), hh(wx.now));
     let line: string;
     if (nearHouse) {
       line = 'Poliisi (megaphone): "Not next to the wooden buildings! Everything here is made of pine and optimism."';

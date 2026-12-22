@@ -23,10 +23,10 @@ vec3 fells(vec3 col, vec3 d, vec2 way) {
     float w = f.range * 0.0008;
     float cover = 1.0 - smoothstep(f.top - w, f.top + w, y);
     if (cover <= 0.0) continue;
-    float along = f.turn * f.radius;
     float grain = 90.0 / f.radius;
-    float torn = vnoise(vec2(along * grain, y * grain * 0.6 + far * 9.0)) - 0.5;
-    float stroke = abs(fract((along + y * 1.8) * grain * 0.22 + far * 0.37) - 0.5) - 0.25;
+    float torn = roundNoise(f.turn, 90.0, y * grain * 0.6 + far * 9.0) - 0.5;
+    // a whole number of strokes around the horizon, so they meet due south
+    float stroke = abs(fract(f.turn * 20.0 + y * grain * 0.4 + far * 0.37) - 0.5) - 0.25;
     float light = 0.35 * facing - 1.8 * f.lean * across + stroke * 0.5 + torn * 0.5;
     vec3 snow = mix(mix(ink, uMid, 0.55), mix(uMid, uCloudLit, 0.9), smoothstep(-0.03, 0.03, light));
     float edge = f.treeLine + torn * (f.treeLine - SKYLINE_PLAIN) * 0.45;

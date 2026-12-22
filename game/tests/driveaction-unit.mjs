@@ -12,15 +12,14 @@ const { driveActionOf } = await import(`data:text/javascript;base64,${Buffer.fro
 
 let failed = 0;
 for (const [label, want] of [
-  ["Get out", "exit"],
   ["<b>E</b>: Get out", "exit"],
-  ["<b>E</b> Get out · <b>Hold E</b>: Brush the snow off", "exit"],
-  ["Get out (landed)", "exit"],
-  ["Bail out (63 km/h!)", "exit"],
-  ["Jump out (at 41 km/h!)", "exit"],
+  ["<b>E</b>: Get out (landed)", "exit"],
+  ["<b>E</b>: Bail out (63 km/h!)", "exit"],
+  ["<b>E</b>: Jump out (at 41 km/h!)", "exit"],
+  ["<b>E</b>: Get out · <b>Hold E</b>: Start the Run of the day", "context"],
   ["<b>E</b>: Crawl out", "context"],
-  ["Abandon the vehicle", "context"],
-  ["Open the gate", "context"],
+  ["<b>E</b>: Abandon the vehicle", "context"],
+  ["<b>Hold E</b>: Open the gate", "context"],
   ["", "none"],
 ]) {
   const got = driveActionOf(label);

@@ -63,7 +63,7 @@ export function modeOf(c: TouchCtx): TMode {
 }
 
 export const DANGER = /^(jump off|bail out|give up|abandon|quit|steal\b|.*\banyway$|leave the vip)/i;
-const LEAVE = /^(?:<b>E<\/b>:? )?(?:get|bail|jump) out\b/i;
+const LEAVE = /^<b>E<\/b>: (?:get|bail|jump) out\b(?!.*<b>Hold E<\/b>)/i;
 export const driveActionOf = (prompt: string): "exit" | "context" | "none" => (LEAVE.test(prompt) ? "exit" : prompt ? "context" : "none");
 export const CONFIRM_MS = 600;
 

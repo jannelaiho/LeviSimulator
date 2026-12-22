@@ -4,8 +4,14 @@ import { usingKeys } from "./panelKeys";
 import { addSettingToggle, SETTING_GROUPS, type SettingGroup, settingGroup } from "./settingToggle";
 export { addSettingToggle };
 
+const GEAR_BOTTOM = 164;
+const GEAR_SIZE = 34;
+/** how far the gear's upper edge is from the bottom of the window */
+export const GEAR_TOP = GEAR_BOTTOM + GEAR_SIZE;
+
 const CSS = `
-.snd-btn{position:fixed;left:16px;bottom:164px;z-index:60;width:34px;height:34px;border-radius:var(--r);border:0;
+@media (max-height:600px){html:has(.ev-panel.show:not(.ev-mirror)) .snd-btn{visibility:hidden}}
+.snd-btn{position:fixed;left:16px;bottom:${GEAR_BOTTOM}px;z-index:60;width:${GEAR_SIZE}px;height:${GEAR_SIZE}px;border-radius:var(--r);border:0;
   background:var(--plate);color:var(--paper);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .snd-btn{opacity:.65;transition:opacity .2s}
 /* the title keeps its gear; over the map or the controls card it sat on top of the overlay */

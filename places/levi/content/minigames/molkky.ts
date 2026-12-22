@@ -291,9 +291,8 @@ export class Molkky implements Minigame {
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 7), new THREE.MeshBasicMaterial({ color: 0xffa040 }));
     flame.position.set(lx, ly + 0.9, lz);
     flame.name = "flame";
-    const light = new THREE.PointLight(0xffa050, 7, 14, 1.6);
-    light.position.set(lx, ly + 1.3, lz);
-    this.group.add(basket, leg, flame, light);
+    w.addLight?.({ x: lx, y: ly + 1.3, z: lz, color: new THREE.Color(0xffa050), intensity: 7, distance: 14, flicker: true });
+    this.group.add(basket, leg, flame);
     addThinPole(lx, lz, 0.25, undefined, true);
     for (const [i, nm] of ["Kaija", "Pentti"].entries()) {
       const side = i === 0 ? 1 : -1;

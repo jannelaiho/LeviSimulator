@@ -377,9 +377,15 @@ export class IceFishing implements Minigame {
     bk.position.set(-1.45, 0.21, 0.6);
     const bk2 = bucketMesh();
     bk2.position.set(-1.45, 0.55, 0.6);
-    const light = new THREE.PointLight(0xffb060, 6, 9, 1.6);
-    light.position.set(0, 1.6, 1.8);
-    g.add(body, roofL, roofR, win, shelf, sign, fishA, bk, bk2, light);
+    this.c.world.addLight?.({
+      x: x + Math.sin(yaw) * 1.8,
+      y: y + 1.6,
+      z: z + Math.cos(yaw) * 1.8,
+      color: new THREE.Color(0xffb060),
+      intensity: 6,
+      distance: 9,
+    });
+    g.add(body, roofL, roofR, win, shelf, sign, fishA, bk, bk2);
     void gable;
     return g;
   }

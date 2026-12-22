@@ -85,7 +85,8 @@ export class FireworksShow {
   private lPos: Float32Array;
   private lCol: Float32Array;
   private mat: THREE.ShaderMaterial;
-  private lights: THREE.PointLight[] = [];
+  /** Added to the scene on their own: the group is hidden indoors, and the number of lights in the scene must not change. */
+  readonly lights: THREE.PointLight[] = [];
   private lightE: number[] = [];
   private lightC: THREE.Color[] = [];
   private lightNext = 0;
@@ -166,7 +167,6 @@ export class FireworksShow {
         this.lights.push(l);
         this.lightE.push(0);
         this.lightC.push(new THREE.Color());
-        this.group.add(l);
       }
     }
     this.group.name = "season-fireworks";

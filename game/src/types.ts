@@ -127,6 +127,8 @@ export interface World {
   liftPath(lift: LiftData): THREE.Vector3[];
   setLiftClock(sec: number | null): void;
   stallLift(id: string | null): void;
+  /** A lamp that shines while it is one of the nearest. Never add a light to the scene itself: a new number of lights rebuilds every shader. */
+  addLight?(light: { x: number; y: number; z: number; color: THREE.Color; intensity: number; distance: number; flicker?: boolean }): void;
   pinLight?(light: { x: number; y: number; z: number; color: THREE.Color; intensity: number; distance: number } | null): void;
   setTimeOfDay(hours: number): void;
   update(dt: number, camera: THREE.Camera): void;

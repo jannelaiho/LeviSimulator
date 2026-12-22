@@ -185,7 +185,7 @@ export class SeasonWx {
       P = o.places;
     if (o.net) this.relayRockets(o.net);
     this.fw = new FireworksShow((x, z) => W.heightAt(x, z), quality.tier !== "low");
-    o.scene.add(this.fw.group);
+    o.scene.add(this.fw.group, ...this.fw.lights);
     o.extras.push(this.actors.draw as (c: unknown) => void);
     o.wheels.equipExtras.push((s) => rocketWheelSlots(s, () => this.lightRocket(s), o.hands.canCue()));
     o.scene.traverse((x) => {

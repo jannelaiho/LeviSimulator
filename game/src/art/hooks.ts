@@ -47,6 +47,8 @@ export interface ArtMaterials {
   beaconIcons: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
+  /** Draws the new people's shadows: a style that moves their vertices does it here too. */
+  bodyShadow: THREE.MeshDepthMaterial;
   /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
   room: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>;
   animals: THREE.MeshLambertMaterial;

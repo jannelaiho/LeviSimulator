@@ -6,7 +6,7 @@ import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
 import { animeLamps, animeRoomPaint } from "./lamps";
 import { ANIME_LOW_TONE, animeTone, patchAnimeTone } from "./lowTier";
 import { animeCloudTones, animePalette } from "./palette";
-import { animePeople } from "./people";
+import { animeBodyVertex, animePeople } from "./people";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
 import { ANIME_SNOW_F } from "./snow";
 import { animeGlass, animeLampPools, animeLayHeadlights, animeParkedPart, animeProps, animeThings, animeVehiclePart } from "./vehicles";
@@ -85,6 +85,14 @@ export default {
       m.onBeforeCompile = (shader, renderer) => {
         today.call(m, shader, renderer);
         shader.fragmentShader = animePeople(shader.fragmentShader);
+        shader.vertexShader = animeBodyVertex(shader.vertexShader);
+      };
+    },
+    bodyShadow(m) {
+      const today = m.onBeforeCompile;
+      m.onBeforeCompile = (shader, renderer) => {
+        today.call(m, shader, renderer);
+        shader.vertexShader = animeBodyVertex(shader.vertexShader);
       };
     },
     glass: animeGlass,

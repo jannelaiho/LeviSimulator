@@ -96,7 +96,8 @@ ok(
   /vColor\.rgb \*= abs/.test(wall(anime).vertexShader) && !/vColor\.rgb \*= abs/.test(wall(today).vertexShader),
   "room walls get their own tones in the anime style only",
 );
-ok(!/lampSheen|relief/.test(wall(anime).fragmentShader), "rooms carry no surface texture or floor shine in the anime style");
+const finish = /relief|lampSheen/;
+ok(finish.test(wall(today).fragmentShader) && !finish.test(wall(anime).fragmentShader), "rooms carry no surface texture or floor shine in the anime style");
 
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);

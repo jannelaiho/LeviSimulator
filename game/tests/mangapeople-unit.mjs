@@ -1,16 +1,21 @@
+import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
     contents: [
       `import * as hooks from "./src/art/hooks.ts";`,
-      `import { INKED, inkParts } from "./src/art/manga/people.ts";`,
+      `import { INKED, inkBody, inkCrowd, inkParts } from "./src/art/manga/people.ts";`,
       `let parts;`,
-      `hooks.useArtStyle({ values: { peopleParts: (p) => (parts = inkParts(p)) } });`,
+      `const drawn = {};`,
+      `const keep = (name) => (m) => void (drawn[name] = m);`,
+      `hooks.useArtStyle({ values: { peopleParts: (p) => (parts = inkParts(p)) }, materials: { people: keep("people"), body: keep("body") } });`,
       `await import("./src/render/flagSim.ts");`,
       `const { CharacterBatch, PART } = await import("./src/npc/rig.ts");`,
       `new CharacterBatch(1);`,
-      `export { INKED, PART, parts };`,
+      `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
+      `const { ShaderLib } = await import("three");`,
+      `export { BodyMeshes, INKED, PART, ShaderLib, drawn, inkBody, inkCrowd, parseBody, parts };`,
     ].join("\n"),
     resolveDir: process.cwd(),
     loader: "ts",
@@ -22,7 +27,9 @@ const out = await build({
   logLevel: "silent",
 });
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, location: { search: "", hash: "", href: "http://x/" } });
-const { INKED, PART, parts } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { BodyMeshes, INKED, PART, ShaderLib, drawn, inkBody, inkCrowd, parseBody, parts } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let bad = 0;
 const ok = (cond, msg) => {
@@ -62,6 +69,31 @@ ok(
   far.some((v) => !v.own && v.light === 1),
   "a far body still takes the jacket's colour",
 );
+const board = vertices(PART.Board);
+ok(
+  board.every((v) => v.own) && board.some((v) => v.light === 0) && board.some((v) => v.light > 0.7),
+  "a board is black and paper whatever colour its owner picked",
+);
+
+const file = readFileSync("src/npc/body/character.bin");
+new BodyMeshes(1, "test", parseBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)), { glow: { value: 0 }, time: { value: 0 } });
+for (const [name, ink] of [
+  ["people", inkCrowd],
+  ["body", inkBody],
+]) {
+  const { vertexShader, fragmentShader } = ShaderLib.standard;
+  const sh = { uniforms: {}, vertexShader, fragmentShader };
+  drawn[name].onBeforeCompile(sh, null);
+  const today = sh.fragmentShader;
+  let error = "";
+  try {
+    ink(sh);
+  } catch (e) {
+    error = e.message;
+  }
+  ok(!error, `${name}: ${error}`);
+  ok(sh.fragmentShader.length > today.length && /if \(styleL\.w > 0\.5\)/.test(sh.fragmentShader), `${name} are inked only while the ink pass draws`);
+}
 
 if (bad) process.exit(1);
 console.log("manga people: ok");

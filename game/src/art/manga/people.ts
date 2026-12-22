@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 
-// How big a person is on the page, measured at one point, so that all of them simplifies at once: 4.5 is about 11 m away.
+// How big a person is on the page, measured at one point, so that all of them simplifies at once: 4.5 is about 7 m away in the game's own view.
 const AWAY = "flat varying float vAway;\n";
 const FAR = "vAway > 4.5";
 const away = (at: string): string => `vAway = -(viewMatrix * ${at}).z / projectionMatrix[1][1];\n`;
@@ -13,7 +13,7 @@ const away = (at: string): string => `vAway = -(viewMatrix * ${at}).z / projecti
 const BODY_TONE = `
 #define MANGA_KEY
 float mangaFloor = 0.0;
-{
+if (styleL.w > 0.5) {
   const vec3 W = vec3(0.3, 0.59, 0.11), PAPER = vec3(0.9, 0.81, 0.49);
   vec3 h = vec3(vB.x, vB.y - NECK_Y, vB.z) / HEAD;
   float hx = abs(h.x), pen = gPx / HEAD;
@@ -95,7 +95,7 @@ float mangaFloor = 0.0;
     diffuseColor.rgb = vec3(tone * tone);
   }
   if (${FAR}) {
-    // a few dozen pixels tall: flat black and paper shapes, no pen work
+    // small on the page: flat black and paper shapes, no pen work
     bool pale = vMat == 4 || vMat == 11 || vMat == 16 || bareSkin || (vMat != 1 && vMat != 9 && sqrt(own) > 0.42);
     diffuseColor.rgb = pale ? PAPER : vec3(0.0);
     mangaFloor = 1.0;
@@ -107,7 +107,7 @@ float mangaFloor = 0.0;
 const CROWD_TONE = `
 #define MANGA_KEY
 float mangaFloor = 0.4;
-{
+if (styleL.w > 0.5) {
   float tone = sqrt(max(dot(vColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0));
   bool distant = ${FAR};
   if (distant) mangaFloor = 1.0;

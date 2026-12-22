@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import { installStorageStub } from "./helpers/browser.mjs";
-import { loadRoom } from "./helpers/room.mjs";
+import { loadRoom, standRoom } from "./helpers/room.mjs";
 
 let bad = 0;
 const ok = (condition, message) => {
@@ -196,18 +196,10 @@ nc.stop();
 
 const { Room } = await loadRoom();
 const heard = [];
-const room = Object.assign(Object.create(Room.prototype), {
-  conns: new Map(),
+const room = standRoom(Room, {
   send: (ws, m) => heard.push([ws.name, ...m]),
-  st: { f() {}, join() {}, leave() {} },
-  held: { map: new Map(), take: () => null },
-  drops: { sweep: () => [], items: [], vouch: () => null, empty: true },
-  snow: { joinMessages: () => [], leave: () => [] },
   heaps: { joinMarks: () => [[100, 200, 5, 900, 2000]] },
   roofs: { joinMarks: () => [[2, 20_000, 1, "00", "00"]] },
-  parked: new Map(),
-  history: [],
-  dpHolder: null,
 });
 for (const quiet of ["expireHeld", "snowSweep", "snowSent", "statsTick", "reap", "releaseCars", "viewersSoon", "broadcast", "saveRoster"])
   room[quiet] = () => {};

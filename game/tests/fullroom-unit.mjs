@@ -1,4 +1,4 @@
-import { loadRoom } from "./helpers/room.mjs";
+import { loadRoom, standRoom } from "./helpers/room.mjs";
 
 const { Room, HeldSlots, ROOM_CAP, PROTO } = await loadRoom(
   `export { HeldSlots } from "./src/net/resume.ts"; export { ROOM_CAP, PROTO } from "./src/net/protocol.ts";`,
@@ -39,17 +39,9 @@ const token = (i) => `page${String(i).padStart(4, "0")}`;
 function fullRoom() {
   const sockets = [];
   const nothing = () => {};
-  const room = Object.assign(Object.create(Room.prototype), {
+  const room = standRoom(Room, {
     ctx: { acceptWebSocket: (ws) => sockets.push(ws), getWebSockets: () => sockets, getWebSocketAutoResponseTimestamp: () => null, storage: { put: nothing } },
-    conns: new Map(),
     held: new HeldSlots(),
-    parked: new Map(),
-    history: [],
-    st: { f: nothing, tick: nothing, join: nothing, leave: nothing },
-    snow: { joinMessages: () => [], sweep: () => [], leave: () => [] },
-    heaps: { joinMarks: () => [] },
-    roofs: { joinMarks: () => [] },
-    drops: { empty: true, items: [], sweep: () => [], list: () => [], vouch: () => null },
   });
   room.armHeld = nothing;
   const enter = async (tok) => {

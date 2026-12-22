@@ -60,8 +60,9 @@ function drawHead(g: THREE.BufferGeometry, neckY: number, head: number): void {
     if (!onHead || y < -0.03 || y > 0.4 || Math.abs(x) > 0.2) continue;
     const ax = Math.abs(x);
     if (mat === SKIN) {
-      const nose = (1 - smooth(0.011, 0.022, ax)) * smooth(0.07, 0.077, y) * (1 - smooth(0.1, 0.112, y));
-      const flat = smooth(-0.02, -0.05, z) * (1 - smooth(0.05, 0.074, ax)) * smooth(0.02, 0.036, y) * (1 - smooth(0.15, 0.172, y)) * (1 - nose);
+      const front = smooth(-0.02, -0.05, z);
+      const nose = front * (1 - smooth(0.011, 0.022, ax)) * smooth(0.07, 0.077, y) * (1 - smooth(0.1, 0.112, y));
+      const flat = front * (1 - smooth(0.05, 0.074, ax)) * smooth(0.02, 0.036, y) * (1 - smooth(0.15, 0.172, y)) * (1 - nose);
       z += (profile(y) + 4.6 * ax * ax - z) * flat;
       const ridge = y > 0.087 ? smooth(0.114, 0.087, y) : smooth(0.074, 0.087, y);
       z += (profile(y) - 0.0185 * ridge * Math.max(0, 1 - ax / 0.018) - z) * nose * 0.85;

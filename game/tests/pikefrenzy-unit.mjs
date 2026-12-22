@@ -142,6 +142,19 @@ A.ice.onGiant(17);
 A.tick();
 A.tick(R.HOLD_S);
 ok(!A.paid.length && A.sent.some((q) => q[2][1] === 1), "after a reload the winner is not paid again and still reminds the room");
+storage.removeItem("levi.pike.won");
+A = player("a");
+A.net.client.isOnline = false;
+A.ice.onGiant(17);
+A.tick();
+A.tick(R.HOLD_S);
+A.net.client.isOnline = true;
+A.sent.length = 0;
+A.tick(R.REMIND_S);
+ok(
+  A.paid.length === 1 && A.sent.length === 1 && storage.getItem("levi.pike.won") === `a:${DAY}`,
+  "a pike landed while the connection is down is told to the room afterwards",
+);
 
 const s = { stats: { money: 10, fun: 5 } };
 R.applyPikeCommand(s, { type: "pike", kg: 16 });

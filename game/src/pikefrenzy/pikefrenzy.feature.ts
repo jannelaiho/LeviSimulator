@@ -120,7 +120,7 @@ export default defineFeature("pikefrenzy", {
       }
       if (unsent && landed && (!net.client.isOnline || net.sendQuest("done", PIKE_QID, [landed]))) {
         unsent = false;
-        claimKey = net.client.isOnline ? winKey(landed) : "";
+        claimKey = room ? `${room}:${landed}` : "";
         pf.claims.rehold(landed, nowSec());
       }
       // settled against the day it was landed on: the window may have closed during the hold

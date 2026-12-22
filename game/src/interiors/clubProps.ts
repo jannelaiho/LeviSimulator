@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { artMaterial, artValue } from "../art/hooks";
+import { artMaterial } from "../art/hooks";
 import { GeoBag } from "./geo";
 import type { Prop } from "./layout";
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
@@ -247,7 +247,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       ["HAALARIT ON AND", "THE FLOOR IS LIT"],
       ["OINK OINK BABY", "THIS IS IT!"],
     ];
-    const strip = artValue("karaokeStrip", false);
     let acc = 1;
     c.anims.push(({ dt, bar, beat }) => {
       acc += dt;
@@ -280,11 +279,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
           g.rect(x0, y - 44, tw * prog, 56);
           g.clip();
           g.fillStyle = "#ff3aa4";
-          if (strip) {
-            g.fillStyle = "#ffffff";
-            g.fillRect(x0, y - 40, tw, 50);
-            g.fillStyle = "#0a0420";
-          }
           g.fillText(line, x0, y);
           g.restore();
         }

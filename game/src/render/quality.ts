@@ -1,3 +1,4 @@
+import { readNote, writeNote } from "../deviceNote";
 import { LOW_END, TOUCH } from "../ui/device";
 import { addSettingToggle, settingGroup } from "../ui/settingToggle";
 import { adaptiveQuiet, quietDpr } from "./adaptiveQuiet";
@@ -83,7 +84,7 @@ class Quality {
   private listeners: Listener[] = [];
 
   constructor() {
-    const s = (typeof localStorage !== "undefined" && localStorage.getItem(KEY)) || "auto";
+    const s = readNote(KEY) || "auto";
     this.setting = s === "low" || s === "medium" || s === "high" ? s : "auto";
     this.tier = this.setting === "auto" ? this.autoGuess() : this.setting;
   }
@@ -108,7 +109,7 @@ class Quality {
     adaptiveQuiet.reset();
     forgetSmoothTrouble();
     this.setting = s;
-    localStorage.setItem(KEY, s);
+    writeNote(KEY, s);
     this.apply(s === "auto" ? this.autoGuess() : s);
   }
 
@@ -121,7 +122,7 @@ class Quality {
 
   private autoGuess(): Tier {
     if (LOW_END) return "low";
-    const saved = localStorage.getItem(AUTO_KEY);
+    const saved = readNote(AUTO_KEY);
     if (saved === "low" || saved === "medium" || saved === "high") return saved;
     const g = gpuGuess();
     if (TOUCH && g === "high") return "medium";
@@ -144,11 +145,11 @@ class Quality {
     this.probeSum = 0;
     let t = this.tier;
     if (avg > 36) t = t === "high" ? "medium" : "low";
-    else if (avg < 22 && t === "medium" && localStorage.getItem(AUTO_KEY) !== "medium" && !TOUCH)
+    else if (avg < 22 && t === "medium" && readNote(AUTO_KEY) !== "medium" && !TOUCH)
       t = "high"; // never auto-raise on battery
     else this.probeDone = true;
     console.info(`[gfx] auto probe ${avg.toFixed(1)} ms -> ${t}`);
-    localStorage.setItem(AUTO_KEY, t);
+    writeNote(AUTO_KEY, t);
     if (t === this.tier) this.probeDone = true;
     this.apply(t);
     this.probeT = 1500;
@@ -214,13 +215,7 @@ export function mountQualitySetting(): void {
     "picture",
     "Outlines",
     () => stylePrefs.outlines,
-    (on) => stylePrefs.set("outlines", on),
-  );
-  addSettingToggle(
-    "picture",
-    "Stylised lighting",
-    () => stylePrefs.lighting,
-    (on) => stylePrefs.set("lighting", on),
+    (on) => stylePrefs.setOutlines(on),
   );
 }
 

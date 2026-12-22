@@ -923,7 +923,7 @@ export class Town {
     if (coreAll && !lm) col.copy(LK.coreColor(bd.id));
     else if (!lm) col.set(wallColorFor(bd.id, bd.kind, bd.logs ?? bd.kind === "cabin") ?? col);
     col.multiplyScalar(0.92 + r() * 0.16);
-    const color = BUILDING_ART.wallColor?.(bd.id, col) ?? col.clone();
+    const color = col.clone();
     const top = ground + height;
     const banded = coreAll || lm === "levintori" || lm === "oldpals";
     if (!banded) addWalls(walls, pts, low - 0.5, top, ground, color);
@@ -1239,8 +1239,7 @@ export class Town {
             [doorS + doorW, ext1],
           ]
         : [[ext0, ext1]];
-      for (const [s0, s1] of plinthSegs)
-        if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false, Number.POSITIVE_INFINITY);
+      for (const [s0, s1] of plinthSegs) if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false);
 
       if (cornerCL && len > 1) {
         const w = kind === "house" ? 0.2 : 0.32,
@@ -1345,7 +1344,6 @@ export class Town {
       plinthC.copy(LK.LOOK.stone);
     }
     if (bd.landmark === "hulluporo") beltC.set("#8e2a22");
-    if (BUILDING_ART.trimColor) for (const c of [trimC, sillC, beltC]) c.copy(BUILDING_ART.trimColor(color));
     const cornerCL = st?.coreAll || bd.landmark === "oldpals" ? LK.LOOK.white : cornerC;
     const logSide = color.clone().multiplyScalar(1.05);
     const logGrain = color.clone().lerp(new THREE.Color("#c9a06a"), 0.55);

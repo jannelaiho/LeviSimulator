@@ -12,7 +12,6 @@ export * from "./src/world/spots.ts";
 export { pointSpot, pointReach } from "./src/interiors/counterFaces.ts";
 export { makeLayout, makeCollider } from "./src/interiors/layout.ts";
 export { ROOM_LIGHTS } from "./src/interiors/layoutTypes.ts";
-export { animeLamps } from "./src/art/anime/lamps.ts";
 export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
 export { WorldQueries } from "./src/world/queries.ts";
 export { GlowMap } from "./src/world/lights.ts";
@@ -253,17 +252,12 @@ const ok = (c, m) => {
   let oldBehind = 0;
   let shelves = 0;
   const wrongWay = [],
-    tooManyLights = [],
-    animeOff = [];
+    tooManyLights = [];
   for (const v of f.venues) {
     const b = f.buildings.find((q) => q.venueId === v.id);
     const lay = M.makeLayout({ id: v.id, kind: v.kind, name: v.name, area: b ? polyArea(b.points) : 0, own: /your hotel/i.test(v.name) });
     const col = M.makeCollider(lay);
     if (lay.lights.length > M.ROOM_LIGHTS) tooManyLights.push(`${v.name} (${lay.lights.length})`);
-    const before = JSON.stringify(lay.lights);
-    const lamps = M.animeLamps(lay);
-    const lost = lay.lights.filter((l) => !lamps.some((a) => a.x === l.x && a.y === l.y && a.z === l.z)).length;
-    if (lamps.length > M.ROOM_LIGHTS || lost !== (v.id === "v18" ? 1 : 0) || JSON.stringify(lay.lights) !== before) animeOff.push(v.name);
     const bars = lay.points.filter((p) => p.kind === "bar");
     for (const s of lay.props.filter((p) => p.t === "backbar")) {
       shelves++;
@@ -302,10 +296,6 @@ const ok = (c, m) => {
     `every bar shelf shows its bottles to the customers (${shelves})${wrongWay.length ? `: not ${wrongWay.join("; ")}` : ""}`,
   );
   ok(tooManyLights.length === 0, `no venue asks for more than ${M.ROOM_LIGHTS} lights${tooManyLights.length ? `: not ${tooManyLights.join("; ")}` : ""}`);
-  ok(
-    animeOff.length === 0,
-    `the anime lamps keep the limit and every venue's own lights, but for the one the techno bar takes over${animeOff.length ? `: not ${animeOff.join("; ")}` : ""}`,
-  );
   ok(noFace.length === 0, `every room counter has a customer side${noFace.length ? `: not ${noFace.join("; ")}` : ""}`);
   ok(noStand.length === 0, `every room counter can be stood at${noStand.length ? `: not ${noStand.join("; ")}` : ""}`);
   ok(oldBehind > 10, `the old circle reached behind the counter at many counters (${oldBehind})`);

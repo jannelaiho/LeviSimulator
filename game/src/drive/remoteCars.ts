@@ -55,7 +55,6 @@ export class RemoteCars {
     private group: THREE.Group,
     private place: Place,
     private offRoad: IsSoft,
-    private layBeam: (beam: THREE.Mesh) => void,
   ) {}
 
   get count(): number {
@@ -134,7 +133,6 @@ export class RemoteCars {
     if (m.beam) {
       m.beam.visible = this.dark > 0.05 && !flipped;
       (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * this.dark;
-      if (m.beam.visible) this.layBeam(m.beam);
     }
     for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
     const seatY = m.shape?.seatY;

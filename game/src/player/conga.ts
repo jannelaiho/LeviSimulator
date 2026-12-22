@@ -9,6 +9,7 @@ import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { Bubbles } from "../npc/talk";
 import type { Pose } from "../npc/rig";
 import type { Net } from "../net";
+import { HeardLimit } from "../net/heard";
 import type { InteriorSystem } from "../interiors";
 import type { Spot } from "../interiors/layout";
 import { CONGA_MAX_PLAYERS, CONGA_QID } from "../net/protocol";
@@ -791,6 +792,8 @@ export class CongaGlue {
     return false;
   }
 
+  private readonly joinToasts = new HeardLimit(2, 60);
+
   private receive(id: number, nick: string, op: string, data: unknown[]): void {
     const net = this.o.net;
     if (id === net.selfId) return;
@@ -831,7 +834,7 @@ export class CongaGlue {
       if (Math.hypot(r.x - tx, r.z - tz) > JOIN_R + 3 && Math.hypot(r.x - p.x, r.z - p.z) > JOIN_R + 3) return;
       this.roster.push(id);
       this.rosterT = 0;
-      this.o.toast(`💃 ${nick} joins your conga line!`, "good");
+      if (this.joinToasts.ok(id)) this.o.toast(`💃 ${nick} joins your conga line!`, "good");
       return;
     }
     if (op === "leave") {

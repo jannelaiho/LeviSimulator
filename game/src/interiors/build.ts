@@ -206,7 +206,7 @@ function roomOwning(lay: InteriorLayout, o: { x: number; z: number }): Room | un
   return lay.rooms.find((r) => !r.outdoor && o.x >= r.x0 - 0.05 && o.x <= r.x1 + 0.05 && o.z >= r.z0 - 0.05 && o.z <= r.z1 + 0.05);
 }
 
-const SHADE_LAYERS = artValue("roomShade", [0.04, 0.12, 0.24]);
+const SHADE_LAYERS = [0.04, 0.12, 0.24];
 
 function contactShade(c: Ctx): void {
   const b = c.b;

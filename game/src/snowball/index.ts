@@ -40,6 +40,10 @@ import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
 import { filmPlaying } from "../cutscene/holdSkip";
 
+const THROW_EARLY_MS = 1500;
+const THROW_LATE_MS = 5000;
+const THROWS_EACH = 12;
+
 export interface SnowballOptions {
   scene: THREE.Scene;
   world: World;
@@ -762,6 +766,7 @@ export class SnowballGlue {
     const now = this.now();
     if (op === "prog" && (d[0] === 1 || d[0] === 2) && d.length >= 8) {
       const t0 = unwrapT(d[7], now);
+      if (t0 > now + THROW_EARLY_MS || t0 < now - THROW_LATE_MS || this.balls.list.filter((b) => b.owner === id && !b.done).length >= THROWS_EACH) return;
       const x = d[1] / 100,
         y = d[2] / 100,
         z = d[3] / 100;

@@ -623,7 +623,11 @@ export class Profiles {
     addEventListener(
       "keydown",
       (e) => {
-        if (!titleUp() || (e.repeat && e.key === "Enter")) return;
+        if (!titleUp()) return;
+        if (e.repeat && e.key === "Enter") {
+          e.preventDefault();
+          return;
+        }
         const t = e.target as HTMLElement | null;
         if (t && ((t.tagName === "INPUT" && (t as HTMLInputElement).type === "text") || t.tagName === "TEXTAREA")) return;
         const onButton = t?.tagName === "BUTTON";

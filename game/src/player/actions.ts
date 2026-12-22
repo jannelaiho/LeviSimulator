@@ -274,6 +274,8 @@ const DOOR_AIM = 0.6,
   DOOR_BONUS = 0.2,
   DOOR_TOUCH = 1.3;
 const RIVAL_NEAR = 4;
+/** Snow off the roof lies against the door: dig first, go in afterwards. */
+const SNOWED_IN = "roofload:door";
 export const BUSK_NEAR = 1.2;
 const KEEP_BONUS = 0.8;
 let rival: { for: ContextAction; alt: Avail } | null = null;
@@ -331,6 +333,7 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   if (hasAction(cand, "bum")) for (const q of cand) if (q.e.a.id === "talk") q.c += 1e3;
   // a passer-by who stopped to ask something (src/encounters) is the person E answers, not whoever else stands near
   if (hasAction(cand, "encounter")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
+  if (hasAction(cand, SNOWED_IN)) for (const q of cand) if (q.e.a.id === "door" || q.e.a.id === "cabin:door") q.c += 1e3;
   const stage = cand.find((q) => q.e.a.id === "crime:busk" && q.d < BUSK_NEAR);
   if (stage) for (const q of cand) if (PEOPLE.has(q.e.a.id)) stage.c = Math.min(stage.c, q.c - 0.01);
   if (hasAction(cand, "quest")) for (const q of cand) if (PEOPLE.has(q.e.a.id) || q.e.a.id === "crime:busk") q.c += 1e3;

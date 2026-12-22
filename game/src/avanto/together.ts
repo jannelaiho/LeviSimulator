@@ -5,6 +5,7 @@ export { AVANTO_QID } from "../net/protocol";
 export const JOIN_S = 10;
 export const SEED_MOD = 9_999_991;
 export const SETTLE_S = 90;
+const LATE_S = 5;
 export const OPEN_EVERY = 2;
 
 export function wireSeed(rng: number): number {
@@ -36,10 +37,12 @@ export function joinable(p: Party | null, room: string | undefined, now: number)
   return !!p && !!room && p.room === room && now - p.at >= 0 && now - p.at <= JOIN_S && friendsIn(p) > 0;
 }
 
-export function hear(p: Party, self: number, id: number, op: string, data: readonly unknown[]): void {
+export function hear(p: Party, self: number, id: number, op: string, data: readonly unknown[], now: number): void {
   if (id === self) return;
-  if (op === "join" && !p.friends.has(id)) p.friends.set(id, -1);
-  else if (op === "done" && p.friends.has(id) && typeof data[2] === "number" && data[2] >= 0 && data[2] <= AVANTO_DONE_MAX) p.friends.set(id, data[2] / 10);
+  const elapsed = now - p.at;
+  if (op === "join" && !p.friends.has(id) && elapsed <= JOIN_S + LATE_S) p.friends.set(id, -1);
+  else if (op === "done" && p.friends.has(id) && typeof data[2] === "number" && data[2] >= 0 && data[2] <= AVANTO_DONE_MAX && data[2] / 10 <= elapsed + LATE_S)
+    p.friends.set(id, data[2] / 10);
 }
 
 export function gone(p: Party, id: number, t: number): void {

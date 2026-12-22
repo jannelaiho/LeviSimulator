@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { promptSpot } from "./src/ui/promptSpot.ts"; export { tagText } from "./src/ui/tagText.ts";`,
+    contents: `export { promptSpot, widthBeside } from "./src/ui/promptSpot.ts"; export { tagText } from "./src/ui/tagText.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -11,7 +11,7 @@ const out = await build({
   platform: "node",
   write: false,
 });
-const { promptSpot, tagText } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { promptSpot, widthBeside, tagText } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (cond, msg) => {
@@ -54,5 +54,9 @@ ok(tagText("Buy your own snowmobile (€6900)") === "Buy your own snowmobile (�
 ok(tagText("Borrow a toboggan from the rental hut by the hill") === "Borrow a toboggan from the rental hut…", "a long bubble ends after a whole word");
 
 ok(tagText("Ring the bell: a round for the whole bar (€40)") === "Ring the bell: a round for the… (€40)", "a price at the end stays when the words are cut");
+
+ok(widthBeside(520, 640, 1050) === 520, "a message keeps its width in a wide window");
+ok(426 + widthBeside(520, 426, 640) / 2 <= 640 - 12, "a message ends before the small map in a narrow window");
+ok(widthBeside(520, 300, 350) === 320, "a message never gets narrower than 320 px");
 
 process.exit(failed ? 1 : 0);

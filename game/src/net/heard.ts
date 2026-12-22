@@ -9,6 +9,18 @@ export function senderNear(players: HeardPlayers, id: number, x: number, z: numb
   return !!p && (near(p.cur) || near(p.samples?.at(-1)));
 }
 
+/** Whether a player is known to be outdoors somewhere that is not `here`. One indoors, or whose place is not known yet, may have been there. */
+export function senderElsewhere(players: HeardPlayers, id: number, here: (x: number, z: number) => boolean): boolean {
+  const p = players.get(id);
+  const last = p?.samples?.at(-1);
+  if (!p || (!p.cur && !last)) return false;
+  const mayBe = (c: Spot | null | undefined): boolean => !!c && (!!c.interior || here(c.x, c.z));
+  return !mayBe(p.cur) && !mayBe(last);
+}
+
+export const senderAway = (players: HeardPlayers, id: number, x: number, z: number, m: number): boolean =>
+  senderElsewhere(players, id, (px, pz) => Math.hypot(px - x, pz - z) <= m);
+
 /** Lets each sender through `max` times in `seconds`, so that one player cannot fill the chat or the toasts. */
 export class HeardLimit<K = number> {
   private readonly at = new Map<K, number[]>();

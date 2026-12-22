@@ -522,48 +522,6 @@ export function disposeModel(m: VehicleModel): void {
   m.root.removeFromParent();
 }
 
-export class Runner {
-  readonly root = new THREE.Group();
-  private legs: THREE.Object3D[] = [];
-  private arms: THREE.Object3D[] = [];
-  constructor(jacket: string) {
-    const j = artMaterial("things", new THREE.MeshLambertMaterial({ color: jacket }));
-    const pants = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0x24262c }));
-    const skin = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0xe8c0a0 }));
-    const hat = artMaterial("things", new THREE.MeshLambertMaterial({ color: ["#d12a2a", "#1f6fd1", "#f2c200", "#2bb673"][Math.floor(Math.random() * 4)] }));
-    box(this.root, 0.46, 0.62, 0.3, 0, 1.12, 0, j);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), skin);
-    head.position.set(0, 1.6, 0);
-    this.root.add(head);
-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), hat);
-    h.position.set(0, 1.63, 0);
-    this.root.add(h);
-    for (const s of [-1, 1]) {
-      const leg = new THREE.Group();
-      leg.position.set(s * 0.12, 0.82, 0);
-      box(leg, 0.16, 0.8, 0.18, 0, -0.4, 0, pants);
-      this.root.add(leg);
-      this.legs.push(leg);
-      const arm = new THREE.Group();
-      arm.position.set(s * 0.3, 1.38, 0);
-      box(arm, 0.12, 0.58, 0.14, 0, -0.29, 0, j);
-      this.root.add(arm);
-      this.arms.push(arm);
-    }
-  }
-  pose(phase: number, run: number, armsUp = false): void {
-    const a = Math.sin(phase) * 0.9 * run;
-    this.legs[0].rotation.x = a;
-    this.legs[1].rotation.x = -a;
-    if (armsUp) {
-      this.arms[0].rotation.x = this.arms[1].rotation.x = Math.PI * 0.9 + Math.sin(phase * 1.3) * 0.3;
-    } else {
-      this.arms[0].rotation.x = -a;
-      this.arms[1].rotation.x = a;
-    }
-  }
-}
-
 export function setModelSnow(m: VehicleModel, snow: number, screen: number, buried: boolean): void {
   if (buried && !m.bury && m.buryOf) {
     const { kind, color, propId } = m.buryOf;

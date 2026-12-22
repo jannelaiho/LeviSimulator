@@ -261,6 +261,9 @@ export function bandPose(p: Pose, act: string, t: number, seed: number, beat: nu
   return p;
 }
 
+/** Metres in front of the middle of the seat: a chair has a back, and a padded jacket needs room before it. */
+export const sitForward = (type: string | null | undefined): number => (type === "chair" || type === "armchair" ? 0.05 : -0.08);
+
 export function sitPose(p: Pose, t: number, seed: number, seatY: number, drink: boolean): Pose {
   seatedPose(p, t, seed, false);
   p.crouch = HIP_H - seatY - 0.1;
@@ -880,8 +883,9 @@ export class InteriorLife {
               p.headPitch = 0.3 + Math.sin(t * 0.3 + n.seed) * 0.1;
             }
             y = 0;
-            x -= Math.sin(yaw) * -0.08;
-            z -= Math.cos(yaw) * -0.08;
+            const forward = sitForward(seat?.type);
+            x -= Math.sin(yaw) * forward;
+            z -= Math.cos(yaw) * forward;
             break;
           }
           case "dance":
@@ -1148,8 +1152,9 @@ export class InteriorLife {
       p.torsoPitch = 0.2 * k;
     } else if (seatY !== null) {
       sitPose(p, t, 0.3, seatY, hasCup);
-      rx -= Math.sin(yaw) * -0.08;
-      rz -= Math.cos(yaw) * -0.08;
+      const forward = sitForward(seatType);
+      rx -= Math.sin(yaw) * forward;
+      rz -= Math.cos(yaw) * forward;
       ry = y - seatY;
       if (seatType === "bench" && y > 0.8) ry = y - seatY;
     } else if (speed > 0.25) {

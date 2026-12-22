@@ -2,8 +2,8 @@ import * as THREE from "three";
 import type { InteriorLayout } from "../../interiors/layoutTypes";
 import type { ArtMaterials } from "../hooks";
 
-// Everything above the lampshades is ink, whatever the lamps reach below them is bare paper, and every table and counter
-// top catches the light. The three tones are light levels (alpha) that screen.ts prints as ink, pen strokes and paper.
+// Everything above the lampshades is in shade, whatever the lamps reach below them is bare paper, and every table and counter
+// top catches the light. Shade and light are levels in alpha that screen.ts prints.
 const ROOM_TONES = `
 #include <opaque_fragment>
 {
@@ -18,8 +18,7 @@ const ROOM_TONES = `
   if ( lum > 0.09 || top ) a = mix( a, vec3( 1.0, 0.94, 0.72 ), ( floor_ - lum ) / max( 1.0 - lum, 1e-3 ) );
   lum = dot( a, vec3( 0.32, 0.53, 0.15 ) );
   float light = lamp * ( abs( up ) < 0.5 ? 1.0 - 0.85 * smoothstep( 1.9, 3.1, y ) : 1.0 ) * smoothstep( 0.1, 0.62, lum );
-  float need = mix( 1.1, 0.27, smoothstep( 0.14, 0.6, lum ) );
-  float tone = up < -0.5 || light < 0.3 ? 0.0 : light < 0.4 ? need + 0.1 : 1.0;
+  float tone = up < -0.5 || light < 0.3 ? 0.0 : 1.0;
   gl_FragColor = vec4( a * a, 0.4 + 0.6 * tone );
 }
 `;

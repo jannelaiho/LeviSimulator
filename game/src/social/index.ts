@@ -419,7 +419,7 @@ export class SocialSystem {
 
   onKey(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     const l = this.line;
-    if (!l || blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false;
+    if (!l || blocked || this.blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false;
     if (l.kind === "meet" && this.o.keyBusy?.(code)) return false;
     if (e.repeat) return true;
     const s = this.o.getState();

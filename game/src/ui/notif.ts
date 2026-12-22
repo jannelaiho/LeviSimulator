@@ -296,7 +296,9 @@ export class Notifier {
     if (p.mode === "crashed") return false;
     const b = s.brawl;
     if (b && (b.heat > 0.5 || b.policeComing || b.downT > 0 || b.swing)) return false;
-    if ([...document.querySelectorAll<HTMLElement>(".mg, .so-line")].some((e) => e.offsetParent !== null && getComputedStyle(e).display !== "none"))
+    if (
+      [...document.querySelectorAll<HTMLElement>(".mg, .kar, .bg-hud, .so-line")].some((e) => e.offsetParent !== null && getComputedStyle(e).display !== "none")
+    )
       return false;
     return true;
   }

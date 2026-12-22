@@ -17,6 +17,7 @@ import { horn, siren, stealSound } from "./audio";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, Runner, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
 import { vehicleLighting } from "./vehicleLook";
+import { groundShade } from "./groundShade";
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
@@ -718,6 +719,7 @@ export class DriveSystem {
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life));
+      if (!v.flip && !v.air) this.shadeUnder(m, v.kind, v.sink ?? 0);
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }
@@ -743,6 +745,7 @@ export class DriveSystem {
       const c = d.police;
       this.place(this.police, c.x, c.z, c.yaw, "police", 0, c.speed, dt);
       setModelLights(this.police, true, dark);
+      this.shadeUnder(this.police, "police");
       const on = Math.sin(time * 14) > 0;
       this.police.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30);
       this.police.blue[1].color.setHex(on ? 0x0a0f30 : 0x2a4cff);
@@ -779,6 +782,7 @@ export class DriveSystem {
       const riding = t.phase === "riding" && p.mode === "drive";
       this.place(this.taxi, riding ? pos.x : t.x, riding ? pos.z : t.z, t.yaw, "taxi", 0, t.speed, dt);
       setModelLights(this.taxi, true, dark);
+      this.shadeUnder(this.taxi, "taxi");
       if (this.taxi.beam) {
         this.taxi.beam.visible = dark > 0.05;
         (this.taxi.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
@@ -1010,6 +1014,11 @@ export class DriveSystem {
         m.wheelSpins[i].rotation.x -= ((speed + ws) / m.wheelR) * dt;
       }
     syncWheels(m);
+  }
+
+  private shadeUnder(m: VehicleModel, kind: VehicleKind, sunk = 0): void {
+    m.root.updateMatrixWorld();
+    groundShade.add(m.root.matrixWorld, VEHICLE_SPECS[kind].len, VEHICLE_SPECS[kind].wid, sunk);
   }
 
   private puff(at: THREE.Vector3, vx: number, vy: number, vz: number, life: number): void {

@@ -5,6 +5,7 @@ import { F } from "../net/protocol";
 import type { RemoteCarView } from "../net/remotes";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, setModelWhole, type VehicleModel } from "./models";
 import { applyDamageLook } from "./crash";
+import { groundShade } from "./groundShade";
 import { quality } from "../render/quality";
 
 type Place = (m: VehicleModel, x: number, z: number, yaw: number, kind: VehicleKind, steer: number, speed: number, dt: number) => void;
@@ -135,6 +136,10 @@ export class RemoteCars {
       (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * this.dark;
     }
     for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
+    if (!v.flip) {
+      m.root.updateMatrixWorld();
+      groundShade.add(m.root.matrixWorld, VEHICLE_SPECS[kind].len, VEHICLE_SPECS[kind].wid, e.sink);
+    }
     const seatY = m.shape?.seatY;
     return { y, seatY, seatZ: seatY !== undefined ? m.shape?.seatZ : undefined };
   }

@@ -114,6 +114,15 @@ const blockedBlow = fighter(1, { hit: false, blocked: true });
 run(blockedBlow, 60);
 ok(said(blockedBlow).includes("Thrown out"), "a blow that was blocked counts as fighting");
 
+const bottle = fighter(1, { hit: false });
+applyCommand(bottle, { type: "brawl", cmd: { a: "rowdy", venueId: "club" } }, world);
+run(bottle, 60);
+ok(said(bottle).includes("Thrown out") && strikes(bottle) > 0, "a bottle thrown just before 03:30 ends in a throw-out too");
+
+const moved = fighter(1, { venueId: "bar" });
+run(moved, 60);
+ok(!isIn(moved) && !said(moved).includes("Thrown out"), "a blow in a bar is no reason to throw anybody out of the club");
+
 const settled = fighter(120);
 run(settled, 180);
 ok(!isIn(settled) && !said(settled).includes("Thrown out"), "a blow long before closing is not brought up again");

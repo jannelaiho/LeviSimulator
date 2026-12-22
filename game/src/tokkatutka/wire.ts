@@ -4,17 +4,18 @@ import { MODES } from "../net/protocol";
 /**
  * Reindeer warnings between drivers, on the quest relay with questId "tokkatutka". Old clients ignore the id and old
  * servers relay it unchecked:
- *   mark [xCm, zCm, 0, bits]     the sender, who is driving, has just pressed the button
+ *   mark [xCm, zCm, 0, bits]     the sender, who is driving, has just sounded the horn at reindeer
  *   prog [xCm, zCm, ageS, bits]  the same for somebody who has just come in
  *   join []                      a player who has just come in asks for the warnings of the others
  *   done [id, doubted 0/1]       the sender's bell rang for a warning of player `id`
+ * Versions with a button of its own could also warn of nothing (bits without REAL) and lose their trust (DOUBTED).
  */
 export const TOKKA_QID = "tokkatutka";
 export const LIFE_S = 3600;
 const REAL = 1;
 const DOUBTED = 2;
 const DRIVE = MODES.indexOf("drive");
-const PRESS_REACH_CM = 15_000;
+const HONK_REACH_CM = 15_000;
 const MAX_CM = 1_000_000;
 
 export interface Told {
@@ -47,5 +48,5 @@ export function validTokka(op: string, d: QuestData, s: WireState | null): boole
   if (!s || !decodeTold(d)) return false;
   if (op === "prog") return true;
   if (op !== "mark" || d[2] !== 0 || s[11] || s[4] !== DRIVE || s[9] <= 0) return false;
-  return Math.hypot((d[0] as number) - s[0], (d[1] as number) - s[2]) <= PRESS_REACH_CM;
+  return Math.hypot((d[0] as number) - s[0], (d[1] as number) - s[2]) <= HONK_REACH_CM;
 }

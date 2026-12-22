@@ -56,7 +56,16 @@ export function mgPanel(
   title: string,
   w: number,
   h: number,
-): { el: HTMLDivElement; cv: HTMLCanvasElement; g: CanvasRenderingContext2D; msg: HTMLElement; help: HTMLElement; extra: HTMLElement; title: HTMLElement } {
+): {
+  el: HTMLDivElement;
+  cv: HTMLCanvasElement;
+  g: CanvasRenderingContext2D;
+  msg: HTMLElement;
+  help: HTMLElement;
+  extra: HTMLElement;
+  title: HTMLElement;
+  readonly ink: string;
+} {
   if (!document.getElementById("mg-css")) {
     const st = document.createElement("style");
     st.id = "mg-css";
@@ -69,6 +78,7 @@ export function mgPanel(
   el.querySelector("h3")!.textContent = stripEmoji(title);
   parent.append(el);
   const cv = el.querySelector("canvas")!;
+  let ink = "";
   return {
     el,
     cv,
@@ -77,6 +87,10 @@ export function mgPanel(
     help: el.querySelector(".help")!,
     extra: el.querySelector(".extra")!,
     title: el.querySelector("h3")!,
+    // read at the first draw: the art style's sheet may load after the panel is built
+    get ink() {
+      return (ink ||= getComputedStyle(el).color);
+    },
   };
 }
 

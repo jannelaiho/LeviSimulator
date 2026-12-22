@@ -285,7 +285,7 @@ const first = `?style=${ART_STYLES[0].id}`;
     page = { close: () => fire("pagehide") };
     const m = await import(`data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${visits++}`).toString("base64")}`);
     for (const s of m.ART_STYLES) s.load = async () => ({ default: {} });
-    await m.loadArtStyle(touch);
+    if (!(await m.loadArtStyle(touch))) return visit(touch);
     m.watchContextLoss({ addEventListener: listen }, () => {});
     const here = page;
     return {
@@ -371,6 +371,18 @@ const first = `?style=${ART_STYLES[0].id}`;
 
   player(comic.id, "https://x.fi/?style=today");
   ok((await visit()).style === "today" && localStorage.getItem(STYLE) === comic.id, "?style=today keeps the saved style");
+
+  player(comic.id, `https://x.fi/?style=${painted.id}`);
+  for (let i = 0; i < 2; i++) (await visit()).lose();
+  const own = await visit();
+  ok(own.style === comic.id && own.notice?.includes(comic.name) && !low(), "a style from the address that keeps crashing makes way for the saved one");
+
+  player(comic.id);
+  for (let i = 0; i < 2; i++) (await visit()).lose();
+  (await visit()).lose();
+  ok(!low(), "one crash after a step back does not count the crashes before it");
+  (await visit()).lose();
+  ok(low() && (await visit()).style === painted.id, "the first style gets its own tries after a step back");
 
   player("today");
   for (let i = 0; i < 2; i++) (await visit()).lose();

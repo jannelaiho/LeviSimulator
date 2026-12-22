@@ -1,5 +1,5 @@
 import { addCrash, diedOnScreen, isSet, mark, watchRun } from "../render/crashLog";
-import { MIN_GFX_KEY } from "../ui/device";
+import { LOW_END, MIN_GFX_KEY } from "../ui/device";
 import { type ArtStyle, useArtStyle } from "./hooks";
 
 export interface ArtChoice {
@@ -12,7 +12,6 @@ export interface ArtChoice {
 
 /** The world without a style: a rescue for devices where the first style keeps crashing, and `?style=today` for comparing. */
 export const NO_STYLE = "today";
-/** What new players get, and everyone who has not picked a style. */
 export const FIRST_STYLE = "painted";
 const KEY = "levisim.gfx.style";
 const CARRY_ON = "levisim.style.carryon";
@@ -73,27 +72,33 @@ function forgetStyle(): void {
   mark(CRASHES, false);
 }
 
-/** Another style makes way for the first one; the first one tries the lightest graphics before the plain world. */
-function stepBack(id: string): string {
-  const name = styleName(id);
-  forgetStyle();
-  let step = `Going back to the ${styleName(FIRST_STYLE)} look.`;
-  let notice = `Back to the ${styleName(FIRST_STYLE)} look: ${name} kept crashing on this device.`;
+function notify(text: string): void {
   try {
-    if (id === FIRST_STYLE && !isSet(MIN_GFX_KEY)) {
+    sessionStorage.setItem(NOTICE, text);
+  } catch {}
+}
+
+function stepBack(id: string): string {
+  mark(CRASHES, false);
+  if (readSaved() === id) mark(KEY, false);
+  history.replaceState(history.state, "", addressWithoutStyle(location.href));
+  const next = pickStyle("", readSaved());
+  const crashed = `${styleName(id)} kept crashing on this device.`;
+  if (next && next.id !== id) {
+    notify(`Back to the ${next.name} look: ${crashed}`);
+    return `Going back to the ${next.name} look.`;
+  }
+  try {
+    if (isSet(MIN_GFX_KEY)) localStorage.setItem(KEY, NO_STYLE);
+    else {
       localStorage.setItem(MIN_GFX_KEY, "1");
       localStorage.setItem("levisim.gfx", "low");
-      step = "Switching to the lightest graphics.";
-      notice = `Switched to the lightest graphics: ${name} kept crashing on this device.`;
-    } else if (id === FIRST_STYLE) {
-      localStorage.setItem(KEY, NO_STYLE);
-      step = "Going back to a plain look.";
-      notice = `Showing a plain look: ${name} kept crashing on this device. Pick a style to try again.`;
+      notify(`Switched to the lightest graphics: ${crashed}`);
+      return "Switching to the lightest graphics.";
     }
-    sessionStorage.setItem(NOTICE, notice);
   } catch {}
-  history.replaceState(history.state, "", addressWithoutStyle(location.href));
-  return step;
+  notify(`Showing a plain look: ${crashed} Pick a style to try again.`);
+  return "Going back to a plain look.";
 }
 
 /** Call when the graphics crash. When the style has crashed too often, says what the next load does about it. */
@@ -113,14 +118,21 @@ export function takeStyleNotice(): string | null {
   }
 }
 
-export async function loadArtStyle(touch: boolean): Promise<void> {
+/** False when the page is about to reload instead. */
+export async function loadArtStyle(touch: boolean): Promise<boolean> {
   const died = touch && diedOnScreen(RUNNING);
   let choice = pickStyle(location.search, readSaved());
   if (choice && died && addCrash(CRASHES) >= MAX_CRASHES) {
+    const wasLight = LOW_END || isSet(MIN_GFX_KEY);
     stepBack(choice.id);
+    if (!wasLight && isSet(MIN_GFX_KEY)) {
+      // LOW_END was settled before the lightest graphics were chosen
+      location.reload();
+      return false;
+    }
     choice = pickStyle(location.search, readSaved());
   }
-  if (!choice) return;
+  if (!choice) return true;
   try {
     const style = (await choice.load().catch(choice.load)).default;
     useArtStyle(style);
@@ -129,7 +141,9 @@ export async function loadArtStyle(touch: boolean): Promise<void> {
     if (touch) watchRun(RUNNING);
   } catch (e) {
     console.error(`[art] could not start the "${choice.id}" style, showing the plain world`, e);
+    notify(`The ${choice.name} look did not load, so this is a plain look. Reload the page to try again.`);
   }
+  return true;
 }
 
 /** Shaders, colours and models are built once at the start, so a new style needs a fresh page. */

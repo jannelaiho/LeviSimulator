@@ -33,7 +33,7 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => boolean 
       rememberSmoothTrouble();
       const stepBack = styleCrashed();
       if (stepBack) mark(LOST_KEY, false);
-      const lost = addCrash(LOST_KEY);
+      const lost = stepBack ? 1 : addCrash(LOST_KEY);
       if (lost >= 2) {
         try {
           localStorage.setItem(MIN_GFX_KEY, "1");

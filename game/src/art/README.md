@@ -6,7 +6,7 @@ every style is drawn on top of. It has no code here and is no choice in the menu
 every hook).
 
 Try one with `?style=<id>` in the address, also in `gallery.html`; `?style=today` shows the world without a
-style, to compare with. The address never changes the saved choice.
+style, to compare with. Opening one so leaves the saved choice alone.
 
 ## How it loads
 
@@ -19,7 +19,8 @@ because the game builds its shaders, colours and models as its modules load. So:
   take the rest from what the hook passes you. `artstyles-unit` checks it, and at run time the game logs an error
   and shows today's look.
 - **Nothing outside `art/<id>/` imports the style's files,** so players of other styles never download them.
-- **A style that crashes the graphics twice in 10 minutes makes way** for the first style. If the first style crashes twice,
+- **A style that crashes the graphics twice in 10 minutes makes way** for the first style (one opened by address, for the
+  saved one). If the first style crashes twice,
   the game switches to the lightest graphics, and after two more crashes to today's look, called `Plain` in the menus while it
   shows. `?style=` is cleared and one line on the title screen says what happened (`stepBack`). On touch devices a page
   that died on screen counts too.

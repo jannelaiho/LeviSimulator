@@ -19,11 +19,14 @@ export interface Parked {
   readonly yaw: number;
 }
 
-export function validHeli(op: string, d: readonly unknown[], s: WireState | null): boolean {
+/** `lastOut`: where the owner was last seen outdoors, since a state sent from a building holds the room's own coordinates */
+export function validHeli(op: string, d: readonly unknown[], s: WireState | null, lastOut?: readonly [number, number] | null): boolean {
   if (op === "leave") return d.length === 0;
   if (op !== "mark" || d.length !== 3 || !d.every((v) => Number.isInteger(v)) || !s) return false;
   const [x, z, yaw] = d as number[];
-  return yaw >= 0 && yaw < TURN && Math.hypot(x - s[0], z - s[2]) <= HELI_RANGE_CM;
+  if (yaw < 0 || yaw >= TURN) return false;
+  if (!s[11]) return Math.hypot(x - s[0], z - s[2]) <= HELI_RANGE_CM;
+  return !lastOut || Math.hypot(x - lastOut[0], z - lastOut[1]) <= HELI_RANGE_CM;
 }
 
 export function parkedFromWire(d: readonly unknown[]): Parked | null {

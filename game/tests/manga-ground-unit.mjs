@@ -1,18 +1,8 @@
 import fs from "node:fs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
-const out = await build({
-  stdin: {
-    contents: `export * as THREE from "three"; export { groundMaterials, groundShaders } from "./src/art/manga/ground.ts"; export { default as manga } from "./src/art/manga/index.ts";`,
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  loader: { ".css": "text" },
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: `export * as THREE from "three"; export { groundMaterials, groundShaders } from "./src/art/manga/ground.ts"; export { default as manga } from "./src/art/manga/index.ts";`,
 });
 const { THREE, groundMaterials, groundShaders, manga } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 

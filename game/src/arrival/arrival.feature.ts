@@ -11,6 +11,7 @@ import {
   complete,
   FINISH_PAY,
   isOn,
+  isQuiet,
   liftSpotNear,
   reached,
   renderPanel,
@@ -26,8 +27,6 @@ type WithArrival = SimState & { arrival?: ArrivalState };
 
 const CHECK_S = 0.5;
 const JUST_S = 4;
-/** a player who leaves the steps alone gets the surprises after this long all the same */
-const QUIET_S = 25 * 60;
 const SURE = "sure?";
 
 declare module "../features/context" {
@@ -98,7 +97,7 @@ export default defineFeature("arrival", {
     /** a computer player has no free pointer for "Show on map", so the step marks its own place, once */
     function markForKeys(a: ArrivalState): void {
       const c = isOn(a) && !just && noPointer() ? stepNow(a) : null;
-      if (!c?.spot || autoMarked === c.id || checkinShown(c) || guide.hasMark()) return;
+      if (!c?.spot || autoMarked === c.id || checkinShown(c) || guide.hasMark() || ctx.maybe("phone")?.isOpen) return;
       const p = spotOf(c.spot);
       if (!p) return;
       autoMarked = c.id;
@@ -109,7 +108,7 @@ export default defineFeature("arrival", {
       const a = (ctx.state() as WithArrival).arrival;
       return !!a && a === begun && isOn(a);
     };
-    const quiet = (): boolean => firstDay() && playedS < QUIET_S;
+    const quiet = (): boolean => isQuiet(firstDay(), playedS);
     events.holdSurprises = quiet;
     const notifier = ctx.maybe("notifier");
     if (notifier) notifier.holdAlerts = quiet;

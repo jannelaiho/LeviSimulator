@@ -48,6 +48,7 @@ check(!/<script/.test(m.renderPanel(m.begin(P()), { just: null, finished: false,
 const h = m.begin(P());
 m.complete(h, "gear");
 m.complete(h, "lift");
+check(m.isQuiet(true, 60) && !m.isQuiet(true, m.QUIET_S) && !m.isQuiet(false, 60), "surprises wait for the steps, but not for ever");
 const g = m.begin(P());
 m.complete(g, "gear");
 const view = { just: null, finished: false, marked: false };

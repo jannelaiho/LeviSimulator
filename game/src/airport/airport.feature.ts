@@ -30,7 +30,7 @@ import {
 
 export interface Airport {
   arrive(s: SimState, fresh: boolean): boolean;
-  /** not in Levi yet: on the way into the hall, in it, or in the film of the ride */
+  /** not in Levi yet: on the way into the hall, in it, or in the film of a ride */
   away(s: SimState): boolean;
   /** the ways into Levi offered at the doors, in order; another feature may push one */
   rides: Ride[];
@@ -313,7 +313,7 @@ function buildApi(st: AirportSt): Airport {
       st.interiors.requestEnter(AIRPORT_ID);
       return true;
     },
-    away: (s) => inAirport(s) || st.riding || st.arriving === s || st.filming === s,
+    away: (s) => inAirport(s) || st.riding || st.arriving === s || st.filming === s || !!st.ctx.maybe("heli")?.riding,
     rides: st.rides,
     visit(s) {
       if (s.player.mode === "ski") st.ctx.push({ type: "toggleSkis" });

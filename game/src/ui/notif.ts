@@ -153,7 +153,7 @@ export class Notifier {
     if (this.mode === "off" || !n || !n.text) return false;
     const now = Date.now();
     if (n.alert && !n.alert.own && this.holdAlerts()) {
-      this.hold.add(n.key, n.alert, now / 1000, () => this.push(n));
+      this.hold.add(n.key, n.alert, () => this.push(n));
       return true;
     }
     const last = [...this.items].reverse().find((x) => x.key === n.key && now - x.t < BATCH_MS && !!n.many && !this.listed.has(x.id));

@@ -13,6 +13,7 @@ await build({
     contents: [
       `import "./src/render/flagSim.ts";`,
       `export { ENTRIES, GROUPS, atNight } from "./src/guide/catalogue.ts";`,
+      `export { tipTurn, tipBeats } from "./src/guide/tipRules.ts";`,
       `export { touchText, namesKey } from "./src/ui/touchTexts.ts";`,
       `export { ACH_BY_ID } from "./src/achievements/catalogue.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
@@ -97,6 +98,17 @@ for (const hour of [19.5, 22, 1, 3, 5]) ok(openAt(hour).length > 0, `one of them
 ok(
   openAt(22).every((e) => e.tip(venues({ hour: 22 }), "200 m north").includes("200 m north")),
   "each has a tip that says how far it is",
+);
+ok(g.tipTurn(true, true, 240, 1) === "night" && g.tipTurn(true, true, 600, 1) === "any", "a newcomer's next night tip comes after four minutes");
+ok(g.tipTurn(false, true, 599, 1) === "none" && g.tipTurn(true, false, 599, 1) === "none", "others, and a newcomer by day, wait ten");
+ok(g.tipTurn(false, true, 600, 3) === "none" && g.tipTurn(true, true, 600, 6) === "none", "there is an end to the tips");
+const [far, close] = [
+  { night: true, d: 900 },
+  { night: false, d: 50 },
+];
+ok(
+  g.tipBeats(far, close) && !g.tipBeats(close, far) && g.tipBeats({ night: true, d: 100 }, far),
+  "a night tip beats a nearer other one, then the nearest wins",
 );
 ok(g.atNight(23) && g.atNight(3) && !g.atNight(12), "night is the evening and the small hours");
 

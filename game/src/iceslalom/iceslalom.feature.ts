@@ -146,7 +146,7 @@ function installFrame(st: SlalomSt): void {
       st.sl.run = null;
       return;
     }
-    if (!st.marked) {
+    if (!st.marked && !st.events.holdSurprises()) {
       st.marked = true;
       st.marker.x = c.gates[0][0];
       st.marker.z = c.gates[0][1];
@@ -158,7 +158,7 @@ function installFrame(st: SlalomSt): void {
         app: "maps",
         key: "iceslalom",
         text: "Cones are out on the frozen lake: ice slalom for snowmobiles today",
-        alert: { title: "Ice slalom on the lake", x: c.gates[0][0], z: c.gates[0][1] },
+        alert: { title: "Ice slalom on the lake", x: c.gates[0][0], z: c.gates[0][1], still: () => !!st.sl.win },
       });
     }
     const v = s.player.mode === "drive" && !s.interior ? currentVehicle(s) : null;

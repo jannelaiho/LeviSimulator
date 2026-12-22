@@ -57,6 +57,11 @@ export function begin(p: Probe): ArrivalState {
   return { v: 1, done: [], off: isNewCharacter(p) ? undefined : true, d0: p.distance, k0: p.drinks };
 }
 
+/** a player who leaves the steps alone gets the surprises after this long all the same */
+export const QUIET_S = 25 * 60;
+
+export const isQuiet = (firstDay: boolean, playedS: number): boolean => firstDay && playedS < QUIET_S;
+
 export const isOn = (a: ArrivalState): boolean => !a.off && !a.fin;
 
 export function reached(a: ArrivalState, p: Probe): StepId[] {

@@ -636,6 +636,7 @@ export function validTours(op: string, data: QuestData, s: WireState | null): bo
  *   join  [room]          a guest asks the host of that room for its decorations
  *   prog  [room, mask, finds?]  the host's decorations, one bit each in catalogue order (sent on a join or a change),
  *                         and since the fishing net the finds on their shelf, one bit each in FINDS order (src/fishnet/finds.ts)
+ *   leave [room]          the host's key to that room is gone, so the invitation ends (older games ignore it)
  * The generic validQuest check is all the server does; a guest takes a room's decorations from the player who
  * invited them into it, and only without an invitation (reloaded inside) from a player standing in the room.
  */

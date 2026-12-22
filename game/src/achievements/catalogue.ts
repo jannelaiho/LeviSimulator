@@ -565,7 +565,6 @@ const DEFS: AchDef[] = [
     pts: T3,
     rw: [E, { ...M, look: "achv_hivis" }, H],
   },
-  { id: "putka", group: "Trouble with the law", name: "Drunk Tank", desc: "Spend a night in the putka.", m: "putka", n: [1], pts: [10], rw: [M] },
   {
     id: "licence",
     group: "Trouble with the law",

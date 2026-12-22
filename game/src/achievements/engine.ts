@@ -277,7 +277,6 @@ export class AchEngine {
     const b = a.brawl;
     if (b) {
       this.add("knockdowns", this.delta("kd", b.knockdowns));
-      if (b.putka) this.flag("putka");
       if (b.eject) this.flag("eject");
       if (Object.keys(b.bans ?? {}).length || Object.keys(b.barOut ?? {}).length) this.flag("banned");
     }

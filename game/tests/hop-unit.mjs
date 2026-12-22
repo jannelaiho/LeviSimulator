@@ -56,7 +56,6 @@ ok(
   "inside the venue holding your jacket: refused",
 );
 ok(hopBlock(st((s) => (s.player.mode = "crashed"))) === "down", "crashed: refused, and the card says you are down");
-ok(hopBlock(st((s) => (s.brawl = { ...(s.brawl ?? {}), heat: 0, putka: { applied: true } }))) === "putka", "in the putka: refused");
 ok(hopBlock(st((s) => (s.shotski = { run: { t: 1 }, seq: 0, nearT: 0, near: false }))) === "shotski", "mid shot-ski: refused");
 
 const brawl = (extra) => (s) => (s.brawl = { ...(s.brawl ?? {}), heat: 0, downT: 0, ...extra });

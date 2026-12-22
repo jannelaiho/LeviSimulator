@@ -67,6 +67,11 @@ const fresh = (money) => {
   const cards = g.cabinCards(s, at);
   ok(cards[0].status === "rented" && cards[0].rent === null && cards[0].buy !== null, "a rented cabin offers buying but not another rent");
   ok(cards[1].rent && /instead of Kelo cabin/.test(cards[1].rent.label), "renting another one says the running key goes back");
+  s.time = s.cabins.rent.until - 60;
+  ok(/^Stay 3 more nights/.test(g.cabinCards(s, at)[0].rent?.label) && !g.cabinCards(s, at)[0].rentShort, "on the last day it offers more nights");
+  s.stats.money = 90;
+  ok(g.cabinCards(s, at)[0].rentShort, "which a short wallet cannot press");
+  s.stats.money = 5000;
   g.buyCabin(s, "cabin1");
   const c = g.cabinCards(s, at)[0];
   ok(c.status === "owned" && c.rent === null && c.buy === null && c.line === "Yours", "an owned cabin offers nothing to buy");

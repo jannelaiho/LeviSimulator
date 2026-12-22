@@ -260,6 +260,7 @@ const drive = (p, v) => {
   run();
   for (let i = 0; i < 6; i++) {
     drive(B, g.makeVehicle(B.s, "car", 200 + i * 10, 5, 0, "#334455", flat));
+    run(2);
     out(B, 200 + i * 10);
     run();
   }

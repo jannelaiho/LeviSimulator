@@ -46,6 +46,8 @@ export default defineFeature("guide", {
       helipad: () => ctx.maybe("heli")?.pad ?? null,
       cabins: () => (ctx.maybe("cabins")?.doors ?? []).map((d) => ({ x: d.door[0], z: d.door[1] })),
       dayRun: () => ctx.maybe("dayrun")?.today() ?? null,
+      coldPost: () => ctx.maybe("coldspot")?.post() ?? null,
+      coldNight: () => ctx.maybe("coldspot")?.night() ?? false,
       ach: (id) => {
         const ch = profiles.playing;
         const achv = ctx.maybe("achievements");

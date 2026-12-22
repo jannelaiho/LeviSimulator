@@ -7,7 +7,12 @@ export interface WxLive {
   k: number;
   ev: WxEvent | null;
   now: number;
+  /** in the village */
   tempC: number;
+  /** where the player stands: hollows are colder on a still night, heights milder */
+  hereC: number;
+  hereOffset: number;
+  still: number;
   windMs: number;
   windX: number;
   windZ: number;
@@ -42,6 +47,9 @@ export const wx: WxLive = {
   ev: null,
   now: 0,
   tempC: -12,
+  hereC: -12,
+  hereOffset: 0,
+  still: 0,
   windMs: 2,
   windX: 0.8,
   windZ: 0.6,

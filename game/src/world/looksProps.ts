@@ -112,10 +112,10 @@ function aFrameProto(r: () => number): Proto {
   const board = C(r() < 0.5 ? "#1d1d1f" : "#2c3b2e");
   const a = 0.2;
   return new Proto([
-    { geo: box(0.6, 0.95, 0.04, 0, 0, 0).rotateX(a).translate(0, 0.46, 0.1), color: board },
-    { geo: box(0.6, 0.95, 0.04, 0, 0, 0).rotateX(-a).translate(0, 0.46, -0.1), color: board },
-    { geo: box(0.46, 0.5, 0.01, 0, 0, 0).rotateX(a).translate(0, 0.52, 0.125), color: C("#e8e2cf") },
-    { geo: box(0.62, 0.04, 0.3, 0, 0.94, 0), color: SNOW },
+    { geo: box(0.6, 0.95, 0.04, 0, 0, 0).rotateX(-a).translate(0, 0.46, 0.1), color: board },
+    { geo: box(0.6, 0.95, 0.04, 0, 0, 0).rotateX(a).translate(0, 0.46, -0.1), color: board },
+    { geo: box(0.46, 0.5, 0.01, 0, 0, 0).rotateX(-a).translate(0, 0.52, 0.115), color: C("#e8e2cf") },
+    { geo: box(0.62, 0.04, 0.1, 0, 0.94, 0), color: SNOW },
   ]);
 }
 

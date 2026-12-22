@@ -383,6 +383,18 @@ const downToTwo = (p, x) => {
 
 {
   const [d, e] = fresh(2);
+  man(e, 40, -30, 2);
+  run(6);
+  drop(e);
+  d.men.knock(d.men.list[0], 0, 1, 5, 0, true);
+  run(3);
+  join(e, 2, { resumed: true });
+  run(8);
+  ok(keys(e) === "" && keys(d) === "", `an unfinished snowman flattened during the builder's short drop stays gone (${keys(e)} | ${keys(d)})`);
+}
+
+{
+  const [d, e] = fresh(2);
   fort(e, 30, -10);
   run(6);
   downToTwo(d, -10);

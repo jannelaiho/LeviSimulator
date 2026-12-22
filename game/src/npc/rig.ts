@@ -1945,6 +1945,9 @@ export class CharacterBatch {
     }
   }
 
+  /** Set to follow the last near person drawn: where the torso and the left hand ended up. */
+  follow: { torso: THREE.Matrix4; hand: THREE.Matrix4 } | null = null;
+
   private addBody(
     body: BodyMeshes,
     x: number,
@@ -1967,6 +1970,7 @@ export class CharacterBatch {
     body.set(BONE.pelvis, Pm, look.bulk);
     body.set(BONE.torso, Tm, look.bulk);
     body.set(BONE.head, Hm);
+    this.follow?.torso.copy(Tm);
     for (let i = 0; i < 2; i++) {
       this.bodyArm(body, i, x, y, z, pose, look, m);
       this.bodyLeg(body, i, pose, look, m);
@@ -1986,6 +1990,7 @@ export class CharacterBatch {
     body.set(BONE.foreArm[i], Em, look.limb);
     loc(Xm, Em, 0, -FARM, 0, m ? (L ? m.wristL : m.wristR) : 0, 0, 0, "XYZ");
     body.set(BONE.hand[i], Xm);
+    if (L) this.follow?.hand.copy(Xm);
     this.addHandGear(x, y, z, pose, look, L, BODY_GRIP);
   }
 

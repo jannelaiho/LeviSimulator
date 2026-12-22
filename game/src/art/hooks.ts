@@ -72,6 +72,8 @@ export interface ArtModels {
   treeCards(): THREE.Texture;
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;
+  /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
+  playerCarries(): { back: THREE.Object3D; hand: THREE.Object3D };
   /** Called once for each building in the village. */
   bendBuilding(points: Pt[], ground: number, top: number): ArtBend;
 }

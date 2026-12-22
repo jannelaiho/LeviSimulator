@@ -22,7 +22,7 @@ the branch's own). A conflict resolved by hand in Markdown (not CLAUDE.md, AGENT
 too; any other hand-resolved conflict or change still requires a review of the current head.
 A review posted while the pull request was based on another branch records the commit it was compared with. After the
 parent is squash-merged and the pull request's own commits are moved to main, the reviewed patch is taken from there, so
-the same rule compares exactly the change the reviewer saw.
+the same rule compares exactly the change the reviewer saw. That does not hold when main was merged into it after that commit.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
 (a Markdown-only difference or conflict resolution also counts; test list changes do not).
@@ -303,6 +303,9 @@ stack_base() {
   [ -n "$recorded" ] || return 0
   [ "$recorded" != "$1" ] && git -C "$worktree" merge-base --is-ancestor "$recorded" "$1" 2>/dev/null ||
     refuse "the review of $1 records the base $recorded, which is not in its history; review the new head $head_sha"
+  # When OLD took main in after that base, the change recorded also holds main's own changes, which main may since have undone.
+  shared=$(git -C "$worktree" merge-base "$main_sha" "$1") || return 2
+  git -C "$worktree" merge-base --is-ancestor "$shared" "$recorded" || return 0
   printf '%s\n' "$recorded"
 }
 if [ "$head_sha" != "$reviewed_sha" ] && sh "$(dirname "$0")/flag-flip-delta.sh" "$worktree" "$reviewed_sha" "$head_sha" "$main_sha"; then

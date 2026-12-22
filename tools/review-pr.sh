@@ -14,8 +14,8 @@ Usage:
 current head. Write it to a file with a quoted heredoc (<<'EOF') so backticks are not run by the shell.
 The review must carry the lines "Verdict: no blocking findings" (or "Verdict: blocking findings") and
 "Independent agent review: <who>", each on its own line; post refuses it otherwise.
-A review without the heading "## Independent review of <hash>" gets it for the pull request's current head. A heading
-that is there must name that head (7 or more hex digits);
+A review without the heading "## Independent review of <hash>" gets it for the pull request's current head,
+unless it is Markdown that names another commit. A heading that is there must name that head (7 or more hex digits);
 post refuses a review written for an older commit, because the merge gate reads the latest review. --force
 skips that check, for a review that really covers the head although its heading names another commit.
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
@@ -195,6 +195,15 @@ case "$mode" in
       reviewed=$named
       [ -n "$reviewed" ] || [ "$has_heading" = false ] ||
         fail "the heading of the review does not name a commit as \"## Independent review of <hash>\"; the head is $head_sha. If the review covers it, write that heading or leave the heading out and it is added"
+      # A Markdown review carries no commit_id, so without a heading any other commit it names may be the one it covers.
+      if [ -z "$reviewed" ] && [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" != '{' ]; then
+        for hash in $(printf '%s\n' "$lower_text" | tr -c '0-9a-z' '\n' | grep -Ex '[0-9a-f]{7,40}' || true); do
+          case "$head_sha" in
+            "$hash"*) ;;
+            *) fail "the review has no heading and names $hash, not the pull request head $head_sha; if it covers the head, start it with \"## Independent review of $head_sha\"" ;;
+          esac
+        done
+      fi
       case "$head_sha" in
         "$reviewed"*) ;;
         *) fail "the review is for $reviewed but the pull request head is now $head_sha; review the new head, or pass --force if it still covers it" ;;

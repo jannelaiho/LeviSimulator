@@ -66,12 +66,14 @@ jq -e '.body | startswith("## Independent review of abcdef1\n\nVerdict:")' "$POS
 printf '%s\n' '## Independent review of <hash>' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/placeholder.md"
 ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/placeholder.md" --confirm 2>"$tmp/err"
 grep -Fq 'does not name a commit' "$tmp/err"
-for heading in '## Independent review: 1111111' '## Independent re-review of 1111111' '## Delta review of 1111111' '> ## Independent review of 1111111' 'Reviewed commit 1111111' 'Follow-up review of 1111111'; do
+for heading in '## Independent review: 1111111' '## Independent re-review of 1111111' '## Delta review of 1111111' '> ## Independent review of 1111111' 'Reviewed commit 1111111' 'Follow-up review of 1111111' 'Independent review: 1111111' 'Reviewed: `1111111`' '## 1111111' '<h2>Independent review of 1111111</h2>' 'Head: 1111111AB'; do
   printf '%s\n' "$heading" '' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/stale-words.md"
   : >"$POSTED"
   ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale-words.md" --confirm 2>"$tmp/err" || { echo "FAIL posted: $heading" >&2; exit 1; }
   [[ ! -s $POSTED ]]
 done
+{ cat "$tmp/nohash.md"; echo '**Checked:** abcdef1'; } >"$tmp/names-head.md"
+"$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/names-head.md" --confirm 2>"$tmp/err"
 # A review of a stacked pull request records the commit it was compared with; one against main records nothing.
 compared=0123456789abcdef0123456789abcdef01234567
 for file in nohash.md nohash.json; do

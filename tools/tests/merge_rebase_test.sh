@@ -386,7 +386,9 @@ git -C "$tmp/worktree" add x.ts
 git -C "$tmp/worktree" commit -q -am "child with x"
 set_head
 export TEST_REVIEWED="$reviewed"
-status=$(TEST_RECORD='' run_merge --rebased-after-review)
-refused 'conflicts with the new base|the head changed after the review'
+for record in '' "<!-- reviewed against: $parent -->"; do
+  status=$(TEST_RECORD="$record" run_merge --rebased-after-review)
+  refused 'conflicts with the new base|the head changed after the review'
+done
 
 printf '%s\n' 'PASS merge keeps a review and a test:pr record only for a patch-equivalent or cleanly replayed rebase, a stacked one included'

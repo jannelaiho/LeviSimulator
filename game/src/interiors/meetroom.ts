@@ -532,7 +532,7 @@ export class Standup {
     if (!MEET_POINTS.has(p.kind)) return false;
     if (p.kind === "speakerphone" && voiceApi.roomOpenMic) {
       const on = !voiceApi.roomOpenMic.get();
-      if (on && !voiceApi.available?.()) return (this.o.toast("Voice chat is off or listen-only: turn it on in Sound & settings first.", "info"), true);
+      if (on && !voiceApi.available?.()) return (this.o.toast("Voice chat is off or listen-only: turn it on in Settings, under Online, first.", "info"), true);
       voiceApi.roomOpenMic.set(on);
       this.o.toast(on ? "Open mic in this room: on. You're live while you're in here; T mutes." : "Open mic in this room: off. Hold T to talk.", "info");
       return true;

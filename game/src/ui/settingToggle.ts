@@ -1,6 +1,17 @@
+export type SettingGroup = "sound" | "picture" | "controls" | "online";
+
+export const SETTING_GROUPS: readonly [SettingGroup, string][] = [
+  ["sound", "Sound"],
+  ["picture", "Picture"],
+  ["controls", "Controls"],
+  ["online", "Online"],
+];
+
+export const settingGroup = (group: SettingGroup): HTMLElement | null => document.querySelector(`.snd-panel [data-group=${group}]`);
+
 // Separate from audioSettings.ts, which imports the audio engine, to avoid an import cycle with render/quality.ts.
-export function addSettingToggle(label: string, get: () => boolean, set: (on: boolean) => void): void {
-  const box = document.querySelector(".snd-panel .extra");
+export function addSettingToggle(group: SettingGroup, label: string, get: () => boolean, set: (on: boolean) => void): void {
+  const box = settingGroup(group);
   if (!box) return;
   const l = document.createElement("label");
   l.textContent = label;

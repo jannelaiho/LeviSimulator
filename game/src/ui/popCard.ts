@@ -6,6 +6,8 @@ export interface PopCard {
   hide(): void;
 }
 
+let hideShown: (() => void) | null = null;
+
 export function popCard(card: HTMLElement, showS: number): PopCard {
   let open = false;
   let fadeT = 0;
@@ -14,6 +16,7 @@ export function popCard(card: HTMLElement, showS: number): PopCard {
   card.addEventListener("pointerleave", () => (hover = false));
 
   function hide(): void {
+    if (hideShown === hide) hideShown = null;
     open = false;
     clearTimeout(fadeT);
     card.classList.remove("show");
@@ -22,6 +25,8 @@ export function popCard(card: HTMLElement, showS: number): PopCard {
 
   function show(auto: boolean): void {
     closeAudioSettings();
+    if (hideShown !== hide) hideShown?.();
+    hideShown = hide;
     open = true;
     hover = false;
     card.classList.add("show");

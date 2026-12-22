@@ -24,6 +24,9 @@
   --rule: rgba(177, 199, 189, 0.32);
   --frost: var(--teal-light);
   --sign: #f3d480;
+  --wheel: rgba(7, 26, 28, 0.86);
+  --wheel-soft: var(--muted);
+  --wheel-off: #a3b7af;
   --info: #a5d3dc;
   --good: #a6dba0;
   --bad: #ff9c86;
@@ -159,8 +162,6 @@
   .pf-add .pf-link {
     color: var(--snow-shade);
   }
-  .snd-panel .recap-open,
-  .snd-panel .today-open,
   .recap button,
   .today button {
     letter-spacing: 0;
@@ -195,12 +196,6 @@
     background: linear-gradient(166deg, var(--teal-light) 0 68%, var(--teal-dark) 0);
   }
 
-  .rwheel .ring {
-    background-color: rgba(7, 26, 28, 0.86) !important;
-  }
-  .rwheel .hub {
-    background: rgba(7, 26, 28, 0.5);
-  }
   .rwheel .slot {
     text-shadow: none;
   }

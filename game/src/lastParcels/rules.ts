@@ -77,7 +77,7 @@ export function isUnderWay(r: Round | null, now: number): boolean {
 }
 
 /** Before the client is connected its clock shows the character's own day, so a round of the shared world is looked up by the real time. */
-export const waitsForSharedClock = (r: Round | null, clockShared: boolean, sharedNow: number): boolean =>
+export const waitsForSharedClock = (r: { day: number } | null, clockShared: boolean, sharedNow: number): boolean =>
   !!r && !clockShared && sharedNow >= (r.day - 1) * 1440 && sharedNow < r.day * 1440 + GRACE_MIN;
 
 export const LINES = {

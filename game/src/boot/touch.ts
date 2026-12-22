@@ -68,5 +68,9 @@ export const mountTouch = (g: Game): TouchControls | null => {
     indoors: () => !!g.run.state.interior,
     camera: () => g.camera,
     heightAt: (x, z) => g.world.heightAt(x, z),
+    cards: [
+      ["Today", () => host.get("today").show(false)],
+      ["Day so far", () => host.get("recap").soFar()],
+    ],
   });
 };

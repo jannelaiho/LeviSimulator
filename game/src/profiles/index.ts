@@ -559,7 +559,7 @@ export class Profiles {
         if (!titleUp() || (e.repeat && e.key === "Enter")) return;
         const t = e.target as HTMLElement | null;
         if (t && ((t.tagName === "INPUT" && (t as HTMLInputElement).type === "text") || t.tagName === "TEXTAREA")) return;
-        const inBox = !!t && this.box.contains(t) && t.tagName === "BUTTON";
+        const onButton = !!t && this.titleEl.contains(t) && t.tagName === "BUTTON";
         if (e.key === "Escape" && this.menuOpen) {
           e.preventDefault();
           if (this.confirm) {
@@ -604,7 +604,7 @@ export class Profiles {
           this.watchIntro();
           return;
         }
-        if (e.key === "Enter" && !inBox && !this.menuOpen && !this.renaming) {
+        if (e.key === "Enter" && !onButton && !this.menuOpen && !this.renaming) {
           e.preventDefault();
           e.stopPropagation();
           this.play();

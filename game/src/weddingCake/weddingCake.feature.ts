@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -197,6 +198,7 @@ function installCoupleAction(st: WeddingSt): void {
         saveClaimed(CLAIMED_KEY, h.id);
         const left = st.cake;
         reset(st);
+        deed(st.ctx.state(), "cake");
         st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.done(eur, left), kind: "good" } });
       },
       at: () => {

@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
@@ -269,7 +270,10 @@ export default defineFeature("impostor", {
         v3.set(x, 0, z);
         return !w.collide(v3, STATIC_R) && !w.isOnRoad(x, z) && !w.pisteAt(x, z);
       },
-      pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
+      pay: (eur, text) => {
+        deed(ctx.state(), "santa");
+        ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } });
+      },
       say: (text, kind) => ctx.toast(text, kind),
     });
     ctx.scene.add(im.group);

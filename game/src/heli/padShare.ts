@@ -13,6 +13,9 @@ const STAND_FIT = { radius: ROTOR_R, room: 0, step: 3, maxR: STAND_MAX_M };
 /** seconds one left standing puts up with a pilot in its place: longer than one who boards beside it is drawn gliding across, and than a passenger takes to notice the pilot got out */
 export const CROWD_S = 1;
 
+/** metres from its owner beyond which one left standing goes back to the pad */
+export const HOME_M = 110;
+
 export interface Spot3 {
   readonly x: number;
   readonly y: number;
@@ -22,6 +25,9 @@ export interface Spot3 {
 export const onPad = (pad: Spot3, h: Spot3): boolean => h.y - pad.y < CLEAR_ABOVE_M && Math.hypot(h.x - pad.x, h.z - pad.z) < CLEAR_M;
 
 export const nearPad = (pad: Spot3 | null, h: Spot3): pad is Spot3 => !!pad && Math.hypot(h.x - pad.x, h.z - pad.z) <= STAND_MAX_M;
+
+/** the owner's place outdoors, which the sim keeps while they are in a building; the camera is in the room's own coordinates then */
+export const goesHome = (parked: Spot3, owner: Spot3): boolean => Math.hypot(owner.x - parked.x, owner.z - parked.z) > HOME_M;
 
 /** the nearest level, open ground beside the pad where no other helicopter stands */
 export const findStand = (pad: Spot3, p: Probes, occupied: (at: Spot3) => boolean): Site | null =>

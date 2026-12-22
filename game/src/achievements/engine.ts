@@ -1,5 +1,6 @@
 import type { Command, SimState } from "../sim/types";
 import { levelOf, SKILLS } from "../sim/progress";
+import type { DeedState } from "../sim/deeds";
 import { boardOf } from "../scores/boards";
 import { ACHIEVEMENTS, need, type AchDef, type Reward, type Targets } from "./catalogue";
 
@@ -68,7 +69,8 @@ interface Stamp {
   night?: { g: number; bars: string[] };
 }
 type SS = SimState & { achv?: Stamp; daily?: Stamp };
-type ExtendedState = SimState & {
+type ExtendedState = DeedState & {
+  cabins?: { owned?: string[] };
   style?: { best: number };
   prog?: { xp?: Record<string, number> };
   wanted?: { arrests: number; level: number; phase?: string };
@@ -96,6 +98,7 @@ export const TOAST_KEYS: [string, string][] = [
 
 export class AchEngine {
   private dirty = new Set<string>();
+  unsaved = false;
   private st: SimState | null = null;
   private on = true;
   private seen: Record<string, number> = {};
@@ -121,12 +124,12 @@ export class AchEngine {
   add(k: string, n: number): void {
     if (!this.on || !(n > 0) || !this.keys.has(k)) return;
     this.c.m[k] = (this.c.m[k] ?? 0) + n;
-    this.dirty.add(k);
+    this.changed(k);
   }
   max(k: string, v: number): void {
     if (!this.on || !Number.isFinite(v) || !this.keys.has(k) || v <= (this.c.m[k] ?? 0)) return;
     this.c.m[k] = v;
-    this.dirty.add(k);
+    this.changed(k);
   }
   flag(k: string): void {
     this.max(k, 1);
@@ -136,7 +139,11 @@ export class AchEngine {
     const set = (this.c.s[k] ??= []);
     if (set.includes(item)) return;
     set.push(item);
+    this.changed(k);
+  }
+  private changed(k: string): void {
     this.dirty.add(k);
+    this.unsaved = true;
   }
 
   observe(s: SimState, dt: number, env: Env, count = true): void {
@@ -246,6 +253,8 @@ export class AchEngine {
       for (const id of (hs.ach ?? []) as string[]) this.flag(`hap:${id}`);
       for (const k of (hs.kinds ?? []) as string[]) this.put("hap_kinds", k);
     }
+    for (const [k, n] of Object.entries(a.deeds ?? {})) this.add(`deed:${k}`, this.delta(`deed:${k}`, n));
+    for (const id of a.cabins?.owned ?? []) this.put("cabins", id);
     const q = a.quests;
     if (q) {
       this.add("quests", this.delta("quests", q.total));

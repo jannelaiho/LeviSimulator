@@ -12,6 +12,7 @@ interface Paint {
   wall: string;
   dado?: Ink;
   floor: Ink;
+  ceil?: Ink;
 }
 
 const RAIL_M = 0.92;
@@ -40,6 +41,14 @@ export const PAINTS = {
   parlour: { wall: tint("wine", 0.3), dado: "bark", floor: "putty" },
   falu: { wall: tint("brick", 0.22), floor: "putty" },
   frost: { wall: tint("workBlue", 0.3), dado: "navy", floor: "putty" },
+  home: { wall: tint("butter", 0.3), dado: "workBlue", floor: "putty" },
+  spruce: { wall: tint("spruce", 0.32), floor: "putty" },
+  rust: { wall: tint("rust", 0.3), dado: "brick", floor: "slush" },
+  chalk: { wall: tint("slush", 0.4), dado: "line", floor: "concrete" },
+  heaven: { wall: tint("navy", 0.32), dado: "navy", floor: "putty", ceil: "navy" },
+  tar: { wall: tint("bark", 0.2), floor: "putty", ceil: "bark" },
+  barn: { wall: tint("concrete", 0.36), floor: "putty" },
+  harbour: { wall: tint("spruce", 0.5), dado: "navy", floor: "putty" },
 } satisfies Record<string, Paint> & Record<RoomPaint, Paint>;
 
 const TILED = new Set(["WC", "Toilets", "Kitchen"]);
@@ -56,7 +65,7 @@ export function paintOf(kind: InteriorLayout["kind"], room: Room): Paint {
 
 function paintRoom(kind: InteriorLayout["kind"], room: Room): Room {
   if (room.outdoor || room.name === "Ice bar") return room;
-  const paint = paintOf(kind, room);
+  const paint: Paint = paintOf(kind, room);
   const { floor, wall } = room.built;
   return {
     ...room,
@@ -64,7 +73,7 @@ function paintRoom(kind: InteriorLayout["kind"], room: Room): Room {
     built: { floor, wall: wall === "panels" ? "plaster" : wall, ceil: "plaster" },
     wall: paint.wall,
     floor: INKS[paint.floor],
-    ceil: kind === "club" && room.built.wall !== "logs" ? INKS.line : INKS.paper,
+    ceil: paint.ceil ? INKS[paint.ceil] : kind === "club" && room.built.wall !== "logs" ? INKS.line : INKS.paper,
   };
 }
 
@@ -83,22 +92,40 @@ const linear = (hex: string): string => {
   return `vec3( ${[c.r, c.g, c.b].map((v) => v.toFixed(5)).join(", ")} )`;
 };
 const list = Object.values(PAINTS) as Paint[];
-const WALLS = `
+/** Every wall is one colour from corner to corner, so its paint is looked up once for each corner, not for each dot. */
+const FIND_WALL = `
 const vec3 K_WALL[ ${list.length} ] = vec3[ ${list.length} ]( ${list.map((p) => linear(p.wall)).join(", ")} );
 const vec3 K_ABOVE[ ${list.length} ] = vec3[ ${list.length} ]( ${list.map((p) => glsl(p.wall)).join(", ")} );
 const vec3 K_BELOW[ ${list.length} ] = vec3[ ${list.length} ]( ${list.map((p) => glsl(p.dado ? tint(p.dado, 0.3) : p.wall)).join(", ")} );
+flat varying float vWall;
+flat varying vec3 vAbove;
+flat varying vec3 vBelow;
+varying vec2 vRoom;
 bool kSame( vec3 a, vec3 b ) { vec3 d = abs( a - b ); return max( d.r, max( d.g, d.b ) ) < 0.006; }
+void findWall( vec3 paint ) {
+  vWall = 0.0;
+  for ( int i = 0; i < ${list.length}; i++ ) {
+    vAbove = K_ABOVE[ i ];
+    vBelow = K_BELOW[ i ];
+    if ( kSame( paint, K_WALL[ i ] ) ) vWall = 1.0;
+    else if ( kSame( paint, K_WALL[ i ] * ${RAIL_SHADE} ) ) vWall = 2.0;
+    else if ( kSame( paint, K_WALL[ i ] * ${GROOVE_SHADE} ) ) vWall = 3.0;
+    if ( vWall > 0.0 ) return;
+  }
+}
+`;
+const WALL_PAINT = `
+flat varying float vWall;
+flat varying vec3 vAbove;
+flat varying vec3 vBelow;
+varying vec2 vRoom;
 `;
 const ROOM_INK = `
 #include <opaque_fragment>
-if ( styleL.w > 0.5 ) {
-  for ( int i = 0; i < ${list.length}; i++ ) {
-    vec3 above = K_ABOVE[ i ], below = K_BELOW[ i ];
-    bool rail = kSame( vColor.rgb, K_WALL[ i ] * ${RAIL_SHADE} ), groove = kSame( vColor.rgb, K_WALL[ i ] * ${GROOVE_SHADE} );
-    if ( rail ) gl_FragColor.rgb = below;
-    else if ( groove ) gl_FragColor.rgb = above * 0.84;
-    else if ( kSame( vColor.rgb, K_WALL[ i ] ) ) gl_FragColor.rgb = ( vRoom.x < ${RAIL_M} ? below : above ) * ( vRoom.y > 0.5 ? ${SIDE_TONE} : 1.0 );
-  }
+if ( styleL.w > 0.5 && vWall > 0.5 ) {
+  if ( vWall > 2.5 ) gl_FragColor.rgb = vAbove * 0.84;
+  else if ( vWall > 1.5 ) gl_FragColor.rgb = vBelow;
+  else gl_FragColor.rgb = ( vRoom.x < ${RAIL_M} ? vBelow : vAbove ) * ( vRoom.y > 0.5 ? ${SIDE_TONE} : 1.0 );
 }
 `;
 
@@ -120,10 +147,8 @@ const inked = (m: THREE.Material, color: string): void => {
 export function paintRoomMaterials(m: ArtMaterials["room"]): void {
   m.shade.visible = false;
   m.solid.onBeforeCompile = (s) => {
-    s.vertexShader = `varying vec2 vRoom;\n${s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoom = vec2( position.y, abs( normal.x ) );")}`;
-    s.fragmentShader = `varying vec2 vRoom;\n${WALLS}\n${s.fragmentShader
-      .replace("#include <color_fragment>", LIFT)
-      .replace("#include <opaque_fragment>", ROOM_INK)}`;
+    s.vertexShader = `${FIND_WALL}\n${s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoom = vec2( position.y, abs( normal.x ) );\nfindWall( color.rgb );")}`;
+    s.fragmentShader = `${WALL_PAINT}\n${s.fragmentShader.replace("#include <color_fragment>", LIFT).replace("#include <opaque_fragment>", ROOM_INK)}`;
   };
   inked(m.glow, "diffuseColor.rgb");
   // a faint light is dark paint when it is added, but must not darken what it lies over

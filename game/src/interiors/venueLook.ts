@@ -3,7 +3,7 @@ import { FACE } from "./layoutKit";
 import type { InteriorLayout, Prop, RoomBuild } from "./layoutTypes";
 import { ROOM_PAINTS, type RoomPaint } from "./roomPaint";
 
-/** What a venue changes in the room its kind gives it. Seats, people, points and lamps stay: other players share them. */
+/** What a venue changes in the room its kind gives it. Seats, people, points and lamps stay: other players share them. A thing on the floor may add a wall of its own. */
 export interface VenueLook {
   paint: RoomPaint;
   built?: Partial<RoomBuild>;
@@ -27,6 +27,19 @@ export interface MainRoom {
   usual: (type: string) => Prop[];
 }
 
+/** Length along the wall and depth of the things a player would otherwise walk into. */
+const FOOTPRINT: Record<string, [number, number]> = { horse: [0.9, 0.85], coffeePump: [0.8, 0.45], guardedPot: [1.2, 0.42] };
+const footprint = ({ t, x, z, yaw = 0 }: Prop): InteriorLayout["solids"] => {
+  if (!FOOTPRINT[t]) return [];
+  const [w, d] = FOOTPRINT[t],
+    cx = x - (Math.sin(yaw) * d) / 2,
+    cz = z - (Math.cos(yaw) * d) / 2;
+  const across = Math.abs(Math.cos(yaw)) > 0.5;
+  const hw = (across ? w : d) / 2,
+    hd = (across ? d : w) / 2;
+  return [{ x0: cx - hw, z0: cz - hd, x1: cx + hw, z1: cz + hd }];
+};
+
 const SEATS = new Set(["stool", "chair", "armchair"]);
 const TABLES = new Set(["table", "roundTable", "longTable", "booth", "bench"]);
 
@@ -48,6 +61,7 @@ export function dressVenue(lay: InteriorLayout): void {
   const usual = lay.props;
   const { x0, z0, x1, z1, h } = room;
   const things = look.things({ x0, z0, x1, z1, h, usual: (type) => usual.filter((p) => p.t === type) });
+  lay.solids = [...lay.solids, ...things.flatMap(footprint)];
   lay.props = [...usual.filter((p) => !leavesOut(look, p)).map((p) => repaint(p, look)), ...things];
 }
 

@@ -52,6 +52,8 @@ export interface GuideCtx {
   cabins: () => readonly Pos[];
   hut: () => Pos | null;
   dayRun: () => GuideRun | null;
+  coldPost: () => Pos | null;
+  coldNight: () => boolean;
   online: boolean;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
@@ -286,6 +288,21 @@ export const ENTRIES: GuideEntry[] = [
     open: (c) => c.hour >= 8 && c.hour < 16.5,
     done: (c) => c.ach("hunt") || !!c.s.hunt?.card,
     tip: (c, d) => (c.hour >= 8 && c.hour < 15 ? `Hunting season is open. Licences at Erä-Pöllö (Ski Rental back counter), ${d}.` : null),
+  },
+  {
+    id: "cold",
+    group: "wild",
+    icon: "🌡️",
+    name: "The coldest hollow",
+    pitch: "Cold air runs downhill and lies down in the hollows. Go and lie down with it, briefly.",
+    where: "The tall thermometer by the village square. The cold itself is somewhere low, flat and quiet.",
+    when: "Still, clear nights",
+    price: "Free · the week's coldest reading hangs in the village with your name",
+    how: "E at the tall thermometer: take the small one · stop anywhere outdoors · Q: look at it · Q again: write it down",
+    at: (c) => c.coldPost(),
+    open: (c) => c.coldNight(),
+    done: (c) => c.pb("town.cold"),
+    tip: (c, d) => (c.coldNight() ? `The night is still and clear. The thermometer hangs by the square, ${d}, and the cold is in the hollows.` : null),
   },
   {
     id: "fish",

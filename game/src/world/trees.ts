@@ -533,6 +533,34 @@ const boxDist = (px: number, pz: number, x0: number, z0: number, size: number) =
 
 export const forestRegistry: { current: Forest | null } = { current: null };
 
+export function forestDensity(forestImg: HTMLImageElement, half: number): { density: (x: number, z: number) => number; maskGain: number } {
+  const fw = forestImg.width,
+    fh = forestImg.height;
+  const fc = document.createElement("canvas");
+  fc.width = fw;
+  fc.height = fh;
+  const fctx = fc.getContext("2d", { willReadFrequently: true })!;
+  fctx.drawImage(forestImg, 0, 0);
+  const fpx = fctx.getImageData(0, 0, fw, fh).data;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < fpx.length; i += 4) hist[fpx[i]]++;
+  let acc = 0,
+    p97 = 255;
+  for (let v = 0; v < 256; v++) {
+    acc += hist[v];
+    if (acc >= 0.97 * fw * fh) {
+      p97 = Math.max(v, 1);
+      break;
+    }
+  }
+  const density = (x: number, z: number) => {
+    const u = Math.min(fw - 1, Math.max(0, Math.floor(((x + half) / (2 * half)) * fw)));
+    const v = Math.min(fh - 1, Math.max(0, Math.floor(((z + half) / (2 * half)) * fh)));
+    return Math.min(1, fpx[(v * fw + u) * 4] / p97);
+  };
+  return { density, maskGain: 255 / p97 };
+}
+
 export class Forest {
   villageTrees = 0;
   readonly group = new ParkingGroup();
@@ -624,31 +652,8 @@ export class Forest {
   constructor(hf: Heightfield, f: WorldFeatures, forestImg: HTMLImageElement, avoidCircles: number[] = [], target = 240000) {
     this.group.name = "forest";
     const half = hf.half;
-    const fw = forestImg.width,
-      fh = forestImg.height;
-    const fc = document.createElement("canvas");
-    fc.width = fw;
-    fc.height = fh;
-    const fctx = fc.getContext("2d", { willReadFrequently: true })!;
-    fctx.drawImage(forestImg, 0, 0);
-    const fpx = fctx.getImageData(0, 0, fw, fh).data;
-    const hist = new Uint32Array(256);
-    for (let i = 0; i < fpx.length; i += 4) hist[fpx[i]]++;
-    let acc = 0,
-      p97 = 255;
-    for (let v = 0; v < 256; v++) {
-      acc += hist[v];
-      if (acc >= 0.97 * fw * fh) {
-        p97 = Math.max(v, 1);
-        break;
-      }
-    }
-    const density = (x: number, z: number) => {
-      const u = Math.min(fw - 1, Math.max(0, Math.floor(((x + half) / (2 * half)) * fw)));
-      const v = Math.min(fh - 1, Math.max(0, Math.floor(((z + half) / (2 * half)) * fh)));
-      return Math.min(1, fpx[(v * fw + u) * 4] / p97);
-    };
-    this.maskGain = 255 / p97;
+    const { density, maskGain } = forestDensity(forestImg, half);
+    this.maskGain = maskGain;
     this.densityAt = density;
     const MRES = 2048;
     const mask = avoidMask(f, half, MRES, avoidCircles);

@@ -64,6 +64,8 @@ ONLY=$(printf '%s' "${ONLY:-.*}" | sed -e 's/^\^//' -e 's/\$$//' -e 's/|\^/|/g' 
 if [ -n "${E2E_ONEOFF:-}" ]; then # tools/run-e2e.sh --script: a copy beside tests/ so its '../lib.mjs' import resolves
   ONEOFF_DIR=$(mktemp -d "$HERE/.oneoff.XXXXXX")
   trap 'rm -rf "$ONEOFF_DIR"' EXIT
+  # without these, dash skips the EXIT trap when a signal ends it
+  trap 'exit 143' HUP INT TERM
   cp "$E2E_ONEOFF" "$ONEOFF_DIR/oneoff.mjs"
   LIST="oneoff ${E2E_ONEOFF_GFX:-low} ../$(basename "$ONEOFF_DIR")/oneoff.mjs"
 else
@@ -79,7 +81,8 @@ xargs -P "$WORKERS" -L 1 sh "$HERE/run.sh" --one < "$JOBS"
 # a test that failed in the pool runs once more, alone: passing then is load, not a bug in the change ("flaky")
 AGAIN=$E2E_OUT/jobs-again.txt
 : > "$AGAIN"
-if [ "${E2E_RETRY:-1}" -ge 1 ]; then
+# a one-off script is not retried: it fails from a mistake in it more often than from load
+if [ "${E2E_RETRY:-1}" -ge 1 ] && [ -z "${E2E_ONEOFF:-}" ]; then
   while read -r n g f; do
     [ -z "$n" ] && continue
     rc=$(grep -E "^$n rc=" "$E2E_OUT/times.txt" | tail -n 1 | sed -E 's/.* rc=([0-9]+) .*/\1/')

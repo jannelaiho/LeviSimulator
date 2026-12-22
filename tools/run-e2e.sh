@@ -217,14 +217,30 @@ if [ "${LEVI_E2E_RUNNER_HELD:-}" != 1 ]; then
   [ "$turn" = false ] || set -- "$@" --turn
   [ -z "$output" ] || set -- "$@" --out "$output"
   export LEVI_E2E_RUNNER_HELD=1
+  lock_pid=
+  # in the background: a shell that waits for a foreground command acts on a signal only when that command ends
+  locked() {
+    sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@" &
+    lock_pid=$!
+    wait "$lock_pid"
+  }
+  stop() {
+    [ -z "$lock_pid" ] || kill "$lock_pid" 2>/dev/null || true
+    [ -z "$lock_pid" ] || wait "$lock_pid" 2>/dev/null || true
+    exit "$1"
+  }
+  trap 'stop 129' HUP
+  trap 'stop 130' INT
+  trap 'stop 143' TERM
   rc=0
-  sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@" || rc=$?
+  locked "$@" || rc=$?
   if [ "$rc" -lt 128 ] && [ -n "$flag_list" ] && [ -n "$flag_tests" ] && [ -z "${E2E_FLAGS:-}" ]; then
     printf 'e2e: second pass with %s switched on, for the tests of a flag this change edits (%s)\n' "$flag_list" "$flag_tests"
     rc2=0
     set -- --tests "$flag_tests" --workers "$workers" --port "$((port + 1))"
     [ -z "$output" ] || set -- "$@" --out "$output-flags"
-    E2E_FLAGS=$flag_list sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@" || rc2=$?
+    export E2E_FLAGS="$flag_list"
+    locked "$@" || rc2=$?
     [ "$rc" != 0 ] || rc=$rc2
   fi
   exit "$rc"

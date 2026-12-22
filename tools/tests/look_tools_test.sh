@@ -35,8 +35,25 @@ slots() { env "$@" sh tests/e2e/gate.sh node tests/e2e/look.mjs 2>&1 | sed -n 's
 [[ $(slots E2E_RENDER=gpu) == 1 ]] || fail 'a look run on a GPU did not take one slot'
 [[ $(slots E2E_RENDER=software E2E_GATE_NEED=2) == 2 ]] || fail 'E2E_GATE_NEED was ignored'
 [[ $(env E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/my-look.mjs 2>&1 | grep -c 'for 1 of 5') == 1 ]] || fail 'another script took every slot'
-nested=$(env E2E_RENDER=software sh tests/e2e/gate.sh sh -c 'sh tests/e2e/gate.sh node tests/e2e/look.mjs && echo done' 2>/dev/null & pid=$!; (sleep 20; kill $pid) 2>/dev/null >&2 & wait $pid)
-[[ $nested == done ]] || fail 'a gate inside a gate never ran'
+tree() {
+  local child
+  echo "$1"
+  for child in $(pgrep -P "$1" || true); do tree "$child"; done
+}
+# to a file, not $(...): a gate that waits for itself holds the pipe open long after its parent is killed
+env E2E_RENDER=software sh tests/e2e/gate.sh sh -c 'sh tests/e2e/gate.sh node tests/e2e/look.mjs && echo done' >"$tmp/nested" 2>/dev/null &
+outer=$!
+for _ in $(seq 1 200); do
+  kill -0 "$outer" 2>/dev/null || break
+  sleep 0.1
+done
+if kill -0 "$outer" 2>/dev/null; then
+  kill $(tree "$outer") 2>/dev/null || true
+  wait "$outer" 2>/dev/null || true
+  fail 'a gate inside a gate never ran'
+fi
+wait "$outer" || true
+[[ $(cat "$tmp/nested") == done ]] || fail 'a gate inside a gate never ran'
 echo 'PASS look runs go one at a time on software WebGL only'
 
 listening() { node -e 'require("net").connect(process.argv[1], "127.0.0.1").on("connect", () => process.exit(0)).on("error", () => process.exit(1))' "$1"; }

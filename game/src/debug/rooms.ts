@@ -128,7 +128,11 @@ function draw(shot: RoomShot) {
     driftSteam(steam, t);
     scene.add(steam);
   }
-  steamFog(fog, steam ? shot.steam : 0);
+  // the game hazes only the sauna room itself
+  const room = lay.rooms.find((r) => r.name === "Sauna");
+  const { x: cx, z: cz } = camera.position;
+  const inSauna = !!room && cx >= room.x0 && cx <= room.x1 && cz >= room.z0 && cz <= room.z1;
+  steamFog(fog, steam && inSauna ? shot.steam : 0);
   life.setLayout(lay);
   life.setHour(hour);
   life.bandPlaying = lay.music === "arena" && gigOn(hour);

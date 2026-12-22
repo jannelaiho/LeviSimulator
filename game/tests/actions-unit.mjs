@@ -239,6 +239,47 @@ try {
     for (const off of crowd) off();
     log.length = 0;
   }
+  {
+    const offers = [];
+    const offer = (id, priority, extra = {}) => offers.push(registerAction({ id, priority, label: () => id, run: () => void log.push(id), ...extra }));
+    const clear = () => {
+      for (const off of offers.splice(0)) off();
+      log.length = 0;
+    };
+    const tapped = () => {
+      promptFor("E", state, ++now);
+      keys.press("E", state, ++now);
+      keys.release("E", state);
+      return log.at(-1);
+    };
+    const held = () => {
+      promptFor("E", state, ++now);
+      keys.press("E", state, ++now);
+      keys.tick(state, now + HOLD_S + 0.1);
+      keys.release("E", state);
+      now += 1;
+      return log.at(-1);
+    };
+    e();
+    try {
+      offer("give", 900, { yields: true });
+      ok(tapped() === "give", `with nothing else to do, E offers to give a friend something (${log.at(-1)})`);
+      offer("bar", 400);
+      ok(tapped() === "bar", `a friend beside you does not take E from the bar (${log.at(-1)})`);
+      ok(held() === "give", `giving stays on Hold E (${log.at(-1)})`);
+      clear();
+      offer("give", 900, { yields: true });
+      offer("snow", 125, { ground: true, label: () => "", holdLabel: () => "Roll a snowball", hold: () => void log.push("roll") });
+      ok(tapped() === "give", `a hold-only snow action does not take the tap from giving (${log.at(-1)})`);
+      ok(held() === "roll", `and its own hold still works beside a friend (${log.at(-1)})`);
+      clear();
+      offer("vehicle", 200, { label: () => "Get in the taxi", at: () => ({ x: 9, z: 9 }) });
+      offer("door", 900, { at: () => ({ x: 0, z: -1 }) });
+      ok(tapped() === "vehicle", `the taxi you ordered gets E before the door behind it (${log.at(-1)})`);
+    } finally {
+      clear();
+    }
+  }
 } finally {
   e();
   q();

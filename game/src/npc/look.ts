@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { FEAT, type Look } from "./rig";
+import { CHARACTER_BODY_ENABLED } from "../flags";
+import { castLook } from "./body/cast";
 import type { Rng } from "./rng";
 
 const C = (h: string) => new THREE.Color(h);
@@ -148,7 +150,8 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
     limb,
     seed: r.next(),
   };
-  return lookTweak ? lookTweak(look, outfit) : look;
+  const cast = CHARACTER_BODY_ENABLED ? castLook(look, outfit) : look;
+  return lookTweak ? lookTweak(cast, outfit) : cast;
 }
 
 /** Optional outfit tweak (Santa hats at Christmas, student caps on Vappu, bundled up at −30). Must not use the Rng. */

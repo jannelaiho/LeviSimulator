@@ -10,6 +10,7 @@ import { Rng } from "../npc/rng";
 import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
 
 import { CHARACTER_BODY_ENABLED } from "../flags";
+import { castLook, type RoleName } from "../npc/body/cast";
 import { loadBody } from "../npc/body/mesh";
 import { idlePose, walkPose, skiPose, seatedPose, boardPose, buttPose, crashPose } from "../npc/anim";
 import { sledRidePose } from "../player/ridePose";
@@ -104,7 +105,17 @@ if (set === "reindeer") {
     if (act === "butt") buttPose(pose, 3, 0, 1);
     if (act?.startsWith("crash")) crashPose(pose, Number(act.slice(5)) || 0, 1, 0);
     if (q.get("player")) looks[i] = l = playerLook();
-    batch.add((i - (n - 1) / 2) * 0.9, 0, 0, Number(q.get("yaw") ?? 0.5), pose, dressed(l, pick("wear", i)), Number(pick("lod", i)) || 0);
+    const role = pick("role", i);
+    if (role) l = castLook(l, "street", role as RoleName);
+    batch.add(
+      (i - (n - 1) / 2) * (Number(q.get("gap")) || 0.9),
+      0,
+      0,
+      Number(pick("yaw", i) ?? 0.5),
+      pose,
+      dressed(l, pick("wear", i)),
+      Number(pick("lod", i)) || 0,
+    );
   });
   batch.end();
   scene.add(batch.group);

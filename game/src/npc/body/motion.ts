@@ -1,4 +1,5 @@
 import type { Pose } from "../rig";
+import { castOf, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
 
 export interface Motion {
@@ -80,10 +81,35 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   s.shrug = Math.sin(time * 1.6 + seed * 9) * 0.007 + Math.abs(s.nod.v) * 0.004;
   s.wristL = WRIST_REST + lag;
   s.wristR = WRIST_REST - lag;
+  const c = castOf(look);
+  if (!skiing) bear(s, p, c, standing, walking);
   if (walking > 0) walk(s, p, walking, 1 - armsBusy);
-  if (standing > 0) stand(s, p, standing, time, seed);
+  if (standing > 0) stand(s, p, standing, time, seed, c);
   if (skiing) ski(s, p, time, seed);
   return s;
+}
+
+/** How somebody carries themselves, standing or walking. */
+function bear(s: State, p: Pose, c: Cast, standing: number, walking: number): void {
+  p.torsoPitch += c.slump * 0.16 - c.leanBack * 0.11;
+  p.headPitch -= c.slump * 0.1 - c.leanBack * 0.05;
+  s.shrug -= c.slump * 0.022;
+  s.armOut += c.wide * 0.15 + Math.max(0, c.belly) * 0.1;
+  p.legOutL += c.wide * 0.05;
+  p.legOutR += c.wide * 0.05;
+  p.skiYawL -= c.wide * 0.32 * standing;
+  p.skiYawR += c.wide * 0.32 * standing;
+  p.kneeL += c.slump * 0.08;
+  p.kneeR += c.slump * 0.08;
+  p.hipL += c.slump * 0.04;
+  p.hipR += c.slump * 0.04;
+  const small = 1 - 0.4 * c.shuffle * walking;
+  p.hipL *= small;
+  p.hipR *= small;
+  p.kneeL *= small;
+  p.kneeR *= small;
+  s.hipRoll *= 1 + c.wide * 0.5 * walking;
+  s.headRoll += Math.sin(c.nose * 40) * 0.05;
 }
 
 function walk(s: State, p: Pose, k: number, free: number): void {
@@ -102,17 +128,54 @@ function walk(s: State, p: Pose, k: number, free: number): void {
   s.armOut += 0.05 * k * free;
 }
 
-function stand(s: State, p: Pose, k: number, time: number, seed: number): void {
-  const lean = Math.tanh(Math.sin(time * 0.55 + seed * 20) * 3) * k;
+/** Shoulder swing, elbow, spread and twist of each arm; a missing arm hangs. */
+type Arm = readonly [number, number, number, number];
+const POCKET: Arm = [-0.3, 0.8, 0.42, 0.75];
+const HIP: Arm = [-0.35, 1.65, 0.72, 1.15];
+const STANCES: readonly (readonly [Arm | null, Arm | null])[] = [
+  [null, null],
+  [POCKET, POCKET],
+  [HIP, HIP],
+  [
+    [0.3, 0.75, 0.02, 1.05],
+    [0.34, 0.72, 0.02, 1.0],
+  ],
+  [
+    [0.36, 1.65, 0.2, 1.2],
+    [0.3, 1.65, 0.2, 1.2],
+  ],
+  [POCKET, null],
+];
+
+function restArms(p: Pose, [l, r]: readonly [Arm | null, Arm | null], k: number): void {
+  if (l) {
+    p.shL += (l[0] - p.shL) * k;
+    p.elbowL += (l[1] - p.elbowL) * k;
+    p.armOutL += (l[2] - p.armOutL) * k;
+    p.twistL += (l[3] - p.twistL) * k;
+  }
+  if (r) {
+    p.shR += (r[0] - p.shR) * k;
+    p.elbowR += (r[1] - p.elbowR) * k;
+    p.armOutR += (r[2] - p.armOutR) * k;
+    p.twistR += (r[3] - p.twistR) * k;
+  }
+}
+
+function stand(s: State, p: Pose, k: number, time: number, seed: number, c: Cast): void {
+  const lean = Math.tanh(Math.sin(time * 0.16 + seed * 20) * 5) * k;
+  const free = clamp(2 - Math.max(p.elbowL, p.elbowR) * 2.5, 0, 1) * k;
+  if (c.stance && free > 0 && !p.cup && !p.phone && !p.poles) restArms(p, STANCES[c.stance], free);
   const turn = Math.sin(time * 0.31 + seed * 11);
-  s.hipX += lean * 0.03;
-  s.hipRoll += lean * 0.07;
+  s.hipX += lean * 0.06;
+  s.hipRoll += lean * 0.16;
+  p.torsoRoll += lean * 0.1;
   if (lean > 0) {
-    p.kneeL += 0.16 * lean;
-    p.hipL += 0.09 * lean;
+    p.kneeL += 0.3 * lean;
+    p.hipL += 0.2 * lean;
   } else {
-    p.kneeR -= 0.16 * lean;
-    p.hipR -= 0.09 * lean;
+    p.kneeR -= 0.3 * lean;
+    p.hipR -= 0.2 * lean;
   }
   p.torsoYaw += turn * 0.12 * k;
   p.headPitch += Math.sin(time * 0.9 + seed) * 0.06 * k;

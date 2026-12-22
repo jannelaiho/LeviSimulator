@@ -20,6 +20,7 @@ const out = await build({
       `export { drawnMotion } from "./src/npc/body/motion.ts";`,
       `export { walkPose } from "./src/npc/anim.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
+      `export { ownJacket } from "./src/npc/body/cast.ts";`,
       `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
       `export { Vector3 } from "three";`,
@@ -127,11 +128,19 @@ ok(batch.body.motions.get(looks[0]) !== second.body.motions.get(looks[0]), "a lo
 clock += 1000;
 ok(M.drawnMotion(poses[0]).pose === poses[0], "someone no longer drawn is placed by the pose alone");
 
+const OUTFIT = (M.BONES * 3 + 10) * 4 + 2;
 const outfit = (l) => {
   batch.begin();
   batch.add(0, 0, 0, 0, M.newPose(), l);
   batch.end();
-  return batch.body.bones.value.image.data[(M.TEXELS - 1) * 4 + 2];
+  return batch.body.bones.value.image.data[OUTFIT];
 };
 ok(outfit(looks[0]) === 0 && outfit({ ...looks[0], knit: true }) === 1 && outfit(M.bareLook(looks[0])) === 2, "jacket, jumper and towel reach the shader");
+
+const people = Array.from({ length: 200 }, (_, i) => M.makeLook(new M.Rng(i + 1), i % 2 ? "street" : "local"));
+const kinds = new Set(people.map((l) => `${l.cast.cloth} ${l.cast.hat} ${l.cast.stance}`));
+ok(kinds.size >= 6, `a crowd is made of different people (${kinds.size} kinds)`);
+const worker = people.find((l) => l.cast.cloth === 1);
+const uniform = { ...worker, jacket: worker.jacket.clone().set("#0000ff") };
+ok(M.ownJacket(worker.cast, worker) && !M.ownJacket(uniform.cast, uniform), "a uniform put on later replaces somebody's own clothes");
 process.exit(failed ? 1 : 0);

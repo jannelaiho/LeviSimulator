@@ -25,6 +25,7 @@ const CASES = [
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeT: 1e6 - 10 }, { ...inBar, peeT: 1e6 - 10 }],
   ["congaline", "roster", [ME, 1, 8], outdoors, unseen, [8, 1, ME], [ME, 1, ME]],
   ["bolt", "done", [600, 5, 0, 0], unseen, [600, 5, 0], [600, 5, 0, -1]],
+  ["nuutti", "open", [3], unseen, [-1], ["a"], [3, 1]],
   ["race", "open", [ME, 1, "p1", 0, 0], outdoors, inBar, far, [8, 1, "p1", 0, 0]],
   ["bargame", "mark", [0, 1, 1], inBar, outdoors, unseen, [0, 1, 401]],
   ["armduel", "open", [ME, 1, 5, 0], inBar, outdoors, [8, 1, 5, 0], [ME, 1, 5, ME]],

@@ -1,4 +1,3 @@
-import { flatSource } from "./flat-source.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -124,7 +123,6 @@ ok(
   !wire("prog", [2]) && !wire("prog", []) && !wire("open", [-1]) && !wire("open", ["a"]) && !wire("done", [0]) && !wire("done", [5, 1]) && !wire("join", [1]),
   "anything else does not",
 );
-ok(/\w+\.qid===NUUTTI_QID&&!validNuutti\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))), "the room checks them");
 
 M.seasonFrame(helsinki(13, 12), 1);
 const sharedDay = Math.floor(M.worldMinutes(Date.now()) / 1440) + 1;

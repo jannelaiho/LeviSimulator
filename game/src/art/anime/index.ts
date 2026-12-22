@@ -61,7 +61,7 @@ export default {
     rimLight: () => "",
     hillShade: (today) => `terrShade = smoothstep( 0.42, 0.5, terrShade );\n\t\t\t${today}`,
     snow: (today) => edit(today, "diffuseColor.rgb = col;", `${ANIME_SNOW_F}diffuseColor.rgb = col;`),
-    snowGlow: (today) => edit(edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"), "spk2 * (0.1 + glow * 1.6);", "0.0;"),
+    snowGlow: (today) => edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"),
     villageLight: hardVillageLight,
     lowTone: () => ANIME_LOW_TONE,
   },

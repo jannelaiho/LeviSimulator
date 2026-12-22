@@ -22,19 +22,13 @@ export function pressed(board: Board, lies: number, real: boolean, x: number, z:
   return { line: pressLine(real, lies, after), lies: after, told: { x, z, ageS: 0, real, doubted: doubted(real ? lies : after) } };
 }
 
-/** Slows the village cars at believed warnings and calls a herd to the nearest true one. */
-export function tellVillage(board: Board, x: number, z: number, warned: number[], called: { on: boolean; x: number; z: number }): void {
+/** Both lists hold x, z pairs. */
+export function tellVillage(board: Board, x: number, z: number, warned: number[], called: number[]): void {
   warned.length = 0;
-  called.on = false;
-  let nearest = VILLAGE_M;
+  called.length = 0;
   for (const w of board.all) {
-    const d = dist2(w.x - x, w.z - z);
-    if (d >= VILLAGE_M) continue;
+    if (dist2(w.x - x, w.z - z) >= VILLAGE_M) continue;
     if (!w.doubted) warned.push(w.x, w.z);
-    if (!w.real || d >= nearest) continue;
-    nearest = d;
-    called.on = true;
-    called.x = w.x;
-    called.z = w.z;
+    if (w.real) called.push(w.x, w.z);
   }
 }

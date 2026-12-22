@@ -141,8 +141,8 @@ export class Reindeer {
   private herdX: number[] = [];
   private herdZ: number[] = [];
   private blockCooldown = 20;
-  /** A place where a driver has warned about reindeer: a herd nobody sees moves there. */
-  readonly called = { on: false, x: 0, z: 0 };
+  /** x, z pairs: places where drivers have warned about reindeer. A herd nobody sees moves to each. */
+  readonly called: number[] = [];
   private callT = 0;
 
   constructor(
@@ -302,22 +302,30 @@ export class Reindeer {
 
   private stepCalled(c: Ctx): void {
     this.callT -= c.dt;
-    if (!this.called.on || this.callT > 0) return;
+    if (!this.called.length || this.callT > 0) return;
     this.callT = CALL_CHECK_S;
-    const { x, z } = this.called;
+    for (let i = 0; i < this.called.length; i += 2) this.bringHerd(c, this.called[i], this.called[i + 1]);
+  }
+
+  private bringHerd(c: Ctx, x: number, z: number): void {
     if (dist2(x - c.px, z - c.pz) > CALL_MAX_M || this.world.pisteAt(x, z)) return;
     if (this.deer.some((d) => d.active && dist2(d.x - x, d.z - z) < CALL_THERE_M)) return;
     // spawnHidden also looks 4 s ahead, so it never lets a herd in for a driver coming straight at the place
     const far = dist2(x - c.cam.x, z - c.cam.z) > CALL_FAR_M;
     if (!c.fill && !far && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) return;
     for (let h = 0; h < HERDS; h++) {
-      if (!this.deer.every((d) => !d.active || d.herd !== h || this.unwatched(c, d))) continue;
+      if (!this.deer.every((d) => !d.active || d.herd !== h || (this.unwatched(c, d) && !this.calledTo(d)))) continue;
       for (const d of this.deer) if (d.herd === h) d.active = false;
       this.herdX[h] = x;
       this.herdZ[h] = z;
       this.placeHerd(h, x, z, 3 + this.rng.int(5));
       return;
     }
+  }
+
+  private calledTo(d: Deer): boolean {
+    for (let i = 0; i < this.called.length; i += 2) if (dist2(this.called[i] - d.x, this.called[i + 1] - d.z) < CALL_THERE_M) return true;
+    return false;
   }
 
   private unwatched(c: Ctx, d: Deer): boolean {

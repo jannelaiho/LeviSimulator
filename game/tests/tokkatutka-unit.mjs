@@ -218,20 +218,26 @@ const drive = (b, from, to, step = 10) => {
   ok(r.lies === 2 && r.told && !r.told.doubted, "believed again, the place can be warned about properly");
   b.put(M.SELF, "", r.told, 0);
   ok(!M.pressed(b, 2, true, 20, 0).told, "and then it is known");
+  const c = new M.Board();
+  c.put(7, "Aino", told(0, 0, { doubted: true }), 0);
+  c.put(M.SELF, "", M.pressed(c, 5, true, 0, 0).told, 0);
+  ok(M.pressed(c, 4, true, 0, 0).lies === 4, "also when another liar warned here first");
+  c.expire(3_600_000);
+  ok(M.pressed(c, 4, true, 0, 0).lies === 3, "an hour later they count again");
 }
 {
   const b = new M.Board();
   const warned = [9];
-  const called = { on: false, x: 0, z: 0 };
+  const called = [];
   b.put(7, "Aino", told(300, 0), 0);
   b.put(7, "Aino", told(100, 0, { real: false }), 0);
   b.put(8, "Veikko", told(200, 0, { doubted: true }), 0);
   b.put(8, "Veikko", told(900, 0), 0);
   M.tellVillage(b, 0, 0, warned, called);
   ok(warned.join() === "300,0,100,0", "cars slow down where they believe it, near enough");
-  ok(called.on && called.x === 200, "a herd goes to the nearest true place, believed or not");
+  ok(called.join() === "300,0,200,0", "a herd goes to each true place, believed or not");
   M.tellVillage(b, 5000, 0, warned, called);
-  ok(!warned.length && !called.on, "nothing far away");
+  ok(!warned.length && !called.length, "nothing far away");
 }
 
 const flat = {
@@ -258,7 +264,7 @@ const ctx = (over = {}) => ({
   const seen = { x: 0, z: 0 };
   const herdAt = (x, z, over) => {
     const r = new M.Reindeer(flat, 5);
-    Object.assign(r.called, { on: true, x, z });
+    r.called.push(x, z);
     r.stepCalled(ctx(over));
     return r;
   };
@@ -276,16 +282,27 @@ const ctx = (over = {}) => ({
   const full = (seen) => {
     const q = new M.Reindeer(flat, 5);
     for (let h = 0; h < 4; h++) q.placeHerd(h, 200, seen ? -200 : 200, 4);
-    Object.assign(q.called, { on: true, x: -300, z: 300 });
+    q.called.push(-300, 300);
     q.stepCalled(ctx());
     return [q.activeCount, q.nearest(-300, 300, 40, { x: 0, z: 0 }) < 40];
   };
   ok(!full(true)[1] && full(true)[0] === 16, "herds in view stay where they are");
   ok(full(false)[1] && full(false)[0] < 21, "one out of view moves over");
-  const fast = new M.Reindeer(flat, 5);
-  Object.assign(fast.called, { on: true, x: 0, z: -800 });
-  for (let z = 0; z > -700; z -= 1) fast.stepCalled(ctx({ dt: 1 / 40, pz: z, cam: new THREE.Vector3(0, 0, z), camVX: 0, camVZ: -40 }));
-  ok(fast.activeCount >= 3, "a fast driver coming straight at the place gets a herd too");
+  for (const gap of [150, 300, 600]) {
+    const fast = new M.Reindeer(flat, 5);
+    const met = [-800, -800 - gap].map((at) => {
+      fast.called.push(0, at);
+      return { at, n: 99 };
+    });
+    for (let z = 0; z > -800 - gap; z -= 1) {
+      fast.stepCalled(ctx({ dt: 1 / 40, pz: z, cam: new THREE.Vector3(0, 0, z), camVX: 0, camVZ: -40, frustum: { intersectsSphere: (s) => s.center.z < z } }));
+      for (const m of met) if (z === m.at + 200) m.n = fast.nearest(0, m.at, 50, seen);
+    }
+    ok(
+      met.every((m) => m.n < 50),
+      `a fast driver meets reindeer at both of two places ${gap} m apart`,
+    );
+  }
   ok(herdAt(300, -300).activeCount === 0, "never while the player looks at the place");
   ok(herdAt(0, -540).activeCount >= 3, "but far down the road it may appear");
   ok(herdAt(700, 0).activeCount === 0, "not where it would be cleared away again");

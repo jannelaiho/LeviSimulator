@@ -31,7 +31,6 @@ export class TokkaShare {
     this.answerAt ||= now + ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS;
   }
 
-  /** A warning the room could not take just now. */
   later(w: Warning): void {
     this.toSend.push(w);
   }

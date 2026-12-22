@@ -11,6 +11,9 @@ export function tagText(label: string): string {
     .trim();
   if (t.length > SHORT) t = t.replace(/\s*\([^)€]*\)/g, "");
   if (t.length <= MOST) return t;
-  const end = t.lastIndexOf(" ", MOST - 1);
-  return `${t.slice(0, end > 0 ? end : MOST - 1)}…`;
+  const price = /\s*\([^)]*€[^)]*\)$/.exec(t)?.[0] ?? "";
+  const words = t.slice(0, t.length - price.length);
+  const room = MOST - 1 - price.length;
+  const end = words.lastIndexOf(" ", room);
+  return `${words.slice(0, end > 0 ? end : room)}…${price}`;
 }

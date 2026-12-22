@@ -41,7 +41,7 @@ export function standLeftCars(s: SimState, cars: LeftCars, w: SimWorld, now: num
     if (!by) continue;
     const c = cars.others.get(by.key);
     if (v.id === d.current || isMoving(v) || reportOf(v) !== by.said) {
-      cars.take(by.key, v.id, now);
+      cars.take(by, v.id, now);
       v.leftBy = undefined;
       v.entered = true;
     } else if (!c || c.kind !== v.kind || c.color !== v.color || Math.hypot(c.x - p.x, c.z - p.z) > HIDE_M) {

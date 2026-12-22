@@ -274,6 +274,10 @@ for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M
   ok(isGround({ r: 1, g: 0, b: blue, a: pool }) && blue > Number(mark), "a tyre rut in a headlight beam is ink");
   ok(isGround({ r: 1, g: 1, b: 0, a: pool }) && 0 < Number(mark), "bare snow in a headlight beam is paper");
   ok(!isGround({ r: 1, g: 1, b: 1, a: pool }), "a white lens in its own glow is not taken for a tyre rut");
+  ok(!isGround({ r: 1, g: 1, b: blue, a: 0.35 }) && !isGround({ r: 1, g: 1, b: blue, a: 0 }), "only ground in a pool of light is drawn by its marks alone");
+  const red = Number(/vec3\( ([\d.]+), 1\.0, 1\.0 \) \);/.exec(fs.readFileSync(path.join(src, "art/manga/patch.ts"), "utf8"))?.[1]);
+  ok(red < 1 && Math.sqrt(red) > 0.985 && !isGround({ r: red, g: 0.9, b: 0.72, a: 0.23 }), "a cream lens under a street lamp is not taken for a tyre rut");
+  ok(ground.includes(`gl_FragColor = vec4(0.0, m, ${blue} * m, 1.0);`), "a fresh track flips the mark under it as well as the ink");
 }
 
 if (bad) process.exit(1);

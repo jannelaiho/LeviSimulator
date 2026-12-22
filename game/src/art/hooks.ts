@@ -163,7 +163,7 @@ export interface ArtModels {
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
   tree(type: number, lod: number): THREE.BufferGeometry | null;
   treeCards(): THREE.Texture;
-  /** Runs every frame at night with the player's own headlight pool: allocate nothing. */
+  /** Runs every frame at night with one car's headlight pool, or with the instanced mesh of all traffic's: allocate nothing. */
   layHeadlights(beam: THREE.Mesh, world: { heightAt(x: number, z: number): number }): void;
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;

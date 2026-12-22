@@ -82,4 +82,34 @@ for (let i = 0; i < at.count; i++) {
   v.fromBufferAttribute(at, i).applyMatrix4(beam.matrixWorld);
   assert.ok(Math.abs(v.y - heightAt(v.x, v.z) - 0.12) < 0.02, `vertex ${i} is off the ground`);
 }
+
+const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(5, 18).rotateX(-Math.PI / 2).translate(0, 0.2, -11), new THREE.MeshBasicMaterial(), 4);
+animeLampPools(pools.material);
+pools.frustumCulled = false;
+pools.count = 0;
+animeLayHeadlights(pools, { heightAt });
+assert.equal(pools.material.defines.LAID_POOLS, 1);
+assert.match(compile(pools.material, "basic").vertexShader, /transformed\.y = lay\[/);
+const crest = (x, z) => 6 - 0.002 * ((x - 40) ** 2 + (z + 25) ** 2);
+pools.count = 2;
+pools.setMatrixAt(0, root.matrixWorld);
+pools.setMatrixAt(
+  1,
+  new THREE.Matrix4()
+    .makeRotationY(2)
+    .scale(new THREE.Vector3(1.6, 1, 1.3))
+    .setPosition(52, 5.5, -20),
+);
+const laid = pools.geometry;
+for (let k = 0; k < 3; k++) animeLayHeadlights(pools, { heightAt: crest });
+assert.equal(pools.geometry, laid, "the mesh is prepared once");
+const spots = laid.getAttribute("position");
+assert.equal(spots.count, 12);
+const place = new THREE.Matrix4();
+for (let k = 0; k < 2; k++)
+  for (let i = 0; i < 12; i++) {
+    pools.getMatrixAt(k, place);
+    v.set(spots.getX(i), laid.getAttribute(`lay${Math.floor(i / 3)}`).array[k * 3 + (i % 3)], spots.getZ(i)).applyMatrix4(place);
+    assert.ok(Math.abs(v.y - crest(v.x, v.z) - 0.12) < 0.05, `pool ${k}, vertex ${i} is off the ground`);
+  }
 console.log("anime vehicles ok");

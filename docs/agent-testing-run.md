@@ -39,6 +39,8 @@ export default async ({ A, B, players, browser, lib }) => {
 
 The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again to rerun it. Player A joined first, so it has the lowest id and is the keeper of shared villagers. `touch stop` in the folder ends the run, as do half an hour without a new step, two hours in all and a browser that crashed, and `ready.out` then says `ended`. A step may take ten minutes, and `stop` waits for it. End the run before any other browser run, because it holds the runner slot. The players run the build made at the start: restart after a code change.
 
+**A full room.** `node tests/e2e/helpers/crowd.mjs --server http://127.0.0.1:8798 --room NAME --players 39 --mix 6,2,2 --seconds 60` (from `game/`) puts simulated players (walkers, skiers, drivers) in a room of a local Worker and prints the messages and kB per player and minute by kind, sent and received. It refuses a server that is not local. In a step file import the same script: `fillRoom({ server: lib.BASE, room })` joins 39 of them (`count` sets another number; past 40 in all they go to the next room) with the open player (`window.__leviNet.client.room` is the room), `crowd.add({ path, job })` adds one on a line of your own, `player.leave(4000)` then `player.join(room)` is a dropped connection, and `tallyPage(page)` counts what a real player sends and receives. The simulated players only move and chat, so count a shared encounter with real ones.
+
 **Fingers.** `lib.touchHands(page)` plays a phone page with real touches, several fingers at once: `down(id, at)`, `move(id, at)`, `up(id)` and `tap(at)`, where `at` is a selector or `{ x, y }`. A step that holds the stick and jumps with a second finger:
 
 ```js

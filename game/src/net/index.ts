@@ -465,7 +465,7 @@ export class Net {
       }
       case "help":
       case "?":
-        return this.chat.line("sys", onTouch("/nick NewName · /who · /room [name] · T or Enter to chat, Esc to cancel"));
+        return this.chat.line("sys", onTouch("/nick NewName · /who · /room [name] · Enter to chat, Esc to cancel"));
       default:
         return this.chat.line("err", `Unknown command /${cmd}. Try /help`);
     }

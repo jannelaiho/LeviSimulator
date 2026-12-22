@@ -818,7 +818,7 @@ export class QuestSystem {
         const def = QUEST_BY_ID.get(arg);
         this.o.choice.close();
         if (!def) return;
-        if (!this.coop.online) return this.o.toast("Co-op quests need other players online. (Connect from the title screen; T to chat.)", "bad");
+        if (!this.coop.online) return this.o.toast("Co-op quests need other players online. (Connect from the title screen; Enter to chat.)", "bad");
         if (this.coop.mine()) return this.o.toast("You're already in a co-op quest. Leave it first (talk to its giver).", "bad");
         this.coop.start(def);
         return;

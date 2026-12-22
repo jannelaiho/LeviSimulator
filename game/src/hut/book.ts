@@ -1,6 +1,7 @@
 import { escapeHtml } from "../ui/hud";
 import { lineText } from "./lines";
 import type { HutReply, HutRow } from "./proto";
+import { closeButton } from "../ui/closeButton";
 
 export const BOOK_CSS = `
 .hutbook{width:min(400px,calc(100vw - 24px));z-index:56;font-variant-numeric:tabular-nums}
@@ -69,6 +70,6 @@ export function renderBook(r: HutReply, news: string | null, maySignNow: boolean
   return (
     `<h2>Guest book</h2><p class="news">${escapeHtml(news ?? "Read it, sign it, and leave the pen where it was.")}</p>` +
     `<ol>${r.rows.map((q) => row(q, r.day)).join("")}</ol>` +
-    `<footer>${maySignNow ? '<button type="button" data-a="sign">Sign the book</button>' : ""}<button type="button" data-a="close">Close</button></footer>`
+    `<footer>${maySignNow ? '<button type="button" data-a="sign">Sign the book</button>' : ""}${closeButton()}</footer>`
   );
 }

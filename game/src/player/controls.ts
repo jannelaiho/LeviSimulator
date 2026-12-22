@@ -27,7 +27,11 @@ export class Controls {
   stick: { x: number; y: number; run: boolean } | null = null;
   private touchLock = false;
 
+  escAt = -Infinity;
+
   constructor(private canvas: HTMLCanvasElement) {
+    // first of all key listeners, so a game that keeps Esc for itself cannot hide it
+    window.addEventListener("keydown", (e) => e.code === "Escape" && (this.escAt = performance.now()), true);
     window.addEventListener("keydown", (e) => {
       if (typesIntoField(e)) return;
       // Tab must never reach the browser (it moves focus to the address bar), repeats included
@@ -61,7 +65,7 @@ export class Controls {
     });
     // a lock request granted after an overlay opened is handed straight back
     document.addEventListener("pointerlockchange", () => {
-      if (document.pointerLockElement === this.canvas && !this.wantLock) document.exitPointerLock?.();
+      if (document.pointerLockElement === this.canvas && !this.wantLock) this.unlock();
     });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener(

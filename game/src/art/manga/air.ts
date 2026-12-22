@@ -7,6 +7,10 @@ function mark(mat: THREE.ShaderMaterial): void {
   mat.fog = false;
 }
 
+/** The outer pixels of a point are only partly covered and would blend with what is behind into an ink ring. The smallest points keep the pixel in their middle. */
+const RIM =
+  "max( abs( gl_PointCoord.x - 0.5 ), abs( gl_PointCoord.y - 0.5 ) ) > max( 0.5 - 0.5 * fwidth( gl_PointCoord.x ), 0.51 * fwidth( gl_PointCoord.x ) )";
+
 export function inkFlakes(mat: THREE.ShaderMaterial): void {
   mark(mat);
   mat.vertexShader = mat.vertexShader
@@ -28,9 +32,23 @@ export function inkFlakes(mat: THREE.ShaderMaterial): void {
       ${stretched ? "c = vec2( dot( c, vec2( -vFlakeAxis.y, vFlakeAxis.x ) ) * vStretch, dot( c, vFlakeAxis ) );" : ""}
       float an = atan( c.y, c.x );
       float r = 0.4 + 0.07 * sin( an * 2.0 + vSeed * 31.0 ) + 0.04 * sin( an * 5.0 + vSeed * 77.0 );
-      if ( vA < 0.12 || length( c ) > r ) discard;
+      if ( vA < 0.12 || length( c ) > r || ${RIM} ) discard;
       gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );
     }`;
+}
+
+/** Snow blown along the ground: bare paper dots, seen only over a tone. Far dots under two pixels are left out, as they would only flicker. */
+export function inkLooseSnow(mat: THREE.PointsMaterial): void {
+  mat.blending = THREE.NoBlending;
+  mat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `float px = fwidth( gl_PointCoord.x );
+      if ( px > 0.6 || length( gl_PointCoord - 0.5 ) > max( 0.3, 0.71 * px ) || ${RIM} ) discard;
+      gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );`,
+    );
+  };
+  mat.customProgramCacheKey = () => "manga-loose-snow";
 }
 
 /** Smoke is a paper body with the middle tone on the side away from the light, laid on in dabs that thin out with age. */

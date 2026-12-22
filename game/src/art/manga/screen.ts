@@ -116,12 +116,46 @@ vec3 contour( float w0, float dist ) {
   return vec3( smoothstep( 0.4, 2.0, heavy ) * fade, smoothstep( 0.4, 1.6, thin ) * small, smoothstep( 0.4, 1.6, lit ) * fade );
 }
 
+bool isMark( vec4 g ) {
+  float hi = max( g.r, max( g.g, g.b ) );
+  return g.a < 0.02 && ( min( g.r, min( g.g, g.b ) ) > 0.97 || hi < 0.004 || ( g.g > 0.97 && max( g.r, g.b ) < 0.004 ) );
+}
+
+#ifndef LOW
+bool isSky( vec2 uv ) { return uOutdoor > 0.5 && texture2D( tDepth, uv ).r >= 0.999999; }
+#endif
+
+// A half-covered pixel holds a blend of two surfaces, and a blended light level means something else: such a pixel takes the side it is nearer to.
+vec4 oneSurface( vec2 uv ) {
+  vec2 c = texel( uv );
+  vec4 here = texture2D( tColor, c );
+  #ifndef LOW
+    vec2 x = vec2( 1.0 / uRes.x, 0.0 ), y = vec2( 0.0, 1.0 / uRes.y ), o = x;
+    vec4 a = texture2D( tColor, c + x ), b = texture2D( tColor, c - x );
+    vec4 u = texture2D( tColor, c + y ), d = texture2D( tColor, c - y );
+    if ( distance( u, d ) > distance( a, b ) ) { a = u; b = d; o = y; }
+    if ( distance( a, b ) > 0.2 && ! isSky( c ) ) {
+      // the sky is drawn later, so its colour here is only the black of an empty picture
+      bool skyA = isSky( c + o ), skyB = isSky( c - o );
+      if ( skyA != skyB ) here = skyA ? b : a;
+      else if ( ! skyA ) here = distance( here, a ) < distance( here, b ) ? a : b;
+    }
+  #endif
+  return here;
+}
+
+// how much the colour steps from one side to the other; a mark in the air is not part of the surface
+float colourStep( vec2 o ) {
+  vec4 a = texture2D( tColor, texel( gUv + o ) ), b = texture2D( tColor, texel( gUv - o ) );
+  if ( isMark( a ) || isMark( b ) ) return 0.0;
+  vec3 d = abs( sqrt( a.rgb ) - sqrt( b.rgb ) );
+  return max( d.r, max( d.g, d.b ) );
+}
+
+// the drawing on a surface: buttons, stickers, planks
 float detail( float dist ) {
   vec2 t = max( 1.0, uS * 1.1 ) / uRes;
-  vec3 a = sqrt( texture2D( tColor, gUv + vec2( t.x, 0 ) ).rgb ), b = sqrt( texture2D( tColor, gUv - vec2( t.x, 0 ) ).rgb );
-  vec3 c = sqrt( texture2D( tColor, gUv + vec2( 0, t.y ) ).rgb ), d = sqrt( texture2D( tColor, gUv - vec2( 0, t.y ) ).rgb );
-  vec3 g = abs( a - b ) + abs( c - d );
-  return smoothstep( 0.2, 0.4, max( g.r, max( g.g, g.b ) ) ) * ( 1.0 - smoothstep( 12.0, 42.0, dist ) );
+  return smoothstep( 0.2, 0.4, colourStep( vec2( t.x, 0.0 ) ) + colourStep( vec2( 0.0, t.y ) ) ) * ( 1.0 - smoothstep( 12.0, 42.0, dist ) );
 }
 
 // two sizes of tremor: the slow drift of an arm and the quick one of a cold hand
@@ -142,7 +176,7 @@ void main() {
   vec3 v = vec3( ( gUv * 2.0 - 1.0 ) * uProj.xy, -1.0 );
   float dist = -viewZ( dp ), w0 = 1.0 / dist;
   float px = 2.0 * uProj.y / uRes.y * uS;
-  vec4 tone = texture2D( tColor, gUv );
+  vec4 tone = oneSurface( gUv );
   bool sky = dp >= 0.999999 && uOutdoor > 0.5;
   float ink;
   // a mark in the air (art/manga/air.ts): alpha 0, white for paper, green for the middle tone and black for ink
@@ -162,8 +196,10 @@ void main() {
       vec3 l = contour( w0, dist );
     #endif
     ink = s.x;
-    float hair = l.y * step( 0.34, vn( pg * 0.05 + 40.0 ) );
-    float cut = max( l.z, 0.9 * detail( reach ) * step( s.y, 0.5 ) );
+    // the thin line on the lit side breaks off here and there, but close by it holds a pale figure off the pale snow
+    float hair = l.y * step( 0.34 * smoothstep( 8.0, 24.0, reach ), vn( pg * 0.05 + 40.0 ) );
+    // where an outline runs, a second line beside it would only hollow it out
+    float cut = max( l.z, 0.9 * detail( reach ) * ( 1.0 - max( l.x, hair ) ) * step( s.y, 0.5 ) );
     ink = mix( ink, 1.0, max( l.x, hair * step( s.x, 0.85 ) ) );
     // full light on pure black is a line somebody already drew: cutting it would leave two hollow ones
     float drawn = step( 0.99, tone.a ) * step( max( tone.r, max( tone.g, tone.b ) ), 0.02 );

@@ -9,6 +9,7 @@ declare module "../features/context" {
   interface Handles {
     recap: {
       show: (r?: Recap) => void;
+      soFar(): void;
       sleptAt: ((s: SimState) => string | null) | null;
     };
   }
@@ -32,8 +33,6 @@ const CSS = `
 .recap footer{display:flex;justify-content:flex-end;margin-top:6px}
 .recap button{min-height:36px;padding:0 12px;border:1px solid var(--rule);background:transparent;color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .recap button:hover,.recap button:focus-visible{background:var(--sign);color:var(--ink)}
-.snd-panel .recap-open{display:block;width:100%;margin:0 0 8px;min-height:36px;border:1px solid var(--rule);background:transparent;color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
-.snd-panel .recap-open:hover,.snd-panel .recap-open:focus-visible{background:var(--sign);color:var(--ink)}
 `;
 
 const markOf = (s: SimState): DayMark => ({
@@ -90,23 +89,16 @@ export default defineFeature("recap", {
       pop.show(auto);
     }
 
-    const panel = document.querySelector(".snd-panel .extra");
-    if (panel) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "recap-open";
-      b.textContent = "Day so far: skied, drinks, money";
-      b.addEventListener("click", () => {
-        const s = ctx.state();
-        const r = (mark ? recapOf(mark, markOf(s)) : null) ?? { day: dayOf(s), skiedM: 0, drinks: 0, crashes: 0, money: 0 };
-        withRaces(r);
-        show(r, `Day ${dayOf(s)} so far`, false);
-      });
-      panel.prepend(b);
+    function soFar(): void {
+      const s = ctx.state();
+      const r = (mark ? recapOf(mark, markOf(s)) : null) ?? { day: dayOf(s), skiedM: 0, drinks: 0, crashes: 0, money: 0 };
+      withRaces(r);
+      show(r, `Day ${dayOf(s)} so far`, false);
     }
 
     const handle: Handles["recap"] = {
       show: (r?: Recap) => show(r ?? { day: 1, skiedM: 0, drinks: 0, crashes: 0, money: 0 }, "Day recap", false),
+      soFar,
       sleptAt: null,
     };
     // test and debug sessions jump the clock across days all the time: only a test that asks (?recaptest) gets the card

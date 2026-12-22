@@ -1,5 +1,5 @@
 import type { Pt2, QCtx, QuestDef, QuestExtra, QuestRun, Target } from "../quests/defs";
-import { GIVERS } from "../quests/defs";
+import { GIVERS, lostT, REINDEER_PACE } from "../quests/defs";
 import { ringSpot } from "./steps";
 
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
@@ -53,6 +53,7 @@ const farewellNight: QuestDef = {
     return out;
   },
   target: (r, c) => {
+    if (r.step === 0 && r.k) return lostT(r, "Günther", "🎉");
     const f = farewell(c);
     return { ...f, label: r.step === 0 ? "Farewell night (with Günther)" : "Stand with Günther", icon: "🎉" };
   },
@@ -180,7 +181,7 @@ const poroParade: QuestDef = {
     const v = c.places.village;
     const g = c.giver("herder");
     const before = r.k;
-    c.follow(r, 6, RUDOLF_LOST);
+    c.follow(r, REINDEER_PACE, RUDOLF_LOST);
     if (r.step === 0) {
       if (!before && !r.k) r.n += c.moved;
       if (r.n >= PARADE_M && d2(r.x, r.z, v.x, v.z) < PARADE_R) {
@@ -206,11 +207,16 @@ const poroParade: QuestDef = {
       });
     return out;
   },
-  target: (r, c) => (r.step === 0 ? { ...c.places.village, label: "Middle of the village (with Rudolf-Pekka)", icon: "🦌" } : giverT(c, "herder", "🦌")),
+  target: (r, c) =>
+    r.k
+      ? lostT(r, "Rudolf-Pekka", "🦌")
+      : r.step === 0
+        ? { ...c.places.village, label: "Middle of the village (with Rudolf-Pekka)", icon: "🦌" }
+        : giverT(c, "herder", "🦌"),
   progress: (r, c) =>
     r.step === 0
       ? `${Math.round(d2(r.x, r.z, c.places.village.x, c.places.village.z))} m to the village${r.k ? " · he lost you! go back" : ""}`
-      : "bring him home",
+      : `bring him home${r.k ? " · he lost you! go back" : ""}`,
   done: 'The parade is over. Rudolf-Pekka walked in front, the whole way. Jouni says "Mm." It is a warm "Mm" again, but with pride.',
 };
 

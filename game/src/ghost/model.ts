@@ -93,6 +93,11 @@ export function ghostAt(r: Run, t: number, out: number[]): boolean {
   return t <= r.time;
 }
 
+export function ghostSpeed(r: Run, t: number): number {
+  const a = Math.min(r.d.length / STRIDE - 2, Math.floor(Math.max(0, t) / SAMPLE_DT)) * STRIDE;
+  return a < 0 ? 0 : Math.hypot(r.d[a + STRIDE] - r.d[a], r.d[a + STRIDE + 1] - r.d[a + 1]) / SAMPLE_DT;
+}
+
 export function ghostTimeAt(r: Run, s: number): number {
   const n = r.d.length / STRIDE;
   let prevS = r.d[3];

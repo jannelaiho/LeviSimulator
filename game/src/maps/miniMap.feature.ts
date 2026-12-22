@@ -1,5 +1,6 @@
 import { defineFeature } from "../features/context";
 import { addSettingToggle } from "../ui/audioSettings";
+import { TOUCH } from "../ui/device";
 import { MiniMap } from "./miniMap";
 
 declare module "../features/context" {
@@ -14,7 +15,8 @@ export default defineFeature("miniMap", {
     const interiors = ctx.get("interiors");
     const mini = new MiniMap(ctx.hud.root, ctx.world, ctx.get("net"), (id) => interiors.interiorWorld(id)?.door ?? null);
     addSettingToggle(
-      "Minimap (− / = zoom)",
+      "picture",
+      TOUCH ? "Minimap" : "Minimap (− / = zoom)",
       () => mini.visible,
       (on) => mini.setOn(on),
     );

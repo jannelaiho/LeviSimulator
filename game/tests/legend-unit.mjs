@@ -96,6 +96,16 @@ s = fresh({ happy_hour: 1 });
 L.legendOf(s);
 s.quests.done.contest = 2;
 ok(L.stepOf(s, "bartender") === 1, "credit is given once, not again on every read");
+s = fresh();
+L.legendOf(s);
+s.quests.done.lost_boot = 1;
+ok(L.advance(s, "lost_boot") === null && L.stepOf(s, "reception") === 0, "step 2's quest played first waits for step 1");
+s.quests.done.ski_pole = 2;
+a = L.advance(s, "ski_pole");
+ok(a && a.step === 2 && L.stepOf(s, "reception") === 2, "step 1 then credits the step 2 quest played before it");
+s = fresh({ hotel_inspection: 1, selfie: 1 });
+s.legend = { v: 1, steps: { reception: 0 } };
+ok(L.advance(s, "ski_pole").step === 2, "the finale is never credited along the way");
 s = { ...fresh(), quests: undefined };
 ok(L.standingOf(s) === 0, "a save with no quests at all starts at 0");
 

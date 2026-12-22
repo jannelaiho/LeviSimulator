@@ -23,6 +23,12 @@ import type { SimState } from "../sim/types";
 import { CoffeeFire } from "./fire";
 import { type Climber, climbers, COFFEE_REACH_M, drinkCoffee, LINES, newStep, SEEN_AFTER_S, SEEN_WITHIN_M, viewSpots, WALK, whereIs } from "./rules";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    sunrise: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     firstSunrise: FirstSunrise;

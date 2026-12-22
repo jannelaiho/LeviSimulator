@@ -180,6 +180,8 @@ export class Actors {
   private pose = newPose();
   brawl: Brawl | null = null;
   ghost = false;
+  /** right after somebody near is drawn, with the pose they got */
+  onDrawn: ((key: string, a: Actor, pose: Pose) => void) | null = null;
   private stub: Actor | null = null;
 
   get(key: string, outfit: Outfit, role: Role, tweak?: (l: Look, r: Rng) => void): Actor {
@@ -289,6 +291,7 @@ export class Actors {
       actPose(pose, a, t, gsp);
       if ((a.drunk ?? 0) > 0) drunkOverlay(pose, a.drunk!, t, a.seed);
       c.batch.add(a.x, a.y, a.z, a.yaw, pose, a.look, lod);
+      if (lod < 2) this.onDrawn?.(k, a, pose);
     }
   };
 }

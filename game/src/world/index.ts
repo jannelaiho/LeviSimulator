@@ -63,7 +63,7 @@ const LOAD_PAINT_TIMEOUT_MS = 50;
 export type WorldLoadProgress = (message: string) => void;
 
 export interface ExtraSolids {
-  collide(pos: { x: number; z: number }, r: number, feetY: number | undefined, minPost: number): boolean;
+  collide(pos: { x: number; z: number }, r: number, feetY: number | undefined, minPost: number, thrown?: boolean): boolean;
   climbShapes(x: number, z: number, r: number, out: ClimbShape[], n: number): number;
   near(x: number, z: number, r: number): boolean;
 }
@@ -222,15 +222,23 @@ function worldNormalAt(
   return out.set(H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e)).normalize();
 }
 
-function worldCollide(queries: WorldQueries, extras: ExtraSolids[], pos: THREE.Vector3, radius: number, feetY?: number, minPost?: number): boolean {
-  let hit = queries.collide(pos, radius, feetY);
-  if (radius <= 3 && collideDyn(pos, radius, feetY, minPost)) {
-    queries.collide(pos, radius, feetY);
+function worldCollide(
+  queries: WorldQueries,
+  extras: ExtraSolids[],
+  pos: THREE.Vector3,
+  radius: number,
+  feetY?: number,
+  minPost?: number,
+  thrown = false,
+): boolean {
+  let hit = queries.collide(pos, radius, feetY, thrown);
+  if (radius <= 3 && collideDyn(pos, radius, feetY, minPost, thrown)) {
+    queries.collide(pos, radius, feetY, thrown);
     hit = true;
   }
   for (let i = 0; i < extras.length && radius <= 3; i++)
-    if (extras[i].collide(pos, radius, feetY, minPost ?? 0)) {
-      queries.collide(pos, radius, feetY);
+    if (extras[i].collide(pos, radius, feetY, minPost ?? 0, thrown)) {
+      queries.collide(pos, radius, feetY, thrown);
       hit = true;
     }
   return hit;
@@ -606,7 +614,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
     isOnPath: (x, z) => queries.isOnPath(x, z),
-    collide: (pos, radius, feetY?: number, minPost?: number) => worldCollide(queries, extras, pos, radius, feetY, minPost),
+    collide: (pos, radius, feetY, minPost, thrown) => worldCollide(queries, extras, pos, radius, feetY, minPost, thrown),
     snowBankAt: (x, z) => {
       const d = bankField.depthAt(x, z);
       return d > 0 ? Math.max(0, d - roads.deck.at(x, z)) : 0;

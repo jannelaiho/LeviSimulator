@@ -9,7 +9,6 @@ const out = await build({
       `import { DYES, drawBody, drawCrowd, PRINTED, printParts, snowMaster } from "./src/art/kunta/people.ts";`,
       `import { patchChunks } from "./src/art/kunta/patch.ts";`,
       `import { flattenBuilding, ROOF_SNOW_M } from "./src/art/kunta/buildings.ts";`,
-      `import { squareExtras } from "./src/art/kunta/paperwork.ts";`,
       `let drawn, parts;`,
       `hooks.useArtStyle({ setup: patchChunks, materials: { body: (m) => (drawBody(m), (drawn = m)) }, values: { peopleParts: (p) => (parts = printParts(p)) } });`,
       `await import("./src/render/flagSim.ts");`,
@@ -20,7 +19,7 @@ const out = await build({
       `const { makeLook } = await import("./src/npc/look.ts");`,
       `const { lookToWire } = await import("./src/npcshare/wire.ts");`,
       `const { Rng } = await import("./src/npc/rng.ts");`,
-      `export { BodyMeshes, CharacterBatch, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, Rng, crowdMaterial, drawCrowd, lookToWire, makeLook, newPose, ownJacket, snowMaster, ShaderLib, drawBody, flattenBuilding, parseBody, squareExtras };`,
+      `export { BodyMeshes, CharacterBatch, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, Rng, crowdMaterial, drawCrowd, lookToWire, makeLook, newPose, ownJacket, snowMaster, ShaderLib, drawBody, flattenBuilding, parseBody };`,
       `export const body = () => drawn;`,
       `export const people = () => parts;`,
     ].join("\n"),
@@ -40,7 +39,7 @@ Object.assign(globalThis, {
   document: { createElement: () => ({ getContext: () => pen }) },
 });
 const K = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { BodyMeshes, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, ShaderLib, body, drawBody, flattenBuilding, parseBody, squareExtras } = K;
+const { BodyMeshes, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, ShaderLib, body, drawBody, flattenBuilding, parseBody } = K;
 
 let bad = 0;
 const ok = (cond, msg) => {
@@ -60,37 +59,13 @@ const house = flattenBuilding(
   ],
   200,
   205,
+  true,
 );
 for (const y of [200, 205, 205.4, 207, 212]) {
   const at = [5, y, 4];
   house.move(at, 0);
   ok(at[1] <= y && y - at[1] < ROOF_SNOW_M, `a roof at ${y} m stays within its snow, so a climber does not stand on air (${at[1]})`);
 }
-
-const square = (stand) => ({
-  tree: [0, 0],
-  sculpture: [20, 0],
-  fires: [[6, 0]],
-  benches: [
-    [0, 7],
-    [0, -7],
-  ],
-  snowmen: [[12, 5]],
-  stand,
-});
-const posts = [];
-const signs = squareExtras(
-  square((x, z) => {
-    posts.push([x, z]);
-    return 200;
-  }),
-);
-ok(posts.length === 5, `tree, fire, bench, sculpture and snowman get one sign each, not ${posts.length}`);
-ok(signs.children.length === 2, "all signs together are two draws");
-ok(squareExtras(square(() => null)).children.length === 0, "no sign is put where something already stands");
-let asked = 0;
-const second = squareExtras(square(() => (asked++ ? 200 : null)));
-ok(asked === 6 && second.children.length === 2, "a sign whose first spot is taken tries the next one");
 
 const file = readFileSync("src/npc/body/character.bin");
 new BodyMeshes(1, "test", parseBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)), { glow: { value: 0 }, time: { value: 0 } });

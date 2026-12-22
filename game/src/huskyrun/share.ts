@@ -1,3 +1,5 @@
+import { HUSKY_QID, validHusky } from "./proto";
+
 export const REPEAT_SECS = 8;
 export const RETRY_SECS = 1;
 
@@ -7,8 +9,8 @@ export class CatchNews {
   private until = 0;
   private sendIn = 0;
 
-  tell(start: number, at: number, until: number): void {
-    this.data = [start, at];
+  tell(day: number, at: number, until: number): void {
+    this.data = [day, at];
     this.until = until;
     this.sendIn = 0;
   }
@@ -28,4 +30,20 @@ export class CatchNews {
   unsent(): void {
     this.sendIn = RETRY_SECS;
   }
+}
+
+export interface QuestNet {
+  selfId: number;
+  onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
+}
+
+export function listenForCatches(net: QuestNet, caught: (nick: string, day: number, centisecs: number) => void): () => void {
+  const prev = net.onQuest;
+  net.onQuest = (id, nick, op, qid, data) => {
+    if (qid !== HUSKY_QID) return prev?.(id, nick, op, qid, data);
+    if (id !== net.selfId && validHusky(op, data)) caught(nick, data[0] as number, data[1] as number);
+  };
+  return () => {
+    net.onQuest = prev;
+  };
 }

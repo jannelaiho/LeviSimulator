@@ -1,7 +1,7 @@
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { defineFeature } from "../features/context";
 import { registerAction, PRIORITY } from "../player/actions";
-import { seedT, type Happening } from "../events/schedule";
+import { seedDay, type Happening } from "../events/schedule";
 import type { SimState } from "../sim";
 import { TIME_SCALE } from "../sim/timeScale";
 import { Actors } from "../events/actors";
@@ -23,8 +23,8 @@ import {
   runSpeed,
   TEAM_SIZE,
 } from "./sim";
-import { HUSKY_QID, validHusky } from "./proto";
-import { CatchNews } from "./share";
+import { HUSKY_QID } from "./proto";
+import { CatchNews, listenForCatches } from "./share";
 import { HuskyRunView } from "./view";
 
 declare module "../features/context" {
@@ -35,10 +35,12 @@ declare module "../features/context" {
 
 export const CALM_R = 4.5;
 const CLAIMED_KEY = "levi.husky.calmed";
+const CATCH_KEY = "levi.husky.catch";
 export const line = (eur: number): string =>
   `🐕 The dogs flop down panting at your feet. A musher jogs up, out of breath, and drives the team home. She presses €${eur} into your hand.`;
 export const helperLine = (nick: string, eur: number): string => `🐕 ${nick} calms the dogs. The musher saw you chasing them too and slips you €${eur}.`;
 const CHASE_NEAR = 150;
+const HELP_NEAR = 80;
 const CHASE_SPEED_MAX = 20;
 
 const CLOCK_SLACK_SECS = 5;
@@ -56,7 +58,10 @@ export class HuskyRunGlue {
   private calmTime = 0;
   private claimed = loadClaimed(CLAIMED_KEY);
   private forced: Happening | null = null;
+  private runId = "";
   private chased = 0;
+  private gained = 0;
+  private resumed = false;
   private approach = 0;
   private last = { x: 0, z: 0, t: -1 };
   private readonly a = [0, 0, 0, 0];
@@ -75,16 +80,21 @@ export class HuskyRunGlue {
     const h = this.forced ?? this.o.active() ?? (this.calmedAt >= 0 ? this.live : null);
     if (!h || h.id === this.claimed) {
       // a reload after calming it: the team is gone, so its beacon and marker are too
-      if (h) doneEncounters.add(h.id);
+      if (h) {
+        doneEncounters.add(h.id);
+        this.resumeNews(h);
+      }
       this.live = null;
       this.musher.on = false;
       this.view.hide();
       this.last.t = -1;
       return;
     }
-    if (this.live?.id !== h.id) {
+    if (this.runId !== h.id) {
+      this.runId = h.id;
       this.calmedAt = -1;
       this.chased = 0;
+      this.gained = 0;
       this.approach = 0;
       this.last.t = -1;
     }
@@ -131,7 +141,9 @@ export class HuskyRunGlue {
     if (l.t >= 0 && onFoot) {
       const step = Math.hypot(x - l.x, z - l.z);
       if (step / dt < CHASE_SPEED_MAX) {
-        if (Math.hypot(this.view.lead.x - x, this.view.lead.z - z) < CHASE_NEAR) this.chased += step;
+        const d = Math.hypot(this.view.lead.x - x, this.view.lead.z - z);
+        if (d < CHASE_NEAR) this.chased += step;
+        if (d < HELP_NEAR) this.gained += Math.max(0, Math.hypot(this.view.lead.x - l.x, this.view.lead.z - l.z) - d);
         this.approach += (step / dt - this.approach) * Math.min(1, dt * 3);
       }
     }
@@ -155,13 +167,23 @@ export class HuskyRunGlue {
     const h = this.live;
     if (!h || this.calmedAt >= 0) return 0;
     this.settle(h, this.o.time() - h.start);
-    this.news.tell(Math.round(seedT(h)), Math.round(realSecs(this.calmedAt) * 100), h.end);
+    const centisecs = Math.round(realSecs(this.calmedAt) * 100);
+    this.resumed = true;
+    this.news.tell(seedDay(h), centisecs, h.end);
+    saveClaimed(CATCH_KEY, `${h.id}|${centisecs}`);
     return calmPay({ chased: this.chased, teamSpeed: runSpeed(realSecs(this.calmedAt), realSecs(h.end - h.start)), approachSpeed: this.approach });
   }
 
-  heard(start: number, centisecs: number): number {
+  private resumeNews(h: Happening): void {
+    if (this.resumed) return;
+    this.resumed = true;
+    const [id, centisecs] = loadClaimed(CATCH_KEY).split("|");
+    if (id === h.id && centisecs) this.news.tell(seedDay(h), Number(centisecs), h.end);
+  }
+
+  heard(day: number, centisecs: number): number {
     const h = this.live;
-    if (!h || Math.round(seedT(h)) !== start) return 0;
+    if (!h || seedDay(h) !== day) return 0;
     const at = (centisecs / 100) * TIME_SCALE;
     const now = this.o.time() - h.start;
     if (!(at >= 0 && at <= h.end - h.start) || at > now + CLOCK_SLACK_SECS * TIME_SCALE) return 0;
@@ -170,8 +192,8 @@ export class HuskyRunGlue {
       return 0;
     }
     const near = this.last.t >= 0 && Math.hypot(this.view.lead.x - this.last.x, this.view.lead.z - this.last.z) < CHASE_NEAR;
-    this.settle(h, Math.min(at, now));
-    return near ? helperPay(this.chased, runSpeed(realSecs(this.calmedAt), realSecs(h.end - h.start))) : 0;
+    this.settle(h, at);
+    return near ? helperPay(this.gained, runSpeed(realSecs(this.calmedAt), realSecs(h.end - h.start))) : 0;
   }
 
   private settle(h: Happening, at: number): void {
@@ -231,13 +253,10 @@ export default defineFeature("huskyrun", {
     let time = 0;
     const glue = new HuskyRunGlue(view, { active: () => events.rules.active(time, "husky"), road: () => bus.path, stop: () => bus.stop, time: () => time });
     const gain = (amount: number, text: string): void => ctx.push({ type: "crime", cmd: { a: "gain", amount, text, kind: "good" } });
-    const prevQ = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== HUSKY_QID) return prevQ?.(id, nick, op, qid, data);
-      if (id === net.selfId || !validHusky(op, data)) return;
-      const eur = glue.heard(data[0] as number, data[1] as number);
+    const stopListening = listenForCatches(net, (nick, day, centisecs) => {
+      const eur = glue.heard(day, centisecs);
       if (eur) gain(eur, helperLine(nick, eur));
-    };
+    });
     ctx.onFrame("afterNpcs", (f) => {
       time = f.state.time;
       glue.update(time, f.pos.x, f.pos.z, f.state.player.mode === "walk" || f.state.player.mode === "ski");
@@ -267,7 +286,7 @@ export default defineFeature("huskyrun", {
     });
     ctx.debug("huskyrun", glue);
     ctx.onDispose(() => {
-      net.onQuest = prevQ;
+      stopListening();
       off();
       ctx.scene.remove(view.group);
       view.dispose();

@@ -112,8 +112,8 @@ export function calmPay(r: CalmResult): number {
   return Math.round(PAY_BASE + chase + fast + gentle);
 }
 
-export const HELP_MIN_M = 100;
+export const HELP_MIN_M = 60;
 
-export function helperPay(chased: number, teamSpeed: number): number {
-  return chased < HELP_MIN_M ? 0 : Math.round(chasePay(chased) + fastPay(teamSpeed) / 2);
+export function helperPay(gained: number, teamSpeed: number): number {
+  return gained < HELP_MIN_M ? 0 : Math.round(chasePay(gained) + fastPay(teamSpeed) / 2);
 }

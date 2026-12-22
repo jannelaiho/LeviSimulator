@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { flatSource } from "./flat-source.mjs";
 
 const saved = new Map();
 globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) };
@@ -143,8 +144,30 @@ ok(
   ].every((d) => !M.validHusky("done", d)),
   "values out of range or of another type are refused",
 );
-const relayed = M.validQuest("done", M.HUSKY_QID, [600, 12345]);
-ok(relayed?.data[0] === 600 && relayed.data[1] === 12345, "a server that does not know the message still relays it unchanged");
+const relayed = M.validQuest("done", M.HUSKY_QID, [624288, 12345]);
+ok(relayed?.data[0] === 624288 && relayed.data[1] === 12345, "a server that does not know the message still relays it unchanged");
+ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).data), "a number the relay clamped is refused, not taken for a team");
+ok(
+  /\w+\.qid===HUSKY_QID&&!validHusky\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))),
+  "the room checks the message",
+);
+
+{
+  const passed = [];
+  const heard = [];
+  const before = (...m) => passed.push(m);
+  const net = { selfId: 3, onQuest: before };
+  const stop = M.listenForCatches(net, (...m) => heard.push(m));
+  net.onQuest(4, "Aino", "prog", "treefall", [1, 2]);
+  ok(passed.length === 1 && heard.length === 0, "messages of other features are passed on");
+  net.onQuest(4, "Aino", "done", M.HUSKY_QID, [624288, 500]);
+  ok(String(heard) === "Aino,624288,500" && passed.length === 1, "a friend's catch is heard");
+  net.onQuest(3, "Me", "done", M.HUSKY_QID, [624288, 500]);
+  net.onQuest(4, "Aino", "done", M.HUSKY_QID, [624288]);
+  ok(heard.length === 1, "my own echo and malformed messages are ignored");
+  stop();
+  ok(net.onQuest === before, "disposing restores the earlier listener");
+}
 
 {
   const n = new M.CatchNews();
@@ -158,10 +181,16 @@ ok(relayed?.data[0] === 600 && relayed.data[1] === 12345, "a server that does no
 }
 
 {
-  const h = { id: "2:husky:0", kind: "husky", start: 600, end: 780 };
-  const mk = () => {
-    saved.clear();
-    const c = { time: 600, shown: null, hidden: false, active: h };
+  const WORLD_DAY = 624288;
+  const trip = (tripDay) => {
+    const start = (tripDay - 1) * 1440 + 660;
+    return { id: `${WORLD_DAY}:husky:0`, kind: "husky", start, end: start + 180, wofs: (WORLD_DAY - tripDay) * 1440 };
+  };
+  const relay = (m) => M.validQuest("done", M.HUSKY_QID, m).data;
+  const mk = (tripDay = 2, keep = false) => {
+    if (!keep) saved.clear();
+    const h = trip(tripDay);
+    const c = { h, time: h.start, shown: null, hidden: false, active: h };
     const lead = { x: 0, z: 0 };
     const view = {
       lead,
@@ -194,17 +223,18 @@ ok(relayed?.data[0] === 600 && relayed.data[1] === 12345, "a server that does no
   const a = mk();
   a.run(40, chaser(a.lead));
   ok(a.glue.calm() >= M.PAY_BASE, "the catcher is paid");
-  const [start, at] = a.glue.news.outgoing(0, a.c.time);
+  const [day, at] = relay(a.glue.news.outgoing(0, a.c.time));
+  ok(M.validHusky("done", [day, at]) && day === WORLD_DAY, "the catch survives the relay with a real world day");
   const paidOnce = a.glue.calm();
   ok(paidOnce === 0, "the catcher cannot calm the same team twice");
 
-  const b = mk();
+  const b = mk(9);
   b.run(40, chaser(b.lead));
-  ok(b.glue.heard(start + 1, at) === 0 && b.glue.calmedAt < 0, "a catch of another team is ignored");
-  ok(b.glue.heard(start, 100 * 100) === 0 && b.glue.calmedAt < 0, "a catch from the future is ignored");
-  const eur = b.glue.heard(start, at);
+  ok(b.glue.heard(day + 1, at) === 0 && b.glue.calmedAt < 0, "a catch of another team is ignored");
+  ok(b.glue.heard(day, 100 * 100) === 0 && b.glue.calmedAt < 0, "a catch from the future is ignored");
+  const eur = b.glue.heard(day, at);
   ok(eur > 0, "a friend who chased the team is paid when someone else calms it");
-  ok(b.glue.heard(start, at) === 0, "hearing it again pays nothing more");
+  ok(b.glue.heard(day, at) === 0, "hearing it again pays nothing more");
   ok(!b.glue.canCalm(b.lead.x, b.lead.z) && b.glue.calm() === 0, "nobody can calm it again");
   ok(b.glue.news.outgoing(9, b.c.time) === null, "only the catcher tells the room");
   a.run(1, () => 0);
@@ -212,15 +242,16 @@ ok(relayed?.data[0] === 600 && relayed.data[1] === 12345, "a server that does no
   ok(Math.abs(a.c.shown.dist - b.c.shown.dist) < 0.2 && b.c.shown.speed === 0, "both see the team stand at the same spot");
   b.run(M.MUSHER_TOTAL_SECS + 1, () => 0);
   ok(b.c.hidden && b.glue.live === null, "the friend sees the musher take the team away");
-  ok([...saved.values()].includes(h.id), "a reload keeps the friend's team gone");
+  ok([...saved.values()].includes(b.c.h.id), "a reload keeps the friend's team gone");
 
   const far = mk();
-  far.run(40, () => 5000);
-  ok(far.glue.heard(start, at) === 0 && far.glue.calmedAt >= 0, "someone far away is not paid, but the run ends for them too");
+  far.run(40, chaser(far.lead));
+  far.run(1, () => 5000);
+  ok(far.glue.heard(day, at) === 0 && far.glue.calmedAt >= 0, "someone who chased but went far away is not paid, but the run ends for them too");
 
   const late = mk();
   late.run(120, () => 5000);
-  late.glue.heard(start, at);
+  late.glue.heard(day, at);
   late.run(0.1, () => 5000);
   ok(late.c.hidden, "a player who joins after the handover does not find the team loose");
 
@@ -230,11 +261,32 @@ ok(relayed?.data[0] === 600 && relayed.data[1] === 12345, "a server that does no
   q.run(41, () => 0);
   p.glue.calm();
   q.glue.calm();
+  const earlier = p.glue.calmedAt;
   const np = p.glue.news.outgoing(0, 0);
   const nq = q.glue.news.outgoing(0, 0);
   p.glue.heard(...nq);
   q.glue.heard(...np);
-  ok(Math.abs(p.glue.calmedAt - q.glue.calmedAt) < 0.01, "two catches at the same moment settle on the earlier one");
+  ok(Math.abs(p.glue.calmedAt - earlier) < 0.01 && Math.abs(q.glue.calmedAt - earlier) < 0.01, "two catches at the same moment settle on the earlier one");
+
+  const w = mk();
+  w.run(40, () => 500 + 0.4 * (w.c.time % 2));
+  ok(w.glue.heard(day, at) === 0, "someone pottering about on the same road is not paid as a chaser");
+
+  const drop = mk();
+  drop.run(40, chaser(drop.lead));
+  drop.c.active = null;
+  drop.run(1, () => 0);
+  drop.c.active = drop.c.h;
+  drop.run(0.2, () => drop.lead.x);
+  ok(drop.glue.heard(day, at) > 0, "a short disconnect does not lose the chase");
+
+  const first = mk();
+  first.run(40, chaser(first.lead));
+  first.glue.calm();
+  const told = String(first.glue.news.outgoing(0, first.c.time));
+  const again = mk(2, true);
+  again.run(42, () => 0);
+  ok(String(again.glue.news.outgoing(0, again.c.time)) === told, "the catcher keeps telling the room after a reload");
 
   const s = (over, player) => ({ interior: null, blackout: null, brawl: null, ...over, player: { mode: "walk", bench: null, ...player } });
   ok(M.freeHands(s({}, {})) && M.freeHands(s({}, { mode: "ski" })), "on foot or skis outdoors you can calm the dogs");

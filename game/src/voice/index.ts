@@ -494,7 +494,7 @@ export class VoiceSystem {
       }
       this.mic = got;
     } catch {
-      if (this.settings.deviceId) {
+      if (dev || this.settings.deviceId) {
         if (dev === this.settings.deviceId) this.settings.deviceId = "";
         return this.openMic();
       }

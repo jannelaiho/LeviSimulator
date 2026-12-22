@@ -141,6 +141,9 @@ for (const [qid, op, data, sender, ...refused] of CASES) {
   ok(q.sent.length === 1, "a quest id the server does not know is relayed, as newer clients expect");
   q.say("done", "Bad Id", [1]);
   ok(q.sent.length === 1 && q.struck.join() === "2", "a malformed message is two strikes");
+  const forger = questRoom(Room, outdoors);
+  forger.say("roster", "roofload", [2, 20_000, 1, "0".repeat(24), "0".repeat(24)]);
+  ok(!forger.sent.length, "only the room itself tells which roofs are clear");
   const empty = questRoom(Room, { ...unseen, questTok: 0.5 });
   empty.say("done", "husky", [600]);
   ok(!empty.sent.length && empty.struck.join() === "1", "the message limit comes before the check");

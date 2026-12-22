@@ -770,6 +770,28 @@ export function validMinigame(qid: string, op: string, data: QuestData, sender: 
 }
 
 /**
+ * The heap a fixed snow cannon blows (src/snowcannon/): questId "cannon", mark [xCm, zCm of the cannon, seconds since it began,
+ * seconds until it is whole (may be negative), seconds until it goes]. The room keeps it (src/snowcannon/keep.ts), gives it to those who join, and
+ * takes one away with mark [xCm, zCm]. An older server relays it without keeping it, an older client ignores it.
+ */
+export const CANNON_QID = "cannon";
+export const HEAP_LIFE_S = 2880;
+export function validHeapMark(op: string, data: QuestData): boolean {
+  const [x, z, ago, ready, until] = data as number[];
+  return (
+    op === "mark" &&
+    data.length === 5 &&
+    data.every((v) => Number.isInteger(v)) &&
+    Math.max(Math.abs(x), Math.abs(z)) < 1e7 &&
+    ago >= 0 &&
+    until > 0 &&
+    ago + until <= HEAP_LIFE_S + 2 &&
+    ready >= -ago &&
+    ready <= until
+  );
+}
+
+/**
  * A net lifted from under the ice (src/fishnet/wire.ts), questId "fishnet": a fish is done [xCm, zCm, species, grams],
  * a find is mark [xCm, zCm, its place in FINDS]. An older server relays both, an older client ignores them.
  */

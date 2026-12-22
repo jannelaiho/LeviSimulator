@@ -2,11 +2,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { installSeed } from "./helpers/seededPage.mjs";
 import {
   GPU_ARGS,
   SLACK,
   SLOW,
   SOFTWARE,
+  hudLive,
   neutralQuery,
   realErrors,
   skipIntro,
@@ -84,7 +86,8 @@ const opt = {
   heap: false,
   top: 20,
   ski: false,
-  settle: 30,
+  settle: null,
+  seed: null,
   low: false,
   date: null,
   phone: false,
@@ -111,6 +114,7 @@ const WITH_VALUE = new Set([
   "profile",
   "top",
   "settle",
+  "seed",
   "do",
   "gfx",
   "dpr",
@@ -134,7 +138,7 @@ if (!base || !outDir) {
   console.error("usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--yaw r] [--dist m] [--pitch r]");
   console.error(
     "       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high]",
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name] [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name] [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
   );
   process.exit(2);
 }
@@ -178,7 +182,48 @@ if (CAM && (CAM.length !== 6 || CAM.some(Number.isNaN))) throw new Error("--cam 
 if (opt.freeze && (!SOFTWARE || opt.perf || opt.roots))
   throw new Error("--freeze needs the draw-less software WebGL mode (no GPU, --perf or --roots): otherwise the game draws over it");
 if (CAM && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
+const SEED = opt.seed === null ? null : Number(opt.seed);
+if (SEED !== null && !(Number.isInteger(SEED) && SEED >= 0 && opt.seed !== "")) throw new Error("--seed is a whole number, e.g. --seed 1");
+// a seeded frame is always 1/60 s, where a software frame is about 1/10 s, so the crowd needs more of them to fill in
+const SETTLE = Number(opt.settle ?? (SEED === null ? 30 : 120));
+const SEED_STEP_MS = 1000 / 60;
+const SEED_START_MS = 600_000;
+const SEED_DATE = "2026-01-15T12:00:00+02:00";
 const num = (v) => (v === null || v === "" ? null : Number(v));
+
+const frames = (page, n) =>
+  page.evaluate(
+    (n) =>
+      window.__seed
+        ? window.__seed.run(n)
+        : new Promise((res) => {
+            let i = 0;
+            const f = () => (++i < n ? requestAnimationFrame(f) : res());
+            requestAnimationFrame(f);
+          }),
+    n,
+  );
+
+async function enterSeeded(page) {
+  await page.evaluate(() => {
+    const title = window.__levi.state;
+    window.__seedTripBegun = () => window.__levi.state !== title;
+  });
+  await startNew(page);
+  const space = (type) =>
+    opt.phone
+      ? page.evaluate((t) => window.dispatchEvent(new KeyboardEvent(t, { code: "Space" })), type)
+      : page.keyboard[type === "keydown" ? "down" : "up"]("Space");
+  await page.evaluate(() => void window.__seed.run(Number.POSITIVE_INFINITY, window.__seedTripBegun));
+  await space("keydown");
+  const begun = await until(page, () => window.__seedTripBegun(), null, 45000);
+  await space("keyup");
+  if (!begun) return false;
+  await page.evaluate(() => window.__seed.pause());
+  await page.evaluate((ms) => window.__seed.restart(ms), SEED_START_MS);
+  await page.evaluate(`window.__seed.run(600, ${hudLive})`);
+  return page.evaluate(hudLive);
+}
 
 // Runs the real render path with the GL draw calls turned into no-ops, so the CPU time is the game's JS plus three's
 // traversal and state setup, not rasterisation (which software WebGL would drown it in).
@@ -207,18 +252,11 @@ async function profileFrames(page, ctx, stop, target) {
     },
     { ski: opt.ski },
   );
+  const resume = () => page.evaluate(() => void window.__seed?.run(Number.POSITIVE_INFINITY));
+  await resume();
   if (opt.ski && !(await until(page, () => window.__levi.state.player.mode === "ski", null, 10000))) throw new Error("the skis never went on");
-  const frames = (n) =>
-    page.evaluate(
-      (n) =>
-        new Promise((res) => {
-          let i = 0;
-          const f = () => (++i < n ? requestAnimationFrame(f) : res());
-          requestAnimationFrame(f);
-        }),
-      n,
-    );
-  await frames(Number(opt.settle));
+  await frames(page, Number(opt.settle ?? 30));
+  await resume();
   if (opt.ski) await page.keyboard.down("KeyW");
   await cdp.send("Profiler.enable");
   await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
@@ -295,12 +333,13 @@ try {
   page.setDefaultTimeout(120000 * SLOW);
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
-  if (!opt.perf && !opt.roots) await suppressDraws(page);
+  if (SEED !== null || (!opt.perf && !opt.roots)) await suppressDraws(page);
+  if (SEED !== null) await page.addInitScript(`(${installSeed})(window, ${JSON.stringify({ seed: SEED, stepMs: SEED_STEP_MS, date: SEED_DATE })})`);
   const query = `${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
-  await startNew(page);
-  if (!(await skipIntro(page, { synthetic: opt.phone }))) throw new Error("the HUD never came up");
+  if (SEED === null) await startNew(page);
+  if (!(SEED === null ? await skipIntro(page, { synthetic: opt.phone }) : await enterSeeded(page))) throw new Error("the HUD never came up");
 
   if (opt.time) {
     const [h, m = 0] = opt.time.split(":").map(Number);
@@ -338,6 +377,7 @@ try {
       },
       { ...target, cam },
     );
+    if (SEED !== null) await frames(page, 6);
     const arrived = await until(page, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, target, 10000);
     if (!arrived) throw new Error(`the player never reached ${stop.where}`);
     await page.evaluate((cam) => {
@@ -351,17 +391,10 @@ try {
     for (const code of opt.do) {
       const wait = /^(wait|frames):(\d+)$/.exec(code);
       if (wait) {
-        if (wait[1] === "wait") await page.waitForTimeout(Number(wait[2]));
-        else
-          await page.evaluate(
-            (n) =>
-              new Promise((res) => {
-                let i = 0;
-                const f = () => (++i < n ? requestAnimationFrame(f) : res());
-                requestAnimationFrame(f);
-              }),
-            Number(wait[2]),
-          );
+        const n = Number(wait[2]);
+        if (wait[1] === "frames") await frames(page, n);
+        else if (SEED === null) await page.waitForTimeout(n);
+        else await frames(page, Math.round(n / SEED_STEP_MS));
         continue;
       }
       const r = await page.evaluate(
@@ -373,15 +406,14 @@ try {
       );
       if (r !== undefined && r !== null) line_do.push(r);
     }
-    await page.evaluate(
-      (frames) =>
-        new Promise((res) => {
-          let n = 0;
-          const f = () => (++n < frames ? requestAnimationFrame(f) : res());
-          requestAnimationFrame(f);
-        }),
-      Number(opt.settle),
-    );
+    await frames(page, SETTLE);
+    if (SEED !== null) {
+      if (await page.evaluate(() => !!window.__levi.state.clockShared))
+        throw new Error("--seed needs an offline build (tests/e2e/look-serve.sh): a room's clock and players differ every run");
+      // the terrain shade worker answers in real time: let its last answer land on the picture
+      await page.waitForTimeout(1500);
+      await frames(page, 2);
+    }
 
     const seen = await page.evaluate(() => {
       const { camera, state, rig } = window.__levi;
@@ -409,20 +441,26 @@ try {
         window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
         window.__gfx.render(indoors ? L.interiors.scene : L.scene, L.camera, !indoors);
       }, CAM);
-      const file = path.join(outDir, `${opt.shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
-      await page.screenshot({ path: file, timeout: 30000 * SLACK });
-      line.shot = file;
     } else if (opt.shot) {
-      await page.evaluate(
-        () =>
-          new Promise((res) => {
-            if (!("__e2eDraw" in window)) return res();
-            window.__e2eDraw = 2;
-            const t0 = performance.now();
-            const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 120000 ? res() : setTimeout(f, 50));
-            f();
-          }),
-      );
+      if (SEED !== null) {
+        await page.evaluate(() => {
+          if ("__e2eDraw" in window) window.__e2eDraw = 2;
+          return window.__seed.run(2);
+        });
+      } else
+        await page.evaluate(
+          () =>
+            new Promise((res) => {
+              if (!("__e2eDraw" in window)) return res();
+              window.__e2eDraw = 2;
+              const t0 = performance.now();
+              const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 120000 ? res() : setTimeout(f, 50));
+              f();
+            }),
+        );
+    }
+    if (opt.shot) {
+      if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
       const file = path.join(outDir, `${opt.shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
       await page.screenshot({ path: file, timeout: 30000 * SLACK });
       line.shot = file;
@@ -431,23 +469,28 @@ try {
       Object.assign(
         line,
         await page.evaluate(
-          (ms) =>
+          ({ ms, seededFrames }) =>
             new Promise((res) => {
               const R = window.__levi.renderer;
               const dt = [],
                 calls = [],
                 tris = [];
-              let last = performance.now();
+              const realNow = window.__seed?.realNow ?? (() => performance.now());
+              let last = realNow();
               const t0 = last;
+              if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
+              void window.__seed?.run(Number.POSITIVE_INFINITY);
               const f = () => {
-                const now = performance.now();
+                const now = realNow();
                 dt.push(now - last);
                 last = now;
                 calls.push(R.info.render.calls);
                 tris.push(R.info.render.triangles);
-                if (now - t0 < ms) return requestAnimationFrame(f);
+                if (window.__seed ? dt.length < seededFrames : now - t0 < ms) return requestAnimationFrame(f);
                 const q = (a, p) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];
                 const r = (v) => +v.toFixed(2);
+                window.__seed?.pause();
+                if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = 0;
                 res({
                   frames: dt.length,
                   medianMs: r(q(dt, 0.5)),
@@ -461,7 +504,8 @@ try {
               };
               requestAnimationFrame(f);
             }),
-          Number(opt.perf) * 1000,
+          // every seeded run measures the same frames; a software frame takes over a second, so there only a few
+          { ms: Number(opt.perf) * 1000, seededFrames: SOFTWARE ? 12 : Math.ceil(Number(opt.perf) * 60) },
         ),
       );
     }
@@ -498,9 +542,13 @@ try {
               requestAnimationFrame(frame);
             };
             let all = null;
+            if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
+            void window.__seed?.run(Number.POSITIVE_INFINITY);
             const next = () => {
               const entry = roots.shift();
               if (!entry) {
+                window.__seed?.pause();
+                if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = 0;
                 resolve(result);
                 return;
               }
@@ -534,6 +582,7 @@ try {
     }
     if (Number(opt.profile) > 0) {
       line.profile = await profileFrames(page, ctx, stop, target);
+      await page.evaluate(() => window.__seed?.pause());
     }
     console.log(JSON.stringify(line));
   }

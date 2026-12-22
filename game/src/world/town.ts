@@ -8,7 +8,7 @@ import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoint
 import { hotelBuilding, picked } from "../roofstairs/plan";
 import { buildingClimb } from "../sim/climbShape";
 import { drawRoofLower } from "./drawnRoofs";
-import { type VenueSignPlacement, venueSignMesh } from "./venueSigns";
+import { SIGN_H, type VenueSignPlacement, venueSignMesh } from "./venueSigns";
 import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { FAR_PROPS } from "./farTris";
 import { rng, signedArea, walkPolyline } from "./util";
@@ -290,6 +290,7 @@ function protos() {
         { geo: box(1.0, 2.05, 0.12, 0, 1.03, 0.06), color: leaf },
         { geo: box(0.05, 0.05, 0.12, 0.38, 1.0, 0.14), color: c("#c8b070") },
       ]),
+    signPosts: new Proto([-0.6, 0.6].map((x) => ({ geo: cyl(0.06, 0.06, POST_SIGN_UP_M, 6, x, POST_SIGN_UP_M / 2 - SIGN_H / 2, 0), color: c("#3a2a1e") }))),
     porch: new Proto([
       { geo: box(2.4, 0.3, 1.7, 0, 0.0, 0.85), color: c("#4a3626") },
       ...snowPillow(2.42, 1.72, 0.18, 0, 0.15, 0.85),
@@ -363,6 +364,12 @@ interface DetailChunk {
 
 const TRIM_CHUNK = 120;
 const CHIMNEY_SUNK_M = 0.4;
+const SIGN_UP_M = 4.1;
+/** A venue the map puts out in the open, with no house, has its sign on two posts. */
+const POST_SIGN_UP_M = 2.1;
+/** How far below the top of the wall a roof edge can hang, and how far out it reaches past a sign on the wall. */
+const EAVE_M = 0.5,
+  EAVE_OUT_M = 0.9;
 
 interface EdgeFrame {
   ax: number;
@@ -554,6 +561,8 @@ export class Town {
   readonly lampHeadMat: THREE.MeshBasicMaterial;
   lampCount = 0;
   readonly doors: DoorInfo[] = [];
+  /** Venues whose building already carries its name over the door. */
+  private readonly ownSigns = new Set<string>();
   readonly venueFronts: VenueFront[] = [];
   readonly chimneys: number[] = [];
   readonly eaves: number[][] = [];
@@ -654,6 +663,10 @@ export class Town {
     this.detailMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.detailMat, glowU, hf.half, { scale: 1.2 });
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    const m4 = new THREE.Matrix4();
+    for (const v of f.venues)
+      if (!this.doors.some((d) => d.venue?.id === v.id))
+        det.at(v.door[0], v.door[1]).add(P.signPosts, place(v.door[0], hf.heightAt(v.door[0], v.door[1]), v.door[1], 0, 1, 1, 1, m4));
     for (const k of det.map.keys()) {
       const [cx, cz] = det.centre(k);
       const m = deferredMeshes.mesh(det, k, this.detailMat, 1500, FAR_PROPS);
@@ -729,15 +742,19 @@ export class Town {
     const signHalo: number[] = [];
     const venueSigns: VenueSignPlacement[] = [];
     for (const v of f.venues) {
-      let dx = v.door[0] - v.x,
-        dz = v.door[1] - v.z;
+      const front = this.doors.find((d) => d.venue?.id === v.id);
+      let dx = front?.nx ?? v.door[0] - v.x,
+        dz = front?.nz ?? v.door[1] - v.z;
       const dl = Math.hypot(dx, dz) || 1;
       dx /= dl;
       dz /= dl;
-      const gx = v.door[0] + dx * 0.4,
-        gz = v.door[1] + dz * 0.4;
-      const gy = hf.heightAt(v.door[0], v.door[1]);
-      venueSigns.push({ venue: v, x: gx, y: gy + 3.8, z: gz, yaw: Math.atan2(dx, dz) });
+      const gx = front?.x ?? v.door[0] + dx * 0.4,
+        gz = front?.z ?? v.door[1] + dz * 0.4;
+      const gy = front?.y ?? hf.heightAt(v.door[0], v.door[1]);
+      const eave = this.venueFronts.find((d) => d.venue.id === v.id)?.top ?? Infinity;
+      const up = front ? SIGN_UP_M : POST_SIGN_UP_M;
+      const out = gy + up + SIGN_H / 2 > eave - EAVE_M ? EAVE_OUT_M : 0;
+      if (!this.ownSigns.has(v.id)) venueSigns.push({ venue: v, x: gx, y: gy + up, z: gz, yaw: Math.atan2(dx, dz), out });
       const c = new THREE.Color(SIGN_COLORS[v.kind] ?? "#ffffff").lerp(warm, 0.5);
       lights.push({
         x: gx + dx * 1.5,
@@ -752,7 +769,7 @@ export class Town {
       glow.village?.add(gx, gz, dx, dz, 8, 3.7, 0.55);
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
-    if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, artModel("venueBoard") ?? signBoard));
+    if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, artModel("venueBoard") ?? signBoard, (x, z) => !q.nearBuilding(x, z, 0.15)));
     const signGlow = haloPoints(signHalo, "#ffb070", 5);
     artMaterial("signHalo", signGlow.material as THREE.PointsMaterial);
     this.group.add(signGlow);
@@ -1128,8 +1145,10 @@ export class Town {
       else if (lm === "chapel") LK.chapelTower(lc);
       else if (lm === "panorama") LK.panorama(lc);
       else if (lm === "oldpals") LK.oldPals(lc);
-      else if (lm === "iihku") LK.iihku(lc);
-      else if (lm === "levintori") LK.hotelBlade(lc);
+      else if (lm === "iihku") {
+        LK.iihku(lc);
+        if (venue) this.ownSigns.add(venue.id);
+      } else if (lm === "levintori") LK.hotelBlade(lc);
     }
     if (lm === "myllyn") LK.myllyn(lc);
     if (coreAll && !lm && !this.sinking) {

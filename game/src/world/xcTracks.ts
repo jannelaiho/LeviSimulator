@@ -424,7 +424,7 @@ export class XcTracks {
       this.solids.push(b.x, b.z, 0.92, 0.08, b.yaw);
       wood.add(box(2.0, 0.08, 0.36, "#3f2e20"), place(b.x - fx * 0.1, y + 2.3, b.z - fz * 0.1, b.yaw));
       const g = quad(1.66, 1.14, [0, 1 - ((i + 1) * BH) / boardCv.height, 1, 1 - (i * BH) / boardCv.height]);
-      btex.add(new Proto([{ geo: g.rotateY(Math.PI), color: white }], true), place(b.x + fx * 0.045, y + 1.6, b.z + fz * 0.045, b.yaw));
+      btex.add(new Proto([{ geo: g.rotateY(Math.PI), color: white }], true), place(b.x + fx * 0.07, y + 1.6, b.z + fz * 0.07, b.yaw));
     });
     this.counts.boards = net.boards.length;
 
@@ -468,7 +468,7 @@ export class XcTracks {
     if (!tex.empty) {
       const m = new THREE.Mesh(
         tex.geometry(),
-        new THREE.MeshLambertMaterial({ map: atlasTex, emissive: "#ffffff", emissiveIntensity: 0.12, emissiveMap: atlasTex }),
+        artMaterial("signs", new THREE.MeshLambertMaterial({ map: atlasTex, emissive: "#ffffff", emissiveIntensity: 0.12, emissiveMap: atlasTex })),
       );
       m.name = "xc-signs";
       m.matrixAutoUpdate = false;
@@ -478,7 +478,7 @@ export class XcTracks {
     if (!btex.empty) {
       const m = new THREE.Mesh(
         btex.geometry(),
-        new THREE.MeshLambertMaterial({ map: boardTex, emissive: "#ffffff", emissiveIntensity: 0.15, emissiveMap: boardTex }),
+        artMaterial("signs", new THREE.MeshLambertMaterial({ map: boardTex, emissive: "#ffffff", emissiveIntensity: 0.15, emissiveMap: boardTex })),
       );
       m.name = "xc-boards";
       m.matrixAutoUpdate = false;

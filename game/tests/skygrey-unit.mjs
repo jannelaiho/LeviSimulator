@@ -62,7 +62,7 @@ for (const [date, hour] of [
   const blues = [snowing.zenith, snowing.mid, snowing.horizon];
   ok(clear.zenith > 0.6, `clear sky is blue on ${date} at ${hour}:00 (${clear.zenith.toFixed(2)})`);
   ok(Math.max(...blues) < 0.35, `snowfall sky is grey on ${date} at ${hour}:00 (${blues.map((b) => b.toFixed(2)).join(", ")})`);
-  ok(snowing.contrast < 0.6 * clear.contrast, `shadows are paler in snowfall on ${date} at ${hour}:00 (${(snowing.contrast / clear.contrast).toFixed(2)})`);
+  ok(snowing.contrast < 0.3 * clear.contrast, `shadows are paler in snowfall on ${date} at ${hour}:00 (${(snowing.contrast / clear.contrast).toFixed(2)})`);
 }
 
 const steps = [0.25, 0.45, 0.65, 0.9].map((c) => look(FEB, 12, c).zenith);

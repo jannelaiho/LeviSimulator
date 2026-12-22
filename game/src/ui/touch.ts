@@ -111,7 +111,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tc .b.tc-h{flex-direction:column;gap:1px;padding:4px 0 0;border-radius:50%}
 .tc-h .ic{width:26px;height:26px}
-.tc-h .cap{font:700 10px/1 var(--f-body);text-transform:none;letter-spacing:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-h .cap{font:700 11px/1 var(--f-body);text-transform:none;letter-spacing:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tc-h .cap:empty{display:none}
 .tc .b.tc-emo{width:48px;height:48px;padding:0;border-radius:50%}
 .tc-emo .ic{width:26px;height:26px}
@@ -123,6 +123,12 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 /* phone: full size (no zoom), 44 px back button and rows, the screen scrolls */
 html.touch .ph-head button{min-width:44px;min-height:44px;box-sizing:border-box;display:grid;place-items:center;font-size:24px;padding:0}
 html.touch .ph-head{padding:4px 10px 4px 4px}
+html.touch .ph-head .fg-tabs button{padding:0 11px;font-size:14px}
+html.phone .ph-head .fg-tabs button.on{display:none}
+html.touch .ph .ph-in :is(input,button){min-height:40px;box-sizing:border-box}
+html.touch .ph :is(.pf-sheet .rw :is(button,input),.nt-list button,.ph-tg .ph-btn){box-sizing:border-box;min-width:44px;min-height:40px}
+html.touch .ph :is(.pf-sheet .rw button,.ph-tg .ph-btn){display:inline-flex;align-items:center;justify-content:center;padding:0 11px}
+html.touch .ph .ph-row input[type=checkbox]{width:22px;height:22px}
 html.touch .ph-row{min-height:44px}
 html.touch .ph-scr{overflow-y:auto}
 html.touch .ph-sf .bar button{min-width:44px;height:44px}
@@ -165,6 +171,23 @@ html.phone .mg{left:200px;top:10px}
 html.phone .drv-heat{top:8px;font-size:12px;padding:6px 8px 4px;white-space:nowrap}
 html.phone .drv-police{left:210px;top:134px;transform:none;font-size:14px;padding:8px 9px 6px;white-space:nowrap}
 html.phone .wanted{left:473px;transform:none}
+/* text inside the plates above: 17 px is 11 px on the glass after the .66 zoom */
+html.phone .hud-tl{max-width:290px}
+html.phone :is(.hud-tl,.hud-bl,.hud-tr) :is(.bar,small,.hud-cash,.hud-piste),html.phone .drv-panel :is(.drv-name,.drv-tag,.drv-speed small),
+html.phone :is(.enc-line,.hud-prompt,.hud-prompt b,.net-chat,.net-chat .ln .ts,.net-status,.so-line,.so-line .k,.so-line .k b),
+html.phone .ev-panel:not(.ev-mirror),html.phone .ev-panel:not(.ev-mirror) .row :is(.t,small),html.phone .ev-panel:not(.ev-mirror) .foot,
+html.phone :is(.bg-hud,.bg-hud .h,.bg-hud .opt b,.bg-meter .lab,.mg,.mg .msg,.mg .help,.mg table){font-size:17px}
+html.phone .hud-tl .bar{width:auto}
+html.phone .ui:has(.net-chat-in.show) .drv-heat{visibility:hidden}
+html.phone .enc-line{position:relative;width:fit-content;max-width:100%;padding:5px 7px}
+html.phone .enc-line>:first-child{white-space:normal}
+html.phone .enc-line::after{content:"";position:absolute;inset:-26px 0 -6px}
+html.phone .qt{margin-top:8px;padding-top:8px}
+html.phone .qt :is(.qt-h,.qt-s,.qt-p){font-size:17px;line-height:1.25}
+html.phone .qt .qt-h :is(span,.qt-x){color:var(--paper)!important}
+html.phone .qt .qt-x{position:relative}
+html.phone .qt .qt-x::after{content:"";position:absolute;inset:-18px -14px -22px -34px}
+html.phone .qt .qt-w{display:none}
 html.phone .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:92px}
 html.phone .net-chat{bottom:auto;top:calc(100% - 330px);left:160px}
 html.phone .hud-prompt{bottom:190px}
@@ -176,6 +199,18 @@ html.phone .card{zoom:.8;max-height:118vh;overflow:auto;min-width:0}
 html.phone .map.card{zoom:1}
 html.phone .title-menu{padding:8px 0 8px calc(16px + env(safe-area-inset-left));width:min(440px,58vw)}
 html.phone .pf-chars{zoom:.72}
+/* 56 px is 40 px on the glass after the .72 zoom */
+html.phone .pf-acts{gap:0 22px}
+html.phone .pf-chars :is(.pf-link,.pf-play,.net-title label){display:inline-flex;align-items:center;box-sizing:border-box;min-height:56px}
+html.phone .pf-chars :is(.pf-link,.net-title label){font-size:16px!important}
+html.phone .pf-chars .pf-side{flex:1 1 200px;flex-flow:row wrap;justify-content:flex-start;gap:0 22px}
+html.phone .pf-chars .pf-side .pf-hotel{flex-direction:column;align-items:flex-start;justify-content:center;text-align:left}
+html.phone .pf-side .pf-hotel small{margin-left:0}
+html.phone .pf-chars .net-title{gap:0 22px}
+html.phone .pf-chars .net-title input:is([type=checkbox],[type=radio]){width:20px!important;height:20px!important}
+html.phone .pf-chars :is(.pf-card .sub,.pf-first,.pf-play){font-size:16px}
+html.phone .pf-more::after{content:"";position:absolute;inset:-14px -13px}
+html.phone .title-styles button{padding:12px 4px}
 html.phone .title h1{font-size:24px}
 html.phone .title p{margin:4px 0 10px;font-size:13px}
 html.phone .title .fine{display:none}

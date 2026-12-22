@@ -1,4 +1,5 @@
 import { defineFeature } from "../features/context";
+import { PHONE } from "../ui/device";
 import { ENTRIES } from "../guide/catalogue";
 import { onFeedStat } from "../player/frostafeed";
 import type { SimState } from "../sim";
@@ -106,13 +107,14 @@ export default defineFeature("arrival", {
       const t = (e.target as HTMLElement).closest<HTMLElement>("[data-a]");
       const s = ctx.state() as WithArrival;
       const a = s.arrival;
-      if (!t || !a) return;
-      if (t.dataset.a === "skip") {
+      if (!a) return;
+      const act = t?.dataset.a ?? (PHONE ? "mark" : "");
+      if (act === "skip") {
         a.off = true;
         const c = stepNow(a);
         if (c && guide.isMarked(markId(c))) guide.clearWaypoint();
         draw(a);
-      } else if (t.dataset.a === "mark") {
+      } else if (act === "mark") {
         const c = stepNow(a);
         if (!c) return;
         if (guide.isMarked(markId(c))) guide.clearWaypoint();

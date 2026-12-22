@@ -537,6 +537,50 @@ export const holdOffHappenings = (page, kinds = ["storm"]) =>
     rules.around = (now) => around(now).filter((h) => !held.includes(h.kind));
   }, kinds);
 
+export const visibleCentre = (page, selector) =>
+  page.evaluate((s) => {
+    const e = [...document.querySelectorAll(s)].find((q) => q.getBoundingClientRect().width > 0 && getComputedStyle(q).display !== "none");
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, selector);
+
+// each event names one finger only: a finger left out of a touchMove stays down, and a touchEnd lifts just the one it names
+export async function touchHands(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const fingers = new Map();
+  const spot = async (at) => {
+    const p = typeof at === "string" ? await visibleCentre(page, at) : at;
+    if (!p) throw new Error(`nothing to touch at ${at}`);
+    return { x: p.x, y: p.y };
+  };
+  const send = (type, id, p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ ...p, id, radiusX: 8, radiusY: 8, force: 1 }] });
+  const hands = {
+    async down(id, at) {
+      const p = await spot(at);
+      fingers.set(id, p);
+      await send("touchStart", id, p);
+    },
+    async move(id, to) {
+      if (!fingers.has(id)) throw new Error(`finger ${id} is not down`);
+      const p = await spot(to);
+      fingers.set(id, p);
+      await send("touchMove", id, p);
+    },
+    async up(id) {
+      if (!fingers.has(id)) throw new Error(`finger ${id} is not down`);
+      await send("touchEnd", id, fingers.get(id));
+      fingers.delete(id);
+    },
+    async tap(at, { id = 9, ms = 80 } = {}) {
+      await hands.down(id, at);
+      await sleep(ms);
+      await hands.up(id);
+    },
+  };
+  return hands;
+}
+
 // the shared world clock only runs online; a build served without the Worker reads its own
 export async function setClock(page, time) {
   const [h, m = 0] = time.split(":").map(Number);

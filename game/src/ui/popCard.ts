@@ -1,4 +1,5 @@
 import { closeAudioSettings } from "./audioSettings";
+import { focusFirst } from "./panelKeys";
 
 export interface PopCard {
   isOpen(): boolean;
@@ -36,7 +37,7 @@ export function popCard(card: HTMLElement, showS: number): PopCard {
     hover = false;
     card.classList.add("show");
     clearTimeout(fadeT);
-    if (!auto) return;
+    if (!auto) return focusFirst(card);
     const wait = (): void => {
       if (hover) fadeT = window.setTimeout(wait, 1500);
       else hide();

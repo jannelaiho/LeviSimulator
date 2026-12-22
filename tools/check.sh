@@ -43,7 +43,24 @@ if [ "$only" != tests ]; then
   # Formatting is checked, never fixed here: a fix made during the run leaves a dirty tree after the passing run, and
   # test:pr then posts no record.
   step='biome format'
-  npx biome format . ../places/*/content >/dev/null 2>&1 || {
+  report=$(npx biome format --reporter=github --max-diagnostics=none . ../places/*/content 2>&1) || {
+    unformatted=$(printf '%s\n' "$report" | sed -n 's/^::error title=format,file=\([^,]*\),.*/\1/p' | sort -u)
+    if [ -z "$unformatted" ]; then
+      printf '%s\n' "$report" >&2
+      printf 'check.sh: the format check could not read every file (see above)\n' >&2
+      exit 1
+    fi
+    printf '%s\n' "$report" | grep '^::error ' | grep -v '^::error title=format,' >&2 || true
+    # A shallow checkout, as on GitHub, has no origin/main.
+    main=$(git rev-parse -q --verify origin/main) ||
+      { git fetch -q --depth=1 origin main 2>/dev/null && main=$(git rev-parse -q --verify FETCH_HEAD); } || main=
+    printf '%s\n' "$unformatted" | while IFS= read -r file; do
+      file=${file#"$root"/}
+      note=
+      [ -z "$main" ] || ! git cat-file -e "$main:$file" 2>/dev/null ||
+        ! git diff --quiet "$main" -- "$root/$file" || note=' (the same on main, so this branch did not change it)'
+      printf 'check.sh: not formatted: %s%s\n' "$file" "$note" >&2
+    done
     printf 'check.sh: some files are not formatted. Run `npm run format` from game/, commit the result, then run this again.\n' >&2
     exit 1
   }

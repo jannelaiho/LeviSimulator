@@ -8,7 +8,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "injured",
-  hash: 21,
   inToday: false,
   alert: { title: "Injured skier on the slope", text: "Someone is down and can't get up. Call ski patrol or tow them down.", at: true },
   plan: ({ day, P, add, rnd }) => {

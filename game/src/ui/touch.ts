@@ -5,9 +5,9 @@ import { equipShown } from "../equip/slot";
 import { PromptHider } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
-import { closePopCard } from "./popCard";
 import { radioVolume, toggleRadio } from "../radio/api";
 import { QUIET_CSS, QUIET_MODES, TaskFold } from "./hudQuiet";
+import { closePopCard } from "./popCard";
 import { touchFullscreenEntry } from "./pwa";
 import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
@@ -244,12 +244,10 @@ html.touch:not(.phone) .net-chat{bottom:200px}
 html.touch:not(.phone) .net-chat-in{left:27%;width:46%;top:56px;bottom:auto;z-index:5}
 html.touch:not(.phone) .net-chat-in input{font-size:16px}
 html.touch:not(.phone) .net-chat.open{left:27%;width:46%;top:106px;bottom:auto;max-height:36vh;z-index:5}
-/* between the stick and the pedals: its answers are buttons too */
-@media (min-width:640px){
-html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{left:calc(166px/.66);right:calc(312px/.66);width:fit-content;max-width:none;margin:0 auto;transform:none;box-sizing:border-box}
+/* between the stick and the handbrake, above the horn: its answers are buttons too */
+html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{left:calc(156px/.66);right:calc(170px/.66);width:fit-content;max-width:none;margin:0 auto;transform:none;box-sizing:border-box}
+html.phone:has(.tc[data-m=drive][data-drive-action=context]) .so-line{right:calc(204px/.66)}
 html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line .t{white-space:normal}
-}
-@media (min-width:640px) and (max-width:720px){html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{right:calc(282px/.66)}}
 /* 667 and 568 px wide phones */
 @media (max-width:720px){
 html.phone .hud-bl{bottom:136px}
@@ -372,9 +370,6 @@ export class TouchControls {
     this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
     this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
     this.gearEntry = this.menuEntry(MENU.gear, () => this.openOne("equip", this.hBtn, -1, true));
-    this.bailEntry = this.menuEntry("Bail out", () => {
-      if (driveActionOf(this.c.e) === "bail" || driveActionOf(this.c.e) === "exit") tapKey("KeyE");
-    });
     this.radioEntry = this.menuEntry(
       MENU.radio,
       () => {
@@ -390,6 +385,9 @@ export class TouchControls {
     this.menuEntry(MENU.settings, () => document.querySelector<HTMLElement>(".snd-btn")?.click());
     touchFullscreenEntry(this.top, () => this.setMenu(false));
     if (o.toTitle) this.menuEntry(MENU.title, o.toTitle);
+    this.bailEntry = this.menuEntry("Bail out", () => {
+      if (driveActionOf(this.c.e) === "bail" || driveActionOf(this.c.e) === "exit") tapKey("KeyE");
+    });
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round sm", "", "KeyF", "hold");
@@ -654,25 +652,26 @@ export class TouchControls {
       this.wordsT = 0;
     }
     root.toggle("drive-moving", this.m3.moving);
-    const open = this.fold.update(this.task, performance.now());
-    root.toggle("task-open", quiet && open);
+    root.toggle("task-open", quiet && this.fold.isOpen(performance.now()));
     const bail = mode === "drive" && driveActionOf(c.e) === "bail";
     show(this.bailEntry, bail);
     show(this.radioEntry, !!c.radio);
     if (!this.menuOpen) return;
-    if (c.radio) this.nameRadio();
-    const name = /jump out/i.test(c.e) ? "Jump out" : "Bail out";
+    const name = JUMP_OUT.test(c.e) ? "Jump out" : "Bail out";
     if (bail && name !== this.bailName) this.bailEntry.textContent = this.bailName = name;
   }
 
-  private task = "";
   private fold = new TaskFold();
+  /** Reads what the cards hold, not what shows: folding hides some, which would count as a new task. */
   private readTask(): void {
     let task = "";
-    for (const q of document.querySelectorAll<HTMLElement>(".hud-tl .qt")) {
-      if (q.offsetParent) task += `${q.querySelector(".qt-t")?.textContent ?? ""}|${q.querySelector(".qt-s")?.textContent ?? ""}|`;
+    for (const q of document.querySelectorAll<HTMLElement>(".hud-tl .qt.show")) {
+      if (q.style.display === "none") continue;
+      task = `${q.querySelector(".qt-t")?.textContent ?? ""}|${q.querySelector(".qt-s")?.textContent ?? ""}`;
+      break;
     }
-    this.task = task;
+    this.fold.read(task, performance.now());
+    document.documentElement.classList.toggle("has-task", !!task);
   }
 
   private onTask = (e: Event): void => {
@@ -1225,6 +1224,7 @@ function shortQ(label: string): string {
 
 export const ICON = {
   door: svg('<path d="M6 21V3h12v18M3 21h18M14.5 12h.5"/>'),
+  out: svg('<path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/>'),
   car: svg('<path d="M3 16v-4l2.2-5h13.6L21 12v4zM3 12h18"/><circle cx="7" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/>'),
   lift: svg('<path d="M2 4l20 3M12 5.6V11M7 11h10v4H7zM8.5 15v4M15.5 15v4"/>'),
   talk: svg('<path d="M4 5h16v11H9.5L5 20v-4H4z"/>'),
@@ -1256,8 +1256,10 @@ export const ICON = {
   mic: svg('<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
 };
 export type IconName = keyof typeof ICON;
+const JUMP_OUT = /jump out/i;
 const E_ICONS: [RegExp, IconName][] = [
   [/\bguest book\b/, "eye"],
+  [/^get out$/, "out"],
   [/\b(jump off|let go|get off|stand up|bail out|step down)\b/, "down"],
   [/\b(get in|get out|drive|hop in|steal|ride along|taxi|take the wheel|bonnet|brush)\b/, "car"],
   [/\b(ride|lift|gondola|chairlift|board)\b/, "lift"],

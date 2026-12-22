@@ -224,7 +224,6 @@ export class DriveHud {
     }
   }
 
-  /** what a phone leaves out: the plate of a vehicle standing still, the gear going forward, the bar of an undamaged one */
   private look(still: boolean, forward: boolean, whole: boolean): void {
     this.panel.classList.toggle("still", still);
     this.panel.classList.toggle("forward", forward);

@@ -674,7 +674,9 @@
     background: var(--k-blue);
     color: var(--k-paper);
   }
-  .tc.arc :is(.tc-ph, .tc-menu, .sm):not(.dn, .lit) {
+  .tc.arc :is(.tc-ph, .tc-menu, .sm):not(.dn, .lit),
+  .tc[data-m="drive"] .b:is(.tc-h, .hb):not(.dn),
+  .tc[data-m="drive"][data-drive-action="exit"] .b.tc-e:not(.dn) {
     border-color: var(--k-line);
     background: var(--k-paper);
     background-clip: padding-box;

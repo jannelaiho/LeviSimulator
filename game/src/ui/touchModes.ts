@@ -122,7 +122,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .b.x3.gas{right:18px;bottom:18px;width:calc(92px*var(--u));height:calc(150px*var(--u))!important;background:var(--sign);color:var(--ink);box-shadow:0 3px 12px rgba(0,0,0,.24)}
 .tc .b.x3.gas.dn{background:var(--paper)}
 .tc .b.x3.brk{right:calc(122px*var(--u));bottom:18px;width:calc(98px*var(--u));height:calc(72px*var(--u))!important;border-radius:16px}
-.tc .b.x3.rad{left:16px;top:var(--tl-b,64px);width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;flex-direction:column;gap:2px;padding:2px 0 0}
+.tc .b.x3.rad{left:var(--tl-x,16px);top:var(--tl-b,64px);width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;flex-direction:column;gap:2px;padding:2px 0 0}
 .tc .b.x3.rad small{font:500 11px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.rad.hide{display:none!important}
 /* Walking stays quiet. Combat controls appear only during an active exchange. */
@@ -133,7 +133,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc .b.x3.grd{right:calc(22px*var(--u));bottom:calc(168px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
 .tc .b.x3.grd.dn{background:var(--paper);color:var(--ink)}
 .tc .x3.talk.on{display:flex} /* voice: hold to talk, top-left (under RADIO in a car) */
-.tc .b.x3.talk{left:16px;top:var(--tl-b,64px);width:calc(64px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;flex-direction:column;gap:2px;padding:2px 0 0}
+.tc .b.x3.talk{left:var(--tl-x,16px);top:var(--tl-b,64px);width:calc(64px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;flex-direction:column;gap:2px;padding:2px 0 0}
 .tc .b.x3.talk small{font:500 11px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.talk.dn{background:var(--sign);color:var(--ink)}
 .tc[data-m=drive] .b.x3.talk{top:calc(var(--tl-b,64px) + 8px + 52px*var(--u))}

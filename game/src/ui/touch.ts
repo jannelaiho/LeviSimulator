@@ -188,7 +188,7 @@ html.phone .qt :is(.qt-h,.qt-s,.qt-p){font-size:17px;line-height:1.25}
 html.phone .qt .qt-h :is(span,.qt-x){color:var(--paper)!important}
 html.phone .qt .qt-x{position:relative}
 html.phone .qt .qt-x::after{content:"";position:absolute;inset:-18px -14px -22px -34px}
-html.phone .qt .qt-w{display:none}
+html.phone .qt .qt-w,html.phone .qt.show~.arr .qt-s{display:none}
 html.phone .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:92px}
 html.phone .net-chat{bottom:auto;top:calc(100% - 330px);left:160px}
 html.phone .hud-prompt{bottom:190px}
@@ -730,14 +730,19 @@ export class TouchControls {
   }
 
   private tlB = "";
+  private tlX = "";
   private placeLeftPills(): void {
     const tl = document.querySelector<HTMLElement>(".hud-tl");
     const r = tl?.getBoundingClientRect();
     const root = this.el.getBoundingClientRect();
-    if (!r || !r.height || r.bottom - root.top > root.height * 0.5) return;
-    const v = `${Math.round(r.bottom - root.top + 8)}px`;
-    if (v === this.tlB) return;
+    if (!r || !r.height) return;
+    const beside = r.bottom - root.top > root.height * 0.5;
+    const v = `${beside ? BESIDE_TOP : Math.round(r.bottom - root.top + 8)}px`;
+    const x = `${beside ? Math.round(r.right - root.left + 8) : 16}px`;
+    if (v === this.tlB && x === this.tlX) return;
     this.tlB = v;
+    this.tlX = x;
+    this.el.style.setProperty("--tl-x", x);
     this.el.style.setProperty("--tl-b", v);
   }
 
@@ -1002,6 +1007,7 @@ const GAME_AIM = 1.2;
 const R = 46;
 const DEAD = 0.14;
 const PALM_R = 38;
+const BESIDE_TOP = 134;
 
 function textNodes(el: Node): Text[] {
   const out: Text[] = [];

@@ -36,6 +36,8 @@ const SAME_SECS = 1.5;
 const CLASH_S = 6;
 /** a cake lying there is mentioned every REST_REPEAT_S, so an owner silent for this long was away */
 const AWAY_S = 4;
+/** two who gave in to each other hear of it within a slow connection both ways */
+const CROSSED_S = 4;
 const UNSEEN_S = 1;
 const PAY_LATE_S = 5;
 const PAY_RANGE_M = 25;
@@ -127,6 +129,8 @@ export class BarrowJob {
   private readonly outbox: { op: CakeOp; data: number[] }[] = [];
   private lastHeld = { owner: 0, ago: Infinity };
   private readonly clash = { owner: 0, ago: 0 };
+  /** the cake this player gave up for the other's, in case that one was given up at the same moment */
+  private readonly given = { cake: null as Barrow | null, to: 0, ago: 0 };
   private heir = false;
   private unseen = 0;
 
@@ -157,6 +161,7 @@ export class BarrowJob {
     this.waited = 0;
     this.lastHeld.ago = Infinity;
     this.clash.owner = 0;
+    this.given.cake = null;
     this.heir = false;
     this.unseen = 0;
   }
@@ -275,6 +280,7 @@ export class BarrowJob {
     this.checkRoom();
     this.lastHeld.ago += dt;
     this.clash.ago += dt;
+    this.given.ago += dt;
     if (this.mine) this.runMine(this.mine, dt, able, fell);
     if (!this.self) return this.alone(dt);
     this.offline = 0;
@@ -528,9 +534,12 @@ export class BarrowJob {
     const same = this.mine && this.sameCake(this.mine, b);
     if (!same && this.clash.owner === from) this.clash.owner = 0;
     if (this.mine && same && this.yields(this.mine, b)) {
-      const { heir } = this;
+      const { heir, mine } = this;
       this.mine = null;
       this.forget();
+      this.given.cake = mine;
+      this.given.to = from;
+      this.given.ago = 0;
       this.post("leave", [this.day, this.self, LET_GO]);
       this.helping = from;
       if (heir) this.o.returned(b);
@@ -583,7 +592,7 @@ export class BarrowJob {
   private heardLeave(from: number, owner: number, how: number): void {
     if (from === owner) {
       const b = this.theirs.get(from);
-      if (b) this.gone(b, "gone");
+      if (b && !this.takeBack(b)) this.gone(b, "gone");
       return;
     }
     const b = this.mine;
@@ -594,6 +603,19 @@ export class BarrowJob {
     b.ends[e] = 0;
     b.strain = 0;
     this.sayIn = 0;
+  }
+
+  /** Both gave in to each other: the lower id takes theirs back, or no cake would be left. */
+  private takeBack(b: Barrow): boolean {
+    const { cake, to, ago } = this.given;
+    if (!cake || to !== b.owner || ago > CROSSED_S || this.self > to || this.mine) return false;
+    this.theirs.delete(b.owner);
+    this.forget();
+    cake.ends[0] = cake.ends[1] = 0;
+    cake.strain = 0;
+    this.mine = cake;
+    this.sayIn = 0;
+    return true;
   }
 
   private gone(b: Barrow, why: Loss): void {

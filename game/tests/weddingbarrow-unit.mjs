@@ -315,6 +315,34 @@ for (const [away, keeper] of [
     `a cake set down twice beside another pair's leaves the one carried further (${wrong.length} of ${games} wrong) ${wrong.slice(0, 3).join("; ")}`,
   );
 }
+{
+  const wrong = [];
+  // found by random play: both give their cake up for the other's within one message delay
+  for (const [lag, ...drops] of [
+    [0.6, "a", 10.54, 2.16, "a", 6.91, 4.75, "b", 4.11, 16],
+    [0.6, "a", 9.87, 5.07, "a", 6.51, 4.16, "b", 4.74, 5.95, "a", 6.57, 16],
+    [0.6, "a", 10.4, 3.1, "a", 5.54, 1.63, "a", 1, 5.57, "b", 3.8, 16],
+    [0.3, "a", 9.97, 5.19, "a", 7.7, 2.73, "b", 6.19, 16],
+    [0.6, "a", 9.65, 4.82, "a", 5.76, 4.17, "b", 4.6, 16],
+    [0.6, "a", 10.62, 3.29, "a", 7.66, 5.8, "b", 6.75, 16],
+  ]) {
+    const { w, a, b } = pair();
+    w.lag = lag;
+    walk(1, a, b);
+    w.run(2);
+    walk(0, a, b);
+    for (let i = 0; i < drops.length; i += 3) {
+      const p = drops[i] === "a" ? a : b;
+      p.online = false;
+      w.run(drops[i + 1]);
+      p.online = true;
+      w.run(drops[i + 2]);
+    }
+    const cakes = [a, b].filter((p) => p.job.mine).length;
+    if (cakes !== 1 || a.job.theirs.size + b.job.theirs.size !== 1) wrong.push(`${cakes} cakes: ${drops}`);
+  }
+  ok(!wrong.length, `two who give in to each other at once are left with one cake ${wrong.join("; ")}`);
+}
 for (const lag of [0.1, 0.3, 0.6]) {
   const { w, a, b } = pair();
   w.lag = lag;

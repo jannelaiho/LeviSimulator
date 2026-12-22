@@ -70,3 +70,11 @@ doc_path() {
   esac
   return 1
 }
+
+# jq functions for a review of GitHub's list. verdict: "clean" only when the first line that starts with "Verdict:" says so, once
+# Markdown emphasis, quote and list marks are gone; null for a review without the word, "blocking" for every other. by_maintainer: who counts.
+REVIEW_JQ='
+def verdict: (.body // "") | gsub("[*_`\r]"; "") | if contains("Verdict:") | not then null
+  elif [split("\n")[] | select(test("^[\\s>#-]*Verdict:"))][0] // "" | test("^[\\s>#-]*Verdict:\\s*no blocking findings") then "clean" else "blocking" end;
+def by_maintainer: .author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR";
+'

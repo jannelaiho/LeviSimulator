@@ -18,7 +18,7 @@ case "$*" in
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     [ -z "${REVIEWS:-}" ] || { printf '%s\n' "$REVIEWS"; exit; }
-    printf '[[{"state":"COMMENTED","commit_id":"%s","body":"Verdict: blocking findings"}]]\n' "${REVIEWED_SHA:-old}" ;;
+    printf '[[{"state":"COMMENTED","commit_id":"%s","author_association":"OWNER","body":"Verdict: blocking findings"}]]\n' "${REVIEWED_SHA:-old}" ;;
   'api --paginate --slurp repos/upstream/project/pulls/43/files?per_page=100') cat "$BIG" ;;
   'api repos/upstream/project/pulls/43')
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
@@ -136,7 +136,7 @@ jq '.comments[0].path = "a.txt"' "$tmp/before-main.json" >"$tmp/moved-lines.json
 refuses "$merged" "$tmp/moved-lines.json" 'line numbers may be off'
 REVIEWED_SHA=$merged refuses "$merged" "$tmp/before-main.md" 'already has a review of its own'
 verdicts() {
-  for verdict; do jq -n --arg sha "${verdict%% *}" --arg v "${verdict#* }" '{state: "COMMENTED", commit_id: $sha, body: ("**Verdict**: " + ($v | split("|") | if .[1] then "\(.[0])\n## Independent review of \(.[1][0:9])" else .[0] end))}'; done | jq -sc '[.]'
+  for verdict; do jq -n --arg sha "${verdict%% *}" --arg v "${verdict#* }" '{state: "COMMENTED", commit_id: $sha, author_association: (env.BY // "OWNER"), body: ("**Verdict**: " + ($v | split("|") | if .[1] then "\(.[0])\n## Independent review of \(.[1][0:9])" else .[0] end))}'; done | jq -sc '[.]'
 }
 found='blocking findings'
 later=$(git commit-tree -p "$merged" -m "main moves again" "$merged^{tree}")
@@ -145,6 +145,9 @@ REVIEWS=$(verdicts "$reviewed no $found" "$reviewed $found") refuses "$merged" "
 REVIEWS=$(verdicts "$reviewed no $found" "$merged $found") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
 REVIEWS=$(verdicts "$merged $found") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
 REVIEWS=$(verdicts "$merged no $found|$reviewed" "$reviewed $found") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
+quoted="$found: it lacks the line Verdict: no $found"
+REVIEWS=$(verdicts "$reviewed no $found" "$merged $quoted") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
+REVIEWS=$(verdicts "$merged $found" | jq -c --argjson late "$(BY=NONE verdicts "$merged no $found")" '. + $late') refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
 REVIEWS=$(verdicts "$merged $found") refuses "$merged" "$tmp/before-main.md" 'already has a review of its own'
 REVIEWS=$(verdicts "$reviewed $found" "$reviewed no $found") accepts "$merged" "$tmp/before-main.md"
 REVIEWS=$(verdicts "$reviewed $found") accepts "$merged" "$tmp/before-main.md"

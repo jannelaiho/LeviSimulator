@@ -109,6 +109,12 @@ BODY=$'Related to #7\n- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha h
 LOGIN='dependabot[bot]' BODY='- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --tested-sha'
 VERDICT='blocking findings' expect 3 "latest review's verdict is blocking findings; fix them, then post a delta review"
 PREFIX='**Verdict:** ' expect 0 '--reviewed-sha head --tested-sha'
+for body in 'blocking findings: it says "Verdict: no blocking findings"' $'blocking findings\nVerdict: no blocking findings' '2 blocking findings'; do
+  VERDICT=$body expect 3 "verdict is blocking findings"
+done
+PREFIX='**Verdict**: ' expect 0 '--reviewed-sha head --tested-sha'
+PREFIX=$'## Independent review of head\n\n> **Verdict: ' expect 0 '--reviewed-sha head --tested-sha'
+PREFIX='The author claims Verdict: ' expect 3 "verdict is blocking findings"
 PREFIX='**Verdict:** ' VERDICT='blocking findings' expect 3 "verdict is blocking findings"
 PREFIX='Looks fine: ' REVIEWED=newest expect 0 '--reviewed-sha older --rebased-after-review'
 MESSAGE=$'fix: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 3 'Co-authored-by trailer'

@@ -317,10 +317,8 @@ same_patch() {
 # stack_base OLD: the base the clean review of OLD was posted against, when tools/review-pr.sh recorded one other than main.
 stack_base() {
   stack_reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || return 2
-  recorded=$(printf '%s\n' "$stack_reviews" | jq -r --arg sha "$1" '[.[][]
-    | select(.commit_id == $sha and .state == "COMMENTED"
-      and ((.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings"))
-      and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))
+  recorded=$(printf '%s\n' "$stack_reviews" | jq -r --arg sha "$1" "$REVIEW_JQ"'[.[][]
+    | select(.commit_id == $sha and .state == "COMMENTED" and verdict == "clean" and by_maintainer)
     | .body][-1] // ""') || return 2
   recorded=$(printf '%s\n' "$recorded" | tr -d '\r' | sed -n 's/^<!-- reviewed against: \([0-9a-f]\{40\}\) -->$/\1/p' | tail -n 1)
   [ -n "$recorded" ] || return 0
@@ -435,17 +433,15 @@ if [ "$docs_only" != true ]; then
   reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || exit 2
   review_count=$(printf '%s\n' "$reviews" | jq --arg sha "$reviewed_sha" --argjson contributors "$contributors" \
     --argjson same_account "$same_account_agent_review" \
-    '[.[][] | select(.commit_id == $sha and .state == "COMMENTED"
-      and ((.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings"))
+    "$REVIEW_JQ"'[.[][] | select(.commit_id == $sha and .state == "COMMENTED" and verdict == "clean"
       and (((.user.login // "" | ascii_downcase) as $login |
         ($login != "" and ($contributors | index("") == null) and ($contributors | index($login) == null)))
         or ($same_account and ((.body // "") | gsub("[*_]"; "") | contains("Independent agent review:"))))
-      and (.author_association == "OWNER" or .author_association == "MEMBER"
-        or .author_association == "COLLABORATOR"))] | length')
+      and by_maintainer)] | length')
   if [ "$review_count" -eq 0 ]; then
     # Say which line the review lacks: a missing attestation looks like a valid review to the person reading it.
     [ "$same_account_agent_review" = true ] && printf '%s\n' "$reviews" | jq -e --arg sha "$reviewed_sha" \
-      'any(.[][]; .commit_id == $sha and ((.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings")))' \
+      "$REVIEW_JQ"'any(.[][]; .commit_id == $sha and verdict == "clean")' \
       >/dev/null &&
       refuse "the review of $reviewed_sha lacks the \"Independent agent review: <who>\" line; post it again with that line"
     refuse "no independent \"Verdict: no blocking findings\" review of $reviewed_sha; post a delta review on the head (tools/review-pr.sh handoff $pr --repo $repo); if an agent reviewed from the author's own account, verify its independence and rerun with --same-account-agent-review"

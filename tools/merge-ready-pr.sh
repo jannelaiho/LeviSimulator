@@ -212,18 +212,16 @@ tested_sha=$(printf '%s\n' "$record" | sed -n 's/^- Tested: `\([0-9a-f]\{40\}\)`
 tested_patch=$(printf '%s\n' "$record" | sed -n 's/^- Patch: `\([0-9a-f]\{40,64\}\)`.*/\1/p' | head -n 1)
 [ -n "$tested_sha" ] ||
   unmet "no passing test:pr record; once the review is clean, run \`npm run test:pr\` from game/ on the pushed head (it posts the record)"
-# The latest verdict counts: a later "blocking findings" review overrides an earlier clean one. Markdown emphasis is
-# ignored, so "**Verdict:** no blocking findings" counts the same as the plain line.
+# The latest verdict counts: a later "blocking findings" review overrides an earlier clean one.
 reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || gh_failed
 latest=$(printf '%s\n' "$reviews" | jq -c \
-  '[.[][] | select(.state == "COMMENTED" and ((.body // "") | gsub("[*_]"; "") | contains("Verdict:"))
-    and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))][-1] // {}')
+  "$REVIEW_JQ"'[.[][] | select(.state == "COMMENTED" and verdict != null and by_maintainer)][-1] // {}')
 reviewed_sha=
 if [ "$latest" = '{}' ]; then
   unmet "no review has a \"Verdict: no blocking findings\" line; post one with the review skill (tools/review-pr.sh post)"
 else
   reviewed_sha=$(printf '%s\n' "$latest" | jq -r .commit_id)
-  printf '%s\n' "$latest" | jq -e '(.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings")' >/dev/null ||
+  printf '%s\n' "$latest" | jq -e "$REVIEW_JQ"'verdict == "clean"' >/dev/null ||
     unmet "the latest review's verdict is blocking findings; fix them, then post a delta review on the new head (tools/review-pr.sh handoff $pr --repo $repo)"
   # Cloud agents author and review under the owner's account, so the review must attest its independence.
   printf '%s\n' "$latest" | jq -e '(.body // "") | gsub("[*_]"; "") | contains("Independent agent review:")' >/dev/null ||

@@ -36,10 +36,20 @@ ok(
 );
 ok(sites.main[0][1] * sites.main[1][1] !== 0 && Math.abs(sites.main[0][1] - sites.main[1][1]) > 100, "the two launch sites stand side by side");
 
+const [signX, signZ] = M.signSpot(square, sites);
+ok(signX > square[0] + 50 && Math.abs(signZ - square[1]) < 1, "the sign hangs between the square and the launch sites");
+
 const day = 5;
 const seconds = M.midnightShow(day, sites)
   .filter((l) => !l.rocket)
   .map((l) => (l.t - day * 1440) / M.TIME_SCALE);
+const village = M.midnightShow(day, sites)
+  .filter((l) => l.rocket)
+  .map((l) => (l.t - day * 1440) / M.TIME_SCALE);
+ok(
+  Math.min(...village) >= -150 && Math.min(...village) < -100 && Math.max(...village) > 100,
+  "the village lights its own rockets from two and a half real minutes before",
+);
 const finale = seconds.filter((t) => t >= M.FINALE_S);
 ok(seconds[0] === 0 && seconds.at(-1) > M.SHOW_S - 1 && seconds.at(-1) <= M.SHOW_S, `the show lasts ${M.SHOW_S} real seconds`);
 ok(finale.length / (M.SHOW_S - M.FINALE_S) > 3, "the finale fires more than three shells a real second");

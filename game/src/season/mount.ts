@@ -67,6 +67,7 @@ const STAND_R = 1.4;
 const ROCKET_SEE_M = 600;
 const STAND_SERVE_HALF = 1.3;
 const SIGN_UP_M = 15;
+const SKY_FLASH = 0.65;
 const SIGN_TEXT_PX = 490;
 
 const _free = new THREE.Vector3();
@@ -694,7 +695,7 @@ export class SeasonWx {
 
     if (this.hemi && this.fw.flash.r + this.fw.flash.g + this.fw.flash.b > 0.01) {
       const dd = Math.hypot(camera.position.x - this.sites.main[0][0], camera.position.z - this.sites.main[0][1]);
-      const f = 1.3 / (1 + (dd / 700) ** 2);
+      const f = SKY_FLASH / (1 + (dd / 700) ** 2);
       this.hemi.color.r += this.fw.flash.r * f;
       this.hemi.color.g += this.fw.flash.g * f;
       this.hemi.color.b += this.fw.flash.b * f;

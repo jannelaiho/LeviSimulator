@@ -6,6 +6,7 @@ import "./fireworksAudio";
 
 const G = 9.81;
 const SOUND = 343;
+const BURST_LIGHT = 25000;
 const ROCKET_LEAN = 0.7;
 
 export type BurstKind = "peony" | "chrys" | "willow" | "ring" | "palm" | "crossette" | "strobe" | "small";
@@ -423,7 +424,7 @@ export class FireworksShow {
     for (let k = 0; k < this.lights.length; k++) {
       this.lightE[k] *= Math.exp(-dt / 0.55);
       const L = this.lights[k];
-      L.intensity = this.lightE[k] * 60000;
+      L.intensity = this.lightE[k] * BURST_LIGHT;
       L.color.copy(this.lightC[k]);
       if (this.lightE[k] < 0.01) L.intensity = 0;
     }

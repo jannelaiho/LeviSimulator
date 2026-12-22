@@ -16,9 +16,8 @@ const _eye = new THREE.Vector3();
 
 const TIGHT_FREE = 1.8;
 const TIGHT_PITCH = 1.0;
-/** The picture cuts away what is nearer than 0.3 m, so any closer than this and the head is gone. */
+/** The picture cuts away what is nearer than 0.3 m, so any closer than this and the head is gone; any higher and a door's canopy is in the way. */
 const HEAD_CLEAR = 1.0;
-const ABOVE_EXTRA = 1.1;
 const AIM_LEAST = 0.45;
 const NO_FACE_PITCH = 1.15;
 
@@ -251,12 +250,12 @@ export class CameraRig {
       free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
     }
     if (!Number.isFinite(this.freeDist)) this.freeDist = free;
+    if (aim > 0) this.freeDist = Math.max(this.freeDist, Math.min(free, AIM_LEAST));
     this.freeDist = free < this.freeDist ? free : this.freeDist + (free - this.freeDist) * (1 - Math.exp(-2.5 * dt));
     this.boom = this.freeDist;
     if (aim <= 0 && this.freeDist < Math.min(HEAD_CLEAR, dist)) {
-      const back = Math.cos(pitch) * this.freeDist;
-      this.boom = Math.min(dist, HEAD_CLEAR + ABOVE_EXTRA * (1 - this.freeDist / HEAD_CLEAR));
-      pitch = Math.acos(THREE.MathUtils.clamp(back / this.boom, 0.02, 1));
+      this.boom = HEAD_CLEAR;
+      pitch = Math.acos(THREE.MathUtils.clamp((Math.cos(pitch) * this.freeDist) / HEAD_CLEAR, 0.02, 1));
     }
     this.overHead = this.tightK > 0 && pitch > NO_FACE_PITCH;
     return pitch;

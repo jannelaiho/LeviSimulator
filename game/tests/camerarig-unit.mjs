@@ -59,6 +59,7 @@ for (const [name, d] of [
       overHead(cam) > NEAR_PLANE || Math.hypot(cam.position.x, cam.position.z) > 0.3 + NEAR_PLANE,
       `${name}, pitch ${pitch}: the camera stays out of the head (${cam.position.y.toFixed(2)} m up)`,
     );
+    check(cam.position.y < 2.65, `${name}, pitch ${pitch}: the camera stays under a door's canopy (${cam.position.y.toFixed(2)} m up)`);
     check(cam.position.z < d, `${name}, pitch ${pitch}: the camera stays out of the wall`);
     check(rig.overHead, `${name}, pitch ${pitch}: the phone hears that there is no room for a selfie`);
   }
@@ -70,6 +71,19 @@ check(!open.rig.overHead, "with room around the player a selfie shows the face")
 const aimJam = settle(wall, 1);
 const aimOpen = settle(() => false, 1);
 check(Math.abs(elev(aimJam.cam) - elev(aimOpen.cam)) < 0.05, "aiming against a wall does not tip the camera up");
+
+{
+  const { cam, rig } = settle((_x, z) => z >= 0.1);
+  let last = Infinity;
+  let slid = 0;
+  for (let i = 0; i < 90; i++) {
+    rig.aim = Math.min(1, rig.aim + 0.12);
+    rig.update(0, 0, 0, p, { dx: 0, dy: 0, wheel: 0 }, 1 / 60, 2 + i / 60, 0, heightAt, (_x, z) => z >= 0.1);
+    if (i > 15) slid += Math.abs(cam.position.z - last);
+    last = cam.position.z;
+  }
+  check(slid < 0.03, `raising a gun against a wall does not leave the view sliding (${slid.toFixed(2)} m)`);
+}
 
 if (bad) process.exit(1);
 console.log("camerarig-unit ok");

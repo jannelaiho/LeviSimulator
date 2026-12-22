@@ -10,6 +10,12 @@ declare module "../features/context" {
 
 export const PIKE_QID = "pike";
 const WON_KEY = "levi.pike.won";
+/** second field of a "done": the prize is paid. A third field of 1 says to somebody else than the sender, who may have left */
+const PAID = 1;
+/** a clock that jumps this long (game minutes) in one frame has skipped time that the room lives through */
+const SKIP_MIN = 30;
+/** witnesses answer after a random wait up to this, so the first one spares the rest; well inside HOLD_S */
+const VOUCH_WAIT_S = 0.5;
 const CAPTIONS = [
   "Giant pike. First on the ice. Do not ask for the weight, it will only get bigger.",
   "I was there when the pike came up. Ask anyone. Ask the pike.",
@@ -59,6 +65,10 @@ export default defineFeature("pikefrenzy", {
     let claimKey = "";
     let wonKey = storedWin();
     let dayShift = 0;
+    let lastTime = -1;
+    let skipped = 0;
+    let paidDay = 0;
+    let vouchAt = Infinity;
     const self = (): number => (net.client.isOnline ? net.selfId : 0);
     const winKey = (day: number): string => `${net.client.room}:${day}`;
     const live = (): boolean => !!pf.win && !pf.claims.decided(pf.win.day);
@@ -86,23 +96,37 @@ export default defineFeature("pikefrenzy", {
       if (qid !== PIKE_QID) return prevQ?.(id, nick, op, qid, data);
       const day = Number(data[0]);
       // only the day running now can be won: a made-up day from another client must not switch off later frenzies
-      if (op !== "done" || !Number.isInteger(day) || day !== pf.win?.day) return;
+      if (op !== "done" || !Number.isInteger(day) || (day !== pf.win?.day && day !== landed)) return;
       const had = landed === day;
-      const settled = data[1] === 1;
+      const settled = data[1] === PAID;
+      const wonHere = pf.claims.won(day) && wonKey === winKey(day);
+      if (id !== self() && !wonHere) {
+        if (settled) {
+          paidDay = day;
+          vouchAt = Infinity;
+        } else if (paidDay === day) {
+          vouchAt = Math.min(vouchAt, nowSec() + Math.random() * VOUCH_WAIT_S);
+          return;
+        }
+      }
       if (id !== self() && !settled && pf.claims.won(day)) remindAt = 0;
       if (pf.claims.heard(day, id, self(), settled)) {
         if (had) {
           landed = 0;
           unsent = false;
         }
-        ctx.toast(`${nick || "Somebody"} landed the giant pike first!`, had ? "bad" : "info");
+        ctx.toast(`${(data[2] !== 1 && nick) || "Somebody"} landed the giant pike first!`, had ? "bad" : "info");
       }
     };
 
     ctx.onFrame("player", (f) => {
       if (!f.playing) return;
       // the room's day, not the trip's: two players on different trip days still see the same frenzy
-      if (net.client.isOnline) dayShift = worldClock.dayShift;
+      if (net.client.isOnline) {
+        dayShift = worldClock.dayShift;
+        skipped = 0;
+      } else if (lastTime >= 0 && f.state.time - lastTime > SKIP_MIN) skipped += f.state.time - lastTime;
+      lastTime = f.state.time;
       const t = f.state.time + dayShift * 1440;
       nowT = t;
       const cur = pf.win;
@@ -111,6 +135,8 @@ export default defineFeature("pikefrenzy", {
       if (net.client.isOnline && net.client.room !== room) {
         room = net.client.room;
         pf.claims.changeRoom();
+        paidDay = 0;
+        vouchAt = Infinity;
       }
       if (w && w !== restored && net.client.isOnline) {
         restored = w;
@@ -118,17 +144,22 @@ export default defineFeature("pikefrenzy", {
       }
       if (w && nowSec() >= remindAt && pf.claims.won(w.day)) {
         const here = net.remotes.map.size > 0 && wonKey === winKey(w.day);
-        if (!here || net.sendQuest("done", PIKE_QID, [w.day, 1])) remindAt = nowSec() + REMIND_S;
+        if (!here || net.sendQuest("done", PIKE_QID, [w.day, PAID])) remindAt = nowSec() + REMIND_S;
       }
+      if (nowSec() >= vouchAt && (paidDay !== w?.day || net.sendQuest("done", PIKE_QID, [paidDay, PAID, 1]))) vouchAt = Infinity;
       if (unsent && landed && (!net.client.isOnline || net.sendQuest("done", PIKE_QID, [landed]))) {
         unsent = false;
-        claimKey = room ? `${room}:${landed}` : "";
+        // skipped into a day the room has not reached: a win for this player only
+        const ahead = Math.floor(f.state.time / 1440) !== Math.floor((f.state.time - skipped) / 1440);
+        claimKey = room && !ahead ? `${room}:${landed}` : "";
         pf.claims.rehold(landed, nowSec());
       }
       // settled against the day it was landed on: the window may have closed during the hold
       if (landed && !unsent && pf.claims.settle(landed, nowSec())) {
-        wonKey = claimKey;
-        if (claimKey) storeWin(claimKey);
+        if (claimKey) {
+          wonKey = claimKey;
+          storeWin(claimKey);
+        }
         landed = 0;
         ctx.push({ type: "pike", kg: landedKg });
         ctx.toast("You landed the giant pike first! The whole lake saw it.", "good");

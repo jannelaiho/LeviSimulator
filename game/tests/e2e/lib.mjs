@@ -446,3 +446,11 @@ export async function worldTo(page, minutes) {
   }, minutes);
   return until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
 }
+
+// the shared world clock only runs online; a build served without the Worker reads its own
+export async function setClock(page, time) {
+  const [h, m = 0] = time.split(":").map(Number);
+  if (await page.evaluate(() => !!window.__levi.state.clockShared)) {
+    if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${time}`);
+  } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
+}

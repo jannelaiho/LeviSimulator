@@ -35,6 +35,7 @@ cat >"$tmp/bin/gh" <<'EOF'
 #!/bin/sh
 case "$*" in
   'api repos/{owner}/{repo} --jq .full_name') echo upstream/project ;;
+  'api --paginate repos/upstream/project/pulls?state=open&base='*) ;;
   'api repos/upstream/project/pulls/42')
     jq -n --arg sha "$TEST_SHA" --arg body "${PR_BODY:-Closes: #7
 Related to #8, fixes #9, still unresolved #10}" \

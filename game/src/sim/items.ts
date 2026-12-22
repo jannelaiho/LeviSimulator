@@ -2,6 +2,8 @@ import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle";
 import { SKIS_KEY } from "./keyNames";
+import { isLunchPlace, soupServed } from "../peasoup/rules";
+import { wx } from "../weather/state";
 
 export type ItemCat = "beer" | "shot" | "drink" | "hot" | "food" | "snack" | "soft" | "shop" | "skis";
 
@@ -275,6 +277,20 @@ export const ITEMS: Record<ItemId, ItemDef> = {
       "Creamy salmon soup with dill. Your grandmother-in-another-life approves.",
       "There is a whole potato field in this soup. Perfect.",
       "You dunk the rye bread. Nobody stops you. Freedom.",
+    ],
+  },
+  hernekeitto: {
+    name: "Pea soup, mustard & oven pancake",
+    short: "Pea soup",
+    price: 13,
+    cat: "food",
+    energy: 40,
+    warmth: 25,
+    fun: 3,
+    lines: [
+      "Thick enough to hold the spoon upright. You check. It holds.",
+      "Pancake with jam after pea soup. Nobody remembers why. Nobody has ever said no.",
+      "You put the mustard somewhere. Two people look away.",
     ],
   },
   leipajuusto: {
@@ -1050,6 +1066,7 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
   ];
   if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")];
   const menu = nightMenu(style, d, party) ?? foodMenu(style, d);
+  if (menu && isLunchPlace(style) && soupServed(wx.season, hour)) menu.unshift(item("hernekeitto"));
   return menu ?? venueMenu(style as VenueKind, hour);
 }
 

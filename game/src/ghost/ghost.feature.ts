@@ -230,6 +230,7 @@ interface Live {
   lastZ: number;
   lastS: number;
   state: unknown;
+  pushes: number;
   versus: string;
 }
 
@@ -240,14 +241,18 @@ const stop = (k: Live): void => {
   k.plate.hide();
 };
 
+const soupPushes = (k: Live): number => k.ctx.maybe("peasoup")?.pushes() ?? 0;
+
 const finish = (k: Live, c: Course, p: Skier): void => {
   const run = k.rec.finish(k.t, p.x, p.z, p.yaw, c.len, flagsOf(k.ctx.avatar.board, p), leanOf(p));
   const best = k.store.book[c.id];
-  const faster = run.d.length > 0 && (!best || run.time < best.time);
+  const assisted = soupPushes(k) !== k.pushes;
+  const faster = !assisted && run.d.length > 0 && (!best || run.time < best.time);
   if (faster) k.store.keepBest(c.id, run);
   const rv = k.store.rivalOf(c.id);
-  const verdict =
-    rv && run.time < rv.time
+  const verdict = assisted
+    ? "wind-assisted, does not count"
+    : rv && run.time < rv.time
       ? `beat ${esc(rv.nick)}, ${fmtGap(run.time - rv.time)} s`
       : !best
         ? "first run saved"
@@ -281,6 +286,7 @@ const begin = (k: Live, p: Skier): void => {
   k.lastZ = p.z;
   k.lastS = 0;
   k.rec.start();
+  k.pushes = soupPushes(k);
   k.resultT = 0;
 };
 
@@ -410,6 +416,7 @@ export default defineFeature("ghost", {
       lastZ: 0,
       lastS: 0,
       state: null,
+      pushes: 0,
       versus: "",
     };
     ctx.onFrame("afterNpcs", (f) => onFrame(k, f));

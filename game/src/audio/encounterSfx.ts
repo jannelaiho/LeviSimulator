@@ -71,6 +71,22 @@ defSfx("splat", 4, 0.6, (e, t, out, g, p) => {
   for (const d of [0.09, 0.19]) burst(e, t + d, out, "bandpass", rnd(900, 1600) * p, 4, 0.2 * g, 0.006, 0.07);
 });
 
+defSfx("toot", 3, 1, (e, t, out, g, p, v) => {
+  const dur = [0.42, 0.75, 0.28][v % 3] * rnd(0.9, 1.1);
+  const f = [92, 74, 118][v % 3] * p;
+  const gg = e.gain(0, out);
+  const flutter = e.gain(0.6, e.filter("lowpass", 620 * p, 1.4, gg));
+  const o = e.osc("sawtooth", f, t, dur, flutter);
+  o.frequency.linearRampToValueAtTime(f * 1.18, t + dur * 0.3);
+  o.frequency.linearRampToValueAtTime(f * 0.72, t + dur);
+  e.osc("square", 31 * p, t, dur, e.gain(0.4, flutter.gain));
+  e.noise(t, dur, e.filter("bandpass", 480 * p, 0.9, e.gain(0.3, gg)));
+  gg.gain.setValueAtTime(0.0001, t);
+  gg.gain.linearRampToValueAtTime(0.6 * g, t + 0.03);
+  gg.gain.setValueAtTime(0.6 * g, t + dur * 0.6);
+  gg.gain.linearRampToValueAtTime(0.0001, t + dur);
+});
+
 defSfx("ufoHum", 2, 4.6, (e, t, out, g, p) => {
   const gg = e.gain(0, out);
   e.osc("sine", 82 * p, t, 4.5, e.gain(0.6, gg));

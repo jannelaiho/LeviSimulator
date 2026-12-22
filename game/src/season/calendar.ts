@@ -22,6 +22,7 @@ export interface Season {
   christmasEve: boolean;
   nuutti: boolean;
   firstSunrise: boolean;
+  soupDay: boolean;
 }
 
 const NAMES = pack.names as Record<SeasonId, string>;
@@ -96,6 +97,8 @@ export function realNewYear(ms: number): boolean {
   return (p.mo === 12 && p.d === 31 && p.h === 23 && p.mi >= 50) || (p.mo === 1 && p.d === 1 && p.h === 0 && p.mi < 20);
 }
 
+const THURSDAY = 4;
+
 export function seasonAt(ms: number): Season {
   const p = helsinkiParts(ms);
   const { id, off } = idOf(p.mo, p.d);
@@ -126,6 +129,7 @@ export function seasonAt(ms: number): Season {
     christmasEve,
     nuutti: p.mo === 1 && p.d === 13,
     firstSunrise,
+    soupDay: new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay() === THURSDAY,
   };
 }
 

@@ -10,7 +10,9 @@ import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
 import { ClubFx } from "./clubFx";
 import { lampFrame } from "./lamps";
 import { venueHasTag } from "../place/venues";
+import { wx } from "../weather/state";
 import { isTuikku, tuikkuMenu } from "./tuikku";
+import { COUNTER_LINES as SOUP_LINES, isLunchPlace, soupServed } from "../peasoup/rules";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SIPS } from "../sim/carry";
@@ -23,7 +25,7 @@ import { bareLook } from "../npc/look";
 import { Bubbles } from "../npc/talk";
 import { audio } from "../audio";
 import type { BuiltInterior } from "./build";
-import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
+import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Spot } from "./layout";
 import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
 import { InteriorLife, dancePose, sitPose } from "./life";
@@ -934,7 +936,7 @@ export class InteriorSystem {
     };
     if (this.dareHook?.use(p, s) || this.meetHook?.use(p, s)) return;
     if ((p.kind === "bar" || p.kind === "counter") && isTuikku(this.cur ?? "")) {
-      const m = tuikkuMenu(p.kind, (n) => Math.floor(this.rnd.next() * n) % n);
+      const m = tuikkuMenu(p.kind, (n) => Math.floor(this.rnd.next() * n) % n, hourOfDay(s));
       return H.openCounter(lay.name, m.sub, m.items, m.line);
     }
     switch (p.kind) {
@@ -1066,7 +1068,7 @@ export class InteriorSystem {
       lay.name,
       copy.sub,
       styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"),
-      this.pickLine(copy.line),
+      this.pickLine(isLunchPlace(st) && soupServed(wx.season, hourOfDay(s)) ? SOUP_LINES : copy.line),
     );
   }
 
@@ -1758,6 +1760,10 @@ export class InteriorSystem {
     (st.material as THREE.PointsMaterial).opacity = 0.55 * a;
     steamFog(this.fog, inRoom ? a : 0);
     if (a > 0) driftSteam(st, 5 - this.steamT);
+  }
+
+  sayFrom(spot: Spot, who: string, text: string): void {
+    this.bubbles.say(text, new THREE.Vector3(spot.x, this.lastLocal.y + 1.9, spot.z), { who, seconds: 3.4, worldBubble: true, speaker: spot });
   }
 
   get currentId(): string | null {

@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import * as THREE from "three";
 import { flightDrop, lyingAt } from "../world/drawnRoofs";
 import { landingY } from "../world/landing";
@@ -1060,7 +1061,7 @@ export class SnowballGlue {
     this.hud.style.display = show ? "" : "none";
     if (show && html !== this.hudHtml) {
       this.hudHtml = html;
-      this.hud.innerHTML = stripEmoji(html);
+      this.hud.innerHTML = keyText(stripEmoji(html));
     }
   }
 

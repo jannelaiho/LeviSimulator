@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import { wxPanelLines } from "../weather/runtime";
 import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
@@ -752,7 +753,7 @@ export class EventSystem {
     this.raceEl.style.display = "";
     this.raceEl.classList.toggle("board", board);
     if ((this.raceEl as HTMLDivElement & { _h?: string })._h !== html) {
-      this.raceEl.innerHTML = onTouch(stripEmoji(html));
+      this.raceEl.innerHTML = keyText(onTouch(stripEmoji(html)));
       (this.raceEl as HTMLDivElement & { _h?: string })._h = html;
     }
   }

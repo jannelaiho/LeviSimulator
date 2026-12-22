@@ -10,6 +10,7 @@ import {
   flattened as flattenedSim,
   hitDeer,
   rideInto,
+  playerBump,
   runOver,
   selfFalls,
   seriousCollision,
@@ -1262,12 +1263,16 @@ export class Impacts {
       if (ridesTogether(net.remotes.map, net.selfId, net.sledHost?.() ?? -1, net.towDriver?.() ?? -1, id)) continue;
       const last = this.remoteHitT.get(id);
       if (last !== undefined && this.time - last < 3) continue;
+      const dx = c.x - p.x,
+        dz = c.z - p.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const own = (p.vx * dx + p.vz * dz) / d,
+        theirs = (r.velocityX * dx + r.velocityZ * dz) / d;
+      const bump = playerBump(spd, own, theirs);
+      if (bump === "nudge") continue;
       this.remoteHitT.set(id, this.time);
-      if (spd < PEOPLE_SKI) {
+      if (bump === "shove") {
         net.strikeId(id, "shove");
-        const dx = c.x - p.x,
-          dz = c.z - p.z;
-        const d = Math.hypot(dx, dz) || 1;
         p.vx -= (dx / d) * 0.9;
         p.vz -= (dz / d) * 0.9;
         this.d.npcs.pow("OOF", c.x, r.head.y, c.z, false);

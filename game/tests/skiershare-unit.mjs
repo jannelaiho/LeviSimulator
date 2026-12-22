@@ -377,9 +377,10 @@ const plain = m.makeLook(new m.Rng(31), "ski");
 }
 {
   const { share, owner, entry, tick, mine } = watching();
+  const fast = (e) => e.with(6, 600);
   const kidPoses = () => kids.map((k, i) => entry(2 + i, -97 + i * 3, k, m.F.plough));
   for (let i = 0; i < 5; i++) {
-    share.onWire(["L", 1, clock, entry(1, -100, red), ...kidPoses()]);
+    share.onWire(["L", 1, clock, fast(entry(1, -100, red)), ...kidPoses()]);
     tick(0.4);
   }
   owner.z = 300;
@@ -389,7 +390,7 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   }
   const boss = mine().find((k) => k.role === "instructor");
   check(boss && share.copies.size === 3, "an instructor whose owner is too far off is taken over while its kids are still sent");
-  check(boss.vTarget <= 4, "and keeps a class's pace");
+  check(boss.v === 6 && boss.vTarget <= 4, "and slows to a class's pace");
   tick(1.8);
   check(mine().filter((k) => k.leader === boss).length === 3, "the kids that stop later follow the instructor taken over before them");
 }
@@ -401,6 +402,67 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   const kid = own.adopt(copyOf({ z: -96, plough: true, look: kids[0] }), b);
   own.release(b);
   check(kid.active && kid.leader === null, "nobody follows a skier that was given back");
+}
+{
+  const { own, share, camera, entry, tick, mine } = watching();
+  const boss = own.adopt(copyOf({ look: red }));
+  const far = own.adopt(copyOf({ z: -130, plough: true, look: kids[0] }), boss);
+  share.skiAdopted.set(1 * 256 + 1, { b: boss, look: red });
+  const back = () => share.onWire(["L", 1, clock, entry(1, -300, red)]);
+  camera.rotation.y = Math.PI;
+  camera.updateMatrixWorld();
+  far.z = 60;
+  tick(0.1);
+  back();
+  check(boss.active && share.copies.size === 0, "an instructor out of view stays mine while one of its kids is in view");
+  far.z = -130;
+  boss.fight = { mode: "angry" };
+  back();
+  check(boss.active, "a skier I am fighting is not given back");
+  boss.fight = null;
+  back();
+  check(!boss.active && share.copies.size === 1, "an unseen skier goes back to its first owner when that one sends it again");
+  check(!mine().includes(boss) && far.leader === null, "and leaves no follower tied to it");
+}
+{
+  const { share, entry, tick } = watching();
+  share.onWire(["L", 3, clock, entry(4, -300, plain)]);
+  tick(0.2);
+  share.onWire(["L", 8, clock, entry(5, -300, plain)]);
+  check(share.copies.size === 1 && share.copies.has(3 * 256 + 4), "of two players sending the same skier, the lower id's is shown");
+  share.onWire(["L", 1, clock, entry(6, -290, plain)]);
+  check(share.copies.size === 1 && share.copies.has(256 + 6), "and gives way to a still lower id's");
+  tick(0.2);
+  share.onWire(["L", 0, clock, entry(7, -200, plain)]);
+  check(share.copies.size === 1 && share.copies.has(256 + 6), "but not in view when that one is far from it");
+}
+{
+  const { share, owner, entry, tick, mine } = watching();
+  const both = () => share.onWire(["L", 1, clock, entry(1, -100, red), entry(2, -97, kids[0], m.F.plough)]);
+  both();
+  tick(0.2);
+  both();
+  owner.z = 300;
+  const bossOnly = (n) => {
+    for (let i = 0; i < n; i++) {
+      share.onWire(["L", 1, clock, entry(1, -100, red)]);
+      tick(0.2);
+    }
+  };
+  bossOnly(15);
+  check(share.copies.size === 2 && mine().length === 0, "a kid waits for its instructor while that one is still sent");
+  bossOnly(10);
+  check(share.copies.size === 1 && mine().length === 1, "but skis on as mine before it would vanish");
+}
+{
+  const looksOf = () => {
+    const own = new m.Skiers(slope);
+    for (const k of own.skiers) own.setup(k, "easy");
+    return own.skiers.map((k) => Math.round(k.look.seed * 65535));
+  };
+  const theirs = new Set(looksOf());
+  const same = looksOf().filter((q) => theirs.has(q)).length;
+  check(same < 10, `two players' games make different skiers (${same} alike)`);
 }
 
 {
@@ -422,6 +484,7 @@ const plain = m.makeLook(new m.Rng(31), "ski");
     me.actors = new m.Actors();
     me.place = { school, cls: new m.SkiClass(school), shown: true, away: 0, given: false };
     me.job = null;
+    me.bodies = [];
     me.cleared = 0;
     me.keys = [0, 1, 2].map((k) => `lesson:l:0:${k}`);
     me.lesson = new m.SharedLesson(
@@ -451,7 +514,7 @@ const plain = m.makeLook(new m.Rng(31), "ski");
         pisteSkiers: me.skiers,
         forest: { ...none, clearMirrors: noop, shareableHunters: noop, shareableScenes: noop },
         police: { shared: noop },
-        collisionBodies: [],
+        collisionBodies: me.bodies,
         extras: [],
         batch: { resume: () => false },
       },
@@ -501,7 +564,7 @@ const plain = m.makeLook(new m.Rng(31), "ski");
         const still = paused && p === T;
         p.lesson.frame(still ? 0 : 0.1);
         for (const msg of p.inbox.splice(0)) p.share.onWire(msg);
-        p.share.frame(still ? 0 : 0.1, !still, false);
+        p.share.frame(still ? 0 : 0.1, !still, !!p.state.interior);
       }
     }
   };
@@ -546,6 +609,28 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   tick(3, { speed: 4 });
   check(copies().length === 3 && copies().every((c, i) => c === kept[i]) && near(), "and go on with the teacher afterwards");
 
+  const plain = [7, m.NPC_KIND.skier, 0, 20000, 0, 0, 300, m.F.grounded | m.F.hasSkis];
+  m.lookToWire(m.makeLook(new m.Rng(77), "ski"), plain);
+  W.place.shown = true;
+  W.share.onWire(["L", TEACHER, clock, plain]);
+  check(W.place.shown, "an ordinary skier passing the top leaves the waiting class there");
+  W.place.shown = false;
+  if (W.share.copies.has(TEACHER * 256 + 7)) W.share.dropCopy(TEACHER * 256 + 7, W.share.copies.get(TEACHER * 256 + 7));
+
+  T.share.reset();
+  T.share.nextSlot = 40;
+  tick(6);
+  check(copies().length === 3 && copies().every((c) => c.slot >= 40) && near(), "a teacher who reconnected leaves no second set of children behind");
+
+  W.state.interior = "bar";
+  T.map.get(WATCHER).cur.interior = "bar";
+  tick(35, { speed: 2 });
+  check(copies().length === 0, "children nobody sends any more do not wait");
+  W.state.interior = null;
+  T.map.get(WATCHER).cur.interior = "";
+  tick(6);
+  check(copies().length === 3 && near(), "a friend who was indoors for a while sees each child once");
+
   const gone = W.map.get(TEACHER);
   W.deaf = true;
   camera.position.set(0, 200 + T.state.player.z * 0.2 + 12, T.state.player.z + 45);
@@ -578,17 +663,56 @@ const plain = m.makeLook(new m.Rng(31), "ski");
 
   T.lesson.end();
   T.job = null;
+  tick(5);
+  check(copies().length === 3 && copies().every((c) => c.kind === m.NPC_KIND.walker), "children walking home are shown for as long as the teacher has them");
+  const hit = T.actors.get(T.keys[2], "kid", "kid");
+  hit.fight = { mode: "angry" };
+  T.bodies.push(hit);
+  tick(1);
+  check(copies().length === 3, "a child hit on the way home stays one child");
+  hit.fight = null;
+  T.bodies.length = 0;
+  tick(1);
+  W.share.takeOver(copies()[0]);
+  tick(2);
+  check(T.actors.count === 2 && T.lesson.led.length === 2, "a child the friend walked up to is gone from the teacher's screen");
+  adopted.length = 0;
   for (const k of T.keys) T.actors.remove(k);
   tick(1);
   check(
-    copies().length === 3 && copies().every((c) => c.kind === m.NPC_KIND.walker),
+    copies().length === 2 && copies().every((c) => c.kind === m.NPC_KIND.walker),
     "after the lesson the children go on foot, also when they are gone on the teacher's screen",
   );
   tick(4);
-  check(copies().length === 0 && adopted.length === 3, "the friend who still sees them has them walk home");
+  check(copies().length === 0 && adopted.length === 2, "the friend who still sees them has them walk home");
   T.sent = [];
   tick(2);
   check(!T.sent.some((e) => e[1] === m.NPC_KIND.walker), "the teacher stops sending them");
+
+  Object.assign(T.state.player, { x: 0, z: -4 });
+  W.state.player.z = 30;
+  camera.position.set(0, 206, 30);
+  camera.updateMatrixWorld();
+  T.keys = T.keys.map((k) => `${k}:next`);
+  T.place.cls.gather();
+  T.job = T.place;
+  W.place.shown = true;
+  draw();
+  T.place.cls.start(0, -4);
+  T.lesson.start(
+    T.keys,
+    T.keys.map((k) => T.actors.get(k, "kid", "kid")),
+    pupilsOf(),
+  );
+  tick(8, { speed: 3 });
+  check(copies().length === 3 && near(), "the next class is shown too");
+  T.state.player.z -= 200;
+  tick(1);
+  T.lesson.end();
+  T.job = null;
+  for (const k of T.keys) T.actors.remove(k);
+  tick(4);
+  check(copies().length === 0 && mine().length === 3, "a class its teacher lost far away skis on instead of standing still");
 }
 {
   const actors = new m.Actors();

@@ -28,7 +28,7 @@ export interface SharedSkier extends Body {
   look: Look;
   v: number;
   board: boolean;
-  plough: boolean;
+  plough: boolean | number;
   fallT: number;
   patrol: boolean;
   akja: boolean;
@@ -179,7 +179,8 @@ export class Skiers {
 
   constructor(
     private world: World,
-    seed: number,
+    /** differs per game: src/npcshare tells two players' skiers apart by their looks */
+    seed = Math.random() * 2 ** 32,
   ) {
     this.rng = new Rng(seed);
     const f = world.features;

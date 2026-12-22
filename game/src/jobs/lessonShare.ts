@@ -21,7 +21,6 @@ export interface WaitingClass {
 interface Led {
   body: SharedSkier;
   key: string;
-  actor: Actor;
   pupil: Pupil | null;
   walkT: number;
 }
@@ -39,33 +38,8 @@ export class SharedLesson implements ClassSource {
   start(keys: readonly string[], actors: readonly Actor[], pupils: readonly Pupil[]): void {
     this.end();
     for (let i = 0; i < PUPILS; i++) {
-      const a = actors[i];
-      this.led.push({
-        key: keys[i],
-        actor: a,
-        pupil: pupils[i],
-        walkT: 0,
-        body: {
-          x: a.x,
-          y: a.y,
-          z: a.z,
-          yaw: a.yaw,
-          r: a.r,
-          h: a.h,
-          role: a.role,
-          kind: a.kind,
-          fight: null,
-          look: a.look,
-          v: 0,
-          board: false,
-          plough: true,
-          fallT: 0,
-          patrol: false,
-          akja: false,
-          leader: null,
-          pupil: true,
-        },
-      });
+      const extra = { v: 0, board: false, plough: 1, fallT: 0, patrol: false, akja: false, leader: null, pupil: true };
+      this.led.push({ key: keys[i], pupil: pupils[i], walkT: 0, body: Object.assign(actors[i], extra) });
     }
   }
 
@@ -80,19 +54,12 @@ export class SharedLesson implements ClassSource {
     }
     let kept = 0;
     for (const l of this.led) {
-      const { body: b, actor: a, pupil } = l;
-      const here = this.actors.has(l.key);
+      const { body: b, pupil } = l;
       if (!pupil) {
         l.walkT += dt;
-        if (!here && l.walkT > WALK_OFF_S) continue;
+        if (!this.actors.has(l.key) && l.walkT > WALK_OFF_S) continue;
       }
-      if (here) {
-        b.x = a.x;
-        b.y = a.y;
-        b.z = a.z;
-        b.yaw = a.yaw;
-        b.fight = a.fight;
-      }
+      b.pupil = pupil !== null;
       b.v = pupil ? pupil.v : 0;
       b.fallT = pupil ? pupil.down : 0;
       this.led[kept++] = l;
@@ -101,7 +68,7 @@ export class SharedLesson implements ClassSource {
   }
 
   shareable(fn: (b: SharedSkier, skiing: boolean) => void): void {
-    for (const l of this.led) if (!l.body.fight) fn(l.body, l.pupil !== null);
+    for (const l of this.led) fn(l.body, l.pupil !== null);
   }
 
   release(b: object): void {

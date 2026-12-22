@@ -123,8 +123,6 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 /* phone: full size (no zoom), 44 px back button and rows, the screen scrolls */
 html.touch .ph-head button{min-width:44px;min-height:44px;box-sizing:border-box;display:grid;place-items:center;font-size:24px;padding:0}
 html.touch .ph-head{padding:4px 10px 4px 4px}
-html.touch .ph-head .fg-tabs button{padding:0 11px;font-size:14px}
-html.phone .ph-head .fg-tabs button.on{display:none}
 html.touch .ph .ph-in :is(input,button){min-height:40px;box-sizing:border-box}
 html.touch .ph :is(.pf-sheet .rw :is(button,input),.nt-list button,.ph-tg .ph-btn){box-sizing:border-box;min-width:44px;min-height:40px}
 html.touch .ph :is(.pf-sheet .rw button,.ph-tg .ph-btn){display:inline-flex;align-items:center;justify-content:center;padding:0 11px}
@@ -174,7 +172,7 @@ html.phone .wanted{left:473px;transform:none}
 /* text inside the plates above: 17 px is 11 px on the glass after the .66 zoom */
 html.phone .hud-tl{max-width:290px}
 html.phone :is(.hud-tl,.hud-bl,.hud-tr) :is(.bar,small,.hud-cash,.hud-piste),html.phone .drv-panel :is(.drv-name,.drv-tag,.drv-speed small),
-html.phone :is(.enc-line,.hud-prompt,.hud-prompt b,.net-chat,.net-chat .ln .ts,.net-status,.so-line,.so-line .k,.so-line .k b),
+html.phone :is(.enc-line,.hud-prompt,.hud-prompt b,.wanted .state,.net-chat,.net-chat .ln .ts,.net-status,.so-line,.so-line .k,.so-line .k b),
 html.phone .ev-panel:not(.ev-mirror),html.phone .ev-panel:not(.ev-mirror) .row :is(.t,small),html.phone .ev-panel:not(.ev-mirror) .foot,
 html.phone :is(.bg-hud,.bg-hud .h,.bg-hud .opt b,.bg-meter .lab,.mg,.mg .msg,.mg .help,.mg table){font-size:17px}
 html.phone .hud-tl .bar{width:auto}
@@ -182,6 +180,9 @@ html.phone .ui:has(.net-chat-in.show) .drv-heat{visibility:hidden}
 html.phone .enc-line{position:relative;width:fit-content;max-width:100%;padding:5px 7px}
 html.phone .enc-line>:first-child{white-space:normal}
 html.phone .enc-line::after{content:"";position:absolute;inset:-26px 0 -6px}
+html.phone .qt.show~.enc-line{margin-top:16px}
+html.phone .qt.show~.enc-line::after{inset:-14px 0}
+html.phone .hud-coat{font-size:17px!important;white-space:normal!important}
 html.phone .qt{margin-top:8px;padding-top:8px}
 html.phone .qt :is(.qt-h,.qt-s,.qt-p){font-size:17px;line-height:1.25}
 html.phone .qt .qt-h :is(span,.qt-x){color:var(--paper)!important}

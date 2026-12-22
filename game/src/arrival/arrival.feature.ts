@@ -11,6 +11,7 @@ type WithArrival = SimState & { arrival?: ArrivalState };
 
 const CHECK_S = 0.5;
 const JUST_S = 4;
+const SURE = "sure?";
 
 declare module "../features/context" {
   interface Handles {
@@ -108,8 +109,13 @@ export default defineFeature("arrival", {
       const s = ctx.state() as WithArrival;
       const a = s.arrival;
       if (!a) return;
-      const act = t?.dataset.a ?? (PHONE ? "mark" : "");
+      const act = t?.dataset.a ?? (PHONE && el.querySelector("[data-a=mark]") ? "mark" : "");
       if (act === "skip") {
+        if (PHONE && t && t.textContent !== SURE) {
+          t.textContent = SURE;
+          setTimeout(() => (t.textContent = "skip"), 3000);
+          return;
+        }
         a.off = true;
         const c = stepNow(a);
         if (c && guide.isMarked(markId(c))) guide.clearWaypoint();

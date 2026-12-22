@@ -6,6 +6,8 @@ import { lowGradeUniforms } from "../render/lowGrade";
 import { quality } from "../render/quality";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
 
+export const flakeWind = new THREE.Vector2();
+
 export class Snowfall {
   readonly points: THREE.Points;
   private mat: THREE.ShaderMaterial;
@@ -186,8 +188,9 @@ export class Snowfall {
     this.gust = 0.5 + 0.5 * Math.sin(this.time * 0.23) * Math.sin(this.time * 0.61 + 1.3);
     const w = exposure * (5 + 9 * this.gust);
     const drift = u.uWind.value as THREE.Vector3;
-    drift.x = (drift.x + (weather.windX + w * 0.85) * dt) % this.box;
-    drift.z = (drift.z + (weather.windZ + w * 0.5) * dt) % this.box;
+    flakeWind.set(weather.windX + w * 0.85, weather.windZ + w * 0.5);
+    drift.x = (drift.x + flakeWind.x * dt) % this.box;
+    drift.z = (drift.z + flakeWind.y * dt) % this.box;
     const amt = Math.min(1, weather.snow + exposure * (0.25 + 0.3 * weather.snow));
     const n = Math.min(this.count, Math.round(amt * weather.maxFlakes));
     this.points.geometry.setDrawRange(0, n);
@@ -195,7 +198,7 @@ export class Snowfall {
     u.uDensity.value = 1;
     const storm = stormVisual();
     (u.uSnowStyle.value as THREE.Vector2).set(fallingSnowVisual(), storm);
-    (u.uVelocity.value as THREE.Vector2).set(weather.windX + w * 0.85, weather.windZ + w * 0.5);
+    (u.uVelocity.value as THREE.Vector2).copy(flakeWind);
     u.uScale.value = viewportH * 0.5 * (1 + 0.9 * weather.snow);
     const nu = this.near.mat.uniforms;
     const on = quality.spec.nearSnow && n > 0;

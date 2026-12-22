@@ -392,6 +392,14 @@ const first = `?style=${ART_STYLES[0].id}`;
   (await visit()).lose();
   ok(low() && (await visit()).style === painted.id, "the first style gets its own tries after a step back");
 
+  player(comic.id);
+  (await visit()).lose();
+  await visit();
+  const back = await visit();
+  ok(back.style === painted.id, "a graphics crash and a page death together step back");
+  back.lose();
+  ok(!low(), "one crash after that does not count the ones before it");
+
   player("today");
   for (let i = 0; i < 2; i++) (await visit()).lose();
   const plain = await visit();
@@ -439,83 +447,6 @@ for (const f of all) {
     const r = rel(t).split(path.sep);
     ok(r[0] !== "art" || r.length === 2, `${f} imports ${rel(t)}: only art/styles.ts may load a style`);
   }
-}
-
-const manga = await buildArt({
-  contents: `export * from "./src/art/manga/things.ts"; export * from "three";`,
-});
-const M = await import(`data:text/javascript;base64,${Buffer.from(manga.outputFiles[0].text).toString("base64")}`);
-const painted = (paint, material, lib) => {
-  paint(material);
-  const shader = { fragmentShader: M.ShaderLib[lib].fragmentShader };
-  material.onBeforeCompile(shader);
-  return shader.fragmentShader;
-};
-for (const [lib, Type] of Object.entries({ lambert: M.MeshLambertMaterial, phong: M.MeshPhongMaterial, standard: M.MeshStandardMaterial })) {
-  const text = painted(M.drawThing, new Type(), lib);
-  ok(text.indexOf("#define MANGA_KEY") > text.indexOf("#include <normal_fragment_begin>"), `the manga look reaches ${lib} paint, after its normal is known`);
-}
-ok(painted(M.drawBubble, new M.MeshLambertMaterial(), "lambert").includes("discard"), "the manga look reaches the lift hoods");
-for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M.PointsMaterial, sprite: M.SpriteMaterial }))
-  ok(painted(M.drawSpark, new Type(), lib).includes("discard"), `the manga look reaches ${lib} sparks`);
-for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M.PointsMaterial }))
-  ok(painted(M.drawLampPool, new Type(), lib).includes("gl_FragColor.a = 0.05"), `the manga look reaches ${lib} lamp pools`);
-{
-  const m = new M.MeshLambertMaterial();
-  m.onBeforeCompile = (sh) => (sh.fragmentShader += "// dirt");
-  const beast = new M.MeshLambertMaterial();
-  const grain = "diffuseColor.rgb *= furGrain(vCoat);";
-  ok(fs.readFileSync(path.join(src, "npc/beast/material.ts"), "utf8").includes(grain), "the animals' fur line is the one the manga look replaces");
-  beast.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", grain));
-  const coat = painted(M.drawAnimal, beast, "lambert");
-  ok(
-    !coat.includes("furGrain") && coat.indexOf("furNoise( tuft )") < coat.indexOf("#define MANGA_KEY"),
-    "the manga look swaps fur grain for tufts before it lights the animal",
-  );
-  ok(painted(M.drawThing, m, "lambert").endsWith("// dirt"), "the manga look keeps a material's own shader change");
-  const beam = new M.ShaderMaterial({ fragmentShader: fs.readFileSync(path.join(src, "events/beacons.ts"), "utf8") });
-  M.drawBeacon(beam);
-  ok(beam.fragmentShader.includes("fract(vY * 45.0)"), "the manga look finds the last line of the mission beam's shader");
-}
-
-{
-  const text = fs.readFileSync(path.join(src, "art/manga/screen.ts"), "utf8");
-  const [, when, level] = /if \( (g\.a > 0\.03 .*?) \) return vec2\( (.*?), 1\.0 \);/.exec(text) ?? [];
-  ok(when && level, "the ink pass still draws ground marks in a pool of light");
-  const isGround = new Function("g", `return ${when};`);
-  const inkOf = new Function("g", `const max = Math.max; return ${level};`);
-  const pool = 0.05;
-  const ground = fs.readFileSync(path.join(src, "art/manga/ground.ts"), "utf8");
-  const blue = Number(/shade \+ mark\), ([\d.]+) \* \(1\.0 - mark\)/.exec(ground)?.[1]);
-  const rut = { r: 1, g: 0.2, b: blue * 0.7, a: pool };
-  ok(isGround(rut) && inkOf(rut) > 0 && inkOf(rut) < 0.5, "a tyre rut in a headlight beam is a soft mark");
-  const bare = { r: 1, g: 0.5, b: blue, a: pool };
-  ok(isGround(bare) && inkOf(bare) === 0, "bare snow in a headlight beam is paper");
-  ok(!isGround({ r: 1, g: 1, b: 1, a: pool }), "a white lens in its own glow is not taken for a tyre rut");
-  ok(!isGround({ r: 1, g: 1, b: 0, a: pool }), "thrown snow in a headlight beam is not taken for a tyre rut");
-  ok(!isGround({ r: 1, g: 1, b: blue, a: 0.35 }) && !isGround({ r: 1, g: 1, b: blue, a: 0 }), "only ground in a pool of light is drawn by its marks alone");
-  const chunks = fs.readFileSync(path.join(src, "art/manga/patch.ts"), "utf8");
-  const red = Number(/vec3\( ([\d.]+), 1\.0, 1\.0 \) \);/.exec(chunks)?.[1]);
-  ok(red < 1 && Math.sqrt(red) > 0.985 && !isGround({ r: red, g: 0.9, b: 0.72, a: 0.23 }), "a cream lens under a street lamp is not taken for a tyre rut");
-  const unlit = Number(/#else\ngl_FragColor\.r = min\( gl_FragColor\.r, ([\d.]+) \);\n#endif/.exec(chunks)?.[1]);
-  for (const hex of ["#fff2c4", "#fff8e8", "#fff1c8"]) {
-    const c = new M.Color(hex);
-    const lamp = { r: Math.min(c.r, unlit), g: c.g, b: c.b, a: pool };
-    ok(unlit < 1 && isGround({ ...lamp, r: c.r }) && !isGround(lamp), `an unlit ${hex} lamp in another car's glow is not taken for a tyre rut`);
-  }
-  const track = Number(/gl_FragColor = vec4\(0\.0, ([\d.]+) \* m, \1 \* m, 1\.0\);/.exec(ground)?.[1]);
-  ok(track > 0.2 && track < 0.6, "a fresh track darkens the snow without turning it to ink");
-  const lit = { ...bare, b: blue * (1 - track) };
-  ok(isGround(lit) && inkOf(lit) > 0.05, "a fresh track still shows in a headlight beam");
-}
-
-{
-  const hooksOf = async (id) => (await ART_STYLES.find((s) => s.id === id).load()).default.materials;
-  for (const id of ["anime", "manga"]) {
-    const { things, standing } = await hooksOf(id);
-    ok(things && standing === things, `${id} draws huts, posts and the helicopter pad like vehicles`);
-  }
-  ok(!(await hooksOf("painted")).standing, "painted gives no line to what stands still");
 }
 
 if (bad) process.exit(1);

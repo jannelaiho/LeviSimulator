@@ -74,7 +74,7 @@ far, each phone app, the wheel, the touch menu or chat, driving and a bar order.
 
 ```sh
 sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus                                    # everything
-sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --style manga --device phone        # one style, one size
+sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --style kunta --device phone        # one style, one size
 sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --only hud --only settings --base http://127.0.0.1:8895
 sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus-safari --webkit --device phone      # in Safari's engine
 ```
@@ -94,7 +94,7 @@ render passes, without starting the game: about a second a picture, on normal or
 tree itself, so nothing has to be built first.
 
 ```sh
-sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@hour=23&from=0,2,2&to=0,2,-7" --gfx high,low --style anime
+sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@hour=23&from=0,2,2&to=0,2,-7" --gfx high,low --style kunta
 ```
 
 - `--room` repeats. It takes a venue id, `airport`, `cabin`, or any name with a kind (`"party@kind=cabin"`). After `@`: `from` and `to`
@@ -105,7 +105,7 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
   first tier asked for.
 - `--gfx high,low`, `--style <id>`, `--flags a,b`, `--size 800x450`, `--empty` (no people).
 - The same command (same rooms, same order) gives the same picture, byte for byte on software WebGL, so run it on both commits for a before and after pair.
-- By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=manga` (`people=0` for an empty room).
+- By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=kunta` (`people=0` for an empty room).
 - It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
 
 `gallery.html` (every person and animal in a row) and `rooms.html` exist only on the dev server (`npm run dev`). A built

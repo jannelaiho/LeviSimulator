@@ -60,7 +60,7 @@ const [line, points] = parts(today);
 ok(line.blending === plain.THREE.AdditiveBlending && !line.onBeforeCompile.toString().includes("strong"), "today's streaks stay");
 ok(points.blending === plain.THREE.AdditiveBlending && points.fragmentShader.includes("exp(-d * d * 4.0)"), "today's sparks stay");
 
-const styles = await Promise.all(["manga", "anime", "painted", "kunta"].map(async (style) => [style, await load(style)]));
+const styles = await Promise.all(["painted", "kunta"].map(async (style) => [style, await load(style)]));
 for (const [style, game] of styles) {
   const steady = strobe(game);
   ok(steady.stars > 0 && steady.most < steady.least * 1.01, `${style}: a burst does not blink`);

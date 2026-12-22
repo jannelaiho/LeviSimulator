@@ -214,13 +214,7 @@ export function mountQualitySetting(): void {
     "picture",
     "Outlines",
     () => stylePrefs.outlines,
-    (on) => stylePrefs.set("outlines", on),
-  );
-  addSettingToggle(
-    "picture",
-    "Stylised lighting",
-    () => stylePrefs.lighting,
-    (on) => stylePrefs.set("lighting", on),
+    (on) => stylePrefs.setOutlines(on),
   );
 }
 

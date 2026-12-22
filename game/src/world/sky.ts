@@ -1,6 +1,6 @@
 // Polar-night sky: gradient dome with moon, stars, aurora, lights and fog.
 import * as THREE from "three";
-import { type ArtSkyFrame, artMaterial, artOnSky, artPaintSky } from "../art/hooks";
+import { type ArtSkyFrame, artMaterial, artOnSky, artPaintSky, artValue } from "../art/hooks";
 import { rng } from "./util";
 import { makeSkylineTexture, SKYLINE_GLSL } from "./skyline";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
@@ -64,6 +64,7 @@ const LOW_SUN = {
   dir: new THREE.Color("#ffb074"),
   glow: new THREE.Color("#ffb47a"),
 };
+const SUN_LIFT = artValue("sunLift", 0.5);
 const _sunDir = new THREE.Vector3();
 const _pos: SunPos = { alt: 0, az: 0 };
 const DEG = Math.PI / 180;
@@ -413,6 +414,7 @@ export class Sky {
     }
     const D = weather.daylight ?? 0;
     let S = 0;
+    let lift = 0;
     this.sunUp = POLAR_NOON.snow * noon0;
     let grey = 0;
     let greyLight = 1;
@@ -466,6 +468,12 @@ export class Sky {
         this.dir.color.lerp(DAY_CLOUD.dir, grey);
         this.dir.intensity *= 1 - 0.4 * grey;
         this.dir.position.lerp(_sunDir.multiplyScalar(1000), S);
+        if (quality.tier !== "low") {
+          const lowSun = S * (1 - THREE.MathUtils.smoothstep(cl, 0, 0.4)) * (1 - THREE.MathUtils.smoothstep(_pos.alt / DEG, 14, 30));
+          lift = SUN_LIFT * lowSun;
+          this.hemi.intensity *= 1 - 0.9 * lift;
+          this.dir.intensity *= 1 + 0.4 * lift;
+        }
         this.twilight = Math.max(this.twilight, S);
       }
     }
@@ -487,6 +495,7 @@ export class Sky {
       for (let i = 0; i < 3; i++) FOG_A[i] *= 1 - veil;
     }
     SUN_DISC.amount = S;
+    SUN_DISC.lift = lift;
     // The disc is hidden by overcast and blizzard, and stays down while the real sun is below the horizon (the light's height is clamped).
     u.uSunAmt.value = S * (1 - cl) * (1 - cl) * (1 - bz) * THREE.MathUtils.smoothstep(_pos.alt / DEG, 0, 1.5);
     if (S > 0.001) this.sunDir.copy(_sunDir).normalize();

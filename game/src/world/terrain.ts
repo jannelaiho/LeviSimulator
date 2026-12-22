@@ -473,7 +473,7 @@ if (polishedIce > 0.001) {
 // direct light and only by day (uSnowDay), so the moon's light and flat low-sun ground are not lifted
 if (uHiDetail > 0.5) {
 #if NUM_DIR_LIGHTS > 0
-  float snl = dot(normal, directionalLights[0].direction);
+  float snl = dot(normal, normalize(directionalLights[0].direction + mat3(viewMatrix) * styleSun));
   float scatter = smoothstep(-0.45, 0.0, snl) * (1.0 - smoothstep(0.0, 0.5, snl));
   totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.82) * scatter * uSnowDay * (1.0 - lake) * (1.0 - rmask) * (1.0 - fr * 0.6) * 0.2;
 #endif

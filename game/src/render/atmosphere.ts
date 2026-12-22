@@ -63,7 +63,7 @@ C.fog_fragment = `
 #endif
 `;
 
-export const SUN_DISC = { amount: 0 };
+export const SUN_DISC = { amount: 0, lift: 0 };
 
 const extra = { fogA: { value: FOG_A }, fogB: { value: FOG_B } };
 Object.assign(THREE.UniformsLib.fog, extra);

@@ -4,6 +4,8 @@ import { artMaterial, artShader } from "../art/hooks";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
 export const STYLE_L = new Float32Array([0, 0, 0, 0]);
+/** World-space vector added to the sun's direction for shading only: cast shadows keep the real, low sun. */
+export const STYLE_SUN = new Float32Array([0, 0, 0]);
 export const STYLE_RIM = new Float32Array([0.45, 0.6, 1.0, 0]);
 
 const C = THREE.ShaderChunk as Record<string, string>;
@@ -11,6 +13,7 @@ const C = THREE.ShaderChunk as Record<string, string>;
 C.lights_pars_begin += `
 uniform vec4 styleL;
 uniform vec4 styleRim;
+uniform vec3 styleSun;
 ${artShader(
   "lightRamp",
   `float styleRamp( float x ) {
@@ -26,6 +29,14 @@ for (const k of ["lights_lambert_pars_fragment", "lights_phong_pars_fragment", "
   if (C[k].includes(DOT_NL)) C[k] = C[k].replace(DOT_NL, "float dotNL = styleRamp( saturate( dot( geometryNormal, directLight.direction ) ) );");
   else console.warn("[style] ramp chunk not found in", k);
 }
+const SUN_INFO = "getDirectionalLightInfo( directionalLight, directLight );";
+if (C.lights_fragment_begin.includes(SUN_INFO))
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(
+    SUN_INFO,
+    `${SUN_INFO}
+		directLight.direction = normalize( directLight.direction + mat3( viewMatrix ) * styleSun );`,
+  );
+else console.warn("[style] sun chunk not found");
 C.lights_fragment_end += artShader(
   "rimLight",
   `
@@ -39,7 +50,7 @@ C.lights_fragment_end += artShader(
 #endif
 `,
 );
-const extra = () => ({ styleL: { value: STYLE_L }, styleRim: { value: STYLE_RIM } });
+const extra = () => ({ styleL: { value: STYLE_L }, styleRim: { value: STYLE_RIM }, styleSun: { value: STYLE_SUN } });
 Object.assign(THREE.UniformsLib.lights, extra());
 for (const lib of Object.values(THREE.ShaderLib)) {
   if (lib.uniforms && "directionalLights" in lib.uniforms) Object.assign(lib.uniforms, extra());

@@ -39,6 +39,7 @@ export default {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: 1.15 }),
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
     roomPlan: inkLayout,
+    sunLift: () => 0,
     roomShade: () => [0.04],
     signOrder: () => 5,
     peopleParts: inkParts,

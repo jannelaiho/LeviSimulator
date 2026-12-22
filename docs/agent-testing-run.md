@@ -17,13 +17,15 @@ Headless browsers are heavy on this game, and several agents may share one machi
   never another checkout's `dist`.
 - To stop a `npx vite preview` you started, kill the node process it spawned (find it with `pgrep -P <npx pid>`),
   not the `npx` wrapper: the wrapper dies and the server keeps the port.
+- To compare two builds, give each its own server. A second `npx vite preview` refuses to start without
+  `--bypass-lock`: `npx vite preview --outDir <the other build> --port <another port> --strictPort --bypass-lock`.
 - Prove logic with a unit test where that shows the same thing.
 
 **Detached start.** A cloud shell call stops at 600000 ms, and a full `test:pr` can take longer. Start it detached from `game/` and wait for it in the same turn: `nohup npm run test:pr -- --log /tmp/test-pr.log > /tmp/test-pr.out 2>&1 &` (plain `nohup` works on Linux and macOS; `setsid` is Linux only), then block on the log with the wait loop below, as often as it takes. Do not end the turn while it runs.
 
 **Script paths.** `game/tests/e2e/run.sh --one NAME GFX SCRIPT` takes SCRIPT relative to `game/tests/e2e/tests`, not to the repository root or `game/`. Write one-off browser scripts there and run them this way: a plain Playwright script outside `run.sh` stalls at character creation (world chunks build before the page is usable).
 
-**One-off script through the runner.** `tools/run-e2e.sh --script PATH [--gfx low|full]` runs one uncommitted script through the same build, Worker, lock and gate as a listed test, with no header and no change to `tests/`. The script imports the helpers as `../lib.mjs`, like the ones in `tests/` (the runner copies it beside `tests/` for the run and removes the copy). `--tests '<regex>'` instead runs committed scripts whose `// e2e: <name> <low|full>` header name matches. `run.sh --one NAME GFX SCRIPT` is the lower-level route; it takes the name and graphics tier as arguments and does not read the header.
+**One-off script through the runner.** `tools/run-e2e.sh --script PATH [--gfx low|full]` runs one uncommitted script through the same build, Worker, lock and gate as a listed test, with no header and no change to `tests/`. The script imports the helpers as `../lib.mjs`, like the ones in `tests/` (the runner copies it beside `tests/` for the run and removes the copy). `--tests '<regex>'` instead runs committed scripts whose `// e2e: <name> <low|full>` header name matches. End it with `check(...)` calls and `await finish(browser)`: a script with no check counts as failed. The runner exports `ONLY`, so a script must not read a variable of that name for itself (every step would be skipped without a word). `run.sh --one NAME GFX SCRIPT` is the lower-level route; it takes the name and graphics tier as arguments and does not read the header.
 
 **Quiet start for flow checks.** On software WebGL (a cloud container) `lib.mjs boot()` builds every world chunk first, which can stall the page past a click's timeout in an ad-hoc script. `startQuiet(page, { query, online })` starts a new trip instead with draws suppressed (only `shot()` frames and frames asked for with `window.__e2eDraw` are drawn), as `look.mjs` does through `suppressDraws(page)`. For two players in vehicles, `helpers/pair.mjs openVehiclePair({ kind })` returns `{ browser, A, B, close }`.
 

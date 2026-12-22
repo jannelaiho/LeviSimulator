@@ -1,10 +1,11 @@
 // Frame times only mean something on a real GPU (macOS); on software WebGL use it for memory and pictures.
+// For a second build, serve it too: npx vite preview --outDir <dir> --port <other> --strictPort --bypass-lock
 // node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone] [--date MM-DD] [--time HH:MM] [--seconds 5] [--at "square;front;summit;x/z"] [--headed]
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chromium, devices } from "playwright";
-import { GPU_ARGS, enterGame, neutralQuery, waitTitle, watchErrors, worldTo, until } from "./lib.mjs";
+import { GPU_ARGS, enterGame, neutralQuery, setClock, waitTitle, watchErrors, until } from "./lib.mjs";
 
 const a = process.argv.slice(2);
 const [base, out, label] = a;
@@ -31,7 +32,14 @@ const res = { label, tier, phone };
 const consoleLines = [];
 try {
   const ctx = await browser.newContext(phone ? { ...devices["iPhone 13 landscape"] } : { viewport: { width: 1280, height: 720 } });
-  await ctx.addInitScript((t) => (localStorage.setItem("levisim.gfx", t), localStorage.setItem("levisim.fps", "0")), tier);
+  // every frame limit off (the setting, the fast-screen cap, quiet mode, the unfocused window's): a skipped frame is not work
+  await ctx.addInitScript((t) => {
+    localStorage.setItem("levisim.gfx", t);
+    localStorage.setItem("levisim.fps", "0");
+    localStorage.setItem("levisim.cap40", "0");
+    localStorage.setItem("levisim.quiet", "0");
+    document.hasFocus = () => true;
+  }, tier);
   const page = watchErrors(await ctx.newPage());
   page.on("console", (m) => consoleLines.push(`${m.type()}: ${m.text().slice(0, 300)}`));
   page.on("pageerror", (e) => consoleLines.push(`pageerror: ${String(e).slice(0, 300)}`));
@@ -49,10 +57,16 @@ try {
   res.inGameMs = Date.now() - t0;
   if (date) await page.evaluate((d) => window.__leviSeason.setDate(d), date);
   await page.evaluate(() => (window.__leviWeather.force = { snow: 0, cloud: 0 }));
-  if (opt("time", "")) {
-    const [h, m] = opt("time").split(":").map(Number);
-    await worldTo(page, h * 60 + m);
-  }
+  if (opt("time", "")) await setClock(page, opt("time"));
+  // a frame counts only when the game drew to the screen in it
+  await page.evaluate(() => {
+    const r = window.__levi.renderer;
+    const render = r.render.bind(r);
+    r.render = (s, c) => {
+      if (r.getRenderTarget() === null) window.__benchDrew = true;
+      return render(s, c);
+    };
+  });
   res.stops = [];
   for (const s of stops) {
     const [where, yaw = "3.1", dist = "14", pitch = "0.1"] = s.split(",");
@@ -83,15 +97,20 @@ try {
     const load0 = os.loadavg()[0];
     const perf = await page.evaluate(
       (ms) =>
-        new Promise((done) => {
+        new Promise((done, fail) => {
           const dt = [];
-          let last = performance.now();
-          const t0 = last;
+          let last = null;
+          const t0 = performance.now();
+          window.__benchDrew = false;
           const f = () => {
             const n = performance.now();
-            dt.push(n - last);
-            last = n;
-            if (n - t0 < ms) return requestAnimationFrame(f);
+            if (window.__benchDrew) {
+              if (last !== null) dt.push(n - last);
+              last = n;
+              window.__benchDrew = false;
+            }
+            if (n - t0 > ms + 60000 && !dt.length) return fail(new Error("the game drew no frames"));
+            if (n - t0 < ms || !dt.length) return requestAnimationFrame(f);
             dt.sort((x, y) => x - y);
             const r = window.__levi.renderer.info.render;
             done({
@@ -112,6 +131,7 @@ try {
   res.errors = page.errors.slice(0, 8).map((e) => e.slice(0, 240));
 } catch (e) {
   res.error = String(e).split("\n")[0].slice(0, 300);
+  process.exitCode = 1;
   res.console = consoleLines.filter((l) => !/^(debug|log): \[wrangler/.test(l)).slice(-25);
 } finally {
   await browser.close();

@@ -340,4 +340,55 @@
     background: var(--snow);
     box-shadow: none;
   }
+
+  .kar {
+    border-top-color: var(--sign);
+    canvas {
+      background: var(--ink);
+    }
+    .ly .on {
+      color: var(--sign);
+    }
+  }
+  .vc-call {
+    background: var(--snow);
+    box-shadow: inset 0 0 0 3px var(--ink);
+    color: var(--ink);
+  }
+  .vc-call .pick {
+    background: var(--snow);
+    box-shadow: var(--line);
+  }
+  .vc-call.vid,
+  .vc-pip {
+    border-color: var(--ink);
+    background: var(--ink);
+    :is(.who, .st, .btns, .keys) {
+      background: var(--teal);
+      color: var(--snow);
+    }
+    .vc-info .note {
+      color: var(--snow);
+    }
+    .warn {
+      background: var(--snow);
+    }
+  }
+  .vc-call button {
+    border-color: var(--ink);
+    border-radius: 3px;
+    background: var(--snow-shade);
+    color: var(--ink);
+    &.go {
+      background: var(--spruce);
+      color: var(--snow);
+    }
+    &.stop {
+      background: var(--coat);
+      color: var(--snow);
+    }
+  }
+  .vc-pip .ln button {
+    background: var(--coat);
+  }
 }

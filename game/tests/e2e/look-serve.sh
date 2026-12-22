@@ -1,8 +1,16 @@
 #!/bin/sh
 # Builds the game into a private directory and serves it offline (no Worker) on a free port, for tests/e2e/look.mjs.
-#   sh tests/e2e/look-serve.sh [port]     prints vite's "Local: http://127.0.0.1:<port>/" line when it is ready and stays in the foreground
+#   sh tests/e2e/look-serve.sh [--dist DIR] [port]     prints vite's "Local: http://127.0.0.1:<port>/" line when it is ready and stays in the foreground
+# --dist DIR serves a build that exists (npx vite build --outDir DIR) as it is, and leaves it there. VITE_FLAGS in front of the command goes into a build made here.
 # Stop it with the process id of this command; its server and build directory are gone when it ends. Run it from game/.
 set -e
+dist=
+if [ "${1-}" = --dist ]; then
+  dist=${2-}
+  [ -f "$dist/index.html" ] || { echo "look-serve: no build in '$dist'" >&2; exit 2; }
+  shift 2
+fi
+[ "$#" -le 1 ] || { echo "look-serve: usage: look-serve.sh [--dist DIR] [port]" >&2; exit 2; }
 dir=$(mktemp -d "${TMPDIR:-/tmp}/look-dist.XXXXXX")
 child=
 cleanup() {
@@ -22,5 +30,5 @@ vite() {
   child=
 }
 port=${1:-$(node -e 'const s=require("net").createServer().listen(0,()=>{console.log(s.address().port);s.close()})')}
-vite build --outDir "$dir" --emptyOutDir >&2
-vite preview --outDir "$dir" --host 127.0.0.1 --port "$port" --strictPort --bypass-lock
+[ -n "$dist" ] || vite build --outDir "$dir" --emptyOutDir >&2
+vite preview --outDir "${dist:-$dir}" --host 127.0.0.1 --port "$port" --strictPort --bypass-lock

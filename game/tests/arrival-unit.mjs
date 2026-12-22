@@ -1,7 +1,11 @@
 import { build } from "esbuild";
 
 const out = await build({
-  stdin: { contents: `export * from "./src/arrival/model.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
+  stdin: {
+    contents: `export * from "./src/arrival/model.ts"; export { inSpot, liftEntrySpot } from "./src/world/spots.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "neutral",
@@ -50,5 +54,20 @@ check(
   m.renderPanel(m.begin(P()), { just: null, finished: false, marked: false, checkin: true }).includes("Skis and a lift pass"),
   "gear still comes before check-in",
 );
+const lift = (id, points) => m.liftEntrySpot({ id, name: id, type: "gondola", points });
+const lifts = [
+  lift("far", [
+    [0, 300],
+    [0, 200],
+  ]),
+  lift("near", [
+    [0, 0],
+    [0, -100],
+  ]),
+];
+const stand = m.liftSpotNear(lifts, { x: 0, z: 20 });
+check(m.inSpot(lifts[1], stand.x, stand.z), "the lift marker stands where the nearest lift is boarded");
+check(Math.hypot(stand.x, stand.z) > 10, "and not at the drive wheel in the middle of the station");
+check(m.liftSpotNear([], { x: 0, z: 0 }) === null, "a place without lifts has no lift marker");
 check(m.renderPanel(h, { just: null, finished: false, marked: false }).includes("First run"), "after check-in the run step returns");
 process.exit(failures ? 1 : 0);

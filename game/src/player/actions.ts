@@ -273,6 +273,7 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   });
   if (cand.length < 2) return list;
   if (cand.some((q) => q.e.a.id === "door" && (q.faced || q.d < DOOR_TOUCH))) for (const q of cand) if (q.e.a.id === "crime:pickpocket") q.c += 1e3;
+  if (hasAction(cand, "lift")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
   if (cand.some((q) => q.e.a.id === "cabin:door" && q.faced)) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   if (hasAction(cand, "conga:join")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;

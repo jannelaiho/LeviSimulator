@@ -17,14 +17,11 @@ export interface CardModel {
 }
 
 export const CARD_CSS = `
-.dayrun{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:56;width:min(340px,calc(100vw - 24px));
-  box-sizing:border-box;max-height:calc(100vh - 28px);overflow-y:auto;background:var(--plate-solid);color:var(--paper);
-  font:400 13px/1.35 var(--f-body);font-variant-numeric:tabular-nums;opacity:0;pointer-events:none;transition:opacity .6s}
-.dayrun.show{opacity:1;pointer-events:auto;transition:opacity .2s}
+.dayrun{width:min(340px,calc(100vw - 24px));z-index:56;font-variant-numeric:tabular-nums}
 .dayrun header{display:flex;align-items:stretch;background:var(--sign);color:var(--ink)}
 .dayrun .no{display:grid;place-items:center;min-width:62px;padding:0 8px;font:600 32px/1 var(--f-display);border-right:2px dashed var(--ink)}
-.dayrun header p{margin:0;padding:9px 12px;font-size:12px}
-.dayrun header b{display:block;font:600 15px/1.2 var(--f-display)}
+.dayrun header p{margin:0;padding:9px 12px;font-size:var(--t-small)}
+.dayrun header b{display:block;font:600 var(--t-item)/1.2 var(--f-display)}
 .dayrun .in{padding:12px 14px 12px}
 .dayrun .t{font:600 38px/1 var(--f-display)}
 .dayrun .at{margin:4px 0 10px;color:var(--muted)}
@@ -32,11 +29,11 @@ export const CARD_CSS = `
 .dayrun li{display:grid;grid-template-columns:28px 1fr auto;padding:4px 0;border-top:1px solid var(--rule)}
 .dayrun li.me{color:var(--sign);font-weight:600}
 .dayrun li span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dayrun .next{margin:0;color:var(--muted);font-size:12px}
+.dayrun .next{margin:0;color:var(--muted);font-size:var(--t-small)}
 .dayrun footer{display:flex;gap:8px;margin-top:10px}
-.dayrun button{min-height:40px;padding:0 14px;border:1px solid var(--rule);background:transparent;color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
-.dayrun button[data-a=copy]{flex:1;background:var(--sign);color:var(--ink);border-color:var(--sign)}
-.dayrun textarea{display:block;width:100%;box-sizing:border-box;margin-top:10px;font:inherit;color:var(--ink);background:var(--paper);border:0;padding:8px}
+.dayrun button{min-height:40px}
+.dayrun button[data-a=copy]{flex:1;background:var(--sign);color:var(--ink)}
+.dayrun textarea{display:block;width:100%;box-sizing:border-box;margin-top:10px;font:inherit;color:var(--ink);background:var(--paper);border:0;border-radius:var(--r-sm);padding:8px}
 @media (max-height:460px){.dayrun .t{font-size:28px}.dayrun ol li:nth-child(n+4):not(.me){display:none}}
 `;
 

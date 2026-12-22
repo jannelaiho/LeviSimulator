@@ -225,7 +225,12 @@ export class Graphics {
   applyStyle(): void {
     const s = this.spec;
     const c = this.composer;
-    const want = !!c && ((s.outlines && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
+    const look = artValue("outline", {
+      ao: stylePrefs.lighting ? s.ao : 0,
+      line: s.outlines && stylePrefs.outlines ? 1 : 0,
+      lineFar: s.ao > 0 ? 150 : 110,
+    });
+    const want = !!c && (look.line > 0 || look.ao > 0);
     if (want && !this.style) this.style = new StylePass(s.msaa);
     if (c && this.style) {
       const p0 = c.passes[0];
@@ -233,11 +238,6 @@ export class Graphics {
         c.passes[0] = want ? this.style : this.renderPass!;
       }
       this.style.setSamples(s.msaa);
-      const look = artValue("outline", {
-        ao: stylePrefs.lighting ? s.ao : 0,
-        line: s.outlines && stylePrefs.outlines ? 1 : 0,
-        lineFar: s.ao > 0 ? 150 : 110,
-      });
       this.style.aoScale = look.ao;
       this.style.line = look.line;
       this.style.lineFar = look.lineFar;
@@ -267,7 +267,7 @@ export class Graphics {
   private resize(): void {
     if (this.art.screen) {
       const r = this.renderer.getPixelRatio();
-      this.art.screen.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r));
+      this.art.screen.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r), this.spec.msaa);
     }
     if (!this.composer) return;
     const pr = this.renderer.getPixelRatio();
@@ -356,7 +356,7 @@ export class Graphics {
     this.lastFocus.copy(focus);
     const idle = dt > 0 && moved < SHADOW_IDLE_SPEED * dt;
     const range = s.shadowRange;
-    const texel = (2 * range) / s.shadow;
+    const texel = (2 * range) / L.shadow.mapSize.x;
     const q = _q.setFromUnitVectors(_Z, this.sunDir);
     const inv = _qi.copy(q).invert();
     const f = _f.copy(focus).applyQuaternion(inv);

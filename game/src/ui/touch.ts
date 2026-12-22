@@ -1,3 +1,4 @@
+import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
@@ -1182,15 +1183,7 @@ function touchWords(jump: string): void {
 function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {
   const row = t.closest<HTMLElement>(".bg-hud .opt, .mg .extra > div");
   const cap = row ? row.querySelector("b") : t.closest<HTMLElement>(".bg-hud b, .mg .help b, .mg .extra b, .so-line b");
-  if (!cap) return null;
-  const k = (cap.textContent ?? "").trim();
-  let code: string | null = cap.dataset.code ?? null;
-  if (code) return { el: cap, code };
-  if (/^[1-9]$/.test(k)) code = `Digit${k}`;
-  else if (/^[A-Z]$/i.test(k)) code = `Key${k.toUpperCase()}`;
-  else if (/^space$/i.test(k)) code = "Space";
-  else if (/^esc$/i.test(k)) code = "Escape";
-  else if (/^enter$/i.test(k)) code = "Enter";
+  const code = cap && keyCodeOf(cap);
   return code ? { el: row ?? cap, code } : null;
 }
 

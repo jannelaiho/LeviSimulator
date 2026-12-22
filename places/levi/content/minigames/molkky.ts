@@ -931,19 +931,23 @@ export class Molkky implements Minigame {
     g.fillRect(0, 0, 200, Hh);
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.font = `bold ${10 * zoom}px sans-serif`;
-    for (const p of this.pins) {
+    g.font = `bold ${zoom > 1 ? CANVAS_TEXT_PX : 10}px sans-serif`;
+    for (let i = 0; i < this.pins.length * 2; i++) {
+      const p = this.pins[i % this.pins.length];
       const lx = (p.x - cx) * rx + (p.z - cz) * rz;
       const ly = (p.x - cx) * st.dx + (p.z - cz) * st.dz;
       const X = 100 + lx * sc,
         Y = Hh / 2 - ly * sc;
       if (X < 0 || X > 200 || Y < 0 || Y > Hh) continue;
-      g.fillStyle = p.up ? "#e9dcb6" : "#8a7e66";
-      g.beginPath();
-      g.arc(X, Y, 7 * zoom, 0, TAU);
-      g.fill();
-      g.fillStyle = "#2a1408";
-      g.fillText(String(p.n), X, Y + 0.5);
+      if (i < this.pins.length) {
+        g.fillStyle = p.up ? "#e9dcb6" : "#8a7e66";
+        g.beginPath();
+        g.arc(X, Y, 7 * zoom, 0, TAU);
+        g.fill();
+      } else {
+        g.fillStyle = "#2a1408";
+        g.fillText(String(p.n), X, Y + 0.5);
+      }
     }
     g.textAlign = "left";
     g.fillStyle = "#cfe0f0";

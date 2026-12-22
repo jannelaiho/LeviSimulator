@@ -1113,11 +1113,11 @@ export class IceFishing implements Minigame {
       g.fillStyle = "#fff";
       g.font = `bold ${CANVAS_TEXT_PX + 2}px sans-serif`;
       g.textAlign = "center";
-      g.fillText(`${FISH[this.lastFish.sp].fi} ${this.lastFish.kg.toFixed(2)} kg`, hx, 103);
+      g.fillText(`${FISH[this.lastFish.sp].fi} ${this.lastFish.kg.toFixed(2)} kg`, hx, 103, sw - 20);
       if (this.pb) {
         g.fillStyle = "#ffe680";
         g.font = `bold ${CANVAS_TEXT_PX}px sans-serif`;
-        g.fillText("PERSONAL BEST", hx, 123);
+        g.fillText("PERSONAL BEST", hx, 123, sw - 20);
       }
     }
     const rx = 176,

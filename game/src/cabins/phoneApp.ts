@@ -21,7 +21,7 @@ const CSS = `
 .cb-btn:hover,.cb-btn:focus-visible{background:#3a4552;color:#fff}
 .cb-btn:focus-visible{outline:2px solid var(--sign);outline-offset:1px}
 .cb-btn.alt{background:#fff;color:#232a33;box-shadow:inset 0 0 0 1px rgba(35,42,51,.28)}
-.cb-btn.alt:hover,.cb-btn.alt:focus-visible{background:#e3e9ef;color:#232a33}
+.cb-btn.alt:not(.sure):is(:hover,:focus-visible){background:#e3e9ef;color:#232a33}
 .cb-btn.sure{background:#7a1f1f;color:#fff}
 .cb-btn[disabled]{opacity:.4;cursor:default}
 .cb-quiet{font-size:12px;opacity:.7;padding:6px 8px}

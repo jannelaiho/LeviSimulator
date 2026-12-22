@@ -206,6 +206,23 @@ function nearVillageDoors(f: World["features"], village: SpawnPt, kinds: string[
   return f.venues.filter((v) => kinds.includes(v.kind) && Math.hypot(v.door[0] - village.x, v.door[1] - village.z) < 500).map((v) => outside(v, 1.5));
 }
 
+const AIRPORT_STEP_M = 7;
+const AIRPORT_DOOR_GAP_M = 6.5;
+
+/** a clear spot beside the village spawn: the spawn itself is a hotel door, which would take E from the airport */
+function airportSpot(w: World, village: SpawnPt): Pt {
+  const doors = w.features.venues.map((v) => v.door);
+  for (let r = AIRPORT_STEP_M; r <= AIRPORT_STEP_M * 3; r += AIRPORT_STEP_M / 2) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const x = village.x + Math.cos(a) * r,
+        z = village.z + Math.sin(a) * r;
+      if (free(w, x, z, 1.5) && doors.every((d) => Math.hypot(d[0] - x, d[1] - z) >= AIRPORT_DOOR_GAP_M)) return [x, z];
+    }
+  }
+  return [village.x, village.z];
+}
+
 function buildKicker(w: World, front: SpawnPt): Kicker {
   const kp = nearPiste(w, featureAnchor("event.piste.kids"), front.x, front.z, 250);
   const kPath = new Path(kp.pts);
@@ -384,7 +401,7 @@ export function buildPlaces(w: World): Places {
     hotels: hotels.length ? hotels : [[village.x, village.z]],
     shops: shops.length ? shops : [[village.x, village.z]],
     santa,
-    airport: [village.x, village.z],
+    airport: airportSpot(w, village),
     sculptures,
     kicker,
     derby,

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { pickFar } from "../lostTourist/rules";
 import { hash01 } from "../npc/rng";
@@ -133,7 +133,8 @@ function installFrame(st: WeddingSt): void {
     const minute = Math.floor(s.time);
     if (minute !== st.lastMinute) {
       st.lastMinute = minute;
-      st.today = st.forced && s.time < st.forced.end ? st.forced : st.events.rules.active(s.time, "wedding");
+      const next = st.forced && s.time < st.forced.end ? st.forced : st.events.rules.active(s.time, "wedding");
+      st.today = keepStarted(next, st.today, st.stage !== null, s.time);
       if (st.stage && (!st.today || st.today.id !== st.stageId)) reset(st);
     }
     const h = live(st);
@@ -170,6 +171,7 @@ function installCoupleAction(st: WeddingSt): void {
       id: "weddingCake.couple",
       key: "E",
       priority: PRIORITY.event - 10,
+      blocks: true,
       label: (s) => {
         if (!atCouple(st, s)) return null;
         return st.stage === null ? "Ask the couple what is wrong" : st.stage === "carry" ? "Hand over the wedding cake" : null;
@@ -211,6 +213,7 @@ function installShopAction(st: WeddingSt): void {
       id: "weddingCake.shop",
       key: "E",
       priority: PRIORITY.event - 10,
+      blocks: true,
       label: (s) => (atShop(st, s) ? "Collect the wedding cake" : null),
       run: (s) => {
         const h = live(st);

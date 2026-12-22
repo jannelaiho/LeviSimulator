@@ -39,7 +39,10 @@ const { sun } = newYear;
 const upFor = (M.sunSets(sun) - M.sunRises(sun)) * 60;
 ok(upFor > 18 && upFor < 28, `it is up for about twenty minutes (${upFor.toFixed(1)})`);
 ok(M.sunEdge(sun.noon, sun.noon, sun.half) === 1 && M.sunEdge(M.sunRises(sun), sun.noon, sun.half) < 1e-9, "highest at noon, gone at the ends");
-ok(M.sunEdge(12, 12, 0) === 0 && M.sunEdge(12, 12, 3) === 0, "nothing in the polar night, and longer days keep their own sun");
+ok(
+  M.sunEdge(12, 12, 0) === 0 && M.sunEdge(12, 12, 4) === 0 && M.lowSunShare(0) === 0 && M.lowSunShare(4) === 0,
+  "nothing in the polar night, and longer days keep their own sun",
+);
 ok(
   M.clearSkies(9) === 0 && M.clearSkies(M.START_H) === 1 && M.clearSkies(13) === 1 && M.clearSkies(15) === 0,
   "the sky clears before the climb and until the sun has set",
@@ -135,6 +138,50 @@ for (let h = M.sunRises(sun) - 0.02; h < M.sunSets(sun) + 0.02; h += 1 / 3600) {
   prev = now;
 }
 ok(biggest < 0.15, `the light comes and goes without a jump (${biggest.toFixed(3)})`);
+const square = W.heightAt(...r.places.square) + 2;
+const onDay = (n, y, hoursFromNoon = 0) => {
+  const { sun: day, daylight, dateKey } = M.seasonAt(helsinki(2027, 1, n));
+  sky.group.position.set(view.x, y, view.z);
+  const set = { cloud: 0, snow: 0, daylight: daylight * 1.6, sunNoon: day.noon, sunHalf: day.half, sunElev: day.maxElev, wxKind: null, wxK: 0 };
+  Object.assign(M.weather, set);
+  sky.setTimeOfDay(day.noon + hoursFromNoon);
+  const u = sky.domeMat.uniforms;
+  const dir = u.uSunDir.value;
+  return { dateKey, half: day.half, disc: u.uSunAmt.value, height: dir.y / Math.hypot(dir.x, dir.z), light: sky.dir.intensity };
+};
+const winter = (y) => Array.from({ length: 59 }, (_, i) => onDay(i + 1, y));
+const fell = winter(top);
+const january = fell.slice(0, 31);
+const least = Math.min(...january.map((d) => d.disc));
+ok(least > 0.5, `the noon sun shows from the top on every day of January (${least.toFixed(2)})`);
+ok(
+  fell.every((d, i) => i === 0 || d.height > fell[i - 1].height),
+  "and stands higher every day",
+);
+const jump = (days, key) => Math.max(...days.map((d, i) => (i ? Math.abs(d[key] - days[i - 1][key]) : 0)));
+for (const [where, days] of [
+  ["on the fell", fell],
+  ["in the village", winter(square)],
+])
+  ok(
+    jump(days, "disc") < 0.25 && jump(days, "light") < 0.35,
+    `no big step from one day to the next ${where} (${jump(days, "disc").toFixed(2)}, ${jump(days, "light").toFixed(2)})`,
+  );
+ok(
+  january.every((d, i) => onDay(i + 1, top, d.half + 0.05).disc < 0.01 && onDay(i + 1, top, -d.half - 0.05).disc < 0.01),
+  "it is down outside its hours",
+);
+let flicker = 0;
+for (const n of [9, 14, 20, 27]) {
+  let was = null;
+  for (let h = -3; h <= 3; h += 1 / 720) {
+    const is = onDay(n, top, h);
+    if (was)
+      flicker = Math.max(flicker, Math.abs(is.light - was.light), Math.abs(is.disc - was.disc), is.disc > 0.05 ? 20 * Math.abs(is.height - was.height) : 0);
+    was = is;
+  }
+}
+ok(flicker < 0.1, `no jump in the light, the disc or its place during a January day (${flicker.toFixed(3)})`);
 const ridge = M.skylineSlope(view.x, top, view.z, 0, 1);
 ok(ridge > -0.05 && ridge < 0.05, `the southern fells stand near eye level (${ridge.toFixed(4)})`);
 

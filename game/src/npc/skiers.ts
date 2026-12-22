@@ -431,9 +431,7 @@ export class Skiers {
           sk.akja = true;
           sk.look.gear = AKJA;
           sk.victim = victimLook(sk.look);
-          sk.vTarget = r.range(4.5, 6.5);
-          sk.amp = 1.2;
-          sk.wave = 30;
+          this.setPace(sk, r.range(4.5, 6.5), 1.2, 30);
         } else sk.vTarget = r.range(9, 13);
         sk.h = 1.9;
         return true;
@@ -445,9 +443,7 @@ export class Skiers {
         sk.look = makeLook(r, "ski");
         sk.look.jacket = sk.look.pants.clone().setHex(INSTRUCTOR_RED);
         sk.look.hatType = 1;
-        sk.vTarget = r.range(3, 4);
-        sk.amp = 1.5;
-        sk.wave = 14;
+        this.setPace(sk, r.range(3, 4), 1.5, 14);
         let kids = 3 + r.int(5);
         if (!initial)
           for (let k = 1; k <= kids; k++) {
@@ -1566,7 +1562,11 @@ export class Skiers {
     sk.patrol = k.patrol;
     sk.akja = k.akja;
     sk.victim = k.akja ? victimLook(k.look) : null;
-    if (k.v >= 1.5) sk.vTarget = k.v;
+    const rng = this.rng;
+    if (sk.role === "instructor") this.setPace(sk, rng.range(3, 4), 1.5, 14);
+    else if (k.akja) this.setPace(sk, rng.range(4.5, 6.5), 1.2, 30);
+    else if (k.plough) this.setPace(sk, rng.range(2.5, 4.2), rng.range(1, 2.5), rng.range(10, 16));
+    if (k.v >= 1.5 && sk.role !== "instructor") sk.vTarget = k.v;
     sk.v = k.down ? 0 : k.v;
     if (k.v < 0.5 && !k.down) sk.restT = this.rng.range(2, 6);
     sk.run = run;
@@ -1601,8 +1601,28 @@ export class Skiers {
     return sk;
   }
 
+  private setPace(sk: Skier, vTarget: number, amp: number, wave: number): void {
+    sk.vTarget = vTarget;
+    sk.amp = amp;
+    sk.wave = wave;
+  }
+
   release(b: Body): void {
-    for (const sk of this.skiers) if (sk === b) sk.active = false;
+    for (const sk of this.skiers) {
+      if (sk === b) sk.active = false;
+      if (sk.leader === b) sk.leader = null;
+    }
+  }
+
+  byLook(look: Look, same: (a: Look, b: Look) => boolean): Body | null {
+    for (const sk of this.skiers) if (sk.active && same(sk.look, look)) return sk;
+    return null;
+  }
+
+  classUnseen(b: Body, sight: Pick<Ctx, "cam" | "frustum">): boolean {
+    const own = this.skiers.find((q) => q === b);
+    const lead = own?.leader ?? b;
+    return !this.skiers.some((q) => q.active && (q === lead || q.leader === lead) && !unseen(sight, q.x, q.y, q.z));
   }
 
   shareable(fn: (sk: SharedSkier, resting: boolean) => void): void {

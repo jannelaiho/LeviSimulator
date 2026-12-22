@@ -262,7 +262,7 @@ export class DriveHud {
         this.speed.innerHTML = `${kmh}<small>km/h</small>`;
         this.name.textContent = `Passenger · ${d.ride.nick} drives`;
         this.dmg.style.width = "0%";
-        const behind = d.ride.kind === "snowmobile" || d.ride.kind === "kicksled";
+        const behind = d.ride.kind === "snowmobile";
         this.tag.textContent = behind ? "On the back" : d.ride.seat === 1 ? "Front seat" : "Back seat";
       }
       this.panel.style.display = "block";

@@ -1,18 +1,11 @@
 // iOS drops the context under memory pressure: a second loss in 10 minutes forces the lowest settings, a third stops reloading.
+// In an art style the second loss goes back to today's look instead, and the count starts again.
+import { styleCrashed } from "../art/styles";
 import { MIN_GFX_KEY } from "../ui/device";
+import { addCrash, mark } from "./crashLog";
 import { rememberSmoothTrouble } from "./smoothEdges";
 
 const LOST_KEY = "levisim.gfx.lost";
-const WINDOW_MS = 10 * 60 * 1000;
-
-function losses(): number[] {
-  try {
-    const a = JSON.parse(localStorage.getItem(LOST_KEY) ?? "[]") as number[];
-    return Array.isArray(a) ? a.filter((t) => Date.now() - t < WINDOW_MS) : [];
-  } catch {
-    return [];
-  }
-}
 
 export function watchContextLoss(canvas: HTMLCanvasElement, save: () => void): void {
   let note: HTMLDivElement | null = null;
@@ -34,16 +27,17 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => void): v
         save();
       } catch {}
       rememberSmoothTrouble();
-      const list = [...losses(), Date.now()];
-      try {
-        localStorage.setItem(LOST_KEY, JSON.stringify(list));
-        if (list.length >= 2) {
+      const leftStyle = styleCrashed();
+      if (leftStyle) mark(LOST_KEY, false);
+      const lost = addCrash(LOST_KEY);
+      if (lost >= 2) {
+        try {
           localStorage.setItem(MIN_GFX_KEY, "1");
           localStorage.setItem("levisim.gfx", "low");
-        }
-      } catch {}
-      console.warn(`[gfx] WebGL context lost (${list.length} in 10 min)`);
-      if (list.length >= 3) {
+        } catch {}
+      }
+      console.warn(`[gfx] WebGL context lost (${lost} in 10 min)`);
+      if (lost >= 3) {
         show(
           `<div style="font:600 26px/1 var(--f-display,sans-serif);color:var(--sign,#ff8a78)">Graphics ran out of memory</div><div>Your trip is saved. Close other tabs or apps, then try again.</div><button style="padding:12px 22px;border:0;background:var(--sign,#ff8a78);color:#232a33;font:600 18px/1 var(--f-display,sans-serif);">Try again</button>`,
         );
@@ -51,7 +45,7 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => void): v
         return;
       }
       show(
-        `<div style="font:600 26px/1 var(--f-display,sans-serif);">Graphics reset, reloading…</div><div style="color:var(--muted,#a9bed0)">${list.length >= 2 ? "Switching to the lightest graphics." : "Your trip is saved."}</div>`,
+        `<div style="font:600 26px/1 var(--f-display,sans-serif);">Graphics reset, reloading…</div><div style="color:var(--muted,#a9bed0)">${leftStyle ? "Going back to today's look." : lost >= 2 ? "Switching to the lightest graphics." : "Your trip is saved."}</div>`,
       );
       // give the browser a moment (a restore may come); reload either way: custom GPU resources don't come back
       reloadT = window.setTimeout(() => location.reload(), 1800);

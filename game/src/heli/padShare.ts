@@ -6,8 +6,12 @@ const CLEAR_M = ROTOR_R * 2;
 /** metres above the pad at which another helicopter's skids are over the parked one's rotor */
 const CLEAR_ABOVE_M = 4;
 
-/** a stand needs only its rotor clear, so it stays close to the pad */
-const STAND_FIT = { radius: ROTOR_R, room: 0, step: 3 };
+/** metres from the pad within which helicopters are kept apart */
+export const STAND_MAX_M = 60;
+/** a stand needs only its rotor clear, which keeps it close to the pad */
+const STAND_FIT = { radius: ROTOR_R, room: 0, step: 3, maxR: STAND_MAX_M };
+/** seconds one left standing puts up with a pilot in its place: longer than one who boards beside it is drawn gliding across, and than a passenger takes to notice the pilot got out */
+export const CROWD_S = 1;
 
 export interface Spot3 {
   readonly x: number;

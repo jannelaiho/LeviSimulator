@@ -10,7 +10,7 @@ import { bindHoldSkip } from "../cutscene/holdSkip";
 import { settleOn } from "../sim/hopSpots";
 import type { MenuEntry } from "../sim/items";
 import type { SimState } from "../sim";
-import { chaseCamera, flightSeconds, heliAt, headingTo, LIFT_U, type Pose, type Spot } from "./flight";
+import { chaseCamera, flightSeconds, heliAt, headingTo, filmStart, type Pose, type Spot } from "./flight";
 import { buildHelicopter, SKID_Y } from "./model";
 import { xcNet, type XcHit } from "../sim/xcTrack";
 import { findSite, PAD_R, type Probes, type Site } from "./site";
@@ -200,16 +200,12 @@ function fly(k: Hs, s: SimState, origin: "pad" | "airport"): boolean {
   const to = landing(k);
   const end: Spot = { x: to.heli[0], y: ground(k, to.heli[0], to.heli[1]) + SKID_Y, z: to.heli[1] };
   let from: Spot;
-  let u0 = 0;
-  if (origin === "pad") {
-    from = { x: padPose.x, y: padPose.y, z: padPose.z };
-    // another player's helicopter stands on the pad, so the film opens above it
-    if (k.gaveWay) u0 = LIFT_U;
-  } else {
+  const u0 = filmStart(origin === "pad", k.gaveWay);
+  if (origin === "pad") from = { x: padPose.x, y: padPose.y, z: padPose.z };
+  else {
     const ax = top.x + AIR_START[0];
     const az = top.z + AIR_START[1];
     from = { x: ax, y: ground(k, ax, az), z: az };
-    u0 = LIFT_U;
   }
   const parkYaw = origin === "pad" ? padPose.yaw : headingTo(from, end);
   k.run = {

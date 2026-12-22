@@ -17,11 +17,11 @@ const ROOM = 2;
 const LEVEL = 1.1;
 const MAX_R = 420;
 const RING = 8;
-/** what a search looks for: the level radius, the open room round it, and metres between the places it tries */
-const PAD_FIT = { radius: PAD_R, room: ROOM, step: 7 };
+/** what a search looks for: the level radius, the open room round it, metres between the places it tries, and how far it goes */
+const PAD_FIT = { radius: PAD_R, room: ROOM, step: 7, maxR: MAX_R };
 
 export function findSite(from: readonly [number, number], p: Probes, fit = PAD_FIT): Site | null {
-  for (let r = 0; r <= MAX_R; r += fit.step) {
+  for (let r = 0; r <= fit.maxR; r += fit.step) {
     const n = r === 0 ? 1 : Math.ceil((Math.PI * 2 * r) / fit.step);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;

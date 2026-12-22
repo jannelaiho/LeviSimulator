@@ -5,7 +5,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, LIFT_U } from "./src/heli/flight.ts"; export { PerspectiveCamera } from "three"; export * from "./src/world/tallSolids.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { PerspectiveCamera } from "three"; export * from "./src/world/tallSolids.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -268,6 +268,14 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   const east = m.findStand(pad, { heightAt: () => 200, clear: (x) => x > 60 }, () => false);
   check(east.x > 60, "it stands only on open ground");
   check(m.findStand(pad, { heightAt: () => 200, clear: () => false }, () => false) === null, "with no open ground there is no stand");
+  let room = Infinity;
+  const narrow = (x, z, r) => {
+    room = Math.min(room, r);
+    return true;
+  };
+  m.findStand(pad, { heightAt: () => 200, clear: narrow }, () => false);
+  check(room >= 5.2, "a stand has room for the whole rotor");
+  check(m.findStand(pad, { heightAt: () => 200, clear: (x) => x > 90 }, () => false) === null, "open ground far from the pad is no stand");
 }
 
 {
@@ -285,24 +293,30 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(!r.outranks(7, { x: 40, y: 200, z: 20 }), "one standing elsewhere is left alone");
   for (let i = 0; i < 3; i++) r.frame(cam, DT);
   check(r.occupies(pad) && !r.outranks(7, pad), "one its pilot left takes the pad, but moves nobody");
-  check(!r.claimed(pad, 2) && r.count === 1, "one left standing stays while nobody else needs the pad");
-  for (let i = 0; i < 2; i++) {
-    r.see(9, pad.x + 1, pad.y, pad.z, 0, w, DT);
-    r.see(5, 60, 200, 20, 0, w, DT);
-    r.frame(cam, DT);
-  }
-  for (let i = 0; i < 3; i++) {
-    r.see(9, pad.x + 1, pad.y, pad.z, 0, w, DT);
-    r.frame(cam, DT);
-  }
-  check(!r.claimed(pad, 0.5) && r.pose(4), "one that only glides across the pad claims nothing");
-  check(r.claimed(pad, 0.6) && !r.pose(4) && r.pose(9) && r.pose(5), "a pilot on the pad replaces the one left there, and only that one");
+  const other = (x, landed, frames) => {
+    w.landed = landed;
+    for (let i = 0; i < frames; i++) {
+      r.see(9, x, pad.y + (landed ? 0 : 2), pad.z, 0, w, DT);
+      r.frame(cam, DT);
+    }
+  };
+  other(pad.x + 1, true, 30);
+  other(pad.x + 40, true, 5);
+  other(pad.x + 1, true, 40);
+  check(r.pose(4), "one that only glides across it, twice, takes nobody's place");
+  other(pad.x + 1, false, 90);
+  check(r.pose(4) && !r.crowds(pad) && !r.outranks(12, pad), "nor does one hovering low over it");
+  other(pad.x + 12, true, 90);
+  check(r.pose(4), "nor one that stands beside it");
+  other(pad.x + 1, true, 70);
+  check(!r.pose(4) && r.pose(9) && r.crowds(pad), "a pilot who stays in its place replaces the one left there");
 }
 
 {
   const pad = { x: 10, y: 200, z: 20 };
-  const p = m.heliAt(pad, { x: 2000, y: 700, z: 0 }, 1, 2, m.LIFT_U, () => 200, { x: 0, y: 0, z: 0, yaw: 0 });
+  const p = m.heliAt(pad, { x: 2000, y: 700, z: 0 }, 1, 2, m.filmStart(true, true), () => 200, { x: 0, y: 0, z: 0, yaw: 0 });
   check(!m.onPad(pad, p) && p.x === pad.x && p.z === pad.z, "the scenic film opens well above a helicopter on the pad");
+  check(m.filmStart(true, false) === 0 && m.filmStart(false, false) > 0, "it opens on the pad when the pad's own is there, and in the air from the airport");
 }
 
 console.log(failures ? "SOME FAILED" : "ALL OK");

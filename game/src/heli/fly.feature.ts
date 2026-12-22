@@ -13,7 +13,7 @@ import { buildHelicopter, SKID_Y } from "./model";
 import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S, stepFlight } from "./pilot";
 import { SEAT_LIFT } from "./seats";
 import { PAD_R } from "./site";
-import { onPad, padTaken } from "./padShare";
+import { CROWD_S, padTaken, STAND_MAX_M } from "./padShare";
 import { RemoteHelis } from "./remoteHelis";
 import { FlatRotor } from "./rotorSound";
 import { heliFromWire, heliToWire, type HeliWire } from "./wire";
@@ -37,7 +37,7 @@ export const FLY_FARE = 260;
 export const REPAIR_BILL = 400;
 /** the most intoxication the pilot will rent to */
 const SOBER_MAX = 20;
-/** seconds after renting in which another who rented at the same moment may still turn up on the pad; shorter than the rotors take to wind up */
+/** seconds after boarding in which another who boarded at the same moment may still turn up in the same place */
 const YIELD_S = 4;
 /** metres: the body's radius against buildings and trees */
 const BODY_R = 2.4;
@@ -87,6 +87,7 @@ interface Fly {
   bound: SimState | null;
   parked: Flight | null;
   yieldT: number;
+  crowdT: number;
   engine: boolean;
   landFirstUntil: number;
   camDist: number;
@@ -133,6 +134,8 @@ function board(k: Fly, s: SimState, f: Flight): void {
   k.flight = f;
   k.bound = s;
   k.parked = null;
+  k.crowdT = 0;
+  k.yieldT = YIELD_S;
   k.engine = true;
   k.model.group.visible = true;
   k.camDist = ctx.rig.dist;
@@ -141,8 +144,10 @@ function board(k: Fly, s: SimState, f: Flight): void {
   pinPlayer(k, s);
 }
 
-/** puts a helicopter that is still on the ground on free ground beside the pad */
+/** moves a helicopter standing on or near the pad to free ground beside it; false when it stands elsewhere or there is none */
 function standAside(k: Fly, f: Flight): boolean {
+  const pad = k.heliPad.padPose;
+  if (!pad || Math.hypot(f.x - pad.x, f.z - pad.z) > STAND_MAX_M) return false;
   const at = k.heliPad.standBeside((h) => k.remote.occupies(h));
   if (!at) return false;
   f.x = at.x;
@@ -168,12 +173,14 @@ function start(k: Fly, s: SimState): boolean {
     ctx.toast(`Renting it is €${FLY_FARE}. You do not have it.`, "bad");
     return false;
   }
-  s.stats.money -= FLY_FARE;
   const p = heliPad.padPose;
-  heliPad.lend(true);
   const f = newFlight(p.x, p.y, p.z, p.yaw);
-  if (k.remote.occupies(p)) standAside(k, f);
-  k.yieldT = YIELD_S;
+  if (k.remote.occupies(p) && !standAside(k, f)) {
+    ctx.toast("There is no room for another helicopter. Come back when one has left.", "bad");
+    return false;
+  }
+  s.stats.money -= FLY_FARE;
+  heliPad.lend(true);
   board(k, s, f);
   ctx.rig.snap();
   return true;
@@ -242,8 +249,9 @@ const onAfterStep = (k: Fly, t: TickInfo): void => {
     if (!teleported && !s.interior) putDown(k, s, p.x + Math.cos(p.yaw) * 3.2, p.z - Math.sin(p.yaw) * 3.2);
     return;
   }
+  if (!k.flight.landed) k.yieldT = 0;
   if (k.yieldT > 0) {
-    k.yieldT -= t.dt;
+    if (k.net.client.isOnline) k.yieldT -= t.dt;
     if (k.remote.outranks(k.net.selfId, k.flight)) {
       if (standAside(k, k.flight)) k.ctx.rig.snap();
       else k.yieldT = 0;
@@ -290,12 +298,6 @@ function registerActions(k: Fly): void {
   );
 }
 
-const sendHome = (k: Fly): void => {
-  k.parked = null;
-  k.model.group.visible = false;
-  k.heliPad.lend(false);
-};
-
 const onPlayerFrame = (k: Fly, f: FrameInfo): void => {
   const { ctx, model, rotor, flight, parked } = k;
   const dt = f.paused ? 0 : f.dt;
@@ -317,7 +319,11 @@ const onPlayerFrame = (k: Fly, f: FrameInfo): void => {
   model.group.rotation.set(0, parked.yaw, 0);
   model.spin(dt, parked.rpm);
   rotor.update(parked.rpm, 0, 0, f.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(model.group.position) / 80));
-  if (ctx.camera.position.distanceTo(model.group.position) > HOME_M) sendHome(k);
+  if (ctx.camera.position.distanceTo(model.group.position) > HOME_M) {
+    k.parked = null;
+    model.group.visible = false;
+    k.heliPad.lend(false);
+  }
 };
 
 function mountRemotes(ctx: Ctx, remote: RemoteHelis, heliPad: Handles["heli"]): typeof remoteMount.pose {
@@ -420,6 +426,7 @@ export default defineFeature("heliFly", {
       bound: null,
       parked: null,
       yieldT: 0,
+      crowdT: 0,
       engine: true,
       landFirstUntil: 0,
       camDist: 0,
@@ -449,10 +456,13 @@ export default defineFeature("heliFly", {
     ctx.onTick("afterStep", (t) => onAfterStep(k, t));
     registerActions(k);
 
-    // a pilot who came too late to see one left on the pad starts from the same place
+    // a pilot who came too late to see the parked one starts in its place, so the empty one makes room
     ctx.onFrame("afterRemotes", (f) => {
-      const pad = heliPad.padPose;
-      if (pad && remote.claimed(pad, f.paused ? 0 : f.dt) && k.parked && onPad(pad, k.parked)) sendHome(k);
+      if (!k.parked) return;
+      k.crowdT = remote.crowds(k.parked) ? k.crowdT + (f.paused ? 0 : f.dt) : 0;
+      if (k.crowdT <= CROWD_S) return;
+      k.crowdT = 0;
+      standAside(k, k.parked);
     });
     ctx.onFrame("afterVehicles", (f) => {
       if (!k.flight || f.state !== k.bound) return;

@@ -3,14 +3,12 @@ import { buildHelicopter, type Helicopter } from "./model";
 import { SPOOL_DOWN_S } from "./pilot";
 import { RotorVoice, rotorEngine } from "./rotorSound";
 import type { HeliWire } from "./wire";
-import { onPad, type Spot3 } from "./padShare";
+import { CROWD_S, onPad, type Spot3 } from "./padShare";
 
 /** metres from the camera beyond which a parked helicopter is taken away */
 const PARK_GONE_M = 150;
 /** metres over the ground beyond which a helicopter whose pilot stopped sending is taken away at once */
 const AIR_GONE_M = 2;
-/** seconds a pilot must stand on the pad to claim it: one who boards beside it is drawn gliding across it for a moment */
-const CLAIM_S = 1;
 /** how quickly the drawn tilt follows the wire, per second */
 const TILT_K = 6;
 
@@ -32,6 +30,8 @@ interface Shown {
   pitch: number;
   roll: number;
   air: number;
+  /** seconds it has been left with a pilot standing in its place */
+  crowdT: number;
   /** where it was last seen and how fast it moves, m/s, for the sound */
   x: number;
   y: number;
@@ -48,7 +48,6 @@ export class RemoteHelis {
   private shown = new Map<number, Shown>();
   private spare: Helicopter[] = [];
   private frameNo = 0;
-  private claimT = 0;
 
   constructor(private heightAt: (x: number, z: number) => number) {
     this.root.name = "remote-helicopters";
@@ -74,19 +73,15 @@ export class RemoteHelis {
     return false;
   }
 
-  /** true once one with its pilot still aboard has stood on `pad` for a moment; any left standing there is taken away for it */
-  claimed(pad: Spot3, dt: number): boolean {
-    let flown = false;
-    for (const s of this.shown.values()) if (s.landed && s.frame >= this.frameNo - 1 && onPad(pad, s)) flown = true;
-    this.claimT = flown ? this.claimT + dt : 0;
-    if (this.claimT < CLAIM_S) return false;
-    for (const [id, s] of this.shown) if (s.frame < this.frameNo - 1 && onPad(pad, s)) this.drop(id, s);
-    return true;
+  /** true while a pilot sits in a helicopter standing where `h` does */
+  crowds(h: Spot3): boolean {
+    for (const s of this.shown.values()) if (s.landed && s.frame >= this.frameNo - 1 && onPad(h, s)) return true;
+    return false;
   }
 
   /** true while a pilot with a lower id than `selfId` stands where `h` does: of two who rented at once, the lower id keeps the pad */
   outranks(selfId: number, h: Spot3): boolean {
-    for (const s of this.shown.values()) if (s.id < selfId && s.frame >= this.frameNo - 1 && onPad(h, s)) return true;
+    for (const s of this.shown.values()) if (s.id < selfId && s.landed && s.frame >= this.frameNo - 1 && onPad(h, s)) return true;
     return false;
   }
 
@@ -111,10 +106,11 @@ export class RemoteHelis {
     if (!s) {
       const heli = this.spare.pop() ?? buildHelicopter();
       this.root.add(heli.group);
-      s = { id, heli, yaw, landed: w.landed, frame: 0, rpm: w.rpm, pitch: w.pitch, roll: w.roll, air: 0, x, y, z, speed: 0, climb: 0, voice: null };
+      s = { id, heli, yaw, landed: w.landed, frame: 0, rpm: w.rpm, pitch: w.pitch, roll: w.roll, air: 0, crowdT: 0, x, y, z, speed: 0, climb: 0, voice: null };
       this.shown.set(id, s);
     }
     s.frame = this.frameNo;
+    s.crowdT = 0;
     const k = 1 - Math.exp(-TILT_K * dt);
     s.pitch += (w.pitch - s.pitch) * k;
     s.roll += (w.roll - s.roll) * k;
@@ -141,7 +137,8 @@ export class RemoteHelis {
     for (const [id, s] of this.shown) {
       if (s.frame !== this.frameNo) {
         s.rpm = Math.max(0, s.rpm - dt / SPOOL_DOWN_S);
-        if (s.air > AIR_GONE_M || _cam.distanceTo(s.heli.group.position) > PARK_GONE_M) {
+        s.crowdT = this.crowds(s) ? s.crowdT + dt : 0;
+        if (s.air > AIR_GONE_M || s.crowdT > CROWD_S || _cam.distanceTo(s.heli.group.position) > PARK_GONE_M) {
           this.drop(id, s);
           continue;
         }

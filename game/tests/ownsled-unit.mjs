@@ -7,6 +7,8 @@ export * from "./src/ownsled/rules.ts";
 export * from "./src/ownsled/paints.ts";
 export * from "./src/ownsled/spot.ts";
 export * from "./src/ownsled/share.ts";
+export { offerMending } from "./src/ownsled/mend.ts";
+export { ActionKeys, HOLD_S, PRIORITY, promptFor, registerAction } from "./src/player/actions.ts";
 export { ParkedSleds, standClear } from "./src/ownsled/parked.ts";
 export { ownersKit } from "./src/ownsled/kit.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
@@ -229,7 +231,85 @@ for (const [what, harm, told] of [
   tomorrow(s);
   s.events = [];
   g.keepSled(s, spotOf, flat);
-  ok(!s.events.length, "nobody claims to have brought a wreck that lies at the cabin already");
+  g.keepSled(s, spotOf, flat);
+  ok(
+    s.events.length === 1 && /came to mend/.test(s.events[0].text),
+    "a wreck at the cabin that something stands against: the player is told why it is not mended, once",
+  );
+}
+{
+  const s = owner();
+  const v = g.ownVehicle(s);
+  s.stats.money = 249;
+  Object.assign(v, { damage: 100, dent: [1, 0, 0, 0], x: HOME.x + 1 });
+  g.driveOf(s).vehicles.push({ id: 99, kind: "car", x: 2.9, z: 0 });
+  ok(g.mendSled(s, HOME).why === "money" && s.stats.money === 249 && v.damage === 100, "too little money mends nothing and takes nothing");
+  s.stats.money = 300;
+  ok(!g.canMend(s, OTHER), "a wreck is mended only where it stands at a cabin place");
+  v.flip = { rest: true };
+  ok(!g.canMend(s, HOME), "one on its side is pushed up first");
+  v.flip = null;
+  ok(g.canMend(s, HOME) && g.mendSled(s, HOME).ok, "a wreck at its place is mended at once, even with something parked beside it");
+  ok(s.stats.money === 50 && g.ownVehicle(s) === v && v.damage === 0 && v.dent.every((n) => !n) && v.x === HOME.x + 1, "for 250 euros, where it stands");
+  s.stats.money = 1000;
+  ok(!g.mendSled(s, HOME).ok && s.stats.money === 1000, "a sound sled is not mended again");
+}
+{
+  const s = owner();
+  const v = g.ownVehicle(s);
+  Object.assign(v, { damage: 100, x: HOME.x, z: HOME.z - 1.2, flip: { rest: true } });
+  s.player.yaw = 0;
+  const log = [];
+  const brush = () => (v.flip ? "Push it up" : v.snow > 0.15 ? "Brush off the snow" : null);
+  const vehicle = {
+    id: "vehicle",
+    priority: g.PRIORITY.vehicle,
+    label: () => (v.flip ? "" : "Drive it"),
+    run: () => void log.push("drive"),
+    holdLabel: brush,
+    hold: () => void log.push(brush()),
+    at: () => ({ x: v.x, z: v.z }),
+  };
+  const off = g.registerAction(vehicle);
+  g.offerMending(
+    vehicle,
+    {
+      spotOf: () => (g.canMend(s, HOME) ? HOME : null),
+      near: () => ({ x: v.x, z: v.z }),
+      busy: () => brush() !== null,
+      settle: (_s, r) => void log.push(r.ok ? "mended" : r.why),
+    },
+    () => s,
+  );
+  const keys = new g.ActionKeys([]);
+  let t = 100;
+  const prompt = () => {
+    let l = "";
+    for (let i = 0; i < 20; i++) l = g.promptFor("E", s, (t += 0.05));
+    return l.replace(/<[^>]+>/g, "");
+  };
+  const press = (sec) => {
+    log.length = 0;
+    keys.press("E", s, t);
+    for (const end = t + sec; t < end; ) keys.tick(s, (t += 0.05));
+    keys.release("E", s);
+    return log.join();
+  };
+  const long = g.HOLD_S + 0.2;
+  ok(/Push it up/.test(prompt()) && press(long) === "Push it up", "a wreck on its side: Hold E pushes it up");
+  v.flip = null;
+  v.snow = 0.5;
+  ok(/Brush/.test(prompt()) && press(long) === "Brush off the snow", "snow on the wreck: Hold E still brushes it off and costs nothing");
+  v.snow = 0;
+  const p = prompt();
+  ok(p === "E: Drive it · Hold E: Have it mended (€250)", `standing beside it after that: the mending is offered (${p})`);
+  ok(press(0.1) === "drive", "a press still drives it");
+  s.stats.money = 100;
+  ok(press(long) === "money" && s.stats.money === 100, "too little money: the player is told");
+  s.stats.money = 300;
+  ok(press(long) === "mended" && s.stats.money === 50 && v.damage === 0, "one held E mends it and is paid once");
+  ok(!/mended/.test(prompt()), "and the offer is gone");
+  off();
 }
 {
   const still = { speed: 0 };

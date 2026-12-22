@@ -331,6 +331,7 @@ export class Vehicles {
   solids: readonly SolidCar[] = [];
   readonly props: PropVehicle[] = [];
   police: Vehicle | null = null;
+  private posed: Vehicle | null = null;
   private policeLeaving = false;
   policeExternal = false;
   get policeChasing(): boolean {
@@ -404,7 +405,7 @@ export class Vehicles {
     });
     artMaterial("lampPools", this.beamMat);
     const bg = new THREE.PlaneGeometry(5, 18).rotateX(-Math.PI / 2).translate(0, 0.2, -11);
-    this.beams = new THREE.InstancedMesh(bg, this.beamMat, MAX_VEHICLES + MAX_GROOMERS + 2);
+    this.beams = new THREE.InstancedMesh(bg, this.beamMat, MAX_VEHICLES + MAX_GROOMERS + 3);
     this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.beams.frustumCulled = false;
     this.beams.count = 0;
@@ -445,6 +446,22 @@ export class Vehicles {
       slot: -1,
       own,
     };
+  }
+
+  pose(spot: { x: number; z: number; yaw: number } | null): void {
+    if (!spot) {
+      this.posed = null;
+      return;
+    }
+    const v = Object.assign(this.blankV(), spot, { active: true });
+    const half = LEN[v.type] / 2;
+    const fx = -Math.sin(v.yaw) * half,
+      fz = -Math.cos(v.yaw) * half;
+    const fy = this.world.heightAt(v.x + fx, v.z + fz),
+      by = this.world.heightAt(v.x - fx, v.z - fz);
+    v.y = (fy + by) / 2;
+    v.pitch = Math.atan2(fy - by, half * 2);
+    this.posed = v;
   }
 
   setRuns(runs: RunLine[]): void {
@@ -1109,6 +1126,7 @@ export class Vehicles {
     this.beamMat.opacity = 0.55 * dark;
     lampGlow.on = !quality.spec.bloom && dark > 0.2;
     const all = this.police ? [...this.list, ...this.groomers, this.police] : [...this.list, ...this.groomers];
+    if (this.posed) all.push(this.posed);
     for (const v of all) {
       if (!v.active) continue;
       if (lodFor(c, v.x, v.y, v.z, v.type === 5 ? 900 : 600) < 0 && dist2(v.x - c.cam.x, v.z - c.cam.z) > 40) continue;
@@ -1140,7 +1158,7 @@ export class Vehicles {
           this.beacons.setColorAt(nbc++, on ? ORANGE_ON : ORANGE_OFF);
         }
       }
-      if (dark > 0 && nb < MAX_VEHICLES + MAX_GROOMERS + 2) {
+      if (dark > 0 && nb < MAX_VEHICLES + MAX_GROOMERS + 3) {
         Mb.copy(M);
         if (t === 2 || t === 4) Mb.multiply(_bm.makeTranslation(0, 0, -3.8));
         if (t === 5) Mb.multiply(_bm.makeTranslation(0, 0, -1.5).scale(_bs.set(1.6, 1, 1.3)));

@@ -21,6 +21,8 @@ export interface Actor extends Body {
   soft?: boolean;
   plough?: number;
   leaving?: number;
+  /** another player may be watching: it does not go while only this player looks away */
+  watched?: boolean;
   lx?: number;
   lz?: number;
   gsp?: number;
@@ -261,7 +263,7 @@ export class Actors {
     for (const [k, a] of this.map) {
       if (!a.live && !a.fight && a.leaving !== undefined) {
         // its happening ended (or moved on): never pop out in view, walk away and vanish once unseen
-        if (a.leaving > 60 || unseen(c, a.x, a.y, a.z)) {
+        if (a.leaving > 60 || (!a.watched && unseen(c, a.x, a.y, a.z))) {
           this.map.delete(k);
           continue;
         }

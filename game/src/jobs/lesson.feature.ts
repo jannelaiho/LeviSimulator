@@ -53,6 +53,7 @@ const keysOf = (lift: string, batch: number): string[] => Array.from({ length: P
 function createState(ctx: AppContext) {
   const actors = new Actors();
   const places: Place[] = [];
+  const share = ctx.get("npcShare");
   const st = {
     ctx,
     events: ctx.get("events"),
@@ -64,6 +65,7 @@ function createState(ctx: AppContext) {
       actors,
       places,
       (): Place | null => st.job,
+      (x, z) => share.watched(x, z),
       (p): void => clearWaiting(st, p as Place),
     ),
     job: null as Place | null,

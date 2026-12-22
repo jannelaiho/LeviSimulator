@@ -65,11 +65,8 @@ const SKI_COAST_S = 3;
 /** metres: a ski class is taken over together with its instructor; a pose, or another player's copy, this near a skier I took over is that same skier */
 const CLASS_R = 45;
 const SAME_R = 30;
-/** metres: the children I teach are sent to every player this near them; walking home, only this near me (the room's limit for walkers) */
+/** metres: the children I teach are sent to every player this near them */
 const PUPIL_SEE = 280;
-const PUPIL_WALK_R = 140;
-/** seconds the children another player teaches wait in place when their poses stop while that player is still there (reading the map) */
-const PUPIL_HOLD_S = 120;
 /** messages in a row without a child that say its teacher no longer runs it: a pose goes out with every second or third */
 const PUPIL_MISSED = 4;
 /** milliseconds without any message from a skier's owner after which its area is no longer theirs: more than a heartbeat (BEAT_S), less than SKI_STALE_S */
@@ -185,8 +182,6 @@ interface Copy {
   flags: number;
   /** no run was found near it, so it is not tried again every frame */
   tried: boolean;
-  /** seconds a pupil copy has waited for its teacher's next pose */
-  waitT: number;
   /** messages from its owner since its last pose */
   missed: number;
 }
@@ -208,9 +203,9 @@ interface VanCopy {
 
 /** the ski class I teach (src/jobs), and the class that waits on my screen for a teacher */
 export interface ClassSource {
-  shareable(fn: (b: SharedSkier, skiing: boolean) => void): void;
-  /** another player took this child over */
-  release(b: Body): void;
+  shareable(fn: (b: SharedSkier) => void): void;
+  /** a child of mine looks like this: another player's version of it is not drawn beside it */
+  teaches(look: Look, same: (a: Look, b: Look) => boolean): boolean;
   /** another player's class is at (x, z): the one that waits there on my screen goes. True when theirs takes its place in view. */
   giveWay(x: number, z: number): boolean;
 }
@@ -439,7 +434,6 @@ export class NpcShare {
       if (this.time - t < HAND_S) continue;
       this.handing.delete(b);
       if ((b as Ped).active && !b.fight && !(b as Ped).soc) this.d.npcs.walkers.handOff(b as Ped);
-      this.classes?.release(b);
     }
     if (playing && this.sendT >= SEND_S) {
       this.sendT = 0;
@@ -651,19 +645,21 @@ export class NpcShare {
     });
   }
 
+  /** another player is near enough to be sent the child at (x, z) */
+  watched(x: number, z: number): boolean {
+    return this.skiersOn && near(this.audience, x, z, PUPIL_SEE);
+  }
+
   private pickClass(px: number, pz: number): void {
-    this.classes?.shareable((b, skiing) => {
-      const d = Math.hypot(b.x - px, b.z - pz);
-      if (d > KEEP_R || !near(this.audience, b.x, b.z, PUPIL_SEE)) return;
-      // the room drops walkers this far from me: a class I lost out there skis on as ordinary skiers
-      const kind = skiing || d > PUPIL_WALK_R ? NPC_KIND.skier : NPC_KIND.walker;
+    this.classes?.shareable((b) => {
+      if (Math.hypot(b.x - px, b.z - pz) > KEEP_R || !this.watched(b.x, b.z)) return;
       const o = this.owned.get(b);
       if (o && o.t < CROWD_S - 0.05) {
         o.idle = 0;
-        o.kind = kind;
+        o.kind = NPC_KIND.skier;
         return;
       }
-      this.pick(b, b.look, kind, FIGHT_R);
+      this.pick(b, b.look, NPC_KIND.skier, FIGHT_R);
     });
   }
 
@@ -767,7 +763,7 @@ export class NpcShare {
       const k = b as SharedSkier;
       const flags =
         F.grounded |
-        F.hasSkis |
+        (k.onFoot ? 0 : F.hasSkis) |
         (k.board ? F.board : 0) |
         (k.plough ? F.plough : 0) |
         (k.fallT > 0 ? F.down : 0) |
@@ -871,7 +867,7 @@ export class NpcShare {
       if (!c) {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
         const twin = kind === NPC_KIND.skier ? this.twinOf(id, look, e[2] / 100, e[4] / 100, pupil) : "none";
-        if (twin === "held") continue;
+        if (twin === "held" || (kind === NPC_KIND.skier && this.classes?.teaches(look, sameLook))) continue;
         const replaces = pupil && this.classes?.giveWay(e[2] / 100, e[4] / 100);
         // a walker appears only where nobody is looking (a fight, an officer: they come with their reason)
         if (
@@ -900,7 +896,6 @@ export class NpcShare {
           victim: null,
           flags: 0,
           tried: false,
-          waitT: 0,
           missed: 0,
         };
         this.copies.set(key, c);
@@ -919,13 +914,12 @@ export class NpcShare {
       c.age = 0;
       c.flags = e[7];
       c.tried = false;
-      c.waitT = 0;
       c.missed = 0;
       c.kind = kind;
       c.locked = kind === NPC_KIND.hunter && (e[7] & HUNT_JOINED) !== 0;
       c.swaps = kind === NPC_KIND.hunter && (e[7] & RIFLE_BITS) !== 0;
       const flags = kind === NPC_KIND.skier ? e[7] & ~(SKI_PATROL | SKI_AKJA | SKI_PUPIL) : e[7];
-      const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier ? SKI : WALK, e[6], 0, flags, 0, 0, 0, ""];
+      const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier && e[7] & F.hasSkis ? SKI : WALK, e[6], 0, flags, 0, 0, 0, ""];
       c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
     }
   }
@@ -1156,7 +1150,6 @@ export class NpcShare {
       const waits = this.waitsForTeacher(c);
       if (s && waits && c.age > STALE_S) {
         this.classes?.giveWay(s.x, s.z);
-        c.waitT += dt;
         c.age = STALE_S;
       }
       if (c.kind === NPC_KIND.skier && c.age > STALE_S && s && !waits && !c.tried && !hidden && !unseen(this.sight, s.x, s.y, s.z)) this.toAdopt.push(c);
@@ -1194,7 +1187,7 @@ export class NpcShare {
   /** a teacher reading the map sends nothing at all; one that is heard without this child has lost it or ended the lesson */
   private waitsForTeacher(c: Copy): boolean {
     const s = c.r.cur;
-    if (!s || !isPupil(c) || c.waitT > PUPIL_HOLD_S || c.missed >= PUPIL_MISSED) return false;
+    if (!s || !isPupil(c) || c.missed >= PUPIL_MISSED) return false;
     const t = this.d.net.remotes.map.get(c.owner)?.cur;
     return !!t && !t.interior && Math.hypot(t.x - s.x, t.z - s.z) < KEEP_R;
   }
@@ -1288,7 +1281,7 @@ export class NpcShare {
       if (q.kind !== NPC_KIND.skier || !sameLook(q.r.look, look)) continue;
       const near = !s || Math.hypot(s.x - x, s.z - z) < SAME_R;
       if (q.owner === id) {
-        if (!pupil || !isPupil(q) || q.age < SEND_S * 3) continue;
+        if (!pupil || !isPupil(q)) continue;
         this.dropCopy(k, q);
         return "swapped";
       }

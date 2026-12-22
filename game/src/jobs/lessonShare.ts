@@ -1,4 +1,5 @@
 import type { Actor, Actors } from "../events/actors";
+import type { Look } from "../npc/rig";
 import type { SharedSkier } from "../npc/skiers";
 import type { ClassSource } from "../npcshare/share";
 import { type Pupil, PUPILS } from "./lesson";
@@ -6,8 +7,8 @@ import { type Pupil, PUPILS } from "./lesson";
 const NEAR_TOP_M = 12;
 /** real seconds the top of the slope stays empty after another player's class was last seen there */
 const AWAY_S = 20;
-/** real seconds the children are sent walking after the lesson, also when they are already gone here: whoever still sees them takes them over */
-const WALK_OFF_S = 1.5;
+/** real seconds a child that has gone is still sent, without the pupil bit, so nobody waits for its next pose */
+const GONE_S = 1.5;
 
 export interface WaitingClass {
   school: { top: readonly [number, number] };
@@ -19,10 +20,10 @@ export interface WaitingClass {
 }
 
 interface Led {
-  body: SharedSkier;
+  body: SharedSkier & Actor;
   key: string;
   pupil: Pupil | null;
-  walkT: number;
+  goneT: number;
 }
 
 export class SharedLesson implements ClassSource {
@@ -32,6 +33,7 @@ export class SharedLesson implements ClassSource {
     private readonly actors: Actors,
     private readonly places: readonly WaitingClass[],
     private readonly own: () => WaitingClass | null,
+    private readonly watched: (x: number, z: number) => boolean,
     private readonly clear: (p: WaitingClass) => void,
   ) {}
 
@@ -39,7 +41,7 @@ export class SharedLesson implements ClassSource {
     this.end();
     for (let i = 0; i < PUPILS; i++) {
       const extra = { v: 0, board: false, plough: 1, fallT: 0, patrol: false, akja: false, leader: null, pupil: true };
-      this.led.push({ key: keys[i], pupil: pupils[i], walkT: 0, body: Object.assign(actors[i], extra) });
+      this.led.push({ key: keys[i], pupil: pupils[i], goneT: 0, body: Object.assign(actors[i], extra) });
     }
   }
 
@@ -55,27 +57,25 @@ export class SharedLesson implements ClassSource {
     let kept = 0;
     for (const l of this.led) {
       const { body: b, pupil } = l;
-      if (!pupil) {
-        l.walkT += dt;
-        if (!this.actors.has(l.key) && l.walkT > WALK_OFF_S) continue;
-      }
-      b.pupil = pupil !== null;
-      b.v = pupil ? pupil.v : 0;
+      const here = this.actors.has(l.key);
+      if (!here) l.goneT += dt;
+      if (l.goneT > GONE_S) continue;
+      b.watched = this.watched(b.x, b.z);
+      b.pupil = here;
+      b.onFoot = pupil === null;
+      b.v = pupil ? pupil.v : b.speed;
       b.fallT = pupil ? pupil.down : 0;
       this.led[kept++] = l;
     }
     this.led.length = kept;
   }
 
-  shareable(fn: (b: SharedSkier, skiing: boolean) => void): void {
-    for (const l of this.led) fn(l.body, l.pupil !== null);
+  shareable(fn: (b: SharedSkier) => void): void {
+    for (const l of this.led) fn(l.body);
   }
 
-  release(b: object): void {
-    const i = this.led.findIndex((l) => l.body === b && !l.pupil);
-    if (i < 0) return;
-    this.actors.remove(this.led[i].key);
-    this.led.splice(i, 1);
+  teaches(look: Look, same: (a: Look, b: Look) => boolean): boolean {
+    return this.led.some((l) => same(l.body.look, look));
   }
 
   giveWay(x: number, z: number): boolean {

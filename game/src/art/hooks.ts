@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { Role } from "../drive/vehicleLook";
 import type { BodyData } from "../npc/body/mesh";
 import type { SlimBloomPass } from "../render/bloom";
+import type { MapLook } from "../maps/mapPaint";
 import type { Part } from "../world/mesh";
 import type { SkyPalette } from "../world/sky";
 import type { MatClass } from "../interiors/geo";
@@ -119,6 +120,8 @@ export interface ArtValues {
   roomShade: number[];
   /** The new people's meshes, once, as they load. */
   body: BodyData;
+  /** The colours and run lines of both maps. */
+  map: MapLook;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
 }

@@ -12,6 +12,7 @@ const out = await build({
     loader: "ts",
   },
   bundle: true,
+  loader: { ".css": "text" },
   nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   format: "esm",
   platform: "neutral",

@@ -277,6 +277,7 @@ function plunge(s: SimState, w: SimWorld, L: LakeInfo, x: number, z: number, r: 
   const p = s.player;
   const st = s.stats;
   const h = existing ?? addHole(s, x, z, r, L.lake.level, heavy ? "vehicle" : "player");
+  if (h.kind === "lead") h.kind = heavy ? "vehicle" : "player";
   const v = Math.hypot(p.vx, p.vz);
   const yaw = v > 0.3 ? Math.atan2(p.vx, p.vz) : p.yaw + Math.PI;
   ice.swim = {

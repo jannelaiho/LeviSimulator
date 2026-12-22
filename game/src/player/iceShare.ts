@@ -25,7 +25,7 @@ export class IceShare {
   private waitTill = 0;
   private catchUpTill = 0;
   private readonly asks = new HeardLimit(3, 60);
-  private readonly news = new HeardLimit(10, 60);
+  private readonly news = new HeardLimit(20, 60);
   private readonly cameIn = new Map<number, number>();
 
   constructor(
@@ -72,7 +72,7 @@ export class IceShare {
       if (known) {
         if (trusted) known.r = Math.max(known.r, r);
         if (cm(known.r) <= (d[2] as number)) this.told.set(`${d[0]}:${d[1]}`, d[2] as number);
-      } else if (trusted && ice.holes.length < MAX_HOLES && (catchingUp || this.news.ok(from, now / 1000))) {
+      } else if (trusted && ice.holes.filter((h) => h.kind !== "lead").length < MAX_HOLES && (catchingUp || this.news.ok(from, now / 1000))) {
         this.told.set(`${d[0]}:${d[1]}`, d[2] as number);
         ice.holes.push({ id: ice.nextId++, x, z, r, t0, level: lake.lake.level, kind: d[4] ? "vehicle" : "player", theirs: true });
         ice.holes.sort((a, b) => a.t0 - b.t0);

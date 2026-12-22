@@ -135,11 +135,19 @@ run(70);
 breakIn(b, 40);
 run(2);
 ok(holes(c).length === 2 && holes(c)[1].kind === "player", "a hole somebody fell through on foot is shared too");
+g.iceOf(b.s).swim = null;
+b.s.ice.holes.push({ id: b.s.ice.nextId++, x: 70, z: 0, r: 1.4, t0: b.s.time, level: 5, kind: "lead" });
+run(2);
+ok(holes(c).length === 2, "the trail of a skier who skims over the water is not sent");
+breakIn(b, 70, "car");
+run(2);
+ok(holes(c).length === 3 && holes(c)[2].r === holes(b)[2].r && wrecks(c).length === 2, "but the patch somebody falls into is, with the car");
+
 d.share.receive(d.s, w.features, 3, "open", [-10000, 0, 300, 0, 1], now);
 d.share.receive(d.s, w.features, 3, "mark", [-10000, 0, 0, 0, "car:334455"], now);
-ok(holes(d).length === 2 && wrecks(d).length === 1, "a hole somebody claims from far away is not believed");
+ok(holes(d).length === 3 && wrecks(d).length === 2, "a hole somebody claims from far away is not believed");
 d.share.receive(d.s, w.features, 3, "open", [25000, 40000, 300, 0, 1], now);
-ok(holes(d).length === 2, "nor one on dry land");
+ok(holes(d).length === 3, "nor one on dry land");
 sent = 0;
 for (let i = 0; i < 100; i++) {
   d.share.receive(d.s, w.features, 9, "join", [], now);
@@ -149,7 +157,7 @@ ok(sent < 40, `somebody who keeps asking does not keep the others answering (${s
 const before = holes(d).length;
 Object.assign(room.find((p) => p.id === 3).s.player, { x: 0, z: 0 });
 for (let i = 0; i < 100; i++) d.share.receive(d.s, w.features, 3, "open", [i * 10, i * 10, 300, 0, 1], now + i * 300);
-ok(holes(d).length - before <= 10, `one player cannot break up the whole lake (${holes(d).length - before} holes)`);
+ok(holes(d).length - before <= 20, `one player cannot break up the whole lake (${holes(d).length - before} holes)`);
 Object.assign(d.s.player, { x: 0.05, z: 0.05 });
 g.iceOf(d.s).grace = 0;
 g.tickIce(d.s, idle, w, 0.01);

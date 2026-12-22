@@ -1,0 +1,80 @@
+import { build } from "esbuild";
+import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
+
+const storage = memStorage();
+installBrowserStubs({ storage });
+globalThis.document.getElementById = () => null;
+globalThis.location.search = "?dailytest";
+const out = await build({
+  stdin: {
+    contents: `export { Daily } from "./src/daily/index.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
+  write: false,
+  logLevel: "silent",
+});
+const { Daily, StreakStore, oldStreak, newState } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+let failures = 0;
+const check = (c, name) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${name}`);
+  if (!c) failures++;
+};
+
+const KEY = "levisim.daily.v1";
+const NOW = Date.UTC(2026, 11, 23, 10);
+const open = (cardDue, onSave = () => {}) => {
+  const state = newState(0, 0);
+  const toasts = [];
+  const daily = new Daily({
+    world: { features: { pistes: [], spawns: [], venues: [] } },
+    hud: { toast: (t) => toasts.push(t.text) },
+    commands: [],
+    net: {
+      client: { isOnline: false },
+      remotes: { map: new Map(), clockKnown: () => false, serverDate: () => NOW },
+      listenQuest: () => {},
+      chat: { line: () => {} },
+    },
+    getState: () => state,
+    char: () => ({ id: "a" }),
+    chosen: () => "a",
+    streaks: new StreakStore(["a"], oldStreak(null)),
+    runs: () => false,
+    ran: () => false,
+    save: () => onSave(state),
+    cardDue: () => cardDue,
+    achv: { setToday: () => {} },
+  });
+  return { daily, state, toasts, step: (dt) => daily.update(dt, state, true) };
+};
+const told = (toasts) => toasts.filter((t) => t.includes("three challenges are up")).length;
+
+const carded = open(true);
+carded.step(0.3);
+check(told(carded.toasts) === 0, "the challenges are not announced when the Today card is about to show them");
+carded.daily.flush(true);
+const again = open(false);
+again.step(0.3);
+check(told(again.toasts) === 0, "nor after a reload the same day");
+
+storage.removeItem(KEY);
+const plain = open(false);
+plain.step(0.3);
+plain.step(0.3);
+check(told(plain.toasts) === 1, "without the card they are announced once");
+
+let saved = 0;
+const paid = open(false, (s) => (saved = s.stats.money));
+paid.daily.data.owed.push({ money: 265 });
+paid.daily.flush(true);
+const before = paid.state.stats.money;
+for (let i = 0; i < 40 && !paid.daily.log.includes("paid:265e"); i++) paid.step(0.3);
+check(saved === before + 265, `an owed reward is paid into the saved game: ${before} -> ${saved}`);
+check(JSON.parse(storage.getItem(KEY)).owed.length === 0, "and is no longer owed the moment the game is saved");
+
+process.exit(failures ? 1 : 0);

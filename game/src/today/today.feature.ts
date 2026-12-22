@@ -8,7 +8,7 @@ import { nextHappening, renderToday, type Spot, type TodayModel } from "./model"
 
 declare module "../features/context" {
   interface Handles {
-    today: { show: (auto: boolean) => void };
+    today: { show: (auto: boolean) => void; due: () => boolean };
   }
 }
 
@@ -153,25 +153,30 @@ export default defineFeature("today", {
 
     let activeS = 0;
     let arrived = false;
+    const today = (): string => String(dayOf(ctx.maybe("daily")?.now() ?? Date.now()));
+    const due = (): boolean => {
+      if (arrived || ctx.debugOn) return false;
+      try {
+        return localStorage.getItem(SEEN_KEY) !== today();
+      } catch {
+        return true;
+      }
+    };
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
       if (arrived || !f.active) return;
       activeS += f.dt;
       if (activeS < ARRIVE_DELAY_S || ctx.ui.overlayOpen()) return;
+      const first = due();
       arrived = true;
-      const day = String(dayOf(ctx.maybe("daily")?.now() ?? Date.now()));
-      let seen = "";
+      if (!first) return;
       try {
-        seen = localStorage.getItem(SEEN_KEY) ?? "";
-      } catch {}
-      if (seen === day || ctx.debugOn) return;
-      try {
-        localStorage.setItem(SEEN_KEY, day);
+        localStorage.setItem(SEEN_KEY, today());
       } catch {}
       show(true);
     });
     ctx.debug("today", { show: () => show(false), hide, model });
     ctx.onDispose(() => (hide(), card.remove(), style.remove()));
-    return { show };
+    return { show, due };
   },
 });

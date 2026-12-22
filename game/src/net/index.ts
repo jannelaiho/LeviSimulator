@@ -349,7 +349,7 @@ export class Net {
     if (blocked) return false;
     const enter = code === "Enter" || code === "NumpadEnter";
     // by what it types: on a Finnish keyboard the key in the place of / is the - that zooms the small map
-    const slash = e.key === "/";
+    const slash = e.key === "/" && !/^Digit/.test(code);
     if ((code === "KeyT" && !voiceTakesT(e)) || enter || slash) {
       e.preventDefault();
       this.o.controls.enabled = false;

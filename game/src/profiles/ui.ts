@@ -241,7 +241,10 @@ export class Creator {
       nameIn.classList.toggle("bad", !n || n !== nameIn.value);
     });
     nameIn.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") this.submit();
+      if (e.key !== "Enter") return;
+      // or the same press goes on to the Play button, which has the focus by then
+      e.preventDefault();
+      this.submit();
     });
     form.querySelectorAll<HTMLInputElement>("input[data-r]").forEach((r) =>
       r.addEventListener("input", () => {

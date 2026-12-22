@@ -1,7 +1,12 @@
 import { build } from "esbuild";
 
 const handlers = {};
-globalThis.window = { addEventListener: (type, fn) => (handlers[type] ??= []).push(fn) };
+globalThis.window = {
+  addEventListener: (type, fn) => (handlers[type] ??= []).push(fn),
+  dispatchEvent: (e) => {
+    for (const fn of handlers[e.type] ?? []) fn(e);
+  },
+};
 globalThis.location = { search: "" };
 globalThis.localStorage = { getItem: () => null };
 
@@ -18,6 +23,7 @@ class El {
     this.selector = selector;
     this.children = children;
     for (const c of children) c.parent = this;
+    if (children.length) this.tabIndex = -1;
   }
   checkVisibility() {
     return this.shown && (this.parent?.checkVisibility() ?? true);
@@ -112,6 +118,16 @@ ok(active === play, "Tab goes round instead of leaving for the address bar");
 key("Tab", { shiftKey: true });
 ok(active === settings, "Shift+Tab goes back round");
 
+const name = new Input("text");
+const create = new El("button");
+boxes[".pf-creator.show"] = new El("[tabindex]", [name, create]);
+boxes[".pf-creator.show"].focus();
+key("Tab");
+key("Tab");
+key("Tab");
+ok(active === name, "a panel that holds the focus itself keeps Tab on its own controls");
+delete boxes[".pf-creator.show"];
+
 const legend = new El("button");
 const hidden = new El("button");
 hidden.shown = false;
@@ -121,6 +137,8 @@ key("Tab");
 ok(active === legend, "Tab stays in the panel in front and passes hidden buttons by");
 const space = key("Space");
 ok(!pressed.length && !space.prevented, "Space presses the button Tab went to");
+send("keydown", "Enter", { defaultPrevented: true });
+ok(pressed.includes("Enter"), "a control that turned Enter down leaves it to the panel");
 key("KeyM");
 ok(pressed.includes("KeyM"), "the game's own keys still work with a button in focus");
 send("pointerdown");

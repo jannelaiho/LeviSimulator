@@ -1,18 +1,8 @@
 import { TOUCH } from "./device";
 import { isTextField } from "./typing";
 
-/** In front first. A panel that takes every key itself (webcams, the pause menu, the place to start) is not listed. */
-const MODAL = [
-  ".snd-panel.show",
-  ".pf-code.show",
-  ".pf-creator.show",
-  ".overlay.help.show",
-  ".gift-screen",
-  ".air-invite",
-  ".map2.show",
-  ".ph.show",
-  ".ph-sf.show",
-];
+/** In front first. A panel that takes every key itself (webcams, the pause menu, the camera and its post sheet) is not listed. */
+const MODAL = [".snd-panel.show", ".pf-code.show", ".pf-creator.show", ".overlay.help.show", ".gift-screen", ".air-invite", ".map2.show", ".ph.show"];
 const TITLE = ".title.show";
 const CARD = ".pop-card.show";
 const SETTINGS_BUTTON = ".snd-btn";
@@ -32,7 +22,7 @@ const radioStop = (el: HTMLElement, all: HTMLElement[]): boolean => {
 
 function stopsIn(roots: Element[]): HTMLElement[] {
   const all = roots
-    .flatMap((r) => (r.matches(STOPS) ? [r as HTMLElement] : [...r.querySelectorAll<HTMLElement>(STOPS)]))
+    .flatMap((r) => [r as HTMLElement, ...r.querySelectorAll<HTMLElement>(STOPS)])
     .filter((el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && seen(el));
   return all.filter((el) => radioStop(el, all));
 }
@@ -61,7 +51,7 @@ function moveFocus(e: KeyboardEvent): void {
 
 /** Enter and Space belong to a control the player moved to with the keys, not to the chat or a jump. */
 export function pressesControl(e: KeyboardEvent): boolean {
-  if (e.target !== reached || (e.code !== "Enter" && e.code !== "NumpadEnter" && e.code !== "Space")) return false;
+  if (e.defaultPrevented || e.target !== reached || (e.code !== "Enter" && e.code !== "NumpadEnter" && e.code !== "Space")) return false;
   const t = e.target;
   return t instanceof HTMLElement && !isTextField(t) && t.matches(STOPS) && seen(t);
 }

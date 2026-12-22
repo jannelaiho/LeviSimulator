@@ -33,7 +33,10 @@ export class Controls {
     window.addEventListener("keydown", (e) => {
       if (typesIntoField(e) || pressesControl(e)) return;
       // macOS sends no keyup while Cmd is down, so a key held there would stay down for good
-      if (e.metaKey) return this.lose();
+      if (e.metaKey) {
+        if (this.keys.size) window.dispatchEvent(new Event("blur"));
+        return;
+      }
       // Tab must never reach the browser (it moves focus to the address bar), repeats included
       if (e.code === "Space" || e.code === "Tab") e.preventDefault();
       if (e.repeat) return;

@@ -19,7 +19,8 @@ that has none of these. A draft is no exception: a stalled draft names its block
 
 Before merging, give every known fault or left-out part of the change its own issue, and link it from the pull
 request: under **Known issues** in the release notes when a player would notice it, otherwise under **What changed**.
-Search the open issues first and link one that already covers it; else file it with `tools/create_issue.sh`
+Write the number after a description, as in `(#N)`, never right after close, fix, resolve, related to or refs: the
+merge and release-note tools act on those words. Search the open issues first and link one that already covers it; else file it with `tools/create_issue.sh`
 (unassigned, so it stays in Todo). A note in a pull request or in an agent's memory is not enough: planning reads the
 issue list. This covers leftovers found after opening, in review or testing. **Not verified** stays for things nobody
 has tried; once a try shows a fault, that fault is a leftover too.

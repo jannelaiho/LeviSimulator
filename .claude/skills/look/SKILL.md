@@ -113,7 +113,7 @@ preview silently opens the game at those addresses instead.
 
 ## A whole day in one style: `style-day.mjs`
 
-After a change to an art style, `style-day.mjs` walks one game day (square, lift, run, cabin, night drive, storm, party, sky, dream, club, phone, sunrise, goats) and puts Painted beside the named style in `sheet.jpg`. It is a hand tool, not part of `test:pr`.
+After a change to an art style, `style-day.mjs` walks one game day (square, lift, run, cabin, night drive, storm, party, sky, dream, club, phone, sunrise, goats) and puts Painted beside Comic strip (`kunta`, the only other style it takes) in `sheet.jpg`. It is a hand tool, not part of `test:pr`.
 
 ```sh
 sh tests/e2e/look-serve.sh 8901                                               # in the background

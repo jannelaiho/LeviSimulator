@@ -14,6 +14,8 @@ const GO = `void (window.__go=(x,z,yaw=0,dist=6,pitch=0.25)=>{L.commands.push({t
 // steps back from a thing at (x,z), looking at it along yaw
 // and a step to the left, so that the player does not stand in front of it
 const SEE = `void (window.__see=(x,z,yaw=0,back=5,dist=5,pitch=0.25,left=Math.min(2.2,back*0.45))=>__go(x+Math.sin(yaw)*back-Math.cos(yaw)*left,z+Math.cos(yaw)*back+Math.sin(yaw)*left,yaw,dist,pitch))`;
+// L.setup answers with a reason instead of throwing, which would leave a picture of the wrong thing
+const OK = `void (window.__ok=(r)=>{if(r!==true)throw new Error("setup: "+r)})`;
 const HAP = `void (window.__hap=(kind,into=0.4)=>{for(let d=0;d<30;d++)for(const h of L.events.rules.plan(d))if(h.kind===kind){L.state.time=h.start+(h.end-h.start)*into;return window.__h=h;}throw new Error("no "+kind)})`;
 const key = (code, type = "keydown") => `void window.dispatchEvent(new KeyboardEvent(${JSON.stringify(type)},{code:${JSON.stringify(code)},bubbles:true}))`;
 const phone = ["--phone", "--low"];
@@ -27,7 +29,7 @@ const G = {
         "lift",
         [],
         [
-          `L.setup.ski()`,
+          `__ok(L.setup.ski())`,
           "wait:1500",
           `(()=>{const l=L.world.features.lifts.map(l=>[l,Math.hypot(l.points[0][0]+1339,l.points[0][1]+1620)]).sort((a,b)=>a[1]-b[1])[0][0];const [a,b]=l.points;__go(a[0]+4,a[1]+4,Math.atan2(-(b[0]-a[0]),-(b[1]-a[1])),7)})()`,
           "frames:90",
@@ -88,12 +90,12 @@ const G = {
   trouble: {
     args: phone,
     stops: [
-      ["nightcar", ["--time", "22:00"], [`__go(-1533,-1884,1.2,7)`, "frames:20", `L.setup.vehicle("car")`, "frames:30", key("KeyW"), "frames:40"]],
+      ["nightcar", ["--time", "22:00"], [`__go(-1533,-1884,1.2,7)`, "frames:20", `__ok(L.setup.vehicle("car"))`, "frames:30", key("KeyW"), "frames:40"]],
       [
         "chase",
         [],
         [
-          `(()=>{L.state.brawl.heat=95;const w=L.state.wanted;if(w){w.phase="chase";w.level=3;w.lx=L.state.player.x;w.lz=L.state.player.z}return !!w})()`,
+          `(()=>{L.state.brawl.heat=95;const w=L.state.wanted;if(w){w.phase="chase";w.level=3;w.lx=L.state.player.x;w.lz=L.state.player.z}__ok(!!w)})()`,
           "frames:90",
         ],
       ],
@@ -120,7 +122,7 @@ const G = {
   club: {
     args: desk,
     stops: [
-      ["club", ["--time", "23:30"], [`L.setup.interior("v34","bar")`, "frames:90"]],
+      ["club", ["--time", "23:30"], [`L.setup.interior("v34","bar").then(__ok)`, "frames:90"]],
       ["wheel", [], [key("Tab"), "wait:700", "frames:30"]],
     ],
   },
@@ -202,7 +204,28 @@ for (const g of groups) {
     }
     mkdirSync(dir, { recursive: true });
     for (const f of files) rmSync(f, { force: true });
-    const a = ["tests/e2e/look.mjs", base, dir, ...args, "--seed", "1", "--style", s, "--at", "square", "--settle", "30", "--do", GO, "--do", SEE, "--do", HAP];
+    const a = [
+      "tests/e2e/look.mjs",
+      base,
+      dir,
+      ...args,
+      "--seed",
+      "1",
+      "--style",
+      s,
+      "--at",
+      "square",
+      "--settle",
+      "30",
+      "--do",
+      GO,
+      "--do",
+      SEE,
+      "--do",
+      HAP,
+      "--do",
+      OK,
+    ];
     for (const [name, set, steps] of stops) a.push(...set, ...steps.flatMap((x) => ["--do", x]), "--shot", name);
     const t = Date.now();
     const r = spawnSync("sh", ["tests/e2e/gate.sh", "node", ...a], { encoding: "utf8", maxBuffer: 1e8 });

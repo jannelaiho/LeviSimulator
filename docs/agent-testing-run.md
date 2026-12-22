@@ -41,7 +41,7 @@ The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again t
 
 **Close-ups and the action key.** `shot()` uses the game camera. `lib.closeUps(page, label, { x, z }, { side: [4, 1, 0], top: [0, 6, 0.1] })` saves one picture of that point from each camera offset. Without `y` it aims 1 m above the ground or floor, so give `y` for anything in the air; `null` for the point means the page's own player, at their height. Call `lib.warmCloseUps(page)` before the players do anything together (in a script, before the second one joins): the first picture blocks the page long enough for the other player to think it has left. `await lib.pressAction(page, "lift")` presses E and returns the id of the action that ran; with an id it throws, naming what E offered, instead of pressing when something else stands nearer.
 
-**Things that appear only out of view.** A shared skier, a walker or a waiting ski class never appears while the player looks at the spot, so a step that teleports there sees nothing. Teleport to 12 to 40 m from it, face it, then call `await lib.lookAway(page)`: it turns the camera round for 1.5 s and back.
+**Things that appear only out of view.** A waiting ski class, or a skier or walker of the other player, never appears while the player looks at the spot, so a step that teleports there sees nothing. Teleport to 12 to 40 m from it, face it, then call `await lib.lookAway(page)`: it turns the camera round for 1.5 s and back.
 
 **After a reload** use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button.
 

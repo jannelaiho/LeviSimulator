@@ -374,7 +374,7 @@ export async function resumeGame(page, { online = false, timeoutMs = 45000 * SLA
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
 }
-/** New skiers, walkers and classes only appear out of view: turns the camera round for a moment, then back. Stand at least 12 m from the spot, or the turned camera still sees it. */
+/** A waiting ski class, or another player's skier or walker, only appears out of view: turns the camera round for a moment, then back. Stand at least 12 m from the spot, or the turned camera still sees it. */
 export async function lookAway(page, seconds = 1.5) {
   const turn = (by) =>
     page.evaluate((a) => {

@@ -84,6 +84,7 @@ if [ "$only" != tests ]; then
   fi
 fi
 [ "$only" != build ] || exit 0
+[ -z "${GITHUB_ACTIONS:-}" ] || { npx playwright install chromium-headless-shell && node tests/e2e/start-check.mjs; }
 if [ "$game" = true ]; then
   step='unit tests (the UNIT FAILED lines above)'
   npm run test:unit

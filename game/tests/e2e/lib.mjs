@@ -348,7 +348,8 @@ export async function startNew(page) {
 }
 export const hudLive = () => {
   const c = document.querySelector(".hud-clock");
-  return !!c?.textContent && c.offsetParent !== null && !!window.__levi?.state?.player;
+  const plate = document.querySelector(".hud-tl"); // phones fold the clock away, not the plate it is on
+  return !!c?.textContent && plate.offsetParent !== null && !!window.__levi?.state?.player;
 };
 export async function skipIntro(page, { timeoutMs = 45000 * SLACK, synthetic = false } = {}) {
   const t0 = Date.now();

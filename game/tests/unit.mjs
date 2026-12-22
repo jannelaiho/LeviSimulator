@@ -21,6 +21,11 @@ const files = fs
   .filter((f) => f.endsWith("-unit.mjs") && (!names.length || names.some((n) => f.includes(n))))
   .sort()
   .sort((a, b) => (last[b] ?? Infinity) - (last[a] ?? Infinity));
+const unmatched = names.filter((n) => !files.some((f) => f.includes(n)));
+if (unmatched.length) {
+  console.log(`UNIT FAILED: no test file name contains ${unmatched.join(", ")}`);
+  process.exit(2);
+}
 // UNIT_JOBS leaves cores free for the browser tests run beside, which time out when starved
 const jobs = Math.max(1, Number(count) || Math.min(8, Number(process.env.UNIT_JOBS) || os.availableParallelism()));
 

@@ -97,7 +97,7 @@ try {
     const load0 = os.loadavg()[0];
     const perf = await page.evaluate(
       (ms) =>
-        new Promise((done) => {
+        new Promise((done, fail) => {
           const dt = [];
           let last = null;
           const t0 = performance.now();
@@ -109,6 +109,7 @@ try {
               last = n;
               window.__benchDrew = false;
             }
+            if (n - t0 > ms + 60000 && !dt.length) return fail(new Error("the game drew no frames"));
             if (n - t0 < ms || !dt.length) return requestAnimationFrame(f);
             dt.sort((x, y) => x - y);
             const r = window.__levi.renderer.info.render;
@@ -130,6 +131,7 @@ try {
   res.errors = page.errors.slice(0, 8).map((e) => e.slice(0, 240));
 } catch (e) {
   res.error = String(e).split("\n")[0].slice(0, 300);
+  process.exitCode = 1;
   res.console = consoleLines.filter((l) => !/^(debug|log): \[wrangler/.test(l)).slice(-25);
 } finally {
   await browser.close();

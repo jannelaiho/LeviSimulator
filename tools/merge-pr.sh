@@ -157,6 +157,7 @@ base=$(printf '%s\n' "$pr_json" | jq -r .base.ref)
 branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
 head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
 head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
+keep_branch=false
 [ "$state" = open ] || refuse "pull request is not open"
 [ "$base" = main ] || refuse "pull request base must be main"
 
@@ -421,11 +422,10 @@ done
 
 if [ "$head_repo" = "$repo" ]; then
   # Deleting a branch closes the pull requests based on it, so those move to main first.
-  keep_branch=false
   stacked=$(gh api --paginate "repos/$repo/pulls?state=open&base=$branch&per_page=100" --jq '.[].number') || keep_branch=true
   for child in $stacked; do
     if gh api -X PATCH "repos/$repo/pulls/$child" -f base=main >/dev/null; then
-      printf 'merge-pr: pull request #%s was based on %s; its base is now main\n' "$child" "$branch"
+      printf 'merge-pr: pull request #%s was based on %s; its base is now main; push to it to start its T0 check\n' "$child" "$branch"
     else
       keep_branch=true
     fi
@@ -433,7 +433,7 @@ if [ "$head_repo" = "$repo" ]; then
   remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
   # The "Delete merged branch" workflow may remove the branch between the check and the delete.
   if [ "$keep_branch" = true ]; then
-    printf 'merge-pr: kept the remote branch %s: could not move every pull request based on it to main; do that by hand, then delete the branch\n' "$branch" >&2
+    :
   elif [ -n "$remote_branch" ] && ! git -C "$worktree" push origin --delete "$branch"; then
     # --exit-code answers 2 only when the ref is really gone, not when the check itself fails.
     gone=0
@@ -455,4 +455,7 @@ if [ "$head_repo" != "$repo" ]; then
 fi
 git -C "$root" worktree remove "$worktree"
 [ -z "$local_branch" ] || git -C "$root" branch -D "$local_branch"
+# failing here makes the merge workflow say so on the pull request
+[ "$keep_branch" = false ] ||
+  fail "merged, but kept the remote branch $branch: could not move every pull request based on it to main; do that by hand, then delete the branch"
 printf 'Squash-merged PR #%s and cleaned up %s\n' "$pr" "${local_branch:-its worktree}"

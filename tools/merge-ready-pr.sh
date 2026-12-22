@@ -33,6 +33,12 @@ fail() {
   exit 2
 }
 
+# gh_list has named the failed call itself
+gh_failed() {
+  reason_given=true
+  exit 2
+}
+
 refuse() {
   printf 'merge-ready: %s\n' "$*" >&2
   reason_given=true
@@ -121,7 +127,7 @@ printf '%s\n' "$title" | grep -Eiq 'generated (with|by)|co-authored|anthropic|cl
 
 docs_only=true
 code_files_only=true
-files=$(gh_list "repos/$repo/pulls/$pr/files?per_page=100")
+files=$(gh_list "repos/$repo/pulls/$pr/files?per_page=100") || gh_failed
 for file in $(printf '%s\n' "$files" | jq -r '.[][].filename'); do
   case "$file" in
     *.md|.claude/skills/*|docs/*) ;;
@@ -131,7 +137,7 @@ for file in $(printf '%s\n' "$files" | jq -r '.[][].filename'); do
   esac
 done
 
-commits=$(gh_list "repos/$repo/pulls/$pr/commits?per_page=100")
+commits=$(gh_list "repos/$repo/pulls/$pr/commits?per_page=100") || gh_failed
 if printf '%s\n' "$commits" | jq -r '.[][].commit.message' | grep -Eiq '^co-authored-by:|^claude-session:|generated with'; then
   unmet "a commit carries a Co-authored-by trailer, a Claude-Session trailer or a \"generated with\" line; remove it and push again"
 fi
@@ -176,7 +182,7 @@ fi
 
 # tools/pr.sh posts this record when test:pr passes on a clean, committed head. The newest one counts; merge-pr.sh
 # checks that its commit, or its patch, is the head's.
-comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100")
+comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed
 record=$(printf '%s\n' "$comments" | jq -r \
   '[.[][] | select((.body // "") | startswith("<!-- test:pr record -->"))
     | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
@@ -187,7 +193,7 @@ tested_patch=$(printf '%s\n' "$record" | sed -n 's/^- Patch: `\([0-9a-f]\{40,64\
   unmet "no passing test:pr record; once the review is clean, run \`npm run test:pr\` from game/ on the pushed head (it posts the record)"
 # The latest verdict counts: a later "blocking findings" review overrides an earlier clean one. Markdown emphasis is
 # ignored, so "**Verdict:** no blocking findings" counts the same as the plain line.
-reviews=$(gh_list "repos/$repo/pulls/$pr/reviews")
+reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || gh_failed
 latest=$(printf '%s\n' "$reviews" | jq -c \
   '[.[][] | select(.state == "COMMENTED" and ((.body // "") | gsub("[*_]"; "") | contains("Verdict:"))
     and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))][-1] // {}')

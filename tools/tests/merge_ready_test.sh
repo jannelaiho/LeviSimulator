@@ -116,5 +116,8 @@ ATTEST=0 expect 3 'lacks the line "Independent agent review'
 printf '%s\n' 'PASS merge-when-ready leaves merged pull requests alone and refuses drafts, workflow changes, unlinked issues, AI trailers, missing test:pr records, outsiders and blocking verdicts, with or without bold'
 export GH_LIST_RETRY_SECONDS=0
 BROKEN=comments expect 2 'merge-ready: GitHub did not answer with a list: gh api repos/upstream/project/issues/42/comments'
+# the workflow comments only the last "merge-ready:" line
+grep '^merge-ready: ' "$tmp/output" | tail -1 | grep -q 'did not answer' || {
+  echo 'FAIL a later line hid the name of the failed GitHub call' >&2; exit 1; }
 BROKEN=pull expect 1 'merge-ready: stopped by an unexpected error'
 echo 'PASS a failed GitHub reply is named, never a refusal without a reason'

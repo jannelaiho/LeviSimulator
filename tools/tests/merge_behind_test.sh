@@ -107,7 +107,7 @@ status=$(TEST_STACKED=43 run_merge)
 
 setup feature_file
 status=$(TEST_STACKED=43 TEST_RETARGET=refused run_merge)
-[[ $status == 0 ]] && grep -Fq 'kept the remote branch feature' "$tmp/output" || {
+[[ $status == 2 ]] && grep '^merge-pr: ' "$tmp/output" | tail -1 | grep -Fq 'kept the remote branch feature' || {
   cat "$tmp/output" >&2; echo 'FAIL a stacked pull request that could not move was not reported' >&2; exit 1; }
 git --git-dir="$tmp/origin.git" rev-parse --verify -q refs/heads/feature >/dev/null || {
   echo 'FAIL the branch was deleted under a stacked pull request' >&2; exit 1; }

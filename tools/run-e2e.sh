@@ -225,6 +225,7 @@ if [ "${LEVI_E2E_RUNNER_HELD:-}" != 1 ]; then
     wait "$lock_pid"
   }
   stop() {
+    trap '' HUP INT TERM
     [ -z "$lock_pid" ] || kill "$lock_pid" 2>/dev/null || true
     [ -z "$lock_pid" ] || wait "$lock_pid" 2>/dev/null || true
     exit "$1"

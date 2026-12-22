@@ -38,6 +38,8 @@ e2e_lock_tree() {
 # Stop everything the command started, so a stopped wrapper never leaves a run going without its slot. The whole tree is
 # listed before the first kill: a child whose parent has gone can no longer be found.
 e2e_lock_stop() {
+  # a second signal must not start over: the tree can no longer be listed once its top has gone
+  trap '' HUP INT TERM
   if [ -n "$e2e_lock_child" ]; then
     e2e_lock_pids=$(e2e_lock_tree "$e2e_lock_child")
     kill $e2e_lock_pids 2>/dev/null || true

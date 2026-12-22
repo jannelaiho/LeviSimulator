@@ -11,6 +11,8 @@ async function load(style) {
   const out = await build({
     stdin: {
       contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
+        import { weather } from "./src/render/weather.ts"; import { VILLAGE_LIGHT_GLSL } from "./src/world/villageLight.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Breath } from "./src/fx/breath.ts"; import { Plumes } from "./src/world/plumes.ts"; import { Spindrift } from "./src/fx/spindrift.ts"; import { SkiSpray } from "./src/fx/skiSpray.ts"; import { Sprites, Fireworks } from "./src/events/fx.ts";
+        export { weather, VILLAGE_LIGHT_GLSL, Snowfall, Breath, Plumes, Spindrift, SkiSpray, Sprites, Fireworks };
         import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
         import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
         import { beastMaterial } from "./src/npc/beast/material.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
@@ -131,6 +133,112 @@ event.mesh.material.uniforms.uAmt.value = 1;
 sky.setTimeOfDay(23);
 ok(always.mesh.material.uniforms.uEvent.value === 1, "the aurora event makes the one aurora stronger");
 ok(new anime.StylePass(0).compMat.fragmentShader.includes("float inkAt("), "the ink lines replace today's outlines");
+const at = (hours, set) => {
+  Object.assign(anime.weather, { snow: 0, cloud: 0, windX: 0.5, windZ: 0, wxKind: null, wxK: 0, visibility: 1, daylight: 1, sunElev: 0.04, activity: 1 }, set);
+  sky.setTimeOfDay(hours);
+  const u = sky.domeMat.uniforms;
+  const lightness = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  return {
+    lid: u.uLid.value,
+    band: u.uBand.value,
+    noAurora: u.uNoAurora.value,
+    horizon: u.uHorizon.value.getHex(),
+    sky: lightness(u.uCloudDark.value),
+    shade: lightness(sky.hemi.color),
+    far: sky.fog.far,
+    fill: sky.hemi.intensity,
+    high: sky.dir.position.y / sky.dir.position.length(),
+    stars: sky.starMat.uniforms.uAlpha.value,
+    paint: [u.uHorizon.value, u.uMid.value, u.uZenith.value, u.uCloudLit.value, u.uCloudDark.value, sky.fog.color, sky.hemi.color, sky.dir.color].flatMap((c) =>
+      c.toArray(),
+    ),
+    values: [...sky.fog.color.toArray(), ...sky.hemi.color.toArray(), ...sky.dir.color.toArray(), sky.dir.intensity, sky.fog.far, sky.fog.near],
+  };
+};
+const blizzard = { snow: 1, cloud: 1, windX: 12, wxKind: "blizzard", wxK: 1 };
+const clear = at(12, {});
+const overcast = at(12, { cloud: 0.48 });
+const light = at(12, { snow: 0.24, cloud: 0.66 });
+const heavy = at(12, { snow: 0.88, cloud: 0.97 });
+const storm = at(12, blizzard);
+ok(clear.lid === 0 && overcast.lid === 1, "a clear sky has no cloud lid and overcast is covered");
+ok(overcast.high > clear.high + 0.3, "light comes from above through the clouds, so shadows shrink");
+ok(overcast.sky < light.sky && light.sky < heavy.sky && heavy.sky < storm.sky, "the sky pales from overcast to storm");
+ok(clear.far > light.far && light.far > heavy.far && heavy.far > storm.far && storm.far < 100, "each heavier weather is seen less far through");
+const night = at(23, {});
+const cloudyNight = at(23, { cloud: 0.48 });
+ok(night.noAurora === 0 && night.stars > 0.9, "a clear night shows the aurora and stars");
+ok(cloudyNight.noAurora === 1 && cloudyNight.stars === 0, "clouds hide the aurora and stars");
+const dawn = at(9, {});
+const dusk = at(15.2, {});
+ok(dawn.band > 0.3 && dusk.band > 0.3 && dawn.horizon !== dusk.horizon && dawn.shade > dusk.shade, "dawn and dusk are painted differently, dusk darker");
+for (let h = 0; h < 24; h += 0.5)
+  for (const set of [{}, { cloud: 0.3 }, { snow: 0.5, cloud: 0.9 }, blizzard]) {
+    const { values } = at(h, set);
+    if (values.some((v) => !Number.isFinite(v) || v < 0)) ok(false, `the light is a real colour at ${h}:00`);
+  }
+
+const SEASONS = {
+  midwinter: { daylight: 0, sunElev: -0.03 },
+  january: { daylight: 0.5, sunElev: 0.01 },
+  may: { daylight: 1, sunElev: 0.66 },
+};
+for (const [season, set] of Object.entries(SEASONS)) {
+  const fill = [9, 12, 15].map((h) => at(h, set).fill);
+  ok(
+    fill.every((v) => Math.abs(v - 1) < 0.01),
+    `the shade keeps its strength through a ${season} day (${fill.map((v) => v.toFixed(2))})`,
+  );
+  let step = 0;
+  let before = at(0, set);
+  for (let i = 1; i <= 2400; i++) {
+    const now = at((i / 100) % 24, set);
+    step = Math.max(step, Math.abs(now.stars - before.stars), ...now.paint.map((v, k) => Math.abs(v - before.paint[k])));
+    before = now;
+  }
+  ok(step < 0.03, `the sky never jumps through a ${season} day (largest step ${step.toFixed(3)})`);
+}
+
+const flakes = new anime.Snowfall(8).points;
+const breath = new anime.Breath(new anime.THREE.Scene()).points;
+ok(
+  [flakes, flakes.children[0], breath].every((p) => p.material.fragmentShader.includes("vec2 fleck(")),
+  "falling snow and breath are drawn as flat shapes",
+);
+ok(!/fleck/.test(new today.Snowfall(8).points.material.fragmentShader), "today's look keeps its soft flakes");
+ok(/spill = 0\.42/.test(anime.VILLAGE_LIGHT_GLSL) && !/spill = 0\.42/.test(today.VILLAGE_LIGHT_GLSL), "light from windows lands with a hard edge");
+
+const noise = new anime.THREE.Texture();
+const plumes = new anime.Plumes([0, 5, 0], [0, 5, 0, 1, 0]);
+const inTheAir = [
+  ...plumes.group.children.map((p) => p.material),
+  new anime.Spindrift(
+    noise,
+    () => 0,
+    () => 0,
+  ).mesh.material,
+  new anime.SkiSpray(new anime.THREE.Scene(), () => 0).points.material,
+  new anime.Sprites(1, false, "p").points.material,
+];
+ok(
+  inTheAir.length === 5 && inTheAir.every((m) => /fleck|stream/.test(m.fragmentShader) && m.uniforms.uFleckLit),
+  "smoke, cannon spray, spindrift, ski spray and event puffs are painted",
+);
+ok(
+  new anime.Sprites(1, true, "f").points.material.fragmentShader !== new today.Sprites(1, true, "f").points.material.fragmentShader &&
+    new anime.Fireworks().points.material.fragmentShader !== new today.Fireworks().points.material.fragmentShader,
+  "event flames and fireworks are painted",
+);
+for (const [slot, material, lib] of [
+  ["snowPuffs", new anime.THREE.SpriteMaterial(), "sprite"],
+  ["looseSnow", new anime.THREE.PointsMaterial(), "points"],
+]) {
+  anime.artMaterial(slot, material);
+  const shader = { uniforms: {}, fragmentShader: anime.THREE.ShaderLib[lib].fragmentShader };
+  material.onBeforeCompile(shader);
+  ok(/fleck\(/.test(shader.fragmentShader) && shader.uniforms.uFleckLit, `${slot} is painted`);
+}
+
 const grey = anime.finishColor(new anime.THREE.Color().setRGB(0.4, 0.4, 0.4, anime.THREE.LinearSRGBColorSpace), 1, new anime.THREE.Color());
 ok(Math.abs(grey.r - 0.4) < 1e-6, "fog on low graphics takes the same tone curve");
 

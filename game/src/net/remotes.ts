@@ -1146,6 +1146,7 @@ export class RemotePlayer {
     b.halfH = (h * py) / 2;
     b.x = _tagAt.x * px;
     b.y = (_tagAt.y + (sp.scale.y * (1 - PLATE_H)) / 2) * py + b.halfH;
+    b.keep = this.talking;
     b.rank = nameRank(dist, b.shown, this.talking);
     return true;
   }
@@ -1312,9 +1313,10 @@ export class RemotePlayers {
     }
     for (const r of riders) r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.frustum, this.carOf);
     this.batch.end();
-    this.names.length = 0;
-    for (const r of this.list) if (r.boxName(camera.matrixWorldInverse, camera.projectionMatrix, this.camPos.distanceTo(r.head))) this.names.push(r.nameBox);
-    thinNames(this.names);
+    let named = 0;
+    for (const r of this.list)
+      if (r.boxName(camera.matrixWorldInverse, camera.projectionMatrix, this.camPos.distanceTo(r.head))) this.names[named++] = r.nameBox;
+    thinNames(this.names, named);
     for (const r of this.list) r.fadeName(dt);
     this.onDrawn?.(dt);
   }

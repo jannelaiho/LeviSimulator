@@ -26,6 +26,13 @@ ok(nameRank(10, true, false) < nameRank(9.5, false, false), "a shown name stays 
 ok(nameRank(10, true, false) > nameRank(5, false, false), "a clearly nearer one takes over");
 ok(nameRank(200, false, true) < nameRank(1, true, false), "the name of someone talking comes first");
 
+const talkers = [box(0, 1, { keep: true }), box(0, 2, { keep: true }), box(0, 3)];
+thinNames(talkers);
+ok(talkers[0].shown && talkers[1].shown && !talkers[2].shown, "two people talking both keep their names, so both are seen to talk");
+const spare = [box(0, 5), box(0, 9), box(0, 1)];
+thinNames(spare, 2);
+ok(spare[0].shown && !spare[1].shown, "boxes past the count, left from a fuller room, hide nobody");
+
 const crowd = Array.from({ length: 39 }, (_, i) => box(((i * 7) % 39) / 39, 39 - i));
 thinNames(crowd);
 const shown = crowd.filter((b) => b.shown);

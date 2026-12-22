@@ -7,6 +7,7 @@ import { fellY } from "../../../src/world/fell.ts";
 
 const SEND_MS = 100;
 const PING_MS = 4000;
+const JOIN_MS = 10_000;
 const WORLD = new URL("../../../public/world/", import.meta.url);
 const SQUARE = { x: -1414, z: -1834 };
 export const MIX = { walk: 6, ski: 2, drive: 2 };
@@ -133,6 +134,11 @@ const COLOURS = [0xe8412c, 0xff7a1a, 0xffd23a, 0x2fb3e8, 0x1d5fd6, 0x3ac46a, 0xc
 const CARS = ["car", "van", "snowmobile", "pickup"];
 const PACE = { walk: 1.5, ski: 9, drive: 8 };
 const NAMES = { walk: "Walker", ski: "Skier", drive: "Driver" };
+export const mixJobs = (mix) =>
+  Object.entries(mix)
+    .flatMap(([job, n]) => Array.from({ length: n }, (_, i) => ({ job, at: (i + 0.5) / n })))
+    .sort((a, b) => a.at - b.at)
+    .map((j) => j.job);
 const pick = (list, i) => list[i % list.length];
 const newSession = () => `crowd${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
 
@@ -143,6 +149,7 @@ class CrowdPlayer {
   hops = [];
   heard = [];
   closed = null;
+  notice = "";
   session = newSession();
 
   constructor(i, job, path, spec) {
@@ -154,16 +161,21 @@ class CrowdPlayer {
   }
 
   join(room) {
-    return new Promise((resolve, reject) => {
+    this.abandon?.(`${this.nick} joined again`);
+    this.room = "";
+    let timer;
+    const joined = new Promise((resolve, reject) => {
+      this.abandon = (why) => reject(new Error(`crowd: ${why}`));
+      timer = setTimeout(() => reject(new Error(`crowd: ${this.nick} got no answer from room ${room}. ${this.notice}`)), JOIN_MS);
       this.roster.clear();
       const ws = new WebSocket(`${this.url}?room=${encodeURIComponent(room)}`);
       this.ws = ws;
       ws.onopen = () => this.send(["h", PROTO, this.nick, this.look, this.session, [0, 0, 0, "crowd", 1], SERVER_FX]);
       ws.onclose = (e) => {
         if (this.ws !== ws) return;
+        reject(new Error(`crowd: ${this.nick} was closed with ${e.code} ${e.reason}`));
         this.leave();
         this.closed = { code: e.code, reason: e.reason };
-        reject(new Error(`crowd: ${this.nick} was closed with ${e.code} ${e.reason}`));
       };
       ws.onmessage = (e) => {
         if (this.ws !== ws) return;
@@ -171,11 +183,14 @@ class CrowdPlayer {
         if (e.data !== "pong") this.hear(JSON.parse(e.data), room, resolve, reject);
       };
     });
+    return joined.finally(() => clearTimeout(timer));
   }
 
   hear(m, room, resolve, reject) {
     if (m[0] === "f") {
       this.hops.push(room);
+      console.warn(`crowd: room ${room} is full, ${this.nick} goes to ${m[1]}`);
+      this.abandon = null;
       this.join(m[1]).then(resolve, reject);
     } else if (m[0] === "w") {
       this.id = m[1].id;
@@ -183,11 +198,13 @@ class CrowdPlayer {
       this.resumed = m[1].re === 1;
       this.closed = null;
       for (const p of m[1].players) this.roster.add(p.id);
+      this.abandon = null;
       this.start();
       resolve(this);
     } else if (m[0] === "j") this.roster.add(m[1]);
     else if (m[0] === "l") this.roster.delete(m[1]);
     else if (m[0] === "c") this.heard.push(m[3]);
+    else if (m[0] === "e") this.notice = String(m[2]);
   }
 
   send(m) {
@@ -241,6 +258,9 @@ class CrowdPlayer {
   /** `code` 1000 leaves the game; 4000 is a dropped connection, whose place the room keeps for a while */
   leave(code = 1000) {
     this.stopTimers();
+    this.abandon?.(`${this.nick} left before joining`);
+    this.abandon = null;
+    this.room = "";
     const ws = this.ws;
     this.ws = null;
     if (ws && ws.readyState <= WebSocket.OPEN) ws.close(code);
@@ -249,7 +269,7 @@ class CrowdPlayer {
 
 export async function fillRoom({ server, room = DEFAULT_ROOM, count = ROOM_CAP - 1, mix = MIX, centre = SQUARE, moving = true }) {
   const url = localServer(server);
-  const jobs = Object.entries(mix).flatMap(([job, n]) => Array(n).fill(job));
+  const jobs = mixJobs(mix);
   if (!jobs.length) throw new Error("crowd: the mix is empty");
   const heightAt = loadHeights();
   const paths = loadPaths(centre);
@@ -261,7 +281,7 @@ export async function fillRoom({ server, room = DEFAULT_ROOM, count = ROOM_CAP -
     tally,
     add({ room: into = room, ...spec } = {}) {
       const i = players.length;
-      const job = spec.job ?? pick(jobs, i * 3);
+      const job = spec.job ?? pick(jobs, i);
       const p = new CrowdPlayer(i, job, pick(paths[job], i), { url, heightAt, tally, t0, moving, ...spec });
       players.push(p);
       return p.join(into);
@@ -281,10 +301,10 @@ export async function fillRoom({ server, room = DEFAULT_ROOM, count = ROOM_CAP -
 }
 
 export function summary(crowd) {
-  const rooms = {};
-  for (const p of crowd.players) if (!p.closed) rooms[p.room] = (rooms[p.room] ?? 0) + 1;
+  const here = crowd.players.filter((p) => p.room);
+  const count = (key) => here.reduce((n, p) => Object.assign(n, { [p[key]]: (n[p[key]] ?? 0) + 1 }), {});
   const closed = crowd.players.filter((p) => p.closed).map((p) => ({ nick: p.nick, ...p.closed }));
-  return { rooms, closed, perPlayerPerMinute: crowd.tally.perMinute(crowd.players.length) };
+  return { rooms: count("room"), jobs: count("job"), closed, perPlayerPerMinute: crowd.tally.perMinute(here.length || 1) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -17,7 +17,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export * as THREE from "three";`,
+    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export * as THREE from "three";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -139,5 +139,35 @@ for (const mode of ["ski", "walk"]) {
   };
   ok(near(settleAt(-10, 7), 7) && near(settleAt(20, 0), 0) && near(settleAt(20, 2), 0), "once down, a height above open ground means the ground again");
   performance.now = real;
+}
+{
+  const crowd = new M.RemotePlayers(new THREE.Scene(), { heightAt: () => 0 });
+  const from = new THREE.PerspectiveCamera(60, 1.6, 0.1, 3000);
+  from.position.set(500, 2, 500);
+  from.lookAt(500, 2, 499);
+  from.updateMatrixWorld(true);
+  const t = performance.now();
+  const people = [
+    [0, -8],
+    [0.05, -12],
+    [5, -12],
+    [-9, -40],
+  ].map(([x, z], i) => {
+    const p = crowd.add(i + 2, "Aino", [0xe8412c, 0x20242c, 0xe8412c, 0xffd23a, 0x111111, 1, 1]);
+    const e = [i + 2, 0, (500 + x) * 100, 0, (500 + z) * 100, 0, 0, 0, 0, F_GROUNDED, 0, 0, 0, 0, ""];
+    for (const dt of [1200, 900, 600]) crowd.ingest(t - dt, [e], 1);
+    return p;
+  });
+  const names = () => {
+    for (let i = 0; i < 60; i++) crowd.update(0.05, 1, from, 12, false);
+    return people.map((p) => (p.tagSprite.visible ? 1 : 0)).join("");
+  };
+  const quiet = names();
+  ok(quiet === "1011", `a name behind a nearer one is hidden, one with room is not (${quiet})`);
+  const parts = [M.PART.Head, M.PART.LowHead].map((p) => crowd.batch.countOf(p)).join();
+  ok(parts === "3,1", `players far from the camera get the lighter body (${parts})`);
+  people[1].talking = true;
+  const talk = names();
+  ok(talk === "0111", `unless its player is talking, when it comes first (${talk})`);
 }
 process.exit(bad ? 1 : 0);

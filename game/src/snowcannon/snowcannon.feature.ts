@@ -73,7 +73,6 @@ function createState(ctx: AppContext) {
     job: null as ThawJob | null,
     jobState: null as SimState | null,
     lastSick: -1,
-    doneTonight: false,
     row: null as Plumes | null,
     sick: null as Plumes | null,
     ice: null as CannonIce | null,
@@ -155,7 +154,7 @@ function take(st: CannonSt, s: SimState, b: Board, rand = Math.random()): void {
   const { ctx } = st;
   if (st.events.jobTarget) return ctx.toast("Finish the job you have first. The cannons run all night.", "info");
   if (!hiring(hourOfDay(s))) return ctx.toast(`The cannons are looked after at night. Come back between ${OPENS_H}:00 and 0${CLOSES_H}:00.`, "info");
-  if (st.doneTonight) return ctx.toast("Every cannon is blowing. Come back tomorrow night.", "info");
+  if (st.heap) return ctx.toast("Every cannon is blowing. Come back tomorrow night.", "info");
   b.row ??= cannonRow(b.piste, ctx.world.cannons, ground(ctx));
   const { cannons } = b.row;
   const i = pickSick(b.row, rand, st.lastSick);
@@ -255,7 +254,6 @@ function finish(st: CannonSt, s: SimState, job: ThawJob, row: CannonRow): void {
   sound(st, "engine", c, 0.8, 0.8);
   audio.play("cash", null, { gain: 0.6, delay: 0.8 });
   st.profiles.save(s);
-  st.doneTonight = true;
   if (c.heap) {
     setHeap(st, newHeap(c.heap, c, hourOfDay(s), Date.now()));
     saveHeap(st);
@@ -285,7 +283,6 @@ function loadHeap(st: CannonSt): void {
   }
   const h = readHeap(raw, Date.now());
   if (!h || !st.ctx.world.cannons.some((c) => Math.hypot(c.x - h.cannon.x, c.z - h.cannon.z) < 1)) return;
-  st.doneTonight = true;
   setHeap(st, h);
 }
 
@@ -443,7 +440,6 @@ export default defineFeature("snowcannon", {
       st.sick?.update(dt, vh);
       st.heapSpray?.update(dt, vh);
       st.ice?.update(dt);
-      if (st.doneTonight && !onShift(hourOfDay(s))) st.doneTonight = false;
       growHeap(st, s);
       work(st, dt, s);
     });

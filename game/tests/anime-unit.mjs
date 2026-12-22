@@ -87,11 +87,16 @@ const lobby = { id: "v2", kind: "hotel", name: "Hullu Porsas", area: 0 };
 const burning = (m) => m.buildInterior(m.makeLayout(lobby)).lights.filter((l) => l.base > 0);
 ok(burning(today).length === 3 && burning(anime).length === 4, "the lobby bar gets a lamp of its own in the anime style only");
 const wall = (m) => {
-  const shader = { vertexShader: m.THREE.ShaderLib.lambert.vertexShader, uniforms: {} };
+  const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;
+  const shader = { vertexShader, fragmentShader, uniforms: {} };
   m.mats().solid.onBeforeCompile(shader);
-  return shader.vertexShader;
+  return shader;
 };
-ok(/vColor\.rgb \*= abs/.test(wall(anime)) && !/vColor\.rgb \*= abs/.test(wall(today)), "room walls get their own tones in the anime style only");
+ok(
+  /vColor\.rgb \*= abs/.test(wall(anime).vertexShader) && !/vColor\.rgb \*= abs/.test(wall(today).vertexShader),
+  "room walls get their own tones in the anime style only",
+);
+ok(!/lampSheen|relief/.test(wall(anime).fragmentShader), "rooms carry no surface texture or floor shine in the anime style");
 
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);

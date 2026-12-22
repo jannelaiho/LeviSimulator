@@ -1,5 +1,5 @@
 /** What a touch screen shows only while it is useful. `html.hud-quiet` switches the HUD part on for a mode. */
-export const QUIET_MODES: ReadonlySet<string> = new Set(["drive"]);
+export const QUIET_MODES: ReadonlySet<string> = new Set(["drive", "foot", "ski", "seated", "lift", "gun", "mount", "husky", "sleigh", "conga", "crashed", "derby", "shotski", "game"]);
 
 const MOVING_FROM = 2.5;
 const MOVING_UNTIL = 1;
@@ -35,7 +35,7 @@ const px = (n: number): string => `${(n / Z).toFixed(1)}px`;
 export const QUIET_CSS = S`
 html.phone.hud-quiet .hud-tl{top:${px(8)};left:${px(116)}}
 html.phone.hud-quiet:has(.minimap.hid) .hud-tl{left:${px(16)}}
-html.phone.tc-menu-open .tc.arc[data-m=drive] .x3{visibility:hidden}
+html.phone.hud-quiet:not(.drive-moving) .hud-bl{visibility:hidden}
 html.phone.hud-quiet .hud-tr{top:${px(14)};right:${px(108)}}
 html.phone.hud-quiet .hud-tr.idle{visibility:hidden;opacity:0}
 html.phone.hud-quiet:not(.task-open) .hud-tl{display:flex;align-items:baseline;gap:10px;max-width:min(${px(300)},calc((100vw - 290px)/${Z}));white-space:nowrap}

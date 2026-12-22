@@ -1,6 +1,7 @@
 import type { SimState } from "../sim";
 import type { RadialWheel, WheelGeometry, WheelSlot } from "../ui/radialWheel";
-import { ICON, svg } from "../ui/touch";
+import { ICON } from "../ui/touch";
+import { svg } from "../ui/touchIcons";
 import { EMOTES } from "./emotes";
 
 export type WheelEntry = WheelSlot & { run?: () => void; id?: string; what?: string; showWhenDisabled?: boolean };

@@ -338,7 +338,7 @@
       inset 0 0 0 4px var(--mitten),
       var(--line);
   }
-  .tc.arc :is(.tc-ph, .tc-menu):not(.dn) {
+  .tc.arc :is(.tc-ph, .tc-menu, .sm):not(.dn, .lit) {
     border-color: transparent;
     background-color: var(--face);
   }

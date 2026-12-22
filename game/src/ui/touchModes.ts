@@ -4,6 +4,7 @@ import { PHONE } from "./device";
 import { tagText } from "./tagText";
 import { voiceApi } from "../voice/flag";
 import { isMoving } from "./hudQuiet";
+import { type BtnIcon, setPicture } from "./touchIcons";
 import { spreadTags, type TagSpot } from "./tagSpots";
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
@@ -143,7 +144,6 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc .b.x3.grd.dn{background:var(--paper);color:var(--ink)}
 .tc .x3.talk.on{display:flex} /* voice: hold to talk, top-left */
 .tc .b.x3.talk{left:var(--tl-x,16px);top:var(--tl-b,64px);width:calc(64px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;flex-direction:column;gap:2px;padding:2px 0 0}
-.tc .b.x3.talk small{font:500 11px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.talk.dn{background:var(--sign);color:var(--ink)}
 .tc .b.x3.fire{right:16px;bottom:16px;width:calc(84px*var(--u));height:calc(84px*var(--u))!important;border-radius:50%;background:var(--sign);color:var(--ink);font-size:17px;padding:3px 0 0}
 .tc .b.x3.fire.dn{background:var(--paper)}
@@ -160,19 +160,10 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc .b.x3.alt{right:calc(100px*var(--u));bottom:calc(96px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 /* ---- minigame pads: labelled buttons in the right thumb arc, Quit small at the top left */
 .tc-gp{position:absolute;inset:0;pointer-events:none}
-.tc-gp .b{border-radius:50%;padding:3px 0 0;font-size:14px}
-.tc-gp .b.big{background:var(--sign);color:var(--ink);font-size:15px}
+.tc-gp .b{border-radius:50%;flex-direction:column}
+.tc-gp .b.big{background:var(--sign);color:var(--ink)}
 .tc-gp .b.big.dn{background:var(--paper)}
-.tc-gp .b{flex-direction:column}
-.tc-gp :is(.r2,.r3){font-size:26px;line-height:.8}
-.tc-gp .r1{right:16px;bottom:16px;width:calc(88px*var(--u));height:calc(88px*var(--u))!important}
-.tc-gp .r2{right:calc(26px*var(--u));bottom:calc(118px*var(--u));width:calc(62px*var(--u));height:calc(62px*var(--u))!important}
-.tc-gp .r3{right:calc(118px*var(--u));bottom:24px;width:calc(62px*var(--u));height:calc(62px*var(--u))!important}
-.tc-gp .l1{left:16px;bottom:16px;width:calc(76px*var(--u));height:calc(76px*var(--u))!important}
-.tc-gp .l2{left:calc(104px*var(--u));bottom:16px;width:calc(76px*var(--u));height:calc(76px*var(--u))!important}
-.tc-gp .k1{right:calc(104px*var(--u));bottom:16px;width:calc(76px*var(--u));height:calc(76px*var(--u))!important}
-.tc-gp .k2{right:16px;bottom:16px;width:calc(76px*var(--u));height:calc(76px*var(--u))!important}
-.tc-gp .quit{left:10px;top:8px;height:44px!important;min-width:72px;border-radius:22px;font-size:13px;padding:3px 14px 0}
+.tc-gp :is(.r2,.r3){font-size:22px;line-height:.8}
 .tc-gp .quit .ring,.tc-gp .b .ring{position:absolute;inset:-4px;border-radius:26px;pointer-events:none;box-shadow:0 0 0 3px var(--bad,#d9503f);clip-path:inset(0 100% 0 0);opacity:0}
 .tc-gp .b.conf .ring{opacity:1;transition:clip-path ${CONFIRM_MS}ms linear;clip-path:inset(0 0 0 0)}
 html.tc-game .hud-tl{visibility:hidden}
@@ -286,23 +277,29 @@ export class TouchModes {
     this.handBtn = this.btn("drv hb", "Handbrake", (d) => h.send("Space", d));
     this.fireBtn = this.btn("gun fire", "Fire", () => {});
     this.fireButton(this.fireBtn);
-    this.aimBtn = this.btn("gun aim", "Aim", (d) => d && this.setAim(!this.aimOn));
-    this.holBtn = this.btn("gun hol", "Holster", (d) => d && h.guns?.holster());
-    this.rldBtn = this.btn("gun rld", "Reload", (d) => d && h.guns?.reloadKey());
-    this.scpBtn = this.btn("gun scp", "Scope", (d) => d && this.cycleScope());
-    this.brtBtn = this.btn("gun brt", "Breath", (d) => h.guns?.setBreath(d));
-    this.sidBtn = this.btn("gun sid", "⇄", (d) => d && h.guns?.swapShoulder());
+    this.aimBtn = this.small("gun aim", "aim", "Aim", (d) => d && this.setAim(!this.aimOn));
+    this.holBtn = this.small("gun hol", "holster", "Holster", (d) => d && h.guns?.holster());
+    this.rldBtn = this.small("gun rld", "reload", "Reload", (d) => d && h.guns?.reloadKey());
+    this.scpBtn = this.small("gun scp", "scope", "Scope", (d) => d && this.cycleScope());
+    this.brtBtn = this.small("gun brt", "breath", "Breath", (d) => h.guns?.setBreath(d));
+    this.sidBtn = this.small("gun sid", "shoulder", "Other shoulder", (d) => d && h.guns?.swapShoulder());
     this.btn("mnt big", "Gallop", (d) => ((this.gallop = d), h.restick()));
-    this.btn("dby big", "Hyvä<br>poro!", (d) => h.send("KeyW", d));
-    this.btn("dby alt", "Whoa", (d) => h.send("KeyS", d));
-    this.btn("ft kick", "Kick", (d) => h.send("KeyV", d));
-    this.btn("ft grd", "Guard", (d) => h.send("KeyG", d));
-    this.talkBtn = this.btn("talk", "Talk<small>hold</small>", (d) => voiceApi.setTalking?.(d));
+    this.btn("dby big", "Hyvä!", (d) => h.send("KeyW", d));
+    this.small("dby alt", "whoa", "Whoa", (d) => h.send("KeyS", d));
+    this.small("ft kick", "kick", "Kick", (d) => h.send("KeyV", d));
+    this.small("ft grd", "guard", "Guard", (d) => h.send("KeyG", d));
+    this.talkBtn = this.small("talk", "talk", "Talk (hold)", (d) => voiceApi.setTalking?.(d));
     const off = () => (this.talkBtn as (HTMLDivElement & { reset?: () => void }) | null)?.reset?.();
     addEventListener("blur", off);
     addEventListener("pagehide", off);
     document.addEventListener("visibilitychange", () => document.hidden && off());
     this.gp = div("tc-gp hide", this.el);
+  }
+
+  private small(cls: string, icon: BtnIcon, name: string, cb: (down: boolean) => void): HTMLDivElement {
+    const b = this.btn(`${cls} sm`, "", cb);
+    setPicture(b, icon, name);
+    return b;
   }
 
   private btn(cls: string, html: string, cb: (down: boolean) => void): HTMLDivElement {
@@ -388,6 +385,7 @@ export class TouchModes {
     g.setScope(next);
   }
   private scopeMag: 0 | 4 | 8 = 0;
+  private scopeShown = 0;
 
   stick(v: { x: number; y: number; run: boolean } | null): { x: number; y: number; run: boolean } | null {
     if (this.mode === "drive") {
@@ -442,12 +440,12 @@ export class TouchModes {
     if (this.el.dataset.g !== g) this.el.dataset.g = g;
     document.documentElement.classList.toggle("tc-game", m === "game" && !covered);
     if (m === "gun") this.gunUpdate();
-    this.moving = m === "drive" && isMoving(this.moving, c.speed ?? 0);
+    this.moving = (m === "drive" || m === "ski") && isMoving(this.moving, c.speed ?? 0);
     this.handBtn.classList.toggle("hide", !this.moving && !this.handBtn.classList.contains("dn"));
     const brake = this.moving && (c.speed ?? 0) > 0 ? "Brake" : "Reverse";
     if (brake !== this.brakeLabel) this.brakeBtn.textContent = this.brakeLabel = brake;
     if (this.talkBtn) {
-      const unheard = m === "foot" || m === "ski" || m === "lift" || (m === "drive" && !voiceApi.touchTalking?.() && !voiceApi.heard?.());
+      const unheard = m === "foot" || m === "ski" || m === "lift" || (!voiceApi.touchTalking?.() && !voiceApi.heard?.());
       const idle = unheard && (voiceApi.talkPill?.() ?? "talk") === "talk" && !voiceApi.inOpenMeeting?.();
       const on = !covered && m !== "game" && !!voiceApi.available?.() && !idle;
       if (!on) (this.talkBtn as HTMLDivElement & { reset?: () => void }).reset?.();
@@ -455,7 +453,7 @@ export class TouchModes {
       const lb = on ? (voiceApi.talkPill?.() ?? "talk") : this.talkLabel;
       if (lb !== this.talkLabel) {
         this.talkLabel = lb;
-        this.talkBtn.innerHTML = lb === "mute" ? "Mute<small>tap</small>" : lb === "unmute" ? "Unmute<small>tap</small>" : "Talk<small>hold</small>";
+        setPicture(this.talkBtn, lb === "unmute" ? "muted" : "talk", lb === "mute" ? "Mute" : lb === "unmute" ? "Unmute" : "Talk (hold)");
       }
     }
     if (m === "game" && !covered) this.padUpdate(g);
@@ -483,15 +481,19 @@ export class TouchModes {
     this.el.classList.toggle("tc-aimed", aimed);
     this.el.classList.toggle("tc-scoped", aimed && g.scoped);
     this.aimBtn.classList.toggle("lit", aimed);
-    this.aimBtn.textContent = "Aim";
     vis(this.fireBtn, true);
     vis(this.holBtn, !aimed);
     vis(this.aimBtn, true);
     vis(this.rldBtn, canReload || g.reloading);
-    this.rldBtn.textContent = g.reloading ? "…" : "Reload";
+    this.rldBtn.classList.toggle("busy", !!g.reloading);
     vis(this.scpBtn, aimed && rifle);
     if (!aimed && this.scopeMag) this.scopeMag = 0;
-    this.scpBtn.textContent = this.scopeMag ? `×${this.scopeMag}` : "Scope";
+    if (this.scopeMag !== this.scopeShown) {
+      this.scopeShown = this.scopeMag;
+      this.scpBtn.ariaLabel = "";
+      if (this.scopeMag) this.scpBtn.textContent = `×${this.scopeMag}`;
+      else setPicture(this.scpBtn, "scope", "Scope");
+    }
     this.scpBtn.classList.toggle("lit", this.scopeMag > 0);
     vis(this.brtBtn, aimed);
     vis(this.sidBtn, aimed);
@@ -520,7 +522,7 @@ export class TouchModes {
     this.gpSig = sig;
     this.gp.innerHTML = "";
     for (const k of spec) {
-      const b = div(`b ${k.pos}${k.big ? " big" : ""}`, this.gp);
+      const b = div(`b ${k.pos}${k.big ? " big" : k.pos === "quit" ? "" : g === "karaoke" ? " key" : " sm"}`, this.gp);
       b.innerHTML = `${esc(k.label)}${k.kind === "confirm" ? '<i class="ring"></i>' : ""}`;
       b.dataset.code = k.code;
       let id = -1,

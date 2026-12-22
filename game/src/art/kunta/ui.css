@@ -674,11 +674,23 @@
     background: var(--k-blue);
     color: var(--k-paper);
   }
-  .tc.arc :is(.tc-ph, .tc-menu):not(.dn) {
+  .tc.arc :is(.tc-ph, .tc-menu, .sm):not(.dn, .lit) {
     border-color: var(--k-line);
     background: var(--k-paper);
     background-clip: padding-box;
     box-shadow: none;
+  }
+  .tc.arc {
+    --disc-line: var(--k-line);
+  }
+  .tc.arc:not([data-m="drive"]) .b:is(.tc-e, .tc-jump, .x3, .tc-x),
+  .tc-gp .b {
+    box-shadow: none;
+  }
+  .tc-gp .b.quit,
+  .tc.arc .tc-top .b:not(.tc-menu) {
+    outline: 1.5px solid var(--k-line);
+    outline-offset: -4px;
   }
   .tc.arc:is([data-m="foot"], [data-m="ski"], [data-m="seated"], [data-m="lift"]) .b.tc-e .tx {
     border-right: 0;

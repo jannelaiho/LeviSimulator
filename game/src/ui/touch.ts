@@ -11,6 +11,7 @@ import { QUIET_CSS, QUIET_MODES, TaskFold } from "./hudQuiet";
 import { touchFullscreenEntry } from "./pwa";
 import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
+import { setPicture, svg } from "./touchIcons";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, driveActionOf, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
@@ -391,12 +392,14 @@ export class TouchControls {
     if (o.toTitle) this.menuEntry(MENU.title, o.toTitle);
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
-    this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
-    this.cBtn = this.button(this.act, "tc-c", "Skis", "KeyC", "hold");
-    this.gBtn = this.button(this.act, "tc-g round", "Aim", "KeyG", "hold");
+    this.fBtn = this.button(this.act, "tc-f round sm", "", "KeyF", "hold");
+    this.cBtn = this.button(this.act, "tc-c sm", "", "KeyC", "hold");
+    this.gBtn = this.button(this.act, "tc-g round sm", "", "KeyG", "hold");
+    setPicture(this.fBtn, "punch", "Punch");
+    setPicture(this.gBtn, "aim", "Aim");
     this.eBtn = this.button(this.act, "tc-e", "", "KeyE", "hold");
     this.eBtn.innerHTML = `<span class="ic"></span><span class="tx"><span class="t"></span><span class="h"></span></span><i class="ring"></i>`;
-    this.hBtn = div("b tc-h round", this.act);
+    this.hBtn = div("b tc-h round sm", this.act);
     this.hBtn.innerHTML = `<span class="ic"></span><span class="cap"></span>`;
     this.emoBtn = div("b tc-emo round", this.act);
     this.emoBtn.innerHTML = `<span class="ic">${ICON.smile}</span>`;
@@ -510,6 +513,7 @@ export class TouchControls {
       this.setE(c.e);
       if (performance.now() > this.eReadAt && !this.eDanger) this.eBtn.classList.add("read");
       this.setHands(c);
+      if (performance.now() > this.hReadAt) this.hBtn.classList.add("read");
       const foot = c.mode === "walk" || c.mode === "inside";
       show(this.emoBtn, foot && !c.gun && !!this.o.wheels?.canEmoteNow());
       show(this.gBtn, c.gun);
@@ -526,7 +530,7 @@ export class TouchControls {
       const skis = skisPillLabel(c.skisWorn ?? false, this.cLabel, this.lastOff);
       const eSame = !!this.cLabel && !this.cHold && this.eLower.startsWith(this.cLower);
       show(this.cBtn, skisPillShown(c.mode, skis, eSame, mode));
-      if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
+      if (skis) setPicture(this.cBtn, SKIS_OFF.test(skis) ? "skisOff" : "skisOn", skis);
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
       const dup = !!pr && this.hider.update((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
@@ -545,7 +549,6 @@ export class TouchControls {
                   ? "Brake"
                   : "Jump";
       if (this.jumpBtn.textContent !== jl) this.jumpBtn.textContent = jl;
-      this.fBtn.textContent = c.fighting ? "Punch" : "Hit";
       this.jumpBtn.classList.toggle("drink", !!c.shotski);
       this.jumpLabel = jl;
     }
@@ -686,7 +689,8 @@ export class TouchControls {
     for (let i = 0; i < e.changedTouches.length; i++) {
       const t = e.changedTouches[i];
       if (t.target !== b && !b.contains(t.target as Node)) continue;
-      if (t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom) continue;
+      if (t.clientX >= r.left - JUMP_REACH && t.clientX <= r.right + JUMP_REACH && t.clientY >= r.top - JUMP_REACH && t.clientY <= r.bottom + JUMP_REACH)
+        continue;
       b.classList.remove("dn");
       this.o.controls.dropCharge();
       sendKey("Space", false);
@@ -770,6 +774,7 @@ export class TouchControls {
   }
 
   private hSig = "";
+  private hReadAt = 0;
   private setHands(c: TouchCtx): void {
     const { label } = parsePrompt(c.q);
     const drive = c.mode === "drive";
@@ -784,6 +789,8 @@ export class TouchControls {
     const ic: Record<string, keyof typeof ICON> = { drink: "drink", smoke: "smoke", gun: "gun", weapon: "weapon", skis: "ski", none: "hand", horn: "horn" };
     this.hBtn.querySelector(".ic")!.innerHTML = ICON[eqIcon || (ic[hand] ?? "hand")];
     this.hBtn.querySelector(".cap")!.textContent = shortQ(label);
+    this.hReadAt = performance.now() + CAPTION_MS;
+    this.hBtn.classList.remove("read");
   }
 
   private wheelButton(b: HTMLDivElement, page: WheelPage): void {
@@ -1178,6 +1185,8 @@ export class TouchControls {
 }
 
 const CAPTION_MS = 6000;
+/** How far past its drawn edge the jump button takes a finger (its ::after in touchArc.ts). */
+const JUMP_REACH = 16;
 const LOOK = 2.4;
 const RADIO_LEVELS = ["off", "low", "loud"];
 const GAME_AIM = 1.2;
@@ -1214,7 +1223,6 @@ function shortQ(label: string): string {
   return label.length <= 9 ? label : label.split(" ")[0];
 }
 
-export const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICON = {
   door: svg('<path d="M6 21V3h12v18M3 21h18M14.5 12h.5"/>'),
   car: svg('<path d="M3 16v-4l2.2-5h13.6L21 12v4zM3 12h18"/><circle cx="7" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/>'),

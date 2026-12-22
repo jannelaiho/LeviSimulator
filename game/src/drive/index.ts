@@ -49,8 +49,6 @@ type Target =
   | { t: "skisOff"; label: string }
   | { t: "ride"; o: RideOffer; seat: number };
 
-const SPEED_FOV_MAX = 95;
-
 const PROP_DIMS: Record<string, [number, number]> = {
   mound: [4.6, 2.0],
   car: [4.4, 1.8],
@@ -1174,7 +1172,7 @@ export class DriveSystem {
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.camYaw += dy * Math.min(1, dt * (speed < -1 ? 1.5 : 4));
 
-    const fov = Math.min(Math.max(SPEED_FOV_MAX, prefs.fov), prefs.fov + Math.min(24, Math.abs(speed) * 0.6));
+    const fov = 65 + Math.min(24, Math.abs(speed) * 0.6);
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
       cam.updateProjectionMatrix();

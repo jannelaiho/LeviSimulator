@@ -4,6 +4,7 @@ const PI = Math.PI;
 const H_PI = PI / 2;
 import { faceCounters } from "./counterFaces";
 import { arena } from "./arena";
+import { dressVenue } from "./venueLook";
 import { venueStyle } from "../sim/venueStyle";
 import { isLunchPlace } from "../peasoup/rules";
 import { clubConcept } from "../sim/clubs";
@@ -34,6 +35,7 @@ export function makeLayout(inp: LayoutInput): InteriorLayout {
   const lay = makeLayoutKind({ ...inp, style });
   lay.style = style;
   faceCounters(lay);
+  dressVenue(lay);
   return lay;
 }
 

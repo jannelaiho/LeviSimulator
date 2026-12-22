@@ -268,6 +268,10 @@ const stranger = toasts.length;
 goats.hear(9, "Testi", "prog", [1]);
 goats.hear(9, "Testi", "open", [0]);
 goats.hear(9, "Testi", "open", [1]);
+const heardBefore = toasts.length;
+for (let i = 0; i < 10; i++) goats.hear(9, "Testi", "open", [1]);
+ok(toasts.length - heardBefore <= 1, "somebody who keeps knocking is soon left standing");
+toasts.length = heardBefore;
 const L = M.LINES;
 const messages = [
   L.gave("glühwein"),

@@ -1,6 +1,7 @@
 import type { VenueStyle } from "../sim/venueStyle";
 import type { InteractionSpot } from "../world/spots";
 import type { ClubConcept } from "../sim/clubs";
+import type { RoomPaint } from "./roomPaint";
 
 export type InteriorKind = "bar" | "club" | "restaurant" | "cafe" | "hotel" | "shop" | "rental" | "sauna" | "cabin";
 
@@ -25,6 +26,8 @@ export interface Room extends Rect {
   wall: string;
   ceil: string;
   built: RoomBuild;
+  /** Set when the venue chose its own paint; the three colours above are then that paint. */
+  paint?: RoomPaint;
   outdoor?: boolean;
   closed?: boolean;
 }

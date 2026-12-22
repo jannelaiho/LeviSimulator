@@ -830,7 +830,7 @@ export class Sitters {
     this.outbox.clear();
   }
   /** Another player's interruption (glue: the quest relay): that sitter gets up and goes; never shown again here. */
-  onRemote(data: unknown[]): void {
+  onRemote(data: unknown[], away: (x: number, z: number) => boolean = () => false): void {
     const km = Number(data[0]),
       why = Number(data[1]);
     if (!Number.isFinite(km) || !Number.isFinite(why)) return;
@@ -841,6 +841,8 @@ export class Sitters {
       if (!Number.isFinite(h) || !Number.isFinite(slot)) continue;
       const id = `${h}|${slot}|${km}`;
       this.sched.received++;
+      const sitter = this.list.find((p) => p.st?.visit && this.cid(p.st.visit) === id);
+      if (sitter && away(sitter.x, sitter.z)) continue;
       this.cancelled.set(id, Number.isFinite(this.nowW) ? Math.floor(this.nowW / WIN) : km);
       for (const p of this.list) {
         const st = p.st,

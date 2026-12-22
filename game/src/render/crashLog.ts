@@ -1,5 +1,6 @@
 import { dropNote, readNote, writeNote } from "../deviceNote";
 
+export const LOST_KEY = "levisim.gfx.lost";
 const WINDOW_MS = 10 * 60 * 1000;
 
 export function isSet(key: string): boolean {

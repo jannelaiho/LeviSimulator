@@ -118,7 +118,7 @@ try {
   await hands.tap(await center(".tc-menu"));
   await until(page, () => document.querySelector(".tc-top.open"), null, 3000);
   const entries = await page.evaluate(() =>
-    [...document.querySelectorAll(".tc-top .b:not(.tc-menu)")].filter((b) => !b.classList.contains("tc-fs")).map((b) => b.textContent),
+    [...document.querySelectorAll(".tc-top .b:not(.tc-menu)")].filter((b) => !b.classList.contains("tc-fs") && b.checkVisibility()).map((b) => b.textContent),
   );
   check(entries.join() === "Gear and emotes,Map,Chat,Today,Day so far,Controls,Settings,Back to the title", `the menu's entries: ${entries}`);
   await page.evaluate(() => [...document.querySelectorAll(".tc-top .b")].find((b) => b.textContent === "Settings").classList.add("e2e-settings"));

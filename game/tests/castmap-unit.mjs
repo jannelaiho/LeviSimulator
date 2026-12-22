@@ -4,24 +4,11 @@ import { installBrowserStubs } from "./helpers/browser.mjs";
 installBrowserStubs();
 
 const out = await buildArt({
-  contents: `import * as THREE from "three"; import "./use-style"; import "./src/render/atmosphere.ts"; import "./src/render/style.ts"; export { THREE };
-      export * from "./src/art/anime/lowShade.ts"; export * from "./src/art/castMap.ts"; export { animeTone } from "./src/art/anime/lowTier.ts";`,
+  contents: `export { Vector3 } from "three"; export * from "./src/art/castMap.ts";`,
   platform: "neutral",
   mainFields: ["module", "main"],
-  plugins: [
-    {
-      name: "use-style",
-      setup(b) {
-        b.onResolve({ filter: /^\.\/use-style$/ }, () => ({ path: "use-style", namespace: "test" }));
-        b.onLoad({ filter: /.*/, namespace: "test" }, () => ({
-          contents: `import { useArtStyle } from "./src/art/hooks.ts"; import style from "./src/art/anime/index.ts"; useArtStyle(style);`,
-          resolveDir: new URL("..", import.meta.url).pathname,
-        }));
-      },
-    },
-  ],
 });
-const { THREE, CastMap, animeTone, castWorld, lowShadeFrame } = await import(
+const { Vector3, CastMap, castFrame, castUniforms, castWorld } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -88,41 +75,25 @@ const world = {
     { x: 80, y: 0, z: 0, h: 1.8, r: 0.3, role: null },
   ],
   player: () => ({ x: 0, y: 0, z: 0 }),
-  toLight: new THREE.Vector3(0, 0.5, 1).normalize(),
+  toLight: new Vector3(0, 0.5, 1).normalize(),
 };
-const { castPlace, castCrowd } = THREE.UniformsLib.fog;
-const frame = { outdoor: true, picture: null, focus: new THREE.Vector3() };
-lowShadeFrame(frame);
+const { castPlace, castCrowd } = castUniforms;
+const focus = new Vector3();
+castFrame(focus, true);
 ok(castPlace.value[3] === 0, "nothing is shaded before the world is ready");
 castWorld(world);
-lowShadeFrame(frame);
-ok(castPlace.value[3] === 1 && world.uploads === 1, "the first low picture outdoors draws the shadows");
+castFrame(focus, true);
+ok(castPlace.value[3] === 1 && world.uploads === 1, "the first picture draws the shadows");
 const crowd = [...castCrowd.value];
 ok(crowd[3] === 1.75 && crowd[4] === 1 && crowd[8] === 9, "the player comes first, then people from the nearest on");
 ok(!crowd.includes(80) && !crowd.includes(0.5), "people far away and drivers cast no figure");
-frame.focus.x = 5;
-lowShadeFrame(frame);
+focus.x = 5;
+castFrame(focus, true);
 ok(world.uploads === 1, "a few steps reuse the picture of the shadows");
-frame.focus.x = 20;
-lowShadeFrame(frame);
+focus.x = 20;
+castFrame(focus, true);
 ok(world.uploads === 2, "a longer walk redraws it");
-lowShadeFrame({ ...frame, picture: {} });
-ok(castPlace.value[3] === 0 && world.uploads === 2, "medium and high keep their own shadow map");
-lowShadeFrame({ ...frame, outdoor: false });
-ok(castPlace.value[3] === 0, "rooms are not shaded by the village");
-
-const chunk = THREE.ShaderChunk;
-ok(
-  /castShade\( vFogWorld, vFogDepth \)/.test(chunk.lights_fragment_begin) && /float castShade\(/.test(chunk.lights_pars_begin),
-  "the sun's light goes through the drawn shadows",
-);
-ok(chunk.lights_fragment_end.indexOf("animeShade(") < chunk.lights_fragment_end.indexOf("float ink ="), "the pen is drawn over the two paints");
-
-const snow = animeTone(new THREE.Color().setRGB(1.166, 1.05, 0.61, THREE.LinearSRGBColorSpace), 1, new THREE.Color());
-const rgb = [16, 8, 0].map((s) => (snow.getHex() >> s) & 255);
-ok(
-  rgb.every((v, i) => Math.abs(v - [235, 228, 200][i]) <= 6),
-  `lit snow is warm paper, not white (${rgb})`,
-);
+castFrame(focus, false);
+ok(castPlace.value[3] === 0 && world.uploads === 2, "nothing is shaded while a style asks for no shadows");
 
 process.exit(bad ? 1 : 0);

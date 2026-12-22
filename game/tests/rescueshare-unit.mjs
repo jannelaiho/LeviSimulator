@@ -155,6 +155,7 @@ const apart = (a, b) => Math.hypot(a.job.cas.x - b.job.cas.x, a.job.cas.z - b.jo
   ok(phases(w) === "loaded,loaded,loaded" && !b.job.canTake(b.x, b.z), "one player loads the skier: the others see it and cannot take them too");
   ok(b.lines.length === 1 && b.lines[0].includes("P1") && !a.lines.length, "a friend beside them is told once who has the skier");
   ok(!a.job.canCare(a.x, a.z), "the driver is not asked to hold the skier's hand");
+  ok(a.job.hauling && !b.job.hauling && !c.job.hauling, "only the one with the skier on the sled is let past the ski patrol");
   let most = 0;
   w.tow(a, 70, () => {
     b.x = a.x;
@@ -164,6 +165,7 @@ const apart = (a, b) => Math.hypot(a.job.cas.x - b.job.cas.x, a.job.cas.z - b.jo
   });
   ok(most < 1, `the skier is in the same place on every screen all the way (${most.toFixed(2)} m)`);
   ok(phases(w) === "none,none,none", "the skier is safe for everybody");
+  ok(!a.job.hauling, "and afterwards the patrol's rules hold again");
   ok(
     a.paid.length === 1 && a.paid[0].eur === M.TOW_FEE + M.companyBonus(M.TOW_FEE) && a.paid[0].text.includes("P2"),
     "the driver gets the fee and more for the company",

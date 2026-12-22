@@ -31,18 +31,21 @@ because the game builds its shaders, colours and models as its modules load. So:
 |---|---|
 | How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, `shaders.hillShade`, or three's chunks in `setup()` |
 | Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
+| Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
 | Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog) |
 | Shadows, outlines, snow on roofs | `values` |
 | Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
 | Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body` |
+| Vehicles | `values.vehiclePart`, `materials.things`, `materials.glass`; `materials.lampPools` and `models.layHeadlights` for the light in front of them |
+| Parked cars and other village props | `values.parkedPart`, `materials.props` |
 | Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`; see below |
 | Animals (`npc/beast`) | `materials.animals` |
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
 | Ground shadows on Low graphics | `onWorld: castWorld`, then `castFrame` and `CAST_GLSL` from [castMap.ts](castMap.ts) |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
 
-`onSky` and `onFrame` run every frame: allocate nothing in them.
+`onSky`, `onFrame` and `models.layHeadlights` run every frame: allocate nothing in them.
 
 In `ui.css`, put every rule inside `:root[data-art="<id>"] { … }` so it wins over the game's sheets. Phone and touch rules
 are `&.phone …` and `&.touch …` there. `@keyframes` and `@font-face` go outside the block, with the style's id in their name. A rule the

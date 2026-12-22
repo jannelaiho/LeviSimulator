@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artModel } from "../art/hooks";
 import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
@@ -44,6 +45,7 @@ type Target =
   | { t: "skisOff"; label: string }
   | { t: "ride"; o: RideOffer; seat: number };
 
+const LAY_HEADLIGHTS = artModel("layHeadlights");
 const PROP_KIND: Record<string, VehicleKind | undefined> = {
   car: "car",
   van: "van",
@@ -719,6 +721,7 @@ export class DriveSystem {
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life));
+      if (m.beam?.visible) LAY_HEADLIGHTS?.(m.beam, w);
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }

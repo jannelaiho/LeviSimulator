@@ -1,5 +1,6 @@
 import { artOnSky, artScreen } from "../art/hooks";
 import * as THREE from "three";
+import { STYLE_L } from "../render/style";
 import { sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
@@ -191,7 +192,7 @@ if (screen) {
     time: 1,
     dt: 0,
     focus: new THREE.Vector3(),
-    lightSteps: none,
+    lightSteps: STYLE_L,
     rim: none,
     bloom: null,
     picture: null,

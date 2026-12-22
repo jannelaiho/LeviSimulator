@@ -3,6 +3,7 @@ import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { castFrame, castUniforms } from "../castMap";
 import type { ArtFrame, ArtScreen } from "../hooks";
 import { LOW_INK, LOW_SPECKS } from "./low";
+import { INK_PASS } from "./page";
 import { clearHaze } from "./patch";
 import { SKY_INK } from "./sky";
 import { stockAt } from "./stocks";
@@ -169,7 +170,9 @@ void main() {
     float hair = l.y * step( 0.34, vn( pg * 0.05 + 40.0 ) );
     float cut = max( l.z, 0.9 * detail( reach ) * step( s.y, 0.5 ) );
     ink = mix( ink, 1.0, max( l.x, hair * ( 1.0 - s.x ) ) );
-    ink = mix( ink, 1.0 - s.x, max( cut * s.x, cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
+    // full light on pure black is a line somebody already drew: cutting it would leave two hollow ones
+    float drawn = step( 0.99, g.a ) * step( max( g.r, max( g.g, g.b ) ), 0.02 );
+    ink = mix( ink, 1.0 - s.x, max( cut * s.x * ( 1.0 - drawn ), cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
   }
   gl_FragColor = vec4( ink, 0.0, 0.0, 1.0 );
 }`;
@@ -275,9 +278,9 @@ export class MangaScreen implements ArtScreen {
     castFrame(focus, this.low && outdoor);
     renderer.setRenderTarget(this.rt);
     renderer.clear();
-    lightSteps[3] = 1;
+    lightSteps[3] = INK_PASS.value = 1;
     renderer.render(scene, camera);
-    lightSteps[3] = 0;
+    lightSteps[3] = INK_PASS.value = 0;
     const u = this.mat.uniforms;
     const P = camera.projectionMatrix.elements;
     const res = u.uRes.value as THREE.Vector2;

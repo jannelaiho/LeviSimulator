@@ -32,6 +32,7 @@ import type { SleighAct, AuroraAct } from "./indexTypes";
 import { PADDOCK_R } from "./paddock";
 import { addThinPole } from "../../../../game/src/world/thinSolids";
 import { addSeat } from "../../../../game/src/world/seats";
+import { artMaterial } from "../../../../game/src/art/hooks";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -297,6 +298,7 @@ export class ToursView {
       map: MD.glowTexture(),
       fog: true,
     });
+    artMaterial("lampPools", this.poolMat);
     this.buildBase(lit);
     this.buildShore(lit);
     this.buildDesk(lit);
@@ -310,6 +312,7 @@ export class ToursView {
       depthWrite: false,
       fog: true,
     });
+    artMaterial("sparks", fmat);
     const f = o.sites.safari.fire;
     const fy = this.w.heightAt(f[0], f[1]);
     this.flame = new THREE.Mesh(flameGeo(), fmat);
@@ -328,6 +331,7 @@ export class ToursView {
       }),
     );
     this.fireGlow.position.set(f[0], fy + 0.09, f[1]);
+    artMaterial("lampPools", this.fireGlow.material as THREE.Material);
     this.fireGlow.renderOrder = 2;
     this.group.add(this.flame, this.fireGlow);
 

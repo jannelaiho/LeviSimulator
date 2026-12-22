@@ -148,6 +148,15 @@ clash() {
 clash notes.md
 order 0 'warning: pull request https://github.com/up/project/pull/1 was reviewed first and conflicts with this one in documents'
 grep -Fxq '  notes.md' "$tmp/output"
+git checkout -q --detach "$base"
+edit CODE list.ts
+git -c push.negotiate=false push -q -f "$hub" "HEAD:refs/pull/3/head"
+git checkout -q mine
+edit MINE list.ts
+reviews 3 09:00 'no blocking findings'
+order 3 'pull/3 goes first'
+grep -Fq 'pull/1 was reviewed first and conflicts with this one in documents' "$tmp/output"
+rm "$REVIEWS/3"
 clash notes.md list.ts
 order 3 'pull/1 goes first'
 clash docs/agent-notes.md

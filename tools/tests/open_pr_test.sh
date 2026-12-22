@@ -29,6 +29,8 @@ case "$*" in
   'api repos/o/r/issues/'*' --jq .number') echo 7 ;;
   'api repos/o/r/pulls -f title='*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo created ;;
   'api -X PATCH repos/o/r/pulls/5 '*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo updated ;;
+  'api --paginate --slurp repos/o/r/pulls?state=open&base=main&per_page=100')
+    jq -n '[[{number: 6, title: "fix: other", head: {ref: "other", repo: {full_name: "o/r"}}}]]' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
@@ -203,5 +205,18 @@ grep -Fq 'could not look for conflict markers' "$tmp/out"
 rm "$tmp/bin/git" && hash -r
 printf '%s\n' ours theirs >'left over.ts' && g commit -qam 'fix: resolved'
 run 0 --no-rebase
+
+# After a push, and only then, the open pull requests that change the same files are named; not knowing them only warns.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$tmp/o/r.git.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/o/r.git
+git -C "$REMOTE" update-ref refs/pull/6/head "$(git rev-parse HEAD)"
+printf 'more\n' >>file.txt && g commit -qam 'fix: more'
+run 0 --no-rebase
+grep -Fq 'pull request 6 (fix: other) also changes: ' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the other pull request is not named' >&2; exit 1; }
+run 0 --no-rebase
+! grep -Fq 'also changes' "$tmp/out"
+git -C "$REMOTE" update-ref -d refs/pull/6/head
+printf 'more\n' >>file.txt && g commit -qam 'fix: still more'
+run 0 --no-rebase
+grep -Fq 'could not tell which open pull requests change the same files' "$tmp/out"
 
 printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits and leftover conflict markers'

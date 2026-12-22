@@ -292,6 +292,12 @@ status=$(run_merge --rebased-after-review)
 test "$status" = 3
 grep -Fq 'the head changed after the review; post a delta review' "$tmp/output"
 git -C "$tmp/worktree" reset -q --hard "$main"
+twin_line 12 "the line in its twin place"
+TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+status=$(run_tested --tested-sha "$reviewed" --tested-patch "$reviewed_patch")
+test "$status" = 3
+grep -Fq "the head changed after test:pr passed on $reviewed" "$tmp/output"
+git -C "$tmp/worktree" reset -q --hard "$main"
 twin_line 4 "the line in its place"
 TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
 status=$(run_merge --rebased-after-review)
@@ -326,6 +332,9 @@ for order in 'a\nmain\nfeature\nz\n' 'a\nfeature\nmain\nz\n'; do
   status=$(run_merge --rebased-after-review)
   reached_merge
 done
+status=$(run_tested --tested-sha "$reviewed")
+test "$status" = 3
+grep -Fq "the head changed after test:pr passed on $reviewed" "$tmp/output"
 for other in 'a\nfeature\nz\n' 'a\nfeature\nmain\nevil\nz\n' 'z\nfeature\nmain\na\n'; do
   union_head "$other"
   status=$(run_merge --rebased-after-review)

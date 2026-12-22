@@ -136,12 +136,19 @@ jq '.comments[0].path = "a.txt"' "$tmp/before-main.json" >"$tmp/moved-lines.json
 refuses "$merged" "$tmp/moved-lines.json" 'line numbers may be off'
 REVIEWED_SHA=$merged refuses "$merged" "$tmp/before-main.md" 'already has a review of its own'
 verdicts() {
-  for verdict; do jq -n --arg sha "${verdict%% *}" --arg v "${verdict#* }" '{state: "COMMENTED", commit_id: $sha, body: "**Verdict:** \($v)"}'; done | jq -sc '[.]'
+  for verdict; do jq -n --arg sha "${verdict%% *}" --arg v "${verdict#* }" '{state: "COMMENTED", commit_id: $sha, body: ("**Verdict**: " + ($v | split("|") | if .[1] then "\(.[0])\n## Independent review of \(.[1][0:9])" else .[0] end))}'; done | jq -sc '[.]'
 }
 found='blocking findings'
-REVIEWS=$(verdicts "$reviewed no $found" "$reviewed $found") refuses "$merged" "$tmp/before-main.md" 'the latest review found blocking problems after'
+later=$(git commit-tree -p "$merged" -m "main moves again" "$merged^{tree}")
+before=$(git rev-parse "$reviewed^")
+REVIEWS=$(verdicts "$reviewed no $found" "$reviewed $found") refuses "$merged" "$tmp/before-main.md" 'the latest review found blocking problems'
+REVIEWS=$(verdicts "$reviewed no $found" "$merged $found") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
+REVIEWS=$(verdicts "$merged $found") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
+REVIEWS=$(verdicts "$merged no $found|$reviewed" "$reviewed $found") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
+REVIEWS=$(verdicts "$merged $found") refuses "$merged" "$tmp/before-main.md" 'already has a review of its own'
 REVIEWS=$(verdicts "$reviewed $found" "$reviewed no $found") accepts "$merged" "$tmp/before-main.md"
 REVIEWS=$(verdicts "$reviewed $found") accepts "$merged" "$tmp/before-main.md"
+REVIEWS=$(verdicts "$before $found") accepts "$merged" "$tmp/before-main.md"
 BASE_REF=parent-branch refuses "$merged" "$tmp/before-main.md" 'pull request head is now'
 echo more >>b.txt
 refuses "$(save 'a change nobody reviewed')" "$tmp/before-main.md" 'pull request head is now'

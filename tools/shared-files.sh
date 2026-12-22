@@ -54,9 +54,10 @@ github_retry 'fetch the open pull requests' git fetch -q "https://github.com/$re
 sources() {
   git -c core.quotePath=false diff --name-only --no-renames "$refs/main...$1"
 }
-sources HEAD | git check-attr --stdin merge | sed -n '/: merge: union$/d; s/: merge: [^:]*$//p' | grep -v '\.md$' >"$mine" || exit 0
+own=$(sources HEAD) || fail "git could not list the files this branch changes"
+printf '%s\n' "$own" | git check-attr --stdin merge | sed -n '/: merge: union$/d; s/: merge: [^:]*$//p' | grep -v '\.md$' >"$mine" || exit 0
 for n in $others; do
-  theirs=$(sources "$refs/$n") || continue
+  theirs=$(sources "$refs/$n") || { printf 'shared-files: could not list the files of pull request %s\n' "$n" >&2; continue; }
   shared=$(printf '%s\n' "$theirs" | grep -Fx -f "$mine" || :)
   [ -n "$shared" ] || continue
   title=$(printf '%s\n' "$pulls" | jq -r --argjson n "$n" '.[][] | select(.number == $n) | .title')

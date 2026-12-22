@@ -24,7 +24,8 @@ parent is squash-merged and the pull request's own commits are moved to main, th
 the same rule compares exactly the change the reviewer saw. That does not hold when main was merged into it after that commit;
 then, and when only the base moved to main, the merge must land nothing but the reviewed change, or it is refused.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
-the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
+the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above (by its patch id when
+that commit was never pushed)
 (a Markdown-only difference or conflict resolution also counts; test list changes do not).
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
@@ -407,15 +408,16 @@ elif [ -n "$reviewed_base" ]; then
   need_only_reviewed "$main_sha" "$when_conflict"
 fi
 # The test record names the commit test:pr passed on and that commit's patch id. The commit may never have been
-# pushed (tested, then rebased), so a matching patch id is enough; otherwise the commit must replay to the head.
-if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head_sha" ] &&
-  { [ -z "$tested_patch" ] || [ "$tested_patch" != "$current_patch" ]; }; then
+# pushed (tested, then rebased): then a matching patch id is enough; otherwise the commit must replay to the head.
+if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head_sha" ]; then
   same=2
   if git -C "$worktree" cat-file -e "$tested_sha^{commit}" 2>/dev/null; then
     same=0
     comment_fix_ok=false
     delta_kind=docs
     same_patch "$tested_sha" || same=$?
+  elif [ -n "$tested_patch" ] && [ "$tested_patch" = "$current_patch" ]; then
+    same=0
   fi
   [ "$same" = 0 ] ||
     refuse "the head changed after test:pr passed on $tested_sha; run npm run test:pr from game/ again on the head $head_sha (npm run test:fix -- $tested_sha is enough when the newest test:pr record is for that commit)"

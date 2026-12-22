@@ -78,4 +78,4 @@ export interface Game {
 }
 
 export const DEBUG = import.meta.env.DEV || location.search.includes("debug");
-export const toast = (g: Game, text: string, kind: "info" | "good" | "bad" = "info", life?: number): void => g.hud.toast({ text, kind, life });
+export const toast = (g: Game, text: string, kind: "info" | "good" | "bad" = "info"): void => g.hud.toast({ text, kind });

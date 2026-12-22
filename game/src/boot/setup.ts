@@ -171,7 +171,7 @@ export async function bootCore(g: Game): Promise<void> {
     playing: () => g.run.playing,
     active: () => g.run.playing && !g.run.introPlaying,
     push: (c) => g.commands.push(c),
-    toast: (text, kind = "info") => g.hud.toast({ text, kind }),
+    toast: (text, kind = "info", life) => g.hud.toast({ text, kind, life }),
     ui: {
       overlayOpen: () => overlayOpen(g),
       choice: g.choice,

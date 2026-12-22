@@ -12,6 +12,7 @@ const KEY = "levisim.gfx.style";
 
 export const ART_STYLES: readonly ArtChoice[] = [
   { id: "anime", name: "Anime", ready: false, load: () => import("./anime") },
+  { id: "kunta", name: "Kunta", ready: false, load: () => import("./kunta") },
   { id: "manga", name: "Manga cartoon", ready: false, load: () => import("./manga") },
 ];
 

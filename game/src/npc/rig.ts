@@ -1746,7 +1746,9 @@ export class CharacterBatch {
       this.group.add(im);
     }
     BLOB_GEO ??= new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
-    this.blobs = new THREE.InstancedMesh(BLOB_GEO, blobMaterial(), Math.max(8, capacity));
+    const feet = blobMaterial();
+    artMaterial("feet", feet);
+    this.blobs = new THREE.InstancedMesh(BLOB_GEO, feet, Math.max(8, capacity));
     this.blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.blobs.frustumCulled = false;
     this.blobs.count = 0;

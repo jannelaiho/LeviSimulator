@@ -101,6 +101,8 @@ export class Avatar {
   private target: Pose = newPose();
   pose: Pose = newPose();
   private bathing = false;
+  private readonly styleDress = artModel("dressPlayer");
+  private readonly stylePose = artModel("posePlayer");
   private readonly carries = artModel("playerCarries")?.();
   private lean = 0;
   private tuckAmt = 0;
@@ -197,6 +199,7 @@ export class Avatar {
 
   update(p: PlayerState, st: Stats, dt: number, slopePitch: number, time: number): void {
     const mode = p.mode;
+    this.styleDress?.(this.look);
     this.bathing = mode === "walk" && !!p.bench && isHotTubSeat(p.bench.key);
     this.root.visible = mode !== "inside";
     const trickQ = _fq2.copy(this.root.quaternion);
@@ -274,6 +277,8 @@ export class Avatar {
     hp.heldL = ht.heldL;
     hp.heldTilt = ht.heldTilt;
 
+    if (!fallen) this.stylePose?.(this.pose, mode, p.speed);
+
     let yaw = p.yaw;
     if (this.board && !p.butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && liftType && liftType !== "chair_lift" && liftType !== "gondola" && liftType !== "other");
@@ -289,7 +294,7 @@ export class Avatar {
     this.batch.end();
     if (this.carries) {
       const free = mode === "walk" && !fallen && !st.hasSkis && !p.bench && !p.clm && !p.pee && !this.bathing;
-      this.carries.back.visible = free;
+      this.carries.back.visible = free || (!!this.carries.back.userData.always && !fallen && !this.bathing);
       const m = this.carries.hand.matrix;
       const { 12: hx, 13: hy, 14: hz } = m.elements;
       m.makeRotationY(yaw).setPosition(hx, hy, hz);

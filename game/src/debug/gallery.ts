@@ -1,4 +1,4 @@
-import { artOnSky, artScreen } from "../art/hooks";
+import { artModel, artOnSky, artScreen } from "../art/hooks";
 import * as THREE from "three";
 import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
@@ -132,7 +132,18 @@ if (set === "reindeer") {
       const fig = { saddle, pitch: 0, buckP: 0 };
       astridePose(pose, { sc: l.scale, bulk: l.bulk, ds: 1, x: 0, y: 0, z: 0, yaw: 0, fig: fig as never, gait: newGait(), time: 1, seed: i });
     }
-    if (q.get("player")) looks[i] = l = playerLook();
+    if (q.get("player")) {
+      looks[i] = l = playerLook();
+      artModel("dressPlayer")?.(l);
+      artModel("posePlayer")?.(pose, act === "ski" ? "ski" : "walk", act === "walk" ? 1.5 : 0);
+      const gear = artModel("playerCarries")?.();
+      if (gear) {
+        gear.back.matrixAutoUpdate = gear.hand.matrixAutoUpdate = false;
+        batch.follow = { torso: gear.back.matrix, hand: gear.hand.matrix };
+        scene.add(gear.back);
+        if (act !== "ski") scene.add(gear.hand);
+      }
+    }
     const role = pick("role", i);
     if (role) l = castLook(l, "street", role as RoleName);
     batch.add(
@@ -144,6 +155,10 @@ if (set === "reindeer") {
       dressed(l, pick("wear", i)),
       Number(pick("lod", i)) || 0,
     );
+    if (batch.follow) {
+      const { 12: hx, 13: hy, 14: hz } = batch.follow.hand.elements;
+      batch.follow.hand.makeRotationY(Number(pick("yaw", i) ?? 0.5)).setPosition(hx, hy, hz);
+    }
   });
   batch.end();
   scene.add(batch.group);

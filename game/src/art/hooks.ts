@@ -3,6 +3,7 @@ import type { SlimBloomPass } from "../render/bloom";
 import type { SkyPalette } from "../world/sky";
 import type { Builder } from "../world/roofs";
 import type { Pt } from "../types";
+import type { Look, Pose } from "../npc/rig";
 
 export interface ArtMaterials {
   sky: THREE.ShaderMaterial;
@@ -19,6 +20,8 @@ export interface ArtMaterials {
   flames: THREE.MeshBasicMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
+  /** The soft dark spot under a person's feet. */
+  feet: THREE.ShaderMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
 }
@@ -38,7 +41,7 @@ export interface ArtValues {
   shadow: { size: number; bias: number; normalBias: number; radius: number };
   outline: { line: number; lineFar: number; ao: number };
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
-  squareTree: { lean(height: number): number; starY: number };
+  squareTree: { lean(height: number): number; starY: number; girth: number };
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
 }
@@ -54,7 +57,22 @@ export interface ArtBend {
   move(pos: number[], i: number): void;
 }
 
+/** Things standing around the square, each as [x, ground, z]. */
+export interface ArtSpots {
+  tree: [number, number, number];
+  sculpture: [number, number, number] | null;
+  fires: [number, number, number][];
+  benches: [number, number, number][];
+  snowmen: [number, number, number][];
+  heightAt(x: number, z: number): number;
+}
+
 export interface ArtModels {
+  /** Runs every frame, because the game changes the player's clothes: do nothing when they are already right. */
+  dressPlayer(look: Look): void;
+  /** Changes the player's pose after the game has made it, every frame. */
+  posePlayer(pose: Pose, mode: string, speed: number): void;
+  squareExtras(spots: ArtSpots): THREE.Object3D;
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near. */
   tree(type: number, lod: number): THREE.BufferGeometry;
   treeCards(): THREE.Texture;

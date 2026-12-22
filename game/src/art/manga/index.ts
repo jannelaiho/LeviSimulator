@@ -24,7 +24,7 @@ export default {
   values: {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: 1.15 }),
     shadow: (today) => ({ ...today, size: 2048, radius: 1 }),
-    squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
+    squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9, girth: 0.2 }),
   },
   materials: {
     flames: (m) => void Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending }),

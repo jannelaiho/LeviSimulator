@@ -809,6 +809,9 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   margin: 0;
   font: 600 var(--t-title) / 1.2 var(--f-display);
 }
+.pop-card .in {
+  background: inherit;
+}
 .pop-card footer {
   position: sticky;
   bottom: 0;

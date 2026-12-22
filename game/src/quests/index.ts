@@ -124,7 +124,7 @@ interface GiverSpot {
 }
 
 const MAX_SOLO = 3;
-const TALK_R = 3.2;
+export const TALK_R = 3.2;
 const GIVER_ROOM = 2;
 const TAU = Math.PI * 2;
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);

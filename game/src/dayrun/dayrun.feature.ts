@@ -6,7 +6,7 @@ import { buildCourse, fmtTime, ghostAt, ghostTimeAt, project, Recorder, START_R,
 import { packRun, unpackRun } from "../ghost/proto";
 import { addTodayLine, refreshTodayLines } from "../menu/todayLines";
 import { PRIORITY, registerAction } from "../player/actions";
-import { COUNT_S, Judge, ordinal } from "../race/model";
+import { COUNT_S, FALSE_M, Judge, ordinal } from "../race/model";
 import { AHEAD_M, BACK_M, buildRoutes, nextGate, OFF_ROUTE, pointAt, projectSpan, raceKindOf, type RaceCourse } from "../race/routes";
 import { skidding } from "../sim/physics";
 import type { SimState } from "../sim/types";
@@ -140,7 +140,7 @@ class DayRun {
     const c = this.course;
     if (this.phase !== "idle" || !c || !this.riding(s, false)) return null;
     const p = s.player;
-    if (Math.hypot(p.x - c.pts[0][0], p.z - c.pts[0][1]) > START_R || this.mine()) return null;
+    if (Math.hypot(p.x - c.pts[0][0], p.z - c.pts[0][1]) > FALSE_M || this.mine()) return null;
     const race = this.ctx.maybe("race");
     if (race?.busy()) return null;
     if (race) for (const o of race.book.offers.values()) if (Math.hypot(p.x - o.x, p.z - o.z) < START_R) return null;
@@ -396,8 +396,8 @@ class DayRun {
     return m.unsent ? "not sent yet" : "";
   }
 
-  private courseName(): string {
-    const c = this.course;
+  private courseName(id: string): string {
+    const c = this.courses.get(id);
     if (!c) return "";
     if (c.kind !== "ski") return "Kick sled through the village";
     return /^\d/.test(c.name) ? `Piste ${c.name}` : c.name;
@@ -416,7 +416,7 @@ class DayRun {
     return {
       id: "dayrun",
       title: plan.title,
-      course: this.courseName(),
+      course: this.courseName(plan.id),
       rule: isSled(plan) ? `Bring a kick sled. ${RULE_TEXT[plan.rule]}` : RULE_TEXT[plan.rule],
       result: m ? [fmtTime(m.score), this.standingOf(m)].filter(Boolean).join(" · ") : "",
       x: course.pts[0][0],
@@ -447,7 +447,7 @@ class DayRun {
     const place = this.standingOf(m);
     this.card.innerHTML = renderCard({
       plan,
-      course: this.courseName(),
+      course: this.courseName(plan.id),
       score: m.score,
       note: m.note,
       standing: m.refused ? `Not counted. ${m.refused}` : place,

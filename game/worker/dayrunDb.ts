@@ -19,6 +19,7 @@ export function migrateDayRuns(exec: DayExec): void {
   exec(`CREATE TABLE IF NOT EXISTS dayruns(
     day INTEGER NOT NULL, course TEXT NOT NULL, who TEXT NOT NULL, nick TEXT NOT NULL, score REAL NOT NULL, time REAL NOT NULL,
     run TEXT, ts INTEGER NOT NULL, PRIMARY KEY(day, course, who)) WITHOUT ROWID`);
+  exec(`CREATE INDEX IF NOT EXISTS dayruns_who ON dayruns(who)`);
 }
 
 export const dayCourse = (id: unknown) => COURSES.find((c) => c.id === id) ?? null;

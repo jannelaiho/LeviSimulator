@@ -167,7 +167,7 @@ export class Scores extends DurableObject<Env> {
     const P = periodsAt(now);
     this.sql.exec(`UPDATE scores SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
     this.sql.exec(`UPDATE ghosts SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
-    this.sql.exec(`UPDATE dayruns SET nick = ? WHERE day >= ? AND who = ? AND nick <> ?`, nick, dayOf(now) - 1, who, nick);
+    this.sql.exec(`UPDATE dayruns SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
 
     const res: SubmitResult[] = [];
     const pushes: { board: string; value: number; period: Period }[] = [];

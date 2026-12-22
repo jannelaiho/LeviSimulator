@@ -305,8 +305,6 @@ export class SocialSystem {
 
   offer(act: string, x: number, z: number, interior = "", opts: SocialOffer = {}): boolean {
     if (!this.others) return false;
-    const a0 = /^[a-z]{2,12}$/.test(act) ? act : "meet";
-    if (opts.need === 0 && this.outgoing.has(a0)) return (this.withdraw(a0), false);
     const t = performance.now();
     const to = opts.to ?? 0;
     const wait = Math.max(INVITE_MIN_MS - (t - this.lastInviteT), to ? 0 : INVITE_ALL_MS - (t - this.lastInviteAllT));

@@ -49,5 +49,13 @@ const ok = (c, m) => {
   ok(!l.unwanted, "pressing T while the browser still asks keeps the microphone");
 }
 
+{
+  const l = new MicLease();
+  ok(l.comesBack(true, true), "an open microphone, or one still being opened again, returns after the page was hidden");
+  ok(!l.comesBack(false, true) && !l.comesBack(true, false), "one that was closed, or that nobody holds open, does not");
+  l.callStarted(false, false);
+  ok(!l.comesBack(true, true), "a call's microphone does not return, because hiding the page ends the call");
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

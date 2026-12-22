@@ -17,6 +17,7 @@ html.tc-cov .vc-zoomb,html.tc-menu-open .vc-zoomb{display:none}
 
 export interface ZoomView {
   sync(): void;
+  close(): void;
   readonly open: boolean;
 }
 
@@ -76,6 +77,7 @@ export function mountZoom(sh: ScreenShare): ZoomView {
   );
   return {
     sync,
+    close: () => show(false),
     get open() {
       return open;
     },

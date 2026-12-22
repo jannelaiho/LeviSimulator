@@ -52,11 +52,23 @@ export default defineFeature("achvLoader", {
               hud: ctx.hud,
               getState: ctx.state,
               char: () => profiles.playing,
+              chosen: () => (profiles.playing ?? profiles.store.active)?.id ?? "",
+              charIds: () => profiles.store.list.map((c) => c.id),
+              runs: () => !!ctx.maybe("dayrun")?.today(),
+              ran: (char, day) => !!ctx.maybe("dayrun")?.ran(char, day),
               save,
               achv: a,
               tile: phone.achvApp,
             });
             ctx.provide("daily", daily);
+            const { streaks } = daily;
+            profiles.carry("streak", {
+              read: (id) => streaks.peek(id),
+              write: (id, v) => {
+                streaks.adopt(id, v);
+                refreshTodayLines();
+              },
+            });
             refreshTodayLines();
           })
           .catch((e) => console.warn("[daily] failed to load", e));

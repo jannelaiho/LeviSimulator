@@ -1,6 +1,7 @@
 import type { CharAch } from "../achievements/engine";
 import { freshChar, cleanChar } from "../achievements/engine";
 import type { DailyGen, Pick } from "./gen";
+import { cleanStreak, type Streak } from "./streak";
 import { TPL_BY_ID, type Tier, type Tpl } from "./templates";
 
 export interface DailyOwed {
@@ -23,14 +24,11 @@ export interface DailyData {
   top: number;
   cur: DayRec | null;
   ach: CharAch;
-  streak: number;
-  best: number;
-  lastAll: number;
   hist: number[];
   owed: DailyOwed[];
 }
 
-export const freshData = (): DailyData => ({ v: 1, top: 0, cur: null, ach: freshChar(), streak: 0, best: 0, lastAll: -1, hist: [], owed: [] });
+export const freshData = (): DailyData => ({ v: 1, top: 0, cur: null, ach: freshChar(), hist: [], owed: [] });
 
 export function cleanData(x: unknown): DailyData {
   const d = (x && typeof x === "object" ? x : {}) as Partial<DailyData>;
@@ -42,12 +40,14 @@ export function cleanData(x: unknown): DailyData {
     top: num(d.top, 0),
     cur,
     ach: cleanChar(d.ach),
-    streak: num(d.streak, 0),
-    best: num(d.best, 0),
-    lastAll: num(d.lastAll, -1),
     hist: Array.isArray(d.hist) ? d.hist.filter((n) => typeof n === "number").slice(-60) : [],
     owed: Array.isArray(d.owed) ? d.owed.filter((o) => o && typeof o.why === "string") : f.owed,
   };
+}
+
+export function oldStreak(x: unknown): Streak {
+  const d = (x && typeof x === "object" ? x : {}) as { streak?: unknown; best?: unknown; lastAll?: unknown };
+  return cleanStreak({ n: d.streak, best: d.best, last: d.lastAll });
 }
 
 export function rewardOf(tier: Tier): { money: number } {
@@ -62,21 +62,13 @@ export function milestoneOf(streak: number): Omit<DailyOwed, "why"> | null {
 export type DailyEvent =
   | { e: "done"; i: number; tpl: Tpl; pick: Pick; owed: DailyOwed }
   | { e: "bonus"; tpl: Tpl; pick: Pick; owed: DailyOwed }
-  | { e: "all"; streak: number; owed: DailyOwed; milestone: DailyOwed | null };
+  | { e: "all"; owed: DailyOwed };
 
 export class DailyBook {
   constructor(
     public d: DailyData,
     private gen: DailyGen,
   ) {}
-
-  get today(): number {
-    return this.d.cur?.day ?? this.d.top;
-  }
-
-  streakNow(day = this.today): number {
-    return this.d.lastAll >= day - 1 ? this.d.streak : 0;
-  }
 
   roll(day: number): boolean {
     const d = this.d;
@@ -96,7 +88,6 @@ export class DailyBook {
     };
     for (const k of Object.keys(d.ach.m)) delete d.ach.m[k];
     for (const k of Object.keys(d.ach.s)) delete d.ach.s[k];
-    if (d.lastAll < day - 1) d.streak = 0;
     return true;
   }
 
@@ -135,19 +126,21 @@ export class DailyBook {
       c.all = true;
       const d = this.d;
       if (!d.hist.includes(c.day)) {
-        d.streak = d.lastAll === c.day - 1 ? d.streak + 1 : 1;
-        d.lastAll = c.day;
-        d.best = Math.max(d.best, d.streak);
         d.hist = [...d.hist, c.day].slice(-60);
         const owed: DailyOwed = { why: "All three", ...allReward() };
         d.owed.push(owed);
-        const ms = milestoneOf(d.streak);
-        const milestone = ms ? { why: `${d.streak}-day streak`, ...ms } : null;
-        if (milestone) d.owed.push(milestone);
-        out.push({ e: "all", streak: d.streak, owed: { ...owed }, milestone: milestone && { ...milestone } });
+        out.push({ e: "all", owed: { ...owed } });
       }
     }
     return out;
+  }
+
+  milestone(streak: number): DailyOwed | null {
+    const ms = milestoneOf(streak);
+    if (!ms) return null;
+    const owed: DailyOwed = { why: `${streak}-day streak`, ...ms };
+    this.d.owed.push(owed);
+    return { ...owed };
   }
 
   pay(host: { money: (n: number) => void }): { money: number } {

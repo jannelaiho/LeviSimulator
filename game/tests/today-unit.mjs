@@ -61,7 +61,7 @@ const model = {
   ],
   haveGoals: true,
   left: "5 h",
-  streak: 2,
+  streak: "streak 2, yesterday forgiven",
   happening: {
     id: "h",
     title: "Torch walk",
@@ -77,6 +77,7 @@ const model = {
 };
 const html = renderToday(model, acts);
 check(html.includes("Easy one") && html.includes("1 / 3") && html.includes('class="done"'), "goals show progress and done");
+check(html.includes("streak 2, yesterday forgiven"), "the card shows the streak");
 check(html.includes("Do &lt;it&gt;"), "text is escaped");
 check(html.includes("Taxi there · €12") && html.split("Taxi there").length === 2, "taxi shows only where a fare exists");
 check(html.includes("Clear marker") && html.includes("waiting for your report"), "a marked spot offers to clear; a ready quest says so");

@@ -11,9 +11,10 @@ import { FOREST_LIFE } from "../npc/forestLife";
 import { AchEngine, type Env } from "../achievements/engine";
 import { dayOf, fmtLeft, msToReset } from "./clock";
 import { DailyGen } from "./gen";
-import { DailyBook, cleanData, type DailyData, type DailyEvent, type DailyOwed } from "./book";
+import { DailyBook, cleanData, oldStreak, type DailyData, type DailyEvent, type DailyOwed } from "./book";
 import { DAILY_KEYS, TPL_BY_ID, type Flags } from "./templates";
 import { DailyUi } from "./ui";
+import { StreakStore, streakResult, type StreakView } from "./streak";
 import { onFeedStat } from "../player/frostafeed";
 import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash";
 
@@ -40,6 +41,10 @@ export interface DailyOptions {
   hud: { toast(t: Toast): void };
   getState: () => SimState;
   char: () => { id: string; name: string } | null;
+  chosen: () => string;
+  charIds: () => string[];
+  runs: () => boolean;
+  ran: (char: string, day: number) => boolean;
   save: () => void;
   achv: { setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void };
   tile?: PhoneScoresApp | null;
@@ -53,6 +58,12 @@ function mayEarn(): boolean {
   return local && /[?&](dailytest|achvtest)\b/.test(q);
 }
 
+interface Kept {
+  n: number;
+  forgave: boolean;
+  milestone: DailyOwed | null;
+}
+
 export const RIDE_THROWN = ["you leave it, upwards", "watches you land and looks smug", "part ways, mid-air"];
 export const RIDE_OFF = /You slide off after (\d+) m\./;
 
@@ -60,6 +71,7 @@ export class Daily {
   readonly live = mayEarn();
   readonly data: DailyData;
   readonly book: DailyBook;
+  readonly streaks: StreakStore;
   readonly gen = new DailyGen(BUILD_FLAGS);
   private engine: AchEngine;
   private env: Env;
@@ -84,6 +96,7 @@ export class Daily {
       raw = null;
     }
     this.data = cleanData(raw);
+    this.streaks = new StreakStore(o.charIds(), oldStreak(raw));
     let cashRaw: unknown = null;
     try {
       cashRaw = JSON.parse(localStorage.getItem(CASH_KEY) ?? "null");
@@ -120,6 +133,8 @@ export class Daily {
     };
     this.ui = new DailyUi({
       book: this.book,
+      streak: () => this.streak(),
+      runs: o.runs,
       left: () => msToReset(this.now()),
       online: () => o.net.client.isOnline,
       live: this.live,
@@ -140,6 +155,38 @@ export class Daily {
     const n = this.o.net;
     const srv = n.client.isOnline ? n.remotes.serverNow() : 0;
     return (srv > 1.6e12 ? srv : Date.now()) + this.offset;
+  }
+
+  streak(): StreakView {
+    return this.streaks.view(this.o.chosen(), dayOf(this.now()));
+  }
+
+  streakResult(): string {
+    return streakResult(this.streak());
+  }
+
+  ranToday(): void {
+    if (!this.live) return;
+    const kept = this.credit();
+    if (kept) this.done([], kept);
+  }
+
+  private credit(): Kept | null {
+    const id = this.o.char()?.id;
+    if (!id) return null;
+    const today = dayOf(this.now());
+    const cur = this.data.cur;
+    const before = this.o.ran(id, today - 1) ? this.creditDay(id, today - 1) : null;
+    const now = (cur?.all && cur.day === today) || this.o.ran(id, today) ? this.creditDay(id, today) : null;
+    return now ?? before;
+  }
+
+  private creditDay(id: string, day: number): Kept | null {
+    const s = this.streaks.keep(id, day);
+    if (!s) return null;
+    this.log.push(`streak:${s.n}`);
+    reportScore("daily.streak", s.n);
+    return { n: s.n, forgave: s.forgiven === day - 1, milestone: this.book.milestone(s.n) };
   }
 
   private tileSub(): string {
@@ -206,8 +253,9 @@ export class Daily {
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
     this.engine.observe(state, step, env, !quiet);
     const evs = this.live ? this.book.check() : [];
-    if (evs.length) this.done(evs);
-    if (this.data.owed.length && (evs.length || (this.payT += step) > 5)) {
+    const kept = this.live ? this.credit() : null;
+    if (evs.length || kept) this.done(evs, kept);
+    if (this.data.owed.length && (evs.length || kept || (this.payT += step) > 5)) {
       this.payT = 0;
       this.pay(state);
     }
@@ -229,19 +277,20 @@ export class Daily {
     } catch {}
   }
 
-  private done(evs: DailyEvent[]): void {
+  private done(evs: DailyEvent[], kept: Kept | null): void {
     this.dirty = true;
     const all = evs.find((e): e is Extract<DailyEvent, { e: "all" }> => e.e === "all");
-    for (const e of evs) this.log.push(e.e === "all" ? `all:${e.streak}` : `${e.e}:${e.tpl.id}`);
+    for (const e of evs) this.log.push(e.e === "all" ? "all" : `${e.e}:${e.tpl.id}`);
     const named = evs.filter((e): e is Exclude<DailyEvent, { e: "all" }> => e.e !== "all");
     const names = named.map((e) => e.tpl.name).join(" · ");
+    const owed = [...evs.map((e) => e.owed), ...(kept?.milestone ? [kept.milestone] : [])];
     let text = "";
     if (all) {
-      const owed = [...named.map((e) => e.owed), all.owed, ...(all.milestone ? [all.milestone] : [])];
-      text = `${names ? `${names}: done. ` : ""}All three daily challenges done! ${rewardLine(owed)}.${all.streak > 1 ? ` Streak: ${all.streak} days.` : ""}`;
-      if (this.o.net.client.isOnline) this.o.net.sendQuest("mark", QID, [all.streak, this.data.cur?.day ?? 0]);
-      reportScore("daily.streak", all.streak);
-    } else if (names) text = `Challenge done: ${names}. ${rewardLine(named.map((e) => e.owed))}.`;
+      const streak = this.streak().n;
+      text = `${names ? `${names}: done. ` : ""}All three daily challenges done! ${rewardLine(owed)}.${streak > 1 ? ` Streak: ${streak} days${kept?.forgave ? ", yesterday forgiven" : ""}.` : ""}`;
+      if (this.o.net.client.isOnline) this.o.net.sendQuest("mark", QID, [Math.max(1, streak), this.data.cur?.day ?? 0]);
+    } else if (names) text = `Challenge done: ${names}. ${rewardLine(owed)}.`;
+    else if (kept?.milestone) text = `${kept.n}-day streak: ${rewardLine(owed)}.`;
     if (text) {
       this.o.hud.toast({ text, kind: "good" });
       audio.play("ding", null, { bus: "ui", gain: 0.35 });
@@ -275,7 +324,7 @@ export class Daily {
     const sx = state as { dailyCash?: unknown };
     const mine = sx.dailyCash ? cleanCash(sx.dailyCash) : null;
     if (!cashDue(day, this.cash, mine)) return;
-    const streak = this.book.streakNow(day);
+    const streak = this.streaks.view(this.o.chosen(), day).n;
     const amt = cashFor(streak);
     const rec: CashRec = { top: day, amt, n: streak + 1 };
     Object.assign(this.cash, rec);
@@ -292,7 +341,7 @@ export class Daily {
   private cashText(): string {
     const c = this.cash;
     if (c.top !== (this.data.cur?.day ?? -2)) return "";
-    return `${cashLine(c.amt, c.n)}, paid.${c.amt < DAILY_CASH_MAX ? ` Clear all three for €${DAILY_CASH_STEP} more tomorrow.` : ""}`;
+    return `${cashLine(c.amt, c.n)}, paid.${c.amt < DAILY_CASH_MAX ? ` Keep your streak for €${DAILY_CASH_STEP} more tomorrow.` : ""}`;
   }
 
   bump(k: string, n = 1): void {
@@ -301,8 +350,7 @@ export class Daily {
   status(): {
     day: number;
     left: string;
-    streak: number;
-    best: number;
+    streak: StreakView;
     list: { id: string; name: string; n: number; v: number; done: boolean }[];
   } {
     const c = this.data.cur;
@@ -315,7 +363,7 @@ export class Daily {
           done,
         }))
       : [];
-    return { day: c?.day ?? 0, left: fmtLeft(msToReset(this.now())), streak: this.book.streakNow(), best: this.data.best, list };
+    return { day: c?.day ?? 0, left: fmtLeft(msToReset(this.now())), streak: this.streak(), list };
   }
 }
 

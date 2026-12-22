@@ -56,4 +56,24 @@ hud.cur = null;
 hud.toast({ text: "1…", kind: "info", life: 1100 });
 ok(shown.at(-1) === "1…" && hud.queue.length === 3, "a count goes ahead of the messages in line");
 
+const classes = new Set();
+const e = { remove() {}, classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };
+let wheelOpen = false;
+document.documentElement = { classList: { contains: (c) => c === "choice-open" && wheelOpen } };
+const said = "Skis, boots, poles.";
+hud.prompt = { _h: said, textContent: said };
+hud.cur = { e, t: { text: said, kind: "good" }, at: 0, outT: 0 };
+hud.hideEcho();
+ok(!classes.has("echo"), "with no wheel open a shop's answer shows as a message");
+wheelOpen = true;
+hud.hideEcho();
+ok(classes.has("echo"), "an open wheel says the answer itself, so the message is hidden");
+Object.assign(hud.prompt, { _h: "Boot size?", textContent: "Boot size?" });
+hud.hideEcho();
+ok(!classes.has("echo"), "a message the wheel does not say stays");
+wheelOpen = false;
+Object.assign(hud.prompt, { _h: said, textContent: said });
+hud.hideEcho();
+ok(!classes.has("echo"), "and it comes back when the wheel closes");
+
 process.exit(failed ? 1 : 0);

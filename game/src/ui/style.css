@@ -388,6 +388,9 @@ kbd,
 .toast.out {
   opacity: 0;
 }
+.toast.echo {
+  display: none;
+}
 @keyframes toastIn {
   from {
     opacity: 0;

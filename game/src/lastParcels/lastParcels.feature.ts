@@ -315,7 +315,7 @@ export default defineFeature("lastParcels", {
         key: "E",
         priority: PRIORITY.event - 10,
         blocks: true,
-        label: (s) => (parcels.houseInReach(s) >= 0 ? `Leave the parcel, knock and get ${HIDE_M} m away` : null),
+        label: (s) => (parcels.houseInReach(s) >= 0 ? `Knock, then get ${HIDE_M} m away` : null),
         run: (s) => parcels.knock(s),
         at: (s) => {
           const i = parcels.houseInReach(s);

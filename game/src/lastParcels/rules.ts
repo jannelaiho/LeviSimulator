@@ -73,7 +73,7 @@ export const LINES = {
     '"The reindeer went home at noon. They have a better union."',
     '"I can see the next house. I can see two of it."',
   ],
-  start: 'Joulupukki gives you the sack. "Four left, the houses with no candle lit. Knock and run. Nobody may see who brings them."',
+  start: 'Joulupukki gives you the sack. "The four houses with no candle. Knock and run, nobody may see you."',
   after: ['"Zzz. No thank you. Just a small one."', '"Hyvää joulua." He is not looking at you, but he means it.'],
   unseen: [
     '"Isä! There is a parcel and NOBODY there!"',

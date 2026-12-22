@@ -7,6 +7,7 @@ import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import type { Look } from "./rigTypes";
+import { FARM, HEAD_TOP, HIP_H, HIP_X, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, SHIN, THIGH, UARM } from "./skeleton";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
@@ -88,14 +89,7 @@ const PER_CHAR = [
   1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
 ];
 
-export const HIP_H = 0.92;
-export const THIGH = 0.42;
-export const SHIN = 0.42;
-const UARM = 0.29;
-const FARM = 0.27;
-const SHOULDER_X = 0.2;
-const HIP_X = 0.1;
-const NECK_Y = 0.6;
+export { HIP_H, SHIN, THIGH };
 
 export interface Pose {
   rootPitch: number;
@@ -1665,13 +1659,10 @@ const _v2 = new THREE.Vector3();
 const XC_POLE = 1.33;
 const R0 = new THREE.Matrix4();
 const CM = new THREE.Matrix4();
-const R1 = new THREE.Matrix4();
-const R = new THREE.Matrix4();
-const Pm = new THREE.Matrix4();
-const Tm = new THREE.Matrix4();
-const Hm = new THREE.Matrix4();
-const Sm = new THREE.Matrix4();
-const Em = new THREE.Matrix4();
+const BODY = newBodyFrame();
+const { root: R, pelvis: Pm, torso: Tm, head: Hm } = BODY;
+const ARM = newArmFrame();
+const { upper: Sm, fore: Em } = ARM;
 const Xm = new THREE.Matrix4();
 const Lm = new THREE.Matrix4();
 const Km = new THREE.Matrix4();
@@ -1919,18 +1910,9 @@ export class CharacterBatch {
     R0.makeRotationFromEuler(_e);
     R0.scale(_s.set(sc, sc, sc));
     R0.elements[12] = x;
-    R0.elements[13] = y + pose.rootY;
+    R0.elements[13] = pose.rootYaw || pose.rootX || pose.rootZ ? y : y + pose.rootY;
     R0.elements[14] = z;
-    if (pose.rootYaw || pose.rootX || pose.rootZ) {
-      R0.elements[13] = y;
-      _e.set(0, yaw + pose.rootYaw, 0, "YXZ");
-      R1.makeRotationFromEuler(_e);
-      R1.scale(_s.set(sc, sc, sc));
-      R1.elements[12] = x + pose.rootX;
-      R1.elements[13] = y + pose.rootY;
-      R1.elements[14] = z + pose.rootZ;
-      loc(R, R1, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
-    } else loc(R, R0, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
+    placeRoot(R, x, y, z, yaw, pose, sc);
   }
 
   private addFar(pose: Pose, look: Look, head?: THREE.Vector3): void {
@@ -1945,14 +1927,12 @@ export class CharacterBatch {
 
   private addMid(x: number, ground: number, z: number, yaw: number, pose: Pose, look: Look, head?: THREE.Vector3): void {
     const sc = look.scale;
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    placeBody(BODY, pose, 0);
     this.blob(x, ground, z, yaw, pose, sc);
-    loc(Tm, Pm, 0, 0.05, 0, -pose.torsoPitch, pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
     this.put(PART.LowBody, Xm, look.jacket);
-    loc(Hm, Tm, 0, NECK_Y, 0, -pose.headPitch, pose.headYaw, 0, "YXZ");
     this.put(PART.LowHead, Hm, look.skin, look.hat);
-    if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
+    if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
     for (let s = -1; s <= 1; s += 2) {
       const L = s < 0;
       const hip = (L ? pose.hipL : pose.hipR) - (L ? pose.kneeL : pose.kneeR) * 0.4;
@@ -1972,12 +1952,10 @@ export class CharacterBatch {
 
   private addNear(x: number, y: number, z: number, yaw: number, ground: number, pose: Pose, look: Look, head: THREE.Vector3 | undefined, lite: boolean): void {
     const sc = look.scale;
-    const stoop = look.stoop ?? 0;
     const lk = look.limb ?? 1;
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    placeBody(BODY, pose, look.stoop ?? 0);
     this.blob(x, ground, z, yaw, pose, sc);
     this.put(PART.Pelvis, Pm, look.pants);
-    loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
     const knit = look.knit && !look.bare ? 1 : 0;
     if (knit) this.bare = 1;
@@ -1985,10 +1963,9 @@ export class CharacterBatch {
     if (knit) this.bare = 0;
     if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf);
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
-    loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
     if (lite) this.put(PART.LowHead, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
     else this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
-    if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
+    if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
     if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
 
     this.addArms(x, y, z, pose, look, knit, lk, lite);
@@ -1999,21 +1976,10 @@ export class CharacterBatch {
   private addArms(x: number, y: number, z: number, pose: Pose, look: Look, knit: number, lk: number, lite: boolean): void {
     for (let s = -1; s <= 1; s += 2) {
       const L = s < 0;
-      loc(
-        Sm,
-        Tm,
-        s * SHOULDER_X * look.bulk,
-        0.48,
-        0,
-        L ? pose.shL : pose.shR,
-        s * (L ? pose.twistL : pose.twistR),
-        s * (L ? pose.armOutL : pose.armOutR),
-        "ZXY",
-      );
+      placeArm(ARM, Tm, pose, L, look.bulk);
       if (knit) this.bare = 1;
       this.putLimb(PART.UArm, Sm, look.jacket, lk);
       const elbow = L ? pose.elbowL : pose.elbowR;
-      loc(Em, Sm, 0, -UARM, 0, elbow, 0, 0, "XYZ");
       this.putLimb(PART.FArm, Em, look.jacket, lk);
       if (knit) this.bare = 0;
       if (!lite) this.put(PART.Glove, Em, look.glove);

@@ -12,11 +12,11 @@ async function load(style) {
     stdin: {
       contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
         import { weather } from "./src/render/weather.ts"; import { VILLAGE_LIGHT_GLSL } from "./src/world/villageLight.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Breath } from "./src/fx/breath.ts"; import { Plumes } from "./src/world/plumes.ts"; import { Spindrift } from "./src/fx/spindrift.ts"; import { SkiSpray } from "./src/fx/skiSpray.ts"; import { Sprites, Fireworks } from "./src/events/fx.ts";
-        export { weather, VILLAGE_LIGHT_GLSL, Snowfall, Breath, Plumes, Spindrift, SkiSpray, Sprites, Fireworks };
-        import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
+        export { weather, VILLAGE_LIGHT_GLSL, Snowfall, Breath, Plumes, Spindrift, SkiSpray, Sprites, Fireworks, artOnFrame };
+        import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial, artOnFrame } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
         import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
-        import { beastMaterial } from "./src/npc/beast/material.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
-        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats, beastMaterial };`,
+        import { streaks } from "./src/art/anime/streaks.ts"; import { beastMaterial } from "./src/npc/beast/material.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
+        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats, beastMaterial, streaks };`,
       resolveDir: new URL("..", import.meta.url).pathname,
       loader: "ts",
     },
@@ -117,6 +117,10 @@ ok(
 );
 const finish = /relief|lampSheen/;
 ok(finish.test(wall(today).fragmentShader) && !finish.test(wall(anime).fragmentShader), "rooms carry no surface texture or floor shine in the anime style");
+ok(
+  [0, 7.8, 9, 500].every((v) => anime.streaks(v) === 0) && anime.streaks(13) === 0.5 && anime.streaks(18) === 1,
+  "paint streaks start at real speed, and a teleport has none",
+);
 
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);
@@ -140,6 +144,7 @@ const always = new anime.Aurora(true);
 event.mesh.material.uniforms.uAmt.value = 1;
 sky.setTimeOfDay(23);
 ok(always.mesh.material.uniforms.uEvent.value === 1, "the aurora event makes the one aurora stronger");
+ok(/void main\(\) \{[\s\S]*col = fells\(col, d,/.test(sky.domeMat.fragmentShader), "the anime horizon shows the real fells");
 ok(new anime.StylePass(0).compMat.fragmentShader.includes("float inkAt("), "the ink lines replace today's outlines");
 const at = (hours, set) => {
   Object.assign(anime.weather, { snow: 0, cloud: 0, windX: 0.5, windZ: 0, wxKind: null, wxK: 0, visibility: 1, daylight: 1, sunElev: 0.04, activity: 1 }, set);
@@ -173,6 +178,15 @@ ok(clear.lid === 0 && overcast.lid === 1, "a clear sky has no cloud lid and over
 ok(overcast.high > clear.high + 0.3, "light comes from above through the clouds, so shadows shrink");
 ok(overcast.sky < light.sky && light.sky < heavy.sky && heavy.sky < storm.sky, "the sky pales from overcast to storm");
 ok(clear.far > light.far && light.far > heavy.far && heavy.far > storm.far && storm.far < 100, "each heavier weather is seen less far through");
+const stormInk = new anime.StylePass(0).compMat.uniforms.uStorm;
+const drawFrame = (outdoor) =>
+  anime.artOnFrame()({ dt: 0, outdoor, night: 0, lightSteps: new Float32Array(4), focus: new anime.THREE.Vector3(), bloom: null, picture: null });
+at(12, blizzard);
+drawFrame(true);
+const stormOutside = stormInk.value;
+drawFrame(false);
+ok(stormOutside > 0.9 && stormInk.value === 0, "a storm hides far ink lines outdoors and leaves rooms alone");
+at(12, {});
 const night = at(23, {});
 const cloudyNight = at(23, { cloud: 0.48 });
 ok(night.noAurora === 0 && night.stars > 0.9, "a clear night shows the aurora and stars");

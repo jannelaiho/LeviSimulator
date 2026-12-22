@@ -1,0 +1,49 @@
+import { HUSKY_QID, validHusky } from "./proto";
+
+export const REPEAT_SECS = 8;
+export const RETRY_SECS = 1;
+
+/** The catcher keeps telling the room until the happening is over, so players who join late do not find the team loose. */
+export class CatchNews {
+  private data: [number, number] | null = null;
+  private until = 0;
+  private sendIn = 0;
+
+  tell(day: number, at: number, until: number): void {
+    this.data = [day, at];
+    this.until = until;
+    this.sendIn = 0;
+  }
+
+  outgoing(dt: number, now: number): [number, number] | null {
+    if (!this.data) return null;
+    if (now >= this.until) {
+      this.data = null;
+      return null;
+    }
+    this.sendIn -= dt;
+    if (this.sendIn > 0) return null;
+    this.sendIn = REPEAT_SECS;
+    return this.data;
+  }
+
+  unsent(): void {
+    this.sendIn = RETRY_SECS;
+  }
+}
+
+export interface QuestNet {
+  selfId: number;
+  onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
+}
+
+export function listenForCatches(net: QuestNet, caught: (nick: string, day: number, centisecs: number) => void): () => void {
+  const prev = net.onQuest;
+  net.onQuest = (id, nick, op, qid, data) => {
+    if (qid !== HUSKY_QID) return prev?.(id, nick, op, qid, data);
+    if (id !== net.selfId && validHusky(op, data)) caught(nick, data[0] as number, data[1] as number);
+  };
+  return () => {
+    net.onQuest = prev;
+  };
+}

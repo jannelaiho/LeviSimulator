@@ -1,4 +1,4 @@
-import { type IUniform, MathUtils, Vector3 } from "three";
+import { type IUniform, Vector3 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { animeAnimals } from "./animals";
 import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
@@ -12,6 +12,7 @@ import { animeBodyVertex, animePeople } from "./people";
 import { snowInTheAir } from "./airMaterials";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
 import { ANIME_SNOW_F } from "./snow";
+import { streaks } from "./streaks";
 import { AIR, animeWeather, hardVillageLight } from "./weatherPaint";
 import css from "./ui.css?inline";
 import { animeGlass, animeLampPools, animeLayHeadlights, animeParkedPart, animeProps, animeThings, animeVehiclePart } from "./vehicles";
@@ -27,7 +28,7 @@ function onFrame(f: ArtFrame): void {
   if (f.dt > 0) {
     const speed = seen.distanceTo(f.focus) / f.dt;
     seen.copy(f.focus);
-    const want = f.outdoor && speed < 80 ? MathUtils.smoothstep(speed, 2, 10) : 0;
+    const want = f.outdoor ? streaks(speed) : 0;
     rush.value += (want - rush.value) * Math.min(1, f.dt * 3);
   }
   if (!f.bloom || !f.picture) return;
@@ -119,6 +120,7 @@ export default {
     parkedPart: animeParkedPart,
     roomPlan: (today) => ({ ...today, lights: animeLamps(today) }),
     roomShade: () => [0.06],
+    sunLift: () => 0,
   },
   models: { layHeadlights: animeLayHeadlights },
   paintSky: animePalette,

@@ -19,6 +19,7 @@ const out = await build({
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
       `export { idlePose, mixPose, walkPose } from "./src/npc/anim.ts";`,
+      `export { climbPose } from "./src/player/climbPose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
       `export { ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
@@ -214,4 +215,21 @@ const palm = (left) => {
   return new M.Vector3(0, -M.FARM, 0).applyMatrix4(a.fore);
 };
 ok(palm(true).x < -0.12 && palm(false).x > 0.12, "two raised arms clear the head instead of crossing in front of it");
+
+const climb = (y) => {
+  const p = M.newPose();
+  M.climbPose(p, 7, 0, 0, 0, 0, false, y);
+  return p;
+};
+let widest = 0;
+for (const l of people)
+  for (let y = 0; y < 3; y += 0.1) {
+    const m = M.moved(new WeakMap(), climb(y), l, 1);
+    for (const left of [true, false]) {
+      const a = M.newArmFrame();
+      M.placeArm(a, new M.Matrix4(), m.pose, left, l.bulk, m);
+      widest = Math.max(widest, Math.abs(new M.Vector3(0, -M.FARM, 0).applyMatrix4(a.fore).x) * l.scale);
+    }
+  }
+ok(widest < 0.22, `hands on a roof ladder stay between its rails (widest ${widest.toFixed(2)} m)`);
 process.exit(failed ? 1 : 0);

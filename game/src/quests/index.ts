@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { day, type SimState } from "../sim";
+import { deedCount } from "../sim/deeds";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { shortLabel } from "../ui/choiceLayout";
 import type { NpcSystem } from "../npc";
@@ -211,9 +212,9 @@ export class QuestSystem {
     today: -1,
     pday: 0,
     plunge: -1,
+    dips: 0,
     contest: false,
     money: 0,
-    selfies: -1,
     blackout: false,
     flip: null as number | null,
     init: false,
@@ -383,7 +384,7 @@ export class QuestSystem {
       contestWon: false,
       selfie: false,
       blackout: false,
-      celebToday: false,
+      celebAt: null,
       celebPos: null,
       nearestBar() {
         const p = self.ctx.s.player;
@@ -521,10 +522,10 @@ export class QuestSystem {
     const pday = s.party?.day ?? 0;
     const today = s.party?.today ?? 0;
     const plunge = s.ice?.plungeSeq ?? 0;
-    const selfies = ((s as SimState & { happenings?: { done: string[] } }).happenings?.done ?? []).filter((k) => k.endsWith(":selfie")).length;
+    const dips = deedCount(s, "dip");
     const contest = !!s.party?.contest;
     if (!L.init) {
-      Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, contest, money: s.stats.money, selfies, blackout: !!s.blackout, init: true });
+      Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, dips, contest, money: s.stats.money, blackout: !!s.blackout, init: true });
     }
     c.drinks = pday !== L.pday ? today : Math.max(0, today - L.today);
     const mv = d2(p.x, p.z, L.x, L.z);
@@ -537,20 +538,22 @@ export class QuestSystem {
       if ((p.mode === "ski" || p.mode === "walk") && p.grounded) c.landed = L.flip > TAU * 0.75 ? 1 : L.flip < -TAU * 0.75 ? -1 : 0;
       L.flip = null;
     }
-    c.plunged = plunge > L.plunge || s.events.some((e) => /avanto|ice hole/i.test(e.text));
+    c.plunged = plunge > L.plunge || dips > L.dips;
     c.contestWon = L.contest && !contest && s.stats.money > L.money + 30;
-    c.selfie = selfies > L.selfies;
     c.blackout = !!s.blackout && !L.blackout;
     c.aurora = weather.aurora;
-    const h = this.o.events.rules.around(s.time).find((e) => e.kind === "celeb" && e.end > s.time && Math.floor(e.start / 1440) === Math.floor(s.time / 1440));
-    c.celebToday = !!h;
+    const today0 = Math.floor(s.time / 1440);
+    const h = this.o.events.rules.around(s.time).find((e) => e.kind === "celeb" && Math.floor(e.start / 1440) === today0);
+    const met = (s as SimState & { happenings?: { done: string[] } }).happenings?.done;
+    c.selfie = !!h && !!met?.includes(`${h.id}:selfie`);
+    c.celebAt = h && h.end > s.time ? h.start : null;
     c.celebPos = null;
     if (h && s.time >= h.start && s.time < h.end) {
       const pos = livePos(this.o.events.places, h, s.time);
       const at = this.o.events.rules.starAt(h, pos);
       if (at !== STAR_AWAY) c.celebPos = { x: pos[0], z: pos[1] };
     }
-    Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, contest, money: s.stats.money, selfies, blackout: !!s.blackout });
+    Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, dips, contest, money: s.stats.money, blackout: !!s.blackout });
 
     for (const r of [...q.active]) {
       const def = QUEST_BY_ID.get(r.id);

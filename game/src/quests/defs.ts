@@ -3,6 +3,7 @@ import { rand } from "../sim/state";
 import type { Outfit } from "../npc/look";
 import type { Role } from "../npc/talk";
 import type { Act } from "../events/actors";
+import { mmToClock } from "../events/schedule";
 import { liveChain, styleOf } from "../sim/tricks";
 import type { World } from "../types";
 import { SKIS_KEY } from "../sim/keyNames";
@@ -133,7 +134,7 @@ export interface QCtx {
   contestWon: boolean;
   selfie: boolean;
   blackout: boolean;
-  celebToday: boolean;
+  celebAt: number | null;
   celebPos: Pt2 | null;
   nearestBar(): Pt2 | null;
   toast(text: string, kind?: "info" | "good" | "bad" | "drunk"): void;
@@ -343,14 +344,21 @@ export const QUESTS: QuestDef[] = [
     giver: "reception",
     title: "Paparazzi",
     pitch:
-      '"Some days a celebrity comes to town and the guests talk of nothing else. Get a selfie with them for the hotel wall. The map (M) shows what\'s on today."',
-    steps: ["Get a selfie with the visiting celebrity (M · Today in Levi)"],
+      '"Some days a celebrity comes to town and the guests talk of nothing else. Get a selfie with them for the hotel wall. I hear things at the desk: I\'ll tell you when."',
+    steps: ["Get a selfie with the visiting celebrity"],
     reward: { money: 40, fun: 15 },
     tick(r, c) {
       if (c.selfie) return "done";
     },
     target: (r, c) => (c.celebPos ? { ...c.celebPos, label: "The celebrity", icon: "📸" } : null),
-    progress: (r, c) => (c.celebPos ? "the celebrity is out right now!" : c.celebToday ? "a celebrity is in town today" : "no celebrity today: maybe tomorrow"),
+    progress: (r, c) =>
+      c.celebPos
+        ? "the celebrity is out right now!"
+        : c.celebAt === null
+          ? "gone for today: maybe tomorrow"
+          : c.s.time < c.celebAt
+            ? `expected at ${mmToClock(c.celebAt)}`
+            : "in town, but out of sight",
     done: "Selfie secured. Sanna frames it next to a photo of a reindeer wearing sunglasses.",
   },
   {

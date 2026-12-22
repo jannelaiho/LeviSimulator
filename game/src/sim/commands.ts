@@ -11,6 +11,7 @@ import { applyClimbCommand } from "./climb";
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
 import { clamp, pick, toast, quip, skipTime } from "./state";
 import { sleep } from "./stats";
+import { deed } from "./deeds";
 import { applyDriveCommand } from "./vehicle";
 import { applyBrawlCommand, bannedAt, thrownOutOf } from "./brawl";
 import { doorLine, reopens, venueStrikes } from "./rep";
@@ -425,6 +426,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
     case "sleep":
       return sleep(s);
     case "avanto":
+      deed(s, "dip");
       st.warmth = clamp(st.warmth - 45, 0, 100);
       st.energy = clamp(st.energy + 12, 0, 100);
       st.intox = clamp(st.intox - 6, 0, 100);

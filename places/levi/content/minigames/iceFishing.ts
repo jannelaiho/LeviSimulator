@@ -12,6 +12,7 @@ import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "../.
 import { biteMul } from "../../../../game/src/sim/progress";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import { setThinSolids } from "../../../../game/src/world/thinSolids";
+import { onTouch } from "../../../../game/src/ui/touchTexts";
 import { newFight, stepFight } from "./lineFight";
 
 const HOLE_LIFE = 900;
@@ -377,9 +378,15 @@ export class IceFishing implements Minigame {
     bk.position.set(-1.45, 0.21, 0.6);
     const bk2 = bucketMesh();
     bk2.position.set(-1.45, 0.55, 0.6);
-    const light = new THREE.PointLight(0xffb060, 6, 9, 1.6);
-    light.position.set(0, 1.6, 1.8);
-    g.add(body, roofL, roofR, win, shelf, sign, fishA, bk, bk2, light);
+    this.c.world.addLight?.({
+      x: x + Math.sin(yaw) * 1.8,
+      y: y + 1.6,
+      z: z + Math.cos(yaw) * 1.8,
+      color: new THREE.Color(0xffb060),
+      intensity: 6,
+      distance: 9,
+    });
+    g.add(body, roofL, roofR, win, shelf, sign, fishA, bk, bk2);
     void gable;
     return g;
   }
@@ -614,8 +621,9 @@ export class IceFishing implements Minigame {
 
   private begin(_s: SimState): void {
     this.ui.el.classList.add("show");
-    this.ui.help.innerHTML =
-      "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · hold to reel, release when it strains · <b>Esc</b> stand up";
+    this.ui.help.innerHTML = onTouch(
+      "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · hold to reel, release when it strains · <b>Esc</b> stand up",
+    );
     this.c.rig.dist = 3.4;
   }
 

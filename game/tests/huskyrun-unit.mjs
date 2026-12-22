@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { flatSource } from "./flat-source.mjs";
+import { questNet } from "./helpers/questNet.mjs";
 
 const saved = new Map();
 globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) };
@@ -147,26 +147,19 @@ ok(
 const relayed = M.validQuest("done", M.HUSKY_QID, [624288, 12345]);
 ok(relayed?.data[0] === 624288 && relayed.data[1] === 12345, "a server that does not know the message still relays it unchanged");
 ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).data), "a number the relay clamped is refused, not taken for a team");
-ok(
-  /\w+\.qid===HUSKY_QID&&!validHusky\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))),
-  "the room checks the message",
-);
 
 {
-  const passed = [];
   const heard = [];
-  const before = (...m) => passed.push(m);
-  const net = { selfId: 3, onQuest: before };
+  const net = { selfId: 3, ...questNet() };
   const stop = M.listenForCatches(net, (...m) => heard.push(m));
-  net.onQuest(4, "Aino", "prog", "treefall", [1, 2]);
-  ok(passed.length === 1 && heard.length === 0, "messages of other features are passed on");
-  net.onQuest(4, "Aino", "done", M.HUSKY_QID, [624288, 500]);
-  ok(String(heard) === "4,Aino,624288,500" && passed.length === 1, "a friend's catch is heard");
-  net.onQuest(3, "Me", "done", M.HUSKY_QID, [624288, 500]);
-  net.onQuest(4, "Aino", "done", M.HUSKY_QID, [624288]);
+  net.hearQuest(4, "Aino", "done", M.HUSKY_QID, [624288, 500]);
+  ok(String(heard) === "4,Aino,624288,500", "a friend's catch is heard");
+  net.hearQuest(3, "Me", "done", M.HUSKY_QID, [624288, 500]);
+  net.hearQuest(4, "Aino", "done", M.HUSKY_QID, [624288]);
   ok(heard.length === 1, "my own echo and malformed messages are ignored");
   stop();
-  ok(net.onQuest === before, "disposing restores the earlier listener");
+  net.hearQuest(4, "Aino", "done", M.HUSKY_QID, [624288, 500]);
+  ok(heard.length === 1, "disposing stops listening");
 }
 
 {

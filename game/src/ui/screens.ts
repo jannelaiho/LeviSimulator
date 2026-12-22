@@ -1,3 +1,6 @@
+import { TOUCH } from "./device";
+import { helpCard } from "./helpCard";
+
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
   o.className = `overlay ${cls}`;
@@ -6,21 +9,19 @@ function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement
   return o;
 }
 
-function keycaps(k: string): string {
-  return k.replace(/\b([A-Z]|[1-8]–[1-8]|Space|Shift|Esc|Backspace|Tab|Enter)\b/g, "<kbd>$1</kbd>");
-}
-
 export class LoadingScreen {
   private o: HTMLDivElement;
-  constructor(parent: HTMLElement) {
+  constructor(message = "Flying to Kittilä…") {
+    // In the body, above the settings button, the touch buttons and the phone, which are not inside #app.
     this.o = overlay(
-      parent,
+      document.body,
       "loading show",
-      `<div class="msg">Flying to Kittilä…</div>
-       <div class="status" role="status" aria-live="polite">Downloading the map and terrain…</div>
+      `<div class="msg"></div>
+       <div class="status" role="status" aria-live="polite"></div>
        <div class="plane" aria-hidden="true"></div>
        <div class="err" role="alert"></div>`,
     );
+    this.o.querySelector(".msg")!.textContent = message;
   }
   progress(message: string): void {
     this.o.querySelector(".status")!.textContent = message;
@@ -38,6 +39,16 @@ export class LoadingScreen {
 
 export const finePrint = (attribution: string[]): string =>
   `${attribution.join("<br>")}<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.`;
+
+export const styleMessage = (name: string): string => `Changing the look to ${name}…`;
+
+let leaving = false;
+export function leaveBehindLoading(message: string, go: () => void): void {
+  if (leaving) return;
+  leaving = true;
+  new LoadingScreen(message);
+  requestAnimationFrame(() => requestAnimationFrame(go));
+}
 
 export class TitleScreen {
   private o: HTMLDivElement;
@@ -82,32 +93,7 @@ export class HelpScreen {
   private o: HTMLDivElement;
   isOpen = false;
   constructor(parent: HTMLElement) {
-    // Contextual help is explained by the prompt when it applies. Don't add contextual rows.
-    const rules: [string, string, string][] = [
-      ["E", "The world", "Talk, sit, open, ride, get off. Hold to grab, dig or pick up."],
-      ["Q", "Your hand", "Use what you hold. Empty hands punch. Hold to throw it."],
-      ["C", "Your skis", "On and off. Hold to stash them. Shift+C to butt-slide."],
-    ];
-    const rows: [string, string][] = [
-      ["W A S D", "Move, Shift to run"],
-      ["Space", "Jump, hold for higher"],
-      ["Tab", "Hold for your stuff and emotes"],
-      ["1–8", "Use a slot"],
-      ["F / G / V", "Punch, shove, kick"],
-      ["P / M", "Phone and map"],
-      ["Enter", "Chat"],
-      ["T", "Hold to talk"],
-      ["U / K", "Join or skip other players"],
-      ["Backspace ×2", "Quit the tracked quest"],
-    ];
-    this.o = overlay(
-      parent,
-      "help",
-      `<div class="card"><h2>How to Lapland</h2>
-       <div class="help-rules">${rules.map(([k, t, d]) => `<div class="help-rule"><kbd>${k}</kbd><b>${t}</b><span>${d}</span></div>`).join("")}</div>
-       <ul class="help-keys">${rows.map(([k, v]) => `<li><span class="k">${keycaps(k)}</span><span>${v}</span></li>`).join("")}</ul>
-       <div class="menu-foot"><span>The prompt at the bottom always says what E and Q do right now.</span><span>H or Esc closes</span></div></div>`,
-    );
+    this.o = overlay(parent, "help", helpCard(TOUCH));
     this.o.addEventListener("click", () => this.toggle(false));
   }
   toggle(on = !this.isOpen): void {

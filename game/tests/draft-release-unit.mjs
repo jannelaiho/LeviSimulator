@@ -45,6 +45,7 @@ fs.writeFileSync(
   `#!/bin/sh
 printf 'git %s\\n' "$*" >> "$CALL_LOG"
 case "$1" in
+  show) printf '{"version":"0.1.0"}\\n' ;;
   rev-list) printf '%s\\n' 'deadbeef' ;;
   ls-remote)
     ref=\${4:-$3}
@@ -61,6 +62,7 @@ case "$1" in
     fi
     ;;
   push)
+    case "$*" in *" :refs/tags/"*) [ "$KEEP_TAGS" != true ] || { echo "remote: Cannot delete this tag" >&2; exit 1; } ;; esac
     if [ "$PUBLISH_ON_PUSH" = true ]; then printf false > "$DRAFT_STATUS"; fi
     ;;
   *) echo "unexpected git call: $*" >&2; exit 1 ;;
@@ -71,7 +73,7 @@ esac
 
 const calendarDraft =
   '[{"id":42,"draft":true,"tag_name":"v2026.12.07.1","created_at":"2026-12-07T00:00:00Z"},{"id":99,"draft":true,"tag_name":"notes-preview","created_at":"2026-12-08T00:00:00Z"},{"draft":false,"prerelease":false,"tag_name":"v2026.12.06.12","published_at":"2026-12-06T18:24:46Z"}]';
-const run = ({ tagSha = "", tagName = "", mainSha = "deadbeef", publishOnPush = false, releases = calendarDraft } = {}) => {
+const run = ({ tagSha = "", tagName = "", mainSha = "deadbeef", publishOnPush = false, releaseSha = "", keepTags = false, releases = calendarDraft } = {}) => {
   const log = path.join(dir, `calls-${Math.random()}`);
   const draftStatus = path.join(dir, `draft-${Math.random()}`);
   const notesCapture = path.join(dir, `notes-${Math.random()}`);
@@ -85,6 +87,8 @@ const run = ({ tagSha = "", tagName = "", mainSha = "deadbeef", publishOnPush = 
       PATH: `${bin}:${process.env.PATH}`,
       GITHUB_REPOSITORY: "owner/repo",
       GITHUB_SHA: "deadbeef",
+      RELEASE_SHA: releaseSha,
+      KEEP_TAGS: String(keepTags),
       CALL_LOG: log,
       DRAFT_STATUS: draftStatus,
       NOTES_CAPTURE: notesCapture,
@@ -116,6 +120,24 @@ try {
   check(
     staleRun.status === 0 && !staleRun.calls.includes("gh api") && !staleRun.calls.includes("git push"),
     "an older queued workflow cannot move the draft backward",
+  );
+
+  const chosenRun = run({
+    mainSha: "newer",
+    releaseSha: "checked",
+    tagSha: "bumped",
+    tagName: "v0.3.0",
+    keepTags: true,
+    releases:
+      '[{"id":42,"draft":true,"tag_name":"v0.3.0","created_at":"2"},{"draft":false,"prerelease":false,"tag_name":"v0.2.0","published_at":"2026-12-06T18:24:46Z"}]',
+  });
+  check(
+    chosenRun.calls.includes("--target checked") && chosenRun.calls.includes("git show checked:game/package.json"),
+    "a release may be made from a checked commit behind main",
+  );
+  check(
+    chosenRun.status === 0 && chosenRun.calls.includes("--tag v0.2.1 "),
+    `a release from an older commit does not take a version bumped after it, also when the old tag cannot be deleted${resultDetail(chosenRun)}`,
   );
 
   const formatted = buildReleaseNotes(

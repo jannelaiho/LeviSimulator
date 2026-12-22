@@ -26,9 +26,7 @@ export class FiresNet {
     private net: Net,
     private getState: () => SimState,
   ) {
-    const prev = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== FIRES_QID) return prev?.(id, nick, op, qid, data);
+    net.listenQuest(FIRES_QID, (id, _nick, op, data) => {
       if (id === net.selfId || !Array.isArray(data) || !data.every((v) => Number.isInteger(v))) return;
       if (op === "mark") this.apply(data as number[]);
       else if (op === "join") {
@@ -36,7 +34,7 @@ export class FiresNet {
         for (const rid of net.remotes.map.keys()) if (rid !== id && rid < low) low = rid;
         if (low === net.selfId) this.answerAt = performance.now() + 400 + Math.random() * 900;
       }
-    };
+    });
   }
 
   private apply(d: number[]): void {

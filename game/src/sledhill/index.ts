@@ -211,12 +211,9 @@ export class SledHill {
       return em;
     };
     remoteSled.pose = (id, smp, mode, down, tp, y, time, dt) => this.remotePose(id, smp, mode, down, tp, y, time, dt);
-    const prevQ = o.net.onQuest;
-    o.net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === SLED_QID) {
-        if (op === "mark") this.bumpFrom(id, data);
-      } else prevQ?.(id, nick, op, qid, data);
-    };
+    o.net.listenQuest(SLED_QID, (id, _nick, op, data) => {
+      if (op === "mark") this.bumpFrom(id, data);
+    });
   }
 
   private bumpFrom(from: number, data: unknown[]): void {

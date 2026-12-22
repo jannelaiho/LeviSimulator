@@ -1,25 +1,16 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
-const out = await build({
-  stdin: {
-    contents: [
-      `import { drawAnimal } from "./src/art/kunta/animals.ts";`,
-      `import * as THREE from "three";`,
-      `import { beastMaterial } from "./src/npc/beast/material.ts";`,
-      `const today = beastMaterial({ value: null }, { value: 0 });`,
-      `const strip = beastMaterial({ value: null }, { value: 0 });`,
-      `drawAnimal(strip);`,
-      `export { THREE, drawAnimal, strip, today };`,
-    ].join("\n"),
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: [
+    `import { drawAnimal } from "./src/art/kunta/animals.ts";`,
+    `import * as THREE from "three";`,
+    `import { beastMaterial } from "./src/npc/beast/material.ts";`,
+    `const today = beastMaterial({ value: null }, { value: 0 });`,
+    `const strip = beastMaterial({ value: null }, { value: 0 });`,
+    `drawAnimal(strip);`,
+    `export { THREE, drawAnimal, strip, today };`,
+  ].join("\n"),
 });
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, location: { search: "", hash: "", href: "http://x/" } });
 mkdirSync(new URL("../node_modules/.cache/", import.meta.url), { recursive: true });

@@ -72,36 +72,33 @@ export default defineFeature("hands", {
       else remote.relay(who, kind, v, face, key, pocket);
     };
 
-    const prev = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === HANDS_QID) {
-        const m = id !== net.selfId ? handsFromWire(op, data) : null;
-        if (m) remote.announced(id, m);
-      } else if (qid === GIVE_QID) {
-        const peer = Number(data[0]),
-          oid = Number(data[1]);
-        if (Number.isFinite(peer) && Number.isFinite(oid)) {
-          if (op === "open" || op === "done") {
-            const v = giveVessel(data[2], data[3]);
-            const key = `give:${id}:${oid}`;
-            if (op === "open") half(id, "offer", v, faceFrom(id, peer), key, false);
-            else {
-              half(id, "give", v, faceFrom(id, peer), key, false);
-              half(peer, "take", v, faceFrom(peer, id), key, data[2] !== "drink");
-            }
-          } else if (op === "leave") {
-            for (const [giver, key] of [
-              [id, `give:${id}:${oid}`],
-              [peer, `give:${peer}:${oid}`],
-            ] as const) {
-              if (giver === net.selfId) local.endOffer(key);
-              else remote.endOffer(giver, key);
-            }
+    const stopHands = net.listenQuest(HANDS_QID, (id, _nick, op, data) => {
+      const m = id !== net.selfId ? handsFromWire(op, data) : null;
+      if (m) remote.announced(id, m);
+    });
+    const stopGive = net.listenQuest(GIVE_QID, (id, _nick, op, data) => {
+      const peer = Number(data[0]),
+        oid = Number(data[1]);
+      if (Number.isFinite(peer) && Number.isFinite(oid)) {
+        if (op === "open" || op === "done") {
+          const v = giveVessel(data[2], data[3]);
+          const key = `give:${id}:${oid}`;
+          if (op === "open") half(id, "offer", v, faceFrom(id, peer), key, false);
+          else {
+            half(id, "give", v, faceFrom(id, peer), key, false);
+            half(peer, "take", v, faceFrom(peer, id), key, data[2] !== "drink");
+          }
+        } else if (op === "leave") {
+          for (const [giver, key] of [
+            [id, `give:${id}:${oid}`],
+            [peer, `give:${peer}:${oid}`],
+          ] as const) {
+            if (giver === net.selfId) local.endOffer(key);
+            else remote.endOffer(giver, key);
           }
         }
       }
-      prev?.(id, nick, op, qid, data);
-    };
+    });
 
     let pruneT = 0;
     ctx.onFrame("beforeAvatar", (f) => {
@@ -118,6 +115,8 @@ export default defineFeature("hands", {
     const handle = { local, remote };
     ctx.debug("hands", { ...handle, npcCount: npcHandCount, cur: () => local.q.cur });
     ctx.onDispose(() => {
+      stopHands();
+      stopGive();
       handCue.fn = null;
       av.hands = null;
       interiors.playerHand = null;

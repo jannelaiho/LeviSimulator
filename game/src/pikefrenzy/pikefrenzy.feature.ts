@@ -102,9 +102,7 @@ export default defineFeature("pikefrenzy", {
       };
     });
 
-    const prevQ = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== PIKE_QID) return prevQ?.(id, nick, op, qid, data);
+    const stopListening = net.listenQuest(PIKE_QID, (id, nick, op, data) => {
       const day = Number(data[0]);
       // only the day running now can be won: a made-up day from another client must not switch off later frenzies
       if (op !== "done" || !Number.isInteger(day) || (day !== pf.win?.day && day !== landed)) return;
@@ -129,7 +127,7 @@ export default defineFeature("pikefrenzy", {
         if (!settled) atCamp("cheer", 0.8);
         ctx.toast(`${(data[2] !== 1 && nick) || "Somebody"} landed the giant pike first!`, had ? "bad" : "info");
       }
-    };
+    });
 
     ctx.onFrame("player", (f) => {
       if (!f.playing) return;
@@ -204,7 +202,7 @@ export default defineFeature("pikefrenzy", {
     ctx.onDispose(() => {
       gone = true;
       events.pikeTarget = null;
-      net.onQuest = prevQ;
+      stopListening();
       if (ice) {
         ice.giantOdds = 0;
         ice.onGiant = null;

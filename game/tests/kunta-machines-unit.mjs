@@ -1,25 +1,16 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
-const out = await build({
-  stdin: {
-    contents: [
-      `import * as hooks from "./src/art/hooks.ts";`,
-      `import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawLampPool, drawSpark } from "./src/art/kunta/machines.ts";`,
-      `const beacons = [];`,
-      `hooks.useArtStyle({ materials: { beacons: (m) => (drawBeacon(m), beacons.push(m)), beaconIcons: drawBeaconIcon } });`,
-      `const { Beacons } = await import("./src/events/beacons.ts");`,
-      `const markers = new Beacons();`,
-      `import * as THREE from "three";`,
-      `export { THREE, beacons, markers, drawBeacon, drawBubble, drawGlass, drawLampPool, drawSpark };`,
-    ].join("\n"),
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: [
+    `import * as hooks from "./src/art/hooks.ts";`,
+    `import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawLampPool, drawSpark } from "./src/art/kunta/machines.ts";`,
+    `const beacons = [];`,
+    `hooks.useArtStyle({ materials: { beacons: (m) => (drawBeacon(m), beacons.push(m)), beaconIcons: drawBeaconIcon } });`,
+    `const { Beacons } = await import("./src/events/beacons.ts");`,
+    `const markers = new Beacons();`,
+    `import * as THREE from "three";`,
+    `export { THREE, beacons, markers, drawBeacon, drawBubble, drawGlass, drawLampPool, drawSpark };`,
+  ].join("\n"),
 });
 const pen = new Proxy({}, { get: (t, k) => t[k] ?? (() => {}), set: (t, k, v) => ((t[k] = v), true) });
 Object.assign(globalThis, {

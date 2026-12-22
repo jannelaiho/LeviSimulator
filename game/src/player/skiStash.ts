@@ -187,15 +187,13 @@ export class SkiStashView {
       },
     });
 
-    const prevQ = o.net.onQuest;
-    o.net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== QID) return prevQ?.(id, nick, op, qid, data);
+    o.net.listenQuest(QID, (id, _nick, op, data) => {
       if (id === o.net.selfId) return;
       if (op === "leave") return this.dropRemote(id);
       if (op !== "mark" || !Array.isArray(data) || data.length < 5 || !data.every((v) => typeof v === "number")) return;
       const [xc, zc, yq, rk, col, bd = 0] = data as number[];
       this.place(id, xc / 100, zc / 100, (yq / 4096) * Math.PI * 2, rk === 1, col | 0, bd === 1);
-    };
+    });
   }
 
   private reach(s: SimState): SkiStash | null {

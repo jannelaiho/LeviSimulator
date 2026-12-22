@@ -1,4 +1,5 @@
-import { activeStyle, styleOptions, switchStyle } from "../art/styles";
+import { activeStyle, styleName, styleOptions, switchStyle } from "../art/styles";
+import { leaveBehindLoading, styleMessage } from "../ui/screens";
 import { addSettingSelect, addSettingSlider, addSettingToggle } from "../ui/audioSettings";
 import { PHONE } from "../ui/device";
 import { onPrefs, prefs, setPrefs } from "../ui/prefs";
@@ -12,7 +13,8 @@ export const mountArtSetting = (playing: () => boolean, save: () => boolean): vo
   let typing = false;
   const apply = () => {
     if (!sel || sel.value === activeStyle()) return;
-    if (save()) return switchStyle(sel.value, playing());
+    const id = sel.value;
+    if (save()) return leaveBehindLoading(styleMessage(styleName(id)), () => switchStyle(id, playing()));
     sel.value = activeStyle();
     sel.labels[0].firstChild!.textContent = "Art style (your trip could not be saved)";
   };

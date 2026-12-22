@@ -152,6 +152,8 @@ const round5 = (eur: number): number => Math.round(eur / 5) * 5;
 /** what looking after the skier pays beside the one who gets `fee` */
 export const helperPay = (fee: number, answered: number, asked: number): number =>
   answered <= 0 ? 0 : round5(fee * (0.4 + 0.6 * Math.min(1, answered / Math.max(1, asked))));
+/** what the driver whose snowmobile pulls the sled gets: as much as the least careful helper */
+export const pullerPay = (fee: number): number => round5(fee * 0.4);
 export const companyBonus = (fee: number): number => round5(fee * 0.25);
 
 export const HELPED_LINE = (nick: string, eur: number): string => ` ${nick} kept the skier calm all the way, which is worth €${eur} more.`;
@@ -159,6 +161,8 @@ export const HELPER_LINE = (nick: string, eur: number, towed: boolean): string =
   towed
     ? `🛷 ${nick} and you bring the skier down in one piece. €${eur} for holding their hand.`
     : `🚑 Ski patrol takes over from ${nick} and you. The skier won't let go of your glove. €${eur} for the company.`;
+export const PULLER_LINE = (nick: string, eur: number): string =>
+  `🛷 ${nick} and the skier reach the base on your rope. €${eur} for the petrol, and a wave from the sled.`;
 export const FRIEND_TOWS_LINE = (nick: string): string => `${nick} has the skier on the sled. Sit behind or ski alongside, and keep the skier calm.`;
 export const FRIEND_CALLED_LINE = (nick: string): string => `${nick} has called ski patrol. Stay with the skier and keep them calm.`;
 export const TAKEN_LINE = (nick: string): string => `${nick} has the skier now.`;

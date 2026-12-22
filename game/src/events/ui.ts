@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
 import { clearSpot, type Spot } from "../ui/clearSpot";
-import { PlateBoxes } from "../ui/plateBoxes";
+import { TouchBoxes } from "../ui/touchBoxes";
 import { mmToClock, weekdayName, type Happening } from "./schedule";
 import { onTouch } from "../ui/touchTexts";
 
@@ -58,7 +58,7 @@ export class EventsUi {
   private tag: HTMLSpanElement;
   private html = "";
   private v = new THREE.Vector3();
-  private plates = new PlateBoxes();
+  private touch = new TouchBoxes();
   private spot: Spot = { x: 0, y: 0 };
   private lastSpot: Spot = { x: 0, y: 0 };
   private shown = false;
@@ -175,14 +175,14 @@ export class EventsUi {
     const spot = this.spot;
     spot.x = Math.max(6, Math.min(W - w - 6, sx - w / 2));
     spot.y = sy - 12;
-    this.plates.update(this.parent);
-    if (this.plates.boxes.n) {
+    this.touch.update(this.parent);
+    if (this.touch.boxes.n) {
       const h = this.arrow.offsetHeight;
       const maxX = this.parent.clientWidth - w - 6;
       const maxY = this.parent.clientHeight - h - 6;
-      spot.x = Math.max(6, Math.min(maxX, spot.x - this.plates.left));
-      spot.y -= this.plates.top;
-      clearSpot(spot, w, h, this.plates.boxes, maxX, maxY, this.shown ? this.lastSpot : null);
+      spot.x = Math.max(6, Math.min(maxX, spot.x - this.touch.left));
+      spot.y -= this.touch.top;
+      clearSpot(spot, w, h, this.touch.boxes, maxX, maxY, this.shown ? this.lastSpot : null);
       this.lastSpot.x = spot.x;
       this.lastSpot.y = spot.y;
       this.shown = true;

@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import { loadRoom, questRoom } from "./helpers/room.mjs";
 
-const { Room, checkQuest, checkedQuests } = await loadRoom(`export { checkQuest, checkedQuests } from "./worker/questChecks/registry.ts";`);
+const { Room, checkQuest, checkedQuests, MODES } = await loadRoom(
+  `export { checkQuest, checkedQuests } from "./worker/questChecks/registry.ts"; export { MODES } from "./src/net/protocol.ts";`,
+);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -16,6 +18,7 @@ const inBar = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, 3, "v1") } };
 const far = { a: { id: ME, nick: "Aino", tok: 1, s: at(9e6) } };
 const unseen = { a: { id: ME, nick: "Aino", tok: 1 } };
 const driving = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, 5, "", 1) } };
+const onLift = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, MODES.indexOf("lift")) } };
 const LONG_AGO = { born: 1e6 - 6e5 };
 
 // [quest id, op, data, the sender it is allowed for, senders or data it is refused for]
@@ -48,6 +51,8 @@ const CASES = [
   ["lumisota", "pass", [1, 0, 4], unseen, [1, 0], [1, 0, -1]],
   ["treefall", "prog", [600, 9], LONG_AGO, { born: 1e6 }, [600]],
   ["husky", "done", [600, 5], unseen, [600], [-1, 5]],
+  ["liftstop", "open", ["lift1", 450], onLift, outdoors, inBar, unseen, ["lift1"], ["", 450], [1, 450], ["lift1", 0], ["lift1", 451]],
+  ["liftstop", "done", ["lift1"], onLift, outdoors, inBar, unseen, [], ["lift1", 1]],
   ["rescue", "prog", [600, 1, 30, 0, 0], outdoors, inBar, far, unseen, [600, 0, 30, 0, 0]],
   ["rescue", "done", [600, 1, 0], unseen, [600, 1], [1e7, 1, 0]],
   ["roadmoose", "done", [600, 0], unseen, [600], [600, 1e7]],

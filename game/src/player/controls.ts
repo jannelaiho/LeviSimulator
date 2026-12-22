@@ -1,6 +1,7 @@
 import { lookDelta } from "../ui/prefs";
 import type { SimInput } from "../sim";
 import { TOUCH } from "../ui/device";
+import { pressesControl } from "../ui/panelKeys";
 import { typesIntoField } from "../ui/typing";
 
 export class Controls {
@@ -22,6 +23,7 @@ export class Controls {
   arrowLook = false;
   onPress: (code: string, e: KeyboardEvent) => void = () => {};
   onRelease: (code: string) => void = () => {};
+  onLost: () => void = () => {};
   jumpBlocked: () => boolean = () => false;
   onMouse: (button: number, e: MouseEvent) => void = () => {};
   stick: { x: number; y: number; run: boolean } | null = null;
@@ -33,7 +35,12 @@ export class Controls {
     // first of all key listeners, so a game that keeps Esc for itself cannot hide it
     window.addEventListener("keydown", (e) => e.code === "Escape" && (this.escAt = performance.now()), true);
     window.addEventListener("keydown", (e) => {
-      if (typesIntoField(e)) return;
+      if (typesIntoField(e) || pressesControl(e)) return;
+      // macOS sends no keyup while Cmd is down, so a key held there would stay down for good
+      if (e.metaKey) {
+        if (this.keys.size) window.dispatchEvent(new Event("blur"));
+        return;
+      }
       // Tab must never reach the browser (it moves focus to the address bar), repeats included
       if (e.code === "Space" || e.code === "Tab") e.preventDefault();
       if (e.repeat) return;
@@ -42,7 +49,8 @@ export class Controls {
         this.jumpArmed = false;
         if (this.enabled) this.jumpPulse = true;
       }
-      this.onPress(e.code, e);
+      // Ctrl+R, Ctrl+C and the like are the browser's
+      if (!e.ctrlKey) this.onPress(e.code, e);
     });
     window.addEventListener("keyup", (e) => {
       this.keys.delete(e.code);
@@ -50,10 +58,7 @@ export class Controls {
       if (e.code === "Space") this.jumpArmed = false;
       this.onRelease(e.code);
     });
-    window.addEventListener("blur", () => {
-      this.keys.clear();
-      this.jumpArmed = false;
-    });
+    window.addEventListener("blur", () => this.lose());
     document.addEventListener("mousemove", (e) => {
       if (document.pointerLockElement === this.canvas) {
         this.mouseDX += e.movementX;
@@ -76,6 +81,13 @@ export class Controls {
       },
       { passive: false },
     );
+  }
+
+  private lose(): void {
+    if (!this.keys.size) return;
+    this.keys.clear();
+    this.jumpArmed = false;
+    this.onLost();
   }
 
   get locked(): boolean {

@@ -296,7 +296,7 @@ export class EventSystem {
       },
     });
     for (const a of raceActions(this.rules)) registerAction(a);
-    addEventListener("keydown", (e) => this.held.add(e.code));
+    addEventListener("keydown", (e) => !e.metaKey && this.held.add(e.code));
     addEventListener("keyup", (e) => this.held.delete(e.code));
     addEventListener("blur", () => this.held.clear());
   }

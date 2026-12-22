@@ -614,6 +614,12 @@ export class ThrowGlue {
     this.arc.hide();
   }
 
+  cancel(): void {
+    if (this.wind?.phase !== "wind") return;
+    this.wind = null;
+    this.arc.hide();
+  }
+
   get winding(): boolean {
     return this.wind?.phase === "wind";
   }

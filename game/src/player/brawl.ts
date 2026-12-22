@@ -323,6 +323,13 @@ export class BrawlGlue {
     }
   }
 
+  /** Ends a held guard or kick without the shove or kick a real release gives. */
+  letGo(): void {
+    this.kickHold = this.guardHold = -1;
+    if (this.guardOn) this.commands.push({ type: "brawl", cmd: { a: "guard", on: false } });
+    this.guardOn = false;
+  }
+
   get guarding(): boolean {
     return !this.busy() && (this.guardOn || this.guardHold >= 0);
   }

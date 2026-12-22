@@ -416,8 +416,15 @@ for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M
   ok(!isGround({ r: 1, g: 1, b: 1, a: pool }), "a white lens in its own glow is not taken for a tyre rut");
   ok(!isGround({ r: 1, g: 1, b: 0, a: pool }), "thrown snow in a headlight beam is not taken for a tyre rut");
   ok(!isGround({ r: 1, g: 1, b: blue, a: 0.35 }) && !isGround({ r: 1, g: 1, b: blue, a: 0 }), "only ground in a pool of light is drawn by its marks alone");
-  const red = Number(/vec3\( ([\d.]+), 1\.0, 1\.0 \) \);/.exec(fs.readFileSync(path.join(src, "art/manga/patch.ts"), "utf8"))?.[1]);
+  const chunks = fs.readFileSync(path.join(src, "art/manga/patch.ts"), "utf8");
+  const red = Number(/vec3\( ([\d.]+), 1\.0, 1\.0 \) \);/.exec(chunks)?.[1]);
   ok(red < 1 && Math.sqrt(red) > 0.985 && !isGround({ r: red, g: 0.9, b: 0.72, a: 0.23 }), "a cream lens under a street lamp is not taken for a tyre rut");
+  const unlit = Number(/#else\ngl_FragColor\.r = min\( gl_FragColor\.r, ([\d.]+) \);\n#endif/.exec(chunks)?.[1]);
+  for (const hex of ["#fff2c4", "#fff8e8", "#fff1c8"]) {
+    const c = new M.Color(hex);
+    const lamp = { r: Math.min(c.r, unlit), g: c.g, b: c.b, a: pool };
+    ok(isGround({ ...lamp, r: c.r }) && !isGround(lamp), `an unlit ${hex} lamp in another car's glow is not taken for a tyre rut`);
+  }
   const track = Number(/gl_FragColor = vec4\(0\.0, ([\d.]+) \* m, \1 \* m, 1\.0\);/.exec(ground)?.[1]);
   ok(track > 0.2 && track < 0.6, "a fresh track darkens the snow without turning it to ink");
   const lit = { ...bare, b: blue * (1 - track) };

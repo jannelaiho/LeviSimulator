@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artLowColor, artShader } from "../art/hooks";
 
 // Guarded: three puts the tone-mapping chunk in front of the final pass too, which would define it twice.
 export const GRADE_GLSL = `
@@ -41,8 +42,11 @@ const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x
 const fit = (v: number) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081);
 const unit = (v: number) => Math.min(Math.max(v, 0), 1);
 
+const artColor = artLowColor();
+
 /** paletteGrade and three's ACESFilmicToneMapping, for a colour that reaches the screen without a tone-mapped shader. */
 export function finishColor(from: THREE.Color, exposure: number, out: THREE.Color): THREE.Color {
+  if (artColor) return artColor(from, exposure, out);
   const l = 0.2126 * from.r + 0.7152 * from.g + 0.0722 * from.b;
   const tint = smooth(0.03, 0.9, l);
   const lift = 1 - smooth(0, 0.12, l);
@@ -105,7 +109,9 @@ ${GRADE_GLSL}
   // Only opaque surfaces are lifted: a lift on a glow sprite's black border would show its square.
   C.tonemapping_fragment = C.tonemapping_fragment.replace(
     tone,
-    `if ( gradeHi.w > 0.0 ) {
+    artShader(
+      "lowTone",
+      `if ( gradeHi.w > 0.0 ) {
 		#ifdef OPAQUE
 			vec3 gradeLift_ = gradeLift;
 		#else
@@ -114,6 +120,7 @@ ${GRADE_GLSL}
 		gl_FragColor.rgb = paletteGrade( gl_FragColor.rgb, gradeLo.rgb, gradeHi.rgb, gradeLift_, gradeLo.w );
 	}
 	${tone}`,
+    ),
   );
 
   // Three mixes fog in after tone mapping, in screen colours. Mixed in before, as the final pass sees it, distant ground meets the graded sky.

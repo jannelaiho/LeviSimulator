@@ -121,7 +121,7 @@ a test names it in a `// flag:` header line, those tests run a second time again
 ## Sharing a machine
 
 `sh tests/e2e/gate.sh <command>` runs a browser script once enough of the machine-wide browser slots are free
-(`E2E_GATE_SLOTS`, default 5). A look script takes one slot; a suite run (`npm run test:e2e -- <base> <workers>` or
+(`E2E_GATE_SLOTS`, default 5). A look script takes one slot (`look.mjs` takes them all on software WebGL, so those run one at a time); a suite run (`npm run test:e2e -- <base> <workers>` or
 `run.sh`) takes one per worker, all at once. Waiters queue: one goes ahead only when the free slots also cover
 everyone who has waited longer, so a suite is not starved by look scripts. The gate logs how long the command waited. Use it for every script that
 opens a browser when more than one person or agent tests on the same machine.
@@ -139,7 +139,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8787 /tmp/look --a
 Options: `--at <place|x,z>[@yaw=,dist=,pitch=]` (repeat for several stops; places are `square`, `hotel`,
 `frontslope`, `summit`, `mainroad`, `liftbottom`), `--yaw`, `--dist`, `--pitch`, `--time HH:MM`,
 `--venue <id>[:<point>]` (repeat; inside a venue), `--weather clear|overcast|lightsnow|snow|heavysnow`, `--low`, `--phone`, `--flags=a,b` (only on a dev server; a frozen build needs
-`VITE_FLAGS`), `--shot <name>` (repeat for several pictures, each with its own `--do`, `--time`, `--weather` and `--cam`), `--perf <seconds>`, `--settle <frames>` and `--roots` to measure how many calls and
+`VITE_FLAGS`), `--shot <name>` (repeat for several pictures, each with its own `--do`, `--time`, `--weather` and `--cam`), `--hide`, `--only` and `--crop` for one picture, `--no-hud` for all, `--perf <seconds>`, `--settle <frames>` and `--roots` to measure how many calls and
 triangles each top-level scene root contributes. `--front` looks at the avatar's face (also `@front=1` on one stop),
 and `--do "<js>"` (repeatable) runs an expression with `L` = `window.__levi` at each stop before the picture, for
 example `--do "L.commands.push({type:'teleport',x:0,z:0,yaw:0})"`; what it returns is printed under `do`. On software WebGL

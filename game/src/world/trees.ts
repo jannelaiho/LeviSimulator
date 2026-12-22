@@ -1,5 +1,6 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
+import { artMaterial, artModel } from "../art/hooks";
 import { season } from "../season";
 import { alpineModel, loadAlpine } from "./alpine";
 import { surveyM } from "./fell";
@@ -560,6 +561,7 @@ export class Forest {
   readonly fillColor = { value: new THREE.Color(0.012, 0.03, 0.018) };
   private geos: THREE.BufferGeometry[][] = [];
   private liteGeos: THREE.BufferGeometry[][] | null = null;
+  private styled = false;
   private hdGeos: THREE.BufferGeometry[][] | null = null;
   private lodMeshes: { m: THREE.InstancedMesh; t: TreeType; lod: 0 | 1 | 2 }[] = [];
   densityAt: (x: number, z: number) => number = () => 0;
@@ -801,7 +803,13 @@ export class Forest {
     });
     forestRegistry.current = this;
 
+    const artTree = artModel("tree");
+    this.styled = !!artTree;
     const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => {
+      if (artTree) {
+        const near = artTree(t, 0);
+        return [near, artTree(t, 1), near];
+      }
       const hi = treeGeometry(t, 0);
       return [hi, treeGeometry(t, 1), t === 0 ? treeGeometry(0, 0, undefined, SPRUCE_LOW_FAR) : hi];
     });
@@ -877,6 +885,7 @@ export class Forest {
         );
     };
     mat.customProgramCacheKey = () => "tree-wind";
+    artMaterial("trees", mat);
     this.material = mat;
     this.impostorMat = this.makeImpostorMaterial();
     const impGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
@@ -1018,6 +1027,7 @@ export class Forest {
   }
 
   private applyHd(force?: boolean): void {
+    if (this.styled) return;
     const on = force ?? hiDetail();
     this.hdActive = on;
     if (on && !this.requestedModels && typeof window !== "undefined") {
@@ -1039,7 +1049,7 @@ export class Forest {
   }
 
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {
-    const mat = new THREE.MeshLambertMaterial({ map: impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
+    const mat = new THREE.MeshLambertMaterial({ map: artModel("treeCards")?.() ?? impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace(
@@ -1065,6 +1075,7 @@ gl_Position = projectionMatrix * mvPosition;`,
         );
     };
     mat.customProgramCacheKey = () => "tree-impostor";
+    artMaterial("treeCards", mat);
     return mat;
   }
 

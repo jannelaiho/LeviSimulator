@@ -8,6 +8,7 @@ import { SlopeJumps } from "./slopeJumps";
 import { SlopeShapes } from "./slopeShapes";
 import { findMegaJumps } from "./megaJumps";
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
 import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
 import { fellY } from "./fell";
@@ -42,7 +43,7 @@ import { readGrayPng } from "./grayPng";
 import { VenueWindows } from "./venueWindows";
 import { TuikkuSite } from "./tuikku";
 import { place } from "../place";
-import { Plumes } from "./plumes";
+import { type PlumeLight, Plumes } from "./plumes";
 import { Snowfall } from "./snowfall";
 import { imagePixels, loadImage } from "./util";
 import { TOUCH } from "../ui/device";
@@ -90,6 +91,7 @@ export interface WorldInternals {
   stats: WorldStats;
   root: THREE.Group;
   venueWindows: VenueWindows;
+  sky: PlumeLight;
   xcTracks?: XcTracks;
   placement?: {
     occHit(x: number, z: number, r: number): boolean;
@@ -330,6 +332,7 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     p.pistes.updateWeather();
     const night = 1 - p.sky.twilight;
     p.terrain.uniforms.uSnowDay.value = p.sky.twilight;
+    p.terrain.uniforms.uSunUp.value = p.sky.sunUp;
     // a power cut darkens the buildings, signs and lamp glow only; the sky and the forest keep their light
     const lit = night * (1 - power.cut);
     p.town.setNight(lit);
@@ -542,6 +545,9 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   terrain.uniforms.uIceZenith.value = sky.zenithColor;
   applyTimberGlass(town.wallMat, terrain.detailTex, sky.fog.color, false);
   applyTimberGlass(town.logMat, terrain.detailTex, sky.fog.color, true);
+  artMaterial("walls", town.wallMat);
+  artMaterial("logs", town.logMat);
+  artMaterial("roofs", town.roofMat);
   lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));
   const pool = new LightPool(scene, lightSources, 8);
   const extras: ExtraSolids[] = [];
@@ -581,6 +587,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     stats,
     root,
     venueWindows,
+    sky,
     ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex },
     heightAt: (x, z) => Math.max(hf.heightAt(x, z) + jumps.bump(x, z) + shapes.bump(x, z) + roads.deck.at(x, z), lifts.deckAt(x, z)),
     roadDeckAt: (x, z) => roads.deck.at(x, z),

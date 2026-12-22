@@ -85,9 +85,21 @@ export const RIDES: readonly Ride[] = [
   },
 ];
 
+export const BACK: Ride = {
+  id: "back",
+  label: "Lift back to Levi",
+  caption: "Airport staff car · the driver is going to Levi anyway, and says so twice",
+  price: 0,
+  silent: true,
+};
+
+export const visiting = (a: AirportState | undefined): boolean => !!a && (!!a.ride || a.bag === "found");
+
+export const ridesFor = (a: AirportState | undefined, rides: readonly Ride[]): Ride[] => (visiting(a) ? [BACK, ...rides.filter((r) => r.silent)] : [...rides]);
+
 /** The lines the hall says, kept here so a test can check they name no keys (they read the same on a phone). */
 export const LINES = {
-  arrive: "Kittilä airport, −24 °C outside. Your bag should come out on belt 1. Buses and taxis to Levi: out the front doors.",
+  arrive: "Kittilä airport, −24 °C outside. Bags come out on belt 1, lost ones at the desk on the right. Buses and taxis to Levi: out the front doors.",
   beltStart: "You stand at belt 1. Skis, a cello case, someone's frozen fish. Not your bag. Yet.",
   beltStop: "The belt stops. Everyone else has their bag. Yours is having a holiday of its own somewhere. The lost-luggage desk is on the right.",
   beltGiveUp: "You give up on the belt. It does not notice.",

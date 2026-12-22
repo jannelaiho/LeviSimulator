@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { Role } from "../drive/vehicleLook";
 import type { BodyData } from "../npc/body/mesh";
+import type { ClimbShape } from "../sim/climbShapeTypes";
 import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
 import type { Part } from "../world/mesh";
@@ -85,6 +86,8 @@ export interface ArtMaterials {
   animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
+  /** The glow in front of the venue signs; it goes through `lampHalos` first. */
+  signHalo: THREE.PointsMaterial;
 }
 
 export interface ArtShaders {
@@ -123,6 +126,8 @@ export interface ArtValues {
   signOrder: number;
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
   squareTree: { lean(height: number): number; starY: number };
+  /** How many of today's snowflakes are drawn, 0 to 1. */
+  flakeShare: number;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
   sunLift: number;
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
@@ -137,6 +142,8 @@ export interface ArtValues {
   body: BodyData;
   /** The colours and run lines of both maps. */
   map: MapLook;
+  /** Sung karaoke words as dark letters on a bright strip, for a look that cannot tell them apart by colour. */
+  karaokeStrip: boolean;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
 }
@@ -173,6 +180,8 @@ export interface ArtSkyFrame {
   sun: number;
   cloud: number;
   snow: number;
+  /** How strongly northern lights show, 0 to 1. */
+  aurora: number;
   /** Metres per second. */
   wind: number;
   blizzard: number;
@@ -203,6 +212,29 @@ export interface ArtFrame {
   picture: Record<string, THREE.IUniform> | null;
 }
 
+export interface ArtPerson {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly h: number;
+  readonly r: number;
+  readonly role: string | null;
+}
+
+/** What stands in the village, given once when the world is ready. */
+export interface ArtWorld {
+  renderer: THREE.WebGLRenderer;
+  heightAt(x: number, z: number): number;
+  /** Houses, posts and things near a point; the results are reused by the next call. */
+  shapesNear(x: number, z: number, r: number, out: ClimbShape[]): number;
+  eachTree(x: number, z: number, r: number, fn: (x: number, z: number, trunk: number, height: number) => void): void;
+  people(): readonly ArtPerson[];
+  /** Feet of the player while they are on foot or on skis. */
+  player(): { readonly x: number; readonly y: number; readonly z: number } | null;
+  /** Points at the sun or the moon. */
+  toLight: THREE.Vector3;
+}
+
 /** Draws the whole picture instead of the game's own passes, on every graphics tier. */
 export interface ArtScreen {
   /** `samples` is the edge smoothing of the graphics tier: 0 on Low. */
@@ -224,6 +256,7 @@ export interface ArtStyle {
   screen?(): ArtScreen;
   /** `shaders.lowTone` for a colour that reaches the screen without a shader. */
   lowColor?(from: THREE.Color, exposure: number, out: THREE.Color): THREE.Color;
+  onWorld?(world: ArtWorld): void;
   onSky?(sky: ArtSkyFrame): void;
   onFrame?(frame: ArtFrame): void;
 }
@@ -260,6 +293,8 @@ export function artPaintSky(palette: SkyPalette): void {
 export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? null;
 
 export const artLowColor = (): ArtStyle["lowColor"] => ask("lowColor")?.lowColor;
+
+export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);
 
 export const artOnSky = (): ArtStyle["onSky"] => ask("onSky")?.onSky?.bind(style);
 

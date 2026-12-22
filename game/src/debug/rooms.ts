@@ -3,6 +3,7 @@ import { gigOn } from "../../../places/levi/content/interiors/band";
 import { airportLayout } from "../airport/layout";
 import { ART_STYLES } from "../art/styles";
 import { cabinLayout } from "../cabins/layout";
+import { NETTED } from "../fishnet/finds";
 import { type BuiltInterior, buildInterior } from "../interiors/build";
 import { lampFrame } from "../interiors/lamps";
 import { makeCollider, makeLayout } from "../interiors/layout";
@@ -52,7 +53,7 @@ let built: BuiltInterior | null = null;
 
 function layoutOf({ room, kind }: RoomShot): InteriorLayout {
   if (room === "airport") return airportLayout();
-  if (room === "cabin") return cabinLayout("c1", "Cabin", []);
+  if (room === "cabin") return cabinLayout("c1", "Cabin", [], NETTED);
   const v = features.venues.find((q) => q.id === room);
   if (!v) {
     if (!kind) throw new Error(`no venue "${room}": use an id from features.json, airport, cabin, or give a kind`);

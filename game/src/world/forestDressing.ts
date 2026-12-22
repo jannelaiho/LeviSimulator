@@ -363,6 +363,7 @@ export class ForestDressing {
   private signs: number[] = [];
   readonly counts: Record<string, number> = {};
   private tmp: number[][] = [];
+  private cleared: { x: number; z: number; r: number }[] = [];
 
   constructor(
     private hf: Heightfield,
@@ -429,7 +430,15 @@ export class ForestDressing {
     }
   }
 
+  /** Leaves this circle bare, also when its surroundings have been dressed already. */
+  clearGround(x: number, z: number, r: number): void {
+    this.cleared.push({ x, z, r });
+    this.near.clear();
+    this.ccx = 1e9;
+  }
+
   private ok(x: number, z: number, r: number): boolean {
+    for (const c of this.cleared) if (Math.hypot(c.x - x, c.z - z) < c.r + r) return false;
     if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r) return false;
     const q = this.q;
     if (q.isOnRoad(x, z) || q.pisteAt(x, z) || q.nearBuilding(x, z, r + 1)) return false;

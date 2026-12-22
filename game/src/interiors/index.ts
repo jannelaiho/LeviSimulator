@@ -307,7 +307,8 @@ export class InteriorSystem {
         });
       },
       seatTaken: (i) => this.life.seatsTaken.has(i),
-      basePrompt: (s) => this.prompt(s),
+      basePrompt: (s) => this.bar.prompt(s) ?? this.prompt(s),
+      busy: () => this.bar.busy,
     });
     this.scene.add(this.fight.group);
     this.life.npcFight = this.fight.npcHook;

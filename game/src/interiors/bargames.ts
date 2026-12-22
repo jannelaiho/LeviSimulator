@@ -24,10 +24,7 @@ export class BarGames {
       id: "bar:darts",
       priority: PRIORITY.interior + 5,
       where: "indoors",
-      label: (s) => {
-        const c = this.core;
-        return c ? (c.busy ? "" : c.darts.available(s) && !c.arm.invited(s) ? `🎯 Darts: ${c.darts.offer(s)}` : null) : null;
-      },
+      label: (s) => this.dartsLabel(s),
       run: (s) => {
         const c = this.core;
         if (!c) return false;
@@ -40,10 +37,7 @@ export class BarGames {
       id: "bar:arm",
       priority: PRIORITY.interior + 5,
       where: "indoors",
-      label: (s) => {
-        const c = this.core;
-        return c ? (c.busy ? "" : c.arm.available(s) ? `💪 ${c.arm.offer(s)}` : null) : null;
-      },
+      label: (s) => this.armLabel(s),
       run: (s) => {
         const c = this.core;
         if (!c) return false;
@@ -52,6 +46,22 @@ export class BarGames {
         c.arm.open(s);
       },
     });
+  }
+
+  private dartsLabel(s: SimState): string | null {
+    const c = this.core;
+    return c ? (c.busy ? "" : c.darts.available(s) && !c.arm.invited(s) ? `🎯 Darts: ${c.darts.offer(s)}` : null) : null;
+  }
+
+  private armLabel(s: SimState): string | null {
+    const c = this.core;
+    return c ? (c.busy ? "" : c.arm.available(s) ? `💪 ${c.arm.offer(s)}` : null) : null;
+  }
+
+  /** the prompt line for the game E would start here, or null when there is none */
+  prompt(s: SimState): string | null {
+    const label = this.dartsLabel(s) ?? this.armLabel(s);
+    return label ? `<b>E</b>: ${label}` : label;
   }
 
   loadGames(): Promise<void> {

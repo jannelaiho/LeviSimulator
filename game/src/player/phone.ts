@@ -16,8 +16,11 @@ import type { Wheels } from "./wheels";
 import { EMOTES } from "./emotes";
 import { feedJpeg, FrostaFeed } from "./frostafeed";
 import { ICON_CSS, ICONS, iconHtml } from "./phoneIcons";
+import { downloadPhoto, keepPhoto } from "./photoFile";
 import { phoneTaxiVenues } from "./phoneTaxi";
 import { keysHint, namedKeys } from "../ui/wheelKeys";
+import { IOS } from "../ui/device";
+import { drawFiltered } from "../canvasFilter";
 
 export interface PhoneOptions {
   hudRoot: HTMLElement;
@@ -207,7 +210,6 @@ export class Phone {
   private wantShot = false;
   private sceneCap: string | null = null;
   lastShot: string | null = null;
-  download = true;
   together?: (el: HTMLElement) => void;
   calls?: (el: HTMLElement) => void;
   meetupTaxi?: (id: number, nick: string) => boolean;
@@ -250,6 +252,7 @@ export class Phone {
       `<button data-a="feed" title="Frostagram feed (G)">Feed</button>` +
       `<button data-a="snap" class="snap" title="Snap (Space)">Snap</button><img alt=""></div><div class="flash"></div>`;
     this.sfShot = this.sf.querySelector("img")!;
+    if (IOS) this.sfShot.addEventListener("click", () => this.lastShot && void keepPhoto(this.lastShot));
     this.sfFilter = this.sf.querySelector(".fl")!;
     this.sfLens = this.sf.querySelector(".ln")!;
     this.flash = this.sf.querySelector(".flash")!;
@@ -1002,12 +1005,7 @@ export class Phone {
       this.flash.style.transition = "opacity .45s";
       this.flash.style.opacity = "0";
     });
-    if (this.download) {
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `greetings-from-levi-${Date.now()}.png`;
-      a.click();
-    }
+    if (!IOS) downloadPhoto(url);
     const F = FILTERS[this.filter];
     const jpeg = this.feed.prompts && this.o.net.client.isOnline ? feedJpeg(gl, F.css, F.tint) : null;
     this.lastFeedShot = jpeg;
@@ -1026,7 +1024,7 @@ export class Phone {
         this.momentsInFrame?.() ?? [],
       );
     }
-    this.o.toast("📸 Snapped! Saved as a postcard. 47 photos of a snowman and now this.", "good");
+    this.o.toast(`📸 Snapped! ${IOS ? "Tap the small postcard to keep it" : "Saved as a postcard"}. 47 photos of a snowman and now this.`, "good");
   }
 
   private where(): string {
@@ -1055,10 +1053,7 @@ export class Phone {
     g.fillStyle = paper;
     g.fillRect(0, 0, W, H);
     const F = FILTERS[this.filter];
-    g.save();
-    g.filter = F.css;
-    g.drawImage(gl, pad, pad, pw, ph);
-    g.restore();
+    drawFiltered(g, F.css, gl, [0, 0, gl.width, gl.height], [pad, pad, pw, ph]);
     if (F.tint) {
       g.fillStyle = F.tint;
       g.fillRect(pad, pad, pw, ph);

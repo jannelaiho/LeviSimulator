@@ -93,15 +93,14 @@ export class FirstSunrise {
     this.clock += dt;
     const minute = Math.floor(s.time);
     if (minute !== this.lastMinute || s !== this.lastState) {
-      if (s !== this.lastState) this.cupOf = "";
+      if (s !== this.lastState) {
+        this.cupOf = "";
+        if (this.today) doneEncounters.delete(this.today.id);
+      }
       this.lastState = s;
       this.lastMinute = minute;
       this.today = this.events.rules.active(s.time, "sunrise");
-      if (this.today) {
-        this.lay(this.today);
-        if (s.sunSeen === this.today.id) doneEncounters.add(this.today.id);
-        else doneEncounters.delete(this.today.id);
-      }
+      if (this.today) this.lay(this.today);
     }
     const h = this.today;
     this.actors.begin();
@@ -222,12 +221,14 @@ export class FirstSunrise {
   }
 
   private watch(dt: number, s: SimState, h: Happening, view: number): void {
-    if (s.sunSeen === h.id || s.interior || view > SEEN_WITHIN_M || SUN_DISC.amount < SUN_IN_PHOTO) return;
+    if (doneEncounters.has(h.id) || s.interior || view > SEEN_WITHIN_M || SUN_DISC.amount < SUN_IN_PHOTO) return;
     this.seenFor += dt;
     if (this.seenFor < SEEN_AFTER_S) return;
     this.seenFor = 0;
-    s.sunSeen = h.id;
     doneEncounters.add(h.id);
+    const { dateKey } = season();
+    if (s.sunSeen === dateKey) return;
+    s.sunSeen = dateKey;
     s.sunExcuse = true;
     s.stats.fun += 5;
     deed(s, "sunrise");

@@ -47,9 +47,6 @@ runs on every pull request. Start the review only once it is green for the head 
 to a head that does not build: `gh api 'repos/{owner}/{repo}/commits/<head>/check-runs?check_name=T0' --jq '.check_runs[].conclusion'`
 must print `success`. While it is `null` or missing, wait for it (it takes about 5 minutes); if it is `failure`, the
 author fixes the head first. Documentation-only and agent-rules pull requests, which need no review, are exempt.
-A pull request whose base is not `main` (stacked on another branch), or was moved to `main` with no push since,
-gets no "T0" check: do not wait for one, run
-`sh tools/check.sh` on its head in your own worktree and start once that passes.
 
 ## Steps
 

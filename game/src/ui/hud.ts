@@ -259,7 +259,7 @@ export class Hud {
       this.hideCur(Math.max(0, this.cur.at + read - performance.now()));
       return;
     }
-    const next = t.kind === "bad" ? t : takeTurn(this.queue, t, lesserWait());
+    const next = t.kind === "bad" || !this.queue.length ? t : takeTurn(this.queue, t, lesserWait());
     if (next) this.show(next);
   }
 

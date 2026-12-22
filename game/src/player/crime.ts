@@ -44,6 +44,7 @@ import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { actionPass, PRIORITY, registerAction } from "./actions";
+import { BUSK_EMOTE, emoteToBits } from "./emotes";
 import { GunGlue } from "./guns";
 import { isLootWeapon } from "../loot/defs";
 import { dist2 } from "../sim/dist";
@@ -322,6 +323,7 @@ export class CrimeGlue implements StrikeHooks {
       const s = this.o.getState();
       return this.throwing ? weaponToBits(this.throwing.w, true) : weaponToBits(s.crime?.weapon?.id ?? null, false);
     };
+    net.emoteBits = () => (this.o.getState().crime?.busk ? emoteToBits(BUSK_EMOTE) : 0);
     net.remotes.onDrawn = () => this.drawOthers();
     net.weaponBurst = (wi) => {
       const id = weaponAt(wi);

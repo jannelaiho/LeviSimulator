@@ -24,6 +24,9 @@ float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.
   return mix( mix( hash( i ), hash( i + vec2( 1, 0 ) ), f.x ), mix( hash( i + vec2( 0, 1 ) ), hash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
 float pen( float d, float px, float w ) { return 1.0 - smoothstep( w - 0.5, w + 0.5, abs( d ) / px ); }
 
+// lamplight marks alpha without adding colour: over the sky that is no smoke
+float puffAt( vec4 t ) { return smoothstep( 0.14, 0.32, t.a ) * step( 0.02, max( t.r, max( t.g, t.b ) ) ); }
+
 vec3 backcloth( vec3 d, float px ) {
   float el = asin( clamp( d.y, -1.0, 1.0 ) ), az = atan( d.x, -d.z );
   vec3 c = uSky;
@@ -66,7 +69,7 @@ void main() {
     if ( uOutdoor > 0.5 ) {
       // smoke and the like: cut out as one flat puff with an outline
       c = backcloth( v, 2.0 * uProj.y / uRes.y );
-      float puff = smoothstep( 0.14, 0.32, g.a );
+      float puff = puffAt( g );
       vec3 own = g.rgb / max( g.a, 0.01 );
       bool dyed = max( own.r, max( own.g, own.b ) ) - min( own.r, min( own.g, own.b ) ) > 0.25;
       c = mix( c, dyed ? min( own, 1.0 ) : uNight > 0.5 ? vec3( 0.52, 0.62, 0.70 ) : ${glsl(INKS.paper)}, puff );
@@ -74,7 +77,7 @@ void main() {
       float lo = 1.0, hi = 0.0;
       for ( int i = 0; i < 4; i++ ) {
         vec2 o = i < 2 ? vec2( i == 0 ? t.x : -t.x, 0.0 ) : vec2( 0.0, i == 2 ? t.y : -t.y );
-        float a = smoothstep( 0.14, 0.32, texture2D( tColor, uv + o ).a );
+        float a = puffAt( texture2D( tColor, uv + o ) );
         lo = min( lo, a ); hi = max( hi, a );
       }
       c = mix( c, LINE, ( hi - lo ) * step( dp, 1.0 ) );

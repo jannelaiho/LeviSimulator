@@ -3,6 +3,7 @@ import type { ArtStyle } from "../hooks";
 import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { HOUR } from "./hour";
 import { INKS } from "./inks";
+import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawLampPool, drawSpark } from "./machines";
 import { squareExtras } from "./paperwork";
 import { patchChunks } from "./patch";
 import { drawBody } from "./people";
@@ -49,6 +50,12 @@ export default {
     logs: mark("KUNTA_WALL"),
     ground: mark("KUNTA_GROUND"),
     body: drawBody,
+    glass: drawGlass,
+    bubbles: drawBubble,
+    sparks: drawSpark,
+    lampPools: drawLampPool,
+    beacons: drawBeacon,
+    beaconIcons: drawBeaconIcon,
     signs: mark("KUNTA_RAW"),
     smoke: flatPuff,
     cannonSpray: flatPuff,

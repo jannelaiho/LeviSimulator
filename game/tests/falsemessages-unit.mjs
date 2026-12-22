@@ -98,6 +98,24 @@ const bare = (Glue, fields) => Object.assign(Object.create(Glue.prototype), fiel
   for (const b of list) b.done = true;
   assert.equal(thrown(2, now), 1, "balls that have landed do not count");
   assert.equal(thrown(3, now - 2000), 1, "somebody else's is seen, also when it comes late");
+
+  const toasts = [];
+  Object.assign(snow, { hitToastT: -1e9, nickOf: () => "Aino", stats: { recvHits: 0, myHitsOnPlayers: 0 } });
+  snow.o.toast = (t) => toasts.push(t);
+  snow.o.net.remotes = { map: new Map() };
+  snow.balls.find = () => null;
+  const hits = (local, lastThrow, by = 1) => {
+    Object.assign(snow, { local, lastThrow });
+    const before = snow.stats.recvHits;
+    snow.recvSnow(2, "mark", [3, by, M.modT(now), 0, 0, 0, 0, 0]);
+    return snow.stats.recvHits - before;
+  };
+  assert.equal(hits(60_000, -1e9) + hits(60_000, 30_000), 0, "who has thrown nothing lately has hit nobody");
+  assert.equal(toasts.length, 0);
+  assert.equal(hits(60_000, 50_000), 1, "a ball that is gone from the list still hit");
+  assert.equal(toasts.length, 1);
+  assert.equal(hits(3000, -1e9), 1, "so did one thrown before a reload");
+  assert.equal(hits(60_000, -1e9, 9), 1, "somebody else's hit is no business of mine");
 }
 
 {

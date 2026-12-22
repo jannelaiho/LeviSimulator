@@ -43,6 +43,7 @@ import { filmPlaying } from "../cutscene/holdSkip";
 
 const THROW_EARLY_MS = 1500;
 const THROW_LATE_MS = 5000;
+const HIT_LATE_MS = 20_000;
 const THROWS_EACH = 12;
 
 export interface SnowballOptions {
@@ -799,6 +800,8 @@ export class SnowballGlue {
       ra.thr = t0;
       audio.play("whoosh", { x, y, z }, { gain: 0.35, pitch: d[0] === 2 ? 1 : 1.3 });
     } else if (op === "mark" && d[0] === 3 && d.length >= 8) {
+      const me = d[1] !== 0 && d[1] === this.selfId();
+      if (me && this.local - Math.max(0, this.lastThrow) > HIT_LATE_MS) return;
       this.stats.recvHits++;
       const t0 = unwrapT(d[2], now);
       const slot = (d[7] & 15) - 1;
@@ -815,7 +818,7 @@ export class SnowballGlue {
         this.splats.body(r.group, x - r.cur.x, y - r.cur.y, z - r.cur.z, (b?.vx ?? 0) * -1, (b?.vz ?? 0) * -1, 0.3, null);
         audio.play("thump", { x, y, z }, { gain: 0.5, pitch: 1.6 });
       }
-      if (d[1] === this.selfId() && d[1] !== 0) {
+      if (me) {
         this.stats.myHitsOnPlayers++;
         const tnow = performance.now();
         if (tnow - this.hitToastT > 4000) {

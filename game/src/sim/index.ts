@@ -11,6 +11,7 @@ import { stepPee, peeWalk } from "./pee";
 import { tickShotSki } from "./shotski";
 import { tickXc } from "./xc";
 import { stepLiftDrop } from "./liftExit";
+import { tickClosing } from "./closing";
 import { tickCoat } from "./coat";
 import { progressAfter, progressBefore } from "./progress";
 import { stepSit } from "./sit";
@@ -74,6 +75,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     tickIce(s, input, w, dt);
     tickShotSki(s, input, w, dt);
     tickXc(s, w, dt);
+    tickClosing(s, w);
     tickCoat(s, w, dt);
     tickThings(s, w, dt);
     s.stats.energy = 100;

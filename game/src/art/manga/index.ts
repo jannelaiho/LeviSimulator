@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { castWorld } from "../castMap";
 import type { ArtStyle } from "../hooks";
 import { placeSun } from "../sunDisc";
-import { inkFlakes, inkHalo, inkLooseSnow, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
+import { inkFairyLights, inkFlakes, inkHalo, inkLooseSnow, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./buildings";
 import { gigGear } from "./gear";
 import { groundMaterials, groundShaders, INK_CLOUD, INK_INDOORS, INK_NIGHT } from "./ground";
@@ -121,6 +121,7 @@ export default {
     glass: drawThing,
     bubbles: drawBubble,
     sparks: drawSpark,
+    fairyLights: inkFairyLights,
     lampPools: drawLampPool,
     beacons: drawBeacon,
     beaconIcons: drawBeaconIcon,

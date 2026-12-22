@@ -121,3 +121,25 @@ export function inkHalo(mat: THREE.PointsMaterial): void {
   };
   mat.customProgramCacheKey = () => `manga-halo-${mat.size}`;
 }
+
+const bulb = (radius: string): string => `
+      float px = fwidth( gl_PointCoord.x );
+      if ( px > 0.4 || length( gl_PointCoord - 0.5 ) > max( ${radius}, 0.75 * px ) ) discard;
+      gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );`;
+const BULB_R_M = 0.05;
+
+/** A bulb is a bare dot of paper. It does not twinkle, and one too small for a clean dot is left out. */
+export function inkFairyLights(mat: THREE.ShaderMaterial | THREE.PointsMaterial): void {
+  if (mat instanceof THREE.ShaderMaterial) {
+    mark(mat);
+    mat.fragmentShader = `void main() {${bulb("0.3")}\n}`;
+    return;
+  }
+  mat.blending = THREE.NoBlending;
+  const today = mat.onBeforeCompile;
+  mat.onBeforeCompile = (s, renderer) => {
+    today.call(mat, s, renderer);
+    s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", bulb((BULB_R_M / mat.size).toFixed(4)));
+  };
+  mat.customProgramCacheKey = () => "manga-bulbs";
+}

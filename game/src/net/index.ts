@@ -37,6 +37,7 @@ import {
   type WireLook,
   type WireState,
 } from "./protocol";
+import { missedRenames } from "./renames";
 import { type RemotePlayer, RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves";
 import { climbToWire } from "../player/climbPose";
@@ -152,11 +153,11 @@ export class Net {
           clearTimeout(this.forgetT);
           if (!back) this.remotes.clear();
           if (typeof w.t === "number") this.remotes.clock(w.t);
+          for (const [from, to] of missedRenames(w.players, this.remotes.map)) this.onRename?.(from, to);
           const here = new Set<number>();
           for (const p of w.players) {
             here.add(p.id);
             const had = this.remotes.map.get(p.id);
-            if (back && had && had.nick !== p.nick) this.onRename?.(had.nick, p.nick);
             const r = had?.nick === p.nick ? had : this.remotes.add(p.id, p.nick, p.look);
             if (r === had) (r.look = toLook(p.look)), r.retitle(p.look);
             if (p.s) r.push(sampleFrom(r === had && typeof w.t === "number" ? w.t : 0, p.s));

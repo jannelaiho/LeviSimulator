@@ -14,7 +14,7 @@ const out = await build({
 });
 const glue = await build({
   stdin: {
-    contents: `export { FallenTree, default as feature } from "./src/fallentree/fallentree.feature.ts"; export { KnockNet } from "./src/props/knockNet.ts"; export { seedDay } from "./src/events/schedule.ts";`,
+    contents: `export { FallenTree, default as feature } from "./src/fallentree/fallentree.feature.ts"; export { KnockNet } from "./src/props/knockNet.ts"; export { missedRenames } from "./src/net/renames.ts"; export { seedDay } from "./src/events/schedule.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -300,6 +300,17 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   }
 
   {
+    const known = new Map([
+      [1, { nick: "Ben" }],
+      [2, { nick: "Cia" }],
+    ]);
+    const missed = (...nicks) =>
+      G.missedRenames(
+        nicks.map((nick, i) => ({ id: i + 1, nick })),
+        known,
+      ).join();
+    ok(missed("Benny", "Cia") === "Ben,Benny", "a friend who renamed while I was offline is found in the roster");
+    ok(missed("Cia", "Ben") === "" && missed("Cia") === "" && missed("Ben", "Cia", "Dan") === "", "friends given each other's ids after a restart are not");
     const net = { client: { isOnline: true, watch: false }, selfId: 1, sendQuest: () => true };
     const services = { net, events: { places: { bus: { path: { at: () => {} }, stop: 0 } }, rules: { active: () => null } } };
     const ctx = {

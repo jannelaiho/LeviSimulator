@@ -69,12 +69,17 @@ plain.step(0.3);
 check(told(plain.toasts) === 1, "without the card they are announced once");
 
 let saved = 0;
-const paid = open(false, (s) => (saved = s.stats.money));
+let owedAtSave = 0;
+const paid = open(false, (s) => {
+  saved = s.stats.money;
+  owedAtSave = JSON.parse(storage.getItem(KEY)).owed.length;
+});
 paid.daily.data.owed.push({ money: 265 });
 paid.daily.flush(true);
 const before = paid.state.stats.money;
 for (let i = 0; i < 40 && !paid.daily.log.includes("paid:265e"); i++) paid.step(0.3);
 check(saved === before + 265, `an owed reward is paid into the saved game: ${before} -> ${saved}`);
+check(owedAtSave === 1, "it is still owed on disk until the game is saved, so a crash never loses it");
 check(JSON.parse(storage.getItem(KEY)).owed.length === 0, "and is no longer owed the moment the game is saved");
 
 process.exit(failures ? 1 : 0);

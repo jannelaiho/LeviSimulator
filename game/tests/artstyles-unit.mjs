@@ -172,11 +172,11 @@ const first = `?style=${ART_STYLES[0].id}`;
 {
   const bundle = await buildArt({
     contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
-    external: ["*/content/intro"],
     plugins: [
       {
         name: "no-rooms",
         setup(b) {
+          b.onLoad({ filter: /content[\\/]intro[\\/]index\.ts$/ }, () => ({ contents: "export const playIntro = async () => {}" }));
           b.onLoad({ filter: /interiors[\\/]meetroom\.ts$/ }, () => ({ contents: `export const MEET_ID = "meet"` }));
         },
       },

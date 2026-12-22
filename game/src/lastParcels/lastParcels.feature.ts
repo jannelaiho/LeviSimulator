@@ -12,6 +12,7 @@ import { onFoot } from "../player/onFoot";
 import { season } from "../season";
 import { eveCandles } from "../season/christmasEve";
 import { rocketCount } from "../season/rockets";
+import { deed } from "../sim/deeds";
 import type { SimState } from "../sim/types";
 import { wx } from "../weather/state";
 import { dressJoulupukki, freeKicksled, freeMeshes, type Kicksled, kicksledWithSack, parcelMesh, SEAT_AHEAD_M, SEAT_Y } from "./joulupukki";
@@ -305,6 +306,7 @@ export class LastParcels {
   private finish(s: SimState): void {
     const round = this.round!;
     round.paid = true;
+    deed(s, "parcels");
     this.markDone();
     this.events.setErrand(OWNER, null);
     s.seasonRockets = rocketCount(s) + ROCKETS;

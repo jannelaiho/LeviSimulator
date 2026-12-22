@@ -45,7 +45,7 @@ import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDep
 import { benchPose } from "../player/sit";
 import { remoteFightPose } from "../combat/remotePose";
 import { seatHeightAt } from "../world/seats";
-import { climbFromWire, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
+import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
 
 export interface CarPose {
@@ -610,6 +610,8 @@ export class RemotePlayer {
     return c.kind;
   }
 
+  /** Stays on past the edge of a roof, where the last samples still say grounded, until they are down. */
+  private aloft = false;
   private groundY(s: Sample, world: World, grounded: boolean): number {
     let y = s.y;
     if ((s.mode === "walk" || s.mode === "crashed" || (s.mode === "ski" && grounded)) && s.veh === 0) {
@@ -620,7 +622,11 @@ export class RemotePlayer {
       if (s.mode === "walk" && !grounded && s.y > gb) y = s.y;
       if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y;
       if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y;
-    }
+      if (y !== s.y) {
+        this.aloft = s.y > gb + 0.3 && (this.aloft || onTopOfSomething(world, s.x, s.y, s.z));
+        if (this.aloft) y = s.y;
+      }
+    } else if (s.mode !== "ski") this.aloft = false;
     return y;
   }
 

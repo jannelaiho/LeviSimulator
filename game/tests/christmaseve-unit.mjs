@@ -167,5 +167,12 @@ b.player.z = from.z;
 frame(b, sharedNow);
 ok(parcels.canTake(b), "but may take a sack of their own");
 
+const pushed = [];
+parcels.ctx.push = (e) => pushed.push(e);
+const c = { ...trip(true), interior: null, lastParcels: { ...saved, delivered: 0b1111 } };
+frame(c, sharedNow);
+frame(c, sharedNow);
+ok(c.deeds?.parcels === 1 && c.lastParcels.paid && pushed.length === 1, "an emptied sack pays once and counts towards the achievement once");
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

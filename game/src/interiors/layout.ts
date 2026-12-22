@@ -1,5 +1,5 @@
-import { hashStr, Rand, FACE, L, STOOL_Y, exitDoor } from "./layoutKit";
-export { hashStr, Rand, FACE, L, STOOL_Y, exitDoor };
+import { hashStr, Rand, FACE, L, STOOL_Y, exitDoor, CLUB_ROOM, LOG_ROOM, PAINTED_ROOM, PANELLED_ROOM, PLASTERED_ROOM, TILED_ROOM, YARD } from "./layoutKit";
+export { hashStr, Rand, FACE, L, LOG_ROOM, PAINTED_ROOM, STOOL_Y, exitDoor };
 const PI = Math.PI;
 const H_PI = PI / 2;
 import { faceCounters } from "./counterFaces";
@@ -88,7 +88,7 @@ function windowsOnZ(l: L, x: number, z0: number, z1: number, yaw: number, n: num
   }
 }
 function toiletRoom(l: L, x0: number, z0: number, x1: number, z1: number, doorZ: number, h: number): void {
-  l.room("WC", x0, z0, x1, z1, h, "#cfd6d8", "#e8ecec", "#f4f4f4");
+  l.room("WC", x0, z0, x1, z1, h, "#cfd6d8", "#e8ecec", "#f4f4f4", TILED_ROOM);
   l.door(x0, doorZ, "z", 0.9, "#38506b");
   l.prop("sign", x0 - 0.06, doorZ - 0.85, { y: 1.9, yaw: FACE.east, s: "WC", c: "#ffffff", c2: "#2a3c55", w: 0.5, h: 0.3 });
   const tx = x1 - 0.45;
@@ -120,8 +120,8 @@ function barCtx(inp: LayoutInput, r: Rand, seed: number, W: number, D: number) {
     kara = style === "karaoke";
   const h = kara ? 3.6 : 3.4;
   const wood = pub ? r.pick(["#4e3220", "#553522", "#4a2f1d"]) : r.pick(["#8a5a35", "#7d5232", "#94633b"]);
-  if (kara) l.room("Bar", -W / 2, -D / 2, W / 2, D / 2, h, "#1d1626", r.pick(["#2e2140", "#2a1d3a", "#33204a"]), "#120c1a");
-  else l.room("Bar", -W / 2, -D / 2, W / 2, D / 2, h, pub ? "#3a2416" : "#5e3d24", wood, pub ? "#2e1c10" : "#4b2f1b", { logs: !pub });
+  if (kara) l.room("Bar", -W / 2, -D / 2, W / 2, D / 2, h, "#1d1626", r.pick(["#2e2140", "#2a1d3a", "#33204a"]), "#120c1a", PAINTED_ROOM);
+  else l.room("Bar", -W / 2, -D / 2, W / 2, D / 2, h, pub ? "#3a2416" : "#5e3d24", wood, pub ? "#2e1c10" : "#4b2f1b", pub ? PANELLED_ROOM : LOG_ROOM);
   const doorX = -W / 2 + 2.6;
   exitDoor(l, doorX, D);
   l.prop("coatRack", -W / 2 + 0.15, D / 2 - 1.1, { yaw: FACE.west, n: 3 });
@@ -366,7 +366,7 @@ function gamesRoom(l: L, W: number, D: number, wood: string): void {
   const z0 = zd - 3.6,
     z1 = zd + 1.9;
   const h = 2.9;
-  l.room("Games", x0, z0, x1, z1, h, "#5e3d24", wood, "#4b2f1b", { logs: true });
+  l.room("Games", x0, z0, x1, z1, h, "#5e3d24", wood, "#4b2f1b", LOG_ROOM);
   l.door(x1, zd, "z", 1.0, "#5a3a22");
   l.prop("sign", x1 + 0.07, zd, { y: 2.45, yaw: FACE.west, s: "DARTS", c: "#ffcf6a", c2: "#2a1608", w: 0.9, h: 0.28 });
   const bx = x0 + 1.3;
@@ -391,7 +391,7 @@ function gamesRoom(l: L, W: number, D: number, wood: string): void {
 function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): InteriorLayout {
   const l = new L(r);
   const h = 4.2;
-  l.room("Club", -W / 2, -D / 2, W / 2, D / 2, h, "#17141c", "#1d1826", "#0d0b10");
+  l.room("Club", -W / 2, -D / 2, W / 2, D / 2, h, "#17141c", "#1d1826", "#0d0b10", CLUB_ROOM);
   const doorX = -W / 2 + 3.5;
   exitDoor(l, doorX, D, 1.6, "#202020");
   l.prop("neon", doorX, D / 2 - 0.07, { y: 2.9, s: "EXIT → SNOW", c: "#36ff7a", w: 1.6, h: 0.35, yaw: 0 });
@@ -454,7 +454,7 @@ function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
     tx1 = W / 2 + 3.2,
     tz0 = D / 2 - 6.2,
     tz1 = D / 2 - 0.6;
-  l.room("Toilets", tx0, tz0, tx1, tz1, 3.0, "#2a2a30", "#3a3f48", "#202024");
+  l.room("Toilets", tx0, tz0, tx1, tz1, 3.0, "#2a2a30", "#3a3f48", "#202024", TILED_ROOM);
   l.door(tx0, tz1 - 1.0, "z", 1.0, "#303030");
   l.prop("sign", tx0 - 0.06, tz1 - 2.0, { y: 2.0, yaw: FACE.east, s: "WC", c: "#ffffff", c2: "#222", w: 0.5, h: 0.3 });
   for (let i = 0; i < 2; i++) {
@@ -508,12 +508,23 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
   const l = new L(r);
   const h = 3.2;
   const wall = cafe ? r.pick(["#e9dcc6", "#dfe6e0", "#efe3d0"]) : r.pick(["#9a6a42", "#a87b52", "#8b5e3a"]);
-  l.room(cafe ? "Café" : "Dining room", -W / 2, -D / 2, W / 2, D / 2, h, cafe ? "#b08560" : "#6d4528", wall, cafe ? "#f2ece2" : "#5a3a22", { logs: !cafe });
+  l.room(
+    cafe ? "Café" : "Dining room",
+    -W / 2,
+    -D / 2,
+    W / 2,
+    D / 2,
+    h,
+    cafe ? "#b08560" : "#6d4528",
+    wall,
+    cafe ? "#f2ece2" : "#5a3a22",
+    cafe ? PLASTERED_ROOM : LOG_ROOM,
+  );
   const doorX = W / 2 - 2.4;
   exitDoor(l, doorX, D, 1.4);
 
   const kx1 = cafe ? -0.5 : 0.5;
-  l.room("Kitchen", -W / 2, -D / 2 - 3, kx1, -D / 2, 3.0, "#8a9094", "#d8dcdc", "#e8e8e8", { closed: true });
+  l.room("Kitchen", -W / 2, -D / 2 - 3, kx1, -D / 2, 3.0, "#8a9094", "#d8dcdc", "#e8e8e8", TILED_ROOM, { closed: true });
   const passX = (-W / 2 + kx1) / 2;
   l.hatch(passX, -D / 2, "x", 2.4, 1.0, 2.0);
   l.prop("pass", passX, -D / 2, { w: 2.4 });
@@ -620,7 +631,7 @@ function fastfood(inp: LayoutInput, r: Rand, seed: number, W: number, D: number,
   const pizza = /pitsa|pizza/.test(n),
     burger = /burger|kuningas/.test(n);
   const [main, trim] = kiosk ? ["#d12a2a", "#f4f4f4"] : pizza ? ["#2e6b3a", "#d12a2a"] : burger ? ["#d12a2a", "#ffd23a"] : ["#2e8a3a", "#ffd23a"];
-  l.room("Grilli", -W / 2, -D / 2, W / 2, D / 2, h, kiosk ? "#cfd2cc" : "#d8c8a8", kiosk ? "#eceee8" : pizza ? "#f2dcb0" : "#f4ecd8", "#f6f6f2");
+  l.room("Grilli", -W / 2, -D / 2, W / 2, D / 2, h, kiosk ? "#cfd2cc" : "#d8c8a8", kiosk ? "#eceee8" : pizza ? "#f2dcb0" : "#f4ecd8", "#f6f6f2", TILED_ROOM);
   const doorX = W / 2 - 2.0;
   exitDoor(l, doorX, D, 1.4, "#9ab8c8");
 
@@ -728,7 +739,7 @@ export const HOTEL_ROOM_X = 40;
 function hotel(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): InteriorLayout {
   const l = new L(r);
   const h = 3.6;
-  l.room("Lobby", -W / 2, -D / 2, W / 2, D / 2, h, "#6a4a32", r.pick(["#c9b08a", "#b89a74", "#d4bd98"]), "#7a5838", { logs: true });
+  l.room("Lobby", -W / 2, -D / 2, W / 2, D / 2, h, "#6a4a32", r.pick(["#c9b08a", "#b89a74", "#d4bd98"]), "#7a5838", LOG_ROOM);
   const doorX = 0;
   exitDoor(l, doorX, D, 1.8, "#4a3424");
   const rz = -D / 2 + 2.0;
@@ -804,7 +815,7 @@ function hotel(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): I
 
   const rw = 5.6,
     rd = 5.0;
-  l.room("Room", RX - rw / 2, -rd / 2, RX + rw / 2, rd / 2, 2.7, "#8a6a4a", "#e6dcc8", "#f4efe6");
+  l.room("Room", RX - rw / 2, -rd / 2, RX + rw / 2, rd / 2, 2.7, "#8a6a4a", "#e6dcc8", "#f4efe6", PLASTERED_ROOM);
   l.prop("liftDoor", RX, rd / 2 - 0.06, { yaw: 0, s: "room" });
   l.point("lift", RX, rd / 2 - 0.5, 0.7, "Back down to the lobby", { x: -W / 2 + 1.2, z: liftZ, yaw: -H_PI });
   l.prop("bed", RX - 0.9, -rd / 2 + 1.1, { w: 1.7, d: 2.1, c: "#f3f0ea", c2: "#7a2a2a" });
@@ -847,7 +858,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const l = new L(r);
   const W = 7,
     D = 5;
-  l.room("Changing room", -W / 2, -D / 2, W / 2, D / 2, 2.8, "#a8b4b4", "#c8a070", "#d8b888", { logs: true });
+  l.room("Changing room", -W / 2, -D / 2, W / 2, D / 2, 2.8, "#a8b4b4", "#c8a070", "#d8b888", LOG_ROOM);
   exitDoor(l, 1.8, D, 1.2, "#6a4a2a");
   l.prop("lockers", W / 2 - 0.25, 0, { yaw: FACE.east, n: 6 });
   l.solid(W / 2 - 0.25, 0, 0.5, 3.0);
@@ -867,7 +878,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
     sx1 = 1.0,
     sz0 = -D / 2 - 4.2,
     sz1 = -D / 2;
-  l.room("Sauna", sx0, sz0, sx1, sz1, 2.4, "#6a4a30", "#c08850", "#a87040", { logs: true });
+  l.room("Sauna", sx0, sz0, sx1, sz1, 2.4, "#6a4a30", "#c08850", "#a87040", LOG_ROOM);
   l.door(-0.4, sz1, "x", 0.8, "#b07a40");
   l.openings[l.openings.length - 1].swing = 1;
   l.prop("sign", -0.4, sz1 + 0.06, { y: 2.3, yaw: PI, s: "SAUNA  ♨ 90 °C", c: "#ffe3b0", c2: "#5a2a10", w: 1.3, h: 0.3 });
@@ -892,7 +903,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
     ox1 = -W / 2,
     oz0 = -4.5,
     oz1 = 5.5;
-  l.room("Avanto", ox0, oz0, ox1, oz1, 30, "#e8f0f6", "#fff", "#fff", { outdoor: true });
+  l.room("Avanto", ox0, oz0, ox1, oz1, 30, "#e8f0f6", "#fff", "#fff", YARD, { outdoor: true });
   l.prop("deck", -W / 2 - 1.5, 1.2, { w: 3.0, d: 2.2 });
   const hx = ox0 + 4.0,
     hz = 0.5;
@@ -927,7 +938,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
 function rental(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): InteriorLayout {
   const l = new L(r);
   const h = 3.4;
-  l.room("Rental", -W / 2, -D / 2, W / 2, D / 2, h, "#3a3f46", "#e2e2dc", "#f0f0f0");
+  l.room("Rental", -W / 2, -D / 2, W / 2, D / 2, h, "#3a3f46", "#e2e2dc", "#f0f0f0", PAINTED_ROOM);
   const doorX = W / 2 - 2.2;
   exitDoor(l, doorX, D, 1.6, "#2a5a8a");
   const cz = -D / 2 + 2.0;
@@ -971,7 +982,7 @@ function rental(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): 
 function shop(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): InteriorLayout {
   const l = new L(r);
   const h = 3.6;
-  l.room("Shop", -W / 2, -D / 2, W / 2, D / 2, h, "#c8cac4", "#eceee8", "#f6f6f2");
+  l.room("Shop", -W / 2, -D / 2, W / 2, D / 2, h, "#c8cac4", "#eceee8", "#f6f6f2", { ...TILED_ROOM, floor: "slabs" });
   const doorX = W / 2 - 2.0;
   exitDoor(l, doorX, D, 1.8, "#9ab8c8");
   const ckx = doorX - 2.8;
@@ -1031,7 +1042,7 @@ function cabin(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const W = 9,
     D = 7,
     h = 2.8;
-  l.room("Mökki", -W / 2, -D / 2, W / 2, D / 2, h, "#7a5432", "#a06a3a", "#7a4e2a", { logs: true });
+  l.room("Mökki", -W / 2, -D / 2, W / 2, D / 2, h, "#7a5432", "#a06a3a", "#7a4e2a", LOG_ROOM);
   exitDoor(l, -W / 2 + 1.5, D, 1.0, "#5a3a20");
   l.prop("fireplace", -W / 2 + 0.45, -D / 2 + 1.6, { yaw: FACE.west });
   l.solid(-W / 2 + 0.45, -D / 2 + 1.6, 0.9, 1.8);

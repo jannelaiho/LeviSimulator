@@ -25,6 +25,8 @@ import {
 import { snowLook, snowShell } from "./snowShell";
 import { BUDGET } from "../render/budget";
 import { artMaterial } from "../art/hooks";
+import { addOwnersKit } from "../ownsled/kit";
+import { isSledPaint } from "../ownsled/paints";
 
 const MAT = {
   dark: new THREE.MeshLambertMaterial({ color: 0x1c2026 }),
@@ -381,6 +383,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
   };
   if (kind === "kicksled") kicksled(m);
   else fromShape(m, vehicleShape(kind, carVariant(color)), kind);
+  if (kind === "snowmobile" && isSledPaint(pc)) addOwnersKit(m);
   if (updates.has(m)) requestDetails();
   body.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material === MAT.snow) {

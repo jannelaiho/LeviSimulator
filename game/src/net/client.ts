@@ -5,7 +5,7 @@ import { validThrown } from "./protocol";
 import { FX_LOOT, weaponFull } from "./protocol";
 import { FX_DROPS, FX_ROBBERY } from "./protocol";
 import { HELLO_WATCH, validCamId } from "./protocol";
-import { FX_BEARS, FX_EMOTE_EXT, FX_CROWD, FX_GROUPCALL, FX_NPCS, FX_SKIERS, FX_ANIMALS, FX_HUNTERS, FX_TALK } from "./protocol";
+import { FX_AUDIENCE, FX_BEARS, FX_EMOTE_EXT, FX_CROWD, FX_GROUPCALL, FX_NPCS, FX_SKIERS, FX_ANIMALS, FX_HUNTERS, FX_TALK } from "./protocol";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
 import { statsOptOut } from "../telemetry/optout";
 import { CLOSE_RECONNECTING, RESUME_GRACE_MS } from "./resume";
@@ -35,6 +35,7 @@ export interface NetHandlers {
   status(s: NetStatus, why: string): void;
   feed?(m: unknown[]): void;
   viewers?(counts: Record<string, number>): void;
+  watchers?(count: number): void;
 }
 
 export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
@@ -42,10 +43,12 @@ export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 export const npcHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Welcome) => void) | null } = { on: null, welcome: null };
 
-const FX = FX_LOOT | FX_ROBBERY | FX_DROPS | FX_GROUPCALL | FX_EMOTE_EXT | FX_NPCS | FX_CROWD | FX_BEARS | FX_SKIERS | FX_ANIMALS | FX_HUNTERS | FX_TALK;
+const FX =
+  FX_LOOT | FX_ROBBERY | FX_DROPS | FX_GROUPCALL | FX_EMOTE_EXT | FX_NPCS | FX_CROWD | FX_BEARS | FX_SKIERS | FX_ANIMALS | FX_HUNTERS | FX_TALK | FX_AUDIENCE;
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60];
 const PONG_TIMEOUT_MS = 13_000;
+const ANSWER_TIMEOUT_MS = 13_000;
 const WAKE_QUIET_MS = 5_000;
 const WAKE_PROBE_MS = 4_000;
 const TAB_KEY = "levisim.net.tab";
@@ -99,6 +102,8 @@ export class NetClient {
   private heardAt = 0;
   private lateHellos = 0;
   private pingOut = 0;
+  /** when the oldest message the room must answer went out, 0 when nothing is owed; pongs do not count, because they come without the room running */
+  private askedAt = 0;
   private openTimer = 0;
   private stopped = true;
   private fatal = false;
@@ -163,12 +168,21 @@ export class NetClient {
     this.open();
   }
 
+  /** brings the room's copy of my state up to date before a message it checks against that state */
+  beforeSend: (() => void) | null = null;
+
+  private asked(): void {
+    if (!this.askedAt) this.askedAt = performance.now();
+  }
+
   get isOnline(): boolean {
     return this.status === "online";
   }
 
   send(m: unknown[]): boolean {
     if (this.ws?.readyState !== WebSocket.OPEN || this.status !== "online") return false;
+    if (m[0] === "s") this.asked();
+    else this.beforeSend?.();
     this.ws.send(JSON.stringify(m));
     return true;
   }
@@ -217,12 +231,15 @@ export class NetClient {
       clearTimeout(this.openTimer);
       const [nick, look] = this.hello();
       ws.send(JSON.stringify(this.watch ? ["h", PROTO, nick, look, null, helloInfo(), FX, HELLO_WATCH] : ["h", PROTO, nick, look, SESSION, helloInfo(), FX]));
+      this.askedAt = 0;
+      this.asked();
       this.lastRx = performance.now();
       if (this.heardAt && Date.now() - this.heardAt > LATE_HELLO_MS) this.lateHellos++;
       this.pingOut = 0;
       this.pingTimer = window.setInterval(() => {
         const now = performance.now();
         if (this.ws === ws && this.pingOut && this.pingOut > this.lastRx && now - this.pingOut > PONG_TIMEOUT_MS) return this.failed("no reply");
+        if (this.ws === ws && this.askedAt && now - this.askedAt > ANSWER_TIMEOUT_MS) return this.failed("no answer");
         if (ws.readyState === WebSocket.OPEN) {
           if (!this.pingOut || this.pingOut < this.lastRx) this.pingOut = now;
           this.pingSent = performance.now();
@@ -260,6 +277,7 @@ export class NetClient {
       this.ping = this.ping < 0 ? rtt : this.ping * 0.7 + rtt * 0.3;
       return;
     }
+    this.askedAt = 0;
     let m: unknown;
     try {
       m = JSON.parse(data);
@@ -374,6 +392,9 @@ export class NetClient {
         h.viewers?.(counts);
         break;
       }
+      case "E":
+        if (typeof m[1] === "number") h.watchers?.(m[1]);
+        break;
       case "A":
       case "I":
       case "D":

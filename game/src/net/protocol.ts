@@ -62,6 +62,8 @@
  *   ["L", id, serverMs, entry, …]            a player's NPCs (not echoed; only to clients that announced FX_NPCS)
  *   ["W", {camId: viewers, …}]               (to watchers only) how many watchers are on each camera; sent on a change, at most
  *                                            once a second, and with every watcher's welcome
+ *   ["E", watchers]                          (only with FX_AUDIENCE, to players) how many webcam watchers hear this room; sent
+ *                                            when one comes or goes. Welcome.wt is the count on joining, missing for none
  */
 import { place } from "../place/index.ts";
 
@@ -170,8 +172,23 @@ export const FX_ANIMALS = 1024;
 export const FX_HUNTERS = 2048;
 /** the server takes the say kind in "l" (needs FX_NPCS and FX_CROWD); a client sends street-encounter lines only after the server announced this bit */
 export const FX_TALK = 4096;
+/** the server tells its players how many webcam watchers hear them ("E"); a client sends its state less often in an empty room only after the server announced this bit */
+export const FX_AUDIENCE = 8192;
 export const SERVER_FX =
-  FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS | FX_EMOTE_EXT | FX_SKIERS | FX_ANIMALS | FX_HUNTERS | FX_TALK;
+  FX_LOOT |
+  FX_DROPS |
+  FX_ROBBERY |
+  FX_WATCH_CHAT |
+  FX_NPCS |
+  FX_CROWD |
+  FX_GROUPCALL |
+  FX_BEARS |
+  FX_EMOTE_EXT |
+  FX_SKIERS |
+  FX_ANIMALS |
+  FX_HUNTERS |
+  FX_TALK |
+  FX_AUDIENCE;
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;
@@ -333,6 +350,8 @@ export interface Welcome {
   ft?: string;
   /** 1: this hello took back the slot the same page held before its connection dropped (src/net/resume.ts) */
   re?: 1;
+  /** webcam watchers in the room (FX_AUDIENCE) */
+  wt?: number;
 }
 
 /**

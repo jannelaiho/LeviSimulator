@@ -87,8 +87,7 @@ const SKI_SENDER_S = 120;
 /** metres: my forest animals are sent within ANIMAL_R of me, to a player within ANIMAL_SEE beyond that; the animals of a lower-id sharer within ANIMAL_R are theirs */
 const ANIMAL_R = 90;
 const ANIMAL_SEE = 120;
-/** seconds between poses of one animal, and a sender counts as able to send animals after a message of its carried one */
-const ANIMAL_S = 0.5;
+/** seconds a sender counts as able to send animals after a message of its carried one */
 const ANIMAL_SENDER_S = 20;
 /** the species code of the entry that only says "I share animals" */
 const ANIMAL_MARK = 15;
@@ -98,6 +97,8 @@ const HUNT_SEE = 220;
 const DOG_CODE = ANIMAL_KINDS.indexOf("dog");
 /** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
 const CROWD_S = 0.4;
+/** seconds since its last pose from which one of them is due: every second message, sent together so the messages between can be left out */
+const CROWD_DUE_S = CROWD_S - 0.05;
 /** milliseconds between poses of one of SLOW_KINDS at the slowest: CROWD_S is rounded up to whole messages, and one may be late */
 const SLOW_GAP_MS = 640;
 const SLOW_KINDS: ReadonlySet<number> = new Set([NPC_KIND.walker, NPC_KIND.hunter, NPC_KIND.skier]);
@@ -251,6 +252,8 @@ export class NpcShare {
   private says: { b: Body; code: number; t: number }[] = [];
   private nextSlot = 0;
   private sendT = 0;
+  private crowdTurn = false;
+  private crowdLeft = false;
   private beatT = 0;
   private markT = 0;
   private picks: Pick[] = [];
@@ -468,17 +471,25 @@ export class NpcShare {
     }
     if (playing && this.sendT >= SEND_S) {
       this.sendT = 0;
-      this.sendOwned();
+      if (this.d.net.remotes.map.size) this.sendOwned();
+      else this.unheard();
     }
     this.hidden = hidden;
     this.drawCopies(dt, hidden);
     this.drawVans(dt, hidden);
   }
 
+  /** nobody else is in the room: the first message after someone comes goes out at once */
+  private unheard(): void {
+    this.beatT = this.markT = BEAT_S;
+    this.says.length = this.takes.length = 0;
+  }
+
   /** the others may have left me out by now, and wait for the children I teach: the next message says I am here and carries them */
   private comeBack(): void {
     this.beatT = BEAT_S;
     this.sendT = SEND_S;
+    this.crowdLeft = true;
     for (const o of this.owned.values()) o.t = Math.max(o.t, CROWD_S);
   }
 
@@ -518,10 +529,11 @@ export class NpcShare {
       pz = s.player.z;
     const crowd = this.crowdOn;
     if (this.markT >= BEAT_S && this.animalsOn && keeps(s.player.mode) && !this.animalCeded(px, pz)) {
-      this.markT = 0;
+      this.markT = this.beatT = 0;
       this.d.send(["l", [255, NPC_KIND.animal, cm(px), cm(s.player.y), cm(pz), 0, 0, ANIMAL_MARK]]);
     }
     this.picks.length = 0;
+    this.crowdTurn = !this.crowdTurn;
     if (!s.interior) {
       for (const b of this.d.npcs.collisionBodies) {
         if (!b.fight || b.react) continue;
@@ -596,6 +608,7 @@ export class NpcShare {
     const cap = max - took;
     if (this.picks.length > cap) this.picks.sort((a, b) => a.d - b.d);
     const n = Math.min(cap, this.picks.length);
+    this.crowdLeft = this.picks.length > n;
     for (const [b, o] of this.owned) {
       o.seen = false;
       if (o.t > GONE_S) this.owned.delete(b);
@@ -637,6 +650,10 @@ export class NpcShare {
     }
   }
 
+  private due(o: Owned | undefined): boolean {
+    return (this.crowdTurn || this.crowdLeft) && !(o && o.t < CROWD_DUE_S);
+  }
+
   /** my walkers inside my crowd area, nearest a player who cedes it to me first, each at most every CROWD_S */
   private pickWalkers(px: number, pz: number): void {
     const t = this.takers;
@@ -646,8 +663,8 @@ export class NpcShare {
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - p.x, t[i + 1] - p.z));
       if (d > CROWD_SEE) return;
       const o = this.owned.get(p);
-      if (o && o.t < CROWD_S - 0.05) {
-        o.idle = 0;
+      if (!this.due(o)) {
+        if (o) o.idle = 0;
         return;
       }
       // one following the player is theirs: shown, never taken over
@@ -668,8 +685,8 @@ export class NpcShare {
       // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
       const d = this.takerDist(sk.x, sk.z);
       if (outside && this.takerDist(at.x, at.z) > SKI_R + SKI_SEE) return;
-      if (o && o.t < CROWD_S - 0.05) {
-        o.idle = 0;
+      if (!this.due(o)) {
+        if (o) o.idle = 0;
         return;
       }
       this.pick(sk, sk.look, NPC_KIND.skier, (outside ? 3000 : 2500) + d);
@@ -685,9 +702,8 @@ export class NpcShare {
     this.classes?.shareable((b) => {
       if (Math.hypot(b.x - px, b.z - pz) > KEEP_R || !this.watched(b.x, b.z)) return;
       const o = this.owned.get(b);
-      if (o && o.t < CROWD_S - 0.05) {
-        o.idle = 0;
-        o.kind = NPC_KIND.skier;
+      if (!this.due(o)) {
+        if (o) (o.idle = 0), (o.kind = NPC_KIND.skier);
         return;
       }
       this.pick(b, b.look, NPC_KIND.skier, FIGHT_R);
@@ -701,7 +717,7 @@ export class NpcShare {
     return d;
   }
 
-  /** my forest animals inside my area that a player who cedes it to me could see, each at most every ANIMAL_S */
+  /** my forest animals inside my area that a player who cedes it to me could see, each at most every CROWD_S */
   private pickAnimals(px: number, pz: number): void {
     const t = this.takers;
     this.d.npcs.forest.shareable((a, b) => {
@@ -710,8 +726,8 @@ export class NpcShare {
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - a.x, t[i + 1] - a.z));
       if (d > ANIMAL_R + ANIMAL_SEE) return;
       const o = this.owned.get(b);
-      if (o && o.t < ANIMAL_S - 0.05) {
-        o.idle = 0;
+      if (!this.due(o)) {
+        if (o) o.idle = 0;
         return;
       }
       this.pick(b, null, NPC_KIND.animal, 3500 + d, false, 0, a);
@@ -729,8 +745,8 @@ export class NpcShare {
     };
     const fresh = (b: Body): boolean => {
       const o = this.owned.get(b);
-      if (o && o.t < CROWD_S - 0.05) {
-        o.idle = 0;
+      if (!this.due(o)) {
+        if (o) o.idle = 0;
         return false;
       }
       return true;

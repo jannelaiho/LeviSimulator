@@ -39,6 +39,8 @@ Every merge waits for the T0 check on GitHub (tools/t0-gate.sh): one that did no
 GitHub starts none within 3 minutes, or leaves it unfinished for 30, the merge goes on without it.
 main gets one commit per pull request: the pull request title plus " (#N)", with no body and no trailers.
 GitHub makes it, so a branch that is only behind main needs no rebase; one that conflicts with main is refused.
+--labelled-at SECONDS (Unix time at which the "ready to merge" label was added) refuses the merge when main has since changed one of
+the same files, documents aside: the branch was checked with an older main then.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
 their branches are left for the fork owner to clean up.
 Exit codes: 0 merged, 3 refused (a requirement is unmet or the pull request moved), 2 any other error.
@@ -70,6 +72,7 @@ docs_only=false
 comment_only=false
 rebased_after_review=false
 same_account_agent_review=false
+labelled_at=
 repo=
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -118,6 +121,11 @@ while [ "$#" -gt 0 ]; do
       confirm=true
       shift
       ;;
+    --labelled-at)
+      [ "$#" -ge 2 ] || fail "--labelled-at requires a Unix time in seconds"
+      labelled_at=$2
+      shift 2
+      ;;
     --repo)
       [ "$#" -ge 2 ] || fail "--repo requires OWNER/REPO"
       repo=$2
@@ -142,6 +150,7 @@ done
 [ -n "$pr" ] || fail "pull request number is required"
 [ -n "$worktree" ] || fail "--worktree is required"
 [ -n "$reviewed_sha" ] || fail "--reviewed-sha is required"
+case "$labelled_at" in *[!0-9]*) fail "--labelled-at must be a Unix time in seconds" ;; esac
 if [ "${worktree#/}" = "$worktree" ]; then
   worktree="$PWD/$worktree"
 fi
@@ -442,6 +451,25 @@ remote_sha=$(github_retry 'read the remote branch' git -C "$worktree" ls-remote 
 remote_sha=${remote_sha%%[[:space:]]*}
 [ "$current_head" = "$head_sha" ] && [ "$remote_sha" = "$head_sha" ] ||
   refuse "PR head moved during verification; review and rerun checks"
+
+# files_changed FROM TO: the files a change touches, without documents.
+files_changed() {
+  touched=$(git -C "$worktree" -c core.quotePath=false diff --name-only --no-renames "$1" "$2") || return 1
+  printf '%s\n' "$touched" | grep -Ev '^$|\.md$|^\.claude/skills/|^docs/' || [ $? = 1 ]
+}
+if [ -n "$labelled_at" ]; then
+  github_retry 'fetch main' git -C "$worktree" fetch -q origin || exit 2
+  own_files=$(files_changed "$head_base" "$head_sha") || fail "git could not list the files of the branch"
+  # ship-pr.sh looks at main a few seconds before it adds the label.
+  landed_since=$(git -C "$worktree" log --first-parent --since="@$((labelled_at - 10))" --format=%H origin/main "^$head_sha") ||
+    fail "git could not list what main gained since the label"
+  for landed in $landed_since; do
+    landed_files=$(files_changed "$landed^" "$landed") || fail "git could not list the files of $landed"
+    [ -n "$own_files" ] && [ -n "$landed_files" ] || continue
+    same_files=$(printf '%s\n' "$landed_files" | grep -Fx -- "$own_files") || continue
+    refuse "main changed the same files after the label was added: $(printf '%s\n' "$same_files" | paste -sd ' ' -) (commit $landed); run tools/ship-pr.sh, which checks the branch with the newest main and adds the label again"
+  done
+fi
 
 # One commit on main per pull request. GitHub builds it, so it cannot be a fast-forward: the sha makes it
 # refuse if the head moved, and the empty message keeps the branch's commit messages and any trailers out of main.

@@ -99,10 +99,10 @@ chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH" GH_RETRY_SECONDS=0 TEST_ORIGIN="$tmp/origin.git" TEST_MERGED="$tmp/merged" TEST_PUTS="$tmp/puts"
 
 run_merge() {
-  local status=0
+  local status=0 args=(${LABELLED_AT:+--labelled-at "$LABELLED_AT"})
   rm -f "$TEST_MERGED" "$TEST_MERGED.closed" "$TEST_PUTS" "$TEST_PUTS.reads"
   (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --repo upstream/project --worktree "$tmp/merge-pr-42" \
-    --reviewed-sha "$TEST_REVIEWED" --checks-passed --confirm) >"$tmp/output" 2>&1 || status=$?
+    --reviewed-sha "$TEST_REVIEWED" --checks-passed ${args[@]+"${args[@]}"} --confirm) >"$tmp/output" 2>&1 || status=$?
   printf '%s' "$status"
 }
 
@@ -165,5 +165,47 @@ outage long 2 6 2 'merge-pr: the squash merge request failed: GitHub was down: c
 outage moved 3 2 2 'GitHub refused the squash merge'
 outage closed 2 1 2 'the pull request is now closed'
 printf '%s\n' 'PASS merge rides out an outage at the merge request without merging twice, a moved head or a closed pull request'
+
+# land AT FILE LINE: another pull request changes FILE on main at AT, after the merge checkout was made.
+land() {
+  mkdir -p "$(dirname "$tmp/seed/$2")"
+  printf '%s\n' "$3" >"$tmp/seed/$2"
+  as_person -C "$tmp/seed" add "$2"
+  GIT_COMMITTER_DATE="@$1 +0000" as_person -C "$tmp/seed" commit -q -m "land $2"
+  git -C "$tmp/seed" push -q "$tmp/origin.git" main
+}
+feature_shared() {
+  printf 'zero\none\ntwo\nthree\n' >"$tmp/seed/shared.ts"
+  mkdir -p "$tmp/seed/docs"
+  echo feature >"$tmp/seed/docs/note.md"
+  as_person -C "$tmp/seed" add .
+  as_person -C "$tmp/seed" commit -q -m feature
+}
+# Every case has the label at T, 1000 s ahead of the commits setup makes.
+T=$(($(date +%s) + 1000))
+labelled() {
+  local expected=$1 message=$2 case=$3
+  status=$(LABELLED_AT=$T run_merge)
+  [[ $status == "$expected" ]] && grep -Fq -- "$message" "$tmp/output" || {
+    cat "$tmp/output" >&2; echo "FAIL main moved after the label: $case (status $status)" >&2; exit 1; }
+  [[ $expected == 0 || ! -e $TEST_PUTS ]] || { echo "FAIL $case still asked GitHub to merge" >&2; exit 1; }
+}
+setup feature_shared
+land $((T + 5)) shared.ts $'one\ntwo\nthree\nmain\nlater'
+land $((T + 6)) other.ts other
+labelled 3 'merge-pr: main changed the same files after the label was added: shared.ts (commit' 'the same file, a commit below the newest'
+setup feature_shared
+land $((T - 5)) shared.ts $'one\ntwo\nthree\nmain\nlater'
+labelled 3 'shared.ts (commit' 'the same file while the label was being added'
+setup feature_shared
+land $((T - 60)) shared.ts $'one\ntwo\nthree\nmain\nlater'
+labelled 0 'Squash-merged PR #42' 'the same file before the label'
+setup feature_shared
+land $((T + 5)) other.ts other
+labelled 0 'Squash-merged PR #42' 'another file'
+setup feature_shared
+land $((T + 5)) docs/other.md other
+labelled 0 'Squash-merged PR #42' 'a document'
+printf '%s\n' 'PASS merge refuses a branch when main changed the same code file after the label'
 
 printf '%s\n' 'PASS merge squashes a branch that is only behind main and refuses one that conflicts'

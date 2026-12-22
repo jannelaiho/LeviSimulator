@@ -23,12 +23,12 @@ case "$*" in
     jq -n --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
       '{state:"open",merged:$merged,draft:$draft,head:{sha:"abc123",ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
   'api repos/up/project/pulls/7 --jq .merged')
-    if labelled && [ "$OUTCOME" = merge ]; then echo true; else echo false; fi ;;
+    if labelled && { [ "$OUTCOME" = merge ] || [ "$(grep -c '^label$' "$CALLS")" -gt "${REFUSALS:-99}" ]; }; then echo true; else echo false; fi ;;
   'api --paginate --slurp repos/up/project/issues/7/comments?per_page=100')
     if labelled && [ "$OUTCOME" = refuse ]; then
-      jq -n --arg refusal "${REFUSAL:-Not merged: no passing test:pr record}" '[[{id:10,user:{login:"github-actions[bot]"},body:"Not merged: an old refusal"},
+      jq -n --argjson id "$((11 + $(grep -c '^label$' "$CALLS")))" --arg refusal "${REFUSAL:-Not merged: no passing test:pr record}" '[[{id:10,user:{login:"github-actions[bot]"},body:"Not merged: an old refusal"},
                {id:11,body:"<!-- test:pr record -->\n- Tested: `abc`\n- Selection: `smoke`",html_url:"https://example.invalid/r"},
-               {id:12,user:{login:"github-actions[bot]"},body:$refusal}]]'
+               {id:$id,user:{login:"github-actions[bot]"},body:$refusal}]]'
     elif [ -n "${NO_RECORD:-}" ]; then
       jq -n '[[]]'
     else
@@ -41,7 +41,8 @@ case "$*" in
   'api -X POST repos/up/project/pulls/7/ccr/ready_for_review') echo ready >>"$CALLS" ;;
   'api -X DELETE repos/up/project/issues/7/labels/ready%20to%20merge') echo unlabel >>"$CALLS"; lost unlabel
     [ "$(grep -c '^unlabel$' "$CALLS")" = 1 ] || { echo 'gh: Label does not exist (HTTP 404)' >&2; exit 1; } ;;
-  'api repos/up/project/issues/7/labels -f labels[]=ready to merge') echo label >>"$CALLS"; lost label ;;
+  'api repos/up/project/issues/7/labels -f labels[]=ready to merge') echo label >>"$CALLS"; lost label
+    [ -z "${MOVES_AFTER_LABEL:-}" ] || git -C "$HUB" update-ref refs/heads/main "$SECOND_MAIN" ;;
   'api repos/up/project/commits/abc123/check-runs?check_name=T0&filter=all&per_page=100')
     [ -n "${RETRY:-}" ] || ! labelled || { echo 'the T0 check was read after the label' >&2; exit 1; }
     jq -n --arg c "${T0:-success}" '{check_runs:[{id:1,name:"T0",status:"completed",conclusion:$c,app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/5/job/6"}]}' ;;
@@ -62,6 +63,7 @@ second_main=$(commit second)
 branch_head=$(commit branch)
 git -C "$hub" update-ref refs/heads/main "$first_main"
 git -C "$hub" update-ref refs/pull/7/head "$branch_head"
+export HUB=$hub SECOND_MAIN=$second_main
 mkdir "$tmp/work"
 cd "$tmp/work"
 git init -q
@@ -113,6 +115,14 @@ DRAFT=false LABEL='ready to merge' ship 0 'MERGED' --confirm
 OUTCOME=refuse ship 1 'Not merged: no passing test:pr record' --confirm
 ! grep -Fq 'an old refusal' "$tmp/output"
 grep -Fq 'NOT MERGED: pull request 7 was refused' "$tmp/output"
+same_files='Not merged: merge-pr: main changed the same files after the label was added: a.ts (commit abc); run tools/ship-pr.sh'
+OUTCOME=refuse REFUSALS=1 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
+[ "$(paste -sd' ' "$CALLS")" = 'ready label label' ]
+MOVES_AFTER_LABEL=1 OUTCOME=refuse REFUSALS=1 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
+[ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main" ]
+git -C "$hub" update-ref refs/heads/main "$first_main"
+OUTCOME=refuse REFUSAL=$same_files ship 1 'NOT MERGED: pull request 7 was refused' --confirm
+[ "$(paste -sd' ' "$CALLS")" = 'ready label label label label' ]
 OUTCOME=silent ship 1 'no answer from the merge workflow within 0 s' --confirm --timeout 0
 # A refusal about main moving retries only from the pull request's own branch (the mock reports none), so here it just fails.
 OUTCOME=refuse REFUSAL='Not merged: GitHub refused the squash merge; rebase it' ship 1 'NOT MERGED' --confirm

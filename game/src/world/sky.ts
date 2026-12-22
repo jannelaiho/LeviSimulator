@@ -338,6 +338,7 @@ export class Sky {
       sun: 0,
       cloud: 0,
       snow: 0,
+      aurora: 0,
       wind: 0,
       blizzard: 0,
       uniforms: this.domeMat.uniforms,
@@ -514,6 +515,7 @@ export class Sky {
       a.sun = S;
       a.cloud = cl;
       a.snow = weather.snow;
+      a.aurora = this.auroraVis();
       a.wind = Math.hypot(weather.windX, weather.windZ);
       a.blizzard = bz;
       this.artOnSky(a);

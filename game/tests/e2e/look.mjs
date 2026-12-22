@@ -454,11 +454,12 @@ async function setScene(page, { date, time, weather }) {
     }, WEATHER[weather]);
     scene.weather = weather;
   }
-  if (date !== scene.roadsAt) {
-    // the roads thaw or freeze towards the season over about ten seconds, after the start too
+  const roads = [scene.date, scene.time, scene.weather].join();
+  if (roads !== scene.roadsAt) {
+    // the roads thaw or freeze towards the season and weather over about ten seconds, after the start too
     if (SEED === null) await page.waitForTimeout(ROADS_SETTLE_MS);
     else await frames(page, Math.ceil(ROADS_SETTLE_MS / SEED_STEP_MS));
-    scene.roadsAt = date;
+    scene.roadsAt = roads;
     // the shared clock only goes forward: turning it back five minutes would take a day and end a storm
     if (time && !(await page.evaluate(() => window.__levi.state.clockShared))) await setClock(page, time);
   }

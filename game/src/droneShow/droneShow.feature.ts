@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { audio, ROTOR } from "../audio";
 import { Repeat } from "../audio/repeat";
@@ -305,6 +306,7 @@ const settle = (k: Show, take: Take): void => {
   const y = k.ctx.world.heightAt(x, z) + 1.4;
   audio.playOutdoors(take === "return" ? "clack" : "cash", x, y, z, { gain: 0.7 });
   if (take === "return") audio.playOutdoors("cheer", x, y, z, { gain: 0.6, delay: 0.5 });
+  deed(k.ctx.state(), "drone");
   const text = take === "return" ? (wreck ? LINES.returnedWreck(eur) : LINES.returned(eur)) : wreck ? LINES.soldWreck(eur) : LINES.sold(eur);
   k.held = null;
   k.events.setErrand("drone", null);

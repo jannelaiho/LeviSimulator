@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { audio, type PlayOpts } from "../audio";
@@ -208,6 +209,7 @@ function installCoupleAction(st: WeddingSt): void {
         sound(st, "cheer", h.x, h.z, { gain: 0.8 });
         sound(st, "applause", h.x, h.z, { gain: 0.8, delay: 0.4 });
         reset(st);
+        deed(st.ctx.state(), "cake");
         st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.done(eur, left), kind: "good" } });
       },
       at: () => {

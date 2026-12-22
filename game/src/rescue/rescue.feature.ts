@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { Actors, type Actor } from "../events/actors";
@@ -130,6 +131,7 @@ export class Rescue {
       heightAt: (x: number, z: number) => number;
       base: () => { x: number; z: number };
       pay: (eur: number, text: string) => void;
+      towedHome?: () => void;
       addStanding: () => boolean;
       actors: Actors;
       scene: THREE.Object3D;
@@ -183,6 +185,7 @@ export class Rescue {
         if (delivered(c, b.x, b.z)) {
           this.finish(c);
           this.sound("cheer", c.x, c.z, { gain: 0.6 });
+          this.o.towedHome?.();
           this.o.pay(TOW_FEE, TOW_LINE(TOW_FEE, this.o.addStanding()));
         }
       }
@@ -359,6 +362,7 @@ export default defineFeature("rescue", {
       base: () => ({ x: events.places.torch.base[0], z: events.places.torch.base[1] }),
       pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
       addStanding: () => addHelp(ctx.state()),
+      towedHome: () => deed(ctx.state(), "skier"),
       actors,
       scene: ctx.scene,
     });

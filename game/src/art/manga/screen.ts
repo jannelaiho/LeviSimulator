@@ -25,28 +25,7 @@ float viewZ( float d ) { return ( uProj.z * uProj.w ) / ( ( uProj.w - uProj.z ) 
 vec2 texel( vec2 uv ) { return ( floor( uv * uRes ) + 0.5 ) / uRes; }
 float invZ( vec2 uv ) { return -1.0 / viewZ( texture2D( tDepth, texel( uv ) ).r ); }
 
-// a brush running out of ink: long streaks along x, solid at 1, bare at 0
-float dry( vec2 p, float cov ) {
-  if ( cov <= 0.0 ) return 0.0;
-  if ( cov >= 1.0 ) return 1.0;
-  float n = 0.62 * vn( vec2( p.x * 0.006, p.y * 0.21 ) ) + 0.38 * vn( vec2( p.x * 0.03 + 7.0, p.y * 0.55 ) );
-  return smoothstep( -0.05, 0.05, n - 0.78 + 0.6 * cov );
-}
-
 ${SKY_INK}
-
-// short pen strokes for the half shade, pulled in bundles that never quite line up
-float strokes( vec2 pg, float cov ) {
-  vec2 q = mat2( 0.82, 0.57, -0.57, 0.82 ) * pg;
-  float row = floor( q.x / 34.0 + 0.35 * vn( q * 0.02 ) );
-  float tilt = ( hash( vec2( row, 4.0 ) ) - 0.5 ) * 0.4;
-  float y = q.y / 6.2 + tilt * q.x / 6.2 + 0.6 * vn( q * 0.03 ) + hash( vec2( row, 1.0 ) );
-  float k = abs( fract( y ) - 0.5 ) * 2.0;
-  float along = fract( q.x / 34.0 + 0.35 * vn( q * 0.02 ) );
-  float len = hash( vec2( floor( y ), row ) );
-  float w = cov * smoothstep( 0.0, 0.12, along ) * smoothstep( 1.02 - 0.3 * len, 0.6 - 0.3 * len, along );
-  return smoothstep( w + 0.12, w - 0.12, k ) * step( 0.05, w );
-}
 
 vec3 at( vec2 uv ) {
   vec2 c = texel( uv );
@@ -59,14 +38,23 @@ float upFacing( vec2 uv ) {
   return step( 0.6, abs( ( mat3( uCam ) * n ).y ) / max( length( n ), 1e-9 ) );
 }
 
-vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
-  // a material that draws its own ink writes this alpha; green is paper
+float lightAt( vec2 uv ) {
+  float a = texture2D( tColor, uv ).a;
+  return a < 0.35 ? 1.0 : ( a - 0.4 ) / 0.6;
+}
+// how much the surface turns through the light: a flat wall gives 0, also right beside its own edge
+float turning( float L ) {
+  vec2 o = 10.0 * uS / uRes;
+  float x = min( abs( L - lightAt( gUv + vec2( o.x, 0 ) ) ), abs( L - lightAt( gUv - vec2( o.x, 0 ) ) ) );
+  float y = min( abs( L - lightAt( gUv + vec2( 0, o.y ) ) ), abs( L - lightAt( gUv - vec2( 0, o.y ) ) ) );
+  return smoothstep( 0.007, 0.03, max( x, y ) );
+}
+
+vec2 shape( vec4 g, vec2 pg, float flat_ ) {
+  // a material that draws itself writes this alpha; green 1 is paper, 0.5 the middle tone, 0 ink
   if ( abs( g.a - 0.35 ) < 0.012 ) return vec2( 1.0 - g.g, 1.0 );
-  // the same under a headlight or by a fire: its shade goes and its marks, in blue, stay
-  if ( g.a > 0.03 && g.a < 0.3 && g.r > 0.995 && g.b < 0.9 ) {
-    float lit = smoothstep( 0.0, 0.32, 1.0 - g.a / 0.3 );
-    return vec2( max( step( 0.5, g.b ), ( 1.0 - g.g ) * step( lit, 0.2 + 0.7 * vn( pg * 0.08 ) ) ), 1.0 );
-  }
+  // the same under a headlight or by a fire: its shade goes and its marks, where blue is under 0.8, stay
+  if ( g.a > 0.03 && g.a < 0.3 && g.r > 0.995 && g.b > 0.02 && g.b < 0.9 ) return vec2( g.a < 0.27 ? 0.4 * max( 0.8 - g.b, 0.0 ) : 1.0 - g.g, 1.0 );
   vec3 a = sqrt( clamp( g.rgb, 0.0, 1.0 ) );
   float lum = dot( a, vec3( 0.32, 0.53, 0.15 ) );
   float lamp = g.a < 0.35 ? clamp( 1.0 - g.a / 0.3, 0.0, 1.0 ) : 0.0;
@@ -76,38 +64,30 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   if ( lamp > 0.98 && lum > 0.4 ) return vec2( 0.0, 1.0 );
   // a darker thing needs more light before the paper shows: black cloth never gets there, wood and paint keep a lit side
   float need = mix( 1.1, 0.27, smoothstep( 0.14, 0.6, lum ) );
-  float edge = L + 0.05 * ( vn( pg * 0.12 ) - 0.5 );
+  // the brush wanders where the light turns; on a flat wall that sits right at the limit it would only leave specks
+  float turn = abs( L - need ) < 0.045 ? turning( L ) : 1.0;
+  float edge = L + 0.05 * turn * ( vn( pg * 0.12 ) - 0.5 );
   float body = 1.0 - smoothstep( 0.17, 0.18, lum );
   float snow = step( 0.7, lum ) * step( mx - mn, 0.22 );
-  float shade = 1.0 - smoothstep( need - 0.015, need + 0.015, edge );
-  if ( snow > 0.5 && flat_ > 0.5 && uOutdoor > 0.5 && g.a >= 0.35 ) {
-    // a cast shadow is solid until cloud takes the sun; a slope turned away from the sun gets the dry brush
-    float clear_ = 1.0 - smoothstep( 0.2, 0.8, uAir.x );
-    float solid = dry( pg, ( 1.0 - smoothstep( 0.05, 0.08, L ) ) * mix( 0.3, 1.0, clear_ ) );
-    shade = max( solid, dry( mat2( 0.985, -0.17, 0.17, 0.985 ) * pg, 0.6 * smoothstep( 0.42, 0.12, L ) * mix( 0.6, 1.0, clear_ ) * ( 1.0 - uNight ) ) );
-  }
-  float dark = uNight * uOutdoor;
-  if ( dark > 0.0 ) {
-    float lit = smoothstep( 0.0, 0.32, lamp );
-    if ( snow > 0.5 && flat_ > 0.5 ) {
-      float fall = lit > 0.98 ? 0.0 : dry( pg, dark * ( 0.5 + 0.35 * shade ) * ( 1.0 - 0.5 * smoothstep( 40.0, 160.0, dist ) ) * ( 1.0 - lit ) );
-      return vec2( max( fall, shade * step( dark, 0.5 ) * step( lit, 0.05 ) ), 1.0 );
-    }
-    if ( dark > 0.5 ) return vec2( max( body, lit > 0.05 ? 0.0 : shade ), 0.0 );
-  }
-  float half_ = ( 1.0 - smoothstep( need + 0.15, need + 0.19, L ) ) * ( 1.0 - snow ) * ( 1.0 - smoothstep( 0.1, 0.5, dark ) );
-  float pen = dist < 70.0 && half_ > 0.0 ? strokes( pg, 0.42 * half_ ) : 0.0;
-  float haze = smoothstep( 120.0, 500.0, dist ) * uOutdoor;
-  return vec2( max( max( body * step( haze, 0.9 ), pen ), shade * step( haze, 0.4 ) ), snow );
+  float soft = mix( 0.002, 0.015, turn );
+  float shade = 1.0 - smoothstep( need - soft, need + soft, edge );
+  // three paints: pale, middle and dark, each a step darker than the last, in the light and in the shade
+  float dark = 1.0 - 0.5 * smoothstep( 0.28, 0.3, lum ) - 0.5 * smoothstep( 0.4, 0.42, lum );
+  float dusk = uNight * uOutdoor;
+  bool drift = snow > 0.5 && flat_ > 0.5 && uOutdoor > 0.5;
+  // unlit snow is the middle tone at night, so the lit side of a person has to stay well above it
+  float level = max( body, mix( mix( 0.42, 0.2, dusk ) * dark, 0.5 + 0.3 * dark, shade ) );
+  if ( drift ) level = mix( 0.5 * ( 1.0 - smoothstep( 0.05, 0.08, L ) ) * mix( 1.0, 0.3, smoothstep( 0.2, 0.8, uAir.x ) ), 0.36, dusk );
+  if ( lamp > 0.02 ) level = mix( level, max( body, 0.42 * dark ), dusk );
+  return vec2( level, drift ? 1.0 : snow );
 }
 
 // is the thing behind this edge black too? only then does the edge need a pale line to show
 float darkAt( vec2 uv ) {
-  if ( texture2D( tDepth, texel( uv ) ).r >= 0.999999 ) return max( uNight, 0.8 * uAir.y );
+  if ( texture2D( tDepth, texel( uv ) ).r >= 0.999999 ) return uNight;
   vec4 g = texture2D( tColor, uv );
   float lum = dot( sqrt( clamp( g.rgb, 0.0, 1.0 ) ), vec3( 0.32, 0.53, 0.15 ) );
-  float need = mix( 1.1, 0.27, smoothstep( 0.14, 0.6, lum ) );
-  return g.a < 0.35 ? 0.0 : step( ( g.a - 0.4 ) / 0.6, need );
+  return 1.0 - step( 0.175, lum );
 }
 
 // contour weight follows the light: nothing on the lit side, a loaded brush on the far side
@@ -130,7 +110,7 @@ vec3 contour( float w0, float dist ) {
       if ( k == 1 ) { thin += gap; if ( gap > 0.0 && side < -0.1 ) lit += gap * smoothstep( 0.1, 0.6, -side ) * darkAt( gUv + o * 2.0 ); }
     }
   }
-  float fade = 1.0 - 0.8 * smoothstep( 60.0, 300.0, dist ), small = 1.0 - smoothstep( 35.0, 130.0, dist );
+  float fade = 1.0 - 0.9 * smoothstep( 40.0, 180.0, dist ), small = 1.0 - smoothstep( 18.0, 60.0, dist );
   return vec3( smoothstep( 0.4, 2.0, heavy ) * fade, smoothstep( 0.4, 1.6, thin ) * small, smoothstep( 0.4, 1.6, lit ) * fade );
 }
 
@@ -159,20 +139,25 @@ void main() {
   vec4 tone = texture2D( tColor, gUv );
   bool sky = dp >= 0.999999 && uOutdoor > 0.5;
   float ink;
-  // a mark in the air (art/manga/air.ts): alpha 0, white for paper and black for ink
+  // a mark in the air (art/manga/air.ts): alpha 0, white for paper, green for the middle tone and black for ink
   if ( tone.a < 0.02 && ( min( tone.r, min( tone.g, tone.b ) ) > 0.97 || max( tone.r, max( tone.g, tone.b ) ) < 0.004 ) ) ink = 1.0 - step( 0.5, tone.r );
+  else if ( tone.a < 0.02 && tone.g > 0.97 && max( tone.r, tone.b ) < 0.004 ) ink = 0.5;
   else if ( sky ) ink = skyInk( normalize( mat3( uCam ) * v ), px, tone );
   else {
     float flat_ = upFacing( gUv );
-    vec2 s = shape( tone, dist, pg, flat_ );
+    vec2 s = shape( tone, pg, flat_ );
     ink = s.x;
     vec3 l = contour( w0, dist );
     float hair = l.y * step( 0.34, vn( pg * 0.05 + 40.0 ) );
     float cut = max( l.z, 0.9 * detail( dist ) * step( s.y, 0.5 ) );
-    ink = mix( ink, 1.0, max( l.x, hair * ( 1.0 - s.x ) ) );
+    ink = mix( ink, 1.0, max( l.x, hair * step( s.x, 0.85 ) ) );
     // full light on pure black is a line somebody already drew: cutting it would leave two hollow ones
     float drawn = step( 0.99, tone.a ) * step( max( tone.r, max( tone.g, tone.b ) ), 0.02 );
-    ink = mix( ink, 1.0 - s.x, max( cut * s.x * ( 1.0 - drawn ), cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
+    float black = step( 0.85, s.x );
+    ink = mix( ink, 1.0 - black, max( cut * black * ( 1.0 - drawn ), cut * ( 1.0 - black ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
+    // far things sink into the page
+    float rest = mix( 0.15, 0.5, uNight );
+    if ( uOutdoor > 0.5 ) ink = mix( ink, rest, ( ink > rest ? 0.8 : 0.55 ) * smoothstep( 20.0, 350.0, dist ) );
     if ( uFog > 0.0 ) ink = weatherInk( ink, normalize( mat3( uCam ) * v ), dist, pg, px );
   }
   gl_FragColor = vec4( ink, 0.0, 0.0, 1.0 );
@@ -182,7 +167,7 @@ void main() {
 const PRINT = `
 uniform sampler2D tInk;
 uniform vec2 uRes;
-uniform vec3 uPaper, uInk;
+uniform vec3 uPaper, uTone, uInk;
 varying vec2 vUv;
 void main() {
   vec2 t = 1.0 / uRes;
@@ -197,7 +182,7 @@ void main() {
     float w = 0.5 * n + 0.25 * ( texture2D( tInk, vUv - dir * 0.5 ).r + texture2D( tInk, vUv + dir * 0.5 ).r );
     m = w < lo || w > hi ? n : w;
   }
-  gl_FragColor = vec4( mix( uPaper, uInk, m ), 1.0 );
+  gl_FragColor = vec4( m < 0.5 ? mix( uPaper, uTone, m * 2.0 ) : mix( uTone, uInk, m * 2.0 - 1.0 ), 1.0 );
 }`;
 
 const _d = new THREE.Vector3();
@@ -245,6 +230,7 @@ export class MangaScreen implements ArtScreen {
         tInk: { value: this.plate.texture },
         uRes: this.mat.uniforms.uRes,
         uPaper: { value: stockAt(0, false).paper },
+        uTone: { value: stockAt(0, false).tone },
         uInk: { value: stockAt(0, false).ink },
       },
     });
@@ -282,6 +268,7 @@ export class MangaScreen implements ArtScreen {
     (u.uSlide.value as THREE.Vector2).set(Math.atan2(_d.x, -_d.z) * focal, Math.asin(_d.y) * focal);
     const stock = stockAt(AIR.night, outdoor);
     this.print.uniforms.uPaper.value = stock.paper;
+    this.print.uniforms.uTone.value = stock.tone;
     this.print.uniforms.uInk.value = stock.ink;
     printMenus(stock);
     u.uNight.value = outdoor ? AIR.night : 0;

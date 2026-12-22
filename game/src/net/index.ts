@@ -37,6 +37,7 @@ import {
   type WireLook,
   type WireState,
 } from "./protocol";
+import { missedRenames } from "./renames";
 import { type RemotePlayer, RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves";
 import { climbToWire } from "../player/climbPose";
@@ -120,6 +121,7 @@ export class Net {
   private hitToastT = 0;
   chatHook?: (id: number, nick: string, text: string, self: boolean) => boolean;
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
+  onRename?: (from: string, to: string) => void;
   onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
   onFeed?: (m: unknown[]) => void;
   onScores?: (m: unknown[]) => void;
@@ -151,6 +153,7 @@ export class Net {
           clearTimeout(this.forgetT);
           if (!back) this.remotes.clear();
           if (typeof w.t === "number") this.remotes.clock(w.t);
+          for (const [from, to] of missedRenames(w.players, this.remotes.map)) this.onRename?.(from, to);
           const here = new Set<number>();
           for (const p of w.players) {
             here.add(p.id);
@@ -183,7 +186,9 @@ export class Net {
           this.onWelcome?.(w.room, this.resumed);
         },
         join: (id, nick, look) => {
-          if (this.remotes.map.get(id)?.nick === nick) return;
+          const had = this.remotes.map.get(id);
+          if (had?.nick === nick) return;
+          if (had) this.onRename?.(had.nick, nick);
           this.remotes.add(id, nick, look);
           this.chat.line("sys", `${nick} arrived in Sirkka`);
         },
@@ -228,7 +233,9 @@ export class Net {
           const r = this.remotes.map.get(id);
           if (r) {
             this.chat.line("sys", `${r.nick} is now known as ${nick}`);
+            const from = r.nick;
             r.rename(nick);
+            this.onRename?.(from, nick);
           }
         },
         notice: (_code, text) => this.chat.line("err", text),

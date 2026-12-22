@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { audio } from "../audio";
@@ -7,7 +8,8 @@ import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
 import { power } from "../world/power";
-import { blownFuse, decodeFixed, encodeFixed, FUSEBOX_QID, FUSES, LINES, LOCKOUT_SECS, payFor, REACH } from "./rules";
+import { blownFuse, FUSEBOX_QID, FUSES, LINES, LOCKOUT_SECS, payFor, REACH } from "./rules";
+import { FixShare } from "./share";
 import { onFoot } from "../player/onFoot";
 import { artMaterial } from "../art/hooks";
 
@@ -18,6 +20,7 @@ declare module "../features/context" {
 }
 
 const FIXED_KEY = "levi.fusebox.fixed";
+const ROOM_KEY = "levi.fusebox.room";
 const OFFSET: [number, number] = [-8, -6];
 
 function buildCabinet(): { group: THREE.Group; lamp: THREE.MeshBasicMaterial } {
@@ -43,14 +46,14 @@ export default defineFeature("fusebox", {
     installAction(st);
     const handle = {
       get fixed() {
-        return st.state.fixed;
+        return st.share.own.id;
       },
       get wrong() {
         return st.state.wrong;
       },
       force(x: number, z: number) {
         const now = st.ctx.state().time;
-        st.state.fixed = "";
+        st.share.forget();
         st.state.wrong = 0;
         st.lockUntil = 0;
         st.forced = {
@@ -91,19 +94,25 @@ function createState(ctx: AppContext) {
   const { group, lamp } = buildCabinet();
   group.visible = false;
   ctx.scene.add(group);
-  return {
+  const net = ctx.get("net");
+  const st = {
     ctx,
-    net: ctx.get("net"),
+    net,
     events: ctx.get("events"),
     group,
     lamp,
     target: { x: 0, z: 0, label: "Fuse box", icon: "🔌" },
     state: {
-      fixed: loadClaimed(FIXED_KEY),
       wrong: 0,
     },
-    remoteFixed: "",
-    unsent: "",
+    share: new FixShare(
+      {
+        send: (op, data) => net.sendQuest(op, FUSEBOX_QID, data),
+        online: () => net.client.isOnline,
+        heard: (id, nick): void => heardFixed(st, id, nick),
+      },
+      { id: loadClaimed(FIXED_KEY), room: loadClaimed(ROOM_KEY) },
+    ),
     boxX: 0,
     boxZ: 0,
     wrongId: "",
@@ -115,6 +124,14 @@ function createState(ctx: AppContext) {
     flip: 0,
     crackle: new Repeat(2.5, 6),
   };
+  return st;
+}
+
+function heardFixed(st: FuseSt, id: string, nick: string | null): void {
+  doneEncounters.add(id);
+  if (nick === null || st.live?.id !== id) return;
+  sound(st, "clunk", 1);
+  st.ctx.toast(LINES.fixedByOther(nick), "good");
 }
 
 function near(st: FuseSt, s: Sim) {
@@ -158,10 +175,11 @@ function open(st: FuseSt) {
       if (Number(c.id) === blown) {
         const eur = payFor(st.state.wrong);
         sound(st, "clunk", 1);
-        st.state.fixed = cur.id;
+        st.share.fix(cur.id);
+        deed(st.ctx.state(), "fuse");
         saveClaimed(FIXED_KEY, cur.id);
+        saveClaimed(ROOM_KEY, st.share.own.room);
         doneEncounters.add(cur.id);
-        st.unsent = cur.id;
         power.cut = 0;
         hide(st);
         st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.fixed(eur), kind: "good" } });
@@ -186,7 +204,7 @@ function installFrame(st: FuseSt): void {
         st.forced = null;
         st.state.wrong = 0;
         st.lockUntil = 0;
-        st.unsent = "";
+        st.share.newTrip();
         hide(st);
       }
       const minute = Math.floor(s.time);
@@ -196,8 +214,8 @@ function installFrame(st: FuseSt): void {
         if (h?.id !== st.wrongId) st.state.wrong = 0;
         st.wrongId = h?.id ?? "";
       }
-      if (st.unsent && (!st.net.client.isOnline || st.net.sendQuest("done", FUSEBOX_QID, encodeFixed(st.unsent)))) st.unsent = "";
-      if (h && (st.state.fixed === h.id || st.remoteFixed === h.id)) {
+      if (f.playing) st.share.tick(h, s.time);
+      if (h && st.share.knows(h.id)) {
         power.cut = 0;
         hide(st);
         return;
@@ -231,17 +249,17 @@ function installNet(st: FuseSt): void {
       prevQ?.(id, nick, op, qid, data);
       return;
     }
-    const fixedId = decodeFixed(op, data);
-    if (!fixedId || fixedId === st.remoteFixed) return;
-    st.remoteFixed = fixedId;
-    doneEncounters.add(fixedId);
-    if (st.live?.id === fixedId) {
-      sound(st, "clunk", 1);
-      st.ctx.toast(LINES.fixedByOther(nick), "good");
-    }
+    st.share.receive(op, data, nick, id === st.net.selfId);
+  };
+  const prevW = st.net.onWelcome;
+  st.net.onWelcome = (room, resumed) => {
+    prevW?.(room, resumed);
+    st.share.welcome(room);
   };
   st.ctx.onDispose(() => {
     st.net.onQuest = prevQ;
+    st.net.onWelcome = prevW;
+    st.share.dispose();
   });
 }
 

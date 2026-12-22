@@ -4,6 +4,7 @@ import { glsl, INK_GLSL, INKS } from "./inks";
 /**
  * Materials write one flat ink and no shading. Alpha says whether a lamp reaches the spot: 1 lit, 0.4 not, which only
  * matters at night. KUNTA_RAW is printed matter: it keeps its own colours, stays readable at night (0.9) and gets no pen line inside.
+ * KUNTA_GROUND lies on the snow and draws its own lines: its marks are 0.96 lit and 0.34 not, and colours meeting there get no pen line.
  * KUNTA_FIT is what is fixed to a house, in the same lighter tint. KUNTA_WALL prints a lighter tint, so that people and things stand out in front of the houses. styleL.w is 1 only
  * while the strip is drawn: portraits and video keep normal shading.
  * Both hold the strength the game gives the paint by day: it brightens houses at night, which would change their ink.
@@ -55,7 +56,7 @@ if ( styleL.w > 0.5 ) {
     #endif
   #endif
   #ifdef KUNTA_GROUND
-    kFlat = mix( kFlat, ${glsl(INKS.line)}, kuntaDash );
+    kFlat = mix( kuntaBase, ${glsl(INKS.line)}, kuntaDash );
   #endif
   #if defined( KUNTA_WALL ) || defined( KUNTA_FIT )
     if ( !kOn ) kFlat = mix( kFlat, ${glsl(INKS.paper)}, 0.3 );
@@ -63,6 +64,8 @@ if ( styleL.w > 0.5 ) {
   gl_FragColor.rgb = kFlat;
   #ifdef KUNTA_RAW
     gl_FragColor.a = 0.9;
+  #elif defined( KUNTA_GROUND )
+    gl_FragColor.a = kLamp > 0.42 ? 0.96 : 0.34;
   #elif defined( OPAQUE )
     gl_FragColor.a = kOn || kLamp > 0.42 ? 1.0 : 0.4;
   #endif

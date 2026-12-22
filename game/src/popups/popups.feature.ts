@@ -1,4 +1,4 @@
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { registerAction } from "../player/actions";
@@ -28,7 +28,7 @@ export class PopupsGlue {
   private live: Happening | null = null;
   forceCut: number | null = null;
   private forcedWallet: Happening | null = null;
-  private claimed = loadClaimed(CLAIMED_KEY);
+  private claimed = recallClaimed(CLAIMED_KEY);
 
   constructor(
     private o: {

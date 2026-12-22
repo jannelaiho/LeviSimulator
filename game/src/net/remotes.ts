@@ -1,3 +1,4 @@
+import { ServerWall } from "../daily/clock";
 import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
@@ -1178,6 +1179,7 @@ export class RemotePlayers {
   readonly list: RemotePlayer[] = [];
   private batch = new CharacterBatch(ROOM_CAP + 4, "remote-players");
   private offset: number | null = null;
+  private readonly wall = new ServerWall();
   private camPos = new THREE.Vector3();
   private view = new THREE.Matrix4();
   private frustum = new THREE.Frustum();
@@ -1218,6 +1220,7 @@ export class RemotePlayers {
   }
 
   clock(serverMs: number): void {
+    this.wall.heard(serverMs, Date.now());
     const off = performance.now() - serverMs;
     if (this.offset === null || off < this.offset) this.offset = off;
     else this.offset += (off - this.offset) * 0.01;
@@ -1225,6 +1228,10 @@ export class RemotePlayers {
 
   clockKnown(): boolean {
     return this.offset !== null;
+  }
+
+  serverDate(): number {
+    return this.wall.at(Date.now());
   }
 
   serverNow(): number {

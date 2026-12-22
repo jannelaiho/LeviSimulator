@@ -9,7 +9,7 @@ const out = await build({
   stdin: {
     contents: `export * from "./src/dayrun/plan.ts"; export * from "./src/dayrun/proto.ts"; export * from "./worker/dayrunDb.ts";
       export * from "./src/dayrun/store.ts"; export { renderCard } from "./src/dayrun/card.ts";
-      export { buildRoutes } from "./src/race/routes.ts"; export { packRun } from "./src/ghost/proto.ts"; export { dayOf } from "./src/daily/clock.ts";
+      export { buildRoutes } from "./src/race/routes.ts"; export { packRun } from "./src/ghost/proto.ts"; export { dayOf, ServerWall } from "./src/daily/clock.ts";
       export { Scores } from "./worker/scores.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -182,6 +182,16 @@ ok(
   M.standing(1, 5, "yesterday") === "fastest of 5 yesterday" && M.standing(4, 11, "yesterday") === "better than 70 % yesterday",
   "yesterday's place is not called today's",
 );
+ok(early.putFirst({ ...mine, day: D + 1, id: "b" }), "a course changed by an update can be run on the same day");
+
+const HOUR = 3_600_000;
+const wall = new M.ServerWall();
+ok(wall.at(5) === 5, "before the server is heard the device's own clock is used");
+wall.heard(100 * HOUR, 101 * HOUR);
+ok(wall.at(102 * HOUR) === 101 * HOUR, "a fast device clock is set right, also with no connection");
+ok(wall.at(149 * HOUR) === 148 * HOUR, "time asleep counts");
+wall.heard(148 * HOUR - 400, 149 * HOUR);
+ok(Math.abs(wall.at(149 * HOUR) - 148 * HOUR) < 10, "a late message hardly moves the clock");
 
 const today = M.dayOf(Date.now());
 const course = M.COURSES.find((c) => c.rule === "time");

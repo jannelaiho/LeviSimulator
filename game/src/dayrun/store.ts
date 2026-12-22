@@ -79,7 +79,7 @@ export class DayStore {
 
   putFirst(m: Mine): boolean {
     this.sync();
-    if (this.of(m.who, m.day)) return false;
+    if (this.of(m.who, m.day)?.id === m.id) return false;
     this.put(m);
     return true;
   }

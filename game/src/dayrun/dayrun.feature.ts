@@ -326,7 +326,7 @@ class DayRun {
     countDeed("dayrun", this.ctx.debugOn);
     this.ctx.maybe("daily")?.ranToday();
     this.wait = RETRY_MIN_MS;
-    this.showResult(true);
+    this.showResult(true, mine);
     refreshTodayLines();
     void this.submit();
   }
@@ -455,8 +455,7 @@ class DayRun {
     return `Run of the day: ${t.title}${n ? ` · ${n} ${n === 1 ? "has" : "have"} been down` : ""}`;
   }
 
-  showResult(auto = false): void {
-    const m = this.mine();
+  showResult(auto = false, m = this.mine()): void {
     if (!m) return;
     this.draw(m);
     this.pop.show(auto);

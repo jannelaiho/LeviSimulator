@@ -6,7 +6,7 @@ import type { SimState } from "../sim";
 import { hash01 } from "../npc/rng";
 import { seedDay, seedT, type Happening } from "../events/schedule";
 import { TreeJob } from "./job";
-import { TREE_QID } from "./proto";
+import { TREE_QID, validTree } from "./proto";
 import { blockers, bonus, fee, REACH, sawPhase, TRUNK, trunkDistance, trunkEnds } from "./rules";
 import { artMaterial } from "../art/hooks";
 
@@ -18,6 +18,8 @@ declare module "../features/context" {
 
 const CLAIMED_KEY = "levi.fallentree.claimed";
 const MINE_KEY = "levi.fallentree.mine";
+/** An online tree, and one in the offline day during a lost connection. */
+const KEEP = 2;
 export const TREE_LINE = (eur: number) => `🌲 The road is open again. The drivers chip in €${eur} for the sawing.`;
 const THANKS = ['"Kiitos! Finally!"', '"Tunnin odotus. Thank you, strong people!"', '"I almost drove around it. Through the forest."'];
 
@@ -33,7 +35,9 @@ interface Spot {
 export class FallenTree {
   job: TreeJob | null = null;
   private spot: Spot | null = null;
-  private claimed = loadClaimed(CLAIMED_KEY);
+  private readonly jobs = new Map<number, TreeJob>();
+  private room = "";
+  private readonly claimed = loadClaimed(CLAIMED_KEY).split("|").filter(Boolean);
   private readonly group = new THREE.Group();
   private readonly branches: THREE.Object3D[] = [];
   private readonly standing = new THREE.Group();
@@ -54,7 +58,7 @@ export class FallenTree {
       height: (x: number, z: number) => number;
       tangent: (x: number, z: number) => [number, number];
       fixed: number[];
-      send: (mine: number, day: number) => boolean;
+      send: (op: "prog" | "done", data: number[]) => boolean;
       say: (text: string, at: THREE.Vector3) => void;
       pay: (eur: number, text: string) => void;
     },
@@ -147,17 +151,41 @@ export class FallenTree {
 
   private remember(start: number, mine: number): void {
     try {
-      localStorage.setItem(MINE_KEY, `${start}:${mine}`);
+      const rest = this.saved().filter((e) => !e.startsWith(`${start}:`));
+      localStorage.setItem(MINE_KEY, [...rest, `${start}:${mine}`].slice(-KEEP).join(","));
     } catch {}
   }
 
+  private saved(): string[] {
+    return loadClaimed(MINE_KEY).split(",").filter(Boolean);
+  }
+
   private recall(start: number): number {
-    try {
-      const [k, n] = (localStorage.getItem(MINE_KEY) ?? "").split(":");
-      return Number(k) === start ? Number(n) : 0;
-    } catch {
-      return 0;
-    }
+    return Number(
+      this.saved()
+        .find((e) => e.startsWith(`${start}:`))
+        ?.split(":")[1] ?? 0,
+    );
+  }
+
+  private jobFor(start: number, day: number): TreeJob {
+    const known = this.jobs.get(start);
+    if (known) return known;
+    const job = new TreeJob(day);
+    job.restore(this.recall(start));
+    this.jobs.set(start, job);
+    if (this.jobs.size > KEEP) this.jobs.delete(this.jobs.keys().next().value as number);
+    return job;
+  }
+
+  welcome(room: string): void {
+    for (const j of this.jobs.values()) j.reconnected(room === this.room);
+    this.room = room;
+    this.refresh();
+  }
+
+  renamed(from: string, to: string): void {
+    for (const j of this.jobs.values()) j.renamed(from, to);
   }
 
   private animate(): void {
@@ -172,15 +200,15 @@ export class FallenTree {
   }
 
   receive(from: string, op: string, data: unknown[]): void {
-    if (op !== "prog" || !this.job || data.length < 2) return;
-    if (this.job.receive(from, Number(data[0]), Number(data[1]))) this.refresh();
+    const j = this.job;
+    if (!j || !validTree(op, data, Infinity)) return;
+    if (op === "done" ? j.open(Number(data[0])) : j.receive(from, Number(data[0]), Number(data[1]))) this.refresh();
   }
 
   private place(h: Happening): void {
     const [tx, tz] = this.o.tangent(h.x, h.z);
     this.spot = { start: Math.round(seedT(h)), x: h.x, z: h.z, tx, tz, ends: trunkEnds(h.x, h.z, tx, tz) };
-    this.job = new TreeJob(seedDay(h));
-    this.job.restore(this.recall(this.spot.start));
+    this.job = this.jobFor(this.spot.start, seedDay(h));
     this.group.position.set(h.x, this.o.height(h.x, h.z), h.z);
     this.group.rotation.y = Math.atan2(-tx, -tz);
     this.shown = -1;
@@ -241,12 +269,13 @@ export class FallenTree {
     this.animate();
     if (j.cleared) doneEncounters.add(h.id);
     const w = j.outgoing(dt);
-    if (w >= 0 && !this.o.send(w, j.day)) j.unsent();
-    if (j.due() && this.claimed !== h.id) {
-      this.claimed = h.id;
+    if (w >= 0 && !(this.o.send("prog", [j.day, w]) && (!j.cleared || this.o.send("done", [j.day])))) j.unsent();
+    if (j.due() && !this.claimed.includes(h.id)) {
+      this.claimed.push(h.id);
+      if (this.claimed.length > KEEP) this.claimed.shift();
       doneEncounters.add(h.id);
       j.paid = true;
-      saveClaimed(CLAIMED_KEY, h.id);
+      saveClaimed(CLAIMED_KEY, this.claimed.join("|"));
       const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine);
       this.o.pay(eur, TREE_LINE(eur));
       const sp = this.spot!;
@@ -293,7 +322,7 @@ export default defineFeature("fallenTree", {
         return [out[2], out[3]];
       },
       fixed: ctx.npcs.traffic.fixed,
-      send: (mine, day) => net.sendQuest("prog", TREE_QID, [day, mine]),
+      send: (op, data) => net.sendQuest(op, TREE_QID, data),
       say: (text, at) => ctx.npcs.bubbles.say(text, at, { who: "Driver" }),
       pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
     });
@@ -302,6 +331,16 @@ export default defineFeature("fallenTree", {
     net.onQuest = (id, nick, op, qid, data) => {
       if (qid !== TREE_QID) return prevQ?.(id, nick, op, qid, data);
       if (id !== net.selfId) tree.receive(nick, op, data);
+    };
+    const prevW = net.onWelcome;
+    net.onWelcome = (room, resumed) => {
+      prevW?.(room, resumed);
+      tree.welcome(room);
+    };
+    const prevR = net.onRename;
+    net.onRename = (from, to) => {
+      prevR?.(from, to);
+      tree.renamed(from, to);
     };
     ctx.onFrame("afterNpcs", (f) => {
       if (f.paused || !f.playing) return;
@@ -316,6 +355,8 @@ export default defineFeature("fallenTree", {
     });
     ctx.onDispose(() => {
       net.onQuest = prevQ;
+      net.onWelcome = prevW;
+      net.onRename = prevR;
       tree.dispose();
       ctx.npcs.traffic.fixed.length = 0;
     });

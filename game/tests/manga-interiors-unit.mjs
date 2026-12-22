@@ -1,18 +1,9 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
 installBrowserStubs();
-const out = await build({
-  stdin: {
-    contents: `export { makeLayout } from "./src/interiors/layout.ts"; export { inkLayout } from "./src/art/manga/interiors.ts";`,
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: `export { makeLayout } from "./src/interiors/layout.ts"; export { inkLayout } from "./src/art/manga/interiors.ts";`,
 });
 const { makeLayout, inkLayout } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 

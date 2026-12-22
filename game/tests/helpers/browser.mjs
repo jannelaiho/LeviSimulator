@@ -12,6 +12,7 @@ export const ctx2d = ({ noisyPixels = false } = {}) => {
           if (noisyPixels) for (let i = 0; i < data.length; i++) data[i] = Math.random() * 256;
           return { data, width: w, height: h };
         };
+      if (k === "createImageData") return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
       if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
       if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
       return () => {};

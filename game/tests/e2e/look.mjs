@@ -24,6 +24,7 @@ import {
 } from "./lib.mjs";
 import { watchRun } from "./look-memory.mjs";
 import { checkScenes, readCrop, readPictures } from "./look-pictures.mjs";
+import { titlePictures } from "./look-title.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
 function selfTimes(profile, frames, top) {
@@ -101,6 +102,7 @@ const opt = {
   phone: false,
   roots: false,
   front: false,
+  title: false,
   gfx: "",
   do: null,
   dpr: "",
@@ -157,7 +159,7 @@ for (let i = 0; i < args.length; i++) {
 const [base, outDir] = pos;
 if (!base || !outDir) {
   console.error(
-    "usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--venue <id>[:<point>]]... [--yaw r] [--dist m] [--pitch r]",
+    "usage: node tests/e2e/look.mjs <base url> <out dir> [--title] [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--venue <id>[:<point>]]... [--yaw r] [--dist m] [--pitch r]",
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--style <id>] [--front] [--gfx low|medium|high]`,
@@ -579,6 +581,14 @@ const browser = await chromium.launch({ args: GPU_ARGS });
 let failed = false;
 let page;
 try {
+  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${scene.date ? `&date=${encodeURIComponent(scene.date)}` : ""}`;
+  const url = `${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`;
+  if (opt.title) {
+    const errors = await titlePictures(browser, url, outDir);
+    if (errors.length) console.log(JSON.stringify({ errors }));
+    await browser.close();
+    process.exit(errors.length ? 1 : 0);
+  }
   const ctx = await browser.newContext(
     opt.phone
       ? { viewport: view, deviceScaleFactor: Number(opt.dpr || 2), isMobile: true, hasTouch: true }
@@ -599,8 +609,7 @@ try {
   }
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
-  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${scene.date ? `&date=${encodeURIComponent(scene.date)}` : ""}`;
-  await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
+  await page.goto(url);
   watch.at("loading the game");
   await waitTitle(page);
   watch.at("starting the trip");

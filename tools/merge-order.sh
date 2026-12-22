@@ -51,6 +51,7 @@ others=$(printf '%s\n' "$pulls" | jq -r --arg b "$branch" --arg r "$repo" --argj
 
 refs=refs/merge-order/$$
 trap 'status=$?; git for-each-ref --format="delete %(refname)" "$refs" | git update-ref --stdin || :; exit "$status"' EXIT
+trap '' PIPE
 trap 'exit 130' INT
 trap 'exit 143' TERM
 set -- "+refs/heads/main:$refs/main"

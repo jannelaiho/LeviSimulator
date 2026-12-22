@@ -122,6 +122,8 @@ export class YetiShare {
 
   tick(now: number, mine: number, heir: { id: number; d: number } | null): void {
     const self = this.io.self();
+    // the words of those who took over while the page slept may only come after its first frame
+    if (this.role === "owner" && now - this.tickedAt > SILENT_S) this.tookAt = now;
     this.tickedAt = now;
     if (this.doneEv) {
       if (now > this.doneUntil || this.io.alone() || this.io.send("done", [this.doneEv])) this.doneEv = 0;

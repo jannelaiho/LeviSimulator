@@ -289,11 +289,11 @@ newcomer.net.hearQuest(9, "Nine", "done", "pike", [DAY, 1, 1]);
 newcomer.tick(R.HOLD_S + 0.1);
 ok(!newcomer.paid.length, "and the newcomer is not paid, whoever has the lower id");
 
-const watcher = ({ sawIt = true, at = 5000, who = 9 } = {}) => {
+const watcher = ({ sawIt = true, at = 5000, who = 9, inside = "" } = {}) => {
   const w = player("a");
   w.ice.camp = { x: 0, z: 0 };
   const cur = (x) => ({ cur: { x, z: 0, interior: "" } });
-  w.net.remotes.map.set(who, cur(at));
+  w.net.remotes.map.set(who, { cur: { x: at, z: 0, interior: inside } });
   w.pf.win = null;
   w.pf.forced = { day: DAY, start: sawIt ? 5000 : 4900, end: 5200 };
   for (let i = 0; i < 20; i++) w.tick(1);
@@ -321,6 +321,18 @@ W.move(5000);
 W.tick(1);
 W.says(DAY, 1);
 ok(W.taken(), "so does the reminder of a winner who has gone home since");
+W = watcher({ at: 2050 });
+for (let x = 2050; x < 2500; x += 20) {
+  W.move(x);
+  W.tick(1);
+}
+W.says(DAY, 1);
+ok(W.taken(), "also when they were seen walking off the ice all the way");
+W = watcher({ inside: "hut" });
+W.move(5000);
+W.tick(1);
+W.says(DAY, 1);
+ok(W.taken(), "and of one who was indoors until just now");
 W = watcher();
 W.net.remotes.map.delete(9);
 W.says(DAY);

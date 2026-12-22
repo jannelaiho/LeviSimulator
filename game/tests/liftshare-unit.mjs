@@ -429,27 +429,27 @@ const sees = (p, others) => {
 reset();
 {
   const [me, nuisance] = [player(1), player(2)];
-  board(me, "north", 100);
-  let still = 0;
-  for (let i = 0; i < 400; i++) {
-    if (i % 5 === 0) nuisance.net.sendQuest("open", "liftstop", ["north", 450]);
-    run(1);
-    if (me.state.liftStall) still++;
-  }
-  ok(still > 10 && still < 100, `a player who keeps stopping a lift stops it twice in ten minutes (${still} s)`);
+  const REST = M.REST_S + 5;
   const stops = () => {
-    nuisance.net.sendQuest("open", "liftstop", ["north", 450]);
-    run(1);
-    return !!me.state.liftStall;
+    const before = me.stalled.has("north");
+    nuisance.net.sendQuest("open", "liftstop", ["north", 50]);
+    return !before && me.stalled.has("north");
   };
-  ok(!stops(), "a third stop within ten minutes is ignored");
-  run(700);
-  ok(stops(), "later the lift may stop again");
+  const tries = (n) =>
+    Array.from({ length: n }, () => {
+      const stopped = stops();
+      run(REST);
+      return stopped;
+    }).join();
+  ok(tries(5) === "true,true,false,false,false", "a player who keeps stopping a lift stops it twice in ten minutes");
+  run(600);
+  ok(tries(3) === "true,true,false", "later it may stop again");
   me.net.onWelcome("one", false);
   me.net.onWelcome("two", false);
-  nuisance.net.sendQuest("open", "liftstop", ["north", 450]);
+  ok(tries(3) === "true,true,false", "another room's lift may stand still soon after");
+  me.state = { ...me.state };
   run(1);
-  ok(me.state.liftStall, "another room's lift may stand still soon after");
+  ok(tries(3) === "true,true,false", "and so may the lift of a new game");
 }
 
 console.log(bad ? `SOME FAILED (${bad})` : "ALL OK");

@@ -3,6 +3,7 @@ import type { Command, SimState } from "../sim";
 import { clamp } from "../sim/state";
 import { hash01 } from "../npc/rng";
 import { reportScore } from "../scores/report";
+import { herdAt } from "./herd";
 import { Path, type Places } from "./places";
 import { barFirst, barMember, ENTOURAGE, STAG } from "../../../places/levi/content/events/barWalk";
 import {
@@ -13,7 +14,6 @@ import {
   mmToClock,
   raceOrder,
   REINDEER,
-  HERD_REACH,
   REINDEER_ODDS,
   sculptureWinner,
   seedDay,
@@ -188,18 +188,6 @@ export function polttaritAt(P: Places, h: Happening, now: number, i: number, out
 }
 export function entourageAt(P: Places, h: Happening, now: number, i: number, out: number[], lag = 0): number[] {
   return barMember(P.barWalk, ENTOURAGE, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start) - lag, i, out);
-}
-
-export function herdAt(P: Places, h: Happening, now: number, i: number, out: number[]): number[] {
-  const t = clamp((now - h.start) / (h.end - h.start), 0, 1);
-  const s = P.bus.stop - HERD_REACH + 2 * HERD_REACH * t - i * 3.5;
-  P.bus.path.at(s, out);
-  const dx = out[2],
-    dz = out[3];
-  const sway = Math.sin(i * 2.3 + now * 0.2) * 1.6;
-  out[0] -= dz * sway;
-  out[1] += dx * sway;
-  return out;
 }
 
 export const STAR_FAR = -1,

@@ -26,6 +26,7 @@ import {
 import { HUSKY_QID } from "./proto";
 import { CatchNews, listenForCatches } from "./share";
 import { HuskyRunView } from "./view";
+import { Witness } from "./witness";
 
 declare module "../features/context" {
   interface Handles {
@@ -36,6 +37,7 @@ declare module "../features/context" {
 export const CALM_R = 4.5;
 const CLAIMED_KEY = "levi.husky.calmed";
 const CATCH_KEY = "levi.husky.catch";
+const CLAIMED_KEEP = 4;
 export const line = (eur: number): string =>
   `🐕 The dogs flop down panting at your feet. A musher jogs up, out of breath, and drives the team home. She presses €${eur} into your hand.`;
 export const helperLine = (nick: string, eur: number): string => `🐕 ${nick} calms the dogs. The musher saw you chasing them too and slips you €${eur}.`;
@@ -56,7 +58,7 @@ export class HuskyRunGlue {
   live: Happening | null = null;
   calmedAt = -1;
   private calmTime = 0;
-  private claimed = loadClaimed(CLAIMED_KEY);
+  private readonly claimed = new Set(loadClaimed(CLAIMED_KEY).split("|").filter(Boolean));
   private forced: Happening | null = null;
   private runId = "";
   private chased = 0;
@@ -67,18 +69,27 @@ export class HuskyRunGlue {
   private readonly a = [0, 0, 0, 0];
   private readonly drv = { dist: 0, speed: 0 };
   readonly news = new CatchNews();
+  readonly witness = new Witness();
+  private sightAt = 0;
+  private readonly sight = (id: number, x: number, z: number): void => this.witness.sample(id, this.sightAt, x, z, this.view.lead.x, this.view.lead.z);
   readonly musher = { on: false, x: 0, z: 0, yaw: 0, act: "idle" as Act, speed: 0 };
 
   constructor(
     readonly view: HuskyRunView,
-    private o: { active: () => Happening | null; road: () => import("../events/path").Path; stop: () => number; time: () => number },
+    private o: {
+      active: () => Happening | null;
+      road: () => import("../events/path").Path;
+      stop: () => number;
+      time: () => number;
+      others?: (seen: (id: number, x: number, z: number) => void) => void;
+    },
   ) {}
 
   update(time: number, camX: number, camZ: number, onFoot = true): void {
     if (this.forced && time >= this.forced.end) this.forced = null;
     // a calm in the last seconds still plays out the handover after the happening itself has ended
     const h = this.forced ?? this.o.active() ?? (this.calmedAt >= 0 ? this.live : null);
-    if (!h || h.id === this.claimed) {
+    if (!h || this.claimed.has(h.id)) {
       // a reload after calming it: the team is gone, so its beacon and marker are too
       if (h) {
         doneEncounters.add(h.id);
@@ -91,13 +102,14 @@ export class HuskyRunGlue {
       return;
     }
     if (this.runId !== h.id) {
-      if (this.calmedAt >= 0) this.claimed = this.runId;
+      if (this.calmedAt >= 0) this.claimed.add(this.runId);
       this.runId = h.id;
       this.calmedAt = -1;
       this.chased = 0;
       this.gained = 0;
       this.approach = 0;
       this.last.t = -1;
+      this.witness.reset();
     }
     this.live = h;
     const len = realSecs(h.end - h.start);
@@ -108,6 +120,10 @@ export class HuskyRunGlue {
       this.musher.on = false;
       this.view.show(road, stop, runDistance(t, len), runSpeed(t, len), 0, camX, camZ, realSecs(time));
       this.track(time, camX, camZ, onFoot);
+      if (this.witness.due(t)) {
+        this.sightAt = t;
+        this.o.others?.(this.sight);
+      }
       return;
     }
     const c = realSecs(time - this.calmTime);
@@ -182,12 +198,13 @@ export class HuskyRunGlue {
     if (id === h.id && centisecs) this.news.tell(seedDay(h), Number(centisecs), h.end);
   }
 
-  heard(day: number, centisecs: number): number {
+  heard(from: number, day: number, centisecs: number): number {
     const h = this.live;
     if (!h || seedDay(h) !== day) return 0;
     const at = (centisecs / 100) * TIME_SCALE;
     const now = this.o.time() - h.start;
     if (!(at >= 0 && at <= h.end - h.start) || at > now + CLOCK_SLACK_SECS * TIME_SCALE) return 0;
+    if (this.witness.doubts(from, centisecs / 100)) return 0;
     if (this.calmedAt >= 0) {
       if (at < this.calmedAt) this.settle(h, at);
       return 0;
@@ -206,7 +223,7 @@ export class HuskyRunGlue {
   }
 
   private finish(h: Happening): void {
-    this.claimed = h.id;
+    this.claimed.add(h.id);
     doneEncounters.add(h.id);
     this.live = null;
     this.forced = null;
@@ -216,11 +233,11 @@ export class HuskyRunGlue {
   }
 
   private remember(id: string): void {
-    saveClaimed(CLAIMED_KEY, id);
+    saveClaimed(CLAIMED_KEY, [...this.claimed, id].slice(-CLAIMED_KEEP).join("|"));
   }
 
   force(time: number, secs = 180): void {
-    this.claimed = "";
+    this.claimed.clear();
     this.calmedAt = -1;
     this.forced = {
       id: `debug:husky:${time}`,
@@ -252,10 +269,19 @@ export default defineFeature("huskyrun", {
     actors.brawl = ctx.npcs.brawl;
     (ctx.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(actors.draw as (c: unknown) => void);
     let time = 0;
-    const glue = new HuskyRunGlue(view, { active: () => events.rules.active(time, "husky"), road: () => bus.path, stop: () => bus.stop, time: () => time });
+    const glue = new HuskyRunGlue(view, {
+      active: () => events.rules.active(time, "husky"),
+      road: () => bus.path,
+      stop: () => bus.stop,
+      time: () => time,
+      others: (seen) =>
+        net.remotes.map.forEach((p, id) => {
+          if (p.cur) seen(id, p.cur.x, p.cur.z);
+        }),
+    });
     const gain = (amount: number, text: string): void => ctx.push({ type: "crime", cmd: { a: "gain", amount, text, kind: "good" } });
-    const stopListening = listenForCatches(net, (nick, day, centisecs) => {
-      const eur = glue.heard(day, centisecs);
+    const stopListening = listenForCatches(net, (id, nick, day, centisecs) => {
+      const eur = glue.heard(id, day, centisecs);
       if (eur) gain(eur, helperLine(nick, eur));
     });
     ctx.onFrame("afterNpcs", (f) => {

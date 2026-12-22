@@ -32,7 +32,7 @@ const down = [
   [0, 0],
   [0, -1200],
 ];
-const world = {
+const slope = {
   heightAt: (_x, z) => 200 + z * 0.2,
   collide: () => false,
   features: { pistes: [{ type: "downhill", difficulty: "novice", points: down }], lifts: [], spawns: [], buildings: [] },
@@ -42,7 +42,8 @@ const none = { list: [], eachMirror: noop, shareable: noop };
 const FX = m.FX_NPCS | m.FX_CROWD | m.FX_SKIERS;
 
 /** players in one room, each with its own camera, skiers and ski school; messages go through the room's entry check */
-function room(ids, teacherId) {
+function room(ids, teacherId, buildings = []) {
+  const world = { ...slope, features: { ...slope.features, buildings } };
   const g = { clock: 1000, players: [] };
   for (const id of ids) {
     const p = { id, on: true, map: false, x: 0, z: id === teacherId ? -4 : 30, interior: null, inbox: [], bodies: [], sent: [], batch: 0 };
@@ -149,7 +150,8 @@ function room(ids, teacherId) {
         p.lesson.frame(dt);
         for (const msg of p.inbox.splice(0)) p.share.onWire(msg);
         p.share.frame(dt, !p.map, !!p.interior);
-        if (dt) p.actors.draw({ cam: p.share.sight.cam, frustum: p.share.sight.frustum, world, dt, time: g.clock / 1000, bodies: [], batch: { add: noop } });
+        if (dt && !p.interior)
+          p.actors.draw({ cam: p.share.sight.cam, frustum: p.share.sight.frustum, world, dt, time: g.clock / 1000, bodies: [], batch: { add: noop } });
       }
       each?.();
     }
@@ -378,7 +380,7 @@ for (const leads of [true, false]) {
     W.share.onWire(["L", id, g.clock, e]);
   };
   g.run(8, { speed: 4 });
-  const look = g.seen(W).copies[0].r.look;
+  const look = g.seen(W).copies[0].r.look.seed;
   entry(9, look, m.F.plough);
   check(g.count(W) === 3, "another player's version of a child whose teacher is here is not drawn beside it");
   W.place.shown = true;
@@ -386,6 +388,171 @@ for (const leads of [true, false]) {
   check(W.place.shown, "an ordinary skier passing the top leaves the waiting class there");
   entry(11, look, m.F.plough | m.SKI_PUPIL);
   check(g.count(W) === 4 && !W.place.shown, "a second teacher's child is shown, also when it looks like one of the first class");
+}
+/** a lesson that ends at the friend's feet, then `seconds` of the way home: what the friend sees move, come and go in view */
+function walkHome({ buildings, before = 6, seconds, behind = false, cutOff = false, events = [] }) {
+  const g = room([7, 3], 7, buildings);
+  const { T } = g;
+  const [W] = g.others;
+  g.begin();
+  g.run(before, { speed: 4, each: follow(g) });
+  if (cutOff) {
+    T.on = false;
+    g.run(3, { speed: 4, each: follow(g) });
+  }
+  g.end();
+  g.run(1.5);
+  const r = { g, W, step: 0, back: 0, stood: 0, came: 0, went: 0, inside: 0, most: 0 };
+  const first = g.seen(W).copies[0].r.look.seed;
+  const sights = () => new Map(g.seen(W).copies.map((c) => [c.r.look.seed, { ...c.r.cur }]));
+  let was = sights();
+  let looked = W.look;
+  let t = 0;
+  g.run(seconds, {
+    each: () => {
+      t += 0.1;
+      const c0 = g.seen(W).copies.find((c) => c.r.look.seed === first);
+      if (behind && c0) {
+        const { x, z, yaw } = c0.r.cur;
+        [W.x, W.z, W.look] = [x + Math.sin(yaw) * 14, z + Math.cos(yaw) * 14 - 6, yaw];
+      }
+      const now = sights();
+      const inView = (s) => !W.share.farOff(s.x, s.z) && W.share.inView({ r: { cur: s } });
+      if (W.look === looked) {
+        for (const [k, s] of now) {
+          const q = was.get(k);
+          if (!q) {
+            if (inView(s)) r.came++;
+            continue;
+          }
+          if (!inView(s)) continue;
+          const [dx, dz] = [s.x - q.x, s.z - q.z];
+          r.step = Math.max(r.step, Math.hypot(dx, dz));
+          if (Math.abs(s.yaw - q.yaw) < 0.01) r.back = Math.max(r.back, Math.sin(s.yaw) * dx + Math.cos(s.yaw) * dz);
+          if (Math.hypot(dx, dz) < 0.01) r.stood++;
+        }
+        for (const [k, q] of was) if (!now.has(k) && inView(q)) r.went++;
+      }
+      for (const s of now.values()) if ((buildings ?? []).some(({ box: [x0, z0, x1, z1] }) => s.x > x0 && s.x < x1 && s.z > z0 && s.z < z1)) r.inside++;
+      r.most = Math.max(r.most, g.count(W));
+      looked = W.look;
+      was = now;
+      while (events.length && events[0][0] <= t) events.shift()[1](T, W);
+    },
+  });
+  r.kept = g.seen(W).copies.some((c) => c.r.look.seed === first);
+  return r;
+}
+const goIn = (T) => (T.interior = "bar");
+const comeOut = (T) => (T.interior = null);
+const steady = (r) => r.step < 0.25 && r.back < 0.02 && !r.came && !r.went && r.most === 3;
+{
+  const r = walkHome({ seconds: 20 });
+  check(steady(r) && !r.stood, "children walk home at an even pace on the friend's screen");
+}
+{
+  const box = (x0, z0, x1, z1) => ({
+    box: [x0, z0, x1, z1],
+    points: [
+      [x0, z0],
+      [x1, z0],
+      [x1, z1],
+      [x0, z1],
+    ],
+  });
+  const yard = [box(-30, -80, -12, 40), box(12, -80, 30, 40), box(-12, -80, 12, -50), box(-12, 20, 12, 40)];
+  const r = walkHome({ buildings: yard, seconds: 55, events: [[2, goIn]] });
+  check(r.inside === 0 && steady(r) && !r.stood, "with the teacher indoors they turn along the walls they meet, never into a building or backwards");
+}
+{
+  const r = walkHome({
+    seconds: 40,
+    events: [
+      [2, goIn],
+      [20, comeOut],
+    ],
+  });
+  check(steady(r), "a teacher who comes out again does not pull the children in the friend's view back");
+}
+{
+  const r = walkHome({
+    seconds: 40,
+    events: [
+      [2, goIn],
+      [4, (_T, W) => (W.look = Math.PI)],
+      [12, (_T, W) => (W.look = 0)],
+      [20, comeOut],
+    ],
+  });
+  check(!r.came && !r.went && r.most === 3, "children the friend lost sight of do not appear in view when the teacher comes out");
+}
+{
+  const r = walkHome({ seconds: 150, behind: true, events: [[2, goIn]] });
+  check(r.kept, "a child the friend walks behind does not vanish, however long it takes");
+  r.W.look += Math.PI;
+  r.g.run(3);
+  check(r.g.count(r.W) === 0, "it is gone once the friend looks away");
+}
+{
+  const r = walkHome({ seconds: 110, behind: true });
+  check(r.kept && r.came === 0 && !r.stood && r.step < 0.25 && r.most === 3, "nor when it is gone from its teacher's own game");
+}
+{
+  const r = walkHome({
+    seconds: 40,
+    behind: true,
+    events: [
+      [2, goIn],
+      [20, comeOut],
+    ],
+  });
+  check(r.kept && r.most === 3 && r.g.seen(r.W).copies.length > 0, "nor does it get a double behind the friend's back when the teacher comes out");
+  const n = r.g.count(r.W);
+  const [, slot] = [...r.g.T.share.owned.values()].map((o) => [o, o.slot]).at(-1) ?? [0, 0];
+  for (let k = 0; k <= slot; k++) {
+    const e = [k, m.NPC_KIND.person, 0, 20000, 0, 0, 0, m.F.grounded];
+    m.lookToWire(m.makeLook(new m.Rng(99 + k), "street"), e);
+    r.W.share.onWire(["L", 7, r.g.clock, e]);
+  }
+  check(r.g.count(r.W) === n, "nor turn into someone else its teacher sends later");
+}
+for (const [name, away] of [
+  ["reads the map", "map"],
+  ["looks at another tab", "hidden"],
+]) {
+  const r = walkHome({
+    seconds: 40,
+    events: [
+      [2, (T) => (T[away] = true)],
+      [12, (T) => (T[away] = false)],
+    ],
+  });
+  check(steady(r) && !r.stood, `they walk on while the teacher ${name}`);
+}
+{
+  const r = walkHome({ seconds: 20, cutOff: true, events: [[2, (T) => (T.on = true)]] });
+  check(
+    r.step < 0.25 && !r.came && !r.went && r.most === 3,
+    "when the lesson ended while the teacher was cut off, they set off from where the friend sees them",
+  );
+}
+{
+  const g = room([7, 3], 7);
+  const { T } = g;
+  const [W] = g.others;
+  g.begin();
+  g.run(5, { speed: 4, each: follow(g) });
+  T.on = false;
+  W.gone = [T.id];
+  g.run(2);
+  g.end();
+  T.on = true;
+  W.gone = [];
+  T.share.reset();
+  T.share.nextSlot = 40;
+  let copies = 0;
+  g.run(4, { each: () => (copies = Math.max(copies, g.seen(W).copies.length)) });
+  check(copies === 0 && g.seen(W).mine.length === 3, "children who ski on in the friend's view stay there when the teacher is back without a class");
 }
 {
   const place = { school, shown: true, away: 0 };

@@ -141,7 +141,10 @@ export const INTERP_MS = 120;
 const MAX_EXTRAP_MS = 250;
 const DELAY_MIN = 110;
 const DELAY_MAX = 700;
-const IDLE_GAP_MS = 260;
+/** milliseconds between a player's poses at the slowest, and how much later one may be before it counts as a start after standing still */
+const POSE_GAP_MS = 220;
+const MEAN_GAP_MS = 100;
+const IDLE_SLACK_MS = 40;
 
 interface Sample {
   t: number;
@@ -511,21 +514,35 @@ export class RemotePlayer {
   }
 
   delay = INTERP_MS;
+  private poseGapMs = POSE_GAP_MS;
   private needM = -1;
   private needD = 25; // prior: a little slack until real samples say otherwise
   private lastRaw = -Infinity;
-  private gapM = 100;
+  private gapM = MEAN_GAP_MS;
+
+  /** poses come every `meanMs`, at the slowest every `slowestMs` */
+  setPace(meanMs = MEAN_GAP_MS, slowestMs = POSE_GAP_MS): void {
+    if (this.poseGapMs === slowestMs) return;
+    this.poseGapMs = slowestMs;
+    this.gapM = meanMs;
+  }
+
+  /** the next pose starts from where it is shown now, not from the last pose (a skier is shown a little past it) */
+  settle(): void {
+    const last = this.samples[this.samples.length - 1];
+    if (last && this.cur) this.samples = [{ ...this.cur, t: last.t }];
+  }
 
   push(s: Sample, now?: number): void {
     const last = this.samples[this.samples.length - 1];
     if (last && s.t <= last.t) s.t = last.t + 1;
     const raw = s.t;
-    const idle = !!last && raw - this.lastRaw > IDLE_GAP_MS;
+    const idle = !!last && raw - this.lastRaw > this.poseGapMs + IDLE_SLACK_MS;
     if (idle) {
       this.samples.push({ ...last, t: s.t - 100 });
     } else if (last) {
       // next time from the mean interval and only follow the measured time loosely (never later than it arrived).
-      this.gapM += (Math.max(40, Math.min(220, raw - this.lastRaw)) - this.gapM) * 0.05;
+      this.gapM += (Math.max(40, Math.min(this.poseGapMs, raw - this.lastRaw)) - this.gapM) * 0.05;
       const pred = last.t + this.gapM;
       s.t = Math.max(last.t + 20, Math.min(raw, pred + (raw - pred) * 0.15));
     }

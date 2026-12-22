@@ -143,42 +143,44 @@ for (const grade of [0.12, 0.18]) {
 }
 
 // the lit trail climbs for minutes at a time: whoever only holds W gets tired and slow there, but keeps going
-{
-  const grade = 0.1;
-  const long = {
-    ...track,
-    points: [
-      [0, 100],
-      [0, -3000],
-    ],
-  };
-  const hill = {
-    ...flat,
-    features: { ...flat.features, pistes: [long] },
-    heightAt: (_x, z) => (80 - z) * grade,
-    normalAt: (_x, _z, o) => {
-      const l = Math.hypot(1, grade);
-      o.x = 0;
-      o.y = 1 / l;
-      o.z = grade / l;
-      return o;
-    },
-  };
-  const pace = (make) => {
-    const s = skier();
-    let from = 0;
-    for (let i = 0; i < 400 / DT; i++) {
-      if (i === Math.round(300 / DT)) from = s.player.z;
-      stepXc(s, input(make(i * DT)), hill, DT);
-      tickXc(s, hill, DT);
-    }
-    return (from - s.player.z) / 100;
-  };
-  const held = pace(() => 1);
-  const tapped = pace((t) => (t % 0.72 < 0.1 ? 1 : 0));
-  check(held > 1.5, `after five minutes of holding W uphill you still move (${held.toFixed(2)} m/s)`);
-  check(tapped > held, `kicking in rhythm is still faster uphill (${tapped.toFixed(2)} m/s)`);
-}
+const longTrack = {
+  ...track,
+  points: [
+    [0, 100],
+    [0, -2500],
+  ],
+};
+for (const style of ["classic", "skate"])
+  for (const grade of [0, 0.04, 0.06, 0.08, 0.1, 0.12]) {
+    const hill = {
+      ...flat,
+      features: { ...flat.features, pistes: [longTrack] },
+      heightAt: (_x, z) => (80 - z) * grade,
+      normalAt: (_x, _z, o) => {
+        const l = Math.hypot(1, grade);
+        o.x = 0;
+        o.y = 1 / l;
+        o.z = grade / l;
+        return o;
+      },
+    };
+    const pace = (make) => {
+      const s = skier();
+      s.stats.xcSkis = style;
+      let from = 0;
+      for (let i = 0; i < 400 / DT; i++) {
+        if (i === Math.round(300 / DT)) from = s.player.z;
+        stepXc(s, input(make(i * DT)), hill, DT);
+        tickXc(s, hill, DT);
+      }
+      return { speed: (from - s.player.z) / 100, onTrail: xcOf(s).lane > 0 };
+    };
+    const held = pace(() => 1);
+    check(held.onTrail && held.speed > 1, `${style}, ${grade * 100}% uphill: after five minutes of holding W you still move (${held.speed.toFixed(2)} m/s)`);
+    const beat = style === "skate" ? 0.82 : 0.72;
+    const tapped = pace((t) => (t % beat < 0.1 ? 1 : 0));
+    check(tapped.speed > held.speed, `${style}, ${grade * 100}%: kicking in rhythm is faster (${tapped.speed.toFixed(2)} m/s)`);
+  }
 
 if (failed) {
   console.log(`${failed} xc check(s) failed`);

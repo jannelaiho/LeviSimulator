@@ -123,7 +123,7 @@ export class NpcSystem {
     this.root.name = "npcs";
     this.puffs = new SnowPuffs(scene, (x, z) => world.heightAt(x, z));
     this.peds = new Pedestrians(world, seed * 101);
-    this.skiers = new Skiers(world);
+    this.skiers = new Skiers(world, (globalThis as { __seed?: { skiers: number } }).__seed?.skiers);
     this.riders = new LiftRiders(scene, world, seed * 303, this.skiers);
     this.vehicles = new Vehicles(world, seed * 404);
     this.deer = new Reindeer(world, seed * 505);

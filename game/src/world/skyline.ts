@@ -63,6 +63,12 @@ Fell fellAt(int i, vec2 way) {
   vec4 s = texture2D(uSkyline, vec2(turn, (float(i) + 0.5) / ${RING_COUNT.toFixed(1)}));
   return Fell(s.r, s.b, s.a, max(s.g * 1000.0 - dot(uEye.xz, way), 1500.0), turn, radius);
 }
+// noise around the horizon that meets itself due south, where turn jumps from 0.5 to -0.5
+float roundNoise(float turn, float cells, float row) {
+  float here = vnoise(vec2(turn * cells, row));
+  if (turn < 0.46) return here;
+  return mix(here, vnoise(vec2((turn - 1.0) * cells, row)), smoothstep(0.46, 0.5, turn));
+}
 vec3 skyline(vec3 col, vec3 dir, vec2 way, vec3 haze) {
   float slope = dir.y / max(length(dir.xz), 1e-3);
   vec2 sunWay = normalize(uSunDir.xz + vec2(1e-4));

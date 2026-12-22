@@ -39,7 +39,7 @@ const one = {
   parcels: "parcels",
   tree: "tree",
 };
-const tiered = { delivery: "delivery", lesson: "lesson", race: "race" };
+const tiered = { delivery: "delivery", lesson: "lesson", cannon: "cannon", race: "race" };
 
 for (const [k, id] of Object.entries({ ...one, ...tiered })) {
   const s = newState(0, 0, 1);

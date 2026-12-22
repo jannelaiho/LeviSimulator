@@ -28,9 +28,8 @@ function onFrame(f: ArtFrame): void {
   f.lightSteps[2] = f.outdoor ? 0 : 1;
   if (!f.outdoor) AIR.uStorm.value = 0;
   if (f.dt > 0) {
-    const speed = seen.distanceTo(f.focus) / f.dt;
+    const want = f.outdoor ? streaks(seen.distanceTo(f.focus), f.dt) : 0;
     seen.copy(f.focus);
-    const want = f.outdoor ? streaks(speed) : 0;
     rush.value += (want - rush.value) * Math.min(1, f.dt * 3);
   }
   lowShadeFrame(f);

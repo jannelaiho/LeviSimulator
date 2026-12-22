@@ -4,7 +4,7 @@ import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera, Scene } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts"; export { NpcSystem } from "./src/npc/index.ts"; export { installBeast } from "./src/npc/beast/data.ts"; export { BEASTS } from "./src/npc/beast/list.ts";`,
+    contents: `export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA, SKI_PUPIL } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera, Scene } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts"; export { NpcSystem } from "./src/npc/index.ts"; export { installBeast } from "./src/npc/beast/data.ts"; export { BEASTS } from "./src/npc/beast/list.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -71,7 +71,8 @@ check(other.jacket.getHex() !== a.jacket.getHex() || other.pants.getHex() !== a.
 const bits = m.F.grounded | m.F.hasSkis | m.SKI_PATROL | m.SKI_AKJA;
 check(m.validNpcEntries(["l", [1, 7, 0, 0, 0, 0, 0, bits]], 1, () => true)?.[0][7] === bits, "the patrol and sled bits pass the room's entry check");
 check(m.weaponFromBits(bits).id === null, "an older client reads no weapon from a patroller's bits");
-for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)) === 0, `the patrol bits do not overlap F.${k}`);
+check(m.weaponFromBits(m.F.grounded | m.F.hasSkis | m.F.plough | m.SKI_PUPIL).id === null, "an older client reads no weapon from a pupil's bits");
+for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA | m.SKI_PUPIL)) === 0, `the patrol and pupil bits do not overlap F.${k}`);
 
 {
   const pool = Array.from({ length: 14 }, (_, i) => {

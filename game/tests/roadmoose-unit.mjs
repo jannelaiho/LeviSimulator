@@ -76,6 +76,8 @@ class Room {
       spotTangent: () => [at[2], at[3]],
       self: () => (c.offline ? 0 : c.id),
       room: () => c.room ?? this.name,
+      clock: () => this.now * 2,
+      players: () => new Map(this.clients.filter((o) => o !== c).map((o) => [o.id, { cur: { x: o.x, z: o.z } }])),
       pay: (eur, lead) => c.pays.push([eur, lead]),
     });
     this.clients.push(c);
@@ -137,7 +139,7 @@ class Room {
     for (const o of this.clients) {
       if (o === from) continue;
       kept = o.saved;
-      o.glue.heard(q.data[0], q.data[1], Math.hypot(from.x - X, from.z - Z) < 200);
+      o.glue.heard(from.id, q.data[0], q.data[1], Math.hypot(from.x - X, from.z - Z) < 200);
     }
   }
   run(secs) {
@@ -353,17 +355,50 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
   const a = r.join(1, ...far(30));
   const day = M.seedDay(r.h);
   r.run(1);
-  a.glue.heard(day - 1, 5, true);
+  a.glue.heard(5, day - 1, 5, true);
   r.run(0.1);
   ok(own(a)[0].held, "news of another day's moose is ignored");
   r.walk(a, 12);
   r.run(1);
-  a.glue.heard(day, 5, false);
+  a.glue.heard(5, day, 5, false);
   ok(!a.pays.length && !own(a)[0].held, "word from somebody far away ends it but pays nothing");
-  a.glue.heard(day, 5, true);
+  a.glue.heard(5, day, 5, true);
   ok(a.pays.length === 1 && a.pays[0].join() === `${half},5`, "word from somebody by the moose pays the helper");
-  a.glue.heard(day, 5, true);
+  a.glue.heard(5, day, 5, true);
   ok(a.pays.length === 1, "once");
+}
+{
+  const day = M.seedDay(happening());
+  /** What a player beside the moose makes of word from one who has been `gap` metres away for a while. */
+  const lie = (gap, { late = 0, visit = false, nap = 0, drop = false } = {}) => {
+    fresh();
+    const r = new Room();
+    r.now = r.h.start + late;
+    const a = r.join(1, ...far(30));
+    const b = r.join(2, ...far(gap));
+    r.run(5);
+    if (visit) {
+      [b.x, b.z] = far(100);
+      r.run(3);
+      [b.x, b.z] = far(gap);
+      r.run(20);
+    }
+    if (drop) {
+      a.offline = true;
+      r.run(1);
+      a.offline = false;
+      r.run(8);
+    }
+    r.now += nap / 2;
+    a.glue.heard(2, day, 2, false);
+    return own(a)[0].held;
+  };
+  ok(lie(400), "word from somebody seen far away since the moose came is ignored");
+  ok(!lie(130), "one who may have run the moose from further off is believed");
+  ok(!lie(400, { visit: true }), "and so is one who has been near and walked away");
+  ok(!lie(400, { nap: 20 }), "news that waited while this page slept is believed, since they may have come near meanwhile");
+  ok(!lie(400, { drop: true }), "and so is news after a dropped connection");
+  ok(!lie(400, { late: 20 }), "who came later doubts nobody, since the news may be passed on");
 }
 {
   const day = M.seedDay(happening());

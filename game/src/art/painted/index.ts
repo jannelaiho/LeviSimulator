@@ -2,7 +2,9 @@ import { type IUniform, Matrix4 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { drawAnimal } from "./animals";
 import { BRUSH_FS, SHOW_FS, UNLINED } from "./brush";
+import { paintedRoads, paintedRoofs, paintedWalls, roofSnow } from "./buildings";
 import { dabTexture } from "./dabs";
+import { dryGrass } from "./grass";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
 import { castWorld } from "../castMap";
 import { LowBrush, lowLine, patchLowShadows } from "./low";
@@ -11,7 +13,7 @@ import { drawnPeople, drawnPeopleVertex } from "./people";
 import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
-import { forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
+import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
@@ -81,13 +83,18 @@ export default {
     treeCards(m) {
       paintCards(m.map);
       repaint(m, (sh) => {
+        sh.vertexShader = cardAlpha(sh.vertexShader);
         sh.fragmentShader = tagged(sh.fragmentShader, TAG_TREE);
       });
     },
+    walls: paintedWalls(false),
+    logs: paintedWalls(true),
+    roofs: paintedRoofs,
+    roads: paintedRoads,
     people: drawn,
     body(m) {
       repaint(m, (sh) => {
-        sh.vertexShader = drawnPeopleVertex(sh.vertexShader);
+        sh.vertexShader = drawnPeopleVertex(sh.vertexShader, sh.fragmentShader);
         sh.fragmentShader = drawnPeople(sh.fragmentShader);
       });
       drawn(m);
@@ -123,8 +130,9 @@ export default {
     parkedPart,
     sunLift: () => 0,
     map: paintedMap,
+    roofSnow,
   },
-  models: { tree: forestTree, villageSpruce },
+  models: { tree: forestTree, villageSpruce, groundPlant: dryGrass },
   paintSky: winterAir,
   lowScreen: () => new LowBrush(),
   onWorld: castWorld,

@@ -19,6 +19,7 @@ import {
   catchPay,
   FLIGHT_R,
   goTo,
+  HELP_MIN_M,
   helperPay,
   HOME,
   newBolter,
@@ -195,7 +196,7 @@ export class BoltGlue {
   private payFor(h: Happening, centisecs: number, mine: boolean, panics: number): number {
     const whole = realSecs(h.end - h.start);
     const full = catchPay(whole - centisecs / 100, whole, panics);
-    if (mine) return full;
+    if (mine) return this.herd.tookOver(ME) ? helperPay(HELP_MIN_M, full) : full;
     const near = this.out && Math.hypot(this.me.s - this.deer.s, this.me.l - this.deer.l) < HELP_R;
     return near ? helperPay(this.herd.gained(ME), full) : 0;
   }
@@ -208,6 +209,16 @@ export class BoltGlue {
 
   private timely(h: Happening | null, day: number, centisecs: number): h is Happening {
     return !!h && seedDay(h) === day && centisecs / 100 <= Math.min(realSecs(h.end - h.start), realSecs(this.now - h.start) + CLOCK_SLACK_SECS);
+  }
+
+  /** The race whose deer is loose now, or "" */
+  get chase(): string {
+    return this.stage === "loose" ? this.id : "";
+  }
+
+  /** Real seconds since the deer got loose. */
+  get looseFor(): number {
+    return this.live ? realSecs(this.now - this.live.start) : 0;
   }
 
   concerns(data: readonly number[]): boolean {
@@ -382,6 +393,7 @@ export default defineFeature("reindeerbolt", {
         const c = net.remotes.map.get(id)?.cur;
         return !!c && nearField(c.x, c.z, SAY_R);
       },
+      watch: (witness, now) => witness.watch(net.remotes.map, now, f.x(glue.deer.s, glue.deer.l), f.z(glue.deer.s, glue.deer.l)),
       send: (op, data) => net.sendQuest(op, BOLT_QID, data),
       paid: (eur, lead) => gain(eur, lead === self() ? CAUGHT(eur) : HELPED(net.remotes.map.get(lead)?.nick ?? "A friend", eur)),
     });

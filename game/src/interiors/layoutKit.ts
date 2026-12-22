@@ -1,12 +1,35 @@
 import { hashStr } from "../seeded";
 import { Rng as Rand } from "../npc/rng";
-import type { Point, Prop, Room, Opening, Platform, Seat, Spot, LightDef, InteriorLayout, PointKind, SpotAct, Rect, InteriorKind } from "./layoutTypes";
+import type {
+  Point,
+  Prop,
+  Room,
+  Opening,
+  Platform,
+  Seat,
+  Spot,
+  RoomBuild,
+  LightDef,
+  InteriorLayout,
+  PointKind,
+  SpotAct,
+  Rect,
+  InteriorKind,
+} from "./layoutTypes";
 
 export { Rand, hashStr };
 
 const PI = Math.PI;
 const H_PI = PI / 2;
 export const FACE = { north: 0, south: PI, east: H_PI, west: -H_PI } as const;
+
+export const LOG_ROOM: RoomBuild = { floor: "boards", wall: "logs", ceil: "panels" };
+export const PANELLED_ROOM: RoomBuild = { floor: "boards", wall: "panels", ceil: "panels" };
+export const TILED_ROOM: RoomBuild = { floor: "tiles", wall: "plaster", ceil: "plaster" };
+export const PLASTERED_ROOM: RoomBuild = { floor: "boards", wall: "plaster", ceil: "plaster" };
+export const PAINTED_ROOM: RoomBuild = { floor: "paintedBoards", wall: "plaster", ceil: "plaster" };
+export const CLUB_ROOM: RoomBuild = { floor: "smooth", wall: "plaster", ceil: "plaster" };
+export const YARD: RoomBuild = { floor: "snow", wall: "none", ceil: "none" };
 
 export class L {
   rooms: Room[] = [];
@@ -20,8 +43,20 @@ export class L {
   lights: LightDef[] = [];
   constructor(public r: Rand) {}
 
-  room(name: string, x0: number, z0: number, x1: number, z1: number, h: number, floor: string, wall: string, ceil: string, extra: Partial<Room> = {}): Room {
-    const room: Room = { name, x0, z0, x1, z1, h, floor, wall, ceil, ...extra };
+  room(
+    name: string,
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    h: number,
+    floor: string,
+    wall: string,
+    ceil: string,
+    built: RoomBuild,
+    extra: Pick<Room, "closed" | "outdoor"> = {},
+  ): Room {
+    const room: Room = { name, x0, z0, x1, z1, h, floor, wall, ceil, built, ...extra };
     this.rooms.push(room);
     return room;
   }

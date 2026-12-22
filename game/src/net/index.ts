@@ -44,6 +44,7 @@ import { climbToWire } from "../player/climbPose";
 import { voiceTakesT } from "../voice/flag";
 import { isHotTubSeat } from "../world/seats";
 import { onBoard } from "../sim/board";
+import { onTouch } from "../ui/touchTexts";
 
 export const NO_OFFERS: readonly RideOffer[] = [];
 
@@ -181,7 +182,7 @@ export class Net {
           if (w.players.length && !back && !this.client.watch)
             this.chat.line(
               "sys",
-              `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`,
+              onTouch(`${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`),
             );
           this.onWelcome?.(w.room, this.resumed);
         },
@@ -436,7 +437,7 @@ export class Net {
       }
       case "help":
       case "?":
-        return this.chat.line("sys", "/nick NewName · /who · /room [name] · T or Enter to chat, Esc to cancel");
+        return this.chat.line("sys", onTouch("/nick NewName · /who · /room [name] · T or Enter to chat, Esc to cancel"));
       default:
         return this.chat.line("err", `Unknown command /${cmd}. Try /help`);
     }

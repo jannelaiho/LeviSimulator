@@ -1,4 +1,4 @@
-import { exitDoor, FACE, L } from "./layoutKit";
+import { exitDoor, FACE, L, PAINTED_ROOM } from "./layoutKit";
 import type { Rand } from "./layout";
 import type { InteriorLayout, LayoutInput } from "./layoutTypes";
 
@@ -10,7 +10,7 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const W = 26,
     D = 20,
     h = 7.5;
-  l.room("Areena", -W / 2, -D / 2, W / 2, D / 2, h, "#1a1618", "#241c24", "#0b090b");
+  l.room("Areena", -W / 2, -D / 2, W / 2, D / 2, h, "#1a1618", "#241c24", "#0b090b", PAINTED_ROOM);
   const doorX = -W / 2 + 4;
   exitDoor(l, doorX, D, 2.0, "#202020");
   l.prop("neon", doorX, D / 2 - 0.07, { y: 3.0, s: "EXIT → SNOW", c: "#36ff7a", w: 1.8, h: 0.4, yaw: 0 });

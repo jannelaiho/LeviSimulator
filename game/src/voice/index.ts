@@ -36,6 +36,7 @@ import type { CallVideo } from "./video";
 import { SPEAK_LEVEL, newOnsetState, openMicStep } from "./speaking";
 import { TalkIcons } from "./talkIcon";
 import { voiceMutesKey } from "./mutes";
+import { LinkTurns } from "./linkTurns";
 import { MicLease } from "./micLease";
 import type { VoiceMode } from "./indexTypes";
 export type { VoiceMode } from "./indexTypes";
@@ -91,7 +92,7 @@ class Peer implements ShareLink {
   vtx: RTCRtpTransceiver | null = null;
   vsent = false;
   vfail = 0;
-  redo = false;
+  readonly turns = new LinkTurns();
   offering = false;
   answering = false;
   settling = false;
@@ -286,6 +287,7 @@ export class VoiceSystem {
         this.ptt = this.touchTalk = false;
         this.ui.hint("No microphone: you can still listen. Settings has the voice options, under Online.");
       } else if (this.lease.unwanted || !this.settings.on || this.settings.mode === "listen" || document.hidden) this.closeMic();
+      else for (const p of this.peers.values()) p.sending = false;
       this.ui.refresh();
     });
   }
@@ -350,10 +352,14 @@ export class VoiceSystem {
     if (this.lease.callEnded(this.micAsking)) this.closeMic();
   }
   private get micReturns(): boolean {
-    return !!this.mic && !this.lease.callOnly && (this.settings.mode === "open" || this.wasInMeet);
+    return this.lease.comesBack(!!this.mic || this.micAsking, this.settings.mode === "open" || this.wasInMeet);
   }
   private reopenMic(): void {
     if (this.settings.mode === "open" || this.meetOpenHere) this.tryTalk();
+  }
+  /** A zoomed screen covers the phone and takes every key. */
+  showPhone(): void {
+    this.ui.closeZoom();
   }
   linkNow(id: number): void {
     this.backoff.delete(id);
@@ -424,14 +430,12 @@ export class VoiceSystem {
     this.ui.refresh();
   }
 
-  async setDevice(id: string): Promise<void> {
+  setDevice(id: string): void {
     this.settings.deviceId = id;
     this.save();
-    if (this.mic) {
-      this.closeMic();
-      await this.openMic();
-      for (const p of this.peers.values()) p.sending = false;
-    }
+    if (!this.mic) return;
+    this.closeMic();
+    this.askMic();
   }
 
   isMuted(id: number): boolean {
@@ -476,17 +480,22 @@ export class VoiceSystem {
 
   private async openMic(): Promise<boolean> {
     if (this.mic) return true;
+    const dev = this.settings.deviceId;
     try {
       const as = (navigator as { audioSession?: { type: string } }).audioSession;
       if (as) as.type = "play-and-record";
-      const dev = this.settings.deviceId;
-      this.mic = await navigator.mediaDevices.getUserMedia({
+      const got = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, ...(dev ? { deviceId: { exact: dev } } : {}) },
         video: false,
       });
+      if (dev !== this.settings.deviceId) {
+        for (const t of got.getTracks()) t.stop();
+        return this.openMic();
+      }
+      this.mic = got;
     } catch {
-      if (this.settings.deviceId) {
-        this.settings.deviceId = "";
+      if (dev || this.settings.deviceId) {
+        if (dev === this.settings.deviceId) this.settings.deviceId = "";
         return this.openMic();
       }
       return false;
@@ -882,7 +891,8 @@ export class VoiceSystem {
   }
 
   private async gathered(pc: RTCPeerConnection): Promise<void> {
-    if (pc.iceGatheringState === "complete") return;
+    // after a restart the browser still says "complete" for a moment, about the old candidates
+    if (pc.iceGatheringState === "complete" && pc.localDescription?.sdp.includes("a=candidate:")) return;
     await new Promise<void>((res) => {
       const t = setTimeout(res, GATHER_MS);
       pc.addEventListener("icegatheringstatechange", () => {
@@ -901,7 +911,7 @@ export class VoiceSystem {
     let p = this.peers.get(id);
     if (p && !restart && !again) return;
     if (again && !p) return;
-    if (p && again && linkBusy(p)) return void (p.redo = true);
+    if (p && linkBusy(p)) return p.turns.want(restart ? "restart" : "offer");
     if (!p) p = this.newPeer(id) ?? undefined;
     if (!p) return;
     p.sentAt = performance.now();
@@ -924,14 +934,16 @@ export class VoiceSystem {
       this.drop(id, true, 15_000);
     } finally {
       p.offering = false;
-      this.offerAgain(p);
+      this.nextTurn(p);
     }
   }
 
-  private offerAgain(p: Peer): void {
-    if (!p.redo || p.closed || linkBusy(p)) return;
-    p.redo = false;
-    void this.offer(p.id, false, true);
+  private nextTurn(p: Peer): void {
+    if (p.closed || linkBusy(p)) return;
+    const next = p.turns.next();
+    if (!next) return;
+    if ("theirs" in next) void this.onSdp(p.id, "o", next.theirs);
+    else void this.offer(p.id, next.ours === "restart", next.ours === "offer");
   }
 
   private resend(p: Peer): void {
@@ -1036,7 +1048,7 @@ export class VoiceSystem {
     if (!f || f.relay === 0) return;
     if (kind === "a") {
       const p = this.peers.get(from);
-      if (!p || p.pc.signalingState !== "have-local-offer") return;
+      if (!p || p.settling || p.pc.signalingState !== "have-local-offer") return;
       p.settling = true;
       try {
         await p.pc.setRemoteDescription({ type: "answer", sdp: f.sdp });
@@ -1045,7 +1057,7 @@ export class VoiceSystem {
         this.drop(from, true, 15_000);
       } finally {
         p.settling = false;
-        this.offerAgain(p);
+        this.nextTurn(p);
       }
       return;
     }
@@ -1068,10 +1080,11 @@ export class VoiceSystem {
     const fresh = !p;
     if (!p) p = this.newPeer(from, true) ?? undefined;
     if (!p) return;
+    if (p.answering) return p.turns.hold(raw);
     const unanswered = p.offering || (p.pc.signalingState === "have-local-offer" && !p.settling);
     const rival = onOffer(this.o.net.selfId, from, unanswered);
     if (rival === "ignore") return;
-    if (rival === "answerThenOffer") p.redo = true;
+    if (rival === "answerThenOffer") p.turns.want("offer");
     p.sentAt = performance.now();
     p.answering = true;
     try {
@@ -1083,7 +1096,7 @@ export class VoiceSystem {
       }
       await p.pc.setLocalDescription(await p.pc.createAnswer());
       await this.gathered(p.pc);
-      if (p.closed) return;
+      if (p.closed || p.turns.outdated) return;
       const sdp = this.localSdp(p);
       if (!sdp) return this.drop(from, true, 30_000);
       this.sendSignal(from, "a", sdp);
@@ -1092,7 +1105,7 @@ export class VoiceSystem {
       this.drop(from, true, 15_000);
     } finally {
       p.answering = false;
-      this.offerAgain(p);
+      this.nextTurn(p);
     }
   }
 

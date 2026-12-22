@@ -1,64 +1,57 @@
 import * as THREE from "three";
+import { BeastBatch } from "../npc/beast/batch";
+import { newBeastPose } from "../npc/beast/pose";
+import { solveYeti, YETI_COATS, yetiPose, yetiStride, type YetiMood } from "../npc/beast/yeti";
 
-export interface YetiRig {
-  root: THREE.Group;
-  armR: THREE.Group;
-  armL: THREE.Group;
-  legR: THREE.Group;
-  legL: THREE.Group;
-  body: THREE.Group;
+const HERE = new THREE.Matrix4();
+const PROBE_M = 0.5;
+
+export interface YetiStance {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  v: number;
+  /** 0..1 how far the arm is up. */
+  wave: number;
+  clock: number;
+  /** From the player, for the level of detail. */
+  distance: number;
+  /** Lives above the tree line, so it carries more snow. */
+  fell: boolean;
 }
 
-const FUR = new THREE.MeshLambertMaterial({ color: 0xe6edf2 });
-const FUR_SHADE = new THREE.MeshLambertMaterial({ color: 0xb9c6d0 });
-const FACE = new THREE.MeshLambertMaterial({ color: 0x56606b });
-const EYE = new THREE.MeshBasicMaterial({ color: 0xf6e7a8 });
+export class YetiFigure {
+  readonly root = new THREE.Group();
+  readonly at: YetiStance = { x: 0, y: 0, z: 0, yaw: 0, v: 0, wave: 0, clock: 0, distance: 0, fell: true };
+  private readonly batch = new BeastBatch("yeti", 1, "yeti", solveYeti);
+  private readonly pose = newBeastPose();
+  private readonly mood: YetiMood = { phase: 0, v: 0, wave: 0, time: 0, ahead: 0, right: 0 };
 
-const part = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
-  const o = new THREE.Mesh(g, m);
-  o.position.set(x, y, z);
-  return o;
-};
+  constructor(private readonly ground: { heightAt(x: number, z: number): number }) {
+    this.root.name = "yeti";
+    this.root.add(this.batch.group);
+  }
 
-export function makeYeti(): YetiRig {
-  const root = new THREE.Group();
-  root.name = "yeti";
-  const body = new THREE.Group();
-  body.position.y = 1.15;
-  root.add(body);
-  body.add(part(new THREE.SphereGeometry(0.62, 10, 8).scale(1, 1.25, 0.85), FUR, 0, 0.35, 0));
-  body.add(part(new THREE.SphereGeometry(0.4, 8, 6).scale(1.1, 1, 0.7), FUR_SHADE, 0, 0.1, -0.25));
-  const head = new THREE.Group();
-  head.position.set(0, 1.28, -0.1);
-  head.add(part(new THREE.SphereGeometry(0.34, 10, 8), FUR, 0, 0, 0));
-  head.add(part(new THREE.SphereGeometry(0.22, 8, 6).scale(1, 0.9, 0.5), FACE, 0, -0.03, -0.26));
-  head.add(part(new THREE.SphereGeometry(0.04, 5, 4), EYE, -0.09, 0.03, -0.37));
-  head.add(part(new THREE.SphereGeometry(0.04, 5, 4), EYE, 0.09, 0.03, -0.37));
-  head.add(part(new THREE.ConeGeometry(0.2, 0.3, 6), FUR_SHADE, 0, 0.3, 0));
-  body.add(head);
-  const limb = (x: number, y: number, len: number, r: number): THREE.Group => {
-    const g = new THREE.Group();
-    g.position.set(x, y, 0);
-    g.add(part(new THREE.CapsuleGeometry(r, len, 3, 7), FUR, 0, -len / 2, 0));
-    g.add(part(new THREE.SphereGeometry(r * 1.25, 7, 5), FUR_SHADE, 0, -len - r * 0.6, 0));
-    return g;
-  };
-  const armR = limb(0.72, 1.0, 1.0, 0.17);
-  const armL = limb(-0.72, 1.0, 1.0, 0.17);
-  body.add(armR, armL);
-  const legR = limb(0.28, -0.1, 0.75, 0.22);
-  const legL = limb(-0.28, -0.1, 0.75, 0.22);
-  body.add(legR, legL);
-  return { root, armR, armL, legR, legL, body };
-}
+  draw(dt: number): void {
+    const { at, mood, root, batch, ground } = this;
+    const fx = -Math.sin(at.yaw) * PROBE_M,
+      fz = -Math.cos(at.yaw) * PROBE_M;
+    mood.v += (at.v - mood.v) * Math.min(1, dt * 5);
+    mood.phase = (mood.phase + (mood.v * dt) / yetiStride(mood.v)) % 1;
+    mood.wave = at.wave;
+    mood.time = at.clock;
+    mood.ahead = ground.heightAt(at.x + fx, at.z + fz) - ground.heightAt(at.x - fx, at.z - fz);
+    mood.right = ground.heightAt(at.x - fz, at.z + fx) - ground.heightAt(at.x + fz, at.z - fx);
+    root.position.set(at.x, at.y, at.z);
+    root.rotation.y = at.yaw;
+    batch.begin();
+    batch.add(HERE, yetiPose(this.pose, mood), YETI_COATS[at.fell ? 0 : 1], 0, BeastBatch.level(at.distance));
+    batch.end();
+  }
 
-export function poseYeti(r: YetiRig, phase: number, speed: number, wave: number, clock: number): void {
-  const s = Math.min(1, speed / 2.5);
-  const sw = Math.sin(phase) * 0.7 * s;
-  r.legR.rotation.x = sw;
-  r.legL.rotation.x = -sw;
-  r.armL.rotation.x = sw * 0.8;
-  r.armR.rotation.x = -sw * 0.8 * (1 - wave) - wave * 2.9;
-  r.armR.rotation.z = wave * (0.3 + Math.sin(clock * 7) * 0.35);
-  r.body.position.y = 1.15 + Math.abs(Math.sin(phase)) * 0.08 * s;
+  dispose(): void {
+    this.root.removeFromParent();
+    this.batch.dispose();
+  }
 }

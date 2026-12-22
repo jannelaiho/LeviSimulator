@@ -1,3 +1,4 @@
+import { artValue } from "../art/hooks";
 import { DIFFICULTY_COLOR, type Difficulty } from "../types";
 import type { MapData, PlaceKind, Shape } from "./mapData";
 
@@ -32,6 +33,7 @@ const DAY = {
   lakeText: "#3d6a8c",
   area: "#2a3340",
   me: "#ff5a1f",
+  meGlow: "rgba(255,90,31,0.18)",
   frame: "#232a33",
 };
 
@@ -66,19 +68,13 @@ const NIGHT: typeof DAY = {
   lakeText: "#9cc4e6",
   area: "#c9d1db",
   me: "#ff5a1f",
+  meGlow: "rgba(255,90,31,0.18)",
   frame: "#232a33",
 };
 
-export const PAL = { ...DAY, night: false };
-
-export function setMapNight(night: boolean): void {
-  Object.assign(PAL, night ? NIGHT : DAY);
-  PAL.night = night;
-}
-
 export const FONT = '"DIN Condensed", "DIN Alternate", "Bahnschrift Condensed", "Bahnschrift", "Roboto Condensed", "Arial Narrow", sans-serif';
 
-export const PLACE_COLOR: Record<PlaceKind, string> = {
+const PLACES: Record<PlaceKind, string> = {
   home: "#ff8a78",
   bar: "#8e3fbf",
   food: "#d9661f",
@@ -112,7 +108,51 @@ export const PLACE_NAME: Record<PlaceKind, string> = {
   heli: "Helicopter rides",
 };
 
-export const TARGET_COLOR: Record<string, string> = { quest: "#3fbf62", event: "#ff8a78", ping: "#22c6f0", hotspot: "#ff5ad8" };
+const run = (d: Difficulty): MapRun => ({ color: DIFFICULTY_COLOR[d], width: 1, dash: [], swatch: DIFFICULTY_COLOR[d] });
+
+/** How a run is drawn: line width and dashes are in widths of today's run line. `swatch` is its CSS background in the key. */
+export interface MapRun {
+  color: string;
+  width: number;
+  dash: readonly number[];
+  swatch: string;
+}
+
+const TODAY = {
+  day: DAY,
+  night: NIGHT,
+  places: PLACES,
+  targets: { quest: "#3fbf62", event: "#ff8a78", ping: "#22c6f0", hotspot: "#ff5ad8" } as Record<string, string>,
+  marks: { hop: "#a78bff", hopInk: "#3a2a7a", bear: "#6b4a2e", moose: "#3a2a1c", north: "#ff8a78", police: "#ff2b2b", policeFlash: "#2a5cff" },
+  runs: {
+    novice: run("novice"),
+    easy: run("easy"),
+    intermediate: run("intermediate"),
+    advanced: run("advanced"),
+    expert: run("expert"),
+    freeride: run("freeride"),
+    unknown: run("unknown"),
+  } as Record<Difficulty, MapRun>,
+  /** How strongly the ground of a run is tinted. */
+  runGround: 0.22,
+  /** CSS backgrounds in the key; empty: made from the colour of the line. */
+  liftSwatch: "",
+  trackSwatch: "",
+  /** One colour for every player's dot; empty: each has the colour of their jacket. */
+  players: "",
+};
+
+export type MapLook = typeof TODAY;
+export const LOOK = artValue("map", TODAY);
+export const PLACE_COLOR = LOOK.places;
+export const TARGET_COLOR = LOOK.targets;
+
+export const PAL = { ...LOOK.day, night: false };
+
+export function setMapNight(night: boolean): void {
+  Object.assign(PAL, night ? LOOK.night : LOOK.day);
+  PAL.night = night;
+}
 
 const TAU = Math.PI * 2;
 let atmFontPx = -1;
@@ -186,6 +226,8 @@ function trace(c: CanvasRenderingContext2D, s: Shape, x0: number, z0: number, k:
   if (s.closed) c.closePath();
 }
 
+const runLook = (difficulty: string): MapRun => LOOK.runs[difficulty as Difficulty] ?? LOOK.runs.unknown;
+
 const PISTE_W = 4.5;
 const ROAD_MIN: Record<string, number> = { main: 3.2, street: 2.4, service: 1.6, path: 1 };
 
@@ -233,8 +275,8 @@ export function paintTile(
   for (const s of shapes) {
     if (s.kind !== "pisteArea" || !vis(s)) continue;
     trace(c, s, x0, z0, k);
-    c.globalAlpha = 0.22;
-    c.fillStyle = DIFFICULTY_COLOR[s.sub as Difficulty] ?? "#888";
+    c.globalAlpha = LOOK.runGround;
+    c.fillStyle = runLook(s.sub).color;
     c.fill();
     c.globalAlpha = 1;
   }
@@ -252,8 +294,10 @@ export function paintTile(
     if (s.kind !== "piste" || !vis(s)) continue;
     trace(c, s, x0, z0, k);
     c.globalAlpha = 0.9;
-    c.strokeStyle = DIFFICULTY_COLOR[s.sub as Difficulty] ?? "#888";
-    c.lineWidth = bandW;
+    const look = runLook(s.sub);
+    c.strokeStyle = look.color;
+    c.lineWidth = bandW * look.width;
+    c.setLineDash(look.dash.map((d) => d * bandW));
     c.stroke();
     c.globalAlpha = 1;
   }
@@ -532,7 +576,7 @@ export function drawMe(c: CanvasRenderingContext2D, x: number, y: number, yaw: n
   c.translate(x, y);
   c.beginPath();
   c.arc(0, 0, size * 1.6, 0, TAU);
-  c.fillStyle = "rgba(255,90,31,0.18)";
+  c.fillStyle = PAL.meGlow;
   c.fill();
   c.rotate(-yaw);
   c.beginPath();
@@ -582,7 +626,7 @@ export function drawPlayerDot(c: CanvasRenderingContext2D, x: number, y: number,
   c.globalAlpha = faded ? 0.55 : 1;
   c.beginPath();
   c.arc(x, y, r, 0, TAU);
-  c.fillStyle = color;
+  c.fillStyle = LOOK.players || color;
   c.fill();
   c.lineWidth = Math.max(1, r * 0.35);
   c.strokeStyle = "#fff";
@@ -605,7 +649,7 @@ export function haloText(c: CanvasRenderingContext2D, text: string, x: number, y
 
 export function pisteBadge(c: CanvasRenderingContext2D, text: string, w: number, x: number, y: number, diff: Difficulty, h: number): void {
   const bw = w + h * 0.6;
-  c.fillStyle = DIFFICULTY_COLOR[diff] ?? "#888";
+  c.fillStyle = runLook(diff).color;
   c.strokeStyle = "#fff";
   c.lineWidth = Math.max(1, h * 0.12);
   c.beginPath();

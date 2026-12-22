@@ -23,6 +23,9 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **Controls** are registered in `game/src/player/actions.ts`. Three rules pick the key: E acts on the world
   (talk, sit, open, ride, get off), Q uses what is in the hand (`game/src/sim/equipped.ts`), C is the skis. Every wheel slot, phone tile and menu entry has
   exactly one key (`game/src/ui/wheelKeys.ts`).
+- **Touch buttons keep to the edges.** `layoutOk` in `game/tests/e2e/tests/touch.mjs` fails a visible touch button (`.tc.on .b`) that is under
+  44x44 px, overlaps another, is blank, or reaches into the middle of the view (30% to 70% of the width, 20% to 70% of the height), at every
+  page size the test uses. When a change adds or moves a touch button, run `tools/run-e2e.sh --tests '^touch'` before the review.
 - **E picks one target** (`arbitrate` in `game/src/player/actions.ts`). Actions that have an `at()` position compete
   by cost: distance (minus `at().r`, so a big thing such as a door or vehicle is reached from its edge) divided by
   how squarely the player faces it; the lowest wins. A faced door has its cost cut to a fifth, so a new E action

@@ -46,6 +46,8 @@ export interface ArtMaterials {
   flames: THREE.MeshBasicMaterial;
   /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs, event sleighs and suitcases. Called for each material. */
   things: THREE.Material;
+  /** The shaggy coats and masks of the goats on 13 January, after `things`. `lock` runs 0 to 1 down each tuft of wool and is -1 elsewhere; a coat's own colour is its instance colour, which a mask lacks. */
+  fleece: THREE.MeshLambertMaterial;
   /** What stands still but is no building: event huts and poles, fuse cabinets, the sled hill's hut and posts, the helicopter pad. Called for each material. */
   standing: THREE.Material;
   /** Windows of vehicles, see-through or not. */

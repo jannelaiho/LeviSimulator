@@ -160,3 +160,45 @@ export function drawBeaconIcon(m: THREE.SpriteMaterial): void {
 export function drawGuidingLight(m: THREE.SpriteMaterial): void {
   patched(m, "kunta-guiding-light", BODY(glsl(INKS.butter), "0.26 - length( vMapUv - 0.5 )"));
 }
+
+const WOOL = `
+vec3 stripWool( vec3 tint ) {
+  if ( max( tint.r, tint.g ) - tint.b < 0.12 && tint.r < 0.3 ) return ${glsl(INKS.concrete)};
+  return kuntaInk( tint * vec3( 0.8, 0.68, 0.45 ) );
+}`;
+
+/** Matted wool is one ink a coat, with a pen line under each row of tufts. Like people, it keeps its daytime colours at night. */
+export function drawFleece(m: THREE.Material): void {
+  repaint(
+    m,
+    "fleece",
+    LAST,
+    (chunk) => `${chunk}
+if ( styleL.w > 0.5 ) {
+  if ( vLock > -0.5 ) {
+    gl_FragColor.rgb = stripWool( vTint );
+    if ( vLock < 0.12 && fwidth( vLock ) < 0.12 ) gl_FragColor.rgb = ${glsl(INKS.line)};
+  }
+  gl_FragColor.a = 1.0;
+}`,
+  );
+  const inked = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, renderer) => {
+    inked.call(m, sh, renderer);
+    const varyings = "varying float vLock;\nvarying vec3 vTint;";
+    const vertex = replaced(
+      sh.vertexShader,
+      "fleece",
+      "#include <begin_vertex>",
+      (v) => `${v}
+vLock = lock;
+#ifdef USE_INSTANCING_COLOR
+  vTint = instanceColor.rgb;
+#else
+  vTint = vec3( 1.0 );
+#endif`,
+    );
+    sh.vertexShader = `attribute float lock;\n${varyings}\n${vertex}`;
+    sh.fragmentShader = `${varyings}\n${replaced(sh.fragmentShader, "fleece", "void main() {", (main) => `${WOOL}\n${main}`)}`;
+  };
+}

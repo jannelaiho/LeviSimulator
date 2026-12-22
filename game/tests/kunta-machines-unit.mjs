@@ -4,14 +4,14 @@ import { buildArt } from "./helpers/art.mjs";
 const out = await buildArt({
   contents: [
     `import * as hooks from "./src/art/hooks.ts";`,
-    `import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawGuidingLight, drawLampPool, drawSpark } from "./src/art/kunta/machines.ts";`,
+    `import { drawBeacon, drawBeaconIcon, drawBubble, drawFleece, drawGlass, drawGuidingLight, drawLampPool, drawSpark } from "./src/art/kunta/machines.ts";`,
     `import { Air } from "./src/art/kunta/air.ts";`,
     `const beacons = [];`,
     `hooks.useArtStyle({ materials: { beacons: (m) => (drawBeacon(m), beacons.push(m)), beaconIcons: drawBeaconIcon } });`,
     `const { Beacons } = await import("./src/events/beacons.ts");`,
     `const markers = new Beacons();`,
     `import * as THREE from "three";`,
-    `export { THREE, Air, beacons, markers, drawBeacon, drawBubble, drawGlass, drawGuidingLight, drawLampPool, drawSpark };`,
+    `export { THREE, Air, beacons, markers, drawBeacon, drawBubble, drawFleece, drawGlass, drawGuidingLight, drawLampPool, drawSpark };`,
   ].join("\n"),
 });
 const pen = new Proxy({}, { get: (t, k) => t[k] ?? (() => {}), set: (t, k, v) => ((t[k] = v), true) });
@@ -20,7 +20,7 @@ Object.assign(globalThis, {
   location: { search: "", hash: "", href: "http://x/" },
   document: { createElement: () => ({ getContext: () => pen }) },
 });
-const { THREE, Air, beacons, markers, drawBeacon, drawBubble, drawGlass, drawGuidingLight, drawLampPool, drawSpark } = await import(
+const { THREE, Air, beacons, markers, drawBeacon, drawBubble, drawFleece, drawGlass, drawGuidingLight, drawLampPool, drawSpark } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -143,6 +143,12 @@ for (const tint of ["#3f7fc4", "#4a4f57", "#c8742a", "#e0a020"]) {
 const pane = [hex("#7fa3b8"), 0.42, added];
 for (const n of [1, 2, 3, 4]) ok(!overSky(...Array(n).fill(pane)), `${n} panes of a car in front of the sky are no ink`);
 ok(!overSky([[1, 1, 1], 0.75, plain]), "the dots of a throw stay white");
+
+const coat = new THREE.MeshLambertMaterial({ vertexColors: true });
+drawFleece(coat);
+const wool = compiled(coat, "lambert").split("#include <opaque_fragment>")[1];
+ok(/vLock > -0\.5[^}]*stripWool\( vTint \)/.test(wool), "wool prints the coat's own colour, not the shade of each tuft");
+ok(/gl_FragColor\.a = 1\.0;/.test(wool), "a goat keeps its daytime colours at night");
 
 const beam = new THREE.MeshBasicMaterial({ transparent: true });
 drawLampPool(beam);

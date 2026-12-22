@@ -45,7 +45,7 @@ import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDep
 import { benchPose } from "../player/sit";
 import { remoteFightPose } from "../combat/remotePose";
 import { seatHeightAt } from "../world/seats";
-import { climbFromWire, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
+import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
 
 export interface CarPose {
@@ -620,6 +620,7 @@ export class RemotePlayer {
       if (s.mode === "walk" && !grounded && s.y > gb) y = s.y;
       if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y;
       if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y;
+      if (y !== s.y && s.y > gb + 0.3 && onTopOfSomething(world, s.x, s.y, s.z)) y = s.y;
     }
     return y;
   }

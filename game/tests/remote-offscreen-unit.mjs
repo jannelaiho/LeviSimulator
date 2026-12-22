@@ -16,7 +16,11 @@ Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", max
 globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
-  stdin: { contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export * as THREE from "three";`, resolveDir: root, loader: "ts" },
+  stdin: {
+    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export * as THREE from "three";`,
+    resolveDir: root,
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
@@ -56,4 +60,40 @@ ok(drawnAt(0, -20) === 1, "a remote within shadow range in front is drawn");
 ok(drawnAt(0, 20) === 1, "a remote within shadow range behind the camera is still drawn");
 drawnAt(0, 120);
 ok(r.head.y > 1 && r.head.distanceTo(new THREE.Vector3(0, 1.5, 120)) < 1, "an off-screen remote still has its head placed for the name tag");
+
+const F_GROUNDED = M.F.grounded;
+const roof = {
+  id: 1,
+  x: 0,
+  z: -10,
+  c: 1,
+  s: 0,
+  hw: 4,
+  hd: 4,
+  circle: false,
+  base: 0,
+  h: 5,
+  ck: 6,
+  poly: [-4, -14, 4, -14, 4, -6, -4, -6],
+  pitch: 0.5,
+  rise: 2,
+};
+const post = { id: 2, x: 20, z: -10, c: 1, s: 0, hw: 0.3, hd: 0.3, circle: false, base: 0, h: 2.5, ck: 7 };
+world.climbShapes = (_x, _z, _r, out) => ((out[0] = roof), (out[1] = post), 2);
+const feetAt = (mode, x, y, z) => {
+  r = remotes.add(2, "x", look);
+  const t = performance.now();
+  const e = [2, 0, x * 100, y * 100, z * 100, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED, 0, 0, 0, 0, ""];
+  for (const dt of [1200, 900, 600]) remotes.ingest(t - dt, [e], 1);
+  remotes.update(0.016, 1, cam, 12, false);
+  return r.held.y;
+};
+const near = (a, b) => Math.abs(a - b) < 0.35;
+for (const mode of ["ski", "walk"]) {
+  ok(near(feetAt(mode, 0, 7, -10), 7), `${mode}: someone on the ridge of a roof is drawn on it`);
+  ok(near(feetAt(mode, 0, 5, -6.1), 5), `${mode}: and at its eaves`);
+  ok(near(feetAt(mode, 0, 2, -10), 0), `${mode}: a height below the roof still means the ground`);
+  ok(near(feetAt(mode, 10, 2, -10), 0), `${mode}: as it does in the open`);
+  ok(near(feetAt(mode, 20, 2.5, -10), 0), `${mode}: and by a wall nobody can stand on`);
+}
 process.exit(bad ? 1 : 0);

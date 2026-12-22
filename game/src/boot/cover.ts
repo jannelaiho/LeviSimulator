@@ -1,14 +1,10 @@
 export interface CoverParts {
-  /** Puts the loading screen up and returns what takes it down. */
   show(message: string): () => void;
-  /** Steps the game before the next frame ends, so that a queued command has run. */
   stepNow(): void;
-  /** Builds the shaders the new place needs, away from the main thread. */
   warm(): Promise<void>;
   playing(): boolean;
 }
 
-/** Frames until the browser has painted the loading screen. */
 const PAINT_FRAMES = 2;
 /** Longer than the check for a newer backup may take before a trip goes on. */
 const WAIT_MAX_MS = 14_000;
@@ -19,7 +15,6 @@ const SMOOTH_FRAMES = 3;
 
 type Phase = "off" | "wait" | "paint" | "land" | "warm" | "settle";
 
-/** Keeps a loading screen up while the game jumps somewhere new, until the new place draws smoothly. */
 export class Cover {
   private phase: Phase = "off";
   private frames = 0;
@@ -35,7 +30,6 @@ export class Cover {
     return this.phase !== "off";
   }
 
-  /** The game waits: nothing moves and nothing is drawn. */
   get holds(): boolean {
     return this.phase === "wait" || this.phase === "paint" || this.phase === "warm";
   }
@@ -52,18 +46,15 @@ export class Cover {
     this.enter("paint", 0);
   }
 
-  /** The page's own loading screen is up and the trip is about to go on. */
   arrive(hide: () => void): void {
     this.hide = hide;
     this.enter("wait", performance.now());
   }
 
-  /** Something else takes the screen, such as the arrival film. */
   drop(): void {
     if (this.active) this.end();
   }
 
-  /** Call once at the start of every drawn frame. */
   frame(now: number): void {
     if (this.phase === "off") return;
     const took = now - this.last;

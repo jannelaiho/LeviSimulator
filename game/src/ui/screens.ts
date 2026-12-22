@@ -41,7 +41,6 @@ export class LoadingScreen {
 export const styleMessage = (name: string): string => `Changing the look to ${name}…`;
 
 let leaving = false;
-/** Shows the loading screen, then runs `go`, which reloads the page. */
 export function leaveBehindLoading(message: string, go: () => void): void {
   if (leaving) return;
   leaving = true;

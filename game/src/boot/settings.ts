@@ -11,7 +11,8 @@ export const mountArtSetting = (playing: () => boolean, save: () => boolean): vo
   let typing = false;
   const apply = () => {
     if (!sel || sel.value === activeStyle()) return;
-    if (save()) return leaveBehindLoading(styleMessage(styleName(sel.value)), () => switchStyle(sel.value, playing()));
+    const id = sel.value;
+    if (save()) return leaveBehindLoading(styleMessage(styleName(id)), () => switchStyle(id, playing()));
     sel.value = activeStyle();
     sel.labels[0].firstChild!.textContent = "Art style (your trip could not be saved)";
   };

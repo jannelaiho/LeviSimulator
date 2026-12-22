@@ -47,6 +47,11 @@ import { replayIntro, startTrip } from "./trip";
 
 export const saveGame = (g: Game): boolean => !g.run.playing || g.profiles.save(g.run.state, serialize(g.run.state));
 
+const toastWhenSeen = (g: Game, text: string, kind: "info" | "good" | "bad" | "drunk"): void => {
+  if (g.cover.active) g.run.state.events.push({ text, kind });
+  else g.hud.toast({ text, kind });
+};
+
 export async function bootCore(g: Game): Promise<void> {
   const app = document.getElementById("app")!;
   installStaticGroups();
@@ -100,8 +105,8 @@ export async function bootCore(g: Game): Promise<void> {
     stepNow: () => {
       g.run.acc = TICK;
     },
-    // Phones keep their memory for what is drawn: the first picture builds just that, behind the loading screen.
     playing: () => g.run.playing,
+    // Phones keep their memory for what is drawn: the first picture builds just that, behind the loading screen.
     warm: () => (TOUCH ? Promise.resolve() : g.gfx.warm(scene, camera)),
   });
   g.effects = new ScreenEffects(renderer.domElement, app);
@@ -170,7 +175,7 @@ export async function bootCore(g: Game): Promise<void> {
     playing: () => g.run.playing,
     active: () => g.run.playing && !g.run.introPlaying,
     push: (c) => g.commands.push(c),
-    toast: (text, kind = "info") => g.hud.toast({ text, kind }),
+    toast: (text, kind = "info") => toastWhenSeen(g, text, kind),
     ui: {
       overlayOpen: () => overlayOpen(g),
       choice: g.choice,
@@ -261,7 +266,7 @@ export function bootUi(g: Game): void {
       rig.snap();
     });
     toggleMap(g, false);
-    hud.toast({ text: `Teleported to ${name}. (Dev magic. Don't tell the taxi drivers.)`, kind: "info" });
+    toastWhenSeen(g, `Teleported to ${name}. (Dev magic. Don't tell the taxi drivers.)`, "info");
   };
 
   host.require("pee");

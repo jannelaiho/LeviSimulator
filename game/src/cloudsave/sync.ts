@@ -4,7 +4,7 @@ import { cleanCloudKey, CLOUD_MAX_DATA, keepSent, newCloudKey, type CloudHead, t
 const PUSH_EVERY_MS = 4 * 60_000;
 const PUSH_HIDDEN_MS = 10_000;
 const RETRY_MS = 2 * 60_000;
-const RETRY_MAX_MS = 30 * 60_000;
+const RETRY_MAX_MS = 8 * 60_000;
 // browsers cap a keepalive body near 64 kB
 const KEEPALIVE_MAX = 60_000;
 const HEAD_TIMEOUT_MS = 3_000;

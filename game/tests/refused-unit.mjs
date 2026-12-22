@@ -52,7 +52,7 @@ globalThis.WebSocket = class {
 
 const out = await build({
   stdin: {
-    contents: `export { NetClient } from "./src/net/client.ts"; export { owe, owedNow } from "./src/scores/owed.ts"; export { boardOf } from "./src/scores/boards.ts"; export { periodsAt } from "./src/scores/proto.ts"; export { Scores } from "./worker/scores.ts";`,
+    contents: `export { NetClient } from "./src/net/client.ts"; export { owe, owedNow, refusedForGood, settle } from "./src/scores/owed.ts"; export { boardOf } from "./src/scores/boards.ts"; export { periodsAt, lateBy, SCORES_LATE_MS } from "./src/scores/proto.ts"; export { Scores } from "./worker/scores.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -149,6 +149,24 @@ ok(M.owe(char, SPEED, 60, "", day1) && !M.owe(char, SPEED, 50, "", day1) && M.ow
 ok(M.owe(char, SPEED, 40, "", day1 + DAY), "the next day's best waits beside it, though it is lower");
 const due = M.owedNow(JSON.parse(JSON.stringify(char)), day1 + DAY + 1000);
 ok(due.length === 2 && due[0].v === 70 && due[0].age === DAY + 1000 && due[1].v === 40, "both are still there after a reload, with their age");
+{
+  const c = JSON.parse(JSON.stringify(char));
+  const sent = M.owedNow(c, day1 + DAY);
+  M.owe(c, SPEED, 45, "", day1 + DAY);
+  M.settle(c, sent);
+  ok(Object.values(c.owed).length === 1 && Object.values(c.owed)[0][0] === 45, "a better score made while the others were on their way still waits");
+  c.sent["ski.speed"] = [M.periodsAt(day1).d, 70];
+  ok(!M.owe(c, SPEED, 70, "", day1) && M.owe(c, SPEED, 71, "", day1), "what the server already has that day is not sent again");
+}
+ok(
+  M.refusedForGood({ status: 400, error: "Bad request" }) &&
+    !M.refusedForGood({ status: 400 }) &&
+    !M.refusedForGood({ status: 429, error: "x" }) &&
+    !M.refusedForGood(null),
+  "only the scorekeeper's own no drops a score",
+);
+ok(M.lateBy(1e12) === M.SCORES_LATE_MS && M.lateBy(Infinity) === M.SCORES_LATE_MS && M.lateBy(NaN) === 0, "an age has a limit");
+
 char.owed["gone.board|d2026-12-21"] = [1, "", day1];
 char.owed["ski.speed|x"] = "junk";
 ok(M.owedNow(char, day1).length === 2 && Object.keys(char.owed).length === 2, "a board that no longer exists is let go");
@@ -161,14 +179,15 @@ ok(M.owedNow(char, day1).length === 2 && Object.keys(char.owed).length === 2, "a
       return { toArray: () => rows, one: () => rows[0] };
     },
   };
+  const pushes = [];
   const server = new M.Scores(
     { storage: { sql }, waitUntil() {} },
-    { SCORES_DEBUG: "1", ROOMS: { idFromName: () => 0, get: () => ({ fetch: async () => {} }) } },
+    { SCORES_DEBUG: "1", ROOMS: { idFromName: () => 0, get: () => ({ fetch: async (_url, o) => pushes.push(JSON.parse(o.body).slice(3)) }) } },
   );
   const t = day1 + DAY;
   const send = async (key, s) => {
     const r = await server.fetch(
-      new Request(`https://x/api/scores?now=${t}`, {
+      new Request(`https://x/api/scores?room=levi&now=${t}`, {
         method: "POST",
         headers: { "x-score-key": key.repeat(24) },
         body: JSON.stringify({ nick: "Aino", c: "c1", s }),
@@ -188,5 +207,13 @@ ok(M.owedNow(char, day1).length === 2 && Object.keys(char.owed).length === 2, "a
   await send("c", [["ski.speed", 56, "", -5e9]]);
   await send("d", [["ski.speed", 57, "", "x"]]);
   ok((await table(t, "d")).join() === "57,56,55,40", "an old page's score without an age, or a nonsense one, counts for today");
+  await send("e", [["ski.speed", 66, "", 7 * DAY]]);
+  pushes.length = 0;
+  await send("f", [["ski.speed", 68, "", 7 * DAY]]);
+  ok((await table(day1 - 6 * DAY, "w")).join() === "68,66" && !pushes.length, "a late lead of last week is kept there and announced to nobody");
+  await send("g", [["ski.speed", 69, "", 60 * DAY]]);
+  ok((await table(t - 13 * DAY, "w")).length === 0 && (await table(t, "a")).includes(69), "a score older than the limit counts for all time only");
+  await send("h", [["ski.speed", 90, ""]]);
+  ok(pushes.length === 1 && pushes[0].join() === "Aino,90,a", "a new all-time lead is announced");
 }
 process.exit(bad ? 1 : 0);

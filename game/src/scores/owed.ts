@@ -38,3 +38,11 @@ export function owedNow(c: CharScores, now: number): OwedNow[] {
   }
   return out.sort((a, b) => b.age - a.age).slice(0, SCORES_BATCH);
 }
+
+/** Forgets what was sent; a better score made while it was on its way stays. */
+export function settle(c: CharScores, sent: readonly OwedNow[]): void {
+  for (const q of sent) if (c.owed[q.key]?.[0] === q.v) delete c.owed[q.key];
+}
+
+/** Only the scorekeeper's own answer counts: a refusal from in front of it carries no error text. */
+export const refusedForGood = (r: { status?: number; error?: string } | null): boolean => !!r?.error && (r.status === 400 || r.status === 413);

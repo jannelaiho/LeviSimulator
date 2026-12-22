@@ -12,7 +12,7 @@ export const SCORES_KEEP = 100;
 export const SCORES_TOP = 50;
 export const SCORES_BATCH = 12;
 export const SCORES_DETAIL_MAX = 28;
-/** how late a score may arrive and still count for the day and week it was made in */
+/** how late a score may arrive and still count for the day and week it was made in; later it counts for all time only */
 export const SCORES_LATE_MS = 13 * 86_400_000;
 export const SCORES_BURST = 6;
 export const SCORES_REFILL_MS = 5000;

@@ -5,7 +5,7 @@ import { boardOf, BOARDS, type BoardDef } from "./boards";
 import { better, cleanDetail, fmtScore, PERIOD_NAME, periodsAt, validScore, type BoardReply, type Period, type SubmitReply, type SummaryReply } from "./proto";
 import { onScore, reportScore, type ScoreReport } from "./report";
 import { ScoreStore, type CharScores, type Pb } from "./store";
-import { owe, owedNow } from "./owed";
+import { owe, owedNow, refusedForGood, settle } from "./owed";
 import { ScoreWatch } from "./watch";
 import { ScoresApp, type PhoneExtra, type PhoneScoresApp } from "./app";
 
@@ -104,8 +104,7 @@ export class Scores {
   }
 
   private now(): number {
-    const t = this.o.net.remotes.serverNow();
-    return Math.abs(t - Date.now()) < 6 * 3600_000 ? t : Date.now();
+    return this.o.net.remotes.serverDate();
   }
 
   private onReport(r: ScoreReport): void {
@@ -181,11 +180,14 @@ export class Scores {
     this.busy = false;
     const c = this.store.of(ch.id);
     const done = () => {
-      for (const q of items) if (c.owed[q.key]?.[0] === q.v) delete c.owed[q.key];
+      settle(c, items);
       this.store.touch();
     };
     if (!r || !Array.isArray(r.res)) {
-      if (r?.error && (r.status === 400 || r.status === 413)) done();
+      if (refusedForGood(r)) {
+        console.warn("[scores] refused:", r?.error, items.map((q) => q.key).join());
+        done();
+      }
       this.flushT = this.retryS;
       this.retryS = Math.min(RETRY_MAX_S, this.retryS * 2);
       return;

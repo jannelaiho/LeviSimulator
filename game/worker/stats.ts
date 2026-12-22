@@ -475,17 +475,17 @@ export async function statsFeedback(req: Request, env: StatsEnv, ctx: ExecutionC
   if (!env.STATS_KEY || req.method !== "POST") return done;
   try {
     const now = Date.now();
-    if (fbOver(req.headers.get("cf-connecting-ip") ?? "?", now)) return done;
+    if (fbOver(req.headers.get("cf-connecting-ip") ?? "?", now)) return new Response(null, { status: 429 });
     const text = await readCapped(req, FB_BODY_MAX);
     const fb = text === null ? null : parseFeedback(JSON.parse(text), now);
     if (!fb) return done;
     const ledger = env.ROOMS.get(env.ROOMS.idFromName(STATS_ROOM));
-    ctx.waitUntil(
-      ledger.fetch("https://stats/stats-fb", { method: "POST", body: JSON.stringify(fb) }).then(
-        (res) => void res.body?.cancel().catch(() => {}),
-        () => {},
-      ),
+    const kept = ledger.fetch("https://stats/stats-fb", { method: "POST", body: JSON.stringify(fb) }).then(
+      (res) => res.ok,
+      () => false,
     );
+    ctx.waitUntil(kept);
+    if (!(await kept)) return new Response(null, { status: 503 });
   } catch {}
   return done;
 }

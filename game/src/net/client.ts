@@ -47,7 +47,9 @@ const FX =
   FX_LOOT | FX_ROBBERY | FX_DROPS | FX_GROUPCALL | FX_EMOTE_EXT | FX_NPCS | FX_CROWD | FX_BEARS | FX_SKIERS | FX_ANIMALS | FX_HUNTERS | FX_TALK | FX_AUDIENCE;
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60, 60, 60, 60, 60, 120, 180];
-const STEADY_MS = 30_000;
+const STEADY_MS = 10_000;
+// a weak connection that keeps dropping still comes back at once, within the room's grace
+const FREE_BOUNCES = 4;
 const PONG_TIMEOUT_MS = 13_000;
 const ANSWER_TIMEOUT_MS = 13_000;
 const LATE_TICK_MS = 8_000;
@@ -154,6 +156,7 @@ export class NetClient {
     this.stopped = false;
     this.fatal = false;
     this.room = this.wanted = cleanRoom(room) || DEFAULT_ROOM;
+    this.fails = 0;
     this.hops = 0;
     this.open();
   }
@@ -168,6 +171,7 @@ export class NetClient {
 
   switchRoom(room: string): void {
     this.room = this.wanted = room;
+    this.fails = 0;
     this.hops = 0;
     this.drop();
     this.forgetSlot();
@@ -271,7 +275,10 @@ export class NetClient {
 
   private failed(why: string): void {
     this.drop(CLOSE_RECONNECTING);
-    if (this.status === "online") this.fails = this.bounces = performance.now() - this.welcomedAt < STEADY_MS ? this.bounces + 1 : 0;
+    if (this.status === "online") {
+      this.bounces = performance.now() - this.welcomedAt < STEADY_MS ? this.bounces + 1 : 0;
+      this.fails = Math.max(0, this.bounces - FREE_BOUNCES);
+    }
     this.setStatus("offline", this.fatal ? "version" : why);
     if (this.stopped || this.fatal) return;
     const s = BACKOFF[Math.min(this.fails, BACKOFF.length - 1)];

@@ -153,6 +153,17 @@ const advance = (s, ...ps) => {
   check(B.book.race.racers[0].time === 38 && B.book.race.me.time === 42, "nothing said under the old ids changes the standings");
   check(B.sent.length === sent && A.book.race.racers[1].time === null, "and the racer says nothing under them either");
   check(B.book.race.phase === "over", "the race ends");
+  B.book.reconnected(clock.t);
+  check(B.sent.length === sent, "a second reconnect does not repeat the old result under the new id");
+  B.book.leave(clock.t);
+  A.book.leave(clock.t);
+  A.book.race = null;
+  A.book.host("piste1", 0, 0, 58, clock.t);
+  A.book.strangers(clock.t);
+  check(!A.book.race, "a race that was still gathering is let go");
+  A.book.against(["Rival"], "piste1", 0, 0, clock.t);
+  A.book.strangers(clock.t);
+  check(A.book.race?.solo && !A.book.race.racers[1].out, "a race against villagers does not notice");
 }
 
 {

@@ -37,13 +37,14 @@ export function renderFeedback(root: HTMLElement): void {
         credentials: "omit",
         referrerPolicy: "no-referrer",
         keepalive: true,
+        signal: AbortSignal.timeout(15_000),
       }).then(
         (r) => r.ok,
         () => false,
       );
       if (!sent) {
         send.disabled = false;
-        note.textContent = "Not sent: the server can't be reached. Try again later.";
+        note.textContent = "Not sent: the server didn't take it. Try again later.";
         return;
       }
       root.innerHTML = `<div class="rw"><span class="n">Thanks! Sent anonymously.</span></div>`;

@@ -298,7 +298,7 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
     await cloud.settled(1000);
   }
   Date.now = realNow;
-  ok(tries >= 4 && tries <= 6, `an hour of refusals is about five backup attempts (${tries})`);
+  ok(tries >= 6 && tries <= 10, `an hour of refusals is under a dozen backup attempts (${tries})`);
 }
 
 {

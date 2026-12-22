@@ -19,6 +19,7 @@ import "./prizedeer";
 import "./race";
 import "./rescue";
 import "./roadmoose";
+import "./roofload";
 import "./shotski";
 import "./snowball";
 import "./tours";

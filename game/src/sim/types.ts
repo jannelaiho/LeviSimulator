@@ -171,6 +171,7 @@ export interface SimState {
   hunt?: import("../player/huntSave").HuntSave;
   bait?: number;
   prizeDeer?: import("../prizeDeer/simTypes").PrizeDeerState;
+  roofload?: import("../roofload/simTypes").RoofBook;
   shotski?: import("./shotskiTypes").ShotSkiState;
   xc?: import("./xcTypes").XcState;
   coat?: import("./coatTypes").CoatState;
@@ -223,6 +224,7 @@ export type Command =
   | { type: "minigame"; cmd: import("./minigamesTypes").MinigameCommand }
   | { type: "fishnet"; cmd: import("../fishnet/simTypes").FishnetCommand }
   | { type: "prizeDeer"; cmd: import("../prizeDeer/simTypes").PrizeDeerCommand }
+  | { type: "roofload"; cmd: import("../roofload/simTypes").RoofCommand }
   | { type: "shotski"; cmd: import("./shotskiTypes").ShotSkiCommand }
   | import("./congaTypes").CongaCommand
   | { type: "xc"; cmd: import("./xcTypes").XcCommand }

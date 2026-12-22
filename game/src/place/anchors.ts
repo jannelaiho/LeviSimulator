@@ -4,13 +4,14 @@ import transport from "../../../places/levi/anchors/transport.json" with { type:
 import spots from "../../../places/levi/anchors/spots.json" with { type: "json" };
 import webcams from "../../../places/levi/anchors/webcams.json" with { type: "json" };
 import vehicles from "../../../places/levi/anchors/vehicles.json" with { type: "json" };
+import roofs from "../../../places/levi/anchors/roofs.json" with { type: "json" };
 
 export interface AnchorFile {
   features?: Record<string, string>;
   points?: Record<string, readonly number[]>;
 }
 
-export const anchorFiles: Record<string, AnchorFile> = { buildings, slopes, spots, transport, vehicles, webcams };
+export const anchorFiles: Record<string, AnchorFile> = { buildings, slopes, spots, transport, vehicles, webcams, roofs };
 
 const features = new Map<string, string>();
 const points = new Map<string, { x: number; z: number }>();

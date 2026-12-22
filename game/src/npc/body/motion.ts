@@ -1,4 +1,5 @@
-import type { Pose } from "../rig";
+import type { HandPose, Pose, RestPose, SmokePose } from "../rig";
+import { armsAt } from "../arms";
 import { castOf, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
 
@@ -84,7 +85,7 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   const c = castOf(look);
   if (!skiing) bear(s, p, c, standing, walking);
   if (walking > 0) walk(s, p, walking, 1 - armsBusy);
-  if (standing > 0) stand(s, p, standing, time, seed, c);
+  if (standing > 0) stand(s, p, standing, time, seed, c, resting(src));
   if (skiing) ski(s, p, time, seed);
   return s;
 }
@@ -128,6 +129,12 @@ function walk(s: State, p: Pose, k: number, free: number): void {
   s.armOut += 0.05 * k * free;
 }
 
+/** How free the arms are: not at all once something is held or a pose has moved them on purpose. */
+function resting(p: RestPose & HandPose & SmokePose): number {
+  if (!p.rest || p.cup || p.phone || p.poles || p.flag || p.shovel || p.held || p.cig) return 0;
+  return Math.abs(armsAt(p) - (p.restArms ?? 0)) < 1e-3 ? p.rest : 0;
+}
+
 /** Shoulder swing, elbow, spread and twist of each arm; a missing arm hangs. */
 type Arm = readonly [number, number, number, number];
 const POCKET: Arm = [-0.3, 0.8, 0.42, 0.75];
@@ -162,10 +169,9 @@ function restArms(p: Pose, [l, r]: readonly [Arm | null, Arm | null], k: number)
   }
 }
 
-function stand(s: State, p: Pose, k: number, time: number, seed: number, c: Cast): void {
+function stand(s: State, p: Pose, k: number, time: number, seed: number, c: Cast, rest: number): void {
   const lean = Math.tanh(Math.sin(time * 0.16 + seed * 20) * 5) * k;
-  const free = clamp(2 - Math.max(p.elbowL, p.elbowR) * 2.5, 0, 1) * k;
-  if (c.stance && free > 0 && !p.cup && !p.phone && !p.poles) restArms(p, STANCES[c.stance], free);
+  if (c.stance && rest > 0) restArms(p, STANCES[c.stance], rest);
   const turn = Math.sin(time * 0.31 + seed * 11);
   s.hipX += lean * 0.06;
   s.hipRoll += lean * 0.16;

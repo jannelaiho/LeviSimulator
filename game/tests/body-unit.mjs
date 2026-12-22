@@ -17,10 +17,11 @@ const out = await build({
       `export { CharacterBatch, newPose } from "./src/npc/rig.ts";`,
       `export * from "./src/npc/skeleton.ts";`,
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
-      `export { drawnMotion } from "./src/npc/body/motion.ts";`,
-      `export { walkPose } from "./src/npc/anim.ts";`,
+      `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
+      `export { idlePose, walkPose } from "./src/npc/anim.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
-      `export { ownJacket } from "./src/npc/body/cast.ts";`,
+      `export { ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
+      `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
       `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
       `export { Vector3 } from "three";`,
@@ -141,6 +142,34 @@ const people = Array.from({ length: 200 }, (_, i) => M.makeLook(new M.Rng(i + 1)
 const kinds = new Set(people.map((l) => `${l.cast.cloth} ${l.cast.hat} ${l.cast.stance}`));
 ok(kinds.size >= 6, `a crowd is made of different people (${kinds.size} kinds)`);
 const worker = people.find((l) => l.cast.cloth === 1);
-const uniform = { ...worker, jacket: worker.jacket.clone().set("#0000ff") };
-ok(M.ownJacket(worker.cast, worker) && !M.ownJacket(uniform.cast, uniform), "a uniform put on later replaces somebody's own clothes");
+const trousers = worker.pants.getHex();
+const mine = M.ownJacket(worker.cast, worker);
+worker.jacket.set("#0000ff");
+ok(mine && worker.pants.getHex() === trousers && !M.ownJacket(worker.cast, worker), "a uniform put on later replaces somebody's own clothes");
+
+const strangers = people.filter((l) => {
+  const e = [];
+  M.lookToWire(l, e);
+  const other = M.lookFromWire(e, 0);
+  const shape = ({ jacketTint, hatTint, ...rest }) => JSON.stringify(rest);
+  return (
+    shape(other.cast) !== shape(l.cast) || M.ownJacket(other.cast, other) !== M.ownJacket(l.cast, l) || M.ownHat(other.cast, other) !== M.ownHat(l.cast, l)
+  );
+});
+ok(strangers.length === 0, `another player sees the same people (${strangers.length} of ${people.length} differ)`);
+
+const leaner = people.find((l) => l.cast.stance === 1);
+const elbow = (edit) => {
+  let changed = 0;
+  for (let i = 0; i < 40; i++) {
+    clock += 200;
+    const p = M.idlePose(M.newPose(), clock / 1000, 0, 1);
+    edit(p);
+    const before = p.elbowR;
+    if (Math.abs(M.moved(new WeakMap(), p, leaner, clock / 1000).pose.elbowR - before) > 0.05) changed++;
+  }
+  return changed;
+};
+ok(elbow(() => {}) > 5, "somebody idling in the village puts their hands in their pockets between gestures");
+ok(elbow((p) => (p.shR = -0.35)) === 0 && elbow((p) => (p.held = 1)) === 0, "an arm that tows or holds something is left alone");
 process.exit(failed ? 1 : 0);

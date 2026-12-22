@@ -3,7 +3,7 @@ import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
 import { Jet } from "../../../places/levi/content/intro/props";
-import { CharacterBatch, FEAT, newPose, type Look } from "../npc/rig";
+import { CharacterBatch, FEAT, newPose, type Look, type RestPose } from "../npc/rig";
 import { bareLook, makeLook, playerLook, type Outfit } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
@@ -85,7 +85,7 @@ if (set === "reindeer") {
   batch.begin();
   looks.forEach((l0, i) => {
     let l = l0;
-    const pose = newPose();
+    const pose: RestPose = newPose();
     if (walk) {
       pose.hipL = Math.sin(walk) * 0.5;
       pose.hipR = -pose.hipL;

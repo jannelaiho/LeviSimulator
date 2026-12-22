@@ -231,7 +231,7 @@ export class ToursView {
     o.scene.add(this.group);
     const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
     const r = (seed: number, outfit: "ski" | "street" | "local", jacket?: string, hat?: 0 | 1 | 2): Look => {
-      const l = makeLook(new Rng(seed), outfit);
+      const l = makeLook(new Rng(seed), outfit, null);
       if (jacket) l.jacket.set(jacket);
       if (hat !== undefined) l.hatType = hat;
       return l;

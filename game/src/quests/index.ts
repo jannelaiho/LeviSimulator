@@ -32,6 +32,9 @@ import { QuestTracker } from "./ui";
 import { spotTaken } from "../world/takenSpots";
 import { weather } from "../render/weather";
 import { pointAnchor } from "../place/anchors";
+import { season } from "../season";
+import { lightNight } from "../season/evening";
+import { hourOfDay } from "../sim/state";
 
 const NEAREST_OFFERS = 2;
 
@@ -397,6 +400,7 @@ export class QuestSystem {
       sayAt: (x, z, text, who) => this.sayAt(x, z, text, who),
       follow: (r, speed, lost) => this.follow(r, speed, lost),
       aurora: 0,
+      lightNight: "none",
       free: (x, z) => {
         this.v.set(x, 0, z);
         for (let i = 0; i < 4 && w.collide(this.v, 0.8); i++);
@@ -544,6 +548,7 @@ export class QuestSystem {
     c.contestWon = L.contest && !contest && s.stats.money > L.money + 30;
     c.blackout = !!s.blackout && !L.blackout;
     c.aurora = weather.aurora;
+    c.lightNight = lightNight(season().sun) ? (hourOfDay(s) >= 23 || hourOfDay(s) < 3 ? "now" : "wait") : "none";
     const today0 = Math.floor(s.time / 1440);
     const h = this.o.events.rules.around(s.time).find((e) => e.kind === "celeb" && Math.floor(e.start / 1440) === today0);
     const met = (s as SimState & { happenings?: { done: string[] } }).happenings?.done;

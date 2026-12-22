@@ -49,9 +49,14 @@ export class ServerWall {
   }
 }
 
-export function msToReset(ms: number): number {
-  return Math.max(1000, DAY_MS - helsinki(ms).ofDay);
+/** Until the midnight that ends today, or a later one. A day is 23 or 25 hours long when the clocks change. */
+export function msToMidnight(ms: number, daysLater = 0): number {
+  const left = (1 + daysLater) * DAY_MS - helsinki(ms).ofDay;
+  const at = helsinki(ms + left).ofDay;
+  return left - (at > DAY_MS / 2 ? at - DAY_MS : at);
 }
+
+export const msToReset = (ms: number): number => Math.max(1000, msToMidnight(ms));
 
 export function fmtLeft(ms: number): string {
   const m = Math.floor(ms / 60_000);

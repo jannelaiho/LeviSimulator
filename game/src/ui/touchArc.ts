@@ -108,6 +108,6 @@ html.phone .mg.show .help{overflow:hidden;animation:tc-help 9s forwards}
 /* the open list is taller than the gap above the thumb grid on small phones; the grid steps aside until it folds */
 html.phone.tc-menu-open .tc.arc :is(.tc-act>:not(.tc-ph),.x3){visibility:hidden}
 /* tablets keep a minimap in the bottom-right: lift it clear of the tallest arc stack (the skis button in a fight) */
-html.touch:not(.phone):has(.tc.arc) .minimap{bottom:320px}
-html.touch:not(.phone):has(.tc.arc) .minimap-zoom{bottom:506px}
+html.touch:not(.phone):has(.tc.arc) .minimap{bottom:236px}
+html.touch:not(.phone):has(.tc.arc) .minimap-zoom{bottom:422px}
 `;

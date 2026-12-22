@@ -13,7 +13,9 @@ const load = async (contents) => {
         name: "no-settings-panel",
         setup: (b) => {
           b.onResolve({ filter: /\/(audioSettings|panelKeys)$/ }, () => ({ path: "settings", namespace: "stub" }));
-          b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const closeAudioSettings = () => false; export const focusFirst = () => {};" }));
+          b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
+            contents: "export const closeAudioSettings = () => false; export const focusFirst = () => {};",
+          }));
         },
       },
     ],

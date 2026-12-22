@@ -1,0 +1,128 @@
+import { loadRoom } from "./helpers/room.mjs";
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const LOOK = [1, 2, 3, 4, 5, 0, 0];
+let now = 1_800_000_000_000;
+Date.now = () => now;
+let timers = [];
+let nextTimer = 1;
+globalThis.setTimeout = (f, ms = 0) => {
+  timers.push({ id: nextTimer, at: now + ms, f });
+  return nextTimer++;
+};
+globalThis.clearTimeout = (id) => {
+  timers = timers.filter((t) => t.id !== id);
+};
+const wait = (ms) => {
+  const end = now + ms;
+  for (;;) {
+    const due = timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at)[0];
+    if (!due) break;
+    timers = timers.filter((t) => t !== due);
+    now = Math.max(now, due.at);
+    due.f();
+  }
+  now = end;
+};
+globalThis.WebSocketRequestResponsePair = class {};
+
+const { Room, PROTO, PK, PARKED_LEN, DROP_TAG, OP_DROP, CODE_DRINK } = await loadRoom(
+  `export { PROTO, PK, PARKED_LEN } from "./src/net/protocol.ts"; export { DROP_TAG, OP_DROP, CODE_DRINK } from "./src/drops/proto.ts";`,
+);
+
+class Socket {
+  sent = [];
+  att = null;
+  serializeAttachment(a) {
+    this.att = structuredClone(a);
+  }
+  deserializeAttachment() {
+    return structuredClone(this.att);
+  }
+  send(s) {
+    this.sent.push(JSON.parse(s));
+  }
+  close() {}
+}
+
+/** The room of one server; `restart` throws the object and its connections away and keeps only what was stored. */
+class Server {
+  disk = new Map();
+  constructor() {
+    this.sockets = [];
+  }
+  async start() {
+    this.sockets = [];
+    timers = [];
+    let ready;
+    const ctx = {
+      storage: {
+        get: async (k) => structuredClone(this.disk.get(k)),
+        put: async (k, v) => void this.disk.set(k, structuredClone(v)),
+      },
+      setWebSocketAutoResponse() {},
+      getWebSockets: () => this.sockets,
+      getWebSocketAutoResponseTimestamp: () => null,
+      blockConcurrencyWhile: (f) => (ready = f()),
+    };
+    this.room = new Room(ctx, {});
+    this.room.ctx ??= ctx;
+    await ready;
+  }
+  join(nick, tok) {
+    const ws = new Socket();
+    ws.serializeAttachment({ room: "levi", id: 0, nick: "", look: null, s: null, rx: 0 });
+    this.sockets.push(ws);
+    this.say(ws, ["h", PROTO, nick, LOOK, tok, [0, 0, 0, "dev"], 0xffff]);
+    return { ws, w: ws.sent.find((m) => m[0] === "w")[1] };
+  }
+  say(ws, m) {
+    return this.room.webSocketMessage(ws, JSON.stringify(m));
+  }
+}
+const TOK = { a: "aaaaaaaaaa", b: "bbbbbbbbbb", c: "cccccccccc" };
+const names = (w) => w.players.map((p) => `${p.id}:${p.nick}`).sort().join();
+
+const srv = new Server();
+await srv.start();
+const a = srv.join("Aino", TOK.a);
+const b = srv.join("Boris", TOK.b);
+const c = srv.join("Cilla", TOK.c);
+ok([a, b, c].map((p) => p.w.id).join() === "1,2,3" && !a.w.re, "three newcomers get the ids 1, 2 and 3");
+for (const p of [a, b, c]) srv.room.conns.get(p.ws).a.s = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+const car = [17, 0, 0, 0, 0, 0, 0, 0, PK.taken];
+await srv.say(b.ws, ["k", ...car, ...Array(PARKED_LEN - car.length).fill(0)]);
+await srv.say(a.ws, [DROP_TAG, OP_DROP, 1, CODE_DRINK, 0, 0, 0, 0, 0, 0]);
+wait(3000);
+
+await srv.start();
+const c2 = srv.join("Cilla", TOK.c);
+ok(c2.w.id === 3 && c2.w.re === 1, "after a restart the first one back keeps their id, whatever the order");
+ok(names(c2.w) === "1:Aino,2:Boris", "and is told of the others, who are only on their way back");
+ok(c2.w.parked?.[0]?.[8] & PK.taken, "the car Boris drives is still his, not parked for anyone to take");
+ok(c2.w.drops?.length === 1, "what Aino put on the ground is still there");
+const d = srv.join("Doris", "dddddddddd");
+ok(d.w.id === 4 && !d.w.re, "somebody new gets none of the ids that are waited for");
+const b2 = srv.join("Boris", TOK.b);
+ok(b2.w.id === 2 && b2.w.nick === "Boris" && b2.w.re === 1, "a later one keeps id and name too");
+ok(!c2.ws.sent.some((m) => m[0] === "l"), "nobody is said to have left");
+wait(31_000);
+ok(c2.ws.sent.filter((m) => m[0] === "l").join() === "l,1", "who does not come back in time is announced as gone, once");
+wait(1000);
+
+await srv.start();
+const e = srv.join("Emma", "eeeeeeeeee");
+ok(e.w.id === 1 && names(e.w) === "2:Boris,3:Cilla,4:Doris", "the next restart no longer waits for them");
+
+await srv.room.webSocketClose(e.ws, 1000, "");
+srv.sockets = [];
+wait(31_000);
+await srv.start();
+ok(!srv.join("Aino", TOK.a).w.players.length, "a room everybody left holds nobody after a restart");
+
+process.exit(bad ? 1 : 0);

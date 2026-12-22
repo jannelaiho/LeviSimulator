@@ -1,6 +1,6 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
 import { pruneChat } from "./chatKeep";
-import { HeldSlots, keepsSlot, type Held } from "../src/net/resume";
+import { HeldSlots, keepsSlot, rosterOf, type Held } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, feedDebug } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
@@ -221,6 +221,7 @@ export class Room extends DurableObject<Env> {
   private lastFlush = 0;
   private parked = new Map<number, [number, ...WireParked]>();
   private parkedSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private rosterSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private snow = new SnowKeep();
   private snowSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private snowSweepT = 0;
@@ -230,6 +231,7 @@ export class Room extends DurableObject<Env> {
   private stHolder: WebSocket | null = null;
   private reapT = 0;
   private drops = new DropTable();
+  private dropsSaved = 0;
   private dpHolder: WebSocket | null = null;
   private held: HeldSlots;
   private heldTimer: ReturnType<typeof setTimeout> | null = null;
@@ -254,8 +256,16 @@ export class Room extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
       const pk = (await ctx.storage.get<[number, ...WireParked][]>("parked")) ?? [];
+      const live = new Set<number>();
       const owned = new Set<number>();
-      for (const c of this.conns.values()) for (const propId of c.a.pk ?? []) owned.add(propId);
+      for (const c of this.conns.values()) {
+        live.add(c.a.id);
+        for (const propId of c.a.pk ?? []) owned.add(propId);
+      }
+      if (this.held.holdLost(await ctx.storage.get("roster"), live, Date.now())) this.armHeld();
+      for (const h of this.held.map.values()) for (const propId of h.pk ?? []) owned.add(propId);
+      if (dh < 0) this.drops.restore(await ctx.storage.get<DropSnap>("drops"));
+      this.dropsSaved = this.drops.ver;
       const legacyOwner = [...this.conns.values()].some((c) => c.a.id > 0 && c.a.pk === undefined);
       let changed = false;
       for (const e of pk) {
@@ -427,6 +437,7 @@ export class Room extends DurableObject<Env> {
     c.nickT = now;
     c.a.nick = this.uniqueNick(nick, ws);
     ws.serializeAttachment(c.a);
+    this.saveRoster();
     this.broadcast(["n", c.a.id, c.a.nick]);
     return;
   }
@@ -629,6 +640,7 @@ export class Room extends DurableObject<Env> {
     }
     if (pk[8] & PK.taken) (c.a.pk ??= []).push(pk[0]);
     ws.serializeAttachment(c.a);
+    if (!(pk[8] & PK.moving)) this.saveRoster();
     if (!(pk[8] & PK.moving)) this.saveParked();
     this.st.f("park");
     this.broadcast(["K", c.a.id, ...pk], ws);
@@ -679,6 +691,7 @@ export class Room extends DurableObject<Env> {
     this.st.f("outfit");
     c.a.look = look;
     ws.serializeAttachment(c.a);
+    this.saveRoster();
     for (const [w2, o] of this.conns) if (w2 !== ws && o.a.id) this.send(w2, ["O", c.a.id, look]);
     return;
   }
@@ -839,6 +852,7 @@ export class Room extends DurableObject<Env> {
       c.a.pk = ghost.pk;
     } else c.a.pk = [];
     ws.serializeAttachment(c.a);
+    this.saveRoster();
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look && !o.a.w) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
     // a dropped player is still in the room until their slot expires; the newcomer hears the "l" then
@@ -957,7 +971,11 @@ export class Room extends DurableObject<Env> {
       try {
         ws.serializeAttachment({ ...a, id: 0, dp: undefined }); // a second close or error event on it must not hold the slot again
       } catch {}
-    } else this.releaseCars(c?.a.pk ?? [], c?.a.id ?? 0);
+    } else {
+      if (c?.a.id && c.a.tok) this.held.map.delete(c.a.tok);
+      this.releaseCars(c?.a.pk ?? [], c?.a.id ?? 0);
+    }
+    if (c?.a.id && c.a.tok) this.saveRoster();
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false);
     if (c && c.a.id > 0 && !keep && !c.a.w) this.broadcast(["l", c.a.id]);
     if (c?.a.w && c.a.cam) this.viewersSoon();
@@ -985,7 +1003,7 @@ export class Room extends DurableObject<Env> {
       for (const parked of this.parked.values()) if (parked[9] & PK.taken) release(parked[1]);
   }
 
-  /** a pending timer keeps the object from hibernating; a lost hold on eviction leaves no ghost, fresh welcome replaces the roster */
+  /** a pending timer keeps the object from hibernating; when it is evicted anyway, the saved roster holds everyone again */
   private armHeld(): void {
     if (this.heldTimer) clearTimeout(this.heldTimer);
     this.heldTimer = null;
@@ -1002,7 +1020,10 @@ export class Room extends DurableObject<Env> {
       this.releaseCars(h.pk ?? [], h.id);
       this.snowSent(this.snow.leave(h.id, Date.now()), Date.now());
     }
-    if (gone.length) this.statsTick(true);
+    if (gone.length) {
+      this.statsTick(true);
+      this.saveRoster();
+    }
     this.armHeld();
   }
 
@@ -1065,6 +1086,10 @@ export class Room extends DurableObject<Env> {
   }
 
   private dropsStash(): void {
+    if (this.drops.ver !== this.dropsSaved) {
+      this.dropsSaved = this.drops.ver;
+      void this.ctx.storage.put("drops", this.drops.snapshot());
+    }
     try {
       let h: WebSocket | null = this.dpHolder && this.conns.get(this.dpHolder)?.a.id ? this.dpHolder : null;
       if (!h) for (const [w, o] of this.conns) if (o.a.id > 0) h = w;
@@ -1148,6 +1173,14 @@ export class Room extends DurableObject<Env> {
       this.parkedSaveTimer = null;
       void this.ctx.storage.put("parked", [...this.parked.values()]);
     }, 2000);
+  }
+
+  private saveRoster(): void {
+    this.rosterSaveTimer ??= setTimeout(() => {
+      this.rosterSaveTimer = null;
+      const live = [...this.conns.values()].filter((c) => !c.a.w).map((c) => c.a);
+      void this.ctx.storage.put("roster", rosterOf(live, this.held));
+    }, 500);
   }
 
   private snowSent(out: SnowOut[], now: number): void {

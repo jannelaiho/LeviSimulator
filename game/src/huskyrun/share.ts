@@ -37,11 +37,11 @@ export interface QuestNet {
   onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
 }
 
-export function listenForCatches(net: QuestNet, caught: (nick: string, day: number, centisecs: number) => void): () => void {
+export function listenForCatches(net: QuestNet, caught: (id: number, nick: string, day: number, centisecs: number) => void): () => void {
   const prev = net.onQuest;
   net.onQuest = (id, nick, op, qid, data) => {
     if (qid !== HUSKY_QID) return prev?.(id, nick, op, qid, data);
-    if (id !== net.selfId && validHusky(op, data)) caught(nick, data[0] as number, data[1] as number);
+    if (id !== net.selfId && validHusky(op, data)) caught(id, nick, data[0] as number, data[1] as number);
   };
   return () => {
     net.onQuest = prev;

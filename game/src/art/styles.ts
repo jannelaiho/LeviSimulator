@@ -1,9 +1,10 @@
+import { addCrash, diedOnScreen, mark, watchRun } from "../render/crashLog";
 import { type ArtStyle, useArtStyle } from "./hooks";
 
 export interface ArtChoice {
   id: string;
   name: string;
-  /** Shown in the settings. Until then only `?style=<id>` opens it. */
+  /** Shown in the settings and the main menu. Until then only `?style=<id>` opens it. */
   ready: boolean;
   load(): Promise<{ default: ArtStyle }>;
 }
@@ -11,6 +12,10 @@ export interface ArtChoice {
 export const TODAY = "today";
 const KEY = "levisim.gfx.style";
 const CARRY_ON = "levisim.style.carryon";
+const CRASHES = "levisim.gfx.style.crashes";
+const RUNNING = "levisim.gfx.style.running";
+const NOTICE = "levisim.style.notice";
+const MAX_CRASHES = 2;
 
 export const ART_STYLES: readonly ArtChoice[] = [
   { id: "anime", name: "Anime", ready: true, load: () => import("./anime") },
@@ -52,14 +57,50 @@ function addSheet(id: string, css: string): void {
   document.body.append(sheet);
 }
 
-export async function loadArtStyle(): Promise<void> {
+function forgetStyle(): void {
+  mark(KEY, false);
+  mark(CRASHES, false);
+}
+
+function goBackToToday(id: string): void {
+  forgetStyle();
+  const name = ART_STYLES.find((s) => s.id === id)?.name ?? id;
+  try {
+    sessionStorage.setItem(NOTICE, `Back to today's look: ${name} kept crashing on this device.`);
+  } catch {}
+  history.replaceState(history.state, "", addressWithoutStyle(location.href));
+}
+
+/** Call when the graphics crash. True when the style has crashed too often and the next load uses today's look. */
+export function styleCrashed(): boolean {
+  mark(RUNNING, false);
+  if (active === TODAY || addCrash(CRASHES) < MAX_CRASHES) return false;
+  goBackToToday(active);
+  return true;
+}
+
+export function takeStyleNotice(): string | null {
+  try {
+    const text = sessionStorage.getItem(NOTICE);
+    sessionStorage.removeItem(NOTICE);
+    return text;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadArtStyle(touch: boolean): Promise<void> {
+  if (new URLSearchParams(location.search).get("style") === TODAY) forgetStyle();
+  const died = touch && diedOnScreen(RUNNING);
   const choice = pickStyle(location.search, readSaved());
   if (!choice) return;
+  if (died && addCrash(CRASHES) >= MAX_CRASHES) return goBackToToday(choice.id);
   try {
     const style = (await choice.load()).default;
     useArtStyle(style);
     active = choice.id;
     if (style.css) addSheet(choice.id, style.css);
+    if (touch) watchRun(RUNNING);
   } catch (e) {
     console.error(`[art] could not start the "${choice.id}" style, showing today's look`, e);
   }
@@ -67,9 +108,10 @@ export async function loadArtStyle(): Promise<void> {
 
 /** Shaders, colours and models are built once at the start, so a new style needs a fresh page. */
 export function switchStyle(id: string, playing: boolean): void {
+  if (id === TODAY || id !== active) forgetStyle();
   if (id === active) return;
   try {
-    localStorage.setItem(KEY, id);
+    if (id !== TODAY) localStorage.setItem(KEY, id);
     if (playing) sessionStorage.setItem(CARRY_ON, "1");
   } catch {
     // Without storage the address is the only way to carry the choice over the reload.

@@ -40,8 +40,28 @@ export const SKYLINE_GLSL = `
 uniform sampler2D uSkyline;
 uniform vec3 uEye;
 const float SKYLINE_TOP = 0.25;
+const float SKYLINE_PLAIN = ${PLAIN.toFixed(1)};
 float farHaze(float range) {
   return 1.0 - exp(-range / 60000.0);
+}
+const int FELL_RINGS = ${RING_COUNT};
+struct Fell {
+  float top;
+  float treeLine;
+  float lean;
+  float range;
+  float turn;
+  float radius;
+};
+// the land of one ring, 0 nearest, seen in the direction way
+Fell fellAt(int i, vec2 way) {
+  float radius = ${RING_RADIUS.slice(0, -1)
+    .map((r, i) => `i == ${i} ? ${r.toFixed(1)} : `)
+    .join("")}${RING_RADIUS[RING_COUNT - 1].toFixed(1)};
+  vec2 at = uEye.xz + way * radius;
+  float turn = atan(at.x, -at.y) / 6.2831853;
+  vec4 s = texture2D(uSkyline, vec2(turn, (float(i) + 0.5) / ${RING_COUNT.toFixed(1)}));
+  return Fell(s.r, s.b, s.a, max(s.g * 1000.0 - dot(uEye.xz, way), 1500.0), turn, radius);
 }
 vec3 skyline(vec3 col, vec3 dir, vec2 way, vec3 haze) {
   float slope = dir.y / max(length(dir.xz), 1e-3);
@@ -61,21 +81,16 @@ vec3 skyline(vec3 col, vec3 dir, vec2 way, vec3 haze) {
     open = mix(0.14, open * 0.6 + stand * 0.2, fade);
     plain = mix(mix(forest, mix(snow, sunlit, 0.5), open), haze, farHaze(reach) * 0.85 + 0.15);
   }
-  for (int i = ${RING_COUNT - 1}; i >= 0; i--) {
-    float radius = ${RING_RADIUS.slice(0, -1)
-      .map((r, i) => `i == ${i} ? ${r.toFixed(1)} : `)
-      .join("")}${RING_RADIUS[RING_COUNT - 1].toFixed(1)};
-    vec2 at = uEye.xz + way * radius;
-    float turn = atan(at.x, -at.y) / 6.2831853;
-    vec4 s = texture2D(uSkyline, vec2(turn, (float(i) + 0.5) / ${RING_COUNT.toFixed(1)}));
-    float range = max(s.g * 1000.0 - dot(uEye.xz, way), 1500.0);
+  for (int i = FELL_RINGS - 1; i >= 0; i--) {
+    Fell f = fellAt(i, way);
+    float range = f.range;
     float y = uEye.y + slope * range;
     float soft = range * 0.0011;
-    float cover = 1.0 - smoothstep(s.r - soft, s.r + soft * 0.6, y);
+    float cover = 1.0 - smoothstep(f.top - soft, f.top + soft * 0.6, y);
     if (cover <= 0.0) continue;
-    float rough = vnoise(vec2(turn * radius * 0.012, y * 0.008));
-    float bare = smoothstep(-0.12, 0.12, (y - s.b) / max(s.b - ${PLAIN.toFixed(1)}, 1.0) + (rough - 0.5) * 0.5);
-    float light = clamp(0.5 + 0.4 * facing - 1.6 * s.a * across + (rough - 0.5) * 0.3, 0.0, 1.0);
+    float rough = vnoise(vec2(f.turn * f.radius * 0.012, y * 0.008));
+    float bare = smoothstep(-0.12, 0.12, (y - f.treeLine) / max(f.treeLine - ${PLAIN.toFixed(1)}, 1.0) + (rough - 0.5) * 0.5);
+    float light = clamp(0.5 + 0.4 * facing - 1.6 * f.lean * across + (rough - 0.5) * 0.3, 0.0, 1.0);
     vec3 land = mix(forest * (0.85 + 0.3 * rough), mix(snow, sunlit, light), bare);
     float mist = farHaze(range);
     mist += (1.0 - mist) * 0.4 * exp(-max(y - ${PLAIN.toFixed(1)}, 0.0) / 220.0);

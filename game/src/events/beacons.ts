@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 
 const POOL = 8;
@@ -75,10 +76,12 @@ export class Beacons {
         side: THREE.DoubleSide,
         fog: false,
       });
+      artMaterial("beacons", mat);
       const beam = new THREE.Mesh(geo, mat);
       beam.frustumCulled = false;
       beam.renderOrder = 26;
-      const imat = new THREE.SpriteMaterial({ map: iconTex("⭐"), depthTest: false, depthWrite: false, transparent: true, fog: false });
+      const imat = new THREE.SpriteMaterial({ map: iconTex("⭐"), depthWrite: false, transparent: true, fog: false });
+      artMaterial("beaconIcons", imat);
       const icon = new THREE.Sprite(imat);
       icon.renderOrder = 50;
       this.group.add(beam, icon);
@@ -97,7 +100,7 @@ export class Beacons {
   private place(x: number, y: number, z: number, icon: string, kind: BeaconKind, strong: boolean, d: number): void {
     if (this.n >= POOL) return;
     const s = this.slots[this.n++];
-    s.imat.depthTest = false;
+    s.imat.depthFunc = THREE.AlwaysDepth;
     const near = THREE.MathUtils.smoothstep(d, 25, 90);
     const H = 220;
     s.beam.visible = near > 0.01;
@@ -157,7 +160,7 @@ export class Beacons {
           s.imat.map = tex;
           s.imat.needsUpdate = true;
         }
-        s.imat.depthTest = true; // never through terrain / buildings
+        s.imat.depthFunc = THREE.LessEqualDepth; // never through terrain / buildings
         s.imat.opacity = k.icon * (r.strong ? 0.9 : 0.65);
       }
     }

@@ -4,7 +4,10 @@ import fs from "node:fs";
 import { clamp } from "../character/sdf.mjs";
 import { BONES, meshOf, openness, skin } from "./kit.mjs";
 
-const ALL = ["reindeer"];
+const ALL = fs
+  .readdirSync(import.meta.dirname)
+  .filter((f) => f.endsWith(".mjs") && f !== "build.mjs" && f !== "kit.mjs")
+  .map((f) => f.slice(0, -4));
 const VERTEX = 24;
 const asked = process.argv.slice(2);
 

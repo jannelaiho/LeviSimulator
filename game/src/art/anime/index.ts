@@ -7,9 +7,11 @@ import { animeLamps, animeRoomPaint } from "./lamps";
 import { lowShadeFrame, lowShadeWorld, patchLowShade } from "./lowShade";
 import { ANIME_LOW_TONE, animeTone, patchAnimeTone, patchLowInk } from "./lowTier";
 import { animeCloudTones, animePalette } from "./palette";
-import { animePeople } from "./people";
+import { animeBodyVertex, animePeople } from "./people";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
 import { ANIME_SNOW_F } from "./snow";
+import css from "./ui.css?inline";
+import { animeGlass, animeLampPools, animeLayHeadlights, animeParkedPart, animeProps, animeThings, animeVehiclePart } from "./vehicles";
 
 function edit(text: string, from: string, to: string): string {
   if (!text.includes(from)) throw new Error(`anime: the game's shader changed near "${from}"`);
@@ -52,6 +54,7 @@ function onSky(sky: ArtSkyFrame): void {
 }
 
 export default {
+  css,
   setup() {
     patchCelShading();
     patchAnimeTone();
@@ -88,8 +91,20 @@ export default {
       m.onBeforeCompile = (shader, renderer) => {
         today.call(m, shader, renderer);
         shader.fragmentShader = animePeople(shader.fragmentShader);
+        shader.vertexShader = animeBodyVertex(shader.vertexShader);
       };
     },
+    bodyShadow(m) {
+      const today = m.onBeforeCompile;
+      m.onBeforeCompile = (shader, renderer) => {
+        today.call(m, shader, renderer);
+        shader.vertexShader = animeBodyVertex(shader.vertexShader);
+      };
+    },
+    glass: animeGlass,
+    things: animeThings,
+    lampPools: animeLampPools,
+    props: animeProps,
     room: animeRoomPaint,
     outline(m) {
       m.fragmentShader = newMain(m.fragmentShader, ANIME_INK_MAIN);
@@ -104,9 +119,12 @@ export default {
     shadow: (today) => ({ ...today, bias: -0.0008, normalBias: 0.14, radius: 1.1 }),
     outline: (today) => ({ ...today, line: today.allowed ? 1 : 0, lineFar: 420, ao: 0 }),
     body: animeHeads,
+    vehiclePart: animeVehiclePart,
+    parkedPart: animeParkedPart,
     roomPlan: (today) => ({ ...today, lights: animeLamps(today) }),
     roomShade: () => [0.06],
   },
+  models: { layHeadlights: animeLayHeadlights },
   paintSky: animePalette,
   lowColor: animeTone,
   onWorld: lowShadeWorld,

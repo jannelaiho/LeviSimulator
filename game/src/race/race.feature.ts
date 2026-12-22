@@ -39,6 +39,12 @@ const CSS = `
 .race-plate{position:fixed;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 44px));transform:translateX(-50%);z-index:40;display:none;align-items:baseline;gap:10px;
   max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;
   padding:6px 14px;border-radius:8px;background:var(--plate);color:var(--paper);font:500 13px/1.2 var(--f-body);font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
+/* phones: between the small map and the top-right buttons, clear of the quest card and the toasts */
+html.phone .race-plate{left:calc(env(safe-area-inset-left) + 312px);top:calc(env(safe-area-inset-top) + 8px);transform:none;white-space:normal;
+  max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 525px);min-width:140px;box-sizing:border-box;padding:5px 10px}
+html.phone .race-plate i{font-size:11px}
+@media (max-width:720px){html.phone .race-plate{flex-wrap:wrap;row-gap:2px}html.phone .race-plate span{white-space:normal}}
+.race-plate span{white-space:nowrap}
 .race-plate.on{display:flex}
 .race-plate.off{visibility:hidden}
 .race-plate b{font:600 20px/1 var(--f-display)}
@@ -187,6 +193,7 @@ const pickHost = (k: Ctl, s: SimState, ride: RaceKind): string | null => {
 
 const pick = (k: Ctl, s: SimState): string | null => {
   k.act = null;
+  if (k.ctx.maybe("dayrun")?.busy()) return null;
   const r = k.book.race;
   const online = k.net.client.isOnline;
   if (!online && (r ? !r.solo : k.net.remotes.map.size > 0)) return null;
@@ -417,7 +424,7 @@ const showStandings = (k: Ctl, r: Race, rank: Race["racers"]): void => {
     const q = rank[i];
     const res = q.time !== null ? fmtTime(q.time) : "out";
     const who = nameOf(k, q.id, q.nick);
-    line += `${i ? " · " : ""}${q.time !== null ? i + 1 : "–"} ${q === r.me ? `<span class="me">${who}</span>` : who} ${res}`;
+    line += `${i ? " · " : ""}<span>${q.time !== null ? i + 1 : "–"} ${q === r.me ? `<span class="me">${who}</span>` : who} ${res}</span>`;
   }
   k.plate.set(`<b>${r.me.time !== null ? ordinal(rank.indexOf(r.me) + 1) : "out"}</b><i>${line}</i>`);
 };
@@ -520,11 +527,7 @@ export default defineFeature("race", {
         return !!c && !c.interior && Math.hypot(c.x - r.x, c.z - r.z) <= NEAR_R;
       },
     );
-    const prevQ = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === RACE_QID) book.onMsg(id, nick, op, data, now(k));
-      else prevQ?.(id, nick, op, qid, data);
-    };
+    const stopListening = net.listenQuest(RACE_QID, (id, nick, op, data) => book.onMsg(id, nick, op, data, now(k)));
 
     const k: Ctl = {
       ctx,
@@ -567,7 +570,7 @@ export default defineFeature("race", {
     ctx.debug("race", handle);
     ctx.onDispose(() => {
       for (const o of offs) o();
-      net.onQuest = prevQ;
+      stopListening();
       const at = scores.extras.indexOf(page);
       if (at >= 0) scores.extras.splice(at, 1);
       aim(k, null, 0);

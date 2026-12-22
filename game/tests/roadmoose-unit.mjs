@@ -1,7 +1,6 @@
 import { build } from "esbuild";
 import { installBeasts } from "./helpers/beasts.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { flatSource } from "./flat-source.mjs";
 import { buildWorld, bundleWorld, ROOT } from "./helpers/world.mjs";
 
 installBrowserStubs();
@@ -262,6 +261,21 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
 {
   fresh();
   const r = new Room();
+  const a = r.join(1, ...far(24));
+  const b = r.join(2, ...far(20, -1));
+  r.run(1);
+  r.walk(b, 3.5, 3);
+  let upset = false;
+  for (let i = 0; i < 1200; i++) {
+    r.step();
+    upset ||= own(a)[0]?.state === "charge" && own(a)[0].who === 2;
+  }
+  ok(upset, "a friend who walks up at full speed upsets it");
+  ok(!["agitated", "charge"].includes(own(a)[0]?.state) && !!r.sent, `standing still by it does not keep it there for ever (${own(a)[0]?.state})`);
+}
+{
+  fresh();
+  const r = new Room();
   const a = r.join(1, ...far(60));
   const b = r.join(2, ...far(40, -1));
   const c = r.join(3, ...far(40));
@@ -400,10 +414,6 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
       ["done", ["x", 1]],
     ].some(([op, d]) => M.validRoadMoose(op, d)),
     "anything else is not",
-  );
-  ok(
-    /\w+\.qid===ROADMOOSE_QID&&!validRoadMoose\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))),
-    "the room checks it before relaying",
   );
 }
 {

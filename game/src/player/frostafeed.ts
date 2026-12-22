@@ -1,3 +1,4 @@
+import { drawFiltered } from "../canvasFilter";
 import type { Net } from "../net";
 import { FEED_CAPTION_MAX, FEED_COMMENT_MAX, FEED_KEY_RE, FEED_PAGE, type FeedComment, type FeedPost, readCommentPush } from "../net/feedProto";
 import { addSettingToggle } from "../ui/audioSettings";
@@ -45,6 +46,8 @@ const CSS = `
 .fg-sheet .st.bad{color:var(--bad)}
 .fg-tabs{margin-left:auto;display:flex;gap:4px}
 .ph-head .fg-tabs button.on{background:var(--sign)}
+html.touch .ph-head .fg-tabs button{padding:0 9px;font-size:15px}
+html.phone .ph-head:has(.fg-tabs)>span:not(.fg-tabs){display:none}
 .fg-list{display:flex;flex-direction:column;gap:12px}
 .fg-post{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:#fff;border:1px solid rgba(35,42,51,.09)}
 .fg-ph{display:flex;align-items:center;gap:6px;font-size:12.5px}
@@ -154,9 +157,7 @@ export function feedJpeg(gl: HTMLCanvasElement, filterCss: string, tint: string 
     const c = document.createElement("canvas");
     c.width = c.height = N;
     const g = c.getContext("2d")!;
-    g.filter = filterCss;
-    g.drawImage(gl, sx, sy, side, side, 0, 0, N, N);
-    g.filter = "none";
+    drawFiltered(g, filterCss, gl, [sx, sy, side, side], [0, 0, N, N]);
     if (tint) {
       g.fillStyle = tint;
       g.fillRect(0, 0, N, N);

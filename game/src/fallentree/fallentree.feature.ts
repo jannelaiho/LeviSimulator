@@ -5,6 +5,7 @@ import { audio, type PlayOpts } from "../audio";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
 import type { SimState } from "../sim";
 import { hash01 } from "../npc/rng";
+import { deed } from "../sim/deeds";
 import { seedDay, seedT, type Happening } from "../events/schedule";
 import { Witness } from "../net/witness";
 import { TreeJob } from "./job";
@@ -352,14 +353,15 @@ export default defineFeature("fallenTree", {
       players: net.remotes.map,
       send: (op, data) => net.sendQuest(op, TREE_QID, data),
       say: (text, at) => ctx.npcs.bubbles.say(text, at, { who: "Driver" }),
-      pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
+      pay: (eur, text) => {
+        deed(ctx.state(), "tree");
+        ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } });
+      },
     });
     const findTree = (now: number): Happening | null => events.rules.active(now, "tree");
-    const prevQ = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== TREE_QID) return prevQ?.(id, nick, op, qid, data);
+    const stopListening = net.listenQuest(TREE_QID, (id, nick, op, data) => {
       if (id !== net.selfId) tree.receive(id, nick, op, data);
-    };
+    });
     const prevW = net.onWelcome;
     net.onWelcome = (room, resumed) => {
       prevW?.(room, resumed);
@@ -383,7 +385,7 @@ export default defineFeature("fallenTree", {
       force: (x: number, z: number) => tree.force(x, z, ctx.state().time),
     });
     ctx.onDispose(() => {
-      net.onQuest = prevQ;
+      stopListening();
       net.onWelcome = prevW;
       net.onRename = prevR;
       tree.dispose();

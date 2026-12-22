@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -7,24 +7,16 @@ const root = new URL("..", import.meta.url).pathname;
 
 async function load(style) {
   const start = style ? `import { useArtStyle } from "./src/art/hooks.ts"; import style from "./src/art/painted/index.ts"; useArtStyle(style);` : "";
-  const out = await build({
-    stdin: {
-      contents: `import "./use-style"; import * as THREE from "three"; import { Sky } from "./src/world/sky.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Plumes } from "./src/world/plumes.ts";
+  const out = await buildArt({
+    contents: `import "./use-style"; import * as THREE from "three"; import { Sky } from "./src/world/sky.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Plumes } from "./src/world/plumes.ts";
         import { Breath } from "./src/fx/breath.ts"; import { SkiSpray } from "./src/fx/skiSpray.ts"; import { Aurora, Fireworks, Sprites, Storm } from "./src/events/fx.ts"; import { weather } from "./src/render/weather.ts";
         import { SnowPuffs } from "./src/fx/snowPuff.ts"; import { Spindrift } from "./src/fx/spindrift.ts"; import { artMaterial, artValue } from "./src/art/hooks.ts";
-        export { SnowPuffs, Spindrift, artMaterial, artValue, THREE, Sky, Snowfall, Plumes, Breath, SkiSpray, Aurora, Fireworks, Sprites, Storm, weather };`,
-      resolveDir: root,
-      loader: "ts",
-    },
-    bundle: true,
-    format: "esm",
+        import { BRUSH_FS } from "./src/art/painted/brush";
+        export { SnowPuffs, Spindrift, artMaterial, artValue, THREE, Sky, Snowfall, Plumes, Breath, SkiSpray, Aurora, Fireworks, Sprites, Storm, weather, BRUSH_FS };`,
     platform: "neutral",
-    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
     external: ["cloudflare:*"],
-    loader: { ".css": "text", ".glb": "binary", ".png": "dataurl", ".svg": "text" },
+    loader: { ".glb": "binary", ".png": "dataurl", ".svg": "text" },
     mainFields: ["module", "main"],
-    write: false,
-    logLevel: "silent",
     plugins: [
       {
         name: "use-style",
@@ -142,6 +134,12 @@ const drawnOver = (mark_, behind) => behind !== 0.5 && mark_ >= 0.38 && mark_ <=
 const thickness = Array.from({ length: 79 }, (_, i) => THINNEST + i / 100);
 const marksAir = (m) => [0.25, 0.5, 1].every((behind) => mark(m, 0.84, behind) > 1.6 && thickness.every((a) => !drawnOver(mark(m, a, behind), behind)));
 const keepsMark = (m) => [0.3, 1].every((a) => mark(m, a, 0.5) === 0.5);
+const NEAR_ONE = Number(/abs\(texture2D\(tColor, cuv\)\.a - 1\.0\) > ([\d.]+)\)/.exec(painted.BRUSH_FS)?.[1] ?? 9);
+const lends = (behind) => thickness.filter((a) => Math.abs(mark(mine.flakes, a, behind) - 1) <= NEAR_ONE).length;
+ok(
+  lends(1) === 0 && lends(0.25) <= 1 && lends(0.5) <= 1,
+  "a sky stroke takes no colour from the thin edge of a flake, also in front of a hidden tree or person",
+);
 const plain = parts(today);
 for (const [name, m] of Object.entries(mine)) {
   ok(

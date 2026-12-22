@@ -1,25 +1,15 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
 globalThis.document.documentElement ??= { style: { setProperty() {} } };
 
 const root = new URL("..", import.meta.url).pathname;
-const out = await build({
-  stdin: {
-    contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import "./src/render/style.ts";
+const out = await buildArt({
+  contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import "./src/render/style.ts";
       export { THREE }; export { Graphics } from "./src/render/index.ts"; export { quality } from "./src/render/quality.ts"; export { stylePrefs } from "./src/render/style.ts"; export { artLowScreen, artOnWorld, artOwnsScreen, artScreen, artMaterial } from "./src/art/hooks.ts";`,
-    resolveDir: root,
-    loader: "ts",
-  },
-  bundle: true,
-  nodePaths: [`${root}node_modules`],
-  format: "esm",
   platform: "neutral",
   mainFields: ["module", "main"],
-  write: false,
-  logLevel: "silent",
-  loader: { ".css": "text" },
   plugins: [
     {
       name: "use-style",

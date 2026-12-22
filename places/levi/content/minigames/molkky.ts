@@ -28,6 +28,7 @@ import {
 import { COURT_REACH } from "../../../../game/src/player/reach";
 import { escapeHtml } from "../../../../game/src/ui/hud";
 import { FRIEND_SEAT0, type HeardGame, type SeatScore, seatFor } from "../../../../game/src/minigames/molkkyWire";
+import { onTouch } from "../../../../game/src/ui/touchTexts";
 
 export interface MolkkyShareOut {
   opened(): void;
@@ -291,9 +292,8 @@ export class Molkky implements Minigame {
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 7), new THREE.MeshBasicMaterial({ color: 0xffa040 }));
     flame.position.set(lx, ly + 0.9, lz);
     flame.name = "flame";
-    const light = new THREE.PointLight(0xffa050, 7, 14, 1.6);
-    light.position.set(lx, ly + 1.3, lz);
-    this.group.add(basket, leg, flame, light);
+    w.addLight?.({ x: lx, y: ly + 1.3, z: lz, color: new THREE.Color(0xffa050), intensity: 7, distance: 14, flicker: true });
+    this.group.add(basket, leg, flame);
     addThinPole(lx, lz, 0.25, undefined, true);
     for (const [i, nm] of ["Kaija", "Pentti"].entries()) {
       const side = i === 0 ? 1 : -1;
@@ -360,7 +360,7 @@ export class Molkky implements Minigame {
     this.show();
     this.ui.extra.innerHTML = this.pickOpts.map((o, i) => `<div><b>${i + 1}</b> ${o.label}</div>`).join("");
     this.ui.msg.textContent = `Pentti: "${pickR(TAUNT)}"`;
-    this.ui.help.innerHTML = `<b>1</b>–<b>${this.pickOpts.length}</b> choose · <b>Esc</b> never mind`;
+    this.ui.help.innerHTML = onTouch(`<b>1</b>–<b>${this.pickOpts.length}</b> choose · <b>Esc</b> never mind`);
     this.ui.g.clearRect(0, 0, 320, 96);
     this.ui.cv.style.display = "none";
   }
@@ -909,7 +909,7 @@ export class Molkky implements Minigame {
     this.ui.msg.textContent = this.phase === "aim" && !this.msg ? "Your throw." : this.msg;
     if (this.guest && this.phase === "aim") this.ui.msg.textContent = `${this.msg ? `${this.msg} ` : ""}Your throw.`;
     this.ui.help.innerHTML = this.bet ? `Pot €${this.bet * this.players.length} · ` : "";
-    this.ui.help.innerHTML += "Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit";
+    this.ui.help.innerHTML += onTouch("Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit");
     const g = this.ui.g;
     const W = 320,
       Hh = 96;

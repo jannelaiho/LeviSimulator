@@ -1,23 +1,13 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
 
-const out = await build({
-  stdin: {
-    contents: `import * as THREE from "three"; import "./use-style"; import "./src/render/atmosphere.ts"; import "./src/render/style.ts"; export { THREE };
+const out = await buildArt({
+  contents: `import * as THREE from "three"; import "./use-style"; import "./src/render/atmosphere.ts"; import "./src/render/style.ts"; export { THREE };
       export * from "./src/art/anime/lowShade.ts"; export * from "./src/art/castMap.ts"; export { animeTone } from "./src/art/anime/lowTier.ts";`,
-    resolveDir: new URL("..", import.meta.url).pathname,
-    loader: "ts",
-  },
-  bundle: true,
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
-  format: "esm",
   platform: "neutral",
   mainFields: ["module", "main"],
-  write: false,
-  logLevel: "silent",
-  loader: { ".css": "text" },
   plugins: [
     {
       name: "use-style",

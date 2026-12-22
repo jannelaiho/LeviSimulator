@@ -15,6 +15,16 @@ named blocker written in the pull request. Opening it is not a stopping point. B
 reply, list the open pull requests (`gh api 'repos/{owner}/{repo}/pulls?state=open'`) and act on any
 that has none of these. A draft is no exception: a stalled draft names its blocker in its description.
 
+## Leftovers become issues
+
+Before merging, give every known fault or left-out part of the change its own issue, and link it from the pull
+request: under **Known issues** in the release notes when a player would notice it, otherwise under **What changed**.
+Write the number after a description, as in `(#N)`, never right after close, fix, resolve, related to or refs: the
+merge and release-note tools act on those words. Search the open issues first and link one that already covers it; else file it with `tools/create_issue.sh`
+(unassigned, so it stays in Todo). A note in a pull request or in an agent's memory is not enough: planning reads the
+issue list. This covers leftovers found after opening, in review or testing. **Not verified** stays for things nobody
+has tried; once a try shows a fault, that fault is a leftover too.
+
 ## Workflow changes are batched for the owner
 
 The merge workflow cannot change `.github/workflows/`, so the owner merges those pull requests by hand. To keep that

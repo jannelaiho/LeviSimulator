@@ -9,6 +9,7 @@ import { animeCloudTones, animePalette } from "./palette";
 import { animeBodyVertex, animePeople } from "./people";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
 import { ANIME_SNOW_F } from "./snow";
+import css from "./ui.css?inline";
 import { animeGlass, animeLampPools, animeLayHeadlights, animeParkedPart, animeProps, animeThings, animeVehiclePart } from "./vehicles";
 
 function edit(text: string, from: string, to: string): string {
@@ -51,6 +52,7 @@ function onSky(sky: ArtSkyFrame): void {
 }
 
 export default {
+  css,
   setup() {
     patchCelShading();
     patchAnimeTone();

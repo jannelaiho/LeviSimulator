@@ -67,6 +67,9 @@ const CLASS_R = 45;
 const SAME_R = 30;
 /** metres: the children I teach are sent to every player this near them */
 const PUPIL_SEE = 280;
+/** seconds a child on foot walks on in my view after its last pose */
+const STROLL_S = 60;
+const TAB_GAP_MS = 1000;
 /** messages in a row without a child that say its teacher no longer runs it: a pose goes out with every second or third */
 const PUPIL_MISSED = 4;
 /** milliseconds without any message from a skier's owner after which its area is no longer theirs: more than a heartbeat (BEAT_S), less than SKI_STALE_S */
@@ -248,6 +251,7 @@ export class NpcShare {
   private self = 0;
   private wasOn = false;
   private wasPlaying = false;
+  private frameAt = 0;
   private mooseN = 0;
   private copies = new Map<number, Copy>();
   private vans = new Map<number, VanCopy>();
@@ -394,6 +398,10 @@ export class NpcShare {
   /** `hidden`: I am inside, so the outdoor copies are not drawn */
   frame(dt: number, playing: boolean, hidden: boolean): void {
     this.time += dt;
+    const wall = performance.now();
+    // a hidden tab draws no frames
+    if (wall - this.frameAt > TAB_GAP_MS) this.wasPlaying = false;
+    this.frameAt = wall;
     const cam = this.d.camera;
     cam.getWorldPosition(this.sight.cam);
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
@@ -428,7 +436,7 @@ export class NpcShare {
       o.idle += dt;
       if (o.held >= 0) o.held += dt;
     }
-    if (playing && !this.wasPlaying) this.backFromMap();
+    if (playing && !this.wasPlaying) this.comeBack();
     this.wasPlaying = playing;
     for (const [b, t] of this.handing) {
       if (this.time - t < HAND_S) continue;
@@ -445,7 +453,7 @@ export class NpcShare {
   }
 
   /** the others may have left me out by now, and wait for the children I teach: the next message says I am here and carries them */
-  private backFromMap(): void {
+  private comeBack(): void {
     this.beatT = BEAT_S;
     this.sendT = SEND_S;
     for (const o of this.owned.values()) o.t = Math.max(o.t, CROWD_S);
@@ -867,7 +875,7 @@ export class NpcShare {
       if (!c) {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
         const twin = kind === NPC_KIND.skier ? this.twinOf(id, look, e[2] / 100, e[4] / 100, pupil) : "none";
-        if (twin === "held" || (kind === NPC_KIND.skier && this.classes?.teaches(look, sameLook))) continue;
+        if (twin === "held" || (kind === NPC_KIND.skier && !pupil && this.classes?.teaches(look, sameLook))) continue;
         const replaces = pupil && this.classes?.giveWay(e[2] / 100, e[4] / 100);
         // a walker appears only where nobody is looking (a fight, an officer: they come with their reason)
         if (
@@ -1083,8 +1091,9 @@ export class NpcShare {
   /** a skier whose poses stopped (its keeper left, it fell, it left the area) glides on and slows, then holds */
   private coast(c: Copy, now: number): void {
     const l = c.last as number[];
+    const walks = onFoot(c);
     const t = Math.min(c.age, SKI_COAST_S);
-    const dist = l[4] * (t - (t * t) / (2 * SKI_COAST_S));
+    const dist = l[4] * (walks ? c.age : t - (t * t) / (2 * SKI_COAST_S));
     const x = l[0] - Math.sin(l[3]) * dist,
       z = l[2] - Math.cos(l[3]) * dist;
     const ws: WireState = [
@@ -1092,10 +1101,10 @@ export class NpcShare {
       Math.round(this.d.world.heightAt(x, z) * 100),
       Math.round(z * 100),
       yawToWire(l[3]),
-      SKI,
-      Math.round(l[4] * 100 * (1 - t / SKI_COAST_S)),
+      walks ? WALK : SKI,
+      Math.round(l[4] * 100 * (walks ? 1 : 1 - t / SKI_COAST_S)),
       0,
-      F.grounded | F.hasSkis,
+      walks ? F.grounded : F.grounded | F.hasSkis,
       0,
       0,
       0,
@@ -1152,17 +1161,18 @@ export class NpcShare {
         this.classes?.giveWay(s.x, s.z);
         c.age = STALE_S;
       }
-      if (c.kind === NPC_KIND.skier && c.age > STALE_S && s && !waits && !c.tried && !hidden && !unseen(this.sight, s.x, s.y, s.z)) this.toAdopt.push(c);
+      if (c.kind === NPC_KIND.skier && c.age > STALE_S && s && !waits && !onFoot(c) && !c.tried && !hidden && !unseen(this.sight, s.x, s.y, s.z))
+        this.toAdopt.push(c);
       if (
         !waits &&
-        (c.age > (c.kind === NPC_KIND.skier ? SKI_STALE_S : VIEW_S) ||
+        (c.age > (onFoot(c) ? STROLL_S : c.kind === NPC_KIND.skier ? SKI_STALE_S : VIEW_S) ||
           (c.age > (ofClass(c) ? SKI_STALE_S : STALE_S) && (!s || unseen(this.sight, s.x, s.y, s.z))) ||
           (c.kind === NPC_KIND.officer && c.age > 0.5 && s && this.byVan(s.x, s.z)))
       ) {
         this.dropCopy(key, c);
         continue;
       }
-      if (c.last && !isPupil(c) && c.age > 0.5 && c.age < SKI_STALE_S) {
+      if (c.last && !waits && c.age > 0.5 && c.age < (onFoot(c) ? STROLL_S : SKI_STALE_S)) {
         c.coastT += dt;
         if (c.coastT >= 0.1) {
           c.coastT = 0;
@@ -1430,6 +1440,7 @@ export class NpcShare {
 }
 
 const isPupil = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & SKI_PUPIL) !== 0;
+const onFoot = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & F.hasSkis) === 0;
 const inClass = (c: Copy): boolean => !isPupil(c) && c.kind === NPC_KIND.skier && (c.flags & F.plough) !== 0 && (c.r.look.scale ?? 1) < 0.8;
 /** a ski class stays together: its unseen members wait to be taken over with the ones in view */
 const ofClass = (c: Copy): boolean => inClass(c) || (c.kind === NPC_KIND.skier && isInstructorLook(c.r.look));

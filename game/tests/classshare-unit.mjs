@@ -136,11 +136,16 @@ function room(ids, teacherId) {
         for (const o of g.players)
           if (o !== p && !(p.gone ?? []).includes(o.id)) p.remotes.set(o.id, { cur: { x: o.x, z: o.z, interior: o.interior ?? "", mode: "ski" } });
         for (const id of p.gone ?? []) p.remotes.delete(id);
+        if (p.hidden) {
+          for (const msg of p.inbox.splice(0)) p.share.onWire(msg);
+          continue;
+        }
         wire(p, p.look);
         const dt = p.map ? 0 : 0.1;
         for (const k of p.skiers.skiers) if (k.active && dt) k.z -= 0.3;
         if (dt) {
           p.actors.begin();
+          if (p !== T && p.job) for (const l of p.lesson.led) p.actors.get(l.key, "kid", "kid");
           if (p === T && T.job)
             g.pupils().forEach((k, n) => {
               const a = T.actors.get(g.keys()[n], "kid", "kid");
@@ -213,19 +218,73 @@ const follow = (g) => () => {
   g.run(6, { speed: 4, each: follow(g) });
   check(g.count(W) === 3 && g.beside(W), "a teacher who reconnected leaves no second set of children behind");
 }
-for (const away of ["map", "interior"]) {
+for (const [away, name, long] of [
+  ["map", "reading the map", 50],
+  ["map", "reading the map", 25],
+  ["interior", "indoors", 50],
+  ["hidden", "in another tab", 25],
+]) {
+  let most = 0;
+  let mine = 0;
+  let ok = true;
+  for (let phase = 0; phase < 4; phase += 0.4) {
+    const g = room([7, 3], 7);
+    const [W] = g.others;
+    g.begin();
+    g.run(5 + phase, { speed: 4, each: follow(g) });
+    W[away] = away === "interior" ? "bar" : true;
+    g.run(long, { speed: 2 });
+    W[away] = away === "interior" ? null : false;
+    W.z = g.T.z + 25;
+    g.run(12, {
+      speed: 2,
+      each: () => {
+        most = Math.max(most, g.count(W));
+        mine = Math.max(mine, g.seen(W).mine.length);
+      },
+    });
+    ok &&= g.seen(W).copies.length === 3 && g.beside(W) && g.count(g.T) === 0;
+  }
+  check(ok && most === 3 && mine === 0, `a friend who was ${name} for ${long} s sees each child once, with the teacher`);
+}
+{
   const g = room([7, 3], 7);
+  const { T } = g;
+  const [W] = g.others;
+  W.place.cls.start(0, -4);
+  W.lesson.start(
+    g.keys(),
+    g.keys().map((k) => W.actors.get(k, "kid", "kid")),
+    W.place.cls.pupils,
+  );
+  W.job = W.place;
+  g.begin();
+  W.look = Math.PI;
+  g.run(4, { speed: 3 });
+  check(g.seen(W).copies.length === 3 && g.seen(T).copies.length === 3, "two friends who teach at the same school see each other's class");
+}
+{
+  const g = room([7, 3], 7);
+  const { T } = g;
   const [W] = g.others;
   g.begin();
-  g.run(5, { speed: 4, each: follow(g) });
-  W[away] = away === "map" ? true : "bar";
-  g.run(50, { speed: 2 });
-  W[away] = away === "map" ? false : null;
-  let most = 0;
-  g.run(12, { speed: 2, each: () => (most = Math.max(most, g.count(W))) });
+  g.run(6, { speed: 4, each: follow(g) });
+  g.end();
+  g.run(3);
+  T.interior = "bar";
+  let fewest = 3;
+  let mine = 0;
+  const from = g.seen(W).copies.map((c) => [c.r.cur.x, c.r.cur.z]);
+  g.run(10, {
+    each: () => {
+      fewest = Math.min(fewest, g.seen(W).copies.length);
+      mine = Math.max(mine, g.seen(W).mine.length);
+    },
+  });
+  const moved = g.seen(W).copies.every((c, i) => Math.hypot(c.r.cur.x - from[i][0], c.r.cur.z - from[i][1]) > 6);
   check(
-    most === 3 && g.seen(W).copies.length === 3 && g.beside(W) && g.count(g.T) === 0,
-    `a friend who was ${away === "map" ? "reading the map" : "indoors"} for long sees each child once`,
+    fewest === 3 && mine === 0 && moved && g.seen(W).copies.every((c) => c.r.cur.mode === "walk"),
+    "children on their way home walk on in view when the teacher goes indoors",
   );
 }
 {
@@ -294,7 +353,7 @@ for (const away of ["map", "interior"]) {
   T.bodies.length = 0;
   for (const p of g.others) p.look = Math.PI;
   let most = 0;
-  g.run(70, { each: () => (most = Math.max(most, ...g.players.map((p) => g.count(p)))) });
+  g.run(130, { each: () => (most = Math.max(most, ...g.players.map((p) => g.count(p)))) });
   check(most <= 3, "nobody sees more than three children while they go");
   check(
     g.players.every((p) => g.count(p) === 0) && T.actors.count === 0 && !T.sent.some((e) => e[1] === m.NPC_KIND.skier),

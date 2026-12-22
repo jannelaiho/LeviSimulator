@@ -4,6 +4,7 @@ import { stripEmoji } from "../ui/theme";
 import { clearSpot, type Spot } from "../ui/clearSpot";
 import { TouchBoxes } from "../ui/touchBoxes";
 import { mmToClock, weekdayName, type Happening } from "./schedule";
+import { onTouch } from "../ui/touchTexts";
 
 const CSS = `
 .ev-panel{position:absolute;left:16px;top:150px;width:300px;max-height:56vh;overflow:auto;font:400 12.5px/1.35 var(--f-body);padding:10px 12px;display:none}
@@ -101,7 +102,9 @@ export class EventsUi {
         return `<div class="row ${cls}${targetKey === h.id ? " tgt" : ""}"><span class="t">${mmToClock(h.start)}–${mmToClock(h.end)}</span><span>${escapeHtml(stripEmoji(h.title))} <small>${escapeHtml(h.place)}</small>${cls === "now" ? " · NOW" : ""}</span></div>`;
       })
       .join("");
-    const html = `<h3>Today in Levi · ${weekdayName(wday)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`;
+    const html = onTouch(
+      `<h3>Today in Levi · ${weekdayName(wday)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`,
+    );
     if (html !== this.html) {
       this.html = html;
       this.panel.innerHTML = html;

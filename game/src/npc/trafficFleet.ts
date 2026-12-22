@@ -1,5 +1,5 @@
 import type { RoadKind } from "../types";
-import type { Cursor, RoadNet } from "./roads";
+import { copyCursor, type Cursor, type RoadNet } from "./roads";
 import { hash01, Rng } from "./rng";
 
 export const TRIP = 200;
@@ -127,11 +127,25 @@ export class Fleet {
   }
 
   move(sl: Slot, d: number): void {
-    const net = this.netOf(sl);
-    const c = sl.cur;
-    net.advance(c, d, sl.rng, junctionWeight);
-    for (let g = 0; g < 4096 && c.t >= net.segLen(c); g++) net.advance(c, 0, sl.rng, junctionWeight);
+    this.drive(this.netOf(sl), sl.cur, d, sl.rng);
     sl.s += d;
+  }
+
+  private drive(net: RoadNet, c: Cursor, d: number, rng: Rng): void {
+    net.advance(c, d, rng, junctionWeight);
+    for (let g = 0; g < 4096 && c.t >= net.segLen(c); g++) net.advance(c, 0, rng, junctionWeight);
+  }
+
+  private readonly scout: Cursor = { r: 0, i: 0, dir: 1, t: 0 };
+  private readonly scoutRng = new Rng(1);
+
+  /** Where `move` would take it, as x, z and direction. */
+  landing(sl: Slot, d: number, out: number[]): void {
+    const net = this.netOf(sl);
+    copyCursor(this.scout, sl.cur);
+    this.scoutRng.copy(sl.rng);
+    this.drive(net, this.scout, d, this.scoutRng);
+    net.sample(this.scout, out);
   }
 
   place(sl: Slot): void {

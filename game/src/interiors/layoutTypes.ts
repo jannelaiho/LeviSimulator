@@ -11,14 +11,20 @@ export interface Rect {
   z1: number;
 }
 
+/** What a room is made of. The colours next to it are only paint, so an art style can change them and get the same room. */
+export interface RoomBuild {
+  floor: "boards" | "paintedBoards" | "carpet" | "tiles" | "slabs" | "smooth" | "snow";
+  wall: "logs" | "panels" | "plaster" | "none";
+  ceil: "panels" | "plaster" | "none";
+}
+
 export interface Room extends Rect {
   name: string;
   h: number;
   floor: string;
   wall: string;
   ceil: string;
-  logs?: boolean;
-  carpet?: boolean;
+  built: RoomBuild;
   outdoor?: boolean;
   closed?: boolean;
 }

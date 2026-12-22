@@ -1,5 +1,6 @@
 import type { QuestLog } from "./index";
 import type { Target } from "./defs";
+import { onTouch } from "../ui/touchTexts";
 
 export interface QuestsAppHost {
   log: () => QuestLog;
@@ -108,7 +109,7 @@ export function questsPhoneApp(host: QuestsAppHost) {
               .map(
                 (a) =>
                   `<div class="qa-c${a.tracked ? " on" : ""}"><div class="h"><b>${esc(a.title)}</b><small>${a.step}/${a.steps}</small></div>` +
-                  `<div class="l">${a.handIn ? `Hand it in to ${esc(a.giver)}.` : esc(a.text)}${a.prog ? `<i>${esc(a.prog)}</i>` : ""}</div>` +
+                  `<div class="l">${a.handIn ? `Hand it in to ${esc(a.giver)}.` : esc(onTouch(a.text))}${a.prog ? `<i>${esc(a.prog)}</i>` : ""}</div>` +
                   ways(a) +
                   `<div class="b"><button class="qa-btn" data-track="${a.n}"${a.tracked ? " disabled" : ""}>${a.tracked ? "Tracking" : "Track"}</button>` +
                   `<button class="qa-btn alt${sure === a.id ? " sure" : ""}" data-drop="${esc(a.id)}">${sure === a.id ? "Confirm drop" : "Drop"}</button></div></div>`,
@@ -121,7 +122,7 @@ export function questsPhoneApp(host: QuestsAppHost) {
           ? log.offers
               .map(
                 (o) =>
-                  `<div class="qa-c"><div class="h"><b>${esc(o.title)}</b><small>${far(o.dist)}</small></div><div class="l">${esc(o.giver)}: ${esc(o.pitch)}<i>Pays about €${o.money}</i></div></div>`,
+                  `<div class="qa-c"><div class="h"><b>${esc(o.title)}</b><small>${far(o.dist)}</small></div><div class="l">${esc(o.giver)}: ${esc(onTouch(o.pitch))}<i>Pays about €${o.money}</i></div></div>`,
               )
               .join("")
           : `<div class="qa-quiet">The locals have no more jobs today.</div>`;

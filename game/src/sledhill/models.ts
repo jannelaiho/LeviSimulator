@@ -190,6 +190,28 @@ export function groundTilt(heightAt: (x: number, z: number) => number, x: number
   return { pitch: Math.atan2(hf - hb, 2 * len), roll: Math.atan2(hl - hr, 0.6) };
 }
 
+const HUT_EAVE = 2.3;
+const HUT_PITCH = 0.55;
+
+export function hutWallGeo(): THREE.BufferGeometry {
+  const hd = HUT.d / 2;
+  const apex = HUT_EAVE + hd * Math.tan(HUT_PITCH);
+  const outline = new THREE.Shape([
+    new THREE.Vector2(-hd, 0),
+    new THREE.Vector2(hd, 0),
+    new THREE.Vector2(hd, HUT_EAVE),
+    new THREE.Vector2(0, apex),
+    new THREE.Vector2(-hd, HUT_EAVE),
+  ]);
+  return new THREE.ExtrudeGeometry(outline, { depth: HUT.w, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-HUT.w / 2, 0, 0);
+}
+
+export function hutRoofGeos(): { boards: THREE.BufferGeometry[]; snow: THREE.BufferGeometry[] } {
+  const slab = (side: -1 | 1, thick: number, y: number) =>
+    new THREE.BoxGeometry(HUT.w + 0.5, thick, HUT.d * 0.62).rotateX(side * HUT_PITCH).translate(0, y, side * HUT.d * 0.24);
+  return { boards: [slab(-1, 0.12, 2.75), slab(1, 0.12, 2.75)], snow: [slab(-1, 0.1, 2.84), slab(1, 0.1, 2.84)] };
+}
+
 export class HillView {
   readonly group = new THREE.Group();
   private trap: ReturnType<typeof textTexture>;
@@ -273,11 +295,12 @@ export class HillView {
       const g = new THREE.Group();
       g.position.copy(c).add(new THREE.Vector3(0, -0.15, 0));
       g.rotation.y = HUT.yaw + Math.PI / 2;
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(HUT.w, 2.3, HUT.d).translate(0, 1.15, 0), fixed("#7a4a26"));
-      const roofL = new THREE.Mesh(new THREE.BoxGeometry(HUT.w + 0.5, 0.12, HUT.d * 0.62).rotateX(0.55).translate(0, 2.75, -HUT.d * 0.24), fixed("#3b2f2a"));
-      const roofR = new THREE.Mesh(new THREE.BoxGeometry(HUT.w + 0.5, 0.12, HUT.d * 0.62).rotateX(-0.55).translate(0, 2.75, HUT.d * 0.24), fixed("#3b2f2a"));
-      const snowL = new THREE.Mesh(new THREE.BoxGeometry(HUT.w + 0.5, 0.1, HUT.d * 0.62).rotateX(0.55).translate(0, 2.84, -HUT.d * 0.24), fixed("#f4f7fb"));
-      const snowR = new THREE.Mesh(new THREE.BoxGeometry(HUT.w + 0.5, 0.1, HUT.d * 0.62).rotateX(-0.55).translate(0, 2.84, HUT.d * 0.24), fixed("#f4f7fb"));
+      const wall = new THREE.Mesh(hutWallGeo(), fixed("#7a4a26"));
+      const roof = hutRoofGeos();
+      const roofL = new THREE.Mesh(roof.boards[0], fixed("#3b2f2a"));
+      const roofR = new THREE.Mesh(roof.boards[1], fixed("#3b2f2a"));
+      const snowL = new THREE.Mesh(roof.snow[0], fixed("#f4f7fb"));
+      const snowR = new THREE.Mesh(roof.snow[1], fixed("#f4f7fb"));
       const winMat = new THREE.MeshBasicMaterial({ color: "#3a3020" });
       this.nightMats.push(winMat);
       const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), winMat);

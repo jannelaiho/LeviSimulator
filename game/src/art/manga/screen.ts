@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ArtFrame, ArtScreen } from "../hooks";
+import { clearHaze } from "./patch";
 import { SKY_INK } from "./sky";
 import { stockAt } from "./stocks";
 
@@ -82,7 +83,7 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
     return vec2( max( body, lit > 0.05 ? 0.0 : shade ), 0.0 );
   }
   float half_ = ( 1.0 - smoothstep( need + 0.15, need + 0.19, L ) ) * ( 1.0 - snow );
-  float pen = dist < 140.0 && half_ > 0.0 ? strokes( pg, 0.42 * half_ ) : 0.0;
+  float pen = dist < 70.0 && half_ > 0.0 ? strokes( pg, 0.42 * half_ ) : 0.0;
   float haze = smoothstep( 120.0, 500.0, dist ) * uOutdoor;
   return vec2( max( max( body * step( haze, 0.9 ), pen ), shade * step( haze, 0.4 ) ), snow );
 }
@@ -116,8 +117,8 @@ vec3 contour( float w0, float dist ) {
       if ( k == 1 ) { thin += gap; if ( gap > 0.0 && side < -0.1 ) lit += gap * smoothstep( 0.1, 0.6, -side ) * darkAt( gUv + o * 2.0 ); }
     }
   }
-  float fade = 1.0 - 0.8 * smoothstep( 70.0, 380.0, dist );
-  return vec3( smoothstep( 0.4, 2.0, heavy ), smoothstep( 0.4, 1.6, thin ), smoothstep( 0.4, 1.6, lit ) ) * fade;
+  float fade = 1.0 - 0.8 * smoothstep( 60.0, 300.0, dist ), small = 1.0 - smoothstep( 35.0, 130.0, dist );
+  return vec3( smoothstep( 0.4, 2.0, heavy ) * fade, smoothstep( 0.4, 1.6, thin ) * small, smoothstep( 0.4, 1.6, lit ) * fade );
 }
 
 float detail( float dist ) {
@@ -125,7 +126,7 @@ float detail( float dist ) {
   vec3 a = sqrt( texture2D( tColor, gUv + vec2( t.x, 0 ) ).rgb ), b = sqrt( texture2D( tColor, gUv - vec2( t.x, 0 ) ).rgb );
   vec3 c = sqrt( texture2D( tColor, gUv + vec2( 0, t.y ) ).rgb ), d = sqrt( texture2D( tColor, gUv - vec2( 0, t.y ) ).rgb );
   vec3 g = abs( a - b ) + abs( c - d );
-  return smoothstep( 0.2, 0.4, max( g.r, max( g.g, g.b ) ) ) * ( 1.0 - smoothstep( 18.0, 75.0, dist ) );
+  return smoothstep( 0.2, 0.4, max( g.r, max( g.g, g.b ) ) ) * ( 1.0 - smoothstep( 12.0, 42.0, dist ) );
 }
 
 // two sizes of tremor: the slow drift of an arm and the quick one of a cold hand
@@ -191,6 +192,7 @@ export class MangaScreen implements ArtScreen {
   private printQuad: FullScreenQuad;
 
   constructor(samples = 4) {
+    clearHaze();
     const depth = new THREE.DepthTexture(1, 1);
     depth.type = THREE.UnsignedIntType;
     this.rt = new THREE.WebGLRenderTarget(1, 1, { samples, depthTexture: depth });

@@ -236,6 +236,15 @@ try {
     crowd.push(person("door", 500, 0, -1.5));
     ok(first() === "door", `a door you face still beats the quest giver behind you (${first()})`);
     for (const off of crowd.splice(0)) off();
+    crowd.push(person("talk", 300, 0, -0.6), person("crime:busk", 200, 0.3, 0.7));
+    ok(first() === "crime:busk", `on a busking spot in a crowd E is busking (${first()})`);
+    crowd.pop()();
+    crowd.push(person("crime:busk", 200, 0.3, 2.5));
+    ok(first() !== "crime:busk", `a step away from it the people get E again (${first()})`);
+    for (const off of crowd.splice(0)) off();
+    crowd.push(person("social:give", 300, 0, -1), person("car", 800, 0.5, 0), person("crime:busk", 200, 0, 1));
+    ok(first() === "crime:busk", `a friend ahead, a car beside and a busking spot behind: E is busking, not the car (${first()})`);
+    for (const off of crowd.splice(0)) off();
     crowd.push(person("social:give", 300, 0, -0.5), person("join:bus-board", 300, 0, -2.5));
     ok(first() === "join:bus-board", `boarding the bus gets E with a friend standing nearer (${first()})`);
   } finally {

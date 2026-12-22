@@ -230,7 +230,7 @@ export class Hud {
     const ci = document.querySelector<HTMLElement>(".net-chat-in");
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
   }
-  private chatOpen = false;
+  chatOpen = false;
   private placedWheel = false;
   private cur: { e: HTMLDivElement; t: Toast; at: number; outT: number } | null = null;
 

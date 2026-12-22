@@ -236,6 +236,27 @@ const arrive = (g) => {
   g.go(COUPLE);
   ok(g.label("couple") !== null, "which the couple can still give them");
 }
+for (const asked of [false, true])
+  for (const [news, theirs, own] of [
+    [["prog", [DAY, 0, 100, 0, 1300, 0, 0, 0]], M.LINES.ruinedOther, M.LINES.ruined],
+    [["leave", [DAY, FRIEND, 0]], M.LINES.goneOther, M.LINES.gone],
+  ]) {
+    const g = game();
+    if (asked) g.fetch();
+    g.go([0, 131.3]);
+    g.friend(0, 128.7);
+    g.hear("prog", [DAY, 900, 100, 0, 1300, 0, FRIEND, 0]);
+    g.secs(0.3);
+    g.press("lift");
+    g.hear("prog", [DAY, 900, 100, 0, 1300, 0, FRIEND, ME]);
+    g.secs(0.3);
+    const before = g.toasts.length;
+    g.hear(...news);
+    g.secs(0.3);
+    const told = g.toasts.slice(before);
+    const line = asked ? own : theirs;
+    ok(told.length === 1 && told[0] === line && g.handle.stage === (asked ? "fetch" : null), `${asked ? "with the errand" : "a passer-by"}: "${line}"`);
+  }
 
 {
   const g = game();

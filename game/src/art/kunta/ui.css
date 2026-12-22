@@ -177,6 +177,7 @@
     background: var(--k-green-lit);
   }
   .btn.primary,
+  .pop-card button[data-a="copy"],
   .fg-sheet button.go,
   .ph-sf .bar button.snap {
     background: var(--k-green);

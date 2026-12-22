@@ -176,6 +176,8 @@
   }
   .btn.primary,
   .btn.primary:hover,
+  .pop-card button[data-a="copy"],
+  .pop-card button[data-a="copy"]:hover,
   .vc-share,
   .fg-sheet button:is(.go, .on),
   .fg-sheet button:is(.go, .on):hover,

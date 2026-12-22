@@ -50,8 +50,9 @@ const celVertex = (vertexShader: string): string =>
 
 /** For everything alive, and for what people hold or ride. */
 export function drawn(m: THREE.Material): void {
+  m.defines = { ...m.defines, PAINTED_ALIVE: "" };
   repaint(m, (sh) => {
     sh.vertexShader = celVertex(sh.vertexShader);
-    sh.fragmentShader = `#define PAINTED_ALIVE\n${tagged(sh.fragmentShader.replace("#include <lights_fragment_end>", CEL_LIGHTS), TAG_ALIVE)}`;
+    sh.fragmentShader = tagged(sh.fragmentShader.replace("#include <lights_fragment_end>", CEL_LIGHTS), TAG_ALIVE);
   });
 }

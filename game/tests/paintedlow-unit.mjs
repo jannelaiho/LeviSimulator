@@ -56,9 +56,10 @@ ok("castMap" in THREE.ShaderLib.lambert.uniforms && "castMap" in THREE.ShaderLib
 
 const cloth = new THREE.MeshStandardMaterial();
 artMaterial("people", cloth);
-const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
-cloth.onBeforeCompile(shader);
-ok(shader.fragmentShader.startsWith("#define PAINTED_ALIVE\n"), "a person is not shaded by their own ground shadow");
+ok(
+  "PAINTED_ALIVE" in cloth.defines && /#ifdef PAINTED_ALIVE\s+directLight/.test(chunk.lights_fragment_begin),
+  "a person is not shaded by their own ground shadow",
+);
 
 const drawn = [];
 let target = null;

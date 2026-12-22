@@ -1,5 +1,6 @@
 import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
 import { remoteAboard, remoteMount } from "../net/remotes";
+import { SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { benchPose } from "../player/sit";
 import { PRIORITY, registerAction } from "../player/actions";
 import type { SimState } from "../sim";
@@ -47,6 +48,7 @@ interface Ride {
   seat: number;
   bound: SimState | null;
   lostT: number;
+  patience: SeatPatience;
   seatCheckT: number;
   camDist: number;
   pin: { x: number; y: number; z: number };
@@ -116,6 +118,7 @@ function board(k: Ride, s: SimState, id: number, at: number): void {
   k.seat = at;
   k.bound = s;
   k.lostT = 0;
+  k.patience.reset();
   k.seatCheckT = 0;
   k.camDist = ctx.rig.dist;
   ctx.rig.dist = Math.max(k.camDist, CAM_DIST);
@@ -185,6 +188,7 @@ const onAfterStep = (k: Ride, t: TickInfo): void => {
   }
   const h = helis.pose(k.pilot);
   const nick = nickOf(k, k.pilot);
+  const shaky = k.patience.tick(net.client.isOnline, t.dt);
   if (h && helis.flown(k.pilot) && sending(k, k.pilot) && net.client.isOnline) {
     k.lostT = 0;
     pinPlayer(k, s, h);
@@ -201,9 +205,14 @@ const onAfterStep = (k: Ride, t: TickInfo): void => {
   }
   // the helicopter vanished in the air: straight down to the snow, not a fall from the sky
   if (!h) return leave(k, s, `${nick} vanished, and so did the helicopter. You land in the snow.`);
+  const before = k.lostT;
   k.lostT += t.dt;
   pinPlayer(k, s, h);
   if (k.lostT < LOST_S) return;
+  if (k.lostT < SEAT_WAIT_S && (shaky || !sending(k, k.pilot))) {
+    if (before < LOST_S) say(k, "The connection is gone for a moment. Hold on tight.");
+    return;
+  }
   if (!net.client.isOnline) leave(k, s, "The connection dropped. You climb down out of the helicopter.");
   else if (sending(k, k.pilot) && h.landed) leave(k, s, `${nick} is out of the helicopter, so you get out too.`);
   else leave(k, s, `${nick} stopped answering. You climb down and land in the snow.`);
@@ -321,6 +330,7 @@ export default defineFeature("heliRide", {
       seat: 0,
       bound: null,
       lostT: 0,
+      patience: new SeatPatience(),
       seatCheckT: 0,
       camDist: 0,
       pin: { x: 0, y: 0, z: 0 },

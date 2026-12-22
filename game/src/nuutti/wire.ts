@@ -1,3 +1,5 @@
+import type { WireState } from "../net/protocol";
+
 /**
  * Goats on 13 January ride on the quest relay ("q" / "Q") with questId "nuutti"; old clients ignore it and old
  * servers relay it after validQuest, so PROTO stays 1.
@@ -9,6 +11,10 @@ export const NUUTTI_QID = "nuutti";
 export const WORN_EVERY_S = 25;
 export const WORN_KEEP_S = 60;
 const CABINS_MAX = 31;
+
+/** The room's stricter rule: only somebody outdoors can knock. */
+export const mayNuutti = (op: string, data: readonly unknown[], sender: WireState | null): boolean =>
+  validNuutti(op, data) && (op !== "open" || (!!sender && !sender[11]));
 
 export function validNuutti(op: string, data: readonly unknown[]): boolean {
   const v = data[0];

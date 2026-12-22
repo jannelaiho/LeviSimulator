@@ -251,6 +251,9 @@ ok(rich.stats.fun < 85 && rich.stats.energy === 60, "a friend's leftovers count 
 const host = trip({ interior: { id: `${cabins[1].id}:xyz` }, loot: { pocket: [{ id: "sausage", n: 1 }] } });
 go(host);
 toasts.length = 0;
+goats.hear(9, "Testi", "open", [1]);
+const stranger = toasts.length;
+goats.hear(9, "Testi", "prog", [1]);
 goats.hear(9, "Testi", "open", [0]);
 goats.hear(9, "Testi", "open", [1]);
 const L = M.LINES;
@@ -273,12 +276,18 @@ ok(
   messages.every((m) => m.length <= 80),
   `every message fits two lines on a phone: ${messages.filter((m) => m.length > 80).join(" | ")}`,
 );
-ok(toasts.length === 1 && toasts[0] === M.LINES.heard, "only the cabin knocked on hears it");
+ok(stranger === 0 && toasts.length === 1 && toasts[0] === M.LINES.heard, "only the cabin knocked on hears it, and only from a goat");
+goats.hear(9, "Testi", "prog", [0]);
+const bare = goats.friends.size;
 goats.hear(9, "Testi", "prog", [1]);
 host.interior = null;
 friend.cur = { interior: "", x: host.player.x + 1, z: host.player.z, mode: "walk" };
 goats.update(0.016, host);
 sent.length = 0;
+ok(bare === 0, "a coat taken off is gone for the others too");
+friend.cur.interior = "cabin1:abcdef";
+ok(goats.friendAtHand(host) === 0, "a friend indoors cannot be fed through the wall");
+friend.cur.interior = "";
 ok(
   goats.friendAtHand(host) === 9 && goats.feedFriend(host) && sent.at(-1).join() === "done,nuutti,9" && !host.loot.pocket.length,
   "and its host can feed the friend outside",
@@ -288,6 +297,55 @@ ok(goats.friendAtHand(host) === 0, "one meal a friend");
 net.remotes.map.delete(9);
 goats.update(0.016, host);
 ok(goats.friends.size === 0, "a friend who leaves is forgotten");
+
+const guest = trip({ interior: { id: `${cabins[route.stops[1].cabin].id}:xyz` } });
+toasts.length = 0;
+go(guest);
+for (let i = 0; i < 40; i++) goats.update(0.5, guest);
+ok(toasts.join() === M.LINES.heardBand, "whoever is inside hears the band at that door, once");
+const other = trip({ interior: { id: `${cabins[route.stops[2].cabin].id}:xyz` } });
+toasts.length = 0;
+go(other);
+for (let i = 0; i < 40; i++) goats.update(0.5, other);
+ok(!toasts.length, "and nobody hears it in another cabin");
+
+const worn = { day: 0, met: 1, took: "", coat: true, asked: 1 };
+const keeper = trip();
+go(keeper);
+keeper.nuutti = { ...worn, day: M.seedDay(today) };
+const night = { ...keeper };
+go(night);
+beside(night);
+ok(goats.inCoat && goats.meetLabel(night) === "Give the goat coat back", "the coat is on");
+goats.hear(9, "Testi", "done", [8]);
+ok(night.stats.fun === 50, "a meal for another goat is not mine");
+goats.meet(night);
+goats.hear(9, "Testi", "done", [7]);
+ok(night.stats.fun === 50 && !goats.canAsk(night), "without the coat there is no meal and no share");
+goats.meet(night);
+const endOf = (s, day) => {
+  s.time = eveningOf(day).end + 1;
+  today = null;
+  goats.update(0.016, s);
+};
+toasts.length = 0;
+endOf(night, sharedDay);
+ok(toasts.join() === M.LINES.gone, "at midnight the coat leaves with the bus");
+go(night, eveningOf(sharedDay + 1).start + (route.legs[0].secs + 5) * 0.5);
+beside(night);
+ok(!goats.inCoat && /nothing left/.test(goats.meetLabel(night)), "the next evening starts from nothing");
+toasts.length = 0;
+endOf(night, sharedDay + 1);
+ok(!toasts.length, "and a coat that was not worn does not leave again");
+
+const early = trip({ clockShared: false, loot: { pocket: [{ id: "pulla", n: 1 }] } });
+go(early, 1440 * 2 + 1000);
+beside(early);
+goats.meet(early);
+goats.meet(early);
+early.clockShared = true;
+go(early, trip().time);
+ok(goats.inCoat && early.nuutti.day === M.seedDay(today), "going online the same evening keeps the coat");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

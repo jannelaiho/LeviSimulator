@@ -127,7 +127,6 @@ function roundHouses(pts: Pt[], clear: Clear): Pt[] {
   return out;
 }
 
-/** The order of doors with the least walking. */
 function shortestRound(legs: Leg[][]): number[] {
   const n = legs.length;
   let best: number[] = [];

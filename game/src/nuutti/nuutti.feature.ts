@@ -58,6 +58,9 @@ const KNOCK_EVERY_S = 7;
 const EVENING_S = ((END_H - START_H) * 60) / TIME_SCALE;
 const TURN_RATE = 5;
 const WALL_CLEAR_M = 0.6;
+const HIDE_AT_FIRST_S = 20;
+const COAT_SEEN_M = 180;
+const LANTERN_NEAR_M = 20;
 
 const KEYS = ["goat-bark", "goat-sack", "goat-straw", "goat-soot"];
 const MASKS: Record<string, MaskKind> = { "goat-bark": MASK.bark, "goat-sack": MASK.sack, "goat-straw": MASK.straw, "goat-soot": MASK.soot };
@@ -120,7 +123,9 @@ export class NuuttiGoats {
   private knockLeft = 0;
   private heard = -1;
   private saidWorn = false;
-  private sayWorn = 0;
+  private saidWornAt = 0;
+  private fedDay = -1;
+  private offstage = false;
   private players = 0;
 
   constructor(private readonly ctx: AppContext) {
@@ -135,7 +140,6 @@ export class NuuttiGoats {
   private get day(): number {
     return this.today ? seedDay(this.today) : -1;
   }
-  /** this evening's own notes, or null when nothing has happened yet */
   private get mine(): NuuttiState | null {
     return this.evening && this.evening.day === this.day ? this.evening : null;
   }
@@ -164,11 +168,17 @@ export class NuuttiGoats {
   };
 
   private stand(c: Ctx): void {
+    this.offstage = false;
+    // stepping off the bus they appear unseen; later on, after a load, they are simply there
+    const atOnce = c.fill || this.secs > HIDE_AT_FIRST_S;
     for (let i = 0; i < GOATS; i++) {
       const p = this.spots[i];
       const y = c.world.heightAt(p.x, p.z);
-      if (!this.actors.placed(KEYS[i]) && !unseen(c, p.x, y, p.z, 160)) continue;
       const fresh = !this.actors.placed(KEYS[i]);
+      if (fresh && !atOnce && !unseen(c, p.x, y, p.z, 160)) {
+        this.offstage = true;
+        continue;
+      }
       const a = this.actors.get(KEYS[i], "local", "local", DRESS[i]);
       const yaw = fresh ? p.yaw : a.yaw + angDiff(a.yaw, p.yaw) * Math.min(1, c.dt * TURN_RATE);
       const act = this.dance > 0 ? "dance" : p.walking ? "walk" : i === 0 && this.knockLeft > 0 ? "point" : "idle";
@@ -190,8 +200,9 @@ export class NuuttiGoats {
     const shared = !!s.clockShared;
     if (minute !== this.lastMinute || shared !== this.lastShared) {
       this.lastMinute = minute;
+      const connected = shared && !this.lastShared;
       this.lastShared = shared;
-      this.readClock(s, shared);
+      this.readClock(s, shared, connected);
     }
     const r = goatRoute.now;
     if (this.today && r) {
@@ -203,19 +214,26 @@ export class NuuttiGoats {
     }
     this.dance = Math.max(0, this.dance - dt);
     this.knockWait = Math.max(0, this.knockWait - dt);
-    this.tellOthers(dt);
+    this.tellOthers();
   }
 
-  private readClock(s: SimState, shared: boolean): void {
+  private readClock(s: SimState, shared: boolean, connected: boolean): void {
+    const mine = this.mine;
     this.waiting = waitsForSharedClock(this.evening, shared, worldMinutes(Date.now()));
     const before = this.today;
     this.today = this.events.rules.active(s.time, "nuutti");
     this.planAhead();
-    if (before && !this.today && this.evening?.coat && !this.waiting && s.time >= before.end) this.ctx.toast(LINES.gone, "info");
-    if (before?.id !== this.today?.id) {
+    if (connected && mine && this.today && mine.day !== this.day) {
+      mine.day = this.day;
+      this.save(s, mine);
+    }
+    const over = before && !this.today && !this.waiting && (s.time >= before.end || !season().nuutti);
+    if (over && this.evening?.coat && this.evening.day === seedDay(before)) this.ctx.toast(LINES.gone, "info");
+    if (before?.id !== this.today?.id) this.heard = -1;
+    if (shared && this.today && this.day !== this.fedDay) {
+      this.fedDay = this.day;
       this.fedFriends.clear();
       this.fedBy.clear();
-      this.heard = -1;
     }
     this.markDone();
     this.point();
@@ -271,7 +289,7 @@ export class NuuttiGoats {
       } else if (!s.interior) this.sound("woodKnock", d.door[0], d.door[1]);
     }
     const lead = this.spots[0];
-    if (this.hush > 0 || s.interior || Math.hypot(s.player.x - lead.x, s.player.z - lead.z) > TALK_M) return;
+    if (this.hush > 0 || this.offstage || s.interior || Math.hypot(s.player.x - lead.x, s.player.z - lead.z) > TALK_M) return;
     this.hush = TALK_EVERY_S;
     const lines = this.mine?.met === 1 ? LINES.fed : this.phase.atDoor ? LINES.door : LINES.walk;
     const speaker = this.spots[Math.floor(Math.random() * GOATS)];
@@ -288,7 +306,7 @@ export class NuuttiGoats {
   }
 
   nearestGoat(s: SimState): Spot | null {
-    if (!this.ready(s)) return null;
+    if (this.offstage || !this.ready(s)) return null;
     let best: Spot | null = null;
     let bd = REACH_M;
     for (const p of this.spots) {
@@ -301,7 +319,6 @@ export class NuuttiGoats {
     return best;
   }
 
-  /** what E does beside the goats now */
   meetLabel(s: SimState): string | null {
     if (!this.nearestGoat(s)) return null;
     const m = this.mine;
@@ -435,7 +452,7 @@ export class NuuttiGoats {
   }
 
   hear(id: number, nick: string, op: string, data: unknown[]): void {
-    if (id === this.net.selfId || !validNuutti(op, data)) return;
+    if (id === this.net.selfId || !season().nuutti || !validNuutti(op, data)) return;
     const v = data[0];
     const s = this.ctx.state();
     if (op === "prog") {
@@ -443,7 +460,7 @@ export class NuuttiGoats {
       else this.friends.delete(id);
     } else if (op === "open") {
       const inside = s.interior ? cabinOfRoom(s.interior.id) : null;
-      if (typeof v !== "number" || !inside || CABINS[v]?.id !== inside) return;
+      if (typeof v !== "number" || !this.friends.has(id) || !inside || CABINS[v]?.id !== inside) return;
       audio.play("woodKnock", null, { gain: 0.9 });
       audio.play("bleat", null, { gain: 0.6 });
       this.ctx.toast(LINES.heard, "info");
@@ -455,21 +472,19 @@ export class NuuttiGoats {
     }
   }
 
-  private tellOthers(dt: number): void {
+  tellOthers(): void {
     const worn = this.inCoat;
     const now = performance.now() / 1000;
     for (const [id, t] of this.friends) if (now - t > WORN_KEEP_S || !this.net.remotes.map.has(id)) this.friends.delete(id);
-    this.sayWorn -= dt;
     const players = this.net.remotes.map.size;
     const arrived = players > this.players;
     this.players = players;
-    if (worn === this.saidWorn && !(worn && (arrived || this.sayWorn <= 0))) return;
+    if (worn === this.saidWorn && !(worn && (arrived || now - this.saidWornAt >= WORN_EVERY_S))) return;
     if (!players || !this.net.sendQuest("prog", NUUTTI_QID, [worn ? 1 : 0])) return;
     this.saidWorn = worn;
-    this.sayWorn = WORN_EVERY_S;
+    this.saidWornAt = now;
   }
 
-  /** After the other players have been drawn. */
   dressPlayers(s: SimState): void {
     const c = this.costumes;
     c.rewind();
@@ -481,11 +496,12 @@ export class NuuttiGoats {
     for (const id of this.friends.keys()) {
       const r = this.net.remotes.map.get(id);
       const mode = r?.cur?.mode;
-      if (!r?.visible || r.held.far || (mode !== "walk" && mode !== "ski")) continue;
+      if (!r?.visible || Math.hypot(r.held.x - s.player.x, r.held.z - s.player.z) > COAT_SEEN_M || (mode !== "walk" && mode !== "ski")) continue;
       c.put(MASK.spare, r.held.x, r.held.y, r.held.z, r.held.yaw, r.drawnPose, r.renderedLook);
     }
     c.end(!s.interior);
-    this.shine(!s.interior && c.lantern.visible);
+    const lamp = c.lantern.position;
+    this.shine(!s.interior && c.lantern.visible && Math.hypot(lamp.x - s.player.x, lamp.z - s.player.z) < LANTERN_NEAR_M);
   }
 
   private shine(on: boolean): void {
@@ -526,7 +542,9 @@ export default defineFeature("nuutti", {
     goats.planAhead();
     const net = ctx.get("net");
     ctx.onFrame("afterNpcs", (f) => {
-      if (!f.paused && f.playing) goats.update(f.dt, f.state);
+      if (!f.playing) return;
+      if (f.paused) goats.tellOthers();
+      else goats.update(f.dt, f.state);
     });
     ctx.onFrame("afterRemotes", (f) => goats.dressPlayers(f.state));
 

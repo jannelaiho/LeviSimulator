@@ -20,6 +20,7 @@ const DEFAULT: Season = {
   snowCover: 1,
   xmas: 0,
   christmasEve: false,
+  nuutti: false,
   firstSunrise: false,
 };
 
@@ -101,7 +102,13 @@ export function seasonFrame(wallMs: number, dt: number): Season {
   cur = next;
   tellSunDay();
   const now = season();
-  if (prev.id !== now.id || prev.xmas !== now.xmas || prev.christmasEve !== now.christmasEve || prev.firstSunrise !== now.firstSunrise)
+  if (
+    prev.id !== now.id ||
+    prev.xmas !== now.xmas ||
+    prev.christmasEve !== now.christmasEve ||
+    prev.firstSunrise !== now.firstSunrise ||
+    prev.nuutti !== now.nuutti
+  )
     for (const f of listeners) f(now, prev);
   return season();
 }

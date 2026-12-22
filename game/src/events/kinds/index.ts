@@ -9,6 +9,7 @@ import "./lastparcels";
 import "./lost";
 import "./luggage";
 import "./moose";
+import "./nuutti";
 import "./stranded";
 import "./sunrise";
 import "./tree";

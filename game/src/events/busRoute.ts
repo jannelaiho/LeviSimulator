@@ -246,9 +246,9 @@ export interface WalkRoute {
   length: number;
 }
 
-export function walkRoutes(roads: RoadData[], from: Pt, fwd: Pt, dests: { front: Pt; door: Pt }[], maxLen = 420): (WalkRoute | null)[] {
+export function walkRoutes(roads: RoadData[], from: Pt, fwd: Pt, dests: { front: Pt; door: Pt }[], maxLen = 420, startReach = 12): (WalkRoute | null)[] {
   const g = roadGraph(roads, ["main", "street", "path", "service"], from[0], from[1], maxLen + 80, false);
-  const a = attach(g, from[0], from[1], 12);
+  const a = attach(g, from[0], from[1], startReach);
   if (a < 0) return dests.map(() => null);
   const ends = dests.map((d) => attach(g, d.front[0], d.front[1], 60));
   const r = dijkstra(g, a);

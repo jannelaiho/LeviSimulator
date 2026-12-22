@@ -264,16 +264,19 @@ function measures(fragment: string): string {
 export function drawnPeopleVertex(vertex: string, fragment?: string): string {
   const slots = vertex.match(/cell\((\d+) \+ colorSlot\(mat\)\)/)?.[1];
   if (!slots) throw new Error("painted: the body shader keeps its colours elsewhere");
-  let v = fragment ? swap(vertex, "vec4 cell(int i)", `${measures(fragment)}\nvec4 cell(int i)`) : vertex;
-  v = swap(
-    v,
-    "vec3 objectNormal = mat3(skin) * normal;",
-    `vec3 drawnN = normal;
+  let v = vertex;
+  if (fragment) {
+    v = swap(v, "vec4 cell(int i)", `${measures(fragment)}\nvec4 cell(int i)`);
+    v = swap(
+      v,
+      "vec3 objectNormal = mat3(skin) * normal;",
+      `vec3 drawnN = normal;
 int mat_ = int(aMeta.x + 0.5);
 if (mat_ == 4) drawnN = normalize(mix(normal, normalize(position - vec3(0.0, NECK_Y + 0.1 * HEAD, 0.02)), 0.92));
 if (mat_ == 5 || mat_ == 6 || mat_ == 10 && int(aMeta.y + 0.5) != 12) drawnN = normalize(mix(normal, normalize(position - vec3(0.0, NECK_Y + 0.13 * HEAD, 0.015)), 0.8));
-${fragment ? DRAWN_CLOTH_NORMAL : ""}vec3 objectNormal = mat3(skin) * drawnN;`,
-  );
+${DRAWN_CLOTH_NORMAL}vec3 objectNormal = mat3(skin) * drawnN;`,
+    );
+  }
   v = swap(v, "  if (m == 4 || show == 2) {", `${DRAWN_HEAD.replace("SKIN_CELL", `${+slots + 6}`)}  if (m == 4 || show == 2) {`);
   v = swap(v, "if (show == 48 && hat != 1) ", "if (show == 48 && hat != 1) rest.xz *= 1.04;\nif (show == 48 && hat != 1) ");
   v = swap(v, "shapeHead(rest, mat, show, skull, build.w);", "shapeHead(rest, mat, show, skull * vec4(1.5, 1.5, 1.4, 1.0), build.w);");

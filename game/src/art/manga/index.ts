@@ -8,6 +8,7 @@ import { inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
 import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
 import { drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
+import { keepLightUnderGlass } from "./seeThrough";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 
 /** The artist's sun never drops low: long shadows at noon in December would fill every page with black. */
@@ -23,7 +24,10 @@ function repaint(m: THREE.Material, key: string, ink: (sh: Parameters<THREE.Mate
 }
 
 export default {
-  setup: patchChunks,
+  setup() {
+    patchChunks();
+    keepLightUnderGlass();
+  },
   screen: () => new MangaScreen(),
   onSky(sky) {
     PAGE.hour = sky.hours;

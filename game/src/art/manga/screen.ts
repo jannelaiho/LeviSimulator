@@ -58,8 +58,8 @@ float upFacing( vec2 uv ) {
 }
 
 vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
-  // a material that draws its own ink writes this alpha; green is paper
-  if ( abs( g.a - 0.35 ) < 0.012 ) return vec2( 1.0 - g.g, 1.0 );
+  // a material that draws its own ink writes this alpha; green is paper, and glass over it must not leave a grey
+  if ( abs( g.a - 0.35 ) < 0.012 ) return vec2( 1.0 - smoothstep( 0.35, 0.65, g.g ), 1.0 );
   vec3 a = sqrt( clamp( g.rgb, 0.0, 1.0 ) );
   float lum = dot( a, vec3( 0.32, 0.53, 0.15 ) );
   float lamp = g.a < 0.35 ? clamp( 1.0 - g.a / 0.3, 0.0, 1.0 ) : 0.0;

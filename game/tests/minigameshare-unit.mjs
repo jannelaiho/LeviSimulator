@@ -575,9 +575,9 @@ check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "s
         ...questNet(),
         sendQuest: (op, qid, data) => {
           if (!p.on) return false;
-          if (!m.validMinigame(qid, op, data, id, [0, 0, 0])) throw new Error(`refused ${op} ${data}`);
-          seen.push([id, op, ...data]);
-          for (const q of all) if (q.on) q.net.hearQuest(id, p.nick, op, qid, [...data]);
+          if (!m.validMinigame(qid, op, data, p.id, [0, 0, 0])) throw new Error(`refused ${op} ${data}`);
+          seen.push([p.id, op, ...data]);
+          for (const q of all) if (q.on) q.net.hearQuest(p.id, p.nick, op, qid, [...data]);
           return true;
         },
       };
@@ -682,6 +682,57 @@ check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "s
       win(seat);
     });
   }
+  check3("a host who wins after the friends gave up on them gets no stakes of theirs", "120,100,100", ({ h, drop, back, run, win }) => {
+    drop(h);
+    run(13);
+    win(0);
+    run(2);
+    back(h);
+  });
+  for (const [away, seat, want, what] of [
+    [5, 0, "140,90,90", "a host back under another number after 5 s goes on with the game and wins the pot"],
+    [5, 3, "90,140,90", "and so does a friend"],
+    [16, 0, "120,100,100", "after 16 s the friends have their stakes back and the pot holds none of them"],
+  ])
+    check3(what, want, ({ h, drop, back, run, win }) => {
+      drop(h);
+      run(away);
+      h.id = 4;
+      back(h);
+      run(6);
+      win(seat);
+    });
+  check3("a friend who wins while the host is away is paid when the host comes back under another number", "90,140,90", ({ h, drop, back, run, win }) => {
+    drop(h);
+    win(3);
+    run(5);
+    h.id = 4;
+    back(h);
+  });
+  check3("a friend who quit stays a loser when the host comes back under another number", "90,140,90", ({ h, b, drop, back, run, win }) => {
+    b.g.quit();
+    run(4);
+    drop(h);
+    run(5);
+    h.id = 4;
+    back(h);
+    drop(b);
+    b.goneAt = -Infinity;
+    run(6);
+    win(3);
+  });
+  check3("a friend away as another one quits and closes the page still wins that stake", "90,140,90", ({ a, b, drop, back, run, win }) => {
+    drop(a);
+    run(2);
+    b.g.quit();
+    run(1);
+    drop(b);
+    b.goneAt = -Infinity;
+    run(2);
+    back(a);
+    run(4);
+    win(3);
+  });
   check3("a host away for a moment as the game ends still tells the friends", "90,140,90", ({ h, drop, back, run, win }) => {
     drop(h);
     win(3);

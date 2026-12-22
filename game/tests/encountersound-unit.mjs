@@ -87,11 +87,24 @@ M.audio.driveSlot = (_slot, v) => driven.push(v);
 const walker = { player: { x: 0, z: 0, mode: "walk" } };
 const quietL = { siren: { set() {} } };
 M.audio.L = quietL;
-M.audio.trafficSounds(0.1, walker, null, true);
+M.audio.still = true;
+M.audio.trafficSounds(0.1, walker, null);
 ok(driven.length === 0, "an encounter's engine is silent while the game is paused");
-M.audio.trafficSounds(0.1, walker, null, false);
+M.audio.still = false;
+M.audio.trafficSounds(0.1, walker, null);
 ok(driven[0] === engine, "and is heard when it goes on");
 M.audio.motors.length = 0;
+
+const beds = {};
+M.audio.L = Object.fromEntries(["hiss", "hissF", "scrape", "scrapeF", "chatter", "powder"].map((k) => [k, { set: (v) => (beds[k] = v) }]));
+const skier = { player: { x: 0, z: 0, mode: "ski", speed: 18, steer: 0.4, grounded: true, pisteId: null, yaw: 0, vx: 0, vz: 18 } };
+M.audio.slideSounds(0.1, skier, undefined, false);
+ok(beds.hiss > 0 && beds.powder > 0, "snow hisses under the skis on a run");
+M.audio.still = true;
+M.audio.slideSounds(0.1, skier, undefined, false);
+ok(beds.hiss === 0 && beds.powder === 0, "and not while the map is open and the skier stands still");
+M.audio.still = false;
+M.audio.L = quietL;
 
 const actors = new M.Actors();
 const rescue = new M.Rescue({

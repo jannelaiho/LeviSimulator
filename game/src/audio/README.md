@@ -28,7 +28,7 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 
 - `pos`: world position `{ x, y, z }` → spatialised (listener = camera). Omit / `null` for non-positional.
 - `opts`: `{ gain?: number; pitch?: number; variant?: number; delay?: seconds; bus?: "sfx" | "amb" | "ui" | "music"; ref?: metres (full-volume distance, default 5); reverb?: 0..1 }`
-- The `"ui"` bus bypasses the drunk filter.
+- The `"ui"` bus bypasses the drunk filter. `Engine.stage` does too and follows the Music slider (karaoke).
 
 | name | what | variants |
 | --- | --- | --- |
@@ -42,6 +42,7 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 | `steal` | sneaky zip + pizzicato | |
 | `beep` | lift-pass reader | `1` = error buzz |
 | `click`, `open`, `close` | UI | |
+| `whistle` | a referee's whistle | |
 | `toast` | notification pop | `0` info, `1` good, `2` bad, `3` drunk |
 | `jingle` | level-up / milestone | |
 | `whoosh`, `land`, `tumble`, `clatter`, `groan`, `scrape`, `pole` | player body / skis | |
@@ -73,6 +74,11 @@ traffic adds one object to `audio.motors` and updates it in place (`type` as in 
 
 Examples: `audio.play("horn", { x, y, z }, { variant: 2 })`, `audio.play("cash", null, { bus: "ui" })`,
 `audio.play("steal", null, { delay: 0.2 })`.
+
+Levels: `node tests/soundlevels-unit.mjs --table` (from `game/`) prints the loudness of every effect at gain 1. Keep a
+new one near its kind: menu sounds -42 to -29 dB, steps and other small things about -38, voices and animals -36 to -25,
+knocks and crashes -28 to -18, horns, shots and engines -20 to -14. Below -39 it is lost even on a quiet road. An
+effect that claims most of the 24 voices (the second argument of `def`) is dropped whenever anything else sounds.
 
 Settings: `audio.getSettings()`, `audio.setSettings({ master, music, sfx, ambience, muted })` (0..1, saved in
 localStorage `levisim.audio.v1`), `audio.toggleMute()`, `audio.onSettings(fn)`.

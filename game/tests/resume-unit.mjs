@@ -126,9 +126,12 @@ ok(last(5000, true) === true, "a resume after a short drop is one");
 ok(last(5000, null, true) === true, "also when a welcome was lost within the grace");
 ok(last(RESUME_GRACE_MS + 5000, true) === true, "a slot the room still held after a long silence is a resume");
 ok(last(RESUME_GRACE_MS + 1000, null, true) === false, "a welcome lost after a long drop does not make the next one a resume");
+ok(!nc.trying, "a player who chose to play alone is not looking for a connection");
 nc.start();
+ok(nc.trying, "one whose server has not answered is");
 hello();
 welcome(false);
+ok(!nc.trying && nc.isOnline, "and one who is online no longer");
 for (let i = 0; i < 20; i++) {
   now += 4000;
   sockets.at(-1).onmessage({ data: "pong" });

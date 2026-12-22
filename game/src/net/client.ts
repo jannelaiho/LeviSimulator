@@ -168,6 +168,11 @@ export class NetClient {
     this.open();
   }
 
+  /** Not online, but still trying to be. */
+  get trying(): boolean {
+    return !this.stopped && !this.fatal && !this.isOnline;
+  }
+
   stop(): void {
     this.stopped = true;
     clearTimeout(this.retryTimer);

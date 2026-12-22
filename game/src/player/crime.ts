@@ -144,6 +144,9 @@ const V2 = new THREE.Vector3();
 const VIEW_R = 150;
 const BEHIND = 0.5;
 
+/** coins one passer-by gives in a set; without a limit, standing still and singing earns more than any job */
+const BUSK_COINS_EACH = 2;
+
 export class CrimeGlue implements StrikeHooks {
   readonly blood: BloodFx;
   readonly view: WeaponView;
@@ -165,6 +168,7 @@ export class CrimeGlue implements StrikeHooks {
   private stateRef: SimState | null = null;
   private syncT = 0;
   private buskT = 0;
+  private buskGave = new Map<Body, number>();
   private throwCd = 0;
   private throwing: { w: WeaponId; at: number; fired: boolean } | null = null;
   private otherFired = new Set<number>();
@@ -742,6 +746,7 @@ export class CrimeGlue implements StrikeHooks {
         }
         this.cmd({ a: "busk", on: true });
         this.buskT = 1.5;
+        this.buskGave.clear();
         return true;
     }
   }
@@ -869,6 +874,9 @@ export class CrimeGlue implements StrikeHooks {
         near.push(b);
     if (this.rng.next() > Math.min(0.8, 0.25 + near.length * 0.1) || !near.length) return;
     const b = this.rng.pick(near);
+    const gave = this.buskGave.get(b) ?? 0;
+    if (gave >= BUSK_COINS_EACH) return;
+    this.buskGave.set(b, gave + 1);
     const gen = b.role === "tourist" || b.role === "partier" || b.role === "drunk" ? 1.5 : b.kind === "kid" ? 0.4 : 0.9;
     this.cmd({ a: "coin", generous: gen });
     const bad = s.stats.intox > 78;

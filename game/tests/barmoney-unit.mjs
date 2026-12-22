@@ -19,7 +19,9 @@ const out = await build({
     contents: [
       `export { newState } from "./src/sim/state.ts";`,
       `export { applyCommand } from "./src/sim/commands.ts";`,
-      `export { tickParty } from "./src/sim/party.ts";`,
+      `export { armBetsLeft, tickParty } from "./src/sim/party.ts";`,
+      `export { CrimeGlue } from "./src/player/crime.ts";`,
+      `export { audio } from "./src/audio/index.ts";`,
       `export { BarGamesCore } from "./src/interiors/barGamesCore.ts";`,
       `export { PerspectiveCamera, Scene } from "three";`,
     ].join("\n"),
@@ -35,6 +37,8 @@ const out = await build({
   define: { "import.meta.env": '{"DEV":false}' },
 });
 const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+m.audio.start = m.audio.play = () => {};
 
 let failures = 0;
 const check = (c, name) => {
@@ -112,6 +116,58 @@ for (const [action, price] of [
   act(exact, action);
   check(exact.stats.money === 0, `${action}: the last €${price} is enough`);
 }
+{
+  const s = inBar(100);
+  const bout = (bet, friend) => m.applyCommand(s, { type: "bargame", game: "arm", outcome: "win", bet, n: 9, vs: "Raimo", friend }, world);
+  bout(0);
+  bout(20, true);
+  check(m.armBetsLeft(s) === 3, "arm wrestling for honour or against a friend uses up no bets");
+  for (let i = 0; i < 3; i++) bout(20);
+  check(m.armBetsLeft(s) === 0 && s.stats.money === 180, "the locals bet until they have lost three times in a day");
+
+  const menus = [];
+  const prop = { t: "armTable", x: 0, z: 0 };
+  const layout = {
+    props: [prop],
+    seats: [
+      { x: 0.6, z: 0 },
+      { x: -0.6, z: 0 },
+    ],
+    spots: [{ role: "arm wrestler", seat: 1 }],
+  };
+  const life = { playerBatch: { group: {} }, playerSeats: new Set(), lookForRole: () => null };
+  const core = new m.BarGamesCore({ push() {}, scene: new m.Scene(), layout: () => layout, life, duel: { offer: null, bout: null } }, { append() {} });
+  core.ui.pick = (_title, line, opts) => menus.push({ line, stakes: opts.map((o) => o.v).join() });
+  core.arm.open(s);
+  s.time += 1440;
+  core.arm.open(s);
+  check(menus[0].stakes === "0" && /enough money/.test(menus[0].line), "after that the arm wrestler plays for honour only, and says why");
+  check(menus[1].stakes === "0,5,10,20" && m.armBetsLeft(s) === 3, "the next day he bets again");
+}
+
+{
+  const coins = [];
+  let turn = 0;
+  const someone = (x) => ({ role: "tourist", kind: "adult", x, y: 0, z: 0, h: 1.8 });
+  const glue = Object.assign(Object.create(m.CrimeGlue.prototype), {
+    buskT: 0,
+    buskGave: new Map(),
+    rng: { next: () => 0, pick: (list) => list[turn++ % list.length], chance: () => false },
+    o: { npcs: { bodies: [someone(1), someone(2)], say() {} } },
+    cmd: (c) => coins.push(c),
+  });
+  const s = m.newState();
+  s.crime = { busk: { t: 0, coins: 0, x: 0, z: 0 } };
+  s.player.x = s.player.z = 0;
+  const sing = () => {
+    for (let i = 0; i < 60; i++) glue.tickBusk(s, 1.5);
+    return coins.length;
+  };
+  check(sing() === 4, `two listeners give two coins each in a busking set (${coins.length})`);
+  glue.o.npcs.bodies.push(someone(3));
+  check(sing() === 6, `someone new who stops to listen gives as well (${coins.length})`);
+}
+
 {
   const seen = new Set();
   const s = inBar(1000);

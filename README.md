@@ -20,7 +20,7 @@ characters, music and trouble are fictional.
   card, a day recap and titles earned from your standing.
 - **Your own place.** Rent or buy a cabin, decorate it and use its private rooms. Snowmen you build stay in the
   room after you leave, until they melt.
-- **Multiplayer.** Players in one room share a world clock, events, chat, emotes, voice calls, screen sharing and interactions.
+- **Multiplayer.** Players in one room share a world clock, events, chat, emotes, voice calls that show the other player's character, screen sharing and interactions.
   Race ghost runs, including your friends' ghosts.
 - **Your character follows you.** Cloud save backs the character up under a short recovery code, so you can
   continue on another device.
@@ -156,7 +156,7 @@ The code is released under the [MIT License](LICENSE).
 
 The map data keeps its own licence:
 
-- Elevation model and orthophotos: ©
+- Elevation model and orthophotos, modified for the game: ©
   [National Land Survey of Finland](https://www.maanmittauslaitos.fi/en) (Maanmittauslaitos),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Slopes, lifts, roads, buildings and other map features: ©
@@ -166,7 +166,7 @@ The map data keeps its own licence:
 - Fells on the horizon (`places/levi/skyline.json`): made from GMTED2010 elevation data courtesy of the U.S. Geological
   Survey, public domain.
 - Live weather: [Weather data by Open-Meteo.com](https://open-meteo.com/),
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted for the game.
 - [three.js](https://github.com/mrdoob/three.js) is © three.js authors, MIT License.
 
 The built game carries these notices in [`licences.txt`](game/public/licences.txt).

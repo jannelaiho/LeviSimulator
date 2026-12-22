@@ -3,7 +3,7 @@ Levi Simulator
 The code is released under the MIT License, below.
 
 Map data keeps its own licence:
-- Elevation model and orthophotos: (c) National Land Survey of Finland (Maanmittauslaitos), CC BY 4.0
+- Elevation model and orthophotos, modified for the game: (c) National Land Survey of Finland (Maanmittauslaitos), CC BY 4.0
   https://creativecommons.org/licenses/by/4.0/
 - Slopes, lifts, roads, buildings and other map features: (c) OpenStreetMap contributors, ODbL 1.0
   https://opendatacommons.org/licenses/odbl/
@@ -11,6 +11,7 @@ Map data keeps its own licence:
 
 Live weather: Weather data by Open-Meteo.com, CC BY 4.0
 https://open-meteo.com/
+Only some of the forecast is used, and the game adapts it.
 
 === Levi Simulator ===
 

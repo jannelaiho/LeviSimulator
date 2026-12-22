@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { LOW_END } from "../../ui/device";
 import type { Coat } from "./coats";
-import { beastData, BONES, type BeastData } from "./data";
+import { beastData, BONES, type BeastData, whenBeast } from "./data";
 import type { BeastKind } from "./list";
 import { beastDepth, beastMaterial, COAT_COLORS, TEXELS } from "./material";
 import { solveBeast, type BeastPose } from "./pose";
@@ -15,7 +15,8 @@ export class BeastBatch {
   readonly group = new THREE.Group();
   /** Lit from within by this much of its own colour, for a dark film scene. */
   readonly glow = { value: 0 };
-  private readonly body: BeastData;
+  private body: BeastData | null = null;
+  private readonly stopWaiting: () => void;
   private readonly meshes: THREE.Mesh[] = [];
   private readonly rows: THREE.InstancedBufferAttribute[] = [];
   private readonly counts: number[] = [];
@@ -32,18 +33,22 @@ export class BeastBatch {
     /** Turns a pose into bones. A body that does not stand on four legs brings its own. */
     private readonly solve = solveBeast,
   ) {
-    this.body = beastData(kind);
     this.group.name = name;
     this.array = new Float32Array(TEXELS * capacity * 4);
     this.texture = new THREE.DataTexture(this.array, TEXELS, capacity, THREE.RGBAFormat, THREE.FloatType);
     const uniform = { value: this.texture };
     this.surface = beastMaterial(uniform, this.glow);
     this.depth = beastDepth(uniform);
-    for (const level of this.body.levels) {
+    this.stopWaiting = whenBeast(kind, () => this.dress(beastData(kind), name));
+  }
+
+  private dress(body: BeastData, name: string): void {
+    this.body = body;
+    for (const level of body.levels) {
       const g = new THREE.InstancedBufferGeometry();
       g.index = level.index;
       for (const [k, a] of Object.entries(level.attributes)) g.setAttribute(k, a);
-      const row = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
+      const row = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity), 1);
       row.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute("aRow", row);
       g.instanceCount = 0;
@@ -72,7 +77,7 @@ export class BeastBatch {
 
   /** `carry` is a point on the sculpted body that rides along with a bone: it comes back in world space. */
   add(world: THREE.Matrix4, pose: BeastPose, coat: Coat, wears = 0, level = 0, bone = 0, carry: THREE.Vector3 | null = null): void {
-    if (this.n >= this.capacity) return;
+    if (!this.body || this.n >= this.capacity) return;
     this.solve(this.body, pose, bones);
     carry?.applyMatrix4(bones[bone]).applyMatrix4(world);
     const a = this.array;
@@ -112,6 +117,7 @@ export class BeastBatch {
   }
 
   dispose(): void {
+    this.stopWaiting();
     for (const m of this.meshes) {
       // the shape's buffers are shared by every batch of the species: free only this batch's rows
       for (const k of Object.keys(m.geometry.attributes)) if (k !== "aRow") m.geometry.deleteAttribute(k);

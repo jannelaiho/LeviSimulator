@@ -3,6 +3,8 @@ import { deserialize, leaveUnknownRoom, newState, TICK } from "../sim";
 import { hotelStartBlock } from "../sim/hotelStart";
 import { MEET_ID } from "../interiors/meetroom";
 import { TOUCH } from "../ui/device";
+import { allBeastsHere, loadOtherBeasts } from "../npc/beast/data";
+import { LoadingScreen } from "../ui/screens";
 import type { Game } from "./game";
 import { spawnYaw as facingDoor } from "./spawnFacing";
 import { season } from "../season";
@@ -20,6 +22,24 @@ let introLoad: IntroModule | null = null;
 export const loadIntro = (): IntroModule =>
   (introLoad ??= import("../../../places/levi/content/intro").catch((e) => (console.warn("[intro] failed to load", e), null)));
 
+/** Nobody sets out before every animal has its body: usually they are here long before, on a slow line it shows. */
+const waitForAnimals = async (g: Game): Promise<boolean> => {
+  const { run } = g;
+  const screen = new LoadingScreen("Waking the animals…");
+  run.introPlaying = true;
+  try {
+    await loadOtherBeasts();
+    screen.hide();
+    return true;
+  } catch (e) {
+    screen.error(e instanceof Error ? e.message : String(e));
+    return false;
+  } finally {
+    run.introPlaying = false;
+    run.last = performance.now();
+  }
+};
+
 export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promise<void> => {
   const { run, hud, world, title, profiles, commands, rig, controls, net, renderer, scene, camera, spawn, avatar, npcs, gfx } = g;
   if (run.playing || run.introPlaying || !profiles.ensure()) return;
@@ -36,6 +56,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
     hud.root.style.display = "";
     run.last = performance.now();
   }
+  if (!allBeastsHere() && !(await waitForAnimals(g))) return;
   const loaded = !fresh && saved ? deserialize(saved) : null;
   const state = (run.state = loaded ?? newState(spawn.x, spawn.z));
   leaveUnknownRoom(state, (id) => !!g.host.get("interiors").layout(id));

@@ -51,6 +51,18 @@ export interface BeastData {
 
 const VERTEX = 24;
 const loaded = new Map<BeastKind, BeastData>();
+const waiting = new Map<BeastKind, Set<() => void>>();
+
+/** Calls back at once when the body is here, else when it arrives. Returns what stops the wait. */
+export function whenBeast(kind: BeastKind, here: () => void): () => void {
+  if (loaded.has(kind)) {
+    here();
+    return () => {};
+  }
+  const list = waiting.get(kind) ?? new Set();
+  waiting.set(kind, list.add(here));
+  return () => list.delete(here);
+}
 
 export function beastData(kind: BeastKind): BeastData {
   const d = loaded.get(kind);
@@ -126,6 +138,9 @@ function parseBeast(file: ArrayBuffer): BeastData {
 export function installBeast(kind: BeastKind, file: ArrayBuffer): BeastData {
   const data = parseBeast(file);
   loaded.set(kind, data);
+  const list = waiting.get(kind);
+  waiting.delete(kind);
+  if (list) for (const here of list) here();
   return data;
 }
 
@@ -134,6 +149,18 @@ async function loadBeast(kind: BeastKind): Promise<void> {
   installBeast(kind, await download(BEAST_FILES[kind]()));
 }
 
-export async function loadBeasts(): Promise<void> {
-  await Promise.all(BEASTS.map(loadBeast));
+export async function loadBeasts(kinds: readonly BeastKind[] = BEASTS): Promise<void> {
+  await Promise.all(kinds.map(loadBeast));
 }
+
+let rest: Promise<void> | null = null;
+/** Every body the title screen went without. A failed load is tried again by the next call. */
+export function loadOtherBeasts(): Promise<void> {
+  rest ??= loadBeasts().catch((e) => {
+    rest = null;
+    throw e;
+  });
+  return rest;
+}
+
+export const allBeastsHere = (): boolean => BEASTS.every((kind) => loaded.has(kind));

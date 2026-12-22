@@ -130,9 +130,11 @@ import {
   validRace,
   validMinigame,
   validBarGame,
+  validArmDuel,
   validAvanto,
   AVANTO_QID,
   BARGAME_QID,
+  ARM_QID,
   MOLKKY_QID,
   ICEFISH_QID,
 } from "../src/net/protocol";
@@ -590,6 +592,7 @@ export class Room extends DurableObject<Env> {
     if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if (q.qid === RACE_QID && !validRace(q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if (q.qid === BARGAME_QID && !validBarGame(q.op, q.data, c.a.s ?? null)) return;
+    if (q.qid === ARM_QID && !validArmDuel(q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if (q.qid === AVANTO_QID && !validAvanto(q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if ((q.qid === MOLKKY_QID || q.qid === ICEFISH_QID) && !validMinigame(q.qid, q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return;
@@ -603,7 +606,7 @@ export class Room extends DurableObject<Env> {
     }
     if (q.qid === TREE_QID && !validTree(q.op, q.data, now - c.born)) return;
     if (q.qid === HUSKY_QID && !validHusky(q.op, q.data)) return;
-    if (q.qid === HELI_QID && !validHeli(q.op, q.data, c.a.s ?? null)) return;
+    if (q.qid === HELI_QID && !validHeli(q.op, q.data, c.a.s ?? null, c.a.out)) return;
     if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
     let snowOut: SnowOut[] = [];
     if (q.qid === KNOCK_QID) {

@@ -1,3 +1,6 @@
+/** The outline strength that keeps the brush but leaves out the drawn lines, when the player has turned outlines off. */
+export const UNLINED = 0.01;
+
 /** Stands in for the outline pass, so painting costs no pass of its own. Writes finished screen colours. */
 export const BRUSH_FS = `
 precision highp float;
@@ -5,7 +8,7 @@ uniform sampler2D tColor, tDepth, tDab;
 uniform vec2 uTexel;
 uniform vec4 uProj;
 uniform mat4 uCamWorld, uViewProj;
-uniform float uLight;
+uniform float uLight, uLine;
 varying vec2 vUv;
 const float REACH = 0.125;
 
@@ -73,6 +76,7 @@ vec3 drawn(vec2 uv, vec3 raw, float z0) {
   float lap = (abs(w[0] + w[1] - 2.0 * w0) + abs(w[2] + w[3] - 2.0 * w0)) / w0;
   step_ = smoothstep(0.018, 0.045, lap);
   float ink = max(max(outside, step_), smoothstep(0.42, 0.62, hue) * 0.8);
+  ink *= step(0.05, uLine);
   ink *= 1.0 - 0.75 * smoothstep(14.0, 70.0, z0);
   vec3 pen = mix(raw * 0.32, vec3(0.17, 0.13, 0.12), 0.45);
   return mix(raw, pen, ink * 0.88);

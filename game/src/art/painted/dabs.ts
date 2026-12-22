@@ -6,7 +6,14 @@ export const REACH = 1 / 8;
 const REACH_PX = SIZE * REACH;
 
 /** Short loaded dabs of a round brush, laid over each other. RG: way to the dab's middle, B: bristle marks, A: which dab. */
+let sheet: THREE.DataTexture | null = null;
+
 export function dabTexture(): THREE.DataTexture {
+  sheet ??= paintDabs();
+  return sheet;
+}
+
+function paintDabs(): THREE.DataTexture {
   const px = new Uint8Array(SIZE * SIZE * 4).fill(128);
   const r = rng(23);
   const enc = (v: number) => Math.round((v / REACH_PX) * 127.5 + 127.5);

@@ -102,6 +102,8 @@ function makeTurn(from: Line, fromEnd: boolean, to: Line, toEnd: boolean, bulgeX
   return { cx, cz, ax: (a.x - cx) / r, az: (a.z - cz) / r, bx: bulgeX, bz: bulgeZ, r, y0: a.y, y1: b.y, length: Math.PI * r };
 }
 
+const CATCH_UP = 0.25;
+
 function idOffset(id: string): number {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
@@ -118,6 +120,7 @@ interface LiftRuntime {
   carrierStart: number;
   carrierCount: number;
   offset: number;
+  lag: number;
   groups?: [number, number];
   tint?: string;
   topTurn?: Turn;
@@ -594,6 +597,7 @@ export class Lifts {
         carrierStart: 0,
         carrierCount: 0,
         offset: idOffset(data.id),
+        lag: 0,
         groups: look?.groups,
         tint: look?.bubble,
       };
@@ -866,18 +870,22 @@ export class Lifts {
   }
 
   private stalled: LiftRuntime | null = null;
-  private stallTime = 0;
+  private shared = false;
 
   stall(id: string | null): void {
-    const rt = id ? (this.byId.get(id) ?? null) : null;
-    if (rt === this.stalled) return;
-    if (this.stalled) this.stalled.offset -= (this.time - this.stallTime) * this.stalled.spec.speed;
-    this.stalled = rt;
-    this.stallTime = this.time;
+    this.stalled = id ? (this.byId.get(id) ?? null) : null;
   }
 
   advance(dt: number, sharedSec: number | null = null): void {
-    this.time = sharedSec ?? this.time + dt;
+    const next = sharedSec ?? this.time + dt;
+    const shared = sharedSec !== null;
+    const passed = shared === this.shared ? next - this.time : 0;
+    this.shared = shared;
+    this.time = next;
+    for (const rt of this.lifts) {
+      if (rt === this.stalled) rt.lag = Math.max(0, rt.lag + passed * rt.spec.speed) % this.loopLength(rt);
+      else if (rt.lag > 0 && passed > 0) rt.lag = Math.max(0, rt.lag - passed * rt.spec.speed * CATCH_UP);
+    }
   }
 
   update(dt: number, sharedSec: number | null = null): void {
@@ -889,10 +897,10 @@ export class Lifts {
       const tTop = rt.topTurn?.length ?? 0;
       const loop = this.loopLength(rt);
       const surface = rt.spec.surface;
-      const time = rt === this.stalled ? this.stallTime : this.time;
+      const start = rt.offset + this.time * rt.spec.speed - rt.lag;
       for (let k = 0; k < rt.carrierCount; k++) {
         const g = rt.groups;
-        let s = (rt.offset + time * rt.spec.speed + (g ? Math.floor(k / g[1]) * (loop / g[0]) + (k % g[1]) * 3.5 : k * rt.spec.spacing)) % loop;
+        let s = (start + (g ? Math.floor(k / g[1]) * (loop / g[0]) + (k % g[1]) * 3.5 : k * rt.spec.spacing)) % loop;
         const goingUp = s < L;
         let yaw: number;
         const turn = s < L ? null : s < L + tTop ? rt.topTurn : s >= 2 * L + tTop ? rt.bottomTurn : null;

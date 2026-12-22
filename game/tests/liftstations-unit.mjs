@@ -126,5 +126,73 @@ ok(
   "nearDeck reaches exactly the asked distance past a deck's side",
 );
 
+const freshLifts = () => new M.Lifts(hf, f, new M.GlowMap(meta.size / 2, 8), []);
+const chairsOf = (l) =>
+  [...l.carriers.values()].flatMap((im) =>
+    Array.from({ length: im.count }, (_, i) => [im.instanceMatrix.array[i * 16 + 12], im.instanceMatrix.array[i * 16 + 14]]),
+  );
+const gaps = (a, b) => a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]));
+const apart = (a, b) => gaps(a, b).filter((d) => d > 0.01).length;
+const chair = f.lifts.find((l) => l.type === "chair_lift" && l.points.length >= 2);
+const stoppedChairs = (l) => {
+  const rt = l.byId.get(chair.id);
+  const a = l.carriers.get(rt.spec.carrier).instanceMatrix.array;
+  return Array.from({ length: rt.carrierCount }, (_, i) => [a[(rt.carrierStart + i) * 16 + 12], a[(rt.carrierStart + i) * 16 + 14]]);
+};
+const STEP_S = 0.25;
+const EPOCH = 1.8e9;
+
+function stop(seconds, { from = EPOCH, shared = true, again = false } = {}) {
+  const mine = freshLifts();
+  const theirs = freshLifts();
+  let t = from;
+  let fastest = 0;
+  const run = (secs) => {
+    for (let left = secs; left > 0; left -= STEP_S) {
+      const was = stoppedChairs(mine);
+      t += STEP_S;
+      for (const l of [mine, theirs]) l.update(STEP_S, shared ? t : null);
+      fastest = Math.max(fastest, ...gaps(was, stoppedChairs(mine)));
+    }
+  };
+  run(2);
+  fastest = 0;
+  const before = chairsOf(mine);
+  mine.stall(chair.id);
+  run(seconds);
+  const during = { moved: apart(before, chairsOf(mine)), off: apart(chairsOf(theirs), chairsOf(mine)) };
+  mine.stall(null);
+  if (again) {
+    run(5);
+    mine.stall(chair.id);
+    run(seconds);
+    mine.stall(null);
+  }
+  run(seconds);
+  const midway = apart(chairsOf(theirs), chairsOf(mine));
+  run(seconds * (again ? 8 : 4));
+  return { during, midway, after: apart(chairsOf(theirs), chairsOf(mine)), fastest, total: before.length };
+}
+
+const online = stop(10);
+ok(online.during.off > 0 && online.during.moved === online.total - online.during.off, "a stopped lift's chairs stand still while every other lift runs");
+ok(online.midway > 0 && online.after === 0, `after a stop the chairs ease back to where everyone else sees them (${online.after} still apart)`);
+ok(online.fastest <= 6.5 * STEP_S, `no chair jumps on the way back (at most ${(online.fastest / STEP_S).toFixed(1)} m/s)`);
+ok(stop(10, { again: true }).after === 0, "a second stop during the catch-up ends in step too");
+ok(stop(10, { from: 0, shared: false }).after === 0, "offline the chairs catch up with the lift's own clock");
+
+{
+  const mine = freshLifts();
+  const theirs = freshLifts();
+  mine.update(STEP_S, null);
+  mine.stall(chair.id);
+  mine.update(STEP_S, null);
+  mine.update(STEP_S, EPOCH);
+  mine.stall(null);
+  for (let i = 1; i <= 8; i++) mine.update(STEP_S, EPOCH + i * STEP_S);
+  theirs.update(STEP_S, EPOCH + 8 * STEP_S);
+  ok(apart(chairsOf(theirs), chairsOf(mine)) === 0, "going online during a stop does not count as a long stop");
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

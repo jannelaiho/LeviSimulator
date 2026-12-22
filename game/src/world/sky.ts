@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { rng } from "./util";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { Aurora } from "../render/aurora";
 import { weather } from "../render/weather";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
@@ -98,6 +99,7 @@ export class Sky {
     this.group.name = "sky";
     this.domeMat = new THREE.ShaderMaterial({
       uniforms: {
+        ...lowGradeUniforms(),
         uZenith: { value: new THREE.Color() },
         uHorizon: { value: new THREE.Color() },
         uGlow: { value: new THREE.Color("#f0aa98") },
@@ -106,7 +108,6 @@ export class Sky {
         uMoonAmt: { value: 1 },
         uMid: { value: new THREE.Color() },
         uRidge: { value: 1 },
-        uPaint: { value: quality.spec.styleLight ? 1 : 0 },
         uSunDir: { value: this.sunDir },
         uSunAmt: { value: 0 },
         uCover: { value: 0.3 },
@@ -127,7 +128,7 @@ export class Sky {
         uniform vec3 uZenith, uHorizon, uGlow, uMoonDir;
         uniform float uGlowAmt, uMoonAmt;
         uniform vec3 uMid;
-        uniform float uRidge, uPaint;
+        uniform float uRidge;
         uniform vec3 uSunDir, uCloudLit, uCloudDark;
         uniform float uSunAmt, uCover, uOct, uCirrus;
         uniform vec2 uCloudOff;
@@ -160,15 +161,11 @@ export class Sky {
         void main() {
           vec3 d = normalize(vDir);
           float el = max(d.y, 0.0);
-          vec3 col = mix(uHorizon, uZenith, pow(el, 0.45));
-          if (uPaint > 0.0) {
-            // painted gradient: horizon -> soft mid band -> zenith, with faint brush-like steps
-            float e2 = pow(el, 0.45);
-            float st = (floor(e2 * 9.0) + smoothstep(0.2, 0.8, fract(e2 * 9.0))) / 9.0;
-            e2 = mix(e2, st, 0.35);
-            vec3 painted = e2 < 0.3 ? mix(uHorizon, uMid, smoothstep(0.0, 0.3, e2)) : mix(uMid, uZenith, smoothstep(0.3, 1.0, e2));
-            col = mix(col, painted, uPaint);
-          }
+          // painted gradient: horizon -> soft mid band -> zenith, with faint brush-like steps
+          float e2 = pow(el, 0.45);
+          float st = (floor(e2 * 9.0) + smoothstep(0.2, 0.8, fract(e2 * 9.0))) / 9.0;
+          e2 = mix(e2, st, 0.35);
+          vec3 col = e2 < 0.3 ? mix(uHorizon, uMid, smoothstep(0.0, 0.3, e2)) : mix(uMid, uZenith, smoothstep(0.3, 1.0, e2));
           vec3 flat_ = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-4));
           float south = max(dot(flat_, vec3(0.0, 0.0, 1.0)), 0.0);
           col += uGlow * uGlowAmt * (0.15 + 0.65 * pow(south, 3.0)) * exp(-el * 7.0);
@@ -321,11 +318,10 @@ export class Sky {
     u.uGlowAmt.value = t * 0.9 + 0.4 * (1 - THREE.MathUtils.smoothstep(Math.abs(sunDeg + 2), 0, 8));
     u.uMoonAmt.value = 1 - 0.6 * t;
     (u.uMid.value as THREE.Color).copy(MID_NIGHT).lerp(MID_TWI, t);
-    if (quality.spec.styleLight) {
-      (u.uGlow.value as THREE.Color).copy(GLOW_AM).lerp(GLOW_PM, THREE.MathUtils.smoothstep(h, 10.5, 13.5));
-      (u.uGlow.value as THREE.Color).lerp(GLOW_DUSK, 1 - THREE.MathUtils.smoothstep(sunDeg, 0, 12));
-    } else (u.uGlow.value as THREE.Color).set("#f0aa98");
-    u.uPaint.value = quality.spec.styleLight ? 1 : 0;
+    (u.uGlow.value as THREE.Color)
+      .copy(GLOW_AM)
+      .lerp(GLOW_PM, THREE.MathUtils.smoothstep(h, 10.5, 13.5))
+      .lerp(GLOW_DUSK, 1 - THREE.MathUtils.smoothstep(sunDeg, 0, 12));
     u.uRidge.value = (1 - 0.75 * weather.cloud) * (0.35 + 0.65 * weather.visibility);
     const cl = weather.cloud;
     if (cl > 0) {

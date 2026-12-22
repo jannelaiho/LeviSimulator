@@ -1,5 +1,6 @@
 // write per frame reaches all materials (UniformsUtils.clone keeps typed arrays by reference).
 import * as THREE from "three";
+import { patchLowGrade } from "./lowGrade";
 import { patchSunHaze } from "./next/sunHaze";
 import { patchTerrainShade } from "./next/terrainShade";
 
@@ -72,3 +73,4 @@ for (const lib of Object.values(THREE.ShaderLib)) {
 
 patchSunHaze();
 patchTerrainShade();
+patchLowGrade();

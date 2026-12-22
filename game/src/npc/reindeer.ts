@@ -1,12 +1,15 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../types";
 import { seatedPose } from "./anim";
 import { lodFor, spawnHidden, unseenR, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { Vehicles, type TrafficCar } from "./vehicles";
-import { gaitW, sampleDeerLeg, strideHz } from "./deerGait";
+import { BeastBatch } from "./beast/batch";
+import { REINDEER_COATS, reindeerCoat, reindeerTintOf } from "./beast/coats";
+import { antlersOf, deerPose, fallenDeerPose } from "./beast/deer";
+import { newBeastPose } from "./beast/pose";
+import { strideHz } from "./deerGait";
 import { carProfile, COM_H, DeerBody, type CarProxy } from "./deerTumble";
 import type { FightState } from "./common";
 import { RoadNet } from "./roads";
@@ -17,140 +20,13 @@ import { place } from "../place/index.ts";
 import { dist2 } from "../sim/dist";
 
 const MAX_DEER = 36;
-const GAIT_WEIGHTS: [number, number, number] = [0, 0, 0];
-const LEG_SWING = { a: 0, l: 0 };
+const POSE = newBeastPose();
+const MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
+const FALL = { time: 0, seed: 0, flail: 0, head: 0, foldF: 0, foldH: 0, slack: false };
 const TAU = Math.PI * 2;
 const HERDS = 4;
 const HERDER = 4;
 const VILLAGE = { ...place.core, r: 380 };
-
-function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.BufferGeometry {
-  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
-  const col = new THREE.Color(c);
-  const n = g.getAttribute("position").count;
-  const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([col.r, col.g, col.b], i * 3);
-  g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-  return g.index ? g.toNonIndexed() : g;
-}
-function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const m = mergeGeometries(gs, false);
-  if (!m) throw new Error("reindeer merge failed");
-  return m;
-}
-
-function bodyGeo(): THREE.BufferGeometry {
-  const rings = [
-    [-0.76, 1.03, 0.012, 0.02],
-    [-0.67, 1.01, 0.15, 0.22],
-    [-0.48, 1.01, 0.275, 0.315],
-    [-0.23, 1.0, 0.293, 0.308],
-    [0.09, 0.992, 0.278, 0.274],
-    [0.37, 1.0, 0.29, 0.285],
-    [0.6, 1.025, 0.25, 0.255],
-    [0.73, 1.045, 0.135, 0.175],
-    [0.78, 1.05, 0.008, 0.012],
-  ];
-  const around = 14;
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-  const flank = new THREE.Color("#867567"),
-    ridge = new THREE.Color("#58493f");
-  const cream = new THREE.Color("#cfc2b0"),
-    color = new THREE.Color();
-  for (let i = 0; i < rings.length; i++) {
-    const [z, y, w, h] = rings[i];
-    for (let j = 0; j < around; j++) {
-      const a = (j * Math.PI * 2) / around;
-      const up = Math.sin(a);
-      positions.push(Math.cos(a) * w, y + up * h, z);
-      const rump = THREE.MathUtils.smoothstep(z, 0.38, 0.76) * (1 - THREE.MathUtils.smoothstep(up, 0.05, 0.73));
-      const belly = 1 - THREE.MathUtils.smoothstep(up, -0.9, -0.25);
-      color
-        .copy(flank)
-        .lerp(ridge, THREE.MathUtils.smoothstep(up, -0.05, 0.95))
-        .lerp(cream, Math.max(rump * 0.87, belly * 0.67));
-      color.multiplyScalar(0.96 + 0.07 * Math.sin(i * 11.6 + j * 3.2));
-      colors.push(color.r, color.g, color.b);
-      if (i < rings.length - 1) {
-        const next = i * around + ((j + 1) % around);
-        const here = i * around + j;
-        indices.push(here, next, next + around, here, next + around, here + around);
-      }
-    }
-  }
-  const coat = new THREE.BufferGeometry();
-  coat.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  coat.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  coat.setIndex(indices);
-  coat.computeVertexNormals();
-  const tail = prep(new THREE.ConeGeometry(0.058, 0.17, 7), "#cfc2b0")
-    .rotateX(-2.2)
-    .translate(0, 1.09, 0.765);
-  return merge([coat.toNonIndexed(), tail]);
-}
-function headGeo(): THREE.BufferGeometry {
-  const MANE = 0xcbbcad,
-    HEAD = 0x7d695b,
-    NOSE = 0x2a221d,
-    ANT = 0xb19b7c;
-  const neck = prep(new THREE.CylinderGeometry(0.132, 0.205, 0.6, 10), MANE)
-    .rotateX(-0.75)
-    .translate(0, 0.2, -0.22);
-  const mane = prep(new THREE.SphereGeometry(0.19, 9, 7), MANE)
-    .scale(0.97, 1.44, 1)
-    .translate(0, -0.02, -0.18);
-  const head = prep(new THREE.CapsuleGeometry(0.1, 0.26, 3, 8), HEAD)
-    .rotateX(Math.PI / 2 + 0.35)
-    .translate(0, 0.42, -0.55);
-  const nose = prep(new THREE.SphereGeometry(0.07, 7, 5), 0x6a5a4c)
-    .scale(0.95, 0.8, 1.15)
-    .translate(0, 0.335, -0.7);
-  const pad = prep(new THREE.SphereGeometry(0.03, 6, 4), NOSE)
-    .scale(1.3, 0.8, 0.7)
-    .translate(0, 0.33, -0.775);
-  const earL = prep(new THREE.SphereGeometry(1, 7, 5), HEAD)
-    .scale(0.042, 0.087, 0.032)
-    .rotateZ(1.15)
-    .translate(-0.12, 0.52, -0.45);
-  const earR = prep(new THREE.SphereGeometry(1, 7, 5), HEAD)
-    .scale(0.042, 0.087, 0.032)
-    .rotateZ(-1.15)
-    .translate(0.12, 0.52, -0.45);
-  const parts = [neck, mane, head, nose, pad, earL, earR];
-  for (const s of [-1, 1]) {
-    const eye = prep(new THREE.SphereGeometry(1, 7, 5), "#191614")
-      .scale(0.015, 0.021, 0.028)
-      .translate(s * 0.09, 0.458, -0.598);
-    const glint = prep(new THREE.SphereGeometry(0.007, 5, 4), "#a99c8b").translate(s * 0.103, 0.465, -0.605);
-    const ear = prep(new THREE.SphereGeometry(1, 6, 4), "#4c3c34")
-      .scale(0.021, 0.061, 0.015)
-      .rotateZ(-s * 1.15)
-      .translate(s * 0.138, 0.528, -0.473);
-    parts.push(eye, glint, ear);
-    const beam = (len: number, rx: number, rz: number, x: number, y: number, z: number, r = 0.022) =>
-      prep(new THREE.CylinderGeometry(r * 0.7, r, len, 5), ANT)
-        .translate(0, len / 2, 0)
-        .rotateX(rx)
-        .rotateZ(rz)
-        .translate(x, y, z);
-    parts.push(beam(0.45, 0.5, s * -0.5, s * 0.07, 0.5, -0.45));
-    parts.push(beam(0.4, -0.3, s * -0.25, s * 0.26, 0.86, -0.25, 0.018));
-    parts.push(beam(0.25, -1.0, s * -0.1, s * 0.18, 0.72, -0.35, 0.014));
-    parts.push(beam(0.22, 0.4, s * -1.0, s * 0.3, 1.1, -0.38, 0.012));
-    parts.push(beam(0.2, -0.6, s * 0.3, s * 0.34, 1.12, -0.36, 0.012));
-    parts.push(beam(0.16, -0.75, s * -0.68, s * 0.085, 0.59, -0.475, 0.013));
-  }
-  return merge(parts);
-}
-function legGeo(): THREE.BufferGeometry {
-  const leg = prep(new THREE.CylinderGeometry(0.06, 0.04, 0.78, 6), 0x5a4a3c).translate(0, -0.39, 0);
-  const stocking = prep(new THREE.CylinderGeometry(0.042, 0.046, 0.18, 6).translate(0, -0.67, 0), "#65574b");
-  const hoofL = prep(new THREE.BoxGeometry(0.052, 0.063, 0.105).translate(-0.027, -0.786, -0.022), "#413b37");
-  const hoofR = hoofL.clone().translate(0.054, 0, 0);
-  return merge([leg, stocking, hoofL, hoofR]);
-}
 
 interface Deer extends Body {
   active: boolean;
@@ -161,7 +37,7 @@ interface Deer extends Body {
   graze: number;
   t: number;
   walking: boolean;
-  tint: THREE.Color;
+  tint: number;
   blocker: boolean;
   bx: number;
   bz: number;
@@ -241,30 +117,18 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-const TINTS = [
-  new THREE.Color(1, 1, 1),
-  new THREE.Color(0.85, 0.85, 0.85),
-  new THREE.Color(1.15, 1.1, 1.05),
-  new THREE.Color(0.7, 0.68, 0.66),
-  new THREE.Color(1.5, 1.5, 1.5),
-];
 const M = new THREE.Matrix4();
-const Mh = new THREE.Matrix4();
-const T = new THREE.Matrix4();
 const E = new THREE.Euler();
 const Q = new THREE.Quaternion();
 const P = new THREE.Vector3();
 const S = new THREE.Vector3();
 const V = new THREE.Vector3();
 const Y = new THREE.Vector3();
-const Mb = new THREE.Matrix4();
 
 export class Reindeer {
   readonly group = new THREE.Group();
   private deer: Deer[] = [];
-  private body: THREE.InstancedMesh;
-  private head: THREE.InstancedMesh;
-  private legs: THREE.InstancedMesh;
+  private batch: BeastBatch;
   private rng: Rng;
   private net: RoadNet;
   private segs: number[] = [];
@@ -279,19 +143,8 @@ export class Reindeer {
     this.rng = new Rng(seed);
     this.group.name = "reindeer";
     this.net = new RoadNet(world.features.roads, ["main", "street", "track", "service"]);
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const mk = (g: THREE.BufferGeometry, n: number) => {
-      const im = new THREE.InstancedMesh(g, mat, n);
-      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-      im.frustumCulled = false;
-      im.count = 0;
-      this.group.add(im);
-      return im;
-    };
-    this.body = mk(bodyGeo(), MAX_DEER);
-    this.head = mk(headGeo(), MAX_DEER);
-    this.legs = mk(legGeo(), MAX_DEER * 4);
+    this.batch = new BeastBatch("reindeer", MAX_DEER, "reindeer-herd");
+    this.group.add(this.batch.group);
     for (let i = 0; i < MAX_DEER; i++)
       this.deer.push({
         active: false,
@@ -308,7 +161,7 @@ export class Reindeer {
         graze: 0,
         t: 0,
         walking: false,
-        tint: TINTS[0],
+        tint: 0,
         blocker: false,
         bx: 0,
         bz: 0,
@@ -393,7 +246,7 @@ export class Reindeer {
       d.walking = false;
       d.graze = r.next();
       d.phase = r.next() * 6;
-      d.tint = r.pick(TINTS);
+      d.tint = reindeerTintOf(r.next());
       d.blocker = false;
       d.fight = null;
       d.crash = null;
@@ -713,7 +566,7 @@ export class Reindeer {
       yaw: d.yaw,
       v: d.v,
       scale: d.scale,
-      tint: Math.max(0, TINTS.indexOf(d.tint)),
+      tint: d.tint,
       herded: d.herd === HERDER,
       spooked: !!d.crash || (d.spookT ?? 0) > 0,
     };
@@ -763,7 +616,7 @@ export class Reindeer {
     else (this.herdX[h] = x), (this.herdZ[h] = z);
     d.herd = h;
     d.scale = scale;
-    d.tint = TINTS[Math.max(0, Math.min(TINTS.length - 1, tint | 0))];
+    d.tint = Math.max(0, Math.min(REINDEER_COATS.length - 1, tint | 0));
     d.blocker = false;
     d.ridden = true;
     this.release(d, x, z, yaw, 0, spook);
@@ -1059,7 +912,7 @@ export class Reindeer {
     d.walking = true;
   }
 
-  private renderCrash(d: Deer, cr: DeerCrash, n: number, time: number): void {
+  private renderCrash(d: Deer, cr: DeerCrash, time: number, level: number): void {
     const s = d.scale;
     if (cr.phase === "stumble") {
       const v = dist2(cr.vx, cr.vz);
@@ -1082,31 +935,18 @@ export class Reindeer {
       .add(cr.p);
     S.setScalar(s);
     M.compose(V, cr.q, S);
-    this.body.setMatrixAt(n, M);
-    this.body.setColorAt(n, d.tint);
-    E.set(cr.head + (cr.phase === "stun" ? -0.2 : 0), Math.sin(time * 5 + cr.seed) * 0.3 * cr.flail, 0, "YXZ");
-    T.makeRotationFromEuler(E).setPosition(0, 1.12, -0.55);
-    Mh.multiplyMatrices(M, T);
-    this.head.setMatrixAt(n, Mh);
-    this.head.setColorAt(n, d.tint);
-    for (let k = 0; k < 4; k++) {
-      const front = k < 2;
-      const side = k % 2 ? 1 : -1;
-      const fold = front ? cr.foldF : cr.foldH;
-      const tuck = fold * (front ? -1.45 : 1.45);
-      const ph = time * (cr.phase === "stumble" ? 16 : 11) + cr.seed + k * 1.9;
-      const fl = Math.sin(ph) * 0.9 * cr.flail + Math.sin(ph * 1.7) * 0.25 * cr.flail;
-      const rest = cr.phase === "stun" && fold < 0.5 ? (front ? -0.35 : 0.3) : 0;
-      E.set(tuck + fl + rest, 0, side * (0.08 + 0.35 * cr.flail * Math.abs(Math.sin(ph * 0.6))), "XYZ");
-      T.makeRotationFromEuler(E).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
-      Mb.multiplyMatrices(M, T);
-      this.legs.setMatrixAt(n * 4 + k, Mb);
-      this.legs.setColorAt(n * 4 + k, d.tint);
-    }
+    FALL.time = cr.phase === "stumble" ? time * 1.45 : time;
+    FALL.seed = cr.seed;
+    FALL.flail = cr.flail;
+    FALL.head = cr.head + (cr.phase === "stun" ? -0.2 : 0);
+    FALL.foldF = cr.foldF;
+    FALL.foldH = cr.foldH;
+    FALL.slack = cr.phase === "stun";
+    this.batch.add(M, fallenDeerPose(POSE, FALL), reindeerCoat(d.tint), antlersOf(d.tint, s), level);
   }
 
   render(c: Ctx): void {
-    let n = 0;
+    this.batch.begin();
     const H = this.herder;
     if (H.active && this.vehicles && lodFor(c, H.x, H.y, H.z, 500) >= 0) {
       const m = this.vehicles.drawExtra(3, H.x, H.y, H.z, H.yaw, 0, H.color);
@@ -1126,10 +966,10 @@ export class Reindeer {
     for (const d of this.deer) {
       if (!d.active) continue;
       if (lodFor(c, d.x, d.y, d.z, 500) < 0) continue;
+      const level = BeastBatch.level(Math.hypot(d.x - c.cam.x, d.y - c.cam.y, d.z - c.cam.z));
       const cr = d.crash;
       if (cr && cr.phase !== "limp") {
-        this.renderCrash(d, cr, n, c.time);
-        n++;
+        this.renderCrash(d, cr, c.time, level);
         continue;
       }
       const limp = cr && cr.vz > 0 ? 1 : 0;
@@ -1138,50 +978,23 @@ export class Reindeer {
       const pitch = Math.atan2(this.world.heightAt(d.x + fx, d.z + fz) - this.world.heightAt(d.x - fx, d.z - fz), 2);
       E.set(clamp(pitch, -0.4, 0.4), d.yaw, 0, "YXZ");
       Q.setFromEuler(E);
-      const weights = gaitW(d.v, GAIT_WEIGHTS);
-      const moving = Math.min(1, d.v / 1.2);
-      const bob = (weights[0] * 0.012 + weights[1] * 0.032) * Math.cos(2 * d.phase) * moving + weights[2] * 0.06 * Math.sin(d.phase);
-      P.set(d.x, d.y + bob - limp * Math.max(0, Math.sin(d.phase)) * 0.06, d.z);
+      P.set(d.x, d.y, d.z);
       S.setScalar(d.scale);
       M.compose(P, Q, S);
-      this.body.setMatrixAt(n, M);
-      this.body.setColorAt(n, d.tint);
-      const look = Math.sin(c.time * 0.4 + d.phase) * 0.5 * (1 - d.graze);
-      const chew = Math.sin(c.time * 6 + d.phase) * 0.03 * d.graze;
-      E.set(-1.15 * d.graze + chew + Math.sin(d.phase * 2) * 0.045 * moving, look, 0, "YXZ");
-      T.makeRotationFromEuler(E).setPosition(0, 1.12, -0.55);
-      Mh.multiplyMatrices(M, T);
-      this.head.setMatrixAt(n, Mh);
-      this.head.setColorAt(n, d.tint);
-      for (let k = 0; k < 4; k++) {
-        const front = k < 2;
-        const side = k % 2 ? 1 : -1;
-        sampleDeerLeg(d.phase / TAU, k, weights, LEG_SWING);
-        const stride = LEG_SWING.a * moving * (limp && k === 2 ? 0.35 : 1);
-        const swingLift = LEG_SWING.l * moving;
-        T.makeRotationX(stride).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
-        T.scale(S.set(1, 1 - 0.18 * swingLift, 1));
-        Mh.multiplyMatrices(M, T);
-        this.legs.setMatrixAt(n * 4 + k, Mh);
-        this.legs.setColorAt(n * 4 + k, d.tint);
+      MOOD.phase = d.phase / TAU;
+      MOOD.v = d.v;
+      MOOD.time = c.time;
+      MOOD.seed = d.scale * 40 + d.tint;
+      MOOD.graze = d.graze;
+      MOOD.slope = pitch;
+      deerPose(POSE, MOOD);
+      if (limp) {
+        POSE.legs[2].a *= 0.35;
+        POSE.legs[2].l = Math.max(POSE.legs[2].l, 0.35);
+        POSE.lower += Math.max(0, Math.sin(d.phase)) * 0.06;
       }
-      n++;
+      this.batch.add(M, POSE, reindeerCoat(d.tint), antlersOf(d.tint, d.scale), level);
     }
-    for (const im of [this.body, this.head]) {
-      im.count = n;
-      im.instanceMatrix.needsUpdate = true;
-      im.instanceColor!.needsUpdate = true;
-    }
-    this.legs.count = n * 4;
-    this.legs.instanceMatrix.needsUpdate = true;
-    this.legs.instanceColor!.needsUpdate = true;
+    this.batch.end();
   }
-}
-
-export function reindeerGeometries(): { body: THREE.BufferGeometry; head: THREE.BufferGeometry; leg: THREE.BufferGeometry } {
-  return { body: bodyGeo(), head: headGeo(), leg: legGeo() };
-}
-
-export function reindeerTint(i: number): THREE.Color {
-  return TINTS[Math.max(0, Math.min(TINTS.length - 1, i | 0))];
 }

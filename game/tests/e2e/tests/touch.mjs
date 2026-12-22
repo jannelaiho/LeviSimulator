@@ -100,12 +100,14 @@ const layoutOk = async (name) => {
       const q = e.getBoundingClientRect();
       const svg = e.querySelector("svg");
       const empty = !e.textContent.trim() && !(svg && svg.innerHTML.trim());
-      if (!hid && q.width > 0) out.push({ c: e.className, x: q.left, y: q.top, w: q.width, h: q.height, empty });
+      const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+      if (!hid && q.width > 0) out.push({ c: e.className, x: q.left, y: q.top, w: q.width, h: q.height, empty, inner: hit !== e && e.contains(hit) });
     }
     return { out, m: document.querySelector(".tc")?.dataset.m, W: innerWidth, H: innerHeight };
   });
   const small = r.out.filter((o) => o.w < 44 || o.h < 44).map((o) => o.c);
   const empty = r.out.filter((o) => o.empty).map((o) => o.c);
+  const inner = r.out.filter((o) => o.inner).map((o) => o.c);
   let ov = 0;
   for (let i = 0; i < r.out.length; i++)
     for (let j = i + 1; j < r.out.length; j++) {
@@ -115,8 +117,8 @@ const layoutOk = async (name) => {
     }
   const mid = r.out.filter((o) => o.x < r.W * 0.7 && o.x + o.w > r.W * 0.3 && o.y < r.H * 0.7 && o.y + o.h > r.H * 0.2).map((o) => o.c);
   check(
-    !small.length && !ov && !mid.length && !empty.length,
-    `${name} [${r.m}]: ${r.out.length} buttons, >= 44 px (${small.join(",") || "ok"}), ${ov} overlaps, centre clear (${mid.join(",") || "ok"}), none blank (${empty.join(",") || "ok"})`,
+    !small.length && !ov && !mid.length && !empty.length && !inner.length,
+    `${name} [${r.m}]: ${r.out.length} buttons, >= 44 px (${small.join(",") || "ok"}), ${ov} overlaps, centre clear (${mid.join(",") || "ok"}), none blank (${empty.join(",") || "ok"}), a finger lands on the button and not on its icon (${inner.join(",") || "ok"})`,
   );
   return r.m;
 };

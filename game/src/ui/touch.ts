@@ -89,6 +89,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc.on{display:block}
 .tc .b{position:absolute;pointer-events:auto;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--plate);color:var(--paper);
   font:600 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;min-width:44px;height:44px;padding:3px 10px 0;white-space:nowrap;touch-action:none}
+.tc .b *{pointer-events:none} /* a finger on an icon that is swapped mid-press would never send its touchend to the button */
 .tc .b.dn{background:var(--sign);color:var(--ink)}
 .tc .b.round{border-radius:50%;padding:3px 0 0}
 .tc .b .k{display:inline-block;min-width:20px;padding:2px 4px 0;margin-right:8px;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:600 15px/17px var(--f-display);text-align:center}
@@ -138,8 +139,8 @@ html.phone .minimap{display:none!important}
    an open Menu list sits where toasts appear; the gun plates move off the top-right buttons to above the aim buttons */
 html.phone.tc-cov .hud-tl{visibility:hidden}
 html.phone.tc-menu-open .ui .toasts{visibility:hidden}
-html.phone.touch .gun-ammo{right:calc(200px + env(safe-area-inset-right));bottom:96px}
-html.phone.touch .hunt-lic{right:calc(200px + env(safe-area-inset-right));bottom:132px}
+html.phone.touch .gun-ammo{right:calc(224px + env(safe-area-inset-right));bottom:96px}
+html.phone.touch .hunt-lic{right:calc(224px + env(safe-area-inset-right));bottom:132px}
 .tc[data-m=gun] .tc-h .cap{display:none} /* the caption would read "Fire", a second FIRE next to the real one */
 .tc-x{left:12px;top:12px;width:48px;height:48px!important;font-size:24px!important;background:var(--plate-solid)!important}
 .tc-pad{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;align-items:flex-end;pointer-events:none}

@@ -29,6 +29,7 @@ const ok = (c, m) => {
 };
 
 const pushed = [];
+const posed = [];
 const added = new Map();
 const groups = new Map();
 let selfId = 0;
@@ -61,7 +62,7 @@ const mk = (debugOn) => ({
   debugOn,
   state: () => state,
   simWorld: { heightAt: () => 0, features: { venues: [{ id: "v1", door: [10, 20] }] } },
-  npcs: { spawnBear: () => ({}), spawnMoose: () => null },
+  npcs: { spawnBear: () => ({}), spawnMoose: () => null, traffic: { pose: (spot) => posed.push(spot) } },
   push: (c) => {
     pushed.push(c);
     if (c.type === "teleport") Object.assign(state.player, { x: c.x, z: c.z });
@@ -99,6 +100,9 @@ S.clearRemotes();
 ok(added.size === 0, "clearRemotes removes them");
 
 ok(S.bear(30) === true && typeof S.moose(30) === "string", "bear / moose report whether they fit");
+S.traffic(-5, 6, 0.3);
+S.traffic(null);
+ok(posed[0].x === -5 && posed[0].z === 6 && posed[0].yaw === 0.3 && posed[1] === null, "traffic: places the picture car and takes it away");
 ok(S.postSheet() === true, "postSheet asks the feed to offer");
 pushed.length = 0;
 ok(typeof (await S.interior("nope")) === "string", "interior: an unknown venue is refused");

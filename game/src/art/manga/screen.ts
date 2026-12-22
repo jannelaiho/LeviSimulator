@@ -201,11 +201,11 @@ export class MangaScreen implements ArtScreen {
   private quad: FullScreenQuad;
   private printQuad: FullScreenQuad;
 
-  constructor(samples = 4) {
+  constructor() {
     clearHaze();
     const depth = new THREE.DepthTexture(1, 1);
     depth.type = THREE.UnsignedIntType;
-    this.rt = new THREE.WebGLRenderTarget(1, 1, { samples, depthTexture: depth });
+    this.rt = new THREE.WebGLRenderTarget(1, 1, { depthTexture: depth });
     this.mat = new THREE.ShaderMaterial({
       depthTest: false,
       depthWrite: false,
@@ -243,18 +243,24 @@ export class MangaScreen implements ArtScreen {
     this.printQuad = new FullScreenQuad(this.print);
   }
 
-  setSize(w: number, h: number): void {
+  setSize(w: number, h: number, samples: number): void {
+    if (samples !== this.rt.samples) {
+      this.rt.dispose();
+      this.rt.samples = samples;
+    }
     this.rt.setSize(w, h);
     this.plate.setSize(w, h);
     (this.mat.uniforms.uRes.value as THREE.Vector2).set(w, h);
     this.mat.uniforms.uS.value = Math.max(0.6, h / 900);
   }
 
-  render(renderer: THREE.WebGLRenderer, { scene, camera: view, outdoor, time }: ArtFrame): void {
+  render(renderer: THREE.WebGLRenderer, { scene, camera: view, outdoor, time, lightSteps }: ArtFrame): void {
     const camera = view as THREE.PerspectiveCamera;
     renderer.setRenderTarget(this.rt);
     renderer.clear();
+    lightSteps[3] = 1;
     renderer.render(scene, camera);
+    lightSteps[3] = 0;
     const u = this.mat.uniforms;
     const P = camera.projectionMatrix.elements;
     const res = u.uRes.value as THREE.Vector2;

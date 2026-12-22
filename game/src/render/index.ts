@@ -267,7 +267,7 @@ export class Graphics {
   private resize(): void {
     if (this.art.screen) {
       const r = this.renderer.getPixelRatio();
-      this.art.screen.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r));
+      this.art.screen.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r), this.spec.msaa);
     }
     if (!this.composer) return;
     const pr = this.renderer.getPixelRatio();

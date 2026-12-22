@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import type * as THREE from "three";
 import { ROOM_LIGHTS, type InteriorLayout, type LightDef } from "../../interiors/layoutTypes";
 
 const LOW_FIRE_Y = 1.9;

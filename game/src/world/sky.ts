@@ -1,5 +1,6 @@
 // Polar-night sky: gradient dome with moon, stars, aurora, lights and fog.
 import * as THREE from "three";
+import { type ArtSkyFrame, artMaterial, artOnSky, artPaintSky } from "../art/hooks";
 import { rng } from "./util";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
 import { lowGradeUniforms } from "../render/lowGrade";
@@ -75,7 +76,6 @@ const DAY_CLOUD = {
   dir: new THREE.Color("#e2e5ea"),
 };
 const _oc = new THREE.Color();
-const _aur = new THREE.Color("#5dffa0");
 const MID_NIGHT = new THREE.Color("#081232");
 const MID_TWI = new THREE.Color("#6a88b6");
 const GLOW_AM = new THREE.Color("#f0d2a8");
@@ -86,6 +86,28 @@ const CLOUD_LIT_NIGHT = new THREE.Color("#2c4068");
 const CLOUD_LIT_TWI = new THREE.Color("#f0c8b0");
 const CLOUD_LIT_SUN = new THREE.Color("#fff4e4");
 const CLOUD_LIT_GREY = new THREE.Color("#8c94a4");
+
+const AURORA_LIGHT = { color: new THREE.Color("#5dffa0"), amount: 0.18 };
+const SKY_PALETTE = {
+  NIGHT,
+  TWILIGHT,
+  SUNNY,
+  LOW_SUN,
+  OVERCAST,
+  DAY_CLOUD,
+  MID_NIGHT,
+  MID_TWI,
+  GLOW_AM,
+  GLOW_PM,
+  GLOW_DUSK,
+  CLOUD_LIT_NIGHT,
+  CLOUD_LIT_TWI,
+  CLOUD_LIT_SUN,
+  CLOUD_LIT_GREY,
+  AURORA_LIGHT,
+};
+export type SkyPalette = typeof SKY_PALETTE;
+artPaintSky(SKY_PALETTE);
 
 export class Sky {
   readonly group = new THREE.Group();
@@ -103,6 +125,8 @@ export class Sky {
   private cloudX = 0;
   private cloudZ = 0;
   private auroraBase = 1;
+  private readonly artOnSky = artOnSky();
+  private readonly artSky: ArtSkyFrame;
   twilight = 0;
 
   constructor(scene: THREE.Scene) {
@@ -247,6 +271,7 @@ export class Sky {
       depthWrite: false,
       fog: false,
     });
+    artMaterial("sky", this.domeMat);
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), this.domeMat);
     this.dome.renderOrder = 1000;
     this.dome.frustumCulled = false;
@@ -297,6 +322,7 @@ export class Sky {
       depthWrite: false,
       fog: false,
     });
+    artMaterial("stars", this.starMat);
     const stars = new THREE.Points(sg, this.starMat);
     stars.frustumCulled = false;
     stars.renderOrder = -999;
@@ -314,6 +340,18 @@ export class Sky {
     scene.add(this.dir, this.dir.target);
     this.fog = new THREE.Fog(0x000000, 250, 3000);
     scene.fog = this.fog;
+    this.artSky = {
+      hours: 0,
+      twilight: 0,
+      sun: 0,
+      cloud: 0,
+      uniforms: this.domeMat.uniforms,
+      stars: this.starMat.uniforms,
+      hemi: this.hemi,
+      light: this.dir,
+      fog: this.fog,
+      group: this.group,
+    };
   }
 
   setTimeOfDay(hours: number): void {
@@ -456,7 +494,15 @@ export class Sky {
     this.setClouds(t, S, cl, bz, grey, greyLight);
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
-    this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
+    this.hemi.color.lerp(AURORA_LIGHT.color, AURORA_LIGHT.amount * this.auroraVis());
+    if (this.artOnSky) {
+      const a = this.artSky;
+      a.hours = h;
+      a.twilight = t;
+      a.sun = S;
+      a.cloud = cl;
+      this.artOnSky(a);
+    }
   }
 
   get zenithColor(): THREE.Color {

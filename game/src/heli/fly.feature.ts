@@ -67,7 +67,7 @@ const PAD = [
 ];
 
 /** marks a save taken mid-flight, so loading it puts the player on the ground instead of in the sky */
-type Marked = SimState & { heliFlight?: 1 };
+type Marked = SimState & { heliFlight?: 1; heliParked?: { x: number; z: number; yaw: number } };
 
 const _probe = new THREE.Vector3();
 const _wire: HeliWire = { pitch: 0, roll: 0, rpm: 0, landed: false };
@@ -88,6 +88,9 @@ interface Fly {
   flight: Flight | null;
   bound: SimState | null;
   parked: Flight | null;
+  trip: SimState | null;
+  /** the parked one came with a loaded save, so another may have been left in its place meanwhile */
+  restored: boolean;
   yieldT: number;
   crowdT: number;
   engine: boolean;
@@ -136,6 +139,7 @@ function board(k: Fly, s: SimState, f: Flight): void {
   k.flight = f;
   k.bound = s;
   k.parked = null;
+  k.restored = false;
   k.crowdT = 0;
   k.yieldT = YIELD_S;
   k.engine = true;
@@ -216,6 +220,36 @@ function leave(k: Fly, s: SimState | null, how: "out" | "crash" | "lost"): void 
   ctx.rig.snap();
 }
 
+function sendHome(k: Fly): void {
+  k.parked = null;
+  k.model.group.visible = false;
+  k.heliPad.lend(false);
+}
+
+function openTrip(k: Fly, s: Marked): void {
+  k.trip = s;
+  if (k.parked) sendHome(k);
+  const at = s.heliParked;
+  if (!at) return;
+  const y = k.rest(at.x, at.z);
+  if (!Number.isFinite(y) || !Number.isFinite(at.yaw) || goesHome({ x: at.x, y, z: at.z }, s.player)) return;
+  k.parked = newFlight(at.x, y, at.z, at.yaw);
+  k.restored = true;
+  k.model.group.visible = true;
+  k.heliPad.lend(true);
+}
+
+function saveParked(k: Fly, s: Marked): void {
+  if (!k.parked) {
+    if (s.heliParked) delete s.heliParked;
+    return;
+  }
+  s.heliParked ??= { x: 0, z: 0, yaw: 0 };
+  s.heliParked.x = k.parked.x;
+  s.heliParked.z = k.parked.z;
+  s.heliParked.yaw = k.parked.yaw;
+}
+
 const onSteer = (k: Fly, t: TickInfo): void => {
   if (!k.flight || t.state !== k.bound) return;
   const { stick, held } = k;
@@ -231,6 +265,9 @@ const onAfterStep = (k: Fly, t: TickInfo): void => {
   const s = t.state;
   const marked = s as Marked;
   const { pin } = k;
+  if (k.flight && s !== k.bound) return leave(k, null, "lost");
+  if (s !== k.trip) openTrip(k, marked);
+  saveParked(k, marked);
   if (!k.flight) {
     if (marked.heliFlight) {
       delete marked.heliFlight;
@@ -238,7 +275,6 @@ const onAfterStep = (k: Fly, t: TickInfo): void => {
     }
     return;
   }
-  if (s !== k.bound) return leave(k, null, "lost");
   const p = s.player;
   if (p.mode !== "walk" || s.interior || s.blackout || Math.hypot(p.x - pin.x, p.z - pin.z) > MOVED_M || Math.abs(p.y - pin.y) > MOVED_M) {
     // something else took the player (a teleport, the police, a blackout): the helicopter sets down unflown
@@ -322,11 +358,7 @@ const onPlayerFrame = (k: Fly, f: FrameInfo): void => {
   model.group.rotation.set(0, parked.yaw, 0);
   model.spin(dt, parked.rpm);
   rotor.update(parked.rpm, 0, 0, f.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(model.group.position) / 80));
-  if (goesHome(parked, f.state.player)) {
-    k.parked = null;
-    model.group.visible = false;
-    k.heliPad.lend(false);
-  }
+  if (goesHome(parked, f.state.player)) sendHome(k);
 };
 
 function mountRemotes(ctx: Ctx, remote: RemoteHelis, heliPad: Handles["heli"], own: () => Flight | null): typeof remoteMount.pose {
@@ -429,6 +461,8 @@ export default defineFeature("heliFly", {
       flight: null,
       bound: null,
       parked: null,
+      trip: null,
+      restored: false,
       yieldT: 0,
       crowdT: 0,
       engine: true,
@@ -472,7 +506,7 @@ export default defineFeature("heliFly", {
       remote.keepReports(net.remotes.map);
       call.update(k.parked, !!k.flight, performance.now());
       if (!k.parked) return;
-      k.crowdT = remote.crowds(k.parked) ? k.crowdT + (f.paused ? 0 : f.dt) : 0;
+      k.crowdT = remote.crowds(k.parked) || (k.restored && remote.occupies(k.parked)) ? k.crowdT + (f.paused ? 0 : f.dt) : 0;
       if (k.crowdT <= CROWD_S) return;
       k.crowdT = 0;
       standAside(k, k.parked);

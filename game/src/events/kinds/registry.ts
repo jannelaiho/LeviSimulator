@@ -1,6 +1,7 @@
 import type { SimState } from "../../sim/types";
 import type { Pt } from "../../types";
 import type { Places } from "../places";
+import { KIND_HASHES } from "./hashes";
 
 // biome-ignore lint/suspicious/noEmptyInterface: each kind file adds its key by declaration merging
 export interface RegisteredKinds {}
@@ -39,7 +40,6 @@ export interface KindAlert {
 
 export interface KindDef {
   kind: RegisteredKind;
-  hash: number;
   destination?: boolean;
   inToday?: boolean;
   hideBeaconWhenDone?: boolean;
@@ -51,11 +51,9 @@ export interface KindDef {
 const defs = new Map<string, KindDef>();
 
 export function registerKind(def: KindDef): void {
-  for (const d of defs.values())
-    if (d.hash === def.hash && d.kind !== def.kind) throw new Error(`happening kinds ${d.kind} and ${def.kind} share hash ${def.hash}`);
   defs.set(def.kind, def);
 }
 
 export const kindDef = (kind: string): KindDef | undefined => defs.get(kind);
 
-export const registeredKinds = (): KindDef[] => [...defs.values()].sort((a, b) => a.hash - b.hash);
+export const registeredKinds = (): KindDef[] => [...defs.values()].sort((a, b) => KIND_HASHES[a.kind] - KIND_HASHES[b.kind]);

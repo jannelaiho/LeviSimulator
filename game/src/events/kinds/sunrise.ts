@@ -12,7 +12,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "sunrise",
-  hash: 35,
   hideBeaconWhenDone: true,
   plan: ({ add }) => {
     const { firstSunrise, sun } = season();

@@ -8,7 +8,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "wedding",
-  hash: 30,
   inToday: false,
   hideBeaconWhenDone: true,
   alert: { title: "Wedding without a cake", text: "A hotel wedding is waiting for a cake that never arrived", at: true },

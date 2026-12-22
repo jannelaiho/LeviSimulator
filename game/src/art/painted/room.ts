@@ -23,7 +23,7 @@ const dark = (hex: string): boolean => c.set(hex).getHSL(hsl, SRGBColorSpace).l 
 
 /** Bare log is silver kelo, dark panelling gives way to a painted wall and floors are scrubbed, so brown furniture stands clear of them. */
 function decorate(r: Room, { kind, seed }: InteriorLayout): Room {
-  if (r.outdoor || r.name === "Sauna") return r;
+  if (r.outdoor || r.name === "Sauna" || r.paint) return r;
   if (kind === "club" && r.built.wall !== "logs")
     return dark(r.floor) ? { ...r, wall: toward(r.wall, CLUB_SLATE, 0.3), floor: toward(r.floor, CLUB_SLATE, 0.45) } : r;
   const wall =

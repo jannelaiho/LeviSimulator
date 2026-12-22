@@ -1,6 +1,6 @@
 // Polar-night sky: gradient dome with moon, stars, aurora, lights and fog.
 import * as THREE from "three";
-import { type ArtSkyFrame, artMaterial, artOnSky, artPaintSky, artValue } from "../art/hooks";
+import { type ArtSkyFrame, artMaterial, artOnSky, artValue } from "../art/hooks";
 import { rng } from "./util";
 import { makeSkylineTexture, SKYLINE_GLSL, skylineSlope } from "./skyline";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
@@ -110,27 +110,6 @@ const CLOUD_LIT_SUN = new THREE.Color("#fff4e4");
 const CLOUD_LIT_GREY = new THREE.Color("#8c94a4");
 
 const AURORA_LIGHT = { color: new THREE.Color("#5dffa0"), amount: 0.18 };
-const SKY_PALETTE = {
-  NIGHT,
-  TWILIGHT,
-  POLAR_NOON,
-  SUNNY,
-  LOW_SUN,
-  OVERCAST,
-  DAY_CLOUD,
-  MID_NIGHT,
-  MID_TWI,
-  GLOW_AM,
-  GLOW_PM,
-  GLOW_DUSK,
-  CLOUD_LIT_NIGHT,
-  CLOUD_LIT_TWI,
-  CLOUD_LIT_SUN,
-  CLOUD_LIT_GREY,
-  AURORA_LIGHT,
-};
-export type SkyPalette = typeof SKY_PALETTE;
-artPaintSky(SKY_PALETTE);
 
 export class Sky {
   readonly group = new THREE.Group();
@@ -328,7 +307,6 @@ export class Sky {
       depthWrite: false,
       fog: false,
     });
-    artMaterial("stars", this.starMat);
     const stars = new THREE.Points(sg, this.starMat);
     stars.frustumCulled = false;
     stars.renderOrder = -999;

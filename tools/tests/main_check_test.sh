@@ -38,7 +38,7 @@ MAIN_CHECK_LIMIT=1 check 124 'main-check: the checks did not finish in time' 1 '
 began=$SECONDS
 MAIN_CHECK_LIMIT=1 check 124 'main-check: the checks did not finish in time' 1 '(trap "" TERM; sleep 30) & wait'
 ((SECONDS - began < 15)) || { echo 'FAIL main-check: a child that ignores the stop signal held the check up' >&2; exit 1; }
-BAD_STYLE=anime check 1 'art-shaders: anime: FAILED: undeclared identifier' 1 ':'
+BAD_STYLE=kunta check 1 'art-shaders: kunta: FAILED: undeclared identifier' 1 ':'
 grep -Fxq 'main-check: art style shaders failed' "$GITHUB_OUTPUT"
 SLOW_STYLE=1 MAIN_CHECK_LIMIT=1 check 124 'main-check: art style shaders failed' 1 ':'
 : >"$TRIES"; : >"$GITHUB_OUTPUT"

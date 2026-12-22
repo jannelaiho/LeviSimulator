@@ -26,7 +26,7 @@ export class BoltLink {
   private chase = "";
   private name = "";
   private drawnAt = 0;
-  private waiting: number[] | null = null;
+  private waiting: { from: number; data: number[] } | null = null;
 
   constructor(
     private readonly glue: BoltGlue,
@@ -38,8 +38,8 @@ export class BoltLink {
     if (from === io.self() || !validBolt(op, data)) return;
     if (op === "prog") {
       if (io.byField(from) && glue.concerns(data) && this.keeper.hear(io.now(), io.self(), from)) glue.heardWhere(data);
-    } else if (io.now() - this.drawnAt > ASLEEP_SECS) this.waiting = data;
-    else this.caught(data);
+    } else if (io.now() - this.drawnAt > ASLEEP_SECS) this.waiting = { from, data };
+    else this.caught(from, data);
   }
 
   /** After the deer has moved. `able`: this player is out by the field and the game is running. */
@@ -60,7 +60,7 @@ export class BoltLink {
     this.look(now);
     const news = this.waiting;
     this.waiting = null;
-    if (news) this.caught(news);
+    if (news) this.caught(news.from, news.data);
 
     const due = keeper.tick(now, io.self(), able && glue.stage === "loose");
     glue.follows = keeper.id !== 0 && keeper.id !== io.self();
@@ -84,9 +84,9 @@ export class BoltLink {
     if (chase) this.io.watch(this.witness, now);
   }
 
-  private caught(data: number[]): void {
-    // who tells it may only have heard of it, so it is the one named as the driver who must have been near
-    if (this.witness.neverNear(data[2], this.io.now())) return;
+  private caught(from: number, data: number[]): void {
+    // who tells it may only have heard of it, so it is the one named as the driver who must have been near, if anybody is
+    if (this.witness.neverNear(data[2] || from, this.io.now())) return;
     const eur = this.glue.heardCaught(data, QUIET_SECS + Math.random() * QUIET_SPREAD);
     if (eur) this.io.paid(eur, data[2]);
   }

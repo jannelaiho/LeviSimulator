@@ -26,7 +26,7 @@ import { holdStill } from "./holdStill";
 
 type Vec = [number, number, number];
 
-/** One picture, read from an address such as /rooms.html?room=v12&from=2,1.9,4&to=-1,1.2,-3&style=anime */
+/** One picture, read from an address such as /rooms.html?room=v12&from=2,1.9,4&to=-1,1.2,-3&style=kunta */
 interface RoomShot {
   /** A venue id, "airport", "cabin", "hut", "hut-lit", or any other name together with `kind`. */
   room: string;

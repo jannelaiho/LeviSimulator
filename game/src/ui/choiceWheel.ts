@@ -66,6 +66,7 @@ html.touch.choice-open .ui .hud-prompt{bottom:6px!important;max-width:calc(100vw
 html.phone.choice-open .ui .hud-prompt{zoom:.8}
 html.tc-dup.choice-open .ui .hud-prompt{visibility:visible}
 html.choice-open .nt-ban{visibility:hidden}
+@media (max-width:1100px){html.choice-open:not(.touch) .ui .hud-equip{visibility:hidden}}
 html.touch.choice-open .ui .toasts{top:4px;right:auto;bottom:auto;left:50%;transform:translateX(-50%);width:calc(100vw - 150px);align-items:center;zoom:1}
 html.touch.choice-open .ui .toast{font-size:13px;line-height:1.3;text-align:center}
 html.touch.choice-open .ui .toast.out{display:none}

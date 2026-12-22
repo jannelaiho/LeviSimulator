@@ -30,11 +30,10 @@ import { trafficCrowdAt, trafficSpeedAt, wxCrowd } from "../weather/runtime";
 import { wx } from "../weather/state";
 import { TIME_SCALE } from "../sim/state";
 import { dist2 } from "../sim/dist";
-import { artMaterial, artModel } from "../art/hooks";
+import { artMaterial } from "../art/hooks";
 
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 const CAP = [34, 8, 4, 10, 2, 6, 2];
-const LAY_HEADLIGHTS = artModel("layHeadlights");
 const MAX_VEHICLES = 36;
 const DRAWN_CAP = [34, 8, 1, 10, 1, 6, 2];
 const MAX_GROOMERS = 5;
@@ -1272,6 +1271,5 @@ export class Vehicles {
     this.beams.count = nb;
     this.beams.visible = nb > 0;
     this.beams.instanceMatrix.needsUpdate = true;
-    LAY_HEADLIGHTS?.(this.beams, this.world);
   }
 }

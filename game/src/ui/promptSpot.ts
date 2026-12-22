@@ -16,6 +16,11 @@ export interface PromptRoom {
   slot: { left: number; top: number } | null;
 }
 
+/** The width that keeps a line centred at `centre` left of a plate, or `want` when nothing is there. */
+export function widthBeside(want: number, centre: number, plateLeft: number): number {
+  return Math.round(Math.min(want, Math.max(MIN_W, 2 * (plateLeft - GAP - centre))));
+}
+
 /** How wide the prompt line may be and how high it sits, so that it never runs under the item box: it wraps beside the box, or goes above it where that is too narrow to read. */
 export function promptSpot(r: PromptRoom): { width: number; bottom: number } {
   let width = Math.max(MIN_W, r.most);

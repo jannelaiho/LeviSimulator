@@ -183,6 +183,11 @@ function installPrompt(st: SlalomSt): void {
       }
       return st.runText;
     }
+    return null;
+  });
+  st.ctx.onPromptNote((s) => {
+    const c = st.sl.course;
+    if (!st.cones.visible || !c) return null;
     if (st.line) {
       if (now() < st.line.until) return st.line.text;
       st.line = null;

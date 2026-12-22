@@ -5,6 +5,8 @@ import { reportScore } from "../scores/report";
 import type { CongaCommand } from "./congaTypes";
 export type { CongaCommand } from "./congaTypes";
 
+export const CONGA_NPC_MAX = 14;
+
 export function applyCongaCommand(s: SimState, c: CongaCommand): void {
   if (s.player.mode !== "walk" && s.player.mode !== "inside" && c.a === "kick") return;
   const st = s.stats;

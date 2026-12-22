@@ -623,7 +623,7 @@ export default defineFeature("hut", {
     const hut = new Hut(ctx);
     ctx.get("interiors").addRoom({ ...HUT_DOOR, layout: () => hut.layout() });
     hut.install();
-    ctx.onPromptOverride(() => hut.prompt());
+    ctx.onPromptNote(() => hut.prompt());
     ctx.onTick("afterStep", (t) => hut.tick(t.state, t.dt));
     ctx.onFrame("afterNpcs", (f) => hut.frame(f.state, f.paused ? 0 : f.dt, f.dt));
     ctx.debug("hut", { get: () => hut.debug() });

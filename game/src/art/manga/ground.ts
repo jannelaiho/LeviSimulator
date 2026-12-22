@@ -55,7 +55,7 @@ void mgShade(vec2 light, float day, float night) {
   float cast_ = (1.0 - smoothstep(0.06 - w, 0.06 + w, light.x)) * mix(1.0, 0.3, smoothstep(0.2, 0.8, uInkCloud));
   float byDay = max(cast_, day * smoothstep(0.42, 0.12, light.x));
   mgCov = mix(byDay, night * (1.0 - smoothstep(0.05, 0.5, light.y)), uInkNight);
-  mgDark = mix(cast_, smoothstep(0.35, 0.5, mgCov), smoothstep(0.3, 0.7, uInkNight));
+  mgDark = mix(smoothstep(0.35, 0.5, cast_), smoothstep(0.35, 0.5, mgCov), smoothstep(0.3, 0.7, uInkNight));
 }
 // marks are ink on paper, and paper on ink
 float mgMix(float shade, float mark) {

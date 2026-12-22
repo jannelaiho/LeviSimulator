@@ -348,11 +348,13 @@ export class Net {
     if (!this.started || this.chat.isOpen) return this.chat.isOpen;
     if (blocked) return false;
     const enter = code === "Enter" || code === "NumpadEnter";
-    if ((code === "KeyT" && !voiceTakesT(e)) || enter || code === "Slash") {
+    // by what it types: on a Finnish keyboard the key in the place of / is the - that zooms the small map
+    const slash = e.key === "/";
+    if ((code === "KeyT" && !voiceTakesT(e)) || enter || slash) {
       e.preventDefault();
       this.o.controls.enabled = false;
       this.o.controls.unlock();
-      this.chat.open(code === "Slash" ? "/" : "");
+      this.chat.open(slash ? "/" : "");
       return true;
     }
     return false;

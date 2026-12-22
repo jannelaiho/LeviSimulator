@@ -19,6 +19,7 @@ import {
   watchErrors,
   worldTo,
 } from "./lib.mjs";
+import { checkScenes, readPictures } from "./look-pictures.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
 function selfTimes(profile, frames, top) {
@@ -77,12 +78,12 @@ const opt = {
   at: null,
   venue: null,
   flags: "",
-  weather: "",
-  time: "",
+  weather: null,
+  time: null,
   yaw: null,
   dist: null,
   pitch: null,
-  shot: "",
+  shot: null,
   perf: 0,
   profile: 0,
   heap: false,
@@ -96,11 +97,11 @@ const opt = {
   roots: false,
   front: false,
   gfx: "",
-  do: [],
+  do: null,
   dpr: "",
   size: "",
   freeze: false,
-  cam: "",
+  cam: null,
 };
 const WITH_VALUE = new Set([
   "at",
@@ -125,6 +126,8 @@ const WITH_VALUE = new Set([
   "cam",
 ]);
 const stops = [];
+const steps = [];
+const STEPS = new Set(["do", "shot", "time", "weather", "cam"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -135,7 +138,7 @@ for (let i = 0; i < args.length; i++) {
   if (!(k in opt)) throw new Error(`unknown option --${k}`);
   if (!WITH_VALUE.has(k)) opt[k] = true;
   else if (k === "at" || k === "venue") stops.push(parseStop(inline ?? args[++i], k === "venue"));
-  else if (k === "do") opt.do.push(inline ?? args[++i]);
+  else if (STEPS.has(k)) steps.push([k, inline ?? args[++i]]);
   else opt[k] = inline ?? args[++i];
 }
 const [base, outDir] = pos;
@@ -145,12 +148,14 @@ if (!base || !outDir) {
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name] [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
   );
   process.exit(2);
 }
 if (!stops.length) stops.push(parseStop("square"));
-if (opt.weather && !Object.hasOwn(WEATHER, opt.weather)) throw new Error(`--weather is one of ${Object.keys(WEATHER).join(", ")}`);
+const pictures = readPictures(steps);
+checkScenes(pictures, stops.length);
+if (pictures.some((p) => p.weather && !Object.hasOwn(WEATHER, p.weather))) throw new Error(`--weather is one of ${Object.keys(WEATHER).join(", ")}`);
 if (stops.some((s) => s.venue) && (opt.ski || opt.roots)) throw new Error("--ski and --roots measure outdoors: leave out --venue");
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -184,11 +189,12 @@ stops.forEach((s, i) => {
 });
 const SIZE = /^(\d+)x(\d+)$/.exec(opt.size || "");
 if (opt.size && !SIZE) throw new Error("--size is WIDTHxHEIGHT, e.g. 640x360");
-const CAM = opt.cam ? opt.cam.split(",").map(Number) : null;
-if (CAM && (CAM.length !== 6 || CAM.some(Number.isNaN))) throw new Error("--cam is x,y,z,lookX,lookY,lookZ");
+for (const p of pictures) if (p.cam) p.cam = p.cam.split(",").map(Number);
+const cams = pictures.flatMap((p) => (p.cam ? [p.cam] : []));
+if (cams.some((c) => c.length !== 6 || c.some(Number.isNaN))) throw new Error("--cam is x,y,z,lookX,lookY,lookZ");
 if (opt.freeze && (!SOFTWARE || opt.perf || opt.roots))
   throw new Error("--freeze needs the draw-less software WebGL mode (no GPU, --perf or --roots): otherwise the game draws over it");
-if (CAM && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
+if (cams.length && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
 const SEED = opt.seed === null ? null : Number(opt.seed);
 if (SEED !== null && !(Number.isInteger(SEED) && SEED >= 0 && opt.seed !== "")) throw new Error("--seed is a whole number, e.g. --seed 1");
 // a seeded frame is always 1/60 s, where a software frame is about 1/10 s, so the crowd needs more of them to fill in
@@ -368,8 +374,10 @@ async function goOutdoors(page, stop, target) {
 function aimCamera(page, stop, home) {
   return page.evaluate(
     (cam) => {
-      const rig = window.__levi.rig;
+      const { rig, state, commands } = window.__levi;
       const yaw = cam.yaw ?? rig.yaw;
+      const room = state.interior;
+      if (room && cam.yaw !== null) commands.push({ type: "interiorWarp", x: room.x, z: room.z, yaw });
       rig.yaw = cam.front ? yaw + Math.PI : yaw; // the camera sits behind the rig's yaw, so +PI looks at the avatar's face
       if (cam.pitch !== null) rig.pitch = cam.pitch;
       rig.dist = cam.dist;
@@ -383,6 +391,103 @@ function aimCamera(page, stop, home) {
       pitch: stop.pitch ?? num(opt.pitch) ?? (stop.venue ? null : home.pitch),
     },
   );
+}
+
+// a village aurora or snowstorm bends the weather for a minute after it ends, so a night picture would colour the noon one after it
+const holdOffWeatherEvents = (page) =>
+  page.evaluate(() => {
+    const { rules } = window.__levi.events;
+    const around = rules.around.bind(rules);
+    rules.around = (now) => around(now).filter((h) => h.kind !== "aurora" && h.kind !== "storm");
+  });
+
+const scene = { time: null, weather: null };
+async function setScene(page, { time, weather }) {
+  if (time && time !== scene.time) {
+    const [h, m = 0] = time.split(":").map(Number);
+    // the shared world clock only runs online; a frozen build on the local clock is set directly
+    const shared = await page.evaluate(() => !!window.__levi.state.clockShared);
+    if (shared) {
+      if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${time}`);
+    } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
+    scene.time = time;
+  }
+  if (weather && weather !== scene.weather) {
+    await page.evaluate(({ at, snow, cloud }) => {
+      const w = window.__leviWeather;
+      // the game adds offsetMs to the clock, so this holds its schedule at one moment; daylight and wind follow from it
+      Object.defineProperty(w, "offsetMs", { configurable: true, get: () => at - Date.now() });
+      w.force = { snow, cloud };
+    }, WEATHER[weather]);
+    scene.weather = weather;
+  }
+}
+
+const WAIT = /^(wait|frames):(\d+)$/;
+
+async function runSteps(page, codes) {
+  const results = [];
+  for (const code of codes) {
+    const wait = WAIT.exec(code);
+    if (wait) {
+      const n = Number(wait[2]);
+      if (wait[1] === "frames") await frames(page, n);
+      else if (SEED === null) await page.waitForTimeout(n);
+      else await frames(page, Math.round(n / SEED_STEP_MS));
+      continue;
+    }
+    const r = await page.evaluate(async (c) => {
+      const result = new Function("L", `return (${c});`)(window.__levi);
+      return await (window.__seed ? window.__seed.during(result) : result);
+    }, code);
+    if (r !== undefined && r !== null) results.push(r);
+  }
+  return results;
+}
+
+async function takePicture(page, { shot, cam = null, last = null }, stop) {
+  let result = null;
+  if (opt.freeze) {
+    // the last step and the render share one page call: a frame between them would lose a short effect
+    result = await page.evaluate(
+      async ({ cam, last }) => {
+        const L = window.__levi;
+        const step = last === null ? null : new Function("L", `return (${last});`)(L);
+        const r = await (window.__seed ? window.__seed.during(step) : step);
+        if (cam) {
+          L.camera.position.set(cam[0], cam[1], cam[2]);
+          L.camera.lookAt(cam[3], cam[4], cam[5]);
+          L.camera.updateMatrixWorld();
+        }
+        const indoors = !!L.state.interior;
+        window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
+        window.__gfx.render(indoors ? L.interiors.scene : L.scene, L.camera, !indoors);
+        return r;
+      },
+      { cam, last },
+    );
+  } else if (SEED !== null) {
+    await page.evaluate(() => {
+      if ("__e2eDraw" in window) window.__e2eDraw = 2;
+      return window.__seed.run(2);
+    });
+  } else {
+    await page.evaluate(
+      () =>
+        new Promise((res) => {
+          if (!("__e2eDraw" in window)) return res();
+          window.__e2eDraw = 2;
+          const t0 = performance.now();
+          const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 120000 ? res() : setTimeout(f, 50));
+          f();
+        }),
+    );
+  }
+  if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
+  const file = path.join(outDir, `${shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
+  await page.screenshot({ path: file, timeout: 30000 * SLACK });
+  const drawn = await page.evaluate(() => (({ calls, triangles }) => ({ calls, triangles }))(window.__levi.renderer.info.render));
+  return { line: { shot: file, ...drawn }, result };
 }
 
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -408,33 +513,17 @@ try {
     await page.route("**/api/**", (route) => route.fulfill({ status: 502 }));
   }
   // the real sky over Levi would pull the held weather's daylight and wind away
-  if (opt.weather) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
+  if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
   const query = `&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
   if (SEED === null) await startNew(page);
   if (!(SEED === null ? await skipIntro(page, { synthetic: opt.phone }) : await enterSeeded(page))) throw new Error("the HUD never came up");
 
-  if (opt.time) {
-    const [h, m = 0] = opt.time.split(":").map(Number);
-    // the shared world clock only runs online; a frozen build on the local clock is set directly
-    const shared = await page.evaluate(() => !!window.__levi.state.clockShared);
-    if (shared) {
-      if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${opt.time}`);
-    } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
-  }
-  if (opt.weather) {
-    await page.evaluate(({ at, snow, cloud }) => {
-      const w = window.__leviWeather;
-      // the game adds offsetMs to the clock, so this holds its schedule at one moment; daylight and wind follow from it
-      Object.defineProperty(w, "offsetMs", { configurable: true, get: () => at - Date.now() });
-      w.force = { snow, cloud };
-    }, WEATHER[opt.weather]);
-  }
-
+  if (pictures.some((p) => p.weather)) await holdOffWeatherEvents(page);
+  await setScene(page, pictures[0]);
   const home = await page.evaluate(() => ({ dist: window.__levi.rig.dist, pitch: window.__levi.rig.pitch }));
   for (const stop of stops) {
-    const line_do = [];
     const target = { x: 0, z: 0 };
     if (!(await leaveVenue(page))) throw new Error(`could not leave the venue before ${stop.where}`);
     if (stop.venue) {
@@ -447,84 +536,39 @@ try {
       Object.assign(target, await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z })));
     } else await goOutdoors(page, stop, target);
     await aimCamera(page, stop, home);
-    for (const code of opt.do) {
-      const wait = /^(wait|frames):(\d+)$/.exec(code);
-      if (wait) {
-        const n = Number(wait[2]);
-        if (wait[1] === "frames") await frames(page, n);
-        else if (SEED === null) await page.waitForTimeout(n);
-        else await frames(page, Math.round(n / SEED_STEP_MS));
-        continue;
-      }
-      const r = await page.evaluate(
-        async ([c]) => {
-          const L = window.__levi;
-          const result = new Function("L", `return (${c});`)(L);
-          return await (window.__seed ? window.__seed.during(result) : result);
-        },
-        [code],
-      );
-      if (r !== undefined && r !== null) line_do.push(r);
-    }
-    await frames(page, SETTLE);
-    if (SEED !== null) {
-      // the terrain shade worker answers in real time: let its last answer land on the picture
-      await page.waitForTimeout(1500);
-      await frames(page, 2);
-    }
-
-    const seen = await page.evaluate(() => {
-      const { camera, state, rig } = window.__levi;
-      const p = state.player;
-      if (state.interior) return {};
-      return { cam: +Math.hypot(camera.position.x - p.x, camera.position.z - p.z).toFixed(1), rig: +rig.dist.toFixed(1) };
-    });
-    const line = {
-      ...seen,
-      ...(line_do.length ? { do: line_do } : {}),
-      stop: stop.label,
-      x: +target.x.toFixed(1),
-      z: +target.z.toFixed(1),
-      low: opt.low,
-      phone: opt.phone,
-    };
-    if (opt.shot && opt.freeze) {
-      await page.evaluate((cam) => {
-        const L = window.__levi;
-        if (cam) {
-          L.camera.position.set(cam[0], cam[1], cam[2]);
-          L.camera.lookAt(cam[3], cam[4], cam[5]);
-          L.camera.updateMatrixWorld();
-        }
-        const indoors = !!L.state.interior;
-        window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
-        window.__gfx.render(indoors ? L.interiors.scene : L.scene, L.camera, !indoors);
-      }, CAM);
-    } else if (opt.shot) {
+    let line;
+    for (const picture of pictures) {
+      if (line) console.log(JSON.stringify(line));
+      await setScene(page, picture);
+      const codes = [...picture.do];
+      const instant = opt.freeze && picture.shot && SETTLE === 0 && codes.length > 0 && !WAIT.test(codes.at(-1));
+      const last = instant ? codes.pop() : null;
+      const done = await runSteps(page, codes);
+      await frames(page, instant ? 2 : SETTLE);
       if (SEED !== null) {
-        await page.evaluate(() => {
-          if ("__e2eDraw" in window) window.__e2eDraw = 2;
-          return window.__seed.run(2);
-        });
-      } else
-        await page.evaluate(
-          () =>
-            new Promise((res) => {
-              if (!("__e2eDraw" in window)) return res();
-              window.__e2eDraw = 2;
-              const t0 = performance.now();
-              const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 120000 ? res() : setTimeout(f, 50));
-              f();
-            }),
-        );
+        // the terrain shade worker answers in real time: let its last answer land on the picture
+        await page.waitForTimeout(1500);
+        await frames(page, 2);
+      }
+      const seen = await page.evaluate(() => {
+        const { camera, state, rig } = window.__levi;
+        const p = state.player;
+        if (state.interior) return {};
+        return { cam: +Math.hypot(camera.position.x - p.x, camera.position.z - p.z).toFixed(1), rig: +rig.dist.toFixed(1) };
+      });
+      const taken = picture.shot ? await takePicture(page, { ...picture, last }, stop) : null;
+      if (taken && taken.result !== undefined && taken.result !== null) done.push(taken.result);
+      line = {
+        ...seen,
+        ...(done.length ? { do: done } : {}),
+        stop: stop.label,
+        x: +target.x.toFixed(1),
+        z: +target.z.toFixed(1),
+        low: opt.low,
+        phone: opt.phone,
+        ...taken?.line,
+      };
     }
-    if (opt.shot) {
-      if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
-      const file = path.join(outDir, `${opt.shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
-      await page.screenshot({ path: file, timeout: 30000 * SLACK });
-      line.shot = file;
-    }
-    if (opt.shot) Object.assign(line, await page.evaluate(() => (({ calls, triangles }) => ({ calls, triangles }))(window.__levi.renderer.info.render)));
     if (Number(opt.perf) > 0) {
       // the frames before were not drawn: keep shader compiles and uploads out of the measured ones
       if (SEED !== null && SOFTWARE)

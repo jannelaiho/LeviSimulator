@@ -60,9 +60,10 @@ void shapeTrunk(inout vec3 p, int show, vec4 build, int cloth) {
   float y = p.y - TORSO_Y;
   float trunk = 1.0 - smoothstep(0.2, 0.26, abs(p.x) - 0.12 * smoothstep(-0.02, -0.12, y));
   if (show == 13) trunk *= step(p.z, 0.0);
-  float round = exp(-y * y / 0.026) * trunk;
-  p.x *= 1.0 + build.x * 0.17 * round;
-  p.z -= build.x * 0.15 * round * smoothstep(0.06, -0.1, p.z);
+  float up = (y - 0.05) / (y > 0.05 ? 0.2 : 0.15);
+  float round = exp(-up * up * up * up) * trunk;
+  p.x *= 1.0 + build.x * 0.13 * round;
+  p.z -= build.x * 0.09 * round * smoothstep(0.06, -0.1, p.z);
   if (show != 44) return;
   if (cloth == 4) p += normal * 0.02 * trunk * smoothstep(0.5, 0.4, y);
   float low = max(0.0, -0.02 - y) * trunk;

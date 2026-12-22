@@ -1,12 +1,12 @@
 # Art styles
 
-A player can choose how the game looks on their own screen. Today's look (id `today`) is
-the game as it is, is called `Default` in the menus, and has no code here. Every
-other style is one folder, `art/<id>/`, whose `index.ts` exports an `ArtStyle` ([hooks.ts](hooks.ts) lists and types
+A player can choose how the game looks on their own screen. New players, and everyone who has not picked a style, get
+`FIRST_STYLE` in [styles.ts](styles.ts). The world without a style (`NO_STYLE`, id `today`, "today's look" below) is what
+every style is drawn on top of. It has no code here and is no choice in the menus. Every style is one folder, `art/<id>/`, whose `index.ts` exports an `ArtStyle` ([hooks.ts](hooks.ts) lists and types
 every hook).
 
-Try one with `?style=<id>` in the address, also in `gallery.html`; `?style=today` forces today's look and
-forgets the saved choice.
+Try one with `?style=<id>` in the address, also in `gallery.html`; `?style=today` shows the world without a
+style, to compare with. Opening one so leaves the saved choice alone.
 
 ## How it loads
 
@@ -19,8 +19,11 @@ because the game builds its shaders, colours and models as its modules load. So:
   take the rest from what the hook passes you. `artstyles-unit` checks it, and at run time the game logs an error
   and shows today's look.
 - **Nothing outside `art/<id>/` imports the style's files,** so players of other styles never download them.
-- **A style that crashes the graphics twice in 10 minutes is dropped.** The saved choice and `?style=` are cleared, today's
-  look opens and one line on the title screen says so (`styleCrashed`). On touch devices a page that died on screen counts too.
+- **A style that crashes the graphics twice in 10 minutes makes way** for the first style (one opened by address, for the
+  saved one). If the first style crashes twice,
+  the game switches to the lightest graphics, and after two more crashes to today's look, called `Plain` in the menus while it
+  shows. `?style=` is cleared and one line on the title screen says what happened (`stepBack`). On touch devices a page
+  that died on screen counts too.
 - Put changes to three's `ShaderChunk` in `setup()`, not at the top of a file.
 
 ## Adding a style
@@ -29,6 +32,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 2. Add a line to `ART_STYLES` in [styles.ts](styles.ts) with `ready: false`. The name is one or two words that
    say what the player will see, and never a real artist, studio or comic.
 3. When it is finished, set `ready: true`. That puts it in the settings and the main menu.
+   To drop a style, set `ready: false` again: players who had picked it get `FIRST_STYLE`.
 
 ## The hooks
 

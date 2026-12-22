@@ -9,6 +9,8 @@ const out = await buildArt({
 });
 const {
   ART_STYLES,
+  FIRST_STYLE,
+  NO_STYLE,
   activeStyle,
   addressWithoutStyle,
   loadArtStyle,
@@ -29,25 +31,38 @@ const ok = (cond, msg) => {
 };
 
 const styles = [
+  { id: "first", name: "First", ready: true },
   { id: "done", name: "Done", ready: true },
   { id: "wip", name: "Unfinished", ready: false },
 ];
-const pick = (search, saved) => pickStyle(search, saved, styles)?.id ?? null;
-ok(pick("", null) === null, "no choice is today's look");
+const pick = (search, saved) => pickStyle(search, saved, styles, "first")?.id ?? null;
+ok(pick("", null) === "first", "no choice is the first style");
 ok(pick("", "done") === "done", "a saved finished style opens");
-ok(pick("", "wip") === null, "a saved unfinished style does not open by itself");
-ok(pick("", "gone") === null, "a saved style that no longer exists is today's look");
+ok(pick("", "wip") === "first", "a saved style that is not offered makes way for the first style");
+ok(pick("", "gone") === "first", "a saved style that no longer exists makes way for the first style");
 ok(pick("?style=wip", null) === "wip", "the address opens an unfinished style");
 ok(pick("?style=wip", "done") === "wip", "the address wins over the saved choice");
-ok(pick("?style=today", "done") === null, "?style=today forces today's look");
+ok(pick("?style=today", "done") === null, "?style=today shows the plain world");
+ok(pick("", "today") === null, "the plain world stays after a rescue");
+ok(pick("?style=done", "today") === "done", "the address wins over a rescue");
+ok(pick("?style=gone", "done") === "done", "an unknown style in the address leaves the choice alone");
 const names = (active) =>
   styleOptions(active, styles)
     .map(([id]) => id)
     .join();
-ok(names("today") === "today,done", "the settings list today and the finished styles");
-ok(names("wip") === "today,done,wip", "an unfinished style is listed only while it is open, so the player can leave it");
+ok(names("first") === "first,done", "the settings list the finished styles and not the plain world");
+ok(names("today") === "first,done,today", "the plain world is listed only while a rescue shows it");
+ok(names("wip") === "first,done,wip", "an unfinished style is listed only while it is open, so the player can leave it");
 ok(addressWithoutStyle("https://x.fi/?debug&style=wip&a=1#h") === "https://x.fi/?debug=&a=1#h", "the address keeps everything but the style");
-ok(new Set(ART_STYLES.map((s) => s.id)).size === ART_STYLES.length && !ART_STYLES.some((s) => s.id === "today"), "style ids are unique and not today");
+ok(new Set(ART_STYLES.map((s) => s.id)).size === ART_STYLES.length && !ART_STYLES.some((s) => s.id === NO_STYLE), "style ids are unique and not today");
+ok(
+  styleOptions(FIRST_STYLE)
+    .map(([, name]) => name)
+    .join() === "Painted,Comic strip",
+  "players choose between Painted and Comic strip",
+);
+for (const dropped of [null, "anime", "manga"]) ok(pickStyle("", dropped)?.id === "painted", `a player with ${dropped ?? "no saved style"} gets Painted`);
+ok(pickStyle("", "kunta")?.id === "kunta", "a player in Comic strip stays there");
 
 const load = async (search, change) => {
   globalThis.location = { search };
@@ -74,6 +89,9 @@ const first = `?style=${ART_STYLES[0].id}`;
 {
   const errors = await load(first, () => Promise.reject(new Error("offline")));
   ok(errors.length === 1 && errors[0].includes("offline"), "a style that fails to load is logged");
+  let tries = 0;
+  const retried = await load(first, () => (++tries, Promise.reject(new Error("offline"))));
+  ok(tries === 2 && retried.length === 1, "a style that did not arrive is asked for once more");
   ok(!page.sheets.length && page.root.dataset.art === undefined, "a style that fails to load leaves the menus alone");
   let set = 0;
   await load(first, async () => ({
@@ -103,7 +121,7 @@ const first = `?style=${ART_STYLES[0].id}`;
   const [saved, session] = [store(), store()];
   stub("localStorage", saved);
   stub("sessionStorage", session);
-  const other = ART_STYLES[1].id;
+  const other = ART_STYLES.find((s) => s.ready && s.id !== activeStyle()).id;
   at("https://x.fi/");
   switchStyle(activeStyle(), true);
   ok(!go.length, "picking the style already shown does nothing");
@@ -240,7 +258,7 @@ const first = `?style=${ART_STYLES[0].id}`;
     contents: `export * from "./src/art/styles.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts";`,
   });
   const STYLE = "levisim.gfx.style";
-  const [anime, manga] = ART_STYLES;
+  const [painted, comic] = [FIRST_STYLE, "kunta"].map((id) => ART_STYLES.find((s) => s.id === id));
   installBrowserStubs();
   const stub = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   let page = null;
@@ -275,7 +293,7 @@ const first = `?style=${ART_STYLES[0].id}`;
     page = { close: () => fire("pagehide") };
     const m = await import(`data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${visits++}`).toString("base64")}`);
     for (const s of m.ART_STYLES) s.load = async () => ({ default: {} });
-    await m.loadArtStyle(touch);
+    if (!(await m.loadArtStyle(touch))) return visit(touch);
     m.watchContextLoss({ addEventListener: listen }, () => {});
     const here = page;
     return {
@@ -289,66 +307,95 @@ const first = `?style=${ART_STYLES[0].id}`;
   };
   const low = () => localStorage.getItem("levisim.gfx.min") === "1";
 
-  for (const href of ["https://x.fi/", `https://x.fi/?a=1&style=${anime.id}`]) {
-    player(anime.id, href);
+  for (const href of ["https://x.fi/", `https://x.fi/?a=1&style=${comic.id}`]) {
+    player(comic.id, href);
     (await visit()).lose();
     const second = await visit();
-    ok(second.style === anime.id && !second.notice, `one graphics crash keeps the style (${href})`);
+    ok(second.style === comic.id && !second.notice, `one graphics crash keeps the style (${href})`);
     second.lose();
     const third = await visit();
-    ok(third.style === "today" && localStorage.getItem(STYLE) === null, `two graphics crashes go back to today's look (${href})`);
-    ok(third.notice?.includes(anime.name), `the player is told which style crashed (${href}): ${third.notice}`);
+    ok(third.style === painted.id && localStorage.getItem(STYLE) === null, `two graphics crashes go back to the first style (${href})`);
+    ok(third.notice?.includes(comic.name), `the player is told which style crashed (${href}): ${third.notice}`);
     ok(!location.search.includes("style"), `the style leaves the address (${href})`);
     ok(!low(), `the style is blamed before the graphics setting (${href})`);
     page.close();
     const later = await visit();
-    ok(later.style === "today" && !later.notice, `today's look stays and the notice is shown once (${href})`);
-    later.lose();
-    ok(low(), `a crash in today's look then forces the lightest graphics (${href})`);
+    ok(later.style === painted.id && !later.notice, `the first style stays and the notice is shown once (${href})`);
   }
 
-  player(anime.id);
+  for (const end of ["lose", "die"]) {
+    player();
+    const crashTwice = async () => {
+      for (let i = 0; i < 2; i++) {
+        const v = await visit();
+        ok(v.style === painted.id, `the first style is tried twice (${end})`);
+        if (end === "lose") v.lose();
+      }
+      return visit();
+    };
+    const light = await crashTwice();
+    ok(light.style === painted.id && low(), `the first style crashing twice forces the lightest graphics (${end})`);
+    ok(light.notice?.includes("lightest"), `the player is told about the lightest graphics (${end}): ${light.notice}`);
+    page.close();
+    const plain = await crashTwice();
+    ok(plain.style === "today" && plain.notice?.includes("plain"), `two more crashes show the plain world (${end}): ${plain.style} ${plain.notice}`);
+    const later = await visit();
+    ok(later.style === "today" && !later.notice, `the plain world stays, so the player is not locked out (${end})`);
+    later.switchStyle(comic.id, false);
+    ok((await visit()).style === comic.id, `a style can be picked again after a rescue (${end})`);
+  }
+
+  player(comic.id);
   await visit();
-  ok((await visit()).style === anime.id, "a page that died on a phone once reopens in the style");
+  ok((await visit()).style === comic.id, "a page that died on a phone once reopens in the style");
   const dead = await visit();
-  ok(dead.style === "today" && dead.notice, "a page that died on a phone twice goes back to today's look");
+  ok(dead.style === painted.id && dead.notice, "a page that died on a phone twice goes back to the first style");
 
-  player(anime.id);
+  player(comic.id);
   (await visit()).loseThenDie();
-  ok((await visit()).style === anime.id, "a phone that kills the page right after losing the graphics counts as one crash");
+  ok((await visit()).style === comic.id, "a phone that kills the page right after losing the graphics counts as one crash");
 
-  player(anime.id);
+  player(comic.id);
   await visit(false);
   await visit(false);
-  ok((await visit(false)).style === anime.id, "two open windows on a computer are not taken for crashes");
+  ok((await visit(false)).style === comic.id, "two open windows on a computer are not taken for crashes");
 
-  player(anime.id);
+  player(comic.id);
   (await visit()).hide();
   (await visit()).hide();
-  ok((await visit()).style === anime.id, "a page dropped in the background is not a crash");
+  ok((await visit()).style === comic.id, "a page dropped in the background is not a crash");
 
-  player(anime.id);
+  player(comic.id);
   (await visit()).lose();
   now += 11 * 60 * 1000;
   (await visit()).lose();
-  ok((await visit()).style === anime.id, "crashes more than ten minutes apart keep the style");
+  ok((await visit()).style === comic.id, "crashes more than ten minutes apart keep the style");
 
-  player(anime.id);
+  player(comic.id);
   (await visit()).lose();
-  (await visit()).switchStyle(manga.id, false);
+  (await visit()).switchStyle(painted.id, false);
   (await visit()).lose();
-  ok((await visit()).style === manga.id, "a newly picked style starts with a clean slate");
+  ok((await visit()).style === painted.id, "a newly picked style starts with a clean slate");
 
-  player(anime.id, "https://x.fi/?style=today");
-  ok((await visit()).style === "today" && localStorage.getItem(STYLE) === null, "?style=today forgets the saved style");
-  localStorage.setItem(STYLE, anime.id);
-  (await visit()).switchStyle("today", false);
-  ok(localStorage.getItem(STYLE) === null, "picking today's look while it shows forgets the saved style");
+  player(comic.id, "https://x.fi/?style=today");
+  ok((await visit()).style === "today" && localStorage.getItem(STYLE) === comic.id, "?style=today keeps the saved style");
 
-  player();
+  player(comic.id, `https://x.fi/?style=${painted.id}`);
+  for (let i = 0; i < 2; i++) (await visit()).lose();
+  const own = await visit();
+  ok(own.style === comic.id && own.notice?.includes(comic.name) && !low(), "a style from the address that keeps crashing makes way for the saved one");
+
+  player(comic.id);
+  for (let i = 0; i < 2; i++) (await visit()).lose();
+  (await visit()).lose();
+  ok(!low(), "one crash after a step back does not count the crashes before it");
+  (await visit()).lose();
+  ok(low() && (await visit()).style === painted.id, "the first style gets its own tries after a step back");
+
+  player("today");
   for (let i = 0; i < 2; i++) (await visit()).lose();
   const plain = await visit();
-  ok(low() && plain.style === "today" && !plain.notice, "today's look keeps its own steps after crashes");
+  ok(low() && plain.style === "today" && !plain.notice, "the plain world keeps its own steps after crashes");
   Date.now = realNow;
 }
 

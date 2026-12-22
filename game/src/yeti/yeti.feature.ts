@@ -7,7 +7,7 @@ import { BEAR_VILLAGE } from "../npc/bear";
 import { forestRegistry } from "../world/trees";
 import { fellY } from "../world/fell";
 import { YetiFigure } from "./model";
-import { foundIt, NOTICE_M, stepYeti, yetiDrop, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
+import { foundIt, NOTICE_M, stepYeti, wayRound, yetiDrop, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
 import type { Lair, Pose, ShareHost } from "./share";
 import { progOf } from "../sim/progress";
 import { toast as simToast } from "../sim/state";
@@ -293,9 +293,7 @@ export class YetiGlue implements ShareHost {
       b.z = oz;
       b.yaw += (Math.random() < 0.5 ? -1 : 1) * 0.9;
       // pick a fresh way round, so it never keeps pushing at the same obstacle
-      const a = Math.random() * Math.PI * 2;
-      b.tx = b.x + Math.cos(a) * 60;
-      b.tz = b.z + Math.sin(a) * 60;
+      wayRound(b, px, pz, this.pick);
     }
   }
 

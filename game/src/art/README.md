@@ -43,7 +43,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | More things in the village | `models.villageExtras`: ask `free()` for a clear spot, then `stand()` claims it |
 | The board over each venue's door | `models.venueBoard` |
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
-| Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog) |
+| Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog); a style that draws its own sun places it with [sunDisc.ts](sunDisc.ts) |
 | Shadows, outlines, snow on roofs | `values` |
 | Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
 | Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |

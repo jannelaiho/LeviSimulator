@@ -40,15 +40,17 @@ export function stockAt(night: number, outdoor: boolean): Stock {
 }
 
 /** What the sky tells the ink pass each frame. */
-export const AIR = { night: 0, cloud: 0, snow: 0, storm: 0, aurora: 0, fog: { far: 5000 }, drift: new THREE.Vector2() };
+export const AIR = { night: 0, cloud: 0, snow: 0, storm: 0, aurora: 0, sun: new THREE.Vector4(), fog: { far: 5000 }, drift: new THREE.Vector2() };
 
 export const AIR_PARS = `
 uniform vec4 uAir; // cloud, falling snow, storm, aurora
+uniform vec4 uSun; // see placeSun
 uniform float uFog;
 uniform vec2 uDrift;
 `;
 export const airUniforms = () => ({
   uAir: { value: new THREE.Vector4() },
+  uSun: { value: AIR.sun },
   uFog: { value: 0 },
   uDrift: { value: new THREE.Vector2() },
 });

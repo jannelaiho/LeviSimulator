@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { CHARACTER_BODY_ENABLED } from "../flags";
+import { drawnMotion, type Motion } from "./body/motion";
 import { loc } from "./localMatrix";
 import type { Pose } from "./rig";
 import type { Look } from "./rigTypes";
@@ -9,12 +11,13 @@ export const THIGH = 0.42;
 export const SHIN = 0.42;
 export const LEG = THIGH + SHIN;
 export const TORSO_Y = 0.05;
-export const SHOULDER_X = 0.2;
-export const SHOULDER_Y = 0.48;
+export const SHOULDER_X = CHARACTER_BODY_ENABLED ? 0.165 : 0.2;
+export const SHOULDER_Y = CHARACTER_BODY_ENABLED ? 0.43 : 0.48;
 export const UARM = 0.29;
 export const FARM = 0.27;
-export const NECK_Y = 0.6;
-export const HEAD_TOP = 0.34;
+export const NECK_Y = CHARACTER_BODY_ENABLED ? 0.56 : 0.6;
+export const HEAD_TOP = CHARACTER_BODY_ENABLED ? 0.44 : 0.34;
+export const MOUTH = CHARACTER_BODY_ENABLED ? new THREE.Vector3(0, 0.08, -0.15) : new THREE.Vector3(0, 0.1, -0.12);
 
 export interface BodyFrame {
   root: THREE.Matrix4;
@@ -48,29 +51,32 @@ export function placeRoot(out: THREE.Matrix4, x: number, y: number, z: number, y
   loc(out, base, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
 }
 
-export function placeBody(f: BodyFrame, pose: Pose, stoop: number): void {
-  loc(f.pelvis, f.root, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
-  loc(f.torso, f.pelvis, 0, TORSO_Y, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
-  loc(f.head, f.torso, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
+export function placeBody(f: BodyFrame, pose: Pose, stoop: number, m?: Motion): void {
+  const roll = m?.hipRoll ?? 0;
+  loc(f.pelvis, f.root, m?.hipX ?? 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, roll, "XYZ");
+  loc(f.torso, f.pelvis, 0, TORSO_Y, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll - roll, "XZY");
+  loc(f.head, f.torso, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, m?.headRoll ?? 0, "YXZ");
 }
 
-export function placeArm(a: ArmFrame, torso: THREE.Matrix4, pose: Pose, left: boolean, bulk: number): void {
+export function placeArm(a: ArmFrame, torso: THREE.Matrix4, pose: Pose, left: boolean, bulk: number, m?: Motion): void {
   const side = left ? -1 : 1;
   loc(
     a.upper,
     torso,
     side * SHOULDER_X * bulk,
-    SHOULDER_Y,
+    SHOULDER_Y + (m?.shrug ?? 0),
     0,
     left ? pose.shL : pose.shR,
     side * (left ? pose.twistL : pose.twistR),
-    side * (left ? pose.armOutL : pose.armOutR),
+    side * ((left ? pose.armOutL : pose.armOutR) + (m?.armOut ?? 0)),
     "ZXY",
   );
   loc(a.fore, a.upper, 0, -UARM, 0, left ? pose.elbowL : pose.elbowR, 0, 0, "XYZ");
 }
 
-export function placeFigure(f: BodyFrame, x: number, y: number, z: number, yaw: number, pose: Pose, look: Partial<Look> | null): void {
-  placeRoot(f.root, x, y, z, yaw, pose, look?.scale ?? 1);
-  placeBody(f, pose, look?.stoop ?? 0);
+export function placeFigure(f: BodyFrame, x: number, y: number, z: number, yaw: number, pose: Pose, look: Partial<Look> | null): Motion {
+  const m = drawnMotion(pose);
+  placeRoot(f.root, x, y, z, yaw, m.pose, look?.scale ?? 1);
+  placeBody(f, m.pose, look?.stoop ?? 0, m);
+  return m;
 }

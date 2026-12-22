@@ -50,6 +50,7 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **Shared files.** `game/src/main.ts`, `net/index.ts`, `ui/screens.ts` and `sim/types.ts` are touched by most
   features. Keep edits there small and additive, and rebase often; never reformat or reorder them.
 - **Model gallery.** `npm run dev`, then open `/gallery.html?set=reindeer&run=1&phase=1.2` (or `set=small`) to look at a model on its own and in a gait pose; it prints triangle counts in `document.body.dataset.tris`. Dev only, not in the build.
+- **Character body.** People are one skinned mesh (`game/src/npc/body`, flag `character_body`). Change the shape in `tools/character/shape.mjs` and run `node tools/character/build.mjs`; paint and outfits are in `body/shader.ts`. Look with `/gallery.html?set=people&flags=character_body&act=walk,ski,sit&wear=bare,knit,fur&yaw=3.7&sunz=3`.
 
 ## Camera pitch sign and piste steepness
 

@@ -54,12 +54,20 @@ printf '%s\n' '## Independent review of 1111111' '' 'Verdict: blocking findings'
 ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale.md" --confirm 2>"$tmp/err"
 grep -Fq 'pull request head is now' "$tmp/err"
 printf '%s\n' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/nohash.md"
-! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/nohash.md" --confirm 2>"$tmp/err"
-grep -Fq 'needs a heading' "$tmp/err"
+"$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/nohash.md" --confirm 2>"$tmp/err"
+jq -e '.commit_id == "abcdef1234567" and (.body | startswith("## Independent review of abcdef1234567\n\nVerdict: no blocking findings\n"))' "$POSTED" >/dev/null
+printf '%s\n' '{"commit_id":"abcdef1234567","event":"COMMENT","body":"Verdict: no blocking findings\nIndependent agent review: a separate agent","comments":[{"path":"a","line":1}]}' >"$tmp/nohash.json"
+"$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/nohash.json" --confirm 2>"$tmp/err"
+jq -e '(.body | startswith("## Independent review of abcdef1234567\n\nVerdict:")) and .comments[0].line == 1' "$POSTED" >/dev/null
+"$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.json" --confirm
+jq -e '.body | startswith("## Independent review of abcdef1\n\nVerdict:")' "$POSTED" >/dev/null
+printf '%s\n' '## Independent review of <hash>' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/placeholder.md"
+! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/placeholder.md" --confirm 2>"$tmp/err"
+grep -Fq 'names no commit' "$tmp/err"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale.md" --confirm --force >/dev/null
 # A pull request with thousands of long file names must not overflow the argument limit.
 jq -n '[[range(0;4000) | {filename: ("game/src/" + ("d" * 80) + "/" + tostring + ".ts"), additions: 1, deletions: 0}]]' >"$tmp/big.json"
 "$root/tools/review-pr.sh" handoff 43 --repo upstream/project | grep -Fq 'Initial independent review of abcdef1234567'
 if "$root/tools/review-pr.sh" handoff 43 --repo upstream/project --re-review 2>"$tmp/re.err"; then exit 1; fi
 grep -Fq -- '--re-review needs an earlier review' "$tmp/re.err"
-printf '%s\n' 'PASS review handoff and submission target upstream explicitly, and a Markdown review is posted on the head'
+printf '%s\n' 'PASS review handoff and submission target upstream explicitly, and a Markdown review is posted on the head, with its heading added when missing'

@@ -14,7 +14,8 @@ Usage:
 current head. Write it to a file with a quoted heredoc (<<'EOF') so backticks are not run by the shell.
 The review must carry the lines "Verdict: no blocking findings" (or "Verdict: blocking findings") and
 "Independent agent review: <who>", each on its own line; post refuses it otherwise.
-The heading "## Independent review of <hash>" must name the pull request's current head (7 or more hex digits);
+A review without the heading "## Independent review of <hash>" gets it for the pull request's current head. A heading
+that is there must name that head (7 or more hex digits);
 post refuses a review written for an older commit, because the merge gate reads the latest review. --force
 skips that check, for a review that really covers the head although its heading names another commit.
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
@@ -96,7 +97,7 @@ case "$mode" in
     [ "$re_review" != true ] || [ -n "$previous" ] ||
       fail "--re-review needs an earlier review with a Verdict line on PR $pr; run without --re-review for an initial review"
     printf '%s\n' "$pr_json"
-    printf '\nThe review file needs the heading "## Independent review of %s" and the lines "Verdict: no blocking findings" (or "Verdict: blocking findings") and "Independent agent review: <who>".\n' "$head_sha"
+    printf '\nStart the review file with the heading "## Independent review of %s". It needs the lines "Verdict: no blocking findings" (or "Verdict: blocking findings") and "Independent agent review: <who>".\n' "$head_sha"
     if [ -n "$previous" ] && [ "$previous" != "$head_sha" ]; then
       printf '\nFollow-up review after %s.\n' "$previous"
       printf 'Review `git diff %s %s` and recheck every unresolved blocking finding.\n' \
@@ -171,6 +172,8 @@ case "$mode" in
       missing="$missing a line \"Independent agent review: <who reviewed>, with no part in writing this change.\";"
     [ -z "$missing" ] || fail "the review needs$missing see the template in the review skill"
     head_sha=$(github_retry 'read the pull request head' gh api "repos/$repo/pulls/$pr" --jq .head.sha) || exit 2
+    has_heading=false
+    ! printf '%s\n' "$review_text" | grep -Eiq '^[[:space:]]*(#+[[:space:]]*Independent review([[:space:]]|$)|Independent review of )' || has_heading=true
     # A push can take a few seconds to show on the pull request; wait for the head the review names.
     named=$(printf '%s\n' "$review_text" | sed -n 's/^[[:space:]]*#*[[:space:]]*Independent review of `\{0,1\}\([0-9a-fA-F]\{7,40\}\).*/\1/p' | head -n 1 | tr 'A-F' 'a-f')
     tries=0
@@ -187,7 +190,8 @@ case "$mode" in
         jq -e 'type == "object"' "$review_file" >/dev/null 2>&1 || fail "$review_file starts with { but is not valid JSON"
       fi
       reviewed=$(printf '%s\n' "$review_text" | sed -n 's/^[[:space:]]*#*[[:space:]]*Independent review of `\{0,1\}\([0-9a-fA-F]\{7,40\}\).*/\1/p' | head -n 1 | tr 'A-F' 'a-f')
-      [ -n "$reviewed" ] || fail "the review needs a heading \"## Independent review of <head hash>\" naming the head $head_sha (or pass --force)"
+      [ -n "$reviewed" ] || [ "$has_heading" = false ] ||
+        fail "the heading of the review names no commit; write \"## Independent review of $head_sha\", or leave the heading out and it is added"
       case "$head_sha" in
         "$reviewed"*) ;;
         *) fail "the review is for $reviewed but the pull request head is now $head_sha; review the new head, or pass --force if it still covers it" ;;
@@ -200,14 +204,21 @@ case "$mode" in
     if [ "$local_branch" = "$pr_branch" ] && [ "$(git rev-parse HEAD 2>/dev/null)" != "$head_sha" ]; then
       printf 'review-pr: warning: local HEAD is not the pull request head %s; the review is posted on that head. Push with tools/open-pr.sh if the local commits are meant to be reviewed.\n' "$head_sha" >&2
     fi
+    heading=
+    if [ "$has_heading" = false ]; then
+      heading="## Independent review of $head_sha"
+      printf 'review-pr: added the heading "%s"\n' "$heading" >&2
+    fi
     # A file that starts with { is JSON; one that does not parse is refused, never posted as text.
     if [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" = '{' ]; then
       jq -e 'type == "object"' "$review_file" >/dev/null 2>&1 || fail "$review_file starts with { but is not valid JSON"
       jq -e --arg sha "$head_sha" '.event == "COMMENT" and .commit_id == $sha' "$review_file" >/dev/null ||
         fail "the JSON review must have \"event\": \"COMMENT\" and \"commit_id\": \"$head_sha\" (the current head)"
-      gh api "repos/$repo/pulls/$pr/reviews" --input "$review_file"
+      jq --arg heading "$heading" 'if $heading == "" then . else .body = $heading + "\n\n" + .body end' "$review_file" |
+        gh api "repos/$repo/pulls/$pr/reviews" --input -
     else
-      jq -Rs --arg sha "$head_sha" '{commit_id: $sha, event: "COMMENT", body: .}' "$review_file" |
+      jq -Rs --arg sha "$head_sha" --arg heading "$heading" \
+        '{commit_id: $sha, event: "COMMENT", body: (if $heading == "" then . else $heading + "\n\n" + . end)}' "$review_file" |
         gh api "repos/$repo/pulls/$pr/reviews" --input -
     fi
     ;;

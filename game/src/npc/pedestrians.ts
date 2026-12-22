@@ -1060,7 +1060,9 @@ export class Pedestrians {
         look.jacket = HIVIS;
         look.gear = C("#2a5aa8");
         look.hatType = r.chance(0.5) ? 2 : 0;
-        out.push(this.stander(r, p.x, p.z, outYaw + r.range(-1, 1), artValue("snowShoveller", look), "shovel", "local"));
+        const drawn = artValue("snowShoveller", look);
+        if (drawn !== look) look.drawnAs = drawn;
+        out.push(this.stander(r, p.x, p.z, outYaw + r.range(-1, 1), look, "shovel", "local"));
         return out;
       }
       case "angel": {

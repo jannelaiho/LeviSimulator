@@ -1869,6 +1869,7 @@ export class CharacterBatch {
       pose.boardCarry = false;
       pose.poles = false;
     }
+    look = look.drawnAs ?? look;
     this.drawn++;
     const ground = y;
     if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z);

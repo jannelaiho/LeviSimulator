@@ -15,11 +15,12 @@ const out = await build({
       `await import("./src/render/flagSim.ts");`,
       `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
       `const { ShaderLib } = await import("three");`,
-      `const { CharacterBatch, crowdMaterial, PART } = await import("./src/npc/rig.ts");`,
+      `const { CharacterBatch, crowdMaterial, newPose, PART } = await import("./src/npc/rig.ts");`,
       `const { ownJacket } = await import("./src/npc/body/cast.ts");`,
       `const { makeLook } = await import("./src/npc/look.ts");`,
+      `const { lookToWire } = await import("./src/npcshare/wire.ts");`,
       `const { Rng } = await import("./src/npc/rng.ts");`,
-      `export { BodyMeshes, CharacterBatch, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, Rng, crowdMaterial, drawCrowd, makeLook, ownJacket, snowMaster, ShaderLib, drawBody, flattenBuilding, parseBody, squareExtras };`,
+      `export { BodyMeshes, CharacterBatch, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, Rng, crowdMaterial, drawCrowd, lookToWire, makeLook, newPose, ownJacket, snowMaster, ShaderLib, drawBody, flattenBuilding, parseBody, squareExtras };`,
       `export const body = () => drawn;`,
       `export const people = () => parts;`,
     ].join("\n"),
@@ -127,6 +128,25 @@ const before = JSON.stringify(rolled);
 const master = K.snowMaster(rolled);
 ok(K.ownJacket(master.cast, master) && master.cast.hem > 2, "the snow master wears the long coat");
 ok(JSON.stringify(rolled) === before && master.skin === rolled.skin && master.scale === rolled.scale, "the snow master is still the same person underneath");
+
+const seen = [new K.CharacterBatch(1, "own"), new K.CharacterBatch(1, "styled"), new K.CharacterBatch(1, "master")];
+[rolled, { ...rolled, drawnAs: master }, master].forEach((look, i) => {
+  seen[i].begin();
+  seen[i].add(0, 0, 0, 0, K.newPose(), look, 2);
+  seen[i].end();
+});
+const jacket = (batch) => {
+  const found = [];
+  batch.group.traverse((o) => o.instanceColor && o.count && found.push(...o.instanceColor.array.slice(0, 3)));
+  return found.join();
+};
+ok(jacket(seen[1]) === jacket(seen[2]) && jacket(seen[1]) !== jacket(seen[0]), "a style's look is what gets drawn");
+const sent = (look) => {
+  const wire = [];
+  K.lookToWire(look, wire);
+  return wire.join();
+};
+ok(sent({ ...rolled, drawnAs: master }) === sent(rolled) && sent(master) !== sent(rolled), "friends are told of the person's own clothes, not the style's");
 
 let refused = false;
 const strange = { onBeforeCompile() {} };

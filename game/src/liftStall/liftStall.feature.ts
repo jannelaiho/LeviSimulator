@@ -4,6 +4,7 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { hash01 } from "../npc/rng";
 import type { SimState } from "../sim";
 import { AHEAD_M, HOLD_S, MIN_GAP_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, stallAt, stalls, talk, tip } from "./rules";
+import { artMaterial } from "../art/hooks";
 
 declare module "../features/context" {
   interface Handles {
@@ -18,7 +19,7 @@ type StallSt = ReturnType<typeof createState>;
 function buildRider(): THREE.Group {
   const rider = new THREE.Group();
   const part = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+    const m = new THREE.Mesh(geo, artMaterial("things", new THREE.MeshLambertMaterial({ color })));
     m.position.set(x, y, z);
     rider.add(m);
   };

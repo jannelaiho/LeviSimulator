@@ -142,7 +142,7 @@ function missedRound(w: Link, g: HeardGame): boolean {
   const answered = !seat || seat.score !== o.score || seat.misses !== o.misses;
   if (o.data[0] !== g.host || o.data[1] !== g.run || g.turn !== o.data[2] || answered) {
     w.mine = null;
-    return answered;
+    return answered && !seat?.out;
   }
   if (now() - o.at >= RESEND_S) {
     o.at = now();
@@ -254,7 +254,10 @@ function frame(w: Link): void {
     w.awayAt = 0;
     // the host knows us by our id: back under another one, the seat is no longer ours
     if (!w.net.resumed || w.net.selfId !== w.id) dropGame(w, Infinity);
-    else if (w.follow.game) w.follow.game.heard = t;
+    else {
+      if (w.follow.game) w.follow.game.heard = t;
+      if (w.mine) w.mine.at = -Infinity;
+    }
   }
   w.id = w.net.selfId;
   if (w.molkky.hosting) {

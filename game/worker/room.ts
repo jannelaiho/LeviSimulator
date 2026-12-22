@@ -1100,6 +1100,7 @@ export class Room extends DurableObject<Env> {
         return;
       }
       this.dropCast(["M", OP_GONE, id, c.a.id]);
+      this.saveDrops(); // at once: a restart must not lay out again what somebody has taken
       this.dropsStash();
       return;
     }
@@ -1120,12 +1121,16 @@ export class Room extends DurableObject<Env> {
         } catch {}
   }
 
+  private saveDrops(): void {
+    this.dropsSaved = this.drops.ver;
+    void this.ctx.storage.put("drops", this.drops.snapshot());
+  }
+
   private dropsStash(): void {
     if (this.drops.ver !== this.dropsSaved)
       this.dropsSaveTimer ??= setTimeout(() => {
         this.dropsSaveTimer = null;
-        this.dropsSaved = this.drops.ver;
-        void this.ctx.storage.put("drops", this.drops.snapshot());
+        this.saveDrops();
       }, 2000);
     try {
       let h: WebSocket | null = this.dpHolder && this.conns.get(this.dpHolder)?.a.id ? this.dpHolder : null;

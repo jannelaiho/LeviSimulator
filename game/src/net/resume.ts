@@ -22,6 +22,13 @@ export class SeatPatience {
   }
 }
 
+type RideAt = { x: number; z: number; kind: string };
+
+/** A driver back from a lost connection can be far ahead; anyone else with the driver's old id counts only if beside us. */
+export function sameRide(ride: RideAt & { nick: string }, car: RideAt, driverNick: string | undefined): boolean {
+  return Math.hypot(car.x - ride.x, car.z - ride.z) < 30 || (driverNick === ride.nick && car.kind === ride.kind);
+}
+
 export const CLOSE_RECONNECTING = 4000;
 
 export function keepsSlot(code: number): boolean {

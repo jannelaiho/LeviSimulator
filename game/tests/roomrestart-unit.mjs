@@ -31,8 +31,8 @@ const wait = (ms) => {
 };
 globalThis.WebSocketRequestResponsePair = class {};
 
-const { Room, PROTO, PK, PARKED_LEN, DROP_TAG, OP_DROP, CODE_DRINK } = await loadRoom(
-  `export { PROTO, PK, PARKED_LEN } from "./src/net/protocol.ts"; export { DROP_TAG, OP_DROP, CODE_DRINK } from "./src/drops/proto.ts";`,
+const { Room, PROTO, PK, PARKED_LEN, DROP_TAG, OP_DROP, OP_GRAB, CODE_DRINK } = await loadRoom(
+  `export { PROTO, PK, PARKED_LEN } from "./src/net/protocol.ts"; export { DROP_TAG, OP_DROP, OP_GRAB, CODE_DRINK } from "./src/drops/proto.ts";`,
 );
 
 class Socket {
@@ -165,6 +165,16 @@ const tok = (n) => n.toLowerCase().repeat(3);
   await s.start();
   wait(32_000);
   ok(!s.disk.get("roster").players.length, "a restarted room nobody comes back to forgets them by itself");
+}
+{
+  const [s, p] = await room(...TWO);
+  s.room.conns.get(p.ws).a.s = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  await s.say(p.ws, [DROP_TAG, OP_DROP, 1, CODE_DRINK, 0, 0, 0, 0, 0, 0]);
+  wait(3000);
+  await s.say(p.ws, [DROP_TAG, OP_GRAB, s.room.drops.items[0][0] ?? s.room.drops.items[0].id]);
+  ok(!s.room.drops.items.length, "the thing on the ground is picked up");
+  await s.start();
+  ok(!s.join("Aino", tok("Aino")).w.drops, "a restart right after does not lay it out again");
 }
 {
   const [s] = await room(...TWO);

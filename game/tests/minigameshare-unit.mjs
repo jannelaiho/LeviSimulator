@@ -373,6 +373,22 @@ check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "a
   check(!marks().length && turns.join() === "true,false", "a friend who missed a whole round gets a new turn, once");
 
   start();
+  throwOne();
+  marks();
+  t += 1000;
+  drop(2);
+  back();
+  hostSays(me(12, 0));
+  check(marks().length === 1, "a throw from just before the drop is sent as soon as the host is heard again");
+
+  start();
+  throwOne();
+  marks();
+  turns.length = 0;
+  hostSays({ ...me(12, 3), seats: m.packSeats([...fresh.seats, { score: 12, misses: 3, out: true }]) });
+  check(turns.join() === "false", "a throw that put them out gives no new turn");
+
+  start();
   drop(26);
   check(gone === 1, "away for too long, they get their stake back");
   start();
@@ -396,11 +412,20 @@ check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "a
   const g = Object.create(m.Molkky.prototype);
   let begun = 0;
   Object.assign(g, { guest: true, mySeat: 3, turn: 3, phase: "wait", players: [{}, {}, {}, {}], beginTurn: () => begun++ });
-  const heard = { turn: 3, friends: [5, 0], seats };
+  const heard = { turn: 3, friends: [5, 0], seats: seats.map(() => ({ score: 5, misses: 0, out: false })) };
   g.guestRoster(heard, []);
   check(!begun, "a friend waiting for their own throw's result does not throw again");
   g.guestRoster(heard, [], true);
   check(begun === 1, "but does when the result was missed and it is their turn anew");
+  const wonBy = (seat) => ({ ...heard, seats: heard.seats.map((q, i) => (i === seat ? { ...q, score: 50 } : q)) });
+  let t = table({ phase: "wait", turn: 3 });
+  t.g.guestRoster(wonBy(3), [], true);
+  t.g.hostGone();
+  check(t.ends().length === 1 && t.ends()[0].won && t.ends()[0].pot === 40, "a friend who missed the news of their own win gets the pot, once");
+  t = table({ phase: "wait", turn: 3 });
+  t.g.guestRoster(wonBy(1), []);
+  t.g.hostGone();
+  check(t.ends().length === 1 && !t.ends()[0].won && !t.ends()[0].refund, "and one who missed somebody else's has lost");
 }
 
 if (failures) {

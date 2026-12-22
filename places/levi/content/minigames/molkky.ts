@@ -1189,6 +1189,8 @@ export class Molkky implements Minigame {
           friend: i >= FRIEND_SEAT0 ? g.friends[i - FRIEND_SEAT0] : 0,
         };
     });
+    const won = g.seats.findIndex((q) => q.score === 50);
+    if (this.phase === "wait" && won >= 0) return this.finish(won, won, 0);
     if (this.phase === "wait" && (newTurn || g.turn !== this.turn)) {
       this.turn = g.turn;
       this.beginTurn();

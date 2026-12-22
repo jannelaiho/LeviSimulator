@@ -9,6 +9,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { cueHand } from "../hands/cue";
 import { runIdle } from "../idle";
 import { waitsForSharedClock } from "../lastParcels/rules";
+import type { IndoorFigure } from "../interiors";
 import { worldMinutes } from "../net/worldMinutes";
 import { type Ctx, unseen } from "../npc/common";
 import { FEAT, type Look } from "../npc/rig";
@@ -23,7 +24,7 @@ import { clamp } from "../sim/state";
 import { TIME_SCALE } from "../sim/timeScale";
 import type { SimState } from "../sim/types";
 import { Costumes, MASK, type MaskKind, woolOf } from "./costume";
-import { goatAt, goatRoute, PACE, phaseAt, RoutePlan, type Phase, type Spot } from "./route";
+import { goatAt, goatRoute, isIndoors, PACE, phaseAt, RoutePlan, type Phase, type Spot } from "./route";
 import {
   BUS_FARE,
   DANCE_S,
@@ -59,8 +60,10 @@ const EVENING_S = ((END_H - START_H) * 60) / TIME_SCALE;
 const TURN_RATE = 5;
 const WALL_CLEAR_M = 0.6;
 const HIDE_AT_FIRST_S = 20;
+const DOOR_HEARD_S = 2;
 const COAT_SEEN_M = 180;
 const LANTERN_NEAR_M = 20;
+const ROOM_GLOW = 0.08;
 
 const KEYS = ["goat-bark", "goat-sack", "goat-straw", "goat-soot"];
 const MASKS: Record<string, MaskKind> = { "goat-bark": MASK.bark, "goat-sack": MASK.sack, "goat-straw": MASK.straw, "goat-soot": MASK.soot };
@@ -99,6 +102,8 @@ export class NuuttiGoats {
   /** other players out in the coat: id to the real second they last said so */
   readonly friends = new Map<number, number>();
   readonly costumes = new Costumes();
+  /** the coats of whoever is in the same room, made when the first one is worn there */
+  indoors: Costumes | null = null;
   readonly actors = new Actors();
   private readonly events;
   private readonly net;
@@ -126,6 +131,7 @@ export class NuuttiGoats {
   private saidWornAt = 0;
   private fedDay = -1;
   private offstage = false;
+  private haveSetOut = false;
   private players = 0;
 
   constructor(private readonly ctx: AppContext) {
@@ -169,12 +175,17 @@ export class NuuttiGoats {
 
   private stand(c: Ctx): void {
     this.offstage = false;
-    // stepping off the bus they appear unseen; later on, after a load, they are simply there
-    const atOnce = c.fill || this.secs > HIDE_AT_FIRST_S;
+    const route = goatRoute.now!;
+    // without a house to come out of they appear unseen at first; later on, after a load, they are simply there
+    const atOnce = c.fill || route.porch || this.secs > HIDE_AT_FIRST_S;
     for (let i = 0; i < GOATS; i++) {
       const p = this.spots[i];
       const y = c.world.heightAt(p.x, p.z);
       const fresh = !this.actors.placed(KEYS[i]);
+      if (isIndoors(route, this.phase, p)) {
+        this.offstage = true;
+        continue;
+      }
       if (fresh && !atOnce && !unseen(c, p.x, y, p.z, 160)) {
         this.offstage = true;
         continue;
@@ -244,7 +255,13 @@ export class NuuttiGoats {
     const doors = this.cabins.doors;
     if (this.planning || !season().nuutti || !doors.length) return;
     this.planning = true;
-    const plan = new RoutePlan(this.ctx.world.features.roads, doors, EVENING_S, (x, z) => !wallsOf(this.ctx.world).pushOut(x, z, WALL_CLEAR_M));
+    const plan = new RoutePlan(
+      this.ctx.world.features.roads,
+      doors,
+      EVENING_S,
+      (x, z) => !wallsOf(this.ctx.world).pushOut(x, z, WALL_CLEAR_M),
+      this.ctx.world.doors,
+    );
     runIdle(() => {
       goatRoute.now = plan.step();
       return goatRoute.now !== null;
@@ -271,6 +288,9 @@ export class NuuttiGoats {
   }
 
   private makeNoise(dt: number, s: SimState): void {
+    const setOut = !!goatRoute.now?.porch && this.phase.leg === 0 && this.spots[0].walking;
+    if (setOut && !this.haveSetOut && this.secs < DOOR_HEARD_S && !s.interior) this.sound("door", this.spots[0].x, this.spots[0].z);
+    this.haveSetOut = setOut;
     this.knockLeft -= dt;
     this.hush -= dt;
     const door = this.doorNow;
@@ -504,16 +524,30 @@ export class NuuttiGoats {
     this.shine(!s.interior && c.lantern.visible && Math.hypot(lamp.x - s.player.x, lamp.z - s.player.z) < LANTERN_NEAR_M);
   }
 
+  readonly dressRoom = (figures: readonly IndoorFigure[]): void => {
+    if (!this.indoors && !figures.some(this.coatShows)) return;
+    if (!this.indoors) {
+      this.indoors = new Costumes([MASK.spare]);
+      this.indoors.glow.value = ROOM_GLOW;
+      this.ctx.get("interiors").scene.add(this.indoors.group);
+    }
+    this.indoors.begin();
+    for (const f of figures) if (this.coatShows(f)) this.indoors.put(MASK.spare, f.x, f.y, f.z, f.yaw, f.pose, f.look);
+    this.indoors.end(true);
+  };
+
+  private readonly coatShows = (f: IndoorFigure): boolean => !f.bare && (f.id < 0 ? this.inCoat : this.friends.has(f.id));
+
   private shine(on: boolean): void {
     if (on && quality.tier === "high") {
       const { x, y, z } = this.costumes.lantern.position;
       this.light.x = x;
       this.light.y = y - 0.1;
       this.light.z = z;
-      this.ctx.world.pinLight?.(this.light);
+      this.ctx.world.pinLight?.(this.light, true);
       this.pinned = true;
     } else if (this.pinned) {
-      this.ctx.world.pinLight?.(null);
+      this.ctx.world.pinLight?.(null, true);
       this.pinned = false;
     }
   }
@@ -531,12 +565,14 @@ export class NuuttiGoats {
     if (i >= 0) this.ctx.npcs.extras.splice(i, 1);
     this.ctx.scene.remove(this.costumes.group);
     this.costumes.dispose();
+    this.indoors?.group.removeFromParent();
+    this.indoors?.dispose();
     goatRoute.now = null;
   }
 }
 
 export default defineFeature("nuutti", {
-  after: ["events", "season", "net", "cabins"],
+  after: ["events", "season", "net", "cabins", "interiors"],
   mount(ctx) {
     const goats = new NuuttiGoats(ctx);
     goats.planAhead();
@@ -547,6 +583,10 @@ export default defineFeature("nuutti", {
       else goats.update(f.dt, f.state);
     });
     ctx.onFrame("afterRemotes", (f) => goats.dressPlayers(f.state));
+
+    const inRooms = ctx.get("interiors").afterDraw;
+    inRooms.push(goats.dressRoom);
+    ctx.onDispose(() => void inRooms.splice(inRooms.indexOf(goats.dressRoom), 1));
 
     ctx.onDispose(net.listenQuest(NUUTTI_QID, (id, nick, op, data) => goats.hear(id, nick, op, data)));
 

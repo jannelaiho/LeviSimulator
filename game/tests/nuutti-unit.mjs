@@ -17,6 +17,8 @@ export { doneEncounters } from "./src/events/done.ts";
 export * from "./src/nuutti/rules.ts";
 export * from "./src/nuutti/route.ts";
 export * from "./src/nuutti/wire.ts";
+export { newPose } from "./src/npc/rig.ts";
+export { toLook } from "./src/net/identity.ts";
 export { NuuttiGoats } from "./src/nuutti/nuutti.feature.ts";
 `);
 
@@ -37,7 +39,7 @@ M.seasonFrame(helsinki(14, 0), 1);
 ok(changes === 2, "a game left running makes new plans when the day begins and when it ends");
 
 const r = buildWorld(M);
-const W = r.world;
+const W = Object.assign(r.world, { doors: r.town.doors });
 const goatsOn = (d) => {
   M.seasonFrame(helsinki(d, 12), 1);
   return Array.from({ length: 40 }, (_, i) => M.dayPlan(i + 2, r.places).filter((h) => h.kind === "nuutti"));
@@ -55,7 +57,7 @@ const cabins = M.CABINS.map((c) => ({
 const EVENING = 960;
 const free = (x, z) => !M.wallsOf(W).pushOut(x, z, 0.6);
 const planned = () => {
-  const plan = new M.RoutePlan(r.f.roads, cabins, EVENING, free);
+  const plan = new M.RoutePlan(r.f.roads, cabins, EVENING, free, r.town.doors);
   let route = null;
   while (!route) route = plan.step();
   return route;
@@ -349,11 +351,11 @@ go(early, trip().time);
 ok(goats.inCoat && early.nuutti.day === M.seedDay(today), "going online the same evening keeps the coat");
 
 const watcher = trip();
-go(watcher, eveningOf(sharedDay).start + 5);
-beside(watcher);
+const start = eveningOf(sharedDay).start;
+go(watcher, start);
 const inView = {
   fill: false,
-  cam: { x: watcher.player.x, y: W.heightAt(watcher.player.x, watcher.player.z) + 2, z: watcher.player.z },
+  cam: { x: 0, y: 0, z: 0 },
   frustum: { intersectsSphere: () => true },
   world: W,
   batch: { glow: { value: 0 }, add() {} },
@@ -361,13 +363,63 @@ const inView = {
   dt: 0.016,
   time: 0,
 };
-extras[0](inView);
-ok(goats.costumes.worn === 0 && goats.meetLabel(watcher) === null, "nobody pops up in view as the bus leaves, and nobody unseen offers anything");
+const seenFrom = () => {
+  beside(watcher);
+  Object.assign(inView.cam, { x: watcher.player.x, z: watcher.player.z, y: W.heightAt(watcher.player.x, watcher.player.z) + 2 });
+  extras[0](inView);
+  return goats.costumes.worn;
+};
+ok(route.porch && seenFrom() === 0 && goats.meetLabel(watcher) === null, "at 16:00 they are still indoors, and nobody unseen offers anything");
+const porch = r.town.doors.reduce((a, d) => {
+  const near = (q) => Math.hypot(q.x - route.stops[0].x, q.z - route.stops[0].z);
+  return near(d) < near(a) ? d : a;
+});
+const cameOut = [];
+let farthest = 0;
+for (let t = 0; t < 10; t += 0.05) {
+  go(watcher, start + t * 0.5);
+  const n = seenFrom();
+  while (cameOut.length < n) {
+    const g = goats.spots[cameOut.length];
+    cameOut.push(t);
+    farthest = Math.max(farthest, Math.hypot(g.x - porch.x, g.z - porch.z));
+  }
+}
+ok(
+  cameOut.length === M.GOATS && farthest < 1 && cameOut.every((t, i) => !i || t - cameOut[i - 1] > 0.5),
+  `watched from close by, they come out of a door one by one (${farthest.toFixed(2)} m from it)`,
+);
+ok(goats.meetLabel(watcher) !== null, "then there is something to do");
+go(watcher, start);
+seenFrom();
 go(watcher, doorTime(1));
-beside(watcher);
-Object.assign(inView.cam, { x: watcher.player.x, z: watcher.player.z, y: W.heightAt(watcher.player.x, watcher.player.z) + 2 });
-extras[0](inView);
-ok(goats.costumes.worn === M.GOATS && goats.meetLabel(watcher) !== null, "whoever loads the game facing them sees them at once");
+ok(seenFrom() === M.GOATS && goats.meetLabel(watcher) !== null, "whoever loads the game facing them sees them at once");
+
+const roomScene = {
+  children: [],
+  add(o) {
+    this.children.push(o);
+  },
+};
+handles.interiors = { scene: roomScene };
+const figure = (id, extra) => ({ id, x: 1, y: 0, z: 1, yaw: 0, pose: M.newPose(), look: M.toLook([1, 2, 3, 4, 5, 0, 0]), flags: 0, bare: false, ...extra });
+const visitor = trip({ interior: { id: `${cabins[1].id}:xyz` } });
+go(visitor);
+goats.dressRoom([figure(-1), figure(9)]);
+ok(!goats.indoors && !roomScene.children.length, "nothing is made for a room where nobody wears the coat");
+visitor.nuutti = { ...worn, day: M.seedDay(today) };
+const inside = { ...visitor };
+go(inside);
+net.remotes.map.set(9, friend);
+goats.hear(9, "Testi", "prog", [1]);
+goats.dressRoom([figure(-1), figure(9), figure(10)]);
+ok(goats.indoors.worn === 2 && roomScene.children.length === 1, "in a room both goats keep the coat on, and a third guest does not get one");
+goats.dressRoom([figure(-1, { bare: true }), figure(9, { bare: true })]);
+ok(goats.indoors.worn === 0, "nobody wears it in the sauna");
+goats.dressRoom([figure(9)]);
+goats.hear(9, "Testi", "prog", [0]);
+goats.dressRoom([figure(9)]);
+ok(goats.indoors.worn === 0 && goats.indoors.group.children.every((m) => !m.visible), "a coat taken off, or taken out of the room, is not drawn");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

@@ -23,6 +23,7 @@ export default defineFeature("guide", {
       places: events.places,
       toast: (text, kind = "info") => ctx.toast(text, kind),
       target: (t) => (events.guideTarget = t),
+      targeted: () => events.guideTarget,
       openGuide: (id) => phone.openAt("guide", id),
       closePhone: () => phone.close(),
       openApp: (a) => (a === "map" ? (phone.close(), ctx.ui.toggleMap(true)) : phone.openAt(a === "friends" ? "calls" : a)),

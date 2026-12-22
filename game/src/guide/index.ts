@@ -11,7 +11,8 @@ import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type Interaction
 import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
-import { activeEntries, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
+import { activeEntries, atNight, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
+import { tipBeats, tipTurn } from "./tipRules";
 import { onTouch } from "../ui/touchTexts";
 
 export interface GuideOptions {
@@ -21,7 +22,9 @@ export interface GuideOptions {
   commands: Command[];
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
   places: Places | null;
-  target: (t: { x: number; z: number; label: string; icon: string } | null) => void;
+  target: (t: GuideTarget | null) => void;
+  /** what the map points at now, also when the player set it on the big map */
+  targeted: () => GuideTarget | null;
   openGuide: (id?: string) => void;
   closePhone: () => void;
   openApp: (app: GuideApp) => void;
@@ -45,6 +48,8 @@ export interface GuideOptions {
   live: (kind: string) => boolean;
 }
 
+type GuideTarget = { x: number; z: number; label: string; icon: string };
+
 export interface MapPoi {
   x: number;
   z: number;
@@ -57,8 +62,6 @@ const STORE = "levi.guide.v1";
 const HINT_KEY = "levi.guide.hint";
 const FIRST_S = 120;
 const AFTER_ARRIVAL_S = 60;
-const GAP_S = 600;
-const MAX_TIPS = 3;
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 
 const CSS = `
@@ -85,9 +88,12 @@ export class Guide {
   private crime: CrimeSpots | null = null;
   private pois: MapPoi[] | null = null;
   private wp: { id: string; x: number; z: number; name: string } | null = null;
+  private pin: GuideTarget | null = null;
   private playT = 0;
   private lastTip = -1e9;
   private tips = 0;
+  /** the arrival steps were on in this session */
+  private newcomer = false;
   private checkT = 0;
   private d: { tipped: string[] } = { tipped: [] };
   readonly log: string[] = [];
@@ -325,10 +331,25 @@ export class Guide {
   }
 
   setWaypoint(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {
-    this.wp = { id: e.id, x: p.x, z: p.z, name: e.name };
-    this.o.target({ x: p.x, z: p.z, label: e.name, icon: e.icon });
+    this.mark(e, p);
     this.o.closePhone();
     this.o.toast(`${e.name}: marked on your map. Follow the arrow.`, "info");
+  }
+
+  hasMark(): boolean {
+    return !!this.o.targeted();
+  }
+
+  private mark(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {
+    this.wp = { id: e.id, x: p.x, z: p.z, name: e.name };
+    this.pin = { x: p.x, z: p.z, label: e.name, icon: e.icon };
+    this.o.target(this.pin);
+  }
+
+  private unmark(): void {
+    this.wp = null;
+    if (this.o.targeted() === this.pin) this.o.target(null);
+    this.pin = null;
   }
 
   isMarked(id: string): boolean {
@@ -336,8 +357,7 @@ export class Guide {
   }
 
   clearWaypoint(): void {
-    this.wp = null;
-    this.o.target(null);
+    this.unmark();
     this.draw();
   }
 
@@ -345,8 +365,7 @@ export class Guide {
     const s = this.o.getState();
     if (s.interior || driveOf(s).taxi || (s.player.mode !== "walk" && s.player.mode !== "ski")) return;
     this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name: e.name, x: p.x, z: p.z } });
-    this.wp = { id: e.id, x: p.x, z: p.z, name: e.name };
-    this.o.target({ x: p.x, z: p.z, label: e.name, icon: e.icon });
+    this.mark(e, p);
     window.setTimeout(() => this.o.openApp("taxi"), 150);
   }
 
@@ -368,10 +387,11 @@ export class Guide {
   update(dt: number, playing: boolean, paused: boolean): void {
     if (!playing) return;
     const s = this.o.getState();
+    // the player put their own pin on the big map instead
+    if (this.wp && this.o.targeted() !== this.pin) this.unmark();
     if (this.wp && Math.hypot(this.wp.x - s.player.x, this.wp.z - s.player.z) < 14) {
       const e = activeEntries().find((q) => q.id === this.wp!.id);
-      this.wp = null;
-      this.o.target(null);
+      this.unmark();
       if (e) this.o.toast(`${e.name}: you're here. ${e.how}`, "good");
     }
     if (paused) return;
@@ -379,17 +399,23 @@ export class Guide {
     if ((this.checkT -= dt) > 0) return;
     this.checkT = 5;
     if (this.o.arriving()) {
+      this.newcomer = true;
       this.playT = FIRST_S - AFTER_ARRIVAL_S;
       this.lastTip = -1e9;
       this.tips = 0;
       return;
     }
-    if (this.playT < FIRST_S || this.tips >= MAX_TIPS || this.playT - this.lastTip < GAP_S || this.wp) return;
+    const sinceTip = this.playT - this.lastTip;
+    const turn = tipTurn(this.newcomer, atNight(hourOfDay(s)), sinceTip, this.tips);
+    if (this.playT < FIRST_S || turn === "none" || this.wp) return;
     if (s.blackout || s.player.mode === "drive") return;
     const c = this.ctx();
-    let best: { e: GuideEntry; text: string; d: number } | null = null;
+    let best: { e: GuideEntry; text: string; d: number; night: boolean } | null = null;
     for (const e of activeEntries()) {
-      if (!e.tip || this.d.tipped.includes(e.id) || this.doneOf(e, c) !== false || this.openOf(e, c) === false) continue;
+      const night = !!e.night && atNight(c.hour);
+      const done = this.doneOf(e, c);
+      if (!e.tip || this.d.tipped.includes(e.id) || done || (done === null && !night) || this.openOf(e, c) === false) continue;
+      if (turn === "night" && !night) continue;
       const p = this.posOf(e, c);
       if (!p) continue;
       const d = Math.hypot(p.x - s.player.x, p.z - s.player.z);
@@ -400,7 +426,7 @@ export class Guide {
       } catch {
         text = null;
       }
-      if (text && (!best || d < best.d)) best = { e, text, d };
+      if (text && tipBeats({ night, d }, best)) best = { e, text, d, night };
     }
     if (!best) return;
     if (!notify({ app: "guide", key: "guide.tip", text: best.text, item: best.e.id, icon: "guide" })) return;

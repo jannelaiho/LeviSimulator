@@ -19,6 +19,7 @@ let calm = false;
 let toastKey = "";
 let warnKey = "";
 let lastDay = -1;
+let lastDate = "";
 let debugMounted = false;
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -207,8 +208,9 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   applyUrlForce(now);
   mountDebug();
   const day = Math.floor(now / 1440) + 1;
-  if (day !== lastDay) {
+  if (day !== lastDay || sea.dateKey !== lastDate) {
     lastDay = day;
+    lastDate = sea.dateKey;
     wx.today = forecastLine(day, sea.id);
     wx.tomorrow = forecastLine(day + 1, sea.id);
   }

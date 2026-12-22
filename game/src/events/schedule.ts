@@ -1,6 +1,7 @@
 import { eventOfDay } from "../weather/events";
 import { season } from "../season";
 import { keepsChristmasPeace } from "../season/christmasEve";
+import { auroraHours, lightNight, onceDark } from "../season/evening";
 import { letsTheSunIn } from "../season/firstSunrise";
 import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
@@ -100,6 +101,9 @@ export function mmToClock(m: number): string {
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 
+const TORCH_DARK_DEG = 3;
+const FIREWORKS_DARK_DEG = 4;
+
 function stormOf(day: number): [number, number] | null {
   if (day === 1 || r(day, "storm") > 0.28) return null;
   const st = 10 * 60 + Math.floor(r(day, "storm", 1) * 6) * 60;
@@ -110,6 +114,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
   const D = (day - 1) * 1440;
   const out: Happening[] = [];
   const wd = weekday(day);
+  const { sun, christmasEve, firstSunrise } = season();
   const add = (kind: HappeningKind, icon: string, title: string, place: string, blurb: string, at: Pt, h0: number, h1: number, lead = 45, surprise = false) => {
     const start = D + Math.round(h0 * 60),
       end = D + Math.round(h1 * 60);
@@ -187,12 +192,14 @@ export function dayPlan(day: number, P: Places): Happening[] {
     add("sauna", "🧖", "Sauna marathon & avanto dip", `at the ${P.sauna.name}`, "last one in the löyly wins €100", doorFront(P.sauna, 3), 15.5, 16.5, 40);
   add("bigair", "🎿", "Big Air contest", `on ${P.kicker.name}`, "register at the judges' table (E), best jump wins €200", P.kicker.table, 15.5, 17, 45);
   if (P.foam) add("foam", "🫧", "Foam party & ski-boot disco", `at ${P.foam.name}`, "foam cannons at the door, boots on", doorFront(P.foam, 5), 16, 17.5, 40);
-  add("torch", "🔥", "Torchlight descent", `on the ${P.torch.name}`, "free glögi at the bottom!", P.torch.base, 18, 20, 50);
+  const torch = onceDark(sun, 18, TORCH_DARK_DEG, 23);
+  add("torch", "🔥", "Torchlight descent", `on the ${P.torch.name}`, "free glögi at the bottom!", P.torch.base, torch, torch + 2, 50);
   if (P.karaoke)
     add("karaoke", "🎤", "Après-ski karaoke night", `at ${P.karaoke.name}`, "sign up on stage (E), the crowd is the jury", P.karaoke.door, 19, 22.5, 40);
   if (P.arena) add("live", "🎸", `Live tonight at ${P.arena.name}`, `at ${P.arena.name}`, "doors 21:00, queue starts early", doorFront(P.arena, 4), 21, 26, 60);
   if (wd === 4 || wd === 5 || r(day, "polttarit") < 0.35)
     add("polttarit", "👰", "Polttarit on the loose", "around the village bars", "a bachelor party in costumes; they have dares (E)", P.barRoute[0], 20, 25, 30);
+  const rockets = onceDark(sun, 22, FIREWORKS_DARK_DEG, 24);
   if (day === 1 || wd === 4 || wd === 5)
     add(
       "fireworks",
@@ -201,8 +208,8 @@ export function dayPlan(day: number, P: Places): Happening[] {
       "above the village square",
       "best seen from the square",
       P.square,
-      22,
-      22.75,
+      rockets,
+      rockets + 0.75,
       60,
     );
   const ch = 13 + Math.floor(r(day, "celeb") * 7 * 4) / 4;
@@ -241,9 +248,9 @@ export function dayPlan(day: number, P: Places): Happening[] {
     let a0 = 19.5 + Math.floor(r(day, "aurora", 1) * 10) * 0.25;
     if (day === 1) a0 = 20.5;
     if (storm && storm[1] / 60 > a0 - 1) a0 = Math.max(a0, storm[1] / 60 + 1);
-    add("aurora", "🌌", "Revontulet (northern lights)", "in the northern sky", "look north!", P.square, a0, a0 + 1.5 + r(day, "aurora", 2) * 1.5, 0, true);
+    const hours = auroraHours(sun, a0, 1.5 + r(day, "aurora", 2) * 1.5);
+    if (hours) add("aurora", "🌌", "Revontulet (northern lights)", "in the northern sky", "look north!", P.square, ...hours, 0, true);
   }
-  const { christmasEve, firstSunrise } = season();
   const plan = out.filter((h) => (!christmasEve || keepsChristmasPeace(h.kind, (h.start - D) / 60)) && (!firstSunrise || letsTheSunIn(h.kind)));
   return plan.sort((a, b) => a.start - b.start);
 }
@@ -265,6 +272,7 @@ export { HERD_REACH };
 export const HERD_SIZE = 6;
 
 export function auroraForecast(plan: Happening[]): string {
+  if (lightNight(season().sun)) return "Aurora forecast: none until autumn, the nights are too light";
   return plan.some((h) => h.kind === "aurora")
     ? "Aurora forecast: KP 5 — good chance after dark, look north"
     : "Aurora forecast: KP 1 — cloudy with a chance of disappointment";

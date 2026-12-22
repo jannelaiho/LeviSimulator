@@ -497,7 +497,7 @@ function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   l.light(4, h - 0.3, -1, "#2fd6ff", 6, 12, "disco");
   l.light(0, h - 0.5, 2.5, "#9a4bff", 5, 12, "pulse");
   l.light(bx, 2.6, (bz0 + bz1) / 2, "#ff9ad8", 3, 7);
-  return l.build("club", inp.id, inp.name, "Bass so loud the snow outside is vibrating. Someone is wearing sunglasses. It's polar night.", seed, {
+  return l.build("club", inp.id, inp.name, "Bass so loud the snow outside is vibrating. Someone is wearing sunglasses. Indoors.", seed, {
     hemi: { sky: "#6a4c9a", ground: "#100818", i: 0.45 },
     background: "#050308",
     spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },

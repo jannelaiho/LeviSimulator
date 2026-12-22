@@ -11,7 +11,7 @@ import { fallingSnowVisual, stormVisual } from "./stormVisual";
 import { quality } from "../render/quality";
 import { place } from "../place";
 import { lowSunShare, sunEdge } from "../season/firstSunrise";
-import { sunAltAz, type SunPos } from "../season/solar";
+import { sunAltAz, type SunPos, twilightOf } from "../season/solar";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
 
@@ -372,8 +372,7 @@ export class Sky {
     // Twilight is the sun between 13 and 3 degrees below the horizon, whatever the season's day length.
     const dh0 = ((((h - (weather.sunNoon ?? 12) + 12) % 24) + 24) % 24) - 12;
     const sunDeg = sunAltAz(place.latitude, weather.sunElev ?? -0.03, dh0, _pos).alt / DEG;
-    const x = (sunDeg + 13) / 10;
-    const t = THREE.MathUtils.smoothstep(Math.min(Math.max(x, 0), 1), 0, 1);
+    const t = twilightOf(sunDeg);
     this.twilight = t;
     const noon0 = t * (1 - THREE.MathUtils.smoothstep(Math.abs(dh0), 1, 3)) * (1 - 0.4 * weather.cloud);
     const u = this.domeMat.uniforms;

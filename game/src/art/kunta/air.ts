@@ -111,7 +111,6 @@ export function readSky(sky: ArtSkyFrame): void {
   AIR.storm = Math.max(sky.blizzard, 0.86 * smooth(sky.snow, 0.6, 1) * smooth(sky.wind, 3.5, 11), Math.min(1, whiteout.opacity * 3));
   AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value));
   AIR.wind = sky.wind;
-  AIR.fogFar = sky.fog.far;
 }
 
 export const inTheAir = {
@@ -178,10 +177,11 @@ export const inTheAir = {
     m.blending = THREE.NormalBlending;
     m.onBeforeCompile = (sh, renderer) => {
       today.call(m, sh, renderer);
+      sh.uniforms.uReach = PLATE.uReach;
       sh.fragmentShader = swap(
-        sh.fragmentShader,
+        `uniform float uReach;\n${sh.fragmentShader}`,
         "#include <opaque_fragment>",
-        `if ( opacity < 0.05 || length( gl_PointCoord - 0.5 ) > ${Math.min(0.3, 0.2 / m.size).toFixed(4)} ) discard;\ngl_FragColor = vec4( ${glsl(INKS.butter)}, 1.0 );`,
+        `if ( opacity < 0.05 || uReach / gl_FragCoord.w > 0.9 || length( gl_PointCoord - 0.5 ) > ${Math.min(0.3, 0.2 / m.size).toFixed(4)} ) discard;\ngl_FragColor = vec4( ${glsl(INKS.butter)}, 1.0 );`,
       );
     };
     m.customProgramCacheKey = () => `kunta-lamp-${m.size}`;

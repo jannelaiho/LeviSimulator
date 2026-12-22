@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ArtFrame, ArtScreen } from "../hooks";
 import { Air } from "./air";
-import { Backdrop } from "./hour";
+import { AIR, Backdrop } from "./hour";
 import { glsl, INKS } from "./inks";
 import { clearHaze } from "./patch";
 
@@ -239,6 +239,8 @@ export class StripScreen implements ArtScreen {
   render(renderer: THREE.WebGLRenderer, { dt, scene, camera: view, night, outdoor, lightSteps }: ArtFrame): void {
     const camera = view as THREE.PerspectiveCamera;
     const cloth = this.cloth;
+    // a storm event pulls the fog in after the sky has spoken
+    if (outdoor && scene.fog) AIR.fogFar = (scene.fog as THREE.Fog).far;
     cloth.update(dt, night, outdoor);
     renderer.setRenderTarget(this.rt);
     renderer.setClearColor(0x000000, 0);

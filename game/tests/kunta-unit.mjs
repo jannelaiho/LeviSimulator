@@ -10,8 +10,9 @@ const out = await build({
       `import { patchChunks } from "./src/art/kunta/patch.ts";`,
       `import { flattenBuilding, ROOF_SNOW_M } from "./src/art/kunta/buildings.ts";`,
       `import { squareExtras } from "./src/art/kunta/paperwork.ts";`,
+      `import { inTheAir as airPaint } from "./src/art/kunta/air.ts";`,
       `let drawn;`,
-      `hooks.useArtStyle({ setup: patchChunks, materials: { body: (m) => (drawBody(m), (drawn = m)) } });`,
+      `hooks.useArtStyle({ setup: patchChunks, materials: { ...airPaint, body: (m) => (drawBody(m), (drawn = m)) } });`,
       `await import("./src/render/flagSim.ts");`,
       `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
       `const { ShaderLib } = await import("three");`,
@@ -19,26 +20,40 @@ const out = await build({
       `export { AIR, Backdrop } from "./src/art/kunta/hour.ts";`,
       `export * as THREE from "three";`,
       `export { BodyMeshes, INKS, ROOF_SNOW_M, ShaderLib, drawBody, flattenBuilding, parseBody, squareExtras };`,
+      `const { Snowfall } = await import("./src/world/snowfall.ts");`,
+      `const { Plumes } = await import("./src/world/plumes.ts");`,
+      `const { Spindrift } = await import("./src/fx/spindrift.ts");`,
+      `const { Breath } = await import("./src/fx/breath.ts");`,
+      `const { SkiSpray } = await import("./src/fx/skiSpray.ts");`,
+      `const { SnowPuffs } = await import("./src/fx/snowPuff.ts");`,
+      `const { Fireworks, Sprites } = await import("./src/events/fx.ts");`,
+      `const { haloPoints } = await import("./src/world/lights.ts");`,
+      `export { Breath, Fireworks, Plumes, SkiSpray, SnowPuffs, Snowfall, Spindrift, Sprites, haloPoints };`,
       `export const body = () => drawn;`,
     ].join("\n"),
     resolveDir: process.cwd(),
     loader: "ts",
   },
   bundle: true,
+  nodePaths: [`${process.cwd()}/node_modules`],
+  define: { "import.meta.env": '{"DEV":false}' },
+  loader: { ".css": "text" },
   format: "esm",
   platform: "node",
   write: false,
   logLevel: "silent",
 });
-const pen = new Proxy({}, { get: (t, k) => t[k] ?? (k === "measureText" ? () => ({ width: 300 }) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+const pen = new Proxy(
+  {},
+  { get: (t, k) => t[k] ?? (k === "measureText" ? () => ({ width: 300 }) : () => ({ addColorStop() {} })), set: (t, k, v) => ((t[k] = v), true) },
+);
 Object.assign(globalThis, {
   localStorage: { getItem: () => null, setItem() {} },
   location: { search: "", hash: "", href: "http://x/" },
   document: { createElement: () => ({ getContext: () => pen }) },
 });
-const { AIR, Backdrop, BodyMeshes, INKS, ROOF_SNOW_M, ShaderLib, THREE, air, body, drawBody, flattenBuilding, parseBody, squareExtras } = await import(
-  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
-);
+const game = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { AIR, Backdrop, BodyMeshes, INKS, ROOF_SNOW_M, ShaderLib, THREE, air, body, drawBody, flattenBuilding, parseBody, squareExtras } = game;
 
 let bad = 0;
 const ok = (cond, msg) => {
@@ -175,6 +190,30 @@ ok(!camera.layers.test(parent.layers) && other.layers.test(camera.layers), "the 
 ok(eyes === parent.layers.mask, "the air's plate shows the snow");
 group.visible = false;
 ok(!plate.render(renderer, scene, camera, 0.1, 0, 0), "snow in a hidden group is not drawn");
+
+const world = new THREE.Scene();
+const flat = () => 0;
+new game.Breath(world);
+new game.SkiSpray(world, flat);
+new game.SnowPuffs(world, flat);
+world.add(new game.Snowfall(10).points, new game.Plumes([0, 5, 0], [0, 1, 0, 1, 0]).group, new game.Spindrift(new THREE.Texture(), flat, flat).mesh);
+world.add(
+  new game.Fireworks().points,
+  new game.Sprites(4, true, "flames").points,
+  new game.Sprites(4, false, "puffs").points,
+  game.haloPoints([0, 4, 0], "#fff", 1.4),
+);
+let painted = 0;
+world.traverse((o) => {
+  const m = o.material;
+  if (!m) return;
+  const sh = { uniforms: { ...m.uniforms }, vertexShader: "", fragmentShader: "void main() {\n#include <opaque_fragment>\n}" };
+  if (!m.isShaderMaterial) m.onBeforeCompile(sh, null);
+  const text = m.isShaderMaterial ? m.fragmentShader : sh.fragmentShader;
+  ok(text.includes("uReach / gl_FragCoord.w") && sh.uniforms.uReach, `${o.name || o.type} is flat ink and is lost in thick snow`);
+  painted++;
+});
+ok(painted > 10, `everything loose in the air is painted, not only ${painted} things`);
 
 console.log(bad ? `kunta: ${bad} failed` : "kunta: ok");
 process.exit(bad ? 1 : 0);

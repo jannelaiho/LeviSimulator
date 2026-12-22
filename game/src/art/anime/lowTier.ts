@@ -32,7 +32,9 @@ if ( gradeHi.w > 0.0 ) {
   float dark = 1.0 - smoothstep( 0.012, 0.045, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) );
   vec3 pen = mix( vec3( 0.006, 0.009, 0.012 ), vec3( 0.04, 0.065, 0.07 ), dark );
 #if defined( ANIME_SNOW_PEN ) && NUM_HEMI_LIGHTS > 0
-  pen = mix( pen, hemisphereLights[ 0 ].skyColor * 0.55, animeWhite( material.diffuseColor ) );
+  // the snow paints in props.ts are bluer than any white car, which keeps its ink
+  float snowPaint = step( material.diffuseColor.r * 1.105, material.diffuseColor.b );
+  pen = mix( pen, hemisphereLights[ 0 ].skyColor * 0.55, animeWhite( material.diffuseColor ) * snowPaint );
 #endif
   reflectedLight.directDiffuse *= 1.0 - ink;
   reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, pen, ink );

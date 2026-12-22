@@ -29,7 +29,6 @@ export function animeBeacon(m: ArtMaterials["beacons"]): void {
           }`;
 }
 
-/** The light a dream leads to. */
 export function animeGuidingLight(m: ArtMaterials["guidingLight"]): void {
   m.onBeforeCompile = drawDisc("#include <map_fragment>", "diffuseColor = vec4( 1.0, 0.72, 0.4, animeDisc( vMapUv - 0.5, 0.17, 0.22 ) );");
 }

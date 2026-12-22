@@ -8,7 +8,7 @@ const SPAN = 160;
 const CELL = SPAN / N;
 const MOVE = 12;
 const TURN = 0.007;
-const PROBE = 32;
+const PROBE = 25; // half a cell of the world's obstacle grid: a query reads only the cell it stands in
 const MIN_TAN = 0.09;
 const SINK = 8;
 const PEOPLE = 6;
@@ -146,11 +146,15 @@ export class CastMap {
     }
   }
 
+  /** The border stays empty: the texture repeats its edge outwards, and a shadow there would run on for ever. */
   write(out: Uint16Array): void {
     const one = THREE.DataUtils.toHalfFloat(1);
     for (let k = 0; k < N * N; k++) {
-      out[k * 2] = this.cover[k] ? THREE.DataUtils.toHalfFloat(this.top[k]) : 0;
-      out[k * 2 + 1] = this.cover[k] ? one : 0;
+      const i = k % N;
+      const inside = i > 0 && i < N - 1 && k >= N && k < N * (N - 1);
+      const covered = inside && this.cover[k] > 0;
+      out[k * 2] = covered ? THREE.DataUtils.toHalfFloat(this.top[k]) : 0;
+      out[k * 2 + 1] = covered ? one : 0;
     }
   }
 }
@@ -204,7 +208,7 @@ function redraw(w: ArtWorld, at: THREE.Vector3): void {
   map.begin(at.x, at.z, base, ax, az, tan);
   for (let dx = -SPAN / 2; dx <= SPAN / 2; dx += PROBE)
     for (let dz = -SPAN / 2; dz <= SPAN / 2; dz += PROBE) {
-      const n = w.shapesNear(at.x + dx, at.z + dz, PROBE * 0.75, shapes);
+      const n = w.shapesNear(at.x + dx, at.z + dz, PROBE, shapes);
       for (let i = 0; i < n; i++) if (shapes[i].id === -1) addShape(map, shapes[i]);
     }
   w.eachTree(at.x, at.z, SPAN * 0.6, addTree);

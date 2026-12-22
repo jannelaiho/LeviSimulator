@@ -74,6 +74,16 @@ const before = topAt(tall, 0, -1, 0, -8);
 tall.cone(0, -5, 1.5, 3, 0);
 ok(topAt(tall, 0, -1, 0, -8) === before, "a low tree inside a house's shadow does not lower it");
 
+const wide = new CastMap();
+wide.begin(0, 0, 0, 0, -1, 0.09);
+wide.polygon([-90, -3, 90, -3, 90, 3, -90, 3], 30, 0);
+const texels = new Uint16Array(N * N * 2);
+wide.write(texels);
+const covered = (i, j) => texels[(j * N + i) * 2 + 1] > 0;
+let edge = 0;
+for (let k = 0; k < N; k++) edge += covered(k, 0) + covered(k, N - 1) + covered(0, k) + covered(N - 1, k);
+ok(edge === 0 && covered(1, N - 2) && covered(N - 2, N - 2), "a shadow that leaves the map stops at its border instead of running on");
+
 const world = {
   uploads: 0,
   renderer: { initTexture: () => world.uploads++ },

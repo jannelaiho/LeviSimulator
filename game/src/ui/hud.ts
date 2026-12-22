@@ -137,7 +137,10 @@ export class Hud {
     if (p.mode === "ski" || p.mode === "crashed") {
       if (piste) {
         const name = piste.name || "Unnamed piste";
-        setHTML(this.piste, `<span class="dot" style="background:${DIFFICULTY_COLOR[piste.difficulty]}"></span>${escapeHtml(name)}`);
+        setHTML(
+          this.piste,
+          `<span class="dot" data-run="${piste.difficulty}" style="background:${DIFFICULTY_COLOR[piste.difficulty]}"></span>${escapeHtml(name)}`,
+        );
       } else setHTML(this.piste, `<span class="dot" style="background:#fff"></span>Off-piste`);
     } else setHTML(this.piste, "");
     this.bl.style.display = p.mode === "ski" || p.mode === "crashed" ? "" : "none";

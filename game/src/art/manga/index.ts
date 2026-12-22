@@ -1,17 +1,20 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
 import { gigGear } from "./gear";
+import { inkMap } from "./map";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { BODY_TONE } from "./people";
 import { MangaScreen } from "./screen";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
+import css from "./ui.css?inline";
 
 /** The artist's sun never drops low: long shadows at noon in December would fill every page with black. */
 const LOWEST_SUN = 0.55;
 
 export default {
   setup: patchChunks,
+  css,
   screen: () => new MangaScreen(),
   onSky(sky) {
     PAGE.hour = sky.hours;
@@ -21,6 +24,7 @@ export default {
   },
   shaders: { snowNormal: (today) => `surfN.xz *= 0.12;\n${today}` },
   values: {
+    map: inkMap,
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: 1.15 }),
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),

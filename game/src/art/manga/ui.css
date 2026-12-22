@@ -1,0 +1,733 @@
+/*
+ * One ink on one paper, like the picture. `menus.ts` sets --mp (paper) and --mi (ink) to the page's own pair, so the menus
+ * change stock with the hour. Over the picture a plate is solid ink with a line of bare paper round it, which holds on
+ * snow and on a night sky alike. Everything hangs a little in the middle, as the village does under its snow.
+ */
+:root[data-art="manga"] {
+  --mp: #d3cfc2;
+  --mi: #2b1a16;
+
+  --blue: var(--mi);
+  --red: var(--mi);
+  --spruce: var(--mi);
+  --sheet: var(--mi);
+  --ink: var(--mi);
+  --plate: var(--mi);
+  --plate-solid: var(--mi);
+  --paper: var(--mp);
+  --muted: var(--mp);
+  --rule: var(--mp);
+  --frost: transparent;
+  --sign: var(--mp);
+  --info: var(--mp);
+  --good: var(--mp);
+  --bad: var(--mp);
+  --drunk: var(--mp);
+  --wheel-line: transparent;
+  --wheel-on: var(--mp);
+  --outline:
+    1.5px 0 var(--mi), -1.5px 0 var(--mi), 0 1.5px var(--mi), 0 -1.5px var(--mi), 1px 1px var(--mi), -1px -1px var(--mi), 1px -1px var(--mi), -1px 1px var(--mi);
+
+  --sag: 2px 2px 50% 50% / 2px 2px 7px 7px;
+  --sag-small: 1px 1px 50% 50% / 1px 1px 4px 4px;
+  /* the light comes from the upper left, so the heavy line is at the lower right */
+  --cut: 0 0 0 1.5px var(--mp), 2.5px 3px 0 1.5px var(--mi);
+  --pen: repeating-linear-gradient(-52deg, var(--mi) 0 2px, transparent 2px 7px);
+  --pen-paper: repeating-linear-gradient(-52deg, var(--mp) 0 1.5px, transparent 1.5px 5px);
+
+  .panel,
+  .hud-tl,
+  .hud-tr,
+  .hud-tr:not(.idle),
+  .hud-prompt,
+  .toast,
+  .card,
+  .gm,
+  .recap,
+  .today,
+  .snd-panel,
+  .pf-menu,
+  .nt-ban,
+  .nt-chip,
+  .so-line,
+  .hunt-lic,
+  .gun-ammo,
+  .race-plate,
+  .ghost-plate,
+  .context-guide,
+  .sub-line,
+  .sub-cue,
+  .chat-bubble,
+  .map2-card,
+  .xc-hud,
+  .drv-controls,
+  .fg-sheet,
+  .gift-card,
+  .vc-hint,
+  .vc-share {
+    background: var(--mi);
+    color: var(--mp);
+    border-color: var(--mp);
+    border-radius: var(--sag);
+    box-shadow: var(--cut);
+    text-shadow: none;
+  }
+  .toast {
+    border-color: transparent;
+  }
+
+  /* a change of money turns the plate over for a moment */
+  .hud-tr:not(.idle) {
+    background: var(--mp);
+    color: var(--mi);
+    box-shadow: 0 0 0 1.5px var(--mi);
+    --muted: var(--mi);
+  }
+
+  .hud-prompt b,
+  kbd,
+  .kc,
+  .hold-skip b {
+    border-radius: var(--sag-small);
+    background: var(--mp);
+    color: var(--mi);
+  }
+
+  .btn,
+  .map-btn,
+  .help-rule {
+    border-radius: var(--sag);
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--mp);
+  }
+  .btn.primary,
+  .btn:hover,
+  .map-btn:hover {
+    background: var(--mp);
+    color: var(--mi);
+  }
+  .btn.primary:hover {
+    background: var(--mi);
+    color: var(--mp);
+  }
+  .btn:focus-visible {
+    outline-color: var(--mp);
+  }
+
+  .bar .track {
+    height: 5px;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--mp);
+  }
+  .toast.good::before,
+  .toast.bad::before,
+  .toast.drunk::before {
+    background: var(--mp);
+  }
+  /* good is a full dot, bad a cross, drunk an empty ring */
+  .toast.bad::before {
+    border-radius: 0;
+    clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
+    width: 9px;
+    height: 9px;
+  }
+  .toast.drunk::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--mp);
+  }
+
+  /* the more ink in the dot, the harder the run */
+  .hud-piste .dot {
+    background: var(--mp) !important;
+    box-shadow: 0 0 0 1px var(--mp);
+  }
+  .hud-piste .dot[data-run] {
+    background: conic-gradient(var(--mp) 50%, transparent 0) !important;
+  }
+  .hud-piste .dot[data-run="novice"] {
+    background: conic-gradient(var(--mp) 25%, transparent 0) !important;
+  }
+  .hud-piste .dot[data-run="intermediate"] {
+    background: conic-gradient(var(--mp) 75%, transparent 0) !important;
+  }
+  .hud-piste .dot:is([data-run="advanced"], [data-run="expert"]) {
+    background: var(--mp) !important;
+  }
+
+  /* behind an open menu the picture goes into shade the way the artist shades: with the pen */
+  .overlay {
+    background: var(--pen);
+  }
+  .overlay.title {
+    background: linear-gradient(94deg, var(--mi) 41%, var(--mp) calc(41% + 0.5px) calc(41% + 5px), transparent calc(41% + 5.5px));
+  }
+  .title .fine {
+    background: var(--mi);
+    border-radius: var(--sag);
+  }
+  .loading {
+    background: var(--mi);
+  }
+  .fx-fade,
+  .drv-fade {
+    background: var(--mi);
+  }
+  .enc-line,
+  .enc-line:focus-visible,
+  .enc-line:not(:disabled):hover {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--mp);
+    border-radius: var(--sag-small);
+  }
+
+  .rwheel {
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 1.2%;
+      border-radius: 50%;
+      box-shadow: var(--cut);
+    }
+    .ring {
+      background-color: var(--mi) !important;
+    }
+    .hub {
+      background: var(--mi);
+      box-shadow: inset 0 0 0 1.5px var(--mp);
+      width: 56%;
+      height: 56%;
+      margin: -28% 0 0 -28%;
+    }
+    .slot,
+    .mid {
+      text-shadow: none;
+    }
+    .slot.off {
+      opacity: 1;
+      .lb {
+        font-weight: 400;
+        text-decoration: line-through;
+      }
+      .n {
+        background: transparent;
+        color: var(--mp);
+        box-shadow: inset 0 0 0 1px var(--mp);
+      }
+    }
+    &.one.tabbed .tabbar b:not(.on) {
+      background: var(--mi);
+      box-shadow: inset 0 0 0 1px var(--mp);
+    }
+  }
+
+  .minimap.mm2,
+  .map2-stage {
+    background: #fff;
+    isolation: isolate;
+  }
+  .minimap.mm2 {
+    border: 2px solid var(--mi);
+    border-radius: 2px;
+    box-shadow: var(--cut);
+  }
+  .map2-stage {
+    border-top: 0;
+    > :not(canvas) {
+      z-index: 2;
+    }
+  }
+  /* the maps are drawn black on white (map.ts): white becomes the paper, then black becomes the ink */
+  .minimap.mm2::before,
+  .minimap.mm2::after,
+  .map2-stage::before,
+  .map2-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: var(--mp);
+    mix-blend-mode: multiply;
+  }
+  .minimap.mm2::after,
+  .map2-stage::after {
+    background: var(--mi);
+    mix-blend-mode: lighten;
+  }
+
+  .ph {
+    background: var(--mi);
+    border-color: var(--mp);
+    color: var(--mp);
+    box-shadow: var(--cut);
+  }
+  .ph-scr {
+    background: var(--mp);
+    color: var(--mi);
+    --paper: var(--mi);
+    --muted: var(--mi);
+    --rule: var(--mi);
+    --sign: var(--mi);
+    --good: var(--mi);
+    --bad: var(--mi);
+    --info: var(--mi);
+    --ink: var(--mp);
+    --plate: var(--mp);
+    --plate-solid: var(--mp);
+    --pline: var(--mi);
+  }
+  .ph-scr * {
+    color: inherit;
+    background-color: transparent;
+    border-color: currentcolor;
+    box-shadow: none;
+    text-shadow: none;
+    opacity: 1;
+  }
+
+  .ph-scr :is(input, textarea)::placeholder {
+    color: var(--mi);
+    font-style: italic;
+  }
+  .ph-scr :is(input, textarea, .ph-btn.alt, .qa-btn.alt, .cb-btn.alt, .ac-btn.lite, .ph-app .pi.off, .sc-seg, .dl-bar, .bar, .tiers em) {
+    box-shadow: inset 0 0 0 1px var(--mi);
+  }
+  .ph-scr
+    :is(
+      .ph-card.hi,
+      .gd-hero,
+      .ac-top,
+      .qa-top,
+      .cb-top,
+      .dl-h,
+      .dl-f.all,
+      .ph-btn:not(.alt),
+      .qa-btn:not(.alt),
+      .cb-btn:not(.alt),
+      .ac-btn:not(.lite),
+      .qa-sec button,
+      .fg-cin button,
+      .fg-menu button,
+      .fg-tabs button.on,
+      .sc-seg button.on,
+      .sc-news,
+      .ac-msg,
+      .ac-owed .h,
+      .tiers em.on,
+      .fg-pill,
+      .fg-cx.sure,
+      .nt-badge,
+      .rec,
+      .rw button:not(.off)
+    ),
+  .ph-scr :is(.ph-btn, .qa-btn, .cb-btn, .ac-btn).alt:is(:hover, :focus-visible),
+  .ph-scr :is(.ph-app, .ph-row, .ac-g):is(:hover, :focus-visible) {
+    background: var(--mi);
+    color: var(--mp);
+    border-color: var(--mi);
+  }
+  .ph-scr :is(.bar i, .dl-bar i, .meter i) {
+    background: var(--mi);
+  }
+  .ph-scr :is(.ph-btn, .qa-btn, .cb-btn, .ac-btn, .ph-card, .dl, .ac-top, .qa-top, .cb-top, .gd-hero) {
+    border-radius: var(--sag);
+  }
+  .ph-scr [disabled] {
+    text-decoration: line-through;
+  }
+
+  /* app icons: a lump of ink with the drawing cut out of it */
+  .ph-scr .pi {
+    --pi-g: var(--mp);
+    background: var(--mi) !important;
+    border-radius: 3px 3px 50% 50% / 3px 3px 9px 9px;
+    svg .c {
+      fill: var(--mi);
+    }
+    svg .k {
+      stroke: var(--mi);
+    }
+  }
+  .ph-scr :is(.ph-app, .ph-row):is(:hover, :focus-visible) .pi {
+    --pi-g: var(--mi);
+    background: var(--mp) !important;
+    svg .c {
+      fill: var(--mp);
+    }
+    svg .k {
+      stroke: var(--mp);
+    }
+  }
+
+  input {
+    accent-color: var(--mp);
+  }
+  .ph-scr input {
+    accent-color: var(--mi);
+  }
+  .ph-scr :is(.ph-row, .ac-g, .ac-a, .gd-row, .rw) {
+    border-radius: 0;
+  }
+  .snd-btn {
+    opacity: 1;
+    border-radius: var(--sag);
+    box-shadow: var(--cut);
+  }
+  .context-guide[style*="0.68"],
+  .drv-controls {
+    opacity: 1 !important;
+  }
+
+  .net-title {
+    background: none;
+    box-shadow: none;
+  }
+  .pf-creator,
+  .pf-code,
+  .gift-screen {
+    background: var(--mi);
+  }
+  /* clothes are chosen in their real colours, which players in the other styles see */
+  .pf-stage {
+    background: var(--mp);
+    color: var(--mi);
+    .hint {
+      color: var(--mi);
+    }
+  }
+  /* the portrait is a small colour photograph; print it like everything else */
+  .pf-card img {
+    background: #fff;
+    filter: grayscale(1) contrast(2.2);
+  }
+
+  /* an open menu has the page to itself: the pen lines would run through the plates' words */
+  .ui:has(> .overlay.show:not(.title)) > :is(.panel, .hud-tr, .hud-hint, .minimap, .context-guide) {
+    visibility: hidden;
+  }
+
+  .gm {
+    button kbd {
+      opacity: 1;
+    }
+    button:is(:hover, :focus-visible, .sel) kbd {
+      background: var(--mi);
+      color: var(--mp);
+    }
+  }
+
+  /* the key to the map is a corner of the same sheet */
+  .map2-legend {
+    background: var(--mp);
+    color: var(--mi);
+    border-radius: 2px;
+    box-shadow: 0 0 0 1.5px var(--mi);
+    --muted: var(--mi);
+    button.on {
+      background: transparent;
+      box-shadow: inset 0 0 0 1.5px var(--mi);
+    }
+    .sw {
+      box-shadow: none;
+    }
+    canvas {
+      mix-blend-mode: multiply;
+    }
+  }
+  .map2-card small.hop {
+    color: var(--mp);
+  }
+  .map2 .map2-ctl button,
+  .map2-keybtn {
+    border-radius: var(--sag);
+  }
+  .map-todo .q button {
+    background: transparent;
+    border-radius: var(--sag);
+    box-shadow: inset 0 0 0 1px var(--mp);
+    &:is(:hover, :focus-visible, .on) {
+      background: var(--mp);
+      color: var(--mi);
+    }
+  }
+
+  .sub-line b,
+  .sub-line span {
+    color: inherit !important;
+  }
+
+  .gun-ret[style*="0.7"] {
+    opacity: 1 !important;
+  }
+  .gun-ret {
+    svg {
+      filter: drop-shadow(0 0 0.8px var(--mi)) drop-shadow(0 0 0.8px var(--mi));
+    }
+    g,
+    line,
+    circle {
+      stroke: var(--mp);
+    }
+    circle {
+      fill: var(--mp);
+    }
+  }
+
+  input:is([type="checkbox"], [type="radio"]) {
+    appearance: none;
+    color: inherit;
+    background: transparent;
+    width: 14px;
+    height: 14px;
+    flex: none;
+    border: 1.5px solid currentcolor;
+    border-radius: 1px;
+    vertical-align: -2px;
+    &:checked {
+      background: currentcolor;
+      box-shadow: inset 0 0 0 2px var(--mi);
+    }
+    &[type="radio"] {
+      border-radius: 50%;
+    }
+  }
+  .ph-scr input:is([type="checkbox"], [type="radio"]):checked {
+    background: currentcolor;
+    box-shadow: inset 0 0 0 2px var(--mp);
+  }
+
+  /* touch */
+  .tc .b {
+    box-shadow:
+      0 0 0 1.5px var(--mp),
+      0 0 0 3px var(--mi);
+  }
+  .tc .tc-top .b,
+  .tc .tc-act .b:is(.tc-ph, .tc-items),
+  &.touch .snd-btn {
+    background-color: var(--mi) !important;
+    opacity: 1;
+  }
+  .tc .b :is(small, .h) {
+    opacity: 1 !important;
+  }
+  .tc-stick {
+    background: transparent;
+    box-shadow:
+      inset 0 0 0 1.5px var(--mp),
+      inset 0 0 0 4px var(--mi),
+      inset 0 0 0 5.5px var(--mp);
+    opacity: 1;
+    i {
+      background: var(--mi);
+      box-shadow: 0 0 0 1.5px var(--mp);
+      opacity: 1;
+    }
+  }
+
+  .sub-line.old {
+    opacity: 1;
+  }
+  .chat-bubble::after {
+    background: var(--mi);
+    border-color: var(--mp);
+  }
+
+  .ev-arrow {
+    .tag {
+      background: var(--mi);
+      color: var(--mp);
+      box-shadow: var(--cut);
+    }
+    .tag::before {
+      background: var(--mp);
+    }
+    .arr {
+      border-bottom-color: var(--mi);
+      filter: drop-shadow(0 0 1px var(--mp));
+    }
+  }
+  .ev-panel .row.tgt {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--mp);
+  }
+  .nt-badge,
+  .nt-chip b {
+    background: var(--mp);
+    color: var(--mi);
+    box-shadow: 0 0 0 1.5px var(--mi);
+  }
+  .nt-ban,
+  .nt-alert {
+    :is(b, i, span) {
+      color: inherit;
+    }
+  }
+  .nt-ban .pi {
+    --pi-g: var(--mi);
+    background: var(--mp) !important;
+    box-shadow: none;
+    svg .c {
+      fill: var(--mp);
+    }
+    svg .k {
+      stroke: var(--mp);
+    }
+  }
+  .wanted {
+    .stars i {
+      color: transparent;
+      -webkit-text-stroke: 1px var(--mp);
+    }
+    &.search .stars {
+      opacity: 1;
+    }
+  }
+  .hunt-lic b,
+  .hold-skip,
+  .wc-osd,
+  .wc-live,
+  .wc-list h3 {
+    color: var(--mp);
+    text-shadow: var(--outline);
+  }
+  .hold-skip b i {
+    background: var(--mi);
+  }
+  .wc-live i {
+    background: var(--mp);
+    box-shadow: 0 0 0 1.5px var(--mi);
+  }
+  .so-line .sq {
+    background: var(--mp) !important;
+  }
+
+  /* meters: what to hit is solid, what to miss is only outlined */
+  .bg-meter .bar {
+    background: linear-gradient(90deg, var(--mi) 67%, var(--mp) 67%);
+    box-shadow:
+      0 0 0 1.5px var(--mp),
+      0 0 0 3px var(--mi);
+  }
+  .bg-meter .knob,
+  .shotski-mg .marker {
+    background: var(--mp);
+    box-shadow: 0 0 0 2px var(--mi);
+  }
+  .bg-ret {
+    border-color: var(--mp);
+    box-shadow:
+      0 0 0 1.5px var(--mi),
+      inset 0 0 0 1.5px var(--mi);
+  }
+  .shotski-mg {
+    .meter {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--mp);
+    }
+    .zone {
+      background: var(--pen-paper);
+      opacity: 1;
+    }
+    .tick {
+      background: var(--mp);
+    }
+  }
+  .conga-cue {
+    background: var(--mi);
+    color: var(--mp);
+    box-shadow: var(--cut);
+    i {
+      background: transparent;
+      box-shadow: inset 0 0 0 1.5px var(--mp);
+    }
+    &.kick i {
+      background: var(--mp);
+    }
+    &.hit {
+      background: var(--mp);
+      color: var(--mi);
+    }
+    &.miss {
+      background: var(--mi);
+    }
+  }
+  .xc-hud {
+    .bar {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--mp);
+    }
+    .bar i,
+    .rh i,
+    .rh b,
+    .rh.good i,
+    .st i,
+    .st.low i {
+      background: var(--mp);
+    }
+    .rh.bad i {
+      background: var(--pen-paper);
+    }
+    .tm {
+      color: var(--mp);
+    }
+  }
+
+  .kar {
+    border-top-color: var(--mp);
+    canvas {
+      background: #000;
+      filter: grayscale(1) contrast(3);
+    }
+    .ly .on {
+      color: var(--mp);
+      text-decoration: underline;
+    }
+  }
+
+  .vc-call,
+  .vc-pip,
+  .vc-call .pick {
+    background: var(--mi);
+    color: var(--mp);
+    border-color: var(--mp);
+    box-shadow: var(--cut);
+    :is(.who, .st, .warn, .btns, .keys) {
+      background: var(--mi);
+      color: var(--mp);
+      opacity: 1;
+    }
+    button {
+      background: transparent;
+      border-color: var(--mp);
+      border-radius: var(--sag);
+      color: var(--mp);
+    }
+    button:is(.go, .stop),
+    .ln button {
+      background: var(--mp);
+      color: var(--mi);
+    }
+  }
+  .vc-chip.live i {
+    background: var(--mp);
+    box-shadow: none;
+  }
+
+  .gift-card {
+    border-color: var(--mp);
+    h2 {
+      color: var(--mp);
+    }
+  }
+  .gift-row button {
+    background: var(--mp);
+    color: var(--mi);
+    border-radius: var(--sag);
+    &.gift-later {
+      background: transparent;
+      color: var(--mp);
+      box-shadow: inset 0 0 0 1.5px var(--mp);
+    }
+  }
+}

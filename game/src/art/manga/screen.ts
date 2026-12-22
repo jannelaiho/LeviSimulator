@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ArtFrame, ArtScreen } from "../hooks";
+import { printMenus } from "./menus";
 import { clearHaze } from "./patch";
 import { SKY_INK } from "./sky";
 import { stockAt } from "./stocks";
@@ -263,6 +264,7 @@ export class MangaScreen implements ArtScreen {
     const stock = stockAt(night, outdoor);
     this.print.uniforms.uPaper.value = stock.paper;
     this.print.uniforms.uInk.value = stock.ink;
+    printMenus(stock);
     u.uNight.value = outdoor && night > 0.5 ? 1 : 0;
     u.uOutdoor.value = outdoor ? 1 : 0;
     u.uTime.value = time;

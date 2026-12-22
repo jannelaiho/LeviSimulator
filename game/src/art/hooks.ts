@@ -5,6 +5,8 @@ import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
 import type { Part } from "../world/mesh";
 import type { SkyPalette } from "../world/sky";
+import type { Builder } from "../world/roofs";
+import type { Pt } from "../types";
 import type { MatClass } from "../interiors/geo";
 import type { InteriorLayout } from "../interiors/layoutTypes";
 
@@ -33,6 +35,10 @@ export interface ArtMaterials {
   walls: THREE.MeshLambertMaterial;
   logs: THREE.MeshLambertMaterial;
   roofs: THREE.MeshLambertMaterial;
+  /** Doors, window frames, ledges, balconies and everything else fixed to a building. */
+  fittings: THREE.MeshLambertMaterial;
+  /** Every board with writing on it: venue names, shop fronts, hanging signs, street and piste signs. */
+  signs: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
   flames: THREE.MeshBasicMaterial;
   /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs and the props of events. Called for each material. */
   things: THREE.Material;
@@ -102,6 +108,17 @@ export interface ArtValues {
   parkedPart: Part & { role: Role };
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   shadow: { size: number; bias: number; normalBias: number; radius: number };
+  buildings: {
+    /** Null keeps today's paint. */
+    wallColor: ((id: string, today: THREE.Color) => THREE.Color) | null;
+    trimColor: ((wall: THREE.Color) => THREE.Color) | null;
+    /** The longest flat piece fixed to a wall, so that ledges and glass can follow a bent wall. */
+    ledgeM: number;
+    /** Icicles, log ends, specks in the plaster and the modelled eaves on the square, which hang on an unbent roof. */
+    trinkets: boolean;
+    /** How far away window frames and sills are drawn, in metres. */
+    trimRangeM: number;
+  };
   /** `renderOrder` of the signs in a room: above 4 draws them after glass, beams and haze. */
   signOrder: number;
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
@@ -122,6 +139,17 @@ export interface ArtValues {
   peopleParts: THREE.BufferGeometry[];
 }
 
+/** Changes the shape of a finished building: walls, roof, doors, windows and signs all move together. */
+export interface ArtBend {
+  /** The middle of the building. */
+  x: number;
+  z: number;
+  /** Cuts long triangles from this vertex on, so that there is something to move. `peak` is the height of the finished roof. */
+  split(mesh: Builder, from: number, peak: number): void;
+  /** Moves the point that starts at `pos[i]`. */
+  move(pos: number[], i: number): void;
+}
+
 export interface ArtModels {
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near. */
   tree(type: number, lod: number): THREE.BufferGeometry;
@@ -132,6 +160,8 @@ export interface ArtModels {
   villageSpruce(seed: number): THREE.BufferGeometry;
   /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
   playerCarries(): { back: THREE.Object3D; hand: THREE.Object3D };
+  /** Called once for each building in the village. */
+  bendBuilding(points: Pt[], ground: number, top: number): ArtBend;
 }
 
 /** One object, reused every frame: read it, do not keep it. */

@@ -353,11 +353,60 @@ const runWithout = (p, s) => {
   drop(e);
   expire(2);
   join(e, 3);
-  run(2);
+  run(1);
   drop(e);
   join(e, 3, { resumed: true });
   run(8);
   ok(keys(d) === "3:30=2 3:40=2", `a second drop before they are announced again does not lose them (${keys(d)})`);
+}
+
+const downToTwo = (p, x) => {
+  const f = p.forts.list.find((e) => e.x === x);
+  for (let i = 0; i < 4; i++) p.forts.breakSlot(f, i, 0, 1, true);
+  p.forts.breakSlot(f, 14, 0, 1, true);
+};
+
+{
+  const [d, e] = fresh(2);
+  fort(e, 30, -10);
+  run(6);
+  downToTwo(d, -10);
+  run(3);
+  ok(keys(e) === "me:30=2", `the builder sees a fort knocked down to two blocks (${keys(e)})`);
+  drop(e);
+  d.forts.breakSlot(d.forts.list[0], 4, 0, 1, true);
+  run(3);
+  join(e, 2, { resumed: true });
+  run(8);
+  ok(keys(e) === "" && keys(d) === "", `flattened during the builder's short drop, it does not come back (${keys(e)} | ${keys(d)})`);
+}
+
+{
+  const [d, e] = fresh(2);
+  man(e, 40, -30, 2);
+  run(6);
+  drop(e);
+  d.men.knock(d.men.list[0], 0, 1, 5, 0, true);
+  run(3);
+  join(e, 2, { resumed: true });
+  run(8);
+  ok(keys(e) === "" && keys(d) === "", `an unfinished snowman flattened during the builder's short drop stays gone (${keys(e)} | ${keys(d)})`);
+}
+
+{
+  const [d, e] = fresh(2);
+  fort(e, 30, -10);
+  run(6);
+  downToTwo(d, -10);
+  run(3);
+  drop(e);
+  expire(2);
+  join(e, 3);
+  run(1);
+  drop(e);
+  join(e, 3, { resumed: true });
+  run(8);
+  ok(keys(e) === "me:30=2" && keys(d) === "3:30=2", `what is left of a fort survives a long drop and a second short one (${keys(e)} | ${keys(d)})`);
 }
 
 {

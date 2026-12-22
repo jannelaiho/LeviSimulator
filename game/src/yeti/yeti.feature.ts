@@ -5,7 +5,7 @@ import { registerAction } from "../player/actions";
 import { BEAR_VILLAGE } from "../npc/bear";
 import { forestRegistry } from "../world/trees";
 import { fellY } from "../world/fell";
-import { makeYeti, poseYeti } from "./model";
+import { YetiFigure } from "./model";
 import { foundIt, NOTICE_M, stepYeti, yetiDrop, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
 import type { Lair, Pose, ShareHost } from "./share";
 import { progOf } from "../sim/progress";
@@ -64,7 +64,7 @@ const D = new THREE.Vector3();
 
 export class YetiGlue implements ShareHost {
   readonly brain: YetiBrain = { state: "wander", st: 0, x: 0, z: 0, yaw: 0, tx: 0, tz: 0, v: 0, calm: 0 };
-  readonly rig = makeYeti();
+  readonly rig: YetiFigure;
   active = false;
   photographed = false;
   photos = 0;
@@ -99,7 +99,6 @@ export class YetiGlue implements ShareHost {
       return false;
     }
   })();
-  private phase = 0;
   private wave = 0;
   private life = 0;
   private lastPx = NaN;
@@ -120,6 +119,7 @@ export class YetiGlue implements ShareHost {
       onRumour?: (x: number, z: number) => void;
     },
   ) {
+    this.rig = new YetiFigure(o.world);
     this.rig.root.visible = false;
   }
 
@@ -324,12 +324,19 @@ export class YetiGlue implements ShareHost {
       if (!this.seen) this.markSeen();
       if (foundIt(near, true)) this.endRumour();
     }
-    this.phase += b.v * dt * 3.2;
     const wantWave = b.state === "wave" ? 1 : 0;
     this.wave += (wantWave - this.wave) * Math.min(1, dt * 5);
-    this.rig.root.position.set(this.rx, y, this.rz);
-    this.rig.root.rotation.y = b.yaw;
-    poseYeti(this.rig, this.phase, b.v, this.wave, clock);
+    const at = this.rig.at;
+    at.x = this.rx;
+    at.y = y;
+    at.z = this.rz;
+    at.yaw = b.yaw;
+    at.v = b.v;
+    at.wave = this.wave;
+    at.clock = clock;
+    at.distance = near;
+    at.fell = this.o.world.heightAt(this.lairX, this.lairZ) > FELL;
+    this.rig.draw(dt);
     return y;
   }
 
@@ -547,7 +554,7 @@ export default defineFeature("yeti", {
         at: () => (yeti.active && !yeti.lurking ? { x: yeti.rig.root.position.x, z: yeti.rig.root.position.z, y: yeti.rig.root.position.y + 1.5 } : null),
       });
     ctx.debug("yeti", yeti);
-    ctx.onDispose(() => ctx.scene.remove(yeti.rig.root));
+    ctx.onDispose(() => yeti.rig.dispose());
     return yeti;
   },
 });

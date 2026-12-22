@@ -72,6 +72,7 @@ artOnWorld()({
   eachTree() {},
   people: () => [],
   player: () => ({ x: 0, y: 0, z: 0 }),
+  pistes: [],
   toLight: new THREE.Vector3(0, 0.5, 1).normalize(),
 });
 const frame = { focus: new THREE.Vector3(), outdoor: true, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(60, 2, 0.1, 500) };

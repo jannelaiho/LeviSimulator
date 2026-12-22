@@ -7,6 +7,8 @@ import { rosterFor } from "../src/net/feedProto";
 import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import "./questChecks";
 import { questAllowed } from "./questChecks/registry";
+import { ROOF_ROOM_ID, RoofKeep } from "../src/roofload/keep";
+import { ROOF_QID } from "../src/roofload/wire";
 import { HEAP_ROOM_ID, HeapKeep } from "../src/snowcannon/keep";
 import { KNOCK_QID, SnowKeep, type SnowKeepSave, type SnowOut } from "../src/snowman/keep";
 import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom, type WireCall } from "./voice";
@@ -238,6 +240,8 @@ export class Room extends DurableObject<Env> {
   private snow = new SnowKeep();
   private heaps = new HeapKeep();
   private heapSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private roofs = new RoofKeep();
+  private roofSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private snowSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private snowSweepT = 0;
   /** no-op unless STATS_KEY is set */
@@ -300,6 +304,7 @@ export class Room extends DurableObject<Env> {
       if (changed) void ctx.storage.put("parked", [...this.parked.values()]);
       this.snow.load(await ctx.storage.get<SnowKeepSave>("snowmen"));
       this.heaps.load(await ctx.storage.get("cannonheaps"));
+      this.roofs.load(await ctx.storage.get("roofs"));
       this.snowSweep(Date.now());
     });
   }
@@ -620,6 +625,7 @@ export class Room extends DurableObject<Env> {
       for (const d of r.gone) this.broadcast(["Q", HEAP_ROOM_ID, "", "mark", CANNON_QID, d]);
       this.saveHeaps();
     }
+    if (q.qid === ROOF_QID && this.roofs.hear(q.op, q.data, now)) this.saveRoofs();
     c.questTok -= 1;
     this.st.f(`q:${q.qid}`);
     if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);
@@ -915,6 +921,7 @@ export class Room extends DurableObject<Env> {
         this.send(ws, ["Q", by, nick, "mark", KNOCK_QID, d]);
       }
       for (const d of this.heaps.joinMarks(Date.now())) this.send(ws, ["Q", HEAP_ROOM_ID, "", "mark", CANNON_QID, d]);
+      for (const d of this.roofs.joinMarks(Date.now())) this.send(ws, ["Q", ROOF_ROOM_ID, "", "roster", ROOF_QID, d]);
     }
     if (!this.dpHolder && !this.drops.empty) this.dropsStash();
     if (!watch) this.broadcast(["j", id, c.a.nick, look], ws);
@@ -1275,6 +1282,13 @@ export class Room extends DurableObject<Env> {
     this.heapSaveTimer ??= setTimeout(() => {
       this.heapSaveTimer = null;
       void this.ctx.storage.put("cannonheaps", this.heaps.list);
+    }, 2000);
+  }
+
+  private saveRoofs(): void {
+    this.roofSaveTimer ??= setTimeout(() => {
+      this.roofSaveTimer = null;
+      void this.ctx.storage.put("roofs", this.roofs.save());
     }, 2000);
   }
 

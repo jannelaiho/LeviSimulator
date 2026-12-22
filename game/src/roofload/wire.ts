@@ -6,9 +6,11 @@ export const MAX_CM = 250;
 /**
  * Snow that comes off a roof (questId "roofload"): mark [roof, part, depth in cm, xCm, zCm of that eave], and a doorway dug free
  * done [roof, xCm, zCm]. An older server relays both, an older client ignores them.
+ * The room alone sends roster [roof, day, door free 0/1, parts 0-11, parts 12-23] (keep.ts) to a player who joins: what came
+ * off that roof today, two base 36 digits of cm a part. An older server sends none, an older client ignores the op.
  */
 export const ROOF_QID = "roofload";
-const MAX_ROOFS = 32;
+export const MAX_ROOFS = 32;
 const NEAR_CM = 8000;
 
 export function validRoof(op: string, data: QuestData, state: WireState | null): boolean {

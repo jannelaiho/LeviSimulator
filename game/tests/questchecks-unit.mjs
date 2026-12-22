@@ -94,6 +94,8 @@ const CASES = [
   ["weddingcake", "join", [600, 8], outdoors, [600], [600, 0]],
   ["roofload", "mark", [2, 5, 80, 1000, 2000], outdoors, inBar, far, unseen, [2, 5, 0, 1000, 2000]],
   ["roofload", "done", [2, 1000, 2000], outdoors, inBar, far, unseen, [32, 1000, 2000]],
+  ["icehole", "open", [600, 600, 320, 12, 1], outdoors, [600, 600, 320, 12], [600, 600, 700, 12, 1], [600, 600, 320, 601, 1]],
+  ["icehole", "mark", [600, 600, 100, 12, "car:334455"], outdoors, [600, 600, 100, 12, "tank:334455"], [600, 600, 100, 12, "car:red"]],
   ["prizedeer", "prog", [1, 5, "TmFsbGU"], unseen, [1, 5], [9, 5, "TmFsbGU"], [1, 5, "PGI-"]],
 ];
 
@@ -141,6 +143,9 @@ for (const [qid, op, data, sender, ...refused] of CASES) {
   ok(q.sent.length === 1, "a quest id the server does not know is relayed, as newer clients expect");
   q.say("done", "Bad Id", [1]);
   ok(q.sent.length === 1 && q.struck.join() === "2", "a malformed message is two strikes");
+  const forger = questRoom(Room, outdoors);
+  forger.say("roster", "roofload", [2, 20_000, 1, "0".repeat(24), "0".repeat(24)]);
+  ok(!forger.sent.length, "only the room itself tells which roofs are clear");
   const empty = questRoom(Room, { ...unseen, questTok: 0.5 });
   empty.say("done", "husky", [600]);
   ok(!empty.sent.length && empty.struck.join() === "1", "the message limit comes before the check");

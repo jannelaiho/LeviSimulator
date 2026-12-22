@@ -136,9 +136,14 @@ export const inTheAir = {
   snowfall: (m) => flakes(m, "gl_PointSize = vA < 0.12 ? 0.0 : clamp( flakeSize * 1.6 * vStretch, uScale * ( 0.005 + 0.007 * seed * seed ), uScale * 0.032 );"),
   snowfallNear: (m) =>
     flakes(m, "gl_PointSize = d < 0.9 || seed > uAmt ? 0.0 : clamp( uScale * ( 0.02 + seed * 0.025 ) / max( d, 0.3 ), 1.0, uScale * 0.035 );"),
-  smoke: (m) => lastLine(m, `behind( 0.7 );\n${BODY(`atNight( ${glsl(INKS.paper)} )`, "min( a * vA, 1.0 ) - 0.22")}`),
+  // far off the houses are paler than the pen, and their smoke would hang over the roofs as loose white blobs
+  smoke: (m) =>
+    lastLine(
+      m,
+      `behind( 0.7 );\n${BODY(`atNight( ${glsl(INKS.paper)} )`, "min( a * vA, 1.0 ) - 0.22 - 0.8 * smoothstep( 90.0, 200.0, 1.0 / gl_FragCoord.w )")}`,
+    ),
   cannonSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
-  breath: (m) => redraw(m, puff("smoothstep( 0.0, 0.12, vA )")),
+  breath: (m) => redraw(m, puff("0.5 * smoothstep( 0.0, 0.14, vA )")),
   skiSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
   spindrift(m) {
     // grey on the white snow of the day, white on the blue snow of the night

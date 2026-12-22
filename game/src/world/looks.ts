@@ -679,7 +679,9 @@ export function myllyn(c: LookCtx): void {
       h: 0.75,
     };
   });
-  c.addSign(canvasSigns(items));
+  const names = canvasSigns(items);
+  names.userData.foot = y;
+  c.addSign(names);
   if (c.doorEdge >= 0) {
     const F = frameOf(c.pts, c.doorEdge);
     for (const ds of [-1.3, 1.3]) {

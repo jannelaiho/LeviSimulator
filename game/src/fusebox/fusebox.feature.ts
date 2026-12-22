@@ -269,17 +269,12 @@ function installFrame(st: FuseSt): void {
 }
 
 function installNet(st: FuseSt): void {
-  const prevQ = st.net.onQuest;
-  st.net.onQuest = (id, nick, op, qid, data) => {
-    if (qid !== FUSEBOX_QID) {
-      prevQ?.(id, nick, op, qid, data);
-      return;
-    }
+  const stopListening = st.net.listenQuest(FUSEBOX_QID, (id, nick, op, data) => {
     const t = performance.now() / 1000;
     if (op === "done" && st.witness.neverNear(id, t)) {
       if (!st.doubted.has(id)) st.doubted.set(id, { nick, op, data, at: t + LOOK_AGAIN_SECS });
     } else st.share.receive(op, data, nick, id === st.net.selfId);
-  };
+  });
   const prevW = st.net.onWelcome;
   st.net.onWelcome = (room, resumed) => {
     prevW?.(room, resumed);
@@ -288,7 +283,7 @@ function installNet(st: FuseSt): void {
     st.share.welcome(room);
   };
   st.ctx.onDispose(() => {
-    st.net.onQuest = prevQ;
+    stopListening();
     st.net.onWelcome = prevW;
     st.share.dispose();
   });

@@ -36,9 +36,7 @@ export class KnockNet {
   readonly onEcho: ((d: number[]) => void)[] = [];
 
   constructor(private net: Net) {
-    const prev = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== KNOCK_QID) return prev?.(id, nick, op, qid, data);
+    net.listenQuest(KNOCK_QID, (id, _nick, _op, data) => {
       if (!Array.isArray(data) || !data.every((v) => typeof v === "number")) return;
       if (id === net.selfId && !this.listing) {
         for (const f of this.onEcho) f(data as number[]);
@@ -46,7 +44,7 @@ export class KnockNet {
       }
       this.stats.recv++;
       this.onMsg?.(id, data as number[]);
-    };
+    });
     const prevWelcome = net.onWelcome;
     net.onWelcome = (room, resumed) => {
       prevWelcome?.(room, resumed);

@@ -1,23 +1,15 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import * as THREE from "three";
 
-const out = await build({
-  stdin: {
-    contents: `
+const out = await buildArt({
+  contents: `
       export * from "./src/art/painted/vehicles.ts";
       export { drawAnimal } from "./src/art/painted/animals.ts";
       export { beastMaterial } from "./src/npc/beast/material.ts";
       export { paintMaterial } from "./src/drive/vehicleLook.ts";`,
-    resolveDir: new URL("..", import.meta.url).pathname,
-    loader: "ts",
-  },
-  bundle: true,
   external: ["three"],
-  format: "esm",
-  platform: "node",
-  write: false,
 });
 mkdirSync(new URL("../node_modules/.cache/", import.meta.url), { recursive: true });
 const bundle = new URL("../node_modules/.cache/paintedthings-bundle.mjs", import.meta.url);

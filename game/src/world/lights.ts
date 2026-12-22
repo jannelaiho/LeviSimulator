@@ -153,6 +153,9 @@ export class LightPool {
     }
     this.order = sources.map((_, i) => i);
   }
+  add(light: LightSource): void {
+    this.order.push(this.sources.push(light) - 1);
+  }
   pin(light: LightSource | null): void {
     if (!light && this.pinned) this.timer = 0;
     this.pinned = light;

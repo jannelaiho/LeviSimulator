@@ -32,6 +32,10 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
   stay connected for minutes after a deploy: a protocol change must keep working with the previous client and
   the previous server. Add capability bits or optional trailing fields; never renumber or reuse.
+- **Quest messages** (`net.sendQuest(op, id, data)`) carry what a feature shares online. Listen with `net.listenQuest(id, handler)`; it
+  returns the function that stops listening, so pass it to `ctx.onDispose`. The server relays an id it does not know. To have it refuse bad
+  messages, add `game/worker/questChecks/<feature>.ts` (one `checkQuest(id, …)` call), its import line in `questChecks/index.ts`, and a case in
+  `tests/questchecks-unit.mjs`; do not add checks to `room.ts`.
 - **A remote player's slot stays held for 30 s after they drop** and nothing announces it, so their last state keeps being drawn. A feature that needs
   to know the player is still live asks `RemotePlayer.heardWithin(serverNow, ms)` and sends its own heartbeat bit (state is otherwise sent only on change, keepalive 20 s).
 - **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
@@ -49,6 +53,11 @@ Loaded only for code work. Read it before touching the game or the worker;
   shared systems in order into one `Game` object (`game.ts`), `input.ts` binds the keys, `frame.ts` is the per-frame
   loop and `promptLine.ts` the prompt line. A stage reads only what earlier stages made; later ones are reached
   lazily through `g.` inside callbacks.
+- **Lamps and shaders.** The number of visible lights in the scene is part of every shader: adding, hiding or removing one
+  rebuilds them all in the middle of a frame, which froze teleports for seconds. An outdoor lamp goes through
+  `world.addLight` (the nearest eight shine), never a `PointLight` of its own; `lightpool-unit` checks it.
+- **Jumping far.** Move the player far away with `ctx.ui.jump(message, go)` (`game/src/boot/cover.ts`): it shows the loading screen,
+  runs `go`, builds the shaders and lets the player see the new place once it draws smoothly.
 - **Shared files.** `game/src/main.ts`, `net/index.ts`, `ui/screens.ts` and `sim/types.ts` are touched by most
   features. Keep edits there small and additive, and rebase often; never reformat or reorder them.
 - **Art styles.** `game/src/start.ts` runs first and puts the player's chosen style in place before `main.ts` loads; render code asks it through the one-line calls from `game/src/art/hooks.ts`. Read [game/src/art/README.md](../game/src/art/README.md) before touching a style or a hook. Keep the hook call when you change the code around it.

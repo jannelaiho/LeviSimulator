@@ -22,6 +22,7 @@ export default defineFeature("meetup", {
       net: ctx.get("net"),
       interiors: ctx.get("interiors"),
       commands: ctx.commands,
+      jump: ctx.ui.jump,
       getState: ctx.state,
       toast: (text, kind = "info") => ctx.toast(text, kind),
       busy: () =>

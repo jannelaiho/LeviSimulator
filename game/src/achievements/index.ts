@@ -74,15 +74,13 @@ export class Achievements {
       if (this.live && t && typeof t.text === "string") this.engine()?.toast(t.text);
       toast(t);
     };
-    const prev = o.net.onQuest;
-    o.net.onQuest = (id, nick, op, qid, data) => {
-      prev?.(id, nick, op, qid, data);
-      if (qid !== QID || op !== "mark" || id === o.net.selfId) return;
+    o.net.listenQuest(QID, (id, nick, op, data) => {
+      if (op !== "mark" || id === o.net.selfId) return;
       const d = ACH_BY_ID.get(String(data[0]));
       const tier = Number(data[1]);
       if (!d || !Number.isInteger(tier) || tier < 0 || tier >= d.n.length || !(d.hidden || tier === 2)) return;
       o.net.chat.line("sys", `${nick.slice(0, 16)} earned ★ ${d.name}${d.n.length > 1 ? ` (${TIER_NAMES[tier]})` : ""}.`);
-    };
+    });
     this.app = new AchApp({
       data: () => this.mine(),
       targets: () => this.env.t,

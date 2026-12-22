@@ -108,16 +108,14 @@ export class Daily {
       if (this.live && t && typeof t.text === "string") this.onToast(t.text);
       toast(t);
     };
-    const prev = o.net.onQuest;
-    o.net.onQuest = (id, nick, op, qid, data) => {
-      prev?.(id, nick, op, qid, data);
-      if (qid !== QID || op !== "mark" || id === o.net.selfId) return;
+    o.net.listenQuest(QID, (id, nick, op, data) => {
+      if (op !== "mark" || id === o.net.selfId) return;
       const streak = Math.max(1, Math.min(9999, Math.floor(Number(data[0]) || 1)));
       const k = `${nick}:${Number(data[1]) || 0}`;
       if (this.roomSeen.has(k)) return;
       this.roomSeen.add(k);
       o.net.chat.line("sys", `${nick.slice(0, 16)} cleared today's three challenges${streak > 1 ? ` (${streak} days in a row)` : ""}.`);
-    };
+    });
     this.ui = new DailyUi({
       book: this.book,
       left: () => msToReset(this.now()),

@@ -314,13 +314,11 @@ export default defineFeature("roadMoose", {
     let room = "";
     let lastMinute = -1;
     let today: Happening | null = null;
-    const prevQ = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== ROADMOOSE_QID) return prevQ?.(id, nick, op, qid, data);
+    const stopListening = net.listenQuest(ROADMOOSE_QID, (id, _nick, op, data) => {
       if (id === net.selfId || !today || !validRoadMoose(op, data)) return;
       const from = net.remotes.map.get(id)?.cur;
       glue.heard(id, data[0], data[1], !!from && Math.hypot(from.x - today.x, from.z - today.z) < SAY_R);
-    };
+    });
     const gather = (): void => {
       const list = net.remotes.list;
       for (let i = 0; i < list.length; i++) {
@@ -351,9 +349,7 @@ export default defineFeature("roadMoose", {
       if (news && !net.sendQuest("done", ROADMOOSE_QID, news)) glue.unsent();
     });
     ctx.debug("roadMoose", glue);
-    ctx.onDispose(() => {
-      net.onQuest = prevQ;
-    });
+    ctx.onDispose(stopListening);
     return glue;
   },
 });

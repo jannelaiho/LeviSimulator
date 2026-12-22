@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { pickFar } from "../lostTourist/rules";
@@ -104,7 +104,8 @@ function installFrame(st: GuideSt): void {
     const minute = Math.floor(s.time);
     if (minute !== st.lastMinute) {
       st.lastMinute = minute;
-      st.today = st.forced && s.time < st.forced.end ? st.forced : st.events.rules.active(s.time, "stranded");
+      const next = st.forced && s.time < st.forced.end ? st.forced : st.events.rules.active(s.time, "stranded");
+      st.today = keepStarted(next, st.today, st.stage !== null, s.time);
       if (st.stage && (!st.today || st.today.id !== st.stageId)) reset(st);
     }
     const h = live(st);
@@ -128,6 +129,7 @@ function installGuideAction(st: GuideSt): void {
       id: "strandedGuide.guide",
       key: "E",
       priority: PRIORITY.event - 10,
+      blocks: true,
       label: (s) => {
         if (!atGuide(st, s)) return null;
         return st.stage === null ? "Ask the guide what is wrong" : st.stage === "fit" ? "Fit the spark plug" : null;
@@ -165,6 +167,7 @@ function installShopAction(st: GuideSt): void {
       id: "strandedGuide.shop",
       key: "E",
       priority: PRIORITY.event - 10,
+      blocks: true,
       label: (s) => (atShop(st, s) ? "Ask for a spark plug" : null),
       run: (s) => {
         const h = live(st);

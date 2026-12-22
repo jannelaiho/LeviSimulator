@@ -511,6 +511,9 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   color: var(--muted);
   max-width: 400px;
 }
+.title p.notice {
+  color: var(--paper);
+}
 .title .buttons {
   display: flex;
   flex-direction: column;

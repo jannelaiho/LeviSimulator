@@ -111,6 +111,11 @@ ok(R.stepRun(c, { gate: 1, t: 0 }, -500, -500, 1) === "lost", "driving away from
 ok(R.stepRun(c, { gate: 1, t: R.MAX_S }, c.gates[0][0], c.gates[0][1], 1) === "lost", "a run that takes too long is dropped");
 ok(R.prizeFor(R.PAR_S, "snowmobile") > 0 && R.prizeFor(R.PAR_S + 0.1, "snowmobile") === 0, "only a run at or under par pays");
 ok(R.parFor("kicksled") > R.parFor("snowmobile"), "the kick sled has a longer par than the snowmobile");
+const DRIVEN = { snowmobile: 22.1, kicksled: 33.3 };
+for (const [kind, t] of Object.entries(DRIVEN)) {
+  const spare = R.parFor(kind) - t;
+  ok(spare > 0 && spare < 5, `a clean ${kind} run timed in the game (${t} s) beats par, one with a missed gate (5 s) does not`);
+}
 let pathM = 0;
 for (let i = 1; i < R.GATES; i++) pathM += Math.hypot(c.gates[i][0] - c.gates[i - 1][0], c.gates[i][1] - c.gates[i - 1][1]);
 ok(pathM / 7 < R.parFor("kicksled") && pathM / 17 < R.parFor("snowmobile"), "par is reachable at each vehicle's top speed");

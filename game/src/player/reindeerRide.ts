@@ -5,7 +5,6 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Net } from "../net";
 import type { Look, Pose } from "../npc/rig";
-import { reindeerTint } from "../npc/reindeer";
 import type { ToursGlue } from "../../../places/levi/content/tours";
 import { HERD, PADDOCK_R } from "../../../places/levi/content/tours";
 import { hasTours } from "../../../places/levi/content/tours/sites";
@@ -402,7 +401,7 @@ export class ReindeerRide {
   private mount(s: SimState, m: Cand, rodeo: boolean): void {
     if (!this.take(m)) return;
     const p = s.player;
-    const fig = new DeerFigure(m.scale, reindeerTint(m.tint));
+    const fig = new DeerFigure(m.scale, m.tint);
     this.o.scene.add(fig.group);
     const tame = m.kind !== "wild";
     this.ride = {
@@ -1216,13 +1215,13 @@ export class ReindeerRide {
     let m = this.remotes.get(id);
     if (!code) return null;
     if (!m) {
-      m = { fig: new DeerFigure(code.scale, reindeerTint(code.tint)), gait: newGait(), seen: 0, loose: null, px: s.x, pz: s.z, dir: 1, prints: 0 };
+      m = { fig: new DeerFigure(code.scale, code.tint), gait: newGait(), seen: 0, loose: null, px: s.x, pz: s.z, dir: 1, prints: 0 };
       this.o.scene.add(m.fig.group);
       this.remotes.set(id, m);
     }
     m.seen = performance.now();
     m.loose = null;
-    m.fig.setLook(code.scale, reindeerTint(code.tint));
+    m.fig.setLook(code.scale, code.tint);
     this.lastYaw.set(id, s.yaw);
     // backing up? (the wire speed has no sign): which way it actually moved along its heading
     const mdx = s.x - m.px,

@@ -2,6 +2,7 @@ import { installOpaqueSort } from "../render/opaqueSort";
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
 import { CHARACTER_BODY_ENABLED } from "../flags";
+import { loadBeasts } from "../npc/beast/data";
 import { loadBody } from "../npc/body/mesh";
 import { loadWorld } from "../world";
 import type { PisteData } from "../types";
@@ -76,8 +77,9 @@ export async function bootCore(g: Game): Promise<void> {
   let world: Awaited<ReturnType<typeof loadWorld>>;
   try {
     const body = CHARACTER_BODY_ENABLED ? loadBody() : null;
+    const beasts = loadBeasts();
     world = await loadWorld(scene, renderer, (message) => loading.progress(message));
-    await body;
+    await Promise.all([body, beasts]);
   } catch (e) {
     loading.error(e instanceof Error ? e.message : String(e));
     throw e;

@@ -49,7 +49,8 @@ Loaded only for code work. Read it before touching the game or the worker;
   lazily through `g.` inside callbacks.
 - **Shared files.** `game/src/main.ts`, `net/index.ts`, `ui/screens.ts` and `sim/types.ts` are touched by most
   features. Keep edits there small and additive, and rebase often; never reformat or reorder them.
-- **Model gallery.** `npm run dev`, then open `/gallery.html?set=reindeer&run=1&phase=1.2` (or `set=small`) to look at a model on its own and in a gait pose; it prints triangle counts in `document.body.dataset.tris`. Dev only, not in the build.
+- **Model gallery.** `npm run dev`, then open `/gallery.html?set=vehicles` (or `sleigh`, `small`) to look at a model on its own; it prints the triangle count in `document.body.dataset.tris`. Dev only, not in the build.
+- **Animal bodies.** One skinned mesh per species, posed and drawn by `game/src/npc/beast` (`BeastBatch`). Change a shape in `tools/animals/<species>.mjs` and run `node tools/animals/build.mjs <species>`; coat colours are in `beast/coats.ts`, gaits in `beast/deer.ts`. Look with `/gallery.html?set=beasts&act=stand,graze,gallop&at=0.2,0.5&coat=0,4&wears=3,12&yaw=1.3`.
 - **Character body.** People are one skinned mesh (`game/src/npc/body`, flag `character_body`). Change the shape in `tools/character/shape.mjs` and run `node tools/character/build.mjs`; paint and outfits are in `body/shader.ts`. Look with `/gallery.html?set=people&flags=character_body&act=walk,ski,sit&wear=bare,knit,fur&yaw=3.7&sunz=3`.
 
 ## Camera pitch sign and piste steepness

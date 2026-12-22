@@ -1,8 +1,9 @@
 import { build } from "esbuild";
+import { installBeasts } from "./helpers/beasts.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { ForestLife } from "./src/npc/forestLife.ts";`,
+    contents: `export { ForestLife } from "./src/npc/forestLife.ts"; export { BEASTS, installBeast } from "./src/npc/beast/data.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -27,6 +28,8 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFile
   console.log(`FAIL load: ${String(e).slice(0, 300)}`);
   process.exit(1);
 });
+
+installBeasts(m);
 
 let failures = 0;
 const check = (c, name) => {

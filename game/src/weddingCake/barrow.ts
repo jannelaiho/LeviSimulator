@@ -44,6 +44,8 @@ const PAY_RANGE_M = 25;
 const LET_GO = 0;
 const DROPPED = 1;
 const FELL = 2;
+/** said by an owner: I give mine up for yours, both are the same cake */
+const FOR_YOURS = 1;
 
 export interface Mover {
   x: number;
@@ -540,7 +542,7 @@ export class BarrowJob {
       this.given.cake = mine;
       this.given.to = from;
       this.given.ago = 0;
-      this.post("leave", [this.day, this.self, LET_GO]);
+      this.post("leave", [this.day, this.self, FOR_YOURS]);
       this.helping = from;
       if (heir) this.o.returned(b);
     }
@@ -592,7 +594,7 @@ export class BarrowJob {
   private heardLeave(from: number, owner: number, how: number): void {
     if (from === owner) {
       const b = this.theirs.get(from);
-      if (b && !this.takeBack(b)) this.gone(b, "gone");
+      if (b && !(how === FOR_YOURS && this.crossed(b))) this.gone(b, "gone");
       return;
     }
     const b = this.mine;
@@ -605,11 +607,12 @@ export class BarrowJob {
     this.sayIn = 0;
   }
 
-  /** Both gave in to each other: the lower id takes theirs back, or no cake would be left. */
-  private takeBack(b: Barrow): boolean {
+  /** Both gave in to each other: the lower id takes theirs back, or no cake would be left, and the other waits for it. */
+  private crossed(b: Barrow): boolean {
     const { cake, to, ago } = this.given;
-    if (!cake || to !== b.owner || ago > CROSSED_S || this.self > to || this.mine) return false;
-    this.theirs.delete(b.owner);
+    if (!cake || to !== b.owner || ago > CROSSED_S || this.mine) return false;
+    if (this.self > to) return true;
+    this.theirs.delete(to);
     this.forget();
     cake.ends[0] = cake.ends[1] = 0;
     cake.strain = 0;

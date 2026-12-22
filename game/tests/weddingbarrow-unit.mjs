@@ -339,9 +339,33 @@ for (const [away, keeper] of [
       w.run(drops[i + 2]);
     }
     const cakes = [a, b].filter((p) => p.job.mine).length;
+    if (b.log.includes("gone")) wrong.push(`the friend is told it is gone: ${drops}`);
     if (cakes !== 1 || a.job.theirs.size + b.job.theirs.size !== 1) wrong.push(`${cakes} cakes: ${drops}`);
   }
   ok(!wrong.length, `two who give in to each other at once are left with one cake ${wrong.join("; ")}`);
+}
+{
+  const wrong = [];
+  let cuts = 0;
+  for (const lag of [0.1, 0.3, 0.6])
+    for (let away = 13; away < 24; away += 2)
+      for (let after = 0.2; after < 4; after += 0.4) {
+        const { w, a, b } = pair();
+        w.lag = lag;
+        walk(1, a, b);
+        w.run(3);
+        walk(0, a, b);
+        a.online = false;
+        w.run(away);
+        a.online = true;
+        w.run(after);
+        if (!b.job.mine || a.job.mine) continue;
+        cuts++;
+        b.job.cut();
+        w.run(6);
+        if (a.job.mine) wrong.push(`away ${away} s, cut after ${after.toFixed(1)} s, delay ${lag}`);
+      }
+  ok(cuts > 50 && !wrong.length, `a piece cut from the cake just after the other gave theirs up does not bring that one back ${wrong.slice(0, 3).join("; ")}`);
 }
 for (const lag of [0.1, 0.3, 0.6]) {
   const { w, a, b } = pair();

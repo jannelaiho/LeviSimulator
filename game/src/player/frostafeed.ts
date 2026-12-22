@@ -9,7 +9,7 @@ const STORE = "levi.feed";
 export const FEED_COUNT_GAP_MS = 3 * 60_000;
 
 export type FeedStat =
-  | { k: "post"; day: string; subject: string | null; moments?: readonly string[] }
+  | { k: "post"; day: string; counts: boolean; subject: string | null; moments?: readonly string[] }
   | { k: "best"; n: number }
   | { k: "likeIn" }
   | { k: "liked"; id: number };
@@ -67,6 +67,8 @@ html.phone .ph-head:has(.fg-tabs)>span:not(.fg-tabs){display:none}
 .fg-post .fg-like{display:inline-flex;align-items:center;gap:5px;padding:4px 6px 2px 2px}
 .fg-like svg{width:18px;height:18px;fill:none;stroke:#232a33;stroke-width:2}
 .fg-like.on svg{fill:#c0202c;stroke:#c0202c}
+html.touch .fg-post :is(.fg-like,.fg-cmt,.fg-more){min-width:44px;min-height:40px;box-sizing:border-box}
+html.touch .fg-post .fg-more{display:grid;place-items:center}
 .fg-menu{display:none;gap:6px}
 .fg-menu.show{display:flex}
 .fg-menu button{padding:6px 10px;border-radius:8px;background:#232a33;color:#f2f4f6;font:600 12px/1 var(--f-display);}
@@ -325,12 +327,12 @@ export class FrostaFeed {
     this.st.mine.push(id);
     if (this.st.mine.length > 60) this.st.mine.splice(0, this.st.mine.length - 60);
     this.st.noted = true;
-    // counts for achievements / daily challenges unless it follows the last counted post too closely
+    // a post soon after the last counted one adds nothing to the totals, but what it shows for the first time still counts
     const now = Date.now();
     const counts = now - this.st.counted >= FEED_COUNT_GAP_MS;
     if (counts) this.st.counted = now;
     this.save();
-    if (counts) stat({ k: "post", day: new Date(now).toISOString().slice(0, 10), subject, moments });
+    stat({ k: "post", day: new Date(now).toISOString().slice(0, 10), counts, subject, moments });
     this.newest = Math.max(this.newest, id);
   }
 

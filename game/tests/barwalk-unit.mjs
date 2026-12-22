@@ -212,6 +212,8 @@ const where = (l) =>
   };
   const places = M.buildPlaces(world);
   console.info = info;
+  const airportDoorGap = Math.min(...world.features.venues.map((v) => Math.hypot(v.door[0] - places.airport[0], v.door[1] - places.airport[1])));
+  ok(airportDoorGap > 6, `no venue door takes E from the airport errands (nearest ${airportDoorGap.toFixed(1)} m away)`);
   const B = places.barWalk;
   const walls = new M.Walls(world);
   ok(B.stops.length === places.barRoute.length && B.stops.length >= 4, `a stop at each bar on the round (${B.stops.length})`);

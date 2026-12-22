@@ -71,7 +71,7 @@ export class BarUi {
     this.show(
       title,
       line + opts.map((o, i) => `<span class="opt"><b>${i + 1}</b> ${o.label}</span>`).join(""),
-      "<b>1</b>–<b>" + opts.length + "</b> choose · <b>Esc</b> never mind",
+      `<b>1</b>${opts.length > 1 ? `–<b>${opts.length}</b>` : ""} choose · <b>Esc</b> never mind`,
     );
   }
 
@@ -123,6 +123,8 @@ export class BarGamesCore {
     this.darts = new DartsGame(ctx, this.ui);
     this.arm = new ArmWrestle(ctx, this.ui);
     addEventListener("keydown", this.onKey, true);
+    addEventListener("keyup", (e) => this.game?.release?.(e.code), true);
+    addEventListener("blur", () => this.game?.release?.());
     addEventListener("mousedown", this.onMouseDown, true);
     document.addEventListener("mousemove", this.onMove);
   }

@@ -127,6 +127,7 @@ function installPlaces(st: MapSt): void {
   big.extraPlaces = places;
   st.big.zones = () => {
     st.zones.length = 0;
+    if (st.events.holdSurprises()) return st.zones;
     for (const z of st.ctx.maybe("yeti")?.zones ?? []) st.zones.push(z);
     for (const z of st.ctx.maybe("ufo")?.zones ?? []) st.zones.push(z);
     return st.zones;

@@ -924,7 +924,7 @@ export class Room extends DurableObject<Env> {
 
   private watchers(): number {
     let n = 0;
-    for (const o of this.conns.values()) if (o.a.w) n++;
+    for (const o of this.conns.values()) if (o.a.id > 0 && o.a.w) n++;
     return n;
   }
 

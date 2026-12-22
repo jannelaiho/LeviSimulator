@@ -39,7 +39,7 @@ import {
 } from "./protocol";
 import { type ListenQuest, QuestListeners } from "./questListeners";
 import { missedRenames } from "./renames";
-import { isAlone, SEND_MS, stateDue } from "./sendRule";
+import { isAlone, SEND_MS, stateDue, watchersIn } from "./sendRule";
 import { type RemotePlayer, RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves";
 import { climbToWire } from "../player/climbPose";
@@ -148,7 +148,7 @@ export class Net {
         welcome: (w) => {
           this.selfId = w.id;
           this.serverFx = typeof w.fx === "number" ? w.fx : 0;
-          this.watchers = typeof w.wt === "number" ? w.wt : 0;
+          this.watchers = watchersIn(w);
           this.feedToken = readFeedToken(w.ft);
           const back = this.everOnline && w.room === this.welcomeRoom;
           const seen = back || w.room === this.chatSeenRoom;

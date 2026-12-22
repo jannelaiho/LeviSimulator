@@ -49,6 +49,7 @@ const FX =
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60];
 const PONG_TIMEOUT_MS = 13_000;
 const ANSWER_TIMEOUT_MS = 13_000;
+const LATE_TICK_MS = 8_000;
 const WAKE_QUIET_MS = 5_000;
 const WAKE_PROBE_MS = 4_000;
 const TAB_KEY = "levisim.net.tab";
@@ -236,8 +237,12 @@ export class NetClient {
       this.lastRx = performance.now();
       if (this.heardAt && Date.now() - this.heardAt > LATE_HELLO_MS) this.lateHellos++;
       this.pingOut = 0;
+      let tickAt = performance.now();
       this.pingTimer = window.setInterval(() => {
         const now = performance.now();
+        // the page slept: answers that came meanwhile are read only after this
+        if (this.askedAt && now - tickAt > LATE_TICK_MS) this.askedAt = now;
+        tickAt = now;
         if (this.ws === ws && this.pingOut && this.pingOut > this.lastRx && now - this.pingOut > PONG_TIMEOUT_MS) return this.failed("no reply");
         if (this.ws === ws && this.askedAt && now - this.askedAt > ANSWER_TIMEOUT_MS) return this.failed("no answer");
         if (ws.readyState === WebSocket.OPEN) {

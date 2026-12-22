@@ -97,7 +97,7 @@ const HUNT_SEE = 220;
 const DOG_CODE = ANIMAL_KINDS.indexOf("dog");
 /** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
 const CROWD_S = 0.4;
-/** seconds since its last pose from which one of them is due: every second message, sent together so the messages between can be left out */
+/** seconds since its last pose from which one of them is due: every second message, sent together so the messages between can be left out while one message holds them all */
 const CROWD_DUE_S = CROWD_S - 0.05;
 /** milliseconds between poses of one of SLOW_KINDS at the slowest: CROWD_S is rounded up to whole messages, and one may be late */
 const SLOW_GAP_MS = 640;
@@ -254,6 +254,7 @@ export class NpcShare {
   private sendT = 0;
   private crowdTurn = false;
   private crowdLeft = false;
+  private crowdWaiting = 0;
   private beatT = 0;
   private markT = 0;
   private picks: Pick[] = [];
@@ -471,12 +472,18 @@ export class NpcShare {
     }
     if (playing && this.sendT >= SEND_S) {
       this.sendT = 0;
-      if (this.d.net.remotes.map.size) this.sendOwned();
+      if (this.hasListener()) this.sendOwned();
       else this.unheard();
     }
     this.hidden = hidden;
     this.drawCopies(dt, hidden);
     this.drawVans(dt, hidden);
+  }
+
+  /** the room passes nothing on to a player who has not sent a position yet */
+  private hasListener(): boolean {
+    for (const r of this.d.net.remotes.map.values()) if (r.cur) return true;
+    return false;
   }
 
   /** nobody else is in the room: the first message after someone comes goes out at once */
@@ -529,11 +536,12 @@ export class NpcShare {
       pz = s.player.z;
     const crowd = this.crowdOn;
     if (this.markT >= BEAT_S && this.animalsOn && keeps(s.player.mode) && !this.animalCeded(px, pz)) {
-      this.markT = this.beatT = 0;
+      this.markT = 0;
       this.d.send(["l", [255, NPC_KIND.animal, cm(px), cm(s.player.y), cm(pz), 0, 0, ANIMAL_MARK]]);
     }
     this.picks.length = 0;
     this.crowdTurn = !this.crowdTurn;
+    this.crowdWaiting = 0;
     if (!s.interior) {
       for (const b of this.d.npcs.collisionBodies) {
         if (!b.fight || b.react) continue;
@@ -608,7 +616,7 @@ export class NpcShare {
     const cap = max - took;
     if (this.picks.length > cap) this.picks.sort((a, b) => a.d - b.d);
     const n = Math.min(cap, this.picks.length);
-    this.crowdLeft = this.picks.length > n;
+    this.crowdLeft = this.picks.length + this.crowdWaiting > cap;
     for (const [b, o] of this.owned) {
       o.seen = false;
       if (o.t > GONE_S) this.owned.delete(b);
@@ -651,7 +659,9 @@ export class NpcShare {
   }
 
   private due(o: Owned | undefined): boolean {
-    return (this.crowdTurn || this.crowdLeft) && !(o && o.t < CROWD_DUE_S);
+    if ((this.crowdTurn || this.crowdLeft) && !(o && o.t < CROWD_DUE_S)) return true;
+    this.crowdWaiting++;
+    return false;
   }
 
   /** my walkers inside my crowd area, nearest a player who cedes it to me first, each at most every CROWD_S */

@@ -1,7 +1,12 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
+<<<<<<< HEAD
 import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { HOUR } from "./hour";
+=======
+import { flattenBuilding } from "./buildings";
+import { inTheAir, readSky } from "./air";
+>>>>>>> 32ec37f6 (feat: draw sky, weather and night in the kunta art style)
 import { INKS } from "./inks";
 import { squareExtras } from "./paperwork";
 import { patchChunks } from "./patch";
@@ -15,31 +20,33 @@ const mark = (name: string) => (m: THREE.Material) => {
   m.defines = { ...m.defines, [name]: "" };
   m.needsUpdate = true;
 };
-const hide = (m: THREE.Material): void => void (m.visible = false);
 const closeWith = (line: string) => (m: THREE.ShaderMaterial) => {
   m.fragmentShader = m.fragmentShader.replace(/}\s*$/, `${line}\n}`);
 };
-const flatPuff = closeWith("gl_FragColor.rgb = vec3( 0.97 );");
 const paper = () => new THREE.Color(INKS.paper);
 
 export default {
   setup: patchChunks,
   screen: () => new StripScreen(sun),
   onSky(sky) {
-    HOUR.now = sky.hours;
+    readSky(sky);
     sky.group.visible = false;
     sky.light.castShadow = false;
     sun.copy(sky.light.position).normalize();
   },
   shaders: { snow: (today) => today + SNOW, snowNormal: () => "" },
   values: {
+<<<<<<< HEAD
     roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
+=======
+    flakeShare: () => 0.45,
+    roofSnow: () => ({ color: paper(), shade: paper(), depth: 0.5 }),
+>>>>>>> 32ec37f6 (feat: draw sky, weather and night in the kunta art style)
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
     squareTree: () => ({ lean: () => 0, starY: 12.5, girth: 0.112 }),
   },
   materials: {
-    aurora: hide,
-    eventAurora: hide,
+    ...inTheAir,
     flames: (m) => void Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending }),
     trees(m) {
       m.onBeforeCompile = () => {};
@@ -50,10 +57,6 @@ export default {
     ground: mark("KUNTA_GROUND"),
     body: drawBody,
     signs: mark("KUNTA_RAW"),
-    smoke: flatPuff,
-    cannonSpray: flatPuff,
-    breath: flatPuff,
-    skiSpray: flatPuff,
     tracks: closeWith("gl_FragColor = vec4( vec3( d * depthW > 0.3 ? 0.42 : 0.5 ), 1.0 );"),
     footShadows: hide,
   },

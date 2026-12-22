@@ -66,7 +66,9 @@ export class TitleScreen {
     this.o.classList.remove("show");
   }
   say(text: string): void {
-    this.o.querySelector("p")!.textContent = text;
+    const line = this.o.querySelector("p")!;
+    line.className = "notice";
+    line.textContent = text;
   }
   get slot(): HTMLElement {
     return this.o.querySelector<HTMLElement>(".title-slot")!;

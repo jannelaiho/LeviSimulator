@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { wx } from "../weather/state";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { LOW_END } from "../ui/device";
@@ -83,6 +84,7 @@ export class AvantoWater {
       fragmentShader: WATER_F,
       fog: true,
     });
+    artMaterial("iceHole", m);
     this.water = new THREE.Mesh(g, m);
     this.water.position.set(x, WATER_Y, z);
     this.water.scale.set(rx * 0.96, 1, rz * 0.96);
@@ -101,6 +103,7 @@ export class AvantoWater {
     cg.fillStyle = gr;
     cg.fillRect(0, 0, 64, 64);
     const mm = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), size: 0.9, transparent: true, opacity: 0, depthWrite: false, color: "#dfe9f0" });
+    artMaterial("roomMist", mm);
     this.mist = new THREE.Points(mg, mm);
     this.mist.frustumCulled = false;
     this.mist.name = "avanto-mist";

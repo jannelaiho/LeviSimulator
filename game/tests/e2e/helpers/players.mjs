@@ -45,7 +45,6 @@ try {
   };
   const openPhone = () => join(PHONE);
   for (let i = 0; i < count; i++) await join(view);
-  const [A, B, C, D] = players;
   lib.check(players.length === count, `${count} players online`);
   report("ready", `${count} online`);
   const ran = new Map();
@@ -61,6 +60,7 @@ try {
       rmSync(outFile(name), { force: true });
       try {
         const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
+        const [A, B, C, D] = players;
         report(name, JSON.stringify((await timed(step({ A, B, C, D, players, browser, lib, openPhone }))) ?? "done", null, 1));
       } catch (e) {
         report(name, `ERROR ${e?.stack ?? e}`);

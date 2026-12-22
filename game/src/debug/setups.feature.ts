@@ -126,6 +126,7 @@ export default defineFeature("setups", {
           away: new Map(),
           rejoinT: 0,
           joinedAt: new Map([self, ...ids].map((id) => [id, t])),
+          newT: -99,
           backAt: -99,
         };
         quests.coop.groups.set(g.key, g);

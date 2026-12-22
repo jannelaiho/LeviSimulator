@@ -70,7 +70,6 @@ export default (M, seed, _T, shared) => {
       s.brawl.downT = Math.max(0, s.brawl.downT - 0.5);
       s.brawl.swing = rnd() < 0.5 ? s.brawl.swing : null;
       s.brawl.eject = rnd() < 0.8 ? null : s.brawl.eject;
-      s.brawl.putka = null;
       s.brawl.guard = rnd();
       s.brawl.dodgeCd = 0;
     }

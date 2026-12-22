@@ -89,6 +89,7 @@ export class UfoGlue {
           title: "Strange lights in the sky",
           x: VILLAGE_SQUARE[0] + s.dx + Math.cos(s.day * 2.4) * ZONE_OFFSET,
           z: VILLAGE_SQUARE[1] + s.dz + Math.sin(s.day * 2.4) * ZONE_OFFSET,
+          still: () => this.sighting?.start === s.start,
         },
       });
     }

@@ -57,6 +57,11 @@ export function begin(p: Probe): ArrivalState {
   return { v: 1, done: [], off: isNewCharacter(p) ? undefined : true, d0: p.distance, k0: p.drinks };
 }
 
+/** a player who leaves the steps alone gets the surprises after this long all the same */
+export const QUIET_S = 25 * 60;
+
+export const isQuiet = (firstDay: boolean, playedS: number): boolean => firstDay && playedS < QUIET_S;
+
 export const isOn = (a: ArrivalState): boolean => !a.off && !a.fin;
 
 export function reached(a: ArrivalState, p: Probe): StepId[] {
@@ -87,6 +92,10 @@ export interface PanelView {
   marked: boolean;
   checkin?: boolean;
   checkinFirst?: boolean;
+  /** the clock time a storm lets the lifts run again */
+  liftsBack?: string;
+  /** no pointer to press them with */
+  noButtons?: boolean;
 }
 
 export const CHECKIN = {
@@ -95,15 +104,18 @@ export const CHECKIN = {
   atDoor: "Check in at reception in your hotel.",
 } as const;
 
+export const stormText = (back: string): string => `A storm has stopped the lifts. They run again at ${back}.`;
+
 export function renderPanel(a: ArrivalState, v: PanelView): string {
   const n = a.done.length;
-  const head = `<div class="qt-h">Arrival day <span>${n} / ${STEPS.length}</span><span class="qt-x" data-a="skip" title="Skip the arrival steps">skip</span></div>`;
+  const head = `<div class="qt-h">Arrival day <span>${n} / ${STEPS.length}</span>${v.noButtons ? "" : `<span class="qt-x" data-a="skip" title="Skip the arrival steps">skip</span>`}</div>`;
   if (v.finished) return `${head}<div class="qt-t">All set</div><div class="qt-s">+€${FINISH_PAY}. Today's goals are on the card.</div>`;
   if (v.just) return `${head}<div class="qt-t">${esc(v.just.name)}</div><div class="qt-p">Done · +€${STEP_PAY}</div>`;
   const c = current(a);
   if (!c) return "";
   if (v.checkin && (c.id !== "gear" || v.checkinFirst))
     return `${head}<div class="qt-t">${CHECKIN.name}</div><div class="qt-s">${v.checkinFirst ? CHECKIN.atDoor : CHECKIN.text}</div>`;
-  const where = c.spot ? `<div class="qt-w" data-a="mark">${v.marked ? "Clear marker" : "Show on map"}</div>` : "";
-  return `${head}<div class="qt-t">${esc(c.name)}</div><div class="qt-s">${esc(c.text)}</div>${where}`;
+  const where = c.spot && !v.noButtons ? `<div class="qt-w" data-a="mark">${v.marked ? "Clear marker" : "Show on map"}</div>` : "";
+  const text = c.id === "lift" && v.liftsBack ? stormText(v.liftsBack) : c.text;
+  return `${head}<div class="qt-t">${esc(c.name)}</div><div class="qt-s">${esc(text)}</div>${where}`;
 }

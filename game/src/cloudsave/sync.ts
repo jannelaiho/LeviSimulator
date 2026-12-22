@@ -2,7 +2,7 @@ import { packBody, unpackBody, type CharMeta, type CharStore, type CloudLink, ty
 import { cleanCloudKey, CLOUD_MAX_DATA, keepSent, newCloudKey, type CloudHead, type GetReply, type PutReply } from "./proto";
 
 const PUSH_EVERY_MS = 4 * 60_000;
-const PUSH_HIDDEN_MS = 30_000;
+const PUSH_HIDDEN_MS = 10_000;
 const RETRY_MS = 2 * 60_000;
 // browsers cap a keepalive body near 64 kB
 const KEEPALIVE_MAX = 60_000;
@@ -14,6 +14,7 @@ export interface SyncHost {
   readonly store: CharStore;
   extra(id: string): Record<string, unknown>;
   adopt(id: string, extra: Record<string, unknown>): void;
+  noted?(): void;
 }
 
 type Fetched<T> = { ok: true; v: T } | { ok: false; status: number };
@@ -38,6 +39,7 @@ export class CloudSync {
   note = "";
   private base = apiBase();
   private busy = new Set<string>();
+  private again = new Set<string>();
   private last = new Map<string, number>();
   private retryAt = new Map<string, number>();
   private tooBig = new Set<string>();
@@ -101,6 +103,18 @@ export class CloudSync {
     void this.push(c, hidden);
   }
 
+  /** The player is done with this character for now: the next device must not find an older trip. */
+  leave(c: CharMeta): void {
+    if (!this.works || this.tooBig.has(c.id)) return;
+    if (this.busy.has(c.id)) this.again.add(c.id);
+    else void this.push(c, true);
+  }
+
+  /** Waits, for a moment at most, until no backup is on its way: closing the page would cut a large one off. */
+  async settled(ms: number): Promise<void> {
+    for (const end = Date.now() + ms; (this.busy.size || this.again.size) && Date.now() < end; ) await new Promise((r) => setTimeout(r, 50));
+  }
+
   async push(c: CharMeta, keepalive = false): Promise<boolean> {
     if (!this.works || this.busy.has(c.id)) return false;
     this.busy.add(c.id);
@@ -147,6 +161,7 @@ export class CloudSync {
       return false;
     } finally {
       this.busy.delete(c.id);
+      if (this.again.delete(c.id)) void this.push(c, true);
     }
   }
 
@@ -154,6 +169,7 @@ export class CloudSync {
     this.host.store.update(c.id, { cloud: undefined });
     this.ensureLink(c);
     this.note = `${c.name} was also played on another device. This device's progress now has its own recovery code (Save code in the ⋯ menu); the old code keeps the other device's.`;
+    this.host.noted?.();
   }
 
   async beforePlay(c: CharMeta): Promise<void> {
@@ -214,6 +230,7 @@ export class CloudSync {
         return have;
       }
     }
+    store.refresh();
     if (store.full) throw new Error("All character slots are taken. Delete one first.");
     if (have) this.fork(have);
     const c = store.add(d);

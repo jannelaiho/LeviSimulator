@@ -30,6 +30,8 @@ import {
 
 export interface Airport {
   arrive(s: SimState, fresh: boolean): boolean;
+  /** not in Levi yet: on the way into the hall, in it, or in the film of a ride */
+  away(s: SimState): boolean;
   /** the ways into Levi offered at the doors, in order; another feature may push one */
   rides: Ride[];
   /** what became of this trip's bag, or null for a trip that did not start at the airport */
@@ -67,12 +69,13 @@ function createState(ctx: AppContext) {
     leaveFns: [] as ((s: SimState, ride: Ride) => void)[],
     veil: document.createElement("div"),
     riding: false,
+    /** the trip whose ride film is playing */
+    filming: null as SimState | null,
     /** the trip that was sent to the airport and how long it has waited to get in */
     arriving: null as SimState | null,
     arriveT: 0,
     waitT: -1,
     midSaid: false,
-    flyNext: false,
     skipHall: search.has("debug") && search.has("noairport"),
   };
 }
@@ -114,7 +117,9 @@ function go(st: AirportSt, r: Ride): void {
     st.veil.style.opacity = "0";
     st.riding = false;
     // a ride's film (src/roadride, src/heli) holds the welcome back until it ends
+    st.filming = now;
     void Promise.resolve(r.land?.(now)).then(() => {
+      if (st.filming === now) st.filming = null;
       if (st.ctx.state() !== now) return;
       st.profiles.save(now);
       if (lost) st.ctx.toast(LINES.leftBag, "info");
@@ -254,8 +259,7 @@ function installInvite(st: AirportSt): void {
   // players with a trip already: one big invite on the title, then a small link until they have flown in once
   const FLY_KEY = "KeyF";
   const fly = () => {
-    st.flyNext = true;
-    st.profiles.playActive();
+    st.profiles.playActive("fly");
   };
   let linked = false;
   let closeInvite: (() => void) | null = null;
@@ -263,7 +267,7 @@ function installInvite(st: AirportSt): void {
   let inviteT = 0;
   st.ctx.onFrame("late", (fr) => {
     // a fly-in request belongs to the start it was made for: a start that never asked (?meet, one already running) drops it
-    if (st.flyNext && st.ctx.playing()) st.flyNext = false;
+    if (st.profiles.flyIn && st.ctx.playing()) st.profiles.flyIn = false;
     if ((inviteT -= fr.dt) > 0) return;
     inviteT = 0.5;
     // a trip saved since the arrival shipped has flown in already
@@ -293,8 +297,8 @@ function installInvite(st: AirportSt): void {
 function buildApi(st: AirportSt): Airport {
   return {
     arrive(s, fresh) {
-      const once = st.flyNext;
-      st.flyNext = false;
+      const once = st.profiles.flyIn;
+      st.profiles.flyIn = false;
       if (st.skipHall || (fresh ? prefs.spawnNear : !once)) return false;
       // the jump to the village strands a vehicle, a chase or a swim, as it would for the title's hotel start
       if (!fresh && hotelStartBlock(s)) return false;
@@ -309,6 +313,7 @@ function buildApi(st: AirportSt): Airport {
       st.interiors.requestEnter(AIRPORT_ID);
       return true;
     },
+    away: (s) => inAirport(s) || st.riding || st.arriving === s || st.filming === s || !!st.ctx.maybe("heli")?.riding,
     rides: st.rides,
     visit(s) {
       if (s.player.mode === "ski") st.ctx.push({ type: "toggleSkis" });

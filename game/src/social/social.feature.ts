@@ -47,6 +47,7 @@ export default defineFeature("social", {
       commands: ctx.commands,
       bum: ctx.get("bum"),
       getState: ctx.state,
+      playing: () => ctx.playing(),
       toast: (text, kind = "info") => ctx.toast(text, kind),
       choice,
     });

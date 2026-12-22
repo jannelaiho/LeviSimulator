@@ -31,12 +31,19 @@ export interface Carry {
   write(id: string, v: unknown): void;
 }
 
+const LEAVE_WAIT_MS = 2500;
+
+export type StartHow = "play" | "fresh" | "hotel" | "fly";
+
 export interface ProfilesOptions {
   titleSlot: HTMLElement;
   hudRoot: HTMLElement;
   avatar: Avatar;
   net: Net;
   start: (fresh: boolean) => void;
+  needsNewPage?: (how: StartHow) => boolean;
+  /** Leaves for a page that starts this trip by itself; false when it cannot. */
+  openNewPage?: (how: StartHow, id: string) => boolean;
   controls?: { enabled: boolean; unlock(): void };
   watchIntro?: () => void;
   hotel?: { name: string; block: (save: string) => string | null; start: () => void };
@@ -66,6 +73,8 @@ export class Profiles {
   private pendingCarry = new Map<string, Map<string, unknown>>();
   readonly cloud: CloudSync | null = null;
   private starting = false;
+  /** The next start asked to fly in to the airport. */
+  flyIn = false;
 
   constructor(private o: ProfilesOptions) {
     this.titleEl = o.titleSlot.closest(".title") ?? o.titleSlot.parentElement!;
@@ -77,7 +86,7 @@ export class Profiles {
     guard(this.box);
     this.creator = new Creator(document.body, this.preview);
     this.codes = new CodeDialog(document.body);
-    this.cloud = new CloudSync({ store: this.store, extra: (id) => this.extra(id), adopt: (id, x) => this.adopt(id, x) });
+    this.cloud = new CloudSync({ store: this.store, extra: (id) => this.extra(id), adopt: (id, x) => this.adopt(id, x), noted: () => this.noted() });
     this.online = o.titleSlot.querySelector<HTMLElement>(".net-title");
     this.wireTitleKeys();
     this.render();
@@ -121,6 +130,10 @@ export class Profiles {
   get hasActive(): boolean {
     return !!this.store.active;
   }
+  choose(id: string): boolean {
+    if (this.store.active?.id !== id) this.select(id);
+    return this.store.active?.id === id;
+  }
   ensure(): boolean {
     if (this.store.active) return true;
     void this.newCharacter();
@@ -131,6 +144,7 @@ export class Profiles {
     const c = this.store.active;
     if (!c) return;
     this.playing = c;
+    this.store.playing = c.id;
     if (fresh) {
       const old = this.store.readSave(c.id);
       const prev = old ? deserialize(old) : null;
@@ -201,25 +215,55 @@ export class Profiles {
     return kept;
   }
 
-  private startWith(run: () => void): void {
-    const c = this.store.active;
-    if (!this.cloud || !c) return run();
+  private startWith(how: StartHow, run: () => void): void {
     if (this.starting) return;
-    this.starting = true;
-    this.cloud.note = "";
+    const chosen = this.store.active;
+    this.store.refresh();
+    if (chosen && this.store.active !== chosen) return this.refuseStart();
+    this.busyStarting(true);
     const btn = this.box.querySelector<HTMLButtonElement>(".pf-play");
     if (btn) {
       btn.disabled = true;
       btn.textContent = "Checking backup…";
     }
-    void this.cloud
-      .beforePlay(c)
-      .catch((e) => console.warn("[cloudsave] check before play failed", e))
-      .finally(() => {
-        this.starting = false;
-        this.refreshSummary(c);
-        run();
+    void this.beforeStart(how)
+      .catch((e) => (console.warn("[profiles] checks before play failed", e), false))
+      .then((left) => {
+        if (left) return;
+        this.busyStarting(false);
+        if (this.store.active === chosen) run();
+        else this.refuseStart();
       });
+  }
+
+  private refuseStart(): void {
+    this.flyIn = false;
+    this.render();
+  }
+
+  private busyStarting(on: boolean): void {
+    this.starting = on;
+    this.box.inert = on;
+  }
+
+  private async beforeStart(how: StartHow): Promise<boolean> {
+    const c = this.store.active;
+    if (!c) return false;
+    if (await this.toNewPage(how, c)) return true;
+    if (!this.cloud) return false;
+    this.cloud.note = "";
+    await this.cloud.beforePlay(c).catch((e) => console.warn("[cloudsave] check before play failed", e));
+    this.refreshSummary(c);
+    // the check may have brought a newer trip from another device
+    return this.toNewPage(how, c);
+  }
+
+  private async toNewPage(how: StartHow, c: CharMeta): Promise<boolean> {
+    const o = this.o;
+    // a character that storage would not take lives in this page only
+    if (!o.needsNewPage?.(how) || !this.store.isStored(c.id)) return false;
+    await this.cloud?.settled(LEAVE_WAIT_MS);
+    return !!o.openNewPage?.(how, c.id);
   }
 
   private refreshSummary(c: CharMeta): void {
@@ -232,8 +276,13 @@ export class Profiles {
     this.store.update(c.id, { sum: { day: day(st), money: Math.round(st.stats.money), levels } });
   }
 
+  private noted(): void {
+    if (!this.playing && !this.starting && !this.renaming && !this.menuOpen) this.render();
+  }
+
   toTitle(): void {
     this.playing = null;
+    this.store.playing = null;
     this.preview.restore();
     this.menuOpen = false;
     this.confirm = "";
@@ -334,7 +383,7 @@ export class Profiles {
     on("play", () => this.play());
     on("intro", () => this.watchIntro());
     this.box.querySelectorAll<HTMLButtonElement>("[data-x]").forEach((b) => (b.onclick = () => this.runLink(Number(b.dataset.x))));
-    on("hotel", () => this.startAtHotel());
+    on("hotel", () => void this.startAtHotel());
     on("menu", () => this.toggleMenu());
     on("no", () => {
       this.confirm = "";
@@ -347,10 +396,7 @@ export class Profiles {
         this.focusNext = "menu";
         return this.render();
       }
-      menuAct(() => {
-        this.releasePreview();
-        this.startWith(() => this.o.start(true));
-      })();
+      menuAct(() => this.playFresh())();
     });
     on(
       "edit",
@@ -472,7 +518,12 @@ export class Profiles {
     this.menuOpen = false;
     this.confirm = "";
     this.releasePreview();
-    this.startWith(() => this.o.start(!this.store.readSave(act.id)));
+    this.startWith(this.flyIn ? "fly" : "play", () => this.o.start(!this.store.readSave(act.id)));
+  }
+
+  private playFresh(): void {
+    this.releasePreview();
+    this.startWith("fresh", () => this.o.start(true));
   }
 
   private hotelHtml(): string {
@@ -485,18 +536,19 @@ export class Profiles {
       : `<button class="pf-link pf-hotel" data-k="hotel">Start at ${esc(h.name)} <kbd>K</kbd></button>`;
   }
 
-  private startAtHotel(): void {
+  private startAtHotel(): boolean {
     const h = this.o.hotel;
     const save = this.activeSave();
-    if (!h || !save || h.block(save)) return;
+    if (!h || !save || h.block(save)) return false;
     this.menuOpen = false;
     this.confirm = "";
     this.releasePreview();
-    this.startWith(() => {
+    this.startWith("hotel", () => {
       const again = this.activeSave();
       if (again && !h.block(again)) h.start();
       else this.o.start(!again);
     });
+    return true;
   }
 
   addTitleLink(code: string, key: string, label: string, run: () => void): void {
@@ -512,8 +564,11 @@ export class Profiles {
     return true;
   }
 
-  playActive(): void {
-    this.play();
+  playActive(how: StartHow = "play"): void {
+    if (this.starting) return;
+    this.flyIn = how === "fly";
+    if (how === "fresh") this.playFresh();
+    else if (how !== "hotel" || !this.startAtHotel()) this.play();
   }
 
   private runLink(i: number): void {
@@ -535,6 +590,7 @@ export class Profiles {
   }
 
   private select(id: string, focus = false): void {
+    if (this.starting) return;
     this.menuOpen = false;
     this.confirm = "";
     this.store.setActive(id);
@@ -553,6 +609,7 @@ export class Profiles {
     const titleUp = () =>
       this.titleEl.classList.contains("show") &&
       !this.playing &&
+      !this.starting &&
       !this.creator.isOpen &&
       !document.querySelector(".pf-code.show, .overlay.help.show, .air-invite");
     addEventListener(

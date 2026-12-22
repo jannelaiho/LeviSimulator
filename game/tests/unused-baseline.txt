@@ -564,7 +564,6 @@ src/sim/brawl.ts exports: POLICE_HEAT
 src/sim/brawl.ts exports: fightIndoors
 src/sim/brawl.ts exports: fightVenue
 src/sim/brawl.ts exports: knockdownDuration
-src/sim/brawl.ts exports: policeDoor
 src/sim/bum.ts exports: BUM_ASK_AGAIN
 src/sim/bum.ts exports: bumOf
 src/sim/bum.ts types: BumState

@@ -12,6 +12,15 @@ import type { VehicleState } from "../sim/driveTypes";
 import type { Pose } from "../npc/rig";
 import { CUFF_EMOTE, cuffPose, emoteToBits } from "./emotes";
 
+const STOPPED_MS = 1.5;
+
+function rideSpeed(s: SimState): number {
+  const d = s.drive;
+  if (!d) return 0;
+  if (d.ride) return Math.abs(d.ride.speed);
+  return Math.abs(d.vehicles.find((v) => v.id === d.current)?.speed ?? 0);
+}
+
 export class PoliceGlue {
   private hud: WantedHud;
   private orders: PoliceOrders = {
@@ -42,7 +51,13 @@ export class PoliceGlue {
     npcs.police.onGrab = () => {
       const s = this.getState();
       if (s.brawl?.putka || s.blackout) return;
-      toast(s, 'A poliisi grabs your arm: "KIINNI!" Wriggle free — sprint or shove — or you\'re booked.', "bad");
+      toast(
+        s,
+        s.player.mode === "drive"
+          ? 'A poliisi opens the door: "KIINNI!" Drive off, or you\'re booked.'
+          : 'A poliisi grabs your arm: "KIINNI!" Wriggle free — sprint or shove — or you\'re booked.',
+        "bad",
+      );
     };
     // a bystander phoned it in (src/npc/police.ts witness): a rough position, a few seconds later
     npcs.police.onWitness = (x, z) => {
@@ -101,9 +116,8 @@ export class PoliceGlue {
     o.lx = q ? q.lx : p.x;
     o.lz = q ? q.lz : p.z;
     const dpo = s.drive?.police ?? null;
-    o.driving =
-      (p.mode === "drive" && (!!dpo || policeSee(s))) ||
-      (!!dpo && (dpo.phase === "stop" || (dpo.phase === "chase" && Math.hypot(dpo.x - p.x, dpo.z - p.z) < 35)));
+    o.driving = (p.mode === "drive" && !!dpo) || (!!dpo && (dpo.phase === "stop" || (dpo.phase === "chase" && Math.hypot(dpo.x - p.x, dpo.z - p.z) < 35)));
+    o.stopped = p.mode === "drive" && !dpo && rideSpeed(s) < STOPPED_MS;
     o.seeing = policeSee(s);
     o.seeR = q?.seeR;
     const it = q ? intelOf(q) : null;
@@ -140,7 +154,7 @@ export class PoliceGlue {
     else if (!cuffed) this.cuffT0 = null;
     const d = s.drive;
     const dp = d?.police ?? null;
-    o.dvan = dp ? { x: dp.x, z: dp.z, yaw: dp.yaw, phase: dp.phase } : null;
+    o.dvan = dp ? { x: dp.x, z: dp.z, yaw: dp.yaw, speed: dp.speed, phase: dp.phase } : null;
     const sq = dp?.seq ?? null;
     o.stop =
       dp && sq

@@ -29,7 +29,8 @@ export interface PoliceOrders {
   talk?: boolean;
   bust?: { stage: "cuff" | "walk" | "talk" | "release"; t: number; tx: number | null; tz: number | null; fine: number; gun: boolean; drunk: boolean } | null;
   stop?: { stage: "walk" | "talk" | "back"; t: number; walk: number; cx: number; cz: number; cyaw: number; impound: boolean; drunk: boolean } | null;
-  dvan?: { x: number; z: number; yaw: number; phase: string } | null;
+  dvan?: { x: number; z: number; yaw: number; speed: number; phase: string } | null;
+  stopped?: boolean;
   seeing?: boolean;
   seeR?: number;
   gen?: number;
@@ -106,6 +107,8 @@ const GRAB_R = 1.2;
 const TOUCH_T = 0.9;
 const GRAB_HOLD = 1.6;
 const FREE_R = 2.6;
+const CAR_GRAB_R = 2.4;
+const CAR_FREE_R = 3.6;
 const UNREACH_T = 12;
 
 const SHOUTS = [
@@ -276,6 +279,10 @@ export class PoliceForce {
             o.mode === "chase" || o.mode === "search" || o.mode === "winded" || o.mode === "bust" || o.mode === "stop" || o.grabT !== undefined,
           );
     }
+    const d = this.orders.dvan;
+    if (d && this.stopVan) van(this.stopVan.v, d.phase === "leave" ? 2 : d.phase === "stop" ? 1 : 0);
+    const cop = this.stopCop;
+    if (cop && cop.mode !== "ride") officer(cop, cop.look, true);
   }
   get officerCount(): number {
     let n = 0;
@@ -915,7 +922,7 @@ export class PoliceForce {
       dz = c.pz - of.z;
     const dp = dist2(dx, dz) || 1e-3;
     // ((police) 2.5 m: standing on a snowbank (sim snowbank physics) must not make you un-arrestable)
-    const canGrab = c.pmode !== "inside" && c.pmode !== "lift" && c.pmode !== "drive" && Math.abs(c.py - of.y) < 2.5;
+    const canGrab = c.pmode !== "inside" && c.pmode !== "lift" && (c.pmode !== "drive" || !!o.stopped) && Math.abs(c.py - of.y) < 2.5;
     if (!pursue) {
       of.closeD = undefined;
       of.blockT = 0;
@@ -955,14 +962,15 @@ export class PoliceForce {
     const o = this.orders;
     const dt = c.dt;
     if (of.grabT !== undefined) {
-      if (mode !== "chase" || o.talk || !canGrab || dp > FREE_R || of.slipT > 0) {
+      if (mode !== "chase" || o.talk || !canGrab || dp > (c.pmode === "drive" ? CAR_FREE_R : FREE_R) || of.slipT > 0) {
         of.grabT = undefined;
         of.touchT = 0;
         if (mode === "chase") c.say(this.rng.pick(SLIPPED), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
       } else {
         of.grabT += dt;
-        if (dp > 0.8) {
-          const st = Math.min(dp - 0.8, RUN * 1.3 * dt);
+        const beside = c.pmode === "drive" ? 1.8 : 0.8;
+        if (dp > beside) {
+          const st = Math.min(dp - beside, RUN * 1.3 * dt);
           of.x += (dx / dp) * st;
           of.z += (dz / dp) * st;
         }
@@ -1100,7 +1108,7 @@ export class PoliceForce {
       }
       return speed;
     }
-    if (canGrab && dp < GRAB_R) of.touchT += dt;
+    if (canGrab && dp < (c.pmode === "drive" ? CAR_GRAB_R : GRAB_R)) of.touchT += dt;
     else of.touchT = Math.max(0, of.touchT - dt * 0.5);
     if (
       canGrab &&
@@ -1304,7 +1312,7 @@ export class PoliceForce {
       st = o.stop,
       dv = o.dvan;
     const dt = c.dt;
-    if (dv) this.standInVan(dv.x, dv.z, dv.yaw);
+    if (dv) this.standInVan(dv.x, dv.z, dv.yaw).v.v = Math.max(0, dv.speed);
     let cop = this.stopCop;
     if (!cop) {
       if (!st || !dv || dv.phase !== "stop" || st.stage !== "walk" || st.t > st.walk * 0.5) return;

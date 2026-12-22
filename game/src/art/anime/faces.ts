@@ -85,15 +85,16 @@ void animeFace(inout vec3 col, inout float ro) {
   // the back and sides of the head are painted as hair, which is all that shows of it below a hat
   float edge = 0.012 * jag(h.y * 62.0 + seed * 9.0);
   float temple = h.z + 0.022 - edge - (kind == ${kind("teenager")} ? 0.0 : 0.02 * smoothstep(0.14, 0.09, h.y));
-  float nape = 0.062 + 0.012 * jag(atan(h.x, h.z) * 4.0) - h.y;
+  float nape = 0.06 + (0.011 * jag(atan(h.x, h.z) * 1.7 + seed * 3.0) + 0.007 * jag(atan(h.x, h.z) * 4.3)) - h.y;
   float bare = max(-temple, nape);
-  bare = max(bare, 0.012 - length(vec2(h.y - 0.1, h.z - 0.012) * vec2(0.4, 0.55)) + step(ax, 0.06));
+  bare = max(bare, 0.012 - length(vec2(h.y - 0.1, h.z - 0.012) * vec2(0.4, 0.55)) - step(ax, 0.06));
   // a fringe falls in locks of uneven length, all combed the same way
   float comb = seed > 0.5 ? 1.0 : -1.0, lock = h.x * 21.0 + (0.16 - h.y) * 16.0 * comb + seed * 5.0;
   float fall = (0.008 + 0.022 * hash3(vec3(floor(lock), 5.0, seed))) * (1.0 - jag(lock)) * smoothstep(-0.08, 0.03, h.x * comb);
   float fringe = hat == 3 || hat == 7 ? 0.158 - fall : 0.166;
-  bare = min(bare, fringe - h.y);
-  col = mix(col, hair, fill(bare));
+  bool shaved = !on(5);
+  bare = shaved ? max(bare, h.y - 0.15) : min(bare, fringe - h.y);
+  if (!shaved || kind > 0) col = mix(col, hair, fill(bare));
 
   if (h.z < -0.005) {
     float ink = 0.0;

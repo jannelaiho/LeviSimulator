@@ -101,6 +101,9 @@ export function animeHeads(body: BodyData): BodyData {
   return body;
 }
 
+/** Hair is only pushed about below the back edge of a hat, by Look.hatType or HAT in cast.ts; heights in head units. */
+export const HAT_RIM: Record<number, number> = { 0: 0.112, 1: 0.085, 2: 0.045, 4: 0.112, 5: 0.112, 6: 0.112 };
+
 /** A haircut for each kind of person: how the one hair mesh is pulled about. h is in head units above the neck. */
 export const ANIME_HEADS_GLSL = `
 void animeHead(inout vec3 h, int m, int show) {
@@ -111,6 +114,7 @@ void animeHead(inout vec3 h, int m, int show) {
   if (m != 5) return;
   vC2 = cell(${SKIN_SLOT}).rgb;
   if (show != ${HAIR_SHELL}) return;
+  vec3 grown = h;
   int kind = int(vPar.w + 0.5);
   int hat = vBits.y;
   bool open = hat == 3;
@@ -132,7 +136,7 @@ void animeHead(inout vec3 h, int m, int show) {
     h += back * low * vec3(0.0, -0.014 * tuft, 0.02 * tuft);
   } else if (kind == ${kind("oldRacer")} || cut >= 1.0) {
     if (crown) h += up * vec3(0.0, 0.006 + 0.012 * tuft, 0.02);
-    h += back * vec3(h.x * 0.15, 0.0, 0.028 + 0.034 * tuft) * (hat == 6 ? smoothstep(0.14, 0.1, h.y) : smoothstep(0.24, 0.12, h.y));
+    h += back * vec3(h.x * 0.15, 0.0, 0.028 + 0.034 * tuft) * smoothstep(0.24, 0.12, h.y);
   } else if (kind == ${kind("dogWalker")}) {
     float side = smoothstep(-0.045, 0.0, h.z);
     float hem = smoothstep(0.15, 0.085, h.y) * side;
@@ -145,5 +149,9 @@ void animeHead(inout vec3 h, int m, int show) {
   } else if (kind == ${kind("tiredParent")}) {
     h += back * low * vec3(h.x * 0.12, -0.016 * tuft, 0.022 * tuft);
   } else if (crown) h += up * vec3(0.0, 0.02 * tuft, 0.0);
+  if (open || hat == 7) return;
+  float rim = hat == 1 ? ${HAT_RIM[1]} : hat == 2 ? ${HAT_RIM[2]} : ${HAT_RIM[0]};
+  float loose = max(smoothstep(rim, rim - 0.035, grown.y), hat == 6 ? smoothstep(0.185, 0.205, grown.y) : 0.0);
+  h = mix(grown, h, loose);
 }
 `;

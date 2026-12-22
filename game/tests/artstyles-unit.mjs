@@ -262,5 +262,19 @@ for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M
   ok(beam.fragmentShader.includes("fract(vY * 45.0)"), "the manga look finds the last line of the mission beam's shader");
 }
 
+{
+  const text = fs.readFileSync(path.join(src, "art/manga/screen.ts"), "utf8");
+  const when = /if \( (g\.a > 0\.03 .*) \) \{/.exec(text)?.[1];
+  const mark = /step\( ([\d.]+), g\.b \)/.exec(text)?.[1];
+  ok(when && mark, "the ink pass still draws ground marks in a pool of light");
+  const isGround = new Function("g", `return ${when};`);
+  const pool = 0.05;
+  const ground = fs.readFileSync(path.join(src, "art/manga/ground.ts"), "utf8");
+  const blue = Number(/1\.0 - ink, ([\d.]+) \* mgPlain/.exec(ground)?.[1]);
+  ok(isGround({ r: 1, g: 0, b: blue, a: pool }) && blue > Number(mark), "a tyre rut in a headlight beam is ink");
+  ok(isGround({ r: 1, g: 1, b: 0, a: pool }) && 0 < Number(mark), "bare snow in a headlight beam is paper");
+  ok(!isGround({ r: 1, g: 1, b: 1, a: pool }), "a white lens in its own glow is not taken for a tyre rut");
+}
+
 if (bad) process.exit(1);
 console.log("art styles: ok");

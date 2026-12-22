@@ -61,7 +61,7 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   // a material that draws its own ink writes this alpha; green is paper
   if ( abs( g.a - 0.35 ) < 0.012 ) return vec2( 1.0 - g.g, 1.0 );
   // the same under a headlight or by a fire: its shade goes and its marks, in blue, stay
-  if ( g.a > 0.03 && g.a < 0.3 && g.r > 0.995 ) {
+  if ( g.a > 0.03 && g.a < 0.3 && g.r > 0.995 && g.b < 0.9 ) {
     float lit = smoothstep( 0.0, 0.32, 1.0 - g.a / 0.3 );
     return vec2( max( step( 0.5, g.b ), ( 1.0 - g.g ) * step( lit, 0.2 + 0.7 * vn( pg * 0.08 ) ) ), 1.0 );
   }

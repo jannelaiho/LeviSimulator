@@ -8,7 +8,7 @@ export const INK_NIGHT = { value: 0 };
 
 // The ground inks itself: every mark is fixed to the snow in metres, so it stays put when the camera moves.
 // It hands the ink pass finished ink: alpha 0.35 means "already inked", green is bare paper. Blue is the mark alone, which is
-// what is left of the ink where a pool of light lowers the alpha.
+// what is left of the ink where a pool of light lowers the alpha. It stays below 1, so that nothing white is taken for a mark.
 const LIB = `
 uniform float uInkNight;
 vec2 mgX, mgY;
@@ -61,7 +61,7 @@ float mgMix(float shade, float mark) {
   mark = mgPlain = smoothstep(0.3, 0.7, mark);
   return mix(max(shade, mark), shade * (1.0 - mark), dark);
 }
-vec4 mgOut(float ink) { return vec4(1.0, 1.0 - ink, mgPlain, 0.35); }
+vec4 mgOut(float ink) { return vec4(1.0, 1.0 - ink, 0.8 * mgPlain, 0.35); }
 `;
 
 const DETAIL_NOISE = "float mgN(vec2 p) { return textureLod(uDetail, p, 1.0).r; }\nfloat mgS(vec2 p) { return textureLod(uDetail, p, 4.0).r; }\n";
@@ -355,7 +355,7 @@ void main() {
   // an old track wears away in gaps
   m *= step(0.12 + 0.3 * fract(sin(floor(y * 2.3) * 12.9898 + vI.x) * 43758.5453) * step(vF.z, 0.4), vF.z);
   if (m < 0.02) discard;
-  gl_FragColor = vec4(0.0, m, m, 1.0);
+  gl_FragColor = vec4(0.0, m, 0.8 * m, 1.0);
 }
 `;
 

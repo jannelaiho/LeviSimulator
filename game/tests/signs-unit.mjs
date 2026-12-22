@@ -19,6 +19,8 @@ const paint = (area, lines) => {
   const drawn = [];
   const g = {
     font: "",
+    save() {},
+    restore() {},
     px: () => Number(/([\d.]+)px/.exec(g.font)[1]),
     measureText: (t) => ({ width: t.length * g.px() * 0.55 }),
     fillText: (text, x, y) => drawn.push({ text, x, y, px: g.px(), w: g.measureText(text).width }),

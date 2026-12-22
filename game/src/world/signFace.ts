@@ -52,6 +52,7 @@ export function paintLines(g: CanvasRenderingContext2D, area: Area, lines: SignL
     const px = l.px * Math.min(1, area.w / Math.max(...parts.map(width)));
     return parts.map((text) => ({ l, text, px }));
   });
+  g.save();
   const fit = Math.min(1, area.h / rows.reduce((sum, r) => sum + r.px * LINE, 0));
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -63,4 +64,5 @@ export function paintLines(g: CanvasRenderingContext2D, area: Area, lines: SignL
     g.fillText(text, area.x + area.w / 2, y + (px * fit * LINE) / 2, area.w);
     y += px * fit * LINE;
   }
+  g.restore();
 }

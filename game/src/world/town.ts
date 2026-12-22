@@ -365,6 +365,9 @@ interface DetailChunk {
 const TRIM_CHUNK = 120;
 const CHIMNEY_SUNK_M = 0.4;
 const SIGN_UP_M = 4.1;
+/** A board that would run into balconies stands on the front edge of the porch roof. */
+const PORCH_SIGN_UP_M = 3.7,
+  PORCH_SIGN_OUT_M = 1.5;
 const HANG_UNDER_BOARD_M = 3.55;
 /** With no board over the door the hanging sign can clear the snow on the porch. */
 const HANG_OWN_M = 4;
@@ -566,6 +569,7 @@ export class Town {
   readonly doors: DoorInfo[] = [];
   /** Venues whose building already carries its name over the door. */
   private readonly ownSigns = new Set<string>();
+  private readonly porchSigns = new Set<string>();
   readonly venueFronts: VenueFront[] = [];
   readonly chimneys: number[] = [];
   readonly eaves: number[][] = [];
@@ -756,8 +760,9 @@ export class Town {
         gz = front?.z ?? v.door[1] + dz * 0.4;
       const gy = front?.y ?? hf.heightAt(v.door[0], v.door[1]);
       const eave = this.venueFronts.find((d) => d.venue.id === v.id)?.top ?? Infinity;
-      const up = front ? SIGN_UP_M : POST_SIGN_UP_M;
-      const out = gy + up + SIGN_H / 2 > eave - EAVE_M ? EAVE_OUT_M : 0;
+      const onPorch = this.porchSigns.has(v.id);
+      const up = onPorch ? PORCH_SIGN_UP_M : front ? SIGN_UP_M : POST_SIGN_UP_M;
+      const out = onPorch ? PORCH_SIGN_OUT_M : gy + up + SIGN_H / 2 > eave - EAVE_M ? EAVE_OUT_M : 0;
       if (!this.ownSigns.has(v.id)) venueSigns.push({ venue: v, x: gx, y: gy + up, z: gz, yaw: Math.atan2(dx, dz), out });
       const c = new THREE.Color(SIGN_COLORS[v.kind] ?? "#ffffff").lerp(warm, warmth);
       lights.push({
@@ -1152,6 +1157,7 @@ export class Town {
       else if (lm === "iihku") LK.iihku(lc);
       else if (lm === "levintori") LK.hotelBlade(lc);
       if (venue && (lm === "oldpals" || lm === "iihku")) this.ownSigns.add(venue.id);
+      if (venue && lm === "levintori") this.porchSigns.add(venue.id);
     }
     if (lm === "myllyn") LK.myllyn(lc);
     if (coreAll && !lm && !this.sinking) {

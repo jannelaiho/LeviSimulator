@@ -4,6 +4,7 @@ import { clamp } from "../sim/state";
 import { hash01 } from "../npc/rng";
 import { reportScore } from "../scores/report";
 import { herdAt } from "./herd";
+import type { Contests } from "./contest";
 import { Path, type Places } from "./places";
 import { barFirst, barMember, ENTOURAGE, STAG } from "../../../places/levi/content/events/barWalk";
 import {
@@ -36,6 +37,8 @@ export interface HappState {
   dares?: { id: string; n: number; cd: number } | null;
   air?: AirRun | null;
   sled?: SledRun | null;
+  heat?: { h: Happening; heat: number; time: number; missed: number } | null;
+  finish?: { h: Happening; time: number; missed: number; wait: number } | null;
   kara?: { id: string; best: number; paid: boolean; sung: number } | null;
 }
 
@@ -78,7 +81,9 @@ export interface SledRun {
   t: number;
   done: boolean;
   doneT: number;
+  /** 0 until the friends in the heat are counted */
   place: number;
+  of?: number;
   slot?: number;
 }
 
@@ -130,6 +135,10 @@ export function startPlace(places: readonly (readonly number[])[], me: Spot & { 
 }
 export const DERBY_LANES = [-4, -1.4, 1.4, 4];
 export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;
+
+/** How long the news of a friend who finished just before me may take, in real seconds. */
+const NEWS_S = 1.5;
+const hundredths = (seconds: number): number => Math.round(seconds * 100);
 
 export function derbyHeat(heat: number, lapLen: number): { name: string; T: number; stopAt: number }[] {
   const out: { name: string; T: number; stopAt: number }[] = [];
@@ -282,6 +291,9 @@ export class Rules {
   /** Which of the start places this player takes. */
   startSlot: (places: readonly (readonly number[])[]) => number = () => 0;
   clock: () => number = () => Date.now() / 1000;
+
+  /** What friends do in the same contests. */
+  friends: Contests | null = null;
 
   starAt: (h: Happening, out: number[]) => number = () => STAR_FAR;
 
@@ -581,6 +593,10 @@ export class Rules {
 
   private tickSlalom(s: S, dt: number, commands: Command[]): void {
     const hs = this.state(s);
+    if (hs.finish) {
+      hs.finish.wait -= dt;
+      if (this.newsIn(hs.finish.h.id, hs.finish.wait <= 0)) this.settleSlalom(s, hs.finish);
+    }
     const run = hs.run;
     if (!run) return;
     const sl = this.P.slalom;
@@ -622,31 +638,71 @@ export class Rules {
         return this.toast(s, `DISQUALIFIED (${time.toFixed(2)} s). The jury smelled your breath from the timing hut. "Is that… jaloviina?"`, "drunk");
       }
       reportScore("ski.slalom", time, run.missed ? `${run.missed} gate${run.missed > 1 ? "s" : ""} missed` : "clean run");
-      const field = slalomField(h, sl.path.total);
-      const place = field.filter((f) => f.t < time).length + 1;
       const prev = hs.best && hs.best.id === h.id ? hs.best : null;
       if (!prev || time < prev.t) hs.best = { id: h.id, t: time, paid: prev?.paid ?? false, won: prev?.won };
-      const best = hs.best!;
-      let msg = `⛷️ FINISH: ${time.toFixed(2)} s${run.missed ? ` (${run.missed} missed gate${run.missed > 1 ? "s" : ""})` : ""} — place ${place}/${field.length + 1}.`;
-      s.stats.fun += 12;
-      this.attend(s, h);
-      const first = !best.paid;
-      const pay = podiumPay(best, SLALOM_PRIZES, place);
-      if (pay > 0) {
-        s.stats.money += pay;
-        if (first) s.stats.fun += 20;
-        msg += first ? ` Podium! €${pay} prize money.` : ` A better podium place: €${pay} more.`;
-        this.achieve(s, "podium");
-      } else if (place > 3) msg += ` Leader: ${field[0].name} ${field[0].t.toFixed(2)} s.`;
-      const prize = place === 1 ? this.onSlalomWin?.(s) : null;
-      if (prize) msg += ` ${prize}`;
-      return this.toast(s, msg, place <= 3 ? "good" : "info");
+      this.friends?.finish(h.id, hundredths(hs.best!.t));
+      if (hs.finish) this.settleSlalom(s, hs.finish);
+      hs.finish = { h, time, missed: run.missed, wait: NEWS_S };
+      if (this.newsIn(h.id, false)) this.settleSlalom(s, hs.finish);
+      return;
     }
     if (run.still > 12 || run.t > 240 || Math.hypot(p.x - fx, p.z - fz) > sl.path.total + 150) {
       hs.run = null;
       this.toast(s, "DNF. The course marshal shrugs and writes 'lost' on the clipboard.", "bad");
     }
     void commands;
+  }
+
+  /** Whether everything is known that friends did before me; `late` when nobody still racing can be before me. */
+  private newsIn(contest: string, late: boolean): boolean {
+    const f = this.friends;
+    return !f || (!f.catchingUp && (late || !f.waiting(contest)));
+  }
+
+  recallBest(s: S): void {
+    const { best, air, heat } = this.state(s);
+    if (heat) this.friends?.recall(this.heatContest(heat.heat), hundredths(heat.time));
+    if (best) this.friends?.recall(best.id, hundredths(best.t));
+    if (air?.best) this.friends?.recall(air.id, Math.round(air.best * 10));
+  }
+
+  private settleSlalom(s: S, f: NonNullable<HappState["finish"]>): void {
+    const hs = this.state(s);
+    hs.finish = null;
+    const { h, time, missed } = f;
+    const best = hs.best;
+    if (best?.id !== h.id) return;
+    const field = slalomField(h, this.P.slalom.path.total);
+    const place = 1 + field.filter((n) => n.t < time).length + (this.friends?.better(h.id, hundredths(time)) ?? 0);
+    const of = 1 + field.length + (this.friends?.entrants(h.id) ?? 0);
+    let msg = `⛷️ FINISH: ${time.toFixed(2)} s${missed ? ` (${missed} missed gate${missed > 1 ? "s" : ""})` : ""} — place ${place}/${of}.`;
+    s.stats.fun += 12;
+    this.attend(s, h);
+    const first = !best.paid;
+    const pay = podiumPay(best, SLALOM_PRIZES, place);
+    if (pay > 0) {
+      s.stats.money += pay;
+      if (first) s.stats.fun += 20;
+      msg += first ? ` Podium! €${pay} prize money.` : ` A better podium place: €${pay} more.`;
+      this.achieve(s, "podium");
+    } else if (place > 3) {
+      const [leader] = this.fastest(h.id, field);
+      msg += ` Leader: ${leader.name} ${leader.t.toFixed(2)} s.`;
+    }
+    const prize = place === 1 ? this.onSlalomWin?.(s) : null;
+    if (prize) msg += ` ${prize}`;
+    this.toast(s, msg, place <= 3 ? "good" : "info");
+  }
+
+  /** The villagers and the friends who finished, best first. */
+  private fastest(contest: string, field: readonly { name: string; t: number }[]): { name: string; t: number }[] {
+    const friends = this.friends?.results(contest).map((f) => ({ name: f.name, t: f.value / 100 })) ?? [];
+    return [...field.map(({ name, t }) => ({ name, t })), ...friends].sort((a, b) => a.t - b.t);
+  }
+
+  bigairScores(h: Happening): { name: string; score: number }[] {
+    const friends = this.friends?.results(h.id).map((f) => ({ name: f.name, score: f.value / 10 })) ?? [];
+    return [...bigairField(h).map(({ name, score }) => ({ name, score })), ...friends];
   }
 
   giveUpLabel(s: S): string | null {
@@ -686,9 +742,7 @@ export class Rules {
     const hs = this.state(s);
     const field = slalomField(h, this.P.slalom.path.total);
     const mine = hs.best && hs.best.id === h.id ? hs.best.t : null;
-    const rows = [...field.map((f) => ({ ...f, me: false })), ...(mine !== null ? [{ name: "YOU", t: mine, me: true }] : [])]
-      .sort((a, b) => a.t - b.t)
-      .slice(0, 4);
+    const rows = [...this.fastest(h.id, field), ...(mine !== null ? [{ name: "YOU", t: mine }] : [])].sort((a, b) => a.t - b.t).slice(0, 4);
     if (mine !== null || near(s, h.x, h.z, 250))
       this.toast(s, `🏁 Slalom final standings: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t.toFixed(2)}`).join(" · ")}`, "info");
   }
@@ -785,14 +839,16 @@ export class Rules {
     const total = judges.reduce((q, j) => q + j, 0);
     const field = bigairField(h);
     a.best = Math.max(a.best, total);
-    const place = field.filter((f) => f.score > a.best).length + 1;
+    this.friends?.finish(h.id, Math.round(a.best * 10));
+    const place = 1 + field.filter((f) => f.score > a.best).length + (this.friends?.better(h.id, Math.round(a.best * 10), true) ?? 0);
+    const of = 1 + field.length + (this.friends?.entrants(h.id) ?? 0);
     const name = landed ? airName(flips, Math.sign(a.flip), halfSpins) : "Spectacular bail";
     if (landed) reportScore("ski.bigair", total, name);
     a.last = { air, flips, halfSpins, name, landed, judges, total, place };
     a.phase = "result";
     st.fun += 6 + total * 0.6;
     this.attend(s, h);
-    let msg = `🎿 ${name}, ${air.toFixed(1)} s air. Judges: ${JUDGES.map((j, i) => `${j.split(" ")[0]} ${judges[i].toFixed(1)}`).join(" · ")} = ${total.toFixed(1)}/30. Best so far: ${a.best.toFixed(1)}, place ${place}/${field.length + 1}.`;
+    let msg = `🎿 ${name}, ${air.toFixed(1)} s air. Judges: ${JUDGES.map((j, i) => `${j.split(" ")[0]} ${judges[i].toFixed(1)}`).join(" · ")} = ${total.toFixed(1)}/30. Best so far: ${a.best.toFixed(1)}, place ${place}/${of}.`;
     const first = !a.paid;
     const pay = podiumPay(a, AIR_PRIZES, place);
     if (pay > 0) {
@@ -816,7 +872,7 @@ export class Rules {
   private airResults(s: S, h: Happening): void {
     const hs = this.state(s);
     const mine = hs.air && hs.air.id === h.id && hs.air.best > 0 ? hs.air.best : null;
-    const rows = [...bigairField(h).map((f) => ({ name: f.name, t: f.score })), ...(mine !== null ? [{ name: "YOU", t: mine }] : [])]
+    const rows = [...this.bigairScores(h).map((f) => ({ name: f.name, t: f.score })), ...(mine !== null ? [{ name: "YOU", t: mine }] : [])]
       .sort((a, b) => b.t - a.t)
       .slice(0, 4);
     if (mine !== null || near(s, h.x, h.z, 250))
@@ -860,6 +916,7 @@ export class Rules {
 
   stepSled(s: S, dt: number): void {
     const hs = this.state(s);
+    if (hs.heat) this.settleHeat(s, hs.heat);
     const r = hs.sled;
     if (!r) return;
     const p = s.player;
@@ -874,7 +931,6 @@ export class Rules {
       hs.sled = null;
       return this.toast(s, "You let go of the reins. Your reindeer trots off to eat someone's hat.", "bad");
     }
-    const lap = D.loop.total;
     const t = this.clock() - r.heat * DERBY_HEAT - DERBY_LINEUP;
     if (r.done) {
       r.doneT += dt;
@@ -939,23 +995,10 @@ export class Rules {
         if (r.next >= total) {
           r.done = true;
           const time = Math.round((r.t + r.missed * 3) * 100) / 100;
-          const npcs = derbyHeat(r.heat, lap);
-          r.place = npcs.filter((n) => n.T < time).length + 1;
           r.t = time;
-          reportScore(
-            "town.derby",
-            time,
-            r.missed ? `${r.missed} marker${r.missed > 1 ? "s" : ""} missed` : r.place === 1 ? "heat winner" : `place ${r.place}`,
-          );
-          s.stats.fun += 15 + (4 - r.place) * 5;
-          this.attend(s, h);
-          let msg = `🏁 FINISH! ${time.toFixed(2)} s${r.missed ? ` (+${r.missed * 3} s missed markers)` : ""}: place ${r.place}/4.`;
-          if (r.place === 1) {
-            s.stats.money += 80;
-            msg += " You WIN the heat: €80 and a reindeer-hide medal. Your reindeer expects a share.";
-            this.achieve(s, "derby");
-          } else msg += ` Winner: ${npcs.sort((a, b) => a.T - b.T)[0].name} ${npcs[0].T.toFixed(2)} s.`;
-          this.toast(s, msg, r.place === 1 ? "good" : "info");
+          this.friends?.finish(this.heatContest(r.heat), hundredths(time));
+          hs.heat = { h, heat: r.heat, time, missed: r.missed };
+          this.settleHeat(s, hs.heat);
         } else if (t > DERBY_HEAT - DERBY_LINEUP - 3) {
           hs.sled = null;
           return this.toast(s, "DNF. The heat is over; your reindeer has unionised and refuses to continue.", "bad");
@@ -971,6 +1014,74 @@ export class Rules {
     p.grounded = true;
     p.mode = "walk";
     p.butt = false;
+  }
+
+  /** Everybody races by one clock: once it is past my time, whoever beat me has said so. */
+  private settleHeat(s: S, f: NonNullable<HappState["heat"]>): void {
+    const contest = this.heatContest(f.heat);
+    if (!this.newsIn(contest, this.clock() - f.heat * DERBY_HEAT - DERBY_LINEUP >= f.time + NEWS_S)) return;
+    const hs = this.state(s);
+    hs.heat = null;
+    const { h, time, missed } = f;
+    const npcs = derbyHeat(f.heat, this.P.derby.loop.total).map((n) => ({ name: n.name, t: n.T }));
+    const place = 1 + npcs.filter((n) => n.t < time).length + (this.friends?.better(contest, hundredths(time)) ?? 0);
+    const of = 1 + npcs.length + (this.friends?.entrants(contest) ?? 0);
+    if (hs.sled?.heat === f.heat) {
+      hs.sled.place = place;
+      hs.sled.of = of;
+    }
+    reportScore("town.derby", time, missed ? `${missed} marker${missed > 1 ? "s" : ""} missed` : place === 1 ? "heat winner" : `place ${place}`);
+    s.stats.fun += 15 + Math.max(0, 4 - place) * 5;
+    this.attend(s, h);
+    let msg = `🏁 FINISH! ${time.toFixed(2)} s${missed ? ` (+${missed * 3} s missed markers)` : ""}: place ${place}/${of}.`;
+    if (place === 1) {
+      s.stats.money += 80;
+      msg += " You WIN the heat: €80 and a reindeer-hide medal. Your reindeer expects a share.";
+      this.achieve(s, "derby");
+    } else {
+      const [winner] = this.fastest(contest, npcs);
+      msg += ` Winner: ${winner.name} ${winner.t.toFixed(2)} s.`;
+    }
+    this.toast(s, msg, place === 1 ? "good" : "info");
+  }
+
+  friendsAhead(heat: number): number {
+    return this.friends?.ahead(this.heatContest(heat)) ?? 0;
+  }
+  friendsIn(heat: number): number {
+    return this.friends?.entrants(this.heatContest(heat)) ?? 0;
+  }
+
+  /** Tells friends how far I am in the derby or the slalom. */
+  shareRace(s: S): void {
+    if (!this.friends) return;
+    const { sled, run } = this.state(s);
+    if (sled && !sled.done) {
+      if (sled.next !== this.sharedGates) this.sharedAt = hundredths(sled.t);
+      this.sharedGates = sled.next;
+      this.friends.race(this.heatContest(sled.heat), sled.next, this.sharedAt);
+    } else if (run) {
+      if (run.next !== this.sharedGates) this.sharedAt = hundredths(run.t);
+      this.sharedGates = run.next;
+      this.friends.race(run.id, run.next, this.sharedAt);
+    } else this.friends.race("", 0, 0);
+  }
+  private heatContest(heat: number): string {
+    if (heat !== this.sharedHeat) {
+      this.sharedHeat = heat;
+      this.sharedContest = `derby:${heat}`;
+    }
+    return this.sharedContest;
+  }
+  private sharedHeat = -1;
+  private sharedContest = "";
+  private sharedGates = -1;
+  private sharedAt = 0;
+
+  /** Whether a contest a friend tells of can be going on now. */
+  knownContest(now: number, contest: string): boolean {
+    if (!contest.startsWith("derby:")) return this.around(now).some((h) => h.id === contest);
+    return Math.abs(Number(contest.slice(6)) - Math.floor(this.clock() / DERBY_HEAT)) <= 1;
   }
 
   sledStatus(s: S): (SledRun & { wait: number; lap: number; laps: number; cps: number }) | null {

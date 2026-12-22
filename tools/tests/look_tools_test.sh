@@ -30,10 +30,12 @@ unset E2E_GATE_NEED E2E_GATE_SLOTS E2E_GATE_HELD
 cd "$tmp/game"
 
 : >tests/e2e/look.mjs
+: >tests/e2e/look-menus.mjs
 slots() { env "$@" sh tests/e2e/gate.sh node tests/e2e/look.mjs 2>&1 | sed -n 's/.* for \([0-9]*\) of 5 .*/\1/p'; }
 [[ $(slots E2E_RENDER=software) == 5 ]] || fail 'a look run on software WebGL did not take every slot'
 [[ $(slots E2E_RENDER=gpu) == 1 ]] || fail 'a look run on a GPU did not take one slot'
 [[ $(slots E2E_RENDER=software E2E_GATE_NEED=2) == 2 ]] || fail 'E2E_GATE_NEED was ignored'
+[[ $(env E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs 2>&1 | grep -c 'for 5 of 5') == 1 ]] || fail 'the menu pictures did not take every slot'
 [[ $(env E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/my-look.mjs 2>&1 | grep -c 'for 1 of 5') == 1 ]] || fail 'another script took every slot'
 tree() {
   local child

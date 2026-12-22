@@ -126,6 +126,7 @@ const room = Object.assign(Object.create(Room.prototype), {
   held: { map: new Map(), take: () => null },
   drops: { sweep: () => [], items: [], vouch: () => null, empty: true },
   snow: { joinMessages: () => [], leave: () => [] },
+  heaps: { joinMarks: () => [[100, 200, 5, 900, 2000]] },
   parked: new Map(),
   history: [],
   dpHolder: null,
@@ -145,6 +146,8 @@ const welcomed = () => heard.find((m) => m[1] === "w")?.[2];
 enter("Aino", SERVER_FX);
 ok(welcomed() && welcomed().wt === undefined && told().length === 0, "a player joining an unwatched room hears of no watchers");
 enter("Olli", FX_TALK);
+const heaps = () => heard.filter((m) => m[1] === "Q" && m[5] === "cannon").map((m) => m[6].join());
+ok(heaps().join("|") === "100,200,5,900,2000", "a player who joins later hears of the snow cannons' heaps");
 const cam = enter("Cam", SERVER_FX, true);
 ok(told().join() === "Aino1", `a webcam watcher coming is told to players who know the message, and to nobody else (${told()})`);
 enter("Eeva", SERVER_FX);

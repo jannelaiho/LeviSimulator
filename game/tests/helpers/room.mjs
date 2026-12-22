@@ -38,6 +38,8 @@ export function questRoom(Room, conn) {
     st: { f: (k) => counted.push(k) },
     snow: { message: () => ({ relay: true, out: [] }) },
     snowSent: () => {},
+    heaps: { hear: () => ({ relay: true, gone: [] }) },
+    saveHeaps: () => {},
     strike: (_ws, _c, n) => struck.push(n),
     broadcast: (m) => sent.push(m),
   });

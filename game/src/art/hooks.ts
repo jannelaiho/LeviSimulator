@@ -42,6 +42,8 @@ export interface ArtShaders {
 export interface ArtValues {
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   shadow: { size: number; bias: number; normalBias: number; radius: number };
+  /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
+  squareTree: { lean(height: number): number; starY: number };
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
   outline: { line: number; lineFar: number; ao: number; allowed: boolean };
   /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
@@ -60,6 +62,8 @@ export interface ArtModels {
   treeCards(): THREE.Texture;
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;
+  /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
+  playerCarries(): { back: THREE.Object3D; hand: THREE.Object3D };
 }
 
 /** One object, reused every frame: read it, do not keep it. */
@@ -95,7 +99,8 @@ export interface ArtFrame {
 
 /** Draws the whole picture instead of the game's own passes, on every graphics tier. */
 export interface ArtScreen {
-  setSize(width: number, height: number): void;
+  /** `samples` is the edge smoothing of the graphics tier: 0 on Low. */
+  setSize(width: number, height: number, samples: number): void;
   render(renderer: THREE.WebGLRenderer, frame: ArtFrame): void;
 }
 

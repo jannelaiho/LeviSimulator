@@ -803,6 +803,7 @@ export class Lifts {
       shell.frustumCulled = false;
       shell.renderOrder = 2;
       shell.name = "chair-bubbles";
+      shell.userData.noShadow = true;
       const c = new THREE.Color();
       for (const rt of this.lifts)
         if (rt.spec.carrier === "bubble") for (let k = 0; k < rt.carrierCount; k++) shell.setColorAt(rt.carrierStart + k, c.set(rt.tint ?? "#555"));

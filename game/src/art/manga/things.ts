@@ -57,16 +57,20 @@ gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );`,
   );
 }
 
-/** A pool of light colours nothing: it only marks what it falls on as lamplit. */
+/** A pool of light colours nothing: it only marks what it falls on as lamplit, never as shade on the way there. */
 export function drawLampPool(m: THREE.Material): void {
   Object.assign(m, {
     blending: THREE.CustomBlending,
     blendSrc: THREE.ZeroFactor,
     blendDst: THREE.OneFactor,
-    blendSrcAlpha: THREE.ZeroFactor,
-    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    blendEquationAlpha: THREE.MinEquation,
   });
-  repaint(m, "manga-lamp-pool", "#include <opaque_fragment>", (chunk) => `${chunk}\ngl_FragColor.a = smoothstep( 0.015, 0.12, gl_FragColor.a );`);
+  repaint(
+    m,
+    "manga-lamp-pool",
+    "#include <opaque_fragment>",
+    (chunk) => `${chunk}\nif ( gl_FragColor.a < 0.015 ) discard;\ngl_FragColor.a = 0.26 * smoothstep( 0.12, 0.015, gl_FragColor.a );`,
+  );
 }
 
 /** Banded like the poles that mark a winter road, so it shows on every paper. */

@@ -100,6 +100,24 @@ try {
     const s = window.__levi.state;
     s.player.yaw = 0;
     s.player.vx = s.player.vz = 0;
+    s.carry ??= {
+      hand: null,
+      smoke: null,
+      cigs: 0,
+      ground: [],
+      nextId: 1,
+      sipT: 0,
+      dragT: 0,
+      sipSeq: 0,
+      dragSeq: 0,
+      lightSeq: 0,
+      litSeq: 0,
+      coughSeq: 0,
+      spillSeq: 0,
+      fly: null,
+      spillCd: 0,
+      emptyT: 0,
+    };
     s.carry.hand = { item: "beer", sips: 3, total: 5 };
   });
   await B.evaluate(() => {

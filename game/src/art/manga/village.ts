@@ -34,7 +34,7 @@ export const plainRoof = (m: THREE.MeshLambertMaterial): void =>
   edit(m, "roof", [["float rangeFade = 1.0 - smoothstep(55.0, 155.0, length(vViewPosition));", "float rangeFade = 0.0;"]]);
 
 /** Letters are cut clean out of the board: paper on ink or ink on paper, the same by day and by night. */
-export function inkSign(m: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial): void {
+export function inkBoard(m: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial): void {
   m.transparent = false;
   m.alphaTest = 0.5;
   edit(m, "sign", [

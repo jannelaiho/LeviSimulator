@@ -2,12 +2,14 @@ import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./buildings";
 import { gigGear } from "./gear";
-import { inkSign, plainRoof, plainWall } from "./village";
+import { inkBoard, plainRoof, plainWall } from "./village";
 import { groundMaterials, groundShaders, INK_NIGHT } from "./ground";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
+import { inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
 import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
+import { drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 
 /** The artist's sun never drops low: long shadows at noon in December would fill every page with black. */
@@ -39,6 +41,9 @@ export default {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: ROOF_SNOW_M }),
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
     buildings: () => mangaBuildings,
+    roomPlan: inkLayout,
+    roomShade: () => [0.04],
+    signOrder: () => 5,
     peopleParts: inkParts,
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },
@@ -48,8 +53,13 @@ export default {
     logs: plainWall,
     fittings: plainWall,
     roofs: plainRoof,
-    signs: inkSign,
+    signs: inkBoard,
     flames: (m) => void Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending }),
+    room: inkRoom,
+    roomSign: inkSign,
+    iceHole: inkWater,
+    roomMist: inkMist,
+    clubHaze: (m) => void (m.visible = false),
     trees(m) {
       m.onBeforeCompile = () => {};
       m.customProgramCacheKey = () => "manga-tree";
@@ -57,6 +67,13 @@ export default {
     },
     people: (m) => repaint(m, "manga-people", inkCrowd),
     body: (m) => repaint(m, "manga-body", inkBody),
+    things: drawThing,
+    glass: drawThing,
+    bubbles: drawBubble,
+    sparks: drawSpark,
+    lampPools: drawLampPool,
+    beacons: drawBeacon,
+    beaconIcons: drawBeaconIcon,
   },
   models: {
     tree: (type, lod) => mangaTree(type as 0 | 1 | 2 | 3, lod > 0),

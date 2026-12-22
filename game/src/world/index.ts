@@ -1,3 +1,4 @@
+import { configureRenderer } from "../render/configure";
 import { loadBody } from "../npc/body/mesh";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { quality } from "../render/quality";
@@ -449,12 +450,6 @@ function buildForestLayer(
   root.add(roadside.group);
   forest.isBlocked = () => false;
   return { forest, nature, dressing, roadside, wallDrifts, bankField };
-}
-
-function configureRenderer(renderer: THREE.WebGLRenderer): void {
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
 }
 
 function buildVillageLayer(

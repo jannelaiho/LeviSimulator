@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bevelBox } from "../world/mesh";
-import { artMaterial } from "../art/hooks";
+import { artMaterial, artValue } from "../art/hooks";
 
 export type Role =
   | "paint"
@@ -287,7 +287,7 @@ export function colorize(g: THREE.BufferGeometry, role: Role, dirtTop = 0.75, di
   }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.setAttribute("dirt", new THREE.BufferAttribute(dirt, 1));
-  return g;
+  return artValue("vehiclePart", { geometry: g, role, color: base }).geometry;
 }
 
 class B {

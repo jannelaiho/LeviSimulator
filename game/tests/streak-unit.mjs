@@ -69,13 +69,13 @@ tab.keep("d", D);
 ok(new M.StreakStore([], M.freshStreak()).view("b", D).n === 7, "two tabs do not wipe each other's streaks");
 
 const travels = JSON.parse(JSON.stringify(store.peek("a")));
-tab.adopt("moved", travels);
+tab.adopt("moved", travels, D);
 ok(tab.view("moved", D + 1).n === 7, "a moved character brings its streak along");
-tab.adopt("moved", { n: 2, best: 2, last: D, forgiven: 0 });
+tab.adopt("moved", { n: 2, best: 2, last: D, forgiven: 0 }, D);
 ok(tab.view("moved", D + 1).n === 7, "a smaller streak from another device does not replace it");
-tab.adopt("moved", { n: 1, best: 1, last: D + 9, forgiven: 0 });
+tab.adopt("moved", { n: 1, best: 1, last: D + 9, forgiven: 0 }, D + 9);
 ok(tab.view("moved", D + 9).n === 1 && tab.peek("moved").best === 9, "an ended streak does not come back, only the best");
-tab.adopt("broken", { n: "9", last: Number.NaN });
+tab.adopt("broken", { n: "9", last: Number.NaN }, D);
 ok(tab.view("broken", D).n === 0, "a broken record is no streak");
 
 const met = (a, b) => M.mergeStreaks({ best: a.n, forgiven: 0, ...a }, { best: b.n, forgiven: 0, ...b });
@@ -106,6 +106,28 @@ const ahead = { n: 4, best: 4, last: D + 30, forgiven: D + 29 };
 ok(!M.viewStreak(ahead, D).kept && M.viewStreak(ahead, D).n === 4, "a clock that ran ahead does not freeze the streak");
 ok(/start a streak/.test(M.streakRule(M.viewStreak(M.freshStreak(), D), true)), "without a streak it says how to start one");
 
+const wrong = { n: 1, best: 1, last: D + 30, forgiven: 0 };
+const long = { n: 10, best: 10, last: D, forgiven: 0 };
+for (const [first, second] of [
+  [wrong, long],
+  [long, wrong],
+]) {
+  const s = M.joinStreaks(first, second, D);
+  ok(s.n === 10 && s.last === D && M.viewStreak(s, D).kept, "a day dated far ahead does not replace a longer streak when two devices join");
+}
+const both = (a, b, day) => {
+  const s = M.joinStreaks(a, b, day);
+  return JSON.stringify(s) === JSON.stringify(M.joinStreaks(b, a, day)) ? s : { n: "depends on the order" };
+};
+for (const last of [D - 6, D - 5, D - 4]) {
+  const s = both({ n: 4, best: 4, last, forgiven: 0 }, long, D - 5);
+  ok(s.n === 10 && s.last === D, `a device whose own clock is behind takes over the longer streak as it is (own day ${last - D})`);
+}
+ok(both({ ...long, last: D - 2 }, wrong, D).n === 10, "a day dated far ahead does not count as one more day");
+ok(both({ ...long, last: D - 4 }, { ...wrong, n: 3, best: 3 }, D).n === 3, "nor does it bring back an ended streak");
+ok(both({ ...long, best: 12 }, { ...wrong, best: 30 }, D).best === 30, "the best of the two stays");
+ok(both({ ...long, last: D + 3 }, wrong, D).n === 1, "with both dated ahead, the clock here is taken for the wrong one");
+
 const fair = new M.StreakStore([], M.freshStreak());
 const none = () => false;
 const ranOn =
@@ -127,8 +149,11 @@ const early = new M.StreakStore([], M.freshStreak());
 for (const d of [D - 1, D]) early.credit("x", d, false, ranOn(d));
 early.credit("x", D + 1, true, none);
 ok(early.credit("x", D, false, ranOn(D - 1, D)).length === 0 && early.peek("x").n === 3, "a clock a day ahead does not count the days before it again");
-early.adopt("z", { ...ahead });
+early.adopt("z", { ...ahead }, D);
 ok(early.keep("z", D).last === D, "a day can be kept after a clock that ran far ahead");
+early.adopt("w", wrong, D);
+early.adopt("w", long, D);
+ok(early.view("w", D).n === 10, "the store corrects it too");
 
 const full = {
   ...globalThis.localStorage,

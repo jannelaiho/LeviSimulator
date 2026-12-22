@@ -79,6 +79,8 @@ html.phone .kar :is(.by,.ly2,.help){display:none}
 html.phone .kar canvas{width:100%;height:auto;margin:3px auto 4px}
 html.phone .kar .ly{font-size:14px;min-height:19px}
 html.phone .kar :is(.row,.crowd){font-size:11px;margin-top:2px;min-height:0}
+html.phone .kar.board{background:var(--plate-solid)}
+html.phone .kar.board :is(canvas,.ly,.crowd){display:none}
 `;
 
 export function karaokeStage(world: World, v: VenueData): { x: number; z: number; r: number } | null {
@@ -195,12 +197,14 @@ export class KaraokeGame {
     this.byEl.textContent = `originally by ${song.by} · ${song.bpm} bpm`;
     this.helpEl.innerHTML = onTouch("Press <b>← ↓ ↑ →</b> (or <b>D F J K</b>) as each note hits the line · <b>Esc</b>: flee the stage");
     this.boardEl.innerHTML = "";
+    this.el.classList.remove("board");
     this.el.classList.add("show");
     this.backing(song);
   }
 
   showBoard(rows: { name: string; score: number; me: boolean }[]): void {
     this.boardEl.innerHTML = `<table>${rows.map((r, i) => `<tr class="${r.me ? "me" : ""}"><td>${i + 1}.</td><td>${r.name}</td><td>${r.score}</td></tr>`).join("")}</table>`;
+    this.el.classList.add("board");
     this.helpEl.textContent = onTouch("Karaoke night leaderboard · Esc / E to close");
     this.closeAt = performance.now() / 1000 + 9;
   }

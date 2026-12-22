@@ -2,7 +2,7 @@ import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml } from "./promptHtml";
 import { stripEmoji } from "./theme";
-import { TOUCH } from "./device";
+import { PHONE, TOUCH } from "./device";
 import { backAt, joinAt, nextAt } from "./toastQueue";
 import { sledSim } from "../sledhill/simHook";
 
@@ -267,7 +267,7 @@ export class Hud {
     e.textContent = stripEmoji(t.text);
     if (t.html) e.innerHTML = t.html;
     e.title = e.textContent ?? "";
-    const life = t.life ?? Math.min(5500, 2500 + t.text.length * 25);
+    const life = t.life ?? Math.min(PHONE ? 9000 : 5500, 2500 + t.text.length * 25);
     this.cur = { e, t, at: performance.now(), outT: 0 };
     this.hideCur(life);
   }

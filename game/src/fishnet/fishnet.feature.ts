@@ -8,15 +8,18 @@ import { dayOf, fmtLeft, msToReset } from "../daily/clock";
 import { type EvMarker, eventMarkers } from "../events/markers";
 import { type AppContext, defineFeature } from "../features/context";
 import { addTodayLine } from "../menu/todayLines";
+import { FISHNET_QID } from "../net/protocol";
 import { idlePose } from "../npc/anim";
-import type { Pose } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
+import { emoteToBits } from "../player/emotes";
 import { fishName } from "../sim/minigames";
 import type { SimState } from "../sim/types";
 import { findDef, FINDS, NETTED, PHONE_CALLS, type FindId } from "./finds";
 import { findModel, freeModel, type NetSite, netSite } from "./models";
 import { NET_LENGTH_M, type NetPlace, netPlace } from "./place";
+import { NET_EMOTE, netPose, PULL_RATE } from "./pose";
 import { cleanFishnet, findsOf, holdsCatch, netLine, netPhase, type NetPhase } from "./rules";
+import { heardLift, liftMessage } from "./wire";
 
 const REACH_M = 2.1;
 const HOLE_REACH_M = 0.4;
@@ -33,8 +36,15 @@ const SHOW_M = 160;
 const FIND_SHOWN_S = 9;
 const FIND_SIDE_M = 0.95;
 const FIND_BACK_M = 0.45;
+const FRIEND_FIND_BACK_M = 1.05;
+const BUBBLE_UP_M = 0.15;
+const SET_RATE = 3.4;
 const CLEAR_M = 1.5;
-const BUSY_BLEND = 14;
+
+interface ShownFind {
+  model: THREE.Group;
+  t: number;
+}
 
 interface FishnetFeature {
   ctx: AppContext;
@@ -52,7 +62,8 @@ interface FishnetFeature {
   set: number | null;
   hasRing: boolean;
   state: SimState | null;
-  found: { model: THREE.Group; t: number } | null;
+  found: ShownFind | null;
+  friendFound: ShownFind | null;
   shelfAt: number;
 }
 
@@ -106,16 +117,24 @@ function useNet(st: FishnetFeature, s: SimState): void {
   }
 }
 
-function showFind(st: FishnetFeature, id: FindId): void {
-  if (st.found) freeModel(st.found.model);
+function showFind(st: FishnetFeature, id: FindId, back: number, before: ShownFind | null): ShownFind {
+  if (before) freeModel(before.model);
   const model = findModel(id);
   const { near, yaw, y } = st.place;
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
-  model.position.set(near.x + fz * FIND_SIDE_M - fx * FIND_BACK_M, y + 0.05, near.z - fx * FIND_SIDE_M - fz * FIND_BACK_M);
+  model.position.set(near.x + fz * FIND_SIDE_M - fx * back, y + 0.05, near.z - fx * FIND_SIDE_M - fz * back);
   model.rotation.y = yaw;
   st.ctx.scene.add(model);
-  st.found = { model, t: FIND_SHOWN_S };
+  return { model, t: FIND_SHOWN_S };
+}
+
+function agedFind(found: ShownFind | null, dt: number): ShownFind | null {
+  if (!found) return null;
+  found.t -= dt;
+  if (found.t > 0) return found;
+  freeModel(found.model);
+  return null;
 }
 
 function whereItGoes(s: SimState): string {
@@ -127,15 +146,35 @@ function pulled(st: FishnetFeature, s: SimState): void {
   if (!n?.last) return;
   const { near, y, yaw } = st.place;
   const end = n.left ? "" : " That was the last of it.";
+  const { op, qid, data } = liftMessage(n.last, near);
+  st.ctx.get("net").sendQuest(op, qid, data);
   audio.play("splash", { x: near.x, y, z: near.z }, { gain: 0.25 });
   if ("fish" in n.last) {
     st.ice.flop(n.last.fish.sp, n.last.fish.kg, { x: near.x, y, z: near.z }, yaw + (n.pulls % 3) * 0.7);
     say(st, `${fishName(n.last.fish)}.${end}`, n.left ? MORE_FISH_S : LINE_S);
     return;
   }
-  showFind(st, n.last.find);
+  st.found = showFind(st, n.last.find, FIND_BACK_M, st.found);
   audio.play("cheer", null, { bus: "ui", gain: 0.25 });
   say(st, `That is not a fish. It is ${findDef(n.last.find).name}. ${whereItGoes(s)}${end}`, n.left ? MORE_FIND_S : LOOK_S);
+}
+
+function friendPulled(st: FishnetFeature, id: number, op: string, data: readonly unknown[]): void {
+  const { near, y, yaw } = st.place;
+  const net = st.ctx.get("net");
+  const s = st.ctx.state();
+  const friend = net.remotes.map.get(id);
+  if (id === net.selfId || s.interior || !friend?.cur || friend.cur.interior) return;
+  const item = heardLift(op, data, near, s.player);
+  if (!item) return;
+  audio.play("splash", { x: near.x, y, z: near.z }, { gain: 0.25 });
+  if ("fish" in item) st.ice.flop(item.fish.sp, item.fish.kg, { x: near.x, y, z: near.z }, yaw + (id % 3) * 0.7);
+  else st.friendFound = showFind(st, item.find, FRIEND_FIND_BACK_M, st.friendFound);
+  const words = "fish" in item ? `${fishName(item.fish)}.` : `That is not a fish. It is ${findDef(item.find).name}.`;
+  if (!friend.visible) return;
+  const pos = friend.head.clone();
+  const follow = () => (friend.visible ? pos.copy(friend.head).setY(friend.head.y + BUBBLE_UP_M) : null);
+  st.ctx.npcs.bubbles.say(words, pos.setY(pos.y + BUBBLE_UP_M), { who: friend.nick, seconds: MORE_FIND_S, speaker: id, follow });
 }
 
 function lookAtShelf(st: FishnetFeature, s: SimState): void {
@@ -196,31 +235,27 @@ function registerActions(st: FishnetFeature): void {
   );
 }
 
-function workPose(st: FishnetFeature, t: Pose, time: number): number {
-  idlePose(t, time, 5, 0);
-  const swing = Math.sin(time * (st.setting ? 3.4 : 4.8));
-  t.torsoPitch = 0.62;
-  t.headPitch = 0.35;
-  t.crouch = 0.16;
-  t.kneeL = t.kneeR = 0.45;
-  t.shL = 0.95 + swing * 0.38;
-  t.shR = 0.95 - swing * 0.38;
-  t.elbowL = 0.75 - swing * 0.45;
-  t.elbowR = 0.75 + swing * 0.45;
-  t.armOutL = t.armOutR = 0.06;
-  return BUSY_BLEND;
-}
-
 function installPose(st: FishnetFeature): void {
   const { avatar } = st.ctx;
   const prev = avatar.emote;
-  avatar.emote = (t, mode, time) => (st.busyT > 0 && mode === "walk" ? workPose(st, t, time) : prev ? prev(t, mode, time) : null);
+  avatar.emote = (t, mode, time) => {
+    if (st.busyT <= 0 || mode !== "walk") return prev ? prev(t, mode, time) : null;
+    idlePose(t, time, 5, 0);
+    return netPose(t, time, st.setting ? SET_RATE : PULL_RATE);
+  };
+  const net = st.ctx.get("net");
+  const prevBits = net.emoteBits;
+  net.emoteBits = () => (st.busyT > 0 ? emoteToBits(NET_EMOTE) : (prevBits?.() ?? 0));
 }
 
 function noteSaved(st: FishnetFeature, s: SimState): void {
   st.pulls = s.fishnet?.pulls ?? 0;
   st.set = s.fishnet?.set ?? null;
   st.hasRing = findsOf(s).includes("ring");
+}
+
+function work(st: FishnetFeature, dt: number, s: SimState): void {
+  if (st.busyT > 0) st.busyT = atNet(st, s) ? st.busyT - dt : 0;
 }
 
 function update(st: FishnetFeature, dt: number, s: SimState, eye: THREE.Vector3): void {
@@ -236,10 +271,6 @@ function update(st: FishnetFeature, dt: number, s: SimState, eye: THREE.Vector3)
     st.dayT = DAY_CHECK_S;
     st.today = dayOf(now(st.ctx));
   }
-  if (st.busyT > 0) {
-    st.busyT -= dt;
-    if (!atNet(st, s)) st.busyT = 0;
-  }
   if (st.lineT > 0) st.lineT = leftTheSpot(st, s) ? 0 : st.lineT - dt;
   const n = s.fishnet;
   if (n && (n.pulls !== st.pulls || n.set !== st.set || n.finds.includes("ring") !== st.hasRing)) {
@@ -247,13 +278,8 @@ function update(st: FishnetFeature, dt: number, s: SimState, eye: THREE.Vector3)
     noteSaved(st, s);
     st.ctx.get("profiles").save(s);
   }
-  if (st.found) {
-    st.found.t -= dt;
-    if (st.found.t <= 0) {
-      freeModel(st.found.model);
-      st.found = null;
-    }
-  }
+  st.found = agedFind(st.found, dt);
+  st.friendFound = agedFind(st.friendFound, dt);
   const { near } = st.place;
   st.site.group.visible = !s.interior && Math.hypot(near.x - eye.x, near.z - eye.z) < SHOW_M;
   const phase = phaseOf(st, s);
@@ -281,6 +307,7 @@ function mountNet(ctx: AppContext, ice: IceFishing): FishnetFeature | null {
     hasRing: false,
     state: null,
     found: null,
+    friendFound: null,
     shelfAt: -1,
   };
   ctx.scene.add(st.site.group);
@@ -291,12 +318,13 @@ function mountNet(ctx: AppContext, ice: IceFishing): FishnetFeature | null {
   ctx.onDispose(() => {
     freeModel(st.site.group);
     if (st.found) freeModel(st.found.model);
+    if (st.friendFound) freeModel(st.friendFound.model);
   });
   return st;
 }
 
 export default defineFeature("fishnet", {
-  after: ["minigames", "profiles", "cabins", "interiors", "events"],
+  after: ["minigames", "profiles", "cabins", "interiors", "events", "net"],
   mount(ctx) {
     let st: FishnetFeature | null = null;
     ctx.get("minigames").whenLoaded((_molkky, ice) => {
@@ -305,10 +333,13 @@ export default defineFeature("fishnet", {
     });
     const marker: EvMarker = { x: 0, z: 0, icon: "🐟", label: "Your net is ready", active: true, kind: "quest" };
     ctx.debug("fishnet", { net: () => st });
+    ctx.onDispose(ctx.get("net").listenQuest(FISHNET_QID, (id, _nick, op, data) => st && friendPulled(st, id, op, data)));
     ctx.onDispose(addTodayLine({ id: "fishnet", order: 5, text: () => netLine(ctx.get("profiles").activeSave(), dayOf(now(ctx))) }));
     ctx.onPromptOverride(() => (st && st.lineT > 0 ? st.line : null));
     ctx.onFrame("afterNpcs", (f) => {
       if (!st) return;
+      // friends go on seeing this player while the map is open, so the work ends in real time
+      work(st, f.dt, f.state);
       update(st, f.paused ? 0 : f.dt, f.state, ctx.camera.position);
       if (holdsCatch(phaseOf(st, f.state))) eventMarkers.push(marker);
     });

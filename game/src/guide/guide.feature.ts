@@ -41,6 +41,10 @@ export default defineFeature("guide", {
         const d = interiors.interiorWorld(MEET_ID)?.door;
         return d ? { x: d.x, z: d.z } : null;
       },
+      lessons: () => ctx.maybe("lesson")?.boards ?? [],
+      helipad: () => ctx.maybe("heli")?.pad ?? null,
+      cabins: () => (ctx.maybe("cabins")?.doors ?? []).map((d) => ({ x: d.door[0], z: d.door[1] })),
+      dayRun: () => ctx.maybe("dayrun")?.today() ?? null,
       ach: (id) => {
         const ch = profiles.playing;
         const achv = ctx.maybe("achievements");

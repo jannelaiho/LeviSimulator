@@ -63,6 +63,8 @@ function addEffects(scene: THREE.Scene, world: World): void {
     new Aurora().mesh,
     new Storm(scene).veil,
     new EventProps().group,
+    // A dream needs the whole game; its light is a plain sprite.
+    new THREE.Sprite(artMaterial("guidingLight", new THREE.SpriteMaterial({ map: new THREE.Texture(), transparent: true }))),
     // The season's own snow and breath need the whole game; they are plain points like these.
     new THREE.Points(new THREE.BufferGeometry(), artMaterial("looseSnow", new THREE.PointsMaterial({ transparent: true }))),
     new THREE.Points(new THREE.BufferGeometry(), artMaterial("coldBreath", new THREE.PointsMaterial({ transparent: true }))),
@@ -96,9 +98,10 @@ function checkPrograms(renderer: THREE.WebGLRenderer): void {
   if (gl.isContextLost()) throw new Error("the graphics context was lost, so nothing was checked");
 }
 
+const pageRenderer = () => new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true });
+
 /** Compiles what the game draws, in the style that is on, and returns the number of shader programs. */
-export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>): Promise<number> {
-  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true });
+export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>, renderer = pageRenderer()): Promise<number> {
   renderer.setSize(innerWidth, innerHeight);
   const scene = new THREE.Scene();
   const world = await loadWorld(scene, renderer);

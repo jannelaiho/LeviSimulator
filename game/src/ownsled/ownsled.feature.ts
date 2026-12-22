@@ -13,6 +13,7 @@ import { isSledPaint, SLED_PAINTS } from "./paints";
 import { ParkedSleds } from "./parked";
 import { buySled, cleanSled, fetchPrice, fetchSled, keepSled, ownVehicle, type SledDeal, sledOf, SLED_NAME, SLED_PRICE, standsAt } from "./rules";
 import { OWNSLED_QID, type ParkedSled, SledShare } from "./share";
+import { SledSolids } from "./solid";
 import { findSledSpot, type SledSpot } from "./spot";
 
 const PREFIX = "ownsled:";
@@ -117,10 +118,15 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
   ctx.debug("ownsled", { places, rows, pick, sled: () => sledOf(ctx.state()), vehicle: () => ownVehicle(ctx.state()) });
 }
 
-function shareSled(ctx: AppContext): (s: SimState) => void {
+function shareSled(ctx: AppContext): { refresh(s: SimState): void; block(s: SimState): void } {
   const net = ctx.get("net");
-  const parked = new ParkedSleds(ctx.scene, ctx.world, (x, z) => !ctx.simWorld.collide({ x, y: 0, z }, 0.7));
-  ctx.onDispose(() => parked.dispose());
+  const solids = new SledSolids();
+  const parked = new ParkedSleds(ctx.scene, ctx.world, (x, z) => solids.without(() => !ctx.simWorld.collide({ x, y: 0, z }, 0.7)));
+  let moved = false;
+  ctx.onDispose(() => {
+    parked.dispose();
+    solids.dispose();
+  });
   const share = new SledShare((op, data) => net.sendQuest(op, OWNSLED_QID, data));
   const prevWelcome = net.onWelcome;
   net.onWelcome = (room, resumed) => {
@@ -135,15 +141,21 @@ function shareSled(ctx: AppContext): (s: SimState) => void {
     const cur = net.remotes.map.get(id)?.cur;
     return !!cur && cur.mode === "drive" && cur.veh === SLED_WIRE && isSledPaint(`#${cur.vcol.toString(16).padStart(6, "0")}`);
   };
-  return (s) => {
+  const refresh = (s: SimState): void => {
     const v = ownVehicle(s);
     const o = sledOf(s);
     const mine: ParkedSled | null = o && v && !v.impounded && currentVehicle(s) !== v ? { x: v.x, z: v.z, yaw: v.yaw, paint: o.paint } : null;
     share.forget(online);
     const moving = !!mine && !!v && !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air);
     if (net.client.isOnline) share.tick(mine, performance.now(), moving);
-    parked.refresh(share.others, mine, s.player.x, s.player.z, hourOfDay(s), ridden);
+    moved = parked.refresh(share.others, mine, s.player.x, s.player.z, hourOfDay(s), ridden) || moved;
   };
+  const block = (s: SimState): void => {
+    solids.update(parked.stands, s, moved);
+    moved = false;
+  };
+  ctx.debug("parkedSleds", { stands: parked.stands });
+  return { refresh, block };
 }
 
 export default defineFeature("ownsled", {
@@ -169,12 +181,13 @@ export default defineFeature("ownsled", {
         wait = 0;
       }
       wait -= f.dt;
-      if (wait > 0) return;
+      if (wait > 0) return shared.block(s);
       wait = CHECK_S;
       if (f.playing && !f.paused && keepSled(s, spotOf, ctx.simWorld)) profiles.save(s);
       const buying = !sledOf(s);
       for (const p of places) p.bed.show(owns(s, p.cabin), buying, s.player.x, s.player.z);
-      shared(s);
+      shared.refresh(s);
+      shared.block(s);
     });
   },
 });

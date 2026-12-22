@@ -1,8 +1,13 @@
 import { audio } from "../audio";
+import type { VehicleKind } from "../sim/driveTypes";
 
-export function horn(kind: "car" | "snowmobile" | "kicksled" | "snowcat" = "car"): void {
-  const pitch = kind === "kicksled" ? 2.2 : kind === "snowmobile" ? 1.4 : kind === "snowcat" ? 0.5 : 1;
-  audio.play("horn", null, { pitch, gain: 0.9 });
+const HORN_PITCH: Partial<Record<VehicleKind, number>> = { kicksled: 2.2, snowmobile: 1.4, snowcat: 0.5 };
+
+/** The horn of the vehicle this player drives, or of one that stands at `at`. */
+export function horn(kind: VehicleKind, at: { x: number; y: number; z: number } | null = null): void {
+  const pitch = HORN_PITCH[kind] ?? 1;
+  if (at) audio.playOutdoors("horn", at.x, at.y, at.z, { pitch, gain: 0.9, ref: 8 });
+  else audio.play("horn", null, { pitch, gain: 0.9 });
 }
 
 export function stealSound(): void {

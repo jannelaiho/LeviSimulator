@@ -1,6 +1,7 @@
 import { defineFeature } from "../features/context";
 import { fmtLeft, msToReset } from "../daily/clock";
 import { descOf, TPL_BY_ID } from "../daily/templates";
+import { streakTag } from "../daily/streak";
 import { driveOf, taxiFee } from "../sim/vehicle";
 import { popCard } from "../ui/popCard";
 import { inAirport } from "../airport/model";
@@ -112,7 +113,7 @@ export default defineFeature("today", {
         goals,
         haveGoals: !!st && st.day > 0,
         left: daily ? fmtLeft(msToReset(daily.now())) : "",
-        streak: st?.streak ?? 0,
+        streak: st ? streakTag(st.streak) : "",
         happening: nextHappening(plan, s.time),
         quest: q,
         run: ctx.maybe("dayrun")?.today() ?? null,
@@ -130,7 +131,7 @@ export default defineFeature("today", {
             `<div class="rw${g.done ? " locked" : ""}"><span class="n">${g.done ? "✓ " : ""}${esc(g.name)}<br><small>${esc(g.desc)}${g.done ? "" : ` · ${g.v}/${g.n}`}</small></span></div>`,
         )
         .join("");
-      return `<div class="ph-sec">Today's goals${m.streak ? ` · ${m.streak} day streak` : ""}</div>${rows}`;
+      return `<div class="ph-sec">Today's goals${m.streak ? ` · ${m.streak}` : ""}</div>${rows}`;
     };
     quests.sections.push(goalsHtml);
     ctx.onDispose(() => {

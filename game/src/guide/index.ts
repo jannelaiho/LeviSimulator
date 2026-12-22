@@ -11,7 +11,7 @@ import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type Interaction
 import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
-import { activeEntries, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type Pos } from "./catalogue";
+import { activeEntries, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
 import { onTouch } from "../ui/touchTexts";
 
 export interface GuideOptions {
@@ -35,6 +35,10 @@ export interface GuideOptions {
   fightSpot: () => Pos | null;
   fireworks: () => Pos | null;
   meet: () => Pos | null;
+  lessons: () => readonly Pos[];
+  helipad: () => Pos | null;
+  cabins: () => readonly Pos[];
+  dayRun: () => GuideRun | null;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
   live: (kind: string) => boolean;
@@ -133,6 +137,10 @@ export class Guide {
       fightSpot: o.fightSpot(),
       fireworks: o.fireworks(),
       meet: o.meet(),
+      lessons: o.lessons,
+      helipad: o.helipad,
+      cabins: o.cabins,
+      dayRun: o.dayRun,
       crime: this.crime,
       online: o.online(),
       ach: (id) => {
@@ -344,7 +352,7 @@ export class Guide {
     const c = this.ctx();
     const out: MapPoi[] = [];
     for (const e of activeEntries()) {
-      const p = this.posOf(e, c);
+      const p = e.daily ? null : this.posOf(e, c);
       if (!p) continue;
       const near = out.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < 12);
       if (near) near.name += ` · ${e.name}`;

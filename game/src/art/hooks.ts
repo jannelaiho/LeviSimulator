@@ -58,6 +58,8 @@ export interface ArtMaterials {
   props: THREE.MeshLambertMaterial;
   beacons: THREE.ShaderMaterial;
   beaconIcons: THREE.SpriteMaterial;
+  /** The light to walk to in a dream. */
+  guidingLight: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
   snowfall: THREE.ShaderMaterial;

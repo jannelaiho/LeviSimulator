@@ -21,7 +21,9 @@ await build({
       `export { buildInterior } from "./src/interiors/build.ts";`,
       `export { makeCollider } from "./src/interiors/layout.ts";`,
       `export { Guests, roomId, decorMask } from "./src/cabins/guests.ts";`,
-      `export { validQuest } from "./src/net/protocol.ts";`,
+      `export { FISHNET_QID, validNetLift, validQuest } from "./src/net/protocol.ts";`,
+      `export { heardLift, liftMessage } from "./src/fishnet/wire.ts";`,
+      `export { FISH_ORDER } from "./src/minigames/molkkyWire.ts";`,
       `export { iceField, lakeAt, thicknessAt } from "./src/sim/iceField.ts";`,
       `export { applyMinigameCommand, FISH } from "./src/sim/minigames.ts";`,
       `export { newState, serialize, deserialize } from "./src/sim/state.ts";`,
@@ -255,6 +257,41 @@ const liftAll = (s, today) => {
   }
   G.decorFrom(7, room, 1, false, g.findsMask(["boot"]) + (1 << 20));
   ok(G.findsOf(room).join() === "boot", "finds from a newer game are left out, the known ones shown");
+}
+{
+  const net = { x: 812.37, z: -1450.02 };
+  const state = [81_300, 0, -145_100, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  const passOn = (item) => {
+    const m = g.liftMessage(item, net);
+    const q = g.validQuest(m.op, m.qid, m.data);
+    return q && g.validNetLift(q.op, q.data, state) ? q : null;
+  };
+  const beside = { x: net.x + 6, z: net.z };
+  const heard = (item, me = beside, at = net) => {
+    const q = passOn(item);
+    return q && g.heardLift(q.op, q.data, at, me);
+  };
+  const same = (item) => JSON.stringify(heard(item)) === JSON.stringify(item);
+  ok(
+    g.FINDS.every((f) => same({ find: f.id })),
+    "a friend sees every find that comes up",
+  );
+  ok(
+    Object.keys(g.FISH).every((sp) => g.FISH_ORDER.includes(sp) && same({ fish: { sp, kg: 1.25 } })),
+    "a friend sees every kind of fish with its weight",
+  );
+  const boot = { find: "boot" };
+  ok(heard(boot, { x: net.x + 200, z: net.z }) === null, "a friend far away sees nothing");
+  ok(heard(boot, beside, { x: net.x + 40, z: net.z }) === null, "a lift somewhere else is not shown at this net");
+  const at = passOn(boot).data.slice(0, 2);
+  for (const [op, data, why] of [
+    ["mark", [...at, 63], "a find from a newer game"],
+    ["done", [...at, 15, 900], "a fish from a newer game"],
+    ["done", at, "a message with nothing in it"],
+    ["mark", ["a", "b", "c"], "a message of words"],
+    ["open", [...at, 0], "an unknown kind of message"],
+  ])
+    ok(g.heardLift(op, data, net, beside) === null, `${why} is left out`);
 }
 {
   const all = g.FINDS.map((f) => f.id);

@@ -11,6 +11,7 @@ import "./luggage";
 import "./moose";
 import "./nuutti";
 import "./stranded";
+import "./sunrise";
 import "./tree";
 import "./wallet";
 import "./wedding";

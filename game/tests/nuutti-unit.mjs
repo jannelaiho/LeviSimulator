@@ -140,9 +140,10 @@ const handles = {
   net,
   cabins: { doors: cabins, refreshRooms: () => refreshed++ },
 };
+const extras = [];
 const goats = new M.NuuttiGoats({
   get: (k) => handles[k],
-  npcs: { extras: [], bubbles: { say() {} } },
+  npcs: { extras, bubbles: { say() {} } },
   scene: { add() {}, remove() {} },
   world: W,
   toast: (t) => toasts.push(t),
@@ -346,6 +347,27 @@ goats.meet(early);
 early.clockShared = true;
 go(early, trip().time);
 ok(goats.inCoat && early.nuutti.day === M.seedDay(today), "going online the same evening keeps the coat");
+
+const watcher = trip();
+go(watcher, eveningOf(sharedDay).start + 5);
+beside(watcher);
+const inView = {
+  fill: false,
+  cam: { x: watcher.player.x, y: W.heightAt(watcher.player.x, watcher.player.z) + 2, z: watcher.player.z },
+  frustum: { intersectsSphere: () => true },
+  world: W,
+  batch: { glow: { value: 0 }, add() {} },
+  bodies: [],
+  dt: 0.016,
+  time: 0,
+};
+extras[0](inView);
+ok(goats.costumes.worn === 0 && goats.meetLabel(watcher) === null, "nobody pops up in view as the bus leaves, and nobody unseen offers anything");
+go(watcher, doorTime(1));
+beside(watcher);
+Object.assign(inView.cam, { x: watcher.player.x, z: watcher.player.z, y: W.heightAt(watcher.player.x, watcher.player.z) + 2 });
+extras[0](inView);
+ok(goats.costumes.worn === M.GOATS && goats.meetLabel(watcher) !== null, "whoever loads the game facing them sees them at once");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

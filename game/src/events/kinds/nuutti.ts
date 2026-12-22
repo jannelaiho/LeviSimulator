@@ -15,7 +15,7 @@ const first = { x: 0, z: 0, yaw: 0, walking: false };
 
 registerKind({
   kind: "nuutti",
-  hash: 35,
+  hash: 37,
   hideBeaconWhenDone: true,
   alert: {
     title: "Goats have got off the bus",

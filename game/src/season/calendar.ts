@@ -21,6 +21,7 @@ export interface Season {
   xmas: number;
   christmasEve: boolean;
   nuutti: boolean;
+  firstSunrise: boolean;
 }
 
 const NAMES = pack.names as Record<SeasonId, string>;
@@ -98,7 +99,10 @@ export function realNewYear(ms: number): boolean {
 export function seasonAt(ms: number): Season {
   const p = helsinkiParts(ms);
   const { id, off } = idOf(p.mo, p.d);
-  const sun = sunOn(p.y, p.mo, p.d, summerTime(p.y, p.mo, p.d), place.latitude, place.longitude, place.zoneMeridian);
+  const sunAt = (y: number, mo: number, d: number) => sunOn(y, mo, d, summerTime(y, mo, d), place.latitude, place.longitude, place.zoneMeridian);
+  const sun = sunAt(p.y, p.mo, p.d);
+  const eve = new Date(Date.UTC(p.y, p.mo - 1, p.d - 1));
+  const firstSunrise = sun.half > 0 && sunAt(eve.getUTCFullYear(), eve.getUTCMonth() + 1, eve.getUTCDate()).half === 0;
   const daylight = off ? 0 : dayStrength(sun);
   const crowd = CROWD[id];
   const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : meltCover(p.mo, p.d);
@@ -121,6 +125,7 @@ export function seasonAt(ms: number): Season {
     xmas,
     christmasEve,
     nuutti: p.mo === 1 && p.d === 13,
+    firstSunrise,
   };
 }
 

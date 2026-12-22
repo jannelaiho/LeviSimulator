@@ -37,6 +37,9 @@ export class LoadingScreen {
   }
 }
 
+export const finePrint = (attribution: string[]): string =>
+  `${attribution.join("<br>")}<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.`;
+
 export const styleMessage = (name: string): string => `Changing the look to ${name}…`;
 
 let leaving = false;
@@ -61,7 +64,7 @@ export class TitleScreen {
        </div>
        <div class="title-slot"></div>
        </div>
-       <div class="fine">${attribution.join("<br>")}<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.</div>`,
+       <div class="fine">${finePrint(attribution)}</div>`,
     );
     this.o.addEventListener("click", (e) => {
       const a = (e.target as HTMLElement).dataset.a;

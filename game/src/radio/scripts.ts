@@ -222,6 +222,10 @@ export const SURPRISE_NEWS: Record<string, [now: string, over: string]> = {
     "Four goats have arrived by coach and are knocking on cabin doors. They say it is a custom. They are asking for ham.",
     "The goats have left the cabins and caught their coach. Christmas is over. The driver has the windows open.",
   ],
+  sunrise: [
+    "The sun is back today, for the first time in three weeks. Go to the top of the fell and look south. Do not blink for long.",
+    "The sun has risen and set. The whole thing took less time than the ski rental queue. It will try again tomorrow.",
+  ],
   lastparcels: [
     "Joulupukki has been seen sitting down by the village square. Even he needs a moment this evening.",
     "Nothing more to report about Joulupukki's sit-down by the village square. We did not ask about the sack.",

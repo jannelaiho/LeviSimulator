@@ -1,6 +1,7 @@
 import { baseTemp, eventAt, eventOfDay, fmtTemp, forcedEvent, forecastLine, WARN_LEAD, type WxEvent, type WxKind } from "./events";
 import { seasonFrame } from "../season";
 import { eveBustle, EVE_SHUT_H } from "../season/christmasEve";
+import { clearSkies } from "../season/firstSunrise";
 import { worldMinutes } from "../net/worldClock";
 import type { SimState } from "../sim/types";
 import type { LiftData } from "../types";
@@ -227,6 +228,11 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   wx.tempC = temp;
 
   blendAmbient(w, kind, k, live, now);
+  if (sea.firstSunrise && !forced) {
+    const murk = 1 - clearSkies(hour);
+    w.snow *= murk;
+    w.cloud *= murk;
+  }
   wx.windMs = Math.hypot(w.windX, w.windZ);
   if (wx.windMs > 1e-3) (wx.windX = w.windX / wx.windMs), (wx.windZ = w.windZ / wx.windMs);
 

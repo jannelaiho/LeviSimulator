@@ -35,6 +35,21 @@ export function makeSkylineTexture(): THREE.DataTexture {
   return tex;
 }
 
+/** Slope of the highest painted land in the direction (wayX, wayZ), a unit vector: what the shader below draws there. */
+export function skylineSlope(x: number, y: number, z: number, wayX: number, wayZ: number): number {
+  let best = -1;
+  for (let i = 0; i < RING_COUNT; i++) {
+    const ring = data.rings[i];
+    const n = ring.height.length;
+    const turn = Math.atan2(x + wayX * RING_RADIUS[i], -(z + wayZ * RING_RADIUS[i])) / (2 * Math.PI);
+    const at = ((Math.round(turn * n - 0.5) % n) + n) % n;
+    const metres = ring.distance[at] * 100;
+    const range = Math.max(metres - (x * wayX + z * wayZ), 1500);
+    best = Math.max(best, (stretched(ring.height[at], metres) - y) / range);
+  }
+  return best;
+}
+
 /** Needs the sky's `vnoise` and colour uniforms. `dir` is the view ray; returns the sky colour with the land painted over it. */
 export const SKYLINE_GLSL = `
 uniform sampler2D uSkyline;
@@ -76,7 +91,7 @@ vec3 skyline(vec3 col, vec3 dir, vec2 way, vec3 haze) {
   float across = dot(vec2(-way.y, way.x), sunWay);
   vec3 forest = mix(uMid, uZenith, 0.5) * vec3(0.44, 0.48, 0.42);
   vec3 snow = mix(uMid, uHorizon, 0.8) + vec3(0.02, 0.035, 0.07) * uMoonAmt * (1.0 - uSunAmt);
-  vec3 sunlit = mix(snow, mix(vec3(1.0, 0.98, 0.95), uGlow, 0.35), uSunAmt * 0.9);
+  vec3 sunlit = mix(snow, mix(vec3(1.0, 0.98, 0.95), uGlow, 0.35), min(uSunAmt, 1.0) * 0.9);
   vec3 plain = haze;
   if (slope < 0.0) {
     float reach = max(uEye.y - SKYLINE_PLAIN, 8.0) / -slope;

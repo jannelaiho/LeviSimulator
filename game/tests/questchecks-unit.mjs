@@ -10,16 +10,18 @@ const ok = (c, m) => {
 };
 
 const ME = 7;
-const at = (x = 0, mode = 0, interior = "") => [x, 0, 0, 0, mode, 0, 0, 0, 0, 0, 0, interior];
+const at = (x = 0, mode = 0, interior = "", veh = 0) => [x, 0, 0, 0, mode, 0, 0, 0, 0, veh, 0, interior];
 const outdoors = { a: { id: ME, nick: "Aino", tok: 1, s: at() } };
 const inBar = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, 3, "v1") } };
 const far = { a: { id: ME, nick: "Aino", tok: 1, s: at(9e6) } };
 const unseen = { a: { id: ME, nick: "Aino", tok: 1 } };
+const driving = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, 5, "", 1) } };
 const LONG_AGO = { born: 1e6 - 6e5 };
 
 // [quest id, op, data, the sender it is allowed for, senders or data it is refused for]
 const CASES = [
   ["shotski", "open", [ME, 1, 0, 0, 0, 4, ""], outdoors, far, unseen, [8, 1, 0, 0, 0, 4, ""]],
+  ["horn", "mark", [], driving, outdoors, { a: { ...driving.a, s: at(0, 5) } }, { a: { ...driving.a, s: at(0, 5, "v1", 1) } }, unseen, [1]],
   ["hunt", "mark", [0, 0, 0], outdoors, inBar, far, unseen, [0, 0, 99]],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeOn: true }, outdoors, { ...far, peeOn: true }, { ...outdoors, peeT: 1 }],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeT: 1e6 - 10 }, { ...inBar, peeT: 1e6 - 10 }],
@@ -33,15 +35,20 @@ const CASES = [
   ["molkky", "open", [ME, 1, 0, 0, "A", 0, 0], outdoors, [8, 1, 0, 0, "A", 0, 0]],
   ["molkky", "mark", [ME, 1, 0, 0, 0, 0, 0], outdoors, inBar, far, unseen, [ME, 1, 0, 0, 0, 0]],
   ["icefish", "mark", [0, 0], outdoors, inBar, far, [0]],
+  ["fishnet", "mark", [0, 0, 3], outdoors, inBar, far, unseen, [0, 0], [0, 0, 64], [0, 0, 3, 1], [1001, 0, 3]],
+  ["fishnet", "done", [0, 0, 2, 900], outdoors, inBar, far, unseen, [0, 0, 2], [0, 0, 16, 900], [0, 0, 2, 0], [0, 0, 2, 50_001]],
   ["tours", "prog", [40, 1], outdoors, inBar, unseen, [40, 2]],
   ["snowball", "pass", [4, 0, 0, 1], outdoors, inBar, far, [4, 0, 0, 41]],
   ["lumisota", "join", [1, 0, 1], outdoors, inBar, unseen, [1, 2, 1]],
   ["treefall", "prog", [600, 9], LONG_AGO, { born: 1e6 }, [600]],
   ["husky", "done", [600, 5], unseen, [600], [-1, 5]],
+  ["rescue", "prog", [600, 1, 30, 0, 0], outdoors, inBar, far, unseen, [600, 0, 30, 0, 0]],
+  ["rescue", "done", [600, 1, 0], unseen, [600, 1], [1e7, 1, 0]],
   ["roadmoose", "done", [600, 0], unseen, [600], [600, 1e7]],
   ["heli", "mark", [0, 0, 0], outdoors, far, unseen, [0, 0, 4096]],
   ["heli", "mark", [0, 0, 0], { a: { ...inBar.a, out: [0, 0] } }, { a: { ...inBar.a, out: [9e6, 0] } }],
   ["hands", "pass", [1, 1, -1, 0], outdoors, unseen, [0, 1, -1, 0]],
+  ["prizedeer", "prog", [1, 5, "TmFsbGU"], unseen, [1, 5], [9, 5, "TmFsbGU"], [1, 5, "PGI-"]],
 ];
 
 for (const [qid, op, data, sender, ...refused] of CASES) {

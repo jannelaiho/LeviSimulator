@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flightDrop } from "../world/drawnRoofs";
 import type { World } from "../types";
 import type { Body, NpcSystem } from "../npc";
 import type { SimState } from "../sim";
@@ -183,7 +184,7 @@ export class Balls {
     for (const b of this.list) {
       if (b.steps === 0) continue;
       const r = b.spec.draw;
-      _m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(r, r * 0.95, r));
+      _m.compose(_p.set(b.x, b.y - flightDrop(b.x, b.y, b.z), b.z), _q.identity(), _s.set(r, r * 0.95, r));
       this.mesh.setMatrixAt(n++, _m);
     }
     this.mesh.count = n;

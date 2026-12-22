@@ -102,7 +102,12 @@ class World {
       for (const p of this.players) {
         p.x += p.vx * DT;
         p.z += p.vz * DT;
-        if (p.asleep) continue;
+        if (p.asleep) {
+          p.slept = (p.slept ?? 0) + DT;
+          continue;
+        }
+        if (p.slept) p.job.slept(p.slept);
+        p.slept = 0;
         p.job.sync(this.gone ? null : SKIER, this.now);
         for (const m of mail) if (p.online && m.from !== p.id) p.job.hear(m.from, m.op, m.data);
         p.job.update(DT, p.x, p.z, p.vx, p.vz, p.sledding);
@@ -372,10 +377,46 @@ for (const helper of [false, true]) {
   load(b);
   w.run(20);
   a.asleep = false;
+  a.job.slept(a.slept);
+  a.slept = 0;
   a.job.hear(2, "leave", [DAY, 2, 5, 10000, 10000, 0]);
   w.run(5);
   ok(b.job.cas.phase === "loaded" && !b.job.canCare(b.x, b.z) && a.job.canCare(a.x, a.z), "a driver whose phone slept does not take the skier back");
 }
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  load(a);
+  a.sledding = true;
+  a.vz = 10;
+  for (let i = 0; i < 900 && a.job.cas; i++) w.run(DT, () => beside(b, a));
+  w.run(0.3);
+  ok(a.job.hauledBy(null) && b.job.hauledBy(1), "nobody is whistled at while they slide out at the base");
+}
+
+for (const [driver, friend] of [
+  [1, 2],
+  [2, 1],
+])
+  for (const secs of [5, 12, 20, 28]) {
+    const w = new World();
+    const [a, b] = [w.join(driver), w.join(friend)];
+    w.run(1);
+    load(a);
+    w.tow(a, 6, () => beside(b, a));
+    const vz = a.vz;
+    a.vz = 0;
+    a.asleep = true;
+    w.run(secs, () => beside(b, a));
+    a.asleep = false;
+    a.vz = vz;
+    w.run(0.3);
+    const kept = a.job.cas?.phase === "loaded";
+    w.run(80, () => beside(b, a));
+    ok(kept && a.paid.length === 1 && b.paid.length === 1, `a driver (id ${driver}) whose phone was locked for ${secs} s still brings the skier in`);
+  }
 
 {
   const w = new World();

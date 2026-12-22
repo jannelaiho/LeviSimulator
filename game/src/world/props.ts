@@ -2367,8 +2367,9 @@ export class Props {
       this.parkCar(m.car, best ?? m.bay, m.id, !best);
       if (best && m.onLane) {
         const box = this.q.obstacleCount - 1;
+        const { x, z } = this.q.obstacleAt(box)!;
         this.q.moveObstacle(box, m.bay.cx, m.bay.cz);
-        this.afterDressing.push(() => this.q.moveObstacle(box, best.cx, best.cz));
+        this.afterDressing.push(() => this.q.moveObstacle(box, x, z));
       }
       this.count("carsMovedFromDoors");
     }

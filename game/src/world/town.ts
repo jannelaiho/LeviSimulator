@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { type ArtBend, artMaterial, artModel, artValue } from "../art/hooks";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
+import { KeepClear } from "./keepClear";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
@@ -367,18 +368,35 @@ const TRIM_CHUNK = 120;
 const CHIMNEY_SUNK_M = 0.4;
 
 const CARRIAGEWAYS: ReadonlySet<string> = new Set(["main", "street", "service"]);
-const LAMP_MOVES_M = [0, 4, -4, 8, -8, 12, -12];
+const LAMP_MOVES_M = [0, 4, -4, 8, -8, 12, -12, 16, -16];
+const LAMP_APART_M = 8;
 
-function lampSpot(q: WorldQueries, x: number, z: number, dx: number, dz: number, off: number): { x: number; z: number; side: 1 | -1 } {
+function lampSpot(
+  q: WorldQueries,
+  keep: KeepClear,
+  lamps: readonly number[],
+  self: number,
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+  off: number,
+): { x: number; z: number; side: 1 | -1 } {
+  const offRoad = (lx: number, lz: number) => (q.nearestRoad(lx, lz, -1, CARRIAGEWAYS)?.edge ?? 1) >= 0.3;
+  const alone = (lx: number, lz: number) => {
+    for (let i = 0; i < lamps.length; i += 2) if (i !== self && Math.hypot(lamps[i] - lx, lamps[i + 1] - lz) < LAMP_APART_M) return false;
+    return true;
+  };
+  const dealt = { x: x - dz * off, z: z + dx * off, side: 1 as const };
+  if (offRoad(dealt.x, dealt.z)) return dealt;
   for (const along of LAMP_MOVES_M)
     for (const out of [off, off + 2.5])
       for (const side of [1, -1] as const) {
         const lx = x + dx * along - dz * out * side,
           lz = z + dz * along + dx * out * side;
-        const road = q.nearestRoad(lx, lz, -1, CARRIAGEWAYS);
-        if ((!road || road.edge >= 0.3) && !q.nearBuilding(lx, lz, 1.5)) return { x: lx, z: lz, side };
+        if (offRoad(lx, lz) && !q.nearBuilding(lx, lz, 1.5) && !keep.hit(lx, lz, 0.3) && alone(lx, lz)) return { x: lx, z: lz, side };
       }
-  return { x: x - dz * off, z: z + dx * off, side: 1 };
+  return dealt;
 }
 
 interface EdgeFrame {
@@ -699,6 +717,7 @@ export class Town {
 
     const lampPos: number[] = [];
     const lampDir: number[] = [];
+    const lampRoad: number[] = [];
     for (const road of f.roads) {
       if (road.kind !== "main" && road.kind !== "street") continue;
       walkPolyline(road.points, 32, 8 + r() * 10, (x, z, dx, dz) => {
@@ -706,12 +725,20 @@ export class Town {
         const lx = x - dz * side,
           lz = z + dx * side;
         if (q.nearBuilding(lx, lz, 1.5)) return;
-        const at = lampSpot(q, x, z, dx, dz, side);
-        lampPos.push(at.x, hf.heightAt(at.x, at.z), at.z);
-        lampDir.push(dz * at.side, -dx * at.side);
-        this.lamps.push(at.x, at.z);
         this.dealtLamps.push(lx, lz);
+        this.lamps.push(lx, lz);
+        lampRoad.push(x, z, dx, dz, side);
       });
+    }
+    const keep = new KeepClear();
+    keep.doors(this.doors, f.venues);
+    for (let i = 0; i < this.lamps.length / 2; i++) {
+      const [x, z, dx, dz, off] = lampRoad.slice(i * 5, i * 5 + 5);
+      const at = lampSpot(q, keep, this.lamps, i * 2, x, z, dx, dz, off);
+      this.lamps[i * 2] = at.x;
+      this.lamps[i * 2 + 1] = at.z;
+      lampPos.push(at.x, hf.heightAt(at.x, at.z), at.z);
+      lampDir.push(dz * at.side, -dx * at.side);
     }
     const n = lampPos.length / 3;
     this.lampCount = n;

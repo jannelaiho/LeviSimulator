@@ -212,13 +212,19 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
     pairs(town.dealtLamps).some(([x, z]) => inRoad(x, z)) && town.dealtLamps.length === town.lamps.length,
     "lamps dealt a place in a road were moved, none was dropped",
   );
+  const shifted = pairs(town.lamps).filter(([x, z], i) => x !== town.dealtLamps[i * 2] || z !== town.dealtLamps[i * 2 + 1]);
+  const lampsAtDoor = shifted.filter(([x, z]) => doors.hit(x, z, 0.3));
+  ok(lampsAtDoor.length === 0, `no moved lamp stands in front of a door${say(lampsAtDoor)}`);
+  const crowded = shifted.filter(([x, z]) => pairs(town.lamps).filter(([a, b]) => Math.hypot(a - x, b - z) < 4).length > 1);
+  ok(crowded.length === 0, `no moved lamp stands beside another (${shifted.length} moved)${say(crowded)}`);
   const lanterns = q.obstacles.filter((o) => o.circle && o.hw === 0.12);
   const badLanterns = lanterns.filter((o) => inRoad(o.x, o.z)).map((o) => [o.x, o.z]);
   ok(lanterns.length >= 10 && badLanterns.length === 0, `no lantern or thin post stands in a road (${lanterns.length})${say(badLanterns)}`);
   const villageCars = cars.filter((t) => t.id < TAKEABLES);
   const onLane = villageCars.filter((t) => inRoad(t.x, t.z)).map((t) => [t.x, t.z]);
   ok(onLane.length === 0, `no parked car stands on a lane${say(onLane)}`);
-  const noBox = villageCars.filter((t) => !q.obstacleNear(t.x, t.z, 0));
+  const boxes = q.obstacles.filter((o) => !o.circle && o.hw > 0.7 && o.hd > 1.5 && o.hd < 3.5);
+  const noBox = villageCars.filter((t) => !boxes.some((o) => Math.hypot(o.x - t.x, o.z - t.z) < (t.kind === "mound" ? 0.6 : 0.01)));
   ok(noBox.length === 0, `every parked car is solid where it stands (${noBox.length} not)`);
 
   ok((props.counts.carsMovedFromDoors ?? 0) > 0, `cars dealt a bay at a door were moved (${props.counts.carsMovedFromDoors ?? 0})`);

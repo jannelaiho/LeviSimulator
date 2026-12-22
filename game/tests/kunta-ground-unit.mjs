@@ -43,6 +43,7 @@ const shaders = {
     sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", kunta.shaders.snow("") + kunta.shaders.snowGlow(""));
   }),
   roads: compile("roads"),
+  paving: compile("paving"),
   skiTrails: compile("skiTrails"),
   snowPiles: compile("snowPiles"),
   pisteMarkers: compile("pisteMarkers", (sh) => {
@@ -52,7 +53,7 @@ const shaders = {
 for (const [slot, sh] of Object.entries(shaders))
   for (const name of ["vec3 kuntaBase", "float kuntaDash"]) ok(sh.fragmentShader.split(name).length === 2, `${slot}: hands the strip one "${name}"`);
 ok(/transformed\.xz \*= max\(/.test(shaders.pisteMarkers.vertexShader), "run markers never get too thin to see");
-for (const slot of ["roads", "skiTrails"])
+for (const slot of ["roads", "paving", "skiTrails"])
   ok(!shaders[slot].fragmentShader.includes("#include <map_fragment>"), `${slot}: the ink takes the place of today's surface`);
 
 for (const [slot, list] of [

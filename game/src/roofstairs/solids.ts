@@ -32,8 +32,10 @@ export class RoofSolids {
     }
   }
 
-  collide(pos: { x: number; z: number }, r: number, feetY: number | undefined, minPost: number): boolean {
+  collide(pos: { x: number; z: number }, r: number, feetY: number | undefined, minPost: number, thrown = false): boolean {
     if (minPost > 0) return false;
+    const knee = thrown ? 0 : KNEE;
+    const head = thrown ? 0 : HEAD;
     let hit = false;
     for (let pass = 0; pass < 2; pass++) {
       const k = key(Math.floor(pos.x / CELL), Math.floor(pos.z / CELL));
@@ -50,7 +52,7 @@ export class RoofSolids {
           const cl = Math.max(-a[i + 5], Math.min(a[i + 5], lz));
           const lo = a[i + 6] + a[i + 8] * cl,
             hi = a[i + 7] + a[i + 8] * cl;
-          if (hi <= feetY + KNEE || lo >= feetY + HEAD) continue;
+          if (hi <= feetY + knee || lo >= feetY + head) continue;
         }
         if (pushBox(pos, r, a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5])) moved = true;
       }

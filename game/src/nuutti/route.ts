@@ -18,8 +18,15 @@ export interface CabinDoor {
   yaw: number;
 }
 
+export interface Porch {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+}
+
 interface Stop {
-  /** index in the cabins given, or -1 where the bus stopped */
+  /** index in the cabins given, or -1 where they set out from */
   cabin: number;
   x: number;
   z: number;
@@ -46,6 +53,8 @@ export interface GoatRoute {
   stops: Stop[];
   legs: Leg[];
   staySecs: number;
+  /** they set out through the door of a house, one after the other, instead of standing in the road */
+  porch: boolean;
 }
 
 function legOf(pts: Pt[]): Leg {
@@ -154,6 +163,47 @@ function offTheBus(first: Stop, way: Leg | undefined): { stop: Stop; leg: Leg } 
   return { stop: { cabin: -1, x, z, yaw: Math.atan2(x - px, z - pz) }, leg: legOf(pts.reverse()) };
 }
 
+const PORCH_MAX_M = 60;
+const PORCH_FROM_DOOR_M = 12;
+const PORCH_STEP_M = 1.6;
+const BEHIND_DOOR_M = 0.9;
+const PORCH_TRIES = 6;
+
+function nearestPoint(l: Leg, p: Pt): { i: number; d: number } {
+  let i = 0;
+  let d = Number.POSITIVE_INFINITY;
+  for (let k = 0; k < l.xs.length - 1; k++) {
+    const far = Math.hypot(l.xs[k] - p[0], l.zs[k] - p[1]);
+    if (far < d) {
+      d = far;
+      i = k;
+    }
+  }
+  return { i, d };
+}
+
+/** They have changed in a house by that road: from its door they join the way from the bus. */
+function outOfAPorch(first: Stop, bus: Leg, porches: readonly Porch[], clear: Clear): { stop: Stop; leg: Leg } | null {
+  const near = porches
+    .filter((p) => Math.hypot(p.x - first.x, p.z - first.z) >= PORCH_FROM_DOOR_M)
+    .map((p) => {
+      const out: Pt = [p.x + p.nx * PORCH_STEP_M, p.z + p.nz * PORCH_STEP_M];
+      return { p, out, ...nearestPoint(bus, out) };
+    })
+    .filter(({ d, out }) => d < PORCH_MAX_M && clear(out[0], out[1]))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, PORCH_TRIES);
+  for (const { p, out, i } of near) {
+    const way = roundHouses([out, [bus.xs[i], bus.zs[i]]], clear);
+    if (way.some((q, k) => k > 0 && !wayIsClear(way[k - 1], q, clear))) continue;
+    const rest = bus.xs.slice(i + 1).map((x, k): Pt => [x, bus.zs[i + 1 + k]]);
+    const x = p.x - p.nx * BEHIND_DOOR_M;
+    const z = p.z - p.nz * BEHIND_DOOR_M;
+    return { stop: { cabin: -1, x, z, yaw: Math.atan2(-p.nx, -p.nz) }, leg: legOf([[x, z], ...way, ...rest]) };
+  }
+  return null;
+}
+
 /** Finding the ways takes a while on a phone, so it is done one door at a time: call `step` until it returns the route. */
 export class RoutePlan {
   private readonly stops: Stop[];
@@ -165,6 +215,7 @@ export class RoutePlan {
     cabins: readonly CabinDoor[],
     private readonly secs: number,
     private readonly clear: Clear,
+    private readonly porches: readonly Porch[] = [],
   ) {
     this.stops = cabins.map((c, i) => ({ cabin: i, x: c.door[0], z: c.door[1], yaw: c.yaw }));
     this.legs = cabins.map(() => []);
@@ -177,12 +228,27 @@ export class RoutePlan {
       this.walkFrom(i);
       return null;
     }
-    const order = shortestRound(legs);
-    const ways = order.slice(1).map((to, k) => legs[order[k]][to]);
-    const bus = offTheBus(stops[order[0]], ways[0]);
-    const all = [bus.leg, ...ways];
+    const round = shortestRound(legs);
+    const setOut = (order: number[]) => {
+      const first = stops[order[0]];
+      const ways = order.slice(1).map((to, k) => legs[order[k]][to]);
+      const bus = offTheBus(first, ways[0]);
+      return { order, ways, bus, porch: outOfAPorch(first, bus.leg, this.porches, this.clear) };
+    };
+    let { order, ways, bus, porch } = setOut(round);
+    if (!porch) {
+      const other = setOut([...round].reverse());
+      if (other.porch) ({ order, ways, bus, porch } = other);
+    }
+    const start = porch ?? bus;
+    const all = [start.leg, ...ways];
     const walked = all.reduce((t, l) => t + l.secs, 0);
-    return { stops: [bus.stop, ...order.map((k) => stops[k])], legs: all, staySecs: Math.max(20, (this.secs - walked) / stops.length) };
+    return {
+      stops: [start.stop, ...order.map((k) => stops[k])],
+      legs: all,
+      staySecs: Math.max(20, (this.secs - walked) / stops.length),
+      porch: porch !== null,
+    };
   }
 
   private walkFrom(i: number): void {
@@ -264,7 +330,7 @@ export function goatAt(r: GoatRoute, p: Phase, goat: number, out: Spot): Spot {
   out.yaw = Math.atan2(-dx, -dz);
   out.walking = s > 0;
   const ease = Math.min(EASE_M, leg.length / 2);
-  if (s < ease) {
+  if (s < ease && !(r.porch && p.leg === 0)) {
     standAt(from, goat, _a);
     const w = smooth(s / ease);
     out.x = _a.x + (out.x - _a.x) * w;
@@ -278,6 +344,9 @@ export function goatAt(r: GoatRoute, p: Phase, goat: number, out: Spot): Spot {
   }
   return out;
 }
+
+/** Still behind the door they set out from. */
+export const isIndoors = (r: GoatRoute, p: Phase, goat: number): boolean => r.porch && p.leg === 0 && p.t * PACE <= goat * GAP_M;
 
 /** For the map and the beacon, which ask outside the feature. */
 export const goatRoute: { now: GoatRoute | null } = { now: null };

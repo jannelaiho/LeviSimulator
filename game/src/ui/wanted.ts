@@ -44,7 +44,8 @@ export class WantedHud {
     const phase = w ? w.phase : "none";
     let label = "";
     let cls = "";
-    if (phase === "chase") {
+    if (w?.bust) label = "Caught";
+    else if (phase === "chase") {
       const sees = policeSee(s);
       cls = sees ? "chase" : "search";
       label =

@@ -6,7 +6,7 @@ import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
 import { touchFullscreenEntry } from "./pwa";
 import { stripEmoji } from "./theme";
-import { KEYCAP, namesKey, touchText } from "./touchTexts";
+import { TouchWords } from "./touchWords";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
@@ -256,6 +256,7 @@ export class TouchControls {
   private oneId = -1;
   private qHeld = -1;
   private wordsT = 0;
+  private readonly words = new TouchWords(() => this.jumpLabel);
   private jumpLabel = "Jump";
   private gBtn: HTMLDivElement;
   private jumpBtn: HTMLDivElement;
@@ -498,7 +499,7 @@ export class TouchControls {
     const now = performance.now();
     if (now - this.wordsT > 250) {
       this.wordsT = now;
-      touchWords(this.jumpLabel);
+      this.words.now();
       this.placePhone();
       this.placeLeftPills();
       if (PHONE) this.placeHeat();
@@ -1030,12 +1031,6 @@ const DEAD = 0.14;
 const PALM_R = 38;
 const BESIDE_TOP = 134;
 
-function textNodes(el: Node): Text[] {
-  const out: Text[] = [];
-  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n as Text);
-  return out;
-}
 function div(cls: string, parent: HTMLElement): HTMLDivElement {
   const d = document.createElement("div");
   d.className = cls;
@@ -1144,40 +1139,6 @@ export function slotIcon(label: string): IconName {
   if (/rifle|shotgun|pistol|flare|gun/.test(l)) return "gun";
   if (/weapon|throw|put the/.test(l)) return "weapon";
   return "smile";
-}
-
-const KEYTOK = String.raw`(?:[A-Z]|[A-Z]\/[A-Z]|Space|SPACE|Shift|SHIFT|Esc|ESC|Enter|ENTER|Tab|TAB|LMB|RMB|Click|CLICK|\d+(?:[–-]\d+)?|[←→↑↓]|↑\/↓|←\/→)`;
-const KEYHINT = new RegExp(String.raw`^(?:Hold |HOLD )?${KEYTOK}(?:\s*(?:\/|or)\s*${KEYTOK})*:?\s+\S`);
-function unwrapCaps(el: HTMLElement): void {
-  for (const b of el.querySelectorAll("b:not(.k b), kbd")) if (KEYCAP.test(b.textContent ?? "")) b.replaceWith(b.textContent ?? "");
-  for (const sep of el.querySelectorAll(".kc-sep")) sep.replaceWith(":");
-  el.normalize();
-}
-function touchWords(jump: string): void {
-  const root = document.documentElement.classList;
-  const promptHidden = root.contains("tc-dup") && !root.contains("choice-open");
-  for (const el of document.querySelectorAll<HTMLElement>(".toast, .hud-prompt, .ph-foot, .so-line")) {
-    const txt = el.textContent ?? "";
-    if (el.classList.contains("toast")) {
-      const segs = txt.split(" · ");
-      if (segs.length > 1 && segs.every((x) => KEYHINT.test(x.trim()))) {
-        el.style.display = "none";
-        continue;
-      }
-    }
-    if (promptHidden && el.classList.contains("hud-prompt")) continue;
-    if (!namesKey(txt) && !txt.includes("·")) continue;
-    if (!el.classList.contains("ph-foot")) unwrapCaps(el);
-    for (const n of textNodes(el)) {
-      let v = n.nodeValue ?? "";
-      if (el.classList.contains("ph-foot") && v.includes(" · ")) {
-        const keep = v.split(" · ").filter((x) => !KEYHINT.test(x.trim()));
-        v = keep.join(" · ");
-      } else if (el.classList.contains("ph-foot") && KEYHINT.test(v.trim()) && v.length < 24) v = "";
-      v = touchText(v, jump);
-      if (v !== n.nodeValue) n.nodeValue = v;
-    }
-  }
 }
 
 function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {

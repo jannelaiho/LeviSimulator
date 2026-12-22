@@ -153,6 +153,15 @@ sc.shareableScenes((b) => {
   if (!sc.isSceneBody(b)) seen.hunters++;
 });
 check(other && seen.people >= 1 && seen.hunters === 0, "a non-hunting forest scene shares its people, flagged as scene bodies");
+const lostIn = new m.ForestLife(world, 28);
+lostIn.lastCtx = sc.lastCtx;
+const lost = lostIn.startScene(lostIn.lastCtx, "lost", true);
+const lostSeen = [];
+lostIn.shareableScenes((b) => lostSeen.push(b));
+check(
+  lost && lost.people[0].mode === "wave" && lostSeen.length === 1 && lostSeen[0] === lost.people[0].body,
+  "a lost skier waving for help is shared before anyone leads them",
+);
 let huntSeen = 0;
 hu.shareableScenes(() => huntSeen++);
 check(huntSeen === 0, "a hunting party is not shared as a scene");
@@ -168,6 +177,27 @@ check(first === 1 && drawnDeer() === 1, "a herder's reindeer is drawn once, fram
 herd.paused = true;
 herd.render(view);
 check(drawnDeer() === 0, "a paused forest hides its reindeer");
+
+const BIRDS = ["ptarmigan", "jay", "raven", "capercaillie", "owl"];
+const sky = new m.ForestLife(world, 26);
+view.dt = 0.05;
+BIRDS.forEach((kind, i) => sky.mirror(256 + i, kind, 4, 0, i, 0, 6, 5, 1, kind === "owl" ? 1 : 0, true));
+sky.render(view);
+const calls = (kind) => sky.group.getObjectByName(`forest-${kind}`).children.filter((k) => k.visible).length;
+check(
+  BIRDS.every((kind) => calls(kind) === 1),
+  "every bird is drawn, one draw call for each species",
+);
+check(
+  sky.mirrors.filter((a) => a.active).every((a) => a.wings === 1),
+  "a copy that appears in the air has its wings open",
+);
+BIRDS.forEach((kind, i) => sky.mirror(256 + i, kind, 4, 0, i, 0, 0, 0, 1, 0, true));
+for (let i = 0; i < 40; i++) sky.render(view);
+check(
+  sky.mirrors.filter((a) => a.active).every((a) => a.wings < 0.01),
+  "on the ground it folds them",
+);
 
 if (failures) {
   console.log(`animalshare-unit: ${failures} failed`);

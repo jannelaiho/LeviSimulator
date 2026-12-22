@@ -1,8 +1,42 @@
 export const ANIME_SKY_MAIN = `
 uniform float uDay, uLid, uVeil, uBand;
-float fell(float a, float s) {
-  float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
-  return h * 0.5 + 0.5;
+// the real fells as paper cuts: forest up to the tree line, then bare snow with one lit plane
+vec3 fells(vec3 col, vec3 d, vec2 way) {
+  float slope = d.y / max(length(d.xz), 1e-3);
+  vec2 sunWay = normalize(uSunDir.xz + vec2(1e-4));
+  float facing = -dot(way, sunWay);
+  float across = dot(vec2(-way.y, way.x), sunWay);
+  vec3 ink = mix(uCloudDark, uMid, 0.06);
+  vec3 plain = uHorizon;
+  if (slope < 0.0) {
+    float reach = max(uEye.y - SKYLINE_PLAIN, 8.0) / -slope;
+    vec2 at = uEye.xz + way * reach;
+    float k = vnoise(at * vec2(0.0005, 0.0009) + 7.0) * 0.65 + vnoise(at * vec2(0.0021, 0.0034)) * 0.35;
+    float w = max(fwidth(k), 0.004);
+    float near = exp(-reach / 11000.0);
+    plain = mix(uHorizon, mix(ink, mix(uMid, uCloudLit, 0.6), smoothstep(0.54 - w, 0.54 + w, k)), 0.75 * near * smoothstep(0.5, 0.12, w));
+  }
+  for (int i = FELL_RINGS - 1; i >= 0; i--) {
+    Fell f = fellAt(i, way);
+    float far = float(i);
+    float y = uEye.y + slope * f.range;
+    float w = f.range * 0.0008;
+    float cover = 1.0 - smoothstep(f.top - w, f.top + w, y);
+    if (cover <= 0.0) continue;
+    float along = f.turn * f.radius;
+    float grain = 90.0 / f.radius;
+    float torn = vnoise(vec2(along * grain, y * grain * 0.6 + far * 9.0)) - 0.5;
+    float stroke = abs(fract((along + y * 1.8) * grain * 0.22 + far * 0.37) - 0.5) - 0.25;
+    float light = 0.35 * facing - 1.8 * f.lean * across + stroke * 0.5 + torn * 0.5;
+    vec3 snow = mix(mix(ink, uMid, 0.55), mix(uMid, uCloudLit, 0.9), smoothstep(-0.03, 0.03, light));
+    float edge = f.treeLine + torn * (f.treeLine - SKYLINE_PLAIN) * 0.45;
+    vec3 land = mix(ink, snow, smoothstep(edge - w, edge + w, y));
+    float mist = SKYLINE_PLAIN + (f.top - SKYLINE_PLAIN) * (0.3 + 0.35 * torn);
+    float foot = smoothstep(mist - w, mist + w, y);
+    land = mix(uHorizon, land, (0.9 - 0.22 * far) * (0.62 + 0.38 * foot));
+    col = mix(col, mix(plain, land, smoothstep(SKYLINE_PLAIN - 20.0, SKYLINE_PLAIN + 20.0, y)), cover * uRidge);
+  }
+  return col;
 }
 // overcast is one flat lid drawn over the sky: it slides down from overhead and leaves a strip open along the fells
 vec3 lid(vec3 col, vec3 d, float az, float drift) {
@@ -80,22 +114,7 @@ void main() {
     col = mix(col, uHorizon, uLid * smoothstep(0.5, 0.25, d.y));
     col = lid(col, d, az, drift);
   }
-  // flat paper-cut fells, each with one lit snow plane
-  if (uRidge > 0.0 && d.y < 0.18) {
-    float a2 = atan(d.z, d.x);
-    for (int i = 0; i < 3; i++) {
-      float fi = float(i);
-      float fh = fell(a2, 1.7 + fi * 3.9);
-      float top = mix(0.17, 0.06, fi / 2.0) * (0.35 + 0.65 * mix(fh, smoothstep(0.3, 0.8, fh), 0.35));
-      float cover = 1.0 - smoothstep(top - 0.0012, top + 0.0008, d.y);
-      float side = fell(a2 + 0.05, 1.7 + fi * 3.9) - fh + (abs(fract(a2 * 19.0 + d.y * 24.0 + fi * 0.37) - 0.5) - 0.25) * 0.09 + (vnoise(vec2(a2 * 60.0, d.y * 90.0)) - 0.5) * 0.03;
-      vec3 shadeC = mix(uCloudDark, uMid, 0.5 - 0.22 * fi);
-      vec3 litC = mix(uMid, uCloudLit, 0.9);
-      vec3 rc = mix(shadeC, litC, smoothstep(-0.005, 0.005, side));
-      rc = mix(uHorizon, rc, 0.45 + 0.5 * smoothstep(0.0, 0.6, d.y / top));
-      col = mix(col, rc, cover * uRidge);
-    }
-  }
+  if (uRidge > 0.0 && d.y < SKYLINE_TOP) col = fells(col, d, flat_.xz);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

@@ -24,6 +24,7 @@ import {
   NPC_ENTRIES_MAX,
   NPC_HEAD_LEN,
   NPC_KIND,
+  NPC_SKI_RANGE_CM,
   SKI_AKJA,
   SKI_PATROL,
   wireToYaw,
@@ -52,6 +53,10 @@ const CROWD_SEE = 90;
 /** metres: skiers go fast and spawn far off, so their area is wider; the same kind of keeper and taker as the crowd */
 const SKI_R = 120;
 const SKI_SEE = 160;
+/** metres from me at which I stop sending a skier that left my area: the room's limit, less what its last pose of me may lag */
+const SKI_KEEP_R = NPC_SKI_RANGE_CM / 100 - 10;
+/** metres: a player this near me is a taker; stays under the room's relay range (NPC_RELAY_CM), past which nothing arrives */
+const TAKER_R = 450;
 /** seconds a skier copy may go without a pose: skiers move too fast to leave standing */
 const SKI_STALE_S = 4;
 /** seconds a skier copy coasts on along its last heading and speed (slowing) when its poses stop, before it holds still */
@@ -327,13 +332,14 @@ export class NpcShare {
       if (!s || s.interior) continue;
       if (Math.hypot(s.x - me.x, s.z - me.z) < HUNT_SEE + HUNT_NEAR) this.audience.push(s.x, s.z);
       if (id > self) {
-        if (Math.hypot(s.x - me.x, s.z - me.z) < Math.max(SKI_R + SKI_SEE, ANIMAL_R + ANIMAL_SEE)) this.takers.push(s.x, s.z);
+        if (Math.hypot(s.x - me.x, s.z - me.z) < TAKER_R) this.takers.push(s.x, s.z);
         continue;
       }
       // a keeper on a lift, in a car seat or inside spawns no moose, so it keeps no area then
       if (id < self && keeps(s.mode)) {
         this.keepers.push(s.x, s.z);
-        if (now - (this.skiSenders.get(id) ?? -Infinity) < SKI_SENDER_S * 1000) this.skiKeepers.push(s.x, s.z);
+        const sends = now - (this.skiSenders.get(id) ?? -Infinity) < SKI_SENDER_S * 1000;
+        if (sends && Math.hypot(s.x - me.x, s.z - me.z) < TAKER_R) this.skiKeepers.push(s.x, s.z);
         if (now - (this.animalSenders.get(id) ?? -Infinity) < ANIMAL_SENDER_S * 1000) this.animalKeepers.push(s.x, s.z);
       }
     }
@@ -578,23 +584,26 @@ export class NpcShare {
     });
   }
 
-  /** my piste skiers inside my area, nearest a player who cedes it to me first, each at most every CROWD_S */
+  /** my piste skiers inside my area, and those that skied out of it while being sent, nearest a player who cedes it to me first, each at most every CROWD_S */
   private pickSkiers(px: number, pz: number): void {
     const t = this.takers;
     this.d.npcs.pisteSkiers.shareable((sk, resting) => {
       const o = this.owned.get(sk);
       if (resting && !o) return;
       const at = sk.leader ?? sk;
-      if (Math.hypot(at.x - px, at.z - pz) > SKI_R || this.skiCeded(at.x, at.z)) return;
-      // every taker in the list is shown the whole area it cedes to me; the nearest only orders the entries
+      const outside = Math.hypot(at.x - px, at.z - pz) > SKI_R || this.skiCeded(at.x, at.z);
+      if (outside && Math.hypot(sk.x - px, sk.z - pz) > SKI_KEEP_R) return;
+      // the look tells a skier still on its way from a pooled one that has respawned elsewhere as someone new
+      if (outside && !(o && o.look === sk.look && o.t < SKI_STALE_S)) return;
+      // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
       let d = Infinity;
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - sk.x, t[i + 1] - sk.z));
-      if (d > SKI_R + SKI_SEE) return;
+      if (outside && d > SKI_R + SKI_SEE) return;
       if (o && o.t < CROWD_S - 0.05) {
         o.idle = 0;
         return;
       }
-      this.pick(sk, sk.look, NPC_KIND.skier, 2500 + d);
+      this.pick(sk, sk.look, NPC_KIND.skier, (outside ? 3000 : 2500) + d);
     });
   }
 

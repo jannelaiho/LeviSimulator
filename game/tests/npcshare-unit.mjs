@@ -1,8 +1,9 @@
 import { build } from "esbuild";
+import { flatSource } from "./flat-source.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_KINDS, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX, FX_BEARS, FX_CROWD, FX_SKIERS, FX_ANIMALS, FX_HUNTERS, FX_TALK, npcKindOk, helloFx } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
+    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, NPC_KINDS, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX, FX_BEARS, FX_CROWD, FX_SKIERS, FX_ANIMALS, FX_HUNTERS, FX_TALK, npcKindOk, helloFx } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -27,6 +28,10 @@ const head = (slot = 1) => [slot, 0, 1000, 200, -3000, 100, 150, 0];
 
 check(m.validNpcEntries(["l"], 1, near)?.length === 0, "an empty message is a heartbeat");
 check(m.validNpcEntries(["l", head()], 1, near)?.length === 1, "a bare entry passes");
+check(m.npcInRange(m.NPC_KIND.walker, 15_000) && !m.npcInRange(m.NPC_KIND.walker, 15_001), "a walker is relayed within 150 m of its sender");
+check(m.npcInRange(m.NPC_KIND.skier, 40_000) && !m.npcInRange(m.NPC_KIND.skier, 40_001), "a skier is relayed within 400 m of its sender");
+const room = flatSource(new URL("../worker/room.ts", import.meta.url));
+check(room.includes("npcInRange(kind,Math.hypot(a[0]-x,a[2]-z))"), "the room checks the distance by kind");
 check(
   m.validNpcEntries(["l", ...Array.from({ length: m.NPC_ENTRIES_MAX }, (_, i) => head(i))], 1, near)?.length === m.NPC_ENTRIES_MAX,
   "NPC_ENTRIES_MAX entries pass (a server with FX_CROWD)",

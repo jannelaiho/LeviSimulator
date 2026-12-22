@@ -52,6 +52,7 @@ for (const key of ["/", "'"]) {
 ok(browserGets("Alt"), "Alt opens the browser's menu while the mouse is free");
 document.pointerLockElement = canvas;
 ok(!browserGets("Alt") && !browserGets("Alt", { type: "keyup" }), "Alt does nothing while the game holds the mouse");
+ok(browserGets("/", { ctrlKey: true }) && browserGets("'", { metaKey: true }), "Ctrl and Cmd with those keys stay the browser's");
 ok(browserGets("F5") && browserGets("r", { ctrlKey: true }), "the browser keeps its other keys");
 if (failed) process.exit(1);
 console.log("ALL OK");

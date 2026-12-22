@@ -97,6 +97,7 @@ for (const [x, z] of [
   step(x, z, 1);
 ok(same, "and after three jumps to the other end");
 const turn = step(1500, 1500, 1.02);
-ok(turn < every / 3, `a turn of the head goes through ${turn} groups of ${every}`);
+ok(most < every / 10, `no step of the walk goes through more than ${most} groups of ${every}`);
+ok(turn < every / 12, `a turn of the head goes through ${turn} groups of ${every}`);
 if (failed) process.exit(1);
 console.log("ALL OK");

@@ -111,6 +111,8 @@ const firefoxShare = [
   "a=rtcp-fb:120 nack pli",
   "a=rtcp-fb:121 nack",
   "a=rtcp-fb:126 nack pli",
+  "a=rtpmap:126 H264/90000",
+  "a=fmtp:126 packetization-mode=1",
   "a=rtcp-fb:* nack",
   "a=rtpmap:120 VP8/90000",
   "",

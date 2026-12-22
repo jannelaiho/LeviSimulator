@@ -16,6 +16,16 @@ export interface ArtMaterials {
   logs: THREE.MeshLambertMaterial;
   roofs: THREE.MeshLambertMaterial;
   flames: THREE.MeshBasicMaterial;
+  /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs and the props of events. Called for each material. */
+  things: THREE.Material;
+  /** Windows of vehicles, see-through or not. */
+  glass: THREE.Material;
+  /** Additive flames, sparks and small lamps. */
+  sparks: THREE.Material;
+  /** Headlight beams, halos round lamps and the glow round a fire. */
+  lampPools: THREE.Material;
+  beacons: THREE.ShaderMaterial;
+  beaconIcons: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
   outline: THREE.ShaderMaterial;
@@ -124,8 +134,9 @@ export const artShader = <K extends keyof ArtShaders>(slot: K, today: ArtShaders
 
 export const artValue = <K extends keyof ArtValues>(slot: K, today: ArtValues[K]): ArtValues[K] => ask(slot)?.values?.[slot]?.(today) ?? today;
 
-export function artMaterial<K extends keyof ArtMaterials>(slot: K, material: ArtMaterials[K]): void {
+export function artMaterial<K extends keyof ArtMaterials, M extends ArtMaterials[K]>(slot: K, material: M): M {
   ask(slot)?.materials?.[slot]?.(material);
+  return material;
 }
 
 export const artModel = <K extends keyof ArtModels>(slot: K): ArtModels[K] | undefined => ask(slot)?.models?.[slot];

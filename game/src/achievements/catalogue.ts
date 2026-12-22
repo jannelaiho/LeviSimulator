@@ -1016,6 +1016,17 @@ const DEFS: AchDef[] = [
     rw: R3,
   },
   {
+    id: "cannon",
+    group: "Slopes",
+    name: "Perfect Pitch",
+    desc: "Find {n} by ear and get them blowing again.",
+    m: "deed:cannon",
+    n: [1, 3, 10],
+    unit: "frozen snow cannons",
+    pts: T3,
+    rw: R3,
+  },
+  {
     id: "heli",
     group: "Vehicles",
     name: "Rotor Licence, Sort Of",

@@ -35,6 +35,9 @@
   --mark-ring: var(--k-butter);
   --mark-glyph: var(--k-paper);
   --mark-good: var(--k-green-lit);
+  --wheel: var(--k-paper);
+  --wheel-soft: var(--muted);
+  --wheel-off: #6b6965;
   --wheel-line: transparent;
   --wheel-on: var(--k-blue);
   --r: 2px;
@@ -160,7 +163,7 @@
   .map-todo .q button,
   .recap button,
   .today button,
-  .snd-panel :is(.recap-open, .today-open, .pwa-row button),
+  .snd-panel .pwa-row button,
   .fg-sheet button,
   .pf-seg button,
   .pf-confirm .row .pf-mi {
@@ -188,7 +191,7 @@
   }
   .recap button:is(:hover, :focus-visible),
   .today button:is(:hover, :focus-visible),
-  .snd-panel :is(.recap-open, .today-open, .pwa-row button):is(:hover, :focus-visible),
+  .snd-panel .pwa-row button:is(:hover, :focus-visible),
   .map-todo .q button:is(:hover, :focus-visible, .on),
   .pf-seg button.on,
   .fg-sheet .fg-tagrow button.on {
@@ -387,7 +390,6 @@
     color: var(--k-line) !important;
     color-scheme: light;
   }
-  .snd-panel :is(.recap-open, .today-open),
   .recap button,
   .today button {
     letter-spacing: 0;
@@ -415,11 +417,7 @@
         inset 0 0 0 1.5px var(--k-line),
         0 0 0 1.5px var(--k-line);
     }
-    .ring {
-      background-color: var(--k-paper) !important;
-    }
     .hub {
-      background: var(--k-paper);
       box-shadow: var(--pen-in);
       width: 56%;
       height: 56%;
@@ -428,9 +426,6 @@
     .slot,
     .mid {
       text-shadow: none;
-    }
-    .slot.off {
-      opacity: 0.55;
     }
   }
   .rwheel.one.tabbed .tabbar b {

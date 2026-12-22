@@ -1,6 +1,6 @@
 import { audio, type AudioSettings } from "../audio";
 import { TOUCH } from "./device";
-import { addSettingToggle } from "./settingToggle";
+import { addSettingToggle, SETTING_GROUPS, type SettingGroup, settingGroup } from "./settingToggle";
 export { addSettingToggle };
 
 const CSS = `
@@ -11,20 +11,29 @@ const CSS = `
 html:has(.overlay.show:not(.title):not(.loading)) .snd-btn{display:none}
 .snd-btn:hover,.snd-btn:focus-visible{background:var(--sign);color:var(--ink);opacity:1}
 .snd-btn svg{width:20px;height:20px}
-.snd-panel{position:fixed;left:16px;bottom:206px;z-index:60;min-width:240px;padding:12px 14px;background:var(--plate-solid);box-shadow:var(--mis);
+.snd-panel{position:fixed;left:16px;top:max(16px,calc(100vh - 646px));z-index:60;box-sizing:border-box;width:340px;max-height:min(440px,calc(100vh - 222px));padding:12px 14px 4px;background:var(--plate-solid);box-shadow:var(--mis);
   color:var(--paper);font:400 13px/1.3 var(--f-body);display:none}
-.snd-panel.show{display:block}
-/* rows other modules add (voice text the longest) outgrow a laptop window: scroll instead of running off the top */
-html:not(.touch) .snd-panel{box-sizing:border-box;max-width:340px;max-height:calc(100vh - 222px);overflow-y:auto}
-.snd-panel h4{margin:0 0 8px;font:600 18px/1 var(--f-display);}
+.snd-panel.show{display:flex;flex-direction:column}
+.snd-panel header{display:flex;align-items:baseline;gap:10px}
+.snd-panel h4{margin:0;font:600 18px/1 var(--f-display);}
+.snd-panel .snd-x{align-self:center;min-width:32px;height:32px;margin:-6px -8px -4px auto;padding:0;border:0;background:transparent;color:var(--paper);font:400 22px/1 var(--f-body);cursor:pointer}
+.snd-panel .snd-x:hover{color:var(--sign)}
+.snd-tabs{display:flex;flex:none;margin:8px 0 6px;border-bottom:1px solid var(--rule)}
+.snd-panel .snd-tabs button{flex:1;min-height:32px;margin-bottom:-1px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:600 13px/1 var(--f-display);cursor:pointer}
+.snd-panel .snd-tabs button:hover{color:var(--paper)}
+.snd-panel .snd-tabs button[aria-selected=true]{border-bottom-color:var(--sign);color:var(--paper)}
+.snd-panel :is(.snd-tabs button,.snd-x):focus-visible{outline:2px solid var(--sign);outline-offset:-2px}
+.snd-body{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
+.snd-body>[hidden]{display:none}
 .snd-panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
 .snd-panel input[type=range]{width:120px;accent-color:var(--sign)}
+.snd-panel input[type=range],.snd-panel input[type=checkbox]{margin:0}
 .snd-panel input[type=checkbox]{accent-color:var(--sign)}
 /* without a colour the browser's black select text sits on the ink background; color-scheme darkens the native list too */
-.snd-panel select{background:var(--ink)!important;color:var(--paper);color-scheme:dark;border-radius:0!important;border:1px solid var(--rule)!important}
+.snd-panel select{box-sizing:border-box;width:160px;padding:2px 4px;font:inherit;background:var(--ink)!important;color:var(--paper);color-scheme:dark;border-radius:0!important;border:1px solid var(--rule)!important}
 .snd-panel option{background:var(--ink);color:var(--paper)}
-.snd-panel .hint{margin-top:8px;color:var(--muted);font-size:12px}
-.snd-version{margin:-4px 0 8px;color:var(--muted);font-size:11px}
+.snd-body .hint{margin-top:12px;color:var(--muted);font-size:12px}
+.snd-version{color:var(--muted);font-size:11px}
 .snd-flash{position:fixed;left:58px;bottom:168px;z-index:60;color:var(--paper);font:600 13px/1 var(--f-display);background:var(--plate);
   padding:6px 9px 4px;opacity:0;transition:opacity .25s;pointer-events:none}
 .snd-flash.show{opacity:1}
@@ -43,8 +52,14 @@ export function closeAudioSettings(): boolean {
   return true;
 }
 
-export function addSettingSelect(label: string, opts: [string, string][], get: () => string, set: (v: string) => void): HTMLSelectElement | null {
-  const box = document.querySelector(".snd-panel .extra");
+export function addSettingSelect(
+  group: SettingGroup,
+  label: string,
+  opts: [string, string][],
+  get: () => string,
+  set: (v: string) => void,
+): HTMLSelectElement | null {
+  const box = settingGroup(group);
   if (!box) return null;
   const l = document.createElement("label");
   l.textContent = label;
@@ -60,6 +75,7 @@ export function addSettingSelect(label: string, opts: [string, string][], get: (
 }
 
 export function addSettingSlider(
+  group: SettingGroup,
   label: string,
   min: number,
   max: number,
@@ -68,7 +84,7 @@ export function addSettingSlider(
   set: (v: number) => void,
   fmt: (v: number) => string = String,
 ): void {
-  const box = document.querySelector(".snd-panel .extra");
+  const box = settingGroup(group);
   if (!box) return;
   const l = document.createElement("label");
   const name = document.createElement("span");
@@ -95,12 +111,18 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
   const btn = document.createElement("button");
   btn.className = "snd-btn";
   btn.type = "button";
-  btn.title = "Sound & settings";
+  btn.title = "Settings";
   btn.setAttribute("aria-label", btn.title);
   btn.setAttribute("aria-expanded", "false");
   btn.innerHTML = SETTINGS_ICON;
+  // The touch controls send made-up key events, which do not count as a keyboard.
+  let byPointer = false;
+  addEventListener("pointerdown", () => (byPointer = true), true);
+  addEventListener("keydown", (e) => !TOUCH && !e.repeat && (byPointer = false), true);
   const panel = document.createElement("div");
   panel.className = "snd-panel";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", "Settings");
   const flash = document.createElement("div");
   flash.className = "snd-flash";
   parent.append(btn, panel, flash);
@@ -112,14 +134,44 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     ["ambience", "Ambience"],
   ];
   panel.innerHTML =
-    `<h4>Sound & settings</h4>` +
+    `<header><h4>Settings</h4><button type="button" class="snd-x" aria-label="Close settings">×</button></header>` +
+    `<div class="snd-tabs" role="tablist" aria-label="Settings groups">${SETTING_GROUPS.map(([id, name]) => `<button type="button" role="tab" id="snd-tab-${id}" aria-controls="snd-${id}" data-tab="${id}">${name}</button>`).join("")}</div>` +
+    `<div class="snd-body">${SETTING_GROUPS.map(([id]) => `<div role="tabpanel" id="snd-${id}" aria-labelledby="snd-tab-${id}" data-group="${id}"></div>`).join("")}</div>`;
+  settingGroup("sound")!.innerHTML =
     rows.map(([k, l]) => `<label>${l}<input type="range" min="0" max="100" step="1" data-k="${k}"></label>`).join("") +
-    `<label>Mute<input type="checkbox" data-k="muted"></label><div class="extra"></div>`;
+    `<label>Mute<input type="checkbox" data-k="muted"></label>`;
   const releaseVersion = import.meta.env.VITE_RELEASE_VERSION?.trim();
   const version = document.createElement("div");
   version.className = "snd-version";
   version.textContent = releaseVersion ? `Version ${releaseVersion}` : "Unreleased build";
   panel.querySelector("h4")?.after(version);
+
+  const tabs = [...panel.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+  const body = panel.querySelector<HTMLElement>(".snd-body")!;
+  const pick = (tab: HTMLButtonElement): void => {
+    for (const t of tabs) {
+      t.setAttribute("aria-selected", String(t === tab));
+      t.tabIndex = t === tab ? 0 : -1;
+      settingGroup(t.dataset.tab as SettingGroup)!.hidden = t !== tab;
+    }
+    body.scrollTop = 0;
+  };
+  pick(tabs[0]);
+  for (const [i, tab] of tabs.entries()) {
+    tab.addEventListener("click", () => {
+      pick(tab);
+      if (byPointer) tab.blur();
+    });
+    tab.addEventListener("keydown", (e) => {
+      const step = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      const to = tabs[(i + step + tabs.length) % tabs.length];
+      pick(to);
+      to.focus();
+    });
+  }
+  panel.querySelector(".snd-x")!.addEventListener("click", () => closeAudioSettings());
 
   const sync = (s: AudioSettings) => {
     for (const [k] of rows) (panel.querySelector(`[data-k=${k}]`) as HTMLInputElement).value = String(Math.round((s[k] as number) * 100));
@@ -139,9 +191,6 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     el.addEventListener("click", (e) => e.stopPropagation());
     el.addEventListener("keydown", (e) => e.stopPropagation());
   }
-  let byPointer = false;
-  panel.addEventListener("pointerdown", () => (byPointer = true), true);
-  panel.addEventListener("keydown", () => (byPointer = false), true);
   panel.addEventListener("change", (e) => {
     if (byPointer && e.target instanceof HTMLElement) e.target.blur();
   });
@@ -153,6 +202,7 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     btn.setAttribute("aria-expanded", String(opening));
     audio.play("click", null, { bus: "ui" });
     btn.blur();
+    if (opening && !byPointer && !TOUCH) tabs.find((t) => t.tabIndex === 0)?.focus();
   });
   const shown = () => panel.classList.contains("show") && panel.style.visibility !== "hidden";
   addEventListener(

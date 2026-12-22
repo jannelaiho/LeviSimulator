@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 
 const POOL = 64;
+export const PUFF_UP_M = 0.15;
 
 interface Puff {
   s: THREE.Sprite;
@@ -51,7 +52,7 @@ export class SnowPuffs {
 
   spawn(x: number, z: number, amount = 1, dirX = 0, dirZ = 0, atY?: number): void {
     if (!Number.isFinite(x + z + amount)) return;
-    const y = atY !== undefined && Number.isFinite(atY) ? atY - 0.15 : this.heightAt(x, z);
+    const y = atY !== undefined && Number.isFinite(atY) ? atY - PUFF_UP_M : this.heightAt(x, z);
     if (!Number.isFinite(y)) return;
     const n = Math.max(3, Math.min(9, Math.round(3 + amount * 4)));
     for (let i = 0; i < n; i++) {
@@ -59,7 +60,7 @@ export class SnowPuffs {
       const a = Math.random() * Math.PI * 2;
       const r = 0.2 + Math.random() * 0.35;
       const sp = (0.5 + Math.random() * 0.9) * (0.6 + amount * 0.4);
-      p.s.position.set(x + Math.cos(a) * r, y + 0.15 + Math.random() * 0.2, z + Math.sin(a) * r);
+      p.s.position.set(x + Math.cos(a) * r, y + PUFF_UP_M + Math.random() * 0.2, z + Math.sin(a) * r);
       p.vx = Math.cos(a) * sp + dirX * 0.3;
       p.vz = Math.sin(a) * sp + dirZ * 0.3;
       p.vy = 0.4 + Math.random() * 0.8 * amount;

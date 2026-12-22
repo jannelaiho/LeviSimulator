@@ -23,6 +23,7 @@ import { lodFor, type Ctx } from "../npc/common";
 import { audio } from "../audio";
 import type { Command, SimState, ToastKind } from "../sim";
 import { bannedAt, type SwingKind } from "../sim/brawl";
+import { REACH_UP } from "../sim/carry";
 import { spawnTaken, type CrimeCommand, type PoliceChoice } from "../sim/crime";
 import type { MenuEntry } from "../sim/items";
 import { wantedOf } from "../sim/wanted";
@@ -556,7 +557,7 @@ export class CrimeGlue implements StrikeHooks {
       }
       let g: { id: number; w: WeaponId } | null = null;
       for (const q of s.crime?.ground ?? []) {
-        if (q.interior) continue;
+        if (q.interior || (q.y !== undefined && Math.abs(q.y - p.y) > REACH_UP)) continue;
         const d = dist2(q.x - p.x, q.z - p.z);
         if (d < wd) {
           wd = d;

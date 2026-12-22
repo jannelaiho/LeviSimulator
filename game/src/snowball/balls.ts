@@ -4,6 +4,7 @@ import type { World } from "../types";
 import type { Body, NpcSystem } from "../npc";
 import type { SimState } from "../sim";
 import { VEHICLE_SPECS } from "../sim/vehicle";
+import { landingNormal, landingY, landsInSnow, thrownIntoSide } from "../world/landing";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
 
@@ -278,9 +279,18 @@ export class Balls {
         return mk("police", (x - v.x) / d, 0, (z - v.z) / d);
       }
     }
+    const low = y - r;
+    const was = low - b.vy * H;
+    const top = landingY(this.o.world, x, z, was);
+    if (top > g && low <= top) {
+      landingNormal(this.o.world, x, z, was, _n);
+      const h = mk(landsInSnow(this.o.world, x, z, was) ? "snow" : "ground", _n.x, _n.y, _n.z);
+      h.y = top;
+      return h;
+    }
     if (y < g + 12 && !(T && T.inFort(x, z))) {
       _p.set(x, 0, z);
-      if (this.o.world.collide(_p, r)) {
+      if (thrownIntoSide(this.o.world, _p, r, low)) {
         const nx = _p.x - x,
           nz = _p.z - z,
           l = Math.hypot(nx, nz) || 1;

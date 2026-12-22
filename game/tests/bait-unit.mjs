@@ -53,4 +53,10 @@ const lay = (spawns) => {
   run(ARRIVE_S[1] + M.GIVE_UP_TRIES + 3);
   ok(!debug.bait.spot && state.bait === 2 && /pick the bait back up/.test(toasts.at(-1)), "a spot no bear wants gives the bait back once");
 }
+{
+  const { state, run, debug } = lay(true);
+  state.player.x = COME_RANGE + 20;
+  run(BAIT_LIFE_S + 1, 0.5);
+  ok(!debug.bait.spot && state.bait === 1, "a bait left alone rots and is gone");
+}
 process.exit(bad ? 1 : 0);

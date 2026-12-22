@@ -46,6 +46,7 @@ export class UfoGlue {
   private readonly hum = new Repeat(3.1);
   private sighting: Sighting | null = null;
   private notified = 0;
+  private photoKey = "";
   private forced: { x: number; z: number } | null = null;
   private x = 0;
   private y = 0;
@@ -69,6 +70,7 @@ export class UfoGlue {
   /** `time` counts the world's days online, so that friends on different trip days see the same craft. */
   update(time: number, clock: number, px: number, pz: number, playing: boolean, dt = 0, quiet = false): void {
     const s = this.forced ? this.sighting : ufoAt(time);
+    if (s && s.day !== this.sighting?.day) this.photoKey = photoId(s);
     this.sighting = s;
     if (!s) {
       this.hide();
@@ -138,7 +140,7 @@ export class UfoGlue {
 
   canPhoto(): boolean {
     const s = this.sighting;
-    if (!s || !this.rig.root.visible || this.photographed.has(photoId(s))) return false;
+    if (!s || !this.rig.root.visible || this.photographed.has(this.photoKey)) return false;
     const ground = Math.hypot(this.o.camera.position.x - this.x, this.o.camera.position.z - this.z);
     return (
       this.rig.root.position.y < this.o.world.heightAt(this.x, this.z) + ALTITUDE * 3 &&
@@ -148,7 +150,7 @@ export class UfoGlue {
 
   markPhotographed(): void {
     if (!this.sighting) return;
-    this.photographed.set(photoId(this.sighting));
+    this.photographed.set(this.photoKey);
   }
 
   /** Debug, `__levi.ufo.spawnHere()`: hover one 250 m in front of the camera until `clear()`. */
@@ -156,6 +158,7 @@ export class UfoGlue {
     this.o.camera.getWorldDirection(D);
     this.forced = { x: this.o.camera.position.x + D.x * 250, z: this.o.camera.position.z + D.z * 250 };
     this.sighting = { day: 999999, start: 0, end: 1e9, dx: 0, dz: 0 };
+    this.photoKey = photoId(this.sighting);
     this.photographed.forget();
   }
 

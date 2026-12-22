@@ -55,14 +55,17 @@ const WORLD_DAY = 624_300;
 let day = WORLD_DAY;
 while (!R.ufoOfDay(day)) day++;
 const night = R.ufoOfDay(day);
-const watch = (tripDay, { online = true, quiet = false } = {}) => {
+const watch = (tripDay, { online = true, camera } = {}) => {
   const state = { time: (tripDay - 1) * 1440 + ((night.start + 30) % 1440), player: { x: 0, z: 0, mode: "walk" } };
   const handles = {
     net: { client: { isOnline: online } },
     worldClock: { dayShift: day - tripDay },
-    events: { holdSurprises: () => quiet },
+    events: { holdSurprises: () => false },
   };
-  const game = mountFeature(F.ufo, state, { own: { world: anything({ heightAt: () => 0 }) }, handles });
+  const game = mountFeature(F.ufo, state, {
+    own: { world: anything({ heightAt: () => 0 }), ...(camera && { camera }), scene: anything({ fog: null }) },
+    handles,
+  });
   game.run(0.2);
   return { ...game, state };
 };
@@ -73,7 +76,21 @@ ok(early.active && late.active && at(early) === at(late), "two friends on differ
 
 const trip = {};
 F.openTrip(trip);
-early.markPhotographed();
+const camera = { position: { x: 0, y: 0, z: 0 }, getWorldDirection: (v) => v.set(VIEW[0], VIEW[1], VIEW[2]) };
+const VIEW = [0, 0, 0];
+const snap = watch(3, { camera });
+const craft = snap.handle.rig.root.position;
+camera.position.x = craft.x + 200;
+camera.position.z = craft.z;
+VIEW[0] = -200;
+VIEW[1] = craft.y;
+const len = Math.hypot(VIEW[0], VIEW[1]);
+VIEW[0] /= len;
+VIEW[1] /= len;
+ok(snap.handle.canPhoto(), "a craft in view can be photographed");
+snap.handle.markPhotographed();
+snap.run(0.2);
+ok(!snap.handle.canPhoto(), "the same craft is paid for once");
 ok(storage.getItem("levi.ufo.photographed") === `${day}:ufo`, "a photo online is remembered on this device");
 let own = 2;
 while (!R.ufoOfDay(own)) own++;

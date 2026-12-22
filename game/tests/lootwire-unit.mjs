@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { anything, loadFeature } from "./helpers/featureCtx.mjs";
 
 const out = await build({
   stdin: {
@@ -108,7 +109,6 @@ for (const id of gunKinds) {
   ok(s.crime.guns[id] !== undefined && s.crime.guns[id] > 0, `picking up a found ${id} adds it and ammunition`);
 }
 
-console.log(bad ? "SOME FAILED" : "ALL OK");
 {
   const s = M.newState(0, 0, 1);
   const take = (id, left) => M.applyLootCommand(s, { a: "pocket", id, left }, {});
@@ -123,4 +123,31 @@ console.log(bad ? "SOME FAILED" : "ALL OK");
   take("firecrackers", 0);
   ok(s.loot.pocket[0].n === 2 && s.loot.pocket[1].n === 3, "a message from a friend never gives more than a full item, and an old one gives a full item");
 }
+{
+  const { M: L } = await loadFeature(`export { LootGlue } from "./src/loot/index.ts";`);
+  const state = {
+    player: { x: 0, y: 0, z: 0, yaw: 0 },
+    loot: {
+      pocket: [
+        { id: "thermos", n: 1 },
+        { id: "pulla", n: 1 },
+      ],
+      taken: [],
+    },
+  };
+  const commands = [];
+  const glue = new L.LootGlue(anything({ getState: () => state, commands: { push: (c) => commands.push(c.cmd) }, toast: () => {} }));
+  const sent = [];
+  glue.relay.event = (...a) => sent.push(a);
+  glue.pick(state, { k: "drop", d: { who: 7, gid: 1, kind: "firecrackers", extra: 2, x: 0, y: 0, z: 0, t: 0 } });
+  ok(
+    glue.drops.some((d) => d.kind === "thermos" && d.extra === 1),
+    "a thermos swapped out lies there with the cup it has left",
+  );
+  ok(
+    commands.some((c) => c.a === "pocket" && c.id === "firecrackers" && c.left === 2),
+    "a dropped item is picked up with the uses it has left",
+  );
+}
+console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

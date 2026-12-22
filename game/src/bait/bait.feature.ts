@@ -85,7 +85,7 @@ export default defineFeature("bait", {
           if (e.id !== BUY) return false;
           const s = ctx.state();
           const st = s.stats;
-          if (!canCarryMore(heldBy(s))) ctx.toast(`You already carry ${BAIT_MAX}. The smell is making the counter guy sit very still.`, "info");
+          if (!canCarryMore(heldBy(s))) ctx.toast(`You already have ${BAIT_MAX}. The smell is making the counter guy sit very still.`, "info");
           else if (st.money < BAIT_PRICE) ctx.toast(`That's €${BAIT_PRICE}. You have €${Math.floor(st.money)}.`, "bad");
           else {
             st.money -= BAIT_PRICE;
@@ -117,6 +117,7 @@ export default defineFeature("bait", {
       const dist = Math.hypot(p.x - spot.x, p.z - spot.z);
       const out = bears.activeCount > 0;
       const step = baitStep(spot, dist, out);
+      if (step === "expire" && !spot.sent) s.bait = Math.max(0, heldBy(s) - 1);
       if (step === "expire" || (spot.sent && (!bears.bait || !sentBear?.active || sentBear.state === "killed"))) return clear();
       if (step !== "send") return;
       tryT -= f.dt;

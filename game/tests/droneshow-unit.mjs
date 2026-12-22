@@ -85,6 +85,24 @@ const { M: F } = await loadFeature(
   ok(handle.held === null && mark === null, "a drone kept for hours is given up");
 }
 {
+  const state = { time: 1200, player: { x: 0, z: 0, mode: "walk" } };
+  let mark = null;
+  const show = { id: "620001:drone:0", kind: "drone", start: 1190, end: 1300 };
+  const events = anything({
+    places: { square: [0, 0] },
+    rules: { active: (t) => (t < show.end ? show : null) },
+    setErrand: (_owner, target) => (mark = target),
+  });
+  const world = anything({ heightAt: () => 0, collide: () => false, isOnRoad: () => false });
+  const { handle, run } = mountFeature(F.droneShow, state, { own: { world }, handles: { events } });
+  run(M.GLITCH_S + 1);
+  state.time = show.end + 5;
+  run(1);
+  ok(mark !== null && handle.phase === "fall", "a marked drone still comes down when the show ends meanwhile");
+  run(M.MARK_S);
+  ok(mark === null, "nobody came: the marker goes away");
+}
+{
   ok(M.markLost(M.GLITCH_S) && M.markLost(M.GLITCH_S + M.FALL_S + M.LIMP_S) && !M.markLost(M.MARK_S), "the marker outlives the crash and then goes away");
 }
 

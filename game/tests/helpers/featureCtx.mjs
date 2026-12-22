@@ -37,7 +37,7 @@ export async function loadFeature(contents) {
   return { M, storage };
 }
 
-/** Mounts a feature on stand-ins; `own` replaces parts of the context and `handles` what `get` returns. */
+/** Mounts a feature on stand-ins (which answer every question with yes: pass what the test depends on); `own` replaces parts of the context and `handles` what `get` returns. */
 export function mountFeature(feature, state, { own = {}, handles = {} } = {}) {
   const frames = [];
   const toasts = [];

@@ -174,7 +174,7 @@ const updateSchedule = (k: Show, s: S): void => {
   const minute = Math.floor(s.time);
   if (minute !== k.lastMinute) {
     k.lastMinute = minute;
-    k.today = k.forced && s.time < k.forced.end ? k.forced : keepStarted(k.events.rules.active(s.time, "drone"), k.today, k.held !== null, s.time);
+    k.today = k.forced && s.time < k.forced.end ? k.forced : keepStarted(k.events.rules.active(s.time, "drone"), k.today, k.held !== null || k.marked, s.time);
     if (k.startedId && (!k.today || k.today.id !== k.startedId)) reset(k);
   }
 };

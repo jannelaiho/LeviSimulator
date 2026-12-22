@@ -72,8 +72,12 @@ export class ArmDuel {
   private lastOpen = 0;
   private lastMark = 0;
   private lastTick = 0;
-  /** the host's own sum as last reported, so both sides are judged on reports of the same age */
-  private reported = 0;
+  /** the host's own sum at each of its pushes, so both sides are judged at the same moment of their own pull */
+  private hostPulls: { t: number; sum: number }[] = [];
+  private guestMarks = 0;
+  private guestFirstMark = 0;
+  /** how long the guest had pulled, by its own clock, when it sent the newest report */
+  private guestTime = 0;
   private lead = 0;
 
   private get self(): number {
@@ -153,8 +157,10 @@ export class ArmDuel {
     const b = this.bout;
     if (!b || b.role === "watch" || this.stage(now) !== "pull" || b.yieldedAt) return;
     const add = amount * tired(this.pullTime(now));
-    if (b.role === "host") b.hostPull += add;
-    else b.guestPull += add;
+    if (b.role === "host") {
+      b.hostPull += add;
+      this.hostPulls.push({ t: this.pullTime(now), sum: b.hostPull });
+    } else b.guestPull += add;
   }
 
   /** stand up from the table: calls a challenge off, or gives up the bout if the hands are already pulling */
@@ -205,7 +211,10 @@ export class ArmDuel {
       if (!int(v, 0, 100_000) || b.winner || !b.guest) return;
       const pulled = b.role === "watch" ? v / 1000 : Math.min(v / 1000, pullLimit(this.pullTime(now)));
       if (id === b.host) b.hostPull = Math.max(b.hostPull, pulled);
-      else if (id === b.guest) b.guestPull = Math.max(b.guestPull, pulled);
+      else if (id === b.guest) {
+        b.guestPull = Math.max(b.guestPull, pulled);
+        if (b.role === "host") this.timeGuest(now);
+      }
     } else if (op === "leave") {
       if (id === b.host) this.callOff("gone");
       else if (id === b.guest && b.role === "host" && !b.winner) {
@@ -254,7 +263,7 @@ export class ArmDuel {
     }
     if (asleep || now - b.heardGuest > SILENT_S) return this.stop("gone");
     if (!pulling || now - b.heardGuest > FRESH_S) return;
-    const lead = this.reported - b.guestPull;
+    const lead = this.hostSumAt(this.guestTime) - b.guestPull;
     if (lead >= 1) this.decide(b.host, now);
     else if (lead <= -1) this.decide(b.guest, now);
     else if (this.pullTime(now) >= PULL_MAX_S) this.decide(lead > 0 || (lead === 0 && b.run % 2 === 0) ? b.host : b.guest, now);
@@ -296,13 +305,29 @@ export class ArmDuel {
 
   private begin(o: Pick<Bout, "host" | "run" | "bet" | "guest" | "role">, self: number, now: number): void {
     this.bout = { ...o, self, born: now, gripAt: 0, hostPull: 0, guestPull: 0, heardHost: now, heardGuest: now, winner: 0, secs: 0, overAt: 0, yieldedAt: 0 };
-    this.lead = this.reported = this.lastMark = 0;
+    this.lead = this.lastMark = this.guestMarks = this.guestFirstMark = this.guestTime = 0;
+    this.hostPulls.length = 0;
   }
 
   private seatGuest(b: Bout, guest: number, now: number): void {
     b.guest = guest;
     b.gripAt = now;
     b.heardGuest = now;
+  }
+
+  /** The guest's first report leaves at its GO, which comes later than the host's by the way there; one held up on its way back is seen from the number that follow. */
+  private timeGuest(now: number): void {
+    if (!this.guestMarks++) this.guestFirstMark = now;
+    this.guestTime = Math.max(this.guestTime, now - this.guestFirstMark, (this.guestMarks - 1) * MARK_EVERY_S);
+  }
+
+  private hostSumAt(t: number): number {
+    let sum = 0;
+    for (const p of this.hostPulls) {
+      if (p.t > t) break;
+      sum = p.sum;
+    }
+    return sum;
   }
 
   private secs(now: number): number {
@@ -375,6 +400,5 @@ export class ArmDuel {
     const sum = b.role === "host" ? b.hostPull : b.guestPull;
     if (!this.link?.send("mark", [b.host, b.run, Math.min(100_000, Math.round(sum * 1000))])) return;
     this.lastMark = now;
-    if (b.role === "host") this.reported = sum;
   }
 }

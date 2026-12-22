@@ -267,7 +267,7 @@ const SNOW_INK_OUT = `
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
 /** Replaces a piece of today's shader, and says so when that piece is no longer there. */
-function swap(text: string, piece: string, by: string): string {
+export function swap(text: string, piece: string, by: string): string {
   if (!text.includes(piece)) throw new Error(`manga ground: today's shader no longer has "${piece}"`);
   return text.replace(piece, by);
 }
@@ -344,16 +344,6 @@ void main() {
 }
 `;
 
-// Thrown snow is a lump of paper with an inked underside.
-const SPRAY_INK = `
-varying float vA;
-void main() {
-  vec2 c = gl_PointCoord - 0.5;
-  if (length(c) > 0.5 * sqrt(clamp(vA * 2.2, 0.0, 1.0))) discard;
-  gl_FragColor = vec4(1.0, vec2(0.0, 0.2) + vec2(1.0, 0.6) * step(c.y + c.x * 0.4, 0.12), 0.35);
-}
-`;
-
 // Black poles; the paper rings near the top stand for the colour: green none, blue one, red two, black three, orange four.
 const MARKER_INK = `
 float mgRings = vColor.b > 0.3 && vColor.b > vColor.g ? 1.0 : vColor.r > 0.3 ? (vColor.g > 0.1 ? 4.0 : 2.0) : vColor.g > 0.1 ? 0.0 : 3.0;
@@ -393,13 +383,6 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
       fragmentShader: TRACK_INK,
       blendSrc: THREE.ZeroFactor,
       blendDst: THREE.OneMinusSrcColorFactor,
-    }),
-  skiSpray: (m) =>
-    void Object.assign(m, {
-      vertexShader: swap(m.vertexShader, "uScale * aSize", "uScale * aSize * 1.8"),
-      fragmentShader: SPRAY_INK,
-      transparent: false,
-      depthWrite: true,
     }),
   snowPuffs(m) {
     Object.assign(m, { transparent: false, alphaTest: 0.22, depthWrite: true, fog: false });

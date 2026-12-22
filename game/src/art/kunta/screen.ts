@@ -66,7 +66,7 @@ void main() {
     if ( uOutdoor > 0.5 ) {
       // smoke and the like: cut out as one flat puff with an outline
       c = backcloth( v, 2.0 * uProj.y / uRes.y );
-      float puff = smoothstep( 0.2, 0.26, g.a );
+      float puff = smoothstep( 0.14, 0.32, g.a );
       vec3 own = g.rgb / max( g.a, 0.01 );
       bool dyed = max( own.r, max( own.g, own.b ) ) - min( own.r, min( own.g, own.b ) ) > 0.25;
       c = mix( c, dyed ? min( own, 1.0 ) : uNight > 0.5 ? vec3( 0.52, 0.62, 0.70 ) : ${glsl(INKS.paper)}, puff );
@@ -74,7 +74,7 @@ void main() {
       float lo = 1.0, hi = 0.0;
       for ( int i = 0; i < 4; i++ ) {
         vec2 o = i < 2 ? vec2( i == 0 ? t.x : -t.x, 0.0 ) : vec2( 0.0, i == 2 ? t.y : -t.y );
-        float a = smoothstep( 0.2, 0.26, texture2D( tColor, uv + o ).a );
+        float a = smoothstep( 0.14, 0.32, texture2D( tColor, uv + o ).a );
         lo = min( lo, a ); hi = max( hi, a );
       }
       c = mix( c, LINE, ( hi - lo ) * step( dp, 1.0 ) );
@@ -89,20 +89,20 @@ void main() {
     float an = float( i ) * 0.7854;
     vec2 dir = vec2( cos( an ), sin( an ) ) / uRes, o = dir * r;
     float hit = 0.0;
-    for ( int k = 0; k < 2; k++ ) {
-      vec2 p = dir * ( k == 0 ? r - 0.45 : r + 0.45 );
+    for ( int k = 0; k < 3; k++ ) {
+      vec2 p = dir * max( 0.5, r + ( float( k ) - 1.0 ) * 0.9 );
       float a = invZ( uv + p ), b = invZ( uv - p );
-      hit += 0.5 * smoothstep( 0.035, 0.09, abs( w0 * 2.0 - a - b ) / max( w0, max( a, b ) ) );
+      hit += 0.3334 * smoothstep( 0.03, 0.14, abs( w0 * 2.0 - a - b ) / max( w0, max( a, b ) ) );
     }
     edge = max( edge, hit );
     vec3 ca = texture2D( tColor, uv + o * 0.8 ).rgb, cb = texture2D( tColor, uv - o * 0.8 ).rgb;
     vec3 dc = abs( ca - cb );
     vec3 fa = texture2D( tColor, uv + o * 2.6 ).rgb, fb = texture2D( tColor, uv - o * 2.6 ).rgb;
     darkest = min( darkest, min( min( ca.r + ca.g + ca.b, cb.r + cb.g + cb.b ), min( fa.r + fa.g + fa.b, fb.r + fb.g + fb.b ) ) );
-    seam = max( seam, smoothstep( 0.16, 0.26, max( dc.r, max( dc.g, dc.b ) ) ) );
+    seam = max( seam, smoothstep( 0.1, 0.42, max( dc.r, max( dc.g, dc.b ) ) ) );
   }
   // beside drawn ink, such as lettering, a second line would only thicken it
-  seam *= step( 0.75, darkest ) * step( 0.02, abs( g.a - 0.9 ) ) * ( 1.0 - smoothstep( 18.0, 60.0, dist ) );
+  seam *= smoothstep( 0.6, 0.9, darkest ) * step( 0.02, abs( g.a - 0.9 ) ) * ( 1.0 - smoothstep( 18.0, 60.0, dist ) );
   edge *= 1.0 - 0.72 * smoothstep( 40.0, 190.0, dist );
   c = mix( c, LINE, max( edge, seam ) );
   gl_FragColor = vec4( c, 1.0 );

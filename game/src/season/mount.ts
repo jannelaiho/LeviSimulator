@@ -592,7 +592,7 @@ export class SeasonWx {
     this.actors.begin();
 
     const xm = sea.xmas;
-    if (this.xmasLights) this.xmasLights.visible = !(sea.id === "spring" || sea.id === "vappu" || (sea.id === "early" && sea.xmas === 0));
+    if (this.xmasLights) this.xmasLights.visible = !(sea.offSeason || sea.id === "spring" || sea.id === "vappu" || (sea.id === "early" && sea.xmas === 0));
     const nTrees = xm >= 1 ? this.treeSpots.length : xm >= 0.6 ? Math.ceil(this.treeSpots.length * 0.6) : 0;
     this.trees.count = nTrees;
     this.trees.visible = this.treeLights.visible = nTrees > 0 && !indoors;

@@ -46,6 +46,15 @@ glass.onBeforeRender();
 ok(glass.blending === THREE.NormalBlending, "a faded thing that turns solid again writes its own light again");
 const tag = drawn({ transparent: true, depthTest: false });
 ok(tag.blending === THREE.NormalBlending, "a name tag over the picture brings its own light, whatever stands behind it");
+const sprite = (fog) => {
+  const m = new THREE.SpriteMaterial({ transparent: true, fog });
+  INK_PASS.value = 1;
+  m.onBeforeRender();
+  INK_PASS.value = 0;
+  return m;
+};
+ok(sprite(false).blending === THREE.NormalBlending, "a quest mark in front of a shaded wall brings its own light");
+ok(keepsAlpha(sprite(true)), "a puff of smoke still leaves the light under it");
 const pane = drawn({ transparent: true });
 pane.onBeforeRender();
 ok(pane.blending === THREE.NormalBlending, "a portrait drawn after the ink pass blends as today");

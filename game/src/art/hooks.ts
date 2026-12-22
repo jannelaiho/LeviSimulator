@@ -102,6 +102,8 @@ export interface ArtScreen {
 export interface ArtStyle {
   /** Changes to three's own shader chunks go here, not at import, so a style that fails to load leaves nothing behind. */
   setup?(): void;
+  /** Menus and HUD: the style's own sheet, `import css from "./ui.css?inline"`. How to write it: README.md. */
+  css?: string;
   shaders?: { [K in keyof ArtShaders]?: (today: ArtShaders[K]) => ArtShaders[K] };
   materials?: { [K in keyof ArtMaterials]?: (material: ArtMaterials[K]) => void };
   values?: { [K in keyof ArtValues]?: (today: ArtValues[K]) => ArtValues[K] };

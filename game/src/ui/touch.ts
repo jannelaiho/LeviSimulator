@@ -474,10 +474,15 @@ export class TouchControls {
     const ui = heat?.offsetParent;
     if (!heat || !ui) return;
     const map = document.querySelector<HTMLElement>(".minimap");
-    const by = map?.offsetParent ? map : document.querySelector<HTMLElement>(".hud-tl");
+    const under = !!map?.offsetParent;
+    const by = under ? map : document.querySelector<HTMLElement>(".hud-tl");
     if (!by) return;
-    const left = `${Math.round(by.getBoundingClientRect().right - ui.getBoundingClientRect().left + 8)}px`;
+    const r = by.getBoundingClientRect(),
+      o = ui.getBoundingClientRect();
+    const left = `${Math.round(under ? r.left - o.left : r.right - o.left + 8)}px`;
+    const top = under ? `${Math.round(r.bottom - o.top + 6)}px` : "";
     if (heat.style.left !== left) heat.style.left = left;
+    if (heat.style.top !== top) heat.style.top = top;
   }
 
   private button(parent: HTMLElement, cls: string, label: string, code: string, kind: "tap" | "hold" | "wheel"): HTMLDivElement {

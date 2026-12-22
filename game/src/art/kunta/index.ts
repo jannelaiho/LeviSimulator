@@ -7,6 +7,7 @@ import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawLampPool, drawSp
 import { squareExtras } from "./paperwork";
 import { patchChunks } from "./patch";
 import { drawBody } from "./people";
+import { calmFloor, cutMist, inkPanorama, inkWater, municipalLayout, paintRoomMaterials, printSign } from "./rooms";
 import { StripScreen } from "./screen";
 import { SNOW } from "./snow";
 import { squareSpruce, stripTree, treeCards } from "./trees";
@@ -36,6 +37,7 @@ export default {
   values: {
     roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
+    roomPlan: municipalLayout,
     squareTree: () => ({ lean: () => 0, starY: 12.5, girth: 0.112 }),
   },
   materials: {
@@ -62,6 +64,13 @@ export default {
     breath: flatPuff,
     skiSpray: flatPuff,
     tracks: closeWith("gl_FragColor = vec4( vec3( d * depthW > 0.3 ? 0.42 : 0.5 ), 1.0 );"),
+    room: paintRoomMaterials,
+    roomSign: printSign,
+    roomMist: cutMist,
+    clubHaze: hide,
+    danceFloor: calmFloor,
+    iceHole: inkWater,
+    panorama: inkPanorama,
     footShadows: hide,
   },
   models: {

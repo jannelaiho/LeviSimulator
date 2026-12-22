@@ -85,6 +85,10 @@ export interface ArtMaterials {
   roomMist: THREE.PointsMaterial;
   /** The lit haze that drifts over a techno dance floor. */
   clubHaze: THREE.ShaderMaterial;
+  /** The disco floor: one lit tile per instance, its colour set on the beat. */
+  danceFloor: THREE.MeshBasicMaterial;
+  /** The painted view from the windows of the fell-top restaurant. */
+  panorama: THREE.MeshBasicMaterial;
   animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;

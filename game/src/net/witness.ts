@@ -4,7 +4,7 @@ const GAP_SECS = 2.5;
 const JUMP_M = 25;
 const SLACK_SECS = 5;
 
-type Players = ReadonlyMap<number, { cur: { x: number; z: number } | null }>;
+export type Players = ReadonlyMap<number, { cur: { x: number; z: number } | null }>;
 
 interface Sighting {
   since: number;
@@ -21,6 +21,8 @@ export class Witness {
   private readonly seen = new Map<number, Sighting>();
   private nextAt = -1e9;
   private from = -Infinity;
+
+  constructor(private readonly far = FAR_M) {}
 
   reset(): void {
     this.seen.clear();
@@ -55,7 +57,7 @@ export class Witness {
 
   sample(id: number, t: number, x: number, z: number, atX: number, atZ: number): void {
     const s = this.seen.get(id);
-    if (Math.hypot(x - atX, z - atZ) < FAR_M) {
+    if (Math.hypot(x - atX, z - atZ) < this.far) {
       if (s) this.seen.delete(id);
       return;
     }

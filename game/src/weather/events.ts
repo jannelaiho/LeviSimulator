@@ -1,4 +1,5 @@
 // 1 game minute = 2 real seconds (TIME_SCALE); times are world game minutes.
+import { nightOf } from "../coldspot/rules";
 import { hash01 } from "../npc/rng";
 import type { SeasonId } from "../season/calendar";
 import { clock, sunRises, sunSets } from "../season/firstSunrise";
@@ -67,7 +68,24 @@ export function forcedEvent(kind: WxKind, now: number, lead = WARN_LEAD + 2): Wx
   return { kind, day, warn: now, start: now + 1, end: now + 8 * 60, powderEnd: 0 };
 }
 
+const STILL_EVERY = 3;
+export const STILL_FROM_H = 18;
+const DUSK_MIN = 60;
+const DAWN_H = 7;
+
+/** The real sky over Levi is mostly overcast, so every third night clears whatever it does. `day` is the one it begins on. */
+export const isStillNight = (day: number): boolean => day % STILL_EVERY === 0;
+
 const sm = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+
+/** 1 while a still, clear night lasts, 0 on other nights and by day. */
+export function stillNight(now: number): number {
+  const night = nightOf(now);
+  if (!isStillNight(night)) return 0;
+  const dusk = (night - 1) * 1440 + STILL_FROM_H * 60 - DUSK_MIN;
+  const dawn = night * 1440 + DAWN_H * 60;
+  return sm((now - dusk) / DUSK_MIN) * (1 - sm((now - dawn) / 60));
+}
 
 export function eventAt(now: number, season: SeasonId | null, forced: WxEvent | null = null): { ev: WxEvent; phase: WxPhase; k: number } | null {
   const day = Math.floor(now / 1440) + 1;
@@ -111,7 +129,8 @@ export function forecastLine(day: number, season: SeasonId | null): string {
   if (ev?.kind === "blizzard") return `Blizzard ${hhmm(ev.start)}–${hhmm(ev.end)}, upper lifts closed, ${t}`;
   if (ev?.kind === "cold") return "Cold snap −30 °C, clear, strong aurora tonight";
   if (ev?.kind === "bluebird") return `Bluebird day: sun ${hhmm(ev.start)}–${hhmm(ev.end)}, ${t}, bring sunglasses`;
-  if (prev?.kind === "blizzard") return `Fresh powder morning, calm, ${t}`;
+  const later = isStillNight(day) ? ", still and clear after dark" : "";
+  if (prev?.kind === "blizzard") return `Fresh powder morning, calm, ${t}${later}`;
   const r = hash01(day, 11, SALT);
   const sky =
     season === "spring" || season === "vappu"
@@ -123,5 +142,5 @@ export function forecastLine(day: number, season: SeasonId | null): string {
         : r < 0.7
           ? "cloudy"
           : "clear spells";
-  return `${sky[0].toUpperCase()}${sky.slice(1)}, ${t}`;
+  return `${sky[0].toUpperCase()}${sky.slice(1)}, ${t}${later}`;
 }

@@ -1,4 +1,4 @@
-import { baseTemp, eventAt, eventOfDay, fmtTemp, forcedEvent, forecastLine, WARN_LEAD, type WxEvent, type WxKind } from "./events";
+import { baseTemp, eventAt, eventOfDay, fmtTemp, forcedEvent, forecastLine, stillNight, WARN_LEAD, type WxEvent, type WxKind } from "./events";
 import { seasonFrame } from "../season";
 import { eveBustle, EVE_SHUT_H } from "../season/christmasEve";
 import { clearSkies } from "../season/firstSunrise";
@@ -35,6 +35,8 @@ export function worldNow(s: SimState, wallMs: number): number {
   }
   return s.time;
 }
+
+export const stillNightNow = (s: SimState, wallMs: number): number => (calm ? 0 : stillNight(worldNow(s, wallMs)));
 
 export function forceWx(kind: WxKind | "powder" | null, now = wx.now, lead?: number): void {
   forcedKind = kind;

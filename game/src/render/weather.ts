@@ -1,7 +1,7 @@
 // `weather` singleton; main.ts calls weatherFrame() once per frame.
 import { quality } from "./quality";
 import type { SimState } from "../sim/types";
-import { wxFrame, wx } from "../weather/runtime";
+import { stillNightNow, wxFrame, wx } from "../weather/runtime";
 import { liveNow, liveWx } from "../weather/live";
 
 export interface WeatherState {
@@ -127,6 +127,11 @@ export function weatherFrame(s: SimState, dt: number, serverNow: number, active:
     w.windX += (l.windX - w.windX) * b;
     w.windZ += (l.windZ - w.windZ) * b;
   }
+  const hush = stillNightNow(s, now);
+  w.snow *= 1 - hush;
+  w.cloud *= 1 - hush;
+  w.windX *= 1 - 0.9 * hush;
+  w.windZ *= 1 - 0.9 * hush;
   const k = 1 - Math.exp(-dt / 20);
   evAurora += ((live?.("aurora") ? 1 : 0) - evAurora) * k;
   evStorm += ((live?.("storm") ? 1 : 0) - evStorm) * k;

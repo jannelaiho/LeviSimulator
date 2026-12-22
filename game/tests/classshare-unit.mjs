@@ -687,6 +687,68 @@ for (const [where, events] of [
   W.share.onWire(["L", 9, g.clock, e]);
   check(g.seen(W).copies.length === 4, "another teacher's child walking home is shown, also when it looks like one the friend still watches");
 }
+{
+  const villager = (seed) => ({ x: 0, y: 200, z: -12, yaw: 0, kind: "person", fight: { mode: "angry" }, look: m.makeLook(new m.Rng(seed), "street") });
+  const brawl = ({ away, dt = 0.035, aside = 0, look = 0, door = false }) => {
+    const g = room([7, 3], 7);
+    const { T } = g;
+    const [W] = g.others;
+    const v = villager(5);
+    T.bodies.push(v);
+    if (door) W.bodies.push({ ...v, fight: null });
+    const r = { fewest: 9, most: 0, step: 0, far: 0, swaps: 0, W, g, v };
+    let was = null;
+    const watch = {
+      dt,
+      each: () => {
+        const list = [...W.share.copies.values()];
+        r.fewest = Math.min(r.fewest, list.length);
+        r.most = Math.max(r.most, list.length);
+        const at = list[0]?.r.cur;
+        if (at && was) r.step = Math.max(r.step, Math.hypot(at.x - was.x, at.z - was.z));
+        if (was && was.of !== list[0]) r.swaps++;
+        r.off = at ? Math.hypot(at.x - v.x, at.z - v.z) : Infinity;
+        was = at && { x: at.x, z: at.z, of: list[0] };
+      },
+    };
+    g.run(5, { dt });
+    g.run(2, watch);
+    T.interior = "bar";
+    g.run(away, watch);
+    r.walked = r.off;
+    W.look = look;
+    T.interior = null;
+    v.x += aside;
+    g.run(8, watch);
+    r.after = r.off;
+    return r;
+  };
+  for (const away of [3, 6, 9, 14]) {
+    const r = brawl({ away });
+    check(
+      r.fewest === 1 && r.most === 1 && r.swaps === 0 && r.step < 0.035 * 5 && r.after < 0.5 && (away < 6 || r.walked > 0.5),
+      `a villager whose fight goes quiet for ${away} s walks off, and is one and the same in the next fight (${r.walked.toFixed(1)} m off, then ${r.after.toFixed(1)} m)`,
+    );
+  }
+  const far = brawl({ away: 9, aside: 25 });
+  check(far.fewest === 1 && far.most === 1 && far.after < 0.5, "one who fights again far from there is shown there, and only there");
+  const behind = brawl({ away: 9, look: Math.PI });
+  check(behind.most === 1 && behind.after < 0.5, "nor is there a second one behind the friend's back");
+  const door = brawl({ away: 14, door: true });
+  check(
+    door.fewest === 0 && door.most === 1 && door.walked === Infinity,
+    "a bouncer who stands at the door in the friend's game does not also walk down the street",
+  );
+
+  const r = brawl({ away: 9 });
+  r.v.fight = null;
+  r.g.T.interior = "bar";
+  r.g.run(8);
+  const e = [77, m.NPC_KIND.walker, 0, 19800, Math.round(r.v.z * 100), 0, 130, m.F.grounded];
+  m.lookToWire(r.v.look, e);
+  r.W.share.onWire(["L", 7, r.g.clock, e]);
+  check(r.W.share.copies.size === 1, "nor does one appear beside him when his owner only passes him on as a passer-by");
+}
 for (const kind of ["walker", "hunter"]) {
   const g = room([7, 3], 7);
   const W = g.others[0];

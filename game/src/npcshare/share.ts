@@ -82,6 +82,10 @@ const STROLL_AIM_M = 4;
 const STEER_S = 0.7;
 /** metres a second at which a child in a fight closes in on where its owner has it */
 const SHIFT_MPS = 0.8;
+/** the same for a grown-up I had walk off: back in the fight within this many seconds, at a run at most, or not at all from further away */
+const REJOIN_S = 3;
+const REJOIN_MPS = 4.5;
+const REJOIN_M = 20;
 const TAB_GAP_MS = 1000;
 /** messages in a row without a child that say its teacher no longer runs it: a pose goes out with every second or third */
 const PUPIL_MISSED = 4;
@@ -216,13 +220,16 @@ interface Copy {
   steer: Spot | null;
   /** I walk it on by myself until I look away, whatever its owner sends */
   stray: boolean;
-  /** a child I walked home that got into a fight: how far from its owner's version it still is here, and its poses' delay */
+  /** a grown-up whose owner went quiet in the middle of a fight, so it walks off here */
+  grown: boolean;
+  /** a child I walked home, or a grown-up I had walk off, that got into a fight: how far from its owner's version it still is here, and its poses' delay */
   shift: Shift | null;
 }
 
 interface Shift {
   x: number;
   z: number;
+  mps: number;
   startMs: number;
   lateMs: number;
 }
@@ -943,11 +950,12 @@ export class NpcShare {
       }
       const home = kind === NPC_KIND.skier && (e[7] & F.hasSkis) === 0;
       if (home && (!pupil || this.steered(key, e, look))) continue;
-      let c = this.copies.get(key);
+      const villager = kind === NPC_KIND.person || kind === NPC_KIND.walker;
+      let c = this.copies.get(key) ?? (look && villager ? this.rejoined(key, e, look) : undefined);
       if (c && pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
       if (!c) {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
-        if ((home || kind === NPC_KIND.person) && this.strayShown(id, look)) continue;
+        if ((home || villager) && this.strayShown(id, look, kind)) continue;
         const twin = kind === NPC_KIND.skier ? this.twinOf(id, look, e[2] / 100, e[4] / 100, pupil, home) : "none";
         if (twin === "held" || (kind === NPC_KIND.skier && !pupil && this.classes?.teaches(look, sameLook))) continue;
         if (pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
@@ -982,6 +990,7 @@ export class NpcShare {
           walk: null,
           steer: null,
           stray: false,
+          grown: false,
           shift: null,
         };
         this.copies.set(key, c);
@@ -1020,14 +1029,17 @@ export class NpcShare {
   private shiftOf(c: Copy, e: number[], ms: number): Shift | null {
     const s = c.r.cur;
     if (!s) return null;
-    c.r.settle();
-    return { x: s.x - e[2] / 100, z: s.z - e[4] / 100, startMs: ms, lateMs: this.d.net.remotes.serverNow() - ms };
+    c.r.settle(SEND_S * 1000);
+    const x = s.x - e[2] / 100,
+      z = s.z - e[4] / 100;
+    const mps = c.grown ? Math.max(SHIFT_MPS, Math.min(REJOIN_MPS, Math.hypot(x, z) / REJOIN_S)) : SHIFT_MPS;
+    return { x, z, mps, startMs: ms, lateMs: this.d.net.remotes.serverNow() - ms };
   }
 
-  /** The fight starts where the child is shown here and slides over to where its owner has it. */
+  /** The fight starts where the copy is shown here and slides over to where its owner has it. */
   private pushShifted(r: RemotePlayer, h: Shift, ms: number, ws: WireState): void {
     const off = Math.hypot(h.x, h.z);
-    const k = Math.max(0, off - (SHIFT_MPS * (ms - h.startMs)) / 1000) / Math.max(off, 0.01);
+    const k = Math.max(0, off - (h.mps * (ms - h.startMs)) / 1000) / Math.max(off, 0.01);
     const p = sampleFrom(ms + h.lateMs, ws);
     const y = this.d.world.heightAt(p.x, p.z);
     p.x += h.x * k;
@@ -1224,12 +1236,13 @@ export class NpcShare {
     this.pushMade(c, w.x, w.z, w.yaw, v, now, now);
   }
 
-  /** a child whose teacher went away in the middle of its fight walks home here instead of vanishing */
+  /** someone whose owner went away in the middle of their fight walks off here instead of vanishing */
   private walkOn(c: Copy, at: Spot): void {
     c.r.settle();
     c.r.setPace();
+    c.grown ||= !c.shift;
     c.kind = NPC_KIND.skier;
-    c.flags = SKI_PUPIL;
+    c.flags = c.grown ? 0 : SKI_PUPIL;
     c.shift = null;
     c.walk = { x: at.x, z: at.z, yaw: at.yaw };
     c.coastT = 0;
@@ -1298,11 +1311,41 @@ export class NpcShare {
     return true;
   }
 
-  /** I still watch this child walk home by itself (its teacher may be back with a new id; another teacher's may look the same); one out of my view makes room for its owner's */
-  private strayShown(id: number, look: Look): boolean {
+  /** door people stand in every player's game: a copy of one that walked off would be a double */
+  private standsHere(look: Look): boolean {
+    for (const b of this.d.npcs.collisionBodies) {
+      const own = b.react ? undefined : (b as { look?: Look }).look;
+      if (own && sameLook(own, look)) return true;
+    }
+    return false;
+  }
+
+  private isStrayOf(q: Copy, id: number, look: Look): boolean {
+    return q.stray && sameLook(q.r.look, look) && (q.owner === id || !this.d.net.remotes.map.has(q.owner));
+  }
+
+  /** a grown-up I had walk off fights again near where I see it: the same copy goes back to its owner's slot */
+  private rejoined(key: number, e: number[], look: Look): Copy | undefined {
+    if (e[1] !== NPC_KIND.person) return undefined;
+    const id = Math.floor(key / 256);
     for (const [k, q] of this.copies) {
-      if (!q.stray || !sameLook(q.r.look, look) || (q.owner !== id && this.d.net.remotes.map.has(q.owner))) continue;
-      if (this.inView(q)) return true;
+      const s = q.r.cur;
+      if (!q.grown || !this.isStrayOf(q, id, look) || !s || !this.inView(q) || Math.hypot(s.x - e[2] / 100, s.z - e[4] / 100) > REJOIN_M) continue;
+      this.copies.delete(k);
+      q.stray = false;
+      q.owner = id;
+      q.slot = key & 255;
+      this.copies.set(key, q);
+      return q;
+    }
+    return undefined;
+  }
+
+  /** I still watch this one walk off by itself (its owner may be back with a new id; another teacher's child may look the same); one out of my view, or a grown-up who fights far from there, makes room for its owner's */
+  private strayShown(id: number, look: Look, kind: number): boolean {
+    for (const [k, q] of this.copies) {
+      if (!this.isStrayOf(q, id, look)) continue;
+      if (this.inView(q) && !(q.grown && kind === NPC_KIND.person)) return true;
       this.dropCopy(k, q);
     }
     return false;
@@ -1355,7 +1398,7 @@ export class NpcShare {
         this.classes?.giveWay(s.x, s.z);
         c.age = STALE_S;
       }
-      if (c.shift && c.age > VIEW_S && s && !hidden) this.walkOn(c, s);
+      if (c.kind === NPC_KIND.person && c.age > VIEW_S && s && !hidden && (c.shift || !this.standsHere(c.r.look))) this.walkOn(c, s);
       if (onFoot(c) && !c.stray && c.age > STALE_S) this.toStray.push(c);
       if (c.kind === NPC_KIND.skier && c.age > STALE_S && s && !waits && !onFoot(c) && !c.tried && !hidden && !unseen(this.sight, s.x, s.y, s.z))
         this.toAdopt.push(c);

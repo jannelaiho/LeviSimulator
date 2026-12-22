@@ -226,7 +226,52 @@ const jacket = (x, y, z) => {
   return smax(smax(d, -hemHole(x, y, z), 0.012), -collarHole(x, y, z), 0.012);
 };
 const armSpan = wrist[0] + 0.09;
-piece(jacket, [-armSpan, t(-0.27), -0.27], [armSpan, t(0.72), 0.3], 0.0088, 2600, MAT.jacket, WEAR.jacket, upperWeights, { err: 0.02, solid: true });
+
+// ---- hanten: the straight-cut work coat of a Japanese inn, with wide sleeves over a tight dark undershirt -----------
+
+export const STYLE = process.env.CHARACTER_STYLE ?? "";
+const hantenTrunk = loft(
+  [
+    [t(-0.31), 0.208, 0.168, 2.7, 0.004],
+    [t(-0.18), 0.2, 0.16, 2.7, 0.002],
+    [t(0), 0.19, 0.15, 2.6, 0],
+    [t(0.18), 0.18, 0.138, 2.5, 0],
+    [t(0.34), 0.168, 0.124, 2.4, 0.002],
+    [t(0.43), 0.13, 0.1, 2.2, 0.008],
+    [t(0.485), 0.085, 0.078, 2, 0.012],
+  ],
+  0,
+  0,
+  0.014,
+);
+const SLEEVE_END = S.ua + S.fa * 0.62;
+const underArm = cone(shoulder, add(wrist, mul(armDir, 0.004)), 0.05, 0.043);
+const hantenSleeve = (ax, y, z) => {
+  const s = (ax - shoulder[0]) * armDir[0] + (y - shoulder[1]) * armDir[1];
+  const across = (ax - shoulder[0]) * -armDir[1] + (y - shoulder[1]) * armDir[0];
+  const wide = 0.066 + 0.036 * ss(0, SLEEVE_END, s);
+  const drop = across + 0.03 * ss(0, SLEEVE_END, s);
+  const tube = (Math.pow(Math.pow(Math.abs(drop) / (wide * 1.12), 2.6) + Math.pow(Math.abs(z) / (wide * 0.92), 2.6), 1 / 2.6) - 1) * wide;
+  const inside = tube + 0.014;
+  return smax(smax(smax(tube, s - SLEEVE_END, 0.006), -0.03 - s, 0.02), -smax(inside, SLEEVE_END - 0.07 - s, 0.004), 0.005);
+};
+const hantenHem = ell([0, t(-0.33), 0.004], [0.194, 0.085, 0.154]);
+const hantenFolds = (x, y, z) => {
+  const a = Math.atan2(x, z);
+  const low = ss(t(0.12), t(-0.3), y);
+  return Math.sin(a * 9 + noise(x * 6, y * 5, z * 6) * 3) * 0.0055 * low + noise(x * 14, y * 9, z * 14) * 0.004;
+};
+const hanten = (x, y, z) => {
+  const ax = Math.abs(x);
+  const body = smin(hantenTrunk(x, y, z), slope(ax, y, z), 0.035);
+  let d = smin(body, hantenSleeve(ax, y, z), 0.022) - hantenFolds(x, y, z);
+  const band = Math.abs(ax - mix(0.035, 0.078, ss(t(-0.1), t(0.44), y))) - 0.021;
+  if (z < 0) d -= 0.007 * ss(0.004, -0.004, band) * ss(t(0.49), t(0.45), y);
+  d = smax(d, -hantenHem(x, y, z), 0.008);
+  return smin(d, underArm(ax, y, z), 0.004);
+};
+if (STYLE === "japan") piece(hanten, [-armSpan, t(-0.35), -0.27], [armSpan, t(0.6), 0.3], 0.0085, 3400, MAT.jacket, WEAR.jacket, upperWeights, { err: 0.015, solid: true });
+else piece(jacket, [-armSpan, t(-0.27), -0.27], [armSpan, t(0.72), 0.3], 0.0088, 2600, MAT.jacket, WEAR.jacket, upperWeights, { err: 0.02, solid: true });
 
 // ---- slim top: bare skin in the sauna, a knitted jumper indoors --------------------------------------------------
 

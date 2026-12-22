@@ -2,9 +2,9 @@
 // The shape is in shape.mjs, the look of its surface in game/src/npc/body/shader.ts.
 import fs from "node:fs";
 import { clamp, simplify, surface } from "./sdf.mjs";
-import { BONES, joints, pieces } from "./shape.mjs";
+import { BONES, joints, pieces, STYLE } from "./shape.mjs";
 
-const OUT = new URL("../../game/src/npc/body/character.bin", import.meta.url);
+const OUT = new URL(`../../game/src/npc/body/${STYLE ? `character-${STYLE}` : "character"}.bin`, import.meta.url);
 const LEVELS = [
   { keep: 1, err: 1, small: true, rings: [12, 8] },
   { keep: 0.34, err: 5, small: true, rings: [8, 4] },

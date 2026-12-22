@@ -1,5 +1,6 @@
 // Procedural texture atlas for prop signs: trail map, piste signs, street names, flags, banners.
 import * as THREE from "three";
+import { JAPAN } from "../render/japan/mode";
 import { rng } from "./util";
 
 const REUSE_Y0 = 608,
@@ -26,6 +27,13 @@ export const KIOSK_SIGNS: [string, string, string, string][] = [
   ["LÄTTYLÄ PÖPERÖ", "Lättyjä · avataan klo 18", "#f2c200", "#3a1e0e"],
   ["KAAKAO-KAIJA", "Kuumaa · back at 6 pm", "#24456e", "#ffffff"],
   ["PORO-PEKAN KOJU", "Käristys · kiinni / closed", "#4a2a1a", "#ffd34a"],
+];
+
+const JAPAN_KIOSK_SIGNS: typeof KIOSK_SIGNS = [
+  ["焼きいも", "本日休業", "#8f2f22", "#f2efe4"],
+  ["たい焼き", "午後六時開店", "#e0b25a", "#33241b"],
+  ["甘酒", "午後六時開店", "#2b3f63", "#f2efe4"],
+  ["おでん", "本日休業", "#33241b", "#f2efe4"],
 ];
 
 export type Rect = [number, number, number, number];
@@ -228,6 +236,15 @@ function paintBanners(g: CanvasRenderingContext2D, reg: Reg): void {
     if (sub) text(g, sub, x + 320, y + 122, 34, fg, "center", 600);
     reg(name, x, y, 640, 160);
   };
+  if (JAPAN) {
+    banner("slow", 640, 0, "#f2efe4", "#8f2f22", "徐行", "ゲレンデ合流 · SLOW");
+    banner("skischool", 640, 160, "#2b3f63", "#f2efe4", "スキー学校", "レヴィ · SKI SCHOOL");
+    banner("tickets", 1280, 0, "#33241b", "#f2efe4", "リフト券売場", "LIFT TICKETS");
+    banner("icebar", 1280, 160, "#33241b", "#f2efe4", "かまくら", "甘酒あります");
+    banner("sculpture", 640, 320, "#f2efe4", "#17161a", "雪うさぎ", "なめないでください");
+    banner("welcome", 1280, 320, "#8f2f22", "#f2efe4", "ようこそ レヴィへ", "雪国 · LEVI");
+    return;
+  }
   banner("slow", 640, 0, "#ff7a00", "#111", "HIDASTA · SLOW", "Hidastusalue / Slow zone");
   banner("skischool", 640, 160, "#1f5fd1", "#fff", "HIIHTOKOULU", "SKI SCHOOL · Levi");
   banner("tickets", 1280, 0, "#13233f", "#ffd34a", "LIPUT · TICKETS", "Hissiliput / Lift passes");
@@ -349,7 +366,7 @@ function paintFallbackSigns(g: CanvasRenderingContext2D, reg: Reg): void {
 }
 
 function paintKiosks(g: CanvasRenderingContext2D, reg: Reg): void {
-  KIOSK_SIGNS.forEach(([s, sub, bg, fg], i) => {
+  (JAPAN ? JAPAN_KIOSK_SIGNS : KIOSK_SIGNS).forEach(([s, sub, bg, fg], i) => {
     const x = i * 384,
       y = 940;
     g.fillStyle = bg;

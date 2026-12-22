@@ -11,6 +11,8 @@ import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
 import { ViewGate } from "../render/viewGate";
 import { TOUCH } from "../ui/device";
+import { JAPAN } from "../render/japan/mode";
+import { japanTree, paintJapanCards } from "./japan/trees";
 import { SPRUCE_HD, SPRUCE_LOW, SPRUCE_LOW_FAR, SPRUCE_MID, spruceCrown, type SpruceShape, type SprucePalette } from "./spruce";
 
 const SMALL = 225;
@@ -35,6 +37,8 @@ const TWIGS = new THREE.Color("#6e6266");
 
 type TreeType = 0 | 1 | 2 | 3;
 const TYPES = 4;
+
+export type TreePen = Pick<G, "tri" | "tube" | "tier" | "rod">;
 
 class G {
   pos: number[] = [];
@@ -134,6 +138,10 @@ const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
 function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void, crown: SpruceShape = SPRUCE_LOW): THREE.BufferGeometry {
   const g = new G();
   const simple = lod === 1;
+  if (JAPAN && japanTree(g, type, simple)) {
+    extra?.(g);
+    return g.geometry();
+  }
   if (type === 0) {
     if (!simple) g.tube(0.018, 0.012, 0, 0.14, 4, BARK);
     spruceCrown((x, y, z, ca, cb, cc) => g.tri(x, y, z, ca, cb, cc), simple ? SPRUCE_MID : crown, SPRUCE_PALETTE, simple);
@@ -413,6 +421,7 @@ function impostorTexture(): THREE.CanvasTexture {
     x.fillStyle = "#222";
     for (let k = 0; k < 10; k++) x.fillRect(cx - 4, H - 20 - k * 18, 5, 3);
   }
+  if (JAPAN) paintJapanCards(x, W, H);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.generateMipmaps = false;
@@ -766,7 +775,7 @@ export class Forest {
           const db = distB(x, z);
           if (db < 4.5 || db > 13) continue;
           const roll = vr();
-          const type: TreeType = roll < 0.55 ? 1 : roll < 0.88 ? 2 : 3;
+          const type: TreeType = roll < 0.55 ? (JAPAN ? 0 : 1) : roll < 0.88 ? 2 : 3;
           const h = type === 1 ? 9 + vr() * 6 : type === 2 ? 12 + vr() * 6 : 8 + vr() * 4;
           const w = h * (type === 1 ? 0.42 + vr() * 0.12 : type === 2 ? 0.5 + vr() * 0.15 : 0.55);
           const cx = Math.min(sdim - 1, Math.floor((x + half) / SMALL));
@@ -838,7 +847,7 @@ export class Forest {
   cc = mix(cc, cc * vec3(0.94, 1.0, 1.06) * snowTone, snowy * (1.0 - bare));
   float cool = max(color.g, color.b);
   float foliage = (1.0 - snowy) * step(color.r * 1.5, cool) * smoothstep(0.006, 0.02, cool);
-  float rime = foliage * uSnowCover * clamp((0.5 + 0.3 * smoothstep(250.0, 470.0, instanceMatrix[3].y)) * (0.85 + 0.3 * load) * (0.8 + 0.5 * position.y), 0.0, 0.96);
+  float rime = foliage * uSnowCover * ${JAPAN ? "0.22" : "1.0"} * clamp((0.5 + 0.3 * smoothstep(250.0, 470.0, instanceMatrix[3].y)) * (0.85 + 0.3 * load) * (0.8 + 0.5 * position.y), 0.0, 0.96);
   cc = mix(cc, vec3(0.76, 0.8, 0.95) * (0.86 + 0.14 * patchy), rime);
   cc *= mix(vec3(1.0), vec3(1.2, 1.75, 1.3), uFill * (1.0 - snowy) * (1.0 - rime) * step(color.b, 0.2) * step(color.r * 1.1, color.g));
   vColor.rgb = cc * mix(ic, vec3(il), max(snowy * (1.0 - bare), smoothstep(0.0, 0.3, rime)));
@@ -1018,6 +1027,7 @@ export class Forest {
   }
 
   private applyHd(force?: boolean): void {
+    if (JAPAN) return;
     const on = force ?? hiDetail();
     this.hdActive = on;
     if (on && !this.requestedModels && typeof window !== "undefined") {

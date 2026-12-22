@@ -52,6 +52,8 @@ import { BUDGET } from "../render/budget";
 import { SM_BOARD_H, SM_H, SM_PIN, SM_W, drawSlopeMapSliced, slopeMapTexture, slopeMapView, type SlopeMapView } from "./slopeMap";
 import { LOW_END } from "../ui/device";
 import { addThinPole, thinPoles } from "./thinSolids";
+import { JAPAN } from "../render/japan/mode";
+import { jizoRow, kamakura, ropedPine, shrine, snowRabbit, stoneLantern, utilityPole, vendingMachine, wires, yukidaruma } from "./japan/squareProps";
 import { addSeat } from "./seats";
 import { dressOpenYards, type YardKit } from "./openYards/dress";
 import { registerHeat } from "./heat";
@@ -903,6 +905,7 @@ export class Props {
     this.placeVenueDressing();
     this.placeParking();
     snowedInProtos.clear();
+    if (JAPAN) this.placeWires();
     if (snowPlace.snow) this.placeSnowbanks();
     this.placeStreetFurniture();
     this.placeYards();
@@ -1470,6 +1473,10 @@ export class Props {
       pos = l.pos;
       col = l.col;
     }
+    if (JAPAN) {
+      palette = PAPER_LANTERNS;
+      spacing *= 3;
+    }
     const len = a.distanceTo(b);
     const n = Math.max(2, Math.floor(len / spacing));
     for (let i = 0; i <= n; i++) {
@@ -1481,11 +1488,12 @@ export class Props {
   }
   private decoratedSpruce(x: number, z: number, h: number, seed: number): void {
     const detailed = hiDetail() && Math.hypot(x - this.square[0], z - this.square[1]) < 200;
-    this.put(P.spruce(Math.floor(seed * (detailed ? 4 : 3)), detailed), x, z, seed * 6, { s: h / 5, builder: this.far });
+    if (JAPAN) this.put(P.ropedPine(), x, z, seed * 6, { s: h / 11, builder: this.far });
+    else this.put(P.spruce(Math.floor(seed * (detailed ? 4 : 3)), detailed), x, z, seed * 6, { s: h / 5, builder: this.far });
     const g = this.y(x, z);
     const pal = seed < 0.5 ? WARM : MULTI;
     const turns = 5;
-    const pts = Math.floor(h * 18);
+    const pts = JAPAN ? 0 : Math.floor(h * 18);
     for (let i = 0; i < pts; i++) {
       const t = i / pts;
       const yy = g + h * (0.18 + t * 0.78);
@@ -1500,6 +1508,116 @@ export class Props {
     this.glow.add(x, z, h * 0.8, 0.25);
     thinPoles.push(x, z, 0.12 + h * 0.02);
     this.count("decoratedTrees");
+  }
+
+  private placeChristmasTree(x: number, z: number, g: number): void {
+    this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
+    this.glowB
+      .at(x, z)
+      .add(new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(0, 12.3, 0), color: C("#fff2b0") }]), place(x, g, z, 0, 1, 1, 1, this.m));
+    const turns = 7;
+    for (let i = 0; i < 520; i++) {
+      const t = i / 520;
+      const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
+      const a = t * turns * Math.PI * 2;
+      const c = MULTI[i % MULTI.length];
+      this.xmasPos.push(x + Math.cos(a) * rad, g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
+      this.xmasCol.push(c.r, c.g, c.b);
+    }
+  }
+
+  private placeRopedPine(x: number, z: number): void {
+    this.put(P.ropedPine(), x, z, 0.4, { builder: this.far });
+  }
+
+  private vending(x: number, z: number, yaw: number, kind: number): void {
+    const v = P.vending[kind % 3];
+    this.put(v.body, x, z, yaw);
+    this.put(v.light, x, z, yaw, { builder: this.glowB });
+    this.q.addBox(x, z, 0.52, 0.37, yaw, 1.85);
+    this.glow.add(x + Math.sin(yaw) * 1.6, z + Math.cos(yaw) * 1.6, 3.5, 0.4);
+    this.occ.add(x, z, 0.4);
+    this.count("vendingMachines");
+  }
+
+  private placeVillageGreen(x: number, z: number): void {
+    const near = (ox: number, oz: number, rad: number): [number, number] | null => {
+      for (let k = 0; k < 60; k++) {
+        const a = k * 2.4,
+          d = 0.55 * Math.sqrt(k) * 1.8;
+        const px = x + ox + Math.cos(a) * d,
+          pz = z + oz + Math.sin(a) * d;
+        if (this.free(px, pz, rad, 0.6)) return [px, pz];
+      }
+      return null;
+    };
+    const claim = (at: [number, number], rad: number) => {
+      this.occ.add(at[0], at[1], rad);
+      this.avoid.push(at[0], at[1], rad + 1);
+    };
+    const facing = (at: [number, number], k = 1) => Math.atan2(x + 9 - at[0], z + 6 - at[1]) * k;
+    const gate = near(P.green.shrine[0], P.green.shrine[1], 3.4);
+    if (gate) {
+      const yaw = facing(gate);
+      this.put(P.shrine.body, gate[0], gate[1], yaw, { builder: this.far });
+      this.put(P.shrine.light, gate[0], gate[1], yaw, { builder: this.glowB });
+      const s = Math.sin(yaw),
+        c = Math.cos(yaw);
+      this.q.addBox(gate[0] - s * 1.4, gate[1] - c * 1.4, 1.3, 1.1, yaw, 3);
+      for (const k of [-1.8, 1.8]) this.q.addCircle(gate[0] + s * 3 + c * k, gate[1] + c * 3 - s * k, 0.25);
+      this.glow.add(gate[0], gate[1], 5, 0.4);
+      claim(gate, 4);
+    }
+    const row = near(P.green.jizo[0], P.green.jizo[1], 2.3);
+    if (row) {
+      const yaw = facing(row);
+      this.put(P.jizo, row[0], row[1], yaw);
+      this.q.addBox(row[0], row[1], 2.35, 0.45, yaw, 1.3);
+      claim(row, 2.6);
+    }
+    P.green.vending.forEach(([wx, wz], i) => {
+      if (this.free(wx, wz, 0.6, 0.3)) this.vending(wx, wz, 0.12, i);
+    });
+    for (const [ox, oz] of P.green.lanterns) {
+      const at = near(ox, oz, 0.7);
+      if (!at) continue;
+      this.put(P.stoneLantern.body, at[0], at[1], ox);
+      this.put(P.stoneLantern.light, at[0], at[1], ox, { builder: this.glowB });
+      this.q.addCircle(at[0], at[1], 0.5, 1.3);
+      this.glow.add(at[0], at[1], 4.5, 0.42);
+      claim(at, 0.8);
+    }
+  }
+
+  private placeWires(): void {
+    const from = new THREE.Vector3();
+    let n = 0;
+    for (const road of this.f.roads) {
+      if (road.kind !== "main" && road.kind !== "street") continue;
+      let has = false;
+      walkPolyline(road.points, 34, 20, (x, z, dx, dz) => {
+        const side = road.width / 2 + 1.5;
+        const px = x + dz * side,
+          pz = z - dx * side;
+        if (
+          Math.hypot(px - this.square[0], pz - this.square[1]) > 620 ||
+          this.q.nearBuilding(px, pz, 0.8) ||
+          this.q.pisteAt(px, pz) ||
+          this.q.crossingRoad(px, pz, dx, dz, -1, 1)
+        ) {
+          has = false;
+          return;
+        }
+        const here = new THREE.Vector3(px, this.y(px, pz), pz);
+        this.put(P.utilityPole[n++ % 3 ? 0 : 1], px, pz, Math.atan2(dx, dz), { builder: this.far });
+        thinPoles.push(px, pz, 0.18);
+        this.occ.add(px, pz, 0.6);
+        if (has) this.far.at(px, pz).add(wires(from, here), this.m.identity());
+        from.copy(here);
+        has = true;
+      });
+    }
+    this.count("utilityPoles", n);
   }
 
   private placeSquare(): [number, number] {
@@ -1532,19 +1650,8 @@ export class Props {
       }
     const [x, z] = best;
     const g = this.y(x, z);
-    this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
-    this.glowB
-      .at(x, z)
-      .add(new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(0, 12.3, 0), color: C("#fff2b0") }]), place(x, g, z, 0, 1, 1, 1, this.m));
-    const turns = 7;
-    for (let i = 0; i < 520; i++) {
-      const t = i / 520;
-      const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
-      const a = t * turns * Math.PI * 2;
-      const c = MULTI[i % MULTI.length];
-      this.xmasPos.push(x + Math.cos(a) * rad, g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
-      this.xmasCol.push(c.r, c.g, c.b);
-    }
+    if (JAPAN) this.placeRopedPine(x, z);
+    else this.placeChristmasTree(x, z, g);
     this.q.addCircle(x, z, 2.9);
     this.occ.add(x, z, 3.5);
     this.avoid.push(x, z, 6);
@@ -1583,22 +1690,32 @@ export class Props {
         const yaw = Math.atan2(x - sx, z - sz);
         const gy = this.y(sx, sz);
         if (kind === "sculpture") {
-          this.put(P.reindeer, sx, sz, yaw + Math.PI / 2, { dy: -0.2, builder: this.far });
+          this.put(JAPAN ? P.rabbit : P.reindeer, sx, sz, yaw + Math.PI / 2, { dy: -0.2, builder: this.far });
           this.q.addCircle(sx, sz, 3.2);
           this.signQuad("sculpture", 2.4, 0.6, sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, gy + 0.9, yaw, false);
           this.q.addBox(sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, 1.2, 0.06, yaw, 1.0);
           this.glowB
             .at(sx, sz)
             .add(
-              new Proto([{ geo: box(0.3, 0.15, 0.3), color: C("#9fd8ff") }]),
+              new Proto([{ geo: box(0.3, 0.15, 0.3), color: C(JAPAN ? "#ffcf8c" : "#9fd8ff") }]),
               place(sx + Math.sin(yaw) * 3.6, gy + 0.9, sz + Math.cos(yaw) * 3.6, yaw, 1, 1, 1, this.m),
             );
           this.glow.add(sx, sz, 8, 0.45);
         } else {
-          this.glowB.at(sx, sz).add(P.iceBar, place(sx, gy, sz, yaw, 1, 1, 1, this.m));
+          if (JAPAN) {
+            this.put(P.kamakura.snow, sx, sz, yaw, { builder: this.far });
+            this.glowB.at(sx, sz).add(P.kamakura.light, place(sx, gy, sz, yaw, 1, 1, 1, this.m));
+          } else this.glowB.at(sx, sz).add(P.iceBar, place(sx, gy, sz, yaw, 1, 1, 1, this.m));
           this.q.addBox(sx, sz, 3.5, 0.6, yaw, 1.15);
-          this.signQuad("icebar", 3.6, 0.9, sx - Math.sin(yaw) * 0.25, sz - Math.cos(yaw) * 0.25, gy + 3.2, yaw);
-          this.lights.push({ x: sx + Math.sin(yaw) * 2, y: gy + 2, z: sz + Math.cos(yaw) * 2, color: new THREE.Color("#7fd0ff"), intensity: 50, distance: 14 });
+          this.signQuad("icebar", 3.6, 0.9, sx - Math.sin(yaw) * 0.25, sz - Math.cos(yaw) * 0.25, gy + (JAPAN ? 3.6 : 3.2), yaw);
+          this.lights.push({
+            x: sx + Math.sin(yaw) * 2,
+            y: gy + 2,
+            z: sz + Math.cos(yaw) * 2,
+            color: new THREE.Color(JAPAN ? "#ffab55" : "#7fd0ff"),
+            intensity: 50,
+            distance: 14,
+          });
           this.glow.add(sx, sz, 7, 0.4);
           this.fire(sx + Math.sin(yaw) * 2 + Math.cos(yaw) * 4.2, sz + Math.cos(yaw) * 2 - Math.sin(yaw) * 4.2, "candle", 0.3);
           this.fire(sx + Math.sin(yaw) * 2 - Math.cos(yaw) * 4.2, sz + Math.cos(yaw) * 2 + Math.sin(yaw) * 4.2, "candle", 0.7);
@@ -1609,6 +1726,7 @@ export class Props {
         done = true;
       }
     }
+    if (JAPAN) this.placeVillageGreen(x, z);
     const bx = x - 9,
       bz = z + 3;
     if (this.free(bx, bz, 2, 0.5)) {
@@ -2396,6 +2514,7 @@ export class Props {
       const dCentre = Math.hypot(mid[0] - VILLAGE[0], mid[1] - VILLAGE[1]);
       if (kind === "service" && dCentre > 1300) return;
       const H = kind === "main" ? 1.05 : kind === "street" ? 0.82 : 0.56;
+      const deep = JAPAN ? 1.8 : 1;
       const Wd = kind === "main" ? 1.1 : kind === "street" ? 0.95 : 0.7;
       const step = 2.5;
       for (const side of [-1, 1]) {
@@ -2431,7 +2550,7 @@ export class Props {
             return;
           }
           const s = run.length + phase;
-          const h = H * (0.75 + 0.18 * Math.sin(s * 0.37) + 0.12 * Math.sin(s * 1.13 + 2.0) + 0.06 * (r() - 0.5));
+          const h = deep * H * (0.75 + 0.18 * Math.sin(s * 0.37) + 0.12 * Math.sin(s * 1.13 + 2.0) + 0.06 * (r() - 0.5));
           run.push({ x, z, nx, nz, h });
         });
         flush();
@@ -2509,6 +2628,10 @@ export class Props {
           const bx = px + dx * 1.4,
             bz = pz + dz * 1.4;
           if (r() < 0.6 && this.free(bx, bz, 0.35, 0.3)) {
+            if (JAPAN) {
+              this.vending(bx, bz, yaw, Math.floor(r() * 3));
+              return;
+            }
             this.kBegin(bx, bz);
             this.put(P.bin, bx, bz, yaw);
             this.q.addCircle(bx, bz, 0.3, 1.05);
@@ -2518,6 +2641,10 @@ export class Props {
           }
         } else if (what < 0.62) {
           if (!this.free(px, pz, 0.4, 0.3)) return;
+          if (JAPAN) {
+            this.vending(px, pz, yaw, Math.floor(r() * 3));
+            return;
+          }
           this.kBegin(px, pz);
           this.put(P.bin, px, pz, yaw);
           this.q.addCircle(px, pz, 0.3, 1.05);
@@ -2956,6 +3083,7 @@ float bankNoise(vec2 p) {
 }
 
 const WARM = [C("#ffd890"), C("#ffe2a8"), C("#ffc870")].map((c) => c.multiplyScalar(1.6));
+const PAPER_LANTERNS = [C("#ffb65c").multiplyScalar(1.4)];
 const MULTI = [C("#ff3030"), C("#30ff60"), C("#3a7bff"), C("#ffd030"), C("#ff60d0")].map((c) => c.multiplyScalar(1.5));
 
 const P = {
@@ -2981,7 +3109,7 @@ const P = {
   kickSled: kickSledProto(),
   snowmobile: snowmobileProto(),
   sledge: sledgeProto(),
-  snowman: [snowmanProto(0), snowmanProto(1), snowmanProto(2), snowmanProto(3)],
+  snowman: [0, 1, 2, 3].map(JAPAN ? yukidaruma : snowmanProto),
   fence: fenceProto(),
   trailMap: trailMapProto(),
   booth: boothProto(),
@@ -3009,6 +3137,36 @@ const P = {
     };
   })(),
   reindeer: reindeerSculptureProto(),
+  ropedPine: (() => {
+    let p: Proto | null = null;
+    return () => (p ??= ropedPine());
+  })(),
+  rabbit: snowRabbit(),
+  kamakura: kamakura(),
+  vending: [0, 1, 2].map(vendingMachine),
+  jizo: jizoRow(),
+  stoneLantern: stoneLantern(),
+  shrine: shrine(),
+  utilityPole: [utilityPole(false), utilityPole(true)],
+  green: {
+    vending: [
+      [-1330.1, -1666.4],
+      [-1329, -1666.55],
+    ],
+    shrine: [13, -22],
+    jizo: [9, -8],
+    lanterns: [
+      [5, -4],
+      [13, -12],
+      [-4, 7],
+      [18, -2],
+    ],
+  } as {
+    vending: [number, number][];
+    shrine: [number, number];
+    jizo: [number, number];
+    lanterns: [number, number][];
+  },
   iceBar: iceBarProto(),
 };
 export type { DoorInfo, RoadData };

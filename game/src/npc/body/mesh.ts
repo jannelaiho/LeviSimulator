@@ -1,3 +1,5 @@
+import { JAPAN } from "../../render/japan/mode";
+import { crestTexture } from "./japan";
 import * as THREE from "three";
 import { FEAT, type Look } from "../rigTypes";
 import { castOf, ownHat, ownJacket } from "./cast";
@@ -123,7 +125,7 @@ function bindPose(j: Joints): THREE.Matrix4[] {
 
 export async function loadBody(): Promise<void> {
   if (data) return;
-  const r = await fetch(new URL("./character.bin", import.meta.url).href);
+  const r = await fetch((JAPAN ? new URL("./character-japan.bin", import.meta.url) : new URL("./character.bin", import.meta.url)).href);
   if (!r.ok) throw new Error(`character body: ${r.status}`);
   data = parseBody(await r.arrayBuffer());
 }
@@ -150,7 +152,7 @@ export class BodyMeshes {
     this.height = Math.min(16, capacity);
     this.array = new Float32Array(TEXELS * this.height * 4);
     this.bones = { value: this.newTexture() };
-    const shared = { uBones: this.bones, uNpcGlow: uniforms.glow, uNpcTime: uniforms.time };
+    const shared = { uBones: this.bones, uNpcGlow: uniforms.glow, uNpcTime: uniforms.time, ...(JAPAN ? { uCrest: { value: crestTexture() } } : {}) };
     const surface = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
     surface.defines = { ...(surface.defines ?? {}), STYLE_RIM: "" };
     surface.onBeforeCompile = (sh) => surfacePatch(sh, shared, body.joints);
@@ -198,7 +200,10 @@ export class BodyMeshes {
     this.counts.fill(0);
   }
 
+  readonly grips = [new THREE.Matrix4(), new THREE.Matrix4()];
   set(bone: number, m: THREE.Matrix4, wide = 1): void {
+    if (JAPAN && bone === BONE.hand[0]) this.grips[0].copy(m);
+    if (JAPAN && bone === BONE.hand[1]) this.grips[1].copy(m);
     const b = this.bone[bone].copy(m);
     if (wide !== 1) b.scale(_v.set(wide, 1, wide));
     b.multiply(this.body.inverse[bone]);

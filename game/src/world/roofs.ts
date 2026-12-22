@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { Pt, RoofShape } from "../types";
 import { pointInPolygon, signedArea } from "./util";
+import { type SnowCountry, snowRoof } from "./japan/snowRoof";
 
 export const CELL_M = 3;
 export const ATLAS = 8;
@@ -101,6 +102,7 @@ export interface RoofStyle {
   maxRise: number;
   bare: number;
   terrace: boolean;
+  snowCountry?: SnowCountry;
   sideScore?: (x: number, z: number, nx: number, nz: number) => number;
 }
 
@@ -302,6 +304,13 @@ function pitched(
   opts: { o?: number; bare?: number; gableWall?: boolean; dormer?: boolean } = {},
 ): void {
   const { roof, walls, st } = c;
+  if (st.snowCountry) {
+    snowRoof({ roof, walls, info: c.info, trim: st.trim, wall: st.wall, overhang: st.overhang, to: st.snowCountry }, f, a0, a1, b0, b1, y, rise, [
+      ends[0] !== "open",
+      ends[1] !== "open",
+    ]);
+    return;
+  }
   const T = c.snowT;
   const halfW = (b1 - b0) / 2,
     bm = (b0 + b1) / 2;

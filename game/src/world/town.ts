@@ -17,6 +17,12 @@ import { ParkingGroup } from "../render/parking";
 import { LOW_END, TOUCH } from "../ui/device";
 import { roofColorFor, wallColorFor } from "./buildingLook";
 import type { DoorInfo } from "./townTypes";
+import { lampPost, lampPostSnow } from "./japan/squareProps";
+import { JAPAN } from "../render/japan/mode";
+import { buildOf, isBoarded, japanTextures, japanWall } from "./japan/walls";
+import { gableFrame, pentRoof, railing, shojiFrame } from "./japan/facade";
+import { doorProtos } from "./japan/doors";
+import { kanban, noren } from "./japan/lettering";
 import { place as placeConfig } from "../place/index.ts";
 export type { DoorInfo } from "./townTypes";
 
@@ -573,8 +579,8 @@ export class Town {
     const glo = new Chunked(600, hf.half, false, false, true);
     const r = rng(42);
     const col = new THREE.Color();
-    const P = protos();
-    const tex = windowTextures();
+    const P = JAPAN ? { ...protos(), ...doorProtos() } : protos();
+    const tex = JAPAN ? japanTextures() : windowTextures();
     // separate rng so the facade trim never shifts the main sequence (door placement etc.)
     const trim: TrimCtx = { fine: new Chunked(TRIM_CHUNK, hf.half), rects: tex.rects, lit: tex.lit, r: rng(4242) };
     const venueByBuilding = new Map<string, VenueData>();
@@ -593,7 +599,8 @@ export class Town {
 
     this.coreStreets = new LK.CoreStreets(f.roads);
     this.lightsRef = lights;
-    for (const bd of f.buildings) {
+    for (const real of f.buildings) {
+      const bd = JAPAN ? asJapanese(real) : real;
       if (bd.was && !tuikkuSink(bd.id, hf.half)) {
         this.addRebuilt(bd, hf, q, walls, logs, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id));
         continue;
@@ -689,8 +696,15 @@ export class Town {
     const poleGeo = new THREE.CylinderGeometry(0.06, 0.1, 6.2, 6, 1, true).translate(0, 3.1, 0);
     const armGeo = new THREE.CylinderGeometry(0.035, 0.035, 1.0, 4, 1, true).rotateX(Math.PI / 2 - 0.25).translate(0, 6.25, 0.45);
     const poleMerged = mergeSimple([poleGeo, armGeo]);
-    const headGeo = new THREE.BoxGeometry(0.32, 0.08, 0.62).translate(0, 6.33, 0.95);
-    const poles = new THREE.InstancedMesh(poleMerged, new THREE.MeshLambertMaterial({ color: "#3b4048" }), n);
+    const andon = JAPAN ? lampPost() : null;
+    const headGeo = andon?.lamp ?? new THREE.BoxGeometry(0.32, 0.08, 0.62).translate(0, 6.33, 0.95);
+    const reach = andon ? 0 : 0.95;
+    const headY = andon ? 3.42 : 6.2;
+    const poles = new THREE.InstancedMesh(
+      andon ? mergeSimple(andon.post) : poleMerged,
+      new THREE.MeshLambertMaterial({ color: andon ? "#3a2a20" : "#3b4048" }),
+      n,
+    );
     this.lampHeadMat = new THREE.MeshBasicMaterial({ color: "#ffd9a0", toneMapped: false });
     const heads = new THREE.InstancedMesh(headGeo, this.lampHeadMat, n);
     const m = new THREE.Matrix4();
@@ -706,17 +720,23 @@ export class Town {
       m.makeRotationY(yaw).setPosition(x, y, z);
       poles.setMatrixAt(i, m);
       heads.setMatrixAt(i, m);
-      const hx = x + lampDir[i * 2] * 0.95,
-        hz = z + lampDir[i * 2 + 1] * 0.95;
-      halo.push(hx, y + 6.2, hz);
+      const hx = x + lampDir[i * 2] * reach,
+        hz = z + lampDir[i * 2 + 1] * reach;
+      halo.push(hx, y + headY, hz);
       glow.add(hx, hz, 14, 0.78);
       glow.village?.add(x, z, lampDir[i * 2], lampDir[i * 2 + 1], 17, 7.5, 0.73, true);
-      lights.push({ x: hx, y: y + 5.8, z: hz, color: warm, intensity: 70, distance: 22, highNightScale: glow.village?.contains(hx, hz) ? 0.72 : 1 });
+      lights.push({ x: hx, y: y + headY - 0.4, z: hz, color: warm, intensity: 70, distance: 22, highNightScale: glow.village?.contains(hx, hz) ? 0.72 : 1 });
     }
     poles.computeBoundingSphere();
     heads.computeBoundingSphere();
     const lampHalo = haloPoints(halo, "#ffcf8a", 3.4);
     this.group.add(poles, heads, lampHalo);
+    if (andon) {
+      const caps = new THREE.InstancedMesh(lampPostSnow(), new THREE.MeshLambertMaterial({ color: "#eef3fa" }), n);
+      caps.instanceMatrix = poles.instanceMatrix;
+      caps.computeBoundingSphere();
+      this.group.add(caps);
+    }
     this.lampMeshes = { poles, heads, halo: lampHalo, yaw: lampYaw };
 
     const signHalo: number[] = [];
@@ -745,7 +765,21 @@ export class Town {
       glow.village?.add(gx, gz, dx, dz, 8, 3.7, 0.55);
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
-    if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, signBoard));
+    if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, JAPAN ? kanban : signBoard));
+    if (JAPAN) {
+      const cloth = venueSignMesh(
+        this.venueFronts.map((v) => {
+          const d = this.doors.find((q) => q.venue === v.venue)!;
+          return { venue: v.venue, x: d.x + d.nx * 0.55, y: v.base + 2.02, z: d.z + d.nz * 0.55, yaw: Math.atan2(d.nx, d.nz) };
+        }),
+        noren,
+      );
+      const flat = cloth.material as THREE.MeshBasicMaterial;
+      cloth.material = new THREE.MeshLambertMaterial({ map: flat.map, emissiveMap: flat.map, emissive: new THREE.Color("#5a3c20") });
+      cloth.geometry.computeVertexNormals();
+      cloth.name = "noren";
+      this.group.add(cloth);
+    }
     this.group.add(haloPoints(signHalo, "#ffb070", 5));
     for (let i = 0; i < this.hanging.length; i += 12) {
       const sm = LK.canvasSigns(this.hanging.slice(i, i + 12), 128);
@@ -848,7 +882,7 @@ export class Town {
     const pal = PALETTE[bd.kind] ?? PALETTE.other;
     // style: pedestrian-core walls, Levin tori bands. Never draws from `r` (keeps the shared sequence).
     const lm = bd.landmark;
-    const coreEdges = this.coreStreets && !lm && bd.kind !== "cabin" && bd.kind !== "industrial" ? this.coreStreets.edges(pts) : [];
+    const coreEdges = !JAPAN && this.coreStreets && !lm && bd.kind !== "cabin" && bd.kind !== "industrial" ? this.coreStreets.edges(pts) : [];
     const coreAll = coreEdges.length > 0 || lm === "iihku";
     const style: LK.LookStyle = {
       core: new Set(lm === "iihku" ? pts.map((_, i) => i) : coreEdges),
@@ -858,7 +892,8 @@ export class Town {
     };
     this.cur = style;
     col.set(bd.wallColor ?? pal[Math.floor(r() * pal.length)]);
-    if (coreAll && !lm) col.copy(LK.coreColor(bd.id));
+    if (JAPAN) col.set(japanWall(bd.id, !!bd.logs));
+    else if (coreAll && !lm) col.copy(LK.coreColor(bd.id));
     else if (!lm) col.set(wallColorFor(bd.id, bd.kind, bd.logs ?? bd.kind === "cabin") ?? col);
     col.multiplyScalar(0.92 + r() * 0.16);
     const color = col.clone();
@@ -867,6 +902,7 @@ export class Town {
     if (!banded) addWalls(walls, pts, low - 0.5, top, ground, color);
 
     const isLog = bd.logs ?? bd.kind === "cabin";
+    const build = JAPAN ? buildOf(bd, area) : null;
     const roofCol = new THREE.Color(bd.roofColor ?? ["#2b2d30", "#3a3d42", "#4a3328"][Math.floor(r() * 3)]);
     const variedRoof = lm ? undefined : roofColorFor(bd.id, bd.kind);
     if (variedRoof) roofCol.set(variedRoof);
@@ -874,18 +910,21 @@ export class Town {
     const pitch = bd.pitch ?? (bd.kind === "industrial" ? 12 : bd.kind === "cabin" || bd.kind === "house" || area < 160 ? 36 : 20);
     const trimPick = r();
     const bareR = r();
-    const trimCol = trimColorFor(bd, roofCol, color, isLog, trimPick, coreAll);
+    const trimCol = JAPAN ? new THREE.Color("#3a2a20") : trimColorFor(bd, roofCol, color, isLog, trimPick, coreAll);
     const deep = rebuilt && (lm === "levintori" || lm === "oldpals" || lm === "iihku" || lm === "chapel");
     const info = buildRoof(roofs, walls, pts, top, {
       shape: bd.roof ?? "gabled",
-      pitch,
+      pitch: build === "farmhouse" ? 56 : build === "inn" ? 38 : build ? 30 : pitch,
       roof: roofCol,
       trim: trimCol,
       wall: color.clone().multiplyScalar(isLog ? 0.92 : 0.97),
-      overhang: roofOverhang(bd, deep, shed, isLog),
-      maxRise: roofMaxRise(bd, deep, isLog),
+      overhang: build === "inn" ? 1.25 : build === "farmhouse" ? 0.7 : roofOverhang(bd, deep, shed, isLog),
+      maxRise: build === "farmhouse" ? 9.5 : build ? 7 : roofMaxRise(bd, deep, isLog),
       bare: pitch >= 30 && bareR < 0.35 && !shed ? 0.45 + bareR * 2.2 : 0,
-      terrace: !!bd.terrace,
+      terrace: !JAPAN && !!bd.terrace,
+      snowCountry: build
+        ? { snow: build === "shed" ? 0.5 : build === "farmhouse" ? 0.75 : 0.95, thatch: build === "farmhouse", hipGable: build === "inn" }
+        : undefined,
       sideScore: (x, z, nx, nz) => {
         const rd = q.nearestRoad(x + nx * 3, z + nz * 3);
         return rd ? rd.edge : 20;
@@ -969,7 +1008,7 @@ export class Town {
   ): void {
     for (const info of infos) {
       for (const ch of info.chimneys.slice(0, 1)) {
-        if (bd.landmark === "chapel" || !(bd.kind === "cabin" || bd.kind === "house" || isLog || r() < 0.4)) continue;
+        if (JAPAN || bd.landmark === "chapel" || !(bd.kind === "cabin" || bd.kind === "house" || isLog || r() < 0.4)) continue;
         const [x, y, z, ty] = ch;
         D.add(P.chimney, place(x, y - 0.4, z, 0, 1, ty - y + 0.4, 1, m));
         this.chimneys.push(x, ty + 0.25, z);
@@ -979,7 +1018,7 @@ export class Town {
           const len = Math.hypot(e[3] - e[0], e[5] - e[2]);
           for (let s = 0.3; s < len - 0.3; s += 0.35 + r() * 0.9) {
             const t = s / len;
-            const L = 0.08 + r() * r() * 0.7;
+            const L = (0.08 + r() * r() * 0.7) * (JAPAN ? 1.7 : 1);
             D.add(P.icicle, place(e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t + 0.02, e[2] + (e[5] - e[2]) * t, 0, 1, L, 1, m));
           }
         }
@@ -1116,7 +1155,7 @@ export class Town {
       const e: EdgeFrame = { ax, az, ux, uz, nx, nz, len };
       const balconyEdge =
         (bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6;
-      if (balconyEdge) edgeBalconies(bd, i, e, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r);
+      if (balconyEdge && !JAPAN) edgeBalconies(bd, i, e, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r);
       edgeApron(i === doorEdge, doorS, e, hf, D);
       if (bd.kind !== "industrial") edgeGlow(e, u0, lit, glow);
     }
@@ -1186,7 +1225,7 @@ export class Town {
         if (convexEnd) board(D, F, len - w, len + dep, yb, yt, dep, cornerCL);
       }
 
-      if ((bd.logs ?? kind === "cabin") && len > 1.5) {
+      if (!JAPAN && (bd.logs ?? kind === "cabin") && len > 1.5) {
         const k0 = Math.ceil((plinthTop - ground) / logH),
           k1 = Math.floor((top - ground) / logH) - 1;
         for (let k = k0; k <= k1; k++) {
@@ -1196,7 +1235,8 @@ export class Town {
         }
       }
 
-      if (belt && len > 2) {
+      if (JAPAN) this.pentRoofs(D, Fn, F, bd, ground, top, len, isDoor ? doorS : -99, convexStart, convexEnd, doorY);
+      else if (belt && len > 2) {
         for (let lv = 1; ground + lv * CELL_M < top - 1; lv++) {
           const y = ground + lv * CELL_M;
           const segs: [number, number][] =
@@ -1214,7 +1254,38 @@ export class Town {
       if (kind === "industrial") continue;
       this.facadeWindows(bd, hf, t, Fn, F, i, u0, len, ground, top, doorY, doorS, doorW, isDoor, store, trimC, sillC, ex.glaze);
     }
+    if (JAPAN) for (const g of ex.info.gables) if (g.rise > 1.2) gableFrame(Fn, g);
     if (kind !== "industrial" && bd.landmark !== "chapel") this.gableWindows(ex.info, ex.walls, Fn, t, trimC, sillC, bd.landmark === "station");
+  }
+
+  private pentRoofs(
+    D: MeshBuilder,
+    Fn: MeshBuilder,
+    F: WallFrame,
+    bd: BuildingData,
+    ground: number,
+    top: number,
+    len: number,
+    doorS: number,
+    convexStart: boolean,
+    convexEnd: boolean,
+    doorY: number,
+  ): void {
+    if (len < 2.2) return;
+    for (let lv = 1; ground + lv * CELL_M < top - 1; lv++) {
+      const y = ground + lv * CELL_M;
+      const dep = lv === 1 ? 1.15 : 0.8;
+      const [s0, s1] = [convexStart ? -dep * 0.9 : 0, convexEnd ? len + dep * 0.9 : len];
+      const gap = lv === 1 && y - 0.4 < doorY + 2.75 && doorS > 0;
+      for (const [a, b] of gap
+        ? [
+            [s0, doorS - 1.9],
+            [doorS + 1.9, s1],
+          ]
+        : [[s0, s1]])
+        if (b - a > 0.5) pentRoof(D, F, a, b, y, dep, lv === 1 ? 0.55 : 0.42);
+      if (len > 5 && (bd.kind === "hotel" || LK.hashStr(bd.id, 75) % 3 === 0)) railing(Fn, F, 0.15, len - 0.15, y + 0.42, 0.55);
+    }
   }
 
   private facadeColours(bd: BuildingData, color: THREE.Color, r: () => number) {
@@ -1274,7 +1345,7 @@ export class Town {
       plinthC.copy(LK.LOOK.stone);
     }
     if (bd.landmark === "hulluporo") beltC.set("#8e2a22");
-    const cornerCL = st?.coreAll || bd.landmark === "oldpals" ? LK.LOOK.white : cornerC;
+    const cornerCL = JAPAN ? new THREE.Color("#33241b") : st?.coreAll || bd.landmark === "oldpals" ? LK.LOOK.white : cornerC;
     const logSide = color.clone().multiplyScalar(1.05);
     const logGrain = color.clone().lerp(new THREE.Color("#c9a06a"), 0.55);
     return { trimC, sillC, plinthC, cornerCL, beltC, logSide, logGrain };
@@ -1349,7 +1420,8 @@ export class Town {
           if (gy0 < h + 0.55) continue;
           const gz = glaze.get(i);
           if (gz && gy1 > gz[0] - 0.3 && gy0 < gz[1] + 0.3) continue;
-          windowKit(Fn, F, gx0, gx1, gy0, gy1, trimC, sillC);
+          if (JAPAN) shojiFrame(Fn, F, gx0, gx1, gy0, gy1, row === 0);
+          else windowKit(Fn, F, gx0, gx1, gy0, gy1, trimC, sillC);
           if (!this.sinking) {
             let wl = this.windows.get(bd.id);
             if (!wl) this.windows.set(bd.id, (wl = []));
@@ -1410,7 +1482,8 @@ export class Town {
           [u1, v1],
           [u0, v1],
         ]);
-        windowKit(Fn, F, s0, s1, y0, y1, trimC, sillC);
+        if (JAPAN) shojiFrame(Fn, F, s0, s1, y0, y1, false);
+        else windowKit(Fn, F, s0, s1, y0, y1, trimC, sillC);
       }
     }
   }
@@ -1542,7 +1615,7 @@ export class Town {
   }
 
   setNight(n: number): void {
-    this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = 0.8 + 1.0 * n;
+    this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = JAPAN ? 1.7 + 0.9 * n : 0.8 + 1.0 * n;
     this.wallMat.color.setScalar(1.15 + 0.75 * n);
     this.logMat.color.setScalar(1.25 + 0.9 * n);
     this.roofMat.color.setScalar(1 + 0.15 * n);
@@ -1555,6 +1628,23 @@ export class Town {
     for (const d of this.details) deferredMeshes.show(d.mesh, Math.hypot(d.cx - p.x, d.cz - p.z) < (d.fine ? d.range * k : d.range));
     for (const s of this.signs) s.visible = Math.hypot(s.position.x - p.x, s.position.z - p.z) < 600;
   }
+}
+
+/** The building stands where it stands; its landmark look, height and walls are what a snow-country village would build. */
+function asJapanese(bd: BuildingData): BuildingData {
+  const shrine = bd.landmark === "chapel";
+  const levels = Math.max(bd.levels || 1, bd.kind === "hotel" ? 3 : bd.kind === "apartments" || bd.kind === "commercial" ? 2 : 1);
+  return {
+    ...bd,
+    was: undefined,
+    landmark: undefined,
+    wallColor: undefined,
+    roofColor: undefined,
+    roof: "gabled",
+    levels,
+    height: Math.max(bd.height || 0, levels * 3 + 0.2),
+    logs: shrine || isBoarded(bd.id, bd.kind),
+  } as BuildingData;
 }
 
 function distToOutline(x: number, z: number, pts: Pt[]): number {

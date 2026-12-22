@@ -1,4 +1,5 @@
 // Polar-night sky: gradient dome with moon, stars, aurora, lights and fog.
+import { JAPAN } from "../render/japan/mode";
 import * as THREE from "three";
 import { rng } from "./util";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
@@ -74,6 +75,15 @@ const DAY_CLOUD = {
   hemiI: 2.1,
   dir: new THREE.Color("#e2e5ea"),
 };
+if (JAPAN) {
+  DAY_CLOUD.zenith.set("#8f9db1");
+  DAY_CLOUD.mid.set("#a7b4c5");
+  DAY_CLOUD.horizon.set("#c2ccd8");
+  DAY_CLOUD.lit.set("#bcc7d4");
+  DAY_CLOUD.hemiSky.set("#e3ebf5");
+  DAY_CLOUD.hemiGround.set("#8fa0b8");
+  DAY_CLOUD.hemiI = 2.5;
+}
 const _oc = new THREE.Color();
 const _aur = new THREE.Color("#5dffa0");
 const MID_NIGHT = new THREE.Color("#081232");
@@ -332,7 +342,7 @@ export class Sky {
       .copy(GLOW_AM)
       .lerp(GLOW_PM, THREE.MathUtils.smoothstep(h, 10.5, 13.5))
       .lerp(GLOW_DUSK, 1 - THREE.MathUtils.smoothstep(sunDeg, 0, 12));
-    u.uRidge.value = (1 - 0.75 * weather.cloud) * (0.35 + 0.65 * weather.visibility);
+    u.uRidge.value = (1 - (JAPAN ? 0 : 0.75) * weather.cloud) * (0.35 + 0.65 * weather.visibility);
     const cl = weather.cloud;
     if (cl > 0) {
       (u.uMid.value as THREE.Color).lerp(_oc.copy(OVERCAST.night).lerp(OVERCAST.day, t), cl * 0.85);
@@ -433,6 +443,7 @@ export class Sky {
     // Apply snow visibility after the sun has chosen the sky palette and clear-air range.
     const snow = THREE.MathUtils.smoothstep(fallingSnowVisual(), 0.26, 0.83);
     const storm = stormVisual(bz);
+    if (JAPAN) this.fog.far *= 1 - 0.5 * THREE.MathUtils.smoothstep(weather.cloud, 0.4, 0.9) * t;
     if (snow > 0 || storm > 0) {
       this.fog.far *= 1 - snow * 0.38;
       this.fog.far = THREE.MathUtils.lerp(this.fog.far, Math.min(this.fog.far, 70), storm);
@@ -495,6 +506,6 @@ export class Sky {
     this.cloudZ += dt * (0.0015 + 0.003 * weather.windZ);
     (this.domeMat.uniforms.uCloudOff.value as THREE.Vector2).set(this.cloudX, this.cloudZ);
     this.aurora.setLow(quality.tier === "low");
-    this.aurora.update(dt, this.auroraVis(), weather.activity);
+    this.aurora.update(dt, this.auroraVis() * (JAPAN ? 0.4 : 1), weather.activity);
   }
 }

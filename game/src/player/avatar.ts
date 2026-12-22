@@ -1,3 +1,6 @@
+import { JAPAN } from "../render/japan/mode";
+import { porterLook } from "../npc/body/japan";
+import { PorterProps } from "./japanProps";
 import { localFightPose } from "../combat/localPose";
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
@@ -43,6 +46,7 @@ import { climbPoseLocal } from "./climbPose";
 import { isHotTubSeat } from "../world/seats";
 import type { GrabKind } from "../sim/tricks";
 
+const PORTER = porterLook();
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: false, skiFall: false, nx: 0, ny: 1, nz: 0 };
 const _fq = new THREE.Quaternion();
 const _fq2 = new THREE.Quaternion();
@@ -97,6 +101,8 @@ export class Avatar {
   private batch = new CharacterBatch(1, "player");
   look = playerLook();
   private renderedHead = new THREE.Vector3();
+  private readonly porter = JAPAN ? new PorterProps() : null;
+  private carrying = false;
   private target: Pose = newPose();
   pose: Pose = newPose();
   private bathing = false;
@@ -151,6 +157,7 @@ export class Avatar {
     this.batch.glow.value = 0.12;
     this.root.add(this.batch.group, this.chair, this.gondola);
     this.chair.visible = this.gondola.visible = false;
+    if (this.porter) this.root.add(this.porter.group);
     if (features) for (const l of features.lifts) this.liftTypes.set(l.id, l.type);
   }
 
@@ -167,6 +174,7 @@ export class Avatar {
   }
 
   get renderedLook() {
+    if (JAPAN && !this.bathing) return PORTER;
     const look = playerShirt.on ? shirtLook(this.look) : this.look;
     return this.bathing ? bareLook(look) : look;
   }
@@ -213,6 +221,7 @@ export class Avatar {
     this.chair.visible = liftType === "chair_lift";
     this.gondola.visible = liftType === "gondola";
     if (mode !== "walk") gaitReset(this.gt);
+    this.carrying = false;
     let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, slopePitch, dt, time);
     const h = this.hold;
     rate = this.holdPose(t, p, mode, time, rate);
@@ -279,6 +288,8 @@ export class Avatar {
     this.batch.begin();
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
+    const grips = this.porter && this.batch.grips;
+    if (this.porter && grips) this.porter.follow(this.carrying, grips[1], grips[0], yaw);
   }
 
   private trackMotion(p: PlayerState, st: Stats, mode: string, previousMode: string, dt: number): void {
@@ -394,6 +405,10 @@ export class Avatar {
     if (st.hasSkis && !this.skisAway) {
       if (this.board) boardOnShoulder(t);
       else skisOnShoulder(t);
+    }
+    if (this.porter) {
+      this.carrying = !st.hasSkis || this.skisAway;
+      if (this.carrying) this.porter.pose(t);
     }
     drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
     const fx = -Math.sin(p.yaw),

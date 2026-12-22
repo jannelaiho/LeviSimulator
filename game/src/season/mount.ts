@@ -1,3 +1,4 @@
+import { JAPAN } from "../render/japan/mode";
 import * as THREE from "three";
 import { cueHand } from "../hands/cue";
 import type { SimState } from "../sim/types";
@@ -323,12 +324,12 @@ export class SeasonWx {
     sc.width = 256;
     sc.height = 64;
     const sx2 = sc.getContext("2d")!;
-    sx2.fillStyle = "#ffd23a";
+    sx2.fillStyle = JAPAN ? "#f2efe4" : "#ffd23a";
     sx2.fillRect(0, 0, 256, 64);
     sx2.fillStyle = "#8a1c1c";
     sx2.font = "bold 30px sans-serif";
     sx2.textAlign = "center";
-    sx2.fillText("RAKETTI-RASSE", 128, 42);
+    sx2.fillText(JAPAN ? "花火" : "RAKETTI-RASSE", 128, 42);
     const signM = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) }));
     signM.position.set(0, 2.5, 0.92);
     this.stand.add(hut, signM);

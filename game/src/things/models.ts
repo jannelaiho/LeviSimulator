@@ -1,3 +1,4 @@
+import { JAPAN } from "../render/japan/mode";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -40,8 +41,8 @@ function face(w: number, h: number, x: number, y: number, z: number, uv: [number
 function bodyParts(kind: MachineKind): THREE.BufferGeometry[] {
   if (kind === "atm")
     return [
-      box(0.78, 1.55, 0.6, 0, 0.775, 0, "#4e5f4c"),
-      box(0.84, 0.12, 0.66, 0, 1.6, 0, "#8f978c"),
+      box(0.78, 1.55, 0.6, 0, 0.775, 0, JAPAN ? "#3a2a20" : "#4e5f4c"),
+      box(0.84, 0.12, 0.66, 0, 1.6, 0, JAPAN ? "#5a4230" : "#8f978c"),
       box(0.84, 0.36, 0.08, 0, 1.86, -0.27, "#e6e7e2"),
       box(0.6, 0.06, 0.18, 0, 1.0, 0.36, "#2a2e33"),
       box(0.9, 0.12, 0.7, 0, 1.69, 0.02, "#f2f4f6"),
@@ -74,14 +75,14 @@ function atlas(): THREE.CanvasTexture {
   g.font = "bold 70px sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText("RAHAA", W / 4, H * 0.875);
+  g.fillText(JAPAN ? "現金" : "RAHAA", W / 4, H * 0.875);
   g.fillStyle = "#3f6a6c";
   g.fillRect(0, H * 0.5, W / 2, H * 0.25);
   g.fillStyle = "#e9f4ff";
   g.font = "bold 30px sans-serif";
-  g.fillText("TERVETULOA", W / 4, H * 0.59);
+  g.fillText(JAPAN ? "いらっしゃいませ" : "TERVETULOA", W / 4, H * 0.59);
   g.font = "22px sans-serif";
-  g.fillText("insert card · syötä kortti", W / 4, H * 0.67);
+  g.fillText(JAPAN ? "カードをどうぞ" : "insert card · syötä kortti", W / 4, H * 0.67);
   g.fillStyle = "#1a2430";
   g.fillRect(W / 2, 0, W / 2, H);
   const cols = ["#2a6cff", "#ffcf33", "#ff5a3c", "#3cc46a", "#ff7ad9", "#e8e8e8", "#8a4f2a"];

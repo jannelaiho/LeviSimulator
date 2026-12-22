@@ -1,3 +1,5 @@
+import { JAPAN } from "../../render/japan/mode";
+import { HANTEN_GLSL } from "./japan";
 import type { Joints } from "./mesh";
 
 const TEXEL = 25 * 3;
@@ -257,8 +259,10 @@ void tailored(inout vec3 col, inout float ro, bool sleeve, float s, float ax, fl
   }
 }
 
+${JAPAN ? HANTEN_GLSL : ""}
 void jacket(inout vec3 col, inout float ro, bool sleeve, float s) {
   float ax = abs(vB.x), y = vB.y - TORSO_Y;
+  ${JAPAN ? "if (CLOTH > 5) { hanten(col, ro, sleeve, s, ax, y); return; }" : ""}
   bool chest = vBN.z < 0.0 && !sleeve;
   float yoke = NECK * 0.62;
   if (on(0) && (sleeve ? s < 0.075 : y > yoke)) col = vC2;

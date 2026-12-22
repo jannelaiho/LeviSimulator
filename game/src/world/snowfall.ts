@@ -1,4 +1,5 @@
 // GPU-animated particles: gentle snowfall around the camera (stronger, wind-blown on the fell top),
+import { JAPAN } from "../render/japan/mode";
 import * as THREE from "three";
 import { rng } from "./util";
 import { weather } from "../render/weather";
@@ -189,7 +190,7 @@ export class Snowfall {
     const storm = stormVisual();
     (u.uSnowStyle.value as THREE.Vector2).set(fallingSnowVisual(), storm);
     (u.uVelocity.value as THREE.Vector2).set(weather.windX + w * 0.85, weather.windZ + w * 0.5);
-    u.uScale.value = viewportH * 0.5 * (1 + 0.9 * weather.snow);
+    u.uScale.value = viewportH * 0.5 * (1 + 0.9 * weather.snow) * (JAPAN ? 1.8 : 1);
     const nu = this.near.mat.uniforms;
     const on = quality.spec.nearSnow && n > 0;
     this.near.points.visible = on;

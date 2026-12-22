@@ -1,3 +1,4 @@
+import { JAPAN } from "./japan/mode";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -80,6 +81,12 @@ const GRADE: GradeKey[] = [
   [14.5, [0.96, 0.99, 1.07], [1.12, 1.05, 0.95], 1.06, [0.004, 0.006, 0.011]],
   [16.8, NIGHT_KEY[1], NIGHT_KEY[2], NIGHT_KEY[3], NIGHT_KEY[4]],
 ];
+if (JAPAN)
+  for (const k of GRADE.slice(1, 4)) {
+    k[1] = [0.94, 0.98, 1.07];
+    k[2] = [1.12, 1.08, 1.01];
+    k[3] = 1.08;
+  }
 const INDOOR_KEY: GradeKey = [0, [0.95, 0.96, 1.06], [1.06, 1.0, 0.92], 1.08, [0.004, 0.002, 0.004]];
 const NO_LIFT: GradeKey[4] = [0, 0, 0];
 
@@ -206,7 +213,7 @@ export class Graphics {
   applyStyle(): void {
     const s = this.spec;
     const c = this.composer;
-    const want = !!c && ((s.outlines && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
+    const want = !!c && ((s.outlines && stylePrefs.outlines && !JAPAN) || (s.ao > 0 && stylePrefs.lighting));
     if (want && !this.style) this.style = new StylePass(s.msaa);
     if (c && this.style) {
       const p0 = c.passes[0];
@@ -215,7 +222,7 @@ export class Graphics {
       }
       this.style.setSamples(s.msaa);
       this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
-      this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
+      this.style.line = s.outlines && stylePrefs.outlines && !JAPAN ? 1 : 0;
       this.style.lineFar = s.ao > 0 ? 150 : 110;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
@@ -354,7 +361,7 @@ export class Graphics {
       TERRAIN_SHADE_P[2] = SUN_HAZE_DIR[3] = 0;
     }
     const lit = this.spec.styleLight && stylePrefs.lighting;
-    STYLE_L[0] = lit ? 0.5 : 0;
+    STYLE_L[0] = lit && !JAPAN ? 0.5 : 0;
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);

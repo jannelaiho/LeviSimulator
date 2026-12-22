@@ -1,7 +1,9 @@
+import { JAPAN } from "../render/japan/mode";
+import { japanVillager } from "./body/japan";
 import * as THREE from "three";
 import { FEAT, type Look } from "./rig";
 import { CHARACTER_BODY_ENABLED } from "../flags";
-import { castLook, type RoleName } from "./body/cast";
+import { castLook, castOf, type RoleName } from "./body/cast";
 import type { Rng } from "./rng";
 
 const C = (h: string) => new THREE.Color(h);
@@ -151,6 +153,7 @@ export function makeLook(r: Rng, outfit: Outfit, role?: RoleName | null): Look {
     seed: r.next(),
   };
   const cast = CHARACTER_BODY_ENABLED && role !== null ? castLook(look, outfit, role) : look;
+  if (JAPAN) return japanVillager(cast, castOf(cast));
   return lookTweak ? lookTweak(cast, outfit) : cast;
 }
 

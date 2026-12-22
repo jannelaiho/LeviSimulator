@@ -1703,6 +1703,9 @@ export class CharacterBatch {
   reserve = 0;
   private appended = false;
   private body: BodyMeshes | null = null;
+  get grips(): THREE.Matrix4[] | null {
+    return this.body?.grips ?? null;
+  }
 
   constructor(
     readonly capacity: number,

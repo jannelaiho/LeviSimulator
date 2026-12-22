@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { JAPAN } from "../render/japan/mode";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
@@ -49,7 +50,7 @@ export interface Hut {
 }
 
 const QID = "skibuddy";
-const BRAND = "#13a3c9";
+const BRAND = JAPAN ? "#33241b" : "#13a3c9";
 const HUT_COUNTER_M = 1.5;
 const HUT_COUNTER_HALF = 2.2;
 const HUT_SERVE_HALF = 1.9;
@@ -111,10 +112,10 @@ function signTexture(): THREE.CanvasTexture {
   c.fillStyle = "#11161c";
   c.font = "700 50px 'DIN Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif";
   c.textBaseline = "middle";
-  c.fillText("SKIBUDDY", 128, 36);
+  c.fillText(JAPAN ? "貸スキー" : "SKIBUDDY", 128, 36);
   c.fillStyle = "#1d6f86";
   c.font = "600 26px 'DIN Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif";
-  c.fillText("SKI HIRE · LIFT PASSES · RE-ISSUE", 130, 74);
+  c.fillText(JAPAN ? "リフト券・スキー・ストック" : "SKI HIRE · LIFT PASSES · RE-ISSUE", 130, 74);
   signTex = new THREE.CanvasTexture(cv);
   signTex.colorSpace = THREE.SRGBColorSpace;
   signTex.anisotropy = 4;
@@ -130,10 +131,10 @@ function hutGeometry(): THREE.BufferGeometry {
   const g: THREE.BufferGeometry[] = [];
   g.push(part(6.0, 3.9, 2.44, 0, 0.65, 0, T));
   g.push(part(6.04, 0.28, 2.48, 0, 2.2, 0, W));
-  for (let i = -5; i <= 5; i++) g.push(part(0.06, 2.3, 0.04, i * 0.55, 1.25, -1.24, "#0f8aa8"));
-  for (const i of [-5, -4, -3, 3, 4, 5]) g.push(part(0.06, 2.3, 0.04, i * 0.55, 1.25, 1.24, "#0f8aa8"));
-  g.push(part(0.08, 2.6, 2.5, -3.0, 1.3, 0, "#0f8aa8"));
-  g.push(part(0.08, 2.6, 2.5, 3.0, 1.3, 0, "#0f8aa8"));
+  for (let i = -5; i <= 5; i++) g.push(part(0.06, 2.3, 0.04, i * 0.55, 1.25, -1.24, JAPAN ? "#5a4230" : "#0f8aa8"));
+  for (const i of [-5, -4, -3, 3, 4, 5]) g.push(part(0.06, 2.3, 0.04, i * 0.55, 1.25, 1.24, JAPAN ? "#5a4230" : "#0f8aa8"));
+  g.push(part(0.08, 2.6, 2.5, -3.0, 1.3, 0, JAPAN ? "#5a4230" : "#0f8aa8"));
+  g.push(part(0.08, 2.6, 2.5, 3.0, 1.3, 0, JAPAN ? "#5a4230" : "#0f8aa8"));
   g.push(part(3.1, 1.15, 0.06, 0, 1.6, 1.21, D));
   g.push(part(3.4, 0.1, 0.55, 0, 1.02, 1.45, WOOD));
   g.push(part(3.7, 0.07, 1.15, 0, 2.38, 1.72, W, 0.32));

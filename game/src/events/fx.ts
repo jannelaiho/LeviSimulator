@@ -1,3 +1,4 @@
+import { JAPAN } from "../render/japan/mode";
 import { highWeather } from "../world/stormVisual";
 import * as THREE from "three";
 import { audio } from "../audio";
@@ -255,7 +256,7 @@ export class Aurora {
           float vert = smoothstep(0.0, 0.08, v) * exp(-v * 2.2);
           float edge = smoothstep(0.0, 0.15, u) * smoothstep(1.0, 0.85, u);
           float a = rays * band * vert * edge * uAmt * 1.8;
-          vec3 col = mix(vec3(0.1, 1.0, 0.45), vec3(0.75, 0.2, 0.9), smoothstep(0.25, 0.9, v));
+          ${JAPAN ? "a *= 0.3 * smoothstep(0.62, 0.1, v); vec3 col = mix(vec3(0.3, 0.95, 0.72), vec3(0.3, 0.45, 0.9), smoothstep(0.1, 0.6, v)); if (a > 0.0) { gl_FragColor = vec4(col * a, 1.0);\n#include <colorspace_fragment>\nreturn; }" : "vec3 col = mix(vec3(0.1, 1.0, 0.45), vec3(0.75, 0.2, 0.9), smoothstep(0.25, 0.9, v));"}
           col += vec3(0.9, 0.1, 0.3) * smoothstep(0.0, 0.05, v) * (1.0 - smoothstep(0.05, 0.12, v)) * 0.5;
           gl_FragColor = vec4(col * a, 1.0);
           #include <colorspace_fragment>

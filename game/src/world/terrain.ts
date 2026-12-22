@@ -342,7 +342,7 @@ if (pcov > 0.0) {
   float sf = fract(a / 4.6);
   float seam = 1.0 - smoothstep(0.03, 0.18, min(sf, 1.0 - sf) * 4.6);
   col *= 1.0 - seam * 0.07 * pcov * (1.0 - mog) * (1.0 - uPowder);
-  col = mix(col, vec3(0.8, 0.82, 0.88) * (0.96 + 0.06 * n2), pcov * uPowder * 0.7); // a fresh, untracked white
+  col = mix(col, vec3(0.8, 0.82, 0.88) * mix(1.0, 1.12, uSunUp) * (0.96 + 0.06 * n2), pcov * uPowder * 0.7); // a fresh, untracked white
   // ski tracks and a snowboard trench, gently curving down the run
   float tr = 0.0, rim = 0.0, side = 0.0;
   for (int k = 0; k < 3; k++) {

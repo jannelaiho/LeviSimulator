@@ -1,9 +1,9 @@
 import { defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
-import { noteOn, saveNote } from "../events/done";
+import { noteOn } from "../events/done";
 import { notify } from "../ui/notif";
-import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, windowAt, type Window } from "./rules";
+import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, windowAt, WON_KEY, type Window } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -12,7 +12,6 @@ declare module "../features/context" {
 }
 
 export const PIKE_QID = "pike";
-const WON_KEY = "levi.pike.won";
 /** second field of a "done": the prize is paid. A third field of 1 says to somebody else than the sender, who may have left */
 const PAID = 1;
 /** a clock that jumps this long (game minutes) in one frame has skipped time that the room lives through */
@@ -176,8 +175,6 @@ export default defineFeature("pikefrenzy", {
           storeWin(claimKey);
         }
         landed = 0;
-        const tripDay = `${Math.floor(f.state.time / 1440) + 1}`;
-        saveNote(WON_KEY, tripDay, tripDay);
         ctx.push({ type: "pike", kg: landedKg });
         ctx.toast("You landed the giant pike first! The whole lake saw it.", "good");
         phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);

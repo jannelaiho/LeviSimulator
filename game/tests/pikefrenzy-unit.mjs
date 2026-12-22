@@ -279,19 +279,35 @@ const reopened = (character) => {
   R.openTrip(character);
   return player("", 5000, 0, false);
 };
-const winAlone = (character) => {
-  const p = reopened(character);
+const TRIP_TIME = 5000;
+const land = (p, character) => {
   p.ice.onGiant(17);
   p.tick();
   p.tick(R.HOLD_S + 0.1);
-  return p.paid.length;
+  Object.assign(character, { time: TRIP_TIME, stats: { money: 0, fun: 0 } });
+  for (const command of p.paid) R.applyPikeCommand(character, command);
+  return character.stats.money;
 };
+const winAlone = (character) => land(reopened(character), character);
 storage.removeItem("levi.pike.won");
 const anna = {};
-ok(winAlone(anna) === 1 && storage.getItem("levi.pike.won") === null, "a pike landed offline is paid and kept out of the browser's own notes");
+ok(winAlone(anna) === R.PRIZE_EURO && storage.getItem("levi.pike.won") === null, "a pike landed offline is paid and kept out of the browser's own notes");
 const kept = JSON.parse(JSON.stringify(anna));
 ok(winAlone(kept) === 0, "after a reload the same character is not paid again that day");
-ok(winAlone({}) === 1, "another character still gets the pike that day");
+ok(winAlone({}) === R.PRIZE_EURO, "another character still gets the pike that day");
+const unpaid = reopened({});
+const closedEarly = {};
+R.openTrip(closedEarly);
+unpaid.ice.onGiant(17);
+unpaid.tick();
+unpaid.tick(R.HOLD_S + 0.1);
+ok(unpaid.paid.length === 1 && !closedEarly.claims, "a page closed before the money is paid leaves no mark, so the pike can be won again");
+const online = {};
+R.openTrip(online);
+const roomFrenzy = Array.from({ length: 200 }, (_, i) => i + 10).find((d) => R.windowAt((d - 1) * 1440 + (TRIP_TIME % 1440)));
+ok(land(player("a", TRIP_TIME, roomFrenzy - DAY), online) === R.PRIZE_EURO, "a pike landed online is paid");
+storage.removeItem("levi.pike.won");
+ok(winAlone(online) === 0, "and is that character's one pike of the trip day, also offline");
 
 const s = { stats: { money: 10, fun: 5 } };
 R.applyPikeCommand(s, { type: "pike", kg: 16 });

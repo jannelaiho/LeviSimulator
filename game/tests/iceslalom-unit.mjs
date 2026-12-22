@@ -172,6 +172,9 @@ ok(visit(kept)() === 0, "after a reload the same character is not paid again tha
 ok(visit(kept, { tripDay: 6 })() > 0, "the next day pays again");
 ok(visit({})() > 0, "another character still gets the prize that day");
 ok(visit({}, { online: true })() > 0 && visit({}, { online: true })() === 0, "online the browser remembers the prize");
+storage.removeItem(PAID);
+const tabs = [visit({}, { online: true }), visit({}, { online: true })];
+ok(tabs[0]() > 0 && tabs[1]() === 0, "also when two tabs were open before the first one won it");
 ok(storage.getItem(PAID) === String(WORLD_DAY), "and in the form the versions before read");
 
 if (bad) process.exit(1);

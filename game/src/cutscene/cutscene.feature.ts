@@ -129,7 +129,8 @@ export default defineFeature("cutscene", {
       net.emoteBits = () => (player.playing ? LISTEN_BITS : (prevBits?.() ?? 0));
     }
 
-    ctx.onPromptOverride(() => (player.playing ? "" : noteT > 0 ? note : null));
+    ctx.onPromptOverride(() => (player.playing ? "" : null));
+    ctx.onPromptNote(() => (noteT > 0 ? note : null));
 
     const onReplay = (e: MouseEvent) => {
       const b = (e.target as Element | null)?.closest?.<HTMLElement>("[data-replay]");

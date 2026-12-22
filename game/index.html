@@ -27,7 +27,7 @@
   </head>
   <body>
     <div id="app"></div>
-    <div id="first-load"><p>Flying to Kittilä…</p><span role="status">Downloading the game…</span><i aria-hidden="true"></i><button type="button" hidden onclick="location.reload()">Try again</button></div>
+    <div id="first-load"><p>Flying to Kittilä…</p><span role="status">Downloading the game…</span><i aria-hidden="true"></i><button type="button" hidden>Try again</button></div>
     <script>
       window.firstLoadFailed = (why) => {
         const o = document.getElementById("first-load");
@@ -37,6 +37,7 @@
         o.querySelector("i").hidden = true;
         o.querySelector("button").hidden = false;
       };
+      document.querySelector("#first-load button").addEventListener("click", () => location.reload());
       addEventListener("error", (e) => e.target.tagName === "SCRIPT" && firstLoadFailed(), true);
     </script>
     <script type="module" src="/src/start.ts"></script>

@@ -273,6 +273,7 @@ const { THREE } = M;
     drive,
     onDispose() {},
     onPromptOverride() {},
+    onPromptNote() {},
     onFrame: (_at, f) => (frame = f),
     debug: (_id, d) => (debug = d),
   });

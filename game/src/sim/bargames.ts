@@ -1,4 +1,5 @@
 import { clamp, pick, toast, skipTime } from "./state";
+import { partyOf } from "./party";
 import type { SimState } from "./types";
 import type { BarGameCommand } from "./bargamesTypes";
 export type { BarGameCommand } from "./bargamesTypes";
@@ -65,6 +66,10 @@ export function applyBarGameCommand(s: SimState, c: BarGameCommand): void {
   const secs = clamp(c.n ?? 0, 0, 60);
   st.energy = clamp(st.energy - 3 - secs * 0.3, 0, 100);
   if (c.outcome === "win") {
+    if (bet && !c.friend) {
+      const P = partyOf(s);
+      P.armWon = (P.armWon ?? 0) + 1;
+    }
     st.money += bet;
     st.fun += 12 + bet * 0.3;
     return say(s, line(s, c.friend ? FRIEND_WIN : ARM_WIN, c) + (bet ? ` (+€${bet})` : ""), "good");

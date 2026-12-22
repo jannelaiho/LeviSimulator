@@ -275,7 +275,7 @@ function mountPrizeDeer(ctx: AppContext) {
     }
     check(s);
   });
-  ctx.onPromptOverride(() => (lineT > 0 ? line : null));
+  ctx.onPromptNote(() => (lineT > 0 ? line : null));
   ctx.onDispose(() => boards?.dispose());
   ctx.debug("prizeDeer", { residents, link, boards: () => boards });
 }

@@ -588,7 +588,7 @@ export class ThingsGlue {
             w: "shovel",
             key: `things:shovel:${q.id}`,
             respawn: 240,
-            text: 'You "borrow" a snow shovel. Driveways pay €14 a go, they say.',
+            text: 'You "borrow" a snow shovel. Driveways pay €8 to €16 a go, they say.',
           },
         });
         owner(s, c, "borrowing a neighbour's shovel", 0.25);
@@ -749,6 +749,8 @@ function atmChoice(e: MenuEntry): Choice {
   switch (e.id) {
     case "atm:withdraw":
       return { id: e.id, label: e.label.replace(/\s*\(.*$/, ""), full: e.label, sub: aside };
+    case "atm:repay":
+      return { id: e.id, label: "Pay the overdraft", full: e.label, sub: /€\d+/.exec(e.label)?.[0] };
     case "atm:limit":
       return { id: e.id, label: "Withdraw", full: e.label, sub: "limit used up", disabled: true };
     case "atm:parents":

@@ -1,3 +1,4 @@
+import { apiAddress } from "../net/serverAddress";
 import { drawFiltered } from "../canvasFilter";
 import type { Net } from "../net";
 import { FEED_CAPTION_MAX, FEED_COMMENT_MAX, FEED_KEY_RE, FEED_PAGE, type FeedComment, type FeedPost, readCommentPush } from "../net/feedProto";
@@ -135,17 +136,6 @@ function loadStore(): Store {
   };
 }
 
-function feedBase(): string {
-  const q = new URLSearchParams(location.search).get("server");
-  const env = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
-  const ws = q || env;
-  if (ws && /^wss?:\/\//.test(ws)) {
-    const u = new URL(ws);
-    return `${u.protocol === "wss:" ? "https:" : "http:"}//${u.host}/api/feed`;
-  }
-  return "/api/feed";
-}
-
 export function feedJpeg(gl: HTMLCanvasElement, filterCss: string, tint: string | null): string {
   const side = Math.min(gl.width, gl.height);
   const sx = (gl.width - side) / 2,
@@ -194,7 +184,7 @@ export interface PostMeta {
 
 export class FrostaFeed {
   private st = loadStore();
-  private base = feedBase();
+  private base = apiAddress("/api/feed");
   private sheet: HTMLDivElement;
   private sheetImg: HTMLImageElement;
   private sheetIn: HTMLInputElement;

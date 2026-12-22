@@ -253,6 +253,26 @@ go(host);
 toasts.length = 0;
 goats.hear(9, "Testi", "open", [0]);
 goats.hear(9, "Testi", "open", [1]);
+const L = M.LINES;
+const messages = [
+  L.gave("glühwein"),
+  L.back("sausage", "fireside armchair"),
+  L.tookDecor("fireside armchair"),
+  L.tookFare(13),
+  L.broke,
+  L.coat,
+  L.off,
+  L.gone,
+  L.heard,
+  L.heardBand,
+  L.gaveFriend("sausage", "SneakyReindeer40"),
+  L.gotFromFriend("SneakyReindeer40"),
+  ...L.share.map((line) => line(15)),
+];
+ok(
+  messages.every((m) => m.length <= 80),
+  `every message fits two lines on a phone: ${messages.filter((m) => m.length > 80).join(" | ")}`,
+);
 ok(toasts.length === 1 && toasts[0] === M.LINES.heard, "only the cabin knocked on hears it");
 goats.hear(9, "Testi", "prog", [1]);
 host.interior = null;

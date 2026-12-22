@@ -15,23 +15,24 @@ export interface Site {
 export const PAD_R = 6.5;
 const ROOM = 2;
 const LEVEL = 1.1;
-const STEP = 7;
 const MAX_R = 420;
 const RING = 8;
+/** what a search looks for: the level radius, the open room round it, metres between the places it tries, and how far it goes */
+const PAD_FIT = { radius: PAD_R, room: ROOM, step: 7, maxR: MAX_R };
 
-export function findSite(from: readonly [number, number], p: Probes): Site | null {
-  for (let r = 0; r <= MAX_R; r += STEP) {
-    const n = r === 0 ? 1 : Math.ceil((Math.PI * 2 * r) / STEP);
+export function findSite(from: readonly [number, number], p: Probes, fit = PAD_FIT): Site | null {
+  for (let r = 0; r <= fit.maxR; r += fit.step) {
+    const n = r === 0 ? 1 : Math.ceil((Math.PI * 2 * r) / fit.step);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const x = from[0] + Math.cos(a) * r;
       const z = from[1] + Math.sin(a) * r;
-      if (!p.clear(x, z, PAD_R + ROOM)) continue;
+      if (!p.clear(x, z, fit.radius + fit.room)) continue;
       let lo = Infinity;
       let hi = -Infinity;
       for (let k = 0; k <= RING; k++) {
         const b = (k / RING) * Math.PI * 2;
-        const h = k === RING ? p.heightAt(x, z) : p.heightAt(x + Math.cos(b) * PAD_R, z + Math.sin(b) * PAD_R);
+        const h = k === RING ? p.heightAt(x, z) : p.heightAt(x + Math.cos(b) * fit.radius, z + Math.sin(b) * fit.radius);
         lo = Math.min(lo, h);
         hi = Math.max(hi, h);
       }

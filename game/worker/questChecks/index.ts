@@ -4,6 +4,7 @@ import "./bargame";
 import "./bolt";
 import "./cannon";
 import "./conga";
+import "./contest";
 import "./fallentree";
 import "./fishnet";
 import "./hands";

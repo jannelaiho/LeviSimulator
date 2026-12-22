@@ -335,7 +335,7 @@ export default defineFeature("coldspot", {
       }),
     );
     ctx.onDispose(registerAction({ id: "cold:look", key: "Q", priority: PRIORITY.skis - 50, label: (s) => lookLabel(st, s), run: (s) => useLook(st, s) }));
-    ctx.onPromptOverride((s) => (st.look && !atPost(st, s) ? lookText(st) : st.lineT > 0 ? st.line : null));
+    ctx.onPromptOverride((s) => (st.lineT > 0 ? st.line : st.look && !atPost(st, s) ? lookText(st) : null));
     ctx.onFrame("afterNpcs", (f) => {
       if (f.playing) update(st, f.paused ? 0 : f.dt, f.state);
     });

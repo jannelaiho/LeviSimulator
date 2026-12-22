@@ -270,7 +270,7 @@ ok(
 
   const w = mk();
   let paces = 0;
-  w.run(150, () => 500 + 3 * Math.sin((paces += 0.05)));
+  w.run(150, () => 500 + 4 * Math.sin((paces += 0.1)));
   ok(w.glue.heard(day, at) === 0, "someone pottering about on the same road is not paid as a chaser");
 
   const drop = mk();

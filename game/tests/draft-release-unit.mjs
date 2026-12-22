@@ -45,6 +45,7 @@ fs.writeFileSync(
   `#!/bin/sh
 printf 'git %s\\n' "$*" >> "$CALL_LOG"
 case "$1" in
+  show) printf '{"version":"%s"}\\n' "\${PACKAGE_VERSION:-0.1.0}" ;;
   rev-list) printf '%s\\n' 'deadbeef' ;;
   ls-remote)
     ref=\${4:-$3}
@@ -119,37 +120,14 @@ try {
     "an older queued workflow cannot move the draft backward",
   );
 
-  const chosenRun = run({ mainSha: "newer", releaseSha: "checked" });
-  check(chosenRun.status === 0 && chosenRun.calls.includes("--target checked"), "a release may be made from a checked commit behind main");
-
-  const formatted = buildReleaseNotes(
-    [
-      {
-        number: 2,
-        mergeCommit: { oid: "two" },
-        body: "Related to #23\n\n## Release notes\n\n**Fixes**\n\n- A fix.\n\n## Screenshots\n\n![Fix](https://github.com/owner/repo/blob/pr-assets/pr/fix/example/fix.png?raw=true)",
-      },
-      {
-        number: 1,
-        mergeCommit: { oid: "one" },
-        closingIssuesReferences: [
-          { number: 10, url: "https://github.com/owner/repo/issues/10" },
-          { number: 20, url: "https://github.com/other/repo/issues/20" },
-        ],
-        body: "Closes #10\n\n## Release notes\n\n**Features**\n\n- A feature.\n\n**Known issues**\n\n- One issue.\n\n## Screenshots\n\n![Feature](https://github.com/owner/repo/blob/pr-assets/pr/feat/example/feature.png?raw=true)",
-      },
-      { number: 3, mergeCommit: { oid: "outside-range" }, title: "Out of range PR", body: "No release notes section." },
-      {
-        number: 4,
-        mergeCommit: { oid: "four" },
-        title: "Keep the creator usable without a live preview",
-        body: "## What changed\n\n- Keep creator controls available.\n",
-      },
-      { number: 5, mergeCommit: { oid: "five" }, title: "Improve loading reliability", body: "## Release notes\n\nNo categorized bullets were supplied." },
-    ],
-    ["one", "two", "four", "five"],
-    "owner/repo",
+  const bumpedDraft =
+    '[{"id":42,"draft":true,"tag_name":"v0.3.0","created_at":"2"},{"draft":false,"prerelease":false,"tag_name":"v0.2.0","published_at":"2026-12-06T18:24:46Z"}]';
+  const chosenRun = run({ mainSha: "newer", releaseSha: "checked", releases: bumpedDraft });
+  check(
+    chosenRun.status === 0 && chosenRun.calls.includes("--target checked") && chosenRun.calls.includes("git show checked:game/package.json"),
+    "a release may be made from a checked commit behind main",
   );
+  check(chosenRun.calls.includes("--tag v0.2.1 "), "a release from an older commit does not take a version bumped after it");
   check(
     formatted.indexOf("## Features") >= 0 && formatted.indexOf("## Features") < formatted.indexOf("## Fixes"),
     "release note categories are emitted in configured order",

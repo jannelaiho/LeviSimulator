@@ -46,12 +46,13 @@ latest_published=$(printf '%s\n' "$releases" |
 published_tag=$(printf '%s\n' "$latest_published" | jq -r '.tag_name // empty')
 published_at=$(printf '%s\n' "$latest_published" | jq -r '.published_at // empty')
 
+package_json=$(git show "$sha:game/package.json")
 package_version=$(
-  node -e '
-    const version = require(process.argv[1]).version
+  printf '%s' "$package_json" | node -e '
+    const version = JSON.parse(require("fs").readFileSync(0, "utf8")).version
     if (!/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)) process.exit(1)
     console.log(version)
-  ' ./game/package.json
+  '
 ) || {
   echo "release: game/package.json has an invalid semantic version" >&2
   exit 1
@@ -75,7 +76,7 @@ version=$(
     }
   ' "$package_version" "$published_semver"
 )
-if printf '%s\n' "$draft_tag" |
+if [ -z "${RELEASE_SHA:-}" ] && printf '%s\n' "$draft_tag" |
   grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 then
   draft_version=${draft_tag#v}

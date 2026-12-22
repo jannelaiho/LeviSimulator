@@ -534,7 +534,13 @@ async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) 
           L.world.cullTerrain(L.camera);
         }
         window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
+        // the game culls by distance around each frame it draws on phones and low graphics
+        if (!indoors) {
+          window.__cull?.capFog(L.scene);
+          window.__cull?.distanceCull(L.scene, L.camera);
+        }
         window.__gfx.render(indoors ? L.interiors.scene : L.scene, L.camera, !indoors);
+        window.__cull?.restoreCull();
         return r;
       },
       { cam, last },

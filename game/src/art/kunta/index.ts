@@ -9,8 +9,8 @@ import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawLampPool, drawSp
 import { townPlan } from "./map";
 import { squareExtras } from "./paperwork";
 import { patchChunks } from "./patch";
-import { drawBody } from "./people";
 import { calmFloor, cutMist, inkPanorama, inkWater, municipalLayout, paintRoomMaterials, printSign } from "./rooms";
+import { drawBody, drawCrowd, printParts, snowMaster } from "./people";
 import { StripScreen } from "./screen";
 import { SNOW, SNOW_GLOW } from "./snow";
 import css from "./ui.css?inline";
@@ -45,6 +45,8 @@ export default {
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
     roomPlan: municipalLayout,
     squareTree: () => ({ lean: () => 0, starY: 12.5, girth: 0.112 }),
+    peopleParts: printParts,
+    snowShoveller: snowMaster,
   },
   materials: {
     aurora: hide,
@@ -65,6 +67,7 @@ export default {
     lampPools: drawLampPool,
     beacons: drawBeacon,
     beaconIcons: drawBeaconIcon,
+    people: drawCrowd,
     signs: mark("KUNTA_RAW"),
     smoke: flatPuff,
     cannonSpray: flatPuff,

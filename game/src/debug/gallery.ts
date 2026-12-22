@@ -1,4 +1,4 @@
-import { type ArtFrame, artOnSky, artScreen } from "../art/hooks";
+import { artOnSky, artScreen } from "../art/hooks";
 import * as THREE from "three";
 import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
@@ -176,8 +176,22 @@ if (screen) {
   };
   artOnSky()?.({ hours: Number(q.get("hour")) || 12, ...day });
   camera.updateMatrixWorld();
-  screen.setSize(width, height);
-  screen.render(renderer, { scene, camera, outdoor, night: Number(q.get("night")) || 0, time: 1, dt: 0 } as unknown as ArtFrame);
+  screen.setSize(width, height, 4);
+  const none = new Float32Array(4);
+  const night = Number(q.get("night")) || 0;
+  screen.render(renderer, {
+    scene,
+    camera,
+    outdoor,
+    night,
+    time: 1,
+    dt: 0,
+    focus: new THREE.Vector3(),
+    lightSteps: none,
+    rim: none,
+    bloom: null,
+    picture: null,
+  });
 } else renderer.render(scene, camera);
 const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute("position").count) / 3;
 document.body.dataset.tris = JSON.stringify(

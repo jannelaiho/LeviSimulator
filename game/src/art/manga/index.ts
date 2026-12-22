@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
-import { sagBuilding } from "./buildings";
+import { gigGear } from "./gear";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { inkBody, inkCrowd, inkParts } from "./people";
@@ -31,7 +31,7 @@ export default {
   shaders: { snowNormal: (today) => `surfN.xz *= 0.12;\n${today}` },
   values: {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: 1.15 }),
-    shadow: (today) => ({ ...today, size: 2048, radius: 1 }),
+    shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
     peopleParts: inkParts,
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },
@@ -48,6 +48,6 @@ export default {
     tree: (type, lod) => mangaTree(type as 0 | 1 | 2 | 3, lod > 0),
     treeCards: mangaImpostor,
     villageSpruce: () => mangaSpruce(5),
-    bendBuilding: sagBuilding,
+    playerCarries: gigGear,
   },
 } satisfies ArtStyle;

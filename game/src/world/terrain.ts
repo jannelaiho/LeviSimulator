@@ -152,6 +152,13 @@ uniform vec3 uHiSquare, uIceHorizon, uIceZenith;
 uniform float uSnowDay;
 uniform float uSunUp;
 float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec4 hsh4(vec2 p) {
+  vec4 q = fract(mod(p, 1024.0).xyxy * vec4(0.1031, 0.1030, 0.0973, 0.1099));
+  q += dot(q, q.wzxy + 33.33);
+  return fract((q.xxyz + q.yzzw) * q.zywx);
+}
+#define GLINT_SPACING_PX 6.0
+#define GLINT_CELL_M 0.03
 float nz(vec2 p) { return texture2D(uDetail, p).r; }
 ${VILLAGE_LIGHT_GLSL}
 `;
@@ -478,32 +485,37 @@ if (uHiDetail > 0.5) {
   totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.82) * scatter * uSnowDay * (1.0 - lake) * (1.0 - rmask) * (1.0 - fr * 0.6) * 0.2;
 #endif
 }
-// sparkling snow crystals near the viewer, twinkling as the camera moves
-if (uHiDetail > 0.5) {
-  // High tier: each crystal is a tiny mirror with its own tilt, so it flashes only when the sun's half-vector
-  // lines up with it: glints move as the camera moves and vanish with the sun.
+// Snow crystals: each cell holds one tiny mirror that flashes when its tilt lines up with the sun, or with a lamp
+// overhead after dark. Cells grow with the pixel's footprint, so a glint stays about a pixel wide at any distance.
 #if NUM_DIR_LIGHTS > 0
-  vec3 Lw = transformDirectionByInverseViewMatrix(directionalLights[0].direction, viewMatrix);
-  vec3 Hw = normalize(Lw + normalize(cameraPosition - vWPos));
-  vec2 gp = mat2(0.8, 0.6, -0.6, 0.8) * wp * 16.0;
-  vec2 gc = floor(gp);
-  vec2 gf = fract(gp) - 0.5 - (vec2(hsh(gc + 3.3), hsh(gc + 8.1)) - 0.5) * 0.5;
-  vec3 fn = normalize(vec3((hsh(gc + 1.7) - 0.5) * 1.4, 1.0, (hsh(gc + 5.9) - 0.5) * 1.4));
-  float lobe = smoothstep(0.982, 0.997, dot(fn, Hw));
-  // a glint smaller than a pixel would shimmer: widen it and spend the same energy
-  float pxC = length(fwidth(wp)) * 16.0;
-  float rad = max(0.16, pxC * 0.9);
-  float gl = lobe * (1.0 - smoothstep(rad * 0.4, rad, length(gf))) * min(1.0, 0.0256 / (rad * rad));
-  float lit = clamp(dot(directionalLights[0].color, vec3(0.333)), 0.0, 1.0);
-  gl *= (1.0 - smoothstep(10.0, 45.0, dist)) * (1.0 - rmask) * (1.0 - lake) * lit * (1.0 - smoothstep(0.3, 0.6, slope));
-  vec3 gcol = mix(vec3(1.0, 0.97, 0.92), vec3(0.75, 0.9, 1.0), hsh(gc + 11.3));
-  totalEmissiveRadiance += gcol * gl * (1.2 + glow * 1.6);
-#endif
-} else {
-  float spk2 = step(mix(0.993, 0.986, deepP), hsh(floor(wp * 13.0) + floor(dot(cameraPosition, vec3(0.37, 0.21, 0.29)) * 3.0)));
-  spk2 *= (1.0 - smoothstep(5.0, mix(30.0, 45.0, deepP), dist)) * (1.0 - rmask) * (1.0 - smoothstep(0.3, 0.6, slope));
-  totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * spk2 * (0.1 + glow * 1.6);
+{
+  float glintF = (1.0 - smoothstep(12.0, 55.0, dist)) * (1.0 - rmask) * (1.0 - lake) * (1.0 - smoothstep(0.3, 0.6, slope));
+  vec2 pxX = dFdx(wp), pxY = dFdy(wp);
+  float pxArea = pxX.x * pxY.y - pxX.y * pxY.x;
+  if (glintF > 0.001 && abs(pxArea) > 1e-10) {
+    vec3 sunL = transformDirectionByInverseViewMatrix(directionalLights[0].direction, viewMatrix);
+    vec3 toEye = normalize(cameraPosition - vWPos);
+    vec3 sunH = normalize(sunL + toEye), lampH = normalize(vec3(0.0, 1.0, 0.0) + toEye);
+    float sunLit = smoothstep(0.0, 0.6, uSunUp) * smoothstep(0.4, 2.0, dot(directionalLights[0].color, vec3(0.333))) * smoothstep(0.0, 0.12, dot(normal, directionalLights[0].direction));
+    float lampLit = glow * uGlowStrength;
+    float lod = max(0.0, log2(max(length(pxX), length(pxY)) * GLINT_SPACING_PX / GLINT_CELL_M));
+    for (int k = 0; k < 2; k++) {
+      float level = floor(lod) + float(k);
+      float cell = GLINT_CELL_M * exp2(level);
+      vec2 gp = mat2(0.8, 0.6, -0.6, 0.8) * wp / cell;
+      vec4 rnd = hsh4(floor(gp) + level * 37.0);
+      vec2 rel = (fract(gp) - 0.2 - 0.6 * rnd.xy) * mat2(0.8, 0.6, -0.6, 0.8) * cell;
+      vec2 offPx = vec2(rel.x * pxY.y - rel.y * pxY.x, rel.y * pxX.x - rel.x * pxX.y) / pxArea;
+      float dotF = 1.0 - smoothstep(0.35, 1.25, length(offPx));
+      vec2 tilt = rnd.zw * 2.0 - 1.0;
+      vec3 facet = normalize(vec3(tilt * (0.4 + 1.1 * tilt * tilt), 1.0).xzy);
+      float flash = smoothstep(0.982, 0.997, dot(facet, sunH)) * sunLit + smoothstep(0.985, 0.998, dot(facet, lampH)) * lampLit;
+      float share = k == 0 ? 1.0 - fract(lod) : fract(lod);
+      totalEmissiveRadiance += mix(vec3(1.0, 0.97, 0.92), vec3(0.75, 0.9, 1.0), rnd.x) * dotF * flash * share * glintF * 1.4;
+    }
+  }
 }
+#endif
 `;
 
 function terrainMaterial(

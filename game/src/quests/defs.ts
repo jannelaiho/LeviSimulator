@@ -183,6 +183,8 @@ export interface QuestDef {
 }
 
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
+export const handsFull = (c: QCtx): string => (c.s.carry?.hand?.sips ? "your hands are full: finish that drink first" : "");
+
 const giverT = (c: QCtx, id: GiverId, icon = "❗"): Target => ({ ...c.giver(id), label: `Talk to ${GIVERS[id].name}`, icon });
 export const REINDEER_PACE = 8;
 export const lostT = (r: QuestRun, name: string, icon: string): Target => ({ x: r.x, z: r.z, label: `${name} (go back for him)`, icon });
@@ -236,6 +238,7 @@ export const QUESTS: QuestDef[] = [
             return b ? { ...b, label: "Nearest bar (lonkero to go)", icon: "🍺" } : null;
           })()
         : giverT(c, "teemu", "🍋"),
+    progress: (r, c) => (r.step === 0 ? handsFull(c) : ""),
     onTurnIn(r, c) {
       const h = c.s.carry?.hand;
       const sipped = !!h && h.sips < h.total;

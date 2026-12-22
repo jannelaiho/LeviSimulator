@@ -1,4 +1,5 @@
 import type { Pt2, QCtx, QuestDef, QuestExtra, QuestRun, Target } from "../quests/defs";
+import { handsFull } from "../quests/defs";
 
 const TASTING_S = 40;
 const FIND_R = 6;
@@ -216,6 +217,7 @@ const saunaNight: QuestDef = {
             return b ? { ...b, label: "Nearest bar (lonkero to go)", icon: "🍺" } : null;
           })()
         : { ...c.giver("teemu"), label: "Teemu's mökki", icon: "🧖" },
+  progress: (r, c) => (r.step === 1 ? handsFull(c) : ""),
   onTurnIn(r, c) {
     if (c.s.carry) c.s.carry.hand = null;
     return '"A host\'s lonkero!" Teemu opens the sauna door. The guests cheer. The sauna is, for once, hot.';

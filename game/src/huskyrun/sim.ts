@@ -102,9 +102,18 @@ export interface CalmResult {
   approachSpeed: number;
 }
 
+const chasePay = (chased: number): number => Math.min(PAY_CHASE_MAX, Math.max(0, chased) * PAY_CHASE_PER_M);
+const fastPay = (teamSpeed: number): number => PAY_FAST_MAX * clamp((teamSpeed - V_TIRED) / (V_START - V_TIRED), 0, 1);
+
 export function calmPay(r: CalmResult): number {
-  const chase = Math.min(PAY_CHASE_MAX, Math.max(0, r.chased) * PAY_CHASE_PER_M);
-  const fast = PAY_FAST_MAX * clamp((r.teamSpeed - V_TIRED) / (V_START - V_TIRED), 0, 1);
+  const chase = chasePay(r.chased);
+  const fast = fastPay(r.teamSpeed);
   const gentle = PAY_GENTLE_MAX * clamp((GENTLE_NONE - r.approachSpeed) / (GENTLE_NONE - GENTLE_FULL), 0, 1);
   return Math.round(PAY_BASE + chase + fast + gentle);
+}
+
+export const HELP_MIN_M = 100;
+
+export function helperPay(chased: number, teamSpeed: number): number {
+  return chased < HELP_MIN_M ? 0 : Math.round(chasePay(chased) + fastPay(teamSpeed) / 2);
 }

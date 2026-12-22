@@ -1,14 +1,19 @@
 import { build } from "esbuild";
 
+const saved = new Map();
+globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) };
+
 const out = await build({
   stdin: {
-    contents: `export * from "./src/huskyrun/sim.ts"; export { Path } from "./src/events/path.ts";`,
+    contents: `export * from "./src/huskyrun/sim.ts"; export { Path } from "./src/events/path.ts"; export * from "./src/huskyrun/proto.ts"; export * from "./src/huskyrun/share.ts"; export { HuskyRunGlue, freeHands } from "./src/huskyrun/husky.feature.ts"; export { validQuest } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
   bundle: true,
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   format: "esm",
   platform: "neutral",
+  mainFields: ["module", "main"],
   write: false,
   logLevel: "silent",
 });
@@ -116,5 +121,129 @@ ok(pay(400, 5, 2) > pay(100, 5, 2), "a longer chase pays more");
 ok(pay(300, 8, 2) > pay(300, 4, 2), "calming a faster team pays more");
 ok(pay(300, 5, 1) > pay(300, 5, 6), "walking up gently pays more than charging in");
 ok(floor < 40 && ceil > 40, "the old flat 40 now sits between the worst and best outcomes");
+
+ok(M.helperPay(0, M.V_START) === 0 && M.helperPay(M.HELP_MIN_M - 1, M.V_START) === 0, "a bystander who did not chase is not paid");
+ok(M.helperPay(M.HELP_MIN_M, M.V_TIRED) > 0 && M.helperPay(600, 7) > M.helperPay(200, 7), "a helper is paid for the chase");
+ok(
+  [100, 400, 900, 5000].every((c) => [M.V_TIRED, 6, M.V_START].every((v) => M.helperPay(c, v) < pay(c, v, 9))),
+  "for the same chase the one who calms the dogs always earns more than a helper",
+);
+
+ok(M.validHusky("done", [600, 12345]) && M.validHusky("done", [0, 0]), "a catch is relayed");
+ok(!M.validHusky("prog", [600, 1]) && !M.validHusky("done", [600]) && !M.validHusky("done", [600, 1, 2]), "other ops and wrong lengths are refused");
+ok(
+  [
+    [-1, 5],
+    [1.5, 5],
+    ["600", 5],
+    [600, -1],
+    [600, 0.5],
+    [600, 1e7],
+    [600, "x"],
+  ].every((d) => !M.validHusky("done", d)),
+  "values out of range or of another type are refused",
+);
+const relayed = M.validQuest("done", M.HUSKY_QID, [600, 12345]);
+ok(relayed?.data[0] === 600 && relayed.data[1] === 12345, "a server that does not know the message still relays it unchanged");
+
+{
+  const n = new M.CatchNews();
+  ok(n.outgoing(1, 610) === null, "nothing to tell before a catch");
+  n.tell(600, 500, 780);
+  ok(String(n.outgoing(0.016, 610)) === "600,500", "a catch is told at once");
+  ok(n.outgoing(1, 611) === null && n.outgoing(M.REPEAT_SECS, 615) !== null, "and again every few seconds for late joiners");
+  n.unsent();
+  ok(n.outgoing(0.5, 616) === null && n.outgoing(0.6, 616) !== null, "one the relay refused is retried soon");
+  ok(n.outgoing(99, 780) === null && n.outgoing(99, 700) === null, "it stops when the happening ends");
+}
+
+{
+  const h = { id: "2:husky:0", kind: "husky", start: 600, end: 780 };
+  const mk = () => {
+    saved.clear();
+    const c = { time: 600, shown: null, hidden: false, active: h };
+    const lead = { x: 0, z: 0 };
+    const view = {
+      lead,
+      group: { visible: true },
+      hide() {
+        c.hidden = true;
+      },
+      show(r, stop, dist, speed) {
+        c.hidden = false;
+        c.shown = { dist, speed };
+        M.dogAtDist(r, stop, dist, 0, o);
+        lead.x = o[0];
+        lead.z = o[1];
+      },
+    };
+    const glue = new M.HuskyRunGlue(view, { active: () => c.active, road: () => road, stop: () => 500, time: () => c.time });
+    const run = (secs, x, z) => {
+      for (let i = 0; i < secs * 10; i++) {
+        c.time += 0.1 * 0.5;
+        glue.update(c.time, x(c.time), z ?? 0);
+      }
+    };
+    return { glue, c, run, lead };
+  };
+  const chaser = (lead) => {
+    let x = 500;
+    return () => (x += Math.sign(lead.x - x) * 0.4);
+  };
+
+  const a = mk();
+  a.run(40, chaser(a.lead));
+  ok(a.glue.calm() >= M.PAY_BASE, "the catcher is paid");
+  const [start, at] = a.glue.news.outgoing(0, a.c.time);
+  const paidOnce = a.glue.calm();
+  ok(paidOnce === 0, "the catcher cannot calm the same team twice");
+
+  const b = mk();
+  b.run(40, chaser(b.lead));
+  ok(b.glue.heard(start + 1, at) === 0 && b.glue.calmedAt < 0, "a catch of another team is ignored");
+  ok(b.glue.heard(start, 100 * 100) === 0 && b.glue.calmedAt < 0, "a catch from the future is ignored");
+  const eur = b.glue.heard(start, at);
+  ok(eur > 0, "a friend who chased the team is paid when someone else calms it");
+  ok(b.glue.heard(start, at) === 0, "hearing it again pays nothing more");
+  ok(!b.glue.canCalm(b.lead.x, b.lead.z) && b.glue.calm() === 0, "nobody can calm it again");
+  ok(b.glue.news.outgoing(9, b.c.time) === null, "only the catcher tells the room");
+  a.run(1, () => 0);
+  b.run(1, () => 0);
+  ok(Math.abs(a.c.shown.dist - b.c.shown.dist) < 0.2 && b.c.shown.speed === 0, "both see the team stand at the same spot");
+  b.run(M.MUSHER_TOTAL_SECS + 1, () => 0);
+  ok(b.c.hidden && b.glue.live === null, "the friend sees the musher take the team away");
+  ok([...saved.values()].includes(h.id), "a reload keeps the friend's team gone");
+
+  const far = mk();
+  far.run(40, () => 5000);
+  ok(far.glue.heard(start, at) === 0 && far.glue.calmedAt >= 0, "someone far away is not paid, but the run ends for them too");
+
+  const late = mk();
+  late.run(120, () => 5000);
+  late.glue.heard(start, at);
+  late.run(0.1, () => 5000);
+  ok(late.c.hidden, "a player who joins after the handover does not find the team loose");
+
+  const p = mk();
+  const q = mk();
+  p.run(40, () => 0);
+  q.run(41, () => 0);
+  p.glue.calm();
+  q.glue.calm();
+  const np = p.glue.news.outgoing(0, 0);
+  const nq = q.glue.news.outgoing(0, 0);
+  p.glue.heard(...nq);
+  q.glue.heard(...np);
+  ok(Math.abs(p.glue.calmedAt - q.glue.calmedAt) < 0.01, "two catches at the same moment settle on the earlier one");
+
+  const s = (over, player) => ({ interior: null, blackout: null, brawl: null, ...over, player: { mode: "walk", bench: null, ...player } });
+  ok(M.freeHands(s({}, {})) && M.freeHands(s({}, { mode: "ski" })), "on foot or skis outdoors you can calm the dogs");
+  ok(
+    ![s({ interior: { id: "x" } }), s({ blackout: { t: 1 } }), s({ brawl: { downT: 1 } }), s({}, { bench: { key: "b" } }), s({}, { mode: "drive" })].some(
+      M.freeHands,
+    ),
+    "not indoors, blacked out, knocked down, on a bench or driving",
+  );
+}
 
 process.exit(bad ? 1 : 0);

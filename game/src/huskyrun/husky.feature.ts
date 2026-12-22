@@ -1,13 +1,16 @@
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { defineFeature } from "../features/context";
 import { registerAction, PRIORITY } from "../player/actions";
-import type { Happening } from "../events/schedule";
+import { seedT, type Happening } from "../events/schedule";
+import type { SimState } from "../sim";
+import { TIME_SCALE } from "../sim/timeScale";
 import { Actors } from "../events/actors";
 import type { Act } from "../events/actors";
 import {
   dogAt,
   dogAtDist,
   driveAway,
+  helperPay,
   MUSHER_ARRIVE_SECS,
   MUSHER_FADE_SECS,
   MUSHER_GREET_SECS,
@@ -20,6 +23,8 @@ import {
   runSpeed,
   TEAM_SIZE,
 } from "./sim";
+import { HUSKY_QID, validHusky } from "./proto";
+import { CatchNews } from "./share";
 import { HuskyRunView } from "./view";
 
 declare module "../features/context" {
@@ -32,8 +37,14 @@ export const CALM_R = 4.5;
 const CLAIMED_KEY = "levi.husky.calmed";
 export const line = (eur: number): string =>
   `🐕 The dogs flop down panting at your feet. A musher jogs up, out of breath, and drives the team home. She presses €${eur} into your hand.`;
+export const helperLine = (nick: string, eur: number): string => `🐕 ${nick} calms the dogs. The musher saw you chasing them too and slips you €${eur}.`;
 const CHASE_NEAR = 150;
 const CHASE_SPEED_MAX = 20;
+
+const CLOCK_SLACK_SECS = 5;
+
+export const freeHands = (s: SimState): boolean =>
+  !s.interior && !s.blackout && (s.player.mode === "walk" || s.player.mode === "ski") && !s.player.bench && !(s.brawl?.downT ?? 0);
 
 const FUR_HAT = (l: { hatType: number }): void => {
   l.hatType = 2;
@@ -50,6 +61,7 @@ export class HuskyRunGlue {
   private last = { x: 0, z: 0, t: -1 };
   private readonly a = [0, 0, 0, 0];
   private readonly drv = { dist: 0, speed: 0 };
+  readonly news = new CatchNews();
   readonly musher = { on: false, x: 0, z: 0, yaw: 0, act: "idle" as Act, speed: 0 };
 
   constructor(
@@ -142,12 +154,32 @@ export class HuskyRunGlue {
   calm(): number {
     const h = this.live;
     if (!h || this.calmedAt >= 0) return 0;
-    this.calmTime = this.o.time();
-    this.calmedAt = this.calmTime - h.start;
+    this.settle(h, this.o.time() - h.start);
+    this.news.tell(Math.round(seedT(h)), Math.round(realSecs(this.calmedAt) * 100), h.end);
+    return calmPay({ chased: this.chased, teamSpeed: runSpeed(realSecs(this.calmedAt), realSecs(h.end - h.start)), approachSpeed: this.approach });
+  }
+
+  heard(start: number, centisecs: number): number {
+    const h = this.live;
+    if (!h || Math.round(seedT(h)) !== start) return 0;
+    const at = (centisecs / 100) * TIME_SCALE;
+    const now = this.o.time() - h.start;
+    if (!(at >= 0 && at <= h.end - h.start) || at > now + CLOCK_SLACK_SECS * TIME_SCALE) return 0;
+    if (this.calmedAt >= 0) {
+      if (at < this.calmedAt) this.settle(h, at);
+      return 0;
+    }
+    const near = this.last.t >= 0 && Math.hypot(this.view.lead.x - this.last.x, this.view.lead.z - this.last.z) < CHASE_NEAR;
+    this.settle(h, Math.min(at, now));
+    return near ? helperPay(this.chased, runSpeed(realSecs(this.calmedAt), realSecs(h.end - h.start))) : 0;
+  }
+
+  private settle(h: Happening, at: number): void {
+    this.calmedAt = at;
+    this.calmTime = h.start + at;
     this.remember(h.id);
     // the HUD line, beacon and map marker stop following the leader at once
     doneEncounters.add(h.id);
-    return calmPay({ chased: this.chased, teamSpeed: runSpeed(realSecs(this.calmedAt), realSecs(h.end - h.start)), approachSpeed: this.approach });
   }
 
   private finish(h: Happening): void {
@@ -185,9 +217,11 @@ export class HuskyRunGlue {
 }
 
 export default defineFeature("huskyrun", {
-  after: ["events"],
+  after: ["events", "net", "quests", "join"],
   mount(ctx) {
     const events = ctx.get("events");
+    const net = ctx.get("net");
+    const join = ctx.get("join");
     const bus = events.places.bus;
     const view = new HuskyRunView((x, z) => ctx.world.heightAt(x, z));
     ctx.scene.add(view.group);
@@ -196,9 +230,19 @@ export default defineFeature("huskyrun", {
     (ctx.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(actors.draw as (c: unknown) => void);
     let time = 0;
     const glue = new HuskyRunGlue(view, { active: () => events.rules.active(time, "husky"), road: () => bus.path, stop: () => bus.stop, time: () => time });
+    const gain = (amount: number, text: string): void => ctx.push({ type: "crime", cmd: { a: "gain", amount, text, kind: "good" } });
+    const prevQ = net.onQuest;
+    net.onQuest = (id, nick, op, qid, data) => {
+      if (qid !== HUSKY_QID) return prevQ?.(id, nick, op, qid, data);
+      if (id === net.selfId || !validHusky(op, data)) return;
+      const eur = glue.heard(data[0] as number, data[1] as number);
+      if (eur) gain(eur, helperLine(nick, eur));
+    };
     ctx.onFrame("afterNpcs", (f) => {
       time = f.state.time;
       glue.update(time, f.pos.x, f.pos.z, f.state.player.mode === "walk" || f.state.player.mode === "ski");
+      const news = glue.news.outgoing(f.dt, time);
+      if (news && !net.sendQuest("done", HUSKY_QID, news)) glue.news.unsent();
       actors.begin();
       const m = glue.musher;
       if (m.on) {
@@ -207,21 +251,23 @@ export default defineFeature("huskyrun", {
       } else actors.remove("husky:musher");
       actors.end();
     });
+    const canCalm = (s: SimState): boolean => freeHands(s) && !join.busy && glue.canCalm(s.player.x, s.player.z);
     const off = registerAction({
       id: "huskyrun.calm",
       key: "E",
       priority: PRIORITY.event - 10,
-      label: (s) => (!s.interior && (s.player.mode === "walk" || s.player.mode === "ski") && glue.canCalm(s.player.x, s.player.z) ? "Calm the dogs" : null),
+      label: (s) => (canCalm(s) ? "Calm the dogs" : null),
       run: (s) => {
-        if (!glue.canCalm(s.player.x, s.player.z)) return false;
+        if (!canCalm(s)) return false;
         const eur = glue.calm();
         if (!eur) return false;
-        ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: line(eur), kind: "good" } });
+        gain(eur, line(eur));
       },
       at: () => (glue.live && view.group.visible ? { x: view.lead.x, z: view.lead.z, y: ctx.world.heightAt(view.lead.x, view.lead.z) } : null),
     });
     ctx.debug("huskyrun", glue);
     ctx.onDispose(() => {
+      net.onQuest = prevQ;
       off();
       ctx.scene.remove(view.group);
       view.dispose();

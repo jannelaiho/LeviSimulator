@@ -35,6 +35,7 @@ export const bundleWorld = async (extraExports = "") => {
     nodePaths: [`${ROOT}node_modules`],
     write: false,
     logLevel: "silent",
+    define: { "import.meta.env": '{"DEV":false}' },
   });
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 };

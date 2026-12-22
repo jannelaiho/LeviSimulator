@@ -13,7 +13,8 @@ export { wx } from "./src/weather/state.ts";
 export { styleMenu } from "./src/sim/items.ts";
 export { counterChoices, COUNTER_GROUPS, COUNTER_REST } from "./src/ui/counterChoices.ts";
 export { layoutChoices } from "./src/ui/choiceLayout.ts";
-export { newState, serialize, deserialize } from "./src/sim/state.ts";
+export { newState, serialize, deserialize, TICK } from "./src/sim/state.ts";
+export { step } from "./src/sim/index.ts";
 export { applyCommand } from "./src/sim/commands.ts";
 export { makeLayout, makeCollider } from "./src/interiors/layout.ts";
 export { InteriorLife } from "./src/interiors/life.ts";
@@ -53,6 +54,8 @@ for (const style of ["lappish", "cafe", "kiosk"]) {
   ok(sells(style, EVE, 12) && !sells(style, EVE, 15), `${style}: on Christmas Eve until 15:00`);
 }
 ok(!sells("asian", THURSDAY, 12) && !sells("pub", THURSDAY, 12), "the ramen place and the pub keep to their own");
+M.wx.season = EVE;
+ok(M.tuikkuMenu("counter", () => 0, 15).items[0].id !== "hernekeitto", "the fell top stops at 15:00 on Christmas Eve too");
 M.wx.season = THURSDAY;
 ok(M.tuikkuMenu("counter", () => 0, 12).items[0].id === "hernekeitto", "the fell-top self-service has it");
 ok(
@@ -129,8 +132,17 @@ const run = (s, secs, v) => {
 
 let s = eater();
 ok(s.soup && s.stats.money === 2500 - 13, "a bowl costs €13 and takes effect");
-run(s, 60);
-ok(s.soup.pushes === 0, "nothing happens indoors or on foot");
+for (const [why, how] of [
+  ["indoors", { mode: "inside", grounded: true }],
+  ["on foot", { mode: "walk", grounded: true }],
+  ["in the air", { mode: "ski", grounded: false }],
+  ["sliding on the backside", { mode: "ski", grounded: true, butt: true }],
+]) {
+  Object.assign(s.player, { vx: 0, vz: -3, butt: false }, how);
+  run(s, 30, 3);
+  ok(s.soup.pushes === 0, `nothing happens ${why}`);
+}
+s.player.butt = false;
 skiing(s, 8);
 const gained = run(s, 60, 8);
 ok(s.soup.pushes >= 4 && s.soup.pushes <= 8, `a minute of skiing brings a push every ten seconds or so (${s.soup.pushes})`);
@@ -138,13 +150,32 @@ const each = gained / s.soup.pushes;
 ok(each > 2.5 && each < 4.5, `each push adds about ${(each * 3.6).toFixed(0)} km/h`);
 ok(s.events.filter((e) => /push from behind/.test(e.text)).length === 1, "it is explained once");
 const counted = M.soupSim.gained;
-ok(Math.abs(counted - gained) < 0.2, "every bit of added speed is counted, so a run it helped is not a record");
+ok(Math.abs(counted - gained) < 0.2, "every bit of added speed is counted");
 ok(run(skiing(eater(), 21), 60, 21) === 0, "at 75 km/h it adds nothing");
-ok(M.soupSim.gained === counted, "and a run it did not help still counts");
+ok(M.soupSim.gained === counted, "and nothing is counted then");
+s = skiing(eater(), 8);
+s.player.plough = true;
+ok(run(s, 60, 8) === 0, "nor in the snowplough");
 s = skiing(eater(), 8);
 s.stats.xcSkis = "classic";
 run(s, 60, 8);
 ok(s.soup.pushes === 0, "cross-country is left alone");
+
+const slope = {
+  ...world,
+  features: { venues: [], lifts: [], pistes: [], roads: [], spawns: [] },
+  heightAt: (_x, z) => -0.12 * z,
+  normalAt: (_x, _z, o) => Object.assign(o, { x: 0, y: 1 / Math.hypot(0.12, 1), z: 0.12 / Math.hypot(0.12, 1) }),
+  pisteAt: () => null,
+  isOnRoad: () => false,
+  collide: () => false,
+  liftPath: () => null,
+};
+s = eater();
+Object.assign(s.player, { mode: "ski", grounded: true, vz: 4 });
+const idle = { forward: 0, right: 0, run: false, jump: false, jumpHeld: false, jumpCharge: false, jumpRelease: false, camYaw: 0 };
+for (let t = 0; t < 20; t += M.TICK) M.step(s, idle, [], slope, M.TICK);
+ok(s.soup.pushes >= 1 && M.soupSim.gained > counted, `the game itself runs it on a slope (${s.soup.pushes} in 20 s)`);
 
 s = skiing(eater(), 8);
 run(s, 200, 8);

@@ -99,16 +99,8 @@ export function shiftHeap(h: HeapRecord, ms: number): void {
 /** A jump of the own clock this big (sleep, a long stay on the title screen) is saved at once, not at the next tick. */
 const JUMP_MS = 30_000;
 
-export interface OwnFrame {
-  shared: boolean;
-  lastShared: boolean;
-  newState: boolean;
-  /** how far the game clock ran past the real one since the last frame, in real ms, negated */
-  drift: number;
-}
-
-/** Keeps the heap to the player's own offline day; true when it moved far enough to be saved now. */
-export function keepOwnDay(h: HeapRecord, now: number, { shared, lastShared, newState, drift }: OwnFrame): boolean {
+/** `drift` is how far the game clock ran past the real one since the last frame, in real ms, negated; true when the heap moved far enough to be saved now. */
+export function keepOwnDay(h: HeapRecord, now: number, shared: boolean, lastShared: boolean, newState: boolean, drift: number): boolean {
   let moved = 0;
   if (!shared && newState) moved = h.seenOffline === undefined ? 0 : now - h.seenOffline;
   else if (!shared && !lastShared) moved = drift;

@@ -56,12 +56,12 @@ ok(
 );
 const own = M.newHeap(place, cannon, 3, now);
 const half = 30 * 60_000;
-const frame = { shared: false, lastShared: false, newState: true, drift: 0 };
-M.keepOwnDay(own, now, frame);
+const keep = (at, newState, drift = 0) => M.keepOwnDay(own, at, false, false, newState, drift);
+keep(now, true);
 const before = M.heapGrown(own, now);
-ok(M.keepOwnDay(own, now + half, frame) && Math.abs(M.heapGrown(own, now + half) - before) < 1e-9, "a long stay on the title screen leaves the heap as grown");
-ok(!M.keepOwnDay(own, now + half + 16, { ...frame, newState: false, drift: -16 }), "an ordinary frame waits for the next save");
-ok(M.keepOwnDay(own, now + half + 32, { ...frame, newState: false, drift: -M.realMs(8 * 60) }), "a night slept through is saved at once");
+ok(keep(now + half, true) && Math.abs(M.heapGrown(own, now + half) - before) < 1e-9, "a long stay on the title screen leaves the heap as grown");
+ok(!keep(now + half + 16, false, -16), "an ordinary frame waits for the next save");
+ok(keep(now + half + 32, false, -M.realMs(8 * 60)), "a night slept through is saved at once");
 ok(M.heapGrown(own, now + half + 32) === 1, "and the saved heap is whole");
 const loaded = M.readHeap(JSON.stringify(own), now + 2 * half);
 ok(loaded?.seenOffline === now + 2 * half, "a loaded heap remembers when the own day was last followed");

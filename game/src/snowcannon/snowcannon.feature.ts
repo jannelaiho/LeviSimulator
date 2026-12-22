@@ -318,14 +318,16 @@ function growHeap(st: CannonSt, dt: number, s: SimState): void {
   const shared = !!s.clockShared;
   const jump = s.time - st.lastTime;
   const now = Date.now();
-  const frame = { shared, lastShared: st.lastShared, newState: s !== st.lastState, drift: now - st.lastNow - realMs(jump) };
+  const drift = now - st.lastNow - realMs(jump);
+  const lastShared = st.lastShared;
+  const newState = s !== st.lastState;
   st.lastNow = now;
   st.lastTime = s.time;
   st.lastShared = shared;
   st.lastState = s;
   const h = st.heap;
   if (!h) return;
-  const jumped = keepOwnDay(h, now, frame);
+  const jumped = keepOwnDay(h, now, shared, lastShared, newState, drift);
   if (st.heapSave.tick(dt) || jumped) saveHeap(st);
   if (now >= h.until) {
     setHeap(st, null);

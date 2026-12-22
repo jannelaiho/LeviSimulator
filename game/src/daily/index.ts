@@ -47,6 +47,7 @@ export interface DailyOptions {
   runs: () => boolean;
   ran: (char: string, day: number) => boolean;
   save: () => void;
+  cardDue: () => boolean;
   achv: { setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void };
   tile?: PhoneScoresApp | null;
 }
@@ -234,7 +235,7 @@ export class Daily {
     if (cur && !cur.told && !inAirport(state)) {
       cur.told = true;
       this.dirty = true;
-      this.o.hud.toast({ text: `Today's three challenges are up. ${phoneRoute("Achievements")}.`, kind: "info", after: true });
+      if (!this.o.cardDue()) this.o.hud.toast({ text: `Today's three challenges are up. ${phoneRoute("Achievements")}.`, kind: "info", after: true });
     }
     const fresh = state !== this.st;
     this.st = state;
@@ -297,7 +298,7 @@ export class Daily {
     if (got.money) {
       this.log.push(`paid:${got.money}e`);
       this.o.save();
-      this.dirty = true;
+      this.flush(true);
       this.ui.refresh();
     }
   }

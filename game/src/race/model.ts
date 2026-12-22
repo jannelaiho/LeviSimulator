@@ -254,15 +254,19 @@ export class RaceBook {
         r.inRoster = true;
         return;
       }
-      case "prog":
-        if (from !== host || r.phase !== "gather") return;
+      case "prog": {
+        if (from !== host || (r.phase !== "gather" && r.phase !== "count")) return;
         if (!r.inRoster) {
           this.race = null;
           return;
         }
         // an old host sends no countdown remainder
-        this.go(r, now, num(data[2], 0, COUNT_S * 1000) ? data[2] / 1000 : COUNT_S);
+        const left = num(data[2], 0, COUNT_S * 1000) ? data[2] / 1000 : COUNT_S;
+        if (r.phase === "gather") this.go(r, now, left);
+        // of the repeats, the one least held up on its way is nearest to the host's own start
+        else r.goAt = Math.min(r.goAt, now + left);
         return;
+      }
       case "mark":
         if (who && r.phase !== "gather" && num(data[2], 0, 1e5) && who.time === null) {
           if (data[2] > who.s) who.moved = now;

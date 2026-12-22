@@ -89,6 +89,20 @@ ok(
   "a storm hides more than heavy snow, and light snow hides little",
 );
 ok(skies.whiteout.fog < skies.storm.fog && skies.whiteout.horizon.g > 1.5 * skies.storm.horizon.g, "a whiteout is paler and closer than a storm");
+at(12, { ...STORM, windX: 8, windZ: 0, wxKind: null, wxK: 0 });
+ok(u.uDrive.value > 0.45 && sky.fog.far > 1.2 * skies.whiteout.fog, "a real gale with snow is a storm, not a whiteout");
+{
+  const m = new painted.Snowfall(10).mat;
+  ok(m.uniforms.uFall?.value.y > 0.5 && !m.vertexShader.includes("uSnowStyle"), "the wind drives the flakes on every graphics tier");
+  at(12, {});
+  ok(m.uniforms.uFall.value.y === 0, "and stops when the wind does");
+}
+const count = painted.artValue("flakeCount", (amount, most) => amount * most);
+ok(
+  count(1, 6000) === 6000 && count(1, 30000) === 16000 && count(0.24, 6000) > 2000 && count(0, 6000) === 0,
+  "light snow is seen, and heavy snow is not a wall on High",
+);
+ok(painted.artValue("signLightWarmth", 0.5) > 0.8 && today.artValue("signLightWarmth", 0.5) === 0.5, "a shop's sign does not colour the snow in front of it");
 ok(
   ["night", "snowy night", "stormy night"].every((n) => skies[n].snow.g > 0.18),
   "no night is too dark to walk in",

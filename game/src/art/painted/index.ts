@@ -51,10 +51,11 @@ function onFrame(f: ArtFrame): void {
 }
 
 function onSky(sky: ArtSkyFrame): void {
-  const drifting = MathUtils.smoothstep(sky.snow, 0.6, 1) * MathUtils.smoothstep(sky.wind, 3.5, 11) * 0.86;
-  const whiteout = drifting * (1 - sky.blizzard);
-  const storm = Math.max(sky.blizzard, drifting, Math.min(1, stormVeil.opacity / 0.32));
-  uFall.value.set(sky.snow, storm * (1 - 0.6 * whiteout));
+  const drifting = MathUtils.smoothstep(sky.snow, 0.6, 1) * MathUtils.smoothstep(sky.wind, 3.5, 11);
+  // the strongest live wind reaches 0.65: a real gale is a storm
+  const whiteout = MathUtils.smoothstep(drifting, 0.7, 0.95) * (1 - sky.blizzard);
+  const storm = Math.max(sky.blizzard, 0.86 * drifting, Math.min(1, stormVeil.opacity / 0.32));
+  uFall.value.set(sky.snow, storm * (1 - 0.5 * whiteout));
   paintSky(sky, storm, whiteout);
 }
 

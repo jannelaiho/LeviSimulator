@@ -145,8 +145,9 @@ export function readSky(sky: ArtSkyFrame): void {
   AIR.storm = Math.max(sky.blizzard, 0.86 * drifting, Math.min(1, whiteout.opacity * 3));
   AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value));
   AIR.wind = sky.wind;
-  AIR.whiteout = 0.86 * drifting * (1 - sky.blizzard);
-  PLATE.uFall.value.set(sky.snow, AIR.storm * (1 - 0.6 * AIR.whiteout));
+  // the strongest live wind reaches 0.65: a real gale is a storm
+  AIR.whiteout = smooth(drifting, 0.7, 0.95) * (1 - sky.blizzard);
+  PLATE.uFall.value.set(sky.snow, AIR.storm * (1 - 0.5 * AIR.whiteout));
 }
 
 export const inTheAir = {
@@ -154,7 +155,7 @@ export const inTheAir = {
     flakes(
       m,
       `vStretch *= 1.0 + 3.0 * uFall.y;
-          gl_PointSize = vA < 0.12 ? 0.0 : clamp( flakeSize * 1.6 * vStretch, uScale * ( 0.008 + 0.008 * seed * seed ) * mix( 1.0 + 0.2 * uFall.x, vStretch * 0.45, uFall.y ), uScale * mix( 0.032, 0.085, uFall.y ) );`,
+          gl_PointSize = vA < 0.12 ? 0.0 : min( max( flakeSize * 1.6 * vStretch, uScale * ( 0.008 + 0.008 * seed * seed ) * mix( 1.0 + 0.2 * uFall.x, vStretch * 0.45, uFall.y ) ), uScale * mix( 0.032, 0.085, uFall.y ) );`,
     ),
   snowfallNear: (m) =>
     flakes(m, "gl_PointSize = d < 0.9 || seed > uAmt ? 0.0 : clamp( uScale * ( 0.02 + seed * 0.025 ) / max( d, 0.3 ), 1.0, uScale * 0.035 );"),

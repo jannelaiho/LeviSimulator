@@ -217,6 +217,12 @@ for (const night of [0, 1]) {
   const [, , , heavy, storm, whiteout] = seen;
   ok(biggest(storm.sky, whiteout.sky) > 0.1 && biggest(storm.sky, heavy.sky) > 0.04, `by ${when} a whiteout is pale and a storm dark`);
 }
+air.readSky({ hours: 12, aurora: 0, ...WEATHERS.storm, wind: 8, blizzard: 0 });
+ok(AIR.storm > 0.45 && AIR.whiteout === 0, "a real gale with snow is a storm, not a whiteout");
+{
+  const m = new K.Snowfall(10).points.material;
+  ok(m.uniforms.uFall?.value.y > 0.5 && !m.vertexShader.includes("uSnowStyle"), "the wind drives the flakes on every graphics tier");
+}
 air.readSky({ hours: 12, aurora: 0, ...WEATHERS.clear });
 still(cloth, 1, 30);
 const deep = cloth.sky.clone();

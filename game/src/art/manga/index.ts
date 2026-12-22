@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
 import { sagBuilding } from "./buildings";
+import { gigGear } from "./gear";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { BODY_TONE } from "./people";
@@ -45,5 +46,6 @@ export default {
     treeCards: mangaImpostor,
     villageSpruce: () => mangaSpruce(5),
     bendBuilding: sagBuilding,
+    playerCarries: gigGear,
   },
 } satisfies ArtStyle;

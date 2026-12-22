@@ -4,7 +4,6 @@ import * as THREE from "three";
 // Alpha: 0.4..1 is shade..sunlit, 0.3..0 is lamplight. Normal blending pulls alpha towards 1, which stays "sunlit".
 export function patchChunks(): void {
   const C = THREE.ShaderChunk as Record<string, string>;
-  C.fog_fragment = "";
   C.lights_fragment_end += `
 #define MANGA_LIT
 vec3 mangaE = reflectedLight.directDiffuse * PI / max( material.diffuseColor, vec3( 2e-3 ) );
@@ -39,4 +38,10 @@ vec3 mangaE = reflectedLight.directDiffuse * PI / max( material.diffuseColor, ve
 }
 #endif
 `;
+}
+
+/** The haze chunks are written while the game's modules load, after setup(): call this once they are in, before the first draw. */
+export function clearHaze(): void {
+  const C = THREE.ShaderChunk as Record<string, string>;
+  C.fog_fragment = C.fog_linear_fragment = "";
 }

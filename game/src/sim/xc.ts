@@ -489,7 +489,9 @@ function stroke(s: SimState, x: XcState, tech: number, q: number, v: number, ris
   const dur = tech === XT.dpole ? 0.3 : 0.22;
   x.push = dv > 0 ? dur : 0;
   x.pushA = dv / dur;
-  x.stam = clamp(x.stam - COST[tech] * (0.6 + 0.4 * q) * (1 + Math.max(0, rise) * 3), 0, 100);
+  // tired legs kick softer, so holding W settles at a slow pace instead of stopping
+  const spare = Math.min(1, x.stam / 30);
+  x.stam = clamp(x.stam - COST[tech] * (0.6 + 0.4 * q) * (1 + Math.max(0, rise) * 3) * spare * (1 - 0.2 * x.flow), 0, 100);
   x.heat = clamp(x.heat + 0.035 * COST[tech], -1, 1);
   if (tech === XT.dpole) {
     x.sincePole = 0;

@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: [`export { newState } from "./src/sim/state.ts";`, `export { stepXc, xcOf, XT } from "./src/sim/xc.ts";`].join("\n"),
+    contents: [`export { newState } from "./src/sim/state.ts";`, `export { stepXc, tickXc, xcOf, XT } from "./src/sim/xc.ts";`].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -13,7 +13,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { newState, stepXc, xcOf, XT } = M;
+const { newState, stepXc, tickXc, xcOf, XT } = M;
 
 let failed = 0;
 const check = (condition, name) => {
@@ -140,6 +140,44 @@ for (const grade of [0.12, 0.18]) {
   check(xcOf(s).tech === XT.herring, `holding W up a ${grade * 100}% hill is a herringbone climb`);
   check(s.player.speed > 1.8 && s.player.speed < 2.4, `herringbone at ${grade * 100}% is brisk but slower than walking (${s.player.speed.toFixed(2)} m/s)`);
   check(80 - s.player.z > 18, `herringbone makes real progress uphill (${(80 - s.player.z).toFixed(1)} m in 10 s)`);
+}
+
+// the lit trail climbs for minutes at a time: whoever only holds W gets tired and slow there, but keeps going
+{
+  const grade = 0.1;
+  const long = {
+    ...track,
+    points: [
+      [0, 100],
+      [0, -3000],
+    ],
+  };
+  const hill = {
+    ...flat,
+    features: { ...flat.features, pistes: [long] },
+    heightAt: (_x, z) => (80 - z) * grade,
+    normalAt: (_x, _z, o) => {
+      const l = Math.hypot(1, grade);
+      o.x = 0;
+      o.y = 1 / l;
+      o.z = grade / l;
+      return o;
+    },
+  };
+  const pace = (make) => {
+    const s = skier();
+    let from = 0;
+    for (let i = 0; i < 400 / DT; i++) {
+      if (i === Math.round(300 / DT)) from = s.player.z;
+      stepXc(s, input(make(i * DT)), hill, DT);
+      tickXc(s, hill, DT);
+    }
+    return (from - s.player.z) / 100;
+  };
+  const held = pace(() => 1);
+  const tapped = pace((t) => (t % 0.72 < 0.1 ? 1 : 0));
+  check(held > 1.5, `after five minutes of holding W uphill you still move (${held.toFixed(2)} m/s)`);
+  check(tapped > held, `kicking in rhythm is still faster uphill (${tapped.toFixed(2)} m/s)`);
 }
 
 if (failed) {

@@ -31,4 +31,21 @@ ok(shown.join() === "Beamed,Teleported", "the messages come, in order, when the 
 hud.toast({ text: "Next", kind: "info" });
 ok(shown.at(-1) === "Next", "later messages come at once");
 
+const message = (t) => ({ e: { remove() {} }, t, at: 0, outT: 0 });
+hud.hideCur = () => {};
+hud.show = (t) => {
+  shown.push(t.text);
+  hud.cur = message(t);
+};
+const news = { text: "A long piece of news", kind: "info" };
+hud.show(news);
+hud.toast({ text: "3…", kind: "info", life: 1100 });
+ok(shown.at(-1) === "3…" && hud.queue[0] === news, "a count shows on its second, and the message it covers waits to come back");
+hud.toast({ text: "Someone waved", kind: "info" });
+hud.toast({ text: "2…", kind: "info", life: 1100 });
+ok(shown.at(-1) === "2…" && hud.queue.length === 2, "the next count replaces the last one and keeps the line");
+hud.cur = null;
+hud.toast({ text: "1…", kind: "info", life: 1100 });
+ok(shown.at(-1) === "1…" && hud.queue.length === 2, "a count goes ahead of the messages in line");
+
 process.exit(failed ? 1 : 0);

@@ -35,7 +35,8 @@ import { sledFromWire, sledToWire } from "./wire";
 import { BUMP_MAX, bumpPush, SLED_QID } from "./proto";
 import { sledSim } from "./simHook";
 
-const COUNT_MS = 950;
+// a little over a second, so no waiting message slips in between two counts
+const COUNT_MS = 1100;
 // the boots reach this far past the middle of the player
 const CARPET_STEP = 0.3;
 
@@ -793,7 +794,7 @@ export class SledHill {
         rc.t = 0;
         if (this.ride) this.ride.hold = false;
         this.npc.go(rc.kid);
-        this.o.toast("GO!", "good");
+        this.o.toast("GO!", "good", COUNT_MS);
         audio.play("cheer", s.player, { gain: 0.5 });
       }
       return;

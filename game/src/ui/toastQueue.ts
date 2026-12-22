@@ -1,6 +1,10 @@
 export interface Queued {
   after?: boolean;
+  life?: number;
 }
+
+/** A count such as "3…" is only true for its own second, so it never waits in line. */
+export const isBeat = (t: Queued): boolean => t.life !== undefined && t.life < 1500;
 
 export function joinAt(queue: readonly Queued[], t: Queued): number {
   if (t.after) return queue.length;

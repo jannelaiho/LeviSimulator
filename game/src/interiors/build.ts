@@ -12,10 +12,12 @@ import { TUIKKU_PROPS } from "./tuikku";
 import { MEET_PROPS } from "./meetroom";
 import { AIRPORT_PROPS } from "../airport/props";
 import { HUT_PROPS } from "../hut/props";
+import { KEEPSAKES } from "./keepsakes";
 import { isFind } from "../fishnet/finds";
 import { drawShelf } from "../fishnet/models";
 
 const WALL_T = 0.12;
+const LINING_T = 0.02;
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
 import { PANEL, LOG_COURSE, type Finish } from "./surfaces";
 import type { BuiltInterior, SwingDoor } from "./buildTypes";
@@ -37,6 +39,16 @@ function strips(from: number, to: number, put: (mid: number, width: number) => v
   for (let i = 0; i < n; i++) put(from + (i + 0.5) * w, w);
 }
 
+/** A side room against a bigger one shares its wall, and only lines its own side of it. */
+function linesWallOf(lay: InteriorLayout, rm: Room, axis: "x" | "z", at: number): boolean {
+  return lay.rooms.some((o) => {
+    if (o === rm || o.outdoor || o.h < rm.h) return false;
+    return axis === "x"
+      ? (Math.abs(o.z0 - at) < 0.01 || Math.abs(o.z1 - at) < 0.01) && o.x0 <= rm.x0 + 0.01 && o.x1 >= rm.x1 - 0.01
+      : (Math.abs(o.x0 - at) < 0.01 || Math.abs(o.x1 - at) < 0.01) && o.z0 <= rm.z0 + 0.01 && o.z1 >= rm.z1 - 0.01;
+  });
+}
+
 function shell(c: Ctx, rm: Room): void {
   const b = c.b;
   const { x0, z0, x1, z1, h, built } = rm;
@@ -47,11 +59,23 @@ function shell(c: Ctx, rm: Room): void {
   const cz = (z0 + z1) / 2;
   if (rm.outdoor) {
     b.as({ surface: "none" }, () => b.box(cx, -0.3, cz, w + 30, 0.3, d + 30, rm.floor));
-    for (let i = 0; i < 26; i++)
-      b.sphere(x0 - 8 + c.r.next() * (w + 16), -0.05, z0 - 8 + c.r.next() * (d + 16), 0.6 + c.r.next() * 1.4, "#f4f8ff", 7, "solid", 0.25);
+    const indoors = c.lay.rooms.filter((r) => !r.outdoor);
+    for (let i = 0; i < 26; i++) {
+      const x = x0 - 8 + c.r.next() * (w + 16),
+        z = z0 - 8 + c.r.next() * (d + 16),
+        r = 0.6 + c.r.next() * 1.4;
+      if (indoors.some((o) => x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r)) continue;
+      b.sphere(x, -0.05, z, r, "#f4f8ff", 7, "solid", 0.25);
+    }
     return;
   }
-  b.box(cx, -0.12, cz, w + WALL_T * 2, 0.12, d + WALL_T * 2, shade(rm.floor, 0.8));
+  const reach = (axis: "x" | "z", at: number, out: number) => at + out * (linesWallOf(c.lay, rm, axis, at) ? -WALL_T : WALL_T);
+  const ox0 = reach("z", x0, -1),
+    ox1 = reach("z", x1, 1),
+    oz0 = reach("x", z0, -1),
+    oz1 = reach("x", z1, 1);
+  const slab = (y: number, thick: number, color: string) => b.box((ox0 + ox1) / 2, y, (oz0 + oz1) / 2, ox1 - ox0, thick, oz1 - oz0, color);
+  slab(-0.12, 0.12, shade(rm.floor, 0.8));
   if (built.floor === "tiles" || built.floor === "slabs") {
     const t = built.floor === "slabs" ? 1.0 : 0.5;
     for (let x = x0; x < x1 - 1e-3; x += t)
@@ -79,17 +103,20 @@ function shell(c: Ctx, rm: Room): void {
     }
   } else b.as({ surface: "plaster", sheen: CLUB_SHEEN }, () => b.box(cx, -0.01, cz, w, 0.012, d, rm.floor));
   if (built.ceil === "panels")
-    b.as({ surface: "wood", grain: 2 }, () => strips(x0 - WALL_T, x1 + WALL_T, (x, sw) => b.box(x, h, cz, sw, 0.1, d + WALL_T * 2, rm.ceil)));
-  else b.as({ surface: "plaster" }, () => b.box(cx, h, cz, w + WALL_T * 2, 0.1, d + WALL_T * 2, rm.ceil));
+    b.as({ surface: "wood", grain: 2 }, () => strips(ox0, ox1, (x, sw) => b.box(x, h, (oz0 + oz1) / 2, sw, 0.1, oz1 - oz0, rm.ceil)));
+  else b.as({ surface: "plaster" }, () => slab(h, 0.1, rm.ceil));
   if (logs) for (let x = x0 + 1.2; x < x1 - 0.5; x += 1.8) b.box(x, h - 0.22, cz, 0.2, 0.22, d, shade(rm.ceil, 0.75));
 
   const edges: { axis: "x" | "z"; at: number; a: number; bnd: number; out: number }[] = [
-    { axis: "x", at: z0, a: x0 - WALL_T, bnd: x1 + WALL_T, out: -1 },
-    { axis: "x", at: z1, a: x0 - WALL_T, bnd: x1 + WALL_T, out: 1 },
-    { axis: "z", at: x0, a: z0, bnd: z1, out: -1 },
-    { axis: "z", at: x1, a: z0, bnd: z1, out: 1 },
+    { axis: "x", at: z0, a: ox0, bnd: ox1, out: -1 },
+    { axis: "x", at: z1, a: ox0, bnd: ox1, out: 1 },
+    { axis: "z", at: x0, a: Math.max(z0, oz0), bnd: Math.min(z1, oz1), out: -1 },
+    { axis: "z", at: x1, a: Math.max(z0, oz0), bnd: Math.min(z1, oz1), out: 1 },
   ];
   for (const e of edges) {
+    const lining = linesWallOf(c.lay, rm, e.axis, e.at);
+    const thick = lining ? LINING_T : WALL_T;
+    const mid = lining ? e.at - e.out * (WALL_T + LINING_T / 2) : e.at + (e.out * WALL_T) / 2;
     const ops = c.lay.openings
       .filter(
         (o) =>
@@ -103,14 +130,13 @@ function shell(c: Ctx, rm: Room): void {
       if (s1 - s0 < 1e-3 || y1 - y0 < 1e-3) return;
       const m = (s0 + s1) / 2;
       const L = s1 - s0;
-      const off = e.at + (e.out * WALL_T) / 2;
       const wall = (at: number, len: number) =>
-        e.axis === "x" ? b.box(at, y0, off, len, y1 - y0, WALL_T, rm.wall) : b.box(off, y0, at, WALL_T, y1 - y0, len, rm.wall);
+        e.axis === "x" ? b.box(at, y0, mid, len, y1 - y0, thick, rm.wall) : b.box(mid, y0, at, thick, y1 - y0, len, rm.wall);
       if (logs) b.as({ surface: "log", grain: e.axis === "x" ? 0 : 2 }, () => wall(m, L));
       else if (built.wall === "panels" && L >= PANEL_MIN) b.as({ surface: "wood", grain: 1 }, () => strips(s0, s1, wall));
       else b.as({ surface: "plaster", grain: e.axis === "x" ? 0 : 2 }, () => wall(m, L));
       if (!decor) return;
-      const inner = e.at - e.out * 0.012;
+      const inner = (lining ? mid - (e.out * LINING_T) / 2 : e.at) - e.out * 0.012;
       if (logs) {
         const groove = shade(rm.wall, 0.62);
         for (let y = Math.ceil(y0 / LOG_COURSE) * LOG_COURSE; y < y1 - 0.05; y += LOG_COURSE) {
@@ -137,6 +163,7 @@ function shell(c: Ctx, rm: Room): void {
       seg(g0, g1, 0, o.y0, true);
       seg(g0, g1, o.y1, h, true);
       cur = g1;
+      if (lining) continue;
       const fr = logs ? shade(rm.wall, 0.55) : "#5a4a3a";
       const fd = WALL_T + 0.06;
       const off = e.at + (e.out * WALL_T) / 2;
@@ -206,7 +233,7 @@ function roomOwning(lay: InteriorLayout, o: { x: number; z: number }): Room | un
   return lay.rooms.find((r) => !r.outdoor && o.x >= r.x0 - 0.05 && o.x <= r.x1 + 0.05 && o.z >= r.z0 - 0.05 && o.z <= r.z1 + 0.05);
 }
 
-const SHADE_LAYERS = artValue("roomShade", [0.04, 0.12, 0.24]);
+const SHADE_LAYERS = [0.04, 0.12, 0.24];
 
 function contactShade(c: Ctx): void {
   const b = c.b;
@@ -1667,7 +1694,8 @@ export function buildInterior(plan: InteriorLayout): BuiltInterior {
   }
   contactShade(c);
   for (const p of lay.props) {
-    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t] ?? AIRPORT_PROPS[p.t] ?? HUT_PROPS[p.t];
+    const fn =
+      PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t] ?? AIRPORT_PROPS[p.t] ?? HUT_PROPS[p.t] ?? KEEPSAKES[p.t];
     if (fn) fn(c, p);
   }
   root.add(c.b.build(mats()));

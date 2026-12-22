@@ -33,6 +33,7 @@ export const ACTS: Record<string, { icon: string; name: string; follow?: boolean
   event: { icon: "⭐", name: "the happening" },
   dance: { icon: "🪩", name: "dancing" },
 };
+export const actOf = (act: string) => (Object.hasOwn(ACTS, act) ? ACTS[act] : undefined);
 
 export interface Doing {
   id: number;
@@ -176,7 +177,7 @@ type GroupDesc = { text: string; score: number; icon: string; label: string; fol
 function describeGroup(d0: Doing, n: number, who: string, dist: number, evening: boolean, interior: boolean): GroupDesc | null {
   let text = "",
     score = 0,
-    icon = ACTS[d0.act]?.icon ?? "👥",
+    icon = actOf(d0.act)?.icon ?? "👥",
     label = d0.nick,
     follow = 0;
   switch (d0.act) {
@@ -548,7 +549,7 @@ export class SocialSystem {
       until: now() + T.invite,
     });
     if (this.invites.length > 3) this.invites.shift();
-    const a = ACTS[inv.act] ?? ACTS.meet;
+    const a = actOf(inv.act) ?? ACTS.meet;
     this.o.net.chat.line("sys", `${nick} invites you: ${inv.label || a.name}${inv.need ? ` (${inv.need} more needed)` : ""}.`);
     audio.play("jingle", null, { bus: "ui", gain: 0.35 });
     if (this.line && this.line.kind !== "invite") this.line = null;
@@ -591,7 +592,7 @@ export class SocialSystem {
   }
 
   private showInvite(q: Invite, s: SimState): void {
-    const a = ACTS[q.act] ?? ACTS.meet;
+    const a = actOf(q.act) ?? ACTS.meet;
     const p = s.player;
     const door = q.interior ? this.o.interiors.interiorWorld(q.interior)?.door : null;
     const x = door ? door.x : q.x,
@@ -759,7 +760,7 @@ export class SocialSystem {
       if (!best || score > best.score) {
         const target: Target = {
           label,
-          icon: ACTS[act]?.icon ?? icon,
+          icon: actOf(act)?.icon ?? icon,
           x: mx,
           z: mz,
           interior: d0.meet ? "" : d0.interior,
@@ -1002,7 +1003,7 @@ export class SocialSystem {
 
   private placeName(x: number, z: number, interior: string, act: string): string {
     const v = interior ? this.venueOf(interior) : null;
-    const a = ACTS[act] ?? ACTS.meet;
+    const a = actOf(act) ?? ACTS.meet;
     const where = v?.name ?? this.o.world.venueNear(x, z, 40)?.name ?? "";
     const nm = a.name.charAt(0).toUpperCase() + a.name.slice(1);
     return where ? `${nm} at ${where}` : nm;

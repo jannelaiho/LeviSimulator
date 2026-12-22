@@ -47,7 +47,7 @@ export default {
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
     roomPlan: municipalLayout,
     liftFloor: () => INKS.concrete,
-    squareTree: () => ({ lean: () => 0, starY: 12.5, girth: 0.112 }),
+    squareTree: () => ({ starY: 12.5, girth: 0.112 }),
     peopleParts: printParts,
     snowShoveller: snowMaster,
   },

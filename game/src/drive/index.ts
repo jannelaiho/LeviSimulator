@@ -1,6 +1,5 @@
 import { nightNow } from "../render/weather";
 import * as THREE from "three";
-import { artModel } from "../art/hooks";
 import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
@@ -49,7 +48,6 @@ type Target =
   | { t: "skisOff"; label: string }
   | { t: "ride"; o: RideOffer; seat: number };
 
-const LAY_HEADLIGHTS = artModel("layHeadlights");
 const PROP_DIMS: Record<string, [number, number]> = {
   mound: [4.6, 2.0],
   car: [4.4, 1.8],
@@ -196,7 +194,6 @@ export class DriveSystem {
       this.group,
       (m, x, z, yaw, kind, steer, speed, dt) => this.place(m, x, z, yaw, kind, steer, speed, dt),
       (x, z) => !d.world.isOnRoad(x, z) && !d.world.pisteAt(x, z),
-      (beam) => LAY_HEADLIGHTS?.(beam, d.world),
     );
     const mat = new THREE.SpriteMaterial({ map: SPRITE_TEX(), color: 0x55585e, transparent: true, depthWrite: false, opacity: 0 });
     for (let i = 0; i < 36; i++) {
@@ -721,7 +718,6 @@ export class DriveSystem {
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life));
-      if (m.beam?.visible) LAY_HEADLIGHTS?.(m.beam, w);
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }
@@ -753,7 +749,6 @@ export class DriveSystem {
       if (this.police.beam) {
         this.police.beam.visible = dark > 0.05;
         (this.police.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
-        if (dark > 0.05) LAY_HEADLIGHTS?.(this.police.beam, w);
       }
       if (c.phase === "chase" && !paused) {
         const dist = Math.hypot(c.x - p.x, c.z - p.z);
@@ -787,7 +782,6 @@ export class DriveSystem {
       if (this.taxi.beam) {
         this.taxi.beam.visible = dark > 0.05;
         (this.taxi.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
-        if (dark > 0.05) LAY_HEADLIGHTS?.(this.taxi.beam, this.d.world);
       }
     } else if (this.taxi) {
       disposeModel(this.taxi);

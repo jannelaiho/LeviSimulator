@@ -1,3 +1,4 @@
+import { HeardLimit } from "../net/heard";
 import * as THREE from "three";
 import { audio } from "../audio";
 import { CABINS, DECOR, shownDecor, toggleDecor } from "../cabins/catalogue";
@@ -471,6 +472,8 @@ export class NuuttiGoats {
     return true;
   }
 
+  private readonly knocks = new HeardLimit(2, 60);
+
   hear(id: number, nick: string, op: string, data: unknown[]): void {
     if (id === this.net.selfId || !season().nuutti || !validNuutti(op, data)) return;
     const v = data[0];
@@ -480,7 +483,7 @@ export class NuuttiGoats {
       else this.friends.delete(id);
     } else if (op === "open") {
       const inside = s.interior ? cabinOfRoom(s.interior.id) : null;
-      if (typeof v !== "number" || !this.friends.has(id) || !inside || CABINS[v]?.id !== inside) return;
+      if (typeof v !== "number" || !this.friends.has(id) || !inside || CABINS[v]?.id !== inside || !this.knocks.ok(id)) return;
       audio.play("woodKnock", null, { gain: 0.9 });
       audio.play("bleat", null, { gain: 0.6 });
       this.ctx.toast(LINES.heard, "info");

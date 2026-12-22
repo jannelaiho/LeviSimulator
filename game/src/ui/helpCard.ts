@@ -13,11 +13,16 @@ const KEYS: [string, string][] = [
   ["Space", "Jump, hold for higher"],
   ["Tab", "Hold for your stuff and emotes"],
   ["1–8", "Use a slot"],
+  ["R", "Snowball, or reload a gun"],
   ["F / G / V", "Punch, shove, kick"],
   ["P / M", "Phone and map"],
   ["Enter", "Chat"],
   ["T", "Hold to talk"],
   ["U / K", "Join or skip other players"],
+  ["L", "Hold to call everyone to you"],
+  ["J", "Today's list"],
+  ["N", "Sound on or off"],
+  ["Esc", "Close what is open, or the menu"],
   ["Backspace ×2", "Quit the tracked quest"],
 ];
 const TOUCHES: [string, string][] = [

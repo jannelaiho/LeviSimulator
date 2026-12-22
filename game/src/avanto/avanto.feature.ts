@@ -353,7 +353,7 @@ function installNet(st: AvantoState): void {
   st.net.listenQuest(AVANTO_QID, (id, nick, op, data) => {
     if (id === st.net.selfId) return;
     if (matches(st.party, data)) {
-      if (inRoom(st, id, st.party.room)) hear(st.party, st.net.selfId, id, op, data);
+      if (inRoom(st, id, st.party.room)) hear(st.party, st.net.selfId, id, op, data, now());
       if (st.settle) settleNow(st);
       return;
     }
@@ -367,6 +367,6 @@ function installNet(st: AvantoState): void {
       const who = nick || st.net.remotes.map.get(id)?.nick || "A friend";
       st.joinLabel = `Join ${who} in the ice hole: last one in wins`;
       st.interiors.chatBubble(id, who, "Into the ice hole! Who's in?", false);
-    } else if (matches(st.heard, data)) hear(st.heard, st.net.selfId, id, op, data);
+    } else if (matches(st.heard, data)) hear(st.heard, st.net.selfId, id, op, data, now());
   });
 }

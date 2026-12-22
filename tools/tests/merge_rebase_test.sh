@@ -53,11 +53,18 @@ case "$*" in
   'api -X PUT repos/upstream/project/pulls/42/merge '*) echo "${TEST_PUT_ERROR:-gh: Pull Request is not mergeable (HTTP 405)}" >&2; exit 1 ;;
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end') echo open ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo "$TEST_HEAD" ;;
+  "api repos/upstream/project/commits/${TEST_PARENT_COMMIT:-none}/pulls?per_page=100 --jq "*)
+    jq -n --arg merge "$TEST_PARENT_MERGE" --arg merged "${TEST_PARENT_MERGED_AT-2026-01-01T00:00:00Z}" --arg base "${TEST_PARENT_BASE:-main}" \
+      '[{merged_at:(if $merged == "" then null else $merged end),base:{ref:$base},merge_commit_sha:$merge}]' >"$GH_TMP.pulls"
+    for filter; do :; done
+    jq -r "$filter" "$GH_TMP.pulls" ;;
+  'api repos/upstream/project/commits/'*'/pulls?per_page=100 --jq '*)
+    [ "${TEST_PULLS_DOWN:-false}" = false ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; } ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF
 chmod +x "$tmp/bin/git" "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" GH_RETRY_SECONDS=0 TEST_HEAD="$head" TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
+export GH_TMP="$tmp/gh" PATH="$tmp/bin:$PATH" GH_RETRY_SECONDS=0 TEST_HEAD="$head" TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
 
 run_merge() {
   local status=0
@@ -275,4 +282,51 @@ for message in 'unexpected EOF' 'gh: Bad credentials (HTTP 401)' 'gh: Server Err
   grep -Fq 'the squash merge request failed' "$tmp/output"
 done
 
-printf '%s\n' 'PASS merge keeps a review and a test:pr record only for a patch-equivalent or cleanly replayed rebase'
+# A pull request stacked on another keeps its review when, after the parent's squash merge, its own commits make the same change.
+git -C "$tmp/repo" checkout -q -B main "$main"
+printf 'p1\np2\np3\np4\np5\np6\n' >"$tmp/repo/stack.ts"
+git -C "$tmp/repo" add stack.ts
+git -C "$tmp/repo" commit -q -m "stack start"
+git -C "$tmp/worktree" reset -q --hard main
+sed -i.bak 's/p2/PARENT/' "$tmp/worktree/stack.ts" && rm "$tmp/worktree/stack.ts.bak"
+git -C "$tmp/worktree" commit -q -am "parent"
+parent=$(git -C "$tmp/worktree" rev-parse HEAD)
+sed -i.bak 's/p5/CHILD/' "$tmp/worktree/stack.ts" && rm "$tmp/worktree/stack.ts.bak"
+git -C "$tmp/worktree" commit -q -am "child"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+sed -i.bak 's/p2/PARENT, fixed before its merge/' "$tmp/repo/stack.ts" && rm "$tmp/repo/stack.ts.bak"
+git -C "$tmp/repo" commit -q -am "parent squashed"
+main=$(git -C "$tmp/repo" rev-parse HEAD)
+git -C "$tmp/repo" update-ref refs/remotes/origin/main "$main"
+git -C "$tmp/worktree" reset -q --hard "$main"
+git -C "$tmp/worktree" cherry-pick "$reviewed" >/dev/null
+TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+export TEST_HEAD TEST_REVIEWED="$reviewed" TEST_MAIN="$main" TEST_PARENT_COMMIT="$parent" TEST_PARENT_MERGE="$main"
+status=$(run_merge --rebased-after-review)
+reached_merge
+refused_stack() {
+  test "$status" = 3 && grep -Fq 'the reviewed patch conflicts with the new base' "$tmp/output" || { cat "$tmp/output" >&2; exit 1; }
+}
+status=$(TEST_PARENT_COMMIT=none run_merge --rebased-after-review)
+refused_stack
+status=$(TEST_PARENT_MERGED_AT='' run_merge --rebased-after-review)
+refused_stack
+status=$(TEST_PARENT_BASE=other run_merge --rebased-after-review)
+refused_stack
+status=$(TEST_PARENT_MERGE="$reviewed" run_merge --rebased-after-review)
+refused_stack
+status=$(TEST_PARENT_COMMIT="$reviewed" run_merge --rebased-after-review)
+refused_stack
+status=$(TEST_PULLS_DOWN=true run_merge --rebased-after-review)
+test "$status" = 2
+grep -Fq 'GitHub was down' "$tmp/output"
+for edit in 's/CHILD/CHILD changed/' 's/p6/p6 added/' 's/p1/p1 changed/' 's/PARENT, fixed/PARENT, broken/'; do
+  sed -i.bak "$edit" "$tmp/worktree/stack.ts" && rm "$tmp/worktree/stack.ts.bak"
+  git -C "$tmp/worktree" commit -q -am "edited after the review"
+  TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+  status=$(run_merge --rebased-after-review)
+  refused_stack
+  git -C "$tmp/worktree" reset -q --hard HEAD~1
+done
+
+printf '%s\n' 'PASS merge keeps a review and a test:pr record only for a patch-equivalent or cleanly replayed rebase, a stacked one included'

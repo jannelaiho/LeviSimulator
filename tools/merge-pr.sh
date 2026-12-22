@@ -20,6 +20,8 @@ new base without a conflict and gives exactly the head's files (main changed lin
 the branch's own). A conflict resolved by hand in Markdown (not CLAUDE.md, AGENTS.md or .claude/) or in a shared e2e test list
 (covers.json, known-failures.txt) that is exactly git's union of both sides, or a Markdown-only difference, keeps the review
 too; any other hand-resolved conflict or change still requires a review of the current head.
+A pull request stacked on another keeps its review under the same rule after the parent is squash-merged and its own
+commits are moved to main: the reviewed patch is then taken from the last commit of the merged parent.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
 (a Markdown-only difference or conflict resolution also counts; test list changes do not).
@@ -197,7 +199,7 @@ if [ "$comment_only" = true ]; then
 fi
 current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
   git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
-# same_patch OLD: whether the change OLD made to its base is the head's change. Answers 0 when the verbatim patch
+# same_patch OLD [OLD_BASE]: whether the change OLD made to its base (its merge base with main by default) is the head's change. Answers 0 when the verbatim patch
 # ids match (a plain patch id ignores whitespace, which can change what code does), or when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
 # (main changed lines next to the branch's own); 1 when that replay conflicts; 2 when the head differs. A conflict
 # resolved by hand can place or change lines in ways a patch comparison does not see, so it does not count, except in
@@ -269,7 +271,7 @@ delta_in_conflicts() {
   done
 }
 same_patch() {
-  old_base=$(git -C "$worktree" merge-base "$main_sha" "$1")
+  old_base=${2:-$(git -C "$worktree" merge-base "$main_sha" "$1")}
   old_patch=$(git -C "$worktree" diff --binary "$old_base" "$1" | git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
   [ -z "$old_patch" ] || [ "$old_patch" != "$current_patch" ] || return 0
   head_tree=$(git -C "$worktree" rev-parse "$head_sha^{tree}") || return 2
@@ -288,6 +290,24 @@ same_patch() {
   # Only a review survives a comment-only fix: test:pr also checks formatting, which a comment can break.
   [ "$comment_fix_ok" = true ] && sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || return 2
 }
+# stack_base OLD: the newest commit of OLD's history that came from a pull request the head's base holds as a squash commit.
+# What OLD has beyond it is the stacked pull request's own change.
+stack_base() {
+  for commit in $(git -C "$worktree" rev-list --topo-order --max-count=50 "$1" "^$main_sha"); do
+    merges=$(github_retry "read the pull requests of $commit" gh api "repos/$repo/commits/$commit/pulls?per_page=100" \
+      --jq '.[] | select(.merged_at != null and .base.ref == "main") | .merge_commit_sha') || {
+      [ $? != 75 ] || return 75
+      continue
+    }
+    for merge in $merges; do
+      git -C "$worktree" merge-base --is-ancestor "$merge" "$head_base" 2>/dev/null || continue
+      [ "$commit" != "$1" ] || return 1
+      printf '%s\n' "$commit"
+      return 0
+    done
+  done
+  return 1
+}
 if [ "$head_sha" != "$reviewed_sha" ] && sh "$(dirname "$0")/flag-flip-delta.sh" "$worktree" "$reviewed_sha" "$head_sha" "$main_sha"; then
   :
 elif [ "$head_sha" != "$reviewed_sha" ]; then
@@ -299,6 +319,14 @@ elif [ "$head_sha" != "$reviewed_sha" ]; then
   comment_fix_ok=true
   delta_kind=lists
   same_patch "$reviewed_sha" || same=$?
+  if [ "$same" != 0 ]; then
+    stacked=0
+    parent_tip=$(stack_base "$reviewed_sha") || stacked=$?
+    [ "$stacked" != 75 ] || exit 2
+    if [ "$stacked" = 0 ] && same_patch "$reviewed_sha" "$parent_tip"; then
+      same=0
+    fi
+  fi
   [ "$same" != 1 ] ||
     refuse "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
   [ "$same" = 0 ] ||

@@ -59,7 +59,8 @@ Every model call re-reads the whole context, so the number of calls drives cost 
 - **A branch stacked on another, after that one is squash-merged:** do not merge `main` into it. Start again from
   `main` and cherry-pick only its own commits. `main` has the parent's changes as one new commit, so a merge applies
   them a second time, and in the `merge=union` files of `.gitattributes` git keeps both copies (doubled imports,
-  declarations and braces) without reporting a conflict.
+  declarations and braces) without reporting a conflict. The review is kept when the moved commits make the same change
+  (`merge-pr.sh` finds the merged parent itself); `npm run test:pr` runs on the new head.
 
 ## Commits
 

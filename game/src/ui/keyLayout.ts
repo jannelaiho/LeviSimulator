@@ -44,7 +44,7 @@ if (typeof window !== "undefined")
   window.addEventListener(
     "keydown",
     (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (!e.key || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       const next = layoutAfter(layout, e.code, e.key);
       if (next === layout) return;
       layout = next;

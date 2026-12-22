@@ -40,6 +40,7 @@ type("Digit1", "&");
 same(keyLayout(), "", "an English or Finnish keyboard changes nothing");
 type("KeyW", "z", { ctrlKey: true });
 type("KeyW", "KeyW");
+type(undefined, undefined);
 same(keyLayout(), "", "browser shortcuts and made-up keys teach nothing");
 
 type("KeyW", "z");

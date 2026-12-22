@@ -14,6 +14,8 @@ interface Growth {
   reach: number;
   snow: number;
   simple?: boolean;
+  /** A bough is two triangles and its snow one. */
+  far?: boolean;
   seed: number;
   low?: number;
   even?: boolean;
@@ -23,13 +25,13 @@ interface Growth {
 const FOREST: readonly (readonly Growth[])[] = [
   [
     { whorls: 21, boughs: 7, reach: 0.17, snow: 0.55, seed: 3 },
-    { whorls: 9, boughs: 5, reach: 0.17, snow: 0.6, seed: 4, simple: true },
-    { whorls: 14, boughs: 6, reach: 0.17, snow: 0.55, seed: 5, simple: true },
+    { whorls: 9, boughs: 4, reach: 0.17, snow: 0.6, seed: 4, simple: true, far: true },
+    { whorls: 11, boughs: 5, reach: 0.17, snow: 0.55, seed: 5, simple: true },
   ],
   [
     { whorls: 21, boughs: 7, reach: 0.13, snow: 0.96, seed: 6 },
-    { whorls: 9, boughs: 5, reach: 0.13, snow: 1, seed: 7, simple: true },
-    { whorls: 14, boughs: 6, reach: 0.13, snow: 0.96, seed: 8, simple: true },
+    { whorls: 9, boughs: 4, reach: 0.13, snow: 1, seed: 7, simple: true, far: true },
+    { whorls: 11, boughs: 5, reach: 0.13, snow: 0.96, seed: 8, simple: true },
   ],
 ];
 const SQUARE_SPRUCE: Growth = { whorls: 46, boughs: 19, reach: 0.225, snow: 0.4, seed: 11, low: 0.1, even: true, straight: true };
@@ -101,6 +103,12 @@ function paintedSpruce(g: Growth): THREE.BufferGeometry {
         .lerp(r() < 0.5 ? DEEP : TIP, r() * 0.6)
         .clone();
       const tip = c.clone().lerp(TIP, 0.55);
+      if (g.far) {
+        tri(root, t1, l, DEEP, tip, c, 0.4);
+        tri(root, q, t1, DEEP, c, tip, 0.4);
+        if (r() < g.snow) tri(at(0.12, 0, 0.012), at(0.7, 0.6, 0.012), at(0.7, -0.6, 0.012), SNOW, BLUE, SNOW, 0.65);
+        continue;
+      }
       tri(root, m, l, DEEP, c, c, 0.45);
       tri(root, q, m, DEEP, c, c, 0.45);
       tri(l, m, t0, c, c, tip, 0.35);

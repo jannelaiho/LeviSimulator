@@ -1025,8 +1025,7 @@ export class Forest {
   }
 
   private applyHd(force?: boolean): void {
-    if (this.styled) return;
-    const on = force ?? hiDetail();
+    const on = !this.styled && (force ?? hiDetail());
     this.hdActive = on;
     if (on && !this.requestedModels && typeof window !== "undefined") {
       this.requestedModels = true;
@@ -1036,7 +1035,7 @@ export class Forest {
     }
     if (on && !this.hdGeos) this.hdGeos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometryHd(t, 0), treeGeometryHd(t, 1), this.geos[t][2]]);
     const lite = !on && lodRange() === LODS.lite;
-    if (lite && !this.liteGeos) this.liteGeos = this.geos.map((pair, t) => (t === 0 ? [pair[2], pair[1], pair[2]] : pair));
+    if (lite && !this.liteGeos) this.liteGeos = this.geos.map((pair, t) => (t === 0 || this.styled ? [pair[2], pair[1], pair[2]] : pair));
     const set = on && this.hdGeos ? this.hdGeos : lite && this.liteGeos ? this.liteGeos : this.geos;
     const species = ["Spruce", "Tykky", "Pine", "Birch"] as const;
     for (const e of this.lodMeshes) {
@@ -1086,7 +1085,7 @@ gl_Position = projectionMatrix * mvPosition;`,
     const px = camera.position.x,
       pz = camera.position.z;
     const { hi: lodHi, expand: lodExpand } = lodRange();
-    const hiNear = this.hdActive ? Math.min(lodHi, HD_NEAR) : lodHi;
+    const hiNear = this.hdActive || this.styled ? Math.min(lodHi, HD_NEAR) : lodHi;
     if (!this.gate.stale(camera, maxDist, lodHi + hiNear * 1e-3 + lodExpand * 1e4)) return;
     viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const b of this.big) {

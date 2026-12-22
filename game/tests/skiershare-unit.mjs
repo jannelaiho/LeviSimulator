@@ -195,6 +195,10 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)
   const crossing = run(1);
   check(crossing.filter((e) => e[2] === 12500).length >= 2, "a skier that enters another keeper's area goes on being sent");
   check(!crossing.some((e) => e[2] === 11500), "a skier first met inside another keeper's area is not sent");
+  check(share.skiCeded(230, 0), "a keeper within reach keeps the skiers around it");
+  players.get(1).cur.x = 460;
+  run(1);
+  check(!share.skiCeded(460, 0), "a keeper too far off to send me its skiers does not empty its slope on my screen");
 }
 
 if (failures) {

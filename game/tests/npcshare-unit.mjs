@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { flatSource } from "./flat-source.mjs";
 
 const out = await build({
   stdin: {
@@ -29,6 +30,8 @@ check(m.validNpcEntries(["l"], 1, near)?.length === 0, "an empty message is a he
 check(m.validNpcEntries(["l", head()], 1, near)?.length === 1, "a bare entry passes");
 check(m.npcInRange(m.NPC_KIND.walker, 15_000) && !m.npcInRange(m.NPC_KIND.walker, 15_001), "a walker is relayed within 150 m of its sender");
 check(m.npcInRange(m.NPC_KIND.skier, 40_000) && !m.npcInRange(m.NPC_KIND.skier, 40_001), "a skier is relayed within 400 m of its sender");
+const room = flatSource(new URL("../worker/room.ts", import.meta.url));
+check(/validNpcEntries\(m, 1, \(x, z, kind\) => [^;]*npcInRange\(kind, /.test(room), "the room checks the distance by kind");
 check(
   m.validNpcEntries(["l", ...Array.from({ length: m.NPC_ENTRIES_MAX }, (_, i) => head(i))], 1, near)?.length === m.NPC_ENTRIES_MAX,
   "NPC_ENTRIES_MAX entries pass (a server with FX_CROWD)",

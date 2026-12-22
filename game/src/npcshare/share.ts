@@ -338,7 +338,8 @@ export class NpcShare {
       // a keeper on a lift, in a car seat or inside spawns no moose, so it keeps no area then
       if (id < self && keeps(s.mode)) {
         this.keepers.push(s.x, s.z);
-        if (now - (this.skiSenders.get(id) ?? -Infinity) < SKI_SENDER_S * 1000) this.skiKeepers.push(s.x, s.z);
+        const sends = now - (this.skiSenders.get(id) ?? -Infinity) < SKI_SENDER_S * 1000;
+        if (sends && Math.hypot(s.x - me.x, s.z - me.z) < TAKER_R) this.skiKeepers.push(s.x, s.z);
         if (now - (this.animalSenders.get(id) ?? -Infinity) < ANIMAL_SENDER_S * 1000) this.animalKeepers.push(s.x, s.z);
       }
     }

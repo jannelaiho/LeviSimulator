@@ -1,4 +1,5 @@
 import { parseDebugDate, realNewYear, seasonAt, type Season } from "./calendar";
+import { sunDay } from "./sunDay";
 
 let offsetMs = 0;
 let fromUrl = false;
@@ -22,6 +23,13 @@ const DEFAULT: Season = {
   firstSunrise: false,
 };
 
+function tellSunDay(): void {
+  const now = neutral ? DEFAULT : cur;
+  sunDay.sun = now.firstSunrise ? now.sun : null;
+}
+
+tellSunDay();
+
 export function season(): Season {
   if (!fromUrl) urlDate(Date.now()); // a ?date= override must hold from the very first schedule built
   return neutral ? DEFAULT : cur;
@@ -39,6 +47,7 @@ function urlDate(wallMs: number): void {
     offsetMs = t - wallMs;
     cur = seasonAt(wallMs + offsetMs);
   }
+  tellSunDay();
   if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug")))
     Object.assign(window, {
       __leviSeason: {
@@ -90,6 +99,7 @@ export function seasonFrame(wallMs: number, dt: number): Season {
   const next = seasonAt(wallMs + offsetMs);
   const prev = season();
   cur = next;
+  tellSunDay();
   const now = season();
   if (prev.id !== now.id || prev.xmas !== now.xmas || prev.christmasEve !== now.christmasEve || prev.firstSunrise !== now.firstSunrise)
     for (const f of listeners) f(now, prev);

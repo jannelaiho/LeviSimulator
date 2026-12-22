@@ -1,8 +1,8 @@
 // 1 game minute = 2 real seconds (TIME_SCALE); times are world game minutes.
 import { hash01 } from "../npc/rng";
-import { season as today } from "../season";
 import type { SeasonId } from "../season/calendar";
 import { clock, sunRises, sunSets } from "../season/firstSunrise";
+import { sunDay } from "../season/sunDay";
 
 export type WxKind = "blizzard" | "cold" | "bluebird";
 export type WxPhase = "warning" | "on" | "easing" | "powder";
@@ -56,7 +56,7 @@ function raw(day: number, season: SeasonId | null): WxEvent | null {
 export function eventOfDay(day: number, season: SeasonId | null): WxEvent | null {
   if (raw(day - 1, season)) return null;
   const ev = raw(day, season);
-  return ev && ev.kind !== "cold" && today().firstSunrise ? null : ev;
+  return ev && ev.kind !== "cold" && sunDay.sun ? null : ev;
 }
 
 export function forcedEvent(kind: WxKind, now: number, lead = WARN_LEAD + 2): WxEvent {
@@ -104,8 +104,8 @@ export const fmtTemp = (t: number) => `${Math.round(t) < 0 ? "−" : ""}${Math.a
 export function forecastLine(day: number, season: SeasonId | null): string {
   const ev = eventOfDay(day, season);
   const D = (day - 1) * 1440;
-  const { firstSunrise, sun } = today();
-  if (firstSunrise) return `The sun is back: up ${clock(sunRises(sun))}–${clock(sunSets(sun))}, clear, seen from the top of the fell`;
+  const { sun } = sunDay;
+  if (sun) return `The sun is back: up ${clock(sunRises(sun))}–${clock(sunSets(sun))}, clear, seen from the top of the fell`;
   const prev = eventOfDay(day - 1, season);
   const t = fmtTemp(baseTemp(D + 13 * 60, season));
   if (ev?.kind === "blizzard") return `Blizzard ${hhmm(ev.start)}–${hhmm(ev.end)}, upper lifts closed, ${t}`;

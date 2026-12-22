@@ -32,6 +32,9 @@ ${CAST_GLSL}
   for (const lib of Object.values(THREE.ShaderLib)) if (lib.uniforms && "fogColor" in lib.uniforms) Object.assign(lib.uniforms, castUniforms);
 }
 
+/** The player's own outline setting, which the game tells a style only through `values.outline`. */
+export const lowLine = { value: 1 };
+
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 
 /** A phone shows each of these pixels three times as large, so steps along a slanted edge are blended away. Level and upright edges stay sharp. */
@@ -73,6 +76,7 @@ export class LowBrush implements ArtScreen {
     uCamWorld: { value: new THREE.Matrix4() },
     uViewProj: { value: new THREE.Matrix4() },
     uLight: { value: 1 },
+    uLine: lowLine,
   });
   private edges = pass(EDGES_FS, { tPaint: { value: this.paint.texture }, uTexel: this.texel });
   private quad = new FullScreenQuad(this.brush);

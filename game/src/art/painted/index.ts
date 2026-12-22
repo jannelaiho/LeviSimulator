@@ -1,10 +1,10 @@
 import { type IUniform, Matrix4 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
-import { BRUSH_FS, SHOW_FS } from "./brush";
+import { BRUSH_FS, SHOW_FS, UNLINED } from "./brush";
 import { dabTexture } from "./dabs";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
 import { castWorld } from "../castMap";
-import { LowBrush, patchLowShadows } from "./low";
+import { LowBrush, lowLine, patchLowShadows } from "./low";
 import { drawnPeople, drawnPeopleVertex } from "./people";
 import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
@@ -99,7 +99,10 @@ export default {
     },
   },
   values: {
-    outline: (today) => ({ ...today, line: 1, ao: 0 }),
+    outline(today) {
+      lowLine.value = today.allowed ? 1 : UNLINED;
+      return { ...today, line: lowLine.value, ao: 0 };
+    },
     sunLift: () => 0,
   },
   models: { tree: forestTree, villageSpruce },

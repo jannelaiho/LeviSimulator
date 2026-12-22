@@ -8,7 +8,7 @@ const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
     contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import "./src/render/style.ts";
-      export { THREE }; export { Graphics } from "./src/render/index.ts"; export { quality } from "./src/render/quality.ts"; export { artLowScreen, artOnWorld, artOwnsScreen, artScreen, artMaterial } from "./src/art/hooks.ts";`,
+      export { THREE }; export { Graphics } from "./src/render/index.ts"; export { quality } from "./src/render/quality.ts"; export { stylePrefs } from "./src/render/style.ts"; export { artLowScreen, artOnWorld, artOwnsScreen, artScreen, artMaterial } from "./src/art/hooks.ts";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -33,7 +33,7 @@ const out = await build({
     },
   ],
 });
-const { THREE, Graphics, quality, artLowScreen, artMaterial, artOnWorld, artOwnsScreen, artScreen } = await import(
+const { THREE, Graphics, quality, stylePrefs, artLowScreen, artMaterial, artOnWorld, artOwnsScreen, artScreen } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -116,9 +116,13 @@ drawn.length = 0;
 gfx.render(new THREE.Scene(), frame.camera, true);
 const brush = gfx.lowScreen;
 ok(brush?.rt.width === 844 && drawn[0] === brush.rt && drawn.at(-1) === null, "switching to low draws with the low brush at the size of the window");
-let left = 0;
-for (const t of [brush.rt, brush.paint]) t.addEventListener("dispose", () => left++);
+const left = new Set();
+for (const t of [brush.rt, brush.paint]) t.addEventListener("dispose", () => left.add(t));
+stylePrefs.outlines = false;
+gfx.applyStyle();
+ok(brush.brush.uniforms.uLine.value < 0.05, "turning outlines off in the settings takes the drawn lines away on low too");
+stylePrefs.outlines = true;
 quality.set("high");
-ok(left === 2 && gfx.artScreen() === null, "switching back to high frees the low brush and uses the game's passes");
+ok(left.size === 2 && gfx.artScreen() === null, "switching back to high frees the low brush and uses the game's passes");
 
 if (bad) process.exit(1);

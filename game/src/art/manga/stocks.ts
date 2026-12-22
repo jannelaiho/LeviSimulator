@@ -4,21 +4,24 @@ import { PAGE } from "./page";
 const rgb = (hex: number) => new THREE.Vector3(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
 export interface Stock {
   paper: THREE.Vector3;
+  /** The one flat middle tone: shade by day, unlit snow at night. */
+  tone: THREE.Vector3;
   ink: THREE.Vector3;
 }
-const stock = (paper: number, ink: number): Stock => ({ paper: rgb(paper), ink: rgb(ink) });
-const MORNING = stock(0xd3cfc2, 0x2b1a16);
-const NOON = stock(0xb9c7a4, 0x13241f);
-const AFTERNOON = stock(0xd98a72, 0x1c1430);
-const NIGHT = stock(0xe9b93a, 0x10161f);
-const INDOOR = MORNING;
+const stock = (paper: number, tone: number, ink: number): Stock => ({ paper: rgb(paper), tone: rgb(tone), ink: rgb(ink) });
+const MORNING = stock(0xe6e3da, 0xa9aeb0, 0x28232a);
+const NOON = stock(0xe3e8e0, 0x9fb0ae, 0x1b2a2c);
+const AFTERNOON = stock(0xeddccf, 0xb59a9f, 0x292038);
+const NIGHT = stock(0xe8dfc8, 0x56657a, 0x131a27);
+const INDOOR = stock(0xe6dfd0, 0xa8998a, 0x2b201d);
 
 const FADE_H = 0.5;
 const over = (hour: number, at: number) => THREE.MathUtils.smoothstep(hour, at - FADE_H, at + FADE_H);
 
-const page = stock(0, 0);
+const page = stock(0, 0, 0);
 const mix = (to: Stock, k: number) => {
   page.paper.lerp(to.paper, k);
+  page.tone.lerp(to.tone, k);
   page.ink.lerp(to.ink, k);
 };
 
@@ -27,6 +30,7 @@ export function stockAt(night: number, outdoor: boolean): Stock {
   if (!outdoor) return INDOOR;
   const h = PAGE.hour;
   page.paper.copy(AFTERNOON.paper);
+  page.tone.copy(AFTERNOON.tone);
   page.ink.copy(AFTERNOON.ink);
   mix(MORNING, h < 12 ? over(h, 0) : over(h, 24));
   mix(NOON, h < 18 ? over(h, 10.2) : 0);

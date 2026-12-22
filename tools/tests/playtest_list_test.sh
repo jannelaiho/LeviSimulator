@@ -15,4 +15,5 @@ grep -q 'Check: Real phone touch' <<<"$out" || { echo "missing check: $out" >&2;
 grep -q 'Try: Tow friends on a sled.' <<<"$out" || { echo "missing try: $out" >&2; exit 1; }
 if grep -q 'fix: bullets' <<<"$out" || grep -q 'second' <<<"$out"; then echo "leaked: $out" >&2; exit 1; fi
 if grep -q 'fix: tidy' <<<"$out"; then echo "listed a verified PR: $out" >&2; exit 1; fi
+sh "$root/tools/playtest-list.sh" --help | grep -q '^Usage:' || { echo 'sh could not run it' >&2; exit 1; }
 echo ok

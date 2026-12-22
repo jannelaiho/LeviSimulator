@@ -184,6 +184,8 @@ export interface QuestDef {
 
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 const giverT = (c: QCtx, id: GiverId, icon = "❗"): Target => ({ ...c.giver(id), label: `Talk to ${GIVERS[id].name}`, icon });
+export const REINDEER_PACE = 8;
+export const lostT = (r: QuestRun, name: string, icon: string): Target => ({ x: r.x, z: r.z, label: `${name} (go back for him)`, icon });
 const inVenue = (s: SimState, id: string) => s.player.venueId === id || (!!s.interior?.id && s.interior.id.split(":")[0] === id);
 
 export const QUESTS: QuestDef[] = [
@@ -192,7 +194,7 @@ export const QUESTS: QuestDef[] = [
     giver: "tourist",
     title: "Lost in Sirkka",
     pitch: '"I am looking for the gondola for TWO HOURS. Please, walk me there? Slowly. My legs are frozen in the shape of a chair."',
-    steps: ["Walk Günther to the Express gondola. He follows you; don't run off."],
+    steps: ["Walk Günther to the Express gondola. He follows you; don't run off"],
     reward: { money: 40, fun: 15 },
     escort: true,
     start(r, c) {
@@ -204,7 +206,7 @@ export const QUESTS: QuestDef[] = [
       c.follow(r, 5.2, ['"Hallo? HALLO? Wait for me!"', '"Too fast! I am German, not Finnish!"', '"Where did you go? It\'s so DARK."']);
       if (d2(r.x, r.z, c.places.gondola.x, c.places.gondola.z) < 16) return "done";
     },
-    target: (r, c) => ({ ...c.places.gondola, label: "Express gondola (with Günther)", icon: "🚡" }),
+    target: (r, c) => (r.k ? lostT(r, "Günther", "🚡") : { ...c.places.gondola, label: "Express gondola (with Günther)", icon: "🚡" }),
     progress: (r, c) => `${Math.round(d2(r.x, r.z, c.places.gondola.x, c.places.gondola.z))} m to go${r.k ? " · he lost you! go back" : ""}`,
     done: 'Günther hugs the gondola station. Then you. "Danke! I will tell everyone in Bielefeld about you."',
   },
@@ -442,16 +444,19 @@ export const QUESTS: QuestDef[] = [
           c.toast(r.k === 1 ? "He bolts! Reindeer: 1, you: 0." : "He bolts again, slower. He is getting bored of this game.", "info");
         } else {
           r.step = 2;
+          r.k = 0;
           c.toast("He sighs and lets you loop the rope over his antlers. He has accepted his fate. Lead him back to Jouni.", "good");
         }
       }
       if (r.step === 2) {
-        c.follow(r, 6, ["*the reindeer sits down and refuses*", "*Rudolf-Pekka is eating a bush now*"]);
+        c.follow(r, REINDEER_PACE, ["*the reindeer sits down and refuses*", "*Rudolf-Pekka is eating a bush now*"]);
         const g = c.giver("herder");
         if (d2(r.x, r.z, g.x, g.z) < 12) return "done";
       }
     },
-    target: (r, c) => (r.step < 2 ? { x: r.x, z: r.z, label: "Rudolf-Pekka (escaped reindeer)", icon: "🦌" } : giverT(c, "herder", "🦌")),
+    target: (r, c) =>
+      r.step < 2 ? { x: r.x, z: r.z, label: "Rudolf-Pekka (escaped reindeer)", icon: "🦌" } : r.k ? lostT(r, "Rudolf-Pekka", "🦌") : giverT(c, "herder", "🦌"),
+    progress: (r) => (r.step === 2 && r.k ? "he lost you! go back" : ""),
     done: 'Rudolf-Pekka is back. Jouni says "Mm." It\'s the warmest "Mm" you\'ve ever heard.',
   },
   {

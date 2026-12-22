@@ -121,11 +121,12 @@ uniform float uAO, uLine, uLineFar, uLineW, uDebug;
 uniform vec3 uInk;
 varying vec2 vUv;
 float lum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
-// a twig, limb or gap: how far the taps rise and fall again (or fall and rise); 0 across a single step or a slope
-float thinAlong( float a, float b, float c, float d, float e ) {
-  float lo = min( a, e ), hi = max( a, e );
-  return max( max( b, max( c, d ) ) - hi, lo - min( b, min( c, d ) ) );
+// how far the best of the inner taps stands above the lowest tap on both its sides, or sinks below the highest
+float peak( float a, float b, float c, float d, float e ) {
+  float ab = min( a, b ), de = min( d, e );
+  return max( min( c - ab, c - de ), max( b - max( a, min( c, de ) ), d - max( e, min( c, ab ) ) ) );
 }
+float thinAlong( float a, float b, float c, float d, float e ) { return max( peak( a, b, c, d, e ), peak( -a, -b, -c, -d, -e ) ); }
 void main() {
   vec4 c = texture2D( tColor, vUv );
   float l0 = lum( c.rgb );

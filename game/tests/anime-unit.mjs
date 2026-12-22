@@ -13,7 +13,8 @@ async function load(style) {
       contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
         import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
         import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
-        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora };`,
+        import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
+        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats };`,
       resolveDir: new URL("..", import.meta.url).pathname,
       loader: "ts",
     },
@@ -21,6 +22,7 @@ async function load(style) {
     nodePaths: [new URL("../node_modules", import.meta.url).pathname],
     format: "esm",
     platform: "neutral",
+    loader: { ".css": "text" },
     mainFields: ["module", "main"],
     write: false,
     logLevel: "silent",
@@ -62,6 +64,42 @@ const anime = await load("anime");
 ok(!Object.values(today.THREE.ShaderChunk).some((c) => /anime/i.test(c)) && !/anime/i.test(today.person), "today's look carries no anime code");
 ok(new today.EventAurora().mesh.material.visible, "today's look keeps the aurora event's own aurora");
 
+{
+  const out = await build({
+    stdin: {
+      contents: `import "./probe"; import "./src/world/sky.ts"; export { palette } from "./probe"; export { animePalette } from "./src/art/anime/palette.ts";`,
+      resolveDir: new URL("..", import.meta.url).pathname,
+      loader: "ts",
+    },
+    bundle: true,
+    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
+    format: "esm",
+    platform: "neutral",
+    mainFields: ["module", "main"],
+    write: false,
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "probe",
+        setup(b) {
+          b.onResolve({ filter: /^\.\/probe$/ }, () => ({ path: "probe", namespace: "test" }));
+          b.onLoad({ filter: /.*/, namespace: "test" }, () => ({
+            contents: `import { useArtStyle } from "./src/art/hooks.ts"; export let palette; useArtStyle({ paintSky: (p) => { palette = p; } });`,
+            resolveDir: new URL("..", import.meta.url).pathname,
+          }));
+        },
+      },
+    ],
+  });
+  const { palette, animePalette } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+  const before = Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, JSON.stringify(v)]));
+  animePalette(palette);
+  // The glow and dusk tints fit the style as they are; animeCloudTones paints the clouds every frame.
+  const kept = ["MID_TWI", "GLOW_AM", "GLOW_PM", "GLOW_DUSK", "CLOUD_LIT_NIGHT", "CLOUD_LIT_TWI", "CLOUD_LIT_SUN", "CLOUD_LIT_GREY"];
+  const missed = Object.keys(palette).filter((k) => JSON.stringify(palette[k]) === before[k] && !kept.includes(k));
+  ok(missed.length === 0, `every sky colour is repainted or kept on purpose${missed.length ? `: ${missed} is neither` : ""}`);
+}
+
 const lights = anime.THREE.ShaderChunk;
 ok(
   /animeCut\( getShadow/.test(lights.lights_fragment_begin) && /animePool\( directLight/.test(lights.lights_fragment_begin),
@@ -77,6 +115,26 @@ ok(
   "faces, eyes, hair and clothes go through the anime paint",
 );
 ok(!new anime.EventAurora().mesh.material.visible, "the aurora event does not add a second aurora");
+
+ok(
+  /animeLamp\( pointLight/.test(lights.lights_fragment_begin) && /animeLit\( reflectedLight/.test(lights.lights_fragment_end),
+  "indoors a lamp cuts one hard pool and crossing pools stay one tone",
+);
+const lobby = { id: "v2", kind: "hotel", name: "Hullu Porsas", area: 0 };
+const burning = (m) => m.buildInterior(m.makeLayout(lobby)).lights.filter((l) => l.base > 0);
+ok(burning(today).length === 3 && burning(anime).length === 4, "the lobby bar gets a lamp of its own in the anime style only");
+const wall = (m) => {
+  const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;
+  const shader = { vertexShader, fragmentShader, uniforms: {} };
+  m.mats().solid.onBeforeCompile(shader);
+  return shader;
+};
+ok(
+  /vColor\.rgb \*= abs/.test(wall(anime).vertexShader) && !/vColor\.rgb \*= abs/.test(wall(today).vertexShader),
+  "room walls get their own tones in the anime style only",
+);
+const finish = /relief|lampSheen/;
+ok(finish.test(wall(today).fragmentShader) && !finish.test(wall(anime).fragmentShader), "rooms carry no surface texture or floor shine in the anime style");
 
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);

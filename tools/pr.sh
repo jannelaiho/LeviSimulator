@@ -119,6 +119,10 @@ else
   base=origin/main
 fi
 tested_sha=$(git -C "$root" rev-parse HEAD)
+# Prints the reasons in test-record.sh's error output FILE, each after the first on its own indented line.
+record_errors() {
+  sed -n '/; trying again in /d; s/^test-record: //p' "$1" | sed '2,$s/^/  /'
+}
 record_note='not posted (--no-record)'
 fixed_selection=
 if [ "$record" = true ] && [ "$fix" = true ]; then
@@ -129,7 +133,7 @@ if [ "$record" = true ] && [ "$fix" = true ]; then
   if [ "$rc" != 0 ]; then
     record=false
     record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
-    [ "$rc" = 1 ] || record_note="not posted: $(sed 's/^test-record: //' "$err")"
+    [ "$rc" = 1 ] || record_note="not posted: $(record_errors "$err")"
   fi
   rm -f "$err"
 fi
@@ -251,7 +255,8 @@ e2e_log=$(mktemp)
 e2e_rc=$(mktemp)
 unit_log=$(mktemp)
 unit_rc=$(mktemp)
-trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc"' EXIT
+record_err=$(mktemp)
+trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc" "$record_err"' EXIT
 # On a roomy machine (8+ cores) the unit tests run beside the browser tests: one browser leaves about 40% of the CPU
 # idle. On a smaller one (the cloud container has 4 cores) they run first, alone: beside them the browser starved for
 # CPU and memory and a page died with "Target crashed". Beside the browser their output is printed after the browser run.
@@ -323,10 +328,10 @@ fi
 if [ "$record" = true ]; then
   # A fix run's record carries the full run's selection with the delta's, so it stays apart from a full run's.
   [ "$fix" = false ] || recorded_selection="$fixed_selection, then fix since $(git -C "$root" rev-parse --short "$reviewed_sha"): $recorded_selection"
-  if url=$(sh "$root/tools/test-record.sh" post "$tested_sha" "$recorded_selection" "$t0_kind" "$retried" --confirm 2>&1); then
+  if url=$(sh "$root/tools/test-record.sh" post "$tested_sha" "$recorded_selection" "$t0_kind" "$retried" --confirm 2>"$record_err"); then
     record_note="posted $url"
   else
-    record_note="not posted: ${url#test-record: }"
+    record_note="not posted: $(record_errors "$record_err")"
   fi
 fi
 summary "test:pr: PASSED ($t0_kind, E2E: $recorded_selection)"

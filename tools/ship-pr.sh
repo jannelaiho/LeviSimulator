@@ -16,7 +16,8 @@ it is refused or nothing happens within the timeout (default 900 s). When the re
 main or its head moved, and the checked-out branch is the pull request's with a clean tree, it rebases once with
 tools/open-pr.sh (merges main in instead on a claude/… branch, which may not be force-pushed; a conflict aborts and is reported, a changed patch is never kept silently: the review and test:pr
 record are matched by patch) and adds the label again; set SHIP_PR_NO_RETRY=1 to turn that off. The workflow does the checking:
-tools/merge-ready-pr.sh. A pull request that changes .github/workflows/ is merged by the owner instead.
+tools/merge-ready-pr.sh. A short GitHub outage is retried, here and in the workflow; when it lasts longer, the last line says that
+GitHub was down and which command to run again. A pull request that changes .github/workflows/ is merged by the owner instead.
 EOF
 }
 
@@ -30,6 +31,15 @@ fail() {
   exit "${2:-2}"
 }
 
+# gh_failed STATUS: github_retry has named the failed call itself, and answers 75 when GitHub was down.
+gh_failed() {
+  [ "$1" = 75 ] || exit 2
+  fail "GitHub was down; nothing needs fixing. Run the same command again in a few minutes: $again"
+}
+GH_LIST_WHO=ship-pr
+. "$(dirname "$0")/gh-list.sh"
+
+again="tools/ship-pr.sh $*"
 pr=
 repo=
 confirm=false
@@ -68,11 +78,11 @@ done
 [ "$confirm" = true ] || fail "merging requires --confirm"
 case "$pr" in ''|*[!0-9]*) fail "a pull request number is required" ;; esac
 case "$timeout" in ''|*[!0-9]*) fail "--timeout must be a whole number of seconds" ;; esac
-[ -n "$repo" ] || repo=$(gh api 'repos/{owner}/{repo}' --jq .full_name)
+[ -n "$repo" ] || repo=$(github_retry 'read the repository' gh api 'repos/{owner}/{repo}' --jq .full_name) || gh_failed $?
 poll=${SHIP_PR_POLL:-10}
 label='ready to merge'
 
-pr_json=$(gh api "repos/$repo/pulls/$pr")
+pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed $?
 if [ "$(printf '%s\n' "$pr_json" | jq -r .merged)" = true ]; then
   printf 'ship-pr: pull request %s is already merged\n' "$pr"
   exit 0
@@ -80,7 +90,7 @@ fi
 [ "$(printf '%s\n' "$pr_json" | jq -r .state)" = open ] || fail "pull request $pr is closed"
 
 test_summary() {
-  gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq -r \
+  gh_list "repos/$repo/issues/$pr/comments?per_page=100" | jq -r \
     '[.[][] | select((.body // "") | startswith("<!-- test:pr record -->"))][-1]
       | if . == null then "ship-pr: no test:pr record on the pull request"
         else "ship-pr: test:pr record \(.html_url)", ((.body | split("\n"))[] | select(startswith("- ")) | "  \(rtrimstr("\r"))") end' ||
@@ -90,9 +100,14 @@ test_summary() {
 if [ "$(printf '%s\n' "$pr_json" | jq -r .draft)" = true ]; then
   # A cloud session reaches GitHub through a proxy that offers ready_for_review over REST; elsewhere gh pr ready
   # does the same through GraphQL.
-  gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null 2>&1 ||
-    gh pr ready "$pr" --repo "$repo" >/dev/null ||
-    fail "could not mark pull request $pr ready for review"
+  ready=0
+  github_retry 'mark the pull request ready' gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null 2>&1 || ready=$?
+  [ "$ready" != 75 ] || gh_failed 75
+  [ "$ready" = 0 ] || github_retry 'mark the pull request ready' gh pr ready "$pr" --repo "$repo" >/dev/null || {
+    # A lost answer to an earlier attempt may have marked it, and marking it twice can be refused.
+    draft=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr" --jq .draft) || gh_failed $?
+    [ "$draft" = false ] || fail "could not mark pull request $pr ready for review"
+  }
   printf 'ship-pr: marked pull request %s ready for review\n' "$pr"
 fi
 
@@ -106,9 +121,11 @@ comment_only_change() {
 
 # Say up front what the gate will want: only a pull request of documents or comments alone is exempt from the test:pr record,
 # a tools-only change included (that run takes seconds). A warning only; the workflow decides.
-if ! gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" 2>/dev/null |
+comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed $?
+if ! printf '%s\n' "$comments" |
   jq -e 'any(.[][]; (.body // "") | startswith("<!-- test:pr record -->"))' >/dev/null 2>&1; then
-  if gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" 2>/dev/null | jq -r '.[][].filename' 2>/dev/null |
+  files=$(gh_list "repos/$repo/pulls/$pr/files?per_page=100") || gh_failed $?
+  if printf '%s\n' "$files" | jq -r '.[][].filename' |
     grep -Eqv '\.md$|^\.claude/skills/|^docs/' &&
     ! comment_only_change; then
     printf 'ship-pr: warning: no test:pr record on this pull request and it changes more than documents; the merge will be refused until `npm run test:pr` (from game/, on the pushed head) has posted one\n' >&2
@@ -116,11 +133,25 @@ if ! gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" 2>
 fi
 
 # The workflow answers with a comment; only comments newer than this one count.
-last_comment=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq '[.[][].id] | max // 0')
+read_last_comment() {
+  comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed $?
+  last_comment=$(printf '%s\n' "$comments" | jq '[.[][].id] | max // 0')
+}
+# Adding a label that is already on starts nothing, and a second run of the workflow leaves a merged pull request alone.
+add_label() {
+  github_retry 'add the label' gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null || gh_failed $?
+}
+read_last_comment
 if printf '%s\n' "$pr_json" | jq -e --arg l "$label" 'any(.labels[]; .name == $l)' >/dev/null; then
-  gh api -X DELETE "repos/$repo/issues/$pr/labels/ready%20to%20merge" >/dev/null
+  unlabel=0
+  unlabel_error=$(github_retry 'take the old label off' gh api -X DELETE "repos/$repo/issues/$pr/labels/ready%20to%20merge" 2>&1 >/dev/null) || unlabel=$?
+  # A 404 means it is already gone, for example after an attempt whose answer was lost.
+  case "$unlabel:$unlabel_error" in
+    0:*|1:*'HTTP 404'*) ;;
+    *) printf '%s\n' "$unlabel_error" >&2; gh_failed "$unlabel" ;;
+  esac
 fi
-gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null
+add_label
 printf 'ship-pr: added the "%s" label; waiting for the merge workflow (up to %s s)\n' "$label" "$timeout"
 
 waited=0
@@ -129,12 +160,14 @@ retried=${SHIP_PR_NO_RETRY:+1}
 while :; do
   sleep "$poll"
   waited=$((waited + poll))
-  if [ "$(gh api "repos/$repo/pulls/$pr" --jq .merged)" = true ]; then
+  merged=$(github_retry 'read whether it merged' gh api "repos/$repo/pulls/$pr" --jq .merged) || gh_failed $?
+  if [ "$merged" = true ]; then
     test_summary
     printf 'ship-pr: MERGED pull request %s\n' "$pr"
     exit 0
   fi
-  answer=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq -r --argjson after "$last_comment" \
+  comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed $?
+  answer=$(printf '%s\n' "$comments" | jq -r --argjson after "$last_comment" \
     '[.[][] | select(.id > $after and (.user.login // "") == "github-actions[bot]")
       | select((.body // "") | startswith("Not merged:") or startswith("Merged, but"))][-1].body // ""')
   if [ -n "$answer" ]; then
@@ -142,6 +175,7 @@ while :; do
     case "$answer" in "Merged, but"*) [ -n "$cleanup" ] || printf '%s\n' "$answer"; cleanup=$answer; continue ;; esac
     test_summary
     printf '%s\n' "$answer"
+    case "$answer" in *'GitHub was down'*) fail "NOT MERGED: GitHub was down; nothing needs fixing. Run the same command again in a few minutes: $again" 1 ;; esac
     if [ -z "$retried" ] && printf '%s\n' "$answer" | grep -Eqi 'refused the squash merge|behind|rebase it'; then
       retried=1
       branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
@@ -152,9 +186,9 @@ while :; do
         printf 'ship-pr: main moved; %s once with tools/open-pr.sh and trying again\n' "$how"
         before=$(git rev-parse HEAD)
         if sh "$(dirname "$0")/open-pr.sh" --confirm --repo "$repo" $update >/dev/null; then
-          pr_json=$(gh api "repos/$repo/pulls/$pr")
-          last_comment=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq '[.[][].id] | max // 0')
-          gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null || fail "could not add the label again after the rebase"
+          pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed $?
+          read_last_comment
+          add_label
           waited=0
           if [ "$before" != "$(git rev-parse HEAD)" ]; then
             before_patch=$(patch_id "$before") || before_patch=

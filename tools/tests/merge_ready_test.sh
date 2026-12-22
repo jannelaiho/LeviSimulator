@@ -20,6 +20,11 @@ MOCK
 cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
+  *${DOWN_AT:-none}*)
+    count=$(($(cat "$DOWN_COUNT") + 1))
+    if [ "$count" -le "$DOWN" ]; then echo "$count" >"$DOWN_COUNT"; echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; fi ;;
+esac
+case "$*" in
   *"/${BROKEN:-none}?per_page=100"|*"/${BROKEN:-none}") echo '[{"message":"Server Error"}]' ;;
   'api repos/upstream/project/pulls/42')
     [ "${BROKEN:-}" != pull ] || exit 1
@@ -39,6 +44,7 @@ case "$*" in
         [{body:$record,author_association:$who}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits?per_page=100')
     jq -n --arg m "$MESSAGE" --arg e "$EMAIL" '[[{commit:{message:$m,author:{email:$e},committer:{email:env.COMMITTER}}}]]' ;;
+  'api repos/upstream/project/commits/head/check-runs?per_page=100') echo '{"check_runs":[]}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
@@ -114,10 +120,17 @@ grep -Fq 'verdict is blocking findings' "$tmp/output"
 # A clean review without the independence attestation is refused with its own message.
 ATTEST=0 expect 3 'lacks the line "Independent agent review'
 printf '%s\n' 'PASS merge-when-ready leaves merged pull requests alone and refuses drafts, workflow changes, unlinked issues, AI trailers, missing test:pr records, outsiders and blocking verdicts, with or without bold'
-export GH_LIST_RETRY_SECONDS=0
-BROKEN=comments expect 2 'merge-ready: GitHub did not answer with a list: gh api repos/upstream/project/issues/42/comments'
+export GH_RETRY_SECONDS=0 DOWN_COUNT="$tmp/down"
+BROKEN=comments expect 2 'merge-ready: GitHub was down: could not read repos/upstream/project/issues/42/comments?per_page=100 (GitHub did not answer with a list)'
 # the workflow comments only the last "merge-ready:" line
-grep '^merge-ready: ' "$tmp/output" | tail -1 | grep -q 'did not answer' || {
+grep '^merge-ready: ' "$tmp/output" | tail -1 | grep -q 'GitHub was down' || {
   echo 'FAIL a later line hid the name of the failed GitHub call' >&2; exit 1; }
-BROKEN=pull expect 1 'merge-ready: stopped by an unexpected error'
-echo 'PASS a failed GitHub reply is named, never a refusal without a reason'
+BROKEN=pull expect 2 'merge-ready: could not read the pull request'
+for at in 'api repos/upstream/project/pulls/42' /files '/commits?' /check-runs /comments /reviews; do
+  echo 0 >"$DOWN_COUNT"
+  DOWN=2 DOWN_AT=$at expect 0 "--reviewed-sha head --tested-sha $tested --tested-patch $patch"
+done
+echo 0 >"$DOWN_COUNT"
+DOWN=99 DOWN_AT=/reviews expect 2 'merge-ready: GitHub was down: could not read repos/upstream/project/pulls/42/reviews (gh: Service Unavailable (HTTP 503))'
+[ ! -e "$MERGE_ARGS" ]
+echo 'PASS a short outage is retried and a failed GitHub reply is named, never a refusal without a reason'

@@ -98,6 +98,9 @@ with its own data; run it again with `-f action=delete` to remove it. A preview 
   that way or with `tools/merge-pr.sh`, never `gh pr merge` or the merge or rebase button, and without waiting for
   another go-ahead (the `integrate` skill). A pull request that changes `.github/workflows/` is merged by the owner
   in a daily batch.
+- A short GitHub outage needs nothing from you: `test:pr`, `ship-pr.sh` and the merge workflow retry for about 2.5
+  minutes per call. When they still end with `GitHub was down`, run the command they print a few minutes later; never
+  repeat a passed `test:pr` run for it.
 - Code is reviewed by someone who did not write it, with the `review` skill, before it is merged. An authoring
   agent delegates to an independent review agent and never reviews its own work. Fix blocking findings and review
   the fix. A review counts only once it is posted with `tools/review-pr.sh post` (it must carry the lines

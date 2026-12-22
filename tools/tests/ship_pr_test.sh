@@ -10,6 +10,13 @@ mkdir "$tmp/bin"
 # the workflow's refusal comment (OUTCOME=refuse) or nothing happens (OUTCOME=silent).
 cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
+# DOWN calls that match DOWN_AT answer 503. LOST: the label call that matches it works, but its first answer is a 503.
+case "$*" in
+  *${DOWN_AT:-none}*)
+    count=$(($(cat "$DOWN_COUNT") + 1))
+    if [ "$count" -le "$DOWN" ]; then echo "$count" >"$DOWN_COUNT"; echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; fi ;;
+esac
+lost() { [ "${LOST:-}" = "$1" ] && [ "$(grep -c "^$1$" "$CALLS")" = 1 ] && { echo 'gh: HTTP 502' >&2; exit 1; }; return 0; }
 labelled() { grep -q '^label$' "$CALLS"; }
 case "$*" in
   'api repos/up/project/pulls/7')
@@ -30,18 +37,20 @@ case "$*" in
     fi ;;
   'api --paginate --slurp repos/up/project/pulls/7/files?per_page=100') jq -n '[[{filename:"tools/ship-pr.sh"}]]' ;;
   'api -X POST repos/up/project/pulls/7/ccr/ready_for_review') echo ready >>"$CALLS" ;;
-  'api -X DELETE repos/up/project/issues/7/labels/ready%20to%20merge') echo unlabel >>"$CALLS" ;;
-  'api repos/up/project/issues/7/labels -f labels[]=ready to merge') echo label >>"$CALLS" ;;
+  'api -X DELETE repos/up/project/issues/7/labels/ready%20to%20merge') echo unlabel >>"$CALLS"; lost unlabel
+    [ "$(grep -c '^unlabel$' "$CALLS")" = 1 ] || { echo 'gh: Label does not exist (HTTP 404)' >&2; exit 1; } ;;
+  'api repos/up/project/issues/7/labels -f labels[]=ready to merge') echo label >>"$CALLS"; lost label ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" SHIP_PR_POLL=0
+export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DOWN_COUNT="$tmp/down" SHIP_PR_POLL=0 GH_RETRY_SECONDS=0
 
 ship() {
   local expected=$1 message=$2 status=0
   shift 2
   : >"$CALLS"
+  echo 0 >"$DOWN_COUNT"
   "$root/tools/ship-pr.sh" 7 --repo up/project "$@" >"$tmp/output" 2>&1 || status=$?
   if [[ $status -ne $expected ]] || ! grep -Fq -- "$message" "$tmp/output"; then
     cat "$tmp/output" >&2
@@ -67,5 +76,17 @@ NO_RECORD=1 ship 0 'warning: no test:pr record on this pull request' --confirm
 ALREADY_MERGED=true ship 0 'already merged' --confirm
 [ ! -s "$CALLS" ]
 ship 2 'whole number' --confirm --timeout soon
+for at in 'api repos/up/project/pulls/7' /comments ready_for_review '--jq .merged' 'labels[]'; do
+  DOWN=2 DOWN_AT=$at ship 0 'MERGED pull request 7' --confirm
+  [ "$(paste -sd' ' "$CALLS")" = 'ready label' ]
+done
+again='Run the same command again in a few minutes: tools/ship-pr.sh 7 --repo up/project --confirm'
+for at in 'api repos/up/project/pulls/7' /comments ready_for_review '--jq .merged' 'labels[]'; do
+  DOWN=99 DOWN_AT=$at ship 2 "GitHub was down; nothing needs fixing. $again" --confirm
+done
+DRAFT=false LABEL='ready to merge' LOST=unlabel ship 0 'MERGED' --confirm
+[ "$(paste -sd' ' "$CALLS")" = 'unlabel unlabel label' ]
+DRAFT=false LOST=label ship 0 'MERGED' --confirm
+OUTCOME=refuse REFUSAL='Not merged: merge-ready: GitHub was down: could not read the pull request' ship 1 "NOT MERGED: GitHub was down; nothing needs fixing. $again" --confirm
 
-printf '%s\n' 'PASS ship-pr marks ready, relabels once, and reports the merge, the refusal or the timeout'
+printf '%s\n' 'PASS ship-pr marks ready, relabels once, and reports the merge, the refusal, the timeout or an outage'

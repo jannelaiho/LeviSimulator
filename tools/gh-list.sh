@@ -1,17 +1,56 @@
-# Sourced by the merge scripts. gh_list URL prints every page of a GitHub list as [[...]], or fails saying which call did.
-# GitHub now and then answers a list with an error object, which jq then reads as a list of strings.
-gh_list() {
-  gh_list_try=0
+# Sourced by the merge and test record scripts, which set GH_LIST_WHO to their name.
+# github_retry WHAT COMMAND... runs a gh or git command (or a function that runs one) and prints its output. While GitHub is down
+# (a 5xx answer or a broken connection) it tries again with growing pauses, about 2.5 minutes in all. It ends a failure with one line
+# "<who>: ... could not WHAT" and returns 75 when GitHub was down, 1 when GitHub answered and refused.
+# Only for a command that may safely run twice: when the answer is lost, the first one may have worked. GITHUB_TRY counts the attempts.
+github_retry() {
+  github_what=$1
+  shift
+  GITHUB_TRY=1
+  github_pause=${GH_RETRY_SECONDS:-5}
+  github_err=$(mktemp "${TMPDIR:-/tmp}/github-retry.XXXXXX") || return 1
   while :; do
-    if gh_list_reply=$(gh api --paginate --slurp "$1") &&
-      printf '%s' "$gh_list_reply" | jq -e 'type == "array" and all(.[]; type == "array")' >/dev/null 2>&1; then
-      printf '%s\n' "$gh_list_reply"
+    if github_out=$("$@" 2>"$github_err"); then
+      cat "$github_err" >&2
+      rm -f "$github_err"
+      [ -z "$github_out" ] || printf '%s\n' "$github_out"
       return 0
     fi
-    gh_list_try=$((gh_list_try + 1))
-    [ "$gh_list_try" -lt 3 ] || break
-    sleep "${GH_LIST_RETRY_SECONDS:-5}"
+    github_why=$(grep -E -m 1 'HTTP [0-9]{3}|returned error|^fatal:' "$github_err" || sed -n '/[^[:space:]]/{p;q;}' "$github_err")
+    if ! github_down "$github_err"; then
+      cat "$github_err" >&2
+      rm -f "$github_err"
+      printf '%s: could not %s (%s)\n' "${GH_LIST_WHO:-gh-list}" "$github_what" "${github_why:-no reason given}" >&2
+      return 1
+    fi
+    if [ "$GITHUB_TRY" -ge 6 ]; then
+      rm -f "$github_err"
+      printf '%s: GitHub was down: could not %s (%s)\n' "${GH_LIST_WHO:-gh-list}" "$github_what" "$github_why" >&2
+      return 75
+    fi
+    printf '%s: no answer from GitHub (%s); trying again in %s s\n' "${GH_LIST_WHO:-gh-list}" "$github_why" "$github_pause" >&2
+    sleep "$github_pause"
+    github_pause=$((github_pause * 2))
+    GITHUB_TRY=$((GITHUB_TRY + 1))
   done
-  printf '%s: GitHub did not answer with a list: gh api %s\n' "${GH_LIST_WHO:-gh-list}" "$1" >&2
-  return 2
+}
+
+# github_down FILE: whether the error text in FILE is an outage. A 4xx is an answer, whatever else the text says.
+github_down() {
+  ! grep -Eq 'HTTP 4[0-9]{2}|returned error: 4[0-9]{2}' "$1" &&
+    grep -Eiq 'HTTP 5[0-9]{2}|returned error: 5[0-9]{2}|error connecting to|could not resolve host|failed to connect|connection (reset|refused|timed out)|timeout|deadline exceeded|\bEOF\b|early EOF|RPC failed|stream error|unexpected end of JSON|looking for beginning of value|did not answer with a list' "$1"
+}
+
+# gh_list URL prints every page of a GitHub list as [[...]].
+# GitHub now and then answers a list with an error object, which jq then reads as a list of strings.
+gh_list() {
+  github_retry "read $1" gh_list_once "$1"
+}
+gh_list_once() {
+  gh_list_reply=$(gh api --paginate --slurp "$1") || return 1
+  printf '%s' "$gh_list_reply" | jq -e 'type == "array" and all(.[]; type == "array")' >/dev/null 2>&1 || {
+    printf 'GitHub did not answer with a list\n' >&2
+    return 1
+  }
+  printf '%s\n' "$gh_list_reply"
 }

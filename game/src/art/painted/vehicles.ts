@@ -102,6 +102,7 @@ export function drawGlass(m: THREE.Material): void {
 
 /** The hood of a chairlift, a ball of about one metre hung two metres under the rope. */
 export function drawBubble(m: THREE.MeshLambertMaterial): void {
+  m.forceSinglePass = true;
   keepTags(m);
   withPlace(m, "painted:bubble", clearPane("( vAt.y + 2.9 ) * 0.5"));
 }

@@ -80,6 +80,7 @@ for (const material of [glass, bubble, beam, halo]) {
   assert.deepEqual([material.blendSrcAlpha, material.blendDstAlpha], [THREE.ZeroFactor, THREE.OneFactor], "see-through things leave the brush's mark alone");
 }
 assert.deepEqual([glass.blendDst, beam.blendDst], [THREE.OneMinusSrcAlphaFactor, THREE.OneFactor], "glass covers and light adds");
+assert.ok(bubble.forceSinglePass, "in two passes the shader cannot tell the inside of a hood from the outside");
 assert.ok(halo.size < 1, "halos in the air are small");
 const keys = [glass, bubble].map((g) => g.customProgramCacheKey());
 assert.notEqual(keys[0], keys[1]);

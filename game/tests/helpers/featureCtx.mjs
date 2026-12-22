@@ -1,0 +1,64 @@
+import { build } from "esbuild";
+import { installBrowserStubs, memStorage } from "./browser.mjs";
+
+/** A value that answers every call and property, for the parts of the game a test does not look at. */
+export const anything = (own = {}) =>
+  new Proxy(() => {}, {
+    get: (_t, k) =>
+      k in own
+        ? own[k]
+        : k === Symbol.iterator
+          ? () => [0, 0, 0, 0][Symbol.iterator]()
+          : k === Symbol.toPrimitive
+            ? () => 0
+            : k === "then"
+              ? undefined
+              : anything(),
+    apply: () => anything(),
+    set: (_t, k, v) => ((own[k] = v), true),
+  });
+
+/** Bundles modules (paths from `game/`), with a stand-in browser. Returns their exports and the storage. */
+export async function loadFeature(contents) {
+  const storage = memStorage();
+  installBrowserStubs({ storage });
+  const out = await build({
+    stdin: { contents, resolveDir: new URL("../..", import.meta.url).pathname, loader: "ts" },
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    mainFields: ["module", "main"],
+    nodePaths: [new URL("../../node_modules", import.meta.url).pathname],
+    loader: { ".glsl": "text", ".css": "text" },
+    write: false,
+    logLevel: "silent",
+  });
+  const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+  return { M, storage };
+}
+
+/** Mounts a feature on stand-ins; `own` replaces parts of the context and `handles` what `get` returns. */
+export function mountFeature(feature, state, { own = {}, handles = {} } = {}) {
+  const frames = [];
+  const toasts = [];
+  const debug = {};
+  const ctx = anything({
+    state: () => state,
+    playing: () => true,
+    get: (name) => handles[name] ?? anything(),
+    maybe: (name) => handles[name],
+    onFrame: (_phase, fn) => frames.push(fn),
+    toast: (text) => toasts.push(text),
+    debug: (name, value) => (debug[name] = value),
+    ...own,
+  });
+  const handle = feature.mount(ctx);
+  let clock = 0;
+  const run = (seconds, dt = 0.1) => {
+    for (let t = 0; t < seconds; t += dt) {
+      clock += dt;
+      for (const fn of frames) fn({ dt, clock, state, playing: true, paused: false, active: true, bg: false });
+    }
+  };
+  return { handle, run, toasts, debug };
+}

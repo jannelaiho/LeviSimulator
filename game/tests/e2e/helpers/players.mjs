@@ -8,7 +8,7 @@ import { chromium, devices, webkit } from "playwright";
 import * as lib from "../lib.mjs";
 // the runner starts a copy of this file from a folder beside helpers/, hence "../helpers/"
 import { shiftedClock } from "../helpers/shiftedClock.mjs";
-import { formatResult } from "../helpers/stepResult.mjs";
+import { stepRunner } from "../helpers/stepResult.mjs";
 import { openVersions } from "../helpers/versions.mjs";
 
 const IDLE_MS = 30 * 60_000;
@@ -109,6 +109,7 @@ try {
   for (let i = 0; i < count; i++) await join(view, versions[i]);
   lib.check(players.length === count, `${count} players online`);
   report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}`);
+  const runStep = stepRunner(report);
   const ran = new Map();
   const addresses = new Map();
   let lastStep = Date.now();
@@ -142,13 +143,11 @@ try {
       ran.set(file, at);
       const name = path.basename(file, ".mjs");
       rmSync(outFile(name), { force: true });
-      try {
+      await runStep(name, async () => {
         const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
         const [A, B, C, D] = players;
-        report(name, formatResult(await timed(step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }))));
-      } catch (e) {
-        report(name, `ERROR ${e?.stack ?? e}`);
-      }
+        return timed(step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
+      });
       lastStep = Date.now();
     }
     await lib.sleep(300);

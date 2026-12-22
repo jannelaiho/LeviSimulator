@@ -1,4 +1,5 @@
 import type { Fog, Scene, Vector2 } from "three";
+import { HILL_GLSL } from "../slopeMap";
 
 export function fogReach(out: Vector2, scene: Scene): void {
   const fog = scene.fog as Fog | null;
@@ -20,7 +21,7 @@ uniform mat4 uCamWorld, uViewProj;
 uniform float uLight, uLine, uRoom;
 varying vec2 vUv;
 const float REACH = 0.125;
-
+${HILL_GLSL}
 // paint, not film: straight tones and a short shoulder, no bloom and no vignette
 vec3 tone(vec3 c) {
   if (any(isnan(c))) return vec3(0.0);
@@ -39,7 +40,7 @@ float air(float a) { return step(1.6, a); }
 float veil(float z) { return smoothstep(uFog.x, uFog.y, z); }
 bool open_(float d) { return d >= 0.99999 || -viewZ(d) >= uFog.y; }
 
-vec3 dab(vec2 uv, vec3 P, vec3 T, vec3 B, vec2 q, float size, float z0, float a0, float loose, out vec4 st) {
+vec3 dab(vec2 uv, vec3 P, vec3 T, vec3 B, vec2 q, vec2 size, float z0, float a0, float loose, out vec4 st) {
   st = texture2D(tDab, q / size);
   vec2 off = (st.rg * 2.0 - 1.0) * REACH * size;
   vec4 cp = uViewProj * vec4(P + T * off.x + B * off.y, 1.0);
@@ -113,10 +114,27 @@ void main() {
   vec3 N = normalize(cross(dx, dy) + vec3(0.0, 1e-7, 0.0));
   bool ground = abs(N.y) > 0.6;
   vec3 T, B;
+  vec2 q;
+  float pull = 1.0;
   if (ground && !tree) {
     // indoors the strokes follow the floorboards and the logs
     T = uRoom > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.94, 0.0, 0.34);
     B = uRoom > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(-0.34, 0.0, 0.94);
+    q = vec2(dot(P, T), dot(P, B));
+    if (uRoom < 0.5) {
+      // on a slope the brush is drawn down the fall line, one dab at a time, so no seam shows where the slope turns
+      vec4 lot = texture2D(tDab, P.xz / 5.3);
+      vec2 climb = hillAt(P.xz).xy;
+      float steep = length(climb);
+      if (steep > 0.045 + 0.07 * lot.a) {
+        float turn = floor(atan(climb.y, climb.x) / 0.19635 + fract(lot.a * 5.7)) * 0.19635;
+        vec2 way = vec2(cos(turn), sin(turn));
+        T = vec3(way.x, dot(climb, way), way.y);
+        B = vec3(-way.y, dot(climb, vec2(-way.y, way.x)), way.x);
+        q = vec2(dot(P.xz, way), dot(P.xz, B.xz));
+        pull = 1.7;
+      }
+    }
   } else {
     // a tree is painted facing the painter: seen from where they stand, so turning the head moves no stroke
     vec3 to = uCamWorld[3].xyz - P;
@@ -125,17 +143,17 @@ void main() {
     vec3 across = vec3(cos(turn), 0.0, -sin(turn));
     T = tree ? normalize(across * 0.6 + vec3(0.0, -0.8, 0.0)) : uRoom > 0.5 ? across : vec3(0.0, 1.0, 0.0);
     B = tree ? normalize(across * 0.8 + vec3(0.0, 0.6, 0.0)) : uRoom > 0.5 ? vec3(0.0, 1.0, 0.0) : across;
+    q = vec2(dot(P, T), dot(P, B));
   }
   float base = ground ? mix(4.4, 2.4, uRoom) : tree ? 1.1 : 1.5;
-  vec2 q = vec2(dot(P, T), dot(P, B));
   // distant paint needs a bigger brush: dabs change over one at a time, or a seam would travel with the player
   float small_ = clamp(720.0 * uTexel.y, 1.0, 2.0); // a phone picture has half the lines: broader, quieter dabs, or the snow turns to noise
   float far = log2(max(z0, 0.5) * small_ / 5.0), step_ = floor(far + 0.5);
   float size = base * exp2(far > step_ + texture2D(tDab, q / (base * exp2(step_))).a - 0.5 ? step_ : step_ - 1.0);
   vec4 s1, s2;
   float loose = tree ? 0.12 : 0.05;
-  vec3 big = dab(uv, P, T, B, q, size, z0, a0, loose, s1);
-  vec3 small = dab(uv, P, T, B, q + size * 0.31, size * 0.42, z0, a0, loose, s2);
+  vec3 big = dab(uv, P, T, B, q, vec2(size * pull, size), z0, a0, loose, s1);
+  vec3 small = dab(uv, P, T, B, q + size * 0.31, vec2(size * pull, size) * 0.42, z0, a0, loose, s2);
   float l0 = lum(raw);
   // broad paint first, then a smaller brush where it missed, and the raw drawing only where even that would lose it
   float miss1 = max(abs(lum(big) - l0), 0.6 * max(abs(big.r - raw.r), abs(big.b - raw.b)));
@@ -145,10 +163,12 @@ void main() {
   c = mix(c, raw, smoothstep(tree ? 0.2 : 0.07, tree ? 0.5 : 0.2, mix(miss1, miss2, first)) * (tree ? 0.6 : 0.92));
   vec4 st = first > 0.5 ? s2 : s1;
   float mid = 1.0 - abs(lum(c) * 2.0 - 1.0);
+  // a white field shows every accident of the brush: there the paint underneath does the talking
+  float calm = ground && uRoom < 0.5 ? mix(1.0, 0.45, smoothstep(0.1, 0.3, lum(raw)) * (1.0 - smoothstep(0.1, 0.25, max(raw.r, max(raw.g, raw.b)) - min(raw.r, min(raw.g, raw.b))))) : 1.0;
   float far_ = 1.0 - smoothstep(150.0, 900.0, z0), seen = 1.0 - veil(z0);
-  c *= 1.0 + seen * ((st.a - 0.5) * mix(0.035, 0.17, mid) + (st.b - 0.5) * mix(0.02, 0.05, mid)) * mix(0.35, 1.0, far_) / small_;
+  c *= 1.0 + seen * ((st.a - 0.5) * mix(0.035, 0.17, mid) + (st.b - 0.5) * mix(0.02, 0.05, mid)) * mix(0.35, 1.0, far_) * calm / small_;
   float warm = fract(st.a * 7.31) - 0.5;
-  c += vec3(0.022, 0.004, -0.024) * warm * mix(0.35, 1.5, mid) * far_ * seen;
+  c += vec3(0.022, 0.004, -0.024) * warm * mix(0.35, 1.5, mid) * far_ * seen * calm;
   gl_FragColor = vec4(c, 1.0);
 }`;
 

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { InteriorLayout, Room } from "../../interiors/layoutTypes";
+import type { RoomPaint } from "../../interiors/roomPaint";
 import type { ArtMaterials } from "../hooks";
 import { NIGHT } from "./hour";
 import { glsl, INK_GLSL, INKS, vec } from "./inks";
@@ -34,11 +35,17 @@ export const PAINTS = {
   tiled: { wall: tint("slush", 0.62), dado: "workBlue", floor: "slush" },
   shop: { wall: tint("putty", 0.72), dado: "ochre", floor: "slush" },
   club: { wall: tint("navy", 0.14), dado: "wine", floor: "concrete" },
-} satisfies Record<string, Paint>;
+  brewery: { wall: tint("corridor", 0.4), dado: "spruce", floor: "concrete" },
+  local: { wall: tint("ochre", 0.3), dado: "bark", floor: "slush" },
+  parlour: { wall: tint("wine", 0.3), dado: "bark", floor: "putty" },
+  falu: { wall: tint("brick", 0.22), floor: "putty" },
+  frost: { wall: tint("workBlue", 0.3), dado: "navy", floor: "putty" },
+} satisfies Record<string, Paint> & Record<RoomPaint, Paint>;
 
 const TILED = new Set(["WC", "Toilets", "Kitchen"]);
 
 export function paintOf(kind: InteriorLayout["kind"], room: Room): Paint {
+  if (room.paint) return PAINTS[room.paint];
   if (room.built.wall === "logs") return room.name === "Sauna" ? PAINTS.sauna : PAINTS.timber;
   if (TILED.has(room.name)) return PAINTS.tiled;
   if (kind === "club") return PAINTS.club;

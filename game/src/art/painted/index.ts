@@ -7,12 +7,13 @@ import { dabTexture } from "./dabs";
 import { dryGrass } from "./grass";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
 import { castWorld } from "../castMap";
+import { bakeSlopes, slopeUniforms } from "../slopeMap";
 import { LowBrush, lowLine, patchLowShadows } from "./low";
 import { paintedMap } from "./map";
 import { drawnPeople, drawnPeopleVertex } from "./people";
 import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { PAINTED_SKY_MAIN, paintSky } from "./sky";
-import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
+import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F, paintedGround } from "./snow";
 import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
@@ -106,6 +107,7 @@ export default {
         sh.fragmentShader = tagged(sh.fragmentShader, TAG_TREE);
       });
     },
+    ground: paintedGround,
     walls: paintedWalls(false),
     logs: paintedWalls(true),
     roofs: paintedRoofs,
@@ -132,7 +134,7 @@ export default {
     animals: drawAnimal,
     outline(m) {
       m.fragmentShader = BRUSH_FS;
-      Object.assign(m.uniforms, eye, { tDab: { value: dabTexture() } });
+      Object.assign(m.uniforms, eye, slopeUniforms, { tDab: { value: dabTexture() } });
     },
     picture(m) {
       m.fragmentShader = SHOW_FS;
@@ -159,6 +161,7 @@ export default {
   onWorld(w) {
     world = w;
     castWorld(w);
+    bakeSlopes(w.heightAt, w.groundGlow.half, w.pistes);
   },
   onSky,
   onFrame,

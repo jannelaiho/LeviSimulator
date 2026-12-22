@@ -76,7 +76,10 @@ const drawView = ({ at, offset, fov }) => {
   }
   window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
   window.__gfx.render(indoors ? L.interiors.scene : L.scene, camera, !indoors);
-  return window.__gfx.renderer.domElement.toDataURL("image/png");
+  const room = indoors && L.interiors.layout(L.state.interior.id).rooms.find((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
+  const { x: cx, y: cy, z: cz } = camera.position;
+  const outside = indoors && !(room && cx > room.x0 && cx < room.x1 && cz > room.z0 && cz < room.z1 && cy > 0 && (room.outdoor || cy < room.h));
+  return { url: window.__gfx.renderer.domElement.toDataURL("image/png"), outside };
 };
 /** The first close-up of a page compiles shaders for about half a minute on software WebGL and the page sends nothing meanwhile: call this before the players do anything together. */
 export async function warmCloseUps(page) {
@@ -84,14 +87,16 @@ export async function warmCloseUps(page) {
 }
 /**
  * Saves a picture of the point `at` ({ x, z, y? }, the floor or ground without y; the player at their height when null) from each camera offset in `views` ({ name: [dx, dy, dz] }),
- * without moving the game camera. Returns { name: file }.
+ * without moving the game camera. Returns { name: file }, and `outside` with the names of the views whose camera stands outside the room of the point.
  */
 export async function closeUps(page, label, at, views, { fov = 45 } = {}) {
+  if ("outside" in views) throw new Error("closeUps: a view cannot be called outside, the result uses that name");
   const files = {};
   // one page call per view, so the page can answer the server between two pictures
   for (const [name, offset] of Object.entries(views)) {
     const file = shotFile(`${label}-${name}`);
-    const url = await page.evaluate(drawView, { at, offset, fov });
+    const { url, outside } = await page.evaluate(drawView, { at, offset, fov });
+    if (outside) (files.outside ??= []).push(name);
     fs.writeFileSync(file, url.slice(url.indexOf(",") + 1), "base64");
     files[name] = file;
   }

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
+import { bakeSlopes } from "../slopeMap";
 import { hide, inTheAir, readSky } from "./air";
 import { drawAnimal } from "./animals";
 import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
@@ -37,6 +38,7 @@ export default {
     sky.light.castShadow = false;
     placeSun(sky, SUN_R, AIR.sun);
   },
+  onWorld: (w) => bakeSlopes(w.heightAt, w.groundGlow.half, w.pistes),
   onFrame: minding,
   shaders: { snow: () => SNOW, snowGlow: () => SNOW_GLOW, snowNormal: () => "" },
   values: {

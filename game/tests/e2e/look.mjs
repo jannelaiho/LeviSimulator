@@ -7,6 +7,7 @@ import { installPictureView } from "./helpers/pictureView.mjs";
 import { installSeed } from "./helpers/seededPage.mjs";
 import {
   GPU_ARGS,
+  holdOffHappenings,
   SLACK,
   SLOW,
   SOFTWARE,
@@ -415,14 +416,6 @@ function aimCamera(page, stop, home) {
   );
 }
 
-// a village aurora or snowstorm bends the weather for a minute after it ends, so a night picture would colour the noon one after it
-const holdOffWeatherEvents = (page) =>
-  page.evaluate(() => {
-    const { rules } = window.__levi.events;
-    const around = rules.around.bind(rules);
-    rules.around = (now) => around(now).filter((h) => h.kind !== "aurora" && h.kind !== "storm");
-  });
-
 const ROADS_SETTLE_MS = 10_000;
 const scene = { date: pictures[0].date, roadsAt: undefined, time: null, weather: null };
 async function setScene(page, { date, time, weather }) {
@@ -614,7 +607,7 @@ try {
   if (SEED === null) await startNew(page);
   if (!(SEED === null ? await skipIntro(page, { synthetic: opt.phone }) : await enterSeeded(page))) throw new Error("the HUD never came up");
 
-  if (pictures.some((p) => p.weather)) await holdOffWeatherEvents(page);
+  if (pictures.some((p) => p.weather)) await holdOffHappenings(page, ["aurora", "storm"]);
   await setScene(page, pictures[0]);
   const home = await page.evaluate(() => ({ dist: window.__levi.rig.dist, pitch: window.__levi.rig.pitch }));
   for (const stop of stops) {

@@ -297,6 +297,16 @@ try {
       offer("give", 648, { yields: true, at: () => ({ x: 0, z: -1.7 }) });
       offer("vehicle", 800, { label: () => "Steal the car", at: () => ({ x: 3, z: 0 }) });
       ok(tapped() === "give", `someone's parked car does not take E from giving (${log.at(-1)})`);
+      const lie = registerAction({ id: "snow", priority: 300, minor: true, ambient: true, label: () => "snow", run: () => void log.push("snow") });
+      ok(tapped() === "give", `nor when there is snow to lie in too (${log.at(-1)})`);
+      lie();
+      offer("pack", 108);
+      ok(tapped() === "give", `nor when there is a small job too (${log.at(-1)})`);
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 0, z: -1.4 }) });
+      offer("talk", 650, { at: () => ({ x: 2, z: 0 }) });
+      offer("snow", 300, { minor: true, ambient: true });
+      ok(tapped() === "give", `nor does a passer-by further off than your friend (${log.at(-1)})`);
     } finally {
       clear();
     }

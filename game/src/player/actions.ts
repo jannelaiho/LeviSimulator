@@ -124,19 +124,26 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
 const NEVER_BEFORE_GIVING = new Set(["voice-mute", "pee", "pee:urgent"]);
 const THEFT = /^(Steal|Hijack)\b/;
 const TAXI_NEAR = 4;
-function beatsGiving(e: Avail, faced: boolean): boolean {
-  const { id, ambient, minor } = e.a;
-  if (!e.label || e.a.yields || PEOPLE.has(id) || NEVER_BEFORE_GIVING.has(id)) return false;
-  if (id === "vehicle" && THEFT.test(e.label)) return false;
-  return ambient ? !faced : !minor;
+function beatsGiving({ a, label }: Avail, faced: boolean): boolean {
+  if (!label || PEOPLE.has(a.id) || (a.id === "vehicle" && THEFT.test(label))) return false;
+  return a.ambient ? !faced : !a.minor;
+}
+function firstWithout(rest: Avail[], s: SimState): Avail | undefined {
+  const real = rest.filter((e) => !e.a.minor);
+  const before = rival;
+  const top = ranked(real.some((e) => e.label) ? real : rest, s)[0];
+  rival = before;
+  return top;
 }
 function giveWay(out: Avail[], s: SimState): void {
   const giving = out.find((e) => e.a.yields);
   if (!giving) return;
-  const faced = (giving.a.aim?.(s) ?? 0) >= AIM_STEAL;
-  if (!out.some((e) => beatsGiving(e, faced))) return;
+  const rest = out.filter((e) => e !== giving && !NEVER_BEFORE_GIVING.has(e.a.id));
+  const next = firstWithout(rest, s);
+  if (!next || !beatsGiving(next, (giving.a.aim?.(s) ?? 0) >= AIM_STEAL)) return;
   yieldAlt = giving;
-  for (let i = out.length - 1; i >= 0; i--) if (out[i] === giving || NEVER_BEFORE_GIVING.has(out[i].a.id)) out.splice(i, 1);
+  out.length = 0;
+  out.push(...rest);
 }
 function keepHoldUnder(list: Avail[], s: SimState): void {
   if (!list[0]?.a.yields) return;

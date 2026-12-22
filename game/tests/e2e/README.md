@@ -138,8 +138,8 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8787 /tmp/look --a
 
 Options: `--at <place|x,z>[@yaw=,dist=,pitch=]` (repeat for several stops; places are `square`, `hotel`,
 `frontslope`, `summit`, `mainroad`, `liftbottom`), `--yaw`, `--dist`, `--pitch`, `--time HH:MM`,
-`--weather clear|snow|overcast`, `--low`, `--phone`, `--flags=a,b` (only on a dev server; a frozen build needs
-`VITE_FLAGS`), `--shot <name>`, `--perf <seconds>`, `--settle <frames>` and `--roots` to measure how many calls and
+`--venue <id>[:<point>]` (repeat; inside a venue), `--weather clear|overcast|lightsnow|snow|heavysnow`, `--low`, `--phone`, `--flags=a,b` (only on a dev server; a frozen build needs
+`VITE_FLAGS`), `--shot <name>` (repeat for several pictures, each with its own `--do`, `--time`, `--weather` and `--cam`), `--perf <seconds>`, `--settle <frames>` and `--roots` to measure how many calls and
 triangles each top-level scene root contributes. `--front` looks at the avatar's face (also `@front=1` on one stop),
 and `--do "<js>"` (repeatable) runs an expression with `L` = `window.__levi` at each stop before the picture, for
 example `--do "L.commands.push({type:'teleport',x:0,z:0,yaw:0})"`; what it returns is printed under `do`. On software WebGL

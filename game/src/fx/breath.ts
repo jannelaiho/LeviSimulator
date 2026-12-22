@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
 import { wx } from "../weather/state";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { LOW_END } from "../ui/device";
 
 const N = LOW_END ? 16 : 40;
@@ -33,7 +34,7 @@ export class Breath {
     g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("aAlpha", new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uScale: { value: 400 } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, lowGradeUniforms(), { uScale: { value: 400 } }]),
       vertexShader: `
         attribute float aSize;
         attribute float aAlpha;
@@ -55,7 +56,9 @@ export class Breath {
           float r = length(gl_PointCoord - 0.5) * 2.0;
           float a = smoothstep(1.0, 0.15, r);
           gl_FragColor = vec4(vec3(0.94, 0.96, 0.99), a * a * vA);
-          #include <fog_fragment>
+          #include <fog_linear_fragment>
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
       transparent: true,
       depthWrite: false,

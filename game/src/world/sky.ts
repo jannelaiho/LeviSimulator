@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { rng } from "./util";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { Aurora } from "../render/aurora";
 import { weather } from "../render/weather";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
@@ -67,6 +68,16 @@ const OVERCAST = {
   day: new THREE.Color("#4e5a72"),
   dayH: new THREE.Color("#717b90"),
 };
+const DAY_CLOUD = {
+  zenith: new THREE.Color("#7d8591"),
+  mid: new THREE.Color("#8f97a2"),
+  horizon: new THREE.Color("#a8aeb7"),
+  lit: new THREE.Color("#a9afb8"),
+  hemiSky: new THREE.Color("#d3d8df"),
+  hemiGround: new THREE.Color("#aeb4bc"),
+  hemiI: 2.1,
+  dir: new THREE.Color("#e2e5ea"),
+};
 const _oc = new THREE.Color();
 const _aur = new THREE.Color("#5dffa0");
 const MID_NIGHT = new THREE.Color(ANIME_ENABLED ? "#0a2224" : "#081232");
@@ -102,6 +113,7 @@ export class Sky {
     this.group.name = "sky";
     this.domeMat = new THREE.ShaderMaterial({
       uniforms: {
+        ...lowGradeUniforms(),
         uZenith: { value: new THREE.Color() },
         uHorizon: { value: new THREE.Color() },
         uGlow: { value: new THREE.Color("#f0aa98") },
@@ -110,7 +122,6 @@ export class Sky {
         uMoonAmt: { value: 1 },
         uMid: { value: new THREE.Color() },
         uRidge: { value: 1 },
-        uPaint: { value: quality.spec.styleLight ? 1 : 0 },
         uSunDir: { value: this.sunDir },
         uSunAmt: { value: 0 },
         uCover: { value: 0.3 },
@@ -132,7 +143,7 @@ export class Sky {
         uniform vec3 uZenith, uHorizon, uGlow, uMoonDir;
         uniform float uGlowAmt, uMoonAmt;
         uniform vec3 uMid;
-        uniform float uRidge, uPaint;
+        uniform float uRidge;
         uniform vec3 uSunDir, uCloudLit, uCloudDark;
         uniform float uSunAmt, uCover, uOct, uCirrus, uDay;
         uniform vec2 uCloudOff;
@@ -168,15 +179,11 @@ export class Sky {
             : `void main() {
           vec3 d = normalize(vDir);
           float el = max(d.y, 0.0);
-          vec3 col = mix(uHorizon, uZenith, pow(el, 0.45));
-          if (uPaint > 0.0) {
-            // painted gradient: horizon -> soft mid band -> zenith, with faint brush-like steps
-            float e2 = pow(el, 0.45);
-            float st = (floor(e2 * 9.0) + smoothstep(0.2, 0.8, fract(e2 * 9.0))) / 9.0;
-            e2 = mix(e2, st, 0.35);
-            vec3 painted = e2 < 0.3 ? mix(uHorizon, uMid, smoothstep(0.0, 0.3, e2)) : mix(uMid, uZenith, smoothstep(0.3, 1.0, e2));
-            col = mix(col, painted, uPaint);
-          }
+          // painted gradient: horizon -> soft mid band -> zenith, with faint brush-like steps
+          float e2 = pow(el, 0.45);
+          float st = (floor(e2 * 9.0) + smoothstep(0.2, 0.8, fract(e2 * 9.0))) / 9.0;
+          e2 = mix(e2, st, 0.35);
+          vec3 col = e2 < 0.3 ? mix(uHorizon, uMid, smoothstep(0.0, 0.3, e2)) : mix(uMid, uZenith, smoothstep(0.3, 1.0, e2));
           vec3 flat_ = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-4));
           float south = max(dot(flat_, vec3(0.0, 0.0, 1.0)), 0.0);
           col += uGlow * uGlowAmt * (0.15 + 0.65 * pow(south, 3.0)) * exp(-el * 7.0);
@@ -271,7 +278,7 @@ export class Sky {
     sg.setAttribute("position", new THREE.BufferAttribute(sp, 3));
     sg.setAttribute("seed", new THREE.BufferAttribute(ss, 1));
     this.starMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 } },
+      uniforms: { ...lowGradeUniforms(), uTime: { value: 0 }, uAlpha: { value: 1 } },
       vertexShader: `
         attribute float seed;
         uniform float uTime;
@@ -293,6 +300,8 @@ export class Sky {
           vec2 c = gl_PointCoord - 0.5;
           float a = smoothstep(0.5, 0.1, length(c));
           gl_FragColor = vec4(vec3(0.85, 0.9, 1.0) * vB * a * uAlpha, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
       transparent: true,
       blending: THREE.AdditiveBlending,
@@ -332,11 +341,10 @@ export class Sky {
     u.uGlowAmt.value = t * 0.9 + 0.4 * (1 - THREE.MathUtils.smoothstep(Math.abs(sunDeg + 2), 0, 8));
     u.uMoonAmt.value = 1 - 0.6 * t;
     (u.uMid.value as THREE.Color).copy(MID_NIGHT).lerp(MID_TWI, t);
-    if (quality.spec.styleLight) {
-      (u.uGlow.value as THREE.Color).copy(GLOW_AM).lerp(GLOW_PM, THREE.MathUtils.smoothstep(h, 10.5, 13.5));
-      (u.uGlow.value as THREE.Color).lerp(GLOW_DUSK, 1 - THREE.MathUtils.smoothstep(sunDeg, 0, 12));
-    } else (u.uGlow.value as THREE.Color).set("#f0aa98");
-    u.uPaint.value = quality.spec.styleLight ? 1 : 0;
+    (u.uGlow.value as THREE.Color)
+      .copy(GLOW_AM)
+      .lerp(GLOW_PM, THREE.MathUtils.smoothstep(h, 10.5, 13.5))
+      .lerp(GLOW_DUSK, 1 - THREE.MathUtils.smoothstep(sunDeg, 0, 12));
     u.uRidge.value = (1 - 0.75 * weather.cloud) * (0.35 + 0.65 * weather.visibility);
     const cl = weather.cloud;
     if (cl > 0) {
@@ -381,6 +389,8 @@ export class Sky {
     }
     const D = weather.daylight ?? 0;
     let S = 0;
+    let grey = 0;
+    let greyLight = 1;
     if (D > 0.01) {
       // Real sunrise and sunset for the date; the sun's path is centred on solar noon, not on 12:00.
       const half = Math.max(weather.sunHalf ?? 0, 2.6); // never shorter than the midwinter bluebird window
@@ -389,7 +399,11 @@ export class Sky {
       const dn = Math.abs(dh);
       // The bluebird window still holds at least 2.6 h either side of noon.
       sunAltAz(place.latitude, Math.max(weather.sunElev ?? 0.035, 0.035), dh, _pos);
-      S = D * Math.max(THREE.MathUtils.smoothstep(_pos.alt / DEG, -1, 5), THREE.MathUtils.smoothstep(half + 0.8 - dn, 0, 1.6));
+      const sunUp = Math.max(THREE.MathUtils.smoothstep(_pos.alt / DEG, -1, 5), THREE.MathUtils.smoothstep(half + 0.8 - dn, 0, 1.6));
+      S = D * sunUp;
+      const strength = Math.min(1, D / (1 - 0.55 * cl));
+      grey = sunUp * THREE.MathUtils.smoothstep(strength, 0, 0.35) * THREE.MathUtils.smoothstep(cl, 0.25, 0.85);
+      greyLight = 0.75 + 0.25 * strength;
       if (S > 0.001) {
         const elev = Math.max(_pos.alt, 0.035);
         const az = _pos.az;
@@ -405,6 +419,11 @@ export class Sky {
         (u.uGlow.value as THREE.Color).lerp(LOW_SUN.glow, low);
         u.uGlowAmt.value = Math.max(u.uGlowAmt.value, 0.75 * S);
         u.uMoonAmt.value *= 1 - 0.85 * S;
+        (u.uZenith.value as THREE.Color).lerp(_oc.copy(DAY_CLOUD.zenith).multiplyScalar(greyLight), grey);
+        (u.uMid.value as THREE.Color).lerp(_oc.copy(DAY_CLOUD.mid).multiplyScalar(greyLight), grey);
+        (u.uHorizon.value as THREE.Color).lerp(_oc.copy(DAY_CLOUD.horizon).multiplyScalar(greyLight), grey);
+        u.uGlowAmt.value *= 1 - 0.85 * grey;
+        for (let i = 0; i < 3; i++) FOG_A[i] *= 1 - 0.85 * grey;
         this.fog.color.copy(u.uHorizon.value as THREE.Color);
         this.fog.far = THREE.MathUtils.lerp(this.fog.far, SUNNY.fogFar * weather.visibility, S);
         this.fog.near = this.fog.far * 0.08;
@@ -415,6 +434,11 @@ export class Sky {
         this.hemi.intensity = THREE.MathUtils.lerp(this.hemi.intensity, SUNNY.hemiI, S);
         this.dir.color.lerp(SUNNY.dir, S).lerp(LOW_SUN.dir, low);
         this.dir.intensity = THREE.MathUtils.lerp(this.dir.intensity, SUNNY.dirI * (1 - 0.7 * cl), S);
+        this.hemi.color.lerp(DAY_CLOUD.hemiSky, grey);
+        this.hemi.groundColor.lerp(DAY_CLOUD.hemiGround, grey);
+        this.hemi.intensity = THREE.MathUtils.lerp(this.hemi.intensity, DAY_CLOUD.hemiI * greyLight, grey);
+        this.dir.color.lerp(DAY_CLOUD.dir, grey);
+        this.dir.intensity *= 1 - 0.4 * grey;
         this.dir.position.lerp(_sunDir.multiplyScalar(1000), S);
         this.twilight = Math.max(this.twilight, S);
       }
@@ -440,7 +464,7 @@ export class Sky {
     // The disc is hidden by overcast and blizzard, and stays down while the real sun is below the horizon (the light's height is clamped).
     u.uSunAmt.value = S * (1 - cl) * (1 - cl) * (1 - bz) * THREE.MathUtils.smoothstep(_pos.alt / DEG, 0, 1.5);
     if (S > 0.001) this.sunDir.copy(_sunDir).normalize();
-    this.setClouds(t, S, cl, bz);
+    this.setClouds(t, S, cl, bz, grey, greyLight);
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     if (!ANIME_ENABLED) this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
@@ -450,7 +474,7 @@ export class Sky {
     return this.domeMat.uniforms.uZenith.value;
   }
 
-  private setClouds(t: number, s: number, cl: number, bz: number): void {
+  private setClouds(t: number, s: number, cl: number, bz: number, grey: number, greyLight: number): void {
     const u = this.domeMat.uniforms;
     u.uDay.value = Math.max(t, s);
     const lit = u.uCloudLit.value as THREE.Color;
@@ -459,6 +483,7 @@ export class Sky {
       .lerp(CLOUD_LIT_TWI, t)
       .lerp(CLOUD_LIT_SUN, s)
       .lerp(CLOUD_LIT_GREY, cl * 0.6)
+      .lerp(_oc.copy(DAY_CLOUD.lit).multiplyScalar(greyLight), grey)
       .lerp(_oc.set(0x9aa3b4), bz);
     (u.uCloudDark.value as THREE.Color)
       .copy(u.uMid.value as THREE.Color)

@@ -4,6 +4,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { SlimBloomPass } from "./bloom";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { FOG_A } from "./atmosphere";
+import { beginLowGrade, endLowGrade, GRADE_GLSL } from "./lowGrade";
 import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
@@ -47,6 +48,7 @@ const FinalShader = {
     uniform sampler2D tBloom1, tBloom2, tBloom3;
     uniform vec3 uBloomW;
     varying vec2 vUv;
+    ${GRADE_GLSL}
     vec3 lsRRTFit(vec3 v) {
       vec3 a = v * (v + 0.0245786) - 0.000090537;
       vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
@@ -62,13 +64,7 @@ const FinalShader = {
       if (any(isnan(c))) c = vec3(0.0);
       if (uBloomOn > 0.5) c += uBloomW.x * texture2D(tBloom1, vUv).rgb + uBloomW.y * texture2D(tBloom2, vUv).rgb + uBloomW.z * texture2D(tBloom3, vUv).rgb;
       c = clamp(c, 0.0, 64.0);
-      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      // split toning: shadow / highlight tints from the time-of-day palette (style: was a fixed day / night pair)
-      c *= mix(uLo, uHi, smoothstep(0.03, 0.9, l));
-      // painted shadows: lift the darkest tones a touch towards the palette colour
-      c += uLift * (1.0 - smoothstep(0.0, 0.12, l));
-      // a little more colour
-      c = max(mix(vec3(l), c, uSat), 0.0);
+      c = paletteGrade(c, uLo, uHi, uLift, uSat);
       // soft vignette
       vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
       c *= 1.0 - (0.22 + 0.1 * uNight) * smoothstep(0.25, 1.05, length(d));
@@ -90,6 +86,7 @@ const GRADE: GradeKey[] = [
   [16.8, NIGHT_KEY[1], NIGHT_KEY[2], NIGHT_KEY[3], NIGHT_KEY[4]],
 ];
 const INDOOR_KEY: GradeKey = [0, [0.95, 0.96, 1.06], [1.06, 1.0, 0.92], 1.08, [0.004, 0.002, 0.004]];
+const NO_LIFT: GradeKey[4] = [0, 0, 0];
 
 const _q = new THREE.Quaternion(),
   _qi = new THREE.Quaternion(),
@@ -275,10 +272,11 @@ export class Graphics {
         mat.needsUpdate = true;
       }
       const n = m.name;
-      const big = m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
+      const crowd = m.userData.crowd === true;
+      const big = !crowd && m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
       const bs = m.geometry.boundingSphere;
       let far = false;
-      if (cullFar && bs && !(m as THREE.InstancedMesh).isInstancedMesh) {
+      if (cullFar && bs && !crowd && !(m as THREE.InstancedMesh).isInstancedMesh) {
         _c.copy(bs.center).applyMatrix4(m.matrixWorld);
         const dx = _c.x - focus.x;
         const dz = _c.z - focus.z;
@@ -373,6 +371,8 @@ export class Graphics {
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);
+    const gk = outdoor ? this.grade : INDOOR_KEY;
+    const lift = stylePrefs.lighting ? gk[4] : NO_LIFT;
     if (this.composer && this.renderPass && this.final) {
       this.renderPass.scene = scene;
       this.renderPass.camera = camera;
@@ -381,19 +381,10 @@ export class Graphics {
       u.uNight.value = outdoor ? this.night : 0.3;
       u.uAspect.value = innerWidth / innerHeight;
       u.uTime.value = (this.time * 60) % 1000;
-      const n = outdoor ? this.night : 0.3;
-      const old: GradeKey = [
-        0,
-        [0.96 + (0.88 - 0.96) * n, 0.99 + (0.98 - 0.99) * n, 1.05 + (1.12 - 1.05) * n],
-        [1.05 + 0.03 * n, 1.0, 0.95 - 0.05 * n],
-        1.1,
-        [0, 0, 0],
-      ];
-      const gk = !this.spec.styleLight ? old : outdoor ? this.grade : INDOOR_KEY;
       (u.uLo.value as THREE.Vector3).fromArray(gk[1]);
       (u.uHi.value as THREE.Vector3).fromArray(gk[2]);
       u.uSat.value = gk[3];
-      (u.uLift.value as THREE.Vector3).fromArray(stylePrefs.lighting ? gk[4] : [0, 0, 0]);
+      (u.uLift.value as THREE.Vector3).fromArray(lift);
       if (this.style && this.composer.passes[0] === this.style) {
         this.style.scene = scene;
         this.style.camera = camera;
@@ -422,7 +413,11 @@ export class Graphics {
       this.renderer.info.autoReset = false;
       this.renderer.info.reset();
       this.composer.render();
-    } else this.renderer.render(scene, camera);
+    } else {
+      beginLowGrade(gk[1], gk[2], gk[3], lift);
+      this.renderer.render(scene, camera);
+      endLowGrade();
+    }
     if (saved) {
       FOG_A.set(saved);
       TERRAIN_SHADE_P[2] = terrShade;

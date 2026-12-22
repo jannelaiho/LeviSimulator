@@ -6,9 +6,12 @@ import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth
 import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
-import { ANIME_ENABLED } from "../flags";
-import { ANIME_HEAD_SCALE, ANIME_HEIGHT, ANIME_TORSO, animeApron, animeCape, animeCollar, animeFace, EYE_SHUT_Y } from "./animeHead";
-import type { Look } from "./rigTypes";
+import { FEAT, type Look } from "./rigTypes";
+import { CHARACTER_BODY_ENABLED } from "../flags";
+import { BodyMeshes, BONE, bodyData } from "./body/mesh";
+import { moved, unmoved, type Motion } from "./body/motion";
+import { FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
+export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
@@ -90,14 +93,7 @@ const PER_CHAR = [
   1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
 ];
 
-export const HIP_H = 0.92;
-export const THIGH = 0.42;
-export const SHIN = 0.42;
-const UARM = 0.29;
-const FARM = 0.27;
-const SHOULDER_X = 0.2;
-const HIP_X = 0.1;
-const NECK_Y = 0.6;
+export { HIP_H, SHIN, THIGH };
 
 export interface Pose {
   rootPitch: number;
@@ -152,8 +148,10 @@ export interface Pose {
   xcSkiR: number;
 }
 export type SmokePose = Pose & { cig?: number; cigPuff?: number };
+/** How far the arms are free to rest, and where the idle pose left them: anything that moves an arm afterwards keeps it. */
+export type RestPose = Pose & { rest?: number; restArms?: number };
 export type HandPose = Pose & { held?: number; heldL?: boolean; heldTilt?: number };
-type AnimatedPose = SmokePose & HandPose;
+type AnimatedPose = SmokePose & HandPose & RestPose;
 export type BlendPose = Omit<AnimatedPose, "skis"> & { skis: number };
 type NumericPoseKey = {
   [K in keyof BlendPose]-?: NonNullable<BlendPose[K]> extends number ? K : never;
@@ -201,6 +199,8 @@ export const NUMERIC_POSE_KEYS = [
   "cigPuff",
   "held",
   "heldTilt",
+  "rest",
+  "restArms",
 ] as const satisfies readonly NumericPoseKey[];
 
 export const NEUTRAL_POSE: Readonly<Pose> = {
@@ -258,43 +258,13 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
 
 export function newPose(): Pose {
   const p: Pose = { ...NEUTRAL_POSE };
-  return Object.assign(p, { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0 });
+  return Object.assign(p, { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0, rest: 0, restArms: 0 });
 }
 const DEFAULT = newPose();
 export function resetPose(p: Pose): Pose {
   return Object.assign(p, DEFAULT);
 }
 
-export const FEAT = {
-  TWO_TONE: 1 << 0,
-  BEARD: 1 << 1,
-  MUSTACHE: 1 << 2,
-  BRAIDS: 1 << 3,
-  PONYTAIL: 1 << 4,
-  HAIR: 1 << 5,
-  SMILE: 1 << 6,
-  MOUTH_O: 1 << 7,
-  FLAT: 1 << 8,
-  GOGGLES_UP: 1 << 9,
-  POCKETS: 1 << 10,
-  REFLECT: 1 << 11,
-  FUR_TRIM: 1 << 12,
-  BACKPACK: 1 << 13,
-  PASS: 1 << 14,
-  MITTEN: 1 << 15,
-  GAITER: 1 << 16,
-  BUCKLES: 1 << 17,
-  STICKERS: 1 << 18,
-  CAN: 1 << 19,
-  STRIPE: 1 << 20,
-  CARGO: 1 << 21,
-  GLOVE: 1 << 22,
-  LACES: 1 << 23,
-  GLASS: 1 << 24,
-  /** hot-rod flame decals; local-only, set from the look (the wire feat holds 24 bits) and carried to the shader in the fraction of iParams.w */
-  FLAMES: 1 << 25,
-  GEAR_FLAMES: 1 << 26,
-} as const;
 const MOUTHS = FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;
 const DEFAULT_FEAT = FEAT.HAIR | FEAT.MITTEN | FEAT.SMILE | FEAT.LACES;
 const DEFAULT_HAIR = new THREE.Color("#4a3426");
@@ -467,7 +437,7 @@ function rough(g: THREE.BufferGeometry, r: number, force = false): THREE.BufferG
   return g;
 }
 const quilt = (y: number, period: number) => Math.abs(Math.cos((Math.PI * y) / period));
-const quiltShade = (y: number, period: number) => (ANIME_ENABLED ? 1 : 0.8 + 0.2 * Math.min(1, quilt(y, period) * 2.6));
+const quiltShade = (y: number, period: number) => 0.8 + 0.2 * Math.min(1, quilt(y, period) * 2.6);
 
 const TORSO_C: [number, number, number, number][] = [
   [-0.17, 0.156, 0.116, 2.3],
@@ -486,13 +456,6 @@ const TORSO_C: [number, number, number, number][] = [
   [0.565, 0.115, 0.083, 2.2],
   [0.585, 0.076, 0.07, 2.1],
 ];
-if (ANIME_ENABLED)
-  for (const r of TORSO_C) {
-    const y = r[0];
-    const k = y > 0.3 ? 1.05 : 0.86;
-    r[1] *= k;
-    r[2] *= k;
-  }
 const TORSO_B: [number, number, number, number][] = [
   [-0.17, 0.138, 0.098, 2.2],
   [-0.15, 0.147, 0.104, 2.2],
@@ -524,7 +487,7 @@ function torsoAt(tab: [number, number, number, number][], y: number): [number, n
   const l = tab[tab.length - 1];
   return [l[1], l[2], l[3]];
 }
-const torsoPuff = (y: number) => (!ANIME_ENABLED && y > -0.13 && y < 0.5 ? 0.007 * quilt(y + 0.13, Q_TORSO) : 0);
+const torsoPuff = (y: number) => (y > -0.13 && y < 0.5 ? 0.007 * quilt(y + 0.13, Q_TORSO) : 0);
 function torsoZ(y: number, x: number, side: -1 | 1, off = 0): number {
   const [w, d, p] = torsoAt(TORSO_C, y);
   const pf = torsoPuff(y);
@@ -626,7 +589,7 @@ function torsoCollar(): THREE.BufferGeometry[] {
       null,
     ),
     0xd6e0e6,
-    ANIME_ENABLED ? FEAT.REFLECT : CLOTH,
+    CLOTH,
   );
   return [collar, hood, piping];
 }
@@ -855,50 +818,32 @@ function headGeo(): THREE.BufferGeometry {
       .rotateX(0.45)
       .translate(0, 0.12, 0.095),
   );
-  const anime = ANIME_ENABLED
-    ? animeFace({
-        skin: (g, c = WHITE, feat = 0) => prep(g, c, INST, feat),
-        hair: (g, c = WHITE, feat = 0) => prep(g, c, ACC, feat),
-        fixed: (g, c, feat = 0) => fixed(g, c, feat),
-        eye: (g, c) => fixed(g, c, 0, BLINK, EYE_SHUT_Y),
-        HAIR: FEAT.HAIR,
-        SMILE: FEAT.SMILE,
-        MOUTH_O: FEAT.MOUTH_O,
-        FLAT: FEAT.FLAT,
-        BEARD: FEAT.BEARD,
-        STUBBLE: FEAT.MUSTACHE,
-        LONG: [FEAT.PONYTAIL, FEAT.BRAIDS],
-        TIED: FEAT.PONYTAIL,
-      })
-    : null;
-  const g = anime
-    ? merge(...anime, ...braids)
-    : merge(
-        skull,
-        jaw,
-        chin,
-        bridge,
-        tip,
-        wingL,
-        wingR,
-        earL,
-        earR,
-        ...eyes,
-        browL,
-        browR,
-        neck,
-        smile,
-        oMouth,
-        flat,
-        beard,
-        tache,
-        hair,
-        burnL,
-        burnR,
-        ...braids,
-        pony,
-      );
-  rough(g, ANIME_ENABLED ? 0.3 : 0.62);
+  const g = merge(
+    skull,
+    jaw,
+    chin,
+    bridge,
+    tip,
+    wingL,
+    wingR,
+    earL,
+    earR,
+    ...eyes,
+    browL,
+    browR,
+    neck,
+    smile,
+    oMouth,
+    flat,
+    beard,
+    tache,
+    hair,
+    burnL,
+    burnR,
+    ...braids,
+    pony,
+  );
+  rough(g, 0.62);
   return g;
 }
 
@@ -951,7 +896,6 @@ function beanieGeo(): THREE.BufferGeometry {
     .rotateX(-0.45)
     .translate(0, 0.186, -0.116);
   const g = merge(dome, cuff, stripe, trim, pom, gStrap, gFrame, gLens, flameBand, ...hatFlames).translate(0, 0.04, 0);
-  if (ANIME_ENABLED) return rough(g.scale(0.9, 1, 1).translate(0, 0.012, 0.006), 0.95);
   return rough(g.scale(0.84, 1, 0.93), 0.95);
 }
 function lensShade(g: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -1023,16 +967,6 @@ function furGeo(): THREE.BufferGeometry {
   return rough(merge(crown, top, brim, flapL, flapR, tie).scale(0.86, 1, 0.95), 1);
 }
 function scarfGeo(): THREE.BufferGeometry {
-  if (ANIME_ENABLED) {
-    return rough(
-      merge(
-        prep(animeCollar()),
-        ...animeCape().map((g, i) => prep(g, i === 1 ? 0x505050 : WHITE, ACC, FEAT.STICKERS)),
-        ...animeApron().map((g) => fixed(g, 0xece9dc, FEAT.CAN)),
-      ),
-      0.95,
-    );
-  }
   const wrap = (r: number, tube: number, y: number, k: number) =>
     shade(prep(new THREE.TorusGeometry(r, tube, 8, 20)), (x, yy) => 0.86 + 0.14 * Math.abs(Math.cos(Math.atan2(yy, x) * k)))
       .rotateX(Math.PI / 2)
@@ -1365,16 +1299,17 @@ function lowFullGeo(): THREE.BufferGeometry {
     .translate(0, 1.3, 0);
   const legL = prep(new THREE.CapsuleGeometry(0.085, 0.76, 1, 5), 0x404040).translate(-0.09, 0.48, 0);
   const legR = prep(new THREE.CapsuleGeometry(0.085, 0.76, 1, 5), 0x404040).translate(0.09, 0.48, 0);
+  const [size, up] = CHARACTER_BODY_ENABLED ? [1.45, 1.78] : [1, 1.73];
   const head = prep(new THREE.SphereGeometry(0.1, 6, 5), 0x999999)
-    .scale(0.85, 1.1, 1)
-    .translate(0, 1.73, 0);
+    .scale(0.85 * size, 1.1 * size, size)
+    .translate(0, up, 0);
   return merge(body, legL, legR, head);
 }
 
 function uArmGeo(): THREE.BufferGeometry {
   const arm = clothLimb(
     UARM,
-    (t) => 0.075 - 0.013 * t + (ANIME_ENABLED ? 0 : 0.005) * quilt(t * UARM, 0.075),
+    (t) => 0.075 - 0.013 * t + 0.005 * quilt(t * UARM, 0.075),
     (t) => 0.05 - 0.01 * t + 0.004 * Math.sin(Math.PI * t),
     0.05,
     0.045,
@@ -1394,7 +1329,7 @@ function uArmGeo(): THREE.BufferGeometry {
 function fArmGeo(): THREE.BufferGeometry {
   const arm = clothLimb(
     FARM,
-    (t) => 0.065 - 0.009 * t + (ANIME_ENABLED ? 0 : 0.004) * quilt(t * FARM, 0.07),
+    (t) => 0.065 - 0.009 * t + 0.004 * quilt(t * FARM, 0.07),
     (t) => 0.041 - 0.011 * t + 0.003 * Math.sin(Math.PI * Math.min(1, t * 1.6)),
     0.045,
     0.03,
@@ -1487,58 +1422,6 @@ function pelvisGeo(): THREE.BufferGeometry {
   return rough(setBare(prep(c), b), 0.8);
 }
 
-const STANCE = newPose();
-/** Nobody stands to attention: an idle figure puts its weight on one leg and does something with its hands. */
-function attitude(pose: Pose, seed: number, draped: boolean): Pose {
-  const still =
-    Math.abs(pose.hipL) + Math.abs(pose.hipR) < 0.2 && Math.abs(pose.shL) + Math.abs(pose.shR) < 0.5 && pose.crouch < 0.05 && !pose.skis && !pose.board;
-  if (!still && !pose.shovel) return pose;
-  const p = Object.assign(STANCE, pose);
-  const s = seed > 0.5 ? 1 : -1;
-  if (still) {
-    p.rootRoll = 0.03 * s;
-    p.torsoRoll -= 0.09 * s;
-    p.torsoYaw += 0.12 * s;
-    p.torsoPitch -= 0.05;
-    p.headPitch -= 0.06;
-    p.legOutL = s > 0 ? 0.2 : 0;
-    p.legOutR = s > 0 ? 0 : 0.2;
-    p.hipL += s > 0 ? 0.2 : 0;
-    p.hipR += s > 0 ? 0 : 0.2;
-    p.kneeL += s > 0 ? 0.24 : 0;
-    p.kneeR += s > 0 ? 0 : 0.24;
-    if (!pose.phone && !pose.cup && !pose.poles && !(pose as SmokePose).cig && !(pose as HandPose).held && !pose.flag) {
-      p.shL = -0.28;
-      p.armOutL = 0.5;
-      p.elbowL = 1.25;
-      p.twistL = 1.25;
-      if (seed % 0.2 < 0.1) {
-        p.shR = p.shL;
-        p.armOutR = p.armOutL;
-        p.elbowR = p.elbowL;
-        p.twistR = p.twistL;
-      }
-    }
-  }
-  if (still && draped) {
-    p.torsoPitch -= 0.06;
-    p.shL = 0.5;
-    p.shR = 0.62;
-    p.armOutL = p.armOutR = 0.1;
-    p.twistL = p.twistR = 1.05;
-    p.elbowL = 1.5;
-    p.elbowR = 1.62;
-  }
-  if (pose.shovel && still) {
-    p.shR = 0.45;
-    p.armOutR = 0.3;
-    p.twistR = 0;
-    p.elbowR = 1.95;
-    p.poleR = 1.6;
-  }
-  return p;
-}
-
 let GEOS: THREE.BufferGeometry[] | null = null;
 function geometries(): THREE.BufferGeometry[] {
   if (GEOS) return GEOS;
@@ -1586,10 +1469,8 @@ function geometries(): THREE.BufferGeometry[] {
 
 const NPC_TIME = { value: 0 };
 
-export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMaterial | THREE.MeshLambertMaterial {
-  const m = ANIME_ENABLED
-    ? new THREE.MeshLambertMaterial({ vertexColors: true })
-    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
+export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
   m.defines = { ...(m.defines ?? {}), STYLE_RIM: "" };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNpcGlow = glow;
@@ -1657,7 +1538,7 @@ vNpcP = position;
   // dyed-fabric grade: take the edge off saturated / pure-white palette colours (looks from any module)
   if (src < 0.5 || src > 1.5) {
     float l = dot(ic, vec3(0.299, 0.587, 0.114));
-    ic = mix(vec3(l), ic, ${ANIME_ENABLED ? "1.12" : "0.9"}) * 0.96;
+    ic = mix(vec3(l), ic, 0.9) * 0.96;
   }
   vColor.rgb *= ic;
 }`,
@@ -1679,7 +1560,7 @@ if (iParams.w > 0.99) transformed += npcBare.xyz;
   float an = npcTone.z;
   if (an > 0.5 && an < 1.5) {
     float bl = step(0.955, fract(uNpcTime * 0.29 + iParams.y * 7.0));
-    transformed.y = mix(transformed.y, npcTone.w > 0.0 ? npcTone.w : 0.13, bl * 0.85);
+    transformed.y = mix(transformed.y, 0.13, bl * 0.85);
   } else if (an > 1.5 && an < 3.5) {
     float wob = an > 2.5 ? 1.0 : 0.0;
     float ph = uNpcTime * mix(4.2, 7.5, wob) + iParams.y * 40.0;
@@ -1712,34 +1593,13 @@ void main() {`,
   // subtle fabric / skin mottling, faded out where it would alias (far away)
   vec3 q = vNpcP * 34.0;
   float fade = clamp(1.6 - length(fwidth(q)), 0.0, 1.0);
-  diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * ${ANIME_ENABLED ? "0.0" : "0.11"} * fade;
-}`,
-      )
-      .replace(
-        "#include <normal_fragment_maps>",
-        `#include <normal_fragment_maps>
-${
-  ANIME_ENABLED
-    ? `if (vNpcRough > 0.31) {
-  // straight-edged folds, so the shadow on cloth breaks into angular shapes
-  vec3 q = vNpcP;
-  float f1 = abs(fract(dot(q, vec3(2.6, 5.1, 2.3)) + 0.35 * abs(fract(q.y * 5.1 + q.x * 3.0) - 0.5)) - 0.5) * 2.0;
-  float f2 = abs(fract(dot(q, vec3(-4.7, 3.3, 3.7)) + 0.4 * abs(fract(q.y * 3.7) - 0.5)) - 0.5) * 2.0;
-  normal = normalize(normal + vec3(f1 - 0.5, f2 - 0.5, 0.0) * 0.55);
-}
-#if NUM_DIR_LIGHTS > 0
-else normal = normalize(normal + directionalLights[0].direction * 0.5); // faces are drawn mostly lit, with the shadow pushed to the far side
-#endif`
-    : ""
+  diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * 0.11 * fade;
 }`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;")
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow${ANIME_ENABLED ? " * 0.0" : ""};`,
-      );
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
   };
-  m.customProgramCacheKey = () => (ANIME_ENABLED ? "npc-crowd-anime" : "npc-crowd-5-pbr");
+  m.customProgramCacheKey = () => "npc-crowd-5-pbr";
   return m;
 }
 
@@ -1776,15 +1636,13 @@ const _s = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const XC_POLE = 1.33;
+const BODY_GRIP = FARM + 0.03;
 const R0 = new THREE.Matrix4();
 const CM = new THREE.Matrix4();
-const R1 = new THREE.Matrix4();
-const R = new THREE.Matrix4();
-const Pm = new THREE.Matrix4();
-const Tm = new THREE.Matrix4();
-const Hm = new THREE.Matrix4();
-const Sm = new THREE.Matrix4();
-const Em = new THREE.Matrix4();
+const BODY = newBodyFrame();
+const { root: R, pelvis: Pm, torso: Tm, head: Hm } = BODY;
+const ARM = newArmFrame();
+const { upper: Sm, fore: Em } = ARM;
 const Xm = new THREE.Matrix4();
 const Lm = new THREE.Matrix4();
 const Km = new THREE.Matrix4();
@@ -1844,6 +1702,7 @@ export class CharacterBatch {
   liteR2 = Infinity;
   reserve = 0;
   private appended = false;
+  private body: BodyMeshes | null = null;
 
   constructor(
     readonly capacity: number,
@@ -1892,6 +1751,11 @@ export class CharacterBatch {
     this.blobs.name = name + "-shadows";
     this.blobs.userData.noShadow = true;
     this.group.add(this.blobs);
+    const body = CHARACTER_BODY_ENABLED ? bodyData() : null;
+    if (body) {
+      this.body = new BodyMeshes(Math.max(1, capacity), name, body, { glow: this.glow, time: NPC_TIME });
+      this.group.add(...this.body.meshes);
+    }
   }
 
   private blob(x: number, y: number, z: number, yaw: number, pose: Pose, sc: number): void {
@@ -1948,6 +1812,7 @@ export class CharacterBatch {
     this.counts.fill(0);
     this.drawn = 0;
     this.nBlob = 0;
+    this.body?.begin();
     const t = this.prevXZ;
     this.prevXZ = this.curXZ;
     this.curXZ = t;
@@ -2003,7 +1868,7 @@ export class CharacterBatch {
     const ground = y;
     if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z);
     this.curXZ.push(x, z);
-    const sc = look.scale * (ANIME_ENABLED ? ANIME_HEIGHT : 1);
+    const sc = look.scale;
     let bits = (look.feat ?? DEFAULT_FEAT) & ~MOUTHS;
     bits |= pose.expr === 1 ? FEAT.MOUTH_O : pose.expr === 2 ? FEAT.SMILE : (look.mouth ?? FEAT.SMILE);
     if (!(bits & FEAT.CAN)) bits |= FEAT.GLASS;
@@ -2013,10 +1878,14 @@ export class CharacterBatch {
     this.sway = Math.min(1, Math.abs(pose.hipL - pose.hipR) * 0.8 + Math.abs(pose.rootRoll) + 0.15);
     this.c2 = look.accent ?? look.jacket;
     this.bare = look.bare ? 1 : 0;
-    if (ANIME_ENABLED && lod === 0) pose = attitude(pose, this.seed, (bits & FEAT.STICKERS) !== 0);
     this.setRoot(x, y, z, yaw, pose, sc);
     if (lod >= 2) {
       this.addFar(pose, look, head);
+      return;
+    }
+    if (this.body) {
+      const near = lod === 0 && (x - this.cam.x) ** 2 + (z - this.cam.z) ** 2 <= this.liteR2;
+      this.addBody(this.body, x, y, z, yaw, ground, pose, look, head, lod === 1 ? 2 : near ? 0 : 1);
       return;
     }
     if (lod === 1) {
@@ -2033,18 +1902,9 @@ export class CharacterBatch {
     R0.makeRotationFromEuler(_e);
     R0.scale(_s.set(sc, sc, sc));
     R0.elements[12] = x;
-    R0.elements[13] = y + pose.rootY;
+    R0.elements[13] = pose.rootYaw || pose.rootX || pose.rootZ ? y : y + pose.rootY;
     R0.elements[14] = z;
-    if (pose.rootYaw || pose.rootX || pose.rootZ) {
-      R0.elements[13] = y;
-      _e.set(0, yaw + pose.rootYaw, 0, "YXZ");
-      R1.makeRotationFromEuler(_e);
-      R1.scale(_s.set(sc, sc, sc));
-      R1.elements[12] = x + pose.rootX;
-      R1.elements[13] = y + pose.rootY;
-      R1.elements[14] = z + pose.rootZ;
-      loc(R, R1, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
-    } else loc(R, R0, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
+    placeRoot(R, x, y, z, yaw, pose, sc);
   }
 
   private addFar(pose: Pose, look: Look, head?: THREE.Vector3): void {
@@ -2059,15 +1919,12 @@ export class CharacterBatch {
 
   private addMid(x: number, ground: number, z: number, yaw: number, pose: Pose, look: Look, head?: THREE.Vector3): void {
     const sc = look.scale;
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    placeBody(BODY, pose, 0);
     this.blob(x, ground, z, yaw, pose, sc);
-    loc(Tm, Pm, 0, 0.05, 0, -pose.torsoPitch, pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
     this.put(PART.LowBody, Xm, look.jacket);
-    loc(Hm, Tm, 0, NECK_Y, 0, -pose.headPitch, pose.headYaw, 0, "YXZ");
-    if (ANIME_ENABLED) Hm.scale(_s.setScalar(ANIME_HEAD_SCALE));
     this.put(PART.LowHead, Hm, look.skin, look.hat);
-    if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
+    if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
     for (let s = -1; s <= 1; s += 2) {
       const L = s < 0;
       const hip = (L ? pose.hipL : pose.hipR) - (L ? pose.kneeL : pose.kneeR) * 0.4;
@@ -2085,96 +1942,137 @@ export class CharacterBatch {
     }
   }
 
+  private addBody(
+    body: BodyMeshes,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    ground: number,
+    src: Pose,
+    look: Look,
+    head: THREE.Vector3 | undefined,
+    level: number,
+  ): void {
+    const m = level < 2 ? moved(body.motions, src, look, NPC_TIME.value) : undefined;
+    if (!m) unmoved(src);
+    const pose = m?.pose ?? src;
+    this.setRoot(x, y, z, yaw, pose, look.scale);
+    placeBody(BODY, pose, look.stoop ?? 0, m);
+    this.blob(x, ground, z, yaw, pose, look.scale);
+    if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
+    body.set(BONE.pelvis, Pm, look.bulk);
+    body.set(BONE.torso, Tm, look.bulk);
+    body.set(BONE.head, Hm);
+    for (let i = 0; i < 2; i++) {
+      this.bodyArm(body, i, x, y, z, pose, look, m);
+      this.bodyLeg(body, i, pose, look, m);
+    }
+    body.commit(level, look, this.bits, pose.expr, (this.bits & FEAT.FLAMES) !== 0, this.sway);
+    if (pose.badge) {
+      loc(Xm, Tm, 0, 0, -0.012, 0, 0, 0, "XYZ");
+      this.put(PART.Badge, Xm, WHITE);
+    }
+    this.addGear(pose, look);
+  }
+
+  private bodyArm(body: BodyMeshes, i: number, x: number, y: number, z: number, pose: Pose, look: Look, m: Motion | undefined): void {
+    const L = i === 0;
+    placeArm(ARM, Tm, pose, L, look.bulk, m);
+    body.set(BONE.upperArm[i], Sm, look.limb);
+    body.set(BONE.foreArm[i], Em, look.limb);
+    loc(Xm, Em, 0, -FARM, 0, m ? (L ? m.wristL : m.wristR) : 0, 0, 0, "XYZ");
+    body.set(BONE.hand[i], Xm);
+    this.addHandGear(x, y, z, pose, look, L, BODY_GRIP);
+  }
+
+  private bodyLeg(body: BodyMeshes, i: number, pose: Pose, look: Look, m: Motion | undefined): void {
+    const L = i === 0;
+    const side = L ? -1 : 1;
+    const hip = L ? pose.hipL : pose.hipR;
+    const knee = L ? pose.kneeL : pose.kneeR;
+    const out = side * (L ? pose.legOutL : pose.legOutR);
+    const back = m ? m.hipX / LEG : 0;
+    loc(Lm, Pm, side * HIP_X, 0, 0, hip, 0, out - (m?.hipRoll ?? 0) - back, "ZXY");
+    body.set(BONE.thigh[i], Lm, look.limb);
+    loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
+    body.set(BONE.shin[i], Km, look.limb);
+    loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, back - out, "ZYX");
+    body.set(BONE.foot[i], Am);
+    this.addSki(pose, look, L);
+  }
+
   private addNear(x: number, y: number, z: number, yaw: number, ground: number, pose: Pose, look: Look, head: THREE.Vector3 | undefined, lite: boolean): void {
     const sc = look.scale;
-    const stoop = look.stoop ?? 0;
-    const lk = (look.limb ?? 1) * (ANIME_ENABLED ? 0.92 : 1);
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    const lk = look.limb ?? 1;
+    placeBody(BODY, pose, look.stoop ?? 0);
     this.blob(x, ground, z, yaw, pose, sc);
-    if (ANIME_ENABLED) this.put(PART.Pelvis, Xm.copy(Pm).scale(_s.set(0.84, 1, 0.8)), look.pants);
-    else this.put(PART.Pelvis, Pm, look.pants);
-    loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
-    if (ANIME_ENABLED) Tm.scale(_s.setScalar(ANIME_TORSO));
+    this.put(PART.Pelvis, Pm, look.pants);
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
     const knit = look.knit && !look.bare ? 1 : 0;
     if (knit) this.bare = 1;
     this.put(PART.Torso, Xm, look.jacket);
     if (knit) this.bare = 0;
-    if (!look.bare && !knit) {
-      const worn = this.bits;
-      if (ANIME_ENABLED && pose.skis) this.bits &= ~FEAT.STICKERS;
-      this.put(PART.Scarf, Tm, ANIME_ENABLED ? look.jacket : look.scarf);
-      this.bits = worn;
-    }
+    if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf);
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
-    loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
-    if (ANIME_ENABLED) Hm.scale(_s.setScalar(ANIME_HEAD_SCALE));
     if (lite) this.put(PART.LowHead, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
     else this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
-    if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
+    if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
     if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
 
     this.addArms(x, y, z, pose, look, knit, lk, lite);
-    this.addLegs(pose, look, ANIME_ENABLED ? lk * 0.9 : lk);
+    this.addLegs(pose, look, lk);
     this.addGear(pose, look);
   }
 
   private addArms(x: number, y: number, z: number, pose: Pose, look: Look, knit: number, lk: number, lite: boolean): void {
     for (let s = -1; s <= 1; s += 2) {
       const L = s < 0;
-      loc(
-        Sm,
-        Tm,
-        s * SHOULDER_X * look.bulk * (ANIME_ENABLED ? 0.98 : 1),
-        0.48,
-        0,
-        L ? pose.shL : pose.shR,
-        s * (L ? pose.twistL : pose.twistR),
-        s * (L ? pose.armOutL : pose.armOutR),
-        "ZXY",
-      );
+      placeArm(ARM, Tm, pose, L, look.bulk);
       if (knit) this.bare = 1;
       this.putLimb(PART.UArm, Sm, look.jacket, lk);
-      const elbow = L ? pose.elbowL : pose.elbowR;
-      loc(Em, Sm, 0, -UARM, 0, elbow, 0, 0, "XYZ");
       this.putLimb(PART.FArm, Em, look.jacket, lk);
       if (knit) this.bare = 0;
       if (!lite) this.put(PART.Glove, Em, look.glove);
-      if (pose.poles) {
-        loc(Xm, Em, 0, -FARM - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
-        if (ANIME_ENABLED) Xm.scale(_s.setScalar(1 / ANIME_TORSO));
-        if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1));
-        this.put(PART.Pole, Xm, look.gear);
-      }
-      if (!L && pose.shovel) {
-        loc(Xm, Em, 0, -FARM - 0.02, 0, pose.poleR, 0, 0, "XYZ");
-        this.put(PART.Shovel, Xm, look.gear);
-      }
-      if (!L && pose.phone) {
-        loc(Xm, Em, 0, -FARM - 0.04, -0.03, 0, 0, 0, "XYZ");
-        this.put(PART.Phone, Xm, WHITE);
-      }
-      if (!L && pose.flag) {
-        loc(Xm, Em, 0, -FARM - 0.02, 0, 0, 0, 0, "XYZ");
-        const sw = this.sway;
-        this.sway = carriedFlag(this.group, Xm, x, y, z, this.seed, look.gear);
-        this.put(PART.Flag, Xm, look.gear);
-        this.sway = sw;
-      }
-      if (L && (pose as SmokePose).cig) {
-        loc(Xm, Em, 0, -FARM - 0.03, -0.015, 0, 0, 0, "XYZ");
-        this.put(PART.Cig, Xm, WHITE);
-        _cigTip.set(0, 0, -0.08).applyMatrix4(Xm);
-        _cigMouth.set(0, 0.1, -0.12).applyMatrix4(Hm);
-        pushCigTip(_cigTip.x, _cigTip.y, _cigTip.z, (pose as SmokePose).cig!, _cigMouth.x, _cigMouth.y, _cigMouth.z, (pose as SmokePose).cigPuff ?? 0);
-      }
-      if (!L && pose.cup) {
-        loc(Xm, Em, 0, -FARM - 0.03, -0.04, pose.torsoPitch - pose.shR - elbow, 0, 0, "XYZ");
-        this.put(PART.Cup, Xm, WHITE);
-      }
-      const hp = pose as HandPose;
-      if (hp.held && !!hp.heldL === L) this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0));
+      this.addHandGear(x, y, z, pose, look, L, FARM);
     }
+  }
+
+  private addHandGear(x: number, y: number, z: number, pose: Pose, look: Look, L: boolean, hand: number): void {
+    const elbow = L ? pose.elbowL : pose.elbowR;
+    if (pose.poles) {
+      loc(Xm, Em, 0, -hand - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
+      if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1));
+      this.put(PART.Pole, Xm, look.gear);
+    }
+    if (!L && pose.shovel) {
+      loc(Xm, Em, 0, -hand - 0.02, 0, pose.poleR, 0, 0, "XYZ");
+      this.put(PART.Shovel, Xm, look.gear);
+    }
+    if (!L && pose.phone) {
+      loc(Xm, Em, 0, -hand - 0.04, -0.03, 0, 0, 0, "XYZ");
+      this.put(PART.Phone, Xm, WHITE);
+    }
+    if (!L && pose.flag) {
+      loc(Xm, Em, 0, -hand - 0.02, 0, 0, 0, 0, "XYZ");
+      const sw = this.sway;
+      this.sway = carriedFlag(this.group, Xm, x, y, z, this.seed, look.gear);
+      this.put(PART.Flag, Xm, look.gear);
+      this.sway = sw;
+    }
+    if (L && (pose as SmokePose).cig) {
+      loc(Xm, Em, 0, -hand - 0.03, -0.015, 0, 0, 0, "XYZ");
+      this.put(PART.Cig, Xm, WHITE);
+      _cigTip.set(0, 0, -0.08).applyMatrix4(Xm);
+      _cigMouth.copy(MOUTH).applyMatrix4(Hm);
+      pushCigTip(_cigTip.x, _cigTip.y, _cigTip.z, (pose as SmokePose).cig!, _cigMouth.x, _cigMouth.y, _cigMouth.z, (pose as SmokePose).cigPuff ?? 0);
+    }
+    if (!L && pose.cup) {
+      loc(Xm, Em, 0, -hand - 0.03, -0.04, pose.torsoPitch - pose.shR - elbow, 0, 0, "XYZ");
+      this.put(PART.Cup, Xm, WHITE);
+    }
+    const hp = pose as HandPose;
+    if (hp.held && !!hp.heldL === L) this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
   }
 
   private addLegs(pose: Pose, look: Look, lk: number): void {
@@ -2189,12 +2087,16 @@ export class CharacterBatch {
       this.putLimb(PART.Shin, Km, look.bare ? look.skin : look.pants, lk);
       {
         loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
-        if (ANIME_ENABLED) this.put(PART.Boot, Xm.copy(Am).scale(_s.set(1.2, 1, 1.12)), look.boot);
-        else this.put(PART.Boot, Am, look.boot);
-        if (pose.skis === 1 && pose.xc) this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear);
-        else if (pose.skis === 1) this.put(PART.Ski, Am, look.gear);
+        this.put(PART.Boot, Am, look.boot);
+        this.addSki(pose, look, L);
       }
     }
+  }
+
+  private addSki(pose: Pose, look: Look, L: boolean): void {
+    if (pose.skis !== 1) return;
+    if (pose.xc) this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear);
+    else this.put(PART.Ski, Am, look.gear);
   }
 
   private addGear(pose: Pose, look: Look): void {
@@ -2227,10 +2129,10 @@ export class CharacterBatch {
     // (pose.counter is drawn by addCounter at a fixed spot: it must not follow the bartender around)
   }
 
-  private held(code: number, pitch: number): void {
+  private held(code: number, pitch: number, hand: number): void {
     const h = HELD[code];
     if (!h) return;
-    loc(Xm, Em, 0, -FARM - 0.03, -0.04, pitch, 0, 0, "XYZ");
+    loc(Xm, Em, 0, -hand - 0.03, -0.04, pitch, 0, 0, "XYZ");
     if (h.sx !== 1 || h.sy !== 1 || h.sz !== 1) Xm.scale(_s.set(h.sx, h.sy, h.sz));
     if (h.part === PART.Cup) {
       const b0 = this.bits;
@@ -2264,6 +2166,7 @@ export class CharacterBatch {
   }
 
   end(): void {
+    this.body?.end();
     const b = this.blobs;
     b.count = this.nBlob;
     b.visible = this.nBlob > 0;

@@ -2,6 +2,7 @@ import { LOW_END, TOUCH } from "../ui/device";
 import { addSettingToggle } from "../ui/settingToggle";
 import { adaptiveQuiet, quietDpr } from "./adaptiveQuiet";
 import { stylePrefs } from "./style";
+import { forgetSmoothTrouble } from "./smoothEdges";
 import { FPS_CHOICES, type FpsChoice, frameCap } from "./frameCap";
 
 export type Tier = "low" | "medium" | "high";
@@ -105,6 +106,7 @@ class Quality {
 
   set(s: TierSetting): void {
     adaptiveQuiet.reset();
+    forgetSmoothTrouble();
     this.setting = s;
     localStorage.setItem(KEY, s);
     this.apply(s === "auto" ? this.autoGuess() : s);

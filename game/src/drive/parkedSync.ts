@@ -4,6 +4,7 @@ import type { FlipState, VehicleState } from "../sim/driveTypes";
 import { driveOf } from "../sim/vehicle";
 import { isMoving } from "../sim/vehicleBase";
 import type { Net } from "../net";
+import { senderNear } from "../net/heard";
 import { PK, wireToYaw, yawToWire, type WireParked } from "../net/protocol";
 import { propsRegistry } from "../world/props";
 import { PROP_KIND } from "./propKinds";
@@ -12,6 +13,8 @@ import type { DriveSystem } from ".";
 const SEND_MS = 100;
 // slightly under the sim's 80 m wakeProp range
 const WAKE_RANGE = 75;
+/** only from here can a car be taken from the player who drives it */
+const TAKE_OVER_M = 100;
 const B = 101;
 
 interface Track {
@@ -81,6 +84,7 @@ export class ParkedSync {
 
   private receive(owner: number, p: WireParked): void {
     this.stats.recv++;
+    if (owner && !this.free(owner, p)) return;
     const t = this.track(p[0]);
     t.key = keyOf(p);
     if (p[8] & PK.taken) {
@@ -92,6 +96,12 @@ export class ParkedSync {
     this.drive.netTaken.delete(p[0]);
     t.owner = undefined;
     t.target = p;
+  }
+
+  private free(sender: number, p: WireParked): boolean {
+    const driver = this.tracks.get(p[0])?.owner;
+    if (!driver || driver === sender || !this.net.remotes.map.get(driver)?.cur) return true;
+    return senderNear(this.net.remotes.map, driver, p[1] / 100, p[2] / 100, TAKE_OVER_M);
   }
 
   private release(owner: number): void {

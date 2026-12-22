@@ -23,6 +23,8 @@ ok(!skisPillShown("walk", "", false), "no pill without a label");
 ok(!skisPillShown("walk", "Skis on", true), "no pill when E already says it");
 ok(skisPillShown("ski", "Skis off", false), "skiing keeps the pill");
 ok(!skisPillShown("drive", "Skis on", false), "not while driving");
+ok(skisPillShown("drive", "Reindeer!", false), "driving shows the reindeer button");
+ok(!skisPillShown("drive", "Skis off", false) && !skisPillShown("drive", "", false), "a passenger gets no button");
 ok(skisPillLabel(true, "", "") === "Skis off", "skiing fast still labels the pill Skis off");
 ok(
   skisPillLabel(true, "", "Snowboard off") === "Board off" && skisPillLabel(false, "Snowboard on", "") === "Board on",

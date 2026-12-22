@@ -8,6 +8,7 @@ import type { PartyAction, PartyState } from "./partyTypes";
 export type { PartyAction, PartyState } from "./partyTypes";
 
 export const ROUND_PRICE = 40;
+export const SONG_TIP = 20;
 
 export function partyOf(s: SimState): PartyState {
   if (!s.party) s.party = { day: day(s), today: 0, shotsToday: 0, regular: {}, ach: [], contest: null, djT: 90, sweetDay: 0, surfSeq: 0, cheerSeq: 0 };
@@ -189,8 +190,8 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
       return say("You crowd-surf all the way to the stage! The singer high-fives you. The bassist tries to steal your beanie.", "good");
     }
     case "request": {
-      if (st.money < 20) return say("A song request is a €20 tip. You offer a lint ball. The band declines.", "bad");
-      st.money -= 20;
+      if (st.money < SONG_TIP) return say("A song request is a €20 tip. You offer a lint ball. The band declines.", "bad");
+      st.money -= SONG_TIP;
       st.fun += 4;
       return say("You slip the singer €20. She winks: \"This one's next!\" (It was next anyway. Rock'n'roll.)", "good");
     }
@@ -245,7 +246,7 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
   if (c) {
     if (p.mode !== "inside" || p.venueId !== c.venue) {
       P.contest = null;
-      contestToast(s, `You left the contest. ${c.opp} wins by forfeit and buys himself a celebratory shot with your €20.`, "bad");
+      contestToast(s, `You left the contest. ${c.opp} wins by forfeit and buys a celebratory shot with your €20.`, "bad");
       return;
     }
     c.t -= dt;

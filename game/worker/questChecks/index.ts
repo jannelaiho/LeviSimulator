@@ -26,5 +26,6 @@ import "./roadmoose";
 import "./roofload";
 import "./shotski";
 import "./snowball";
+import "./tokkatutka";
 import "./tours";
 import "./weddingcake";

@@ -453,6 +453,17 @@ def("deskBell", 3, 1.8, (e, t, out, g, p) => {
   tone(e, t, out, "sine", 2380 * 2.71 * p, 0.06 * g, 0.001, 0.5);
   burst(e, t, out, "highpass", 4000, 0.7, 0.08 * g, 0.0005, 0.01);
 });
+def("herdBell", 2, 1.2, (e, t, out, g, p) => {
+  for (const [at, loud] of [
+    [0, 1],
+    [0.26, 0.7],
+    [0.47, 0.85],
+  ]) {
+    tone(e, t + at, out, "triangle", 587 * p, 0.2 * g * loud, 0.002, 0.34);
+    tone(e, t + at, out, "square", 845 * p, 0.05 * g * loud, 0.001, 0.16);
+    burst(e, t + at, out, "bandpass", 1900 * p, 2, 0.16 * g * loud, 0.0005, 0.03);
+  }
+});
 def("knock", 6, 0.6, (e, t, out, g) => {
   for (let i = 0; i < 3; i++) {
     tone(e, t + i * 0.17, out, "sine", rnd(170, 200), 0.4 * g, 0.002, 0.07, 120);

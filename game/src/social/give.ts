@@ -23,6 +23,8 @@ export const EUR_DAY_OUT = 100;
 export const EUR_DAY_IN = 100;
 export const EUR_STEPS = [10, 50, 100];
 export const GIVE_RANGE = 2.6;
+/** the giver saw us where we were a moment ago */
+export const TAKE_RANGE = GIVE_RANGE + 6;
 
 interface GiftDay {
   day: number;
@@ -123,7 +125,7 @@ function fromWire(d: unknown[]): GiveItem | null {
     n = Number(d[4]);
   if (kind !== "drink" && kind !== "cig" && kind !== "pack" && kind !== "eur") return null;
   if (!Number.isFinite(n) || n < 1) return null;
-  if (kind === "drink" && (typeof item !== "string" || !(item in ITEMS))) return null;
+  if (kind === "drink" && (typeof item !== "string" || !Object.hasOwn(ITEMS, item))) return null;
   if (kind === "eur" && !EUR_STEPS.includes(n)) return null;
   return { kind, item: kind === "drink" ? (item as ItemId) : undefined, n, sips: Number(d[5]) || 0, total: Number(d[6]) || 0 };
 }
@@ -140,6 +142,7 @@ export interface GiveNetHooks {
   cigIn?(nick: string): void;
   now?(): number;
   playing?(): boolean;
+  near?(id: number): boolean;
 }
 
 interface Out {
@@ -237,7 +240,7 @@ export class GiveNet {
     const s = this.h.getState();
     if (op === "open") {
       const it = fromWire(data);
-      if (!it || !Number.isFinite(oid)) return true;
+      if (!it || !Number.isFinite(oid) || this.h.near?.(id) === false) return true;
       if (this.inc && this.inc.from !== id) {
         this.h.send("leave", GIVE_QID, [id, oid, 3]);
         return true;

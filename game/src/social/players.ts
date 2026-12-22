@@ -4,7 +4,7 @@ import type { ChoiceWheel } from "../ui/choiceWheel";
 import { shortLabel } from "../ui/choiceLayout";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { escapeHtml } from "../ui/hud";
-import { GiveNet, GIVE_QID, GIVE_RANGE, describe, giveables, type GiveItem } from "./give";
+import { GiveNet, GIVE_QID, GIVE_RANGE, TAKE_RANGE, describe, giveables, type GiveItem } from "./give";
 
 export interface PlayerGiveDeps {
   net: Net;
@@ -35,6 +35,7 @@ export class PlayerGive {
       selfId: () => net.selfId,
       getState: d.getState,
       playing: d.playing,
+      near: (id) => this.within(id, TAKE_RANGE),
       toast: d.toast,
       cigOut: (nick) => void d.commands.push({ type: "carry", cmd: { a: "giveCig", player: nick } }),
       cigIn: (nick) => void d.commands.push({ type: "carry", cmd: { a: "gotCig", player: nick } }),
@@ -73,6 +74,13 @@ export class PlayerGive {
         return n ? { x: n.x, z: n.z } : null;
       },
     });
+  }
+
+  private within(id: number, metres: number): boolean {
+    const s = this.d.getState();
+    const me = s.interior ?? s.player;
+    const c = this.d.net.remotes.map.get(id)?.cur;
+    return !!c && (c.interior ?? "") === (s.interior?.id ?? "") && Math.hypot(c.x - me.x, c.z - me.z) <= metres;
   }
 
   nearest(s: SimState): Near | null {

@@ -143,7 +143,7 @@ const disco: Builder = (inp, r, seed) => {
   l.solid(bx, (bz0 + bz1) / 2, 0.75, bz1 - bz0);
   l.solid((W / 2 + bx) / 2, bz0 - 0.2, W / 2 - bx, 0.4);
   l.solid((W / 2 + bx) / 2, bz1 + 0.2, W / 2 - bx, 0.4);
-  l.prop("backbar", W / 2 - 0.25, (bz0 + bz1) / 2, { w: bz1 - bz0 - 0.6, h: 2.4, yaw: FACE.east, c2: "#5a1a6a" });
+  l.prop("backbar", W / 2 - 0.25, (bz0 + bz1) / 2, { w: bz1 - bz0 - 0.6, h: 2.4, yaw: FACE.east, c: "#4e1a48", c2: "#5a1a6a" });
   l.prop("neon", W / 2 - 0.07, (bz0 + bz1) / 2, { y: 3.3, s: "HAPPY HOUR ALL NIGHT*", c: "#2fe6ff", w: 4.2, h: 0.5, yaw: FACE.east });
   l.prop("neon", W / 2 - 0.07, (bz0 + bz1) / 2 + 1.2, { y: 2.95, s: "*for students", c: "#ff5ab4", w: 1.6, h: 0.25, yaw: FACE.east });
   l.prop("menuBoard", 6.4, D / 2 - 0.06, { y: 1.5, s: "club:disco", w: 2.6, h: 1.4, yaw: 0, c2: "lit", c: "#ff2fae" });
@@ -274,7 +274,7 @@ const techno: Builder = (inp, r, seed) => {
   l.solid(bx, (bz0 + bz1) / 2, 0.8, bz1 - bz0);
   l.solid((-W / 2 + bx) / 2, bz0 - 0.2, bx + W / 2, 0.4);
   l.solid((-W / 2 + bx) / 2, bz1 + 0.2, bx + W / 2, 0.4);
-  l.prop("backbar", -W / 2 + 0.25, (bz0 + bz1) / 2, { w: bz1 - bz0 - 0.6, h: 2.4, yaw: FACE.west, c2: "#1a1a1c" });
+  l.prop("backbar", -W / 2 + 0.25, (bz0 + bz1) / 2, { w: bz1 - bz0 - 0.6, h: 2.4, yaw: FACE.west, c: "#3c0e0e", c2: "#1a1a1c" });
   l.prop("menuBoard", -W / 2 + 0.06, (bz0 + bz1) / 2, { y: 2.75, s: "club:techno", w: 2.8, h: 1.3, yaw: FACE.west, c2: "lit", c: "#ff2a2a" });
   const nSt = Math.floor((bz1 - bz0 - 0.6) / 0.85);
   for (let i = 0; i < nSt; i++) {

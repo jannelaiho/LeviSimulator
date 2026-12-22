@@ -15,6 +15,9 @@ function page(seed) {
     Date,
     performance: { now: () => 5 },
     requestAnimationFrame: (fn) => native.push(fn),
+    setTimeout: () => 1,
+    setInterval: () => 2,
+    clearTimeout: () => {},
     addEventListener: (type, fn) => type === "click" && clicks.push(fn),
     reportError: (e) => win.errors.push(e.message),
     errors: [],
@@ -79,6 +82,31 @@ try {
   threw = true;
 }
 ok(threw, "the clock cannot be set back");
+
+const fired = [];
+const now = a.win.performance.now();
+a.win.setTimeout((x) => fired.push(x), 50, "late");
+a.win.setTimeout((x) => fired.push(x), 20, "early");
+a.win.clearTimeout(a.win.setTimeout(() => fired.push("cancelled"), 20));
+const every = a.win.setInterval(() => fired.push("tick"), 100);
+ok(fired.length === 0, "timers wait while the frames are held");
+void a.win.__seed.run(14);
+a.tick(15);
+ok(fired.join() === "early,late,tick,tick", `they fire in order on the page clock (${fired.join()} after ${Math.round(a.win.performance.now() - now)} ms)`);
+a.win.clearInterval(every);
+
+let frames = 0;
+const count = () => {
+  frames++;
+  a.win.requestAnimationFrame(count);
+};
+a.win.requestAnimationFrame(count);
+const waited = a.win.__seed.during(new Promise((res) => a.win.setTimeout(() => res("in"), 60)));
+for (let i = 0; i < 20; i++) {
+  a.tick();
+  await new Promise((res) => setImmediate(res));
+}
+ok((await waited) === "in" && frames === 4, `frames run only while a promise is pending (${frames})`);
 
 const c = page(1);
 let ran = 0;

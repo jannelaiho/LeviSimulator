@@ -1,0 +1,194 @@
+import fs from "node:fs";
+import { build } from "esbuild";
+
+const flagOn = {
+  name: "flag-on",
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]flags\.ts$/ }, ({ path }) => ({
+      contents: fs.readFileSync(path, "utf8").replace("CHARACTER_BODY_ENABLED: boolean = false", "CHARACTER_BODY_ENABLED: boolean = true"),
+      loader: "ts",
+    }));
+  },
+};
+const out = await build({
+  stdin: {
+    contents: [
+      `import "./src/render/flagSim.ts";`,
+      `export { CharacterBatch, newPose } from "./src/npc/rig.ts";`,
+      `export * from "./src/npc/skeleton.ts";`,
+      `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
+      `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
+      `export { idlePose, walkPose } from "./src/npc/anim.ts";`,
+      `export { RemotePlayer } from "./src/net/remotes.ts";`,
+      `export { bareLook, makeLook } from "./src/npc/look.ts";`,
+      `export { ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
+      `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
+      `export { Graphics } from "./src/render/index.ts";`,
+      `export { Rng } from "./src/npc/rng.ts";`,
+      `export { Vector3 } from "three";`,
+    ].join("\n"),
+    resolveDir: process.cwd(),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+  define: { "import.meta.url": '"file:///"' },
+  plugins: [flagOn],
+});
+const file = fs.readFileSync(new URL("../src/npc/body/character.bin", import.meta.url));
+Object.assign(globalThis, {
+  localStorage: { getItem: () => null, setItem() {} },
+  location: { search: "", hash: "", href: "http://x/" },
+  fetch: async () => new Response(file),
+});
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+let failed = 0;
+const ok = (condition, message) => {
+  console.log(`${condition ? "PASS" : "FAIL"} ${message}`);
+  if (!condition) failed++;
+};
+
+await M.loadBody();
+const { joints, levels } = M.bodyData();
+const sizes = [
+  [joints.hipY, M.HIP_H],
+  [joints.hipX, M.HIP_X],
+  [joints.thigh, M.THIGH],
+  [joints.shin, M.SHIN],
+  [joints.torso, M.TORSO_Y],
+  [joints.shX, M.SHOULDER_X],
+  [joints.shY, M.SHOULDER_Y],
+  [joints.ua, M.UARM],
+  [joints.fa, M.FARM],
+  [joints.neck, M.NECK_Y],
+];
+ok(
+  sizes.every(([a, b]) => a === b),
+  "the sculpted body has the skeleton's sizes",
+);
+
+let sound = true;
+for (const g of levels) {
+  const { aBone, aWeight } = g.attributes;
+  for (let v = 0; v < aWeight.count; v++) {
+    const w = Array.from(aWeight.array.subarray(v * 4, v * 4 + 4));
+    const b = Array.from(aBone.array.subarray(v * 4, v * 4 + 4));
+    if (w.reduce((s, x) => s + x, 0) !== 255 || b.some((x) => x >= M.BONES)) sound = false;
+  }
+}
+ok(levels.length === 3 && sound, "every vertex's weights add up to one, in all three levels of detail");
+
+const looks = Array.from({ length: 40 }, (_, i) => M.makeLook(new M.Rng(i + 1), "street"));
+const poses = looks.map((_, i) => M.walkPose(M.newPose(), i * 0.7, 1.5));
+const before = JSON.stringify(poses);
+const batch = new M.CharacterBatch(60, "t");
+const wall = performance.now();
+let clock = wall;
+performance.now = () => clock;
+for (let frame = 0; frame < 20; frame++) {
+  clock = wall + frame * 16;
+  batch.begin();
+  looks.forEach((l, i) => batch.add(i * 2, 0, 0, i, poses[i], l));
+  batch.end();
+}
+ok(JSON.stringify(poses) === before, "the movement layered on a walk leaves the pose itself alone");
+
+const texture = batch.body.bones.value;
+const hand = new M.Vector3(...joints.wrist);
+const held = new M.Vector3();
+const body = M.newBodyFrame();
+const arm = M.newArmFrame();
+let worst = 0;
+looks.forEach((l, i) => {
+  const at = (i * M.TEXELS + M.BONE.hand[1] * 3) * 4;
+  const m = texture.image.data.subarray(at, at + 12);
+  const drawn = [0, 4, 8].map((r) => m[r] * hand.x + m[r + 1] * hand.y + m[r + 2] * hand.z + m[r + 3]);
+  const motion = M.placeFigure(body, i * 2, 0, 0, i, poses[i], l);
+  M.placeArm(arm, body.torso, motion.pose, false, l.bulk, motion);
+  held.set(0, -M.FARM, 0).applyMatrix4(arm.fore);
+  worst = Math.max(worst, held.distanceTo(new M.Vector3(...drawn)));
+});
+ok(worst < 1e-4, `a held item sits where the hand is drawn, for a crowd that outgrew the first texture (${worst.toExponential(1)} m)`);
+
+const scene = { traverse: (f) => batch.group.traverse(f) };
+M.Graphics.prototype.flagShadows.call({ scene }, new M.Vector3(5000, 0, 5000), true);
+ok(
+  batch.body.meshes.every((m) => m.castShadow),
+  "people cast a sun shadow in every level of detail",
+);
+
+const second = new M.CharacterBatch(2, "t2");
+second.begin();
+second.add(0, 0, 0, 0, M.walkPose(M.newPose(), 2, 1.5), looks[0]);
+second.end();
+ok(batch.body.motions.get(looks[0]) !== second.body.motions.get(looks[0]), "a look drawn in two places moves on its own in each");
+
+clock += 1000;
+ok(M.drawnMotion(poses[0]).pose === poses[0], "someone no longer drawn is placed by the pose alone");
+
+const OUTFIT = (M.BONES * 3 + 10) * 4 + 2;
+const outfit = (l) => {
+  batch.begin();
+  batch.add(0, 0, 0, 0, M.newPose(), l);
+  batch.end();
+  return batch.body.bones.value.image.data[OUTFIT];
+};
+ok(outfit(looks[0]) === 0 && outfit({ ...looks[0], knit: true }) === 1 && outfit(M.bareLook(looks[0])) === 2, "jacket, jumper and towel reach the shader");
+
+const people = Array.from({ length: 200 }, (_, i) => M.makeLook(new M.Rng(i + 1), i % 2 ? "street" : "local"));
+const kinds = new Set(people.map((l) => `${l.cast.cloth} ${l.cast.hat} ${l.cast.stance}`));
+ok(kinds.size >= 6, `a crowd is made of different people (${kinds.size} kinds)`);
+const worker = people.find((l) => l.cast.cloth === 1);
+const trousers = worker.pants.getHex();
+const mine = M.ownJacket(worker.cast, worker);
+worker.jacket.set("#0000ff");
+ok(mine && worker.pants.getHex() === trousers && !M.ownJacket(worker.cast, worker), "a uniform put on later replaces somebody's own clothes");
+
+const strangers = people.filter((l) => {
+  const e = [];
+  M.lookToWire(l, e);
+  const other = M.lookFromWire(e, 0);
+  const shape = ({ jacketTint, hatTint, ...rest }) => JSON.stringify(rest);
+  return (
+    shape(other.cast) !== shape(l.cast) || M.ownJacket(other.cast, other) !== M.ownJacket(l.cast, l) || M.ownHat(other.cast, other) !== M.ownHat(l.cast, l)
+  );
+});
+ok(strangers.length === 0, `another player sees the same people (${strangers.length} of ${people.length} differ)`);
+
+const leaner = people.find((l) => l.cast.stance === 1);
+const elbow = (edit, variant = 0, count = 40) => {
+  let changed = 0;
+  for (let i = 0; i < count; i++) {
+    clock += 200;
+    const p = M.idlePose(M.newPose(), clock / 1000, variant, 1);
+    if (edit(p) === false) continue;
+    const before = p.elbowR;
+    if (Math.abs(M.moved(new WeakMap(), p, leaner, clock / 1000).pose.elbowR - before) > 0.05) changed++;
+  }
+  return changed;
+};
+ok(elbow(() => {}) > 5, "somebody idling in the village puts their hands in their pockets between gestures");
+ok(elbow((p) => (p.shR = -0.35)) === 0 && elbow((p) => (p.held = 1)) === 0, "an arm that tows or holds something is left alone");
+
+const serving = (p) => Object.assign(p, { shR: 0.9, elbowR: 1, armOutR: 0.1 });
+ok(elbow(serving, 0, 600) + elbow(serving, 5, 600) <= 3, "a bartender's serving arm is left alone");
+ok(elbow((p) => p.elbowR > 1.2, 5, 600) === 0, "somebody checking a watch lifts the hand out of the pocket");
+
+const states = new WeakMap();
+const copy = { target: M.newPose(), pose: M.walkPose(M.newPose(), 1, 1.5) };
+const drawnElbow = () => M.moved(states, copy.pose, leaner, (clock += 33) / 1000).pose.elbowR;
+let last = drawnElbow();
+let jump = 0;
+for (let i = 0; i < 90; i++) {
+  M.idlePose(copy.target, 2, 5, 1);
+  M.RemotePlayer.prototype.blendPose.call(copy, { snap: false, rate: 8, dt: 1 / 30 });
+  jump = Math.max(jump, Math.abs(drawnElbow() - last));
+  last = drawnElbow();
+}
+ok(Math.abs(last - copy.pose.elbowR) > 0.05, "a villager another player runs rests their arms here too");
+ok(jump < 0.3, `somebody who stops walking eases into it (largest step ${jump.toFixed(2)})`);
+process.exit(failed ? 1 : 0);

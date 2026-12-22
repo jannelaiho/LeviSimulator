@@ -45,6 +45,40 @@ export function installSeed(win, { seed, stepMs, date }) {
     due.delete(n);
   };
 
+  // once the trip has begun timers follow the page clock too; the title screen needs the browser's own, as its frames are held
+  const native = { setTimeout: win.setTimeout.bind(win), setInterval: win.setInterval.bind(win), clear: win.clearTimeout.bind(win) };
+  const timers = new Map();
+  let timerId = 1e9;
+  const timer = (nativeSet, repeat) => {
+    return (fn, ms = 0, ...args) => {
+      if (dateFrom === null) return nativeSet(fn, ms, ...args);
+      const every = Math.max(0, Number(ms) || 0);
+      timers.set(++timerId, { at: clock + every, every: repeat ? Math.max(1, every) : null, call: () => fn(...args) });
+      return timerId;
+    };
+  };
+  win.setTimeout = timer(native.setTimeout, false);
+  win.setInterval = timer(native.setInterval, true);
+  win.clearTimeout = win.clearInterval = (n) => {
+    if (!timers.delete(n)) native.clear(n);
+  };
+  const guarded = (fn) => {
+    try {
+      fn();
+    } catch (e) {
+      win.reportError(e);
+    }
+  };
+  const fireTimers = () => {
+    const ready = [...timers].filter(([, t]) => t.at <= clock).sort((a, b) => a[1].at - b[1].at || a[0] - b[0]);
+    for (const [n, t] of ready) {
+      if (!timers.has(n)) continue;
+      if (t.every === null) timers.delete(n);
+      else t.at += t.every;
+      guarded(t.call);
+    }
+  };
+
   let running = false;
   let left = 0;
   let stopWhen = null;
@@ -68,15 +102,12 @@ export function installSeed(win, { seed, stepMs, date }) {
     if (left <= 0 || stopWhen?.()) return pause();
     left--;
     clock += stepMs;
+    fireTimers();
     due = queue;
     queue = new Map();
     for (const [n, fn] of due) {
       due.delete(n);
-      try {
-        fn(clock);
-      } catch (e) {
-        win.reportError(e);
-      }
+      guarded(() => fn(clock));
     }
   };
   nativeRaf(frame);
@@ -85,6 +116,15 @@ export function installSeed(win, { seed, stepMs, date }) {
     realNow,
     run,
     pause,
+    // frames run only while the promise is pending
+    async during(promise) {
+      void run(Number.POSITIVE_INFINITY);
+      try {
+        return await promise;
+      } finally {
+        pause();
+      }
+    },
     // the intro takes a different number of frames each run, so everything starts again from a fixed point after it
     restart(atMs) {
       if (clock > atMs) throw new Error(`the page ran past ${atMs} ms before the seeded start`);

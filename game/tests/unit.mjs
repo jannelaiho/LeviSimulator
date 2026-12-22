@@ -12,19 +12,28 @@ let last = {};
 try {
   last = JSON.parse(fs.readFileSync(TIMES, "utf8"));
 } catch {}
+// node tests/unit.mjs [jobs] [name]...   the names run only the tests whose file name contains one of them
+const args = process.argv.slice(2);
+const count = args.find((a) => /^\d+$/.test(a));
+const names = args.filter((a) => a !== count);
 const files = fs
   .readdirSync(dir)
-  .filter((f) => f.endsWith("-unit.mjs"))
+  .filter((f) => f.endsWith("-unit.mjs") && (!names.length || names.some((n) => f.includes(n))))
   .sort()
   .sort((a, b) => (last[b] ?? Infinity) - (last[a] ?? Infinity));
+const unmatched = names.filter((n) => !files.some((f) => f.includes(n)));
+if (unmatched.length) {
+  console.log(`UNIT FAILED: no test file name contains ${unmatched.join(", ")}`);
+  process.exit(2);
+}
 // UNIT_JOBS leaves cores free for the browser tests run beside, which time out when starved
-const jobs = Math.max(1, Number(process.argv[2]) || Math.min(8, Number(process.env.UNIT_JOBS) || os.availableParallelism()));
+const jobs = Math.max(1, Number(count) || Math.min(8, Number(process.env.UNIT_JOBS) || os.availableParallelism()));
 
 const run = (f) =>
   new Promise((done) => {
     const out = [];
     const t0 = Date.now();
-    const p = spawn(process.execPath, [path.join(dir, f)], { cwd: path.join(dir, "..") });
+    const p = spawn(process.execPath, ["--import", path.join(dir, "helpers", "shortStacks.mjs"), path.join(dir, f)], { cwd: path.join(dir, "..") });
     p.stdout.on("data", (d) => out.push(d));
     p.stderr.on("data", (d) => out.push(d));
     let late = false;
@@ -52,7 +61,7 @@ await Promise.all(Array.from({ length: jobs }, worker));
 const failed = results.filter((r) => r.code !== 0);
 try {
   fs.mkdirSync(path.dirname(TIMES), { recursive: true });
-  fs.writeFileSync(TIMES, JSON.stringify(Object.fromEntries(results.map((r) => [r.f, r.s]))));
+  fs.writeFileSync(TIMES, JSON.stringify({ ...last, ...Object.fromEntries(results.map((r) => [r.f, r.s])) }));
 } catch (e) {
   console.log(`unit: could not record the test times (${e.message}); next run starts them in name order`);
 }

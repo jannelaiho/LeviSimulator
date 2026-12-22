@@ -117,7 +117,7 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
   // The touch controls send made-up key events, which do not count as a keyboard.
   let byPointer = false;
   addEventListener("pointerdown", () => (byPointer = true), true);
-  addEventListener("keydown", (e) => e.isTrusted && !e.repeat && (byPointer = false), true);
+  addEventListener("keydown", (e) => !TOUCH && !e.repeat && (byPointer = false), true);
   const panel = document.createElement("div");
   panel.className = "snd-panel";
   panel.setAttribute("role", "dialog");

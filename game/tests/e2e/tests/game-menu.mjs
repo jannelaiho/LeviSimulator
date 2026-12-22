@@ -41,7 +41,7 @@ await page.keyboard.press("Enter");
 const group = () => page.evaluate(() => document.querySelector(".snd-panel.show [data-group]:not([hidden])")?.dataset.group ?? "");
 const seen = [await group()];
 for (let i = 0; i < 3; i++) {
-  await page.keyboard.press("ArrowRight");
+  await page.locator(".snd-tabs [role=tab]:focus").press("ArrowRight");
   seen.push(await group());
 }
 check(seen.join() === "sound,picture,controls,online", `Settings opens by keyboard and the arrow keys reach every group: ${seen}`);

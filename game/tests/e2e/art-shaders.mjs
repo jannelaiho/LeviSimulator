@@ -41,10 +41,14 @@ const server = await createServer({
 });
 await server.listen();
 
-async function errorsIn(style) {
+// Vite rebuilds its dependency cache while the first pages load, and a page that asked for the old one fails.
+const STALE_DEPS = /Outdated Optimize Dep|Failed to fetch dynamically imported module/;
+
+async function loadStyle(style) {
   // One browser per style: pages of one browser wait for each other's shader compiling.
   const browser = await chromium.launch({ args: GPU_ARGS });
   const errors = [];
+  let programs = 0;
   try {
     const page = await browser.newPage({ viewport: { width: 160, height: 90 } });
     page.on("console", (m) => m.type() === "error" && errors.push(brief(m.text())));
@@ -58,14 +62,23 @@ async function errorsIn(style) {
         .goto(`http://127.0.0.1:${server.httpServer.address().port}/shaders.html?style=${style}`)
         .then(() => page.waitForSelector("body[data-ready]", { state: "attached", timeout: 180000 })),
     ]);
-    const programs = Number(await page.evaluate(() => document.body.dataset.programs));
+    programs = Number(await page.evaluate(() => document.body.dataset.programs));
     if (!programs) errors.push("no shader was compiled");
-    if (!errors.length) console.log(`art-shaders: ${style}: OK, ${programs} shader programs`);
   } catch (e) {
     errors.push(e.message);
   } finally {
     await browser.close();
   }
+  return { errors, programs };
+}
+
+async function errorsIn(style) {
+  let { errors, programs } = await loadStyle(style);
+  if (errors.some((e) => STALE_DEPS.test(e))) {
+    console.log(`art-shaders: ${style}: loading again, Vite replaced its dependencies under the page`);
+    ({ errors, programs } = await loadStyle(style));
+  }
+  if (!errors.length) console.log(`art-shaders: ${style}: OK, ${programs} shader programs`);
   for (const e of new Set(errors)) console.log(`art-shaders: ${style}: FAILED: ${e}`);
   return errors.length;
 }

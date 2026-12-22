@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
+import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./buildings";
 import { gigGear } from "./gear";
+import { inkBoard, plainRoof, plainWall } from "./village";
 import { inkMap } from "./map";
 import { groundMaterials, groundShaders, INK_NIGHT } from "./ground";
 import { PAGE } from "./page";
@@ -39,9 +41,10 @@ export default {
   },
   shaders: groundShaders,
   values: {
+    roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: ROOF_SNOW_M }),
     map: inkMap,
-    roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: 1.15 }),
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
+    buildings: () => mangaBuildings,
     roomPlan: inkLayout,
     roomShade: () => [0.04],
     signOrder: () => 5,
@@ -50,6 +53,11 @@ export default {
   },
   materials: {
     ...groundMaterials,
+    walls: plainWall,
+    logs: plainWall,
+    fittings: plainWall,
+    roofs: plainRoof,
+    signs: inkBoard,
     flames: (m) => void Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending }),
     room: inkRoom,
     roomSign: inkSign,
@@ -59,6 +67,7 @@ export default {
     trees(m) {
       m.onBeforeCompile = () => {};
       m.customProgramCacheKey = () => "manga-tree";
+      m.side = THREE.DoubleSide;
     },
     people: (m) => repaint(m, "manga-people", inkCrowd),
     body: (m) => repaint(m, "manga-body", inkBody),
@@ -75,6 +84,7 @@ export default {
     tree: (type, lod) => mangaTree(type as 0 | 1 | 2 | 3, lod > 0),
     treeCards: mangaImpostor,
     villageSpruce: () => mangaSpruce(5),
+    bendBuilding: sagBuilding,
     playerCarries: gigGear,
   },
 } satisfies ArtStyle;

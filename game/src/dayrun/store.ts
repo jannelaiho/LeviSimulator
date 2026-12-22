@@ -13,7 +13,7 @@ export interface Mine {
 
 export type Answer = (Partial<DayReply> & { status?: number; error?: string }) | null;
 
-const KEY = "levisim.dayrun.v1";
+export const KEY = "levisim.dayrun.v1";
 const REFUSED = [400, 409, 413];
 const NO_ROUTE = [403, 404, 405];
 
@@ -67,9 +67,21 @@ export class DayStore {
     return this.all[keyOf(who, day)] ?? null;
   }
 
+  // a run dated tomorrow comes from a device whose clock is fast: the server would refuse it today
   unsent(day: number): Mine | null {
-    for (const k in this.all) if (this.all[k].unsent && this.all[k].day >= day - 1) return this.all[k];
+    for (const k in this.all) if (this.all[k].unsent && this.all[k].day >= day - 1 && this.all[k].day <= day) return this.all[k];
     return null;
+  }
+
+  sync(): void {
+    this.all = { ...this.all, ...read() };
+  }
+
+  putFirst(m: Mine): boolean {
+    this.sync();
+    if (this.of(m.who, m.day)) return false;
+    this.put(m);
+    return true;
   }
 
   put(m: Mine): void {

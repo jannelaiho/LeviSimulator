@@ -80,6 +80,7 @@ export class Daily {
   private dirty = false;
   private st: SimState | null = null;
   offset = 0;
+  private skew = 0;
   private roomSeen = new Set<string>();
   readonly cash: CashRec;
   private calmT = 0;
@@ -150,7 +151,8 @@ export class Daily {
   now(): number {
     const n = this.o.net;
     const srv = n.client.isOnline ? n.remotes.serverNow() : 0;
-    return (srv > 1.6e12 ? srv : Date.now()) + this.offset;
+    if (srv > 1.6e12) this.skew = srv - Date.now();
+    return Date.now() + this.skew + this.offset;
   }
 
   streak(): StreakView {

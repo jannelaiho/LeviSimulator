@@ -8,6 +8,7 @@ const out = await build({
   bundle: true,
   format: "esm",
   platform: "node",
+  loader: { ".css": "text" },
   write: false,
   logLevel: "silent",
 });

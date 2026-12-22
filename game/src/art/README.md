@@ -35,11 +35,15 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog) |
 | Shadows, outlines, snow on roofs | `values` |
 | Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body` |
-| Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`, every rule inside `:root[data-art="<id>"] { … }` so it wins over the game's sheets |
+| Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`; see below |
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
 
 `onSky` and `onFrame` run every frame: allocate nothing in them.
+
+In `ui.css`, put every rule inside `:root[data-art="<id>"] { … }` so it wins over the game's sheets. Phone and touch rules
+are `&.phone …` and `&.touch …` there. `@keyframes` go outside the block, with the style's id in their name. A rule the
+game marks `!important`, or sets from code, needs `!important` in yours too.
 
 **A hook is missing?** Add it to `hooks.ts` and call it with one line where the game builds that thing. Pass today's
 value in and use what comes back, so today's look cannot change. Do not write `if (anime)` in the game's code.

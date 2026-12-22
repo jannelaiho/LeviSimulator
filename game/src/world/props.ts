@@ -2860,6 +2860,7 @@ float bankNoise(vec2 p) {
         );
     };
     bankMat.customProgramCacheKey = () => "snowbanks-glow-2";
+    artMaterial("snowPiles", bankMat);
     return bankMat;
   }
 

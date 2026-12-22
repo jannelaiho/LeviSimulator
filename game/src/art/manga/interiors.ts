@@ -113,3 +113,15 @@ export function inkLayout(lay: InteriorLayout): InteriorLayout {
     rooms: lay.rooms.map((r) => (r.outdoor ? r : { ...r, wall: lift(r.wall, 0.8), floor: lift(r.floor, 0.55) })),
   };
 }
+
+/** The tiles stay two near tones and never flash black and white on the beat, so the dancers stand out. */
+export function inkDanceFloor(m: THREE.MeshBasicMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `float mangaLit = smoothstep( 0.1, 0.9, max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) );
+gl_FragColor = vec4( 1.0, mix( 0.36, 0.5, mangaLit ), 0.0, 0.35 );`,
+    );
+  };
+  m.customProgramCacheKey = () => "manga-dance-floor";
+}

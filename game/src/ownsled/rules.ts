@@ -1,4 +1,5 @@
 import { CABINS, cabinDef, owns } from "../cabins/catalogue";
+import { repairVehicle } from "../sim/carCrash";
 import type { VehicleState } from "../sim/driveTypes";
 import { toast } from "../sim/state";
 import type { SimState, SimWorld } from "../sim/types";
@@ -99,13 +100,30 @@ export function buySled(s: SimState, cabin: string, paint: number, at: SledSpot,
 const isLost = (v: VehicleState | null): boolean => !v || !!v.impounded;
 const isBroken = (v: VehicleState): boolean => v.damage >= WRECKED || !!v.flip;
 
-/** Still sliding or tumbling. A sled that came to rest on its side keeps `loose`, so that alone says nothing. */
-export const isMoving = (v: VehicleState): boolean => !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air);
+export { isMoving } from "../sim/vehicleBase";
 
 export const fetchPrice = (s: SimState): number => {
   const v = ownVehicle(s);
   return !v || isLost(v) || isBroken(v) ? RESCUE_PRICE : FETCH_PRICE;
 };
+
+/** Down to walking pace. On its side it has to be pushed up first, which is also done with a held E. */
+export const canMend = (s: SimState, at: SledSpot): boolean => {
+  const v = ownVehicle(s);
+  return !!v && v.damage >= 100 && !v.flip && standsAt(s, at) && driveOf(s).current !== v.id && !beingTowed(s, v);
+};
+
+export function mendSled(s: SimState, at: SledSpot): SledDeal {
+  const o = sledOf(s);
+  const v = ownVehicle(s);
+  if (!o || !v || !canMend(s, at)) return { ok: false, why: "unknown" };
+  if (s.stats.money < RESCUE_PRICE) return { ok: false, why: "money" };
+  s.stats.money -= RESCUE_PRICE;
+  repairVehicle(v);
+  v.snow = v.screen = 0;
+  o.day = sledDay(s);
+  return { ok: true };
+}
 
 export function standsAt(s: SimState, at: SledSpot): boolean {
   const v = ownVehicle(s);
@@ -165,7 +183,9 @@ export function keepSled(s: SimState, spotOf: SpotOf, w: SimWorld): boolean {
   if (beingTowed(s, v)) return false;
   if (blocked(s, at)) {
     o.day = today;
-    if (lost || (broken && !standsAt(s, at)))
+    if (broken && standsAt(s, at))
+      toast(s, `The neighbour came to mend your ${SLED_NAME}, but something is parked too close to it. Move it and he tries again tomorrow.`, "bad");
+    else if (lost || broken)
       toast(s, `The neighbour came by with your ${SLED_NAME}, but something is parked on its place. Move it and he tries again tomorrow.`, "bad");
     return true;
   }

@@ -41,6 +41,7 @@ export interface ProfilesOptions {
   avatar: Avatar;
   net: Net;
   start: (fresh: boolean) => void;
+  unsaved?: () => void;
   needsNewPage?: (how: StartHow) => boolean;
   /** Leaves for a page that starts this trip by itself; false when it cannot. */
   openNewPage?: (how: StartHow, id: string) => boolean;
@@ -73,6 +74,7 @@ export class Profiles {
   private pendingCarry = new Map<string, Map<string, unknown>>();
   readonly cloud: CloudSync | null = null;
   private starting = false;
+  private warned = false;
   /** The next start asked to fly in to the airport. */
   flyIn = false;
 
@@ -144,6 +146,7 @@ export class Profiles {
     const c = this.store.active;
     if (!c) return;
     this.playing = c;
+    this.warned = false;
     this.store.playing = c.id;
     if (fresh) {
       const old = this.store.readSave(c.id);
@@ -207,12 +210,15 @@ export class Profiles {
     const c = this.playing;
     if (!c) return false;
     const kept = this.store.writeSave(c.id, json ?? JSON.stringify({ ...state, events: [] }));
+    if (!kept && !this.warned) this.o.unsaved?.();
+    this.warned = !kept;
+    if (!kept) return false;
     const p = progOf(state);
     const levels: Record<string, number> = {};
     for (const k of SKILLS) levels[k.id] = levelOf(p.xp[k.id]);
     this.store.update(c.id, { sum: { day: day(state), money: Math.round(state.stats.money), levels } });
     this.cloud?.saved(c, document.hidden);
-    return kept;
+    return true;
   }
 
   private startWith(how: StartHow, run: () => void): void {
@@ -787,7 +793,7 @@ export class Profiles {
       <div class="ph-sec" style="margin-top:8px">Feedback</div><div data-fb></div>
       <div class="ph-sec" style="margin-top:8px">Record</div>
       <div class="ph-sec" style="margin-top:8px">Character</div>
-      <div class="rw"><span class="n">Saved. Play someone else?</span><button data-quit>Switch character</button></div>
+      <div class="rw"><span class="n">${c && !this.store.isKept(c.id) ? "Not saved: no room in this browser." : "Saved. Play someone else?"}</span><button data-quit>Switch character</button></div>
       <div class="st">Day ${day(s)} · quests ${q} · drinks ${s.record.drinks}<br>${(s.record.distanceSkied / 1000).toFixed(1)} km skied · top ${Math.round(s.record.topSpeed * 3.6)} km/h · best combo ${st.best}${peeLine(s)}</div></div>`;
     const fbRoot = body.querySelector<HTMLElement>("[data-fb]");
     if (fbRoot) renderFeedback(fbRoot);

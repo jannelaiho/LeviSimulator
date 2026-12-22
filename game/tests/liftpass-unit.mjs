@@ -90,7 +90,7 @@ const blockedAt = (hour) => {
   q.time = at(2, hour);
   return !happy.inHours(q) && !!happy.blocked({ s: q });
 };
-ok(!blockedAt(14) && !blockedAt(16), "the happy hour quest is offered at 14:00 and 16:00");
+ok(!blockedAt(14) && !blockedAt(16), "the happy hour quest can be taken at 14:00 and 16:00");
 ok(blockedAt(18.5) && blockedAt(17.5) && blockedAt(2), "but not at 17:30, 18:30 or in the night");
 
 process.exit(bad ? 1 : 0);

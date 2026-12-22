@@ -36,6 +36,11 @@ import { sledFromWire, sledToWire } from "./wire";
 import { BUMP_MAX, bumpPush, SLED_QID } from "./proto";
 import { sledSim } from "./simHook";
 
+// a little over a second, so no waiting message slips in between two counts
+const COUNT_MS = 1100;
+// the boots reach this far past the middle of the player
+const CARPET_STEP = 0.3;
+
 export interface SledOptions {
   scene: THREE.Scene;
   world: World;
@@ -45,7 +50,7 @@ export interface SledOptions {
   avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null; root: THREE.Object3D };
   commands: Command[];
   getState: () => SimState;
-  toast: (text: string, kind?: "info" | "good" | "bad") => void;
+  toast: (text: string, kind?: "info" | "good" | "bad", life?: number) => void;
   busy: () => boolean;
 }
 
@@ -774,7 +779,7 @@ export class SledHill {
     this.ride.fromTop = true;
     this.stats.races++;
     this.sayAt(`${kid.name}: You're going DOWN!`, kid.x, kid.z, 1.5);
-    this.o.toast("Race! 3…", "info");
+    this.o.toast("Race! 3…", "info", COUNT_MS);
     void s;
   }
 
@@ -784,14 +789,14 @@ export class SledHill {
     const prevT = rc.t;
     rc.t += dt;
     if (!rc.go) {
-      if (prevT < -2 && rc.t >= -2) this.o.toast("2…", "info");
-      if (prevT < -1 && rc.t >= -1) this.o.toast("1…", "info");
+      if (prevT < -2 && rc.t >= -2) this.o.toast("2…", "info", COUNT_MS);
+      if (prevT < -1 && rc.t >= -1) this.o.toast("1…", "info", COUNT_MS);
       if (rc.t >= 0) {
         rc.go = true;
         rc.t = 0;
         if (this.ride) this.ride.hold = false;
         this.npc.go(rc.kid);
-        this.o.toast("GO!", "good");
+        this.o.toast("GO!", "good", COUNT_MS);
         audio.play("cheer", s.player, { gain: 0.5 });
       }
       return;
@@ -848,7 +853,7 @@ export class SledHill {
     if (p.mode === "walk" && !s.interior) {
       const ss = sOf(p.x, p.z),
         u = uOf(p.x, p.z);
-      if (ss > CARPET.s1 && ss < CARPET.s0 && Math.abs(u - CARPET.u) < CARPET.hw && hillLife(hourOfDay(s)) > 0) {
+      if (ss > CARPET.s1 && ss < CARPET.s0 && Math.abs(u - CARPET.u) < CARPET.hw + CARPET_STEP && hillLife(hourOfDay(s)) > 0) {
         p.x -= D.x * CARPET.speed * dt;
         p.z -= D.z * CARPET.speed * dt;
         p.y = Math.max(p.y, this.o.world.heightAt(p.x, p.z));

@@ -169,7 +169,7 @@ export class NetClient {
     this.open();
   }
 
-  /** brings the room's copy of my state up to date before a message it checks against that state */
+  /** brings the room's copy of my state up to date before a message it checks against that state; villagers ("l") have a wide range and come too often */
   beforeSend: (() => void) | null = null;
 
   private asked(): void {
@@ -183,7 +183,7 @@ export class NetClient {
   send(m: unknown[]): boolean {
     if (this.ws?.readyState !== WebSocket.OPEN || this.status !== "online") return false;
     if (m[0] === "s") this.asked();
-    else this.beforeSend?.();
+    else if (m[0] !== "l") this.beforeSend?.();
     this.ws.send(JSON.stringify(m));
     return true;
   }

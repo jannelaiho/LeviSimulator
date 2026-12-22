@@ -50,6 +50,7 @@ export default defineFeature("renderNext", {
         const p = ctx.state().player;
         return p.mode === "walk" || p.mode === "ski" ? p : null;
       },
+      pistes: ctx.world.features.pistes,
       toLight,
     });
     ctx.onDispose(() => shade.dispose());

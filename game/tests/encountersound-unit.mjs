@@ -15,6 +15,10 @@ const out = await build({
       `export { FLEE_S } from "./src/impostor/rules.ts";`,
       `export { FallenTree } from "./src/fallentree/fallentree.feature.ts";`,
       `export { WORK } from "./src/fallentree/rules.ts";`,
+      `export { HuskyNoise } from "./src/huskyrun/noise.ts";`,
+      `export { BoltNoise } from "./src/reindeerbolt/noise.ts";`,
+      `export { BoltGlue } from "./src/reindeerbolt/reindeerbolt.feature.ts";`,
+      `export { newBolter } from "./src/reindeerbolt/sim.ts";`,
       `export { seedDay } from "./src/events/schedule.ts";`,
       `export { Actors } from "./src/events/actors.ts";`,
       `export { Group } from "three";`,
@@ -38,7 +42,10 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const FOLDERS = "droneShow fusebox frozencar rescue impostor liftStall weddingCake whiteout lostTourist strandedGuide fallentree pikefrenzy yeti".split(" ");
+const FOLDERS =
+  "droneShow fusebox frozencar rescue impostor liftStall weddingCake whiteout lostTourist strandedGuide fallentree pikefrenzy yeti huskyrun reindeerbolt".split(
+    " ",
+  );
 const files = FOLDERS.flatMap((d) => readdirSync(new URL(`../src/${d}`, import.meta.url)).map((f) => new URL(`../src/${d}/${f}`, import.meta.url)));
 files.push(new URL("../../places/levi/content/ufo.feature.ts", import.meta.url));
 const asked = new Set();
@@ -47,7 +54,7 @@ for (const f of files) {
   const src = readFileSync(f, "utf8");
   if (!/^import .*"[./a-z]*\/audio"/m.test(src)) continue;
   for (const d of silent) if (f.pathname.includes(`/${d}/`)) silent.delete(d);
-  for (const m of src.matchAll(/(?:playOutdoors|audio\.play|sound|riderSound|atCamp)\((?:st, )?([^,)]+)/g))
+  for (const m of src.matchAll(/(?:playOutdoors|audio\.play|sound|riderSound|atCamp|this\.at)\((?:st, )?([^,)]+)/g))
     for (const name of m[1].matchAll(/(?<!=== )"([a-zA-Z]+)"/g)) asked.add(name[1]);
   for (const name of src.match(/const CROWD = \[(.*)\]/)?.[1].matchAll(/"([a-zA-Z]+)"/g) ?? []) asked.add(name[1]);
 }
@@ -153,4 +160,70 @@ tree.receive(7, "a", "prog", [M.seedDay(h), 2]);
 ok(names().includes("saw") && heard[0].x === 10, "a friend's saw is heard at the tree");
 tree.receive(7, "a", "prog", [M.seedDay(h), M.WORK]);
 ok(names().includes("treeCrack") && names().includes("crunch"), "the last stroke breaks the trunk");
+
+heard.length = 0;
+const pack = { on: true, x: 30, z: 5, speed: 9 };
+const musher = { on: false, x: 0, z: 0, act: "idle" };
+const husky = new M.HuskyNoise(() => 2);
+const runTeam = (secs) => {
+  heard.length = 0;
+  for (let t = 0; t < secs; t += 0.1) husky.update(0.1, pack, musher);
+};
+runTeam(10);
+ok(names().includes("dogTeam") && names().includes("dogBark") && !names().includes("pant"), "a loose dog team is heard running and barking");
+ok(
+  heard.every((h) => h.x === 30 && h.z === 5 && h.y > 2),
+  "from where the leader is",
+);
+heard.length = 0;
+for (let i = 0; i < 300; i++) husky.update(0, pack, musher);
+ok(heard.length === 0, "the dogs are quiet while the game is paused");
+pack.speed = 0;
+Object.assign(musher, { on: true, x: 60, act: "walk" });
+runTeam(5);
+ok(names().includes("pant") && !names().includes("dogTeam"), "caught dogs only pant");
+ok(names().filter((n) => n === "hail").length === 1 && heard.find((h) => h.name === "hail").x === 60, "the musher calls once on the way");
+pack.on = musher.on = false;
+runTeam(10);
+ok(heard.length === 0, "nothing is heard once the team is gone");
+
+const deer = M.newBolter();
+const bolt = new M.BoltNoise(() => 0);
+const runDeer = (secs) => {
+  heard.length = 0;
+  for (let t = 0; t < secs; t += 0.05) bolt.update(0.05, "loose", deer, 7, 0);
+};
+const hooves = () => names().filter((n) => n === "hoof").length;
+runDeer(3);
+ok(hooves() === 0, "a reindeer standing still makes no steps");
+deer.v = 2;
+runDeer(10);
+const walking = hooves();
+deer.v = 8;
+runDeer(10);
+ok(walking > 5 && hooves() > walking * 2 && hooves() < 60, "its hooves are heard in step with its speed");
+deer.v = 0;
+deer.mood = "panic";
+bolt.update(0.05, "loose", deer, 7, 0);
+ok(names().at(-1) === "snort", "a scared reindeer snorts");
+heard.length = 0;
+bolt.shout(0, 1, 2, 3);
+ok(heard.length === 0, "the handler does not shout while the game is paused");
+bolt.shout(0.1, 1, 2, 3);
+ok(names()[0] === "hail", "the handler's shout is heard otherwise");
+
+const race = new M.BoltGlue();
+race.force(1000);
+const today = race.pick([], 1000);
+const chase = (happening, secs) => {
+  heard.length = 0;
+  for (let t = 0; t < secs; t += 0.05) {
+    race.update(happening, 1000 + t / 2, 0.05, null);
+    bolt.update(0.05, race.stage, race.deer, 7, 0);
+  }
+};
+chase(today, 5);
+ok(hooves() > 5, "the loose reindeer is heard running");
+chase(null, 20);
+ok(race.deer.v > 0 && heard.length === 0, "and is silent once the encounter is gone, even if that cut it off mid-run");
 process.exit(bad ? 1 : 0);

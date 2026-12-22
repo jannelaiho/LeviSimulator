@@ -27,7 +27,7 @@ if ( gradeHi.w > 0.0 ) {
   float facing = dot( geometryNormal, geometryViewDir );
   float bend = length( fwidth( geometryNormal ) );
   float upward = dot( geometryNormal, viewMatrix[ 1 ].xyz );
-  float ink = ( 1.0 - smoothstep( 1.4, 2.2, ( facing - min( 0.12, bend * 3.0 ) ) / max( bend, 1e-4 ) ) ) * step( 0.004, bend ) * ( 1.0 - smoothstep( 0.3, 0.5, bend ) ) * ( 1.0 - smoothstep( 0.7, 0.8, upward ) );
+  float ink = ( 1.0 - smoothstep( 1.4, 2.2, ( facing - min( 0.12, bend * 3.0 ) ) / max( bend, 1e-4 ) ) ) * step( 0.004, bend ) * ( 1.0 - smoothstep( 0.42, 0.65, bend ) ) * ( 1.0 - smoothstep( 0.7, 0.8, upward ) );
   vec3 paint = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   float dark = 1.0 - smoothstep( 0.012, 0.045, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) );
   reflectedLight.directDiffuse *= 1.0 - ink;

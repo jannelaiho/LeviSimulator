@@ -17,9 +17,11 @@ export class AlertHold {
     this.held.set(key, { alert, send });
   }
 
-  release(now: number): void {
+  /** `ownOnly` while the arrival steps still hold back everything but the player's own errands. */
+  release(now: number, ownOnly = false): void {
     if (!this.held.size || now < this.next) return;
     for (const [key, h] of this.held) {
+      if (ownOnly && !h.alert.own) continue;
       this.held.delete(key);
       if (!h.alert.still()) continue;
       this.next = now + RELEASE_GAP_S;

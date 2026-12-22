@@ -63,4 +63,14 @@ const run = () => {
   ok(shown.includes("own") && shown.includes("like") && !shown.includes("old"), "after the race those still true are told");
 }
 
+{
+  const { classes, n, shown, wait } = run();
+  n.holdAlerts = () => true;
+  n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
+  n.push({ app: "maps", key: "own", text: "Your errand", alert: { title: "Errand", own: true, still: () => true } });
+  classes.clear();
+  wait(60);
+  ok(shown.join() === "own", "a new player still in the arrival steps hears of the own errand after the race, and of nothing else");
+}
+
 process.exit(failed ? 1 : 0);

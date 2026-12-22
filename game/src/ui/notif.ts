@@ -248,7 +248,7 @@ export class Notifier {
       for (let i = this.items.length - 1; i >= 0; i--) if (this.listed.has(this.items[i].id)) this.items.splice(i, 1);
       this.listed.clear();
     }
-    if (playing && !this.racing() && !this.holdAlerts()) this.hold.release(now / 1000);
+    if (playing && !this.racing()) this.hold.release(now / 1000, this.holdAlerts());
     this.badges(playing);
     if (this.mode !== "on" || !playing || !s) return;
     for (const [k, q] of this.queue) if (now - q.t0 > MAX_WAIT_MS) this.queue.delete(k);

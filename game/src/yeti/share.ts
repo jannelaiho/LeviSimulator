@@ -29,6 +29,9 @@ export const SILENT_S = 12;
 export const HANDOFF_M = 15;
 export const HEIR_R = 200;
 const DONE_TRY_S = 10;
+/** two players can take over the same event at once; for this long after it, either may end it for both */
+const RIVAL_S = 30;
+const LEFT_MAX = 3600;
 
 const TAU = Math.PI * 2;
 const wrap = (a: number): number => ((a % TAU) + TAU) % TAU;
@@ -48,7 +51,7 @@ export const encodeOpen = (ev: number, l: Lair): number[] => [
 export function decodeOpen(d: unknown): { ev: number; lair: Lair } | null {
   const v = ints(d, 6);
   if (!v || v[0] <= 0) return null;
-  return { ev: v[0], lair: { x: v[1] / 100, z: v[2] / 100, off: v[3] / 1000, left: Math.max(0, v[4]), lurking: (v[5] & 1) === 1 } };
+  return { ev: v[0], lair: { x: v[1] / 100, z: v[2] / 100, off: v[3] / 1000, left: Math.max(0, Math.min(LEFT_MAX, v[4])), lurking: (v[5] & 1) === 1 } };
 }
 
 export const encodePose = (ev: number, p: Pose): number[] => [
@@ -93,6 +96,10 @@ export class YetiShare {
   owner = 0;
   readonly stats = { sent: 0, recv: 0, passes: 0, claims: 0 };
   private heard = 0;
+  private tookAt = Number.NEGATIVE_INFINITY;
+  private tickedAt = Number.NEGATIVE_INFINITY;
+  /** who handed the event on, until the heir speaks: one who never does leaves it with them */
+  private passer = 0;
   private beatAt = 0;
   private poseAt = Number.NEGATIVE_INFINITY;
   private sentState = "";
@@ -115,6 +122,9 @@ export class YetiShare {
 
   tick(now: number, mine: number, heir: { id: number; d: number } | null): void {
     const self = this.io.self();
+    // the words of those who took over while the page slept may only come after its first frame
+    if (this.role === "owner" && now - this.tickedAt > SILENT_S) this.tookAt = now;
+    this.tickedAt = now;
     if (this.doneEv) {
       if (now > this.doneUntil || this.io.alone() || this.io.send("done", [this.doneEv])) this.doneEv = 0;
     }
@@ -123,7 +133,7 @@ export class YetiShare {
       this.ev = 0;
     }
     if (this.role === "mirror") {
-      if (!self || now - this.heard > SILENT_S || !this.io.present(this.owner)) this.claim();
+      if (!self || now - this.heard > SILENT_S || !this.io.present(this.owner)) this.claim(now);
       else return;
     }
     const l = this.host.lair();
@@ -189,6 +199,7 @@ export class YetiShare {
     if (op === "done") {
       const v = ints(data, 1);
       if (v && v[0] === this.ev && this.role !== "idle") {
+        if (!this.decides(from, now)) return;
         // An heir tells the room too: a player who heard its first word before the passer's "done" would keep the event.
         if (this.role === "owner") this.ended(this.ev, now, true);
         this.end();
@@ -197,14 +208,16 @@ export class YetiShare {
     }
     if (op === "pass") {
       const v = ints(data, 2);
-      if (!v || v[0] !== this.ev || this.role !== "mirror") return;
+      if (!v || v[0] !== this.ev || this.role !== "mirror" || !this.decides(from, now)) return;
       if (v[1] === self) {
         this.role = "owner";
         this.owner = self;
+        this.tookAt = now;
         this.epoch = this.host.epoch();
         this.host.setMirror(false);
         this.resend();
       } else {
+        this.passer = from;
         this.owner = v[1];
         this.heard = now;
       }
@@ -229,6 +242,7 @@ export class YetiShare {
       this.role = "mirror";
       this.ev = ev;
       this.owner = from;
+      this.passer = 0;
       this.heard = now;
       this.host.setMirror(true);
       this.host.adopt(open.lair, true);
@@ -244,13 +258,22 @@ export class YetiShare {
       this.handTo = 0;
       this.host.setMirror(true);
     }
+    if (this.role === "mirror" && from > this.owner && !this.decides(from, now)) return;
     this.owner = from;
+    this.passer = 0;
     this.heard = now;
     if (open) this.host.adopt(open.lair, false);
     if (prog) this.host.show(prog.pose);
   }
 
-  private claim(): void {
+  /** The owner, their heir, or anybody once the owner is gone or their tab sleeps: only they hand the event on or end it. */
+  private decides(from: number, now: number): boolean {
+    if (this.role === "owner") return from === this.handTo || now - this.tookAt < RIVAL_S || now - this.tickedAt > SILENT_S;
+    return from === this.owner || from === this.passer || !this.io.present(this.owner) || now - this.heard > SILENT_S;
+  }
+
+  private claim(now: number): void {
+    this.tookAt = now;
     this.stats.claims++;
     this.handTo = 0;
     this.role = "owner";

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { artMaterial, artModel } from "../art/hooks";
+import { artMaterial } from "../art/hooks";
 import { makeVehicleModel } from "../drive/models";
 import { lampGlow } from "../drive/vehicleLook";
 import { Beacons } from "../events/beacons";
@@ -50,7 +50,6 @@ function addEffects(scene: THREE.Scene, world: World): void {
   const heightAt = (x: number, z: number) => world.heightAt(x, z);
   const { hf, detailTex } = world.ground;
   const traffic = new Vehicles(world, 7);
-  artModel("layHeadlights")?.(traffic.beams, world);
   lampGlow.flush();
   new Breath(scene);
   new SkiSpray(scene, heightAt);

@@ -18,7 +18,6 @@ import { findSite, PAD_R, type Probes, type Site } from "./site";
 import { findStand, type Spot3 } from "./padShare";
 import { setCullReachScale } from "../render/budget";
 import { pointAnchor } from "../place/anchors";
-import { artMaterial } from "../art/hooks";
 
 export interface Heli {
   pad: { x: number; z: number } | null;
@@ -154,9 +153,9 @@ function buildPad(site: Site, heli: THREE.Object3D): THREE.Group {
   const group = new THREE.Group();
   const base = site.top - site.low + 1.2;
   const slab = new THREE.Mesh(new THREE.CylinderGeometry(PAD_R, PAD_R, base, 28), [
-    artMaterial("standing", new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 })),
+    new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
     new THREE.MeshStandardMaterial({ map: padTexture(), roughness: 0.85 }),
-    artMaterial("standing", new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 })),
+    new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
   ]);
   slab.position.set(site.x, site.top + 0.08 - base / 2, site.z);
   group.add(slab);

@@ -87,7 +87,6 @@ const GRADE: GradeKey[] = [
 const DAY_GRADE_H = 2.5;
 const NIGHT_GRADE_H = 4.8;
 const INDOOR_KEY: GradeKey = [0, [0.95, 0.96, 1.06], [1.06, 1.0, 0.92], 1.08, [0.004, 0.002, 0.004]];
-const NO_LIFT: GradeKey[4] = [0, 0, 0];
 
 const _q = new THREE.Quaternion(),
   _qi = new THREE.Quaternion(),
@@ -204,8 +203,7 @@ export class Graphics {
     if (L) {
       L.castShadow = s.shadow > 0;
       if (s.shadow > 0) {
-        const look = artValue("shadow", { size: s.shadow, bias: -0.0004, normalBias: 0.05, radius: s.shadowRadius });
-        L.shadow.mapSize.set(look.size, look.size);
+        L.shadow.mapSize.set(s.shadow, s.shadow);
         L.shadow.map?.dispose();
         L.shadow.map = null;
         const c = L.shadow.camera;
@@ -214,9 +212,9 @@ export class Graphics {
         c.near = 1;
         c.far = 900;
         c.updateProjectionMatrix();
-        L.shadow.bias = look.bias;
-        L.shadow.normalBias = look.normalBias;
-        L.shadow.radius = look.radius;
+        L.shadow.bias = -0.0004;
+        L.shadow.normalBias = 0.05;
+        L.shadow.radius = s.shadowRadius;
         L.shadow.needsUpdate = true;
         this.shadowCadence.reset();
       }
@@ -233,7 +231,7 @@ export class Graphics {
     const s = this.spec;
     const c = this.composer;
     const look = artValue("outline", {
-      ao: stylePrefs.lighting ? s.ao : 0,
+      ao: s.ao,
       line: s.outlines && stylePrefs.outlines ? 1 : 0,
       lineFar: s.ao > 0 ? 150 : 110,
       allowed: stylePrefs.outlines,
@@ -424,14 +422,13 @@ export class Graphics {
       sunHaze = SUN_HAZE_DIR[3];
       TERRAIN_SHADE_P[2] = SUN_HAZE_DIR[3] = 0;
     }
-    const lit = this.spec.styleLight && stylePrefs.lighting;
+    const lit = this.spec.styleLight;
     STYLE_L[0] = lit ? 0.5 : 0;
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
     STYLE_SUN[1] = outdoor ? SUN_DISC.lift : 0;
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);
     const gk = outdoor ? this.grade : INDOOR_KEY;
-    const lift = stylePrefs.lighting ? gk[4] : NO_LIFT;
     const screen = this.artScreen();
     if (screen) {
       this.showArt(scene, camera, outdoor);
@@ -449,7 +446,7 @@ export class Graphics {
       (u.uLo.value as THREE.Vector3).fromArray(gk[1]);
       (u.uHi.value as THREE.Vector3).fromArray(gk[2]);
       u.uSat.value = gk[3];
-      (u.uLift.value as THREE.Vector3).fromArray(lift);
+      (u.uLift.value as THREE.Vector3).fromArray(gk[4]);
       if (this.style && this.composer.passes[0] === this.style) {
         this.style.scene = scene;
         this.style.camera = camera;
@@ -474,7 +471,7 @@ export class Graphics {
       this.composer.render();
     } else {
       if (this.art.onFrame) this.showArt(scene, camera, outdoor);
-      beginLowGrade(gk[1], gk[2], gk[3], lift);
+      beginLowGrade(gk[1], gk[2], gk[3], gk[4]);
       this.renderer.render(scene, camera);
       endLowGrade();
     }

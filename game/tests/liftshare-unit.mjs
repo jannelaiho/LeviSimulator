@@ -426,5 +426,31 @@ const sees = (p, others) => {
   ok(stepOut(next, 990, 300) === 300, "being taken somewhere else from a cabin moves nobody");
 }
 
+reset();
+{
+  const [me, nuisance] = [player(1), player(2)];
+  const REST = M.REST_S + 5;
+  const stops = () => {
+    const before = me.stalled.has("north");
+    nuisance.net.sendQuest("open", "liftstop", ["north", 50]);
+    return !before && me.stalled.has("north");
+  };
+  const tries = (n) =>
+    Array.from({ length: n }, () => {
+      const stopped = stops();
+      run(REST);
+      return stopped;
+    }).join();
+  ok(tries(5) === "true,true,false,false,false", "a player who keeps stopping a lift stops it twice in ten minutes");
+  run(600);
+  ok(tries(3) === "true,true,false", "later it may stop again");
+  me.net.onWelcome("one", false);
+  me.net.onWelcome("two", false);
+  ok(tries(3) === "true,true,false", "another room's lift may stand still soon after");
+  me.state = { ...me.state };
+  run(1);
+  ok(tries(3) === "true,true,false", "and so may the lift of a new game");
+}
+
 console.log(bad ? `SOME FAILED (${bad})` : "ALL OK");
 process.exit(bad ? 1 : 0);

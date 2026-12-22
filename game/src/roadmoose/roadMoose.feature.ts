@@ -149,7 +149,7 @@ export class RoadMooseGlue {
 
   private tell(h: Happening, told: Told): void {
     this.told = told;
-    this.news.tell(told.data, h.end);
+    this.news.tell(told.data[0], told.data[1], h.end);
     saveClaimed(OVER_KEY, [h.id, told.room, told.led ? "me" : "", ...told.data].join("|"));
   }
 

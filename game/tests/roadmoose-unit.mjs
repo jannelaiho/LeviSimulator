@@ -204,6 +204,9 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
   ok(a.pays.length === 0, "the player who only watched gets nothing");
   ok(!a.told.includes("calmLeave"), "and no line about it");
   r.run(10);
+  const before = r.sends;
+  r.run(24);
+  ok(r.teller === 1 && r.sends - before === 3, `only the one who ran it tells the room, every 8 s (${r.sends - before} in 24 s)`);
   r.leave(a);
   r.run(40);
   [b.x, b.z] = far(300);

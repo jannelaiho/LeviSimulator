@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Print a playtest checklist: what merged since the last published release and was not tried by hand.
+if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
 
 usage() {

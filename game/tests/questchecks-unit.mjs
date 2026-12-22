@@ -94,6 +94,8 @@ const CASES = [
   ["weddingcake", "join", [600, 8], outdoors, [600], [600, 0]],
   ["roofload", "mark", [2, 5, 80, 1000, 2000], outdoors, inBar, far, unseen, [2, 5, 0, 1000, 2000]],
   ["roofload", "done", [2, 1000, 2000], outdoors, inBar, far, unseen, [32, 1000, 2000]],
+  ["icehole", "open", [600, 600, 320, 12, 1], outdoors, [600, 600, 320, 12], [600, 600, 700, 12, 1], [600, 600, 320, 601, 1]],
+  ["icehole", "mark", [600, 600, 100, 12, "car:334455"], outdoors, [600, 600, 100, 12, "tank:334455"], [600, 600, 100, 12, "car:red"]],
   ["prizedeer", "prog", [1, 5, "TmFsbGU"], unseen, [1, 5], [9, 5, "TmFsbGU"], [1, 5, "PGI-"]],
 ];
 

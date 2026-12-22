@@ -638,7 +638,10 @@ export class FrostaFeed {
         setLike(!!r.liked, r.likes);
         if (p.mine) this.selfMark(p.id, !!r.liked);
         else if (r.liked) stat({ k: "liked", id: p.id });
-      } else setLike(!on, Math.max(0, n + (on ? -1 : 1)));
+      } else {
+        setLike(!on, Math.max(0, n + (on ? -1 : 1)));
+        if (r?.error) this.o.toast(r.error, "bad");
+      }
     };
     this.commentsUi(el, p);
     const menu = el.querySelector<HTMLElement>(".fg-menu")!;

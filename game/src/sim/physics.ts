@@ -12,6 +12,7 @@ import { wx } from "../weather/state";
 import { climbCrashed, climbGround, climbLand, climbStep } from "./climb";
 import { sledSim } from "../sledhill/simHook";
 import { JUMP_CAP_SKI, JUMP_CAP_WALK, jumpSpeedMul, tickJumpCharge } from "./jumpCharge";
+import { blockLedge, fallOffLedge } from "./ledge";
 import { skiCrestLaunch, skiCrestPop } from "./slopeLaunch";
 
 function gaitPhase(dist: number, speed: number): number {
@@ -273,6 +274,8 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   p.x += (p.vx + p.stumbleX) * dt;
   p.z += (p.vz + p.stumbleZ) * dt;
   slideOffWall(s, w);
+  blockLedge(w, p, bankOx, bankOz);
+  fallOffLedge(s, w, bankOx, bankOz);
   const bankB = bankWalk(s, inp, w, dt, bankOx, bankOz, bankPrev);
   if (bankB < 0) {
     crash(s);
@@ -445,11 +448,14 @@ function skiMoveAndLand(s: SimState, w: SimWorld, drunk: number, v: number, dt: 
     crash(s, "Skis meet plough bank. Plough bank wins.");
     return true;
   }
-  const nx = p.x + p.vx * dt;
-  const nz = p.z + p.vz * dt;
+  const ox = p.x;
+  const oz = p.z;
+  p.x += p.vx * dt;
+  p.z += p.vz * dt;
+  blockLedge(w, p, ox, oz);
+  const nx = p.x;
+  const nz = p.z;
   const ny = p.y + p.vy * dt;
-  p.x = nx;
-  p.z = nz;
   let h = w.heightAt(nx, nz) + bankK;
   if (p.perch) h = climbGround(s, w, h, dt);
   if (p.grounded) {
@@ -459,7 +465,7 @@ function skiMoveAndLand(s: SimState, w: SimWorld, drunk: number, v: number, dt: 
       p.grounded = false;
       p.airTime = 0;
       p.y = ny;
-    } else {
+    } else if (!fallOffLedge(s, w, ox, oz)) {
       p.y = h;
     }
   } else if (ny <= h) {

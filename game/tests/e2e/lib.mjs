@@ -24,10 +24,15 @@ export const GPU_ARGS = SOFTWARE
     ? ["--use-angle=metal", "--ignore-gpu-blocklist", "--enable-gpu"]
     : ["--ignore-gpu-blocklist", "--enable-gpu"];
 
-export async function shot(page, label, timeout = 30000) {
+function shotFile(label) {
   const test = process.env.E2E_NAME ?? path.basename(process.argv[1] ?? "test", ".mjs");
   const file = path.join(OUT, "shots", `${test}_${label}.png`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  return file;
+}
+
+export async function shot(page, label, timeout = 30000) {
+  const file = shotFile(label);
   // a logic test on software WebGL draws only on request (preload.mjs): draw the frame this screenshot shows
   await page
     .evaluate(() => {
@@ -47,6 +52,47 @@ export async function shot(page, label, timeout = 30000) {
     .screenshot({ path: file, timeout: timeout * SLOW })
     .catch((e) => (console.log(`(no screenshot "${label}": ${String(e.message).split("\n")[0]})`), null))
     .finally(() => sheet(false));
+}
+
+const drawView = ({ at, offset, fov }) => {
+  const L = window.__levi;
+  const indoors = !!L.state.interior;
+  const x = at?.x ?? L.state.player.x;
+  const z = at?.z ?? L.state.player.z;
+  const y = at?.y ?? (indoors ? 1 : L.world.heightAt(x, z) + 1);
+  const camera = new L.camera.constructor().copy(L.camera, false);
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+  camera.position.set(x + offset[0], y + offset[1], z + offset[2]);
+  camera.lookAt(x, y, z);
+  camera.updateMatrixWorld();
+  // the sky and the unseen ground follow the camera the game last drew with
+  if (!indoors) {
+    L.world.update(0, camera);
+    L.world.cullTerrain(camera);
+  }
+  window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
+  window.__gfx.render(indoors ? L.interiors.scene : L.scene, camera, !indoors);
+  return window.__gfx.renderer.domElement.toDataURL("image/png");
+};
+/** The first close-up of a page compiles shaders for about half a minute on software WebGL and the page sends nothing meanwhile: call this before the players do anything together. */
+export async function warmCloseUps(page) {
+  await page.evaluate(drawView, { offset: [4, 2, 4], fov: 45 });
+}
+/**
+ * Saves a picture of the point `at` ({ x, z, y? }, the player when null) from each camera offset in `views` ({ name: [dx, dy, dz] }),
+ * without moving the game camera. Returns { name: file }.
+ */
+export async function closeUps(page, label, at, views, { fov = 45 } = {}) {
+  const files = {};
+  // one page call per view, so the page can answer the server between two pictures
+  for (const [name, offset] of Object.entries(views)) {
+    const file = shotFile(`${label}-${name}`);
+    const url = await page.evaluate(drawView, { at, offset, fov });
+    fs.writeFileSync(file, url.slice(url.indexOf(",") + 1), "base64");
+    files[name] = file;
+  }
+  return files;
 }
 
 export const SLOW = Number(process.env.E2E_SLOW ?? 1);
@@ -326,6 +372,21 @@ export async function resumeGame(page, { online = false, timeoutMs = 45000 * SLA
   if (!(await skipIntro(page, { timeoutMs }))) throw new Error("resumeGame: HUD never came up");
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
+}
+/**
+ * Presses E and returns the id of the action that ran, also when the prompt has faded. With `want`, waits for that
+ * action to be the one E would run and throws, without pressing, naming the one offered instead.
+ */
+export async function pressAction(page, want = null, { timeout = 5000 } = {}) {
+  if (want) await until(page, (id) => window.__leviAction().offered === id, want, timeout);
+  const before = await page.evaluate(() => ({ ...window.__leviAction(), near: window.__leviTargets().map((t) => t.id) }));
+  const offered = `E offers ${before.offered ?? "nothing"} (in reach: ${before.near.join(", ") || "nothing"})`;
+  if (want && before.offered !== want) throw new Error(`pressAction: wanted ${want}, but ${offered}`);
+  await page.keyboard.press("KeyE");
+  const ran = await until(page, (n) => window.__leviAction().runs > n && window.__leviAction().ran, before.runs, timeout);
+  if (!ran) throw new Error(`pressAction: E ran no action; before the press ${offered}`);
+  if (want && ran !== want) throw new Error(`pressAction: wanted ${want}, but ${ran} ran`);
+  return ran;
 }
 export const webglRenderer = (page) =>
   page

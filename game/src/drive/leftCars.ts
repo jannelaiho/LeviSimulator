@@ -4,11 +4,14 @@ import { isMoving, VEHICLE_SPECS } from "../sim/vehicleBase";
 /**
  * Vehicles that are not parked world props (hijacked, rented, the groomer) and were left standing by their driver,
  * on the quest relay with questId "leftcar"; clients without it ignore the id:
- *   join  []                                             I have just come in: forget mine, tell me yours
+ *   join  [page]                                         I have just come in: forget mine, tell me yours
+ *   roster [page]                                        to a newcomer, before a report: this is my page
  *   mark  [car, "kind:colour", xCm, zCm, yaw, damage, dents, "roll:pitch:look"]   mine stands here
  *   leave [car]                                          mine is being driven, or it is gone
- *   leave [car, owner]                                   I took the owner's car: it is mine now
+ *   leave [car, owner, page]                             I took the owner's car: it is mine now
  *   leave [car, myself]                                  somebody claims my car, but I am driving it
+ * Car numbers start again with every page load and a reloaded page may keep its player id, so `page` (a random number)
+ * tells whose car is meant. Older clients send no page; theirs are told apart by the last report alone.
  */
 export const LEFTCAR_QID = "leftcar";
 const ANSWER_MIN_MS = 300;
@@ -16,6 +19,7 @@ const ANSWER_SPREAD_MS = 1500;
 const MAX_CM = 1_000_000;
 const MAX_LEFT = 6;
 const MAX_ORPHANS = 20;
+const MAX_PAGE = 1e7;
 const DENT_STEPS = 15;
 
 export interface LeftCar {
@@ -36,7 +40,7 @@ export interface LeftCar {
 }
 
 type Data = (number | string)[];
-type Send = (op: "join" | "mark" | "leave", data: Data) => boolean;
+type Send = (op: "join" | "roster" | "mark" | "leave", data: Data) => boolean;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const centi = (n: number): number => Math.round(n * 100);
@@ -88,7 +92,6 @@ export function decodeLeft(owner: number, data: unknown): LeftCar | null {
   };
 }
 
-const orphanKey = (c: { car: number; said: string }): string => `${c.car}:${c.said}`;
 export const leftKey = (owner: number, car: number): string => `${owner}:${car}`;
 
 /** One of mine that friends cannot know about any other way: parked world props go through parkedSync, my own snowmobile through src/ownsled. */
@@ -98,6 +101,7 @@ const isLeft = (v: VehicleState, current: number): boolean =>
 interface Taken {
   car: number;
   owner: number;
+  page: number | undefined;
   vehicle: number;
   said: string;
   heard: boolean;
@@ -115,13 +119,21 @@ export class LeftCars {
   private drivenAt = new Map<number, number>();
   private ask = false;
   private answerAt = 0;
+  private readonly page: number;
+  private pages = new Map<number, number>();
+  /** the page each car was last reported from */
+  private from = new Map<string, number>();
+  /** somebody has come in who may not know my page */
+  private tellPage = false;
 
   constructor(
     private send: Send,
     private random: () => number = Math.random,
-  ) {}
+  ) {
+    this.page = 1 + Math.floor(Math.random() * MAX_PAGE);
+  }
 
-  /** Claims whose owner left the room or whose room I left, by car and last report: the owner may come back under another id. */
+  /** Vehicles I took whose owner left the room, or whose room I left, by the owner's page and car: they may come back under another id. */
   private orphans = new Map<string, number>();
 
   welcome(resumed: boolean): void {
@@ -130,7 +142,10 @@ export class LeftCars {
     this.handed.clear();
     this.refuse.clear();
     if (resumed) for (const t of this.taken.values()) t.due = true;
-    else for (const k of this.taken.keys()) this.orphan(k);
+    else {
+      for (const k of this.taken.keys()) this.orphan(k);
+      this.pages.clear();
+    }
     this.ask = true;
     this.answerAt = 0;
   }
@@ -138,13 +153,18 @@ export class LeftCars {
   receive(from: number, self: number, op: string, data: unknown, now: number, current: number): void {
     if (op === "join") {
       for (const [k, c] of this.others) if (c.owner === from) this.others.delete(k);
+      this.heardPage(from, data);
       for (const t of this.taken.values()) if (t.owner === from) t.due = true;
+      this.tellPage = true;
       this.answerAt ||= now + ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS;
+    } else if (op === "roster") {
+      this.heardPage(from, data);
     } else if (op === "mark") {
       const c = decodeLeft(from, data);
       if (c) this.marked(leftKey(from, c.car), c);
     } else if (op === "leave" && Array.isArray(data) && Number.isInteger(data[0])) {
       const owner = Number.isInteger(data[1]) ? data[1] : from;
+      if (owner === self && data[2] !== undefined && data[2] !== this.page) return;
       if (owner !== self) this.left(leftKey(owner, data[0]), from, self, owner, data.length > 1);
       else if (data[0] === current && !this.lost.has(current)) this.refuse.add(current);
       // tick then says it is gone as well, which overrules a last report of mine that crossed this message
@@ -152,16 +172,33 @@ export class LeftCars {
     }
   }
 
+  private heardPage(owner: number, data: unknown): void {
+    const page = Array.isArray(data) && intIn(data[0], 1, MAX_PAGE) ? data[0] : undefined;
+    const old = this.pages.get(owner);
+    if (old !== undefined && old !== page) for (const [k, t] of this.taken) if (t.owner === owner) this.orphan(k);
+    if (page === undefined) this.pages.delete(owner);
+    else this.pages.set(owner, page);
+  }
+
   private marked(key: string, c: LeftCar): void {
-    const vehicle = this.orphans.get(orphanKey(c));
-    if (vehicle !== undefined && !this.taken.has(key)) this.claim(key, vehicle, c.said);
+    const page = this.pages.get(c.owner);
+    const orphan = `${page}:${c.car}`;
+    const vehicle = this.orphans.get(orphan);
+    this.orphans.delete(orphan);
+    if (vehicle !== undefined && !this.taken.has(key)) this.claim(key, page, vehicle, c.said);
     const t = this.taken.get(key);
-    if (t) {
-      // the owner has not heard of my claim yet, or the report crossed it
+    if (t && (t.said === c.said || (page !== undefined && t.page === page))) {
+      // the owner has not heard of my claim, or the report crossed it
       t.said = c.said;
       t.due = true;
       return;
     }
+    if (t) {
+      if (!t.heard) this.lost.add(t.vehicle);
+      this.taken.delete(key);
+    }
+    if (page === undefined) this.from.delete(key);
+    else this.from.set(key, page);
     let count = 0;
     for (const o of this.others.values()) if (o.owner === c.owner) count++;
     if (count >= MAX_LEFT && !this.others.has(key)) return;
@@ -189,32 +226,37 @@ export class LeftCars {
     }
     this.others.delete(by.key);
     this.drivenAt.set(vehicle, now);
-    // no report just after somebody has come back: it is on its way, and the car still stands here
-    this.claim(by.key, vehicle, c?.said ?? by.said);
+    // without a report its owner has just come back and will tell of it again, unless they reloaded the page
+    const page = this.from.get(by.key);
+    if (c || (page !== undefined && page === this.pages.get(Number(by.key.split(":")[0])))) this.claim(by.key, page, vehicle, c?.said ?? by.said);
   }
 
-  private claim(key: string, vehicle: number, said: string): void {
+  private claim(key: string, page: number | undefined, vehicle: number, said: string): void {
     const [owner, car] = key.split(":").map(Number);
-    this.taken.set(key, { car, owner, vehicle, said, heard: false, due: true });
+    this.taken.set(key, { car, owner, page, vehicle, said, heard: false, due: true });
   }
 
   private orphan(key: string): void {
     const t = this.taken.get(key)!;
     this.taken.delete(key);
-    this.orphans.set(orphanKey(t), t.vehicle);
+    if (t.page === undefined) return;
+    this.orphans.set(`${t.page}:${t.car}`, t.vehicle);
     if (this.orphans.size > MAX_ORPHANS) this.orphans.delete(this.orphans.keys().next().value!);
   }
 
   forget(online: (id: number) => boolean, connected: boolean): void {
     for (const [k, c] of this.others) if (!online(c.owner)) this.others.delete(k);
-    if (connected) for (const [k, t] of this.taken) if (!online(t.owner)) this.orphan(k);
+    if (!connected) return;
+    for (const [k, t] of this.taken) if (!online(t.owner)) this.orphan(k);
+    for (const k of this.from.keys()) if (!online(Number(k.split(":")[0]))) this.from.delete(k);
+    for (const id of this.pages.keys()) if (!online(id)) this.pages.delete(id);
   }
 
   /** At most one message a call: the relay takes three a second from a player, for every feature together. */
   tick(vehicles: readonly VehicleState[], current: number, self: number, now: number): void {
     if (current >= 0) this.drivenAt.set(current, now);
     if (this.ask) {
-      this.ask = !this.send("join", []);
+      this.ask = !this.send("join", [this.page]);
       return;
     }
     for (const id of this.refuse) {
@@ -225,7 +267,7 @@ export class LeftCars {
       if (!t.due) continue;
       const v = t.vehicle === current ? undefined : vehicles.find((o) => o.id === t.vehicle);
       if (v && isMoving(v)) continue;
-      if (this.send("leave", [t.car, t.owner])) {
+      if (this.send("leave", t.page === undefined ? [t.car, t.owner] : [t.car, t.owner, t.page])) {
         t.due = false;
         t.heard = true;
       }
@@ -250,6 +292,10 @@ export class LeftCars {
       const data = encodeLeft(v);
       const key = data.slice(1).join();
       if (this.said.get(v.id) === key) continue;
+      if (this.tellPage) {
+        this.tellPage = !this.send("roster", [this.page]);
+        return;
+      }
       if (this.send("mark", data)) this.said.set(v.id, key);
       return;
     }

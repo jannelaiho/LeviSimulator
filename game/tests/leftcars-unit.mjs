@@ -356,6 +356,76 @@ const drive = (p, v) => {
   A.cars.welcome(false);
   run();
 
+  const reload = (p) => {
+    Object.assign(p, player(p.id));
+    connect(p);
+  };
+  const spots = (p) =>
+    p.d.vehicles
+      .map((o) => o.x)
+      .sort((a, b) => a - b)
+      .join();
+
+  reload(A);
+  fresh(A, 20);
+  drive(B, B.d.vehicles[0]);
+  run();
+  online.delete(1);
+  hold(() => run(3));
+  online.add(1);
+  reload(A);
+  drive(A, g.makeVehicle(A.s, "car", 20, 5, 0, "#334455", flat));
+  out(A, 20);
+  run();
+  out(B, 40);
+  run();
+  for (const p of room) p.s.player.x = 0;
+  run();
+  ok(
+    room.every((p) => spots(p) === "20,40"),
+    `an owner who reloads the page keeps the next car with the same number and look ${room.map(spots).join(" | ")}`,
+  );
+
+  reload(A);
+  fresh(A, 20);
+  drive(B, B.d.vehicles[0]);
+  run();
+  online.delete(1);
+  run();
+  out(B, 40);
+  reload(C);
+  drive(C, g.makeVehicle(C.s, "car", 20, 5, 0, "#334455", flat));
+  out(C, 20);
+  run();
+  for (const p of room) p.s.player.x = 0;
+  run();
+  ok(
+    spots(B) === "20,40" && spots(C) === "20,40",
+    `another player's car of the same number and look is not taken for the one whose owner left ${spots(B)} | ${spots(C)}`,
+  );
+
+  online.add(1);
+  reload(A);
+  fresh(A, 20);
+  online.delete(1);
+  drive(B, B.d.vehicles[0]);
+  hold(() => run(4));
+  run();
+  drive(A, A.d.vehicles[0]);
+  out(A, 25);
+  A.id = 7;
+  online.add(7);
+  A.cars.welcome(false);
+  run();
+  out(B, 40);
+  run();
+  ok(one(40), "an owner who moved the car while away and comes back as another player gives it up too");
+  online.delete(7);
+  A.id = 1;
+  online.add(1);
+  A.cars.welcome(false);
+  run();
+
   for (const p of room) p.d.vehicles = [];
   run();
   for (let i = 0; i < 6; i++) {

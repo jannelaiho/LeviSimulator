@@ -4,6 +4,7 @@ import { gigGear } from "./gear";
 import { groundMaterials, groundShaders, INK_NIGHT } from "./ground";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
+import { inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
 import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
 import { drawAnimal, drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
@@ -37,12 +38,20 @@ export default {
   values: {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: 1.15 }),
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
+    roomPlan: inkLayout,
+    roomShade: () => [0.04],
+    signOrder: () => 5,
     peopleParts: inkParts,
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },
   materials: {
     ...groundMaterials,
     flames: (m) => void Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending }),
+    room: inkRoom,
+    roomSign: inkSign,
+    iceHole: inkWater,
+    roomMist: inkMist,
+    clubHaze: (m) => void (m.visible = false),
     trees(m) {
       m.onBeforeCompile = () => {};
       m.customProgramCacheKey = () => "manga-tree";

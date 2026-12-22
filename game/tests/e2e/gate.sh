@@ -12,12 +12,15 @@
 # for its slots is logged on stderr.
 #
 # E2E_GATE_SLOTS  how many browsers may run at once on the machine (default 5)
-# A high-graphics look run (look.mjs --gfx high) takes every slot when the machine has under 24 GB of memory.
+# A look run (look.mjs, tools/profile-frame.sh) takes every slot on software WebGL (no GPU, such as a cloud container; E2E_RENDER overrides).
 # E2E_GATE_NEED   slots this command takes (default: 1, or the worker count of a suite run); capped at E2E_GATE_SLOTS
+# A gate inside a gate runs its command at once, on the slots the outer one holds.
 # E2E_GATE_DIR    where the slot locks live (default: a directory under the system temp dir, shared by all checkouts)
 SLOTS=${E2E_GATE_SLOTS:-5}
 L=${E2E_GATE_DIR:-${TMPDIR:-/tmp}/levi-e2e-gate}
 mkdir -p "$L" || exit 1
+# already inside this gate: waiting for slots that the outer command holds would never end
+[ "${E2E_GATE_HELD:-}" = "$L" ] && exec "$@"
 
 need=1
 suite=0
@@ -31,11 +34,12 @@ if [ "$suite" = 1 ]; then
     *) need=$last ;;
   esac
 fi
-# a high-graphics look run on software WebGL uses several GB: on a machine under 24 GB it takes every slot
+# software WebGL draws on the processor and takes several GB: two look runs at once time out or run out of memory
 case " $* " in
-  *look.mjs*"--gfx high"* | *look.mjs*"--gfx=high"*)
-    mem_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null)
-    if [ -n "${mem_kb:-}" ] && [ "$mem_kb" -lt 25165824 ]; then need=$SLOTS; fi
+  *" look.mjs "* | *"/look.mjs "* | *profile-frame.sh*)
+    render=${E2E_RENDER:-}
+    [ -n "$render" ] || { [ "$(uname)" = Darwin ] && render=gpu || render=software; }
+    [ "$render" = software ] && need=$SLOTS
     ;;
 esac
 need=${E2E_GATE_NEED:-$need}
@@ -112,6 +116,8 @@ while :; do
     if [ "$got" -ge "$need" ]; then
       rm -f "$me"
       echo "gate: waited $(($(date +%s) - t0)) s for $need of $SLOTS browser slots" >&2
+      E2E_GATE_HELD=$L
+      export E2E_GATE_HELD
       "$@"
       exit $?
     fi

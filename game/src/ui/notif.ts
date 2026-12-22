@@ -250,7 +250,11 @@ export class Notifier {
     if ((this.t += dt) < 0.25) return;
     this.t = 0;
     if (this.listed.size && !document.querySelector(".nt-list")) {
-      for (let i = this.items.length - 1; i >= 0; i--) if (this.listed.has(this.items[i].id)) this.items.splice(i, 1);
+      for (let i = this.items.length - 1; i >= 0; i--) {
+        if (!this.listed.has(this.items[i].id)) continue;
+        this.hold.forgetToldKey(this.items[i].key);
+        this.items.splice(i, 1);
+      }
       this.listed.clear();
     }
     if (this.racing())

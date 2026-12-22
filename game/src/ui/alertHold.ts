@@ -25,6 +25,10 @@ export class AlertHold {
     for (const [key, h] of this.held) if (h.told && (!app || h.app === app)) this.held.delete(key);
   }
 
+  forgetToldKey(key: string): void {
+    if (this.held.get(key)?.told) this.held.delete(key);
+  }
+
   /** `ownOnly` while the arrival steps still hold back everything but the player's own errands. */
   release(now: number, ownOnly = false): void {
     if (!this.held.size || now < this.next) return;

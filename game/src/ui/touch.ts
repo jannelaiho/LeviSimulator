@@ -2,12 +2,12 @@ import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
-import { promptOnButtons } from "./promptDup";
+import { PromptHider } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
 import { closePopCard } from "./popCard";
 import { touchFullscreenEntry } from "./pwa";
-import { parsePrompt } from "./parsePrompt";
+import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
@@ -318,7 +318,12 @@ export class TouchControls {
 
   private m3: TouchModes;
   private stickV: { x: number; y: number; run: boolean } | null = null;
+  private hider = new PromptHider();
   private eDanger = false;
+  private eTap = false;
+  private eHeld = false;
+  private eStop = false;
+  private eHold = "";
   private eConf = 0;
 
   constructor(
@@ -336,6 +341,7 @@ export class TouchControls {
       cards?: [string, () => void][];
       toTitle?: () => void;
       qIdle?: () => boolean;
+      holdOnly?: (send: () => void) => boolean;
     },
   ) {
     const st = document.createElement("style");
@@ -516,7 +522,7 @@ export class TouchControls {
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
-      const dup = !!pr && promptOnButtons((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
+      const dup = !!pr && this.hider.update((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
       document.documentElement.classList.toggle("tc-dup", dup);
       const jl = c.shotski
         ? "Drink"
@@ -572,6 +578,7 @@ export class TouchControls {
     const down = (e: TouchEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      if (b === this.eBtn && this.eHeld) return void (this.eStop = true);
       b.classList.add("dn");
       if (b === this.eBtn && this.eDanger) return this.startConfirm();
       if (kind === "hold") sendKey(code, true);
@@ -581,7 +588,10 @@ export class TouchControls {
       e.stopPropagation();
       if (!b.classList.contains("dn")) return;
       b.classList.remove("dn");
-      if (b === this.eBtn && (this.eConf || !held.has(code))) return this.cancelConfirm();
+      if (b === this.eBtn && (this.eConf || !held.has(code))) {
+        if (this.eConf && this.eTap && e.type === "touchend") this.holdE();
+        return this.cancelConfirm();
+      }
       if (kind === "hold") sendKey(code, false);
       else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
       else this.wheel(code);
@@ -639,6 +649,26 @@ export class TouchControls {
       if (this.eDanger) tapKey("KeyE");
     }, CONFIRM_MS);
   }
+
+  /** Presses E as a hold, for the option beside a risky action. Clearing snow goes on until it is done, the player walks off or the button is touched again. */
+  private holdE(): void {
+    const hold = this.eHold;
+    const start = performance.now();
+    let frames = 0;
+    this.eHeld = true;
+    this.eStop = false;
+    const taken = this.o.holdOnly?.(() => sendKey("KeyE", true));
+    const wait = (): void => {
+      const ms = performance.now() - start;
+      const goesOn = taken && !this.eStop && ms < WORK_MS && LONG_WORK.test(hold) && this.eHold === hold && !this.stick && held.has("KeyE");
+      if (++frames > 2 && ms > SHORT_HOLD_MS && !goesOn) {
+        this.eHeld = false;
+        sendKey("KeyE", false);
+      } else requestAnimationFrame(wait);
+    };
+    requestAnimationFrame(wait);
+  }
+
   private cancelConfirm(): void {
     if (this.eConf) clearTimeout(this.eConf);
     this.eConf = 0;
@@ -666,14 +696,16 @@ export class TouchControls {
     this.eSig = html;
     const { label, hold } = parsePrompt(html);
     this.eLower = label.toLowerCase();
+    this.eHold = hold;
     show(this.eBtn, !!(label || hold));
     if (!label && !hold) return;
     this.eBtn.querySelector(".ic")!.innerHTML = ICON[iconFor(label || hold)];
     this.eBtn.querySelector(".t")!.textContent = label || hold.charAt(0).toUpperCase() + hold.slice(1);
     this.eDanger = !!label && DANGER.test(label);
+    this.eTap = this.eDanger && !!hold && !!this.o.holdOnly && this.c.mode !== "drive";
     if (!this.eDanger) this.cancelConfirm();
     this.eBtn.classList.toggle("danger", this.eDanger);
-    this.eBtn.querySelector(".h")!.textContent = this.eDanger ? "hold to confirm" : label ? (hold ? `hold: ${hold}` : "") : "hold the button";
+    this.eBtn.querySelector(".h")!.textContent = buttonNote(label, this.eDanger && !this.eTap ? "" : hold, this.eDanger);
     const len = (label || hold).length;
     this.eBtn.classList.toggle("long", len > 22);
     this.eBtn.classList.toggle("xlong", len > 36);
@@ -1106,6 +1138,10 @@ function show(el: HTMLElement, on: boolean): void {
   if (el.classList.contains("hide") === on) el.classList.toggle("hide", !on);
 }
 
+const LONG_WORK = /^(brush off|dig out)/i;
+const WORK_MS = 12_000;
+// longer than a frame at the lowest frame cap, or the game may never see the press
+const SHORT_HOLD_MS = 100;
 const HOLD_MS = 260;
 const Q_DRAG_MS = 150;
 

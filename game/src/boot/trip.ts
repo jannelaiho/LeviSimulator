@@ -23,6 +23,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   const saved = profiles.activeSave();
   if (!saved || !deserialize(saved)) fresh = true;
   if (fresh && !MEET_START) {
+    g.cover.drop();
     title.hide();
     hud.root.style.display = "none";
     run.introPlaying = true;
@@ -55,7 +56,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   rig.snap();
   title.hide();
   run.playing = true;
-  if (!TOUCH) setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
+  if (!TOUCH && !run.keepPlace) setTimeout(() => void gfx.warm(scene, camera).catch(() => {}), 1500);
   controls.lock();
   net.start();
   const atAirport = !MEET_START && !run.keepPlace && !!g.host.maybe("airport")?.arrive(state, !loaded);

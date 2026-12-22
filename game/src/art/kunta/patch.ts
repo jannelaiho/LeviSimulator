@@ -5,8 +5,9 @@ import { glsl, INK_GLSL, INKS } from "./inks";
  * Materials write one flat ink and no shading. Alpha says whether a lamp reaches the spot: 1 lit, 0.4 not, which only
  * matters at night. KUNTA_RAW is printed matter: it keeps its own colours, stays readable at night (0.9) and gets no pen line inside.
  * KUNTA_GROUND lies on the snow and draws its own lines: its marks are 0.96 lit and 0.34 not, and colours meeting there get no pen line.
- * KUNTA_WALL prints a lighter tint, so that people and things stand out in front of the houses. styleL.w is 1 only
+ * KUNTA_FIT is what is fixed to a house, in the same lighter tint. KUNTA_WALL prints a lighter tint, so that people and things stand out in front of the houses. styleL.w is 1 only
  * while the strip is drawn: portraits and video keep normal shading.
+ * Both hold the strength the game gives the paint by day: it brightens houses at night, which would change their ink.
  */
 export function patchChunks(): void {
   const C = THREE.ShaderChunk as Record<string, string>;
@@ -28,11 +29,21 @@ if ( styleL.w > 0.5 ) {
   vec3 kEm = totalEmissiveRadiance / kAlb;
   kLamp += max( 0.0, kEm.r - kEm.b );
   float kGlow = max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) );
+  #ifdef KUNTA_FIT
+    kGlow = 0.0;
+  #elif defined( KUNTA_WALL ) && defined( USE_EMISSIVEMAP )
+    vec3 kPane = emissive * texture2D( emissiveMap, vEmissiveMapUv ).rgb; // only a window glows, not a pale wall under a lamp
+    kGlow = max( kPane.r, max( kPane.g, kPane.b ) );
+  #endif
   bool kOn = kGlow > 0.5;
   #ifdef KUNTA_RAW
     vec3 kFlat = pow( clamp( diffuseColor.rgb, 0.0, 1.0 ), vec3( 0.4545 ) );
   #else
+    #ifdef KUNTA_FIT
+      diffuseColor.rgb *= KUNTA_FIT / max( diffuse.r, 0.1 );
+    #endif
     #ifdef KUNTA_WALL
+      diffuseColor.rgb *= KUNTA_WALL / max( diffuse.r, 0.1 );
       diffuseColor.rgb *= max( 2.1, 0.055 / max( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ), 0.006 ) ); // timber stain is nearly black; painted from a list it is brick or brown
     #endif
     vec3 kFlat = kuntaInk( diffuseColor.rgb );
@@ -41,12 +52,13 @@ if ( styleL.w > 0.5 ) {
     #endif
     #ifdef KUNTA_WALL
       if ( kFlat.r < 0.13 ) kFlat = ${glsl(INKS.brick)};
+      if ( kFlat.r > 0.8 && kFlat.b > 0.6 ) kFlat = ${glsl(INKS.butter)}; // white houses would vanish into the snow
     #endif
   #endif
   #ifdef KUNTA_GROUND
     kFlat = mix( kuntaBase, ${glsl(INKS.line)}, kuntaDash );
   #endif
-  #ifdef KUNTA_WALL
+  #if defined( KUNTA_WALL ) || defined( KUNTA_FIT )
     if ( !kOn ) kFlat = mix( kFlat, ${glsl(INKS.paper)}, 0.3 );
   #endif
   gl_FragColor.rgb = kFlat;

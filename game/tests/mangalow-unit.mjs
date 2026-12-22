@@ -1,22 +1,13 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
 globalThis.document.documentElement ??= { style: { setProperty() {} } };
 
-const out = await build({
-  stdin: {
-    contents: `export * as THREE from "three"; export { artOwnsScreen, useArtStyle } from "./src/art/hooks.ts"; export { default as manga } from "./src/art/manga/index.ts"; export { AIR } from "./src/art/manga/stocks.ts";`,
-    resolveDir: new URL("..", import.meta.url).pathname,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
+const out = await buildArt({
+  contents: `export * as THREE from "three"; export { artOwnsScreen, useArtStyle } from "./src/art/hooks.ts"; export { default as manga } from "./src/art/manga/index.ts"; export { AIR } from "./src/art/manga/stocks.ts";`,
   platform: "neutral",
   mainFields: ["module", "main"],
-  write: false,
-  logLevel: "silent",
-  loader: { ".css": "text" },
 });
 const load = async (copy) => import(`data:text/javascript;base64,${Buffer.from(`${out.outputFiles[0].text}\n//${copy}`).toString("base64")}`);
 

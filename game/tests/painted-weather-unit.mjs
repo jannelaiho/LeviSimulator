@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -7,25 +7,16 @@ const root = new URL("..", import.meta.url).pathname;
 
 async function load(style) {
   const start = style ? `import { useArtStyle } from "./src/art/hooks.ts"; import style from "./src/art/painted/index.ts"; useArtStyle(style);` : "";
-  const out = await build({
-    stdin: {
-      contents: `import "./use-style"; import * as THREE from "three"; import { Sky } from "./src/world/sky.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Plumes } from "./src/world/plumes.ts";
+  const out = await buildArt({
+    contents: `import "./use-style"; import * as THREE from "three"; import { Sky } from "./src/world/sky.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Plumes } from "./src/world/plumes.ts";
         import { Breath } from "./src/fx/breath.ts"; import { SkiSpray } from "./src/fx/skiSpray.ts"; import { Aurora, Fireworks, Sprites, Storm } from "./src/events/fx.ts"; import { weather } from "./src/render/weather.ts";
         import { SnowPuffs } from "./src/fx/snowPuff.ts"; import { Spindrift } from "./src/fx/spindrift.ts"; import { artMaterial, artValue } from "./src/art/hooks.ts";
         import { BRUSH_FS } from "./src/art/painted/brush";
         export { SnowPuffs, Spindrift, artMaterial, artValue, THREE, Sky, Snowfall, Plumes, Breath, SkiSpray, Aurora, Fireworks, Sprites, Storm, weather, BRUSH_FS };`,
-      resolveDir: root,
-      loader: "ts",
-    },
-    bundle: true,
-    format: "esm",
     platform: "neutral",
-    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
     external: ["cloudflare:*"],
-    loader: { ".css": "text", ".glb": "binary", ".png": "dataurl", ".svg": "text" },
+    loader: { ".glb": "binary", ".png": "dataurl", ".svg": "text" },
     mainFields: ["module", "main"],
-    write: false,
-    logLevel: "silent",
     plugins: [
       {
         name: "use-style",

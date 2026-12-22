@@ -65,8 +65,9 @@ async function main(): Promise<void> {
   if (notice) g.title.say(notice);
   if (takeCarryOn() && !notice && g.profiles.hasActive) {
     g.run.keepPlace = true;
+    g.cover.arrive(() => g.loading.hide());
     g.profiles.playActive();
-  }
+  } else g.loading.hide();
 }
 
 main();

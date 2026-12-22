@@ -269,11 +269,7 @@ export class PeeGlue {
     const prev = o.net.emoteBits;
     o.net.emoteBits = () => (o.getState().player.pee && !o.getState().interior ? emoteToBits(PEE_EMOTE) : (prev?.() ?? 0));
 
-    const prevQ = o.net.onQuest;
-    o.net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === PEE_QID) this.receive(id, nick, op, data);
-      else prevQ?.(id, nick, op, qid, data);
-    };
+    o.net.listenQuest(PEE_QID, (id, nick, op, data) => this.receive(id, nick, op, data));
 
     if (o.avatar) {
       const prevEm = o.avatar.emote;

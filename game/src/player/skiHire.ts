@@ -432,11 +432,7 @@ export class SkiHire {
     for (const v of o.world.features.venues) if (v.kind === "rental") SKI_POIS.push({ x: v.door[0], z: v.door[1], name: v.name });
     o.npcs.extras.push((c) => this.draw(c));
     this.registerActions();
-    const prev = o.net.onQuest;
-    o.net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === QID) this.receive(id, nick, op, data);
-      else prev?.(id, nick, op, qid, data);
-    };
+    o.net.listenQuest(QID, (id, nick, op, data) => this.receive(id, nick, op, data));
   }
 
   private courierLook(seed: number): Look {

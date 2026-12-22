@@ -52,13 +52,8 @@ export function initNpcSitSync(o: { npcs: NpcSystem; net: Net; getState: () => S
     pump();
   };
 
-  const prevQ = o.net.onQuest;
-  o.net.onQuest = (id, nick, op, qid, data) => {
-    if (qid !== QID) {
-      prevQ?.(id, nick, op, qid, data);
-      return;
-    }
+  o.net.listenQuest(QID, (id, _nick, op, data) => {
     if (id === o.net.selfId || op !== "mark" || !Array.isArray(data)) return;
     sit.onRemote(data);
-  };
+  });
 }

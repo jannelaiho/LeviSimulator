@@ -4,7 +4,7 @@ import { audio, ROTOR } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { defineFeature, type AppContext, type FrameInfo, type Handles } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
@@ -416,7 +416,7 @@ function createShow(ctx: AppContext): Show {
     col,
     geo,
     points,
-    claimed: loadClaimed(CLAIMED_KEY),
+    claimed: recallClaimed(CLAIMED_KEY),
     forced: null,
     today: null,
     lastMinute: -1,

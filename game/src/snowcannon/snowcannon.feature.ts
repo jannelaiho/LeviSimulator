@@ -21,6 +21,7 @@ import {
   CLOSES_H,
   type HeapRecord,
   hiring,
+  keepOwnDay,
   KNOCKS,
   newHeap,
   onShift,
@@ -28,7 +29,6 @@ import {
   PAY,
   readHeap,
   realMs,
-  shiftHeap,
   ThawJob,
   tipFor,
 } from "./rules";
@@ -318,17 +318,15 @@ function growHeap(st: CannonSt, dt: number, s: SimState): void {
   const shared = !!s.clockShared;
   const jump = s.time - st.lastTime;
   const now = Date.now();
-  const offline = s === st.lastState && !shared && !st.lastShared;
-  const drift = now - st.lastNow - realMs(jump);
+  const frame = { shared, lastShared: st.lastShared, newState: s !== st.lastState, drift: now - st.lastNow - realMs(jump) };
   st.lastNow = now;
   st.lastTime = s.time;
   st.lastShared = shared;
   st.lastState = s;
   const h = st.heap;
   if (!h) return;
-  if (offline) shiftHeap(h, drift);
-  h.seenOffline = shared ? undefined : now;
-  if (st.heapSave.tick(dt)) saveHeap(st);
+  const jumped = keepOwnDay(h, now, frame);
+  if (st.heapSave.tick(dt) || jumped) saveHeap(st);
   if (now >= h.until) {
     setHeap(st, null);
     saveHeap(st);

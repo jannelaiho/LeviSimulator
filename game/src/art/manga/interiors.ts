@@ -35,7 +35,11 @@ export function inkRoom(m: ArtMaterials["room"]): void {
 // screen.ts prints alpha 0.35 as it is: green 1 is paper, green 0 is ink
 const SIGN = `
 #include <opaque_fragment>
-gl_FragColor = vec4( vec3( smoothstep( 0.5, 0.6, dot( sqrt( gl_FragColor.rgb ), vec3( 0.32, 0.53, 0.15 ) ) ) ), 0.35 );
+{
+  vec3 a = sqrt( gl_FragColor.rgb );
+  float bright = 0.6 * dot( a, vec3( 0.32, 0.53, 0.15 ) ) + 0.4 * max( a.r, max( a.g, a.b ) );
+  gl_FragColor = vec4( vec3( smoothstep( 0.58, 0.66, bright ) ), 0.35 );
+}
 `;
 const NEON = `
 if ( diffuseColor.a < 0.08 ) discard;

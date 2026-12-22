@@ -36,7 +36,7 @@ const places = { square: [0, 0], sculptures: [], santa: [500, 500], hotels: [], 
 const OUTDOORS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
 
 let now = 1_700_000_003_000.4;
-const room = { players: [], refused: 0, sent: 0 };
+const room = { players: [], held: new Set(), refused: 0, sent: 0 };
 
 const post = (from, op, data) => {
   const q = M.validQuest(op, "lumisota", data);
@@ -86,10 +86,13 @@ const enter = (nick, { old = false, resume = null, renew = false, heldId = 0 } =
     while (id === heldId || room.players.some((q) => q.id === id)) id++;
     p.id = id;
   }
+  if (!resume || renew) p.body = {};
+  room.held.delete(p);
   p.others.clear();
+  for (const q of room.held) p.others.set(q.id, q.body);
   for (const q of room.players) {
-    p.others.set(q.id, {});
-    q.others.set(p.id, resume && !renew ? (q.others.get(p.id) ?? {}) : {});
+    p.others.set(q.id, q.body);
+    q.others.set(p.id, p.body);
   }
   room.players.push(p);
   if (!old) p.sync.welcome("sirkka", !!resume);
@@ -98,7 +101,8 @@ const enter = (nick, { old = false, resume = null, renew = false, heldId = 0 } =
 const quit = (p, { held = false } = {}) => {
   room.players.splice(room.players.indexOf(p), 1);
   p.online = false;
-  if (!held) for (const q of room.players) q.others.delete(p.id);
+  if (held) room.held.add(p);
+  else for (const q of room.players) q.others.delete(p.id);
 };
 const run = (seconds) => {
   for (let i = 0; i < seconds * 20; i++) {
@@ -141,6 +145,7 @@ const restart = (...ps) => {
 };
 const fresh = () => {
   room.players.length = 0;
+  room.held.clear();
   room.refused = room.sent = 0;
 };
 const start = () => {
@@ -617,6 +622,35 @@ for (const [how, leave] of [
     agree(a, c) && only(a).roster.find((r) => r.id === b.id && r.team < 0 && r.t > lastHit - 4000).t > lastHit,
     `who comes back does not undo the last hits of one who ${how} meanwhile`,
   );
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  const c = enter("Salla");
+  run(8);
+  c.fight.join(only(c));
+  run(5);
+  const slot = only(a).roster.findLast((r) => r.id === a.id).team ? 0 : 6;
+  quit(b, { held: true });
+  run(1);
+  hit(a, slot + 1);
+  run(2);
+  quit(a);
+  b.others.delete(a.id);
+  run(1.2);
+  quit(c, { held: true });
+  run(4);
+  enter("Ville", { resume: b });
+  c.others.delete(a.id);
+  run(2);
+  quit(b, { held: true });
+  run(6);
+  enter("Ville", { resume: b });
+  run(3);
+  enter("Salla", { resume: c });
+  run(50);
+  ok(agree(b, c), "two who were away at different times agree on when a third left");
   fresh();
 }
 

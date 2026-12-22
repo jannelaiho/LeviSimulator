@@ -309,9 +309,10 @@ export class FightSync {
     const wasIn = m.roster.some((r) => r.id === me && r.team >= 0);
     const roster = [...(fresh?.roster ?? []), ...m.roster.filter((r) => (merge ? !this.stayed(r, s.roster) : mine(r.id, r.t)))];
     const log = [...(fresh?.log ?? []), ...m.log.filter((e) => merge || mine(whose(e), e.t))];
+    const told = merge ? s.roster.filter((r) => !this.stayed(r, m.roster)) : s.roster;
     m.roster = [];
     m.log = [];
-    for (const r of [...s.roster, ...roster]) f.enter(m, r);
+    for (const r of [...told, ...roster]) f.enter(m, r);
     for (const e of [...s.log, ...log]) f.note(m, e);
     (s.whole ? this.whole : this.saw).add(m.key);
     if (!s.whole) this.asks = Math.min(this.asks, 1);

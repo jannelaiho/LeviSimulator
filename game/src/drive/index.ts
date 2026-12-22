@@ -11,7 +11,7 @@ import { NO_OFFERS, type Net, type RideOffer } from "../net";
 import { carSeat, remoteCarModel, type CarPose } from "../net/remotes";
 import { PROP_KIND } from "./propKinds";
 import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
-import { RemoteCars } from "./remoteCars";
+import { RemoteCars, viewZoom } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud } from "./hud";
@@ -214,7 +214,7 @@ export class DriveSystem {
     this.cmds = commands;
     net.setLocalCar(() => this.ownPose);
     net.afterRemotes = () => this.seatRider();
-    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt) => this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt);
+    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt, dist) => this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt, dist);
     remoteCarModel.drop = (id) => this.remoteCars.drop(id);
   }
 
@@ -638,6 +638,7 @@ export class DriveSystem {
     vehicleLighting(dark);
     this.remoteCars.dark = dark;
     this.remoteCars.time = time;
+    this.remoteCars.zoom = viewZoom(this.d.camera.fov, this.d.camera.zoom);
     this.remoteCars.sweep();
     setNpcSolids(this.d.npcs, d.vehicles);
 

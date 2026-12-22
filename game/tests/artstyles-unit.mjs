@@ -8,6 +8,7 @@ const out = await build({
   bundle: true,
   format: "esm",
   platform: "node",
+  loader: { ".css": "text" },
   write: false,
   logLevel: "silent",
 });
@@ -58,19 +59,30 @@ const load = async (search, change) => {
   }
   return errors;
 };
+const page = { root: { dataset: {} }, sheets: [] };
+globalThis.document = {
+  documentElement: page.root,
+  body: { append: (el) => page.sheets.push(el.textContent) },
+  createElement: () => ({ textContent: "" }),
+};
 const first = `?style=${ART_STYLES[0].id}`;
 {
   const errors = await load(first, () => Promise.reject(new Error("offline")));
   ok(errors.length === 1 && errors[0].includes("offline"), "a style that fails to load is logged");
+  ok(!page.sheets.length && page.root.dataset.art === undefined, "a style that fails to load leaves the menus alone");
   let set = 0;
-  await load(first, async () => ({ default: { setup: () => set++, shaders: { snow: (s) => `${s}!` }, values: { shadow: (v) => ({ ...v, size: 7 }) } } }));
+  await load(first, async () => ({
+    default: { css: "a{}", setup: () => set++, shaders: { snow: (s) => `${s}!` }, values: { shadow: (v) => ({ ...v, size: 7 }) } },
+  }));
   ok(set === 1, "setup runs once");
+  ok(page.sheets.join() === "a{}" && page.root.dataset.art === ART_STYLES[0].id, "a style's sheet is added and the page is marked with its id");
   ok(hooks.artShader("snow", "a") === "a!", "a shader hook changes today's text");
   ok(hooks.artShader("snowGlow", "a") === "a", "a shader without a hook stays as it is");
   ok(hooks.artValue("shadow", { size: 1, bias: 2, normalBias: 3, radius: 4 }).size === 7, "a value hook changes today's value");
   ok(hooks.artModel("tree") === undefined && hooks.artScreen() === null && hooks.artOnFrame() === undefined, "hooks the style leaves out are empty");
-  const late = await load(first, async () => ({ default: {} }));
+  const late = await load(first, async () => ({ default: { css: "b{}" } }));
   ok(late.length === 1 && late[0].includes("before the art style was ready"), "a style put in place too late is refused");
+  ok(page.sheets.length === 1, "a refused style adds no sheet");
 }
 
 {

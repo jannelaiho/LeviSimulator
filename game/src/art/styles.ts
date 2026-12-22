@@ -44,12 +44,22 @@ function readSaved(): string | null {
 let active = TODAY;
 export const activeStyle = (): string => active;
 
+function addSheet(id: string, css: string): void {
+  document.documentElement.dataset.art = id;
+  const sheet = document.createElement("style");
+  sheet.textContent = css;
+  // In the body, so it stays after the game's sheets, which reach the head later.
+  document.body.append(sheet);
+}
+
 export async function loadArtStyle(): Promise<void> {
   const choice = pickStyle(location.search, readSaved());
   if (!choice) return;
   try {
-    useArtStyle((await choice.load()).default);
+    const style = (await choice.load()).default;
+    useArtStyle(style);
     active = choice.id;
+    if (style.css) addSheet(choice.id, style.css);
   } catch (e) {
     console.error(`[art] could not start the "${choice.id}" style, showing today's look`, e);
   }

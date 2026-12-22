@@ -82,6 +82,7 @@ export interface BarFightHooks {
   say(text: string, x: number, y: number, z: number, who?: string, speaker?: Body): void;
   seatTaken(i: number): boolean;
   basePrompt?(s: SimState): string;
+  busy?(): boolean;
 }
 
 interface Flying {
@@ -179,7 +180,7 @@ export class BarFight implements IndoorBrawl {
   onGrab: ((seat: number) => void) | null = null;
   private chairNear(s: SimState): number {
     const it = s.interior;
-    if (!this.lay || !it || !this.canFight(s) || s.crime?.weapon || s.carry?.hand || (s.brawl?.downT ?? 0) > 0) return -1;
+    if (!this.lay || !it || this.o.busy?.() || !this.canFight(s) || s.crime?.weapon || s.carry?.hand || (s.brawl?.downT ?? 0) > 0) return -1;
     let best = -1,
       bd = 1.3;
     this.lay.seats.forEach((st, i) => {

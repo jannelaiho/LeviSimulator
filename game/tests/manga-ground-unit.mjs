@@ -79,7 +79,7 @@ ok(
 
 const names = (text) => new Set(text.match(/\b[uv][A-Z]\w*/g));
 const drift = (slot, text, ...files) => {
-  const known = names(files.map(source).join() + text.slice(0, text.indexOf("void main() {")));
+  const known = names(files.map(source).join() + text.slice(0, Math.max(0, text.indexOf("void main() {"))));
   const lost = [...names(text)].filter((n) => !known.has(n));
   ok(names(text).size > 2 && !lost.length, `${slot}: ${files} no longer has ${lost.join(", ")}`);
 };

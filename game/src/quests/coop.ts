@@ -340,7 +340,7 @@ export class Coop {
   private receive(id: number, nick: string, op: string, qid: string, data: unknown[]): void {
     const def = QUEST_BY_ID.get(qid);
     if (!def?.coop) return;
-    if (this.reloaded || this.offSince || this.net?.selfId !== this.lastSelf) this.connection(now());
+    if (this.online && (this.reloaded || this.offSince || this.net?.selfId !== this.lastSelf)) this.connection(now());
     const host = Number(data[0]);
     if (!Number.isFinite(host)) return;
     const key = `${host}:${qid}`;

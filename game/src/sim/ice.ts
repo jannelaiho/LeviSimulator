@@ -479,7 +479,7 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
       z,
       hole.r,
       false,
-      hole.kind === "player"
+      hole.kind === "player" && !hole.theirs
         ? "You walk straight back into the hole you made earlier. A classic. The lake thanks you for your loyalty."
         : "You step into open water. It was right there. Dark, round, obviously a hole.",
       hole,

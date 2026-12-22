@@ -38,6 +38,8 @@ export interface IceHole {
   t0: number;
   level: number;
   kind: "player" | "vehicle" | "lead";
+  /** heard of from another player */
+  theirs?: boolean;
 }
 
 export interface IceWreck {
@@ -48,6 +50,7 @@ export interface IceWreck {
   yaw: number;
   level: number;
   t0: number;
+  theirs?: boolean;
 }
 
 export interface SwimState {

@@ -47,6 +47,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       d = Math.round(p.d ?? 6);
     const g = new THREE.BoxGeometry(0.9, 0.05, 0.9);
     const m = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+    artMaterial("danceFloor", m);
     const im = new THREE.InstancedMesh(g, m, w * d);
     const mx = new THREE.Matrix4();
     const col = new THREE.Color(0);

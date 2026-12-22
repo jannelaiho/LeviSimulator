@@ -69,8 +69,8 @@ done
 
 : >"$GH_CALLS"
 export GH_SET_TO=Medium
-output=$(cd "$repo_root" && sh tools/create_issue.sh --confirm --type Bug --priority medium --title "Under sh" --assignee @me)
-[[ "$output" == *"Assigned to tester"* ]]
+output=$(cd "$repo_root" && sh tools/create_issue.sh --confirm --type bug --priority Medium --title "Under sh" --assignee @me)
+[[ "$output" == *"Created Bug issue with medium priority"*"Assigned to tester"* ]]
 grep -Fq -- 'api -X POST repos/{owner}/{repo}/issues/999/assignees -f assignees[]=tester' "$GH_CALLS"
 if (cd "$repo_root" && GH_ASSIGNED= tools/create_issue.sh --confirm --type Bug --priority medium --title "Not assignable" --assignee nobody) >/dev/null 2>&1; then
   printf '%s\n' "FAIL an assignee GitHub left out was reported as assigned" >&2
@@ -82,7 +82,7 @@ if (cd "$repo_root" && tools/set_priority.sh --confirm 5 low) >/dev/null 2>&1; t
   printf '%s\n' "FAIL a Priority that did not take was reported as set" >&2
   exit 1
 fi
-output=$(cd "$repo_root" && tools/set_priority.sh --confirm 5 high)
+output=$(cd "$repo_root" && tools/set_priority.sh --confirm 5 High)
 [[ "$output" == "Set issue 5 Priority to High" ]]
 
 printf '%s\n' "PASS issue creation, assignment under sh, project placement, type and priority validation"

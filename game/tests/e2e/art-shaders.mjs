@@ -1,0 +1,83 @@
+// Compiles the world's shaders, a person, vehicles and an animal in every art style and fails on a shader error.
+//   node tests/e2e/art-shaders.mjs [--since <git ref>] [--style painted]
+// With --since it runs only when a file that can change a style's shaders differs from that commit; test:pr runs it so.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+import { touchesArtShaders } from "../helpers/artShaders.mjs";
+import { GPU_ARGS } from "./lib.mjs";
+
+const { values: opt } = parseArgs({ options: { since: { type: "string" }, style: { type: "string" } } });
+const root = path.resolve(import.meta.dirname, "../..");
+const repo = path.dirname(root);
+
+if (opt.since) {
+  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+  const base = git("merge-base", opt.since, "HEAD").trim();
+  const names = `${git("diff", "--name-only", "--no-renames", base)}${git("ls-files", "--others", "--exclude-standard")}`;
+  const read = (file) => (existsSync(path.join(repo, file)) ? readFileSync(path.join(repo, file), "utf8") : "");
+  const why = names.split("\n").find((file) => file && touchesArtShaders(file, () => read(file)));
+  if (!why) {
+    console.log("art-shaders: skipped, no changed file can affect a style's shaders");
+    process.exit(0);
+  }
+  console.log(`art-shaders: runs because of ${why}`);
+}
+
+/** Three prints a screenful per shader error; the reasons and the marked lines say it, and variants of a shader repeat them. */
+function brief(message) {
+  const lines = message.split("\n").filter((line) => /^(ERROR|> \d)/.test(line));
+  return lines.length ? lines.map((line) => line.replace(/^ERROR: \d+:\d+:|^> \d+:/, " ").trim()).join("\n    ") : message.slice(0, 600);
+}
+
+const server = await createServer({
+  root,
+  configFile: path.join(root, "vite.config.ts"),
+  logLevel: "silent",
+  server: { host: "127.0.0.1", port: 0, hmr: false },
+});
+await server.listen();
+
+async function errorsIn(style) {
+  // One browser per style: pages of one browser wait for each other's shader compiling.
+  const browser = await chromium.launch({ args: GPU_ARGS });
+  const errors = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 160, height: 90 } });
+    page.on("console", (m) => m.type() === "error" && errors.push(brief(m.text())));
+    const crashed = new Promise((_, reject) => {
+      page.on("pageerror", reject);
+      page.on("crash", () => reject(new Error("the page crashed")));
+    });
+    await Promise.race([
+      crashed,
+      page
+        .goto(`http://127.0.0.1:${server.httpServer.address().port}/shaders.html?style=${style}`)
+        .then(() => page.waitForSelector("body[data-ready]", { state: "attached", timeout: 180000 })),
+    ]);
+    const programs = Number(await page.evaluate(() => document.body.dataset.programs));
+    if (!programs) errors.push("no shader was compiled");
+    if (!errors.length) console.log(`art-shaders: ${style}: OK, ${programs} shader programs`);
+  } catch (e) {
+    errors.push(e.message);
+  } finally {
+    await browser.close();
+  }
+  for (const e of new Set(errors)) console.log(`art-shaders: ${style}: FAILED: ${e}`);
+  return errors.length;
+}
+
+let failed = true;
+try {
+  const { ART_STYLES } = await server.ssrLoadModule("/src/art/styles.ts");
+  const styles = ART_STYLES.map((s) => s.id).filter((id) => !opt.style || id === opt.style);
+  if (!styles.length) throw new Error(`no art style "${opt.style}"`);
+  const counts = await Promise.all(styles.map(errorsIn));
+  failed = counts.some((n) => n > 0);
+} finally {
+  await server.close();
+}
+process.exit(failed ? 1 : 0);

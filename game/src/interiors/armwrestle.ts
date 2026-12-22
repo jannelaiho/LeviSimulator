@@ -20,6 +20,9 @@ const MAX_T = 45;
 
 const CHALLENGE = -1;
 const TABLE_REACH = 1.7;
+const CAMERA = { x: 0.3, y: 1.6, z: 2.1 };
+/** nobody is drawn from this far on the camera's side of the table to a body's width behind the camera */
+const CLEAR = { from: 0.5, to: CAMERA.z + 0.5, half: 1.7 };
 /** where the local stands as referee, from the table's middle, and how fast he gets there */
 const REFEREE = { x: -0.3, z: -0.95 };
 const REFEREE_V = 1.2;
@@ -70,11 +73,18 @@ export class ArmWrestle implements BarGame {
     ctx.life.npcGame = (role, p, d) => {
       if (role === "arm wrestler") this.npcPose(p, d);
     };
+    ctx.life.inTheWay = (x, z) => this.inTheWay(x, z);
     ctx.life.remoteGame = (id, p) => this.remotePose(id, p);
   }
 
   get running(): boolean {
     return this.phase !== "off";
+  }
+
+  private inTheWay(x: number, z: number): boolean {
+    const t = this.table;
+    if (!t || this.phase === "off" || this.phase === "wait") return false;
+    return z - t.z > CLEAR.from && z - t.z < CLEAR.to && Math.abs(x - t.x) < CLEAR.half;
   }
 
   private find(s: SimState): boolean {
@@ -98,8 +108,13 @@ export class ArmWrestle implements BarGame {
     if (!it || it.seat >= 0 || !this.find(s)) return false;
     const duel = this.ctx.duel;
     if (duel.offer) return Math.hypot(it.x - this.table!.x, it.z - this.table!.z) < TABLE_REACH;
-    if (duel.bout || this.refereeAt > 0 || this.ctx.life.playerSeats.has(this.seatIdx)) return false;
+    if (!this.tableFree()) return false;
     return Math.hypot(it.x - this.seat!.x, it.z - this.seat!.z) < 1.4;
+  }
+
+  private tableFree(): boolean {
+    const seats = this.ctx.life.playerSeats;
+    return !this.ctx.duel.bout && this.refereeAt <= 0 && !seats.has(this.seatIdx) && !seats.has(this.localSeat);
   }
 
   private name(s: SimState): string {
@@ -148,9 +163,9 @@ export class ArmWrestle implements BarGame {
     });
   }
 
-  /** another player's challenge can arrive while the menu is open */
+  /** another player's challenge can arrive, or a bout of others end, while the menu is open */
   private tableGone(s: SimState): boolean {
-    if (!this.ctx.duel.bout && this.find(s) && !this.ctx.life.playerSeats.has(this.seatIdx)) return false;
+    if (this.find(s) && this.tableFree()) return false;
     this.ui.show("💪 Arm wrestling", OFF_LINE.taken);
     this.ui.linger(3);
     return true;
@@ -380,7 +395,7 @@ export class ArmWrestle implements BarGame {
     if (!this.fov0) this.fov0 = camera.fov;
     camera.fov = 50;
     camera.updateProjectionMatrix();
-    camera.position.set(tb.x + 0.3, 1.6, tb.z + 2.1);
+    camera.position.set(tb.x + CAMERA.x, CAMERA.y, tb.z + CAMERA.z);
     camera.lookAt(this.tmp.set(tb.x, 0.95, tb.z));
     this.hud();
   }

@@ -160,6 +160,8 @@ export function catchPay(secsLeft: number, secsTotal: number, panics: number): n
 }
 
 export const HELP_MIN_M = 6;
+/** Enough for a share when whoever drove it furthest has left the room. */
+export const FINISH_MIN_M = 0.5;
 /** Half of what the one who drove it most gets. */
 export function helperPay(gained: number, fullPay: number): number {
   return gained < HELP_MIN_M ? 0 : Math.round(fullPay / 10) * 5;

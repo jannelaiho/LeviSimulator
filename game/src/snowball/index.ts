@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { flightDrop } from "../world/drawnRoofs";
+import { flightDrop, lyingAt } from "../world/drawnRoofs";
+import { landingY } from "../world/landing";
 import type { World } from "../types";
 import type { NpcSystem, Body } from "../npc";
 import type { Command, SimState, SimInput } from "../sim";
@@ -14,7 +15,7 @@ import { crashPose } from "../npc/anim";
 import { tossPose } from "../player/throwables";
 import { remoteToss } from "../net/remotes";
 import { audio } from "../audio";
-import { SnowPuffs } from "../fx/snowPuff";
+import { PUFF_UP_M, SnowPuffs } from "../fx/snowPuff";
 import { weather, weatherAt } from "../render/weather";
 import { PRIORITY, registerAction } from "../player/actions";
 import { ladderClimbing } from "../sim/climb";
@@ -579,11 +580,11 @@ export class SnowballGlue {
     const soft = (g = 0.4) => audio.play("thump", at, { gain: g * (b.big ? 1.3 : 1), pitch: b.big ? 1.25 : 1.7 });
     switch (h.kind) {
       case "snow":
-        this.puffs.spawn(h.x, h.z, b.big ? 0.7 : 0.45, b.vx * 0.05, b.vz * 0.05);
+        this.puffs.spawn(h.x, h.z, b.big ? 0.7 : 0.45, b.vx * 0.05, b.vz * 0.05, lyingAt(h.x, h.y, h.z) + PUFF_UP_M);
         soft(0.25);
         break;
       case "ground":
-        this.puffs.spawn(h.x, h.z, 0.35, b.vx * 0.05, b.vz * 0.05);
+        this.puffs.spawn(h.x, h.z, 0.35, b.vx * 0.05, b.vz * 0.05, lyingAt(h.x, h.y, h.z) + PUFF_UP_M);
         this.splats.surface(h.x, h.y + 0.01, h.z, _v.set(h.nx, h.ny, h.nz), size * 0.8, "ground");
         soft(0.3);
         break;
@@ -1111,7 +1112,7 @@ export class SnowballGlue {
     let n = 0;
     for (let i = 1; i < 3 / H && n < DOTS; i++) {
       stepBall(b, k, wx, wz);
-      if (b.y <= this.o.world.heightAt(b.x, b.z)) break;
+      if (b.y <= landingY(this.o.world, b.x, b.z, b.y - b.vy * H)) break;
       if (i % 4 === 0) this.arcDots.setMatrixAt(n++, m.makeTranslation(b.x, b.y - flightDrop(b.x, b.y, b.z), b.z));
     }
     this.arcDots.count = n;

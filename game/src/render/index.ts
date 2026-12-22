@@ -113,6 +113,7 @@ export class Graphics {
   private lastFocus = new THREE.Vector3(NaN, 0, 0);
   private readonly art = { screen: artScreen(), onFrame: artOnFrame() };
   private lowScreen: ArtScreen | null = null;
+  private readonly warmTarget = new THREE.WebGLRenderTarget(1, 1);
   private readonly artFrame: ArtFrame;
   night = 0;
   spec: TierSpec;
@@ -380,6 +381,19 @@ export class Graphics {
     L.shadow.intensity = 0.85;
     L.shadow.autoUpdate = s.shadow >= 2048 ? this.shadowCadence.due(dt, idle ? SHADOW_IDLE_INTERVAL_S : SHADOW_INTERVAL_S) : ++this.mediumShadowFrame % 2 === 0;
     if (!L.shadow.autoUpdate) L.shadow.needsUpdate = false;
+  }
+
+  /** Builds the shaders of everything in the scene ahead of its first picture. Three builds other ones for a picture that goes to the screen by way of a target. */
+  warm(scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+    const r = this.renderer;
+    if (!r.compileAsync) return Promise.resolve();
+    const was = r.getRenderTarget();
+    if (this.composer || this.artScreen()) r.setRenderTarget(this.warmTarget);
+    try {
+      return r.compileAsync(scene, camera).then(() => {});
+    } finally {
+      r.setRenderTarget(was);
+    }
   }
 
   private showArt(scene: THREE.Scene, camera: THREE.Camera, outdoor: boolean): void {

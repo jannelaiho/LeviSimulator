@@ -894,9 +894,11 @@ export class VoiceSystem {
     p.sentAt = performance.now();
     p.offering = true;
     try {
-      await p.pc.setLocalDescription(await p.pc.createOffer(restart ? { iceRestart: true } : undefined));
+      // without an argument the browser queues it at once, so an offer arriving meanwhile waits its turn
+      if (restart) await p.pc.setLocalDescription(await p.pc.createOffer({ iceRestart: true }));
+      else await p.pc.setLocalDescription();
       await this.gathered(p.pc);
-      if (p.closed) return;
+      if (p.closed || p.pc.signalingState !== "have-local-offer") return;
       const sdp = this.localSdp(p);
       if (!sdp && again && p.vsent) {
         if (p.pc.signalingState === "have-local-offer") await p.pc.setLocalDescription({ type: "rollback" });
@@ -1037,6 +1039,11 @@ export class VoiceSystem {
     const fresh = !p;
     if (!p) p = this.newPeer(from, true) ?? undefined;
     if (!p) return;
+    if (p.offering || p.pc.signalingState !== "stable") {
+      // both offered at once: the lower id's offer stands, the other answers it and then offers again
+      if (this.o.net.selfId < from) return;
+      p.redo = true;
+    }
     p.sentAt = performance.now();
     try {
       await p.pc.setRemoteDescription({ type: "offer", sdp: f.sdp });

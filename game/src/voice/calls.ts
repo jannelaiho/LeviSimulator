@@ -55,6 +55,7 @@ html.touch .vc-call .keys{display:none}
 .vc-pip .ln b{flex:1 0 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 .vc-pip .ln span{flex:1;font-variant-numeric:tabular-nums;opacity:.8}
 .vc-pip .ln button{all:unset;width:22px;height:18px;display:grid;place-items:center;background:#b3261e;color:#fff;font:700 12px/1 var(--f-body,sans-serif);cursor:pointer}
+html.touch .vc-pip .ln button{width:44px;height:32px}
 .vc-pip .ln button[data-c=answer]{background:#2e8b57}
 .vc-pip.ring canvas{display:none}
 .vc-pip.ring .ln span{flex:1 0 100%;opacity:1;font-weight:500}

@@ -305,10 +305,18 @@ kbd,
    already part the actions, so the dot between them gives way to a gap and never dangles at a line's end */
 .hud-prompt .pc {
   display: inline-block;
+  vertical-align: top;
   margin: 0 9px;
+}
+.hud-prompt .pc:first-child {
+  margin-left: 0;
+}
+.hud-prompt .pc:last-child {
+  margin-right: 0;
 }
 .hud-prompt .pc-sep {
   font-size: 0;
+  line-height: 0;
 }
 .hud-prompt strong {
   color: var(--sign);

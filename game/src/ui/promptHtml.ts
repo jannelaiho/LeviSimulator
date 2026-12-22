@@ -1,6 +1,7 @@
 import { stripEmoji } from "./theme";
 
-const KEY_RE = /^(Hold )?([A-Z0-9]|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;
+const KEY_RE = /^(Hold )?([A-Z0-9]|WASD|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;
+const NEXT_KEY = / · (?=(?:Hold )?<b>)/;
 
 let lastIn = "",
   lastChunks = false,
@@ -18,10 +19,9 @@ export function promptHtml(p: string, chunks = false): string {
 function build(p: string, chunks: boolean): string {
   const html = stripEmoji(p)
     .replace(/<b>([^<]*)<\/b>/g, (m, t: string) => (KEY_RE.test(t) ? m : `<strong>${t}</strong>`))
-    .replace(/<\/b>:/g, '</b><i class="kc-sep">:</i>');
-  if (!chunks || !html.includes(" · ")) return html;
-  return html
-    .split(" · ")
-    .map((part) => `<span class="pc">${part}</span>`)
-    .join('<span class="pc-sep"> · </span>');
+    .replace(/<\/b>:(\s*)(\p{Ll})?/gu, (_, gap: string, first = "") => `</b><i class="kc-sep">:</i>${gap}${first.toUpperCase()}`);
+  if (!chunks) return html;
+  const actions = html.split(NEXT_KEY);
+  if (actions.length < 2) return html;
+  return actions.map((part) => `<span class="pc">${part}</span>`).join('<span class="pc-sep"> · </span>');
 }

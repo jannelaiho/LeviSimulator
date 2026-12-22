@@ -75,7 +75,7 @@ export class XcGlue {
     registerAction({
       id: "xc:course",
       priority: PRIORITY.event - 5,
-      label: (s) => (this.nearStart(s) && !s.xc?.race ? (onXc(s) ? `Start the ${len} time trial` : "Latu time trial: put XC skis on first") : null),
+      label: (s) => (this.nearStart(s) && !s.xc?.race ? (onXc(s) ? `Start the ${len} time trial` : "Put XC skis on for the time trial") : null),
       holdLabel: (s) => (this.nearStart(s) && !s.xc?.race && onXc(s) ? "Race Pappa Pertti (82)" : null),
       at: () => {
         const c = this.net.course;

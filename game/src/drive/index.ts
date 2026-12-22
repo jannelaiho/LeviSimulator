@@ -468,7 +468,7 @@ export class DriveSystem {
     const d = driveOf(s);
     const p = s.player;
     if (p.mode !== "drive" || s.blackout) return null;
-    if (d.ride && d.current < 0) return { text: `riding with ${esc(d.ride.nick)}` };
+    if (d.ride && d.current < 0) return { text: `Riding with ${esc(d.ride.nick)}` };
     const v = d.current >= 0 ? currentVehicle(s) : null;
     if (!v) return { text: "" };
     if (d.police && d.police.phase === "chase")

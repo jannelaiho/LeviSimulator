@@ -229,6 +229,7 @@ export class Graphics {
       ao: stylePrefs.lighting ? s.ao : 0,
       line: s.outlines && stylePrefs.outlines ? 1 : 0,
       lineFar: s.ao > 0 ? 150 : 110,
+      allowed: stylePrefs.outlines,
     });
     const want = !!c && (look.line > 0 || look.ao > 0);
     if (want && !this.style) this.style = new StylePass(s.msaa);
@@ -267,7 +268,7 @@ export class Graphics {
   private resize(): void {
     if (this.art.screen) {
       const r = this.renderer.getPixelRatio();
-      this.art.screen.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r));
+      this.art.screen.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r), this.spec.msaa);
     }
     if (!this.composer) return;
     const pr = this.renderer.getPixelRatio();

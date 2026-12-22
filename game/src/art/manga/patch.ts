@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 // Materials write flat albedo plus a light level instead of shaded colour; the ink pass turns both into ink.
+// styleL.w is 1 only while the ink pass draws: portraits and video pictures keep normal shading.
 // Alpha: 0.4..1 is shade..sunlit, 0.3..0 is lamplight. Normal blending pulls alpha towards 1, which stays "sunlit".
 export function patchChunks(): void {
   const C = THREE.ShaderChunk as Record<string, string>;
@@ -10,7 +11,7 @@ vec3 mangaE = reflectedLight.directDiffuse * PI / max( material.diffuseColor, ve
 `;
   C.opaque_fragment += `
 #ifdef MANGA_LIT
-{
+if ( styleL.w > 0.5 ) {
   vec3 pAlb = max( diffuseColor.rgb, vec3( 2e-3 ) );
   #if NUM_DIR_LIGHTS > 0
     vec3 pDir = max( directionalLights[ 0 ].color, vec3( 1e-3 ) );

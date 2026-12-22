@@ -24,7 +24,7 @@ export default {
   shaders: { snowNormal: (today) => `surfN.xz *= 0.12;\n${today}` },
   values: {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: ROOF_SNOW_M }),
-    shadow: (today) => ({ ...today, size: 2048, radius: 1 }),
+    shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
     buildings: () => mangaBuildings,
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },

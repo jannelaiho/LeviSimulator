@@ -176,7 +176,7 @@ if (screen) {
   };
   artOnSky()?.({ hours: Number(q.get("hour")) || 12, ...day });
   camera.updateMatrixWorld();
-  screen.setSize(width, height);
+  screen.setSize(width, height, 4);
   const none = new Float32Array(4);
   const night = Number(q.get("night")) || 0;
   screen.render(renderer, {

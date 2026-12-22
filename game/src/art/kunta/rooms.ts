@@ -37,11 +37,9 @@ export const PAINTS = {
 } satisfies Record<string, Paint>;
 
 const TILED = new Set(["WC", "Toilets", "Kitchen"]);
-/** The builder lays tiles where a floor has exactly this colour. */
-const TILE_FLOOR = "#cfd6d8";
 
 export function paintOf(kind: InteriorLayout["kind"], room: Room): Paint {
-  if (room.logs) return room.name === "Sauna" ? PAINTS.sauna : PAINTS.timber;
+  if (room.built.wall === "logs") return room.name === "Sauna" ? PAINTS.sauna : PAINTS.timber;
   if (TILED.has(room.name)) return PAINTS.tiled;
   if (kind === "club") return PAINTS.club;
   if (kind === "bar") return PAINTS.pub;
@@ -50,13 +48,16 @@ export function paintOf(kind: InteriorLayout["kind"], room: Room): Paint {
 }
 
 function paintRoom(kind: InteriorLayout["kind"], room: Room): Room {
-  if (room.outdoor || (room.floor === TILE_FLOOR && kind === "club")) return room;
+  if (room.outdoor || room.name === "Ice bar") return room;
   const paint = paintOf(kind, room);
+  const { floor, wall } = room.built;
   return {
     ...room,
+    // oil paint and distemper hide the boards; the joints between them would show as light cracks
+    built: { floor, wall: wall === "panels" ? "plaster" : wall, ceil: "plaster" },
     wall: paint.wall,
-    floor: room.floor === TILE_FLOOR ? TILE_FLOOR : INKS[paint.floor],
-    ceil: kind === "club" && !room.logs ? INKS.line : INKS.paper,
+    floor: INKS[paint.floor],
+    ceil: kind === "club" && room.built.wall !== "logs" ? INKS.line : INKS.paper,
   };
 }
 

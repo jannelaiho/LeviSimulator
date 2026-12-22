@@ -27,7 +27,7 @@ const SWAP_S = 1.6;
 const CURTAIN_S = 3;
 
 /** What the sky says, written by `onSky`. */
-export const AIR = { hours: 12, cloud: 0, snow: 0, storm: 0, aurora: 0, wind: 0, fogFar: 5000 };
+export const AIR = { hours: 12, cloud: 0, snow: 0, storm: 0, aurora: 0, wind: 0, fogFar: 5000, sun: new THREE.Vector4() };
 
 const smooth = THREE.MathUtils.smoothstep;
 

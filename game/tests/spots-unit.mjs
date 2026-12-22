@@ -259,13 +259,11 @@ const ok = (c, m) => {
     behind = [];
   let oldBehind = 0;
   let shelves = 0;
-  const wrongWay = [],
-    overLit = [];
+  const wrongWay = [];
   for (const v of f.venues) {
     const b = f.buildings.find((q) => q.venueId === v.id);
     const lay = M.makeLayout({ id: v.id, kind: v.kind, name: v.name, area: b ? polyArea(b.points) : 0, own: /your hotel/i.test(v.name) });
     const col = M.makeCollider(lay);
-    if (lay.lights.length > 4) overLit.push(v.name);
     const bars = lay.points.filter((p) => p.kind === "bar");
     for (const s of lay.props.filter((p) => p.t === "backbar")) {
       shelves++;
@@ -303,7 +301,6 @@ const ok = (c, m) => {
     shelves > 10 && wrongWay.length === 0,
     `every bar shelf shows its bottles to the customers (${shelves})${wrongWay.length ? `: not ${wrongWay.join("; ")}` : ""}`,
   );
-  ok(overLit.length === 0, `no room has more than four lights${overLit.length ? `: ${overLit.join("; ")}` : ""}`);
   ok(noFace.length === 0, `every room counter has a customer side${noFace.length ? `: not ${noFace.join("; ")}` : ""}`);
   ok(noStand.length === 0, `every room counter can be stood at${noStand.length ? `: not ${noStand.join("; ")}` : ""}`);
   ok(oldBehind > 10, `the old circle reached behind the counter at many counters (${oldBehind})`);

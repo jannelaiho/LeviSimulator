@@ -18,7 +18,8 @@ A review without the heading "## Independent review of <hash>" gets it for the p
 unless it is Markdown that names other commits and not that head. A heading that is there must name that head (7 or more hex digits);
 post refuses a review written for an older commit, because the merge gate reads the latest review. A review of an
 older commit of the branch is accepted, and the output says so, when only main was merged in since: the change against
-main is then the same (as tools/open-pr.sh leaves a claude/… branch), and the head has no review of its own. --force skips that check, for a review that really covers the head although its heading names another commit.
+main is then the same (as tools/open-pr.sh leaves a claude/… branch), and the head has no review of its own and no
+blocking review came after an earlier clean one of the same commit. --force skips that check, for a review that really covers the head although its heading names another commit.
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
 A review of a pull request based on another branch than main gets a last line naming the commit it was compared with,
 which lets tools/merge-pr.sh keep the review after the parent is merged.
@@ -234,6 +235,10 @@ case "$mode" in
       reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || exit 2
       ! printf '%s\n' "$reviews" | jq -e --arg sha "$head_sha" 'any(.[][]; .commit_id == $sha and ((.body // "") | contains("Verdict:")))' >/dev/null ||
         fail "the head $head_sha already has a review of its own, which this one of the older $covers would override; pass --force if it should"
+      ! printf '%s\n' "$reviews" | jq -e --arg sha "$covers" '[.[][] | (.body // "") as $body | select($body | contains("Verdict:"))
+          | {sha: .commit_id, clean: ($body | gsub("[*_]"; "") | contains("Verdict: no blocking findings"))}]
+        | length > 0 and (.[-1].clean | not) and any(.[]; .clean and .sha == $sha)' >/dev/null ||
+        fail "the latest review found blocking problems after $covers was reviewed clean, and this one would override it; review the head $head_sha, or pass --force if the findings are settled"
       printf 'review-pr: the review is of %s; the head %s only took in main since and makes the same change, so it is accepted\n' "$covers" "$head_sha" >&2
     fi
     # The review is posted on the pushed head; commits only on this machine were not reviewed, and a plain git push

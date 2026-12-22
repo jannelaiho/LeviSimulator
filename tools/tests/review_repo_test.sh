@@ -17,6 +17,7 @@ case "$*" in
   'api repos/upstream/project/pulls/42')
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
+    [ -z "${REVIEWS:-}" ] || { printf '%s\n' "$REVIEWS"; exit; }
     printf '[[{"state":"COMMENTED","commit_id":"%s","body":"Verdict: blocking findings"}]]\n' "${REVIEWED_SHA:-old}" ;;
   'api --paginate --slurp repos/upstream/project/pulls/43/files?per_page=100') cat "$BIG" ;;
   'api repos/upstream/project/pulls/43')
@@ -134,6 +135,13 @@ accepts "$merged" "$tmp/before-main.json"
 jq '.comments[0].path = "a.txt"' "$tmp/before-main.json" >"$tmp/moved-lines.json"
 refuses "$merged" "$tmp/moved-lines.json" 'line numbers may be off'
 REVIEWED_SHA=$merged refuses "$merged" "$tmp/before-main.md" 'already has a review of its own'
+verdicts() {
+  for verdict; do jq -n --arg sha "${verdict%% *}" --arg v "${verdict#* }" '{state: "COMMENTED", commit_id: $sha, body: "**Verdict:** \($v)"}'; done | jq -sc '[.]'
+}
+found='blocking findings'
+REVIEWS=$(verdicts "$reviewed no $found" "$reviewed $found") refuses "$merged" "$tmp/before-main.md" 'the latest review found blocking problems after'
+REVIEWS=$(verdicts "$reviewed $found" "$reviewed no $found") accepts "$merged" "$tmp/before-main.md"
+REVIEWS=$(verdicts "$reviewed $found") accepts "$merged" "$tmp/before-main.md"
 BASE_REF=parent-branch refuses "$merged" "$tmp/before-main.md" 'pull request head is now'
 echo more >>b.txt
 refuses "$(save 'a change nobody reviewed')" "$tmp/before-main.md" 'pull request head is now'

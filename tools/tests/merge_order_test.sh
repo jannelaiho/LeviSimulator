@@ -122,4 +122,56 @@ order 2 'git could not try the merge'
 git --git-dir="$hub" update-ref -d refs/pull/2/head
 order 1 'could not fetch the open pull requests'
 
+# A conflict in documents alone only warns; an agent rule, or a code file beside them, still stops the run.
+git --git-dir="$hub" update-ref refs/heads/main "$base"
+git checkout -q --detach "$base"
+mkdir docs
+for f in notes.md docs/agent-notes.md; do printf 'a\nb\nc\n' >"$f"; done
+git add -A && git commit -q -m documents
+base=$(git rev-parse HEAD)
+git push -q "$hub" HEAD:refs/heads/main
+for n in 2 3; do git -c push.negotiate=false push -q -f "$hub" "$base:refs/pull/$n/head"; done
+reviews 1 08:00 'no blocking findings'
+edit() {
+  local text=$1
+  shift
+  for f; do sed -i.bak "s/b/$text/" "$f" && rm "$f.bak"; done
+  git commit -q -am "$text"
+}
+clash() {
+  git checkout -q --detach "$base"
+  edit THEIRS "$@"
+  git -c push.negotiate=false push -q -f "$hub" "HEAD:refs/pull/1/head"
+  git checkout -q -B mine "$base"
+  edit MINE "$@"
+}
+clash notes.md
+order 0 'warning: pull request https://github.com/up/project/pull/1 was reviewed first and conflicts with this one in documents'
+grep -Fxq '  notes.md' "$tmp/output"
+clash notes.md list.ts
+order 3 'pull/1 goes first'
+clash docs/agent-notes.md
+order 3 'pull/1 goes first'
+clash notes.md
+git push -q "$hub" "$(git --git-dir="$hub" rev-parse refs/pull/1/head):refs/heads/main"
+order 0 'warning: this branch conflicts with main in documents'
+clash notes.md list.ts
+git push -q -f "$hub" "$(git --git-dir="$hub" rev-parse refs/pull/1/head):refs/heads/main"
+order 3 'this branch conflicts with main in:'
+
+# A run stopped by a signal removes its refs too.
+real_git=$(command -v git)
+cat >"$tmp/bin/git" <<MOCK
+#!/bin/sh
+"$real_git" "\$@" || exit
+[ "\$1" != fetch ] || kill -"\$SIGNAL" "\$PPID"
+MOCK
+chmod +x "$tmp/bin/git"
+hash -r
+for signal in HUP:129 INT:130 TERM:143; do
+  SIGNAL=${signal%:*} order "${signal#*:}" ''
+done
+rm "$tmp/bin/git"
+hash -r
+
 echo 'PASS merge-order names the conflicting pull requests that were reviewed clean first, and only those that can merge'

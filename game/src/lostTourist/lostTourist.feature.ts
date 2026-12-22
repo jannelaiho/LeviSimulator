@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, keepStarted, recallClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
@@ -25,7 +25,7 @@ export default defineFeature("lostTourist", {
     const tourist = buildTourist();
     tourist.visible = false;
     ctx.scene.add(tourist);
-    let claimed = loadClaimed(CLAIMED_KEY);
+    let claimed = recallClaimed(CLAIMED_KEY);
     let forced: Happening | null = null;
     let today: Happening | null = null;
     let lastMinute = -1;

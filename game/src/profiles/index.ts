@@ -24,6 +24,7 @@ import { showGiftScreen } from "../gift/screen";
 import { renderFeedback } from "../feedback/form";
 import { codeValid, GIFT_IDS, giftEligible } from "../gift/gift";
 import { CloudSync } from "../cloudsave/sync";
+import { refreshTodayLines } from "../menu/todayLines";
 
 export interface Carry {
   read(id: string): unknown;
@@ -275,6 +276,7 @@ export class Profiles {
     this.bindRename();
     this.flipMenu();
     this.applyFocus();
+    refreshTodayLines();
   }
 
   private renderMarkup(list: readonly CharMeta[], act: CharMeta | null, hasSave: boolean): void {

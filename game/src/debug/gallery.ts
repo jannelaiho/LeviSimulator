@@ -1,4 +1,4 @@
-import { artOnSky, artScreen } from "../art/hooks";
+import { artOnSky, artScreen, artValue } from "../art/hooks";
 import * as THREE from "three";
 import { STYLE_L } from "../render/style";
 import { sleigh } from "../events/props";
@@ -47,6 +47,7 @@ function dressed(l: Look, wear: string | undefined): Look {
   if (wear === "knit") return shirtLook(l);
   if (wear === "fur") return { ...l, hatType: 2, feat: feat | FEAT.FUR_TRIM | FEAT.BRAIDS };
   if (wear === "flames") return { ...l, hatType: 0, feat: feat | FEAT.FLAMES };
+  if (wear === "shoveller") return artValue("snowShoveller", l);
   if (wear === "goggles") return { ...l, hatType: 0, feat: feat | FEAT.GOGGLES_UP | FEAT.BACKPACK };
   return l;
 }
@@ -88,6 +89,17 @@ if (set === "beasts") {
     const act = pick("act", i);
     if (act === "idle") idlePose(pose, 2 + i, 5, i);
     if (act === "hands") idlePose(pose, 2 + i, 2, i);
+    if (act === "shovel")
+      Object.assign(idlePose(pose, 2 + i, 0, i) ?? pose, {
+        shovel: true,
+        torsoPitch: 0.4,
+        shR: 0.95,
+        elbowR: 0.5,
+        poleR: -1,
+        shL: 1.1,
+        elbowL: 0.9,
+        armOutL: -0.3,
+      });
     if (act === "walk") walkPose(pose, 1 + i, 1.5);
     if (act === "run") walkPose(pose, 1.2 + i, 5);
     if (act === "ski") skiPose(pose, 0.35, 0, 0, 0, 1, i);
@@ -146,6 +158,7 @@ if (screen) {
   if (outdoor) scene.add(new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f4f6f8" })));
   const day = {
     twilight: 0,
+    sunDeg: 20,
     sun: 1 - (Number(q.get("night")) || 0),
     cloud: 0,
     snow: 0,

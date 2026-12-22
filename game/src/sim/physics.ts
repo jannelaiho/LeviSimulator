@@ -83,6 +83,11 @@ function collide(s: SimState, w: SimWorld, r: number): boolean {
 
 const WV = { x: 0, z: 0 };
 
+/** how far the touch stick is pushed for the full walking speed; the keys always give all of it */
+const FULL_WALK_STICK = 0.6;
+const SLOWEST_WALK = 0.35;
+const stickPace = (len: number): number => clamp(len / FULL_WALK_STICK, SLOWEST_WALK, 1);
+
 function walkTarget(s: SimState, inp: SimInput, w: SimWorld, dt: number, drunk: number): void {
   const p = s.player;
   const st = s.stats;
@@ -98,6 +103,7 @@ function walkTarget(s: SimState, inp: SimInput, w: SimWorld, dt: number, drunk: 
     const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
     const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
     let speed = inp.run && !inp.aim ? 7.8 : 3.0;
+    if (!inp.run) speed *= stickPace(len);
     if (inp.aim) speed *= 0.45;
     if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul));
     if (st.energy < 15) speed *= 0.6;
@@ -700,6 +706,7 @@ export function stepInside(s: SimState, inp: SimInput, w: SimWorld, dt: number):
     const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
     const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
     let speed = inp.run ? 4.6 : 2.4;
+    if (!inp.run) speed *= stickPace(len);
     if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul));
     if (st.energy < 15) speed *= 0.6;
     speed *= 1 - 0.35 * (st.hangover / 100);

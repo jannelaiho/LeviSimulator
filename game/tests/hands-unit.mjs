@@ -174,15 +174,22 @@ globalThis.window = { setTimeout: () => 0 };
 const { ClubFx } = await import("data:text/javascript;base64," + Buffer.from(clubOut.outputFiles[0].text).toString("base64"));
 const lugePushed = [];
 let lugeAnim = 0;
-new ClubFx({ push: (c) => lugePushed.push(c), toast() {}, startAnim: () => lugeAnim++, sfx() {}, parent: { append() {} } }).interact(
-  { kind: "luge" },
-  null,
-  null,
-);
+const lugeTold = [];
+const clubHooks = (sells) => ({
+  push: (c) => lugePushed.push(c),
+  toast: (text) => lugeTold.push(text),
+  sells: () => sells,
+  startAnim: () => lugeAnim++,
+  sfx() {},
+  parent: { append() {} },
+});
+new ClubFx(clubHooks(true)).interact({ kind: "luge" }, null, null);
 ok(
   consumeKind("jaalasi") === "drink" && lugePushed.length === 1 && lugePushed[0].type === "buy" && lugePushed[0].item === "jaalasi" && lugeAnim === 0,
   "the ice luge is a bought shot, drunk by the hand pose and not held off by a room animation",
 );
+new ClubFx(clubHooks(false)).interact({ kind: "luge" }, null, null);
+ok(lugePushed.length === 2 && lugeTold.length === 1, "a declined ice luge shot is not poured in words");
 const tiltOut = { tilt: 0, head: 0 };
 const shotTip = drinkTilt(VESSEL.shot, tiltOut).tilt;
 ok(

@@ -204,7 +204,7 @@ try {
           (window.__levi.state.bribes?.n ?? 0) >= n && {
             ...window.__levi.state.bribes,
             money: window.__levi.state.stats.money,
-            brawl: !!window.__levi.state.brawl?.putka || !!window.__levi.state.wanted?.bust,
+            brawl: !!window.__levi.state.wanted?.bust,
           },
         o.n,
         5000,

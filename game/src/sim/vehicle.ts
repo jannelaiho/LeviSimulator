@@ -1511,13 +1511,13 @@ function policeAftermath(s: SimState, pv: VehicleState | null, playerSpeed: numb
         escalate(s, "Ran from the poliisi", "★★★ You ignore the poliisi and floor it. Now it's a proper pursuit. Lose them!");
     }
   } else if (p.mode !== "drive") {
-    const still = p.speed < 1.5 && (p.mode === "walk" || p.mode === "ski") && !s.blackout && !s.brawl?.putka;
+    const still = p.speed < 1.5 && (p.mode === "walk" || p.mode === "ski") && !s.blackout;
     c.footT = still && dist < 35 && (wanted ? sees : c.warned) ? (c.footT ?? 0) + dt : 0;
     if (c.footT > 1.2) {
       c.footT = 0;
       return beginStop(s, null);
     }
-    if (dist < 150 && c.t > 1 && wanted && sees && p.mode !== "inside" && !s.blackout && !s.brawl?.putka && (!still || dist >= 35)) {
+    if (dist < 150 && c.t > 1 && wanted && sees && p.mode !== "inside" && !s.blackout && (!still || dist >= 35)) {
       fledOnFoot(s, c.x, c.z, c.yaw);
       d.police = null;
       d.policeCd = 60;
@@ -1714,7 +1714,6 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   }
   const drunk = st.intox >= 15;
   const what = drunk ? `RATTIJUOPPO, ${promille} ‰` : `Wanted ${"★".repeat(Math.max(1, stars))} (${reason.toLowerCase()})`;
-  const putka = fled || st.intox >= 45 || stars >= 3;
   let fine = Math.round(300 + st.intox * 15 + (fled ? 250 : 0) + (v?.stolen ? 150 : 0) + stars * 50);
   const paid = Math.min(Math.floor(st.money * 0.7), fine);
   st.money -= paid;
@@ -1723,7 +1722,6 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   if (v) impoundLater(s, v, w, c);
   d.heat = 0;
   clearWanted(s);
-  void putka;
   if (drunk) d.licenceBanDay = day(s);
   toast(s, `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced)` : ""}${drunk ? ", licence gone for the day" : ""}. Car impounded.`, "bad");
   void hourOfDay;

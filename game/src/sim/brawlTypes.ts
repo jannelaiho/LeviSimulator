@@ -27,7 +27,6 @@ export interface BrawlState {
   spam: number;
   calm: number;
   bans: Record<string, number>;
-  putka: { applied: boolean } | null;
   policeComing: boolean;
   msgCd: number;
   knockdowns: number;

@@ -170,7 +170,7 @@ export function rideInto(s: SimState, what: HitWhat, k: number): void {
 export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text?: string): void {
   const p = s.player;
   const b = brawlState(s);
-  if (p.mode === "inside" || p.mode === "lift" || p.mode === "drive" || b.putka || s.blackout) return;
+  if (p.mode === "inside" || p.mode === "lift" || p.mode === "drive" || s.blackout) return;
   const sp = Math.hypot(vx, vz) || 1;
   const line = text ?? pick(s, FLATTENED);
   if (p.mode === "ski" || p.mode === "crashed") {

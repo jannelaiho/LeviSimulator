@@ -50,7 +50,7 @@ export class PoliceGlue {
     };
     npcs.police.onGrab = () => {
       const s = this.getState();
-      if (s.brawl?.putka || s.blackout) return;
+      if (s.blackout) return;
       toast(
         s,
         s.player.mode === "drive"
@@ -74,7 +74,7 @@ export class PoliceGlue {
     };
     npcs.police.onAssault = () => {
       const s = this.getState();
-      if (s.brawl?.putka || s.blackout) return;
+      if (s.blackout) return;
       escalate(s, "Assaulted a poliisi officer", '★★★ You hit a POLIISI. They radio for backup. "Tarvitaan lisää partioita!"');
     };
   }
@@ -109,7 +109,7 @@ export class PoliceGlue {
     const active = pursuitActive(s);
     const q = (s as SimState & { wanted?: unknown }).wanted ? wantedOf(s) : null;
     const o = this.orders;
-    o.active = active && !s.blackout && !s.brawl?.putka;
+    o.active = active && !s.blackout;
     o.stars = wantedStars(s);
     o.phase = q ? q.phase : "none";
     o.unseen = q ? q.unseen : 99;

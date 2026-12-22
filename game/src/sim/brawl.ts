@@ -3,14 +3,13 @@ import { isGun } from "../combat/weapons";
 import { stepWalk } from "./physics";
 import { brawlState, POLICE_HEAT } from "./brawlState";
 export { brawlState, POLICE_HEAT };
-import { BLACKOUT_FADE } from "./stats";
 import { slideBody } from "./fall";
 import { onStairs } from "./climbShape";
 import { confiscateStolenSkis } from "./stolenSkis";
 import { WEAPONS } from "../combat/weapons";
 import { isHotTubSeat } from "../world/seats";
 import { standUp } from "./sit";
-import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
+import { clamp, pick, rand, toast } from "./state";
 import { adoptArrests, markPolice, policeMarks, strikeVenue } from "./rep";
 import type { InteriorWorld, SimInput, SimState, SimWorld } from "./types";
 import {
@@ -78,7 +77,7 @@ function startSwing(s: SimState, c: Extract<BrawlCommand, { a: "swing" }>, w: Si
   const b = brawlState(s);
   const p = s.player;
   const st = s.stats;
-  if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.putka || b.eject) return;
+  if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.eject) return;
   let move: MoveId = c.move && MOVES[c.move]?.base === c.kind ? c.move : DEFAULT_MOVE[c.kind];
   if (c.kind === "punch" && !c.move) {
     const n = (b.sinceSwing ?? 9) < 0.55 ? (b.combo ?? 0) % 3 : 0;
@@ -126,7 +125,7 @@ function startDodge(s: SimState, c: Extract<BrawlCommand, { a: "dodge" }>, w: Si
   const b = brawlState(s);
   const p = s.player;
   const st = s.stats;
-  if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.putka || b.eject || (b.dodgeCd ?? 0) > 0) return;
+  if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.eject || (b.dodgeCd ?? 0) > 0) return;
   const l = Math.hypot(c.dx, c.dz);
   if (!(l > 1e-3)) return;
   b.dodge = { t: 0, dx: c.dx / l, dz: c.dz / l };
@@ -182,7 +181,7 @@ function takeHit(s: SimState, c: Extract<BrawlCommand, { a: "getHit" }>, w: SimW
   const b = brawlState(s);
   const p = s.player;
   const st = s.stats;
-  if (b.putka || b.downT > 0 || b.eject || p.mode === "lift" || (p.mode === "inside" && !fightVenue(s, w))) return;
+  if (b.downT > 0 || b.eject || p.mode === "lift" || (p.mode === "inside" && !fightVenue(s, w))) return;
   const dx = Number.isFinite(c.dx) ? c.dx : 0,
     dz = Number.isFinite(c.dz) ? c.dz : 0;
   let str = clamp(c.strength, 1, 3);
@@ -268,7 +267,7 @@ function ejectFromVenue(s: SimState, c: Extract<BrawlCommand, { a: "eject" }>, w
   const b = brawlState(s);
   const p = s.player;
   const v = fightVenue(s, w);
-  if (!v || b.eject || b.putka) return;
+  if (!v || b.eject) return;
   b.eject = { id: s.interior!.id, t: 0, why: typeof c.why === "string" ? c.why.slice(0, 60) : "" };
   b.swing = null;
   b.downT = 0;
@@ -312,15 +311,6 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
   b.msgCd -= dt;
   b.calm += dt;
   b.spam = Math.max(0, b.spam - dt * 1.2);
-
-  if (b.putka) {
-    if (!b.putka.applied && (!s.blackout || s.blackout.t >= BLACKOUT_FADE)) {
-      b.putka.applied = true;
-      wakeAtPoliceStation(s, w);
-    }
-    if (b.putka.applied && !s.blackout) b.putka = null;
-    return !!b.putka;
-  }
 
   if ((s as SimState & { wanted?: WantedState }).wanted?.bust) return stepBust(s, w, dt);
 
@@ -551,7 +541,7 @@ const THROWN = ["Face first into the snowbank.", "The snow breaks your fall. Mos
 function arrest(s: SimState, w: SimWorld, vx?: number, vz?: number): void {
   const b = brawlState(s);
   const p = s.player;
-  if (b.putka || p.mode === "inside") return;
+  if (p.mode === "inside") return;
   const wq = wantedOf(s);
   if (wq.bust) return;
   const level = Math.max(wq.level, b.heat >= 90 ? 3 : b.heat >= POLICE_HEAT ? 2 : 1);
@@ -660,59 +650,6 @@ function stepBust(s: SimState, w: SimWorld, dt: number): boolean {
       break;
   }
   return true;
-}
-
-function wakeAtPoliceStation(s: SimState, w: SimWorld): void {
-  const b = brawlState(s);
-  const p = s.player;
-  const st = s.stats;
-  const h = hourOfDay(s);
-  let target = (day(s) - 1) * 1440 + 8 * 60;
-  if (h >= 4) target += 1440;
-  if (!s.clockShared) s.time = Math.max(s.time, target);
-  st.hangover = clamp(st.intox * 1.1 + st.hangover * 0.3 + 25, 0, 100);
-  st.intox = 0;
-  st.energy = clamp(70 - st.hangover * 0.3, 10, 100);
-  st.warmth = 95;
-  const paid = Math.min(st.money, 120);
-  st.money -= paid;
-  st.fun += 8;
-  b.heat = 0;
-  b.knockdowns = 0;
-  b.dignity = clamp(b.dignity - 15, 0, 100);
-  b.bans = {};
-  const at = policeDoor(w);
-  p.x = at.x;
-  p.z = at.z;
-  p.y = w.heightAt(p.x, p.z);
-  p.yaw = at.yaw;
-  p.mode = "walk";
-  p.vx = p.vy = p.vz = 0;
-  p.liftId = null;
-  p.venueId = null;
-  s.interior = null;
-  toast(
-    s,
-    s.clockShared
-      ? "A few hours in the putka, or so it felt. The cell had better heating than your hotel."
-      : "You spent the night in the putka. The cell had better heating than your hotel.",
-    "drunk",
-  );
-  if (paid > 0) toast(s, `Release paperwork, breakfast and "administrative costs": €${paid}.`, "bad");
-}
-
-export function policeDoor(w: SimWorld): { x: number; z: number; yaw: number } {
-  const f = w.features;
-  const sp = f.spawns.find((q) => q.id === "village") ?? f.spawns[0] ?? { x: 0, z: 0 };
-  let x = sp.x - 40;
-  let z = sp.z + 35;
-  for (let i = 0; i < 12; i++) {
-    const pos = { x, y: 0, z };
-    if (!w.collide(pos, 0.6)) break;
-    x += 4;
-    z -= 3;
-  }
-  return { x, z, yaw: Math.atan2(-(sp.x - x), -(sp.z - z)) };
 }
 
 const KNOCKED = [

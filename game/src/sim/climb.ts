@@ -1,5 +1,5 @@
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
-import { CK, onShape, rayShape, STAIR_ID, slopeAt, surfaceAt, type ClimbShape } from "./climbShape";
+import { CK, onShape, rayShape, STAIR_ID, SWEPT_ID, slopeAt, surfaceAt, type ClimbShape } from "./climbShape";
 import { rand } from "./state";
 import { brawlState } from "./brawlState";
 import { crash } from "./crashState";
@@ -338,7 +338,7 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     }
     return false;
   }
-  if (!handsFree(s)) return false;
+  if (!handsFree(s) || p.perch?.id === SWEPT_ID) return false;
   const mvx = sp > 0.5 ? p.vx / sp : dx,
     mvz = sp > 0.5 ? p.vz / sp : dz;
   const h = probe(s, w, mvx, mvz, 0.85) ?? probe(s, w, dx, dz, 0.85);
@@ -682,7 +682,8 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
   if (!n && !p.perch) return ground;
   // Feet above the eaves are over the roof: a pitch rising faster than you climb it must not leave you inside it.
   const t = topUnder(p.x, p.z, p.y + STEP + 0.02, true);
-  if (t.sh && t.y > ground + 0.02) {
+  const pastLadder = p.perch?.id === SWEPT_ID && t.sh?.id === STAIR_ID;
+  if (t.sh && !pastLadder && t.y > ground + 0.02) {
     let y = t.y;
     const stair = t.sh.ck === CK.stair;
     const climb = slopeAt(t.sh, p.x, p.z) * Math.hypot(p.vx + p.stumbleX, p.vz + p.stumbleZ);

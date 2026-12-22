@@ -1,5 +1,6 @@
 import { toast } from "../sim/state";
 import { CA } from "../sim/climb";
+import { SWEPT_ID } from "../sim/climbShape";
 import { addHeat } from "../sim/wanted";
 import type { SimState } from "../sim/types";
 import { MAX_CM, MAX_PARTS } from "./wire";
@@ -76,7 +77,7 @@ function sweep(s: SimState, c: Extract<RoofCommand, { a: "swept" }>): void {
     fz: c.z,
     nx: c.nx,
     nz: c.nz,
-    id: -1,
+    id: SWEPT_ID,
   };
   p.vx = p.vz = 0;
   p.jumpWind = undefined;

@@ -169,17 +169,20 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
   const go = (sec, inp, until = () => false) => {
     for (let t = 0; t < sec && !until(); t += 1 / 60) M.step(s, inp(t), [], world, 1 / 60);
   };
-  go(0.2, () => keys({ camYaw: yaw }));
-  go(
-    1,
-    (t) => keys({ camYaw: yaw, forward: 1, jumpCharge: true, jump: t < 0.01, jumpHeld: t < 0.01, jumpRelease: t > 0.01 }),
-    () => p.clm,
-  );
-  go(
-    25,
-    () => keys({ camYaw: yaw }),
-    () => !p.clm,
-  );
+  const climbUp = () => {
+    go(0.2, () => keys({ camYaw: yaw }));
+    go(
+      1,
+      (t) => keys({ camYaw: yaw, forward: 1, jumpCharge: true, jump: t < 0.01, jumpHeld: t < 0.01, jumpRelease: t > 0.01 }),
+      () => p.clm,
+    );
+    go(
+      25,
+      () => keys({ camYaw: yaw }),
+      () => !p.clm,
+    );
+  };
+  climbUp();
   const up = p.y > roof.faces[0].eaveY - 0.5;
   go(
     14,
@@ -198,24 +201,23 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
     up && ridge && walked > 1.5 && Faces.faceAt(roof, p.x, p.z) && p.mode === "walk",
     `${roof.key}: up the ladder through a metre of snow, to the ridge and along it (${walked.toFixed(1)} m)`,
   );
-  if (roof.key !== "roof.square") continue;
-  go(2, () => keys({ camYaw: side }));
-  const fa = Faces.faceAt(roof, p.x, p.z);
-  if (!fa) continue;
-  const u = Faces.upOf(fa, p.x, p.z);
-  M.step(
-    s,
-    keys(),
-    [{ type: "roofload", cmd: { a: "swept", x: p.x + fa.nx * u, y: fa.eaveY, z: p.z + fa.nz * u, nx: fa.nx, nz: fa.nz, seconds: 1.5 } }],
-    world,
-    1 / 60,
-  );
-  go(
-    5,
-    () => keys(),
-    () => p.mode === "crashed" || (s.brawl?.downT ?? 0) > 0,
-  );
-  ok(!Faces.faceAt(roof, p.x, p.z) && p.y < fa.eaveY - 1.5 && p.mode === "crashed", "whoever rides the slab down ends up in the snow below");
+  const ride = (where) => {
+    const fa = Faces.faceAt(roof, p.x, p.z);
+    const u = Faces.upOf(fa, p.x, p.z);
+    const cmd = { a: "swept", x: p.x + fa.nx * u, y: fa.eaveY, z: p.z + fa.nz * u, nx: fa.nx, nz: fa.nz, seconds: 1.5 };
+    M.step(s, keys(), [{ type: "roofload", cmd }], world, 1 / 60);
+    go(
+      5,
+      () => keys({ camYaw: yaw, forward: 1 }),
+      () => p.mode === "crashed" || (s.brawl?.downT ?? 0) > 0,
+    );
+    ok(p.y < fa.eaveY - 1.5 && p.mode === "crashed", `${roof.key}: whoever rides the slab down ${where} ends up in the snow below`);
+  };
+  ride("from the ridge");
+  Object.assign(p, { mode: "walk", x, z, y: w.world.heightAt(x, z), yaw, grounded: true, perch: null, crashT: 0, vx: 0, vz: 0 });
+  climbUp();
+  go(0.5, () => keys({ camYaw: yaw, forward: 1 }));
+  ride("above the ladder");
 }
 
 {

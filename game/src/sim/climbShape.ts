@@ -14,6 +14,7 @@ export const CK = {
 } as const;
 
 export const STAIR_ID = -2;
+export const SWEPT_ID = -7;
 
 export function onStairs(p: { perch?: { id: number } | null }): boolean {
   return p.perch?.id === STAIR_ID;

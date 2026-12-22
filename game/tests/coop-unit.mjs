@@ -79,6 +79,8 @@ function room() {
           p.tokenT = clock;
           if (!p.online || p.limited || p.tokens < 1) return false;
           p.tokens--;
+          if (op === "roster") assert.ok(!data.some((v) => v < 0), "a member list holds only real numbers");
+          if (op === "prog" && data.length > 2) assert.ok(data[2] >= 0 && !data.slice(3).some((v) => String(v).includes("-")), "so does the relay's state");
           const m = validQuest(op, qid, data);
           if (m) queue.push([{ id: p.id, nick: p.nick }, m]);
           else refused.push([op, qid, data]);
@@ -634,6 +636,30 @@ for (const [away, back] of [
   ["close", "open"],
   ["drop", "resume"],
 ]) {
+  const { a, b, pass } = relay();
+  b.ski(120);
+  a.drop();
+  pass(2);
+  assert.ok(b.pass(a));
+  pass(2);
+  b[away]();
+  pass(3);
+  a.resume();
+  pass(4);
+  b[back]();
+  pass(40);
+  agree(`the baton went to a leader who was away, then the other left too (${away})`, a, b);
+  assert.equal(a.group().holder, a.id, "the leader learns that they hold the baton");
+  finishRelay(a);
+  pass(3);
+  assert.deepEqual([a.paid, b.paid], [["relay"], ["relay"]], `and can finish the relay (${away})`);
+}
+
+for (const [away, back, slowLeader] of [
+  ["close", "open", false],
+  ["drop", "resume", false],
+  ["close", "open", true],
+]) {
   const r = three("group_photo");
   for (const p of [r.a, r.b, r.c]) Object.assign(p, TOP);
   r.pass(10);
@@ -644,8 +670,11 @@ for (const [away, back] of [
   r.pass(2);
   r.c[away]();
   r.pass(4);
+  r.b.limited = slowLeader;
   r.c[back]();
-  r.pass(10);
+  r.pass(3);
+  r.b.limited = false;
+  r.pass(20);
   agree(`a friend returns to the second of two photos (${away})`, r.a, r.b, r.c);
   assert.deepEqual(r.c.paid, ["group_photo"], "the first photo is not paid again");
 }

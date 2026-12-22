@@ -105,6 +105,7 @@ export default defineFeature("setups", {
           members: [self, ...ids],
           nicks: new Map(ids.map((id, i) => [id, `Testi${i + 1}`])),
           holder: self,
+          holderGuessed: false,
           passes: 0,
           legs: new Map(),
           myLeg: 0,
@@ -125,6 +126,7 @@ export default defineFeature("setups", {
           away: new Map(),
           rejoinT: 0,
           joinedAt: new Map([self, ...ids].map((id) => [id, t])),
+          backAt: -99,
         };
         quests.coop.groups.set(g.key, g);
         return true;

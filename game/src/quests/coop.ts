@@ -23,6 +23,7 @@ export interface Group {
   members: number[];
   nicks: Map<number, string>;
   holder: number;
+  holderGuessed: boolean;
   passes: number;
   legs: Map<number, number>;
   myLeg: number;
@@ -43,6 +44,7 @@ export interface Group {
   away: Map<number, number>;
   rejoinT: number;
   joinedAt: Map<number, number>;
+  backAt: number;
 }
 
 interface MemberState {
@@ -396,6 +398,7 @@ export class Coop {
       members: [host],
       nicks: new Map(),
       holder: host,
+      holderGuessed: false,
       passes: 0,
       legs: new Map(),
       myLeg: 0,
@@ -416,6 +419,7 @@ export class Coop {
       away: new Map(),
       rejoinT: 0,
       joinedAt: new Map(),
+      backAt: -99,
     };
     this.groups.set(ng.key, ng);
     return ng;
@@ -552,7 +556,7 @@ export class Coop {
     if (g.members.includes(id)) return 0;
     const byNick = g.members.find((m) => m !== this.self && g.nicks.get(m) === nick && !this.present(g, m));
     if (byNick) return byNick;
-    if (!oldId && g.members.includes(-id) && now() - (g.joinedAt.get(this.self) ?? -99) < JOIN_FRESH) return -id;
+    if (!oldId && g.members.includes(-id) && now() - g.backAt < JOIN_FRESH) return -id;
     return oldId && oldId !== this.self && g.members.includes(oldId) && this.same(g, oldId, nick) ? oldId : 0;
   }
 
@@ -615,10 +619,13 @@ export class Coop {
         if (who && m >= 0) g.legs.set(who, Math.max(g.legs.get(who) ?? 0, m));
       }
     }
-    if (passes < g.passes && g.holder === this.self && id === g.host) this.sendRelay(g);
-    if (passes < g.passes || (passes === g.passes && id !== g.host) || !g.members.includes(holder)) return;
+    const fromLeader = id === g.host;
+    const yields = g.holderGuessed && fromLeader;
+    if (passes < g.passes && fromLeader && !yields && (g.holder === this.self || g.holder === id)) this.sendRelay(g);
+    if ((passes < g.passes && !yields) || (passes === g.passes && !fromLeader) || !g.members.includes(holder)) return;
     g.passes = passes;
     g.holder = holder;
+    g.holderGuessed = false;
     if (holder === this.self) g.myLeg = Math.max(g.myLeg, g.legs.get(holder) ?? 0);
   }
 
@@ -648,6 +655,7 @@ export class Coop {
     g.passes++;
     g.legs.set(id, Math.max(g.legs.get(id) ?? 0, m));
     g.holder = target;
+    g.holderGuessed = false;
     if (target === self) g.myLeg = g.legs.get(self) ?? 0;
     if (g.members.includes(self)) {
       const all = g.members.every((q) => (g.legs.get(q) ?? 0) >= RELAY_LEG);
@@ -786,6 +794,7 @@ export class Coop {
           }
           if (g.members.length > 1) g.rejoinT = t;
           g.joinedAt.set(id, t);
+          g.backAt = t;
           g.doneSent = false;
           this.send("join", g.qid, [host, old]);
           this.h.toast(`📡 Back online: rejoining '${g.def.title}'…`, "info");
@@ -854,7 +863,10 @@ export class Coop {
         this.rekey(g, lead(g.members));
         if (mineG) this.h.toast(`👥 ${g.host === self ? "You lead" : `${this.name(g, g.host)} leads`} '${g.def.title}' now.`, "info");
       }
-      if (!g.members.includes(g.holder)) g.holder = g.host;
+      if (!g.members.includes(g.holder)) {
+        g.holder = g.host;
+        g.holderGuessed = true;
+      }
       if (!mineG) {
         if (t - g.seen > 60) this.groups.delete(g.key);
         continue;

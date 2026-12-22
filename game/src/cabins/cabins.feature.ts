@@ -38,7 +38,7 @@ import { CATALOGUE_AT, cabinLayout } from "./layout";
 
 declare module "../features/context" {
   interface Handles {
-    cabins: { doors: readonly { id: string; door: [number, number]; yaw: number }[] };
+    cabins: { doors: readonly { id: string; door: [number, number]; yaw: number }[]; refreshRooms: () => void };
   }
 }
 
@@ -484,6 +484,14 @@ export default defineFeature("cabins", {
       return seat?.type === "bed" ? (cabinDef(cabin)?.name ?? null) : null;
     };
 
+    const refreshForAll = () => {
+      refreshRooms();
+      for (const r of net.remotes.map.values()) {
+        const room = r.cur?.interior;
+        if (room && parseRoom(room) && inOwnRoom(ctx.state(), room)) decor.oweDecor(room);
+      }
+    };
+
     let lastState: SimState | null = null;
     let signT = 0;
     let shelf = 0;
@@ -504,11 +512,7 @@ export default defineFeature("cabins", {
       const finds = findsMask(findsOf(s));
       if (finds !== shelf) {
         shelf = finds;
-        refreshRooms();
-        for (const r of net.remotes.map.values()) {
-          const room = r.cur?.interior;
-          if (room && parseRoom(room) && inOwnRoom(s, room)) decor.oweDecor(room);
-        }
+        refreshForAll();
       }
       for (const p of placed) p.sign.show(hasKey(s, p.def.id));
       if (guests) {
@@ -548,6 +552,6 @@ export default defineFeature("cabins", {
       catalogueAt: CATALOGUE_AT,
     });
     ctx.onDispose(dispose);
-    return { doors: placed.map((p) => ({ id: p.def.id, door: p.door, yaw: p.yaw })) };
+    return { doors: placed.map((p) => ({ id: p.def.id, door: p.door, yaw: p.yaw })), refreshRooms: refreshForAll };
   },
 });

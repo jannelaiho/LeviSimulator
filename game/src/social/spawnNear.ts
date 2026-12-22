@@ -9,6 +9,8 @@ import { freeSpotNear } from "./freeSpot";
 
 const CLUSTER = 60;
 const JOIN_WAIT = 8;
+/** seconds: a friend who was alone in the room sent their position up to three seconds ago, and sends a new one when I join */
+const FRESH_WAIT = 0.6;
 const ROSTER_WAIT = 1.5;
 const PICK_WAIT = 25;
 const LIST_MAX = 8;
@@ -108,6 +110,7 @@ export class SpawnNear {
       const all = [...net.remotes.map.values()];
       const ready = all.filter((r) => r.cur);
       if (!all.length && this.t > 0.3) return this.finish("Nobody else here yet: starting where you left off.", true);
+      if (all.length === 1 && this.t < FRESH_WAIT) return;
       if (all.length && (ready.length === all.length || this.t > ROSTER_WAIT)) {
         if (!ready.length) return this.finish("Couldn't find the others yet: starting where you left off.", true);
         if (ready.length === 1) return this.place(ready[0].id);

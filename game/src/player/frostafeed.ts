@@ -259,6 +259,7 @@ export class FrostaFeed {
     o.overlay.append(this.sheet);
     o.net.onFeed = (m) => this.onPush(m);
     addSettingToggle(
+      "online",
       "Frostagram: offer to post snaps",
       () => this.st.prompt,
       (on) => ((this.st.prompt = on), this.save()),

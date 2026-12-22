@@ -20,7 +20,7 @@ import { BigMap } from "../maps/bigMap";
 import { HelpScreen, LoadingScreen, styleMessage, TitleScreen } from "../ui/screens";
 import { Net } from "../net";
 import { WorldClock } from "../net/worldClock";
-import { mountAudioSettings } from "../ui/audioSettings";
+import { closeAudioSettings, mountAudioSettings } from "../ui/audioSettings";
 import { onPrefs, prefs } from "../ui/prefs";
 import { ActionKeys } from "../player/actions";
 import { PromptFade } from "../player/promptFade";
@@ -123,11 +123,11 @@ export async function bootCore(g: Game): Promise<void> {
   g.map = new BigMap(g.hud.root, world);
   g.help = new HelpScreen(g.hud.root);
   mountAudioSettings();
-  mountQualitySetting();
   mountArtSetting(
     () => g.run.playing,
     () => saveGame(g),
   );
+  mountQualitySetting();
   g.controls = new Controls(renderer.domElement);
   g.avatar = new Avatar(f);
   g.avatar.heightAt = (x, z) => world.heightAt(x, z);
@@ -275,6 +275,7 @@ export function bootUi(g: Game): void {
     if (!g.run.playing) return;
     saveGame(g);
     host.get("phone").close();
+    closeAudioSettings();
     choice.close();
     if (map.isOpen) toggleMap(g, false);
     if (help.isOpen) help.toggle(false);

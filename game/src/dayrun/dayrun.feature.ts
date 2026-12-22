@@ -2,7 +2,7 @@ import { dayOf } from "../daily/clock";
 import { defineFeature, type AppContext, type FrameInfo } from "../features/context";
 import { DAY_RUN_ENABLED } from "../flags";
 import { flagsOf, GhostBodies, leanOf } from "../ghost/bodies";
-import { buildCourse, fmtTime, ghostAt, ghostTimeAt, project, Recorder, START_R, type Hit, type Run } from "../ghost/model";
+import { buildCourse, fmtTime, ghostAt, ghostSpeed, ghostTimeAt, project, Recorder, START_R, type Hit, type Run } from "../ghost/model";
 import { packRun, unpackRun } from "../ghost/proto";
 import { addTodayLine, refreshTodayLines } from "../menu/todayLines";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -18,9 +18,9 @@ import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import { popCard } from "../ui/popCard";
 import { CARD_CSS, renderCard } from "./card";
-import { COURSES, isSled, planOf, RULE_TEXT, scoreOf, shareText, standing, Tally, type DayPlan } from "./plan";
+import { COURSES, isSled, nextLine, planOf, RULE_TEXT, scoreOf, shareText, standing, Tally, type DayPlan } from "./plan";
 import { DAY_GHOSTS, type DayReply } from "./proto";
-import { type Answer, DayStore, merged, type Mine, readable, RETRY_MAX_MS, RETRY_MIN_MS, settle } from "./store";
+import { type Answer, DayStore, KEY, merged, type Mine, readable, RETRY_MAX_MS, RETRY_MIN_MS, settle } from "./store";
 
 declare module "../features/context" {
   interface Handles {
@@ -99,7 +99,14 @@ class DayRun {
     ctx.hud.root.append(this.card);
     this.pop = popCard(this.card, CARD_S);
     this.refreshPlan();
+    window.addEventListener("storage", this.otherTab);
   }
+
+  private readonly otherTab = (e: StorageEvent): void => {
+    if (e.key !== KEY) return;
+    this.store.sync();
+    this.redraw();
+  };
 
   private now(): number {
     return this.ctx.maybe("daily")?.now() ?? Date.now();
@@ -154,6 +161,7 @@ class DayRun {
       this.stop();
       return true;
     }
+    if (this.course!.kind !== "ski") this.bodies.loadSleds();
     this.phase = "count";
     this.el = -COUNT_S;
     this.shown = 0;
@@ -270,13 +278,19 @@ class DayRun {
       this.readout();
     }
     this.rec.push(this.el, p.x, p.z, p.yaw, this.judge.s, flagsOf(this.ctx.avatar.board, p), leanOf(p));
-    if (c.kind === "ski") this.drawRivals(f.clock);
+    this.drawRivals(f.clock, c.kind !== "ski");
   }
 
   private giveUp(): void {
     this.stop();
     this.set("<b>Not counted</b><i>You left the course. You can start again.</i>");
     this.outT = OUT_S;
+  }
+
+  private notFirst(): void {
+    this.set("<b>Not counted</b><i>Your first run of the day is the one that counts.</i>");
+    this.outT = OUT_S;
+    this.showResult(true);
   }
 
   private readout(): void {
@@ -290,9 +304,13 @@ class DayRun {
     this.set(`<b>${fmtTime(now)}</b><i>${[place, this.tally.note(plan.rule), start].filter(Boolean).join(" · ")}</i>`);
   }
 
-  private drawRivals(clock: number): void {
+  private drawRivals(clock: number, sled: boolean): void {
     this.bodies.begin();
-    for (const r of this.rivals) if (ghostAt(r.run, this.el, this.g)) this.bodies.add(this.g, clock);
+    for (const r of this.rivals) {
+      if (!ghostAt(r.run, this.el, this.g)) continue;
+      if (sled) this.bodies.addSled(this.g, ghostSpeed(r.run, this.el), clock);
+      else this.bodies.add(this.g, clock);
+    }
     this.bodies.end();
   }
 
@@ -303,11 +321,12 @@ class DayRun {
     const time = Math.round(run.time * 100) / 100;
     const score = scoreOf(time, this.judge.penalty + this.tally.delta(plan.rule));
     this.stop();
-    this.store.put({ who: this.who(), day: plan.day, id: plan.id, score, note: this.tally.note(plan.rule), unsent: { time, run: packRun(run) } });
+    const mine: Mine = { who: this.who(), day: plan.day, id: plan.id, score, note: this.tally.note(plan.rule), unsent: { time, run: packRun(run) } };
+    if (!this.store.putFirst(mine)) return this.notFirst();
     countDeed("dayrun", this.ctx.debugOn);
     this.ctx.maybe("daily")?.ranToday();
     this.wait = RETRY_MIN_MS;
-    this.showResult(true);
+    this.showResult(true, mine);
     refreshTodayLines();
     void this.submit();
   }
@@ -391,7 +410,7 @@ class DayRun {
 
   private standingOf(m: Mine): string {
     if (m.refused) return "not counted";
-    if (m.table) return standing(m.table.place, m.table.n);
+    if (m.table) return standing(m.table.place, m.table.n, m.day < dayOf(this.now()) ? "yesterday" : "today");
     const { link } = this.ctx.get("scores");
     if (!link.uploads) return "practice, not sent";
     return m.unsent ? "not sent yet" : "";
@@ -405,8 +424,7 @@ class DayRun {
   }
 
   private tomorrow(): string {
-    const next = this.plan && planOf(this.plan.day + 1);
-    return next ? `Tomorrow: ${next.title}${isSled(next) ? ", on a kick sled" : ""}.` : "";
+    return this.shownMine ? nextLine(this.shownMine.day, dayOf(this.now())) : "";
   }
 
   today(): TodayRun | null {
@@ -437,8 +455,7 @@ class DayRun {
     return `Run of the day: ${t.title}${n ? ` · ${n} ${n === 1 ? "has" : "have"} been down` : ""}`;
   }
 
-  showResult(auto = false): void {
-    const m = this.mine();
+  showResult(auto = false, m = this.mine()): void {
     if (!m) return;
     this.draw(m);
     this.pop.show(auto);
@@ -490,6 +507,7 @@ class DayRun {
   }
 
   dispose(): void {
+    window.removeEventListener("storage", this.otherTab);
     this.stop();
     this.pop.hide();
     this.bodies.dispose();

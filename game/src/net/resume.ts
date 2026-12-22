@@ -1,4 +1,4 @@
-import type { WireLook, WireState } from "./protocol";
+import { ROOM_CAP, type WireLook, type WireState } from "./protocol";
 
 export const RESUME_GRACE_MS = 30_000;
 
@@ -62,4 +62,11 @@ export class HeldSlots {
     for (const h of this.map.values()) if (h.pk?.includes(propId)) return true;
     return false;
   }
+}
+
+/** `others`: every other connection in the room. A dropped player's place is theirs until the hold ends. */
+export function hasPlace(tok: string | undefined, others: readonly { id: number; tok?: string }[], held: HeldSlots, cap = ROOM_CAP): boolean {
+  const inRoom = others.filter((o) => o.id > 0);
+  if (tok && (held.map.has(tok) || inRoom.some((o) => o.tok === tok))) return true;
+  return inRoom.length + held.map.size < cap;
 }

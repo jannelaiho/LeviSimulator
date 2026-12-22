@@ -1,4 +1,5 @@
 import { IOS, TOUCH } from "./device";
+import { settingGroup } from "./settingToggle";
 
 type FsDoc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
 type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
@@ -44,14 +45,14 @@ function onFsChange(cb: () => void): void {
   document.addEventListener("webkitfullscreenchange", cb);
 }
 
-const fsLabel = (short: boolean) => (isFullscreen() ? (short ? "Exit full" : "Exit full screen") : "Full screen");
+const fsLabel = () => (isFullscreen() ? "Exit full screen" : "Full screen");
 
 export function touchFullscreenEntry(parent: HTMLElement, done: () => void): void {
   if (!canFullscreen()) return;
   const b = document.createElement("div");
   b.className = "b tc-fs";
   parent.append(b);
-  onFsChange(() => (b.textContent = fsLabel(true)));
+  onFsChange(() => (b.textContent = fsLabel()));
   b.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), b.classList.add("dn")), { passive: false });
   const up = (e: TouchEvent) => {
     e.preventDefault();
@@ -84,7 +85,7 @@ export function initPwa(title: HTMLElement | null): void {
   document.head.append(st);
   if (STANDALONE) document.documentElement.classList.add("standalone");
 
-  const box = document.querySelector(".snd-panel .extra");
+  const box = settingGroup("picture");
   const fs = !TOUCH && canFullscreen();
   if (box && (fs || STANDALONE)) {
     const row = document.createElement("div");
@@ -92,7 +93,7 @@ export function initPwa(title: HTMLElement | null): void {
     if (fs) {
       const b = document.createElement("button");
       b.className = "pwa-fs";
-      onFsChange(() => (b.textContent = fsLabel(false)));
+      onFsChange(() => (b.textContent = fsLabel()));
       b.addEventListener("click", () => toggleFullscreen());
       row.append(b);
     }

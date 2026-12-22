@@ -37,13 +37,13 @@ because the game builds its shaders, colours and models as its modules load. So:
 | How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, `shaders.hillShade`, or three's chunks in `setup()` |
 | Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
 | Rooms indoors | `values.roomPlan` (wall colours, lamps; a room's `built` says what floor, walls and ceiling are made of, so new colours alone never change the construction), `values.lampBeat`, `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze`, `materials.danceFloor`, `materials.panorama` (the view from the fell-top restaurant) |
-| Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
+| Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `paving`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
 | Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks`, `signHalo`; `shaders.villageLight`; `values.stormFogTint`, `values.flakeShare` |
 | Roofs lower than the game's | set `feet` on what `bendBuilding` returns; people and loot are then drawn standing there ([drawnRoofs.ts](../world/drawnRoofs.ts)) |
 | More things in the village | `models.villageExtras`: ask `free()` for a clear spot, then `stand()` claims it |
 | The board over each venue's door | `models.venueBoard` |
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
-| Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog) |
+| Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog); a style that draws its own sun places it with [sunDisc.ts](sunDisc.ts) |
 | Shadows, outlines, snow on roofs | `values` |
 | Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
 | Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |

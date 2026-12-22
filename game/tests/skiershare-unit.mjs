@@ -107,13 +107,18 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
     scene: { add: noop },
     camera: new m.PerspectiveCamera(),
     getState: () => ({ interior: null, player: { x: 0, y: 0, z: 0, yaw: 0, mode: "walk" } }),
-    send: (msg) => out.push(...m.validNpcEntries(msg, 1, (x, z, kind) => m.npcInRange(kind, Math.hypot(x, z)))),
+    send: (msg) => {
+      messages++;
+      return out.push(...m.validNpcEntries(msg, 1, (x, z, kind) => m.npcInRange(kind, Math.hypot(x, z))));
+    },
     openText: () => null,
   });
+  let messages = 0;
   share.frame(0.1, false, false);
   share.onWire(["L", 5, 0]);
   const run = (seconds) => {
     out.length = 0;
+    messages = 0;
     for (let i = 0; i < seconds * 10; i++) share.frame(0.1, true, false);
     return out.filter((e) => e[1] === m.NPC_KIND.skier);
   };
@@ -121,6 +126,42 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
   const looks = first.filter((e) => e.length > m.NPC_HEAD_LEN);
   check(new Set(looks.map((e) => e[0])).size === pool.length, "every skier of a crowded slope is sent with its look within two seconds");
   check(looks.length === pool.length, "a look is not sent again with every pose");
+  const late = pool.slice(0, 7);
+  for (const k of late) k.active = false;
+  run(2.2);
+  for (const k of late) k.active = true;
+  const steady = run(6);
+  check(messages <= 16, `the skiers' poses share a message instead of taking turns (${messages} messages in 6 s)`);
+  check(
+    pool.every((_, i) => steady.filter((e) => e[2] === i * 300).length >= messages - 2),
+    "and every skier is in each of them",
+  );
+  players.clear();
+  run(10);
+  check(messages === 0, "nothing is sent while nobody else is in the room");
+  players.set(5, { cur: null });
+  run(2);
+  check(messages === 0, "nor to someone whose position the room does not know yet");
+  players.set(5, { cur: watcher });
+  run(0.4);
+  check(messages > 0 && out.length > 0, "someone coming is told at once");
+  const extra = ski.skiers.slice(50, 60);
+  extra.forEach((k, i) =>
+    Object.assign(k, { active: true, x: i * 3, y: 0, z: 14, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
+  );
+  run(2);
+  const at = new Map();
+  let widest = 0;
+  for (let i = 0; i < 60; i++) {
+    out.length = 0;
+    share.frame(0.1, true, false);
+    for (const e of out) {
+      widest = Math.max(widest, i - (at.get(e[0]) ?? i));
+      at.set(e[0], i);
+    }
+  }
+  check(at.size >= 24 && widest <= 5, `more skiers than one message holds each still get a pose every 0.4 s (${at.size} skiers, widest gap ${widest / 10} s)`);
+  for (const k of extra) k.active = false;
   const swapped = first.find((e) => e[2] === 1500)[0];
   pool[5].look = m.makeLook(new m.Rng(99), "ski");
   check(

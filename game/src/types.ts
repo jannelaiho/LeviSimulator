@@ -116,7 +116,8 @@ export interface World {
   pisteAt(x: number, z: number): PisteData | null;
   isOnRoad(x: number, z: number): boolean;
   isOnPath?(x: number, z: number): boolean;
-  collide(pos: THREE.Vector3, radius: number, feetY?: number, minPost?: number): boolean;
+  /** `thrown`: `feetY` is the height of a flying thing, which has no step to climb. */
+  collide(pos: THREE.Vector3, radius: number, feetY?: number, minPost?: number, thrown?: boolean): boolean;
   climbShapes?(x: number, z: number, r: number, out: import("./sim/climbShape").ClimbShape[]): number;
   forestDensityAt?(x: number, z: number): number;
   snowBankAt?(x: number, z: number): number;

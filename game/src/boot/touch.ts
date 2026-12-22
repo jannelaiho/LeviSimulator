@@ -2,6 +2,7 @@ import { radioAvailable } from "../radio/api";
 import { current, preferE, promptFor, touchTagsE } from "../player/actions";
 import { TOUCH } from "../ui/device";
 import { TouchControls } from "../ui/touch";
+import { MENU } from "../menu/names";
 import type { Game } from "./game";
 import { filmPlaying } from "../cutscene/holdSkip";
 import { overlayOpen } from "./overlays";
@@ -68,5 +69,10 @@ export const mountTouch = (g: Game): TouchControls | null => {
     indoors: () => !!g.run.state.interior,
     camera: () => g.camera,
     heightAt: (x, z) => g.world.heightAt(x, z),
+    cards: [
+      [MENU.today, () => host.get("today").show(false)],
+      [MENU.dayRecap, () => host.get("recap").soFar()],
+    ],
+    toTitle: () => g.profiles.onQuit?.(),
   });
 };

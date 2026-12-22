@@ -1,5 +1,5 @@
 import { defineFeature } from "../features/context";
-import { fmtLeft, msToReset } from "../daily/clock";
+import { dayOf, fmtLeft, msToReset } from "../daily/clock";
 import { descOf, TPL_BY_ID } from "../daily/templates";
 import { streakTag } from "../daily/streak";
 import { driveOf, taxiFee } from "../sim/vehicle";
@@ -38,28 +38,8 @@ const CSS = `
 .today .td-acts{display:flex;flex-wrap:wrap;gap:6px;margin:5px 8px 0 0}
 .today button{min-height:36px;padding:0 12px;border:1px solid var(--rule);background:transparent;color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .today button:hover,.today button:focus-visible{background:var(--sign);color:var(--ink)}
-.snd-panel .today-open{display:block;width:100%;margin:0 0 8px;min-height:36px;border:1px solid var(--rule);background:transparent;color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
-.snd-panel .today-open:hover,.snd-panel .today-open:focus-visible{background:var(--sign);color:var(--ink)}
 .today footer{display:flex;justify-content:flex-end;margin-top:8px}
 `;
-
-const ymd = (): string => {
-  const d = new Date();
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-};
-
-const seenToday = (): boolean => {
-  try {
-    return localStorage.getItem(SEEN_KEY) === ymd();
-  } catch {
-    return false;
-  }
-};
-const markSeen = (): void => {
-  try {
-    localStorage.setItem(SEEN_KEY, ymd());
-  } catch {}
-};
 
 export default defineFeature("today", {
   after: ["guide", "quests", "events"],
@@ -139,13 +119,27 @@ export default defineFeature("today", {
       if (i >= 0) quests.sections.splice(i, 1);
     });
 
+    const today = (): string => String(dayOf(ctx.maybe("daily")?.now() ?? Date.now()));
+    const seenToday = (): boolean => {
+      try {
+        return localStorage.getItem(SEEN_KEY) === today();
+      } catch {
+        return false;
+      }
+    };
+    const markSeen = (): void => {
+      try {
+        localStorage.setItem(SEEN_KEY, today());
+      } catch {}
+    };
+
     let arrived = false;
-    let waiting = false;
+    let waiting: { auto: boolean } | null = null;
 
     function show(auto: boolean): void {
       arrived = true;
       markSeen();
-      waiting = ctx.ui.overlayOpen();
+      waiting = ctx.ui.overlayOpen() ? { auto } : null;
       if (waiting) return;
       const m = model();
       const spots = new Map<string, { s: Spot; name: string; icon: string }>();
@@ -179,20 +173,10 @@ export default defineFeature("today", {
       pop.show(auto);
     }
 
-    const panel = document.querySelector(".snd-panel .extra");
-    if (panel) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "today-open";
-      b.textContent = "Today: goals, next happening";
-      b.addEventListener("click", () => show(false));
-      panel.prepend(b);
-    }
-
     let activeS = 0;
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
-      if (waiting && f.active && !ctx.ui.overlayOpen()) return show(true);
+      if (waiting && f.active && !ctx.ui.overlayOpen()) return show(waiting.auto);
       if (arrived || !f.active || inAirport(f.state)) return;
       activeS += f.dt;
       if (activeS < ARRIVE_DELAY_S || ctx.ui.overlayOpen()) return;

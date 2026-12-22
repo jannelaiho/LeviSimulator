@@ -4,6 +4,7 @@ import { drawAnimal } from "./animals";
 import { BRUSH_FS, SHOW_FS, UNLINED } from "./brush";
 import { paintedRoads, paintedRoofs, paintedWalls, roofSnow } from "./buildings";
 import { dabTexture } from "./dabs";
+import { dryGrass } from "./grass";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
 import { PAINTED_LOW_TONE, paintedTone, patchPaintedTone } from "./low";
 import { paintedMap } from "./map";
@@ -128,7 +129,7 @@ export default {
     map: paintedMap,
     roofSnow,
   },
-  models: { tree: forestTree, villageSpruce },
+  models: { tree: forestTree, villageSpruce, groundPlant: dryGrass },
   paintSky: winterAir,
   lowColor: paintedTone,
   onSky,

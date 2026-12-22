@@ -168,9 +168,6 @@ ok(
   [0, 1, 2, 3].every((t) => size(tree(t, 1)) < 160 && size(tree(t, 2)) < 420),
   "far and low graphics trees stay light",
 );
-ok(
-  size(tree(0, 0)) > size(tree(0, 2)) && size(tree(0, 2)) > size(tree(0, 1)),
-  "spruces get lighter with distance",
-);
+ok(size(tree(0, 0)) > size(tree(0, 2)) && size(tree(0, 2)) > size(tree(0, 1)), "spruces get lighter with distance");
 
 process.exit(bad ? 1 : 0);

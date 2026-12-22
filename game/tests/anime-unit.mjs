@@ -13,8 +13,8 @@ async function load(style) {
       contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
         import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
         import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
-        import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
-        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats };`,
+        import { beastMaterial } from "./src/npc/beast/material.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
+        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats, beastMaterial };`,
       resolveDir: new URL("..", import.meta.url).pathname,
       loader: "ts",
     },
@@ -63,6 +63,14 @@ const anime = await load("anime");
 
 ok(!Object.values(today.THREE.ShaderChunk).some((c) => /anime/i.test(c)) && !/anime/i.test(today.person), "today's look carries no anime code");
 ok(new today.EventAurora().mesh.material.visible, "today's look keeps the aurora event's own aurora");
+
+const coat = (m) => {
+  const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;
+  const shader = { uniforms: {}, vertexShader, fragmentShader };
+  m.beastMaterial({ value: null }, { value: 0 }).onBeforeCompile(shader);
+  return shader.fragmentShader;
+};
+ok(/furGrain\(vCoat\)/.test(coat(today)) && /\*= animeCoat\(\)/.test(coat(anime)), "animals get flat coats in the anime look only");
 
 const lights = anime.THREE.ShaderChunk;
 ok(

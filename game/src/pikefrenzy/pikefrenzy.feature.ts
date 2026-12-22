@@ -1,6 +1,7 @@
 import { defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
+import { noteOn, saveNote } from "../events/done";
 import { notify } from "../ui/notif";
 import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, windowAt, type Window } from "./rules";
 
@@ -152,6 +153,10 @@ export default defineFeature("pikefrenzy", {
         restored = w;
         if (wonKey.endsWith(`:${w.day}`)) pf.claims.restore(w.day);
       }
+      if (w && w !== restored && !net.client.isOnline && !dayShift) {
+        restored = w;
+        if (noteOn(WON_KEY, `${w.day}`) === `${w.day}`) pf.claims.restore(w.day);
+      }
       if (w && nowSec() >= remindAt && pf.claims.won(w.day)) {
         const here = net.remotes.map.size > 0 && wonKey === winKey(w.day);
         if (!here || net.sendQuest("done", PIKE_QID, [w.day, PAID])) remindAt = nowSec() + REMIND_S;
@@ -171,6 +176,8 @@ export default defineFeature("pikefrenzy", {
           storeWin(claimKey);
         }
         landed = 0;
+        const tripDay = `${Math.floor(f.state.time / 1440) + 1}`;
+        saveNote(WON_KEY, tripDay, tripDay);
         ctx.push({ type: "pike", kg: landedKg });
         ctx.toast("You landed the giant pike first! The whole lake saw it.", "good");
         phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);

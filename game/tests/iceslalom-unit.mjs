@@ -1,14 +1,20 @@
 import { build } from "esbuild";
+import { installBrowserStubs, memStorage, noop } from "./helpers/browser.mjs";
+
+const storage = memStorage();
+installBrowserStubs({ storage });
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/iceslalom/rules.ts"; export * from "./src/sim/iceField.ts";`,
+    contents: `export * from "./src/iceslalom/rules.ts"; export * from "./src/sim/iceField.ts"; export { openTrip } from "./src/events/done.ts"; export { default as feature } from "./src/iceslalom/iceslalom.feature.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
   bundle: true,
   format: "esm",
   platform: "neutral",
+  mainFields: ["module", "main"],
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });
@@ -119,5 +125,53 @@ for (const [kind, t] of Object.entries(DRIVEN)) {
 let pathM = 0;
 for (let i = 1; i < R.GATES; i++) pathM += Math.hypot(c.gates[i][0] - c.gates[i - 1][0], c.gates[i][1] - c.gates[i - 1][1]);
 ok(pathM / 7 < R.parFor("kicksled") && pathM / 17 < R.parFor("snowmobile"), "par is reachable at each vehicle's top speed");
+
+const PAID = "levi.iceslalom.paid";
+const WORLD_DAY = 620000;
+const features = { lakes: [{ ...lake.lake, id: "lake" }], roads: [], buildings: [] };
+const visit = (character, { online = false, tripDay = 5 } = {}) => {
+  R.openTrip(character);
+  const dayShift = online ? WORLD_DAY - tripDay : 0;
+  const handles = { net: { client: { isOnline: online } }, events: { setErrand: noop }, worldClock: { dayShift } };
+  let frame;
+  const sled = { id: 1, kind: "snowmobile", x: 0, z: 0 };
+  const state = {
+    time: (tripDay - 1) * 1440 + 720,
+    player: { mode: "drive", x: 0, z: 0 },
+    stats: { money: 0, fun: 0 },
+    drive: { current: 1, vehicles: [sled] },
+  };
+  const slalom = R.feature.mount({
+    get: (k) => handles[k],
+    scene: { add: noop },
+    world: { features, heightAt: () => 0 },
+    onFrame: (_stage, fn) => (frame = fn),
+    onPromptOverride: noop,
+    onDispose: noop,
+    debug: noop,
+  });
+  slalom.force(state.time + dayShift * 1440);
+  const tick = () => frame({ playing: true, paused: false, dt: 1, state });
+  tick();
+  return () => {
+    for (const [x, z] of slalom.course.gates) {
+      Object.assign(sled, { x, z });
+      tick();
+    }
+    const won = state.stats.money;
+    state.stats.money = 0;
+    return won;
+  };
+};
+const anna = {};
+const race = visit(anna);
+ok(race() > 0 && race() === 0, "a run under par is paid once a day");
+ok(storage.getItem(PAID) === null, "offline the prize is not noted for the whole browser");
+const kept = JSON.parse(JSON.stringify(anna));
+ok(visit(kept)() === 0, "after a reload the same character is not paid again that day");
+ok(visit(kept, { tripDay: 6 })() > 0, "the next day pays again");
+ok(visit({})() > 0, "another character still gets the prize that day");
+ok(visit({}, { online: true })() > 0 && visit({}, { online: true })() === 0, "online the browser remembers the prize");
+ok(storage.getItem(PAID) === String(WORLD_DAY), "and in the form the versions before read");
 
 if (bad) process.exit(1);

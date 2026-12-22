@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { chromium, devices, webkit } from "playwright";
 import * as lib from "../lib.mjs";
-import { formatResult } from "./stepResult.mjs";
+import { formatResult } from "../helpers/stepResult.mjs";
 
 const IDLE_MS = 30 * 60_000;
 const STEP_MS = 10 * 60_000;

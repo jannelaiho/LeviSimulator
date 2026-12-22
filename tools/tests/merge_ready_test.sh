@@ -34,9 +34,10 @@ case "$*" in
   'api repos/upstream/project/pulls/42')
     [ "${BROKEN:-}" != pull ] || exit 1
     sha=head
-    [ -z "${MOVED:-}" ] || [ ! -e "$T0_READ" ] || sha=moved
-    jq -n --arg sha "$sha" --argjson draft "$DRAFT" --argjson merged "${MERGED:-false}" --arg body "$BODY" --arg login "$LOGIN" --arg title "${TITLE:-fix: a change}" \
-      '{title:$title,draft:$draft,merged:$merged,body:$body,user:{login:$login},head:{ref:"feature",sha:$sha,repo:{full_name:(env.HEAD_REPO // "upstream/project")}}}' ;;
+    label='ready to merge' merged=${MERGED:-false}
+    [ ! -e "$T0_READ" ] || case "${MEANWHILE:-}" in moved) sha=moved ;; merged) merged=true ;; unlabelled) label=other ;; esac
+    jq -n --arg sha "$sha" --argjson draft "$DRAFT" --argjson merged "$merged" --arg label "$label" --arg body "$BODY" --arg login "$LOGIN" --arg title "${TITLE:-fix: a change}" \
+      '{labels:[{name:$label}],title:$title,draft:$draft,merged:$merged,body:$body,user:{login:$login},head:{ref:"feature",sha:$sha,repo:{full_name:(env.HEAD_REPO // "upstream/project")}}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100')
     jq -n --arg f "$FILE" '[[{filename:$f}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
@@ -55,6 +56,7 @@ case "$*" in
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo head ;;
   'api repos/upstream/project/commits/head/check-runs?check_name=T0&filter=all&per_page=100')
     : >"$T0_READ"
+    [ "${T0:-}" != unreadable ] || { echo 'gh: Forbidden (HTTP 403)' >&2; exit 1; }
     jq -n --arg c "${T0:-success}" '{check_runs:[{id:1,name:"T0",status:"completed",conclusion:$c,app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/5/job/6"}]}' ;;
   'api repos/upstream/project/commits/head/check-runs?per_page=100') echo '{"check_runs":[]}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
@@ -139,7 +141,13 @@ grep '^merge-ready: ' "$tmp/output" | tail -1 | grep -q 'GitHub was down' || {
   echo 'FAIL a later line hid the name of the failed GitHub call' >&2; exit 1; }
 T0=failure expect 3 'merge-ready: the T0 check on GitHub did not pass for head (failure)'
 [ ! -e "$MERGE_ARGS" ]
-MOVED=1 expect 3 'merge-ready: the head moved during the wait for the T0 check'
+T0=unreadable expect 2 'merge-ready: could not read the T0 check'
+[ ! -e "$MERGE_ARGS" ]
+MEANWHILE=moved expect 3 'merge-ready: the head moved during the wait for the T0 check'
+[ ! -e "$MERGE_ARGS" ]
+MEANWHILE=unlabelled expect 3 'merge-ready: the "ready to merge" label was taken off'
+[ ! -e "$MERGE_ARGS" ]
+MEANWHILE=merged expect 0 'was merged during the wait'
 [ ! -e "$MERGE_ARGS" ]
 BROKEN=pull expect 2 'merge-ready: could not read the pull request'
 for at in 'api repos/upstream/project/pulls/42' /files '/commits?' /check-runs /comments /reviews; do

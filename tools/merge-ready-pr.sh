@@ -119,6 +119,12 @@ t0_gate "$repo" "$pr" "$head_sha" || t0_status=$?
 [ "$t0_status" != 3 ] || { reason_given=true; exit 3; }
 [ "$t0_status" = 0 ] || gh_failed
 pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed
+if [ "$(printf '%s\n' "$pr_json" | jq -r .merged)" = true ]; then
+  printf 'merge-ready: pull request %s was merged during the wait for the T0 check; nothing to do\n' "$pr"
+  exit 0
+fi
+printf '%s\n' "$pr_json" | jq -e 'any(.labels[]; .name == "ready to merge")' >/dev/null ||
+  refuse 'the "ready to merge" label was taken off during the wait for the T0 check'
 [ "$(printf '%s\n' "$pr_json" | jq -r .head.sha)" = "$head_sha" ] ||
   refuse "the head moved during the wait for the T0 check; add the label again for the new head"
 [ "$(printf '%s\n' "$pr_json" | jq -r .draft)" = false ] || refuse "pull request was made a draft during the wait for the T0 check"

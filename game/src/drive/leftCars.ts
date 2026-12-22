@@ -135,7 +135,7 @@ export class LeftCars {
   private pages = new Map<number, number>();
   /** the page each car was last reported from */
   private from = new Map<string, number>();
-  /** somebody has come in who may not know my page */
+  /** Somebody has come in who may not know my page. */
   private tellPage = false;
 
   constructor(
@@ -172,7 +172,6 @@ export class LeftCars {
       const often = !this.asks.ok(from, now / 1000);
       this.heardPage(from, data);
       if (!often) for (const t of this.taken.values()) if (t.owner === from && t.page !== undefined) t.due = true;
-      this.tellPage = true;
       this.answerAt ||= now + (often ? ASKED_OFTEN_MS : ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS);
     } else if (op === "roster") {
       this.heardPage(from, data);
@@ -310,6 +309,7 @@ export class LeftCars {
     }
     if (this.answerAt && now >= this.answerAt) {
       for (const id of this.said.keys()) this.said.set(id, "");
+      this.tellPage = true;
       this.answerAt = 0;
     }
     const last = (v: VehicleState): number => this.drivenAt.get(v.id) ?? 0;

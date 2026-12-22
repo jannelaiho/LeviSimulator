@@ -644,7 +644,8 @@ const drive = (p, v) => {
     hear(4, "join", [], 100_000 + i * 400);
     tick(100_000 + i * 400);
   }
-  ok(sent.filter((q) => q[0] === "mark").length <= 6, "somebody who keeps asking does not keep me answering");
+  const heard = sent.map((q) => q[0]);
+  ok(heard.includes("mark") && heard.length <= 10, `somebody who keeps asking does not keep me answering (${heard.length} messages)`);
 }
 
 {

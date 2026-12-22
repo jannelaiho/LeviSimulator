@@ -2,7 +2,7 @@ import { defineFeature, type AppContext, type FrameInfo, type Handles, type Tick
 import { remoteAboard } from "../net/remotes";
 import { PRIORITY, registerAction } from "../player/actions";
 import type { SimState } from "../sim";
-import { freeSeat, SEAT_LIFT, seatAt } from "./seats";
+import { freeSeat, SEAT_LIFT, seatAt, tiltedSeat } from "./seats";
 import type { HeliPose, RemoteHelis } from "./remoteHelis";
 import { freezeInput } from "../player/freezeInput";
 import { PAX_SEATS, paxFromWire, paxToWire, type PaxWire } from "./wire";
@@ -29,7 +29,7 @@ type Marked = SimState & { heliRide?: 1 };
 
 const _pax: PaxWire = { pilot: 0, seat: 0 };
 const _seat = { x: 0, z: 0 };
-const _own = { x: 0, y: 0, z: 0, yaw: 0, landed: true };
+const _own = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, landed: true };
 const _at = { x: 0, y: 0, z: 0, r: 3 };
 
 interface Ride {
@@ -64,6 +64,8 @@ const heliOf = (k: Ride, id: number): HeliPose | null => {
     _own.y = f.y;
     _own.z = f.z;
     _own.yaw = f.yaw;
+    _own.pitch = f.pitch;
+    _own.roll = f.roll;
     _own.landed = f.landed;
     return _own;
   }
@@ -273,10 +275,7 @@ function mountWire(k: Ride): void {
     if (!paxFromWire(s.vcol, _pax)) return;
     const h = heliOf(k, _pax.pilot);
     if (!h) return;
-    seatAt(h.x, h.z, h.yaw, _pax.seat, _seat);
-    s.x = _seat.x;
-    s.z = _seat.z;
-    s.y = h.y + SEAT_LIFT;
+    tiltedSeat(h, _pax.seat, s);
     s.yaw = h.yaw;
   };
 

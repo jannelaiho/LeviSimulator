@@ -104,7 +104,12 @@ class World {
       for (const p of this.players) {
         p.x += p.vx * DT;
         p.z += p.vz * DT;
-        if (p.asleep) continue;
+        if (p.asleep) {
+          p.slept = (p.slept ?? 0) + DT;
+          continue;
+        }
+        if (p.slept) p.job.slept(p.slept);
+        p.slept = 0;
         p.job.sync(this.gone ? null : SKIER, this.now);
         for (const m of mail) if (p.online && m.from !== p.id) p.job.hear(m.from, m.op, m.data);
         p.job.update(DT, p.x, p.z, p.vx, p.vz, p.sledding);
@@ -374,9 +379,67 @@ for (const helper of [false, true]) {
   load(b);
   w.run(20);
   a.asleep = false;
+  a.job.slept(a.slept);
+  a.slept = 0;
   a.job.hear(2, "leave", [DAY, 2, 5, 10000, 10000, 0]);
   w.run(5);
   ok(b.job.cas.phase === "loaded" && !b.job.canCare(b.x, b.z) && a.job.canCare(a.x, a.z), "a driver whose phone slept does not take the skier back");
+}
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  load(a);
+  a.sledding = true;
+  a.vz = 10;
+  for (let i = 0; i < 900 && a.job.cas; i++) w.run(DT, () => beside(b, a));
+  w.run(0.3);
+  ok(a.job.hauledBy(null) && b.job.hauledBy(1), "nobody is whistled at while they slide out at the base");
+}
+
+for (const [driver, friend] of [
+  [1, 2],
+  [2, 1],
+])
+  for (const secs of [5, 12, 20, 28]) {
+    const w = new World();
+    const [a, b] = [w.join(driver), w.join(friend)];
+    w.run(1);
+    load(a);
+    w.tow(a, 6, () => beside(b, a));
+    const vz = a.vz;
+    a.vz = 0;
+    a.asleep = true;
+    w.run(secs, () => beside(b, a));
+    a.asleep = false;
+    a.vz = vz;
+    w.run(0.3);
+    const kept = a.job.cas?.phase === "loaded";
+    w.run(80, () => beside(b, a));
+    ok(kept && a.paid.length === 1 && b.paid.length === 1, `a driver (id ${driver}) whose phone was locked for ${secs} s still brings the skier in`);
+  }
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  load(a);
+  w.run(4);
+  a.asleep = true;
+  w.run(15);
+  load(b);
+  w.tow(b, 3);
+  b.sledding = false;
+  b.vz = 0;
+  w.run(3);
+  const laid = b.job.cas.phase === "down" ? b.job.cas.z : null;
+  a.asleep = false;
+  w.run(8);
+  ok(
+    laid !== null && a.job.cas.phase === "down" && apart(a, b) < 1 && Math.abs(b.job.cas.z - laid) < 1,
+    "a driver who wakes leaves the skier where a friend has laid them since",
+  );
 }
 
 {
@@ -510,6 +573,10 @@ for (const gap of [1.8, 2, 2.2]) {
   const sent = [];
   let heard = null;
   let frame = null;
+  let rescue = null;
+  let asleepMs = 0;
+  const realNow = Date.now;
+  Date.now = () => realNow() + asleepMs;
   const none = () => {};
   const gains = [];
   const state = { player: { x: 20, z: 0, vx: 0, vz: 0, yaw: 0, speed: 0, mode: "walk" }, time: SKIER.start + 2 };
@@ -538,7 +605,9 @@ for (const gap of [1.8, 2, 2.2]) {
     state: () => state,
     push: (c) => gains.push(c.cmd.amount),
     toast: none,
-    debug: none,
+    debug: (_name, r) => {
+      rescue = r;
+    },
     onDispose: none,
     onFrame: (_phase, f) => {
       frame = f;
@@ -558,6 +627,14 @@ for (const gap of [1.8, 2, 2.2]) {
   M.actionById("rescue.care").run(state);
   ok(sent.includes("rescue mark"), "and the answer is sent");
   heard(1, "P1", "leave", [DAY, 2, 0, 200, 0, 1]);
+  parts.sledHill.driving = true;
+  rescue.job.load();
+  secs(2);
+  asleepMs = 20000;
+  heard(1, "P1", "leave", [DAY, 4, 100, 200, 0, 0]);
+  ok(rescue.job.hauledBy(null), "a page that stood still counts the time before it reads what the others said meanwhile");
+  Date.now = realNow;
+  parts.sledHill.driving = false;
   Object.assign(today, { id: `${DAY + 1}:injured:0`, start: today.start + 1440, end: today.end + 1440 });
   state.time += 1440;
   state.player.mode = "drive";

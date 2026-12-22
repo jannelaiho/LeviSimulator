@@ -48,6 +48,9 @@ export function layoutChoices(
 
 export type ChoiceKey = { a: "pick"; i: number } | { a: "step"; d: 1 | -1 } | { a: "commit" } | { a: "back" } | { a: "leave" } | { a: "none" };
 
+export const refusal = (c: { price?: number; sub?: string }, money: number): string =>
+  c.price !== undefined && c.price > money ? `You need €${c.price}` : (c.sub ?? "");
+
 export function choiceKey(code: string, o: { highlighted: boolean; keyHighlighted: boolean; canBack: boolean; slots: number }): ChoiceKey {
   const d = /^(?:Digit|Numpad)([0-9])$/.exec(code);
   if (d) {

@@ -69,7 +69,8 @@
   background: linear-gradient(#3a434f, #232a33);
 }
 .pf-card .nm {
-  padding: 7px 8px 0;
+  padding: 7px 8px 0.15em;
+  margin-bottom: -0.15em;
   font: 600 18px / 1 var(--f-display);
   color: var(--paper);
   white-space: nowrap;

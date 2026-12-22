@@ -3,6 +3,9 @@ import type { Rng } from "./rng";
 import { clearSpot, type Spot } from "../ui/clearSpot";
 import { TOUCH } from "../ui/device";
 import { PlateBoxes } from "../ui/plateBoxes";
+import { soupServed } from "../peasoup/rules";
+import { EVE_PEACE_H } from "../season/christmasEve";
+import { lightNight } from "../season/evening";
 import { speechLayer, subtitles, type Sub } from "../ui/subtitles";
 import { wx } from "../weather/state";
 
@@ -335,9 +338,15 @@ const NIGHT: Partial<Record<Role, string[]>> = {
     "Last kebab or first breakfast? Philosophy!",
     "I whistled at the lights. Now they follow me. Help.",
   ],
-  partier: ["The night is young! The night is also 20 hours long here.", "Afterparty at someone's mökki! Which someone? Find out!"],
-  skier: ["Night skiing under the floodlights. Like a fridge, but faster.", "Who needs sleep when the sun doesn't come up anyway?"],
+  partier: ["Afterparty at someone's mökki! Which someone? Find out!"],
+  skier: ["Night skiing under the floodlights. Like a fridge, but faster."],
   kid: ["I'm not tired. I'm just resting my eyes for the aurora."],
+};
+
+/** Said while half the day's length is at most `half` hours. */
+const POLAR_NIGHT: Partial<Record<Role, { half: number; line: string }>> = {
+  partier: { half: 2, line: "The night is young! The night is also 20 hours long here." },
+  skier: { half: 0, line: "Who needs sleep when the sun doesn't come up anyway?" },
 };
 
 const AMBIENT_MORE = ["Kippis kippis!", "Ihan sama.", "Noh.", "Jaaha.", "Voi ei!", "Kaamos!", "Sisu!", "Hyvä hyvä."];
@@ -353,10 +362,24 @@ const SOUP_DAY: Partial<Record<Role, string[]>> = {
   patrol: ["We had soup. Fall somewhere easy, please."],
 };
 
+const EVE_DAY: Partial<Record<Role, string[]>> = {
+  local: ["They read the Christmas peace on television at noon. Nobody has honked since.", "First the sauna, then the ham. Other orders have been tried."],
+  tourist: ["Everything shuts at three today. We have a cabin, a ham and no oven instructions."],
+  driver: ["One more drive and then home. The ham has been in the oven since last night."],
+  skier: ["Last runs before the sauna. After the sauna there is a ham."],
+  kid: ["He comes TONIGHT. I am not asleep, I am on guard."],
+};
+
 export function lineFor(role: Role, rng: Rng, hour?: number): string {
+  const { season } = wx;
+  const evening = hour !== undefined && season.christmasEve && hour >= EVE_PEACE_H ? EVE_DAY[role] : undefined;
+  if (evening && rng.next() < 0.4) return rng.pick(evening);
   const night = NIGHT[role];
-  if (night && hour !== undefined && (hour >= 21 || hour < 4) && rng.next() < 0.4) return rng.pick(night);
-  const soup = wx.season.soupDay ? SOUP_DAY[role] : undefined;
+  if (night && hour !== undefined && (hour >= 21 || hour < 4) && !lightNight(season.sun) && rng.next() < 0.4) {
+    const polar = POLAR_NIGHT[role];
+    return polar && season.sun.half <= polar.half && rng.next() < 0.5 ? polar.line : rng.pick(night);
+  }
+  const soup = soupServed(season, hour) ? SOUP_DAY[role] : undefined;
   if (soup && rng.next() < 0.3) return rng.pick(soup);
   return rng.pick(LINES[role]);
 }

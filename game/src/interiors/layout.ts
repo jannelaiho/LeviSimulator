@@ -200,7 +200,7 @@ function barStage(c: BarCtx): void {
     l.prop("neon", scx, -D / 2 + 0.07, { y: 3.05, s: "KARAOKE", c: "#ff3fa4", w: 3.0, h: 0.6, yaw: FACE.south });
     l.prop("stageLights", scx, sz1 - 0.3, { y: h - 0.05, w: sw - 0.6 });
   } else l.prop("neon", scx, -D / 2 + 0.07, { y: pub ? 2.5 : 2.6, s: "KARAOKE", c: "#ff3fa4", w: pub ? 1.8 : 2.2, h: 0.5, yaw: FACE.south });
-  l.point("stage", scx, sz1 - 0.9, kara ? 2.0 : 1.5, pub ? "Open-mic karaoke" : "Grab the mic (karaoke)");
+  l.point("stage", scx, sz1 - 0.9, kara ? 2.0 : 1.5, pub ? "Sing at the open-mic karaoke" : "Grab the mic (karaoke)");
   l.spot(scx + 0.3, sz1 - 1.0, 0, "sing", 0.7, "singer", { y: 0.35, outfit: "ski" });
 }
 
@@ -334,7 +334,7 @@ function barDecor(c: BarCtx): void {
   } else windowsOn(l, -W / 2 + 4, W / 2 - 1.5, D / 2 - 0.05, 0, 2, 1.1);
   l.prop("jukebox", W / 2 - 0.5, D / 2 - 2.8, { yaw: FACE.east });
   l.solid(W / 2 - 0.45, D / 2 - 2.8, 0.7, 1.0);
-  l.point("jukebox", W / 2 - 1.2, D / 2 - 2.8, 1.0, "Jukebox: change the music");
+  l.point("jukebox", W / 2 - 1.2, D / 2 - 2.8, 1.0, "Change the music");
   toiletRoom(l, W / 2, D / 2 - 4.6, W / 2 + 2.2, D / 2 - 0.8, D / 2 - 1.6, 2.6);
   gamesRoom(l, W, D, kara ? "#6a4a5a" : wood);
 }
@@ -497,7 +497,7 @@ function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   l.light(4, h - 0.3, -1, "#2fd6ff", 6, 12, "disco");
   l.light(0, h - 0.5, 2.5, "#9a4bff", 5, 12, "pulse");
   l.light(bx, 2.6, (bz0 + bz1) / 2, "#ff9ad8", 3, 7);
-  return l.build("club", inp.id, inp.name, "Bass so loud the snow outside is vibrating. Someone is wearing sunglasses. It's polar night.", seed, {
+  return l.build("club", inp.id, inp.name, "Bass so loud the snow outside is vibrating. Someone is wearing sunglasses. Indoors.", seed, {
     hemi: { sky: "#6a4c9a", ground: "#100818", i: 0.45 },
     background: "#050308",
     spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
@@ -710,7 +710,7 @@ function fastfood(inp: LayoutInput, r: Rand, seed: number, W: number, D: number,
     if (kiosk && first) {
       l.prop("shelf", x, tz, { d: 2.2, s: "SALMIAKKI", n: hashStr(inp.id) });
       l.solid(x, tz, 0.9, 2.2);
-      l.point("shelf", x + 0.8, tz, 1.1, "Browse: ice scrapers, motor oil, salmiakki");
+      l.point("shelf", x + 0.8, tz, 1.1, "Browse ice scrapers, motor oil, salmiakki");
     } else l.table(x, tz, 2, { round: false, chair: main, top: "#f0f0f0", candle: false, pBase: 0.2 });
     first = false;
   }
@@ -833,7 +833,7 @@ function hotel(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): I
     rd = 5.0;
   l.room("Room", RX - rw / 2, -rd / 2, RX + rw / 2, rd / 2, 2.7, "#8a6a4a", "#e6dcc8", "#f4efe6", PLASTERED_ROOM);
   l.prop("liftDoor", RX, rd / 2 - 0.06, { yaw: 0, s: "room" });
-  l.point("lift", RX, rd / 2 - 0.5, 0.7, "Back down to the lobby", { x: -W / 2 + 1.2, z: liftZ, yaw: -H_PI });
+  l.point("lift", RX, rd / 2 - 0.5, 0.7, "Go back down to the lobby", { x: -W / 2 + 1.2, z: liftZ, yaw: -H_PI });
   l.prop("bed", RX - 0.9, -rd / 2 + 1.1, { w: 1.7, d: 2.1, c: "#f3f0ea", c2: "#7a2a2a" });
   l.solid(RX - 0.9, -rd / 2 + 1.1, 1.75, 2.15);
   l.seat(RX - 0.9, -rd / 2 + 1.1 + 0.8, PI, 0.55, "bed");
@@ -886,7 +886,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.point("towel", -W / 2 + 0.7, D / 2 - 1.0, 0.8, "Grab a towel");
   l.prop("cooler", W / 2 - 0.4, D / 2 - 0.5, { yaw: FACE.east });
   l.solid(W / 2 - 0.4, D / 2 - 0.5, 0.6, 0.6);
-  l.point("fridge", W / 2 - 1.0, D / 2 - 0.6, 0.9, "Sauna beer cooler (honesty box)");
+  l.point("fridge", W / 2 - 1.0, D / 2 - 0.6, 0.9, "Take a beer from the cooler (honesty box)");
   l.prop("sign", 0, D / 2 - 0.06, { y: 2.3, yaw: 0, s: "SAUNA RULES: 1. SAUNA", c: "#2a1a0a", c2: "#f0d8a8", w: 2.2, h: 0.3 });
   l.light(0, 2.4, 0, "#ffe0b0", 4, 10);
 
@@ -1030,7 +1030,7 @@ function shop(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
     if (labels[i] === "SALMIAKKI") {
       l.point("salmiakki", x + 0.8, (az0 + az1) / 2, 1.5, "Try the salmiakki");
       l.point("salmiakki", x - 0.8, (az0 + az1) / 2, 1.5, "Try the salmiakki");
-    } else l.point("shelf", x + 0.8, (az0 + az1) / 2, 1.2, `Browse: ${labels[i].toLowerCase()}`);
+    } else l.point("shelf", x + 0.8, (az0 + az1) / 2, 1.2, `Browse ${labels[i].toLowerCase()}`);
     l.spot(x + 0.8, az0 + r.range(0.5, az1 - az0 - 0.5), r.chance(0.5) ? H_PI : -H_PI, "phone", 0.2 + i * 0.2, "shopper", {
       outfit: r.chance(0.5) ? "street" : "local",
     });
@@ -1079,7 +1079,7 @@ function cabin(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.spot(-W / 2 + 2.0, 0.3, -H_PI, "talk", 0, "friend", { outfit: "local" });
   l.prop("liftDoor", W / 2 - 0.06, D / 2 - 2.6, { yaw: FACE.east, s: "sauna" });
   l.prop("sign", W / 2 - 0.07, D / 2 - 2.6, { y: 2.3, yaw: FACE.east, s: "SAUNA (LÄMPIÄÄ)", c: "#ffe3b0", c2: "#5a2a10", w: 1.2, h: 0.25 });
-  l.point("kiuas", W / 2 - 0.7, D / 2 - 2.6, 0.9, "Mökki sauna (it's heating up)");
+  l.point("kiuas", W / 2 - 0.7, D / 2 - 2.6, 0.9, "Look into the mökki sauna (it's heating up)");
   l.prop("rug", 0.5, 0.6, { w: 3.0, d: 2.0, c: "#c83a3a", c2: "#3a6ac8", y: 0.005 });
   l.prop("antlers", 0.8, -D / 2 + 0.06, { y: 2.2, yaw: FACE.south });
   l.prop("stringLights", 0, 0, { y: h - 0.2, w: W - 0.8, d: D - 0.8, n: 3, c: "#ff9ad8" });

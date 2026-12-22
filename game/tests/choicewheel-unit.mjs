@@ -19,7 +19,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { shortLabel, layoutChoices, choiceKey, stepSlot, LABEL_MAX, FLAT_MAX, RING_MAX, slotKey } = M;
+const { shortLabel, layoutChoices, refusal, choiceKey, stepSlot, LABEL_MAX, FLAT_MAX, RING_MAX, slotKey } = M;
 const { joinAt, backAt, nextAt, takeTurn } = M;
 const { counterChoices, leavesCounter, COUNTER_GROUPS, COUNTER_REST, ITEMS, venueMenu, styleMenu } = M;
 
@@ -34,6 +34,8 @@ ok(shortLabel("Salmari shot (salty liquorice vodka)") === "Salmari shot", "an as
 ok(shortLabel("Sautéed reindeer, mash & lingonberries") === "Sautéed reindeer", "a list after a comma goes");
 ok(shortLabel("Erä-Pöllö: day hunting permit (today)") === "Day hunting permit", "a seller before a colon goes");
 ok(shortLabel("📜 Black diamond, white knuckles") === "Black diamond", "emoji go");
+ok(refusal({ price: 35, sub: "€35" }, 34.6) === "You need €35", "a row that costs too much says its price");
+ok(refusal({ sub: "limit used up" }, 500) === "limit used up", "a row that is off for another reason says that reason");
 const long = shortLabel("Antidisestablishmentarianism of the reindeer herding cooperative board");
 ok(long.length <= LABEL_MAX && long.endsWith("…"), `nothing to cut at: cut at a word with … ("${long}")`);
 for (const l of ["Pohjantähti Lights (10)", "Kossu-vissy (shot + mineral water)", "Bottle service: Kuohari magnum with sparklers (VIP)"])

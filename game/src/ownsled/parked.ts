@@ -1,6 +1,6 @@
+import { nightNow } from "../render/weather";
 import * as THREE from "three";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, type VehicleModel } from "../drive/models";
-import { skyNight } from "../drive/vehicleLook";
 import type { World } from "../types";
 import { SLED_PAINTS } from "./paints";
 import type { ParkedSled } from "./share";
@@ -108,7 +108,7 @@ export class ParkedSleds {
     m.root.position.set(x, y, z);
     m.root.rotation.set(Math.atan2(front - back, 2), p.yaw, 0, "YXZ");
     m.tail.color.setHex(0x5a0a0a);
-    setModelLights(m, false, skyNight(hour));
+    setModelLights(m, false, nightNow(hour));
     setModelSnow(m, 0, 0, false);
     return this.stand(id, x, y, z, p.yaw);
   }

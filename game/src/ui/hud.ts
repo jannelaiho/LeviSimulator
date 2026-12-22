@@ -113,7 +113,7 @@ export class Hud {
       this.heat.style.display = "";
       set("heat", heat, `Heat ${Math.round(heat)}${br?.policeComing ? " · police on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
-    const euros = Math.round(st.money);
+    const euros = Math.floor(st.money);
     const nowM = performance.now();
     if (euros !== this.lastMoney) {
       this.lastMoney = euros;

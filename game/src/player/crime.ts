@@ -666,7 +666,7 @@ export class CrimeGlue implements StrikeHooks {
     for (const d of this.spots.driveways) {
       if (dist2(d.x - p.x, d.z - p.z) > 2.8 || spawnTaken(s, d.key)) continue;
       if (s.crime?.weapon?.id === "shovel") return `<b>LMB</b>: Shovel the snow (${Math.round((this.progress.get(d.key) ?? 0) * 100)}% clear)`;
-      return "Odd job: this driveway needs shovelling — grab a snow shovel (they lean by the doors)";
+      return "Odd job: clear this driveway with a snow shovel (they lean by the doors)";
     }
     return "";
   }

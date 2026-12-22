@@ -106,6 +106,8 @@ export interface WorldInternals {
   windows: ReadonlyMap<string, readonly number[]>;
   doors: readonly DoorInfo[];
   addSolids(solids: ExtraSolids): void;
+  /** Keeps shrubs and snow mounds out of a circle. */
+  clearGround(x: number, z: number, r: number): void;
   buildDeferred(): void;
   ground: {
     hf: Heightfield;
@@ -607,6 +609,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     windows: town.windows,
     doors: town.doors,
     addSolids: (solids) => void extras.push(solids),
+    clearGround: (x, z, r) => dressing.clearGround(x, z, r),
     snowBanks: bankField,
     xcTracks,
     placement: makePlacement(props, queries, extras),

@@ -12,6 +12,7 @@ import { invited, markInvited, markPlayed, playedArrival, showInvite } from "./i
 import { airportLayout, BELT_REACH, beltDistance, DESK_AT, DOORS_AT } from "./layout";
 import {
   AIRPORT_ID,
+  BACK,
   BELT_LEAVE_M,
   BELT_WAIT_S,
   beltStops,
@@ -21,6 +22,7 @@ import {
   newAirport,
   report,
   RIDES,
+  ridesFor,
   type AirportState,
   type Ride,
   type WithAirport,
@@ -32,6 +34,7 @@ export interface Airport {
   rides: Ride[];
   /** what became of this trip's bag, or null for a trip that did not start at the airport */
   bag(s: SimState): AirportState | null;
+  visit(s: SimState): void;
   onLeave(fn: (s: SimState, ride: Ride) => void): () => void;
 }
 
@@ -44,6 +47,7 @@ declare module "../features/context" {
 /** seconds of black screen on the road to Levi */
 const RIDE_MS = 2600;
 const FADE_MS = 450;
+const ENTER_FADE_MS = 150;
 const ROW = "airport:";
 /** seconds after a trip start without getting into the hall before the trip simply starts in Levi */
 const ARRIVE_GIVE_UP_S = 8;
@@ -103,7 +107,7 @@ function go(st: AirportSt, r: Ride): void {
     if (now !== s) return;
     const a = stateOf(now);
     const lost = a.bag === "waiting";
-    leave(a, r.id);
+    leave(a, r === BACK ? (a.ride ?? r.id) : r.id);
     st.profiles.save(now);
     st.veil.style.opacity = "0";
     st.riding = false;
@@ -113,13 +117,18 @@ function go(st: AirportSt, r: Ride): void {
       st.profiles.save(now);
       if (lost) st.ctx.toast(LINES.leftBag, "info");
       if (!r.silent) welcome(st);
-      for (const fn of st.leaveFns) fn(now, r);
+      if (r !== BACK) for (const fn of st.leaveFns) fn(now, r);
     });
   }, RIDE_MS);
 }
 
 function rows(st: AirportSt): MenuEntry[] {
-  return st.rides.map((r) => ({ kind: "action", id: ROW + r.id, label: r.label, price: r.price }));
+  return ridesFor(stateOf(st.ctx.state()), st.rides).map((r) => ({
+    kind: "action",
+    id: ROW + r.id,
+    label: r.label,
+    ...(r.price ? { price: r.price } : { note: "free" }),
+  }));
 }
 
 function installVeil(st: AirportSt): void {
@@ -195,6 +204,7 @@ function installBagActions(st: AirportSt): void {
       label: (s) => {
         if (!near(s, DESK_AT)) return null;
         const bag = stateOf(s).bag;
+        if (bag === "found") return null;
         return bag === "waiting" ? "Ask about your bag" : bag === "lost" ? "Report your missing bag" : "Ask about your bag again";
       },
       run: (s) => {
@@ -214,7 +224,7 @@ function installDoors(st: AirportSt): void {
       rows: () => [],
       pick: (e) => {
         if (!e.id.startsWith(ROW)) return false;
-        const r = st.rides.find((q) => ROW + q.id === e.id);
+        const r = ridesFor(stateOf(st.ctx.state()), st.rides).find((q) => ROW + q.id === e.id);
         if (r) go(st, r);
         return true;
       },
@@ -298,6 +308,14 @@ function buildApi(st: AirportSt): Airport {
       return true;
     },
     rides: st.rides,
+    visit(s) {
+      if (s.player.mode === "ski") st.ctx.push({ type: "toggleSkis" });
+      st.interiors.requestEnter(AIRPORT_ID);
+      // the hall's door is the village spawn: the jump there waits until the fade has covered the screen
+      window.setTimeout(() => {
+        if (st.ctx.state() === s && !s.interior) st.ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0 });
+      }, ENTER_FADE_MS);
+    },
     bag: (s) => (s as WithAirport).airport ?? null,
     onLeave(fn) {
       st.leaveFns.push(fn);
@@ -322,7 +340,7 @@ export default defineFeature("airport", {
     const api = buildApi(st);
     ctx.debug("airport", {
       ...api,
-      visit() {
+      visitHall() {
         ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0 });
         window.setTimeout(() => {
           stateOf(ctx.state());

@@ -1,0 +1,247 @@
+import * as THREE from "three";
+import type { ArtSkyFrame, ArtStyle } from "../hooks";
+import { AIR } from "./hour";
+import { glsl, INKS } from "./inks";
+
+const LAYER = 9;
+const LOOK_AGAIN_S = 1;
+
+const loose = new WeakSet<THREE.Material>();
+/** Shared by everything in the air. */
+const PLATE = {
+  tGround: { value: null as THREE.Texture | null },
+  tPicture: { value: null as THREE.Texture | null },
+  uPlate: { value: new THREE.Vector2(1, 1) },
+  uReach: { value: 0 },
+  uDark: { value: 0 },
+};
+
+const PARS = `
+uniform sampler2D tGround, tPicture;
+uniform vec2 uPlate;
+uniform float uReach, uDark;
+void behind( float reach ) {
+  if ( uReach / gl_FragCoord.w > reach || gl_FragCoord.z > texture2D( tGround, gl_FragCoord.xy / uPlate ).r ) discard;
+}
+vec3 atNight( vec3 ink ) { return ink * mix( vec3( 1.0 ), vec3( 0.60, 0.70, 0.78 ), uDark ); }
+// what a lamp lights behind a flake, it lights the flake too
+vec3 lampLit( vec3 ink ) { return mix( atNight( ink ), ink, smoothstep( 0.62, 0.8, texture2D( tPicture, gl_FragCoord.xy / uPlate ).a ) ); }
+float inside( float edge ) { float w = max( fwidth( edge ), 1e-4 ); return smoothstep( -0.7 * w, 0.7 * w, edge ); }
+`;
+
+/** A body in the air is one flat ink; the pen goes round all of them together, so blobs that touch become one puff. */
+const BODY = (ink: string, edge: string) => `gl_FragColor = vec4( ${ink}, inside( ${edge} ) );`;
+/** Half strength tells the line pass that this ink gets no pen line. */
+const FLECK = (ink: string, edge: string) => `float fleck = 0.5 * inside( ${edge} ); gl_FragColor = vec4( ${ink} * fleck, fleck );`;
+const PAPER = `lampLit( ${glsl(INKS.paper)} )`;
+const DRIFT = `mix( ${glsl(INKS.slush)}, atNight( ${glsl(INKS.paper)} ), uDark )`;
+
+function swap(text: string, from: string | RegExp, to: string): string {
+  const next = text.replace(from, () => to);
+  if (next === text) throw new Error("kunta: a shader of something in the air changed");
+  return next;
+}
+
+/** Hidden from the game's own picture: `Air` draws it on a plate of its own, after the lines are known. */
+function lift(m: THREE.Material): void {
+  loose.add(m);
+  m.visible = false;
+  m.depthTest = false;
+  m.blending = THREE.NormalBlending;
+}
+
+function asFleck(m: THREE.Material): void {
+  m.blending = THREE.CustomBlending;
+  m.blendEquation = m.blendEquationAlpha = THREE.MaxEquation;
+  m.blendSrc = m.blendDst = THREE.OneFactor;
+}
+
+function redraw(m: THREE.ShaderMaterial, fragment: string): void {
+  lift(m);
+  Object.assign(m.uniforms, PLATE);
+  m.fragmentShader = swap(fragment, "void main() {", `${PARS}\nvoid main() {`);
+}
+
+/** Keeps today's shape and replaces the last line, which writes the colour. */
+const lastLine = (m: THREE.ShaderMaterial, code: string) => redraw(m, swap(m.fragmentShader, /gl_FragColor = [^;]*;[\s\S]*$/, `${code}\n}`));
+
+function flakes(m: THREE.ShaderMaterial, size: string): void {
+  m.vertexShader = swap(swap(m.vertexShader, /gl_PointSize = [^;]*;/, size), "void main() {", "varying float vSeed;\nvoid main() {\nvSeed = seed;");
+  const blown = m.vertexShader.includes("vFlakeAxis");
+  redraw(
+    m,
+    `varying float vA, vSeed;
+    ${blown ? "varying vec2 vFlakeAxis;\nvarying float vStretch;" : ""}
+    void main() {
+      behind( 9.0 );
+      vec2 c = gl_PointCoord - 0.5;
+      ${blown ? "c = vec2( dot( c, vec2( -vFlakeAxis.y, vFlakeAxis.x ) ) * vStretch, dot( c, vFlakeAxis ) );" : ""}
+      ${FLECK(PAPER, "0.4 + 0.05 * sin( atan( c.y, c.x ) * 3.0 + vSeed * 40.0 ) - length( c )")}
+    }`,
+  );
+  asFleck(m);
+}
+
+const puff = (worn: string) => `
+    varying float vA;
+    void main() {
+      behind( 0.7 );
+      vec2 c = gl_PointCoord - 0.5;
+      ${BODY(PAPER, `0.44 * ${worn} - length( c )`)}
+    }`;
+
+const patched = (m: THREE.Material, key: string, code: string) => {
+  lift(m);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, PLATE);
+    sh.fragmentShader = swap(swap(sh.fragmentShader, "#include <opaque_fragment>", code), "void main() {", `${PARS}\nvoid main() {`);
+  };
+  m.customProgramCacheKey = () => key;
+};
+
+let eventAurora: THREE.IUniform = { value: 0 };
+let whiteout = { opacity: 0 };
+export const hide = (m: THREE.Material): void => void (m.visible = false);
+
+export function readSky(sky: ArtSkyFrame): void {
+  const smooth = THREE.MathUtils.smoothstep;
+  AIR.hours = sky.hours;
+  AIR.cloud = sky.cloud;
+  AIR.snow = sky.snow;
+  AIR.storm = Math.max(sky.blizzard, 0.86 * smooth(sky.snow, 0.6, 1) * smooth(sky.wind, 3.5, 11), Math.min(1, whiteout.opacity * 3));
+  AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value));
+  AIR.wind = sky.wind;
+}
+
+export const inTheAir = {
+  snowfall: (m) => flakes(m, "gl_PointSize = vA < 0.12 ? 0.0 : clamp( flakeSize * 1.6 * vStretch, uScale * ( 0.005 + 0.007 * seed * seed ), uScale * 0.032 );"),
+  snowfallNear: (m) =>
+    flakes(m, "gl_PointSize = d < 0.9 || seed > uAmt ? 0.0 : clamp( uScale * ( 0.02 + seed * 0.025 ) / max( d, 0.3 ), 1.0, uScale * 0.035 );"),
+  smoke: (m) => lastLine(m, `behind( 0.7 );\n${BODY(`atNight( ${glsl(INKS.paper)} )`, "min( a * vA, 1.0 ) - 0.22")}`),
+  cannonSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
+  breath: (m) => redraw(m, puff("smoothstep( 0.0, 0.12, vA )")),
+  skiSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
+  spindrift(m) {
+    // grey on the white snow of the day, white on the blue snow of the night
+    lastLine(m, `behind( 0.5 );\n${FLECK(DRIFT, "alpha - 0.3")}`);
+    asFleck(m);
+  },
+  snowPuffs: (m) => patched(m, "kunta-puff", `behind( 0.7 );\n${BODY(PAPER, "0.44 * smoothstep( 0.0, 0.3, opacity ) - length( vMapUv - 0.5 )")}`),
+  looseSnow(m) {
+    patched(m, "kunta-loose", `behind( 0.5 );\n${FLECK(DRIFT, "0.35 - length( gl_PointCoord - 0.5 )")}`);
+    asFleck(m);
+  },
+  coldBreath: hide,
+  aurora: hide,
+  eventAurora(m) {
+    hide(m);
+    eventAurora = m.uniforms.uAmt;
+  },
+  eventVeil(m) {
+    hide(m);
+    whiteout = m;
+  },
+  eventFlames: (m) =>
+    redraw(
+      m,
+      `varying vec4 vC;
+      void main() {
+        behind( 0.9 );
+        float r = length( gl_PointCoord - 0.5 );
+        ${BODY(`r < 0.17 ? ${glsl(INKS.butter)} : ${glsl(INKS.rust)}`, "0.36 * smoothstep( 0.0, 0.4, vC.a ) - r")}
+      }`,
+    ),
+  eventPuffs: (m) =>
+    redraw(
+      m,
+      `varying vec4 vC;
+      void main() {
+        behind( 0.7 );
+        ${BODY("lampLit( min( vC.rgb, 0.97 ) )", "0.42 * smoothstep( 0.0, 0.4, vC.a ) - length( gl_PointCoord - 0.5 )")}
+      }`,
+    ),
+  fireworks(m) {
+    redraw(
+      m,
+      `varying vec3 vC; varying float vA;
+      void main() {
+        behind( 0.9 );
+        ${FLECK("min( vC, 1.0 )", "0.1 + 0.3 * vA - length( gl_PointCoord - 0.5 )")}
+      }`,
+    );
+    asFleck(m);
+  },
+  /** A lamp is a small butter-coloured disc. */
+  lampHalos(m) {
+    const today = m.onBeforeCompile;
+    m.blending = THREE.NormalBlending;
+    m.onBeforeCompile = (sh, renderer) => {
+      today.call(m, sh, renderer);
+      sh.uniforms.uReach = PLATE.uReach;
+      sh.fragmentShader = swap(
+        `uniform float uReach;\n${sh.fragmentShader}`,
+        "#include <opaque_fragment>",
+        `if ( opacity < 0.05 || uReach / gl_FragCoord.w > 0.9 || length( gl_PointCoord - 0.5 ) > ${Math.min(0.3, 0.2 / m.size).toFixed(4)} ) discard;\ngl_FragColor = vec4( ${glsl(INKS.butter)}, 1.0 );`,
+      );
+    };
+    m.customProgramCacheKey = () => `kunta-lamp-${m.size}`;
+  },
+  signHalo: hide,
+} satisfies ArtStyle["materials"];
+
+const shown = (o: THREE.Object3D): boolean => {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+};
+
+/** Snow, smoke and spray on a plate of their own, so the pen never outlines the things behind them on top of them. */
+export class Air {
+  readonly rt = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  private readonly stage = new THREE.Scene();
+  private readonly things: THREE.Object3D[] = [];
+  private from: THREE.Scene | null = null;
+  private wait = 0;
+  private readonly note = (o: THREE.Object3D): void => {
+    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+    if (!m || !loose.has(m)) return;
+    m.visible = true;
+    o.layers.set(LAYER);
+    // its parent brings it along
+    if (!loose.has((o.parent as THREE.Mesh | null)?.material as THREE.Material)) this.things.push(o);
+  };
+
+  constructor(picture: THREE.WebGLRenderTarget) {
+    PLATE.tGround.value = picture.depthTexture;
+    PLATE.tPicture.value = picture.texture;
+    this.stage.matrixAutoUpdate = this.stage.matrixWorldAutoUpdate = false;
+  }
+
+  setSize(w: number, h: number): void {
+    this.rt.setSize(w, h);
+    PLATE.uPlate.value.set(w, h);
+  }
+
+  /** Returns whether there was anything to draw. */
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, dt: number, reach: number, dark: number): boolean {
+    this.wait -= dt;
+    if (scene !== this.from || this.wait <= 0) {
+      this.from = scene;
+      this.wait = LOOK_AGAIN_S;
+      this.things.length = 0;
+      scene.traverse(this.note);
+    }
+    const cast = this.stage.children;
+    cast.length = 0;
+    for (let i = 0; i < this.things.length; i++) if (shown(this.things[i])) cast.push(this.things[i]);
+    if (!cast.length) return false;
+    PLATE.uReach.value = reach;
+    PLATE.uDark.value = dark;
+    const eyes = camera.layers.mask;
+    camera.layers.set(LAYER);
+    renderer.setRenderTarget(this.rt);
+    renderer.clear();
+    renderer.render(this.stage, camera);
+    camera.layers.mask = eyes;
+    return true;
+  }
+}

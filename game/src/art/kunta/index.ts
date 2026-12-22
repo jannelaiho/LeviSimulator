@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
+import { hide, inTheAir, readSky } from "./air";
 import { drawAnimal } from "./animals";
 import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { groundMaterials } from "./ground";
-import { HOUR } from "./hour";
 import { INKS } from "./inks";
 import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawLampPool, drawSpark } from "./machines";
 import { townPlan } from "./map";
@@ -24,11 +24,6 @@ const mark =
     m.defines = { ...m.defines, [name]: value };
     m.needsUpdate = true;
   };
-const hide = (m: THREE.Material): void => void (m.visible = false);
-const closeWith = (line: string) => (m: THREE.ShaderMaterial) => {
-  m.fragmentShader = m.fragmentShader.replace(/}\s*$/, `${line}\n}`);
-};
-const flatPuff = closeWith("gl_FragColor.rgb = vec3( 0.97 );");
 const paper = () => new THREE.Color(INKS.paper);
 
 export default {
@@ -36,7 +31,7 @@ export default {
   css,
   screen: () => new StripScreen(sun),
   onSky(sky) {
-    HOUR.now = sky.hours;
+    readSky(sky);
     sky.group.visible = false;
     sky.light.castShadow = false;
     sun.copy(sky.light.position).normalize();
@@ -44,6 +39,7 @@ export default {
   onFrame: minding,
   shaders: { snow: () => SNOW, snowGlow: () => SNOW_GLOW, snowNormal: () => "" },
   values: {
+    flakeShare: () => 0.45,
     map: townPlan,
     roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
@@ -53,8 +49,7 @@ export default {
     snowShoveller: snowMaster,
   },
   materials: {
-    aurora: hide,
-    eventAurora: hide,
+    ...inTheAir,
     flames: (m) => void Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending }),
     trees(m) {
       m.onBeforeCompile = () => {};
@@ -76,10 +71,6 @@ export default {
     beaconIcons: drawBeaconIcon,
     people: drawCrowd,
     signs: mark("KUNTA_RAW"),
-    smoke: flatPuff,
-    cannonSpray: flatPuff,
-    breath: flatPuff,
-    skiSpray: flatPuff,
     room: paintRoomMaterials,
     roomSign: printSign,
     roomMist: cutMist,

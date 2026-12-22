@@ -388,7 +388,67 @@ set_head
 export TEST_REVIEWED="$reviewed"
 for record in '' "<!-- reviewed against: $parent -->"; do
   status=$(TEST_RECORD="$record" run_merge --rebased-after-review)
-  refused 'conflicts with the new base|the head changed after the review'
+  refused 'conflicts with the new base|the head changed after the review|the review covers only'
 done
+
+# Only the base moved to main: the reviewed head is accepted when main has all of its parent, and refused when it does not.
+base_moved() {
+  git -C "$tmp/worktree" reset -q --hard "$reviewed"
+  set_head
+  export TEST_REVIEWED="$reviewed"
+}
+new_main() {
+  git -C "$tmp/repo" checkout -q --detach "$start"
+  "$@"
+  git -C "$tmp/repo" add -A
+  git -C "$tmp/repo" commit -q -m "new main"
+  set_main
+}
+whole_parent() { edit "$tmp/repo/stack.ts" 's/p2/PARENT/'; echo guard >"$tmp/repo/guard.ts"; }
+parent_without_guard() { edit "$tmp/repo/stack.ts" 's/p2/PARENT/'; }
+no_parent() { echo unrelated >"$tmp/repo/unrelated.ts"; }
+git -C "$tmp/worktree" reset -q --hard "$parent"
+edit "$tmp/worktree/stack.ts" 's/p5/CHILD/'
+git -C "$tmp/worktree" commit -q -am "child"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+base_moved
+export TEST_RECORD="<!-- reviewed against: $parent -->"
+new_main whole_parent
+status=$(run_merge)
+reached_merge
+for missing in parent_without_guard no_parent; do
+  new_main "$missing"
+  status=$(run_merge)
+  refused 'the review covers only the change since'
+done
+status=$(TEST_RECORD='' run_merge)
+reached_merge
+
+# The same, after the child took main in, before the review and again after it.
+early=$main
+git -C "$tmp/worktree" reset -q --hard "$parent"
+git -C "$tmp/worktree" merge -q --no-edit "$early" >/dev/null
+echo own >"$tmp/worktree/own.ts"
+git -C "$tmp/worktree" add own.ts
+git -C "$tmp/worktree" commit -q -m "child"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+echo later >"$tmp/repo/later.ts"
+git -C "$tmp/repo" add later.ts
+git -C "$tmp/repo" commit -q -m "later"
+set_main
+base_moved
+git -C "$tmp/worktree" merge -q --no-edit "$main" >/dev/null
+set_head
+status=$(run_merge --rebased-after-review)
+refused 'the review covers only the change since'
+whole_parent
+git -C "$tmp/repo" add -A
+git -C "$tmp/repo" commit -q -m "parent squashed"
+set_main
+base_moved
+git -C "$tmp/worktree" merge -q --no-edit "$main" >/dev/null
+set_head
+status=$(run_merge --rebased-after-review)
+reached_merge
 
 printf '%s\n' 'PASS merge keeps a review and a test:pr record only for a patch-equivalent or cleanly replayed rebase, a stacked one included'

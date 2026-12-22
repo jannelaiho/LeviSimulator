@@ -6,7 +6,8 @@ import { animeHeads } from "./heads";
 import { edit, newMain } from "./edit";
 import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
 import { animeLamps, animeRoomPaint } from "./lamps";
-import { ANIME_LOW_TONE, animeTone, patchAnimeTone } from "./lowTier";
+import { lowShadeFrame, lowShadeWorld, patchLowShade } from "./lowShade";
+import { ANIME_LOW_TONE, animeTone, patchAnimeTone, patchLowInk } from "./lowTier";
 import { animeCloudTones, animePalette } from "./palette";
 import { animeBodyVertex, animePeople } from "./people";
 import { snowInTheAir } from "./airMaterials";
@@ -31,6 +32,7 @@ function onFrame(f: ArtFrame): void {
     const want = f.outdoor ? streaks(speed) : 0;
     rush.value += (want - rush.value) * Math.min(1, f.dt * 3);
   }
+  lowShadeFrame(f);
   if (!f.bloom || !f.picture) return;
   f.bloom.skip = false;
   f.bloom.threshold = f.outdoor ? 2.6 - 1.2 * f.night : 1.2;
@@ -52,6 +54,8 @@ export default {
   setup() {
     patchCelShading();
     patchAnimeTone();
+    patchLowInk();
+    patchLowShade();
   },
   shaders: {
     lightRamp: () => CEL_RAMP_GLSL,
@@ -125,6 +129,7 @@ export default {
   models: { layHeadlights: animeLayHeadlights },
   paintSky: animePalette,
   lowColor: animeTone,
+  onWorld: lowShadeWorld,
   onSky,
   onFrame,
 } satisfies ArtStyle;

@@ -85,5 +85,79 @@ check(Math.abs(elev(aimJam.cam) - elev(aimOpen.cam)) < 0.05, "aiming against a w
   check(slid < 0.03, `raising a gun against a wall does not leave the view sliding (${slid.toFixed(2)} m)`);
 }
 
+const DEG = 180 / Math.PI;
+const mouse = { dx: 0, dy: 0, wheel: 0 };
+{
+  const cam = new THREE.PerspectiveCamera();
+  const rig = new CameraRig(cam);
+  const pole = (x, z) => Math.hypot(x, z - 1) < 0.4;
+  const now = new THREE.Vector3();
+  const before = new THREE.Vector3();
+  let most = 0;
+  let inside = 0;
+  for (let i = 0; i < 180; i++) {
+    const x = -4 + (i / 60) * 3;
+    rig.autoFollow = false;
+    rig.update(x, 0, 0, p, mouse, 1 / 60, i / 60, 0, heightAt, pole);
+    cam.getWorldDirection(now);
+    if (i > 0) most = Math.max(most, now.angleTo(before) * DEG);
+    before.copy(now);
+    if (pole(cam.position.x, cam.position.z)) inside++;
+  }
+  check(most < 14, `walking past a pole behind you does not flip the view over in a frame (${most.toFixed(0)} degrees)`);
+  check(inside < 8, `and the camera is not left in the pole (${inside} frames)`);
+}
+{
+  const cam = new THREE.PerspectiveCamera();
+  const rig = new CameraRig(cam);
+  const skier = { ...p, mode: "ski", speed: 24, vx: 0, vz: -24 };
+  let z = 0;
+  const frame = (i) => rig.update(0, 0, (z -= 0.4), skier, mouse, 1 / 60, i / 60, 0, heightAt);
+  for (let i = 0; i < 240; i++) frame(i);
+  const before = cam.getWorldDirection(new THREE.Vector3());
+  Object.assign(skier, { mode: "crashed", yaw: Math.PI });
+  frame(240);
+  const turned = cam.getWorldDirection(new THREE.Vector3()).angleTo(before) * DEG;
+  check(turned < 2, `a fall at speed does not whip the view round (${turned.toFixed(1)} degrees in a frame)`);
+}
+{
+  const yawAfter = (fps) => {
+    const rig = new CameraRig(new THREE.PerspectiveCamera());
+    for (let i = 1; i <= fps * 1.5; i++) rig.update((i / fps) * 4, 0, 0, { ...p, yaw: 1.5 }, mouse, 1 / fps, i / fps, 0, heightAt);
+    return rig.yaw;
+  };
+  check(
+    Math.abs(yawAfter(30) - yawAfter(120)) < 0.006,
+    `the camera comes round behind you as fast at 30 as at 120 frames a second (${yawAfter(30).toFixed(3)}, ${yawAfter(120).toFixed(3)})`,
+  );
+}
+{
+  const swing = (between) => {
+    const cam = new THREE.PerspectiveCamera();
+    const rig = new CameraRig(cam);
+    const skier = { ...p, mode: "ski", speed: 24 };
+    const now = new THREE.Vector3();
+    const before = new THREE.Vector3();
+    let last = 0;
+    let sum = 0;
+    for (let i = 0; i < 480; i++) {
+      const tick = Math.floor(i / 2);
+      skier.yaw = tick * 0.02;
+      const at = between ? (i / 2) * 0.02 : skier.yaw;
+      const s = i * 0.2;
+      rig.update(0, 0, -s, skier, mouse, 1 / 120, i / 120, 0, heightAt, undefined, at);
+      cam.getWorldDirection(now);
+      const step = now.angleTo(before);
+      if (i > 240) sum += Math.abs(step - last);
+      last = step;
+      before.copy(now);
+    }
+    return sum;
+  };
+  const shaken = swing(false);
+  const smooth = swing(true);
+  check(smooth < shaken / 2, `a heading between two ticks steadies the view in a turn (${smooth.toFixed(4)} against ${shaken.toFixed(4)})`);
+}
+
 if (bad) process.exit(1);
 console.log("camerarig-unit ok");

@@ -42,6 +42,7 @@ function applyTrickRotation(root: THREE.Object3D, p: PlayerState): void {
 }
 
 const CAM_MIN_POST = 0.15;
+const TURN_SNAP = 0.3;
 const RADIUS_NEAR_PLAYER = 60;
 const TAXI_MIN_DISTANCE = 120;
 
@@ -56,7 +57,9 @@ export class FrameLoop {
   private pitch = 0;
   private indoors = false;
   private readonly pos = new THREE.Vector3();
-  private readonly prev = { x: 0, y: 0, z: 0 };
+  private readonly prev = { x: 0, y: 0, z: 0, yaw: 0 };
+  /** How far the drawn heading is from the simulated one: the drawn body stands between two ticks, and has to turn as smoothly as it moves. */
+  private turnLag = 0;
   private readonly camProbe = new THREE.Vector3();
   private readonly pushProbe = new THREE.Vector3();
   private readonly pushCollide = (x: number, z: number): { x: number; z: number } => {
@@ -185,6 +188,7 @@ export class FrameLoop {
       prev.x = p.x;
       prev.y = p.y;
       prev.z = p.z;
+      prev.yaw = p.yaw;
       controls.sample(this.phone.moveYaw ?? rig.yaw, input);
       host.tick("steer", this.tickInfo);
       host.get("tours").steer(state, input);
@@ -242,6 +246,9 @@ export class FrameLoop {
     const a = paused ? 1 : run.acc / TICK;
     if (Math.abs(p.x - prev.x) + Math.abs(p.z - prev.z) > 20) pos.set(p.x, p.y, p.z);
     else pos.set(prev.x + (p.x - prev.x) * a, prev.y + (p.y - prev.y) * a, prev.z + (p.z - prev.z) * a);
+    const turn = Math.atan2(Math.sin(p.yaw - prev.yaw), Math.cos(p.yaw - prev.yaw));
+    this.turnLag = Math.abs(turn) < TURN_SNAP ? turn * (a - 1) : 0;
+    avatar.turnLag = this.turnLag;
 
     if (!state.interior) pos.y -= feetDrop(p.mode, pos.x, pos.y, pos.z);
 
@@ -287,6 +294,7 @@ export class FrameLoop {
     applyTrickRotation(avatar.root, p);
     host.frame("player", fi);
     host.frame("beforeDrive", fi);
+    drive.turnLag = this.turnLag;
     drive.update(state, pos, dt, this.clock, paused, avatar.root);
     if (phone.backCamera && p.mode === "drive") avatar.root.visible = false;
     host.frame("afterVehicles", fi);
@@ -307,6 +315,7 @@ export class FrameLoop {
         state.stats.intox,
         world.heightAt,
         this.camBlocked,
+        p.yaw + this.turnLag,
       );
     host.frame("camera", fi);
   }

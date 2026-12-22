@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { flatSparks, flatStreak } from "../burst";
 import type { ArtStyle } from "../hooks";
 import { edit } from "./edit";
 import { ANIME_FLAKE_FS, ANIME_FLAKE_PARS_VS, ANIME_FLAKE_VS, ANIME_NEAR_FS, ANIME_NEAR_VS } from "./flakes";
@@ -99,5 +100,20 @@ export const snowInTheAir = {
   },
   fireworks(m) {
     m.fragmentShader = ANIME_BURST_FS;
+  },
+  /** A disc of pure colour with a bare white middle, once it is near enough to have one. */
+  rocketSparks(m) {
+    flatSparks(
+      m,
+      `float disc = spark();
+      float middle = step( length( gl_PointCoord - 0.5 ), 0.11 * vFade );
+      gl_FragColor = vec4( mix( vC, vec3( 1.0 ), middle ) * disc, 1.0 );`,
+    );
+  },
+  rocketStreaks(m) {
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = edit(shader.fragmentShader, "#include <opaque_fragment>", flatStreak("gl_FragColor = vec4( hue * 0.6, 1.0 );"));
+    };
+    m.customProgramCacheKey = () => "anime-rocket-streaks";
   },
 } satisfies ArtStyle["materials"];

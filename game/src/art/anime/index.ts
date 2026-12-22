@@ -126,6 +126,7 @@ export default {
     roomPlan: (today) => ({ ...today, lights: animeLamps(today) }),
     roomShade: () => [0.06],
     sunLift: () => 0,
+    rocketFlicker: () => false,
   },
   models: { layHeadlights: animeLayHeadlights },
   paintSky: animePalette,

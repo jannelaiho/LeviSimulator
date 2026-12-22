@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flatSparks, flatStreak } from "../burst";
 import { swap } from "./ground";
 import { INK_PASS } from "./page";
 
@@ -197,6 +198,22 @@ export function inkFireworks(mat: THREE.ShaderMaterial): void {
       float ink = step( dot( vC, vec3( 0.3, 0.59, 0.11 ) ), 0.6 );
       gl_FragColor = vec4( 1.0 - ink, 1.0, 1.0 - ink, 0.0 );
     }`;
+}
+
+const TONED = "float ink = step( dot( HUE, vec3( 0.3, 0.59, 0.11 ) ), 0.6 );\ngl_FragColor = vec4( 1.0 - ink, 1.0, 1.0 - ink, 0.0 );";
+
+/** New Year: the same two marks as the village's fireworks, a little larger so that they do not pass for stars or snow. */
+export function inkRocketSparks(mat: THREE.ShaderMaterial): void {
+  mark(mat);
+  flatSparks(mat, `if ( spark() < 0.5 ) discard;\n${TONED.replace("HUE", "vC")}`, { grow: 1.3, least: 0.012 });
+}
+
+export function inkRocketStreaks(mat: THREE.LineBasicMaterial): void {
+  mat.blending = THREE.NoBlending;
+  mat.onBeforeCompile = (s) => {
+    s.fragmentShader = swap(s.fragmentShader, "#include <opaque_fragment>", flatStreak(TONED.replace("HUE", "hue")));
+  };
+  mat.customProgramCacheKey = () => "manga-rocket-streaks";
 }
 
 /** The light to walk towards in a dream: a disc of paper with a ring, over everything. */

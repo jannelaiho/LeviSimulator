@@ -7,8 +7,10 @@ const out = await build({
   stdin: {
     contents: `
       export { BEASTS } from "./src/npc/beast/list.ts";
+      export { FOREST_BEASTS } from "./src/npc/beast/forest.ts";
       export { moosePose, mooseStride } from "./src/npc/beast/moose.ts";
       export { bearPose, bearStride } from "./src/npc/beast/bear.ts";
+      export { setWings } from "./src/npc/beast/birdPose.ts";
       export { BONE, BONES, installBeast } from "./src/npc/beast/data.ts";
       export { newBeastPose, resetBeastPose, solveBeast } from "./src/npc/beast/pose.ts";
       export { newDogPose, solveDog } from "./src/npc/beast/dogSolve.ts";
@@ -57,7 +59,7 @@ for (const kind of M.BEASTS) {
   ok(exact, `${kind}: every vertex's bone weights add up exactly`);
   ok(known, `${kind}: bones and corners exist`);
   ok(b.levels.length === 2 && b.levels[1].index.count < b.levels[0].index.count * 0.6, `${kind}: the far body is much lighter`);
-  const [solve, neutral] = SOLVERS[kind] ?? [M.solveBeast, M.newBeastPose()];
+  const [solve, neutral] = SOLVERS[kind] ?? [Object.values(M.FOREST_BEASTS).find((f) => f.body === kind)?.solve ?? M.solveBeast, M.newBeastPose()];
   solve(b, neutral, bones);
   const still = bones.every((m) => m.elements.every((v, i) => Math.abs(v - (i % 5 ? 0 : 1)) < 0.03));
   ok(still, `${kind}: a neutral pose leaves the sculpted body as it is`);
@@ -258,4 +260,116 @@ for (const [kind, posed, stride, speeds, still, acts] of [
   ok(JSON.stringify(pose) === JSON.stringify(M.newBeastPose()), "yeti: a reset pose carries nothing over");
 }
 
+{
+  const BIRDS = ["ptarmigan", "jay", "raven", "capercaillie", "owl"];
+  const at = new THREE.Vector3();
+  const sum = new THREE.Vector3();
+  /** Every corner of a posed body, and the bones that carry it. */
+  function* corners(g) {
+    const [p, bone, weight] = ["position", "aBone", "aWeight"].map((k) => g.getAttribute(k));
+    for (let i = 0; i < p.count; i++) {
+      sum.set(0, 0, 0);
+      let wing = false;
+      for (let k = 0; k < 4; k++) {
+        const w = weight.getComponent(i, k);
+        if (!w) continue;
+        const b = bone.getComponent(i, k);
+        wing ||= BONE.ear.includes(b) || [0, 1].some((s) => [BONE.upper[s], BONE.lower[s], BONE.foot[s]].includes(b));
+        sum.addScaledVector(at.fromBufferAttribute(p, i).applyMatrix4(bones[b]), w);
+      }
+      yield { x: sum.x, y: sum.y, z: sum.z, wing };
+    }
+  }
+  const extent = (g, wing) => {
+    let left = 0;
+    let right = 0;
+    let low = 9;
+    for (const c of corners(g)) {
+      if (c.wing === wing) low = Math.min(low, c.y);
+      if (c.wing !== wing) continue;
+      left = Math.max(left, -c.x);
+      right = Math.max(right, c.x);
+    }
+    return { left, right, low };
+  };
+  const animal = (more) => ({
+    kind: "",
+    state: "ground",
+    st: 1,
+    v: 0,
+    vy: 0,
+    alt: 0,
+    phase: 0,
+    seed: 0.2,
+    flap: 0,
+    pitch: 0,
+    roll: 0,
+    tx: 0,
+    tz: 0,
+    x: 0,
+    z: 0,
+    wings: 0,
+    beat: 0,
+    ...more,
+  });
+  for (const kind of BIRDS) {
+    const f = M.FOREST_BEASTS[kind];
+    const b = body[f.body];
+    for (const [l, g] of b.levels.entries()) {
+      M.setWings(M.resetBeastPose(pose), 0);
+      f.solve(b, pose, bones);
+      const open = extent(g, true);
+      const trunk = extent(g, false).right;
+      M.setWings(pose, 1);
+      f.solve(b, pose, bones);
+      const shut = extent(g, true);
+      ok(
+        open.right > trunk * 2.5 && shut.right < trunk * 1.75,
+        `${kind} level ${l}: the wings fold against the body (${open.right.toFixed(2)} to ${shut.right.toFixed(2)} m)`,
+      );
+      ok(Math.abs(open.left - open.right) < 0.002 && Math.abs(shut.left - shut.right) < 0.002, `${kind} level ${l}: both wings are alike`);
+    }
+    let finite = true;
+    let carried = 0;
+    for (const state of ["ground", "feed", "perch", "flit", "mob", "circle", "glide", "fly", "", "dead"])
+      for (const wings of [0, 0.4, 1])
+        for (let t = 0; t < 40; t += 1.7) {
+          const a = animal({ kind, state, wings, beat: wings, v: wings * 9, alt: wings * 3, phase: t, roll: state === "dead" ? 1.45 : 0 });
+          f.pose(M.resetBeastPose(pose), a, t);
+          f.solve(b, pose, bones);
+          if (!bones.every((m) => m.elements.every(Number.isFinite))) finite = false;
+          for (let i = 0; i < 2; i++) {
+            const hand = b.pivots[BONE.foot[i]];
+            carried = Math.max(carried, hand.clone().applyMatrix4(bones[BONE.foot[i]]).distanceTo(hand.clone().applyMatrix4(bones[BONE.ear[i]])));
+          }
+        }
+    ok(finite, `${kind}: every state has a finite pose`);
+    ok(carried < 1e-6, `${kind}: the hand feathers stay joined at the wrist`);
+    if (kind === "owl") {
+      f.pose(M.resetBeastPose(pose), animal({ kind, state: "perch", v: 2.8, phase: 1 }), 3);
+      const one = pose.hips;
+      f.pose(M.resetBeastPose(pose), animal({ kind, state: "perch", v: 2.8, phase: 2.5 }), 3);
+      ok(Math.abs(pose.hips - one) < 1e-6, "owl: it sits still on its perch however fast it landed");
+    }
+    let sunk = 0;
+    let floating = 0;
+    const sole = b.pivots[BONE.foot[2]].y;
+    for (let i = 0; i < 40; i++) {
+      f.pose(M.resetBeastPose(pose), animal({ kind, state: "feed", v: 0.35, phase: (i / 40) * Math.PI * 2 }), 3);
+      f.solve(b, pose, bones);
+      const y = [2, 3].map((k) => at.copy(b.pivots[BONE.foot[k]]).applyMatrix4(bones[BONE.foot[k]]).y - sole);
+      sunk = Math.max(sunk, -Math.min(...y));
+      floating = Math.max(floating, Math.min(...y));
+    }
+    const hops = ["jay", "raven"].includes(kind) ? 0.09 : 0.012;
+    ok(sunk < 0.012 && floating < hops, `${kind}: walking, a foot is on the snow (${sunk.toFixed(3)} under, ${floating.toFixed(3)} over)`);
+    f.pose(M.resetBeastPose(pose), animal({ kind, state: "dead", roll: 1.45 }), 3);
+    f.solve(b, pose, bones);
+    const tip = new THREE.Matrix4().makeRotationZ(1.45);
+    for (const m of bones) m.premultiply(tip);
+    const low = extent(b.levels[0], false).low;
+    const under = extent(b.levels[0], true).low;
+    ok(low > -0.02 && low < 0.05 && under > -0.05, `${kind}: dead, it lies on the snow (${low.toFixed(3)} m, wings ${under.toFixed(3)} m)`);
+  }
+}
 process.exit(bad ? 1 : 0);

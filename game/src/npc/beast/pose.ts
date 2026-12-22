@@ -92,6 +92,9 @@ const IDENTITY = new Matrix4();
 const lean = (from: Vector3, to: Vector3): number => Math.atan2(from.z - to.z, from.y - to.y);
 const span = (a: Vector3, b: Vector3): number => Math.hypot(a.y - b.y, a.z - b.z);
 const corner = (near: number, d: number, far: number): number => Math.acos(clamp((near * near + d * d - far * far) / (2 * near * d), -1, 1));
+/** The middle joint of a front leg sculpted well behind the line from shoulder to foot is an elbow, and folds backwards. */
+const elbowed = (top: Vector3, mid: Vector3, foot: Vector3): boolean =>
+  mid.z - top.z - ((foot.z - top.z) * (top.y - mid.y)) / (top.y - foot.y) > 0.05 * (top.y - foot.y);
 const LIFT = 0.32;
 const SLIDE = 0.12;
 
@@ -142,7 +145,7 @@ function limb(at: Vector3[], p: BeastPose, k: number, bones: Matrix4[]): void {
   const want = Math.max(rest * 0.35, loose + (drop - loose) * L.plant);
   const reach = Math.min(want, (upper + lower) * 0.999);
   const slide = Math.min(want - reach, SLIDE * rest);
-  const bend = front ? 1 : -1;
+  const bend = front && !elbowed(top, knee, foot) ? 1 : -1;
   const turnUpper = angle + bend * corner(upper, reach, lower) - lean(top, knee);
   const turnLower = angle - bend * corner(lower, reach, upper) - lean(knee, foot);
   const roll = L.out * (k % 2 ? 1 : -1);

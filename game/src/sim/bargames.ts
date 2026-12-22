@@ -5,13 +5,13 @@ export type { BarGameCommand } from "./bargamesTypes";
 
 const DARTS_WIN = [
   "{vs} shakes your hand without a word. In Finland that's a standing ovation.",
-  '{vs} pays up. "Beginner\'s luck." It is the third time he has said that tonight.',
-  "Game shot! {vs} stares at the board as if it owed him money. Now it owes you.",
+  '{vs} pays up. "Beginner\'s luck." That is the third time tonight.',
+  "Game shot! {vs} stares at the board as if it owed somebody money. It does: you.",
 ];
 const DARTS_LOSE = [
   '{vs} checks out and pockets the bet. "Again?" It is not a question, it\'s a business plan.',
-  '{vs} wins. "The board leans a bit to the left," he says kindly. It doesn\'t.',
-  "Game to {vs}. He has been practising since the Winter War.",
+  '{vs} wins. "The board leans a bit to the left." Kindly meant. It doesn\'t.',
+  "Game to {vs}, who has been practising since the Winter War.",
 ];
 const DARTS_QUIT = ["You hand the darts back mid-game. {vs} nods. Respect for knowing your limits, or something."];
 const DARTS_PRACTICE = ["{n} points of practice. The wall around the board has been practising too.", "Practice over: {n} points. The board survived. Mostly."];
@@ -74,7 +74,7 @@ export function applyBarGameCommand(s: SimState, c: BarGameCommand): void {
   st.fun += 2;
   if (c.badly) {
     st.energy = clamp(st.energy - 15, 0, 100);
-    return say(s, line(s, ARM_SPRAIN, c) + (bet ? ` (−€${bet}, −15 energy)` : " (−15 energy)"), "bad");
+    return say(s, line(s, ARM_SPRAIN, c) + (bet ? ` (−€${bet})` : ""), "bad");
   }
   return say(s, line(s, c.friend ? FRIEND_LOSE : ARM_LOSE, c) + (bet ? ` (−€${bet})` : ""), "bad");
 }

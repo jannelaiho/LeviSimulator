@@ -3,7 +3,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { audio, type PlayOpts } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
+import { Claim } from "../events/done";
 import type { Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { weather } from "../render/weather";
@@ -59,7 +59,7 @@ function createState(ctx: Ctx) {
     events,
     P: events.places,
     kin,
-    claimed: recallClaimed(CLAIMED_KEY),
+    claimed: new Claim(CLAIMED_KEY),
     forced: null as Happening | null,
     today: null as Happening | null,
     lastMinute: -1,
@@ -86,14 +86,14 @@ function createState(ctx: Ctx) {
 
 type Frame = Parameters<Parameters<Ctx["onFrame"]>[1]>[0];
 
-const live = (st: WhiteoutState): Happening | null => (st.today && st.claimed !== st.today.id ? st.today : null);
+const live = (st: WhiteoutState): Happening | null => (st.today && !st.claimed.has(st.today.id) ? st.today : null);
 
 function aim(st: WhiteoutState, x: number, z: number, label: string, icon: string) {
   st.target.x = x;
   st.target.z = z;
   st.target.label = label;
   st.target.icon = icon;
-  st.events.setErrand("whiteout", st.target);
+  st.events.setErrand("whiteout", st.target, st.stage === "search");
 }
 
 function reset(st: WhiteoutState) {
@@ -104,9 +104,7 @@ function reset(st: WhiteoutState) {
 }
 
 function close(st: WhiteoutState, id: string) {
-  st.claimed = id;
-  doneEncounters.add(id);
-  saveClaimed(CLAIMED_KEY, id);
+  st.claimed.set(id);
   reset(st);
 }
 
@@ -317,7 +315,7 @@ function makeHandle(st: WhiteoutState) {
     },
     force(x: number, z: number) {
       const now = st.ctx.state().time;
-      st.claimed = "";
+      st.claimed.forget();
       reset(st);
       st.forced = {
         id: `debug:whiteout:${Math.round(now)}`,

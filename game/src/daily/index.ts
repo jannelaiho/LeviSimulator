@@ -3,6 +3,7 @@ import { phoneRoute } from "../ui/hints";
 import type { Command, SimState, Toast } from "../sim/types";
 import type { World } from "../types";
 import type { Net } from "../net";
+import { HeardLimit } from "../net/heard";
 import type { PhoneScoresApp } from "../scores/app";
 import { onScore, reportScore } from "../scores/report";
 import { QUESTS } from "../quests/defs";
@@ -94,6 +95,7 @@ export class Daily {
   private st: SimState | null = null;
   offset = 0;
   private roomSeen = new Set<string>();
+  private readonly roomLines = new HeardLimit(2, 60);
   readonly cash: CashRec;
   private calmT = 0;
   /** Paid in the running game only: still owed on disk until that character's save is written. */
@@ -132,9 +134,9 @@ export class Daily {
     o.net.listenQuest(QID, (id, nick, op, data) => {
       if (op !== "mark" || id === o.net.selfId) return;
       const streak = Math.max(1, Math.min(9999, Math.floor(Number(data[0]) || 1)));
-      const k = `${nick}:${Number(data[1]) || 0}`;
-      if (this.roomSeen.has(k)) return;
-      this.roomSeen.add(k);
+      const day = Number(data[1]);
+      if (!(Math.abs(day - dayOf(this.now())) <= 1) || this.roomSeen.has(`${nick}:${day}`) || !this.roomLines.ok(id)) return;
+      this.roomSeen.add(`${nick}:${day}`);
       o.net.chat.line("sys", `${nick.slice(0, 16)} cleared today's three challenges${streak > 1 ? ` (streak: ${streak} days)` : ""}.`);
     });
     this.ui = new DailyUi({

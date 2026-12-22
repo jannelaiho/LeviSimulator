@@ -1,6 +1,7 @@
-import { FLIGHT_R, HELP_MIN_M, HOME, LOUD, RUSH_R, type Bolter, type Chaser } from "./sim";
+import { FINISH_MIN_M, FLIGHT_R, HELP_MIN_M, HOME, LOUD, RUSH_R, type Bolter, type Chaser } from "./sim";
 
 export const ME = 0;
+const STROLL = 0.4;
 
 interface Driver extends Chaser {
   id: number;
@@ -12,6 +13,12 @@ interface Driver extends Chaser {
   push: number;
   homeward: number;
   gained: number;
+  /** Metres homeward that they drove the deer while on the move themselves. */
+  led: number;
+  /** Their own speed, in metres a second, and where they were when it was last looked at. */
+  pace: number;
+  wasS: number;
+  wasL: number;
   /** Seconds that the deer has run from them, the nearer the more. */
   minded: number;
 }
@@ -28,7 +35,7 @@ export class Herd {
   put(id: number, s: number, l: number, loud: boolean): void {
     let d = this.find(id);
     if (!d) {
-      d = { id, s, l, loud, here: true, near: 0, last: -1, closing: 0, push: 0, homeward: 0, gained: 0, minded: 0 };
+      d = { id, s, l, loud, here: true, near: 0, last: -1, closing: 0, push: 0, homeward: 0, gained: 0, led: 0, pace: 0, wasS: s, wasL: l, minded: 0 };
       this.drivers.push(d);
     }
     d.s = s;
@@ -59,6 +66,10 @@ export class Herd {
       const v = d.last < 0 ? 0 : (d.last - d.near) / dt;
       // a teleport is not a charge
       d.closing = Math.abs(v) > 40 ? 0 : d.closing + (v - d.closing) * Math.min(1, dt * 5);
+      const pace = d.last < 0 ? 0 : Math.hypot(d.s - d.wasS, d.l - d.wasL) / dt;
+      d.pace = pace > 40 ? 0 : d.pace + (pace - d.pace) * Math.min(1, dt * 3);
+      d.wasS = d.s;
+      d.wasL = d.l;
       d.last = d.near;
       const reach = d.loud ? LOUD : 1;
       if (d.near / reach < least) {
@@ -96,12 +107,21 @@ export class Herd {
     if (!all) return;
     for (let i = 0; i < this.drivers.length; i++) {
       const d = this.drivers[i];
-      d.gained = Math.max(0, d.gained + (metres * (metres > 0 ? d.homeward : d.push)) / all);
+      const share = (metres * (metres > 0 ? d.homeward : d.push)) / all;
+      d.gained = Math.max(0, d.gained + share);
+      if (share < 0 || d.pace > STROLL) d.led = Math.max(0, d.led + share);
     }
   }
 
   gained(id: number): number {
     return this.find(id)?.gained ?? 0;
+  }
+
+  /** They finished what somebody else had mostly done. */
+  tookOver(id: number): boolean {
+    if (this.gained(id) >= HELP_MIN_M) return false;
+    for (let i = 0; i < this.drivers.length; i++) if (this.drivers[i].id !== id && this.drivers[i].gained >= HELP_MIN_M) return true;
+    return false;
   }
 
   minded(id: number): boolean {
@@ -120,17 +140,22 @@ export class Herd {
 
   /**
    * Whose catch it is: the one who drove it furthest or, when nobody drove it far, the one it ran from longest. If they
-   * have left the room, only somebody who drove it far enough too can take their place; else it is nobody's.
+   * have left the room, somebody who drove it far enough too takes their place, or else whoever walked it the last bit
+   * home; somebody who only stood by does not.
    */
   best(present: (id: number) => boolean): number | null {
     let top: Driver | null = null,
-      heir: Driver | null = null;
+      heir: Driver | null = null,
+      finisher: Driver | null = null;
     for (const d of this.drivers) {
       if (!d.minded) continue;
       if (!top || beats(d, top)) top = d;
-      if ((d.id === ME || present(d.id)) && (!heir || beats(d, heir))) heir = d;
+      if (d.id !== ME && !present(d.id)) continue;
+      if (!heir || beats(d, heir)) heir = d;
+      if (!finisher || d.led > finisher.led) finisher = d;
     }
-    return heir && (heir === top || heir.gained >= HELP_MIN_M) ? heir.id : null;
+    if (heir && (heir === top || heir.gained >= HELP_MIN_M)) return heir.id;
+    return finisher && finisher.led >= FINISH_MIN_M ? finisher.id : null;
   }
 
   reset(): void {

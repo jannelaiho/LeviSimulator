@@ -1,3 +1,4 @@
+import { Witness } from "../net/witness";
 import type { BoltGlue, Room } from "./reindeerbolt.feature";
 import { validBolt } from "./proto";
 import { Keeper } from "./share";
@@ -5,11 +6,15 @@ import { Keeper } from "./share";
 export const QUIET_SECS = 12;
 const QUIET_SPREAD = 4;
 const ASLEEP_SECS = 1;
+/** Who first sees the deer later than this after it got loose may have missed who was near it. */
+const SAW_START_SECS = 2;
 
 export interface LinkIO extends Room {
   /** Real seconds. */
   now(): number;
   byField(id: number): boolean;
+  /** Shows the witness where the others and the deer are. */
+  watch(witness: Witness, now: number): void;
   send(op: string, data: number[]): boolean;
   paid(eur: number, lead: number): void;
 }
@@ -17,6 +22,8 @@ export interface LinkIO extends Room {
 /** Carries the deer between this player's game and the room. */
 export class BoltLink {
   readonly keeper = new Keeper();
+  private readonly witness = new Witness();
+  private chase = "";
   private name = "";
   private drawnAt = 0;
   private waiting: number[] | null = null;
@@ -41,6 +48,7 @@ export class BoltLink {
     const now = io.now();
     this.drawnAt = now;
     if (this.name !== io.name()) {
+      this.witness.missedSome();
       if (this.name) {
         glue.leaveRoom();
         keeper.id = 0;
@@ -49,6 +57,7 @@ export class BoltLink {
       this.name = io.name();
     }
     // a hidden tab hears the news but its clock stands still, so the news waited for this frame
+    this.look(now);
     const news = this.waiting;
     this.waiting = null;
     if (news) this.caught(news);
@@ -64,7 +73,18 @@ export class BoltLink {
     if (told && !io.send("done", told)) glue.news.unsent();
   }
 
+  private look(now: number): void {
+    const { chase } = this.glue;
+    if (chase !== this.chase) {
+      this.chase = chase;
+      if (chase) this.witness.start(now, this.glue.looseFor < SAW_START_SECS);
+    }
+    if (chase) this.io.watch(this.witness, now);
+  }
+
   private caught(data: number[]): void {
+    // who tells it may only have heard of it, so it is the one named as the driver who must have been near
+    if (this.witness.neverNear(data[2], this.io.now())) return;
     const eur = this.glue.heardCaught(data, QUIET_SECS + Math.random() * QUIET_SPREAD);
     if (eur) this.io.paid(eur, data[2]);
   }

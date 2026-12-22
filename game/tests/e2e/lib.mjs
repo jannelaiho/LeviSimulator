@@ -534,6 +534,23 @@ export async function worldTo(page, minutes) {
   return until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
 }
 
+/**
+ * worldTo for several players: one offset, worked out on the first page and set on all, so they stay together.
+ * Returns it; `worldTogether([page], null, offset)` gives it to a page that joined or reloaded.
+ */
+export async function worldTogether(pages, minutes, offset) {
+  offset ??= await pages[0].evaluate((m) => {
+    const s = window.__levi.state,
+      c = window.__leviClock;
+    return c.debugOffsetMs + (((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000) / c.timeScale;
+  }, minutes);
+  await Promise.all(pages.map((page) => page.evaluate((ms) => (window.__leviClock.debugOffsetMs = ms), offset)));
+  return offset;
+}
+
+/** The season's date (as `?date=` takes it) on every page. */
+export const dateTogether = (pages, date) => Promise.all(pages.map((page) => page.evaluate((d) => window.__leviSeason.setDate(d), date)));
+
 // the world's schedule follows the real time of the run: a storm holds the lifts, and it bends the weather for a minute after it ends
 export const holdOffHappenings = (page, kinds = ["storm"]) =>
   page.evaluate((held) => {

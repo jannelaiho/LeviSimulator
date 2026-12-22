@@ -113,6 +113,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 html.phone:not(:has(.tc[data-m=gun])) .hunt-lic,html.phone:has(.tc.tc-scoped) :is(.hunt-lic,.minimap){visibility:hidden}
 html.phone.touch:has(.tc.tc-scoped) .gun-ammo{right:auto;left:calc(16px + env(safe-area-inset-left));bottom:auto;top:calc(16px + env(safe-area-inset-top))}
 html.phone:has(.fg-sheet.show) :is(.hunt-lic,.gun-ammo,.x3.hol){visibility:hidden}
+html.phone:has(.tc[data-m=gun]) .fg-sheet{left:auto;right:calc(220px + env(safe-area-inset-right));transform:none;width:min(420px,max(320px,calc(100vw - 340px - env(safe-area-inset-left) - env(safe-area-inset-right))))} /* left of SCOPE */
 .tc.tc-scoped .tc-c{display:none!important}
 /* what each mode does not use */
 .tc:is([data-m=ski],[data-m=seated],[data-m=lift],[data-m=mount],[data-m=husky],[data-m=sleigh],[data-m=derby],[data-m=conga],[data-m=shotski],[data-m=drive],[data-m=gun],[data-m=crashed]) :is(.tc-f,.tc-emo,.tc-g){display:none!important}

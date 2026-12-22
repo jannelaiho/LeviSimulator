@@ -13,6 +13,9 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   stable patch id, selection) on the pull request, the merge gate accepts it while the head carries the same
   patch, and `test:pr` itself skips when that patch and selection already have a record. A dirty work tree or a
   branch without an open pull request gets no record, so commit and open the draft first.
+- Of two pull requests that conflict with each other, the one whose first clean review is older merges first. `test:pr` stops
+  before its browser tests when another one goes first (`tools/merge-order.sh`, about 2 seconds) and names it: wait for its merge,
+  merge `main` in, have the conflict reviewed, then run. `--ignore-order` is for a first one that is stuck.
 - **Optional: run E2E on the owner's Mac.** With the owner's go-ahead, a cloud thread can start a Remote Control
   session on their Mac (folder `LeviSimulator`) and run `npm run test:pr` or `tools/run-e2e.sh` there: the browsers
   use the real GPU, 2 workers fit, and the out-of-memory crashes of the software-WebGL cloud container do not

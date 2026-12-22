@@ -9,7 +9,7 @@ usage() {
 Run the browser-test gate for a pull request.
 
 Usage:
-  tools/pr.sh [--full-selection REGEX] [--force] [--no-record] [--log FILE]
+  tools/pr.sh [--full-selection REGEX] [--force] [--no-record] [--ignore-order] [--log FILE]
   tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX] [--log FILE]
 
 The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; --force runs it) and the affected E2E tests plus smoke once for the pull request.
@@ -27,6 +27,8 @@ On a clean, committed head whose branch has an open pull request, a passing run 
 has a record for the same patch and selection, the run is skipped, so a rebase that leaves the patch alone needs
 no rerun. --force runs anyway; --no-record neither skips nor posts. A --fix run posts a record only when the
 newest record is for REVIEWED_SHA's patch, since it tests only the delta on top of that run; it never skips.
+Before browser tests it stops when another pull request that conflicts with this one was reviewed clean first
+(tools/merge-order.sh): that one merges first, and this run would be thrown away. --ignore-order runs anyway.
 --log FILE sends the full output to FILE and prints only the stages and the closing summary.
 EOF
 }
@@ -36,6 +38,7 @@ reviewed_sha=
 full_selection=
 force=false
 record=true
+ignore_order=false
 log=
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -62,6 +65,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --no-record)
       record=false
+      shift
+      ;;
+    --ignore-order)
+      ignore_order=true
       shift
       ;;
     --log)
@@ -180,6 +187,20 @@ if [ "$record" = true ] && [ "$fix" = false ] && [ "$force" = false ]; then
     say "test:pr: PASSED earlier on this patch with the same selection ($url); skipped. --force runs it again."
     exit 0
   fi
+fi
+
+if [ "$record" = true ] && [ "$fix" = false ] && [ "$ignore_order" = false ] && [ "$recorded_selection" != NONE ]; then
+  rc=0
+  order=$(sh "$root/tools/merge-order.sh" 2>&1) || rc=$?
+  case "$rc" in
+    0) ;;
+    3)
+      say "$order" >&2
+      say 'test:pr: no test was run: wait until the pull request above has merged, merge main in (tools/open-pr.sh --confirm --merge-main), have the conflict reviewed and run this again; --ignore-order runs now, for one that is stuck' >&2
+      exit 3
+      ;;
+    *) say "test:pr: warning: could not tell whether another pull request goes first, so running anyway: $order" >&2 ;;
+  esac
 fi
 
 # A change with no file under game/ (tools, docs, rules, workflows) cannot change the game, so T0 skips its

@@ -27,7 +27,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
 
 **One-off script through the runner.** `tools/run-e2e.sh --script PATH [--gfx low|full]` runs one uncommitted script through the same build, Worker, lock and gate as a listed test, with no header and no change to `tests/`. The script imports the helpers as `../lib.mjs`, like the ones in `tests/` (the runner copies it beside `tests/` for the run and removes the copy). `--tests '<regex>'` instead runs committed scripts whose `// e2e: <name> <low|full>` header name matches. End it with `check(...)` calls and `await finish(browser)`: a script with no check counts as failed. The runner exports `ONLY`, so a script must not read a variable of that name for itself (every step would be skipped without a word). `run.sh --one NAME GFX SCRIPT` is the lower-level route; it takes the name and graphics tier as arguments and does not read the header.
 
-**Several players, many tries.** `tools/run-e2e.sh --players 2 --steps DIR` opens the players once (about a minute after the build) and keeps them open, so each further try takes seconds. Start it detached, wait until `DIR/ready.out` says `2 online` (stop waiting also when it says `ended`, or when the runner exits before the file appears, as after a failed build), then save step files into the folder (files already there run at once). Use a new folder for every run:
+**Several players, many tries.** `tools/run-e2e.sh --players 2 --steps DIR` opens the players once (about a minute after the build) and keeps them open, so each further try takes seconds. Start it detached, wait until `DIR/ready.out` says `2 online` (stop waiting also when it says `ended`, or when the runner exits before the file appears, as after a failed build), then save step files into the folder (files already there run at once). Add `--phone` to open every player as a phone (844x390, touch). Use a new folder for every run:
 
 ```js
 export default async ({ A, B, players, browser, lib }) => {
@@ -46,6 +46,16 @@ The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again t
 **Quiet start for flow checks.** On software WebGL (a cloud container) `lib.mjs boot()` builds every world chunk first, which can stall the page past a click's timeout in an ad-hoc script. `startQuiet(page, { query, online })` starts a new trip instead with draws suppressed (only `shot()` frames and frames asked for with `window.__e2eDraw` are drawn), as `look.mjs` does through `suppressDraws(page)`. For two players in vehicles, `helpers/pair.mjs openVehiclePair({ kind })` returns `{ browser, A, B, close }`.
 
 **Per-frame profile.** `tools/profile-frame.sh [--at frontslope] [--ski] [--profile 15] [--top 20]` (no arguments means `--ski` on the front slope) builds an unminified copy, serves it, enters the game quietly (reliable on software WebGL, about a minute end to end) and prints one JSON line with draw calls, triangles, CPU ms per frame and the top self-time functions. It is `look.mjs --profile <seconds>` (with `--ski` to ski the stop, holding W) behind a build and a server, so any look option (`--low`, `--gfx`, `--time`, `--weather`, `--yaw`) works. The GL draw calls are no-ops, so the numbers are JS and three's traversal, not GPU time; compare two builds by running it in each checkout. If the page crashes or stops answering, it measures once more; the peak memory of each run goes to stderr.
+
+**Firefox in a cloud container.** Firefox is not installed, and started headless it gets no WebGL. Take the build that matches the installed Playwright (on Ubuntu 24.04; run from `game/`):
+
+```sh
+rev=$(node -p "require('./node_modules/playwright-core/browsers.json').browsers.find(b => b.name === 'firefox').revision")
+mkdir -p /tmp/ff && curl -sSfLo /tmp/ff/ff.zip "https://cdn.playwright.dev/builds/firefox/$rev/firefox-ubuntu-24.04.zip" && unzip -qo /tmp/ff/ff.zip -d /tmp/ff
+Xvfb :99 -screen 0 1280x800x24 >/tmp/ff/xvfb.log 2>&1 & echo $! > /tmp/ff/xvfb.pid
+```
+
+Serve a build (`sh tests/e2e/look-serve.sh 8896`), then start it from a script with `firefox.launch({ executablePath: "/tmp/ff/firefox/firefox", headless: false, env: { ...process.env, DISPLAY: ":99", LIBGL_ALWAYS_SOFTWARE: "1" } })`. The title screen can take a few minutes, so give waits and screenshots 180 s. Afterwards `kill $(cat /tmp/ff/xvfb.pid)` and stop the server by its process id.
 
 **Voice and screen share.** `tools/run-e2e.sh --tests '^voice$' --turn` starts a local TURN relay (`tests/e2e/turn.mjs`, the `node-turn` package) and passes `VOICE_DEV_TURN` to the Worker, so the voice test checks signalling and media instead of skipping them. With it the whole voice test passes in a cloud container, audio checks included. `tests/e2e/turn.mjs [port]` runs the relay alone.
 

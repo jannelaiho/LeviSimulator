@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { artMaterial } from "../art/hooks";
 import { rng } from "./util";
 import "../render/atmosphere";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { weather } from "../render/weather";
+import { artMaterial } from "../art/hooks";
 
 const SMOKE_REACH = 14;
 const SMOKE_RISE_CALM = 9;
@@ -163,7 +163,7 @@ export class Plumes {
         "uniform float uBright;",
         SPRAY_F,
       );
-      artMaterial("snowCannon", mat);
+      artMaterial("cannonSpray", mat);
       const pts = this.points(pos, seed, mat, "cannon-spray");
       pts.geometry.setAttribute("dir", new THREE.BufferAttribute(dir, 3));
       this.group.add(pts);

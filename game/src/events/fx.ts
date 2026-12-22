@@ -1,6 +1,6 @@
 import { highWeather } from "../world/stormVisual";
 import * as THREE from "three";
-import { artMaterial } from "../art/hooks";
+import { artMaterial, artValue } from "../art/hooks";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { audio } from "../audio";
 import { Rng } from "../npc/rng";
@@ -50,6 +50,7 @@ export class Sprites {
       depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
+    artMaterial(additive ? "eventFlames" : "eventPuffs", this.mat);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 25;
@@ -157,6 +158,7 @@ export class Fireworks {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    artMaterial("fireworks", this.mat);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 30;
@@ -336,11 +338,12 @@ export class Storm {
   private veilMat: THREE.MeshBasicMaterial;
   amount = 0;
   private windT = 0;
+  private readonly fogTint = artValue("stormFogTint", 1);
   private snow: THREE.Points | null = null;
   private col = new THREE.Color();
   constructor(private scene: THREE.Scene) {
     this.veilMat = new THREE.MeshBasicMaterial({ color: "#c8d2e0", transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, fog: false });
-    artMaterial("stormVeil", this.veilMat);
+    artMaterial("eventVeil", this.veilMat);
     this.veil = new THREE.Mesh(new THREE.SphereGeometry(170, 16, 10), this.veilMat);
     this.veil.frustumCulled = false;
     this.veil.renderOrder = 40;
@@ -362,7 +365,7 @@ export class Storm {
       const far = highWeather() ? Math.min(fog.far, 115) : 150;
       fog.far = THREE.MathUtils.lerp(fog.far, far, a);
       fog.near = THREE.MathUtils.lerp(fog.near, highWeather() ? Math.min(fog.near, 6) : 1, a);
-      fog.color.lerp(this.col, a);
+      fog.color.lerp(this.col, a * this.fogTint);
     }
     this.veil.position.copy(cam);
     this.veilMat.color.copy(this.col);

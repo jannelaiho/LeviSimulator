@@ -17,6 +17,7 @@ const LOWEST_SUN = 0.55;
 
 let eventAurora: THREE.IUniform = { value: 0 };
 let stormVeil = { opacity: 0 };
+
 function repaint(m: THREE.Material, key: string, ink: (sh: Parameters<THREE.Material["onBeforeCompile"]>[0]) => void): void {
   const today = m.onBeforeCompile;
   m.onBeforeCompile = (sh, renderer) => {
@@ -36,7 +37,8 @@ export default {
     setLamps(AIR.night);
     AIR.cloud = sky.cloud;
     AIR.snow = sky.snow;
-    AIR.storm = Math.max(sky.storm, Math.min(1, stormVeil.opacity * 3));
+    const drifting = 0.86 * THREE.MathUtils.smoothstep(sky.snow, 0.6, 1) * THREE.MathUtils.smoothstep(sky.wind, 3.5, 11);
+    AIR.storm = Math.max(sky.blizzard, drifting, Math.min(1, stormVeil.opacity * 3));
     AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value) * (1 - sky.snow));
     AIR.fog = sky.fog;
     if (sky.uniforms.uCloudOff) AIR.drift = sky.uniforms.uCloudOff.value;
@@ -61,8 +63,9 @@ export default {
   materials: {
     ...groundMaterials,
     snowfall: inkFlakes,
+    snowfallNear: inkFlakes,
     smoke: inkSmoke,
-    snowCannon: inkSpray,
+    cannonSpray: inkSpray,
     spindrift: inkSpindrift,
     lampHalos: inkHalo,
     signHalo: (m) => void (m.visible = false),
@@ -70,7 +73,7 @@ export default {
       m.visible = false;
       eventAurora = m.uniforms.uAmt;
     },
-    stormVeil(m) {
+    eventVeil(m) {
       m.visible = false;
       stormVeil = m;
     },

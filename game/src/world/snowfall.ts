@@ -102,13 +102,12 @@ export class Snowfall {
       depthWrite: false,
       fog: false,
     });
+    artMaterial("snowfall", this.mat);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 20;
     this.points.name = "snowfall";
     this.near = this.nearLayer();
-    artMaterial("snowfall", this.mat);
-    artMaterial("snowfall", this.near.mat);
     this.points.add(this.near.points);
   }
 
@@ -172,6 +171,7 @@ export class Snowfall {
       depthWrite: false,
       fog: false,
     });
+    artMaterial("snowfallNear", mat);
     const points = new THREE.Points(g, mat);
     points.frustumCulled = false;
     points.renderOrder = 21;

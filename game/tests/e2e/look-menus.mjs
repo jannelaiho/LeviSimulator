@@ -1,0 +1,317 @@
+// Menu pictures: every common menu and HUD state, on desktop and phone, in every art style, with the layout faults of each.
+//   sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs <out dir> [--style today|<id>]... [--device desktop|phone]... [--only state]... [--base url]
+// Without --base it builds the game and serves it offline itself. Writes <style>/<device>-<state>.jpg, index.html and report.md.
+// Exits 1 when a state could not be opened or the page logged an error; layout faults alone do not fail the run.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs, stripVTControlCharacters } from "node:util";
+import { chromium } from "playwright";
+import { fakePointerLock } from "./helpers/pointerLock.mjs";
+import { GPU_ARGS, SOFTWARE, realErrors, setClock, skipIntro, startNew, suppressDraws, until, waitTitle, watchErrors } from "./lib.mjs";
+import { auditLayout } from "./look-menus-audit.mjs";
+
+const GAME = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const APPS = ["home", "taxi", "friends", "selfie", "extra", "feed", "ski", "scores", "tours", "achv", "guide", "cabins", "quests"];
+const DEVICES = {
+  desktop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
+  phone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+};
+const SQUARE = { x: -1336.5, z: -1662 };
+
+const styleIds = [...fs.readFileSync(path.join(GAME, "src/art/styles.ts"), "utf8").matchAll(/\{ id: "(\w+)", name:/g)].map((m) => m[1]);
+
+const { values: opt, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    style: { type: "string", multiple: true },
+    device: { type: "string", multiple: true },
+    only: { type: "string", multiple: true },
+    base: { type: "string" },
+  },
+});
+const out = positionals[0];
+const styles = opt.style ?? ["today", ...styleIds];
+const devices = opt.device ?? Object.keys(DEVICES);
+if (!out || styles.some((s) => s !== "today" && !styleIds.includes(s)) || devices.some((d) => !(d in DEVICES))) {
+  console.error(
+    `usage: node tests/e2e/look-menus.mjs <out dir> [--style today|${styleIds.join("|")}]... [--device desktop|phone]... [--only state]... [--base url]`,
+  );
+  process.exit(2);
+}
+
+async function serve() {
+  const child = spawn("sh", ["tests/e2e/look-serve.sh"], { cwd: GAME, stdio: ["ignore", "pipe", "inherit"] });
+  const stop = () => child.kill("SIGTERM");
+  process.on("exit", stop);
+  const url = await new Promise((resolve, reject) => {
+    let text = "";
+    child.stdout.on("data", (d) => {
+      text += d;
+      // vite colours the port, so the escape codes would split the address
+      const found = /http:\/\/127\.0\.0\.1:\d+/.exec(stripVTControlCharacters(text));
+      if (found) resolve(found[0]);
+    });
+    child.on("exit", (code) => reject(new Error(`look-serve.sh ended with ${code} before it served`)));
+  });
+  return { url, stop };
+}
+
+const key = (page, code, type) =>
+  page.evaluate(([code, type]) => void dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true })), [code, type]);
+const press = async (page, code) => {
+  await key(page, code, "keydown");
+  await key(page, code, "keyup");
+};
+const shown = (selector) => (page) =>
+  page.evaluate((s) => !!document.querySelector(s)?.checkVisibility({ visibilityProperty: true, opacityProperty: true }), selector);
+const marked = (name) => (page) => page.evaluate((n) => document.documentElement.classList.contains(n), name);
+const click = (page, selector) => page.evaluate((s) => document.querySelector(s).click(), selector);
+const vehicle = (kind) => async (page) => {
+  await page.evaluate((k) => window.__levi.setup.vehicle(k), kind);
+};
+const leaveVehicle = async (page) => {
+  await page.evaluate(() => window.__levi.commands.push({ type: "drive", cmd: { a: "exit" } }));
+  await until(page, () => window.__levi.state.player.mode === "walk", null, 5000);
+};
+const driving = (page) => page.evaluate(() => window.__levi.state.player.mode !== "walk");
+
+// every state closes itself, so one that fails does not spoil the next
+function playStates(phone) {
+  const act = async (page, selector, code) => (phone ? page.locator(selector).tap({ timeout: 10000 }) : press(page, code));
+  return [
+    { name: "hud" },
+    { name: "map", open: (p) => press(p, "KeyM"), is: shown(".map2"), close: (p) => press(p, "KeyM") },
+    {
+      name: "map-legend",
+      open: async (p) => {
+        await press(p, "KeyM");
+        await click(p, ".map2-keybtn");
+      },
+      is: shown(".map2"),
+      close: (p) => press(p, "KeyM"),
+    },
+    { name: "controls", open: (p) => press(p, "KeyH"), is: shown(".overlay.help.show"), close: (p) => press(p, "KeyH") },
+    { name: "pause", open: (p) => p.evaluate(() => void window.__levi.gameMenu.show()), is: shown(".gm.show"), close: (p) => press(p, "Escape") },
+    { name: "settings", open: (p) => click(p, ".snd-btn"), is: shown(".snd-panel.show"), scroll: ".snd-panel", close: (p) => click(p, ".snd-btn") },
+    {
+      name: "today",
+      open: async (p) => {
+        await click(p, ".snd-btn");
+        await click(p, ".today-open");
+      },
+      is: async (p) => !(await shown(".snd-panel.show")(p)),
+      close: (p) => press(p, "Escape"),
+    },
+    ...APPS.map((app) => ({
+      name: `app-${app}`,
+      open: (p) => p.evaluate((a) => void window.__levi.setup.app(a), app),
+      is: shown(app === "selfie" ? ".ph-sf.show" : ".ph.show"),
+      scroll: ".ph.show .ph-body",
+      close: (p) => p.evaluate(() => void window.__levi.setup.closeApp()),
+    })),
+    {
+      name: "wheel",
+      open: (p) => (phone ? p.locator(".tc .tc-items").tap({ timeout: 10000 }) : key(p, "Tab", "keydown")),
+      is: marked("wheel-open"),
+      close: async (p) => (phone ? press(p, "Escape") : key(p, "Tab", "keyup")),
+    },
+    ...(phone
+      ? [
+          {
+            name: "touch-menu",
+            open: (p) => p.locator(".tc .tc-menu").tap({ timeout: 10000 }),
+            is: marked("tc-menu-open"),
+            close: (p) => p.locator(".tc .tc-menu").tap(),
+          },
+        ]
+      : [
+          {
+            name: "chat",
+            open: (p) => press(p, "Enter"),
+            is: (p) => p.evaluate(() => document.activeElement?.tagName === "INPUT"),
+            close: (p) =>
+              p.evaluate(() => void document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }))),
+          },
+        ]),
+    { name: "driving-car", open: vehicle("car"), is: driving, settle: 2500, close: leaveVehicle },
+    { name: "driving-snowmobile", open: vehicle("snowmobile"), is: driving, settle: 2500, close: leaveVehicle },
+    {
+      name: "bar-order",
+      open: async (p) => {
+        const entered = await p.evaluate(() => window.__levi.setup.interior("v12", "bar"));
+        if (entered !== true) throw new Error(entered);
+        await until(p, () => !window.__levi.interiors.busy, null, 10000);
+        await p.waitForTimeout(800);
+        await act(p, ".tc .tc-e", "KeyE");
+      },
+      is: marked("choice-open"),
+      close: async (p) => {
+        await press(p, "Escape");
+        await p.evaluate(() => window.__levi.commands.push({ type: "leave" }));
+        await until(p, () => !window.__levi.state.interior, null, 10000);
+      },
+    },
+  ];
+}
+
+async function draw(page) {
+  if (!SOFTWARE) return;
+  await page.evaluate(() => {
+    window.__e2eDraw = 1;
+    return new Promise((done) => {
+      const t0 = performance.now();
+      const wait = () => (window.__e2eDraw === 0 || performance.now() - t0 > 60000 ? done() : setTimeout(wait, 50));
+      wait();
+    });
+  });
+}
+
+async function picture(page, dir, name, settle = 500) {
+  await page.waitForTimeout(settle);
+  await draw(page);
+  const file = `${dir}-${name}.jpg`;
+  await page.screenshot({ path: path.join(out, file), type: "jpeg", quality: 85, timeout: 90000 });
+  return file;
+}
+
+async function run(browser, base, style, device, results) {
+  const phone = device === "phone";
+  const ctx = await browser.newContext(DEVICES[device]);
+  const page = watchErrors(await ctx.newPage());
+  page.setDefaultTimeout(120000);
+  await page.addInitScript(() => {
+    localStorage.setItem("levi.airport.played", "1");
+    localStorage.setItem("levisim.gfx", "low");
+  });
+  await suppressDraws(page);
+  if (SOFTWARE) await page.addInitScript(fakePointerLock);
+  fs.mkdirSync(path.join(out, style), { recursive: true });
+  const dir = `${style}/${device}`;
+  const wanted = (name) => !opt.only || opt.only.includes(name);
+
+  const take = async ({ name, open, is, close, scroll, settle }) => {
+    if (!wanted(name)) return;
+    const result = { style, device, name };
+    results.push(result);
+    try {
+      await open?.(page);
+      if (is && !(await is(page))) {
+        await page.waitForTimeout(1500);
+        if (!(await is(page))) result.error = "did not open";
+      }
+      result.file = await picture(page, dir, name, settle);
+      result.faults = await page.evaluate(auditLayout, { phone });
+      const more =
+        scroll &&
+        (await page.evaluate((s) => {
+          const el = document.querySelector(s);
+          if (!el || el.scrollHeight <= el.clientHeight + 4) return false;
+          el.scrollTop = el.scrollHeight;
+          return true;
+        }, scroll));
+      if (more) result.end = await picture(page, dir, `${name}-end`);
+    } catch (e) {
+      result.error = String(e.message ?? e).split("\n")[0];
+    }
+    try {
+      await close?.(page);
+      await page.waitForTimeout(200);
+    } catch (e) {
+      result.error ??= `did not close: ${String(e.message ?? e).split("\n")[0]}`;
+    }
+    console.log(`${style} ${device} ${name}${result.error ? ` FAILED: ${result.error}` : ""}`);
+  };
+
+  try {
+    await page.goto(`${base}/?debug&noairport&season=off&wx=calm&date=2027-02-20T12:00&style=${style}`);
+    await waitTitle(page);
+    await take({ name: "title", settle: 1500 });
+    await take({
+      name: "creator",
+      open: (p) => click(p, ".pf-acts [data-k=new], .pf-card.add, [data-a=new]"),
+      is: shown("input[data-k=name]"),
+      settle: 1500,
+      close: (p) =>
+        p.evaluate(() => [...document.querySelectorAll("button")].find((b) => /^(Cancel|Back)/.test(b.textContent) && b.checkVisibility())?.click()),
+    });
+    await startNew(page);
+    if (!(await skipIntro(page, { synthetic: phone }))) throw new Error("the HUD never came up");
+    const active = await page.evaluate(() => document.documentElement.dataset.art ?? "today");
+    if (active !== style) throw new Error(`asked for the ${style} style, the game shows ${active}`);
+    await setClock(page, "12:00");
+    await page.evaluate((at) => window.__levi.commands.push({ type: "teleport", ...at }), SQUARE);
+    await page.waitForTimeout(2000);
+    for (const state of playStates(phone)) await take(state);
+    if (wanted("title-saved")) {
+      await page.reload();
+      await waitTitle(page);
+      await take({ name: "title-saved", settle: 1500 });
+    }
+  } catch (e) {
+    results.push({ style, device, name: "run", error: String(e.message ?? e).split("\n")[0] });
+    console.log(`${style} ${device} FAILED: ${e.message}`);
+  }
+  const errors = realErrors(page, /Failed to load resource: the server responded with a status of 502/);
+  if (errors.length) results.push({ style, device, name: "page errors", error: errors.slice(0, 5).join(" | ") });
+  await ctx.close();
+}
+
+const KINDS = { small: "text under 11 px", cut: "text cut off", targets: "tap targets under 40 px", overlaps: "overlapping plates" };
+
+function report(results) {
+  const md = ["# Menu pictures", ""];
+  const failed = results.filter((r) => r.error);
+  md.push(failed.length ? "## Not opened or broken" : "Every state opened and the pages logged no errors.", "");
+  for (const r of failed) md.push(`- ${r.style} ${r.device} ${r.name}: ${r.error}`);
+  const huds = new Map();
+  for (const r of results) if (r.name === "hud" && r.faults) huds.set(`${r.style}/${r.device}`, r.faults);
+  for (const r of results) {
+    if (!r.faults) continue;
+    const hud = r.name === "hud" ? null : huds.get(`${r.style}/${r.device}`);
+    const lines = Object.entries(KINDS).flatMap(([kind, label]) => {
+      const list = r.faults[kind].filter((f) => !hud?.[kind].includes(f));
+      return list.length ? [`- ${label}: ${list.join("; ")}`] : [];
+    });
+    if (lines.length) md.push("", `## ${r.style} ${r.device} ${r.name}`, "", ...lines);
+  }
+  if (huds.size) md.push("", "Faults a state shares with its HUD are listed under the HUD only.");
+  fs.writeFileSync(path.join(out, "report.md"), `${md.join("\n")}\n`);
+
+  const names = [...new Set(results.filter((r) => r.file).map((r) => `${r.device} ${r.name}`))];
+  const cell = (file) => `<a href="${file}"><img loading="lazy" src="${file}" alt="${file}"></a>`;
+  const rows = names.map((n) => {
+    const cells = styles.map((s) => {
+      const r = results.find((r) => r.style === s && `${r.device} ${r.name}` === n);
+      return `<td>${r?.file ? cell(r.file) : ""}${r?.end ? cell(r.end) : ""}${r?.error ? `<p>${r.error.replace(/</g, "&lt;")}</p>` : ""}</td>`;
+    });
+    return `<tr><th>${n}</th>${cells.join("")}</tr>`;
+  });
+  fs.writeFileSync(
+    path.join(out, "index.html"),
+    `<!doctype html><meta charset="utf-8"><title>Menu pictures</title><style>body{font:14px sans-serif}img{width:420px;display:block;margin:2px}th{text-align:left;vertical-align:top}thead th{position:sticky;top:0;background:#fff}</style><table><thead><tr><th></th>${styles.map((s) => `<th>${s}</th>`).join("")}</tr></thead>${rows.join("")}</table>\n`,
+  );
+  return failed.length;
+}
+
+fs.mkdirSync(out, { recursive: true });
+const server = opt.base ? { url: opt.base.replace(/\/$/, ""), stop: () => {} } : await serve();
+const results = [];
+const browser = await chromium.launch({ args: GPU_ARGS });
+try {
+  for (const style of styles) {
+    for (const device of devices) {
+      const t0 = Date.now();
+      await run(browser, server.url, style, device, results);
+      report(results);
+      console.log(`${style} ${device}: ${Math.round((Date.now() - t0) / 1000)} s`);
+    }
+  }
+} finally {
+  await browser.close();
+  server.stop();
+}
+const failed = report(results);
+console.log(`${results.filter((r) => r.file).length} pictures, ${failed} failed: ${path.join(out, "index.html")} and report.md`);
+process.exit(failed ? 1 : 0);

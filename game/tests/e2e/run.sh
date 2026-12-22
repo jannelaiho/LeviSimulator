@@ -31,7 +31,15 @@ if [ "$1" = "--one" ]; then # worker: --one name gfx script [2 = the second run,
   [ "${E2E_LOWGFX:-0}" = "1" ] && g=low
   log=$E2E_OUT/$n.log
   if [ "$try" = "1" ]; then
-    rm -f "${E2E_OUT:?}/${n:?}.log" "${E2E_OUT:?}/${n:?}.try1.log" "${E2E_OUT:?}/shots/${n:?}"_*.png # this test's files of the last run
+    rm -f "${E2E_OUT:?}/${n:?}.log" "${E2E_OUT:?}/${n:?}.try1.log" # this test's logs of the last run
+    # its pictures move aside, so a before and an after run can be compared
+    for shot in "$E2E_OUT/shots/$n"_*.png; do
+      [ -e "$shot" ] || break
+      mkdir -p "$E2E_OUT/shots-previous"
+      rm -f "$E2E_OUT/shots-previous/${n:?}"_*.png
+      mv "$E2E_OUT/shots/$n"_*.png "$E2E_OUT/shots-previous/"
+      break
+    done
   else
     mv "$log" "$E2E_OUT/$n.try1.log"
   fi

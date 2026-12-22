@@ -102,6 +102,7 @@ export interface SyncOptions {
 }
 
 interface Reply {
+  askers: Set<number>;
   wait: number;
   told: boolean;
   again: boolean;
@@ -127,6 +128,8 @@ const SETTLE_S = 0.7;
 const PACE_S = 0.7;
 const STREAM_S = 6;
 const ANSWER_MS = 45_000;
+/** Who knows a part asks those who ask, but not again this soon after an answer: two such players would go on for ever. */
+const ASK_BACK_MS = 30_000;
 const TICK_S = 0.1;
 const LOOK_EVERY_S = 0.5;
 const GONE_MS = 20_000;
@@ -149,6 +152,7 @@ export class FightSync {
   private asks = 0;
   private askT = 0;
   private askedAt = -Infinity;
+  private answeredAt = -Infinity;
   private lookT = 0;
   private tickT = 0;
   private replies = new Map<number, Reply>();
@@ -208,6 +212,8 @@ export class FightSync {
   }
 
   receive(from: number, op: string, d: readonly (number | string)[], unwrap: (tMod: number) => number): boolean {
+    // update() rests behind an open menu, but whoever is heard from is in the room
+    this.lastOnline = this.o.now();
     if (op === "join") this.cameBack(from, unwrap(d[2] as number));
     if (op !== "prog" && op !== "roster" && op !== "pass") return false;
     if (op === "prog") this.onAsk(from);
@@ -231,8 +237,17 @@ export class FightSync {
       if (!full && !this.saw.has(m.key)) continue;
       if (this.o.fight.phase(m, now) === "gone") continue;
       const have = this.replies.get(m.key);
-      if (have) have.again ||= have.told;
-      else this.replies.set(m.key, { wait: REPLY_S + this.turn(from) * RANK_S + (full ? 0 : RUSTY_S), told: false, again: false, rest: null });
+      if (have) {
+        have.again ||= have.told;
+        have.askers.add(from);
+      } else
+        this.replies.set(m.key, {
+          askers: new Set([from]),
+          wait: REPLY_S + this.turn(from) * RANK_S + (full ? 0 : RUSTY_S),
+          told: false,
+          again: false,
+          rest: null,
+        });
     }
   }
 
@@ -240,7 +255,8 @@ export class FightSync {
     const reply = this.replies.get(key);
     const whole = d[5] < PARTIAL;
     const known = this.o.fight.matches.get(key);
-    if (reply && !reply.told && (whole || !known || !this.knows(known))) this.replies.delete(key);
+    // who asks and answers at once knows only a part, and still needs mine
+    if (reply && !reply.told && (whole || ((!known || !this.knows(known)) && !reply.askers.has(from)))) this.replies.delete(key);
     if (!known && (this.o.now() - this.askedAt > ANSWER_MS || !this.o.fight.mayBeOn(key, d[3], d[4]))) return;
     const m = this.o.fight.ensure(d[1], key, d[2], d[3], d[4], (d[5] & 1) === 1);
     const have = this.streams.get(key);
@@ -287,10 +303,12 @@ export class FightSync {
     const fresh = m.fresh;
     m.fresh = null;
     if (s.count !== count) return;
+    this.answeredAt = this.o.now();
+    const merge = !s.whole && this.saw.has(m.key);
     const mine = (id: number, t: number) => id === me && (this.resumed || t >= this.since);
     const wasIn = m.roster.some((r) => r.id === me && r.team >= 0);
-    const roster = [...(fresh?.roster ?? []), ...m.roster.filter((r) => mine(r.id, r.t))];
-    const log = [...(fresh?.log ?? []), ...m.log.filter((e) => mine(whose(e), e.t))];
+    const roster = [...(fresh?.roster ?? []), ...m.roster.filter((r) => (merge ? !this.stayed(r, s.roster) : mine(r.id, r.t)))];
+    const log = [...(fresh?.log ?? []), ...m.log.filter((e) => merge || mine(whose(e), e.t))];
     m.roster = [];
     m.log = [];
     for (const r of [...s.roster, ...roster]) f.enter(m, r);
@@ -301,6 +319,21 @@ export class FightSync {
       if (f.joined === m.key) f.joined = 0;
     } else if (this.resumed && wasIn) f.joined = m.key;
     else if (f.joined !== m.key) f.leave(m);
+  }
+
+  /** I took a player for gone while my connection was down, but who answers saw them stay, or leave later. */
+  private stayed(r: Entry, told: readonly Entry[]): boolean {
+    if (r.team !== GONE) return false;
+    let last: Entry | null = null;
+    let next: Entry | null = null;
+    for (const q of told) {
+      if (q.id !== r.id) continue;
+      if (q.t <= r.t) {
+        if (!last || q.t >= last.t) last = q;
+      } else if (!next || q.t < next.t) next = q;
+    }
+    if (!last || last.team === GONE) return false;
+    return next ? next.team < 0 : this.o.others().has(r.id);
   }
 
   private noteDepartures(at = this.o.now()): void {
@@ -347,8 +380,11 @@ export class FightSync {
     this.o.send("pass", r.rest.shift()!);
     r.wait = PACE_S;
     if (r.rest.length) return;
-    if (r.again) this.replies.set(key, { wait: REPLY_S, told: false, again: false, rest: null });
+    if (r.again) this.replies.set(key, { askers: r.askers, wait: REPLY_S, told: false, again: false, rest: null });
     else this.replies.delete(key);
+    if (this.knows(m) || this.o.now() - this.answeredAt < ASK_BACK_MS) return;
+    this.asks = Math.max(this.asks, 1);
+    this.askT = SETTLE_S;
   }
 
   update(dt: number): void {

@@ -251,6 +251,12 @@ export class QuestSystem {
         gond = { x: l.points[0][0], z: l.points[0][1] };
       }
     }
+    const runTop = (pts: (typeof f.pistes)[number]["points"]): Pt2 => {
+      const a = pts[0],
+        b = pts[pts.length - 1];
+      const top = w.heightAt(a[0], a[1]) >= w.heightAt(b[0], b[1]) ? a : b;
+      return { x: top[0], z: top[1] };
+    };
     const black = new Set<string>();
     let blackTop: Pt2 | null = null,
       bestLen = 0;
@@ -262,10 +268,7 @@ export class QuestSystem {
       for (let i = 1; i < p.points.length; i++) len += d2(p.points[i][0], p.points[i][1], p.points[i - 1][0], p.points[i - 1][1]);
       if (len > bestLen) {
         bestLen = len;
-        const a = p.points[0],
-          b = p.points[p.points.length - 1];
-        const top = w.heightAt(a[0], a[1]) >= w.heightAt(b[0], b[1]) ? a : b;
-        blackTop = { x: top[0], z: top[1] };
+        blackTop = runTop(p.points);
       }
     }
     const P = o.events.places;
@@ -285,9 +288,7 @@ export class QuestSystem {
       }
     }
     const park = f.pistes.find((q) => q.type === "snow_park" && q.points.length);
-    const funPark = park
-      ? { x: park.points.reduce((a, q) => a + q[0], 0) / park.points.length, z: park.points.reduce((a, q) => a + q[1], 0) / park.points.length }
-      : null;
+    const funPark = park ? { ...runTop(park.points), label: "Junior Park (jumps)", icon: "🛹" } : null;
     this.places = {
       bars,
       gondolaTop: gondTop,

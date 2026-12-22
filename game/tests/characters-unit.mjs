@@ -37,6 +37,9 @@ const load = async (contents) => {
 const M = await load(`
   export { CharStore, packBody } from "./src/profiles/store";
   export { Profiles } from "./src/profiles";
+  export { Achievements } from "./src/achievements";
+  export { AchEngine, freshChar } from "./src/achievements/engine";
+  export { newState } from "./src/sim/state";
   export { CloudSync } from "./src/cloudsave/sync";
   export { randomCharLook } from "./src/profiles/look";
   export { needsNewPage, openNewPage, takeStart } from "./src/boot/newPage";
@@ -302,6 +305,65 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   p.playActive("play");
   await new Promise((r) => setTimeout(r, 5));
   ok(started.length === 1 && !store.list.includes(aino), "a character deleted in another tab is not brought back by playing");
+}
+
+{
+  disk.clear();
+  const s = new M.CharStore();
+  const c = s.create("Aino", look);
+  s.writeSave(c.id, `{"a":1}`);
+  full = true;
+  ok(!s.writeSave(c.id, `{"a":2}`) && !s.isKept(c.id), "a save the storage refuses is reported");
+  ok(s.readSave(c.id) === `{"a":1}`, "the older save is still there");
+  full = false;
+  ok(s.writeSave(c.id, `{"a":3}`) && s.isKept(c.id) && new M.CharStore().readSave(c.id) === `{"a":3}`, "with room again the next save is written");
+}
+
+{
+  disk.clear();
+  const store = new M.CharStore();
+  const aino = store.create("Aino", look);
+  let told = 0;
+  const p = Object.create(M.Profiles.prototype);
+  Object.assign(p, { store, playing: aino, o: { unsaved: () => told++ }, cloud: null, warned: false });
+  const trip = M.newState(0, 0, 1);
+  p.save(trip);
+  const card = JSON.stringify(aino.sum);
+  trip.stats.money += 900;
+  full = true;
+  ok(!p.save(trip) && !p.save(trip) && told === 1, "a trip that cannot be saved is told once");
+  ok(JSON.stringify(aino.sum) === card, "the title card keeps the trip that is on disk");
+  full = false;
+  ok(p.save(trip) && JSON.stringify(aino.sum) !== card, "and follows when a save fits again");
+  full = true;
+  p.save(trip);
+  ok(told === 2, "a later refusal is told again");
+  full = false;
+}
+
+{
+  const engine = new M.AchEngine(M.freshChar(), { lifts: 1, venues: 1 });
+  const trip = M.newState(0, 0, 1);
+  const owe = () => [{ id: "quests", tier: 0, money: 50, pass: true, look: "gold_suit" }];
+  engine.c.owed = owe();
+  let room = false;
+  let flushed = 0;
+  const a = Object.create(M.Achievements.prototype);
+  Object.assign(a, { engine: () => engine, store: { stored: true, touch() {}, flush: () => flushed++ }, o: { getState: () => trip, save: () => room } });
+  const money = trip.stats.money;
+  const line = a.claim([...engine.c.owed]);
+  ok(/waits here/.test(line) && !flushed, "a claim that cannot be saved says that the reward waits");
+  ok(
+    JSON.stringify(engine.c.owed) === JSON.stringify(owe()) &&
+      trip.stats.money === money &&
+      !trip.stats.hasLiftPass &&
+      !trip.prog.unlocked.includes("gold_suit") &&
+      !engine.c.looks.length,
+    "and gives and uses up nothing",
+  );
+  room = true;
+  a.claim([...engine.c.owed]);
+  ok(!engine.c.owed.length && trip.stats.money === money + 50 && trip.stats.hasLiftPass && flushed === 1, "with room it is claimed once");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

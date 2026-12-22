@@ -25,7 +25,7 @@ export interface AchOptions {
   char: () => { id: string; name: string } | null;
   charIds?: () => string[];
   pbs?: (charId: string) => Record<string, { v: number }>;
-  save: () => void;
+  save: () => boolean;
 }
 
 const POLL = 0.25;
@@ -229,6 +229,14 @@ export class Achievements {
     const e = this.engine();
     const st = this.o.getState();
     if (!e) return "";
+    const prog = progOf(st);
+    const was = {
+      money: st.stats.money,
+      pass: st.stats.hasLiftPass,
+      unlocked: [...prog.unlocked],
+      owed: structuredClone(e.c.owed),
+      looks: [...e.c.looks],
+    };
     const sum = { money: 0, pass: false, look: "" };
     const looks: string[] = [];
     let passWaits = false;
@@ -246,9 +254,15 @@ export class Achievements {
       if (got.look) looks.push(got.look);
       if (ow.pass && e.c.owed.includes(ow)) passWaits = true;
     }
-    this.store.touch();
+    if (!this.o.save() && this.store.stored) {
+      st.stats.money = was.money;
+      st.stats.hasLiftPass = was.pass;
+      prog.unlocked = was.unlocked;
+      e.c.owed = was.owed;
+      e.c.looks = was.looks;
+      return "This browser has no room to save it, so your reward waits here.";
+    }
     this.store.flush(true);
-    this.o.save();
     const name = (id: string) => REWARDS.find((r) => r.id === id)?.name ?? id;
     const parts = [rewardText(sum, name), ...looks.map(name)].filter(Boolean).join(" · ");
     if (parts) audio.play("cash", null, { bus: "ui", gain: 0.5 });

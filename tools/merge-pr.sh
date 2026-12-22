@@ -39,6 +39,8 @@ Every merge waits for the T0 check on GitHub (tools/t0-gate.sh): one that did no
 GitHub starts none within 3 minutes, or leaves it unfinished for 30, the merge goes on without it.
 main gets one commit per pull request: the pull request title plus " (#N)", with no body and no trailers.
 GitHub makes it, so a branch that is only behind main needs no rebase; one that conflicts with main is refused.
+--labelled-at SECONDS (Unix time at which the "ready to merge" label was added) refuses the merge when main has since changed one of
+the same files, documents aside: the branch was checked with an older main then.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
 their branches are left for the fork owner to clean up.
 Exit codes: 0 merged, 3 refused (a requirement is unmet or the pull request moved), 2 any other error.
@@ -70,6 +72,7 @@ docs_only=false
 comment_only=false
 rebased_after_review=false
 same_account_agent_review=false
+labelled_at=
 repo=
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -118,6 +121,11 @@ while [ "$#" -gt 0 ]; do
       confirm=true
       shift
       ;;
+    --labelled-at)
+      [ "$#" -ge 2 ] || fail "--labelled-at requires a Unix time in seconds"
+      labelled_at=$2
+      shift 2
+      ;;
     --repo)
       [ "$#" -ge 2 ] || fail "--repo requires OWNER/REPO"
       repo=$2
@@ -142,6 +150,7 @@ done
 [ -n "$pr" ] || fail "pull request number is required"
 [ -n "$worktree" ] || fail "--worktree is required"
 [ -n "$reviewed_sha" ] || fail "--reviewed-sha is required"
+case "$labelled_at" in *[!0-9]*) fail "--labelled-at must be a Unix time in seconds" ;; esac
 if [ "${worktree#/}" = "$worktree" ]; then
   worktree="$PWD/$worktree"
 fi
@@ -286,10 +295,10 @@ same_patch() {
   [ -z "$old_patch" ] || [ "$old_patch" != "$current_patch" ] || return 0
   head_tree=$(git -C "$worktree" rev-parse "$head_sha^{tree}") || return 2
   replay_status=0
-  replayed=$(git -C "$worktree" merge-tree --write-tree --name-only --merge-base="$old_base" "$head_base" "$1" 2>/dev/null) ||
+  replayed=$(git -C "$worktree" merge-tree --write-tree --name-only --merge-base="$old_base" "$head_base" "$1") ||
     replay_status=$?
+  [ "$replay_status" -le 1 ] || fail "git could not replay $1 on the new base (exit $replay_status, see above)"
   if [ "$replay_status" != 0 ]; then
-    [ "$replay_status" = 1 ] || return 1
     # Hand-resolving a conflict in a test list or a document says nothing about the code that was reviewed.
     conflicts=$(printf '%s\n' "$replayed" | awk 'NR > 1 { if ($0 == "") exit; print }')
     [ -n "$conflicts" ] && delta_in_conflicts "${replayed%%"$NL"*}" "$head_tree" "$conflicts" "$1" "$old_base" && return 0
@@ -330,10 +339,23 @@ need_only_reviewed() {
   [ "$merge_status" = 0 ] && [ "$landed" = "$only_reviewed" ] ||
     refuse "the review covers only the change since $reviewed_base, and more may be merged: main lacks a part of the branch this pull request was based on, or changed the same lines itself; review the whole change on $head_sha"
 }
-# changed_lines FROM TO: the files and lines a change adds and removes, without their surroundings.
+# changed_lines FROM TO: the files and lines a change adds and removes, without their surroundings. Documents that may be edited after a
+# review (doc_path) are left out: same_patch has judged them.
 changed_lines() {
-  changed=$(git -C "$worktree" diff --no-ext-diff --no-textconv --no-color --no-renames -U0 "$1" "$2") || return 1
-  printf '%s\n' "$changed" | grep '^[+-]'
+  from=$1
+  to=$2
+  names=$(git -C "$worktree" -c core.quotePath=false diff --name-only --no-renames "$from" "$to") || return 1
+  set --
+  old_ifs=$IFS
+  IFS=$NL
+  set -f
+  for path in $names; do
+    ! doc_path "$path" || set -- "$@" ":(exclude,top,literal)$path"
+  done
+  set +f
+  IFS=$old_ifs
+  changed=$(git -C "$worktree" diff --no-ext-diff --no-textconv --no-color --no-renames -U0 "$from" "$to" -- "$@") || return 1
+  printf '%s\n' "$changed" | grep '^[+-]' || [ $? = 1 ]
 }
 when_conflict='rebase it, push and add the label again'
 reviewed_base=
@@ -366,11 +388,16 @@ elif [ "$head_sha" != "$reviewed_sha" ]; then
     refuse "the head changed after the review; post a delta review on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
   if [ "$compare_base" != "$reviewed_base" ]; then
     need_only_reviewed "$head_base" "post a delta review of the conflict resolution on the new head $head_sha"
-  elif [ -n "$reviewed_base" ] && ! plain_merge --merge-base="$reviewed_base" "$head_base" "$reviewed_sha" >/dev/null; then
-    # Only merge=union or a resolution by hand made this fit, and either may have kept lines of the former base branch.
-    reviewed_lines=$(changed_lines "$reviewed_base" "$reviewed_sha") && head_lines=$(changed_lines "$head_base" "$head_sha") &&
-      [ "$reviewed_lines" = "$head_lines" ] ||
-      refuse "the lines changed on $head_sha are not the ones reviewed; post a delta review on it (tools/review-pr.sh handoff $pr --repo $repo)"
+  elif [ -n "$reviewed_base" ]; then
+    replay_status=0
+    plain_merge --merge-base="$reviewed_base" "$head_base" "$reviewed_sha" >/dev/null || replay_status=$?
+    [ "$replay_status" -le 1 ] || fail "git could not replay $reviewed_sha on the new base (exit $replay_status, see above)"
+    # Only merge=union or a resolution by hand made a conflict fit, and either may have kept lines of the former base branch.
+    if [ "$replay_status" = 1 ]; then
+      reviewed_lines=$(changed_lines "$reviewed_base" "$reviewed_sha") && head_lines=$(changed_lines "$head_base" "$head_sha") &&
+        [ "$reviewed_lines" = "$head_lines" ] ||
+        refuse "the lines changed on $head_sha are not the ones reviewed; post a delta review on it (tools/review-pr.sh handoff $pr --repo $repo)"
+    fi
   fi
 elif [ -n "$reviewed_base" ]; then
   need_only_reviewed "$main_sha" "$when_conflict"
@@ -424,6 +451,28 @@ remote_sha=$(github_retry 'read the remote branch' git -C "$worktree" ls-remote 
 remote_sha=${remote_sha%%[[:space:]]*}
 [ "$current_head" = "$head_sha" ] && [ "$remote_sha" = "$head_sha" ] ||
   refuse "PR head moved during verification; review and rerun checks"
+
+# files_changed FROM TO: the files a change touches, without documents.
+files_changed() {
+  touched=$(git -C "$worktree" -c core.quotePath=false diff --name-only --no-renames "$1" "$2") || return 1
+  printf '%s\n' "$touched" | grep -Ev '^$|\.md$|^\.claude/skills/|^docs/' || [ $? = 1 ]
+}
+if [ -n "$labelled_at" ]; then
+  github_retry 'fetch main' git -C "$worktree" fetch -q origin || exit 2
+  own_files=$(files_changed "$head_base" "$head_sha") || fail "git could not list the files of the branch"
+  # ship-pr.sh looks at main a few seconds before it adds the label.
+  landed_since=$(git -C "$worktree" log --first-parent --since-as-filter="@$((labelled_at - 10))" --format=%H origin/main "^$head_sha") ||
+    fail "git could not list what main gained since the label"
+  for landed in $landed_since; do
+    landed_files=$(files_changed "$landed^" "$landed") || fail "git could not list the files of $landed"
+    [ -n "$own_files" ] && [ -n "$landed_files" ] || continue
+    same_status=0
+    same_files=$(printf '%s\n' "$landed_files" | grep -Fx -- "$own_files") || same_status=$?
+    [ "$same_status" != 1 ] || continue
+    [ "$same_status" = 0 ] || fail "could not compare the files of the branch with those of $landed (exit $same_status, see above)"
+    refuse "main changed the same files after the label was added: $(printf '%s\n' "$same_files" | paste -sd ' ' -) (commit $landed); run tools/ship-pr.sh, which checks the branch with the newest main and adds the label again"
+  done
+fi
 
 # One commit on main per pull request. GitHub builds it, so it cannot be a fast-forward: the sha makes it
 # refuse if the head moved, and the empty message keeps the branch's commit messages and any trailers out of main.

@@ -12,6 +12,7 @@ RC is the exit code of tools/merge-ready-pr.sh (0 merged, 3 refused, anything el
 FILE its output. After a merge it starts the draft release, preview and main check workflows, since a push made with the
 workflow token starts none. Without one it takes the "ready to merge" label off. After a failure it posts one comment that
 tools/ship-pr.sh waits for: "Not merged: ...", "Merged, but ..." or, when GitHub stays down, "Merge state unknown: ...".
+When the label was put on again after this run started, a newer run is at work: its label stays and this run posts nothing.
 Exit codes: 0 done, 2 something could not be done (the output names it).
 EOF
 }
@@ -63,6 +64,19 @@ if [ "$merged" != false ]; then
   for workflow in draft-release.yml preview.yml main-check.yml; do
     github_retry "start $workflow" gh workflow run "$workflow" --repo "$repo" --ref main || failed=true
   done
+fi
+# relabelled: whether someone put the label on again since this run started. When GitHub does not say, the label comes off as usual.
+relabelled() {
+  run_id=$(printf '%s\n' "$run_url" | sed -n 's|.*/actions/runs/\([0-9][0-9]*\)$|\1|p')
+  [ -n "$run_id" ] || return 1
+  run_started=$(github_retry 'read when this run started' gh api "repos/$repo/actions/runs/$run_id" --jq '.run_started_at // .created_at') || return 1
+  label_events=$(gh_list "repos/$repo/issues/$pr/events?per_page=100") || return 1
+  printf '%s\n' "$label_events" | jq -e --arg started "$run_started" \
+    'any(.[][]; .event == "labeled" and .label.name == "ready to merge" and .created_at > $started)' >/dev/null
+}
+if [ "$merged" = false ] && relabelled; then
+  printf 'merge-followup: the label was put on again after this run started, so the newer run answers; nothing taken off or posted\n'
+  exit 0
 fi
 if [ "$merged" != true ]; then
   label_error=$(github_retry 'take the label off' gh api -X DELETE "repos/$repo/issues/$pr/labels/ready%20to%20merge" 2>&1 >/dev/null) ||

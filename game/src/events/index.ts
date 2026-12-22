@@ -1,3 +1,4 @@
+import { escapeHtml } from "../ui/hud";
 import { wxPanelLines } from "../weather/runtime";
 import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
@@ -326,6 +327,8 @@ export class EventSystem {
     this.rules.sledIn.f = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
     this.rules.sledIn.r = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
     this.rules.stepSled(s, dt);
+    this.rules.shareRace(s);
+    this.rules.friends?.tick(dt);
   }
 
   tick(s: SimState, dt: number, commands: Command[]): void {
@@ -790,7 +793,10 @@ export class EventSystem {
           ? `${T(`${L.landed ? "🎿" : "💥"} ${L.name} · ${L.air.toFixed(1)} s air`)}<div>${JUDGES.map((j, i) => `${j} <b>${L.judges[i].toFixed(1)}</b>`).join(" · ")}<br>= <b style="font-size:18px">${L.total.toFixed(1)}</b> / 30</div>`
           : T("🎿 BIG AIR");
         if (h) {
-          const rows = [...bigairField(h).map((f) => ({ n: f.name, v: f.score, me: false })), ...(a.best > 0 ? [{ n: "YOU", v: a.best, me: true }] : [])]
+          const rows = [
+            ...this.rules.bigairScores(h).map((f) => ({ n: escapeHtml(f.name), v: f.score, me: false })),
+            ...(a.best > 0 ? [{ n: "YOU", v: a.best, me: true }] : []),
+          ]
             .sort((x, y) => y.v - x.v)
             .slice(0, 5);
           html += `<div style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v.toFixed(1)}</span>`).join(" · ")}</div>`;
@@ -811,7 +817,7 @@ export class EventSystem {
     if (r) {
       let html: string;
       if (r.done) {
-        html = `${T(`🏁 ${r.t.toFixed(2)} s · place ${r.place}/4`)}<div>${r.place === 1 ? "Heat winner! Your reindeer demands lichen." : "Your reindeer is proud of you anyway. Probably."}</div>`;
+        html = `${T(`🏁 ${r.t.toFixed(2)} s${r.place ? ` · place ${r.place}/${r.of ?? 4}` : ""}`)}<div>${!r.place ? "The herder looks at the watch…" : r.place === 1 ? "Heat winner! Your reindeer demands lichen." : "Your reindeer is proud of you anyway. Probably."}</div>`;
       } else if (r.wait > 0) {
         html = `${T(`🛷 REINDEER DERBY · heat starts in ${Math.ceil(r.wait)} s`)}<div><b>W</b> = "Hyvä poro!" (faster, tires it) · <b>S</b> = brake · <b>A</b>/<b>D</b> = steer<br>${r.laps} laps through the <b>green pillars</b>. It's ice: the sled slides, steer early!</div>`;
       } else {
@@ -822,10 +828,10 @@ export class EventSystem {
         this.targets.push({ key: "race", x: c[0], y: gy, z: c[1], label: last ? "🏁 FINISH" : `🚩 Marker ${(r.next % r.cps) + 1}/${r.cps}`, kind: "quest" });
         const lap = this.P.derby.loop.total;
         const me = (r.next / r.cps) * lap;
-        const pos = 1 + derbyHeat(r.heat, lap).filter((n) => derbyNpcS(n, r.t, lap * DERBY_LAPS) > me + 2).length;
+        const pos = 1 + derbyHeat(r.heat, lap).filter((n) => derbyNpcS(n, r.t, lap * DERBY_LAPS) > me + 2).length + this.rules.friendsAhead(r.heat);
         const sp = Math.round(Math.hypot(r.vx, r.vz) * 3.6);
         const bar = `<span style="display:inline-block;width:120px;height:8px;border-radius:4px;background:#333;vertical-align:middle"><span style="display:block;height:8px;border-radius:4px;width:${Math.round(r.stam * 1.2)}px;background:${r.stam > 30 ? "#7dff6a" : "#ff6a4a"}"></span></span>`;
-        html = `<div style="font-size:20px;font-weight:700">🛷 ${r.t.toFixed(1)} s · P${pos}/4${r.missed ? ` <span style="color:#ff7a6a">+${r.missed * 3} s</span>` : ""}</div><div>Lap <b>${r.lap}</b>/${r.laps} · marker ${(r.next % r.cps) + 1}/${r.cps} · ${sp} km/h</div><div>Reindeer stamina ${bar}${r.stop > 0 ? ' <b style="color:#ff7a6a">eating lichen…</b>' : ""}</div>`;
+        html = `<div style="font-size:20px;font-weight:700">🛷 ${r.t.toFixed(1)} s · P${pos}/${4 + this.rules.friendsIn(r.heat)}${r.missed ? ` <span style="color:#ff7a6a">+${r.missed * 3} s</span>` : ""}</div><div>Lap <b>${r.lap}</b>/${r.laps} · marker ${(r.next % r.cps) + 1}/${r.cps} · ${sp} km/h</div><div>Reindeer stamina ${bar}${r.stop > 0 ? ' <b style="color:#ff7a6a">eating lichen…</b>' : ""}</div>`;
       }
       return this.hudPanel(html);
     }

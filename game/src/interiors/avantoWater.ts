@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { wx } from "../weather/state";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { LOW_END } from "../ui/device";
+import { MANGA } from "../render/manga/mode";
+import { INK_WATER } from "../render/manga/rooms";
 
 const WISPS = LOW_END ? 14 : 36;
 const DROPS = LOW_END ? 12 : 28;
@@ -53,9 +55,13 @@ const WATER_F = `
     float edge = smoothstep(0.85, 1.0, length(p));
     col = mix(col, vec3(0.5, 0.65, 0.75), edge * 0.5);
     gl_FragColor = vec4(col, 1.0);
-    #include <fog_linear_fragment>
+    ${
+      MANGA
+        ? INK_WATER
+        : `#include <fog_linear_fragment>
     #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+    #include <colorspace_fragment>`
+    }
   }`;
 
 export class AvantoWater {

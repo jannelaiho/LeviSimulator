@@ -8,6 +8,7 @@ import { FOG_A, SUN_DISC } from "./atmosphere";
 import { capFog, distanceCull, restoreCull } from "./budget";
 import { beginLowGrade, endLowGrade, GRADE_GLSL } from "./lowGrade";
 import { quality, TIERS, type TierSpec } from "./quality";
+import { nightNow } from "./weather";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, STYLE_SUN, stylePrefs } from "./style";
 import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
@@ -329,8 +330,7 @@ export class Graphics {
 
   setHour(hours: number): void {
     const h = ((hours % 24) + 24) % 24;
-    const x = Math.min(Math.max(1 - (Math.abs(h - 12) - 1.8) / 2.6, 0), 1);
-    this.night = 1 - x * x * (3 - 2 * x);
+    this.night = nightNow(h);
     let a = GRADE[0],
       b = GRADE[0],
       t = 0;

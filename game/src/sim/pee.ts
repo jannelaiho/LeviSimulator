@@ -1,6 +1,8 @@
 import { brawlState } from "./brawlState";
 import { clamp, day, hourOfDay, pick, rand, toast, quip } from "./state";
 import { addHeat } from "./wanted";
+import { fmtTemp } from "../weather/events";
+import { wx } from "../weather/state";
 import type { SimInput, SimState } from "./types";
 import type { PeeAct, PeeCommand, PeeState } from "./peeTypes";
 export type { PeeAct, PeeCommand, PeeState } from "./peeTypes";
@@ -29,6 +31,9 @@ export function tempC(s: SimState): number {
   const d = day(s);
   return Math.round(-18 + 6 * Math.cos(((h - 15) / 24) * Math.PI * 2) - 5 * Math.sin(d * 1.7));
 }
+
+/** the icicle and the words about it go by the temperature that players read */
+export const peeFreezes = (): boolean => Math.round(wx.hereC) <= -20;
 
 export const peeReach = (bladder: number): number => 0.3 + 1.4 * Math.min(1, Math.max(0, bladder) / 75);
 
@@ -102,9 +107,8 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
     const a = p.pee;
     if (!a || a.lamp) return;
     a.lamp = true;
-    const t = tempC(s);
-    const deg = `${t < 0 ? "−" : ""}${Math.abs(t)} °C`;
-    if (t <= -20) {
+    const deg = fmtTemp(wx.hereC);
+    if (peeFreezes()) {
       ps.lamps = (ps.lamps ?? 0) + 1;
       toast(
         s,

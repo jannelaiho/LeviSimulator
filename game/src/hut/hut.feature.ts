@@ -45,7 +45,7 @@ const FRIEND_GAP_MS = 5000;
 const AXES = 3;
 const SHOULDER_M = 1.42;
 const ARM_M = 0.58;
-const FULL_DAY = "The book has no room for new names today. Tomorrow it has a clean page.";
+const FULL_DAY = "The book has no room for new names right now. Try again later.";
 const NO_ANSWER = "Your fingers are too cold to manage it. Try again in a moment.";
 
 const beenToday = ({ me }: HutReply): boolean => me.left > 0 || me.took > 0 || me.line !== NO_LINE;
@@ -73,6 +73,7 @@ class Hut {
   private unsaved = false;
   private saveSoon = false;
   private friendAt = 0;
+  private unsigned = false;
   private signedBefore = false;
   private wasIn = false;
   private shownWood = 0;
@@ -207,7 +208,7 @@ class Hut {
   private bookLabel(s: SimState): string | null {
     if (!this.at(s, BOOK_AT)) return null;
     if (!this.pop.isOpen()) return "Read the guest book";
-    return this.maySign(this.client.now(s)) ? "Sign the guest book" : "Close the guest book";
+    return this.unsigned ? "Sign the guest book" : "Close the guest book";
   }
 
   private maySign(r: HutReply | null): boolean {
@@ -310,7 +311,8 @@ class Hut {
   }
 
   private drawBook(r: HutReply): void {
-    this.card.innerHTML = renderBook(r, this.news, this.maySign(r));
+    this.unsigned = this.maySign(r);
+    this.card.innerHTML = renderBook(r, this.news, this.unsigned);
   }
 
   private openSigning(): void {

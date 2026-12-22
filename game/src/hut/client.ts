@@ -1,5 +1,6 @@
 import { type HutAct, type HutReply, readableHut, WARDEN_LOGS } from "./proto";
 import type { SimState } from "../sim/types";
+import { NO_LINE } from "./lines";
 import { ownReply } from "./rules";
 
 const STALE_MS = 60_000;
@@ -24,6 +25,8 @@ export interface HutClientDeps {
 }
 
 const NEVER_AGAIN = new Set([403, 404, 405]);
+
+const NOTHING: HutReply["me"] = { left: 0, took: 0, line: NO_LINE };
 
 const wasDone = (act: HutAct, before: HutReply["me"], after: HutReply["me"]): number => {
   if (act.a === "light") return after.took > before.took ? 1 : 0;
@@ -140,7 +143,7 @@ export class HutClient {
       let r = await this.call("POST", who, { ...act, nick: this.d.link.nick() });
       if (!r && !this.gone) {
         const seen = await this.call("GET", who);
-        const done = seen ? wasDone(act, before.me, seen.me) : 0;
+        const done = seen ? wasDone(act, seen.day === before.day ? before.me : NOTHING, seen.me) : 0;
         if (seen && done) r = { ...seen, done };
       }
       if (!r || who !== this.d.who()) return null;

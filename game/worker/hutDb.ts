@@ -119,7 +119,7 @@ export function actInHut(exec: DayExec, act: HutAct, v: HutVisitor): number | nu
     exec(`UPDATE hut SET line = ? WHERE day = ? AND who = ?`, act.line, v.day, v.who);
   }
   exec(`DELETE FROM hut WHERE day < ?`, v.day - BOOK_DAYS);
-  exec(`DELETE FROM hut WHERE ts < (SELECT ts FROM hut ORDER BY ts DESC LIMIT 1 OFFSET ?)`, PAGES_MAX - 1);
+  exec(`DELETE FROM hut WHERE ts < (SELECT ts FROM hut ORDER BY ts DESC LIMIT 1 OFFSET ?) AND remain = 0`, PAGES_MAX - 1);
   return done;
 }
 
@@ -170,8 +170,9 @@ export class HutBook {
   }
 
   act(act: HutAct, v: HutVisitor): number | null {
-    this.turn();
-    return actInHut(this.exec, act, v);
+    const done = actInHut(this.exec, act, v);
+    if (done) this.turn();
+    return done;
   }
 
   read(who: string, day: number, now: number): HutReply {

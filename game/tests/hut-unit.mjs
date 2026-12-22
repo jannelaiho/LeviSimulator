@@ -118,7 +118,8 @@ const sign = (line) => ({ a: "sign", line });
   ok(act("late", sign(EXCUSE)) === null, "and says that the book is full, not that the act failed");
   day++;
   for (let i = 0; i < M.VISITS_DAY_MAX; i++) act(`w${i}`, sign(EXCUSE));
-  ok(db("SELECT COUNT(*) AS n FROM hut")[0].n === M.PAGES_MAX, "the whole book stays small, as every row read counts on the free plan");
+  ok(read().wood === M.WARDEN_LOGS, "pages that still hold wood are kept");
+  ok(db("SELECT COUNT(*) AS n FROM hut")[0].n <= M.PAGES_MAX + 1, "the whole book stays small, as every row read counts on the free plan");
 }
 
 {
@@ -223,6 +224,9 @@ ok(
     const got = await client.act({ a: "stack", n: 4 });
     ok(got?.done === 4 && asked.join() === "GET,POST,GET", "when the answer is lost the client looks whether the wood arrived");
     ok((await client.act({ a: "stack", n: 4 })) === null, "and says that nothing happened when it did not");
+    const night = setup([reply({ me: me({ left: 6 }) }), null, reply({ day: DAY + 1, me: me({ left: 4 }) })]);
+    await night.client.read();
+    ok((await night.client.act({ a: "stack", n: 4 }))?.done === 4, "also when midnight passed in between");
   }
   {
     const { client, asked } = setup([{ error: "busy", status: 429 }, null, reply()]);

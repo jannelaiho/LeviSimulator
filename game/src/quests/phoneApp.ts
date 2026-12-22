@@ -1,4 +1,4 @@
-import type { QuestLog } from "./index";
+import type { OfferRow, QuestLog } from "./index";
 import type { Target } from "./defs";
 import { onTouch } from "../ui/touchTexts";
 
@@ -10,6 +10,8 @@ export interface QuestsAppHost {
   leaveCoop: () => void;
   ways: (id: string, t: Target) => { marked: boolean; fare: number | null; hop: { name: string; why: string | null } | null };
   go: (act: "mark" | "taxi" | "hop", id: string, t: Target) => void;
+  offerMarked: (o: OfferRow) => boolean;
+  markOffer: (o: OfferRow) => void;
 }
 
 const CSS = `
@@ -77,7 +79,8 @@ export function questsPhoneApp(host: QuestsAppHost) {
         const log = host.log();
         const extra = host.sections();
         const wy = new Map(log.active.map((a) => [a.id, a.target ? host.ways(a.id, a.target) : null] as const));
-        const sig = `${sure}|${JSON.stringify(log)}|${extra}|${JSON.stringify([...wy])}`;
+        const marks = log.offers.map((o) => host.offerMarked(o));
+        const sig = `${sure}|${marks}|${JSON.stringify(log)}|${extra}|${JSON.stringify([...wy])}`;
         if (!full && sig === shown) return;
         shown = sig;
         full = true;
@@ -121,16 +124,25 @@ export function questsPhoneApp(host: QuestsAppHost) {
         const offers = log.offers.length
           ? log.offers
               .map(
-                (o) =>
-                  `<div class="qa-c"><div class="h"><b>${esc(o.title)}</b><small>${far(o.dist)}</small></div><div class="l">${esc(o.giver)}: ${esc(onTouch(o.pitch))}<i>Pays about €${o.money}</i></div></div>`,
+                (o, i) =>
+                  `<div class="qa-c"><div class="h"><b>${esc(o.title)}</b><small>${far(o.dist)}</small></div><div class="l">${esc(o.giver)}: ${esc(onTouch(o.pitch))}<i>Pays about €${o.money}</i></div>` +
+                  `<div class="b w"><button class="qa-btn alt" data-offer="${i}">${marks[i] ? "Remove marker" : "Show on map"}</button></div></div>`,
               )
               .join("")
           : `<div class="qa-quiet">The locals have no more jobs today.</div>`;
+        const jobs = `<div class="qa-h">Jobs on offer</div>${offers}`;
+        const busy = log.active.length > 0 || !!co;
         body.innerHTML =
           `<div class="qa-top"><span>Done</span><b>${log.done}/${log.total}</b></div>` +
           `<div class="qa-h">On now · ${log.active.length}/${log.max}</div>${active}${coopCard}` +
-          `<div class="qa-sec">${extra}</div>` +
-          `<div class="qa-h">Jobs on offer</div>${offers}`;
+          `${busy ? "" : jobs}<div class="qa-sec">${extra}</div>${busy ? jobs : ""}`;
+        body.querySelectorAll<HTMLButtonElement>("[data-offer]").forEach((b) => {
+          b.onclick = () => {
+            sure = null;
+            host.markOffer(log.offers[Number(b.dataset.offer)]);
+            draw();
+          };
+        });
         body.querySelectorAll<HTMLButtonElement>("[data-track]").forEach((b) => {
           b.onclick = () => {
             sure = null;

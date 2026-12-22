@@ -121,13 +121,16 @@ export type Kind = "bus" | "taxi";
 
 export const FILM = { bus: { seconds: 20, meters: 180 }, taxi: { seconds: 16, meters: 210 } } as const;
 
+/** the second picture starts with the ride 20 to 25 m off, near enough to know it */
+const SECOND_SHOT = 0.7;
+
 export const along = (u: number, meters: number): number => meters * (1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 1.8));
 
 export function watch(kind: Kind, u: number, p: { x: number; z: number; yaw: number }, cut: { x: number; z: number }, eye: Spot, look: Spot): void {
   const fx = -Math.sin(p.yaw);
   const fz = -Math.cos(p.yaw);
   const bus = kind === "bus";
-  if (u < 0.55) {
+  if (u < SECOND_SHOT) {
     // behind and a little to one side, so the road bends into view
     const back = bus ? 15 : 10;
     const side = bus ? 3.5 : 2.5;

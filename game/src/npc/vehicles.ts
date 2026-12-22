@@ -307,6 +307,10 @@ const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
   ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
 
 export class Vehicles {
+  clearAround(x: number, z: number, r: number): void {
+    for (const car of this.list) if (car.active && dist2(car.x - x, car.z - z) < r) car.active = false;
+  }
+
   activeTrafficCars(out: NpcTrafficCar[] = []): NpcTrafficCar[] {
     out.length = 0;
     for (const car of this.list) if (car.active) out.push(car);

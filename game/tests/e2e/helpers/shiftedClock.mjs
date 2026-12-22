@@ -1,11 +1,19 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 
 const KEY = "e2e_clock_ms";
+// the room drops a player it has not heard for 90 s, so a long jump goes in steps, with a heartbeat (4 s) heard between them
+const STEP_S = 60;
+const HEARD_MS = 6000;
 
 const shiftDate = ([key, start]) => {
   const Real = Date;
   const real = Real.now.bind(Real);
-  window.__e2eClockMs = Number(localStorage.getItem(key) ?? start);
+  let kept = null;
+  try {
+    kept = localStorage.getItem(key);
+  } catch {} // about:blank has no storage
+  window.__e2eClockMs = Number(kept ?? start);
   window.Date = class extends Real {
     constructor(...args) {
       super(...(args.length ? args : [real() + window.__e2eClockMs]));
@@ -21,20 +29,27 @@ export function shiftedClock(file) {
   const offsetMs = () => Number(readFileSync(file, "utf8")) * 1000;
   return {
     install: (context) => context.addInitScript(shiftDate, [KEY, offsetMs()]),
-    /** Moves the server and every page to `iso`. Forward only while players are online: a page follows a forward jump at once. */
+    /** Moves the server and every page to `iso`. Forward only while players are online. */
     async set(iso, pages) {
-      const seconds = Math.round((Date.parse(iso) - Date.now()) / 1000);
-      if (!Number.isFinite(seconds)) throw new Error(`clock: not a time: ${iso}`);
-      if (seconds * 1000 < offsetMs()) throw new Error(`clock: ${iso} is behind the clock now; start a new run with --clock for an earlier time`);
-      writeFileSync(file, `${seconds}\n`);
-      for (const page of pages)
-        await page.evaluate(
-          ([key, ms]) => {
-            localStorage.setItem(key, String(ms));
-            window.__e2eClockMs = ms;
-          },
-          [KEY, seconds * 1000],
-        );
+      const target = Math.round((Date.parse(iso) - Date.now()) / 1000);
+      if (!Number.isFinite(target)) throw new Error(`clock: not a time: ${iso}`);
+      if (target * 1000 < offsetMs()) throw new Error(`clock: ${iso} is behind the clock now; start a new run with --clock for an earlier time`);
+      let seconds = offsetMs() / 1000;
+      do {
+        seconds = Math.min(target, seconds + STEP_S);
+        // renamed into place: the Worker reads the file at every clock call and must never find it half written
+        writeFileSync(`${file}.part`, `${seconds}\n`);
+        renameSync(`${file}.part`, file);
+        for (const page of pages)
+          await page.evaluate(
+            ([key, ms]) => {
+              localStorage.setItem(key, String(ms));
+              window.__e2eClockMs = ms;
+            },
+            [KEY, seconds * 1000],
+          );
+        if (seconds < target) await sleep(HEARD_MS);
+      } while (seconds < target);
       // an online page learns the server's time from its next message
       for (const page of pages)
         await page.waitForFunction((t) => window.__leviNet?.client.status !== "online" || window.__leviNet.remotes.serverNow() >= t, Date.parse(iso), {

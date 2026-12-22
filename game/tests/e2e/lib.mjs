@@ -545,6 +545,8 @@ export async function worldTogether(pages, minutes, offset) {
     return c.debugOffsetMs + (((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000) / c.timeScale;
   }, minutes);
   await Promise.all(pages.map((page) => page.evaluate((ms) => (window.__leviClock.debugOffsetMs = ms), offset)));
+  if (minutes != null)
+    for (const page of pages) await until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
   return offset;
 }
 

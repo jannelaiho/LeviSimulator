@@ -239,6 +239,8 @@ async function enterSeeded(page) {
   await space("keyup");
   if (!begun) return false;
   await page.evaluate(() => window.__seed.pause());
+  // two jobs the game starts 3 to 4 s after loading keep the browser's clock: a GPU gets here before them
+  if (!SOFTWARE) await page.waitForTimeout(5000);
   await page.evaluate((ms) => window.__seed.restart(ms), SEED_START_MS);
   return untilTrue(page, hudLive, null, 10000);
 }

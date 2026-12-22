@@ -14,7 +14,7 @@ export interface RunGrid {
   z0: number;
   w: number;
   h: number;
-  /** Four bytes a cell: heading of the run over half a turn, metres right of its middle line (two bytes), which run (0 is none). */
+  /** 32 bits a cell: heading (8 high bits), metres right of the middle line (13 bits), heading (3 low bits), which run (8 bits, 0 is none). */
   data: Uint8Array;
 }
 
@@ -30,9 +30,10 @@ function inside(points: PisteData["points"], x: number, z: number): boolean {
   return hit;
 }
 
-/** A run has no front and back here: its heading is kept to half a turn, in 256 steps. */
-const turnOf = (heading: number): number => Math.round((heading / Math.PI + 1) * 256) & 255;
-const headingOf = (turn: number): number => (turn / 256) * Math.PI;
+const TURNS = 2048;
+const ACROSS_MAX = 8191;
+const turnOf = (heading: number): number => Math.round((heading / (2 * Math.PI) + 1) * TURNS) & (TURNS - 1);
+const headingOf = (turn: number): number => (turn / TURNS) * 2 * Math.PI;
 
 export function runGrid(pistes: readonly PisteData[]): RunGrid {
   const runs = pistes.filter(isRun);
@@ -55,10 +56,10 @@ export function runGrid(pistes: readonly PisteData[]): RunGrid {
   const data = new Uint8Array(w * h * 4);
   const best = new Float32Array(w * h).fill(REACH);
   const put = (i: number, turn: number, across: number, run: number) => {
-    const t = Math.round(THREE.MathUtils.clamp((across + SPAN_T / 2) / SPAN_T, 0, 1) * 65535);
-    data[i * 4] = turn;
-    data[i * 4 + 1] = t >> 8;
-    data[i * 4 + 2] = t & 255;
+    const t = Math.round(THREE.MathUtils.clamp((across + SPAN_T / 2) / SPAN_T, 0, 1) * ACROSS_MAX);
+    data[i * 4] = turn >> 3;
+    data[i * 4 + 1] = t >> 5;
+    data[i * 4 + 2] = ((t & 31) << 3) | (turn & 7);
     data[i * 4 + 3] = 1 + (run % 255);
   };
   const cells = (ax: number, az: number, bx: number, bz: number, fn: (i: number, x: number, z: number) => void) => {
@@ -100,13 +101,12 @@ export function runGrid(pistes: readonly PisteData[]): RunGrid {
       const ux = (bx - ax) / l,
         uz = (bz - az) / l;
       const turn = turnOf(Math.atan2(uz, ux));
-      const side = ux * Math.cos(headingOf(turn)) + uz * Math.sin(headingOf(turn)) < 0 ? -1 : 1;
       cells(Math.min(ax, bx) - REACH, Math.min(az, bz) - REACH, Math.max(ax, bx) + REACH, Math.max(az, bz) + REACH, (i, x, z) => {
         const along = THREE.MathUtils.clamp((x - ax) * ux + (z - az) * uz, 0, l);
         const far = Math.hypot(x - ax - ux * along, z - az - uz * along);
         if (far >= best[i]) return;
         best[i] = far;
-        put(i, turn, side * (-(x - ax) * uz + (z - az) * ux), run);
+        put(i, turn, -(x - ax) * uz + (z - az) * ux, run);
       });
     }
   });
@@ -184,12 +184,12 @@ bool runAt( vec2 p, out vec2 down, out float across, out float which ) {
   if ( c != clamp( c, vec2( 0.0 ), uRunBox.zw - 2.0 ) ) return false;
   for ( int i = 0; i < 4; i ++ ) {
     vec2 k = c + vec2( float( i & 1 ), float( i >> 1 ) );
-    vec4 r = texelFetch( uRunMap, ivec2( k ), 0 ) * 255.0;
-    if ( r.a < 0.5 ) continue;
-    float th = r.r * ${(Math.PI / 256).toFixed(8)};
+    ivec4 r = ivec4( texelFetch( uRunMap, ivec2( k ), 0 ) * 255.0 + 0.5 );
+    if ( r.a == 0 ) continue;
+    float th = float( r.r * 8 + ( r.b & 7 ) ) * ${((2 * Math.PI) / TURNS).toFixed(8)};
     vec2 d = vec2( cos( th ), sin( th ) );
-    float t = ( r.g * 256.0 + r.b ) * ${(SPAN_T / 65535).toFixed(10)} - ${SPAN_T / 2}.0 + dot( p - uRunBox.xy - ( k + 0.5 ) * ${CELL}.0, vec2( -d.y, d.x ) );
-    if ( abs( t ) < abs( across ) ) { down = d; across = t; which = r.a; }
+    float t = float( r.g * 32 + ( r.b >> 3 ) ) * ${(SPAN_T / ACROSS_MAX).toFixed(10)} - ${SPAN_T / 2}.0 + dot( p - uRunBox.xy - ( k + 0.5 ) * ${CELL}.0, vec2( -d.y, d.x ) );
+    if ( abs( t ) < abs( across ) ) { down = d; across = t; which = float( r.a ); }
   }
   return which > 0.5;
 }

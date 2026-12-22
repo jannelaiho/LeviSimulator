@@ -20,7 +20,6 @@ export const PAINTED_SNOW_F = `
   float climb = length(hill.xy);
   float ragged = nz(wp / 5.3) - 0.5;
 
-  // the big planes of the fell, each laid in as one mixed tone with a brushed edge
   float plane = 0.74 + dot(-hill.xy, vec2(-0.33, 0.94)) * 0.75 - climb * 1.0 + hill.z * 0.7 + (nz(q / vec2(83.0, 37.0) + 0.2) - 0.5) * 0.75 + ragged * 0.16;
   vec3 paint = mix(DEEP, COOL, smoothstep(0.10, 0.18, plane));
   paint = mix(paint, mix(COOL, PLAIN, 0.5), smoothstep(0.30, 0.37, plane));
@@ -33,7 +32,6 @@ export const PAINTED_SNOW_F = `
   float steps = smoothstep(0.66, 0.70, nz(wp / 0.33) * 0.7 + nz(wp / 1.5) * 0.3) * walked * nearF;
   paint = mix(paint, trod * 0.86, steps * 0.55);
 
-  // loose snow: a long gentle back, a creamy crest and a short lee that falls into shade
   float wildF = (1.0 - pcov) * (1.0 - rmask) * (1.0 - walked) * (1.0 - smoothstep(90.0, 320.0, dist));
   float windy = smoothstep(${fellY(440).toFixed(1)}, ${fellY(485).toFixed(1)}, vWPos.y);
   float ph = q.x / mix(6.4, 3.4, step(0.5, windy)) + nz(q / vec2(16.0, 9.0)) * 3.2;
@@ -51,23 +49,21 @@ export const PAINTED_SNOW_F = `
   if (runAt(wp, down, across, which) && lake < 0.5) {
     over = vec2(-down.y, down.x);
     float along = dot(wp, down), firm = pcov * (1.0 - rmask);
-    float wob = (nz(vec2(along / 37.0, which * 0.13)) - 0.5) * 1.1;
-    // passes of the machine: up is brushed one way and down the other, with a low ridge of spilled snow between two
+    // noise that runs on through the bends: dot(wp, down) jumps at each of them
+    float far = nz(wp / 41.0) * 3.0 + which * 0.37;
+    float wob = (nz(wp / 37.0) - 0.5) * 1.1;
     float t = (across + wob) / 5.0, lane = floor(t), f = fract(t);
     float turnOf = mod(lane, 2.0), tone = hsh(vec2(lane, which));
     float seen = 1.0 - smoothstep(260.0, 700.0, dist);
     vec3 pressed = mix(paint, COOL, 0.5);
     pressed *= 1.0 + ((turnOf - 0.5) * 0.21 + (tone - 0.5) * 0.06) * seen * (1.0 - uPowder);
-    // comb marks of the tiller, as dry bristles
     float comb = nz(vec2(along / 13.0, across / 0.42)) - 0.5;
     pressed *= 1.0 + comb * 0.34 * (1.0 - smoothstep(18.0, 60.0, dist)) * (1.0 - uPowder);
-    // skied out: hard snow shows through in long lanes, and what was scraped off lies in soft heaps beside them
     float busy = smoothstep(0.13, 0.30, climb) * 0.30 + hsh(vec2(which, 3.0)) * 0.12 - 0.07;
-    float worn = nz(vec2(along / 58.0, across / 17.0) + which * 0.37) * 0.62 + nz(vec2(along / 36.0, across / 4.6)) * 0.38 + busy;
+    float worn = nz(wp / 33.0) * 0.62 + nz(vec2(far, across / 4.6)) * 0.38 + busy;
     float scraped = smoothstep(0.60, 0.65, worn), heap = smoothstep(0.53, 0.57, worn) * (1.0 - scraped);
     pressed = mix(pressed, mix(COOL, DEEP, 0.45 + (nz(vec2(along / 9.0, across / 0.9)) - 0.5) * 0.7), scraped * 0.75 * (1.0 - uPowder));
     pressed = mix(pressed, mix(PLAIN, CREAM, 0.6), heap * 0.65);
-    // a few long turns, each one stroke with its thrown snow beside it
     float cut = 0.0, thrown = 0.0;
     float cuts = (1.0 - smoothstep(50.0, 150.0, dist)) * (1.0 - uPowder * 0.8);
     float wide = max(0.11, 0.8 * fwidth(across));
@@ -87,7 +83,6 @@ export const PAINTED_SNOW_F = `
     pressed = mix(pressed, CREAM, ridge * fine * 0.7);
     pressed *= 1.0 - ridgeShade * fine * 0.10;
     paint = mix(paint, pressed, firm);
-    // the bank the machine leaves along the edge: a creamy lip, and its shade on the untouched side
     float rim = abs(across) + (nz(wp / 3.1) - 0.5) * 1.6;
     // where two runs flow into one there is no untouched side, only a low ridge
     float outer = 1.0 - smoothstep(0.3, 0.5, length(texture2D(uSurf, suv + over * sign(across) * 5.0 / (2.0 * uHalf)).rg * 2.0 - 1.0));
@@ -112,12 +107,15 @@ normal = normalize(normal + directionalLights[0].direction * 0.42 * uSnowDay);
 #endif
 `;
 
-/** Under a floodlight the paint still shows: only the light is held back, never the difference between two tones. */
+/** Under a floodlight the paint still shows: only the light is held back, never the difference between two tones. Sunlight and the sky in the lake ice stay as they are. */
 const LAMP_SHOULDER_F = `{
-  vec3 paintC = max(diffuseColor.rgb, vec3(0.02)), lightC = outgoingLight / paintC;
-  float most = max(lightC.r, max(lightC.g, lightC.b));
+  vec3 sunny = reflectedLight.directDiffuse, rest = outgoingLight - sunny, restC = rest / max(diffuseColor.rgb, vec3(0.02));
+  float most = max(restC.r, max(restC.g, restC.b));
   const float KNEE = 0.45, TOP = 0.86;
-  if (most > KNEE) outgoingLight = paintC * lightC * ((KNEE + (TOP - KNEE) * (1.0 - exp(-(most - KNEE) / (TOP - KNEE)))) / most);
+  if (most > KNEE) {
+    float held = (KNEE + (TOP - KNEE) * (1.0 - exp(-(most - KNEE) / (TOP - KNEE)))) / most;
+    outgoingLight = sunny + rest * mix(held, 1.0, lake);
+  }
 }
 #include <opaque_fragment>`;
 

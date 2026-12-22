@@ -153,7 +153,11 @@ for (const mesh of [ground.mesh, ground.detail]) {
     `${mesh.name || "ground"}: painted snow, no glow or glitter`,
   );
   ok(
-    shader.uniforms.uRunMap && shader.uniforms.uHillMap && s.includes("bool runAt(") && s.indexOf("const float KNEE") < s.indexOf("#include <opaque_fragment>"),
+    shader.uniforms.uRunMap &&
+      shader.uniforms.uHillMap &&
+      s.includes("bool runAt(") &&
+      s.includes("sunny + rest * mix(held, 1.0, lake)") &&
+      s.indexOf("const float KNEE") < s.indexOf("#include <opaque_fragment>"),
     `${mesh.name || "ground"}: knows the runs and the fall of the fell, and holds the lamps back before the light is written`,
   );
 }

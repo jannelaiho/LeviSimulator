@@ -64,13 +64,11 @@ vec2 runDown;
 float runAcross = 0.0, runNo = 0.0, px = max( length( kpX ), length( kpY ) );
 bool byRun = runAt( wp, runDown, runAcross, runNo ) && road < 0.5 && lake < 0.5;
 if ( run && byRun ) {
-  // the groomer works like the man who mows the sports field: every other pass is one shade darker
   float w = max( penPx( vec2( -runDown.y, runDown.x ) ) / 10.0, 1e-4 );
   float shade = mix( smoothstep( -w, w, abs( fract( runAcross / 10.0 ) - 0.5 ) - 0.25 ), 0.5, smoothstep( 0.06, 0.2, w ) );
   kuntaBase = mix( kuntaBase, mix( PRESSED_NIGHT, PRESSED, uSnowDay ), shade * ( 1.0 - 0.75 * uPowder ) );
 }
 if ( road < 0.5 && lake < 0.5 && ( run || rock < 0.0 ) ) {
-  // the steeper it falls, the closer stand the strokes down the hill
   vec2 cell = floor( wp / 4.4 ), mid = ( cell + 0.36 + 0.28 * vec2( hsh( cell + 2.3 ), hsh( cell + 8.9 ) ) ) * 4.4;
   vec3 hill = hillAt( mid );
   float climb = length( hill.xy );
@@ -89,7 +87,6 @@ if ( road < 0.5 && lake < 0.5 && ( run || rock < 0.0 ) ) {
 }
 kuntaDash = max( kuntaDash, penLine( edge, max( fwidth( edge ), 1e-5 ) ) * ( 1.0 - road ) * ( 1.0 - lake ) * mix( 0.85, 0.35, smoothstep( 60.0, 350.0, dist ) ) );
 if ( byRun && !run ) {
-  // the bank outside the edge, hatched as on a map
   float along = dot( wp, runDown ) / 1.7, tall = mod( floor( along ), 2.0 ) < 0.5 ? 1.5 : 0.7;
   float tick = penLine( ( fract( along ) - 0.5 ) * 1.7, penPx( runDown ) ) * step( abs( runAcross ), 17.0 + tall ) * step( 16.0, abs( runAcross ) );
   kuntaDash = max( kuntaDash, tick * 0.8 * ( 1.0 - smoothstep( 0.08, 0.2, px ) ) * ( 1.0 - smoothstep( 90.0, 170.0, dist ) ) );

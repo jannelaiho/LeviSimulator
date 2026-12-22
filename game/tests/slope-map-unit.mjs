@@ -22,10 +22,10 @@ const runAt = (g, x, z) => {
       cz = r + (i >> 1),
       k = (cz * g.w + cx) * 4;
     if (!g.data[k + 3]) continue;
-    const th = (g.data[k] * Math.PI) / 256,
+    const th = ((g.data[k] * 8 + (g.data[k + 2] & 7)) * Math.PI) / 1024,
       dx = Math.cos(th),
       dz = Math.sin(th);
-    const across = ((g.data[k + 1] * 256 + g.data[k + 2]) * 64) / 65535 - 32 - (x - g.x0 - (cx + 0.5) * CELL) * dz + (z - g.z0 - (cz + 0.5) * CELL) * dx;
+    const across = ((g.data[k + 1] * 32 + (g.data[k + 2] >> 3)) * 64) / 8191 - 32 - (x - g.x0 - (cx + 0.5) * CELL) * dz + (z - g.z0 - (cz + 0.5) * CELL) * dx;
     if (!best || Math.abs(across) < Math.abs(best.across)) best = { across, dx, dz, run: g.data[k + 3] };
   }
   return best;
@@ -53,6 +53,23 @@ for (let deg = 0; deg < 360; deg += 15) {
     }
   ok(sides.size === 1, `heading ${deg}: one side of the run keeps one sign`);
 }
+
+const bent = runGrid([
+  piste("bend", [
+    [0, 0],
+    [200, -20],
+    [400, 0],
+    [380, 200],
+    [180, 210],
+  ]),
+]);
+for (const [x, z] of [
+  [100, -4],
+  [300, -4],
+  [384, 100],
+  [280, 199],
+])
+  ok(runAt(bent, x, z)?.across > 4, "a run keeps its right-hand side through every bend");
 
 const two = runGrid([
   piste("a", [

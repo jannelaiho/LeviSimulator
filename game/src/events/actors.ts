@@ -38,7 +38,7 @@ function walkAway(c: Ctx, a: Actor): void {
   if (wallsOf(c.world).pushOut(a.x, a.z, 0.35)) {
     a.x = WALL.x;
     a.z = WALL.z;
-    a.yaw = Math.atan2(-WALL.nx, -WALL.nz) + (a.seed % 1 < 0.5 ? 0.9 : -0.9);
+    a.yaw = Math.atan2(-WALL.nx, -WALL.nz) + ((a.look.seed ?? 0) < 0.5 ? 0.9 : -0.9);
   }
   a.y = c.world.heightAt(a.x, a.z);
 }

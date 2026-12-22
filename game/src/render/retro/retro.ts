@@ -2,7 +2,7 @@ import * as THREE from "three";
 import "../atmosphere";
 import "../style";
 
-export const RETRO = import.meta.env.VITE_RETRO === "1" || (typeof location !== "undefined" && new URLSearchParams(location.search).has("retro"));
+export const RETRO = import.meta.env?.VITE_RETRO === "1" || (typeof location !== "undefined" && new URLSearchParams(location.search).has("retro"));
 
 const LINES = 225;
 export const RETRO_VIEW = 165;

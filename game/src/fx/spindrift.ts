@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { fellY } from "../world/fell";
 import type { PlumeLight } from "../world/plumes";
@@ -144,6 +145,7 @@ export class Spindrift {
       side: THREE.DoubleSide,
       fog: true,
     });
+    artMaterial("spindrift", mat);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.name = "spindrift";
     this.mesh.frustumCulled = false;

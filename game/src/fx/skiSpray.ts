@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { artMaterial } from "../art/hooks";
 import type { SimState } from "../sim";
 import { onBoard } from "../sim/board";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { LOW_END } from "../ui/device";
+import { artMaterial } from "../art/hooks";
 
 const SPRAY = LOW_END ? 160 : 640;
 const DUST = LOW_END ? 30 : 110;

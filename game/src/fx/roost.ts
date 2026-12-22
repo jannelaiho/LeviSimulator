@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { artMaterial } from "../art/hooks";
 import { LOW_END } from "../ui/device";
 import type { VehicleState } from "../sim/driveTypes";
 import { wheelPositions } from "../sim/vehicle";
 import { carTraits } from "../sim/snowCar";
+import { artMaterial } from "../art/hooks";
 
 const POOL = LOW_END ? 48 : 140;
 const RATE = LOW_END ? 45 : 140;

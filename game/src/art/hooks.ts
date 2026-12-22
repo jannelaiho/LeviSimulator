@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { Role } from "../drive/vehicleLook";
 import type { BodyData } from "../npc/body/mesh";
 import type { SlimBloomPass } from "../render/bloom";
+import type { MapLook } from "../maps/mapPaint";
 import type { Part } from "../world/mesh";
 import type { SkyPalette } from "../world/sky";
 import type { MatClass } from "../interiors/geo";
@@ -21,7 +22,7 @@ export interface ArtMaterials {
   /** Ski, tyre and foot marks, multiplied onto the snow. */
   tracks: THREE.ShaderMaterial;
   skiSpray: THREE.ShaderMaterial;
-  /** Snow thrown up by falls and wheels; one material per puff. */
+  /** Snow thrown up by falls and wheels; one material per puff, its `opacity` falls as it ages. */
   snowPuffs: THREE.SpriteMaterial;
   pisteMarkers: THREE.MeshLambertMaterial;
   lampHalos: THREE.PointsMaterial;
@@ -49,6 +50,21 @@ export interface ArtMaterials {
   beaconIcons: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
+  snowfall: THREE.ShaderMaterial;
+  snowfallNear: THREE.ShaderMaterial;
+  smoke: THREE.ShaderMaterial;
+  cannonSpray: THREE.ShaderMaterial;
+  breath: THREE.ShaderMaterial;
+  /** Snow streaming low over the open fell. */
+  spindrift: THREE.ShaderMaterial;
+  /** Snow blown along the ground. */
+  looseSnow: THREE.PointsMaterial;
+  /** The player's extra breath below -15 C, on top of `breath`. */
+  coldBreath: THREE.PointsMaterial;
+  eventFlames: THREE.ShaderMaterial;
+  eventPuffs: THREE.ShaderMaterial;
+  eventVeil: THREE.MeshBasicMaterial;
+  fireworks: THREE.ShaderMaterial;
   /** Draws the new people's shadows: a style that moves their vertices does it here too. */
   bodyShadow: THREE.MeshDepthMaterial;
   /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
@@ -73,6 +89,8 @@ export interface ArtShaders {
   snow: string;
   snowNormal: string;
   snowGlow: string;
+  /** `vec3 villageLight(vec2 xz, float glow)`: light from windows and lamps on the ground and walls at night. */
+  villageLight: string;
   /** Low graphics only: the lines that turn `gl_FragColor` into finished colour. Pair it with `lowColor`. */
   lowTone: string;
 }
@@ -90,12 +108,16 @@ export interface ArtValues {
   squareTree: { lean(height: number): number; starY: number };
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
   outline: { line: number; lineFar: number; ao: number; allowed: boolean };
+  /** How far a snowstorm event pulls the fog to its own blue-white, 0 to 1. */
+  stormFogTint: number;
   /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
   roomPlan: InteriorLayout;
   /** How far each layer of contact shade reaches out from a wall or a piece of furniture, in metres. */
   roomShade: number[];
   /** The new people's meshes, once, as they load. */
   body: BodyData;
+  /** The colours and run lines of both maps. */
+  map: MapLook;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
 }
@@ -118,11 +140,17 @@ export interface ArtSkyFrame {
   twilight: number;
   sun: number;
   cloud: number;
+  snow: number;
+  /** Metres per second. */
+  wind: number;
+  blizzard: number;
   uniforms: Record<string, THREE.IUniform>;
   stars: Record<string, THREE.IUniform>;
   hemi: THREE.HemisphereLight;
   light: THREE.DirectionalLight;
   fog: THREE.Fog;
+  /** The glow of the horizon seen through the fog (rgb) and the density of the valley haze. */
+  haze: Float32Array;
   group: THREE.Group;
 }
 

@@ -282,7 +282,7 @@ export class GameAudio {
         this.ctx = new AudioContext({ latencyHint: "interactive" });
         void this.attach(this.ctx);
       }
-      if (this.ctx.state === "suspended" && !document.hidden) void this.ctx.resume().catch(() => undefined);
+      if (this.ctx.state !== "running" && !document.hidden) void this.ctx.resume().catch(() => undefined);
     } catch (err) {
       console.warn("[audio] unavailable", err);
     }

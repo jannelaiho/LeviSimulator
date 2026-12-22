@@ -3,6 +3,7 @@ import { buildHelicopter, type Helicopter } from "./model";
 import { SPOOL_DOWN_S } from "./pilot";
 import { RotorVoice, rotorEngine } from "./rotorSound";
 import type { HeliWire } from "./wire";
+import { onPad, type Spot3 } from "./padShare";
 
 /** metres from the camera beyond which a parked helicopter is taken away */
 const PARK_GONE_M = 150;
@@ -62,6 +63,12 @@ export class RemoteHelis {
   flown(id: number): boolean {
     const s = this.shown.get(id);
     return !!s && s.frame >= this.frameNo - 1;
+  }
+
+  /** true while any of them, flown or left standing, is on or just above `pad` */
+  occupies(pad: Spot3): boolean {
+    for (const s of this.shown.values()) if (onPad(pad, s)) return true;
+    return false;
   }
 
   /** the pilot id of the nearest flown helicopter standing on its skids within `r` metres of x, z, or -1 */

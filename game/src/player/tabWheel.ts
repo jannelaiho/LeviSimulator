@@ -22,6 +22,7 @@ import {
 } from "../ui/tabWheelLayout";
 import { keysHint, stepSlot } from "../ui/wheelKeys";
 import { ICON, slotIcon } from "../ui/touch";
+import { touchText } from "../ui/touchTexts";
 import { EMOTES } from "./emotes";
 import { DROP_KEY, emoteIcon, HELD_LABEL, placeWheel, pocketIcon, ringLabel, wheelCss, wheelGeometry, type TabWheelHost, type WheelEntry } from "./wheelParts";
 
@@ -443,7 +444,7 @@ export class TabWheel {
         icon: e.icon,
         label: ringLabel(e.label),
         full: e.label,
-        sub: e.sub,
+        sub: touch && e.sub ? touchText(e.sub) : e.sub,
         disabled: e.disabled,
         held: e.held,
         stack: n > 1 && st ? { at: st.at + 1, of: n } : undefined,

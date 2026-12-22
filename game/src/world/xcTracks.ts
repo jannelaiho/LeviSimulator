@@ -292,15 +292,16 @@ export class XcTracks {
     const box = (w: number, h: number, d: number, col: string) => new Proto([{ geo: new THREE.BoxGeometry(w, h, d), color: _c.set(col).clone() }]);
     const cyl = (r0: number, r1: number, h: number, seg: number, col: string) =>
       new Proto([{ geo: new THREE.CylinderGeometry(r0, r1, h, seg), color: _c.set(col).clone() }]);
+    /** The board is thicker than its post, so the post cannot stand in front of the words. */
+    const sign = (w: number, h: number, rect: number[], col: string, at: THREE.Matrix4) => {
+      wood.add(box(w, h, 0.104, col), at);
+      const front = quad(w, h, rect).translate(0, 0, 0.058);
+      const parts = [front, front.clone().rotateY(Math.PI)].map((geo) => ({ geo, color: white }));
+      tex.add(new Proto(parts, true), at);
+    };
     const POST = cyl(0.035, 0.04, 1.6, 6, "#5b4a3a");
     for (const pl of plates) {
-      const pr = new Proto([{ geo: quad(0.5, 0.25, uvRect((pl.label % 4) * 128, Math.floor(pl.label / 4) * 64, 128, 64)), color: white }], true);
-      const pr2 = new Proto(
-        [{ geo: quad(0.5, 0.25, uvRect((pl.label % 4) * 128, Math.floor(pl.label / 4) * 64, 128, 64)).rotateY(Math.PI), color: white }],
-        true,
-      );
-      tex.add(pr, place(pl.x, pl.y + 1.38, pl.z, pl.yaw));
-      tex.add(pr2, place(pl.x, pl.y + 1.38, pl.z, pl.yaw));
+      sign(0.5, 0.25, uvRect((pl.label % 4) * 128, Math.floor(pl.label / 4) * 64, 128, 64), "#5b4a3a", place(pl.x, pl.y + 1.38, pl.z, pl.yaw));
       wood.add(POST, place(pl.x, pl.y + 0.75, pl.z, 0));
       addThinPole(pl.x, pl.z, 0.04, undefined, true);
     }
@@ -340,8 +341,7 @@ export class XcTracks {
       const ty = hf.heightAt(ts.x, ts.z);
       wood.add(cyl(0.05, 0.05, 2.2, 6, "#6b6f75"), place(ts.x, ty + 1.1, ts.z, 0));
       addThinPole(ts.x, ts.z, 0.05, undefined, true);
-      tex.add(new Proto([{ geo: quad(0.9, 0.45, uvRect(0, 256, 512, 256)), color: white }], true), place(ts.x, ty + 1.95, ts.z, ts.yaw));
-      tex.add(new Proto([{ geo: quad(0.9, 0.45, uvRect(0, 256, 512, 256)).rotateY(Math.PI), color: white }], true), place(ts.x, ty + 1.95, ts.z, ts.yaw));
+      sign(0.9, 0.45, uvRect(0, 256, 512, 256), "#6b6f75", place(ts.x, ty + 1.95, ts.z, ts.yaw));
     }
 
     const kota = net.kota;
@@ -397,8 +397,7 @@ export class XcTracks {
         sy = hf.heightAt(sx, sz);
       wood.add(cyl(0.05, 0.05, 1.8, 6, "#4b3726"), place(sx, sy + 0.9, sz, 0));
       addThinPole(sx, sz, 0.05, undefined, true);
-      tex.add(new Proto([{ geo: quad(1.0, 0.25, uvRect(512, 0, 512, 128)), color: white }], true), place(sx, sy + 1.6, sz, door + Math.PI));
-      tex.add(new Proto([{ geo: quad(1.0, 0.25, uvRect(512, 0, 512, 128)), color: white }], true), place(sx, sy + 1.6, sz, door));
+      sign(1.0, 0.25, uvRect(512, 0, 512, 128), "#4b3726", place(sx, sy + 1.6, sz, door));
     }
 
     const boardCv = document.createElement("canvas");

@@ -42,6 +42,8 @@ import { filmPlaying } from "../cutscene/holdSkip";
 
 /** metres: farther than a packed ball flies */
 const MUTED_REACH = 60;
+/** metres beside its path: wind, and how far they get while it flies */
+const MUTED_ASIDE = 6;
 const THROW_EARLY_MS = 1500;
 const THROW_LATE_MS = 5000;
 const THROWS_EACH = 12;
@@ -535,7 +537,7 @@ export class SnowballGlue {
     this.stats.thrown++;
     audio.play("whoosh", { x, y, z }, { gain: 0.45, pitch: big ? 1 : 1.3 });
     if (
-      (m || !this.mutedNear(x, z)) &&
+      (m || !this.mutedAhead(x, z, vx, vz)) &&
       this.send(
         "prog",
         SNOW_QID,
@@ -556,9 +558,16 @@ export class SnowballGlue {
     return true;
   }
 
-  /** The one who is hit works out the hit, so a ball that could reach a muted player is not told to the others. */
-  private mutedNear(x: number, z: number): boolean {
-    return this.o.net.remotes.list.some((r) => r.muted && !!r.cur && Math.hypot(r.cur.x - x, r.cur.z - z) < MUTED_REACH);
+  /** The one who is hit works out the hit, so a ball on its way to a muted player is not told to the others. */
+  private mutedAhead(x: number, z: number, vx: number, vz: number): boolean {
+    const v = Math.hypot(vx, vz) || 1;
+    return this.o.net.remotes.list.some((r) => {
+      if (!r.muted || !r.cur || r.cur.interior) return false;
+      const dx = r.cur.x - x,
+        dz = r.cur.z - z;
+      const along = (dx * vx + dz * vz) / v;
+      return along > -MUTED_ASIDE && along < MUTED_REACH && Math.abs(dx * vz - dz * vx) / v < MUTED_ASIDE;
+    });
   }
 
   private npcThrowBack(b: Body, tx: number, ty: number, tz: number, err: number): void {
@@ -782,7 +791,7 @@ export class SnowballGlue {
       if (s.interior || Math.hypot(x - s.player.x, z - s.player.z) > 300) return;
       const [wx, wz] = this.wind(t0);
       const m = this.fight.matchOfFighter(x, z);
-      if (!m && this.o.net.isMuted(id)) return;
+      if (this.o.net.isMuted(id) && (!m || m !== this.myMatch())) return;
       this.balls.launch({
         owner: id,
         npc: -1,

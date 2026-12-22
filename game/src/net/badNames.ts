@@ -25,7 +25,10 @@ const LOOKS_LIKE: Readonly<Record<string, string>> = { "0": "o", "1": "i", "3": 
 
 const plain = (s: string): string => s.replace(/[013457]/g, (c) => LOOKS_LIKE[c]);
 
-export function badName(nick: string): boolean {
+const HARMLESS = /rapeseed/gi;
+
+export function badName(name: string): boolean {
+  const nick = name.replace(HARMLESS, "");
   const low = nick.toLowerCase();
   const words = low
     .replace(/([\p{L}])\d+$/u, "$1")
@@ -37,5 +40,5 @@ export function badName(nick: string): boolean {
   const run = plain(low.normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, ""));
   const pairs = run.replace(/(.)\1{2,}/gu, "$1$1");
   const singles = run.replace(/(.)\1{2,}/gu, "$1");
-  return /(?<!w)hitler/.test(singles) || ANYWHERE.some((w) => pairs.includes(w) || singles.includes(w));
+  return (singles.includes("hitler") && !/^whitler[a-z]?$/.test(singles)) || ANYWHERE.some((w) => pairs.includes(w) || singles.includes(w));
 }

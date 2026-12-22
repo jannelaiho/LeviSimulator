@@ -716,8 +716,11 @@ export class ToursView {
       this.drawYardDogs(a?.kind === "husky" && a.run.phase === "ready", p, dt);
       this.rides.forEach((r, i) => this.drawSleigh(r, i));
       g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1));
-      g.boarders.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, g.herd.length + i + 1, d.tint, d.scale));
       this.rekiAt.forEach((r, i) => this.drawReki(r, i));
+    }
+    for (let i = 0; i < g.boarders.length; i++) {
+      const d = g.boarders[i];
+      if (!d.ridden && (nearBase || d.out)) this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, g.herd.length + i + 1, d.tint, d.scale);
     }
     this.dogs.end();
     this.lines.end();

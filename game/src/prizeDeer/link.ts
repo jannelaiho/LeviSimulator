@@ -52,7 +52,7 @@ export class PrizeDeerLink {
     const joined = `${io.room()}:${io.self()}`;
     if (joined !== this.joined) {
       this.joined = joined;
-      this.asked = this.told = false;
+      this.asked = false;
       this.forget(() => false);
       this.owe(now + io.random() * ANSWER_SPREAD);
     }

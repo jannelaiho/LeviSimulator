@@ -20,6 +20,11 @@
   --rule: rgba(242, 244, 246, 0.14);
   --frost: rgba(242, 244, 246, 0.08);
   --sign: #a6d0ec;
+  /* wheels: every word on them holds 4.5:1 with white snow behind the plate (tests/wheelcontrast-unit.mjs) */
+  --wheel: rgba(14, 18, 24, 0.8);
+  --wheel-hub: var(--wheel);
+  --wheel-soft: #c6cdd4;
+  --wheel-off: #abb4bd;
   --info: #8fbcdc;
   --good: #86d3a6;
   --bad: #f08477;
@@ -403,7 +408,11 @@ html.phone .ui .toasts {
   zoom: 1;
   top: calc(64px + env(safe-area-inset-top));
   right: calc(12px + env(safe-area-inset-right));
-  width: min(330px, 42vw);
+  width: min(380px, 42vw);
+}
+html.phone .ui .toast {
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
 }
 html.touch .ui .toast {
   font-size: 13px;

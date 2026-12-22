@@ -65,7 +65,7 @@ function mouse(type: string, target: EventTarget, x: number, y: number, extra: R
 const CSS = `
 html.touch,html.touch body{overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 html.touch canvas.gl{touch-action:none}
-html.touch .overlay,html.touch .ph,html.touch .ph *,html.touch .map-side,html.touch .ev-panel,html.touch .snd-panel{touch-action:pan-y}
+html.touch .overlay,html.touch .ph,html.touch .ph *,html.touch .map-side,html.touch .ev-panel,html.touch .snd-panel,html.touch .snd-body{touch-action:pan-y}
 html.touch button,html.touch .map-btn{touch-action:manipulation}
 html.touch .ui{left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom)}
 html.touch .hud-lock,html.touch .hud-hint{display:none!important}
@@ -73,9 +73,14 @@ html.touch .menu-foot span:first-child{display:none}
 html.touch .map-zoom button{width:44px;height:44px}
 html.touch .map-btn{min-height:44px}
 html.touch .snd-btn{display:none}
-html.touch .snd-panel{left:50%;bottom:auto;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);max-height:calc(100% - 76px);overflow-y:auto;z-index:75}
+html.touch .snd-panel{left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:min(420px,calc(100% - 24px));max-height:min(460px,calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));z-index:75}
+html.touch .snd-panel .snd-x{min-width:44px;height:44px;margin:-12px -14px -10px auto;font-size:26px}
+html.touch .snd-panel .snd-tabs button{min-height:44px;font-size:15px}
+html.phone:has(.snd-panel.show) .minimap{visibility:hidden}
 html.touch .snd-panel input[type=range]{width:150px;height:28px}
 html.touch .snd-panel input[type=checkbox]{width:22px;height:22px}
+html.touch .snd-panel label{min-height:40px;margin:0}
+html.touch .snd-panel select{min-height:36px;width:190px;font-size:14px}
 html.touch .vc-dlg .btn{min-height:55px} /* voice opt-in buttons: 44 px under the phone .card zoom (.8) */
 html.touch .map .legend>span:last-child{display:none}
 html.tc-dup .hud-prompt{visibility:hidden}
@@ -111,7 +116,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tc .b.tc-h{flex-direction:column;gap:1px;padding:4px 0 0;border-radius:50%}
 .tc-h .ic{width:26px;height:26px}
-.tc-h .cap{font:700 10px/1 var(--f-body);text-transform:none;letter-spacing:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-h .cap{font:700 11px/1 var(--f-body);text-transform:none;letter-spacing:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tc-h .cap:empty{display:none}
 .tc .b.tc-emo{width:48px;height:48px;padding:0;border-radius:50%}
 .tc-emo .ic{width:26px;height:26px}
@@ -123,6 +128,10 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 /* phone: full size (no zoom), 44 px back button and rows, the screen scrolls */
 html.touch .ph-head button{min-width:44px;min-height:44px;box-sizing:border-box;display:grid;place-items:center;font-size:24px;padding:0}
 html.touch .ph-head{padding:4px 10px 4px 4px}
+html.touch .ph .ph-in :is(input,button){min-height:40px;box-sizing:border-box}
+html.touch .ph :is(.pf-sheet .rw :is(button,input),.nt-list button,.ph-tg .ph-btn){box-sizing:border-box;min-width:44px;min-height:40px}
+html.touch .ph :is(.pf-sheet .rw button,.ph-tg .ph-btn){display:inline-flex;align-items:center;justify-content:center;padding:0 11px}
+html.touch .ph .ph-row input[type=checkbox]{width:22px;height:22px}
 html.touch .ph-row{min-height:44px}
 html.touch .ph-scr{overflow-y:auto}
 html.touch .ph-sf .bar button{min-width:44px;height:44px}
@@ -139,7 +148,7 @@ html.phone .minimap{display:none!important}
 /* phones: the close X takes the top-left corner while a screen covers the game, so the clock and quest card step aside;
    an open Menu list sits where toasts appear; the gun plates move off the top-right buttons to above the aim buttons */
 html.phone.tc-cov .hud-tl{visibility:hidden}
-html.phone.tc-menu-open .ui .toasts{visibility:hidden}
+html.phone.tc-menu-open .ui .toasts,html.phone.tc-menu-open .nt-ban{visibility:hidden}
 html.phone.touch .gun-ammo{right:calc(224px + env(safe-area-inset-right));bottom:96px}
 html.phone.touch .hunt-lic{right:calc(224px + env(safe-area-inset-right));bottom:132px}
 .tc[data-m=gun] .tc-h .cap{display:none} /* the caption would read "Fire", a second FIRE next to the real one */
@@ -158,22 +167,54 @@ html.phone.touch .hunt-lic{right:calc(224px + env(safe-area-inset-right));bottom
 @media (orientation:portrait){html.phone .tc-rot{display:flex}}
 /* phones: smaller HUD plates (the 3D view needs the room) */
 html.phone .hud-tl,html.phone .hud-tr,html.phone .hud-bl,html.phone .toasts,html.phone .minimap,html.phone .minimap-zoom,html.phone .drv-panel,
-html.phone .drv-heat,html.phone .wanted,html.phone .net-chat,html.phone .net-status,html.phone .so-line,html.phone .ev-panel:not(.ev-mirror),html.phone .q-tracker,
+html.phone .wanted,html.phone .net-chat,html.phone .net-status,html.phone .so-line,html.phone .ev-panel:not(.ev-mirror),html.phone .q-tracker,
 html.phone .hud-prompt,html.phone .bg-hud,html.phone .mg,html.phone .bg-meter{zoom:.66}
 /* minigame panels: top left beside Quit, clear of the left stick */
 html.phone .mg{left:200px;top:10px}
-html.phone .minimap{zoom:.5;right:auto;left:16px;bottom:auto;top:150px}
+html.phone .drv-heat{top:8px;font-size:12px;padding:6px 8px 4px;white-space:nowrap}
+html.phone .drv-police{left:210px;top:134px;transform:none;font-size:14px;padding:8px 9px 6px;white-space:nowrap}
+html.phone .wanted{left:473px;transform:none}
+/* text inside the plates above: 17 px is 11 px on the glass after the .66 zoom */
+html.phone .hud-tl{max-width:290px}
+html.phone :is(.hud-tl,.hud-bl,.hud-tr) :is(.bar,small,.hud-cash,.hud-piste),html.phone .drv-panel :is(.drv-name,.drv-tag,.drv-speed small),
+html.phone :is(.enc-line,.hud-prompt,.hud-prompt b,.wanted .state,.net-chat,.net-chat .ln .ts,.net-status,.so-line,.so-line .k,.so-line .k b),
+html.phone .ev-panel:not(.ev-mirror),html.phone .ev-panel:not(.ev-mirror) .row :is(.t,small),html.phone .ev-panel:not(.ev-mirror) .foot,
+html.phone :is(.bg-hud,.bg-hud .h,.bg-hud .opt b,.bg-meter .lab,.mg,.mg .msg,.mg .help,.mg table){font-size:17px}
+html.phone .hud-tl .bar{width:auto}
+html.phone .ui:has(.net-chat-in.show) .drv-heat{visibility:hidden}
+html.phone .enc-line{position:relative;width:fit-content;max-width:100%;padding:5px 7px}
+html.phone .enc-line>:first-child{white-space:normal}
+html.phone .enc-line::after{content:"";position:absolute;inset:-26px 0 -6px}
+html.phone .qt.show~.enc-line{margin-top:16px}
+html.phone .qt.show~.enc-line::after{inset:-14px 0}
+html.phone .hud-coat{font-size:17px!important;white-space:normal!important}
+html.phone .qt{margin-top:8px;padding-top:8px}
+html.phone .qt :is(.qt-h,.qt-s,.qt-p){font-size:17px;line-height:1.25}
+html.phone .qt .qt-h :is(span,.qt-x){color:var(--paper)!important}
+html.phone .qt .qt-x{position:relative}
+html.phone .qt .qt-x::after{content:"";position:absolute;inset:-18px -14px -22px -34px}
+html.phone .qt .qt-w,html.phone .qt.show~.arr .qt-s{display:none}
 html.phone .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:92px}
 html.phone .net-chat{bottom:auto;top:calc(100% - 330px);left:160px}
 html.phone .hud-prompt{bottom:190px}
 html.phone .hud-bl,html.phone .drv-panel{left:250px}
 html.phone .minimap-zoom{display:none}
-html.phone .rwheel.show{transform:scale(.78)}
-html.phone .rwheel{transform:scale(.7)}
 html.phone .card{zoom:.8;max-height:118vh;overflow:auto;min-width:0}
 html.phone .map.card{zoom:1}
 html.phone .title-menu{padding:8px 0 8px calc(16px + env(safe-area-inset-left));width:min(440px,58vw)}
 html.phone .pf-chars{zoom:.72}
+/* 56 px is 40 px on the glass after the .72 zoom */
+html.phone .pf-acts{gap:0 22px}
+html.phone .pf-chars :is(.pf-link,.pf-play,.net-title label){display:inline-flex;align-items:center;box-sizing:border-box;min-height:56px}
+html.phone .pf-chars :is(.pf-link,.net-title label){font-size:16px!important}
+html.phone .pf-chars .pf-side{flex:1 1 200px;flex-flow:row wrap;justify-content:flex-start;gap:0 22px}
+html.phone .pf-chars .pf-side .pf-hotel{flex-direction:column;align-items:flex-start;justify-content:center;text-align:left}
+html.phone .pf-side .pf-hotel small{margin-left:0}
+html.phone .pf-chars .net-title{gap:0 22px}
+html.phone .pf-chars .net-title input:is([type=checkbox],[type=radio]){width:20px!important;height:20px!important}
+html.phone .pf-chars :is(.pf-card .sub,.pf-first,.pf-play){font-size:16px}
+html.phone .pf-more::after{content:"";position:absolute;inset:-14px -13px}
+html.phone .title-styles button{padding:12px 4px}
 html.phone .title h1{font-size:24px}
 html.phone .title p{margin:4px 0 10px;font-size:13px}
 html.phone .title .fine{display:none}
@@ -249,6 +290,7 @@ export class TouchControls {
       indoors?: () => boolean;
       camera?: () => THREE.Camera | null;
       heightAt?: (x: number, z: number) => number;
+      cards?: [string, () => void][];
       qIdle?: () => boolean;
     },
   ) {
@@ -271,6 +313,7 @@ export class TouchControls {
     this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
     this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
     for (const [code, label] of UTIL) this.button(this.top, "", label, code, "tap");
+    for (const [label, open] of o.cards ?? []) this.menuEntry(label, open);
     touchFullscreenEntry(this.top, () => this.setMenu(false));
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
@@ -396,7 +439,7 @@ export class TouchControls {
     show(this.top, !covered && !game && !c.camera);
     show(this.act, !covered && !game && !c.camera);
     show(this.pad, !covered && game && !this.m3.padOwned);
-    show(this.xBtn, covered || sndOpen());
+    show(this.xBtn, covered);
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise
     show(this.stickEl, !covered);
     if (covered && this.stick) this.endStick();
@@ -455,20 +498,26 @@ export class TouchControls {
       touchWords(this.jumpLabel);
       this.placePhone();
       this.placeLeftPills();
+      if (PHONE) this.placeHeat();
     }
     if (game && !this.m3.padOwned) this.buildPad(c);
-    if (PHONE) this.placeMinimap();
     if (!this.stick) this.placeHome();
   }
 
-  private placeMinimap(): void {
-    const mm = document.querySelector<HTMLElement>(".minimap");
-    const tl = document.querySelector<HTMLElement>(".hud-tl");
-    if (!mm || !tl || mm.classList.contains("mm2")) return;
-    const zoom = 0.5;
-    const ui = tl.parentElement!.getBoundingClientRect();
-    const top = `${Math.round((tl.getBoundingClientRect().bottom - ui.top + 6) / zoom)}px`;
-    if (mm.style.top !== top) mm.style.top = top;
+  private placeHeat(): void {
+    const heat = document.querySelector<HTMLElement>(".drv-heat");
+    const ui = heat?.offsetParent;
+    if (!heat || !ui) return;
+    const map = document.querySelector<HTMLElement>(".minimap");
+    const under = !!map?.offsetParent;
+    const by = under ? map : document.querySelector<HTMLElement>(".hud-tl");
+    if (!by) return;
+    const r = by.getBoundingClientRect(),
+      o = ui.getBoundingClientRect();
+    const left = `${Math.round(under ? r.left - o.left : r.right - o.left + 8)}px`;
+    const top = under ? `${Math.round(r.bottom - o.top + 6)}px` : "";
+    if (heat.style.left !== left) heat.style.left = left;
+    if (heat.style.top !== top) heat.style.top = top;
   }
 
   private button(parent: HTMLElement, cls: string, label: string, code: string, kind: "tap" | "hold" | "wheel"): HTMLDivElement {
@@ -490,7 +539,6 @@ export class TouchControls {
       if (b === this.eBtn && (this.eConf || !held.has(code))) return this.cancelConfirm();
       if (kind === "hold") sendKey(code, false);
       else if (!code) document.querySelector<HTMLElement>(".snd-btn")?.click();
-      else if (b === this.xBtn && !this.c.overlay && sndOpen()) closeSnd();
       else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
       else this.wheel(code);
       if (parent === this.top) this.setMenu(false);
@@ -507,6 +555,22 @@ export class TouchControls {
     );
     if (code === "Space" && kind === "hold") b.addEventListener("touchmove", (e) => this.slideOff(b, e), { passive: false });
     return b;
+  }
+
+  private menuEntry(label: string, run: () => void): void {
+    const b = div("b", this.top);
+    b.textContent = label;
+    b.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), b.classList.add("dn")), { passive: false });
+    const up = (e: TouchEvent): void => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!b.classList.contains("dn")) return;
+      b.classList.remove("dn");
+      this.setMenu(false);
+      if (e.type === "touchend") run();
+    };
+    b.addEventListener("touchend", up, { passive: false });
+    b.addEventListener("touchcancel", up, { passive: false });
   }
 
   private slideOff(b: HTMLDivElement, e: TouchEvent): void {
@@ -686,14 +750,19 @@ export class TouchControls {
   }
 
   private tlB = "";
+  private tlX = "";
   private placeLeftPills(): void {
     const tl = document.querySelector<HTMLElement>(".hud-tl");
     const r = tl?.getBoundingClientRect();
     const root = this.el.getBoundingClientRect();
-    if (!r || !r.height || r.bottom - root.top > root.height * 0.5) return;
-    const v = `${Math.round(r.bottom - root.top + 8)}px`;
-    if (v === this.tlB) return;
+    if (!r || !r.height) return;
+    const beside = r.bottom - root.top > root.height * 0.5;
+    const v = `${beside ? BESIDE_TOP : Math.round(r.bottom - root.top + 8)}px`;
+    const x = `${beside ? Math.round(r.right - root.left + 8) : 16}px`;
+    if (v === this.tlB && x === this.tlX) return;
     this.tlB = v;
+    this.tlX = x;
+    this.el.style.setProperty("--tl-x", x);
     this.el.style.setProperty("--tl-b", v);
   }
 
@@ -958,6 +1027,7 @@ const GAME_AIM = 1.2;
 const R = 46;
 const DEAD = 0.14;
 const PALM_R = 38;
+const BESIDE_TOP = 134;
 
 function textNodes(el: Node): Text[] {
   const out: Text[] = [];
@@ -1124,8 +1194,6 @@ function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {
 function patchTexts(): void {
   const b = document.querySelector<HTMLElement>(".title [data-a=new]:only-child");
   if (b && /click/i.test(b.textContent ?? "")) b.textContent = "Tap to start";
-  for (const l of document.querySelectorAll<HTMLElement>(".snd-panel label"))
-    for (const n of l.childNodes) if (n.nodeType === 3 && /mouse/i.test(n.textContent ?? "")) n.textContent = n.textContent!.replace(/mouse/i, "look");
 }
 
 export { TOUCH };

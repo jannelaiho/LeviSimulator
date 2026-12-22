@@ -26,6 +26,8 @@ import {
   type QuestRun,
   type Target,
 } from "./defs";
+import { RudolfView } from "./rudolf";
+import { PHONE } from "../ui/device";
 import { QuestTracker } from "./ui";
 import { spotTaken } from "../world/takenSpots";
 import { weather } from "../render/weather";
@@ -162,54 +164,6 @@ function markTex(mark: string): THREE.Texture {
   return t;
 }
 
-function makeDeer(): THREE.Group {
-  const g = new THREE.Group();
-  const brown = new THREE.MeshLambertMaterial({ color: "#6b5847" });
-  const pale = new THREE.MeshLambertMaterial({ color: "#e2d8ca" });
-  const dark = new THREE.MeshLambertMaterial({ color: "#3a2f27" });
-  const ant = new THREE.MeshLambertMaterial({ color: "#8a7458" });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.85, 4, 10), brown);
-  body.rotation.x = Math.PI / 2;
-  body.position.y = 1.0;
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.6, 8), pale);
-  neck.position.set(0, 1.3, -0.55);
-  neck.rotation.x = -0.75;
-  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.26, 3, 8), dark);
-  head.rotation.x = Math.PI / 2 + 0.35;
-  head.position.set(0, 1.55, -0.85);
-  const legs: THREE.Mesh[] = [];
-  for (const [x, z] of [
-    [-0.17, -0.42],
-    [0.17, -0.42],
-    [-0.17, 0.42],
-    [0.17, 0.42],
-  ]) {
-    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.85, 5), dark);
-    l.geometry.translate(0, -0.42, 0);
-    l.position.set(x, 0.85, z);
-    legs.push(l);
-  }
-  const antlers = new THREE.Group();
-  for (const s of [-1, 1]) {
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.025, 0.55, 5), ant);
-    beam.geometry.translate(0, 0.27, 0);
-    beam.rotation.set(0.5, 0, s * -0.55);
-    beam.position.set(s * 0.06, 1.68, -0.78);
-    const tine = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.25, 4), ant);
-    tine.geometry.translate(0, 0.12, 0);
-    tine.rotation.set(-0.4, 0, s * -0.9);
-    tine.position.set(s * 0.2, 1.9, -0.7);
-    antlers.add(beam, tine);
-  }
-  const halter = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 6, 12), new THREE.MeshBasicMaterial({ color: "#ff3b3b" }));
-  halter.position.set(0, 1.42, -0.68);
-  halter.rotation.x = 0.8;
-  g.add(body, neck, head, antlers, halter, ...legs);
-  g.userData.legs = legs;
-  g.name = "quest-reindeer";
-  return g;
-}
-
 function makeBoot(): THREE.Group {
   const g = new THREE.Group();
   const shell = new THREE.MeshLambertMaterial({ color: "#e8402a" });
@@ -241,7 +195,7 @@ export class QuestSystem {
   private givers: GiverSpot[] = [];
   private actors = new Actors();
   private tracker: QuestTracker;
-  private deer: THREE.Group;
+  private readonly rudolf = new RudolfView();
   private boot: THREE.Group;
   private plates: DOMRect[] = [];
   private group = new THREE.Group();
@@ -258,9 +212,9 @@ export class QuestSystem {
     today: -1,
     pday: 0,
     plunge: -1,
+    dips: 0,
     contest: false,
     money: 0,
-    selfies: -1,
     blackout: false,
     flip: null as number | null,
     init: false,
@@ -397,9 +351,7 @@ export class QuestSystem {
       this.group.add(sprite);
       this.givers.push({ id, x: s.x, z: s.z, yaw: s.yaw, actor: null, sprite, mark: "!", rx: s.x, rz: s.z });
     }
-    this.deer = makeDeer();
-    this.deer.visible = false;
-    this.group.add(this.deer);
+    this.group.add(this.rudolf.group);
     this.boot = makeBoot();
     this.boot.visible = false;
     this.group.add(this.boot);
@@ -432,7 +384,7 @@ export class QuestSystem {
       contestWon: false,
       selfie: false,
       blackout: false,
-      celebToday: false,
+      celebAt: null,
       celebPos: null,
       nearestBar() {
         const p = self.ctx.s.player;
@@ -459,7 +411,16 @@ export class QuestSystem {
         this.reward(s, def, Math.round(def.reward.money * k) + bonus, Math.round(def.reward.fun * k) + bonus, extra);
       },
     });
-    registerAction({ id: "quest", priority: PRIORITY.quest, label: (s) => this.label(s), run: (s) => this.interact(s) });
+    registerAction({
+      id: "quest",
+      priority: PRIORITY.quest,
+      label: (s) => this.label(s),
+      at: (s) => {
+        const g = this.coop.passTarget(s) ? null : this.nearGiver(s);
+        return g && this.giverNow(g.id, s);
+      },
+      run: (s) => this.interact(s),
+    });
     if (location.search.includes("debug")) Object.assign(window, { __leviQuests: this });
   }
 
@@ -561,10 +522,10 @@ export class QuestSystem {
     const pday = s.party?.day ?? 0;
     const today = s.party?.today ?? 0;
     const plunge = s.ice?.plungeSeq ?? 0;
-    const selfies = ((s as SimState & { happenings?: { done: string[] } }).happenings?.done ?? []).filter((k) => k.endsWith(":selfie")).length;
+    const dips = s.dips ?? 0;
     const contest = !!s.party?.contest;
     if (!L.init) {
-      Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, contest, money: s.stats.money, selfies, blackout: !!s.blackout, init: true });
+      Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, dips, contest, money: s.stats.money, blackout: !!s.blackout, init: true });
     }
     c.drinks = pday !== L.pday ? today : Math.max(0, today - L.today);
     const mv = d2(p.x, p.z, L.x, L.z);
@@ -577,20 +538,22 @@ export class QuestSystem {
       if ((p.mode === "ski" || p.mode === "walk") && p.grounded) c.landed = L.flip > TAU * 0.75 ? 1 : L.flip < -TAU * 0.75 ? -1 : 0;
       L.flip = null;
     }
-    c.plunged = plunge > L.plunge || s.events.some((e) => /avanto|ice hole/i.test(e.text));
+    c.plunged = plunge > L.plunge || dips > L.dips;
     c.contestWon = L.contest && !contest && s.stats.money > L.money + 30;
-    c.selfie = selfies > L.selfies;
     c.blackout = !!s.blackout && !L.blackout;
     c.aurora = weather.aurora;
-    const h = this.o.events.rules.around(s.time).find((e) => e.kind === "celeb" && e.end > s.time && Math.floor(e.start / 1440) === Math.floor(s.time / 1440));
-    c.celebToday = !!h;
+    const today0 = Math.floor(s.time / 1440);
+    const h = this.o.events.rules.around(s.time).find((e) => e.kind === "celeb" && Math.floor(e.start / 1440) === today0);
+    const met = (s as SimState & { happenings?: { done: string[] } }).happenings?.done;
+    c.selfie = !!h && !!met?.includes(`${h.id}:selfie`);
+    c.celebAt = h && h.end > s.time ? h.start : null;
     c.celebPos = null;
     if (h && s.time >= h.start && s.time < h.end) {
       const pos = livePos(this.o.events.places, h, s.time);
       const at = this.o.events.rules.starAt(h, pos);
       if (at !== STAR_AWAY) c.celebPos = { x: pos[0], z: pos[1] };
     }
-    Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, contest, money: s.stats.money, selfies, blackout: !!s.blackout });
+    Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, dips, contest, money: s.stats.money, blackout: !!s.blackout });
 
     for (const r of [...q.active]) {
       const def = QUEST_BY_ID.get(r.id);
@@ -1034,7 +997,7 @@ export class QuestSystem {
     this.actors.end();
 
     this.updateBoot(q, indoors);
-    this.updateDeer(q, indoors);
+    this.updateDeer(dt, q, indoors);
     this.updateTracker(dt, q, focus, views, hidden);
   }
 
@@ -1153,21 +1116,10 @@ export class QuestSystem {
     }
   }
 
-  private updateDeer(q: ReturnType<typeof questsOf>, indoors: boolean): void {
-    const w = this.o.world;
-    const deerRun = q.active.find((r) => QUEST_BY_ID.get(r.id)?.deer);
-    this.deer.visible = !!deerRun && !indoors;
-    if (deerRun) {
-      const dg = this.deer;
-      const dx = deerRun.x - dg.position.x,
-        dz = deerRun.z - dg.position.z;
-      const m = Math.hypot(dx, dz);
-      if (m > 0.02 && m < 25) dg.rotation.y = yawOf(dx, dz);
-      dg.position.set(deerRun.x, w.heightAt(deerRun.x, deerRun.z), deerRun.z);
-      const legs = dg.userData.legs as THREE.Mesh[];
-      const sw = m > 0.02 ? Math.sin(this.time * 14) * 0.5 : 0;
-      legs.forEach((l, i) => (l.rotation.x = (i % 2 === (i < 2 ? 0 : 1) ? 1 : -1) * sw));
-    }
+  private updateDeer(dt: number, q: ReturnType<typeof questsOf>, indoors: boolean): void {
+    const r = indoors ? undefined : q.active.find((a) => QUEST_BY_ID.get(a.id)?.deer);
+    if (r) this.rudolf.show(r.x, this.o.world.heightAt(r.x, r.z), r.z, dt, this.camPos);
+    else this.rudolf.hide();
   }
 
   private updateTracker(dt: number, q: ReturnType<typeof questsOf>, focus: QuestView | null, views: QuestView[], hidden: boolean): void {
@@ -1181,7 +1133,9 @@ export class QuestSystem {
       this.tracker.set(
         focus && !hidden
           ? {
-              header: `📜 Quest ${q.focus + 1}/${views.length} · ${doneN}/${QUESTS.length} done${views.length > 1 ? " · click: next" : ""}`,
+              header: PHONE
+                ? `Quest ${q.focus + 1}/${views.length}`
+                : `📜 Quest ${q.focus + 1}/${views.length} · ${doneN}/${QUESTS.length} done${views.length > 1 ? " · click: next" : ""}`,
               title: focus.title,
               step: focus.step,
               prog: focus.prog,

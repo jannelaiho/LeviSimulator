@@ -27,7 +27,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
 
 **One-off script through the runner.** `tools/run-e2e.sh --script PATH [--gfx low|full]` runs one uncommitted script through the same build, Worker, lock and gate as a listed test, with no header and no change to `tests/`. The script imports the helpers as `../lib.mjs`, like the ones in `tests/` (the runner copies it beside `tests/` for the run and removes the copy). `--tests '<regex>'` instead runs committed scripts whose `// e2e: <name> <low|full>` header name matches. End it with `check(...)` calls and `await finish(browser)`: a script with no check counts as failed. The runner exports `ONLY`, so a script must not read a variable of that name for itself (every step would be skipped without a word). `run.sh --one NAME GFX SCRIPT` is the lower-level route; it takes the name and graphics tier as arguments and does not read the header.
 
-**Several players, many tries.** `tools/run-e2e.sh --players 2 --steps DIR` opens the players once (about a minute after the build) and keeps them open, so each further try takes seconds. Start it detached, wait until `DIR/ready.out` says `2 online` (stop waiting also when it says `ended`, or when the runner exits before the file appears, as after a failed build), then save step files into the folder (files already there run at once). Add `--phone` to open every player as a phone (844x390, touch). Use a new folder for every run:
+**Several players, many tries.** `tools/run-e2e.sh --players 2 --steps DIR` opens the players once (about a minute after the build) and keeps them open, so each further try takes seconds. Start it detached, wait until `DIR/ready.out` says `2 online` (stop waiting also when it says `ended`, or when the runner exits before the file appears, as after a failed build), then save step files into the folder (files already there run at once). Add `--phone` to open every player as a phone (844x390, touch), or call `await openPhone()` in a step to bring one more in as a phone. `--webkit` opens the players in WebKit, Safari's engine (with `--phone`, as an iPhone, 750x342); step files run the same, but WebKit has no CDP touch input, so `lib.touchHands` does not work there: tap with `page.touchscreen.tap(x, y)` and send drags as touch events. `--query "&date=2026-12-24"` is added to every player's address. For a time of day, `await lib.worldTo(A, 18 * 60)` moves that page's shared clock forward; it does not survive a reload. Use a new folder for every run:
 
 ```js
 export default async ({ A, B, players, browser, lib }) => {
@@ -39,7 +39,24 @@ export default async ({ A, B, players, browser, lib }) => {
 
 The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again to rerun it. Player A joined first, so it has the lowest id and is the keeper of shared villagers. `touch stop` in the folder ends the run, as do half an hour without a new step, two hours in all and a browser that crashed, and `ready.out` then says `ended`. A step may take ten minutes, and `stop` waits for it. End the run before any other browser run, because it holds the runner slot. The players run the build made at the start: restart after a code change.
 
+**A full room.** `node tests/e2e/helpers/crowd.mjs --server http://127.0.0.1:8798 --room NAME --players 39 --mix 6,2,2 --seconds 60` (from `game/`) puts simulated players (walkers, skiers, drivers) in a room of a local Worker and prints the messages and kB per player and minute by kind, sent and received. It refuses a server that is not local. In a step file import the same script: `fillRoom({ server: lib.BASE, room })` joins 39 of them (`count` sets another number; past 40 in all they go to the next room) with the open player (`window.__leviNet.client.room` is the room), `crowd.add({ path, job })` adds one on a line of your own, `player.leave(4000)` then `player.join(room)` is a dropped connection, and `tallyPage(page)` counts what a real player sends and receives. The simulated players only move and chat, so count a shared encounter with real ones.
+
+**Fingers.** `lib.touchHands(page)` plays a phone page with real touches, several fingers at once: `down(id, at)`, `move(id, at)`, `up(id)` and `tap(at)`, where `at` is a selector or `{ x, y }`. A step that holds the stick and jumps with a second finger:
+
+```js
+export default async ({ A, lib }) => {
+  const hands = await lib.touchHands(A);
+  const stick = { x: 150, y: 280 }; // the stick appears under a finger on the left half
+  await hands.down(1, stick);
+  await hands.move(1, { x: stick.x, y: stick.y - 50 });
+  await hands.tap(".tc-jump", { id: 2 });
+  await hands.up(1);
+};
+```
+
 **Close-ups and the action key.** `shot()` uses the game camera. `lib.closeUps(page, label, { x, z }, { side: [4, 1, 0], top: [0, 6, 0.1] })` saves one picture of that point from each camera offset. Without `y` it aims 1 m above the ground or floor, so give `y` for anything in the air; `null` for the point means the page's own player, at their height. Call `lib.warmCloseUps(page)` before the players do anything together (in a script, before the second one joins): the first picture blocks the page long enough for the other player to think it has left. `await lib.pressAction(page, "lift")` presses E and returns the id of the action that ran; with an id it throws, naming what E offered, instead of pressing when something else stands nearer.
+
+**Things that appear only out of view.** A waiting ski class, or a skier or walker of the other player, never appears while the player looks at the spot, so a step that teleports there sees nothing. Teleport to 12 to 40 m from it, face it, then call `await lib.lookAway(page)`: it turns the camera round for 1.5 s and back.
 
 **After a reload** use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button.
 

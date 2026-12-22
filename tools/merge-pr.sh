@@ -22,7 +22,8 @@ the branch's own). A conflict resolved by hand in Markdown (not CLAUDE.md, AGENT
 too; any other hand-resolved conflict or change still requires a review of the current head.
 A review posted while the pull request was based on another branch records the commit it was compared with. After the
 parent is squash-merged and the pull request's own commits are moved to main, the reviewed patch is taken from there, so
-the same rule compares exactly the change the reviewer saw. That does not hold when main was merged into it after that commit.
+the same rule compares exactly the change the reviewer saw. That does not hold when main was merged into it after that commit;
+then, and when only the base moved to main, the merge must land nothing but the reviewed change, or it is refused.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
 (a Markdown-only difference or conflict resolution also counts; test list changes do not).
@@ -34,6 +35,8 @@ Open pull requests based on the merged branch are moved to main before it is del
 --comment-only skips review and local checks for a change of comments and blank lines in .ts, .mjs, .js and .py files
 only, proved by tools/comment-only-check.mjs (code tokens identical to the merge base); the T0 check still runs.
 --docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
+Every merge waits for the T0 check on GitHub (tools/t0-gate.sh): one that did not pass refuses the merge, whatever ran locally. When
+GitHub starts none within 3 minutes, or leaves it unfinished for 30, the merge goes on without it.
 main gets one commit per pull request: the pull request title plus " (#N)", with no body and no trailers.
 GitHub makes it, so a branch that is only behind main needs no rebase; one that conflicts with main is refused.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
@@ -54,6 +57,7 @@ refuse() {
 
 GH_LIST_WHO=merge-pr
 . "$(dirname "$0")/gh-list.sh"
+. "$(dirname "$0")/t0-gate.sh"
 
 pr=
 worktree=
@@ -185,6 +189,11 @@ fi
 
 local_sha=$(git -C "$worktree" rev-parse HEAD)
 [ "$local_sha" = "$head_sha" ] || refuse "worktree HEAD does not match the PR head"
+# Before main is fetched, so that the checks below still compare with the newest main after a wait.
+t0_status=0
+t0_gate "$repo" "$pr" "$head_sha" || t0_status=$?
+[ "$t0_status" != 3 ] || exit 3
+[ "$t0_status" = 0 ] || exit 2
 github_retry 'fetch main' git -C "$worktree" fetch origin || exit 2
 main_sha=$(git -C "$worktree" rev-parse origin/main)
 NL='
@@ -303,27 +312,68 @@ stack_base() {
   [ -n "$recorded" ] || return 0
   [ "$recorded" != "$1" ] && git -C "$worktree" merge-base --is-ancestor "$recorded" "$1" 2>/dev/null ||
     refuse "the review of $1 records the base $recorded, which is not in its history; review the new head $head_sha"
-  # When OLD took main in after that base, the change recorded also holds main's own changes, which main may since have undone.
-  shared=$(git -C "$worktree" merge-base "$main_sha" "$1") || return 2
-  git -C "$worktree" merge-base --is-ancestor "$shared" "$recorded" || return 0
   printf '%s\n' "$recorded"
 }
+# plain_merge ARG...: merge-tree without .gitattributes, whose merge=union would keep both sides of a conflict without a word.
+plain_merge() {
+  git --attr-source="$(git hash-object -t tree /dev/null)" -C "$worktree" merge-tree --write-tree --name-only "$@"
+}
+# need_only_reviewed ONTO WHEN_CONFLICT: refuse unless merging the reviewed commit into ONTO gives the same files as putting only
+# the change since reviewed_base on it. Otherwise commits of the former base branch, which no review here covered, would come along.
+need_only_reviewed() {
+  merge_status=0
+  landed=$(plain_merge "$1" "$reviewed_sha") || merge_status=$?
+  [ "$merge_status" != 1 ] || refuse "the reviewed commit conflicts with main; $2"
+  [ "$merge_status" = 0 ] || fail "git could not try the merge of the reviewed commit (exit $merge_status, see above)"
+  only_reviewed=$(plain_merge --merge-base="$reviewed_base" "$1" "$reviewed_sha") || merge_status=$?
+  [ "$merge_status" -le 1 ] || fail "git could not try the merge of the reviewed change (exit $merge_status, see above)"
+  [ "$merge_status" = 0 ] && [ "$landed" = "$only_reviewed" ] ||
+    refuse "the review covers only the change since $reviewed_base, and more may be merged: main lacks a part of the branch this pull request was based on, or changed the same lines itself; review the whole change on $head_sha"
+}
+# changed_lines FROM TO: the files and lines a change adds and removes, without their surroundings.
+changed_lines() {
+  changed=$(git -C "$worktree" diff --no-ext-diff --no-textconv --no-color --no-renames -U0 "$1" "$2") || return 1
+  printf '%s\n' "$changed" | grep '^[+-]'
+}
+when_conflict='rebase it, push and add the label again'
+reviewed_base=
+if [ "$docs_only" != true ]; then
+  git -C "$worktree" cat-file -e "$reviewed_sha^{commit}" 2>/dev/null ||
+    fail "reviewed commit is unavailable locally; fetch it before verifying the review"
+  reviewed_base=$(stack_base "$reviewed_sha") || exit $?
+fi
 if [ "$head_sha" != "$reviewed_sha" ] && sh "$(dirname "$0")/flag-flip-delta.sh" "$worktree" "$reviewed_sha" "$head_sha" "$main_sha"; then
-  :
+  [ -z "$reviewed_base" ] || need_only_reviewed "$main_sha" "$when_conflict"
 elif [ "$head_sha" != "$reviewed_sha" ]; then
   [ "$rebased_after_review" = true ] ||
     refuse "reviewed SHA does not match the current PR head; review the new head"
-  git -C "$worktree" cat-file -e "$reviewed_sha^{commit}" 2>/dev/null ||
-    fail "reviewed commit is unavailable locally; fetch it before verifying the rebase"
   same=0
   comment_fix_ok=true
   delta_kind=lists
-  reviewed_base=$(stack_base "$reviewed_sha") || exit $?
-  same_patch "$reviewed_sha" "$reviewed_base" || same=$?
+  # When the reviewed commit took main in after the recorded base, the change since that base also holds main's own changes,
+  # which main may since have undone, so the usual base is compared instead.
+  compare_base=$reviewed_base
+  if [ -n "$reviewed_base" ]; then
+    shared=$(git -C "$worktree" merge-base "$main_sha" "$reviewed_sha") || fail "the reviewed commit shares no history with main"
+    if ! git -C "$worktree" merge-base --is-ancestor "$shared" "$reviewed_base"; then
+      compare_base=
+    fi
+  fi
+  same_patch "$reviewed_sha" "$compare_base" || same=$?
   [ "$same" != 1 ] ||
     refuse "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
   [ "$same" = 0 ] ||
     refuse "the head changed after the review; post a delta review on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
+  if [ "$compare_base" != "$reviewed_base" ]; then
+    need_only_reviewed "$head_base" "post a delta review of the conflict resolution on the new head $head_sha"
+  elif [ -n "$reviewed_base" ] && ! plain_merge --merge-base="$reviewed_base" "$head_base" "$reviewed_sha" >/dev/null; then
+    # Only merge=union or a resolution by hand made this fit, and either may have kept lines of the former base branch.
+    reviewed_lines=$(changed_lines "$reviewed_base" "$reviewed_sha") && head_lines=$(changed_lines "$head_base" "$head_sha") &&
+      [ "$reviewed_lines" = "$head_lines" ] ||
+      refuse "the lines changed on $head_sha are not the ones reviewed; post a delta review on it (tools/review-pr.sh handoff $pr --repo $repo)"
+  fi
+elif [ -n "$reviewed_base" ]; then
+  need_only_reviewed "$main_sha" "$when_conflict"
 fi
 # The test record names the commit test:pr passed on and that commit's patch id. The commit may never have been
 # pushed (tested, then rebased), so a matching patch id is enough; otherwise the commit must replay to the head.

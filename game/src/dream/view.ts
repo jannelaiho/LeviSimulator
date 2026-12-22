@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { SimState } from "../sim";
 import { CAUGHT_R, dreaming, watched, type Dream } from "../sim/dream";
 import { frozenBeast } from "../npc/beast/batch";
@@ -66,7 +67,9 @@ export class DreamView {
     x.fillRect(0, 0, 64, 64);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this.light = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
+    this.light = new THREE.Sprite(
+      artMaterial("guidingLight", new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false })),
+    );
     this.light.scale.setScalar(LIGHT_SIZE);
     this.light.name = "dream-light";
     this.light.renderOrder = 10;

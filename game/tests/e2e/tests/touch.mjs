@@ -24,6 +24,8 @@ import {
   inAirport,
   skipRideFilm,
   SLACK,
+  touchHands,
+  visibleCentre,
 } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -46,21 +48,8 @@ check(/\btouch\b/.test(st.touch) && /\bphone\b/.test(st.touch), `touch + phone l
 check(st.btns > 0, `${st.btns} on-screen buttons`);
 check(st.mode === "walk" || st.mode === "inside", "player on foot (in Levi or in the airport hall)");
 
-const cdp = await ctx.newCDPSession(page);
-const touch = (type, pts) =>
-  cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: p.id ?? 0, radiusX: 8, radiusY: 8, force: 1 })) });
-const center = (sel) =>
-  page.evaluate((s) => {
-    const e = [...document.querySelectorAll(s)].find((q) => q.getBoundingClientRect().width > 0 && getComputedStyle(q).display !== "none");
-    if (!e) return null;
-    const r = e.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  }, sel);
-const tapAt = async (p) => {
-  await touch("touchStart", [{ ...p, id: 5 }]);
-  await sleep(80);
-  await touch("touchEnd", []);
-};
+const hands = await touchHands(page);
+const center = (sel) => visibleCentre(page, sel);
 if (await inAirport(page)) {
   await page.evaluate(() => {
     const d = window.__levi.airport.doors;
@@ -68,10 +57,10 @@ if (await inAirport(page)) {
   });
   await sleep(800);
   const use = await center(".tc-e");
-  if (use) await tapAt(use);
+  if (use) await hands.tap(use);
   await page.waitForSelector('.slot[data-i="0"]', { timeout: 10000 * SLACK }).catch(() => {});
   const bus = await center('.slot[data-i="0"]');
-  if (bus) await tapAt(bus);
+  if (bus) await hands.tap(bus);
   check(
     await until(
       page,
@@ -143,21 +132,21 @@ try {
       });
     const count = () => page.evaluate(() => window.__tj.n);
     await takeoffs();
-    await touch("touchStart", [{ ...jb, id: 4 }]);
+    await hands.down(4, jb);
     await simWait(page, 1.2);
     const held = await count();
     const charging = await page.evaluate(() => !!window.__levi.state.player.jumpCharge);
-    await touch("touchEnd", []);
+    await hands.up(4);
     await until(page, () => !window.__levi.state.player.grounded, null, 3000);
     await until(page, () => window.__levi.state.player.grounded, null, 5000);
     check(held === 0 && charging && (await count()) === 1, `JUMP held 1.2 s: no jump while held (${held}), charging, one jump on lifting the finger`);
     await sleep(500);
     await takeoffs();
-    await touch("touchStart", [{ ...jb, id: 5 }]);
+    await hands.down(5, jb);
     await sleep(600);
-    await touch("touchMove", [{ x: jb.x - 160, y: jb.y - 120, id: 5 }]);
+    await hands.move(5, { x: jb.x - 160, y: jb.y - 120 });
     await sleep(100);
-    await touch("touchEnd", []);
+    await hands.up(5);
     await sleep(1000);
     check((await count()) === 0, "a finger slid off JUMP lets go without jumping");
     await takeoffs();
@@ -193,11 +182,7 @@ try {
   });
   await sleep(500);
   const ex = await center(".tc-e");
-  if (ex) {
-    await touch("touchStart", [{ ...ex, id: 3 }]);
-    await sleep(80);
-    await touch("touchEnd", []);
-  }
+  if (ex) await hands.tap(ex);
   check(await until(page, () => window.__levi.state.player.mode === "walk", null, 5000), "the small USE pill gets out");
 
   if (await page.evaluate(() => !!window.__levi.ride)) {
@@ -233,11 +218,7 @@ try {
       });
       await sleep(300);
       const off = await center(".tc-e");
-      if (off) {
-        await touch("touchStart", [{ ...off, id: 4 }]);
-        await sleep(80);
-        await touch("touchEnd", []);
-      }
+      if (off) await hands.tap(off);
       await until(page, () => !window.__levi.ride.riding, null, 3000);
     } else console.log("no reindeer to mount here");
   }

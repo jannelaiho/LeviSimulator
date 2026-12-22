@@ -53,6 +53,8 @@ case "$*" in
   'api -X PUT repos/upstream/project/pulls/42/merge '*) echo "${TEST_PUT_ERROR:-gh: Pull Request is not mergeable (HTTP 405)}" >&2; exit 1 ;;
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end') echo open ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo "$TEST_HEAD" ;;
+  'api repos/upstream/project/commits/'*'/check-runs?check_name=T0&filter=all&per_page=100')
+    echo '{"check_runs":[{"id":1,"name":"T0","status":"completed","conclusion":"success","app":{"slug":"github-actions"},"html_url":"https://example.invalid/t0"}]}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF
@@ -388,7 +390,142 @@ set_head
 export TEST_REVIEWED="$reviewed"
 for record in '' "<!-- reviewed against: $parent -->"; do
   status=$(TEST_RECORD="$record" run_merge --rebased-after-review)
-  refused 'conflicts with the new base|the head changed after the review'
+  refused 'conflicts with the new base|the head changed after the review|the review covers only'
 done
+
+# Only the base moved to main: the reviewed head is accepted when main has all of its parent, and refused when it does not.
+base_moved() {
+  git -C "$tmp/worktree" reset -q --hard "$reviewed"
+  set_head
+  export TEST_REVIEWED="$reviewed"
+}
+new_main() {
+  git -C "$tmp/repo" checkout -q --detach "$start"
+  "$@"
+  git -C "$tmp/repo" add -A
+  git -C "$tmp/repo" commit -q -m "new main"
+  set_main
+}
+whole_parent() { edit "$tmp/repo/stack.ts" 's/p2/PARENT/'; echo guard >"$tmp/repo/guard.ts"; }
+parent_without_guard() { edit "$tmp/repo/stack.ts" 's/p2/PARENT/'; }
+no_parent() { echo unrelated >"$tmp/repo/unrelated.ts"; }
+git -C "$tmp/worktree" reset -q --hard "$parent"
+edit "$tmp/worktree/stack.ts" 's/p5/CHILD/'
+git -C "$tmp/worktree" commit -q -am "child"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+base_moved
+export TEST_RECORD="<!-- reviewed against: $parent -->"
+new_main whole_parent
+status=$(run_merge)
+reached_merge
+for missing in parent_without_guard no_parent; do
+  new_main "$missing"
+  status=$(run_merge)
+  refused 'the review covers only the change since'
+done
+status=$(TEST_RECORD='' run_merge)
+reached_merge
+
+# The same, after the child took main in, before the review and again after it.
+early=$main
+git -C "$tmp/worktree" reset -q --hard "$parent"
+git -C "$tmp/worktree" merge -q --no-edit "$early" >/dev/null
+echo own >"$tmp/worktree/own.ts"
+git -C "$tmp/worktree" add own.ts
+git -C "$tmp/worktree" commit -q -m "child"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+echo later >"$tmp/repo/later.ts"
+git -C "$tmp/repo" add later.ts
+git -C "$tmp/repo" commit -q -m "later"
+set_main
+base_moved
+git -C "$tmp/worktree" merge -q --no-edit "$main" >/dev/null
+set_head
+status=$(run_merge --rebased-after-review)
+refused 'the review covers only the change since'
+whole_parent
+git -C "$tmp/repo" add -A
+git -C "$tmp/repo" commit -q -m "parent squashed"
+set_main
+base_moved
+git -C "$tmp/worktree" merge -q --no-edit "$main" >/dev/null
+set_head
+status=$(run_merge --rebased-after-review)
+reached_merge
+
+# A merge=union file keeps both sides of a conflict, so a line of a dropped parent must not slip in through it.
+git -C "$tmp/repo" checkout -q --detach "$start"
+echo 'union.ts merge=union' >"$tmp/repo/.gitattributes"
+printf 'a\nb\n' >"$tmp/repo/union.ts"
+mkdir -p "$tmp/repo/game/src"
+printf 'export const THING_ENABLED: boolean = false;\n' >"$tmp/repo/game/src/flags.ts"
+git -C "$tmp/repo" add -A
+git -C "$tmp/repo" commit -q -m "union"
+start=$(git -C "$tmp/repo" rev-parse HEAD)
+git -C "$tmp/worktree" reset -q --hard "$start"
+echo parent >>"$tmp/worktree/union.ts"
+git -C "$tmp/worktree" commit -q -am "parent"
+parent=$(git -C "$tmp/worktree" rev-parse HEAD)
+echo child >>"$tmp/worktree/union.ts"
+echo 'use(THING_ENABLED)' >"$tmp/worktree/thing.ts"
+git -C "$tmp/worktree" add thing.ts
+git -C "$tmp/worktree" commit -q -am "child"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+export TEST_RECORD="<!-- reviewed against: $parent -->"
+moved_onto_main() {
+  base_moved
+  git -C "$tmp/worktree" rebase -q --onto "$main" "$parent" >/dev/null 2>&1
+  set_head
+}
+union_parent() { echo parent >>"$tmp/repo/union.ts"; }
+union_other() { printf 'parent\nother\n' >>"$tmp/repo/union.ts"; }
+new_main no_parent
+base_moved
+status=$(run_merge)
+refused 'the review covers only the change since'
+moved_onto_main
+grep -Fxq parent "$tmp/worktree/union.ts"
+status=$(run_merge --rebased-after-review)
+refused 'are not the ones reviewed'
+new_main union_other
+moved_onto_main
+status=$(run_merge --rebased-after-review)
+reached_merge
+
+# The switch-on commit on top of the reviewed head changes nothing about that.
+git -C "$tmp/worktree" reset -q --hard "$parent"
+echo 'use(THING_ENABLED)' >"$tmp/worktree/thing.ts"
+git -C "$tmp/worktree" add thing.ts
+git -C "$tmp/worktree" commit -q -m "child"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+flag_on() {
+  base_moved
+  edit "$tmp/worktree/game/src/flags.ts" 's/false/true/'
+  git -C "$tmp/worktree" commit -q -am "switch on"
+  set_head
+}
+new_main no_parent
+flag_on
+status=$(run_merge)
+refused 'the review covers only the change since'
+new_main union_parent
+flag_on
+status=$(run_merge)
+reached_merge
+
+# A conflict with main names its way out, which ship-pr.sh acts on; a git that cannot try the merge is an error, not an answer.
+conflicting() { echo parent, changed late >>"$tmp/repo/union.ts"; }
+new_main conflicting
+base_moved
+status=$(run_merge)
+refused 'the reviewed commit conflicts with main; rebase it'
+new_main union_parent
+base_moved
+sed -i.bak '/fetch origin/i\
+  *"${TEST_BROKEN_MERGE:-no such command}"*) echo "fatal: broken" >\&2; exit 128 ;;
+' "$tmp/bin/git" && rm "$tmp/bin/git.bak"
+status=$(TEST_BROKEN_MERGE=merge-tree run_merge)
+test "$status" = 2
+grep -Fq 'git could not try the merge' "$tmp/output"
 
 printf '%s\n' 'PASS merge keeps a review and a test:pr record only for a patch-equivalent or cleanly replayed rebase, a stacked one included'

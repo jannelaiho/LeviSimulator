@@ -1,6 +1,9 @@
 import type { SimState } from "./types";
 
-export type Deed = "santa" | "drone" | "cake" | "skier" | "fuse" | "heli" | "race" | "delivery" | "lesson" | "parcels" | "tree" | "cannon" | "sunrise";
+// biome-ignore lint/suspicious/noEmptyInterface: each feature declares its own deed with `declare module`, so no shared list is edited
+export interface Deeds {}
+
+export type Deed = keyof Deeds;
 
 export type DeedState = SimState & { deeds?: Partial<Record<Deed, number>> };
 

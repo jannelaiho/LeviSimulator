@@ -263,7 +263,7 @@ export class VoiceSystem {
       if (!ok) {
         this.micDenied = true;
         this.ptt = this.touchTalk = false;
-        this.ui.hint("No microphone: you can still listen. Sound & settings has the voice options.");
+        this.ui.hint("No microphone: you can still listen. Settings has the voice options, under Online.");
       }
       this.ui.refresh();
     });

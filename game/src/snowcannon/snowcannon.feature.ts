@@ -35,6 +35,12 @@ import {
 import { type CannonRow, cannonRow, type Ground, pickSick } from "./sites";
 import { CannonIce, HeapMesh } from "./view";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    cannon: true;
+  }
+}
+
 const ROWS = ["piste.front", "piste.slope8"] as const;
 const HEAP_KEY = "levisim.cannonheap.v1";
 const EAR_REACH_M = 3.2;

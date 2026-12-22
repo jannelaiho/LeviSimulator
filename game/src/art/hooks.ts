@@ -19,6 +19,8 @@ export interface ArtMaterials {
   eventAurora: THREE.ShaderMaterial;
   ground: THREE.MeshLambertMaterial;
   roads: THREE.MeshLambertMaterial;
+  /** The square's stones, worn through the snow; its `uv` counts 4 m. */
+  paving: THREE.MeshLambertMaterial;
   /** Cross-country tracks. */
   skiTrails: THREE.MeshLambertMaterial;
   /** Heaps standing on the ground: snowbanks, drifts against walls, jumps and shaped turns. */
@@ -58,6 +60,8 @@ export interface ArtMaterials {
   props: THREE.MeshLambertMaterial;
   beacons: THREE.ShaderMaterial;
   beaconIcons: THREE.SpriteMaterial;
+  /** The light to walk to in a dream. */
+  guidingLight: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
   snowfall: THREE.ShaderMaterial;

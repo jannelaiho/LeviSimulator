@@ -17,14 +17,28 @@ const check = (c, name) => {
   if (!c) failures++;
 };
 
-check(goalsLine({ known: false, done: 0, of: 3, streak: 0 }) === null, "a first visit has no goals line");
-check(goalsLine({ known: true, done: 0, of: 3, streak: 0 }) === "Three new goals today", "a new day offers three goals");
-check(goalsLine({ known: true, done: 0, of: 3, streak: 4 }) === "Three new goals today · keep your 4 day streak", "a running streak is worth keeping");
-check(goalsLine({ known: true, done: 1, of: 3, streak: 0 }) === "1 of 3 goals done today", "progress is counted");
-check(goalsLine({ known: true, done: 3, of: 3, streak: 5 }) === "Today's goals done · 5 day streak", "a finished day says so");
+const run = (n, over = {}) => ({ n, kept: false, forgiven: false, ...over });
+check(goalsLine({ known: false, done: 0, of: 3, streak: run(0) }) === null, "a first visit has no goals line");
+check(goalsLine({ known: true, done: 0, of: 3, streak: run(0) }) === "Three new goals today", "a new day offers three goals");
+check(goalsLine({ known: true, done: 0, of: 3, streak: run(4) }) === "Three new goals today · keep your 4 day streak", "a running streak is worth keeping");
+check(
+  goalsLine({ known: true, done: 0, of: 3, streak: run(4, { forgiven: true }) }) === "Three new goals today · yesterday is forgiven, keep your 4 day streak",
+  "a forgiven day is told",
+);
+check(
+  goalsLine({ known: true, done: 1, of: 3, streak: run(5, { kept: true }) }) === "1 of 3 goals done today · 5 day streak",
+  "a streak kept by the run is not begged for",
+);
+check(goalsLine({ known: true, done: 1, of: 3, streak: run(0) }) === "1 of 3 goals done today", "progress is counted");
+check(goalsLine({ known: true, done: 3, of: 3, streak: run(5, { kept: true }) }) === "Today's goals done · 5 day streak", "a finished day says so");
+
+check(
+  goalsLine({ known: true, done: 3, of: 3, streak: run(5) }) === "Today's goals done · play today to keep your 5 day streak",
+  "another character still has to play",
+);
 
 const day = (n, done) => ({ top: 50, cur: { day: n, done } });
-const said = (data, streak = 0) => goalsLine(goalsNow(data, 100, streak));
+const said = (data, streak = 0) => goalsLine(goalsNow(data, 100, run(streak)));
 check(said(day(100, [true, false, true])) === "2 of 3 goals done today", "today's record is counted");
 check(said(day(99, [true, true, true]), 4) === "Three new goals today · keep your 4 day streak", "yesterday's finished goals are not today's");
 check(said({ top: 50, cur: null }) === "Three new goals today", "a returning player with no record gets new goals");

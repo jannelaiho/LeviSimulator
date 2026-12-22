@@ -1,6 +1,8 @@
 import { refreshTodayLines } from "../menu/todayLines";
 import { defineFeature } from "../features/context";
 import { serialize } from "../sim";
+import { dayOf } from "../daily/clock";
+import { StreakStore } from "../daily/streak";
 import type { Daily } from "../daily";
 import type { Achievements } from "./index";
 
@@ -16,8 +18,16 @@ export default defineFeature("achvLoader", {
     const profiles = ctx.get("profiles");
     const scores = ctx.get("scores");
     const phone = ctx.get("phone");
-    let achv: Achievements | null = null;
+    const streaks = new StreakStore(profiles.store.list.map((c) => c.id));
     let daily: Daily | null = null;
+    profiles.carry("streak", {
+      read: (id) => streaks.peek(id),
+      write: (id, v) => {
+        streaks.adopt(id, v, dayOf(daily?.now() ?? Date.now()));
+        refreshTodayLines();
+      },
+    });
+    let achv: Achievements | null = null;
     const save = () => {
       if (ctx.playing()) profiles.save(ctx.state(), serialize(ctx.state()));
     };
@@ -52,6 +62,10 @@ export default defineFeature("achvLoader", {
               hud: ctx.hud,
               getState: ctx.state,
               char: () => profiles.playing,
+              streaks,
+              chosen: () => (profiles.playing ?? profiles.store.active)?.id ?? "",
+              runs: () => !!ctx.maybe("dayrun")?.today(),
+              ran: (char, day) => !!ctx.maybe("dayrun")?.ran(char, day),
               save,
               achv: a,
               tile: phone.achvApp,

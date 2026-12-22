@@ -14,6 +14,12 @@ import { Witness } from "../net/witness";
 import { onFoot } from "../player/onFoot";
 import { artMaterial } from "../art/hooks";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    fuse: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     fusebox: { fixed: string; wrong: number };

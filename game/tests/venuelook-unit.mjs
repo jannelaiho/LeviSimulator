@@ -25,7 +25,7 @@ const shared = ({ seats, points, spots, lights, solids, openings, platforms, spa
 const eachCorner = (root, see) => {
   const at = new M.THREE.Vector3();
   root.updateMatrixWorld(true);
-  root.traverse((o) => {
+  root.traverseVisible((o) => {
     const pos = o.geometry?.getAttribute("position");
     for (let i = 0; i < (pos?.count ?? 0); i++) see(at.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld));
   });
@@ -58,12 +58,21 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
   M.VENUE_LOOKS[id] = look;
   const lay = structuredClone(plain);
   M.dressVenue(lay);
-  ok(shared(lay) === shared(plain), `${v.name}: seats, people, points, lamps and walls are where other players have them`);
+  ok(
+    shared({ ...lay, solids: lay.solids.slice(0, plain.solids.length) }) === shared(plain),
+    `${v.name}: seats, people, points, lamps and walls are where other players have them`,
+  );
   for (const t of look.without ?? [])
     ok(
       plain.props.some((p) => M.leavesOut({ without: [t] }, p)),
       `${v.name}: there is a ${t} to leave out`,
     );
+
+  for (const s of lay.solids.slice(plain.solids.length))
+    for (const q of [lay.spawn, ...lay.seats, ...lay.points, ...lay.spots]) {
+      const away = Math.hypot(Math.max(s.x0 - q.x, 0, q.x - s.x1), Math.max(s.z0 - q.z, 0, q.z - s.z1));
+      ok(away > 0.35, `${v.name}: a thing on the floor leaves room at ${q.x.toFixed(1)}, ${q.z.toFixed(1)}`);
+    }
 
   const [room] = lay.rooms;
   const kept = plain.props.filter((p) => !M.leavesOut(look, p));
@@ -77,11 +86,11 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
     );
     ok(p.x >= room.x0 && p.x <= room.x1 && p.z >= room.z0 && p.z <= room.z1, `${v.name}: ${p.t} is in the room`);
     if (!M.KEEPSAKES[p.t]) continue;
-    const { root, dispose } = M.buildInterior({ ...lay, rooms: [], props: [p], solids: [] });
+    const { root, anims, dispose } = M.buildInterior({ ...lay, rooms: [], props: [p], solids: [] });
     let out = false;
     const beyond = p.t === "crabLift" ? 1 : 0.15;
     const hit = new Set();
-    eachCorner(root, (at) => {
+    const see = (at) => {
       if (at.x < room.x0 - beyond || at.x > room.x1 + beyond || at.z < room.z0 - beyond || at.z > room.z1 + beyond || at.y < -0.02 || at.y > room.h + 0.05)
         out = true;
       if (at.y < 0.05) return;
@@ -91,7 +100,11 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
           hit.add(`the ${s.role} at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
       for (const q of kept)
         if ((q.t === "tv" || q.t === "menuBoard" || q.t === "neon" || q.t === "sign") && onScreen(q, at)) hit.add(`the ${q.t} ${q.s ?? ""}`);
-    });
+    };
+    for (const t of anims.length ? [0, 3.1, 7.7, 12.4, 19] : [0]) {
+      for (const a of anims) a({ t, dt: 0.016, beat: t * 2, bar: t / 2 });
+      eachCorner(root, see);
+    }
     ok(!out, `${v.name}: ${p.t} stays within the walls`);
     ok(!hit.size, `${v.name}: ${p.t} does not go through ${[...hit].join("; ")}`);
     dispose();

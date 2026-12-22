@@ -3,7 +3,7 @@ import { mats, plane, wpos, type Ctx } from "./buildKit";
 import { GeoBag } from "./geo";
 import type { Prop } from "./layoutTypes";
 import type { Finish } from "./surfaces";
-import { burgerKing, metroMap, noticeTexture, zeroDial } from "./keepsakeArt";
+import { burgerMonarch, metroMap, noticeTexture, zeroDial } from "./keepsakeArt";
 
 type Draw = (c: Ctx, p: Prop) => void;
 
@@ -240,7 +240,7 @@ const kingPortrait: Draw = (c, p) => {
       b.box(0, h + 0.12, -0.05, w + 1.15, 0.12, 0.14, "#8f2830");
     });
   });
-  picture(c, p, burgerKing(), 0.03, w, h);
+  picture(c, p, burgerMonarch(), 0.03, w, h);
 };
 
 /** A red carpet with gold edges, `w` by `d` metres. */

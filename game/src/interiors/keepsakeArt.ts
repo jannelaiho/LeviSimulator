@@ -382,7 +382,7 @@ export function zeroDial(): THREE.CanvasTexture {
   return tex(c);
 }
 
-export function burgerKing(): THREE.CanvasTexture {
+export function burgerMonarch(): THREE.CanvasTexture {
   const W = 320,
     H = 400;
   const [c, g] = canvas(W, H);

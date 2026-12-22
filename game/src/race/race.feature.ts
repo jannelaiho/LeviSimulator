@@ -301,7 +301,7 @@ const doAct = (k: Ctl, s: SimState): boolean => {
       if (!k.book.host(c.id, c.pts[0][0], c.pts[0][1], 1 + Math.floor(Math.random() * 9_000_000), t)) return false;
       k.social.offer("race", c.pts[0][0], c.pts[0][1], "", {
         label: OFFER[c.kind] + (c.kind === "ski" ? ` down ${c.name || "the piste"}` : ` along ${c.name}`),
-        need: RACE_MAX - 1,
+        need: 1,
         quiet: true,
       });
       return true;

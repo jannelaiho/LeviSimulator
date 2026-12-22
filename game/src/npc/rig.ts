@@ -1501,7 +1501,7 @@ function geometries(): THREE.BufferGeometry[] {
         loft,
         rough,
         part: PART,
-        feat: FEAT,
+        feat: { ...FEAT, ROBE: ROBE_FEAT },
         src: { INST, FIXED, ACC, TWO, CLOTH, BLINK, SWAY, WOBBLE },
         farm: FARM,
         uarm: UARM,
@@ -1680,6 +1680,8 @@ void main() {
   });
 }
 
+/** Prototype only: the sticker bit is free on anyone without a helmet. */
+const ROBE_FEAT = FEAT.STICKERS;
 const LEG_SCALE = CLAY ? LEG_K : 1;
 const hipHeight = (crouch: number): number => (CLAY ? ANKLE + (HIP_H - (HIP_H - THIGH - SHIN) - crouch) * LEG_K : HIP_H - crouch);
 interface Held {
@@ -1689,6 +1691,59 @@ interface Held {
   y: number;
   z: number;
   yaw: number;
+}
+/** Nobody stands to attention: weight on one leg, belly out, hands somewhere. */
+function lean(p: Pose, seed: number, swimmer: boolean): void {
+  if (swimmer) {
+    p.torsoRoll = 0.05;
+    p.torsoPitch = -0.05;
+    p.headPitch = -0.06;
+    p.headYaw = -0.32;
+    p.hipL = 0.3;
+    p.kneeL = 1.15;
+    p.footL = 0.35;
+    p.legOutL = 0.02;
+    p.legOutR = -0.04;
+    p.shL = 0.5;
+    p.shR = 0.36;
+    p.armOutL = p.armOutR = 0.1;
+    p.elbowL = p.elbowR = 1.6;
+    p.twistL = p.twistR = 1.15;
+    return;
+  }
+  const s = Math.floor(seed * 97) % 2 ? 1 : -1;
+  p.torsoRoll += 0.07 * s;
+  p.torsoPitch -= 0.07;
+  p.headPitch += 0.13;
+  p.legOutL += s < 0 ? 0.03 : 0.17;
+  p.legOutR += s > 0 ? 0.03 : 0.17;
+  if (s < 0) {
+    p.hipR += 0.2;
+    p.kneeR += 0.2;
+  } else {
+    p.hipL += 0.2;
+    p.kneeL += 0.2;
+  }
+  if (Math.abs(p.shL) + Math.abs(p.shR) + p.elbowL + p.elbowR > 0.9) return;
+  const way = Math.floor(seed * 31) % 3;
+  if (way === 0) {
+    p.armOutR = 0.85;
+    p.shR = -0.25;
+    p.elbowR = 1.5;
+    p.twistR = 1.2;
+    p.armOutL = 0.16;
+    p.elbowL = 0.2;
+  } else if (way === 1) {
+    p.shL = p.shR = -0.5;
+    p.armOutL = p.armOutR = 0.3;
+    p.elbowL = p.elbowR = 0.5;
+    p.twistL = p.twistR = 0.9;
+  } else {
+    p.armOutL = p.armOutR = 0.24;
+    p.shL = p.shR = 0.1;
+    p.elbowL = p.elbowR = 0.75;
+    p.twistL = p.twistR = 0.7;
+  }
 }
 const heldFigures = new WeakMap<Look, Held>();
 /** Animated on twos: the figure keeps its last pose and small steps until the next film frame. */
@@ -1702,6 +1757,8 @@ function onTwos(look: Look, pose: Pose, x: number, y: number, z: number, yaw: nu
   const far = Math.abs(h.x - x) + Math.abs(h.z - z) > 0.4 || Math.abs(h.y - y) > 0.3;
   if (h.step !== step) {
     Object.assign(h.pose, pose);
+    if (Math.abs(pose.hipL) + Math.abs(pose.hipR) < 0.12 && !pose.skis && !pose.poles && pose.crouch < 0.06 && Math.abs(pose.rootPitch) < 0.05)
+      lean(h.pose, look.seed ?? 0, look.hatType !== 1 && ((look.feat ?? 0) & ROBE_FEAT) !== 0);
     h.yaw = yaw;
   }
   if (h.step !== step || far) {

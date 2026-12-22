@@ -1,7 +1,6 @@
 // so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
 import "../clay/shading";
 import { CLAY } from "../clay/on";
-import { ClayFocus } from "../clay/dof";
 import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
@@ -129,7 +128,10 @@ const CAVITY = `
     float cav = ( sl + sd ) / w0;
     float step3 = max( abs( wl - wr ), abs( wd - wu ) ) / w0;
     float mag = smoothstep( 0.0015, 0.012, abs( cav ) ) * ( 1.0 - smoothstep( 0.03, 0.08, abs( cav ) ) ) * ( 1.0 - smoothstep( 0.05, 0.12, step3 ) );
-    c.rgb *= 1.0 + mag * ( cav < 0.0 ? 0.24 : -0.34 ) * ( 1.0 - smoothstep( 40.0, 130.0, 1.0 / wmax ) );
+    mag *= 1.0 - smoothstep( 30.0, 110.0, 1.0 / wmax );
+    float bright = dot( c.rgb, vec3( 0.3, 0.6, 0.1 ) );
+    mag *= cav < 0.0 ? 1.0 - smoothstep( 0.1, 0.28, bright ) : 1.0;
+    c.rgb = cav < 0.0 ? mix( c.rgb, vec3( 0.3, 0.125, 0.065 ) * ( 0.25 + 1.1 * bright ), mag * 0.85 ) : c.rgb * ( 1.0 - 0.4 * mag );
     edge = 0.0;`;
 
 const COMP_FS = `
@@ -195,7 +197,6 @@ export class StylePass extends Pass {
   private blurMat: THREE.ShaderMaterial;
   private compMat: THREE.ShaderMaterial;
   private quad: FullScreenQuad;
-  clay: ClayFocus | null = CLAY ? new ClayFocus() : null;
   private w = 1;
   private h = 1;
 
@@ -266,7 +267,6 @@ export class StylePass extends Pass {
     this.w = w;
     this.h = h;
     this.rt.setSize(w, h);
-    this.clay?.setSize(w, h);
     (this.aoMat.uniforms.uDepthSize.value as THREE.Vector2).set(w, h);
     this.sizeAO();
     (this.compMat.uniforms.uTexel.value as THREE.Vector2).set(1 / w, 1 / h);
@@ -312,14 +312,12 @@ export class StylePass extends Pass {
     this.quad.material = this.compMat;
     renderer.setRenderTarget(this.renderToScreen ? null : read);
     this.quad.render(renderer);
-    this.clay?.render(renderer, read.texture, this.rt.depthTexture!, cam);
     renderer.info.render.calls = info.calls;
     renderer.info.render.triangles = info.tris;
     renderer.autoClear = oldAuto;
   }
 
   dispose(): void {
-    this.clay?.dispose();
     this.rt.depthTexture?.dispose();
     this.rt.dispose();
     this.aoRT.dispose();

@@ -10,6 +10,7 @@ import { Actors, type Act } from "./actors";
 import { Beacons } from "./beacons";
 import { TourBus } from "./bus";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
+import { CLAY } from "../clay/on";
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
 import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/levi/content/events/barWalk";
 import { doneEncounters } from "./done";
@@ -653,7 +654,7 @@ export class EventSystem {
       vh,
       ((s.time % 1440) + 1440) % 1440,
     );
-    this.aurora.update(dt, indoors ? 0 : auroraOn * (0.4 + 0.6 * this.night), cam);
+    this.aurora.update(dt, indoors || CLAY ? 0 : auroraOn * (0.4 + 0.6 * this.night), cam);
     this.storm.update(dt, indoors ? 0 : stormOn, cam, this.night);
 
     this.actors.end();

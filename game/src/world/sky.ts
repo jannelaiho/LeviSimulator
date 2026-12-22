@@ -1,7 +1,7 @@
 // Polar-night sky: gradient dome with moon, stars, aurora, lights and fog.
 import * as THREE from "three";
 import { CLAY } from "../clay/on";
-import { CLAY_SKY, CLAY_SKY_PARS } from "../clay/sky";
+import { CLAY_RUNS, CLAY_SKY } from "../clay/sky";
 import { rng } from "./util";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
 import { Aurora } from "../render/aurora";
@@ -159,7 +159,7 @@ export class Sky {
           float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
           return h * 0.5 + 0.5;
         }
-        ${CLAY ? CLAY_SKY_PARS : ""}
+        ${CLAY ? CLAY_RUNS : ""}
         void main() {
           vec3 d = normalize(vDir);
           float el = max(d.y, 0.0);
@@ -275,7 +275,7 @@ export class Sky {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           ${FAR_Z}
           float big = step(0.93, seed);
-          gl_PointSize = ${CLAY ? "seed > 0.965 ? 9.0 + 15.0 * fract(seed * 91.0) : 0.0" : "1.4 + big * 1.6"};
+          gl_PointSize = 1.4 + big * 1.6;
           vB = (0.35 + 0.65 * fract(seed * 13.7)) * (0.75 + 0.25 * sin(uTime * (1.5 + seed * 4.0) + seed * 40.0));
           vB *= smoothstep(0.0, 0.25, position.y / 90.0);
         }`,
@@ -285,8 +285,7 @@ export class Sky {
         void main() {
           vec2 c = gl_PointCoord - 0.5;
           float a = smoothstep(0.5, 0.1, length(c));
-          ${CLAY ? "float sa = atan(c.x, -c.y); float sk = abs(fract(sa / 1.2566 + 0.5) - 0.5) * 2.0; float sr = 0.19 / mix(0.42, 1.0, sk); a = (1.0 - smoothstep(sr - 0.05, sr, length(c))) * (0.7 + 0.5 * step(0.0, sin(sa * 5.0)));" : ""}
-          gl_FragColor = vec4(${CLAY ? "vec3(1.0, 0.86, 0.5)" : "vec3(0.85, 0.9, 1.0)"} * vB * a * uAlpha, 1.0);
+          gl_FragColor = vec4(vec3(0.85, 0.9, 1.0) * vB * a * uAlpha, 1.0);
         }`,
       transparent: true,
       blending: THREE.AdditiveBlending,

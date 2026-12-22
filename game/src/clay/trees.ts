@@ -1,13 +1,9 @@
 import * as THREE from "three";
 import { rng } from "../world/util";
 
-const GREENS = ["#3b6b4a", "#4a7a55", "#325c46"].map((c) => new THREE.Color(c));
-const COTTON = new THREE.Color("#f2f1ec");
-const BROWN = new THREE.Color("#8a5232");
-const ORANGE_BARK = new THREE.Color("#b9683a");
-const BIRCH = new THREE.Color("#e9e2d2");
-const BAND = new THREE.Color("#3a3230");
-const BUD = new THREE.Color("#a8553f");
+const GREEN = new THREE.Color("#2c5a3e");
+const TIN = new THREE.Color("#f2f1ec");
+const RAW = new THREE.Color("#8a4a2c");
 
 class Clay {
   pos: number[] = [];
@@ -48,10 +44,6 @@ class Clay {
     this.add(g, c);
   }
 
-  ball(x: number, y: number, z: number, r: number, c: THREE.Color, flat = 0.75, w = 8, h = 5): void {
-    this.add(new THREE.SphereGeometry(r, w, h).scale(1, flat, 1).translate(x, y, z), c);
-  }
-
   stick(a: number[], b: number[], r0: number, r1: number, c: THREE.Color, segs = 5): void {
     const A = new THREE.Vector3(...a),
       B = new THREE.Vector3(...b),
@@ -73,223 +65,170 @@ class Clay {
   }
 }
 
-function spruce(g: Clay, lod: number): void {
-  const rr = rng(77);
-  const hero = lod === 3;
-  const tiers = hero ? 7 : lod === 0 ? 5 : lod === 2 ? 4 : 3;
-  const segs = hero ? 44 : lod === 0 ? 16 : lod === 2 ? 9 : 6;
-  const lobes = hero ? 11 : 5;
-  if (lod !== 1)
+type Profile = (t: number) => number;
+
+/** A pillar built up from coils: white glaze sits on each coil, dark clay shows in the seams. */
+function coils(g: Clay, n: number, segs: number, fine: boolean, y0: number, y1: number, R: Profile, green: THREE.Color, seed: number): void {
+  const rr = rng(seed);
+  let y = y0;
+  for (let i = 0; i < n; i++) {
+    const h = ((y1 - y0) / n) * (0.8 + rr() * 0.4) * (i === n - 1 ? 1.3 : 1),
+      r = R((i + 0.5) / n) * (0.9 + rr() * 0.2);
+    const ph = rr() * 6.28,
+      ox = (rr() - 0.5) * r * 0.3,
+      oz = (rr() - 0.5) * r * 0.3;
+    const wob = (a: number) => 1 + 0.07 * Math.sin(a * 2 + ph) + 0.04 * Math.sin(a * 3 - ph);
     g.lathe(
-      [
-        [0.036, 0],
-        [0.03, 0.06],
-        [0.03, 0.16],
-      ],
-      7,
-      BROWN,
-      () => 1,
-    );
-  for (let k = 0; k < tiers; k++) {
-    const f = k / (tiers - 1);
-    const R = 0.205 * (1 - f * 0.66),
-      y = 0.1 + f * 0.62,
-      h = (0.95 - y) * (k === tiers - 1 ? 1 : hero ? 0.46 : 0.62);
-    const ph = rr() * 6.28;
-    const wob = (a: number) => 1 + 0.05 * Math.sin(a * 3 + ph) + (lod === 1 ? 0 : 0.075) * Math.sin(a * lobes - ph);
-    const rows: [number, number][] =
-      lod === 1
+      fine
         ? [
-            [R * 0.6, y],
-            [R, y + h * 0.1],
-            [0.004, y + h],
+            [r * 0.4, y - h * 0.3],
+            [r * 0.94, y - h * 0.12],
+            [r, y + h * 0.5],
           ]
         : [
-            [R * 0.3, y + h * 0.1],
-            [R * 0.86, y - h * 0.03],
-            [R, y + h * 0.07],
-            [R * 0.93, y + h * 0.18],
-            [R * 0.55, y + h * 0.5],
-            [R * 0.22, y + h * 0.84],
-            [0.003, y + h * 0.93],
-          ];
-    g.lathe(rows, segs, GREENS[k % 3], wob);
-    if (lod === 1) {
-      g.lathe(
-        [
-          [R * 0.72, y + h * 0.42],
-          [0.004, y + h * 1.04],
-        ],
-        segs,
-        COTTON,
-        wob,
-      );
-      continue;
-    }
-    const n = hero ? 9 - Math.floor(f * 5) : lod === 0 ? 6 - Math.floor(f * 3) : 3;
-    for (let i = 0; i < n; i++) {
-      const a = ph + (i / n) * 6.28 + rr() * 0.6,
-        t = 0.24 + rr() * 0.16,
-        r = R * (0.93 - t * 0.85) * wob(a);
-      const fluffs = hero ? 5 : 1;
-      for (let j = 0; j < fluffs; j++) {
-        const b = a + (hero ? (j - 2) * 0.16 : 0),
-          q = r * (hero ? 0.96 + 0.05 * (j % 2) : 1),
-          size = R * (hero ? 0.13 + rr() * 0.07 : 0.3 + rr() * 0.14);
-        g.ball(
-          Math.cos(b) * q,
-          y + h * (t + 0.04) + (hero ? (rr() - 0.4) * 0.02 : 0),
-          Math.sin(b) * q,
-          size,
-          COTTON,
-          hero ? 0.72 : 0.55,
-          hero ? 12 : lod === 0 ? 7 : 5,
-          hero ? 8 : lod === 0 ? 4 : 2,
-        );
-      }
-    }
+            [r * 0.5, y - h * 0.3],
+            [r, y + h * 0.4],
+          ],
+      segs,
+      green,
+      wob,
+      ox,
+      oz,
+    );
+    g.lathe(
+      fine
+        ? [
+            [r, y + h * 0.5],
+            [r * 0.88, y + h * 0.84],
+            [r * 0.5, y + h * 1.0],
+            [0.002, y + h * 1.04],
+          ]
+        : [
+            [r, y + h * 0.4],
+            [0.002, y + h * 1.1],
+          ],
+      segs,
+      TIN,
+      wob,
+      ox,
+      oz,
+    );
+    y += h * 0.93;
   }
-  g.ball(0, 0.95, 0, 0.034, COTTON, 1.1, 7, 5);
 }
 
-function cottonSpruce(g: Clay, lod: number): void {
-  const rr = rng(31);
-  const n = lod === 0 ? 22 : lod === 2 ? 12 : 5;
-  g.lathe(
-    [
-      [0.2, 0.02],
-      [0.17, 0.4],
-      [0.1, 0.78],
-      [0.01, 0.98],
-    ],
-    lod === 0 ? 9 : 6,
-    GREENS[2],
-    () => 1,
-  );
-  for (let i = 0; i < n; i++) {
-    const f = i / n,
-      a = i * 2.4 + rr() * 0.5,
-      R = 0.19 * (1 - f * 0.72) * (lod === 1 ? 0.5 : 1);
-    g.ball(
-      Math.cos(a) * R,
-      0.09 + f * 0.8,
-      Math.sin(a) * R,
-      (0.13 - f * 0.06) * (lod === 0 ? 1 : lod === 2 ? 1.25 : 1.7),
-      COTTON,
-      0.8,
-      lod === 0 ? 8 : 5,
-      lod === 0 ? 5 : 3,
-    );
-  }
-  if (lod !== 1) g.ball(0, 0.94, 0, 0.055, COTTON, 1.1, 7, 5);
+const COILS = [15, 5, 9, 15];
+const SEGS = [9, 5, 7, 30];
+
+function spruce(g: Clay, lod: number): void {
+  if (lod !== 1) g.stick([0, 0, 0], [0, 0.12, 0], 0.04, 0.036, RAW, 7);
+  coils(g, COILS[lod], SEGS[lod], lod === 0 || lod === 3, 0.09, 0.97, (t) => 0.15 * (1 - t) ** 0.8 + 0.022, GREEN, 77);
+}
+
+function tykky(g: Clay, lod: number): void {
+  coils(g, Math.ceil(COILS[lod] * 0.6), SEGS[lod], lod === 0, 0.0, 0.93, (t) => 0.15 - 0.07 * t + 0.035 * Math.sin(t * 9), GREEN, 31);
 }
 
 function pine(g: Clay, lod: number): void {
-  const rr = rng(12);
-  const segs = lod === 0 ? 8 : 5;
-  g.lathe(
-    [
-      [0.034, 0],
-      [0.026, 0.3],
-      [0.021, 0.6],
-      [0.012, 0.9],
-    ],
-    segs,
-    ORANGE_BARK,
-    () => 1,
-  );
-  const n = lod === 0 ? 8 : lod === 2 ? 6 : 4;
-  for (let i = 0; i < n; i++) {
-    const f = i / (n - 1),
-      a = i * 2.4 + rr(),
-      off = (1 - f) * 0.1,
-      r = 0.105 - f * 0.035 + rr() * 0.02,
-      y = 0.5 + f * 0.4,
-      x = Math.cos(a) * off,
-      z = Math.sin(a) * off;
-    if (lod === 0) g.stick([0, y - 0.09, 0], [x, y, z], 0.013, 0.009, ORANGE_BARK);
-    g.ball(x, y, z, r, GREENS[i % 3], 0.62, lod === 0 ? 10 : 5, lod === 0 ? 6 : 3);
-    g.ball(x, y + r * 0.42, z, r * 0.74, COTTON, 0.42, lod === 0 ? 8 : 4, lod === 0 ? 4 : 2);
+  const segs = SEGS[lod];
+  g.stick([0, 0, 0], [0.05, 0.45, 0.02], 0.034, 0.027, RAW, segs);
+  g.stick([0.05, 0.45, 0.02], [0.0, 0.9, 0], 0.027, 0.016, RAW, segs);
+  const plates = [
+    [0.13, 0.56, 0.05, 0.13],
+    [-0.09, 0.68, -0.05, 0.15],
+    [0.07, 0.8, -0.03, 0.12],
+    [-0.01, 0.92, 0.01, 0.1],
+  ];
+  for (const [x, y, z, r] of lod === 1 ? plates.slice(1) : plates) {
+    g.lathe(
+      [
+        [0.01, y - 0.05],
+        [r * 0.7, y - 0.03],
+        [r, y + 0.012],
+      ],
+      segs,
+      GREEN,
+      () => 1,
+      x,
+      z,
+    );
+    g.lathe(
+      [
+        [r, y + 0.012],
+        [r * 0.8, y + 0.035],
+        [0.002, y + 0.045],
+      ],
+      segs,
+      TIN,
+      () => 1,
+      x,
+      z,
+    );
   }
 }
 
 function birch(g: Clay, lod: number): void {
-  const rr = rng(5);
-  const segs = lod === 0 ? 8 : 4,
-    parts = lod === 0 ? 7 : 1;
-  for (let k = 0; k < parts; k++) {
-    const y0 = (k / parts) * 0.86,
-      y1 = ((k + 1) / parts) * 0.86,
-      r = (y: number) => 0.026 - y * 0.017;
-    g.stick([0, y0, 0], [0, y1, 0], r(y0), r(y1), BIRCH, segs);
-    if (lod === 0) g.ball(r(y0) * 0.55, y0 + 0.05, 0, r(y0) * 0.72, BAND, 0.4, 6, 4);
-  }
-  const n = lod === 0 ? 11 : lod === 2 ? 8 : 5;
-  for (let i = 0; i < n; i++) {
-    const f = i / n,
-      a = i * 2.4 + rr() * 0.4,
-      y = 0.34 + f * 0.5,
-      L = 0.19 * (1 - f * 0.55);
-    const tip = [Math.cos(a) * L, y + L * (0.7 + rr() * 0.4), Math.sin(a) * L];
-    g.stick([0, y, 0], tip, 0.0085, 0.005, BUD, lod === 0 ? 5 : 3);
-    if (lod !== 1) g.ball(tip[0], tip[1], tip[2], 0.021 + rr() * 0.012, COTTON, 0.85, 6, 4);
-  }
+  const segs = lod === 0 ? 6 : 3;
+  const fork = (x: number, y: number, z: number, a: number, up: number, L: number, r: number, left: number): void => {
+    const tip = [x + Math.cos(a) * L * (1 - up), y + L * up, z + Math.sin(a) * L * (1 - up)];
+    g.stick([x, y, z], tip, r, r * 0.72, left > 1 ? TIN : RAW, segs);
+    if (!left) return;
+    fork(tip[0], tip[1], tip[2], a + 0.9, up * 0.88, L * 0.72, r * 0.68, left - 1);
+    fork(tip[0], tip[1], tip[2], a - 2.1, up * 0.94, L * 0.66, r * 0.62, left - 1);
+  };
+  fork(0, 0, 0, 0.4, 0.97, 0.36, 0.028, lod === 0 ? 4 : 3);
 }
 
+const BEND = [0.11, 0.26, 0, 0.05];
 export function clayTree(type: number, lod: 0 | 1 | 2 | 3): THREE.BufferGeometry {
   const g = new Clay();
-  [spruce, cottonSpruce, pine, birch][type](g, lod);
+  [spruce, tykky, pine, birch][type](g, lod);
+  const bend = lod === 3 ? 0 : BEND[type];
+  for (let i = 0; i < g.pos.length; i += 3) g.pos[i] += bend * g.pos[i + 1] ** 3;
   return g.geometry();
 }
 
 export function clayTreeCard(x: CanvasRenderingContext2D, W: number, H: number): void {
   const fill = (c: THREE.Color) => (x.fillStyle = `#${c.getHexString()}`);
-  const blob = (cx: number, cy: number, rx: number, ry: number) => {
+  const coil = (cx: number, cy: number, rx: number, ry: number) => {
+    fill(GREEN);
     x.beginPath();
     x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     x.fill();
-  };
-  for (let k = 0; k < 4; k++) {
-    const f = k / 3,
-      w = W * 0.46 * (1 - f * 0.62),
-      y = H - 26 - f * 150;
-    fill(GREENS[k % 3]);
+    fill(TIN);
     x.beginPath();
-    x.moveTo(W / 2, y - 82 + f * 20);
-    x.quadraticCurveTo(W / 2 - w * 0.4, y - 30, W / 2 - w, y);
-    x.quadraticCurveTo(W / 2, y + 16, W / 2 + w, y);
-    x.quadraticCurveTo(W / 2 + w * 0.4, y - 30, W / 2, y - 82 + f * 20);
+    x.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 2);
     x.fill();
-    fill(COTTON);
-    for (let i = -1; i <= 1; i++) blob(W / 2 + i * w * 0.5, y - 24 + Math.abs(i) * 7, w * 0.32, 9);
+  };
+  for (let k = 0; k < 14; k++) {
+    const t = k / 13;
+    coil(W * 0.5 + 10 * t ** 3, H - 14 - t * 212, W * (0.4 * (1 - t) ** 0.8 + 0.06), 12);
   }
-  fill(GREENS[2]);
-  blob(W * 1.5, H - 60, W * 0.38, 58);
-  fill(COTTON);
-  for (let k = 0; k < 9; k++) blob(W * 1.5 + (k % 2 ? 14 : -14) * (1 - k / 12), H - 26 - k * 25, W * 0.44 * (1 - k * 0.082), 25);
-  fill(ORANGE_BARK);
-  x.fillRect(W * 2.5 - 4, H - 190, 8, 190);
-  for (let k = 0; k < 4; k++) {
-    const cx = W * 2.5 + (k % 2 ? 14 : -14) * (1 - k / 4),
-      cy = H - 120 - k * 32;
-    fill(GREENS[k % 3]);
-    blob(cx, cy, 40 - k * 5, 21);
-    fill(COTTON);
-    blob(cx, cy - 11, 31 - k * 4, 10);
+  for (let k = 0; k < 9; k++) {
+    const t = k / 8;
+    coil(W * 1.4 + 24 * t ** 3, H - 16 - t * 200, W * (0.36 - 0.17 * t), 17);
   }
-  fill(BIRCH);
-  x.fillRect(W * 3.5 - 4, H - 215, 8, 215);
-  x.strokeStyle = `#${BUD.getHexString()}`;
-  x.lineWidth = 4;
-  for (let k = 0; k < 8; k++) {
-    const s = k % 2 ? 1 : -1,
-      y = H - 95 - k * 15,
-      L = 42 - k * 3;
+  fill(RAW);
+  x.fillRect(W * 2.5 - 5, H - 215, 10, 215);
+  for (const [dx, y, r] of [
+    [16, 128, 26],
+    [-14, 160, 30],
+    [8, 190, 24],
+    [0, 220, 20],
+  ])
+    coil(W * 2.5 + dx, H - y, r, 9);
+  const fork = (px: number, py: number, a: number, L: number, w: number): void => {
+    if (L < 9) return;
+    const qx = px + Math.sin(a) * L,
+      qy = py - Math.cos(a) * L;
+    x.strokeStyle = `#${(L > 40 ? TIN : RAW).getHexString()}`;
+    x.lineWidth = w;
     x.beginPath();
-    x.moveTo(W * 3.5, y);
-    x.lineTo(W * 3.5 + s * L, y - L);
+    x.moveTo(px, py);
+    x.lineTo(qx, qy);
     x.stroke();
-    fill(COTTON);
-    blob(W * 3.5 + s * L, y - L, 7, 6);
-  }
+    fork(qx, qy, a + 0.42, L * 0.68, w * 0.7);
+    fork(qx, qy, a - 0.36, L * 0.68, w * 0.7);
+  };
+  fork(W * 3.5, H, 0.04, 82, 9);
 }

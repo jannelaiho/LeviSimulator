@@ -31,8 +31,6 @@ const FinalShader = {
     tBloom3: { value: null as THREE.Texture | null },
     uBloomW: { value: new THREE.Vector3(0, 0, 0) },
     uBloomOn: { value: 0 },
-    tDof: { value: null as THREE.Texture | null },
-    uDof: { value: 0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -42,8 +40,7 @@ const FinalShader = {
     uniform float uExposure, uNight, uAspect, uTime;
     uniform vec3 uLo, uHi, uLift;
     uniform float uSat, uBloomOn;
-    uniform sampler2D tBloom1, tBloom2, tBloom3, tDof;
-    uniform float uDof;
+    uniform sampler2D tBloom1, tBloom2, tBloom3;
     uniform vec3 uBloomW;
     varying vec2 vUv;
     vec3 lsRRTFit(vec3 v) {
@@ -59,7 +56,6 @@ const FinalShader = {
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       if (any(isnan(c))) c = vec3(0.0);
-      if (uDof > 0.5) { vec4 soft = texture2D(tDof, vUv); c = mix(c, soft.rgb, smoothstep(0.05, 0.3, soft.a)); }
       if (uBloomOn > 0.5) c += uBloomW.x * texture2D(tBloom1, vUv).rgb + uBloomW.y * texture2D(tBloom2, vUv).rgb + uBloomW.z * texture2D(tBloom3, vUv).rgb;
       c = clamp(c, 0.0, 64.0);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -69,6 +65,7 @@ const FinalShader = {
       c += uLift * (1.0 - smoothstep(0.0, 0.12, l));
       // a little more colour
       c = max(mix(vec3(l), c, uSat), 0.0);
+      ${CLAY ? "c = mix(c, vec3(l) * vec3(1.02, 1.0, 0.93), (0.8 - 0.3 * uNight) * smoothstep(0.0, 0.3, (c.b - c.r) / max(c.b, 1e-3)) * step(c.g, c.b)); c = mix(c, vec3(l) * vec3(1.02, 1.0, 0.94), 0.85 * smoothstep(0.0, 0.12, (min(c.r, c.b) - c.g) / max(c.g, 1e-3)));" : ""}
       // soft vignette
       vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
       c *= 1.0 - (0.22 + 0.1 * uNight) * smoothstep(0.25, 1.05, length(d));
@@ -214,7 +211,7 @@ export class Graphics {
   applyStyle(): void {
     const s = this.spec;
     const c = this.composer;
-    const want = !!c && (CLAY || (s.outlines && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
+    const want = !!c && ((s.outlines && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
     if (want && !this.style) this.style = new StylePass(s.msaa);
     if (c && this.style) {
       const p0 = c.passes[0];
@@ -223,7 +220,7 @@ export class Graphics {
       }
       this.style.setSamples(s.msaa);
       this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
-      this.style.line = CLAY || (s.outlines && stylePrefs.outlines) ? 1 : 0;
+      this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
       this.style.lineFar = s.ao > 0 ? 150 : 110;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
@@ -389,11 +386,6 @@ export class Graphics {
       if (this.style && this.composer.passes[0] === this.style) {
         this.style.scene = scene;
         this.style.camera = camera;
-        if (this.style.clay) {
-          this.style.clay.focus = outdoor ? camera.position.distanceTo(_c.copy(this.lastFocus).setY(this.lastFocus.y + 1)) : 5;
-          u.tDof.value = this.style.clay.texture;
-          u.uDof.value = 1;
-        }
       }
       if (this.bloom) {
         const dayFade = outdoor ? Math.min(1, Math.max(0, (this.night - BLOOM_DAY_OFF) / BLOOM_DAY_RAMP)) : 1;

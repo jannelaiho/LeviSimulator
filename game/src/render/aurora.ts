@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CLAY } from "../clay/on";
-import { CLAY_AURORA } from "../clay/sky";
+import { CLAY_AURORA, CLAY_RUNS } from "../clay/sky";
 
 const R = 80;
 
@@ -65,6 +65,7 @@ export class Aurora {
         varying float vFold;
         float h1(float n) { return fract(sin(n) * 43758.5453); }
         float n1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
+        ${CLAY ? CLAY_RUNS : ""}
         void main() {
           float u = vUv.x, v = vUv.y;
           float t = uTime + vIdx * 17.0;

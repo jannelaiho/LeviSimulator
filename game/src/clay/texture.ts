@@ -21,104 +21,70 @@ function smoothNoise(rand: () => number, cells: number): (x: number, y: number) 
   };
 }
 
-interface Print {
-  x: number;
-  y: number;
-  a: number;
-  rx: number;
-  ry: number;
-  ph: number;
-  deep: number;
-}
-
-function clayHeight(rand: () => number): Float32Array {
+function slabHeight(rand: () => number): Float32Array {
   const h = new Float32Array(S * S);
-  const n1 = smoothNoise(rand, 5),
-    n2 = smoothNoise(rand, 11),
-    n3 = smoothNoise(rand, 60);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) h[y * S + x] = n1(x, y) * 13 + n2(x, y) * 5 + n3(x, y) * 0.45;
-  const prints: Print[] = [];
-  for (let i = 0; i < 13; i++)
-    prints.push({
-      x: rand() * S,
-      y: rand() * S,
-      a: rand() * Math.PI,
-      rx: 34 + rand() * 12,
-      ry: 48 + rand() * 18,
-      ph: rand() * 6.28,
-      deep: 2 + rand() * 3,
-    });
-  const warp = smoothNoise(rand, 14);
-  for (const p of prints) {
-    const c = Math.cos(p.a),
-      s = Math.sin(p.a);
-    const R = Math.ceil(p.ry * 1.15);
-    for (let dy = -R; dy <= R; dy++)
-      for (let dx = -R; dx <= R; dx++) {
-        const u = (dx * c + dy * s) / p.rx,
-          v = (-dx * s + dy * c) / p.ry;
-        const r = Math.hypot(u, v);
-        if (r > 1.12) continue;
-        const X = (Math.round(p.x + dx) + S * 2) % S,
-          Y = (Math.round(p.y + dy) + S * 2) % S;
-        const dish = r < 1 ? -(1 - r * r) * p.deep : 0;
-        const lip = Math.exp(-(((r - 1) / 0.07) ** 2)) * 0.7;
-        const whorl = Math.hypot(u * p.rx * 1.12, v * p.ry * 0.72 + 9) + warp(X, Y) * 13;
-        const ridge = Math.sin((whorl / 7.2) * Math.PI * 2 + p.ph) * 0.62 * Math.max(0, 1 - r ** 4);
-        h[Y * S + X] += dish + lip + ridge;
-      }
+  const dent = smoothNoise(rand, 6),
+    lump = smoothNoise(rand, 15),
+    grog = smoothNoise(rand, 128);
+  const scrape = new Float32Array(S);
+  for (let i = 0; i < 46; i++) {
+    const y = Math.floor(rand() * S),
+      w = 1 + rand() * 5,
+      deep = 0.5 + rand() * 1.6;
+    for (let k = -12; k <= 12; k++) scrape[(y + k + S) % S] -= deep * Math.exp(-((k / w) ** 2));
   }
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const g = grog(x, y);
+      const wander = Math.round(y + dent(x, 40) * 22 + S) % S;
+      h[y * S + x] = dent(x, y) * 11 + lump(x, y) * 5 + scrape[wander] * lump(y, x) + (g > 0.86 ? -(g - 0.86) * 11 : 0);
+    }
   return h;
 }
 
-function cottonHeight(rand: () => number): Float32Array {
-  const h = new Float32Array(S * S);
-  const bill = [8, 17, 37].map((c) => smoothNoise(rand, c));
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      let v = 0,
-        a = 0.6;
-      for (const b of bill) {
-        v += a * b(x, y);
-        a *= 0.5;
-      }
-      h[y * S + x] = v;
-    }
-  for (let i = 0; i < 3200; i++) {
-    let x = rand() * S,
-      y = rand() * S,
-      a = rand() * 6.28;
-    const bend = (rand() - 0.5) * 0.34,
-      lift = (rand() < 0.5 ? -1 : 1) * (0.012 + rand() * 0.035);
-    const len = 14 + rand() * 34;
-    for (let k = 0; k < len; k++) {
-      x += Math.cos(a);
-      y += Math.sin(a);
-      a += bend;
-      const o = ((Math.round(y) + S * 4) % S) * S + ((Math.round(x) + S * 4) % S);
-      h[o] += lift * Math.sin((k / len) * Math.PI);
-    }
-  }
-  let lo = Infinity,
-    hi = -Infinity;
-  for (const v of h) {
-    lo = Math.min(lo, v);
-    hi = Math.max(hi, v);
-  }
-  return h.map((v) => (v - lo) / (hi - lo));
+function pour(rand: () => number): Float32Array {
+  const n = [5, 13, 34].map((c) => smoothNoise(rand, c));
+  return new Float32Array(S * S).map((_, i) => {
+    const x = i % S,
+      y = Math.floor(i / S);
+    return n[0](x, y) * 0.55 + n[1](x, y) * 0.3 + n[2](x, y) * 0.15;
+  });
 }
 
-/** RG: clay slope, B: clay height, A: cotton height. */
+/** Distance to the nearest crack of a crazed glaze, 0 on the line. */
+function crackle(rand: () => number): Float32Array {
+  const pts = Array.from({ length: 84 }, () => [rand() * S, rand() * S]);
+  const wx = smoothNoise(rand, 9),
+    wy = smoothNoise(rand, 9);
+  const out = new Float32Array(S * S);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const px = x + wx(x, y) * 26,
+        py = y + wy(x, y) * 26;
+      let a = 1e9,
+        b = 1e9;
+      for (const p of pts) {
+        let dx = Math.abs(px - p[0]) % S,
+          dy = Math.abs(py - p[1]) % S;
+        if (dx > S / 2) dx = S - dx;
+        if (dy > S / 2) dy = S - dy;
+        const d = dx * dx + dy * dy;
+        if (d < a) {
+          b = a;
+          a = d;
+        } else if (d < b) b = d;
+      }
+      out[y * S + x] = Math.min(1, (Math.sqrt(b) - Math.sqrt(a)) / 9);
+    }
+  return out;
+}
+
+/** RG: slab slope, B: crackle distance, A: how thick the glaze ran. */
 function build(): THREE.DataTexture {
   const rand = rng(1912);
-  const h = clayHeight(rand);
-  const c = cottonHeight(rand);
-  let lo = Infinity,
-    hi = -Infinity;
-  for (const v of h) {
-    lo = Math.min(lo, v);
-    hi = Math.max(hi, v);
-  }
+  const h = slabHeight(rand);
+  const c = pour(rand);
+  const k = crackle(rand);
   const d = new Uint8Array(S * S * 4);
   const at = (x: number, y: number) => h[((y + S) % S) * S + ((x + S) % S)];
   const q = (v: number) => Math.max(0, Math.min(255, Math.round(127.5 + v * 127.5)));
@@ -127,7 +93,7 @@ function build(): THREE.DataTexture {
       const o = (y * S + x) * 4;
       d[o] = q((at(x - 1, y) - at(x + 1, y)) * 0.62);
       d[o + 1] = q((at(x, y - 1) - at(x, y + 1)) * 0.62);
-      d[o + 2] = Math.round((255 * (at(x, y) - lo)) / (hi - lo));
+      d[o + 2] = Math.round(k[y * S + x] * 255);
       d[o + 3] = Math.round(c[y * S + x] * 255);
     }
   const t = new THREE.DataTexture(d, S, S);

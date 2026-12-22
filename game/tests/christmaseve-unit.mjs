@@ -9,6 +9,9 @@ export { seasonFrame } from "./src/season/index.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export * from "./src/lastParcels/rules.ts";
 export * from "./src/lastParcels/spots.ts";
+export { LastParcels } from "./src/lastParcels/lastParcels.feature.ts";
+export { wx } from "./src/weather/state.ts";
+export { worldMinutes } from "./src/net/worldMinutes.ts";
 export { gigOn } from "../places/levi/content/interiors/band.ts";
 export { Vector3 } from "three";
 `);
@@ -119,6 +122,50 @@ M.seasonFrame(helsinki(12, 24, 12), 1);
 ok(![21, 23, 0.5].some(M.gigOn), "no gig in the arena on the 24th");
 M.seasonFrame(helsinki(12, 25, 12), 1);
 ok([21, 23, 0.5].every(M.gigOn) && !M.gigOn(15), "the band is back on the 25th");
+
+const sharedDay = Math.floor(M.worldMinutes(Date.now()) / 1440) + 1;
+const happening = (day) => ({ id: `${day}:lastparcels:0`, kind: "lastparcels", start: 14 * 60, shift: day - 1, x: from.x, z: from.z });
+let today = happening(sharedDay);
+const events = { rules: { active: () => today }, places: { santa: [from.x, from.z] }, setErrand() {} };
+const parcels = new M.LastParcels({
+  get: () => events,
+  npcs: { extras: [] },
+  scene: { add() {}, remove() {} },
+  world: { doors, heightAt: () => 0, collide: () => false },
+});
+const saved = { day: sharedDay, delivered: 0b0011, unseen: 1, paid: false };
+const trip = (clockShared) => ({ time: 900, clockShared, interior: "bar", player: { mode: "walk", x: from.x, z: from.z }, lastParcels: { ...saved } });
+const sharedNow = (sharedDay - 1) * 1440 + 900;
+const frame = (s, now) => {
+  M.wx.now = now;
+  s.interior = "bar";
+  parcels.update(0.016, s);
+  s.interior = null;
+};
+const refused = (s) => !parcels.canTake(s) && !parcels.take(s) && JSON.stringify(s.lastParcels) === JSON.stringify(saved);
+
+const a = trip(false);
+today = happening(1);
+frame(a, 900);
+ok(refused(a), "offline just after a load the sack waits");
+a.clockShared = true;
+ok(refused(a), "and on the very frame the client connects");
+today = happening(sharedDay);
+frame(a, sharedNow);
+ok(refused(a) && JSON.stringify(parcels.round) === JSON.stringify(saved), "once connected the saved round goes on");
+a.clockShared = false;
+M.wx.now = 900;
+ok(refused(a), "nor is it handed out on the frame the connection drops");
+const b = { ...trip(true), lastParcels: undefined };
+M.wx.now = sharedNow;
+const door = parcels.houses[2];
+b.player.x = door.x + door.nx * 0.9;
+b.player.z = door.z + door.nz * 0.9;
+ok(parcels.houseInReach(b) < 0 && !parcels.knock(b) && !b.lastParcels, "a new character does not knock with the last one's parcels");
+b.player.x = from.x;
+b.player.z = from.z;
+frame(b, sharedNow);
+ok(parcels.canTake(b), "but may take a sack of their own");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

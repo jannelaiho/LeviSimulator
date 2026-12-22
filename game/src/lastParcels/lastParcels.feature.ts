@@ -232,11 +232,15 @@ export class LastParcels {
     return best;
   }
 
+  private upToDate(s: SimState): boolean {
+    return s === this.lastState && !!s.clockShared === this.lastShared;
+  }
+
   canTake(s: SimState): boolean {
     const h = this.today;
     return (
       !!h &&
-      s === this.lastState &&
+      this.upToDate(s) &&
       !this.waiting &&
       !this.carrying &&
       !this.finished &&
@@ -257,7 +261,7 @@ export class LastParcels {
   }
 
   houseInReach(s: SimState): number {
-    return this.carrying && this.knocked < 0 && onFoot(s) ? this.nearestHouse(s, STEP_REACH_M) : -1;
+    return this.upToDate(s) && this.carrying && this.knocked < 0 && onFoot(s) ? this.nearestHouse(s, STEP_REACH_M) : -1;
   }
 
   knock(s: SimState): boolean {

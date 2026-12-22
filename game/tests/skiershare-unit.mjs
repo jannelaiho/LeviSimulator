@@ -142,6 +142,9 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
   players.set(5, { cur: null });
   run(2);
   check(messages === 0, "nor to someone whose position the room does not know yet");
+  players.set(5, { cur: { ...watcher, x: 700, z: 0 } });
+  run(10);
+  check(messages === 0, "nor to someone further away than the room passes villagers on");
   players.set(5, { cur: watcher });
   run(0.4);
   check(messages > 0 && out.length > 0, "someone coming is told at once");

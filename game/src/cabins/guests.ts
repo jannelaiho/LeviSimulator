@@ -28,6 +28,12 @@ export function inOwnRoom(s: SimState, id: string): boolean {
   return tok !== undefined && id.length === cabin.length + 1 + tok.length && id.endsWith(tok);
 }
 
+/** The private rooms this character holds a key to; empty until a room token exists. */
+export function ownRooms(s: SimState): string[] {
+  const tok = cabinOf(s).room;
+  return tok ? CABINS.filter((c) => hasKey(s, c.id)).map((c) => roomId(c.id, tok)) : [];
+}
+
 export function parseRoom(id: unknown): { cabin: string; token: string } | null {
   if (typeof id !== "string") return null;
   const i = id.indexOf(":");
@@ -56,6 +62,37 @@ export interface Pass {
   nick: string;
   room: string;
   cabin: string;
+}
+
+/** What a host owes the guests of their own rooms. */
+export class Hosting {
+  private keys: string[] = [];
+  private readonly ended = new Set<string>();
+  private readonly greeted = new Set<number>();
+  private room = "";
+
+  /** Tells guests about every room whose key is gone; a send that was refused is tried again on the next call. */
+  tellEnded(now: string[], send: (room: string) => boolean): void {
+    for (const room of this.keys) if (!now.includes(room)) this.ended.add(room);
+    this.keys = now;
+    for (const room of this.ended) if (now.includes(room) || send(room)) this.ended.delete(room);
+  }
+
+  /** A guest asked for a room of this character that it has no key to: they missed the message, so they get it again. */
+  askedFor(room: string, token: string | undefined): void {
+    if (token && parseRoom(room)?.token === token && !this.keys.includes(room)) this.ended.add(room);
+  }
+
+  /** True when somebody is in the host's room whom the host has not shown the decorations since coming in. */
+  greet(room: string, guests: readonly number[]): boolean {
+    if (room !== this.room) this.greeted.clear();
+    this.room = room;
+    if (!room) return false;
+    for (const id of this.greeted) if (!guests.includes(id)) this.greeted.delete(id);
+    const before = this.greeted.size;
+    for (const id of guests) this.greeted.add(id);
+    return this.greeted.size > before;
+  }
 }
 
 export class Guests {
@@ -89,6 +126,13 @@ export class Guests {
 
   withdrawn(host: number): void {
     for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host) this.drop(i);
+  }
+
+  /** The host's key to this room is gone (check-out, or another rent), so nobody follows the invitation any more. */
+  ended(host: number, room: unknown): boolean {
+    const had = this.passes.length;
+    for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host && this.passes[i].room === room) this.drop(i);
+    return this.passes.length < had;
   }
 
   /** The newest pass into this cabin from a host who is still online, or null. Allocation-free. */

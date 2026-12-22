@@ -17,7 +17,7 @@ registerKind({
   hash: 26,
   destination: false,
   inToday: false,
-  alert: { title: "Your bag has turned up", text: "Kittilä airport called: the lost-luggage desk has it", at: true, only: bagMissing },
+  alert: { title: "Your bag has turned up", text: "Kittilä airport called: the lost-luggage desk has it", at: true, only: bagMissing, own: true },
   plan: ({ day, P, add, rnd }) => {
     if (day >= 2 && rnd("luggage") < 0.5) {
       const l0 = 9 + Math.floor(rnd("luggage", 1) * 24) * 0.5;

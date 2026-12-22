@@ -138,6 +138,7 @@ export class LightPool {
   private active: (LightSource | null)[] = [];
   private time = 0;
   private pinned: LightSource | null = null;
+  private pinnedBehind: LightSource | null = null;
   strength = 1;
   villageNight = 0;
   constructor(
@@ -156,14 +157,16 @@ export class LightPool {
   add(light: LightSource): void {
     this.order.push(this.sources.push(light) - 1);
   }
-  pin(light: LightSource | null): void {
-    if (!light && this.pinned) this.timer = 0;
-    this.pinned = light;
+  /** Keeps the last lamp for `light`. One pinned `behind` shows only while nothing else is pinned. */
+  pin(light: LightSource | null, behind = false): void {
+    if (!light && (behind ? this.pinnedBehind : this.pinned)) this.timer = 0;
+    if (behind) this.pinnedBehind = light;
+    else this.pinned = light;
   }
   update(dt: number, camera: THREE.Camera): void {
     this.time += dt;
     const last = this.lights.length - 1;
-    const pin = this.pinned;
+    const pin = this.pinned ?? this.pinnedBehind;
     if (pin) {
       const l = this.lights[last];
       l.position.set(pin.x, pin.y, pin.z);

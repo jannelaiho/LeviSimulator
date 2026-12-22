@@ -20,12 +20,13 @@ import { liftClosedReason, UPPER_TOP_M } from "../weather/runtime";
 import { fmtTemp } from "../weather/events";
 import { toursOf } from "../../../places/levi/content/tours/state";
 import { isRealNewYear, onSeasonChange, season, seasonWallMs } from "./index";
-import { FireworksShow, midnightShow, type Launch, type ShowSites } from "./fireworks";
+import { FireworksShow, type Launch } from "./fireworks";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import type { Wheels } from "../player/wheels";
 import type { LocalHands } from "../hands/local";
 import type { Net } from "../net";
 import { buildTreeGeometry, TREE_LIGHTS, treeLightLocal } from "./treeGeo";
+import { crowdSize, midnightShow, type ShowSites, showSites, signSpot, signStep, signText } from "./newYear";
 import { rocketActionLabel, rocketCount, rocketWheelSlots } from "./rockets";
 import { pointAnchor } from "../place/anchors";
 
@@ -65,6 +66,9 @@ const CHAIR_R = 0.6;
 const STAND_R = 1.4;
 const ROCKET_SEE_M = 600;
 const STAND_SERVE_HALF = 1.3;
+const SIGN_UP_M = 15;
+const SKY_FLASH = 0.65;
+const SIGN_TEXT_PX = 490;
 
 const _free = new THREE.Vector3();
 function freeGround(W: World & { keepClear: KeepClear }, x: number, z: number, r: number): boolean {
@@ -146,7 +150,7 @@ export class SeasonWx {
   private sign: THREE.Sprite;
   private signCtx: CanvasRenderingContext2D;
   private signTex: THREE.CanvasTexture;
-  private signText = "";
+  private signStep = 0;
   private boards: {
     mesh: THREE.Mesh;
     ctx: CanvasRenderingContext2D;
@@ -185,18 +189,13 @@ export class SeasonWx {
       if ((x as THREE.HemisphereLight).isHemisphereLight && !this.hemi) this.hemi = x as THREE.HemisphereLight;
     });
     this.xmasLights = o.scene.getObjectByName("christmas-lights") ?? null;
-    const mid = P.torch.path.at(P.torch.path.total * 0.55);
     const top = P.torch.path.at(0),
       base = P.torch.base;
     const up = W.heightAt(top[0], top[1]) > W.heightAt(base[0], base[1]);
-    const slope = up ? mid : P.torch.path.at(P.torch.path.total * 0.45);
-    this.sites = {
-      main: [
-        [base[0], base[1]],
-        [slope[0], slope[1]],
-      ],
-      village: [P.square[0], P.square[1], 320],
-    };
+    this.sites = showSites([P.square[0], P.square[1]], (along) => {
+      const p = P.torch.path.at(P.torch.path.total * (up ? along : 1 - along));
+      return [p[0], p[1]];
+    });
 
     const spots = seasonSpots(W, P);
     for (const [x, z] of spots.stalls) takeSpot(x, z, STALL_R);
@@ -358,8 +357,9 @@ export class SeasonWx {
     this.signCtx = cc.getContext("2d")!;
     this.signTex = new THREE.CanvasTexture(cc);
     this.sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.signTex, transparent: true, depthWrite: false, fog: false }));
-    this.sign.scale.set(12, 3.75, 1);
-    this.sign.position.set(sx, W.heightAt(sx, sz) + 26, sz);
+    this.sign.scale.set(20, 6.25, 1);
+    const [signX, signZ] = signSpot([sx, sz], this.sites);
+    this.sign.position.set(signX, W.heightAt(sx, sz) + SIGN_UP_M, signZ);
     this.sign.visible = false;
     this.sign.renderOrder = 32;
 
@@ -514,11 +514,15 @@ export class SeasonWx {
     net.onQuest = (id, nick, op, qid, data) => {
       if (qid !== "rocket") return prev?.(id, nick, op, qid, data);
       if (id === net.selfId || op !== "prog" || data.length < 4 || !data.every((v) => Number.isInteger(v))) return;
-      const [xc, zc, k, seed] = data as number[];
+      const [xc, zc, k, seed, lean] = data as number[];
       const x = xc / 100,
         z = zc / 100;
       if (Math.hypot(x - this.camPos.x, z - this.camPos.z) > ROCKET_SEE_M) return;
-      this.fw.launch({ t: this.prevNow, x, z, kind: k ? "peony" : "small", size: 0, seed: Math.abs(seed), rocket: true }, 0, this.camPos);
+      this.fw.launch(
+        { t: this.prevNow, x, z, kind: k ? "peony" : "small", size: 0, seed: Math.abs(seed), rocket: true, lean: lean === undefined ? undefined : lean / 100 },
+        0,
+        this.camPos,
+      );
     };
   }
   private lightRocket(s: SimState): void {
@@ -534,8 +538,9 @@ export class SeasonWx {
     const cam = this.camPos;
     const big = hash01(Math.floor(this.time * 1000), 1) < 0.5 ? 0 : 1;
     const seed = Math.floor(Math.random() * 9_000_000);
-    this.fw.launch({ t: this.prevNow, x, z, kind: big ? "peony" : "small", size: 0, seed, rocket: true }, 0, cam);
-    this.o.net?.sendQuest("prog", "rocket", [Math.round(x * 100), Math.round(z * 100), big, seed]);
+    const lean = Math.atan2(fx, fz);
+    this.fw.launch({ t: this.prevNow, x, z, kind: big ? "peony" : "small", size: 0, seed, rocket: true, lean }, 0, cam);
+    this.o.net?.sendQuest("prog", "rocket", [Math.round(x * 100), Math.round(z * 100), big, seed, Math.round(lean * 100)]);
     const W = this.o.world,
       v = new THREE.Vector3(x, 0, z);
     const nearHouse = W.collide(v, 8);
@@ -690,7 +695,7 @@ export class SeasonWx {
 
     if (this.hemi && this.fw.flash.r + this.fw.flash.g + this.fw.flash.b > 0.01) {
       const dd = Math.hypot(camera.position.x - this.sites.main[0][0], camera.position.z - this.sites.main[0][1]);
-      const f = 1.3 / (1 + (dd / 700) ** 2);
+      const f = SKY_FLASH / (1 + (dd / 700) ** 2);
       this.hemi.color.r += this.fw.flash.r * f;
       this.hemi.color.g += this.fw.flash.g * f;
       this.hemi.color.b += this.fw.flash.b * f;
@@ -715,10 +720,10 @@ export class SeasonWx {
   ): void {
     const t0 = performance.now();
     const k = Math.round(now / 1440);
-    const toMid = k * 1440 - now; // minutes (= real seconds) to that midnight (negative after it)
+    const toMid = k * 1440 - now;
     const P = this.o.places;
-    if (nye && toMid < 60 && toMid > -45 && !indoors) {
-      const n = Math.round(30 * Math.min(1, (60 - toMid) / 45) * Math.min(1, (45 + toMid) / 20));
+    if (nye && !indoors) {
+      const n = crowdSize(toMid);
       for (let i = 0; i < n; i++) {
         const a = this.actors.get(`ny:${i}`, i % 5 === 0 ? "kid" : "street", "tourist");
         const ang = hash01(i, 1, 9) * Math.PI * 2,
@@ -741,22 +746,17 @@ export class SeasonWx {
         this.actors.set(a, x, this.o.world.heightAt(x, z), z, look, act);
       }
     }
-    let text = "";
-    if (nye && toMid <= 30 && toMid > -30) {
-      const year = (() => {
-        const sea = season();
-        return sea.month === 12 ? Number(sea.dateKey.slice(0, 4)) + 1 : Number(sea.dateKey.slice(0, 4));
-      })();
-      if (toMid > 10) text = `NEW YEAR IN ${Math.ceil(toMid)} MIN`;
-      else if (toMid > 0) text = String(Math.ceil(toMid));
-      else text = `HYVÄÄ UUTTA VUOTTA ${year}!`;
-    }
-    if (text !== this.signText) {
-      this.signText = text;
+    const step = nye ? signStep(toMid) : 0;
+    if (step !== this.signStep) {
+      this.signStep = step;
+      const { month, dateKey } = season();
+      const text = signText(step, month, Number(dateKey.slice(0, 4)));
       const c = this.signCtx;
       c.clearRect(0, 0, 512, 160);
       if (text) {
-        c.font = `bold ${text.length <= 2 ? 120 : text.length > 18 ? 40 : 52}px sans-serif`;
+        const px = text.length <= 2 ? 120 : 52;
+        c.font = `bold ${px}px sans-serif`;
+        c.font = `bold ${Math.floor(px * Math.min(1, SIGN_TEXT_PX / c.measureText(text).width))}px sans-serif`;
         c.textAlign = "center";
         c.textBaseline = "middle";
         c.lineWidth = 8;
@@ -767,10 +767,10 @@ export class SeasonWx {
       }
       this.signTex.needsUpdate = true;
     }
-    this.sign.visible = !!text && !indoors;
+    this.sign.visible = step !== 0 && !indoors;
     if (nye && !paused) {
       const key = `ny:${k}`;
-      if (indoors && toMid <= 10 && toMid > -2 && !this.toldKey.has(key)) {
+      if (indoors && toMid <= 0 && toMid > -3 && !this.toldKey.has(key)) {
         this.toldKey.add(key);
         s.events.push({
           text: "🍾 The whole bar counts down: KYMMENEN… YHDEKSÄN… … HYVÄÄ UUTTA VUOTTA! Strangers hug you. Outside, the sky starts thumping.",

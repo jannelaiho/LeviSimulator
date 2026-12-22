@@ -809,6 +809,15 @@ export function validNetLift(op: string, data: QuestData, s: WireState | null): 
 }
 
 /**
+ * The open hut on the fell (src/hut): somebody inside changed the wood, the fire or the guest book, so the others there
+ * read them from the server again. The server's table has the truth; this carries nothing.
+ */
+export const HUT_QID = "hut";
+export function validHutCall(op: string, data: QuestData, s: WireState | null): boolean {
+  return op === "mark" && data.length === 0 && s?.[11] === HUT_QID;
+}
+
+/**
  * The bar games and karaoke seen by other players in the same room (src/interiors/barWire.ts has the messages):
  * questId "bargame". The room checks the shape and that the sender is indoors (the receivers compare interiors).
  */

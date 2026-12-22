@@ -1,7 +1,7 @@
 import type { ArtPerson } from "../../art/hooks";
 
 export interface CastRemote {
-  readonly visible: boolean;
+  readonly group: { readonly visible: boolean };
   readonly cur: { readonly mode: string } | null;
   readonly held: { readonly x: number; readonly y: number; readonly z: number };
   readonly look: { readonly scale?: number };
@@ -21,7 +21,7 @@ export function castPeople(from: CastSources): () => readonly ArtPerson[] {
   const pool: Writable[] = [];
   let used = 0;
   const add = (r: CastRemote): void => {
-    if (!r.visible || (r.cur?.mode !== "walk" && r.cur?.mode !== "ski")) return;
+    if (!r.group.visible || (r.cur?.mode !== "walk" && r.cur?.mode !== "ski")) return;
     if (used === pool.length) pool.push({ x: 0, y: 0, z: 0, h: 0, r: 0.34, role: null });
     const p = pool[used++];
     p.x = r.held.x;

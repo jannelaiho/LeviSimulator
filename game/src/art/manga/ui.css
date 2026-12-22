@@ -729,6 +729,23 @@
     background: var(--mp);
     box-shadow: 0 0 0 2px var(--mi);
   }
+  /* the flash after a press comes as an inline colour: a good one is full, a fair one half, a bad one hatched */
+  .bg-meter .pulse {
+    border-color: var(--mp);
+    background: var(--mi) !important;
+    box-shadow:
+      0 0 0 2px var(--mi),
+      inset 0 0 0 2px var(--mi);
+    &[style*="--good"] {
+      background: var(--mp) !important;
+    }
+    &[style*="--sign"] {
+      background: linear-gradient(0deg, var(--mp) 50%, var(--mi) 50%) !important;
+    }
+    &[style*="--bad"] {
+      background: var(--pen-paper), var(--mi) !important;
+    }
+  }
   .bg-ret {
     border-color: var(--mp);
     box-shadow:
@@ -792,11 +809,14 @@
     }
   }
 
+  .mg canvas {
+    filter: grayscale(1) contrast(1.8);
+  }
   .kar {
     border-top-color: var(--mp);
     canvas {
       background: #000;
-      filter: grayscale(1) contrast(3);
+      filter: grayscale(1) brightness(1.8) contrast(3);
     }
     .ly .on {
       color: var(--mp);

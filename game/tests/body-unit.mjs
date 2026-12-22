@@ -24,7 +24,7 @@ const out = await build({
       `export { climbPose } from "./src/player/climbPose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
-      `export { castOf, ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
+      `export { castLook, castOf, HAT, ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
       `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
       `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
@@ -143,6 +143,10 @@ const outfit = (l) => {
 ok(outfit(looks[0]) === 0 && outfit({ ...looks[0], knit: true }) === 1 && outfit(M.bareLook(looks[0])) === 2, "jacket, jumper and towel reach the shader");
 
 const people = Array.from({ length: 200 }, (_, i) => M.makeLook(new M.Rng(i + 1), i % 2 ? "street" : "local"));
+const ponytailed = { ...M.makeLook(new M.Rng(5), "street"), hatType: 0, feat: M.FEAT.PONYTAIL };
+const hasPonytail = (role) => (M.castLook(ponytailed, "street", role).feat & M.FEAT.PONYTAIL) !== 0;
+ok(M.castLook(ponytailed, "street", "teenager").cast.hat === M.HAT.hood && !hasPonytail("teenager"), "a hood keeps the ponytail inside");
+ok(hasPonytail("dogWalker"), "a ponytail shows below a headband");
 const kinds = new Set(people.map((l) => `${l.cast.cloth} ${l.cast.hat} ${l.cast.stance}`));
 ok(kinds.size >= 6, `a crowd is made of different people (${kinds.size} kinds)`);
 const worker = people.find((l) => l.cast.cloth === 1);

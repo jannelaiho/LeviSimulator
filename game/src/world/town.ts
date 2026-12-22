@@ -1,5 +1,6 @@
 // Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
 import * as THREE from "three";
+import { MINIMAL } from "../render/minimal";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -643,6 +644,13 @@ export class Town {
     logMesh.name = "log-cabins";
     roofMesh.name = "roofs";
     this.group.add(wallMesh, logMesh, roofMesh);
+    if (MINIMAL)
+      for (let i = 1; i <= 3; i++) {
+        const load = new THREE.Mesh(roofMesh.geometry, this.roofMat);
+        load.name = "roofs";
+        load.position.y = i * 0.3;
+        this.group.add(load);
+      }
 
     this.detailMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.detailMat, glowU, hf.half, { scale: 1.2 });

@@ -1,6 +1,6 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
-import { MINIMAL, MIN_COL, MIN_TREE, minimalTree, paintMinimalImpostors } from "../render/minimal";
+import { MINIMAL, MIN_TREE_SIDE, minimalTree, paintMinimalImpostors } from "../render/minimal";
 import { season } from "../season";
 import { alpineModel, loadAlpine } from "./alpine";
 import { surveyM } from "./fell";
@@ -13,12 +13,6 @@ import { ParkingGroup } from "../render/parking";
 import { ViewGate } from "../render/viewGate";
 import { TOUCH } from "../ui/device";
 import { SPRUCE_HD, SPRUCE_LOW, SPRUCE_LOW_FAR, SPRUCE_MID, spruceCrown, type SpruceShape, type SprucePalette } from "./spruce";
-
-const MIN_CROWN = `
-#include <color_vertex>
-#ifdef USE_INSTANCING
-vColor.rgb = color.r > 0.5 ? minTree(instanceMatrix[3].xz, instanceMatrix[3].y, floor(color.g * 4.0 + 0.5)) : ${MIN_COL.trunk};
-#endif`;
 
 const SMALL = 225;
 const GROUP = 3;
@@ -818,9 +812,9 @@ export class Forest {
     this.geos = geos;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     if (MINIMAL) {
-      mat.defines = { MIN_RAW: "" };
+      mat.defines = { MIN_SPLIT: "" };
       mat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + MIN_TREE).replace("#include <color_vertex>", MIN_CROWN);
+        sh.vertexShader = sh.vertexShader.replace("#include <color_vertex>", MIN_TREE_SIDE);
       };
     } else
       mat.onBeforeCompile = (sh) => {
@@ -1056,9 +1050,8 @@ export class Forest {
 
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {
     const mat = new THREE.MeshLambertMaterial({ map: impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
-    if (MINIMAL) mat.defines = { MIN_RAW: "" };
+    if (MINIMAL) mat.defines = { MIN_SPLIT: "" };
     mat.onBeforeCompile = (sh) => {
-      if (MINIMAL) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + MIN_TREE);
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <defaultnormal_vertex>",
@@ -1067,12 +1060,7 @@ vec3 toCam = cameraPosition - impP; toCam.y = 0.0; toCam = normalize(toCam + vec
 vec3 transformedNormal = normalize((viewMatrix * vec4(normalize(toCam * 0.45 + vec3(0.0, 0.9, 0.0)), 0.0)).xyz);`,
         )
         .replace("#include <uv_vertex>", `vMapUv = vec2((floor(instanceColor.g * 3.0 + 0.5) + uv.x) / 4.0, uv.y);`)
-        .replace(
-          "#include <color_vertex>",
-          MINIMAL
-            ? "vColor.rgb = minTree(instanceMatrix[3].xz, instanceMatrix[3].y, floor(instanceColor.g * 3.0 + 0.5));"
-            : "vColor.rgb = vec3(instanceColor.r);",
-        )
+        .replace("#include <color_vertex>", MINIMAL ? "vColor.rgb = vec3(1.0);" : "vColor.rgb = vec3(instanceColor.r);")
         .replace(
           "#include <project_vertex>",
           `vec3 impR = vec3(toCam.z, 0.0, -toCam.x);

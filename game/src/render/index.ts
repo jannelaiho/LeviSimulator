@@ -213,7 +213,7 @@ export class Graphics {
   applyStyle(): void {
     const s = this.spec;
     const c = this.composer;
-    const want = !!c && ((s.outlines && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
+    const want = !MINIMAL && !!c && ((s.outlines && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
     if (want && !this.style) this.style = new StylePass(s.msaa);
     if (c && this.style) {
       const p0 = c.passes[0];

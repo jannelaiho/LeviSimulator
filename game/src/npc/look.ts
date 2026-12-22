@@ -159,15 +159,18 @@ export function setLookTweak(f: ((l: Look, outfit: Outfit) => Look) | null): voi
 }
 
 const MINIMAL_LOOK: Partial<Look> = {
-  jacket: C("#d94f3a"),
-  pants: C("#262d42"),
-  hat: C("#f0a83c"),
-  glove: C("#262d42"),
-  boot: C("#262d42"),
-  scarf: C("#fbf7f0"),
-  gear: C("#f0a83c"),
-  bulk: 1,
-  feat: 0,
+  jacket: C("#141617"),
+  pants: C("#141617"),
+  hat: C("#141617"),
+  glove: C("#7a7f80"),
+  boot: C("#141617"),
+  scarf: C("#141617"),
+  gear: C("#141617"),
+  skin: C("#c98a6b"),
+  accent: C("#e1251b"),
+  hatType: 2,
+  bulk: 1.1,
+  feat: FEAT.STRIPE | FEAT.REFLECT | FEAT.GAITER | FEAT.MUSTACHE,
 };
 export function playerLook(): Look {
   return {

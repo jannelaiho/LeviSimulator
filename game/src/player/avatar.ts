@@ -1,6 +1,7 @@
 import { localFightPose } from "../combat/localPose";
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
+import { MINIMAL } from "../render/minimal";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
@@ -90,6 +91,28 @@ function gondolaProp(): THREE.Group {
     g.add(post);
   }
   return g;
+}
+
+function standHeavy(t: Pose): void {
+  t.rootRoll = 0.05;
+  t.torsoRoll = -0.13;
+  t.torsoPitch = 0.16;
+  t.torsoYaw = 0.12;
+  t.headYaw = -0.55;
+  t.headPitch = -0.02;
+  t.legOutR = 0.2;
+  t.hipR = 0.22;
+  t.kneeR = 0.3;
+  t.legOutL = 0.05;
+  t.hipL = 0;
+  t.kneeL = 0.02;
+  t.shR = -0.25;
+  t.armOutR = 0.75;
+  t.elbowR = 1.6;
+  t.twistR = 1.3;
+  t.shL = 0.12;
+  t.armOutL = 0.16;
+  t.elbowL = 0.25;
 }
 
 export class Avatar {
@@ -378,6 +401,7 @@ export class Avatar {
       benchPose(t, time, 0.3, p.bench.h, this.look.scale);
       rate = 9;
     }
+    if (MINIMAL && mode === "walk" && !p.bench && p.grounded && p.speed < 0.2) standHeavy(t);
     if (mode === "walk" && p.clm) rate = climbPoseLocal(t, p.clm, p.y, time, drunk);
 
     return rate;

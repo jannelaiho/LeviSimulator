@@ -137,13 +137,16 @@ const mark = (m, a, behind) => {
   const f = { [T.ConstantAlphaFactor]: m.blendAlpha, [T.OneMinusSrcAlphaFactor]: 1 - a, [T.ZeroFactor]: 0, [T.OneFactor]: 1 };
   return a * f[m.blendSrcAlpha] + behind * f[m.blendDstAlpha];
 };
-const marksAir = (m) => [0.25, 0.5, 1].every((behind) => mark(m, 0.84, behind) > 1.6 && Math.abs(mark(m, 0.02, behind) - behind) < 0.05);
+const THINNEST = 0.22;
+const drawnOver = (mark_, behind) => behind !== 0.5 && mark_ >= 0.38 && mark_ <= 0.62;
+const thickness = Array.from({ length: 79 }, (_, i) => THINNEST + i / 100);
+const marksAir = (m) => [0.25, 0.5, 1].every((behind) => mark(m, 0.84, behind) > 1.6 && thickness.every((a) => !drawnOver(mark(m, a, behind), behind)));
 const keepsMark = (m) => [0.3, 1].every((a) => mark(m, a, 0.5) === 0.5);
 const plain = parts(today);
 for (const [name, m] of Object.entries(mine)) {
   ok(
     /\b(dab|puff)\(/.test(m.fragmentShader.split("void main")[1]) &&
-      m.fragmentShader.includes("if (a < 0.02) discard;") &&
+      m.fragmentShader.includes(`if (a < ${THINNEST}) discard;`) &&
       marksAir(m) &&
       m.uniforms.uAirLit === mine.flakes.uniforms.uAirLit,
     `${name}: painted dabs in the light of the hour, marked as air`,

@@ -5,7 +5,8 @@ import { repaint } from "./tag";
 
 /**
  * Scene alpha of paint that hangs in the air: the brush leaves it alone. The blend writes it, not the shader, so a
- * canvas, which cannot hold more than 1, ends up opaque.
+ * canvas, which cannot hold more than 1, ends up opaque. Paint thinner than 0.22 is left out: over a tree it would
+ * come out with the mark of the living and get a drawn line.
  */
 const TAG_AIR = 2;
 
@@ -95,7 +96,7 @@ function paintFlakes(m: THREE.ShaderMaterial): void {
   vec2 o = (gl_PointCoord - 0.5) * 2.0;
   vec2 c = turned(vec2(dot(o, vFlakeAxis), dot(o, vec2(-vFlakeAxis.y, vFlakeAxis.x))), (vId - 0.5) * 1.3 / vStretch);
   float a = dab(c, min(0.62, 1.15 / vStretch)) * vA;
-  if (a < 0.02) discard;
+  if (a < 0.22) discard;
   vec3 col = mix(uFlake * 1.04, uFlakeHigh * mix(vec3(0.44, 0.49, 0.52), vec3(0.76, 0.81, 0.83), vId), vHigh);
   gl_FragColor = vec4(col, a);`,
     "varying float vA, vStretch, vHigh;\nvarying vec2 vFlakeAxis;",
@@ -112,7 +113,7 @@ function paintNearFlakes(m: THREE.ShaderMaterial): void {
     m,
     `
   float a = dab(turned((gl_PointCoord - 0.5) * 2.0, vId * 6.2832), 0.6) * smoothstep(0.1, 0.5, vA);
-  if (a < 0.02) discard;
+  if (a < 0.22) discard;
   gl_FragColor = vec4(mix(uFlake, uFlakeHigh * 0.9, step(0.55, vId) * 0.6), a);`,
     "varying float vA;",
   );
@@ -135,7 +136,7 @@ function paintSmoke(m: THREE.ShaderMaterial): void {
     `
   vec2 c = (gl_PointCoord - 0.5) * 2.0;
   float a = puff(c, vSeed, clamp(1.0 - vA * 1.05, 0.0, 1.0)) * 0.88;
-  if (a < 0.02) discard;
+  if (a < 0.22) discard;
   vec3 bulge = normalize(vec3(c.x, -c.y, sqrt(max(0.05, 1.0 - dot(c, c)))));
   float lit = smoothstep(0.02, 0.12, dot(bulge, vSun) + (n2(c * 3.0 + vSeed) - 0.5) * 0.7);
   float lamp = (1.0 - vLife) * (1.0 - vLife) * (0.35 + 0.65 * smoothstep(-0.1, 0.1, c.y));
@@ -156,7 +157,7 @@ function paintSnowCannon(m: THREE.ShaderMaterial): void {
     m,
     `
   float a = puff((gl_PointCoord - 0.5) * 2.0, vId * 40.0, clamp(1.0 - vA * 1.5, 0.0, 1.0)) * 0.85;
-  if (a < 0.02) discard;
+  if (a < 0.22) discard;
   gl_FragColor = vec4(mix(uAirShade * 1.25, uAirLit, step(0.35, vId)), a);
   #include <fog_linear_fragment>`,
     `${PUFF_F}${SCRAP_PARS}`,
@@ -168,7 +169,7 @@ function paintBreath(m: THREE.ShaderMaterial): void {
     m,
     `
   float a = puff((gl_PointCoord - 0.5) * vec2(2.0, 2.4), vId * 40.0, clamp(1.0 - vA * 2.6, 0.0, 1.0)) * 0.84;
-  if (a < 0.02) discard;
+  if (a < 0.22) discard;
   gl_FragColor = vec4(mix(uAirShade, uAirLit, 0.7), a);
   #include <fog_linear_fragment>`,
     `${PUFF_F}${SCRAP_PARS}`,
@@ -186,7 +187,7 @@ function paintSkiSpray(m: THREE.ShaderMaterial): void {
     m,
     `
   float a = dab(turned((gl_PointCoord - 0.5) * 2.0, (vId - 0.5) * 2.4), 0.46) * smoothstep(0.0, 0.05, vA);
-  if (a < 0.02) discard;
+  if (a < 0.22) discard;
   gl_FragColor = vec4(mix(uAirShade * 1.3, uAirLit, step(0.35, vId)), a);
   #include <fog_linear_fragment>`,
     SCRAP_PARS,
@@ -198,7 +199,7 @@ function paintPuffs(m: THREE.ShaderMaterial): void {
     m,
     `
   float a = dab(turned((gl_PointCoord - 0.5) * 2.0, vId * 6.2832), 0.68) * smoothstep(0.05, 0.4, vC.a);
-  if (a < 0.02) discard;
+  if (a < 0.22) discard;
   gl_FragColor = vec4(vC.rgb * mix(uAirShade, uAirLit, step(0.4, vId)), a);`,
     "varying vec4 vC;",
   );

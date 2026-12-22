@@ -46,6 +46,9 @@ export function animePalette(p: SkyPalette): void {
   OVERCAST.day.set("#4a5f60");
   OVERCAST.dayH.set("#8d998c");
   for (const k of [NIGHT, TWILIGHT, SUNNY]) k.hemiI = 1;
+  for (const k of ["hemiSky", "hemiGround", "dir"] as const) POLAR_NOON[k].copy(TWILIGHT[k]);
+  POLAR_NOON.hemiI = TWILIGHT.hemiI;
+  POLAR_NOON.dirI = TWILIGHT.dirI;
 }
 
 type Tone = readonly [night: number, dusk: number, day: number];

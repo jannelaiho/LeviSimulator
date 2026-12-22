@@ -4,7 +4,8 @@ import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
 import { animeHeads } from "./heads";
 import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
 import { animeLamps, animeRoomPaint } from "./lamps";
-import { ANIME_LOW_TONE, animeTone, patchAnimeTone } from "./lowTier";
+import { ANIME_LOW_TONE, animeTone, patchAnimeTone, patchLowInk } from "./lowTier";
+import { lowShadeFrame, lowShadeWorld, patchLowShade } from "./lowShade";
 import { animeCloudTones, animePalette } from "./palette";
 import { animePeople } from "./people";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
@@ -34,6 +35,7 @@ function onFrame(f: ArtFrame): void {
     const want = f.outdoor && speed < 80 ? MathUtils.smoothstep(speed, 2, 10) : 0;
     rush.value += (want - rush.value) * Math.min(1, f.dt * 3);
   }
+  lowShadeFrame(f);
   if (!f.bloom || !f.picture) return;
   f.bloom.skip = false;
   f.bloom.threshold = f.outdoor ? 2.6 - 1.2 * f.night : 1.2;
@@ -53,13 +55,15 @@ export default {
   setup() {
     patchCelShading();
     patchAnimeTone();
+    patchLowInk();
+    patchLowShade();
   },
   shaders: {
     lightRamp: () => CEL_RAMP_GLSL,
     rimLight: () => "",
     hillShade: (today) => `terrShade = smoothstep( 0.42, 0.5, terrShade );\n\t\t\t${today}`,
     snow: (today) => edit(today, "diffuseColor.rgb = col;", `${ANIME_SNOW_F}diffuseColor.rgb = col;`),
-    snowGlow: (today) => edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"),
+    snowGlow: (today) => edit(edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"), "spk2 * (0.1 + glow * 1.6);", "0.0;"),
     lowTone: () => ANIME_LOW_TONE,
   },
   materials: {
@@ -105,6 +109,7 @@ export default {
   },
   paintSky: animePalette,
   lowColor: animeTone,
+  onWorld: lowShadeWorld,
   onSky,
   onFrame,
 } satisfies ArtStyle;

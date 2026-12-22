@@ -8,7 +8,7 @@ const TONE = `
 vec3 animeTone( vec3 c ) {
   float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
   c = max( mix( vec3( l ), c, 1.06 ), 0.0 );
-  return mix( c, 1.0 - 0.32 * exp( -( c - 0.68 ) / 0.32 ), step( 0.68, c ) );
+  return mix( c, 0.9 - 0.4 * exp( -( c - 0.5 ) / 0.4 ), step( 0.5, c ) );
 }
 #endif
 `;
@@ -20,9 +20,30 @@ export function patchAnimeTone(): void {
   C.tonemapping_pars_fragment += TONE;
 }
 
+// About two pixels of pen where a rounded surface turns away. Flat walls have no bend, so they get none; things a few pixels wide would be all pen, so neither do they.
+const INK = `
+#ifdef TONE_MAPPING
+if ( gradeHi.w > 0.0 ) {
+  float facing = dot( geometryNormal, geometryViewDir );
+  float bend = length( fwidth( geometryNormal ) );
+  float upward = dot( geometryNormal, viewMatrix[ 1 ].xyz );
+  float ink = ( 1.0 - smoothstep( 1.4, 2.2, ( facing - min( 0.12, bend * 3.0 ) ) / max( bend, 1e-4 ) ) ) * step( 0.004, bend ) * ( 1.0 - smoothstep( 0.42, 0.65, bend ) ) * ( 1.0 - smoothstep( 0.7, 0.8, upward ) );
+  vec3 paint = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+  float dark = 1.0 - smoothstep( 0.012, 0.045, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+  reflectedLight.directDiffuse *= 1.0 - ink;
+  reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, mix( vec3( 0.006, 0.009, 0.012 ), vec3( 0.04, 0.065, 0.07 ), dark ), ink );
+}
+#endif
+`;
+
+/** Call after patchCelShading: the pen goes over its two tones. */
+export function patchLowInk(): void {
+  C.lights_fragment_end += INK;
+}
+
 function curve(v: number, luma: number, exposure: number): number {
   const c = Math.max(luma + (v - luma) * 1.06, 0) * exposure;
-  return c < 0.68 ? c : 1 - 0.32 * Math.exp(-(c - 0.68) / 0.32);
+  return c < 0.5 ? c : 0.9 - 0.4 * Math.exp(-(c - 0.5) / 0.4);
 }
 
 /** animeTone for a colour that reaches the screen without a shader. */

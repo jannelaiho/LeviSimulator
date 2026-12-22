@@ -11,6 +11,7 @@ export const PRIZE_EURO = 400;
 export const PRIZE_FUN = 40;
 export const HOLD_S = 1.6;
 export const ALERT_MIN = 30;
+export const REMIND_S = 20;
 
 const SEED = 0x91c3;
 
@@ -29,6 +30,8 @@ export function windowAt(t: number): Window | null {
 
 export const giantKg = (r: number): number => Math.round((GIANT_KG[0] + (GIANT_KG[1] - GIANT_KG[0]) * r) * 100) / 100;
 
+const MINE = -1;
+
 export class Claims {
   private winner = new Map<number, number>();
   private mine = new Map<number, number>();
@@ -43,9 +46,17 @@ export class Claims {
     return true;
   }
 
-  heard(day: number, id: number, self: number): boolean {
+  /** settled: the sender has already been paid, which beats any claim still on hold, whoever has the lower id */
+  heard(day: number, id: number, self: number, settled = false): boolean {
     if (id === self) return false;
     const at = this.winner.get(day);
+    if (settled) {
+      if (at === MINE) return false;
+      const news = at === undefined;
+      this.mine.delete(day);
+      this.winner.set(day, id);
+      return news;
+    }
     if (at !== undefined && at <= id) return false;
     if (this.mine.has(day) && self < id) return false;
     this.mine.delete(day);
@@ -57,8 +68,17 @@ export class Claims {
     const t = this.mine.get(day);
     if (t === undefined || now - t < HOLD_S) return false;
     this.mine.delete(day);
-    this.winner.set(day, -1);
+    this.winner.set(day, MINE);
     return true;
+  }
+
+  restore(day: number): void {
+    this.mine.delete(day);
+    this.winner.set(day, MINE);
+  }
+
+  won(day: number): boolean {
+    return this.winner.get(day) === MINE;
   }
 
   decided(day: number): boolean {

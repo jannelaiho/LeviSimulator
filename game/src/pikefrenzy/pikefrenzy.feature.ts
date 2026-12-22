@@ -1,6 +1,6 @@
 import { defineFeature } from "../features/context";
 import { notify } from "../ui/notif";
-import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, windowAt, type Window } from "./rules";
+import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, windowAt, type Window } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -9,10 +9,24 @@ declare module "../features/context" {
 }
 
 export const PIKE_QID = "pike";
+const WON_KEY = "levi.pike.won";
 const CAPTIONS = [
   "Giant pike. First on the ice. Do not ask for the weight, it will only get bigger.",
   "I was there when the pike came up. Ask anyone. Ask the pike.",
 ];
+
+const storedWin = (): string => {
+  try {
+    return localStorage.getItem(WON_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+const storeWin = (win: string): void => {
+  try {
+    localStorage.setItem(WON_KEY, win);
+  } catch {}
+};
 
 class PikeFrenzy {
   forced: Window | null = null;
@@ -39,7 +53,10 @@ export default defineFeature("pikefrenzy", {
     let landed = 0;
     let landedKg = 0;
     let unsent = false;
+    let remindAt = 0;
+    let restored: Window | null = null;
     const self = (): number => (net.client.isOnline ? net.selfId : 0);
+    const winKey = (day: number): string => `${net.client.room}:${day}`;
     const live = (): boolean => !!pf.win && !pf.claims.decided(pf.win.day);
 
     ctx.get("minigames").whenLoaded((_m, i) => {
@@ -67,7 +84,9 @@ export default defineFeature("pikefrenzy", {
       // only the day running now can be won: a made-up day from another client must not switch off later frenzies
       if (op !== "done" || !Number.isInteger(day) || day !== pf.win?.day) return;
       const had = landed === day;
-      if (pf.claims.heard(day, id, self())) {
+      const settled = data[1] === 1;
+      if (id !== self() && !settled && pf.claims.won(day)) remindAt = 0;
+      if (pf.claims.heard(day, id, self(), settled)) {
         if (had) {
           landed = 0;
           unsent = false;
@@ -84,12 +103,19 @@ export default defineFeature("pikefrenzy", {
       const cur = pf.win;
       if (!cur || t < cur.start || t >= cur.end) pf.win = pf.forced && t >= pf.forced.start && t < pf.forced.end ? pf.forced : windowAt(t);
       const w = pf.win;
+      if (w && w !== restored && net.client.isOnline) {
+        restored = w;
+        if (storedWin() === winKey(w.day)) pf.claims.restore(w.day);
+      }
+      if (w && nowSec() >= remindAt && pf.claims.won(w.day) && net.remotes.map.size && net.sendQuest("done", PIKE_QID, [w.day, 1]))
+        remindAt = nowSec() + REMIND_S;
       if (unsent && landed && (!net.client.isOnline || net.sendQuest("done", PIKE_QID, [landed]))) {
         unsent = false;
         pf.claims.rehold(landed, nowSec());
       }
       // settled against the day it was landed on: the window may have closed during the hold
       if (landed && !unsent && pf.claims.settle(landed, nowSec())) {
+        if (net.client.isOnline) storeWin(winKey(landed));
         landed = 0;
         ctx.push({ type: "pike", kg: landedKg });
         ctx.toast("You landed the giant pike first! The whole lake saw it.", "good");

@@ -66,6 +66,21 @@ c.land(3, 7, 0);
 c.rehold(3, 10);
 ok(!c.settle(3, 11) && c.settle(3, 12), "a claim sent late holds from when it was sent");
 
+c = new R.Claims();
+c.land(3, 1, 0);
+ok(c.heard(3, 4, 1, true) && !c.settle(3, 9) && c.winnerOf(3) === 4, "a newcomer's claim loses to a pike already paid out, even from a higher id");
+ok(!c.heard(3, 4, 1, true) && c.decided(3), "the winner's reminders are news only once");
+c = new R.Claims();
+c.land(3, 7, 0);
+c.settle(3, 2);
+ok(c.won(3) && !c.heard(3, 1, 7, true) && c.won(3), "nobody's reminder takes back a prize already paid");
+c = new R.Claims();
+c.restore(3);
+ok(c.won(3) && c.decided(3) && !c.land(3, 7, 0) && !c.won(4), "a winner who reloads cannot land it again that day");
+c = new R.Claims();
+c.heard(3, 5, 7);
+ok(!c.won(3), "a friend's win is not mine");
+
 const s = { stats: { money: 10, fun: 5 } };
 R.applyPikeCommand(s, { type: "pike", kg: 16 });
 ok(s.stats.money === 10 + R.PRIZE_EURO && s.stats.fun === 5 + R.PRIZE_FUN, "the prize is paid");

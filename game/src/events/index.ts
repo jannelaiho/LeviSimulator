@@ -24,7 +24,6 @@ import {
   DERBY_HEAT,
   DERBY_HERDER,
   DERBY_LANES,
-  freeStart,
   grazing,
   DERBY_LAPS,
   DERBY_LINEUP,
@@ -40,6 +39,7 @@ import {
   RAMP_L,
   Rules,
   SCULPTURES,
+  startPlace,
   STAR_AWAY,
   STAR_COMING,
   STAR_FAR,
@@ -123,8 +123,6 @@ const LATE_ALERT_MIN = 20;
 const ENTER_MAX = 40;
 const LAG_HERE = 0.25;
 const NOBODY: [] = [];
-/** Friends at one sign-up point, which reaches 12 m to each side. */
-const SIGN_UP_M = 25;
 const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 export interface LiveEncounter {
@@ -304,14 +302,9 @@ export class EventSystem {
   private startSlot(net: EventsNet, places: readonly (readonly number[])[]): number {
     const me = this.lastState?.player;
     if (!me || !net.client.isOnline) return 0;
-    const outside: { x: number; z: number }[] = [];
-    let signingUp = 0;
-    for (const [id, { cur }] of net.remotes.map) {
-      if (!cur || cur.interior) continue;
-      outside.push(cur);
-      if (id < net.selfId && Math.hypot(cur.x - me.x, cur.z - me.z) < SIGN_UP_M) signingUp++;
-    }
-    return freeStart(places, outside, signingUp);
+    const outside: { id: number; x: number; z: number }[] = [];
+    for (const [id, { cur }] of net.remotes.map) if (cur && !cur.interior) outside.push({ id, x: cur.x, z: cur.z });
+    return startPlace(places, { id: net.selfId, x: me.x, z: me.z }, outside);
   }
 
   private sung(s: SimState, h: Happening): number {

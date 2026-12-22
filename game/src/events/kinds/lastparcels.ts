@@ -10,7 +10,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "lastparcels",
-  hash: 34,
   hideBeaconWhenDone: true,
   alert: { title: "Joulupukki has sat down", text: "Every house offered him a glass. Four parcels are still in the sack.", at: true },
   plan: ({ P, add }) => {

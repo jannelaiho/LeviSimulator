@@ -255,7 +255,7 @@ const first = `?style=${ART_STYLES[0].id}`;
 
 {
   const bundle = await buildArt({
-    contents: `export * from "./src/art/styles.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts";`,
+    contents: `export * from "./src/art/styles.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts"; export { readNote } from "./src/deviceNote.ts";`,
   });
   const STYLE = "levisim.gfx.style";
   const [painted, comic] = [FIRST_STYLE, "kunta"].map((id) => ART_STYLES.find((s) => s.id === id));
@@ -404,6 +404,49 @@ const first = `?style=${ART_STYLES[0].id}`;
   for (let i = 0; i < 2; i++) (await visit()).lose();
   const plain = await visit();
   ok(low() && plain.style === "today" && !plain.notice, "the plain world keeps its own steps after crashes");
+
+  const refuse = () => {
+    throw new DOMException("no storage", "QuotaExceededError");
+  };
+  const troubles = {
+    full: () => (localStorage.setItem = refuse),
+    blocked: () => {
+      for (const name of ["localStorage", "sessionStorage"]) Object.defineProperty(globalThis, name, { get: refuse, configurable: true });
+    },
+  };
+  for (const [trouble, cause] of Object.entries(troubles)) {
+    const comeBack = (href) => {
+      player(null, href);
+      window.name = "";
+      cause();
+      return visit();
+    };
+    let v = await comeBack("https://x.fi/?style=today");
+    for (let i = 0; i < 2; i++) {
+      v.lose();
+      v = await visit();
+    }
+    ok(v.readNote("levisim.gfx") === "low" && v.readNote("levisim.gfx.min") === "1", `the second loss brings the lightest graphics (${trouble})`);
+    v.lose();
+    ok(!page.reload, `the third loss in ten minutes stops reloading (${trouble})`);
+    now += 11 * 60 * 1000;
+    v = await visit();
+    v.lose();
+    ok(page.reload, `a loss much later reloads again (${trouble})`);
+
+    v = await comeBack("https://x.fi/");
+    const seen = [];
+    for (let i = 0; i < 12 && !seen.includes("stopped"); i++) {
+      v.lose();
+      seen.push(page.reload ? v.style : "stopped");
+      if (page.reload) v = await visit();
+    }
+    ok(
+      seen.join() === `${"painted,".repeat(4)}today,today,stopped`,
+      `a style that loses the graphics on every load steps back, then stops (${trouble}): ${seen}`,
+    );
+  }
+  window.name = "";
   Date.now = realNow;
 }
 

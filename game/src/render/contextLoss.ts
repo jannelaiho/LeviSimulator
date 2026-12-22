@@ -1,8 +1,9 @@
 // iOS drops the context under memory pressure: a second loss in 10 minutes forces the lowest settings, a third stops reloading.
 // In an art style the second loss steps back as art/styles.ts says instead, and the count starts again.
 import { styleCrashed } from "../art/styles";
+import { writeNote } from "../deviceNote";
 import { MIN_GFX_KEY } from "../ui/device";
-import { addCrash, LOST_KEY } from "./crashLog";
+import { addCrash, LOST_KEY, mark } from "./crashLog";
 import { rememberSmoothTrouble } from "./smoothEdges";
 
 export function watchContextLoss(canvas: HTMLCanvasElement, save: () => boolean | void): void {
@@ -32,10 +33,8 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => boolean 
       const stepBack = styleCrashed();
       const lost = stepBack ? 1 : addCrash(LOST_KEY);
       if (lost >= 2) {
-        try {
-          localStorage.setItem(MIN_GFX_KEY, "1");
-          localStorage.setItem("levisim.gfx", "low");
-        } catch {}
+        mark(MIN_GFX_KEY, true);
+        writeNote("levisim.gfx", "low");
       }
       console.warn(`[gfx] WebGL context lost (${lost} in 10 min)`);
       if (lost >= 3) {

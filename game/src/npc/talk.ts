@@ -1,5 +1,8 @@
 import * as THREE from "three";
 import type { Rng } from "./rng";
+import { clearSpot, type Spot } from "../ui/clearSpot";
+import { TOUCH } from "../ui/device";
+import { PlateBoxes } from "../ui/plateBoxes";
 import { soupServed } from "../peasoup/rules";
 import { EVE_PEACE_H } from "../season/christmasEve";
 import { lightNight } from "../season/evening";
@@ -403,6 +406,7 @@ interface Bubble {
   speaker: object | number | string | null;
   pos: THREE.Vector3;
   follow: (() => THREE.Vector3 | null) | null;
+  spot: Spot | null;
 }
 
 export interface SayOpts {
@@ -433,6 +437,8 @@ export class Bubbles {
   private viewportW = 0;
   private viewportH = 0;
   private mutedUntil = 0;
+  private plates = new PlateBoxes();
+  private spot: Spot = { x: 0, y: 0 };
 
   constructor(parent: HTMLElement = speechLayer()) {
     this.root = document.createElement("div");
@@ -510,6 +516,7 @@ export class Bubbles {
       speaker: opts.speaker ?? null,
       pos: pos.clone(),
       follow: opts.follow ?? null,
+      spot: null,
     });
   }
 
@@ -601,6 +608,18 @@ export class Bubbles {
         const height = b.height * k;
         x = Math.max(this.insetL + 8 + half, Math.min(w - this.insetR - 8 - half, x));
         y = Math.max(8 + height, Math.min(h - 8, y));
+        if (!TOUCH) {
+          this.plates.update(this.root);
+          const spot = this.spot;
+          spot.x = x - half;
+          spot.y = y - height;
+          clearSpot(spot, half * 2, height, this.plates.boxes, w - 8 - half * 2, h - 8 - height, b.spot);
+          x = spot.x + half;
+          y = spot.y + height;
+          b.spot ??= { x: 0, y: 0 };
+          b.spot.x = spot.x;
+          b.spot.y = spot.y;
+        }
       }
       b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
       b.el.style.opacity = String(a);

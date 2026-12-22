@@ -402,7 +402,7 @@ export const ENTRIES: GuideEntry[] = [
     where: "Parked around the village (a pickup at the village start).",
     when: "Always · not after drinking",
     price: "Free until it isn't",
-    how: "E at a vehicle · W/S throttle · A/D steer · Q horn",
+    how: "E at a vehicle · W/S throttle · A/D steer · Q horn, which also warns others of reindeer",
     at: (c) => {
       const v = c.world.features.spawns.find((q) => q.id === "village");
       return v ? { x: v.x, z: v.z } : null;

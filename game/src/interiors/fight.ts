@@ -763,6 +763,7 @@ export class BarFight implements IndoorBrawl {
     if (!this.lay || !FIGHT_KINDS.has(this.kind)) return;
     this.kickoff();
     this.guilty ||= "for throwing things";
+    if (this.s?.interior) this.o.push({ type: "brawl", cmd: { a: "rowdy", venueId: this.s.interior.id.split(":")[0] } });
   }
 
   spillAt(x: number, z: number, vx: number, vz: number): void {

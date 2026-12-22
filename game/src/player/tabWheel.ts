@@ -48,7 +48,8 @@ html.touch .rwheel.one.tabbed .slot .mk .cy::after{content:"";position:absolute;
 .rwheel.one.tabbed .tabbar b.off{background:none;color:var(--wheel-off)}
 html.touch .rwheel.one.tabbed .tabbar b{padding:0 20px;min-height:48px;display:inline-grid;place-items:center;font-size:15px;border-radius:24px}
 html.touch .rwheel.one.tabbed .tabbar b .k{display:none}
-html.touch .rwheel.one.tabbed .mid{top:calc(50% - 10px);transform:none}
+html.touch .rwheel.one.tabbed .tabbar{margin-top:28px}
+html.touch .rwheel.one.tabbed .mid{top:calc(50% + 18px);transform:none}
 html.touch .rwheel.one.tabbed .mid .c{max-height:2.1em}
 .rwheel.one.tabbed .tabbar .sw{align-self:center;font:700 11px/1 var(--f-display);color:var(--wheel-soft);white-space:nowrap}
 html.touch .rwheel.one.tabbed .tabbar .sw{display:none}

@@ -1,3 +1,4 @@
+import { download } from "../../world/download";
 import * as THREE from "three";
 import { artMaterial, artValue } from "../../art/hooks";
 import { FEAT, type Look } from "../rigTypes";
@@ -124,9 +125,7 @@ function bindPose(j: Joints): THREE.Matrix4[] {
 
 export async function loadBody(): Promise<void> {
   if (data) return;
-  const r = await fetch(new URL("./character.bin", import.meta.url).href);
-  if (!r.ok) throw new Error(`character body: ${r.status}`);
-  data = artValue("body", parseBody(await r.arrayBuffer()));
+  data = artValue("body", parseBody(await download(new URL("./character.bin", import.meta.url).href)));
 }
 
 const NO_COLOR = new THREE.Color("#4a3426");

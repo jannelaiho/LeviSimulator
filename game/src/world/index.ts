@@ -47,6 +47,7 @@ import { TuikkuSite } from "./tuikku";
 import { place } from "../place";
 import { type PlumeLight, Plumes } from "./plumes";
 import { Snowfall } from "./snowfall";
+import { type Amount, download, Tally } from "./download";
 import { imagePixels, loadImage } from "./util";
 import { TOUCH } from "../ui/device";
 import { BUDGET } from "../render/budget";
@@ -60,7 +61,7 @@ const EXPOSED_AT = fellY(505);
 const BASE = `/${place.world}/`;
 const LOAD_PAINT_TIMEOUT_MS = 50;
 
-export type WorldLoadProgress = (message: string) => void;
+export type WorldLoadProgress = (message: string, amount?: string) => void;
 
 export interface ExtraSolids {
   collide(pos: { x: number; z: number }, r: number, feetY: number | undefined, minPost: number, thrown?: boolean): boolean;
@@ -69,9 +70,7 @@ export interface ExtraSolids {
 }
 
 async function fetchJson<T>(name: string): Promise<T> {
-  const r = await fetch(BASE + name);
-  if (!r.ok) throw new Error(`Failed to load ${name}: ${r.status}`);
-  return (await r.json()) as T;
+  return (await new Response(await download(BASE + name)).json()) as T;
 }
 
 export interface WorldStats {
@@ -135,26 +134,26 @@ async function reportLoad(message: string, onProgress?: WorldLoadProgress): Prom
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
-async function fetchBuffer(file: string): Promise<ArrayBuffer> {
-  const r = await fetch(BASE + file);
-  if (!r.ok) throw new Error("Failed to load " + file);
-  return r.arrayBuffer();
+async function loadBytesAsImage(bytes: ArrayBuffer, type: string): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  return loadImage(url).finally(() => URL.revokeObjectURL(url));
 }
 
-async function fetchWorldAssets() {
-  const meta = await fetchJson<WorldMeta>("meta.json");
-  const [features, heightBuf, terrainImg, forestBuf] = await Promise.all([
-    fetchJson<WorldFeatures>("features.json"),
-    fetchBuffer(meta.heightFile),
-    loadImage(BASE + meta.terrainTexture),
-    fetchBuffer(meta.forestMask),
+async function fetchWorldAssets(amount?: Amount) {
+  const [meta, asked] = [fetchJson<WorldMeta>("meta.json"), fetchJson<WorldFeatures>("features.json")];
+  const { heightFile, terrainTexture, forestMask } = await meta;
+  const tally = new Tally(3, amount);
+  const [heightBuf, terrainImg, forestBuf, features] = await Promise.all([
+    download(BASE + heightFile, tally),
+    download(BASE + terrainTexture, tally).then((bytes) => loadBytesAsImage(bytes, "image/jpeg")),
+    download(BASE + forestMask, tally),
+    asked,
   ]);
-  return { meta, features, heightBuf, terrainImg, forestBuf };
+  return { meta: await meta, features, heightBuf, terrainImg, forestBuf };
 }
 
 async function decodeForest(forestBuf: ArrayBuffer) {
-  const forestUrl = URL.createObjectURL(new Blob([forestBuf], { type: "image/png" }));
-  const forestImg = await loadImage(forestUrl).finally(() => URL.revokeObjectURL(forestUrl));
+  const forestImg = await loadBytesAsImage(forestBuf, "image/png");
   const forestGray = await readGrayPng(new Uint8Array(forestBuf), () => {
     const w = forestImg.width,
       h = forestImg.height;
@@ -499,8 +498,12 @@ function buildVillageLayer(
 export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, onProgress?: WorldLoadProgress): Promise<World & WorldInternals> {
   const t0 = performance.now();
   deferredMeshes.drawRange = BUDGET.on ? BUDGET.range : Infinity;
-  await reportLoad("Downloading the map and terrain…", onProgress);
-  const [{ meta, features, heightBuf, terrainImg, forestBuf }] = await Promise.all([fetchWorldAssets(), CHARACTER_BODY_ENABLED ? loadBody() : null]);
+  const downloading = "Downloading the map and terrain…";
+  await reportLoad(downloading, onProgress);
+  const [{ meta, features, heightBuf, terrainImg, forestBuf }] = await Promise.all([
+    fetchWorldAssets((amount) => onProgress?.(downloading, amount)),
+    CHARACTER_BODY_ENABLED ? loadBody() : null,
+  ]);
   const stationBuildings = stationBuildingIds(features);
   features.buildings = features.buildings.filter((b) => !stationBuildings.has(b.id));
   await reportLoad("Preparing the forest…", onProgress);
@@ -647,7 +650,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     setLiftClock(sec) {
       liftClock = sec;
     },
-    stallLift: (id) => lifts.stall(id),
+    stallLift: (id, stopped) => lifts.stall(id, stopped),
     addLight: (light) => pool.add(light),
     pinLight: (light, behind) => pool.pin(light, behind),
     update(dt, camera) {

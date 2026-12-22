@@ -9,6 +9,7 @@ import { driveOf } from "../sim/vehicle";
 import { CRASH_HIT, DRIVE_WOBBLE_CAP, LINES, payout, REACH, SHOP_REACH, type Stage, TAXI_HIT, WARN, wobbleRate } from "./rules";
 import { onFoot } from "../player/onFoot";
 import { addMesh } from "../render/addMesh";
+import { artMaterial } from "../art/hooks";
 
 declare module "../features/context" {
   interface Handles {
@@ -18,7 +19,7 @@ declare module "../features/context" {
 
 const CLAIMED_KEY = "levi.weddingcake.claimed";
 
-const mat = (c: string) => new THREE.MeshLambertMaterial({ color: c });
+const mat = (c: string) => artMaterial("things", new THREE.MeshLambertMaterial({ color: c }));
 
 function buildCouple(): THREE.Group {
   const g = new THREE.Group();

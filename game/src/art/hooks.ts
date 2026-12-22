@@ -1,7 +1,11 @@
 import type * as THREE from "three";
+import type { Role } from "../drive/vehicleLook";
 import type { BodyData } from "../npc/body/mesh";
 import type { SlimBloomPass } from "../render/bloom";
+import type { Part } from "../world/mesh";
 import type { SkyPalette } from "../world/sky";
+import type { MatClass } from "../interiors/geo";
+import type { InteriorLayout } from "../interiors/layoutTypes";
 
 export interface ArtMaterials {
   sky: THREE.ShaderMaterial;
@@ -10,14 +14,43 @@ export interface ArtMaterials {
   eventAurora: THREE.ShaderMaterial;
   ground: THREE.MeshLambertMaterial;
   roads: THREE.MeshLambertMaterial;
+  /** Cross-country tracks. */
+  skiTrails: THREE.MeshLambertMaterial;
+  /** Heaps standing on the ground: snowbanks, drifts against walls, jumps and shaped turns. */
+  snowPiles: THREE.Material;
+  /** Ski, tyre and foot marks, multiplied onto the snow. */
+  tracks: THREE.ShaderMaterial;
+  skiSpray: THREE.ShaderMaterial;
+  /** Snow thrown up by falls and wheels; one material per puff. */
+  snowPuffs: THREE.SpriteMaterial;
+  pisteMarkers: THREE.MeshLambertMaterial;
+  lampHalos: THREE.PointsMaterial;
+  /** The soft dark patch under each person's feet. */
+  footShadows: THREE.ShaderMaterial;
   trees: THREE.MeshLambertMaterial;
   treeCards: THREE.MeshLambertMaterial;
   walls: THREE.MeshLambertMaterial;
   logs: THREE.MeshLambertMaterial;
   roofs: THREE.MeshLambertMaterial;
   flames: THREE.MeshBasicMaterial;
+  /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs and the props of events. Called for each material. */
+  things: THREE.Material;
+  /** Windows of vehicles, see-through or not. */
+  glass: THREE.Material;
+  /** Additive flames, sparks and small lamps. */
+  sparks: THREE.Material;
+  /** Headlight beams, halos round lamps and the glow round a fire. */
+  lampPools: THREE.Material;
+  /** Everything solid standing about outdoors, parked cars included: one mesh with vertex colours. */
+  props: THREE.MeshLambertMaterial;
+  beacons: THREE.ShaderMaterial;
+  beaconIcons: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
+  /** Draws the new people's shadows: a style that moves their vertices does it here too. */
+  bodyShadow: THREE.MeshDepthMaterial;
+  /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
+  room: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>;
   animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
@@ -36,10 +69,20 @@ export interface ArtShaders {
 }
 
 export interface ArtValues {
+  /** Each part of a vehicle, once, with today's colours painted in; `dirt` runs 0..1 down the bodywork. */
+  vehiclePart: { geometry: THREE.BufferGeometry; role: Role; color: THREE.Color };
+  /** Each part of a parked car, once per model, before all of them are packed into the shared props mesh. */
+  parkedPart: Part & { role: Role };
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   shadow: { size: number; bias: number; normalBias: number; radius: number };
+  /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
+  squareTree: { lean(height: number): number; starY: number };
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
   outline: { line: number; lineFar: number; ao: number; allowed: boolean };
+  /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
+  roomPlan: InteriorLayout;
+  /** How far each layer of contact shade reaches out from a wall or a piece of furniture, in metres. */
+  roomShade: number[];
   /** The new people's meshes, once, as they load. */
   body: BodyData;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
@@ -50,8 +93,12 @@ export interface ArtModels {
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near. */
   tree(type: number, lod: number): THREE.BufferGeometry;
   treeCards(): THREE.Texture;
+  /** Runs every frame at night with the player's own headlight pool: allocate nothing. */
+  layHeadlights(beam: THREE.Mesh, world: { heightAt(x: number, z: number): number }): void;
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;
+  /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
+  playerCarries(): { back: THREE.Object3D; hand: THREE.Object3D };
 }
 
 /** One object, reused every frame: read it, do not keep it. */
@@ -87,13 +134,16 @@ export interface ArtFrame {
 
 /** Draws the whole picture instead of the game's own passes, on every graphics tier. */
 export interface ArtScreen {
-  setSize(width: number, height: number): void;
+  /** `samples` is the edge smoothing of the graphics tier: 0 on Low. */
+  setSize(width: number, height: number, samples: number): void;
   render(renderer: THREE.WebGLRenderer, frame: ArtFrame): void;
 }
 
 export interface ArtStyle {
   /** Changes to three's own shader chunks go here, not at import, so a style that fails to load leaves nothing behind. */
   setup?(): void;
+  /** Menus and HUD: the style's own sheet, `import css from "./ui.css?inline"`. How to write it: README.md. */
+  css?: string;
   shaders?: { [K in keyof ArtShaders]?: (today: ArtShaders[K]) => ArtShaders[K] };
   materials?: { [K in keyof ArtMaterials]?: (material: ArtMaterials[K]) => void };
   values?: { [K in keyof ArtValues]?: (today: ArtValues[K]) => ArtValues[K] };
@@ -125,8 +175,9 @@ export const artShader = <K extends keyof ArtShaders>(slot: K, today: ArtShaders
 
 export const artValue = <K extends keyof ArtValues>(slot: K, today: ArtValues[K]): ArtValues[K] => ask(slot)?.values?.[slot]?.(today) ?? today;
 
-export function artMaterial<K extends keyof ArtMaterials>(slot: K, material: ArtMaterials[K]): void {
+export function artMaterial<K extends keyof ArtMaterials, M extends ArtMaterials[K]>(slot: K, material: M): M {
   ask(slot)?.materials?.[slot]?.(material);
+  return material;
 }
 
 export const artModel = <K extends keyof ArtModels>(slot: K): ArtModels[K] | undefined => ask(slot)?.models?.[slot];

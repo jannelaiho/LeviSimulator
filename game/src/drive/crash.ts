@@ -19,6 +19,7 @@ import type { DriveSystem } from ".";
 import { Runner, syncWheels, type VehicleModel } from "./models";
 import { crashNpcCar, npcCars, type NpcCar } from "./npcBridge";
 import { ParkedSync } from "./parkedSync";
+import { artMaterial } from "../art/hooks";
 
 export interface CrashDeps {
   scene: THREE.Scene;
@@ -74,7 +75,7 @@ class Debris {
   alive = 0;
 
   constructor() {
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const mat = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0xffffff }));
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, MAX_DEB);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_DEB * 3), 3);
@@ -199,7 +200,10 @@ class Sparks {
   private next = 0;
   alive = 0;
   constructor() {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+    const mat = artMaterial(
+      "sparks",
+      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }),
+    );
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, MAX_SPK);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_SPK * 3), 3);

@@ -262,6 +262,10 @@ export class FallenTree {
     return this.forced;
   }
 
+  look(): void {
+    if (this.spot) this.witness.watch(this.o.players, performance.now() / 1000, this.spot.x, this.spot.z);
+  }
+
   update(dt: number, today: Happening | null, now: number): void {
     const h = this.forced && now < this.forced.end ? this.forced : today && now < today.end ? today : null;
     if (!h) {
@@ -271,7 +275,6 @@ export class FallenTree {
     if (!this.spot || this.spot.start !== Math.round(seedT(h))) this.place(h, now);
     const j = this.job;
     if (!j) return;
-    this.witness.watch(this.o.players, performance.now() / 1000, h.x, h.z);
     this.animate();
     if (j.cleared) doneEncounters.add(h.id);
     const w = j.outgoing(dt);
@@ -350,6 +353,7 @@ export default defineFeature("fallenTree", {
       tree.renamed(from, to);
     };
     ctx.onFrame("afterNpcs", (f) => {
+      tree.look();
       if (f.paused || !f.playing) return;
       const now = f.state.time;
       tree.update(f.dt, tree.lookup(now, findTree), now);

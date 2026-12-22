@@ -313,13 +313,14 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     ok(missed("Benny", "Cia") === "Ben,Benny", "a friend who renamed while I was offline is found in the roster");
     ok(missed("Cia", "Ben") === "" && missed("Cia") === "" && missed("Ben", "Cia", "Dan") === "", "friends given each other's ids after a restart are not");
     const net = { remotes: { map: new Map() }, client: { isOnline: true, watch: false }, selfId: 1, sendQuest: () => true };
+    let frame = null;
     const services = { net, events: { places: { bus: { path: { at: () => {} }, stop: 0 } }, rules: { active: () => null } } };
     const ctx = {
       scene: { add() {}, remove() {} },
       world: { heightAt: () => 0 },
       npcs: { traffic: { fixed: [] }, bubbles: {} },
       get: (k) => services[k],
-      onFrame() {},
+      onFrame: (_when, f) => (frame = f),
       debug() {},
       onDispose() {},
     };
@@ -334,6 +335,20 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     ok(tree.job.work === 9, "the game passes a rename on to the tree");
     net.onWelcome("levi-2", false);
     ok(tree.job.work === 0, "and a new room, also when the knock relay listens after it");
+
+    const realNow = performance.now;
+    let secs = 5000;
+    performance.now = () => secs * 1000;
+    const next = { ...h, start: 700, end: 880 };
+    tree.update(1, next, 700);
+    net.remotes.map.set(2, { cur: { x: h.x + 300, z: h.z } });
+    for (let i = 0; i < 40; i++) {
+      secs += 0.25;
+      frame({ paused: true, playing: true });
+    }
+    net.onQuest(2, "Benny", "prog", TREE_QID, [day, 9]);
+    ok(tree.job.work === 0, "the game watches the other players, also while the map is open");
+    performance.now = realNow;
   }
 
   {
@@ -348,6 +363,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
       w.wait = (n) => {
         for (let i = 0; i < n * 4; i++) {
           secs += 0.25;
+          w.tree.look();
           w.tree.update(0.25, h, from + (secs - w.t0) / 2);
         }
       };

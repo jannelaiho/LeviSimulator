@@ -201,7 +201,7 @@ function watch(st: FuseSt, h: Happening | null, time: number): void {
   for (const [from, d] of st.doubted) {
     if (t < d.at) continue;
     st.doubted.delete(from);
-    if (!st.witness.neverNear(from, t)) st.share.receive(d.op, d.data, d.nick, false);
+    if (st.net.remotes.map.has(from) && !st.witness.neverNear(from, t)) st.share.receive(d.op, d.data, d.nick, false);
   }
 }
 

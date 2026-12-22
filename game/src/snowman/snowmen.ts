@@ -503,11 +503,17 @@ export class Snowmen {
     }
     for (const m of this.list) this.draw(m, s);
     const sol: number[] = [];
-    for (const m of this.list) if (m.stage > 0) sol.push(m.x, m.z, R[0] * m.size * 0.85, 0, 0);
-    const sig = sol.map((v) => v.toFixed(2)).join(",");
+    const tops: number[] = [];
+    for (const m of this.list) {
+      if (m.stage <= 0) continue;
+      const last = Math.min(m.down ? 2 : m.stage, 3) - 1;
+      sol.push(m.x, m.z, R[0] * m.size * 0.85, 0, 0);
+      tops.push(m.y + stackY(m.size)[last] + R[last] * m.size);
+    }
+    const sig = [...sol, ...tops].map((v) => v.toFixed(2)).join(",");
     if (sig !== this.solidSig) {
       this.solidSig = sig;
-      setThinSolids("knock:snowmen", sol);
+      setThinSolids("knock:snowmen", sol, undefined, tops);
     }
     void dt;
   }

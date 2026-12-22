@@ -50,13 +50,16 @@ export function setSolidSink(f: ((x: number, z: number, r: number) => void) | nu
 const dynOwners: string[] = [];
 const dynLists: number[][] = [];
 const dynHeights: (number[] | undefined)[] = [];
-export function setThinSolids(owner: string, list: number[], heights?: number[]): void {
+const dynTops: (number[] | undefined)[] = [];
+/** `heights` (base and height of each) makes the solids climbable. `tops` (one world height each) only lets thrown things fly over. */
+export function setThinSolids(owner: string, list: number[], heights?: number[], tops?: number[]): void {
   const i = dynOwners.indexOf(owner);
   if (!list.length) {
     if (i >= 0) {
       dynOwners.splice(i, 1);
       dynLists.splice(i, 1);
       dynHeights.splice(i, 1);
+      dynTops.splice(i, 1);
     }
     return;
   }
@@ -64,10 +67,12 @@ export function setThinSolids(owner: string, list: number[], heights?: number[])
   if (i >= 0) {
     dynLists[i] = list;
     dynHeights[i] = h;
+    dynTops[i] = tops;
   } else {
     dynOwners.push(owner);
     dynLists.push(list);
     dynHeights.push(h);
+    dynTops.push(tops);
   }
 }
 export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[], n: number, groundAt: (x: number, z: number) => number): number {
@@ -108,20 +113,22 @@ export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[
   }
   return n;
 }
-function dynPush(): void {
+function dynPush(thrown: boolean): void {
   const withHeights = Number.isFinite(pv[3]);
   for (let di = 0; di < dynLists.length; di++) {
     const l = dynLists[di];
     const hs = withHeights ? dynHeights[di] : undefined;
+    const tops = thrown && withHeights ? dynTops[di] : undefined;
     for (let i = 0; i + 4 < l.length; i += 5) {
       const ox = l[i],
         oz = l[i + 1],
         hw = l[i + 2],
         hd = l[i + 3];
+      if (tops && pv[3] >= tops[i / 5]) continue;
       if (hs) {
         const h = hs[(i / 5) * 2 + 1],
           g = hs[(i / 5) * 2];
-        if (h > 0 && pv[3] >= (Number.isFinite(g) ? g : pv[3] + 99) + h - 0.45) continue;
+        if (h > 0 && pv[3] >= (Number.isFinite(g) ? g : pv[3] + 99) + h - (thrown ? 0 : 0.45)) continue;
       }
       const rx = pv[0] - ox,
         rz = pv[1] - oz;
@@ -164,7 +171,7 @@ function dynPush(): void {
 const pv = new Float64Array([0, 0, 0, NaN, 0]);
 let phit = false;
 
-export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: number, minPost = 0): boolean {
+export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: number, minPost = 0, thrown = false): boolean {
   if (!dynLists.length || THIN_DEBUG.off) return false;
   pv[0] = pos.x;
   pv[1] = pos.z;
@@ -172,7 +179,7 @@ export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: num
   pv[3] = feetY ?? NaN;
   pv[4] = minPost;
   phit = false;
-  dynPush();
+  dynPush(thrown);
   if (!phit || !Number.isFinite(pv[0] + pv[1])) return false;
   pos.x = pv[0];
   pos.z = pv[1];

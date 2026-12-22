@@ -42,6 +42,7 @@ export const CIGS_PER_PACK = 10;
 const SIP_T = 1.3;
 const DRAG_T = 1.6;
 export const REACH = 2.2;
+export const REACH_UP = 2;
 
 export function drinkName(id: ItemId): string {
   switch (id) {
@@ -69,6 +70,7 @@ export function reachable(s: SimState): GroundItem | null {
   for (const g of c.ground) {
     if (g.kind === "skis" ? s.stats.hasSkis : !!c.hand) continue;
     if (c.fly && c.fly.id === g.id) continue;
+    if (Math.abs(g.y - p.y) > REACH_UP) continue;
     const d = Math.hypot(g.x - p.x, g.z - p.z);
     if (d < bd) {
       bd = d;

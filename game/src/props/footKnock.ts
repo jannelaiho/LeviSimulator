@@ -79,6 +79,7 @@ const HEAD_LINE = ["The head rolls off. The body stands there, judging you.", "O
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const NEAR: Knockable[] = [];
 const HALF: Knockable[] = [];
+const HEADLESS_H = 1.2;
 const SM: Snowman[] = [];
 const TGT: SweepTarget[] = [];
 
@@ -431,13 +432,17 @@ export class FootKnock {
     const pp = propPhysicsRegistry.current;
     if (!pp) return;
     const p = s.player,
-      sol: number[] = [];
+      sol: number[] = [],
+      tops: number[] = [];
     for (const k of pp.partial(p.x, p.z, 80, HALF))
-      if (k.kind === "snowman" && pp.stateOf(k.id) === "headless") sol.push(k.x, k.z, Math.max(0.25, Math.min(0.6, k.r * 0.85)), 0, 0);
+      if (k.kind === "snowman" && pp.stateOf(k.id) === "headless") {
+        sol.push(k.x, k.z, Math.max(0.25, Math.min(0.6, k.r * 0.85)), 0, 0);
+        tops.push(k.y + HEADLESS_H);
+      }
     const sig = sol.map((v) => v.toFixed(2)).join(",");
     if (sig === this.headSig) return;
     this.headSig = sig;
-    setThinSolids("knock:headless", sol);
+    setThinSolids("knock:headless", sol, undefined, tops);
   }
 
   private watchStrikes(s: SimState): void {

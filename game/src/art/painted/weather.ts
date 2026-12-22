@@ -141,7 +141,7 @@ function paintFlakes(m: THREE.ShaderMaterial): void {
   if (a < 0.22) discard;
   vec3 col = mix(uFlake * 1.04 + vFlood, uFlakeHigh * mix(vec3(0.44, 0.49, 0.52), vec3(0.76, 0.81, 0.83), vId), vHigh);
   // under a dark sky the snow is the brightest thing in the air; against a bright one it stays grey
-  col = mix(col, max(uVeil * mix(1.35, 1.9, vId), uFlake) + vFlood, vWhite * (1.0 - vHigh * smoothstep(0.42, 0.55, uVeil.g)));
+  col = mix(col, max(uVeil * mix(1.35, 1.9, vId), uFlake) + vFlood, vWhite * (1.0 - vHigh * smoothstep(0.48, 0.57, uVeil.g)));
   gl_FragColor = vec4(col, a);`,
     "varying float vA, vStretch, vHigh, vWhite;\nvarying vec2 vFlakeAxis;",
   );

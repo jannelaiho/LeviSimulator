@@ -10,6 +10,7 @@ import { HANDS_QID, validHands } from "../src/hands/proto";
 import { TREE_QID, validTree } from "../src/fallentree/proto";
 import { HUSKY_QID, validHusky } from "../src/huskyrun/proto";
 import { ROADMOOSE_QID, validRoadMoose } from "../src/roadmoose/proto";
+import { HELI_QID, validHeli } from "../src/heli/proto";
 import { KNOCK_QID, SnowKeep, type SnowKeepSave, type SnowOut } from "../src/snowman/keep";
 import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom, type WireCall } from "./voice";
 import { VOICE_MSG_MAX } from "../src/voice/proto";
@@ -604,6 +605,7 @@ export class Room extends DurableObject<Env> {
     if (q.qid === TREE_QID && !validTree(q.op, q.data, now - c.born)) return;
     if (q.qid === HUSKY_QID && !validHusky(q.op, q.data)) return;
     if (q.qid === ROADMOOSE_QID && !validRoadMoose(q.op, q.data)) return;
+    if (q.qid === HELI_QID && !validHeli(q.op, q.data, c.a.s ?? null)) return;
     if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
     let snowOut: SnowOut[] = [];
     if (q.qid === KNOCK_QID) {

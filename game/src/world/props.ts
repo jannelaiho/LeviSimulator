@@ -6,6 +6,7 @@ import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
 import { artMaterial, artModel, artValue } from "../art/hooks";
+import { litSpruces } from "./litSpruces";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -1486,6 +1487,7 @@ export class Props {
   private decoratedSpruce(x: number, z: number, h: number, seed: number): void {
     const detailed = hiDetail() && Math.hypot(x - this.square[0], z - this.square[1]) < 200;
     this.put(P.spruce(Math.floor(seed * (detailed ? 4 : 3)), detailed), x, z, seed * 6, { s: h / 5, builder: this.far });
+    litSpruces.push(x, z, h);
     const g = this.y(x, z);
     const pal = seed < 0.5 ? WARM : MULTI;
     const turns = 5;
@@ -1537,6 +1539,7 @@ export class Props {
     const [x, z] = best;
     const g = this.y(x, z);
     this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
+    litSpruces.push(x, z, 12);
     const tree = artValue("squareTree", { lean: () => 0, starY: 12.3 });
     this.glowB
       .at(x, z)

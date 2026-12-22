@@ -13,7 +13,7 @@ uniform vec4 uProj;
 uniform vec2 uRes, uSlide;
 uniform mat4 uCam;
 uniform vec3 uSky, uHill, uSun;
-uniform float uNight, uOutdoor, uS, uAir;
+uniform float uNight, uOutdoor, uS, uAir, uFar;
 uniform vec4 uWeather; // lid of cloud, row of clouds, falling snow, aurora curtain
 uniform float uReach, uQueue;
 varying vec2 vUv;
@@ -140,7 +140,7 @@ void main() {
   // beside drawn ink, such as lettering, a second line would only thicken it
   seam *= smoothstep( 0.6, 0.9, darkest ) * step( 0.02, abs( g.a - 0.9 ) ) * ( 1.0 - smoothstep( 18.0, 60.0, dist ) );
   if ( ground ) seam = 0.0;
-  edge *= 1.0 - 0.82 * smoothstep( 30.0, 160.0, dist );
+  edge *= 1.0 - 0.82 * smoothstep( 30.0 * uFar, 160.0 * uFar, dist );
   c = mix( c, LINE, max( edge, seam ) * ( 1.0 - smoothstep( 0.25, 0.85, uReach / nearest ) ) );
   if ( uAir > 0.5 ) {
     vec4 air = texture2D( tAir, uv );
@@ -159,6 +159,7 @@ void main() {
 const PRINT = `
 uniform sampler2D tPlate;
 uniform vec2 uRes;
+uniform float uSoft;
 varying vec2 vUv;
 const vec3 L = vec3( 0.3, 0.59, 0.11 );
 void main() {
@@ -176,6 +177,11 @@ void main() {
     float wl = dot( w, L );
     m = wl < lo || wl > hi ? n : w;
   }
+  if ( uSoft > 0.0 ) {
+    vec2 h = 0.5 * t;
+    vec3 box = texture2D( tPlate, vUv + h ).rgb + texture2D( tPlate, vUv - h ).rgb + texture2D( tPlate, vUv + vec2( h.x, -h.y ) ).rgb + texture2D( tPlate, vUv + vec2( -h.x, h.y ) ).rgb;
+    m = mix( m, 0.25 * box, uSoft );
+  }
   gl_FragColor = vec4( m, 1.0 );
 }`;
 
@@ -189,6 +195,7 @@ export class StripScreen implements ArtScreen {
   private readonly printQuad: FullScreenQuad;
   private readonly air: Air;
   private readonly cloth = new Backdrop();
+  private readonly soft = { value: 0 };
 
   constructor(private readonly sun: THREE.Vector3) {
     clearHaze();
@@ -220,6 +227,7 @@ export class StripScreen implements ArtScreen {
         uNight: { value: 0 },
         uOutdoor: { value: 1 },
         uS: { value: 1 },
+        uFar: { value: 1 },
       },
     });
     this.drawQuad = new FullScreenQuad(this.draw);
@@ -229,7 +237,7 @@ export class StripScreen implements ArtScreen {
         depthWrite: false,
         vertexShader: VS,
         fragmentShader: PRINT,
-        uniforms: { tPlate: { value: this.plate.texture }, uRes },
+        uniforms: { tPlate: { value: this.plate.texture }, uRes, uSoft: this.soft },
       }),
     );
   }
@@ -244,6 +252,9 @@ export class StripScreen implements ArtScreen {
     this.air.setSize(w, h);
     (this.draw.uniforms.uRes.value as THREE.Vector2).set(w, h);
     this.draw.uniforms.uS.value = Math.max(0.6, h / 900);
+    const low = samples === 0;
+    this.soft.value = low ? 0.6 : 0;
+    this.draw.uniforms.uFar.value = low ? Math.min(1, Math.max(0.4, h / 900)) : 1;
   }
 
   render(renderer: THREE.WebGLRenderer, { dt, scene, camera: view, night, outdoor, lightSteps }: ArtFrame): void {

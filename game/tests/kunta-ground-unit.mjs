@@ -101,10 +101,10 @@ try {
 ok(refused, "a changed road shader is reported, not drawn wrong");
 
 for (const type of [0, 1, 2, 3]) {
-  const [near, far] = [false, true].map((f) => stripTree(type, f));
+  const [near, far, middle] = [0, 1, 2].map((lod) => stripTree(type, lod));
   const corners = (g) => g.getAttribute("position").count;
-  ok(corners(far) < corners(near), `tree ${type}: fewer triangles far away`);
-  for (const g of [near, far]) {
+  ok(corners(far) < corners(middle) && corners(middle) < corners(near), `tree ${type}: fewer triangles with every step away`);
+  for (const g of [near, middle, far]) {
     g.computeBoundingBox();
     const { min, max } = g.boundingBox;
     ok(min.y > -0.01 && max.y > 0.9 && max.y < 1.05, `tree ${type}: is one unit tall, not ${min.y} to ${max.y}`);

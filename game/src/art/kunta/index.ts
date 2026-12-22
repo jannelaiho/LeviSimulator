@@ -78,7 +78,7 @@ export default {
     footShadows: hide,
   },
   models: {
-    tree: (type, lod) => stripTree(type, lod > 0),
+    tree: stripTree,
     treeCards,
     villageSpruce: () => squareSpruce(5),
     bendBuilding: flattenBuilding,

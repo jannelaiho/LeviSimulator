@@ -202,10 +202,12 @@ function birch(s: Shapes, seg: number, far: boolean): void {
     );
 }
 
-export function stripTree(type: number, far: boolean): THREE.BufferGeometry {
+/** `lod` 0 is near, 2 the same tree with fewer sides, 1 far away. */
+export function stripTree(type: number, lod: number): THREE.BufferGeometry {
   const s = new Shapes(),
-    seg = far ? 5 : 8;
-  if (type === 0) candle(s, 0.1, far ? 3 : 6, seg, far ? 0 : 1);
+    far = lod === 1,
+    seg = far ? 5 : lod === 2 ? 6 : 8;
+  if (type === 0) candle(s, 0.1, far ? 3 : lod === 2 ? 4 : 6, seg, far ? 0 : 1);
   else if (type === 1) {
     // up on the fell a spruce is a post box of snow
     s.turn(

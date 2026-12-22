@@ -34,6 +34,8 @@ const SETTLE_S = 2;
 const SAME_SECS = 1.5;
 /** longer than a cake lying there goes unmentioned, plus a slow connection both ways */
 const CLASH_S = 6;
+/** a cake lying there is mentioned every REST_REPEAT_S, so an owner silent for this long was away */
+const AWAY_S = 4;
 const UNSEEN_S = 1;
 const PAY_LATE_S = 5;
 const PAY_RANGE_M = 25;
@@ -510,6 +512,7 @@ export class BarrowJob {
       return;
     }
     const b: Barrow = old ?? { owner: from, x: 0, z: 0, yaw: 0, cond: 100, secs: 0, ends: [0, 0], strain: 0, heard: 0 };
+    if (this.clash.owner === from && (!old || b.heard > AWAY_S)) this.clash.owner = 0;
     b.heard = 0;
     b.cond = d[1] / 10;
     b.secs = d[2] / 10;

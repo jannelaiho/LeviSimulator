@@ -242,6 +242,38 @@ for (const [away, keeper] of [
     `an owner back just after the friend inherited leaves one cake, and the friend is told whose it is ${wrong.slice(0, 4).join("; ")}`,
   );
 }
+{
+  const wrong = [];
+  let games = 0;
+  for (const lag of [0.1, 0.3, 0.6])
+    for (const [owner, friend] of [
+      [1, 2],
+      [2, 1],
+    ])
+      for (let back = 0.2; back < 3.2; back += 0.3)
+        for (let away = 0.5; away < 9; away += 0.25) {
+          const { w, a, b } = pair(owner, friend);
+          w.lag = lag;
+          walk(1, a, b);
+          w.run(3);
+          walk(0, a, b);
+          const offline = (secs) => {
+            a.online = false;
+            w.players = w.players.filter((p) => p !== a);
+            w.run(secs);
+            a.online = true;
+            w.players.push(a);
+          };
+          offline(11.6);
+          w.run(back);
+          offline(away);
+          w.run(14);
+          games++;
+          const cakes = [a, b].filter((p) => p.job.mine).length;
+          if (cakes !== 1) wrong.push(`${cakes} cakes: owner ${owner}, back ${back.toFixed(1)} s, away ${away.toFixed(2)} s, delay ${lag}`);
+        }
+  ok(!wrong.length, `an owner who drops off twice in a row leaves one cake (${wrong.length} of ${games} wrong) ${wrong.slice(0, 3).join("; ")}`);
+}
 for (const lag of [0.1, 0.3, 0.6]) {
   const { w, a, b } = pair();
   w.lag = lag;

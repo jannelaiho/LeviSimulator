@@ -14,7 +14,8 @@ import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, roadCheckRate, searchPoints 
 import { MASS, obbContact, resolve, type Body } from "./carPhysics";
 import { vehicleHooks } from "./vehicleHooks";
 import { towAccelScale, towLoad, towSpeedScale } from "./towLoad";
-import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash";
+import { blockLedge } from "./ledge";
+import { CAR_LEDGE_M, callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash";
 import { CAR_IN, carTraits, onLakeIce, stepSnowCar, type CarSpecLike, type CarSurface, type CarTraits } from "./snowCar";
 import { SKIS_KEY } from "./keyNames";
 import { featureAnchor } from "../place/anchors.ts";
@@ -715,10 +716,12 @@ function driveCar(s: SimState, v: VehicleState, sp: CarSpecLike, traits: CarTrai
   finishDrive(s, v, w, v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw), d.depth, dt, d.wrecked);
 }
 
+const FROM = { x: 0, z: 0 };
+
 function finishDrive(s: SimState, v: VehicleState, w: SimWorld, vl: number, depth: number, dt: number, wrecked: boolean): void {
   updateSink(v, depth, vl, dt);
   collideVehicle(s, v, w);
-  groundFollow(s, v, w, dt);
+  groundFollow(s, v, w, dt, FROM.x, FROM.z);
   v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
   if (v.damage >= 100 && !wrecked) toast(s, `The ${v.name} is wrecked. It limps on at walking pace, smoking like a sauna stove.`, "bad");
 }
@@ -727,6 +730,8 @@ function finishDrive(s: SimState, v: VehicleState, w: SimWorld, vl: number, dept
 const TRACKS_HOLD = 2.5;
 
 function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, dt: number): void {
+  FROM.x = v.x;
+  FROM.z = v.z;
   if (crashPre(s, v, w, dt)) return;
   if ((s.coldCrank ?? 0) > 0) {
     s.coldCrank! -= dt;
@@ -1070,9 +1075,12 @@ function stepLoose(s: SimState, v: VehicleState, w: SimWorld, dt: number): void 
   sw = Math.abs(sw) <= dw ? 0 : sw - Math.sign(sw) * dw;
   v.spinV = sw;
   v.yaw += sw * dt;
+  const ox = v.x,
+    oz = v.z;
   v.x += v.vx * dt;
   v.z += v.vz * dt;
   collideVehicle(s, v, w);
+  blockLedge(w, v, ox, oz, CAR_LEDGE_M);
   v.y = w.heightAt(v.x, v.z);
   v.speed = v.vx * fx + v.vz * fz;
   if (Math.hypot(v.vx, v.vz) < 0.03 && Math.abs(v.spinV ?? 0) < 0.02) {
@@ -1095,10 +1103,13 @@ function rollDriverless(s: SimState, v: VehicleState, w: SimWorld, dt: number): 
     nfz = -Math.cos(v.yaw);
   v.vx = nfx * sp;
   v.vz = nfz * sp;
+  const ox = v.x,
+    oz = v.z;
   v.x += v.vx * dt;
   v.z += v.vz * dt;
-  v.y = w.heightAt(v.x, v.z);
   collideVehicle(s, v, w);
+  blockLedge(w, v, ox, oz, CAR_LEDGE_M);
+  v.y = w.heightAt(v.x, v.z);
   v.speed = v.vx * nfx + v.vz * nfz;
   if (Math.abs(v.speed) < 0.05) {
     v.vx = v.vz = v.speed = 0;

@@ -1,6 +1,7 @@
 import { markWorldLoaded } from "./telemetry/errorsEarly";
 import "./ui/style.css";
 import { debugTargets } from "./player/actions";
+import { takeCarryOn } from "./art/styles";
 import { frameCap } from "./render/frameCap";
 import { startBackgroundTicker } from "./ui/bgTicker";
 import { bindInput } from "./boot/input";
@@ -59,6 +60,7 @@ async function main(): Promise<void> {
   startBackgroundTicker(() => loop.frame(performance.now() + g.run.virtMs, true));
   if (DEBUG) installDebugHandles(g, prompt);
   else g.host.finish(null);
+  if (takeCarryOn() && g.profiles.hasActive) g.profiles.play();
 }
 
 main();

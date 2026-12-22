@@ -8,7 +8,9 @@ export interface ArtChoice {
   load(): Promise<{ default: ArtStyle }>;
 }
 
+export const TODAY = "today";
 const KEY = "levisim.gfx.style";
+const CARRY_ON = "levisim.style.carryon";
 
 export const ART_STYLES: readonly ArtChoice[] = [
   { id: "anime", name: "Anime", ready: false, load: () => import("./anime") },
@@ -21,6 +23,16 @@ export function pickStyle(search: string, saved: string | null, styles = ART_STY
   return styles.find((s) => s.id === saved && s.ready) ?? null;
 }
 
+export function styleOptions(active: string, styles = ART_STYLES): [string, string][] {
+  return [[TODAY, "Today"], ...styles.filter((s) => s.ready || s.id === active).map((s): [string, string] => [s.id, s.name])];
+}
+
+export function addressWithoutStyle(href: string): string {
+  const url = new URL(href);
+  url.searchParams.delete("style");
+  return url.href;
+}
+
 function readSaved(): string | null {
   try {
     return localStorage.getItem(KEY);
@@ -29,12 +41,43 @@ function readSaved(): string | null {
   }
 }
 
+let active = TODAY;
+export const activeStyle = (): string => active;
+
 export async function loadArtStyle(): Promise<void> {
   const choice = pickStyle(location.search, readSaved());
   if (!choice) return;
   try {
     useArtStyle((await choice.load()).default);
+    active = choice.id;
   } catch (e) {
     console.error(`[art] could not start the "${choice.id}" style, showing today's look`, e);
+  }
+}
+
+/** Shaders, colours and models are built once at the start, so a new style needs a fresh page. */
+export function switchStyle(id: string, playing: boolean): void {
+  if (id === active) return;
+  try {
+    localStorage.setItem(KEY, id);
+    if (playing) sessionStorage.setItem(CARRY_ON, "1");
+  } catch {
+    // Without storage the address is the only way to carry the choice over the reload.
+    const url = new URL(addressWithoutStyle(location.href));
+    url.searchParams.set("style", id);
+    return location.replace(url.href);
+  }
+  const next = addressWithoutStyle(location.href);
+  if (next === location.href) location.reload();
+  else location.replace(next);
+}
+
+export function takeCarryOn(): boolean {
+  try {
+    const on = sessionStorage.getItem(CARRY_ON) === "1";
+    sessionStorage.removeItem(CARRY_ON);
+    return on;
+  } catch {
+    return false;
   }
 }

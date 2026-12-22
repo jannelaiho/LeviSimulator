@@ -463,7 +463,7 @@ export class Profiles {
     this.preview.dispose();
   }
 
-  private play(): void {
+  play(): void {
     const act = this.store.active;
     if (!act) return void this.newCharacter();
     this.menuOpen = false;

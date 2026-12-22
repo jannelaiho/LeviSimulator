@@ -1,7 +1,17 @@
-import { addSettingSlider, addSettingToggle } from "../ui/audioSettings";
+import { activeStyle, styleOptions, switchStyle } from "../art/styles";
+import { addSettingSelect, addSettingSlider, addSettingToggle } from "../ui/audioSettings";
 import { onPrefs, prefs, setPrefs } from "../ui/prefs";
 import { mountMarkerSetting } from "../ui/markers";
 import type { Game } from "./game";
+
+export const mountArtSetting = (playing: () => boolean, save: () => void): void => {
+  const options = styleOptions(activeStyle());
+  if (options.length < 2) return;
+  addSettingSelect("Art style", options, activeStyle, (id) => {
+    save();
+    switchStyle(id, playing());
+  });
+};
 
 export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">): void => {
   addSettingToggle(

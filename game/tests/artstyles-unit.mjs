@@ -11,7 +11,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { ART_STYLES, loadArtStyle, pickStyle, hooks } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { ART_STYLES, activeStyle, addressWithoutStyle, loadArtStyle, pickStyle, styleOptions, switchStyle, takeCarryOn, hooks } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let bad = 0;
 const ok = (cond, msg) => {
@@ -32,6 +34,13 @@ ok(pick("", "gone") === null, "a saved style that no longer exists is today's lo
 ok(pick("?style=wip", null) === "wip", "the address opens an unfinished style");
 ok(pick("?style=wip", "done") === "wip", "the address wins over the saved choice");
 ok(pick("?style=today", "done") === null, "?style=today forces today's look");
+const names = (active) =>
+  styleOptions(active, styles)
+    .map(([id]) => id)
+    .join();
+ok(names("today") === "today,done", "the settings list today and the finished styles");
+ok(names("wip") === "today,done,wip", "an unfinished style is listed only while it is open, so the player can leave it");
+ok(addressWithoutStyle("https://x.fi/?debug&style=wip&a=1#h") === "https://x.fi/?debug=&a=1#h", "the address keeps everything but the style");
 ok(new Set(ART_STYLES.map((s) => s.id)).size === ART_STYLES.length && !ART_STYLES.some((s) => s.id === "today"), "style ids are unique and not today");
 
 const load = async (search, change) => {
@@ -62,6 +71,38 @@ const first = `?style=${ART_STYLES[0].id}`;
   ok(hooks.artModel("tree") === undefined && hooks.artScreen() === null && hooks.artOnFrame() === undefined, "hooks the style leaves out are empty");
   const late = await load(first, async () => ({ default: {} }));
   ok(late.length === 1 && late[0].includes("before the art style was ready"), "a style put in place too late is refused");
+}
+
+{
+  const store = () => {
+    const kept = new Map();
+    return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  };
+  const go = [];
+  const at = (href) => {
+    globalThis.location = { href, search: new URL(href).search, reload: () => go.push("reload"), replace: (to) => go.push(to) };
+  };
+  const stub = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  const [saved, session] = [store(), store()];
+  stub("localStorage", saved);
+  stub("sessionStorage", session);
+  const other = ART_STYLES[1].id;
+  at("https://x.fi/");
+  switchStyle(activeStyle(), true);
+  ok(!go.length, "picking the style already shown does nothing");
+  switchStyle(other, true);
+  ok(go.pop() === "reload" && saved.getItem("levisim.gfx.style") === other, "a new style is saved and the page reloads");
+  ok(takeCarryOn() && !takeCarryOn(), "a switch in the middle of a trip carries on once");
+  at(`https://x.fi/?style=${other}`);
+  switchStyle("done", false);
+  ok(go.pop() === "https://x.fi/" && !takeCarryOn(), "a style in the address makes way for the choice, and the title screen stays");
+  const full = () => {
+    throw new Error("no storage");
+  };
+  stub("localStorage", { getItem: full, setItem: full });
+  at("https://x.fi/?a=1");
+  switchStyle("done", true);
+  ok(go.pop() === "https://x.fi/?a=1&style=done", "without storage the address carries the choice");
 }
 
 const src = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src");

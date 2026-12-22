@@ -39,7 +39,7 @@ import { FeatureHost } from "../features/host";
 import { FEATURES } from "../features/registry";
 import { DEBUG, type Game } from "./game";
 import { openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
-import { mountPlaySettings } from "./settings";
+import { mountArtSetting, mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
 import { replayIntro, startTrip } from "./trip";
 
@@ -111,6 +111,10 @@ export async function bootCore(g: Game): Promise<void> {
   g.help = new HelpScreen(g.hud.root);
   mountAudioSettings();
   mountQualitySetting();
+  mountArtSetting(
+    () => g.run.playing,
+    () => saveGame(g),
+  );
   g.controls = new Controls(renderer.domElement);
   g.avatar = new Avatar(f);
   g.avatar.heightAt = (x, z) => world.heightAt(x, z);

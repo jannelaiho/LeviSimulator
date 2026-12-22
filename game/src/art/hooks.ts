@@ -37,6 +37,17 @@ export interface ArtValues {
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   shadow: { size: number; bias: number; normalBias: number; radius: number };
   outline: { line: number; lineFar: number; ao: number };
+  buildings: {
+    /** Null keeps today's paint. */
+    wallColor: ((id: string, today: THREE.Color) => THREE.Color) | null;
+    trimColor: ((wall: THREE.Color) => THREE.Color) | null;
+    /** The longest piece of a ledge along a wall, so that it can follow a bent wall. */
+    ledgeM: number;
+    /** Icicles, log ends, specks in the plaster and the modelled eaves on the square, which hang on an unbent roof. */
+    trinkets: boolean;
+    /** How far away window frames and sills are drawn, in metres. */
+    trimRangeM: number;
+  };
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
   squareTree: { lean(height: number): number; starY: number };
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
@@ -48,8 +59,8 @@ export interface ArtBend {
   /** The middle of the building. */
   x: number;
   z: number;
-  /** Cuts long triangles from this vertex on, so that there is something to move. */
-  split(mesh: Builder, from: number): void;
+  /** Cuts long triangles from this vertex on, so that there is something to move. `peak` is the height of the finished roof. */
+  split(mesh: Builder, from: number, peak: number): void;
   /** Moves the point that starts at `pos[i]`. */
   move(pos: number[], i: number): void;
 }

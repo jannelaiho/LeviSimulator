@@ -3,10 +3,11 @@ import { featureAnchor } from "../place/anchors";
 import { defineFeature } from "../features/context";
 import { hiDetail } from "../render/quality";
 import { place } from "./mesh";
+import { BUILDING_ART } from "./buildingArt";
 
 export default defineFeature("winterEaves", {
   mount(ctx) {
-    if (!hiDetail()) return;
+    if (!hiDetail() || !BUILDING_ART.trinkets) return;
     const roof = ctx.world.roofs.get(featureAnchor("building.winterRoof"));
     if (!roof) return;
     const bays: THREE.Matrix4[] = [];

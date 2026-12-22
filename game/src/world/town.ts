@@ -14,6 +14,7 @@ import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, SNOW_SHADE, buildRoof } fr
 import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
+import { BUILDING_ART } from "./buildingArt";
 import { ParkingGroup } from "../render/parking";
 import { LOW_END, TOUCH } from "../ui/device";
 import { roofColorFor, wallColorFor } from "./buildingLook";
@@ -358,7 +359,6 @@ interface DetailChunk {
 }
 
 const TRIM_CHUNK = 120;
-const TRIM_RANGE = 280;
 
 interface EdgeFrame {
   ax: number;
@@ -661,7 +661,7 @@ export class Town {
       m.name = "building-trim";
       m.userData.noShadow = true;
       this.group.add(m);
-      this.details.push({ mesh: m, cx, cz, range: TRIM_RANGE, fine: true });
+      this.details.push({ mesh: m, cx, cz, range: BUILDING_ART.trimRangeM, fine: true });
     }
     for (const k of glo.map.keys()) {
       const [cx, cz] = glo.centre(k);
@@ -830,20 +830,26 @@ export class Town {
     const w = bend(bd.points, ground, ground + Math.max(2.4, bd.height || bd.levels * 3 || 3));
     const flat = [walls, roofs].map((b) => [b, b.pos.length] as const);
     const chunks = [det, glo, fine].map((c) => c.at(w.x, w.z)).map((b) => [b, b.mark()] as const);
-    const signs = this.signs.length;
+    const signs = this.signs.length,
+      hanging = this.hanging.length,
+      smoke = this.chimneys.length;
     this.buildOne(...args);
+    let peak = ground;
+    for (let i = flat[1]![1] + 1; i < roofs.pos.length; i += 3) peak = Math.max(peak, roofs.pos[i]!);
     for (const [b, from] of flat) {
-      w.split(b, from / 3);
+      w.split(b, from / 3, peak);
       for (let i = from; i < b.pos.length; i += 3) w.move(b.pos, i);
     }
     for (const [b, m] of chunks) b.bend(m, w.move);
-    for (const o of this.signs.slice(signs)) this.bendSign(o, w);
+    for (let i = smoke; i < this.chimneys.length; i += 3) w.move(this.chimneys, i);
+    for (const o of this.signs.slice(signs)) this.bendSign(o.position, w);
+    for (const o of this.hanging.slice(hanging)) this.bendSign(o, w);
   }
 
-  private bendSign(o: THREE.Object3D, w: ArtBend): void {
-    const p = [o.position.x, o.position.y, o.position.z];
+  private bendSign(at: { x: number; y: number; z: number }, w: ArtBend): void {
+    const p = [at.x, at.y, at.z];
     w.move(p, 0);
-    o.position.set(p[0]!, p[1]!, p[2]!);
+    [at.x, at.y, at.z] = p as [number, number, number];
   }
 
   private buildOne(
@@ -888,7 +894,7 @@ export class Town {
     if (coreAll && !lm) col.copy(LK.coreColor(bd.id));
     else if (!lm) col.set(wallColorFor(bd.id, bd.kind, bd.logs ?? bd.kind === "cabin") ?? col);
     col.multiplyScalar(0.92 + r() * 0.16);
-    const color = col.clone();
+    const color = BUILDING_ART.wallColor?.(bd.id, col) ?? col.clone();
     const top = ground + height;
     const banded = coreAll || lm === "levintori" || lm === "oldpals";
     if (!banded) addWalls(walls, pts, low - 0.5, top, ground, color);
@@ -1007,7 +1013,7 @@ export class Town {
           for (let s = 0.3; s < len - 0.3; s += 0.35 + r() * 0.9) {
             const t = s / len;
             const L = 0.08 + r() * r() * 0.7;
-            D.add(P.icicle, place(e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t + 0.02, e[2] + (e[5] - e[2]) * t, 0, 1, L, 1, m));
+            if (BUILDING_ART.trinkets) D.add(P.icicle, place(e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t + 0.02, e[2] + (e[5] - e[2]) * t, 0, 1, L, 1, m));
           }
         }
       if (centreDist < 420 && r() < 0.55) this.eaves.push(...info.eaves);
@@ -1213,7 +1219,7 @@ export class Town {
         if (convexEnd) board(D, F, len - w, len + dep, yb, yt, dep, cornerCL);
       }
 
-      if ((bd.logs ?? kind === "cabin") && len > 1.5) {
+      if (BUILDING_ART.trinkets && (bd.logs ?? kind === "cabin") && len > 1.5) {
         const k0 = Math.ceil((plinthTop - ground) / logH),
           k1 = Math.floor((top - ground) / logH) - 1;
         for (let k = k0; k <= k1; k++) {
@@ -1233,11 +1239,18 @@ export class Town {
                   [doorS + 8.4, len],
                 ]
               : [[0, len]];
-          for (const [s0, s1] of segs) if (s1 - s0 > 0.5) ledge(D, F, Math.max(0, s0), Math.min(len, s1), y - 0.16, y - 0.04, 0.08, beltC, true);
+          for (const [a, b] of segs) {
+            const s0 = Math.max(0, a),
+              s1 = Math.min(len, b);
+            if (b - a <= 0.5) continue;
+            const pieces = Math.max(1, Math.ceil((s1 - s0) / BUILDING_ART.ledgeM));
+            for (let p = 0; p < pieces; p++)
+              ledge(D, F, s0 + ((s1 - s0) * p) / pieces, s0 + ((s1 - s0) * (p + 1)) / pieces, y - 0.16, y - 0.04, 0.08, beltC, true);
+          }
         }
       }
 
-      if (st?.core.has(i) && len > 1.5) this.facadeSpecks(st.r, t, Fn, F, u0, len, ground, plinthTop, doorY, doorS, doorW, isDoor, store);
+      if (BUILDING_ART.trinkets && st?.core.has(i) && len > 1.5) this.facadeSpecks(st.r, t, Fn, F, u0, len, ground, plinthTop, doorY, doorS, doorW, isDoor, store);
       if (kind === "industrial") continue;
       this.facadeWindows(bd, hf, t, Fn, F, i, u0, len, ground, top, doorY, doorS, doorW, isDoor, store, trimC, sillC, ex.glaze);
     }
@@ -1301,6 +1314,7 @@ export class Town {
       plinthC.copy(LK.LOOK.stone);
     }
     if (bd.landmark === "hulluporo") beltC.set("#8e2a22");
+    if (BUILDING_ART.trimColor) for (const c of [trimC, sillC, beltC]) c.copy(BUILDING_ART.trimColor(color));
     const cornerCL = st?.coreAll || bd.landmark === "oldpals" ? LK.LOOK.white : cornerC;
     const logSide = color.clone().multiplyScalar(1.05);
     const logGrain = color.clone().lerp(new THREE.Color("#c9a06a"), 0.55);

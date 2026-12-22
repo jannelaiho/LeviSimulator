@@ -208,7 +208,7 @@ const DAY3 = 2 * 1440;
   ok(!!rules.state(s).sled && rules.inHeat(s, h), "a heat signed up for in time is still run after the derby closes");
   clock = 12 * g.DERBY_HEAT;
   rules.stepSled(s, 0.1);
-  ok(!rules.state(s).sled && /DNF/.test(texts(s)), "that heat still ends");
+  ok(!rules.state(s).sled && /[Dd]id not finish/.test(texts(s)), "that heat still ends");
 }
 
 {

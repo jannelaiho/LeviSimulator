@@ -363,7 +363,7 @@ export class Rules {
     if (hs.ach.includes(key)) return;
     hs.ach.push(key);
     s.stats.fun += 10;
-    this.toast(s, `🏆 Achievement: ${ACHIEVEMENTS[key] ?? key}`, "good");
+    s.events.push({ text: `🏆 Achievement: ${ACHIEVEMENTS[key] ?? key}`, kind: "good", after: true });
   }
 
   private attend(s: S, h: Happening): void {
@@ -433,7 +433,7 @@ export class Rules {
           if (live && close(22) && this.once(hs, h.id + ":foam")) {
             st.fun += 18;
             this.attend(s, h);
-            this.toast(s, "You dive into the foam in ski boots. You are now 40 % foam, 60 % joy.", "good");
+            this.toast(s, "You dive into the foam in ski boots. You are now 40% foam, 60% joy.", "good");
           }
           break;
         case "reindeer":
@@ -648,7 +648,7 @@ export class Rules {
     }
     if (run.still > 12 || run.t > 240 || Math.hypot(p.x - fx, p.z - fz) > sl.path.total + 150) {
       hs.run = null;
-      this.toast(s, "DNF. The course marshal shrugs and writes 'lost' on the clipboard.", "bad");
+      this.toast(s, "Did not finish. The course marshal shrugs and writes 'lost' on the clipboard.", "bad");
     }
     void commands;
   }
@@ -721,12 +721,12 @@ export class Rules {
     const hs = this.state(s);
     if (hs.run) {
       hs.run = null;
-      this.toast(s, "You ski out of the course and hand back the bib. The marshal writes 'DNF (sensible)' on the clipboard.", "info");
+      this.toast(s, "You ski out of the course and hand back the bib. The marshal writes 'did not finish (sensible)' on the clipboard.", "info");
       return true;
     }
     if (hs.sled && !hs.sled.done) {
       hs.sled = null;
-      this.toast(s, "You climb out of the sleigh. Your reindeer looks relieved and wanders off to eat lichen. DNF.", "info");
+      this.toast(s, "You climb out of the sleigh. Your reindeer looks relieved and wanders off to eat lichen. Did not finish.", "info");
       return true;
     }
     return false;
@@ -1001,7 +1001,7 @@ export class Rules {
           this.settleHeat(s, hs.heat);
         } else if (t > DERBY_HEAT - DERBY_LINEUP - 3) {
           hs.sled = null;
-          return this.toast(s, "DNF. The heat is over; your reindeer has unionised and refuses to continue.", "bad");
+          return this.toast(s, "Did not finish. The race is over; your reindeer has unionised and refuses to continue.", "bad");
         }
       }
     }
@@ -1116,11 +1116,11 @@ export class Rules {
       res.acc > 0.85
         ? "The whole bar sings the chorus back at you. A ski instructor cries into his lonkero."
         : res.acc > 0.65
-          ? "Solid! People are swaying. One guy lifts his lighter (it's a phone torch, it's 2026)."
+          ? "Solid! People are swaying. One guy lifts his lighter (it's a phone torch)."
           : res.acc > 0.4
             ? "Mixed reviews. The bartender turned the volume down 'by accident'."
             : "Brutal. A dog outside howls in sympathy. The crowd claps, mostly so it stops.";
-    let msg = `🎤 "${res.song}": ${res.score} pts (${Math.round(res.acc * 100)} % on beat, best combo ${res.combo}). ${crowd} Leaderboard place ${place}/${field.length + 1}.`;
+    let msg = `🎤 "${res.song}": ${res.score} pts (${Math.round(res.acc * 100)}% on beat, best combo ${res.combo}). ${crowd} Leaderboard place ${place}/${field.length + 1}.`;
     if (place === 1 && !k.paid) {
       k.paid = true;
       st.money += 50;
@@ -1165,7 +1165,7 @@ export class Rules {
         case "bigair": {
           const K = this.P.kicker;
           const a = hs.air && hs.air.id === h.id ? hs.air : null;
-          if (t >= 0 && !a && near(s, K.table[0], K.table[1], 12)) return { label: "Register for Big Air (free snowmobile tow to the in-run)", h };
+          if (t >= 0 && !a && near(s, K.table[0], K.table[1], 12)) return { label: "Register for Big Air (free snowmobile tow to the start)", h };
           if (a && a.phase === "result" && a.tries < AIR_TRIES && (near(s, K.land[0], K.land[1], 250) || near(s, K.table[0], K.table[1], 30)))
             return { label: `Snowmobile tow back up: jump ${a.tries + 1}/${AIR_TRIES}`, h };
           break;
@@ -1289,7 +1289,7 @@ export class Rules {
     if (st.intox > 40) this.toast(s, "Judge Hansi sniffs. 'Liquid courage, ja? Very traditional. Go.'", "drunk");
     this.toast(
       s,
-      `🎿 Jump ${a.tries + 1}/${AIR_TRIES}: you're on the in-run. Push off (W) and ride straight at the kicker under the green pillar. In the air: let go of W, then hold S = backflip, W = frontflip, A/D = spin. Land on your skis! Judges score air time + rotation.`,
+      `🎿 Jump ${a.tries + 1}/${AIR_TRIES}: you're at the top. Push off (W) and ride straight at the kicker under the green pillar. In the air: let go of W, then hold S = backflip, W = frontflip, A/D = spin. Land on your skis! Judges score air time + rotation.`,
       "good",
     );
     return true;

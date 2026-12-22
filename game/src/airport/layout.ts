@@ -104,6 +104,7 @@ export function airportLayout(): InteriorLayout {
   l.prop("nameBoard", DOORS_AT.x + 2.6, D / 2 - 1.6, { yaw: 0 });
   l.spot(-3.5, 4.2, -0.6, "talk", 0, "tour guide", { outfit: "ski", lowOff: true });
 
+  l.prop("mailPlane", 2.2, 2.4, { yaw: 0.35, y: 3.05, h: H });
   l.prop("tubeLights", 0, 0, { y: H, w: W - 2, d: D - 2, n: 4 });
   l.light(-5, H - 0.6, -3, "#f2f6ff", 2.6, 16);
   l.light(5, H - 0.6, -3, "#f2f6ff", 2.6, 16);

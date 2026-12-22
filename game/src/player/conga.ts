@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Command, SimInput, SimState } from "../sim";
 import { hourOfDay, TICK } from "../sim";
+import { CONGA_NPC_MAX } from "../sim/conga";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
@@ -874,7 +875,7 @@ export class CongaGlue {
     const cands = this.inCand.length;
     if (this.inT > 0 || dt <= 0) return;
     this.inT = 0.8 + Math.random() * 1.1;
-    if (!cands || n >= 14) {
+    if (!cands || n >= CONGA_NPC_MAX) {
       this.inCand.length = this.inCandPos.length = 0;
       return;
     }

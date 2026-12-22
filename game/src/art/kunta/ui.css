@@ -575,21 +575,6 @@
       var(--pen-in),
       inset 5px 0 0 var(--k-blue);
   }
-  .hold-skip {
-    padding: 6px 10px;
-    border-radius: var(--r);
-    background: var(--k-paper);
-    box-shadow: var(--pen);
-    color: var(--k-line);
-    text-shadow: none;
-  }
-  .hold-skip b {
-    background: var(--k-paper);
-    box-shadow: var(--pen);
-  }
-  .hold-skip b i {
-    background: var(--k-green);
-  }
   .money-pop {
     text-shadow: var(--outline);
   }
@@ -674,7 +659,9 @@
     background: var(--k-blue);
     color: var(--k-paper);
   }
-  .tc.arc :is(.tc-ph, .tc-items, .tc-menu):not(.dn) {
+  .tc.arc :is(.tc-ph, .tc-items, .tc-menu):not(.dn),
+  .tc[data-m="drive"] .b:is(.tc-h, .hb):not(.dn),
+  .tc[data-m="drive"][data-drive-action="exit"] .b.tc-e:not(.dn) {
     border-color: var(--k-line);
     background: var(--k-paper);
     background-clip: padding-box;

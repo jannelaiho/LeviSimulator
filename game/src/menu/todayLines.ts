@@ -58,7 +58,7 @@ export function goalsNow(data: Pick<DailyData, "top" | "cur">, today: number, st
 
 export function goalsLine(g: GoalsNow): string | null {
   if (!g.known) return null;
-  const streak = g.streak.n > 0 ? `${g.streak.n} day streak` : "";
+  const streak = g.streak.n > 0 ? `${g.streak.n}-day streak` : "";
   if (g.of > 0 && g.done >= g.of && streak && !g.streak.kept) return `Today's goals done · play today to keep your ${streak}`;
   if (g.of > 0 && g.done >= g.of) return `Today's goals done${streak ? ` · ${streak}` : ""}`;
   const head = g.done > 0 ? `${g.done} of ${g.of} goals done today` : "Three new goals today";

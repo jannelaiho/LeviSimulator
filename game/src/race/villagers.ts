@@ -48,7 +48,7 @@ export const VILLAGERS: readonly Villager[] = [
     look: 33,
     skill: skill(0.0052, 3.1, 21, 2.5, 55, 0.6),
     falls: 0.2,
-    hello: "I have a twenty minute break. Let's go.",
+    hello: "I have a twenty-minute break. Let's go.",
     win: "Back to work, then.",
     done: "I stopped for the view.",
   },

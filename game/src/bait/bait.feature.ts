@@ -17,7 +17,9 @@ export default defineFeature("bait", {
     const bears = ctx.npcs.bears;
     const profiles = ctx.get("profiles");
     let lastState: SimState | null = null;
+    // the bait on the ground stays in the count until a bear comes for it, so a reload gives it back
     const heldBy = (s: SimState): number => s.bait ?? 0;
+    const inPack = (s: SimState): number => heldBy(s) - (spot && !spot.sent ? 1 : 0);
 
     const geo = new THREE.SphereGeometry(0.16, 8, 6);
     const mat = new THREE.MeshLambertMaterial({ color: 0x8a5a3c });
@@ -35,7 +37,6 @@ export default defineFeature("bait", {
       if (spot || heldBy(s) < 1 || p.mode !== "walk" || !bears.okSpot(p.x, p.z, 0.35)) return false;
       const k = Math.random();
       spot = { x: p.x, z: p.z, age: 0, due: ARRIVE_S[0] + k * (ARRIVE_S[1] - ARRIVE_S[0]), sent: false };
-      s.bait = heldBy(s) - 1;
       bundle.position.set(p.x, ctx.world.heightAt(p.x, p.z) + 0.08, p.z);
       bundle.visible = true;
       ctx.toast("Bait out. Now keep your distance and wait. Bears have a good nose and no schedule.", "good");
@@ -76,7 +77,7 @@ export default defineFeature("bait", {
                   label: "Erä-Pöllö: bear bait (smoked fish and honey). Put it out in the forest, then wait",
                   short: "Bear bait",
                   price: BAIT_PRICE,
-                  note: heldBy(ctx.state()) ? `${heldBy(ctx.state())} in pack` : undefined,
+                  note: inPack(ctx.state()) > 0 ? `${inPack(ctx.state())} in pack` : undefined,
                 },
               ]
             : [],
@@ -84,7 +85,7 @@ export default defineFeature("bait", {
           if (e.id !== BUY) return false;
           const s = ctx.state();
           const st = s.stats;
-          if (!canCarryMore(heldBy(s))) ctx.toast(`You already carry ${BAIT_MAX}. The smell is making the counter guy sit very still.`, "info");
+          if (!canCarryMore(heldBy(s))) ctx.toast(`You already have ${BAIT_MAX}. The smell is making the counter guy sit very still.`, "info");
           else if (st.money < BAIT_PRICE) ctx.toast(`That's €${BAIT_PRICE}. You have €${Math.floor(st.money)}.`, "bad");
           else {
             st.money -= BAIT_PRICE;
@@ -116,13 +117,13 @@ export default defineFeature("bait", {
       const dist = Math.hypot(p.x - spot.x, p.z - spot.z);
       const out = bears.activeCount > 0;
       const step = baitStep(spot, dist, out);
+      if (step === "expire" && !spot.sent) s.bait = Math.max(0, heldBy(s) - 1);
       if (step === "expire" || (spot.sent && (!bears.bait || !sentBear?.active || sentBear.state === "killed"))) return clear();
       if (step !== "send") return;
       tryT -= f.dt;
       if (tryT > 0) return;
       tryT = 1;
       if (++tries > GIVE_UP_TRIES) {
-        f.state.bait = Math.min(BAIT_MAX, heldBy(f.state) + 1);
         clear();
         ctx.toast("No bear wants this spot. You pick the bait back up.", "info");
         return;
@@ -138,6 +139,7 @@ export default defineFeature("bait", {
         sentBear = bears.spawnAt(x, z, spot.x, spot.z);
         if (sentBear) {
           spot.sent = true;
+          s.bait = Math.max(0, heldBy(s) - 1);
           return;
         }
         bears.bait = null;

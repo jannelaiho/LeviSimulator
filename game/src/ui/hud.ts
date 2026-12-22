@@ -70,7 +70,7 @@ export class Hud {
       this.bars[k] = { fill, label: lab };
     }
     this.heat = el("div", "bar hud-heat", tl);
-    const hl = el("div", "", this.heat, "Heat");
+    const hl = el("div", "", this.heat, "Poliisi interest");
     const ht = el("div", "track", this.heat);
     const hf = el("div", "fill", ht);
     hf.style.background = "var(--bad)";
@@ -113,7 +113,7 @@ export class Hud {
     const heat = br ? br.heat : 0;
     if (heat > 0.5 || (br && br.policeComing)) {
       this.heat.style.display = "";
-      set("heat", heat, `Heat ${Math.round(heat)}${br?.policeComing ? " · police on the way" : ""}`);
+      set("heat", heat, `Poliisi interest ${Math.round(heat)}${br?.policeComing ? " · on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
     const euros = Math.floor(st.money);
     const nowM = performance.now();
@@ -351,7 +351,7 @@ export class Hud {
 }
 
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
-const lesserWait = (): boolean => choiceUp() || !!document.querySelector(".ph.show");
+const lesserWait = (): boolean => choiceUp() || document.documentElement.classList.contains("drive-moving") || !!document.querySelector(".ph.show");
 
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

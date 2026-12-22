@@ -5,6 +5,7 @@ import type { Dream } from "./dreamTypes";
 export type { Dream, DreamEnd } from "./dreamTypes";
 
 export const DREAM_CHANCE = 0.5;
+export const DREAM_HOUR = 2;
 export const DREAM_LEN = 75;
 export const HOME_R = 4;
 export const CAUGHT_R = 2.2;

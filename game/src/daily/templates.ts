@@ -73,7 +73,7 @@ export const TEMPLATES: Tpl[] = [
   T("e_sauna", "easy", "sauna", "Löyly Check", "Take a sauna. Top bench is optional, technically.", "sauna"),
   T("e_avanto", "easy", "sauna", "Cardiac Wake-Up", "Dip into the avanto. Your heart will reboot.", "avanto"),
   T("e_drive", "easy", "vehicles", "Keys Were In It", "Drive anything with an engine, or a kick.", "drove"),
-  T("e_kicksled", "easy", "vehicles", "Potkukelkka Commute", "Push a kicksled somewhere. Anywhere.", "v:kicksled"),
+  T("e_kicksled", "easy", "vehicles", "Potkukelkka Commute", "Push a kick sled somewhere. Anywhere.", "v:kicksled"),
   T("e_snowmobile", "easy", "vehicles", "Two-Stroke Errand", "Drive a snowmobile. Smell like one afterwards.", "v:snowmobile"),
   T("e_taxi", "easy", "vehicles", "Five Stars, Reluctantly", "Take a Ruber taxi. Tip in compliments.", "taxi"),
   T("e_xc", "easy", "slopes", "Kick and Glide", "Ski {n} on cross-country skis.", "km_xc", [1000, 2000], { ...KM, need: "xc" }),

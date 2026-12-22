@@ -169,7 +169,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     dur: 3,
     strength: 3,
     throwable: false,
-    hit: ["KRASH!", "CHAIR'D!", "WRESTLEMANIA!", "KA-RUNCH!"],
+    hit: ["KRASH!", "CHAIR'D!", "BODY SLAM!", "KA-RUNCH!"],
     breakText: "The chair explodes into kindling. Very wrestling. Much splinters.",
     snd: "clatter",
     pitch: 0.8,

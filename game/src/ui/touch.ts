@@ -5,13 +5,15 @@ import { equipShown } from "../equip/slot";
 import { PromptHider } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
+import { radioVolume, toggleRadio } from "../radio/api";
+import { QUIET_CSS, QUIET_MODES, TaskFold } from "./hudQuiet";
 import { closePopCard } from "./popCard";
 import { touchFullscreenEntry } from "./pwa";
 import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
-import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
+import { TouchModes, DANGER, driveActionOf, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
 import { audio } from "../audio";
 import type { TouchCtx } from "./touchTypes";
 export type { TouchCtx } from "./touchTypes";
@@ -243,12 +245,10 @@ html.touch:not(.phone) .net-chat{bottom:200px}
 html.touch:not(.phone) .net-chat-in{left:27%;width:46%;top:56px;bottom:auto;z-index:5}
 html.touch:not(.phone) .net-chat-in input{font-size:16px}
 html.touch:not(.phone) .net-chat.open{left:27%;width:46%;top:106px;bottom:auto;max-height:36vh;z-index:5}
-/* between the stick and the pedals: its answers are buttons too */
-@media (min-width:640px){
-html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{left:calc(166px/.66);right:calc(312px/.66);width:fit-content;max-width:none;margin:0 auto;transform:none;box-sizing:border-box}
+/* between the stick and the handbrake, above the horn: its answers are buttons too */
+html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{left:calc(156px/.66);right:calc(170px/.66);width:fit-content;max-width:none;margin:0 auto;transform:none;box-sizing:border-box}
+html.phone:has(.tc[data-m=drive][data-drive-action=context]:not(.tc-passenger)) .so-line{right:calc(204px/.66)}
 html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line .t{white-space:normal}
-}
-@media (min-width:640px) and (max-width:720px){html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{right:calc(282px/.66)}}
 /* 667 and 568 px wide phones */
 @media (max-width:720px){
 html.phone .hud-bl{bottom:136px}
@@ -313,6 +313,8 @@ export class TouchControls {
   private fBtn: HTMLDivElement;
   private cBtn: HTMLDivElement;
   private menuBtn: HTMLDivElement;
+  private bailEntry: HTMLDivElement;
+  private radioEntry: HTMLDivElement;
   private menuOpen = false;
   private menuT = 0;
   private stick: { id: number; x0: number; y0: number; keys: Set<string> } | null = null;
@@ -352,7 +354,7 @@ export class TouchControls {
   ) {
     const st = document.createElement("style");
     st.id = "touch-css";
-    st.textContent = CSS;
+    st.textContent = CSS + QUIET_CSS;
     document.head.append(st);
     this.el = document.createElement("div");
     this.el.className = "tc";
@@ -368,6 +370,14 @@ export class TouchControls {
     };
     this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
     this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
+    this.radioEntry = this.menuEntry(
+      MENU.radio,
+      () => {
+        toggleRadio();
+        this.nameRadio();
+      },
+      true,
+    );
     this.menuEntry(MENU.map, () => tapKey("KeyM"));
     this.menuEntry(MENU.chat, () => tapKey("KeyT"));
     for (const [label, open] of o.cards ?? []) this.menuEntry(label, open);
@@ -375,6 +385,9 @@ export class TouchControls {
     this.menuEntry(MENU.settings, () => document.querySelector<HTMLElement>(".snd-btn")?.click());
     touchFullscreenEntry(this.top, () => this.setMenu(false));
     if (o.toTitle) this.menuEntry(MENU.title, o.toTitle);
+    this.bailEntry = this.menuEntry("Bail out", () => {
+      if (driveActionOf(this.c.e) === "bail" || driveActionOf(this.c.e) === "exit") tapKey("KeyE");
+    });
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
@@ -475,6 +488,7 @@ export class TouchControls {
     addEventListener("pagehide", lose);
     addEventListener("orientationchange", lose);
     screen.orientation?.addEventListener?.("change", lose);
+    document.addEventListener("click", this.onTask, true);
     patchTexts();
   }
 
@@ -484,7 +498,7 @@ export class TouchControls {
     const on = c.playing;
     this.el.classList.toggle("on", on);
     if (!on) {
-      document.documentElement.classList.remove("tc-cov");
+      document.documentElement.classList.remove("tc-cov", "hud-quiet", "drive-moving", "task-open");
       if (this.stick) this.endStick();
       return;
     }
@@ -497,6 +511,7 @@ export class TouchControls {
     const card = PHONE && (!!c.card || sndOpen());
     const covered = c.overlay || c.wheel || card;
     const mode = this.m3.update(c, covered);
+    this.quietHud(c, mode);
     show(this.top, !covered && !game && !c.camera);
     show(this.act, !covered && !game && !c.camera);
     show(this.pad, !covered && game && !this.m3.padOwned);
@@ -552,9 +567,10 @@ export class TouchControls {
     if (now - this.wordsT > 250) {
       this.wordsT = now;
       this.words.now();
+      this.readTask();
       this.placePhone();
-      this.placeLeftPills();
       this.placeHeat();
+      this.placeLeftPills();
       if (PHONE) this.placeChat();
     }
     if (game && !this.m3.padOwned) this.buildPad(c);
@@ -565,9 +581,10 @@ export class TouchControls {
     const heat = document.querySelector<HTMLElement>(".drv-heat");
     const ui = heat?.offsetParent;
     if (!heat || !ui) return;
-    const map = document.querySelector<HTMLElement>(".minimap");
-    const under = PHONE && !!map?.offsetParent;
-    const by = under ? map : document.querySelector<HTMLElement>(".hud-tl");
+    const quiet = PHONE && document.documentElement.classList.contains("hud-quiet");
+    const map = quiet ? null : document.querySelector<HTMLElement>(".minimap");
+    const under = quiet || (PHONE && !!map?.offsetParent);
+    const by = map?.offsetParent && PHONE ? map : document.querySelector<HTMLElement>(".hud-tl");
     if (!by) return;
     const r = by.getBoundingClientRect(),
       o = ui.getBoundingClientRect();
@@ -616,7 +633,7 @@ export class TouchControls {
     return b;
   }
 
-  private menuEntry(label: string, run: () => void): void {
+  private menuEntry(label: string, run: () => void, stays = false): HTMLDivElement {
     const b = div("b", this.top);
     b.textContent = label;
     b.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), b.classList.add("dn")), { passive: false });
@@ -625,12 +642,58 @@ export class TouchControls {
       e.stopPropagation();
       if (!b.classList.contains("dn")) return;
       b.classList.remove("dn");
-      this.setMenu(false);
+      this.setMenu(stays);
       if (e.type === "touchend") run();
     };
     b.addEventListener("touchend", up, { passive: false });
     b.addEventListener("touchcancel", up, { passive: false });
+    return b;
   }
+
+  private radioName = "";
+  private nameRadio(): void {
+    const name = `${MENU.radio}: ${RADIO_LEVELS[radioVolume()]}`;
+    if (name !== this.radioName) this.radioEntry.textContent = this.radioName = name;
+  }
+
+  private bailName = "";
+  private quietHud(c: TouchCtx, mode: string): void {
+    const root = document.documentElement.classList;
+    const quiet = QUIET_MODES.has(mode);
+    if (root.contains("hud-quiet") !== quiet) {
+      root.toggle("hud-quiet", quiet);
+      this.wordsT = 0;
+    }
+    root.toggle("drive-moving", this.m3.moving);
+    root.toggle("task-open", quiet && this.fold.isOpen(performance.now()));
+    const bail = mode === "drive" && driveActionOf(c.e) === "bail";
+    show(this.bailEntry, bail);
+    show(this.radioEntry, !!c.radio);
+    if (!this.menuOpen) return;
+    const name = JUMP_OUT.test(c.e) ? "Jump out" : "Bail out";
+    if (bail && name !== this.bailName) this.bailEntry.textContent = this.bailName = name;
+  }
+
+  private fold = new TaskFold();
+  /** Reads what the cards hold, not what shows: folding hides some, which would count as a new task. */
+  private readTask(): void {
+    let task = "";
+    for (const q of document.querySelectorAll<HTMLElement>(".hud-tl .qt.show")) {
+      if (q.style.display === "none") continue;
+      task = `${q.querySelector(".qt-t")?.textContent ?? ""}|${q.querySelector(".qt-s")?.textContent ?? ""}`;
+      break;
+    }
+    this.fold.read(task, performance.now());
+    document.documentElement.classList.toggle("has-task", !!task);
+  }
+
+  private onTask = (e: Event): void => {
+    const root = document.documentElement.classList;
+    if (!PHONE || !root.contains("hud-quiet") || !(e.target as HTMLElement).closest?.(".hud-tl")) return;
+    const folded = !root.contains("task-open");
+    this.fold.open(performance.now());
+    if (folded) e.stopPropagation();
+  };
 
   private slideOff(b: HTMLDivElement, e: TouchEvent): void {
     if (b !== this.jumpBtn || !b.classList.contains("dn")) return;
@@ -688,6 +751,7 @@ export class TouchControls {
     document.documentElement.classList.toggle("tc-menu-open", on);
     clearTimeout(this.menuT);
     if (on) this.menuT = window.setTimeout(() => this.setMenu(false), 6000);
+    if (on) this.nameRadio();
   }
 
   private eSig: string | null = null;
@@ -820,7 +884,8 @@ export class TouchControls {
     const r = tr?.getBoundingClientRect(),
       root = this.el.getBoundingClientRect();
     // never off screen: a money plate that is momentarily wide (a long line in it) leaves the button where it was
-    const right = r && r.width ? Math.round(root.right - r.left + 8) : 12;
+    const quiet = PHONE && document.documentElement.classList.contains("hud-quiet");
+    const right = !quiet && r && r.width ? Math.round(root.right - r.left + 8) : 12;
     if (right > Math.min(220, root.width * 0.4)) return;
     const v = `${right}px`;
     if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
@@ -833,8 +898,9 @@ export class TouchControls {
   private tlB = "";
   private tlX = "";
   private placeLeftPills(): void {
-    const tl = document.querySelector<HTMLElement>(".hud-tl");
-    const r = tl?.getBoundingClientRect();
+    const map = PHONE && document.documentElement.classList.contains("hud-quiet") ? document.querySelector<HTMLElement>(".minimap") : null;
+    const under = map?.offsetParent ? map : document.querySelector<HTMLElement>(".hud-tl");
+    const r = under?.getBoundingClientRect();
     const root = this.el.getBoundingClientRect();
     if (!r || !r.height) return;
     const beside = r.bottom - root.top > root.height * 0.5;
@@ -856,7 +922,7 @@ export class TouchControls {
     if (tl && tl.width && tl.right > root.left + x) y = Math.max(y, tl.bottom - root.top + 8);
     const heat = document.querySelector(".drv-heat")?.getBoundingClientRect();
     if (heat && heat.width) y = Math.max(y, heat.bottom - root.top + 6);
-    for (const pill of this.el.querySelectorAll(".rad,.talk")) {
+    for (const pill of this.el.querySelectorAll(".talk")) {
       const r = pill.getBoundingClientRect();
       if (r.width && r.bottom - root.top > y) x = Math.max(x, r.right - root.left + 8);
     }
@@ -1126,6 +1192,7 @@ export class TouchControls {
 }
 
 const LOOK = 2.4;
+const RADIO_LEVELS = ["off", "low", "loud"];
 const GAME_AIM = 1.2;
 const R = 46;
 const DEAD = 0.14;
@@ -1163,6 +1230,7 @@ function shortQ(label: string): string {
 export const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICON = {
   door: svg('<path d="M6 21V3h12v18M3 21h18M14.5 12h.5"/>'),
+  out: svg('<path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/>'),
   car: svg('<path d="M3 16v-4l2.2-5h13.6L21 12v4zM3 12h18"/><circle cx="7" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/>'),
   lift: svg('<path d="M2 4l20 3M12 5.6V11M7 11h10v4H7zM8.5 15v4M15.5 15v4"/>'),
   talk: svg('<path d="M4 5h16v11H9.5L5 20v-4H4z"/>'),
@@ -1194,7 +1262,9 @@ export const ICON = {
   mic: svg('<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
 };
 export type IconName = keyof typeof ICON;
+const JUMP_OUT = /jump out/i;
 const E_ICONS: [RegExp, IconName][] = [
+  [/^get out$/, "out"],
   [/\b(jump off|let go|get off|stand up|bail out|step down)\b/, "down"],
   [/\b(get in|get out|drive|hop in|steal|ride along|taxi|take the wheel|bonnet|brush)\b/, "car"],
   [/\b(ride|lift|gondola|chairlift|board)\b/, "lift"],

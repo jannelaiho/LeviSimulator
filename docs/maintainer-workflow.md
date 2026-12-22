@@ -46,7 +46,7 @@ If the workflow run fails, it comments on the issue; report that. The workflow u
 secret: a classic token with the `project` scope, and while the repository is private also the `repo` scope.
 `tools/sync-board.sh` is what it runs.
 
-1. Fork the repo and create a branch.
+1. Create a branch from the latest `main`.
 2. Run the game locally (see the [README](../README.md#run-locally)).
 3. Keep the change focused: one fix or feature per pull request.
 4. Follow the [coding conventions](../CONVENTIONS.md).
@@ -116,12 +116,6 @@ The code was reformatted once by Biome in a single commit, listed in `.git-blame
 `tools/playtest-list.sh` prints what merged since the last published release and was not tried by hand, taken from
 each pull request's "Not verified" section. Releases go out by themselves, so run it once a day with `--since` set to a day
 ago and give the owner the list.
-
-## Open pull requests keep moving
-
-An open pull request always has active work: local checks running, a review in progress, a fix underway, or a named
-blocker written in the pull request. Opening it is not the end of the task. Author or reviewer, if you see an open
-pull request with none of these, take the next step or say what blocks it.
 
 ## Pull requests from forks
 

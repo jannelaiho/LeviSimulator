@@ -16,7 +16,8 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
 - Of two pull requests that conflict with each other, the one whose first clean review is older merges first. `test:pr` stops
   before its browser tests when another one goes first (`tools/merge-order.sh`, about 2 seconds) and names it: wait for its merge,
   merge `main` in, have the conflict reviewed, then run. `--ignore-order` is for a first one that is stuck. It also stops when
-  your branch conflicts with `main` itself: merge `main` in and have the conflict reviewed.
+  your branch conflicts with `main` itself: merge `main` in and have the conflict reviewed. A conflict in documents alone (Markdown
+  that is not an agent rule) only warns, since resolving it keeps the review and the record.
 - **Optional: run E2E on the owner's Mac.** With the owner's go-ahead, a cloud thread can start a Remote Control
   session on their Mac (folder `LeviSimulator`) and run `npm run test:pr` or `tools/run-e2e.sh` there: the browsers
   use the real GPU, 2 workers fit, and the out-of-memory crashes of the software-WebGL cloud container do not
@@ -42,11 +43,10 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   as flaky with its first run's output (`<test>.try1.log`); it is not proven again. `test:pr` then
   prints a "passed on retry" line, ends with `PASSED` and still posts its record, with a "Passed on retry: <test> (<check>; issue #N)"
   line under Checks and an open issue for the test (file a Bug, Priority medium, if none exists). A test that failed in the pool and then *skipped* alone (`timescale` below 10 fps on
-  software WebGL) counts the same: the solo run proved nothing, so the box is ticked with the line "Passed on retry: <test> (skipped alone; issue #N)". Run a test
+  software WebGL) counts the same: the solo run proved nothing, so add the line "Passed on retry: <test> (skipped alone; issue #N)". Run a test
   three times only when it failed alone.
 - **A flaky test or check is deleted, not quarantined** (owner's decision, 2026-12-12). When a test or one of its
-  checks fails intermittently, delete the test (or only that check, when the rest of the test is sound) and its
-  its header lines (they go with the file) in a pull request, and close its flake issue with a note. Do not add it
+  checks fails intermittently, delete the test (or only that check, when the rest of the test is sound) and its header lines (they go with the file) in a pull request, and close its flake issue with a note. Do not add it
   to `known-failures.txt` and do not stretch timeouts to keep it. Coverage lost this way is named under Not verified.
 - **Reviewers do not rerun tests.** They verify the recorded T0/T1 evidence.
 - **Known failures on main** are listed in `game/tests/e2e/known-failures.txt`, each with its issue. The runner
@@ -54,10 +54,10 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   check a listed failure. Run `main` only for an unlisted failure your change cannot have caused; if `main` fails
   too, file the issue and add the entry as its own commit in the pull request that found it (the `e2e` skill).
 - **If `main` moves after T1 passed,** rebase, verify the patch is unchanged and keep the result. Do not rerun
-  E2E solely because the base moved. A conflict resolution that changes code invalidates T1; one that touches only Markdown keeps it, and one in the shared e2e test lists (`covers.json`, `known-failures.txt`) that is exactly the union of both sides keeps the review but not the test:pr record.
+  E2E solely because the base moved. A conflict resolution that changes code invalidates T1; one that touches only Markdown (agent rules excepted) keeps it, and one in the shared e2e test lists (`covers.json`, `known-failures.txt`) that is exactly the union of both sides keeps the review but not the test:pr record.
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not retry it until it passes, and do not delete or
-weaken it in a pull request about something else (a flaky test goes in its own deleting pull request, see above). A test that also fails on `main` and has an open issue does not block the pull request: link the
-issue next to the output; `test:pr` passes and posts its record. Only a deterministic failure belongs in `known-failures.txt`; a flaky one is deleted.
+weaken it in a pull request about something else (a flaky test goes in its own deleting pull request, see above). A failure listed in
+`known-failures.txt` does not block the pull request: `test:pr` passes and posts its record; link the issue next to the output. Only a deterministic failure belongs in `known-failures.txt`; a flaky one is deleted.
 

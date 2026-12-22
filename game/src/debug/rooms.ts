@@ -1,14 +1,17 @@
 import * as THREE from "three";
+import { gigOn } from "../../../places/levi/content/interiors/band";
 import { airportLayout } from "../airport/layout";
+import { ART_STYLES } from "../art/styles";
 import { cabinLayout } from "../cabins/layout";
 import { type BuiltInterior, buildInterior } from "../interiors/build";
-import { strobeLevel } from "../interiors/clubFx";
+import { lampFrame } from "../interiors/lamps";
 import { makeCollider, makeLayout } from "../interiors/layout";
 import { InteriorLife } from "../interiors/life";
 import type { InteriorLayout, LayoutInput } from "../interiors/layoutTypes";
 import { loadBody } from "../npc/body/mesh";
 import { venueHasTag } from "../place/venues";
 import { Graphics } from "../render";
+import { configureRenderer } from "../render/configure";
 import { quality, type Tier } from "../render/quality";
 import type { WorldFeatures } from "../types";
 import { holdStill } from "./holdStill";
@@ -31,11 +34,15 @@ interface RoomShot {
   bar?: number;
 }
 
+const style = new URLSearchParams(location.search).get("style") ?? "today";
+if (style !== "today" && !ART_STYLES.some((s) => s.id === style))
+  throw new Error(`no art style "${style}": ${ART_STYLES.map((s) => s.id).join(", ")} or today`);
 await loadBody();
 const features: WorldFeatures = await (await fetch("/world/features.json")).json();
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.info.autoReset = false;
+configureRenderer(renderer);
 const scene = new THREE.Scene();
 const gfx = new Graphics(renderer, scene);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 200);
@@ -54,15 +61,6 @@ function layoutOf({ room, kind }: RoomShot): InteriorLayout {
   const outline = features.buildings.find((q) => q.venueId === room)?.points ?? [];
   const area = Math.abs(THREE.ShapeUtils.area(outline.map(([x, y]) => new THREE.Vector2(x, y))));
   return makeLayout({ id: room, kind: v.kind, name: v.name, area, own: venueHasTag(room, "playerHotel") });
-}
-
-function light(b: BuiltInterior, t: number, beat: number, bar: number): void {
-  for (const a of b.anims) a({ t, dt: 1 / 60, beat, bar });
-  for (const L of b.lights) {
-    if (L.fx === "disco") L.light.color.setHSL((t * 0.15 + L.phase) % 1, 1, 0.55);
-    if (L.fx === "disco" || L.fx === "pulse" || L.fx === "sweep") L.light.intensity = L.base * (0.4 + 0.8 * beat);
-    if (L.fx === "strobe") L.light.intensity = L.base * (0.03 + strobeLevel(bar, beat));
-  }
 }
 
 function draw(shot: RoomShot) {
@@ -90,10 +88,12 @@ function draw(shot: RoomShot) {
   const hour = shot.hour ?? 21;
   life.setLayout(lay);
   life.setHour(hour);
+  life.bandPlaying = lay.music === "arena" && gigOn(hour);
   life.see(camera, makeCollider(lay));
   life.update(t, beat);
   life.batch.group.visible = shot.people;
-  light(built, t, beat, bar);
+  for (const a of built.anims) a({ t, dt: 1 / 60, beat, bar });
+  lampFrame(built.lights, t, 1 / 60, beat, bar, 1);
   gfx.setHour(hour);
   scene.updateMatrixWorld(true);
   renderer.info.reset();

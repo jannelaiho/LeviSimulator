@@ -79,9 +79,9 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
   (camera and the point it looks at, room metres), `fov`, `hour` (21), `t` (seconds into the animations), `bar` (music bar, moves the club lights).
   Without a camera it looks in from the door. The JSON line of a picture lists the rooms' extents and the lamps, to place one.
 - `--gfx high,low`, `--style <id>`, `--flags a,b`, `--size 800x450`, `--empty` (no people).
-- The same command gives the same picture, byte for byte on software WebGL, so run it on both commits for a before and after pair.
+- The same command (same rooms, same order) gives the same picture, byte for byte on software WebGL, so run it on both commits for a before and after pair.
 - By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=manga` (`people=0` for an empty room).
-- It leaves out the player, the HUD, steam, the sauna's ice-hole water and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
+- It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
 
 ## Before and after pairs
 

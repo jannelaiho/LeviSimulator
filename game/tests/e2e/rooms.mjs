@@ -39,10 +39,13 @@ try {
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 600)));
+  page.on("console", (m) => (m.type() === "error" || m.text().startsWith("[flags] unknown")) && errors.push(m.text().slice(0, 600)));
   const query = new URLSearchParams({ style: opt.style, ...(opt.flags && { flags: opt.flags }) });
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/rooms.html?${query}`);
-  await page.waitForSelector("body[data-ready]", { state: "attached", timeout: 60000 });
+  await Promise.race([
+    page.waitForSelector("body[data-ready]", { state: "attached", timeout: 60000 }),
+    page.waitForEvent("pageerror", { timeout: 60000 }).then((e) => Promise.reject(e)),
+  ]);
   mkdirSync(out, { recursive: true });
   for (const tier of opt.gfx.split(",")) {
     for (const [i, spec] of opt.room.entries()) {

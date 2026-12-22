@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { FEAT, type Look } from "./rig";
+import { CHARACTER_BODY_ENABLED } from "../flags";
+import { castLook, type RoleName } from "./body/cast";
 import type { Rng } from "./rng";
 
 const C = (h: string) => new THREE.Color(h);
@@ -80,8 +82,8 @@ function vary(r: Rng, c: THREE.Color, amt = 1): THREE.Color {
   );
 }
 
-/** Make a look. Colors are shared Color objects (never mutate them). */
-export function makeLook(r: Rng, outfit: Outfit): Look {
+/** Make a look. Colors are shared Color objects (never mutate them). A role of null keeps a named character as rolled. */
+export function makeLook(r: Rng, outfit: Outfit, role?: RoleName | null): Look {
   const kid = outfit === "kid";
   const ski = outfit === "ski" || (kid && r.chance(0.5));
   const local = outfit === "local";
@@ -148,7 +150,8 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
     limb,
     seed: r.next(),
   };
-  return lookTweak ? lookTweak(look, outfit) : look;
+  const cast = CHARACTER_BODY_ENABLED && role !== null ? castLook(look, outfit, role) : look;
+  return lookTweak ? lookTweak(cast, outfit) : cast;
 }
 
 /** Optional outfit tweak (Santa hats at Christmas, student caps on Vappu, bundled up at −30). Must not use the Rng. */

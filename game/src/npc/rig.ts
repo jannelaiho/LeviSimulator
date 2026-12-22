@@ -6,11 +6,12 @@ import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth
 import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
-import type { Look } from "./rigTypes";
+import { FEAT, type Look } from "./rigTypes";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import { moved, unmoved, type Motion } from "./body/motion";
 import { FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
+export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
@@ -147,8 +148,10 @@ export interface Pose {
   xcSkiR: number;
 }
 export type SmokePose = Pose & { cig?: number; cigPuff?: number };
+/** How far the arms are free to rest, and where the idle pose left them: anything that moves an arm afterwards keeps it. */
+export type RestPose = Pose & { rest?: number; restArms?: number };
 export type HandPose = Pose & { held?: number; heldL?: boolean; heldTilt?: number };
-type AnimatedPose = SmokePose & HandPose;
+type AnimatedPose = SmokePose & HandPose & RestPose;
 export type BlendPose = Omit<AnimatedPose, "skis"> & { skis: number };
 type NumericPoseKey = {
   [K in keyof BlendPose]-?: NonNullable<BlendPose[K]> extends number ? K : never;
@@ -196,6 +199,8 @@ export const NUMERIC_POSE_KEYS = [
   "cigPuff",
   "held",
   "heldTilt",
+  "rest",
+  "restArms",
 ] as const satisfies readonly NumericPoseKey[];
 
 export const NEUTRAL_POSE: Readonly<Pose> = {
@@ -253,43 +258,13 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
 
 export function newPose(): Pose {
   const p: Pose = { ...NEUTRAL_POSE };
-  return Object.assign(p, { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0 });
+  return Object.assign(p, { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0, rest: 0, restArms: 0 });
 }
 const DEFAULT = newPose();
 export function resetPose(p: Pose): Pose {
   return Object.assign(p, DEFAULT);
 }
 
-export const FEAT = {
-  TWO_TONE: 1 << 0,
-  BEARD: 1 << 1,
-  MUSTACHE: 1 << 2,
-  BRAIDS: 1 << 3,
-  PONYTAIL: 1 << 4,
-  HAIR: 1 << 5,
-  SMILE: 1 << 6,
-  MOUTH_O: 1 << 7,
-  FLAT: 1 << 8,
-  GOGGLES_UP: 1 << 9,
-  POCKETS: 1 << 10,
-  REFLECT: 1 << 11,
-  FUR_TRIM: 1 << 12,
-  BACKPACK: 1 << 13,
-  PASS: 1 << 14,
-  MITTEN: 1 << 15,
-  GAITER: 1 << 16,
-  BUCKLES: 1 << 17,
-  STICKERS: 1 << 18,
-  CAN: 1 << 19,
-  STRIPE: 1 << 20,
-  CARGO: 1 << 21,
-  GLOVE: 1 << 22,
-  LACES: 1 << 23,
-  GLASS: 1 << 24,
-  /** hot-rod flame decals; local-only, set from the look (the wire feat holds 24 bits) and carried to the shader in the fraction of iParams.w */
-  FLAMES: 1 << 25,
-  GEAR_FLAMES: 1 << 26,
-} as const;
 const MOUTHS = FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;
 const DEFAULT_FEAT = FEAT.HAIR | FEAT.MITTEN | FEAT.SMILE | FEAT.LACES;
 const DEFAULT_HAIR = new THREE.Color("#4a3426");
@@ -1993,7 +1968,7 @@ export class CharacterBatch {
       this.bodyArm(body, i, x, y, z, pose, look, m);
       this.bodyLeg(body, i, pose, look, m);
     }
-    body.commit(level, look, this.bits, (this.bits & FEAT.FLAMES) !== 0, this.sway);
+    body.commit(level, look, this.bits, pose.expr, (this.bits & FEAT.FLAMES) !== 0, this.sway);
     if (pose.badge) {
       loc(Xm, Tm, 0, 0, -0.012, 0, 0, 0, "XYZ");
       this.put(PART.Badge, Xm, WHITE);

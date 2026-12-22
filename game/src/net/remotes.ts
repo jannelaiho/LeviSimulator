@@ -1,8 +1,8 @@
-import { NUM_KEYS, ROOT_KEYS } from "../player/poseKeys";
+import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
-import { CharacterBatch, newPose, type HandPose, type Look, type Pose } from "../npc/rig";
+import { CharacterBatch, newPose, type HandPose, type RestPose, type Look, type Pose } from "../npc/rig";
 import type { GateIn } from "../hands/timing";
 import {
   BOARD_SKID_EDGE,
@@ -979,6 +979,9 @@ export class RemotePlayer {
     this.pose.cup = tp.cup;
     this.pose.expr = tp.expr;
     this.pose.xc = tp.xc;
+    const rest = this.pose as RestPose,
+      restTarget = tp as RestPose;
+    for (const key of REST_KEYS) rest[key] = (rest[key] ?? 0) + ((restTarget[key] ?? 0) - (rest[key] ?? 0)) * a;
     const ph = this.pose as HandPose;
     ph.held = tph.held;
     ph.heldL = tph.heldL;

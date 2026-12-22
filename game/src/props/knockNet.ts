@@ -9,8 +9,14 @@ export const HOW_NAME: HowName[] = ["full", "head", "bend", "collapse"];
 export const angOf = (dx: number, dz: number): number => Math.round(Math.atan2(dx, dz) * 1000);
 export const dirOf = (a: number): [number, number] => [Math.sin(a / 1000), Math.cos(a / 1000)];
 
+const LIST_MS = 2000;
+const RETRY_TOK = 0.7;
+export const KEPT_LIFE_S = 60;
+
+type Message = number[] | (() => number[] | null);
+
 interface Pending {
-  data: number[];
+  data: Message;
   until: number;
   key?: string;
 }
@@ -20,21 +26,45 @@ export class KnockNet {
   private tokT = 0;
   private queue: Pending[] = [];
   private knocks: number[] = [];
+  private listUntil = 0;
   readonly stats = { sent: 0, recv: 0, dropped: 0 };
   onMsg: ((id: number, d: number[]) => void) | null = null;
+  readonly onRejoin: ((sameRoom: boolean) => void)[] = [];
+  private room = "";
+  resumed = false;
+  readonly onListed: (() => void)[] = [];
+  readonly onEcho: ((d: number[]) => void)[] = [];
 
   constructor(private net: Net) {
     const prev = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
       if (qid !== KNOCK_QID) return prev?.(id, nick, op, qid, data);
-      if (id === net.selfId || !Array.isArray(data) || !data.every((v) => typeof v === "number")) return;
+      if (!Array.isArray(data) || !data.every((v) => typeof v === "number")) return;
+      if (id === net.selfId && !this.listing) {
+        for (const f of this.onEcho) f(data as number[]);
+        return;
+      }
       this.stats.recv++;
       this.onMsg?.(id, data as number[]);
+    };
+    net.onWelcome = (room, resumed) => {
+      if (net.client.watch) return;
+      this.queue.length = 0;
+      this.knocks.length = 0;
+      this.listUntil = performance.now() + LIST_MS;
+      this.resumed = resumed;
+      const same = room === this.room;
+      this.room = room;
+      for (const f of this.onRejoin) f(same);
     };
   }
 
   get online(): boolean {
     return this.net.client.isOnline;
+  }
+  // the room lists what it keeps right after the welcome; nothing is sent meanwhile, so own ids then are never echoes
+  get listing(): boolean {
+    return this.listUntil > 0;
   }
   get selfId(): number {
     return this.net.selfId;
@@ -46,7 +76,7 @@ export class KnockNet {
     if (this.knocks.length > 30) this.knocks.splice(0, this.knocks.length - 30);
   }
 
-  send(data: number[], key?: string, life = 6): void {
+  send(data: Message, key?: string, life = 6): void {
     if (!this.online) return;
     const until = performance.now() + life * 1000;
     if (key) {
@@ -68,25 +98,39 @@ export class KnockNet {
     if (!this.online) {
       this.queue.length = 0;
       this.knocks.length = 0;
+      this.listUntil = 0;
       return;
     }
     const t = performance.now();
+    if (this.listing) {
+      if (t < this.listUntil) return;
+      this.listUntil = 0;
+      for (const f of this.onListed) f();
+    }
     this.tok = Math.min(2, this.tok + ((t - (this.tokT || t)) / 1000) * 0.8);
     this.tokT = t;
     while (this.tok >= 1) {
-      let data: number[] | null = null;
-      if (this.knocks.length) data = [1, ...this.knocks.splice(0, 6)];
-      else {
-        while (this.queue.length && this.queue[0].until < t) {
-          this.queue.shift();
-          this.stats.dropped++;
-        }
-        const q = this.queue.shift();
-        if (q) data = q.data;
+      const n = Math.min(6, this.knocks.length);
+      while (!n && this.queue.length && this.queue[0].until < t) {
+        this.queue.shift();
+        this.stats.dropped++;
       }
-      if (!data) break;
+      const next = this.queue[0]?.data;
+      const data = n ? [1, ...this.knocks.slice(0, n)] : typeof next === "function" ? next() : next;
+      if (!data) {
+        if (!next) break;
+        this.queue.shift();
+        continue;
+      }
+      if (!this.net.sendQuest("mark", KNOCK_QID, data)) {
+        // refused when other features spent the shared quest budget: try again a little later
+        this.tok = RETRY_TOK;
+        break;
+      }
+      if (n) this.knocks.splice(0, n);
+      else this.queue.shift();
       this.tok -= 1;
-      if (this.net.sendQuest("mark", KNOCK_QID, data)) this.stats.sent++;
+      this.stats.sent++;
     }
   }
 }

@@ -8,8 +8,11 @@ import { propPhysicsRegistry } from "../world/propPhysics";
 import { toast } from "../sim/state";
 import { reportScore } from "../scores/report";
 import { audio } from "../audio";
-import { angOf, type KnockNet } from "../props/knockNet";
-import { SNOW_ROOM_ID } from "./keep";
+import { angOf, KEPT_LIFE_S, type KnockNet } from "../props/knockNet";
+import { SNOW_ROOM_CAP, SNOW_ROOM_ID } from "./keep";
+
+type Told = "no" | "small" | "kept";
+const toldBy = (d: number[]): Told => ((d[4] & 3) === 3 ? "kept" : "small");
 
 export interface Snowman {
   key: string;
@@ -26,6 +29,10 @@ export interface Snowman {
   down: number;
   born: number;
   melt: boolean;
+  told: Told;
+  listed: boolean;
+  mySid: number;
+  turn: number;
 }
 
 const R = [0.45, 0.33, 0.24];
@@ -72,6 +79,7 @@ export class Snowmen {
   private views = new Map<string, View>();
   private cur: Snowman | null = null;
   rolling = false;
+  private gone: number[] = [];
   private nextSid = 1 + Math.floor(Math.random() * 1e6);
   private roll = { x: 0, z: 0, spin: 0 };
   private nextHandle = -10;
@@ -82,6 +90,9 @@ export class Snowmen {
   constructor(private o: SnowmenOptions) {
     this.group.name = "snowmen";
     o.scene.add(this.group);
+    o.net?.onRejoin.push((same) => this.rejoin(same));
+    o.net?.onListed.push(() => this.listed());
+    o.net?.onEcho.push((d) => this.echo(d));
     registerAction({
       id: "snowman:roll",
       priority: 125,
@@ -107,6 +118,66 @@ export class Snowmen {
         return c ? { x: c.x, z: c.z, r: R[0] * c.size } : null;
       },
     });
+  }
+
+  private rename(c: Snowman, owner: number, sid: number, mySid: number): void {
+    this.killView(c.key);
+    c.owner = owner;
+    c.sid = sid;
+    c.mySid = mySid;
+    c.key = owner === 0 ? `me:${sid}` : `${owner}:${sid}`;
+  }
+
+  private rejoin(sameRoom: boolean): void {
+    for (const c of this.list.slice()) {
+      if (c.mySid) this.rename(c, 0, c.mySid, 0);
+      if (c.owner !== 0) this.drop(c, false);
+      c.listed = false;
+      if (!sameRoom) c.told = "no";
+    }
+  }
+
+  private listed(): void {
+    this.gone.length = 0;
+    // a full room shows a new snowman without keeping it, so a missing one may still be standing
+    const full = this.list.length >= SNOW_ROOM_CAP;
+    for (const c of this.list.slice()) {
+      if (c.owner !== 0 || c.listed) continue;
+      if (!full && (c.told === "kept" || (c.told === "small" && this.o.net?.resumed))) this.drop(c, false);
+      else c.told = "no";
+    }
+    this.announceAll();
+  }
+
+  private echo(d: number[]): void {
+    if (d[0] !== 2) return;
+    const c = this.list.find((m) => (m.owner === 0 ? m.sid : m.mySid) === d[1]);
+    if (!c) {
+      if (this.gone.includes(d[1])) this.o.net?.send([4, d[1]], undefined, KEPT_LIFE_S);
+      return;
+    }
+    c.told = toldBy(d);
+    if (c.mySid) this.rename(c, 0, c.mySid, 0);
+  }
+
+  // the room's copy of an own snowman goes by the room's id until the room has given it back
+  private listedOwn(id: number, d: number[]): Snowman | undefined {
+    const net = this.o.net;
+    if (!net?.listing) return undefined;
+    const c = this.list.find(
+      (m) => m.owner === 0 && (id === net.selfId ? m.sid === d[1] : id === SNOW_ROOM_ID && Math.round(m.x * 100) === d[2] && Math.round(m.z * 100) === d[3]),
+    );
+    if (!c) return undefined;
+    c.listed = true;
+    c.told = toldBy(d);
+    if ((d[4] >> 2) & 8) c.down = 1;
+    if (id === SNOW_ROOM_ID) this.rename(c, SNOW_ROOM_ID, d[1], c.sid);
+    return c;
+  }
+
+  private tellGone(sid: number): void {
+    this.gone.push(sid);
+    this.o.net?.send([4, sid], undefined, KEPT_LIFE_S);
   }
 
   canBuild(s: SimState): boolean {
@@ -173,7 +244,12 @@ export class Snowmen {
         down: 0,
         born: performance.now(),
         melt: false,
+        told: "no",
+        listed: false,
+        mySid: 0,
+        turn: 0,
       };
+      c.turn = c.sid;
       this.list.push(c);
       this.cur = c;
       this.capMine();
@@ -263,27 +339,29 @@ export class Snowmen {
   }
 
   announce(c: Snowman): void {
-    if (c.owner !== 0 || !this.o.net) return;
-    this.o.net.send(
-      [
-        2,
-        c.sid,
-        Math.round(c.x * 100),
-        Math.round(c.z * 100),
-        c.stage + (c.decor | (c.down ? 8 : 0)) * 4 + Math.round(c.lean * 100 + 50) * 64,
-        Math.round(c.size * 100),
-      ],
-      c.key,
-      60,
+    const net = this.o.net;
+    if ((c.owner !== 0 && !c.mySid) || !net || net.listing) return;
+    const sid = c.mySid || c.sid;
+    net.send(
+      () => {
+        if (!this.list.includes(c)) return null;
+        const pose = c.stage + (c.decor | (c.down ? 8 : 0)) * 4 + Math.round(c.lean * 100 + 50) * 64;
+        return [2, sid, Math.round(c.x * 100), Math.round(c.z * 100), pose, Math.round(c.size * 100)];
+      },
+      `snowman:${sid}`,
+      KEPT_LIFE_S,
     );
   }
   announceAll(): void {
-    for (const c of this.list) if (c.owner === 0 && c.stage > 0) this.announce(c);
+    for (const c of this.list) if (c.stage > 0) this.announce(c);
   }
 
   receive(id: number, d: number[]): void {
     if (d[0] === 2 && d.length >= 6) {
-      const key = `${id}:${d[1]}`;
+      if (this.listedOwn(id, d)) return;
+      const mine = id === this.o.net?.selfId;
+      if (mine && this.gone.includes(d[1])) return this.tellGone(d[1]);
+      const key = mine ? `me:${d[1]}` : `${id}:${d[1]}`;
       let c = this.list.find((m) => m.key === key);
       const x = d[2] / 100,
         z = d[3] / 100;
@@ -292,7 +370,7 @@ export class Snowmen {
         if (this.list.length >= MAX_ALL) this.dropOldestRemote();
         c = {
           key,
-          owner: id,
+          owner: mine ? 0 : id,
           sid: d[1],
           x,
           z,
@@ -305,6 +383,10 @@ export class Snowmen {
           down: 0,
           born: performance.now(),
           melt: false,
+          told: mine ? toldBy(d) : "no",
+          listed: mine,
+          mySid: 0,
+          turn: d[1],
         };
         this.list.push(c);
       }
@@ -352,7 +434,7 @@ export class Snowmen {
       this.rolling = false;
     }
     this.killView(c.key);
-    if (tell && c.owner === 0) this.o.net?.send([4, c.sid]);
+    if (tell && c.owner === 0) this.tellGone(c.sid);
   }
 
   near2(x: number, z: number, r: number, out: Snowman[] = []): Snowman[] {
@@ -382,9 +464,11 @@ export class Snowmen {
         if (n > 0) pp.spawnSnowman(this.nextHandle--, c.x, c.y, c.z, rs.slice(0, n), dx, dz, speed, 0, false, n === 3 && !!(c.decor & 1), c.lean);
       }
     }
-    if (relay && this.o.net) {
-      const owner = c.owner === 0 ? this.o.net.selfId : c.owner;
-      this.o.net.send([3, owner, c.sid, angOf(dx, dz), Math.min(999, Math.round(speed * 10)) + (head ? 2000 : 0)]);
+    const net = this.o.net;
+    if (relay && net) {
+      const how = Math.min(999, Math.round(speed * 10)) + (head ? 2000 : 0);
+      net.send(() => [3, c.owner === 0 ? net.selfId : c.owner, c.sid, angOf(dx, dz), how], undefined, KEPT_LIFE_S);
+      if ((c.owner === 0 || c.mySid) && !head) this.gone.push(c.mySid || c.sid);
     }
     this.stats.knocked++;
     if (head) {
@@ -456,7 +540,7 @@ export class Snowmen {
       head.add(Object.assign(new THREE.Mesh(ROD, PAPER), { name: "cig" }));
       for (let i = 0; i < 3; i++) body.add(Object.assign(new THREE.Mesh(PEB, STONE), { name: `btn${i}` }));
       for (const ax of [-1, 1]) body.add(Object.assign(new THREE.Mesh(ROD, STICK), { name: `arm${ax}` }));
-      root.rotation.y = (c.sid * 2.399) % (Math.PI * 2);
+      root.rotation.y = (c.turn * 2.399) % (Math.PI * 2);
       this.group.add(root);
       v = { root, balls, head, body, sig: "" };
       this.views.set(c.key, v);

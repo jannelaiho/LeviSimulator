@@ -148,6 +148,14 @@ export class MeshBuilder {
     for (let i = 0; i < p.idx.length; i++) this.idx.push(base + p.idx[i]);
   }
 
+  mark(): [number, number] {
+    return [this.pos.length, this.opNum.length];
+  }
+  bend(from: [number, number], f: (pos: number[], i: number) => void): void {
+    for (let i = from[0]; i < this.pos.length; i += 3) f(this.pos, i);
+    for (let o = from[1]; o < this.opNum.length; o += OP) f(this.opNum, o + 12);
+  }
+
   private replay(): void {
     if (!this.ops.length) return;
     const raw = [this.pos, this.nor, this.col, this.uv, this.idx, this.extra];

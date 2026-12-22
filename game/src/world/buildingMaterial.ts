@@ -8,16 +8,15 @@ export function highDetailMaterial(
 ): void {
   const previous = material.onBeforeCompile;
   const baseKey = material.customProgramCacheKey();
-  function update() {
-    const active = hiDetail();
-    const key = active ? baseKey + suffix : baseKey;
-    material.customProgramCacheKey = () => key;
-    material.onBeforeCompile = (shader, renderer) => {
-      previous.call(material, shader, renderer);
-      if (active) extend(shader);
-    };
+  let active = hiDetail();
+  material.customProgramCacheKey = () => (active ? baseKey + suffix : baseKey);
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
+    if (active) extend(shader);
+  };
+  material.needsUpdate = true;
+  quality.onChange(() => {
+    active = hiDetail();
     material.needsUpdate = true;
-  }
-  update();
-  quality.onChange(update);
+  });
 }

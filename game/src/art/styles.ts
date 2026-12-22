@@ -13,8 +13,8 @@ const KEY = "levisim.gfx.style";
 const CARRY_ON = "levisim.style.carryon";
 
 export const ART_STYLES: readonly ArtChoice[] = [
-  { id: "anime", name: "Anime", ready: false, load: () => import("./anime") },
-  { id: "manga", name: "Manga cartoon", ready: false, load: () => import("./manga") },
+  { id: "anime", name: "Anime", ready: true, load: () => import("./anime") },
+  { id: "manga", name: "Manga cartoon", ready: true, load: () => import("./manga") },
 ];
 
 export function pickStyle(search: string, saved: string | null, styles = ART_STYLES): ArtChoice | null {

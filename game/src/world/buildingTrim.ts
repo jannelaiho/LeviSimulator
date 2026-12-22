@@ -1,5 +1,6 @@
 // Facade relief for town buildings: window casings, sills and drip caps (with snow), floor belts,
 import * as THREE from "three";
+import { BUILDING_ART } from "./buildingArt";
 import type { MeshBuilder } from "./mesh";
 
 export class WallFrame {
@@ -56,6 +57,8 @@ export function quadN(B: MeshBuilder, a: number[], b: number[], c: number[], d: 
   quadCols(B, a, b, c, d, col, col, col, col, n);
 }
 
+const part = (a: number[], b: number[], t: number): number[] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
 export function quadCols(
   B: MeshBuilder,
   a: number[],
@@ -67,7 +70,18 @@ export function quadCols(
   cc: THREE.Color,
   cd: THREE.Color,
   n: number[],
+  longest = BUILDING_ART.ledgeM,
 ): void {
+  const long = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  if (long > longest + 1e-3) {
+    const first = 1 / Math.ceil(long / longest - 1e-6);
+    const ab = part(a, b, first),
+      dc = part(d, c, first);
+    const cab = ca.clone().lerp(cb, first),
+      cdc = cd.clone().lerp(cc, first);
+    quadCols(B, a, ab, dc, d, ca, cab, cdc, cd, n, longest);
+    return quadCols(B, ab, b, c, dc, cab, cb, cc, cdc, n, longest);
+  }
   const base = B.count;
   B.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
   B.nor.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2]);
@@ -88,6 +102,7 @@ export function extrude(
   caps = 0,
   capCol?: THREE.Color,
   from = 0,
+  longest?: number,
 ): void {
   const n = prof.length / 2;
   for (let i = from; i < n - 1; i++) {
@@ -104,7 +119,7 @@ export function extrude(
     _n[1] = ny;
     _n[2] = F.nz * nd;
     const col = Array.isArray(cols) ? cols[Math.min(i, cols.length - 1)] : cols;
-    quadN(B, F.P(s0, y0, d0, _a), F.P(s1, y0, d0, _b), F.P(s1, y1, d1, _c), F.P(s0, y1, d1, _d), col, _n);
+    quadCols(B, F.P(s0, y0, d0, _a), F.P(s1, y0, d0, _b), F.P(s1, y1, d1, _c), F.P(s0, y1, d1, _d), col, col, col, col, _n, longest);
   }
   if (!caps) return;
   const cc = capCol ?? (Array.isArray(cols) ? cols[0] : cols);
@@ -179,8 +194,30 @@ export function windowKit(B: MeshBuilder, F: WallFrame, gx0: number, gx1: number
   snowLedge(B, F, gx0 - f - 0.06, gx1 + f + 0.06, sy, 0.16, 0.08, 3);
 }
 
-export function ledge(B: MeshBuilder, F: WallFrame, s0: number, s1: number, y0: number, y1: number, dep: number, col: THREE.Color, snow: boolean): void {
-  extrude(B, F, s0, s1, [0, y0, dep, y0 + Math.min(0.03, (y1 - y0) * 0.3), dep, y1, 0, y1 + 0.001], [col, col, snow ? SNOW_SIDE : col], 0);
+export function ledge(
+  B: MeshBuilder,
+  F: WallFrame,
+  s0: number,
+  s1: number,
+  y0: number,
+  y1: number,
+  dep: number,
+  col: THREE.Color,
+  snow: boolean,
+  longest?: number,
+): void {
+  extrude(
+    B,
+    F,
+    s0,
+    s1,
+    [0, y0, dep, y0 + Math.min(0.03, (y1 - y0) * 0.3), dep, y1, 0, y1 + 0.001],
+    [col, col, snow ? SNOW_SIDE : col],
+    0,
+    undefined,
+    0,
+    longest,
+  );
   if (snow) snowLedge(B, F, s0, s1, y1, dep, 0.05);
 }
 

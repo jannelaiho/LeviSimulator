@@ -676,6 +676,29 @@ for (const gap of [3, 10, 20]) {
   assert.ok(b.group().members.includes(-3), "a newcomer with a missing friend's number is not taken for them");
 }
 
+{
+  const r = three("relay");
+  r.a.ski(120);
+  assert.ok(r.a.pass(r.c));
+  r.c.ski(120);
+  assert.ok(r.c.pass(r.a));
+  r.pass(2);
+  r.c.close();
+  r.pass(1);
+  r.a.drop();
+  r.pass(2);
+  const d = r.player(3, "Newcomer");
+  r.pass(1);
+  r.a.resume();
+  assert.ok(d.join());
+  r.pass(1);
+  assert.ok(r.a.group().members.includes(-3), "nor by a leader who has just come back");
+  r.c.open();
+  r.pass(5);
+  agree("the missing friend and the newcomer both have a place", r.a, r.b, r.c, d);
+  assert.ok(r.a.group().legs.get(r.c.id) >= 100, "and the friend keeps the leg they skied");
+}
+
 for (const [away, back] of [
   ["close", "open"],
   ["drop", "resume"],

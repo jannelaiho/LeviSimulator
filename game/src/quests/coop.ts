@@ -95,6 +95,8 @@ const AWAY_GRACE = 45;
 const REJOIN_MAX = 40;
 const TOMB_S = 60;
 const JOIN_FRESH = 5;
+/** says in a join that the player asked at the giver, so nobody takes them for a missing friend; a text, because older versions read any number as a return */
+const NEWCOMER = "new";
 const LEAVE_REPEAT = 2;
 const FINISHED_S = 60;
 const REJOIN_ANSWER = 8;
@@ -262,7 +264,7 @@ export class Coop {
   join(g: Group): boolean {
     if (this.mine()) return false;
     this.dropped = null;
-    const ok = this.send("join", g.qid, [g.host]);
+    const ok = this.send("join", g.qid, [g.host, NEWCOMER]);
     if (ok) this.pending = { op: "join", qid: g.qid, t: now() };
     else this.h.toast("Couldn't reach the server. Try again in a moment.", "bad");
     return ok;
@@ -525,7 +527,7 @@ export class Coop {
     const self = this.self;
     const returning = typeof data[1] === "number";
     if (id !== self && returning && data[1] !== id && g.members.includes(id) && !this.same(g, id, nick)) this.vacate(g, id);
-    const before = id === self ? 0 : this.formerId(g, id, nick, returning ? (data[1] as number) : 0);
+    const before = id === self ? 0 : this.formerId(g, id, nick, data[1]);
     if (before) this.swapId(g, before, id);
     if (id !== self || !g.rejoinT) g.nicks.set(id, nick);
     if (before && g.members.includes(self)) this.h.toast(`📡 ${nick} is back in '${def.title}'.`, "good");
@@ -552,11 +554,12 @@ export class Coop {
     return;
   }
 
-  private formerId(g: Group, id: number, nick: string, oldId: number): number {
+  private formerId(g: Group, id: number, nick: string, told: unknown): number {
     if (g.members.includes(id)) return 0;
     const byNick = g.members.find((m) => m !== this.self && g.nicks.get(m) === nick && !this.present(g, m));
     if (byNick) return byNick;
-    if (!oldId && g.members.includes(-id) && now() - g.backAt < JOIN_FRESH) return -id;
+    const oldId = Number(told) || 0;
+    if (!oldId && told !== NEWCOMER && g.members.includes(-id) && now() - g.backAt < JOIN_FRESH) return -id;
     return oldId && oldId !== this.self && g.members.includes(oldId) && this.same(g, oldId, nick) ? oldId : 0;
   }
 

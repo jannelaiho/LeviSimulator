@@ -26,7 +26,7 @@ function place(v: VehicleState, c: LeftCar, w: SimWorld): void {
 }
 
 /** Makes my vehicles match what the others left near me. One that I drive, knock or mend becomes mine. */
-export function standLeftCars(s: SimState, cars: LeftCars, w: SimWorld): void {
+export function standLeftCars(s: SimState, cars: LeftCars, w: SimWorld, now: number): void {
   const d = driveOf(s);
   const p = s.player;
   const standing = new Set<string>();
@@ -41,7 +41,7 @@ export function standLeftCars(s: SimState, cars: LeftCars, w: SimWorld): void {
     if (!by) continue;
     const c = cars.others.get(by.key);
     if (v.id === d.current || isMoving(v) || reportOf(v) !== by.said) {
-      cars.take(by.key, v.id);
+      cars.take(by.key, v.id, now);
       v.leftBy = undefined;
       v.entered = true;
     } else if (!c || c.kind !== v.kind || c.color !== v.color || Math.hypot(c.x - p.x, c.z - p.z) > HIDE_M) {

@@ -73,7 +73,7 @@ const drive = (p, v) => {
       for (const p of room) {
         if (!online.has(p.id) || !p.cars) continue;
         p.cars.forget((id) => online.has(id), true);
-        g.standLeftCars(p.s, p.cars, flat);
+        g.standLeftCars(p.s, p.cars, flat, now);
         p.cars.tick(p.d.vehicles, p.d.current, p.id, now);
       }
     }
@@ -186,7 +186,7 @@ const drive = (p, v) => {
 
   fresh(A, 20);
   drive(C, C.d.vehicles[0]);
-  g.standLeftCars(C.s, C.cars, flat);
+  g.standLeftCars(C.s, C.cars, flat, now);
   B.cars.receive(3, 2, "leave", [A.d.vehicles[0].id, 1], now, -1);
   drive(B, B.d.vehicles[0]);
   run();
@@ -223,7 +223,7 @@ const drive = (p, v) => {
 
   fresh(A, 20);
   connect(C);
-  g.standLeftCars(C.s, C.cars, flat);
+  g.standLeftCars(C.s, C.cars, flat, now);
   C.cars.tick(C.d.vehicles, -1, 3, now);
   now += 1000;
   drive(A, A.d.vehicles[0]);
@@ -243,10 +243,49 @@ const drive = (p, v) => {
   run();
   ok(each(1) && room.every((p) => p.d.vehicles[0].x === 22), "and stands where it came to rest");
 
+  fresh(A, 20);
+  const wanted = A.d.vehicles[0];
+  drive(B, B.d.vehicles[0]);
+  g.standLeftCars(B.s, B.cars, flat, now);
+  B.cars.tick(B.d.vehicles, B.d.current, 2, now);
+  drive(A, wanted);
+  A.cars.receive(3, 1, "leave", [wanted.id, 1], now, wanted.id);
+  run();
+  out(A, 60);
+  out(B, 30);
+  run();
+  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 30), "an owner who has lost the car does not refuse it to the next one");
+
+  for (const p of room) p.d.vehicles = [];
+  run();
+  for (let i = 0; i < 6; i++) {
+    drive(B, g.makeVehicle(B.s, "car", 200 + i * 10, 5, 0, "#334455", flat));
+    out(B, 200 + i * 10);
+    run();
+  }
+  drive(A, g.makeVehicle(A.s, "car", 100, 5, 0, "#abcdef", flat));
+  out(A, 100);
+  run();
+  B.s.player.x = 100;
+  run();
+  B.d.vehicles.find((o) => o.leftBy).damage = 50;
+  run(30);
+  A.s.player.x = 100;
+  run();
+  ok(
+    A.d.vehicles.some((o) => o.color === "#abcdef" && o.damage === 50),
+    "the car touched last is shown to the others even by one who left six before",
+  );
+  for (const p of room) {
+    p.d.vehicles = [];
+    p.s.player.x = 0;
+  }
+  run(30);
+
   const mine = g.makeVehicle(A.s, "snowmobile", 9, 0, 0, "#112233", flat);
   mine.own = mine.entered = true;
   A.cars.receive(2, 1, "leave", [mine.id, 1], now, -1);
-  g.standLeftCars(A.s, A.cars, flat);
+  g.standLeftCars(A.s, A.cars, flat, now);
   ok(A.d.vehicles.includes(mine), "nobody can take away a vehicle that was never reported");
   A.d.vehicles = A.d.vehicles.filter((o) => o !== mine);
   for (let i = 100; i < 120; i++) A.cars.receive(2, 1, "mark", [i, "car:f4f6fb", 100, 100, 0, 0, 0, "0:0:0"], now, -1);

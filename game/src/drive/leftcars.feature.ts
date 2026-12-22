@@ -31,7 +31,7 @@ export default defineFeature("leftcars", {
       if (wait > 0) return;
       wait = CHECK_S;
       cars.forget(online, net.client.isOnline);
-      standLeftCars(f.state, cars, ctx.simWorld);
+      standLeftCars(f.state, cars, ctx.simWorld, performance.now());
       const d = driveOf(f.state);
       if (net.client.isOnline) cars.tick(d.vehicles, d.current, net.selfId, performance.now());
     });

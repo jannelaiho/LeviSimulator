@@ -18,6 +18,7 @@ import { findDef, FINDS, NETTED, PHONE_CALLS, type FindId } from "./finds";
 import { findModel, freeModel, type NetSite, netSite } from "./models";
 import { NET_LENGTH_M, type NetPlace, netPlace } from "./place";
 import { NET_EMOTE, netPose, PULL_RATE } from "./pose";
+import { ShownFinds } from "./shownFinds";
 import { cleanFishnet, findsOf, holdsCatch, netLine, netPhase, type NetPhase } from "./rules";
 import { heardLift, liftMessage } from "./wire";
 
@@ -33,18 +34,13 @@ const LOOK_S = 6;
 const MORE_FISH_S = 1.8;
 const MORE_FIND_S = 3.5;
 const SHOW_M = 160;
-const FIND_SHOWN_S = 9;
 const FIND_SIDE_M = 0.95;
+const FIND_APART_M = 1.6;
 const FIND_BACK_M = 0.45;
 const FRIEND_FIND_BACK_M = 1.05;
 const BUBBLE_UP_M = 0.15;
 const SET_RATE = 3.4;
 const CLEAR_M = 1.5;
-
-interface ShownFind {
-  model: THREE.Group;
-  t: number;
-}
 
 interface FishnetFeature {
   ctx: AppContext;
@@ -62,8 +58,8 @@ interface FishnetFeature {
   set: number | null;
   hasRing: boolean;
   state: SimState | null;
-  found: ShownFind | null;
-  friendFound: ShownFind | null;
+  found: ShownFinds;
+  friendsFound: ShownFinds;
   shelfAt: number;
 }
 
@@ -117,24 +113,15 @@ function useNet(st: FishnetFeature, s: SimState): void {
   }
 }
 
-function showFind(st: FishnetFeature, id: FindId, back: number, before: ShownFind | null): ShownFind {
-  if (before) freeModel(before.model);
+function showFind(st: FishnetFeature, id: FindId, back: number, finds: ShownFinds, who: number): void {
   const model = findModel(id);
+  const side = FIND_SIDE_M + finds.show(who, model) * FIND_APART_M;
   const { near, yaw, y } = st.place;
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
-  model.position.set(near.x + fz * FIND_SIDE_M - fx * back, y + 0.05, near.z - fx * FIND_SIDE_M - fz * back);
+  model.position.set(near.x + fz * side - fx * back, y + 0.05, near.z - fx * side - fz * back);
   model.rotation.y = yaw;
   st.ctx.scene.add(model);
-  return { model, t: FIND_SHOWN_S };
-}
-
-function agedFind(found: ShownFind | null, dt: number): ShownFind | null {
-  if (!found) return null;
-  found.t -= dt;
-  if (found.t > 0) return found;
-  freeModel(found.model);
-  return null;
 }
 
 function whereItGoes(s: SimState): string {
@@ -154,7 +141,7 @@ function pulled(st: FishnetFeature, s: SimState): void {
     say(st, `${fishName(n.last.fish)}.${end}`, n.left ? MORE_FISH_S : LINE_S);
     return;
   }
-  st.found = showFind(st, n.last.find, FIND_BACK_M, st.found);
+  showFind(st, n.last.find, FIND_BACK_M, st.found, 0);
   audio.play("cheer", null, { bus: "ui", gain: 0.25 });
   say(st, `That is not a fish. It is ${findDef(n.last.find).name}. ${whereItGoes(s)}${end}`, n.left ? MORE_FIND_S : LOOK_S);
 }
@@ -169,7 +156,7 @@ function friendPulled(st: FishnetFeature, id: number, op: string, data: readonly
   if (!item) return;
   audio.play("splash", { x: near.x, y, z: near.z }, { gain: 0.25 });
   if ("fish" in item) st.ice.flop(item.fish.sp, item.fish.kg, { x: near.x, y, z: near.z }, yaw + (id % 3) * 0.7);
-  else st.friendFound = showFind(st, item.find, FRIEND_FIND_BACK_M, st.friendFound);
+  else showFind(st, item.find, FRIEND_FIND_BACK_M, st.friendsFound, id);
   const words = "fish" in item ? `${fishName(item.fish)}.` : `That is not a fish. It is ${findDef(item.find).name}.`;
   if (!friend.visible) return;
   const pos = friend.head.clone();
@@ -278,8 +265,8 @@ function update(st: FishnetFeature, dt: number, s: SimState, eye: THREE.Vector3)
     noteSaved(st, s);
     st.ctx.get("profiles").save(s);
   }
-  st.found = agedFind(st.found, dt);
-  st.friendFound = agedFind(st.friendFound, dt);
+  st.found.update(dt);
+  st.friendsFound.update(dt);
   const { near } = st.place;
   st.site.group.visible = !s.interior && Math.hypot(near.x - eye.x, near.z - eye.z) < SHOW_M;
   const phase = phaseOf(st, s);
@@ -306,8 +293,8 @@ function mountNet(ctx: AppContext, ice: IceFishing): FishnetFeature | null {
     set: null,
     hasRing: false,
     state: null,
-    found: null,
-    friendFound: null,
+    found: new ShownFinds(freeModel),
+    friendsFound: new ShownFinds(freeModel),
     shelfAt: -1,
   };
   ctx.scene.add(st.site.group);
@@ -317,8 +304,8 @@ function mountNet(ctx: AppContext, ice: IceFishing): FishnetFeature | null {
   installPose(st);
   ctx.onDispose(() => {
     freeModel(st.site.group);
-    if (st.found) freeModel(st.found.model);
-    if (st.friendFound) freeModel(st.friendFound.model);
+    st.found.dispose();
+    st.friendsFound.dispose();
   });
   return st;
 }

@@ -140,7 +140,7 @@ export class LeftCars {
     } else if (op === "leave" && Array.isArray(data) && Number.isInteger(data[0])) {
       const owner = Number.isInteger(data[1]) ? data[1] : from;
       if (owner !== self) this.left(leftKey(owner, data[0]), from, self, owner, data.length > 1);
-      else if (data[0] === current) this.refuse.add(current);
+      else if (data[0] === current && !this.lost.has(current)) this.refuse.add(current);
       // tick then says it is gone as well, which overrules a last report of mine that crossed this message
       else if (this.said.has(data[0])) this.lost.add(data[0]);
     }
@@ -175,13 +175,14 @@ export class LeftCars {
   }
 
   /** The car is mine from now on, as my vehicle; everybody else hears it on a later tick. */
-  take(key: string, vehicle: number): void {
+  take(key: string, vehicle: number, now: number): void {
     const c = this.others.get(key);
     if (!c) {
       if (this.handed.has(key)) this.lost.add(vehicle);
       return;
     }
     this.others.delete(key);
+    this.drivenAt.set(vehicle, now);
     this.taken.set(key, { car: c.car, owner: c.owner, vehicle, said: c.said, heard: false, due: true });
   }
 

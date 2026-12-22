@@ -23,6 +23,7 @@ await build({
       `export { Guests, roomId, decorMask } from "./src/cabins/guests.ts";`,
       `export { FISHNET_QID, validNetLift, validQuest } from "./src/net/protocol.ts";`,
       `export { heardLift, liftMessage } from "./src/fishnet/wire.ts";`,
+      `export { ShownFinds } from "./src/fishnet/shownFinds.ts";`,
       `export { FISH_ORDER } from "./src/minigames/molkkyWire.ts";`,
       `export { iceField, lakeAt, thicknessAt } from "./src/sim/iceField.ts";`,
       `export { applyMinigameCommand, FISH } from "./src/sim/minigames.ts";`,
@@ -368,6 +369,23 @@ const liftAll = (s, today) => {
   ok(line(DAY + 1) === "Something is in your net", "a half-lifted net still has its menu line");
   liftAll(s, DAY + 1);
   ok(line(DAY + 1) === null, "an emptied net has no menu line");
+}
+
+{
+  const gone = [];
+  const finds = new g.ShownFinds((m) => gone.push(m));
+  ok(finds.show(7, "boot") === 0, "a friend's find lies by the net");
+  finds.update(4);
+  ok(finds.show(8, "phone") === 1 && gone.length === 0, "another friend's find lies beside it");
+  finds.update(4.9);
+  ok(gone.length === 0, "both lie there");
+  finds.update(0.2);
+  ok(gone.join() === "boot", "the first goes when its nine seconds are up");
+  ok(finds.show(9, "ring") === 0 && finds.show(8, "sock") === 1, "a free place is used again, and a friend's next find takes the place of the last");
+  ok(gone.join() === "boot,phone", "the find it replaced is freed");
+  for (let i = 20; i < 30; i++) ok(finds.show(i, `m${i}`) < 3, "a crowd's finds stay by the net");
+  finds.dispose();
+  ok(gone.length === 14 && new Set(gone).size === 14, "every find is freed once");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

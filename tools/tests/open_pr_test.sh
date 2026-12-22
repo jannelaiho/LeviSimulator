@@ -183,4 +183,17 @@ git config user.name Tester && git config user.email test@example.invalid
 (eval "$root/$fix") >/dev/null 2>&1 || { echo "FAIL the named command failed: $fix" >&2; exit 1; }
 run 0 --no-rebase
 
-printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits'
+# Leftover conflict markers stop the push and name the file; an underline of the same length does not.
+printf 'Title\n=======\n' >notes.md && g add notes.md && g commit -qm 'docs: underline'
+run 0 --no-rebase
+pushed=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
+printf '%s\n' '<<<<<<< HEAD' ours '=======' theirs '>>>>>>> main' >'left over.ts' && g add 'left over.ts' && g commit -qm 'feat: markers'
+run 2 --no-rebase
+grep -Fxq '  left over.ts' "$tmp/out" && ! grep -Fq 'notes.md' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the file with markers is not named' >&2; exit 1; }
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$pushed" ]] || { echo 'FAIL conflict markers were pushed' >&2; exit 1; }
+printf '%s\n' ours theirs '>>>>>>> main' >'left over.ts' && g commit -qam 'fix: half resolved'
+run 2 --no-rebase
+printf '%s\n' ours theirs >'left over.ts' && g commit -qam 'fix: resolved'
+run 0 --no-rebase
+
+printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits and leftover conflict markers'

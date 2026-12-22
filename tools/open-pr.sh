@@ -31,7 +31,8 @@ A branch rewritten since its last push (a rebase) is pushed with --force-with-le
   plain push) instead of rebasing, so a branch that may not be force-pushed, such as a cloud session's claude/… one,
   is never rewritten. A conflict aborts the merge and lists the files, like the rebase path.
 Nothing is pushed while a commit on the branch has an agent as author or committer, or carries a Co-authored-by or
-  Claude-Session trailer or a "generated with" line; tools/agent-commits.sh fix rewrites them.
+  Claude-Session trailer or a "generated with" line; tools/agent-commits.sh fix rewrites them. Nothing is pushed either
+  while a line the branch adds is a leftover conflict marker (<<<<<<<, ||||||| or >>>>>>>).
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
@@ -198,6 +199,19 @@ if [ "$status" -eq 1 ] && [ -n "$agent_commits" ]; then
   fail "nothing was pushed: these commits credit an agent. Run tools/agent-commits.sh fix $base_sha, then run this again"
 fi
 [ "$status" -eq 0 ] || fail "nothing was pushed: tools/agent-commits.sh could not check the commits"
+
+marked=$(git -C "$root" -c core.quotePath=false diff --no-ext-diff --no-textconv --no-color --no-renames -U0 --src-prefix=a/ --dst-prefix=b/ \
+  -G'^(<<<<<<<|>>>>>>>|[|]{7})' "$base_sha...HEAD") || fail "nothing was pushed: could not look for conflict markers"
+marked=$(printf '%s\n' "$marked" | awk '
+  /^diff --git / { header = 1 }
+  /^@@/ { header = 0 }
+  header && /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file) }
+  !header && /^\+(<<<<<<<|>>>>>>>|[|][|][|][|][|][|][|])([ \t\r]|$)/ && !seen[file]++ { print "  " file }
+')
+if [ -n "$marked" ]; then
+  printf 'open-pr: conflict markers are left in:\n%s\n' "$marked" >&2
+  fail "nothing was pushed. Resolve them, commit, then run this again"
+fi
 
 body_with_issue=
 if [ -n "$body_file" ]; then

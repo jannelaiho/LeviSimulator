@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ArtFrame, ArtScreen } from "../hooks";
+import { printMenus } from "./menus";
 import { INK_PASS } from "./page";
 import { clearHaze } from "./patch";
 import { SKY_INK } from "./sky";
@@ -72,6 +73,11 @@ float turning( float L ) {
 vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   // a material that draws its own ink writes this alpha; green is paper, and glass over it must not leave a grey
   if ( abs( g.a - 0.35 ) < 0.012 ) return vec2( 1.0 - smoothstep( 0.35, 0.65, g.g ), 1.0 );
+  // the same under a headlight or by a fire: its shade goes and its marks, in blue, stay
+  if ( g.a > 0.03 && g.a < 0.3 && g.r > 0.995 && g.b < 0.9 ) {
+    float lit = smoothstep( 0.0, 0.32, 1.0 - g.a / 0.3 );
+    return vec2( max( step( 0.5, g.b ), ( 1.0 - g.g ) * step( lit, 0.2 + 0.7 * vn( pg * 0.08 ) ) ), 1.0 );
+  }
   vec3 a = sqrt( clamp( g.rgb, 0.0, 1.0 ) );
   float lum = dot( a, vec3( 0.32, 0.53, 0.15 ) );
   float lamp = g.a < 0.35 ? clamp( 1.0 - g.a / 0.3, 0.0, 1.0 ) : 0.0;
@@ -282,6 +288,7 @@ export class MangaScreen implements ArtScreen {
     const stock = stockAt(night, outdoor);
     this.print.uniforms.uPaper.value = stock.paper;
     this.print.uniforms.uInk.value = stock.ink;
+    printMenus(stock);
     u.uNight.value = outdoor && night > 0.5 ? 1 : 0;
     u.uOutdoor.value = outdoor ? 1 : 0;
     u.uTime.value = time;

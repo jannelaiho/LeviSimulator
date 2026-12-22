@@ -28,6 +28,7 @@ export default defineFeature("snowForts", {
       };
     }
     snowball.builtForts = forts;
+    knock.builtForts = forts;
     ctx.onTick("afterStep", (t) => forts.tick(t.state));
     ctx.onFrame("afterVehicles", (f) => {
       if (!f.paused) forts.frame(f.dt);

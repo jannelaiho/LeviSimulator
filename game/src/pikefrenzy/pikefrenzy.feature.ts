@@ -10,11 +10,12 @@ declare module "../features/context" {
 
 export const PIKE_QID = "pike";
 const WON_KEY = "levi.pike.won";
-/** second field of a "done": the sender's own prize is paid, or the sender knows it was paid to somebody else, who may have left */
+/** second field of a "done": the prize is paid. A third field of 1 says to somebody else than the sender, who may have left */
 const PAID = 1;
-const PAID_TO_ANOTHER = 2;
-/** a jump of the clock this long (game minutes) in one frame is a sleep */
+/** a clock that jumps this long (game minutes) into another day in one frame has slept there */
 const SLEEP_MIN = 30;
+/** witnesses answer after a random wait up to this, so the first one spares the rest; well inside HOLD_S */
+const VOUCH_WAIT_MS = 500;
 const CAPTIONS = [
   "Giant pike. First on the ice. Do not ask for the weight, it will only get bigger.",
   "I was there when the pike came up. Ask anyone. Ask the pike.",
@@ -67,9 +68,20 @@ export default defineFeature("pikefrenzy", {
     let lastTime = -1;
     let sleptOffline = false;
     let paidDay = 0;
-    let vouch = false;
+    let vouchTimer = 0;
     const self = (): number => (net.client.isOnline ? net.selfId : 0);
     const winKey = (day: number): string => `${net.client.room}:${day}`;
+    const dropVouch = (): void => {
+      clearTimeout(vouchTimer);
+      vouchTimer = 0;
+    };
+    // a timer and not the frame: a witness in a background tab still answers before the newcomer is paid
+    const vouch = (): void => {
+      vouchTimer = window.setTimeout(() => {
+        vouchTimer = 0;
+        if (paidDay && net.client.isOnline && net.client.room === room && !net.sendQuest("done", PIKE_QID, [paidDay, PAID, 1])) vouch();
+      }, Math.random() * VOUCH_WAIT_MS);
+    };
     const live = (): boolean => !!pf.win && !pf.claims.decided(pf.win.day);
 
     ctx.get("minigames").whenLoaded((_m, i) => {
@@ -95,13 +107,16 @@ export default defineFeature("pikefrenzy", {
       if (qid !== PIKE_QID) return prevQ?.(id, nick, op, qid, data);
       const day = Number(data[0]);
       // only the day running now can be won: a made-up day from another client must not switch off later frenzies
-      if (op !== "done" || !Number.isInteger(day) || day !== pf.win?.day) return;
+      if (op !== "done" || !Number.isInteger(day) || (day !== pf.win?.day && day !== landed)) return;
       const had = landed === day;
-      const settled = data[1] === PAID || data[1] === PAID_TO_ANOTHER;
-      if (id !== self() && !pf.claims.won(day)) {
-        if (settled) paidDay = day;
-        else if (paidDay === day) {
-          vouch = true;
+      const settled = data[1] === PAID;
+      const wonHere = pf.claims.won(day) && wonKey === winKey(day);
+      if (id !== self() && !wonHere) {
+        if (settled) {
+          paidDay = day;
+          dropVouch();
+        } else if (paidDay === day) {
+          if (!vouchTimer) vouch();
           return;
         }
       }
@@ -111,7 +126,7 @@ export default defineFeature("pikefrenzy", {
           landed = 0;
           unsent = false;
         }
-        ctx.toast(`${(data[1] !== PAID_TO_ANOTHER && nick) || "Somebody"} landed the giant pike first!`, had ? "bad" : "info");
+        ctx.toast(`${(data[2] !== 1 && nick) || "Somebody"} landed the giant pike first!`, had ? "bad" : "info");
       }
     };
 
@@ -121,7 +136,7 @@ export default defineFeature("pikefrenzy", {
       if (net.client.isOnline) {
         dayShift = worldClock.dayShift;
         sleptOffline = false;
-      } else if (lastTime >= 0 && f.state.time - lastTime > SLEEP_MIN) sleptOffline = true;
+      } else if (lastTime >= 0 && f.state.time - lastTime > SLEEP_MIN && Math.floor(f.state.time / 1440) > Math.floor(lastTime / 1440)) sleptOffline = true;
       lastTime = f.state.time;
       const t = f.state.time + dayShift * 1440;
       nowT = t;
@@ -132,7 +147,7 @@ export default defineFeature("pikefrenzy", {
         room = net.client.room;
         pf.claims.changeRoom();
         paidDay = 0;
-        vouch = false;
+        dropVouch();
       }
       if (w && w !== restored && net.client.isOnline) {
         restored = w;
@@ -142,7 +157,6 @@ export default defineFeature("pikefrenzy", {
         const here = net.remotes.map.size > 0 && wonKey === winKey(w.day);
         if (!here || net.sendQuest("done", PIKE_QID, [w.day, PAID])) remindAt = nowSec() + REMIND_S;
       }
-      if (vouch && (paidDay !== w?.day || net.sendQuest("done", PIKE_QID, [paidDay, PAID_TO_ANOTHER]))) vouch = false;
       if (unsent && landed && (!net.client.isOnline || net.sendQuest("done", PIKE_QID, [landed]))) {
         unsent = false;
         // the trip's day has left the room's behind: a win for this player only
@@ -185,6 +199,7 @@ export default defineFeature("pikefrenzy", {
     ctx.debug("pikefrenzy", { pf, camp: () => ice?.camp ?? null, force: () => pf.force(nowT) });
     ctx.onDispose(() => {
       gone = true;
+      dropVouch();
       events.pikeTarget = null;
       net.onQuest = prevQ;
       if (ice) {

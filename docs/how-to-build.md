@@ -215,7 +215,7 @@ Plain Node scripts (`*-unit.mjs`) that import the simulation and pure functions.
 
 ## Building it with AI agents
 
-The owner talks to one coordinator agent in a project chat. The coordinator files issues and starts a separate cloud agent thread for each piece of work. Threads code, test, get an independent review and merge themselves. The owner decides direction, judges look and feel, answers decision cards and presses release.
+The owner talks to one coordinator agent in a project chat. The coordinator files issues and starts a separate cloud agent thread for each piece of work. Threads code, test, get an independent review and merge themselves. The owner decides direction, judges look and feel, and answers decision cards.
 
 ### The life of one change
 
@@ -225,7 +225,7 @@ The owner talks to one coordinator agent in a project chat. The coordinator file
 4. **T0, then a draft pull request** opened by a helper script that links the issue with `Closes #N` and fills the template: what changed in player words, what was run, screenshots, what was not verified, and release-note lines.
 5. **Independent review, then T1.** A separate review agent, which did not write the code, reviews the exact head commit and posts findings on the lines plus a verdict. A blocking finding starts a short fix loop that re-runs only the affected tests, the reviewer checks only the delta, and the full T1 run happens once the review is clean.
 6. **Merge by label.** The thread marks the PR ready and adds a `ready to merge` label. A GitHub workflow checks for a review on that head with "no blocking findings", a test-run record for the same patch (posted by the local test command) and a closing issue reference, then squash-merges it into `main` and deletes the branch. A rebase onto a newer `main` that replays cleanly keeps the review. Changes to workflows themselves are merged by the owner.
-7. **Release by a person.** Releases are a GitHub Release tagged `vX.Y.Z`, which triggers the deploy workflow. Agents prepare release notes but never deploy on their own initiative.
+7. **Release by itself.** After a merge a workflow runs the checks on `main`; when they pass, it publishes that commit as a GitHub Release tagged `vX.Y.Z` with its notes and deploys it. A failure files an urgent issue, a deploy that fails twice also pauses releases, and one button goes back a version. Agents never deploy by hand on their own initiative. (Until 22 December 2026 the owner pressed publish.)
 8. **Workflow notes.** Each thread ends its report with the friction it hit, and files an issue for each concrete improvement, so the process improves itself.
 
 ### The rules file (CLAUDE.md)
@@ -233,7 +233,7 @@ The owner talks to one coordinator agent in a project chat. The coordinator file
 A root `CLAUDE.md` (also linked as `AGENTS.md` for other tools) is the agents' contract. Keep it short and concrete; put long procedures into skills that load only when needed (e2e, review, release, integrate, switch-on, look). Ours covers:
 
 - the project map and the architecture rules that agents get wrong (coordinates, ground height, controls, protocol compatibility, stable ids, feature registration);
-- a **Never do** list: no deploys without an explicit go-ahead, no secrets read or printed, no calls to the paid or rate-limited data API, no real names for made-up things, only CC0 or own assets, no new costs, no voice recording, no history rewrites, no broad process kills;
+- a **Never do** list: no deploys by hand without an explicit go-ahead, no secrets read or printed, no calls to the paid or rate-limited data API, no real names for made-up things, only CC0 or own assets, no new costs, no voice recording, no history rewrites, no broad process kills;
 - the workflow above, the test tiers, and what a pull request must say;
 - house rules for the game: minimal HUD, realistic effects, touch as a first-class input, Low graphics as a real tier.
 
@@ -273,7 +273,7 @@ More lessons:
 - **Write the why into the rules.** An agent that knows why a rule exists applies it to cases the rule did not name.
 - **Every reply ends with workflow notes.** Friction found once is cheap to fix; friction found by every thread is expensive.
 - **A pull request is never a stopping point.** An open PR always has checks running, a review in progress, a fix underway, or a named blocker in its description.
-- **Keep one person in the loop for taste and release.** Agents are good at the pipeline; how the game feels and when it ships stay human calls.
+- **Keep one person in the loop for taste.** Agents are good at the pipeline; how the game feels stays a human call. Start with releases a person publishes, and automate them once the checks on `main` have earned it.
 
 ## Starter checklist for your own game
 
@@ -290,5 +290,5 @@ More lessons:
 - [ ] Write `CLAUDE.md`: project map, architecture rules, a Never-do list, the workflow, test tiers, PR contents. Move long procedures into skills.
 - [ ] Add scripts for issue creation (type and priority required), opening PRs, posting reviews and merging, plus a label-driven merge workflow that checks for an independent review on the head commit.
 - [ ] Require an issue for every piece of work and a closing reference on every PR.
-- [ ] Keep deploys behind a human-published release; never let an agent deploy on its own.
+- [ ] Start with deploys behind a human-published release; automate it later with checks on `main`, a pause and a way back. Never let an agent deploy on its own.
 - [ ] End every agent task with workflow notes and file issues for the fixes.

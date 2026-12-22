@@ -6,7 +6,7 @@ import { equipped, inHand, type EquipCtx, type Equipped } from "../sim/equipped"
 import type { ItemId } from "../sim/types";
 import { TUBE } from "../sledhill/physics";
 import { TOUCH } from "../ui/device";
-import { ICON } from "../ui/touch";
+import { ICON } from "../ui/touchIcons";
 import { equipShown, skisHint, slotIcon, slotName, slotVerb } from "./slot";
 
 const CSS = `

@@ -1,9 +1,8 @@
 import { build } from "esbuild";
 
 const out = await build({
-  stdin: { contents: `export * from "./src/ui/touchIcons.ts"; export { iconFor } from "./src/ui/touch.ts";`, resolveDir: process.cwd(), loader: "ts" },
+  stdin: { contents: `export * from "./src/ui/touchIcons.ts";`, resolveDir: process.cwd(), loader: "ts" },
   bundle: true,
-  nodePaths: [`${process.cwd()}/node_modules`],
   format: "esm",
   platform: "node",
   write: false,

@@ -11,7 +11,7 @@ import { closePopCard } from "./popCard";
 import { touchFullscreenEntry } from "./pwa";
 import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
-import { setPicture, svg } from "./touchIcons";
+import { ICON, type IconName, iconFor, setPicture } from "./touchIcons";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, driveActionOf, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
@@ -1222,66 +1222,7 @@ function shortQ(label: string): string {
   return label.length <= 9 ? label : label.split(" ")[0];
 }
 
-export const ICON = {
-  door: svg('<path d="M6 21V3h12v18M3 21h18M14.5 12h.5"/>'),
-  out: svg('<path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/>'),
-  car: svg('<path d="M3 16v-4l2.2-5h13.6L21 12v4zM3 12h18"/><circle cx="7" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/>'),
-  lift: svg('<path d="M2 4l20 3M12 5.6V11M7 11h10v4H7zM8.5 15v4M15.5 15v4"/>'),
-  talk: svg('<path d="M4 5h16v11H9.5L5 20v-4H4z"/>'),
-  buy: svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8M7 11h6.5M7 13.5h6.5"/>'),
-  seat: svg('<path d="M7 3v9h10V3M5 12h14M7 12v9M17 12v9"/>'),
-  bag: svg('<path d="M9.5 5V3h5v2"/><rect x="5" y="5" width="14" height="16" rx="4"/><path d="M8.5 13.5h7V18h-7zM5 11h14"/>'),
-  hand: svg(
-    '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.5c0 3.8-2.4 6.5-5.8 6.5-2.4 0-3.8-1.2-5-3.2L4.3 14a1.5 1.5 0 0 1 2.6-1.5z"/>',
-  ),
-  drink: svg('<path d="M6 3h12l-1.6 17.5H7.6zM6.5 8.5h11"/>'),
-  smoke: svg('<path d="M2.5 15h15v3h-15zM20 15v3M19.5 12c0-2-2-2-2-4s2-2 2-4"/>'),
-  ski: svg('<path d="M5 21L18 3M10 21L21 6"/><path d="M3.5 18.5l3 1M8.5 18.5l3 1"/>'),
-  board: svg('<path d="M8 3l3-1 5 2-1 17-6 1-3-3 1-14z"/><path d="M8.5 9h5M8.5 14h5"/>'),
-  gun: svg('<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>'),
-  weapon: svg('<path d="M4.5 19.5l9.5-9.5M14 10l4.5-6.5 2 2L14 10M3 21l2-2"/>'),
-  phone: svg('<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>'),
-  smile: svg('<circle cx="12" cy="12" r="9"/><path d="M8 14c1 2 2.4 3 4 3s3-1 4-3M9 9.5h.01M15 9.5h.01"/>'),
-  fish: svg('<path d="M14 2v12a4.5 4.5 0 1 1-9 0V12M14 2l3 2.5"/>'),
-  game: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
-  down: svg('<path d="M12 3v13M6.5 10.5L12 16l5.5-5.5M4 21h16"/>'),
-  sled: svg('<path d="M3 15h14a4 4 0 0 0 4-4M6.5 15v3M14 15v3M2.5 18h16.5"/>'),
-  ball: svg('<circle cx="12" cy="13" r="7"/><path d="M8 11c1-1.5 2.5-2 4-2"/>'),
-  horn: svg('<path d="M3 10v4h3l7 4.5v-13L6 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'),
-  tap: svg(
-    '<path d="M9.5 21.5l-3.8-5a1.5 1.5 0 0 1 2.4-1.8l1.4 1.8V9a1.5 1.5 0 0 1 3 0v4.5l4.4.9a2 2 0 0 1 1.6 2.3l-.8 4.8"/><path d="M6.5 8a4.5 4.5 0 0 1 9 0"/>',
-  ),
-  eye: svg('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
-  rest: svg('<path d="M3 5v15M3 16h18v4M21 16v-3.5a3 3 0 0 0-3-3h-7.5V16"/><circle cx="6.8" cy="12.5" r="1.8"/>'),
-  mic: svg('<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
-};
-export type IconName = keyof typeof ICON;
 const JUMP_OUT = /jump out/i;
-const E_ICONS: [RegExp, IconName][] = [
-  [/\bguest book\b/, "eye"],
-  [/^get out$/, "out"],
-  [/\b(jump off|let go|get off|stand up|bail out|step down)\b/, "down"],
-  [/\b(get in|get out|drive|hop in|steal|ride along|taxi|take the wheel|bonnet|brush)\b/, "car"],
-  [/\b(ride|lift|gondola|chairlift|board)\b/, "lift"],
-  [/\b(enter|go in|go inside|walk in|knock|leave|exit|go out|head out|door)\b/, "door"],
-  [/\b(order|buy|rent|pay|book|sell|tip|hire)\b/, "buy"],
-  [/\b(talk|chat|ask|greet|say|join)\b/, "talk"],
-  [/\b(sit|seat|bench|stool|sauna)\b/, "seat"],
-  [/\b(drill|fish|jig|pilkki|hole)\b/, "fish"],
-  [/\b(dart|darts|play|game|bet|race|wrestle|karaoke|sing|mölkky|slalom)\b/, "game"],
-  [/\b(drink|sip|kippis|shot|beer)\b/, "drink"],
-  [/\b(ski|skis)\b/, "ski"],
-  [/\b(pick up|take|grab|scoop|collect|carry|pat|pet|stroke|scratch|hug|feed|shake)\b/, "hand"],
-  [/\b(snowball|snowman|snow angel|pack)\b/, "ball"],
-  [/\b(lie down|lie|nap|sleep|rest|watch the sky)\b/, "rest"],
-  [/\b(look|read|watch|check|admire|peek|inspect|view)\b/, "eye"],
-  [/\b(phone|mute|unmute|speak)\b/, "mic"],
-];
-export function iconFor(label: string): IconName {
-  const l = label.toLowerCase();
-  for (const [re, n] of E_ICONS) if (re.test(l)) return n;
-  return "tap";
-}
 export function slotIcon(label: string): IconName {
   const l = label.toLowerCase();
   if (/snowball/.test(l)) return "ball";

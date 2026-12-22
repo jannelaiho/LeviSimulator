@@ -74,7 +74,7 @@ export default {
     signOrder: () => 5,
     karaokeStrip: () => true,
     peopleParts: inkParts,
-    squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
+    squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9, girth: 0.2 }),
   },
   materials: {
     ...groundMaterials,

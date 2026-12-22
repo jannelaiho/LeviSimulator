@@ -105,13 +105,29 @@ vec4 animeFlatPool( vec4 t ) {
   return vec4( t.rgb / max( peak, 1e-3 ), 0.42 * smoothstep( 0.26 - w, 0.26 + w, q ) + 0.4 * smoothstep( 0.6 - w, 0.6 + w, q ) );
 }`;
 
+/** The heights of a traffic pool's vertices, one attribute for each row of three across. A row every 3 m follows a crest. */
+const LAY_NAMES = ["lay0", "lay1", "lay2", "lay3", "lay4", "lay5", "lay6"];
+
 /** Cuts a soft glow texture into a flat pool with a brighter core, sharp at any distance. */
 export const animeLampPools = (m: THREE.Material): void => {
   const [chunk, uv] = m instanceof THREE.PointsMaterial ? ["#include <map_particle_fragment>", "gl_PointCoord"] : ["#include <map_fragment>", "vMapUv"];
   patch(
     m,
     "animeLampPools",
-    [],
+    [
+      ["#include <common>", `#include <common>\n#ifdef LAID_POOLS\nattribute vec3 ${LAY_NAMES.join(", ")};\n#endif`],
+      [
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+#ifdef LAID_POOLS
+{
+  int row = gl_VertexID / 3;
+  vec3 lay[ ${LAY_NAMES.length} ] = vec3[]( ${LAY_NAMES.join(", ")} );
+  transformed.y = lay[ row ][ gl_VertexID - row * 3 ];
+}
+#endif`,
+      ],
+    ],
     [
       ["#include <common>", POOL_GLSL],
       [chunk, `#ifdef USE_MAP\ndiffuseColor *= animeFlatPool( texture2D( map, ${uv} ) );\n#endif`],
@@ -128,9 +144,10 @@ export const animeVehiclePart = (part: ArtValues["vehiclePart"]): ArtValues["veh
   return part;
 };
 
-/** Lays the player's headlight pool on the ground, so its hard edge never hangs in the air over a crest. */
+/** Lays a headlight pool, or the shared mesh of all traffic's pools, on the ground, so a hard edge never hangs in the air over a crest. */
 export const animeLayHeadlights: ArtModels["layHeadlights"] = (beam, world) => {
-  if (beam.frustumCulled) subdivide(beam);
+  if (beam instanceof THREE.InstancedMesh) return layShared(beam, world);
+  if (beam.frustumCulled) subdivide(beam, 4, 12);
   const pos = beam.geometry.getAttribute("position") as THREE.BufferAttribute;
   beam.updateWorldMatrix(true, false);
   const e = beam.matrixWorld.elements;
@@ -144,12 +161,46 @@ export const animeLayHeadlights: ArtModels["layHeadlights"] = (beam, world) => {
   pos.needsUpdate = true;
 };
 
-function subdivide(beam: THREE.Mesh): void {
+type Ground = Parameters<ArtModels["layHeadlights"]>[1];
+
+function layShared(beams: THREE.InstancedMesh, world: Ground): void {
+  const m = beams.material as THREE.Material;
+  if (!m.defines?.LAID_POOLS) {
+    subdivide(beams, 2, LAY_NAMES.length - 1);
+    for (const name of LAY_NAMES)
+      beams.geometry.setAttribute(
+        name,
+        new THREE.InstancedBufferAttribute(new Float32Array(beams.instanceMatrix.count * 3), 3).setUsage(THREE.DynamicDrawUsage),
+      );
+    m.defines = { ...m.defines, LAID_POOLS: 1 };
+    m.needsUpdate = true;
+  }
+  const pos = beams.geometry.getAttribute("position");
+  const e = beams.instanceMatrix.array;
+  for (let row = 0; row < LAY_NAMES.length; row++) {
+    const lay = beams.geometry.getAttribute(LAY_NAMES[row]) as THREE.InstancedBufferAttribute;
+    for (let k = 0; k < beams.count; k++) {
+      const o = k * 16;
+      for (let i = 0; i < 3; i++) {
+        const x = pos.getX(row * 3 + i),
+          y = pos.getY(row * 3 + i),
+          z = pos.getZ(row * 3 + i);
+        const ground = world.heightAt(e[o] * x + e[o + 4] * y + e[o + 8] * z + e[o + 12], e[o + 2] * x + e[o + 6] * y + e[o + 10] * z + e[o + 14]);
+        lay.array[k * 3 + i] = (ground + 0.12 - e[o + 13] - e[o + 1] * x - e[o + 9] * z) / e[o + 5];
+      }
+    }
+    lay.needsUpdate = true;
+  }
+}
+
+function subdivide(beam: THREE.Mesh, across: number, along: number): void {
   beam.frustumCulled = false;
   beam.geometry.computeBoundingBox();
   const { min, max } = beam.geometry.boundingBox!;
   beam.geometry.dispose();
-  beam.geometry = new THREE.PlaneGeometry(max.x - min.x, max.z - min.z, 4, 12).rotateX(-Math.PI / 2).translate((min.x + max.x) / 2, min.y, (min.z + max.z) / 2);
+  beam.geometry = new THREE.PlaneGeometry(max.x - min.x, max.z - min.z, across, along)
+    .rotateX(-Math.PI / 2)
+    .translate((min.x + max.x) / 2, min.y, (min.z + max.z) / 2);
 }
 
 const PANE_SPAN = 16;

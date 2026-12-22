@@ -42,6 +42,7 @@ const b = page(1);
 const first = rolls(a.win);
 ok(first === rolls(b.win), "the same seed gives the same random numbers");
 ok(first !== rolls(page(2).win), "another seed gives others");
+ok(a.win.__seed.skiers === 1 && page(2).win.__seed.skiers === 2, "the piste skiers have a seed of their own, whatever was drawn before them");
 rolls(a.win, 3);
 a.click();
 ok(rolls(a.win) === first, "a click starts the random numbers again");

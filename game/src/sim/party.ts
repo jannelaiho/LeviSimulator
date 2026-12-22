@@ -7,6 +7,8 @@ import { staffPriceIn } from "../legend/staff";
 import type { PartyAction, PartyState } from "./partyTypes";
 export type { PartyAction, PartyState } from "./partyTypes";
 
+export const ROUND_PRICE = 40;
+
 export function partyOf(s: SimState): PartyState {
   if (!s.party) s.party = { day: day(s), today: 0, shotsToday: 0, regular: {}, ach: [], contest: null, djT: 90, sweetDay: 0, surfSeq: 0, cheerSeq: 0 };
   const P = s.party;
@@ -94,8 +96,8 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
   };
   switch (a) {
     case "kippis": {
-      if (st.money < 40) return say("You reach for your wallet. Your wallet reaches for the exit. (€40 needed)", "bad");
-      st.money -= 40;
+      if (st.money < ROUND_PRICE) return say(`You reach for your wallet. Your wallet reaches for the exit. (€${ROUND_PRICE} needed)`, "bad");
+      st.money -= ROUND_PRICE;
       st.intox = clamp(st.intox + 6, 0, 100);
       st.fun += 12 + 6 * sweet(st.intox);
       noteHand(s, "drink", "beer");

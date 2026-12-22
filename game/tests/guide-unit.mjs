@@ -12,7 +12,7 @@ await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { ENTRIES, GROUPS, atNight } from "./src/guide/catalogue.ts";`,
+      `export { ENTRIES, GROUPS, atMark, atNight } from "./src/guide/catalogue.ts";`,
       `export { tipTurn, tipBeats } from "./src/guide/tipRules.ts";`,
       `export { touchText, namesKey } from "./src/ui/touchTexts.ts";`,
       `export { ACH_BY_ID } from "./src/achievements/catalogue.ts";`,
@@ -119,6 +119,11 @@ ok(row("net").tip(c, "1 km north") === null, "one whose net is in the water does
 c.s.fishnet = { set: null, lifted: 1 };
 ok(row("net").done(c), "a lifted net counts");
 ok(row("cabin").done(ctx({ ach: (id) => id === "cabin" })), "a bought cabin counts");
+
+const jonna = { x: 0, z: 0, reach: 3 };
+const beside = { x: 8, z: 0 };
+ok(g.atMark({ x: 0, z: 0 }, beside, false) && !g.atMark(jonna, beside, false), "a place counts as reached from further off than a person");
+ok(!g.atMark(jonna, { x: 1, z: 0 }, true) && g.atMark(jonna, { x: 1, z: 0 }, false), "a person out in the open is not reached from inside a house");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

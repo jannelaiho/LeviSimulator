@@ -124,6 +124,8 @@ export interface Toast {
   after?: boolean;
   life?: number;
   html?: string;
+  /** a newer message of the same series replaces the ones still waiting */
+  series?: string;
 }
 
 export interface SimState {

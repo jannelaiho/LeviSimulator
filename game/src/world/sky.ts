@@ -381,6 +381,7 @@ export class Sky {
     const D = weather.daylight ?? 0;
     let S = 0;
     let grey = 0;
+    let greyLight = 1;
     if (D > 0.01) {
       // Real sunrise and sunset for the date; the sun's path is centred on solar noon, not on 12:00.
       const half = Math.max(weather.sunHalf ?? 0, 2.6); // never shorter than the midwinter bluebird window
@@ -391,7 +392,9 @@ export class Sky {
       sunAltAz(place.latitude, Math.max(weather.sunElev ?? 0.035, 0.035), dh, _pos);
       const sunUp = Math.max(THREE.MathUtils.smoothstep(_pos.alt / DEG, -1, 5), THREE.MathUtils.smoothstep(half + 0.8 - dn, 0, 1.6));
       S = D * sunUp;
-      grey = sunUp * Math.min(1, D / (1 - 0.55 * cl)) * THREE.MathUtils.smoothstep(cl, 0.25, 0.85);
+      const strength = Math.min(1, D / (1 - 0.55 * cl));
+      grey = sunUp * THREE.MathUtils.smoothstep(strength, 0, 0.35) * THREE.MathUtils.smoothstep(cl, 0.25, 0.85);
+      greyLight = 0.75 + 0.25 * strength;
       if (S > 0.001) {
         const elev = Math.max(_pos.alt, 0.035);
         const az = _pos.az;
@@ -407,9 +410,9 @@ export class Sky {
         (u.uGlow.value as THREE.Color).lerp(LOW_SUN.glow, low);
         u.uGlowAmt.value = Math.max(u.uGlowAmt.value, 0.75 * S);
         u.uMoonAmt.value *= 1 - 0.85 * S;
-        (u.uZenith.value as THREE.Color).lerp(DAY_CLOUD.zenith, grey);
-        (u.uMid.value as THREE.Color).lerp(DAY_CLOUD.mid, grey);
-        (u.uHorizon.value as THREE.Color).lerp(DAY_CLOUD.horizon, grey);
+        (u.uZenith.value as THREE.Color).lerp(_oc.copy(DAY_CLOUD.zenith).multiplyScalar(greyLight), grey);
+        (u.uMid.value as THREE.Color).lerp(_oc.copy(DAY_CLOUD.mid).multiplyScalar(greyLight), grey);
+        (u.uHorizon.value as THREE.Color).lerp(_oc.copy(DAY_CLOUD.horizon).multiplyScalar(greyLight), grey);
         u.uGlowAmt.value *= 1 - 0.85 * grey;
         for (let i = 0; i < 3; i++) FOG_A[i] *= 1 - 0.85 * grey;
         this.fog.color.copy(u.uHorizon.value as THREE.Color);
@@ -424,7 +427,7 @@ export class Sky {
         this.dir.intensity = THREE.MathUtils.lerp(this.dir.intensity, SUNNY.dirI * (1 - 0.7 * cl), S);
         this.hemi.color.lerp(DAY_CLOUD.hemiSky, grey);
         this.hemi.groundColor.lerp(DAY_CLOUD.hemiGround, grey);
-        this.hemi.intensity = THREE.MathUtils.lerp(this.hemi.intensity, DAY_CLOUD.hemiI, grey);
+        this.hemi.intensity = THREE.MathUtils.lerp(this.hemi.intensity, DAY_CLOUD.hemiI * greyLight, grey);
         this.dir.color.lerp(DAY_CLOUD.dir, grey);
         this.dir.intensity *= 1 - 0.4 * grey;
         this.dir.position.lerp(_sunDir.multiplyScalar(1000), S);
@@ -452,7 +455,7 @@ export class Sky {
     // The disc is hidden by overcast and blizzard, and stays down while the real sun is below the horizon (the light's height is clamped).
     u.uSunAmt.value = S * (1 - cl) * (1 - cl) * (1 - bz) * THREE.MathUtils.smoothstep(_pos.alt / DEG, 0, 1.5);
     if (S > 0.001) this.sunDir.copy(_sunDir).normalize();
-    this.setClouds(t, S, cl, bz, grey);
+    this.setClouds(t, S, cl, bz, grey, greyLight);
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
@@ -462,7 +465,7 @@ export class Sky {
     return this.domeMat.uniforms.uZenith.value;
   }
 
-  private setClouds(t: number, s: number, cl: number, bz: number, grey: number): void {
+  private setClouds(t: number, s: number, cl: number, bz: number, grey: number, greyLight: number): void {
     const u = this.domeMat.uniforms;
     const lit = u.uCloudLit.value as THREE.Color;
     lit
@@ -470,7 +473,7 @@ export class Sky {
       .lerp(CLOUD_LIT_TWI, t)
       .lerp(CLOUD_LIT_SUN, s)
       .lerp(CLOUD_LIT_GREY, cl * 0.6)
-      .lerp(DAY_CLOUD.lit, grey)
+      .lerp(_oc.copy(DAY_CLOUD.lit).multiplyScalar(greyLight), grey)
       .lerp(_oc.set(0x9aa3b4), bz);
     (u.uCloudDark.value as THREE.Color)
       .copy(u.uMid.value as THREE.Color)

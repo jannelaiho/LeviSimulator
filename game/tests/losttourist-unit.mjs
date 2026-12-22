@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/lostTourist/rules.ts";`,
+    contents: `export * from "./src/lostTourist/rules.ts"; export { keepStarted } from "./src/events/done.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -44,5 +44,16 @@ ok(far.x === M.TOURIST_MPS, "the tourist walks no faster than a trot");
 
 ok(M.tip(10, 200) === M.TIP, "a brisk walk earns the whole tip");
 ok(M.tip(1e6, 200) === 0, "a very slow walk earns none");
+
+const today = { id: "a", start: 100, end: 280 };
+const other = { id: "b", start: 300, end: 480 };
+ok(M.keepStarted(null, today, true, 281) === today, "an errand under way outlives its happening");
+ok(M.keepStarted(null, today, false, 281) === null, "an errand nobody started ends with it");
+ok(M.keepStarted(null, today, true, 280 + 180) === null, "it does not wait for ever");
+ok(
+  M.keepStarted(other, today, true, 310) === today && M.keepStarted(other, today, false, 310) === other,
+  "the next one waits until the errand under way is over",
+);
+ok(M.keepStarted(null, today, true, 50) === null, "a clock set back drops it");
 
 process.exit(bad ? 1 : 0);

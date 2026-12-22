@@ -249,6 +249,7 @@ function installAction(st: WhiteoutState) {
       id: "whiteout.family",
       key: "E",
       priority: PRIORITY.event - 10,
+      blocks: true,
       label: (s) =>
         st.stage === "search" && onFoot(s) && Math.hypot(s.player.x - fam.x, s.player.z - fam.z) < REACH ? "Take the lost family to shelter" : null,
       run: (s) => {

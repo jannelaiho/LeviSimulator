@@ -299,7 +299,7 @@ const MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0 };
 
 export class EventProps {
   readonly group = new THREE.Group();
-  private readonly deer = new BeastBatch("reindeer", 16, "ev-deer");
+  private readonly deer = new BeastBatch("reindeer", 20, "ev-deer");
   private readonly deerKey = { mesh: { name: "ev-deer" } };
   private gate: InstBatch["gate"] = null;
   private readonly viewer = new THREE.Vector3();
@@ -325,7 +325,7 @@ export class EventProps {
     const flagMat = new THREE.MeshLambertMaterial({ vertexColors: false, side: THREE.DoubleSide });
     const caseMat = artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));
     const snow = snowMat();
-    this.sleighs = new InstBatch(sleigh(), lam, 10, "ev-sleigh");
+    this.sleighs = new InstBatch(sleigh(), lam, 16, "ev-sleigh");
     this.bus = new InstBatch(bus(), lam, 2, "ev-bus");
     this.poles = new InstBatch(pole(), fixed, 80, "ev-poles");
     const gateCloth = { hw: 0.45, y0: 1.7, h: 0.6 };
@@ -401,13 +401,14 @@ export class EventProps {
   }
 
   /** `run` 0 stands, about 0.45 walks and 1 gallops. */
-  reindeer(x: number, y: number, z: number, yaw: number, phase: number, run: number, who = 0): boolean {
+  reindeer(x: number, y: number, z: number, yaw: number, phase: number, run: number, who = 0, graze = 0): boolean {
     if (this.gate && !this.gate(this.deerKey, x, y, z)) return false;
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, 0, "YXZ")), _s.setScalar(DEER_SIZE));
     MOOD.phase = phase / (Math.PI * 2);
     MOOD.v = run < 0.6 ? run * 3.6 : 2.2 + (run - 0.6) * 20;
     MOOD.time = phase / 10;
     MOOD.seed = who;
+    MOOD.graze = graze;
     const level = BeastBatch.level(Math.hypot(x - this.viewer.x, y - this.viewer.y, z - this.viewer.z));
     this.deer.add(_m, deerPose(POSE, MOOD), RED_NOSED_COATS[who % RED_NOSED_COATS.length], who % 3 === 2 ? COW_ANTLERS : BIG_ANTLERS, level);
     return true;

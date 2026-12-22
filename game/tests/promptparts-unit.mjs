@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { parsePrompt } from "./src/ui/parsePrompt.ts"; export { onButtons } from "./src/ui/promptParts.ts"; export { spreadTags, TAG_H } from "./src/ui/tagSpots.ts";`,
+    contents: `export { parsePrompt } from "./src/ui/parsePrompt.ts"; export { promptOnButtons } from "./src/ui/promptDup.ts"; export { spreadTags, TAG_H } from "./src/ui/tagSpots.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -12,7 +12,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { parsePrompt, onButtons, spreadTags, TAG_H } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { parsePrompt, promptOnButtons, spreadTags, TAG_H } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let failed = 0;
 const check = (ok, what) => {
@@ -37,6 +39,8 @@ const stuck = "<b>E</b>: Abandon the vehicle · <b>Q</b>: Horn · <b>Hold Q</b>:
 for (const [html, want, action = html] of [
   ["<b>E</b>: Talk · <b>Hold E</b>: invite · give · ask the way", true],
   ["<b>E</b>: Talk · <b>Q</b>: Sip", true],
+  ["<b>E</b>: Sit · <b>Hold E</b>: ask Aino &amp; Eero · give", true],
+  ["", false],
   ["<b>E</b>: Talk · hand in quest", false],
   ["<b>E</b>: Zip up · WASD: write", false],
   ["<b>E</b>: Talk · the beer is cold", false, "<b>E</b>: Talk"],
@@ -45,7 +49,7 @@ for (const [html, want, action = html] of [
   [stuck, false, "<b>E</b>: Abandon the vehicle"],
   ["<b>E</b>: Talk · <b>Hold E</b>: invite · Stuck!", false, "<b>E</b>: Talk · <b>Hold E</b>: invite"],
 ])
-  check(onButtons(html, keys, action) === want, `"${html}" ${want ? "is all on the buttons" : "needs the line"}`);
+  check(promptOnButtons(html, keys, action) === want, `"${html}" ${want ? "is all on the buttons" : "needs the line"}`);
 
 const none = { right: 0, bottom: 0 };
 const apart = (tags) => tags.every((a, i) => tags.slice(i + 1).every((b) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= TAG_H));

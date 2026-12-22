@@ -2,12 +2,12 @@ import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
+import { promptOnButtons } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
 import { touchFullscreenEntry } from "./pwa";
 import { parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
-import { onButtons } from "./promptParts";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
@@ -513,7 +513,7 @@ export class TouchControls {
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
-      const dup = !!pr && onButtons((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
+      const dup = !!pr && promptOnButtons((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
       document.documentElement.classList.toggle("tc-dup", dup);
       const jl = c.shotski
         ? "Drink"

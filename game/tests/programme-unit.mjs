@@ -212,36 +212,49 @@ const DAY3 = 2 * 1440;
   ok(place(on([20, 0], [0, 9])) === 0, "bystanders do not matter");
   ok(place(on([0.2, 0])) === 1, "a place somebody stands on is skipped");
   ok(place(on([0, 0], [1.4, 0], [-1.4, 0])) === 0, "a full start still gives a place");
+  ok(place([...on([0, 0]), { id: 2, x: 61, z: 0 }], { id: 7, x: 60, z: 0 }) === 2, "friends who sign up in the same moment part, also when a place is taken");
   ok(place([{ id: 2, x: 61, z: 0 }], { id: 7, x: 60, z: 0 }) === 1, "the second of two friends takes the second place");
 }
 
 {
   const places = [0, 1.4, -1.4, 2.8, -2.8].map((x) => [x, 0]);
   const SEEN_AFTER_MS = 300;
-  const shared = (office, order, gap) => {
+  // friends in `waiting` took their places long ago; the rest sign up `gaps` ms after one another
+  const shared = (office, waiting, order, gaps) => {
     const taken = new Map();
-    order.forEach((id, turn) => {
-      const others = order
+    let now = 0;
+    const signUp = (id) => {
+      const others = [...waiting, ...order]
         .filter((o) => o !== id)
         .map((o) => {
           const t = taken.get(o);
-          const seen = t && (turn - t.turn) * gap > SEEN_AFTER_MS;
+          const seen = t && now - t.at > SEEN_AFTER_MS;
           return { id: o, x: seen ? places[t.place][0] : office + o * 0.5, z: 0 };
         });
-      taken.set(id, { turn, place: g.startPlace(places, { id, x: office + id * 0.5, z: 0 }, others) });
+      taken.set(id, { at: now, place: g.startPlace(places, { id, x: office + id * 0.5, z: 0 }, others) });
+    };
+    for (const id of waiting) {
+      signUp(id);
+      now += 10_000;
+    }
+    order.forEach((id, i) => {
+      now += i ? gaps[(i - 1) % gaps.length] : 0;
+      signUp(id);
     });
-    return new Set([...taken.values()].map((t) => t.place)).size < order.length;
+    return new Set([...taken.values()].map((t) => t.place)).size < taken.size;
   };
   const orders = (ids) => (ids.length < 2 ? [ids] : ids.flatMap((id) => orders(ids.filter((i) => i !== id)).map((rest) => [id, ...rest])));
   const all = orders([1, 2, 3, 4, 5]);
+  const paces = [[0], [100], [200], [400], [100, 400], [400, 100], [200, 200, 0]];
   for (const [name, office] of [
     ["beside the start", 10],
     ["far from the start", 300],
   ])
-    ok(
-      [0, 100, 200, 400].every((gap) => !all.some((order) => shared(office, order, gap))),
-      `five friends who sign up ${name} in any order and pace never share a place`,
-    );
+    for (const waiting of [0, 1, 2])
+      ok(
+        !all.some((ids) => paces.some((gaps) => shared(office, ids.slice(0, waiting), ids.slice(waiting), gaps))),
+        `five friends who sign up ${name}, ${waiting} of them long before, never share a place`,
+      );
 }
 
 {

@@ -1154,6 +1154,8 @@ function unwrapCaps(el: HTMLElement): void {
   el.normalize();
 }
 function touchWords(jump: string): void {
+  const root = document.documentElement.classList;
+  const promptHidden = root.contains("tc-dup") && !root.contains("choice-open");
   for (const el of document.querySelectorAll<HTMLElement>(".toast, .hud-prompt, .ph-foot, .so-line")) {
     const txt = el.textContent ?? "";
     if (el.classList.contains("toast")) {
@@ -1163,7 +1165,7 @@ function touchWords(jump: string): void {
         continue;
       }
     }
-    if (el.classList.contains("hud-prompt") && document.documentElement.classList.contains("tc-dup")) continue;
+    if (promptHidden && el.classList.contains("hud-prompt")) continue;
     if (!namesKey(txt) && !txt.includes("·")) continue;
     if (!el.classList.contains("ph-foot")) unwrapCaps(el);
     for (const n of textNodes(el)) {

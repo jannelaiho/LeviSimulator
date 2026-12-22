@@ -68,6 +68,19 @@ isMark("snow cannons", plumes.group.getObjectByName("cannon-spray").material, PA
   m.onBeforeCompile(sh);
   ok(sh.fragmentShader.includes(PAPER), "a lamp's halo is a disc of paper");
   lamps = sh.uniforms.uLampsUp;
+  ok(m.fog && sh.fragmentShader.includes("vFogDepth > fogFar"), "falling snow hides far lamps");
+  const big = haloPoints([0, 0, 0], "#fff", 10).material;
+  const bigSh = { uniforms: {}, fragmentShader: THREE.ShaderLib.points.fragmentShader };
+  big.onBeforeCompile(bigSh);
+  ok(sh.fragmentShader.includes("max( 0.2000,") && bigSh.fragmentShader.includes("max( 0.0400,"), "a wide glow does not become a wide disc");
+  ok(m.customProgramCacheKey() !== big.customProgramCacheKey(), "each size has its own program");
+  manga.materials.signHalo(big);
+  ok(!big.visible, "no disc covers a venue sign");
+}
+
+for (const name of ["chimney-smoke", "cannon-spray"]) {
+  const m = plumes.group.getObjectByName(name).material;
+  ok(m.fog && m.fragmentShader.includes("#include <fog_pars_fragment>") && m.fragmentShader.includes("vFogDepth > fogFar"), `falling snow hides far ${name}`);
 }
 
 const sky = {

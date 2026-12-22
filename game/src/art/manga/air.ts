@@ -93,7 +93,7 @@ export function inkHalo(mat: THREE.PointsMaterial): void {
       `#ifdef USE_FOG
         if ( vFogDepth > fogFar * 0.8 ) discard;
       #endif
-      if ( length( gl_PointCoord - 0.5 ) >= ${Math.min(0.2, LAMP_R_M / mat.size).toFixed(4)} * opacity * uLampsUp ) discard;
+      if ( length( gl_PointCoord - 0.5 ) >= max( ${Math.min(0.2, LAMP_R_M / mat.size).toFixed(4)}, 0.75 * fwidth( gl_PointCoord.x ) ) * opacity * uLampsUp ) discard;
       gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );`,
     );
   };

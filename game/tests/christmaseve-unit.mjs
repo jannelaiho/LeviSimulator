@@ -156,7 +156,7 @@ ok(refused(a) && JSON.stringify(parcels.round) === JSON.stringify(saved), "once 
 a.clockShared = false;
 M.wx.now = 900;
 ok(refused(a), "nor is it handed out on the frame the connection drops");
-const b = { ...trip(true), lastParcels: undefined };
+const b = { ...trip(true), interior: null, lastParcels: undefined };
 M.wx.now = sharedNow;
 const door = parcels.houses[2];
 b.player.x = door.x + door.nx * 0.9;

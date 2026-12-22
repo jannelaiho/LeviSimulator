@@ -105,4 +105,11 @@ check(m.unpackRun("1,2,3", 20) === null && m.unpackRun(12, 20) === null && m.unp
 check(m.unpackRun("x".repeat(m.GHOST_MAX_CHARS + 1), 20) === null, "an oversized run is refused");
 
 console.log(failures ? "SOME FAILED" : "ALL OK");
+const moving = { time: 0.5, len: 10, d: [0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0] };
+check(
+  m.ghostSpeed(moving, 0.1) === 4 && m.ghostSpeed(moving, 0.3) === 0 && m.ghostSpeed(moving, 9) === 0,
+  "a ghost knows how fast it goes, and that it stopped",
+);
+check(m.ghostSpeed({ ...moving, d: [] }, 0) === 0, "an empty run does not move");
+
 process.exit(failures ? 1 : 0);

@@ -311,7 +311,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
 const plateGeo = new THREE.PlaneGeometry(0.46, 0.12);
 plateGeo.userData.shared = true;
 
-function simpleSled(m: VehicleModel, g: THREE.Group): void {
+function simpleSled(m: Pick<VehicleModel, "paint">, g: THREE.Group): void {
   const steel = MAT.chrome;
   box(g, 0.025, 0.03, 2.0, -0.2, 0.02, 0.35, steel);
   box(g, 0.025, 0.03, 2.0, 0.2, 0.02, 0.35, steel);
@@ -331,6 +331,17 @@ function simpleSled(m: VehicleModel, g: THREE.Group): void {
   box(g, 0.44, 0.02, 0.26, 0, 0.08, 1.1, MAT.dark);
   box(g, 0.4, 0.03, 0.03, 0, 0.3, -0.5, steel);
 }
+export function plainSledGeometry(): THREE.BufferGeometry {
+  const g = new THREE.Group();
+  simpleSled({ paint: MAT.dark }, g);
+  g.updateMatrixWorld(true);
+  const parts: VPart[] = [];
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) parts.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), role: "black" });
+  });
+  return mergeParts(parts)!;
+}
+
 function kicksled(m: VehicleModel): void {
   const simple = new THREE.Group();
   const detailed = new THREE.Group();

@@ -2,10 +2,15 @@ import * as THREE from "three";
 import type { AppContext } from "../features/context";
 import { BOARD_STANCE_YAW, boardPose, skiPose } from "../npc/anim";
 import { CharacterBatch, newPose, resetPose } from "../npc/rig";
+import { artMaterial } from "../art/hooks";
+import { plainSledGeometry } from "../drive/models";
+import { kickSledPose } from "../player/ridePose";
 import { F_BOARD, F_PLOUGH, F_TUCK } from "./model";
 
 const GHOST_OPACITY = 0.7;
 const GHOST_TINT = "#2fb4e0";
+const SLED_RIDER = { back: 0.95, up: 0.05 };
+const KICK_STAGGER = 0.9;
 
 // what the player's own avatar leans by (src/player/avatar.ts), so the ghost does not lean harder than the run did
 export const leanOf = (p: { steer: number; speed: number }): number => p.steer * Math.min(1, p.speed / 12) * 0.6;
@@ -18,11 +23,14 @@ export class GhostBodies {
   private readonly root = new THREE.Group();
   private readonly pose = newPose();
   private readonly look: AppContext["avatar"]["look"];
+  private readonly at = new THREE.Object3D();
+  private sleds: THREE.InstancedMesh | null = null;
+  private sledN = 0;
   private n = 0;
 
   constructor(
     private readonly ctx: AppContext,
-    max: number,
+    private readonly max: number,
     name = "ghost",
   ) {
     this.batch = new CharacterBatch(max, "ghost");
@@ -47,10 +55,22 @@ export class GhostBodies {
 
   show(on: boolean): void {
     this.batch.group.visible = on;
+    if (this.sleds) this.sleds.visible = on && this.sledN > 0;
+  }
+
+  loadSleds(): void {
+    if (this.sleds) return;
+    const ice = artMaterial("things", new THREE.MeshLambertMaterial({ color: GHOST_TINT, transparent: true, opacity: GHOST_OPACITY }));
+    this.sleds = new THREE.InstancedMesh(plainSledGeometry(), ice, this.max);
+    this.sleds.frustumCulled = false;
+    this.sleds.visible = false;
+    this.sleds.userData.noShadow = true;
+    this.at.rotation.order = "YXZ";
+    this.root.add(this.sleds);
   }
 
   begin(): void {
-    this.n = 0;
+    this.n = this.sledN = 0;
     this.batch.begin();
   }
 
@@ -69,12 +89,37 @@ export class GhostBodies {
     this.batch.add(g[0] - root.position.x, y - root.position.y, g[1] - root.position.z, g[2] + (bd ? BOARD_STANCE_YAW : 0), pose, this.look, 0);
   }
 
+  addSled(g: readonly number[], speed: number, clock: number): void {
+    const { sleds, at, pose, root } = this;
+    if (!sleds || this.sledN >= this.max) return;
+    const { world } = this.ctx;
+    const sin = Math.sin(g[2]);
+    const cos = Math.cos(g[2]);
+    const y = world.heightAt(g[0], g[1]);
+    if (!this.n++) root.position.set(g[0], y, g[1]);
+    at.position.set(g[0] - root.position.x, y - root.position.y, g[1] - root.position.z);
+    at.rotation.set(Math.atan2(world.heightAt(g[0] - sin, g[1] - cos) - world.heightAt(g[0] + sin, g[1] + cos), 2), g[2], 0);
+    at.updateMatrix();
+    sleds.setMatrixAt(this.sledN, at.matrix);
+    resetPose(pose);
+    kickSledPose(pose, speed, clock + KICK_STAGGER * this.sledN++);
+    const x = g[0] + sin * SLED_RIDER.back;
+    const z = g[1] + cos * SLED_RIDER.back;
+    this.batch.add(x - root.position.x, world.heightAt(x, z) + SLED_RIDER.up - root.position.y, z - root.position.z, g[2], pose, this.look, 0);
+  }
+
   end(): void {
     this.batch.end();
     this.batch.group.visible = this.n > 0;
+    if (!this.sleds) return;
+    this.sleds.count = this.sledN;
+    this.sleds.visible = this.sledN > 0;
+    this.sleds.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {
     this.root.removeFromParent();
+    this.sleds?.geometry.dispose();
+    this.sleds?.dispose();
   }
 }

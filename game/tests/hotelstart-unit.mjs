@@ -52,7 +52,6 @@ const coat = (at, inside) => (s) => {
 ok(hotelStartBlock(saved(coat("v3", "v3"))) === "coat", "inside the venue holding your jacket: refused");
 ok(hotelStartBlock(saved(coat("v3", "v7"))) === null, "jacket in another venue's coat check: allowed (you already left it)");
 ok(hotelStartBlock(saved((s) => (s.player.mode = "crashed"))) === "busy", "lying in the snow after a crash: refused");
-ok(hotelStartBlock(saved((s) => (s.brawl = { ...(s.brawl ?? {}), heat: 0, putka: { applied: true } }))) === "busy", "in the putka: refused");
 ok(hotelStartBlock(saved((s) => (s.shotski = { run: { t: 1 }, seq: 0, nearT: 0, near: false }))) === "busy", "mid shot-ski: refused");
 ok(
   deserialize(serialize({ ...newState(0, 0, 1), blackout: { t: 1, applied: false } })).blackout === null,

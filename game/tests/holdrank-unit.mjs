@@ -81,6 +81,24 @@ scene([lie, door, feed], () => {
   ok(press(0.1) === "tap door", "door + fire: a tap enters");
 });
 
+const person = { priority: PRIORITY.talk, at: () => ({ x: 0.2, z: -0.9 }) };
+const chat = { ...person, id: "talk", label: () => "Talk", run: tapOf("chat") };
+const purse = { ...person, id: "crime:pickpocket", label: () => "Pickpocket", run: tapOf("purse") };
+scene([chat, purse], () => {
+  const p = prompt();
+  ok(p.startsWith("E: Pickpocket"), `behind somebody: their pocket is on E, not a chat (${p})`);
+});
+scene(
+  [
+    { ...chat, at: () => ({ x: 0, z: -0.8 }) },
+    { ...purse, at: () => ({ x: 1.6, z: -1 }) },
+  ],
+  () => {
+    const p = prompt();
+    ok(p.startsWith("E: Talk"), `somebody else's pocket does not take the chat (${p})`);
+  },
+);
+
 scene([lie, bench, feed], () => {
   const p = prompt();
   ok(p === "E: Sit down · Hold E: Throw the log on the fire", `bench + fire: the log is Hold E (${p})`);

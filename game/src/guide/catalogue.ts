@@ -732,7 +732,7 @@ export const ENTRIES: GuideEntry[] = [
     pitch: "Punch, shove, kick. The bouncers will help you leave.",
     where: "Anywhere, sadly.",
     when: "Always",
-    price: "Fines, bans, a night in the putka",
+    price: "Fines and bans",
     how: "F punch (hold: haymaker) · G shove/guard · V kick",
     done: (c) => c.ach("knockdowns") || c.ach("bounced"),
   },

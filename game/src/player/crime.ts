@@ -141,6 +141,7 @@ const CUSTOMERS = [
 const V = new THREE.Vector3();
 const V2 = new THREE.Vector3();
 const VIEW_R = 150;
+const BEHIND = 0.5;
 
 export class CrimeGlue implements StrikeHooks {
   readonly blood: BloodFx;
@@ -607,8 +608,7 @@ export class CrimeGlue implements StrikeHooks {
       if (d > pd || d < 0.2) continue;
       const bfx = -Math.sin(b.yaw),
         bfz = -Math.cos(b.yaw);
-      // they face away from you (behind or beside them, never in front of their face), and you roughly face them
-      if ((bfx * dx + bfz * dz) / d < 0.05 || (fx * dx + fz * dz) / d < 0.3) continue;
+      if ((bfx * dx + bfz * dz) / d < BEHIND || (fx * dx + fz * dz) / d < 0.3) continue;
       pd = d;
       pb = b;
     }
@@ -786,7 +786,7 @@ export class CrimeGlue implements StrikeHooks {
     const text = kid
       ? `You rob a child. €${euros}, a sticker of a reindeer and a half-eaten candy. Somewhere, your mother feels a disturbance.`
       : `You go through the ${label}'s pockets: a wallet with €${euros}, ${bits}.`;
-    this.cmd({ a: "gain", amount: euros, crime: true, text, heat: kid ? 22 : 10, reason: `robbing a knocked-out ${label}` });
+    this.cmd({ a: "gain", amount: euros, crime: true, wallet: !kid, text, heat: kid ? 22 : 10, reason: `robbing a knocked-out ${label}` });
     audio.play("steal", null, { gain: 0.7 });
     this.o.npcs.panic(b.x, b.z, 14, BYSTANDER, b);
   }
@@ -802,6 +802,7 @@ export class CrimeGlue implements StrikeHooks {
         a: "gain",
         amount: euros,
         crime: true,
+        wallet: true,
         heat: 3,
         reason: "pickpocketing",
         text: `Smooth. You lift a wallet from the ${label}'s back pocket: €${euros} and ${r.pick(WALLET_BITS)}. They didn't notice a thing.`,

@@ -8,9 +8,21 @@ import type { PoliceOrders } from "../npc/police";
 import type { World } from "../types";
 import { WantedHud } from "../ui/wanted";
 import type { Command } from "../sim/types";
-import type { VehicleState } from "../sim/driveTypes";
+import type { VehicleKind, VehicleState } from "../sim/driveTypes";
+import { VEHICLE_SPECS } from "../sim/vehicleBase";
 import type { Pose } from "../npc/rig";
 import { CUFF_EMOTE, cuffPose, emoteToBits } from "./emotes";
+
+const STOPPED_MS = 1.5;
+const BESIDE = 0.8;
+
+function vehicleIn(s: SimState): { kind: VehicleKind; speed: number } | null {
+  const d = s.drive;
+  if (!d || s.player.mode !== "drive") return null;
+  if (d.ride) return d.ride;
+  for (const v of d.vehicles) if (v.id === d.current) return v;
+  return null;
+}
 
 export class PoliceGlue {
   private hud: WantedHud;
@@ -41,8 +53,15 @@ export class PoliceGlue {
     };
     npcs.police.onGrab = () => {
       const s = this.getState();
-      if (s.brawl?.putka || s.blackout) return;
-      toast(s, 'A poliisi grabs your arm: "KIINNI!" Wriggle free — sprint or shove — or you\'re booked.', "bad");
+      const car = vehicleIn(s);
+      if (s.blackout) return;
+      toast(
+        s,
+        car
+          ? `A poliisi ${VEHICLE_SPECS[car.kind].enclosed ? "opens the door" : "grabs your arm"}: "KIINNI!" Drive off, or you're booked.`
+          : 'A poliisi grabs your arm: "KIINNI!" Wriggle free — sprint or shove — or you\'re booked.',
+        "bad",
+      );
     };
     // a bystander phoned it in (src/npc/police.ts witness): a rough position, a few seconds later
     npcs.police.onWitness = (x, z) => {
@@ -59,7 +78,7 @@ export class PoliceGlue {
     };
     npcs.police.onAssault = () => {
       const s = this.getState();
-      if (s.brawl?.putka || s.blackout) return;
+      if (s.blackout || wantedOf(s).bust) return;
       escalate(s, "Assaulted a poliisi officer", '★★★ You hit a POLIISI. They radio for backup. "Tarvitaan lisää partioita!"');
     };
   }
@@ -94,16 +113,17 @@ export class PoliceGlue {
     const active = pursuitActive(s);
     const q = (s as SimState & { wanted?: unknown }).wanted ? wantedOf(s) : null;
     const o = this.orders;
-    o.active = active && !s.blackout && !s.brawl?.putka;
+    o.active = active && !s.blackout;
     o.stars = wantedStars(s);
     o.phase = q ? q.phase : "none";
     o.unseen = q ? q.unseen : 99;
     o.lx = q ? q.lx : p.x;
     o.lz = q ? q.lz : p.z;
     const dpo = s.drive?.police ?? null;
-    o.driving =
-      (p.mode === "drive" && (!!dpo || policeSee(s))) ||
-      (!!dpo && (dpo.phase === "stop" || (dpo.phase === "chase" && Math.hypot(dpo.x - p.x, dpo.z - p.z) < 35)));
+    o.driving = (p.mode === "drive" && !!dpo) || (!!dpo && (dpo.phase === "stop" || (dpo.phase === "chase" && Math.hypot(dpo.x - p.x, dpo.z - p.z) < 35)));
+    const car = dpo ? null : vehicleIn(s);
+    o.stopped = !!car && Math.abs(car.speed) < STOPPED_MS;
+    o.doorR = car ? VEHICLE_SPECS[car.kind].wid / 2 + BESIDE : 0;
     o.seeing = policeSee(s);
     o.seeR = q?.seeR;
     const it = q ? intelOf(q) : null;
@@ -140,7 +160,7 @@ export class PoliceGlue {
     else if (!cuffed) this.cuffT0 = null;
     const d = s.drive;
     const dp = d?.police ?? null;
-    o.dvan = dp ? { x: dp.x, z: dp.z, yaw: dp.yaw, phase: dp.phase } : null;
+    o.dvan = dp ? { x: dp.x, z: dp.z, yaw: dp.yaw, speed: dp.speed, phase: dp.phase } : null;
     const sq = dp?.seq ?? null;
     o.stop =
       dp && sq

@@ -58,8 +58,6 @@ const HINT_LAND_FIRST = "Land first. It is a long way down.";
 /** seconds the land-first line shows after Get out is pressed in the air */
 const LAND_FIRST_S = 3;
 const HINT_FULL = "There is no room for another helicopter. Come back when one has left.";
-/** seconds the no-room line shows */
-const FULL_S = 5;
 /** one pad for the whole flight: swapping buttons under a held finger would leave its key held */
 const PAD = [
   { code: "Space", label: "Up" },
@@ -93,7 +91,6 @@ interface Fly {
   crowdT: number;
   engine: boolean;
   landFirstUntil: number;
-  fullUntil: number;
   camDist: number;
   pad: boolean;
   stick: Stick;
@@ -179,7 +176,7 @@ function start(k: Fly, s: SimState): boolean {
   const p = heliPad.padPose;
   const f = newFlight(p.x, p.y, p.z, p.yaw);
   if (k.remote.occupies(p) && !standAside(k, f)) {
-    k.fullUntil = performance.now() + FULL_S * 1000;
+    s.venueLine = HINT_FULL;
     return false;
   }
   s.stats.money -= FLY_FARE;
@@ -433,7 +430,6 @@ export default defineFeature("heliFly", {
       crowdT: 0,
       engine: true,
       landFirstUntil: 0,
-      fullUntil: 0,
       camDist: 0,
       pad: false,
       stick: { fwd: 0, turn: 0, lift: 0 },
@@ -476,7 +472,7 @@ export default defineFeature("heliFly", {
     ctx.onFrame("player", (f) => onPlayerFrame(k, f));
 
     ctx.onPromptOverride((s) => {
-      if (!k.flight || s !== k.bound) return performance.now() < k.fullUntil ? HINT_FULL : null;
+      if (!k.flight || s !== k.bound) return null;
       if (k.flight.rpm < LIFT_RPM) return HINT_SPOOL;
       if (performance.now() < k.landFirstUntil) return HINT_LAND_FIRST;
       return "";

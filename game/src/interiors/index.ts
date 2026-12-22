@@ -1,3 +1,4 @@
+import { keepTrying } from "./keepTrying";
 import * as THREE from "three";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "../net/nameCrowd";
 import type { World } from "../types";
@@ -302,7 +303,7 @@ export class InteriorSystem {
     this.fadeEl.style.cssText = "position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .17s ease;z-index:40";
     o.parent.append(this.fadeEl);
     // Fetched early so the first door does not wait on the network.
-    window.setTimeout(() => this.loadBuilder().catch(() => {}), 4000);
+    window.setTimeout(this.keepLoading, 4000);
     this.bubbles = new Bubbles();
     this.setupMokki();
     this.setupMeet();
@@ -573,12 +574,14 @@ export class InteriorSystem {
         console.warn("interior builder failed to load", err);
         this.fadeEl.style.opacity = "0";
         this.busy = false;
+        this.o.hooks.toast("The door is frozen shut: the room did not download. Check your connection and try again.", "bad");
       },
     );
   }
 
   private buildFn: ((lay: InteriorLayout) => BuiltInterior) | null = null;
   private buildLoad: Promise<void> | null = null;
+  private readonly keepLoading = keepTrying(() => this.loadBuilder(), 10_000);
 
   loadBuilder(): Promise<void> {
     void this.bar.loadGames().catch((err) => console.warn("bar games failed to load", err));
@@ -1301,7 +1304,7 @@ export class InteriorSystem {
     }
     if (it && this.cur !== it.id && !this.pending && this.entry(it.id)) {
       if (this.buildFn) this.activate(it.id, s, rig);
-      else if (!this.buildLoad) this.loadBuilder().catch(() => {});
+      else this.keepLoading();
     }
     if (!it && this.cur) this.deactivate(rig, s);
     if (!it || !this.cur) return false;

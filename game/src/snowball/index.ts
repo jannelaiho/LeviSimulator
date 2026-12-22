@@ -317,6 +317,15 @@ export class SnowballGlue {
       latches: () => !!this.scoop?.holding,
     });
     registerAction({
+      id: "snowball:round-scoop",
+      priority: PRIORITY.event - 1,
+      label: (s) => (TOUCH && this.inRound() && this.canScoop(s) ? "Scoop a snowball" : null),
+      run: (s) => this.startScoop(s, false, false),
+      hold: (s) => void this.startScoop(s, false, true),
+      release: () => this.release(),
+      latches: () => !!this.scoop?.holding,
+    });
+    registerAction({
       id: "snowball:fight",
       priority: PRIORITY.event,
       label: (s) => this.fightLabel(s),
@@ -859,6 +868,11 @@ export class SnowballGlue {
       return rel < 0.09 ? 30 : 16;
     }
     return null;
+  }
+
+  private inRound(): boolean {
+    const m = this.myMatch();
+    return !!m && this.fight.phase(m, this.now()) === "round";
   }
 
   private myMatch(): Match | null {

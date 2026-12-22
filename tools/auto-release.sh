@@ -10,13 +10,13 @@ Usage:
   tools/auto-release.sh start SHA --confirm        start the Release workflow for a commit, unless releases are paused
   tools/auto-release.sh pick [SHA]                 print the commit to release, or nothing
   tools/auto-release.sh publish [SHA] --confirm    publish that commit with its notes
-  tools/auto-release.sh deploy --confirm           make sure the newest published release is live; wait for it
+  tools/auto-release.sh deploy --confirm           make sure the newest published release is live; wait for it and look at its page
   tools/auto-release.sh report pass|fail --confirm file one urgent issue that a release failed (RUN_URL), or close it
   tools/auto-release.sh rollback [TAG] --confirm   pause automatic releases and deploy TAG (default: the version before the live one)
 
 SHA is a commit that passed "Check main" (default: the newest one that did). A commit is released only when it is on main, newer
 than the published release, and changes something players get: docs, tools and tests alone make no release.
-A deploy that fails twice pauses automatic releases. They are on while the "Release" workflow is enabled in the Actions tab.
+A deploy that fails twice, or whose page is broken twice (no server, or a script or style of the page missing), pauses automatic releases. They are on while the "Release" workflow is enabled in the Actions tab.
 Needs GITHUB_REPOSITORY; pick and publish need a checkout of main with its full history.
 EOF
 }
@@ -50,6 +50,7 @@ done
 repo=${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}
 workflows="repos/$repo/actions/workflows"
 release_page="https://github.com/$repo/actions/workflows/auto-release.yml"
+live_url=${LIVE_URL:-https://levi-simulator.rotsi.workers.dev}
 rollback_page="https://github.com/$repo/actions/workflows/rollback.yml"
 
 published_tags() {
@@ -179,6 +180,37 @@ deploy_once() {
   return 1
 }
 
+# Prints what is wrong with the page players get, or nothing. $1 is the tag it should be; a page that names no release is not compared.
+page_fault() {
+  page=$(curl -fsS --max-time 20 "$live_url/") || { echo "$live_url does not answer"; return 0; }
+  files=$(printf '%s\n' "$page" | grep -oE '(src|href)="/assets/[^"]+"' | cut -d'"' -f2 | sort -u) || true
+  printf '%s\n' "$files" | grep -q '\.js$' || { echo 'the page asks for no script'; return 0; }
+  named=$(printf '%s\n' "$page" | sed -n 's/.*<meta name="release" content="\(v[0-9.]*\)[" ].*/\1/p' | head -n 1)
+  [ -z "$named" ] || [ "$named" = "$1" ] || { echo "the page is still that of $named"; return 0; }
+  for file in $files; do
+    type=$(curl -fsS --max-time 60 -o /dev/null -w '%{content_type}' "$live_url$file") || { echo "$file is missing"; return 0; }
+    case "$file $type" in
+      *.js' '*javascript*|*.css' 'text/css*) ;;
+      *.js' '*|*.css' '*) echo "$file came as ${type:-nothing}"; return 0 ;;
+    esac
+  done
+  [ "$(curl -fsS --max-time 20 "$live_url/api/health")" = ok ] || echo 'the server does not answer'
+}
+
+# A new version takes a moment to reach every Cloudflare location, so a fault counts only when it stays.
+page_works() {
+  checks=${PAGE_CHECKS:-6}
+  while :; do
+    fault=$(page_fault "$1" 2>/dev/null)
+    [ -n "$fault" ] || return 0
+    checks=$((checks - 1))
+    [ "$checks" -gt 0 ] || break
+    sleep "${PAGE_PAUSE:-15}"
+  done
+  echo "auto-release: the live page of $1 is broken: $fault" >&2
+  return 1
+}
+
 # While releases are on, the newest one is live: this makes up for a run that died between publishing and deploying, and brings
 # the newest version back when releases are turned on again after going back.
 deploy_newest() {
@@ -187,11 +219,11 @@ deploy_newest() {
     tag=$(newest_published) || return 1
     live=$(live_tag) || return 1
     last=$(github_retry 'read the deploys' deploy_run "$tag") || return 1
-    if [ "$live" = "$tag" ] && [ "${last#* }" = 'completed success' ]; then
+    if [ "$attempt" = 1 ] && [ "$live" = "$tag" ] && [ "${last#* }" = 'completed success' ] && page_works "$tag"; then
       echo "auto-release: $tag is live already"
       return 0
     fi
-    if deploy_once "$tag"; then
+    if deploy_once "$tag" && page_works "$tag"; then
       echo "auto-release: $tag is live"
       return 0
     fi
@@ -201,17 +233,33 @@ deploy_newest() {
   fail "$tag did not go live"
 }
 
+storage_steps() {
+  github_retry "read the storage of $1" gh api -H 'Accept: application/vnd.github.raw+json' "repos/$repo/contents/game/wrangler.jsonc?ref=$1" |
+    sed -n 's/.*{ *"tag": *"\([^"]*\)".*/\1/p'
+}
+
+# Cloudflare refuses a version that does not know the newest storage step (a Durable Object migration) of the live one. What
+# cannot be read does not stop somebody who has to go back.
+storage_allows() {
+  newest=$(storage_steps "$1" | tail -n 1)
+  steps=$(storage_steps "$2")
+  [ -z "$newest" ] || [ -z "$steps" ] || printf '%s\n' "$steps" | grep -Fxq -- "$newest"
+}
+
 rollback() {
   tags=$(published_tags) || return 1
+  live=$(live_tag) || [ -n "$target" ] || return 1
   if [ -z "$target" ]; then
-    live=$(live_tag) || return 1
     target=$(printf '%s\n' "$tags" | grep -Fx -A1 -- "$live" | sed -n 2p)
     [ -n "$target" ] || fail "cannot tell which version was before ${live:-the live one}; name a version"
   fi
   printf '%s\n' "$tags" | grep -Fxq -- "$target" || fail "$target is not a published release"
+  [ -z "$live" ] || storage_allows "$live" "$target" ||
+    fail "$target is from before a change of the server's storage that $live has, so Cloudflare would refuse it. Nothing was changed: name a newer version, or revert the fault on main"
   state='automatic releases are paused'
   pause || state="automatic releases are still ON: press Disable workflow at $release_page"
   deploy_once "$target" || deploy_once "$target" || fail "$target did not deploy cleanly; $state"
+  page_works "$target" || fail "$target was deployed, but its page does not work; $state"
   echo "auto-release: $target is live and $state. Turn them on with Enable workflow at $release_page once the fix has passed Check main"
   case "$state" in *' ON'*) return 1 ;; esac
 }

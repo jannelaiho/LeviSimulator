@@ -1,6 +1,6 @@
 import { FISH, putInCooler } from "../sim/minigames";
 import type { Fish, FishSpecies } from "../sim/minigamesTypes";
-import { rand } from "../sim/state";
+import { deserialize, rand } from "../sim/state";
 import type { SimState } from "../sim/types";
 import { isFind, NETTED, type FindId } from "./finds";
 import type { FishnetCommand, FishnetState, NetItem } from "./simTypes";
@@ -75,6 +75,15 @@ export function netPhase(n: FishnetState | undefined, today: number): NetPhase {
   if (n.set === null) return "none";
   // a net set further ahead than tomorrow came from a wrong device clock, and must not stay down for ever
   return today > n.set || n.set > today + 1 ? "ready" : "waiting";
+}
+
+export const holdsCatch = (phase: NetPhase): boolean => phase === "ready" || phase === "lifting";
+
+export function netLine(save: string | null, today: number): string | null {
+  const s = save ? deserialize(save) : null;
+  if (!s) return null;
+  cleanFishnet(s);
+  return holdsCatch(netPhase(s.fishnet, today)) ? "Something is in your net" : null;
 }
 
 function netFish(s: SimState): Fish {

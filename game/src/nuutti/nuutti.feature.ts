@@ -520,7 +520,7 @@ export class NuuttiGoats {
 }
 
 export default defineFeature("nuutti", {
-  after: ["events", "season", "net", "cabins"],
+  after: ["events", "season", "net", "cabins", "quests"],
   mount(ctx) {
     const goats = new NuuttiGoats(ctx);
     goats.planAhead();

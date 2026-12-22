@@ -218,6 +218,10 @@ export const SURPRISE_NEWS: Record<string, [now: string, over: string]> = {
     "A racing reindeer is loose at the reindeer field. Do not place bets on catching it.",
     "The runaway racing reindeer is no longer running away. It remains unrepentant.",
   ],
+  nuutti: [
+    "Four goats have arrived by coach and are knocking on cabin doors. They say it is a custom. They are asking for ham.",
+    "The goats have left the cabins and caught their coach. Christmas is over. The driver has the windows open.",
+  ],
   lastparcels: [
     "Joulupukki has been seen sitting down by the village square. Even he needs a moment this evening.",
     "Nothing more to report about Joulupukki's sit-down by the village square. We did not ask about the sack.",

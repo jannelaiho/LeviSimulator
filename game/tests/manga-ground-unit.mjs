@@ -31,7 +31,7 @@ const compile = (slot, patch = () => {}) => {
     patch(sh);
   };
   m.customProgramCacheKey = () => "today";
-  groundMaterials[slot](m);
+  manga.materials[slot](m);
   const lib = THREE.ShaderLib.lambert;
   const sh = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
   // the phone colours move the fog to this chunk

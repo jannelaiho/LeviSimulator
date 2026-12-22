@@ -1,13 +1,12 @@
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { readFileSync } from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 installBrowserStubs();
 
-const out = await build({
-  stdin: {
-    contents: `
+const out = await buildArt({
+  contents: `
 import * as THREE from "three";
 import * as hooks from "./src/art/hooks.ts";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./src/art/manga/buildings.ts";
@@ -34,14 +33,6 @@ const P = await import("./src/roofstairs/plan.ts");
 const { RoofStairsView } = await import("./src/roofstairs/view.ts");
 export { GlowMap, Heightfield, MeshBuilder, P, Proto, RoofStairsView, THREE, Town, WorldQueries, buildTerrain };
 `,
-    resolveDir: ROOT,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 

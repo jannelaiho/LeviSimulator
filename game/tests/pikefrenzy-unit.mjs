@@ -95,11 +95,11 @@ ok(!c.decided(3) && c.won(4), "another room's winner is forgotten, my own win is
 
 let clock = 1000;
 performance.now = () => clock * 1000;
-const player = (room, tripTime = 5000, dayShift = 0) => {
+const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   const sent = [];
   const paid = [];
   const ice = { camp: null, setCrowd: noop };
-  const net = { client: { isOnline: true, room }, selfId: 1, remotes: { map: new Map([[2, {}]]) }, sendQuest: (...q) => (sent.push(q), true) };
+  const net = { client: { isOnline, room }, selfId: 1, remotes: { map: new Map([[2, {}]]) }, sendQuest: (...q) => (sent.push(q), true) };
   const handles = { net, events: {}, phone: { sceneShot: noop }, worldClock: { dayShift }, minigames: { whenLoaded: (fn) => fn(null, ice) } };
   let frame;
   const pf = R.feature.mount({
@@ -115,12 +115,13 @@ const player = (room, tripTime = 5000, dayShift = 0) => {
     clock += sec;
     frame({ playing: true, state: { time: tripTime } });
   };
+  const sleep = (min) => (tripTime += min);
   tick();
   const online = (on) => {
     net.client.isOnline = on;
     handles.worldClock.dayShift = on ? dayShift : 0;
   };
-  return { sent, paid, ice, net, pf, tick, online };
+  return { sent, paid, ice, net, pf, tick, online, sleep };
 };
 const DAY = 4;
 let A = player("a");
@@ -164,6 +165,114 @@ ok(
   A.paid.length === 1 && JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [roomDay, 1]]]) && storage.getItem("levi.pike.won") === `a:${roomDay}`,
   "a pike landed while the connection is down counts on the room's day and is told to the room afterwards",
 );
+
+storage.removeItem("levi.pike.won");
+let sleepDay = roomDay;
+while (!R.windowAt((sleepDay - 1) * 1440 + NOON) || !R.windowAt(sleepDay * 1440 + NOON)) sleepDay++;
+A = player("a", (TRIP_DAY - 1) * 1440 + NOON, sleepDay - TRIP_DAY);
+A.online(false);
+A.tick();
+A.sleep(1440);
+A.tick();
+A.ice.onGiant(17);
+A.tick();
+A.tick(R.HOLD_S + 0.1);
+ok(A.paid.length === 1 && storage.getItem("levi.pike.won") === null, "a pike landed after sleeping offline is paid but is not the room's next pike");
+
+A = player("a", (TRIP_DAY - 1) * 1440 + NOON, roomDay - TRIP_DAY);
+A.online(false);
+A.tick();
+A.sleep(100);
+A.tick();
+A.ice.onGiant(17);
+A.tick();
+A.tick(R.HOLD_S + 0.1);
+ok(A.paid.length === 1 && storage.getItem("levi.pike.won") === `a:${roomDay}`, "a blackout within the day keeps the win for the room");
+
+storage.removeItem("levi.pike.won");
+A = player("a", (TRIP_DAY - 1) * 1440 + 1290, sleepDay - TRIP_DAY);
+A.online(false);
+A.tick();
+A.sleep(120);
+A.tick();
+for (let i = 0; i < 4; i++) {
+  A.sleep(20);
+  A.tick();
+}
+A.sleep(660);
+A.tick();
+A.ice.onGiant(17);
+A.tick();
+A.tick(R.HOLD_S + 0.1);
+ok(A.paid.length === 1 && storage.getItem("levi.pike.won") === null, "nor is one landed after two skips with midnight between them");
+
+A = player("a");
+A.ice.onGiant(17);
+A.tick();
+A.pf.win = A.pf.forced = null;
+A.net.onQuest(0, "Zero", "done", "pike", [DAY]);
+A.tick(R.HOLD_S + 0.1);
+ok(!A.paid.length, "a rival's claim counts also when the window closes during the hold");
+
+storage.setItem("levi.pike.won", `a:${DAY}`);
+A = player("", 5000, 0, false);
+A.ice.onGiant(17);
+A.tick();
+A.tick(R.HOLD_S + 0.1);
+A.net.client.room = "a";
+A.online(true);
+A.sent.length = 0;
+A.tick(R.REMIND_S);
+ok(
+  A.paid.length === 1 && storage.getItem("levi.pike.won") === `a:${DAY}` && A.sent.some((q) => q[2][1] === 1),
+  "a win before ever connecting leaves the win remembered for a room alone",
+);
+storage.removeItem("levi.pike.won");
+
+A = player("a");
+A.net.onQuest(2, "Two", "done", "pike", [DAY]);
+A.net.onQuest(3, "Three", "done", "pike", [DAY]);
+A.tick(0.6);
+ok(!A.sent.length, "a claim nobody has been paid for is not vouched for");
+A.net.onQuest(2, "Two", "done", "pike", [DAY, 1]);
+A.net.onQuest(1, "Me", "done", "pike", [DAY]);
+A.tick(0.6);
+ok(!A.sent.length, "nor is my own echo answered");
+A.net.onQuest(3, "Three", "done", "pike", [DAY]);
+A.net.onQuest(3, "Three", "done", "pike", [DAY]);
+A.tick(0.6);
+A.tick(0.6);
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 1, 1]]]), "a player who saw the prize paid tells a newcomer so within the hold, once");
+A.net.onQuest(3, "Three", "done", "pike", [DAY]);
+A.net.onQuest(4, "Four", "done", "pike", [DAY, 1, 1]);
+A.tick(0.6);
+ok(A.sent.length === 1, "but not after another witness has");
+A.net.onQuest(3, "Three", "done", "pike", [DAY]);
+const send = A.net.sendQuest;
+A.net.sendQuest = () => false;
+A.tick(0.6);
+A.net.sendQuest = send;
+A.tick(0.6);
+ok(A.sent.length === 2, "an answer the relay's rate held back is sent again");
+A.net.client.room = "b";
+A.tick();
+A.sent.length = 0;
+A.net.onQuest(3, "Three", "done", "pike", [DAY]);
+A.tick(0.6);
+ok(!A.sent.length, "but not in another room");
+storage.setItem("levi.pike.won", `a:${DAY}`);
+A = player("b");
+A.net.onQuest(2, "Two", "done", "pike", [DAY, 1]);
+A.net.onQuest(3, "Three", "done", "pike", [DAY]);
+A.tick(0.6);
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 1, 1]]]), "a player who won in another room is a witness too");
+storage.removeItem("levi.pike.won");
+const newcomer = player("a");
+newcomer.ice.onGiant(17);
+newcomer.tick();
+newcomer.net.onQuest(9, "Nine", "done", "pike", [DAY, 1, 1]);
+newcomer.tick(R.HOLD_S + 0.1);
+ok(!newcomer.paid.length, "and the newcomer is not paid, whoever has the lower id");
 
 const s = { stats: { money: 10, fun: 5 } };
 R.applyPikeCommand(s, { type: "pike", kg: 16 });

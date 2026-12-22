@@ -139,3 +139,29 @@ export function sledAt(x: number, z: number, yaw: number, o: { x: number; z: num
   o.z = z + Math.cos(yaw) * HITCH_M;
   return o;
 }
+
+/** a helper on skis, on foot or behind the driver reaches the skier from here */
+export const CARE_M = 10;
+const ASK_FIRST_S = 3;
+const ASK_EVERY_S = 8;
+const ASK_OPEN_S = 5;
+
+/** which time the skier is asking for somebody, `age` seconds after being taken care of; -1 before the first */
+export const askAt = (age: number): number => (age < ASK_FIRST_S ? -1 : Math.floor((age - ASK_FIRST_S) / ASK_EVERY_S));
+export const askOpen = (age: number): boolean => age >= ASK_FIRST_S && (age - ASK_FIRST_S) % ASK_EVERY_S < ASK_OPEN_S;
+
+const round5 = (eur: number): number => Math.round(eur / 5) * 5;
+/** what looking after the skier pays beside the one who gets `fee` */
+export const helperPay = (fee: number, answered: number, asked: number): number =>
+  answered <= 0 ? 0 : round5(fee * (0.4 + 0.6 * Math.min(1, answered / Math.max(1, asked))));
+export const companyBonus = (fee: number): number => round5(fee * 0.25);
+
+export const HELPED_LINE = (nick: string, eur: number): string => ` ${nick} kept the skier calm all the way, which is worth €${eur} more.`;
+export const HELPER_LINE = (nick: string, eur: number, towed: boolean): string =>
+  towed
+    ? `🛷 ${nick} and you bring the skier down in one piece. €${eur} for holding their hand.`
+    : `🚑 Ski patrol takes over from ${nick} and you. The skier won't let go of your glove. €${eur} for the company.`;
+export const FRIEND_TOWS_LINE = (nick: string): string => `${nick} has the skier on the sled. Sit behind or ski alongside, and keep the skier calm.`;
+export const FRIEND_CALLED_LINE = (nick: string): string => `${nick} has called ski patrol. Stay with the skier and keep them calm.`;
+export const TAKEN_LINE = (nick: string): string => `${nick} has the skier now.`;
+export const LET_GO_LINE = "Somebody has moved the skier. They are lying further down.";

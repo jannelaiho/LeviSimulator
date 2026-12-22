@@ -139,8 +139,8 @@ html.phone .minimap{display:none!important}
    an open Menu list sits where toasts appear; the gun plates move off the top-right buttons to above the aim buttons */
 html.phone.tc-cov .hud-tl{visibility:hidden}
 html.phone.tc-menu-open .ui .toasts{visibility:hidden}
-html.phone.touch .gun-ammo{right:calc(200px + env(safe-area-inset-right));bottom:96px}
-html.phone.touch .hunt-lic{right:calc(200px + env(safe-area-inset-right));bottom:132px}
+html.phone.touch .gun-ammo{right:calc(224px + env(safe-area-inset-right));bottom:96px}
+html.phone.touch .hunt-lic{right:calc(224px + env(safe-area-inset-right));bottom:132px}
 .tc[data-m=gun] .tc-h .cap{display:none} /* the caption would read "Fire", a second FIRE next to the real one */
 .tc-x{left:12px;top:12px;width:48px;height:48px!important;font-size:24px!important;background:var(--plate-solid)!important}
 .tc-pad{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;align-items:flex-end;pointer-events:none}

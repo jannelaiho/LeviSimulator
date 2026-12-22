@@ -5,14 +5,14 @@ set -eu
 : "${GITHUB_SHA:?GITHUB_SHA is required}"
 
 repo=$GITHUB_REPOSITORY
-sha=$GITHUB_SHA
+sha=${RELEASE_SHA:-$GITHUB_SHA}
 main_ref=$(git ls-remote origin refs/heads/main)
 if [ -z "$main_ref" ]; then
   echo "release: could not read the current main ref" >&2
   exit 1
 fi
 main_sha=$(printf '%s\n' "$main_ref" | cut -f1)
-if [ "$main_sha" != "$sha" ]; then
+if [ -z "${RELEASE_SHA:-}" ] && [ "$main_sha" != "$sha" ]; then
   echo "release: skipping stale main push $sha; current main is $main_sha"
   exit 0
 fi
@@ -46,12 +46,13 @@ latest_published=$(printf '%s\n' "$releases" |
 published_tag=$(printf '%s\n' "$latest_published" | jq -r '.tag_name // empty')
 published_at=$(printf '%s\n' "$latest_published" | jq -r '.published_at // empty')
 
+package_json=$(git show "$sha:game/package.json")
 package_version=$(
-  node -e '
-    const version = require(process.argv[1]).version
+  printf '%s' "$package_json" | node -e '
+    const version = JSON.parse(require("fs").readFileSync(0, "utf8")).version
     if (!/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)) process.exit(1)
     console.log(version)
-  ' ./game/package.json
+  '
 ) || {
   echo "release: game/package.json has an invalid semantic version" >&2
   exit 1
@@ -75,7 +76,7 @@ version=$(
     }
   ' "$package_version" "$published_semver"
 )
-if printf '%s\n' "$draft_tag" |
+if [ -z "${RELEASE_SHA:-}" ] && printf '%s\n' "$draft_tag" |
   grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 then
   draft_version=${draft_tag#v}
@@ -144,7 +145,8 @@ if [ -n "$draft_tag" ]; then
   if [ "$draft_tag" != "$tag" ]; then
     gh release edit "$draft_tag" --repo "$repo" --tag "$tag" --target "$sha" --title "$tag" --notes-file "$notes_file"
     if [ -n "$draft_tag_sha" ]; then
-      git push --force-with-lease="refs/tags/$draft_tag:$draft_tag_sha" origin ":refs/tags/$draft_tag"
+      git push --force-with-lease="refs/tags/$draft_tag:$draft_tag_sha" origin ":refs/tags/$draft_tag" ||
+        echo "release: the unused tag $draft_tag could not be deleted; its version will be skipped" >&2
     fi
   else
     gh release edit "$tag" --repo "$repo" --target "$sha" --title "$tag" --notes-file "$notes_file"

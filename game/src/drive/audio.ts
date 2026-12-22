@@ -1,17 +1,6 @@
 import { audio } from "../audio";
 import type { VehicleKind } from "../sim/driveTypes";
 
-let ctx: AudioContext | null = null;
-function ac(): AudioContext | null {
-  try {
-    ctx ??= new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
-    return ctx;
-  } catch {
-    return null;
-  }
-}
-
 const HORN_PITCH: Partial<Record<VehicleKind, number>> = { kicksled: 2.2, snowmobile: 1.4, snowcat: 0.5 };
 
 /** The horn of the vehicle this player drives, or of one that stands at `at`. */
@@ -28,8 +17,8 @@ export function stealSound(): void {
 export function siren(volume: number): void {
   const st = audio.getSettings();
   volume *= st.muted ? 0 : st.master * st.sfx;
-  const a = ac();
-  if (!a || volume <= 0.01) return;
+  const a = audio.e?.ctx;
+  if (a?.state !== "running" || volume <= 0.01) return;
   const t = a.currentTime;
   const g = a.createGain();
   g.gain.value = 0.05 * volume;

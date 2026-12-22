@@ -1,23 +1,14 @@
 import { readFile } from "node:fs/promises";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
 
-const root = new URL("..", import.meta.url).pathname;
-const out = await build({
-  stdin: {
-    contents: `export { depthPatch, surfacePatch } from "./src/npc/body/shader.ts"; export { parseBody } from "./src/npc/body/mesh.ts";
+const out = await buildArt({
+  contents: `export { depthPatch, surfacePatch } from "./src/npc/body/shader.ts"; export { parseBody } from "./src/npc/body/mesh.ts";
       export { drawnPeople, drawnPeopleVertex } from "./src/art/painted/people.ts"; export { ShaderLib } from "three";`,
-    resolveDir: root,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
   platform: "neutral",
   mainFields: ["module", "main"],
-  write: false,
-  logLevel: "silent",
 });
 const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 

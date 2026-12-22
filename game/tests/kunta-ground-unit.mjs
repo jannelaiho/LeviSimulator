@@ -1,23 +1,13 @@
 import { readFileSync } from "node:fs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
-const out = await build({
-  stdin: {
-    contents: [
-      `export * as THREE from "three";`,
-      `export { groundMaterials } from "./src/art/kunta/ground.ts";`,
-      `export { stripTree } from "./src/art/kunta/trees.ts";`,
-      `export { default as kunta } from "./src/art/kunta/index.ts";`,
-    ].join("\n"),
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  loader: { ".css": "text" },
-  logLevel: "silent",
+const out = await buildArt({
+  contents: [
+    `export * as THREE from "three";`,
+    `export { groundMaterials } from "./src/art/kunta/ground.ts";`,
+    `export { stripTree } from "./src/art/kunta/trees.ts";`,
+    `export { default as kunta } from "./src/art/kunta/index.ts";`,
+  ].join("\n"),
 });
 const { THREE, groundMaterials, kunta, stripTree } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 

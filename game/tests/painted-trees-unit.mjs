@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -8,23 +8,14 @@ const root = new URL("..", import.meta.url).pathname;
 
 async function load(style) {
   const start = style ? `import { useArtStyle } from "./src/art/hooks.ts"; import style from "./src/art/${style}/index.ts"; useArtStyle(style);` : "";
-  const out = await build({
-    stdin: {
-      contents: `import "./use-style"; import * as THREE from "three"; import { artMaterial, artModel, artValue } from "./src/art/hooks.ts"; import { quality } from "./src/render/quality.ts";
+  const out = await buildArt({
+    contents: `import "./use-style"; import * as THREE from "three"; import { artMaterial, artModel, artValue } from "./src/art/hooks.ts"; import { quality } from "./src/render/quality.ts";
         import { highDetailMaterial } from "./src/world/buildingMaterial.ts"; import { applyTimberGlass } from "./src/world/timberGlass.ts"; import { applyRoofSnow } from "./src/world/roofSnow.ts"; import { applyGlow } from "./src/world/lights.ts";
         import plants from "./src/world/groundPlants.feature.ts"; import { cardAlpha } from "./src/art/painted/spruce.ts";
         export { THREE, artMaterial, artModel, artValue, quality, highDetailMaterial, applyTimberGlass, applyRoofSnow, applyGlow, plants, cardAlpha };`,
-      resolveDir: root,
-      loader: "ts",
-    },
-    bundle: true,
-    format: "esm",
     define: { "import.meta.env": "{}" },
     platform: "neutral",
     mainFields: ["module", "main"],
-    write: false,
-    loader: { ".css": "text" },
-    logLevel: "silent",
     plugins: [
       {
         name: "use-style",

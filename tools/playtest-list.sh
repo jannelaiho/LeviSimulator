@@ -11,7 +11,7 @@ Usage:
   tools/playtest-list.sh [--repo OWNER/REPO] [--since ISO_TIME] [--json FILE]
 
 Prints Markdown: one block per pull request that left something untested, with what it changed and what
-nobody checked. The coordinator posts it when the owner releases. --since overrides the last release time;
+nobody checked. The coordinator posts it once a day, with --since a day ago. --since overrides the last release time;
 --json reads a list of {number,title,body,url} objects instead of asking GitHub (used by the tests).
 EOF2
 }

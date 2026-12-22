@@ -82,8 +82,8 @@ defSfx("toot", 3, 1, (e, t, out, g, p, v) => {
   e.osc("square", 31 * p, t, dur, e.gain(0.4, flutter.gain));
   e.noise(t, dur, e.filter("bandpass", 480 * p, 0.9, e.gain(0.3, gg)));
   gg.gain.setValueAtTime(0.0001, t);
-  gg.gain.linearRampToValueAtTime(0.6 * g, t + 0.03);
-  gg.gain.setValueAtTime(0.6 * g, t + dur * 0.6);
+  gg.gain.linearRampToValueAtTime(0.3 * g, t + 0.03);
+  gg.gain.setValueAtTime(0.3 * g, t + dur * 0.6);
   gg.gain.linearRampToValueAtTime(0.0001, t + dur);
 });
 

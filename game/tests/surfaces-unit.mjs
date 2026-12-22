@@ -152,12 +152,14 @@ const FRONT = 4;
   const { venues } = JSON.parse(readFileSync(ROOT + "public/world/features.json", "utf8"));
   const lays = venues.map((v) => M.makeLayout({ id: v.id, kind: v.kind, name: v.name, area: v.area ?? 200 }));
   for (const style of ["apres", "pub", "karaoke"]) lays.push(M.makeLayout({ id: style, kind: "bar", name: "Testi", area: 200, style }));
+  for (const name of ["Testi", "Testikahvila", "Testigrilli"]) lays.push(M.makeLayout({ id: name, kind: "restaurant", name, area: 200 }));
   lays.push(M.airportLayout(), M.meetLayout({ id: "meet", kind: "hotel", name: "Testi", area: 0 }, new M.Rand(1), 1), M.cabinLayout("cabin1:x", "Mökki", []));
   const seen = new Set();
   const wrong = new Set();
   for (const lay of lays)
     for (const r of lay.rooms) {
       const key = r.name === "Bar" ? `Bar ${lay.style}` : r.name;
+      if (r.paint) continue;
       const { floor, wall, ceil } = r.built;
       seen.add(key);
       if (KNOWN[key] !== `${floor} ${wall} ${ceil}`) wrong.add(`${key}: ${floor} ${wall} ${ceil}`);

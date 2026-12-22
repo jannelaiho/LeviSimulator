@@ -62,6 +62,8 @@ export class Engine {
   readonly sfx: GainNode;
   readonly amb: GainNode;
   readonly ui: GainNode;
+  /** follows the Music slider, past the drunk filter */
+  readonly stage: GainNode;
   readonly post: GainNode;
   readonly reverbIn: GainNode;
   readonly pre: GainNode;
@@ -142,6 +144,7 @@ export class Engine {
     this.sfx = bus(this.pre);
     this.amb = bus(this.pre);
     this.ui = bus(this.master);
+    this.stage = bus(this.master);
     this.post = bus(this.master);
 
     const conv = c.createConvolver();
@@ -160,7 +163,7 @@ export class Engine {
     this.white = noiseBuffer(c, 4, "white");
     this.brown = noiseBuffer(c, 4, "brown");
     this.masterS = new Smooth(c, this.master.gain, 0.25);
-    this.busS = [this.music, this.sfx, this.amb, this.ui].map((g) => new Smooth(c, g.gain, 0.05));
+    this.busS = [this.music, this.sfx, this.amb, this.ui, this.stage].map((g) => new Smooth(c, g.gain, 0.05));
     this.applySettings();
   }
 
@@ -170,6 +173,7 @@ export class Engine {
     this.busS[1].set(s.sfx);
     this.busS[2].set(s.ambience);
     this.busS[3].set(s.sfx * 0.8);
+    this.busS[4].set(s.music);
     this.setDuck(this.duck);
   }
 
@@ -245,6 +249,7 @@ export class Engine {
   noise(t: number, dur: number, out: AudioNode, brown = false): AudioBufferSourceNode {
     const s = this.ctx.createBufferSource();
     s.buffer = brown ? this.brown : this.white;
+    s.loop = true;
     s.connect(out);
     s.start(t, Math.random() * 3, dur + 0.05);
     return s;

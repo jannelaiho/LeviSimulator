@@ -399,7 +399,7 @@ export class KaraokeGame {
   private bus(): { c: BaseAudioContext; out: AudioNode } | null {
     const e = audio.e;
     if (!e || e.ctx.state !== "running") return null;
-    return { c: e.ctx, out: e.ui };
+    return { c: e.ctx, out: e.stage };
   }
 
   private tone(c: BaseAudioContext, out: AudioNode, type: OscillatorType, f: number, at: number, dur: number, gain: number, vib = 0): void {

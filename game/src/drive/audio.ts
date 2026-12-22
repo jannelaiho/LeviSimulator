@@ -15,19 +15,9 @@ export function stealSound(): void {
 }
 
 export function siren(volume: number): void {
-  const st = audio.getSettings();
-  volume *= st.muted ? 0 : st.master * st.sfx;
-  const a = audio.e?.ctx;
-  if (a?.state !== "running" || volume <= 0.01) return;
-  const t = a.currentTime;
-  const g = a.createGain();
-  g.gain.value = 0.05 * volume;
-  g.connect(a.destination);
-  const o = a.createOscillator();
-  o.type = "square";
-  o.frequency.setValueAtTime(740, t);
+  const e = audio.e;
+  if (e?.ctx.state !== "running" || volume <= 0.01) return;
+  const t = e.ctx.currentTime;
+  const o = e.osc("square", 740, t, 0.95, e.gain(0.11 * volume, e.sfx));
   o.frequency.setValueAtTime(590, t + 0.5);
-  o.connect(g);
-  o.start(t);
-  o.stop(t + 1.0);
 }

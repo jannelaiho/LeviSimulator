@@ -362,6 +362,12 @@ ok(goats.inCoat && early.nuutti.day === M.seedDay(today), "going online the same
 const watcher = trip();
 const start = eveningOf(sharedDay).start;
 go(watcher, start);
+const drawnAt = [];
+const putOn = goats.costumes.put.bind(goats.costumes);
+goats.costumes.put = (kind, x, y, z, ...rest) => {
+  drawnAt.push({ x, z });
+  putOn(kind, x, y, z, ...rest);
+};
 const inView = {
   fill: false,
   cam: { x: 0, y: 0, z: 0 },
@@ -399,6 +405,16 @@ ok(
   `watched from close by, they come out of a door one by one (${farthest.toFixed(2)} m from it)`,
 );
 ok(goats.meetLabel(watcher) !== null, "then there is something to do");
+let missing = 0;
+let astray = 0;
+for (let t = 10; t < route.legs[0].secs + 5; t += 0.05) {
+  go(watcher, start + t * 0.5);
+  drawnAt.length = 0;
+  seenFrom();
+  if (goats.meetLabel(watcher) === null || drawnAt.length !== M.GOATS) missing++;
+  for (const [i, a] of drawnAt.entries()) astray = Math.max(astray, Math.hypot(a.x - goats.spots[i].x, a.z - goats.spots[i].z));
+}
+ok(missing === 0 && astray < 0.01, `nobody leaves the band when it reaches the first cabin (${missing} times, ${astray.toFixed(2)} m)`);
 go(watcher, start);
 seenFrom();
 go(watcher, doorTime(1));

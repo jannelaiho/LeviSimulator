@@ -346,7 +346,7 @@ export function goatAt(r: GoatRoute, p: Phase, goat: number, out: Spot): Spot {
 }
 
 /** Still behind the door they set out from. */
-export const isIndoors = (r: GoatRoute, p: Phase, spot: Spot): boolean => r.porch && p.leg === 0 && !p.atDoor && !spot.walking;
+export const isIndoors = (r: GoatRoute, p: Phase, goat: number): boolean => r.porch && p.leg === 0 && p.t * PACE <= goat * GAP_M;
 
 /** For the map and the beacon, which ask outside the feature. */
 export const goatRoute: { now: GoatRoute | null } = { now: null };

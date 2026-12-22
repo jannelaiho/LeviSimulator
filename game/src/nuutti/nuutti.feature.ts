@@ -182,7 +182,7 @@ export class NuuttiGoats {
       const p = this.spots[i];
       const y = c.world.heightAt(p.x, p.z);
       const fresh = !this.actors.placed(KEYS[i]);
-      if (isIndoors(route, this.phase, p)) {
+      if (isIndoors(route, this.phase, i)) {
         this.offstage = true;
         continue;
       }

@@ -45,7 +45,7 @@ const CSS = `
 .rwheel .slot .ic{font-size:22px;line-height:26px;display:block}
 .rwheel .slot .lb{font:700 17px/1 var(--f-display);display:block;padding-top:2px}
 .rwheel .slot .sb{font-size:11px;color:var(--wheel-soft);display:block;line-height:1.2;margin-top:2px}
-.rwheel .slot .n{display:inline-block;margin-bottom:3px;min-width:16px;padding:2px 3px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 12px/13px var(--f-display)}
+.rwheel .slot .n{text-shadow:none;display:inline-block;margin-bottom:3px;min-width:16px;padding:2px 3px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 12px/13px var(--f-display)}
 .rwheel .slot.sel,.rwheel .slot.sel .sb{color:var(--ink);text-shadow:none}
 .rwheel .slot.sel .n{background:var(--ink);color:var(--sign)}
 .rwheel .slot.off{color:var(--wheel-off)}
@@ -66,7 +66,7 @@ const KEY_KEEP_PX = 6;
 const DEAD = 24;
 const SPOKE_DEG = 0.4;
 const SIDE_SIN = 0.9;
-const LONG_WORD = /\S{12}/;
+const LONG_WORD = /[^\s-]{12}/;
 export const AT_HUB = -2;
 export const AT_OUTSIDE = -3;
 

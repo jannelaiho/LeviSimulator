@@ -84,6 +84,7 @@ export class FirstSunrise {
   private lastMinute = -1;
   private laidFor = "";
   private hush = 0;
+  private wasUp = false;
   private seenFor = 0;
   private cupOf = "";
   private keys: string[] = [];
@@ -139,10 +140,10 @@ export class FirstSunrise {
     if (this.laidFor === key) return;
     this.laidFor = key;
     const W = this.ctx.world;
-    const spots = viewSpots(h, PEOPLE[quality.tier], (x, z) => !W.collide(_free.set(x, W.heightAt(x, z), z), 0.6));
+    const spots = viewSpots(h, PEOPLE.high, (x, z) => !W.collide(_free.set(x, W.heightAt(x, z), z), 0.6));
     const way = [pointAnchor("sunrise.door"), pointAnchor("sunrise.path"), pointAnchor("sunrise.turn")];
     const sun = season().sun;
-    this.crowd = climbers(spots, way, sunRises(sun) * 60, sunSets(sun) * 60);
+    this.crowd = climbers(spots, way, sunRises(sun) * 60, sunSets(sun) * 60).slice(0, PEOPLE[quality.tier]);
     this.keys = this.crowd.map((_, i) => `sunrise:${i}`);
     this.fireAt.x = this.crowd[HOST].x - 1.1;
     this.fireAt.z = this.crowd[HOST].z + 0.2;
@@ -211,13 +212,15 @@ export class FirstSunrise {
 
   private talk(dt: number, s: SimState, now: number, sinceEdge: number, up: boolean, view: number): void {
     this.hush -= dt;
-    if (up && sinceEdge / TIME_SCALE < 1) this.hush = Math.min(this.hush, 0);
+    if (up && !this.wasUp) this.hush = 0;
+    this.wasUp = up;
     if (this.hush > 0 || view > TALK_M || !onFoot(s)) return;
-    this.hush = TALK_EVERY_S;
     const i = Math.floor(Math.random() * this.crowd.length);
+    if (i === NORTH && up) return;
+    this.hush = TALK_EVERY_S;
     if (whereIs(this.crowd[i], now, this.step).walk !== WALK.there) return;
     const after = !up && sinceEdge > 0;
-    if (i === NORTH) return void (up || this.say(after ? LINES.northAfter : LINES.northWait, "Pensioner on a kick sled"));
+    if (i === NORTH) return this.say(after ? LINES.northAfter : LINES.northWait, "Pensioner on a kick sled");
     const lines = after ? LINES.gone : !up ? LINES.wait : sinceEdge / TIME_SCALE < CHEER_S ? LINES.edge : LINES.up;
     this.say(pickLine(lines), i === HOST ? "The one with the coffee" : NAMES[i % 3]);
   }

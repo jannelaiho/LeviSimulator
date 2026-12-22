@@ -37,6 +37,8 @@ export interface ArtMaterials {
   things: THREE.Material;
   /** Windows of vehicles, see-through or not. */
   glass: THREE.Material;
+  /** The see-through hoods on lift chairs. */
+  bubbles: THREE.MeshLambertMaterial;
   /** Additive flames, sparks and small lamps. */
   sparks: THREE.Material;
   /** Headlight beams, halos round lamps and the glow round a fire. */

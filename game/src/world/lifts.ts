@@ -801,12 +801,13 @@ export class Lifts {
       shellGeo.translate(0, -2.05, 0.05);
       const shell = new THREE.InstancedMesh(
         shellGeo,
-        new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
+        artMaterial("bubbles", new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide })),
         counts.bubble,
       );
       shell.frustumCulled = false;
       shell.renderOrder = 2;
       shell.name = "chair-bubbles";
+      shell.userData.noShadow = true;
       const c = new THREE.Color();
       for (const rt of this.lifts)
         if (rt.spec.carrier === "bubble") for (let k = 0; k < rt.carrierCount; k++) shell.setColorAt(rt.carrierStart + k, c.set(rt.tint ?? "#555"));

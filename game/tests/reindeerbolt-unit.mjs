@@ -48,7 +48,7 @@ const step = [f.x(1, 0) - f.x(0, 0), f.z(1, 0) - f.z(0, 0)];
 ok(Math.abs(-Math.sin(f.yaw(0)) - step[0]) < 1e-6 && Math.abs(-Math.cos(f.yaw(0)) - step[1]) < 1e-6, "heading 0 faces up the course");
 const side = [f.x(0, 1) - f.x(0, 0), f.z(0, 1) - f.z(0, 0)];
 ok(Math.abs(-Math.sin(f.yaw(Math.PI / 2)) - side[0]) < 1e-6 && Math.abs(-Math.cos(f.yaw(Math.PI / 2)) - side[1]) < 1e-6, "a quarter turn faces across it");
-ok(GROUND.l0 > 15 && f.l(P.field.stand[0], P.field.stand[1]) > 0, "the deer\'s ground is on the betting stand's side, outside the crowd");
+ok(GROUND.l0 > 15 && f.l(P.field.stand[0], P.field.stand[1]) > 0, "the deer's ground is on the betting stand's side, outside the crowd");
 let blocked = 0;
 for (let s = GROUND.s0; s <= GROUND.s1; s += 2)
   for (let l = GROUND.l0; l <= GROUND.l1; l += 2) {

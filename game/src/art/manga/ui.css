@@ -638,6 +638,10 @@
   .sub-line.old {
     opacity: 1;
   }
+  .sub-cue,
+  .chat-bubble b {
+    color: var(--mp) !important;
+  }
   .chat-bubble::after {
     background: var(--mi);
     border-color: var(--mp);

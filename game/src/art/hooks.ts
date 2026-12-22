@@ -136,6 +136,8 @@ export interface ArtValues {
   stormFogTint: number;
   /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
   roomPlan: InteriorLayout;
+  /** A fixed 0 to 1 beat for every lamp in a room, so none of them jumps with the music. Null follows the music. */
+  lampBeat: number | null;
   /** How far each layer of contact shade reaches out from a wall or a piece of furniture, in metres. */
   roomShade: number[];
   /** The new people's meshes, once, as they load. */
@@ -176,7 +178,7 @@ export interface ArtModels {
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
   tree(type: number, lod: number): THREE.BufferGeometry | null;
   treeCards(): THREE.Texture;
-  /** Runs every frame at night with the player's own headlight pool: allocate nothing. */
+  /** Runs every frame at night with one car's headlight pool, or with the instanced mesh of all traffic's: allocate nothing. */
   layHeadlights(beam: THREE.Mesh, world: { heightAt(x: number, z: number): number }): void;
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { findTagged } from "../../../../game/src/place/venues";
+import { season } from "../../../../game/src/season";
 import type { World } from "../../../../game/src/types";
 
 export const BAND_NAME = "Pertti Pontikka & the Lumihanki Express";
@@ -29,6 +30,7 @@ export const BANTER = [
 ];
 
 export function gigOn(hour: number): boolean {
+  if (season().christmasEve) return false;
   const h = ((hour % 24) + 24) % 24;
   return h >= 21 || h < 1;
 }

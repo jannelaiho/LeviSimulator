@@ -139,7 +139,7 @@ const WITH_VALUE = new Set([
 ]);
 const stops = [];
 const steps = [];
-const STEPS = new Set(["do", "shot", "time", "weather", "cam", "hide", "only", "crop"]);
+const STEPS = new Set(["do", "shot", "date", "time", "weather", "cam", "hide", "only", "crop"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z-]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -423,8 +423,13 @@ const holdOffWeatherEvents = (page) =>
     rules.around = (now) => around(now).filter((h) => h.kind !== "aurora" && h.kind !== "storm");
   });
 
-const scene = { time: null, weather: null };
-async function setScene(page, { time, weather }) {
+const ROADS_SETTLE_MS = 10_000;
+const scene = { date: pictures[0].date, roadsAt: undefined, time: null, weather: null };
+async function setScene(page, { date, time, weather }) {
+  if (date && date !== scene.date) {
+    if (!(await page.evaluate((d) => window.__leviSeason.setDate(d), date))) throw new Error(`--date ${date} is not YYYY-MM-DD[THH:MM] or MM-DD`);
+    scene.date = date;
+  }
   if (time && time !== scene.time) {
     await setClock(page, time);
     scene.time = time;
@@ -448,6 +453,14 @@ async function setScene(page, { time, weather }) {
       }
     }, WEATHER[weather]);
     scene.weather = weather;
+  }
+  if (date !== scene.roadsAt) {
+    // the roads thaw or freeze towards the season over about ten seconds, after the start too
+    if (SEED === null) await page.waitForTimeout(ROADS_SETTLE_MS);
+    else await frames(page, Math.ceil(ROADS_SETTLE_MS / SEED_STEP_MS));
+    scene.roadsAt = date;
+    // the shared clock only goes forward: turning it back five minutes would take a day and end a storm
+    if (time && !(await page.evaluate(() => window.__levi.state.clockShared))) await setClock(page, time);
   }
 }
 
@@ -476,7 +489,6 @@ async function runSteps(page, codes) {
 async function takePicture(page, picture, stop) {
   const { hide, only, crop } = picture;
   const bare = opt["no-hud"] || !!crop;
-  if (!bare && !pictures.some((p) => p.hide || p.only || p.crop)) return drawPicture(page, picture, stop);
   await page.evaluate(`(${installPictureView})(window, ${JSON.stringify({ hide, only, offset: crop?.offset, bare })})`);
   try {
     // where the game draws every frame itself, the next ones have to be drawn this way first
@@ -522,7 +534,13 @@ async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) 
           L.world.cullTerrain(L.camera);
         }
         window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
+        // the game culls by distance around each frame it draws on phones and low graphics
+        if (!indoors) {
+          window.__cull?.capFog(L.scene);
+          window.__cull?.distanceCull(L.scene, L.camera);
+        }
         window.__gfx.render(indoors ? L.interiors.scene : L.scene, L.camera, !indoors);
+        window.__cull?.restoreCull();
         return r;
       },
       { cam, last },
@@ -587,7 +605,7 @@ try {
   }
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
-  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
+  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${scene.date ? `&date=${encodeURIComponent(scene.date)}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
   watch.at("loading the game");
   await waitTitle(page);

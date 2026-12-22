@@ -11,9 +11,14 @@ float penBand( float d, float halfM, float px ) { float h = max( halfM, 0.6 * px
 float penEnd( float along, float halfM, float px ) { return 1.0 - smoothstep( halfM - 0.5 * px, halfM + 0.5 * px, abs( along ) ); }
 `;
 
+/** Slush printed thin: enough to see a run by, still well short of a road. */
+const PRESSED_SNOW = "#dbe3e6";
+const PRESSED_SNOW_NIGHT = "#c2cfd6"; // the night inks bring the two tones closer together
+
 /**
  * Snow is bare paper, and what the pen adds says whose snow it is. The wind's: short strokes lying level across the
- * slope. The municipality's groomer: long strokes in threes, down the run, inside a drawn edge.
+ * slope. The hill's: strokes in threes down the fall line, closer together where it is steeper. The municipality's
+ * groomer: the run in stripes inside a drawn edge, with a hatched bank outside it.
  */
 export const SNOW = `
 if ( uIsBase > 0.5 && uDetailR > 0.0 && max( abs( vWPos.x - uOff.x ), abs( vWPos.z - uOff.y ) ) < uDetailR - 1.5 ) discard;
@@ -31,6 +36,7 @@ float yard = texture2D( uYard, suv ).r;
 float woods = clamp( texture2D( uForest, suv ).r * uForestGain, 0.0, 1.0 );
 float slope = 1.0 - clamp( vWN.y, 0.0, 1.0 );
 bool run = edge > 0.0, wild = !run && road < 0.5 && lake < 0.5;
+const vec3 PRESSED = ${glsl(PRESSED_SNOW)}, PRESSED_NIGHT = ${glsl(PRESSED_SNOW_NIGHT)};
 vec3 kuntaBase = ${glsl(INKS.paper)};
 float kuntaDash = 0.0;
 float wood = woods + ( nz( wp / 37.0 ) - 0.5 ) * 0.25 - 0.38, wide = max( fwidth( wood ), 0.01 );
@@ -54,24 +60,40 @@ if ( wild ) {
     kuntaDash = max( kuntaDash, max( first, second ) * near );
   }
 }
-if ( run && road < 0.5 ) {
-  vec2 cell = floor( wp / 6.0 ), mid = ( cell + 0.36 + 0.28 * vec2( hsh( cell + 2.3 ), hsh( cell + 8.9 ) ) ) * 6.0;
-  float far = smoothstep( 25.0, 70.0, dist ), pick = hsh( cell + 5.7 );
-  float ink = smoothstep( 0.0, 0.1, pick - mix( 0.35, 0.72, far ) ) * ( 1.0 - smoothstep( 80.0, 170.0, dist ) );
+vec2 runDown;
+float runAcross = 0.0, runNo = 0.0, px = max( length( kpX ), length( kpY ) );
+bool byRun = runAt( wp, runDown, runAcross, runNo ) && road < 0.5 && lake < 0.5;
+if ( run && byRun ) {
+  // the groomer works like the man who mows the sports field: every other pass is one shade darker
+  float w = max( penPx( vec2( -runDown.y, runDown.x ) ) / 10.0, 1e-4 );
+  float shade = mix( smoothstep( -w, w, abs( fract( runAcross / 10.0 ) - 0.5 ) - 0.25 ), 0.5, smoothstep( 0.06, 0.2, w ) );
+  kuntaBase = mix( kuntaBase, mix( PRESSED_NIGHT, PRESSED, uSnowDay ), shade * ( 1.0 - 0.75 * uPowder ) );
+}
+if ( road < 0.5 && lake < 0.5 && ( run || rock < 0.0 ) ) {
+  // the steeper it falls, the closer stand the strokes down the hill
+  vec2 cell = floor( wp / 4.4 ), mid = ( cell + 0.36 + 0.28 * vec2( hsh( cell + 2.3 ), hsh( cell + 8.9 ) ) ) * 4.4;
+  vec3 hill = hillAt( mid );
+  float climb = length( hill.xy );
+  float share = clamp( ( climb - ( run ? 0.1 : 0.05 ) ) * 3.8, run ? 0.0 : 0.12, 0.88 ) * ( 1.0 - 0.45 * smoothstep( 40.0, 160.0, dist ) );
+  float ink = step( hsh( cell + 5.7 ), share ) * ( 1.0 - smoothstep( 0.05, 0.13, px ) ) * ( 1.0 - smoothstep( 110.0, 200.0, dist ) );
   if ( ink > 0.0 ) {
-    vec2 way = textureLod( uSurf, ( mid + uHalf ) / ( 2.0 * uHalf ), 0.0 ).rg * 2.0 - 1.0;
-    float th = atan( way.y, way.x ) * 0.5;
-    vec2 down = vec2( cos( th ), sin( th ) ), over = vec2( -down.y, down.x ), p = wp - mid;
+    vec2 down = hill.xy / max( climb, 1e-3 ), over = vec2( -down.y, down.x ), p = wp - mid;
     float along = dot( p, down ), across = dot( p, over ), pl = penPx( down ), pa = penPx( over );
-    float len = 0.9 + 0.8 * hsh( cell + 1.3 );
-    float three = penLine( across, pa ) * penEnd( along, len, pl );
-    float beside = 1.0 - smoothstep( 0.08, 0.14, pa );
-    three = max( three, penLine( across - 0.32, pa ) * penEnd( along - 0.3, len * 0.7, pl ) * beside );
-    three = max( three, penLine( across + 0.32, pa ) * penEnd( along + 0.25, len * 0.55, pl ) * beside );
-    kuntaDash = three * ink * ( 1.0 - 0.8 * uPowder );
+    float len = 0.45 + 1.6 * climb + 0.4 * hsh( cell + 1.3 );
+    float beside = 1.0 - smoothstep( 0.08, 0.16, pa );
+    float strokes = penLine( across, pa ) * penEnd( along, len, pl );
+    strokes = max( strokes, penLine( across - 0.36, pa ) * penEnd( along - 0.3, len * 0.7, pl ) * beside );
+    strokes = max( strokes, penLine( across + 0.36, pa ) * penEnd( along + 0.25, len * 0.55, pl ) * beside );
+    kuntaDash = max( kuntaDash, strokes * ink * ( run ? 1.0 - 0.8 * uPowder : 1.0 ) );
   }
 }
-kuntaDash = max( kuntaDash, penLine( edge, max( fwidth( edge ), 1e-5 ) ) * ( 1.0 - road ) * ( 1.0 - lake ) * mix( 0.8, 0.25, smoothstep( 60.0, 350.0, dist ) ) );
+kuntaDash = max( kuntaDash, penLine( edge, max( fwidth( edge ), 1e-5 ) ) * ( 1.0 - road ) * ( 1.0 - lake ) * mix( 0.85, 0.35, smoothstep( 60.0, 350.0, dist ) ) );
+if ( byRun && !run ) {
+  // the bank outside the edge, hatched as on a map
+  float along = dot( wp, runDown ) / 1.7, tall = mod( floor( along ), 2.0 ) < 0.5 ? 1.5 : 0.7;
+  float tick = penLine( ( fract( along ) - 0.5 ) * 1.7, penPx( runDown ) ) * step( abs( runAcross ), 17.0 + tall ) * step( 16.0, abs( runAcross ) );
+  kuntaDash = max( kuntaDash, tick * 0.8 * ( 1.0 - smoothstep( 0.08, 0.2, px ) ) * ( 1.0 - smoothstep( 90.0, 170.0, dist ) ) );
+}
 float near = 1.0 - smoothstep( 14.0, 28.0, dist );
 if ( wild && near > 0.0 && yard > 0.12 ) {
   // trodden snow: a boot print here and there

@@ -76,7 +76,7 @@ case "$*" in
       $origin commit-tree "$tree" -p main -m 'fix: add the feature (#42)')
     $origin update-ref refs/heads/main "$commit"
     : >"$TEST_MERGED"
-    case "${TEST_OUTAGE:-}:$first" in lost:true) outage ;; esac ;;
+    case "${TEST_OUTAGE:-}:$first" in lost:true|stale:true) outage ;; esac ;;
   'api --paginate repos/upstream/project/pulls?state=open&base=feature&per_page=100 --jq .[].number') echo "${TEST_STACKED:-}" ;;
   'api -X PATCH repos/upstream/project/pulls/43 -f base=main')
     [ "${TEST_RETARGET:-ok}" = ok ] || { echo 'gh: Validation Failed (HTTP 422)' >&2; exit 1; }
@@ -88,6 +88,7 @@ case "$*" in
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:"reviewer"},body:"Verdict: no blocking findings",author_association:"OWNER"}]]' ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') $origin rev-parse feature ;;
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end')
+    if [ "${TEST_OUTAGE:-}" = stale ] && [ "$(echo read >>"$TEST_PUTS.reads"; wc -l <"$TEST_PUTS.reads")" -le 3 ]; then echo open; exit 0; fi
     if [ -f "$TEST_MERGED" ]; then echo merged; elif [ -f "$TEST_MERGED.closed" ]; then echo closed; else echo open; fi ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
@@ -97,7 +98,7 @@ export PATH="$tmp/bin:$PATH" GH_RETRY_SECONDS=0 TEST_ORIGIN="$tmp/origin.git" TE
 
 run_merge() {
   local status=0
-  rm -f "$TEST_MERGED" "$TEST_MERGED.closed" "$TEST_PUTS"
+  rm -f "$TEST_MERGED" "$TEST_MERGED.closed" "$TEST_PUTS" "$TEST_PUTS.reads"
   (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --repo upstream/project --worktree "$tmp/merge-pr-42" \
     --reviewed-sha "$TEST_REVIEWED" --checks-passed --confirm) >"$tmp/output" 2>&1 || status=$?
   printf '%s' "$status"
@@ -156,6 +157,8 @@ outage() {
 }
 outage short 0 2 3 'Squash-merged PR #42'
 outage lost 0 1 3 'Squash-merged PR #42'
+# GitHub still says open for a while after a merge whose answer was lost, and refuses the second request.
+outage stale 0 2 3 'Squash-merged PR #42'
 outage long 2 6 2 'merge-pr: the squash merge request failed: GitHub was down: could not squash-merge'
 outage moved 3 2 2 'GitHub refused the squash merge'
 outage closed 2 1 2 'the pull request is now closed'

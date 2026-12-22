@@ -17,6 +17,11 @@ printf 'feature\n' >file.txt && g commit -qam 'feat: a change'
 cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
+  *${DOWN_AT:-none}*)
+    count=$(($(cat "$DOWN_COUNT") + 1))
+    if [ "$count" -le "$DOWN" ]; then echo "$count" >"$DOWN_COUNT"; echo "gh: ${DOWN_WITH:-Service Unavailable (HTTP 503)}" >&2; exit 1; fi ;;
+esac
+case "$*" in
   'api user --jq .login') echo me ;;
   'api repos/o/r/pulls?state=open&head=me:feature') if [ -n "${EXISTING:-}" ]; then printf '[%s]\n' "$EXISTING" | sed "s/HEADSHA/$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)/" | jq --arg base "${PR_BASE:-main}" 'map(.base = {ref: $base})'; else echo '[]'; fi ;;
   'api repos/{owner}/{repo} --jq '*) echo o/r ;;
@@ -28,7 +33,7 @@ case "$*" in
 esac
 MOCK
 chmod +x "$tmp/bin/gh"
-export GIT_COMMITTER_NAME=Tester GIT_COMMITTER_EMAIL=test@example.invalid PATH="$tmp/bin:$PATH" REMOTE="$tmp/o/r.git" POSTED="$tmp/posted"
+export GIT_COMMITTER_NAME=Tester GIT_COMMITTER_EMAIL=test@example.invalid PATH="$tmp/bin:$PATH" REMOTE="$tmp/o/r.git" POSTED="$tmp/posted" DOWN_COUNT="$tmp/down" GH_RETRY_SECONDS=0
 
 run() {
   local expected=$1 status=0
@@ -43,7 +48,21 @@ grep -Fq -- '--issue NUMBER' "$tmp/out"
 run 2 --title 'Fix a change' --body-file "$tmp/body.md" --issue 7
 grep -Fq -- 'is not a "type: summary" commit subject' "$tmp/out"
 
-run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+# Only a 404 means the issue is missing; an outage is retried, then named, and nothing is pushed.
+down() { echo 0 >"$DOWN_COUNT"; }
+unpushed() { [[ -z $(git ls-remote "$REMOTE" refs/heads/feature) ]] || { echo 'FAIL pushed after a failed read' >&2; exit 1; }; }
+down; DOWN=99 DOWN_AT=issues/7 run 2 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+grep -Fq 'open-pr: GitHub was down: could not read issue #7' "$tmp/out" && ! grep -Fq 'does not exist' "$tmp/out"
+unpushed
+down; DOWN=99 DOWN_AT=issues/7 DOWN_WITH='Not Found (HTTP 404)' run 2 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+grep -Fq 'issue #7 does not exist in o/r' "$tmp/out"
+unpushed
+down
+! DOWN=99 DOWN_AT='{owner}/{repo}' "$root/tools/open-pr.sh" --confirm --title 'feat: a change' --body-file "$tmp/body.md" --issue 7 >"$tmp/out" 2>&1
+grep -Fq 'role: GitHub was down: could not read the canonical repository' "$tmp/out" && ! grep -Fq 'git remotes' "$tmp/out"
+unpushed
+
+down; DOWN=2 DOWN_AT=issues/7 run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
 "$root/tools/open-pr.sh" --confirm --title 'feat: a change' --body-file "$tmp/body.md" --issue 7 >"$tmp/out" 2>&1 ||
   { cat "$tmp/out" >&2; echo 'FAIL open-pr without --repo' >&2; exit 1; }
 [[ $(sed -n 4p "$POSTED") = 'Closes #7' && $(sed -n 1p "$POSTED") = '<!-- claude-projects-attribution: {} -->' ]] ||
@@ -131,7 +150,7 @@ grep -Fq 'pass --branch NAME' "$tmp/out"
 g branch -q -D scratch scratch2 && g checkout -q feature
 
 # A check that cannot run stops the push.
-mkdir -p "$tmp/tools" && cp "$root/tools/open-pr.sh" "$root/tools/role.sh" "$tmp/tools/"
+mkdir -p "$tmp/tools" && cp "$root/tools/open-pr.sh" "$root/tools/role.sh" "$root/tools/gh-list.sh" "$tmp/tools/"
 printf 'x\n' >check.txt && g add check.txt && g commit -qm 'feat: check'
 pushed=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
 ! "$tmp/tools/open-pr.sh" --confirm --repo o/r --no-rebase >"$tmp/out" 2>&1 || { echo 'FAIL pushed without the check' >&2; exit 1; }

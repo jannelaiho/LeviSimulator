@@ -36,6 +36,7 @@ case "$*" in
   'api repos/{owner}/{repo}') echo '{"full_name":"up/project","owner":{"login":"up"}}' ;;
   'api repos/up/project/pulls?head=up:feature&state=open --jq .[0].number // empty') echo 5 ;;
   'api --paginate --slurp repos/up/project/issues/5/comments?per_page=100')
+    [ -z "${NO_LIST:-}" ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
     jq -n --rawfile body "$POSTED" '[[{body:$body,author_association:"OWNER",html_url:"https://example.invalid/c/1"}]]' ;;
   'api repos/up/project/issues/5/comments -f body='*' --jq .html_url')
     [ -z "${DOWN:-}" ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
@@ -135,6 +136,13 @@ DOWN=1 SELECTION='smoke|lift' run 0 'record: not posted: GitHub was down: could 
 later=$(sed -n 's/.*do not repeat it, post its record later with: //p' "$tmp/out")
 (cd "$repo/game" && sh -c "$later" >/dev/null)
 grep -Fxq -- '- Selection: `smoke|lift`' "$POSTED"
+
+# Records that cannot be read stop the run before its tests, not after them.
+NO_LIST=1 run 2 'run the same command again in a few minutes'
+grep -Fq 'no test was run: GitHub was down' "$tmp/out"
+[ ! -s "$STAGES" ]
+NO_LIST=1 run 2 'run the same command again in a few minutes' --fix HEAD
+[ ! -s "$STAGES" ]
 
 printf '%s\n' 'PASS test:pr posts its record only after a clean passing run, skips a recorded patch, chains test:fix and summarises with --log'
 

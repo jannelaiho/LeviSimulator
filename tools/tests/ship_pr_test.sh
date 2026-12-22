@@ -14,7 +14,7 @@ cat >"$tmp/bin/gh" <<'MOCK'
 case "$*" in
   *${DOWN_AT:-none}*)
     count=$(($(cat "$DOWN_COUNT") + 1))
-    if [ "$count" -le "$DOWN" ]; then echo "$count" >"$DOWN_COUNT"; echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; fi ;;
+    if [ "$count" -le "$DOWN" ]; then echo "$count" >"$DOWN_COUNT"; echo "gh: ${DOWN_WITH:-Service Unavailable (HTTP 503)}" >&2; exit 1; fi ;;
 esac
 lost() { [ "${LOST:-}" = "$1" ] && [ "$(grep -c "^$1$" "$CALLS")" = 1 ] && { echo 'gh: HTTP 502' >&2; exit 1; }; return 0; }
 labelled() { grep -q '^label$' "$CALLS"; }
@@ -36,6 +36,7 @@ case "$*" in
                {id:11,body:"<!-- test:pr record -->\n- Tested: `abc`\n- Selection: `smoke`",html_url:"https://example.invalid/r"}]]'
     fi ;;
   'api --paginate --slurp repos/up/project/pulls/7/files?per_page=100') jq -n '[[{filename:"tools/ship-pr.sh"}]]' ;;
+  'api repos/up/project/pulls/7 --jq .draft') echo "$DRAFT" ;;
   'api -X POST repos/up/project/pulls/7/ccr/ready_for_review') echo ready >>"$CALLS" ;;
   'api -X DELETE repos/up/project/issues/7/labels/ready%20to%20merge') echo unlabel >>"$CALLS"; lost unlabel
     [ "$(grep -c '^unlabel$' "$CALLS")" = 1 ] || { echo 'gh: Label does not exist (HTTP 404)' >&2; exit 1; } ;;
@@ -84,6 +85,16 @@ again='Run the same command again in a few minutes: tools/ship-pr.sh 7 --repo up
 for at in 'api repos/up/project/pulls/7' /comments ready_for_review '--jq .merged' 'labels[]'; do
   DOWN=99 DOWN_AT=$at ship 2 "GitHub was down; nothing needs fixing. $again" --confirm
 done
+# A refusal is not an outage and stops the merge before the label; once the workflow is at work, it only waits for the next poll.
+export DOWN_WITH='Forbidden (HTTP 403)'
+DOWN=99 DOWN_AT='api repos/up/project/pulls/7' ship 2 'could not read the pull request (gh: Forbidden (HTTP 403))' --confirm
+! grep -Fq 'GitHub was down' "$tmp/output"
+DOWN=99 DOWN_AT=ready ship 2 'could not mark pull request 7 ready for review' --confirm
+! grep -q '^label$' "$CALLS"
+DRAFT=false LABEL='ready to merge' DOWN=99 DOWN_AT='-X DELETE' ship 2 'could not take the old label off' --confirm
+! grep -q '^label$' "$CALLS"
+DOWN=2 DOWN_AT='--jq .merged' ship 0 'MERGED pull request 7' --confirm
+unset DOWN_WITH
 DRAFT=false LABEL='ready to merge' LOST=unlabel ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'unlabel unlabel label' ]
 DRAFT=false LOST=label ship 0 'MERGED' --confirm

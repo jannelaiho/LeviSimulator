@@ -211,7 +211,8 @@ else
 fi
 finish_unmet
 
-github_retry 'fetch the tested commit' git -C "$root" fetch -q origin "$tested_sha" 2>/dev/null || true
+# The tested commit may never have been pushed; merge-pr.sh then goes by its patch id.
+github_retry 'fetch the tested commit' git -C "$root" fetch -q origin "$tested_sha" || [ $? != 75 ] || gh_failed
 github_retry 'fetch the branch' git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch" || gh_failed
 git -C "$root" worktree add -q "$worktree" "$branch"
 rebased=

@@ -40,7 +40,11 @@ case "$*" in
     echo post >>"$POSTS"
     if [ -n "${REFUSE:-}" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
     if [ -n "${LOST:-}" ] && [ "$(wc -l <"$POSTS")" -eq 1 ]; then
-      [ "$LOST" = kept ] || : >"$POSTED"
+      case "$LOST" in
+        kept) ;;
+        footer) printf '\n\n---\n_a footer_' >>"$POSTED" ;;
+        *) : >"$POSTED" ;;
+      esac
       [ "$LOST" != moved ] || git commit -q --allow-empty -m moved
       echo 'gh: HTTP 502' >&2; exit 1
     fi
@@ -122,6 +126,13 @@ down
 : >"$POSTED"
 [ "$(LOST=kept rec post "$head" 'smoke|lift' T0 '' --confirm 2>/dev/null)" = https://example.invalid/c/1 ]
 [ "$(posts)" = 1 ] || { echo 'FAIL test-record posted a record twice' >&2; exit 1; }
+down
+: >"$POSTED"
+LOST=footer rec post "$head" 'smoke|lift' T0 '' --confirm >/dev/null 2>&1
+[ "$(posts)" = 1 ] || { echo 'FAIL a record with a footer was posted twice' >&2; exit 1; }
+# The later command does not post again either.
+rec post "$head" 'smoke|lift' T0 '' --confirm >/dev/null
+[ "$(posts)" = 1 ]
 down
 : >"$POSTED"
 LOST=dropped rec post "$head" 'smoke|lift' T0 '' --confirm >/dev/null 2>&1

@@ -37,8 +37,8 @@ github_retry() {
 
 # github_down FILE: whether the error text in FILE is an outage. A 4xx is an answer, whatever else the text says.
 github_down() {
-  ! grep -Eq 'HTTP 4[0-9]{2}|returned error: 4[0-9]{2}' "$1" &&
-    grep -Eiq 'HTTP 5[0-9]{2}|returned error: 5[0-9]{2}|error connecting to|could not resolve host|failed to connect|connection (reset|refused|timed out)|timeout|deadline exceeded|\bEOF\b|early EOF|RPC failed|stream error|unexpected end of JSON|looking for beginning of value|did not answer with a list' "$1"
+  ! grep -Eq "HTTP 4[0-9]{2}|returned error: 4[0-9]{2}|find remote ref|not our ref|x509:" "$1" &&
+    grep -Eiq 'HTTP 5[0-9]{2}|returned error: 5[0-9]{2}|error connecting to|could not resolve host|failed to connect|connection (reset|refused|lost|closed)|unreachable|broken pipe|timed out|(i/o|handshake|gateway) timeout|Client\.Timeout|deadline exceeded|(: |unexpected |early )EOF|empty reply from server|SSL_ERROR_SYSCALL|GnuTLS recv error|tls: |hung up unexpectedly|GOAWAY|not closed cleanly|RPC failed|stream error|unexpected end of JSON|looking for beginning of value|did not answer with a list' "$1"
 }
 
 # gh_list URL prints every page of a GitHub list as [[...]].

@@ -157,16 +157,17 @@ printf 'ship-pr: added the "%s" label; waiting for the merge workflow (up to %s 
 waited=0
 cleanup=
 retried=${SHIP_PR_NO_RETRY:+1}
+# The workflow is at work already, so a refused read here (a rate limit) only waits for the next round.
 while :; do
   sleep "$poll"
   waited=$((waited + poll))
-  merged=$(github_retry 'read whether it merged' gh api "repos/$repo/pulls/$pr" --jq .merged) || gh_failed $?
+  merged=$(github_retry 'read whether it merged' gh api "repos/$repo/pulls/$pr" --jq .merged) || { [ $? != 75 ] || gh_failed 75; }
   if [ "$merged" = true ]; then
     test_summary
     printf 'ship-pr: MERGED pull request %s\n' "$pr"
     exit 0
   fi
-  comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed $?
+  comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || { [ $? != 75 ] || gh_failed 75; comments='[]'; }
   answer=$(printf '%s\n' "$comments" | jq -r --argjson after "$last_comment" \
     '[.[][] | select(.id > $after and (.user.login // "") == "github-actions[bot]")
       | select((.body // "") | startswith("Not merged:") or startswith("Merged, but"))][-1].body // ""')

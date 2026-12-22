@@ -12,8 +12,13 @@ export REAL_GIT="$(command -v git)"
 cat >"$tmp/bin/git" <<'MOCK'
 #!/bin/sh
 case "$*" in
-  *' fetch origin '*) exit 0 ;;
-  *' worktree add '*) exit 0 ;;
+  *' fetch '*)
+    count=$(($(cat "$GIT_DOWN_COUNT" 2>/dev/null || echo 0) + 1))
+    if [ "$count" -le "${GIT_DOWN:-0}" ]; then
+      echo "$count" >"$GIT_DOWN_COUNT"; echo "fatal: unable to access 'https://x/': The requested URL returned error: 503" >&2; exit 128
+    fi
+    exit 0 ;;
+  *' worktree add '*) exit "${WORKTREE_RC:-0}" ;;
   *) exec "$REAL_GIT" "$@" ;;
 esac
 MOCK
@@ -50,7 +55,7 @@ esac
 MOCK
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >"$MERGE_ARGS"\n' >"$tmp/merge-pr.sh"
 chmod +x "$tmp/bin/git" "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" MERGE_PR_SCRIPT="$tmp/merge-pr.sh" MERGE_ARGS="$tmp/args"
+export PATH="$tmp/bin:$PATH" MERGE_PR_SCRIPT="$tmp/merge-pr.sh" MERGE_ARGS="$tmp/args" GIT_DOWN_COUNT="$tmp/git-down"
 
 expect() {
   local expected=$1 message=$2
@@ -133,4 +138,8 @@ done
 echo 0 >"$DOWN_COUNT"
 DOWN=99 DOWN_AT=/reviews expect 2 'merge-ready: GitHub was down: could not read repos/upstream/project/pulls/42/reviews (gh: Service Unavailable (HTTP 503))'
 [ ! -e "$MERGE_ARGS" ]
+GIT_DOWN=2 expect 0 "--reviewed-sha head --tested-sha $tested"
+rm -f "$GIT_DOWN_COUNT"
+GIT_DOWN=99 expect 2 'merge-ready: GitHub was down: could not fetch the tested commit'
+WORKTREE_RC=1 expect 1 'merge-ready: stopped by an unexpected error'
 echo 'PASS a short outage is retried and a failed GitHub reply is named, never a refusal without a reason'

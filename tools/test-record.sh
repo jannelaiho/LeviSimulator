@@ -19,19 +19,26 @@ selection-of prints the selection of the newest record when that record is for S
 a test:fix run on top of it may then post its own record.
 post comments the record for SHA, which must still be HEAD with a clean work tree. The merge gate
 (tools/merge-ready-pr.sh) reads the newest record and merges only when its commit or its patch is the head's.
-A short GitHub outage is retried for about 2.5 minutes; after that, post prints the command that posts the record later.
+A short GitHub outage is retried for about 2.5 minutes; after that the command exits 75, and post prints the command that posts the record later.
 EOF
 }
 
 fail() {
   printf 'test-record: %s\n' "$*" >&2
   [ -z "$later" ] || printf 'test-record: the run still counts; do not repeat it, post its record later with: %s\n' "$later" >&2
-  exit 2
+  exit "$code"
+}
+# gh_failed STATUS TEXT: like fail, but exits 75 when GitHub was down.
+gh_failed() {
+  [ "$1" != 75 ] || code=75
+  shift
+  fail "$@"
 }
 
 quote() {
   printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
+code=2
 later=
 GH_LIST_WHO=test-record
 . "$(dirname "$0")/gh-list.sh"
@@ -52,11 +59,11 @@ patch_of() {
 # GH_REPO is cleared: a session in a fork points it at the upstream, but the head owner is the checkout's own.
 find_pr() {
   branch=$(git -C "$root" symbolic-ref --short -q HEAD) || fail "HEAD is detached; check out the pull request's branch"
-  repo_json=$(export GH_REPO=; github_retry 'read the repository' gh api 'repos/{owner}/{repo}') || fail "cannot reach GitHub with gh"
+  repo_json=$(export GH_REPO=; github_retry 'read the repository' gh api 'repos/{owner}/{repo}') || gh_failed $? "cannot reach GitHub with gh"
   repo=$(printf '%s\n' "$repo_json" | jq -r '.parent.full_name // .full_name')
   head_owner=$(printf '%s\n' "$repo_json" | jq -r .owner.login)
   pr=$(github_retry 'look up the pull request' gh api "repos/$repo/pulls?head=$head_owner:$branch&state=open" --jq '.[0].number // empty') ||
-    fail "cannot list the pull requests of $repo"
+    gh_failed $? "cannot list the pull requests of $repo"
   [ -n "$pr" ] || fail "branch $branch has no open pull request; open it with tools/open-pr.sh first"
 }
 
@@ -67,15 +74,13 @@ newest_record() {
       | select((.body // "") | startswith($m))][-1] // {} | {html_url, body: ((.body // "") | gsub("\r"; ""))}'
 }
 
-# One attempt, for github_retry. An earlier attempt whose answer was lost may have posted the record already.
+# One attempt, for github_retry. An attempt whose answer was lost, in this run or an earlier one, may have posted the record already.
 post_record() {
   [ "$(git -C "$root" rev-parse HEAD)" = "$sha" ] || { echo 'HEAD moved' >&2; return 1; }
-  if [ "$GITHUB_TRY" -gt 1 ]; then
-    posted=$(gh_list_once "repos/$repo/issues/$pr/comments?per_page=100") || return 1
-    posted=$(printf '%s\n' "$posted" | newest_record |
-      jq -r --arg b "$body" 'select(.body == $b or (.body | startswith($b + "\n"))) | .html_url') || return 1
-    [ -z "$posted" ] || { printf '%s\n' "$posted"; return 0; }
-  fi
+  posted=$(gh_list_once "repos/$repo/issues/$pr/comments?per_page=100") || return 1
+  posted=$(printf '%s\n' "$posted" | newest_record |
+    jq -r --arg b "$body" 'select(.body == $b or (.body | startswith($b + "\n"))) | .html_url') || return 1
+  [ -z "$posted" ] || { printf '%s\n' "$posted"; return 0; }
   gh api "repos/$repo/issues/$pr/comments" -f body="$body" --jq .html_url
 }
 
@@ -89,7 +94,7 @@ case "${1:-}" in
     id=$(patch_of HEAD)
     find_pr
     # Only the newest record counts, as at the merge gate: an older one for this patch is stale once another followed.
-    comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || fail "cannot read the records on pull request $pr"
+    comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed $? "cannot read the records on pull request $pr"
     url=$(printf '%s\n' "$comments" | newest_record |
       jq -r --arg p "- Patch: \`$id\`" --arg s "- Selection: \`$2\`" \
         'select(.body | split("\n") | index($p) != null and index($s) != null) | .html_url')
@@ -101,7 +106,7 @@ case "${1:-}" in
     git -C "$root" cat-file -e "$2^{commit}" 2>/dev/null || fail "unknown commit $2"
     id=$(patch_of "$2")
     find_pr
-    comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || fail "cannot read the records on pull request $pr"
+    comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed $? "cannot read the records on pull request $pr"
     selection=$(printf '%s\n' "$comments" | newest_record |
       jq -r --arg p "- Patch: \`$id\`" \
         '.body | split("\n")
@@ -122,10 +127,11 @@ case "${1:-}" in
     body=$(printf '%s\n`npm run test:pr` passed on %s.\n\n- Tested: `%s`\n- Patch: `%s`\n- Selection: `%s`\n- T0: %s' \
       "$marker" "$sha" "$sha" "$id" "$selection" "$t0")
     [ -z "$retried" ] || body=$(printf '%s\n- Passed on retry: %s' "$body" "$retried")
-    if ! github_retry "post the record on pull request $pr" post_record; then
+    github_retry "post the record on pull request $pr" post_record || {
+      status=$?
       [ "$(git -C "$root" rev-parse HEAD)" = "$sha" ] || { later=; fail "HEAD moved during the run; run test:pr again on the new head"; }
-      fail "the record comment is not on pull request $pr"
-    fi
+      gh_failed "$status" "the record may not be on pull request $pr"
+    }
     ;;
   -h|--help)
     usage

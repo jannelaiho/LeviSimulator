@@ -123,6 +123,14 @@ tested_sha=$(git -C "$root" rev-parse HEAD)
 record_errors() {
   sed -n '/; trying again in /d; s/^test-record: //p' "$1" | sed '2,$s/^/  /'
 }
+# The tests have not started, so an outage here costs nothing: without the records the run could repeat a passed one or not count.
+stop_if_down() {
+  [ "$1" = 75 ] || return 0
+  say "test:pr: no test was run: $(record_errors "$2")" >&2
+  say 'test:pr: run the same command again in a few minutes (--no-record runs without the records)' >&2
+  rm -f "$2"
+  exit 2
+}
 record_note='not posted (--no-record)'
 fixed_selection=
 if [ "$record" = true ] && [ "$fix" = true ]; then
@@ -130,6 +138,7 @@ if [ "$record" = true ] && [ "$fix" = true ]; then
   err=$(mktemp)
   rc=0
   fixed_selection=$(sh "$root/tools/test-record.sh" selection-of "$reviewed_sha" 2>"$err") || rc=$?
+  stop_if_down "$rc" "$err"
   if [ "$rc" != 0 ]; then
     record=false
     record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
@@ -160,10 +169,16 @@ fi
 recorded_selection=${selection:-none}
 [ "$selection" != FULL ] || recorded_selection=$full_selection
 
-if [ "$record" = true ] && [ "$fix" = false ] && [ "$force" = false ] &&
-  url=$(sh "$root/tools/test-record.sh" find "$recorded_selection" 2>/dev/null); then
-  say "test:pr: PASSED earlier on this patch with the same selection ($url); skipped. --force runs it again."
-  exit 0
+if [ "$record" = true ] && [ "$fix" = false ] && [ "$force" = false ]; then
+  err=$(mktemp)
+  rc=0
+  url=$(sh "$root/tools/test-record.sh" find "$recorded_selection" 2>"$err") || rc=$?
+  stop_if_down "$rc" "$err"
+  rm -f "$err"
+  if [ "$rc" = 0 ]; then
+    say "test:pr: PASSED earlier on this patch with the same selection ($url); skipped. --force runs it again."
+    exit 0
+  fi
 fi
 
 # A change with no file under game/ (tools, docs, rules, workflows) cannot change the game, so T0 skips its

@@ -376,8 +376,16 @@ merge_once() {
     -f commit_title="$title" -f commit_message= >/dev/null
 }
 if ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); then
+  tries=1
+  case "$put_error" in *'trying again in'*) tries=6 ;; esac
   put_error=$(printf '%s\n' "$put_error" | sed -n '$s/^merge-pr: //p')
-  now_merged=$(github_retry 'read the pull request state' gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end') || fail "the squash merge request failed and the PR state is unknown: $put_error"
+  # After an outage an earlier attempt may still be merging, and GitHub refuses the next one meanwhile: give it time to show.
+  while :; do
+    now_merged=$(github_retry 'read the pull request state' gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end') || fail "the squash merge request failed and the PR state is unknown: $put_error"
+    tries=$((tries - 1))
+    [ "$now_merged" = open ] && [ "$tries" -gt 0 ] || break
+    sleep "${GH_RETRY_SECONDS:-5}"
+  done
   if [ "$now_merged" != merged ]; then
     case "$put_error" in
       *'HTTP 405'*|*'HTTP 409'*|*'HTTP 422'*)
@@ -417,7 +425,10 @@ gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" |
 # GitHub closes the issues a pull request names only when a person merges it, not the Actions token.
 for issue in $(printf '%s\n' "$pr_json" | jq -r '.body // ""' |
   grep -Eio '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+#[0-9]+' | grep -Eo '[0-9]+$' | sort -u); do
-  issue_state=$(github_retry "read issue #$issue" gh api "repos/$repo/issues/$issue" --jq 'if .pull_request then "pr" else .state end') || issue_state=
+  issue_state=$(github_retry "read issue #$issue" gh api "repos/$repo/issues/$issue" --jq 'if .pull_request then "pr" else .state end') || {
+    printf 'merge-pr: close issue #%s by hand if it is still open\n' "$issue" >&2
+    continue
+  }
   [ "$issue_state" = open ] || continue
   if github_retry "close issue #$issue" gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=completed >/dev/null; then
     printf 'merge-pr: closed issue #%s\n' "$issue"
@@ -445,7 +456,8 @@ if [ "$head_repo" = "$repo" ]; then
       keep_branch=true
     fi
   done
-  remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
+  remote_branch=$(github_retry 'read the remote branch' git -C "$worktree" ls-remote origin "refs/heads/$branch") ||
+    fail "merged, but could not check whether the remote branch $branch is gone"
   # The "Delete merged branch" workflow may remove the branch between the check and the delete.
   if [ "$keep_branch" = true ]; then
     :

@@ -8,7 +8,6 @@ import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import type { Look } from "./rigTypes";
 import { MANGA, BODY } from "../render/manga/mode";
-import { mangaParts } from "./mangaRig";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
@@ -1472,6 +1471,11 @@ function pelvisGeo(): THREE.BufferGeometry {
   return rough(setBare(prep(c), b), 0.8);
 }
 
+type PartStyle = (parts: Record<string, number>) => Map<number, THREE.BufferGeometry>;
+let restyleParts: PartStyle | null = null;
+export function setPartStyle(style: PartStyle): void {
+  restyleParts = style;
+}
 let GEOS: THREE.BufferGeometry[] | null = null;
 function geometries(): THREE.BufferGeometry[] {
   if (GEOS) return GEOS;
@@ -1518,7 +1522,7 @@ function geometries(): THREE.BufferGeometry[] {
     smallGeo(),
     smallGeo(),
   ];
-  if (MANGA) for (const [part, g] of mangaParts(PART)) GEOS[part] = g;
+  if (restyleParts) for (const [part, g] of restyleParts(PART)) GEOS[part] = g;
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
   return GEOS;
 }

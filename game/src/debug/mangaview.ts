@@ -1,3 +1,4 @@
+import "../npc/mangaRig";
 import "../render/style";
 import "../render/manga/patch";
 import { MangaPass } from "../render/manga/mangaPass";

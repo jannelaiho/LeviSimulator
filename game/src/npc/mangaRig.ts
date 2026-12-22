@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { BODY } from "../render/manga/mode";
+import { BODY, MANGA } from "../render/manga/mode";
 import { bassistHead, mangaCap, mangaHead, mangaLowHead } from "./mangaHead";
-import { ACC, FARM, FEAT, fixed, INST, loft, merge, prep, rough, shade, SHIN, THIGH, TWO, UARM, WHITE, WOBBLE } from "./rig";
+import { ACC, FARM, FEAT, fixed, INST, loft, merge, prep, rough, setPartStyle, shade, SHIN, THIGH, TWO, UARM, WHITE, WOBBLE } from "./rig";
 
 type G = THREE.BufferGeometry;
 const S = THREE.SphereGeometry;
@@ -548,3 +548,5 @@ export function mangaParts(P: Record<string, number>): Map<number, G> {
     [P.LowFull!, lowFullGeo()],
   ]);
 }
+
+if (MANGA) setPartStyle(mangaParts);

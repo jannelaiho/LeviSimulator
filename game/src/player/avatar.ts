@@ -1,3 +1,4 @@
+import "../npc/mangaRig";
 import { localFightPose } from "../combat/localPose";
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";

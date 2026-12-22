@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { rng } from "../../world/util";
+import { paintBirchCard, paintedBirch, paintedPine, paintPineCard } from "./pines";
+import { treeStrokes } from "./treeStrokes";
 
 const DEEP = new THREE.Color("#22342f");
 const MID = new THREE.Color("#34503f");
@@ -42,25 +44,7 @@ const HEIGHT = 5;
 /** An old northern spruce: boughs hang like tired arms, each carrying what snow the wind has left it. Unit height. */
 function paintedSpruce(g: Growth): THREE.BufferGeometry {
   const r = rng(g.seed);
-  const pos: number[] = [],
-    nor: number[] = [],
-    col: number[] = [];
-  const n = new THREE.Vector3();
-  const put = (p: number[], c: THREE.Color, up: number) => {
-    pos.push(p[0], p[1], p[2]);
-    n.set(p[0], 0, p[2])
-      .normalize()
-      .multiplyScalar(1 - up);
-    n.y += up;
-    n.normalize();
-    nor.push(n.x, n.y, n.z);
-    col.push(c.r, c.g, c.b);
-  };
-  const tri = (a: number[], b: number[], c: number[], ca: THREE.Color, cb: THREE.Color, cc: THREE.Color, up: number) => {
-    put(a, ca, up);
-    put(b, cb, up);
-    put(c, cc, up);
-  };
+  const { tri, done } = treeStrokes();
   const low = g.low ?? 0.07;
   for (let s = 0; s < 5; s++) {
     const a0 = (s / 5) * Math.PI * 2,
@@ -140,15 +124,11 @@ function paintedSpruce(g: Growth): THREE.BufferGeometry {
   tri([0.014, 0.9, 0], [-0.007, 0.9, 0.012], [0, 1, 0], MID, MID, TIP, 0.4);
   tri([-0.007, 0.9, -0.012], [0.014, 0.9, 0], [0, 1, 0], MID, MID, TIP, 0.4);
   tri([-0.007, 0.9, 0.012], [-0.007, 0.9, -0.012], [0, 1, 0], MID, MID, TIP, 0.4);
-  const out = new THREE.BufferGeometry();
-  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  out.computeBoundingSphere();
-  return out;
+  return done();
 }
 
-export const forestTree = (type: number, lod: number): THREE.BufferGeometry | null => (type < 2 ? paintedSpruce(FOREST[type][lod]) : null);
+export const forestTree = (type: number, lod: number): THREE.BufferGeometry =>
+  type < 2 ? paintedSpruce(FOREST[type][lod]) : type === 2 ? paintedPine(lod) : paintedBirch(lod);
 
 export const villageSpruce = (seed: number): THREE.BufferGeometry =>
   paintedSpruce(seed === SQUARE_TREE ? SQUARE_SPRUCE : { ...YARD_SPRUCE, seed: YARD_SPRUCE.seed + seed }).scale(HEIGHT, HEIGHT, HEIGHT);
@@ -166,25 +146,33 @@ export function treeColors(vertexShader: string): string {
   return vertexShader.slice(0, from) + TREE_COLOR + vertexShader.slice(to + last.length);
 }
 
-/** Far trees are cards from one sheet, one column a kind; the two spruces are painted over. */
+/** The game leaves a card's alpha unset, and where that reads as 0 the alpha test throws the whole far forest away. */
+export const cardAlpha = (vertexShader: string): string =>
+  vertexShader.replace("vColor.rgb = vec3(instanceColor.r);", "vColor = vec4(vec3(instanceColor.r), 1.0);");
+
+/** Far trees are cards from one sheet, one column a kind. */
 export function paintCards(sheet: THREE.Texture | null): void {
   const canvas = sheet?.image as HTMLCanvasElement | undefined;
   const x = canvas?.getContext?.("2d");
   if (!sheet || !canvas || !x) return;
   const w = canvas.width / 4;
-  for (const kind of [0, 1]) {
+  const paint = [paintSpruceCard, paintCrustedCard, paintPineCard, paintBirchCard];
+  for (let kind = 0; kind < 4; kind++) {
     x.save();
     x.translate(kind * w, 0);
-    paintSpruceCard(x, w, canvas.height, kind === 1);
+    x.beginPath();
+    x.rect(0, 0, w, canvas.height);
+    x.clip();
+    x.clearRect(0, 0, w, canvas.height);
+    paint[kind](x, w, canvas.height);
     x.restore();
   }
   sheet.needsUpdate = true;
 }
 
-function paintSpruceCard(x: CanvasRenderingContext2D, W: number, H: number, crusted: boolean): void {
+function paintSpruceCard(x: CanvasRenderingContext2D, W: number, H: number, crusted = false): void {
   const r = rng(crusted ? 41 : 40);
   const reach = crusted ? 0.3 : 0.4;
-  x.clearRect(0, 0, W, H);
   x.fillStyle = "#4b3f38";
   x.fillRect(W / 2 - 2, H - 22, 4, 22);
   for (let i = 0; i < 60; i++) {
@@ -206,3 +194,5 @@ function paintSpruceCard(x: CanvasRenderingContext2D, W: number, H: number, crus
     }
   }
 }
+
+const paintCrustedCard = (x: CanvasRenderingContext2D, W: number, H: number): void => paintSpruceCard(x, W, H, true);

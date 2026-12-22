@@ -10,7 +10,7 @@ import { drawnPeople, drawnPeopleVertex } from "./people";
 import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
-import { forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
+import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
@@ -81,6 +81,7 @@ export default {
     treeCards(m) {
       paintCards(m.map);
       repaint(m, (sh) => {
+        sh.vertexShader = cardAlpha(sh.vertexShader);
         sh.fragmentShader = tagged(sh.fragmentShader, TAG_TREE);
       });
     },

@@ -1,7 +1,7 @@
 #!/bin/sh
 # usage: tools/pr-assets.sh --confirm <branch> <file>...
 # Puts screenshots on the pr-assets branch under pr/<branch>/ and pushes that branch (never the code branch).
-# Link them as https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<file>?raw=true
+# Prints a ready Markdown image link for each file at the end, also for one that was already there.
 set -e
 usage() {
   echo "usage: $0 --confirm <branch> <file>..." >&2
@@ -62,3 +62,8 @@ while :; do
   git -C "$tmp/wt" reset -q --hard origin/pr-assets
 done
 git -C "$tmp/wt" log -1 --format='%h %ae %s'
+repo=$(git -C "$root" config remote.origin.url | sed -E 's#\.git/*$##; s#.*[/:]([^/:]+/[^/]+)$#\1#')
+for f in "$@"; do
+  name=$(basename "$f")
+  printf '![%s](https://github.com/%s/blob/pr-assets/pr/%s/%s?raw=true)\n' "${name%.*}" "$repo" "$branch" "$(printf %s "$name" | sed 's/%/%25/g; s/ /%20/g; s/(/%28/g; s/)/%29/g; s/#/%23/g; s/?/%3F/g')"
+done

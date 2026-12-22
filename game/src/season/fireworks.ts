@@ -6,8 +6,10 @@ import "./fireworksAudio";
 
 const G = 9.81;
 const SOUND = 343;
+const BURST_LIGHT = 25000;
+const ROCKET_LEAN = 0.7;
 
-type BurstKind = "peony" | "chrys" | "willow" | "ring" | "palm" | "crossette" | "strobe" | "small";
+export type BurstKind = "peony" | "chrys" | "willow" | "ring" | "palm" | "crossette" | "strobe" | "small";
 const COLS: [number, number, number][] = [
   [1, 0.12, 0.08],
   [0.25, 1, 0.3],
@@ -27,6 +29,7 @@ export interface Launch {
   size: number;
   seed: number;
   rocket?: boolean;
+  lean?: number;
 }
 
 interface Shell {
@@ -210,9 +213,9 @@ export class FireworksShow {
   launch(l: Launch, late: number, cam: THREE.Vector3): void {
     const r = (k: number) => hash01(l.seed, k, 0xf1e);
     const y0 = this.heightAt(l.x, l.z) + 0.5;
-    const v0 = l.rocket ? 48 + 10 * r(1) : 84 + 6 * l.size + 6 * r(1);
-    const tilt = (r(2) - 0.5) * 0.12,
-      az = r(3) * Math.PI * 2;
+    const v0 = l.rocket ? 48 + 10 * r(1) : 54 + 4 * l.size + 4 * r(1);
+    const tilt = l.lean === undefined ? (r(2) - 0.5) * 0.12 : ROCKET_LEAN,
+      az = l.lean === undefined ? r(3) * Math.PI * 2 : Math.PI / 2 - l.lean;
     const c1 = COLS[Math.floor(r(4) * COLS.length)];
     const c2 = r(5) < 0.35 ? COLS[Math.floor(r(6) * COLS.length)] : c1;
     const sh: Shell = {
@@ -421,7 +424,7 @@ export class FireworksShow {
     for (let k = 0; k < this.lights.length; k++) {
       this.lightE[k] *= Math.exp(-dt / 0.55);
       const L = this.lights[k];
-      L.intensity = this.lightE[k] * 60000;
+      L.intensity = this.lightE[k] * BURST_LIGHT;
       L.color.copy(this.lightC[k]);
       if (this.lightE[k] < 0.01) L.intensity = 0;
     }
@@ -515,47 +518,4 @@ export class FireworksShow {
     this.pts.visible = n > 0;
     this.lines.visible = L > 0;
   }
-}
-
-export interface ShowSites {
-  main: [number, number][];
-  village: [number, number, number];
-}
-
-const KINDS: BurstKind[] = ["peony", "peony", "chrys", "willow", "ring", "palm", "crossette", "strobe", "peony", "chrys"];
-
-export function midnightShow(day: number, S: ShowSites, big = false): Launch[] {
-  const T0 = day * 1440;
-  const out: Launch[] = [];
-  const h = (a: number, b: number) => hash01(day * 977 + a, b, 0x4e7);
-  const [vx, vz, vr] = S.village;
-  for (let j = -150; j < 200; j++) {
-    const p = j < -30 ? 0.12 : j < 0 ? 0.22 : j < 40 ? 0.45 : 0.18 * Math.exp(-(j - 40) / 120);
-    if (h(j, 1) < p) {
-      const a = h(j, 2) * Math.PI * 2,
-        r = vr * Math.sqrt(h(j, 3));
-      out.push({ t: T0 + j + h(j, 4), x: vx + Math.cos(a) * r, z: vz + Math.sin(a) * r, kind: "small", size: 0, seed: day * 100003 + j + 7000, rocket: true });
-    }
-  }
-  const site = (i: number) => S.main[i % S.main.length];
-  let i = 0;
-  const add = (t: number, sz: number) => {
-    const s = site(i);
-    const k = KINDS[Math.floor(h(i, 10) * KINDS.length)];
-    out.push({ t: T0 + t, x: s[0] + (h(i, 11) - 0.5) * 24, z: s[1] + (h(i, 12) - 0.5) * 24, kind: k, size: sz, seed: day * 100003 + i, rocket: false });
-    i++;
-  };
-  for (let q = 0; q < 5; q++) add(q * 0.12, 1);
-  let t = 2;
-  while (t < 110) {
-    add(t, h(i, 13) < 0.25 ? 2 : 1);
-    if (h(i, 14) < 0.3 || big) add(t + 0.25, 1);
-    t += (big ? 0.7 : 1.2) + h(i, 15) * 1.4;
-  }
-  while (t < 150) {
-    add(t, h(i, 16) < 0.4 ? 2 : 1);
-    t += (big ? 0.12 : 0.17) + h(i, 17) * 0.2;
-  }
-  out.sort((a, b) => a.t - b.t);
-  return out;
 }

@@ -177,6 +177,28 @@ for (const [course, seed] of [
 }
 
 {
+  const skiers = new M.Skiers(world, 1);
+  const mid = [0, 0, 0, 0];
+  let least = Infinity;
+  let where = "";
+  for (const course of courses) {
+    const field = M.drawField(course.len).map((e) => e.racer);
+    const [x, z] = course.pts[0];
+    for (let dx = -25; dx <= 25; dx++)
+      for (let dz = -25; dz <= 25; dz++) {
+        if (Math.hypot(dx, dz) > 25) continue;
+        const called = skiers.callRacers(course.id, field, x + dx, z + dz);
+        skiers.at(skiers.runs[skiers.raceRun], skiers.raceLine, mid);
+        for (const r of field) {
+          const room = called ? Math.hypot(mid[0] - mid[3] * r.lane - x - dx, mid[1] + mid[2] * r.lane - z - dz) : 0;
+          if (room < least) [least, where] = [room, course.name];
+        }
+      }
+  }
+  check(least > 1.5, `wherever the player stands near a start, no villager's place is there (${least.toFixed(1)} m at ${where})`);
+}
+
+{
   const course = pick(500);
   const [a, b] = course.pts;
   const c = context(a[0], a[1], Math.atan2(a[0] - b[0], a[1] - b[1]));

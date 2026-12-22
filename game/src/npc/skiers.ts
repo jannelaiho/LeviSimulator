@@ -70,7 +70,8 @@ const SPAWN_R = 700;
 const DESPAWN_R = 850;
 
 const RACE_LANES = [2.5, -2.5, 5, -5, 7.5, -7.5, 10, -10];
-const RACE_LINES_S = [1, 8, 16];
+// in order of preference: the later ones are for spots where walls and the player leave no other room
+const RACE_LINES_S = [1, 8, 16, 4, 12, 20];
 const RACE_HEAD_START_V = 5;
 const RACE_NEAR_M = 10;
 const RACE_FAR_M = 24;

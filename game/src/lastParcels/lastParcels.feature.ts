@@ -69,6 +69,7 @@ export class LastParcels {
   private houseDoors: number[] = [];
   private lastMinute = -1;
   private lastShared = false;
+  private waiting = false;
   private lastState: SimState | null = null;
   private hush = 0;
   private knocked = -1;
@@ -100,6 +101,7 @@ export class LastParcels {
     if (minute !== this.lastMinute || shared !== this.lastShared) {
       this.lastMinute = minute;
       this.lastShared = shared;
+      this.waiting = waitsForSharedClock(this.round, shared, worldMinutes(Date.now()));
       this.today = this.events.rules.active(s.time, "lastparcels");
       this.markDone();
       this.layHouses();
@@ -179,12 +181,12 @@ export class LastParcels {
       sled.group.visible = true;
       sled.group.position.set(h.x, y, h.z);
       sled.group.rotation.y = yaw;
-      sled.sack.visible = !this.carrying && !this.finished;
+      sled.sack.visible = !this.waiting && !this.carrying && !this.finished;
       const a = this.actors.get("joulupukki", "local", "local", dressJoulupukki);
       this.actors.set(a, h.x - Math.sin(yaw) * SEAT_AHEAD_M, y + SEAT_Y, h.z - Math.cos(yaw) * SEAT_AHEAD_M, yaw, "sit");
       a.drunk = DRUNK;
       this.hush -= dt;
-      if (this.hush <= 0 && onFoot(s) && Math.hypot(s.player.x - h.x, s.player.z - h.z) < TALK_M) {
+      if (this.hush <= 0 && !this.waiting && onFoot(s) && Math.hypot(s.player.x - h.x, s.player.z - h.z) < TALK_M) {
         this.hush = TALK_EVERY_S;
         this.say(pickLine(this.finished ? LINES.after : LINES.sit), h.x, h.z, "Joulupukki");
       }
@@ -234,12 +236,13 @@ export class LastParcels {
     const h = this.today;
     return (
       !!h &&
+      s === this.lastState &&
+      !this.waiting &&
       !this.carrying &&
       !this.finished &&
       this.houses.length > 0 &&
       onFoot(s) &&
-      Math.hypot(s.player.x - h.x, s.player.z - h.z) < REACH_M &&
-      !waitsForSharedClock(this.round, !!s.clockShared, worldMinutes(Date.now()))
+      Math.hypot(s.player.x - h.x, s.player.z - h.z) < REACH_M
     );
   }
 

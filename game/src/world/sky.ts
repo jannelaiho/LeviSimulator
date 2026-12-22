@@ -347,7 +347,7 @@ export class Sky {
     };
   }
 
-  private readonly held = new Float64Array(18);
+  private readonly held = new Float64Array(20);
 
   setTimeOfDay(hours: number): void {
     const h = ((hours % 24) + 24) % 24;
@@ -542,6 +542,8 @@ export class Sky {
     _light[12] = hemi.intensity;
     _light[13] = dir.intensity;
     for (let i = 0; i < 4; i++) _light[14 + i] = FOG_A[i];
+    _light[18] = fog.near;
+    _light[19] = fog.far;
     for (let i = 0; i < _light.length; i++) {
       if (Math.abs(_light[i] - held[i]) <= SEEN * Math.abs(held[i])) continue;
       for (let k = 0; k < _light.length; k++) held[k] = _light[k];
@@ -554,6 +556,8 @@ export class Sky {
     hemi.intensity = held[12];
     dir.intensity = held[13];
     for (let i = 0; i < 4; i++) FOG_A[i] = held[14 + i];
+    fog.near = held[18];
+    fog.far = held[19];
   }
 
   /** The shortest days: the sun rolls along the southern fells, a little higher each day, and the village stays in the shade of its own until the sun clears it. `low` is how much of the light is this sun's. */

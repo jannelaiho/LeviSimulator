@@ -59,8 +59,7 @@ export const BONE = {
   hand: [23, 24],
 } as const;
 const HALF = { shoulder: [13, 14], elbow: [15, 16], hip: [17, 18], knee: [19, 20], neck: 21, waist: 22 } as const;
-/** The bones that have a half bone on one side or the other. */
-const JOINED = [BONE.pelvis, BONE.torso, BONE.head, ...BONE.upperArm, ...BONE.foreArm, ...BONE.thigh, ...BONE.shin];
+const BESIDE_HALF_BONES = [BONE.pelvis, BONE.torso, BONE.head, ...BONE.upperArm, ...BONE.foreArm, ...BONE.thigh, ...BONE.shin];
 
 let data: BodyData | null = null;
 export const bodyData = (): BodyData | null => data;
@@ -215,7 +214,7 @@ export class BodyMeshes {
   /** Bones that sit halfway between two others keep a bent elbow or knee round. */
   private joints(level: number): void {
     const j = this.body.joints;
-    if (level <= 1) for (const b of JOINED) this.bone[b].decompose(_p, this.turn[b], this.size[b]);
+    if (level <= 1) for (const b of BESIDE_HALF_BONES) this.bone[b].decompose(_p, this.turn[b], this.size[b]);
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1;
       this.between(level, HALF.shoulder[i], BONE.torso, BONE.upperArm[i], side * j.shoulder[0], j.shoulder[1]);

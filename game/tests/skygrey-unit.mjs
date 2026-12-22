@@ -117,7 +117,16 @@ const night = look(FEB, 0, 0.9, 0.55);
 ok(Math.max(...night.raw) < 0.08, `a snowy night stays dark (${Math.max(...night.raw).toFixed(3)})`);
 
 look("2026-12-22", 10, 0);
-const lightNow = () => JSON.stringify([sky.fog.color.toArray(), sky.hemi.color.toArray(), sky.hemi.intensity, sky.dir.color.toArray(), sky.dir.intensity]);
+const lightNow = () =>
+  JSON.stringify([
+    sky.fog.color.toArray(),
+    sky.fog.near,
+    sky.fog.far,
+    sky.hemi.color.toArray(),
+    sky.hemi.intensity,
+    sky.dir.color.toArray(),
+    sky.dir.intensity,
+  ]);
 const FRAME_H = 0.5 / 60 / 60;
 const seen = [lightNow()];
 for (let i = 1; i <= 120; i++) {

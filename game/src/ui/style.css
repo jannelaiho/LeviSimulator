@@ -314,6 +314,11 @@ kbd,
 .hud-prompt .pc:last-child {
   margin-right: 0;
 }
+.hud-prompt .pd {
+  margin-left: 4px;
+  font-weight: 400;
+  opacity: 0.7;
+}
 .hud-prompt .pc-sep {
   font-size: 0;
   line-height: 0;

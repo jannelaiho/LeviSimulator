@@ -270,16 +270,19 @@ export class Molkky implements Minigame {
     g.textAlign = "center";
     g.fillText("MÖLKKY", 128, 40);
     g.font = "17px sans-serif";
-    g.fillText("exactly 50 · over = 25 · E to play", 128, 74);
+    g.fillText("exactly 50 · over = 25", 128, 74);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshBasicMaterial({ map: tex }));
+    const back = new THREE.Mesh(sign.geometry, sign.material);
     const gy = w.heightAt(bx, bz);
     sign.position.set(bx, gy + 1.2, bz);
     sign.rotation.y = yaw;
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.2, 0.07), new THREE.MeshLambertMaterial({ color: 0x4a3020 }));
-    post.position.set(bx, gy + 0.6, bz);
-    this.group.add(sign, post);
+    back.position.copy(sign.position);
+    back.rotation.y = yaw + Math.PI;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1, 0.07), new THREE.MeshLambertMaterial({ color: 0x4a3020 }));
+    post.position.set(bx, gy + 0.5, bz);
+    this.group.add(sign, back, post);
     addThinPole(bx, bz, 0.06, "molkkySign", true);
     this.signAt = { x: bx, z: bz };
     const lx = s.x - s.dx * 1.2 - rx * 2,

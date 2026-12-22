@@ -83,6 +83,7 @@ import {
   PARK_RANGE_CM,
   PARK_RATE,
   PK,
+  FX_AUDIENCE,
   FX_BEARS,
   FX_CROWD,
   FX_SKIERS,
@@ -883,6 +884,8 @@ export class Room extends DurableObject<Env> {
       const dv = this.drops.vouch(c.a.tok);
       if (dv) welcome.dv = dv;
     }
+    const watchers = this.watchers();
+    if (c.a.fx & FX_AUDIENCE && watchers) welcome.wt = watchers;
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked);
     this.send(ws, ["w", welcome]);
     if (!watch) {
@@ -895,7 +898,10 @@ export class Room extends DurableObject<Env> {
     }
     if (!this.dpHolder && !this.drops.empty) this.dropsStash();
     if (!watch) this.broadcast(["j", id, c.a.nick, look], ws);
-    else this.send(ws, ["W", this.viewers()]);
+    else {
+      this.send(ws, ["W", this.viewers()]);
+      this.tellAudience();
+    }
     this.statsTick();
     this.reap(ws);
   }
@@ -944,6 +950,17 @@ export class Room extends DurableObject<Env> {
     const n: Record<string, number> = {};
     for (const o of this.conns.values()) if (o.a.w && o.a.cam) n[o.a.cam] = (n[o.a.cam] ?? 0) + 1;
     return n;
+  }
+
+  private watchers(): number {
+    let n = 0;
+    for (const o of this.conns.values()) if (o.a.id > 0 && o.a.w) n++;
+    return n;
+  }
+
+  private tellAudience(): void {
+    const m = ["E", this.watchers()];
+    for (const [w, o] of this.conns) if (o.a.id > 0 && !o.a.w && (o.a.fx ?? 0) & FX_AUDIENCE) this.send(w, m);
   }
 
   private viewersSoon(): void {
@@ -995,6 +1012,7 @@ export class Room extends DurableObject<Env> {
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false);
     if (c && c.a.id > 0 && !keep && !c.a.w) this.broadcast(["l", c.a.id]);
     if (c?.a.w && c.a.cam) this.viewersSoon();
+    if (c?.a.w) this.tellAudience();
     if (c && c.a.id > 0 && !keep && !c.a.w) this.st.leave(c.a.jt, c.a.tok);
     if (c && c.a.id > 0 && !keep && !c.a.w) this.snowSent(this.snow.leave(c.a.id, Date.now()), Date.now());
     if (ws === this.dpHolder) {

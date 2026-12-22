@@ -48,7 +48,7 @@ ${ON}.tc-combat .tc-c{${at(R_OUT, 90)};${SIZE}}
 .tc.arc :is(.b.tc-ph,.b.tc-items,.tc-top .b.tc-menu){border:2px solid transparent;background-clip:padding-box}
 .tc.arc :is(.tc-ph,.tc-items) .ic{width:20px;height:20px}
 .tc.arc :is(.b.tc-ph,.b.tc-items,.tc-top .b.tc-menu):not(.dn){background-color:rgba(14,18,24,.55)}
-.tc.arc .tc-top .b:not(.tc-menu){min-width:140px;height:44px;justify-content:flex-start;padding:3px 16px 0;background:var(--plate-solid)}
+.tc.arc .tc-top .b:not(.tc-menu){min-width:140px;height:44px;justify-content:flex-start;padding:0 16px;background:var(--plate-solid);font-size:var(--t-item);letter-spacing:0;text-transform:none}
 /* the open list is taller than the gap above the thumb grid on small phones; the grid steps aside until it folds */
 html.phone.tc-menu-open .tc.arc .tc-act>:not(.tc-ph){visibility:hidden}
 /* tablets keep a minimap in the bottom-right: lift it clear of the tallest arc stack (the skis button in a fight) */

@@ -1,18 +1,25 @@
 // Keeps online players open in one room and runs step files as they are saved: tools/run-e2e.sh --players N (docs/agent-testing-run.md).
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { chromium } from "playwright";
+import { promisify } from "node:util";
+import { chromium, devices, webkit } from "playwright";
 import * as lib from "../lib.mjs";
 
 const IDLE_MS = 30 * 60_000;
 const STEP_MS = 10 * 60_000;
 const dir = path.resolve(process.env.E2E_STEPS);
 const count = Number(process.env.E2E_PLAYERS ?? 2);
-const PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const engine = process.env.E2E_WEBKIT ? webkit : chromium;
+const PHONE =
+  engine === webkit ? devices["iPhone 13 landscape"] : { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const view = process.env.E2E_PHONE ? PHONE : { viewport: { width: 1280, height: 720 } };
 const query = `&noairport${lib.debugQuery(process.env.E2E_QUERY ?? "")}`;
 const stop = path.join(dir, "stop");
+const rebuild = path.join(dir, "rebuild");
+const game = path.resolve(import.meta.dirname, "../../..");
+const dist = process.env.E2E_DIST || path.join(game, "dist");
 const outFile = (name) => path.join(dir, `${name}.out`);
 mkdirSync(dir, { recursive: true });
 
@@ -28,6 +35,20 @@ const timed = (step) => {
   });
   return Promise.race([step, late]).finally(() => clearTimeout(timer));
 };
+const run = (command, args, env) => promisify(execFile)(command, args, { cwd: game, env: { ...process.env, ...env }, maxBuffer: 1 << 26 });
+const served = () =>
+  fetch(`${lib.BASE}/`, { signal: AbortSignal.timeout(5000) })
+    .then((r) => r.text())
+    .catch(() => "");
+// vite must not empty the folder: wrangler dev answers 404 for everything once its assets folder has been removed
+const build = async () => {
+  await run("npx", ["vite", "build", "--outDir", dist, "--emptyOutDir", "false"], process.env.E2E_FLAGS ? { VITE_FLAGS: process.env.E2E_FLAGS } : {});
+  const index = readFileSync(path.join(dist, "index.html"), "utf8");
+  await lib.sleep(2000); // wrangler notices changed files, the Worker's own included, a moment later
+  for (const until = Date.now() + 60_000; (await served()) !== index; await lib.sleep(500)) {
+    if (Date.now() > until) throw new Error("the Worker does not serve the new build");
+  }
+};
 const stepFiles = () =>
   readdirSync(dir)
     .filter((f) => f.endsWith(".mjs"))
@@ -35,7 +56,7 @@ const stepFiles = () =>
 
 // also when a step or the watchdog kills this process, so nobody waits for a dead run
 process.on("exit", (code) => report("ready", `ended (exit ${code})`));
-const browser = await chromium.launch({ args: lib.GPU_ARGS });
+const browser = await engine.launch(engine === chromium ? { args: lib.GPU_ARGS } : {});
 try {
   const players = [];
   const join = async (options) => {
@@ -48,8 +69,29 @@ try {
   lib.check(players.length === count, `${count} players online`);
   report("ready", `${count} online`);
   const ran = new Map();
+  const addresses = new Map();
   let lastStep = Date.now();
   while (browser.isConnected() && !existsSync(stop) && Date.now() - lastStep < IDLE_MS) {
+    if (existsSync(rebuild)) {
+      rmSync(rebuild);
+      rmSync(outFile("rebuild"), { force: true });
+      try {
+        await run("npm", ["run", "typecheck"]);
+        await build(); // while the players stay where they are, so a failed build costs nothing
+        const open = players.filter((page) => !page.isClosed());
+        for (const page of open) if (!page.url().startsWith("about:")) addresses.set(page, page.url());
+        // everyone leaves before anyone returns, or one still connected would take A's place as the keeper
+        for (const page of open) await page.goto("about:blank");
+        for (const page of open) {
+          await page.goto(addresses.get(page));
+          await lib.resumeGame(page, { online: true });
+        }
+        report("rebuild", `done, ${open.length} players reloaded`);
+      } catch (e) {
+        report("rebuild", `ERROR ${e?.stdout ?? ""}${e?.stderr ?? ""}${e?.stack ?? e}`);
+      }
+      lastStep = Date.now();
+    }
     for (const file of stepFiles()) {
       if (existsSync(stop)) break;
       const full = path.join(dir, file);

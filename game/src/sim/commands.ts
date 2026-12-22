@@ -25,7 +25,8 @@ import { applyShotSkiCommand } from "./shotski";
 import { applyCongaCommand } from "./conga";
 import { applyXcCommand } from "./xc";
 import { applyCoatCommand, coatAfterAct, coatStopsLeave } from "./coat";
-import { CLUB_DOOR, clubConcept } from "./clubs";
+import { clubsClosed } from "./closing";
+import { CLUB_DOOR, CLUB_OPEN_H, clubConcept } from "./clubs";
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import { applySkiHireCommand, noteRental } from "./skiHire";
 import { exitLift } from "./liftExit";
@@ -57,6 +58,10 @@ function enterVenue(s: SimState, cmd: Extract<Command, { type: "enter" }>, w: Si
       `${v.kind === "club" ? "The bouncer" : "The staff"} at ${v.name} fold${v.kind === "club" ? "s his" : " their"} arms. "${doorLine(venueStrikes(s, v.id))}" Come back after ${reopens(s, s.brawl?.barOut?.[v.id] ?? s.time)}.`,
       "bad",
     );
+    return;
+  }
+  if (v?.kind === "club" && clubsClosed(s)) {
+    toast(s, `${v.name} is closed for the night. A mop leans against the door. Come back after 0${CLUB_OPEN_H}:00.`, "info");
     return;
   }
   if (v && v.kind === "club" && venueHasTag(v.id, "arena") && st.intox > 78) {
@@ -430,6 +435,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
     case "sleep":
       return sleep(s);
     case "avanto":
+      s.dips = (s.dips ?? 0) + 1;
       st.warmth = clamp(st.warmth - 45, 0, 100);
       st.energy = clamp(st.energy + 12, 0, 100);
       st.intox = clamp(st.intox - 6, 0, 100);

@@ -203,7 +203,7 @@ export class Hud {
       const free = innerWidth - 2 * (r.right + 12);
       w = `${Math.round(Math.max(320, Math.min(560, free)))}px`;
     }
-    const ph = document.querySelector<HTMLElement>(".ph.show");
+    const ph = document.querySelector<HTMLElement>(touch ? ".ph.show,.vc-pip.show" : ".ph.show");
     const pr = ph ? ph.getBoundingClientRect() : null;
     let left = "",
       right = "",

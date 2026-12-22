@@ -1,7 +1,9 @@
+import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
+import { MENU } from "../menu/names";
 import { touchFullscreenEntry } from "./pwa";
 import { stripEmoji } from "./theme";
 import { KEYCAP, namesKey, touchText } from "./touchTexts";
@@ -73,6 +75,7 @@ html.touch .menu-foot span:first-child{display:none}
 html.touch .map-zoom button{width:44px;height:44px}
 html.touch .map-btn{min-height:44px}
 html.touch .snd-btn{display:none}
+html.phone:has(.today.show) .tc-e .tx{visibility:hidden}
 html.touch .snd-panel{left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:min(420px,calc(100% - 24px));max-height:min(460px,calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));z-index:75}
 html.touch .snd-panel .snd-x{min-width:44px;height:44px;margin:-12px -14px -10px auto;font-size:26px}
 html.touch .snd-panel .snd-tabs button{min-height:44px;font-size:15px}
@@ -94,7 +97,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc{position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);z-index:70;pointer-events:none;font-family:var(--f-display);color:var(--paper);display:none}
 .tc.on{display:block}
 .tc .b{position:absolute;pointer-events:auto;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--plate);color:var(--paper);
-  font:600 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;min-width:44px;height:44px;padding:3px 10px 0;white-space:nowrap;touch-action:none}
+  font:600 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;min-width:44px;height:44px;padding:3px 10px 0;border-radius:var(--r);white-space:nowrap;touch-action:none}
 .tc .b *{pointer-events:none} /* a finger on an icon that is swapped mid-press would never send its touchend to the button */
 .tc .b.dn{background:var(--sign);color:var(--ink)}
 .tc .b.round{border-radius:50%;padding:3px 0 0}
@@ -133,6 +136,8 @@ html.touch .ph :is(.pf-sheet .rw :is(button,input),.nt-list button,.ph-tg .ph-bt
 html.touch .ph :is(.pf-sheet .rw button,.ph-tg .ph-btn){display:inline-flex;align-items:center;justify-content:center;padding:0 11px}
 html.touch .ph .ph-row input[type=checkbox]{width:22px;height:22px}
 html.touch .ph-row{min-height:44px}
+html.touch .vc-pip .ln button{width:40px;height:40px;border-radius:50%;font-size:16px}
+html.phone .vc-pip{transform:none}
 html.touch .ph-scr{overflow-y:auto}
 html.touch .ph-sf .bar button{min-width:44px;height:44px}
 .tc-jump.drink{background:var(--sign);color:var(--ink)}
@@ -170,7 +175,7 @@ html.phone .hud-tl,html.phone .hud-tr,html.phone .hud-bl,html.phone .toasts,html
 html.phone .wanted,html.phone .net-chat,html.phone .net-status,html.phone .so-line,html.phone .ev-panel:not(.ev-mirror),html.phone .q-tracker,
 html.phone .hud-prompt,html.phone .bg-hud,html.phone .mg,html.phone .bg-meter{zoom:.66}
 /* minigame panels: top left beside Quit, clear of the left stick */
-html.phone .mg{left:200px;top:10px}
+html.phone .mg{left:200px;top:10px;max-width:440px}
 html.phone .drv-heat{top:8px;font-size:12px;padding:6px 8px 4px;white-space:nowrap}
 html.phone .drv-police{left:210px;top:134px;transform:none;font-size:14px;padding:8px 9px 6px;white-space:nowrap}
 html.phone .wanted{left:473px;transform:none}
@@ -200,7 +205,7 @@ html.phone .hud-prompt{bottom:190px}
 html.phone .hud-bl,html.phone .drv-panel{left:250px}
 html.phone .minimap-zoom{display:none}
 html.phone .card{zoom:.8;max-height:118vh;overflow:auto;min-width:0}
-html.phone .map.card{zoom:1}
+html.phone :is(.map.card,.air-invite .card){zoom:1}
 html.phone .title-menu{padding:8px 0 8px calc(16px + env(safe-area-inset-left));width:min(440px,58vw)}
 html.phone .pf-chars{zoom:.72}
 /* 56 px is 40 px on the glass after the .72 zoom */
@@ -224,13 +229,6 @@ html.phone .ph .ph-top{padding-bottom:4px}
 
 const sndOpen = (): boolean => !!document.querySelector(".snd-panel.show");
 const closeSnd = (): void => document.querySelector<HTMLElement>(".snd-btn")?.click();
-
-const UTIL: [string, string][] = [
-  ["KeyM", "Map"],
-  ["KeyT", "Chat"],
-  ["KeyH", "Help"],
-  ["", "Options"],
-];
 
 export interface TouchWheels {
   touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none";
@@ -291,6 +289,7 @@ export class TouchControls {
       camera?: () => THREE.Camera | null;
       heightAt?: (x: number, z: number) => number;
       cards?: [string, () => void][];
+      toTitle?: () => void;
       qIdle?: () => boolean;
     },
   ) {
@@ -312,9 +311,13 @@ export class TouchControls {
     };
     this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
     this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
-    for (const [code, label] of UTIL) this.button(this.top, "", label, code, "tap");
+    this.menuEntry(MENU.map, () => tapKey("KeyM"));
+    this.menuEntry(MENU.chat, () => tapKey("KeyT"));
     for (const [label, open] of o.cards ?? []) this.menuEntry(label, open);
+    this.menuEntry(MENU.controls, () => tapKey("KeyH"));
+    this.menuEntry(MENU.settings, () => document.querySelector<HTMLElement>(".snd-btn")?.click());
     touchFullscreenEntry(this.top, () => this.setMenu(false));
+    if (o.toTitle) this.menuEntry(MENU.title, o.toTitle);
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
@@ -538,10 +541,8 @@ export class TouchControls {
       b.classList.remove("dn");
       if (b === this.eBtn && (this.eConf || !held.has(code))) return this.cancelConfirm();
       if (kind === "hold") sendKey(code, false);
-      else if (!code) document.querySelector<HTMLElement>(".snd-btn")?.click();
       else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
       else this.wheel(code);
-      if (parent === this.top) this.setMenu(false);
     };
     b.addEventListener("touchstart", down, { passive: false });
     b.addEventListener("touchend", up, { passive: false });
@@ -1180,14 +1181,7 @@ function touchWords(jump: string): void {
 function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {
   const row = t.closest<HTMLElement>(".bg-hud .opt, .mg .extra > div");
   const cap = row ? row.querySelector("b") : t.closest<HTMLElement>(".bg-hud b, .mg .help b, .mg .extra b, .so-line b");
-  if (!cap) return null;
-  const k = (cap.textContent ?? "").trim();
-  let code: string | null = null;
-  if (/^[1-9]$/.test(k)) code = `Digit${k}`;
-  else if (/^[A-Z]$/i.test(k)) code = `Key${k.toUpperCase()}`;
-  else if (/^space$/i.test(k)) code = "Space";
-  else if (/^esc$/i.test(k)) code = "Escape";
-  else if (/^enter$/i.test(k)) code = "Enter";
+  const code = cap && keyCodeOf(cap);
   return code ? { el: row ?? cap, code } : null;
 }
 

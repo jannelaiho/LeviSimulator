@@ -6,7 +6,7 @@ import { newPose, type CharacterBatch, type Look, type Pose } from "../../../../
 import { idlePose } from "../../../../game/src/npc/anim";
 import { makeLook } from "../../../../game/src/npc/look";
 import { Rng } from "../../../../game/src/npc/rng";
-import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
+import { CANVAS_TEXT_PX, clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
 import { aimMul } from "../../../../game/src/sim/progress";
 import { addThinPole } from "../../../../game/src/world/thinSolids";
 import { pitchGround } from "../../../../game/src/minigames/molkkyGround";
@@ -270,16 +270,19 @@ export class Molkky implements Minigame {
     g.textAlign = "center";
     g.fillText("MÖLKKY", 128, 40);
     g.font = "17px sans-serif";
-    g.fillText("exactly 50 · over = 25 · E to play", 128, 74);
+    g.fillText("exactly 50 · over = 25", 128, 74);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshBasicMaterial({ map: tex }));
+    const back = new THREE.Mesh(sign.geometry, sign.material);
     const gy = w.heightAt(bx, bz);
     sign.position.set(bx, gy + 1.2, bz);
     sign.rotation.y = yaw;
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.2, 0.07), new THREE.MeshLambertMaterial({ color: 0x4a3020 }));
-    post.position.set(bx, gy + 0.6, bz);
-    this.group.add(sign, post);
+    back.position.copy(sign.position);
+    back.rotation.y = yaw + Math.PI;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1, 0.07), new THREE.MeshLambertMaterial({ color: 0x4a3020 }));
+    post.position.set(bx, gy + 0.5, bz);
+    this.group.add(sign, back, post);
     addThinPole(bx, bz, 0.06, "molkkySign", true);
     this.signAt = { x: bx, z: bz };
     const lx = s.x - s.dx * 1.2 - rx * 2,
@@ -915,38 +918,41 @@ export class Molkky implements Minigame {
       Hh = 96;
     g.clearRect(0, 0, W, Hh);
     const st = this.site!;
-    const cx = st.x + st.dx * (LINE_DIST + 0.15),
-      cz = st.z + st.dz * (LINE_DIST + 0.15);
     const rx = -st.dz,
       rz = st.dx;
-    let ml = 0.3,
-      ma = 0.15;
+    let l0 = Infinity,
+      l1 = -Infinity,
+      a0 = Infinity,
+      a1 = -Infinity;
     for (const p of this.pins) {
-      ml = Math.max(ml, Math.abs((p.x - cx) * rx + (p.z - cz) * rz));
-      ma = Math.max(ma, Math.abs((p.x - cx) * st.dx + (p.z - cz) * st.dz));
+      const across = p.x * rx + p.z * rz,
+        along = p.x * st.dx + p.z * st.dz;
+      l0 = Math.min(l0, across);
+      l1 = Math.max(l1, across);
+      a0 = Math.min(a0, along);
+      a1 = Math.max(a1, along);
     }
-    const sc = Math.min(110, 88 / ml, 38 / ma);
+    const zoom = CANVAS_TEXT_PX / 11;
+    const r = 7 * zoom;
+    const sc = Math.min(110 * zoom * zoom, (200 - 2 * r) / Math.max(0.1, l1 - l0), (Hh - 2 * r) / Math.max(0.1, a1 - a0));
     g.fillStyle = "rgba(230,240,250,0.12)";
     g.fillRect(0, 0, 200, Hh);
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.font = "bold 10px sans-serif";
+    g.font = `bold ${zoom > 1 ? CANVAS_TEXT_PX : 10}px sans-serif`;
     for (const p of this.pins) {
-      const lx = (p.x - cx) * rx + (p.z - cz) * rz;
-      const ly = (p.x - cx) * st.dx + (p.z - cz) * st.dz;
-      const X = 100 + lx * sc,
-        Y = Hh / 2 - ly * sc;
-      if (X < 0 || X > 200 || Y < 0 || Y > Hh) continue;
+      const X = 100 + (p.x * rx + p.z * rz - (l0 + l1) / 2) * sc,
+        Y = Hh / 2 - (p.x * st.dx + p.z * st.dz - (a0 + a1) / 2) * sc;
       g.fillStyle = p.up ? "#e9dcb6" : "#8a7e66";
       g.beginPath();
-      g.arc(X, Y, 7, 0, TAU);
+      g.arc(X, Y, r, 0, TAU);
       g.fill();
       g.fillStyle = "#2a1408";
       g.fillText(String(p.n), X, Y + 0.5);
     }
     g.textAlign = "left";
     g.fillStyle = "#cfe0f0";
-    g.font = "11px sans-serif";
+    g.font = `${CANVAS_TEXT_PX}px sans-serif`;
     g.fillText("POWER", 214, 12);
     g.fillStyle = "#1a2638";
     g.fillRect(214, 22, 96, 12);
@@ -957,7 +963,7 @@ export class Molkky implements Minigame {
     g.fillText(`You need ${need}`, 214, 52);
     if (this.intox > 30) {
       g.fillStyle = "#ffb02a";
-      g.fillText("(you're wobbly)", 214, 70);
+      g.fillText("you wobble", 214, 70);
     }
   }
 

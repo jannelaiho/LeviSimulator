@@ -80,10 +80,11 @@ export const buildWorld = (M, { forest = null } = {}) => {
     normalAt: (x, z, o) => hf.normalAt(x, z, o),
     pisteAt: (x, z) => q.pisteAt(x, z),
     isOnRoad: (x, z) => q.isOnRoad(x, z),
-    collide: (p, r, fy) => {
-      let hit = q.collide(p, r, fy);
-      if (r <= 3 && M.collideDyn(p, r, fy)) {
-        q.collide(p, r, fy);
+    climbShapes: (x, z, r, out) => q.climbShapes(x, z, r, out),
+    collide: (p, r, fy, minPost, thrown) => {
+      let hit = q.collide(p, r, fy, thrown);
+      if (r <= 3 && M.collideDyn(p, r, fy, minPost, thrown)) {
+        q.collide(p, r, fy, thrown);
         hit = true;
       }
       return hit;

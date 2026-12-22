@@ -4,22 +4,22 @@ import { addSettingToggle, SETTING_GROUPS, type SettingGroup, settingGroup } fro
 export { addSettingToggle };
 
 const CSS = `
-.snd-btn{position:fixed;left:16px;bottom:164px;z-index:60;width:34px;height:34px;border-radius:0;border:0;
+.snd-btn{position:fixed;left:16px;bottom:164px;z-index:60;width:34px;height:34px;border-radius:var(--r);border:0;
   background:var(--plate);color:var(--paper);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .snd-btn{opacity:.65;transition:opacity .2s}
 /* the title keeps its gear; over the map or the controls card it sat on top of the overlay */
 html:has(.overlay.show:not(.title):not(.loading)) .snd-btn{display:none}
 .snd-btn:hover,.snd-btn:focus-visible{background:var(--sign);color:var(--ink);opacity:1}
 .snd-btn svg{width:20px;height:20px}
-.snd-panel{position:fixed;left:16px;top:max(16px,calc(100vh - 646px));z-index:60;box-sizing:border-box;width:340px;max-height:min(440px,calc(100vh - 222px));padding:12px 14px 4px;background:var(--plate-solid);box-shadow:var(--mis);
-  color:var(--paper);font:400 13px/1.3 var(--f-body);display:none}
+.snd-panel{position:fixed;left:16px;top:max(16px,calc(100vh - 646px));z-index:60;box-sizing:border-box;width:340px;max-height:min(440px,calc(100vh - 222px));padding:12px 14px 4px;border-radius:var(--r);background:var(--plate-solid);box-shadow:var(--mis);
+  color:var(--paper);font:400 var(--t-body)/1.3 var(--f-body);display:none}
 .snd-panel.show{display:flex;flex-direction:column}
 .snd-panel header{display:flex;align-items:baseline;gap:10px}
-.snd-panel h4{margin:0;font:600 18px/1 var(--f-display);}
+.snd-panel h4{margin:0;font:600 var(--t-title)/1 var(--f-display)}
 .snd-panel .snd-x{align-self:center;min-width:32px;height:32px;margin:-6px -8px -4px auto;padding:0;border:0;background:transparent;color:var(--paper);font:400 22px/1 var(--f-body);cursor:pointer}
 .snd-panel .snd-x:hover{color:var(--sign)}
 .snd-tabs{display:flex;flex:none;margin:8px 0 6px;border-bottom:1px solid var(--rule)}
-.snd-panel .snd-tabs button{flex:1;min-height:32px;margin-bottom:-1px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:600 13px/1 var(--f-display);cursor:pointer}
+.snd-panel .snd-tabs button{flex:1;min-height:32px;margin-bottom:-1px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:600 var(--t-body)/1 var(--f-display);cursor:pointer}
 .snd-panel .snd-tabs button:hover{color:var(--paper)}
 .snd-panel .snd-tabs button[aria-selected=true]{border-bottom-color:var(--sign);color:var(--paper)}
 .snd-panel :is(.snd-tabs button,.snd-x):focus-visible{outline:2px solid var(--sign);outline-offset:-2px}
@@ -30,12 +30,12 @@ html:has(.overlay.show:not(.title):not(.loading)) .snd-btn{display:none}
 .snd-panel input[type=range],.snd-panel input[type=checkbox]{margin:0}
 .snd-panel input[type=checkbox]{accent-color:var(--sign)}
 /* without a colour the browser's black select text sits on the ink background; color-scheme darkens the native list too */
-.snd-panel select{box-sizing:border-box;width:160px;padding:2px 4px;font:inherit;background:var(--ink)!important;color:var(--paper);color-scheme:dark;border-radius:0!important;border:1px solid var(--rule)!important}
+.snd-panel select{box-sizing:border-box;width:160px;padding:2px 4px;font:inherit;background:var(--ink)!important;color:var(--paper);color-scheme:dark;border-radius:var(--r-sm)!important;border:1px solid var(--rule)!important}
 .snd-panel option{background:var(--ink);color:var(--paper)}
-.snd-body .hint{margin-top:12px;color:var(--muted);font-size:12px}
-.snd-version{color:var(--muted);font-size:11px}
-.snd-flash{position:fixed;left:58px;bottom:168px;z-index:60;color:var(--paper);font:600 13px/1 var(--f-display);background:var(--plate);
-  padding:6px 9px 4px;opacity:0;transition:opacity .25s;pointer-events:none}
+.snd-body .hint{margin-top:12px;color:var(--muted);font-size:var(--t-small)}
+.snd-version{color:var(--muted);font-size:var(--t-note)}
+.snd-flash{position:fixed;left:58px;bottom:168px;z-index:60;color:var(--paper);font:600 var(--t-body)/1 var(--f-display);background:var(--plate);border-radius:var(--r-sm);
+  padding:6px 9px;opacity:0;transition:opacity .25s;pointer-events:none}
 .snd-flash.show{opacity:1}
 `;
 
@@ -116,9 +116,9 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
   btn.setAttribute("aria-expanded", "false");
   btn.innerHTML = SETTINGS_ICON;
   // The touch controls send made-up key events, which do not count as a keyboard.
-  let byPointer = false;
+  let byPointer = TOUCH;
   addEventListener("pointerdown", () => (byPointer = true), true);
-  addEventListener("keydown", (e) => !TOUCH && !e.repeat && (byPointer = false), true);
+  addEventListener("keydown", (e) => (e.isTrusted || !TOUCH) && !e.repeat && (byPointer = false), true);
   const panel = document.createElement("div");
   panel.className = "snd-panel";
   panel.setAttribute("role", "dialog");
@@ -202,7 +202,7 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     btn.setAttribute("aria-expanded", String(opening));
     audio.play("click", null, { bus: "ui" });
     btn.blur();
-    if (opening && !byPointer && !TOUCH) tabs.find((t) => t.tabIndex === 0)?.focus();
+    if (opening && !byPointer) tabs.find((t) => t.tabIndex === 0)?.focus();
   });
   const shown = () => panel.classList.contains("show") && panel.style.visibility !== "hidden";
   addEventListener(

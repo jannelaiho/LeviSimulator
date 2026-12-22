@@ -3,7 +3,7 @@ import type { SimState } from "../sim";
 import type { World } from "../types";
 import type { Pose } from "../npc/rig";
 import { registerAction, actionById } from "../player/actions";
-import { setThinSolids } from "../world/thinSolids";
+import { RoundSolids } from "../world/thinSolids";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import { toast } from "../sim/state";
 import { reportScore } from "../scores/report";
@@ -58,6 +58,11 @@ export interface SnowmenOptions {
   busy: () => boolean;
 }
 
+function stackTop(size: number, balls: number): number {
+  let top = R[0] * 1.9;
+  for (let i = 1; i < Math.min(balls, R.length); i++) top += R[i] * 1.85 - R[i - 1] * 0.15;
+  return top * size;
+}
 export function stackY(size: number): [number, number, number] {
   const [a, b, c] = R.map((r) => r * size);
   const y0 = a * 0.9;
@@ -83,7 +88,7 @@ export class Snowmen {
   private nextSid = 1 + Math.floor(Math.random() * 1e6);
   private roll = { x: 0, z: 0, spin: 0 };
   private nextHandle = -10;
-  private solidSig = "";
+  private solids = new RoundSolids("knock:snowmen");
   private group = new THREE.Group();
   readonly stats = { built: 0, knocked: 0, melted: 0 };
 
@@ -502,13 +507,8 @@ export class Snowmen {
       }
     }
     for (const m of this.list) this.draw(m, s);
-    const sol: number[] = [];
-    for (const m of this.list) if (m.stage > 0) sol.push(m.x, m.z, R[0] * m.size * 0.85, 0, 0);
-    const sig = sol.map((v) => v.toFixed(2)).join(",");
-    if (sig !== this.solidSig) {
-      this.solidSig = sig;
-      setThinSolids("knock:snowmen", sol);
-    }
+    for (const m of this.list) if (m.stage > 0) this.solids.add(m.x, m.z, R[0] * m.size * 0.85, m.y + stackTop(m.size, m.down ? 2 : m.stage));
+    this.solids.publish();
     void dt;
   }
 

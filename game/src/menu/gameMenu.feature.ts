@@ -1,4 +1,5 @@
 import { defineFeature } from "../features/context";
+import { MENU } from "./names";
 
 declare module "../features/context" {
   interface Handles {
@@ -8,15 +9,14 @@ declare module "../features/context" {
 
 const CSS = `
 .gm{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:58;pointer-events:auto;width:min(260px,calc(100vw - 24px));box-sizing:border-box;
-  padding:8px;background:var(--plate-solid);color:var(--paper);font:400 15px/1.2 var(--f-body);display:none}
+  padding:8px;border-radius:var(--r);background:var(--plate-solid);color:var(--paper);font:400 var(--t-item)/1.2 var(--f-body);display:none}
 .gm.show{display:block}
-.gm h2{margin:4px 8px 8px;font:600 13px/1 var(--f-display);color:var(--muted)}
-.gm button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:40px;padding:0 10px;border:0;background:transparent;
+.gm h2{margin:4px 8px 8px;font:600 var(--t-body)/1 var(--f-display);color:var(--muted)}
+.gm button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;
   color:var(--paper);font:inherit;text-align:left;cursor:pointer}
 .gm button:hover,.gm button:focus-visible,.gm button.sel{background:var(--sign);color:var(--ink);outline:none}
-.gm button kbd{font:inherit;font-size:12px;opacity:.6}
+.gm button kbd{font:inherit;font-size:var(--t-small);opacity:.6}
 html.touch .gm button kbd{display:none}
-.gm button+button{border-top:1px solid var(--rule)}
 `;
 
 interface Entry {
@@ -35,13 +35,13 @@ export default defineFeature("gameMenu", {
     };
     const entries: Entry[] = [
       { label: "Resume", hint: "Esc", run: () => {} },
-      { label: "Map", hint: "M", run: () => ctx.ui.toggleMap(true) },
-      { label: "Phone", hint: "P", run: () => press("KeyO") },
-      { label: "Today", hint: "", run: () => ctx.maybe("today")?.show(false) },
-      { label: "Day so far", hint: "", run: () => ctx.maybe("recap")?.soFar() },
-      { label: "Controls", hint: "H", run: () => press("KeyH") },
-      { label: "Settings", hint: "", run: () => document.querySelector<HTMLElement>(".snd-btn")?.click() },
-      { label: "Back to the title", hint: "", run: () => profiles.onQuit?.() },
+      { label: MENU.map, hint: "M", run: () => ctx.ui.toggleMap(true) },
+      { label: MENU.phone, hint: "P", run: () => press("KeyO") },
+      { label: MENU.today, hint: "", run: () => ctx.maybe("today")?.show(false) },
+      { label: MENU.dayRecap, hint: "", run: () => ctx.maybe("recap")?.soFar() },
+      { label: MENU.controls, hint: "H", run: () => press("KeyH") },
+      { label: MENU.settings, hint: "", run: () => document.querySelector<HTMLElement>(".snd-btn")?.click() },
+      { label: MENU.title, hint: "", run: () => profiles.onQuit?.() },
     ];
 
     const style = document.createElement("style");

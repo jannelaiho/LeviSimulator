@@ -272,14 +272,16 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   });
   if (cand.length < 2) return list;
   if (cand.some((q) => q.e.a.id === "door" && (q.faced || q.d < DOOR_TOUCH))) for (const q of cand) if (q.e.a.id === "crime:pickpocket") q.c += 1e3;
+  if (hasAction(cand, "lift")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
   if (hasAction(cand, "conga:join")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   // are about equal, so the prompt already showing kept E: walking up before they lit up never offered it.
   if (hasAction(cand, "bum")) for (const q of cand) if (q.e.a.id === "talk") q.c += 1e3;
   // a passer-by who stopped to ask something (src/encounters) is the person E answers, not whoever else stands near
   if (hasAction(cand, "encounter")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
+  if (hasAction(cand, "quest")) for (const q of cand) if (PEOPLE.has(q.e.a.id) || q.e.a.id === "crime:busk") q.c += 1e3;
   const atDoor = doorAhead(cand);
-  for (const q of cand) if (q.e.a.id === "bum:give") q.c = atDoor ? q.c + 1e3 : -1;
+  for (const q of cand) if (q.e.a.id === "bum:give") q.c = atDoor || hasAction(cand, "quest") ? q.c + 1e3 : -1;
   cand.sort((a, b) => a.c - b.c);
   const out = list.slice();
   slots.forEach((i, k) => (out[i] = cand[k].e));

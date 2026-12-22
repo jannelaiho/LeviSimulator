@@ -45,14 +45,14 @@ function onFsChange(cb: () => void): void {
   document.addEventListener("webkitfullscreenchange", cb);
 }
 
-const fsLabel = (short: boolean) => (isFullscreen() ? (short ? "Exit full" : "Exit full screen") : "Full screen");
+const fsLabel = () => (isFullscreen() ? "Exit full screen" : "Full screen");
 
 export function touchFullscreenEntry(parent: HTMLElement, done: () => void): void {
   if (!canFullscreen()) return;
   const b = document.createElement("div");
   b.className = "b tc-fs";
   parent.append(b);
-  onFsChange(() => (b.textContent = fsLabel(true)));
+  onFsChange(() => (b.textContent = fsLabel()));
   b.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), b.classList.add("dn")), { passive: false });
   const up = (e: TouchEvent) => {
     e.preventDefault();
@@ -68,9 +68,9 @@ export function touchFullscreenEntry(parent: HTMLElement, done: () => void): voi
 
 const CSS = `
 .snd-panel .pwa-row{display:flex;gap:6px;margin:8px 0 2px}
-.snd-panel .pwa-row button{flex:1;padding:6px 8px 4px;border:0;border-radius:0;background:var(--ink);color:var(--paper);font:600 13px/1 var(--f-display);cursor:pointer}
+.snd-panel .pwa-row button{flex:1;min-height:32px;padding:0 8px;border:0;border-radius:var(--r-sm);background:var(--frost);color:var(--paper);font:600 var(--t-body)/1 var(--f-display);cursor:pointer}
 .snd-panel .pwa-row button:hover{background:var(--sign);color:var(--ink)}
-.title .a2hs{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:6px 6px 4px 10px;background:var(--plate);color:var(--paper);font:400 14px/1.3 var(--f-body);pointer-events:auto}
+.title .a2hs{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:6px 6px 4px 10px;border-radius:var(--r);background:var(--plate);color:var(--paper);font:400 14px/1.3 var(--f-body);pointer-events:auto}
 .title .a2hs button{border:0;background:none;color:var(--muted);font:600 18px/1 var(--f-display);padding:2px 6px;cursor:pointer}
 /* landscape notch side: fixed plates that hug the right edge */
 html.touch .gun-ammo,html.touch .hunt-lic{right:calc(16px + env(safe-area-inset-right))}
@@ -93,7 +93,7 @@ export function initPwa(title: HTMLElement | null): void {
     if (fs) {
       const b = document.createElement("button");
       b.className = "pwa-fs";
-      onFsChange(() => (b.textContent = fsLabel(false)));
+      onFsChange(() => (b.textContent = fsLabel()));
       b.addEventListener("click", () => toggleFullscreen());
       row.append(b);
     }

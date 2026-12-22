@@ -843,7 +843,7 @@ function hotel(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): I
     "hotel",
     inp.id,
     inp.name,
-    inp.own ? "Your hotel. The receptionist recognises you, sadly." : "A hotel lobby. Warm, quiet, smells of pine and expensive coffee.",
+    inp.own ? "Your hotel. The receptionist has been expecting you, sadly." : "A hotel lobby. Warm, quiet, smells of pine and expensive coffee.",
     seed,
     {
       hemi: { sky: "#ffe6c4", ground: "#6a4e36", i: 1.7 },

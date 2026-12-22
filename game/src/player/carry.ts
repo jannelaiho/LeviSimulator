@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { GroundItem, SimState } from "../sim";
 import type { Avatar } from "./avatar";
+import { lyingAt } from "../world/drawnRoofs";
 import { FARM, MOUTH, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../npc/skeleton";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { audio } from "../audio";
@@ -232,7 +233,7 @@ export class CarryView {
     this.items.clear();
     for (const g of list) {
       const o = g.kind === "skis" ? this.skiMesh(g) : this.drinkMesh(g.item ?? "beer", g.sips ?? 0, g.total ?? 4);
-      o.position.set(g.x, this.world.heightAt(g.x, g.z) + (g.kind === "skis" ? 0.04 : 0), g.z);
+      o.position.set(g.x, (g.high ? lyingAt(g.x, g.y, g.z) : this.world.heightAt(g.x, g.z)) + (g.kind === "skis" ? 0.04 : 0), g.z);
       o.rotation.y = g.yaw;
       if (g.kind === "skis") {
         const n = this.world.normalAt(g.x, g.z, new THREE.Vector3());

@@ -85,7 +85,7 @@ secret: a classic token with the `project` scope, and while the repository is pr
 9. Once the local checks, independent review and the PR's T1 result are green for the same code, merge
    immediately; do not wait for a batch or repeat E2E at merge time. A base-only rebase keeps the review and
    local evidence when the patch is unchanged.
-10. Run `tools/ship-pr.sh PR --confirm`: it marks the pull request ready for review, adds the `ready to merge`
+10. Run `tools/ship-pr.sh PR --confirm`: it marks the pull request ready for review, waits for the T0 check on GitHub, adds the `ready to merge`
    label and waits for the answer, ending with the merge or the reason it was refused. The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which works out the arguments below
    from the pull request and merges it, or comments why not and removes the label. The workflow cannot merge a
    change to `.github/workflows/`; the owner merges those by hand. To merge by hand, use

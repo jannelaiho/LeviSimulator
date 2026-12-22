@@ -77,6 +77,8 @@ const STROLL_JUMP_M = 2.5;
 const STROLL_AIM_M = 4;
 /** seconds: a teacher's pose older than this no longer steers the child */
 const STEER_S = 0.7;
+/** metres a second at which a child in a fight closes in on where its owner has it */
+const SHIFT_MPS = 0.8;
 const TAB_GAP_MS = 1000;
 /** messages in a row without a child that say its teacher no longer runs it: a pose goes out with every second or third */
 const PUPIL_MISSED = 4;
@@ -87,8 +89,7 @@ const SKI_SENDER_S = 120;
 /** metres: my forest animals are sent within ANIMAL_R of me, to a player within ANIMAL_SEE beyond that; the animals of a lower-id sharer within ANIMAL_R are theirs */
 const ANIMAL_R = 90;
 const ANIMAL_SEE = 120;
-/** seconds between poses of one animal, and a sender counts as able to send animals after a message of its carried one */
-const ANIMAL_S = 0.5;
+/** seconds a sender counts as able to send animals after a message of its carried one */
 const ANIMAL_SENDER_S = 20;
 /** the species code of the entry that only says "I share animals" */
 const ANIMAL_MARK = 15;
@@ -98,6 +99,8 @@ const HUNT_SEE = 220;
 const DOG_CODE = ANIMAL_KINDS.indexOf("dog");
 /** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
 const CROWD_S = 0.4;
+/** seconds since its last pose from which one of them is due: every second message, sent together so the messages between can be left out while one message holds them all */
+const CROWD_DUE_S = CROWD_S - 0.05;
 /** milliseconds between poses of one of SLOW_KINDS at the slowest: CROWD_S is rounded up to whole messages, and one may be late */
 const SLOW_GAP_MS = 640;
 const SLOW_KINDS: ReadonlySet<number> = new Set([NPC_KIND.walker, NPC_KIND.hunter, NPC_KIND.skier]);
@@ -208,6 +211,15 @@ interface Copy {
   steer: Spot | null;
   /** I walk it on by myself until I look away, whatever its owner sends */
   stray: boolean;
+  /** a child I walked home that got into a fight: how far from its owner's version it still is here, and its poses' delay */
+  shift: Shift | null;
+}
+
+interface Shift {
+  x: number;
+  z: number;
+  startMs: number;
+  lateMs: number;
 }
 
 interface VanCopy {
@@ -251,6 +263,9 @@ export class NpcShare {
   private says: { b: Body; code: number; t: number }[] = [];
   private nextSlot = 0;
   private sendT = 0;
+  private crowdTurn = false;
+  private crowdLeft = false;
+  private crowdWaiting = 0;
   private beatT = 0;
   private markT = 0;
   private picks: Pick[] = [];
@@ -468,17 +483,31 @@ export class NpcShare {
     }
     if (playing && this.sendT >= SEND_S) {
       this.sendT = 0;
-      this.sendOwned();
+      if (this.hasListener()) this.sendOwned();
+      else this.unheard();
     }
     this.hidden = hidden;
     this.drawCopies(dt, hidden);
     this.drawVans(dt, hidden);
   }
 
+  /** the room passes nothing on to a player who has not sent a position yet */
+  private hasListener(): boolean {
+    for (const r of this.d.net.remotes.map.values()) if (r.cur) return true;
+    return false;
+  }
+
+  /** nobody else is in the room: the first message after someone comes goes out at once */
+  private unheard(): void {
+    this.beatT = this.markT = BEAT_S;
+    this.says.length = this.takes.length = 0;
+  }
+
   /** the others may have left me out by now, and wait for the children I teach: the next message says I am here and carries them */
   private comeBack(): void {
     this.beatT = BEAT_S;
     this.sendT = SEND_S;
+    this.crowdLeft = true;
     for (const o of this.owned.values()) o.t = Math.max(o.t, CROWD_S);
   }
 
@@ -522,6 +551,8 @@ export class NpcShare {
       this.d.send(["l", [255, NPC_KIND.animal, cm(px), cm(s.player.y), cm(pz), 0, 0, ANIMAL_MARK]]);
     }
     this.picks.length = 0;
+    this.crowdTurn = !this.crowdTurn;
+    this.crowdWaiting = 0;
     if (!s.interior) {
       for (const b of this.d.npcs.collisionBodies) {
         if (!b.fight || b.react) continue;
@@ -596,6 +627,7 @@ export class NpcShare {
     const cap = max - took;
     if (this.picks.length > cap) this.picks.sort((a, b) => a.d - b.d);
     const n = Math.min(cap, this.picks.length);
+    this.crowdLeft = this.picks.length + this.crowdWaiting > cap;
     for (const [b, o] of this.owned) {
       o.seen = false;
       if (o.t > GONE_S) this.owned.delete(b);
@@ -637,6 +669,12 @@ export class NpcShare {
     }
   }
 
+  private due(o: Owned | undefined): boolean {
+    if ((this.crowdTurn || this.crowdLeft) && !(o && o.t < CROWD_DUE_S)) return true;
+    this.crowdWaiting++;
+    return false;
+  }
+
   /** my walkers inside my crowd area, nearest a player who cedes it to me first, each at most every CROWD_S */
   private pickWalkers(px: number, pz: number): void {
     const t = this.takers;
@@ -646,8 +684,8 @@ export class NpcShare {
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - p.x, t[i + 1] - p.z));
       if (d > CROWD_SEE) return;
       const o = this.owned.get(p);
-      if (o && o.t < CROWD_S - 0.05) {
-        o.idle = 0;
+      if (!this.due(o)) {
+        if (o) o.idle = 0;
         return;
       }
       // one following the player is theirs: shown, never taken over
@@ -668,8 +706,8 @@ export class NpcShare {
       // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
       const d = this.takerDist(sk.x, sk.z);
       if (outside && this.takerDist(at.x, at.z) > SKI_R + SKI_SEE) return;
-      if (o && o.t < CROWD_S - 0.05) {
-        o.idle = 0;
+      if (!this.due(o)) {
+        if (o) o.idle = 0;
         return;
       }
       this.pick(sk, sk.look, NPC_KIND.skier, (outside ? 3000 : 2500) + d);
@@ -685,9 +723,8 @@ export class NpcShare {
     this.classes?.shareable((b) => {
       if (Math.hypot(b.x - px, b.z - pz) > KEEP_R || !this.watched(b.x, b.z)) return;
       const o = this.owned.get(b);
-      if (o && o.t < CROWD_S - 0.05) {
-        o.idle = 0;
-        o.kind = NPC_KIND.skier;
+      if (!this.due(o)) {
+        if (o) (o.idle = 0), (o.kind = NPC_KIND.skier);
         return;
       }
       this.pick(b, b.look, NPC_KIND.skier, FIGHT_R);
@@ -701,7 +738,7 @@ export class NpcShare {
     return d;
   }
 
-  /** my forest animals inside my area that a player who cedes it to me could see, each at most every ANIMAL_S */
+  /** my forest animals inside my area that a player who cedes it to me could see, each at most every CROWD_S */
   private pickAnimals(px: number, pz: number): void {
     const t = this.takers;
     this.d.npcs.forest.shareable((a, b) => {
@@ -710,8 +747,8 @@ export class NpcShare {
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - a.x, t[i + 1] - a.z));
       if (d > ANIMAL_R + ANIMAL_SEE) return;
       const o = this.owned.get(b);
-      if (o && o.t < ANIMAL_S - 0.05) {
-        o.idle = 0;
+      if (!this.due(o)) {
+        if (o) o.idle = 0;
         return;
       }
       this.pick(b, null, NPC_KIND.animal, 3500 + d, false, 0, a);
@@ -729,8 +766,8 @@ export class NpcShare {
     };
     const fresh = (b: Body): boolean => {
       const o = this.owned.get(b);
-      if (o && o.t < CROWD_S - 0.05) {
-        o.idle = 0;
+      if (!this.due(o)) {
+        if (o) o.idle = 0;
         return false;
       }
       return true;
@@ -934,6 +971,7 @@ export class NpcShare {
           walk: null,
           steer: null,
           stray: false,
+          shift: null,
         };
         this.copies.set(key, c);
       }
@@ -952,6 +990,8 @@ export class NpcShare {
       c.flags = e[7];
       c.tried = false;
       c.missed = 0;
+      if (kind !== NPC_KIND.person) c.shift = null;
+      else if (c.walk) c.shift = this.shiftOf(c, e, ms);
       c.walk = home ? spotOf(e) : null;
       c.steer = home ? spotOf(e) : null;
       c.kind = kind;
@@ -961,8 +1001,28 @@ export class NpcShare {
       c.swaps = kind === NPC_KIND.hunter && (e[7] & RIFLE_BITS) !== 0;
       const flags = kind === NPC_KIND.skier ? e[7] & ~(SKI_PATROL | SKI_AKJA | SKI_PUPIL) : e[7];
       const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier && e[7] & F.hasSkis ? SKI : WALK, e[6], 0, flags, 0, 0, 0, ""];
-      c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
+      if (c.shift) this.pushShifted(c.r, c.shift, ms, ws);
+      else c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
     }
+  }
+
+  private shiftOf(c: Copy, e: number[], ms: number): Shift | null {
+    const s = c.r.cur;
+    if (!s) return null;
+    c.r.settle();
+    return { x: s.x - e[2] / 100, z: s.z - e[4] / 100, startMs: ms, lateMs: this.d.net.remotes.serverNow() - ms };
+  }
+
+  /** The fight starts where the child is shown here and slides over to where its owner has it. */
+  private pushShifted(r: RemotePlayer, h: Shift, ms: number, ws: WireState): void {
+    const off = Math.hypot(h.x, h.z);
+    const k = Math.max(0, off - (SHIFT_MPS * (ms - h.startMs)) / 1000) / Math.max(off, 0.01);
+    const p = sampleFrom(ms + h.lateMs, ws);
+    const y = this.d.world.heightAt(p.x, p.z);
+    p.x += h.x * k;
+    p.z += h.z * k;
+    p.y += this.d.world.heightAt(p.x, p.z) - y;
+    r.push(p, this.d.net.remotes.serverNow());
   }
 
   /** a take entry [ownerSlot, take, x, y, z, yaw, newSlot, ownerId]: a player took over that walker */
@@ -1153,6 +1213,17 @@ export class NpcShare {
     this.pushMade(c, w.x, w.z, w.yaw, v, now, now);
   }
 
+  /** a child whose teacher went away in the middle of its fight walks home here instead of vanishing */
+  private walkOn(c: Copy, at: Spot): void {
+    c.r.settle();
+    c.r.setPace();
+    c.kind = NPC_KIND.skier;
+    c.flags = SKI_PUPIL;
+    c.shift = null;
+    c.walk = { x: at.x, z: at.z, yaw: at.yaw };
+    c.coastT = 0;
+  }
+
   private pushMade(c: Copy, x: number, z: number, yaw: number, v: number, ms: number, now: number): void {
     const y = this.d.world.heightAt(x, z);
     const flags = c.walk ? F.grounded : F.grounded | F.hasSkis;
@@ -1186,6 +1257,7 @@ export class NpcShare {
     if (!c || !s) return false;
     const to = spotOf(e);
     if (!c.walk) {
+      c.shift = null;
       c.r.settle();
       c.r.setPace();
       c.walk = { x: s.x, z: s.z, yaw: to.yaw };
@@ -1272,6 +1344,7 @@ export class NpcShare {
         this.classes?.giveWay(s.x, s.z);
         c.age = STALE_S;
       }
+      if (c.shift && c.age > VIEW_S && s && !hidden) this.walkOn(c, s);
       if (onFoot(c) && !c.stray && c.age > STALE_S) this.toStray.push(c);
       if (c.kind === NPC_KIND.skier && c.age > STALE_S && s && !waits && !onFoot(c) && !c.tried && !hidden && !unseen(this.sight, s.x, s.y, s.z))
         this.toAdopt.push(c);

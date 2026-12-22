@@ -19,6 +19,8 @@ export interface ArtMaterials {
   eventAurora: THREE.ShaderMaterial;
   ground: THREE.MeshLambertMaterial;
   roads: THREE.MeshLambertMaterial;
+  /** The square's stones, worn through the snow; its `uv` counts 4 m. */
+  paving: THREE.MeshLambertMaterial;
   /** Cross-country tracks. */
   skiTrails: THREE.MeshLambertMaterial;
   /** Heaps standing on the ground: snowbanks, drifts against walls, jumps and shaped turns. */
@@ -52,6 +54,8 @@ export interface ArtMaterials {
   bubbles: THREE.MeshLambertMaterial;
   /** Additive flames, sparks and small lamps. */
   sparks: THREE.Material;
+  /** Christmas bulbs, one point each: a shader on the small trees round the square, plain points on the big tree, eaves and yards. */
+  fairyLights: THREE.ShaderMaterial | THREE.PointsMaterial;
   /** Headlight beams, halos round lamps and the glow round a fire. */
   lampPools: THREE.Material;
   /** Everything solid standing about outdoors, parked cars included: one mesh with vertex colours. */

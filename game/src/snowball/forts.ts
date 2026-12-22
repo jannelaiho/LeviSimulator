@@ -210,6 +210,12 @@ export class Forts {
     return fu < 2 && Math.abs(w) < (COLS / 2) * BW + 1;
   }
 
+  private topOver(run: readonly Block[]): number {
+    let top = Number.NEGATIVE_INFINITY;
+    for (const b of this.blocks) if (b.fall < 0 && b.y > top && run.some((a) => Math.hypot(a.x - b.x, a.z - b.z) < BW)) top = b.y;
+    return top + BH / 2;
+  }
+
   hit(x: number, y: number, z: number, r: number, n: THREE.Vector3): number {
     const s = this.site;
     if (this.sinkT >= 0) return -1;
@@ -320,10 +326,11 @@ export class Forts {
     this.chunks.end();
     if (this.extras.visible !== (!!s && near)) this.extras.visible = !!s && near;
     if (this.sinkT >= 0) return;
-    const key = s && near ? this.blocks.map((b) => (b.fall < 0 && b.row === 0 ? 1 : 0)).join("") : "";
+    const key = s && near ? this.blocks.map((b) => (b.fall < 0 ? 1 : 0)).join("") : "";
     if (key !== this.solidsKey) {
       this.solidsKey = key;
       const out: number[] = [];
+      const tops: number[] = [];
       if (s && near) {
         let run: Block[] = [];
         const flush = () => {
@@ -333,6 +340,7 @@ export class Forts {
           const cx = (a.x + z.x) / 2,
             cz = (a.z + z.z) / 2;
           out.push(cx, cz, (run.length * BW) / 2, BD / 2, a.yaw);
+          tops.push(this.topOver(run));
           run = [];
         };
         let prev: Block | null = null;
@@ -347,7 +355,7 @@ export class Forts {
         }
         flush();
       }
-      setThinSolids("snowfort", out);
+      setThinSolids("snowfort", out, undefined, tops);
     }
     void _v;
   }

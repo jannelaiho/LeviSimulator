@@ -306,6 +306,31 @@ const BLUE_ON = new THREE.Color(0.3, 0.5, 4),
 const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
   ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
 
+const PASS_M = 0.65;
+function sideReach(
+  v: { x: number; z: number; yaw: number; v: number },
+  foot: readonly number[],
+  x: number,
+  z: number,
+  nx: number,
+  nz: number,
+  px: number,
+  pz: number,
+  dx: number,
+  dz: number,
+): number {
+  const ax = v.x - px,
+    az = v.z - pz;
+  if (Math.abs(ax) > 26 || Math.abs(az) > 26) return 0;
+  const along = ax * dx + az * dz;
+  const closing = Math.abs(v.v) * 1.6 + 3 + foot[1];
+  if (Math.abs(along) > closing) return 0;
+  const heading = Math.abs(-Math.sin(v.yaw) * dx - Math.cos(v.yaw) * dz);
+  if (heading < 0.8) return 0;
+  const out = (v.x - x) * nx + (v.z - z) * nz;
+  return out > 0 ? out + foot[0] + PASS_M : 0;
+}
+
 export class Vehicles {
   clearAround(x: number, z: number, r: number): void {
     for (const car of this.list) {
@@ -776,6 +801,13 @@ export class Vehicles {
     }
     for (const q of this.props) if (q.active && boxPush(p, q.x, q.z, q.yaw, q.box, r, q.v)) pushed = true;
     return pushed;
+  }
+
+  reachPast(x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number {
+    let reach = 0;
+    for (const v of this.list) if (v.active && v.type !== 3) reach = Math.max(reach, sideReach(v, footOf(v), x, z, nx, nz, px, pz, dx, dz));
+    for (const v of this.props) if (v.active) reach = Math.max(reach, sideReach(v, v.box, x, z, nx, nz, px, pz, dx, dz));
+    return reach;
   }
 
   private herdWithin(x: number, z: number, r: number): boolean {

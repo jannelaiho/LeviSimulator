@@ -34,8 +34,13 @@ export class RoadNet {
   readonly segZ: number[] = [];
   readonly segL: number[] = [];
   private grid = new Map<number, number[]>();
+  private readonly shut = new Map<number, boolean>();
 
-  constructor(data: RoadData[], kinds: RoadKind[]) {
+  constructor(
+    data: RoadData[],
+    kinds: RoadKind[],
+    private readonly wallAcross: ((ax: number, az: number, bx: number, bz: number) => boolean) | null = null,
+  ) {
     const keep = new Set(kinds);
     const key = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2)}`;
     const count = new Map<string, number>();
@@ -84,6 +89,19 @@ export class RoadNet {
     }
   }
 
+  /** The piece from point i to i + 1 of a road runs through a building: nobody walks it. Looked up once, when first needed. */
+  isShut(r: number, i: number): boolean {
+    if (!this.wallAcross) return false;
+    const k = r * 4096 + i;
+    let s = this.shut.get(k);
+    if (s === undefined) {
+      const p = this.roads[r].pts;
+      s = this.wallAcross(p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]);
+      this.shut.set(k, s);
+    }
+    return s;
+  }
+
   private cellKey(x: number, z: number): number {
     return Math.floor(x / CELL) * 100000 + Math.floor(z / CELL);
   }
@@ -99,7 +117,7 @@ export class RoadNet {
       for (let cz = d0; cz <= d1; cz++) {
         const c = this.grid.get(cx * 100000 + cz);
         if (!c) continue;
-        for (const s of c) if ((this.segX[s] - x) ** 2 + (this.segZ[s] - z) ** 2 < r2) out.push(s);
+        for (const s of c) if ((this.segX[s] - x) ** 2 + (this.segZ[s] - z) ** 2 < r2 && !this.isShut(this.segR[s], this.segI[s])) out.push(s);
       }
     return out;
   }
@@ -154,7 +172,7 @@ export class RoadNet {
           for (let d = 1; d >= -1; d -= 2) {
             const j = i2 + d;
             if (j < 0 || j >= rr.n) continue;
-            if (r2 === r && j === i) continue;
+            if ((r2 === r && j === i) || this.isShut(r2, Math.min(i2, j))) continue;
             const straight = r2 === r ? 2.5 : 1;
             cands.push(r2, i2, d, w * straight);
             total += w * straight;
@@ -173,7 +191,7 @@ export class RoadNet {
             }
           }
         }
-      } else if (v + c.dir >= 0 && v + c.dir < road.n) {
+      } else if (v + c.dir >= 0 && v + c.dir < road.n && !this.isShut(r, Math.min(v, v + c.dir))) {
         c.i = v;
         chosen = true;
       }

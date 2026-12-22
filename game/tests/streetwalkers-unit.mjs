@@ -1,0 +1,243 @@
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export { Pedestrians } from "./src/npc/pedestrians.ts"; export { Vehicles } from "./src/npc/vehicles.ts"; export { RoadNet } from "./src/npc/roads.ts"; export { Rng } from "./src/npc/rng.ts"; export { FreshPick, ambientLine } from "./src/npc/talk.ts"; export * as THREE from "three";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
+  write: false,
+  logLevel: "silent",
+});
+const noop = () => {};
+globalThis.window = globalThis;
+globalThis.document = { createElement: () => ({ style: {}, getContext: () => null }), addEventListener: noop, documentElement: { classList: { add: noop } } };
+globalThis.localStorage = { getItem: () => null, setItem: noop };
+globalThis.location = { search: "", href: "http://localhost/" };
+globalThis.addEventListener = noop;
+globalThis.matchMedia = () => ({ matches: false });
+Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
+globalThis.screen = { width: 1920, height: 1080 };
+
+const { Pedestrians, Vehicles, RoadNet, Rng, FreshPick, ambientLine, THREE } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
+
+let failures = 0;
+const check = (c, name) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${name}`);
+  if (!c) failures++;
+};
+
+const X = -1450,
+  Z = -1800;
+/** Boxes as [x0, z0, x1, z1]; a point inside is pushed out through the nearest side, as the game does. */
+function makeWorld({ boxes = [], venues = [], roads }) {
+  return {
+    heightAt: () => 0,
+    isOnRoad: () => true,
+    collide(p, r) {
+      for (const [x0, z0, x1, z1] of boxes) {
+        const l = p.x - x0 + r,
+          rt = x1 + r - p.x,
+          t = p.z - z0 + r,
+          b = z1 + r - p.z;
+        if (l <= 0 || rt <= 0 || t <= 0 || b <= 0) continue;
+        const m = Math.min(l, rt, t, b);
+        if (m === l) p.x = x0 - r;
+        else if (m === rt) p.x = x1 + r;
+        else if (m === t) p.z = z0 - r;
+        else p.z = z1 + r;
+        return true;
+      }
+      return false;
+    },
+    features: { roads, venues, buildings: [], pistes: [], areas: [], lifts: [], busStops: [] },
+  };
+}
+const cam = new THREE.PerspectiveCamera(60, 1.6, 0.1, 1000);
+const ctx = (over = {}) => ({
+  dt: 0.05,
+  time: 0,
+  hour: 12,
+  px: X + 300,
+  py: 0,
+  pz: Z,
+  pyaw: 0,
+  pmode: "walk",
+  cam: new THREE.Vector3(X + 300, 2, Z),
+  frustum: new THREE.Frustum().setFromProjectionMatrix(cam.projectionMatrix),
+  bodies: [],
+  obstacles: [],
+  budget: 1,
+  fill: false,
+  say: noop,
+  ...over,
+});
+const street = {
+  id: "s",
+  kind: "street",
+  width: 6,
+  points: [
+    [X - 100, Z],
+    [X, Z],
+    [X + 100, Z],
+  ],
+};
+const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z + 14] };
+
+{
+  const world = makeWorld({ roads: [street], venues: [bar], boxes: [[X - 30, Z + 6, X + 30, Z + 8]] });
+  const p = new Pedestrians(world, 3);
+  const c = ctx();
+  p.lastCtx = c;
+  const ped = p.adopt(X, Z + 2, 0, p.peds[0].look);
+  check(!p.doorInReach(ped, ...bar.door), "a door behind a wall is not one to walk to");
+  p.headFor(ped, 1, ...bar.door);
+  let t = 0;
+  for (; t < 60 && ped.mode === 1; t += 0.05) p.stepWalker(c, ped, 300, false, 0.05, 12);
+  check(ped.active && ped.mode === 0 && t < 30, "a walker held up by a wall gives up on the door and walks on");
+}
+
+{
+  const world = makeWorld({ roads: [street], venues: [bar] });
+  const p = new Pedestrians(world, 3);
+  const c = ctx();
+  p.lastCtx = c;
+  const a = p.adopt(X, Z + 2, 0, p.peds[0].look);
+  const b = p.adopt(X + 1, Z, 0, p.peds[0].look);
+  b.leader = a;
+  a.friends = b.friends = [a, b];
+  p.headFor(a, 1, ...bar.door);
+  let left = null;
+  for (let t = 0; t < 60 && (a.active || b.active); t += 0.05) {
+    if (a.active) p.stepWalker(c, a, 300, false, 0.05, 12);
+    if (b.active && b.leader) p.stepFollower(c, b, a, 0.05);
+    else if (b.active) p.stepWalker(c, b, 300, false, 0.05, 12);
+    if (b.active) left = [b.x, b.z];
+  }
+  check(
+    !a.active && !b.active && Math.hypot(left[0] - bar.door[0], left[1] - bar.door[1]) < 0.7,
+    "a friend follows in through the door instead of vanishing outside",
+  );
+}
+
+{
+  const through = {
+    id: "p",
+    kind: "path",
+    width: 2,
+    points: [
+      [X, Z],
+      [X, Z + 40],
+      [X, Z + 80],
+    ],
+  };
+  const boxes = [[X - 5, Z + 50, X + 5, Z + 60]];
+  const net = new Pedestrians(makeWorld({ roads: [street, through], venues: [], boxes }), 3).net;
+  check(net.isShut(1, 1) && !net.isShut(1, 0) && !net.isShut(0, 0), "only the piece of a path that runs through a building is closed");
+  const cur = { r: 1, i: 0, dir: 1, t: 0 };
+  const at = [0, 0, 0, 0];
+  let deepest = 0;
+  const rng = new Rng(5);
+  for (let i = 0; i < 4000; i++) {
+    net.advance(cur, 0.5, rng);
+    net.sample(cur, at);
+    if (Math.abs(at[0] - X) < 0.01) deepest = Math.max(deepest, at[1] - Z);
+  }
+  check(deepest > 30 && deepest <= 40.5, "walkers turn round where the building starts");
+  check(!new RoadNet([street, through], ["street", "path"]).isShut(1, 1), "a net without walls has no closed pieces");
+}
+
+{
+  const p = new Pedestrians(makeWorld({ roads: [street], venues: [] }), 9);
+  const count = (hour, adult) => {
+    let drunk = 0,
+      kids = 0;
+    for (let i = 0; i < 3000; i++) {
+      const q = p.peds[0];
+      p.dress(q, hour, adult);
+      if (q.role === "drunk") drunk++;
+      if (q.role === "kid") kids++;
+    }
+    return [drunk / 3000, kids / 3000];
+  };
+  check(count(8, false)[0] < 0.04, "few are drunk at breakfast");
+  check(count(12, true)[0] < 0.04, "few in a company are drunk at noon");
+  check(count(0, false)[0] > 0.3 && count(0, false)[1] === 0, "many are drunk at midnight, and no child is out");
+  check(count(12, false)[1] > 0.09, "children are out at noon");
+}
+
+{
+  const club = { id: "v901", name: "Club", kind: "club", x: X, z: Z + 40, door: [X, Z + 25] };
+  const next = { id: "v902", name: "Next door", kind: "restaurant", x: X + 5, z: Z + 40, door: [X + 5, Z + 25] };
+  const world = makeWorld({ roads: [street], venues: [bar, club, next], boxes: [[X - 40, Z + 25.5, X + 40, Z + 60]] });
+  const p = new Pedestrians(world, 9);
+  const c = ctx({ px: X, pz: Z, hour: 23.5, fill: true });
+  p.updateGroups(c);
+  const all = [...p.groups].flatMap(([k, g]) => g.map((s) => [k, s]));
+  let clash = 0;
+  for (const [k, a] of all) for (const [q, b] of all) if (k < q && Math.hypot(a.x - b.x, a.z - b.z) < 0.4) clash++;
+  check(all.length > 12 && clash === 0, `no two crowds stand in each other (${all.length} people)`);
+  check(![...p.groups.keys()].some((k) => k.split(":")[1] === "2"), "two doors side by side share one crowd");
+  check(!all.some(([k, s]) => k.startsWith("chat") && Math.abs(s.z - Z) < 3), "nobody chats in the middle of the street");
+  const other = new Pedestrians(world, 1234);
+  other.updateGroups(ctx({ px: X + 20, pz: Z, hour: 23.9, fill: true }));
+  const spots = (w) => JSON.stringify([...w.groups].map(([k, g]) => [k, g.map((s) => [s.x, s.z])]).sort());
+  check(spots(p) === spots(other), "two players see the crowds at the same spots");
+}
+
+{
+  const p = new Pedestrians(makeWorld({ roads: [street], venues: [] }), 9);
+  const reach = (car) => {
+    const all = Vehicles.prototype.reachPast.call(
+      { list: [], props: [{ active: true, box: [0.9, 2.2, 2.4], v: 6, ...car }] },
+      X + 20,
+      Z,
+      0,
+      1,
+      X + 20,
+      Z + 2,
+      1,
+      0,
+    );
+    return all;
+  };
+  const along = Math.atan2(-1, 0);
+  check(Math.abs(reach({ x: X + 14, z: Z + 1.5, yaw: along }) - 3.05) < 0.01, "a car coming along my side reaches past my line");
+  check(reach({ x: X + 14, z: Z - 1.5, yaw: along }) === 0, "a car on the other side does not");
+  check(reach({ x: X + 60, z: Z + 1.5, yaw: along }) === 0, "nor one far away");
+  check(reach({ x: X + 18, z: Z + 1.5, yaw: 0 }) === 0, "nor one that crosses");
+  const c = ctx({ px: X, pz: Z + 60 });
+  p.lastCtx = c;
+  const ped = p.adopt(X, Z + 2, Math.atan2(-1, 0), p.peds[0].look);
+  ped.edge = 1;
+  ped.inset = 1;
+  p.cars = { reachPast: () => 3.05 };
+  for (let i = 0; i < 60; i++) p.stepWalker(c, ped, 60, false, 0.05, 12);
+  check(Math.abs(Math.abs(ped.z - Z) - 3.05) < 0.2, "a walker steps out to let a car by");
+  p.cars = { reachPast: () => 0 };
+  for (let i = 0; i < 120; i++) p.stepWalker(c, ped, 60, false, 0.05, 12);
+  check(Math.abs(Math.abs(ped.z - Z) - 2) < 0.2, "and back when it has gone");
+}
+
+{
+  const rng = new Rng(4);
+  const f = new FreshPick(60);
+  const lines = ["a", "b", "c", "d"];
+  const got = Array.from({ length: 40 }, () => f.pick(rng, lines));
+  check(
+    got.every((l, i) => !got.slice(Math.max(0, i - 3), i).includes(l)),
+    "a line comes back only after all the others",
+  );
+  check(f.pick(rng, ["only"]) === "only" && f.pick(rng, ["only"]) === "only", "a single line can always be said");
+  const said = Array.from({ length: 300 }, () => ambientLine(rng));
+  check(!said.some((l, i) => l === said[i - 1] || l === said[i - 2]), "passers-by do not repeat what was just said");
+}
+
+if (failures) process.exit(1);
+console.log("ALL OK");

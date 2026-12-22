@@ -63,7 +63,10 @@ const room = flatSource(new URL("../worker/room.ts", import.meta.url));
 const client = flatSource(new URL("../src/net/client.ts", import.meta.url));
 ok(/this\.leave\(\w+,keepsSlot\(\w+\)\)/.test(room), "the room holds a slot only for a close that is not a goodbye");
 ok(/\.re=1/.test(room), "the room tells a resumed player it is a resume");
-ok(/this\.expireHeld\(\);.{0,200}hasPlace\(.{0,300}this\.held\.take\(/s.test(room), "a hello first announces slots past their time, so none is dropped silently");
+ok(
+  /this\.expireHeld\(\);.{0,200}hasPlace\(.{0,300}this\.held\.take\(/s.test(room),
+  "a hello first announces slots past their time, so none is dropped silently",
+);
 ok(/failed\(\w+:string\):void\{this\.drop\(CLOSE_RECONNECTING\)/.test(client), "a client that gives up on a socket says it is coming back");
 ok(/if\(!\w+\.persisted\)\{?this\.drop\(\);/.test(client), "a page that goes away says goodbye with 1000");
 

@@ -1,0 +1,386 @@
+import { build } from "esbuild";
+import { fileURLToPath } from "node:url";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
+const element = () => {
+  const names = new Set();
+  const el = {
+    style: {},
+    dataset: {},
+    textContent: "",
+    innerHTML: "",
+    parentElement: null,
+    childElementCount: 0,
+    append() {},
+    addEventListener() {},
+    querySelector: () => element(),
+    querySelectorAll: () => [],
+    getContext: () => ({}),
+    classList: {
+      add: (n) => names.add(n),
+      remove: (n) => names.delete(n),
+      contains: (n) => names.has(n),
+      toggle: (n, on) => (on ? names.add(n) : names.delete(n)),
+    },
+  };
+  return el;
+};
+document.createElement = element;
+document.head = element();
+globalThis.setInterval = () => 0;
+let now = 100_000;
+performance.now = () => now;
+Date.now = () => now;
+
+const load = async (file) => {
+  const out = await build({
+    entryPoints: [fileURLToPath(new URL(file, import.meta.url))],
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    write: false,
+    logLevel: "silent",
+    nodePaths: [fileURLToPath(new URL("../node_modules", import.meta.url))],
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+};
+const { voiceMessage, voiceOff } = await load("../worker/voice.ts");
+const { CallManager } = await load("../src/voice/calls.ts");
+const { CallKeep, KEEP_MS, TURN_MS, RETRY_MS } = await load("../src/voice/callKeep.ts");
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const FX_GROUP = 64;
+
+/** Players with the real call screen, on the real voice part of the server; only the network and the page are made up. */
+function village(...nicks) {
+  let conns = new Map();
+  const log = [];
+  const players = nicks.map((nick, i) => {
+    const p = { id: i + 1, nick, voiceOn: new Set(), phoneOpened: 0, tok: null, old: false, micClosed: 0 };
+    const map = new Map();
+    nicks.forEach((n, j) => j !== i && map.set(j + 1, { id: j + 1, nick: n }));
+    p.net = {
+      serverFx: FX_GROUP,
+      get selfId() {
+        return p.id;
+      },
+      remotes: { map },
+      client: {
+        room: "levi",
+        links: 0,
+        get isOnline() {
+          return !!p.tok;
+        },
+        send(m) {
+          if (!p.tok) return false;
+          log.push([nick, ...m]);
+          voiceMessage(room(), p.tok, conns.get(p.tok), m, now);
+          return true;
+        },
+      },
+    };
+    const voice = {
+      net: p.net,
+      settings: { on: true },
+      inTrip: true,
+      handsBusy: false,
+      covered: false,
+      isMuted: () => false,
+      callMic() {},
+      callEnded: () => p.micClosed++,
+      callCanSend: () => true,
+      linkNow() {},
+      showPhone() {},
+      callable: (id) => !!p.tok && p.voiceOn.has(id),
+      lostTouch: (id) => p.voiceOn.delete(id),
+    };
+    const phone = { isOpen: true, deadReason: "", open: () => p.phoneOpened++, close() {} };
+    p.voice = voice;
+    p.calls = new CallManager(
+      voice,
+      () => phone,
+      () => "",
+    );
+    return p;
+  });
+  const room = () => ({
+    conns,
+    env: {},
+    send(ws, m) {
+      const p = ws.p;
+      if (p.tok !== ws) return;
+      if (m[0] === "A" && m[1] !== p.id) m[2] ? p.voiceOn.add(m[1]) : p.voiceOn.delete(m[1]);
+      if (m[0] === "Z") p.calls.onMessage(p.old && m[1] === "hangup" ? m.slice(0, 3) : m);
+    },
+    save() {},
+    strike: (ws) => log.push([ws.p.nick, "STRIKE"]),
+  });
+  const v = {
+    players,
+    log,
+    join(p) {
+      const ws = { p };
+      conns.set(ws, { a: { id: p.id, s: null, nick: p.nick, fx: FX_GROUP } });
+      p.tok = ws;
+      p.net.client.links++;
+      p.voiceOn.clear();
+      p.net.client.send(["a", 1, 0, 0]);
+    },
+    drop(p) {
+      const c = conns.get(p.tok);
+      conns.delete(p.tok);
+      p.tok = null;
+      voiceOff(room(), null, c, false, true);
+    },
+    restart() {
+      conns = new Map();
+      for (const p of players) p.tok = null;
+    },
+    run(seconds) {
+      for (let t = 0; t < seconds * 1000; t += 500) {
+        now += 500;
+        for (const p of players) p.calls.tick();
+      }
+    },
+    states: () => players.map((p) => `${p.calls.st}${[...p.calls.livePeers].sort().join("")}`).join(" "),
+    rungOut: () => players.filter((p) => p.calls.st === "in").length,
+  };
+  for (const p of players) v.join(p);
+  v.run(3);
+  return v;
+}
+
+function talk(v) {
+  const [a, b, ...rest] = v.players;
+  a.calls.dial(b.id);
+  b.calls.answer();
+  for (const p of rest) {
+    v.run(3);
+    a.calls.invite(p.id);
+    p.calls.answer();
+  }
+  v.run(12); // the server takes one ring in ten seconds from a player
+  v.log.length = 0;
+}
+const asks = (v) => v.log.filter((m) => m[1] === "z").map((m) => `${m[0]} ${m[2]} ${m[3]}`);
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  b.calls.toggleMute();
+  v.restart();
+  v.run(1);
+  ok(v.states() === "back back" && a.calls.line === "Reconnecting…", "the server restarts: both wait instead of ending the call");
+  ok(a.micClosed + b.micClosed === 0, "the microphone stays with the call while it waits");
+  v.join(b);
+  v.run(2);
+  ok(asks(v).length === 0, "nobody is dialled before being back");
+  v.join(a);
+  v.run(1);
+  ok(v.states() === "live2 live1", `two friends go on talking (${v.states()})`);
+  ok(asks(v).join() === "Aino ring 2,Bert accept 1", `the lower number dials once and the other answers by itself (${asks(v)})`);
+  ok(b.calls.muted && !a.calls.muted, "a muted microphone is still muted");
+  ok(b.phoneOpened === 0, "the phone is not opened over the game");
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  talk(v);
+  ok(v.states() === "live23 live13 live12", "three in a call");
+  v.restart();
+  v.run(1);
+  for (const p of [...v.players].reverse()) v.join(p), v.run(1);
+  v.run(4);
+  ok(v.states() === "live23 live13 live12", `three friends go on talking, whatever order they came back in (${v.states()})`);
+  ok(!v.log.some((m) => m[1] === "STRIKE"), "the server has nothing to complain about");
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla", "Daavid", "Eeva", "Frans");
+  talk(v);
+  v.restart();
+  v.run(1);
+  for (const p of v.players) v.join(p);
+  v.run(15);
+  ok(v.states() === "live23456 live13456 live12456 live12356 live12346 live12345", `a full call of six comes back whole (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.restart();
+  v.join(a);
+  v.join(b);
+  v.run(2);
+  ok(v.states() === "live2 live1", `a break too short to be seen offline is noticed too (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  b.calls.hangup();
+  v.join(a);
+  v.join(b);
+  v.run(3);
+  ok(v.states() === "idle idle" && asks(v).includes("Bert decline 1"), `hanging up while reconnecting ends it for both (${v.states()})`);
+  v.run(31);
+  a.calls.dial(b.id);
+  ok(b.calls.st === "in", "a new call after that rings as usual");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.restart();
+  b.calls.hangup();
+  v.run(1);
+  v.join(a);
+  v.join(b);
+  v.run(3);
+  ok(v.states() === "idle idle", `so does hanging up before the game has noticed the break (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  v.join(a);
+  v.join(b);
+  v.run(KEEP_MS / 1000 + 1);
+  ok(a.calls.st === "live" && [...a.calls.livePeers].join() === "2", "the two who came back talk without the third");
+  ok(c.calls.st === "idle", "the third, away for more than half a minute, has left the call");
+  v.join(c);
+  v.run(5);
+  ok(c.calls.st === "idle" && !asks(v).some((x) => x.startsWith("Cilla")) && a.calls.livePeers.size === 1, "coming back later starts nothing by itself");
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  a.calls.dial(b.id);
+  b.calls.answer();
+  v.restart();
+  v.run(1);
+  v.join(c);
+  v.join(b);
+  v.run(11);
+  c.calls.dial(b.id);
+  ok(b.calls.st === "back", "somebody who was not in the call is never answered by itself");
+  v.run(1);
+  v.join(a);
+  v.run(4);
+  ok(a.calls.st === "live" && b.calls.st === "live", "and does not disturb the friends who are");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  a.net.remotes.map.set(2, { id: 2, nick: "Stranger" });
+  v.join(a);
+  v.join(b);
+  v.run(8);
+  ok(!asks(v).some((x) => x.startsWith("Aino ring")), "a stranger who got the friend's number is not dialled");
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, , c] = v.players;
+  talk(v);
+  v.drop(a);
+  v.run(1);
+  ok(v.states() === "back live3 live2", `one lost connection: the other two talk on (${v.states()})`);
+  v.join(a);
+  v.run(5);
+  ok(v.states() === "live23 live13 live12", `and take the lost one back in (${v.states()})`);
+  c.calls.hangup();
+  v.run(1);
+  ok(v.states() === "live2 live1 idle", "a real hang-up still ends it at once for the one who left");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.drop(b);
+  v.run(1);
+  ok(v.states() === "back back", "in a call of two the friend waits for the one whose connection broke");
+  v.join(b);
+  v.run(3);
+  ok(v.states() === "live2 live1", `and the call goes on (${v.states()})`);
+  a.calls.hangup();
+  ok(v.states() === "idle idle", "hanging up ends it for both");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  a.old = true;
+  talk(v);
+  v.drop(b);
+  v.run(1);
+  ok(a.calls.st === "idle", "an older game hears an ordinary hang-up when a connection breaks");
+  v.join(b);
+  v.run(TURN_MS / 1000 + 1);
+  ok(a.calls.st === "in", "and then an ordinary ring from the friend who came back");
+  a.calls.answer();
+  ok(v.states() === "live2 live1", "which can be answered");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  a.old = true;
+  talk(v);
+  v.drop(b);
+  v.run(1);
+  v.join(b);
+  v.run(TURN_MS / 1000 + 1);
+  b.calls.hangup();
+  ok(v.states() === "idle idle", "hanging up while it rings there stops the ringing");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  a.net.client.room = "levi-2";
+  v.join(a);
+  v.run(1);
+  ok(a.calls.st === "idle", "landing in another room ends the call");
+}
+
+{
+  const k = new CallKeep();
+  k.lose(1, "Aino", 0);
+  k.lose(3, "Cilla", 0);
+  const all = () => true;
+  ok(k.pick(2, new Set(), all, 100) === 0, "the second number leaves the first turn to the lowest");
+  ok(k.pick(2, new Set(), all, 100 + TURN_MS) === 3, "then takes over, and asks one who still waits first");
+  ok(k.pick(2, new Set(), all, 200 + TURN_MS) === 0, "a new try waits a moment");
+  ok(k.pick(2, new Set(), all, 100 + TURN_MS + RETRY_MS) === 1, "the next try goes to the one not asked yet");
+  ok(!k.expects(1, "Aino", KEEP_MS) && k.expects(1, "Aino", KEEP_MS - 1), "after half a minute nobody is expected any more");
+  k.expire(KEEP_MS);
+  ok(!k.waiting, "and the call has nobody to wait for");
+}
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

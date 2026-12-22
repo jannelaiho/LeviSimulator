@@ -351,7 +351,8 @@ export interface CallResult {
 }
 export type CallFind = (id: number) => CallSide | null;
 
-function leaveCall(a: CallSide, ca: CallState, find: CallFind, now: number): CallResult {
+/** `lost`: the connection broke, so the others may wait for this player to come back; an older client ignores the word */
+function leaveCall(a: CallSide, ca: CallState, find: CallFind, now: number, lost = false): CallResult {
   const res: CallResult = { also: [], touched: [] };
   a.s.call = null;
   for (const id of callOthers(ca)) {
@@ -365,7 +366,7 @@ function leaveCall(a: CallSide, ca: CallState, find: CallFind, now: number): Cal
       else o.s.call = null;
     } else if (c.peer === a.id) o.s.call = null;
     else continue;
-    res.also!.push([id, ["Z", "hangup", a.id]]);
+    res.also!.push([id, lost ? ["Z", "hangup", a.id, "lost"] : ["Z", "hangup", a.id]]);
     res.touched!.push(id);
   }
   return res;
@@ -450,8 +451,8 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
   return {};
 }
 
-export function dropCall(a: CallSide, find: CallFind, now: number): CallResult {
+export function dropCall(a: CallSide, find: CallFind, now: number, lost = false): CallResult {
   const ca = activeCall(a.s, now);
   if (!ca) return {};
-  return leaveCall(a, ca, find, now);
+  return leaveCall(a, ca, find, now, lost);
 }

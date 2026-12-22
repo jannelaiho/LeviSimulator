@@ -11,7 +11,7 @@ cp "$root/tools/check.sh" "$repo/tools/check.sh"
 touch "$repo/tools/check-place-ids.mjs" "$repo/tools/ensure-game-deps.sh" "$repo/tools/tests/run.sh"
 
 printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/node"
-printf '#!/bin/sh\ncase "$*" in *"$BREAK"*) exit 1 ;; esac\n' >"$tmp/bin/npx"
+printf '#!/bin/sh\ncase "$*" in *"$BREAK"*) printf "%%b" "${BROKEN_OUTPUT:-}"; exit 1 ;; esac\n' >"$tmp/bin/npx"
 cp "$tmp/bin/npx" "$tmp/bin/npm"
 chmod +x "$tmp/bin/node" "$tmp/bin/npm" "$tmp/bin/npx"
 
@@ -28,6 +28,39 @@ fails() {
 }
 
 fails 'biome format' 'biome format'
+
+commit() { git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@example.com commit -qm "$1"; }
+printf 'left so by main\n' >"$repo/game/old.ts"
+printf 'fine\n' >"$repo/game/mine.ts"
+commit main
+git -C "$repo" update-ref refs/remotes/origin/main HEAD
+printf 'changed\n' >"$repo/game/mine.ts"
+commit branch
+printf 'new\n' >"$repo/game/new.ts"
+top=$(git -C "$repo" rev-parse --show-toplevel)
+listed() {
+  local out=
+  ! out=$(cd "$repo" && PATH="$tmp/bin:$PATH" BREAK='biome format' BROKEN_OUTPUT="$1" sh tools/check.sh 2>&1) || out="passed: $out"
+  [ "$(printf '%s\n' "$out" | head -n "$2")" = "$3" ] || {
+    printf 'check_test: expected the format step to print\n%s\ngot:\n%s\n' "$3" "$out" >&2
+    exit 1
+  }
+}
+annotation() { printf '::error title=format,file=%s/game/%s,line=1,endLine=1,col=2,endColumn=2::Formatter would have printed\\n' "$top" "$1"; }
+all="$(annotation old.ts)$(annotation mine.ts)$(annotation new.ts)"
+listed "$all" 3 'check.sh: not formatted: game/mine.ts
+check.sh: not formatted: game/new.ts
+check.sh: not formatted: game/old.ts (the same on main, so not from this branch)'
+listed 'biome.json is broken\n' 1 'biome.json is broken'
+git -C "$repo" update-ref -d refs/remotes/origin/main
+listed "$(annotation old.ts)" 1 'check.sh: not formatted: game/old.ts'
+git -C "$repo" branch -q main-copy HEAD~1
+git -C "$repo" remote add origin "$tmp/upstream.git"
+git clone -q --bare "$repo" "$tmp/upstream.git"
+git -C "$tmp/upstream.git" update-ref refs/heads/main "$(git -C "$repo" rev-parse main-copy)"
+git -C "$repo" update-ref -d refs/remotes/origin/main
+listed "$(annotation old.ts)" 1 'check.sh: not formatted: game/old.ts (the same on main, so not from this branch)'
+
 fails 'tsc -p worker' 'worker type-check'
 fails 'vite build' 'vite build'
 fails 'test:unit' 'unit tests (the UNIT FAILED lines above)'

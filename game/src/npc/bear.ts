@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { rollWeight } from "./gameWeight";
-import { hideRig, mergeOrThrow, playerHeading, prep } from "./animalRig";
+import { playerHeading } from "./animalRig";
+import { BeastBatch } from "./beast/batch";
+import { BEAR_COAT, bearPose, type BearMood, bearStride } from "./beast/bear";
+import { newBeastPose } from "./beast/pose";
 import type { World } from "../types";
 import { lodFor, unseen, type Body, type BodyReact, type Ctx } from "./common";
 import type { PlayerHit } from "./fight";
@@ -107,168 +110,16 @@ export interface Bear extends Body, NavMem {
   tx: number;
   tz: number;
   life: number;
-  meshes: BearMeshes;
-}
-
-interface BearMeshes {
-  root: THREE.Group;
-  hip: THREE.Group;
-  torso: THREE.Group;
-  head: THREE.Group;
-  legs: THREE.Object3D[];
-}
-
-const merge = (gs: THREE.BufferGeometry[]): THREE.BufferGeometry => mergeOrThrow(gs, "bear");
-const FUR = 0x6b4a30,
-  FUR_D = 0x4d3322,
-  FUR_L = 0x8c6644,
-  MUZZLE = 0xa8835e,
-  NOSE = 0x141010,
-  CLAW = 0xcfc4b0;
-const HIP_Y = 0.68,
-  HIP_Z = 0.42;
-
-function shag(g: THREE.BufferGeometry, amp: number, tipLight = 0.18): THREE.BufferGeometry {
-  const p = g.getAttribute("position") as THREE.BufferAttribute;
-  const n = g.getAttribute("normal") as THREE.BufferAttribute;
-  const c = g.getAttribute("color") as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i);
-    const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
-    const r = h - Math.floor(h);
-    const d = (r - 0.35) * amp;
-    p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, z + n.getZ(i) * d);
-    const k = 1 + (r - 0.5) * tipLight * 2 + Math.max(0, n.getY(i)) * 0.08;
-    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-function torsoGeo(): THREE.BufferGeometry {
-  const body = prep(new THREE.CapsuleGeometry(0.4, 0.85, 6, 14), FUR)
-    .rotateX(Math.PI / 2)
-    .scale(0.95, 1.08, 1)
-    .translate(0, 0.06, -0.52);
-  const rump = prep(new THREE.SphereGeometry(0.4, 12, 9), FUR)
-    .scale(1.0, 0.92, 1.05)
-    .translate(0, 0.06, -0.06);
-  const hump = prep(new THREE.SphereGeometry(0.34, 12, 9), FUR_L)
-    .scale(0.92, 0.95, 1.35)
-    .translate(0, 0.32, -0.86);
-  const chest = prep(new THREE.SphereGeometry(0.34, 10, 8), FUR_D)
-    .scale(0.92, 1.1, 0.85)
-    .translate(0, -0.04, -0.98);
-  const belly = prep(new THREE.SphereGeometry(0.32, 10, 7), FUR_D)
-    .scale(0.85, 0.62, 1.7)
-    .translate(0, -0.2, -0.5);
-  const neck = prep(new THREE.CylinderGeometry(0.22, 0.3, 0.42, 10, 2), FUR)
-    .rotateX(Math.PI / 2 - 0.35)
-    .translate(0, 0.2, -1.12);
-  const ruff = prep(new THREE.SphereGeometry(0.27, 10, 7), FUR_L)
-    .scale(1.05, 0.9, 0.8)
-    .translate(0, 0.14, -1.14);
-  const tail = prep(new THREE.SphereGeometry(0.06, 6, 5), FUR_D)
-    .scale(1, 0.8, 1.3)
-    .translate(0, 0.2, 0.32);
-  return shag(merge([body, rump, hump, chest, belly, neck, ruff, tail]), 0.045);
-}
-function headGeo(): THREE.BufferGeometry {
-  const skull = prep(new THREE.SphereGeometry(0.21, 12, 9), FUR)
-    .scale(1.12, 0.85, 1.05)
-    .translate(0, 0.03, -0.1);
-  const cheeks = prep(new THREE.SphereGeometry(0.18, 10, 7), FUR_L)
-    .scale(1.35, 0.78, 0.85)
-    .translate(0, -0.06, -0.1);
-  const brow = prep(new THREE.SphereGeometry(0.12, 8, 6), FUR)
-    .scale(1.4, 0.55, 0.9)
-    .translate(0, 0.1, -0.24);
-  const snout = prep(new THREE.CylinderGeometry(0.065, 0.12, 0.3, 10, 2), MUZZLE)
-    .rotateX(-Math.PI / 2 - 0.12)
-    .translate(0, -0.06, -0.38);
-  const jaw = prep(new THREE.SphereGeometry(0.08, 8, 6), FUR_D)
-    .scale(1, 0.55, 2.0)
-    .translate(0, -0.13, -0.33);
-  const nose = prep(new THREE.SphereGeometry(0.048, 8, 6), NOSE)
-    .scale(1.3, 0.85, 0.9)
-    .translate(0, -0.04, -0.54);
-  const parts = [skull, cheeks, brow, snout, jaw, nose];
-  for (const s of [-1, 1]) {
-    parts.push(
-      prep(new THREE.SphereGeometry(0.06, 7, 5), FUR_D)
-        .scale(1, 1, 0.5)
-        .rotateZ(s * 0.5)
-        .translate(s * 0.2, 0.14, 0.0),
-    );
-    parts.push(prep(new THREE.SphereGeometry(0.018, 5, 4), NOSE).translate(s * 0.095, 0.06, -0.27));
-  }
-  return shag(merge(parts), 0.02, 0.12);
-}
-function legGeo(top: number, bot: number, len: number, front: boolean): THREE.BufferGeometry {
-  const upper = prep(new THREE.SphereGeometry(top * 1.25, 10, 7), FUR)
-    .scale(1, 1.6, 1.15)
-    .translate(0, -len * 0.18, 0.02);
-  const leg = prep(new THREE.CylinderGeometry(top, bot, len, 10, 3), FUR_D).translate(0, -len / 2, 0);
-  const paw = prep(new THREE.SphereGeometry(bot * 1.3, 9, 6), FUR_D)
-    .scale(1.05, 0.5, front ? 1.45 : 1.75)
-    .translate(0, -len + 0.03, -0.06);
-  const parts = [shag(merge([upper, leg]), 0.04), paw];
-  const cl = front ? 0.1 : 0.06;
-  for (let k = -2; k <= 2; k++)
-    parts.push(
-      prep(new THREE.ConeGeometry(0.012, cl, 4), CLAW)
-        .rotateX(-Math.PI / 2 - 0.5)
-        .translate(k * 0.032, -len + 0.0, -0.2 - (front ? 0.02 : 0)),
-    );
-  return merge(parts);
-}
-const FRONT_LEN = 0.62,
-  HIND_LEN = 0.62;
-
-let GEO: { torso: THREE.BufferGeometry; head: THREE.BufferGeometry; front: THREE.BufferGeometry; hind: THREE.BufferGeometry; mat: THREE.Material } | null =
-  null;
-function makeMeshes(): BearMeshes {
-  GEO ??= {
-    torso: torsoGeo(),
-    head: headGeo(),
-    front: legGeo(0.13, 0.1, FRONT_LEN, true),
-    hind: legGeo(0.16, 0.11, HIND_LEN, false),
-    mat: new THREE.MeshLambertMaterial({ vertexColors: true }),
-  };
-  const g = GEO;
-  const root = new THREE.Group();
-  root.name = "bear";
-  const hip = new THREE.Group();
-  hip.position.set(0, HIP_Y, HIP_Z);
-  root.add(hip);
-  const torso = new THREE.Group();
-  hip.add(torso);
-  torso.add(new THREE.Mesh(g.torso, g.mat));
-  const head = new THREE.Group();
-  head.position.set(0, 0.22, -1.2);
-  head.add(new THREE.Mesh(g.head, g.mat));
-  torso.add(head);
-  const legs: THREE.Object3D[] = [];
-  for (const s of [-1, 1]) {
-    const l = new THREE.Group();
-    l.position.set(s * 0.22, -0.06, -0.86);
-    l.add(new THREE.Mesh(g.front, g.mat));
-    torso.add(l);
-    legs.push(l);
-  }
-  for (const s of [-1, 1]) {
-    const l = new THREE.Group();
-    l.position.set(s * 0.24, 0, 0);
-    l.add(new THREE.Mesh(g.hind, g.mat));
-    hip.add(l);
-    legs.push(l);
-  }
-  hideRig(root);
-  return { root, hip, torso, head, legs };
+  scale: number;
 }
 
 const V = new THREE.Vector3();
+const AT = new THREE.Matrix4();
+const E = new THREE.Euler();
+const Q = new THREE.Quaternion();
+const SIZE = new THREE.Vector3();
+const POSE = newBeastPose();
+const MOOD: BearMood = { phase: 0, v: 0, time: 0, seed: 0, headPitch: 0, headYaw: 0, rear: 0, sit: 0, roll: 0, kicking: false, swipe: -1 };
 const SWIPE_LINES = [
   "The bear swats you into the snow, like a mosquito that talked back.",
   "One swipe. You are now horizontal. Stay that way, it's a good look on you.",
@@ -277,6 +128,7 @@ const SWIPE_LINES = [
 
 export class Bears {
   readonly group = new THREE.Group();
+  private readonly batch = new BeastBatch("bear", MAX_BEARS + MAX_MIRRORS, "bears");
   readonly list: Bear[] = [];
   /** other players' bears (src/npcshare): drawn like the others, never stepped, never in the bodies */
   readonly mirrors: Bear[] = [];
@@ -304,10 +156,9 @@ export class Bears {
   ) {
     this.rng = new Rng(seed);
     this.group.name = "bears";
+    this.group.add(this.batch.group);
     this.nextT = this.rng.range(BEAR_INTERVAL_MIN[0], BEAR_INTERVAL_MIN[1]) * 60;
     for (let i = 0; i < MAX_BEARS; i++) {
-      const meshes = makeMeshes();
-      this.group.add(meshes.root);
       const b: Bear = {
         active: false,
         x: 0,
@@ -345,7 +196,7 @@ export class Bears {
         tx: 0,
         tz: 0,
         life: 0,
-        meshes,
+        scale: 1,
       };
       b.react = this.reactFor(b);
       b.onTalk = () => {
@@ -354,10 +205,7 @@ export class Bears {
       this.list.push(b);
     }
     for (let i = 0; i < MAX_MIRRORS; i++) {
-      const meshes = makeMeshes();
-      this.group.add(meshes.root);
-      meshes.root.visible = false;
-      this.mirrors.push({ ...this.list[0], active: false, meshes, react: undefined, onTalk: undefined });
+      this.mirrors.push({ ...this.list[0], active: false, react: undefined, onTalk: undefined });
       this.aims.push({ key: -1, x: 0, y: 0, z: 0, yaw: 0, age: 0 });
     }
   }
@@ -377,7 +225,7 @@ export class Bears {
       b.rear = b.sit = b.roll = b.headYaw = b.headPitch = 0;
       b.swipeT = -1;
       b.st = 0;
-      b.meshes.root.scale.setScalar(clamp(scale, 0.6, 1.8));
+      b.scale = clamp(scale, 0.6, 1.8);
     }
     const a = this.aims[i];
     a.key = key;
@@ -398,7 +246,6 @@ export class Bears {
     if (i < 0) return;
     this.aims[i].key = -1;
     this.mirrors[i].active = false;
-    this.mirrors[i].meshes.root.visible = false;
   }
 
   eachMirror(fn: (key: number, b: Bear, age: number) => void): void {
@@ -428,7 +275,7 @@ export class Bears {
     b.headPitch += ((s === "sniff" ? 0.75 : 0) - b.headPitch) * j;
     b.swipeT = s === "swipe" ? (Math.max(0, b.swipeT) + dt / 0.95) % 1 : -1;
     b.st += dt;
-    b.phase = (b.phase + (b.v * dt * Math.PI * 2) / (b.v > 2.5 ? 3.2 : 2)) % (Math.PI * 200);
+    b.phase = (b.phase + (b.v * dt * Math.PI * 2) / (bearStride(b.v) * b.scale)) % (Math.PI * 200);
   }
 
   get activeCount(): number {
@@ -483,10 +330,9 @@ export class Bears {
     b.lastD = 1e9;
     b.life = 0;
     b.headYaw = b.headPitch = 0;
-    b.meshes.root.visible = false;
     const w = rollWeight("bear");
     b.kg = w.kg;
-    b.meshes.root.scale.setScalar(1 + (w.size - 1) * 1.2);
+    b.scale = 1 + (w.size - 1) * 1.2;
     this.stats.spawned++;
     return b;
   }
@@ -652,7 +498,7 @@ export class Bears {
       b.headPitch += ((P === "sniff" ? 0.75 : 0) - b.headPitch) * k;
       b.v = P === "walk" ? 1.3 : P === "run" ? 9 : 0;
       if (P === "swipe") b.swipeT = (b.swipeT < 0 ? 0 : b.swipeT + dt / 1.6) % 1;
-      b.phase = (b.phase + (b.v * dt * Math.PI * 2) / (b.v > 4 ? 3.2 : 1.5)) % (Math.PI * 200);
+      b.phase = (b.phase + (b.v * dt * Math.PI * 2) / (bearStride(b.v) * b.scale)) % (Math.PI * 200);
       return;
     }
     const r = this.rng;
@@ -739,8 +585,7 @@ export class Bears {
     const fx = -Math.sin(b.yaw),
       fz = -Math.cos(b.yaw);
     this.move(c, b, fx * b.v * dt, fz * b.v * dt);
-    const stride = b.v > 4 ? 3.2 : 1.5;
-    b.phase = (b.phase + (b.v * dt * Math.PI * 2) / stride) % (Math.PI * 200);
+    b.phase = (b.phase + (b.v * dt * Math.PI * 2) / (bearStride(b.v) * b.scale)) % (Math.PI * 200);
   }
 
   private stepState(b: Bear): void {
@@ -1024,55 +869,34 @@ export class Bears {
 
   render(c: Ctx): void {
     BEAR_BLIPS.length = 0;
+    this.batch.begin();
     for (const b of (this.drawn ??= [...this.list, ...this.mirrors])) {
-      const m = b.meshes;
-      if (!b.active || lodFor(c, b.x, b.y, b.z, 420) < 0) {
-        m.root.visible = false;
-        continue;
-      }
-      m.root.visible = true;
+      if (!b.active || lodFor(c, b.x, b.y, b.z, 420) < 0) continue;
       if (Math.hypot(b.x - c.px, b.z - c.pz) < 60 && b.state !== "killed") BEAR_BLIPS.push({ x: b.x, z: b.z });
-      const t = c.time;
-      const fx = -Math.sin(b.yaw),
-        fz = -Math.cos(b.yaw);
-      const w = this.world;
-      const pitch = clamp(Math.atan2(w.heightAt(b.x + fx, b.z + fz) - w.heightAt(b.x - fx, b.z - fz), 2), -0.45, 0.45);
-      const run = clamp((b.v - 2.5) / 4, 0, 1);
-      const walk = clamp(b.v / 1.2, 0, 1);
-      const ph = b.phase;
-      const rock = Math.sin(ph) * 0.1 * run;
-      const bob = Math.abs(Math.sin(ph)) * 0.08 * run + Math.abs(Math.sin(ph * 2)) * 0.015 * walk * (1 - run);
-      m.root.position.set(b.x, b.y + bob + b.roll * 0.12, b.z);
-      m.root.rotation.set(pitch * (1 - b.rear * 0.8) * (1 - b.roll), b.yaw, b.roll * 1.45 * b.rollSide, "YXZ");
-      const breathe = Math.sin(t * 1.6) * 0.012;
-      const rear = Math.max(b.rear, b.sit * 0.62);
-      m.hip.position.y = HIP_Y - b.sit * 0.4 - b.roll * 0.1;
-      m.torso.rotation.set(rear * 1.38 + rock + breathe, 0, Math.sin(ph * 0.5) * 0.04 * walk * (1 - run));
-      m.torso.scale.setScalar(1 + breathe * 0.5);
-      m.head.rotation.set(-rear * 1.12 - b.headPitch + (b.state === "swipe" ? 0.25 : 0), b.headYaw, 0, "YXZ");
-      const amp = 0.38 * walk * (1 - run) + 0.85 * run;
-      const off = [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5];
-      const offR = [0, 0.5, Math.PI, Math.PI + 0.5];
-      for (let k = 0; k < 4; k++) {
-        const o = off[k] * (1 - run) + offR[k] * run;
-        let a = Math.sin(ph + o) * amp;
-        if (k < 2) {
-          a += -b.rear * 1.03 * (1 - b.sit);
-          if (b.sit > 0.01) a += -b.sit * 0.62 * 1.38;
-          if (b.rear > 0.5 && b.state === "alert") a += Math.sin(t * 2 + k) * 0.08;
-        } else {
-          a += b.sit * 1.3;
-        }
-        if (b.roll > 0.01) a = a * (1 - b.roll) + b.roll * (0.6 + Math.sin(t * 9 + k * 1.7) * 0.35 * (b.st < 1.5 ? 1 : 0.2));
-        m.legs[k].rotation.set(a, 0, 0);
-      }
-      if (b.state === "swipe" && b.swipeT >= 0) {
-        const s = b.swipeT;
-        const raise = s < 0.45 ? s / 0.45 : s < 0.65 ? 1 - (s - 0.45) / 0.2 : 0;
-        const strike = s < 0.45 ? 0 : s < 0.65 ? (s - 0.45) / 0.2 : 1 - (s - 0.65) / 0.35;
-        m.legs[1].rotation.set(0.3 + raise * 2.2 - strike * 0.2, 0, -0.35 * raise + 0.5 * strike);
-        m.legs[0].rotation.set(0.6, 0, 0.1);
-      }
+      this.draw(c, b);
     }
+    this.batch.end();
+  }
+
+  private draw(c: Ctx, b: Bear): void {
+    const fx = -Math.sin(b.yaw),
+      fz = -Math.cos(b.yaw);
+    const w = this.world;
+    const pitch = clamp(Math.atan2(w.heightAt(b.x + fx, b.z + fz) - w.heightAt(b.x - fx, b.z - fz), 2), -0.45, 0.45);
+    MOOD.phase = b.phase / (Math.PI * 2);
+    MOOD.v = b.v;
+    MOOD.time = c.time;
+    MOOD.seed = b.scale * 9;
+    MOOD.headPitch = b.headPitch;
+    MOOD.headYaw = b.headYaw;
+    MOOD.rear = b.rear;
+    MOOD.sit = b.sit;
+    MOOD.roll = b.roll;
+    MOOD.kicking = b.st < 1.5;
+    MOOD.swipe = b.state === "swipe" ? b.swipeT : -1;
+    E.set(pitch * (1 - b.rear * 0.8) * (1 - b.roll), b.yaw, b.roll * 1.45 * b.rollSide, "YXZ");
+    AT.compose(V.set(b.x, b.y + b.roll * 0.18 * b.scale, b.z), Q.setFromEuler(E), SIZE.setScalar(b.scale));
+    const level = BeastBatch.level(Math.hypot(b.x - c.cam.x, b.y - c.cam.y, b.z - c.cam.z));
+    this.batch.add(AT, bearPose(POSE, MOOD), BEAR_COAT, 0, level);
   }
 }

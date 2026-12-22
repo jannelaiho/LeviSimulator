@@ -13,6 +13,7 @@ import { buildHelicopter, SKID_Y } from "./model";
 import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S, stepFlight } from "./pilot";
 import { SEAT_LIFT } from "./seats";
 import { PAD_R } from "./site";
+import { padTaken } from "./padShare";
 import { RemoteHelis } from "./remoteHelis";
 import { FlatRotor } from "./rotorSound";
 import { heliFromWire, heliToWire, type HeliWire } from "./wire";
@@ -292,7 +293,7 @@ const onPlayerFrame = (k: Fly, f: FrameInfo): void => {
   }
 };
 
-function mountRemotes(ctx: Ctx, remote: RemoteHelis): typeof remoteMount.pose {
+function mountRemotes(ctx: Ctx, remote: RemoteHelis, heliPad: Handles["heli"]): typeof remoteMount.pose {
   ctx.world.root.add(remote.root);
   const prevPose = remoteMount.pose;
   remoteMount.pose = (id, s, on, tp, look, y, time, dt) => {
@@ -302,7 +303,16 @@ function mountRemotes(ctx: Ctx, remote: RemoteHelis): typeof remoteMount.pose {
     }
     return prevPose?.(id, s, on, tp, look, y, time, dt) ?? null;
   };
-  ctx.onFrame("afterRemotes", (f) => remote.frame(ctx.camera, f.paused ? 0 : f.dt));
+  let taken = false;
+  ctx.onFrame("afterRemotes", (f) => {
+    remote.frame(ctx.camera, f.paused ? 0 : f.dt);
+    const pad = heliPad.padPose;
+    if (!pad) return;
+    const now = padTaken(taken, remote.occupies(pad), ctx.camera.position.distanceTo(_probe.set(pad.x, pad.y, pad.z)), HOME_M);
+    if (now === taken) return;
+    taken = now;
+    heliPad.giveWay(now);
+  });
   return prevPose;
 }
 
@@ -360,7 +370,7 @@ export default defineFeature("heliFly", {
     const ground = (x: number, z: number): number => world.heightAt(x, z);
 
     const remote = new RemoteHelis(ground);
-    const prevPose = mountRemotes(ctx, remote);
+    const prevPose = mountRemotes(ctx, remote, heliPad);
 
     const model = buildHelicopter();
     const rotor = new FlatRotor();

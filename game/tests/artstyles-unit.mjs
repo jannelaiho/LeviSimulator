@@ -220,5 +220,65 @@ for (const f of all) {
   }
 }
 
+const manga = await build({
+  stdin: { contents: `export * from "./src/art/manga/things.ts"; export * from "three";`, resolveDir: process.cwd(), loader: "ts" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import(`data:text/javascript;base64,${Buffer.from(manga.outputFiles[0].text).toString("base64")}`);
+const painted = (paint, material, lib) => {
+  paint(material);
+  const shader = { fragmentShader: M.ShaderLib[lib].fragmentShader };
+  material.onBeforeCompile(shader);
+  return shader.fragmentShader;
+};
+for (const [lib, Type] of Object.entries({ lambert: M.MeshLambertMaterial, phong: M.MeshPhongMaterial, standard: M.MeshStandardMaterial })) {
+  const text = painted(M.drawThing, new Type(), lib);
+  ok(text.indexOf("#define MANGA_KEY") > text.indexOf("#include <normal_fragment_begin>"), `the manga look reaches ${lib} paint, after its normal is known`);
+}
+ok(painted(M.drawBubble, new M.MeshLambertMaterial(), "lambert").includes("discard"), "the manga look reaches the lift hoods");
+for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M.PointsMaterial, sprite: M.SpriteMaterial }))
+  ok(painted(M.drawSpark, new Type(), lib).includes("discard"), `the manga look reaches ${lib} sparks`);
+for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M.PointsMaterial }))
+  ok(painted(M.drawLampPool, new Type(), lib).includes("gl_FragColor.a = 0.05"), `the manga look reaches ${lib} lamp pools`);
+{
+  const m = new M.MeshLambertMaterial();
+  m.onBeforeCompile = (sh) => (sh.fragmentShader += "// dirt");
+  const beast = new M.MeshLambertMaterial();
+  const grain = "diffuseColor.rgb *= furGrain(vCoat);";
+  ok(fs.readFileSync(path.join(src, "npc/beast/material.ts"), "utf8").includes(grain), "the animals' fur line is the one the manga look replaces");
+  beast.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", grain));
+  const coat = painted(M.drawAnimal, beast, "lambert");
+  ok(
+    !coat.includes("furGrain") && coat.indexOf("furNoise( tuft )") < coat.indexOf("#define MANGA_KEY"),
+    "the manga look swaps fur grain for tufts before it lights the animal",
+  );
+  ok(painted(M.drawThing, m, "lambert").endsWith("// dirt"), "the manga look keeps a material's own shader change");
+  const beam = new M.ShaderMaterial({ fragmentShader: fs.readFileSync(path.join(src, "events/beacons.ts"), "utf8") });
+  M.drawBeacon(beam);
+  ok(beam.fragmentShader.includes("fract(vY * 45.0)"), "the manga look finds the last line of the mission beam's shader");
+}
+
+{
+  const text = fs.readFileSync(path.join(src, "art/manga/screen.ts"), "utf8");
+  const when = /if \( (g\.a > 0\.03 .*) \) \{/.exec(text)?.[1];
+  const mark = /step\( ([\d.]+), g\.b \)/.exec(text)?.[1];
+  ok(when && mark, "the ink pass still draws ground marks in a pool of light");
+  const isGround = new Function("g", `return ${when};`);
+  const pool = 0.05;
+  const ground = fs.readFileSync(path.join(src, "art/manga/ground.ts"), "utf8");
+  const blue = Number(/1\.0 - ink, ([\d.]+) \* mgPlain/.exec(ground)?.[1]);
+  ok(isGround({ r: 1, g: 0, b: blue, a: pool }) && blue > Number(mark), "a tyre rut in a headlight beam is ink");
+  ok(isGround({ r: 1, g: 1, b: 0, a: pool }) && 0 < Number(mark), "bare snow in a headlight beam is paper");
+  ok(!isGround({ r: 1, g: 1, b: 1, a: pool }), "a white lens in its own glow is not taken for a tyre rut");
+  ok(!isGround({ r: 1, g: 1, b: blue, a: 0.35 }) && !isGround({ r: 1, g: 1, b: blue, a: 0 }), "only ground in a pool of light is drawn by its marks alone");
+  const red = Number(/vec3\( ([\d.]+), 1\.0, 1\.0 \) \);/.exec(fs.readFileSync(path.join(src, "art/manga/patch.ts"), "utf8"))?.[1]);
+  ok(red < 1 && Math.sqrt(red) > 0.985 && !isGround({ r: red, g: 0.9, b: 0.72, a: 0.23 }), "a cream lens under a street lamp is not taken for a tyre rut");
+  ok(ground.includes(`gl_FragColor = vec4(0.0, m, ${blue} * m, 1.0);`), "a fresh track flips the mark under it as well as the ink");
+}
+
 if (bad) process.exit(1);
 console.log("art styles: ok");

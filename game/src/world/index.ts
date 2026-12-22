@@ -1,3 +1,4 @@
+import { configureRenderer } from "../render/configure";
 import { loadBody } from "../npc/body/mesh";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { quality } from "../render/quality";
@@ -451,12 +452,6 @@ function buildForestLayer(
   return { forest, nature, dressing, roadside, wallDrifts, bankField };
 }
 
-function configureRenderer(renderer: THREE.WebGLRenderer): void {
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-}
-
 function buildVillageLayer(
   hf: Heightfield,
   features: WorldFeatures,
@@ -548,6 +543,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   artMaterial("walls", town.wallMat);
   artMaterial("logs", town.logMat);
   artMaterial("roofs", town.roofMat);
+  artMaterial("fittings", town.detailMat);
   lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));
   const pool = new LightPool(scene, lightSources, 8);
   const extras: ExtraSolids[] = [];

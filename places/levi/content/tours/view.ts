@@ -13,7 +13,10 @@ import { Rng } from "../../../../game/src/npc/rng";
 import { idlePose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
 import { BeastBatch } from "../../../../game/src/npc/beast/batch";
 import { farmTint, reindeerCoat } from "../../../../game/src/npc/beast/coats";
+import { BONE } from "../../../../game/src/npc/beast/data";
 import { antlersOf, deerPose } from "../../../../game/src/npc/beast/deer";
+import { newDogPose, solveDog } from "../../../../game/src/npc/beast/dogSolve";
+import { huskyCoat, huskyPose, huskySize, huskyStride, huskyWears, newDogMood, tugClip } from "../../../../game/src/npc/beast/husky";
 import { newBeastPose } from "../../../../game/src/npc/beast/pose";
 import { flameGeo, laavuGeo, tripodGeo } from "../../../../game/src/npc/forestModels";
 import { sledRidePose, SLED_ANCHOR } from "../../../../game/src/player/ridePose";
@@ -47,13 +50,11 @@ export interface ViewOptions {
 }
 
 const M = new THREE.Matrix4(),
-  M2 = new THREE.Matrix4(),
-  M3 = new THREE.Matrix4();
+  M2 = new THREE.Matrix4();
 const Q = new THREE.Quaternion(),
   E = new THREE.Euler(),
   SC = new THREE.Vector3(),
   TR = new THREE.Vector3();
-const COL = new THREE.Color();
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const H: PathHit = { s: 0, d: 0, u: 0 };
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -71,11 +72,9 @@ class Inst {
     mat: THREE.Material,
     readonly cap: number,
     name: string,
-    tint = false,
   ) {
     this.mesh = new THREE.InstancedMesh(geo, mat, cap);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    if (tint) this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     this.mesh.name = name;
@@ -83,17 +82,15 @@ class Inst {
   begin(): void {
     this.n = 0;
   }
-  push(m: THREE.Matrix4, c?: THREE.Color): void {
+  push(m: THREE.Matrix4): void {
     if (this.n >= this.cap) return;
     this.mesh.setMatrixAt(this.n, m);
-    if (c && this.mesh.instanceColor) this.mesh.setColorAt(this.n, c);
     this.n++;
   }
   end(): void {
     this.mesh.count = this.n;
     this.mesh.visible = this.n > 0;
     this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }
 
@@ -130,7 +127,7 @@ interface Team {
   roll: number;
   s: number;
   v: number;
-  dist: number;
+  strides: number;
   mood: number;
   calm: number;
 }
@@ -161,25 +158,21 @@ const FIRE_SPOTS = [
     [-0.7, 2.4],
   ],
 ];
-const DOG_TINT = [
-  [1, 1, 1],
-  [0.82, 0.78, 0.72],
-  [1.08, 1.02, 0.96],
-  [0.7, 0.7, 0.74],
-  [0.95, 0.86, 0.74],
-  [0.86, 0.9, 0.96],
-];
+const DOG_POSE = newDogPose();
+const DOG_MOOD = newDogMood();
+const YARD_TEAM = { v: 0, strides: 0, mood: 0, calm: 0 };
 const DEER_POSE = newBeastPose();
 const DEER_MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
 const PAIR_S = [1.55, 3.15, 4.75];
 const PAIR_X = 0.3;
+const TUG_BACK = 1.1;
 
 export class ToursView {
   readonly group = new THREE.Group();
   private o: ViewOptions;
   private w: GameWorld;
-  private dogs: Inst;
-  private dogLegs: Inst;
+  private readonly dogs = new BeastBatch("husky", 40, "tours-dogs", solveDog);
+  private readonly tug = new THREE.Vector3();
   private lines: Inst;
   private readonly deer = new BeastBatch("reindeer", 12, "tours-deer");
   private readonly eye = new THREE.Vector3();
@@ -201,7 +194,7 @@ export class ToursView {
     return this.walkerSets[0];
   }
   private sledBodies: Body[] = [];
-  private rmSpeed = new Map<number, { x: number; z: number; v: number; still: number }>();
+  private rmSpeed = new Map<number, { x: number; z: number; v: number; still: number; strides: number }>();
   private rm: { mush: Team[]; sleigh: { x: number; z: number; yaw: number; v: number }[]; reki: { x: number; z: number; yaw: number; v: number }[] } = {
     mush: [],
     sleigh: [],
@@ -216,10 +209,11 @@ export class ToursView {
   private herder = { x: 0, z: 0, yaw: 0, y: 0 };
   private dark = 1;
   private time = 0;
-  private restDist = 0;
+  private strides = 0;
   private yardDogs: { x: number; z: number; yaw: number; k: number }[] = [];
   private musherWave = 0;
   private nearYard = 0;
+  private yardWoken = 0;
 
   constructor(o: ViewOptions) {
     this.o = o;
@@ -243,10 +237,8 @@ export class ToursView {
       clerk: r(4107, "street", "#20382c", 0),
     };
 
-    this.dogs = new Inst(MD.huskyGeo(), lit, 40, "tours-dogs", true);
-    this.dogLegs = new Inst(MD.legGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xe4dfd6 }), 160, "tours-dog-legs");
     this.lines = new Inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x2a2622 }), 60, "tours-lines");
-    this.group.add(this.dogs.mesh, this.dogLegs.mesh, this.lines.mesh, this.deer.group);
+    this.group.add(this.dogs.group, this.lines.mesh, this.deer.group);
     const sledGeo = MD.dogSledGeo();
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(sledGeo, lit);
@@ -701,7 +693,6 @@ export class ToursView {
     this.rekiAt.length = 0;
     this.convoy.length = 0;
     this.dogs.begin();
-    this.dogLegs.begin();
     this.lines.begin();
     this.deer.begin();
     for (const m of this.sleds) m.visible = false;
@@ -722,13 +713,12 @@ export class ToursView {
       this.sceneConvoy(s, dt);
 
       this.teams.forEach((tm, i) => this.drawTeam(tm, i));
-      this.drawYardDogs(a?.kind === "husky" && a.run.phase === "ready", p);
+      this.drawYardDogs(a?.kind === "husky" && a.run.phase === "ready", p, dt);
       this.rides.forEach((r, i) => this.drawSleigh(r, i));
       g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1));
       this.rekiAt.forEach((r, i) => this.drawReki(r, i));
     }
     this.dogs.end();
-    this.dogLegs.end();
     this.lines.end();
     this.deer.end();
   }
@@ -749,13 +739,13 @@ export class ToursView {
       }
       pathNear(loop, x, z, H, r.s, 14);
       const mood = r.phase === "ready" ? 1 : r.v < 0.3 && r.phase !== "run" ? 0 : r.tired ? 3 : 2;
-      this.teams.push({ x, z, yaw: r.yaw, roll: r.roll, s: H.s, v: r.v, dist: a.dist, mood, calm: 0 });
+      this.strides += (r.v * dt) / huskyStride(r.v);
+      this.teams.push({ x, z, yaw: r.yaw, roll: r.roll, s: H.s, v: r.v, strides: this.strides, mood, calm: 0 });
     } else if (!this.rm.mush.some((m) => m.s < 12 || m.s > loop.len - 12)) {
       pathAt(loop, 0, P);
       const d = Math.hypot(p.x - P.x, p.z - P.z);
       this.nearYard += ((d < 14 ? 1 : 0) - this.nearYard) * Math.min(1, dt * 2);
-      this.restDist += dt;
-      this.teams.push({ x: P.x, z: P.z, yaw: Math.atan2(-P.tx, -P.tz), roll: 0, s: 0, v: 0, dist: 0, mood: 0, calm: 1 - this.nearYard });
+      this.teams.push({ x: P.x, z: P.z, yaw: Math.atan2(-P.tx, -P.tz), roll: 0, s: 0, v: 0, strides: 0, mood: 0, calm: 1 - this.nearYard });
     }
     for (const m of this.rm.mush) if (this.teams.length < this.sleds.length) this.teams.push(m);
   }
@@ -788,8 +778,8 @@ export class ToursView {
         const i = k * 2 + (side > 0 ? 1 : 0);
         const dx = P.x - P.tz * PAIR_X * side,
           dz = P.z + P.tx * PAIR_X * side;
-        this.drawDog(dx, this.gy(dx, dz), dz, dyaw, slope, tm, i + idx * 6);
-        this.line(P.x - P.tx * 0.55, py + 0.36, P.z - P.tz * 0.55, dx + P.tx * 0.2, py + 0.6, dz + P.tz * 0.2, 0.008);
+        this.drawDog(dx, this.gy(dx, dz), dz, dyaw, slope, tm, i, i + idx * 6);
+        this.line(P.x - P.tx * TUG_BACK, py + 0.36, P.z - P.tz * TUG_BACK, this.tug.x, this.tug.y, this.tug.z, 0.008);
       }
     }
   }
@@ -803,73 +793,45 @@ export class ToursView {
     this.lines.push(mat((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)), 0, r * 2, r * 2, L));
   }
 
-  private drawDog(x: number, y: number, z: number, yaw: number, slope: number, tm: { v: number; dist: number; mood: number; calm: number }, i: number): void {
-    const L = MD.DOG_LEG;
+  private drawDog(
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    slope: number,
+    tm: Pick<Team, "v" | "strides" | "mood" | "calm">,
+    i: number,
+    nr: number,
+    harness = true,
+  ): void {
     const t = this.time;
-    let dy = 0,
-      pitch = slope,
-      lf = 0,
-      lh = 0,
-      amp = 0,
-      ph = 0,
-      gallop = 0,
-      lie = 0,
-      sit = 0;
-    const seed = i * 1.37;
-    if (tm.mood === 1) {
-      const j = Math.max(0, Math.sin(t * (6.5 + (i % 3) * 0.8) + seed * 3));
-      dy = j * 0.17;
-      pitch += j * 0.38;
-      lf = -0.9 * j;
-      lh = 0.35 * j;
-      yaw += Math.sin(t * 3.1 + seed) * 0.12;
-    } else if (tm.mood === 0) {
-      const down = tm.calm * (i % 3 === 0 ? 1 : 0),
-        sitK = tm.calm * (i % 3 === 1 ? 1 : 0);
-      lie = down;
-      sit = sitK;
-      yaw += Math.sin(t * 1.3 + seed * 2) * 0.1 * (1 - tm.calm);
-      dy = Math.abs(Math.sin(t * 4 + seed)) * 0.015 * (1 - tm.calm);
-    } else {
-      const v = Math.max(0.2, tm.v);
-      gallop = clamp((v - 3.8) / 1.6, 0, 1);
-      const stride = 0.85 + 0.75 * gallop;
-      ph = (tm.dist / stride) * Math.PI * 2 + seed * 2.3;
-      amp = clamp(v / 2.5, 0.2, 1) * (0.45 + 0.4 * gallop);
-      dy = Math.abs(Math.sin(ph)) * 0.035 * gallop;
-      pitch += Math.sin(ph + 0.6) * 0.07 * gallop + (tm.mood === 3 ? -0.07 : 0);
-    }
-    const bodyY = y + dy - lie * 0.3 - sit * 0.02;
-    const bpitch = pitch + sit * 0.5;
-    mat(x, bodyY, z, yaw, bpitch, 0, 1, 1, 1, M2);
-    if (sit > 0.01) M2.multiply(M3.makeTranslation(0, -0.1 * sit, 0.05 * sit));
-    const tint = DOG_TINT[i % DOG_TINT.length];
-    this.dogs.push(M2, COL.setRGB(tint[0], tint[1], tint[2]));
-    for (let k = 0; k < 4; k++) {
-      const front = k < 2,
-        side = k % 2 ? 1 : -1;
-      let ang: number;
-      if (tm.mood >= 2) {
-        const trot = ph + (front === side > 0 ? 0 : Math.PI);
-        const gal = ph + (front ? 0 : Math.PI * 0.85) + side * 0.3;
-        ang = Math.sin(trot * (1 - gallop) + gal * gallop) * amp;
-      } else ang = front ? lf : lh;
-      if (lie > 0.01) ang = (front ? -1.35 : 1.3) * lie + ang * (1 - lie);
-      if (sit > 0.01) ang = (front ? -0.5 : 1.25) * sit + ang * (1 - sit);
-      M3.makeRotationX(ang).setPosition(side * L.x, L.y, front ? L.zf : L.zh);
-      M.multiplyMatrices(M2, M3);
-      M.scale(SC.set(L.r, L.len * (sit > 0.5 && !front ? 0.75 : 1), L.r));
-      this.dogLegs.push(M);
-    }
+    const seed = nr * 1.37;
+    const m = DOG_MOOD;
+    const running = tm.mood >= 2;
+    const calm = tm.mood === 0 ? clamp((tm.calm - 0.45) / 0.55, 0, 1) : 0;
+    m.v = running ? Math.max(0.2, tm.v) : 0;
+    m.strides = tm.strides;
+    m.time = t;
+    m.seed = seed;
+    m.hype = tm.mood === 1 ? 1 : 0;
+    m.tired = tm.mood === 3 ? 1 : 0;
+    m.keen = running ? 0 : 1 - tm.calm;
+    m.curl = i % 3 === 0 ? calm : 0;
+    m.sit = i % 3 === 1 ? calm : 0;
+    if (tm.mood === 1) yaw += Math.sin(t * 3.1 + seed) * 0.12;
+    else if (!running) yaw += Math.sin(t * 1.3 + seed * 2) * 0.1 * (1 - tm.calm);
+    mat(x, y, z, yaw, slope, 0, huskySize(i), undefined, undefined, M2);
+    const level = BeastBatch.level(Math.hypot(x - this.eye.x, y - this.eye.y, z - this.eye.z));
+    this.dogs.add(M2, huskyPose(DOG_POSE, m), huskyCoat(i), huskyWears(i, harness, running || tm.mood === 1), level, BONE.hips, tugClip(this.tug));
   }
 
-  private drawYardDogs(hype: boolean, p: { x: number; z: number }): void {
+  private drawYardDogs(hype: boolean, p: { x: number; z: number }, dt: number): void {
     const y = this.o.sites.husky.yard;
-    const near = Math.hypot(p.x - y.x, p.z - y.z) < 13;
+    this.yardWoken += ((Math.hypot(p.x - y.x, p.z - y.z) < 13 ? 1 : 0) - this.yardWoken) * Math.min(1, dt * 2);
+    YARD_TEAM.mood = hype ? 1 : 0;
     for (const d of this.yardDogs) {
-      const mood = hype ? 1 : 0;
-      const calm = near ? (d.k % 2 ? 0 : 0.4) : 1;
-      this.drawDog(d.x, this.gy(d.x, d.z), d.z, d.yaw, 0, { v: 0, dist: 0, mood, calm }, d.k + 24);
+      YARD_TEAM.calm = 1 - this.yardWoken * (d.k % 2 ? 1 : 0.6);
+      this.drawDog(d.x, this.gy(d.x, d.z), d.z, d.yaw, 0, YARD_TEAM, d.k + 24, d.k + 24, false);
     }
   }
 
@@ -1109,7 +1071,9 @@ export class ToursView {
         const x = c.x - Math.sin(c.yaw) * MD.SLED.footZ,
           z = c.z - Math.cos(c.yaw) * MD.SLED.footZ;
         if (pathNear(t.husky.loop, x, z, H).d > 12) continue;
-        rm.mush.push({ x, z, yaw: c.yaw, roll: 0, s: H.s, v: spd, dist: H.s, mood: spd > 0.4 ? 2 : 0, calm: 0 });
+        const seen = this.rmSpeed.get(pid)!;
+        seen.strides += (spd * dt) / huskyStride(spd);
+        rm.mush.push({ x, z, yaw: c.yaw, roll: 0, s: H.s, v: spd, strides: seen.strides, mood: spd > 0.4 ? 2 : 0, calm: 0 });
       } else if (id === TOUR_SEAT_EMOTE) {
         const ds = pathNear(t.reindeer.loop, c.x, c.z, H).d;
         const da = pathNear(t.aurora.route, c.x, c.z, H).d;
@@ -1122,7 +1086,7 @@ export class ToursView {
 
   private remoteSpeed(pid: number, x: number, z: number, wire: number, dt: number): number {
     let k = this.rmSpeed.get(pid);
-    if (!k) this.rmSpeed.set(pid, (k = { x, z, v: 0, still: 0 }));
+    if (!k) this.rmSpeed.set(pid, (k = { x, z, v: 0, still: 0, strides: 0 }));
     const d = Math.hypot(x - k.x, z - k.z);
     k.x = x;
     k.z = z;

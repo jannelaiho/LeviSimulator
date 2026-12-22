@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/world/tallSolids.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/world/tallSolids.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -239,6 +239,15 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(m.hitsTallSolid(10, 60, 20, 2.4), "a mast blocks the helicopter at 60 m");
   check(!m.hitsTallSolid(10, 105, 20, 2.4), "the helicopter clears the mast top");
   check(!m.hitsTallSolid(30, 60, 20, 2.4), "the helicopter passes beside a mast");
+}
+
+{
+  const pad = { x: 10, y: 200, z: 20 };
+  check(m.onPad(pad, { x: 10, y: 200, z: 20 }) && m.onPad(pad, { x: 17, y: 201, z: 24 }), "a helicopter on the pad, or with its rotor over it, takes the pad");
+  check(!m.onPad(pad, { x: 10, y: 206, z: 20 }), "one flying over the parked rotor does not");
+  check(!m.onPad(pad, { x: 22, y: 200, z: 20 }), "one standing clear of the pad does not");
+  check(m.padTaken(false, true, 5, 110) && m.padTaken(true, false, 109, 110), "the pad's own stays away while the camera could see it return");
+  check(!m.padTaken(true, false, 111, 110) && !m.padTaken(false, false, 5, 110), "it returns out of sight, and never leaves an empty pad for nothing");
 }
 
 console.log(failures ? "SOME FAILED" : "ALL OK");

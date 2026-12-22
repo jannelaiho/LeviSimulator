@@ -8,6 +8,9 @@ export const HELPED = 3;
 export const SEND_GAP = 0.6;
 export const RETRY_GAP = 1;
 export const CLEAR_REPEAT = 20;
+/** The room drops a count too high for a connection's age, so a restored one repeats sooner until any count is allowed. */
+export const CATCH_UP = WORK * STROKE + 2;
+export const CATCH_UP_GAP = 3;
 
 export function trunkDistance(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax,

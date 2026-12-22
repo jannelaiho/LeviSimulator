@@ -7,6 +7,7 @@ import { escapeHtml } from "../../../../game/src/ui/hud";
 import {
   FISH_ORDER,
   FISH_SEE_M,
+  givesUpPitch,
   ICEFISH_QID,
   JOIN_M,
   MOLKKY_QID,
@@ -135,12 +136,16 @@ function onMolkky(w: Link, id: number, nick: string, op: string, data: unknown[]
   switch (m.op) {
     case "open": {
       const g = m.game;
+      if (w.molkky.hosting && givesUpPitch(w.net.selfId, w.molkky.seatsNow(), g)) w.molkky.giveUpPitch();
       w.molkky.othersGame(true, !before || before.host !== g.host || before.run !== g.run);
       if (w.molkky.guest) w.molkky.guestRoster(g, names(w, g));
       else if (w.askedHost === g.host && w.askedRun === g.run && w.follow.mySeat() >= 0) {
         w.askedHost = w.askedRun = 0;
         if (w.molkky.active || distToPitch(w, p.x, p.z) > JOIN_M * 1.5 || !w.molkky.joinGame(g, w.follow.mySeat(), names(w, g)))
           send(w, "leave", MOLKKY_QID, [g.host, g.run]);
+      } else if (w.follow.keepsMySeat()) {
+        // the host went quiet for so long that we took our stake back, and now it is back and still waiting for us
+        send(w, "leave", MOLKKY_QID, [g.host, g.run]);
       }
       return;
     }

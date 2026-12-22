@@ -1,15 +1,21 @@
+import { installBrowserStubs, memStorage, noop } from "./helpers/browser.mjs";
 import { build } from "esbuild";
+
+const storage = memStorage();
+installBrowserStubs({ storage });
 
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: 'export * from "./src/pikefrenzy/rules.ts"; export * from "./src/pikefrenzy/sim.ts";',
+    contents:
+      'export * from "./src/pikefrenzy/rules.ts"; export * from "./src/pikefrenzy/sim.ts"; export { default as feature } from "./src/pikefrenzy/pikefrenzy.feature.ts";',
     resolveDir: root,
     loader: "ts",
   },
   bundle: true,
   format: "esm",
-  platform: "neutral",
+  platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });
@@ -65,6 +71,99 @@ c = new R.Claims();
 c.land(3, 7, 0);
 c.rehold(3, 10);
 ok(!c.settle(3, 11) && c.settle(3, 12), "a claim sent late holds from when it was sent");
+
+c = new R.Claims();
+c.land(3, 1, 0);
+ok(c.heard(3, 4, 1, true) && !c.settle(3, 9) && c.winnerOf(3) === 4, "a newcomer's claim loses to a pike already paid out, even from a higher id");
+ok(!c.heard(3, 4, 1, true) && c.decided(3), "the winner's reminders are news only once");
+c = new R.Claims();
+c.land(3, 7, 0);
+c.settle(3, 2);
+ok(c.won(3) && !c.heard(3, 1, 7, true) && c.won(3), "nobody's reminder takes back a prize already paid");
+c = new R.Claims();
+c.restore(3);
+ok(c.won(3) && c.decided(3) && !c.land(3, 7, 0) && !c.won(4), "a winner who reloads cannot land it again that day");
+c = new R.Claims();
+c.heard(3, 5, 7);
+ok(!c.won(3), "a friend's win is not mine");
+
+c = new R.Claims();
+c.heard(3, 5, 7);
+c.restore(4);
+c.changeRoom();
+ok(!c.decided(3) && c.won(4), "another room's winner is forgotten, my own win is not");
+
+let clock = 1000;
+performance.now = () => clock * 1000;
+const player = (room, tripTime = 5000, dayShift = 0) => {
+  const sent = [];
+  const paid = [];
+  const ice = { camp: null, setCrowd: noop };
+  const net = { client: { isOnline: true, room }, selfId: 1, remotes: { map: new Map([[2, {}]]) }, sendQuest: (...q) => (sent.push(q), true) };
+  const handles = { net, events: {}, phone: { sceneShot: noop }, worldClock: { dayShift }, minigames: { whenLoaded: (fn) => fn(null, ice) } };
+  let frame;
+  const pf = R.feature.mount({
+    get: (k) => handles[k],
+    push: (q) => paid.push(q),
+    toast: noop,
+    onFrame: (_stage, fn) => (frame = fn),
+    onDispose: noop,
+    debug: noop,
+  });
+  if (!dayShift) pf.force(tripTime);
+  const tick = (sec = 0) => {
+    clock += sec;
+    frame({ playing: true, state: { time: tripTime } });
+  };
+  tick();
+  const online = (on) => {
+    net.client.isOnline = on;
+    handles.worldClock.dayShift = on ? dayShift : 0;
+  };
+  return { sent, paid, ice, net, pf, tick, online };
+};
+const DAY = 4;
+let A = player("a");
+A.ice.onGiant(17);
+A.tick();
+A.net.client.isOnline = false;
+A.tick(R.HOLD_S + 0.1);
+A.net.client.isOnline = true;
+ok(A.paid.length === 1 && storage.getItem("levi.pike.won") === `a:${DAY}`, "a win is remembered even when the connection drops during the hold");
+A.sent.length = 0;
+A.tick(R.REMIND_S);
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 1]]]), "the winner reminds the room");
+A.tick(1);
+ok(A.sent.length === 1, "but not every frame");
+A.net.onQuest(2, "Two", "done", "pike", [DAY]);
+A.tick();
+ok(A.sent.length === 2, "and answers a rival's claim at once");
+A.net.client.room = "b";
+A.tick(R.REMIND_S);
+ok(A.sent.length === 2 && A.pf.claims.won(DAY), "a win does not end the frenzy in another room");
+A = player("a");
+A.ice.onGiant(17);
+A.tick();
+A.tick(R.HOLD_S + 0.1);
+ok(!A.paid.length && A.sent.some((q) => q[2][1] === 1), "after a reload the winner is not paid again and still reminds the room");
+storage.removeItem("levi.pike.won");
+const TRIP_DAY = 2;
+const NOON = 720;
+let roomDay = 50;
+while (!R.windowAt((roomDay - 1) * 1440 + NOON)) roomDay++;
+A = player("a", (TRIP_DAY - 1) * 1440 + NOON, roomDay - TRIP_DAY);
+A.online(false);
+A.tick();
+A.ice.onGiant(17);
+A.tick();
+A.tick(R.HOLD_S + 0.1);
+A.online(true);
+A.sent.length = 0;
+A.tick(R.REMIND_S);
+ok(
+  A.paid.length === 1 && JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [roomDay, 1]]]) && storage.getItem("levi.pike.won") === `a:${roomDay}`,
+  "a pike landed while the connection is down counts on the room's day and is told to the room afterwards",
+);
 
 const s = { stats: { money: 10, fun: 5 } };
 R.applyPikeCommand(s, { type: "pike", kg: 16 });

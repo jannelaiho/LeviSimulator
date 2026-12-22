@@ -1,5 +1,6 @@
 /** Replaces main() of the outline pass; the declarations and depth helpers above it stay. */
 export const ANIME_INK_MAIN = `
+uniform float uStorm;
 float invZ( vec2 uv ) { return -1.0 / viewZ( texture2D( tDepth, depthUV( uv ) ).r ); }
 float inkAt( vec2 uv, vec2 t ) {
   float c = invZ( uv );
@@ -23,7 +24,7 @@ void main() {
     // the pen turns pale where it crosses a black shadow, so a figure keeps its drawing in the dark
     float dark = 1.0 - smoothstep( 0.012, 0.045, lum( c.rgb ) );
     vec3 pen = mix( vec3( 0.006, 0.009, 0.012 ), uInk, dark * ( 1.0 - smoothstep( 14.0, 60.0, z ) ) );
-    c.rgb = mix( c.rgb, pen, ink * mix( 1.0, 0.55, smoothstep( 60.0, 300.0, z ) ) );
+    c.rgb = mix( c.rgb, pen, ink * mix( 1.0, 0.55, smoothstep( 60.0, 300.0, z ) ) * ( 1.0 - uStorm * smoothstep( 16.0, 62.0, z ) ) );
   }
   gl_FragColor = c;
 }`;

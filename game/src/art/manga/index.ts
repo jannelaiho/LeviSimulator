@@ -113,6 +113,7 @@ export default {
     body: (m) => repaint(m, "manga-body", inkBody),
     animals: drawAnimal,
     things: drawThing,
+    standing: drawThing,
     glass: drawThing,
     bubbles: drawBubble,
     sparks: drawSpark,

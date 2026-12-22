@@ -11,8 +11,8 @@ export function dimLampsByDay(): void {
   C.lights_fragment_begin = C.lights_fragment_begin.replace(
     at,
     `${at}
-#if NUM_DIR_LIGHTS > 0
-		directLight.color *= 1.0 - 0.88 * smoothstep( 1.5, 3.5, directionalLights[ 0 ].color.r );
+#if NUM_DIR_LIGHTS > 0 && NUM_HEMI_LIGHTS > 0
+		directLight.color *= 1.0 - 0.88 * smoothstep( 1.5, 3.5, directionalLights[ 0 ].color.r + 2.0 * hemisphereLights[ 0 ].skyColor.r );
 #endif`,
   );
 }

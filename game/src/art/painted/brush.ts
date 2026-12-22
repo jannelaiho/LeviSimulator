@@ -22,6 +22,8 @@ float viewZ(float d) { return (uProj.z * uProj.w) / ((uProj.w - uProj.z) * d - u
 float zAt(vec2 uv) { return -viewZ(texture2D(tDepth, uv).r); }
 vec3 world(vec2 uv, float z) { return uCamWorld[3].xyz + mat3(uCamWorld) * (vec3((uv * 2.0 - 1.0) * uProj.xy, -1.0) * z); }
 float alive(float a) { return step(0.38, a) * step(a, 0.62); }
+// smoke, breath and falling snow are painted by hand already
+float air(float a) { return step(0.64, a) * step(a, 0.9); }
 
 vec3 dab(vec2 uv, vec3 P, vec3 T, vec3 B, vec2 q, float size, float z0, float a0, float loose, out vec4 st) {
   st = texture2D(tDab, q / size);
@@ -63,6 +65,7 @@ vec3 drawn(vec2 uv, vec3 raw, float z0) {
   for (int i = 0; i < 4; i++) {
     vec4 s = texture2D(tColor, uv + o[i]);
     w[i] = 1.0 / zAt(uv + o[i]);
+    if (air(s.a) > 0.5) { w[i] = w0; continue; }
     outside = max(outside, 1.0 - alive(s.a));
     vec3 dc = abs(s.rgb - c0) / (max(max(s.r, c0.r), max(max(s.g, c0.g), max(s.b, c0.b))) + 0.02);
     hue = max(hue, max(dc.r, max(dc.g, dc.b)));
@@ -79,8 +82,10 @@ void main() {
   vec2 uv = vUv, uRes = 1.0 / uTexel;
   float d0 = texture2D(tDepth, uv).r;
   vec3 raw = paintAt(uv);
+  float a0 = texture2D(tColor, uv).a;
+  if (air(a0) > 0.5) { gl_FragColor = vec4(raw, 1.0); return; }
   if (d0 >= 0.99999) { gl_FragColor = vec4(sky(uv, raw), 1.0); return; }
-  float z0 = -viewZ(d0), a0 = texture2D(tColor, uv).a;
+  float z0 = -viewZ(d0);
   if (alive(a0) > 0.5) { gl_FragColor = vec4(drawn(uv, raw, z0), 1.0); return; }
   bool tree = a0 > 0.15 && a0 < 0.35;
 

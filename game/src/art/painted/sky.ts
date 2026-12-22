@@ -60,6 +60,31 @@ float sheet(vec2 p) {
   float tear = vnoise(p * 0.55 + 3.0) * 0.6 + vnoise(p * 1.3 + 7.0) * 0.4;
   return roll * 0.62 + (vnoise(q * 3.1) - 0.5) * 0.26 + (tear - 0.5) * 1.9;
 }
+// the real fells: bare white crowns above a dark tree line, paler the further off they stand
+vec3 fells(vec3 col, vec3 d, vec2 way) {
+  float slope = d.y / max(length(d.xz), 1e-3);
+  vec2 sunWay = normalize(uSunDir.xz + vec2(1e-4));
+  float facing = -dot(way, sunWay), across = dot(vec2(-way.y, way.x), sunWay);
+  vec3 plain = mix(uHorizon, uMid, 0.25);
+  for (int i = FELL_RINGS - 1; i >= 0; i--) {
+    Fell f = fellAt(i, way);
+    float y = uEye.y + slope * f.range, w = f.range * 0.0009;
+    float cover = 1.0 - smoothstep(f.top - w, f.top + w, y);
+    if (cover <= 0.0) continue;
+    float along = f.turn * f.radius, grain = 90.0 / f.radius;
+    float torn = vnoise(vec2(along * grain, y * grain * 0.6 + float(i) * 9.0)) - 0.5;
+    float lit = smoothstep(-0.05, 0.05, 0.35 * facing - 1.8 * f.lean * across + torn * 0.4);
+    vec3 crown = mix(uCloudDark, uCloudLit * 0.98, lit);
+    vec3 wood = mix(uMid * 0.62, uCloudDark * vec3(0.62, 0.74, 0.74), 0.6);
+    wood = mix(wood, crown, 0.35 * step(0.62, vnoise(vec2(along * grain * 4.0, y * grain * 3.0))));
+    float line = f.treeLine + torn * (f.treeLine - SKYLINE_PLAIN) * 0.5;
+    vec3 land = mix(wood, crown, smoothstep(line - w, line + w, y));
+    float away = farHaze(f.range);
+    land = mix(land, uHorizon, min(0.9, 0.3 + away * 0.6 + 0.25 * exp(-max(y - SKYLINE_PLAIN, 0.0) / 90.0)));
+    col = mix(col, mix(plain, land, smoothstep(SKYLINE_PLAIN - 20.0, SKYLINE_PLAIN + 20.0, y)), cover * uRidge);
+  }
+  return col;
+}
 void main() {
   vec3 d = normalize(vDir);
   float el = max(d.y, 0.0), night = 1.0 - uDay;
@@ -100,27 +125,7 @@ void main() {
       col = mix(col, mix(vec3(0.36, 0.60, 0.42), vec3(0.62, 0.80, 0.56), exp(-max(up, 0.0) * 40.0)), a * uAur * 0.72);
     }
   }
-  // round old fells: bare white crowns above a dark tree line
-  if (uRidge > 0.0 && d.y < 0.13) {
-    float az = atan(d.z, d.x);
-    vec2 sunFlat = normalize(uSunDir.xz + vec2(1e-4));
-    for (int i = 0; i < 3; i++) {
-      float fi = float(i);
-      float fh = smoothstep(0.15, 0.85, fell(az, 1.7 + fi * 3.9));
-      float top = mix(0.105, 0.042, fi / 2.0) * (0.25 + 0.75 * fh);
-      float cover = 1.0 - smoothstep(top - 0.0012, top + 0.001, d.y);
-      float rel = d.y / top;
-      float slope = fell(az + 0.04, 1.7 + fi * 3.9) - fell(az - 0.04, 1.7 + fi * 3.9);
-      float facing = smoothstep(-0.05, 0.05, slope * (flat_.x * sunFlat.y - flat_.z * sunFlat.x) + (vnoise(vec2(az * 60.0, d.y * 160.0)) - 0.5) * 0.06);
-      vec3 crown = mix(uCloudDark, uCloudLit * 0.98, facing);
-      float line = 0.036 + 0.012 * vnoise(vec2(az * 40.0, fi)) + 0.012 * vnoise(vec2(az * 210.0, fi + 4.0));
-      vec3 wood = mix(uMid * 0.62, uCloudDark * vec3(0.62, 0.74, 0.74), 0.6);
-      wood = mix(wood, crown, 0.35 * step(0.62, vnoise(vec2(az * 300.0, d.y * 500.0))));
-      vec3 rc = mix(wood, crown, smoothstep(line - 0.002, line + 0.002, d.y));
-      rc = mix(rc, uHorizon, (0.62 - 0.17 * fi) + 0.25 * smoothstep(0.35, 0.0, rel));
-      col = mix(col, rc, cover * uRidge);
-    }
-  }
+  if (uRidge > 0.0 && d.y < SKYLINE_TOP) col = fells(col, d, flat_.xz);
   float m = dot(d, uMoonDir);
   col = mix(col, vec3(1.0, 0.98, 0.86), smoothstep(0.99972, 0.99982, m) * uMoonAmt * night);
   gl_FragColor = vec4(col, 1.0);

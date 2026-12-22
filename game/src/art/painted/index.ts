@@ -3,6 +3,7 @@ import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { BRUSH_FS, SHOW_FS } from "./brush";
 import { dabTexture } from "./dabs";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
+import { PAINTED_LOW_TONE, paintedTone, patchPaintedTone } from "./low";
 import { drawnPeople, drawnPeopleVertex } from "./people";
 import { paintedPlan, paintedRoom } from "./room";
 import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
@@ -38,8 +39,12 @@ function onSky(sky: ArtSkyFrame): void {
 }
 
 export default {
-  setup: dimLampsByDay,
+  setup() {
+    dimLampsByDay();
+    patchPaintedTone();
+  },
   shaders: {
+    lowTone: () => PAINTED_LOW_TONE,
     lightRamp: () => PAINTED_RAMP_GLSL,
     rimLight: () => "",
     snow: (today) => edit(today, "diffuseColor.rgb = col;", `${PAINTED_SNOW_F}diffuseColor.rgb = col;`),
@@ -84,6 +89,11 @@ export default {
       drawn(m);
     },
     room: paintedRoom,
+    bodyShadow(m) {
+      repaint(m, (sh) => {
+        sh.vertexShader = drawnPeopleVertex(sh.vertexShader);
+      });
+    },
     outline(m) {
       m.fragmentShader = BRUSH_FS;
       Object.assign(m.uniforms, eye, { tDab: { value: dabTexture() } });
@@ -95,9 +105,11 @@ export default {
   values: {
     outline: (today) => ({ ...today, line: 1, ao: 0 }),
     roomPlan: paintedPlan,
+    sunLift: () => 0,
   },
   models: { tree: forestTree, villageSpruce },
   paintSky: winterAir,
+  lowColor: paintedTone,
   onSky,
   onFrame,
 } satisfies ArtStyle;

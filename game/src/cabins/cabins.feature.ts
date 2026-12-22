@@ -33,7 +33,7 @@ import {
   type CabinDef,
 } from "./catalogue";
 import { drawnDoor } from "./door";
-import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, Guests, inOwnRoom, ownRooms, parseRoom, roomId, type Pass } from "./guests";
+import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, Guests, Hosting, inOwnRoom, ownRooms, parseRoom, roomId, type Pass } from "./guests";
 import { CATALOGUE_AT, cabinLayout } from "./layout";
 
 declare module "../features/context" {
@@ -213,25 +213,14 @@ function decorSync(ctx: AppContext, guests: Guests) {
     sendDecor();
   };
 
-  let keys: string[] = [];
-  const ended = new Set<string>();
-  const tellEnded = () => {
-    const now = ownRooms(ctx.state());
-    for (const room of keys) if (!now.includes(room)) ended.add(room);
-    keys = now;
-    for (const room of ended) if (now.includes(room) || net.sendQuest("leave", CABIN_QID, [room])) ended.delete(room);
-  };
-  const guestIn = (room: string): boolean => {
-    for (const r of net.remotes.map.values()) if (r.cur?.interior === room) return true;
-    return false;
-  };
-  let hosting = "";
+  const hosting = new Hosting();
+  const tellEnded = () => hosting.tellEnded(ownRooms(ctx.state()), (room) => net.sendQuest("leave", CABIN_QID, [room]));
   // a guest who reloaded has no pass, and takes decorations only from a host they see in the room
   const greetGuests = () => {
     const s = ctx.state();
-    const room = s.interior && inOwnRoom(s, s.interior.id) ? s.interior.id : "";
-    if (room && room !== hosting && parseRoom(room) && guestIn(room)) owed.add(room);
-    hosting = room;
+    const room = net.client.isOnline && s.interior && inOwnRoom(s, s.interior.id) && parseRoom(s.interior.id) ? s.interior.id : "";
+    const inside = room ? [...net.remotes.map.values()].filter((r) => r.cur?.interior === room).map((r) => r.id) : [];
+    if (hosting.greet(room, inside)) owed.add(room);
   };
 
   const social = ctx.get("social");
@@ -252,8 +241,9 @@ function decorSync(ctx: AppContext, guests: Guests) {
     const room = data[0];
     if (op === "join") {
       if (typeof room === "string" && inOwnRoom(ctx.state(), room) && room !== cabinOfRoom(room)) oweDecor(room);
+      else if (typeof room === "string") hosting.askedFor(room, cabinOf(ctx.state()).room);
     } else if (op === "leave") {
-      guests.ended(id, room);
+      if (guests.ended(id, room)) social.clearInvites(CABIN_ACT, id);
     } else if (op === "prog") {
       const inRoom = net.remotes.map.get(id)?.cur?.interior === room;
       if (guests.decorFrom(id, room, data[1], inRoom, data[2])) interiors.refreshRoom(room as string);

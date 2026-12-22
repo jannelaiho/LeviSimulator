@@ -230,12 +230,43 @@ const fresh = (money = 5000) => {
   G.ended(7, room);
   G.ended(8, room3);
   ok(G.passFor("cabin1", online)?.host === 8 && G.passFor("cabin3", online)?.host === 7, "a host can only end the invitations to their own room");
-  G.ended(8, room);
+  ok(G.ended(8, room) && !G.ended(8, room), "ending an invitation says whether there was one");
   ok(!G.passFor("cabin1", online), "a host whose key went back ends the invitation");
   up.delete(7);
   ok(G.passFor("cabin3", online) === null, "a pass ends when its host leaves");
   G.prune(online);
   ok(G.passes.length === 0 && dropped.includes(room3), "and is dropped with its room");
+}
+
+{
+  const H = new g.Hosting();
+  const sent = [];
+  let up = false;
+  const send = (room) => up && !!sent.push(room);
+  const one = g.roomId("cabin1", "abc123"),
+    two = g.roomId("cabin2", "abc123");
+  H.tellEnded([one, two], send);
+  H.tellEnded([one], send);
+  ok(sent.length === 0, "check-out while offline is not told yet");
+  up = true;
+  H.tellEnded([one], send);
+  H.tellEnded([one], send);
+  ok(sent.join() === two, `and is told once when the connection is back (${sent.join()})`);
+  H.askedFor(two, "abc123");
+  H.askedFor(one, "abc123");
+  H.askedFor(g.roomId("cabin3", "zzz999"), "abc123");
+  H.tellEnded([one], send);
+  ok(sent.join() === `${two},${two}`, "a guest who missed it and asks for that room is told again, and nobody else's room is touched");
+  up = false;
+  H.tellEnded([], send);
+  up = true;
+  H.tellEnded([one], send);
+  ok(sent.length === 2, "a key that came back before anyone was told ends nothing");
+
+  ok(!H.greet(one, []) && H.greet(one, [4]), "a guest who shows up after the host is shown the decorations");
+  ok(!H.greet(one, [4]) && H.greet(one, [4, 5]), "once each");
+  ok(!H.greet(one, [5]) && H.greet(one, [4, 5]), "and again after leaving and coming back");
+  ok(!H.greet("", []) && H.greet(one, [4, 5]), "a host who lost the connection or stepped out shows everyone again");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

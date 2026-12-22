@@ -339,8 +339,8 @@ export class SocialSystem {
     this.o.net.withdrawInvite(act);
   }
 
-  clearInvites(act?: string): void {
-    this.dropInvites((q) => !act || q.act === act);
+  clearInvites(act?: string, from?: number): void {
+    this.dropInvites((q) => (!act || q.act === act) && (from === undefined || q.from === from));
   }
 
   private dropInvites(f: (q: Invite) => boolean): void {

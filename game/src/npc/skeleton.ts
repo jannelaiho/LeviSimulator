@@ -13,6 +13,8 @@ export const LEG = THIGH + SHIN;
 export const TORSO_Y = 0.05;
 export const SHOULDER_X = CHARACTER_BODY_ENABLED ? 0.165 : 0.2;
 export const SHOULDER_Y = CHARACTER_BODY_ENABLED ? 0.43 : 0.48;
+/** A raised arm swings this far out to clear the bigger head; a hand that grips something overhead adds it to `armOut` to stay on it. */
+export const RAISE_OUT = CHARACTER_BODY_ENABLED ? 0.24 : 0;
 export const UARM = 0.29;
 export const FARM = 0.27;
 export const NECK_Y = CHARACTER_BODY_ENABLED ? 0.56 : 0.6;
@@ -69,7 +71,7 @@ export function placeArm(a: ArmFrame, torso: THREE.Matrix4, pose: Pose, left: bo
     0,
     left ? pose.shL : pose.shR,
     side * (left ? pose.twistL : pose.twistR),
-    side * ((left ? pose.armOutL : pose.armOutR) + (m?.armOut ?? 0) * (1 - 2 * raise) - raise * 0.24),
+    side * ((left ? pose.armOutL : pose.armOutR) + (m?.armOut ?? 0) * (1 - raise) - raise * RAISE_OUT),
     "ZXY",
   );
   loc(a.fore, a.upper, 0, -UARM, 0, left ? pose.elbowL : pose.elbowR, 0, 0, "XYZ");

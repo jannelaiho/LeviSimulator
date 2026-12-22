@@ -12,7 +12,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { ART_STYLES, loadArtStyle, pickStyle, hooks } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { ART_STYLES, activeStyle, addressWithoutStyle, loadArtStyle, pickStyle, styleOptions, switchStyle, takeCarryOn, hooks } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let bad = 0;
 const ok = (cond, msg) => {
@@ -33,6 +35,13 @@ ok(pick("", "gone") === null, "a saved style that no longer exists is today's lo
 ok(pick("?style=wip", null) === "wip", "the address opens an unfinished style");
 ok(pick("?style=wip", "done") === "wip", "the address wins over the saved choice");
 ok(pick("?style=today", "done") === null, "?style=today forces today's look");
+const names = (active) =>
+  styleOptions(active, styles)
+    .map(([id]) => id)
+    .join();
+ok(names("today") === "today,done", "the settings list today and the finished styles");
+ok(names("wip") === "today,done,wip", "an unfinished style is listed only while it is open, so the player can leave it");
+ok(addressWithoutStyle("https://x.fi/?debug&style=wip&a=1#h") === "https://x.fi/?debug=&a=1#h", "the address keeps everything but the style");
 ok(new Set(ART_STYLES.map((s) => s.id)).size === ART_STYLES.length && !ART_STYLES.some((s) => s.id === "today"), "style ids are unique and not today");
 
 const load = async (search, change) => {
@@ -74,6 +83,99 @@ const first = `?style=${ART_STYLES[0].id}`;
   const late = await load(first, async () => ({ default: { css: "b{}" } }));
   ok(late.length === 1 && late[0].includes("before the art style was ready"), "a style put in place too late is refused");
   ok(page.sheets.length === 1, "a refused style adds no sheet");
+}
+
+{
+  const store = () => {
+    const kept = new Map();
+    return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  };
+  const go = [];
+  const at = (href) => {
+    globalThis.location = { href, search: new URL(href).search, reload: () => go.push("reload"), replace: (to) => go.push(to) };
+  };
+  const stub = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  const [saved, session] = [store(), store()];
+  stub("localStorage", saved);
+  stub("sessionStorage", session);
+  const other = ART_STYLES[1].id;
+  at("https://x.fi/");
+  switchStyle(activeStyle(), true);
+  ok(!go.length, "picking the style already shown does nothing");
+  switchStyle(other, true);
+  ok(go.pop() === "reload" && saved.getItem("levisim.gfx.style") === other, "a new style is saved and the page reloads");
+  ok(takeCarryOn() && !takeCarryOn(), "a switch in the middle of a trip carries on once");
+  at(`https://x.fi/?style=${other}`);
+  switchStyle("done", false);
+  ok(go.pop() === "https://x.fi/" && !takeCarryOn(), "a style in the address makes way for the choice, and the title screen stays");
+  const full = () => {
+    throw new Error("no storage");
+  };
+  stub("localStorage", { getItem: full, setItem: full });
+  at("https://x.fi/?a=1");
+  switchStyle("done", true);
+  ok(go.pop() === "https://x.fi/?a=1&style=done", "without storage the address carries the choice");
+}
+
+{
+  const bundle = await build({
+    stdin: {
+      contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
+      resolveDir: process.cwd(),
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    write: false,
+    logLevel: "silent",
+    external: ["*/content/intro"],
+    plugins: [
+      {
+        name: "no-rooms",
+        setup(b) {
+          b.onLoad({ filter: /interiors[\\/]meetroom\.ts$/ }, () => ({ contents: `export const MEET_ID = "meet"` }));
+        },
+      },
+    ],
+  });
+  const start = async (keepPlace, search) => {
+    globalThis.location = { href: `https://x.fi/${search}`, search };
+    const { startTrip, staysPut, newState, serialize } = await import(
+      `data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${keepPlace}${search}`).toString("base64")}`
+    );
+    const calls = [];
+    const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
+    const parts = {
+      interiors: { interiorWorld: () => ({ door: { x: 900, z: 900, yaw: 0 } }) },
+      spawnNear: { begin: () => calls.push("spawnNear") },
+      airport: { arrive: () => (calls.push("airport"), false) },
+    };
+    const run = { playing: false, introPlaying: false, hotelStart: false, keepPlace };
+    const g = {
+      run,
+      ...Object.fromEntries("hud title controls net".split(" ").map((k) => [k, any()])),
+      world: { heightAt: () => 0 },
+      f: { venues: [] },
+      spawn: { x: 0, z: 0 },
+      commands: [],
+      rig: { snap: () => {} },
+      renderer: {},
+      profiles: { ensure: () => true, activeSave: () => serialize(newState(120, 340)), begin: () => {} },
+      host: { get: (k) => parts[k], maybe: (k) => parts[k] },
+    };
+
+    await startTrip(g, false);
+    return { x: Math.round(run.state.player.x), z: Math.round(run.state.player.z), calls: calls.join(), stays: staysPut(run) };
+  };
+  for (const search of ["", "?meet"]) {
+    const kept = await start(true, search);
+    ok(kept.x === 120 && kept.z === 340 && !kept.calls && kept.stays, `a carried-on trip stays where it was (${search}): ${JSON.stringify(kept)}`);
+  }
+  const usual = await start(false, "?meet");
+  ok(usual.x > 800 && usual.calls === "spawnNear", `any other start still places the player: ${JSON.stringify([usual.x, usual.calls])}`);
+  const plain = await start(false, "");
+  ok(plain.calls === "airport,spawnNear" && !plain.stays, `a usual start lets the arrival place the player: ${JSON.stringify(plain)}`);
 }
 
 const src = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src");

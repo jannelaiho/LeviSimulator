@@ -69,6 +69,19 @@ kill "$serve"
 wait "$serve" || true
 if listening "$port"; then fail 'the server outlived look-serve.sh'; fi
 [[ -z $(ls "$TMPDIR") ]] || fail 'look-serve.sh left its build directory'
+mkdir "$tmp/dist"
+if sh tests/e2e/look-serve.sh --dist "$tmp/dist" >/dev/null 2>&1; then fail 'a directory without a build was served'; fi
+: >"$tmp/dist/index.html"
+sh tests/e2e/look-serve.sh --dist "$tmp/dist" "$port" >"$tmp/serve2.log" 2>&1 &
+serve=$!
+for _ in $(seq 1 100); do
+  grep -q Local "$tmp/serve2.log" && break
+  sleep 0.1
+done
+listening "$port" || fail 'look-serve.sh --dist never served'
+kill "$serve"
+wait "$serve" || true
+[[ -f $tmp/dist/index.html ]] || fail 'look-serve.sh removed a build it did not make'
 echo 'PASS stopping look-serve.sh stops its server and removes its build'
 
 cat >tests/e2e/look.mjs <<'EOF'

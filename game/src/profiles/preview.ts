@@ -2,6 +2,10 @@ import * as THREE from "three";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose } from "../npc/anim";
 import { QUIET_FPS } from "../render/frameCap";
+import { OncePerFrame } from "./oncePerFrame";
+
+const PICTURE_YAW = 0.45;
+const STILL_T = 4.5;
 
 export class LookPreview {
   canvas!: HTMLCanvasElement;
@@ -20,6 +24,9 @@ export class LookPreview {
   private yaw = 0.5;
   private spin = 0.35;
   private drag: number | null = null;
+  private stillHost: HTMLElement | null = null;
+  private still = new OncePerFrame(() => this.drawStill());
+  private resized = new ResizeObserver(() => this.still.ask());
 
   constructor() {
     this.createRenderer();
@@ -52,10 +59,12 @@ export class LookPreview {
       if (this.drag === null) return;
       this.yaw += (e.clientX - this.drag) * 0.012;
       this.drag = e.clientX;
+      this.askStill();
     });
     const up = () => (this.drag = null);
     this.canvas.addEventListener("pointerup", up);
     this.canvas.addEventListener("pointercancel", up);
+    this.canvas.addEventListener("webglcontextrestored", () => this.askStill());
   }
 
   restore(): void {
@@ -74,6 +83,11 @@ export class LookPreview {
 
   setLook(l: Look): void {
     this.look = l;
+    this.askStill();
+  }
+
+  private askStill(): void {
+    if (this.stillHost) this.still.ask();
   }
 
   private draw(w: number, h: number): void {
@@ -104,16 +118,44 @@ export class LookPreview {
       if (this.drag === null) this.yaw += this.spin * dt;
       const w = Math.max(1, host.clientWidth),
         h = Math.max(1, host.clientHeight);
-      if (this.canvas.width !== Math.round(w * this.renderer.getPixelRatio()) || this.canvas.height !== Math.round(h * this.renderer.getPixelRatio()))
-        this.renderer.setSize(w, h, true);
+      this.fit(w, h);
       this.draw(w, h);
     };
     this.raf = requestAnimationFrame(loop);
   }
 
+  startStill(host: HTMLElement): void {
+    this.restore();
+    this.stop();
+    host.append(this.canvas);
+    this.stillHost = host;
+    this.yaw = PICTURE_YAW;
+    this.t = STILL_T;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.resized.observe(host);
+    this.still.ask();
+  }
+
+  private drawStill(): void {
+    const host = this.stillHost;
+    if (!host?.clientWidth || !host.clientHeight) return;
+    this.fit(host.clientWidth, host.clientHeight);
+    this.draw(host.clientWidth, host.clientHeight);
+  }
+
+  private fit(w: number, h: number): void {
+    const ratio = this.renderer.getPixelRatio();
+    if (this.canvas.width !== Math.floor(w * ratio) || this.canvas.height !== Math.floor(h * ratio)) this.renderer.setSize(w, h, true);
+  }
+
   stop(): void {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
+    if (!this.stillHost) return;
+    this.stillHost = null;
+    this.still.cancel();
+    this.resized.disconnect();
+    this._renderer?.setPixelRatio(Math.min(devicePixelRatio, 1));
   }
 
   portrait(l: Look, w = 150, h = 190): string {
@@ -121,7 +163,7 @@ export class LookPreview {
       yaw = this.yaw,
       t = this.t;
     this.look = l;
-    this.yaw = 0.45;
+    this.yaw = PICTURE_YAW;
     this.t = 1.2;
     this.renderer.setSize(w, h, false);
     this.draw(w, h);
@@ -129,6 +171,7 @@ export class LookPreview {
     this.look = was;
     this.yaw = yaw;
     this.t = t;
+    this.askStill();
     return url;
   }
 }

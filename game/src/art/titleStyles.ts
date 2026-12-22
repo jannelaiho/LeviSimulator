@@ -16,11 +16,11 @@ export function mountTitleStyles(slot: HTMLElement): void {
     b.textContent = label;
     b.setAttribute("aria-pressed", String(id === activeStyle()));
     b.addEventListener("click", () => {
-      if (id === activeStyle()) return;
-      for (const other of buttons) {
-        other.setAttribute("aria-pressed", String(other === b));
-        other.disabled = true;
-      }
+      if (id !== activeStyle())
+        for (const other of buttons) {
+          other.setAttribute("aria-pressed", String(other === b));
+          other.disabled = true;
+        }
       switchStyle(id, false);
     });
     return b;

@@ -1,3 +1,5 @@
+import type { DailyData } from "../daily/book";
+
 export interface TodayLine {
   id: string;
   order: number;
@@ -46,6 +48,11 @@ export interface GoalsNow {
   done: number;
   of: number;
   streak: number;
+}
+
+export function goalsNow(data: Pick<DailyData, "top" | "cur">, today: number, streak: number): GoalsNow {
+  const done = data.cur?.day === today ? data.cur.done : null;
+  return { known: data.top > 0, done: done ? done.filter(Boolean).length : 0, of: done ? done.length : 3, streak };
 }
 
 export function goalsLine(g: GoalsNow): string | null {

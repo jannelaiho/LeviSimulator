@@ -8,7 +8,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { onTodayLines, addTodayLine, todayTexts, goalsLine } = await import(
+const { onTodayLines, addTodayLine, todayTexts, goalsLine, goalsNow } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 let failures = 0;
@@ -22,6 +22,13 @@ check(goalsLine({ known: true, done: 0, of: 3, streak: 0 }) === "Three new goals
 check(goalsLine({ known: true, done: 0, of: 3, streak: 4 }) === "Three new goals today · keep your 4 day streak", "a running streak is worth keeping");
 check(goalsLine({ known: true, done: 1, of: 3, streak: 0 }) === "1 of 3 goals done today", "progress is counted");
 check(goalsLine({ known: true, done: 3, of: 3, streak: 5 }) === "Today's goals done · 5 day streak", "a finished day says so");
+
+const day = (n, done) => ({ top: 50, cur: { day: n, done } });
+const said = (data, streak = 0) => goalsLine(goalsNow(data, 100, streak));
+check(said(day(100, [true, false, true])) === "2 of 3 goals done today", "today's record is counted");
+check(said(day(99, [true, true, true]), 4) === "Three new goals today · keep your 4 day streak", "yesterday's finished goals are not today's");
+check(said({ top: 50, cur: null }) === "Three new goals today", "a returning player with no record gets new goals");
+check(said({ top: 0, cur: null }) === null, "a player who never played has no line");
 
 let redraws = 0;
 onTodayLines(() => redraws++);

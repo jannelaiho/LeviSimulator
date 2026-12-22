@@ -1,6 +1,6 @@
 import { dayOf } from "../daily/clock";
 import { defineFeature } from "../features/context";
-import { addTodayLine, goalsLine, onTodayLines, todayTexts } from "./todayLines";
+import { addTodayLine, goalsLine, goalsNow, onTodayLines, todayTexts } from "./todayLines";
 
 const REFRESH_MS = 30_000;
 
@@ -34,13 +34,7 @@ export default defineFeature("todayLines", {
         const daily = ctx.maybe("daily");
         if (!daily) return null;
         const today = dayOf(daily.now());
-        const cur = daily.data.cur?.day === today ? daily.data.cur : null;
-        return goalsLine({
-          known: daily.data.top > 0,
-          done: cur ? cur.done.filter(Boolean).length : 0,
-          of: cur ? cur.done.length : 3,
-          streak: daily.book.streakNow(today),
-        });
+        return goalsLine(goalsNow(daily.data, today, daily.book.streakNow(today)));
       },
     });
 

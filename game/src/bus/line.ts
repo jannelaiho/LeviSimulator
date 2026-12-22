@@ -289,6 +289,8 @@ export class BusLine {
       } else aheadCheck(b.x, b.z, 0.3);
     }
     for (const q of this.o.npcs.traffic.solids) aheadCheck(q.x, q.z, 1.2);
+    const herd = this.o.npcs.traffic.herd;
+    for (let i = 0; i < herd.length; i += 2) aheadCheck(herd[i], herd[i + 1], 0.3);
     for (const q of this.coaches) if (q !== c && q.prop.active) aheadCheck(q.x, q.z, 6.2);
     return ahead.free;
   }
@@ -320,7 +322,8 @@ export class BusLine {
         c.onTime = true;
       }
       const prop = c.prop;
-      if (jump || Math.abs(target - c.s) > 400) this.skip(c, target, r.v, s);
+      const watched = !s.interior && target > c.s && target - c.s < 1200 && Math.hypot(s.player.x - c.x, s.player.z - c.z) < 150;
+      if (jump || (Math.abs(target - c.s) > 400 && !watched)) this.skip(c, target, r.v, s);
       else if (el > 0) {
         if (prop.active && prop.v === 0 && c.v > 1.2) {
           c.hit = 4;

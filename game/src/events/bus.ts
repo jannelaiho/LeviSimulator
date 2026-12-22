@@ -546,6 +546,8 @@ export class TourBus {
     for (const q of this.o.npcs.traffic.solids) scanCheck(q.x, q.z, 1.2, 0.2, "v");
     const fixed = this.o.npcs.traffic.fixed;
     for (let i = 0; i < fixed.length; i += 2) scanCheck(fixed[i], fixed[i + 1], 0.8, 0.2, "v");
+    const herd = this.o.npcs.traffic.herd;
+    for (let i = 0; i < herd.length; i += 2) scanCheck(herd[i], herd[i + 1], 0.3, 0.2, "v");
     if (scan.who) {
       c.bx = scan.bx;
       c.bz = scan.bz;

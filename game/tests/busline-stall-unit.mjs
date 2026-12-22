@@ -41,7 +41,7 @@ const ok = (c, m) => {
 const f = JSON.parse(fs.readFileSync(root + "public/world/features.json", "utf8"));
 const world = { features: f, heightAt: () => 0 };
 const npcs = {
-  traffic: { props: [], solids: [], kindFootprint: () => [1.28, 6.5, 6.1] },
+  traffic: { props: [], solids: [], herd: [], kindFootprint: () => [1.28, 6.5, 6.1] },
   bodies: [],
   bubbles: { say() {} },
 };
@@ -134,6 +134,43 @@ if (found) {
   ok(c.s > before + 20, `once the lane is clear it drives on (${(c.s - before).toFixed(0)} m in 10 s)`);
   stall(5);
   ok(worst() < 0.5, "a later gap puts it back on the timetable");
+}
+
+{
+  const c = bus.coaches[0];
+  const herd = npcs.traffic.herd;
+  let tail = c.s + 60,
+    nearest = 99,
+    jump = 0;
+  for (let k = 0; k < 150 * 20; k++) {
+    tail += 0.05;
+    for (let i = 0; i < 6; i++) {
+      pathAt(L.pts, L.cum, (((tail + i * 3.5) % L.total) + L.total) % L.total, o);
+      herd[i * 2] = o[0];
+      herd[i * 2 + 1] = o[1];
+    }
+    s.player.x = c.x + 40;
+    s.player.z = c.z;
+    const from = c.s;
+    frames(1, 0.05);
+    jump = Math.max(jump, c.s - from);
+    nearest = Math.min(nearest, tail - c.s - 6.5);
+  }
+  ok(nearest > 0.5, `the coach stays behind a herd in its lane (nearest ${nearest.toFixed(1)} m)`);
+  ok(tail - c.s < 40, "and follows it");
+  herd.length = 0;
+  const freed = c.s;
+  for (let k = 0; k < 200; k++) {
+    const from = c.s;
+    frames(1, 0.05);
+    jump = Math.max(jump, c.s - from);
+  }
+  ok(c.s > freed + 20, `then drives on (${(c.s - freed).toFixed(0)} m in 10 s)`);
+  ok(jump < 1, `without jumping ahead in front of the player, ${worst().toFixed(0)} m behind its timetable`);
+  ok(worst() > 400, "although it is far behind");
+  s.player.x = s.player.z = 1e6;
+  frames(1);
+  ok(worst() < 0.5, "it catches up once nobody is near");
 }
 
 {

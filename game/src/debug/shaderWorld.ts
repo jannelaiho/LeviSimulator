@@ -71,6 +71,7 @@ function addEffects(scene: THREE.Scene, world: World): void {
     new THREE.Points(new THREE.BufferGeometry(), treeLightMaterial()),
     // The season's own snow and breath need the whole game; they are plain points like these.
     new THREE.Points(new THREE.BufferGeometry(), artMaterial("looseSnow", new THREE.PointsMaterial({ transparent: true }))),
+    new THREE.Points(new THREE.BufferGeometry(), artMaterial("sparks", new THREE.PointsMaterial({ transparent: true, vertexColors: true }))),
     new THREE.Points(new THREE.BufferGeometry(), artMaterial("coldBreath", new THREE.PointsMaterial({ transparent: true }))),
   );
 }

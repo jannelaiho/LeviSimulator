@@ -4,6 +4,7 @@ import { onBoard, ownsBoard } from "./board";
 import { applyDropCommand } from "../drops/sim";
 import { applyEncounterCommand } from "../encounters/sim";
 import { applyFishnetCommand } from "../fishnet/rules";
+import { applyHutCommand } from "../hut/rules";
 import { applyPrizeDeerCommand } from "../prizeDeer/rules";
 import { applyPikeCommand } from "../pikefrenzy/sim";
 import { applyThingsCommand } from "../things/sim";
@@ -279,6 +280,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "fishnet":
       applyFishnetCommand(s, cmd.cmd);
+      break;
+
+    case "hut":
+      applyHutCommand(s, cmd.cmd);
       break;
 
     case "prizeDeer":

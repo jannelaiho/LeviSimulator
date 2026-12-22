@@ -1,24 +1,12 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
 
-const out = await build({
-  stdin: {
-    contents: `import { useArtStyle } from "./src/art/hooks.ts"; import manga from "./src/art/manga/index.ts"; useArtStyle(manga);
+const out = await buildArt({
+  contents: `import { useArtStyle } from "./src/art/hooks.ts"; import manga from "./src/art/manga/index.ts"; useArtStyle(manga);
       export * as THREE from "three"; export { manga }; export { AIR, airUniforms, setAir, stockAt } from "./src/art/manga/stocks.ts"; export { INK_PASS, PAGE } from "./src/art/manga/page.ts"; export { INK_CLOUD, INK_NIGHT } from "./src/art/manga/ground.ts";
       export const load = () => Promise.all([import("./src/world/snowfall.ts"), import("./src/world/plumes.ts"), import("./src/world/lights.ts"), import("./src/events/fx.ts"), import("./src/fx/spindrift.ts")]);`,
-    resolveDir: new URL("..", import.meta.url).pathname,
-    loader: "ts",
-  },
-  bundle: true,
-  loader: { ".css": "text" },
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
-  format: "esm",
-  platform: "neutral",
-  mainFields: ["module", "main"],
-  write: false,
-  logLevel: "silent",
 });
 const { THREE, manga, INK_PASS, INK_CLOUD, INK_NIGHT, AIR, airUniforms, setAir, stockAt, PAGE, load } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`

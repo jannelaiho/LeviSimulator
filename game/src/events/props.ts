@@ -399,8 +399,8 @@ export class EventProps {
   }
 
   /** `run` 0 stands, about 0.45 walks and 1 gallops. */
-  reindeer(x: number, y: number, z: number, yaw: number, phase: number, run: number, who = 0): void {
-    if (this.gate && !this.gate(this.deerKey, x, y, z)) return;
+  reindeer(x: number, y: number, z: number, yaw: number, phase: number, run: number, who = 0): boolean {
+    if (this.gate && !this.gate(this.deerKey, x, y, z)) return false;
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, 0, "YXZ")), _s.setScalar(DEER_SIZE));
     MOOD.phase = phase / (Math.PI * 2);
     MOOD.v = run < 0.6 ? run * 3.6 : 2.2 + (run - 0.6) * 20;
@@ -408,5 +408,6 @@ export class EventProps {
     MOOD.seed = who;
     const level = BeastBatch.level(Math.hypot(x - this.viewer.x, y - this.viewer.y, z - this.viewer.z));
     this.deer.add(_m, deerPose(POSE, MOOD), RED_NOSED_COATS[who % RED_NOSED_COATS.length], who % 3 === 2 ? COW_ANTLERS : BIG_ANTLERS, level);
+    return true;
   }
 }

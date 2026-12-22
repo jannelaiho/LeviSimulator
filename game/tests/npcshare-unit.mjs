@@ -30,6 +30,11 @@ check(m.validNpcEntries(["l"], 1, near)?.length === 0, "an empty message is a he
 check(m.validNpcEntries(["l", head()], 1, near)?.length === 1, "a bare entry passes");
 check(m.npcInRange(m.NPC_KIND.walker, 15_000) && !m.npcInRange(m.NPC_KIND.walker, 15_001), "a walker is relayed within 150 m of its sender");
 check(m.npcInRange(m.NPC_KIND.skier, 40_000) && !m.npcInRange(m.NPC_KIND.skier, 40_001), "a skier is relayed within 400 m of its sender");
+check(
+  m.npcInRange(m.NPC_KIND.hunter, 40_000) && m.npcInRange(m.NPC_KIND.animal, 40_000),
+  "a lost skier, a hunter and the party's dog are relayed as far as a skier",
+);
+check(!m.npcInRange(m.NPC_KIND.hunter, 40_001) && !m.npcInRange(m.NPC_KIND.person, 15_001), "nothing is relayed without a limit");
 const room = flatSource(new URL("../worker/room.ts", import.meta.url));
 check(room.includes("npcInRange(kind,Math.hypot(a[0]-x,a[2]-z))"), "the room checks the distance by kind");
 check(

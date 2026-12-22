@@ -119,7 +119,9 @@ export class GhostBodies {
 
   dispose(): void {
     this.root.removeFromParent();
-    this.sleds?.geometry.dispose();
-    this.sleds?.dispose();
+    if (!this.sleds) return;
+    this.sleds.geometry.dispose();
+    (this.sleds.material as THREE.Material).dispose();
+    this.sleds.dispose();
   }
 }

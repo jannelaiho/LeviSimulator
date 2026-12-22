@@ -133,7 +133,7 @@ const first = `?style=${ART_STYLES[0].id}`;
     const page = globalThis.document;
     const app = node();
     const frames = [];
-    globalThis.document = { ...page, createElement: node, body: app };
+    globalThis.document = { ...page, createElement: node, getElementById: () => null, body: app };
     stub("requestAnimationFrame", (fn) => frames.push(fn));
     const slot = node();
     mountTitleStyles(slot);

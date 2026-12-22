@@ -1,9 +1,8 @@
 import * as THREE from "three";
-import { MANGA } from "./mode";
 
 // Materials write flat albedo plus a light level instead of shaded colour; the ink pass turns both into ink.
 // Alpha: 0.4..1 is shade..sunlit, 0.3..0 is lamplight. Normal blending pulls alpha towards 1, which stays "sunlit".
-if (MANGA) {
+export function patchChunks(): void {
   const C = THREE.ShaderChunk as Record<string, string>;
   C.fog_fragment = "";
   C.lights_fragment_end += `

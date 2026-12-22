@@ -1,7 +1,8 @@
-import type { Pt } from "../types";
-import type { Builder } from "./roofs";
+import type { Pt } from "../../types";
+import type { Builder } from "../../world/roofs";
+import type { ArtBend } from "../hooks";
 
-export interface Sag {
+interface Sag {
   cx: number;
   cz: number;
   ground: number;
@@ -13,7 +14,7 @@ export interface Sag {
   depth: number;
 }
 
-export function sagOf(pts: Pt[], ground: number, top: number): Sag {
+function sagOf(pts: Pt[], ground: number, top: number): Sag {
   const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
   const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
   let ax = 1,
@@ -35,7 +36,7 @@ export function sagOf(pts: Pt[], ground: number, top: number): Sag {
 }
 
 /** Lets the middle of a building give way: the ridge hangs between its gables and the walls belly out under the load. */
-export function sagPoint(s: Sag, pos: number[], i: number): void {
+function sagPoint(s: Sag, pos: number[], i: number): void {
   const up = pos[i + 1]! - s.ground;
   if (up <= 0.05) return;
   const dx = pos[i]! - s.cx,
@@ -54,7 +55,7 @@ export function sagPoint(s: Sag, pos: number[], i: number): void {
 const EDGE_M = 4.5;
 
 /** Splits long triangles so a bend has vertices to move. The longest edge always splits first, so neighbours still meet. */
-export function subdivide(b: Builder, from: number): void {
+function subdivide(b: Builder, from: number): void {
   const pos = b.pos.splice(from * 3),
     col = b.col.splice(from * 3),
     uv = b.uv.splice(from * 2),
@@ -94,4 +95,9 @@ export function subdivide(b: Builder, from: number): void {
     cut(h, q, r, d + 1);
   };
   for (let i = 0; i < gnd.length; i += 3) cut(v(i), v(i + 1), v(i + 2), 0);
+}
+
+export function sagBuilding(points: Pt[], ground: number, top: number): ArtBend {
+  const s = sagOf(points, ground, top);
+  return { x: s.cx, z: s.cz, split: subdivide, move: (pos, i) => sagPoint(s, pos, i) };
 }

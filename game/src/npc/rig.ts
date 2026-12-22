@@ -1,5 +1,6 @@
 import { loc } from "./localMatrix";
 import * as THREE from "three";
+import { artMaterial, artValue } from "../art/hooks";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box as roundBox } from "../world/mesh";
 import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
@@ -1476,6 +1477,7 @@ function geometries(): THREE.BufferGeometry[] {
     smallGeo(),
     rocketGeo(),
   ];
+  GEOS = artValue("peopleParts", GEOS);
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
   return GEOS;
 }
@@ -1613,6 +1615,7 @@ void main() {`,
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
   };
   m.customProgramCacheKey = () => "npc-crowd-5-pbr";
+  artMaterial("people", m);
   return m;
 }
 

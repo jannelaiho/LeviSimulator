@@ -5,6 +5,7 @@ import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
+import { artMaterial, artModel, artValue } from "../art/hooks";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -60,8 +61,6 @@ import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
 import { ParkingGroup } from "../render/parking";
-import { MANGA } from "../render/manga/mode";
-import { droop, mangaSpruce } from "../render/manga/trees";
 import { FAR_PROPS, type FarTier } from "./farTris";
 import type { KnockKind, TakeableKind } from "./propsTypes";
 export type { KnockKind, TakeableKind } from "./propsTypes";
@@ -1535,10 +1534,11 @@ export class Props {
     const [x, z] = best;
     const g = this.y(x, z);
     this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
+    const tree = artValue("squareTree", { lean: () => 0, starY: 12.3 });
     this.glowB
       .at(x, z)
       .add(
-        new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(MANGA ? 12 * droop(1) + 0.3 : 0, MANGA ? 10.9 : 12.3, 0), color: C("#fff2b0") }]),
+        new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(tree.lean(1), tree.starY, 0), color: C("#fff2b0") }]),
         place(x, g, z, 0, 1, 1, 1, this.m),
       );
     const turns = 7;
@@ -1547,7 +1547,7 @@ export class Props {
       const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
       const a = t * turns * Math.PI * 2;
       const c = MULTI[i % MULTI.length];
-      this.xmasPos.push(x + Math.cos(a) * rad + (MANGA ? 12 * droop(0.14 + t * 0.8) : 0), g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
+      this.xmasPos.push(x + Math.cos(a) * rad + tree.lean(0.14 + t * 0.8), g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
       this.xmasCol.push(c.r, c.g, c.b);
     }
     this.q.addCircle(x, z, 2.9);
@@ -2874,7 +2874,6 @@ float bankNoise(vec2 p) {
       side: THREE.DoubleSide,
       forceSinglePass: true,
     });
-    if (MANGA) Object.assign(flameMat, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending });
     const time = this.flameTime;
     flameMat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = time;
@@ -2897,6 +2896,7 @@ float bankNoise(vec2 p) {
       );
     };
     flameMat.customProgramCacheKey = () => "flame";
+    artMaterial("flames", flameMat);
     return flameMat;
   }
 
@@ -3001,15 +3001,11 @@ const P = {
     return (seed: number, detailed: boolean) => {
       const k = detailed ? seed + 10 : seed;
       let p = cache.get(k);
-      if (!p)
-        cache.set(
-          k,
-          (p = MANGA
-            ? new Proto([{ geo: mangaSpruce(5), color: C("#ffffff"), vertexColors: true }])
-            : detailed
-              ? winterSpruce(100 + seed)
-              : spruceProto(5, 100 + seed)),
-        );
+      if (!p) {
+        const art = artModel("villageSpruce")?.(seed);
+        p = art ? new Proto([{ geo: art, color: C("#ffffff"), vertexColors: true }]) : detailed ? winterSpruce(100 + seed) : spruceProto(5, 100 + seed);
+        cache.set(k, p);
+      }
       return p;
     };
   })(),

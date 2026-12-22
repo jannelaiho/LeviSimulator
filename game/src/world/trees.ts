@@ -1,5 +1,6 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
+import { artMaterial, artModel } from "../art/hooks";
 import { season } from "../season";
 import { alpineModel, loadAlpine } from "./alpine";
 import { surveyM } from "./fell";
@@ -11,8 +12,6 @@ import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
 import { ViewGate } from "../render/viewGate";
 import { TOUCH } from "../ui/device";
-import { MANGA } from "../render/manga/mode";
-import { mangaImpostor, mangaTree } from "../render/manga/trees";
 import { SPRUCE_HD, SPRUCE_LOW, SPRUCE_LOW_FAR, SPRUCE_MID, spruceCrown, type SpruceShape, type SprucePalette } from "./spruce";
 
 const SMALL = 225;
@@ -562,6 +561,7 @@ export class Forest {
   readonly fillColor = { value: new THREE.Color(0.012, 0.03, 0.018) };
   private geos: THREE.BufferGeometry[][] = [];
   private liteGeos: THREE.BufferGeometry[][] | null = null;
+  private styled = false;
   private hdGeos: THREE.BufferGeometry[][] | null = null;
   private lodMeshes: { m: THREE.InstancedMesh; t: TreeType; lod: 0 | 1 | 2 }[] = [];
   densityAt: (x: number, z: number) => number = () => 0;
@@ -803,34 +803,34 @@ export class Forest {
     });
     forestRegistry.current = this;
 
+    const artTree = artModel("tree");
+    this.styled = !!artTree;
     const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => {
-      if (MANGA) {
-        const near = mangaTree(t);
-        const far = mangaTree(t, true);
-        return [near, far, near];
+      if (artTree) {
+        const near = artTree(t, 0);
+        return [near, artTree(t, 1), near];
       }
       const hi = treeGeometry(t, 0);
       return [hi, treeGeometry(t, 1), t === 0 ? treeGeometry(0, 0, undefined, SPRUCE_LOW_FAR) : hi];
     });
     this.geos = geos;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    if (!MANGA)
-      mat.onBeforeCompile = (sh) => {
-        sh.uniforms.uSnowCover = this.snowCover;
-        sh.uniforms.uWind = this.wind;
-        sh.uniforms.uFill = this.fill;
-        sh.uniforms.uFillColor = this.fillColor;
-        sh.fragmentShader = sh.fragmentShader
-          .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
-          .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
-        sh.vertexShader = sh.vertexShader
-          .replace(
-            "#include <common>",
-            "#include <common>\nuniform float uWind; uniform float uSnowCover; uniform float uFill;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
-          )
-          .replace(
-            "#include <color_vertex>",
-            `#include <color_vertex>
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uSnowCover = this.snowCover;
+      sh.uniforms.uWind = this.wind;
+      sh.uniforms.uFill = this.fill;
+      sh.uniforms.uFillColor = this.fillColor;
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
+      sh.vertexShader = sh.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nuniform float uWind; uniform float uSnowCover; uniform float uFill;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
+        )
+        .replace(
+          "#include <color_vertex>",
+          `#include <color_vertex>
 #if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
 {
   vec3 ic = instanceColor.xyz;
@@ -852,10 +852,10 @@ export class Forest {
   vColor.rgb = cc * mix(ic, vec3(il), max(snowy * (1.0 - bare), smoothstep(0.0, 0.3, rime)));
 }
 #endif`,
-          )
-          .replace(
-            "#include <begin_vertex>",
-            `#include <begin_vertex>
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
 #ifdef USE_INSTANCING
 {
   // per-tree silhouette: ragged, asymmetric crown and a slightly curved stem
@@ -882,9 +882,10 @@ export class Forest {
   transformed.z += sway * 0.6 * cos(ph * 0.7);
 }
 #endif`,
-          );
-      };
+        );
+    };
     mat.customProgramCacheKey = () => "tree-wind";
+    artMaterial("trees", mat);
     this.material = mat;
     this.impostorMat = this.makeImpostorMaterial();
     const impGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
@@ -1026,7 +1027,7 @@ export class Forest {
   }
 
   private applyHd(force?: boolean): void {
-    if (MANGA) return;
+    if (this.styled) return;
     const on = force ?? hiDetail();
     this.hdActive = on;
     if (on && !this.requestedModels && typeof window !== "undefined") {
@@ -1048,7 +1049,7 @@ export class Forest {
   }
 
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {
-    const mat = new THREE.MeshLambertMaterial({ map: MANGA ? mangaImpostor() : impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
+    const mat = new THREE.MeshLambertMaterial({ map: artModel("treeCards")?.() ?? impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace(
@@ -1074,6 +1075,7 @@ gl_Position = projectionMatrix * mvPosition;`,
         );
     };
     mat.customProgramCacheKey = () => "tree-impostor";
+    artMaterial("treeCards", mat);
     return mat;
   }
 

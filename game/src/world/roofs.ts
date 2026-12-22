@@ -1,6 +1,6 @@
 // Roofs for town buildings, shaped from the real OSM footprints:
 import * as THREE from "three";
-import { MANGA } from "../render/manga/mode";
+import { artValue } from "../art/hooks";
 import type { Pt, RoofShape } from "../types";
 import { pointInPolygon, signedArea } from "./util";
 
@@ -8,8 +8,10 @@ export const CELL_M = 3;
 export const ATLAS = 8;
 export const PLAIN_UV = 0.5 / ATLAS;
 
-export const SNOW = new THREE.Color(MANGA ? "#f4f6f8" : "#eef3fa");
-export const SNOW_SHADE = new THREE.Color(MANGA ? "#eceff2" : "#d5deea");
+const ROOF_SNOW = artValue("roofSnow", { color: new THREE.Color("#eef3fa"), shade: new THREE.Color("#d5deea"), depth: null });
+export const SNOW = ROOF_SNOW.color;
+export const SNOW_SHADE = ROOF_SNOW.shade;
+const snowDepth = (pitch: number): number => ROOF_SNOW.depth ?? (pitch > 38 ? 0.22 : pitch > 20 ? 0.3 : 0.4);
 const UNDERSIDE = new THREE.Color("#2a1e16");
 
 export class Builder {
@@ -427,7 +429,7 @@ export function gableSection(
   rise: number,
   st: RoofStyle,
 ): void {
-  const snowT = MANGA ? 1.15 : st.pitch > 38 ? 0.22 : st.pitch > 20 ? 0.3 : 0.4;
+  const snowT = snowDepth(st.pitch);
   pitched({ roof: roofB, walls: wallsB, st, info, snowT }, f, a0, a1, b0, b1, y, rise, ["gable", "gable"], { bare: st.bare });
 }
 
@@ -614,7 +616,7 @@ function insetHip(c: Ctx, pts: Pt[], y: number, inset: number, rise: number): bo
 export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number, st: RoofStyle): RoofInfo {
   const info: RoofInfo = { eaves: [], chimneys: [], gables: [], ridgeY: y };
   const tan = Math.tan((Math.max(0, Math.min(60, st.pitch)) * Math.PI) / 180);
-  const snowT = MANGA ? 1.15 : st.pitch > 38 ? 0.22 : st.pitch > 20 ? 0.3 : 0.4;
+  const snowT = snowDepth(st.pitch);
   const c: Ctx = { roof: roofB, walls: wallsB, st, info, snowT };
   const sp = simplify(pts);
   if (st.shape === "flat" || st.pitch < 3) {

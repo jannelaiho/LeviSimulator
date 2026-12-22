@@ -156,15 +156,18 @@ test("a name that is not there is reported with the names that are", () => {
   assert.deepEqual(missing, ["raods", "roads#4"]);
   assert.deepEqual(names, ["asphalt", "manhole", "roads", "sky"]);
 });
-test("everything is back after the draw, also after one that failed, and shadows are drawn again both times", () => {
+test("everything is back after the draw, also after one that failed, and the next picture draws its shadows again", () => {
   const w = world();
   w.win.__gfx.broken = true;
   assert.throws(() => w.draw({ hide: ["roads"], offset: [1280, 720, 100, 50, 320, 180] }), /lost context/);
   assert.deepEqual([w.drawn[0].view, w.drawn[0].shadow, w.head.length], [320, true, 1]);
   assert.ok(Object.values(w.meshes).every((m) => m.layers.mask === 1));
-  assert.ok(w.sun.shadow.needsUpdate && !w.camera.view.enabled);
+  assert.ok(!w.camera.view.enabled);
   w.win.__gfx.broken = false;
   w.win.__pictureView.remove();
+  w.sun.shadow.needsUpdate = false;
+  assert.deepEqual([w.draw({}).seen.length, w.drawn[1].shadow], [4, true]);
+  w.win.__pictureView.remove();
   w.win.__gfx.render();
-  assert.deepEqual([w.drawn[1].seen.length, w.drawn[1].view, w.head.length, "__pictureView" in w.win], [4, null, 0, false]);
+  assert.deepEqual([w.drawn[2].seen.length, w.drawn[2].view, w.head.length, "__pictureView" in w.win], [4, null, 0, false]);
 });

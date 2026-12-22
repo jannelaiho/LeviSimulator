@@ -26,7 +26,7 @@ exec node node_modules/vite/bin/vite.js "$@"
 EOF
 chmod +x "$tmp/bin/npx"
 export PATH="$tmp/bin:$PATH" TMPDIR="$tmp/scratch" E2E_GATE_DIR="$tmp/gate"
-unset E2E_GATE_NEED E2E_GATE_SLOTS
+unset E2E_GATE_NEED E2E_GATE_SLOTS E2E_GATE_HELD
 cd "$tmp/game"
 
 : >tests/e2e/look.mjs
@@ -34,6 +34,9 @@ slots() { env "$@" sh tests/e2e/gate.sh node tests/e2e/look.mjs 2>&1 | sed -n 's
 [[ $(slots E2E_RENDER=software) == 5 ]] || fail 'a look run on software WebGL did not take every slot'
 [[ $(slots E2E_RENDER=gpu) == 1 ]] || fail 'a look run on a GPU did not take one slot'
 [[ $(slots E2E_RENDER=software E2E_GATE_NEED=2) == 2 ]] || fail 'E2E_GATE_NEED was ignored'
+[[ $(env E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/my-look.mjs 2>&1 | grep -c 'for 1 of 5') == 1 ]] || fail 'another script took every slot'
+nested=$(env E2E_RENDER=software sh tests/e2e/gate.sh sh -c 'sh tests/e2e/gate.sh node tests/e2e/look.mjs && echo done' 2>/dev/null & pid=$!; (sleep 20; kill $pid) 2>/dev/null >&2 & wait $pid)
+[[ $nested == done ]] || fail 'a gate inside a gate never ran'
 echo 'PASS look runs go one at a time on software WebGL only'
 
 listening() { node -e 'require("net").connect(process.argv[1], "127.0.0.1").on("connect", () => process.exit(0)).on("error", () => process.exit(1))' "$1"; }

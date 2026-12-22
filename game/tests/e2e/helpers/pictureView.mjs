@@ -42,14 +42,12 @@ export function installPictureView(win, { hide = [], only = [], offset = null })
     const off = all.length ? select(scene) : [];
     count = off.length;
     const masks = off.map((o) => o.layers.mask);
-    const lights = [];
-    if (off.length) scene.traverse((o) => o.isLight && o.castShadow && lights.push(o));
-    const redrawShadows = () => {
-      for (const l of lights) l.shadow.needsUpdate = true;
-    };
+    // the game redraws shadows on some frames only, so a picture could keep those of the one before it
+    scene.traverse((o) => {
+      if (o.isLight && o.castShadow) o.shadow.needsUpdate = true;
+    });
     for (const o of off) o.layers.mask = 0;
     if (offset) camera.setViewOffset(...offset);
-    redrawShadows();
     try {
       return before.call(gfx, scene, camera, outdoor);
     } finally {
@@ -57,7 +55,6 @@ export function installPictureView(win, { hide = [], only = [], offset = null })
         o.layers.mask = masks[i];
       });
       if (offset) camera.clearViewOffset();
-      redrawShadows();
     }
   };
 

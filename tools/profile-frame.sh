@@ -76,7 +76,7 @@ MEM
 
 status=0
 measure "$@" || status=$?
-if [ "$status" -ne 0 ] && grep -Eq 'crashed|CRASHED|has been closed|Timeout [0-9]+ms exceeded' "$log.out"; then
+if [ "$status" -ne 0 ] && grep -Eq 'crashed|CRASHED|has been closed|Timeout [0-9]+ms exceeded|HUD never came up' "$log.out"; then
   cat "$log.out" >&2
   echo "profile-frame: the page crashed or stopped answering; measuring once more" >&2
   status=0

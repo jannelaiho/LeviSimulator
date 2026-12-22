@@ -458,7 +458,7 @@ async function runSteps(page, codes) {
 
 async function takePicture(page, picture, stop) {
   const { hide, only, crop } = picture;
-  if (!hide && !only && !crop) return drawPicture(page, picture, stop);
+  if (!pictures.some((p) => p.hide || p.only || p.crop)) return drawPicture(page, picture, stop);
   await page.evaluate(`(${installPictureView})(window, ${JSON.stringify({ hide, only, offset: crop?.offset })})`);
   try {
     // where the game draws every frame itself, the next ones have to be drawn this way first

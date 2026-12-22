@@ -146,7 +146,8 @@ export class LeftCars {
       for (const [k, c] of this.others) if (c.owner === from) this.others.delete(k);
       this.cameIn.set(from, now);
       const often = !this.asks.ok(from, now / 1000);
-      this.answerAt ||= now + (often ? ASKED_OFTEN_MS : ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS);
+      const at = now + (often ? ASKED_OFTEN_MS : ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS);
+      this.answerAt = this.answerAt ? Math.min(this.answerAt, at) : at;
     } else if (op === "mark") {
       const c = decodeLeft(from, data);
       if (c) this.marked(leftKey(from, c.car), c);

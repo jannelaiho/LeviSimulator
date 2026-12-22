@@ -426,5 +426,23 @@ const sees = (p, others) => {
   ok(stepOut(next, 990, 300) === 300, "being taken somewhere else from a cabin moves nobody");
 }
 
+reset();
+{
+  const [me, nuisance] = [player(1), player(2)];
+  board(me, "north", 100);
+  let still = 0;
+  for (let i = 0; i < 400; i++) {
+    if (i % 5 === 0) nuisance.net.sendQuest("open", "liftstop", ["north", 450]);
+    run(1);
+    if (me.state.liftStall) still++;
+  }
+  ok(still > 10 && still < 60, `a player who keeps stopping a lift stops it once (${still} s)`);
+  me.net.onWelcome("one", false);
+  me.net.onWelcome("two", false);
+  nuisance.net.sendQuest("open", "liftstop", ["north", 450]);
+  run(1);
+  ok(me.state.liftStall, "another room's lift may stand still soon after");
+}
+
 console.log(bad ? `SOME FAILED (${bad})` : "ALL OK");
 process.exit(bad ? 1 : 0);

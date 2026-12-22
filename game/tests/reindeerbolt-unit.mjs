@@ -556,6 +556,7 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
       return seer.glue.stage;
     };
     ok(lie(8) === "loose", "a catch by somebody seen far away since the deer got loose is ignored");
+    ok(lie(0) === "loose", "also when it names no driver");
     ok(lie(8, { near: true }) === "held", "a catch by somebody who has been near is believed");
     ok(lie(77) === "held" && lie(3) === "held", "and so is one told from far away, when its driver has left or was near");
     ok(lie(8, { drop: true }) === "held", "after a dropped connection nobody is doubted");

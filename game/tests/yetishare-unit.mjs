@@ -295,6 +295,42 @@ ok(b.share.role === "idle" && !b.host.ev && b.share.stats.recv === before + 2, "
   room.delete(1);
 }
 
+{
+  const h = host();
+  let here = true;
+  const sh = new S.YetiShare({ self: () => 20, send: () => true, present: () => here, alone: () => false }, h, () => 0.5);
+  const says = (from, op, data, at) => sh.onMsg(from, op, data, at);
+  const open = S.encodeOpen(555, lair());
+  says(10, "open", open, 0);
+  says(40, "done", [555], 1);
+  says(40, "pass", [555, 40], 1);
+  says(40, "open", open, 1);
+  says(40, "done", [555], 1);
+  ok(sh.role === "mirror" && sh.owner === 10 && h.ev, "a stranger can neither end nor take over the yeti of a player who is there");
+  says(5, "open", open, 2);
+  ok(sh.owner === 5, "a lower id that took it over is followed, as its owner does");
+  says(5, "pass", [555, 40], 3);
+  says(40, "done", [555], 4);
+  ok(sh.role === "idle" && !h.ev, "whoever was handed it may end it");
+  says(10, "open", S.encodeOpen(556, lair()), 5);
+  here = false;
+  says(40, "done", [556], 6);
+  ok(sh.role === "idle", "anybody may once its owner has left");
+  here = true;
+  says(10, "open", S.encodeOpen(557, lair()), 7);
+  says(40, "done", [557], 7 + S.SILENT_S + 1);
+  ok(sh.role === "idle", "or has gone silent");
+
+  const mine = host();
+  mine.ev = { lair: lair(), pose: null };
+  const own = new S.YetiShare({ self: () => 20, send: () => true, present: () => true, alone: () => false }, mine, () => 0.5);
+  own.tick(0, 50, null);
+  own.onMsg(40, "done", [own.ev], 1);
+  own.onMsg(5, "done", [own.ev], 1);
+  ok(own.role === "owner" && mine.ev, "nor can anybody end the one I run myself");
+  ok(S.decodeOpen([1, 0, 0, 0, 1e7, 0]).lair.left <= 3600, "no yeti lurks for a whole evening on somebody's word");
+}
+
 if (fail) {
   console.log(`yetishare-unit: ${fail} failed`);
   process.exit(1);

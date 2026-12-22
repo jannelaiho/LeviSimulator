@@ -6,6 +6,7 @@ const { bundleWorld, WORLD_DIR } = await import("./helpers/world.mjs");
 const { questNet } = await import("./helpers/questNet.mjs");
 const g = await bundleWorld(`
 export { ToursGlue } from "../places/levi/content/tours/index.ts";
+export { TourRemotes } from "../places/levi/content/tours/remote.ts";
 export { book, toursOf } from "../places/levi/content/tours/state.ts";
 export { ReindeerRide } from "./src/player/reindeerRide.ts";
 export { applyDriveCommand, driveOf } from "./src/sim/vehicle.ts";
@@ -238,6 +239,20 @@ for (const [id, hour, sled] of [
   const back = open(g.deserialize(g.serialize(t.s)));
   back.run(DT);
   ok(!g.toursOf(back.s).booked, "a finished ride gives no second ticket");
+}
+
+{
+  const r = new g.TourRemotes();
+  const path = { xs: [0, 1000], zs: [0, 0], cum: [0, 1000], len: 1000, closed: false };
+  const waits = (secs) => {
+    for (let i = 0; i < secs; i++) {
+      r.receive(5, "prog", [10, 0, 0, 0, 0, 0, 0]);
+      r.update(1, path, 500, 1000, () => true);
+    }
+    return r.startBusy();
+  };
+  ok(waits(60), "a friend's convoy at the start keeps mine waiting");
+  ok(!waits(240), "but not for ever");
 }
 
 if (bad) process.exit(1);

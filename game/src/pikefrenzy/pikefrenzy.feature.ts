@@ -1,3 +1,5 @@
+import { senderAway } from "../net/heard";
+import { Witness } from "../net/witness";
 import { defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
@@ -18,6 +20,10 @@ const PAID = 1;
 const SKIP_MIN = 30;
 /** witnesses answer after a random wait up to this, so the first one spares the rest; well inside HOLD_S */
 const VOUCH_WAIT_S = 0.5;
+/** whoever lands the giant sits at a hole of the camp */
+const LANDED_M = 400;
+/** game minutes into the frenzy up to which I count as having seen it begin */
+const SAW_START_MIN = 2;
 const CAPTIONS = [
   "Giant pike. First on the ice. Do not ask for the weight, it will only get bigger.",
   "I was there when the pike came up. Ask anyone. Ask the pike.",
@@ -73,6 +79,17 @@ export default defineFeature("pikefrenzy", {
     let skipped = 0;
     let paidDay = 0;
     let vouchAt = Infinity;
+    let sawAll = false;
+    const witness = new Witness(LANDED_M);
+    const missedSome = (): void => {
+      sawAll = false;
+      witness.missedSome();
+    };
+    const welcomeBefore = net.onWelcome;
+    net.onWelcome = (name, resumed) => {
+      welcomeBefore?.(name, resumed);
+      missedSome();
+    };
     const self = (): number => (net.client.isOnline ? net.selfId : 0);
     const winKey = (day: number): string => `${net.client.room}:${day}`;
     const bustle = new Repeat(5, 11);
@@ -108,6 +125,13 @@ export default defineFeature("pikefrenzy", {
       if (op !== "done" || !Number.isInteger(day) || (day !== pf.win?.day && day !== landed)) return;
       const had = landed === day;
       const settled = data[1] === PAID;
+      if (id !== self()) {
+        const camp = ice?.camp;
+        const vouched = data[2] === 1;
+        if (!settled && camp && senderAway(net.remotes.map, id, camp.x, camp.z, LANDED_M)) return;
+        // whoever was here all along heard the claim itself, and needs nobody to vouch for it
+        if (settled && pf.claims.winnerOf(day) <= 0 && (vouched ? sawAll : witness.neverNear(id, nowSec()))) return;
+      }
       const wonHere = pf.claims.won(day) && wonKey === winKey(day);
       if (id !== self() && !wonHere) {
         if (settled) {
@@ -142,7 +166,14 @@ export default defineFeature("pikefrenzy", {
       const cur = pf.win;
       if (!cur || t < cur.start || t >= cur.end) pf.win = pf.forced && t >= pf.forced.start && t < pf.forced.end ? pf.forced : windowAt(t);
       const w = pf.win;
+      if (w !== cur) {
+        sawAll = !!w && net.client.isOnline && t - w.start < SAW_START_MIN;
+        witness.start(nowSec(), sawAll);
+      }
+      if (!net.client.isOnline) missedSome();
+      if (w && ice?.camp) witness.watch(net.remotes.map, nowSec(), ice.camp.x, ice.camp.z);
       if (net.client.isOnline && net.client.room !== room) {
+        missedSome();
         room = net.client.room;
         pf.claims.changeRoom();
         paidDay = 0;
@@ -203,6 +234,7 @@ export default defineFeature("pikefrenzy", {
       gone = true;
       events.pikeTarget = null;
       stopListening();
+      net.onWelcome = welcomeBefore;
       if (ice) {
         ice.giantOdds = 0;
         ice.onGiant = null;

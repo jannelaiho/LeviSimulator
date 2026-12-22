@@ -4,6 +4,7 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
 import type { Net } from "../net";
+import { senderAway } from "../net/heard";
 import type { Avatar } from "../player/avatar";
 import type { Knockable, KnockKind } from "../world/props";
 import { propsRegistry } from "../world/props";
@@ -94,6 +95,8 @@ export interface FootKnockOptions {
   snowball?: SnowballGlue | null;
   ride?: { riding: boolean; gaitState(): { gait: string; v: number } } | null;
 }
+
+const KNOCKER_M = 100;
 
 export class FootKnock {
   readonly snowmen: Snowmen;
@@ -331,6 +334,10 @@ export class FootKnock {
     }
   }
 
+  private tooFar(id: number, at: { x: number; z: number }): boolean {
+    return !!this.o.net && senderAway(this.o.net.remotes.map, id, at.x, at.z, KNOCKER_M);
+  }
+
   private receive(id: number, d: number[]): void {
     this.stats.remote++;
     if (d[0] === 1) {
@@ -341,7 +348,7 @@ export class FootKnock {
       try {
         for (let i = 1; i + 2 < d.length; i += 3) {
           const k = list[d[i]];
-          if (!k) continue;
+          if (!k || this.tooFar(id, k)) continue;
           const [dx, dz] = dirOf(d[i + 1]);
           const spd = (d[i + 2] % 1000) / 10;
           const how = HOW_NAME[Math.floor(d[i + 2] / 1000)] ?? "full";

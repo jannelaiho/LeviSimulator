@@ -8,6 +8,8 @@ export const CONVOY_SEND_S = 0.8;
 export const AURORA_SEND_S = 1.5;
 const STALE_S = 4;
 const KILL_HOLD_S = 7;
+/** nobody holds the start for longer, whatever they say */
+const BUSY_MAX_S = 240;
 
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -31,6 +33,8 @@ export interface RemoteConvoy {
   init: boolean;
   hold: number;
   slot: number;
+  /** seconds at the start */
+  busy: number;
 }
 
 export const MAX_REMOTE_CONVOYS = 2;
@@ -70,7 +74,7 @@ export class TourRemotes {
       while (used.has(slot)) slot++;
       if (slot >= MAX_REMOTE_CONVOYS) return;
       const mk = (): ConvoySled => ({ s: 0, v: 0, x: 0, z: 0, yaw: 0, steer: 0 });
-      c = { id, phase: ph, age: 0, net: [0, 1, 2].map(() => ({ s: 0, v: 0 })), sleds: [mk(), mk(), mk()], init: false, hold: 0, slot };
+      c = { id, phase: ph, age: 0, net: [0, 1, 2].map(() => ({ s: 0, v: 0 })), sleds: [mk(), mk(), mk()], init: false, hold: 0, slot, busy: 0 };
       this.convoys.set(id, c);
     }
     c.phase = ph;
@@ -95,6 +99,7 @@ export class TourRemotes {
     }
     for (const [id, c] of this.convoys) {
       c.age += dt;
+      c.busy = this.atStart(c) ? c.busy + dt : 0;
       if (c.hold > 0) {
         c.hold -= dt;
         if (c.hold <= 0) {
@@ -135,8 +140,12 @@ export class TourRemotes {
   startBusy(): boolean {
     for (const c of this.convoys.values()) {
       if (c.hold > 0) continue;
-      if (c.phase === "brief" || (c.phase === "out" && c.net[2].s < 14) || (c.phase === "back" && c.net[0].s > this.endS - 70)) return true;
+      if (c.busy < BUSY_MAX_S && this.atStart(c)) return true;
     }
     return false;
+  }
+
+  private atStart(c: RemoteConvoy): boolean {
+    return c.phase === "brief" || (c.phase === "out" && c.net[2].s < 14) || (c.phase === "back" && c.net[0].s > this.endS - 70);
   }
 }

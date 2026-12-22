@@ -56,6 +56,9 @@ const FUR_HAT = (l: { hatType: number }): void => {
   l.hatType = 2;
 };
 
+/** Who first sees the team later than this after it got loose may have missed who was near it. */
+const SAW_START_SECS = 3;
+
 export class HuskyRunGlue {
   live: Happening | null = null;
   calmedAt = -1;
@@ -111,7 +114,8 @@ export class HuskyRunGlue {
       this.gained = 0;
       this.approach = 0;
       this.last.t = -1;
-      this.witness.reset();
+      const since = realSecs(time - h.start);
+      this.witness.start(since, since < SAW_START_SECS);
     }
     this.live = h;
     const len = realSecs(h.end - h.start);
@@ -210,7 +214,7 @@ export class HuskyRunGlue {
     const at = (centisecs / 100) * TIME_SCALE;
     const now = this.o.time() - h.start;
     if (!(at >= 0 && at <= h.end - h.start) || at > now + CLOCK_SLACK_SECS * TIME_SCALE) return 0;
-    if (this.witness.doubts(from, centisecs / 100)) return 0;
+    if (this.witness.doubts(from, centisecs / 100) || this.witness.neverNear(from, realSecs(now))) return 0;
     if (this.calmedAt >= 0) {
       if (at < this.calmedAt) this.settle(h, at);
       return 0;
@@ -293,6 +297,7 @@ export default defineFeature("huskyrun", {
     });
     ctx.onFrame("afterNpcs", (f) => {
       time = f.state.time;
+      if (!net.client.isOnline) glue.witness.missedSome();
       glue.update(time, f.pos.x, f.pos.z, f.state.player.mode === "walk" || f.state.player.mode === "ski");
       const news = glue.news.outgoing(f.dt, time);
       if (news && !net.sendQuest("done", HUSKY_QID, news)) glue.news.unsent();

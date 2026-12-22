@@ -105,6 +105,7 @@ const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   let frame;
   const pf = R.feature.mount({
     get: (k) => handles[k],
+    world: { heightAt: () => 0 },
     push: (q) => paid.push(q),
     toast: noop,
     onFrame: (_stage, fn) => (frame = fn),
@@ -274,6 +275,44 @@ newcomer.tick();
 newcomer.net.hearQuest(9, "Nine", "done", "pike", [DAY, 1, 1]);
 newcomer.tick(R.HOLD_S + 0.1);
 ok(!newcomer.paid.length, "and the newcomer is not paid, whoever has the lower id");
+
+const watcher = ({ sawIt = true, at = 5000, who = 9 } = {}) => {
+  const w = player("a");
+  w.ice.camp = { x: 0, z: 0 };
+  const cur = (x) => ({ cur: { x, z: 0, interior: "" } });
+  w.net.remotes.map.set(who, cur(at));
+  w.pf.win = null;
+  w.pf.forced = { day: DAY, start: sawIt ? 5000 : 4900, end: 5200 };
+  for (let i = 0; i < 20; i++) w.tick(1);
+  w.move = (x) => w.net.remotes.map.set(who, cur(x));
+  w.says = (...data) => w.net.hearQuest(who, "Nine", "done", "pike", data);
+  w.taken = () => w.pf.claims.decided(DAY);
+  return w;
+};
+let W = watcher();
+W.says(DAY);
+W.says(DAY, 1);
+W.says(DAY, 1, 1);
+ok(!W.taken(), "nobody far from the lake all along can end the frenzy");
+W = watcher({ at: 50 });
+W.says(DAY);
+ok(W.taken(), "a claim from the camp counts");
+W = watcher({ at: 50 });
+W.move(5000);
+W.tick(1);
+W.says(DAY, 1);
+ok(W.taken(), "so does the reminder of a winner who has gone home since");
+W = watcher();
+W.net.remotes.map.delete(9);
+W.says(DAY);
+ok(W.taken(), "and the claim of somebody whose place is not known");
+W = watcher({ sawIt: false });
+W.says(DAY, 1, 1);
+ok(W.taken(), "who came in the middle believes a witness");
+W = watcher();
+W.net.onWelcome("a", true);
+W.says(DAY, 1);
+ok(W.taken(), "and after a lost connection nobody is doubted");
 
 const s = { stats: { money: 10, fun: 5 } };
 R.applyPikeCommand(s, { type: "pike", kg: 16 });

@@ -1,3 +1,4 @@
+import { HeardLimit } from "../net/heard";
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { audio } from "../audio";
@@ -18,6 +19,7 @@ declare module "../features/context" {
 
 const SEED = 0x6c73;
 const SAY_AGAIN_S = 10;
+const NEXT_STOP_S = 600;
 const STATION_M = 20;
 const BESIDE_M = 60;
 const SAME_LINE_M = 10;
@@ -51,6 +53,7 @@ function createState(ctx: AppContext) {
     stops: new LiftStops((lift, stopped) => ctx.world.stallLift(lift, stopped)),
     seenAt: performance.now(),
     stoppedOn: new Map<string, number>(),
+    toldStop: new HeardLimit<string>(1, NEXT_STOP_S),
     talked: false,
     sayIn: 0,
     sayDone: null as string | null,
@@ -181,7 +184,7 @@ function installSharing(st: StallSt): void {
       st.stops.tick(sinceSeen(st));
       if (op === "done") return st.stops.end(lift);
       if (lift === st.ctx.state().player.liftId) st.sayIn = SAY_AGAIN_S * (1 + Math.random() / 2);
-      if (st.stops.begin(lift, (data[1] as number) / 10)) st.stoppedOn.set(lift, dayOf(st.ctx.state().time));
+      if (!st.stops.known(lift) && st.toldStop.ok(lift) && st.stops.begin(lift, (data[1] as number) / 10)) st.stoppedOn.set(lift, dayOf(st.ctx.state().time));
     }),
   );
   let room = "";
@@ -190,6 +193,7 @@ function installSharing(st: StallSt): void {
     before?.(name, resumed);
     if (room && name !== room) {
       st.stops.clear();
+      st.toldStop = new HeardLimit<string>(1, NEXT_STOP_S);
       st.talked = false;
     }
     room = name;

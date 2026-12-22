@@ -427,6 +427,18 @@ const drive = (p, v) => {
     tick(100_000 + i * 400);
   }
   ok(sent.filter((q) => q[0] === "mark").length <= 6, "somebody who keeps asking does not keep me answering");
+  for (let i = 0; i < 100; i++) {
+    if (i < 5) hear(4, "join", [], 300_000 + i * 10);
+    tick(300_100 + i * 400);
+  }
+  sent.length = 0;
+  hear(4, "join", [], 341_000);
+  hear(5, "join", [], 341_100);
+  for (let i = 0; i < 10; i++) tick(341_200 + i * 400);
+  ok(
+    sent.some((q) => q[0] === "mark"),
+    "nor keeps an answer from somebody new",
+  );
 }
 
 {

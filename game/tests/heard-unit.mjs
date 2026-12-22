@@ -12,7 +12,7 @@ export { LootNet } from "./src/loot/net.ts";
 export { GiveNet } from "./src/social/give.ts";
 export { PlayerGive } from "./src/social/players.ts";`,
 });
-const { senderNear, HeardLimit, LootNet, GiveNet, PlayerGive } = await import(
+const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -34,6 +34,8 @@ const { senderNear, HeardLimit, LootNet, GiveNet, PlayerGive } = await import(
   ]);
   const near = [1, 2, 3, 4, 5].map((id) => senderNear(map, id, 0, 0, 10));
   assert.deepEqual(near, [true, false, false, true, false], "near means outdoors, known, and at the newest place heard");
+  const away = [1, 2, 3, 4, 5].map((id) => senderAway(map, id, 0, 0, 10));
+  assert.deepEqual(away, [false, true, false, false, false], "away means known to be elsewhere, never somebody not placed yet");
 }
 
 {

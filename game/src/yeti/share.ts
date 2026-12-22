@@ -29,6 +29,9 @@ export const SILENT_S = 12;
 export const HANDOFF_M = 15;
 export const HEIR_R = 200;
 const DONE_TRY_S = 10;
+/** two players can take over the same event at once; for this long after it, either may end it for both */
+const RIVAL_S = 30;
+const LEFT_MAX = 3600;
 
 const TAU = Math.PI * 2;
 const wrap = (a: number): number => ((a % TAU) + TAU) % TAU;
@@ -48,7 +51,7 @@ export const encodeOpen = (ev: number, l: Lair): number[] => [
 export function decodeOpen(d: unknown): { ev: number; lair: Lair } | null {
   const v = ints(d, 6);
   if (!v || v[0] <= 0) return null;
-  return { ev: v[0], lair: { x: v[1] / 100, z: v[2] / 100, off: v[3] / 1000, left: Math.max(0, v[4]), lurking: (v[5] & 1) === 1 } };
+  return { ev: v[0], lair: { x: v[1] / 100, z: v[2] / 100, off: v[3] / 1000, left: Math.max(0, Math.min(LEFT_MAX, v[4])), lurking: (v[5] & 1) === 1 } };
 }
 
 export const encodePose = (ev: number, p: Pose): number[] => [
@@ -93,6 +96,7 @@ export class YetiShare {
   owner = 0;
   readonly stats = { sent: 0, recv: 0, passes: 0, claims: 0 };
   private heard = 0;
+  private tookAt = Number.NEGATIVE_INFINITY;
   private beatAt = 0;
   private poseAt = Number.NEGATIVE_INFINITY;
   private sentState = "";
@@ -123,7 +127,7 @@ export class YetiShare {
       this.ev = 0;
     }
     if (this.role === "mirror") {
-      if (!self || now - this.heard > SILENT_S || !this.io.present(this.owner)) this.claim();
+      if (!self || now - this.heard > SILENT_S || !this.io.present(this.owner)) this.claim(now);
       else return;
     }
     const l = this.host.lair();
@@ -189,6 +193,7 @@ export class YetiShare {
     if (op === "done") {
       const v = ints(data, 1);
       if (v && v[0] === this.ev && this.role !== "idle") {
+        if (!this.decides(from, now)) return;
         // An heir tells the room too: a player who heard its first word before the passer's "done" would keep the event.
         if (this.role === "owner") this.ended(this.ev, now, true);
         this.end();
@@ -197,10 +202,11 @@ export class YetiShare {
     }
     if (op === "pass") {
       const v = ints(data, 2);
-      if (!v || v[0] !== this.ev || this.role !== "mirror") return;
+      if (!v || v[0] !== this.ev || this.role !== "mirror" || !this.decides(from, now)) return;
       if (v[1] === self) {
         this.role = "owner";
         this.owner = self;
+        this.tookAt = now;
         this.epoch = this.host.epoch();
         this.host.setMirror(false);
         this.resend();
@@ -244,13 +250,21 @@ export class YetiShare {
       this.handTo = 0;
       this.host.setMirror(true);
     }
+    if (this.role === "mirror" && from > this.owner && !this.decides(from, now)) return;
     this.owner = from;
     this.heard = now;
     if (open) this.host.adopt(open.lair, false);
     if (prog) this.host.show(prog.pose);
   }
 
-  private claim(): void {
+  /** The owner, their heir, or anybody once the owner is gone: only they hand the event on or end it. */
+  private decides(from: number, now: number): boolean {
+    if (this.role === "owner") return from === this.handTo || now - this.tookAt < RIVAL_S;
+    return from === this.owner || !this.io.present(this.owner) || now - this.heard > SILENT_S;
+  }
+
+  private claim(now: number): void {
+    this.tookAt = now;
     this.stats.claims++;
     this.handTo = 0;
     this.role = "owner";

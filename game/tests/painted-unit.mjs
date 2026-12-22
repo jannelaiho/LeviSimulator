@@ -22,6 +22,7 @@ async function load(style) {
     platform: "neutral",
     mainFields: ["module", "main"],
     write: false,
+    loader: { ".css": "text" },
     logLevel: "silent",
     plugins: [
       {

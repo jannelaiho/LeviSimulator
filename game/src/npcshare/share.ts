@@ -73,6 +73,7 @@ const HUNT_NEAR = 150;
 const DOG_CODE = ANIMAL_KINDS.indexOf("dog");
 /** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
 const CROWD_S = 0.4;
+const SLOW_KINDS: ReadonlySet<number> = new Set([NPC_KIND.walker, NPC_KIND.hunter, NPC_KIND.skier]);
 /** seconds I keep sending an NPC after it stops qualifying, so the copies see it walk off instead of freezing */
 const LINGER_S = 8;
 /** seconds between resending a look; looks per message (an "l" must stay under MAX_MSG_BYTES, or NPC_MSG_MAX) */
@@ -548,7 +549,7 @@ export class NpcShare {
       msg.push(e);
       if (p.kind === NPC_KIND.walker) this.stats.walkers++;
     }
-    for (const o of this.owned.values()) if (!o.seen && ((o.kind !== NPC_KIND.walker && o.kind !== NPC_KIND.hunter) || o.t > CROWD_S * 2)) o.lookT = Infinity;
+    for (const o of this.owned.values()) if (!o.seen && (!SLOW_KINDS.has(o.kind) || o.t > CROWD_S * 2)) o.lookT = Infinity;
     const said = this.says.length ? this.addSays(msg, max) : 0;
     if (n + took + said === 0 && this.beatT < BEAT_S) return;
     this.beatT = 0;
@@ -579,14 +580,15 @@ export class NpcShare {
   /** my piste skiers inside my area, nearest a player who cedes it to me first, each at most every CROWD_S */
   private pickSkiers(px: number, pz: number): void {
     const t = this.takers;
-    this.d.npcs.pisteSkiers.shareable((sk) => {
+    this.d.npcs.pisteSkiers.shareable((sk, resting) => {
+      const o = this.owned.get(sk);
+      if (resting && !o) return;
       const at = sk.leader ?? sk;
       if (Math.hypot(at.x - px, at.z - pz) > SKI_R || this.skiCeded(at.x, at.z)) return;
       // every taker in the list is shown the whole area it cedes to me; the nearest only orders the entries
       let d = Infinity;
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - sk.x, t[i + 1] - sk.z));
       if (d > SKI_R + SKI_SEE) return;
-      const o = this.owned.get(sk);
       if (o && o.t < CROWD_S - 0.05) {
         o.idle = 0;
         return;

@@ -11,6 +11,9 @@ import { audio } from "../audio";
 import { angOf, KEPT_LIFE_S, type KnockNet } from "../props/knockNet";
 import { SNOW_ROOM_CAP, SNOW_ROOM_ID } from "./keep";
 
+type Told = "no" | "small" | "kept";
+const toldBy = (d: number[]): Told => ((d[4] & 3) === 3 ? "kept" : "small");
+
 export interface Snowman {
   key: string;
   owner: number;
@@ -26,7 +29,7 @@ export interface Snowman {
   down: number;
   born: number;
   melt: boolean;
-  told: boolean;
+  told: Told;
   listed: boolean;
   mySid: number;
   turn: number;
@@ -130,17 +133,18 @@ export class Snowmen {
       if (c.mySid) this.rename(c, 0, c.mySid, 0);
       if (c.owner !== 0) this.drop(c, false);
       c.listed = false;
-      c.told &&= sameRoom;
+      if (!sameRoom) c.told = "no";
     }
   }
 
   private listed(): void {
     this.gone.length = 0;
     // a full room shows a new snowman without keeping it, so a missing one may still be standing
-    const full = this.list.filter((c) => c.owner !== 0 || c.listed).length >= SNOW_ROOM_CAP;
+    const full = this.list.length >= SNOW_ROOM_CAP;
     for (const c of this.list.slice()) {
-      const wouldKeep = this.o.net?.resumed || c.stage >= 3;
-      if (c.owner === 0 && !c.listed && c.told && wouldKeep && !full) this.drop(c, false);
+      if (c.owner !== 0 || c.listed) continue;
+      if (!full && (c.told === "kept" || (c.told === "small" && this.o.net?.resumed))) this.drop(c, false);
+      else c.told = "no";
     }
     this.announceAll();
   }
@@ -148,8 +152,11 @@ export class Snowmen {
   private echo(d: number[]): void {
     if (d[0] !== 2) return;
     const c = this.list.find((m) => (m.owner === 0 ? m.sid : m.mySid) === d[1]);
-    if (!c) return;
-    c.told = true;
+    if (!c) {
+      if (this.gone.includes(d[1])) this.o.net?.send([4, d[1]], undefined, KEPT_LIFE_S);
+      return;
+    }
+    c.told = toldBy(d);
     if (c.mySid) this.rename(c, 0, c.mySid, 0);
   }
 
@@ -162,6 +169,7 @@ export class Snowmen {
     );
     if (!c) return undefined;
     c.listed = true;
+    c.told = toldBy(d);
     if ((d[4] >> 2) & 8) c.down = 1;
     if (id === SNOW_ROOM_ID) this.rename(c, SNOW_ROOM_ID, d[1], c.sid);
     return c;
@@ -236,7 +244,7 @@ export class Snowmen {
         down: 0,
         born: performance.now(),
         melt: false,
-        told: false,
+        told: "no",
         listed: false,
         mySid: 0,
         turn: 0,
@@ -375,7 +383,7 @@ export class Snowmen {
           down: 0,
           born: performance.now(),
           melt: false,
-          told: mine,
+          told: mine ? toldBy(d) : "no",
           listed: mine,
           mySid: 0,
           turn: d[1],
@@ -460,7 +468,7 @@ export class Snowmen {
     if (relay && net) {
       const how = Math.min(999, Math.round(speed * 10)) + (head ? 2000 : 0);
       net.send(() => [3, c.owner === 0 ? net.selfId : c.owner, c.sid, angOf(dx, dz), how], undefined, KEPT_LIFE_S);
-      if (c.owner === 0 && !head) this.gone.push(c.sid);
+      if ((c.owner === 0 || c.mySid) && !head) this.gone.push(c.mySid || c.sid);
     }
     this.stats.knocked++;
     if (head) {

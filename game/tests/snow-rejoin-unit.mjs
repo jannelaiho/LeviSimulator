@@ -104,7 +104,7 @@ const man = (p, sid, x, stage = 3) => {
     down: 0,
     born: 0,
     melt: false,
-    told: false,
+    told: "no",
     listed: false,
     mySid: 0,
     turn: sid,
@@ -329,6 +329,66 @@ const runWithout = (p, s) => {
   join(e, 3, { resumed: true });
   run(6);
   ok(keys(e) === "me:40=2" && keys(d) === "3:40=2", `but one flattened during a short drop stays gone (${keys(e)})`);
+}
+
+{
+  const [d, e] = fresh(2);
+  const f = fort(e, 30, -10, 2);
+  const c = man(e, 40, -30, 2);
+  run(6);
+  drop(e);
+  expire(2);
+  f.n = 15;
+  c.stage = 3;
+  join(e, 3);
+  run(6);
+  ok(keys(d) === "3:30=15 3:40=3", `begun online and finished offline, they reach the others (${keys(d)})`);
+}
+
+{
+  const [d, e] = fresh(2);
+  fort(e, 30, -10, 2);
+  man(e, 40, -30, 2);
+  run(6);
+  drop(e);
+  expire(2);
+  join(e, 3);
+  run(2);
+  drop(e);
+  join(e, 3, { resumed: true });
+  run(8);
+  ok(keys(d) === "3:30=2 3:40=2", `a second drop before they are announced again does not lose them (${keys(d)})`);
+}
+
+{
+  const [d, e] = fresh(2);
+  fort(e, 30, -10);
+  man(e, 40, -30);
+  run(6);
+  drop(e);
+  expire(2);
+  join(e, 3);
+  const prev = e.net.onQuest;
+  const late = [];
+  e.net.onQuest = (id, ...rest) => late.push([id, ...rest]);
+  run(6);
+  flatten(e, -10);
+  e.men.knock(e.men.list[0], 0, 1, 5, 0, true);
+  e.net.onQuest = prev;
+  for (const m of late) prev(...m);
+  run(8);
+  ok(keys(d) === "" && keys(e) === "", `flattened while the room was handing them back, they are gone for all (${keys(d)})`);
+}
+
+{
+  const [, e] = fresh(2);
+  for (let i = 0; i < 30; i++) room.keep.list.push({ owner: 1, sid: 500 + i, x: 9000 + i * 100, z: 0, p: 3 + 50 * 64, size: 100, born: now, wear: 0, at: now });
+  man(e, 40, -30);
+  run(3);
+  drop(e);
+  join(e, 2, { resumed: true });
+  run(6);
+  ok(keys(e).includes("me:40=3"), "in a room full of snowmen the builder of one more keeps it on a short drop");
 }
 
 {

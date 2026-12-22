@@ -23,6 +23,9 @@ import {
   standingCount,
 } from "../snowman/fortKeep";
 
+type Told = "no" | "small" | "kept";
+const toldBy = (d: number[]): Told => (standingCount(d[5], d[6]) >= FORT_KEEP_MIN ? "kept" : "small");
+
 export interface BuiltFort {
   key: string;
   owner: number;
@@ -35,7 +38,7 @@ export interface BuiltFort {
   hits: Uint8Array;
   pose: Float32Array;
   born: number;
-  told: boolean;
+  told: Told;
   listed: boolean;
   myFid: number;
 }
@@ -121,7 +124,7 @@ export class BuiltForts {
       if (f.myFid) this.rename(f, 0, f.myFid, 0);
       if (f.owner !== 0) this.list.splice(i, 1);
       f.listed = false;
-      f.told &&= sameRoom;
+      if (!sameRoom) f.told = "no";
     }
     this.dirty = true;
   }
@@ -131,17 +134,26 @@ export class BuiltForts {
     // a full room shows a new fort without keeping it, so a missing one may still be standing
     const full = this.list.filter((f) => f.owner !== 0 || f.listed).length >= FORT_ROOM_CAP;
     for (const f of this.list.slice()) {
-      const wouldKeep = this.o.net?.resumed || standingCount(f.n, f.mask) >= FORT_KEEP_MIN;
-      if (f.owner === 0 && !f.listed && f.told && wouldKeep && !full) this.drop(f, false);
-      else this.announce(f);
+      if (f.owner === 0 && !f.listed) {
+        const kept = f.told === "kept" && standingCount(f.n, f.mask) >= FORT_KEEP_MIN;
+        if (!full && (kept || (f.told === "small" && this.o.net?.resumed))) {
+          this.drop(f, false);
+          continue;
+        }
+        f.told = "no";
+      }
+      this.announce(f);
     }
   }
 
   private echo(d: number[]): void {
     if (d[0] !== 7) return;
     const f = this.list.find((e) => (e.owner === 0 ? e.fid : e.myFid) === d[1]);
-    if (!f) return;
-    f.told = true;
+    if (!f) {
+      if (this.gone.includes(d[1])) this.o.net?.send([9, d[1]], undefined, KEPT_LIFE_S);
+      return;
+    }
+    f.told = toldBy(d);
     if (f.myFid) this.rename(f, 0, f.myFid, 0);
   }
 
@@ -154,6 +166,7 @@ export class BuiltForts {
     );
     if (!f) return undefined;
     f.listed = true;
+    f.told = toldBy(d);
     if (id === FORT_ROOM_ID) this.rename(f, FORT_ROOM_ID, d[1], f.fid);
     return f;
   }
@@ -237,7 +250,7 @@ export class BuiltForts {
       hits: new Uint8Array(FORT_SLOTS),
       pose: new Float32Array(FORT_SLOTS * 4),
       born: performance.now(),
-      told: false,
+      told: "no",
       listed: false,
       myFid: 0,
     };
@@ -300,7 +313,8 @@ export class BuiltForts {
           return true;
         }
         f = this.add(mine ? 0 : id, d[1], x, z, d[4] / 1000, n, mask);
-        f.told = f.listed = mine;
+        f.listed = mine;
+        if (mine) f.told = toldBy(d);
       }
       f.n = Math.max(f.n, Math.min(FORT_SLOTS, d[5]));
       this.knockBits(f, d[6], 0, 0, false);
@@ -342,6 +356,7 @@ export class BuiltForts {
     const net = this.o.net;
     if (relay && net) net.send(() => [8, f.owner === 0 ? net.selfId : f.owner, f.fid, f.mask & placedMask(f.n)], `fortknock:${f.key}`, KEPT_LIFE_S);
     if (standingCount(f.n, f.mask) === 0) {
+      if (f.myFid) this.gone.push(f.myFid);
       if (f.owner === 0) this.drop(f, true);
       else this.drop(f, false);
     }

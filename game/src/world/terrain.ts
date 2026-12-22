@@ -2,7 +2,7 @@ import { FLOOD_TINT_GLSL } from "./lights";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";
-import { MANGA } from "../render/manga/mode";
+import { artMaterial, artShader } from "../art/hooks";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
@@ -437,7 +437,6 @@ if (uBare > 0.0) {
   col = mix(col, soil, bareM);
   surfN.xz *= 1.0 - bareM * 0.6;
 }
-if (${MANGA}) surfN.xz *= 0.12;
 diffuseColor.rgb = col;
 `;
 
@@ -582,11 +581,12 @@ vWN = objectNormal;`,
     shader.vertexShader = vs;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\n" + COMMON_F)
-      .replace("#include <map_fragment>", "#include <map_fragment>\n" + SURFACE_F)
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + NORMAL_F)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + EMISSIVE_F);
+      .replace("#include <map_fragment>", "#include <map_fragment>\n" + artShader("snow", SURFACE_F))
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + artShader("snowNormal", NORMAL_F))
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + artShader("snowGlow", EMISSIVE_F));
   };
   mat.customProgramCacheKey = () => (isDetail ? "terrain-detail" : "terrain-base");
+  artMaterial("ground", mat);
   return mat;
 }
 

@@ -50,7 +50,7 @@ export default {
     roomShade: () => [0.04],
     signOrder: () => 5,
     peopleParts: inkParts,
-    squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
+    squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9, girth: 0.2 }),
   },
   materials: {
     ...groundMaterials,

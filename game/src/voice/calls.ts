@@ -115,6 +115,8 @@ export class CallManager {
   private readonly keep = new CallKeep();
   /** whom this player rang, invited or answered by itself, until the server says how it went */
   private asked = 0;
+  /** who rang to go on with the call before the server knew of this player's voice */
+  private answers = 0;
   private home = "";
   private links = 0;
 
@@ -265,7 +267,7 @@ export class CallManager {
     const op = this.st === "out" ? "cancel" : this.st === "in" ? "decline" : "hangup";
     if (this.st === "back") this.withdraw();
     else this.v.net.client.send(["z", op, this.peer]);
-    for (const id of this.members) this.keep.leave(id, this.nickOf(id), this.links, performance.now());
+    for (const id of this.members) this.keep.leave(id, this.nickOf(id), performance.now());
     this.members.clear();
     this.end(this.st === "in" ? "Declined" : "Call ended");
   }
@@ -285,11 +287,11 @@ export class CallManager {
         const nick = String(m[3] ?? this.v.net.remotes.map.get(id)?.nick ?? "Someone").slice(0, 24);
         const group = m[4] === "g";
         this.noticeBreak();
-        if (this.st === "idle" && this.keep.hasLeft(id, nick, this.v.net.client.links, performance.now()))
-          return void this.v.net.client.send(["z", "hangup", id]);
+        if (this.st === "idle" && m[5] === "u" && this.keep.hasLeft(id, nick, performance.now()))
+          return void this.v.net.client.send(["z", group ? "decline" : "hangup", id]);
         if (this.st === "back" && this.keep.expects(id, nick, performance.now())) {
-          this.asked = id;
-          return void this.v.net.client.send(["z", "accept", id]);
+          this.asked = this.answers = id;
+          return this.answerFriend();
         }
         if (this.st !== "idle" || this.dnd || this.v.isMuted(id)) return void this.v.net.client.send(["z", "decline", id, "u"]);
         const ph = this.phone();
@@ -366,10 +368,9 @@ export class CallManager {
         if (this.st === "in" && id === this.peer) this.end(`Missed call from ${this.nick}`), this.missed();
         return;
       case "hangup":
-        if (this.st === "idle") return this.keep.alsoLeft(id);
         if (this.st === "back") return m[3] === "lost" ? this.lose(id) : this.forget(id);
         if (this.st === "live") this.leave(id, m[3] === "lost");
-        else if (id === this.peer) this.end("Call ended");
+        else if (this.st !== "idle" && id === this.peer) this.end("Call ended");
         return;
     }
   }
@@ -434,10 +435,11 @@ export class CallManager {
 
   private readonly here = (id: number, nick: string) => this.v.callable(id) && this.v.net.remotes.map.get(id)?.nick === nick;
 
-  private sayGoodbye(now: number): void {
-    const c = this.v.net.client;
-    const id = c.isOnline ? this.keep.goodbye(this.here, c.links, now) : 0;
-    if (id) c.send(["z", "hangup", id]);
+  private answerFriend(): void {
+    if (this.answers !== this.asked) this.answers = 0;
+    if (!this.answers || !this.v.callable(this.answers)) return;
+    this.v.net.client.send(["z", "accept", this.answers]);
+    this.answers = 0;
   }
 
   private askBack(now: number): void {
@@ -447,7 +449,7 @@ export class CallManager {
     const id = this.keep.pick(net.selfId, this.members, this.here, now);
     if (!id) return;
     this.asked = id;
-    net.client.send(["z", this.st === "live" ? "invite" : "ring", id]);
+    net.client.send(["z", this.st === "live" ? "invite" : "ring", id, "u"]);
   }
 
   private tickBack(now: number): void {
@@ -457,7 +459,8 @@ export class CallManager {
       this.withdraw();
       return this.end("Call ended");
     }
-    this.askBack(now);
+    this.answerFriend();
+    if (!this.answers) this.askBack(now);
     this.render();
   }
 
@@ -484,7 +487,7 @@ export class CallManager {
 
   private end(line: string): void {
     this.stopVideo();
-    this.keep.quit();
+    this.keep.quit(performance.now());
     this.asked = 0;
     this.v.callEnded();
     this.stopTone();
@@ -500,11 +503,8 @@ export class CallManager {
   }
 
   private tick(): void {
+    if (this.st === "idle") return;
     const now = performance.now();
-    if (this.st === "idle") {
-      this.keep.expire(now);
-      return this.sayGoodbye(now);
-    }
     const age = (now - this.t0) / 1000;
     this.noticeBreak();
     this.keep.expire(now);

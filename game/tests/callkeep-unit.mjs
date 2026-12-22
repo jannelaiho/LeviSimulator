@@ -97,7 +97,7 @@ function village(...nicks) {
       callCanSend: () => true,
       linkNow() {},
       showPhone() {},
-      callable: (id) => !!p.tok && p.voiceOn.has(id),
+      callable: (id) => !!p.tok && p.announced && p.voiceOn.has(id),
       lostTouch: (id) => p.voiceOn.delete(id),
     };
     const phone = { isOpen: true, deadReason: "", open: () => p.phoneOpened++, close() {} };
@@ -124,11 +124,16 @@ function village(...nicks) {
   const v = {
     players,
     log,
-    join(p) {
+    join(p, announce = true) {
       const ws = { p };
       conns.set(ws, { a: { id: p.id, s: null, nick: p.nick, fx: FX_GROUP } });
       p.tok = ws;
       p.net.client.links++;
+      p.announced = false;
+      if (announce) v.announce(p);
+    },
+    announce(p) {
+      p.announced = true;
       p.voiceOn.clear();
       p.net.client.send(["a", 1, 0, 0]);
     },
@@ -396,9 +401,55 @@ for (const [how, end] of [
   b.calls.hangup();
   v.join(a);
   v.join(b);
-  v.run(1);
   a.calls.dial(b.id);
   ok(b.calls.st === "in", "both hung up while reconnecting: a new call right away rings");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  const { tok } = b;
+  b.tok = null;
+  a.calls.hangup();
+  b.tok = tok;
+  v.drop(b);
+  v.run(14);
+  ok(v.states() === "idle back", "hanging up on a friend whose connection is dead does not reach them");
+  v.join(b);
+  v.run(TURN_MS / 1000 + 1);
+  ok(v.states() === "idle idle" && a.phoneOpened === 0, `and their game does not ring by itself when they are back (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  c.calls.hangup();
+  for (const p of v.players) v.join(p);
+  v.run(10);
+  ok(v.states() === "live2 live1 idle" && c.phoneOpened === 0, `a friend who hung up while away is not pulled back into a group (${v.states()})`);
+  a.calls.hangup();
+  v.run(1);
+  c.calls.dial(b.id);
+  ok(b.calls.st === "in", "and is not left busy");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.drop(b);
+  v.run(1);
+  a.voiceOn.add(b.id);
+  v.join(b, false);
+  v.run(2);
+  ok(asks(v).includes("Aino ring 2") && !asks(v).includes("Bert accept 1"), "a friend whose voice is not announced yet does not answer too early");
+  v.announce(b);
+  v.run(1);
+  ok(v.states() === "live2 live1", `but as soon as it is (${v.states()})`);
 }
 
 {
@@ -413,7 +464,7 @@ for (const [how, end] of [
   v.run(1);
   ok(b.calls.st === "back", "a hang-up on a dead connection has not reached the friend");
   v.join(a);
-  v.run(2);
+  v.run(TURN_MS / 1000 + 1);
   ok(v.states() === "idle idle" && a.phoneOpened === 0, `but does when the player is back (${v.states()})`);
 }
 

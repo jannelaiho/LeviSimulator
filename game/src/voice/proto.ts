@@ -290,6 +290,7 @@ export const CALL_RING_MIN_MS = 10_000;
 export const CALL_REDIAL_MS = 30_000;
 export const CALL_MAX = 6;
 export const CALL_INVITE_MIN_MS = 2000;
+/** The extra "u" on a decline: not available. On a ring or an invite: the game itself goes on with a call after a break. */
 export type CallOpName = "ring" | "cancel" | "accept" | "decline" | "hangup" | "invite";
 const CALL_OPS = new Set<string>(["ring", "cancel", "accept", "decline", "hangup", "invite"]);
 export interface CallState {
@@ -393,7 +394,7 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       a.s.ringT = now;
       a.s.call = { peer: b.id, st: "out", t: now };
       b.s.call = { peer: a.id, st: "in", t: now };
-      return { toA: ["Z", "ringing", b.id], toB: ["Z", "ring", a.id] };
+      return { toA: ["Z", "ringing", b.id], toB: reason === "u" ? ["Z", "ring", a.id, "", "u"] : ["Z", "ring", a.id] };
     case "invite": {
       if (ca?.st !== "live" || !a.voice) return { toA: ["Z", "fail", bid, "unavailable"] };
       if (!b || b.id === a.id || callOthers(ca).includes(b.id) || !a.group || !b.group) return { toA: ["Z", "fail", bid, "unavailable"] };
@@ -404,7 +405,7 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       if (now - (a.s.noRing?.get(b.id) ?? -Infinity) < CALL_REDIAL_MS) return { toA: ["Z", "fail", bid, "declined"] };
       a.s.invT = now;
       b.s.call = { peer: a.id, st: "in", t: now, g: 1 };
-      return { toA: ["Z", "ringing", b.id], toB: ["Z", "ring", a.id, "g"] };
+      return { toA: ["Z", "ringing", b.id], toB: reason === "u" ? ["Z", "ring", a.id, "g", "u"] : ["Z", "ring", a.id, "g"] };
     }
     case "cancel":
       if (!b || ca?.st !== "out" || ca.peer !== b.id) return {};
@@ -442,8 +443,6 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       if (b.s.noRing.size > 32) for (const [k, t] of b.s.noRing) if (now - t > CALL_REDIAL_MS) b.s.noRing.delete(k);
       return { toB: reason === "u" ? ["Z", "decline", a.id, "u"] : ["Z", "decline", a.id] };
     case "hangup": {
-      // a friend who lost the connection may still wait for this player to go on with the call
-      if (!ca && b && b.id !== a.id) return { toB: ["Z", "hangup", a.id] };
       if (!ca || (ca.st !== "live" && (!b || ca.peer !== bid))) return {};
       const r = leaveCall(a, ca, lookup, now);
       const mine = r.also!.find(([id]) => id === bid);

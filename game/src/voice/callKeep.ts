@@ -5,8 +5,8 @@ export const RETRY_MS = 2_500;
 /** two pairs out of one larger call would never find each other: whoever comes back gives an invitation this long to arrive */
 export const SETTLE_MS = 3_000;
 const RING_MS = 25_000;
-/** a ring can cross the goodbye on its way */
-const CROSSED_MS = 1_500;
+/** longer than KEEP_MS: a friend can notice a dead connection late */
+const LEFT_MS = 60_000;
 
 interface Friend {
   nick: string;
@@ -18,9 +18,6 @@ interface Friend {
 interface Left {
   nick: string;
   until: number;
-  /** the connection over which they were told, 0 when they were away */
-  link: number;
-  told: boolean;
 }
 
 type Reachable = (id: number, nick: string) => boolean;
@@ -28,7 +25,7 @@ type Reachable = (id: number, nick: string) => boolean;
 /** Remembers who dropped out of a call when a connection broke, so that the call can go on when they are back. */
 export class CallKeep {
   private readonly lost = new Map<number, Friend>();
-  /** friends who may not have heard that this player hung up */
+  /** friends this player hung up on: their game may still try to go on with the call by itself */
   private readonly left = new Map<number, Left>();
   private since = 0;
   private nextT = 0;
@@ -49,7 +46,6 @@ export class CallKeep {
 
   expire(now: number): void {
     for (const [id, f] of this.lost) if (now >= f.until) this.lost.delete(id);
-    for (const [id, f] of this.left) if (now >= f.until) this.left.delete(id);
   }
 
   rejoined(id: number): void {
@@ -82,38 +78,21 @@ export class CallKeep {
     this.nextT = now + RETRY_MS;
   }
 
-  /** The player hung up on a friend over connection `link`, which may have been dead without anybody noticing. */
-  leave(id: number, nick: string, link: number, now: number): void {
-    this.left.set(id, { nick, until: now + KEEP_MS, link, told: false });
+  /** The player hung up on a friend, whose connection may have been dead without anybody noticing. */
+  leave(id: number, nick: string, now: number): void {
+    this.left.set(id, { nick, until: now + LEFT_MS });
   }
 
-  /** The player ended the call: friends who are away hear it when they are back. */
-  quit(): void {
-    for (const [id, f] of this.lost) this.left.set(id, { nick: f.nick, until: f.until, link: 0, told: false });
+  /** The player ended the call, also for the friends who are away. */
+  quit(now: number): void {
+    for (const [id, f] of this.lost) this.leave(id, f.nick, now);
     this.lost.clear();
     this.since = this.nextT = 0;
   }
 
-  /** True when a ring from this friend is an attempt to go on with a call the player hung up. */
-  hasLeft(id: number, nick: string, link: number, now: number): boolean {
+  hasLeft(id: number, nick: string, now: number): boolean {
     const f = this.left.get(id);
-    return !!f && f.nick === nick && f.link !== link && now < f.until;
-  }
-
-  /** The friend hung up as well: the next ring from them is a new call. */
-  alsoLeft(id: number): void {
-    this.left.delete(id);
-  }
-
-  /** A friend to tell now that the player hung up, 0 for nobody. */
-  goodbye(reachable: Reachable, link: number, now: number): number {
-    for (const [id, f] of this.left) {
-      if (f.told || f.link === link || !reachable(id, f.nick)) continue;
-      f.told = true;
-      f.until = now + CROSSED_MS;
-      return id;
-    }
-    return 0;
+    return !!f && f.nick === nick && now < f.until;
   }
 
   /** Whom to ask into the call now, 0 for nobody. `members`: who is in the call with this player already. */

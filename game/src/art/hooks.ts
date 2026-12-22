@@ -171,7 +171,7 @@ export interface ArtSquare {
 }
 
 export interface ArtModels {
-  /** More things for the square, placed once the game's own are up. */
+  /** More things for the square, placed after everything of the game's own. */
   squareExtras(square: ArtSquare): THREE.Object3D;
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
   tree(type: number, lod: number): THREE.BufferGeometry | null;

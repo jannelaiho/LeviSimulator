@@ -902,8 +902,6 @@ export class Props {
 
     const t0 = performance.now();
     this.square = this.placeSquare();
-    const extras = artModel("squareExtras")?.(this.squareSpots);
-    if (extras) this.group.add(extras);
     this.placeBusStops();
     this.placeLiftBases();
     this.placeLeviBlackBanner();
@@ -917,6 +915,9 @@ export class Props {
     this.placeEaveLights();
     this.addLampKnockables();
     placeLooks(this.yardKit(), { group: this.group, lights: this.lights });
+    // last: other players' knocked things are found by the order in which props took their places
+    const extras = artModel("squareExtras")?.(this.squareSpots);
+    if (extras) this.group.add(extras);
     this.yardGlowU = glowU;
     propsRegistry.current = this;
     console.info("[world] props", Math.round(performance.now() - t0), "ms", this.counts);

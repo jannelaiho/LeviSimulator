@@ -144,6 +144,14 @@ ok(!on("<b>Hold E</b>: Host a car race · Stuck! <b>S</b> reverse", "<b>Hold E</
     keys.release("E", s);
   }
   ok(!log.includes("steal"), "quick taps never steal");
+  settle();
+  const offGive = g.registerAction({ id: "give", priority: g.PRIORITY.vehicle + 5, label: () => "Give", at: near(1), run: () => !!log.push("give") });
+  t += 0.35;
+  safe();
+  keys.tick(s, (t += 0.016));
+  keys.release("E", s);
+  ok(!log.length, "after a stall, when the button shows an old option, the tap runs nothing");
+  offGive();
   offs[1]();
   settle();
   safe();

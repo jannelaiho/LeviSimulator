@@ -527,6 +527,7 @@ export class ActionKeys {
     if (key === "E") {
       const picked = pick("E", s, now);
       const disp = shownE && now - shownE.t < 0.3 ? list.find((q) => q.a === shownE!.a) : undefined;
+      if (only && !disp) return false;
       const shown = disp ?? picked;
       if (!shown) return false;
       if (!disp && lastPick?.stale) list = ranked(list, s);

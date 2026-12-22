@@ -702,6 +702,7 @@ export class InteriorSystem {
       budS = Infinity,
       freeNear = false;
     e.lay.seats.forEach((st, i) => {
+      if (this.life.playerSeats.has(i)) return;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       if (this.life.seatsTaken.has(i)) {
@@ -756,7 +757,7 @@ export class InteriorSystem {
     if (it.seat >= 0) return null;
     if (t.kind === "seat") {
       const st = e.lay.seats[t.i];
-      if (!st || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null;
+      if (!st || this.life.playerSeats.has(t.i) || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       return d > r ? null : (d / r) * 0.5 * fac(st.x, st.z);
@@ -834,7 +835,7 @@ export class InteriorSystem {
     if (it.seat < 0)
       e.lay.seats.forEach((st, i) => {
         const taken = this.life.seatsTaken.has(i);
-        if ((taken && fk !== `s${i}`) || st.type === "bed") return;
+        if ((taken && fk !== `s${i}`) || st.type === "bed" || this.life.playerSeats.has(i)) return;
         const d = Math.hypot(st.x - it.x, st.z - it.z);
         if (d > (st.y > 0.8 ? 1.7 : 1.1)) return;
         out.push({

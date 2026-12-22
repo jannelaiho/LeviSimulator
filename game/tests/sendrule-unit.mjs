@@ -75,6 +75,37 @@ ok(
   gapTo(me(3, 3, { interior: "v12" }), other(4, 4)) === APART && gapTo(me(3, 3), other(4, 4, 0, "v12")) === APART,
   "indoor and outdoor coordinates are not compared",
 );
+const doorOf = (id) => (id === "v12" ? { x: 1000, z: 500 } : null);
+const gapAt = (mine, ...others) => sendGap(FX_AUDIENCE, 0, mine, others, doorOf);
+const inBar = (x) => me(x, 3, { interior: "v12" });
+ok(
+  gapAt(inBar(3), other(1100, 500)) === 0 && gapAt(me(1100, 500), other(3, 3, 0, "v12")) === 0,
+  "one in a building and one outside its door get the full rate, both ways",
+);
+ok(
+  [
+    [1160, 500],
+    [1000, 660],
+    [1000, -500],
+  ].every(([x, z]) => gapAt(inBar(3), other(x, z)) === APART && gapAt(me(x, z), other(3, 3, 0, "v12")) === APART),
+  "not when the one outside is over 150 m from the door",
+);
+ok(
+  gapAt(inBar(3), other(1200, 500, 20)) === 0 && gapAt(me(1200, 500, { speed: 20 }), other(3, 3, 0, "v12")) === 0,
+  "a car that comes towards the door gets it seconds earlier",
+);
+ok(
+  gapAt(inBar(3), other(1300, 500, 0, "", heliToWire(0, 0, 1))) === 0 && gapAt(me(1300, 500, { vcol: heliToWire(0, 0, 1) }), other(3, 3, 0, "v12")) === 0,
+  "and so does a helicopter, whose state says speed 0",
+);
+ok(
+  gapAt(me(3, 3, { interior: "v7" }), other(4, 4, 0, "v12")) === APART && gapAt(me(3, 3, { interior: "v7" }), other(4, 4)) === APART,
+  "two in different buildings are apart, and so is one whose door is not known",
+);
+ok(
+  gapAt(me(0, 0), other(3, 3, 0, "v12"), other(20, 0)) === 0 && gapAt(inBar(3), other(4, 4, 0, "v7"), other(1100, 500)) === 0,
+  "somebody far away in a building does not hide a near player after them",
+);
 ok(stateDue(true, 100, 0) && !stateDue(false, 100, 0), "near others every change goes out, and nothing without one");
 ok(!stateDue(true, 400, APART) && stateDue(true, 500, APART) && !stateDue(false, 500, APART), "apart a change waits for its turn");
 ok(!stateDue(true, 2900, 3000) && stateDue(true, 3000, 3000), "alone a change waits three seconds");

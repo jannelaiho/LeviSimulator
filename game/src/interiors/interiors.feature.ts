@@ -45,6 +45,7 @@ export default defineFeature("interiors", {
       (id) => net.remotes.map.get(id),
       () => net.selfId,
     );
+    net.doorOf = (id) => interiors.interiorWorld(id)?.door;
     net.interiorFlags = () => interiors.wireFlags();
     net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
     ctx.get("maps").big.others = () => {

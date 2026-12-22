@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { audio } from "../../../game/src/audio";
 import { Repeat } from "../../../game/src/audio/repeat";
 import { defineFeature } from "../../../game/src/features/context";
+import { Claim } from "../../../game/src/events/done";
 import { notify } from "../../../game/src/ui/notif";
 import { registerAction } from "../../../game/src/player/actions";
 import { VILLAGE_SQUARE } from "../../../game/src/sim/hopSpots";
@@ -23,7 +24,8 @@ const ZONE_OFFSET = 60;
 const REWARD = 60;
 /** minutes before its end the craft starts to climb away */
 const LEAVE_MIN = 3;
-const SEEN_KEY = "levi.ufo.photo";
+const PHOTO_KEY = "levi.ufo.photographed";
+const photoId = (s: Sighting): string => `${s.day}:ufo`;
 export const PHOTO_LINE = "👽 UFO on camera: €60 from a tabloid that did not ask any questions.";
 
 const CAPTIONS = [
@@ -48,14 +50,7 @@ export class UfoGlue {
   private x = 0;
   private y = 0;
   private z = 0;
-  /** day of the last photo, so one sighting pays once */
-  photoDay = ((): number => {
-    try {
-      return Number(localStorage.getItem(SEEN_KEY)) || 0;
-    } catch {
-      return 0;
-    }
-  })();
+  private readonly photographed = new Claim(PHOTO_KEY);
 
   constructor(
     private o: {
@@ -71,14 +66,15 @@ export class UfoGlue {
     return this.shown;
   }
 
-  update(time: number, clock: number, px: number, pz: number, playing: boolean, dt = 0): void {
+  /** `time` counts the world's days online, so that friends on different trip days see the same craft. */
+  update(time: number, clock: number, px: number, pz: number, playing: boolean, dt = 0, quiet = false): void {
     const s = this.forced ? this.sighting : ufoAt(time);
     this.sighting = s;
     if (!s) {
       this.hide();
       return;
     }
-    if (!this.forced && playing && this.notified !== s.start) {
+    if (!this.forced && playing && !quiet && this.notified !== s.start) {
       this.notified = s.start;
       notify({
         app: "maps",
@@ -142,7 +138,7 @@ export class UfoGlue {
 
   canPhoto(): boolean {
     const s = this.sighting;
-    if (!s || !this.rig.root.visible || this.photoDay === s.day) return false;
+    if (!s || !this.rig.root.visible || this.photographed.has(photoId(s))) return false;
     const ground = Math.hypot(this.o.camera.position.x - this.x, this.o.camera.position.z - this.z);
     return (
       this.rig.root.position.y < this.o.world.heightAt(this.x, this.z) + ALTITUDE * 3 &&
@@ -152,10 +148,7 @@ export class UfoGlue {
 
   markPhotographed(): void {
     if (!this.sighting) return;
-    this.photoDay = this.sighting.day;
-    try {
-      localStorage.setItem(SEEN_KEY, String(this.photoDay));
-    } catch {}
+    this.photographed.set(photoId(this.sighting));
   }
 
   /** Debug, `__levi.ufo.spawnHere()`: hover one 250 m in front of the camera until `clear()`. */
@@ -163,7 +156,7 @@ export class UfoGlue {
     this.o.camera.getWorldDirection(D);
     this.forced = { x: this.o.camera.position.x + D.x * 250, z: this.o.camera.position.z + D.z * 250 };
     this.sighting = { day: 999999, start: 0, end: 1e9, dx: 0, dz: 0 };
-    this.photoDay = 0;
+    this.photographed.forget();
   }
 
   clear(): void {
@@ -173,14 +166,18 @@ export class UfoGlue {
 }
 
 export default defineFeature("ufo", {
-  after: ["phone"],
+  after: ["events", "net", "phone", "worldClock"],
   mount(ctx) {
     const phone = ctx.get("phone");
+    const events = ctx.get("events");
+    const net = ctx.get("net");
+    const worldClock = ctx.get("worldClock");
     const ufo = new UfoGlue({ world: ctx.world, camera: ctx.camera, fog: () => ctx.scene.fog });
     ctx.scene.add(ufo.rig.root);
     ctx.onFrame("afterNpcs", (f) => {
       const p = f.state.player;
-      ufo.update(f.state.time, f.clock, p.x, p.z, f.playing && !f.paused, f.dt);
+      const time = f.state.time + (net.client.isOnline ? worldClock.dayShift * 1440 : 0);
+      ufo.update(time, f.clock, p.x, p.z, f.playing && !f.paused, f.dt, events.holdSurprises());
     });
     // at the wheel the seat action holds E, so the driver's photo ranks above it (as the Yeti's does)
     for (const [id, priority, driving] of [

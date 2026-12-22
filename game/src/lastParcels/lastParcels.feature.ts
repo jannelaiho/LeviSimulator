@@ -7,6 +7,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { cueHand } from "../hands/cue";
 import type { Ctx } from "../npc/common";
 import { PRIORITY, registerAction } from "../player/actions";
+import { worldMinutes } from "../net/worldMinutes";
 import { onFoot } from "../player/onFoot";
 import { season } from "../season";
 import { eveCandles } from "../season/christmasEve";
@@ -32,6 +33,7 @@ import {
   ROCKETS,
   type Round,
   STEP_REACH_M,
+  waitsForSharedClock,
 } from "./rules";
 import { isHome, lanternSpots } from "./spots";
 
@@ -66,6 +68,7 @@ export class LastParcels {
   private housesFor = -1;
   private houseDoors: number[] = [];
   private lastMinute = -1;
+  private lastShared = false;
   private lastState: SimState | null = null;
   private hush = 0;
   private knocked = -1;
@@ -93,8 +96,10 @@ export class LastParcels {
       if (this.parcel) this.parcel.visible = false;
     }
     const minute = Math.floor(s.time);
-    if (minute !== this.lastMinute) {
+    const shared = !!s.clockShared;
+    if (minute !== this.lastMinute || shared !== this.lastShared) {
       this.lastMinute = minute;
+      this.lastShared = shared;
       this.today = this.events.rules.active(s.time, "lastparcels");
       this.markDone();
       this.layHouses();
@@ -227,7 +232,15 @@ export class LastParcels {
 
   canTake(s: SimState): boolean {
     const h = this.today;
-    return !!h && !this.carrying && !this.finished && this.houses.length > 0 && onFoot(s) && Math.hypot(s.player.x - h.x, s.player.z - h.z) < REACH_M;
+    return (
+      !!h &&
+      !this.carrying &&
+      !this.finished &&
+      this.houses.length > 0 &&
+      onFoot(s) &&
+      Math.hypot(s.player.x - h.x, s.player.z - h.z) < REACH_M &&
+      !waitsForSharedClock(this.round, !!s.clockShared, worldMinutes(Date.now()))
+    );
   }
 
   take(s: SimState): boolean {

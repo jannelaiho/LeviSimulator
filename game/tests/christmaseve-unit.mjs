@@ -102,6 +102,17 @@ M.seasonFrame(helsinki(12, 25, 0), 1);
 ok(M.isUnderWay(round, onDay(14)) && M.isUnderWay(round, onDay(26.9)), "a round goes on after the 24th has ended, three hours past midnight");
 ok(!M.isUnderWay(round, onDay(27)) && !M.isUnderWay(round, onDay(13.9)) && !M.isUnderWay(round, 700), "but not the next day, nor in another world");
 ok(!M.isUnderWay({ ...round, paid: true }, onDay(15)) && !M.isUnderWay(null, onDay(15)), "a paid round is over");
+const unpaidOrPaid = [round, { ...round, paid: true }];
+ok(
+  unpaidOrPaid.every((r) => M.waitsForSharedClock(r, false, onDay(15))),
+  "after a reload the sack is not handed out again before the client is connected",
+);
+ok(
+  unpaidOrPaid.every((r) => !M.waitsForSharedClock(r, true, onDay(15)) && !M.waitsForSharedClock(r, false, onDay(27))) &&
+    !M.waitsForSharedClock({ ...round, day: 1 }, false, onDay(15)) &&
+    !M.waitsForSharedClock(null, false, onDay(15)),
+  "a connected client, an old round and an offline round do not wait",
+);
 ok(M.newRound(5).delivered === 0 && !M.newRound(5).paid, "a new round starts empty");
 
 M.seasonFrame(helsinki(12, 24, 12), 1);

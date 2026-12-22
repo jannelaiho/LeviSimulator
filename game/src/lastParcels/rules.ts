@@ -76,6 +76,10 @@ export function isUnderWay(r: Round | null, now: number): boolean {
   return now >= start && now < start + (END_H - START_H) * 60 + GRACE_MIN;
 }
 
+/** Before the client is connected its clock shows the character's own day, so a round of the shared world is looked up by the real time. */
+export const waitsForSharedClock = (r: Round | null, clockShared: boolean, sharedNow: number): boolean =>
+  !!r && !clockShared && sharedNow >= (r.day - 1) * 1440 && sharedNow < r.day * 1440 + GRACE_MIN;
+
 export const LINES = {
   sit: [
     '"Fourteen houses. Fourteen glasses. It would have been rude."',

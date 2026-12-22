@@ -1,0 +1,232 @@
+import { build } from "esbuild";
+import { installBeasts } from "./helpers/beasts.mjs";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+const out = await build({
+  stdin: {
+    contents: `
+export * from "./src/tokkatutka/board.ts";
+export * from "./src/tokkatutka/share.ts";
+export * from "./src/tokkatutka/trust.ts";
+export * from "./src/tokkatutka/lines.ts";
+export * from "./src/tokkatutka/wire.ts";
+export { Reindeer } from "./src/npc/reindeer.ts";
+export { Vehicles } from "./src/npc/vehicles.ts";
+export { BEASTS } from "./src/npc/beast/list.ts";
+export { installBeast } from "./src/npc/beast/data.ts";
+export * as THREE from "three";
+`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+  define: { "import.meta.env": '{"DEV":false}' },
+});
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBeasts(M);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+const told = (x, z, more = {}) => ({ x, z, ageS: 0, real: true, doubted: false, ...more });
+const drive = (b, from, to, step = 10) => {
+  const heard = [];
+  for (let x = from; from < to ? x <= to : x >= to; x += from < to ? step : -step) {
+    const h = b.hear(x, 0);
+    if (h) heard.push(`${h.what}@${Math.round(h.d)}`);
+  }
+  return heard;
+};
+
+{
+  const w = M.decodeTold(M.encodeTold(told(12.34, -56.78, { ageS: 90, doubted: true })));
+  ok(w.x === 12.34 && w.z === -56.78 && w.ageS === 90 && w.real && w.doubted, "a warning survives the trip");
+  for (const d of [[], [0, 0, 0], [0, 0, 0, 4], [0, 0, -1, 1], [0.5, 0, 0, 1], ["0", 0, 0, 1], [2e6, 0, 0, 1]])
+    ok(!M.decodeTold(d), `refuses ${JSON.stringify(d)}`);
+}
+{
+  const b = new M.Board();
+  b.put(7, "Aino", told(0, 0), 0);
+  ok(drive(b, -1000, -600).length === 0, "too far away to hear it");
+  ok(drive(b, -600, 300).join() === "bell@390", "one bell on the way in, none on the way out");
+  ok(drive(b, 300, -300).length === 0, "none on turning back at once");
+  drive(b, -300, -900);
+  ok(drive(b, -900, 0).length === 1, "it rings again on another trip");
+}
+{
+  const b = new M.Board();
+  b.put(7, "Aino", told(0, 0), 0);
+  ok(drive(b, 200, 390).length === 0, "driving away from it rings nothing");
+  const c = new M.Board();
+  c.put(7, "Aino", told(50, 0), 0);
+  ok(c.hear(0, 0)?.what === "bell", "a parked car right beside it hears it");
+  const own = new M.Board();
+  own.put(M.SELF, "", told(0, 0), 0);
+  ok(drive(own, -600, 600).length === 0, "nobody hears their own bell");
+}
+{
+  const b = new M.Board();
+  b.put(7, "Aino", told(0, 0, { real: false }), 0);
+  ok(drive(b, -600, 300).join() === "bell@390,nothing@10", "a believed lie is found out after passing the place");
+  const c = new M.Board();
+  c.put(7, "Aino", told(0, 0, { real: false, doubted: true }), 0);
+  ok(drive(c, -600, 300).join() === "bell@390", "nobody looks for the reindeer of a known liar");
+}
+{
+  const b = new M.Board();
+  b.put(7, "Aino", told(0, 0, { ageS: 3000 }), 0);
+  b.expire(599_000);
+  ok(b.all.length === 1, "an old warning keeps its own hour");
+  b.expire(600_000);
+  ok(b.all.length === 0, "and ends with it");
+  for (let i = 0; i < 9; i++) b.put(7, "Aino", told(i * 500, 0), i);
+  ok(b.all.length === 3 && b.all.some((w) => w.x === 4000), "a player has at most three, the newest stay");
+}
+{
+  const b = new M.Board();
+  b.put(M.SELF, "", told(0, 0), 0);
+  b.put(7, "Aino", told(10, 0), 5000);
+  ok(b.all.length === 1 && b.all[0].from === M.SELF, "a second warning of the same animals changes nothing");
+  b.put(7, "Aino", told(200, 0, { real: false }), 0);
+  b.put(8, "Veikko", told(205, 0), 0);
+  ok(b.all.length === 2 && b.all[1].from === 8 && b.all[1].real, "real reindeer replace a lie");
+  ok(b.known(260, 0) && !b.known(500, 0), "believed places are known");
+  b.forgetOthers();
+  ok(b.all.length === 1 && b.all[0].from === M.SELF, "another room keeps only my own");
+}
+{
+  const b = new M.Board();
+  b.setBus("herd1", 0, 0);
+  ok(drive(b, -600, 0).length === 1 && drive(b, 0, 100).length === 0, "the bus driver warns about the herd once");
+  b.setBus("herd2", 100, 0);
+  b.hear(0, 0);
+  b.setBus("", 100, 0);
+  ok(!b.known(100, 0) && !b.hear(50, 0), "and stops when the herd is gone");
+}
+{
+  const { doubted, remembered } = M;
+  let lies = 0;
+  const seen = [];
+  for (let i = 0; i < 3; i++) seen.push(doubted((lies = remembered(lies, false))));
+  ok(seen.join() === "false,false,true", "the third lie is one too many");
+  ok(!doubted(remembered(lies, true)), "one true warning is believed again after three lies");
+  for (let i = 0; i < 20; i++) lies = remembered(lies, false);
+  let honest = 0;
+  while (doubted(lies)) (lies = remembered(lies, true)), honest++;
+  ok(honest === 3, "the worst liar needs three");
+  M.saveLies("a", 4);
+  ok(M.loadLies("a") === 4 && M.loadLies("b") === 0, "each character has its own name to lose");
+  store.set("levi.tokkatutka.lies.c", "lots");
+  ok(M.loadLies("c") === 0, "a broken save is a clean start");
+}
+{
+  const texts = [M.pressLine(true, 0, 0), M.pressLine(true, 3, 2), M.pressLine(false, 0, 1), M.pressLine(false, 1, 2), M.pressLine(false, 2, 3)];
+  ok(new Set(texts).size === 5, "each press has its own line");
+  const w = { from: 7, doubted: false };
+  ok(M.heardLine({ what: "bell", w, d: 312 }, "Aino").includes("in 300 m, says Aino"), "the bell says how far and who");
+  ok(M.heardLine({ what: "bell", w, d: 40 }, "Aino").includes("right here"), "or right here");
+}
+{
+  const sent = [];
+  let open = true;
+  const b = new M.Board();
+  const s = new M.TokkaShare(
+    b,
+    (op, data) => open && (sent.push([op, ...data]), true),
+    () => 0,
+  );
+  b.put(M.SELF, "", told(0, 0), 0);
+  b.put(M.SELF, "", told(500, 0), 0);
+  b.put(7, "Aino", told(900, 0), 0);
+  open = false;
+  s.welcome(false, 60_000);
+  s.tick(60_000);
+  open = true;
+  for (let t = 60_500; t < 63_000; t += 500) s.tick(t);
+  ok(sent.map((m) => m[0]).join() === "join,prog,prog", "coming in: asks once, then tells its own two, one at a time");
+  ok(sent[1][3] === 61 && sent[2][1] === 50_000, "with their age");
+  s.asked(70_000);
+  s.asked(70_000);
+  for (let t = 70_000; t < 73_000; t += 500) s.tick(t);
+  ok(sent.length === 5, "two newcomers at once get one answer");
+}
+
+const flat = {
+  features: { roads: [], lifts: [], pistes: [], venues: [], buildings: [] },
+  heightAt: () => 0,
+  isOnRoad: () => true,
+  pisteAt: () => null,
+  collide: () => false,
+};
+const { THREE } = M;
+const ctx = (over = {}) => ({
+  dt: 0.3,
+  px: 0,
+  pz: 0,
+  fill: false,
+  cam: new THREE.Vector3(),
+  frustum: { intersectsSphere: (s) => s.center.z < 0 },
+  bodies: [],
+  obstacles: [],
+  budget: 1,
+  ...over,
+});
+{
+  const seen = { x: 0, z: 0 };
+  const herdAt = (x, z, over) => {
+    const r = new M.Reindeer(flat, 5);
+    Object.assign(r.called, { on: true, x, z });
+    r.stepCalled(ctx(over));
+    return r;
+  };
+  const r = herdAt(300, 300);
+  ok(r.activeCount >= 3 && r.nearest(300, 300, 40, seen) < 40 && Math.hypot(seen.x - 300, seen.z - 300) < 40, "a herd comes to the warned place");
+  const n = r.activeCount;
+  for (let i = 0; i < 9; i++) r.stepCalled(ctx());
+  ok(r.activeCount === n, "and only one herd");
+  ok(herdAt(300, -300).activeCount === 0, "never while the player looks at the place");
+  ok(herdAt(0, -540).activeCount >= 3, "but far down the road it may appear");
+  ok(herdAt(700, 0).activeCount === 0, "not where it would be cleared away again");
+}
+{
+  const road = { id: "r1", kind: "main", width: 7.5, points: Array.from({ length: 61 }, (_, i) => [0, -i * 20]) };
+  const slowest = (warned) => {
+    const t = new M.Vehicles({ ...flat, features: { ...flat.features, roads: [road] } }, 1);
+    t.warned.push(...warned);
+    const v = t.list.find((q) => !q.active);
+    Object.assign(v, {
+      active: true,
+      type: 0,
+      style: 0,
+      wreck: null,
+      slot: -1,
+      v: 11,
+      vmax: 11,
+      x: 1.875,
+      z: 0,
+      yaw: 0,
+      honkT: 0,
+      stopT: 0,
+      cur: { r: 0, i: 0, dir: 1, t: 0 },
+    });
+    let min = 11;
+    for (let i = 0; i < 2500 && v.z > -700; i++) {
+      t.drive(v, { dt: 1 / 30, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [] }, 1e6, 11);
+      min = Math.min(min, v.v);
+    }
+    return { min, end: v.v };
+  };
+  const warned = slowest([0, -400]);
+  ok(slowest([]).min > 10, "village cars keep their speed without a warning");
+  ok(warned.min < 6.5 && warned.min > 4 && warned.end > 10, "they slow down at a warned place and drive on");
+}
+process.exit(bad ? 1 : 0);

@@ -27,6 +27,10 @@ const FALL = { time: 0, seed: 0, flail: 0, head: 0, foldF: 0, foldH: 0, slack: f
 const TAU = Math.PI * 2;
 const HERDS = 4;
 const HERDER = 4;
+const CALL_MAX_M = 555;
+const CALL_CHECK_S = 0.25;
+const CALL_THERE_M = 50;
+const CALL_TAKE_M = 90;
 const VILLAGE = { ...place.core, r: 380 };
 
 interface Deer extends Body {
@@ -136,6 +140,9 @@ export class Reindeer {
   private herdX: number[] = [];
   private herdZ: number[] = [];
   private blockCooldown = 20;
+  /** A place where a driver has warned about reindeer: a herd nobody sees moves there. */
+  readonly called = { on: false, x: 0, z: 0 };
+  private callT = 0;
 
   constructor(
     private world: World,
@@ -279,8 +286,45 @@ export class Reindeer {
     }
   }
 
+  /** The nearest standing animal within `r` metres, its place in `out`. */
+  nearest(x: number, z: number, r: number, out: { x: number; z: number }): number {
+    let best = r;
+    for (const d of this.deer) {
+      if (!d.active || d.dead || d.ridden) continue;
+      const q = dist2(d.x - x, d.z - z);
+      if (q >= best) continue;
+      best = q;
+      out.x = d.x;
+      out.z = d.z;
+    }
+    return best;
+  }
+
+  private stepCalled(c: Ctx): void {
+    this.callT -= c.dt;
+    if (!this.called.on || this.callT > 0) return;
+    this.callT = CALL_CHECK_S;
+    const { x, z } = this.called;
+    if (dist2(x - c.px, z - c.pz) > CALL_MAX_M || this.world.pisteAt(x, z)) return;
+    if (this.deer.some((d) => d.active && dist2(d.x - x, d.z - z) < CALL_THERE_M)) return;
+    if (!c.fill && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) return;
+    for (let h = 0; h < HERDS; h++) {
+      if (!this.deer.every((d) => !d.active || d.herd !== h || this.unwatched(c, d))) continue;
+      for (const d of this.deer) if (d.herd === h) d.active = false;
+      this.herdX[h] = x;
+      this.herdZ[h] = z;
+      this.placeHerd(h, x, z, 3 + this.rng.int(5));
+      return;
+    }
+  }
+
+  private unwatched(c: Ctx, d: Deer): boolean {
+    return !d.fight && !d.crash && !d.blocker && !d.ridden && dist2(d.x - c.px, d.z - c.pz) > CALL_TAKE_M && unseenR(c, d.x, d.y, d.z, 500, 1);
+  }
+
   update(c: Ctx): void {
     const herds = new Set<number>();
+    this.stepCalled(c);
     this.cullDeer(c, herds);
     this.stepHerderGroup(c, herds);
     this.stepBlockers(c);

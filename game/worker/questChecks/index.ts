@@ -20,5 +20,6 @@ import "./rescue";
 import "./roadmoose";
 import "./shotski";
 import "./snowball";
+import "./tokkatutka";
 import "./tours";
 import "./weddingcake";

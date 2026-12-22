@@ -86,7 +86,8 @@ check(r?.op === "open" && f.game?.host === 2 && f.game.bet === 10, "the first ga
 check(f.onMsg(3, "open", open(3, 5), 1) === null && f.game.host === 2, "a second host's game is ignored while the first is alive");
 check(f.onMsg(3, "open", open(2, 78), 1) === null, "only the host announces its game");
 check(f.onMsg(me, "open", open(me, 9), 1) === null, "our own game is not followed");
-check(f.onMsg(2, "open", open(2, 77, { bet: 500 }), 1)?.game.bet === 20, "a stake is capped at the largest one the game offers");
+check(f.onMsg(2, "open", open(2, 77, { bet: 500 }), 1) === null && f.game.bet === 10, "the stake cannot be raised once the game is announced");
+check(new m.MolkkyFollow(() => me).onMsg(2, "open", open(2, 77, { bet: 500 }), 1)?.game.bet === 20, "a stake is capped at the largest one the game offers");
 check(f.onMsg(2, "mark", [2, 77, 1, 120, 500, 100, 200], 2)?.op === "mark", "the host throws for a local");
 const mk = f.onMsg(2, "mark", [2, 77, 0, -314, 640, 12345, -678], 2);
 check(mk && mk.yaw === -0.314 && mk.power === 0.64 && mk.x === 123.45 && mk.z === -6.78, "a throw comes back in radians, a 0..1 power and metres");
@@ -706,6 +707,18 @@ check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "s
   );
   performance.now = perf;
   Date.now = wall;
+}
+
+{
+  const lies = new m.MolkkyFollow(() => me);
+  const two = [{ score: 40, misses: 0, out: false }, ...seats.slice(1, 3)];
+  lies.onMsg(2, "open", open(2, 7, { seats: m.packSeats(two) }), 0);
+  const says = (s, winner, pts = 5) => lies.onMsg(2, "done", [2, 7, 0, a, b, m.packSeats(s), m.resultCode(1, winner), pts], 1);
+  check(says(two, 0) === null, "nobody wins without fifty points");
+  check(says([...two, two[0]], -1) === null, "a result cannot add a seat");
+  check(says(two, -1, 900) === null, "nor score more than the pins give");
+  check(says([{ ...two[0], score: 50 }, ...two.slice(1)], 0)?.winner === 0, "fifty points win");
+  check(says([two[0], ...two.slice(1).map((q) => ({ ...q, out: true }))], 0)?.winner === 0, "and so does the last one left");
 }
 
 if (failures) {

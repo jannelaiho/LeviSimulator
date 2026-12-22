@@ -127,8 +127,10 @@ export interface ArtValues {
   squareTree: { starY: number; girth: number };
   /** Whether a postal carrier with a kick sled does a daily round in the village. */
   postRound: boolean;
-  /** How many of today's snowflakes are drawn, 0 to 1. */
-  flakeShare: number;
+  /** How many flakes are drawn when `amount` of 0 to 1 falls and the graphics tier allows `most`. */
+  flakeCount(amount: number, most: number): number;
+  /** How much of the light under a venue's sign is plain warm lamplight, not the colour of its kind, 0 to 1. */
+  signLightWarmth: number;
   /** Whether the sparks of the New Year show and of players' rockets flicker. */
   rocketFlicker: boolean;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */

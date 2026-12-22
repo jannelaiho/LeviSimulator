@@ -1,3 +1,4 @@
+import { apiAddress } from "../net/serverAddress";
 import { packBody, unpackBody, type CharMeta, type CharStore, type CloudLink, type Packed } from "../profiles/store";
 import { cleanCloudKey, CLOUD_MAX_DATA, keepSent, newCloudKey, type CloudHead, type GetReply, type PutReply } from "./proto";
 
@@ -20,17 +21,6 @@ export interface SyncHost {
 
 type Fetched<T> = { ok: true; v: T } | { ok: false; status: number };
 
-function apiBase(): string {
-  const q = new URLSearchParams(location.search).get("server");
-  const env = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
-  const ws = q || env;
-  if (ws && /^wss?:\/\//.test(ws)) {
-    const u = new URL(ws);
-    return `${u.protocol === "wss:" ? "https:" : "http:"}//${u.host}/api/save`;
-  }
-  return "/api/save";
-}
-
 async function digest(text: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return Array.from(d.slice(0, 16), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -38,7 +28,7 @@ async function digest(text: string): Promise<string> {
 
 export class CloudSync {
   note = "";
-  private base = apiBase();
+  private base = apiAddress("/api/save");
   private busy = new Set<string>();
   private again = new Set<string>();
   private last = new Map<string, number>();

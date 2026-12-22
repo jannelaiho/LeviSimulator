@@ -567,6 +567,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   loimulohi: {
     name: "Flame-grilled salmon (loimulohi)",
+    short: "Grilled salmon",
     price: 27,
     cat: "food",
     energy: 35,

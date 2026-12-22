@@ -621,7 +621,7 @@ export class Coop {
     }
     const fromLeader = id === g.host;
     const yields = g.holderGuessed && fromLeader;
-    if (passes < g.passes && fromLeader && !yields && (g.holder === this.self || g.holder === id)) this.sendRelay(g);
+    if (passes < g.passes && fromLeader && !yields) this.sendRelay(g);
     if ((passes < g.passes && !yields) || (passes === g.passes && !fromLeader) || !g.members.includes(holder)) return;
     g.passes = passes;
     g.holder = holder;

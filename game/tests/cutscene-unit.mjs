@@ -17,6 +17,8 @@ await build({
       `export { legendOf } from "./src/legend/state.ts";`,
       `export { localsHtml } from "./src/legend/locals.ts";`,
       `export * from "./src/cutscene/listen.ts";`,
+      `export { CutscenePlayer } from "./src/cutscene/player.ts";`,
+      `export { PerspectiveCamera } from "three";`,
       `export { PROMOTION, promotionFor } from "./src/cutscene/scenes.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -113,6 +115,47 @@ ok(C.readS("x".repeat(64)) > 4 && C.readS("Hi.") < 1, "a longer line takes longe
     C.problems({ id: "p", giver: "bartender", kind: "meet", shots: [{ s: 2, from: shoulder, say: { who: "giver", text: "x".repeat(60) } }] }).length === 1,
     "a line too short to read is reported",
   );
+}
+
+{
+  const node = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, append() {}, remove() {}, querySelector: node });
+  const doc = globalThis.document;
+  const win = globalThis.window;
+  globalThis.document = { createElement: node, getElementById: () => null, head: node(), documentElement: node(), addEventListener() {} };
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  const from = { at: "giver", eye: [2, 1.6, 2], look: [0, 1.5, 0] };
+  const film = { id: "p", giver: "bartender", kind: "meet", shots: [{ s: 3, from }] };
+  const eyeX = (wall, people) => {
+    const camera = new C.PerspectiveCamera();
+    const player = new C.CutscenePlayer({
+      app: node(),
+      camera,
+      world: { heightAt: () => 0, collide: (p) => wall(p) },
+      quests: { giverActs: new Map(), cast: [], quiet: false },
+      people: () => people,
+      rig: { yaw: 0, pitch: 0, dist: 5 },
+    });
+    player.play(film, C.frameOf(0, 0, 0, -2, 0), () => {});
+    player.frame(0.1);
+    const at = camera.position.clone();
+    player.dispose();
+    return at;
+  };
+  const open = eyeX(() => false, []);
+  ok(near(open.x, 2) && near(open.z, -2), "in an open place the camera stands where the scene is written");
+  ok(eyeX((p) => p.x > 0.8, []).x < 0, "with a wall on that side the camera takes the other side");
+  ok(eyeX(() => false, [{ x: 1, z: -1, r: 0.3 }]).x < 0, "with a bystander in front of the giver the camera takes the other side");
+  globalThis.document = doc;
+  globalThis.window = win;
+}
+{
+  const from = { at: "giver", eye: [0.6, 1.6, 1.6], look: [-1.7, 1.55, 0.4] };
+  const cast = [
+    { key: "a", at: "giver", off: [-1.7, 0.4] },
+    { key: "b", at: "giver", off: [1.8, 0.2], as: "guide" },
+  ];
+  const shots = [{ s: 2, from, say: { who: "Raimo", text: "Moi.", as: "guide" } }];
+  ok(C.problems({ id: "p", giver: "bartender", kind: "promotion", cast, shots }).length === 1, "a stranger in the picture does not stand in for a named local");
 }
 
 const fresh = () => ({ player: {}, stats: {}, quests: { v: 1, active: [], done: {}, total: 0, focus: 0 } });

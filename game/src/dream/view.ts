@@ -44,6 +44,7 @@ export class DreamView {
   private away: THREE.Object3D[] = [];
   private wasShown: boolean[] = [];
   private on = false;
+  private hudHidden = false;
   private prevBg: THREE.Scene["background"] = null;
   private prevRemotes = true;
 
@@ -84,13 +85,14 @@ export class DreamView {
     return this.on;
   }
 
-  frame(s: SimState): void {
-    const d = dreaming(s) ? s.blackout!.dream! : null;
+  frame(s: SimState, playing: boolean, menuOpen: boolean): void {
+    const d = playing && dreaming(s) ? s.blackout!.dream! : null;
     if (!d) {
       if (this.on) this.stop();
       return;
     }
     if (!this.on) this.start();
+    this.hideHud(!menuOpen);
     const fog = this.o.scene.fog as THREE.Fog | null;
     if (fog) {
       fog.color.copy(FOG);
@@ -160,8 +162,14 @@ export class DreamView {
       st.textContent = CSS;
       document.head.append(st);
     }
-    document.documentElement.classList.toggle("dreaming", on);
+    this.hideHud(on);
     subtitles.solo(on);
+  }
+
+  private hideHud(on: boolean): void {
+    if (on === this.hudHidden) return;
+    this.hudHidden = on;
+    document.documentElement.classList.toggle("dreaming", on);
   }
 
   dispose = (): void => {

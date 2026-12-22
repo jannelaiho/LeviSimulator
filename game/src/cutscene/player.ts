@@ -22,8 +22,7 @@ const BRANCHES_M = 1.5;
 const IN_VIEW = 0.8;
 const BLOCKED = 10;
 const HIDDEN = 2;
-/** the giver, who the scene is about */
-const UNSEEN = 5;
+const GIVER_HIDDEN = 5;
 const PLAIN = 3;
 const BEHIND = 4;
 const CLOSE = 1.5;
@@ -250,7 +249,7 @@ export class CutscenePlayer {
       if (d < 1.2 || (dx * lx + dz * lz) / (d * Math.hypot(lx, lz) || 1) < IN_VIEW) continue;
       const y = w.heightAt(x, z);
       const span = 1 - 0.7 / d;
-      const hidden = i ? HIDDEN : UNSEEN;
+      const hidden = i ? HIDDEN : GIVER_HIDDEN;
       if (!this.open(_eye, _to.set(x, y + HEAD_UP, z), span, BODY_R, 0.1)) cost += hidden;
       if (!this.open(_eye, _to.set(x, y + LEGS_UP, z), span, BODY_R, 0.1)) cost += HIDDEN / 2;
       for (const p of this.crowd) {

@@ -78,7 +78,6 @@ const FIND_S = 0.4;
 
 export const readS = (text: string): number => FIND_S + text.length / READ_CPS;
 
-/** Gives every line the time it takes to read. */
 export const paced = (sc: Scene): Scene => ({
   ...sc,
   shots: sc.shots.map((sh) => (sh.say ? { ...sh, s: Math.max(sh.s, Math.round(readS(sh.say.text) * 10) / 10) } : sh)),
@@ -139,7 +138,7 @@ export function problems(sc: Scene): string[] {
     if (sh.say && sh.say.text.length > 0 && sh.s < readS(sh.say.text) - 0.06) out.push(`${sc.id} shot ${i}: ${sh.s} s is too short to read`);
     if (sh.say && sh.from) {
       const who = sh.say.who;
-      const spots = who === "giver" ? [[0, 0]] : (sc.cast ?? []).filter((c) => !c.as || c.as === sh.say!.as).map((c) => c.off);
+      const spots = who === "giver" ? [[0, 0]] : (sc.cast ?? []).filter((c) => c.as === sh.say!.as).map((c) => c.off);
       const seen = spots.some(([r, f]) => shows(sh.from, r, f) && shows(sh.to ?? sh.from, r, f));
       if (!seen) out.push(`${sc.id} shot ${i}: the speaker is not in the picture`);
     }

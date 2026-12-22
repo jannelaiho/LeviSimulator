@@ -5,7 +5,7 @@ import { bindHoldSkip } from "../cutscene/holdSkip";
 import { busDrive } from "../events/busRoute";
 import type { SimState } from "../sim";
 import type { PropVehicle } from "../npc/vehicles";
-import { along, approach, FILM, type Kind, rounded, type Spot, Track, watch } from "./route";
+import { advance, approach, FILM, type Going, type Kind, rounded, type Spot, Track, watch } from "./route";
 import { freezeInput } from "../player/freezeInput";
 
 /** seconds at the start in which keys do not skip, so the key that picked the ride cannot end it */
@@ -19,6 +19,9 @@ const PASS_M = 4;
 /** no car may stand where the ride appears */
 const CLEAR_M = 30;
 const TOP_V = 25;
+const SIGHT_M = 40;
+/** behind a car that does not move, the film ends after this many times its length */
+const PATIENCE = 1.5;
 const AXLE_M = 2;
 const LANE_M = 1.6;
 const LOOKS: Record<Kind, { type: number; color: string }> = { bus: { type: 2, color: "#2f6f4f" }, taxi: { type: 1, color: "#e8c53a" } };
@@ -39,6 +42,7 @@ interface Run {
   track: Track;
   t: number;
   dur: number;
+  going: Going;
   yaw: number;
   cut: { x: number; z: number };
   done: () => void;
@@ -112,7 +116,7 @@ export default defineFeature("roadride", {
       track.at(0, at);
       const yaw = at.yaw;
       return new Promise<void>((resolve) => {
-        run = { kind, s, track, t: 0, dur: FILM[kind].seconds, yaw, cut, done: resolve };
+        run = { kind, s, track, t: 0, dur: FILM[kind].seconds, going: { m: 0, v: TOP_V }, yaw, cut, done: resolve };
       });
     }
 
@@ -139,11 +143,11 @@ export default defineFeature("roadride", {
       bound.hold.frame(dt);
       if (run !== r) return;
       film.frame(dt, bound.hold.holding);
-      const u = Math.min(1, r.t / r.dur);
-      r.track.at(along(u, r.track.total), at);
+      const u = advance(r.going, r.track.total, r.dur, r.t > dt ? ctx.npcs.traffic.roomAhead(car, SIGHT_M) : SIGHT_M, dt);
+      r.track.at(r.going.m, at);
       keepRight(at);
       const y = world.heightAt(at.x, at.z);
-      car.v = dt > 0 ? Math.min(TOP_V, Math.hypot(at.x - car.x, at.z - car.z) / dt) : car.v;
+      car.v = r.going.v;
       car.x = at.x;
       car.y = y;
       car.z = at.z;
@@ -164,7 +168,7 @@ export default defineFeature("roadride", {
       ctx.camera.position.set(eye.x, eye.y, eye.z);
       ctx.camera.up.set(0, 1, 0);
       ctx.camera.lookAt(look3.set(look.x, look.y, look.z));
-      if (u >= 1) end(r);
+      if (u >= 1 || r.t >= r.dur * PATIENCE) end(r);
     });
 
     ctx.onPromptOverride(() => (run ? "" : null));

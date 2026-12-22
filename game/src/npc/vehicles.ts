@@ -308,7 +308,30 @@ const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
 
 export class Vehicles {
   clearAround(x: number, z: number, r: number): void {
-    for (const car of this.list) if (car.active && dist2(car.x - x, car.z - z) < r) car.active = false;
+    for (const car of this.list) {
+      if (!car.active || dist2(car.x - x, car.z - z) >= r) continue;
+      if (car.slot! >= 0) {
+        if (this.fleet) this.fleet.slots[car.slot!].held = false;
+        this.detach(car);
+      }
+      car.active = false;
+      car.wreck = null;
+    }
+  }
+
+  roomAhead(v: PropVehicle, reach: number): number {
+    let free = reach;
+    for (const o of this.list) if (o.active) free = Math.min(free, this.roomTo(v, o, footOf(o), reach));
+    for (const o of this.groomers) if (o.active) free = Math.min(free, this.roomTo(v, o, FOOT[5], reach));
+    if (this.police) free = Math.min(free, this.roomTo(v, this.police, FOOT[6], reach));
+    for (const o of this.props) if (o !== v && o.active) free = Math.min(free, this.roomTo(v, o, o.box, reach));
+    return free;
+  }
+
+  private roomTo(v: PropVehicle, o: NpcTrafficCar, foot: [number, number, number], reach: number): number {
+    if (Math.abs(o.x - v.x) > reach + 10 || Math.abs(o.z - v.z) > reach + 10) return reach;
+    if (o.v > 0.3 && Math.abs(angDiff(v.yaw, o.yaw)) > 2.4) return reach;
+    return sweep(v.x, v.z, v.yaw, v.box, o.x, o.z, o.yaw, foot, 0.3);
   }
 
   activeTrafficCars(out: NpcTrafficCar[] = []): NpcTrafficCar[] {

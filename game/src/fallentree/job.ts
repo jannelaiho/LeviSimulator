@@ -4,7 +4,6 @@ export type Stroke = "hit" | "jam" | "none";
 
 export class TreeJob {
   mine = 0;
-  credit = 0;
   paid = false;
   private others = new Map<string, number>();
   private theirs = 0;
@@ -46,8 +45,9 @@ export class TreeJob {
   }
 
   restore(mine: number): void {
-    if (this.credit > 0 || !Number.isFinite(mine) || mine <= 0) return;
-    this.credit = Math.min(WORK, Math.floor(mine));
+    if (this.mine > 0 || !Number.isFinite(mine) || mine <= 0) return;
+    this.mine = Math.min(WORK, Math.floor(mine));
+    this.dirty = true;
   }
 
   receive(from: string, id: number, theirMine: number): boolean {
@@ -79,6 +79,6 @@ export class TreeJob {
   }
 
   due(): boolean {
-    return this.cleared && !this.paid && this.mine + this.credit >= HELPED;
+    return this.cleared && !this.paid && this.mine >= HELPED;
   }
 }

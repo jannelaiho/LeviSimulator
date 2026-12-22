@@ -89,11 +89,20 @@ ok(race(2) < race(1) && race(4) < race(2), "two players clear it faster than one
 
 const rs = new TreeJob(10);
 rs.restore(7);
-ok(rs.mine === 0 && rs.credit === 7 && rs.outgoing(1) === -1, "a reload keeps credit for my strokes without telling the others again");
-rs.receive("p3", 10, WORK);
-ok(rs.due(), "credited strokes still earn the thanks");
+ok(rs.mine === 7 && rs.work === 7 && rs.outgoing(0.1) === 7, "after a reload my earlier strokes still count here and are told to the others again");
 rs.restore(2);
-ok(rs.credit === 7, "restoring twice changes nothing");
+ok(rs.mine === 7, "restoring twice changes nothing");
+rs.receive("p3", 10, WORK);
+ok(rs.due(), "restored strokes still earn the thanks");
+{
+  const friend = new TreeJob(10);
+  friend.receive("anna", 10, 7);
+  const anna = new TreeJob(10);
+  anna.restore(7);
+  anna.press(beat(1));
+  friend.receive("anna", 10, anna.outgoing(1));
+  ok(friend.work === 8 && anna.work === 8, "a stroke after a reload counts at once on a friend's screen, and nothing counts twice");
+}
 
 const k = new TreeJob(700);
 let t = 0;
@@ -185,6 +194,25 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   c.rec.ok = true;
   c.tree.update(1.1, h, 612.1);
   ok(c.rec.sent.length === 2 && c.rec.sent[1][1] === 1, "a count the relay refused is sent again");
+
+  const kept = new Map();
+  globalThis.localStorage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, v) => kept.set(key, String(v)) };
+  const s = { interior: null, player: { mode: "walk", x: 100, z: 50 } };
+  const realNow = performance.now;
+  let clock = 0;
+  performance.now = () => clock;
+  const visit = (strokes) => {
+    const v = mk();
+    v.tree.update(1, h, 610);
+    for (let i = 0; i < strokes; i++) {
+      clock += STROKE * 1000;
+      v.tree.saw(s);
+    }
+    return v.tree.job.work;
+  };
+  ok(visit(5) === 5 && visit(3) === 8 && visit(0) === 8, "strokes add up over two reloads");
+  performance.now = realNow;
+  delete globalThis.localStorage;
 }
 
 {

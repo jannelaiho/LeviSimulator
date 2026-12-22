@@ -246,7 +246,7 @@ export class FallenTree {
       doneEncounters.add(h.id);
       j.paid = true;
       saveClaimed(CLAIMED_KEY, h.id);
-      const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine + j.credit);
+      const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine);
       this.o.pay(eur, TREE_LINE(eur));
       const sp = this.spot!;
       this.o.say(

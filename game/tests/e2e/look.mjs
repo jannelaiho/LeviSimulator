@@ -313,29 +313,33 @@ async function goOutdoors(page, stop, target) {
     const p = await page.evaluate(`(${PLACES[stop.where]})(window.__levi)`);
     [target.x, target.z] = Array.isArray(p) ? p : [p.x, p.z];
   }
-  const cam = {
+  await page.evaluate(({ x, z, yaw }) => window.__levi.commands.push({ type: "teleport", x, z, yaw }), {
+    ...target,
     yaw: stop.yaw ?? num(opt.yaw) ?? 0,
-    front: stop.front === 1 || (opt.front && stop.front !== 0),
-    dist: stop.dist ?? num(opt.dist),
-    pitch: stop.pitch ?? num(opt.pitch),
-  };
-  await page.evaluate(
-    ({ x, z, cam }) => {
-      const L = window.__levi;
-      L.commands.push({ type: "teleport", x, z, yaw: cam.yaw });
-    },
-    { ...target, cam },
-  );
+  });
   const arrived = await until(page, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, target, 10000);
   if (!arrived) throw new Error(`the player never reached ${stop.where}`);
-  await page.evaluate((cam) => {
-    const rig = window.__levi.rig;
-    rig.yaw = cam.front ? cam.yaw + Math.PI : cam.yaw; // the camera sits behind the rig's yaw, so +PI looks at the avatar's face
-    if (cam.pitch !== null) rig.pitch = cam.pitch;
-    if (cam.dist !== null) rig.dist = cam.dist;
-    rig.autoFollow = false;
-    rig.snap();
-  }, cam);
+}
+
+// without its own numbers a stop gets the game's own camera, never the one the stop before it asked for
+function aimCamera(page, stop, home) {
+  return page.evaluate(
+    (cam) => {
+      const rig = window.__levi.rig;
+      const yaw = cam.yaw ?? rig.yaw;
+      rig.yaw = cam.front ? yaw + Math.PI : yaw; // the camera sits behind the rig's yaw, so +PI looks at the avatar's face
+      if (cam.pitch !== null) rig.pitch = cam.pitch;
+      rig.dist = cam.dist;
+      rig.autoFollow = false;
+      rig.snap();
+    },
+    {
+      yaw: stop.yaw ?? num(opt.yaw) ?? (stop.venue ? null : 0),
+      front: stop.front === 1 || (opt.front && stop.front !== 0),
+      dist: stop.dist ?? num(opt.dist) ?? home.dist,
+      pitch: stop.pitch ?? num(opt.pitch) ?? (stop.venue ? null : home.pitch),
+    },
+  );
 }
 
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -354,6 +358,8 @@ try {
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
   if (!opt.perf && !opt.roots) await suppressDraws(page);
+  // the real sky over Levi would pull the held weather's daylight and wind away
+  if (opt.weather) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
   const query = `&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
@@ -377,6 +383,7 @@ try {
     }, WEATHER[opt.weather]);
   }
 
+  const home = await page.evaluate(() => ({ dist: window.__levi.rig.dist, pitch: window.__levi.rig.pitch }));
   for (const stop of stops) {
     const line_do = [];
     const target = { x: 0, z: 0 };
@@ -390,6 +397,7 @@ try {
       }
       Object.assign(target, await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z })));
     } else await goOutdoors(page, stop, target);
+    await aimCamera(page, stop, home);
     for (const code of opt.do) {
       const wait = /^(wait|frames):(\d+)$/.exec(code);
       if (wait) {

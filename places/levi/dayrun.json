@@ -1,0 +1,19 @@
+{
+  "courses": [
+    { "id": "piste23490941", "title": "Morning coffee run", "rule": "time" },
+    { "id": "piste33513173", "title": "Look, no brakes", "rule": "glide" },
+    { "id": "piste1378406771", "title": "Frequent flyer", "rule": "air" },
+    { "id": "ks:r27702829:b", "title": "Granny is late for the shop", "rule": "time" },
+    { "id": "piste33514511", "title": "Stay upright, please", "rule": "falls" },
+    { "id": "piste33513160", "title": "Ice for breakfast", "rule": "glide" },
+    { "id": "piste1574240096", "title": "The long way down", "rule": "time" },
+    { "id": "piste33513170", "title": "Knees of a teenager", "rule": "falls" },
+    { "id": "piste33514506", "title": "Feet off the ground", "rule": "air" },
+    { "id": "piste110306581", "title": "Top to bottom", "rule": "time" },
+    { "id": "ks:r27702607:a", "title": "Post office closes at four", "rule": "time" },
+    { "id": "piste33513164", "title": "The brake is for tourists", "rule": "glide" },
+    { "id": "piste23491069", "title": "Carry the eggs home", "rule": "falls" },
+    { "id": "piste33513167", "title": "Straight down, says the uncle", "rule": "time" },
+    { "id": "piste33513172", "title": "Every bump counts", "rule": "air" }
+  ]
+}

@@ -1,5 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import ghostPisteIds from "./ghost-pistes.json";
+import { dayOf } from "../src/daily/clock";
+import { plausibleScore } from "../src/dayrun/plan";
 import { cleanRoom } from "../src/net/protocol";
 import {
   GHOST_ID_RE,
@@ -37,6 +39,7 @@ import {
   type SubmitResult,
   type SummaryReply,
 } from "../src/scores/proto";
+import { dayCourse, type DayExec, dayOpen, migrateDayRuns, putDayRun, readDay } from "./dayrunDb";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -70,6 +73,7 @@ export class Scores extends DurableObject<Env> {
   private keyRate = new Map<string, Bucket>();
   private ipRate = new Map<string, Bucket>();
   private pruned = 0;
+  private readonly exec: DayExec = (q, ...args) => this.sql.exec<Row>(q, ...args).toArray();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -86,6 +90,7 @@ export class Scores extends DurableObject<Env> {
       PRIMARY KEY(piste, who)) WITHOUT ROWID`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS ghosts_rank ON ghosts(piste, time)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS ghosts_who ON ghosts(who)`);
+    migrateDayRuns(this.exec);
   }
 
   private get localTest(): boolean {
@@ -115,12 +120,14 @@ export class Scores extends DurableObject<Env> {
       if (path === "/ghost/index") return this.ghostIndex();
       if (path === "/ghost") return await this.ghostList(url.searchParams.get("p"), who);
       if (path === "/ghost/run") return await this.ghostRun(url.searchParams.get("p"), url.searchParams.get("id"));
+      if (path === "/dayrun") return this.dayGet(url.searchParams, who, now);
       return err(404, "Not found");
     }
     if (req.method !== "POST") return err(405, "Method not allowed");
     if (!keyOk) return err(400, "Missing score key");
     if (path === "/debug/fill") return this.debugFill(url.searchParams.get("b"), Number(url.searchParams.get("n")) || 0, now);
     if (path === "/ghost") return this.ghostPut(req, key, char, now);
+    if (path === "/dayrun") return this.dayPut(req, key, char, now);
     if (path !== "/") return err(404, "Not found");
     return this.submit(req, key, now);
   }
@@ -358,6 +365,40 @@ export class Scores extends DurableObject<Env> {
     const mine = this.sql.exec<Row>(`SELECT time FROM ghosts WHERE piste = ? AND who = ?`, piste, who).toArray()[0];
     const rank = mine ? 1 + Number(this.sql.exec<Row>(`SELECT COUNT(*) AS n FROM ghosts WHERE piste = ? AND time < ?`, piste, Number(mine.time)).one().n) : 0;
     return json({ ok: improved && !!mine, rank } satisfies GhostPutReply);
+  }
+
+  private dayGet(q: URLSearchParams, who: string, now: number): Response {
+    const day = Number(q.get("d"));
+    const course = dayCourse(q.get("k"));
+    if (!course || !dayOpen(day, dayOf(now))) return err(400, "No such run");
+    return json(readDay(this.exec, day, course.id, who, q.get("g") === "1"));
+  }
+
+  private async dayPut(req: Request, key: string, char: string, now: number): Promise<Response> {
+    const wall = Date.now();
+    if (!this.take(this.keyRate, `d${key}`, 4, 20_000, wall)) return err(429, "Easy now. One run at a time.");
+    if (!this.localTest && !this.take(this.ipRate, `d${req.headers.get("cf-connecting-ip") ?? "local"}`, 12, 5000, wall))
+      return err(429, "Lots of runs from your network. Try again in a bit.");
+    if (!SCORE_CHAR_RE.test(char)) return err(400, "Bad character id");
+    if (Number(req.headers.get("content-length") ?? 0) > GHOST_BODY_MAX) return err(413, "Too much.");
+    let body: Record<string, unknown> | null;
+    try {
+      const text = await req.text();
+      if (text.length > GHOST_BODY_MAX) return err(413, "Too much.");
+      body = JSON.parse(text) as Record<string, unknown> | null;
+    } catch {
+      return err(400, "Bad request");
+    }
+    const day = body?.d;
+    const course = dayCourse(body?.k);
+    if (!course || !dayOpen(day, dayOf(now))) return err(400, "That run is over");
+    const time = typeof body?.t === "number" ? Math.round(body.t * 100) / 100 : NaN;
+    const score = typeof body?.v === "number" ? Math.round(body.v * 100) / 100 : NaN;
+    const run = unpackRun(body?.r, time);
+    if (!run || !plausibleRun(run) || !plausibleScore(course.rule, time, score)) return err(400, "That does not look like a run");
+    const who = await hashWho(key, char);
+    putDayRun(this.exec, { day, id: course.id, who, nick: cleanNick(body?.nick) || "Tourist", score, time, run: body?.r as string, ts: now });
+    return json(readDay(this.exec, day, course.id, who, false));
   }
 
   private ghostIndex(): Response {

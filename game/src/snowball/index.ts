@@ -342,7 +342,8 @@ export class SnowballGlue {
     });
     registerAction(
       roundScoop(
-        (s) => TOUCH && this.inRound() && this.canScoop(s),
+        () => TOUCH && this.inRound(),
+        (s) => this.canScoop(s),
         (s) => this.startScoop(s, false, false),
       ),
     );

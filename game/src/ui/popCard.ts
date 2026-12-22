@@ -7,6 +7,7 @@ export interface PopCard {
 }
 
 let hideShown: (() => void) | null = null;
+export const popCardOpen = (): boolean => hideShown !== null;
 
 export function popCard(card: HTMLElement, showS: number): PopCard {
   let open = false;

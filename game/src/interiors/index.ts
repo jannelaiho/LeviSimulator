@@ -17,7 +17,7 @@ import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SONG_TIP } from "../sim/party";
 import { SIPS } from "../sim/carry";
-import type { CameraRig } from "../player/cameraRig";
+import { type CameraRig, overHead } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { remoteHands, type RemoteHandGate } from "../net/remotes";
 import { clearHeld } from "../hands/pose";
@@ -1477,7 +1477,7 @@ export class InteriorSystem {
       }
     }
     let cx = tgt.x + sx * dist,
-      cy = tgt.y + sy * dist,
+      cy = overHead(tgt.y, sy, dist, ceil),
       cz = tgt.z + sz * dist;
     const floor = e.col.floorAt(cx, cz) + 0.35;
     if (cy < floor) cy = floor;

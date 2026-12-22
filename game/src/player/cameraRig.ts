@@ -22,8 +22,17 @@ const HEAD_CLEAR = 1.0;
 const PULL_IN = 9;
 const PULL_IN_FAR = 3;
 const LIFT_RATE = 9;
+const CEILING_GAP = 0.25;
 const AIM_LEAST = 0.45;
 const NO_FACE_PITCH = 1.15;
+
+/** How high the camera goes in a room: with a wall right behind the player it climbs over the head instead of into it. */
+export function overHead(eyeY: number, sinPitch: number, dist: number, ceiling: number): number {
+  const flat = eyeY + sinPitch * dist;
+  if (dist >= HEAD_CLEAR) return flat;
+  const back = dist * dist * (1 - sinPitch * sinPitch);
+  return Math.max(flat, Math.min(eyeY + Math.sqrt(HEAD_CLEAR * HEAD_CLEAR - back), ceiling - CEILING_GAP));
+}
 
 export class CameraRig {
   yaw = 0;

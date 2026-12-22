@@ -42,10 +42,10 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
 | Rooms indoors | `values.roomPlan` (wall colours, lamps; a room's `built` says what floor, walls and ceiling are made of, so new colours alone never change the construction), `values.lampBeat`, `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze`, `materials.danceFloor`, `materials.panorama` (the view from the fell-top restaurant) |
 | Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `paving`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
-| Paint that follows the slope | `onWorld`: `bakeSlopes` from [slopeMap.ts](slopeMap.ts), then `HILL_GLSL` (which way the fell falls, how steeply) and `RUN_GLSL` (the way a piste goes, metres from its middle line) with `slopeUniforms` |
 | Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks` (the village event), `rocketSparks` and `rocketStreaks` (New Year and players' rockets, with [burst.ts](burst.ts)), `signHalo`; `shaders.villageLight`; `values.stormFogTint`, `values.flakeShare`, `values.rocketFlicker` |
 | Roofs lower than the game's | set `feet` on what `bendBuilding` returns; people and loot are then drawn standing there ([drawnRoofs.ts](../world/drawnRoofs.ts)) |
 | More things in the village | `models.villageExtras`: ask `free()` for a clear spot, then `stand()` claims it |
+| Paint that follows the slope | `onWorld`: `bakeSlopes` from [slopeMap.ts](slopeMap.ts), then `HILL_GLSL` (which way the fell falls, how steeply) and `RUN_GLSL` (the way a piste goes, metres from its middle line and along it) with `slopeUniforms` |
 | A postal carrier with a kick sled who does a daily round | `values.postRound` ([postround](../postround)) |
 | The board over each venue's door | `models.venueBoard` |
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |

@@ -37,6 +37,8 @@ const CASES = [
   ["huntparty", "done", [8, 7, 1, 0, 0, 1800, 4], inBar, [8, 7, 2, 0, 0, 1800, 4]],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeOn: true }, outdoors, { ...far, peeOn: true }, { ...outdoors, peeT: 1 }],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeT: 1e6 - 10 }, { ...inBar, peeT: 1e6 - 10 }],
+  ["contest", "prog", ["derby:1000", 3, 900], unseen, ["derby:1000", 3], ["derby:x", 3, 900], ["derby:1000", 201, 900]],
+  ["contest", "done", ["3:slalom:0", 3245], unseen, ["3:slalom:0", 0], ["3:storm:0", 3245]],
   ["congaline", "roster", [ME, 1, 8], outdoors, unseen, [8, 1, ME], [ME, 1, ME]],
   ["bolt", "done", [600, 5, 0, 0], unseen, [600, 5, 0], [600, 5, 0, -1]],
   ["nuutti", "open", [3], outdoors, inBar, unseen, [-1], ["a"], [3, 1]],

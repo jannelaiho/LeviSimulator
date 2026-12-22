@@ -11,6 +11,7 @@ import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 import { CLUB_DOOR, clubConcept } from "../sim/clubs";
+import { CONGA_NPC_MAX } from "../sim/conga";
 import type { Role } from "./talk";
 import { OUT as WALL, slideSolidMove, wallsOf, type WallMem, type Walls } from "./walls";
 import { Sitters, type SitState } from "./sitters";
@@ -1109,7 +1110,7 @@ export class Pedestrians {
   private pcLX = NaN;
   private pcLZ = 0;
   pcOffset = 0;
-  pcCap = 14;
+  pcCap = CONGA_NPC_MAX;
   pcMood = 0.5;
   onConga: ((ev: "join" | "leave", b: Body, why: "joined" | "far" | "stop") => void) | null = null;
   private pcTail = { x: 0, z: 0, d: 0, leader: null as unknown };

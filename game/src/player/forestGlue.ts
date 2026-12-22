@@ -36,6 +36,7 @@ const SELFIE: Record<string, string> = {
   raven: "Frostagram: a raven in shot. It has already judged your filter.",
   capercaillie: "Frostagram: a capercaillie! Finnish hunters will be jealous for weeks.",
   dog: "Frostagram: you and a hunting spitz. Best friends for eleven seconds.",
+  moose: "Frostagram: you and a moose. You are the small one looking nervous.",
   reindeer: "Frostagram: you and the herd. The herder is not in the mood for a group photo.",
 };
 

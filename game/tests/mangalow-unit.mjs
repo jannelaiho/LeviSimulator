@@ -27,11 +27,11 @@ const ok = (condition, message) => {
 };
 
 const today = await load("today");
-ok(today.artOwnsScreen() === false, "today's look keeps the canvas's own edge smoothing");
+ok(today.artOwnsScreen(true) === false, "today's look keeps the canvas's own edge smoothing");
 
 const { THREE, artOwnsScreen, useArtStyle, manga, AIR } = await load("manga");
 useArtStyle(manga);
-ok(artOwnsScreen() === true, "manga draws the picture itself, so the canvas is made without edge smoothing");
+ok(artOwnsScreen(true) === true, "manga draws the picture itself, so the canvas is made without edge smoothing");
 
 const renderer = { uploads: 0, setRenderTarget() {}, clear() {}, render() {}, initTexture: () => renderer.uploads++ };
 const frame = {

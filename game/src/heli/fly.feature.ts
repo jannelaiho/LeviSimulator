@@ -277,7 +277,7 @@ const onAfterStep = (k: Fly, t: TickInfo): void => {
   if (!k.flight) {
     if (marked.heliFlight) {
       delete marked.heliFlight;
-      if (k.parked) putBeside(k, s, k.parked);
+      if (k.parked && Math.hypot(s.player.x - k.parked.x, s.player.z - k.parked.z) < MOVED_M) putBeside(k, s, k.parked);
       else putDown(k, s, s.player.x, s.player.z);
     }
     return;

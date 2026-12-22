@@ -138,6 +138,12 @@ check(
   "a save taken in the seat puts the player beside the helicopter",
 );
 
+const hotel = load(seated);
+hotel.player.x = 60;
+b.g.state = hotel;
+b.run(0.1);
+check(b.heli().parked && Math.hypot(hotel.player.x - 60, hotel.player.z) < 3, "but one who starts at a hotel nearby stays there");
+
 const e = open(newState());
 e.run(0.1);
 e.heli().start();

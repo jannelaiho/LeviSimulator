@@ -6,7 +6,6 @@ import { PromptHider } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
 import { touchFullscreenEntry } from "./pwa";
-import { HOLD_S } from "../player/actions";
 import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
 import type { Controls } from "../player/controls";
@@ -321,6 +320,7 @@ export class TouchControls {
   private eDanger = false;
   private eTap = false;
   private eHeld = false;
+  private eStop = false;
   private eHold = "";
   private eConf = 0;
 
@@ -339,6 +339,7 @@ export class TouchControls {
       cards?: [string, () => void][];
       toTitle?: () => void;
       qIdle?: () => boolean;
+      holdOnly?: (send: () => void) => void;
     },
   ) {
     const st = document.createElement("style");
@@ -574,7 +575,7 @@ export class TouchControls {
     const down = (e: TouchEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      if (b === this.eBtn && this.eHeld) return void (this.eHeld = false);
+      if (b === this.eBtn && this.eHeld) return void (this.eStop = true);
       b.classList.add("dn");
       if (b === this.eBtn && this.eDanger) return this.startConfirm();
       if (kind === "hold") sendKey(code, true);
@@ -646,20 +647,17 @@ export class TouchControls {
     }, CONFIRM_MS);
   }
 
-  /**
-   * Holds E for the player: long enough to count as a hold, in frames as well as time, or the risky action would run instead.
-   * Clearing snow goes on until it is done, the player walks off or the button is touched again.
-   */
+  /** Presses E as a hold, for the option beside a risky action. Clearing snow goes on until it is done, the player walks off or the button is touched again. */
   private holdE(): void {
-    this.eHeld = true;
-    sendKey("KeyE", true);
     const hold = this.eHold;
-    const t0 = performance.now();
+    const end = performance.now() + WORK_MS;
     let frames = 0;
+    this.eHeld = true;
+    this.eStop = false;
+    this.o.holdOnly?.(() => sendKey("KeyE", true));
     const wait = (): void => {
-      const t = performance.now() - t0;
-      const goesOn = this.eHeld && t < WORK_MS && LONG_WORK.test(hold) && this.eHold === hold && !this.stick && held.has("KeyE");
-      if (t >= HOLD_S * 1000 + 100 && ++frames > 2 && !goesOn) {
+      const goesOn = !this.eStop && performance.now() < end && LONG_WORK.test(hold) && this.eHold === hold && !this.stick && held.has("KeyE");
+      if (++frames > 2 && !goesOn) {
         this.eHeld = false;
         sendKey("KeyE", false);
       } else requestAnimationFrame(wait);
@@ -700,7 +698,7 @@ export class TouchControls {
     this.eBtn.querySelector(".ic")!.innerHTML = ICON[iconFor(label || hold)];
     this.eBtn.querySelector(".t")!.textContent = label || hold.charAt(0).toUpperCase() + hold.slice(1);
     this.eDanger = !!label && DANGER.test(label);
-    this.eTap = this.eDanger && !!hold && this.c.mode !== "drive";
+    this.eTap = this.eDanger && !!hold && !!this.o.holdOnly && this.c.mode !== "drive";
     if (!this.eDanger) this.cancelConfirm();
     this.eBtn.classList.toggle("danger", this.eDanger);
     this.eBtn.querySelector(".h")!.textContent = buttonNote(label, this.eDanger && !this.eTap ? "" : hold, this.eDanger);

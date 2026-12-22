@@ -110,4 +110,49 @@ ok(!on("<b>Hold E</b>: Host a car race · Stuck! <b>S</b> reverse", "<b>Hold E</
   busy = false;
   ok(scene([pick], 0.1).startsWith("scoop") && scene([pick], 0.8).startsWith("pick"), "with a thing in reach a tap scoops and a hold picks it up");
 }
+{
+  const s = g.newState();
+  const log = [];
+  const keys = new g.ActionKeys([]);
+  Object.assign(s.player, { x: 0, z: 0, yaw: 0 });
+  const near = (dz) => (q) => ({ x: q.player.x, z: q.player.z - dz });
+  const offs = [
+    { id: "steal", priority: g.PRIORITY.vehicle, label: () => "Steal the car", at: near(1), run: () => !!log.push("steal") },
+    { id: "talk", priority: g.PRIORITY.talk, label: () => "Talk to the local", at: near(2), run: () => !!log.push("talk") },
+  ].map((a) => g.registerAction(a));
+  let t = 500;
+  const settle = () => {
+    let prompt = "";
+    for (let i = 0; i < 20; i++) prompt = g.promptFor("E", s, (t += 0.05));
+    log.length = 0;
+    return prompt.replace(/<[^>]+>/g, "");
+  };
+  const safe = () => keys.holdOnly(() => keys.press("E", s, t));
+  ok(settle() === "E: Steal the car · Hold E: Talk to the local", "a car to steal comes before the person behind it");
+  safe();
+  keys.tick(s, (t += 0.016));
+  keys.release("E", s);
+  ok(log.join() === "talk", "a tap for the safe option talks at once");
+  settle();
+  safe();
+  keys.release("E", s);
+  ok(!log.length, "letting go before the next frame, as when the phone turns, runs nothing");
+  settle();
+  for (let i = 0; i < 4; i++) {
+    safe();
+    if (i % 2) keys.tick(s, (t += 0.016));
+    keys.release("E", s);
+  }
+  ok(!log.includes("steal"), "quick taps never steal");
+  offs[1]();
+  settle();
+  safe();
+  keys.tick(s, (t += 0.016));
+  keys.release("E", s);
+  ok(!log.length, "with the person gone the tap does not fall through to the car");
+  keys.press("E", s, t);
+  keys.release("E", s);
+  ok(log.join() === "steal", "an ordinary press still runs the car");
+  offs[0]();
+}
 process.exit(bad ? 1 : 0);

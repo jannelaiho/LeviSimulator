@@ -84,6 +84,7 @@ interface Recv {
   data: unknown[];
 }
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
+const PASS_R = 6;
 const RELAY_LEG = 100;
 const BUTT_GOAL = 150;
 const BUTT_NEAR = 50;
@@ -1086,14 +1087,16 @@ export class Coop {
     if (!g || g.qid !== "relay" || !g.started || g.holder !== this.self || s.interior || !this.online) return null;
     const p = s.player;
     let best: { id: number; nick: string } | null = null,
-      bd = 6;
+      bd = Infinity;
     for (const m of g.members) {
       if (m === this.self) continue;
       const o = this.member(m);
       if (!o || o.interior) continue;
       const d = d2(o.x, o.z, p.x, p.z);
-      if (d < bd) {
-        bd = d;
+      if (d >= PASS_R) continue;
+      const rank = (g.legs.get(m) ?? 0) >= RELAY_LEG ? d + PASS_R : d;
+      if (rank < bd) {
+        bd = rank;
         best = { id: m, nick: this.name(g, m) };
       }
     }

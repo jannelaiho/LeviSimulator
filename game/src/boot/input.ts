@@ -34,7 +34,10 @@ export const bindInput = (g: Game): void => {
     if (social.onKey(code, e, choice.isOpen || map.isOpen || help.isOpen)) return;
     const p = state.player;
     if (code === "KeyH") return help.toggle();
-    if (help.isOpen && code === "Escape") return help.toggle(false);
+    if (help.isOpen) {
+      if (code === "Escape") help.toggle(false);
+      return;
+    }
     if (map.isOpen) {
       if (code === "KeyM" || code === "Escape" || code === "KeyE") toggleMap(g, false);
       return;
@@ -95,6 +98,15 @@ export const bindInput = (g: Game): void => {
     if (!run.playing || choice.isOpen || map.isOpen || help.isOpen || phone.isOpen) return;
     if (button === 0) brawl.swing(controls.down("ShiftLeft") || controls.down("ShiftRight") ? "haymaker" : "punch");
     else if (button === 2) brawl.swing("shove");
+  };
+  controls.onLost = () => {
+    const { state } = run;
+    fHold = -1;
+    host.get("throws").cancel();
+    keys.cancel(state);
+    brawl.letGo();
+    host.get("snowball").release();
+    if (state.player.fastForward) commands.push({ type: "fastForward", on: false });
   };
   controls.onRelease = (code) => {
     const { state } = run;

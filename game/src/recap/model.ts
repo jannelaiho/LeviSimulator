@@ -1,4 +1,5 @@
 import { raceRow, type RaceResult } from "../race/results";
+import { closeButton } from "../ui/closeButton";
 
 export interface DayMark {
   day: number;
@@ -76,5 +77,5 @@ export function renderRecap(r: Recap, title: string): string {
     ? `<dl>${list.map((x) => `<div><dt>${x.label}</dt><dd>${x.value}</dd></div>`).join("")}</dl>`
     : `<p class="rc-none">Nothing to report yet.</p>`;
   const line = list.length ? closer(r) : "";
-  return `<header><h2>${title}</h2></header>${body}${line ? `<p class="rc-line">${line}</p>` : ""}<footer><button type="button" data-a="close">Close</button></footer>`;
+  return `<header><h2>${title}</h2></header>${body}${line ? `<p class="rc-line">${line}</p>` : ""}<footer>${closeButton()}</footer>`;
 }

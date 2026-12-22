@@ -34,7 +34,7 @@ export default defineFeature("todayLines", {
         const daily = ctx.maybe("daily");
         if (!daily) return null;
         const today = dayOf(daily.now());
-        return goalsLine(goalsNow(daily.data, today, daily.book.streakNow(today)));
+        return goalsLine(goalsNow(daily.data, today, daily.streak()));
       },
     });
 

@@ -241,6 +241,9 @@ export class Rules {
     return livePos(this.P, h, now, [0, 0, 0, 0]);
   }
 
+  /** The slalom's first prize beyond the money: hands it over and returns what to say, or null when there is none. */
+  onSlalomWin: ((s: SimState) => string | null) | null = null;
+
   shift = 0;
   setShift(n: number): void {
     if (n === this.shift) return;
@@ -568,6 +571,8 @@ export class Rules {
         msg += ` Podium! €${prize} prize money.`;
         this.achieve(s, "podium");
       } else if (place > 3) msg += ` Leader: ${field[0].name} ${field[0].t.toFixed(2)} s.`;
+      const prize = place === 1 ? this.onSlalomWin?.(s) : null;
+      if (prize) msg += ` ${prize}`;
       return this.toast(s, msg, place <= 3 ? "good" : "info");
     }
     if (run.still > 12 || run.t > 240 || Math.hypot(p.x - fx, p.z - fz) > sl.path.total + 150) {

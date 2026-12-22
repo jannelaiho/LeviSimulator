@@ -124,4 +124,20 @@ for (const mode of ["ski", "walk"]) {
     `without a flash of the street on the way (${Math.min(...steps.slice(30)).toFixed(2)}, ${Math.max(...steps.slice(30)).toFixed(2)})`,
   );
 }
+{
+  r = remotes.add(2, "x", look);
+  const real = performance.now;
+  let now = performance.now();
+  performance.now = () => now;
+  const settleAt = (z, y) => {
+    for (let i = 0; i < 40; i++) {
+      now += 100;
+      remotes.ingest(now, [[2, 0, 0, y * 100, z * 100, 0, M.MODES.indexOf("ski"), 0, 0, F_GROUNDED, 0, 0, 0, 0, ""]], 1);
+      remotes.update(0.1, 1, cam, 12, false);
+    }
+    return r.held.y;
+  };
+  ok(near(settleAt(-10, 7), 7) && near(settleAt(20, 0), 0) && near(settleAt(20, 2), 0), "once down, a height above open ground means the ground again");
+  performance.now = real;
+}
 process.exit(bad ? 1 : 0);

@@ -1,9 +1,9 @@
 import { activeStyle, styleName, styleOptions, switchStyle } from "../art/styles";
-import { leaveBehindLoading, styleMessage } from "../ui/screens";
+import { finePrint, leaveBehindLoading, styleMessage } from "../ui/screens";
 import { addSettingSelect, addSettingSlider, addSettingToggle } from "../ui/audioSettings";
+import { PHONE, TOUCH } from "../ui/device";
 import { onPrefs, prefs, setPrefs } from "../ui/prefs";
 import { mountMarkerSetting } from "../ui/markers";
-import { TOUCH } from "../ui/device";
 import type { Game } from "./game";
 
 const LOOK = TOUCH ? "look" : "mouse";
@@ -31,6 +31,14 @@ export const mountArtSetting = (playing: () => boolean, save: () => boolean): vo
   });
   sel?.addEventListener("pointerdown", () => (typing = false));
   sel?.addEventListener("blur", apply);
+};
+
+export const mountCredits = (attribution: string[]): void => {
+  if (!PHONE) return;
+  const el = document.createElement("div");
+  el.className = "hint";
+  el.innerHTML = finePrint(attribution);
+  document.querySelector(".snd-body")?.append(el);
 };
 
 export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">): void => {

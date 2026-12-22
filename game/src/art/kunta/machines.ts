@@ -1,14 +1,29 @@
 import * as THREE from "three";
+import { BODY, patched, redraw } from "./air";
 import { repaint, replaced } from "./edit";
 import { glsl, INK_GLSL, INKS } from "./inks";
 
 const LAST = "#include <opaque_fragment>";
 
-/** The strip reads alpha as "a lamp reaches this", so what is seen through must not lower it. Over bare sky it is 0, which hides the pane. */
-const keepMark = { blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, blendEquationAlpha: THREE.MaxEquation };
+const GLASS_MARK = 0.42;
+
+/**
+ * The strip reads alpha as "a lamp reaches this" or "this is ground" (patch.ts). A pane adds its own mark to what is behind it:
+ * lit stays lit and unlit stays unlit behind two panes, and the ground's 0.96 becomes a plain 1, so the pane gets its line.
+ */
+const PANE = {
+  blending: THREE.CustomBlending,
+  blendSrcAlpha: THREE.OneFactor,
+  blendDstAlpha: THREE.ConstantAlphaFactor,
+  blendEquationAlpha: THREE.AddEquation,
+  blendAlpha: 1.01 - GLASS_MARK,
+};
+
+/** A hood has two walls, and two marks added up would fill the sky behind it solid: it keeps the higher one. */
+const HOOD = { blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, blendEquationAlpha: THREE.MaxEquation };
 
 export function drawGlass(m: THREE.Material): void {
-  if (m.transparent) Object.assign(m, { blending: THREE.CustomBlending, ...keepMark });
+  if (m.transparent) Object.assign(m, PANE);
   repaint(
     m,
     "glass",
@@ -16,13 +31,13 @@ export function drawGlass(m: THREE.Material): void {
     (chunk) => `${chunk}
 gl_FragColor.rgb = ${glsl(INKS.workBlue)};
 #ifndef OPAQUE
-  gl_FragColor.a = 0.42;
+  gl_FragColor.a = ${GLASS_MARK};
 #endif`,
   );
 }
 
 export function drawBubble(m: THREE.MeshLambertMaterial): void {
-  Object.assign(m, { blending: THREE.CustomBlending, ...keepMark });
+  Object.assign(m, HOOD);
   repaint(m, "bubble", LAST, (chunk) => `${chunk}\ngl_FragColor.a = 0.24; // at 0.32 the strip fills the sky behind it solid, and a rider would see no sky`);
 }
 
@@ -38,8 +53,10 @@ gl_FragColor = vec4( pow( diffuseColor.rgb / kPeak, vec3( 0.4545 ) ), 1.0 );`,
   );
 }
 
-/** Lamplight adds no colour: it marks where the daytime inks show at night. */
+/** Lamplight adds no colour: it marks where the daytime inks show at night. A pool that only shows from above lies on the ground, which stays ground. */
 export function drawLampPool(m: THREE.Material): void {
+  const points = (m as THREE.PointsMaterial).isPointsMaterial;
+  const mark = !points && m.side === THREE.FrontSide ? 0.96 : 1;
   Object.assign(m, {
     blending: THREE.CustomBlending,
     blendSrc: THREE.ZeroFactor,
@@ -48,7 +65,7 @@ export function drawLampPool(m: THREE.Material): void {
     blendDstAlpha: THREE.OneFactor,
     blendEquationAlpha: THREE.MaxEquation,
   });
-  const round = (m as THREE.PointsMaterial).isPointsMaterial ? "if ( length( gl_PointCoord - 0.5 ) > 0.5 ) discard;\n" : "";
+  const round = points ? "if ( length( gl_PointCoord - 0.5 ) > 0.5 ) discard;\n" : "";
   repaint(
     m,
     "lamp-pool",
@@ -59,7 +76,7 @@ export function drawLampPool(m: THREE.Material): void {
   const float LAMP_EDGE = 0.02;
 #endif
 ${round}if ( diffuseColor.a * max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) < LAMP_EDGE ) discard;
-gl_FragColor = vec4( 0.0, 0.0, 0.0, 1.0 );`,
+gl_FragColor = vec4( 0.0, 0.0, 0.0, ${mark.toFixed(2)} );`,
   );
 }
 
@@ -67,7 +84,7 @@ const STAFF = 0.3;
 
 /** A mission is marked like everything else the municipality wants found under snow: with a banded staff, up to its sign. */
 export function drawBeacon(m: THREE.ShaderMaterial): void {
-  Object.assign(m, { transparent: false, depthWrite: true, blending: THREE.NormalBlending });
+  m.side = THREE.FrontSide;
   m.vertexShader = replaced(
     replaced(m.vertexShader, "beacon", "varying float vY;", (v) => `${v} varying float vUp, vTop, vBand;`),
     "beacon",
@@ -78,16 +95,32 @@ export function drawBeacon(m: THREE.ShaderMaterial): void {
             vTop = 6.0 + max(0.0, wide - 1.2) * 10.0; // beacons.ts hangs the icon at 6 m + 4% of the distance and widens the beam by 0.4%
             vBand = wide * 1.6;`,
   );
-  m.fragmentShader = replaced(
+  const fragment = replaced(
     replaced(m.fragmentShader, "beacon", "void main() {", (v) => `varying float vUp, vTop, vBand;\n${INK_GLSL}\n${v}`),
     "beacon",
     "gl_FragColor = vec4(uCol * core * fade * wave * uA, 1.0);",
-    () => `if (vUp > vTop || uA < 0.12) discard;
+    () => `if (vUp > vTop || uA < 0.12 || covered()) discard;
             gl_FragColor = vec4(fract(vUp / vBand * 0.5) < 0.5 ? kuntaInk(uCol) : ${glsl(INKS.paper)}, 1.0);`,
   );
+  redraw(m, fragment);
 }
 
 export function drawBeaconIcon(m: THREE.SpriteMaterial): void {
-  m.depthWrite = true;
-  m.alphaTest = 0.3;
+  patched(m, "kunta-beacon-icon", "#include <opaque_fragment>\nif ( gl_FragColor.a < 0.3 || uHidden > 0.5 && covered() ) discard;\ngl_FragColor.a = 1.0;");
+  const onPlate = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, renderer) => {
+    onPlate.call(m, sh, renderer);
+    sh.fragmentShader = `uniform float uHidden;\n${sh.fragmentShader}`;
+    // beacons.ts changes its mind about showing icons through houses with depthFunc, which the plate has no depth to test
+    sh.uniforms.uHidden = {
+      get value() {
+        return m.depthFunc === THREE.AlwaysDepth ? 0 : 1;
+      },
+    };
+  };
+}
+
+/** The light a dream leads to is drawn like every other lamp: a butter-coloured disc. */
+export function drawGuidingLight(m: THREE.SpriteMaterial): void {
+  patched(m, "kunta-guiding-light", BODY(glsl(INKS.butter), "0.26 - length( vMapUv - 0.5 )"));
 }

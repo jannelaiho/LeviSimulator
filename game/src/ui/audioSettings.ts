@@ -32,6 +32,7 @@ html:has(.overlay.show:not(.title):not(.loading)) .snd-btn{display:none}
 /* without a colour the browser's black select text sits on the ink background; color-scheme darkens the native list too */
 .snd-panel select{box-sizing:border-box;width:160px;padding:2px 4px;font:inherit;background:var(--ink)!important;color:var(--paper);color-scheme:dark;border-radius:0!important;border:1px solid var(--rule)!important}
 .snd-panel option{background:var(--ink);color:var(--paper)}
+.snd-body .hint{margin-top:12px;color:var(--muted);font-size:12px}
 .snd-version{color:var(--muted);font-size:11px}
 .snd-flash{position:fixed;left:58px;bottom:168px;z-index:60;color:var(--paper);font:600 13px/1 var(--f-display);background:var(--plate);
   padding:6px 9px 4px;opacity:0;transition:opacity .25s;pointer-events:none}

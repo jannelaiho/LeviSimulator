@@ -112,7 +112,7 @@ void main() {
   } else {
     if ( uOutdoor > 0.5 ) c = mix( c, ${glsl(INKS.paper)}, 0.4 * smoothstep( 45.0, 320.0, dist ) );
     vec3 dark = c * vec3( 0.40, 0.53, 0.66 ) + vec3( 0.03, 0.05, 0.08 );
-    c = mix( c, dark, uNight * ( 1.0 - smoothstep( 0.62, 0.8, g.a ) ) );
+    c = mix( c, dark, uNight * ( 1.0 - smoothstep( 0.8, 0.88, g.a ) ) );
   }
   if ( dp < 0.999999 ) c = mix( c, uSky, sheets( dist * uReach ) );
   float r = max( 0.75, uS * mix( 0.85, 1.35, 1.0 - smoothstep( 4.0, 40.0, dist ) ) );

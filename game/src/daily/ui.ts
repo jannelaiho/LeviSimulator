@@ -2,9 +2,12 @@ import { fmtLeft } from "./clock";
 import { allReward, milestoneOf, rewardOf, type DailyBook } from "./book";
 import { descOf, fmtN, TPL_BY_ID, type Tier } from "./templates";
 import type { Pick } from "./gen";
+import { streakRule, streakTag, type StreakView } from "./streak";
 
 export interface DailyUiHost {
   book: DailyBook;
+  streak: () => StreakView;
+  runs: () => boolean;
   left: () => number;
   online: () => boolean;
   live: boolean;
@@ -56,8 +59,9 @@ export class DailyUi {
     }
     const b = this.h.book;
     const c = b.d.cur;
-    const streak = b.streakNow();
-    const head = `<div class="dl-h"><b>Today</b><span>new three in ${esc(fmtLeft(this.h.left()))}${streak ? ` · streak ${streak}` : ""}${b.d.best > Math.max(1, streak) ? ` (best ${b.d.best})` : ""}</span></div>`;
+    const s = this.h.streak();
+    const streak = s.n;
+    const head = `<div class="dl-h"><b>Today</b><span>new three in ${esc(fmtLeft(this.h.left()))}${streak ? ` · ${streakTag(s)}` : ""}${s.best > Math.max(1, streak) ? ` (best ${s.best})` : ""}</span></div>`;
     if (!c) return `<div class="dl" id="dl-today">${head}<div class="dl-f">Today's three appear once you are out on the fell.</div></div>`;
     let html = `<div class="dl" id="dl-today">${head}`;
     if (!this.h.live) html += `<div class="dl-f">Debug session: nothing counts here.</div>`;
@@ -73,9 +77,9 @@ export class DailyUi {
     c.picks.forEach((p, i) => (html += row(p, c.done[i], false)));
     if (c.all) {
       const next = [3, 7, 14, 30].find((n) => n > streak) ?? Math.ceil((streak + 1) / 30) * 30;
-      html += `<div class="dl-f all">All three done. Streak: ${streak} day${streak === 1 ? "" : "s"}. Next streak reward at ${next} days: ${esc(rw(milestoneOf(next)!))}.</div>`;
+      html += `<div class="dl-f all">All three done. Streak: ${streak} day${streak === 1 ? "" : "s"}. Next streak reward at ${next} days: ${esc(rw(milestoneOf(next)!))}. ${esc(streakRule(s, this.h.runs()))}</div>`;
     } else {
-      html += `<div class="dl-f">All three: ${esc(rw(allReward()))}. Miss a day and the streak starts again.</div>`;
+      html += `<div class="dl-f">All three: ${esc(rw(allReward()))}. ${esc(streakRule(s, this.h.runs()))}</div>`;
     }
     if (c.bonus) html += row(c.bonus, c.bonusDone, true);
     const cash = this.h.cash?.() ?? "";

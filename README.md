@@ -139,8 +139,10 @@ when authorized source data must be refreshed.
 
 Production is a single Cloudflare Worker that also serves the static game on the Workers Free plan. Room, feed,
 score and stats state live in Durable Objects (`game/worker/`).
-Publishing a semantically versioned GitHub Release (`vMAJOR.MINOR.PATCH`) runs
-[.github/workflows/deploy.yml](.github/workflows/deploy.yml). Pull requests run formatting, lint, type-checks,
+Every commit on `main` that passes the checks and changes the game is published as a GitHub Release (`vMAJOR.MINOR.PATCH`) by
+[.github/workflows/auto-release.yml](.github/workflows/auto-release.yml) and deployed by
+[.github/workflows/deploy.yml](.github/workflows/deploy.yml);
+[.github/workflows/rollback.yml](.github/workflows/rollback.yml) goes back a version. Pull requests run formatting, lint, type-checks,
 build, unit tests and affected end-to-end tests locally before they are merged. Every commit on `main` is also
 deployed to a preview at <https://main-levi-simulator.rotsi.workers.dev> by
 [.github/workflows/preview.yml](.github/workflows/preview.yml); the preview has its own Durable Object data, separate

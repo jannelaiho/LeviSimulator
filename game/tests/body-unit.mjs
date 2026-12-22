@@ -160,12 +160,12 @@ const strangers = people.filter((l) => {
 ok(strangers.length === 0, `another player sees the same people (${strangers.length} of ${people.length} differ)`);
 
 const leaner = people.find((l) => l.cast.stance === 1);
-const elbow = (edit) => {
+const elbow = (edit, variant = 0, count = 40) => {
   let changed = 0;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < count; i++) {
     clock += 200;
-    const p = M.idlePose(M.newPose(), clock / 1000, 0, 1);
-    edit(p);
+    const p = M.idlePose(M.newPose(), clock / 1000, variant, 1);
+    if (edit(p) === false) continue;
     const before = p.elbowR;
     if (Math.abs(M.moved(new WeakMap(), p, leaner, clock / 1000).pose.elbowR - before) > 0.05) changed++;
   }
@@ -174,8 +174,13 @@ const elbow = (edit) => {
 ok(elbow(() => {}) > 5, "somebody idling in the village puts their hands in their pockets between gestures");
 ok(elbow((p) => (p.shR = -0.35)) === 0 && elbow((p) => (p.held = 1)) === 0, "an arm that tows or holds something is left alone");
 
+const serving = (p) => Object.assign(p, { shR: 0.9, elbowR: 1, armOutR: 0.1 });
+ok(elbow(serving, 0, 600) + elbow(serving, 5, 600) <= 3, "a bartender's serving arm is left alone");
+ok(elbow((p) => p.elbowR > 1.2, 5, 600) === 0, "somebody checking a watch lifts the hand out of the pocket");
+
+const states = new WeakMap();
 const copy = { target: M.newPose(), pose: M.walkPose(M.newPose(), 1, 1.5) };
-const drawnElbow = () => M.moved(new WeakMap(), copy.pose, leaner, 0).pose.elbowR;
+const drawnElbow = () => M.moved(states, copy.pose, leaner, (clock += 33) / 1000).pose.elbowR;
 let last = drawnElbow();
 let jump = 0;
 for (let i = 0; i < 90; i++) {

@@ -23,6 +23,7 @@ interface State extends Motion {
   nod: Spring;
   roll: Spring;
   swing: number;
+  rest: number;
 }
 
 const WRIST_REST = 0.2;
@@ -44,7 +45,7 @@ function spring(s: Spring, target: number, stiffness: number, damping: number, d
 function stateOf(states: Motions, look: Look, src: Pose, time: number): State {
   let s = states.get(look);
   if (!s) {
-    s = { ...RELAXED, pose: { ...src }, time, weight: { x: 0, v: 0 }, nod: { x: 0, v: 0 }, roll: { x: 0, v: 0 }, swing: 0 };
+    s = { ...RELAXED, pose: { ...src }, time, weight: { x: 0, v: 0 }, nod: { x: 0, v: 0 }, roll: { x: 0, v: 0 }, swing: 0, rest: resting(src) };
     states.set(look, s);
   }
   return s;
@@ -58,6 +59,7 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   const dt = clamp(time - s.time, 0, 0.1);
   s.time = time;
   drawn.set(src, s);
+  s.rest += clamp(resting(src) - s.rest, -dt * 7, dt * 4);
 
   const seed = look.seed ?? 0.37;
   const upright = Math.abs(p.rootPitch) < 0.6 && Math.abs(p.rootRoll) < 0.9 && p.hipL + p.hipR < 1.8 && !p.board && !p.xc;
@@ -85,7 +87,7 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   const c = castOf(look);
   if (!skiing) bear(s, p, c, standing, walking);
   if (walking > 0) walk(s, p, walking, 1 - armsBusy);
-  if (standing > 0) stand(s, p, standing, time, seed, c, resting(src));
+  if (standing > 0) stand(s, p, standing, time, seed, c);
   if (skiing) ski(s, p, time, seed);
   return s;
 }
@@ -132,7 +134,7 @@ function walk(s: State, p: Pose, k: number, free: number): void {
 /** How free the arms are: not at all once something is held or a pose has moved them on purpose. */
 function resting(p: RestPose & HandPose & SmokePose): number {
   if (!p.rest || p.cup || p.phone || p.poles || p.flag || p.shovel || p.held || p.cig) return 0;
-  return p.rest * clamp(1 - Math.abs(armsAt(p) - (p.restArms ?? 0)) * 2, 0, 1);
+  return Math.abs(armsAt(p) - (p.restArms ?? 0)) < 1e-3 ? p.rest : 0;
 }
 
 /** Shoulder swing, elbow, spread and twist of each arm; a missing arm hangs. */
@@ -169,9 +171,9 @@ function restArms(p: Pose, [l, r]: readonly [Arm | null, Arm | null], k: number)
   }
 }
 
-function stand(s: State, p: Pose, k: number, time: number, seed: number, c: Cast, rest: number): void {
+function stand(s: State, p: Pose, k: number, time: number, seed: number, c: Cast): void {
   const lean = Math.tanh(Math.sin(time * 0.16 + seed * 20) * 5) * k;
-  if (c.stance && rest > 0) restArms(p, STANCES[c.stance], rest);
+  if (c.stance && s.rest > 0) restArms(p, STANCES[c.stance], s.rest);
   const turn = Math.sin(time * 0.31 + seed * 11);
   s.hipX += lean * 0.06;
   s.hipRoll += lean * 0.16;

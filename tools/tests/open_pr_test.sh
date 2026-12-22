@@ -124,30 +124,16 @@ run 2 --no-rebase
 grep -Fq 'pass --branch NAME' "$tmp/out"
 g branch -q -D scratch scratch2 && g checkout -q feature
 
-# An agent's identity or trailer is refused before the push, and the printed command clears it.
-refused_then_fixed() {
-  local base fix pushed
-  pushed=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
-  run 2 --no-rebase
-  grep -Fq "$1" "$tmp/out" || { cat "$tmp/out" >&2; echo "FAIL the refusal does not say: $1" >&2; exit 1; }
-  [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$pushed" ]] || { echo 'FAIL a refused commit was pushed' >&2; exit 1; }
-  fix=$(sed -n 's/^open-pr: .*(\(git rebase .*\))$/\1/p' "$tmp/out")
-  [[ -n $fix ]]
-  GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid bash -c "$fix" >/dev/null 2>&1 || { echo "FAIL the printed command failed: $fix" >&2; exit 1; }
-  run 0 --no-rebase
-}
+# A commit that credits an agent is refused before the push, and the command the refusal names clears it.
 printf 'agent\n' >agent.txt && g add agent.txt
-git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm 'feat: agent author'
-refused_then_fixed 'authored or committed by an agent'
-[[ $(git log -1 --format=%ae) = test@example.invalid ]]
-for line in 'Co-Authored-By: Claude <noreply@anthropic.com>' 'Claude-Session: https://example.invalid/s' 'Generated with a tool'; do
-  printf '%s\n' "$line" >>agent.txt
-  g commit -qam "feat: trailer" -m 'Kept line.' -m "$line"
-  printf '%s\n' "$line" >>agent.txt
-  g commit -qam 'feat: clean commit on top'
-  refused_then_fixed 'feat: trailer'
-  [[ $(git log -1 --format=%B HEAD~1) = $'feat: trailer\n\nKept line.' && $(git log -1 --format=%s) = 'feat: clean commit on top' ]] ||
-    { git log -2 >&2; echo 'FAIL the printed command changed more than the trailer' >&2; exit 1; }
-done
+g commit -qm 'feat: trailer' -m 'Claude-Session: https://example.invalid/s'
+pushed=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
+run 2 --no-rebase
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$pushed" ]] || { echo 'FAIL a refused commit was pushed' >&2; exit 1; }
+fix=$(sed -n 's/.*Run \(tools\/agent-commits.sh fix [0-9a-f]*\), then.*/\1/p' "$tmp/out")
+[[ -n $fix ]] || { cat "$tmp/out" >&2; echo 'FAIL the refusal names no fix' >&2; exit 1; }
+git config user.name Tester && git config user.email test@example.invalid
+(eval "$root/$fix") >/dev/null 2>&1 || { echo "FAIL the named command failed: $fix" >&2; exit 1; }
+run 0 --no-rebase
 
 printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits'

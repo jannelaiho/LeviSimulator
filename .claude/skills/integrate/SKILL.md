@@ -38,7 +38,7 @@ Merge only when all of these hold:
 
    ```sh
    git log --format='%ae %ce' origin/main..HEAD | sort -u        # only the contributor's own address; never an agent's such as noreply@anthropic.com
-   git log --format=%B origin/main..HEAD | grep -ciE "co-authored|generated with"    # 0
+   git log --format=%B origin/main..HEAD | grep -ciE "co-authored|claude-session|generated with"    # 0
    ```
 
 3. **Evidence:** the pull request has a test:pr record comment (posted by a passing `npm run test:pr`, started after the review was clean) for the head's patch. After the full run, a blocking-review

@@ -18,7 +18,7 @@ the arguments for tools/merge-pr.sh from the pull request itself:
 - a title that is not a "type: summary" commit subject (feat, fix, refactor, perf, test, docs, chore, build, ci), or
   that credits Claude, Copilot or another AI as author ("written by Claude", "generated with"), is refused: main gets
   the title as its commit subject;
-- a commit with a Co-authored-by trailer, a "generated with" line or an agent as its author is refused;
+- a commit with a Co-authored-by or Claude-Session trailer, a "generated with" line or an agent as its author is refused;
 - a change of comments alone in .ts, .mjs, .js and .py files, proved by tools/comment-only-check.mjs, merges once its
   T0 check has passed, with no review or test:pr record;
 - any other change needs a passing test:pr record (the comment `npm run test:pr` posts) and a posted
@@ -125,9 +125,10 @@ commits=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits?per_page=100"
 if printf '%s\n' "$commits" | jq -r '.[][].commit.message' | grep -Eiq '^co-authored-by:|^claude-session:|generated with'; then
   unmet "a commit carries a Co-authored-by trailer, a Claude-Session trailer or a \"generated with\" line; remove it and push again"
 fi
-# Agents' own identities: Claude Code's, and GitHub Copilot's coding agent.
+# Agents' own identities: Claude Code's, and GitHub Copilot's coding agent. Keep both patterns the same as in
+# tools/agent-commits.sh.
 if printf '%s\n' "$commits" | jq -r '.[][].commit | .author.email, .committer.email' |
-  grep -Eiqx 'noreply@anthropic\.com|[0-9]+\+copilot(-swe-agent)?(\[bot\])?@users\.noreply\.github\.com'; then
+  grep -Eiqx '[^ ]*@anthropic\.com|[0-9]+\+(claude|copilot(-swe-agent)?)(\[bot\])?@users\.noreply\.github\.com'; then
   unmet "a commit is authored or committed by an agent; commit as the person the agent works for and push again"
 fi
 

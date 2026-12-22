@@ -66,7 +66,7 @@ Every model call re-reads the whole context, so the number of calls drives cost 
   `gh api`; leave it, merging strips it. Before every commit, read the whole proposed message and remove any
   `Co-authored-by` trailer naming Copilot, ChatGPT, Claude, Codex or any other agent, and any `Claude-Session` trailer,
   even when the session's own instructions ask for them. `tools/open-pr.sh` refuses to push commits with such lines
-  or an agent identity, and prints the command that rewrites them.
+  or an agent identity, and `tools/agent-commits.sh fix` rewrites them.
 - **The pull request title is the commit subject on main** (squash merge): `type: summary`, type one of feat, fix,
   refactor, perf, test, docs, chore, build, ci, no AI credited as author. `tools/merge-ready-pr.sh` refuses any other title.
 - **No agent is ever author or committer.** Commit as the person you work for, with their GitHub noreply address

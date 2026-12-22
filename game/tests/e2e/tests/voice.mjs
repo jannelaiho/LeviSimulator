@@ -304,8 +304,8 @@ try {
   const n1 = (await sigs(B)).filter((s) => s.kind === "o" || s.kind === "a").length;
   const stillGone = await B.evaluate((a) => !window.__leviVoice.peers.has(a) && document.querySelectorAll("audio.vc-remote").length === 0, ids.a);
   check(n1 === n0 && stillGone, `muted stays muted: no offer / answer accepted, nothing playing (${n0} -> ${n1})`);
-  const saved = await B.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("levi.voice.mutes.") && localStorage.getItem(k).length > 2));
-  check(saved, "the mute is saved for B's character");
+  const saved = await B.evaluate(() => (localStorage.getItem("levi.mutes") ?? "").length > 2);
+  check(saved, "the mute is saved in B's browser");
   await B.evaluate((a) => window.__leviVoice.setMuted(a, false), ids.a);
 
   await A.click(".snd-btn");

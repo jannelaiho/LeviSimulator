@@ -5,6 +5,7 @@ import { artModel } from "../art/hooks";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
+import { RAISE_OUT } from "../npc/skeleton";
 import {
   buttPose,
   crashPose,
@@ -462,6 +463,7 @@ export class Avatar {
       t.rootPitch = 0.12;
       t.shR = 2.6;
       t.elbowR = 0.5;
+      t.armOutR += RAISE_OUT;
       t.torsoPitch = 0.1;
     }
   }

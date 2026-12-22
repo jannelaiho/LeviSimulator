@@ -3,11 +3,14 @@ import type { SimState } from "../sim/types";
 import { audio } from "../audio";
 import type { CameraRig } from "../player/cameraRig";
 import type { Look, Pose } from "../npc/rig";
+import { idlePose, stridePhase, walkPose } from "../npc/anim";
+import { escapeHtml } from "../ui/hud";
 import type { Prop } from "./layout";
 import { h01 } from "./barmath";
 import type { BarCtx, BarGame } from "./bargamesTypes";
 import type { BarUi } from "./barGamesCore";
 import { GAME_ARM } from "./barWire";
+import type { DuelEnd } from "./armDuel";
 
 const NAMES = ["Iso-Antti", "Raimo", "Teuvo", "Seppo", "Vesa", "Kalevi", "Jouko", "Arska"];
 /** seconds between pulses */
@@ -15,7 +18,18 @@ const BEAT = 0.5;
 /** max seconds a bout lasts (then whoever is ahead wins) */
 const MAX_T = 45;
 
-type Phase = "off" | "grip" | "pull" | "end";
+const CHALLENGE = -1;
+const TABLE_REACH = 1.7;
+/** where the local stands as referee, from the table's middle, and how fast he gets there */
+const REFEREE = { x: -0.3, z: -0.95 };
+const REFEREE_V = 1.2;
+const OFF_LINE = {
+  nobody: "Nobody took the chair. They have seen your forearms.",
+  taken: "Somebody else was at the table first.",
+  gone: "The other chair is empty again. No result.",
+};
+
+type Phase = "off" | "wait" | "grip" | "pull" | "end";
 
 export class ArmWrestle implements BarGame {
   private phase: Phase = "off";
@@ -39,6 +53,10 @@ export class ArmWrestle implements BarGame {
   private intox = 0;
   private energy = 100;
   private won = false;
+  private friend = false;
+  private localSeat = -1;
+  private refereeAt = 0;
+  private room = "";
   private tmp = new THREE.Vector3();
   private fov0 = 0;
   private restoreCam = false;
@@ -52,6 +70,7 @@ export class ArmWrestle implements BarGame {
     ctx.life.npcGame = (role, p, d) => {
       if (role === "arm wrestler") this.npcPose(p, d);
     };
+    ctx.life.remoteGame = (id, p) => this.remotePose(id, p);
   }
 
   get running(): boolean {
@@ -65,12 +84,21 @@ export class ArmWrestle implements BarGame {
     const t = this.table;
     this.seatIdx = lay.seats.findIndex((q) => Math.abs(q.z - t.z) < 0.2 && q.x > t.x && q.x - t.x < 1.2);
     this.seat = this.seatIdx >= 0 ? lay.seats[this.seatIdx] : null;
-    return !!this.seat && !!lay.spots.find((q) => q.role === "arm wrestler");
+    this.localSeat = lay.spots.find((q) => q.role === "arm wrestler")?.seat ?? -1;
+    return !!this.seat && this.localSeat >= 0;
+  }
+
+  /** a player beside the table is being offered its free chair */
+  invited(s: SimState): boolean {
+    return !!this.ctx.duel.offer && this.available(s);
   }
 
   available(s: SimState): boolean {
     const it = s.interior;
     if (!it || it.seat >= 0 || !this.find(s)) return false;
+    const duel = this.ctx.duel;
+    if (duel.offer) return Math.hypot(it.x - this.table!.x, it.z - this.table!.z) < TABLE_REACH;
+    if (duel.bout || this.refereeAt > 0 || this.ctx.life.playerSeats.has(this.seatIdx)) return false;
     return Math.hypot(it.x - this.seat!.x, it.z - this.seat!.z) < 1.4;
   }
 
@@ -90,29 +118,71 @@ export class ArmWrestle implements BarGame {
   }
 
   offer(s: SimState): string {
+    const b = this.ctx.duel.offer;
+    if (b) {
+      const nick = escapeHtml(this.ctx.duel.link?.nick(b.host) ?? "");
+      if (s.stats.money < b.bet) return `You need €${b.bet} to arm wrestle ${nick}`;
+      return `Arm wrestle ${nick}${b.bet ? ` · €${b.bet}` : ""}`;
+    }
     const sz = this.sizeOf();
-    return `${this.name(s)} (${sz > 0.66 ? "huge" : sz > 0.33 ? "big" : "wiry"})`;
+    return `Arm wrestle ${this.name(s)} (${sz > 0.66 ? "huge" : sz > 0.33 ? "big" : "wiry"})`;
   }
 
   open(s: SimState): void {
     if (!this.find(s)) return;
+    if (this.ctx.duel.offer) return this.joinFriend(s);
     const nm = this.name(s);
     const sz = this.sizeOf();
     const desc = sz > 0.66 ? "a wardrobe with a moustache" : sz > 0.33 ? "big, bored and very sure of himself" : "wiry. The wiry ones are the worst";
     const intox = s.stats.intox;
     const you = intox > 60 ? " You are seeing two of him." : intox > 30 ? " You feel strong. That's the beer talking." : "";
-    const money = Math.floor(s.stats.money);
-    const opts = [{ label: "Just for honour", v: 0 }];
-    for (const b of [5, 10, 20]) if (money >= b) opts.push({ label: `€${b} on the table`, v: b });
+    const opts = this.stakes(s);
+    if (this.ctx.duel.link?.company()) opts.push({ label: "Challenge a player", v: CHALLENGE });
     this.ui.pick("💪 Arm wrestling", `${nm} is ${desc}.${you}<br>`, opts, (v) => {
       if (v === null) return;
-      this.start(s, v, nm, sz);
+      if (v === CHALLENGE)
+        this.ui.pick("💪 Arm wrestling", `${nm} gives up his chair and will be the referee.<br>`, this.stakes(s), (bet) => {
+          if (bet !== null) this.challengeFriend(s, bet);
+        });
+      else this.start(s, v, nm, sz);
     });
+  }
+
+  private stakes(s: SimState): { label: string; v: number }[] {
+    const opts = [{ label: "Just for honour", v: 0 }];
+    for (const b of [5, 10, 20]) if (s.stats.money >= b) opts.push({ label: `€${b} on the table`, v: b });
+    return opts;
+  }
+
+  private challengeFriend(s: SimState, bet: number): void {
+    if (!this.find(s) || !this.ctx.duel.challenge(bet, performance.now() / 1000)) return;
+    this.sitWithFriend(this.seatIdx, bet, "");
+  }
+
+  private joinFriend(s: SimState): void {
+    const duel = this.ctx.duel;
+    const b = duel.offer;
+    if (!b || s.stats.money < b.bet || !duel.join(performance.now() / 1000)) return;
+    this.sitWithFriend(this.localSeat, b.bet, duel.link?.nick(b.host) ?? "");
+  }
+
+  private sitWithFriend(seat: number, bet: number, nick: string): void {
+    this.ctx.push({ type: "sit", seat });
+    this.friend = true;
+    this.bet = bet;
+    this.npc = nick;
+    this.pos = this.maxPos = 0;
+    this.flashT = 0;
+    this.lastPress = -9;
+    this.phase = "wait";
+    this.waitHud();
+    audio.play("click", null, { bus: "ui", gain: 0.4 });
   }
 
   private start(s: SimState, bet: number, nm: string, size: number): void {
     if (!this.find(s)) return;
     this.ctx.push({ type: "sit", seat: this.seatIdx });
+    this.friend = false;
     this.bet = bet;
     this.npc = nm;
     this.size = size;
@@ -163,16 +233,25 @@ export class ArmWrestle implements BarGame {
     }
     if (now - this.lastPress < BEAT * 0.45) push *= 0.1;
     this.lastPress = now;
-    this.pos = Math.min(1, this.pos + push * str);
-    this.maxPos = Math.max(this.maxPos, this.pos);
-    if (this.pos >= 1) this.finish(true);
+    if (this.friend) this.ctx.duel.push(push * str, now);
+    else {
+      this.pos = Math.min(1, this.pos + push * str);
+      this.maxPos = Math.max(this.maxPos, this.pos);
+      if (this.pos >= 1) this.finish(true);
+    }
     audio.play("knock", null, { bus: "ui", gain: 0.12, pitch: this.flashGood > 0 ? 0.8 : 1.4 } as never);
   }
 
   quit(s: SimState | null): void {
     if (this.phase === "off") return;
-    if (this.phase === "pull") this.ctx.push({ type: "bargame", game: "arm", outcome: "quit", bet: this.bet, n: this.t, vs: this.npc });
-    void s;
+    if (this.friend) {
+      const duel = this.ctx.duel;
+      duel.giveUp(performance.now() / 1000);
+      const end = duel.takeEnd();
+      if (end) this.payFriend(end);
+      // the challenger's game still has to say how a bout that was given up ended
+      else if (!s && duel.playing && duel.yielded) return;
+    } else if (this.phase === "pull") this.ctx.push({ type: "bargame", game: "arm", outcome: "quit", bet: this.bet, n: this.t, vs: this.npc });
     this.close();
     this.ui.hide();
   }
@@ -181,6 +260,53 @@ export class ArmWrestle implements BarGame {
     this.phase = "off";
     this.ctx.push({ type: "sit", seat: -1 });
     this.restoreCam = true;
+  }
+
+  private payFriend(end: DuelEnd): void {
+    if (end.kind === "off") return;
+    const outcome = end.kind === "won" ? "win" : end.kind === "lost" ? "lose" : "quit";
+    this.ctx.push({ type: "bargame", game: "arm", outcome, bet: this.bet, n: end.secs, vs: this.npc, friend: true });
+  }
+
+  private friendFrame(dt: number, now: number): void {
+    const duel = this.ctx.duel;
+    const end = duel.takeEnd();
+    if (end) {
+      this.payFriend(end);
+      if (end.kind === "off" || end.kind === "gaveUp") {
+        this.close();
+        this.ui.hide();
+        if (end.kind === "off") {
+          this.ui.show("💪 Arm wrestling", OFF_LINE[end.why]);
+          this.ui.linger(3);
+        }
+        return;
+      }
+      this.phase = "end";
+      this.won = end.kind === "won";
+      this.wait = 2.2;
+      audio.play(this.won ? "cheer" : "thump", null, { bus: "ui", gain: 0.45 });
+    }
+    if (this.phase === "end") {
+      this.pos += ((this.won ? 1 : -1) - this.pos) * (1 - Math.exp(-8 * dt));
+      return;
+    }
+    const stage = duel.stage(now);
+    this.pos = duel.myLead;
+    if (this.phase === "wait" && duel.playing && stage === "grip") {
+      const b = duel.bout!;
+      this.npc = duel.link?.nick(b.self === b.host ? b.guest : b.host) ?? this.npc;
+      this.phase = "grip";
+      this.flash = 'The referee: "Elbows on the pads. Ready… VALMIIT… NYT!"';
+      this.flashT = 2;
+    } else if (this.phase === "grip" && stage === "pull") this.go(now);
+  }
+
+  private go(now: number): void {
+    this.phase = "pull";
+    this.beat0 = now;
+    this.flash = "GO!";
+    this.flashT = 0.8;
   }
 
   private finish(win: boolean): void {
@@ -203,20 +329,21 @@ export class ArmWrestle implements BarGame {
       }
       rig.yaw = s.interior?.yaw ?? rig.yaw;
     }
+    this.refereeFrame(dt, s);
     if (this.phase === "off") return;
     if (!s.interior || !this.table) return this.quit(s);
     this.intox = s.stats.intox;
     this.energy = s.stats.energy;
     this.flashT -= dt;
-    if (this.phase === "grip") {
+    if (this.friend) {
+      this.friendFrame(dt, performance.now() / 1000);
+      if (!this.running) return;
+      if (this.phase === "wait") return;
+    }
+    if (this.phase === "grip" && !this.friend) {
       this.wait -= dt;
-      if (this.wait <= 0) {
-        this.phase = "pull";
-        this.beat0 = performance.now() / 1000;
-        this.flash = "GO!";
-        this.flashT = 0.8;
-      }
-    } else if (this.phase === "pull") {
+      if (this.wait <= 0) this.go(performance.now() / 1000);
+    } else if (this.phase === "pull" && !this.friend) {
       this.t += dt;
       this.surgeCd -= dt;
       if (this.surgeCd <= 0 && this.surgeT <= 0) {
@@ -250,13 +377,19 @@ export class ArmWrestle implements BarGame {
     this.hud();
   }
 
+  private waitHud(): void {
+    const stake = this.bet ? ` · €${this.bet}` : "";
+    const joining = this.ctx.duel.joining;
+    this.ui.show(`💪 Arm wrestling${stake}`, joining ? "Elbows on the pads…" : "The other chair is free. Waiting for someone brave.", "<b>Esc</b> get up");
+  }
+
   private hud(): void {
     const ui = this.ui;
     ui.meter.classList.add("show");
     const k = (this.pos + 1) / 2;
     ui.knob.style.left = `${k * 100}%`;
     ui.labs.children[0].textContent = "your knuckles";
-    ui.labs.children[1].textContent = "his knuckles";
+    ui.labs.children[1].textContent = this.friend ? "their knuckles" : "his knuckles";
     const now = performance.now() / 1000;
     const ph = ((((now - this.beat0) % BEAT) + BEAT) % BEAT) / BEAT;
     const live = this.phase === "pull";
@@ -266,22 +399,75 @@ export class ArmWrestle implements BarGame {
     ui.pulse.style.background = recent ? (this.flashGood === 2 ? "var(--good)" : this.flashGood === 1 ? "var(--sign)" : "var(--bad)") : "transparent";
     const dr = this.intox / 100;
     ui.pulse.style.marginLeft = dr > 0.2 ? `calc(50% - 28px + ${(Math.sin(now * 3.1) * dr * 18).toFixed(1)}px)` : "";
-    const title = `💪 vs ${this.npc}${this.bet ? ` · €${this.bet}` : ""}`;
+    const who = this.friend ? escapeHtml(this.npc) : this.npc;
+    const title = `💪 vs ${who}${this.bet ? ` · €${this.bet}` : ""}`;
     let msg: string;
-    if (this.phase === "end") msg = this.won ? `${this.npc}'s knuckles hit the wood. You win!` : `Your knuckles kiss the table. ${this.npc} wins.`;
+    if (this.phase === "end") msg = this.won ? `${who}'s knuckles hit the wood. You win!` : `Your knuckles kiss the table. ${who} wins.`;
+    else if (this.friend && this.ctx.duel.yielded) msg = "You let go.";
     else if (this.flashT > 0) msg = this.flash;
-    else msg = this.pos > 0.5 ? "He's going down… keep the rhythm!" : this.pos < -0.5 ? "Hold on! On the beat!" : "Push on the beat.";
+    else
+      msg =
+        this.pos > 0.5 ? `${this.friend ? "They're" : "He's"} going down… keep the rhythm!` : this.pos < -0.5 ? "Hold on! On the beat!" : "Push on the beat.";
     ui.show(title, msg, "<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · mashing barely helps · <b>Esc</b> give up");
   }
 
   private playerPose(p: Pose, d: { x: number; y: number; z: number; yaw: number }): void {
     if (this.phase === "off" || !this.seat) return;
+    if (this.friend) {
+      if (this.phase !== "wait") armPose(p, this.pos, performance.now() / 1000);
+      return;
+    }
     d.yaw = this.seat.yaw;
     armPose(p, this.pos, performance.now() / 1000);
   }
 
-  private npcPose(p: Pose, _d: { x: number; y: number; z: number; yaw: number }): void {
-    if (this.phase === "off") return;
+  private remotePose(id: number, p: Pose): void {
+    const b = this.ctx.duel.bout;
+    if (b?.guest && (id === b.host || id === b.guest)) armPose(p, this.ctx.duel.leadOf(id), performance.now() / 1000 + id);
+  }
+
+  private refereeFrame(dt: number, s: SimState): void {
+    const room = s.interior?.id ?? "";
+    if (room !== this.room) {
+      this.room = room;
+      this.refereeAt = 0;
+      if (!room || !this.find(s)) this.table = null;
+    }
+    if (!this.table) return;
+    const up = this.ctx.duel.bout || this.ctx.life.playerSeats.has(this.localSeat);
+    const len = Math.hypot(0.755 + REFEREE.x, REFEREE.z);
+    this.refereeAt = Math.max(0, Math.min(1, this.refereeAt + ((up ? 1 : -1) * dt * REFEREE_V) / len));
+  }
+
+  private refereePose(p: Pose, d: { x: number; y: number; z: number; yaw: number }): void {
+    const now = performance.now() / 1000;
+    const tb = this.table!;
+    const k = this.refereeAt;
+    const x = tb.x + REFEREE.x,
+      z = tb.z + REFEREE.z;
+    const up = !!this.ctx.duel.bout;
+    if (k < 1) {
+      const dx = (x - d.x) * (up ? 1 : -1),
+        dz = (z - d.z) * (up ? 1 : -1);
+      walkPose(p, stridePhase(k * Math.hypot(dx, dz), REFEREE_V), REFEREE_V);
+      d.yaw = Math.atan2(-dx, -dz);
+    } else {
+      idlePose(p, now, 2, 1.3);
+      d.yaw = Math.PI;
+      if (this.ctx.duel.stage(now) === "grip") {
+        p.shR = 1.25;
+        p.elbowR = 0.35;
+        p.armOutR = 0;
+        p.torsoPitch = 0.3;
+      }
+    }
+    d.x += (x - d.x) * k;
+    d.z += (z - d.z) * k;
+  }
+
+  private npcPose(p: Pose, d: { x: number; y: number; z: number; yaw: number }): void {
+    if (this.table && this.refereeAt > 0 && (this.friend || this.phase === "off")) return this.refereePose(p, d);
+    if (this.phase === "off" || this.friend) return;
     armPose(p, -this.pos, performance.now() / 1000 + 1.3);
   }
 

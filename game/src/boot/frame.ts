@@ -247,7 +247,7 @@ export class FrameLoop {
     if (Math.abs(p.x - prev.x) + Math.abs(p.z - prev.z) > 20) pos.set(p.x, p.y, p.z);
     else pos.set(prev.x + (p.x - prev.x) * a, prev.y + (p.y - prev.y) * a, prev.z + (p.z - prev.z) * a);
     const turn = Math.atan2(Math.sin(p.yaw - prev.yaw), Math.cos(p.yaw - prev.yaw));
-    this.turnLag = Math.abs(turn) < TURN_SNAP ? turn * (a - 1) : 0;
+    this.turnLag = this.g.rig.aim <= 0 && Math.abs(turn) < TURN_SNAP ? turn * (a - 1) : 0;
     avatar.turnLag = this.turnLag;
 
     if (!state.interior) pos.y -= feetDrop(p.mode, pos.x, pos.y, pos.z);

@@ -141,6 +141,21 @@ const run = (s, w, yaw, secs, each) => {
     `whoever crashes in the air falls down, ${down.toFixed(2)} s from 6 m, and does not snap (largest step ${drop.toFixed(2)} m)`,
   );
   check(flyer.player.mode !== "crashed" && flyer.player.y === 0, `and gets up again (${flyer.player.mode})`);
+  for (const [y, z, vz, vy] of [
+    [1.2, 1, -9, 1],
+    [1.5, 2, -12, 0],
+    [2.2, 3, -9, 0],
+  ]) {
+    const into = person(deck, 0, z, "ski");
+    Object.assign(into.player, { y, grounded: false, mode: "crashed", crashT: 3.5, vy, vz });
+    let up = 0;
+    last = y;
+    run(into, deck, 0, 4, (q) => {
+      up = Math.max(up, q.player.y - last);
+      last = q.player.y;
+    });
+    check(up < 0.1 && into.player.y === 0, `flying into the platform's side from ${y} m up ends below it (largest step up ${up.toFixed(2)} m)`);
+  }
   const slider = person(deck, 0, -1);
   Object.assign(slider.player, { mode: "crashed", crashT: 3.5, vz: 9 });
   drop = 0;

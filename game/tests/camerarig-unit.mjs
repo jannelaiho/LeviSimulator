@@ -117,6 +117,37 @@ const mouse = { dx: 0, dy: 0, wheel: 0 };
   check(inside < 8, `and the camera is not left in the pole (${inside} frames)`);
 }
 {
+  const right = new THREE.Vector3();
+  const flipped = (d, act, fps) => {
+    const cam = new THREE.PerspectiveCamera();
+    const rig = new CameraRig(cam);
+    rig.autoFollow = false;
+    let bad = 0;
+    for (let i = 0; i < fps * 2; i++) {
+      const move = act(rig, i / fps, fps) ?? { x: 0, dy: 0 };
+      rig.update(move.x, 0, 0, p, { dx: 0, dy: move.dy, wheel: 0 }, 1 / fps, i / fps, 0, heightAt, (x, z) => z >= d && x > -50);
+      if (right.set(1, 0, 0).applyQuaternion(cam.quaternion).x < 0) bad++;
+    }
+    return bad;
+  };
+  const acts = {
+    "a teleport beside it": () => {},
+    "letting go of the aim": (rig, t) => {
+      rig.aim = t < 1 ? 1 : 0;
+    },
+    "looking down": (rig, t, fps) => {
+      if (t === 0) rig.pitch = 0;
+      return { x: 0, dy: t >= 1 && t < 1.1 ? 0.5 / 0.0022 / (fps / 10) : 0 };
+    },
+    "running past where it starts": (_rig, t) => ({ x: -55 + t * 7.8, dy: 0 }),
+  };
+  for (const [name, act] of Object.entries(acts)) {
+    let bad = 0;
+    for (const fps of [60, 120]) for (let d = 0.1; d < 0.8; d += 0.05) bad += flipped(d, act, fps);
+    check(bad === 0, `a wall close behind and ${name}: the view is never upside down (${bad} frames)`);
+  }
+}
+{
   const cam = new THREE.PerspectiveCamera();
   const rig = new CameraRig(cam);
   const skier = { ...p, mode: "ski", speed: 24, vx: 0, vz: -24 };

@@ -22,6 +22,7 @@ const HEAD_CLEAR = 1.0;
 const PULL_IN = 9;
 const PULL_IN_FAR = 3;
 const LIFT_RATE = 9;
+const STEEPEST = 1.5;
 const CEILING_GAP = 0.25;
 const AIM_LEAST = 0.45;
 const NO_FACE_PITCH = 1.15;
@@ -278,7 +279,7 @@ export class CameraRig {
     if (aim > 0 || this.lift < 1e-3) this.lift = 0;
     if (this.lift > 0) {
       this.boom = Math.max(this.boom, Math.min(HEAD_CLEAR, dist));
-      pitch += this.lift;
+      pitch = Math.min(pitch + this.lift, Math.max(pitch, STEEPEST));
     }
     this.overHead = this.tightK > 0 && pitch > NO_FACE_PITCH;
     return pitch;

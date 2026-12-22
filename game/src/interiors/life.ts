@@ -514,6 +514,7 @@ export class InteriorLife {
   pHold: ((p: Pose) => void) | null = null;
   pGame: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
   npcGame: ((role: string, p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
+  remoteGame: ((id: number, p: Pose) => void) | null = null;
   npcFight: ((spot: Spot, p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => void) | null = null;
   pFight: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => boolean) | null = null;
   private gd = { x: 0, y: 0, z: 0, yaw: 0 };

@@ -412,7 +412,7 @@ export const ENTRIES: GuideEntry[] = [
     group: "night",
     icon: "🍺",
     name: "Bars: darts + arm wrestling",
-    pitch: "Every bar has a games room. Bet on yourself. Lose to a forestry worker.",
+    pitch: "Every bar has a games room. Bet on yourself. Lose to a forestry worker, or to a friend.",
     where: "The back room of any bar.",
     when: "Always · busiest after 15:00 (après-ski)",
     price: "Bets €0–20",

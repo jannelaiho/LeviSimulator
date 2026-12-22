@@ -3,7 +3,7 @@ import type { ArtStyle } from "../hooks";
 import { inkFlakes, inkHalo, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./buildings";
 import { gigGear } from "./gear";
-import { groundMaterials, groundShaders, INK_CLOUD, INK_NIGHT } from "./ground";
+import { groundMaterials, groundShaders, INK_CLOUD, INK_INDOORS, INK_NIGHT } from "./ground";
 import { inkBoard, plainRoof, plainWall } from "./village";
 import { inkMap } from "./map";
 import { PAGE } from "./page";
@@ -57,6 +57,7 @@ export default {
   onFrame(frame) {
     INK_NIGHT.value = frame.outdoor ? AIR.night : 0;
     INK_CLOUD.value = AIR.cloud;
+    INK_INDOORS.value = frame.outdoor ? 0 : 1;
   },
   shaders: groundShaders,
   values: {

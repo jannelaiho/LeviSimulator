@@ -6,10 +6,11 @@ import { INK_PASS } from "./page";
 /** 0 by day to 1 at night, through dusk. */
 export const INK_NIGHT = { value: 0 };
 export const INK_CLOUD = { value: 0 };
+export const INK_INDOORS = { value: 0 };
 
 // The ground inks itself: every mark is fixed to the snow in metres, so it stays put when the camera moves.
-// It hands the ink pass finished ink: alpha 0.35 means "already inked", green is bare paper. Blue is the mark alone, which is
-// what is left of the ink where a pool of light lowers the alpha. It stays below 1, so that nothing white is taken for a mark.
+// It hands the ink pass finished ink: alpha 0.35 means "already inked", green is bare paper. Blue is 0.8 less
+// the mark alone, which is what is left where a pool of light lowers the alpha. Nothing white or pure yellow comes near it.
 const LIB = `
 uniform float uInkNight, uInkCloud;
 vec2 mgX, mgY;
@@ -58,7 +59,7 @@ float mgShade(vec2 light) {
 vec4 mgOut(float shade, float mark, float strength, float far) {
   float fade = mix(1.0, far, smoothstep(0.03, 0.09, min(length(mgX), length(mgY))));
   mark = smoothstep(0.3, 0.7, mark) * strength * fade;
-  return vec4(1.0, 1.0 - min(1.0, shade + mark), 0.8 * mark, 0.35);
+  return vec4(1.0, 1.0 - min(1.0, shade + mark), 0.8 * (1.0 - mark), 0.35);
 }
 `;
 
@@ -338,7 +339,7 @@ void main() {
   // an old track wears away in gaps
   m *= step(0.12 + 0.3 * fract(sin(floor(y * 2.3) * 12.9898 + vI.x) * 43758.5453) * step(vF.z, 0.4), vF.z);
   if (m < 0.02) discard;
-  gl_FragColor = vec4(0.0, 0.42 * m, 0.0, 1.0);
+  gl_FragColor = vec4(0.0, 0.42 * m, 0.42 * m, 1.0);
 }
 `;
 
@@ -348,7 +349,7 @@ varying float vA;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   if (length(c) > 0.5 * sqrt(clamp(vA * 2.2, 0.0, 1.0))) discard;
-  gl_FragColor = vec4(1.0, 1.0 - step(0.12, c.y + c.x * 0.4), 0.0, 0.35);
+  gl_FragColor = vec4(1.0, vec2(0.0, 0.2) + vec2(1.0, 0.6) * step(c.y + c.x * 0.4, 0.12), 0.35);
 }
 `;
 
@@ -356,7 +357,7 @@ void main() {
 const MARKER_INK = `
 float mgRings = vColor.b > 0.3 && vColor.b > vColor.g ? 1.0 : vColor.r > 0.3 ? (vColor.g > 0.1 ? 4.0 : 2.0) : vColor.g > 0.1 ? 0.0 : 3.0;
 float mgRing = floor((1.5 - vMarkerHeight) / 0.13);
-gl_FragColor = vec4(1.0, step(0.0, mgRing) * step(mgRing, 2.0 * mgRings - 1.0) * (1.0 - mod(mgRing, 2.0)), 0.0, 0.35);
+gl_FragColor = vec4(1.0, vec2(0.0, 0.2) + vec2(1.0, 0.6) * step(0.0, mgRing) * step(mgRing, 2.0 * mgRings - 1.0) * (1.0 - mod(mgRing, 2.0)), 0.35);
 `;
 
 export const groundShaders = { snow: () => TERRAIN_INK, snowGlow: () => TERRAIN_INK_LIGHT };
@@ -410,11 +411,17 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
       addInk(sh, HASH_NOISE, MARKER_INK);
     }),
   footShadows(m) {
-    m.uniforms.uInkPass = INK_PASS;
-    m.fragmentShader = `uniform float uInkPass;\n${swap(
+    Object.assign(m.uniforms, { uInkPass: INK_PASS, uInkIndoors: INK_INDOORS });
+    // darkens like a track; only the ground outdoors keeps its marks in green and blue
+    m.fragmentShader = `uniform float uInkPass, uInkIndoors;\n${swap(
       m.fragmentShader,
       "gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * vA * uStrength);",
-      "a *= a * vA * uStrength;\n  gl_FragColor = vec4(0.0, 0.0, 0.0, uInkPass > 0.5 ? 0.45 * step(0.3, a) : a);",
+      `a *= a * vA * uStrength;
+  gl_FragColor = uInkPass > 0.5 ? vec4(mix(vec3(0.0, 0.45, 0.45), vec3(0.84), uInkIndoors) * step(0.3, a), 0.0) : vec4(0.0, 0.0, 0.0, a);`,
     )}`;
+    Object.assign(m, { blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    m.onBeforeRender = () => {
+      m.blending = INK_PASS.value === 1 ? THREE.CustomBlending : THREE.NormalBlending;
+    };
   },
 };

@@ -25,14 +25,6 @@ float viewZ( float d ) { return ( uProj.z * uProj.w ) / ( ( uProj.w - uProj.z ) 
 vec2 texel( vec2 uv ) { return ( floor( uv * uRes ) + 0.5 ) / uRes; }
 float invZ( vec2 uv ) { return -1.0 / viewZ( texture2D( tDepth, texel( uv ) ).r ); }
 
-// a brush running out of ink: long streaks along x, solid at 1, bare at 0
-float dry( vec2 p, float cov ) {
-  if ( cov <= 0.0 ) return 0.0;
-  if ( cov >= 1.0 ) return 1.0;
-  float n = 0.62 * vn( vec2( p.x * 0.006, p.y * 0.21 ) ) + 0.38 * vn( vec2( p.x * 0.03 + 7.0, p.y * 0.55 ) );
-  return smoothstep( -0.05, 0.05, n - 0.78 + 0.6 * cov );
-}
-
 ${SKY_INK}
 
 vec3 at( vec2 uv ) {
@@ -58,11 +50,11 @@ float turning( float L ) {
   return smoothstep( 0.007, 0.03, max( x, y ) );
 }
 
-vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
+vec2 shape( vec4 g, vec2 pg, float flat_ ) {
   // a material that draws itself writes this alpha; green 1 is paper, 0.5 the middle tone, 0 ink
   if ( abs( g.a - 0.35 ) < 0.012 ) return vec2( 1.0 - g.g, 1.0 );
-  // the same under a headlight or by a fire: its shade goes and its marks, in blue, stay
-  if ( g.a > 0.03 && g.a < 0.3 && g.r > 0.995 && g.b < 0.9 ) return vec2( g.a < 0.27 ? 0.4 * g.b : 1.0 - g.g, 1.0 );
+  // the same under a headlight or by a fire: its shade goes and its marks, where blue is under 0.8, stay
+  if ( g.a > 0.03 && g.a < 0.3 && g.r > 0.995 && g.b > 0.1 && g.b < 0.9 ) return vec2( g.a < 0.27 ? 0.4 * max( 0.8 - g.b, 0.0 ) : 1.0 - g.g, 1.0 );
   vec3 a = sqrt( clamp( g.rgb, 0.0, 1.0 ) );
   float lum = dot( a, vec3( 0.32, 0.53, 0.15 ) );
   float lamp = g.a < 0.35 ? clamp( 1.0 - g.a / 0.3, 0.0, 1.0 ) : 0.0;
@@ -153,7 +145,7 @@ void main() {
   else if ( sky ) ink = skyInk( normalize( mat3( uCam ) * v ), px, tone );
   else {
     float flat_ = upFacing( gUv );
-    vec2 s = shape( tone, dist, pg, flat_ );
+    vec2 s = shape( tone, pg, flat_ );
     ink = s.x;
     vec3 l = contour( w0, dist );
     float hair = l.y * step( 0.34, vn( pg * 0.05 + 40.0 ) );

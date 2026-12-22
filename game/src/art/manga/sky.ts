@@ -1,4 +1,4 @@
-/** The drawn sky and what the weather does to the view. Uses hash, vn, dry and the uniforms of mangaPass.ts. */
+/** The drawn sky: far ridge, Levi, stars, aurora and weather. Uses hash, vn and the uniforms of screen.ts. */
 export const SKY_INK = `
 float ripple( float a, float s ) { return 0.5 * sin( a * 3.0 + s ) + 0.3 * sin( a * 7.0 + s * 2.3 ) + 0.2 * sin( a * 15.0 + s * 4.1 ); }
 
@@ -55,7 +55,7 @@ float airInk( vec3 d, float el, float az, float px ) {
     float dot_ = max( 0.018 + 0.03 * h * h * h, px * 21.0 / ( d.y + 0.4 ) );
     if ( h > 1.0 - 0.26 * open * smoothstep( 0.55, 1.0, uNight ) && el > 0.13 && length( f ) < dot_ ) ink = 0.0;
     float moon = acos( clamp( dot( d, vec3( 0.6352, 0.4388, 0.6352 ) ), -1.0, 1.0 ) );
-    if ( moon < 0.042 + 0.002 * ripple( az * 9.0, el * 30.0 ) ) ink = mix( ink, 0.0, open );
+    if ( moon < 0.042 + 0.002 * ripple( az * 9.0, el * 30.0 ) ) ink = mix( ink, 0.0, open * smoothstep( 0.55, 1.0, uNight ) );
     // the aurora is two pulls of a wide, nearly dry brush; a weak one leaves only the last few bristles
     float gain = uAir.w * smoothstep( 0.55, 1.0, uNight );
     for ( int i = 0; i < 2; i++ ) {

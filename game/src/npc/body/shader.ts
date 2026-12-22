@@ -1,5 +1,3 @@
-import { MANGA } from "../../render/manga/mode";
-import { BODY_TONE } from "../../render/manga/people";
 import type { Joints } from "./mesh";
 
 const TEXEL = 25 * 3;
@@ -516,7 +514,7 @@ export function surfacePatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
     .replace("#include <begin_vertex>", POSITION);
   sh.fragmentShader = sh.fragmentShader
     .replace("void main() {", `${fragmentHead(j)}\nvoid main() {\nfloat bodyRoughness = 0.8;`)
-    .replace("#include <color_fragment>", `shadeCharacter(diffuseColor.rgb, bodyRoughness);${MANGA ? BODY_TONE : ""}`)
+    .replace("#include <color_fragment>", "shadeCharacter(diffuseColor.rgb, bodyRoughness);")
     .replace("#include <roughnessmap_fragment>", "float roughnessFactor = bodyRoughness;")
     .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
 }

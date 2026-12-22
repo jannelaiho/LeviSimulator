@@ -1,6 +1,4 @@
-import "../render/manga/patch";
-import { MANGA, PAGE } from "../render/manga/mode";
-import { MangaPass } from "../render/manga/mangaPass";
+import { type ArtFrame, artOnSky, artScreen } from "../art/hooks";
 import * as THREE from "three";
 import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
@@ -161,15 +159,25 @@ const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 80);
 const eye = Number(q.get("eye")) || 1.6;
 camera.position.set(0, eye, Number(q.get("dist")) || 12);
 camera.lookAt(0, Number(q.get("look")) || 1.3, 0);
-if (MANGA) {
-  PAGE.hour = Number(q.get("hour")) || 12;
-  const snow = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f4f6f8" }));
-  snow.visible = !q.has("nosnow");
-  scene.add(snow);
+const screen = artScreen();
+if (screen) {
+  const outdoor = !q.has("in");
+  if (outdoor) scene.add(new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f4f6f8" })));
+  const day = {
+    twilight: 0,
+    sun: 1,
+    cloud: 0,
+    uniforms: {},
+    stars: {},
+    hemi: new THREE.HemisphereLight(),
+    light: sun,
+    fog: new THREE.Fog(0),
+    group: new THREE.Group(),
+  };
+  artOnSky()?.({ hours: Number(q.get("hour")) || 12, ...day });
   camera.updateMatrixWorld();
-  const page = new MangaPass(4);
-  page.setSize(width, height);
-  page.render(renderer, scene, camera, Number(q.get("night")) || 0, q.get("in") !== "1", 1);
+  screen.setSize(width, height);
+  screen.render(renderer, { scene, camera, outdoor, night: Number(q.get("night")) || 0, time: 1, dt: 0 } as unknown as ArtFrame);
 } else renderer.render(scene, camera);
 const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute("position").count) / 3;
 document.body.dataset.tris = JSON.stringify(

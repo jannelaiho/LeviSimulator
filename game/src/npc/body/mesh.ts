@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../../art/hooks";
 import { FEAT, type Look } from "../rigTypes";
 import { castOf, ownHat, ownJacket } from "./cast";
 import type { Motions } from "./motion";
@@ -155,6 +156,7 @@ export class BodyMeshes {
     surface.defines = { ...(surface.defines ?? {}), STYLE_RIM: "" };
     surface.onBeforeCompile = (sh) => surfacePatch(sh, shared, body.joints);
     surface.customProgramCacheKey = () => "character-body";
+    artMaterial("body", surface);
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     depth.onBeforeCompile = (sh) => depthPatch(sh, shared, body.joints);
     depth.customProgramCacheKey = () => "character-body-depth";

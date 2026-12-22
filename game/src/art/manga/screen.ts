@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import type { ArtFrame, ArtScreen } from "../hooks";
 import { SKY_INK } from "./sky";
 import { stockAt } from "./stocks";
 
@@ -55,6 +56,8 @@ float upFacing( vec2 uv ) {
 }
 
 vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
+  // a material that draws its own ink writes this alpha; green is paper
+  if ( abs( g.a - 0.35 ) < 0.012 ) return vec2( 1.0 - g.g, 1.0 );
   vec3 a = sqrt( clamp( g.rgb, 0.0, 1.0 ) );
   float lum = dot( a, vec3( 0.32, 0.53, 0.15 ) );
   float lamp = g.a < 0.35 ? clamp( 1.0 - g.a / 0.3, 0.0, 1.0 ) : 0.0;
@@ -179,7 +182,7 @@ void main() {
 
 const _d = new THREE.Vector3();
 
-export class MangaPass {
+export class MangaScreen implements ArtScreen {
   readonly rt: THREE.WebGLRenderTarget;
   readonly mat: THREE.ShaderMaterial;
   private plate = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RedFormat, depthBuffer: false });
@@ -187,7 +190,7 @@ export class MangaPass {
   private quad: FullScreenQuad;
   private printQuad: FullScreenQuad;
 
-  constructor(samples: number) {
+  constructor(samples = 4) {
     const depth = new THREE.DepthTexture(1, 1);
     depth.type = THREE.UnsignedIntType;
     this.rt = new THREE.WebGLRenderTarget(1, 1, { samples, depthTexture: depth });
@@ -234,7 +237,8 @@ export class MangaPass {
     this.mat.uniforms.uS.value = Math.max(0.6, h / 900);
   }
 
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, night: number, outdoor: boolean, time: number): void {
+  render(renderer: THREE.WebGLRenderer, { scene, camera: view, night, outdoor, time }: ArtFrame): void {
+    const camera = view as THREE.PerspectiveCamera;
     renderer.setRenderTarget(this.rt);
     renderer.clear();
     renderer.render(scene, camera);

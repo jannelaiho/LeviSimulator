@@ -1,5 +1,5 @@
 // iOS drops the context under memory pressure: a second loss in 10 minutes forces the lowest settings, a third stops reloading.
-// In an art style the second loss goes back to today's look instead, and the count starts again.
+// In an art style the second loss steps back as art/styles.ts says instead, and the count starts again.
 import { styleCrashed } from "../art/styles";
 import { MIN_GFX_KEY } from "../ui/device";
 import { addCrash, mark } from "./crashLog";
@@ -31,8 +31,8 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => boolean 
       }
       const saved = kept ? "Your trip is saved." : "This browser would not save your trip.";
       rememberSmoothTrouble();
-      const leftStyle = styleCrashed();
-      if (leftStyle) mark(LOST_KEY, false);
+      const stepBack = styleCrashed();
+      if (stepBack) mark(LOST_KEY, false);
       const lost = addCrash(LOST_KEY);
       if (lost >= 2) {
         try {
@@ -49,7 +49,7 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => boolean 
         return;
       }
       show(
-        `<div style="font:600 26px/1 var(--f-display,sans-serif);">Graphics reset, reloading…</div><div style="color:var(--muted,#a9bed0)">${leftStyle ? "Going back to the default look." : lost >= 2 ? "Switching to the lightest graphics." : saved}</div>`,
+        `<div style="font:600 26px/1 var(--f-display,sans-serif);">Graphics reset, reloading…</div><div style="color:var(--muted,#a9bed0)">${stepBack ?? (lost >= 2 ? "Switching to the lightest graphics." : saved)}</div>`,
       );
       // give the browser a moment (a restore may come); reload either way: custom GPU resources don't come back
       reloadT = window.setTimeout(() => location.reload(), 1800);

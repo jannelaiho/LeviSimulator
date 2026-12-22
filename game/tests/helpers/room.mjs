@@ -40,6 +40,7 @@ export function questRoom(Room, conn) {
     snowSent: () => {},
     heaps: { hear: () => ({ relay: true, gone: [] }) },
     saveHeaps: () => {},
+    roofs: { hear: () => false },
     strike: (_ws, _c, n) => struck.push(n),
     broadcast: (m) => sent.push(m),
   });

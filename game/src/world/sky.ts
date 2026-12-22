@@ -412,7 +412,7 @@ export class Sky {
     }
     if (PRINT) {
       const p = this.dir.position;
-      p.y = Math.max(p.y, 0.62 * Math.hypot(p.x, p.z));
+      p.y = Math.max(p.y, 0.3 * Math.hypot(p.x, p.z));
     }
     // Apply snow visibility after the sun has chosen the sky palette and clear-air range.
     const snow = THREE.MathUtils.smoothstep(fallingSnowVisual(), 0.26, 0.83);

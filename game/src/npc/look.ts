@@ -159,21 +159,30 @@ export function setLookTweak(f: ((l: Look, outfit: Outfit) => Look) | null): voi
 }
 
 export function playerLook(): Look {
-  return PRINT
-    ? {
-        ...defaultLook(),
-        jacket: C("#d8301c"),
-        pants: C("#101c3c"),
-        hat: C("#d8301c"),
-        glove: C("#f0b030"),
-        boot: C("#141c30"),
-        scarf: C("#f0b030"),
-        feat: FEAT.MITTEN | FEAT.HAIR,
-        gear: C("#d8301c"),
-        accent: C("#f6efe0"),
-        bulk: 1.05,
-      }
-    : defaultLook();
+  return PRINT ? printPlayer() : defaultLook();
+}
+
+function printPlayer(): Look {
+  const wax = C("#d8f53a");
+  const black = C("#0c0b0c");
+  return {
+    ...defaultLook(),
+    jacket: wax,
+    pants: black,
+    hat: black,
+    glove: C("#e6cdbd"),
+    boot: wax,
+    scarf: wax,
+    skin: C("#e6cdbd"),
+    gear: black,
+    accent: wax,
+    hair: C("#8f9290"),
+    hatType: 1,
+    hatless: true,
+    bulk: 1,
+    stoop: 0.07,
+    feat: FEAT.FLAMES,
+  };
 }
 
 function defaultLook(): Look {

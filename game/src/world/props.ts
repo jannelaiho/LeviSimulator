@@ -61,6 +61,7 @@ import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
 import { ParkingGroup } from "../render/parking";
 import { PRINT } from "../render/print/mode";
+import { printCandleParts } from "../render/print/trees";
 import { FAR_PROPS, type FarTier } from "./farTris";
 import type { KnockKind, TakeableKind } from "./propsTypes";
 export type { KnockKind, TakeableKind } from "./propsTypes";
@@ -1533,16 +1534,23 @@ export class Props {
       }
     const [x, z] = best;
     const g = this.y(x, z);
-    this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
+    if (PRINT) {
+      const { snow, needle } = printCandleParts();
+      const candle = new Proto([
+        { geo: snow, color: C("#f0f2f2") },
+        { geo: needle, color: C("#101312") },
+      ]);
+      this.put(candle, x, z, 0, { s: 12.4, builder: this.far });
+    } else this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
     this.glowB
       .at(x, z)
       .add(new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(0, 12.3, 0), color: C("#fff2b0") }]), place(x, g, z, 0, 1, 1, 1, this.m));
     const turns = 7;
     for (let i = 0; i < 520; i++) {
       const t = i / 520;
-      const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
+      const rad = PRINT ? 12.4 * 0.108 * (1 - (0.09 + t * 0.85) ** 1.7 * 0.82) : 12 * 0.2 * (1 - t * 0.82) + 0.12;
       const a = t * turns * Math.PI * 2;
-      const c = MULTI[i % MULTI.length];
+      const c = PRINT ? WARM[0] : MULTI[i % MULTI.length];
       this.xmasPos.push(x + Math.cos(a) * rad, g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
       this.xmasCol.push(c.r, c.g, c.b);
     }

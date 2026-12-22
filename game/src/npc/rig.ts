@@ -90,14 +90,14 @@ const PER_CHAR = [
   1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
 ];
 
-export const HIP_H = 0.92;
-export const THIGH = 0.42;
-export const SHIN = 0.42;
-const UARM = 0.29;
-const FARM = 0.27;
-const SHOULDER_X = 0.2;
-const HIP_X = 0.1;
-const NECK_Y = 0.6;
+export const HIP_H = PRINT ? 1 : 0.92;
+export const THIGH = PRINT ? 0.46 : 0.42;
+export const SHIN = PRINT ? 0.46 : 0.42;
+const UARM = PRINT ? 0.31 : 0.29;
+const FARM = PRINT ? 0.29 : 0.27;
+const SHOULDER_X = PRINT ? 0.225 : 0.2;
+const HIP_X = PRINT ? 0.11 : 0.1;
+const NECK_Y = PRINT ? 0.62 : 0.6;
 
 export interface Pose {
   rootPitch: number;
@@ -1492,6 +1492,11 @@ function geometries(): THREE.BufferGeometry[] {
     smallGeo(),
     rocketGeo(),
   ];
+  if (PRINT) {
+    GEOS[PART.LowBody].scale(1.05, 1.05, 1.1);
+    GEOS[PART.LowLeg].scale(1.05, 1.09, 1.05);
+    GEOS[PART.LowHead].scale(1.2, 1.2, 1.2).translate(0, 0.02, 0);
+  }
   if (PRINT) for (const [part, g] of printParts({ prep, merge, loft })) GEOS[part] = g;
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
   return GEOS;

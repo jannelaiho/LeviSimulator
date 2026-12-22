@@ -9,234 +9,287 @@ interface Kit {
 const INST = 0,
   FIXED = 1,
   ACC = 2;
-const SWAY = 2;
-const PART = { Pelvis: 0, Torso: 1, Scarf: 2, Head: 3, Beanie: 4, UArm: 7, FArm: 8, Glove: 9, Thigh: 10, Shin: 11, Boot: 12, Ski: 13 };
-const CREAM = 0xfaf4e6,
-  INK = 0x0c1424,
-  AMBER = 0xf2a81e;
+const PART = { Pelvis: 0, Torso: 1, Scarf: 2, Head: 3, Beanie: 4, Helmet: 5, UArm: 7, FArm: 8, Glove: 9, Thigh: 10, Shin: 11, Boot: 12, Ski: 13 };
+const BLACK = 0x0a0c0b,
+  WHITE = 0xf4f4f4,
+  GREY = 0x8f9290,
+  BIB = 0x10d0ff,
+  WAX = 0xd8f53a;
+/** The player's own bib, braid and goggles; a local-only bit that no villager carries. */
+const RACER = 1 << 25;
+const COAT = 1 << 10;
 
-/** Faceted, wide-shouldered poster figure on the game's own skeleton (same joints, so every animation still plays). */
+/** Long bones, skier's thighs, square shoulders. Villagers wear the same frame under a coat. */
 export function printParts({ prep, merge, loft }: Kit): [number, THREE.BufferGeometry][] {
-  const facet = (g: THREE.BufferGeometry) => {
-    const f = g.toNonIndexed();
-    f.computeVertexNormals();
-    return f;
-  };
-  const block = (rings: Ring[], seg = 8, c: THREE.ColorRepresentation = 0xffffff, src = INST) => prep(facet(loft(rings, seg)), c, src);
-  const ring = (y: number, w: number, d: number, p = 2.6, cz = 0): Ring => ({ y, w, d, p, cz });
-  const box = (w: number, h: number, d: number, c: THREE.ColorRepresentation = 0xffffff, src = INST) => prep(facet(new THREE.BoxGeometry(w, h, d)), c, src);
+  const ring = (y: number, w: number, d: number, p = 2.4, cz = 0): Ring => ({ y, w, d, p, cz });
+  const mass = (rings: Ring[], seg = 16, c: THREE.ColorRepresentation = 0xffffff, src = INST, feat = 0) => prep(loft(rings, seg), c, src, feat);
+  const box = (w: number, h: number, d: number, c: THREE.ColorRepresentation = 0xffffff, src = INST, feat = 0) =>
+    prep(new THREE.BoxGeometry(w, h, d), c, src, feat);
+  const ball = (r: [number, number, number], at: [number, number, number], c: THREE.ColorRepresentation = 0xffffff, src = INST, feat = 0) =>
+    prep(new THREE.SphereGeometry(1, 10, 7), c, src, feat)
+      .scale(...r)
+      .translate(...at);
 
-  const zigzag = (y: number, h: number, amp: number, grow: number, at: (y: number) => [number, number]) => {
-    const n = 28;
+  const trunk: Ring[] = [
+    ring(0.03, 0.15, 0.1, 2.4),
+    ring(0.07, 0.166, 0.122, 2.4),
+    ring(0.15, 0.164, 0.12, 2.3),
+    ring(0.28, 0.184, 0.124, 2.5, -0.008),
+    ring(0.4, 0.206, 0.124, 2.7, -0.004),
+    ring(0.49, 0.205, 0.105, 2.7, 0.006),
+    ring(0.55, 0.13, 0.08, 2.3, 0.01),
+    ring(0.6, 0.07, 0.066, 2, 0.008),
+  ];
+  const at = (y: number): Ring => {
+    for (let i = 0; i < trunk.length - 1; i++) {
+      const [a, b] = [trunk[i], trunk[i + 1]];
+      if (y <= b.y) {
+        const t = (y - a.y) / (b.y - a.y);
+        const m = (p: number, q: number) => p + (q - p) * t;
+        return ring(y, m(a.w, b.w), m(a.d, b.d), 2.5, m(a.cz ?? 0, b.cz ?? 0));
+      }
+    }
+    return trunk[trunk.length - 1];
+  };
+  const bibY = [0.05, 0.14, 0.24, 0.34, 0.43, 0.49, 0.53];
+  const bib = mass(
+    bibY.map((y) => {
+      const r = at(y);
+      return { ...r, w: Math.min(r.w + 0.012, 0.19 - Math.max(0, y - 0.43) * 0.3), d: r.d + 0.016 };
+    }),
+    22,
+    BIB,
+    FIXED,
+    RACER,
+  );
+  const stroke = (a: [number, number], b: [number, number], w: number, side: -1 | 1) => {
     const pos: number[] = [];
-    const v = (j: number, top: boolean) => {
-      const a = (j / n) * Math.PI * 2;
-      const yy = y + (top ? h : 0) + (j % 2 ? amp : 0);
-      const [w, d] = at(yy);
-      const c = Math.cos(a),
-        s = Math.sin(a);
-      const e = 2 / 2.6;
-      return [Math.sign(c) * Math.abs(c) ** e * (w + grow), yy, Math.sign(s) * Math.abs(s) ** e * (d + grow)];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [nx, ny] = [(-(b[1] - a[1]) / len) * w, ((b[0] - a[0]) / len) * w];
+    const p = (t: number, s: number) => {
+      const x = a[0] + (b[0] - a[0]) * t + nx * s,
+        y = a[1] + (b[1] - a[1]) * t + ny * s;
+      const r = at(y);
+      const k = Math.min(0.98, Math.abs(x) / (r.w + 0.012));
+      return [x * -side, y, (r.cz ?? 0) + side * ((r.d + 0.022) * (1 - k ** 2.5) ** 0.4)];
     };
-    for (let j = 0; j < n; j++) pos.push(...v(j, false), ...v(j, true), ...v(j + 1, false), ...v(j + 1, false), ...v(j, true), ...v(j + 1, true));
+    for (let i = 0; i < 5; i++) {
+      const q = [p(i / 5, -1), p(i / 5, 1), p((i + 1) / 5, -1), p((i + 1) / 5, 1)];
+      for (const f of [0, 1, 2, 1, 3, 2, 0, 2, 1, 1, 2, 3]) pos.push(...q[f]);
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.computeVertexNormals();
-    return prep(g, CREAM, FIXED);
+    return prep(g, BLACK, FIXED, RACER);
   };
-
-  const chest: Ring[] = [
-    ring(-0.21, 0.19, 0.155),
-    ring(-0.1, 0.165, 0.135),
-    ring(0.02, 0.15, 0.12),
-    ring(0.2, 0.175, 0.13),
-    ring(0.38, 0.215, 0.142),
-    ring(0.49, 0.235, 0.135),
-    ring(0.55, 0.17, 0.12),
-    ring(0.6, 0.075, 0.075),
+  const seventeen = (side: -1 | 1) => [
+    stroke([0.066, 0.14], [0.066, 0.38], 0.021, side),
+    stroke([0.066, 0.36], [0.1, 0.32], 0.016, side),
+    stroke([0.02, 0.362], [-0.108, 0.362], 0.019, side),
+    stroke([-0.096, 0.36], [-0.03, 0.14], 0.021, side),
   ];
-  const chestAt = (y: number): [number, number] => {
-    for (let i = 0; i < chest.length - 1; i++) {
-      const a = chest[i],
-        b = chest[i + 1];
-      if (y <= b.y) {
-        const t = Math.max(0, (y - a.y) / (b.y - a.y));
-        return [a.w + (b.w - a.w) * t, a.d + (b.d - a.d) * t];
-      }
-    }
-    return [0.07, 0.07];
+  const braid: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8,
+      y = 0.57 - i * 0.056,
+      x = 0.085 + Math.sin(t * Math.PI) * 0.035 + (i % 2 ? 0.01 : -0.01),
+      q = at(y),
+      k = Math.min(0.95, x / (q.w + 0.012));
+    braid.push(ball([0.044 - t * 0.014, 0.04, 0.036 - t * 0.01], [x, y, (q.cz ?? 0) - (q.d + 0.02) * (1 - k ** 2.5) ** 0.4 - 0.012], GREY, FIXED, RACER));
+  }
+  braid.push(prep(new THREE.CylinderGeometry(0.027, 0.027, 0.03, 8), BLACK, FIXED, RACER).translate(0.082, 0.096, -0.148));
+  braid.push(prep(new THREE.ConeGeometry(0.034, 0.1, 7), GREY, FIXED, RACER).translate(0.082, 0.04, -0.146));
+  const coat = mass(
+    [
+      ring(-0.3, 0.232, 0.19, 2.5),
+      ring(-0.26, 0.24, 0.198, 2.5),
+      ring(0, 0.212, 0.172, 2.5),
+      ring(0.3, 0.226, 0.168, 2.6),
+      ring(0.46, 0.226, 0.142, 2.6),
+      ring(0.55, 0.14, 0.11, 2.3),
+    ],
+    18,
+    0xffffff,
+    INST,
+    COAT,
+  );
+  const torso = merge(mass(trunk, 20), bib, ...seventeen(-1), ...seventeen(1), ...braid, coat);
+
+  const collar = mass([ring(0.52, 0.1, 0.092, 2.2), ring(0.6, 0.075, 0.075, 2.1), ring(0.665, 0.068, 0.07, 2, -0.004), ring(0.665, 0.05, 0.05, 2)], 14);
+
+  const facets = (points: THREE.Vector3[]) => {
+    const g = new THREE.BufferGeometry().setFromPoints(points);
+    g.computeVertexNormals();
+    return g;
   };
-  const torso = merge(
-    block(chest, 12),
-    zigzag(0.29, 0.045, 0.05, 0.012, chestAt),
-    zigzag(0.2, 0.022, 0.05, 0.012, chestAt),
-    prep(facet(loft([ring(-0.225, 0.198, 0.162), ring(-0.165, 0.187, 0.152)], 12)), CREAM, FIXED),
-  );
-
-  const tail: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 7; i++)
-    tail.push(
-      prep(facet(new THREE.BoxGeometry(0.1 + i * 0.006, 0.02, 0.125)), i === 6 || i === 4 ? CREAM : 0xffffff, i === 6 || i === 4 ? FIXED : INST, 0, SWAY, 0.57)
-        .rotateX(0.55 + 0.32 * Math.sin(i * 1.3))
-        .translate(0.06 + i * 0.016, 0.56 - i * 0.052 + 0.025 * Math.sin(i * 1.5), 0.13 + i * 0.1),
-    );
-  const scarf = merge(block([ring(0.525, 0.1, 0.1, 2), ring(0.56, 0.125, 0.125, 2), ring(0.62, 0.112, 0.112, 2), ring(0.645, 0.085, 0.085, 2)], 9), ...tail);
-
-  const lens = facet(new THREE.CylinderGeometry(0.107, 0.104, 0.066, 10, 1, true, Math.PI * 0.54, Math.PI * 0.92)).translate(0, 0.138, 0.0);
-  const frame = facet(new THREE.CylinderGeometry(0.0995, 0.098, 0.088, 12, 1, true)).translate(0, 0.138, 0.0);
-  const nose = facet(new THREE.ConeGeometry(0.03, 0.1, 4))
-    .rotateX(0.45)
-    .translate(0, 0.1, -0.1);
+  const line = (w: number, x: number, y: number, z: number, roll: number, yaw = 0, h = 0.007) =>
+    box(w, h, 0.012, BLACK, FIXED).rotateZ(roll).rotateY(yaw).translate(x, y, z);
   const head = merge(
-    block(
+    mass(
       [
-        ring(-0.03, 0.05, 0.05),
-        ring(0.03, 0.055, 0.062, 2.4, -0.02),
-        ring(0.07, 0.074, 0.084, 2.4, -0.008),
-        ring(0.15, 0.088, 0.093, 2.4),
-        ring(0.22, 0.082, 0.088, 2.4),
+        ring(-0.05, 0.045, 0.05, 2, 0.01),
+        ring(-0.022, 0.05, 0.052, 2.4, -0.05),
+        ring(0.01, 0.068, 0.082, 2.5, -0.026),
+        ring(0.06, 0.082, 0.1, 2.4, -0.01),
+        ring(0.105, 0.094, 0.106, 2.3, -0.002),
+        ring(0.15, 0.088, 0.106, 2.4, 0),
+        ring(0.21, 0.09, 0.108, 2.3, 0.004),
+        ring(0.265, 0.06, 0.075, 2.1, 0.01),
       ],
-      9,
+      18,
     ),
-    prep(nose),
-    prep(frame, INK, FIXED),
-    prep(lens, AMBER, FIXED),
-    prep(facet(new THREE.BoxGeometry(0.012, 0.05, 0.01)), CREAM, FIXED)
-      .rotateZ(-0.45)
-      .rotateY(-0.35)
-      .translate(0.035, 0.138, -0.1),
-    prep(facet(new THREE.BoxGeometry(0.006, 0.05, 0.01)), CREAM, FIXED)
-      .rotateZ(-0.45)
-      .rotateY(-0.42)
-      .translate(0.052, 0.138, -0.094),
-    prep(facet(new THREE.BoxGeometry(0.05, 0.009, 0.012)), INK, FIXED)
-      .rotateZ(0.12)
-      .translate(0.006, 0.052, -0.09),
-    prep(facet(loft([ring(0.06, 0.06, 0.04, 2.4, 0.055), ring(0.17, 0.093, 0.06, 2.4, 0.045)], 8)), 0xffffff, ACC),
+    // a long nose with a break in it, from a gate in 1981
+    prep(
+      facets(
+        [
+          [0, 0.158, -0.098],
+          [-0.021, 0.07, -0.092],
+          [0.006, 0.118, -0.14],
+          [0, 0.158, -0.098],
+          [0.006, 0.118, -0.14],
+          [0.021, 0.07, -0.092],
+          [0.006, 0.118, -0.14],
+          [-0.021, 0.07, -0.092],
+          [-0.002, 0.074, -0.153],
+          [0.006, 0.118, -0.14],
+          [-0.002, 0.074, -0.153],
+          [0.021, 0.07, -0.092],
+          [-0.021, 0.07, -0.092],
+          [0.021, 0.07, -0.092],
+          [-0.002, 0.074, -0.153],
+        ].map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+      ),
+    ),
+    line(0.046, -0.04, 0.14, -0.1, -0.16, 0.3, 0.013),
+    line(0.046, 0.04, 0.14, -0.1, 0.16, -0.3, 0.013),
+    line(0.026, -0.073, 0.135, -0.079, 0.35, 0.75),
+    line(0.026, 0.073, 0.135, -0.079, -0.35, -0.75),
+    line(0.042, 0.004, 0.026, -0.108, 0.1, 0, 0.008),
+    line(0.075, -0.043, 0.171, -0.1, 0.16, 0.32, 0.006),
+    line(0.022, 0.056, 0.045, -0.086, -1.1, -0.5, 0.006),
+    prep(
+      loft(
+        [
+          ring(-0.02, 0.078, 0.05, 2.2, 0.06),
+          ring(0.05, 0.106, 0.078, 2.2, 0.035),
+          ring(0.12, 0.116, 0.098, 2.3, 0.028),
+          ring(0.2, 0.114, 0.113, 2.3, 0.017),
+          ring(0.262, 0.084, 0.1, 2.2, 0.018),
+          ring(0.292, 0.04, 0.055, 2, 0.02),
+        ],
+        16,
+      ),
+      0xffffff,
+      ACC,
+    ),
+    ball([0.05, 0.05, 0.045], [0.016, 0.1, 0.135], 0xffffff, ACC, RACER),
+    mass([ring(0.215, 0.11, 0.119, 2.3, 0.008), ring(0.25, 0.102, 0.111, 2.3, 0.01)], 18, BLACK, FIXED, RACER),
+    mass(
+      [ring(0.208, 0.082, 0.05, 2.8, -0.09), ring(0.222, 0.088, 0.054, 2.8, -0.09), ring(0.258, 0.086, 0.05, 2.8, -0.08), ring(0.274, 0.074, 0.04, 2.8, -0.07)],
+      16,
+      BLACK,
+      FIXED,
+      RACER,
+    ),
+    mass([ring(0.22, 0.07, 0.05, 2.8, -0.1), ring(0.24, 0.074, 0.05, 2.8, -0.096), ring(0.26, 0.066, 0.042, 2.8, -0.086)], 16, WHITE, FIXED, RACER),
   );
-  const beanie = merge(
-    block([ring(0.19, 0.1, 0.105, 2), ring(0.26, 0.102, 0.108, 2), ring(0.32, 0.08, 0.088, 2, 0.012), ring(0.365, 0.04, 0.045, 2, 0.025)], 10),
-    block([ring(0.18, 0.112, 0.117, 2), ring(0.23, 0.114, 0.119, 2)], 10, CREAM, FIXED),
-    prep(facet(new THREE.IcosahedronGeometry(0.05, 1)), CREAM, FIXED).translate(0, 0.4, 0.03),
+  const hood = merge(
+    prep(new THREE.SphereGeometry(0.134, 14, 9, Math.PI * 1.72, Math.PI * 1.56, 0, Math.PI * 0.78))
+      .scale(1, 1.14, 1.08)
+      .translate(0, 0.125, 0.025),
+  );
+  const helmet = mass(
+    [
+      ring(0.1, 0.112, 0.09, 2.3, 0.04),
+      ring(0.175, 0.122, 0.138, 2.3, 0),
+      ring(0.25, 0.112, 0.128, 2.2, 0.006),
+      ring(0.305, 0.072, 0.086, 2.1, 0.012),
+      ring(0.322, 0.03, 0.04, 2, 0.014),
+    ],
+    18,
   );
 
-  const limb = (len: number, r: [number, number][], seg = 7) => loft(r.map(([t, q]) => ring(-len * t, q, q, 2.3)).reverse(), seg);
-  const uarm = prep(
-    facet(
-      limb(0.29, [
-        [-0.16, 0.05],
-        [0, 0.088],
-        [0.5, 0.08],
-        [1.06, 0.068],
-      ]),
-    ),
-  );
-  const farm = merge(
-    prep(
-      facet(
-        limb(0.27, [
-          [-0.08, 0.062],
-          [0.1, 0.074],
-          [0.9, 0.056],
-        ]),
-      ),
-    ),
-    block([ring(-0.27, 0.066, 0.066, 2), ring(-0.225, 0.068, 0.068, 2)], 8, CREAM, FIXED),
-  );
+  const limb = (len: number, r: [number, number, number?][], seg = 12, c: THREE.ColorRepresentation = 0xffffff, src = INST) =>
+    prep(loft(r.map(([t, q, cz]) => ring(-len * t, q, q * 1.06, 2.1, cz ?? 0)).reverse(), seg), c, src);
+  const uarm = limb(0.31, [
+    [-0.16, 0.03],
+    [-0.06, 0.062],
+    [0.14, 0.07],
+    [0.5, 0.06],
+    [0.95, 0.046],
+    [1.08, 0.03],
+  ]);
+  const farm = limb(0.29, [
+    [-0.1, 0.03],
+    [0, 0.047],
+    [0.25, 0.054],
+    [0.7, 0.042],
+    [0.98, 0.036],
+    [1.0, 0.02],
+  ]);
   const glove = merge(
-    block([ring(-0.42, 0.028, 0.045), ring(-0.38, 0.044, 0.068), ring(-0.31, 0.046, 0.066), ring(-0.27, 0.036, 0.042), ring(-0.235, 0.062, 0.066)], 7),
-    box(0.03, 0.075, 0.034).rotateX(-0.6).translate(0, -0.31, -0.07),
+    mass([ring(-0.46, 0.014, 0.024), ring(-0.43, 0.022, 0.042), ring(-0.37, 0.026, 0.048), ring(-0.31, 0.024, 0.036), ring(-0.27, 0.026, 0.03)], 10),
+    ball([0.012, 0.036, 0.014], [0, -0.345, -0.052]).rotateX(-0.08),
   );
-  const pelvis = block([ring(-0.12, 0.13, 0.115), ring(-0.02, 0.165, 0.128), ring(0.05, 0.12, 0.1)], 10);
-  const thigh = prep(
-    facet(
-      limb(
-        0.42,
-        [
-          [-0.1, 0.08],
-          [0.05, 0.108],
-          [0.6, 0.128],
-          [0.92, 0.135],
-          [1.08, 0.1],
-        ],
-        8,
-      ),
-    ),
+  const pelvis = mass([ring(-0.13, 0.1, 0.1), ring(-0.07, 0.166, 0.138, 2.5, 0.01), ring(0.02, 0.17, 0.134, 2.5, 0.008), ring(0.1, 0.16, 0.12)], 16);
+  const thigh = limb(
+    0.46,
+    [
+      [-0.1, 0.07],
+      [0, 0.104],
+      [0.22, 0.116, -0.012],
+      [0.5, 0.106, -0.016],
+      [0.8, 0.078, -0.008],
+      [1.0, 0.068],
+      [1.1, 0.04],
+    ],
+    14,
   );
-  const shin = merge(
-    prep(
-      facet(
-        limb(
-          0.42,
-          [
-            [-0.14, 0.1],
-            [0.04, 0.132],
-            [0.2, 0.118],
-            [0.29, 0.066],
-          ],
-          8,
-        ),
-      ),
-    ),
-    prep(
-      facet(
-        limb(0.42, [
-          [0.26, 0.063],
-          [0.5, 0.066],
-          [0.95, 0.05],
-        ]),
-      ),
-      CREAM,
-      FIXED,
-    ),
-    prep(
-      facet(
-        limb(0.42, [
-          [0.37, 0.071],
-          [0.45, 0.072],
-        ]),
-      ),
-      0xd8301c,
-      FIXED,
-    ),
-    prep(
-      facet(
-        limb(0.42, [
-          [0.53, 0.07],
-          [0.61, 0.068],
-        ]),
-      ),
-      0xd8301c,
-      FIXED,
-    ),
+  const shin = limb(
+    0.46,
+    [
+      [-0.1, 0.04],
+      [0, 0.066],
+      [0.2, 0.074, 0.014],
+      [0.4, 0.07, 0.014],
+      [0.6, 0.06],
+      [0.95, 0.06],
+    ],
+    14,
   );
   const boot = merge(
-    block([ring(-0.05, 0.062, 0.068), ring(0.02, 0.064, 0.07), ring(0.05, 0.07, 0.076)], 8),
-    prep(
-      facet(
-        loft(
-          [ring(-0.07, 0.055, 0.045, 3, -0.062), ring(0.06, 0.06, 0.05, 3, -0.062), ring(0.17, 0.056, 0.034, 3, -0.076), ring(0.22, 0.035, 0.026, 3, -0.082)],
-          8,
-        ).rotateX(-Math.PI / 2),
-      ),
+    mass(
+      [
+        ring(-0.1, 0.07, 0.085),
+        ring(0.02, 0.072, 0.088),
+        ring(0.14, 0.078, 0.092, 2.6, -0.01),
+        ring(0.235, 0.084, 0.092, 2.6, -0.022),
+        ring(0.24, 0.06, 0.07, 2.4, -0.02),
+      ],
+      14,
     ),
-    box(0.125, 0.024, 0.31, CREAM, FIXED).translate(0, -0.098, -0.07),
+    prep(
+      loft(
+        [ring(-0.1, 0.06, 0.05, 2.8, -0.055), ring(0.08, 0.066, 0.056, 2.8, -0.05), ring(0.2, 0.062, 0.042, 2.8, -0.064), ring(0.235, 0.05, 0.03, 2.6, -0.075)],
+        12,
+      ).rotateX(-Math.PI / 2),
+    ),
+    ...[0.17, 0.08, -0.01].map((y) => box(0.158, 0.02, 0.05, BLACK, FIXED).translate(0, y, -0.076)),
   );
+  // downhill skis: far too long for anyone else
   const ski = merge(
-    box(0.1, 0.024, 1.75).translate(0, -0.12, -0.05),
-    box(0.092, 0.022, 0.2).rotateX(0.35).translate(0, -0.087, -1.0),
-    box(0.07, 0.02, 0.16).rotateX(0.95).translate(0, 0.0, -1.13),
-    box(0.103, 0.027, 0.09, CREAM, FIXED).translate(0, -0.12, -0.62),
-    box(0.103, 0.027, 0.045, CREAM, FIXED).translate(0, -0.12, -0.5),
-    box(0.103, 0.027, 0.09, CREAM, FIXED).translate(0, -0.12, 0.6),
-    box(0.08, 0.03, 0.32, INK, FIXED).translate(0, -0.1, -0.05),
+    box(0.09, 0.028, 2.0).translate(0, -0.12, -0.1),
+    box(0.085, 0.024, 0.24).rotateX(0.36).translate(0, -0.082, -1.2),
+    box(0.092, 0.03, 0.5, WAX, FIXED).translate(0, -0.12, -0.72),
+    box(0.09, 0.05, 0.36, BLACK, FIXED).translate(0, -0.1, -0.05),
   );
   return [
     [PART.Pelvis, pelvis],
     [PART.Torso, torso],
-    [PART.Scarf, scarf],
-    [PART.Head, head.scale(1.16, 1.12, 1.16)],
-    [PART.Beanie, beanie.scale(1.16, 1.12, 1.16)],
+    [PART.Scarf, collar],
+    [PART.Head, head],
+    [PART.Beanie, hood],
+    [PART.Helmet, helmet],
     [PART.UArm, uarm],
     [PART.FArm, farm],
     [PART.Glove, glove],

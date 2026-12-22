@@ -1,5 +1,6 @@
 // Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
 import * as THREE from "three";
+import { PRINT } from "../render/print/mode";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -878,12 +879,12 @@ export class Town {
     const deep = rebuilt && (lm === "levintori" || lm === "oldpals" || lm === "iihku" || lm === "chapel");
     const info = buildRoof(roofs, walls, pts, top, {
       shape: bd.roof ?? "gabled",
-      pitch,
+      pitch: PRINT && pitch > 12 ? Math.min(60, pitch * 1.7) : pitch,
       roof: roofCol,
       trim: trimCol,
       wall: color.clone().multiplyScalar(isLog ? 0.92 : 0.97),
-      overhang: roofOverhang(bd, deep, shed, isLog),
-      maxRise: roofMaxRise(bd, deep, isLog),
+      overhang: roofOverhang(bd, deep, shed, isLog) * (PRINT ? 1.5 : 1),
+      maxRise: roofMaxRise(bd, deep, isLog) * (PRINT ? 2.4 : 1),
       bare: pitch >= 30 && bareR < 0.35 && !shed ? 0.45 + bareR * 2.2 : 0,
       terrace: !!bd.terrace,
       sideScore: (x, z, nx, nz) => {

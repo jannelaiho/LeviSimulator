@@ -41,8 +41,10 @@ import { NUM_KEYS, ROOT_KEYS } from "./poseKeys";
 import { kickSledPose, sledRidePose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import { isHotTubSeat } from "../world/seats";
+import { PRINT } from "../render/print/mode";
 import type { GrabKind } from "../sim/tricks";
 
+const PRINT_LOOK = playerLook();
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: false, skiFall: false, nx: 0, ny: 1, nz: 0 };
 const _fq = new THREE.Quaternion();
 const _fq2 = new THREE.Quaternion();
@@ -167,6 +169,7 @@ export class Avatar {
   }
 
   get renderedLook() {
+    if (PRINT && !this.bathing) return PRINT_LOOK;
     const look = playerShirt.on ? shirtLook(this.look) : this.look;
     return this.bathing ? bareLook(look) : look;
   }
@@ -387,6 +390,7 @@ export class Avatar {
     let rate = 14;
     this.gait(p, dt);
     locoPose(t, this.gt, time, drunk > 0.4 ? 3 : st.warmth < 30 ? 2 : 5, 1.3);
+    if (PRINT) restPose(t, 1 - Math.min(1, locoWeight(this.gt.speed) * 3), time);
     const charge = p.jumpCharge && p.grounded ? 0.4 + 0.6 * jumpLevel(p.jumpCharge.t) : 0;
     gaitAir(this.gt, p.grounded, p.vy, dt, p.jumpWind ? 1 : charge);
     jumpPose(t, this.gt);
@@ -580,6 +584,37 @@ export class Avatar {
     if (b.downT > 0) return rate;
     return localFightPose(t, b, time) ?? rate;
   }
+}
+
+const REST = {
+  rootRoll: 0.05,
+  torsoRoll: -0.1,
+  torsoPitch: -0.04,
+  torsoYaw: 0.2,
+  pelvisYaw: -0.28,
+  headYaw: -0.5,
+  headPitch: -0.1,
+  hipL: -0.04,
+  kneeL: 0,
+  legOutL: 0.03,
+  hipR: 0.42,
+  kneeR: 0.5,
+  legOutR: 0.2,
+  shL: 0.42,
+  elbowL: 2.15,
+  armOutL: 0.34,
+  twistL: 0.75,
+  shR: -0.1,
+  elbowR: 0.18,
+  armOutR: 0.16,
+};
+const REST_KEYS = Object.keys(REST) as (keyof typeof REST)[];
+
+/** Waiting for a start number: one leg loaded, the other loose, a thumb hooked in the bib, eyes already down the hill. */
+function restPose(t: Pose, k: number, time: number): void {
+  if (k <= 0) return;
+  for (const key of REST_KEYS) t[key] += (REST[key] - t[key]) * k;
+  t.kneeR += Math.sin(time * 1.1) * 0.03 * k;
 }
 
 export function poleStroke(t: Pose, phase: number): void {

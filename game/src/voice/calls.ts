@@ -39,6 +39,7 @@ const CSS = `
 .vc-call.vid .vc-info{display:contents}
 .vc-call.vid .who,.vc-call.vid .st{position:absolute;top:0;padding:7px 10px 5px;color:#f2f4f6;font:600 15px/1 var(--f-display,sans-serif);}
 .vc-call.vid .who{left:0;right:64px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#232a33d9}
+.vc-call.vid .vc-info .note{color:#f2f4f6}
 .vc-call.vid .st{right:0;width:64px;box-sizing:border-box;text-align:right;font-variant-numeric:tabular-nums;background:#232a33d9}
 .vc-call.vid .warn{position:absolute;left:8px;right:8px;top:34px;padding:5px 7px;background:#f2f4f6;color:#7a1d10}
 .vc-call.vid .btns{margin:0;padding:8px 6px 4px;background:#232a33;width:100%;box-sizing:border-box;flex-wrap:nowrap}

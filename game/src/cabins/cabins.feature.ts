@@ -291,12 +291,20 @@ function checkOutInside(ctx: AppContext, checkOutOf: CheckOut) {
   const interiors = ctx.get("interiors");
   let notice = "";
   let noticeUntil = 0;
-  ctx.onPromptOverride(() => (notice && performance.now() < noticeUntil ? notice : null));
+  // the prompt line does not ask while a menu is open, so the time runs from the first time it does
+  ctx.onPromptOverride(() => {
+    if (!notice) return null;
+    const now = performance.now();
+    if (!noticeUntil) noticeUntil = now + NOTICE_MS;
+    if (now < noticeUntil) return notice;
+    notice = "";
+    return null;
+  });
   return (s: SimState) => {
     const { say, out } = checkOutOf.step(s);
     if (say) {
       notice = escapeHtml(say);
-      noticeUntil = performance.now() + NOTICE_MS;
+      noticeUntil = 0;
     }
     if (out) interiors.exit();
   };

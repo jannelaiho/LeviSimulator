@@ -418,7 +418,16 @@
       height: 56%;
       margin: -28% 0 0 -28%;
     }
-    .slot,
+    .slot {
+      z-index: 2;
+      text-shadow:
+        2px 0 var(--k-paper),
+        -2px 0 var(--k-paper),
+        0 2px var(--k-paper),
+        0 -2px var(--k-paper),
+        0 0 3px var(--k-paper);
+    }
+    .slot.sel,
     .mid {
       text-shadow: none;
     }

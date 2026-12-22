@@ -50,6 +50,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | The maps' own drawing (land, roads, runs, icons) | `values.map` |
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
+| The final picture on Low graphics only | `lowScreen()`; ground shadows there come from [castMap.ts](castMap.ts), with `onWorld: castWorld` |
 
 `onSky`, `onFrame` and `models.layHeadlights` run every frame: allocate nothing in them.
 

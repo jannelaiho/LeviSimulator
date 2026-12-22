@@ -1541,6 +1541,7 @@ export class Props {
     this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
     litSpruces.push(x, z, 12);
     const tree = artValue("squareTree", { lean: () => 0, starY: 12.3 });
+    litSpruces.push(x, z, 12);
     this.glowB
       .at(x, z)
       .add(

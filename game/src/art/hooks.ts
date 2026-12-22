@@ -240,6 +240,8 @@ export interface ArtScreen {
   /** `samples` is the edge smoothing of the graphics tier: 0 on Low. */
   setSize(width: number, height: number, samples: number): void;
   render(renderer: THREE.WebGLRenderer, frame: ArtFrame): void;
+  /** Another tier took over: free the graphics memory. `render` may be called again later. */
+  rest?(): void;
 }
 
 export interface ArtStyle {
@@ -254,6 +256,8 @@ export interface ArtStyle {
   /** Change the colours and strengths in place, once, before the sky is built. */
   paintSky?(palette: SkyPalette): void;
   screen?(): ArtScreen;
+  /** Like `screen`, but only on Low graphics, where the game has no passes of its own. */
+  lowScreen?(): ArtScreen;
   /** `shaders.lowTone` for a colour that reaches the screen without a shader. */
   lowColor?(from: THREE.Color, exposure: number, out: THREE.Color): THREE.Color;
   onWorld?(world: ArtWorld): void;
@@ -292,7 +296,12 @@ export function artPaintSky(palette: SkyPalette): void {
 
 export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? null;
 
+export const artLowScreen = (): ArtScreen | null => ask("lowScreen")?.lowScreen?.() ?? null;
+
 export const artLowColor = (): ArtStyle["lowColor"] => ask("lowColor")?.lowColor;
+
+/** The style draws the final picture itself, so the canvas needs no edge smoothing of its own. */
+export const artOwnsScreen = (low: boolean): boolean => !!(ask("screen")?.screen ?? (low && style?.lowScreen));
 
 export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);
 

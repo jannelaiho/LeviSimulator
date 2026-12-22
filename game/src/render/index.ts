@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { type ArtFrame, artMaterial, artOnFrame, artScreen, artValue } from "../art/hooks";
+import { type ArtFrame, type ArtScreen, artLowScreen, artMaterial, artOnFrame, artScreen, artValue } from "../art/hooks";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { SlimBloomPass } from "./bloom";
@@ -110,7 +110,7 @@ export class Graphics {
   private mediumShadowFrame = 0;
   private shadowCadence = new ShadowCadence();
   private lastFocus = new THREE.Vector3(NaN, 0, 0);
-  private readonly art = { screen: artScreen(), onFrame: artOnFrame() };
+  private readonly art = { screen: artScreen(), lowScreen: artLowScreen(), onFrame: artOnFrame() };
   private readonly artFrame: ArtFrame;
   night = 0;
   spec: TierSpec;
@@ -265,11 +265,17 @@ export class Graphics {
     return this.light;
   }
 
+  private artScreen(): ArtScreen | null {
+    return this.art.screen ?? (this.composer ? null : this.art.lowScreen);
+  }
+
   private resize(): void {
-    if (this.art.screen) {
+    const screen = this.artScreen();
+    if (screen) {
       const r = this.renderer.getPixelRatio();
-      this.art.screen.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r), this.spec.msaa);
+      screen.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r), this.spec.msaa);
     }
+    if (screen !== this.art.lowScreen) this.art.lowScreen?.rest?.();
     if (!this.composer) return;
     const pr = this.renderer.getPixelRatio();
     this.composer.setPixelRatio(pr);
@@ -404,11 +410,12 @@ export class Graphics {
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);
     const gk = outdoor ? this.grade : INDOOR_KEY;
     const lift = stylePrefs.lighting ? gk[4] : NO_LIFT;
-    if (this.art.screen) {
+    const screen = this.artScreen();
+    if (screen) {
       this.showArt(scene, camera, outdoor);
       this.renderer.info.autoReset = false;
       this.renderer.info.reset();
-      this.art.screen.render(this.renderer, this.artFrame);
+      screen.render(this.renderer, this.artFrame);
     } else if (this.composer && this.renderPass && this.final) {
       this.renderPass.scene = scene;
       this.renderPass.camera = camera;

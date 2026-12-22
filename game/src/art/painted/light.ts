@@ -52,6 +52,6 @@ const celVertex = (vertexShader: string): string =>
 export function drawn(m: THREE.Material): void {
   repaint(m, (sh) => {
     sh.vertexShader = celVertex(sh.vertexShader);
-    sh.fragmentShader = tagged(sh.fragmentShader.replace("#include <lights_fragment_end>", CEL_LIGHTS), TAG_ALIVE);
+    sh.fragmentShader = `#define PAINTED_ALIVE\n${tagged(sh.fragmentShader.replace("#include <lights_fragment_end>", CEL_LIGHTS), TAG_ALIVE)}`;
   });
 }

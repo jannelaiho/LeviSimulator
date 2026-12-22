@@ -55,7 +55,7 @@ vec3 sky(vec2 uv, vec3 raw) {
 
 vec3 drawn(vec2 uv, vec3 raw, float z0) {
   vec2 uRes = 1.0 / uTexel;
-  vec2 t = 1.15 * uRes.y / 900.0 / uRes;
+  vec2 t = max(1.0, 1.15 * uRes.y / 900.0) / uRes;
   float outside = 0.0, step_ = 0.0, hue = 0.0;
   float w0 = 1.0 / z0;
   vec2 o[4];
@@ -89,7 +89,7 @@ void main() {
   if (alive(a0) > 0.5) { gl_FragColor = vec4(drawn(uv, raw, z0), 1.0); return; }
   bool tree = a0 > 0.15 && a0 < 0.35;
 
-  vec2 px = 1.5 * uRes.y / 900.0 / uRes;
+  vec2 px = max(1.0, 1.5 * uRes.y / 900.0) / uRes;
   float zl = zAt(uv - vec2(px.x, 0.0)), zr = zAt(uv + vec2(px.x, 0.0)), zd = zAt(uv - vec2(0.0, px.y)), zu = zAt(uv + vec2(0.0, px.y));
   vec3 P = world(uv, z0);
   vec3 dx = abs(zr - z0) < abs(z0 - zl) ? world(uv + vec2(px.x, 0.0), zr) - P : P - world(uv - vec2(px.x, 0.0), zl);
@@ -112,7 +112,8 @@ void main() {
   float base = ground ? 4.4 : tree ? 1.1 : 1.5;
   vec2 q = vec2(dot(P, T), dot(P, B));
   // distant paint needs a bigger brush: dabs change over one at a time, or a seam would travel with the player
-  float far = log2(max(z0, 0.5) / 5.0), step_ = floor(far + 0.5);
+  float small_ = clamp(720.0 * uTexel.y, 1.0, 2.0); // a phone picture has half the lines: broader, quieter dabs, or the snow turns to noise
+  float far = log2(max(z0, 0.5) * small_ / 5.0), step_ = floor(far + 0.5);
   float size = base * exp2(far > step_ + texture2D(tDab, q / (base * exp2(step_))).a - 0.5 ? step_ : step_ - 1.0);
   vec4 s1, s2;
   float loose = tree ? 0.12 : 0.05;
@@ -128,7 +129,7 @@ void main() {
   vec4 st = first > 0.5 ? s2 : s1;
   float mid = 1.0 - abs(lum(c) * 2.0 - 1.0);
   float far_ = 1.0 - smoothstep(150.0, 900.0, z0);
-  c *= 1.0 + ((st.a - 0.5) * mix(0.035, 0.17, mid) + (st.b - 0.5) * mix(0.02, 0.05, mid)) * mix(0.35, 1.0, far_);
+  c *= 1.0 + ((st.a - 0.5) * mix(0.035, 0.17, mid) + (st.b - 0.5) * mix(0.02, 0.05, mid)) * mix(0.35, 1.0, far_) / small_;
   float warm = fract(st.a * 7.31) - 0.5;
   c += vec3(0.022, 0.004, -0.024) * warm * mix(0.35, 1.5, mid) * far_;
   gl_FragColor = vec4(c, 1.0);

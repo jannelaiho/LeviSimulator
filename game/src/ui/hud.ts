@@ -1,7 +1,7 @@
 import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml } from "./promptHtml";
-import { promptSpot } from "./promptSpot";
+import { promptSpot, widthBeside } from "./promptSpot";
 import { stripEmoji } from "./theme";
 import { onTouch } from "./touchTexts";
 import { PHONE, TOUCH } from "./device";
@@ -221,6 +221,12 @@ export class Hud {
     if (chatUp) {
       const free = innerWidth - 2 * (chatRight + 12);
       w = `${Math.round(Math.max(320, Math.min(560, free)))}px`;
+    }
+    const map = touch || pr?.width ? null : document.querySelector<HTMLElement>(".minimap")?.getBoundingClientRect();
+    if (map?.width) {
+      const want = w ? parseFloat(w) : Math.min(520, innerWidth * 0.64);
+      const free = widthBeside(want, innerWidth / 2, map.left);
+      if (free < want) w = `${free}px`;
     }
     let left = "",
       right = "",

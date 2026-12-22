@@ -4,7 +4,7 @@ import { sagBuilding } from "./buildings";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { BODY_TONE } from "./people";
-import { inkLayout, inkRoom, inkSign, inkWater } from "./rooms";
+import { inkLayout, inkRoom, inkSign, inkWater } from "./interiors";
 import { MangaScreen } from "./screen";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 

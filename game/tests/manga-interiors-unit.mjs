@@ -4,7 +4,7 @@ import { build } from "esbuild";
 installBrowserStubs();
 const out = await build({
   stdin: {
-    contents: `export { makeLayout } from "./src/interiors/layout.ts"; export { inkLayout } from "./src/art/manga/rooms.ts";`,
+    contents: `export { makeLayout } from "./src/interiors/layout.ts"; export { inkLayout } from "./src/art/manga/interiors.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -48,4 +48,4 @@ for (const [kind, name] of places) {
 ok(strobes > 2, "the test places have flashing lamps today");
 
 if (bad) process.exit(1);
-console.log("manga rooms: ok");
+console.log("manga interiors: ok");

@@ -148,6 +148,7 @@ export const remoteMount: {
       ) => number | null)
     | null;
 } = { pose: null };
+export const remoteFooting: { onVehicle?: (x: number, y: number, z: number) => boolean } = {};
 export const remoteAboard: {
   rides: ((vcol: number) => boolean) | null;
   at: ((s: { x: number; y: number; z: number; yaw: number; vcol: number }) => void) | null;
@@ -716,7 +717,7 @@ export class RemotePlayer {
       if (climb || derbyFromWire(s.vcol) >= 0) y = s.y;
       if (s.y <= gb + 0.3 || (s.mode === "walk" && grounded && !climb)) this.aloft = false;
       if (climb?.on) this.aloft = true;
-      else if (y !== s.y && s.y > gb + 0.3) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z);
+      else if (y !== s.y && s.y > gb + 0.3) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z) || !!remoteFooting.onVehicle?.(s.x, s.y, s.z);
       if (this.aloft) y = s.y;
     } else if (s.mode !== "ski") this.aloft = false;
     return s.veh === 0 ? y - feetDrop(s.mode, s.x, y, s.z) : y;

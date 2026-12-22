@@ -1,15 +1,10 @@
-/** A key that acts only after it has been held for `need` real seconds. */
 export class HoldKey {
   private t = -1;
 
-  constructor(private readonly need: number) {}
+  constructor(private readonly needSeconds: number) {}
 
   press(): void {
     this.t = 0;
-  }
-
-  cancel(): void {
-    this.t = -1;
   }
 
   /** True when the key was let go too early to act. */
@@ -19,8 +14,9 @@ export class HoldKey {
     return early;
   }
 
-  tick(dt: number): boolean {
-    if (this.t < 0 || (this.t += dt) < this.need) return false;
+  tick(dt: number, stillHeld: boolean): boolean {
+    if (!stillHeld) this.t = -1;
+    if (this.t < 0 || (this.t += dt) < this.needSeconds) return false;
     this.t = -1;
     return true;
   }

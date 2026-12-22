@@ -10,9 +10,8 @@ const F_HAYMAKER = 0.3;
 const callHold = new HoldKey(0.6);
 
 export const tickHolds = (g: Game, dt: number): void => {
-  // a window that lost the focus never sends the key-up
-  if (!g.controls.held("KeyL") || overlayOpen(g)) callHold.cancel();
-  if (callHold.tick(dt)) g.host.get("events").dropPing(g.run.state);
+  // a window that lost the focus never sends the key-up; a menu, the wheel and the chat switch the controls off
+  if (callHold.tick(dt, g.controls.down("KeyL") && !overlayOpen(g))) g.host.get("events").dropPing(g.run.state);
   const { run, choice, map, help } = g;
   const brawl = g.host.get("brawl");
   if (fHold >= 0 && (fHold += dt) >= F_HAYMAKER) {

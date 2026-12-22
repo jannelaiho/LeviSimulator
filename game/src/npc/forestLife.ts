@@ -3092,7 +3092,6 @@ export class ForestLife {
     this.beasts.get(a.kind)!.add(_M, BEAST_POSE, f.coat(a), f.wears?.(a) ?? 0, BeastBatch.level(Math.hypot(a.x - c.cam.x, a.y - c.cam.y, a.z - c.cam.z)));
   }
 
-  /** The nearest of the herder's reindeer within `r` metres, its place in `out`. */
   nearestDeer(x: number, z: number, r: number, out: { x: number; z: number }): number {
     let best = r;
     for (const d of this.deer) {

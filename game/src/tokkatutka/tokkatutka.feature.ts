@@ -6,17 +6,17 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { escapeHtml } from "../ui/hud";
 import { driveOf } from "../sim/vehicle";
 import type { SimState } from "../sim/types";
-import { Board, SELF, type Warning } from "./board";
-import { heardLine, KNOWN, pressLine, thanksLine } from "./lines";
+import { Board, SELF } from "./board";
+import { heardLine, thanksLine } from "./lines";
+import { pressed, tellVillage } from "./rules";
 import { TokkaShare } from "./share";
-import { doubted, loadLies, remembered, saveLies } from "./trust";
+import { loadLies, saveLies } from "./trust";
 import { decodeTold, encodeTold, TOKKA_QID } from "./wire";
 
 const SEE_M = 90;
 const PRESS_GAP_MS = 3000;
 const TICK_S = 0.5;
 const LINE_S = 5;
-const SHARE_AWAY_M = 600;
 
 export default defineFeature("tokkatutka", {
   after: ["net", "events", "profiles"],
@@ -61,15 +61,13 @@ export default defineFeature("tokkatutka", {
       pressedAt = now;
       const { x, z } = s.player;
       const real = seesReindeer(x, z);
-      if (real && board.known(spot.x, spot.z)) return say(KNOWN);
-      const before = loadLies(who());
-      const after = remembered(before, real);
-      saveLies(who(), after);
-      const told = { x: real ? spot.x : x, z: real ? spot.z : z, ageS: 0, real, doubted: doubted(real ? before : after) };
-      board.put(SELF, "", told, now);
-      net.sendQuest("mark", TOKKA_QID, encodeTold(told));
-      ring(told.doubted, 0.35);
-      say(pressLine(real, before, after));
+      const r = pressed(board, loadLies(who()), real, real ? spot.x : x, real ? spot.z : z);
+      say(r.line);
+      if (!r.told) return;
+      saveLies(who(), r.lies);
+      const w = board.put(SELF, "", r.told, Date.now());
+      if (!net.sendQuest("mark", TOKKA_QID, encodeTold(r.told))) share.later(w);
+      ring(r.told.doubted, 0.35);
     };
 
     const ring = (limp: boolean, gain: number): void => {
@@ -83,7 +81,7 @@ export default defineFeature("tokkatutka", {
       say(heardLine(h, escapeHtml(h.w.nick)));
       if (h.what !== "bell") return;
       ring(h.w.doubted, 0.7);
-      if (h.w.from > 0) net.sendQuest("done", TOKKA_QID, [h.w.from]);
+      if (h.w.from > 0) share.thank(h.w.from, h.w.doubted);
     };
 
     const showMarkers = (): void => {
@@ -91,33 +89,16 @@ export default defineFeature("tokkatutka", {
       for (const w of board.all) if (!w.doubted) markers.push({ x: w.x, z: w.z, icon: "🦌", label: "Reindeer warning", active: false, kind: "hotspot" });
     };
 
-    const tellVillage = (x: number, z: number): void => {
-      traffic.warned.length = 0;
-      let near: Warning | null = null;
-      let nearD = SHARE_AWAY_M;
-      for (const w of board.all) {
-        const d = Math.hypot(w.x - x, w.z - z);
-        if (!w.doubted && d < SHARE_AWAY_M) traffic.warned.push(w.x, w.z);
-        if (!w.real || d >= nearD) continue;
-        near = w;
-        nearD = d;
-      }
-      deer.called.on = !!near;
-      if (near) {
-        deer.called.x = near.x;
-        deer.called.z = near.z;
-      }
-    };
-
     const tick = (s: SimState): void => {
-      const now = performance.now();
+      const now = Date.now();
       board.expire(now);
+      board.forgetIds((id) => net.remotes.map.has(id));
       if (net.client.isOnline) share.tick(now);
       const h = rules.active(s.time, "herd");
       if (h) livePos(rules.P, h, s.time, herdPos);
       board.setBus(h?.id ?? "", herdPos[0], herdPos[1]);
       const { x, z } = s.player;
-      tellVillage(x, z);
+      tellVillage(board, x, z, traffic.warned, deer.called);
       showMarkers();
       if (s.player.mode === "drive" && !s.interior && !s.blackout) listen(s);
     };
@@ -125,16 +106,16 @@ export default defineFeature("tokkatutka", {
     const prevWelcome = net.onWelcome;
     net.onWelcome = (room, resumed) => {
       prevWelcome?.(room, resumed);
-      share.welcome(resumed, performance.now());
+      share.welcome(resumed, Date.now());
     };
     ctx.onDispose(
       net.listenQuest(TOKKA_QID, (id, nick, op, raw) => {
         if (id === net.selfId) return;
-        const now = performance.now();
+        const now = Date.now();
         if (op === "join") return share.asked(now);
         if (op === "done") {
           const mine = raw[0] === net.selfId && board.all.some((w) => w.from === SELF);
-          if (mine) say(thanksLine(escapeHtml(nick), doubted(loadLies(who()))));
+          if (mine) say(thanksLine(escapeHtml(nick), raw[1] === 1));
           return;
         }
         const told = op === "mark" || op === "prog" ? decodeTold(raw) : null;

@@ -3,7 +3,10 @@ import { LIFE_S, type Told } from "./wire";
 
 export const SELF = -1;
 export const BUS = -2;
+/** Whoever sent it has left the room. */
+export const GONE = 0;
 const EACH_MAX = 3;
+const ALL_MAX = 24;
 const SAME_M = 30;
 const KNOWN_M = 100;
 const HEAR_M = 400;
@@ -14,7 +17,7 @@ const THERE_M = 40;
 const NEARER_M = 1;
 
 export interface Warning {
-  /** a player's id in the room, or SELF or BUS */
+  /** a player's id in the room, or SELF, BUS or GONE */
   from: number;
   nick: string;
   x: number;
@@ -47,7 +50,6 @@ const weight = (w: { real: boolean; doubted: boolean }): number => (w.real ? 2 :
 
 export type Heard = { what: "bell" | "nothing"; w: Warning; d: number };
 
-/** Every warning this player's vehicle knows about, and when its bell rings. */
 export class Board {
   readonly all: Warning[] = [];
   readonly bus = fresh(BUS, "the ski bus driver");
@@ -55,19 +57,27 @@ export class Board {
 
   put(from: number, nick: string, t: Told, now: number): Warning {
     let w = this.all.find((q) => dist2(q.x - t.x, q.z - t.z) < SAME_M);
+    if (w && from !== w.from && weight(t) <= weight(w) && (w.from !== GONE || weight(t) < weight(w))) return w;
+    if (from !== w?.from) this.dropOldest(from, EACH_MAX);
     if (!w) {
-      const own = this.all.filter((q) => q.from === from);
-      if (own.length >= EACH_MAX) this.drop(own.reduce((a, b) => (a.until <= b.until ? a : b)));
+      if (this.all.length >= ALL_MAX) this.dropOldest(null, 1);
       w = fresh(from, nick);
       this.all.push(w);
-    } else if (from !== w.from && weight(t) <= weight(w)) return w;
+    }
     if (t.real !== w.real) Object.assign(w, { rung: false, there: false, checked: false });
     Object.assign(w, { from, nick, x: t.x, z: t.z, until: now + (LIFE_S - t.ageS) * 1000, real: t.real, doubted: t.doubted });
     return w;
   }
 
-  private drop(w: Warning): void {
-    this.all.splice(this.all.indexOf(w), 1);
+  /** Makes room when `from` (null: anybody but this player) already has `max`. */
+  private dropOldest(from: number | null, max: number): void {
+    const own = this.all.filter((q) => (from === null ? q.from !== SELF : q.from === from));
+    if (own.length >= max) this.all.splice(this.all.indexOf(own.reduce((a, b) => (a.until <= b.until ? a : b))), 1);
+  }
+
+  /** Ids are used again, so a warning is not left with one whose player has gone. */
+  forgetIds(here: (id: number) => boolean): void {
+    for (const w of this.all) if (w.from > 0 && !here(w.from)) w.from = GONE;
   }
 
   /** `herd` is the id of the herd walking the main road now, or "". */
@@ -86,13 +96,16 @@ export class Board {
     for (let i = this.all.length - 1; i >= 0; i--) if (this.all[i].from !== SELF) this.all.splice(i, 1);
   }
 
-  /** Whether the drivers already believe there are reindeer here. */
+  /** Whether everybody here has heard and believed this. A warning whose sender left never reaches newcomers. */
   known(x: number, z: number): boolean {
     if (this.busHerd && dist2(this.bus.x - x, this.bus.z - z) < KNOWN_M) return true;
-    return this.all.some((w) => w.real && !w.doubted && dist2(w.x - x, w.z - z) < KNOWN_M);
+    return this.all.some((w) => w.from !== GONE && w.real && !w.doubted && dist2(w.x - x, w.z - z) < KNOWN_M);
   }
 
-  /** Called a few times a second while the player sits in a vehicle. */
+  saidTruly(x: number, z: number): boolean {
+    return this.all.some((w) => w.from === SELF && w.real && dist2(w.x - x, w.z - z) < KNOWN_M);
+  }
+
   hear(x: number, z: number): Heard | null {
     let best: Heard | null = null;
     for (const w of this.all) if (w.from !== SELF) best = this.near(w, x, z, best);

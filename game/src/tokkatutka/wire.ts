@@ -7,7 +7,7 @@ import { MODES } from "../net/protocol";
  *   mark [xCm, zCm, 0, bits]     the sender, who is driving, has just pressed the button
  *   prog [xCm, zCm, ageS, bits]  the same for somebody who has just come in
  *   join []                      a player who has just come in asks for the warnings of the others
- *   done [id]                    the sender's bell rang for a warning of player `id`
+ *   done [id, doubted 0/1]       the sender's bell rang for a warning of player `id`
  */
 export const TOKKA_QID = "tokkatutka";
 export const LIFE_S = 3600;
@@ -43,7 +43,7 @@ export function decodeTold(data: readonly unknown[]): Told | null {
 
 export function validTokka(op: string, d: QuestData, s: WireState | null): boolean {
   if (op === "join") return d.length === 0;
-  if (op === "done") return d.length === 1 && whole(d[0], 1, 1e7);
+  if (op === "done") return d.length === 2 && whole(d[0], 1, 1e7) && whole(d[1], 0, 1);
   if (!s || !decodeTold(d)) return false;
   if (op === "prog") return true;
   if (op !== "mark" || d[2] !== 0 || s[11] || s[4] !== DRIVE || s[9] <= 0) return false;

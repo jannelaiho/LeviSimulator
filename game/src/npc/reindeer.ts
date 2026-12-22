@@ -27,7 +27,8 @@ const FALL = { time: 0, seed: 0, flail: 0, head: 0, foldF: 0, foldH: 0, slack: f
 const TAU = Math.PI * 2;
 const HERDS = 4;
 const HERDER = 4;
-const CALL_MAX_M = 555;
+const CALL_MAX_M = 550;
+const CALL_FAR_M = 512;
 const CALL_CHECK_S = 0.25;
 const CALL_THERE_M = 50;
 const CALL_TAKE_M = 90;
@@ -286,7 +287,6 @@ export class Reindeer {
     }
   }
 
-  /** The nearest standing animal within `r` metres, its place in `out`. */
   nearest(x: number, z: number, r: number, out: { x: number; z: number }): number {
     let best = r;
     for (const d of this.deer) {
@@ -307,7 +307,9 @@ export class Reindeer {
     const { x, z } = this.called;
     if (dist2(x - c.px, z - c.pz) > CALL_MAX_M || this.world.pisteAt(x, z)) return;
     if (this.deer.some((d) => d.active && dist2(d.x - x, d.z - z) < CALL_THERE_M)) return;
-    if (!c.fill && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) return;
+    // spawnHidden also looks 4 s ahead, so it never lets a herd in for a driver coming straight at the place
+    const far = dist2(x - c.cam.x, z - c.cam.z) > CALL_FAR_M;
+    if (!c.fill && !far && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) return;
     for (let h = 0; h < HERDS; h++) {
       if (!this.deer.every((d) => !d.active || d.herd !== h || this.unwatched(c, d))) continue;
       for (const d of this.deer) if (d.herd === h) d.active = false;

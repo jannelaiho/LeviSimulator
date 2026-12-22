@@ -3,6 +3,8 @@ import { doubted } from "./trust";
 
 export const KNOWN = "The drivers already know about these reindeer.";
 
+export const SAID = "You have told them about these. Nobody believes you.";
+
 export function pressLine(real: boolean, before: number, after: number): string {
   if (real)
     return doubted(before) ? "There really are reindeer. Nobody believes you." : "Tokkatutka: reindeer here. Drivers coming this way hear a bell for an hour.";

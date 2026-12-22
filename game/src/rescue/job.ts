@@ -20,7 +20,6 @@ import {
   TOW_FEE,
   TOW_LINE,
   askAt,
-  askOpen,
   canReach,
   companyBonus,
   delivered,
@@ -39,6 +38,7 @@ const REPEAT_S = 8;
 const RETRY_S = 1;
 /** whoever has the skier says so every BUSY_REPEAT_S, so after this long they are gone */
 const SILENT_S = 10;
+const STILL_SPEED = 0.4;
 const YIELD_S = 4;
 const AGE_SLACK_S = 1.5;
 const NOTICE_M = 60;
@@ -246,7 +246,7 @@ export class RescueJob {
 
   canCare(px: number, pz: number): boolean {
     const c = this.cas;
-    if (!c || this.by === ME || this.by === NOBODY || !askOpen(this.age) || this.askKey < 0 || this.calmedKey >= this.askKey) return false;
+    if (!c || this.by === ME || this.by === NOBODY || this.askKey < 0 || this.calmedKey >= this.askKey) return false;
     return Math.hypot(px - c.x, pz - c.z) < CARE_M;
   }
 
@@ -411,6 +411,7 @@ export class RescueJob {
       if (from === this.by) {
         this.silent = 0;
         if (Math.abs(age - this.age) > AGE_SLACK_S) this.setAge(age);
+        if (Math.hypot(this.mover.vx, this.mover.vz) < STILL_SPEED) this.move(c, x, z);
         return;
       }
       const rival = this.by === ME ? this.friends.self() : this.by;

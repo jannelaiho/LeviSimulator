@@ -144,11 +144,9 @@ export function sledAt(x: number, z: number, yaw: number, o: { x: number; z: num
 export const CARE_M = 10;
 const ASK_FIRST_S = 3;
 const ASK_EVERY_S = 8;
-const ASK_OPEN_S = 5;
 
 /** which time the skier is asking for somebody, `age` seconds after being taken care of; -1 before the first */
 export const askAt = (age: number): number => (age < ASK_FIRST_S ? -1 : Math.floor((age - ASK_FIRST_S) / ASK_EVERY_S));
-export const askOpen = (age: number): boolean => age >= ASK_FIRST_S && (age - ASK_FIRST_S) % ASK_EVERY_S < ASK_OPEN_S;
 
 const round5 = (eur: number): number => Math.round(eur / 5) * 5;
 /** what looking after the skier pays beside the one who gets `fee` */
@@ -165,3 +163,4 @@ export const FRIEND_TOWS_LINE = (nick: string): string => `${nick} has the skier
 export const FRIEND_CALLED_LINE = (nick: string): string => `${nick} has called ski patrol. Stay with the skier and keep them calm.`;
 export const TAKEN_LINE = (nick: string): string => `${nick} has the skier now.`;
 export const LET_GO_LINE = "Somebody has moved the skier. They are lying further down.";
+export const WAIT_LINE = " Push off when you are both ready.";

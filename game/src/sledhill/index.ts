@@ -131,6 +131,8 @@ export class SledHill {
   readonly npc: SledNpcs;
   ride: Ride | null = null;
   carry: Carry | null = null;
+  /** a place off the hill where sitting down on the sled comes before the people around, and the sled then waits for the push */
+  wanted: ((x: number, z: number) => boolean) | null = null;
   private race: Race | null = null;
   private remotes = new Map<number, RemoteSled>();
   private time = 0;
@@ -247,8 +249,17 @@ export class SledHill {
   }
 
   get towable(): boolean {
-    const r = this.ride;
-    return !!r && r.behind == null && !r.hold;
+    return this.driving && !this.ride?.hold;
+  }
+
+  /** a sled of this player's own, also while it waits for the push */
+  get driving(): boolean {
+    return this.ride?.behind === null;
+  }
+
+  /** The sled stays where it is until the player pushes off. */
+  waitForPush(): void {
+    if (this.ride && this.driving) this.ride.hold = true;
   }
 
   private nearRack(s: SimState, r = 3.2): boolean {
@@ -282,6 +293,10 @@ export class SledHill {
       if (!taken) return { id, nick: r.nick, x: c.x, z: c.z };
     }
     return null;
+  }
+  /** Another player's sled stands here with room behind the driver. */
+  seatOffered(s: SimState): boolean {
+    return this.canSit(s) && !this.ride && !!this.driverNear(s);
   }
   private canSit(s: SimState): boolean {
     const p = s.player;
@@ -341,7 +356,7 @@ export class SledHill {
         priority: onHill ? PRIORITY.talk + 5 : PRIORITY.lift - 50,
         label: (s) => {
           if (!this.carry || !this.canSit(s)) return null;
-          if (onSite(s.player.x, s.player.z) !== onHill) return null;
+          if ((onSite(s.player.x, s.player.z) || !!this.wanted?.(s.player.x, s.player.z)) !== onHill) return null;
           return `Sit on the ${NAMES[this.carry.sled.kind]}`;
         },
         run: (s) => this.sit(s),
@@ -518,7 +533,7 @@ export class SledHill {
     sl.spin = yaw;
     const r = this.newRide(sl, c.color);
     r.fromTop = atTop;
-    r.hold = atTop;
+    r.hold = atTop || !!this.wanted?.(p.x, p.z);
     this.ride = r;
     p.mode = "ski";
     p.butt = true;

@@ -7,6 +7,9 @@ const out = await build({
     contents: [
       `export { RescueJob } from "./src/rescue/job.ts";`,
       `export * from "./src/rescue/rules.ts";`,
+      `export { Rescue } from "./src/rescue/rescue.feature.ts";`,
+      `export { Actors } from "./src/events/actors.ts";`,
+      `export { Group } from "three";`,
       `export { validRescue } from "./src/rescue/proto.ts";`,
       `export { validQuest } from "./src/net/protocol.ts";`,
     ].join("\n"),
@@ -16,6 +19,8 @@ const out = await build({
   bundle: true,
   format: "esm",
   platform: "neutral",
+  mainFields: ["module", "main"],
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   define: { __PLACE__: "undefined" },
   write: false,
   logLevel: "silent",
@@ -274,6 +279,24 @@ const apart = (a, b) => Math.hypot(a.job.cas.x - b.job.cas.x, a.job.cas.z - b.jo
   w.room = "other";
   w.run(0.2);
   ok(a.job.cas.phase === "loaded", "a driver who changes rooms keeps the skier");
+}
+
+{
+  store.clear();
+  const friends = { self: () => 2, room: () => "levi", nick: () => "P1", motion: () => false, players: new Map(), send: () => true };
+  const r = new M.Rescue({ heightAt: () => 0, base: () => BASE, pay() {}, addStanding: () => false, actors: new M.Actors(), scene: new M.Group(), friends });
+  const secs = (n) => {
+    for (let t = 0; t < n; t += DT) r.update(DT, 20, 0, 0, 0, false);
+  };
+  r.force(20, 0);
+  r.job.hear(1, "prog", [0, 1, 0, 200, 0]);
+  secs(4);
+  ok(r.canCare(20, 0, true) && r.canCare(20, 0, false), "the skier asks the friend beside them");
+  r.job.hear(1, "mark", [0, 1, 0]);
+  secs(0.5);
+  ok(r.canCare(20, 0, true) && !r.canCare(20, 0, false), "a passenger's late E still means the skier, so they do not roll off the sled");
+  secs(2.5);
+  ok(!r.canCare(20, 0, true), "a moment later E is the passenger's own again");
 }
 
 {

@@ -11,7 +11,7 @@ import { FEAT, type Look } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
 import { addHelp } from "../legend/state";
 import { addMesh } from "../render/addMesh";
-import { CALL_LINE, LOADED_AT_S, LOAD_LINE, newFrame, patrolAt, sledAt, smooth, yawOf } from "./rules";
+import { CALL_LINE, LOADED_AT_S, LOAD_LINE, newFrame, patrolAt, sledAt, smooth, WAIT_LINE, yawOf } from "./rules";
 import { RescueJob, type JobDeps, type Patrol } from "./job";
 import { RESCUE_QID } from "./proto";
 import { artMaterial } from "../art/hooks";
@@ -85,8 +85,11 @@ function skierLook(l: Look): void {
 
 const onFeet = (s: SimState): boolean =>
   !s.interior && !s.blackout && !s.player.bench && !(s.brawl?.downT ?? 0) && (s.player.mode === "walk" || s.player.mode === "ski");
-/** an E pressed again just after the skier settled must not make a passenger roll off the sled */
+/** an E pressed just after the prompt went must not make a passenger roll off the sled */
 const CARED_S = 2;
+/** with a friend this near, a slow sled waits for the push so they can sit down behind */
+const FRIEND_M = 15;
+const WAIT_SPEED = 3;
 
 export class Rescue {
   readonly group = buildMarker();
@@ -98,7 +101,9 @@ export class Rescue {
   private sp = { x: 0, z: 0 };
   private readonly plea = new Repeat(7, 12);
   private groans = false;
-  private cared = 0;
+  private could = false;
+  /** seconds left in which the prompt has only just gone */
+  private justCared = 0;
   readonly motor = { active: false, type: 3, x: 0, y: 0, z: 0, v: 0 };
 
   constructor(
@@ -134,8 +139,10 @@ export class Rescue {
   }
 
   update(dt: number, px: number, pz: number, vx: number, vz: number, sledding: boolean): void {
-    this.cared = Math.max(0, this.cared - dt);
     this.job.update(dt, px, pz, vx, vz, sledding);
+    const can = this.job.canCare(px, pz);
+    this.justCared = this.could && !can ? CARED_S : Math.max(0, this.justCared - dt);
+    this.could = can;
     this.o.actors.begin();
     if (this.job.patrol !== this.drawn) this.swapPatrol(this.job.patrol);
     if (this.drawn) this.drawPatrol(this.drawn);
@@ -256,13 +263,11 @@ export class Rescue {
   load(): string {
     return this.job.load() ? LOAD_LINE : "";
   }
-  canCare(px: number, pz: number): boolean {
-    return this.cared > 0 || this.job.canCare(px, pz);
+  canCare(px: number, pz: number, aboard: boolean): boolean {
+    return (aboard && this.justCared > 0) || this.job.canCare(px, pz);
   }
   care(px: number, pz: number): void {
-    if (!this.job.canCare(px, pz)) return;
-    this.job.care();
-    this.cared = CARED_S;
+    if (this.job.canCare(px, pz)) this.job.care();
   }
   dispose(): void {
     this.swapPatrol(null);
@@ -330,23 +335,32 @@ export default defineFeature("rescue", {
       r.job.sync(today && now < today.end ? today : null, now);
       const p = f.state.player;
       // with others around the world goes on behind an open map
-      r.update(f.paused && !net.client.isOnline ? 0 : f.dt, p.x, p.z, p.vx, p.vz, sled.towable);
+      r.update(f.paused && !net.client.isOnline ? 0 : f.dt, p.x, p.z, p.vx, p.vz, sled.driving);
     });
+    sled.wanted = (x, z) => r.canTake(x, z) && friendNear(x, z);
+    const friendNear = (x: number, z: number): boolean => {
+      for (const f of net.remotes.list) if (f.cur && !f.cur.interior && Math.hypot(f.cur.x - x, f.cur.z - z) < FRIEND_M) return true;
+      return false;
+    };
     const near = (s: { player: { x: number; z: number }; interior?: unknown }) => !s.interior && r.canTake(s.player.x, s.player.z);
     registerAction({
       id: "rescue.load",
       key: "E",
+      blocks: true,
       priority: PRIORITY.seat + 12,
-      label: (s) => (sled.towable && near(s) ? "Load the skier onto your sled" : null),
+      label: (s) => (sled.driving && near(s) ? "Load the skier onto your sled" : null),
       run: (s) => {
-        if (!sled.towable || !near(s)) return false;
-        ctx.toast(r.load(), "good");
+        if (!sled.driving || !near(s)) return false;
+        const wait = s.player.speed < WAIT_SPEED && friendNear(s.player.x, s.player.z);
+        if (wait) sled.waitForPush();
+        ctx.toast(wait ? r.load() + WAIT_LINE : r.load(), "good");
       },
       at: () => (r.job.cas ? { x: r.job.cas.x, z: r.job.cas.z, y: r.group.position.y } : null),
     });
     registerAction({
       id: "rescue.call",
       key: "E",
+      blocks: true,
       priority: 736,
       // not while carrying a sled: E there sits down on it, which is how a tow starts
       label: (s) => (!sled.carry && near(s) ? "Call ski patrol" : null),
@@ -356,10 +370,11 @@ export default defineFeature("rescue", {
       },
       at: () => (r.job.cas ? { x: r.job.cas.x, z: r.job.cas.z, y: r.group.position.y } : null),
     });
-    const caring = (s: SimState): boolean => onFeet(s) && !join.busy && r.canCare(s.player.x, s.player.z);
+    const caring = (s: SimState): boolean => onFeet(s) && !join.busy && !sled.seatOffered(s) && r.canCare(s.player.x, s.player.z, !!s.player.butt);
     registerAction({
       id: "rescue.care",
       key: "E",
+      blocks: true,
       priority: PRIORITY.seat + 13,
       focus: "mobile",
       label: (s) => (caring(s) ? "Keep the skier calm" : null),
@@ -372,6 +387,7 @@ export default defineFeature("rescue", {
     ctx.debug("rescue", r);
     ctx.onDispose(() => {
       stopListening();
+      sled.wanted = null;
       net.onWelcome = prevWelcome;
       r.dispose();
       audio.motors.splice(audio.motors.indexOf(r.motor), 1);

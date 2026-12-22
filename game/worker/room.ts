@@ -603,7 +603,7 @@ export class Room extends DurableObject<Env> {
     }
     if (q.qid === TREE_QID && !validTree(q.op, q.data, now - c.born)) return;
     if (q.qid === HUSKY_QID && !validHusky(q.op, q.data)) return;
-    if (q.qid === HELI_QID && !validHeli(q.op, q.data, c.a.s ?? null)) return;
+    if (q.qid === HELI_QID && !validHeli(q.op, q.data, c.a.s ?? null, c.a.out)) return;
     if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
     let snowOut: SnowOut[] = [];
     if (q.qid === KNOCK_QID) {

@@ -862,7 +862,7 @@ export class Phone {
 
   private ping(): void {
     const s = this.o.getState();
-    this.o.events.onKey("KeyL", { shiftKey: false } as KeyboardEvent, s, this.o.commands);
+    this.o.events.dropPing(s);
   }
 
   private guardInput(input: HTMLInputElement, onEnter: () => void): void {

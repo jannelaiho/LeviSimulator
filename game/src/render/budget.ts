@@ -1,11 +1,9 @@
 import * as THREE from "three";
 import { deferredMeshes } from "../world/mesh";
 import { LOW_END, MIN_GFX_KEY } from "../ui/device";
+import { isSet } from "./crashLog";
 
-let minGfx = false;
-try {
-  minGfx = localStorage.getItem(MIN_GFX_KEY) === "1";
-} catch {}
+const minGfx = isSet(MIN_GFX_KEY);
 
 export const BUDGET = {
   on: LOW_END,

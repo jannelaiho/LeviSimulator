@@ -4,6 +4,10 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The people and animal bodies. Cloudflare compresses only a fixed list of types, and application/octet-stream is not on it.
+/assets/*.bin
+  Content-Type: application/x-protobuf
+
 # (pwa) web app manifest and icons: right content type, short cache (they keep their names when they change).
 /manifest.webmanifest
   Content-Type: application/manifest+json

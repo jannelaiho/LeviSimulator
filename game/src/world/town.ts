@@ -359,6 +359,7 @@ interface DetailChunk {
 }
 
 const TRIM_CHUNK = 120;
+const CHIMNEY_SUNK_M = 0.4;
 
 interface EdgeFrame {
   ax: number;
@@ -746,7 +747,7 @@ export class Town {
       glow.village?.add(gx, gz, dx, dz, 8, 3.7, 0.55);
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
-    if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, signBoard));
+    if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, artModel("venueBoard") ?? signBoard));
     const signGlow = haloPoints(signHalo, "#ffb070", 5);
     artMaterial("signHalo", signGlow.material as THREE.PointsMaterial);
     this.group.add(signGlow);
@@ -851,7 +852,13 @@ export class Town {
         w.move(pos, i);
       };
     for (const e of this.eaves.splice(eaves)) this.eaves.push(...bendEave(e, w));
-    for (let i = smoke; i < this.chimneys.length; i += 3) w.move(this.chimneys, i);
+    const pot = roof?.chimneys[0];
+    if (pot && this.chimneys.length > smoke) {
+      const foot = [pot[0]!, pot[1]! - CHIMNEY_SUNK_M, pot[2]!];
+      const was = foot[1]!;
+      w.move(foot, 0);
+      this.chimneys[smoke + 1]! += foot[1]! - was;
+    }
     for (const o of this.signs.slice(signs)) this.bendSign(o.position, w);
     for (const o of this.hanging.slice(hanging)) this.bendSign(o, w);
   }
@@ -1015,7 +1022,7 @@ export class Town {
       for (const ch of info.chimneys.slice(0, 1)) {
         if (bd.landmark === "chapel" || !(bd.kind === "cabin" || bd.kind === "house" || isLog || r() < 0.4)) continue;
         const [x, y, z, ty] = ch;
-        D.add(P.chimney, place(x, y - 0.4, z, 0, 1, ty - y + 0.4, 1, m));
+        D.add(P.chimney, place(x, y - CHIMNEY_SUNK_M, z, 0, 1, ty - y + CHIMNEY_SUNK_M, 1, m));
         this.chimneys.push(x, ty + 0.25, z);
       }
       if (r() < 0.45)

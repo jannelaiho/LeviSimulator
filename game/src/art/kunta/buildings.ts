@@ -1,17 +1,92 @@
+import * as THREE from "three";
 import type { Pt } from "../../types";
+import type { Builder } from "../../world/roofs";
 import type { ArtBend } from "../hooks";
+import { INKS } from "./inks";
 
-/** Everything above the eaves is pressed down to the flat roof the municipality approved in 1974. */
-export function flattenBuilding(points: Pt[], _ground: number, top: number): ArtBend {
+const EAVES_M = 0.45;
+const BOARD_LOW_M = -0.28,
+  BOARD_HIGH_M = 0.32,
+  SNOW_M = 0.24;
+/** A house that is mostly roof, like the chapel, never came before the building committee and keeps it. */
+const STEEP = 1.6;
+/** Everything that stood on the old roof ends here, inside the new one. */
+const BURIED_M = 0.2;
+
+const ink = (hex: string) => new THREE.Color(hex);
+const BOARDS = [INKS.slush, INKS.concrete, INKS.bark, INKS.navy, INKS.spruce, INKS.slush].map(ink);
+const SNOW = ink(INKS.paper);
+const SOFFIT = ink(INKS.concrete);
+
+/** The outline moved `d` metres outwards, corners included. Points run so that the outside is on the left of each wall. */
+function grown(pts: Pt[], d: number): Pt[] {
+  const n = pts.length;
+  return pts.map(([x, z], i) => {
+    const [ax, az] = pts[(i + n - 1) % n]!,
+      [bx, bz] = pts[(i + 1) % n]!;
+    const la = Math.hypot(x - ax, z - az) || 1,
+      lb = Math.hypot(bx - x, bz - z) || 1;
+    const nx = -(z - az) / la,
+      nz = (x - ax) / la,
+      mx = -(bz - z) / lb,
+      mz = (bx - x) / lb;
+    const k = d / Math.max(0.5, 1 + nx * mx + nz * mz);
+    return [x + (nx + mx) * k, z + (nz + mz) * k];
+  });
+}
+
+function slab(mesh: Builder, plan: Pt[], top: number, board: THREE.Color): void {
+  const n = plan.length;
+  const tris = THREE.ShapeUtils.triangulateShape(
+    plan.map(([x, z]) => new THREE.Vector2(x, z)),
+    [],
+  );
+  const level = (dy: number, color: THREE.Color, up: number) => {
+    for (const t of tris) {
+      const [a, b, c] = t.map((i) => [plan[i]![0], top + dy, plan[i]![1]]) as [number[], number[], number[]];
+      mesh.triFacing(a, b, c, color, [0, up, 0]);
+    }
+  };
+  for (let i = 0; i < n; i++) {
+    const [ax, az] = plan[i]!,
+      [bx, bz] = plan[(i + 1) % n]!;
+    const out = [-(bz - az), 0, bx - ax];
+    const band = (lo: number, hi: number, color: THREE.Color) =>
+      mesh.quadFacing([ax, top + lo, az], [bx, top + lo, bz], [bx, top + hi, bz], [ax, top + hi, az], color, out);
+    band(BOARD_LOW_M, BOARD_HIGH_M, board);
+    band(BOARD_HIGH_M, BOARD_HIGH_M + SNOW_M, SNOW);
+  }
+  level(BOARD_LOW_M, SOFFIT, -1);
+  level(BOARD_HIGH_M + SNOW_M, SNOW, 1);
+}
+
+/** Every roof is taken off and replaced with the flat one the municipality approved in 1974. */
+export function flattenBuilding(points: Pt[], ground: number, top: number): ArtBend {
   const x = points.reduce((s, p) => s + p[0], 0) / points.length;
   const z = points.reduce((s, p) => s + p[1], 0) / points.length;
+  const board = BOARDS[Math.abs(Math.round(x * 7 + z * 13)) % BOARDS.length]!;
+  let steep = false,
+    walls = true,
+    flat: number[] | null = null;
   return {
     x,
     z,
-    split: () => {},
+    split(mesh, from, peak) {
+      steep = peak - top > STEEP * (top - ground);
+      if (steep) return;
+      if (walls) {
+        walls = false;
+        return;
+      }
+      flat = mesh.pos;
+      mesh.pos.length = mesh.col.length = from * 3;
+      mesh.gnd.length = from;
+      mesh.uv.length = from * 2;
+      const plan = THREE.ShapeUtils.area(points.map(([px, pz]) => new THREE.Vector2(px, pz))) > 0 ? points.slice().reverse() : points;
+      slab(mesh, grown(plan, EAVES_M), top, board);
+    },
     move(pos, i) {
-      const over = pos[i + 1]! - top;
-      if (over > 0) pos[i + 1] = top + over * 0.13;
+      if (!steep && pos !== flat) pos[i + 1] = Math.min(pos[i + 1]!, top + BURIED_M);
     },
   };
 }

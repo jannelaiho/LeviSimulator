@@ -8,13 +8,12 @@ const out = await build({
       `import { INKS } from "./src/art/kunta/inks.ts";`,
       `import { drawBody } from "./src/art/kunta/people.ts";`,
       `import { patchChunks } from "./src/art/kunta/patch.ts";`,
-      `import { squareExtras } from "./src/art/kunta/paperwork.ts";`,
       `let drawn;`,
       `hooks.useArtStyle({ setup: patchChunks, materials: { body: (m) => (drawBody(m), (drawn = m)) } });`,
       `await import("./src/render/flagSim.ts");`,
       `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
       `const { ShaderLib } = await import("three");`,
-      `export { BodyMeshes, INKS, ShaderLib, drawBody, parseBody, squareExtras };`,
+      `export { BodyMeshes, INKS, ShaderLib, drawBody, parseBody };`,
       `export const body = () => drawn;`,
     ].join("\n"),
     resolveDir: process.cwd(),
@@ -32,7 +31,7 @@ Object.assign(globalThis, {
   location: { search: "", hash: "", href: "http://x/" },
   document: { createElement: () => ({ getContext: () => pen }) },
 });
-const { BodyMeshes, INKS, ShaderLib, body, drawBody, parseBody, squareExtras } = await import(
+const { BodyMeshes, INKS, ShaderLib, body, drawBody, parseBody } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -44,31 +43,6 @@ const ok = (cond, msg) => {
 };
 
 ok(new Set(Object.values(INKS)).size === 15, "the strip has fifteen different inks");
-
-const square = (stand) => ({
-  tree: [0, 0],
-  sculpture: [20, 0],
-  fires: [[6, 0]],
-  benches: [
-    [0, 7],
-    [0, -7],
-  ],
-  snowmen: [[12, 5]],
-  stand,
-});
-const posts = [];
-const signs = squareExtras(
-  square((x, z) => {
-    posts.push([x, z]);
-    return 200;
-  }),
-);
-ok(posts.length === 5, `tree, fire, bench, sculpture and snowman get one sign each, not ${posts.length}`);
-ok(signs.children.length === 2, "all signs together are two draws");
-ok(squareExtras(square(() => null)).children.length === 0, "no sign is put where something already stands");
-let asked = 0;
-const second = squareExtras(square(() => (asked++ ? 200 : null)));
-ok(asked === 6 && second.children.length === 2, "a sign whose first spot is taken tries the next one");
 
 const file = readFileSync("src/npc/body/character.bin");
 new BodyMeshes(1, "test", parseBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)), { glow: { value: 0 }, time: { value: 0 } });

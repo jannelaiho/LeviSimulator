@@ -808,6 +808,8 @@ export class Props {
   readonly avoid: number[] = [];
   readonly parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[] = [];
   readonly sprays: number[] = [];
+  /** x, z and yaw of each snow cannon and lance. */
+  readonly cannons: number[] = [];
   square: [number, number] = [VILLAGE[0], VILLAGE[1]];
   solidMat!: THREE.MeshLambertMaterial;
   bankMat!: THREE.MeshLambertMaterial;
@@ -902,8 +904,6 @@ export class Props {
 
     const t0 = performance.now();
     this.square = this.placeSquare();
-    const extras = artModel("squareExtras")?.(this.squareSpots);
-    if (extras) this.group.add(extras);
     this.placeBusStops();
     this.placeLiftBases();
     this.placeLeviBlackBanner();
@@ -1510,18 +1510,12 @@ export class Props {
     this.count("decoratedTrees");
   }
 
-  private readonly squareSpots: ArtSquare = {
+  readonly squareSpots: ArtSquare = {
     tree: [0, 0],
     sculpture: null,
     fires: [],
     benches: [],
     snowmen: [],
-    stand: (x, z) => {
-      if (!this.free(x, z, 0.1, 0.3)) return null;
-      this.q.addCircle(x, z, 0.08);
-      this.occ.add(x, z, 0.3);
-      return this.y(x, z);
-    },
   };
 
   private placeSquare(): [number, number] {
@@ -2739,6 +2733,7 @@ export class Props {
         }
         this.q.addCircle(cx, cz, lance ? 0.6 : 1.0);
         this.occ.add(cx, cz, 2);
+        this.cannons.push(cx, cz, yaw);
         this.avoid.push(cx, cz, 4);
         this.count(lance ? "snowLances" : "snowCannons");
         if (r() < 0.35) {

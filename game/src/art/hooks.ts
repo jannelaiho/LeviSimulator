@@ -7,7 +7,7 @@ import type { MapLook } from "../maps/mapPaint";
 import type { Part } from "../world/mesh";
 import type { SkyPalette } from "../world/sky";
 import type { Builder } from "../world/roofs";
-import type { Pt } from "../types";
+import type { Pt, VenueData } from "../types";
 import type { MatClass } from "../interiors/geo";
 import type { InteriorLayout } from "../interiors/layoutTypes";
 
@@ -166,13 +166,30 @@ export interface ArtSquare {
   fires: [number, number][];
   benches: [number, number][];
   snowmen: [number, number][];
-  /** Claims a spot for a thin post people bump into. Returns the height of the ground, or null when something is already there. */
-  stand(x: number, z: number): number | null;
+}
+
+export interface ArtThing {
+  /** A `KnockKind` (bench, bin, rack, lamp ...), or bus, taxi, bay, cannon or lift. */
+  kind: string;
+  x: number;
+  z: number;
+  /** The way it faces: a bench, a bin and a bus stop face the road, a lift its queue. */
+  yaw: number;
+}
+
+export interface ArtVillage extends ArtSquare {
+  things: ArtThing[];
+  /** Whether a circle is clear of houses, doors, counters, roads, ploughed snow, pistes, ski tracks, trees and everything that stands there. */
+  free(x: number, z: number, r: number): boolean;
+  /** Claims a spot for something people bump into, `halfWidth` to its sides and `halfDepth` along the yaw. Returns the height of the ground. */
+  stand(x: number, z: number, yaw: number, halfWidth: number, halfDepth: number, height: number): number;
 }
 
 export interface ArtModels {
-  /** More things for the square, placed once the game's own are up. */
-  squareExtras(square: ArtSquare): THREE.Object3D;
+  /** More things for the village, placed once everything of the game's own is up. */
+  villageExtras(village: ArtVillage): THREE.Object3D;
+  /** The board over a venue's door, 112 pixels high for a sign of 1.1 m. */
+  venueBoard(venue: VenueData): HTMLCanvasElement;
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near. */
   tree(type: number, lod: number): THREE.BufferGeometry;
   treeCards(): THREE.Texture;

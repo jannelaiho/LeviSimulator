@@ -19,21 +19,25 @@ function brown(hex: string): boolean {
   return hsl.h * 360 >= 14 && hsl.h * 360 <= 40 && hsl.s >= 0.14 && hsl.l < 0.62;
 }
 
-/** Bare log is silver kelo, dark panelling is painted and floors are scrubbed, so brown furniture stands clear of them. */
+const dark = (hex: string): boolean => c.set(hex).getHSL(hsl, SRGBColorSpace).l < 0.3;
+
+/** Bare log is silver kelo, dark panelling gives way to a painted wall and floors are scrubbed, so brown furniture stands clear of them. */
 function decorate(r: Room, { kind, seed }: InteriorLayout): Room {
   if (r.outdoor || r.name === "Sauna") return r;
-  if (kind === "club" && !r.logs) return { ...r, wall: toward(r.wall, CLUB_SLATE, 0.3), floor: toward(r.floor, CLUB_SLATE, 0.45) };
-  const dark = brown(r.wall) && hsl.l < 0.3;
-  const wall = dark ? toward(r.wall, PANEL_PAINTS[seed % PANEL_PAINTS.length], 0.8) : r.logs || brown(r.wall) ? toward(r.wall, KELO, 0.62) : r.wall;
+  if (kind === "club" && !r.logs) return dark(r.floor) ? { ...r, wall: toward(r.wall, CLUB_SLATE, 0.3), floor: toward(r.floor, CLUB_SLATE, 0.45) } : r;
+  const wall =
+    brown(r.wall) && dark(r.wall)
+      ? toward(r.wall, PANEL_PAINTS[seed % PANEL_PAINTS.length], 0.8)
+      : r.logs || brown(r.wall)
+        ? toward(r.wall, KELO, 0.62)
+        : r.wall;
   return { ...r, wall, floor: brown(r.floor) ? toward(r.floor, SCRUBBED_PINE, 0.6) : r.floor };
 }
 
 /** A pool of light has an edge here, and a lamp that blinks would throw it back and forth across the room. */
-const STEADY: Partial<Record<NonNullable<LightDef["fx"]>, number>> = { strobe: 0.35, pulse: 0.7, flicker: 0.85 };
-const steady = (l: LightDef): LightDef => {
-  const k = l.fx && STEADY[l.fx];
-  return k ? { ...l, fx: undefined, i: l.i * k } : l;
-};
+export const LAMP_BEAT = 0.45;
+const steady = (l: LightDef): LightDef =>
+  l.fx === "strobe" ? { ...l, fx: "pulse", i: l.i * 0.5 } : l.fx === "flicker" ? { ...l, fx: undefined, i: l.i * 0.85 } : l;
 
 export const paintedPlan = (lay: InteriorLayout): InteriorLayout => ({
   ...lay,

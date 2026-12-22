@@ -5,7 +5,7 @@ import { dabTexture } from "./dabs";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
 import { PAINTED_LOW_TONE, paintedTone, patchPaintedTone } from "./low";
 import { drawnPeople, drawnPeopleVertex } from "./people";
-import { paintedPlan, paintedRoom } from "./room";
+import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
 import { forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
@@ -105,6 +105,7 @@ export default {
   values: {
     outline: (today) => ({ ...today, line: 1, ao: 0 }),
     roomPlan: paintedPlan,
+    lampBeat: () => LAMP_BEAT,
     sunLift: () => 0,
   },
   models: { tree: forestTree, villageSpruce },

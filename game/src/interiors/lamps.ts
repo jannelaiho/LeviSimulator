@@ -1,9 +1,13 @@
 import type * as THREE from "three";
+import { artValue } from "../art/hooks";
 import type { BuiltInterior } from "./buildTypes";
 import { strobeLevel } from "./clubFx";
 
+const FIXED_BEAT = artValue("lampBeat", null);
+
 /** One frame of a room's flickering, pulsing and sweeping lamps. `house` below 1 dims the light show at closing time. */
-export function lampFrame(lights: BuiltInterior["lights"], t: number, dt: number, beat: number, bar: number, house: number): void {
+export function lampFrame(lights: BuiltInterior["lights"], t: number, dt: number, music: number, bar: number, house: number): void {
+  const beat = FIXED_BEAT ?? music;
   for (const L of lights) {
     if (L.fx === "flicker") L.light.intensity = L.base * (0.8 + 0.12 * Math.sin(t * 13 + L.phase) + 0.08 * Math.sin(t * 31 + L.phase * 2));
     else if (L.fx === "disco") {

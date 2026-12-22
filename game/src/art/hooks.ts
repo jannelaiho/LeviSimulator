@@ -131,6 +131,8 @@ export interface ArtValues {
   stormFogTint: number;
   /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
   roomPlan: InteriorLayout;
+  /** A fixed 0 to 1 beat for every lamp in a room, so none of them jumps with the music. Null follows the music. */
+  lampBeat: number | null;
   /** How far each layer of contact shade reaches out from a wall or a piece of furniture, in metres. */
   roomShade: number[];
   /** The new people's meshes, once, as they load. */

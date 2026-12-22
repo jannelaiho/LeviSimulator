@@ -13,8 +13,8 @@ async function load(style) {
       contents: `import "./use-style"; import * as THREE from "three"; import { StylePass } from "./src/render/style.ts"; import { artMaterial, artOnFrame, artModel } from "./src/art/hooks.ts";
         import { surfacePatch } from "./src/npc/body/shader.ts"; import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts";
         import { Aurora } from "./src/render/aurora.ts"; import { treeColors } from "./src/art/painted/spruce.ts";
-        import { mats } from "./src/interiors/buildKit.ts"; import { buildInterior } from "./src/interiors/build.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { paintedPlan } from "./src/art/painted/room.ts";
-        export { mats, buildInterior, makeLayout, paintedPlan, THREE, StylePass, artMaterial, artOnFrame, artModel, surfacePatch, parseBody, Sky, buildTerrain, Aurora, treeColors };`,
+        import { mats } from "./src/interiors/buildKit.ts"; import { buildInterior } from "./src/interiors/build.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { lampFrame } from "./src/interiors/lamps.ts"; import { paintedPlan } from "./src/art/painted/room.ts";
+        export { lampFrame, mats, buildInterior, makeLayout, paintedPlan, THREE, StylePass, artMaterial, artOnFrame, artModel, surfacePatch, parseBody, Sky, buildTerrain, Aurora, treeColors };`,
       resolveDir: root,
       loader: "ts",
     },
@@ -116,18 +116,22 @@ const venues = [
   { id: "v18", kind: "club", name: "Taiga", area: 0 },
   { id: "v44", kind: "sauna", name: "Sauna", area: 0 },
 ];
+const brightness = (m, venue, beat, bar, t) => {
+  const { lights } = m.buildInterior(m.makeLayout(venue));
+  m.lampFrame(lights, t, 1 / 60, beat, bar, 1);
+  return lights.map((l) => l.light.intensity.toFixed(3)).join();
+};
 for (const venue of venues) {
   const plan = painted.makeLayout(venue);
   const before = JSON.stringify(plan);
   const lay = painted.paintedPlan(plan);
-  ok(
-    JSON.stringify(plan) === before &&
-      lay.lights.length === plan.lights.length &&
-      lay.lights.every((l) => l.fx === undefined || l.fx === "disco" || l.fx === "sweep") &&
-      painted.buildInterior(plan).lights.every((l) => l.fx === undefined || l.fx === "disco" || l.fx === "sweep"),
-    `${venue.id}: no lamp blinks and the game's own plan is left alone`,
-  );
+  ok(JSON.stringify(plan) === before && lay.lights.length === plan.lights.length, `${venue.id}: the game's own plan is left alone`);
+  ok(brightness(painted, venue, 0, 4, 0) === brightness(painted, venue, 1, 4.6, 0.37), `${venue.id}: every lamp burns steadily`);
 }
+ok(brightness(today, venues[2], 0, 4, 0) !== brightness(today, venues[2], 1, 4.6, 0.37), "today's club lamps follow the music");
+const lodge = painted.makeLayout({ id: "v34", kind: "club", name: "Hissi", area: 0 });
+const floorOf = (lay) => lay.rooms.find((r) => r.name === "Ice bar").floor;
+ok(floorOf(painted.paintedPlan(lodge)) === floorOf(lodge), "the ice bar keeps its tiles");
 const lobby = painted.makeLayout(venues[1]);
 ok(painted.paintedPlan(lobby).rooms[0].wall !== lobby.rooms[0].wall, "log walls turn silver");
 

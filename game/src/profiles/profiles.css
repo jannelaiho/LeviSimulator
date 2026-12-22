@@ -829,7 +829,7 @@
   }
 }
 @media (max-height: 440px) {
-  .title .title-menu > p {
+  .title .title-menu > p:not(.notice) {
     display: none;
   }
 }

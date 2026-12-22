@@ -103,6 +103,11 @@ export function evening(hours: number): number {
   return smooth(hours, 10.5, 14) - smooth(hours, 22.5, 24) * 0.5 + (1 - smooth(hours, 0, 1.5)) * 0.5;
 }
 
+/** 1 around midday. In midwinter the sun stays below the horizon then, yet the day should still read as day. */
+export function midday(hours: number): number {
+  return 1 - smooth(Math.abs(hours - 12), 1, 3);
+}
+
 function toEdge(to: C, key: keyof Edge, late: number, band: number): void {
   to.lerp(_day.copy(DAWN[key]).lerp(DUSK[key], late), band);
 }
@@ -131,7 +136,9 @@ export function animeWeather(sky: ArtSkyFrame, day: number): void {
     toEdge(sky.fog.color, "mid", late, band);
     toEdge(sky.hemi.color, "shade", late, band);
     toEdge(sky.light.color, "sun", late, band);
-    sky.light.intensity = lerp(sky.light.intensity, 1.1, band);
+    const noon = midday(sky.hours);
+    sky.light.color.lerp(DAWN.sun, band * noon);
+    sky.light.intensity = lerp(sky.light.intensity, lerp(1.1, 3, noon), band);
     sky.stars.uAlpha.value *= 1 - band * (1 - late);
     for (let i = 0; i < 3; i++) sky.haze[i] *= 1 - band;
   }

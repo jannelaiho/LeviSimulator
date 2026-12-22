@@ -18,7 +18,7 @@ export const SHORE_M = 14;
 export const MAX_S = 90;
 export const LOST_M = 70;
 export const PAR_S = 24;
-export const KICKSLED_PAR_S = 46;
+export const KICKSLED_PAR_S = 36;
 export const PRIZE_EURO = 30;
 export const PRIZE_FUN = 5;
 

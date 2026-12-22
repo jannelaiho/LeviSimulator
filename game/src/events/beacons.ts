@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 
 const POOL = 8;
@@ -75,10 +76,12 @@ export class Beacons {
         side: THREE.DoubleSide,
         fog: false,
       });
+      artMaterial("beacons", mat);
       const beam = new THREE.Mesh(geo, mat);
       beam.frustumCulled = false;
       beam.renderOrder = 26;
       const imat = new THREE.SpriteMaterial({ map: iconTex("⭐"), depthTest: false, depthWrite: false, transparent: true, fog: false });
+      artMaterial("beaconIcons", imat);
       const icon = new THREE.Sprite(imat);
       icon.renderOrder = 50;
       this.group.add(beam, icon);

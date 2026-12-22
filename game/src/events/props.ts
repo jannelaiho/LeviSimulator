@@ -3,6 +3,7 @@ import { box, C, cyl, deform, Proto, sphere, type Part } from "../world/mesh";
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 import { LOW_END } from "../ui/device";
 import { setThinSolids } from "../world/thinSolids";
+import { artMaterial } from "../art/hooks";
 
 export function protoGeo(parts: Part[]): THREE.BufferGeometry {
   const p = new Proto(parts);
@@ -84,7 +85,7 @@ export class InstBatch {
   }
 }
 
-const lambert = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+const lambert = () => artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));
 const snowMat = () => new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#2a3550") });
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -376,7 +377,7 @@ export class EventProps {
     this.group.name = "event-props";
     const lam = lambert();
     const flagMat = new THREE.MeshLambertMaterial({ vertexColors: false, side: THREE.DoubleSide });
-    const caseMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const caseMat = artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));
     const snow = snowMat();
     this.deer = new InstBatch(reindeerBody(LOW_END), lam, 16, "ev-deer");
     this.legs = new InstBatch(reindeerLeg(LOW_END), lam, 64, "ev-deer-legs");

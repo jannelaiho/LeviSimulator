@@ -17,6 +17,7 @@ import { reindeerGeometries } from "./reindeer";
 import * as M from "./forestModels";
 import { animalMove, navBusy, navFace, NAV, type NavMem } from "./animalNav";
 import { place } from "../place/index.ts";
+import { artMaterial } from "../art/hooks";
 
 export const FOREST_LIFE = true;
 export const FOREST_VILLAGE = { ...place.core, r: 300 };
@@ -494,6 +495,7 @@ export class ForestLife {
       side: THREE.DoubleSide,
       fog: true,
     });
+    artMaterial("lampPools", beamMat);
     this.beams = mk(M.beamGeo(), MAX_PEOPLE, beamMat, "forest-life-beams");
     for (let i = 0; i < MAX_ANIMALS; i++)
       this.animals.push({
@@ -1700,6 +1702,7 @@ export class ForestLife {
       depthWrite: false,
       fog: true,
     });
+    artMaterial("sparks", fmat);
     const ggeo = new THREE.CircleGeometry(3.2, 20).rotateX(-Math.PI / 2);
     const gmat = new THREE.MeshBasicMaterial({
       color: 0xff7a30,
@@ -1710,6 +1713,7 @@ export class ForestLife {
       map: glowTexture(),
       fog: true,
     });
+    artMaterial("lampPools", gmat);
     for (const c of cand) {
       if (this.sites.length >= MAX_SITES) break;
       if (this.sites.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 500)) continue;

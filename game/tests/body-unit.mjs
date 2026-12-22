@@ -19,6 +19,7 @@ const out = await build({
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
       `export { idlePose, walkPose } from "./src/npc/anim.ts";`,
+      `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
       `export { ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
       `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
@@ -172,4 +173,17 @@ const elbow = (edit) => {
 };
 ok(elbow(() => {}) > 5, "somebody idling in the village puts their hands in their pockets between gestures");
 ok(elbow((p) => (p.shR = -0.35)) === 0 && elbow((p) => (p.held = 1)) === 0, "an arm that tows or holds something is left alone");
+
+const copy = { target: M.newPose(), pose: M.walkPose(M.newPose(), 1, 1.5) };
+const drawnElbow = () => M.moved(new WeakMap(), copy.pose, leaner, 0).pose.elbowR;
+let last = drawnElbow();
+let jump = 0;
+for (let i = 0; i < 90; i++) {
+  M.idlePose(copy.target, 2, 5, 1);
+  M.RemotePlayer.prototype.blendPose.call(copy, { snap: false, rate: 8, dt: 1 / 30 });
+  jump = Math.max(jump, Math.abs(drawnElbow() - last));
+  last = drawnElbow();
+}
+ok(Math.abs(last - copy.pose.elbowR) > 0.05, "a villager another player runs rests their arms here too");
+ok(jump < 0.3, `somebody who stops walking eases into it (largest step ${jump.toFixed(2)})`);
 process.exit(failed ? 1 : 0);

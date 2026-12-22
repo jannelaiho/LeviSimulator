@@ -539,7 +539,6 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       break;
     }
     case 5: {
-      (p as RestPose).rest = 1;
       const br = Math.sin(t * 1.5 + seed * 2);
       p.torsoPitch = -0.012 * br;
       p.shL = 0.05 + 0.015 * br - shift * 0.03;
@@ -550,6 +549,7 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.elbowR = 0.28 + 0.03 * br;
       p.twistL = p.twistR = 0.35;
       const g = Math.pow(Math.max(0, Math.sin(t * 0.31 + seed * 4)), 24);
+      (p as RestPose).rest = clamp01(1 - g * 2.5);
       p.shR += g * 0.55;
       p.elbowR += g * 1.1;
       p.twistR += g * 0.4;

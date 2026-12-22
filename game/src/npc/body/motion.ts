@@ -132,7 +132,7 @@ function walk(s: State, p: Pose, k: number, free: number): void {
 /** How free the arms are: not at all once something is held or a pose has moved them on purpose. */
 function resting(p: RestPose & HandPose & SmokePose): number {
   if (!p.rest || p.cup || p.phone || p.poles || p.flag || p.shovel || p.held || p.cig) return 0;
-  return Math.abs(armsAt(p) - (p.restArms ?? 0)) < 1e-3 ? p.rest : 0;
+  return p.rest * clamp(1 - Math.abs(armsAt(p) - (p.restArms ?? 0)) * 2, 0, 1);
 }
 
 /** Shoulder swing, elbow, spread and twist of each arm; a missing arm hangs. */

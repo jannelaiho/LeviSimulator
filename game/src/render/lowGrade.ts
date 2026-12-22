@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { ANIME_ENABLED } from "../flags";
+import { animeTone, patchAnimeTone } from "./anime/lowTier";
 
 // Guarded: three puts the tone-mapping chunk in front of the final pass too, which would define it twice.
 export const GRADE_GLSL = `
@@ -43,6 +45,7 @@ const unit = (v: number) => Math.min(Math.max(v, 0), 1);
 
 /** paletteGrade and three's ACESFilmicToneMapping, for a colour that reaches the screen without a tone-mapped shader. */
 export function finishColor(from: THREE.Color, exposure: number, out: THREE.Color): THREE.Color {
+  if (ANIME_ENABLED) return animeTone(from, exposure, out);
   const l = 0.2126 * from.r + 0.7152 * from.g + 0.0722 * from.b;
   const tint = smooth(0.03, 0.9, l);
   const lift = 1 - smooth(0, 0.12, l);
@@ -115,6 +118,8 @@ ${GRADE_GLSL}
 	}
 	${tone}`,
   );
+
+  if (ANIME_ENABLED) patchAnimeTone();
 
   // Three mixes fog in after tone mapping, in screen colours. Mixed in before, as the final pass sees it, distant ground meets the graded sky.
   C.fog_linear_fragment = C.fog_fragment.replace(

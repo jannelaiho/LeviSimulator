@@ -19,7 +19,7 @@
  * the server half of a flag.
  */
 
-/** Anime art style prototype: cel shading, ink outlines, painted sky and anime characters (src/render/anime, src/npc/animeHead.ts). */
+/** Anime art style: two-tone paint, ink shadows and outlines, painted sky and anime people (src/render/anime). */
 export const ANIME_ENABLED: boolean = false;
 
 /** People are drawn with the seamless character body and its movement (src/npc/body) instead of the jointed parts. */

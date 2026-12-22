@@ -1,3 +1,5 @@
+import { ANIME_ENABLED } from "../../flags";
+import { animeHeads } from "../../render/anime/heads";
 import * as THREE from "three";
 import { FEAT, type Look } from "../rigTypes";
 import { castOf, ownHat, ownJacket } from "./cast";
@@ -125,7 +127,8 @@ export async function loadBody(): Promise<void> {
   if (data) return;
   const r = await fetch(new URL("./character.bin", import.meta.url).href);
   if (!r.ok) throw new Error(`character body: ${r.status}`);
-  data = parseBody(await r.arrayBuffer());
+  const body = parseBody(await r.arrayBuffer());
+  data = ANIME_ENABLED ? animeHeads(body) : body;
 }
 
 const NO_COLOR = new THREE.Color("#4a3426");

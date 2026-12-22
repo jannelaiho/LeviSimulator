@@ -76,6 +76,7 @@ void main() {
   float only = step(vIdx, 0.5) * smoothstep(0.02, 0.2, u) * smoothstep(0.98, 0.8, u);
   vec3 col = mix(vec3(0.3, 0.85, 0.3), vec3(0.95, 1.0, 0.7) * 1.5, hot);
   gl_FragColor = vec4(col * body * only * uStrength * 0.8, 1.0);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 

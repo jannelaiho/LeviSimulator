@@ -56,7 +56,6 @@ const LOW_SUN = {
   dir: new THREE.Color("#ff9448"),
   glow: new THREE.Color("#ffb47a"),
 };
-if (ANIME_ENABLED) animePalette({ NIGHT, TWILIGHT, SUNNY, LOW_SUN });
 const _sunDir = new THREE.Vector3();
 const _pos: SunPos = { alt: 0, az: 0 };
 const DEG = Math.PI / 180;
@@ -78,6 +77,7 @@ const DAY_CLOUD = {
   hemiI: 2.1,
   dir: new THREE.Color("#e2e5ea"),
 };
+if (ANIME_ENABLED) animePalette({ NIGHT, TWILIGHT, SUNNY, LOW_SUN, DAY_CLOUD, OVERCAST });
 const _oc = new THREE.Color();
 const _aur = new THREE.Color("#5dffa0");
 const MID_NIGHT = new THREE.Color(ANIME_ENABLED ? "#0a2224" : "#081232");

@@ -86,6 +86,7 @@ const GRADE: GradeKey[] = [
   [16.8, NIGHT_KEY[1], NIGHT_KEY[2], NIGHT_KEY[3], NIGHT_KEY[4]],
 ];
 const INDOOR_KEY: GradeKey = [0, [0.95, 0.96, 1.06], [1.06, 1.0, 0.92], 1.08, [0.004, 0.002, 0.004]];
+const NEUTRAL = [1, 1, 1] as const;
 const NO_LIFT: GradeKey[4] = [0, 0, 0];
 
 const _q = new THREE.Quaternion(),
@@ -213,7 +214,7 @@ export class Graphics {
   applyStyle(): void {
     const s = this.spec;
     const c = this.composer;
-    const want = !!c && ((s.outlines && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
+    const want = !!c && (((s.outlines || ANIME_ENABLED) && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
     if (want && !this.style) this.style = new StylePass(s.msaa);
     if (c && this.style) {
       const p0 = c.passes[0];
@@ -222,7 +223,7 @@ export class Graphics {
       }
       this.style.setSamples(s.msaa);
       this.style.aoScale = stylePrefs.lighting && !ANIME_ENABLED ? s.ao : 0;
-      this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
+      this.style.line = (s.outlines || ANIME_ENABLED) && stylePrefs.outlines ? 1 : 0;
       this.style.lineFar = ANIME_ENABLED ? 420 : s.ao > 0 ? 150 : 110;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
@@ -369,6 +370,7 @@ export class Graphics {
     const lit = this.spec.styleLight && stylePrefs.lighting;
     STYLE_L[0] = lit ? 0.5 : 0;
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
+    STYLE_L[2] = outdoor ? 0 : 1;
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);
     const gk = outdoor ? this.grade : INDOOR_KEY;
@@ -414,7 +416,8 @@ export class Graphics {
       this.renderer.info.reset();
       this.composer.render();
     } else {
-      beginLowGrade(gk[1], gk[2], gk[3], lift);
+      if (ANIME_ENABLED) beginLowGrade(NEUTRAL, NEUTRAL, 1, NO_LIFT);
+      else beginLowGrade(gk[1], gk[2], gk[3], lift);
       this.renderer.render(scene, camera);
       endLowGrade();
     }

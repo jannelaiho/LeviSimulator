@@ -130,9 +130,10 @@ ok(
 const finish = /relief|lampSheen/;
 ok(finish.test(wall(today).fragmentShader) && !finish.test(wall(anime).fragmentShader), "rooms carry no surface texture or floor shine in the anime style");
 ok(
-  [0, 7.8, 9, 500].every((v) => anime.streaks(v) === 0) && anime.streaks(13) === 0.5 && anime.streaks(18) === 1,
+  [0, 7.8, 9, 500].every((v) => anime.streaks(v / 50, 1 / 50) === 0) && anime.streaks(13 / 50, 1 / 50) === 0.5 && anime.streaks(18 / 50, 1 / 50) === 1,
   "paint streaks start at real speed, and a teleport has none",
 );
+ok(anime.streaks(340, 20) === 0, "a jump made while no picture was drawn has no paint streaks either");
 
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);

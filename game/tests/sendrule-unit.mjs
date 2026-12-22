@@ -136,7 +136,7 @@ const enter = (name, fx, watch) => {
   const conn = { a: { room: "levi", id: 0, nick: "", look: null, s: null, rx: 0 } };
   room.conns.set(ws, conn);
   heard.length = 0;
-  room.hello(ws, conn, ["h", 1, name, [0, 0, 0], null, [0, 0, 0, "dev"], fx, ...(watch ? [1] : [])]);
+  room.hello(ws, conn, ["h", 1, name, [0, 0, 0, 0, 0, 0, 0], null, [0, 0, 0, "dev"], fx, ...(watch ? [1] : [])]);
   return ws;
 };
 const told = () => heard.filter((m) => m[1] === "E").map((m) => `${m[0]}${m[2]}`);

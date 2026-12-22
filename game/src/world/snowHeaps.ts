@@ -22,25 +22,57 @@ export function heapHeight(d: number, lat: number, smooth = false): number {
   return h * (1 - t * t * (3 - 2 * t));
 }
 
-export class SnowHeaps {
-  private place: HeapPlace | null = null;
-  private grown = 0;
-
-  set(place: HeapPlace | null, grown: number): void {
-    this.place = place;
-    this.grown = grown;
-  }
+export class HeapSlot {
+  constructor(
+    readonly place: HeapPlace,
+    public grown: number,
+  ) {}
 
   near(x: number, z: number): boolean {
-    const p = this.place;
-    return !!p && Math.abs(x - p.x) < REACH && Math.abs(z - p.z) < REACH;
+    return Math.abs(x - this.place.x) < REACH && Math.abs(z - this.place.z) < REACH;
   }
 
   bump(x: number, z: number, smooth = false): number {
     const p = this.place;
-    if (!p || !this.near(x, z)) return 0;
+    if (!this.near(x, z)) return 0;
     const rx = x - p.x,
       rz = z - p.z;
     return this.grown * heapHeight(rx * p.dx + rz * p.dz, rz * p.dx - rx * p.dz, smooth);
+  }
+}
+
+export class SnowHeaps {
+  private slots: HeapSlot[] = [];
+
+  add(place: HeapPlace, grown: number): HeapSlot {
+    const slot = new HeapSlot(place, grown);
+    this.slots.push(slot);
+    return slot;
+  }
+
+  remove(slot: HeapSlot): void {
+    this.slots = this.slots.filter((s) => s !== slot);
+  }
+
+  near(x: number, z: number): boolean {
+    for (const s of this.slots) if (s.near(x, z)) return true;
+    return false;
+  }
+
+  bump(x: number, z: number, smooth = false): number {
+    let h = 0;
+    for (const s of this.slots) h = Math.max(h, s.bump(x, z, smooth));
+    return h;
+  }
+
+  /** Runs `fn` on the ground as it is without any heap, so every player works out the same place for the next one. */
+  without<T>(fn: () => T): T {
+    const { slots } = this;
+    this.slots = [];
+    try {
+      return fn();
+    } finally {
+      this.slots = slots;
+    }
   }
 }

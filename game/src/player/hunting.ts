@@ -15,6 +15,7 @@ import { HUNT_QID } from "../net/protocol";
 import { audio } from "../audio";
 import { fmtKg, GAME_KG, type WeightKind } from "../npc/gameWeight";
 import { reportScore } from "../scores/report";
+import { crimeOf } from "../sim/crime";
 
 const GAME = new Set<AnimalKind>(["hare", "ptarmigan", "capercaillie", "fox"]);
 const PROTECTED_HEAT: Partial<Record<AnimalKind, number>> = { wolverine: 92, owl: 40, jay: 35, squirrel: 30, raven: 30 };
@@ -391,6 +392,8 @@ export class HuntGlue {
   private bearEvent(e: BearEvent, b: Bear): void {
     if ((e === "chase" || e === "swipe") && b.wound <= 0) this.bearCharged.add(b);
     if (e === "wounded") {
+      if (this.bearHurt.has(b)) return;
+      this.bearHurt.add(b);
       this.say("You wounded the bear. It is not running away. It is coming for you. Shoot straight or run like you mean it.", "bad", true);
       this.log.push("bear wounded");
     } else if (e === "killed") {
@@ -422,6 +425,7 @@ export class HuntGlue {
     }
   }
   private bearShotFirst = new Set<Bear>();
+  private bearHurt = new Set<Bear>();
 
   private mooseEvent(e: MooseEvent, m: Moose): void {
     if (e !== "killed") return;
@@ -519,6 +523,7 @@ export class HuntGlue {
       if (!pay(this.d.card ? PERMIT_PRICE : CARD_PRICE)) return true;
       const first = !this.d.card;
       this.d.card = true;
+      crimeOf(s).licence = true;
       this.d.permitDay = this.day(s);
       this.save();
       this.log.push("licence");
@@ -579,7 +584,7 @@ export class HuntGlue {
     const gun = this.o.guns.drawn(s);
     for (const b of this.o.npcs.bears.list) {
       if (b.active && b.wound > 0 && !this.bearCharged.has(b)) this.bearShotFirst.add(b);
-      else if (!b.active) this.bearCharged.delete(b), this.bearShotFirst.delete(b);
+      else if (!b.active) this.bearCharged.delete(b), this.bearShotFirst.delete(b), this.bearHurt.delete(b);
     }
     const show = !s.interior && (!!gun || !!f.joinedHunt() || (this.d.meat > 0 && f.stats.inWoods));
     const lic = this.licensed ? `licence <b>✓</b>${this.moosePermit ? " · moose <b>✓</b>" : ""}` : gun ? "no hunting licence" : "";

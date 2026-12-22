@@ -59,7 +59,7 @@ export class BearGlue {
 
   private event(e: BearEvent, b: Bear): void {
     const line = LINES[e];
-    if (!line) return;
+    if (!line || (e === "chase" && b.wound > 0)) return;
     let set = this.said.get(b);
     if (!set) this.said.set(b, (set = new Set()));
     if (e === "notice" && set.has("notice")) return;

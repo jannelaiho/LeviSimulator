@@ -38,7 +38,17 @@ gl_FragColor.rgb = ${glsl(INKS.workBlue)};
 
 export function drawBubble(m: THREE.MeshLambertMaterial): void {
   Object.assign(m, HOOD);
-  repaint(m, "bubble", LAST, (chunk) => `${chunk}\ngl_FragColor.a = 0.24; // at 0.32 the strip fills the sky behind it solid, and a rider would see no sky`);
+  m.defines = { ...m.defines, USE_UV: "" };
+  repaint(
+    m,
+    "bubble",
+    LAST,
+    (chunk) => `${chunk}
+gl_FragColor.a = 0.24; // at 0.32 the strip fills the sky behind it solid, and a rider would see no sky
+float turned = dot( normalize( normal ), normalize( vViewPosition ) );
+float rim = min( vUv.y / max( fwidth( vUv.y ), 1e-5 ), abs( turned ) / max( fwidth( turned ), 1e-5 ) );
+if ( rim < 1.5 ) gl_FragColor = vec4( ${glsl(INKS.line)}, 0.9 );`,
+  );
 }
 
 export function drawSpark(m: THREE.Material): void {

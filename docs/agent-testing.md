@@ -34,9 +34,9 @@ Testing comes in four tiers. Each stage runs its tier once:
 
 | Tier | What | When |
 |---|---|---|
-| T0 | format, check, both type-checks, build, unit tests | every code change; a release runs the same checks locally on the release commit |
+| T0 | format, check, both type-checks, build, unit tests | every code change; `Check main` runs the same checks on `main` before a release |
 | T1 | the affected e2e tests plus the smoke set | once per pull request, after the independent review is clean |
-| T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | each release |
+| T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | a release made by hand, when the owner asks for it |
 | T3 | the full e2e suite | only when the owner asks for it |
 
 Run one unit test with `npm run test:unit -- <part of its name>`, not `node tests/<name>-unit.mjs`: run directly, a crash

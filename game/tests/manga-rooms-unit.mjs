@@ -1,5 +1,7 @@
+import { installBrowserStubs } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 
+installBrowserStubs();
 const out = await build({
   stdin: {
     contents: `export { makeLayout } from "./src/interiors/layout.ts"; export { inkLayout } from "./src/art/manga/rooms.ts";`,

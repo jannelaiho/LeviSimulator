@@ -1,3 +1,4 @@
+import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
@@ -134,6 +135,8 @@ html.touch .ph :is(.pf-sheet .rw :is(button,input),.nt-list button,.ph-tg .ph-bt
 html.touch .ph :is(.pf-sheet .rw button,.ph-tg .ph-btn){display:inline-flex;align-items:center;justify-content:center;padding:0 11px}
 html.touch .ph .ph-row input[type=checkbox]{width:22px;height:22px}
 html.touch .ph-row{min-height:44px}
+html.touch .vc-pip .ln button{width:40px;height:40px;border-radius:50%;font-size:16px}
+html.phone .vc-pip{transform:none}
 html.touch .ph-scr{overflow-y:auto}
 html.touch .ph-sf .bar button{min-width:44px;height:44px}
 .tc-jump.drink{background:var(--sign);color:var(--ink)}
@@ -171,7 +174,7 @@ html.phone .hud-tl,html.phone .hud-tr,html.phone .hud-bl,html.phone .toasts,html
 html.phone .wanted,html.phone .net-chat,html.phone .net-status,html.phone .so-line,html.phone .ev-panel:not(.ev-mirror),html.phone .q-tracker,
 html.phone .hud-prompt,html.phone .bg-hud,html.phone .mg,html.phone .bg-meter{zoom:.66}
 /* minigame panels: top left beside Quit, clear of the left stick */
-html.phone .mg{left:200px;top:10px}
+html.phone .mg{left:200px;top:10px;max-width:440px}
 html.phone .drv-heat{top:8px;font-size:12px;padding:6px 8px 4px;white-space:nowrap}
 html.phone .drv-police{left:210px;top:134px;transform:none;font-size:14px;padding:8px 9px 6px;white-space:nowrap}
 html.phone .wanted{left:473px;transform:none}
@@ -1177,14 +1180,7 @@ function touchWords(jump: string): void {
 function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {
   const row = t.closest<HTMLElement>(".bg-hud .opt, .mg .extra > div");
   const cap = row ? row.querySelector("b") : t.closest<HTMLElement>(".bg-hud b, .mg .help b, .mg .extra b, .so-line b");
-  if (!cap) return null;
-  const k = (cap.textContent ?? "").trim();
-  let code: string | null = null;
-  if (/^[1-9]$/.test(k)) code = `Digit${k}`;
-  else if (/^[A-Z]$/i.test(k)) code = `Key${k.toUpperCase()}`;
-  else if (/^space$/i.test(k)) code = "Space";
-  else if (/^esc$/i.test(k)) code = "Escape";
-  else if (/^enter$/i.test(k)) code = "Enter";
+  const code = cap && keyCodeOf(cap);
   return code ? { el: row ?? cap, code } : null;
 }
 

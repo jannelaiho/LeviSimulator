@@ -54,6 +54,7 @@ const BASE_KEEP = 64;
 export interface InteriorHooks {
   push(cmd: Command): void;
   toast(text: string, kind?: ToastKind): void;
+  sells(item: ItemId): boolean;
   openCounter(title: string, sub: string, entries: MenuEntry[], line: string): void;
   exited?(): void;
 }
@@ -322,6 +323,7 @@ export class InteriorSystem {
     this.clubFx = new ClubFx({
       push: (c) => this.o.hooks.push(c),
       toast: (t, k) => this.o.hooks.toast(t, k),
+      sells: (item) => this.o.hooks.sells(item),
       startAnim: (k, d) => this.startAnim(k, d),
       sfx: (k) => this.music.sfx(k),
       parent: o.parent,
@@ -816,13 +818,17 @@ export class InteriorSystem {
       if (this.life.seatsTaken.has(t.i)) return `<b>E</b>: Ask them to shuffle along`;
       return `<b>E</b>: ${st.type === "stool" ? "Sit on the stool" : st.type === "bench" ? "Sit on the bench" : st.type === "sofa" ? "Sink into the sofa" : "Sit down"}`;
     }
-    let label = t.p.label;
-    if (t.p.kind === "bed" && s.clockShared) label = "Power nap (online: the world never sleeps)";
+    let label = this.pointLabel(t.p, s);
     if (t.p.kind === "jukebox") label += ` (now: ${esc(this.music.currentName || "house playlist")})`;
-    if (t.p.kind === "coat" && this.coatHook) label = this.coatHook.label(s);
     if (this.dareHook) label = this.dareHook.label(t.p) ?? label;
     if (this.meetHook) label = this.meetHook.label(t.p, s) ?? label;
     return `<b>E</b>: ${esc(label)}${tail}`;
+  }
+
+  private pointLabel(p: Point, s: SimState): string {
+    if (p.kind === "bed" && s.clockShared) return "Power nap (online: the world never sleeps)";
+    if (p.kind === "coat" && this.coatHook) return this.coatHook.label(s);
+    return p.label;
   }
 
   touchTargets(s: SimState, n = 3): { key: string; label: string; x: number; y: number; z: number; top: boolean }[] {
@@ -835,7 +841,15 @@ export class InteriorSystem {
     e.lay.points.forEach((p, i) => {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
       if (!pointReach(p, it.x, it.z) || (it.seat >= 0 && p.kind === "exit")) return;
-      out.push({ key: `p${i}`, label: p.kind === "exit" ? "Leave" : (this.dareHook?.label(p) ?? p.label), x: p.x, y, z: p.z, top: fk === `p${i}`, d });
+      out.push({
+        key: `p${i}`,
+        label: p.kind === "exit" ? "Leave" : (this.dareHook?.label(p) ?? this.pointLabel(p, s)),
+        x: p.x,
+        y,
+        z: p.z,
+        top: fk === `p${i}`,
+        d,
+      });
     });
     if (it.seat < 0)
       e.lay.seats.forEach((st, i) => {

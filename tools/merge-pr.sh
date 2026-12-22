@@ -150,8 +150,8 @@ worktree_common_dir=$(cd "$worktree" && cd "$(git rev-parse --git-common-dir)" &
 [ "$worktree_common_dir" = "$common_dir" ] || fail "worktree must belong to this repository"
 [ -z "$(git -C "$worktree" status --porcelain)" ] || fail "PR worktree must be clean"
 
-[ -n "$repo" ] || repo=$(gh api 'repos/{owner}/{repo}' --jq .full_name)
-pr_json=$(gh api "repos/$repo/pulls/$pr")
+[ -n "$repo" ] || repo=$(github_retry 'read the repository' gh api 'repos/{owner}/{repo}' --jq .full_name) || exit 2
+pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || exit 2
 state=$(printf '%s\n' "$pr_json" | jq -r .state)
 base=$(printf '%s\n' "$pr_json" | jq -r .base.ref)
 branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
@@ -161,7 +161,7 @@ keep_branch=false
 [ "$state" = open ] || refuse "pull request is not open"
 [ "$base" = main ] || refuse "pull request base must be main"
 
-pr_files=$(gh_list "repos/$repo/pulls/$pr/files?per_page=100")
+pr_files=$(gh_list "repos/$repo/pulls/$pr/files?per_page=100") || exit 2
 pr_files=$(printf '%s\n' "$pr_files" | jq -r '.[][].filename')
 if [ "$comment_only" = true ]; then
   :
@@ -182,13 +182,14 @@ fi
 
 local_sha=$(git -C "$worktree" rev-parse HEAD)
 [ "$local_sha" = "$head_sha" ] || refuse "worktree HEAD does not match the PR head"
-git -C "$worktree" fetch origin
+github_retry 'fetch main' git -C "$worktree" fetch origin || exit 2
 main_sha=$(git -C "$worktree" rev-parse origin/main)
 NL='
 '
 head_base=$(git -C "$worktree" merge-base "$main_sha" "$head_sha")
 if [ "$comment_only" = true ]; then
-  gh api "repos/$repo/commits/$head_sha/check-runs?per_page=100" |
+  checks=$(github_retry 'read the T0 check' gh api "repos/$repo/commits/$head_sha/check-runs?per_page=100") || exit 2
+  printf '%s\n' "$checks" |
     jq -e '[.check_runs[] | select(.name == "T0")] | length > 0 and all(.conclusion == "success")' >/dev/null ||
     refuse "the T0 check has not passed on $head_sha; --comment-only needs it"
   node "$(dirname "$0")/comment-only-check.mjs" "$worktree" "$head_base" "$head_sha" ||
@@ -318,16 +319,16 @@ if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head
     refuse "the head changed after test:pr passed on $tested_sha; run npm run test:pr from game/ again on the head $head_sha"
 fi
 [ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
-remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref") || fail "could not read the remote PR branch"
+remote_sha=$(github_retry 'read the remote branch' git -C "$worktree" ls-remote origin "$remote_ref") || exit 2
 remote_sha=${remote_sha%%[[:space:]]*}
 [ "$remote_sha" = "$head_sha" ] || refuse "remote PR branch does not match the reviewed head"
 
 if [ "$docs_only" != true ]; then
-  commits=$(gh_list "repos/$repo/pulls/$pr/commits")
+  commits=$(gh_list "repos/$repo/pulls/$pr/commits") || exit 2
   contributors=$(printf '%s\n' "$commits" |
     jq --arg author "$(printf '%s\n' "$pr_json" | jq -r '.user.login')" \
       '[ $author, (.[][] | .author.login // "") ] | map(ascii_downcase) | unique')
-  reviews=$(gh_list "repos/$repo/pulls/$pr/reviews")
+  reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || exit 2
   review_count=$(printf '%s\n' "$reviews" | jq --arg sha "$reviewed_sha" --argjson contributors "$contributors" \
     --argjson same_account "$same_account_agent_review" \
     '[.[][] | select(.commit_id == $sha and .state == "COMMENTED"
@@ -347,8 +348,8 @@ if [ "$docs_only" != true ]; then
   fi
 fi
 
-current_head=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
-remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref") || fail "could not read the remote PR branch"
+current_head=$(github_retry 'read the pull request head' gh api "repos/$repo/pulls/$pr" --jq .head.sha) || exit 2
+remote_sha=$(github_retry 'read the remote branch' git -C "$worktree" ls-remote origin "$remote_ref") || exit 2
 remote_sha=${remote_sha%%[[:space:]]*}
 [ "$current_head" = "$head_sha" ] && [ "$remote_sha" = "$head_sha" ] ||
   refuse "PR head moved during verification; review and rerun checks"
@@ -360,9 +361,31 @@ case "$title" in
   *"(#$pr)") ;;
   *) title="$title (#$pr)" ;;
 esac
-if ! put_error=$(gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$head_sha" \
-  -f commit_title="$title" -f commit_message= 2>&1 >/dev/null); then
-  now_merged=$(gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end') || fail "the squash merge request failed and the PR state is unknown: $put_error"
+# One attempt, for github_retry. An earlier attempt whose answer was lost may have merged it: ask before sending again.
+# GitHub merges a pull request once and only at this sha, so a repeat cannot land a second or another commit.
+merge_once() {
+  if [ "$GITHUB_TRY" -gt 1 ]; then
+    now=$(gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end') || return 1
+    case "$now" in
+      merged) return 0 ;;
+      open) ;;
+      *) printf 'the pull request is now %s\n' "$now" >&2; return 1 ;;
+    esac
+  fi
+  gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$head_sha" \
+    -f commit_title="$title" -f commit_message= >/dev/null
+}
+if ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); then
+  tries=1
+  case "$put_error" in *'trying again in'*) tries=6 ;; esac
+  put_error=$(printf '%s\n' "$put_error" | sed -n '$s/^merge-pr: //p')
+  # After an outage an earlier attempt may still be merging, and GitHub refuses the next one meanwhile: give it time to show.
+  while :; do
+    now_merged=$(github_retry 'read the pull request state' gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end') || fail "the squash merge request failed and the PR state is unknown: $put_error"
+    tries=$((tries - 1))
+    [ "$now_merged" = open ] && [ "$tries" -gt 0 ] || break
+    sleep "${GH_RETRY_SECONDS:-5}"
+  done
   if [ "$now_merged" != merged ]; then
     case "$put_error" in
       *'HTTP 405'*|*'HTTP 409'*|*'HTTP 422'*)
@@ -373,7 +396,7 @@ if ! put_error=$(gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squ
 fi
 attempt=0
 while :; do
-  merged_state=$(gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end')
+  merged_state=$(github_retry 'read the pull request state after the merge' gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end') || exit 2
   [ "$merged_state" = merged ] && break
   [ "$merged_state" = open ] || fail "the squash merge completed but the PR is $merged_state, not merged"
   attempt=$((attempt + 1))
@@ -402,9 +425,12 @@ gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" |
 # GitHub closes the issues a pull request names only when a person merges it, not the Actions token.
 for issue in $(printf '%s\n' "$pr_json" | jq -r '.body // ""' |
   grep -Eio '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+#[0-9]+' | grep -Eo '[0-9]+$' | sort -u); do
-  issue_state=$(gh api "repos/$repo/issues/$issue" --jq 'if .pull_request then "pr" else .state end') || issue_state=
+  issue_state=$(github_retry "read issue #$issue" gh api "repos/$repo/issues/$issue" --jq 'if .pull_request then "pr" else .state end') || {
+    printf 'merge-pr: close issue #%s by hand if it is still open\n' "$issue" >&2
+    continue
+  }
   [ "$issue_state" = open ] || continue
-  if gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=completed >/dev/null; then
+  if github_retry "close issue #$issue" gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=completed >/dev/null; then
     printf 'merge-pr: closed issue #%s\n' "$issue"
   else
     printf 'merge-pr: could not close issue #%s; close it by hand\n' "$issue" >&2
@@ -422,7 +448,7 @@ done
 
 if [ "$head_repo" = "$repo" ]; then
   # Deleting a branch closes the pull requests based on it, so those move to main first.
-  stacked=$(gh api --paginate "repos/$repo/pulls?state=open&base=$branch&per_page=100" --jq '.[].number') || keep_branch=true
+  stacked=$(github_retry 'list the pull requests based on the branch' gh api --paginate "repos/$repo/pulls?state=open&base=$branch&per_page=100" --jq '.[].number') || keep_branch=true
   for child in $stacked; do
     if gh api -X PATCH "repos/$repo/pulls/$child" -f base=main >/dev/null; then
       printf 'merge-pr: pull request #%s was based on %s; its base is now main\n' "$child" "$branch"
@@ -430,7 +456,8 @@ if [ "$head_repo" = "$repo" ]; then
       keep_branch=true
     fi
   done
-  remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
+  remote_branch=$(github_retry 'read the remote branch' git -C "$worktree" ls-remote origin "refs/heads/$branch") ||
+    fail "merged, but could not check whether the remote branch $branch is gone"
   # The "Delete merged branch" workflow may remove the branch between the check and the delete.
   if [ "$keep_branch" = true ]; then
     :

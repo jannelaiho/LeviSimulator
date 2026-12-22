@@ -147,6 +147,11 @@ export class IceFishing implements Minigame {
   get camp(): { x: number; z: number } | null {
     return this.lake?.camp ?? null;
   }
+  readonly keepClear: { x: number; z: number }[] = [];
+  /** where fishers sit, those of a pike frenzy included, and the holes in front of them */
+  get seats(): { x: number; z: number }[] {
+    return [...this.everyone, ...this.campHoles.map(([x, z]) => ({ x, z }))];
+  }
   setCrowd(on: boolean): void {
     if (this.crowdGroup.visible === on) return;
     this.crowdGroup.visible = on;
@@ -404,7 +409,7 @@ export class IceFishing implements Minigame {
 
   private hutSpots: InteractionSpot[] = [];
   private hutReach = new SpotReach(() => this.hutSpots);
-  private atHut(s: SimState): boolean {
+  atHut(s: SimState): boolean {
     const p = s.player;
     return !!this.hutReach.pick(p.x, p.z, p.yaw, currentViewYaw());
   }
@@ -419,14 +424,14 @@ export class IceFishing implements Minigame {
         if (!this.hut || this.active || s.player.mode !== "walk") return null;
         if (!this.atHut(s)) return null;
         const m = minigamesOf(s);
-        if (!m.pilkki || !m.auger) return `Rent a pilkki rod + ice auger (€${GEAR_PRICE})`;
         if (m.cooler.length) return `Sell your catch to Pilkki-Pekka (€${coolerValue(m, "hut")})`;
+        if (!m.pilkki || !m.auger) return `Rent a pilkki rod + ice auger (€${GEAR_PRICE})`;
         return "Ask Pilkki-Pekka for a tip";
       },
       run: (s, cmds) => {
         const m = minigamesOf(s);
-        if (!m.pilkki || !m.auger) cmds.push({ type: "minigame", cmd: { a: "buyGear" } });
-        else if (m.cooler.length) cmds.push({ type: "minigame", cmd: { a: "sell", where: "hut" } });
+        if (m.cooler.length) cmds.push({ type: "minigame", cmd: { a: "sell", where: "hut" } });
+        else if (!m.pilkki || !m.auger) cmds.push({ type: "minigame", cmd: { a: "buyGear" } });
         else
           this.pekkaSay(
             pickR([
@@ -437,6 +442,13 @@ export class IceFishing implements Minigame {
               "Golden perch? Legend. My grandfather saw one. He was very drunk.",
             ]),
           );
+      },
+      holdLabel: (s) => {
+        const m = s.minigames;
+        return m?.cooler.length && (!m.pilkki || !m.auger) ? `Rent a pilkki rod + ice auger (€${GEAR_PRICE})` : null;
+      },
+      hold: (s, cmds) => {
+        if (s.minigames?.cooler.length) cmds.push({ type: "minigame", cmd: { a: "buyGear" } });
       },
     });
     registerAction({
@@ -522,7 +534,7 @@ export class IceFishing implements Minigame {
     return out;
   }
 
-  private pekkaSay(text: string): void {
+  pekkaSay(text: string): void {
     if (this.pekka && this.hut) this.c.npcs.say(text, this.pekka.x, this.hut.y + 1.9, this.pekka.z);
   }
 
@@ -568,6 +580,7 @@ export class IceFishing implements Minigame {
     if (shoreDist(x, z, L.lake.outline).d < 3) return { ...out, why: "Too close to the shore to drill" };
     if (this.hut && Math.hypot(this.hut.x - x, this.hut.z - z) < 3) return null;
     if (this.holes.some((h) => Math.hypot(h.x - x, h.z - z) < 1)) return null;
+    if (this.keepClear.some((q) => Math.hypot(q.x - x, q.z - z) < 1.5)) return null;
     if (s.ice?.holes?.some((h) => Math.hypot(h.x - x, h.z - z) < h.r + 2)) return { ...out, why: "Not next to a hole in the ice!" };
     return { ...out, ok: true };
   }
@@ -755,7 +768,7 @@ export class IceFishing implements Minigame {
 
   private remoteAt: { x: number; z: number } | null = null;
 
-  private flop(sp: FishSpecies, kg: number, at: { x: number; y: number; z: number }, yaw: number): void {
+  flop(sp: FishSpecies, kg: number, at: { x: number; y: number; z: number }, yaw: number): void {
     const g = fishMesh(sp, kg);
     g.position.set(at.x + Math.cos(yaw) * 0.45, at.y + 0.05, at.z - Math.sin(yaw) * 0.45);
     g.rotation.z = Math.random() * TAU;

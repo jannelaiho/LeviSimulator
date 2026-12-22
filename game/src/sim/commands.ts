@@ -3,6 +3,7 @@ import { venueHasTag } from "../place/venues";
 import { onBoard, ownsBoard } from "./board";
 import { applyDropCommand } from "../drops/sim";
 import { applyEncounterCommand } from "../encounters/sim";
+import { applyFishnetCommand } from "../fishnet/rules";
 import { applyPikeCommand } from "../pikefrenzy/sim";
 import { applyThingsCommand } from "../things/sim";
 import { wx } from "../weather/state";
@@ -266,6 +267,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "minigame":
       applyMinigameCommand(s, cmd.cmd);
+      break;
+
+    case "fishnet":
+      applyFishnetCommand(s, cmd.cmd);
       break;
 
     case "bargame":

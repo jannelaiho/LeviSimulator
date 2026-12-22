@@ -36,7 +36,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 |---|---|
 | How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, `shaders.hillShade`, or three's chunks in `setup()` |
 | Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
-| Rooms indoors | `values.roomPlan` (wall colours, lamps), `values.lampBeat`, `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze` |
+| Rooms indoors | `values.roomPlan` (wall colours, lamps), `values.lampBeat`, `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze`, `materials.danceFloor`, `materials.panorama` (the view from the fell-top restaurant) |
 | Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
 | Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks`, `signHalo`; `shaders.villageLight`; `values.stormFogTint`, `values.flakeShare` |
 | More things on the village square | `models.squareExtras`: `stand()` claims a free spot for each post |
@@ -45,6 +45,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Shadows, outlines, snow on roofs | `values` |
 | Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
 | Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |
+| Dry grass standing in the snow (none today) | `models.groundPlant` |
 | Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body` |
 | Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `glass`, `bubbles`, `sparks`; `materials.lampPools` and `models.layHeadlights` for the light they throw; mission markers are `beacons` and `beaconIcons` |
 | Parked cars and other village props | `values.parkedPart`, `materials.props` |
@@ -54,6 +55,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
 | Ground shadows on Low graphics | `onWorld: castWorld`, then `castFrame` and `CAST_GLSL` from [castMap.ts](castMap.ts) |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
+| The final picture on Low graphics only | `lowScreen()`; ground shadows there come from [castMap.ts](castMap.ts), with `onWorld: castWorld` |
 
 `onSky`, `onFrame` and `models.layHeadlights` run every frame: allocate nothing in them. `layHeadlights` gets one car's pool or the
 instanced mesh of all traffic's.

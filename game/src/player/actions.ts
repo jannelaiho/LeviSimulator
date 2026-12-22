@@ -383,6 +383,14 @@ export function touchTagsE(s: SimState, n = 3): { id: string; label: string; x: 
   return out;
 }
 
+let ran: string | null = null;
+let runs = 0;
+export const debugAction = (s: SimState): { offered: string | null; ran: string | null; runs: number } => ({
+  offered: current("E", s)?.id ?? null,
+  ran,
+  runs,
+});
+
 export function preferE(id: string): boolean {
   const a = actions.find((q) => q.id === id);
   if (!a) return false;
@@ -508,7 +516,12 @@ export class ActionKeys {
   }
 
   private runFrom(list: { a: ContextAction }[], s: SimState): boolean {
-    for (const { a } of list) if (a.run(s, this.commands) !== false) return true;
+    for (const { a } of list)
+      if (a.run(s, this.commands) !== false) {
+        ran = a.id;
+        runs++;
+        return true;
+      }
     return false;
   }
 }

@@ -33,9 +33,13 @@ fail() {
   exit 2
 }
 
+GH_LIST_WHO=review-pr
+. "$(dirname "$0")/gh-list.sh"
+
 default_repo() {
-  [ -n "$repo" ] || repo=$(sh "$(dirname "$0")/role.sh" --print-repo 2>/dev/null) || repo=
-  case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO (it could not be read from the git remotes)" ;; esac
+  [ -n "$repo" ] || repo=$(sh "$(dirname "$0")/role.sh" --print-repo) ||
+    fail "the canonical repository could not be read (see above); pass --repo OWNER/REPO, or run this again if GitHub was down"
+  case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
 }
 
 mode=${1-}
@@ -78,13 +82,14 @@ case "$mode" in
     # The file list of a large pull request overflows the argument limit, so jq reads it from a file.
     files_file=$(mktemp)
     trap 'rm -f "$files_file"' EXIT
-    gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" >"$files_file"
-    pr_json=$(gh api "repos/$repo/pulls/$pr" | jq --slurpfile files "$files_file" \
+    gh_list "repos/$repo/pulls/$pr/files?per_page=100" >"$files_file" || exit 2
+    pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || exit 2
+    pr_json=$(printf '%s\n' "$pr_json" | jq --slurpfile files "$files_file" \
       '{title, url: .html_url, state, baseRefName: .base.ref, headRefName: .head.ref, headRefOid: .head.sha,
         files: [$files[0][][] | {path: .filename, additions, deletions}]}')
     head_sha=$(printf '%s\n' "$pr_json" | jq -r .headRefOid)
     if [ -z "$previous" ]; then
-      reviews=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews")
+      reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || exit 2
       previous=$(printf '%s\n' "$reviews" | jq -r \
         '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:")) and ((.commit_id // "") != ""))][-1].commit_id // ""')
     fi
@@ -165,7 +170,7 @@ case "$mode" in
     printf '%s\n' "$review_text" | grep -Eq '^[[:space:]]*Independent agent review: ..' ||
       missing="$missing a line \"Independent agent review: <who reviewed>, with no part in writing this change.\";"
     [ -z "$missing" ] || fail "the review needs$missing see the template in the review skill"
-    head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
+    head_sha=$(github_retry 'read the pull request head' gh api "repos/$repo/pulls/$pr" --jq .head.sha) || exit 2
     # A push can take a few seconds to show on the pull request; wait for the head the review names.
     named=$(printf '%s\n' "$review_text" | sed -n 's/^[[:space:]]*#*[[:space:]]*Independent review of `\{0,1\}\([0-9a-fA-F]\{7,40\}\).*/\1/p' | head -n 1 | tr 'A-F' 'a-f')
     tries=0
@@ -174,7 +179,7 @@ case "$mode" in
       case "$head_sha" in "$named"*) break ;; esac
       tries=$((tries + 1))
       sleep "$delay"
-      head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
+      head_sha=$(github_retry 'read the pull request head' gh api "repos/$repo/pulls/$pr" --jq .head.sha) || exit 2
     done
     # The merge gate reads the latest review, so a review written for an older commit and posted late would override a newer one.
     if [ "$force" != true ]; then

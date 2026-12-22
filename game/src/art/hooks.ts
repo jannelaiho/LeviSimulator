@@ -83,6 +83,10 @@ export interface ArtMaterials {
   roomMist: THREE.PointsMaterial;
   /** The lit haze that drifts over a techno dance floor. */
   clubHaze: THREE.ShaderMaterial;
+  /** The disco floor: one lit tile per instance, its colour set on the beat. */
+  danceFloor: THREE.MeshBasicMaterial;
+  /** The painted view from the windows of the fell-top restaurant. */
+  panorama: THREE.MeshBasicMaterial;
   animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
@@ -180,6 +184,8 @@ export interface ArtModels {
   treeCards(): THREE.Texture;
   /** Runs every frame at night with one car's headlight pool, or with the instanced mesh of all traffic's: allocate nothing. */
   layHeadlights(beam: THREE.Mesh, world: { heightAt(x: number, z: number): number }): void;
+  /** What stands up through open snow around the player, about half a metre tall. Set `wind` in the material as x, z and seconds. */
+  groundPlant(): { geometry: THREE.BufferGeometry; material: THREE.Material; wind: { value: THREE.Vector3 } };
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;
   /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
@@ -255,6 +261,8 @@ export interface ArtScreen {
   /** `samples` is the edge smoothing of the graphics tier: 0 on Low. */
   setSize(width: number, height: number, samples: number): void;
   render(renderer: THREE.WebGLRenderer, frame: ArtFrame): void;
+  /** Another tier took over: free the graphics memory. `render` may be called again later. */
+  rest?(): void;
 }
 
 export interface ArtStyle {
@@ -269,6 +277,8 @@ export interface ArtStyle {
   /** Change the colours and strengths in place, once, before the sky is built. */
   paintSky?(palette: SkyPalette): void;
   screen?(): ArtScreen;
+  /** Like `screen`, but only on Low graphics, where the game has no passes of its own. */
+  lowScreen?(): ArtScreen;
   /** `shaders.lowTone` for a colour that reaches the screen without a shader. */
   lowColor?(from: THREE.Color, exposure: number, out: THREE.Color): THREE.Color;
   onWorld?(world: ArtWorld): void;
@@ -307,10 +317,12 @@ export function artPaintSky(palette: SkyPalette): void {
 
 export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? null;
 
+export const artLowScreen = (): ArtScreen | null => ask("lowScreen")?.lowScreen?.() ?? null;
+
 export const artLowColor = (): ArtStyle["lowColor"] => ask("lowColor")?.lowColor;
 
 /** The style draws the final picture itself, so the canvas needs no edge smoothing of its own. */
-export const artOwnsScreen = (): boolean => !!ask("screen")?.screen;
+export const artOwnsScreen = (low: boolean): boolean => !!(ask("screen")?.screen ?? (low && style?.lowScreen));
 
 export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);
 

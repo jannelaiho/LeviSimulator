@@ -175,6 +175,8 @@ if [ -n "$bad$crashed$mute" ]; then
   { echo; echo "Failed checks:"; echo '```'; echo "$fails"; echo '```'; } >> "$SUM"
   for c in $crashed $mute; do n=${c%%\(*}; echo "--- $n.log (last lines)"; tail -n 12 "$E2E_OUT/$n.log" | cut -c1-300; done
   why="failed checks:${bad:- none}; crashed:${crashed:- none}; no verdict:${mute:- none}"
+  [ -z "${E2E_ONEOFF:-}" ] || [ -z "$mute" ] ||
+    echo "e2e: the script made no check: end it with check(...) calls and await finish(browser)"
   echo "SUITE FAILED: $tests; $why$fl"
   { echo; echo "**SUITE FAILED**: $tests; $why$fl"; } >> "$SUM"
   exit 1

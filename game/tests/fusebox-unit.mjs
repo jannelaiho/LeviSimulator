@@ -65,29 +65,32 @@ const run = (ms) => {
   clock = end;
 };
 
-const CUT = { id: "3:blackout:0", start: 100 };
+const CUT = { id: "620000:blackout:0", start: 100 };
+const OTHER = { id: "3:blackout:0", start: 100 };
 const room = [];
 const wire = [];
-const player = (nick, known = "") => {
-  const p = { nick, known, online: true, refuse: 0, toasts: [] };
-  p.share = new M.FixShare({
-    send: (op, data) => {
-      if (!p.online) return false;
-      if (p.refuse > 0) return (p.refuse--, false);
-      const q = M.validQuest(op, M.FUSEBOX_QID, data);
-      if (!q) return (ok(false, `the server accepts ${op} ${JSON.stringify(data)}`), true);
-      wire.push([nick, op, ...q.data]);
-      for (const o of room) if (o.online) o.share.receive(q.op, q.data, nick, o === p);
-      return true;
+const player = (nick, knows = "", where = "main") => {
+  const p = { nick, online: true, where, refuse: 0, toasts: [], news: 0 };
+  p.share = new M.FixShare(
+    {
+      send: (op, data) => {
+        if (!p.online) return false;
+        if (p.refuse > 0) return (p.refuse--, false);
+        const q = M.validQuest(op, M.FUSEBOX_QID, data);
+        if (!q) return (ok(false, `the server accepts ${op} ${JSON.stringify(data)}`), true);
+        wire.push([nick, op, ...q.data]);
+        for (const o of room) if (o.online && o.where === p.where) o.share.receive(q.op, q.data, nick, o === p);
+        return true;
+      },
+      online: () => p.online,
+      heard: (_id, by) => {
+        p.news++;
+        if (by !== null) p.toasts.push(by);
+      },
     },
-    online: () => p.online,
-    knows: (id) => p.known === id,
-    heard: (id, by) => {
-      if (p.known === id) return;
-      p.known = id;
-      if (by !== null) p.toasts.push(by);
-    },
-  });
+    { id: knows, room: where },
+  );
+  p.share.welcome(where);
   room.push(p);
   return p;
 };
@@ -98,37 +101,40 @@ const reset = () => {
 const sent = (op) => wire.filter((w) => w[1] === op).length;
 
 {
-  const [fixer, friend] = [player("Fixer", CUT.id), player("Friend")];
-  fixer.share.fixed(CUT.id);
-  fixer.share.tick(CUT, 110);
-  ok(friend.known === CUT.id && friend.toasts[0] === "Fixer", "a fix reaches a player in the room and names the fixer");
-  const others = ["A", "B", "C"].map((n) => player(n, CUT.id));
-  room.splice(room.indexOf(fixer), 1);
+  const [fixer, a, b, c] = ["Fixer", "A", "B", "C"].map((n) => player(n));
+  for (const p of room) p.share.tick(CUT, 100.2);
+  for (const p of room) p.share.tick(CUT, 130);
+  ok(wire.length === 0, "players who saw the cut start do not ask");
+  fixer.share.fix(CUT.id);
+  fixer.share.tick(CUT, 131);
+  ok(a.share.knows(CUT.id) && a.toasts[0] === "Fixer" && a.news === 1, "a fix reaches a player in the room and names the fixer");
+  ok(fixer.news === 0, "the fixer is not told of their own fix");
+  fixer.online = false;
   const late = player("Late");
-  late.share.welcome();
-  late.share.tick(CUT, 120);
-  late.share.tick(CUT, 120.1);
+  late.share.tick(CUT, 140);
+  late.share.tick(CUT, 140.1);
   ok(sent("join") === 1, "a late joiner asks once");
   run(2000);
-  ok(late.known === CUT.id, "a late joiner hears of the fix within two seconds, after the fixer left");
+  ok(late.share.knows(CUT.id) && late.news === 1, "a late joiner hears of the fix within two seconds, after the fixer left");
   ok(late.toasts.length === 0, "an answer does not credit the player who passed it on");
-  ok(sent("done") === 2, "only one of the players who know answers");
-  ok(timers.size === 0 && others.every((o) => o.toasts.length === 0), "the other answers are dropped");
+  ok(sent("done") === 2 && timers.size === 0, "only one of the players who know answers");
+  ok(
+    [a, b, c].every((o) => o.news === 1),
+    "those who knew hear nothing new",
+  );
 }
 reset();
 {
-  const [one, two] = [player("One"), player("Two")];
-  one.share.tick(CUT, 100.2);
-  one.share.tick(CUT, 130);
-  ok(wire.length === 0, "a player who saw the cut start does not ask");
-  two.share.tick(CUT, 130);
+  const [knower, late] = [player("Knower", CUT.id), player("Late")];
+  knower.online = false;
+  late.share.tick(CUT, 130);
   run(5000);
-  ok(sent("done") === 0 && two.known === "", "nobody answers while the box is still broken");
-  one.known = CUT.id;
-  two.share.welcome();
-  two.share.tick(CUT, 140);
+  ok(sent("done") === 0 && !late.share.knows(CUT.id), "nobody answers while nobody knows of a fix");
+  knower.online = true;
+  knower.share.welcome("main");
+  knower.share.tick(CUT, 140);
   run(2000);
-  ok(two.known === CUT.id, "a player who reconnects asks again");
+  ok(late.share.knows(CUT.id), "a player who knows tells the room when they come back");
 }
 reset();
 {
@@ -138,24 +144,42 @@ reset();
   late.share.tick(CUT, 120);
   late.share.tick(CUT, 120.1);
   run(4000);
-  ok(late.known === CUT.id, "a question and an answer held back by the rate limit are sent again");
-  late.known = "";
-  late.share.welcome();
-  late.share.tick(CUT, 121);
+  ok(late.share.knows(CUT.id), "a question and an answer held back by the rate limit are sent again");
+  const next = player("Next");
+  late.online = false;
+  next.share.tick(CUT, 121);
   knower.online = false;
   run(4000);
-  ok(timers.size === 0, "a player who drops out stops trying to answer");
+  ok(timers.size === 0 && !next.share.knows(CUT.id), "a player who drops out stops trying to answer");
 }
 reset();
 {
-  const [fixer, friend] = [player("Fixer", CUT.id), player("Friend")];
-  fixer.online = false;
-  fixer.share.fixed(CUT.id);
-  fixer.share.tick(CUT, 110);
-  ok(friend.known === "", "a fix made offline stays local");
-  fixer.online = true;
-  fixer.share.tick(CUT, 111);
-  ok(friend.known === CUT.id, "and is told once the connection is back");
+  const [solo, friend, late] = [player("Solo"), player("Friend"), player("Late")];
+  solo.online = false;
+  solo.share.tick(OTHER, 110);
+  solo.share.fix(OTHER.id);
+  solo.share.tick(OTHER, 111);
+  solo.online = true;
+  solo.share.welcome("main");
+  solo.share.tick(CUT, 100.5);
+  run(3000);
+  ok(sent("done") === 0, "a fix made offline is not told to a room with another cut");
+  friend.share.tick(CUT, 100.5);
+  late.share.tick(CUT, 100.5);
+  friend.share.receive("done", M.encodeFixed(CUT.id), "Fixer", false);
+  friend.share.receive("done", M.encodeFixed(OTHER.id), "Solo", false);
+  ok(friend.share.knows(CUT.id), "a fix of another cut does not bring the darkness back");
+}
+reset();
+{
+  const mover = player("Mover", CUT.id, "main");
+  mover.where = "main-2";
+  mover.share.welcome("main-2");
+  mover.share.tick(CUT, 130);
+  const other = player("Other", "", "main-2");
+  other.share.tick(CUT, 130);
+  run(3000);
+  ok(mover.share.knows(CUT.id) && !other.share.knows(CUT.id), "a fix from one room does not end the cut in another");
 }
 reset();
 ok(M.decodeFixed("join", M.encodeFixed(CUT.id)) === null, "the previous client does not take a question for a fix");

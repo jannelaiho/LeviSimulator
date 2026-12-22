@@ -17,6 +17,7 @@ declare module "../features/context" {
 }
 
 const FIXED_KEY = "levi.fusebox.fixed";
+const ROOM_KEY = "levi.fusebox.room";
 const OFFSET: [number, number] = [-8, -6];
 
 function buildCabinet(): { group: THREE.Group; lamp: THREE.MeshBasicMaterial } {
@@ -42,14 +43,14 @@ export default defineFeature("fusebox", {
     installAction(st);
     const handle = {
       get fixed() {
-        return st.state.fixed;
+        return st.share.own.id;
       },
       get wrong() {
         return st.state.wrong;
       },
       force(x: number, z: number) {
         const now = st.ctx.state().time;
-        st.state.fixed = "";
+        st.share.forget();
         st.state.wrong = 0;
         st.lockUntil = 0;
         st.forced = {
@@ -99,16 +100,16 @@ function createState(ctx: AppContext) {
     lamp,
     target: { x: 0, z: 0, label: "Fuse box", icon: "🔌" },
     state: {
-      fixed: loadClaimed(FIXED_KEY),
       wrong: 0,
     },
-    remoteFixed: "",
-    share: new FixShare({
-      send: (op, data) => net.sendQuest(op, FUSEBOX_QID, data),
-      online: () => net.client.isOnline,
-      knows: (id): boolean => st.state.fixed === id || st.remoteFixed === id,
-      heard: (id, nick): void => heardFixed(st, id, nick),
-    }),
+    share: new FixShare(
+      {
+        send: (op, data) => net.sendQuest(op, FUSEBOX_QID, data),
+        online: () => net.client.isOnline,
+        heard: (id, nick): void => heardFixed(st, id, nick),
+      },
+      { id: loadClaimed(FIXED_KEY), room: loadClaimed(ROOM_KEY) },
+    ),
     boxX: 0,
     boxZ: 0,
     wrongId: "",
@@ -123,8 +124,6 @@ function createState(ctx: AppContext) {
 }
 
 function heardFixed(st: FuseSt, id: string, nick: string | null): void {
-  if (id === st.remoteFixed) return;
-  st.remoteFixed = id;
   doneEncounters.add(id);
   if (nick !== null && st.live?.id === id) st.ctx.toast(LINES.fixedByOther(nick), "good");
 }
@@ -164,10 +163,10 @@ function open(st: FuseSt) {
       if (!cur || cur.id !== h.id) return;
       if (Number(c.id) === blown) {
         const eur = payFor(st.state.wrong);
-        st.state.fixed = cur.id;
+        st.share.fix(cur.id);
         saveClaimed(FIXED_KEY, cur.id);
+        saveClaimed(ROOM_KEY, st.share.own.room);
         doneEncounters.add(cur.id);
-        st.share.fixed(cur.id);
         power.cut = 0;
         hide(st);
         st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.fixed(eur), kind: "good" } });
@@ -191,7 +190,7 @@ function installFrame(st: FuseSt): void {
         st.forced = null;
         st.state.wrong = 0;
         st.lockUntil = 0;
-        st.share.forgetFix();
+        st.share.newTrip();
         hide(st);
       }
       const minute = Math.floor(s.time);
@@ -202,7 +201,7 @@ function installFrame(st: FuseSt): void {
         st.wrongId = h?.id ?? "";
       }
       if (f.playing) st.share.tick(h, s.time);
-      if (h && (st.state.fixed === h.id || st.remoteFixed === h.id)) {
+      if (h && st.share.knows(h.id)) {
         power.cut = 0;
         hide(st);
         return;
@@ -240,7 +239,7 @@ function installNet(st: FuseSt): void {
   const prevW = st.net.onWelcome;
   st.net.onWelcome = (room, resumed) => {
     prevW?.(room, resumed);
-    st.share.welcome();
+    st.share.welcome(room);
   };
   st.ctx.onDispose(() => {
     st.net.onQuest = prevQ;

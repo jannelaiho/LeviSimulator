@@ -76,8 +76,11 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
 ```
 
 - `--room` repeats. It takes a venue id, `airport`, `cabin`, or any name with a kind (`"party@kind=cabin"`). After `@`: `from` and `to`
-  (camera and the point it looks at, room metres), `fov`, `hour` (21), `t` (seconds into the animations), `bar` (music bar, moves the club lights).
+  (camera and the point it looks at, room metres), `fov`, `hour` (21), `t` (seconds into the animations), `bar` (music bar, moves the club lights),
+  `steam` (sauna steam and its haze, 0 to 1).
   Without a camera it looks in from the door. The JSON line of a picture lists the rooms' extents and the lamps, to place one.
+- The fell restaurant (`v22`) has its view out of the windows upstairs; `hour` picks day or night. The view is painted once, at the
+  first tier asked for.
 - `--gfx high,low`, `--style <id>`, `--flags a,b`, `--size 800x450`, `--empty` (no people).
 - The same command (same rooms, same order) gives the same picture, byte for byte on software WebGL, so run it on both commits for a before and after pair.
 - By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=manga` (`people=0` for an empty room).

@@ -2,7 +2,7 @@ import { lookDelta } from "../ui/prefs";
 import type { SimInput } from "../sim";
 import { TOUCH } from "../ui/device";
 import { pressesControl } from "../ui/panelKeys";
-import { typesIntoField } from "../ui/typing";
+import { takenByBrowser, typesIntoField } from "../ui/typing";
 
 export class Controls {
   private keys = new Set<string>();
@@ -35,7 +35,16 @@ export class Controls {
 
   constructor(private canvas: HTMLCanvasElement) {
     // first of all key listeners, so a game that keeps Esc for itself cannot hide it
-    window.addEventListener("keydown", (e) => e.code === "Escape" && (this.escAt = performance.now()), true);
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code === "Escape") this.escAt = performance.now();
+        if (takenByBrowser(e, this.locked)) e.preventDefault();
+      },
+      true,
+    );
+    // Firefox opens the menu bar when Alt comes up
+    window.addEventListener("keyup", (e) => takenByBrowser(e, this.locked) && e.preventDefault(), true);
     window.addEventListener("keydown", (e) => {
       if (typesIntoField(e) || pressesControl(e)) return;
       // macOS sends no keyup while Cmd is down, so a key held there would stay down for good

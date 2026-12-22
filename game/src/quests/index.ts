@@ -459,7 +459,16 @@ export class QuestSystem {
         this.reward(s, def, Math.round(def.reward.money * k) + bonus, Math.round(def.reward.fun * k) + bonus, extra);
       },
     });
-    registerAction({ id: "quest", priority: PRIORITY.quest, label: (s) => this.label(s), run: (s) => this.interact(s) });
+    registerAction({
+      id: "quest",
+      priority: PRIORITY.quest,
+      label: (s) => this.label(s),
+      at: (s) => {
+        const g = this.coop.passTarget(s) ? null : this.nearGiver(s);
+        return g && this.giverNow(g.id, s);
+      },
+      run: (s) => this.interact(s),
+    });
     if (location.search.includes("debug")) Object.assign(window, { __leviQuests: this });
   }
 

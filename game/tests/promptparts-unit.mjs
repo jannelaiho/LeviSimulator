@@ -37,6 +37,8 @@ const stuck = "<b>E</b>: Abandon the vehicle · <b>Q</b>: Horn · <b>Hold Q</b>:
 for (const [html, want, action = html] of [
   ["<b>E</b>: Talk · <b>Hold E</b>: invite · give · ask the way", true],
   ["<b>E</b>: Talk · <b>Q</b>: Sip", true],
+  ["<b>E</b>: Talk · hand in quest", false],
+  ["<b>E</b>: Zip up · WASD: write", false],
   ["<b>E</b>: Talk · the beer is cold", false, "<b>E</b>: Talk"],
   ["<b>Hold E</b>: invite · give · <b>R</b>: Reload", false],
   ["Wait for the lift", false, ""],

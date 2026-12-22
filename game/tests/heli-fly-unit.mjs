@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
 import { build } from "esbuild";
+import { flatSource } from "./flat-source.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -340,56 +340,58 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
 }
 
 {
-  const at = [100_000, 20_000, -50_000, 1024];
-  const st = [101_000, 20_100, -50_000, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  const at = [100_000, -50_000, 1024];
+  const st = [101_000, 60_000, -50_000, 0, 0, 0, 0, 0, 0, 0, 0, ""];
   const q = m.validQuest("mark", m.HELI_QID, at);
-  check(q && q.data.length === 4 && q.data.every((v, i) => v === at[i]), "the relay every server has passes a parked helicopter through unchanged");
-  check(m.validHeli("mark", at, st) && m.validHeli("leave", [], null), "the server lets an owner report theirs, and take it back");
+  check(q && String(q.data) === String(at), "the relay every server has passes a parked helicopter through unchanged");
+  check(m.validHeli("mark", at, st) && m.validHeli("leave", [], null), "the server lets an owner report theirs, also from high up, and take it back");
+  check(!m.validHeli("mark", at, null) && !m.validHeli("mark", at, [130_000, ...st.slice(1)]), "but not one far from them");
   check(
-    !m.validHeli("mark", at, null) && !m.validHeli("mark", at, [130_000, ...st.slice(1)]) && !m.validHeli("mark", at, [st[0], 60_000, ...st.slice(2)]),
-    "but not one far from them",
-  );
-  check(
-    !m.validHeli("mark", at.slice(0, 3), st) &&
-      !m.validHeli("mark", [...at.slice(0, 3), 4096], st) &&
-      !m.validHeli("mark", ["a", 1, 1, 1], st) &&
+    !m.validHeli("mark", at.slice(0, 2), st) &&
+      !m.validHeli("mark", [...at.slice(0, 2), 4096], st) &&
+      !m.validHeli("mark", ["a", 1, 1], st) &&
       !m.validHeli("open", at, st),
     "nor a malformed one",
   );
   const p = m.parkedFromWire(at);
-  check(p.x === 1000 && p.y === 200 && p.z === -500 && Math.abs(p.yaw - Math.PI / 2) < 1e-9, "the place and heading come back");
-  check(m.parkedFromWire([1, 2]) === null && m.parkedFromWire(["a", 1, 2, 3]) === null, "an unreadable report is ignored");
-  const room = await readFile(new URL("../worker/room.ts", import.meta.url), "utf8");
-  check(/qid === HELI_QID && !validHeli\(/.test(room), "the room checks every report");
+  check(p.x === 1000 && p.z === -500 && Math.abs(p.yaw - Math.PI / 2) < 1e-9, "the place and heading come back");
+  const room = flatSource(new URL("../worker/room.ts", import.meta.url));
+  const guard = room.search(/\w+\.qid===HELI_QID&&!validHeli\(\w+\.op,\w+\.data,c\.a\.s\?\?null\)\)return/);
+  check(guard > 0 && guard < room.indexOf('broadcast(["Q",c.a.id'), "the room checks every report before it passes it on");
 }
 
 {
   const sent = [];
   let up = true;
-  const call = new m.ParkedCall((op, d) => up && !!sent.push([op, ...d]));
-  const f = { x: 1, y: 2, z: 3, yaw: -Math.PI / 2 };
+  let tries = 0;
+  const call = new m.ParkedCall((op, d) => {
+    tries++;
+    return up && !!sent.push([op, ...d]);
+  });
+  const f = { x: 1, z: 3, yaw: -Math.PI / 2 };
   call.update(null, false, 0);
-  check(sent.length === 0, "with none parked nothing is sent");
+  check(tries === 0, "with none parked nothing is sent");
   up = false;
-  call.update(f, false, 0);
+  for (let t = 0; t < 1000; t += 10) call.update(f, false, t);
+  check(tries === 4, "offline it tries a few times a second, not every frame");
   up = true;
-  call.update(f, false, 16);
-  call.update(f, false, 4000);
-  check(sent.length === 1 && String(sent[0]) === "mark,100,200,300,3072", "a parked one is reported once, as soon as a message gets through");
-  call.update(f, false, 5100);
+  call.update(f, false, 1000);
+  call.update(f, false, 5000);
+  check(sent.length === 1 && String(sent[0]) === "mark,100,300,3072", "a parked one is reported once, as soon as a message gets through");
+  call.update(f, false, 6100);
   check(sent.length === 2, "and again as a heartbeat, for those who join later");
   f.x = 13;
-  call.update(f, false, 5200);
+  call.update(f, false, 6200);
   check(sent.length === 3 && sent[2][1] === 1300, "and at once when it moves aside");
   up = false;
-  call.update(null, false, 5300);
+  call.update(null, false, 6300);
   up = true;
-  call.update(null, false, 5316);
-  call.update(null, false, 5332);
-  check(sent.length === 4 && sent[3][0] === "leave", "it is taken back once when it goes home");
-  call.update(f, false, 6000);
-  call.update(null, true, 6100);
-  call.update(null, true, 6200);
+  call.update(null, false, 6600);
+  call.update(null, false, 6900);
+  check(sent.length === 4 && String(sent[3]) === "leave", "it is taken back once when it goes home");
+  call.update(f, false, 7000);
+  call.update(null, true, 7100);
+  call.update(null, true, 7400);
   check(sent.length === 5, "flying off again needs no message");
 }
 
@@ -405,23 +407,33 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
       r.frame(cam, DT, pad, null);
     }
   };
-  const beside = { x: 22, y: 200, z: 20, yaw: 1 };
-  r.report(4, { ...pad, yaw: 0 });
+  const say = (id, x, z = 20, yaw = 1024) => r.hear(id, 1, "mark", [x * 100, z * 100, yaw], () => 200);
+  const away = () => {
+    cam.position.set(400, 202, 30);
+    run(0.1);
+    cam.position.set(10, 202, 30);
+    run(0.1);
+  };
+  say(1, 10);
+  r.hear(4, 1, "mark", [1, 2], () => 200);
+  run(0.1);
+  check(r.count === 0, "the player's own report, sent back by the room, and an unreadable one draw nothing");
+  say(4, 10);
   run(0.1);
   check(r.pose(4)?.x === 10 && r.occupies(pad) && !r.flown(4), "a player who joins later sees the parked one, with nobody in it");
   check(r.nearestLanded(10, 20, 5) === -1, "and cannot ride along in it");
   run(2, () => r.see(9, 11, 200, 20, 0, w, DT));
   check(r.pose(4), "one its owner still has is not taken away for a pilot in its place");
-  r.report(4, beside);
+  say(4, 22);
   run(0.1);
-  check(r.pose(4).x === 22 && r.pose(4).yaw === 1 && r.count === 2, "it moves when its owner's does");
+  check(r.pose(4).x === 22 && Math.abs(r.pose(4).yaw - Math.PI / 2) < 1e-9 && r.pose(4).y === 200 && r.count === 2, "it moves when its owner's does");
   cam.position.set(400, 202, 30);
   run(0.1);
   check(!r.pose(4), "it is not drawn from far away");
   cam.position.set(10, 202, 30);
   run(0.1);
   check(r.pose(4)?.x === 22, "coming back shows it again");
-  r.unreport(4);
+  r.hear(4, 1, "leave", [], () => 200);
   run(0.1);
   check(r.pose(4), "when it goes home it does not vanish before the eyes of those beside it");
   cam.position.set(400, 202, 30);
@@ -430,7 +442,14 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   run(0.1);
   check(!r.pose(4), "and it is gone when they come back");
 
-  r.report(5, beside);
+  const beat = new m.ParkedCall((_op, d) => {
+    r.hear(5, 1, "mark", d, () => 200);
+    return true;
+  });
+  let ms = 0;
+  run(30, () => beat.update({ x: 22, z: 20, yaw: 1 }, false, (ms += DT * 1000)));
+  away();
+  check(r.pose(5), "one its owner keeps reporting stays, for as long as they do");
   run(17);
   cam.position.set(400, 202, 30);
   run(0.1);
@@ -439,19 +458,35 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(!r.pose(5), "one whose owner fell silent is forgotten");
 
   run(0.1, () => r.see(6, 22, 200, 20, 0, w, DT));
-  r.report(6, beside);
+  say(6, 22);
   run(0.3, () => r.see(6, 22, 200, 20, 0, w, DT));
   run(0.1);
-  check(r.pose(6)?.yaw === 1, "a report that comes while the pilot is still drawn aboard is kept");
+  check(r.pose(6)?.x === 22 && r.pose(6).yaw > 1.5, "a report that comes while the pilot is still drawn aboard is kept");
+  run(1, () => r.see(6, 22, 200, 20, 0, w, DT));
   run(0.1, () => r.see(6, 60, 220, 20, 0, { ...w, landed: false }, DT));
   run(0.1);
   check(!r.pose(6), "flying off ends it, so it does not jump back when the pilot is lost in the air");
 
   run(0.1, () => r.see(7, 22, 200, 20, 0, w, DT));
   run(0.1);
-  r.report(8, beside);
+  say(8, 22);
   run(0.1);
-  check(!r.pose(7) && r.pose(8), "one left behind makes way for one that is reported in its place");
+  check(!r.pose(7) && r.pose(8), "one left behind makes way when it is reported again under another id");
+
+  run(0.1, () => r.see(10, 30, 200, 20, 0, w, DT));
+  run(0.1);
+  say(8, 22);
+  run(0.1);
+  check(r.pose(10) && r.pose(8), "one left 8 m away stays");
+
+  say(11, 60);
+  run(0.3, () => r.see(11, 35, 230, 20, 0, { ...w, landed: false }, DT));
+  run(0.1);
+  check(r.pose(11)?.x === 60 && r.pose(11).y === 200, "a crash is reported before the pilot is drawn arriving, and stands where it fell");
+
+  r.keepReports(new Map([[8, 1]]));
+  away();
+  check(r.pose(8) && !r.pose(11), "what a player who left the room reported is forgotten");
 }
 
 console.log(failures ? "SOME FAILED" : "ALL OK");

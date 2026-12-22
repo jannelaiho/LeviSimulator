@@ -3,6 +3,7 @@ import { buildHelicopter, type Helicopter } from "./model";
 import { SPOOL_DOWN_S } from "./pilot";
 import { RotorVoice, rotorEngine } from "./rotorSound";
 import type { Pose } from "./flight";
+import { parkedFromWire } from "./proto";
 import type { HeliWire } from "./wire";
 import { CROWD_S, nearPad, onPad, type Spot3 } from "./padShare";
 
@@ -12,8 +13,11 @@ const PARK_GONE_M = 150;
 const PARK_SEEN_M = 140;
 /** seconds without a word from its owner after which a reported one counts as merely left behind */
 const REPORT_S = 16;
-/** metres a flown helicopter must be from where it was reported parked for the report to be out of date: more than it is drawn late */
+/** metres a flown helicopter must be from where it was reported parked for the report to be out of date, and seconds a new report waits for the pilot to be drawn arriving there */
 const REPORT_OLD_M = 15;
+const REPORT_NEW_S = 1;
+/** metres between two that are the same one, reported again under a new player id */
+const SAME_M = 3;
 /** metres over the ground beyond which a helicopter whose pilot stopped sending is taken away at once */
 const AIR_GONE_M = 2;
 /** how quickly the drawn tilt follows the wire, per second */
@@ -114,16 +118,21 @@ export class RemoteHelis {
     return best;
   }
 
-  /** where the owner `id` says their empty helicopter stands */
-  report(id: number, at: Pose): void {
-    this.reports.set(id, { ...at, age: 0 });
-    // one left behind here that its owner no longer reports would stand inside this one
-    for (const [other, s] of this.shown) if (other !== id && !this.flown(other) && !this.reports.has(other) && onPad(at, s)) this.drop(other, s);
+  /** a message from player `id` about their empty helicopter; `rest` gives the height it stands at */
+  hear(id: number, selfId: number, op: string, data: readonly unknown[], rest: (x: number, z: number) => number): void {
+    if (id === selfId) return;
+    // gone back to the company: the copy here stays until nobody is near enough to see it go
+    if (op === "leave") this.reports.delete(id);
+    const at = op === "mark" ? parkedFromWire(data) : null;
+    if (!at) return;
+    this.reports.set(id, { ...at, y: rest(at.x, at.z), age: 0 });
+    for (const [other, s] of this.shown)
+      if (other !== id && !this.flown(other) && !this.reports.has(other) && Math.hypot(s.x - at.x, s.z - at.z) < SAME_M) this.drop(other, s);
   }
 
-  /** the owner's went back to the company: the copy here stays until nobody is near enough to see it go */
-  unreport(id: number): void {
-    this.reports.delete(id);
+  /** forgets what players who left the room reported: their ids are given to others */
+  keepReports(players: { has(id: number): boolean }): void {
+    for (const id of this.reports.keys()) if (!players.has(id)) this.reports.delete(id);
   }
 
   private add(id: number, x: number, y: number, z: number, yaw: number, w: HeliWire): Shown {
@@ -166,7 +175,7 @@ export class RemoteHelis {
   see(id: number, x: number, y: number, z: number, yaw: number, w: HeliWire, dt: number): void {
     const s = this.shown.get(id) ?? this.add(id, x, y, z, yaw, w);
     const r = this.reports.get(id);
-    if (r && Math.hypot(r.x - x, r.z - z) > REPORT_OLD_M) this.reports.delete(id);
+    if (r && r.age > REPORT_NEW_S && Math.hypot(r.x - x, r.z - z) > REPORT_OLD_M) this.reports.delete(id);
     s.frame = this.frameNo;
     s.crowdT = 0;
     const k = 1 - Math.exp(-TILT_K * dt);

@@ -142,10 +142,16 @@ deploy_run() {
     --jq "[.workflow_runs[] | select(.head_branch == \"$1\")][0] // empty | \"\(.id) \(.status) \(.conclusion)\""
 }
 
-# The tag of the last deploy that worked.
+# The tag players have: a deploy whose health check failed has put its version live all the same, one whose build failed has not.
 live_tag() {
-  github_retry 'read which version is live' gh api "$workflows/deploy.yml/runs?status=success&per_page=1" \
-    --jq '.workflow_runs[0].head_branch // empty'
+  recent=$(github_retry 'read the deploys' gh api "$workflows/deploy.yml/runs?per_page=20" \
+    --jq '.workflow_runs[] | select(.status == "completed") | "\(.id) \(.head_branch)"') || return 1
+  printf '%s\n' "$recent" | while read -r run tag; do
+    [ -n "$run" ] || continue
+    step=$(github_retry 'read the steps of a deploy' gh api "repos/$repo/actions/runs/$run/jobs" \
+      --jq '[.jobs[].steps[] | select(.name == "Deploy").conclusion][0] // empty') || return 1
+    [ "$step" != success ] || { printf '%s\n' "$tag"; return 0; }
+  done
 }
 
 # One attempt: start a deploy of tag $1, or join the one that is going, and wait for it.
@@ -180,7 +186,8 @@ deploy_newest() {
     stop_when_paused
     tag=$(newest_published) || return 1
     live=$(live_tag) || return 1
-    if [ "$live" = "$tag" ]; then
+    last=$(github_retry 'read the deploys' deploy_run "$tag") || return 1
+    if [ "$live" = "$tag" ] && [ "${last#* }" = 'completed success' ]; then
       echo "auto-release: $tag is live already"
       return 0
     fi
@@ -198,21 +205,14 @@ rollback() {
   tags=$(published_tags) || return 1
   if [ -z "$target" ]; then
     live=$(live_tag) || return 1
-    # A deploy whose last step, the health check, failed has put its version live all the same.
-    tried=$(github_retry 'read the last deploy' gh api "$workflows/deploy.yml/runs?per_page=20" \
-      --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_branch // empty') || return 1
-    if printf '%s\n' "$tags" | sed "/^$live\$/q" | grep -Fvx -- "$live" | grep -Fxq -- "$tried" && printf '%s\n' "$tags" | grep -Fxq -- "$live"; then
-      target=$live
-    else
-      target=$(printf '%s\n' "$tags" | grep -Fx -A1 -- "$live" | sed -n 2p)
-    fi
+    target=$(printf '%s\n' "$tags" | grep -Fx -A1 -- "$live" | sed -n 2p)
     [ -n "$target" ] || fail "cannot tell which version was before ${live:-the live one}; name a version"
   fi
   printf '%s\n' "$tags" | grep -Fxq -- "$target" || fail "$target is not a published release"
   state='automatic releases are paused'
   pause || state="automatic releases are still ON: press Disable workflow at $release_page"
-  deploy_once "$target" || deploy_once "$target" || fail "$target did not go live, so the version before this is still there; $state"
-  echo "auto-release: $target is live and $state. Turn them on with Enable workflow at $release_page once main has the fix"
+  deploy_once "$target" || deploy_once "$target" || fail "$target did not deploy cleanly; $state"
+  echo "auto-release: $target is live and $state. Turn them on with Enable workflow at $release_page once the fix has passed Check main"
   case "$state" in *' ON'*) return 1 ;; esac
 }
 
@@ -251,7 +251,7 @@ report() {
     false) now='Automatic releases are still on: the next merge tries again.' ;;
     *) now="Whether automatic releases are paused could not be read; see $release_page" ;;
   esac
-  body=$(printf '%s\n## Problem\n\nA release of `main` failed: [run log](%s). Players may have the old version, or a new one that does not answer.\n\n%s\n\n## Spec\n\n- **Goal:** the newest release is live and automatic releases are on.\n- If the game is down, [go back a version](%s).\n- Read the log, fix the cause on `main`, then enable the Release workflow if it is paused and run it once.\n- This issue closes itself after a release that works.' \
+  body=$(printf '%s\n## Problem\n\nA release of `main` failed: [run log](%s). Players may have the old version, or a new one that does not answer.\n\n%s\n\n## Spec\n\n- **Goal:** the newest release is live and automatic releases are on.\n- If the game is down, [go back a version](%s).\n- Read the log, fix the cause on `main` and wait for `Check main`, then enable the Release workflow if it is paused and run it once.\n- This issue closes itself after a release that works.' \
     "$marker" "${RUN_URL:-not known}" "$now" "$rollback_page")
   issue=$(github_retry 'file the issue' file_report "$body") || return 1
   echo "auto-release: filed issue #$issue"

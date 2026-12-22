@@ -75,8 +75,11 @@ case "$all" in
   'api -X PUT repos/up/project/actions/workflows/auto-release.yml/disable') echo pause >>"$CALLS" ;;
   'api -X POST repos/up/project/actions/workflows/auto-release.yml/dispatches -f ref=main -f inputs[sha]='*) echo "start ${8#*=}" >>"$CALLS" ;;
   'api -X POST repos/up/project/actions/workflows/deploy.yml/dispatches -f ref='*) echo "deploy ${6#ref=}" >>"$CALLS" ;;
-  'api repos/up/project/actions/workflows/deploy.yml/runs?'*'status=success'*) runs | jq '.workflow_runs |= map(select(.conclusion == "success"))' | answer ;;
   'api repos/up/project/actions/workflows/deploy.yml/runs?'*) runs | answer ;;
+  'api repos/up/project/actions/runs/'*'/jobs '*)
+    id=${2#*runs/}; id=${id%/jobs}
+    case $id in 2000) step=success ;; 3000) step=skipped ;; 0|900|1000) step=success ;; *) step=$(cut -d' ' -f"$id" <<<"$DEPLOYS") ;; esac
+    printf '{"jobs":[{"steps":[{"name":"Smoke test","conclusion":"failure"},{"name":"Deploy","conclusion":"%s"}]}]}' "$step" | answer ;;
   'api --paginate --slurp repos/up/project/issues?state=open&per_page=100')
     if [ -s "$FILED" ]; then jq -n --rawfile b "$FILED" '[[{number:3,user:{login:"me"},body:"other"},{number:9,user:{login:"github-actions[bot]"},body:$b}]]'; else echo '[[]]'; fi ;;
   'api repos/up/project/issues -f title='*)
@@ -170,10 +173,13 @@ expect 'goes back to the version before the live one and pauses' 0 '*v1.0.98 is 
 PUBLISHED=1 expect 'goes back from the live version, not from one that never went live' 0 '*v1.0.98 is live*' 'pause,deploy v1.0.98' release rollback --confirm
 crashed='{"id":2000,"head_branch":"v1.0.100","status":"completed","conclusion":"failure"},'$was_live
 PUBLISHED=1 HISTORY=$crashed expect 'goes back to the last version that worked when the newest one fails its health check' 0 '*v1.0.99 is live*' 'pause,deploy v1.0.99' release rollback --confirm
+PUBLISHED=1 HISTORY=$crashed expect 'does not call a release live whose health check failed' 0 '*v1.0.100 is live' 'deploy v1.0.100' release deploy --confirm
+unbuilt=${crashed/2000/3000}
+PUBLISHED=1 HISTORY=$unbuilt expect 'goes back from the live version when the newest one never got built' 0 '*v1.0.98 is live*' 'pause,deploy v1.0.98' release rollback --confirm
 expect 'goes back to the version it is given' 0 '*v1.0.99 is live*' 'pause,deploy v1.0.99' release rollback v1.0.99 --confirm
 expect 'refuses to go back to a draft' 1 '' '' release rollback v1.0.100 --confirm
 DEPLOYS='failure failure' expect 'says when going back failed' 1 '' 'pause,deploy v1.0.98,deploy v1.0.98' release rollback --confirm
-said 'v1.0.98 did not go live'
+said 'v1.0.98 did not deploy cleanly; automatic releases are paused'
 DOWN_AT='*disable' DOWN_FOR_GOOD=1 DOWN_WITH='HTTP 403' expect 'still goes back when it cannot pause, and says so' 1 '*still ON*' 'deploy v1.0.98' release rollback --confirm
 
 expect 'files one urgent issue' 0 '*filed issue #9*' 'issue A release failed,priority' release report fail --confirm

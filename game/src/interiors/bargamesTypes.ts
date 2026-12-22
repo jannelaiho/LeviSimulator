@@ -4,6 +4,7 @@ import type { InteriorLayout } from "./layout";
 import type { CameraRig } from "../player/cameraRig";
 import type { Command } from "../sim/types";
 import type { InteriorLife } from "./life";
+import type { ArmDuel } from "./armDuel";
 
 export interface BarCtx {
   push(cmd: Command): void;
@@ -11,6 +12,7 @@ export interface BarCtx {
   scene: THREE.Scene;
   layout(s: SimState): InteriorLayout | null;
   share?(): BarShare | null;
+  duel: ArmDuel;
 }
 
 export interface BarGame {

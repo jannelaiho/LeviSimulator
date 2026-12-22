@@ -14,6 +14,7 @@ import { addMesh } from "../render/addMesh";
 import { CALL_LINE, LOADED_AT_S, LOAD_LINE, newFrame, patrolAt, sledAt, smooth, WAIT_LINE, yawOf } from "./rules";
 import { RescueJob, type JobDeps, type Patrol } from "./job";
 import { RESCUE_QID } from "./proto";
+import { newStoodStill } from "../net/stoodStill";
 import { artMaterial } from "../art/hooks";
 import { hangsFrom } from "../tow/rope";
 
@@ -320,7 +321,15 @@ export default defineFeature("rescue", {
         send: (op, data) => net.sendQuest(op, RESCUE_QID, data),
       },
     });
-    const stopListening = net.listenQuest(RESCUE_QID, (id, _nick, op, data) => r.job.hear(id, op, data));
+    const stoodStill = newStoodStill();
+    const catchUp = (): void => {
+      const secs = stoodStill();
+      if (secs) r.job.slept(secs);
+    };
+    const stopListening = net.listenQuest(RESCUE_QID, (id, _nick, op, data) => {
+      catchUp();
+      r.job.hear(id, op, data);
+    });
     const prevWelcome = net.onWelcome;
     net.onWelcome = (name, resumed) => {
       prevWelcome?.(name, resumed);
@@ -333,6 +342,7 @@ export default defineFeature("rescue", {
     // drawn by the NPC system's character batch, like the other scripted characters
     (ctx.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(actors.draw as (c: unknown) => void);
     ctx.onFrame("afterVehicles", (f) => {
+      catchUp();
       const now = f.state.time;
       if (net.client.isOnline) room = net.client.room;
       // looked up about once a game minute: it builds the day's list

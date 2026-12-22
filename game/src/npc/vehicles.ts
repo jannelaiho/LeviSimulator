@@ -1,3 +1,4 @@
+import { nightNow } from "../render/weather";
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
 import { quality } from "../render/quality";
@@ -6,7 +7,6 @@ import {
   paintForVariant,
   pushLamps,
   shapeFoot,
-  skyNight,
   mergeParts,
   paintMaterial,
   placedWheelParts,
@@ -1164,7 +1164,7 @@ export class Vehicles {
       this.beacons.setColorAt(nbc++, t === 6 ? (on ? BLUE_ON : BLUE_OFF) : on ? ORANGE_ON : ORANGE_OFF);
     };
     const h = ((c.hour % 24) + 24) % 24;
-    const dark = skyNight(h);
+    const dark = nightNow(h);
     vehicleLighting(dark);
     this.beamMat.opacity = 0.55 * dark;
     lampGlow.on = !quality.spec.bloom && dark > 0.2;

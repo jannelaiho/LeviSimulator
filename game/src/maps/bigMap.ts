@@ -78,7 +78,7 @@ html.phone .map2-legend button{min-height:40px}
 .map2-card.show{display:flex}
 .map2-card canvas{width:28px;height:28px;flex:none}
 .map2-card .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
-.map2-card b{font:600 18px/1.05 var(--f-display);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map2-card b{padding-bottom:.15em;margin-bottom:-.15em;font:600 18px/1.05 var(--f-display);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .map2-card small{font:500 13px/1.2 var(--f-body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .map2-card small.hop{color:#b9adff}
 .map2-card small.hop.no{color:var(--sign)}

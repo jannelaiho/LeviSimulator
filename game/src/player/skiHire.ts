@@ -496,8 +496,8 @@ export class SkiHire {
         if (!h) return null;
         const st = s.stats;
         if (st.skiRental && !st.hasSkis)
-          return `${st.skiRental === "board" ? "Fresh rental snowboard" : "Fresh pair of your rental skis"} (€${REISSUE_FEE}) · SkiBuddy hut`;
-        return st.hasSkis && st.hasLiftPass ? "SkiBuddy hut (rental, passes)" : `Rent skis${st.hasLiftPass ? "" : " / lift pass"} · SkiBuddy hut`;
+          return `Get ${st.skiRental === "board" ? "a fresh rental snowboard" : "fresh rental skis"} at SkiBuddy (€${REISSUE_FEE})`;
+        return `${st.hasSkis ? (st.hasLiftPass ? "See the skis and passes" : "Buy a lift pass") : st.hasLiftPass ? "Rent skis" : "Rent skis or buy a lift pass"} at SkiBuddy`;
       },
       run: (s) => {
         const h = this.hutAt(s);

@@ -23,7 +23,7 @@ const CSS = `
 .dl-c{display:flex;gap:8px;padding:8px 10px;border-top:1px solid rgba(35,42,51,.09)}
 .dl-c .m{flex:none;width:22px;text-align:center;font:600 18px/1.1 var(--f-display);color:#8a6100}
 .dl-c .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.dl-c .t em{font:600 10.5px/1 var(--f-display);font-style:normal;opacity:.6}
+.dl-c .t em{font:600 11px/1 var(--f-display);font-style:normal;opacity:.6}
 .dl-c .t b{font:600 14.5px/1.1 var(--f-display)}
 .dl-c .t span{font-size:12px;line-height:1.3}
 .dl-c .t small{font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}

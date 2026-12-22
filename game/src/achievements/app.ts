@@ -47,7 +47,7 @@ const CSS = `
 .ac-a .t small{font-size:11px;opacity:.75;font-variant-numeric:tabular-nums}
 .ac-a.lock .t b{opacity:.7}
 .ac-a .tiers{display:flex;gap:3px;flex-wrap:wrap}
-.ac-a .tiers em{font:600 10.5px/1 var(--f-display);font-style:normal;padding:3px 6px 2px;border-radius:999px;box-shadow:inset 0 0 0 1px currentColor;opacity:.45}
+.ac-a .tiers em{font:600 11px/1 var(--f-display);font-style:normal;padding:3px 6px 2px;border-radius:999px;box-shadow:inset 0 0 0 1px currentColor;opacity:.45}
 .ac-a .tiers em.on{opacity:1;background:#232a33;color:#e9c46a;box-shadow:none}
 .ac-sec{font:600 12px/1 var(--f-display);color:#5d6672;margin:10px 2px 2px}
 html.touch .ac-btn{min-height:44px;min-width:72px}

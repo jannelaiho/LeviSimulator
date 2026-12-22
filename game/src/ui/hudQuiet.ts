@@ -9,7 +9,6 @@ export const isMoving = (was: boolean, speed: number): boolean => Math.abs(speed
 
 export const TASK_OPEN_MS = 6000;
 
-/** The task card opens by itself when the task is new or moves on, and on a tap; then it folds to one line. */
 export class TaskFold {
   private sig = "";
   private until = 0;
@@ -40,6 +39,7 @@ html.phone.hud-quiet:has(.minimap.hid) .hud-tl{left:${px(16)}}
 html.phone.tc-menu-open .tc.arc[data-m=drive] .x3{visibility:hidden}
 html.phone .tc-stick{width:92px;height:92px;margin:-46px 0 0 -46px}
 html.phone .tc-stick i{width:36px;height:36px;margin:-18px 0 0 -18px}
+html.phone.hud-quiet .drv-heat{white-space:normal;box-sizing:border-box;max-width:188px}
 html.phone.hud-quiet .drv-speed{font-size:${px(18)}}
 html.phone.hud-quiet .hud-tr{top:${px(14)};right:${px(108)}}
 html.phone.hud-quiet .hud-tr.idle{visibility:hidden;opacity:0}

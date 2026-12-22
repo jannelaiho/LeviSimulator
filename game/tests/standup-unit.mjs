@@ -6,7 +6,7 @@ import { questNet } from "./helpers/questNet.mjs";
 installStorageStub();
 installBrowserStubs();
 globalThis.location.search = "";
-let clock = 100_000;
+const clock = 100_000;
 performance.now = () => clock;
 
 const out = await buildArt({

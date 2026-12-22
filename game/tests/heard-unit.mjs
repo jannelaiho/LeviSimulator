@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { buildArt } from "./helpers/art.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
-let clock = 100_000;
+const clock = 100_000;
 performance.now = () => clock;
 
 const out = await buildArt({

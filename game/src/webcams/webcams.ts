@@ -3,7 +3,8 @@ import { markerCtx } from "../ui/markers";
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
-import { tempC } from "../sim/pee";
+import { fmtTemp } from "../weather/events";
+import { wx } from "../weather/state";
 import { TIME_SCALE } from "../sim/state";
 import type { Net } from "../net";
 import type { WorldClock } from "../net/worldClock";
@@ -39,6 +40,8 @@ export interface WebcamDeps {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const two = (n: number) => String(n).padStart(2, "0");
+export const stampText = (now: Date, s: SimState): string =>
+  `${two(now.getDate())}.${two(now.getMonth() + 1)}.${now.getFullYear()}  ${two(Math.floor(hourOfDay(s)))}:${two(Math.floor(s.time % 60))}  ${fmtTemp(wx.tempC)}`;
 const CAM_LETTERS = "BDFGH";
 export const camKey = (i: number): string => slotKey(i, CAM_LETTERS);
 
@@ -326,10 +329,7 @@ export class Webcams {
   }
 
   private paint(s: SimState): void {
-    const now = new Date();
-    const m = Math.floor(s.time % 60);
-    const t = tempC(s);
-    this.stamp.textContent = `${two(now.getDate())}.${two(now.getMonth() + 1)}.${now.getFullYear()}  ${two(Math.floor(hourOfDay(s)))}:${two(m)}  ${t < 0 ? "−" : ""}${Math.abs(t)} °C`;
+    this.stamp.textContent = stampText(new Date(), s);
     const n = this.counts[this.index];
     const online = this.d.net.client.isOnline;
     this.chatBtn.hidden = !this.d.net.canChat;

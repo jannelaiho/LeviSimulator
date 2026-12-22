@@ -200,19 +200,25 @@ const first = `?style=${ART_STYLES[0].id}`;
       },
     ],
   });
-  const start = async (keepPlace, search, saved = true) => {
+  const start = async (keepPlace, search, saved = true, room = null) => {
     globalThis.location = { href: `https://x.fi/${search}`, search };
     const { startTrip, staysPut, newState, serialize, Claim } = await import(
-      `data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${keepPlace}${search}${saved}`).toString("base64")}`
+      `data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${keepPlace}${search}${saved}${room}`).toString("base64")}`
     );
     const calls = [];
     const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
     const parts = {
-      interiors: { interiorWorld: () => ({ door: { x: 900, z: 900, yaw: 0 } }) },
+      // a friend's cabin is known only once the loaded trip is the running one
+      interiors: { interiorWorld: () => ({ door: { x: 900, z: 900, yaw: 0 } }), layout: (id) => (id === "cabin" && run.state?.interior ? {} : null) },
       spawnNear: { begin: () => calls.push("spawnNear") },
       airport: { arrive: () => (calls.push("airport"), false) },
     };
     const run = { playing: false, introPlaying: false, hotelStart: false, keepPlace };
+    const trip = { ...newState(120, 340), claims: { k: "5:wallet:0" } };
+    if (room) {
+      trip.player.mode = "inside";
+      trip.interior = { id: room, x: 0, y: 0, z: 0, yaw: 0, seat: -1 };
+    }
     const g = {
       run,
       ...Object.fromEntries("hud title controls net cover avatar npcs".split(" ").map((k) => [k, any()])),
@@ -223,7 +229,7 @@ const first = `?style=${ART_STYLES[0].id}`;
       rig: { snap: () => {} },
       renderer: {},
       gfx: { warm: async () => {} },
-      profiles: { ensure: () => true, activeSave: () => (saved ? serialize({ ...newState(120, 340), claims: { k: "5:wallet:0" } }) : null), begin: () => {} },
+      profiles: { ensure: () => true, activeSave: () => (saved ? serialize(trip) : null), begin: () => {} },
       host: { get: (k) => parts[k], maybe: (k) => parts[k] },
     };
 
@@ -232,12 +238,24 @@ const first = `?style=${ART_STYLES[0].id}`;
     const had = claim.has("5:wallet:0");
     claim.set("6:wallet:0");
     const claims = `${had} ${run.state.claims.k}`;
-    return { claims, x: Math.round(run.state.player.x), z: Math.round(run.state.player.z), calls: calls.join(), stays: staysPut(run) };
+    return {
+      claims,
+      x: Math.round(run.state.player.x),
+      z: Math.round(run.state.player.z),
+      calls: calls.join(),
+      stays: staysPut(run),
+      room: run.state.interior?.id,
+      mode: run.state.player.mode,
+    };
   };
   for (const search of ["", "?meet"]) {
     const kept = await start(true, search);
     ok(kept.x === 120 && kept.z === 340 && !kept.calls && kept.stays, `a carried-on trip stays where it was (${search}): ${JSON.stringify(kept)}`);
   }
+  const inside = await start(false, "", true, "cabin");
+  ok(inside.room === "cabin" && inside.mode === "inside", `a trip saved in a room goes on in it: ${JSON.stringify(inside)}`);
+  const lost = await start(false, "", true, "sauna-of-tomorrow");
+  ok(!lost.room && lost.mode === "walk" && lost.x === 120, `a trip saved in a room this version lacks goes on outside: ${JSON.stringify(lost)}`);
   const usual = await start(false, "?meet");
   ok(usual.x > 800 && usual.calls === "spawnNear", `any other start still places the player: ${JSON.stringify([usual.x, usual.calls])}`);
   const plain = await start(false, "");

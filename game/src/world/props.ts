@@ -2957,7 +2957,7 @@ float bankNoise(vec2 p) {
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace("#include <fog_vertex>", "gl_PointSize = max(gl_PointSize, 1.6);\n#include <fog_vertex>");
     };
-    this.xmasMat = m;
+    this.xmasMat = artMaterial("fairyLights", m);
     const bulbs = new THREE.Group();
     bulbs.name = "christmas-lights";
     this.group.add(bulbs);

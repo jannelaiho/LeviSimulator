@@ -106,6 +106,15 @@ ok(
   atDoor.every((g) => (first.x - g.x) * -Math.sin(g.yaw) + (first.z - g.z) * -Math.cos(g.yaw) > 0),
   "and look at it",
 );
+const northDoors = r.town.doors.filter((d) => Math.hypot(d.x - cabins[0].door[0], d.z - cabins[0].door[1]) < 150);
+const fromNorth = new M.RoutePlan(r.f.roads, cabins, EVENING, free, northDoors);
+let turned = null;
+while (!turned) turned = fromNorth.step();
+ok(route.porch && turned.porch && turned.stops[1].cabin === 0, "they set out from the end of the round that has a house to come out of");
+const doorless = new M.RoutePlan(r.f.roads, cabins, EVENING, free);
+let plain = null;
+while (!plain) plain = doorless.step();
+ok(!plain.porch && plain.stops.length === 5, "without one they start in the road");
 ok(new M.RoutePlan(r.f.roads, cabins.slice(0, 1), EVENING, free).step().stops.length === 2, "a place with one cabin works too");
 
 const kept = { day: 619000, met: 1, took: "", coat: true, asked: 5 };

@@ -36,6 +36,8 @@ export interface NetHandlers {
   feed?(m: unknown[]): void;
   viewers?(counts: Record<string, number>): void;
   watchers?(count: number): void;
+  /** The server answered just now, and the device neither slept nor had its clock changed while it did. */
+  awake?(): void;
 }
 
 export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
@@ -52,6 +54,7 @@ const STEADY_MS = 30_000;
 // a weak connection that keeps dropping still comes back at once, within the room's grace
 const FREE_BOUNCES = 4;
 const PONG_TIMEOUT_MS = 13_000;
+const CLOCKS_AGREE_MS = 1000;
 const ANSWER_TIMEOUT_MS = 13_000;
 const LATE_TICK_MS = 8_000;
 const WAKE_QUIET_MS = 5_000;
@@ -106,7 +109,8 @@ export class NetClient {
   private wanted = DEFAULT_ROOM;
   private retryTimer = 0;
   private pingTimer = 0;
-  private pingSent = 0;
+  /** pings not answered yet, oldest first: when each went out, on performance.now() and on the device's clock */
+  private pings: [number, number][] = [];
   private lastRx = 0;
   private heardAt = 0;
   private lateHellos = 0;
@@ -142,9 +146,9 @@ export class NetClient {
     const now = performance.now();
     if (now - this.lastRx < WAKE_QUIET_MS) return;
     clearTimeout(this.probeTimer);
-    this.pingSent = this.pingOut = now;
+    this.pingOut = now;
     try {
-      ws.send("ping");
+      this.sendPing(ws);
     } catch {
       return this.failed("send failed");
     }
@@ -247,6 +251,7 @@ export class NetClient {
       this.lastRx = performance.now();
       if (this.heardAt && Date.now() - this.heardAt > LATE_HELLO_MS) this.lateHellos++;
       this.pingOut = 0;
+      this.pings = [];
       let tickAt = performance.now();
       this.pingTimer = window.setInterval(() => {
         const now = performance.now();
@@ -257,8 +262,7 @@ export class NetClient {
         if (this.ws === ws && this.askedAt && now - this.askedAt > ANSWER_TIMEOUT_MS) return this.failed("no answer");
         if (ws.readyState === WebSocket.OPEN) {
           if (!this.pingOut || this.pingOut < this.lastRx) this.pingOut = now;
-          this.pingSent = performance.now();
-          ws.send("ping");
+          this.sendPing(ws);
         }
       }, 4000);
     };
@@ -288,12 +292,19 @@ export class NetClient {
     this.retryTimer = window.setTimeout(() => this.open(), s * (700 + 300 * Math.random()));
   }
 
+  private sendPing(ws: WebSocket): void {
+    this.pings.push([performance.now(), Date.now()]);
+    ws.send("ping");
+  }
+
   private message(data: string): void {
     this.lastRx = performance.now();
     if (this.status === "online") this.heardAt = Date.now();
     if (data === "pong") {
-      const rtt = performance.now() - this.pingSent;
+      const [sent, sentAt] = this.pings.shift() ?? [performance.now(), Number.NaN];
+      const rtt = performance.now() - sent;
       this.ping = this.ping < 0 ? rtt : this.ping * 0.7 + rtt * 0.3;
+      if (Math.abs(Date.now() - sentAt - rtt) < CLOCKS_AGREE_MS) this.h.awake?.();
       return;
     }
     this.askedAt = 0;
@@ -319,8 +330,7 @@ export class NetClient {
         this.setStatus("online", "");
         h.welcome(w);
         dropsHook.welcome?.(w);
-        this.pingSent = performance.now();
-        this.ws?.send("ping");
+        if (this.ws) this.sendPing(this.ws);
         break;
       }
       case "f": {

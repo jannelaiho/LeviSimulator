@@ -1331,6 +1331,11 @@ export class RemotePlayers {
     else this.offset += (off - this.offset) * 0.01;
   }
 
+  /** While the page is awake its running clock is right, whatever the device's own clock was set to. */
+  trustClock(): void {
+    if (this.clockKnown()) this.wall.heard(this.serverNow(), Date.now(), true);
+  }
+
   clockKnown(): boolean {
     return this.offset !== null;
   }

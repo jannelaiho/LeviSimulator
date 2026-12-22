@@ -202,6 +202,30 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
   check(dayNow() === today, "nor in a longer drop once the server has been reached again");
   pass(10 * HOUR);
   check(dayNow() === today + 1, "a real midnight without a connection opens the next day");
+
+  storage.removeItem(KEY);
+  const alone = new RemotePlayers(new Scene(), { heightAt: () => 0 });
+  const solo = open(true, undefined, undefined, alone);
+  const soloDay = () => {
+    solo.step(0.3);
+    return solo.daily.data.cur.day;
+  };
+  server = Date.UTC(2026, 11, 23, 14);
+  setForward = 0;
+  alone.trustClock();
+  check(alone.serverDate() === Date.now(), "a server that never answered corrects nothing");
+  alone.clock(server, true);
+  const before = soloDay();
+  setForward = 10 * HOUR;
+  pass(4000);
+  alone.trustClock();
+  alone.clear();
+  pass(5 * 60_000);
+  check(soloDay() === before, "a clock set forward while alone online keeps today's challenges through minutes offline");
+  alone.clock(server, true);
+  alone.clear();
+  server += 10 * HOUR;
+  check(soloDay() === before + 1, "a device that slept past midnight gets the new day");
   [Date.now, performance.now] = real;
 }
 

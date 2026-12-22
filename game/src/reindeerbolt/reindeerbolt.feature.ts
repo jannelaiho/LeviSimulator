@@ -14,6 +14,7 @@ import { currentVehicle } from "../sim/vehicle";
 import { BOLT_FROM, BOLT_TO, boltSpot, CutWatch, FieldFrame } from "./field";
 import { Herd, ME } from "./herd";
 import { BoltLink } from "./link";
+import { BoltNoise } from "./noise";
 import { BOLT_QID, decodeDeer, encodeDeer, packPanics, validBolt } from "./proto";
 import {
   catchPay,
@@ -309,6 +310,7 @@ export default defineFeature("reindeerbolt", {
     const ground = (x: number, z: number) => ctx.world.heightAt(x, z);
     const view = new BoltView(ground);
     ctx.scene.add(view.group);
+    const noise = new BoltNoise(ground);
     const foot = { x: 0, z: 0 };
     const slide: Slide = (b, s0, l0, dt) => {
       foot.x = f.x(s0, l0);
@@ -352,7 +354,10 @@ export default defineFeature("reindeerbolt", {
     let marked = false;
     const cuts = new CutWatch();
 
-    const say = (text: string): void => ctx.npcs.bubbles.say(text, mouth, { who: "Handler", range: 150 });
+    const say = (text: string, loud = false): void => {
+      ctx.npcs.bubbles.say(text, mouth, { who: "Handler", range: 150 });
+      if (loud) noise.shout(mouth.x, mouth.y, mouth.z);
+    };
     const mark = (on: boolean): void => {
       if (on === marked) return;
       marked = on;
@@ -392,7 +397,7 @@ export default defineFeature("reindeerbolt", {
     };
     const talk = (dt: number, gap: number): void => {
       if (glue.stage !== stage) {
-        if (glue.stage === "loose" && stage === "tied") say(LINES.bolt[turn++ % 2]);
+        if (glue.stage === "loose" && stage === "tied") say(LINES.bolt[turn++ % 2], true);
         else if (glue.stage === "held" && stage === "homing") say(LINES.home[0]);
         stage = glue.stage;
         quiet = 4;
@@ -405,7 +410,7 @@ export default defineFeature("reindeerbolt", {
       if (gap > 90 || (quiet > 0 && !(turned && quiet < 5))) return;
       mood = now;
       quiet = 8;
-      say(handlerLine(now, turn++));
+      say(handlerLine(now, turn++), now !== "lured");
     };
 
     ctx.onFrame("afterNpcs", (fr) => {
@@ -448,6 +453,7 @@ export default defineFeature("reindeerbolt", {
         const tied = glue.stage === "tied" || glue.stage === "held" || glue.stage === "off";
         const holding = tied && Math.hypot(d.s - HOME.s, d.l - HOME.l) < 2;
         view.show(x, z, f.yaw(d.dir + glue.shift.dir), d.v, glue.stage === "held" && holding ? 1 : 0, dt, ctx.camera.position, holding ? hand : null);
+        noise.update(dt, d, x, z);
         const a = actors.get("bolt:handler", "local", "local");
         const far = glue.stage === "loose" && gap > FLIGHT_R;
         actors.set(a, hx, mouth.y - 2.1, hz, f.yaw(Math.atan2(d.l - HANDLER.l, d.s - HANDLER.s)), far ? "wave" : "idle");

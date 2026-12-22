@@ -30,6 +30,7 @@ export { Vector3 } from "three";
   bundle: true,
   format: "esm",
   platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
   define: { "import.meta.env": '{"DEV":false}' },

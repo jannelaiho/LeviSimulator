@@ -58,6 +58,8 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 | `crank`, `zap`, `saw` | a starter motor that will not catch, electric sparks, one stroke of a hand saw | |
 | `hoho`, `hail`, `sob` | Santa's laugh, a shout for help from far off, crying | `hoho` 1 = the voice cracks |
 | `splat` | a cake hitting the ground | |
+| `dogTeam`, `pant` | sled runners and paws at a run (takes `opts.speed`), dogs out of breath | |
+| `hoof`, `snort` | a reindeer's step in snow with its tendon click, a reindeer blowing | |
 | `sledDistant` | a snowmobile far away on the fell (positional, use a large `ref`) | |
 
 `step` also takes `opts.speed` (m/s): slow steps roll heel-to-toe and crunch longer, running steps are sharper.

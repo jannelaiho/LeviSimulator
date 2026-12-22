@@ -81,3 +81,33 @@ defSfx("ufoHum", 2, 4.6, (e, t, out, g, p) => {
   gg.gain.setValueAtTime(0.7 * g, t + 3.2);
   gg.gain.linearRampToValueAtTime(0.0001, t + 4.5);
 });
+
+defSfx("pant", 4, 1.3, (e, t, out, g, p) => {
+  for (let i = 0; i < 6; i++) {
+    const exhale = i % 2 === 0;
+    burst(e, t + i * 0.17, out, "bandpass", (exhale ? 1250 : 1900) * p * rnd(0.94, 1.06), 1.6, (exhale ? 0.5 : 0.28) * g, 0.03, 0.09);
+  }
+});
+
+defSfx("dogTeam", 3, 1.5, (e, t, out, g, p, _v, o) => {
+  const pace = Math.min(1, (o.speed ?? 6) / 9);
+  const gg = e.gain(0, out);
+  e.noise(t, 1.4, e.filter("bandpass", (1500 + 1600 * pace) * p, 0.7, gg));
+  gg.gain.setValueAtTime(0.0001, t);
+  gg.gain.linearRampToValueAtTime((0.08 + 0.16 * pace) * g, t + 0.25);
+  gg.gain.setValueAtTime((0.08 + 0.16 * pace) * g, t + 1.05);
+  gg.gain.linearRampToValueAtTime(0.0001, t + 1.4);
+  const paws = 5 + Math.round(7 * pace);
+  for (let i = 0; i < paws; i++) burst(e, t + (i / paws) * 1.15 + rnd(0, 0.05), out, "lowpass", rnd(420, 760) * p, 0.9, rnd(0.16, 0.3) * g, 0.004, 0.05);
+});
+
+defSfx("hoof", 8, 0.35, (e, t, out, g, p) => {
+  burst(e, t, out, "lowpass", rnd(300, 420) * p, 1, 0.6 * g, 0.004, 0.1);
+  tone(e, t, out, "sine", 95 * p, 0.3 * g, 0.003, 0.08, 55);
+  burst(e, t + 0.07, out, "bandpass", rnd(2900, 3500) * p, 7, 0.5 * g, 0.001, 0.014);
+});
+
+defSfx("snort", 2, 0.9, (e, t, out, g, p) => {
+  burst(e, t, out, "bandpass", 700 * p, 0.8, 0.9 * g, 0.02, 0.16);
+  for (let i = 0; i < 6; i++) burst(e, t + 0.14 + i * 0.045, out, "bandpass", (520 - i * 25) * p, 1.2, (0.6 - i * 0.08) * g, 0.006, 0.03);
+});

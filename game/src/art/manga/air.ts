@@ -28,9 +28,23 @@ export function inkFlakes(mat: THREE.ShaderMaterial): void {
       ${stretched ? "c = vec2( dot( c, vec2( -vFlakeAxis.y, vFlakeAxis.x ) ) * vStretch, dot( c, vFlakeAxis ) );" : ""}
       float an = atan( c.y, c.x );
       float r = 0.4 + 0.07 * sin( an * 2.0 + vSeed * 31.0 ) + 0.04 * sin( an * 5.0 + vSeed * 77.0 );
-      if ( vA < 0.12 || length( c ) > r ) discard;
+      // a rim pixel that the square of the point covers only in part would blend with the snow behind it into an ink ring
+      if ( vA < 0.12 || length( c ) > min( r, 0.5 - 0.75 * fwidth( gl_PointCoord.x ) ) ) discard;
       gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );
     }`;
+}
+
+/** Snow blown along the ground: bare paper dots, seen only over a tone. */
+export function inkLooseSnow(mat: THREE.PointsMaterial): void {
+  mat.blending = THREE.NoBlending;
+  mat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `if ( length( gl_PointCoord - 0.5 ) > min( 0.3, 0.5 - 0.75 * fwidth( gl_PointCoord.x ) ) ) discard;
+      gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );`,
+    );
+  };
+  mat.customProgramCacheKey = () => "manga-loose-snow";
 }
 
 /** Smoke is a paper body with the middle tone on the side away from the light, laid on in dabs that thin out with age. */

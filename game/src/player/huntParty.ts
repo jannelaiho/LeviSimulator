@@ -22,6 +22,10 @@ const KEEP_DOWN_S = 30;
 const FIRED_S = 15;
 /** seconds a message that could not go out yet is still worth sending */
 const KEEP_S = 10;
+/** seconds in which the party's leader tells the others of my new id; they take no news of a kill before that */
+const NEW_ID_S = 2;
+/** seconds in which the same dead animal is not shared again: a second player may tell of it as late as their queue keeps it */
+const SAME_DOWN_S = KEEP_DOWN_S + NEW_ID_S;
 
 export type PartyEnd = "left" | "over" | "silent";
 
@@ -84,6 +88,14 @@ interface Fired {
   age: number;
 }
 
+interface Shared {
+  kind: GameKind;
+  /** centimetres */
+  x: number;
+  z: number;
+  age: number;
+}
+
 interface Waiting {
   op: string;
   data: number[];
@@ -101,7 +113,10 @@ export class HuntParty {
   private led = 0;
   private leading = false;
   private readonly fired: Fired[] = [];
+  private readonly shared: Shared[] = [];
   private readonly out: Waiting[] = [];
+  /** seconds since I came to the room under this id */
+  private known = 0;
 
   constructor(private readonly o: PartyDeps) {}
 
@@ -158,6 +173,7 @@ export class HuntParty {
 
   /** An animal of mine is dead: tell whoever shot it, and the party it was shot for. */
   down(d: Down): void {
+    this.share(d);
     const mine = !d.shooter || d.shooter === this.o.self();
     if (mine && (!d.party || (d.party === this.id && this.o.leads() && !this.size))) return;
     this.post("done", [d.shooter || ME, d.party, GAME_KINDS.indexOf(d.kind), c100(d.x), c100(d.z), Math.round(d.kg * 10), d.flags]);
@@ -188,7 +204,16 @@ export class HuntParty {
       // the others take a share from one of the party only, and its owner may not be
       if (down.party && down.party === this.id && from !== this.leader && !this.mates.has(from)) this.down(down);
       this.o.onDown(down, true);
-    } else if (d.party && d.party === this.id && (from === this.leader || this.mates.has(from))) this.o.onDown(d, false);
+    } else if (d.party && d.party === this.id && (from === this.leader || this.mates.has(from)) && this.share(d)) this.o.onDown(d, false);
+  }
+
+  /** Whether this dead animal has not been shared yet. */
+  private share(d: Down): boolean {
+    const x = c100(d.x);
+    const z = c100(d.z);
+    if (this.shared.some((a) => a.kind === d.kind && a.x === x && a.z === z)) return false;
+    this.shared.push({ kind: d.kind, x, z, age: 0 });
+    return true;
   }
 
   private asked(from: number, permit: boolean): void {
@@ -246,6 +271,8 @@ export class HuntParty {
       this.mates.forEach(this.forget);
     }
     for (let i = this.fired.length - 1; i >= 0; i--) if ((this.fired[i].age += dt) > FIRED_S) this.fired.splice(i, 1);
+    for (let i = this.shared.length - 1; i >= 0; i--) if ((this.shared[i].age += dt) > SAME_DOWN_S) this.shared.splice(i, 1);
+    this.known += dt;
     this.flush(self, dt);
   }
 
@@ -264,7 +291,8 @@ export class HuntParty {
     }
     if (!self || this.led === self) return;
     this.led = self;
-    if (leads) for (const id of this.mates.keys()) this.post("roster", [id, 0]);
+    this.known = 0;
+    if (leads) for (const id of this.mates.keys()) this.out.unshift({ op: "roster", data: [id, 0], age: 0 });
   }
 
   private follow(g: Guest, self: number, dt: number, x: number, z: number, free: boolean): void {
@@ -288,7 +316,7 @@ export class HuntParty {
     if (g.as !== self || g.asked > RENEW_S) {
       g.as = self;
       g.asked = 0;
-      this.join(g.leader);
+      this.out.unshift({ op: "join", data: [g.leader, this.o.permit() ? 1 : 0], age: 0 });
     }
     if (g.lost <= LEADER_GONE_S && g.quiet <= QUIET_S) return;
     this.quit();
@@ -308,6 +336,7 @@ export class HuntParty {
     if (self)
       while (this.out.length) {
         const { op, data } = this.out[0];
+        if (op === "done" && this.known < NEW_ID_S) break;
         for (const i of op === "done" ? DONE_IDS : op === "pass" ? PASS_IDS : NO_IDS) if (data[i] === ME) data[i] = self;
         if (!this.o.send(op, data)) break;
         this.out.shift();

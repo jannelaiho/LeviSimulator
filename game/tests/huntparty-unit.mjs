@@ -788,4 +788,57 @@ const joined = (opts, friendOpts) => {
   check(friend.hunt.party.leader === 12 && !stranger.hunt.party.in, "a stranger who gets the leader's old id is not taken for the leader");
 }
 
+const three = () => {
+  const { room, lead, friend } = together();
+  const third = room.join(3, { x: X - 6 });
+  room.run(4);
+  talk(friend);
+  talk(third);
+  room.run(1);
+  return { room, lead, friend, third };
+};
+
+{
+  const { room, lead, friend, third } = three();
+  friend.hunt.party.mates.delete(3);
+  bull(third);
+  room.run(1);
+  shoot(friend, "moose", 12);
+  room.run(1);
+  check(room.relayed.filter((r) => r[1] === "done").length === 2, "the shooter tells of a kill whose owner they do not know to be in the party");
+  check(
+    [lead, friend, third].every((p) => p.state.hunt.meat === 25),
+    "a moose that two players tell of is shared once",
+  );
+  room.run(1);
+  bull(lead);
+  room.run(1);
+  shoot(friend, "moose", 12);
+  room.run(1);
+  check(
+    [lead, friend, third].every((p) => p.state.hunt.meat === 50),
+    "the next moose is shared again",
+  );
+}
+
+for (const leads of [false, true]) {
+  const { room, lead, friend, third } = three();
+  const p = leads ? lead : friend;
+  bull(p);
+  room.run(1);
+  p.online = false;
+  const { id } = p;
+  p.id = 0;
+  p.npcs.moose.list[0].react.strike(12, 1, 0, true);
+  room.run(2);
+  p.id = 9;
+  p.online = true;
+  for (const o of room.players) if (o !== p) o.remotes.delete(id), room.meet(o, p);
+  room.run(4);
+  check(
+    [lead, friend, third].every((q) => q.state.hunt.meat === 25),
+    `a moose the ${leads ? "leader" : "guest"} shot while offline is shared after they return under a new id`,
+  );
+}
+
 process.exit(failures ? 1 : 0);

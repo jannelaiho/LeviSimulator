@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial, artValue } from "../art/hooks";
 import { audio } from "../audio";
 import { hash01 } from "../npc/rng";
 import { quality } from "../render/quality";
@@ -85,6 +86,7 @@ export class FireworksShow {
   private lPos: Float32Array;
   private lCol: Float32Array;
   private mat: THREE.ShaderMaterial;
+  private flicker = artValue("rocketFlicker", true);
   /** Added to the scene on their own: the group is hidden indoors, and the number of lights in the scene must not change. */
   readonly lights: THREE.PointLight[] = [];
   private lightE: number[] = [];
@@ -144,6 +146,7 @@ export class FireworksShow {
       blending: THREE.AdditiveBlending,
       fog: false,
     });
+    artMaterial("rocketSparks", this.mat);
     this.pts = new THREE.Points(g, this.mat);
     this.pts.frustumCulled = false;
     this.pts.renderOrder = 31;
@@ -155,7 +158,10 @@ export class FireworksShow {
     lg.setAttribute("color", new THREE.BufferAttribute(this.lCol, 3).setUsage(THREE.DynamicDrawUsage));
     this.lines = new THREE.LineSegments(
       lg,
-      new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+      artMaterial(
+        "rocketStreaks",
+        new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+      ),
     );
     this.lines.frustumCulled = false;
     this.lines.renderOrder = 30;
@@ -467,9 +473,9 @@ export class FireworksShow {
     for (let i = 0; i < n; i++) {
       const t = this.age[i] / this.life[i];
       let b = this.bright[i] * (t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3);
-      if (this.fl[i] & 4) b *= Math.sin(this.age[i] * 38 + i) > 0.2 ? 1.6 : 0.05;
+      if (this.flicker && this.fl[i] & 4) b *= Math.sin(this.age[i] * 38 + i) > 0.2 ? 1.6 : 0.05;
       if (this.fl[i] & 16) b = this.bright[i] * Math.pow(1 - t, 2);
-      else if (t > 0.75 && (i & 3) === 0) b *= 0.6 + 0.4 * Math.sin(this.age[i] * 50 + i);
+      else if (this.flicker && t > 0.75 && (i & 3) === 0) b *= 0.6 + 0.4 * Math.sin(this.age[i] * 50 + i);
       const hot = Math.max(0, 1 - this.age[i] * 3);
       const r = (this.cr[i] + (1 - this.cr[i]) * hot) * b,
         g = (this.cg[i] + (1 - this.cg[i]) * hot) * b,

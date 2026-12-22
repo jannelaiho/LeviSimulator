@@ -145,7 +145,7 @@ export const mixJobs = (mix) =>
 const pick = (list, i) => list[i % list.length];
 const newSession = () => `crowd${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
 
-class CrowdPlayer {
+export class CrowdPlayer {
   id = 0;
   room = "";
   roster = new Set();
@@ -158,6 +158,8 @@ class CrowdPlayer {
 
   constructor(i, job, path, spec) {
     Object.assign(this, { i, job, path }, spec);
+    if (this.interior && !(Number.isFinite(this.x) && Number.isFinite(this.z)))
+      throw new Error(`crowd: a player in ${this.interior} needs x and z in the room`);
     this.nick = `${NAMES[job]}${i + 1}`;
     this.look = [pick(COLOURS, i), 0x20242c, pick(COLOURS, i + 3), pick(COLOURS, i + 5), 0x111111, i % 7, i % 3];
     this.from = i * 17;
@@ -235,6 +237,11 @@ class CrowdPlayer {
   }
 
   state() {
+    // indoors a place is counted in metres of that room
+    if (this.interior)
+      return [this.x, this.y ?? 0, this.z]
+        .map((v) => Math.round(v * 100))
+        .concat(yawToWire(this.yaw ?? 0), MODES.indexOf("inside"), 0, 0, F.grounded, 0, 0, 0, this.interior);
     const speed = this.moving ? PACE[this.job] : 0;
     const at = along(this.path, this.from + ((performance.now() - this.t0) / 1000) * speed, this.side);
     const driving = this.job === "drive";

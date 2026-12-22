@@ -334,6 +334,19 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     };
     const tree = G.feature.mount(ctx);
     new G.KnockNet(net);
+    {
+      const st = {};
+      const paid = [];
+      ctx.npcs.bubbles.say = () => {};
+      Object.assign(ctx, { state: () => st, push: (c) => paid.push(c) });
+      const own = { ...h, id: "9:tree:0", start: 5000, end: 5180 };
+      tree.update(1, own, 5010);
+      for (let i = 1; i <= 3; i++) tree.job.press(beat(i));
+      tree.job.open(tree.job.day);
+      tree.update(1, own, 5011);
+      tree.update(1, own, 5012);
+      ok(st.deeds?.tree === 1 && paid.length === 1, "helping to clear the tree pays once and counts towards the achievement once");
+    }
     tree.update(1, h, 610);
     const day = G.seedDay(h);
     net.onWelcome("levi-1", false);

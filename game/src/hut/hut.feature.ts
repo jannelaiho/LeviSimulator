@@ -16,7 +16,7 @@ import { setThinSolids } from "../world/thinSolids";
 import { BOOK_CSS, logs, newsText, renderBook } from "./book";
 import { HutClient } from "./client";
 import { BOOK_AT, BOX_AT, hutLayout, STOVE_AT } from "./layout";
-import { BOOK_LINES, linesFor, NO_LINE } from "./lines";
+import { BOOK_LINES, linesFor, lineText, NO_LINE } from "./lines";
 import { fits, mayBurn } from "./limits";
 import { axeModel, type HutModel, hutModel, logModel, PIPE } from "./model";
 import { BLOCK, BLOCK_AT, BODY_D, BODY_W, DOOR, HUT_AT, HUT_DOOR, HUT_NAME, HUT_YAW, toWorld } from "./place";
@@ -323,7 +323,7 @@ class Hut {
       this.tellOthers();
     }
     this.news = null;
-    this.say("Signed. Come back tomorrow and see who was here after you.", NEWS_S);
+    this.say(`You wrote: "${lineText(line)}" Come back tomorrow and see who was here after you.`, NEWS_S);
     this.saveSoon = true;
   }
 

@@ -10,7 +10,7 @@ import type { Pt } from "../types";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import { FALSE_M, FALSE_PENALTY_S, FALSE_S_PER_M, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
-import { standStill } from "./standStill";
+import { StartHold } from "./standStill";
 import { addResult, loadResults, resultOf } from "./results";
 import { resultsPage } from "./resultsPage";
 import { drawField, type Entrant } from "./villagers";
@@ -132,6 +132,7 @@ interface Ctl {
   shownGate: number;
   field: Field | null;
   leftT: number;
+  hold: StartHold;
   held: number;
   lastRaw: number;
 }
@@ -475,11 +476,11 @@ const trackRun = (k: Ctl, r: Race, c: RaceCourse, f: FrameInfo, t: number): bool
   return true;
 };
 
-const holdAtStart = (k: Ctl, { state, input }: TickInfo): void => {
+const holdAtStart = (k: Ctl, { state, input, dt }: TickInfo): void => {
   const r = k.book.race;
-  if (!r || (r.phase !== "gather" && r.phase !== "count") || k.byId.get(r.course)?.kind !== "ski") return;
+  if (!r || (r.phase !== "gather" && r.phase !== "count") || k.byId.get(r.course)?.kind !== "ski") return k.hold.reset();
   const p = state.player;
-  if (Math.hypot(p.x - r.x, p.z - r.z) <= NEAR_R) standStill(p, input);
+  if (Math.hypot(p.x - r.x, p.z - r.z) <= NEAR_R) k.hold.step(p, input, dt);
 };
 
 const onFrame = (k: Ctl, f: FrameInfo): void => {
@@ -571,6 +572,7 @@ export default defineFeature("race", {
       shownGate: -1,
       field: null,
       leftT: 0,
+      hold: new StartHold(),
       held: 0,
       lastRaw: rawNow(),
     };

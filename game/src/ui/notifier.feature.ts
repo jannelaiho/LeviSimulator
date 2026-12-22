@@ -1,6 +1,7 @@
 import { defineFeature } from "../features/context";
 import { TOUCH } from "./device";
 import { Notifier } from "./notif";
+import { popCardOpen } from "./popCard";
 
 declare module "../features/context" {
   interface Handles {
@@ -18,7 +19,7 @@ export default defineFeature("notifier", {
       hudRoot: ctx.hud.root,
       open: (app, item) => phone.openAt(app, item),
       phoneOpen: () => phone.isOpen,
-      covered: () => ctx.ui.overlayOpen() || wheels.isOpen || (TOUCH && chat.isOpen),
+      covered: () => ctx.ui.overlayOpen() || popCardOpen() || wheels.isOpen || (TOUCH && chat.isOpen),
     });
     phone.homeExtra = (scr) => notifier.fillHome(scr);
     phone.notifKey = () => notifier.openKey();

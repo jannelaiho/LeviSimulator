@@ -54,3 +54,10 @@ gh_list_once() {
   }
   printf '%s\n' "$gh_list_reply"
 }
+
+# links_issue PR_JSON: every pull request but Dependabot's links its issue, with the words tools/open-pr.sh writes: Closes #N, or
+# Related to #N when it does not complete it. merge-pr.sh closes the Closes/Fixes/Resolves ones.
+links_issue() {
+  printf '%s\n' "$1" | jq -e '.user.login == "dependabot[bot]" or ((.body // "")
+    | test("(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?|related to|refs):?[ \\t]+#[0-9]+"; "i"))' >/dev/null
+}

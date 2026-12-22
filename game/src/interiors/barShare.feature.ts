@@ -1,5 +1,6 @@
 import { defineFeature } from "../features/context";
-import { BARGAME_QID, boardMm, GAME_KARAOKE, resultLine } from "./barWire";
+import { ARM_QID } from "../net/protocol";
+import { BARGAME_QID, boardMm, GAME_ARM, GAME_KARAOKE, resultLine } from "./barWire";
 import { FriendDarts } from "./dartsView";
 
 export default defineFeature("barShare", {
@@ -22,8 +23,31 @@ export default defineFeature("barShare", {
       return !!here && net.remotes.map.get(id)?.cur?.interior === here;
     };
 
+    const nickOf = (id: number): string => net.remotes.map.get(id)?.nick || "A friend";
+    const duel = interiors.bar.duel;
+    duel.link = {
+      send: (op, data) => net.sendQuest(op, ARM_QID, data),
+      selfId: () => (online() ? net.selfId : 0),
+      nick: nickOf,
+      inRoom: sameRoom,
+      company: () => {
+        for (const id of net.remotes.map.keys()) if (id !== net.selfId && sameRoom(id)) return true;
+        return false;
+      },
+    };
+    duel.onChallenge = (host, bet) => {
+      interiors.chatBubble(host, nickOf(host), bet ? `Who wants to arm wrestle? €${bet} on the table.` : "Who wants to arm wrestle?", false);
+    };
+    duel.onWatched = (winner, secs) => {
+      interiors.chatBubble(winner, nickOf(winner), resultLine(GAME_ARM, 1, secs)!, false);
+    };
+
     const prev = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
+      if (qid === ARM_QID) {
+        if (op === "leave" || op === "done" || sameRoom(id)) duel.onMsg(id, op, data, performance.now() / 1000);
+        return;
+      }
       if (qid !== BARGAME_QID) return prev?.(id, nick, op, qid, data);
       if (id === net.selfId || !sameRoom(id)) return;
       if (op === "mark" && data.length === 3) {
@@ -43,9 +67,13 @@ export default defineFeature("barShare", {
     };
     events.karaoke.onSung = (r) => send("done", [GAME_KARAOKE, Math.max(0, Math.min(1000, r.score)), 0]);
 
-    ctx.onFrame("afterVehicles", (f) => darts.frame(f.dt, ctx.state(), sameRoom));
+    ctx.onFrame("afterVehicles", (f) => {
+      darts.frame(f.dt, ctx.state(), sameRoom);
+      duel.tick(f.dt, performance.now() / 1000);
+    });
     ctx.onDispose(() => {
       interiors.bar.share = null;
+      duel.link = duel.onChallenge = duel.onWatched = null;
       events.karaoke.onSung = null;
       darts.clearAll();
     });

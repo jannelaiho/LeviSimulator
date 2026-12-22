@@ -47,7 +47,7 @@ await tellingPageErrors(async function boot(p) {
 })(page).catch((e) => console.log("THREW", e.message, page.listenerCount("pageerror")));`,
 );
 ok(
-  has(start, /^boot failed; errors on the page:$/) && has(start, /cycle a → b → a/) && !has(start, /WebSocket/),
+  has(start, /^boot failed; errors on the page:$/) && has(start, /cycle a → b → a/) && has(start, /WebSocket closed/),
   "a start that fails prints the page's errors",
 );
 ok(has(start, /^THREW click timed out 0$/), "and still fails with its own error, without leaving a listener on the page");

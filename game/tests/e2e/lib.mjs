@@ -488,7 +488,7 @@ export function tellingPageErrors(start) {
     try {
       return await start(page, options);
     } catch (e) {
-      const shown = [...new Set(errors)].filter((text) => !NOISE.test(text)).slice(0, 8);
+      const shown = [...new Set(errors)].slice(0, 8);
       console.log(shown.length ? `${start.name} failed; errors on the page:\n  ${shown.join("\n  ")}` : `${start.name} failed; no errors on the page`);
       throw e;
     } finally {

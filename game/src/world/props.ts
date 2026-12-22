@@ -469,6 +469,19 @@ function schoolFenceProto(): Proto {
   ]);
 }
 
+export interface SnowCannon {
+  x: number;
+  z: number;
+  yaw: number;
+  sprays: boolean;
+}
+
+export function pushFanSpray(out: number[], x: number, groundY: number, z: number, yaw: number): void {
+  const fx = Math.sin(yaw),
+    fz = Math.cos(yaw);
+  out.push(x + fx * 0.75, groundY + 2.15, z + fz * 0.75, fx, fz);
+}
+
 function cannonProto(): Proto {
   const yellow = C("#f2c200");
   const parts: Part[] = [
@@ -808,6 +821,7 @@ export class Props {
   readonly avoid: number[] = [];
   readonly parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[] = [];
   readonly sprays: number[] = [];
+  readonly cannons: SnowCannon[] = [];
   square: [number, number] = [VILLAGE[0], VILLAGE[1]];
   solidMat!: THREE.MeshLambertMaterial;
   bankMat!: THREE.MeshLambertMaterial;
@@ -2742,12 +2756,14 @@ export class Props {
         this.occ.add(cx, cz, 2);
         this.avoid.push(cx, cz, 4);
         this.count(lance ? "snowLances" : "snowCannons");
-        if (r() < 0.35) {
+        const sprays = r() < 0.35;
+        if (!lance) this.cannons.push({ x: cx, z: cz, yaw, sprays });
+        if (sprays) {
           const gy = this.y(cx, cz);
           const fx = Math.sin(yaw),
             fz = Math.cos(yaw);
           if (lance) this.sprays.push(cx + fx * 2.4, gy + 6.5, cz + fz * 2.4, fx, fz);
-          else this.sprays.push(cx + fx * 0.75, gy + 2.15, cz + fz * 0.75, fx, fz);
+          else pushFanSpray(this.sprays, cx, gy, cz, yaw);
         }
       });
     });

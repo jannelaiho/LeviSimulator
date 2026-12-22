@@ -112,13 +112,13 @@ export default {
     logs: paintedWalls(true),
     roofs: paintedRoofs,
     roads: paintedRoads,
-    people: drawn,
+    people: (m) => drawn(m, true),
     body(m) {
       repaint(m, (sh) => {
         sh.vertexShader = drawnPeopleVertex(sh.vertexShader, sh.fragmentShader);
         sh.fragmentShader = drawnPeople(sh.fragmentShader);
       });
-      drawn(m);
+      drawn(m, true);
     },
     room: paintedRoom,
     bodyShadow(m) {

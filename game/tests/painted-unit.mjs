@@ -49,6 +49,7 @@ const person = (m) => {
   const { vertexShader, fragmentShader } = m.THREE.ShaderLib.standard;
   const shader = { uniforms: {}, vertexShader, fragmentShader };
   cloth.onBeforeCompile(shader);
+  shader.defines = cloth.defines;
   return shader;
 };
 
@@ -66,7 +67,15 @@ ok(
   ["vec3 drawnN = normal;", "p = h * HEAD * 0.86", "|| mat == 11 ||", "vDirectionalShadowCoord[0].z -= 0.0012;"].every((s) => figure.vertexShader.includes(s)),
   "heads get the drawn proportions and do not shade themselves",
 );
-ok(figure.fragmentShader.includes("gFine = 0.0;") && figure.fragmentShader.includes("vMat == 4 ? 1.0 : mix(0.66"), "cloth loses its fine grain");
+ok(
+  figure.fragmentShader.includes("gFine = 0.0;") && figure.fragmentShader.includes("if (vMat < 15 && vMat != 4) col *= mix(0.66"),
+  "cloth loses its fine grain",
+);
+const leastShade = Number(figure.fragmentShader.match(/max\(shadeL, ([\d.]+) \+ [\d.]+ \* sunL\)/)?.[1]);
+ok(
+  leastShade >= 0.25 && "PAINTED_SNOWLIT" in figure.defines && figure.fragmentShader.includes("if (bare) col *= 1.3"),
+  "the shaded side of a person stays readable at night, the face most of all",
+);
 ok(
   T.ShaderChunk.lights_fragment_begin.includes("1.0 - 0.88 * smoothstep") && !today.THREE.ShaderChunk.lights_fragment_begin.includes("1.0 - 0.88 * smoothstep"),
   "lamps go pale by day, only in this style",
@@ -140,6 +149,9 @@ const sky = new painted.Sky(new T.Scene());
 sky.setTimeOfDay(12);
 ok(sky.domeMat.fragmentShader.includes("float sheet(") && sky.domeMat.uniforms.uDay.value > 0.5, "the painted sky is drawn and knows it is day");
 ok(!sky.aurora.mat.visible && sky.domeMat.uniforms.uAur === sky.aurora.mat.uniforms.uStrength, "the sky paints the one northern light");
+const footOfArc = Number(sky.domeMat.fragmentShader.match(/float foot = ([\d.]+) -/)?.[1]);
+const topOfLevelView = Math.sin((14 * Math.PI) / 180);
+ok(footOfArc > 0.1 && footOfArc < topOfLevelView - 0.05, "the northern light stands where a player looks without tilting the camera up");
 
 const flat = { n: 3, half: 1, cell: 1, h: new Float32Array(9), at: () => 0, normalAt: (_x, _z, out) => out.set(0, 1, 0) };
 const ground = painted.buildTerrain(flat, new T.Texture(), 1);

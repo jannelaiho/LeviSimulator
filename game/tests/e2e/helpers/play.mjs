@@ -1,5 +1,6 @@
 // Plays the game as a person at the keyboard does, for play-test steps: `lib.play` in docs/agent-testing-run.md.
-// Every move is a key. Only the camera is turned by script, in place of the mouse.
+// Every move is a key. Only the camera is turned by script, in place of the mouse, and a goal over 60 m away is first
+// brought near with a teleport (goNear) by everything but walk and ski.
 import { pressAction, simWait, sleep, until } from "../lib.mjs";
 import { planRoute } from "./route.mjs";
 
@@ -76,23 +77,49 @@ function installPlay() {
     const p = L.state.player;
     const away = line.map(([x, z]) => Math.hypot(x - p.x, z - p.z));
     Object.assign(ski, { on: true, line, top, next: away.indexOf(Math.min(...away)) });
+    aim();
+    return ski.on;
   };
   ski.end = () => {
     ski.on = false;
     letGo();
   };
-  const carve = () => {
-    if (!ski.on) return;
+  const aim = () => {
     const p = L.state.player;
     const speed = Math.hypot(p.vx, p.vz);
     while (ski.next < ski.line.length && Math.hypot(ski.line[ski.next][0] - p.x, ski.line[ski.next][1] - p.z) < 6 + speed * 0.9) ski.next++;
-    if (ski.next >= ski.line.length) return ski.end();
+    if (ski.next >= ski.line.length) ski.end();
+    return speed;
+  };
+  const carve = () => {
+    if (!ski.on) return;
+    const p = L.state.player;
+    const speed = aim();
+    if (!ski.on) return;
     const off = angle(yawTo(...ski.line[ski.next]) - p.yaw);
     L.rig.yaw = p.yaw;
     key("KeyA", off > 0.07);
     key("KeyD", off < -0.07);
     key("KeyS", speed > ski.top);
     key("KeyW", speed < Math.min(6, ski.top) && Math.abs(off) < 1);
+  };
+
+  // a reward can come with a purchase and hide it in the sum, so this hears each payment on its own
+  const till = { paid: false };
+  till.watch = () => {
+    const { stats } = L.state;
+    let money = stats.money;
+    till.paid = false;
+    Object.defineProperty(stats, "money", {
+      configurable: true,
+      enumerable: true,
+      get: () => money,
+      set: (to) => {
+        if (to < money) till.paid = true;
+        money = to;
+      },
+    });
+    till.close = () => Object.defineProperty(stats, "money", { configurable: true, enumerable: true, writable: true, value: money });
   };
 
   const toasts = [];
@@ -108,7 +135,7 @@ function installPlay() {
     steer();
     carve();
   }, 30);
-  window.__play = { walk, ski, toasts, me, yawTo, fits };
+  window.__play = { walk, ski, till, toasts, me, yawTo, fits };
 }
 
 const ready = async (page) => {
@@ -181,7 +208,7 @@ export async function face(page, { x, z }) {
 }
 
 /**
- * Walks with W (and Shift) to within `stop` metres of a point, outdoors or in a room, round walls and people.
+ * Takes the skis off and walks with W (and Shift) to within `stop` metres of a point, outdoors or in a room, round walls and people.
  * `cond` runs in the page and ends the walk early when it is true. Returns { end: "there" | "cond", seconds }; throws,
  * saying where the player stands, when they are stuck or `max` seconds have passed.
  */
@@ -189,6 +216,8 @@ export async function walk(page, { x, z }, { stop = 1.2, run = true, max = 240, 
   await ready(page);
   const cover = await covered(page);
   if (cover) throw new Error(`walk: ${cover}`);
+  // skis turn with A and D, not with the camera
+  await wearSkis(page, false);
   const t0 = Date.now();
   const seconds = () => Math.round((Date.now() - t0) / 1000);
   const plan = () => page.evaluate(() => window.__play.walk.plan());
@@ -283,7 +312,10 @@ export async function skipScene(page) {
 /** Walks up to a quest giver (`herder`, `bartender`, `instructor`: `GiverId` in quests/defs.ts), presses E and skips their scene. Returns the ids on their wheel, or null. */
 export async function talk(page, giver) {
   await outdoors(page, "talk");
-  const who = await page.evaluate((g) => window.__leviQuests.giverNow(g, window.__levi.state), giver);
+  const who = await page.evaluate((g) => {
+    const quests = window.__leviQuests;
+    return quests.givers.some((q) => q.id === g) ? quests.giverNow(g, window.__levi.state) : null;
+  }, giver);
   if (!who) throw new Error(`talk: there is no giver called ${giver}`);
   const here = await place(page);
   if (Math.hypot(here.x - who.x, here.z - who.z) > 60) await goNear(page, who);
@@ -311,13 +343,15 @@ export async function handIn(page, giver, quest) {
   const money = () => page.evaluate(() => window.__levi.state.stats.money);
   const over = (id) => !window.__levi.state.quests?.active.some((q) => q.id === id);
   if (await page.evaluate(over, quest)) throw new Error(`handIn: the player is not on ${quest}`);
-  const before = await money();
-  await talk(page, giver);
-  if (!(await until(page, over, quest, 1000))) {
-    const left = await page.evaluate((id) => window.__leviQuests.log(window.__levi.state).active.find((q) => q.id === id)?.text, quest);
-    throw new Error(`handIn: ${giver} did not take ${quest}; it still says "${left}"`);
+  // one E hands in one quest, and with several ready the giver takes the oldest first
+  for (let i = 0; i < 3; i++) {
+    const before = await money();
+    const ids = await talk(page, giver);
+    if (await until(page, over, quest, 500)) return +((await money()) - before).toFixed(1);
+    if (ids) break;
   }
-  return +((await money()) - before).toFixed(1);
+  const left = await page.evaluate((id) => window.__leviQuests.log(window.__levi.state).active.find((q) => q.id === id)?.text, quest);
+  throw new Error(`handIn: ${giver} did not take ${quest}; it still says "${left}"`);
 }
 
 /** Walks to a venue's door and in with E. `venue` is an id from the world data, such as "v12". */
@@ -361,17 +395,33 @@ export async function counter(page) {
   return ids.map((id, i) => ({ id, label: labels[i], sub: subs[i], off: off[i] }));
 }
 
-/** Buys something from the open wheel, looking in its groups too. */
+/** Buys something from the open wheel, looking in its groups too. Throws when it has a price and no money was paid. */
 export async function buy(page, id) {
-  const { ids } = await wheel(page);
-  if (ids.includes(id)) return pick(page, id);
-  for (const group of ids.filter((q) => q.startsWith("group:"))) {
-    await pick(page, group);
-    if ((await wheel(page)).ids.includes(id)) return pick(page, id);
+  await ready(page);
+  const shows = async () => (await wheel(page)).ids.includes(id);
+  const back = async () => {
     await page.keyboard.press("Escape");
     await sleep(400);
+  };
+  // a counter stays open after a purchase, inside the group it came from
+  if ((await wheel(page)).group && !(await shows())) await back();
+  const { ids } = await wheel(page);
+  for (const group of ids.filter((q) => q.startsWith("group:"))) {
+    if (await shows()) break;
+    await pick(page, group);
+    if (!(await shows())) await back();
   }
-  throw new Error(`buy: nobody sells ${id} here, only ${ids.join(", ")}`);
+  if (!(await shows())) throw new Error(`buy: nobody sells ${id} here, only ${ids.join(", ")}`);
+  const now = await wheel(page);
+  const price = now.subs[now.ids.indexOf(id)];
+  await page.evaluate(() => window.__play.till.watch());
+  try {
+    await pick(page, id);
+    if (/€/.test(price) && !(await until(page, () => window.__play.till.paid, null, 1000)))
+      throw new Error(`buy: ${id} (${price}) was picked, but nothing was paid; last message: ${await page.evaluate(() => window.__play.toasts.at(-1)?.text)}`);
+  } finally {
+    await page.evaluate(() => window.__play.till.close());
+  }
 }
 
 /** Leaves the room through its exit, without the jacket when it is still in a club's coat check (the game asks for a second E). */
@@ -385,11 +435,21 @@ export async function leave(page) {
 
 /** Puts the skis on (or takes them off) with C. */
 export async function wearSkis(page, on = true) {
-  const want = on ? "ski" : "walk";
-  const mode = () => page.evaluate(() => window.__levi.state.player.mode);
-  if ((await mode()) === want) return;
+  const now = () =>
+    page.evaluate(() => {
+      const { player, stats } = window.__levi.state;
+      return { mode: player.mode, butt: !!player.butt, own: !!stats.hasSkis };
+    });
+  const before = await now();
+  // without skis C starts a slide on the backside, which the game also calls "ski"
+  if (on && !before.own) throw new Error("wearSkis: the player has no skis (state.stats.hasSkis)");
+  if ((before.mode === "ski" && !before.butt) === on) return;
   await page.keyboard.press("KeyC", { delay: 90 });
-  if (!(await until(page, (m) => window.__levi.state.player.mode === m, want, 4000))) throw new Error(`wearSkis: C left the player in mode ${await mode()}`);
+  const done = (on) => {
+    const { mode, butt } = window.__levi.state.player;
+    return on ? mode === "ski" && !butt : mode !== "ski";
+  };
+  if (!(await until(page, done, on, 2000))) throw new Error(`wearSkis: C left the player in mode ${(await now()).mode}`);
 }
 
 /** The middle of a piste from the top down, as [x, z] points about `step` metres apart. */
@@ -419,7 +479,10 @@ export async function ski(page, line, { top = 13, max = 120, cond = null } = {})
   await ready(page);
   const t0 = Date.now();
   const seconds = () => Math.round((Date.now() - t0) / 1000);
-  await page.evaluate(([line, top]) => window.__play.ski.start(line, top), [line, top]);
+  if (!(await page.evaluate(() => window.__levi.state.player.mode === "ski" && !window.__levi.state.player.butt)))
+    throw new Error("ski: the skis are not on; wearSkis(page) first");
+  if (!(await page.evaluate(([line, top]) => window.__play.ski.start(line, top), [line, top])))
+    throw new Error(`ski: the player is already at the end of the line, at ${at(await place(page))}`);
   try {
     let last = null;
     let still = 0;

@@ -1,5 +1,5 @@
 // Builds the real world from public/world in the game's order. Install the browser stubs (helpers/browser.mjs) first.
-// It has no tree trunks: the game plants from a mask drawn on a browser canvas, and one pixel drawn differently plants
+// It has no forest: the game plants from a mask drawn on a browser canvas, and one pixel drawn differently can plant
 // other trees. Ground that is clear here can still be full of trees, so look at a picture of it too (the `look` skill).
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";

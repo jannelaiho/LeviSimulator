@@ -1,6 +1,7 @@
 import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml } from "./promptHtml";
+import { promptSpot } from "./promptSpot";
 import { stripEmoji } from "./theme";
 import { PHONE, TOUCH } from "./device";
 import { backAt, isBeat, joinAt, nextAt, takeTurn } from "./toastQueue";
@@ -178,12 +179,30 @@ export class Hud {
     this.placeT = now;
     this.placedWheel = wheel;
     const touch = document.documentElement.classList.contains("touch");
+    const chat = document.querySelector<HTMLElement>(".net-chat");
+    const chatUp =
+      !!chat && chat.offsetParent !== null && [...chat.children].some((c) => (c as HTMLElement).offsetHeight > 0 && getComputedStyle(c).opacity !== "0");
+    const chatRight = chatUp ? chat.getBoundingClientRect().right : 0;
+    const ph = document.querySelector<HTMLElement>(touch ? ".ph.show,.vc-pip.show" : ".ph.show");
+    const pr = ph ? ph.getBoundingClientRect() : null;
     if (!touch) {
       const vis = (e: HTMLElement | null) => !!e && e.offsetParent !== null && getComputedStyle(e).display !== "none";
       const gapTo = (e: HTMLElement) => innerHeight - e.getBoundingClientRect().top;
       const subs = document.querySelector<HTMLElement>(".subs");
       const subH = subs && !subs.classList.contains("off") && subs.childElementCount ? gapTo(subs) : 0;
-      const pb = Math.max(84, Math.round(subH + 6));
+      const slot = document.querySelector<HTMLElement>(".hud-equip")?.getBoundingClientRect();
+      const beside = !!pr && pr.width > 0;
+      const spot = promptSpot({
+        most: beside ? pr.left - 40 : Math.min(880, innerWidth - 460),
+        height: innerHeight,
+        centre: beside ? pr.left / 2 : innerWidth / 2,
+        bottom: Math.max(84, Math.round(subH + 6)),
+        chat: beside ? 0 : chatRight,
+        slot: slot?.width ? slot : null,
+      });
+      const pb = spot.bottom;
+      const pmw = `${spot.width}px`;
+      if (this.prompt.style.maxWidth !== pmw) this.prompt.style.maxWidth = pmw;
       const pbs = pb === 84 ? "" : `${pb}px`;
       if (this.prompt.style.bottom !== pbs) this.prompt.style.bottom = pbs;
       let tb = Math.max(128, pb + 44);
@@ -197,14 +216,10 @@ export class Hud {
       if (this.toasts.style.top !== tts) this.toasts.style.top = tts;
     }
     let w = "";
-    const chat = document.querySelector<HTMLElement>(".net-chat");
-    if (chat && chat.offsetParent !== null && [...chat.children].some((c) => (c as HTMLElement).offsetHeight > 0 && getComputedStyle(c).opacity !== "0")) {
-      const r = chat.getBoundingClientRect();
-      const free = innerWidth - 2 * (r.right + 12);
+    if (chatUp) {
+      const free = innerWidth - 2 * (chatRight + 12);
       w = `${Math.round(Math.max(320, Math.min(560, free)))}px`;
     }
-    const ph = document.querySelector<HTMLElement>(touch ? ".ph.show,.vc-pip.show" : ".ph.show");
-    const pr = ph ? ph.getBoundingClientRect() : null;
     let left = "",
       right = "",
       pleft = "";
@@ -222,9 +237,6 @@ export class Hud {
     if (this.toasts.style.left !== left) this.toasts.style.left = left;
     if (this.toasts.style.right !== right) this.toasts.style.right = right;
     if (this.prompt.style.left !== pleft) this.prompt.style.left = pleft;
-    const pmw =
-      !touch && (w || pleft) ? `${Math.round(pleft ? pr!.left - 40 : Math.max(320, innerWidth - 2 * (chat!.getBoundingClientRect().right + 12)))}px` : "";
-    if (this.prompt.style.maxWidth !== pmw) this.prompt.style.maxWidth = pmw;
     if (wheel && this.cur?.t.after) this.holdCur();
     this.pump();
     const ci = document.querySelector<HTMLElement>(".net-chat-in");

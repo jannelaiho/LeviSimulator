@@ -204,13 +204,15 @@ function paintSnowCannon(m: THREE.ShaderMaterial): void {
   );
 }
 
+/** Small enough that a face still shows behind it. */
 function paintBreath(m: THREE.ShaderMaterial): void {
+  m.vertexShader = swap(m.vertexShader, "uScale * aSize / d", "uScale * aSize * 0.45 / d");
   paint(
     m,
     `
   float a = puff((gl_PointCoord - 0.5) * vec2(2.0, 2.4), vId * 40.0, clamp(1.0 - vA * 2.6, 0.0, 1.0)) * 0.84;
   if (a < 0.22) discard;
-  gl_FragColor = vec4(mix(uAirShade, uAirLit, 0.7) + vFlood, a);
+  gl_FragColor = vec4(uFlake * 0.85 + vFlood, a);
   #include <fog_linear_fragment>`,
     `${PUFF_F}${SCRAP_PARS}`,
   );

@@ -42,6 +42,7 @@ ok(!on("<b>E</b>: Let go · 3 places free"), "news after a tap label still shows
 ok(!on("<b>E</b>: Open · <b>M</b>: map"), "a key without a button still shows");
 ok(!on("IN THE LAKE! · <b>E</b>: climb"), "a line that starts with news still shows");
 ok(!on("<b>E</b>: Get out · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> reverse", "<b>E</b>: Get out"), "news after a hold on another button still shows");
+ok(!on("<b>Hold E</b>: Host a car race · Stuck! <b>S</b> reverse", "<b>Hold E</b>: Host a car race"), "a stuck car at a race start still tells how to get out");
 
 {
   const brief = g.touchText(g.GUIDE_BRIEF);
@@ -75,10 +76,12 @@ ok(!on("<b>E</b>: Get out · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> revers
   const log = [];
   const keys = new g.ActionKeys([]);
   let t = 100;
+  let busy = false;
   const scene = (actions, held) => {
     const offs = [
       g.roundScoop(
         () => true,
+        () => !busy,
         () => !!log.push("scoop"),
       ),
       ...actions,
@@ -99,6 +102,12 @@ ok(!on("<b>E</b>: Get out · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> revers
   ok(scene([], 0.1).startsWith("scoop"), "in a round a tap scoops");
   ok(scene([door], 0.1).startsWith("door"), "a door in reach comes before the scoop");
   ok(scene([give], 0.1).startsWith("scoop"), "a friend beside the player does not take the button from the scoop");
+  const talk = act("talk", g.PRIORITY.talk, { at: (q) => ({ x: q.player.x, z: q.player.z - 1 }) });
+  ok(scene([talk], 0.1).startsWith("scoop"), "a villager beside the player does not take the button from the scoop");
+  ok(scene([talk, door], 0.1).startsWith("door"), "a door still comes first with a villager near");
+  busy = true;
+  ok(scene([talk], 0.1).startsWith(" /"), "a tap in the middle of a scoop talks to nobody");
+  busy = false;
   ok(scene([pick], 0.1).startsWith("scoop") && scene([pick], 0.8).startsWith("pick"), "with a thing in reach a tap scoops and a hold picks it up");
 }
 process.exit(bad ? 1 : 0);

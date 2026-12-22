@@ -386,9 +386,11 @@ if (uStreetBox.w > 0.5 && kind != 4) {
     float mh = 0.0, mhR = 0.0;
     if (kind <= 1 && inV > 0.5) {
       float cell = floor(v / 43.0);
-      float h1 = hsh(vec2(cell * 1.7 + float(kind) * 13.0, hw * 3.1));
+      // an interpolated value is not exact, and the hash turns the last bits into noise
+      float hwR = floor(hw * 20.0 + 0.5) / 20.0;
+      float h1 = hsh(vec2(cell * 1.7 + float(kind) * 13.0, hwR * 3.1));
       if (h1 < 0.5) {
-        vec2 c0 = vec2((hsh(vec2(cell, 7.3 + hw)) - 0.5) * hw * 0.9, (cell + 0.25 + 0.5 * hsh(vec2(cell, 3.1))) * 43.0);
+        vec2 c0 = vec2((hsh(vec2(cell, 7.3 + hwR)) - 0.5) * hw * 0.9, (cell + 0.25 + 0.5 * hsh(vec2(cell, 3.1))) * 43.0);
         float dm = length(vec2(ax, v) - c0);
         float aa = max(fwidth(dm), 0.01);
         mh = (1.0 - smoothstep(0.31 - aa, 0.31 + aa, dm)) * (0.86 + 0.14 * step(0.5, fract(dm * 16.0)));

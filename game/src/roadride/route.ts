@@ -117,6 +117,113 @@ export function approach(pts: readonly Pt[], stop: Pt, meters: number): Pt[] {
   return out.reverse();
 }
 
+/** The ride drives this far right of the middle of the road. */
+export const LANE_M = 1.6;
+/** a parked car is passed with this much air */
+const AIR_M = 0.4;
+/** metres in which the ride moves over, and back again */
+const SWERVE_M = 18;
+/** farther from the middle than this is the snowbank */
+const VERGE_M = 3;
+const ON_ROAD_M = 8;
+
+export interface Parked {
+  x: number;
+  z: number;
+  yaw: number;
+  /** half width, length ahead and length behind */
+  foot: readonly [number, number, number];
+}
+
+interface Block {
+  from: number;
+  to: number;
+  left: number;
+  right: number;
+}
+
+interface Swerve {
+  from: number;
+  to: number;
+  lane: number;
+}
+
+/** Which side of the road the ride keeps to, metre by metre, so that it goes round what is parked there. */
+export class Lanes {
+  private readonly swerves: Swerve[] = [];
+
+  constructor(track: Track, ride: Parked["foot"], parked: readonly Parked[]) {
+    const blocks: Block[] = [];
+    for (const p of parked) {
+      const b = blockOf(track, ride, p);
+      if (b) blocks.push(b);
+    }
+    blocks.sort((a, b) => a.from - b.from);
+    // cars too near each other to go back to the lane in between are passed in one go
+    for (let i = 0; i < blocks.length; ) {
+      const group = [blocks[i]];
+      let to = blocks[i].to;
+      for (i++; i < blocks.length && blocks[i].from - to < SWERVE_M * 2; i++) {
+        group.push(blocks[i]);
+        to = Math.max(to, blocks[i].to);
+      }
+      const lane = freeLane(group);
+      if (lane !== LANE_M) this.swerves.push({ from: group[0].from, to, lane });
+    }
+  }
+
+  /** metres right of the middle */
+  at(m: number): number {
+    for (const s of this.swerves) {
+      const k = Math.min((m - s.from) / SWERVE_M + 1, (s.to - m) / SWERVE_M + 1);
+      if (k <= 0) continue;
+      const u = Math.min(1, k);
+      return LANE_M + (s.lane - LANE_M) * u * u * (3 - 2 * u);
+    }
+    return LANE_M;
+  }
+}
+
+function blockOf(track: Track, ride: Parked["foot"], p: Parked): Block | null {
+  const at = { x: 0, z: 0, yaw: 0 };
+  const mid = (p.foot[1] - p.foot[2]) / 2;
+  const x = p.x - Math.sin(p.yaw) * mid;
+  const z = p.z - Math.cos(p.yaw) * mid;
+  let m = 0;
+  let near = Infinity;
+  for (let s = 0; s <= track.total; s++) {
+    track.at(s, at);
+    const d = Math.hypot(at.x - x, at.z - z);
+    if (d < near) {
+      near = d;
+      m = s;
+    }
+  }
+  if (near > ON_ROAD_M) return null;
+  track.at(m, at);
+  const side = (x - at.x) * Math.cos(at.yaw) - (z - at.z) * Math.sin(at.yaw);
+  const sin = Math.abs(Math.sin(p.yaw - at.yaw));
+  const cos = Math.abs(Math.cos(p.yaw - at.yaw));
+  const half = (p.foot[1] + p.foot[2]) / 2;
+  const across = p.foot[0] * cos + half * sin + ride[0] + AIR_M;
+  const lengthways = half * cos + p.foot[0] * sin;
+  return { from: m - lengthways - ride[1], to: m + lengthways + ride[2], left: side - across, right: side + across };
+}
+
+/** The lane nearest to the usual one that is clear of all of them; the usual one when there is no way past. */
+function freeLane(group: readonly Block[]): number {
+  let best = LANE_M;
+  let shift = Infinity;
+  const free = (lane: number) => group.every((b) => lane <= b.left || lane >= b.right);
+  for (const lane of [LANE_M, ...group.flatMap((b) => [b.left, b.right])]) {
+    const d = Math.abs(lane - LANE_M);
+    if (d >= shift || Math.abs(lane) > VERGE_M || !free(lane)) continue;
+    best = lane;
+    shift = d;
+  }
+  return best;
+}
+
 export type Kind = "bus" | "taxi";
 
 export const FILM = { bus: { seconds: 20, meters: 180 }, taxi: { seconds: 16, meters: 210 } } as const;

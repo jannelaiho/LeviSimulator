@@ -5,7 +5,7 @@ import { bindHoldSkip } from "../cutscene/holdSkip";
 import { busDrive } from "../events/busRoute";
 import type { SimState } from "../sim";
 import type { PropVehicle } from "../npc/vehicles";
-import { advance, approach, FILM, type Going, type Kind, rounded, type Spot, Track, watch } from "./route";
+import { advance, approach, FILM, type Going, type Kind, Lanes, rounded, type Spot, Track, watch } from "./route";
 import { freezeInput } from "../player/freezeInput";
 
 /** seconds at the start in which keys do not skip, so the key that picked the ride cannot end it */
@@ -18,17 +18,20 @@ const LINE_S = 8;
 const PASS_M = 4;
 /** no car may stand where the ride appears */
 const CLEAR_M = 30;
+/** and none may lead it down the road, or a slow one would hold the film up */
+const LEAD_M = 20;
 const TOP_V = 25;
 const SIGHT_M = 40;
 /** behind a car that does not move, the film ends after this many times its length */
 const PATIENCE = 1.5;
 const AXLE_M = 2;
-const LANE_M = 1.6;
 const LOOKS: Record<Kind, { type: number; color: string }> = { bus: { type: 2, color: "#2f6f4f" }, taxi: { type: 1, color: "#e8c53a" } };
 
-const keepRight = (p: { x: number; z: number; yaw: number }): void => {
-  p.x += Math.cos(p.yaw) * LANE_M;
-  p.z -= Math.sin(p.yaw) * LANE_M;
+const keepLane = (p: { x: number; z: number; yaw: number }, lanes: Lanes, m: number): void => {
+  const lane = lanes.at(m);
+  p.x += Math.cos(p.yaw) * lane;
+  p.z -= Math.sin(p.yaw) * lane;
+  p.yaw -= Math.atan(lanes.at(m + 0.5) - lanes.at(m - 0.5));
 };
 
 const LINES: Record<Kind, string> = {
@@ -40,6 +43,7 @@ interface Run {
   kind: Kind;
   s: SimState;
   track: Track;
+  lanes: Lanes;
   t: number;
   dur: number;
   going: Going;
@@ -105,7 +109,14 @@ export default defineFeature("roadride", {
       car.box = ctx.npcs.traffic.kindFootprint(kind, look.color);
       car.active = true;
       tracks[kind].at(0, at);
-      ctx.npcs.traffic.clearAround(at.x, at.z, CLEAR_M);
+      const { traffic } = ctx.npcs;
+      traffic.clearAround(at.x, at.z, CLEAR_M);
+      for (let m = 0; m < tracks[kind].total; m += LEAD_M) {
+        tracks[kind].at(m, at);
+        traffic.clearAround(at.x, at.z, LEAD_M, at.yaw);
+      }
+      const parked = traffic.solids.map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, foot: traffic.kindFootprint(c.kind, c.color) }));
+      const lanes = new Lanes(tracks[kind], car.box, parked);
       film.open();
       film.say(LINES[kind], undefined, LINE_S);
       const track = tracks[kind];
@@ -116,7 +127,7 @@ export default defineFeature("roadride", {
       track.at(0, at);
       const yaw = at.yaw;
       return new Promise<void>((resolve) => {
-        run = { kind, s, track, t: 0, dur: FILM[kind].seconds, going: { m: 0, v: TOP_V }, yaw, cut, done: resolve };
+        run = { kind, s, track, lanes, t: 0, dur: FILM[kind].seconds, going: { m: 0, v: TOP_V }, yaw, cut, done: resolve };
       });
     }
 
@@ -145,7 +156,7 @@ export default defineFeature("roadride", {
       film.frame(dt, bound.hold.holding);
       const u = advance(r.going, r.track.total, r.dur, r.t > dt ? ctx.npcs.traffic.roomAhead(car, SIGHT_M) : SIGHT_M, dt);
       r.track.at(r.going.m, at);
-      keepRight(at);
+      keepLane(at, r.lanes, r.going.m);
       const y = world.heightAt(at.x, at.z);
       car.v = r.going.v;
       car.x = at.x;

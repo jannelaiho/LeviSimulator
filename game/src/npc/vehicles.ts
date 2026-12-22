@@ -335,9 +335,11 @@ function sideReach(
 }
 
 export class Vehicles {
-  clearAround(x: number, z: number, r: number): void {
+  /** With a `yaw`, only what is heading that way. */
+  clearAround(x: number, z: number, r: number, yaw?: number): void {
     for (const car of this.list) {
       if (!car.active || dist2(car.x - x, car.z - z) >= r) continue;
+      if (yaw !== undefined && Math.abs(angDiff(yaw, car.yaw)) > Math.PI / 2) continue;
       if (car.slot! >= 0) {
         if (this.fleet) this.fleet.slots[car.slot!].held = false;
         this.detach(car);

@@ -1,14 +1,18 @@
 import { build } from "./helpers/build.mjs";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/roadride/route.ts";`,
+    contents: `export * from "./src/roadride/route.ts"; export { Vehicles } from "./src/npc/vehicles.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
   bundle: true,
   format: "esm",
   platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });
@@ -120,5 +124,63 @@ const behind = ride((t) => 32 + 9 * t);
 check(behind.least > 1 && behind.m > 209, `behind a slower car the ride keeps back (${behind.least.toFixed(1)} m) and still arrives`);
 const stuck = ride(() => 60);
 check(stuck.least > 1 && stuck.m < 60, "behind a car that stands still the ride stops");
+
+const CAR = [0.93, 2.38, 2.35];
+const BUS = [1.28, 6.51, 6.13];
+const north = new m.Track([
+  [0, 0],
+  [0, -200],
+]);
+// how close the ride's box comes to a car parked square to the road, 0 or less when they touch
+const closest = (lanes, foot, cars) => {
+  let least = Infinity;
+  for (let s = 0; s <= 200; s += 0.25)
+    for (const c of cars) {
+      const ahead = Math.abs(-c.z - s) - c.foot[1] - foot[1];
+      least = Math.min(least, Math.max(ahead, Math.abs(c.x - lanes.at(s)) - c.foot[0] - foot[0]));
+    }
+  return least;
+};
+const parkedAt = (x, s, yaw = 0) => ({ x, z: -s, yaw, foot: CAR });
+const plain = new m.Lanes(north, CAR, [parkedAt(-1.8, 60), parkedAt(30, 90)]);
+check(
+  [0, 60, 90, 200].every((s) => plain.at(s) === m.LANE_M),
+  "a car parked on the other side, or off the road, moves nobody over",
+);
+for (const [name, foot] of [
+  ["taxi", CAR],
+  ["bus", BUS],
+])
+  for (const x of [0.4, 1.6, 2.6]) {
+    const cars = [parkedAt(x, 100)];
+    const lanes = new m.Lanes(north, foot, cars);
+    const gap = closest(lanes, foot, cars);
+    check(
+      gap > 0.2 && lanes.at(60) === m.LANE_M && lanes.at(140) === m.LANE_M,
+      `the ${name} goes round a car parked ${x} m right of the middle (${gap.toFixed(1)} m of air) and back`,
+    );
+  }
+const row = [parkedAt(1.6, 80), parkedAt(2.2, 100), parkedAt(1.2, 125)];
+check(closest(new m.Lanes(north, BUS, row), BUS, row) > 0.2, "a row of parked cars is passed in one go");
+const shut = new m.Lanes(north, BUS, [parkedAt(-1.4, 100), parkedAt(1.4, 100)]);
+check(shut.at(100) === m.LANE_M, "with no way past the ride keeps its lane");
+let jolt = 0;
+const swerving = new m.Lanes(north, BUS, [parkedAt(1.6, 100)]);
+for (let s = 0; s < 200; s += 0.25) jolt = Math.max(jolt, Math.abs(swerving.at(s + 0.25) - swerving.at(s)) / 0.25);
+check(jolt < 0.3, `it moves over gently (${jolt.toFixed(2)} m sideways per metre)`);
+
+const V = m.Vehicles.prototype;
+const npc = (z, yaw = 0, v = 8, x = 0) => ({ active: true, type: 1, slot: -1, wreck: null, x, z, yaw, v });
+const road2 = [npc(-20), npc(-20, Math.PI, 8, -2), npc(-90)];
+V.clearAround.call({ list: road2 }, 0, 0, 30, 0);
+check(road2.map((c) => c.active).join() === "false,true,true", "the road is cleared of what would lead the ride, not of what comes towards it or is far off");
+V.clearAround.call({ list: road2 }, 0, 0, 30);
+check(road2.map((c) => c.active).join() === "false,false,true", "where the ride appears nothing stays");
+const me = { ...npc(0), box: CAR };
+const room = (list) => V.roomAhead.call({ list, groomers: [], police: null, props: [me], roomTo: V.roomTo }, me, 40);
+check(room([]) === 40, "an empty road has room as far as one looks");
+const lead = room([npc(-20)]);
+check(lead > 14 && lead < 16, `a car 20 m ahead leaves ${lead.toFixed(1)} m`);
+check(room([npc(-20, 0, 8, 4)]) === 40 && room([npc(20)]) === 40, "one beside the lane or behind takes no room");
 
 process.exit(failures ? 1 : 0);

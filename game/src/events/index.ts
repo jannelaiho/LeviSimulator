@@ -1,4 +1,3 @@
-import { escapeHtml } from "../ui/hud";
 import { wxPanelLines } from "../weather/runtime";
 import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
@@ -77,6 +76,7 @@ import { onTouch } from "../ui/touchTexts";
 import { TOUCH } from "../ui/device";
 import { PING_HERE, pingPlace } from "../social/pingPlace";
 import { racePanel } from "../ui/racePanel";
+import { escapeHtml } from "../ui/hud";
 import { raceActions } from "./raceActions";
 import { nightNow } from "../render/weather";
 

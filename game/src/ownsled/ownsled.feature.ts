@@ -2,7 +2,7 @@ import { audio } from "../audio";
 import { owns } from "../cabins/catalogue";
 import { type AppContext, defineFeature } from "../features/context";
 import { VEHICLES } from "../net/protocol";
-import { PRIORITY, registerAction } from "../player/actions";
+import { actionById, PRIORITY, registerAction } from "../player/actions";
 import type { MenuEntry } from "../sim/items";
 import { hourOfDay } from "../sim/state";
 import type { SimState } from "../sim/types";
@@ -10,16 +10,15 @@ import { currentVehicle } from "../sim/vehicle";
 import { addCounterExtra } from "../ui/counterExtras";
 import { SledBed } from "./bed";
 import { isSledPaint, SLED_PAINTS } from "./paints";
+import { offerMending } from "./mend";
 import { ParkedSleds } from "./parked";
 import {
   buySled,
-  canMend,
   cleanSled,
   fetchPrice,
   fetchSled,
   isMoving,
   keepSled,
-  mendSled,
   ownVehicle,
   RESCUE_PRICE,
   type SledDeal,
@@ -131,30 +130,24 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
       },
     }),
   );
-  const wreckAt = (s: SimState): Place | null => {
-    const v = ownVehicle(s);
-    if (!v || !onFoot(s)) return null;
-    const p = places.find((q) => owns(s, q.cabin) && canMend(s, q.spot));
-    if (!p) return null;
-    const near = ctx.drive.targetAt(s);
-    return near && near.x === v.x && near.z === v.z ? p : null;
-  };
-  ctx.onDispose(
-    registerAction({
-      id: "ownsled:mend",
-      // the same place and label as the plain "vehicle" action, so the higher priority decides
-      priority: PRIORITY.vehicle + 1,
-      label: (s) => (wreckAt(s) ? `Drive the ${SLED_NAME} (wrecked)` : null),
-      at: (s) => ctx.drive.targetAt(s),
-      run: (s, commands) => ctx.drive.eRun(s, commands),
-      holdLabel: (s) => (wreckAt(s) ? `Have it mended (€${RESCUE_PRICE})` : null),
-      hold: (s) => {
-        const p = wreckAt(s);
-        if (p)
-          settle(s, mendSled(s, p.spot), RESCUE_PRICE, "The neighbour comes over with a welder and a flask. An hour's work, done in a minute. It runs again.");
+  let decorated = false;
+  ctx.onFrame("late", () => {
+    if (decorated) return;
+    const vehicle = actionById("vehicle");
+    if (!vehicle) return;
+    decorated = true;
+    offerMending(
+      vehicle,
+      {
+        spots: (s) => places.filter((p) => owns(s, p.cabin)).map((p) => p.spot),
+        near: (s) => (onFoot(s) ? ctx.drive.targetAt(s) : null),
+        busy: (s) => ctx.drive.brushLabel(s) !== null,
+        settle: (s, r) =>
+          void settle(s, r, RESCUE_PRICE, "The neighbour comes over with a welder and a flask. An hour's work, done in a minute. It runs again."),
       },
-    }),
-  );
+      () => ctx.state(),
+    );
+  });
   ctx.debug("ownsled", { places, rows, pick, sled: () => sledOf(ctx.state()), vehicle: () => ownVehicle(ctx.state()) });
 }
 

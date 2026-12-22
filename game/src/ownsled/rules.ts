@@ -110,13 +110,14 @@ export const fetchPrice = (s: SimState): number => {
 /** Down to walking pace. On its side it has to be pushed up first, which is also done with a held E. */
 export const canMend = (s: SimState, at: SledSpot): boolean => {
   const v = ownVehicle(s);
-  return !!v && v.damage >= 100 && !v.flip && standsAt(s, at) && driveOf(s).current !== v.id && !beingTowed(s, v) && s.stats.money >= RESCUE_PRICE;
+  return !!v && v.damage >= 100 && !v.flip && standsAt(s, at) && driveOf(s).current !== v.id && !beingTowed(s, v);
 };
 
 export function mendSled(s: SimState, at: SledSpot): SledDeal {
   const o = sledOf(s);
   const v = ownVehicle(s);
-  if (!o || !v || !canMend(s, at)) return { ok: false, why: s.stats.money < RESCUE_PRICE ? "money" : "unknown" };
+  if (!o || !v || !canMend(s, at)) return { ok: false, why: "unknown" };
+  if (s.stats.money < RESCUE_PRICE) return { ok: false, why: "money" };
   s.stats.money -= RESCUE_PRICE;
   repairVehicle(v);
   v.snow = v.screen = 0;

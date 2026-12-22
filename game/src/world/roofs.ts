@@ -11,7 +11,10 @@ export const PLAIN_UV = 0.5 / ATLAS;
 const ROOF_SNOW = artValue("roofSnow", { color: new THREE.Color("#eef3fa"), shade: new THREE.Color("#d5deea"), depth: null });
 export const SNOW = ROOF_SNOW.color;
 export const SNOW_SHADE = ROOF_SNOW.shade;
-const snowDepth = (pitch: number): number => ROOF_SNOW.depth ?? (pitch > 38 ? 0.22 : pitch > 20 ? 0.3 : 0.4);
+const todaysSnow = (pitch: number): number => (pitch > 38 ? 0.22 : pitch > 20 ? 0.3 : 0.4);
+const snowDepth = (pitch: number): number => ROOF_SNOW.depth ?? todaysSnow(pitch);
+/** How much more snow an art style draws on a roof than the game counts on. */
+export const deeperSnow = (pitch: number): number => snowDepth(pitch) - todaysSnow(pitch);
 const UNDERSIDE = new THREE.Color("#2a1e16");
 
 export class Builder {
@@ -92,6 +95,9 @@ export interface RoofInfo {
   gables: GableInfo[];
   ridgeY: number;
   ridge?: number[];
+  deeper?: number;
+  /** Moves a point on the planned roof to the roof an art style draws. */
+  bend?(pos: number[], i: number): void;
 }
 
 export interface RoofStyle {

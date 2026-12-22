@@ -1,5 +1,6 @@
 import { artOnSky, artScreen } from "../art/hooks";
 import * as THREE from "three";
+import { STYLE_L } from "../render/style";
 import { sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
@@ -8,12 +9,7 @@ import { CharacterBatch, FEAT, newPose, type Look, type RestPose } from "../npc/
 import { bareLook, makeLook, playerLook, type Outfit } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
-import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
-
-import { BeastBatch } from "../npc/beast/batch";
-import { REINDEER_COATS } from "../npc/beast/coats";
-import { loadBeasts } from "../npc/beast/data";
-import { BEAST_STANCES } from "./beastStances";
+import { showBeasts } from "./beastShow";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "../npc/body/cast";
 import { loadBody } from "../npc/body/mesh";
@@ -58,24 +54,7 @@ function dressed(l: Look, wear: string | undefined): Look {
 const items: THREE.Object3D[] = [];
 const set = q.get("set") ?? "beasts";
 if (set === "beasts") {
-  await loadBeasts();
-  const acts = (q.get("act") ?? "stand").split(",");
-  const batch = new BeastBatch("reindeer", 24, "gallery-beasts");
-  batch.begin();
-  acts.forEach((act, i) => {
-    const world = new THREE.Matrix4()
-      .makeRotationY(Number(pick("yaw", i) ?? 1.2))
-      .setPosition((i - (acts.length - 1) / 2) * (Number(q.get("gap")) || 2.6), 0, 0);
-    batch.add(
-      world,
-      BEAST_STANCES[act](Number(pick("at", i)) || 0),
-      REINDEER_COATS[Number(pick("coat", i)) || 0],
-      Number(pick("wears", i) ?? 3),
-      Number(pick("lod", i)) || 0,
-    );
-  });
-  batch.end();
-  scene.add(batch.group);
+  await showBeasts(scene, q);
 } else if (set === "sleigh") {
   items.push(new THREE.Mesh(sleigh(), mat));
 } else if (set === "vehicles") {
@@ -89,7 +68,7 @@ if (set === "beasts") {
   const jet = new Jet(holder);
   jet.place(0, 0, 0, 0, 0, 0, 0, 0);
   items.push(holder);
-} else if (set === "people") {
+} else {
   const batch = new CharacterBatch(24, "gallery-people");
   const outfits: Outfit[] = q.get("o") ? (q.get("o")!.split(",") as Outfit[]) : ["ski", "street", "local", "kid", "ski", "street", "local", "street"];
   const n = Number(q.get("n")) || 6;
@@ -151,8 +130,6 @@ if (set === "beasts") {
   });
   batch.end();
   scene.add(batch.group);
-} else {
-  for (const geo of [hareGeo, foxGeo, wolverineGeo, dogGeo]) items.push(new THREE.Mesh(geo(), mat));
 }
 items.forEach((o, i) => {
   o.position.x = (i - (items.length - 1) / 2) * (set === "vehicles" ? 5 : 1.6);
@@ -171,6 +148,10 @@ if (screen) {
     twilight: 0,
     sun: 1,
     cloud: 0,
+    snow: 0,
+    wind: 0,
+    blizzard: 0,
+    haze: new Float32Array(4),
     uniforms: {},
     stars: {},
     hemi: new THREE.HemisphereLight(),
@@ -191,7 +172,7 @@ if (screen) {
     time: 1,
     dt: 0,
     focus: new THREE.Vector3(),
-    lightSteps: none,
+    lightSteps: STYLE_L,
     rim: none,
     bloom: null,
     picture: null,

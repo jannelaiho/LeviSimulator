@@ -7,6 +7,7 @@ import { remoteSled } from "../net/remotes";
 import { quality } from "../render/quality";
 import type { LightSource } from "../world/lights";
 import { joinFromWire, joinToWire, JK } from "../bus/wire";
+import { artMaterial } from "../art/hooks";
 
 export interface JoinLocal {
   kind: number;
@@ -139,6 +140,7 @@ export class JoinView {
           fog: false,
         }),
       );
+      artMaterial("sparks", s.material);
       this.flames.push(s);
       this.group.add(s);
     }
@@ -229,7 +231,7 @@ export class JoinView {
 }
 
 const STICK_GEO = new THREE.CylinderGeometry(0.025, 0.03, 0.75, 6);
-const STICK_MAT = new THREE.MeshLambertMaterial({ color: 0x4a3220 });
+const STICK_MAT = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0x4a3220 }));
 
 let tex: THREE.Texture | null = null;
 function glowTex(): THREE.Texture {

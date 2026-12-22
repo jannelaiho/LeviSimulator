@@ -18,7 +18,7 @@ the arguments for tools/merge-pr.sh from the pull request itself:
 - a title that is not a "type: summary" commit subject (feat, fix, refactor, perf, test, docs, chore, build, ci), or
   that credits Claude, Copilot or another AI as author ("written by Claude", "generated with"), is refused: main gets
   the title as its commit subject;
-- a commit with a Co-authored-by trailer, a "generated with" line or an agent as its author is refused;
+- a commit with a Co-authored-by or Claude-Session trailer, a "generated with" line or an agent as its author is refused;
 - a change of comments alone in .ts, .mjs, .js and .py files, proved by tools/comment-only-check.mjs, merges once its
   T0 check has passed, with no review or test:pr record;
 - any other change needs a passing test:pr record (the comment `npm run test:pr` posts) and a posted
@@ -29,11 +29,19 @@ EOF2
 
 fail() {
   printf 'merge-ready: %s\n' "$*" >&2
+  reason_given=true
+  exit 2
+}
+
+# gh_list has named the failed call itself
+gh_failed() {
+  reason_given=true
   exit 2
 }
 
 refuse() {
   printf 'merge-ready: %s\n' "$*" >&2
+  reason_given=true
   exit 3
 }
 
@@ -46,8 +54,15 @@ unmet() {
 finish_unmet() {
   [ -z "$unmet" ] && return 0
   printf 'merge-ready: not merged; unmet requirements:%s\n' "$unmet" >&2
+  reason_given=true
   exit 3
 }
+
+# The workflow comments the last "merge-ready:" line, so a command that fails on its own still leaves a reason.
+reason_given=false
+trap 'status=$?; [ "$status" = 0 ] || [ "$reason_given" = true ] || printf "merge-ready: stopped by an unexpected error (exit %s); the run log shows it\n" "$status" >&2' EXIT
+GH_LIST_WHO=merge-ready
+. "$(dirname "$0")/gh-list.sh"
 
 pr=
 repo=
@@ -112,7 +127,8 @@ printf '%s\n' "$title" | grep -Eiq 'generated (with|by)|co-authored|anthropic|cl
 
 docs_only=true
 code_files_only=true
-for file in $(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" | jq -r '.[][].filename'); do
+files=$(gh_list "repos/$repo/pulls/$pr/files?per_page=100") || gh_failed
+for file in $(printf '%s\n' "$files" | jq -r '.[][].filename'); do
   case "$file" in
     *.md|.claude/skills/*|docs/*) ;;
     .github/workflows/*) unmet "the workflow token may not change workflows; the owner merges this one with tools/merge-pr.sh"; docs_only=false; code_files_only=false ;;
@@ -121,13 +137,14 @@ for file in $(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=10
   esac
 done
 
-commits=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits?per_page=100")
-if printf '%s\n' "$commits" | jq -r '.[][].commit.message' | grep -Eiq '^co-authored-by:|generated with'; then
-  unmet "a commit carries a Co-authored-by trailer or a \"generated with\" line; remove it and push again"
+commits=$(gh_list "repos/$repo/pulls/$pr/commits?per_page=100") || gh_failed
+if printf '%s\n' "$commits" | jq -r '.[][].commit.message' | grep -Eiq '^co-authored-by:|^claude-session:|generated with'; then
+  unmet "a commit carries a Co-authored-by trailer, a Claude-Session trailer or a \"generated with\" line; remove it and push again"
 fi
-# Agents' own identities: Claude Code's, and GitHub Copilot's coding agent.
+# Agents' own identities: Claude Code's, and GitHub Copilot's coding agent. Keep both patterns the same as in
+# tools/agent-commits.sh.
 if printf '%s\n' "$commits" | jq -r '.[][].commit | .author.email, .committer.email' |
-  grep -Eiqx 'noreply@anthropic\.com|[0-9]+\+copilot(-swe-agent)?(\[bot\])?@users\.noreply\.github\.com'; then
+  grep -Eiqx '[^ ]*@anthropic\.com|[0-9]+\+(claude|copilot(-swe-agent)?)(\[bot\])?@users\.noreply\.github\.com'; then
   unmet "a commit is authored or committed by an agent; commit as the person the agent works for and push again"
 fi
 
@@ -165,7 +182,8 @@ fi
 
 # tools/pr.sh posts this record when test:pr passes on a clean, committed head. The newest one counts; merge-pr.sh
 # checks that its commit, or its patch, is the head's.
-record=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq -r \
+comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed
+record=$(printf '%s\n' "$comments" | jq -r \
   '[.[][] | select((.body // "") | startswith("<!-- test:pr record -->"))
     | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
     | .body][-1] // ""')
@@ -175,7 +193,8 @@ tested_patch=$(printf '%s\n' "$record" | sed -n 's/^- Patch: `\([0-9a-f]\{40,64\
   unmet "no passing test:pr record; once the review is clean, run \`npm run test:pr\` from game/ on the pushed head (it posts the record)"
 # The latest verdict counts: a later "blocking findings" review overrides an earlier clean one. Markdown emphasis is
 # ignored, so "**Verdict:** no blocking findings" counts the same as the plain line.
-latest=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" | jq -c \
+reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || gh_failed
+latest=$(printf '%s\n' "$reviews" | jq -c \
   '[.[][] | select(.state == "COMMENTED" and ((.body // "") | gsub("[*_]"; "") | contains("Verdict:"))
     and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))][-1] // {}')
 reviewed_sha=

@@ -5,6 +5,7 @@ import { idlePose, seatedPose, skiPose } from "./anim";
 import { lodFor, slopeLife, unseen, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, HIP_H, type Look } from "./rig";
+import { RAISE_OUT } from "./skeleton";
 import { hash01, Rng } from "./rng";
 import { chairSeatOffset, LiftBoarding, type QueueSource } from "./boarding";
 import { dist2 } from "../sim/dist";
@@ -174,7 +175,7 @@ export class LiftRiders {
             pose.torsoPitch = 0.05;
             pose.shL = 2.5;
             pose.elbowL = 0.4;
-            pose.armOutL = -0.1;
+            pose.armOutL = -0.1 + RAISE_OUT;
             pose.poleL = 0;
             c.batch.add(gx, gy, gz, yaw, pose, look, lod);
             this.drawn++;

@@ -28,6 +28,8 @@ A branch rewritten since its last push (a rebase) is pushed with --force-with-le
 --merge-main (the default on claude/… branches) brings a branch that is behind the base up to date by merging the base in (committed as you, pushed with a
   plain push) instead of rebasing, so a branch that may not be force-pushed, such as a cloud session's claude/… one,
   is never rewritten. A conflict aborts the merge and lists the files, like the rebase path.
+Nothing is pushed while a commit on the branch has an agent as author or committer, or carries a Co-authored-by or
+  Claude-Session trailer or a "generated with" line; tools/agent-commits.sh fix rewrites them.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
@@ -131,7 +133,13 @@ case "$branch" in claude/*) merge_main=true ;; esac
 login=$(gh api user --jq .login)
 [ -n "$head_owner" ] || head_owner=$login
 
-existing=$(gh api "repos/$repo/pulls?state=open&head=$head_owner:$branch&base=$base" --jq '.[0] // empty')
+open_prs=$(gh api "repos/$repo/pulls?state=open&head=$head_owner:$branch")
+existing=$(printf '%s\n' "$open_prs" | jq -c --arg base "$base" 'map(select(.base.ref == $base))[0] // empty')
+if [ -z "$existing" ]; then
+  elsewhere=$(printf '%s\n' "$open_prs" | jq -r '.[0] // empty | "#\(.number) goes into \(.base.ref)"')
+  [ -z "$elsewhere" ] ||
+    fail "nothing was pushed: this branch's open pull request $elsewhere, not into $base (was its base changed?). Pass --base with that branch, or change the pull request's base first"
+fi
 if [ -z "$existing" ]; then
   [ -n "$title" ] || fail "--title is required to open a pull request"
   [ -n "$body_file" ] || fail "--body-file is required to open a pull request"
@@ -172,11 +180,13 @@ fi
 
 # An agent is never a commit's author or committer: a cloud session starts as Claude <noreply@anthropic.com>
 # until tools/set-git-identity.sh has run, and a rebase or amend recommits under whatever is configured.
-agent_commits=$(git -C "$root" log --format='%h %ae %ce' "$base_sha..HEAD" | grep -E ' noreply@anthropic\.com( |$)' || true)
-if [ -n "$agent_commits" ]; then
+status=0
+agent_commits=$(sh "$(dirname "$0")/agent-commits.sh" check "$base_sha") || status=$?
+if [ "$status" -eq 1 ] && [ -n "$agent_commits" ]; then
   printf '%s\n' "$agent_commits" >&2
-  fail "these commits are authored or committed by an agent; run tools/set-git-identity.sh --force, then rewrite them (git rebase --exec 'git commit --amend --no-edit --reset-author' $base_sha)"
+  fail "nothing was pushed: these commits credit an agent. Run tools/agent-commits.sh fix $base_sha, then run this again"
 fi
+[ "$status" -eq 0 ] || fail "nothing was pushed: tools/agent-commits.sh could not check the commits"
 
 body_with_issue=
 if [ -n "$body_file" ]; then

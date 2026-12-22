@@ -31,17 +31,24 @@ because the game builds its shaders, colours and models as its modules load. So:
 |---|---|
 | How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, `shaders.hillShade`, or three's chunks in `setup()` |
 | Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
+| Rooms indoors | `values.roomPlan` (wall colours, lamps), `materials.room`, `materials.roomSign`, `values.signOrder`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze` |
+| Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
+| Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks`; `shaders.villageLight`; `values.stormFogTint` |
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
 | Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog) |
 | Shadows, outlines, snow on roofs | `values` |
 | Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
+| Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |
 | Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body` |
+| Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `glass`, `bubbles`, `sparks`; `materials.lampPools` and `models.layHeadlights` for the light they throw; mission markers are `beacons` and `beaconIcons` |
+| Parked cars and other village props | `values.parkedPart`, `materials.props` |
 | Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`; see below |
 | Animals (`npc/beast`) | `materials.animals` |
+| The maps' own drawing (land, roads, runs, icons) | `values.map` |
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
 
-`onSky` and `onFrame` run every frame: allocate nothing in them.
+`onSky`, `onFrame` and `models.layHeadlights` run every frame: allocate nothing in them.
 
 In `ui.css`, put every rule inside `:root[data-art="<id>"] { … }` so it wins over the game's sheets. Phone and touch rules
 are `&.phone …` and `&.touch …` there. `@keyframes` and `@font-face` go outside the block, with the style's id in their name. A rule the

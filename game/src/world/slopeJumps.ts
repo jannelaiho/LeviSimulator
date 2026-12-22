@@ -1,5 +1,6 @@
 // Permanent snow kickers along the downhill pistes.
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { Pt, WorldFeatures } from "../types";
 import { at, distToPolyline, nearestDir } from "./polyline";
 import type { Heightfield } from "./terrain";
@@ -268,6 +269,7 @@ export class SlopeJumps {
     g.setIndex(idx);
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+    artMaterial("snowPiles", m.material);
     m.name = "slope-jumps";
     m.receiveShadow = true;
     m.castShadow = true;

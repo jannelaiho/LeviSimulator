@@ -1,8 +1,7 @@
 import * as THREE from "three";
+import { BEAST_FILES, BEASTS, type BeastKind } from "./list";
 
 type V3 = readonly [number, number, number];
-export const BEASTS = ["reindeer"] as const;
-export type BeastKind = (typeof BEASTS)[number];
 
 export const BONE = {
   hips: 0,
@@ -129,13 +128,9 @@ export function installBeast(kind: BeastKind, file: ArrayBuffer): BeastData {
   return data;
 }
 
-const files = (): Record<BeastKind, string> => ({
-  reindeer: new URL("./reindeer.bin", import.meta.url).href,
-});
-
 async function loadBeast(kind: BeastKind): Promise<void> {
   if (loaded.has(kind)) return;
-  const r = await fetch(files()[kind]);
+  const r = await fetch(BEAST_FILES[kind]());
   if (!r.ok) throw new Error(`animal body ${kind}: ${r.status}`);
   installBeast(kind, await r.arrayBuffer());
 }

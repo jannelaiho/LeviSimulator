@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Look, Pose } from "../../../../game/src/npc/rig";
 import { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../../../../game/src/npc/skeleton";
+import { artMaterial } from "../../../../game/src/art/hooks";
 
 const _s = new THREE.Vector3();
 const BODY = newBodyFrame(),
@@ -184,7 +185,7 @@ export function carriedPose(p: Pose, t: number): void {
 
 const lam = (color: THREE.ColorRepresentation, glow = 0.12) => {
   const c = new THREE.Color(color);
-  return new THREE.MeshLambertMaterial({ color: c, emissive: c.clone().multiplyScalar(glow) });
+  return artMaterial("things", new THREE.MeshLambertMaterial({ color: c, emissive: c.clone().multiplyScalar(glow) }));
 };
 let glowTex: THREE.Texture | null = null;
 function glowDot(): THREE.Texture {
@@ -202,7 +203,10 @@ function glowDot(): THREE.Texture {
   return glowTex;
 }
 export function glowSprite(color: THREE.ColorRepresentation, size: number): THREE.Sprite {
-  const m = new THREE.SpriteMaterial({ map: glowDot(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
+  const m = artMaterial(
+    "sparks",
+    new THREE.SpriteMaterial({ map: glowDot(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
+  );
   const s = new THREE.Sprite(m);
   s.scale.setScalar(size);
   s.renderOrder = 3;
@@ -517,7 +521,7 @@ export class Runway {
   constructor(parent: THREE.Object3D, len: number, wid: number) {
     const strip = new THREE.Mesh(
       new THREE.PlaneGeometry(wid, len).rotateX(-Math.PI / 2),
-      new THREE.MeshLambertMaterial({ color: 0x8a9099, emissive: 0x15181c }),
+      artMaterial("things", new THREE.MeshLambertMaterial({ color: 0x8a9099, emissive: 0x15181c })),
     );
     strip.receiveShadow = true;
     strip.renderOrder = -1;

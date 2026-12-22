@@ -33,7 +33,7 @@ writeFileSync(oldFile, oldSrc);
 const load = async (file, name) => {
   const out = await build({
     stdin: {
-      contents: `export * from ${JSON.stringify(file)}; export { BEASTS, installBeast } from ${JSON.stringify(join(game, "src/npc/beast/data.ts"))};`,
+      contents: `export * from ${JSON.stringify(file)}; export { BEASTS } from ${JSON.stringify(join(game, "src/npc/beast/list.ts"))}; export { installBeast } from ${JSON.stringify(join(game, "src/npc/beast/data.ts"))};`,
       resolveDir: game,
       loader: "ts",
     },

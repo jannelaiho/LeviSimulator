@@ -24,6 +24,7 @@ import {
   type Phase,
   type Take,
 } from "./rules";
+import { artMaterial } from "../art/hooks";
 
 declare module "../features/context" {
   interface Handles {
@@ -47,7 +48,7 @@ const COLORS: [number, number, number][] = [
 
 function buildDrone(): THREE.Group {
   const g = new THREE.Group();
-  const body = new THREE.MeshLambertMaterial({ color: "#2b2f36" });
+  const body = artMaterial("things", new THREE.MeshLambertMaterial({ color: "#2b2f36" }));
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.06), body);
   const arm2 = arm.clone();
   arm2.rotation.y = Math.PI / 2;
@@ -368,7 +369,10 @@ function createShow(ctx: AppContext): Show {
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
   const points = new THREE.Points(
     geo,
-    new THREE.PointsMaterial({ size: 3.2, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+    artMaterial(
+      "sparks",
+      new THREE.PointsMaterial({ size: 3.2, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+    ),
   );
   points.frustumCulled = false;
   points.visible = false;

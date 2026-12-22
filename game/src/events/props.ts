@@ -6,6 +6,7 @@ import { RED_NOSED_COATS } from "../npc/beast/coats";
 import { deerPose } from "../npc/beast/deer";
 import { newBeastPose } from "../npc/beast/pose";
 import { setThinSolids } from "../world/thinSolids";
+import { artMaterial } from "../art/hooks";
 
 export function protoGeo(parts: Part[]): THREE.BufferGeometry {
   const p = new Proto(parts);
@@ -87,7 +88,7 @@ export class InstBatch {
   }
 }
 
-const lambert = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+const lambert = () => artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));
 const snowMat = () => new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#2a3550") });
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -321,7 +322,7 @@ export class EventProps {
     this.group.name = "event-props";
     const lam = lambert();
     const flagMat = new THREE.MeshLambertMaterial({ vertexColors: false, side: THREE.DoubleSide });
-    const caseMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const caseMat = artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));
     const snow = snowMat();
     this.sleighs = new InstBatch(sleigh(), lam, 10, "ev-sleigh");
     this.bus = new InstBatch(bus(), lam, 2, "ev-bus");

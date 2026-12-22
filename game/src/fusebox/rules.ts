@@ -16,7 +16,7 @@ export const payFor = (wrong: number): number => Math.max(MIN_PAY, BASE_PAY - WR
 
 export const LINES = {
   clue: (i: number) => `The cabinet reeks of burnt toast. ${CLUES[i]}`,
-  wrong: "Click. Nothing. That fuse was fine and the cabinet sulks. Give it a moment.",
+  wrong: "Clunk. Nothing. That fuse was fine and the cabinet sulks. Give it a moment.",
   locked: "The cabinet is still sulking. Wait a moment.",
   fixedByOther: (nick: string) => `💡 ${nick} fixed the fuse box. The lights are back.`,
   fixed: (eur: number) => `💡 The grid hums back to life and Sirkka cheers. The village pays you €${eur}.`,

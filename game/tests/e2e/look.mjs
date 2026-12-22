@@ -12,13 +12,13 @@ import {
   hudLive,
   neutralQuery,
   realErrors,
+  setClock,
   skipIntro,
   startNew,
   suppressDraws,
   until,
   waitTitle,
   watchErrors,
-  worldTo,
 } from "./lib.mjs";
 import { checkScenes, readCrop, readPictures } from "./look-pictures.mjs";
 import { WEATHER } from "./look-weather.mjs";
@@ -419,20 +419,26 @@ const holdOffWeatherEvents = (page) =>
 const scene = { time: null, weather: null };
 async function setScene(page, { time, weather }) {
   if (time && time !== scene.time) {
-    const [h, m = 0] = time.split(":").map(Number);
-    // the shared world clock only runs online; a frozen build on the local clock is set directly
-    const shared = await page.evaluate(() => !!window.__levi.state.clockShared);
-    if (shared) {
-      if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${time}`);
-    } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
+    await setClock(page, time);
     scene.time = time;
+    // the storm was started at the old time of day, and may be over at this one
+    if (WEATHER[scene.weather]?.blizzard) scene.weather = null;
   }
   if (weather && weather !== scene.weather) {
-    await page.evaluate(({ at, snow, cloud }) => {
+    // the storm starts from the game's own minute, which the weather reads once a frame
+    if (WEATHER[weather].blizzard) await frames(page, 2);
+    await page.evaluate(({ at, snow, cloud, blizzard }) => {
       const w = window.__leviWeather;
       // the game adds offsetMs to the clock, so this holds its schedule at one moment; daylight and wind follow from it
       Object.defineProperty(w, "offsetMs", { configurable: true, get: () => at - Date.now() });
       w.force = { snow, cloud };
+      const wx = window.__leviWx;
+      // begun an hour ago, so it is at full strength
+      if (blizzard) wx.force("blizzard", -60);
+      else if (wx.forced) {
+        wx.force(null);
+        wx.calm = true;
+      }
     }, WEATHER[weather]);
     scene.weather = weather;
   }
@@ -474,6 +480,20 @@ async function takePicture(page, picture, stop) {
   }
 }
 
+// the middle of the picture, clear of the HUD at its edges; answers the colour when every pixel there is nearly it
+function singleColour(page, png) {
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const [w, h] = [image.width >> 1, image.height >> 1];
+    const g = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true });
+    g.drawImage(image, image.width >> 2, image.height >> 2, w, h, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data;
+    for (let i = 4; i < px.length; i += 4) for (let c = 0; c < 3; c++) if (Math.abs(px[i + c] - px[c]) > 2) return null;
+    return [px[0], px[1], px[2]].join(",");
+  }, png.toString("base64"));
+}
+
 async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) {
   let result = null;
   if (opt.freeze) {
@@ -489,6 +509,11 @@ async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) 
           L.camera.updateMatrixWorld();
         }
         const indoors = !!L.state.interior;
+        // the sky and the unseen ground follow the camera the game last drew with, not this one
+        if (cam && !indoors) {
+          L.world.update(0, L.camera);
+          L.world.cullTerrain(L.camera);
+        }
         window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
         window.__gfx.render(indoors ? L.interiors.scene : L.scene, L.camera, !indoors);
         return r;
@@ -516,9 +541,14 @@ async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) 
   const file = path.join(outDir, `${shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
   const view = await page.evaluate(() => window.__pictureView?.report());
   if (view?.missing.length) throw new Error(`no mesh called ${view.missing.join(", ")} at ${stop.where}; names there: ${view.names.join(", ")}`);
-  await page.screenshot({ path: file, timeout: 30000 * SLACK, ...(crop ? { clip: crop.clip } : {}) });
+  const png = await page.screenshot({ path: file, timeout: 30000 * SLACK, ...(crop ? { clip: crop.clip } : {}) });
+  // a crop may rightly be one flat wall
+  const flat = crop ? null : await singleColour(page, png);
+  const blank = flat && (await page.evaluate(() => window.__levi.camera.position.toArray().map((v) => +v.toFixed(1))));
   const drawn = await page.evaluate(() => (({ calls, triangles }) => ({ calls, triangles }))(window.__levi.renderer.info.render));
-  return { line: { shot: file, ...(view?.hidden ? { hidden: view.hidden } : {}), ...drawn }, result };
+  if (flat) failed = true;
+  const error = flat ? { error: `the picture is a single colour (rgb ${flat}), camera at ${blank}` } : {};
+  return { line: { shot: file, ...(view?.hidden ? { hidden: view.hidden } : {}), ...drawn, ...error }, result };
 }
 
 const browser = await chromium.launch({ args: GPU_ARGS });

@@ -6,7 +6,7 @@
 // covers: game/src/sim/carry.ts
 // covers: game/src/player/actions.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   async function player() {
@@ -178,7 +178,6 @@ try {
   await sleep(1500);
   const counts = await Promise.all([A.evaluate(() => window.__levi.state.gift), B.evaluate(() => window.__levi.state.gift)]);
   check(counts[0]?.given === 1 && counts[1]?.got === 1, `exactly once: A given ${counts[0]?.given}, B got ${counts[1]?.got}`);
-  await Promise.all([shot(A, "give-A"), shot(B, "give-B")]);
   const m0 = await Promise.all([A.evaluate(() => window.__levi.state.stats.money), B.evaluate(() => window.__levi.state.stats.money)]);
   await A.waitForTimeout(3200);
   const off2 = await A.evaluate((id) => {

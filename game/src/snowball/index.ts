@@ -146,7 +146,7 @@ export class SnowballGlue {
         const s = o.getState();
         if (s.interior || s.player.mode === "inside") return null;
         const p = o.avatar.root.position;
-        return { x: p.x, y: p.y, z: p.z };
+        return { x: p.x, y: s.player.y, z: p.z };
       },
       other: (id) => {
         const r = o.net.remotes.map.get(id);
@@ -555,7 +555,7 @@ export class SnowballGlue {
     if (s.interior || (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed") || this.outNow() > 0) return null;
     const r = this.o.avatar.root.position;
     const down = (s.brawl?.downT ?? 0) > 0 || p.mode === "crashed";
-    return { x: r.x, y: r.y, z: r.z, h: down ? 0.5 : this.scoop ? 1.2 : 1.8 };
+    return { x: r.x, y: p.y, z: r.z, h: down ? 0.5 : this.scoop ? 1.2 : 1.8 };
   }
 
   private others: { id: number; x: number; y: number; z: number; h: number }[] = [];
@@ -674,7 +674,7 @@ export class SnowballGlue {
     audio.play("thump", at, { gain: 0.8, pitch: b.big ? 1.1 : 1.5 });
     this.puffs.spawn(h.x, h.z, b.big ? 0.8 : 0.55, fx * 2, fz * 2, h.y);
     const r = this.o.avatar.root.position;
-    this.splats.body(this.o.avatar.root, h.x - r.x, Math.min(1.75, Math.max(0.5, h.y - r.y)), h.z - r.z, h.nx, h.nz, b.big ? 0.42 : 0.3, null);
+    this.splats.body(this.o.avatar.root, h.x - r.x, Math.min(1.75, Math.max(0.5, h.y - p.y)), h.z - r.z, h.nx, h.nz, b.big ? 0.42 : 0.3, null);
     if (h.head) this.camSnow.hit(b.big ? 1.4 : 1);
     const fast = p.mode === "ski" && p.speed > 8;
     const drunk = s.stats.intox > 55;

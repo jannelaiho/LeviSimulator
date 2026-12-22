@@ -4,7 +4,9 @@ export type Step = (typeof STEPS)[number];
 export const COHORTS = ["new", "d0", "d1", "d2", "d7"] as const;
 export type Cohort = (typeof COHORTS)[number];
 
-export const EVENT_KEYS: readonly string[] = [...COHORTS.map((c) => `v:${c}`), ...STEPS.map((s) => `s:${s}`)];
+export const DEEDS = ["dayrun", "daycopy"] as const;
+
+export const EVENT_KEYS: readonly string[] = [...COHORTS.map((c) => `v:${c}`), ...STEPS.map((s) => `s:${s}`), ...DEEDS.map((d) => `d:${d}`)];
 export const EVENT_MAX = 4;
 
 export interface EngageData {

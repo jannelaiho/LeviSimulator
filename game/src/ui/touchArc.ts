@@ -40,6 +40,8 @@ ${ON}.tc-combat .tc-c{${at(R_OUT, 90)};${SIZE}}
    The top-right row is secondary, so its buttons look small and light: a 40 px disc inside a transparent 2 px border keeps
    the 44 px touch target. */
 .tc.arc .tc-top{left:auto;right:116px;top:8px;transform:none;flex-direction:column;align-items:flex-end;gap:6px}
+.tc.arc .tc-top.open{display:grid;grid-template-columns:auto auto;grid-auto-flow:row}
+.tc.arc .tc-top.open .tc-menu{grid-column:2;justify-self:end}
 .tc.arc .tc-top .b.tc-menu{width:44px;height:44px;min-width:0;padding:0;border-radius:50%;font-size:20px}
 .tc.arc .tc-top .tc-menu .ic{width:20px;height:20px}
 .tc.arc :is(.b.tc-ph,.b.tc-items){top:8px;width:44px;height:44px}

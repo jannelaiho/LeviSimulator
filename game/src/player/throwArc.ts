@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { WeaponId } from "../combat/weapons";
 import type { World } from "../types";
+import { landingY, thrownIntoSide } from "../world/landing";
 import { LOOT_THROW_DRAG, LOOT_THROW_SPEED } from "../loot/defs";
 
 export const PROJ_G = 9.81;
@@ -68,9 +69,10 @@ export class ThrowArc {
       V.y -= PROJ_G * H;
       P.addScaledVector(V, H);
       t += H;
-      const g = this.world.heightAt(P.x, P.z);
+      const was = P.y - V.y * H;
+      const g = landingY(this.world, P.x, P.z, was);
       C.set(P.x, 0, P.z);
-      if (P.y <= g || (P.y < g + 8 && this.world.collide(C, 0.08))) {
+      if (P.y <= g || (P.y < this.world.heightAt(P.x, P.z) + 8 && thrownIntoSide(this.world, C, 0.08, Math.max(P.y, was)))) {
         landed = true;
         this.ring.position.set(P.x, Math.max(P.y, g) + 0.04, P.z);
         break;

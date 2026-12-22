@@ -1,5 +1,5 @@
 import { LOW_END, TOUCH } from "../ui/device";
-import { addSettingToggle } from "../ui/settingToggle";
+import { addSettingToggle, settingGroup } from "../ui/settingToggle";
 import { adaptiveQuiet, quietDpr } from "./adaptiveQuiet";
 import { stylePrefs } from "./style";
 import { forgetSmoothTrouble } from "./smoothEdges";
@@ -175,13 +175,12 @@ function gpuGuess(): Tier {
 export const quality = new Quality();
 
 export function mountQualitySetting(): void {
-  const box = document.querySelector(".snd-panel .extra");
+  const box = settingGroup("picture");
   if (!box || box.querySelector(".gfx-q")) return;
   const l = document.createElement("label");
   l.className = "gfx-q";
   l.textContent = "Graphics";
   const sel = document.createElement("select");
-  sel.style.cssText = "background:#16233a;color:#e8f1ff;border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:2px 4px;font:inherit";
   const label = () => `Auto (${quality.tier[0].toUpperCase() + quality.tier.slice(1)})`;
   for (const [v, t] of [
     ["auto", label()],
@@ -200,21 +199,25 @@ export function mountQualitySetting(): void {
   l.append(sel);
   box.prepend(l, frameRateSetting());
   addSettingToggle(
+    "picture",
     "Quiet mode: auto",
     () => adaptiveQuiet.enabled,
     (on) => adaptiveQuiet.setEnabled(on),
   );
   addSettingToggle(
+    "picture",
     "Cap fast screens at 40 fps",
     () => frameCap.capFast,
     (on) => frameCap.setCapFast(on),
   );
   addSettingToggle(
+    "picture",
     "Outlines",
     () => stylePrefs.outlines,
     (on) => stylePrefs.set("outlines", on),
   );
   addSettingToggle(
+    "picture",
     "Stylised lighting",
     () => stylePrefs.lighting,
     (on) => stylePrefs.set("lighting", on),
@@ -226,7 +229,6 @@ function frameRateSetting(): HTMLLabelElement {
   l.className = "gfx-fps";
   l.textContent = "Frame rate";
   const sel = document.createElement("select");
-  sel.style.cssText = "background:#16233a;color:#e8f1ff;border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:2px 4px;font:inherit";
   for (const v of FPS_CHOICES) {
     const o = document.createElement("option");
     o.value = String(v);

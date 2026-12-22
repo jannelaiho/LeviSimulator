@@ -119,12 +119,11 @@ html.wheel-open .ui .hud-prompt,html.wheel-open .ui .toasts{visibility:hidden}
 .rwheel.one .slot .lb{font:600 12px/1.05 var(--f-display);padding-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rwheel.one .slot .sb{display:none}
 .rwheel.one .slot .n{margin-bottom:2px}
-.rwheel.one .slot.off{opacity:.34}
 .rwheel.one .stick{display:none}
 .rwheel.one .mid{pointer-events:none}
 .rwheel.one .mid .t{display:none}
 .rwheel.one .mid .c{font:700 18px/1.05 var(--f-display);max-height:3.2em;overflow:hidden;margin-top:0}
-.rwheel.one .mid .s{color:var(--muted)}
+.rwheel.one .mid .s{color:var(--wheel-soft)}
 html.touch .rwheel.one .slot .n{display:none}
 html.touch .rwheel.one .slot .lb{font-size:12px}
 html.touch .rwheel.one .slot .ic{width:22px;height:22px}

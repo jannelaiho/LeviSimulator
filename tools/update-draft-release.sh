@@ -145,7 +145,8 @@ if [ -n "$draft_tag" ]; then
   if [ "$draft_tag" != "$tag" ]; then
     gh release edit "$draft_tag" --repo "$repo" --tag "$tag" --target "$sha" --title "$tag" --notes-file "$notes_file"
     if [ -n "$draft_tag_sha" ]; then
-      git push --force-with-lease="refs/tags/$draft_tag:$draft_tag_sha" origin ":refs/tags/$draft_tag"
+      git push --force-with-lease="refs/tags/$draft_tag:$draft_tag_sha" origin ":refs/tags/$draft_tag" ||
+        echo "release: the unused tag $draft_tag could not be deleted; its version will be skipped" >&2
     fi
   else
     gh release edit "$tag" --repo "$repo" --target "$sha" --title "$tag" --notes-file "$notes_file"

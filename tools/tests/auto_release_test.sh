@@ -63,8 +63,9 @@ case "$all" in
     while [ "$1" != --target ]; do shift; done
     printf %s "$2" >"$TARGET" ;;
   'api -X PATCH repos/up/project/releases/7 '*) echo "publish $(cat "$TARGET")" >>"$CALLS"; printf false >"$DRAFT" ;;
-  'api repos/up/project/actions/workflows/main-check.yml/runs?branch=main&status=success&per_page=1 '*)
-    if [ -n "$CHECKED" ]; then printf '{"workflow_runs":[{"head_sha":"%s"}]}' "$CHECKED"; else echo '{"workflow_runs":[]}'; fi | answer ;;
+  'api repos/up/project/actions/workflows/main-check.yml/runs?branch=main&per_page=20 '*)
+    printf '{"workflow_runs":[{"head_sha":"unchecked"},{"head_sha":"%s"},{"head_sha":"older"}]}' "$CHECKED" | answer ;;
+  'api repos/up/project/commits/unchecked/check-runs'*) echo '{"check_runs":[{"name":"check","conclusion":"failure","app":{"slug":"github-actions"}}]}' | answer ;;
   'api repos/up/project/commits/'*'/check-runs?check_name=check&filter=latest '*)
     printf '{"check_runs":[{"name":"check","conclusion":"%s","app":{"slug":"github-actions"}}]}' "${CHECK:-success}" | answer ;;
   'api repos/up/project/actions/workflows/auto-release.yml --jq '*)
@@ -90,7 +91,7 @@ esac
 MOCK
 chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DRAFT="$tmp/draft" TARGET="$tmp/target" RUNS="$tmp/runs" FILED="$tmp/filed" DOWN_ONCE="$tmp/down"
-export CHECKED="$checked" DEPLOYS='success success' DECOY=1 RUN_URL=https://run
+export CHECKED="$checked" DEPLOYS='success success' DECOY= RUN_URL=https://run
 export GITHUB_REPOSITORY=up/project GITHUB_SHA="$newest" GH_RETRY_SECONDS=0 DEPLOY_PAUSE=0 DEPLOY_CHECKS=2 PRIORITY_FIELD_ID=1
 mkdir tools
 cp "$root"/tools/{update-draft-release.sh,release-notes.mjs} tools/
@@ -132,7 +133,7 @@ expect 'makes no release of docs and tests alone' 0 '' '' release pick "$quiet"
 expect 'makes no release of what is already published' 0 '' '' release pick "$live"
 expect 'never goes back to an older commit' 0 '' '' release pick "$base"
 expect 'refuses a commit that is not on main' 1 '' '' release pick "$stray"
-CHECKED='' expect 'waits while nothing has passed the check' 0 '' '' release pick
+CHECK=failure expect 'waits while nothing has passed the check' 0 '' '' release pick
 git push -qf origin "$places:refs/heads/main"
 expect 'releases a change to the village data alone' 0 "$places" '' release pick "$places"
 git push -qf origin "$newest:refs/heads/main"
@@ -149,7 +150,9 @@ STATE=odd expect 'publishes nothing when the pause cannot be read' 1 '' '' relea
 
 export PUBLISHED=1
 expect 'deploys the newest release, published but never live' 0 '*v1.0.100 is live' 'deploy v1.0.100' release deploy --confirm
-PUBLISHED='' expect 'deploys nothing when the newest release went live' 0 '*v1.0.99 has gone live' '' release deploy --confirm
+PUBLISHED='' expect 'deploys nothing when the newest release is live' 0 '*v1.0.99 is live already' '' release deploy --confirm
+PUBLISHED='' HISTORY="$old,$was_live" expect 'brings the newest version back after going back' 0 '*v1.0.99 is live' 'deploy v1.0.99' release deploy --confirm
+DEPLOYS='failure failure' DECOY=1 expect 'takes no other deploy for its own' 1 '' 'deploy v1.0.100,deploy v1.0.100,pause' release deploy --confirm
 STATE=disabled_manually expect 'deploys nothing while paused' 0 '' '' release deploy --confirm
 DEPLOYS='failure success' expect 'tries a failed deploy once more' 0 '*is live' 'deploy v1.0.100,deploy v1.0.100' release deploy --confirm
 DEPLOYS='cancelled success' PRESSED=1 expect 'does not undo a "Go back" pressed during the deploy' 0 '' 'deploy v1.0.100' release deploy --confirm
@@ -161,11 +164,12 @@ HISTORY=$going expect 'joins a deploy that is going instead of starting another'
 said 'did not finish in time'
 
 unset PUBLISHED
-expect 'asks for a version when it cannot tell which is live' 1 '' '' release rollback --confirm
+DECOY=1 expect 'asks for a version when it cannot tell which is live' 1 '' '' release rollback --confirm
 said 'cannot tell which version'
-export DECOY=
 expect 'goes back to the version before the live one and pauses' 0 '*v1.0.98 is live and automatic releases are paused*' 'pause,deploy v1.0.98' release rollback --confirm
 PUBLISHED=1 expect 'goes back from the live version, not from one that never went live' 0 '*v1.0.98 is live*' 'pause,deploy v1.0.98' release rollback --confirm
+crashed='{"id":2000,"head_branch":"v1.0.100","status":"completed","conclusion":"failure"},'$was_live
+PUBLISHED=1 HISTORY=$crashed expect 'goes back to the last version that worked when the newest one fails its health check' 0 '*v1.0.99 is live*' 'pause,deploy v1.0.99' release rollback --confirm
 expect 'goes back to the version it is given' 0 '*v1.0.99 is live*' 'pause,deploy v1.0.99' release rollback v1.0.99 --confirm
 expect 'refuses to go back to a draft' 1 '' '' release rollback v1.0.100 --confirm
 DEPLOYS='failure failure' expect 'says when going back failed' 1 '' 'pause,deploy v1.0.98,deploy v1.0.98' release rollback --confirm

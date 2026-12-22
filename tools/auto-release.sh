@@ -10,7 +10,7 @@ Usage:
   tools/auto-release.sh start SHA --confirm        start the Release workflow for a commit, unless releases are paused
   tools/auto-release.sh pick [SHA]                 print the commit to release, or nothing
   tools/auto-release.sh publish [SHA] --confirm    publish that commit with its notes
-  tools/auto-release.sh deploy --confirm           make sure the newest published release went live; wait for it
+  tools/auto-release.sh deploy --confirm           make sure the newest published release is live; wait for it
   tools/auto-release.sh report pass|fail --confirm file one urgent issue that a release failed (RUN_URL), or close it
   tools/auto-release.sh rollback [TAG] --confirm   pause automatic releases and deploy TAG (default: the version before the live one)
 
@@ -87,16 +87,25 @@ pause() {
   github_retry 'pause automatic releases' gh api -X PUT "$workflows/auto-release.yml/disable" >/dev/null
 }
 
+# The conclusion of the check job of "Check main" on commit $1. The run as a whole may still be going, or have failed to start
+# the release.
+check_result() {
+  github_retry 'read the check of the commit' gh api "repos/$repo/commits/$1/check-runs?check_name=check&filter=latest" \
+    --jq '[.check_runs[] | select(.app.slug == "github-actions")][0].conclusion // empty'
+}
+
 pick() {
   sha=$target
   if [ -z "$sha" ]; then
-    sha=$(github_retry 'read the last passing check of main' gh api \
-      "$workflows/main-check.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || return 1
-    [ -n "$sha" ] || { echo 'auto-release: no commit has passed Check main' >&2; return 0; }
+    checked=$(github_retry 'read the checks of main' gh api "$workflows/main-check.yml/runs?branch=main&per_page=20" \
+      --jq '.workflow_runs[].head_sha') || return 1
+    for commit in $checked; do
+      passed=$(check_result "$commit") || return 1
+      [ "$passed" != success ] || { sha=$commit; break; }
+    done
+    [ -n "$sha" ] || { echo 'auto-release: no commit has passed Check main lately' >&2; return 0; }
   else
-    # The Check main run that starts a release is still going, so its check job is asked, not the run.
-    passed=$(github_retry 'read the check of the commit' gh api "repos/$repo/commits/$sha/check-runs?check_name=check&filter=latest" \
-      --jq '[.check_runs[] | select(.app.slug == "github-actions")][0].conclusion // empty') || return 1
+    passed=$(check_result "$sha") || return 1
     [ "$passed" = success ] || fail "$sha has not passed Check main"
   fi
   published=$(newest_published) || return 1
@@ -133,10 +142,10 @@ deploy_run() {
     --jq "[.workflow_runs[] | select(.head_branch == \"$1\")][0] // empty | \"\(.id) \(.status) \(.conclusion)\""
 }
 
-went_live() {
-  live=$(github_retry 'read the deploys' gh api "$workflows/deploy.yml/runs?branch=$1&status=success&per_page=1" \
-    --jq "[.workflow_runs[] | select(.head_branch == \"$1\")][0].id // empty") || exit 1
-  [ -n "$live" ]
+# The tag of the last deploy that worked.
+live_tag() {
+  github_retry 'read which version is live' gh api "$workflows/deploy.yml/runs?status=success&per_page=1" \
+    --jq '.workflow_runs[0].head_branch // empty'
 }
 
 # One attempt: start a deploy of tag $1, or join the one that is going, and wait for it.
@@ -164,13 +173,15 @@ deploy_once() {
   return 1
 }
 
-# Deploys whatever is published and never went live, so a run that died between publishing and deploying is made up for.
+# While releases are on, the newest one is live: this makes up for a run that died between publishing and deploying, and brings
+# the newest version back when releases are turned on again after going back.
 deploy_newest() {
   for attempt in 1 2; do
     stop_when_paused
     tag=$(newest_published) || return 1
-    if went_live "$tag"; then
-      echo "auto-release: $tag has gone live"
+    live=$(live_tag) || return 1
+    if [ "$live" = "$tag" ]; then
+      echo "auto-release: $tag is live already"
       return 0
     fi
     if deploy_once "$tag"; then
@@ -186,9 +197,15 @@ deploy_newest() {
 rollback() {
   tags=$(published_tags) || return 1
   if [ -z "$target" ]; then
-    live=$(github_retry 'read which version is live' gh api "$workflows/deploy.yml/runs?status=success&per_page=1" \
-      --jq '.workflow_runs[0].head_branch // empty') || return 1
-    target=$(printf '%s\n' "$tags" | grep -Fx -A1 -- "$live" | sed -n 2p)
+    live=$(live_tag) || return 1
+    # A deploy whose last step, the health check, failed has put its version live all the same.
+    tried=$(github_retry 'read the last deploy' gh api "$workflows/deploy.yml/runs?per_page=20" \
+      --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_branch // empty') || return 1
+    if printf '%s\n' "$tags" | sed "/^$live\$/q" | grep -Fvx -- "$live" | grep -Fxq -- "$tried" && printf '%s\n' "$tags" | grep -Fxq -- "$live"; then
+      target=$live
+    else
+      target=$(printf '%s\n' "$tags" | grep -Fx -A1 -- "$live" | sed -n 2p)
+    fi
     [ -n "$target" ] || fail "cannot tell which version was before ${live:-the live one}; name a version"
   fi
   printf '%s\n' "$tags" | grep -Fxq -- "$target" || fail "$target is not a published release"

@@ -929,7 +929,7 @@ export class ToursView {
     const px = x - fx * MD.SLEIGH.deerZ,
       pz = z - fz * MD.SLEIGH.deerZ;
     const y = this.gy(px, pz);
-    for (const s of [-1, 1]) {
+    for (let s = -1; s <= 1; s += 2) {
       this.line(px + rx * SHAFT_X * s, y + SHAFT_Y, pz + rz * SHAFT_X * s, px + rx * BACK_X * s, y + BACK_Y, pz + rz * BACK_X * s, STRAP_R);
     }
     this.line(px - rx * BACK_X, y + BACK_Y, pz - rz * BACK_X, px + rx * BACK_X, y + BACK_Y, pz + rz * BACK_X, STRAP_R);

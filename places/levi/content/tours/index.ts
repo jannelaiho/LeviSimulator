@@ -82,6 +82,7 @@ export interface ToursOptions {
 }
 
 export { PADDOCK_R };
+const START_AGAIN_R = 6;
 export const TOUR_SLED_NAME = "Overpromise rental snowmobile";
 export const HERD = ["Raili", "Pertti", "Sirpa", "Urho", "Lumi"];
 
@@ -154,6 +155,7 @@ export class ToursGlue {
   private barkT = 2;
   private bellT = 0;
   private cleanT = 0;
+  private playedState: SimState | null = null;
   private lastGuide = "";
 
   constructor(private o: ToursOptions) {
@@ -465,6 +467,7 @@ export class ToursGlue {
 
   private startLabel(s: SimState, id: TourId): string | null {
     if (this.engaged) return null;
+    if (id === "reindeer" && this.active?.kind === "reindeer" && !this.active.steppedAway) return null;
     const b = toursOf(s).booked;
     const d = TOURS[id];
     if (id === "safari" && (b?.id === id || !b) && isOpen(s, id) && this.remotes.startBusy())
@@ -733,6 +736,7 @@ export class ToursGlue {
       this.wasFwd = false;
       return;
     }
+    this.keepSkisOff();
     if (a.kind === "husky") {
       const fwd = input.forward > 0.35;
       this.inp.steer = clamp(input.right * (TOUCH ? 1.6 : 1), -1, 1);
@@ -750,7 +754,15 @@ export class ToursGlue {
     input.jumpHeld = false;
   }
 
+  /** Shift+C, the item wheel and the plastic sled push the command past the action list. */
+  private keepSkisOff(): void {
+    const { commands } = this.o;
+    for (let i = commands.length - 1; i >= 0; i--) if (commands[i].type === "toggleSkis") commands.splice(i, 1);
+  }
+
   tick(s: SimState, dt: number): void {
+    if (this.playedState && this.playedState !== s) this.active = null;
+    this.playedState = s;
     const a = this.active;
     this.cleanT -= dt;
     if (!a) {
@@ -1055,6 +1067,7 @@ export class ToursGlue {
       fedAll: false,
       juice: false,
       farmT: 0,
+      steppedAway: false,
       x: 0,
       z: 0,
       yaw: 0,
@@ -1129,6 +1142,8 @@ export class ToursGlue {
       return;
     }
     a.farmT += dt;
+    const start = this.sites.reindeer.loop;
+    if (!a.steppedAway) a.steppedAway = Math.hypot(p.x - start.xs[0], p.z - start.zs[0]) > START_AGAIN_R;
     if (a.feedT >= 0 && !a.fedAll) a.feedT += dt;
     const pd = this.sites.reindeer.paddock;
     const far = Math.hypot(p.x - pd.x, p.z - pd.z) > 120;

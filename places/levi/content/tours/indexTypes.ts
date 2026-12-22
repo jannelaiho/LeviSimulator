@@ -12,6 +12,7 @@ export interface SleighAct {
   fedAll: boolean;
   juice: boolean;
   farmT: number;
+  steppedAway: boolean;
   x: number;
   z: number;
   yaw: number;

@@ -76,9 +76,10 @@ far, each phone app, the wheel, the touch menu or chat, driving and a bar order.
 sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus                                    # everything
 sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --style manga --device phone        # one style, one size
 sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --only hud --only settings --base http://127.0.0.1:8895
+sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus-safari --webkit --device phone      # in Safari's engine
 ```
 
-- `index.html` shows the pictures with one column a style. `report.md` lists, per state, text under 11 px, text cut off,
+- `index.html` shows the pictures with one column a style. `report.md` lists, per state, text under 11 px, text cut off, letters cut off at the bottom,
   overlapping plates and (phone) tap targets under 40 px. A fault the HUD already has is listed under the HUD only.
 - Each is a lead to check in the picture, not a verdict: a plate that meant to lie over another is listed too.
 - It exits 1 when a state did not open or the page logged an error. One style on a phone takes about two minutes on

@@ -4,6 +4,7 @@ export function auditLayout({ phone }) {
   const vh = innerHeight;
   const small = new Set();
   const cut = new Set();
+  const tails = new Set();
   const targets = new Set();
   const overlaps = new Set();
   const name = (el) => {
@@ -25,6 +26,19 @@ export function auditLayout({ phone }) {
     for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowY)) return true;
     return false;
   };
+  const pen = document.createElement("canvas").getContext("2d");
+  // how far below the edge of its own box the last line of an element draws g, p and y
+  const tailCut = (el, style) => {
+    if (style.overflowY === "visible" || !/[gjpqy]/.test(el.textContent)) return 0;
+    const line = document.createRange();
+    line.selectNodeContents(el);
+    const zoom = zoomOf(el);
+    const bottom = el.getBoundingClientRect().bottom - Number.parseFloat(style.borderBottomWidth) * zoom;
+    const last = Math.max(...[...line.getClientRects()].map((q) => q.bottom).filter((y) => y < bottom + Number.parseFloat(style.fontSize) * zoom * 0.5));
+    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const { fontBoundingBoxDescent, actualBoundingBoxDescent } = pen.measureText("gjpqy");
+    return last - (fontBoundingBoxDescent - actualBoundingBoxDescent) * zoom - bottom;
+  };
   const text = (el) => el.textContent.trim().replace(/\s+/g, " ").slice(0, 30);
 
   for (const el of document.body.querySelectorAll("*")) {
@@ -36,6 +50,8 @@ export function auditLayout({ phone }) {
       const px = Number.parseFloat(style.fontSize) * zoomOf(el);
       if (px < 10.95) small.add(`${Math.round(px * 10) / 10} px ${name(el)} '${text(el)}'`);
       if (el.clientWidth && el.scrollWidth > el.clientWidth + 2 && style.overflowX !== "visible") cut.add(`${name(el)} '${text(el)}'`);
+      const tail = tailCut(el, style);
+      if (tail > 0.5) tails.add(`${tail.toFixed(1)} px ${name(el)} '${text(el)}'`);
       if (!scrolled(el) && (r.right > vw + 1 || r.left < -1 || r.bottom > vh + 1 || r.top < -1)) cut.add(`off screen ${name(el)} '${text(el)}'`);
     }
     if (phone && el.matches("button,a,input,select,[role=button]") && style.pointerEvents !== "none" && Math.min(r.width, r.height) < 40) {
@@ -54,5 +70,5 @@ export function auditLayout({ phone }) {
       if (w > 3 && h > 3) overlaps.add(`${name(a)} and ${name(b)}`);
     }
   }
-  return { small: [...small], cut: [...cut], targets: [...targets], overlaps: [...overlaps] };
+  return { small: [...small], cut: [...cut], tails: [...tails], targets: [...targets], overlaps: [...overlaps] };
 }

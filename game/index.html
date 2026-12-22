@@ -12,10 +12,33 @@
     <meta name="apple-mobile-web-app-title" content="Levi Sim" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
-    <style>html,body{margin:0;height:100%;overflow:hidden;background:#11161c;font-family:"Helvetica Neue",Helvetica,"Segoe UI",Roboto,Arial,sans-serif}</style>
+    <style>html,body{margin:0;height:100%;overflow:hidden;background:#11161c;font-family:"Helvetica Neue",Helvetica,"Segoe UI",Roboto,Arial,sans-serif}
+      /* the look of .loading in src/ui/style.css, for the time before that file and the game have arrived */
+      #first-load{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;box-sizing:border-box;padding-left:8vw;background:#0e1218;color:#f2f4f6;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+      #first-load p{margin:16px 0 0;max-width:84vw;font-size:clamp(22px,4vw,30px);font-weight:500;line-height:1.15}
+      #first-load span{margin-top:12px;font-size:15px;line-height:1.4;color:rgba(242,244,246,.6)}
+      #first-load i{position:relative;overflow:hidden;width:min(360px,84vw);height:3px;margin-top:16px;border-radius:2px;background:rgba(242,244,246,.14)}
+      #first-load i::after{content:"";position:absolute;inset:0 auto 0 0;width:96px;background:#a6d0ec;transform:translateX(-96px);animation:first-load 1.4s ease-in-out infinite}
+      #first-load button{margin-top:18px;padding:12px 18px;border:0;border-radius:6px;background:#a6d0ec;color:#0e1218;font-family:inherit;font-size:16px;font-weight:600;line-height:1}
+      #first-load [hidden]{display:none}
+      @keyframes first-load{to{transform:translateX(min(360px,84vw))}}
+      @media (prefers-reduced-motion:reduce){#first-load i::after{width:100%;transform:none;animation:none}}
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <div id="first-load"><p>Flying to Kittilä…</p><span role="status">Downloading the game…</span><i aria-hidden="true"></i><button type="button" hidden onclick="location.reload()">Try again</button></div>
+    <script>
+      window.firstLoadFailed = () => {
+        const o = document.getElementById("first-load");
+        if (!o) return;
+        o.querySelector("p").textContent = "Flight diverted to Rovaniemi. (Failed to load.)";
+        o.querySelector("span").textContent = "The game did not arrive whole. Check your connection and try again.";
+        o.querySelector("i").hidden = true;
+        o.querySelector("button").hidden = false;
+      };
+      addEventListener("error", (e) => e.target.tagName === "SCRIPT" && firstLoadFailed(), true);
+    </script>
     <script type="module" src="/src/start.ts"></script>
   </body>
 </html>

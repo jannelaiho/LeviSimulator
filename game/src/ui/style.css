@@ -601,7 +601,15 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   color: var(--muted);
   font-size: 15px;
 }
-.loading .status:empty {
+.loading .amount {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.loading .status:empty,
+.loading .amount:empty,
+.loading.failed .amount {
   display: none;
 }
 .loading .err {

@@ -7,7 +7,7 @@ const M = await bundleWorld(
 export * as THREE from "three";
 export { buildingClimb, surfaceAt } from "./src/sim/climbShape.ts";
 export { picked } from "./src/roofstairs/plan.ts";
-export { lyingAt, roofDrop } from "./src/world/drawnRoofs.ts";
+export { feetDrop, lyingAt, roofDrop } from "./src/world/drawnRoofs.ts";
 export { lootSpots } from "./src/loot/spots.ts";
 export { takeSpot } from "./src/world/takenSpots.ts";
 export { Builder } from "./src/world/roofs.ts";
@@ -128,6 +128,11 @@ const { f, props, q, world, keepClear, town } = w;
     "and people walk on them",
   );
 
+  const high = lowered[0].s;
+  ok(
+    ["walk", "ski", "crashed"].every((m) => M.feetDrop(m, high.x, high.y, high.z) > 1) && M.feetDrop("drive", high.x, high.y, high.z) === 0,
+    "on foot, on skis and after a fall, but not in a vehicle",
+  );
   const kept = roofs.filter(({ b, c }) => M.picked(b.id) && c.rise > 1);
   ok(
     kept.length > 20 && kept.every(({ b, c }) => M.roofDrop(...((m) => [m[0], c.base + c.h + c.rise, m[1]])(middle(b))) === 0),

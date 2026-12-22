@@ -47,6 +47,11 @@ export function roofDrop(x: number, y: number, z: number): number {
   return r ? surface - r.feet : 0;
 }
 
+/** The drop for someone who stands or falls on their own feet, skis or behind. */
+export function feetDrop(mode: string, x: number, y: number, z: number): number {
+  return mode === "walk" || mode === "ski" || mode === "crashed" ? roofDrop(x, y, z) : 0;
+}
+
 /** Where to draw a thing that lies at this height. */
 export function lyingAt(x: number, y: number, z: number): number {
   return roofUnder(x, y, z)?.feet ?? y;

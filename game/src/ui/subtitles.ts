@@ -144,7 +144,9 @@ class Strip {
     const MINW = 190,
       PAD = 10;
     const obs: DOMRect[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>(".tc.on .b, .tc.on .tc-stick, .hud-bl, .drv-panel, .hud-prompt, .q-tracker, .ev-arrow")) {
+    for (const el of document.querySelectorAll<HTMLElement>(
+      ".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .hud-bl, .drv-panel, .hud-prompt, .q-tracker, .ev-arrow",
+    )) {
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1 || r.bottom < H * 0.5 || getComputedStyle(el).visibility === "hidden") continue;
       obs.push(r);

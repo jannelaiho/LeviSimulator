@@ -1,3 +1,4 @@
+import { apiAddress } from "../net/serverAddress";
 import { notify } from "../ui/notif";
 import type { SimState } from "../sim";
 import type { Net } from "../net";
@@ -35,21 +36,10 @@ interface Note {
   rank?: string;
 }
 
-function apiBase(): string {
-  const q = new URLSearchParams(location.search).get("server");
-  const env = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
-  const ws = q || env;
-  if (ws && /^wss?:\/\//.test(ws)) {
-    const u = new URL(ws);
-    return `${u.protocol === "wss:" ? "https:" : "http:"}//${u.host}/api/scores`;
-  }
-  return "/api/scores";
-}
-
 export class Scores {
   readonly store = new ScoreStore();
   private watch = new ScoreWatch();
-  private base = apiBase();
+  private base = apiAddress("/api/scores");
   private flushT = 0;
   private retryS = RETRY_S;
   private lastChar = "";

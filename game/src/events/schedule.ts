@@ -282,7 +282,8 @@ export function auroraForecast(plan: Happening[]): string {
 export const raceOrder = (h: Happening): number[] => raceOrderOn(seedDay(h));
 export function raceOrderOn(day: number): number[] {
   const idx = REINDEER.map((_, i) => i);
-  const score = idx.map((i) => r(day, "reindeer", 20 + i) * (1 + REINDEER_ODDS[i] * 0.05) + (i === 5 && r(day, "reindeer", 40) < 0.2 ? 2 : 0));
+  // u ** odds makes each deer win in proportion to 1 / odds, so no bet pays back more than it costs in the long run
+  const score = idx.map((i) => r(day, "reindeer", 20 + i) ** REINDEER_ODDS[i]);
   return idx.sort((a, b) => score[b] - score[a]);
 }
 

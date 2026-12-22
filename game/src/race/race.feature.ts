@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import { defineFeature, type AppContext, type FrameInfo, type Handles } from "../features/context";
 import { buildCourse, fmtTime, project, type Hit } from "../ghost/model";
 import { RACE_MAX, RACE_QID } from "../net/protocol";
@@ -120,7 +121,10 @@ const keep = (k: Ctl, r: Race, s: SimState): void => {
   if (k.kept.has(r) || !who) return;
   k.kept.add(r);
   const res = resultOf(r, dayOf(s), k.byId.get(r.course)?.name || "the course");
-  if (res) addResult(who, res);
+  if (!res) return;
+  addResult(who, res);
+  deed(s, "race");
+  k.profiles.save(s);
 };
 
 const nameOf = (k: Ctl, id: number, nick: string): string =>

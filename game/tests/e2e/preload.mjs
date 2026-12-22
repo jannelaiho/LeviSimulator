@@ -1,5 +1,6 @@
 // Suite preload (node --import ./preload.mjs): every page.goto() gets &room=$E2E_ROOM; every console.log line is prefixed with seconds since start.
 import { chromium, webkit } from "playwright";
+import { fakePointerLock } from "./helpers/pointerLock.mjs";
 const room = process.env.E2E_ROOM;
 const LOW = process.env.E2E_GFX === "low";
 const SLOW = Number(process.env.E2E_SLOW ?? 1);
@@ -82,6 +83,8 @@ if (room) {
       await p.addInitScript(drawLess);
       await p.addInitScript(noShadows);
     }
+    // a test of the browser's own lock sets E2E_POINTER_LOCK=real
+    if (SOFTWARE && isChromium && process.env.E2E_POINTER_LOCK !== "real") await p.addInitScript(fakePointerLock);
     // software WebGL can keep the page busy past Playwright's 30 s for a click (the character screen still draws)
     if (SOFTWARE) p.setDefaultTimeout(120000 * SLOW);
     const go = p.goto.bind(p);

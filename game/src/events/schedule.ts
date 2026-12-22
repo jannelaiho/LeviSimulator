@@ -1,6 +1,7 @@
 import { eventOfDay } from "../weather/events";
 import { season } from "../season";
 import { keepsChristmasPeace } from "../season/christmasEve";
+import { letsTheSunIn } from "../season/firstSunrise";
 import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
 import "./kinds";
@@ -179,7 +180,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
       add("santa", "🎅", "Joulupukki's evening round", "at the village square", "elves with gifts, the naughty list is out", P.santa, 17, 18.25, 40);
     if (xm >= 1) add("santa", "🎅", "Joulupukki's late round", "at the village square", "one more lap before the sleigh goes home", P.santa, 20, 21, 30);
   }
-  add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (E), €150 for the winner", P.slalom.office, 13, 15, 45);
+  add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (E), €150 and a reindeer for the winner", P.slalom.office, 13, 15, 45);
   if (r(day, "reindeer") < 0.75 || day === 1)
     add("reindeer", "🦌", "Reindeer race", "at the reindeer field", "bets at the stand (E) until 14:20", P.field.stand, 14, 15, 45);
   if (P.sauna && (day === 2 || r(day, "sauna") < 0.5))
@@ -242,7 +243,8 @@ export function dayPlan(day: number, P: Places): Happening[] {
     if (storm && storm[1] / 60 > a0 - 1) a0 = Math.max(a0, storm[1] / 60 + 1);
     add("aurora", "🌌", "Revontulet (northern lights)", "in the northern sky", "look north!", P.square, a0, a0 + 1.5 + r(day, "aurora", 2) * 1.5, 0, true);
   }
-  const plan = season().christmasEve ? out.filter((h) => keepsChristmasPeace(h.kind, (h.start - D) / 60)) : out;
+  const { christmasEve, firstSunrise } = season();
+  const plan = out.filter((h) => (!christmasEve || keepsChristmasPeace(h.kind, (h.start - D) / 60)) && (!firstSunrise || letsTheSunIn(h.kind)));
   return plan.sort((a, b) => a.start - b.start);
 }
 

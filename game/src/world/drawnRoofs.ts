@@ -52,6 +52,17 @@ export function feetDrop(mode: string, x: number, y: number, z: number): number 
   return mode === "walk" || mode === "ski" || mode === "crashed" ? roofDrop(x, y, z) : 0;
 }
 
+const LOW_FLIGHT_M = 2.5;
+const HIGH_FLIGHT_M = 8;
+
+/** The drop for something thrown: all of it near the roof, so it leaves the drawn hand and lands on the drawn snow, and none high above. */
+export function flightDrop(x: number, y: number, z: number): number {
+  const r = roofUnder(x, y, z);
+  if (!r) return 0;
+  const high = (y - surface - LOW_FLIGHT_M) / (HIGH_FLIGHT_M - LOW_FLIGHT_M);
+  return (surface - r.feet) * (1 - Math.min(1, Math.max(0, high)));
+}
+
 /** Where to draw a thing that lies at this height. */
 export function lyingAt(x: number, y: number, z: number): number {
   return roofUnder(x, y, z)?.feet ?? y;

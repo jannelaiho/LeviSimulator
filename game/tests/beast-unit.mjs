@@ -15,7 +15,8 @@ const out = await build({
       export { newBeastPose, resetBeastPose, solveBeast } from "./src/npc/beast/pose.ts";
       export { newDogPose, solveDog } from "./src/npc/beast/dogSolve.ts";
       export { antlersOf, deerPose, deerStunt, fallenDeerPose } from "./src/npc/beast/deer.ts";
-      export { REINDEER_COATS, reindeerTintOf } from "./src/npc/beast/coats.ts";
+      export { REINDEER_COATS } from "./src/npc/beast/coats.ts";
+      export { reindeerTintOf } from "./src/npc/beast/tints.ts";
       export { solveYeti, yetiPose, YETI_COATS } from "./src/npc/beast/yeti.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",

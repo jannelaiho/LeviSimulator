@@ -1,13 +1,35 @@
 ---
 name: release
-description: Publish a release of main to production and run its preflight and live checks. Publishing requires an explicit request in the current session. Merging a pull request is the integrate skill.
+description: How main goes live by itself after a merge, and how to pause or resume that, go back a version, or publish a release by hand. Each of those requires an explicit request in the current session. Merging a pull request is the integrate skill.
 ---
 
 # Merging and releasing
 
-Merge ready pull requests without waiting for a separate go-ahead. Publishing a release requires an explicit
-request in this session; one go-ahead covers one release. If anything below fails, stop and report: do not
-improvise around it.
+Merge ready pull requests without waiting for a separate go-ahead; each merge then goes live by itself. Releasing by hand,
+pausing, resuming and going back a version each require an explicit request in this session, and one go-ahead covers one of
+them. If anything below fails, stop and report: do not improvise around it.
+
+## Automatic releases
+
+1. After a merge the `Check main` workflow runs T0 on `main`. When it passes it starts the `Release` workflow
+   (`.github/workflows/auto-release.yml`) for that commit.
+2. `tools/auto-release.sh` makes the draft release point at that commit, publishes it, starts the deploy workflow on its tag
+   and waits until it is live. It makes no release when only docs, tools or tests changed since the last one. While releases
+   are on, a run also deploys the newest release when it is not the live one.
+3. Any failure files one urgent issue, "A release failed", which closes itself after a release that works. A deploy that fails
+   twice also pauses automatic releases.
+
+No end-to-end tests run on the way: each pull request ran its own before the merge.
+
+`R=repos/$(tools/role.sh --print-repo)/actions/workflows` for the commands below; the same buttons are in the Actions tab.
+
+- **Pause:** `gh api -X PUT "$R/auto-release.yml/disable"` ("Disable workflow").
+- **Resume:** `gh api -X PUT "$R/auto-release.yml/enable"` ("Enable workflow") once the fix has passed `Check main`, then start it once so that what waited
+  goes live (with nothing new on `main`, that is the version you went back from): `gh api -X POST "$R/auto-release.yml/dispatches" -f ref=main`.
+- **Go back a version:** `gh api -X POST "$R/rollback.yml/dispatches" -f ref=main -f 'inputs[version]=v1.0.49'` ("Go back a
+  version"). It pauses first. Name the last good version: without one it takes the version before the live one, which may
+  have the fault too when releases follow each other fast. Players' data is not rolled back, and Cloudflare may refuse a version from
+  before a Durable Object migration; the live version then stays.
 
 ## Merging a pull request
 
@@ -16,9 +38,11 @@ the pull request into `main` immediately. Follow it.
 
 - Every pull request lands as one squash commit titled `<pull request title> (#N)`, with no body or trailers. Merge
   only through the label or `tools/merge-pr.sh`, never the merge or rebase button or `gh pr merge`.
-- Merging deploys only the preview (`main-levi-simulator.rotsi.workers.dev`). Only publishing a release deploys production.
+- Merging deploys the preview (`main-levi-simulator.rotsi.workers.dev`) at once and production after `Check main` passes.
 
-## Publishing a release
+## Publishing a release by hand
+
+Only while automatic releases are paused, or when the owner asks for a checked release.
 
 Every push to `main` creates or updates the next semantic-version draft release. The first draft uses the version
 from `game/package.json`; later patches increment the highest published `vMAJOR.MINOR.PATCH` tag. To select a
@@ -46,7 +70,7 @@ update workflow succeeds, click **Publish release** in GitHub; that triggers the
      --jq '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .tag_name')
    git log --oneline "$last_tag"..origin/main
    ```
-2. The checks in `CLAUDE.md` have been run on that commit, once. Nothing runs automatically on `main`, so run
+2. The checks in `CLAUDE.md` have been run on that commit, once. Run
    T0 yourself on the exact
    release commit, in a worktree of it: `npm run check`, both type-checks, `npm run build` and
    `npm run test:unit`. Then run the e2e tests that `npm run test:affected -- <last release tag>` picks (the
@@ -100,9 +124,8 @@ themselves (for example a secret to set).
 
 ### If the release is bad
 
-Do not delete the release or the tag, and do not force anything. Report what is wrong. The remedy, on the
-person's word, is a new release: either a fix on `main`, or a revert commit of the offending change, released
-with the next semantic version.
+Do not delete the release or the tag, and do not force anything. Report what is wrong. On the person's word, go back a
+version (above). Then fix `main` or revert the offending change there, and resume automatic releases.
 
 ## Never
 

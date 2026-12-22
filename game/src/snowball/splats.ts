@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { lyingAt } from "../world/drawnRoofs";
 
 const POOL = 72;
 const LIFE_WALL = 60,
@@ -96,7 +97,7 @@ export class Splats {
     _n.copy(n).normalize();
     _q.setFromUnitVectors(_z, _n);
     sp.m.quaternion.copy(_q).multiply(new THREE.Quaternion().setFromAxisAngle(_z, Math.random() * 6.28));
-    sp.m.position.set(x + _n.x * 0.02, y + _n.y * 0.02, z + _n.z * 0.02);
+    sp.m.position.set(x + _n.x * 0.02, lyingAt(x, y, z) + _n.y * 0.02, z + _n.z * 0.02);
     sp.m.scale.set(size * (0.9 + Math.random() * 0.25), size * (0.8 + Math.random() * 0.25), 1);
     sp.life = LIFE_WALL;
     this.group.add(sp.m);

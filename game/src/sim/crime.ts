@@ -448,6 +448,9 @@ export function buskCoin(s: SimState, generous: number): number {
   return amt;
 }
 
+const SUN_EXCUSE =
+  'You hand over the note. The officer reads "Because of the sun" and is quiet for a while. "I was on shift. Was it good?" No fine for {why}. They keep the note.';
+
 function policeTalk(s: SimState, choice: PoliceChoice, w: SimWorld): void {
   const st = s.stats;
   const wq = wantedOf(s);
@@ -478,7 +481,11 @@ function policeTalk(s: SimState, choice: PoliceChoice, w: SimWorld): void {
     toast(s, pick(s, PULLA), "good");
   } else if (choice === "apologise") toast(s, pick(s, SORRY), "info");
   else if (choice === "argue") toast(s, pick(s, ARGUE), "info");
-  if (outcome === "fine") {
+  if (outcome === "fine" && s.sunExcuse) {
+    s.sunExcuse = undefined;
+    noteHand(s, "give", "card");
+    toast(s, SUN_EXCUSE.replace("{why}", why), "good");
+  } else if (outcome === "fine") {
     const fine = Math.min(st.money, 40 + Math.round(rand(s) * 4) * 10);
     money(s, -fine);
     toast(s, `A €${fine} fine for ${why}. "Maksa eräpäivään mennessä." (Pay by the due date.) They wish you a nice holiday. They mean it.`, "bad");

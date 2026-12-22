@@ -78,7 +78,7 @@ float airInk( vec3 d, float el, float az, float px ) {
       if ( bristle < ( 0.13 * smoothstep( 0.0, 0.25, run ) + 0.65 * run * ( 1.0 - 0.45 * v * v ) ) * smoothstep( 0.0, 0.55, gain ) ) ink = 0.0;
     }
     // low cloud is lit from below by the village and the piste lamps
-    float under = uAir.x * uNight * smoothstep( 0.62, 0.1, el ) * ( 0.25 + 0.55 * cloud ) * ( 1.0 - 0.6 * uAir.y );
+    float under = uAir.x * uNight * smoothstep( 0.62, 0.1, el ) * ( 0.25 + 0.55 * cloud ) * ( 1.0 - 0.8 * uAir.y );
     ink = min( ink, 1.0 - pull( q + vec2( 1.0, 3.0 ), under ) );
   }
   if ( uAir.z > 0.0 ) {

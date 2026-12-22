@@ -12,6 +12,7 @@ const out = await build({
     loader: "ts",
   },
   bundle: true,
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   format: "esm",
   platform: "neutral",
   mainFields: ["module", "main"],
@@ -31,7 +32,7 @@ const ok = (cond, msg) => {
 };
 
 const isMark = (name, mat, paper) => {
-  ok(mat.blending === THREE.NoBlending && !mat.fog, `${name} is laid on without blending or fog`);
+  ok(mat.blending === THREE.NoBlending && !mat.fragmentShader.includes("fog_linear_fragment"), `${name} is laid on without blending or fog`);
   ok(mat.fragmentShader.includes(paper) && mat.fragmentShader.includes("discard"), `${name} writes a mark`);
   ok(!mat.fragmentShader.includes("tonemapping_fragment"), `${name} keeps the mark's exact values`);
 };

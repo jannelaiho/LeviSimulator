@@ -25,7 +25,7 @@ export default {
     AIR.cloud = sky.cloud;
     AIR.snow = sky.snow;
     AIR.storm = Math.max(sky.storm, Math.min(1, stormVeil.opacity * 3));
-    AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value));
+    AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value) * (1 - sky.snow));
     AIR.fog = sky.fog;
     if (sky.uniforms.uCloudOff) AIR.drift = sky.uniforms.uCloudOff.value;
     const p = sky.light.position;

@@ -35,11 +35,12 @@ export function inkFlakes(mat: THREE.ShaderMaterial): void {
 /** Smoke is a paper body with ink on the side away from the light, laid on in dabs that thin out with age. */
 export function inkSmoke(mat: THREE.ShaderMaterial): void {
   mark(mat);
+  mat.fog = true;
   mat.fragmentShader = mat.fragmentShader.replace(
     /gl_FragColor = [^;]*;[\s\S]*$/,
     `
     float body = smoothstep( 0.0, 0.35, vA );
-    if ( r + ( n - 0.5 ) * 0.34 > 0.4 * body ) discard;
+    if ( vFogDepth > fogFar * 0.55 || r + ( n - 0.5 ) * 0.34 > 0.4 * body ) discard;
     float under = dot( vec2( c.x, -c.y ) * 2.0, normalize( vSun.xy + vec2( 1e-4 ) ) ) + ( noise( vec2( c.x * 5.0 + vSeed, c.y * 26.0 ) ) - 0.5 ) * 0.7;
     float ink = step( under, -0.08 );
     gl_FragColor = vec4( vec3( 1.0 - ink ), 0.0 );

@@ -48,7 +48,7 @@ export const saveGame = (g: Game): boolean => !g.run.playing || g.profiles.save(
 export async function bootCore(g: Game): Promise<void> {
   const app = document.getElementById("app")!;
   installStaticGroups();
-  const antialias = !artOwnsScreen() && smoothEdgesAtBoot(TOUCH, quality.tier);
+  const antialias = !artOwnsScreen(quality.tier === "low") && smoothEdgesAtBoot(TOUCH, quality.tier);
   if (TOUCH && antialias) watchSmoothRun();
   // Mobile WebKit is sensitive to GPU memory spikes at game start: pixel ratio 1 on touch.
   const renderer = new THREE.WebGLRenderer({ antialias });

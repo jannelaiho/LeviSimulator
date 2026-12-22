@@ -197,6 +197,7 @@ export class DriveSystem {
       this.group,
       (m, x, z, yaw, kind, steer, speed, dt) => this.place(m, x, z, yaw, kind, steer, speed, dt),
       (x, z) => !d.world.isOnRoad(x, z) && !d.world.pisteAt(x, z),
+      (beam) => LAY_HEADLIGHTS?.(beam, d.world),
     );
     const mat = new THREE.SpriteMaterial({ map: SPRITE_TEX(), color: 0x55585e, transparent: true, depthWrite: false, opacity: 0 });
     for (let i = 0; i < 36; i++) {
@@ -753,6 +754,7 @@ export class DriveSystem {
       if (this.police.beam) {
         this.police.beam.visible = dark > 0.05;
         (this.police.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
+        if (dark > 0.05) LAY_HEADLIGHTS?.(this.police.beam, w);
       }
       if (c.phase === "chase" && !paused) {
         const dist = Math.hypot(c.x - p.x, c.z - p.z);
@@ -786,6 +788,7 @@ export class DriveSystem {
       if (this.taxi.beam) {
         this.taxi.beam.visible = dark > 0.05;
         (this.taxi.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
+        if (dark > 0.05) LAY_HEADLIGHTS?.(this.taxi.beam, this.d.world);
       }
     } else if (this.taxi) {
       disposeModel(this.taxi);

@@ -330,7 +330,7 @@ varying vec3 vF;
 varying float vDepth;
 const vec2 TS = vec2(${(1 / COLS).toFixed(6)}, ${(1 / ROWS).toFixed(6)});
 void main() {
-  float tile = vI.x;
+  float tile = floor(vI.x + 0.5);
   bool tiled = tile == 2.0 || tile == 3.0 || tile == 4.0 || tile == 5.0 || tile == 7.0;
   float u = 0.5 + vL.x * vI.y;
   // forward = top of the tile (t = 0)

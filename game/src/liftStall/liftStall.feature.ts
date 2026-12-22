@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
+import { audio } from "../audio";
+import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
 import { hash01 } from "../npc/rng";
 import type { SimState } from "../sim";
@@ -53,6 +55,7 @@ function createState(ctx: AppContext) {
     fallY: 0,
     fallV: 0,
     fallT: 0,
+    sway: new Repeat(2.5, 5),
   };
 }
 
@@ -71,6 +74,16 @@ function riderSpot(st: StallSt, s: SimState, ahead: number): typeof st.spot | nu
   st.spot.z = a.z + (b.z - a.z) * f;
   st.spot.yaw = Math.atan2(b.x - a.x, b.z - a.z);
   return st.spot;
+}
+
+function riderSound(st: StallSt, name: string, gain: number, pitch: number): void {
+  const p = st.rider.position;
+  audio.playOutdoors(name, p.x, p.y + 0.9, p.z, { gain, pitch });
+}
+
+function jolt(p: SimState["player"]): void {
+  audio.playOutdoors("clunk", p.x, p.y + 3, p.z);
+  audio.playOutdoors("creak", p.x, p.y + 3, p.z, { gain: 0.9, pitch: 0.8, delay: 0.15 });
 }
 
 function stop(st: StallSt, s: SimState, bail = false) {
@@ -102,6 +115,7 @@ function installFrame(st: StallSt): void {
         st.fallV += 9.8 * f.dt;
         st.fallY = Math.max(ground, st.fallY - st.fallV * f.dt);
         st.rider.rotation.x = Math.min(1.4, st.rider.rotation.x + f.dt * 2);
+        if (st.fallY <= ground) audio.playOutdoors("land", st.rider.position.x, ground, st.rider.position.z);
       }
       st.rider.position.y = st.fallY;
       if (st.fallT <= 0) st.rider.visible = false;
@@ -125,8 +139,10 @@ function installFrame(st: StallSt): void {
       st.lastTalk = st.clock - MIN_GAP_S;
       st.moan = 6;
       st.ctx.toast(LINES.stop, "info");
+      jolt(p);
     }
     if (p.mode !== "lift") {
+      riderSound(st, "hail", 0.8, 1.2);
       st.ctx.npcs.bubbles.say(LINES.left, st.at.set(p.x, p.y + 2, p.z), { who: "Rider" });
       stop(st, s);
       return;
@@ -139,18 +155,22 @@ function installFrame(st: StallSt): void {
       const shake = (st.panic / 100) * 0.12;
       st.rider.position.set(st.spot.x, st.spot.y, st.spot.z);
       st.rider.rotation.set(0, st.spot.yaw, Math.sin(st.clock * 9) * shake);
+      if (st.sway.tick(f.dt)) riderSound(st, "creak", 0.7, 1.2);
       if ((st.moan -= f.dt) <= 0) {
+        riderSound(st, "groan", 0.5, 1.4);
         st.moan = 9 + Math.random() * 5;
         st.ctx.npcs.bubbles.say(LINES.moan[Math.floor(Math.random() * LINES.moan.length)], st.at.set(st.spot.x, st.spot.y + 2.2, st.spot.z), { who: "Rider" });
       }
     }
     if (st.panic >= 100) {
       st.ctx.toast(LINES.bail, "info");
+      riderSound(st, "hail", 1, 1.35);
       stop(st, s, true);
       return;
     }
     if (st.left <= 0) {
       const eur = tip(st.panic);
+      jolt(p);
       stop(st, s);
       st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.tip(eur), kind: "good" } });
     }
@@ -170,6 +190,7 @@ function installTalk(st: StallSt): void {
         st.lastTalk = st.clock;
         const before = st.panic;
         st.panic = talk(st.panic, since);
+        if (st.panic > before) riderSound(st, "groan", 0.7, 1.6);
         const sp = riderSpot(st, s, AHEAD_M);
         if (sp) {
           const line = st.panic > before ? LINES.rush : LINES.talk[Math.floor(Math.random() * LINES.talk.length)];

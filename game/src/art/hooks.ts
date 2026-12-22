@@ -124,8 +124,8 @@ export interface ArtValues {
   };
   /** `renderOrder` of the signs in a room: above 4 draws them after glass, beams and haze. */
   signOrder: number;
-  /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
-  squareTree: { lean(height: number): number; starY: number };
+  /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, where its star sits, and its widest radius per metre of height. */
+  squareTree: { lean(height: number): number; starY: number; girth: number };
   /** How many of today's snowflakes are drawn, 0 to 1. */
   flakeShare: number;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
@@ -161,11 +161,24 @@ export interface ArtBend {
   move(pos: number[], i: number): void;
 }
 
+/** Things standing on the village square, each as [x, z]. */
+export interface ArtSquare {
+  tree: [number, number];
+  sculpture: [number, number] | null;
+  fires: [number, number][];
+  benches: [number, number][];
+  snowmen: [number, number][];
+  /** Claims a spot for a thin post people bump into. Returns the height of the ground, or null when something is already there. */
+  stand(x: number, z: number): number | null;
+}
+
 export interface ArtModels {
+  /** More things for the square, placed after everything of the game's own. */
+  squareExtras(square: ArtSquare): THREE.Object3D;
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
   tree(type: number, lod: number): THREE.BufferGeometry | null;
   treeCards(): THREE.Texture;
-  /** Runs every frame at night with the player's own headlight pool: allocate nothing. */
+  /** Runs every frame at night with one car's headlight pool, or with the instanced mesh of all traffic's: allocate nothing. */
   layHeadlights(beam: THREE.Mesh, world: { heightAt(x: number, z: number): number }): void;
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;
@@ -242,6 +255,8 @@ export interface ArtScreen {
   /** `samples` is the edge smoothing of the graphics tier: 0 on Low. */
   setSize(width: number, height: number, samples: number): void;
   render(renderer: THREE.WebGLRenderer, frame: ArtFrame): void;
+  /** Another tier took over: free the graphics memory. `render` may be called again later. */
+  rest?(): void;
 }
 
 export interface ArtStyle {
@@ -256,6 +271,8 @@ export interface ArtStyle {
   /** Change the colours and strengths in place, once, before the sky is built. */
   paintSky?(palette: SkyPalette): void;
   screen?(): ArtScreen;
+  /** Like `screen`, but only on Low graphics, where the game has no passes of its own. */
+  lowScreen?(): ArtScreen;
   /** `shaders.lowTone` for a colour that reaches the screen without a shader. */
   lowColor?(from: THREE.Color, exposure: number, out: THREE.Color): THREE.Color;
   onWorld?(world: ArtWorld): void;
@@ -294,10 +311,12 @@ export function artPaintSky(palette: SkyPalette): void {
 
 export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? null;
 
+export const artLowScreen = (): ArtScreen | null => ask("lowScreen")?.lowScreen?.() ?? null;
+
 export const artLowColor = (): ArtStyle["lowColor"] => ask("lowColor")?.lowColor;
 
 /** The style draws the final picture itself, so the canvas needs no edge smoothing of its own. */
-export const artOwnsScreen = (): boolean => !!ask("screen")?.screen;
+export const artOwnsScreen = (low: boolean): boolean => !!(ask("screen")?.screen ?? (low && style?.lowScreen));
 
 export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);
 

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
+import { audio } from "../audio";
 import { notify } from "../ui/notif";
 import { registerAction } from "../player/actions";
 import { BEAR_VILLAGE } from "../npc/bear";
@@ -41,6 +42,12 @@ const LINES: Partial<Record<YetiEvent, (named: boolean) => string>> = {
   wave: (n) => `${n ? "The Yeti" : "The creature"} waves. It seems to want a photo as much as you do.`,
   bolt: (n) => `${n ? "The Yeti" : "The creature"} startles and bolts into the forest. Sorry, mate.`,
 };
+const CRY: Partial<Record<YetiEvent, { gain: number; pitch: number; ref: number }>> = {
+  notice: { gain: 0.6, pitch: 0.42, ref: 10 },
+  wave: { gain: 0.6, pitch: 0.62, ref: 10 },
+  bolt: { gain: 1, pitch: 0.36, ref: 14 },
+};
+const STRIDE_M = 1.35;
 const SEEN_KEY = "levi.yeti.seen";
 const SEEN_EDGE = 0.9;
 const SEEN_DIST = 70;
@@ -100,6 +107,7 @@ export class YetiGlue implements ShareHost {
     }
   })();
   private wave = 0;
+  private stride = 0;
   private life = 0;
   private lastPx = NaN;
   private lastPz = NaN;
@@ -255,12 +263,28 @@ export class YetiGlue implements ShareHost {
     this.wait = rand(GAP);
   }
 
+  private cry(ev: YetiEvent): void {
+    const b = this.brain;
+    const y = this.o.world.heightAt(b.x, b.z) + 2;
+    const c = CRY[ev];
+    if (c) audio.playOutdoors("groan", b.x, y, b.z, c);
+    if (ev === "bolt") audio.playOutdoors("treeCrack", b.x, y, b.z, { gain: 0.7, delay: 0.3, ref: 10 });
+  }
+
+  private tread(dt: number, y: number): void {
+    this.stride += this.brain.v * dt;
+    if (this.stride < STRIDE_M) return;
+    this.stride = 0;
+    audio.playOutdoors("step", this.rx, y, this.rz, { variant: 1, pitch: 0.6, speed: this.brain.v });
+  }
+
   private move(px: number, pz: number, dt: number): void {
     const b = this.brain;
     const ox = b.x,
       oz = b.z;
     const ev = stepYeti(b, dt, px, pz, this.pspeed, this.pick, this.vehicle);
     const line = ev && LINES[ev];
+    if (ev) this.cry(ev);
     if (line) this.o.toast(line(this.seen), ev === "bolt" ? "bad" : "info");
     V.set(b.x, this.o.world.heightAt(b.x, b.z), b.z);
     const w = this.o.world;
@@ -320,6 +344,7 @@ export class YetiGlue implements ShareHost {
     const b = this.brain;
     const y = this.o.world.heightAt(this.rx, this.rz);
     const near = Math.hypot(px - this.rx, pz - this.rz);
+    this.tread(dt, y);
     if (near < SEEN_DIST && this.onScreen(this.rx, y + 1.2, this.rz)) {
       if (!this.seen) this.markSeen();
       if (foundIt(near, true)) this.endRumour();
@@ -424,6 +449,7 @@ export class YetiGlue implements ShareHost {
     }
     const beat = was !== p.state ? BEAT_OF[p.state] : undefined;
     const line = beat && LINES[beat];
+    if (beat) this.cry(beat);
     if (line && Math.hypot(this.lastPx - p.x, this.lastPz - p.z) < NOTICE_M * 1.5) this.o.toast(line(this.seen), beat === "bolt" ? "bad" : "info");
   }
 

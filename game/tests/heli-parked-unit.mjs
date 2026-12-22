@@ -5,7 +5,8 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: 'export { default as feature } from "./src/heli/fly.feature.ts"; export { Group, PerspectiveCamera } from "three";',
+    contents:
+      'export { default as feature } from "./src/heli/fly.feature.ts"; export { actionById } from "./src/player/actions.ts"; export { Group, PerspectiveCamera } from "three";',
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -29,7 +30,11 @@ const PAD = { x: 0, y: 100, z: 0, yaw: 0 };
 const newState = (x = 0, z = 0) => ({ player: { x, y: 100, z, yaw: 0, mode: "walk", grounded: true }, stats: { money: 1000, intox: 0 }, interior: null });
 const load = (s) => JSON.parse(JSON.stringify(s));
 
+let close = noop;
 function open(state) {
+  close();
+  const offs = [];
+  close = () => offs.reverse().forEach((f) => f());
   const ticks = {};
   const frames = {};
   const sent = [];
@@ -69,7 +74,7 @@ function open(state) {
     onTick: (at, fn) => (ticks[at] ??= []).push(fn),
     onFrame: (at, fn) => (frames[at] ??= []).push(fn),
     onPromptOverride: noop,
-    onDispose: noop,
+    onDispose: (f) => offs.push(f),
     debug: (_n, h) => {
       debug = h;
     },
@@ -82,14 +87,15 @@ function open(state) {
       for (const at of ["player", "afterRemotes"]) for (const fn of frames[at]) fn(f);
     }
   };
-  return { g, net, sent, run, heli: () => debug, lent: () => lent };
+  const press = (id) => m.actionById(id).run(g.state, []);
+  return { g, net, press, sent, run, heli: () => debug, lent: () => lent };
 }
 
 const a = open(newState());
 a.run(0.1);
 check(a.heli().start() && a.g.state.stats.money === 740, "a helicopter is rented");
 a.run(0.1);
-check(!a.g.state.heliParked, "nothing is noted while it is flown");
+const seated = load(a.g.state);
 a.heli().out();
 a.run(0.1);
 check(a.g.state.heliParked?.x === 0 && a.g.state.heliParked.z === 0, "left standing, it is noted in the save");
@@ -124,6 +130,28 @@ b.g.state = { ...newState(), heliParked: { x: null, z: 0, yaw: "a" } };
 b.run(0.1);
 check(!b.heli().parked, "an unreadable note is dropped");
 
+b.g.state = load(seated);
+b.run(0.1);
+const beside = Math.hypot(b.g.state.player.x, b.g.state.player.z);
+check(
+  b.heli().parked?.x === 0 && b.lent() && !b.g.state.heliFlight && beside > 2 && beside < 5,
+  "a save taken in the seat puts the player beside the helicopter",
+);
+
+const e = open(newState());
+e.run(0.1);
+e.heli().start();
+e.run(0.1);
+e.g.state = load(e.g.state);
+e.run(0.1);
+check(e.heli().parked && !e.heli().flight && e.lent(), "leaving to the title in the seat and continuing keeps it");
+e.g.state = load(seated);
+e.run(0.1);
+e.heli().start();
+e.g.state = newState(5, 0);
+e.run(0.1);
+check(!e.heli().parked && !e.g.state.heliParked && !e.lent(), "another trip opened while flying does not get it");
+
 const c = open(load(saved));
 c.net.onQuest(7, "Friend", "mark", "heli", [0, 0, 0]);
 c.run(1.5);
@@ -135,5 +163,14 @@ d.heli().out();
 d.net.onQuest(7, "Friend", "mark", "heli", [0, 0, 0]);
 d.run(1.5);
 check(d.heli().parked.x === 0, "one that was there all along does not");
+
+const r = open(load(saved));
+r.run(0.1);
+r.press("heliFly:board");
+r.run(0.1);
+r.heli().out();
+r.net.onQuest(7, "Friend", "mark", "heli", [0, 0, 0]);
+r.run(1.5);
+check(r.heli().parked.x === 0, "nor does one flown again after the reload");
 
 process.exit(failures ? 1 : 0);

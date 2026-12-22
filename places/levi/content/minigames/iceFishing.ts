@@ -885,10 +885,9 @@ export class IceFishing implements Minigame {
         break;
       case "reel": {
         const h = this.hooked!;
-        const end = stepFight(this.fight, h.kg, this.depth, this.reeling, dt);
+        const end = stepFight(this.fight, h.kg, this.reeling, dt);
         if (end === "snapped") return this.lost(`SNAP! The line breaks. Something ${h.kg > 3 ? "huge" : "angry"} swims off with your jig.`);
         if (end === "slack") return this.lost("Slack line — the fish spits the hook out.");
-        if (end === "ran") return this.lost("It ran with all your line and got away.");
         if (end === "landed") this.landed();
         break;
       }

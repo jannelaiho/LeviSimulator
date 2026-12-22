@@ -134,6 +134,11 @@ function putDown(k: Fly, s: SimState, x: number, z: number): void {
   p.grounded = true;
 }
 
+function putBeside(k: Fly, s: SimState, f: Flight): void {
+  const side = f.yaw + Math.PI / 2;
+  putDown(k, s, f.x + Math.sin(side) * 3.2, f.z + Math.cos(side) * 3.2);
+}
+
 function board(k: Fly, s: SimState, f: Flight): void {
   const { ctx } = k;
   k.flight = f;
@@ -208,8 +213,7 @@ function leave(k: Fly, s: SimState | null, how: "out" | "crash" | "lost"): void 
   f.landed = true;
   k.parked = f;
   if (!s || how === "lost") return;
-  const side = f.yaw + Math.PI / 2;
-  putDown(k, s, f.x + Math.sin(side) * 3.2, f.z + Math.cos(side) * 3.2);
+  putBeside(k, s, f);
   if (how === "crash") {
     f.rpm = 0;
     const bill = Math.min(REPAIR_BILL, Math.max(0, s.stats.money));
@@ -239,15 +243,17 @@ function openTrip(k: Fly, s: Marked): void {
   k.heliPad.lend(true);
 }
 
-function saveParked(k: Fly, s: Marked): void {
-  if (!k.parked) {
+/** the rented one's place, also in flight: a save taken in the seat finds it on the ground below */
+function savePlace(k: Fly, s: Marked): void {
+  const at = k.parked ?? k.flight;
+  if (!at) {
     if (s.heliParked) delete s.heliParked;
     return;
   }
   s.heliParked ??= { x: 0, z: 0, yaw: 0 };
-  s.heliParked.x = k.parked.x;
-  s.heliParked.z = k.parked.z;
-  s.heliParked.yaw = k.parked.yaw;
+  s.heliParked.x = at.x;
+  s.heliParked.z = at.z;
+  s.heliParked.yaw = at.yaw;
 }
 
 const onSteer = (k: Fly, t: TickInfo): void => {
@@ -267,11 +273,12 @@ const onAfterStep = (k: Fly, t: TickInfo): void => {
   const { pin } = k;
   if (k.flight && s !== k.bound) return leave(k, null, "lost");
   if (s !== k.trip) openTrip(k, marked);
-  saveParked(k, marked);
+  savePlace(k, marked);
   if (!k.flight) {
     if (marked.heliFlight) {
       delete marked.heliFlight;
-      putDown(k, s, s.player.x, s.player.z);
+      if (k.parked) putBeside(k, s, k.parked);
+      else putDown(k, s, s.player.x, s.player.z);
     }
     return;
   }

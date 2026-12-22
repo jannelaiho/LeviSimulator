@@ -9,11 +9,10 @@ export interface LineFight {
   surgeCd: number;
 }
 
-export type FightEnd = "landed" | "snapped" | "slack" | "ran";
+export type FightEnd = "landed" | "snapped" | "slack";
 
 const REEL_MPS = 1.15;
 const EASE = 55;
-const SPARE_LINE_M = 6;
 const SLACK_MAX_S = 2.3;
 /** past this pull, or this run in m/s, letting go to save the line costs more than a haul wins back and the fish cannot be landed */
 const PULL_MAX = 75;
@@ -29,7 +28,7 @@ export const newFight = (depth: number, rnd: () => number = Math.random): LineFi
   surgeCd: between(0.8, 2, rnd),
 });
 
-export function stepFight(f: LineFight, kg: number, depth: number, reeling: boolean, dt: number, rnd: () => number = Math.random): FightEnd | null {
+export function stepFight(f: LineFight, kg: number, reeling: boolean, dt: number, rnd: () => number = Math.random): FightEnd | null {
   f.surgeCd -= dt;
   if (f.surgeCd <= 0 && f.surgeT <= 0) {
     f.surgeT = between(0.5, 1.1, rnd);
@@ -49,6 +48,5 @@ export function stepFight(f: LineFight, kg: number, depth: number, reeling: bool
   }
   if (f.tension >= 100) return "snapped";
   if (f.slack > SLACK_MAX_S) return "slack";
-  if (f.line > depth + SPARE_LINE_M) return "ran";
   return f.line <= 0 ? "landed" : null;
 }

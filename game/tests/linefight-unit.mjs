@@ -42,7 +42,7 @@ function angler(kg, depth, seed) {
       at = t + REACT_S;
     }
     if (t >= at) hold = want;
-    const end = m.stepFight(f, kg, depth, hold, DT, rnd);
+    const end = m.stepFight(f, kg, hold, DT, rnd);
     if (end) return { end, t };
   }
   return { end: "never", t: 180 };
@@ -67,7 +67,7 @@ const straight = (hold) => {
   const rnd = seeded(5);
   const f = m.newFight(6, rnd);
   for (let t = 0; t < 60; t += DT) {
-    const end = m.stepFight(f, m.GIANT_KG[0], 6, hold, DT, rnd);
+    const end = m.stepFight(f, m.GIANT_KG[0], hold, DT, rnd);
     if (end) return end;
   }
   return "never";

@@ -229,7 +229,28 @@ for (const [what, harm, told] of [
   tomorrow(s);
   s.events = [];
   g.keepSled(s, spotOf, flat);
-  ok(!s.events.length, "nobody claims to have brought a wreck that lies at the cabin already");
+  g.keepSled(s, spotOf, flat);
+  ok(
+    s.events.length === 1 && /came to mend/.test(s.events[0].text),
+    "a wreck at the cabin that something stands against: the player is told why it is not mended, once",
+  );
+}
+{
+  const s = owner();
+  const v = g.ownVehicle(s);
+  s.stats.money = 249;
+  Object.assign(v, { damage: 100, dent: [1, 0, 0, 0], x: HOME.x + 1 });
+  g.driveOf(s).vehicles.push({ id: 99, kind: "car", x: 2.9, z: 0 });
+  ok(!g.canMend(s, HOME) && !g.mendSled(s, HOME).ok && s.stats.money === 249 && v.damage === 100, "too little money: no mending is offered and none is taken");
+  s.stats.money = 300;
+  ok(!g.canMend(s, OTHER), "a wreck is mended only where it stands at a cabin place");
+  v.flip = { rest: true };
+  ok(!g.canMend(s, HOME), "one on its side is pushed up first");
+  v.flip = null;
+  ok(g.canMend(s, HOME) && g.mendSled(s, HOME).ok, "a wreck at its place is mended at once, even with something parked beside it");
+  ok(s.stats.money === 50 && g.ownVehicle(s) === v && v.damage === 0 && v.dent.every((n) => !n) && v.x === HOME.x + 1, "for 250 euros, where it stands");
+  s.stats.money = 1000;
+  ok(!g.mendSled(s, HOME).ok && s.stats.money === 1000, "a sound sled is not mended again");
 }
 {
   const still = { speed: 0 };

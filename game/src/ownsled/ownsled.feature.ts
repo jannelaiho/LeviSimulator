@@ -11,7 +11,23 @@ import { addCounterExtra } from "../ui/counterExtras";
 import { SledBed } from "./bed";
 import { isSledPaint, SLED_PAINTS } from "./paints";
 import { ParkedSleds } from "./parked";
-import { buySled, cleanSled, fetchPrice, fetchSled, isMoving, keepSled, ownVehicle, type SledDeal, sledOf, SLED_NAME, SLED_PRICE, standsAt } from "./rules";
+import {
+  buySled,
+  canMend,
+  cleanSled,
+  fetchPrice,
+  fetchSled,
+  isMoving,
+  keepSled,
+  mendSled,
+  ownVehicle,
+  RESCUE_PRICE,
+  type SledDeal,
+  sledOf,
+  SLED_NAME,
+  SLED_PRICE,
+  standsAt,
+} from "./rules";
 import { OWNSLED_QID, type ParkedSled, SledShare } from "./share";
 import { SledSolids } from "./solid";
 import { findSledSpot, type SledSpot } from "./spot";
@@ -112,6 +128,30 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
           rows,
           () => !!placeAt(ctx.state()),
         );
+      },
+    }),
+  );
+  const wreckAt = (s: SimState): Place | null => {
+    const v = ownVehicle(s);
+    if (!v || !onFoot(s)) return null;
+    const p = places.find((q) => owns(s, q.cabin) && canMend(s, q.spot));
+    if (!p) return null;
+    const near = ctx.drive.targetAt(s);
+    return near && near.x === v.x && near.z === v.z ? p : null;
+  };
+  ctx.onDispose(
+    registerAction({
+      id: "ownsled:mend",
+      // the same place and label as the plain "vehicle" action, so the higher priority decides
+      priority: PRIORITY.vehicle + 1,
+      label: (s) => (wreckAt(s) ? `Drive the ${SLED_NAME} (wrecked)` : null),
+      at: (s) => ctx.drive.targetAt(s),
+      run: (s, commands) => ctx.drive.eRun(s, commands),
+      holdLabel: (s) => (wreckAt(s) ? `Have it mended (€${RESCUE_PRICE})` : null),
+      hold: (s) => {
+        const p = wreckAt(s);
+        if (p)
+          settle(s, mendSled(s, p.spot), RESCUE_PRICE, "The neighbour comes over with a welder and a flask. An hour's work, done in a minute. It runs again.");
       },
     }),
   );

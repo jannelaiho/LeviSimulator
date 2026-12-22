@@ -50,5 +50,6 @@ export const BODY_TONE = `
   float own = max(dot(vC1, W), 1e-3), now = dot(diffuseColor.rgb, W);
   if (vMat == 4 || vMat == 16) diffuseColor.rgb = vec3(now < own * 0.5 ? 0.0 : 0.82);
   else if (vMat == 11) diffuseColor.rgb = vec3(now < 0.2 ? 0.0 : 0.95);
+  else if (vMat != 8 && vMat != 9 && abs(now - own) < 0.45 * own) diffuseColor.rgb = vC1;
 }
 `;

@@ -115,9 +115,9 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   if ( mx > 0.985 && a.r > 0.985 && mx - mn > 0.3 ) return vec2( 0.0, 1.0 );
   if ( lamp > 0.98 && lum > 0.4 ) return vec2( 0.0, 1.0 );
   // a darker thing needs more light before the paper shows: black cloth never gets there, wood and paint keep a lit side
-  float need = mix( 1.1, 0.27, smoothstep( 0.2, 0.66, lum ) );
+  float need = mix( 1.1, 0.27, smoothstep( 0.14, 0.6, lum ) );
   float edge = L + 0.05 * ( vn( pg * 0.12 ) - 0.5 );
-  float body = 1.0 - smoothstep( 0.19, 0.2, lum );
+  float body = 1.0 - smoothstep( 0.17, 0.18, lum );
   float snow = step( 0.7, lum ) * step( mx - mn, 0.22 );
   float shade = 1.0 - smoothstep( need - 0.015, need + 0.015, edge );
   if ( snow > 0.5 && flat_ > 0.5 && uOutdoor > 0.5 && g.a >= 0.35 ) {

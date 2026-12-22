@@ -7,6 +7,7 @@ import { applyColdCommand } from "../coldspot/rules";
 import { applyFishnetCommand } from "../fishnet/rules";
 import { applyHutCommand } from "../hut/rules";
 import { applyPrizeDeerCommand } from "../prizeDeer/rules";
+import { applyRoofCommand } from "../roofload/book";
 import { applyPikeCommand } from "../pikefrenzy/sim";
 import { applyThingsCommand } from "../things/sim";
 import { wx } from "../weather/state";
@@ -293,6 +294,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "prizeDeer":
       applyPrizeDeerCommand(s, cmd.cmd);
+      break;
+
+    case "roofload":
+      applyRoofCommand(s, cmd.cmd);
       break;
 
     case "bargame":

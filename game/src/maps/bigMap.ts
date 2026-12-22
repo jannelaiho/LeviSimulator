@@ -964,7 +964,7 @@ export class BigMap {
 
   private syncWaypoint(): void {
     const p = this.picked;
-    if (p) this.wpBtn.textContent = this.isWaypoint(p) ? "Clear waypoint" : "Set waypoint";
+    if (p) this.wpBtn.textContent = this.isWaypoint(p) ? "Remove marker" : "Set marker";
   }
 
   private toggleWaypoint(): void {

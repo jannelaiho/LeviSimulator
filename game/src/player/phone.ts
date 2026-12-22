@@ -5,6 +5,7 @@ const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<"
 import { stripEmojiLive } from "../ui/theme";
 import type { Command, SimInput, SimState } from "../sim";
 import { clockString, day } from "../sim";
+import { tempC } from "../sim/pee";
 import { driveOf, taxiFee } from "../sim/vehicle";
 import { towFee, towTarget } from "../sim/carCrash";
 import type { World } from "../types";
@@ -359,7 +360,7 @@ export class Phone {
 
   get deadReason(): string {
     const s = this.o.getState();
-    if (s.blackout) return "Your phone shows 3 % battery and a photo you don't remember taking. Later.";
+    if (s.blackout) return "Your phone shows 3% battery and a photo you don't remember taking. Later.";
     if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside") return "Black screen. The phone is frozen solid. Warm it up indoors.";
     return "";
   }
@@ -665,7 +666,7 @@ export class Phone {
       if (list && this.taxiListOf !== this.taxiState()) this.fillTaxiList(list);
       return;
     }
-    const body = this.frame("🚕 Ruber", "Sober, legal, boring and correct. Night surcharge after 22.");
+    const body = this.frame("🚕 Ruber", "Sober, legal, boring and correct. Night surcharge after 22:00.");
     const tv = towTarget(s);
     const towing = driveOf(s).tow;
     const tow = towing
@@ -1150,7 +1151,7 @@ export class Phone {
     g.fillText(`${this.o.net.id.nick || "A tourist"} was here. Wish you were too. (No you don't.)`, col, y0 + 50);
     g.font = "500 17px system-ui, sans-serif";
     g.fillStyle = "#5b4a33";
-    g.fillText(`📍 ${where} · Day ${day(s)} · ${clockString(s)} · −22 °C`, col, y0 + 84);
+    g.fillText(`📍 ${where} · Day ${day(s)} · ${clockString(s)} · ${String(tempC(s)).replace("-", "−")} °C`, col, y0 + 84);
     g.fillText(`Filter: ${F.name} · shot on a Nokkia with Frostagram`, col, y0 + 112);
     g.save();
     g.translate(W - pad - 82, y0 + 78);

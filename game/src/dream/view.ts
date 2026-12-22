@@ -20,7 +20,7 @@ const LINES = [
   "Your ski boots are full of glögi. Warm glögi.",
   "Somewhere a karaoke machine is calling your name.",
   "The snow is counting your steps. It has lost count.",
-  "Your phone has 1 % battery and 400 messages from a reindeer.",
+  "Your phone has 1% battery and 400 messages from a reindeer.",
 ];
 const CLOSE = "It is right behind you.";
 const AWAY = ["sky", "events"];

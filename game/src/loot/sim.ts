@@ -15,7 +15,7 @@ export function lootOf(s: SimState): LootState {
   return (s.loot ??= { key: "", taken: [], pocket: [] });
 }
 
-const FOOD_LINES = ["Your knees stop shaking.", "You feel 12 % more Finnish.", "Somewhere, a grandmother approves.", "Sisu restored."];
+const FOOD_LINES = ["Your knees stop shaking.", "You feel 12% more Finnish.", "Somewhere, a grandmother approves.", "Sisu restored."];
 
 function heal(s: SimState, amount: number): void {
   const b = brawlState(s);
@@ -96,7 +96,7 @@ function returnWallet(s: SimState, cmd: Extract<LootCommand, { a: "return" }>, w
     {
       a: "gain",
       amount: reward,
-      text: `${o.name} the ${o.label} nearly cries. "Kiitos! Kiitos!" They press €${reward} finder's fee into your hand. The village hears about it. (Less heat.)`,
+      text: `${o.name} the ${o.label} nearly cries. "Kiitos! Kiitos!" They press €${reward} finder's fee into your hand. The village hears about it. (The poliisi are less interested in you.)`,
       kind: "good",
     },
     w,

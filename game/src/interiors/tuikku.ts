@@ -22,8 +22,8 @@ const COUNTER_LINES = [
   'The cashier nods at the window: "Pallas is out today. You picked a good day."',
 ];
 const BAR_LINES = [
-  'The bartender over the after-ski bass: "Glögi, hot chocolate or the coffee with the green stuff in it?"',
-  '"After-ski starts when the sun goes behind the fell. In December that\'s 13:00. Ish."',
+  'The bartender over the après-ski bass: "Glögi, hot chocolate or the coffee with the green stuff in it?"',
+  '"Après-ski starts when the sun goes behind the fell. In December that\'s 13:00. Ish."',
   "Someone in ski boots is standing on a bench conducting the DJ. The bartender doesn't even look up.",
 ];
 export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number, hour?: number): { sub: string; items: MenuEntry[]; line: string } {
@@ -54,7 +54,7 @@ export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number,
       it("lonkero", "Long drink (lonkero)"),
       it("cider", "Cider"),
       it("teraglogi", "Hot spiked glögi"),
-      it("minttu", "After-ski coffee kicker (Mynttu shot)"),
+      it("minttu", "Après-ski coffee kicker (Mynttu shot)"),
       it("kossu", "Shot of Finnish vodka"),
       it("jager", "Jägerhirvi shot"),
       it("kuohari", "Sparkling wine"),
@@ -222,14 +222,14 @@ function barAndDj(c: TuikkuLayoutCtx): void {
     l.prop("stool", bx - 0.8, z, { c: "#2b2b2b" });
     l.seatNpc(bx - 0.8, z, FACE.east, STOOL_Y, "stool", 0.1 + r.next() * 0.8, "après-skier", "sit", "ski");
   }
-  l.point("bar", bx - 0.95, (bz0 + bz1) / 2, (bz1 - bz0) / 2, "Order at the after-ski bar");
+  l.point("bar", bx - 0.95, (bz0 + bz1) / 2, (bz1 - bz0) / 2, "Order at the après-ski bar");
   l.spot(W / 2 - 1.1, (bz0 + bz1) / 2, H_PI, "staff", 0, "bartender", { outfit: "staff" });
   l.spot(W / 2 - 1.1, bz0 + 1.0, H_PI, "staff", 0.45, "bartender", { outfit: "staff" });
   l.light(4.8, 3.0, 1.6, "#ffb870", 7, 15);
   const dj = -0.6;
   l.prop("djBooth", dj, D / 2 - 1.1, { w: 3.0, d: 1.6 });
   l.solid(dj, D / 2 - 1.0, 3.0, 1.6);
-  l.spot(dj, D / 2 - 1.2, PI, "dj", 0.25, "after-ski DJ", { outfit: "street" });
+  l.spot(dj, D / 2 - 1.2, PI, "dj", 0.25, "après-ski DJ", { outfit: "street" });
   l.point("dj", dj, D / 2 - 2.4, 1.0, "Request a song");
   l.point("dance", dj, D / 2 - 3.6, 1.6, "Dance in ski boots");
   for (let k = 0; k < 8; k++)

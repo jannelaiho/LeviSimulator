@@ -379,7 +379,7 @@ export class KaraokeGame {
     this.stopAudio();
     const song = this.song!;
     this.helpEl.textContent = quit ? "You fled the stage." : "";
-    if (!quit) this.scoreEl.innerHTML = `Final score <b>${score}</b> / 1000 · ${Math.round(acc * 100)} % on beat · best combo <b>${this.maxCombo}</b>`;
+    if (!quit) this.scoreEl.innerHTML = `Final score <b>${score}</b> / 1000 · ${Math.round(acc * 100)}% on beat · best combo <b>${this.maxCombo}</b>`;
     if (quit) this.closeAt = performance.now() / 1000 + 2;
     if (!quit) audio.play(acc > 0.5 ? "cheer" : "groan", null, { bus: "ui", gain: 0.7 });
     const res = { score, acc, combo: this.maxCombo, song: song.title, quit };

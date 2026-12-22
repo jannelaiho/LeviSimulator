@@ -138,7 +138,7 @@ const DEFS: AchDef[] = [
     id: "combo",
     group: "Slopes",
     name: "Chain Reaction",
-    desc: "Build a trick combo worth 1 000 points before anything goes wrong.",
+    desc: "Build a trick combo worth 1,000 points before anything goes wrong.",
     m: "combo",
     n: [1000],
     pts: [25],
@@ -541,7 +541,7 @@ const DEFS: AchDef[] = [
     rw: [M, H],
   },
   { id: "snowmobile", group: "Vehicles", name: "Two-Stroke Tourist", desc: "Drive a snowmobile.", m: "v:snowmobile", n: [1], pts: [5], rw: [E] },
-  { id: "kicksled", group: "Vehicles", name: "Potkukelkka Pilot", desc: "Push a kicksled somewhere. Anywhere.", m: "v:kicksled", n: [1], pts: [5], rw: [E] },
+  { id: "kicksled", group: "Vehicles", name: "Potkukelkka Pilot", desc: "Push a kick sled somewhere. Anywhere.", m: "v:kicksled", n: [1], pts: [5], rw: [E] },
   { id: "rollover", group: "Vehicles", name: "Wrong Side Up", desc: "Roll a vehicle onto its side or roof.", m: "v_flip", n: [1], pts: [10], rw: [M] },
   {
     id: "v_air",
@@ -654,7 +654,7 @@ const DEFS: AchDef[] = [
   {
     id: "musher_fast",
     group: "Tours",
-    name: "Iditarod Material",
+    name: "Husky Material",
     desc: "Husky loop in under 1:50.",
     m: "mem:musherFast",
     n: [1],

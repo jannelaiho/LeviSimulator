@@ -7,7 +7,10 @@ import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import type { Look } from "./rigTypes";
-import { FARM, HEAD_TOP, HIP_H, HIP_X, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, SHIN, THIGH, UARM } from "./skeleton";
+import { CHARACTER_BODY_ENABLED } from "../flags";
+import { BodyMeshes, BONE, bodyData } from "./body/mesh";
+import { moved, unmoved, type Motion } from "./body/motion";
+import { FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
@@ -1321,9 +1324,10 @@ function lowFullGeo(): THREE.BufferGeometry {
     .translate(0, 1.3, 0);
   const legL = prep(new THREE.CapsuleGeometry(0.085, 0.76, 1, 5), 0x404040).translate(-0.09, 0.48, 0);
   const legR = prep(new THREE.CapsuleGeometry(0.085, 0.76, 1, 5), 0x404040).translate(0.09, 0.48, 0);
+  const [size, up] = CHARACTER_BODY_ENABLED ? [1.45, 1.78] : [1, 1.73];
   const head = prep(new THREE.SphereGeometry(0.1, 6, 5), 0x999999)
-    .scale(0.85, 1.1, 1)
-    .translate(0, 1.73, 0);
+    .scale(0.85 * size, 1.1 * size, size)
+    .translate(0, up, 0);
   return merge(body, legL, legR, head);
 }
 
@@ -1657,6 +1661,7 @@ const _s = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const XC_POLE = 1.33;
+const BODY_GRIP = FARM + 0.03;
 const R0 = new THREE.Matrix4();
 const CM = new THREE.Matrix4();
 const BODY = newBodyFrame();
@@ -1722,6 +1727,7 @@ export class CharacterBatch {
   liteR2 = Infinity;
   reserve = 0;
   private appended = false;
+  private body: BodyMeshes | null = null;
 
   constructor(
     readonly capacity: number,
@@ -1770,6 +1776,11 @@ export class CharacterBatch {
     this.blobs.name = name + "-shadows";
     this.blobs.userData.noShadow = true;
     this.group.add(this.blobs);
+    const body = bodyData();
+    if (body) {
+      this.body = new BodyMeshes(Math.max(1, capacity), name, body, { glow: this.glow, time: NPC_TIME });
+      this.group.add(...this.body.meshes);
+    }
   }
 
   private blob(x: number, y: number, z: number, yaw: number, pose: Pose, sc: number): void {
@@ -1826,6 +1837,7 @@ export class CharacterBatch {
     this.counts.fill(0);
     this.drawn = 0;
     this.nBlob = 0;
+    this.body?.begin();
     const t = this.prevXZ;
     this.prevXZ = this.curXZ;
     this.curXZ = t;
@@ -1896,6 +1908,11 @@ export class CharacterBatch {
       this.addFar(pose, look, head);
       return;
     }
+    if (this.body) {
+      const near = lod === 0 && (x - this.cam.x) ** 2 + (z - this.cam.z) ** 2 <= this.liteR2;
+      this.addBody(this.body, x, y, z, yaw, ground, pose, look, head, lod === 1 ? 2 : near ? 0 : 1);
+      return;
+    }
     if (lod === 1) {
       this.addMid(x, ground, z, yaw, pose, look, head);
       return;
@@ -1950,6 +1967,66 @@ export class CharacterBatch {
     }
   }
 
+  private addBody(
+    body: BodyMeshes,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    ground: number,
+    src: Pose,
+    look: Look,
+    head: THREE.Vector3 | undefined,
+    level: number,
+  ): void {
+    const m = level < 2 ? moved(src, look, NPC_TIME.value) : undefined;
+    if (!m) unmoved(src);
+    const pose = m?.pose ?? src;
+    this.setRoot(x, y, z, yaw, pose, look.scale);
+    placeBody(BODY, pose, look.stoop ?? 0, m);
+    this.blob(x, ground, z, yaw, pose, look.scale);
+    if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
+    body.set(BONE.pelvis, Pm, look.bulk);
+    body.set(BONE.torso, Tm, look.bulk);
+    body.set(BONE.head, Hm);
+    for (let i = 0; i < 2; i++) {
+      this.bodyArm(body, i, x, y, z, pose, look, m);
+      this.bodyLeg(body, i, pose, look, m);
+    }
+    body.commit(level, look, this.bits, (this.bits & FEAT.FLAMES) !== 0, this.sway);
+    if (pose.badge) {
+      loc(Xm, Tm, 0, 0, -0.012, 0, 0, 0, "XYZ");
+      this.put(PART.Badge, Xm, WHITE);
+    }
+    this.addGear(pose, look);
+  }
+
+  private bodyArm(body: BodyMeshes, i: number, x: number, y: number, z: number, pose: Pose, look: Look, m: Motion | undefined): void {
+    const L = i === 0;
+    placeArm(ARM, Tm, pose, L, look.bulk, m);
+    body.set(BONE.upperArm[i], Sm, look.limb);
+    body.set(BONE.foreArm[i], Em, look.limb);
+    loc(Xm, Em, 0, -FARM, 0, m ? (L ? m.wristL : m.wristR) : 0, 0, 0, "XYZ");
+    body.set(BONE.hand[i], Xm);
+    this.addHandGear(x, y, z, pose, look, L, BODY_GRIP);
+  }
+
+  private bodyLeg(body: BodyMeshes, i: number, pose: Pose, look: Look, m: Motion | undefined): void {
+    const L = i === 0;
+    const side = L ? -1 : 1;
+    const hip = L ? pose.hipL : pose.hipR;
+    const knee = L ? pose.kneeL : pose.kneeR;
+    const out = side * (L ? pose.legOutL : pose.legOutR);
+    const back = m ? m.hipX / LEG : 0;
+    loc(Lm, Pm, side * HIP_X, 0, 0, hip, 0, out - (m?.hipRoll ?? 0) - back, "ZXY");
+    body.set(BONE.thigh[i], Lm, look.limb);
+    loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
+    body.set(BONE.shin[i], Km, look.limb);
+    loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, back - out, "ZYX");
+    body.set(BONE.foot[i], Am);
+    this.addSki(pose, look, L);
+  }
+
   private addNear(x: number, y: number, z: number, yaw: number, ground: number, pose: Pose, look: Look, head: THREE.Vector3 | undefined, lite: boolean): void {
     const sc = look.scale;
     const lk = look.limb ?? 1;
@@ -1979,44 +2056,48 @@ export class CharacterBatch {
       placeArm(ARM, Tm, pose, L, look.bulk);
       if (knit) this.bare = 1;
       this.putLimb(PART.UArm, Sm, look.jacket, lk);
-      const elbow = L ? pose.elbowL : pose.elbowR;
       this.putLimb(PART.FArm, Em, look.jacket, lk);
       if (knit) this.bare = 0;
       if (!lite) this.put(PART.Glove, Em, look.glove);
-      if (pose.poles) {
-        loc(Xm, Em, 0, -FARM - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
-        if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1));
-        this.put(PART.Pole, Xm, look.gear);
-      }
-      if (!L && pose.shovel) {
-        loc(Xm, Em, 0, -FARM - 0.02, 0, pose.poleR, 0, 0, "XYZ");
-        this.put(PART.Shovel, Xm, look.gear);
-      }
-      if (!L && pose.phone) {
-        loc(Xm, Em, 0, -FARM - 0.04, -0.03, 0, 0, 0, "XYZ");
-        this.put(PART.Phone, Xm, WHITE);
-      }
-      if (!L && pose.flag) {
-        loc(Xm, Em, 0, -FARM - 0.02, 0, 0, 0, 0, "XYZ");
-        const sw = this.sway;
-        this.sway = carriedFlag(this.group, Xm, x, y, z, this.seed, look.gear);
-        this.put(PART.Flag, Xm, look.gear);
-        this.sway = sw;
-      }
-      if (L && (pose as SmokePose).cig) {
-        loc(Xm, Em, 0, -FARM - 0.03, -0.015, 0, 0, 0, "XYZ");
-        this.put(PART.Cig, Xm, WHITE);
-        _cigTip.set(0, 0, -0.08).applyMatrix4(Xm);
-        _cigMouth.set(0, 0.1, -0.12).applyMatrix4(Hm);
-        pushCigTip(_cigTip.x, _cigTip.y, _cigTip.z, (pose as SmokePose).cig!, _cigMouth.x, _cigMouth.y, _cigMouth.z, (pose as SmokePose).cigPuff ?? 0);
-      }
-      if (!L && pose.cup) {
-        loc(Xm, Em, 0, -FARM - 0.03, -0.04, pose.torsoPitch - pose.shR - elbow, 0, 0, "XYZ");
-        this.put(PART.Cup, Xm, WHITE);
-      }
-      const hp = pose as HandPose;
-      if (hp.held && !!hp.heldL === L) this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0));
+      this.addHandGear(x, y, z, pose, look, L, FARM);
     }
+  }
+
+  private addHandGear(x: number, y: number, z: number, pose: Pose, look: Look, L: boolean, hand: number): void {
+    const elbow = L ? pose.elbowL : pose.elbowR;
+    if (pose.poles) {
+      loc(Xm, Em, 0, -hand - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
+      if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1));
+      this.put(PART.Pole, Xm, look.gear);
+    }
+    if (!L && pose.shovel) {
+      loc(Xm, Em, 0, -hand - 0.02, 0, pose.poleR, 0, 0, "XYZ");
+      this.put(PART.Shovel, Xm, look.gear);
+    }
+    if (!L && pose.phone) {
+      loc(Xm, Em, 0, -hand - 0.04, -0.03, 0, 0, 0, "XYZ");
+      this.put(PART.Phone, Xm, WHITE);
+    }
+    if (!L && pose.flag) {
+      loc(Xm, Em, 0, -hand - 0.02, 0, 0, 0, 0, "XYZ");
+      const sw = this.sway;
+      this.sway = carriedFlag(this.group, Xm, x, y, z, this.seed, look.gear);
+      this.put(PART.Flag, Xm, look.gear);
+      this.sway = sw;
+    }
+    if (L && (pose as SmokePose).cig) {
+      loc(Xm, Em, 0, -hand - 0.03, -0.015, 0, 0, 0, "XYZ");
+      this.put(PART.Cig, Xm, WHITE);
+      _cigTip.set(0, 0, -0.08).applyMatrix4(Xm);
+      _cigMouth.copy(MOUTH).applyMatrix4(Hm);
+      pushCigTip(_cigTip.x, _cigTip.y, _cigTip.z, (pose as SmokePose).cig!, _cigMouth.x, _cigMouth.y, _cigMouth.z, (pose as SmokePose).cigPuff ?? 0);
+    }
+    if (!L && pose.cup) {
+      loc(Xm, Em, 0, -hand - 0.03, -0.04, pose.torsoPitch - pose.shR - elbow, 0, 0, "XYZ");
+      this.put(PART.Cup, Xm, WHITE);
+    }
+    const hp = pose as HandPose;
+    if (hp.held && !!hp.heldL === L) this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
   }
 
   private addLegs(pose: Pose, look: Look, lk: number): void {
@@ -2032,10 +2113,15 @@ export class CharacterBatch {
       {
         loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
         this.put(PART.Boot, Am, look.boot);
-        if (pose.skis === 1 && pose.xc) this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear);
-        else if (pose.skis === 1) this.put(PART.Ski, Am, look.gear);
+        this.addSki(pose, look, L);
       }
     }
+  }
+
+  private addSki(pose: Pose, look: Look, L: boolean): void {
+    if (pose.skis !== 1) return;
+    if (pose.xc) this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear);
+    else this.put(PART.Ski, Am, look.gear);
   }
 
   private addGear(pose: Pose, look: Look): void {
@@ -2068,10 +2154,10 @@ export class CharacterBatch {
     // (pose.counter is drawn by addCounter at a fixed spot: it must not follow the bartender around)
   }
 
-  private held(code: number, pitch: number): void {
+  private held(code: number, pitch: number, hand: number): void {
     const h = HELD[code];
     if (!h) return;
-    loc(Xm, Em, 0, -FARM - 0.03, -0.04, pitch, 0, 0, "XYZ");
+    loc(Xm, Em, 0, -hand - 0.03, -0.04, pitch, 0, 0, "XYZ");
     if (h.sx !== 1 || h.sy !== 1 || h.sz !== 1) Xm.scale(_s.set(h.sx, h.sy, h.sz));
     if (h.part === PART.Cup) {
       const b0 = this.bits;
@@ -2105,6 +2191,7 @@ export class CharacterBatch {
   }
 
   end(): void {
+    this.body?.end();
     const b = this.blobs;
     b.count = this.nBlob;
     b.visible = this.nBlob > 0;

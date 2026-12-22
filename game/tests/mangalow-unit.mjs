@@ -2,6 +2,7 @@ import { build } from "esbuild";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
+globalThis.document.documentElement ??= { style: { setProperty() {} } };
 
 const out = await build({
   stdin: {
@@ -15,6 +16,7 @@ const out = await build({
   mainFields: ["module", "main"],
   write: false,
   logLevel: "silent",
+  loader: { ".css": "text" },
 });
 const load = async (copy) => import(`data:text/javascript;base64,${Buffer.from(`${out.outputFiles[0].text}\n//${copy}`).toString("base64")}`);
 

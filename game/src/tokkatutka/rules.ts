@@ -1,26 +1,14 @@
 import { dist2 } from "../sim/dist";
-import type { Board } from "./board";
-import { KNOWN, pressLine, SAID } from "./lines";
-import { doubted, remembered } from "./trust";
-import type { Told } from "./wire";
+import type { RoadData } from "../types";
+import { distToPolyline } from "../world/polyline";
+import { type Board, SELF } from "./board";
 
 const VILLAGE_M = 600;
+const ROADSIDE_M = 25;
+const DRIVEN = new Set(["main", "street", "service", "track"]);
 
-export interface Pressed {
-  line: string;
-  lies: number;
-  told: Told | null;
-}
-
-/** `x`, `z` is where the reindeer stand, or the vehicle when there are none. */
-export function pressed(board: Board, lies: number, real: boolean, x: number, z: number): Pressed {
-  if (real && board.known(x, z)) return { line: KNOWN, lies, told: null };
-  // the same animals win trust back only once
-  const again = real && board.saidTruly(x, z);
-  if (again && doubted(lies)) return { line: SAID, lies, told: null };
-  const after = again ? lies : remembered(lies, real);
-  return { line: pressLine(real, lies, after), lies: after, told: { x, z, ageS: 0, real, doubted: doubted(real ? lies : after) } };
-}
+export const byRoad = (roads: readonly RoadData[], x: number, z: number): boolean =>
+  roads.some((r) => DRIVEN.has(r.kind) && distToPolyline(r.points, x, z) < ROADSIDE_M);
 
 /** Both lists hold x, z pairs. */
 export function tellVillage(board: Board, x: number, z: number, warned: number[], called: number[]): void {
@@ -29,6 +17,7 @@ export function tellVillage(board: Board, x: number, z: number, warned: number[]
   for (const w of board.all) {
     if (dist2(w.x - x, w.z - z) >= VILLAGE_M) continue;
     if (!w.doubted) warned.push(w.x, w.z);
-    if (w.real) called.push(w.x, w.z);
+    // a driver's own honk must not bring reindeer in front of them
+    if (w.real && w.from !== SELF) called.push(w.x, w.z);
   }
 }

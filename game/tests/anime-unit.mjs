@@ -80,6 +80,7 @@ ok(!new anime.EventAurora().mesh.material.visible, "the aurora event does not ad
 
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);
+ok(sky.hemi.intensity <= 1.01, `midwinter noon keeps the style's own dim shade light (${sky.hemi.intensity.toFixed(2)})`);
 ok(sky.domeMat.fragmentShader.includes("vec3 bars(") && sky.domeMat.uniforms.uDay.value > 0.5, "the painted sky is drawn and knows it is day");
 const flat = { n: 3, half: 1, cell: 1, h: new Float32Array(9), at: () => 0, normalAt: (_x, _z, out) => out.set(0, 1, 0) };
 const ground = anime.buildTerrain(flat, new anime.THREE.Texture(), 1);

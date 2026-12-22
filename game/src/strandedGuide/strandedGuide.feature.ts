@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
+import { audio, type PlayOpts } from "../audio";
+import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
@@ -56,6 +58,7 @@ function createState(ctx: AppContext) {
     lastMinute: -1,
     lastState: null as Sim | null,
     asked: 0,
+    crank: new Repeat(8, 14),
     shop: [0, 0] as [number, number],
     at: new THREE.Vector3(),
     target: { x: 0, z: 0, label: "", icon: "" },
@@ -91,6 +94,10 @@ function atShop(st: GuideSt, s: Sim) {
   return st.stage === "fetch" && onFoot(s) && dist(s, st.shop[0], st.shop[1]) < SHOP_REACH;
 }
 
+function sound(st: GuideSt, name: string, x: number, z: number, opts?: PlayOpts): void {
+  audio.playOutdoors(name, x, st.ctx.world.heightAt(x, z) + 0.6, z, opts);
+}
+
 function installFrame(st: GuideSt): void {
   st.ctx.onFrame("afterNpcs", (f) => {
     if (f.paused || !f.playing) return;
@@ -115,6 +122,7 @@ function installFrame(st: GuideSt): void {
     st.sled.position.set(h.x, y, h.z);
     st.guide.position.set(h.x + 1.6, y, h.z + 0.8);
     st.guide.rotation.y = Math.atan2(s.player.x - h.x, s.player.z - h.z);
+    if (st.crank.tick(f.dt)) sound(st, "crank", h.x, h.z, { gain: 0.7, pitch: 1.7 });
     if (st.asked > 0) st.asked -= f.dt;
     else if (onFoot(s) && dist(s, h.x, h.z) < 12) {
       st.asked = 25;
@@ -151,6 +159,8 @@ function installGuideAction(st: GuideSt): void {
         doneEncounters.add(h.id);
         saveClaimed(CLAIMED_KEY, h.id);
         reset(st);
+        sound(st, "clack", h.x, h.z, { gain: 0.6, pitch: 1.5 });
+        sound(st, "engine", h.x, h.z, { pitch: 1.8, delay: 0.5 });
         st.ctx.push({ type: "crime", cmd: { a: "gain", amount: FEE, text: LINES.fit(FEE), kind: "good" } });
       },
       at: () => {
@@ -173,6 +183,7 @@ function installShopAction(st: GuideSt): void {
         const h = live(st);
         if (!h || !atShop(st, s)) return false;
         st.stage = "fit";
+        sound(st, "door", st.shop[0], st.shop[1], { variant: 1 });
         aim(st, h.x, h.z, "Guide with the snowmobile", "🛵");
         st.ctx.toast(LINES.part, "info");
       },

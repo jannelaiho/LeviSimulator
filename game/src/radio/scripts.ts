@@ -218,6 +218,10 @@ export const SURPRISE_NEWS: Record<string, [now: string, over: string]> = {
     "A racing reindeer is loose at the reindeer field. Do not place bets on catching it.",
     "The runaway racing reindeer is no longer running away. It remains unrepentant.",
   ],
+  lastparcels: [
+    "Joulupukki has been seen sitting down by the village square. Even he needs a moment this evening.",
+    "Nothing more to report about Joulupukki's sit-down by the village square. We did not ask about the sack.",
+  ],
 };
 
 function surpriseLine(r: R, w: RadioWorld): string | null {

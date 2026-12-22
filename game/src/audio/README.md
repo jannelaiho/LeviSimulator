@@ -54,9 +54,18 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 | `heartbeat` | lub-dub | |
 | `applause`, `cutlery` | a room clapping, fork on a plate | |
 | `flush`, `deskBell`, `knock`, `ding`, `scratch` | interiors (toilet, reception bell, cubicle door, lift, DJ scratch) | |
+| `droneHum`, `ufoHum` | a drone show overhead, a UFO; overlap them with a `Repeat` for a steady hum | |
+| `crank`, `zap`, `saw` | a starter motor that will not catch, electric sparks, one stroke of a hand saw | |
+| `hoho`, `hail`, `sob` | Santa's laugh, a shout for help from far off, crying | `hoho` 1 = the voice cracks |
+| `splat` | a cake hitting the ground | |
 | `sledDistant` | a snowmobile far away on the fell (positional, use a large `ref`) | |
 
 `step` also takes `opts.speed` (m/s): slow steps roll heel-to-toe and crunch longer, running steps are sharper.
+
+`audio.playOutdoors(name, x, y, z, opts?)` is `play` for things out in the world: it does nothing while the player is
+indoors or out of earshot (30 times `ref`), so it can be called without checking either. Repeat a sound with
+`Repeat` (`repeat.ts`), which picks a new gap each time and stands still while `dt` is 0. A moving engine that is not
+traffic adds one object to `audio.motors` and updates it in place (`type` as in traffic, or `ROTOR`).
 
 Examples: `audio.play("horn", { x, y, z }, { variant: 2 })`, `audio.play("cash", null, { bus: "ui" })`,
 `audio.play("steal", null, { delay: 0.2 })`.

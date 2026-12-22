@@ -71,8 +71,12 @@ const PUPIL_SEE = 280;
 /** seconds after its last pose from which a child walking home may go while I watch it from beyond POP_R */
 const STROLL_S = 60;
 const STROLL_MPS = 1.3;
-/** metres: a child walking home whose poses start again this far from where I see it does not go there while I look */
-const STROLL_JUMP_M = 1.5;
+/** metres: a child walking home whose teacher has it farther than this from where I see it does not go there while I look */
+const STROLL_JUMP_M = 2.5;
+/** metres past its teacher's version that the child heads for: more than STROLL_JUMP_M, so it never turns round to a place behind it */
+const STROLL_AIM_M = 4;
+/** seconds: a teacher's pose older than this no longer steers the child */
+const STEER_S = 0.7;
 const TAB_GAP_MS = 1000;
 /** messages in a row without a child that say its teacher no longer runs it: a pose goes out with every second or third */
 const PUPIL_MISSED = 4;
@@ -170,6 +174,12 @@ interface Pick {
   animal: SharedAnimal | null;
 }
 
+interface Spot {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
 interface Copy {
   r: RemotePlayer;
   /** seconds since its last pose */
@@ -193,9 +203,11 @@ interface Copy {
   tried: boolean;
   /** messages from its owner since its last pose */
   missed: number;
-  /** a child walking home that I walk on myself until I look away, whatever its owner sends; `strolledAge` is its age at the last step */
+  /** a child walking home moves here step by step, steered by its teacher's poses (`steer`), never put on them */
+  walk: Spot | null;
+  steer: Spot | null;
+  /** I walk it on by myself until I look away, whatever its owner sends */
   stray: boolean;
-  strolledAge: number;
 }
 
 interface VanCopy {
@@ -882,7 +894,7 @@ export class NpcShare {
         if (this.stillAdopted(key, look)) continue;
       }
       const home = kind === NPC_KIND.skier && (e[7] & F.hasSkis) === 0;
-      if (home && this.keepsStroll(key, e, ms, look, pupil)) continue;
+      if (home && (!pupil || this.steered(key, e, look))) continue;
       let c = this.copies.get(key);
       if (c && pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
       if (!c) {
@@ -919,8 +931,9 @@ export class NpcShare {
           flags: 0,
           tried: false,
           missed: 0,
+          walk: null,
+          steer: null,
           stray: false,
-          strolledAge: 0,
         };
         this.copies.set(key, c);
       }
@@ -939,9 +952,10 @@ export class NpcShare {
       c.flags = e[7];
       c.tried = false;
       c.missed = 0;
-      c.strolledAge = 0;
+      c.walk = home ? spotOf(e) : null;
+      c.steer = home ? spotOf(e) : null;
       c.kind = kind;
-      if (SLOW_KINDS.has(kind)) c.r.setPace(CROWD_S * 1000, SLOW_GAP_MS);
+      if (SLOW_KINDS.has(kind) && !home) c.r.setPace(CROWD_S * 1000, SLOW_GAP_MS);
       else c.r.setPace();
       c.locked = kind === NPC_KIND.hunter && (e[7] & HUNT_JOINED) !== 0;
       c.swaps = kind === NPC_KIND.hunter && (e[7] & RIFLE_BITS) !== 0;
@@ -1112,34 +1126,38 @@ export class NpcShare {
     const l = c.last as number[];
     const t = Math.min(c.age, SKI_COAST_S);
     const dist = l[4] * (t - (t * t) / (2 * SKI_COAST_S));
+    const x = l[0] - Math.sin(l[3]) * dist,
+      z = l[2] - Math.cos(l[3]) * dist;
     // in the sender's clock, where its next pose would have been: a real pose after the gap then lands after it
-    this.pushAhead(c, l[0] - Math.sin(l[3]) * dist, l[2] - Math.cos(l[3]) * dist, l[4] * (1 - t / SKI_COAST_S), c.lastMs + c.age * 1000, now);
+    this.pushMade(c, x, z, l[3], l[4] * (1 - t / SKI_COAST_S), c.lastMs + c.age * 1000, now);
   }
 
-  /** a child walking home whose poses stopped walks on, turning away from walls as it would on its owner's screen (walkAway in events/actors.ts) */
-  private stroll(c: Copy, now: number): void {
-    const l = c.last as number[];
-    const step = STROLL_MPS * (c.age - c.strolledAge);
-    if (step <= 0) return;
-    c.strolledAge = c.age;
-    l[0] -= Math.sin(l[3]) * step;
-    l[2] -= Math.cos(l[3]) * step;
-    if (keepOut(this.d.world, l[0], l[2])) {
-      l[0] = WALL.x;
-      l[2] = WALL.z;
-      l[3] = Math.atan2(-WALL.nx, -WALL.nz) + ((c.r.look.seed ?? 0) < 0.5 ? 0.9 : -0.9);
+  /** the next steps of a child walking home: after its teacher's version while poses come, else straight on, turning at walls as walkAway in events/actors.ts does */
+  private stroll(c: Copy, w: Spot, dt: number, now: number): void {
+    const to = c.age < STEER_S ? c.steer : null;
+    let v = STROLL_MPS;
+    if (to) {
+      const past = STROLL_AIM_M + STROLL_MPS * c.age;
+      const dx = to.x - Math.sin(to.yaw) * past - w.x,
+        dz = to.z - Math.cos(to.yaw) * past - w.z;
+      v = Math.max(STROLL_MPS * 0.6, Math.min(STROLL_MPS * 1.4, STROLL_MPS + Math.hypot(dx, dz) - STROLL_AIM_M));
+      w.yaw = Math.atan2(-dx, -dz);
     }
-    // its age stands still while my map is open
-    const ms = c.lastMs + c.age * 1000;
-    this.pushAhead(c, l[0], l[2], STROLL_MPS, c.stray ? Math.max(now, ms) : ms, now);
+    w.x -= Math.sin(w.yaw) * v * dt;
+    w.z -= Math.cos(w.yaw) * v * dt;
+    if (keepOut(this.d.world, w.x, w.z)) {
+      w.x = WALL.x;
+      w.z = WALL.z;
+      if (!to) w.yaw = Math.atan2(-WALL.nx, -WALL.nz) + ((c.r.look.seed ?? 0) < 0.5 ? 0.9 : -0.9);
+    }
+    this.pushMade(c, w.x, w.z, w.yaw, v, now, now);
   }
 
-  private pushAhead(c: Copy, x: number, z: number, v: number, ms: number, now: number): void {
-    const walks = onFoot(c);
+  private pushMade(c: Copy, x: number, z: number, yaw: number, v: number, ms: number, now: number): void {
     const y = this.d.world.heightAt(x, z);
-    const flags = walks ? F.grounded : F.grounded | F.hasSkis;
-    const ws: WireState = [cm(x), cm(y), cm(z), yawToWire((c.last as number[])[3]), walks ? WALK : SKI, cm(v), 0, flags, 0, 0, 0, ""];
-    c.r.push(sampleFrom(ms, ws), now, true);
+    const flags = c.walk ? F.grounded : F.grounded | F.hasSkis;
+    const ws: WireState = [cm(x), cm(y), cm(z), yawToWire(yaw), c.walk ? WALK : SKI, cm(v), 0, flags, 0, 0, 0, ""];
+    c.r.push(sampleFrom(ms, ws), now, !c.walk);
   }
 
   private inView(c: Copy): boolean {
@@ -1154,39 +1172,46 @@ export class NpcShare {
     this.copies.delete(key);
     this.copies.set(-++this.strays, c);
     c.stray = true;
+    c.steer = null;
   }
 
-  /** a pose of a child walking home that would move the one I watch, or that says its owner's own is gone, is not used */
-  private keepsStroll(key: number, e: number[], ms: number, look: Look | null, pupil: boolean): boolean {
-    if (!pupil) return true;
+  /** a pose of a child walking home steers the one I have, which goes its own way when that is too far off; false: I have none */
+  private steered(key: number, e: number[], look: Look | null): boolean {
     let c = this.copies.get(key);
-    if (c?.last && c.strolledAge > 0 && onFoot(c)) {
-      const [lx, , lz, yaw] = c.last;
-      const ahead = (e[2] / 100 - lx) * Math.sin(yaw) + (e[4] / 100 - lz) * Math.cos(yaw);
-      if (ahead > 0 && c.age < STALE_S) {
-        // held up on the way: the child has walked past there already, and waits for the poses to catch up
-        c.age = c.missed = 0;
-        c.lastMs = ms;
-        c.strolledAge = ahead / STROLL_MPS;
-        return true;
-      }
-    }
     if (!c && look) {
       const owner = Math.floor(key / 256);
       for (const q of this.copies.values()) if (q.owner === owner && !q.stray && isPupil(q) && sameLook(q.r.look, look)) c = q;
     }
     const s = c?.r.cur;
-    if (!c || !s || c.age < STALE_S || Math.hypot(s.x - e[2] / 100, s.z - e[4] / 100) < STROLL_JUMP_M) return false;
-    if (!this.inView(c)) {
-      this.dropCopy(c.owner * 256 + c.slot, c);
+    if (!c || !s) return false;
+    const to = spotOf(e);
+    if (!c.walk) {
+      c.r.settle();
+      c.r.setPace();
+      c.walk = { x: s.x, z: s.z, yaw: to.yaw };
+      c.coastT = 0;
+    }
+    const far = Math.hypot(c.walk.x - to.x, c.walk.z - to.z) > STROLL_JUMP_M;
+    const old = c.owner * 256 + c.slot;
+    if (far && !this.inView(c)) {
+      this.dropCopy(old, c);
       return false;
     }
-    c.r.settle();
-    c.last = [s.x, s.y, s.z, wireToYaw(e[5]), STROLL_MPS];
     c.kind = NPC_KIND.skier;
     c.flags = e[7];
-    c.strolledAge = c.age;
-    this.makeStray(c);
+    c.last = null;
+    if (far) {
+      this.makeStray(c);
+      return true;
+    }
+    if (old !== key) {
+      this.copies.delete(old);
+      c.slot = key & 255;
+      this.copies.set(key, c);
+    }
+    if (look) c.r.look = look;
+    c.steer = to;
+    c.age = c.missed = 0;
     return true;
   }
 
@@ -1259,12 +1284,12 @@ export class NpcShare {
         this.dropCopy(key, c);
         continue;
       }
-      if (c.last && !waits && (onFoot(c) ? c.age > CROWD_S : c.age > 0.5 && c.age < SKI_STALE_S)) {
+      if (c.walk || (c.last && !waits && c.age > 0.5 && c.age < SKI_STALE_S)) {
         c.coastT += dt;
-        if (c.coastT >= 0.1 || (onFoot(c) && c.strolledAge === 0)) {
-          c.coastT = 0;
-          if (onFoot(c)) this.stroll(c, now);
+        if (c.coastT >= 0.1) {
+          if (c.walk) this.stroll(c, c.walk, c.coastT, now);
           else this.coast(c, now);
+          c.coastT = 0;
         }
       }
       c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, batch, hidden, this.sight.frustum);
@@ -1541,6 +1566,7 @@ const ofClass = (c: Copy): boolean => inClass(c) || (c.kind === NPC_KIND.skier &
 const isActive = (b: Body, look: Look): boolean => !!(b as SharedSkier & { active?: boolean }).active && (b as SharedSkier).look === look;
 const sameLook = (a: Look, b: Look): boolean =>
   Math.round((a.seed ?? 0) * 65535) === Math.round((b.seed ?? 0) * 65535) && a.jacket.getHex() === b.jacket.getHex() && a.pants.getHex() === b.pants.getHex();
+const spotOf = (e: number[]): Spot => ({ x: e[2] / 100, z: e[4] / 100, yaw: wireToYaw(e[5]) });
 const cm = (m: number): number => Math.round(m * 100);
 const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 

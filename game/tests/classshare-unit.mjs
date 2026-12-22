@@ -471,11 +471,28 @@ const steady = (r) => r.step < 0.25 && r.back < 0.02 && !r.came && !r.went && r.
     ],
   });
   const yard = [box(-30, -80, -12, 40), box(12, -80, 30, 40), box(-12, -80, 12, -50), box(-12, 20, 12, 40)];
-  const r = walkHome({ buildings: yard, seconds: 55, events: [[2, goIn]] });
-  check(
-    r.turned >= 2 && r.askew < 0.35 && r.looked > 500 && r.inside === 0 && steady(r) && !r.stood,
-    "with the teacher indoors they turn along the walls they meet, never into a building or backwards",
-  );
+  const stalls = [2, 6, 10, 14, 18].flatMap((t) => [
+    [t, (T) => (T.choked = true)],
+    [
+      t + 0.9,
+      (T) => {
+        T.choked = false;
+        T.flush();
+      },
+    ],
+  ]);
+  for (const [where, dts, events] of [
+    ["indoors", [0.1, 0.035], [[2, goIn]]],
+    ["beside them", [0.1, 0.035, 0.02, 1 / 60], []],
+    ["on a stalling connection", [0.035, 1 / 60], stalls],
+  ]) {
+    let ok = true;
+    for (const dt of dts) {
+      const r = walkHome({ buildings: yard, seconds: 40, dt, events: [...events] });
+      ok &&= r.turned >= 2 && r.askew < 0.75 && r.looked > 300 && r.inside === 0 && steady(r) && r.stood <= 2 && r.step < 0.03 + dt * 2;
+    }
+    check(ok, `with the teacher ${where} they turn along the walls they meet, never into a building or backwards`);
+  }
 }
 {
   const r = walkHome({
@@ -597,6 +614,17 @@ for (const [side, name] of [
       ok &&= r.step < 0.15 && r.back < 0.01 && !r.came && !r.went && r.most === 3;
     }
   check(ok, `stalls of the ${name} connection throw no child back`);
+}
+{
+  const newSlots = (T) => {
+    T.share.reset();
+    T.share.nextSlot = 60;
+  };
+  const r = walkHome({ seconds: 20, events: [[3, newSlots]] });
+  check(
+    steady(r) && !r.stood && r.g.seen(r.W).copies.every((c) => !c.stray && c.age < 1),
+    "a teacher who reconnects on the way goes on steering the same children",
+  );
 }
 {
   const r = walkHome({

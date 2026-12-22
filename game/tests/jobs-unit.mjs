@@ -89,15 +89,15 @@ const pointAt = (pts, d) => {
 };
 const pisteOf = (s) => pistes.find((p) => p.points[0][0] === s.top[0] && p.points[0][1] === s.top[1] && p.points.at(-1)[0] === s.bottom[0]);
 /** leads a class down its piste at a steady speed, then waits at the bottom */
-const teach = (school, speed, { help = false, crashAt = -1, max = 600 } = {}) => {
+const teach = (school, speed, { help = false, waits = false, crashAt = -1, max = 600 } = {}) => {
   const cls = new L.SkiClass(school);
   const { points } = pisteOf(school);
   let [x, z] = school.top;
   cls.start(x, z);
   let d = 0;
   let fell = 0;
-  while (cls.secs < max && !cls.arrived(x, z)) {
-    const moving = d < school.length;
+  while (cls.secs < max && !cls.arrived(x, z) && !cls.abandoned) {
+    const moving = d < school.length && !(waits && cls.pupils.some((p) => Math.hypot(p.x - x, p.z - z) > 60));
     d += moving ? speed * DT : 0;
     [x, z] = pointAt(points, d);
     const crashed = crashAt >= 0 && d >= crashAt && d < crashAt + 1;
@@ -120,6 +120,10 @@ for (const s of schools) {
   );
 }
 
+for (const s of schools)
+  for (const mps of [7, 10, 14])
+    ok(teach(s, mps, { waits: true }).done, `${s.length} m slope: led at ${mps} m/s, a leader who stops for the fallen keeps the class`);
+
 const school = schools[0];
 {
   const fast = teach(school, 10);
@@ -141,7 +145,16 @@ const school = schools[0];
   ok(cls.step(DT, x, z, 20, true, true) === 0 && !cls.arrived(...school.bottom), "a waiting class neither moves, falls nor arrives");
   cls.start(x, z);
   ok(!cls.arrived(...school.bottom), "the instructor alone at the bottom is not paid");
-  ok(cls.abandoned(x + 500, z) && !cls.abandoned(x, z), "a class left far behind is lost");
+  const wait = (secs, at) => {
+    for (let i = 0; i < secs * 60; i++) cls.step(DT, at, z, 0, false, false);
+  };
+  wait(L.LOST_AFTER_S - 5, x + 500);
+  ok(!cls.abandoned, "there is time to turn back for a class left far behind");
+  wait(1, x);
+  wait(L.LOST_AFTER_S - 5, x + 500);
+  ok(!cls.abandoned, "coming back to the class starts that time again");
+  wait(10, x + 500);
+  ok(cls.abandoned, "a class left alone is lost");
   cls.pupils[1].down = 5;
   ok(cls.fallenNear(cls.pupils[1].x, cls.pupils[1].z, 3) === 1, "the fallen pupil at your feet is the one you pull up");
   cls.pullUp(1);

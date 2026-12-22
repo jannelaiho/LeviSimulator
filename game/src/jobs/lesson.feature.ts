@@ -7,6 +7,7 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { onFoot } from "../player/onFoot";
 import { BOARD_REACH } from "../player/reach";
 import type { SimState } from "../sim/types";
+import type { LiftData } from "../types";
 import { JobBoards } from "./board";
 import {
   CLASS_NAMES,
@@ -27,6 +28,7 @@ import {
 const MEET_M = 6;
 const PULL_UP_M = 3.2;
 const DRAW_M = 420;
+const STATION_M = 16;
 const SCARED_AT = 0.35;
 const SCARED_EVERY_S = 4;
 
@@ -65,6 +67,10 @@ function createState(ctx: AppContext) {
   };
 }
 
+function inStation(lifts: readonly LiftData[], own: string, x: number, z: number): boolean {
+  return lifts.some((l) => l.id !== own && [l.points[0], l.points[l.points.length - 1]].some(([lx, lz]) => Math.hypot(lx - x, lz - z) < STATION_M));
+}
+
 function placeSchools(st: LessonSt): void {
   const { world } = st.ctx;
   findSchools(world.features.lifts, world.features.pistes).forEach((school, n) => {
@@ -72,11 +78,11 @@ function placeSchools(st: LessonSt): void {
     const [dx, dz] = school.liftDir;
     let x = bx - dz * 7;
     let z = bz + dx * 7;
-    search: for (const out of [7, 9, 11, 13])
+    search: for (const out of [7, 9, 11, 13, 16])
       for (const side of [1, -1])
         for (const back of [2, 6, -2]) {
           st.probe.set(bx - dz * out * side - dx * back, 0, bz + dx * out * side - dz * back);
-          if (world.collide(st.probe, 1)) continue;
+          if (world.collide(st.probe, 1) || inStation(world.features.lifts, school.lift, st.probe.x, st.probe.z)) continue;
           x = st.probe.x;
           z = st.probe.z;
           break search;
@@ -95,7 +101,6 @@ function placeSchools(st: LessonSt): void {
   });
 }
 
-/** Ends the lesson: this class walks off, and the next one gathers at the top once nobody is looking. */
 function finish(st: LessonSt): void {
   const p = st.job;
   if (!p) return;
@@ -234,7 +239,7 @@ function lead(st: LessonSt, s: SimState, p: Place, dt: number): void {
         break;
       }
   if (cls.arrived(pl.x, pl.z)) pay(st, s, p);
-  else if (s.interior || pl.mode === "lift" || pl.mode === "drive" || cls.abandoned(pl.x, pl.z)) {
+  else if (s.interior || pl.mode === "lift" || pl.mode === "drive" || cls.abandoned) {
     st.ctx.toast(LINES.lost, "bad");
     finish(st);
   }
@@ -264,7 +269,7 @@ function drawClass(st: LessonSt, p: Place): void {
     const a = st.actors.get(p.keys[i], "kid", "kid");
     a.look.hatType = 1;
     a.plough = 1;
-    const act = k.down > 0 ? "hurt" : !p.cls.leading && i === 1 ? "wave" : "ski";
+    const act = k.down > 0 ? "hurt" : "ski";
     st.actors.set(a, k.x, world.heightAt(k.x, k.z), k.z, Math.atan2(-k.dirX, -k.dirZ), act, k.v);
   }
 }

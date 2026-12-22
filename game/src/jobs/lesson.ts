@@ -12,6 +12,8 @@ export const COPY_CRASH_M = 25;
 export const FINISH_M = 12;
 export const TOGETHER_M = 16;
 export const LOSE_M = 130;
+export const LOST_AFTER_S = 30;
+export const WAIT_M = 40;
 export const MEET_LIMIT_S = 420;
 export const GIVE_UP_S = 120;
 
@@ -119,7 +121,6 @@ export class Trail {
     this.n++;
   }
 
-  /** Puts the pupil on the track at their `s`, facing along it. */
   place(p: Pupil): void {
     if (this.n < 2) return;
     const oldest = Math.max(0, this.n - TRAIL_POINTS);
@@ -159,6 +160,7 @@ export class SkiClass {
   leading = false;
   secs = 0;
   falls = 0;
+  private apart = 0;
   private leaderV = 0;
   private copied = false;
 
@@ -166,13 +168,12 @@ export class SkiClass {
     this.gather();
   }
 
-  /** The pupils stand in a row across the top of the slope, looking down it. */
   gather(): void {
     const { top, down } = this.school;
     this.leading = false;
     this.secs = 0;
     this.falls = 0;
-    this.leaderV = 0;
+    this.leaderV = this.apart = 0;
     this.copied = false;
     for (let i = 0; i < PUPILS; i++) {
       const p = this.pupils[i];
@@ -199,6 +200,7 @@ export class SkiClass {
   step(dt: number, x: number, z: number, speed: number, skiing: boolean, crashed: boolean): number {
     if (!this.leading) return 0;
     this.secs += dt;
+    this.apart = this.alone(x, z) ? this.apart + dt : 0;
     if (skiing) this.trail.add(x, z);
     this.leaderV += ((skiing ? speed : 0) - this.leaderV) * Math.min(1, dt * 3);
     const copy = crashed && !this.copied;
@@ -244,7 +246,6 @@ export class SkiClass {
     this.pupils[i].down = 0;
   }
 
-  /** The instructor and every pupil, on their feet, are together at the bottom. */
   arrived(x: number, z: number): boolean {
     const [bx, bz] = this.school.bottom;
     if (!this.leading || Math.hypot(x - bx, z - bz) > FINISH_M) return false;
@@ -252,10 +253,15 @@ export class SkiClass {
     return true;
   }
 
-  abandoned(x: number, z: number): boolean {
-    if (this.secs > lessonLimit(this.school.length) + GIVE_UP_S) return true;
+  private alone(x: number, z: number): boolean {
+    const [bx, bz] = this.school.bottom;
+    if (Math.hypot(x - bx, z - bz) < WAIT_M) return false;
     for (const p of this.pupils) if (Math.hypot(p.x - x, p.z - z) < LOSE_M) return false;
     return true;
+  }
+
+  get abandoned(): boolean {
+    return this.apart > LOST_AFTER_S || this.secs > lessonLimit(this.school.length) + GIVE_UP_S;
   }
 }
 

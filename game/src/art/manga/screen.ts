@@ -57,6 +57,18 @@ float upFacing( vec2 uv ) {
   return step( 0.6, abs( ( mat3( uCam ) * n ).y ) / max( length( n ), 1e-9 ) );
 }
 
+float lightAt( vec2 uv ) {
+  float a = texture2D( tColor, uv ).a;
+  return a < 0.35 ? 1.0 : ( a - 0.4 ) / 0.6;
+}
+// how much the surface turns through the light: a flat wall gives 0, also right beside its own edge
+float turning( float L ) {
+  vec2 o = 10.0 * uS / uRes;
+  float x = min( abs( L - lightAt( gUv + vec2( o.x, 0 ) ) ), abs( L - lightAt( gUv - vec2( o.x, 0 ) ) ) );
+  float y = min( abs( L - lightAt( gUv + vec2( 0, o.y ) ) ), abs( L - lightAt( gUv - vec2( 0, o.y ) ) ) );
+  return smoothstep( 0.007, 0.03, max( x, y ) );
+}
+
 vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   // a material that draws its own ink writes this alpha; green is paper, and glass over it must not leave a grey
   if ( abs( g.a - 0.35 ) < 0.012 ) return vec2( 1.0 - smoothstep( 0.35, 0.65, g.g ), 1.0 );
@@ -69,10 +81,13 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   if ( lamp > 0.98 && lum > 0.4 ) return vec2( 0.0, 1.0 );
   // a darker thing needs more light before the paper shows: black cloth never gets there, wood and paint keep a lit side
   float need = mix( 1.1, 0.27, smoothstep( 0.14, 0.6, lum ) );
-  float edge = L + 0.05 * ( vn( pg * 0.12 ) - 0.5 );
+  // the brush wanders where the light turns; on a flat wall that sits right at the limit it would only leave specks
+  float turn = abs( L - need ) < 0.045 ? turning( L ) : 1.0;
+  float edge = L + 0.05 * turn * ( vn( pg * 0.12 ) - 0.5 );
   float body = 1.0 - smoothstep( 0.17, 0.18, lum );
   float snow = step( 0.7, lum ) * step( mx - mn, 0.22 );
-  float shade = 1.0 - smoothstep( need - 0.015, need + 0.015, edge );
+  float soft = mix( 0.002, 0.015, turn );
+  float shade = 1.0 - smoothstep( need - soft, need + soft, edge );
   if ( snow > 0.5 && flat_ > 0.5 && uOutdoor > 0.5 && g.a >= 0.35 ) {
     // a cast shadow is solid; a slope turned away from the sun gets the dry brush
     float solid = 1.0 - smoothstep( 0.05, 0.08, L );

@@ -1,15 +1,22 @@
 import * as THREE from "three";
 import { INK_PASS } from "./page";
 
-/** Alpha carries the light level for the ink pass, so a see-through surface must leave the alpha under it alone. */
+const keeping = new WeakSet<THREE.Material>();
+
+/** Alpha carries the light level for the ink pass, so glass and smoke must leave the alpha under them alone. Added light may raise it: a beam is bare paper. */
 function keepLight(this: THREE.Material): void {
-  if (INK_PASS.value !== 1 || !this.transparent) return;
-  const adds = this.blending === THREE.AdditiveBlending;
-  if (!adds && this.blending !== THREE.NormalBlending) return;
+  if (INK_PASS.value !== 1) return;
+  if (!this.transparent) {
+    // a team that has faded in is solid again, and solid things write their own light
+    if (keeping.delete(this)) this.blending = THREE.NormalBlending;
+    return;
+  }
+  if (this.blending !== THREE.NormalBlending) return;
+  keeping.add(this);
   this.blending = THREE.CustomBlending;
   this.blendEquation = THREE.AddEquation;
   this.blendSrc = this.premultipliedAlpha ? THREE.OneFactor : THREE.SrcAlphaFactor;
-  this.blendDst = adds ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor;
+  this.blendDst = THREE.OneMinusSrcAlphaFactor;
   this.blendSrcAlpha = THREE.ZeroFactor;
   this.blendDstAlpha = THREE.OneFactor;
 }

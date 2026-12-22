@@ -35,10 +35,13 @@ ok(
   keepsAlpha(glass) && glass.blendSrc === THREE.SrcAlphaFactor && glass.blendDst === THREE.OneMinusSrcAlphaFactor,
   "glass blends its colour as before and leaves the alpha under it",
 );
-const glow = drawn({ transparent: true, blending: THREE.AdditiveBlending });
-ok(keepsAlpha(glow) && glow.blendSrc === THREE.SrcAlphaFactor && glow.blendDst === THREE.OneFactor, "added light still adds and leaves the alpha under it");
+ok(drawn({ transparent: true, blending: THREE.AdditiveBlending }).blending === THREE.AdditiveBlending, "a light beam still turns ink into paper");
 ok(drawn({ transparent: true, premultipliedAlpha: true }).blendSrc === THREE.OneFactor, "premultiplied colour is not multiplied again");
 ok(drawn({}).blending === THREE.NormalBlending, "solid things keep writing their own light");
 ok(drawn({ transparent: true, blending: THREE.NoBlending }).blending === THREE.NoBlending, "a material that writes its own ink keeps doing so");
 ok(drawn({ transparent: true }, 0).blending === THREE.NormalBlending, "portraits and video pictures are left alone");
+glass.transparent = false;
+INK_PASS.value = 1;
+glass.onBeforeRender();
+ok(glass.blending === THREE.NormalBlending, "a faded thing that turns solid again writes its own light again");
 process.exit(failed ? 1 : 0);

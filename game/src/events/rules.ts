@@ -96,8 +96,28 @@ export const DERBY_HEAT = 100,
   DERBY_LAPS = 2,
   DERBY_CPS = 6;
 /** Sideways steps, in metres, that keep players who start together off each other's skis. */
-const START_SIDE = [0, 1.4, -1.4];
-const DERBY_SIDE = [-4, 6, -6];
+const START_SIDE = [0, 1.4, -1.4, 2.8, -2.8];
+/** Metres behind the start line and to its side, clear of the herder and within the course limit. */
+export const DERBY_GRID = [
+  [4, -4],
+  [4, 6],
+  [10, -2],
+  [10, 6],
+  [10, 2],
+] as const;
+/** How far the herder stands from the tent towards the start line, 0 to 1. */
+export const DERBY_HERDER = 0.25;
+const COURSE_LIMIT_M = 8;
+const ON_PLACE_M = 1.2;
+
+/** The first start place nobody stands on, counting from `first` so that friends who sign up in the same moment part. */
+export function freeStart(places: readonly (readonly number[])[], players: readonly { x: number; z: number }[], first: number): number {
+  for (let i = 0; i < places.length; i++) {
+    const k = (first + i) % places.length;
+    if (!players.some((p) => Math.hypot(p.x - places[k][0], p.z - places[k][1]) < ON_PLACE_M)) return k;
+  }
+  return first % places.length;
+}
 export const DERBY_LANES = [-4, -1.4, 1.4, 4];
 export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;
 
@@ -249,8 +269,8 @@ export class Rules {
   private lastNow = -1;
 
   sledIn = { f: 0, r: 0 };
-  /** 0 to 2: which of the side-by-side start places this player takes. */
-  startSlot: () => number = () => 0;
+  /** Which of the start places this player takes. */
+  startSlot: (places: readonly (readonly number[])[]) => number = () => 0;
   clock: () => number = () => Date.now() / 1000;
 
   starAt: (h: Happening, out: number[]) => number = () => STAR_FAR;
@@ -517,11 +537,12 @@ export class Rules {
   private settleMissedBet(s: S, now: number): void {
     const bet = this.state(s).bet;
     if (!bet) return;
-    const raceDay = Number(bet.id.split(":")[0]);
+    const raceDay = parseInt(bet.id, 10);
     // offline days count from the trip's start and online days from the world's: only a bet of the same count can be over
     if (raceDay < this.shift / 2) return;
-    const race = this.plan(raceDay - this.shift).find((h) => h.id === bet.id);
-    if (now < (race ? race.end + 3 : (raceDay - this.shift) * 1440)) return;
+    let over = (raceDay - this.shift) * 1440;
+    for (const h of this.plan(raceDay - this.shift)) if (h.id === bet.id) over = h.end + 3;
+    if (now < over) return;
     const winner = raceOrderOn(raceDay)[0];
     const won = bet.deer === winner;
     this.toast(s, `🦌 You missed the reindeer race: ${REINDEER[winner]} won.${this.settleBet(s, bet, winner)}`, won ? "good" : "info");
@@ -794,14 +815,14 @@ export class Rules {
 
   derbyGrid(slot = 0): [number, number] {
     const D = this.P.derby;
-    const l = DERBY_SIDE[slot];
-    return [D.start[0] - D.dir[0] * 4 - D.dir[1] * l, D.start[1] - D.dir[1] * 4 + D.dir[0] * l];
+    const [back, l] = DERBY_GRID[slot];
+    return [D.start[0] - D.dir[0] * back - D.dir[1] * l, D.start[1] - D.dir[1] * back + D.dir[0] * l];
   }
   derbyCp(k: number, out: number[] = [0, 0, 0, 0]): number[] {
     const L = this.P.derby.loop;
     return L.at((((k % DERBY_CPS) + 1) / DERBY_CPS) * L.total - (k % DERBY_CPS === DERBY_CPS - 1 ? 0.5 : 0), out);
   }
-  private offCourse(x: number, z: number): number {
+  offCourse(x: number, z: number): number {
     const pts = this.P.derby.loop.pts;
     let best = Infinity;
     for (let i = 1; i < pts.length; i++) {
@@ -866,7 +887,7 @@ export class Rules {
           this.toast(s, "Your reindeer is out of puff and stops to eat lichen. Ease off the W!", "bad");
         }
       } else r.stam = Math.min(100, r.stam + 9 * dt);
-      if (this.offCourse(r.x, r.z) > 8) target *= 0.45;
+      if (this.offCourse(r.x, r.z) > COURSE_LIMIT_M) target *= 0.45;
       const sp = Math.hypot(r.vx, r.vz);
       const ns = sp + (target - sp) * (1 - Math.exp(-(target > sp ? 0.8 : 1.6) * dt));
       r.yaw -= inp.r * 1.6 * dt * Math.min(1, 0.35 + sp / 6);
@@ -1101,6 +1122,11 @@ export class Rules {
       b.deer = (b.deer + 1) % REINDEER.length;
       this.toast(s, `Bet moved to ${REINDEER[b.deer]} (${REINDEER_ODDS[b.deer]}:1). The bookie (a herder named Aslak) sighs.`);
     } else {
+      if (hs.bet) {
+        st.money += hs.bet.amount;
+        this.toast(s, `Aslak finds your old bet on ${REINDEER[hs.bet.deer]} in the wrong book and hands your €${hs.bet.amount} back.`);
+        hs.bet = null;
+      }
       if (st.money < 20) {
         this.toast(s, "You need €20 to bet. Aslak accepts no IOUs, and no reindeer.", "bad");
         return true;
@@ -1128,8 +1154,9 @@ export class Rules {
     a.t = 0;
     a.prevD = -99;
     const K = this.P.kicker;
-    const side = START_SIDE[this.startSlot()];
-    commands.push({ type: "teleport", x: K.start[0] - K.dir[1] * side, z: K.start[1] + K.dir[0] * side, yaw: Math.atan2(-K.dir[0], -K.dir[1]) });
+    const places = START_SIDE.map((side) => [K.start[0] - K.dir[1] * side, K.start[1] + K.dir[0] * side]);
+    const [x, z] = places[this.startSlot(places)];
+    commands.push({ type: "teleport", x, z, yaw: Math.atan2(-K.dir[0], -K.dir[1]) });
     if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
     if (st.intox > 40) this.toast(s, "Judge Hansi sniffs. 'Liquid courage, ja? Very traditional. Go.'", "drunk");
     this.toast(
@@ -1145,7 +1172,7 @@ export class Rules {
     const now = this.clock();
     let heat = Math.floor(now / DERBY_HEAT);
     if (now - heat * DERBY_HEAT > DERBY_LINEUP - 4) heat++;
-    const slot = this.startSlot();
+    const slot = this.startSlot(DERBY_GRID.map((_, i) => this.derbyGrid(i)));
     const [gx, gz] = this.derbyGrid(slot);
     hs.sled = {
       id: h.id,
@@ -1184,11 +1211,11 @@ export class Rules {
       return true;
     }
     if (st.intox > 40) this.toast(s, "Race official squints at you: 'Fine. But if you sing in the start gate, you're out.'", "drunk");
-    const [x, z] = this.P.slalom.start;
     const sp = this.P.slalom.path;
     const o = sp.at(3);
-    const side = START_SIDE[this.startSlot()];
-    commands.push({ type: "teleport", x: o[0] - o[3] * side, z: o[1] + o[2] * side, yaw: Math.atan2(-o[2], -o[3]) });
+    const places = START_SIDE.map((side) => [o[0] - o[3] * side, o[1] + o[2] * side]);
+    const [x, z] = places[this.startSlot(places)];
+    commands.push({ type: "teleport", x, z, yaw: Math.atan2(-o[2], -o[3]) });
     if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
     hs.run = { id: h.id, t: 0, next: 0, missed: 0, still: 0 };
     this.toast(
@@ -1196,8 +1223,6 @@ export class Rules {
       `A snowmobile drops you at the start hut. Ski DOWNHILL through the ${this.P.slalom.gates.length} gates: follow the glowing green pillar and pass close to each flag. Missed gate = +2 s. The clock starts when you push off (W). Finish under the banner at the bottom!`,
       "good",
     );
-    void x;
-    void z;
     return true;
   }
 

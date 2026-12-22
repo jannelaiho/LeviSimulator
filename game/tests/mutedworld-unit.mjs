@@ -56,13 +56,14 @@ const ski = (muted) => {
 };
 ok(ski(false) === 1 && ski(true) === 0, "you ski through a muted player, and into any other");
 
-const snowball = (muted, match) => {
+const snowball = (muted, match, mine = null) => {
   let flying = 0;
   const glue = as(M.SnowballGlue, {
     o: { net: netWith(remote(muted)), getState: () => ({ interior: "", player: { x: 0, z: 0 } }) },
     now: () => 1000,
     balls: { list: [], launch: () => flying++ },
     fight: { matchOfFighter: () => match },
+    myMatch: () => mine,
     wind: () => [0, 0],
     anim: () => ({}),
     stats: { recvThrows: 0 },
@@ -71,12 +72,14 @@ const snowball = (muted, match) => {
   return flying;
 };
 ok(snowball(false, null) === 1 && snowball(true, null) === 0, "a muted player's snowball never flies at you");
-ok(snowball(true, { key: 5 }) === 1, "but in a snow fight they play on, so a mute is no shield there");
+const match = { key: 5 };
+ok(snowball(true, match, match) === 1, "but in a snow fight you are both in they play on, so a mute is no shield there");
+ok(snowball(true, match) === 0, "a fight you are not in gives them no way to pelt you");
 
-const throwAt = (muted, match) => {
+const throwAt = (muted, match, cur = { z: 15 }) => {
   const sent = [];
   const glue = as(M.SnowballGlue, {
-    o: { net: netWith(remote(muted)) },
+    o: { net: netWith(remote(muted, cur)) },
     now: () => 1000,
     wind: () => [0, 0],
     myMatch: () => match,
@@ -89,7 +92,11 @@ const throwAt = (muted, match) => {
   return sent.length;
 };
 ok(throwAt(false, null) === 1 && throwAt(true, null) === 0, "nor does yours reach a muted player nearby");
-ok(throwAt(true, { key: 5 }) === 1, "except in a snow fight");
+ok(throwAt(true, match) === 1, "except in a snow fight");
+ok(
+  throwAt(true, null, { x: 15, z: 0 }) === 1 && throwAt(true, null, { z: 15, interior: "v12" }) === 1,
+  "a muted player off to the side or indoors does not stop your snowballs",
+);
 
 const sled = (muted) => {
   const r = remote(muted, { mode: "ski", flags: M.F.seated, vcol: M.sledToWire({ kind: 0 }), x: -1, z: 0 });

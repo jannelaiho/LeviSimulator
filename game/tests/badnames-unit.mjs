@@ -24,6 +24,8 @@ const refused = [
   "Pedo",
   "Huora",
   "Nazis",
+  "SnowHitler",
+  "NewHitler",
   "RAPISTS",
   "n_a_z_i",
 ];
@@ -34,6 +36,7 @@ const allowed = [
     "MaineCoon",
     "Whitler",
     "Rapeseed",
+    "RapeSeed",
     "J.R.",
     "Drape",
     "Therapist",

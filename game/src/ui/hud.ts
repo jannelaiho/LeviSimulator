@@ -239,11 +239,15 @@ export class Hud {
   holdToasts(on: boolean): void {
     const waiting = this.held ?? [];
     this.held = on ? waiting : null;
-    if (!on) for (const t of waiting) this.toast(t);
+    if (!on) for (const t of waiting) this.place(t);
   }
 
   toast(t: Toast): void {
     if (this.held) return void this.held.push(t);
+    this.place(t);
+  }
+
+  private place(t: Toast): void {
     const text = stripEmoji(t.text);
     if ((this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);

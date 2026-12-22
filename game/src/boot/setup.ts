@@ -143,6 +143,7 @@ export async function bootCore(g: Game): Promise<void> {
     introPlaying: false,
     last: performance.now(),
     acc: 0,
+    resumed: false,
     hotelStart: false,
     keepPlace: false,
     timeScale: 1,

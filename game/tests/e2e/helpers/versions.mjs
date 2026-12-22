@@ -59,16 +59,17 @@ function gameOf(version, here) {
   const tree = path.join(realpathSync(tmpdir()), "levi-versions", commit);
   const game = path.join(tree, "game");
   const built = path.join(game, "dist", ".built");
-  if (existsSync(built)) return game;
+  console.log(`versions: ${version} is ${commit.slice(0, 8)} in ${tree}`);
   if (!existsSync(game)) {
     mkdirSync(path.dirname(tree), { recursive: true });
     git("worktree", "prune");
     git("worktree", "add", "--detach", tree, commit);
   }
-  if (!existsSync(path.join(game, "node_modules"))) symlinkSync(realpathSync(path.join(here, "node_modules")), path.join(game, "node_modules"));
   const lock = (dir) => readFileSync(path.join(dir, "package-lock.json"), "utf8");
   if (lock(game) !== lock(here)) console.log(`versions: ${version} was made with other packages, but is built with the ones installed here`);
-  console.log(`versions: building ${version} (${commit.slice(0, 8)}) in ${tree}`);
+  if (existsSync(built)) return game;
+  if (!existsSync(path.join(game, "node_modules"))) symlinkSync(realpathSync(path.join(here, "node_modules")), path.join(game, "node_modules"));
+  console.log(`versions: building ${version}`);
   vite(game);
   writeFileSync(built, "");
   return game;

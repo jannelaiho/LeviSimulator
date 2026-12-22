@@ -335,11 +335,16 @@ export class Phone {
     return this.app === "selfie";
   }
 
-  open(app: App = "home"): void {
+  get deadReason(): string {
     const s = this.o.getState();
-    if (s.blackout) return this.o.toast("Your phone shows 3 % battery and a photo you don't remember taking. Later.", "bad");
-    if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside")
-      return this.o.toast("Black screen. The phone is frozen solid. Warm it up indoors.", "bad");
+    if (s.blackout) return "Your phone shows 3 % battery and a photo you don't remember taking. Later.";
+    if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside") return "Black screen. The phone is frozen solid. Warm it up indoors.";
+    return "";
+  }
+
+  open(app: App = "home"): void {
+    const dead = this.deadReason;
+    if (dead) return this.o.toast(dead, "bad");
     // a photo's sheet over the game is dropped when the phone opens, so it never turns up inside the camera
     if (this.sf.classList.contains("sheetonly")) {
       this.opening = true;

@@ -10,6 +10,7 @@ export interface PhoneLike {
   open(): void;
   close(): void;
   readonly isOpen: boolean;
+  readonly deadReason: string;
   calls?: (el: HTMLElement) => void;
 }
 
@@ -54,6 +55,11 @@ html.touch .vc-call .keys{display:none}
 .vc-pip .ln b{flex:1 0 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 .vc-pip .ln span{flex:1;font-variant-numeric:tabular-nums;opacity:.8}
 .vc-pip .ln button{all:unset;width:22px;height:18px;display:grid;place-items:center;background:#b3261e;color:#fff;font:700 12px/1 var(--f-body,sans-serif);cursor:pointer}
+.vc-pip .ln button[data-c=answer]{background:#2e8b57}
+.vc-pip.ring canvas{display:none}
+.vc-pip.ring .ln span{flex:1 0 100%;opacity:1;font-weight:500}
+.vc-pip.ring .ln button{flex:1;height:26px}
+html.touch .vc-pip.ring .ln button{height:44px}
 .vc-pip .ln button:focus-visible{outline:2px solid #f2f4f6}
 .vc-pip .hint{padding-top:3px;font:500 10.5px/1.1 var(--f-body,sans-serif);opacity:.65}
 html.touch .vc-pip .hint{display:none}
@@ -96,6 +102,7 @@ export class CallManager {
   private pipCanvas: HTMLCanvasElement | null = null;
   private pipLine: HTMLDivElement | null = null;
   private pipHtml = "";
+  private pipHint: HTMLDivElement | null = null;
 
   constructor(
     private v: VoiceSystem,
@@ -121,11 +128,14 @@ export class CallManager {
       const hint = document.createElement("div");
       hint.className = "hint";
       hint.textContent = "P call screen";
+      this.pipHint = hint;
       this.pip.append(this.pipCanvas, this.pipLine, hint);
       for (const t of ["mousedown", "touchstart"]) this.pip.addEventListener(t, (e) => e.stopPropagation());
       this.pip.addEventListener("click", (e) => {
         e.stopPropagation();
-        if ((e.target as HTMLElement).closest("[data-c=hangup]")) return this.hangup();
+        const act = (e.target as HTMLElement).closest<HTMLElement>("[data-c]")?.dataset.c;
+        if (act === "hangup") return this.hangup();
+        if (act === "answer") return this.answer();
         this.phone()?.open();
         this.render();
       });
@@ -145,7 +155,7 @@ export class CallManager {
     addEventListener(
       "keydown",
       (e) => {
-        if (!this.screenUp() || e.repeat) return;
+        if (!(this.screenUp() || this.ringsInTile) || e.repeat) return;
         const t = e.target as HTMLElement | null;
         if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
         let used = true;
@@ -259,8 +269,9 @@ export class CallManager {
         const group = m[4] === "g";
         if (this.st !== "idle" || this.dnd || this.v.isMuted(id)) return void this.v.net.client.send(["z", "decline", id, "u"]);
         const ph = this.phone();
-        if (ph && !ph.isOpen) ph.open();
-        if (!ph?.isOpen) return void this.v.net.client.send(["z", "decline", id, "u"]);
+        const tile = !!ph && !!this.pip && !ph.isOpen && this.v.handsBusy && !ph.deadReason;
+        if (ph && !tile && !ph.isOpen) ph.open();
+        if (!tile && !ph?.isOpen) return void this.v.net.client.send(["z", "decline", id, "u"]);
         const what = group ? "invites you to a group call" : "is calling you";
         this.set("in", id, nick, this.v.settings.on ? what : `${what}. Answering turns on voice chat.`);
         this.startTone("ring");
@@ -351,6 +362,7 @@ export class CallManager {
 
   private end(line: string): void {
     this.stopVideo();
+    this.v.callEnded();
     this.stopTone();
     this.st = "idle";
     this.muted = false;
@@ -404,13 +416,14 @@ export class CallManager {
   frame(dt: number): void {
     const video = this.video,
       pip = this.pip;
-    if (!video || !pip || this.st !== "live") return;
+    if (!video || !pip || (this.st !== "live" && this.st !== "in")) return;
     const ph = this.phone();
     const tile = !ph?.isOpen;
     if (tile !== pip.classList.contains("show")) {
       pip.classList.toggle("show", tile);
       if (tile) this.renderPip();
     }
+    if (this.st === "in") return;
     const r = this.v.net.remotes.map.get(this.peer);
     if (!r) return;
     const out = tile ? this.pipCanvas : this.screenUp() ? this.vid : null;
@@ -424,13 +437,22 @@ export class CallManager {
     const host = document.querySelector<HTMLElement>(".ph")?.parentElement;
     if (host && pip.parentElement !== host) host.append(pip);
     if (!pip.classList.contains("show")) return;
+    const ring = this.st === "in";
+    pip.classList.toggle("ring", ring);
+    if (this.pipHint) this.pipHint.textContent = ring ? "Enter answer · Backspace decline" : "P call screen";
     const age = Math.floor((performance.now() - this.t0) / 1000);
-    const html =
-      `<b>${esc(this.nick)}</b><span>${this.muted ? "muted" : `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`}</span>` +
-      `<button data-c="hangup" aria-label="Hang up">✕</button>`;
+    const buttons = `<button data-c="answer" aria-label="Answer">✓</button><button data-c="hangup" aria-label="Decline">✕</button>`;
+    const html = ring
+      ? `<b>${esc(this.nick)}</b><span>${esc(this.line)}</span>${buttons}`
+      : `<b>${esc(this.nick)}</b><span>${this.muted ? "muted" : `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`}</span>` +
+        `<button data-c="hangup" aria-label="Hang up">✕</button>`;
     if (html === this.pipHtml) return;
     this.pipHtml = html;
     line.innerHTML = html;
+  }
+
+  private get ringsInTile(): boolean {
+    return this.st === "in" && !!this.pip?.classList.contains("show");
   }
 
   private screenUp(): boolean {

@@ -137,25 +137,32 @@ const cur = new Set([1]);
 ok(
   pickPeers(
     [
-      { id: 1, d: 45 },
-      { id: 2, d: 40 },
+      { id: 1, d: 45, same: true },
+      { id: 2, d: 40, same: true },
     ],
     cur,
   ).has(1) &&
     !pickPeers(
       [
-        { id: 1, d: 45 },
-        { id: 2, d: 40 },
+        { id: 1, d: 45, same: true },
+        { id: 2, d: 40, same: true },
       ],
       cur,
     ).has(2),
   "keep a current peer at 45 m, do not start one at 40 m",
 );
-ok(!pickPeers([{ id: 1, d: VOICE_DROP_M + 1 }], cur).has(1) && pickPeers([{ id: 2, d: VOICE_CONNECT_M }], new Set()).has(2), "drop past 50 m, connect at 35 m");
-const many = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, d: i * 3 }));
+ok(
+  !pickPeers([{ id: 1, d: VOICE_DROP_M + 1, same: true }], cur).has(1) && pickPeers([{ id: 2, d: VOICE_CONNECT_M, same: true }], new Set()).has(2),
+  "drop past 50 m, connect at 35 m",
+);
+const many = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, d: i * 3, same: true }));
 const six = pickPeers(many, new Set());
 ok(six.size === 6 && [1, 2, 3, 4, 5, 6].every((i) => six.has(i)), "cap: the 6 nearest");
-ok(!pickPeers([{ id: 9, d: Infinity }], new Set([9])).has(9), "different interiors (Infinity) never connect");
+ok(!pickPeers([{ id: 9, d: Infinity, same: true }], new Set([9])).has(9), "different interiors (Infinity) never connect");
+ok(
+  !pickPeers([{ id: 2, d: 4, same: false }], new Set()).has(2) && pickPeers([{ id: 2, d: 4, same: false }], new Set([2])).has(2),
+  "through a door: no first offer (the server would drop it), an existing link stays",
+);
 ok(
   voiceGain(1, false) === 1 && voiceGain(VOICE_DROP_M, false) === 0 && voiceGain(20, true) < voiceGain(20, false) && voiceGain(Infinity, false) === 0,
   "falloff + muffle",
@@ -348,7 +355,7 @@ function callOthersCount(side) {
 }
 
 {
-  const twelve = Array.from({ length: 11 }, (_, i) => ({ id: i + 2, d: 1 + i * 0.5 }));
+  const twelve = Array.from({ length: 11 }, (_, i) => ({ id: i + 2, d: 1 + i * 0.5, same: true }));
   ok(
     voicePeerLimit("meetroom") === VOICE_MEET_PEERS &&
       VOICE_MEET_PEERS === 11 &&

@@ -34,6 +34,7 @@ import type { CallVideo } from "./video";
 import { SPEAK_LEVEL, newOnsetState, openMicStep } from "./speaking";
 import { TalkIcons } from "./talkIcon";
 import { voiceMutesKey } from "./mutes";
+import { MicLease } from "./micLease";
 import type { VoiceMode } from "./indexTypes";
 export type { VoiceMode } from "./indexTypes";
 
@@ -87,6 +88,7 @@ class Peer implements ShareLink {
   vsent = false;
   vfail = 0;
   redo = false;
+  offering = false;
   el: HTMLAudioElement | null = null;
   src: MediaStreamAudioSourceNode | null = null;
   lp: BiquadFilterNode | null = null;
@@ -144,6 +146,10 @@ export class VoiceSystem {
   private ptt = false;
   readonly talkers = new Set<number>();
   private micAsking = false;
+  private micUnwanted = false;
+  private micOnReturn = false;
+  private readonly lease = new MicLease();
+  private readonly earlyOffers = new Map<number, string>();
   micDenied = false;
   private hadMic = false;
   private sentTalker = -1;
@@ -236,6 +242,7 @@ export class VoiceSystem {
     if (on) this.tryTalk();
   }
   private openMicPress(): void {
+    this.lease.usedByPlayer();
     if (this.mic) this.openMuted = !this.openMuted;
     else this.tryTalk();
   }
@@ -255,6 +262,11 @@ export class VoiceSystem {
     return this.isTalker || this.share.sharing;
   }
   private tryTalk(): void {
+    this.lease.usedByPlayer();
+    this.askMic();
+  }
+  private askMic(): void {
+    this.micUnwanted = false;
     if (!this.settings.on || this.settings.mode === "listen" || this.mic || this.micAsking || this.micDenied) return;
     this.micAsking = true;
     audio.start();
@@ -264,7 +276,7 @@ export class VoiceSystem {
         this.micDenied = true;
         this.ptt = this.touchTalk = false;
         this.ui.hint("No microphone: you can still listen. Settings has the voice options, under Online.");
-      }
+      } else if (this.micUnwanted || !this.settings.on || document.hidden) this.closeMic();
       this.ui.refresh();
     });
   }
@@ -322,7 +334,17 @@ export class VoiceSystem {
   }
   callMic(): void {
     if (this.micDenied && !this.mic) this.micDenied = false;
-    this.tryTalk();
+    if (!this.mic && !this.micAsking) this.lease.openedForCall();
+    this.askMic();
+  }
+  callEnded(): void {
+    if (!this.lease.callEnded()) return;
+    this.micUnwanted = this.micAsking;
+    this.closeMic();
+  }
+  get handsBusy(): boolean {
+    const s = this.o.getState();
+    return !s.interior && (s.player.mode === "drive" || s.player.mode === "ski");
   }
   callCanSend(): boolean {
     return this.isTalker || this.micAsking;
@@ -533,8 +555,16 @@ export class VoiceSystem {
       this.share.reset();
       if (this.peers.size) for (const id of [...this.peers.keys()]) this.drop(id, true);
       this.talkingNow = false;
+      if (this.mic) {
+        this.micOnReturn = this.settings.mode === "open";
+        this.closeMic();
+      }
       this.ui.live(false, false);
       return;
+    }
+    if (this.micOnReturn) {
+      this.micOnReturn = false;
+      if (this.settings.mode === "open") this.tryTalk();
     }
     this.share.tick(now);
     const inMeet = this.meetOpenHere;
@@ -598,6 +628,7 @@ export class VoiceSystem {
     const sess = `${net.client.room}:${net.selfId}`;
     if (this.announcedFor !== sess) {
       this.announcedFor = sess;
+      this.earlyOffers.clear();
       this.voiceOn.clear();
       this.screenCap.clear();
       this.share.reset();
@@ -622,7 +653,7 @@ export class VoiceSystem {
     const cands: VoiceCand[] = [];
     for (const id of this.voiceOn) {
       if (this.isMuted(id) || !needsLink(!!talker, this.talkers.has(id))) continue;
-      cands.push({ id, d: this.dist(st, id).d });
+      cands.push(this.cand(st, id));
     }
     // a group call's extra players come out of the proximity allowance, so a client never holds more than the
     const cps = this.calls.livePeers;
@@ -633,13 +664,10 @@ export class VoiceSystem {
     );
     const want = near;
     for (const cp of cps) if (this.voiceOn.has(cp) && !this.isMuted(cp)) want.add(cp);
-    if ((want.size || this.peers.size) && (!this.ice || now > this.iceExp - 180_000) && now - this.iceAsked > 20_500 && now > this.restT) {
-      this.iceAsked = now;
-      this.iceWait = now;
-      net.client.send(["i"]);
-    }
+    if ((want.size || this.peers.size) && (!this.ice || now > this.iceExp - 180_000)) this.askIce(now);
     if (this.iceWait && now - this.iceWait > 8000 && !this.ice) {
       this.iceWait = 0;
+      this.refuseEarly();
       this.status = "unavailable";
       this.ui.refresh();
     }
@@ -653,6 +681,23 @@ export class VoiceSystem {
       }
       if (net.selfId < id && now > (this.backoff.get(id) ?? 0)) void this.offer(id);
     }
+  }
+
+  private askIce(now: number): void {
+    if (now - this.iceAsked <= 20_500 || now <= this.restT) return;
+    this.iceAsked = now;
+    this.iceWait = now;
+    this.o.net.client.send(["i"]);
+  }
+
+  private refuseEarly(): void {
+    for (const id of this.earlyOffers.keys()) this.o.net.client.send(["d", id, "b"]);
+    this.earlyOffers.clear();
+  }
+
+  private cand(st: SimState, id: number): VoiceCand {
+    const { d, same } = this.dist(st, id);
+    return { id, d, same };
   }
 
   private dist(st: SimState, id: number): { d: number; muffled: boolean; x: number; y: number; z: number; same: boolean } {
@@ -831,10 +876,11 @@ export class VoiceSystem {
     let p = this.peers.get(id);
     if (p && !restart && !again) return;
     if (again && !p) return;
-    if (p && again && p.pc.signalingState !== "stable") return void (p.redo = true);
+    if (p && again && (p.offering || p.pc.signalingState !== "stable")) return void (p.redo = true);
     if (!p) p = this.newPeer(id) ?? undefined;
     if (!p) return;
     p.sentAt = performance.now();
+    p.offering = true;
     try {
       await p.pc.setLocalDescription(await p.pc.createOffer(restart ? { iceRestart: true } : undefined));
       await this.gathered(p.pc);
@@ -848,6 +894,9 @@ export class VoiceSystem {
       this.sendSignal(id, "o", sdp);
     } catch {
       this.drop(id, true, 15_000);
+    } finally {
+      p.offering = false;
+      if (p.redo && !p.closed && p.pc.signalingState === "stable") (p.redo = false), void this.offer(id, false, true);
     }
   }
 
@@ -902,7 +951,11 @@ export class VoiceSystem {
             else this.o.net.client.send(["d", p.id, "r", "", ...this.viaCall(p.id)]);
           }
           if (this.status !== "on") this.status = "on";
+          const early = [...this.earlyOffers];
+          this.earlyOffers.clear();
+          for (const [id, sdp] of early) void this.onSdp(id, "o", sdp);
         } else {
+          this.refuseEarly();
           const why = String(m[2]);
           if (why === "resting") (this.status = "resting"), (this.restT = performance.now() + 10 * 60_000);
           else if (why === "unavailable") (this.status = "unavailable"), (this.restT = performance.now() + 10 * 60_000);
@@ -921,6 +974,7 @@ export class VoiceSystem {
           sdp = m[3];
         if (typeof from !== "number" || typeof kind !== "string") return;
         if (!this.settings.on || !this.o.active()) return;
+        if (kind === "b") this.earlyOffers.delete(from);
         if (kind === "b") return this.drop(from, false, 5000);
         if (kind === "r") {
           if (this.peers.has(from) && this.o.net.selfId < from) void this.offer(from, true);
@@ -952,14 +1006,20 @@ export class VoiceSystem {
       }
       return;
     }
-    if (this.isMuted(from) || !this.ice) return void this.o.net.client.send(["d", from, "b"]);
+    if (this.isMuted(from)) return void this.o.net.client.send(["d", from, "b"]);
     if (!this.peers.has(from) && !this.calls.livePeers.has(from)) {
       const st = this.o.getState();
       const cands: VoiceCand[] = [];
       for (const id of new Set([...this.voiceOn, from]))
-        if (!this.isMuted(id) && (this.wantsLinks || this.talkers.has(id) || id === from)) cands.push({ id, d: this.dist(st, id).d });
+        if (!this.isMuted(id) && (this.wantsLinks || this.talkers.has(id) || id === from)) cands.push(this.cand(st, id));
       const want = pickPeers(cands, new Set([...this.peers.keys(), from]), voicePeerLimit(st.interior?.id));
       if (!want.has(from) || this.dist(st, from).d > VOICE_DROP_M) return void this.o.net.client.send(["d", from, "b"]);
+    }
+    if (!this.ice) {
+      this.askIce(performance.now());
+      if (!this.iceWait) return void this.o.net.client.send(["d", from, "b"]);
+      this.earlyOffers.set(from, raw);
+      return;
     }
     let p = this.peers.get(from);
     const fresh = !p;

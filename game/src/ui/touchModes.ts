@@ -108,6 +108,9 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc.tc-aimed[data-m=gun] .b.tc-e{display:none!important}
 .tc[data-m=gun] .b.tc-e.danger{height:58px}
 .tc[data-m=gun] .b.tc-e.danger .h{display:block}
+/* phones: the licence and meat plate shows with the gun; through the scope only the rounds stay, clear of the lens */
+html.phone:not(:has(.tc[data-m=gun])) .hunt-lic,html.phone:has(.tc.tc-scoped) :is(.hunt-lic,.minimap){visibility:hidden}
+html.phone.touch:has(.tc.tc-scoped) .gun-ammo{right:auto;left:16px;bottom:auto;top:16px}
 /* what each mode does not use */
 .tc:is([data-m=ski],[data-m=seated],[data-m=lift],[data-m=mount],[data-m=husky],[data-m=sleigh],[data-m=derby],[data-m=conga],[data-m=shotski],[data-m=drive],[data-m=gun],[data-m=crashed]) :is(.tc-f,.tc-emo,.tc-g){display:none!important}
 .tc:is([data-m=seated],[data-m=sleigh],[data-m=derby],[data-m=drive],[data-m=gun],[data-m=crashed]) .tc-jump{display:none!important} /* mount keeps JUMP (the reindeer jumps) */
@@ -431,7 +434,7 @@ export class TouchModes {
       const was = this.mode;
       this.mode = m;
       this.reset(false);
-      if (was === "gun") this.setAim(false), (this.scopeMag = 0), this.el.classList.remove("tc-aimed");
+      if (was === "gun") this.setAim(false), (this.scopeMag = 0), this.el.classList.remove("tc-aimed", "tc-scoped");
       this.h.restick();
     }
     this.el.dataset.m = m;
@@ -479,6 +482,7 @@ export class TouchModes {
     const rifle = am?.gun === "rifle" || g.drawn() === "rifle";
     const canReload = !!am && am.size > 0 && am.mag < am.size && am.spare > 0 && !g.reloading;
     this.el.classList.toggle("tc-aimed", aimed);
+    this.el.classList.toggle("tc-scoped", aimed && g.scoped);
     this.aimBtn.classList.toggle("lit", aimed);
     this.aimBtn.textContent = aimed ? "Aimed" : "Aim";
     vis(this.fireBtn, true);

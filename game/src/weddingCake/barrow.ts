@@ -32,6 +32,9 @@ const SAME_CAKE_M = 4;
 const VIEW_LAG_S = 0.2;
 const SETTLE_S = 2;
 const SAME_SECS = 1.5;
+/** longer than a cake lying there goes unmentioned, plus a slow connection both ways */
+const CLASH_S = 6;
+const UNSEEN_S = 1;
 const PAY_LATE_S = 5;
 const PAY_RANGE_M = 25;
 const LET_GO = 0;
@@ -75,6 +78,7 @@ export interface BarrowDeps {
   dropped(b: Barrow): void;
   lost(why: Loss, b: Barrow): void;
   inherited(b: Barrow): void;
+  returned(b: Barrow): void;
   delivered(b: Barrow, mate: number, ruined: number): void;
 }
 
@@ -120,6 +124,9 @@ export class BarrowJob {
   private settling = 0;
   private readonly outbox: { op: CakeOp; data: number[] }[] = [];
   private lastHeld = { owner: 0, ago: Infinity };
+  private readonly clash = { owner: 0, ago: 0 };
+  private heir = false;
+  private unseen = 0;
 
   constructor(private readonly o: BarrowDeps) {}
 
@@ -147,6 +154,9 @@ export class BarrowJob {
     this.asked = 0;
     this.waited = 0;
     this.lastHeld.ago = Infinity;
+    this.clash.owner = 0;
+    this.heir = false;
+    this.unseen = 0;
   }
 
   get held(): Barrow | null {
@@ -262,6 +272,7 @@ export class BarrowJob {
     me.vz = vz;
     this.checkRoom();
     this.lastHeld.ago += dt;
+    this.clash.ago += dt;
     if (this.mine) this.runMine(this.mine, dt, able, fell);
     if (!this.self) return this.alone(dt);
     this.offline = 0;
@@ -362,7 +373,17 @@ export class BarrowJob {
       if (this.endGap(b, holding, this.me.x, this.me.z) > END_REACH) this.letGo();
       return;
     }
+    this.freeEnd(b, dt);
     this.tether(b);
+  }
+
+  private freeEnd(b: Barrow, dt: number): void {
+    const id = b.ends[0] || b.ends[1];
+    this.unseen = id && !this.o.friends.motion(id, this.a) ? this.unseen + dt : 0;
+    if (this.unseen <= UNSEEN_S) return;
+    b.ends[0] = b.ends[1] = 0;
+    this.unseen = 0;
+    this.sayIn = 0;
   }
 
   private tether(b: Barrow): void {
@@ -433,6 +454,7 @@ export class BarrowJob {
     b.ends[1 - end] = 0;
     b.strain = 0;
     this.mine = b;
+    this.heir = true;
     this.sayIn = 0;
     this.o.inherited(b);
   }
@@ -500,11 +522,13 @@ export class BarrowJob {
       b.z = d[4] / 10;
       b.yaw = d[5] / 100;
     }
-    if (this.mine && this.sameCake(this.mine, b)) {
+    if (this.mine && this.sameCake(this.mine, b) && this.yields(this.mine, b)) {
+      const { heir } = this;
       this.mine = null;
       this.forget();
       this.post("leave", [this.day, this.self, LET_GO]);
       this.helping = from;
+      if (heir) this.o.returned(b);
     }
     this.theirs.set(from, b);
     this.heardGrip(b, wasCarried);
@@ -525,11 +549,21 @@ export class BarrowJob {
     if (wasCarried) this.o.dropped(b);
   }
 
-  /** Both took the cake out at once, or one took over while the other was away: the one carried further counts, then the lower id. */
   private sameCake(mine: Barrow, b: Barrow): boolean {
     if (Math.hypot(mine.x - b.x, mine.z - b.z) > SAME_CAKE_M || (b.ends[0] && b.ends[1])) return false;
-    if (this.endOf(mine, this.self) >= 0 && this.mateOf(mine)) return false;
-    return Math.abs(b.secs - mine.secs) > SAME_SECS ? b.secs > mine.secs : b.owner < this.self;
+    return this.endOf(mine, this.self) < 0 || !this.mateOf(mine);
+  }
+
+  /**
+   * The cake carried further counts, then the lower id's. Each side hears the other's time late, so both can take their own for
+   * the one that counts, though never for the one that does not: if both are still there after a while, the higher id gives in.
+   */
+  private yields(mine: Barrow, b: Barrow): boolean {
+    const lower = b.owner < this.self;
+    if (this.clash.owner === b.owner) return lower && this.clash.ago > CLASH_S;
+    this.clash.owner = b.owner;
+    this.clash.ago = 0;
+    return Math.abs(b.secs - mine.secs) > SAME_SECS ? b.secs > mine.secs : lower;
   }
 
   private heardJoin(from: number, owner: number): void {
@@ -559,6 +593,7 @@ export class BarrowJob {
 
   private gone(b: Barrow, why: Loss): void {
     this.theirs.delete(b.owner);
+    if (this.clash.owner === b.owner) this.clash.owner = 0;
     if (this.helping !== b.owner) return;
     this.forget();
     this.o.lost(why, b);

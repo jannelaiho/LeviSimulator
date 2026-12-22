@@ -64,6 +64,7 @@ class World {
       dropped: () => p.log.push("dropped"),
       lost: (why) => p.log.push(why),
       inherited: () => p.log.push("inherited"),
+      returned: () => p.log.push("returned"),
       delivered: (b, mate, ruined) => {
         p.log.push("delivered");
         p.paid++;
@@ -207,6 +208,70 @@ for (const [away, keeper] of [
   b.online = true;
   w.run(2);
   ok(!b.job.held && b.job.theirs.size === 1, "and finds the cake lying there on the way back");
+}
+{
+  const wrong = [];
+  let told = 0;
+  for (const lag of [0.1, 0.3, 0.6])
+    for (const [owner, friend] of [
+      [1, 2],
+      [2, 1],
+    ])
+      for (let late = 0; late <= 4; late += 0.1) {
+        const { w, a, b } = pair(owner, friend);
+        w.lag = lag;
+        walk(1, a, b);
+        w.run(3);
+        walk(0, a, b);
+        a.online = false;
+        w.players = w.players.filter((p) => p !== a);
+        for (let t = 0; !b.job.mine && t < 200; t++) w.run(0.05);
+        w.run(late);
+        a.online = true;
+        w.players.push(a);
+        w.run(12);
+        const cakes = [a, b].filter((p) => p.job.mine);
+        if (cakes.length !== 1) wrong.push(`${cakes.length} cakes: owner ${owner}, ${late.toFixed(1)} s, delay ${lag}`);
+        else if (a.job.theirs.size + b.job.theirs.size !== 1) wrong.push(`a ghost: owner ${owner}, ${late.toFixed(1)} s, delay ${lag}`);
+        const back = cakes[0] === a;
+        if (back !== b.log.includes("returned")) wrong.push(`told wrongly: ${b.log}`);
+        told += back;
+      }
+  ok(
+    !wrong.length && told > 0,
+    `an owner back just after the friend inherited leaves one cake, and the friend is told whose it is ${wrong.slice(0, 4).join("; ")}`,
+  );
+}
+for (const lag of [0.1, 0.3, 0.6]) {
+  const { w, a, b } = pair();
+  w.lag = lag;
+  a.job.letGo();
+  w.run(1);
+  const before = a.job.mine.cond;
+  const alone = b.job.held && a.job.mine.ends.includes(2);
+  b.online = false;
+  w.players = w.players.filter((p) => p !== b);
+  w.run(2.5);
+  ok(alone && !a.job.mine.ends.includes(2), `a friend who held on alone and left the game holds nothing (delay ${lag})`);
+  lift(a);
+  w.run(1);
+  ok(a.job.held && a.job.mine.cond === before && !a.log.includes("dropped"), "and the owner lifts the cake without losing cream");
+  const c = w.join(3, 0, 0);
+  const free = a.job.mine.ends[0] ? 1 : -1;
+  c.x = a.job.mine.x + (Math.sin(a.job.mine.yaw) * free * M.SPAN_M) / 2;
+  c.z = a.job.mine.z + (Math.cos(a.job.mine.yaw) * free * M.SPAN_M) / 2;
+  w.run(3);
+  lift(c);
+  w.run(2);
+  ok(a.job.mateOf(a.job.held) === 3, "or somebody else can help");
+}
+{
+  const { w, a } = pair();
+  walk(3, a);
+  w.run(0.6);
+  walk(0, a);
+  w.run(6);
+  ok(a.job.held && a.job.mine.strain > 0 && a.job.mine.cond < 97, `standing stretched for long costs cream (${a.job.mine?.cond.toFixed(1)})`);
 }
 for (const [first, second] of [
   [1, 2],
@@ -474,6 +539,11 @@ for (const far of ["a", "b"]) {
         faults.add("holds an end the owner knows nothing of");
       if (p.job.mine) for (const e of p.job.mine.ends) if (e && e !== p.id && !ps.find((q) => q.id === e)?.job.held) faults.add("an end held by nobody");
       for (const q of ps) if (q !== p && q.job.theirs.has(p.id) !== !!p.job.mine) faults.add("a barrow only some can see");
+      for (const q of ps) {
+        const [m, o] = [p.job.mine, q.job.mine];
+        if (p.id < q.id && m && o && Math.hypot(m.x - o.x, m.z - o.z) < 3.5 && !(m.ends[0] && m.ends[1]) && !(o.ends[0] && o.ends[1]))
+          faults.add("two cakes in one spot");
+      }
       if (p.job.helping && !p.job.theirs.has(p.job.helping)) faults.add("busy with a cake that is not there");
       if (p.job.current && Math.hypot(p.job.current.x - p.x, p.job.current.z - p.z) > M.ABANDON_M + 5) faults.add("tied to a cake far away");
       if (![p.x, p.z, p.job.mine?.x ?? 0, p.job.mine?.cond ?? 0].every(Number.isFinite)) faults.add("not a number");

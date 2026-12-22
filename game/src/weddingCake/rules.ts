@@ -44,6 +44,7 @@ export const LINES = {
   ruined: "The cake is a heap of cream. Back to the shop for another one.",
   dropped: "The barrow hits the snow. Lift it again, both of you.",
   inherited: "Your friend is gone. The cake is yours now.",
+  returned: "Your friend is back, and the cake is theirs again. Take an end.",
   gone: "The long cake is gone. The shop has another.",
   goneOther: "The long cake is gone.",
   ruinedOther: "The cake is a heap of cream.",

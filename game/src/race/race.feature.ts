@@ -193,6 +193,7 @@ const pickHost = (k: Ctl, s: SimState, ride: RaceKind): string | null => {
 
 const pick = (k: Ctl, s: SimState): string | null => {
   k.act = null;
+  if (k.ctx.maybe("dayrun")?.busy()) return null;
   const r = k.book.race;
   const online = k.net.client.isOnline;
   if (!online && (r ? !r.solo : k.net.remotes.map.size > 0)) return null;

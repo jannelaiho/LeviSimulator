@@ -39,7 +39,7 @@ export default defineFeature("cabinsPhone", {
       ctx.toast(
         kind === "rent"
           ? `${name} is yours ${rentLeftText(s) ?? "for now"}. The key was under the mat, like the owner said.`
-          : `${name} is yours. The owner shakes your hand and leaves the sauna wood.`,
+          : `${name} is yours. The owner shakes your hand, leaves the sauna wood and points at the empty snowmobile place outside.`,
         "good",
       );
       return true;

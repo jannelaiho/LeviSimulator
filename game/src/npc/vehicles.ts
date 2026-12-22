@@ -23,7 +23,7 @@ import { boxPush } from "./boxPush";
 import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
-import { RoadNet, type Cursor } from "./roads";
+import { copyCursor, RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 import { Fleet, hourTraffic, junctionWeight, type FleetEnv, type Slot } from "./trafficFleet";
 import { trafficCrowdAt, trafficSpeedAt, wxCrowd } from "../weather/runtime";
@@ -224,6 +224,8 @@ interface Vehicle extends Body, NpcTrafficCar {
   /** the shared fleet slot this car draws (its cursor is the slot's), or -1 (unset: never part of the fleet) */
   slot?: number;
   own?: Cursor;
+  /** Decides where it turns while it has no slot in the shared fleet. */
+  turns?: Rng;
 }
 function isNpcVehicle(car: NpcTrafficCar): car is Vehicle {
   return "cur" in car;
@@ -257,6 +259,15 @@ const PAINTS = [
   "#2a2c30",
 ].map((h) => new THREE.Color(h));
 const tmp = [0, 0, 0, 0];
+const scout: Cursor = { r: 0, i: 0, dir: 1, t: 0 };
+const scoutRng = new Rng(1);
+const HERD_LOOK_M = 40;
+const HERD_STEP_M = 1;
+const HERD_SIDE_M = 1.8;
+const HERD_TURN_M = 3;
+/** Slowing for the herd starts early enough for this, in m/s²; a car can brake at 6. */
+const HERD_BRAKE = 4.5;
+const HERD_LAND_M = 40;
 
 function freeAt(ox: number, oz: number, vx: number, vz: number, fx: number, fz: number, half: number, w: number, free: number): number {
   const rx = ox - vx,
@@ -445,6 +456,7 @@ export class Vehicles {
       s: 0,
       slot: -1,
       own,
+      turns: new Rng(1),
     };
   }
 
@@ -715,8 +727,8 @@ export class Vehicles {
     return [LEN[type] ?? 4.4, TRAFFIC_WID[type] ?? 1.8];
   }
 
-  private lane(v: Vehicle): number {
-    const road = (v.type === 3 ? this.snowNet : this.net).roads[v.cur.r];
+  private lane(v: Vehicle, r = v.cur.r): number {
+    const road = (v.type === 3 ? this.snowNet : this.net).roads[r];
     return v.type === 3 ? 0.8 : Math.max(1.4, road.width / 4, footOf(v)[0] + 0.5);
   }
 
@@ -741,12 +753,25 @@ export class Vehicles {
     return false;
   }
 
-  private turningAtHerd(fx: number, fz: number): boolean {
-    const p = this.herd;
-    if (p.length < 4) return false;
-    const dx = p[0] - p[2],
-      dz = p[1] - p[3];
-    return Math.abs(dx * fx + dz * fz) < 0.9 * dist2(dx, dz);
+  /** Looks for the herd along the way the car is about to take, around corners too. */
+  private herdOnRoute(v: Vehicle, net: RoadNet, half: number, free: number): number {
+    const herd = this.herd;
+    if (!herd.length || !this.herdWithin(v.x, v.z, HERD_LOOK_M + 10)) return free;
+    copyCursor(scout, v.cur);
+    scoutRng.copy(this.turnsOf(v));
+    for (let d = HERD_STEP_M; d - half < free && d <= HERD_LOOK_M; d += HERD_STEP_M) {
+      net.advance(scout, HERD_STEP_M, scoutRng, junctionWeight);
+      net.sample(scout, tmp);
+      const lane = this.lane(v, scout.r);
+      // a car cuts its corners
+      const side = tmp[3] * Math.cos(v.yaw) + tmp[2] * Math.sin(v.yaw) > -0.95 ? HERD_TURN_M : HERD_SIDE_M;
+      if (this.herdWithin(tmp[0] - tmp[3] * lane, tmp[1] + tmp[2] * lane, side)) return d - half;
+    }
+    return free;
+  }
+
+  private turnsOf(v: Vehicle): Rng {
+    return v.slot! >= 0 && this.fleet ? this.fleet.slots[v.slot!].rng : (v.turns ?? this.rng);
   }
 
   private clearAt(x: number, z: number, r: number): boolean {
@@ -849,6 +874,7 @@ export class Vehicles {
       if (type === 2) v.vmax *= 0.8;
       if (type === 4) v.vmax = 7;
       v.v = v.vmax * 0.8;
+      v.turns?.reset(Math.floor(r.next() * 4294967296));
       this.dress(v, r);
       v.x = tmp[0] - tmp[3] * 2;
       v.z = tmp[1] + tmp[2] * 2;
@@ -914,11 +940,13 @@ export class Vehicles {
     free = freeOnLine(obs, obs.length, v.x, v.z, fx, fz, half, 1.5, free);
     free = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, half, 1.8, free);
     free = freeOnLine(this.fixed, this.fixed.length, v.x, v.z, fx, fz, half, 1.8, free);
-    free = freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, half, this.turningAtHerd(fx, fz) ? 10 : 1.8, free);
+    const herd = this.herdOnRoute(v, net, half, freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, half, 1.8, 40));
+    free = Math.min(free, herd);
     free = freeAt(c.px, c.pz, v.x, v.z, fx, fz, half, 1.8, free);
     free = Math.min(free, this.gapAhead(v));
     if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && dist2(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
     let want = Math.min(cap, Math.max(0, (free - 2.2) * 0.9));
+    if (herd < 40) want = Math.min(want, Math.sqrt(2 * HERD_BRAKE * Math.max(0, herd - 2.2)));
     if (v.type === 3) want = Math.min(want, this.sledBendV(net, v));
     const acc = want < v.v ? 6 : 2;
     v.braking = want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);
@@ -937,7 +965,7 @@ export class Vehicles {
     } else v.stopT = 0;
     v.honkT -= dt;
     if (v.slot! >= 0 && this.fleet) this.fleet.move(this.fleet.slots[v.slot!], v.v * dt);
-    else net.advance(v.cur, v.v * dt, this.rng, junctionWeight);
+    else net.advance(v.cur, v.v * dt, this.turnsOf(v), junctionWeight);
     net.sample(v.cur, tmp);
     const lane = this.lane(v);
     const tx = tmp[0] - tmp[3] * lane,
@@ -1001,8 +1029,9 @@ export class Vehicles {
       let cap = v.vmax * wx.traffic;
       if (v.slot! >= 0) {
         const sl = f.slots[v.slot!];
-        if (f.due(sl, t) - sl.s > 12 && !this.herdWithin(v.x, v.z, 300) && unseen(c, v.x, v.y, v.z, 600)) {
-          f.move(sl, f.due(sl, t) - sl.s);
+        const late = f.due(sl, t) - sl.s;
+        if (late > 12 && !this.herdWithin(v.x, v.z, 300) && unseen(c, v.x, v.y, v.z, 600) && !this.landsAtHerd(sl, late)) {
+          f.move(sl, late);
           this.putOn(v, sl);
         }
         cap = clamp(sl.vs + (f.due(sl, t) - sl.s) * 0.8, 0, sl.vs * 1.5);
@@ -1036,6 +1065,12 @@ export class Vehicles {
     }
   }
 
+  private landsAtHerd(sl: Slot, late: number): boolean {
+    if (!this.herd.length) return false;
+    this.fleet!.landing(sl, late, tmp);
+    return this.herdWithin(tmp[0], tmp[1], HERD_LAND_M);
+  }
+
   private adopt(v: Vehicle, sl: Slot): void {
     v.type = sl.type as VType;
     v.style = v.type === 0 ? STYLE_SPAWN.findIndex((q) => sl.look < q) : undefined;
@@ -1066,10 +1101,8 @@ export class Vehicles {
   private detach(v: Vehicle): void {
     if (!(v.slot! >= 0) || !v.own) return;
     const c = v.cur;
-    v.own.r = c.r;
-    v.own.i = c.i;
-    v.own.dir = c.dir;
-    v.own.t = c.t;
+    v.turns?.copy(this.turnsOf(v));
+    copyCursor(v.own, c);
     v.cur = v.own;
     v.slot = -1;
   }

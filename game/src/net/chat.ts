@@ -1,4 +1,5 @@
 import { CHAT_MAX } from "./protocol";
+import { TOUCH } from "../ui/device";
 
 const CSS = `
 .net-chat{position:absolute;left:16px;bottom:132px;width:min(440px,46vw);display:flex;flex-direction:column;gap:2px;pointer-events:none;font:400 13.5px/1.3 var(--f-body)}
@@ -62,7 +63,7 @@ export class ChatUi {
     this.input = document.createElement("input");
     this.input.type = "text";
     this.input.maxLength = CHAT_MAX;
-    this.input.placeholder = "Say something…  (Enter send · Esc cancel · /help)";
+    this.input.placeholder = TOUCH ? "Say something…" : "Say something…  (Enter send · Esc cancel · /help)";
     this.input.autocomplete = "off";
     this.input.enterKeyHint = "send";
     this.input.spellcheck = false;

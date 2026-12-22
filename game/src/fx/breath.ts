@@ -1,3 +1,4 @@
+import { roofDrop } from "../world/drawnRoofs";
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
@@ -87,7 +88,7 @@ export class Breath {
       this.clock -= dt;
       if (this.clock <= 0) {
         this.clock = 3.4 - exertion * 1.9;
-        this.exhale(p.x, p.y + HEAD_M, p.z, p.yaw, p.vx, p.vz, exertion, cold);
+        this.exhale(p.x, p.y + HEAD_M - roofDrop(p.x, p.y, p.z), p.z, p.yaw, p.vx, p.vz, exertion, cold);
       }
     }
     if (cold > 0 && remotes && !s.interior) this.remoteBreath(dt, camera, remotes, cold);

@@ -11,13 +11,14 @@
 // covers: game/src/season/mount.ts
 // covers: places/levi/content/minigames/iceFishing.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilSim, simWait, watchErrors, checkNoErrors, boot, chairLift } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilSim, simWait, watchErrors, checkNoErrors, boot, chairLift, holdOffHappenings } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const A = watchErrors(await ctx.newPage());
   await boot(A, { query: "&lowgfx=1" });
+  await holdOffHappenings(A);
   const tp = (x, z, yaw) =>
     A.evaluate(
       (a) => {

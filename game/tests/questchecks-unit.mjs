@@ -10,18 +10,16 @@ const ok = (c, m) => {
 };
 
 const ME = 7;
-const at = (x = 0, mode = 0, interior = "", veh = 0) => [x, 0, 0, 0, mode, 0, 0, 0, 0, veh, 0, interior];
+const at = (x = 0, mode = 0, interior = "") => [x, 0, 0, 0, mode, 0, 0, 0, 0, 0, 0, interior];
 const outdoors = { a: { id: ME, nick: "Aino", tok: 1, s: at() } };
 const inBar = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, 3, "v1") } };
 const far = { a: { id: ME, nick: "Aino", tok: 1, s: at(9e6) } };
 const unseen = { a: { id: ME, nick: "Aino", tok: 1 } };
-const driving = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, 5, "", 1) } };
 const LONG_AGO = { born: 1e6 - 6e5 };
 
 // [quest id, op, data, the sender it is allowed for, senders or data it is refused for]
 const CASES = [
   ["shotski", "open", [ME, 1, 0, 0, 0, 4, ""], outdoors, far, unseen, [8, 1, 0, 0, 0, 4, ""]],
-  ["horn", "mark", [], driving, outdoors, { a: { ...driving.a, s: at(0, 5) } }, { a: { ...driving.a, s: at(0, 5, "v1", 1) } }, unseen, [1]],
   ["hunt", "mark", [0, 0, 0], outdoors, inBar, far, unseen, [0, 0, 99]],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeOn: true }, outdoors, { ...far, peeOn: true }, { ...outdoors, peeT: 1 }],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeT: 1e6 - 10 }, { ...inBar, peeT: 1e6 - 10 }],

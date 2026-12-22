@@ -519,6 +519,14 @@ export async function worldTo(page, minutes) {
   return until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
 }
 
+// the world's schedule follows the real time of the run: a storm holds the lifts, and it bends the weather for a minute after it ends
+export const holdOffHappenings = (page, kinds = ["storm"]) =>
+  page.evaluate((held) => {
+    const { rules } = window.__levi.events;
+    const around = rules.around.bind(rules);
+    rules.around = (now) => around(now).filter((h) => !held.includes(h.kind));
+  }, kinds);
+
 // the shared world clock only runs online; a build served without the Worker reads its own
 export async function setClock(page, time) {
   const [h, m = 0] = time.split(":").map(Number);

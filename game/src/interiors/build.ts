@@ -16,7 +16,7 @@ import { drawShelf } from "../fishnet/models";
 
 const WALL_T = 0.12;
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
-import { PANEL, LOG_COURSE, surfaceOf, type Finish } from "./surfaces";
+import { PANEL, LOG_COURSE, type Finish } from "./surfaces";
 import type { BuiltInterior, SwingDoor } from "./buildTypes";
 export type { AnimCtx, Animator, BuiltInterior, SwingDoor } from "./buildTypes";
 export { mats, plane, shade, wpos };
@@ -26,6 +26,8 @@ const WOOL: Finish = { surface: "wool" };
 const TILE_SHEEN = 0.5;
 const BOARD_SHEEN = 0.3;
 const CLUB_SHEEN = 0.6;
+/** metres; a narrower piece of wall beside a door is plain */
+const PANEL_MIN = 0.25;
 
 /** Panelling goes up in strips one texture repeat wide, so the same knots do not line up along a wall. */
 function strips(from: number, to: number, put: (mid: number, width: number) => void): void {
@@ -36,7 +38,8 @@ function strips(from: number, to: number, put: (mid: number, width: number) => v
 
 function shell(c: Ctx, rm: Room): void {
   const b = c.b;
-  const { x0, z0, x1, z1, h } = rm;
+  const { x0, z0, x1, z1, h, built } = rm;
+  const logs = built.wall === "logs";
   const w = x1 - x0;
   const d = z1 - z0;
   const cx = (x0 + x1) / 2;
@@ -48,8 +51,8 @@ function shell(c: Ctx, rm: Room): void {
     return;
   }
   b.box(cx, -0.12, cz, w + WALL_T * 2, 0.12, d + WALL_T * 2, shade(rm.floor, 0.8));
-  if (rm.floor === "#cfd6d8" || rm.name === "Toilets" || rm.name === "Kitchen" || rm.name === "Shop" || rm.name === "Grilli") {
-    const t = rm.name === "Shop" ? 1.0 : 0.5;
+  if (built.floor === "tiles" || built.floor === "slabs") {
+    const t = built.floor === "slabs" ? 1.0 : 0.5;
     for (let x = x0; x < x1 - 1e-3; x += t)
       for (let z = z0; z < z1 - 1e-3; z += t) {
         const odd = (Math.round((x - x0) / t) + Math.round((z - z0) / t)) & 1;
@@ -65,20 +68,19 @@ function shell(c: Ctx, rm: Room): void {
           ),
         );
       }
-  } else if (rm.name !== "Club") {
+  } else if (built.floor !== "smooth") {
     const pw = 0.22;
-    const boards = rm.logs || surfaceOf(rm.floor, d) === "wood";
-    const planks: Finish = rm.carpet ? WOOL : { surface: boards ? "wood" : "plaster", grain: 2, sheen: BOARD_SHEEN };
+    const planks: Finish = built.floor === "carpet" ? WOOL : { surface: built.floor === "boards" ? "wood" : "plaster", grain: 2, sheen: BOARD_SHEEN };
     let i = 0;
     for (let x = x0; x < x1 - 1e-3; x += pw, i++) {
       const k = 0.88 + (((i * 7919) % 13) / 13) * 0.24;
       b.as(planks, () => b.box(x + Math.min(pw, x1 - x) / 2, -0.01, cz, Math.min(pw, x1 - x) - 0.012, 0.012, d, shade(rm.floor, k)));
     }
   } else b.as({ surface: "plaster", sheen: CLUB_SHEEN }, () => b.box(cx, -0.01, cz, w, 0.012, d, rm.floor));
-  if (surfaceOf(rm.ceil, w) === "wood")
+  if (built.ceil === "panels")
     b.as({ surface: "wood", grain: 2 }, () => strips(x0 - WALL_T, x1 + WALL_T, (x, sw) => b.box(x, h, cz, sw, 0.1, d + WALL_T * 2, rm.ceil)));
   else b.as({ surface: "plaster" }, () => b.box(cx, h, cz, w + WALL_T * 2, 0.1, d + WALL_T * 2, rm.ceil));
-  if (rm.logs) for (let x = x0 + 1.2; x < x1 - 0.5; x += 1.8) b.box(x, h - 0.22, cz, 0.2, 0.22, d, shade(rm.ceil, 0.75));
+  if (logs) for (let x = x0 + 1.2; x < x1 - 0.5; x += 1.8) b.box(x, h - 0.22, cz, 0.2, 0.22, d, shade(rm.ceil, 0.75));
 
   const edges: { axis: "x" | "z"; at: number; a: number; bnd: number; out: number }[] = [
     { axis: "x", at: z0, a: x0 - WALL_T, bnd: x1 + WALL_T, out: -1 },
@@ -103,12 +105,12 @@ function shell(c: Ctx, rm: Room): void {
       const off = e.at + (e.out * WALL_T) / 2;
       const wall = (at: number, len: number) =>
         e.axis === "x" ? b.box(at, y0, off, len, y1 - y0, WALL_T, rm.wall) : b.box(off, y0, at, WALL_T, y1 - y0, len, rm.wall);
-      if (rm.logs) b.as({ surface: "log", grain: e.axis === "x" ? 0 : 2 }, () => wall(m, L));
-      else if (surfaceOf(rm.wall, L) === "wood") b.as({ surface: "wood", grain: 1 }, () => strips(s0, s1, wall));
+      if (logs) b.as({ surface: "log", grain: e.axis === "x" ? 0 : 2 }, () => wall(m, L));
+      else if (built.wall === "panels" && L >= PANEL_MIN) b.as({ surface: "wood", grain: 1 }, () => strips(s0, s1, wall));
       else b.as({ surface: "plaster", grain: e.axis === "x" ? 0 : 2 }, () => wall(m, L));
       if (!decor) return;
       const inner = e.at - e.out * 0.012;
-      if (rm.logs) {
+      if (logs) {
         const groove = shade(rm.wall, 0.62);
         for (let y = Math.ceil(y0 / LOG_COURSE) * LOG_COURSE; y < y1 - 0.05; y += LOG_COURSE) {
           if (e.axis === "x") b.box(m, y, inner, L, 0.03, 0.02, groove);
@@ -134,7 +136,7 @@ function shell(c: Ctx, rm: Room): void {
       seg(g0, g1, 0, o.y0, true);
       seg(g0, g1, o.y1, h, true);
       cur = g1;
-      const fr = rm.logs ? shade(rm.wall, 0.55) : "#5a4a3a";
+      const fr = logs ? shade(rm.wall, 0.55) : "#5a4a3a";
       const fd = WALL_T + 0.06;
       const off = e.at + (e.out * WALL_T) / 2;
       const post = (s: number) => (e.axis === "x" ? b.box(s, o.y0, off, 0.08, o.y1 - o.y0, fd, fr) : b.box(off, o.y0, s, fd, o.y1 - o.y0, 0.08, fr));

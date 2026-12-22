@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { CAST_GLSL, castFrame, castUniforms } from "../castMap";
 import type { ArtFrame, ArtScreen } from "../hooks";
-import { BRUSH_FS } from "./brush";
+import { BRUSH_FS, fogReach } from "./brush";
 import { dabTexture } from "./dabs";
 
 const C = THREE.ShaderChunk as Record<string, string>;
@@ -78,6 +78,7 @@ export class LowBrush implements ArtScreen {
     uLight: { value: 1 },
     uLine: lowLine,
     uRoom: { value: 0 },
+    uFog: { value: new THREE.Vector2(1e6, 2e6) },
   });
   private edges = pass(EDGES_FS, { tPaint: { value: this.paint.texture }, uTexel: this.texel });
   private quad = new FullScreenQuad(this.brush);
@@ -99,6 +100,7 @@ export class LowBrush implements ArtScreen {
     u.uCamWorld.value.copy(camera.matrixWorld);
     u.uViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     u.uRoom.value = f.outdoor ? 0 : 1;
+    fogReach(u.uFog.value, f.scene);
     u.uLight.value = renderer.toneMappingExposure;
     renderer.setRenderTarget(this.paint);
     this.quad.material = this.brush;

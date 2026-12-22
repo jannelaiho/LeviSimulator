@@ -126,7 +126,6 @@ const CSS = `
   background:var(--plate);font:500 13px/18px var(--f-body);color:var(--paper);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s}
 .so-line.show{display:flex}
 .so-line.vis{opacity:1}
-#app:has(:is(.bg-meter,.kar).show) .so-line{display:none}
 .so-line .sq{flex:none;width:8px;height:8px;background:var(--muted)}
 .so-line.invite .sq,.so-line.taxi .sq,.so-line.meet .sq{background:#3fd8ff}
 .so-line.propose .sq{background:var(--good)}
@@ -415,7 +414,7 @@ export class SocialSystem {
 
   onKey(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     const l = this.line;
-    if (!l || blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false;
+    if (!l || blocked || this.blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false;
     if (l.kind === "meet" && this.o.keyBusy?.(code)) return false;
     if (e.repeat) return true;
     const s = this.o.getState();

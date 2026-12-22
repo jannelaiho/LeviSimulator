@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flatSparks, flatStreak } from "../burst";
 import type { ArtStyle, ArtWorld } from "../hooks";
 import { FLOOD_TINT_GLSL } from "../../world/floodTint";
 import { airLight } from "./sky";
@@ -318,6 +319,24 @@ export const weather = {
   },
   fireworks(m) {
     paintLight(m, "varying vec3 vC; varying float vA;", "vC * vA * 1.2");
+  },
+  /** Dabs that all lean the same way, as one hand would lay them. The show moves its sparks about in its list, so a dab cannot be turned by its number. */
+  rocketSparks(m) {
+    flatSparks(
+      m,
+      `float a = dab( turned( ( gl_PointCoord - 0.5 ) * 2.0, 1.1 ) / max( 0.75 * vFade, 0.1 ), 0.62 );
+      if ( a < 0.02 ) discard;
+      gl_FragColor = vec4( mix( vC, vec3( dot( vC, vec3( 0.3, 0.59, 0.11 ) ) ), 0.1 ) * 1.5, a );`,
+      { grow: 1.2, least: 0.01, pars: `#define vPx ( 1.0 / fwidth( gl_PointCoord.x ) )\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}` },
+    );
+    Object.assign(m.uniforms, airLight);
+    keepsTag(m);
+  },
+  rocketStreaks(m) {
+    repaint(m, (sh) => {
+      sh.fragmentShader = swap(sh.fragmentShader, "#include <opaque_fragment>", flatStreak("gl_FragColor = vec4( hue * 0.7, 1.0 );"));
+    });
+    keepsTag(m);
   },
   eventVeil(m) {
     repaint(m, (sh) => {

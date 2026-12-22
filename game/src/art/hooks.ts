@@ -141,6 +141,8 @@ export interface ArtValues {
   signOrder: number;
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, where its star sits, and its widest radius per metre of height. */
   squareTree: { lean(height: number): number; starY: number; girth: number };
+  /** Whether a postal carrier with a kick sled does a daily round in the village. */
+  postRound: boolean;
   /** How many of today's snowflakes are drawn, 0 to 1. */
   flakeShare: number;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
@@ -287,6 +289,8 @@ export interface ArtPerson {
 export interface ArtWorld {
   renderer: THREE.WebGLRenderer;
   heightAt(x: number, z: number): number;
+  /** Lamp light (red) and floodlight (green) on the ground, over the whole square map. */
+  groundGlow: { map: THREE.IUniform<THREE.Texture | null>; strength: THREE.IUniform<number>; half: number };
   /** Houses, posts and things near a point; the results are reused by the next call. */
   shapesNear(x: number, z: number, r: number, out: ClimbShape[]): number;
   eachTree(x: number, z: number, r: number, fn: (x: number, z: number, trunk: number, height: number) => void): void;

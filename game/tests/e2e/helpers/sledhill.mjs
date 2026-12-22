@@ -80,4 +80,3 @@ export async function openSledPair() {
   check(await A.evaluate(() => !!window.__levi.sled), "the sled hill is in the game");
   return { browser, A, B };
 }
-void check;

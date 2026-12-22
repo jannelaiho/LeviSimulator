@@ -1,0 +1,68 @@
+import { installStorageStub } from "./helpers/browser.mjs";
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export { AchEngine, freshChar } from "./src/achievements/engine.ts"; export { ACH_BY_ID } from "./src/achievements/catalogue.ts"; export { deed } from "./src/sim/deeds.ts"; export { newState, serialize, deserialize } from "./src/sim/state.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
+  write: false,
+  logLevel: "silent",
+});
+installStorageStub();
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { AchEngine, freshChar, ACH_BY_ID, deed, newState, serialize, deserialize } = M;
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+const env = { t: { lifts: 1, venues: 1 }, pistes: new Map(), venues: new Set(), summit: null, coop: new Set(), aurora: 0, remotes: 0 };
+const play = (e, s) => {
+  e.observe(s, 0.25, env);
+  return e.evaluate().map((g) => `${g.def.id}:${g.tier}`);
+};
+
+const one = { santa: "fake_santa", drone: "drone_down", cake: "cake", skier: "rescue", fuse: "fuse", heli: "heli" };
+const tiered = { delivery: "delivery", lesson: "lesson", race: "race" };
+
+for (const [k, id] of Object.entries({ ...one, ...tiered })) {
+  const s = newState(0, 0, 1);
+  const e = new AchEngine(freshChar(), env.t);
+  ok(!play(e, s).includes(`${id}:0`), `${id} is not given for nothing`);
+  deed(s, k);
+  ok(play(e, s).includes(`${id}:0`), `${id} is earned by the deed ${k}`);
+  ok(ACH_BY_ID.has(id), `${id} is in the list`);
+}
+
+const s = newState(0, 0, 1);
+const c = freshChar();
+const e = new AchEngine(c, env.t);
+play(e, s);
+e.unsaved = false;
+for (let i = 0; i < 4; i++) deed(s, "delivery");
+play(e, s);
+ok(e.unsaved, "a count below the next tier still asks to be saved");
+ok(c.m["deed:delivery"] === 4, "every delivery is counted");
+
+const loaded = deserialize(serialize(s));
+const again = new AchEngine(JSON.parse(JSON.stringify(c)), env.t);
+play(again, loaded);
+ok(again.val("deed:delivery") === 4, "a reload does not count the same deliveries twice");
+deed(loaded, "delivery");
+play(again, loaded);
+ok(again.val("deed:delivery") === 5, "deliveries after a reload add to the earlier ones");
+
+const owner = newState(0, 0, 1);
+owner.cabins = { v: 1, owned: ["x"], decor: [], away: [] };
+const home = new AchEngine(freshChar(), env.t);
+ok(play(home, owner).includes("cabin:0"), "a cabin already owned earns the cabin achievement");
+ok(home.val("cabins") === 1 && !play(home, owner).includes("cabin:0"), "and only once");
+
+process.exit(bad ? 1 : 0);

@@ -11,6 +11,7 @@ import "./heli";
 import "./horn";
 import "./hunt";
 import "./husky";
+import "./loyly";
 import "./minigames";
 import "./nuutti";
 import "./pee";

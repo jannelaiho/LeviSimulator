@@ -16,6 +16,11 @@ const _eye = new THREE.Vector3();
 
 const TIGHT_FREE = 1.8;
 const TIGHT_PITCH = 1.0;
+/** The picture cuts away what is nearer than 0.3 m, so any closer than this and the head is gone. */
+const HEAD_CLEAR = 1.0;
+const ABOVE_EXTRA = 1.1;
+const AIM_LEAST = 0.45;
+const NO_FACE_PITCH = 1.15;
 
 export class CameraRig {
   yaw = 0;
@@ -27,8 +32,11 @@ export class CameraRig {
   private pos = new THREE.Vector3();
   private initialised = false;
   private freeDist = NaN;
+  private boom = 0;
   private tightK = 0;
   private hitWall = false;
+  /** A wall leaves the camera no room but straight above, where no face is in the picture. */
+  overHead = false;
 
   aim = 0;
   aimFov = 0.72;
@@ -113,7 +121,7 @@ export class CameraRig {
       const hill = d > 2 && d < dist - 0.5 && y0 + slope * d < heightAt(x, z) + 0.25;
       if (wall || hill) {
         this.hitWall = wall;
-        return Math.max(wall ? 0.45 : 1.8, (dist * (i - 1)) / steps - 0.15);
+        return Math.max(wall ? (this.aim > 0 ? AIM_LEAST : 0.1) : 1.8, (dist * (i - 1)) / steps - 0.15);
       }
     }
     return dist;
@@ -155,7 +163,7 @@ export class CameraRig {
     dist *= 1 + BIG_AIR_BACK * this.bigK;
     const oy = this.yaw + BIG_AIR_SWING * this.bigSide * this.bigK;
     pitch = this.avoidWall(ox, oz, px, py, pz, oy, pitch, dist, dt, heightAt, blocked);
-    dist = Math.min(dist, this.freeDist);
+    dist = Math.min(dist, this.boom);
     const fk = this.aimTarget(px, py, pz, ox, oz, p, sk, skiing, dt);
     if (fk && this.focus) dist += (3.2 - dist) * fk;
     const sh = 1.1 * fk;
@@ -244,6 +252,13 @@ export class CameraRig {
     }
     if (!Number.isFinite(this.freeDist)) this.freeDist = free;
     this.freeDist = free < this.freeDist ? free : this.freeDist + (free - this.freeDist) * (1 - Math.exp(-2.5 * dt));
+    this.boom = this.freeDist;
+    if (aim <= 0 && this.freeDist < Math.min(HEAD_CLEAR, dist)) {
+      const back = Math.cos(pitch) * this.freeDist;
+      this.boom = Math.min(dist, HEAD_CLEAR + ABOVE_EXTRA * (1 - this.freeDist / HEAD_CLEAR));
+      pitch = Math.acos(THREE.MathUtils.clamp(back / this.boom, 0.02, 1));
+    }
+    this.overHead = this.tightK > 0 && pitch > NO_FACE_PITCH;
     return pitch;
   }
 

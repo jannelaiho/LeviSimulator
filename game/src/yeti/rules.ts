@@ -58,6 +58,8 @@ export interface Held {
   s: number;
 }
 
+export const isGoing = (b: YetiBrain): boolean => b.state === "bolt" || b.state === "leave";
+
 /** real seconds spent pushing at things without getting further than a few metres, so trees passed on the way never add up */
 export function heldFor(h: Held, b: YetiBrain, dt: number): number {
   if (Math.hypot(b.x - h.x, b.z - h.z) > SHUT_IN_M) {
@@ -71,8 +73,7 @@ export function heldFor(h: Held, b: YetiBrain, dt: number): number {
 
 /** a new goal when something is in its way: anywhere, or while it goes away not back towards the player unless `held` seconds show it is shut in */
 export function wayRound(b: YetiBrain, px: number, pz: number, pick: () => number, held = 0): void {
-  const going = b.state === "bolt" || b.state === "leave";
-  const a = going ? Math.atan2(b.z - pz, b.x - px) + (pick() - 0.5) * Math.min(Math.PI * 2, 3 + Math.max(0, held - SHUT_IN_S) * 3) : pick() * Math.PI * 2;
+  const a = isGoing(b) ? Math.atan2(b.z - pz, b.x - px) + (pick() - 0.5) * Math.min(Math.PI * 2, 3 + Math.max(0, held - SHUT_IN_S) * 3) : pick() * Math.PI * 2;
   b.tx = b.x + Math.cos(a) * 60;
   b.tz = b.z + Math.sin(a) * 60;
 }
@@ -81,7 +82,7 @@ export function stepYeti(b: YetiBrain, dt: number, px: number, pz: number, pspee
   const d = Math.hypot(px - b.x, pz - b.z);
   b.st += dt;
   b.v = 0;
-  if (b.state === "bolt" || b.state === "leave") {
+  if (isGoing(b)) {
     // a player who follows it to its goal just sends it on again, so it never circles
     if (Math.hypot(b.tx - b.x, b.tz - b.z) < 15) awayFrom(b, px, pz, pick);
     go(b, b.tx, b.tz, b.state === "bolt" ? BOLT : LEAVE, dt);

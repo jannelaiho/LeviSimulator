@@ -89,6 +89,7 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-row[disabled]{opacity:.4;cursor:default}
 .ph-row>span:first-child:empty{display:none}
 .ph-row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph-row small{font-size:11px}
 .ph-row .m{opacity:.75;font-size:11.5px;white-space:nowrap}
 .ph-row .ar{display:inline-block;width:16px;text-align:center;font-weight:800}
 .ph-sec{font:600 12px/1 var(--f-display);color:#5d6672;margin:8px 2px 0}
@@ -873,7 +874,6 @@ export class Phone {
       }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") return;
       e.stopPropagation();
-      if (e.key === "Tab") e.preventDefault(); // focus stays in the field, so the next letters still type
       if (e.key === "Enter") {
         e.preventDefault();
         onEnter();

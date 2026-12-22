@@ -1,5 +1,6 @@
 import { audio, type AudioSettings } from "../audio";
 import { TOUCH } from "./device";
+import { usingKeys } from "./panelKeys";
 import { addSettingToggle, SETTING_GROUPS, type SettingGroup, settingGroup } from "./settingToggle";
 export { addSettingToggle };
 
@@ -48,7 +49,11 @@ export function closeAudioSettings(): boolean {
   const btn = document.querySelector<HTMLButtonElement>(".snd-btn");
   btn?.setAttribute("aria-expanded", "false");
   const active = document.activeElement;
-  if (active instanceof HTMLElement && panel.contains(active)) active.blur();
+  if (active instanceof HTMLElement && panel.contains(active)) {
+    active.blur();
+    // not in play, where Enter and Space are the chat's and a jump's
+    if (usingKeys() && document.querySelector(".title.show")) btn?.focus();
+  }
   return true;
 }
 

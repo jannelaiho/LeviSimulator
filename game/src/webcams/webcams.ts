@@ -1,4 +1,4 @@
-import { keyText } from "../ui/keyLayout";
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { markerCtx } from "../ui/markers";
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
@@ -88,13 +88,15 @@ export class Webcams {
         <div class="wc-name"><b></b><small></small></div>
         <button class="wc-step" data-w="next" aria-label="Next camera"><kbd>→</kbd></button>
         <button data-w="list" aria-expanded="false">Cameras <kbd>C</kbd></button>
-        <button data-w="auto" aria-pressed="true" title="Switch to the next camera by itself every 20 seconds">Auto: <b class="wc-state">on</b> ${keyText("<kbd>A</kbd>")}</button>
+        <button data-w="auto" aria-pressed="true" title="Switch to the next camera by itself every 20 seconds">Auto: <b class="wc-state">on</b> <kbd>A</kbd></button>
         <button data-w="chat">Chat <kbd>Enter</kbd></button>
         <button data-w="share">Share link <kbd>L</kbd></button>
         <button data-w="back">Back <kbd>Esc</kbd></button>
       </div>`;
     d.parent.append(r);
     this.root = r;
+    const autoKey = r.querySelector("[data-w=auto] kbd")!;
+    withKeyLayout(() => (autoKey.textContent = keyText("A")));
     this.place = r.querySelector(".wc-place")!;
     this.stamp = r.querySelector(".wc-stamp")!;
     this.name = r.querySelector(".wc-name b")!;

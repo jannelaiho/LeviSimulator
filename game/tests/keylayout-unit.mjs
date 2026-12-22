@@ -3,6 +3,8 @@ import { build } from "esbuild";
 const handlers = [];
 const saved = {};
 globalThis.window = { addEventListener: (_type, fn) => handlers.push(fn) };
+globalThis.screen = { width: 1280, height: 800 };
+globalThis.location = { search: "" };
 globalThis.localStorage = { getItem: (k) => saved[k] ?? null, setItem: (k, v) => (saved[k] = v) };
 
 const out = await build({
@@ -16,9 +18,8 @@ const out = await build({
   platform: "node",
   write: false,
 });
-const { helpCard, keyLayout, keyText, promptHtml, relabel, withKeyLayout } = await import(
-  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
-);
+const code = `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`;
+const { helpCard, keyLayout, keyText, promptHtml, relabel, withKeyLayout } = await import(code);
 
 let failed = 0;
 const same = (got, want, msg) => {
@@ -27,7 +28,7 @@ const same = (got, want, msg) => {
   if (!good) failed++;
 };
 const type = (code, key, more = {}) => {
-  for (const fn of handlers) fn({ code, key, ...more });
+  for (const fn of handlers) fn({ code, key, isTrusted: true, ...more });
 };
 
 const prompt = "<b>Q</b>: sip · <b>WASD</b>: stand up";
@@ -40,6 +41,7 @@ type("Digit1", "&");
 same(keyLayout(), "", "an English or Finnish keyboard changes nothing");
 type("KeyW", "z", { ctrlKey: true });
 type("KeyW", "KeyW");
+type("KeyW", "z", { isTrusted: false });
 type(undefined, undefined);
 same(keyLayout(), "", "browser shortcuts and made-up keys teach nothing");
 
@@ -51,6 +53,9 @@ same(promptHtml(prompt).includes("<b>A</b>") && promptHtml(prompt).includes("<b>
 type("KeyM", ",");
 type("KeyE", "e");
 same(keyLayout(), "azerty", "other keys leave it alone");
+globalThis.location = { search: "?touch" };
+const tablet = await import(`${code}#touch`);
+same(`${tablet.keyLayout()} ${tablet.keyText("Q: sip.")}`, "azerty Q: sip.", "a tablet with a French keyboard keeps Q for its button names");
 type("KeyA", "a");
 same(keyLayout(), "", "the player went back to an English keyboard");
 

@@ -1,3 +1,5 @@
+import { TOUCH } from "./device";
+
 export type KeyLayout = "" | "azerty" | "qwertz";
 
 const STORE = "levisim.keys";
@@ -44,7 +46,7 @@ if (typeof window !== "undefined")
   window.addEventListener(
     "keydown",
     (e) => {
-      if (!e.key || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (!e.isTrusted || !e.key || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       const next = layoutAfter(layout, e.code, e.key);
       if (next === layout) return;
       layout = next;
@@ -58,8 +60,8 @@ if (typeof window !== "undefined")
 
 export const keyLayout = (): KeyLayout => layout;
 
-/** Key names in a text or in HTML, as printed on the player's own keyboard. */
-export const keyText = (text: string): string => relabel(text, layout);
+/** Key names in a text or in HTML, as printed on the player's own keyboard. Touch texts are left alone: there Q and E become the names of buttons. */
+export const keyText = (text: string): string => (TOUCH ? text : relabel(text, layout));
 
 /** Runs now and again whenever the keyboard turns out to have another layout. */
 export function withKeyLayout(draw: () => void): () => void {

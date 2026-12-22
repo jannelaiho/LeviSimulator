@@ -1,4 +1,4 @@
-import { keyText } from "../ui/keyLayout";
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { wx } from "../weather/state";
 import { wxPhoneLine } from "../weather/runtime";
 const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -259,15 +259,16 @@ export class Phone {
     const emo = EMOTES.map((d, i) => `<button class="emo" data-emo="${d.id}" title="${esc(d.name)} (${i + 1})">${d.icon}</button>`).join("");
     this.sf.innerHTML =
       `<div class="vf"></div><div class="rec">● FROSTAGRAM · <span class="ln"></span></div>` +
-      keyText(
-        `<div class="hint">WASD walk · mouse or ←/→ turn · ↑/↓ tilt · V flip lens · Z zoom · 1–${EMOTES.length} emote · F filter · Space snap · Esc back</div>`,
-      ) +
+      `<div class="hint"></div>` +
       `<div class="bar"><button data-a="back" title="Back (Esc)">✕</button><span class="sep"></span>${emo}<span class="sep"></span>` +
       `<button data-a="lens" class="lens" title="Flip the camera (V)">⟲ Flip</button>` +
       `<button data-a="zoom" class="zm" title="Zoom (Z or the mouse wheel)">1×</button>` +
       `<button data-a="filter" title="Filter (F)">🎨 <span class="fl"></span></button><span class="sep"></span>` +
       `<button data-a="feed" title="Frostagram feed (G)">Feed</button>` +
       `<button data-a="snap" class="snap" title="Snap (Space)">Snap</button><img alt=""></div><div class="flash"></div>`;
+    const hint = this.sf.querySelector(".hint")!;
+    const keys = `WASD walk · mouse or ←/→ turn · ↑/↓ tilt · V flip lens · Z zoom · 1–${EMOTES.length} emote · F filter · Space snap · Esc back`;
+    withKeyLayout(() => (hint.textContent = keyText(keys)));
     this.sfShot = this.sf.querySelector("img")!;
     if (IOS) this.sfShot.addEventListener("click", () => this.lastShot && void keepPhoto(this.lastShot));
     this.sfFilter = this.sf.querySelector(".fl")!;

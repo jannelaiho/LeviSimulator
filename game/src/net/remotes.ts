@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
 import { CharacterBatch, newPose, type HandPose, type RestPose, type Look, type Pose } from "../npc/rig";
+import { RAISE_OUT } from "../npc/skeleton";
 import type { GateIn } from "../hands/timing";
 import {
   BOARD_SKID_EDGE,
@@ -772,6 +773,7 @@ export class RemotePlayer {
       tp.rootPitch = 0.12;
       tp.shR = 2.6;
       tp.elbowR = 0.5;
+      tp.armOutR += RAISE_OUT;
     }
     fr.rate = 10;
   }

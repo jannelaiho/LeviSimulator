@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { chromium, devices, webkit } from "playwright";
 import * as lib from "../lib.mjs";
+import { formatResult } from "./stepResult.mjs";
 
 const IDLE_MS = 30 * 60_000;
 const STEP_MS = 10 * 60_000;
@@ -103,7 +104,7 @@ try {
       try {
         const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
         const [A, B, C, D] = players;
-        report(name, JSON.stringify((await timed(step({ A, B, C, D, players, browser, lib, openPhone }))) ?? "done", null, 1));
+        report(name, formatResult(await timed(step({ A, B, C, D, players, browser, lib, openPhone }))));
       } catch (e) {
         report(name, `ERROR ${e?.stack ?? e}`);
       }

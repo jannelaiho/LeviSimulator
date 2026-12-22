@@ -52,15 +52,19 @@ if [ "$rc" = 0 ]; then
   merged=true
 else
   # merge-pr.sh can fail after the merge, while it waits for GitHub or deletes the branch: main has moved then.
-  merged=$(github_retry 'read whether it merged' gh api "repos/$repo/pulls/$pr" --jq .merged) || merged=unknown
+  merged=$(github_retry 'read whether it merged' gh api "repos/$repo/pulls/$pr" --jq .merged) || {
+    [ $? = 75 ] && why='GitHub was down' || why='GitHub refused to say'
+    merged=unknown
+  }
 fi
 
-if [ "$merged" = true ]; then
-  # A second start is harmless: each of these works on the newest main and lets one run at a time through.
+if [ "$merged" != false ]; then
+  # An extra start is harmless: each of these works on the newest main and lets one run at a time through.
   for workflow in draft-release.yml preview.yml main-check.yml; do
     github_retry "start $workflow" gh workflow run "$workflow" --repo "$repo" --ref main || failed=true
   done
-else
+fi
+if [ "$merged" != true ]; then
   label_error=$(github_retry 'take the label off' gh api -X DELETE "repos/$repo/issues/$pr/labels/ready%20to%20merge" 2>&1 >/dev/null) ||
     case "$label_error" in
       *'HTTP 404'*) ;;
@@ -80,7 +84,7 @@ if [ "$rc" != 0 ]; then
     true)
       body=$(printf 'Merged, but the clean-up after it failed: %s\n\nCheck the branch and the [run log](%s).' "$reason" "$run_url") ;;
     unknown)
-      body=$(printf 'Merge state unknown: GitHub was down, so this run cannot say whether the pull request merged: %s\n\nIf it is still open, add the label again. [Run log](%s)' "$reason" "$run_url") ;;
+      body=$(printf 'Merge state unknown: %s, so this run cannot say whether the pull request merged: %s\n\nIf it is still open, add the label again. [Run log](%s)' "$why" "$reason" "$run_url") ;;
     *)
       body=$(printf 'Not merged: %s\n\nFix everything listed, then add the label again. The label has already been removed, so there is nothing to remove first (removing it gives a 404). [Run log](%s)' "$reason" "$run_url") ;;
   esac

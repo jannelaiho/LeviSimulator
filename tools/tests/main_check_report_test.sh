@@ -9,7 +9,7 @@ cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in *"--input -"*) cat >/dev/null ;; esac
 case "$*" in
-  *${DOWN_AT:-none}*)
+  *${DOWN_AT:-no-such-call}*)
     count=$(($(cat "$DOWN_COUNT") + 1))
     if [ "$count" -le "$DOWN" ]; then echo "$count" >"$DOWN_COUNT"; echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; fi ;;
 esac
@@ -21,9 +21,10 @@ case "$*" in
   'api repos/up/project/actions/workflows/main-check.yml/runs?branch=main&status=success&per_page=1 --jq '*) echo "${GOOD-aaa}" ;;
   'api repos/up/project/compare/aaa...bbb --jq '*) printf '%s\n' '- feat: two (#2)' '- feat: one (#1)' ;;
   'api repos/up/project/issues -f title='*)
+    case "$*" in *'type=Bug'*) [ -z "${NO_TYPE:-}" ] || { echo 'gh: Resource not accessible by integration (HTTP 403)' >&2; exit 1; } ;; esac
     echo file >>"$CALLS"
     printf '%s' "${4#title=}" >"$TITLE"
-    printf '%s' "${8#body=}" >"$FILED"
+    for a; do case $a in body=*) printf '%s' "${a#body=}" >"$FILED" ;; esac; done
     [ -z "${LOST:-}" ] || [ "$(grep -c '^file$' "$CALLS")" -gt 1 ] || { echo 'gh: HTTP 502' >&2; exit 1; }
     echo 9 ;;
   'api repos/up/project/issues/9/comments -f body='*) echo comment >>"$CALLS" ;;
@@ -42,7 +43,7 @@ report() {
   : >"$CALLS"; echo 0 >"$DOWN_COUNT"
   "$root/tools/main-check-report.sh" "$1" --repo up/project --sha bbb --run-url https://run.invalid \
     --lines $'FAIL a radio check\nUNIT FAILED: radionews-unit.mjs\ncheck.sh: failed: unit tests' --confirm >"$tmp/output" 2>&1 || status=$?
-  [[ $status -eq 0 && $(paste -sd' ' "$CALLS") == "$expected" ]] || {
+  [[ $status -eq ${EXPECT:-0} && $(paste -sd' ' "$CALLS") == "$expected" ]] || {
     cat "$tmp/output" "$CALLS" >&2; echo "FAIL main-check $1: exit $status, expected calls \"$expected\"" >&2; exit 1; }
 }
 report '' pass
@@ -62,6 +63,22 @@ for at in 'state=open' 'issues -f title' 'runs?branch'; do
 done
 GOOD= report 'file priority on up/project' fail
 grep -Fq 'the last passing one is not known' "$FILED"
+GOOD=bbb report '' fail
+: >"$FILED"
+GOOD=bbb report 'file priority on up/project' fail
+grep -Fq 'the check may be flaky' "$FILED"
+: >"$FILED"
+DOWN=99 DOWN_AT=compare report 'file priority on up/project' fail
+grep -Fq 'bbb fails and aaa passed' "$FILED"
+: >"$FILED"
+NO_TYPE=1 report 'file priority on up/project' fail
+# An unread list is not "no report", and a report that was not filed or closed turns the run red.
+DOWN=99 DOWN_AT=PATCH EXPECT=2 report 'comment' pass
+: >"$FILED"
+DOWN=99 DOWN_AT='state=open' EXPECT=2 report '' fail
+DOWN=99 DOWN_AT='state=open' EXPECT=2 report '' pass
+DOWN=99 DOWN_AT='-f title=' EXPECT=2 report '' fail
+printf '<!-- main check -->' >"$FILED"
 # A person's issue that quotes the marker is neither counted nor closed.
 WHO=someone report '' pass
 printf '%s\n' 'PASS main-check files one issue when main breaks, names the check and the merges, and closes it when main passes'

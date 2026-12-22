@@ -8,9 +8,9 @@ mkdir "$tmp/bin"
 cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
-  *${DOWN_AT:-none}*)
+  *${DOWN_AT:-no-such-call}*)
     count=$(($(cat "$DOWN_COUNT") + 1))
-    if [ "$count" -le "$DOWN" ]; then echo "$count" >"$DOWN_COUNT"; echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; fi ;;
+    if [ "$count" -le "$DOWN" ]; then echo "$count" >"$DOWN_COUNT"; echo "gh: ${DOWN_WITH:-Service Unavailable (HTTP 503)}" >&2; exit 1; fi ;;
 esac
 case "$*" in
   'api repos/up/project/pulls/7 --jq .merged') echo "$MERGED" ;;
@@ -56,9 +56,14 @@ for at in 'pulls/7' 'workflow run' '-f body='; do
 done
 LOST=1 follow 0 'unlabel comment' 'Not merged:' 3
 # A merge is never called "not merged" because its state could not be read.
-DOWN=6 DOWN_AT='pulls/7' MERGED=true follow 0 'unlabel comment' 'Merge state unknown: GitHub was down' 2
+DOWN=6 DOWN_AT='pulls/7' MERGED=true follow 0 "$started unlabel comment" 'Merge state unknown: GitHub was down' 2
 ! grep -Fq 'Not merged' "$COMMENT"
 # One workflow that does not start does not hold back the others, and the run says so.
 DOWN=99 DOWN_AT='run preview.yml' follow 2 'draft-release.yml main-check.yml' '' 0
 grep -Fq 'could not start preview.yml' "$tmp/output"
+DOWN=9 DOWN_AT='pulls/7' DOWN_WITH='Forbidden (HTTP 403)' follow 0 "$started unlabel comment" 'Merge state unknown: GitHub refused to say' 2
+! grep -Fq 'GitHub was down' "$COMMENT"
+# What could not be done turns the run red.
+DOWN=99 DOWN_AT='-X DELETE' follow 2 'comment' 'Not merged' 3
+DOWN=99 DOWN_AT='-f body=' follow 2 'unlabel' '' 3
 printf '%s\n' 'PASS merge-followup starts what follows a merge and answers once, also through an outage'

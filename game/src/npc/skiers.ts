@@ -76,6 +76,8 @@ const RACE_HEAD_START_V = 5;
 const RACE_NEAR_M = 10;
 const RACE_FAR_M = 24;
 const RACE_WALK = 2.4;
+const RACE_HURRY = 4.5;
+const RACE_HURRY_S = 7;
 const RACE_ROOM_M = 2;
 const RACE_CHOOSY_S = 6;
 const RACE_HEAR_M = 60;
@@ -658,15 +660,18 @@ export class Skiers {
       if (r.wait > 0) continue;
       const a = this.rng.range(0, Math.PI * 2),
         d = this.rng.range(RACE_NEAR_M, RACE_FAR_M);
-      const x = c.px + Math.sin(a) * d,
-        z = c.pz + Math.cos(a) * d;
+      this.at(run, this.raceLine, pt);
+      const gx = pt[0] - pt[3] * r.lane,
+        gz = pt[1] + pt[2] * r.lane;
+      // the walk is shortest from around their place, but the player may be looking at all of that
+      const around = this.rng.chance(0.5);
+      const x = (around ? gx : c.px) + Math.sin(a) * d,
+        z = (around ? gz : c.pz) + Math.cos(a) * d;
+      if (dist2(x - c.px, z - c.pz) < RACE_NEAR_M) continue;
       const y = this.world.heightAt(x, z);
       if (!unseen(c, x, y, z, 760) || this.walls.blocked(x, z, 0.9) >= 0) continue;
       const P = this.probe.set(x, 0, z);
       if (this.world.collide(P, 0.9)) continue;
-      this.at(run, this.raceLine, pt);
-      const gx = pt[0] - pt[3] * r.lane,
-        gz = pt[1] + pt[2] * r.lane;
       if (r.wait > -RACE_CHOOSY_S && !this.clearWalk(x, z, gx, gz)) continue;
       const sk = this.skiers.find((q) => !q.active) ?? this.skiers.find((q) => !q.racer && !q.leader && !q.fight && unseen(c, q.x, q.y, q.z, 760));
       if (!sk) return;
@@ -1290,7 +1295,7 @@ export class Skiers {
       dz = sk.gz - sk.z;
     const d = dist2(dx, dz);
     sk.outT -= dt;
-    sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min((sk.racer ? RACE_WALK : 1.25) * (sk.look.scale || 1), d * 2);
+    sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min((sk.racer ? clamp(d / RACE_HURRY_S, RACE_WALK, RACE_HURRY) : 1.25) * (sk.look.scale || 1), d * 2);
     if (d > 0.05) {
       const step = Math.min(d, sk.v * dt);
       this.roX = (dx / d) * step;

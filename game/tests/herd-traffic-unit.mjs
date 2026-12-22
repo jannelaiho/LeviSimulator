@@ -279,12 +279,12 @@ const scene = () => {
     const out = [0, 0, 0, 0];
     traffic.fleet.landing(sl, 400, out);
     traffic.herd.push(...herdAt(out));
-    const lands = traffic.landsAtHerd(sl, 400);
-    traffic.fleet.move(sl, 400);
-    traffic.fleet.place(sl);
-    return Math.hypot(sl.x - out[0], sl.z - out[1]) < 1e-6 ? lands : "elsewhere";
+    // 400 m behind its timetable
+    sl.s = traffic.fleet.due(sl, t) - 400;
+    traffic.update(c);
+    return Math.hypot(sl.x - out[0], sl.z - out[1]) < 3;
   };
-  ok(land((o) => [o[0], o[1] + 5]) === true && land((o) => [o[0], o[1] + 500]) === false, "a car that is late does not jump to where the herd is");
+  ok(!land((o) => [o[0], o[1] + 5]) && land(() => [5000, 5000]), "a car that is late does not jump to where the herd is");
 }
 
 process.exit(bad ? 1 : 0);

@@ -1,6 +1,7 @@
 import { installOpaqueSort } from "../render/opaqueSort";
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
+import { loadBeasts } from "../npc/beast/data";
 import { loadWorld } from "../world";
 import type { PisteData } from "../types";
 import { deserialize, newState, serialize, type Command, type SimInput } from "../sim";
@@ -73,7 +74,9 @@ export async function bootCore(g: Game): Promise<void> {
   const loading = new LoadingScreen(app);
   let world: Awaited<ReturnType<typeof loadWorld>>;
   try {
+    const beasts = loadBeasts();
     world = await loadWorld(scene, renderer, (message) => loading.progress(message));
+    await beasts;
   } catch (e) {
     loading.error(e instanceof Error ? e.message : String(e));
     throw e;

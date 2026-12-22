@@ -3,6 +3,7 @@ import { seasonFrame } from "../season";
 import { eveBustle, EVE_SHUT_H } from "../season/christmasEve";
 import { clearSkies } from "../season/firstSunrise";
 import { worldMinutes } from "../net/worldClock";
+import { stillness } from "../coldspot/rules";
 import type { SimState } from "../sim/types";
 import type { LiftData } from "../types";
 import { wx, wxBareU, wxPowderU } from "./state";
@@ -237,9 +238,11 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   if (wx.windMs > 1e-3) (wx.windX = w.windX / wx.windMs), (wx.windZ = w.windZ / wx.windMs);
 
   setDerived(sea, w, live, kind, k, now, hour, temp);
+  wx.still = stillness(w.cloud, wx.windMs, hour, wx.daylight);
+  wx.hereC = s.interior ? temp : temp + wx.hereOffset;
 
   if (!active) return;
-  tickBattery(s, dt, temp);
+  tickBattery(s, dt, wx.hereC);
   announce(s, live, kind, now);
 }
 
@@ -349,7 +352,7 @@ export function tourWeatherBlock(_id: string): string | null {
 }
 
 export function wxPhoneLine(): string {
-  const t = fmtTemp(wx.tempC);
+  const t = fmtTemp(wx.hereC);
   const now =
     wx.kind === "blizzard"
       ? "🌨️ Blizzard"

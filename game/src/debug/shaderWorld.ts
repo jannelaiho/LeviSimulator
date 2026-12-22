@@ -21,6 +21,7 @@ import { Vehicles } from "../npc/vehicles";
 import { Costumes, MASK } from "../nuutti/costume";
 import { Graphics } from "../render";
 import { quality } from "../render/quality";
+import { FireworksShow } from "../season/fireworks";
 import { treeLightMaterial } from "../season/treeLights";
 import { makeUfo } from "../ufo/model";
 import { loadWorld } from "../world";
@@ -66,6 +67,7 @@ function addEffects(scene: THREE.Scene, world: World): void {
     new Sprites(1, true, "flames").points,
     new Sprites(1, false, "puffs").points,
     new Fireworks().points,
+    new FireworksShow(heightAt, false).group,
     new Aurora().mesh,
     new Storm(scene).veil,
     new EventProps().group,

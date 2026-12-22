@@ -388,6 +388,9 @@ kbd,
 .toast.out {
   opacity: 0;
 }
+.toast.echo {
+  display: none;
+}
 @keyframes toastIn {
   from {
     opacity: 0;
@@ -805,6 +808,15 @@ html:has(.overlay.help.show) .ui .hud-prompt {
 .pop-card h2 {
   margin: 0;
   font: 600 var(--t-title) / 1.2 var(--f-display);
+}
+.pop-card .in {
+  background: inherit;
+}
+.pop-card footer {
+  position: sticky;
+  bottom: 0;
+  padding: 6px 0;
+  background: inherit;
 }
 .pop-card button {
   min-height: 36px;

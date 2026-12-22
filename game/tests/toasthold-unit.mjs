@@ -56,6 +56,15 @@ hud.cur = null;
 hud.toast({ text: "1…", kind: "info", life: 1100 });
 ok(shown.at(-1) === "1…" && hud.queue.length === 3, "a count goes ahead of the messages in line");
 
+hud.queue = [];
+hud.cur = message({ text: "Round 3", kind: "drunk", series: "contest" });
+hud.toast({ text: "Other news", kind: "info" });
+hud.toast({ text: "Round 4", kind: "drunk", series: "contest" });
+hud.toast({ text: "Round 5", kind: "drunk", series: "contest" });
+ok(hud.queue.map((t) => t.text).join() === "Other news,Round 5", "a newer round replaces the one that still waits");
+hud.toast({ text: "Round 6: you lose", kind: "bad", series: "contest" });
+ok(shown.at(-1) === "Round 6: you lose" && hud.queue.map((t) => t.text).join() === "Other news", "no earlier round shows after the result, other news does");
+
 const classes = new Set();
 const e = { remove() {}, classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };
 let wheelOpen = false;

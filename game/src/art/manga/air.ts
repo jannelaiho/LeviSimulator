@@ -40,7 +40,7 @@ export function inkSmoke(mat: THREE.ShaderMaterial): void {
     /gl_FragColor = [^;]*;[\s\S]*$/,
     `
     float body = smoothstep( 0.0, 0.35, vA );
-    if ( vFogDepth > fogFar * 0.55 || r + ( n - 0.5 ) * 0.34 > 0.4 * body ) discard;
+    if ( vFogDepth > fogFar * 0.55 || r + ( n - 0.5 ) * 0.34 * body > 0.4 * body ) discard;
     float under = dot( vec2( c.x, -c.y ) * 2.0, normalize( vSun.xy + vec2( 1e-4 ) ) ) + ( noise( vec2( c.x * 5.0 + vSeed, c.y * 26.0 ) ) - 0.5 ) * 0.7;
     float ink = step( under, -0.08 );
     gl_FragColor = vec4( vec3( 1.0 - ink ), 0.0 );
@@ -50,9 +50,12 @@ export function inkSmoke(mat: THREE.ShaderMaterial): void {
 
 export function inkSpray(mat: THREE.ShaderMaterial): void {
   mark(mat);
+  mat.fog = true;
   mat.fragmentShader = `
     varying float vA;
+    #include <fog_pars_fragment>
     void main() {
+      if ( vFogDepth > fogFar * 0.55 ) discard;
       vec2 c = gl_PointCoord - 0.5;
       float an = atan( c.y, c.x ) + vA * 31.0;
       if ( length( c ) > ( 0.34 + 0.09 * sin( an * 3.0 + vA * 9.0 ) + 0.05 * sin( an * 7.0 ) ) * smoothstep( 0.1, 0.7, vA ) ) discard;
@@ -73,14 +76,26 @@ export function inkSpindrift(mat: THREE.ShaderMaterial): void {
   );
 }
 
-/** A lamp's halo is a bare disc of paper that grows as the lamp comes up. */
+const LAMP_R_M = 0.4;
+const lampsUp = { value: 0 };
+
+export function setLamps(night: number): void {
+  lampsUp.value = night;
+}
+
+/** A lamp's halo is a bare disc of paper that grows as night falls. */
 export function inkHalo(mat: THREE.PointsMaterial): void {
   mat.blending = THREE.NoBlending;
-  mat.fog = false;
   mat.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
+    s.uniforms.uLampsUp = lampsUp;
+    s.fragmentShader = `uniform float uLampsUp;\n${s.fragmentShader}`.replace(
       "#include <opaque_fragment>",
-      "if ( length( gl_PointCoord - 0.5 ) > 0.2 * opacity ) discard;\ngl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );",
+      `#ifdef USE_FOG
+        if ( vFogDepth > fogFar * 0.8 ) discard;
+      #endif
+      if ( length( gl_PointCoord - 0.5 ) >= ${Math.min(0.2, LAMP_R_M / mat.size).toFixed(4)} * opacity * uLampsUp ) discard;
+      gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );`,
     );
   };
+  mat.customProgramCacheKey = () => `manga-halo-${mat.size}`;
 }

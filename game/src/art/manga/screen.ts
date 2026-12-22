@@ -152,7 +152,7 @@ void main() {
   vec4 tone = texture2D( tColor, gUv );
   bool sky = dp >= 0.999999 && uOutdoor > 0.5;
   float ink;
-  // a mark in the air (render/manga/air.ts): alpha 0, white for paper and black for ink
+  // a mark in the air (art/manga/air.ts): alpha 0, white for paper and black for ink
   if ( tone.a < 0.02 && ( min( tone.r, min( tone.g, tone.b ) ) > 0.97 || max( tone.r, max( tone.g, tone.b ) ) < 0.004 ) ) ink = 1.0 - step( 0.5, tone.r );
   else if ( sky ) ink = skyInk( normalize( mat3( uCam ) * v ), px, tone );
   else {

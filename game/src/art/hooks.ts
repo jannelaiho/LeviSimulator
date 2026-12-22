@@ -28,6 +28,8 @@ export interface ArtMaterials {
   spindrift: THREE.ShaderMaterial;
   /** The glow drawn over a lamp. */
   halo: THREE.PointsMaterial;
+  /** The glow in front of the venue signs; it goes through `halo` first. */
+  signHalo: THREE.PointsMaterial;
 }
 
 export interface ArtShaders {

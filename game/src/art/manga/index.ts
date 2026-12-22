@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
-import { inkFlakes, inkHalo, inkSmoke, inkSpindrift, inkSpray } from "./air";
+import { inkFlakes, inkHalo, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
 import { gigGear } from "./gear";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
@@ -22,6 +22,7 @@ export default {
     PAGE.hour = sky.hours;
     sky.group.visible = false;
     AIR.night = 1 - Math.max(sky.twilight, sky.sun);
+    setLamps(AIR.night);
     AIR.cloud = sky.cloud;
     AIR.snow = sky.snow;
     AIR.storm = Math.max(sky.storm, Math.min(1, stormVeil.opacity * 3));
@@ -44,6 +45,7 @@ export default {
     snowCannon: inkSpray,
     spindrift: inkSpindrift,
     halo: inkHalo,
+    signHalo: (m) => void (m.visible = false),
     eventAurora(m) {
       m.visible = false;
       eventAurora = m.uniforms.uAmt;

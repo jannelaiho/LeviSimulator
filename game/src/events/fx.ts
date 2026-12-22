@@ -351,7 +351,10 @@ export class Storm {
     this.amount += (target - this.amount) * Math.min(1, dt * 0.25);
     const a = this.amount;
     this.veil.visible = a > 0.01;
-    if (a <= 0.01) return;
+    if (a <= 0.01) {
+      this.veilMat.opacity = 0;
+      return;
+    }
     const fog = this.scene.fog as THREE.Fog | null;
     this.col.set("#c8d2e0").multiplyScalar(1 - 0.72 * night);
     if (fog && "far" in fog) {

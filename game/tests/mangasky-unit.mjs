@@ -42,7 +42,12 @@ const drift = new Spindrift(
   () => 0,
 ).mesh.material;
 isMark("blowing snow", drift, "gl_FragColor = vec4( vec3( step( 0.8, edge ) ), 0.0 );");
+let lamps;
 const PAPER = "gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );";
+const declared = (name, mat, names) => {
+  for (const n of names) ok(new RegExp(`(float|vec[23]) (\\w+, )*${n}\\b`).test(mat.fragmentShader), `${name} still declares ${n}, which the ink text uses`);
+};
+declared("blowing snow", drift, ["alpha"]);
 const snow = new Snowfall(8);
 const near = snow.points.children[0];
 isMark("falling snow", snow.points.material, PAPER);
@@ -55,12 +60,14 @@ for (const m of [snow.points.material, near.material])
 
 const plumes = new Plumes([0, 5, 0], [0, 1, 0, 1, 0]);
 isMark("chimney smoke", plumes.group.getObjectByName("chimney-smoke").material, "gl_FragColor = vec4( vec3( 1.0 - ink ), 0.0 );");
+declared("chimney smoke", plumes.group.getObjectByName("chimney-smoke").material, ["r", "n", "c", "noise", "vSun", "vA", "vSeed"]);
 isMark("snow cannons", plumes.group.getObjectByName("cannon-spray").material, PAPER);
 {
   const m = haloPoints([0, 0, 0], "#fff", 1).material;
-  const sh = { fragmentShader: THREE.ShaderLib.points.fragmentShader };
+  const sh = { uniforms: {}, fragmentShader: THREE.ShaderLib.points.fragmentShader };
   m.onBeforeCompile(sh);
   ok(sh.fragmentShader.includes(PAPER), "a lamp's halo is a disc of paper");
+  lamps = sh.uniforms.uLampsUp;
 }
 
 const sky = {
@@ -81,9 +88,16 @@ const storm = new Storm(new THREE.Scene());
 aurora.mesh.material.uniforms.uAmt.value = 0.8;
 manga.onSky(sky);
 ok(AIR.night === 1 && AIR.aurora === 0.8 && !aurora.mesh.material.visible, "a northern lights event is drawn by the inked sky, not over it");
-storm.veil.material.opacity = 0.32;
+ok(lamps.value === 1, "lamps are up at night");
+manga.onSky({ ...sky, sun: 1 });
+ok(lamps.value === 0, "no lamp discs by day");
+const cam = new THREE.Vector3();
+for (let i = 0; i < 600; i++) storm.update(0.05, 1, cam, 0);
 manga.onSky(sky);
 ok(AIR.storm > 0.9 && !storm.veil.material.visible, "a snowstorm event is drawn by the inked sky, not by the veil");
+for (let i = 0; i < 1200; i++) storm.update(0.05, 0, cam, 0);
+manga.onSky(sky);
+ok(AIR.storm === 0, "a snowstorm event leaves nothing behind in the sky");
 
 const u = airUniforms();
 Object.assign(AIR, { snow: 0, storm: 0 });

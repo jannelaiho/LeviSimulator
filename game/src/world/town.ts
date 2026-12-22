@@ -1,5 +1,6 @@
 // Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -746,7 +747,9 @@ export class Town {
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
     if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, signBoard));
-    this.group.add(haloPoints(signHalo, "#ffb070", 5));
+    const signGlow = haloPoints(signHalo, "#ffb070", 5);
+    artMaterial("signHalo", signGlow.material as THREE.PointsMaterial);
+    this.group.add(signGlow);
     for (let i = 0; i < this.hanging.length; i += 12) {
       const sm = LK.canvasSigns(this.hanging.slice(i, i + 12), 128);
       this.group.add(sm);

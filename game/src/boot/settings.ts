@@ -17,8 +17,8 @@ export const mountArtSetting = (playing: () => boolean, save: () => boolean): vo
   const sel = addSettingSelect("Art style", options, activeStyle, () => typing || apply());
   // Some browsers change the choice on every arrow key, and each change would reload the page.
   sel?.addEventListener("keydown", (e) => {
-    typing = e.code !== "Enter";
-    if (!typing) apply();
+    typing = e.code !== "Enter" && e.code !== "Space";
+    if (e.code === "Enter") apply();
   });
   sel?.addEventListener("pointerdown", () => (typing = false));
   sel?.addEventListener("blur", apply);

@@ -127,10 +127,10 @@ const first = `?style=${ART_STYLES[0].id}`;
       },
     ],
   });
-  const start = async (keepPlace) => {
-    globalThis.location = { href: "https://x.fi/?meet", search: "?meet" };
+  const start = async (keepPlace, search) => {
+    globalThis.location = { href: `https://x.fi/${search}`, search };
     const { startTrip, staysPut, newState, serialize } = await import(
-      `data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${keepPlace}`).toString("base64")}`
+      `data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${keepPlace}${search}`).toString("base64")}`
     );
     const calls = [];
     const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
@@ -156,13 +156,14 @@ const first = `?style=${ART_STYLES[0].id}`;
     await startTrip(g, false);
     return { x: Math.round(run.state.player.x), z: Math.round(run.state.player.z), calls: calls.join(), stays: staysPut(run) };
   };
-  const kept = await start(true);
-  ok(
-    kept.x === 120 && kept.z === 340 && kept.calls === "" && kept.stays,
-    `a carried-on trip stays where it was: ${JSON.stringify([kept.x, kept.z, kept.calls])}`,
-  );
-  const usual = await start(false);
+  for (const search of ["", "?meet"]) {
+    const kept = await start(true, search);
+    ok(kept.x === 120 && kept.z === 340 && !kept.calls && kept.stays, `a carried-on trip stays where it was (${search}): ${JSON.stringify(kept)}`);
+  }
+  const usual = await start(false, "?meet");
   ok(usual.x > 800 && usual.calls === "spawnNear", `any other start still places the player: ${JSON.stringify([usual.x, usual.calls])}`);
+  const plain = await start(false, "");
+  ok(plain.calls === "airport,spawnNear" && !plain.stays, `a usual start lets the arrival place the player: ${JSON.stringify(plain)}`);
 }
 
 const src = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src");

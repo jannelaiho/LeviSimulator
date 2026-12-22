@@ -101,6 +101,7 @@ export default defineFeature("today", {
         streak: st?.streak ?? 0,
         happening: nextHappening(plan, s.time),
         quest: q,
+        run: ctx.maybe("dayrun")?.today() ?? null,
       };
     }
 
@@ -133,6 +134,7 @@ export default defineFeature("today", {
           icon: m.happening.icon,
         });
       if (m.quest) spots.set(m.quest.id, { s: m.quest, name: m.quest.name, icon: "!" });
+      if (m.run) spots.set(m.run.id, { s: m.run, name: m.run.title, icon: "🏁" });
       card.innerHTML = renderToday(m, {
         fare,
         dist,
@@ -144,6 +146,7 @@ export default defineFeature("today", {
         const a = b.dataset.a;
         const spot = spots.get(b.dataset.id ?? "");
         if (a === "close") return hide();
+        if (a === "run") return (hide(), ctx.maybe("dayrun")?.showResult());
         if (!spot) return;
         hide();
         if (a === "map") {

@@ -289,6 +289,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
 }
 
 const SK = { steer: 0, skidIn: false, dx: 0, dy: 0, dz: 0 };
+export const skidding = (): boolean => SK.skidIn;
 
 function skiSteer(s: SimState, inp: SimInput, drunk: number, v: number, dt: number): void {
   const p = s.player;

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
+import { audio, type PlayOpts } from "../audio";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
@@ -102,20 +103,27 @@ function atShop(st: WeddingSt, s: Sim) {
   return st.stage === "fetch" && st.started && onFoot(s) && dist(s, st.shop[0], st.shop[1]) < SHOP_REACH;
 }
 
+function sound(st: WeddingSt, name: string, x: number, z: number, opts?: PlayOpts): void {
+  audio.playOutdoors(name, x, st.ctx.world.heightAt(x, z) + 1.4, z, opts);
+}
+
 function hurt(st: WeddingSt, by: number) {
   const before = st.cake;
+  const p = st.ctx.state().player;
   st.cake = Math.max(0, st.cake - by);
   if (st.cake <= 0) {
     st.stage = "fetch";
     st.ruined++;
     aim(st, st.shop[0], st.shop[1], "Shop: another cake", "🎂");
     st.ctx.toast(LINES.ruined, "bad");
+    sound(st, "splat", p.x, p.z);
     return;
   }
   for (let i = 0; i < WARN.length; i++) {
     if (before > WARN[i] && st.cake <= WARN[i] && i >= st.warned) {
       st.warned = i + 1;
       st.ctx.toast(LINES.warn[i], "info");
+      sound(st, "cutlery", p.x, p.z);
     }
   }
 }
@@ -160,6 +168,7 @@ function installFrame(st: WeddingSt): void {
     if (st.asked > 0) st.asked -= f.dt;
     else if (st.stage === null && onFoot(s) && dist(s, h.x, h.z) < 12) {
       st.asked = 25;
+      sound(st, "sob", h.x, h.z, { gain: 0.8 });
       st.ctx.npcs.bubbles.say(LINES.wait[Math.floor(Math.random() * LINES.wait.length)], st.at.set(h.x, y + 2.1, h.z), { who: "Bride" });
     }
   });
@@ -196,6 +205,8 @@ function installCoupleAction(st: WeddingSt): void {
         doneEncounters.add(h.id);
         saveClaimed(CLAIMED_KEY, h.id);
         const left = st.cake;
+        sound(st, "cheer", h.x, h.z, { gain: 0.8 });
+        sound(st, "applause", h.x, h.z, { gain: 0.8, delay: 0.4 });
         reset(st);
         st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.done(eur, left), kind: "good" } });
       },
@@ -219,6 +230,7 @@ function installShopAction(st: WeddingSt): void {
         const h = live(st);
         if (!h || !atShop(st, s)) return false;
         st.stage = "carry";
+        sound(st, "door", st.shop[0], st.shop[1], { variant: 1 });
         st.cake = 100;
         st.secs = 0;
         st.warned = 0;

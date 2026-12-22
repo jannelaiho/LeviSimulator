@@ -1,6 +1,7 @@
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
+import { audio, type PlayOpts } from "../audio";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
 import type { SimState } from "../sim";
 import { hash01 } from "../npc/rng";
@@ -138,11 +139,18 @@ export class FallenTree {
     if (!j || !this.spot) return false;
     const r = j.press(this.pressedAt >= 0 ? this.pressedAt : performance.now() / 1000);
     this.pressedAt = -1;
+    if (r === "jam") this.sound("creak", { pitch: 1.8 });
     if (r === "hit") {
+      this.sound("saw");
       this.remember(this.spot.start, j.mine);
       this.refresh();
     }
     return true;
+  }
+
+  private sound(name: string, opts?: PlayOpts): void {
+    const sp = this.spot;
+    if (sp) audio.playOutdoors(name, sp.x, this.o.height(sp.x, sp.z) + 1.2, sp.z, opts);
   }
 
   private remember(start: number, mine: number): void {
@@ -173,7 +181,10 @@ export class FallenTree {
 
   receive(from: string, op: string, data: unknown[]): void {
     if (op !== "prog" || !this.job || data.length < 2) return;
-    if (this.job.receive(from, Number(data[0]), Number(data[1]))) this.refresh();
+    if (this.job.receive(from, Number(data[0]), Number(data[1]))) {
+      this.sound("saw", { pitch: 0.92 });
+      this.refresh();
+    }
   }
 
   private place(h: Happening): void {
@@ -200,6 +211,10 @@ export class FallenTree {
     if (!j || !sp) return;
     const left = j.cleared ? 0 : Math.ceil((1 - j.progress) * this.branches.length);
     if (left === this.shown) return;
+    if (this.shown > left) {
+      this.sound("treeCrack", { gain: j.cleared ? 1 : 0.5, ref: j.cleared ? 10 : 5 });
+      if (j.cleared) this.sound("crunch", { variant: 1, delay: 0.25, ref: 10 });
+    }
     this.shown = left;
     this.group.visible = true;
     this.standing.visible = !j.cleared;
@@ -250,6 +265,7 @@ export class FallenTree {
       const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine);
       this.o.pay(eur, TREE_LINE(eur));
       const sp = this.spot!;
+      this.sound("horn", { variant: 1, gain: 0.7, delay: 1.2, ref: 8 });
       this.o.say(
         THANKS[Math.floor(hash01(sp.start, 42, 0x7472) * THANKS.length)],
         this.v.set(sp.x + sp.tz * 3, this.o.height(sp.x, sp.z) + 2.2, sp.z - sp.tx * 3),

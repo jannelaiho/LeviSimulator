@@ -1,4 +1,6 @@
 import { defineFeature } from "../features/context";
+import { audio } from "../audio";
+import { Repeat } from "../audio/repeat";
 import { notify } from "../ui/notif";
 import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, windowAt, type Window } from "./rules";
 
@@ -14,6 +16,8 @@ const CAPTIONS = [
   "Giant pike. First on the ice. Do not ask for the weight, it will only get bigger.",
   "I was there when the pike came up. Ask anyone. Ask the pike.",
 ];
+
+const CROWD = ["scrape", "laugh", "splash", "scrape", "kippis"] as const;
 
 const storedWin = (): string => {
   try {
@@ -61,6 +65,11 @@ export default defineFeature("pikefrenzy", {
     let dayShift = 0;
     const self = (): number => (net.client.isOnline ? net.selfId : 0);
     const winKey = (day: number): string => `${net.client.room}:${day}`;
+    const bustle = new Repeat(5, 11);
+    const atCamp = (name: string, gain: number, delay = 0): void => {
+      const c = ice?.camp;
+      if (c) audio.playOutdoors(name, c.x, ctx.world.heightAt(c.x, c.z) + 1, c.z, { gain, delay, ref: 10 });
+    };
     const live = (): boolean => !!pf.win && !pf.claims.decided(pf.win.day);
 
     ctx.get("minigames").whenLoaded((_m, i) => {
@@ -75,6 +84,8 @@ export default defineFeature("pikefrenzy", {
           ctx.toast("Somebody beat you to the giant pike. It is still a very big fish.", "info");
           return;
         }
+        atCamp("splash", 1);
+        atCamp("cheer", 1, 0.4);
         landed = w.day;
         landedKg = kg;
         unsent = true;
@@ -95,6 +106,7 @@ export default defineFeature("pikefrenzy", {
           landed = 0;
           unsent = false;
         }
+        atCamp("cheer", 0.8);
         ctx.toast(`${nick || "Somebody"} landed the giant pike first!`, had ? "bad" : "info");
       }
     };
@@ -143,6 +155,7 @@ export default defineFeature("pikefrenzy", {
       if (on && w && camp) {
         target.x = camp.x;
         target.z = camp.z;
+        if (!f.paused && bustle.tick(f.dt)) atCamp(CROWD[Math.floor(Math.random() * CROWD.length)], 0.5);
         events.pikeTarget = target;
         if (alerted !== w.day && t - w.start < ALERT_MIN) {
           alerted = w.day;

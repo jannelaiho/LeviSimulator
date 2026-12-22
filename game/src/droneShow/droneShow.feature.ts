@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { audio, ROTOR } from "../audio";
+import { Repeat } from "../audio/repeat";
 import { defineFeature, type AppContext, type FrameInfo, type Handles } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
@@ -92,6 +94,8 @@ interface Show {
   at: THREE.Vector3;
   target: { x: number; z: number; label: string; icon: string };
   tmp: Vec3;
+  hum: Repeat;
+  motor: { active: boolean; type: number; x: number; y: number; z: number; v: number };
 }
 
 const live = (k: Show): Happening | null => (k.today && k.claimed !== k.today.id ? k.today : null);
@@ -202,9 +206,16 @@ const stepRogue = (k: Show, tR: number, clock: number, p: S["player"]): void => 
   }
   const prev = k.phase;
   k.phase = rogueAt(tR, drop, rogue);
-  if (prev === "formation") ctx.toast(LINES.glitch, "info");
-  if (prev !== "wreck" && k.phase === "wreck" && !k.held) ctx.toast(LINES.wreck, "info");
+  if (prev === "formation") {
+    ctx.toast(LINES.glitch, "info");
+    audio.playOutdoors("zap", rogue[0], rogue[1], rogue[2], { gain: 0.9, ref: 20 });
+  }
   const gone = k.held !== null || k.taken === "sell";
+  if (prev !== "wreck" && k.phase === "wreck" && !gone) {
+    ctx.toast(LINES.wreck, "info");
+    audio.playOutdoors("clatter", rogue[0], rogue[1], rogue[2], { ref: 10 });
+    audio.playOutdoors("crunch", rogue[0], rogue[1], rogue[2], { gain: 0.6, pitch: 1.5, ref: 10 });
+  }
   const blink = k.phase === "wreck" ? 0.25 : Math.sin(clock * 14) > 0 ? 1 : 0.25;
   pos[0] = gone ? 0 : rogue[0];
   pos[1] = gone ? -500 : rogue[1];
@@ -214,6 +225,12 @@ const stepRogue = (k: Show, tR: number, clock: number, p: S["player"]): void => 
   col[2] = 0.05;
   if (!gone) {
     drone.visible = true;
+    const m = k.motor;
+    m.active = k.phase !== "wreck";
+    m.x = rogue[0];
+    m.y = rogue[1];
+    m.z = rogue[2];
+    m.v = (k.phase === "limp" ? 2 : 8) + Math.sin(clock * 5) * 2;
     drone.position.set(rogue[0], rogue[1], rogue[2]);
     drone.rotation.set(k.phase === "wreck" ? 0.5 : Math.sin(clock * 5) * 0.2, clock * (k.phase === "wreck" ? 0 : 6), k.phase === "wreck" ? 0.4 : 0);
   }
@@ -240,6 +257,7 @@ const onFrame = (k: Show, f: FrameInfo): void => {
   const s = f.state;
   updateSchedule(k, s);
   const shown = !!k.today;
+  k.motor.active = false;
   k.points.visible = shown;
   const h = live(k);
   k.crew.visible = !!h;
@@ -254,6 +272,7 @@ const onFrame = (k: Show, f: FrameInfo): void => {
   if (!f.paused && f.playing) {
     if (h && k.tR === null && onFoot(s) && dist(s, k.sq[0], k.sq[1]) < TRIGGER_R) begin(k, h);
     if (k.tR !== null) k.tR += f.dt;
+    if (k.hum.tick(f.dt)) audio.playOutdoors("droneHum", k.sq[0], k.ctx.world.heightAt(k.sq[0], k.sq[1]) + SHOW_ALT, k.sq[1], { gain: 0.6, ref: 25 });
   }
 
   fillFormation(k, f.clock, p);
@@ -282,6 +301,10 @@ const settle = (k: Show, take: Take): void => {
   doneEncounters.add(h.id);
   saveClaimed(CLAIMED_KEY, h.id);
   k.taken = take;
+  const [x, z] = take === "return" ? k.crewAt : k.collectorAt;
+  const y = k.ctx.world.heightAt(x, z) + 1.4;
+  audio.playOutdoors(take === "return" ? "clack" : "cash", x, y, z, { gain: 0.7 });
+  if (take === "return") audio.playOutdoors("cheer", x, y, z, { gain: 0.6, delay: 0.5 });
   const text = take === "return" ? (wreck ? LINES.returnedWreck(eur) : LINES.returned(eur)) : wreck ? LINES.soldWreck(eur) : LINES.sold(eur);
   k.held = null;
   k.events.setErrand("drone", null);
@@ -299,6 +322,7 @@ function registerActions(k: Show): void {
       run: (s) => {
         if (!catchable(k, s)) return false;
         k.held = k.phase === "limp" ? "whole" : "wreck";
+        audio.playOutdoors("block", k.rogue[0], k.rogue[1], k.rogue[2], { gain: 0.6, pitch: 1.4 });
         ctx.toast(k.held === "whole" ? LINES.caught : LINES.pickWreck, "info");
         k.events.setErrand("drone", k.target);
       },
@@ -409,6 +433,8 @@ function createShow(ctx: AppContext): Show {
     at: new THREE.Vector3(),
     target: { x: crewAt[0], z: crewAt[1], label: "Crew chief with the show", icon: "🛸" },
     tmp: [0, 0, 0],
+    hum: new Repeat(1.8),
+    motor: { active: false, type: ROTOR, x: 0, y: 0, z: 0, v: 0 },
   };
 }
 
@@ -416,6 +442,7 @@ export default defineFeature("droneShow", {
   after: ["events"],
   mount(ctx) {
     const k = createShow(ctx);
+    audio.motors.push(k.motor);
     ctx.onFrame("afterNpcs", (f) => onFrame(k, f));
     registerActions(k);
 
@@ -443,6 +470,7 @@ export default defineFeature("droneShow", {
     ctx.debug("droneShow", handle);
     ctx.onDispose(() => {
       reset(k);
+      audio.motors.splice(audio.motors.indexOf(k.motor), 1);
       ctx.scene.remove(k.points, k.crew, k.collector, k.drone);
       k.geo.dispose();
       for (const o of [k.crew, k.collector, k.drone]) o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());

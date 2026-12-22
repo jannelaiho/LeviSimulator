@@ -3,6 +3,8 @@ import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { Actors, type Actor } from "../events/actors";
 import { makeVehicleModel, disposeModel, type VehicleModel } from "../drive/models";
 import { defineFeature } from "../features/context";
+import { audio, type PlayOpts } from "../audio";
+import { Repeat } from "../audio/repeat";
 import { FEAT, type Look } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
 import { addHelp } from "../legend/state";
@@ -119,6 +121,9 @@ export class Rescue {
   private claimed = loadClaimed(CLAIMED_KEY);
   private fr = newFrame();
   private sp = { x: 0, z: 0 };
+  private readonly plea = new Repeat(7, 12);
+  private groans = false;
+  readonly motor = { active: false, type: 3, x: 0, y: 0, z: 0, v: 0 };
 
   constructor(
     private o: {
@@ -155,6 +160,10 @@ export class Rescue {
     return Number.isFinite(g) ? g : 0;
   }
 
+  private sound(name: string, x: number, z: number, opts: PlayOpts): void {
+    audio.playOutdoors(name, x, this.ground(x, z) + 0.6, z, opts);
+  }
+
   private actor(key: string, look: (l: Look) => void, role: "skier" | "local") {
     return this.o.actors.get(key, "ski", role, look);
   }
@@ -167,19 +176,32 @@ export class Rescue {
       if (!sledding) {
         c.phase = "down";
         out = { line: DROP_LINE };
+        this.sound("thump", c.x, c.z, { gain: 0.5 });
       } else {
         trail(c, px, pz, vx, vz, dt);
         const b = this.o.base();
         if (delivered(c, b.x, b.z)) {
           this.finish(c);
+          this.sound("cheer", c.x, c.z, { gain: 0.6 });
           this.o.pay(TOW_FEE, TOW_LINE(TOW_FEE, this.o.addStanding()));
         }
       }
     }
     if (this.patrol) this.runPatrol(dt);
-    else this.drawSkier();
+    else {
+      this.drawSkier();
+      this.plead(dt);
+    }
     this.o.actors.end();
     return out;
+  }
+
+  private plead(dt: number): void {
+    const c = this.cas;
+    if (c?.phase !== "down" || !this.plea.tick(dt)) return;
+    this.groans = !this.groans;
+    if (this.groans) this.sound("groan", c.x, c.z, { gain: 0.6, pitch: 1.15 });
+    else this.sound("hail", c.x, c.z, { gain: 0.7, ref: 9 });
   }
 
   /** the skier lying on the slope (or on the player's sled, trailing behind), their lost skis beside them */
@@ -208,6 +230,12 @@ export class Rescue {
     const cy = Math.cos(f.yaw);
     const gy = this.ground(f.x, f.z);
     sm.position.set(f.x, gy, f.z);
+    const m = this.motor;
+    m.active = true;
+    m.x = f.x;
+    m.y = gy;
+    m.z = f.z;
+    m.v = f.speed;
     sm.rotation.order = "YXZ";
     sm.rotation.y = f.yaw;
     sm.rotation.x = Math.atan2(this.ground(f.x - sy * 1.2, f.z - cy * 1.2) - this.ground(f.x + sy * 1.2, f.z + cy * 1.2), 2.4);
@@ -250,6 +278,7 @@ export class Rescue {
     }
     if (!p.paid && f.stage !== "approach" && t >= LOADED_AT_S) {
       p.paid = true;
+      this.sound("thump", sl.x, sl.z, { gain: 0.6 });
       if (this.cas) this.finish(this.cas);
       this.o.pay(PATROL_FEE, PATROL_LINE(PATROL_FEE));
     }
@@ -268,6 +297,7 @@ export class Rescue {
     for (const k of ["driver", "medic", "skier"]) this.o.actors.remove(`rescue:${k}`);
     disposeModel(p.sm);
     this.sled.visible = false;
+    this.motor.active = false;
     this.patrol = null;
     // the skier is gone for good (the claim was recorded on loading), so nothing is left to draw
     if (this.cas && this.cas.phase === "patrol") this.cas = null;
@@ -289,6 +319,7 @@ export class Rescue {
     if (!c) return "";
     this.endPatrol();
     c.phase = "patrol";
+    audio.play("beep", null, { gain: 0.7 });
     const b = this.o.base();
     const sm = makeVehicleModel("snowmobile", "#c8372d");
     if (sm.beam) sm.beam.visible = false;
@@ -299,6 +330,8 @@ export class Rescue {
   load(): string {
     if (!this.cas) return "";
     this.cas.phase = "loaded";
+    this.sound("thump", this.cas.x, this.cas.z, { gain: 0.6 });
+    this.sound("groan", this.cas.x, this.cas.z, { gain: 0.6, pitch: 1.15, delay: 0.2 });
     return LOAD_LINE;
   }
   dispose(): void {
@@ -330,6 +363,7 @@ export default defineFeature("rescue", {
       scene: ctx.scene,
     });
     ctx.scene.add(r.group, r.sled);
+    audio.motors.push(r.motor);
     // drawn by the NPC system's character batch, like the other scripted characters
     (ctx.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(actors.draw as (c: unknown) => void);
     ctx.onFrame("afterVehicles", (f) => {
@@ -365,6 +399,7 @@ export default defineFeature("rescue", {
     ctx.debug("rescue", r);
     ctx.onDispose(() => {
       r.dispose();
+      audio.motors.splice(audio.motors.indexOf(r.motor), 1);
       ctx.scene.remove(r.group, r.sled);
     });
     return r;

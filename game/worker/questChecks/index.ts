@@ -20,3 +20,4 @@ import "./roadmoose";
 import "./shotski";
 import "./snowball";
 import "./tours";
+import "./weddingcake";

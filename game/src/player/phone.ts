@@ -964,6 +964,8 @@ export class Phone {
       this.filter = (this.filter + 1) % FILTERS.length;
       this.sfFilter.textContent = FILTERS[this.filter].name;
     } else if (a === "snap") {
+      if (this.lens === "front" && !this.o.getState().interior && this.o.rig.overHead)
+        return this.o.toast("Too close to the wall for a selfie. Take a step out.", "bad");
       this.wantShot = !this.feed.sheetOpen;
       this.o.controls.cancelJump();
     } else if (a === "feed") this.show("feed");

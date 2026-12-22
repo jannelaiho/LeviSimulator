@@ -471,7 +471,7 @@ export class RescueJob {
         else this.agree(c, from, x, z, sure);
         return;
       }
-      if (this.by === ME && age < this.age) {
+      if (this.by === ME && step === this.step + 1 && age < this.age) {
         // let go while this player had them: the others took this player for gone
         this.step = step + 1;
         this.age = 0;

@@ -422,6 +422,28 @@ for (const [driver, friend] of [
   const w = new World();
   const [a, b] = [w.join(1), w.join(2)];
   w.run(1);
+  load(a);
+  w.run(4);
+  a.asleep = true;
+  w.run(15);
+  load(b);
+  w.tow(b, 3);
+  b.sledding = false;
+  b.vz = 0;
+  w.run(3);
+  const laid = b.job.cas.phase === "down" ? b.job.cas.z : null;
+  a.asleep = false;
+  w.run(8);
+  ok(
+    laid !== null && a.job.cas.phase === "down" && apart(a, b) < 1 && Math.abs(b.job.cas.z - laid) < 1,
+    "a driver who wakes leaves the skier where a friend has laid them since",
+  );
+}
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
   b.job.hear(1, "leave", [DAY, 9999, 0, 10000, 10000, 1]);
   load(a);
   w.run(0.3);
@@ -549,6 +571,10 @@ for (const gap of [1.8, 2, 2.2]) {
   const sent = [];
   let heard = null;
   let frame = null;
+  let rescue = null;
+  let asleepMs = 0;
+  const realNow = Date.now;
+  Date.now = () => realNow() + asleepMs;
   const none = () => {};
   const state = { player: { x: 20, z: 0, vx: 0, vz: 0, yaw: 0, speed: 0, mode: "walk" }, time: SKIER.start + 2 };
   const net = {
@@ -576,7 +602,9 @@ for (const gap of [1.8, 2, 2.2]) {
     state: () => state,
     push: none,
     toast: none,
-    debug: none,
+    debug: (_name, r) => {
+      rescue = r;
+    },
     onDispose: none,
     onFrame: (_phase, f) => {
       frame = f;
@@ -595,6 +623,14 @@ for (const gap of [1.8, 2, 2.2]) {
   ok(offered() === "care", "a friend's message reaches the rescue, and E then keeps the skier calm");
   M.actionById("rescue.care").run(state);
   ok(sent.includes("rescue mark"), "and the answer is sent");
+  heard(1, "P1", "leave", [DAY, 2, 0, 200, 0, 1]);
+  parts.sledHill.driving = true;
+  rescue.job.load();
+  secs(2);
+  asleepMs = 20000;
+  heard(1, "P1", "leave", [DAY, 4, 100, 200, 0, 0]);
+  ok(rescue.job.hauledBy(null), "a page that stood still counts the time before it reads what the others said meanwhile");
+  Date.now = realNow;
 }
 
 {

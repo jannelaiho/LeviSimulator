@@ -123,6 +123,9 @@ const SP_OUT: number[] = [],
   SP_SCR: number[] = [];
 const TRAIL_PEEK = 8;
 
+export const vehicleName = (kind: VehicleKind, n: number): string =>
+  kind === "car" ? CAR_NAMES[n % CAR_NAMES.length] : kind === "van" ? VAN_NAMES[n % VAN_NAMES.length] : VEHICLE_SPECS[kind].name;
+
 export function makeVehicle(
   s: SimState,
   kind: VehicleKind,
@@ -136,13 +139,7 @@ export function makeVehicle(
 ): VehicleState {
   const d = driveOf(s);
   const id = d.nextId++;
-  const nm =
-    name ??
-    (kind === "car"
-      ? CAR_NAMES[(propId >= 0 ? propId : id) % CAR_NAMES.length]
-      : kind === "van"
-        ? VAN_NAMES[(propId >= 0 ? propId : id) % VAN_NAMES.length]
-        : VEHICLE_SPECS[kind].name);
+  const nm = name ?? vehicleName(kind, propId >= 0 ? propId : id);
   const v: VehicleState = {
     id,
     kind,
@@ -729,6 +726,9 @@ function finishDrive(s: SimState, v: VehicleState, w: SimWorld, vl: number, dept
   if (v.damage >= 100 && !wrecked) toast(s, `The ${v.name} is wrecked. It limps on at walking pace, smoking like a sauna stove.`, "bad");
 }
 
+// a groomer's tracks are driven, not freewheeling: it stops when the driver lets go
+const TRACKS_HOLD = 2.5;
+
 function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, dt: number): void {
   if (crashPre(s, v, w, dt)) return;
   if ((s.coldCrank ?? 0) > 0) {
@@ -802,6 +802,8 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
       a = -sp.brake * BRAKE_MUL;
       v.braking = true;
     } else a = -sp.accel * 0.7 * clamp(1 + vl / sp.maxRev, -1, 1);
+  } else if (v.kind === "snowcat") {
+    a = -Math.sign(vl) * Math.min(TRACKS_HOLD, Math.abs(vl) / dt);
   }
   const maxA = mu * G * (sp.offroad === "tank" ? 1 : v.braking ? 2.2 : 1.25);
   a = clamp(a, -maxA, maxA);

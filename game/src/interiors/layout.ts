@@ -1104,6 +1104,11 @@ export interface Collider {
   ceilingAt(x: number, z: number): number;
 }
 
+export function inExitZone(col: Pick<Collider, "exitZones">, x: number, z: number): boolean {
+  for (const r of col.exitZones) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return true;
+  return false;
+}
+
 export function makeCollider(lay: InteriorLayout): Collider {
   const R = 0.3;
   const walk: Rect[] = [];

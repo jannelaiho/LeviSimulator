@@ -25,7 +25,7 @@ import { bareLook } from "../npc/look";
 import { Bubbles } from "../npc/talk";
 import { audio } from "../audio";
 import type { BuiltInterior } from "./build";
-import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Spot } from "./layout";
+import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Spot } from "./layout";
 import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
 import { InteriorLife, dancePose, sitPose } from "./life";
@@ -660,6 +660,7 @@ export class InteriorSystem {
       if (b) b.root.visible = false;
     }
     this.cur = null;
+    this.inDoorway = false;
     this.roomGeneration++;
     this.bar.abort();
     this.fight.reset(null, null);
@@ -673,6 +674,12 @@ export class InteriorSystem {
     rig.indoors = false;
     rig.snap();
     this.o.hooks.exited?.();
+  }
+
+  private inDoorway = false;
+
+  private reaches(e: { col: Collider }, p: Point, x: number, z: number, slack = 0): boolean {
+    return pointReach(p, x, z, slack) || (p.kind === "exit" && inExitZone(e.col, x, z));
   }
 
   exit(): void {
@@ -698,7 +705,7 @@ export class InteriorSystem {
     let bs = Infinity;
     for (const p of e.lay.points) {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
-      if (!pointReach(p, it.x, it.z)) continue;
+      if (!this.reaches(e, p, it.x, it.z)) continue;
       if (it.seat >= 0 && p.kind === "exit") continue;
       if (p.kind === "bed" && this.inBed(it, e)) continue;
       const sc = (d / p.r) * fac(p.x, p.z);
@@ -763,7 +770,8 @@ export class InteriorSystem {
     if (t.kind === "stand") return it.seat >= 0 ? 0 : null;
     if (t.kind === "point") {
       const d = Math.hypot(t.p.x - it.x, t.p.z - it.z);
-      if (!pointReach(t.p, it.x, it.z, SPOT_SLACK) || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e))) return null;
+      if (!this.reaches(this.entry(it.id)!, t.p, it.x, it.z, SPOT_SLACK) || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e)))
+        return null;
       return (d / t.p.r) * fac(t.p.x, t.p.z);
     }
     if (it.seat >= 0) return null;
@@ -845,7 +853,7 @@ export class InteriorSystem {
     const y = this.lastLocal.y;
     e.lay.points.forEach((p, i) => {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
-      if (!pointReach(p, it.x, it.z) || (it.seat >= 0 && p.kind === "exit")) return;
+      if (!this.reaches(e, p, it.x, it.z) || (it.seat >= 0 && p.kind === "exit")) return;
       out.push({
         key: `p${i}`,
         label: p.kind === "exit" ? "Leave" : (this.dareHook?.label(p) ?? this.pointLabel(p, s)),
@@ -1325,8 +1333,9 @@ export class InteriorSystem {
     fp.yaw += dy * (far ? 1 : 1 - Math.exp(-16 * dt));
     if (far) this.snapCam = true;
 
-    if (!this.busy && !this.leaving && it.seat < 0 && !s.brawl?.eject)
-      for (const z of e.col.exitZones) if (it.x >= z.x0 && it.x <= z.x1 && it.z >= z.z0 && it.z <= z.z1) this.exit();
+    const inDoorway = inExitZone(e.col, it.x, it.z);
+    if (inDoorway && !this.inDoorway && it.seat < 0 && !s.brawl?.eject) this.exit();
+    this.inDoorway = inDoorway;
 
     const mBar = audio.musicBar();
     this.musicIdle = mBar !== this.musicBar0 ? 0 : this.musicIdle + dt;

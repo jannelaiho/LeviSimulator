@@ -361,8 +361,8 @@ export class Storm {
     const fog = this.scene.fog as THREE.Fog | null;
     this.col.set("#c8d2e0").multiplyScalar(1 - 0.72 * night);
     if (fog && "far" in fog) {
-      // On High the sky may already have set a denser whiteout. Never widen that range.
-      const far = highWeather() ? Math.min(fog.far, 115) : 150;
+      // The sky may already have set a denser whiteout. Never widen that range.
+      const far = Math.min(fog.far, highWeather() ? 115 : 150);
       fog.far = THREE.MathUtils.lerp(fog.far, far, a);
       fog.near = THREE.MathUtils.lerp(fog.near, highWeather() ? Math.min(fog.near, 6) : 1, a);
       fog.color.lerp(this.col, a * this.fogTint);

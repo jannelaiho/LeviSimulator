@@ -349,11 +349,13 @@
       .tiers em.on,
       .fg-pill,
       .fg-cx.sure,
+      .cb-btn.sure,
+      .qa-btn.sure,
       .nt-badge,
       .rec,
       .rw button:not(.off)
     ),
-  .ph-scr :is(.ph-btn, .qa-btn, .cb-btn, .ac-btn).alt:is(:hover, :focus-visible),
+  .ph-scr :is(.ph-btn, .qa-btn, .cb-btn, .ac-btn).alt:not(.sure):is(:hover, :focus-visible),
   .ph-scr :is(.ph-app, .ph-row, .ac-g, .sc-b):is(:hover, :focus-visible) {
     background: var(--mi);
     color: var(--mp);

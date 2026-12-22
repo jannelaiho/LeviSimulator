@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { INK_PASS } from "./page";
 
-/** Things in the air are marks, not see-through colour: alpha 0 is read by the ink pass as bare paper (white) or solid ink (black). */
+/** Things in the air are marks, not see-through colour: alpha 0 is read by the ink pass as bare paper (white), the middle tone (green) or solid ink (black). */
 function mark(mat: THREE.ShaderMaterial): void {
   mat.blending = THREE.NoBlending;
   mat.fog = false;
@@ -13,7 +13,7 @@ export function inkFlakes(mat: THREE.ShaderMaterial): void {
     .replace("void main() {", "varying float vSeed;\nvoid main() {\nvSeed = seed;")
     .replace(
       "gl_PointSize = clamp(flakeSize * vStretch, 1.0, 14.0);",
-      "gl_PointSize = vA < 0.12 ? 0.0 : clamp( flakeSize * 2.5 * vStretch, uScale * ( 0.008 + 0.013 * seed * seed ), uScale * 0.055 );",
+      "gl_PointSize = vA < 0.12 ? 0.0 : clamp( flakeSize * 1.8 * vStretch, uScale * ( 0.006 + 0.009 * seed * seed ), uScale * 0.035 );",
     )
     .replace(
       "gl_PointSize = clamp(uScale * (0.05 + seed * 0.05) / max(d, 0.3), 1.0, 64.0);",
@@ -33,7 +33,7 @@ export function inkFlakes(mat: THREE.ShaderMaterial): void {
     }`;
 }
 
-/** Smoke is a paper body with ink on the side away from the light, laid on in dabs that thin out with age. */
+/** Smoke is a paper body with the middle tone on the side away from the light, laid on in dabs that thin out with age. */
 export function inkSmoke(mat: THREE.ShaderMaterial): void {
   mark(mat);
   mat.fog = true;
@@ -44,7 +44,7 @@ export function inkSmoke(mat: THREE.ShaderMaterial): void {
     if ( vFogDepth > fogFar * 0.55 || r + ( n - 0.5 ) * 0.34 * body > 0.4 * body ) discard;
     float under = dot( vec2( c.x, -c.y ) * 2.0, normalize( vSun.xy + vec2( 1e-4 ) ) ) + ( noise( vec2( c.x * 5.0 + vSeed, c.y * 26.0 ) ) - 0.5 ) * 0.7;
     float ink = step( under, -0.08 );
-    gl_FragColor = vec4( vec3( 1.0 - ink ), 0.0 );
+    gl_FragColor = vec4( 1.0 - ink, 1.0, 1.0 - ink, 0.0 );
   }`,
   );
 }
@@ -72,7 +72,8 @@ export function inkSpindrift(mat: THREE.ShaderMaterial): void {
     `
     float edge = ( alpha - 0.3 ) / max( fwidth( alpha ), 1e-5 );
     if ( edge < -0.8 || fwidth( alpha ) > 0.12 ) discard;
-    gl_FragColor = vec4( vec3( step( 0.8, edge ) ), 0.0 );
+    float inside = step( 0.8, edge );
+    gl_FragColor = vec4( inside, 1.0, inside, 0.0 );
   }`,
   );
 }

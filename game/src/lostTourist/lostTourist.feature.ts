@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
@@ -60,7 +60,8 @@ export default defineFeature("lostTourist", {
       const minute = Math.floor(s.time);
       if (minute !== lastMinute) {
         lastMinute = minute;
-        today = forced && s.time < forced.end ? forced : events.rules.active(s.time, "lost");
+        const next = forced && s.time < forced.end ? forced : events.rules.active(s.time, "lost");
+        today = keepStarted(next, today, !!walk, s.time);
         if (walk && (!today || today.id !== walk.id)) stop();
       }
       const h = today && claimed !== today.id ? today : null;
@@ -95,6 +96,7 @@ export default defineFeature("lostTourist", {
         id: "lostTourist",
         key: "E",
         priority: PRIORITY.event - 10,
+        blocks: true,
         label: (s) => (near(s) ? "Walk the lost tourist to their hotel" : null),
         run: (s) => {
           const h = today;

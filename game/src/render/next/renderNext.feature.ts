@@ -1,5 +1,8 @@
 import * as THREE from "three";
+import { artOnWorld } from "../../art/hooks";
 import { defineFeature } from "../../features/context";
+import { litSpruces } from "../../world/litSpruces";
+import { forestRegistry } from "../../world/trees";
 import { SUN_DISC } from "../atmosphere";
 import { setSunHaze } from "./sunHaze";
 import { TerrainShade } from "./terrainShade";
@@ -25,6 +28,22 @@ export default defineFeature("renderNext", {
       toLight.copy(L.position).normalize();
       shade.update(toLight, SUN_DISC.amount);
       setSunHaze(L, toLight, SUN_DISC.amount);
+    });
+    artOnWorld()?.({
+      renderer: ctx.renderer,
+      heightAt: ctx.world.heightAt,
+      shapesNear: (x, z, r, out) => ctx.world.climbShapes?.(x, z, r, out) ?? 0,
+      eachTree: (x, z, r, fn) => {
+        forestRegistry.current?.eachTrunk(x, z, r, fn);
+        for (let i = 0; i < litSpruces.length; i += 3)
+          if (Math.hypot(litSpruces[i] - x, litSpruces[i + 1] - z) < r) fn(litSpruces[i], litSpruces[i + 1], 0.3, litSpruces[i + 2]);
+      },
+      people: () => ctx.npcs.bodies,
+      player: () => {
+        const p = ctx.state().player;
+        return p.mode === "walk" || p.mode === "ski" ? p : null;
+      },
+      toLight,
     });
     ctx.onDispose(() => shade.dispose());
     const handle = { shade, toLight };

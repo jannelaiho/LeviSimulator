@@ -302,10 +302,12 @@ function barTables(c: BarCtx): void {
 
 function barDecor(c: BarCtx): void {
   const { l, W, D, style, pub, kara, h, wood, doorX, cx1, sx0 } = c;
-  l.prop("tv", W / 2 - 0.07, 0.4, { y: 2.2, yaw: FACE.east, w: 1.6, h: 0.9 });
-  l.point("tv", W / 2 - 1.2, 0.4, 1.3, pub ? "Watch the ski jumping" : "Watch the ski racing");
+  // clear of the toilet's wall, which starts at D / 2 - 4.6
+  const tvz = Math.min(0.4, D / 2 - 5.6);
+  l.prop("tv", W / 2 - 0.07, tvz, { y: 2.2, yaw: FACE.east, w: 1.6, h: 0.9 });
+  l.point("tv", W / 2 - 1.2, tvz, 1.3, pub ? "Watch the ski jumping" : "Watch the ski racing");
   if (!kara) {
-    l.prop("wallSkis", W / 2 - 0.08, -D / 2 + 3.4, { y: 1.9, yaw: FACE.east, c: "#d0302a" });
+    l.prop("wallSkis", W / 2 - 0.08, Math.min(-D / 2 + 3.4, tvz - 1.25), { y: 1.9, yaw: FACE.east, c: "#d0302a" });
     l.prop("wallSkis", -W / 2 + 0.08, -D / 2 + 3.2, { y: 2.0, yaw: FACE.west, c: "#2a6fdb" });
     l.prop("antlers", W / 2 - 0.06, -0.8 + 3, { y: 2.6, yaw: FACE.east });
   }

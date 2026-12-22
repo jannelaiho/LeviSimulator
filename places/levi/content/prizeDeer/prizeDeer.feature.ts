@@ -114,6 +114,7 @@ function mountPrizeDeer(ctx: AppContext) {
       r = resident(id, paddock, residents.length);
       if (id === MINE) residents.unshift(r);
       else residents.push(r);
+      if (residents.length > BOARDS) residents.pop();
     }
     Object.assign(r, { owner, name: d.name, tint: d.tint, mark: d.mark, scale: 0.9 + (d.mark % 6) * 0.025, petLabel: `Pet ${d.name}` });
   };
@@ -255,6 +256,7 @@ function mountPrizeDeer(ctx: AppContext) {
   ctx.onFrame("afterNpcs", (f) => {
     const s = f.state;
     if (s !== state) {
+      if (state) link.changed(now());
       state = s;
       cleanPrizeDeer(s);
       saved = saveKey(s);
@@ -269,7 +271,7 @@ function mountPrizeDeer(ctx: AppContext) {
     if (key !== saved) {
       saved = key;
       ctx.get("profiles").save(s);
-      link.renamed(now());
+      link.changed(now());
     }
     check(s);
   });

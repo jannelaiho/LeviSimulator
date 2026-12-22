@@ -20,6 +20,7 @@ export class PrizeDeerLink {
   version = 0;
   private joined = "";
   private asked = false;
+  private told = false;
   private owed = Infinity;
   private sentAt = -Infinity;
 
@@ -33,10 +34,11 @@ export class PrizeDeerLink {
       if (!d) return;
       this.others.set(from, d);
       this.version++;
-    }
+    } else if (op === "leave") this.forget((id) => id !== from);
   }
 
-  renamed(now: number): void {
+  /** My reindeer has a new name, or I play another character. */
+  changed(now: number): void {
     this.owed = now;
   }
 
@@ -50,14 +52,16 @@ export class PrizeDeerLink {
     const joined = `${io.room()}:${io.self()}`;
     if (joined !== this.joined) {
       this.joined = joined;
-      this.asked = false;
+      this.asked = this.told = false;
+      this.forget(() => false);
       this.owe(now + io.random() * ANSWER_SPREAD);
     }
     this.forget((id) => io.present(id));
     if (atFarm && !this.asked) this.asked = io.send("join", []);
     if (now < this.owed) return;
-    if (mine && !io.send("prog", encodePrizeDeer(mine))) return;
+    if (mine ? !io.send("prog", encodePrizeDeer(mine)) : this.told && !io.send("leave", [])) return;
     this.owed = Infinity;
+    this.told = mine !== null;
     if (mine) this.sentAt = now;
   }
 

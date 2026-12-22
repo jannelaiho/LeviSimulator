@@ -54,7 +54,7 @@ import { newConvoy, playerSlot, resumeConvoy, stepConvoy, type ConvoyRun } from 
 import { benchPose, mushPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
 import { REKI, SLED, SLEIGH } from "./dims";
 import type { ToursView } from "./view";
-import { PADDOCK_R, wayHome } from "./paddock";
+import { PADDOCK_R, stepHome } from "./paddock";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import type { AuroraAct, SleighAct } from "./indexTypes";
@@ -128,7 +128,7 @@ export type TourAct = HuskyAct | SafariAct | SleighAct | AuroraAct;
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const H: PathHit = { s: 0, d: 0, u: 0 };
 const V = new THREE.Vector3();
-const HOMEWARD = { x: 0, z: 0 };
+const STEP = new THREE.Vector3();
 const DESK_CLEAR_M = 3.2;
 const DESK_BODY_M = 1.8;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -1351,20 +1351,10 @@ export class ToursGlue {
   }
 
   private walkHome(d: Deer, dt: number): boolean {
-    const pd = this.sites.reindeer.paddock;
-    const r = Math.hypot(d.x - pd.x, d.z - pd.z);
-    if (r < PADDOCK_R - 2.5) {
+    if (!stepHome(d, this.sites.reindeer.paddock, STEP.setY(0), this.o.world, dt)) {
       d.out = false;
       return false;
     }
-    wayHome(d.x - pd.x, d.z - pd.z, HOMEWARD);
-    let da = Math.atan2(-(pd.x + HOMEWARD.x - d.x), -(pd.z + HOMEWARD.z - d.z)) - d.yaw;
-    da = Math.atan2(Math.sin(da), Math.cos(da));
-    d.yaw += da * Math.min(1, dt * 2.5);
-    d.v += ((r > 40 ? 2.6 : 1.2) - d.v) * Math.min(1, dt * 2);
-    const P = new THREE.Vector3(d.x - Math.sin(d.yaw) * d.v * dt, 0, d.z - Math.cos(d.yaw) * d.v * dt);
-    if (this.o.world.collide(P, 0.45)) d.yaw += dt * 1.2;
-    if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
     d.phase += d.v * dt * 4.2;
     d.graze = Math.max(0, d.graze - dt);
     d.spook = 0;

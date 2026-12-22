@@ -6,6 +6,7 @@ import { MARKS } from "./earmark";
  * Reindeer won in the slalom, on the quest relay:
  *   join []                          a visitor at the farm asks whose reindeer live there
  *   prog [tint, mark, name1..name3]  the sender's named reindeer; the name is UTF-8 in base64url, cut to the relay's text length
+ *   leave []                         the sender now plays a character without one
  * Sent once a connection, on a new name, and in answer to a join. Nothing is stored.
  */
 export const PRIZE_DEER_QID = "prizedeer";
@@ -53,4 +54,4 @@ export function decodePrizeDeer(data: readonly unknown[]): WireDeer | null {
 }
 
 export const validPrizeDeer = (op: string, data: readonly unknown[]): boolean =>
-  op === "join" ? data.length === 0 : op === "prog" && decodePrizeDeer(data) !== null;
+  op === "join" || op === "leave" ? data.length === 0 : op === "prog" && decodePrizeDeer(data) !== null;

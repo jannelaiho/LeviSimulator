@@ -1,5 +1,6 @@
 import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
+import { flatSource } from "./flat-source.mjs";
 
 const out = await build({
   stdin: {
@@ -13,8 +14,10 @@ const out = await build({
       `export { REINDEER_COATS } from "./src/npc/beast/coats.ts";`,
       `export { validQuest } from "./src/net/protocol.ts";`,
       `export { newState, serialize, deserialize } from "./src/sim/state.ts";`,
-      `export { PADDOCK_R, wayHome } from "../places/levi/content/tours/paddock.ts";`,
+      `export { PADDOCK_R, stepHome } from "../places/levi/content/tours/paddock.ts";`,
       `export { Rules } from "./src/events/rules.ts";`,
+      `export { slalomField } from "./src/events/schedule.ts";`,
+      `export { applyCommand } from "./src/sim/commands.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -29,6 +32,7 @@ const out = await build({
 installStorageStub();
 const g = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
+const command = (s, cmd) => g.applyCommand(s, { type: "prizeDeer", cmd }, null);
 let bad = 0;
 const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);
@@ -39,18 +43,18 @@ const ok = (c, m) => {
   const s = g.newState();
   g.cleanPrizeDeer(s);
   ok(!("prizeDeer" in s), "a save from before the prize is left alone");
-  g.applyPrizeDeerCommand(s, { a: "name", name: "Nalle" });
+  command(s, { a: "name", name: "Nalle" });
   ok(!s.prizeDeer, "nothing to name without a win");
-  g.applyPrizeDeerCommand(s, { a: "win" });
+  command(s, { a: "win" });
   const won = structuredClone(s.prizeDeer);
   ok(won.name === null && won.tint < g.REINDEER_TINTS && won.mark < g.MARKS, "a win gives a reindeer without a name");
-  g.applyPrizeDeerCommand(s, { a: "win" });
+  command(s, { a: "win" });
   ok(JSON.stringify(won) === JSON.stringify(s.prizeDeer), "a second win changes nothing");
-  g.applyPrizeDeerCommand(s, { a: "name", name: "  <b>Pörrö</b> 🦌" });
+  command(s, { a: "name", name: "  <b>Pörrö</b> 🦌" });
   ok(s.prizeDeer.name === "bPörröb", "a name goes through the nickname filter");
-  g.applyPrizeDeerCommand(s, { a: "name", name: "!" });
+  command(s, { a: "name", name: "!" });
   ok(s.prizeDeer.name === "bPörröb", "a name the filter empties is refused");
-  g.applyPrizeDeerCommand(s, { a: "win" });
+  command(s, { a: "win" });
   ok(s.prizeDeer.name === "bPörröb", "winning again keeps the name");
   const back = g.deserialize(g.serialize(s));
   g.cleanPrizeDeer(back);
@@ -111,13 +115,21 @@ ok(g.REINDEER_TINTS === g.REINDEER_COATS.length, "every coat can be won");
     "the server refuses a bad name, coat, mark or message",
   );
   ok(g.validPrizeDeer("join", []), "the server lets a visitor ask");
+  ok(
+    g.validPrizeDeer("leave", []) && !g.validPrizeDeer("leave", [1]) && g.validQuest("leave", g.PRIZE_DEER_QID, []),
+    "both servers relay that a reindeer is gone",
+  );
+  ok(
+    /\w+\.qid===PRIZE_DEER_QID&&!validPrizeDeer\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))),
+    "the room checks them",
+  );
 }
 {
-  const room = { online: true, id: 1, sent: [], there: new Set([2, 3]), full: false };
+  const room = { name: "sirkka", online: true, id: 1, sent: [], there: new Set([2, 3]), full: false };
   const link = new g.PrizeDeerLink({
     online: () => room.online,
     self: () => room.id,
-    room: () => "sirkka",
+    room: () => room.name,
     present: (id) => room.there.has(id),
     send: (op, data) => !room.full && room.sent.push([op, data]) > 0,
     random: () => 0.5,
@@ -146,7 +158,7 @@ ok(g.REINDEER_TINTS === g.REINDEER_COATS.length, "every coat can be won");
   ops();
   link.tick(80, deer, true);
   ops();
-  link.renamed(90);
+  link.changed(90);
   room.full = true;
   link.tick(90, deer, true);
   room.full = false;
@@ -165,9 +177,38 @@ ok(g.REINDEER_TINTS === g.REINDEER_COATS.length, "every coat can be won");
   link.tick(94, deer, true);
   link.tick(97, deer, true);
   ok(ops() === "join,prog", "after a lost connection it asks and tells again");
-  link.hear(2, "join", [], 100);
+  link.changed(110);
+  room.full = true;
   link.tick(110, null, true);
+  room.full = false;
+  link.tick(110.5, null, true);
+  ok(ops() === "leave", "changing to a character without a reindeer tells the room, also when the relay was full");
+  link.hear(2, "join", [], 111);
+  link.tick(120, null, true);
   ok(ops() === "", "a player without a named reindeer stays silent");
+  const other = g.encodePrizeDeer({ name: "Pörrö", tint: 2, mark: 9 });
+  room.there.add(2);
+  link.hear(2, "prog", other, 121);
+  link.hear(3, "prog", other, 121);
+  link.hear(3, "leave", [], 122);
+  ok(link.others.size === 1 && link.others.has(2), "a reindeer goes when its owner says so");
+  room.name = "levi";
+  room.full = true;
+  link.tick(123, deer, true);
+  ok(link.others.size === 0, "a quick change of room leaves the old room's reindeer behind");
+  room.full = false;
+  link.tick(123.5, deer, true);
+  link.tick(126, deer, true);
+  ok(ops() === "join,prog", "and asks and tells in the new one, also when the relay was full");
+  link.hear(2, "join", [], 140);
+  link.tick(140.1, deer, true);
+  ok(ops() === "", "an answer waits its turn");
+  link.tick(141.5, deer, true);
+  ok(ops() === "prog", "and then comes");
+  link.hear(2, "prog", other, 142);
+  room.online = false;
+  link.tick(143, deer, true);
+  ok(link.others.size === 0, "offline the others are gone");
 }
 {
   const gates = [{ x: 0, z: 20 }];
@@ -189,43 +230,55 @@ ok(g.REINDEER_TINTS === g.REINDEER_COATS.length, "every coat can be won");
   };
   ok(/A reindeer\./.test(race(5)) && wins === 1, "first place in the slalom wins a reindeer");
   ok(!/A reindeer\./.test(race(5)) && wins === 2, "a win with nothing left to give says nothing more");
-  race(60);
-  ok(wins === 2, "any other place wins none");
+  const second = g.slalomField(day, 105)[0].t + 0.01;
+  ok(/place 2\//.test(race(second)) && wins === 2, "second place wins none");
 }
 
 {
   const R = g.PADDOCK_R;
   const post = (i) => [Math.cos((i / 22) * Math.PI * 2) * R, Math.sin((i / 22) * Math.PI * 2) * R];
   const fence = Array.from({ length: 21 }, (_, i) => [post(i), post(i + 1)]);
-  const hits = (x, z) =>
-    fence.some(([[ax, az], [bx, bz]]) => {
-      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
-      return Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z) < 0.5;
-    });
-  const walk = (angle, from, heading) => {
-    const to = { x: 0, z: 0 };
-    let x = Math.cos(angle) * from;
-    let z = Math.sin(angle) * from;
-    let yaw = heading;
-    for (let t = 0; t < 150; t += 1 / 60) {
-      if (Math.hypot(x, z) < R - 2.5) return t;
-      g.wayHome(x, z, to);
-      const da = Math.atan2(-(to.x - x), -(to.z - z)) - yaw;
-      yaw += Math.atan2(Math.sin(da), Math.cos(da)) * (2.5 / 60);
-      const nx = x - Math.sin(yaw) * (1.2 / 60);
-      const nz = z - Math.cos(yaw) * (1.2 / 60);
-      if (hits(nx, nz)) yaw += 1.2 / 60;
-      else {
-        x = nx;
-        z = nz;
+  const world = {
+    collide(at, radius) {
+      let hit = false;
+      for (const [[ax, az], [bx, bz]] of fence) {
+        const t = Math.max(0, Math.min(1, ((at.x - ax) * (bx - ax) + (at.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+        const dx = at.x - (ax + (bx - ax) * t);
+        const dz = at.z - (az + (bz - az) * t);
+        const d = Math.hypot(dx, dz);
+        if (d >= radius) continue;
+        at.x += (dx / d) * (radius - d);
+        at.z += (dz / d) * (radius - d);
+        hit = true;
       }
-    }
-    return null;
+      return hit;
+    },
   };
-  const lost = [];
-  for (let a = 0; a < 24; a++)
-    for (const from of [R + 0.6, R + 3, R + 25]) for (const yaw of [0, 2, 4]) if (walk((a / 24) * Math.PI * 2, from, yaw) === null) lost.push([a, from, yaw]);
-  ok(lost.length === 0, `a reindeer left anywhere outside the fence finds the gate ${JSON.stringify(lost.slice(0, 5))}`);
+  const middle = { x: 300, z: -80 };
+  const moved = {
+    collide: (at, radius) => {
+      const local = { x: at.x - middle.x, z: at.z - middle.z };
+      const hit = world.collide(local, radius);
+      at.x = local.x + middle.x;
+      at.z = local.z + middle.z;
+      return hit;
+    },
+  };
+  const walk = (angle, from, yaw) => {
+    const d = { x: middle.x + Math.cos(angle) * from, z: middle.z + Math.sin(angle) * from, yaw, v: 0 };
+    const at = { x: 0, z: 0 };
+    let t = 0;
+    while (t < 200 && g.stepHome(d, middle, at, moved, 1 / 60)) t += 1 / 60;
+    return t;
+  };
+  const slowest = (from) => {
+    let worst = 0;
+    for (let a = 0; a < 24; a++) for (const yaw of [0, 2, 4]) worst = Math.max(worst, walk((a / 24) * Math.PI * 2, from, yaw));
+    return worst;
+  };
+  for (const from of [R - 2.2, R - 1.5, R - 0.7])
+    ok(slowest(from) < 12, `left ${from} m from the middle, inside the fence, it is back in seconds (${slowest(from).toFixed(1)})`);
+  for (const from of [R + 0.6, R + 3, R + 25]) ok(slowest(from) < 120, `left ${from} m from the middle, it finds the gate (${slowest(from).toFixed(1)} s)`);
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

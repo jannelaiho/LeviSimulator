@@ -268,7 +268,7 @@ export class ReindeerRide {
       });
       for (const d of t.boarders) {
         const dd = Math.hypot(d.x - x, d.z - z);
-        if (!d.mine || d.ridden || d.eatT > 0 || d.out || dd >= bd) continue;
+        if (!d.mine || d.ridden || d.eatT > 0 || dd >= bd) continue;
         bd = dd;
         best = {
           kind: "paddock",
@@ -576,7 +576,7 @@ export class ReindeerRide {
     r.fig.dispose();
     r.gait.hop = -1;
     this.release(r, spook);
-    if (r.dist >= 50 && !this.dryRun) reportScore("town.reindeer", Math.round(r.dist), r.name ? `on ${r.name}` : "");
+    if (r.dist >= 50 && !this.dryRun) reportScore("town.reindeer", Math.round(r.dist), r.mine ? "on their own reindeer" : r.name ? `on ${r.name}` : "");
   }
 
   private throwOff(s: SimState, vx: number, vz: number, vy: number, spook: number, why = "thrown"): void {

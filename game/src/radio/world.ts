@@ -170,8 +170,10 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
   const now = s.time;
   const day = Math.floor(now / 1440) + 1;
   let plan: Happening[] = [];
+  let yesterday: Happening[] = [];
   try {
     plan = w.events?.rules.plan(day) ?? [];
+    yesterday = w.events?.rules.plan(day - 1) ?? [];
   } catch {
     plan = [];
   }
@@ -227,7 +229,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
     season: wx?.season.id === "xmas" || wx?.season.id === "nye" ? wx.season.id : season,
     lifts: lifts.length ? [...new Set(lifts)] : ["Gondoli 2000", "Levi Six"],
     events,
-    surprises: surpriseNews(plan, now, doneEncounters),
+    surprises: surpriseNews([...yesterday, ...plan], now, doneEncounters),
     auroraLine: plan.length ? auroraForecast(plan) : "",
     crashes: crashLog.map((c) => ({ what: c.what, who: c.who, ago: ago(c.t) })),
     crimes,

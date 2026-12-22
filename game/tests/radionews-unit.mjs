@@ -32,6 +32,9 @@ ok(news(1000).length === 1 && news(1000)[0].kind === "blackout" && !news(1000)[0
 ok(news(1050, new Set(["a"]))[0].over, "a surprise somebody dealt with is over");
 ok(news(1100)[0].over && news(1279)[0].over, "an ended surprise stays news for a while");
 ok(news(1280).length === 0, "old news is dropped");
+const errand = [h("w", "wedding", 1000, 1100)];
+ok(M.surpriseNews(errand, 1100, new Set()).length === 0, "an errand that may still be going is not called over");
+ok(M.surpriseNews(errand, 1100, new Set(["w"]))[0].over, "a finished errand is over");
 
 const item = (seed) => ({ kind: "news", seed, dur: 44, presenter: "unto" });
 const read = (surprises, seed = 1) => M.scriptFor(item(seed), { ...M.EMPTY_WORLD, surprises }).map((l) => l.text);

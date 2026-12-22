@@ -273,6 +273,7 @@ export class CallManager {
         const tile = !!ph && !!this.pip && !ph.isOpen && this.v.handsBusy && !ph.deadReason;
         if (ph && !tile && !ph.isOpen) ph.open();
         if (!tile && !ph?.isOpen) return void this.v.net.client.send(["z", "decline", id, "u"]);
+        this.v.showPhone();
         const what = group ? "invites you to a group call" : "is calling you";
         this.set("in", id, nick, this.v.settings.on ? what : `${what}. Answering turns on voice chat.`);
         this.startTone("ring");

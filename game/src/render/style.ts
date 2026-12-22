@@ -128,6 +128,12 @@ uniform float uAO, uLine, uLineFar, uLineW, uDebug;
 uniform vec3 uInk;
 varying vec2 vUv;
 float lum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
+// how far the best of the inner taps stands above the lowest tap on both its sides, or sinks below the highest
+float peak( float a, float b, float c, float d, float e ) {
+  float ab = min( a, b ), de = min( d, e );
+  return max( min( c - ab, c - de ), max( b - max( a, min( c, de ) ), d - max( e, min( c, ab ) ) ) );
+}
+float thinAlong( float a, float b, float c, float d, float e ) { return max( peak( a, b, c, d, e ), peak( -a, -b, -c, -d, -e ) ); }
 void main() {
   vec4 c = texture2D( tColor, vUv );
   float l0 = lum( c.rgb );
@@ -150,15 +156,22 @@ void main() {
     float lap = abs( wl + wr - 2.0 * w0 ) + abs( wd + wu - 2.0 * w0 );
     float e = lap / wmax;
     float edge = smoothstep( 0.04, 0.16, e );
-    // snow on snow (and other same-coloured neighbours) only gets a faint line; silhouettes on sky stay
-    vec3 cl = texture2D( tColor, vUv - vec2( t.x, 0.0 ) ).rgb, cr = texture2D( tColor, vUv + vec2( t.x, 0.0 ) ).rgb;
-    vec3 cd = texture2D( tColor, vUv - vec2( 0.0, t.y ) ).rgb, cu = texture2D( tColor, vUv + vec2( 0.0, t.y ) ).rgb;
-    float lmin = min( min( lum( cl ), lum( cr ) ), min( lum( cd ), lum( cu ) ) );
-    float lmx = max( max( lum( cl ), lum( cr ) ), max( lum( cd ), lum( cu ) ) );
-    float contrast = ( max( lmx, l0 ) - min( lmin, l0 ) ) / ( max( lmx, l0 ) + 0.06 );
-    edge *= mix( 0.15, 1.0, smoothstep( 0.08, 0.35, contrast ) );
     float zn = 1.0 / wmax; // nearest of the taps
-    edge *= 1.0 - smoothstep( uLineFar * 0.35, uLineFar, zn );
+    edge *= 1.0 - smoothstep( uLineFar * 0.3, uLineFar * 0.8, zn );
+    if ( edge > 0.0 ) {
+      // snow on snow (and other same-coloured neighbours) only gets a faint line; silhouettes on sky stay
+      vec3 cl = texture2D( tColor, vUv - vec2( t.x, 0.0 ) ).rgb, cr = texture2D( tColor, vUv + vec2( t.x, 0.0 ) ).rgb;
+      vec3 cd = texture2D( tColor, vUv - vec2( 0.0, t.y ) ).rgb, cu = texture2D( tColor, vUv + vec2( 0.0, t.y ) ).rgb;
+      float lmin = min( min( lum( cl ), lum( cr ) ), min( lum( cd ), lum( cu ) ) );
+      float lmx = max( max( lum( cl ), lum( cr ) ), max( lum( cd ), lum( cu ) ) );
+      float contrast = ( max( lmx, l0 ) - min( lmin, l0 ) ) / ( max( lmx, l0 ) + 0.06 );
+      edge *= mix( 0.15, 1.0, smoothstep( 0.08, 0.35, contrast ) );
+      vec2 t3 = t * 3.0;
+      float wl3 = -1.0 / viewZ( texture2D( tDepth, uv0 - vec2( t3.x, 0.0 ) ).r ), wr3 = -1.0 / viewZ( texture2D( tDepth, uv0 + vec2( t3.x, 0.0 ) ).r );
+      float wd3 = -1.0 / viewZ( texture2D( tDepth, uv0 - vec2( 0.0, t3.y ) ).r ), wu3 = -1.0 / viewZ( texture2D( tDepth, uv0 + vec2( 0.0, t3.y ) ).r );
+      float thin = max( thinAlong( wl3, wl, w0, wr, wr3 ), thinAlong( wd3, wd, w0, wu, wu3 ) ) / wmax;
+      edge *= 1.0 - smoothstep( 0.04, 0.16, thin ) * smoothstep( uLineFar * 0.04, uLineFar * 0.2, zn );
+    }
     // ink: a deep blue multiply rather than black, so lines stay soft in the twilight palette
     c.rgb = mix( c.rgb, c.rgb * uInk, edge * uLine );
   }
@@ -176,6 +189,7 @@ export class StylePass extends Pass {
   ao = 1;
   line = 1;
   lineFar = 140;
+  ink = 1;
   private aoRT: THREE.WebGLRenderTarget;
   private blurRT: THREE.WebGLRenderTarget;
   private aoMat: THREE.ShaderMaterial;
@@ -293,7 +307,7 @@ export class StylePass extends Pass {
     }
     const u = this.compMat.uniforms;
     u.uAO.value = aoOn ? this.ao : 0;
-    u.uLine.value = this.line;
+    u.uLine.value = this.line * this.ink;
     u.uLineFar.value = this.lineFar;
     this.quad.material = this.compMat;
     renderer.setRenderTarget(this.renderToScreen ? null : read);

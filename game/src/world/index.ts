@@ -41,7 +41,7 @@ import { readGrayPng } from "./grayPng";
 import { VenueWindows } from "./venueWindows";
 import { TuikkuSite } from "./tuikku";
 import { place } from "../place";
-import { Plumes } from "./plumes";
+import { type PlumeLight, Plumes } from "./plumes";
 import { Snowfall } from "./snowfall";
 import { imagePixels, loadImage } from "./util";
 import { TOUCH } from "../ui/device";
@@ -89,6 +89,7 @@ export interface WorldInternals {
   stats: WorldStats;
   root: THREE.Group;
   venueWindows: VenueWindows;
+  sky: PlumeLight;
   xcTracks?: XcTracks;
   placement?: {
     occHit(x: number, z: number, r: number): boolean;
@@ -583,6 +584,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     stats,
     root,
     venueWindows,
+    sky,
     ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex },
     heightAt: (x, z) => Math.max(hf.heightAt(x, z) + jumps.bump(x, z) + shapes.bump(x, z) + roads.deck.at(x, z), lifts.deckAt(x, z)),
     roadDeckAt: (x, z) => roads.deck.at(x, z),

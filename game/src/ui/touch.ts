@@ -13,6 +13,7 @@ import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
 import { audio } from "../audio";
+import { runTimedHold } from "./holdLoop";
 import type { TouchCtx } from "./touchTypes";
 export type { TouchCtx } from "./touchTypes";
 
@@ -658,21 +659,23 @@ export class TouchControls {
 
   /** Presses E as a hold, for the option beside a risky action. Clearing snow goes on until it is done, the player walks off or the button is touched again. */
   private holdE(): void {
-    const hold = this.eHold;
-    const start = performance.now();
-    let frames = 0;
     this.eHeld = true;
     this.eStop = false;
-    const taken = this.o.holdOnly?.(() => sendKey("KeyE", true));
-    const wait = (): void => {
-      const ms = performance.now() - start;
-      const goesOn = taken && !this.eStop && ms < WORK_MS && LONG_WORK.test(hold) && this.eHold === hold && !this.stick && held.has("KeyE");
-      if (++frames > 2 && ms > SHORT_HOLD_MS && !goesOn) {
-        this.eHeld = false;
-        sendKey("KeyE", false);
-      } else requestAnimationFrame(wait);
-    };
-    requestAnimationFrame(wait);
+    const taken = !!this.o.holdOnly?.(() => sendKey("KeyE", true));
+    runTimedHold(
+      {
+        label: this.eHold,
+        currentLabel: () => this.eHold,
+        taken,
+        interrupted: () => this.eStop || !!this.stick || !held.has("KeyE"),
+        release: () => {
+          this.eHeld = false;
+          sendKey("KeyE", false);
+        },
+      },
+      (next) => requestAnimationFrame(next),
+      () => performance.now(),
+    );
   }
 
   private cancelConfirm(): void {
@@ -1144,10 +1147,6 @@ function show(el: HTMLElement, on: boolean): void {
   if (el.classList.contains("hide") === on) el.classList.toggle("hide", !on);
 }
 
-const LONG_WORK = /^(brush off|dig out)/i;
-const WORK_MS = 12_000;
-// longer than a frame at the lowest frame cap, or the game may never see the press
-const SHORT_HOLD_MS = 100;
 const HOLD_MS = 260;
 const Q_DRAG_MS = 150;
 

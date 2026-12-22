@@ -283,10 +283,19 @@ export class EventSystem {
     registerAction({
       id: "event:giveup",
       priority: PRIORITY.event + 5,
+      blocks: true,
       label: (s) => (this.rules.giveUpLabel(s) ? "" : null),
       run: () => false,
       holdLabel: (s) => this.rules.giveUpLabel(s),
       hold: (s) => void this.rules.giveUp(s),
+    });
+    registerAction({
+      id: "event:no-skis",
+      key: "C",
+      priority: PRIORITY.event,
+      blocks: true,
+      label: (s) => (this.rules.sledding(s) ? "" : null),
+      run: () => false,
     });
     addEventListener("keydown", (e) => this.held.add(e.code));
     addEventListener("keyup", (e) => this.held.delete(e.code));

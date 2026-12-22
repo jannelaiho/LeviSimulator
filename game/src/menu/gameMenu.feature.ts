@@ -1,4 +1,5 @@
 import { defineFeature } from "../features/context";
+import { MENU } from "./names";
 
 declare module "../features/context" {
   interface Handles {
@@ -35,13 +36,13 @@ export default defineFeature("gameMenu", {
     };
     const entries: Entry[] = [
       { label: "Resume", hint: "Esc", run: () => {} },
-      { label: "Map", hint: "M", run: () => ctx.ui.toggleMap(true) },
-      { label: "Phone", hint: "P", run: () => press("KeyO") },
-      { label: "Today", hint: "", run: () => ctx.maybe("today")?.show(false) },
-      { label: "Day so far", hint: "", run: () => ctx.maybe("recap")?.soFar() },
-      { label: "Controls", hint: "H", run: () => press("KeyH") },
-      { label: "Settings", hint: "", run: () => document.querySelector<HTMLElement>(".snd-btn")?.click() },
-      { label: "Back to the title", hint: "", run: () => profiles.onQuit?.() },
+      { label: MENU.map, hint: "M", run: () => ctx.ui.toggleMap(true) },
+      { label: MENU.phone, hint: "P", run: () => press("KeyO") },
+      { label: MENU.today, hint: "", run: () => ctx.maybe("today")?.show(false) },
+      { label: MENU.dayRecap, hint: "", run: () => ctx.maybe("recap")?.soFar() },
+      { label: MENU.controls, hint: "H", run: () => press("KeyH") },
+      { label: MENU.settings, hint: "", run: () => document.querySelector<HTMLElement>(".snd-btn")?.click() },
+      { label: MENU.title, hint: "", run: () => profiles.onQuit?.() },
     ];
 
     const style = document.createElement("style");

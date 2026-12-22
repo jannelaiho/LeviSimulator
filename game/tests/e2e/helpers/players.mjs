@@ -2,14 +2,16 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { chromium } from "playwright";
+import { chromium, devices, webkit } from "playwright";
 import * as lib from "../lib.mjs";
 
 const IDLE_MS = 30 * 60_000;
 const STEP_MS = 10 * 60_000;
 const dir = path.resolve(process.env.E2E_STEPS);
 const count = Number(process.env.E2E_PLAYERS ?? 2);
-const PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const engine = process.env.E2E_WEBKIT ? webkit : chromium;
+const PHONE =
+  engine === webkit ? devices["iPhone 13 landscape"] : { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const view = process.env.E2E_PHONE ? PHONE : { viewport: { width: 1280, height: 720 } };
 const query = `&noairport${lib.debugQuery(process.env.E2E_QUERY ?? "")}`;
 const stop = path.join(dir, "stop");
@@ -35,7 +37,7 @@ const stepFiles = () =>
 
 // also when a step or the watchdog kills this process, so nobody waits for a dead run
 process.on("exit", (code) => report("ready", `ended (exit ${code})`));
-const browser = await chromium.launch({ args: lib.GPU_ARGS });
+const browser = await engine.launch(engine === chromium ? { args: lib.GPU_ARGS } : {});
 try {
   const players = [];
   const join = async (options) => {

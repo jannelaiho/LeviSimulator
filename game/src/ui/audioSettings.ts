@@ -116,9 +116,9 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
   btn.setAttribute("aria-expanded", "false");
   btn.innerHTML = SETTINGS_ICON;
   // The touch controls send made-up key events, which do not count as a keyboard.
-  let byPointer = false;
+  let byPointer = TOUCH;
   addEventListener("pointerdown", () => (byPointer = true), true);
-  addEventListener("keydown", (e) => !TOUCH && !e.repeat && (byPointer = false), true);
+  addEventListener("keydown", (e) => (e.isTrusted || !TOUCH) && !e.repeat && (byPointer = false), true);
   const panel = document.createElement("div");
   panel.className = "snd-panel";
   panel.setAttribute("role", "dialog");
@@ -202,7 +202,7 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     btn.setAttribute("aria-expanded", String(opening));
     audio.play("click", null, { bus: "ui" });
     btn.blur();
-    if (opening && !byPointer && !TOUCH) tabs.find((t) => t.tabIndex === 0)?.focus();
+    if (opening && !byPointer) tabs.find((t) => t.tabIndex === 0)?.focus();
   });
   const shown = () => panel.classList.contains("show") && panel.style.visibility !== "hidden";
   addEventListener(

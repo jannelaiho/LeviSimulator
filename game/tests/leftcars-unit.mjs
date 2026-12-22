@@ -291,6 +291,16 @@ const drive = (p, v) => {
   run();
   ok(one(40), "a car taken in that moment is claimed all the same");
 
+  fresh(A, 20);
+  drive(A, A.d.vehicles[0]);
+  A.cars.receive(2, 1, "leave", [A.d.current, 1], now, A.d.current);
+  run(3);
+  out(A, 45);
+  act(A);
+  A.cars.receive(2, 1, "leave", [A.d.vehicles[0].id, 1], now, -1);
+  run();
+  ok(one(45), "a second claim sent before the owner's refusal was heard does not take the car");
+
   hold(() => {
     fresh(A, 20);
     drive(B, B.d.vehicles[0]);

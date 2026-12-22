@@ -19,6 +19,8 @@ const ANSWER_SPREAD_MS = 1500;
 const MAX_CM = 1_000_000;
 const MAX_LEFT = 6;
 const MAX_ORPHANS = 20;
+/** A claim this soon after a refusal was sent before the refusal was heard. */
+const REFUSED_MS = 3000;
 const MAX_PAGE = 1e7;
 const DENT_STEPS = 15;
 
@@ -116,6 +118,7 @@ export class LeftCars {
   private taken = new Map<string, Taken>();
   private handed = new Set<string>();
   private refuse = new Set<number>();
+  private refusedAt = new Map<number, number>();
   private drivenAt = new Map<number, number>();
   private ask = false;
   private answerAt = 0;
@@ -141,6 +144,7 @@ export class LeftCars {
     this.said.clear();
     this.handed.clear();
     this.refuse.clear();
+    this.refusedAt.clear();
     if (resumed) for (const t of this.taken.values()) t.due = true;
     else {
       for (const k of this.taken.keys()) this.orphan(k);
@@ -154,7 +158,7 @@ export class LeftCars {
     if (op === "join") {
       for (const [k, c] of this.others) if (c.owner === from) this.others.delete(k);
       this.heardPage(from, data);
-      for (const t of this.taken.values()) if (t.owner === from) t.due = true;
+      for (const t of this.taken.values()) if (t.owner === from && t.page !== undefined) t.due = true;
       this.tellPage = true;
       this.answerAt ||= now + ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS;
     } else if (op === "roster") {
@@ -169,7 +173,7 @@ export class LeftCars {
       const page = this.taken.get(key)?.page ?? this.from.get(key);
       if (owner !== self && data[2] !== undefined && page !== undefined && data[2] !== page) return;
       if (owner !== self) this.left(key, from, self, owner, data.length > 1);
-      else if (data[0] === current && !this.lost.has(current)) this.refuse.add(current);
+      else if (!this.lost.has(data[0]) && (data[0] === current || now - (this.refusedAt.get(data[0]) ?? -Infinity) < REFUSED_MS)) this.refuse.add(data[0]);
       // tick then says it is gone as well, which overrules a last report of mine that crossed this message
       else if (this.said.has(data[0])) this.lost.add(data[0]);
     }
@@ -263,7 +267,11 @@ export class LeftCars {
       return;
     }
     for (const id of this.refuse) {
-      if (this.send("leave", [id, self])) this.refuse.delete(id);
+      if (this.send("leave", [id, self])) {
+        this.refuse.delete(id);
+        this.refusedAt.set(id, now);
+        if (this.said.has(id)) this.said.set(id, "");
+      }
       return;
     }
     for (const t of this.taken.values()) {

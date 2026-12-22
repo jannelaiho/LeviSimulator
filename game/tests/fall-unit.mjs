@@ -7,7 +7,7 @@ const out = await build({
       `export { fallRecovery, stepFall, wearingSkis } from "./src/sim/fall.ts";`,
       `export { knockdownDuration } from "./src/sim/brawl.ts";`,
       `export { walkCollisionDownTime } from "./src/sim/impacts.ts";`,
-      `export { seriousCollision, selfFalls, skiCrash, staggerFromBump } from "./src/sim/impacts.ts";`,
+      `export { playerBump, seriousCollision, selfFalls, skiCrash, staggerFromBump } from "./src/sim/impacts.ts";`,
       `export { crash } from "./src/sim/physics.ts";`,
       `export { applySkiStashCommand } from "./src/sim/skiStash.ts";`,
       `export { xcBalanceLimit } from "./src/sim/xc.ts";`,
@@ -32,6 +32,7 @@ const {
   knockdownDuration,
   xcBalanceLimit,
   walkCollisionDownTime,
+  playerBump,
   seriousCollision,
   selfFalls,
   skiCrash,
@@ -160,6 +161,12 @@ check(skiInto(9, "tree", false).mode === "crashed", "a tree still takes you down
     "a skier bumping you on foot makes you stumble the way you were pushed, not fall",
   );
 }
+check(playerBump(3, 3, 0) === "nudge", "walking into a friend who stands still does not shove them");
+check(playerBump(6, 6, 5.5) === "nudge", "running or gliding alongside a friend does not shove them");
+check(playerBump(12, 1, 0) === "nudge", "skiing side by side at speed does not knock a friend down");
+check(playerBump(2.5, 2.5, -6) === "nudge", "being run into does not count as shoving back");
+check(playerBump(5, 5, 0) === "shove", "running straight into a friend shoves them");
+check(playerBump(10, 9, 0) === "crash", "skiing into a friend at speed is still a crash");
 
 if (failed) {
   console.log(`${failed} test(s) failed`);

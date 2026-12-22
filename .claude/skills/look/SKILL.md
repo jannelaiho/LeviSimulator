@@ -32,14 +32,15 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | Option | Meaning |
 |---|---|
 | `--at <place or x,z>` | A stop; repeat for more. `square`, `hotel`, `frontslope`, `summit`, `mainroad`, `liftbottom`, or `x,z` in game metres. `@yaw=…,dist=…,pitch=…` after it sets that stop's camera. Default: `square` |
+| `--venue <id>[:<point>]` | A stop inside a venue, such as `--venue v12:bar --venue v10:bar`; repeat for more, in any order with `--at`. It stands on the first point of that kind, or just inside the door without one. A venue that cannot be entered prints `{"stop": …, "error": …}`, the run goes on and exits 1. Not with `--ski` or `--roots` |
 | `--yaw`, `--dist`, `--pitch` | Camera for every stop. The yaw is the player's: forward is `(-sin yaw, -cos yaw)`, and the camera sits behind. Default yaw 0 |
 | `--date YYYY-MM-DD[THH:MM]` | Day of the year, for the season and the sun (`?date=`; also `MM-DD`). The optional `THH:MM` is the Helsinki wall-clock time on that date for the date parser (default 12:00); the game-world time of day is the separate `--time` |
 | `--time HH:MM` | World time of day. Offline (no Worker) it is set directly instead of waiting for the shared clock |
-| `--weather clear\|snow\|overcast` | Forces snow and cloud |
+| `--weather <name>` | Holds the game's own weather at one moment, with the daylight and wind that go with it: `clear`, `overcast` (the most cloud the game has without snow, about half), `lightsnow`, `snow`, `heavysnow` |
 | `--size WxH` | Viewport in CSS pixels (default 1280x720, phone 844x390). A small viewport makes a normal or high graphics picture cheap on software WebGL |
 | `--dpr n` | Device pixel ratio (default 1, phone 2). `--size 640x360 --dpr 2` gives a readable 1280x720 HUD picture. Under `run.sh` the harness sets it with `E2E_SCALE` instead |
 | `--freeze` | Renders the picture synchronously right after the last `--do` step, before the game's next frame. For effects shorter than a software frame (about a second). Software WebGL |
-| `--cam x,y,z,lx,ly,lz` | With `--freeze`: puts the camera there and looks at the second point, in the world or the room being shown. The only way to frame inside a venue, where `@yaw/dist/pitch` are ignored |
+| `--cam x,y,z,lx,ly,lz` | With `--freeze`: puts the camera there and looks at the second point, in the world or the room being shown. Frames an exact spot inside a venue, where `@yaw/dist/pitch` stay behind the player and within the room |
 | `--low` | Low graphics (`&lowgfx=1`) |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
 | `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
@@ -57,9 +58,10 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 ## Output
 
 One line of JSON per stop: `stop`, `x`, `z`, `low`, `phone`, `cam` (the camera's real distance from the player
-in metres), `rig` (the distance asked for), `shot` (the path) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
+in metres), `rig` (the distance asked for), `shot` (the path, with the `calls` and `triangles` of that picture) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
 `worstMs`, `calls` and `triangles` (medians per frame), `textures` and `geometries` (the renderer's counts).
 A last line `{"errors": …}` or `{"error": …}` and exit code 1 mean page errors or a failed step.
+A shader that does not compile is a page error and comes first in `errors`; its picture is not worth reading.
 
 ## Instant states (`L.setup`)
 

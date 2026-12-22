@@ -55,7 +55,7 @@ const WORLD_DAY = 624_300;
 let day = WORLD_DAY;
 while (!R.ufoOfDay(day)) day++;
 const night = R.ufoOfDay(day);
-const watch = (tripDay, { online = true, camera } = {}) => {
+const watch = (tripDay, { online = true, camera, world = { heightAt: () => 0 } } = {}) => {
   const state = { time: (tripDay - 1) * 1440 + ((night.start + 30) % 1440), player: { x: 0, z: 0, mode: "walk" } };
   const handles = {
     net: { client: { isOnline: online } },
@@ -63,7 +63,7 @@ const watch = (tripDay, { online = true, camera } = {}) => {
     events: { holdSurprises: () => false },
   };
   const game = mountFeature(F.ufo, state, {
-    own: { world: anything({ heightAt: () => 0 }), ...(camera && { camera }), scene: anything({ fog: null }) },
+    own: { world: anything(world), ...(camera && { camera }), scene: anything({ fog: null }) },
     handles,
   });
   game.run(0.2);
@@ -92,6 +92,7 @@ snap.handle.markPhotographed();
 snap.run(0.2);
 ok(!snap.handle.canPhoto(), "the same craft is paid for once");
 ok(storage.getItem("levi.ufo.photographed") === `${day}:ufo`, "a photo online is remembered on this device");
+
 let own = 2;
 while (!R.ufoOfDay(own)) own++;
 const alone = R.ufoOfDay(own);
@@ -99,6 +100,52 @@ const offline = mountFeature(F.ufo, { time: alone.start + 30, player: { x: 0, z:
 offline.run(0.2);
 offline.handle.markPhotographed();
 ok(Object.values(trip.claims ?? {}).includes(`${own}:ufo`), "a photo offline is remembered in the trip, so a new trip can take its own");
+
+const block = (x, z, half, h) => ({
+  id: -1,
+  x,
+  z,
+  c: 1,
+  s: 0,
+  hw: 0,
+  hd: 0,
+  circle: false,
+  base: 0,
+  h,
+  ck: 6,
+  pitch: 0,
+  rise: 0,
+  poly: [x - half, z - half, x + half, z - half, x + half, z + half, x - half, z + half],
+});
+const seenFrom = (away, world) => {
+  F.openTrip({});
+  storage.removeItem("levi.ufo.photographed");
+  const eye = { position: { x: 0, y: 2, z: 0 }, getWorldDirection: (v) => v.copy(eye.to) };
+  const look = watch(3, { camera: eye, world });
+  const { position } = look.handle.rig.root;
+  eye.position.x = position.x + away;
+  eye.position.z = position.z;
+  eye.to = position
+    .clone()
+    .sub(new position.constructor(eye.position.x, 2, eye.position.z))
+    .normalize();
+  look.run(0.5);
+  return { can: look.handle.canPhoto(), x: eye.position.x, z: eye.position.z };
+};
+const open = seenFrom(1000);
+ok(open.can, "in open view a craft 1 km away can be photographed");
+const house = (gap, h) => ({
+  heightAt: () => 0,
+  climbShapes: (x, z, _r, out) => {
+    const sh = block(open.x - gap, open.z, 5, h);
+    if (Math.abs(x - sh.x) > 5 || Math.abs(z - sh.z) > 5) return 0;
+    out[0] = sh;
+    return 1;
+  },
+});
+ok(!seenFrom(1000, house(12, 8)).can, "a house in front hides it");
+ok(seenFrom(1000, house(200, 8)).can, "one far down the street does not");
+ok(!seenFrom(1000, { heightAt: (x) => (Math.abs(x - open.x + 400) < 60 ? 120 : 0) }).can, "a hill hides it");
 
 if (fail) process.exit(1);
 console.log("ufo-unit ok");

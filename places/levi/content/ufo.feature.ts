@@ -7,7 +7,8 @@ import { notify } from "../../../game/src/ui/notif";
 import { registerAction } from "../../../game/src/player/actions";
 import { VILLAGE_SQUARE } from "../../../game/src/sim/hopSpots";
 import { makeUfo } from "../../../game/src/ufo/model";
-import { canFrame, ufoAt, ufoDrift, type Sighting } from "../../../game/src/ufo/rules";
+import { canFrame, PHOTO_RANGE, ufoAt, ufoDrift, type Sighting } from "../../../game/src/ufo/rules";
+import { inSight } from "../../../game/src/ufo/sight";
 
 declare module "../../../game/src/features/context" {
   interface Handles {
@@ -24,6 +25,7 @@ const ZONE_OFFSET = 60;
 const REWARD = 60;
 /** minutes before its end the craft starts to climb away */
 const LEAVE_MIN = 3;
+const LOOK_EVERY_S = 0.25;
 const PHOTO_KEY = "levi.ufo.photographed";
 const photoId = (s: Sighting): string => `${s.day}:ufo`;
 export const PHOTO_LINE = "👽 UFO on camera: €60 from a tabloid that did not ask any questions.";
@@ -44,6 +46,8 @@ export class UfoGlue {
   readonly zones: { x: number; z: number; r: number; a: number }[] = [];
   private shown = false;
   private readonly hum = new Repeat(3.1);
+  private lookIn = 0;
+  private hidden = false;
   private sighting: Sighting | null = null;
   private notified = 0;
   private photoKey = "";
@@ -108,6 +112,7 @@ export class UfoGlue {
     this.rig.lights.rotation.z = clock * 2;
     (this.rig.lights.material as THREE.MeshBasicMaterial).color.setHSL(0.12 + 0.03 * Math.sin(clock * 5), 0.9, 0.7);
     this.rig.beam.visible = leave === 0;
+    this.look(dt);
 
     // the circle: centred a fixed distance off the craft's hover point so it never gives the spot away
     const dist = Math.hypot(px - hx, pz - hz);
@@ -129,6 +134,17 @@ export class UfoGlue {
     this.zones.length = 0;
   }
 
+  private look(dt: number): void {
+    this.lookIn -= dt;
+    if (this.lookIn > 0) return;
+    this.lookIn = LOOK_EVERY_S;
+    const eye = this.o.camera.position;
+    this.hidden =
+      !this.photographed.has(this.photoKey) &&
+      Math.hypot(eye.x - this.x, eye.z - this.z) <= PHOTO_RANGE &&
+      !inSight(this.o.world, eye.x, eye.y, eye.z, this.x, this.y, this.z);
+  }
+
   private inView(): number {
     this.o.camera.getWorldDirection(D);
     const dx = this.x - this.o.camera.position.x,
@@ -140,7 +156,7 @@ export class UfoGlue {
 
   canPhoto(): boolean {
     const s = this.sighting;
-    if (!s || !this.rig.root.visible || this.photographed.has(this.photoKey)) return false;
+    if (!s || this.hidden || !this.rig.root.visible || this.photographed.has(this.photoKey)) return false;
     const ground = Math.hypot(this.o.camera.position.x - this.x, this.o.camera.position.z - this.z);
     return (
       this.rig.root.position.y < this.o.world.heightAt(this.x, this.z) + ALTITUDE * 3 &&

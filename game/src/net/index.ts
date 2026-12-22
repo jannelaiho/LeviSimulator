@@ -268,6 +268,7 @@ export class Net {
         },
         notice: (code, text) => code !== "version" && this.chat.line("err", text),
         hit: (attacker, target, kind, ax, az, kmh) => this.onHit(attacker, target, kind, ax, az, kmh ?? 0),
+        awake: () => this.remotes.caughtUp(),
         ping: (id, nick, x, z, label) => !this.client.watch && !this.isMuted(id) && this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
         quest: (id, nick, op, qid, data) =>
           !this.client.watch && !(isPersonalQuest(qid, op) && this.isMuted(id)) && this.questListeners.hear(id, nick, op, qid, data),

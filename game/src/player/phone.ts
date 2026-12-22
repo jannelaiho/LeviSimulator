@@ -125,6 +125,7 @@ html:has(.ph-sf.show) :is(.hud-prompt,.hud-equip,.hud-tl){visibility:hidden} /* 
 .ph-sf .bar button.snap{background:var(--sign);color:var(--ink);font:600 17px/1 var(--f-display);padding:0 14px}
 .ph-sf .bar .sep{width:1px;height:24px;background:var(--rule);margin:0 3px}
 .ph-sf .bar img{height:34px;border:1px solid var(--paper);display:none}
+html.touch .ph-sf .bar img{height:44px;box-sizing:border-box}
 .ph-sf .flash{position:fixed;inset:0;background:#fff;opacity:0;transition:opacity .35s}
 .ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:600 12px/1 var(--f-display);color:var(--paper);text-shadow:var(--outline)}
 `;

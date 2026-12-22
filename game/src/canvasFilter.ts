@@ -52,7 +52,6 @@ export function filterPixels(px: Uint8ClampedArray, css: string): void {
 
 type Rect = [x: number, y: number, w: number, h: number];
 
-/** drawImage() through a CSS colour filter, in every browser. */
 export function drawFiltered(g: CanvasRenderingContext2D, css: string, img: CanvasImageSource, from: Rect, to: Rect): void {
   if (canvasFilters) {
     g.filter = css;

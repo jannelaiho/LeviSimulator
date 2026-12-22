@@ -12,6 +12,8 @@ export function photoFile(url: string): File {
   return new File([bytes], NAME(), { type: "image/png" });
 }
 
+const SHEET_OPEN_OR_CLOSED = ["InvalidStateError", "AbortError"];
+
 /** iPhones ask about every download, and only the share sheet can put a picture in Photos. */
 export async function keepPhoto(url: string): Promise<void> {
   const files = [photoFile(url)];
@@ -19,6 +21,6 @@ export async function keepPhoto(url: string): Promise<void> {
   try {
     await navigator.share({ files });
   } catch (e) {
-    if ((e as Error)?.name !== "AbortError") downloadPhoto(url);
+    if (!SHEET_OPEN_OR_CLOSED.includes((e as Error)?.name)) downloadPhoto(url);
   }
 }

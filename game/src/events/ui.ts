@@ -8,7 +8,7 @@ import { onTouch } from "../ui/touchTexts";
 
 const CSS = `
 .ev-panel{position:absolute;z-index:5;left:16px;top:150px;width:300px;max-height:56vh;overflow:auto;font:400 12.5px/1.35 var(--f-body);padding:10px 12px;display:none}
-.ev-panel.show{display:block}
+.ev-panel.show{display:block;pointer-events:auto}
 .ev-panel h3{margin:0 0 8px;padding-top:2px;font:600 18px/1 var(--f-display);color:var(--paper)}
 .ev-panel .ev-x{position:sticky;top:0;float:right;display:flex;align-items:center;gap:6px;height:32px;margin:-6px -6px 0 8px;padding:0 6px;border:0;border-radius:var(--r-sm);
   background:var(--plate-solid);color:var(--paper);font:400 22px/1 var(--f-body);cursor:pointer;pointer-events:auto}
@@ -21,6 +21,7 @@ html.touch .ev-panel .ev-x kbd{display:none}
 .ev-panel .row.now{color:var(--paper);font-weight:600}
 .ev-panel .row.now .t{color:var(--sign)}
 .ev-panel .row.past{opacity:.45;text-decoration:line-through}
+.ev-panel:not(.ev-mirror) .row.past{display:none}
 .ev-panel .row.tgt{background:rgba(255,196,0,.14)}
 .ev-panel .foot{margin-top:6px;color:var(--muted);font-size:11.5px}
 .ev-panel.ev-mirror{position:static;z-index:auto;display:block;width:auto;max-height:none;padding:10px 0 0;background:none}

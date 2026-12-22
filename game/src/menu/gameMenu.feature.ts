@@ -26,7 +26,7 @@ interface Entry {
 }
 
 export default defineFeature("gameMenu", {
-  after: ["profiles", "phone"],
+  after: ["profiles", "phone", "events"],
   mount(ctx) {
     const profiles = ctx.get("profiles");
     const press = (code: string): void => {

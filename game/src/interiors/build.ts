@@ -17,7 +17,7 @@ import { isFind } from "../fishnet/finds";
 import { drawShelf } from "../fishnet/models";
 
 const WALL_T = 0.12;
-const LINING_T = 0.03;
+const LINING_T = 0.02;
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
 import { PANEL, LOG_COURSE, type Finish } from "./surfaces";
 import type { BuiltInterior, SwingDoor } from "./buildTypes";
@@ -59,8 +59,14 @@ function shell(c: Ctx, rm: Room): void {
   const cz = (z0 + z1) / 2;
   if (rm.outdoor) {
     b.as({ surface: "none" }, () => b.box(cx, -0.3, cz, w + 30, 0.3, d + 30, rm.floor));
-    for (let i = 0; i < 26; i++)
-      b.sphere(x0 - 8 + c.r.next() * (w + 16), -0.05, z0 - 8 + c.r.next() * (d + 16), 0.6 + c.r.next() * 1.4, "#f4f8ff", 7, "solid", 0.25);
+    const indoors = c.lay.rooms.filter((r) => !r.outdoor);
+    for (let i = 0; i < 26; i++) {
+      const x = x0 - 8 + c.r.next() * (w + 16),
+        z = z0 - 8 + c.r.next() * (d + 16),
+        r = 0.6 + c.r.next() * 1.4;
+      if (indoors.some((o) => x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r)) continue;
+      b.sphere(x, -0.05, z, r, "#f4f8ff", 7, "solid", 0.25);
+    }
     return;
   }
   const reach = (axis: "x" | "z", at: number, out: number) => at + out * (linesWallOf(c.lay, rm, axis, at) ? -WALL_T : WALL_T);

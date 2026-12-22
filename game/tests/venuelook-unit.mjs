@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 installBrowserStubs();
 const out = await buildArt({
-  contents: `export { makeLayout } from "./src/interiors/layout.ts"; export { dressVenue } from "./src/interiors/venueLook.ts"; export { VENUE_LOOKS } from "../places/levi/content/interiors/looks.ts"; export { ROOM_PAINTS } from "./src/interiors/roomPaint.ts"; export { KEEPSAKES } from "./src/interiors/keepsakes.ts"; export { buildInterior } from "./src/interiors/build.ts"; export * as THREE from "three";`,
+  contents: `export { makeLayout } from "./src/interiors/layout.ts"; export { dressVenue, leavesOut } from "./src/interiors/venueLook.ts"; export { VENUE_LOOKS } from "../places/levi/content/interiors/looks.ts"; export { ROOM_PAINTS } from "./src/interiors/roomPaint.ts"; export { KEEPSAKES } from "./src/interiors/keepsakes.ts"; export { buildInterior } from "./src/interiors/build.ts"; export * as THREE from "three";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 const { venues, buildings } = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
@@ -22,6 +22,24 @@ const areaOf = (id) => {
 };
 const shared = ({ seats, points, spots, lights, solids, openings, platforms, spawn }) =>
   JSON.stringify({ seats, points, spots, lights, solids, openings, platforms, spawn });
+const eachCorner = (root, see) => {
+  const at = new M.THREE.Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    const pos = o.geometry?.getAttribute("position");
+    for (let i = 0; i < (pos?.count ?? 0); i++) see(at.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld));
+  });
+};
+const onScreen = (q, at) => {
+  const c = Math.cos(q.yaw ?? 0),
+    s = Math.sin(q.yaw ?? 0),
+    dx = at.x - q.x,
+    dz = at.z - q.z;
+  const along = Math.abs(dx * c - dz * s),
+    ahead = -(dx * s + dz * c);
+  const middle = q.t === "menuBoard" ? q.y + (q.h ?? 1) / 2 : q.y;
+  return ahead > -0.05 && ahead < 0.2 && along < (q.w ?? 1.4) / 2 && Math.abs(at.y - middle) < (q.h ?? 0.4) / 2;
+};
 const usual = new Set(["fireplace", "taps", "sign"]);
 
 const paints = Object.values(M.VENUE_LOOKS).map((l) => l.paint);
@@ -40,12 +58,12 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
   ok(shared(lay) === shared(plain), `${v.name}: seats, people, points, lamps and walls are where other players have them`);
   for (const t of look.without ?? [])
     ok(
-      plain.props.some((p) => p.t === t),
+      plain.props.some((p) => M.leavesOut({ without: [t] }, p)),
       `${v.name}: there is a ${t} to leave out`,
     );
 
   const [room] = lay.rooms;
-  const kept = plain.props.filter((p) => !look.without?.includes(p.t));
+  const kept = plain.props.filter((p) => !M.leavesOut(look, p));
   const things = lay.props.slice(kept.length);
   ok(things.length > 0, `${v.name}: has something of its own`);
   for (const p of things) {
@@ -57,16 +75,58 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
     ok(p.x >= room.x0 && p.x <= room.x1 && p.z >= room.z0 && p.z <= room.z1, `${v.name}: ${p.t} is in the room`);
     if (!M.KEEPSAKES[p.t]) continue;
     const { root, dispose } = M.buildInterior({ ...lay, rooms: [], props: [p], solids: [] });
-    const box = new M.THREE.Box3().setFromObject(root);
-    const inside = box.min.x > room.x0 - 0.15 && box.max.x < room.x1 + 0.15 && box.min.z > room.z0 - 0.15 && box.max.z < room.z1 + 0.15;
-    ok(inside && box.min.y > -0.02 && box.max.y < room.h + 0.05, `${v.name}: ${p.t} stays within the walls`);
-    for (const s of lay.seats) {
-      const head = s.y + 0.95;
-      const over = s.x > box.min.x && s.x < box.max.x && s.z > box.min.z && s.z < box.max.z;
-      ok(!over || box.min.y > head || p.t === "kettles", `${v.name}: ${p.t} does not go through a guest at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
-    }
+    let out = false;
+    const hit = new Set();
+    eachCorner(root, (at) => {
+      if (at.x < room.x0 - 0.15 || at.x > room.x1 + 0.15 || at.z < room.z0 - 0.15 || at.z > room.z1 + 0.15 || at.y < -0.02 || at.y > room.h + 0.05) out = true;
+      if (at.y < 0.05) return;
+      for (const s of lay.seats) if (at.y < s.y + 0.95 && Math.hypot(at.x - s.x, at.z - s.z) < 0.22) hit.add(`a guest at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
+      for (const s of lay.spots)
+        if (s.seat === undefined && at.y < (s.y ?? 0) + 1.75 && Math.hypot(at.x - s.x, at.z - s.z) < 0.2)
+          hit.add(`the ${s.role} at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
+      for (const q of kept)
+        if ((q.t === "tv" || q.t === "menuBoard" || q.t === "neon" || q.t === "sign") && onScreen(q, at)) hit.add(`the ${q.t} ${q.s ?? ""}`);
+    });
+    ok(!out, `${v.name}: ${p.t} stays within the walls`);
+    ok(!hit.size, `${v.name}: ${p.t} does not go through ${[...hit].join("; ")}`);
     dispose();
   }
+}
+
+for (const v of venues) {
+  const lay = M.makeLayout({ id: v.id, kind: v.kind, name: v.name, area: areaOf(v.id) });
+  const [main] = lay.rooms;
+  const { root, dispose } = M.buildInterior({
+    ...lay,
+    props: [],
+    solids: [],
+    openings: lay.openings.map((o) => ({ ...o, color: undefined, swing: undefined })),
+  });
+  let poking = 0;
+  eachCorner(root, ({ x, y, z }) => {
+    if (x > main.x0 + 0.11 && x < main.x1 - 0.11 && z > main.z0 + 0.11 && z < main.z1 - 0.11 && y > 0.15 && y < main.h - 0.25) {
+      const sill = lay.openings.some((o) => !o.walk && Math.abs(y - o.y0) < 0.1 && Math.hypot(x - o.x, z - o.z) < o.w);
+      if (!sill) poking++;
+    }
+  });
+  ok(!poking, `${v.name}: no side room shows through the main room's walls (${poking} corners)`);
+  root.updateMatrixWorld(true);
+  for (const o of lay.openings) {
+    const side = lay.rooms.find((r) => r !== main && !r.outdoor && (o.axis === "x" ? [r.z0, r.z1].includes(o.z) : [r.x0, r.x1].includes(o.x)));
+    if (!side) continue;
+    const way = o.axis === "x" ? Math.sign(o.z - (side.z0 + side.z1) / 2) : Math.sign(o.x - (side.x0 + side.x1) / 2);
+    const from = o.axis === "x" ? [o.x + 0.013, o.y1 + 0.043, o.z - way] : [o.x - way, o.y1 + 0.043, o.z + 0.013];
+    const ray = new M.THREE.Raycaster(new M.THREE.Vector3(...from), new M.THREE.Vector3(...(o.axis === "x" ? [0, 0, way] : [way, 0, 0])));
+    const [first, second] = ray
+      .intersectObject(root, true)
+      .filter((h) => h.object.name === "interior-solid")
+      .map((h) => h.distance);
+    ok(
+      first !== undefined && (second === undefined || second - first > 0.004),
+      `${v.name}: the frame over the opening of ${side.name} and the wall do not share a face`,
+    );
+  }
+  dispose();
 }
 
 if (bad) process.exit(1);

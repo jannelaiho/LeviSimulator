@@ -15,13 +15,13 @@ const bars: Record<string, VenueLook> = {
     paint: "frost",
     counter: ["#e6dfcd", "#2f5f86"],
     seats: "#b5382c",
-    without: ["wallSkis", "pelt"],
+    without: ["wallSkis", "pelt", "neon:APRÈS!"],
     things: (room) => {
       const [bar] = room.usual("counter");
       return [
         { t: "skiFence", x: bar.x, z: bar.z + 0.36, yaw: Math.PI, y: 0.05, w: (bar.w ?? 4) - 0.1, h: 0.9 },
         onWall(room, "west", room.z0 + 3.5, "skiFence", { w: 2.3, h: 2.3, y: 0.5 }),
-        onWall(room, "east", room.z0 + 3.9, "skiFence", { w: 1.8, h: 2.0, y: 0.7 }),
+        onWall(room, "east", room.z0 + 3.9, "skiFence", { w: 1.8, h: 1.15, y: 0.4 }),
       ];
     },
   },

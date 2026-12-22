@@ -12,7 +12,7 @@ export interface VenueLook {
   /** seat colour of the stools, chairs and armchairs */
   seats?: string;
   tables?: string;
-  /** props of the usual room that make way */
+  /** props of the usual room that make way: a type, or `type:words` for one sign */
   without?: string[];
   things: (room: MainRoom) => Prop[];
 }
@@ -38,6 +38,8 @@ function repaint(p: Prop, look: VenueLook): Prop {
   return p;
 }
 
+export const leavesOut = (look: VenueLook, p: Prop): boolean => !!look.without?.some((t) => t === p.t || t === `${p.t}:${p.s}`);
+
 export function dressVenue(lay: InteriorLayout): void {
   const look = VENUE_LOOKS[lay.id];
   if (!look) return;
@@ -46,7 +48,7 @@ export function dressVenue(lay: InteriorLayout): void {
   const usual = lay.props;
   const { x0, z0, x1, z1, h } = room;
   const things = look.things({ x0, z0, x1, z1, h, usual: (type) => usual.filter((p) => p.t === type) });
-  lay.props = [...usual.filter((p) => !look.without?.includes(p.t)).map((p) => repaint(p, look)), ...things];
+  lay.props = [...usual.filter((p) => !leavesOut(look, p)).map((p) => repaint(p, look)), ...things];
 }
 
 /** A thing on a wall, `at` metres along it (x for the north and south walls, z for the others). */

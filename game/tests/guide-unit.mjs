@@ -52,6 +52,7 @@ const ctx = (over = {}) => ({
   ],
   helipad: () => ({ x: 1, z: 2 }),
   cabins: () => [],
+  hut: () => ({ x: 3, z: 4 }),
   dayRun: () => null,
   ach: (id) => (asked.add(id), false),
   ...over,

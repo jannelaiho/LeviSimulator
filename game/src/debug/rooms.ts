@@ -4,6 +4,7 @@ import { airportLayout } from "../airport/layout";
 import { ART_STYLES } from "../art/styles";
 import { cabinLayout } from "../cabins/layout";
 import { NETTED } from "../fishnet/finds";
+import { hutLayout } from "../hut/layout";
 import { type BuiltInterior, buildInterior } from "../interiors/build";
 import { lampFrame } from "../interiors/lamps";
 import { makeCollider, makeLayout } from "../interiors/layout";
@@ -27,7 +28,7 @@ type Vec = [number, number, number];
 
 /** One picture, read from an address such as /rooms.html?room=v12&from=2,1.9,4&to=-1,1.2,-3&style=anime */
 interface RoomShot {
-  /** A venue id, "airport", "cabin", or any other name together with `kind`. */
+  /** A venue id, "airport", "cabin", "hut", "hut-lit", or any other name together with `kind`. */
   room: string;
   kind?: LayoutInput["kind"];
   from?: Vec;
@@ -81,6 +82,7 @@ await loadFellView();
 
 function layoutOf({ room, kind }: RoomShot): InteriorLayout {
   if (room === "airport") return airportLayout();
+  if (room === "hut" || room === "hut-lit") return hutLayout(9, room === "hut-lit");
   if (room === "cabin") return cabinLayout("c1", "Cabin", [], NETTED);
   const v = features.venues.find((q) => q.id === room);
   if (!v) {

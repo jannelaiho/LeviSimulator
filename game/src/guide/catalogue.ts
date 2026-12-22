@@ -50,6 +50,7 @@ export interface GuideCtx {
   lessons: () => readonly Pos[];
   helipad: () => Pos | null;
   cabins: () => readonly Pos[];
+  hut: () => Pos | null;
   dayRun: () => GuideRun | null;
   online: boolean;
   ach: (id: string) => boolean;
@@ -309,6 +310,20 @@ export const ENTRIES: GuideEntry[] = [
     at: (c) => c.ice,
     done: (c) => c.ach("net") || (c.s.fishnet?.lifted ?? 0) > 0,
     tip: (c, d) => (c.s.fishnet?.set == null ? `There is a net to borrow by Pilkki-Pekka's hut, ${d}. It fishes while you sleep.` : null),
+  },
+  {
+    id: "hut",
+    group: "wild",
+    icon: "🪵",
+    name: "The open hut",
+    pitch: "A hut far out on the fell, never locked. Whoever was there last may have left you dry wood, or an excuse.",
+    where: "On the open fell, more than a kilometre from the nearest lift.",
+    when: "Always · the guest book has news the day after you sign it",
+    price: "Free, but chop some wood",
+    how: "E at the block: chop · inside, E at the box, the stove and the guest book",
+    at: (c) => c.hut(),
+    done: (c) => c.ach("hutwood"),
+    tip: (c, d) => (c.s.hut?.signed ? null : `There is an open hut on the fell, ${d}. Somebody may have left wood in the box.`),
   },
   {
     id: "heli",

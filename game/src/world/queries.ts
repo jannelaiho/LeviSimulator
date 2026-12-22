@@ -394,7 +394,7 @@ export class WorldQueries {
     return false;
   }
 
-  private collideObstacles(pos: THREE.Vector3, radius: number, feetY?: number): boolean {
+  private collideObstacles(pos: THREE.Vector3, radius: number, feetY?: number, thrown = false): boolean {
     const list = (radius <= FINE_BODY ? this.obstacleFine : this.obstacleGrid).at(pos.x, pos.z);
     if (!list) return false;
     let hit = false;
@@ -412,7 +412,7 @@ export class WorldQueries {
         feetY >=
           this.obsBase(o) +
             (o.circle ? o.h : profileTop(o.h, o.ck ?? 0, o.hd, (pos.x - o.x) * o.s + (pos.z - o.z) * o.c, (pos.x - o.x) * o.c - (pos.z - o.z) * o.s, o.grid)) -
-            CLIMB_STEP
+            (thrown ? 0 : CLIMB_STEP)
       )
         continue;
       if (o.circle) {
@@ -458,19 +458,19 @@ export class WorldQueries {
     return hit;
   }
 
-  collide(pos: THREE.Vector3, radius: number, feetY?: number): boolean {
+  collide(pos: THREE.Vector3, radius: number, feetY?: number, thrown = false): boolean {
     let hit = false;
     for (let pass = 0; pass < 4; pass++) {
       const x0 = pos.x,
         z0 = pos.z;
-      if (!this.collideOnce(pos, radius, feetY)) break;
+      if (!this.collideOnce(pos, radius, feetY, thrown)) break;
       hit = true;
       if (Math.abs(pos.x - x0) + Math.abs(pos.z - z0) < 1e-4) break;
     }
     return hit;
   }
 
-  private collideOnce(pos: THREE.Vector3, radius: number, feetY?: number): boolean {
+  private collideOnce(pos: THREE.Vector3, radius: number, feetY?: number, thrown = false): boolean {
     let hit = false;
     const e = this.edge;
     if (pos.x < -e || pos.x > e || pos.z < -e || pos.z > e) {
@@ -478,7 +478,7 @@ export class WorldQueries {
       pos.z = Math.max(-e, Math.min(e, pos.z));
       hit = true;
     }
-    if (this.collideObstacles(pos, radius, feetY)) hit = true;
+    if (this.collideObstacles(pos, radius, feetY, thrown)) hit = true;
     const list = this.buildingGrid.at(pos.x, pos.z);
     if (!list) return hit;
     for (const i of list) {

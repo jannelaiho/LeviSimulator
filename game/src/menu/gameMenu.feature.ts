@@ -37,6 +37,8 @@ export default defineFeature("gameMenu", {
       { label: "Resume", hint: "Esc", run: () => {} },
       { label: "Map", hint: "M", run: () => ctx.ui.toggleMap(true) },
       { label: "Phone", hint: "P", run: () => press("KeyO") },
+      { label: "Today", hint: "", run: () => ctx.maybe("today")?.show(false) },
+      { label: "Day so far", hint: "", run: () => ctx.maybe("recap")?.soFar() },
       { label: "Controls", hint: "H", run: () => press("KeyH") },
       { label: "Settings", hint: "", run: () => document.querySelector<HTMLElement>(".snd-btn")?.click() },
       { label: "Back to the title", hint: "", run: () => profiles.onQuit?.() },

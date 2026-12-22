@@ -13,6 +13,8 @@ export * from "./src/tokkatutka/share.ts";
 export * from "./src/tokkatutka/lines.ts";
 export * from "./src/tokkatutka/rules.ts";
 export * from "./src/tokkatutka/wire.ts";
+export { default as feature } from "./src/tokkatutka/tokkatutka.feature.ts";
+export { ForestLife } from "./src/npc/forestLife.ts";
 export { Reindeer } from "./src/npc/reindeer.ts";
 export { Vehicles } from "./src/npc/vehicles.ts";
 export { BEASTS } from "./src/npc/beast/list.ts";
@@ -25,6 +27,8 @@ export * as THREE from "three";
   bundle: true,
   format: "esm",
   platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
+  loader: { ".glsl": "text", ".css": "text" },
   write: false,
   logLevel: "silent",
   define: { "import.meta.env": '{"DEV":false}' },
@@ -201,23 +205,6 @@ const flat = {
   ok(M.heardLine({ what: "bell", w, d: 40 }, "Aino").includes("right here"), "or right here");
 }
 {
-  const b = new M.Board();
-  const first = M.freshWarning(b, 0, 0);
-  ok(first.real && !first.doubted && M.decodeTold(M.encodeTold(first)).real, "a honk at reindeer is a believed warning");
-  b.put(M.SELF, "", first, 0);
-  ok(!M.freshWarning(b, 60, 0), "honking on at the same reindeer is only a honk");
-  ok(M.freshWarning(b, 200, 0), "reindeer further on are news");
-  b.put(7, "Aino", told(1000, 0), 0);
-  ok(!M.freshWarning(b, 1000, 0), "so is a honk where a friend has warned already");
-  b.put(8, "Veikko", told(2000, 0, { real: false }), 0);
-  b.put(8, "Veikko", told(3000, 0, { doubted: true }), 0);
-  for (const x of [2000, 3000]) {
-    b.put(M.SELF, "", M.freshWarning(b, x, 0), 0);
-    const w = b.all.find((q) => q.x === x);
-    ok(w.from === M.SELF && w.real && !w.doubted, "a honk at real reindeer replaces a warning nobody can trust");
-  }
-}
-{
   const line = (kind, x) => ({
     id: kind,
     kind,
@@ -230,14 +217,107 @@ const flat = {
   const roads = [line("path", 60), line("main", 0)];
   ok(M.byRoad(roads, 0, -10) && M.byRoad(roads, 18, -390), "reindeer on the road or beside it count, also at the end of a long straight");
   ok(!M.byRoad(roads, 60, -100), "reindeer by a footpath in the forest do not");
+  for (const kind of ["street", "service", "track"]) ok(M.byRoad([line(kind, 0)], 5, -10), `a ${kind} is a road too`);
   const r = new M.Reindeer(flat, 5);
   r.placeHerd(0, 60, -100, 4);
   r.placeHerd(1, 0, -160, 4);
   const seen = { x: 0, z: 0 };
   ok(r.nearest(40, -100, 90, seen) < 40 && seen.x > 40, "the nearest reindeer stand in the forest");
   ok(r.nearest(40, -100, 90, seen, (x, z) => M.byRoad(roads, x, z)) < 90 && seen.x < 25, "and the ones by the road are found behind them");
+  const wild = {
+    deer: [
+      { active: true, x: 60, z: -100 },
+      { active: true, x: 10, z: -100 },
+      { active: false, x: 5, z: -100 },
+    ],
+  };
+  const d = M.ForestLife.prototype.nearestDeer.call(wild, 45, -100, 90, seen, (x, z) => M.byRoad(roads, x, z));
+  ok(d === 35 && seen.x === 10, "the same for the wild ones");
 }
 const { THREE } = M;
+{
+  const herds = [];
+  const wild = [];
+  const near = (list) => (x, z, r, spot, fits) => {
+    let best = r;
+    for (const [dx, dz] of list) {
+      const d = Math.hypot(dx - x, dz - z);
+      if (d < best && fits(dx, dz)) [best, spot.x, spot.z] = [d, dx, dz];
+    }
+    return best;
+  };
+  const road = [
+    [0, 0],
+    [0, -3000],
+  ];
+  const sent = [];
+  const drive = { honkListeners: [] };
+  const traffic = { herd: [], warned: [] };
+  const services = {
+    net: {
+      sendQuest: (op, _id, data) => services.net.open && (sent.push([op, ...data]), true),
+      open: true,
+      listenQuest: (_id, hear) => ((services.net.hear = hear), () => {}),
+      client: { isOnline: true },
+      remotes: { map: new Map([[7, {}]]) },
+      selfId: 3,
+    },
+    events: { rules: { active: () => null, P: {} } },
+  };
+  let frame;
+  let debug;
+  M.feature.mount({
+    get: (id) => services[id],
+    npcs: { rideDeer: { nearest: near(herds), called: [] }, forest: { nearestDeer: near(wild) }, traffic },
+    world: { features: { roads: [{ kind: "main", points: road }] } },
+    drive,
+    onDispose() {},
+    onPromptOverride() {},
+    onFrame: (_at, f) => (frame = f),
+    debug: (_id, d) => (debug = d),
+  });
+  const state = { time: 0, player: { x: 9e5, z: 9e5, mode: "drive" } };
+  const later = () => frame({ paused: false, dt: 6, state });
+  const honk = (z) => {
+    later();
+    sent.length = 0;
+    for (const l of drive.honkListeners) l({ x: 0, z });
+    return [sent.map((m) => m.join()).join(";"), debug.line() !== ""].join();
+  };
+  ok(honk(0) === ",false", "a honk with no reindeer near is only a honk");
+  herds.push([0, -100]);
+  ok(honk(0) === ",false", "also when they are 100 m away");
+  ok(honk(-20) === "mark,0,-10000,0,1,true", "a honk near reindeer on the road warns the others and says so");
+  ok(honk(-20) === ",false", "honking on at the same reindeer is only a honk");
+  herds.push([0, -220]);
+  ok(honk(-150) === "mark,0,-22000,0,1,true", "new reindeer are found behind the ones everybody knows about");
+  wild.push([60, -600]);
+  ok(honk(-600) === ",false", "wild reindeer away from the road are no news");
+  wild.push([10, -600]);
+  ok(honk(-600) === "mark,1000,-60000,0,1,true", "wild reindeer beside it are");
+  services.net.hear(7, "Aino", "mark", [0, -100_000, 0, 1]);
+  herds.push([0, -1000]);
+  ok(honk(-1000) === ",false", "a friend has warned here already");
+  for (const [z, bits] of [
+    [-1200, 0],
+    [-1400, 3],
+  ]) {
+    services.net.hear(7, "Aino", "mark", [0, z * 100, 0, bits]);
+    herds.push([0, z]);
+    ok(honk(z) === `mark,0,${z * 100},0,1,true`, "a honk at real reindeer replaces a warning nobody can trust");
+  }
+  traffic.herd.push(0, -1700);
+  ok(honk(-1700) === ",false", "the herd on the main road is the ski bus driver's to warn about");
+  herds.push([0, -2000]);
+  services.net.open = false;
+  ok(honk(-2000) === ",true", "a warning the room does not take");
+  services.net.open = true;
+  later();
+  ok(sent.length === 1 && sent[0][0] === "prog" && sent[0][2] === -200_000, "is sent a moment later");
+  later();
+  services.net.hear(7, "Aino", "done", [3, 0]);
+  ok(debug.line().startsWith("Aino heard"), "the driver learns that somebody heard it");
+}
 const ctx = (over = {}) => ({
   dt: 0.3,
   px: 0,

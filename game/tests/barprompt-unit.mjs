@@ -34,8 +34,9 @@ const core = {
   arm: { available: () => true, invited: () => false, offer: () => "Arm wrestle Seppo" },
 };
 games.core = core;
+const pushed = [];
 const fight = new BarFight({
-  push() {},
+  push: (c) => pushed.push(c),
   say() {},
   seatTaken: () => false,
   basePrompt: (s) => games.prompt(s) ?? "<b>E</b>: Sit down",
@@ -58,4 +59,11 @@ check(prompt() === "", "a running game or its menu shows no prompt under it");
 core.busy = false;
 core.darts.available = core.arm.available = () => false;
 check(/Sit down.*Grab the chair/.test(prompt()), "a chair away from the games still says what it is for");
+
+fight.s = { interior: { id: "v3:cellar" } };
+fight.thrownIn();
+check(
+  JSON.stringify(pushed) === '[{"type":"brawl","cmd":{"a":"rowdy","venueId":"v3"}}]',
+  `a thing thrown indoors tells the round which bar it was in (${JSON.stringify(pushed)})`,
+);
 if (failures) process.exit(1);

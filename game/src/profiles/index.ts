@@ -1,4 +1,5 @@
 import { phoneRoute } from "../ui/hints";
+import { usingKeys } from "../ui/panelKeys";
 import { day, deserialize, type SimState } from "../sim";
 import { toast } from "../sim/state";
 import { levelOf, MAX_LEVEL, progOf, REWARDS, SKILLS, xpFor } from "../sim/progress";
@@ -64,7 +65,7 @@ export class Profiles {
   private menuOpen = false;
   private confirm: "" | "del" | "fresh" = "";
   private online: HTMLElement | null = null;
-  private focusNext: "" | "card" | "menu" | "more" = "";
+  private focusNext: "" | "card" | "menu" | "more" | "play" = "";
   private swallow = false;
   playing: CharMeta | null = null;
   onQuit: (() => void) | null = null;
@@ -470,7 +471,8 @@ export class Profiles {
   private applyFocus(): void {
     const f = this.focusNext;
     this.focusNext = "";
-    if (f === "card") this.box.querySelector<HTMLElement>(".pf-card.on")?.focus();
+    if (f === "play") this.box.querySelector<HTMLElement>(".pf-play")?.focus();
+    else if (f === "card") this.box.querySelector<HTMLElement>(".pf-card.on")?.focus();
     else if (f === "more") this.box.querySelector<HTMLElement>(".pf-more")?.focus();
     else if (f === "menu") this.box.querySelector<HTMLElement>(".pf-menu button")?.focus();
   }
@@ -617,14 +619,14 @@ export class Profiles {
       !this.playing &&
       !this.starting &&
       !this.creator.isOpen &&
-      !document.querySelector(".pf-code.show, .overlay.help.show, .air-invite");
+      !document.querySelector(".pf-code.show, .overlay.help.show, .air-invite, .snd-panel.show");
     addEventListener(
       "keydown",
       (e) => {
         if (!titleUp() || (e.repeat && e.key === "Enter")) return;
         const t = e.target as HTMLElement | null;
         if (t && ((t.tagName === "INPUT" && (t as HTMLInputElement).type === "text") || t.tagName === "TEXTAREA")) return;
-        const onButton = !!t && this.titleEl.contains(t) && t.tagName === "BUTTON";
+        const onButton = t?.tagName === "BUTTON";
         if (e.key === "Escape" && this.menuOpen) {
           e.preventDefault();
           if (this.confirm) {
@@ -641,7 +643,7 @@ export class Profiles {
           items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
           return;
         }
-        if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !this.renaming) {
+        if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !this.renaming && !(t instanceof HTMLInputElement)) {
           const list = this.store.list;
           if (!list.length) return;
           e.preventDefault();
@@ -715,7 +717,8 @@ export class Profiles {
   async newCharacter(): Promise<void> {
     if (this.store.full) return;
     const r = await this.creator.open();
-    if (!r) return;
+    if (usingKeys()) this.focusNext = "play";
+    if (!r) return this.render();
     this.store.create(r.name, r.look);
     this.render();
   }
@@ -724,7 +727,8 @@ export class Profiles {
     const c = this.store.active;
     if (!c) return;
     const r = await this.creator.open({ name: c.name, look: c.look, unlocked: this.unlockedOf(c.id) });
-    if (!r) return;
+    if (usingKeys()) this.focusNext = "play";
+    if (!r) return this.render();
     this.store.update(c.id, { name: r.name, look: r.look });
     this.render();
   }

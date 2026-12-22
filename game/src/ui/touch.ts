@@ -243,12 +243,9 @@ html.touch:not(.phone) .net-chat{bottom:200px}
 html.touch:not(.phone) .net-chat-in{left:27%;width:46%;top:56px;bottom:auto;z-index:5}
 html.touch:not(.phone) .net-chat-in input{font-size:16px}
 html.touch:not(.phone) .net-chat.open{left:27%;width:46%;top:106px;bottom:auto;max-height:36vh;z-index:5}
-/* between the stick and the pedals: its answers are buttons too */
-@media (min-width:640px){
-html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{left:calc(166px/.66);right:calc(312px/.66);width:fit-content;max-width:none;margin:0 auto;transform:none;box-sizing:border-box}
+/* between the stick and the handbrake, above the horn: its answers are buttons too */
+html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{left:calc(156px/.66);right:calc(170px/.66);width:fit-content;max-width:none;margin:0 auto;transform:none;box-sizing:border-box}
 html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line .t{white-space:normal}
-}
-@media (min-width:640px) and (max-width:720px){html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{right:calc(282px/.66)}}
 /* 667 and 568 px wide phones */
 @media (max-width:720px){
 html.phone .hud-bl{bottom:136px}

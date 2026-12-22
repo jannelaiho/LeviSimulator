@@ -455,6 +455,15 @@
   color: var(--ink);
   border-color: var(--paper);
 }
+.pf-creator:focus {
+  outline: none;
+}
+.pf-f :is(input[type="text"], .pf-sw button, .pf-seg button):focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid var(--paper);
+  outline-offset: 2px;
+}
 .pf-foot {
   display: flex;
   gap: 8px;

@@ -1,6 +1,6 @@
 import { BUS, type Heard } from "./board";
 
-export const WARNED = "Reindeer! The other drivers are warned for an hour.";
+export const WARNED = "Reindeer! Drivers coming here are warned for an hour.";
 
 /** `nick` is already safe to show as HTML. */
 export function heardLine({ what, w, d }: Heard, nick: string): string {

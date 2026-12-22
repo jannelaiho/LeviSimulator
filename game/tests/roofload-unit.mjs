@@ -17,6 +17,8 @@ export { planRoofAccess, worldProbes, toWorld } from "./src/roofstairs/plan.ts";
 export { RoofSolids } from "./src/roofstairs/solids.ts";
 export { surfaceAt, SWEPT_ID } from "./src/sim/climbShape.ts";
 export { landingY } from "./src/world/landing.ts";
+export { outdoorEnv } from "./src/player/throwables.ts";
+export { seasonFrame } from "./src/season/index.ts";
 export { default as feature } from "./src/roofload/roofload.feature.ts";
 export { newState } from "./src/sim/state.ts";
 export { step } from "./src/sim/index.ts";
@@ -120,14 +122,18 @@ const { q, f, town, hf } = w;
 const ids = Object.entries(JSON.parse(readFileSync(new URL("../../places/levi/anchors/roofs.json", import.meta.url), "utf8")).features);
 const plan = M.planRoofAccess(f.buildings, f.venues, town.roofInfo, M.worldProbes({ ...w.world, ground: { hf } }), town.windows);
 const solids = new M.RoofSolids(plan.list);
-let depth = 1;
+let depth = 1,
+  cleared = null;
 const roofs = ids.map(([key, id], i) => {
   const b = f.buildings.find((x) => x.id === id);
   const roof = Faces.planRoof(key, i, b, town.roofInfo.get(id), town.doors);
   if (roof)
     q.shapeRoof(
       id,
-      Faces.gableOf(roof, (x, z) => (Faces.faceAt(roof, x, z) ? Math.min(0.4, depth * 0.5) : 0)),
+      Faces.gableOf(roof, (x, z) => {
+        const fa = Faces.faceAt(roof, x, z);
+        return fa && Faces.partAt(fa, Faces.alongOf(fa, x, z)) !== cleared ? Math.min(0.4, depth * 0.5) : 0;
+      }),
     );
   return { key, id, roof, way: plan.list.find((a) => a.building === id) };
 });
@@ -197,6 +203,47 @@ const world = {
   collide: (p, r, feet, minPost, thrown) => w.world.collide(p, r, feet, minPost, thrown) | solids.collide(p, r, feet, minPost ?? 0, thrown),
   liftPath: () => null,
 };
+{
+  depth = 1;
+  const env = M.outdoorEnv(world, new M.THREE.Group(), () => ({}));
+  const n = new M.THREE.Vector3();
+  const pos = new M.THREE.Vector3();
+  let slides = 0;
+  const lost = [];
+  for (const { roof } of roofs)
+    for (const fa of roof.faces)
+      for (let part = fa.first; part < fa.first + fa.parts; part++)
+        for (const way of [-1, 1]) {
+          const into = part + way;
+          if (into < fa.first || into >= fa.first + fa.parts) continue;
+          cleared = part;
+          for (const up of [0.25, 0.5, 0.75]) {
+            const start = Faces.partMiddle(fa, part),
+              u = fa.run * up;
+            const at = (s) => [fa.x + fa.sx * s - fa.nx * u, fa.z + fa.sz * s - fa.nz * u];
+            const bare = env.floor(...at(start), fa.eaveY + 9);
+            pos.set(0, bare + 0.03, 0);
+            let hit = false;
+            for (let d = 0; d <= Faces.partWidth(fa); d += 0.05) {
+              const was = pos.y;
+              [pos.x, pos.z] = at(start + way * d);
+              pos.y -= 0.01;
+              hit ||= !!env.wall(pos, 0.15, n, was);
+              pos.y = Math.max(pos.y, env.floor(pos.x, pos.z, was));
+            }
+            slides++;
+            if (hit || Math.abs(pos.y - bare - 0.4) > 0.05) lost.push(`${roof.key} ${part} ${hit ? "wall" : (pos.y - bare).toFixed(2)}`);
+          }
+        }
+  cleared = null;
+  ok(
+    slides > 100 && !lost.length,
+    `a pan that slides from a cleared part into the deep snow beside it stays on the roof (${lost.length} of ${slides} do not${lost
+      .slice(0, 3)
+      .map((l) => `, ${l}`)
+      .join("")})`,
+  );
+}
 const keys = (o = {}) => ({ forward: 0, right: 0, run: false, jump: false, camYaw: 0, ...o });
 depth = 1;
 ok(roofs.filter((r) => r.way.kind === "ladder").length === 5, "five of them have a ladder");
@@ -324,6 +371,7 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
     "the heap lies under its own part",
   );
 }
+const FAR_DAY = 30_000;
 {
   let work = null,
     frame = null,
@@ -347,7 +395,7 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
     world: { ...world, isOnRoad: () => false, roofs: town.roofInfo, doors: town.doors, roofMaterial: new M.THREE.MeshLambertMaterial(), shapeRoof() {} },
     scene: new M.THREE.Scene(),
     get: (k) => (k === "net" ? net : { plan }),
-    maybe: (k) => (k === "daily" ? { now: () => (DAY + 0.5) * 86_400_000 } : undefined),
+    maybe: (k) => (k === "daily" ? { now: () => (FAR_DAY + 0.5) * 86_400_000 } : undefined),
     state: () => s,
     push: (c) => {
       cmds.push(c.cmd);
@@ -401,7 +449,7 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
   };
   const day0 = work.day;
   shiftTo(1, 5);
-  ok(work.sites.length === 6 && day0 - DAY <= 1 && day0 >= DAY, "the day comes from the server's clock, not the device's");
+  ok(work.sites.length === 6 && day0 === FAR_DAY, "the day comes from the server's clock, not the device's");
 
   const { x: vx, z: vz } = spot(0, -2.2);
   Object.assign(villager, { x: vx, z: vz, y: w.world.heightAt(vx, vz) });
@@ -450,6 +498,31 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
   ok(
     cmds.slice(seen).some((c) => c.a === "clear" && c.roof === lone.key && !c.paid),
     "a part left for a week comes down by itself, unpaid",
+  );
+
+  const boards = () => work.boards.signs.filter((b) => b.visible).length;
+  const inWinter = boards();
+  const turn = (iso) => {
+    M.seasonFrame(Date.parse(iso), 1);
+    run(11);
+  };
+  turn("2027-07-15T12:00:00Z");
+  ok(
+    inWinter > 0 && boards() === 0 && work.sites.every((q) => q.ages.every((a) => a === 0)),
+    `without snow the ${inWinter} boards are gone and the roofs are clear`,
+  );
+  turn("2027-01-15T12:00:00Z");
+  ok(boards() === inWinter, "and they are back with the winter");
+
+  const [, , torn] = ids;
+  const all = work;
+  const warn = console.warn;
+  console.warn = () => {};
+  M.feature.mount({ ...ctx, world: { ...ctx.world, features: { ...f, buildings: f.buildings.filter((b) => b.id !== torn[1]) } } });
+  console.warn = warn;
+  ok(
+    work !== all && work.sites.length === 5 && work.sites.every((q) => q.roof.index === ids.findIndex(([key]) => key === q.roof.key)),
+    "a roof missing from the map leaves the numbers of the others as they are",
   );
 }
 if (bad) process.exitCode = 1;

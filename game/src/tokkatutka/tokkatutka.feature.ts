@@ -7,7 +7,7 @@ import { driveOf } from "../sim/vehicle";
 import type { SimState } from "../sim/types";
 import { Board, SELF } from "./board";
 import { heardLine, thanksLine, WARNED } from "./lines";
-import { byRoad, freshWarning, tellVillage } from "./rules";
+import { byRoad, tellVillage } from "./rules";
 import { TokkaShare } from "./share";
 import { decodeTold, encodeTold, TOKKA_QID } from "./wire";
 
@@ -37,25 +37,16 @@ export default defineFeature("tokkatutka", {
       lineT = LINE_S;
     };
 
-    const roadside = (x: number, z: number): boolean => byRoad(ctx.world.features.roads, x, z);
+    const isNews = (x: number, z: number): boolean => !board.known(x, z) && byRoad(ctx.world.features.roads, x, z);
 
-    const reindeerByRoad = (x: number, z: number): boolean => {
-      let best = deer.nearest(x, z, SEE_M, spot, roadside);
-      best = ctx.npcs.forest.nearestDeer(x, z, best, spot, roadside);
-      const herd = traffic.herd;
-      for (let i = 0; i < herd.length; i += 2) {
-        const d = Math.hypot(herd[i] - x, herd[i + 1] - z);
-        if (d >= best) continue;
-        best = d;
-        spot.x = herd[i];
-        spot.z = herd[i + 1];
-      }
-      return best < SEE_M;
+    const newReindeer = (x: number, z: number): boolean => {
+      const best = deer.nearest(x, z, SEE_M, spot, isNews);
+      return ctx.npcs.forest.nearestDeer(x, z, best, spot, isNews) < SEE_M;
     };
 
     ctx.drive.honkListeners.push((v) => {
-      const told = reindeerByRoad(v.x, v.z) ? freshWarning(board, spot.x, spot.z) : null;
-      if (!told) return;
+      if (!newReindeer(v.x, v.z)) return;
+      const told = { x: spot.x, z: spot.z, ageS: 0, real: true, doubted: false };
       const w = board.put(SELF, "", told, Date.now());
       if (!net.sendQuest("mark", TOKKA_QID, encodeTold(told))) share.later(w);
       say(WARNED);

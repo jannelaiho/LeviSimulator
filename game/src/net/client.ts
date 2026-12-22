@@ -48,7 +48,7 @@ const FX =
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60, 60, 60, 60, 60, 120, 180];
 // longer than it takes to notice a server that went silent after its welcome
-const STEADY_MS = 20_000;
+const STEADY_MS = 30_000;
 // a weak connection that keeps dropping still comes back at once, within the room's grace
 const FREE_BOUNCES = 4;
 const PONG_TIMEOUT_MS = 13_000;

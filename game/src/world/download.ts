@@ -37,12 +37,27 @@ export class Tally {
   }
 }
 
+let heardAt = 0;
+
+/** Aborts once no download at all has brought anything for a while: a file may only be waiting for its turn behind the others. */
+function watchSilence(stop: AbortController, silentMs: number): () => void {
+  heardAt = performance.now();
+  let timer: ReturnType<typeof setTimeout>;
+  const look = (): void => {
+    const left = heardAt + silentMs - performance.now();
+    if (left > 0) timer = setTimeout(look, left);
+    else stop.abort(new Error("no answer"));
+  };
+  timer = setTimeout(look, silentMs);
+  return () => clearTimeout(timer);
+}
+
 async function once(url: string, silentMs: number, tally?: Tally): Promise<ArrayBuffer> {
   const stop = new AbortController();
-  let timer = setTimeout(() => stop.abort(), silentMs);
+  const enough = watchSilence(stop, silentMs);
   try {
     const r = await fetch(url, { signal: stop.signal });
-    if (!r.ok) throw r.status >= 500 || r.status === 429 ? new Error(`${r.status}`) : new Refused(`Failed to load ${url} (${r.status})`);
+    if (!r.ok) throw r.status >= 500 || r.status === 429 ? new Error("server trouble") : new Refused(`Failed to load ${url} (${r.status})`);
     const size = r.headers.get("content-encoding") ? 0 : Number(r.headers.get("content-length")) || 0;
     if (!r.body) return await r.arrayBuffer();
     const reader = r.body.getReader();
@@ -52,8 +67,7 @@ async function once(url: string, silentMs: number, tally?: Tally): Promise<Array
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      clearTimeout(timer);
-      timer = setTimeout(() => stop.abort(), silentMs);
+      heardAt = performance.now();
       chunks.push(value);
       got += value.length;
       tally?.heard(url, got, size);
@@ -64,7 +78,7 @@ async function once(url: string, silentMs: number, tally?: Tally): Promise<Array
     for (const c of chunks) all.set(c, at), (at += c.length);
     return all.buffer;
   } finally {
-    clearTimeout(timer);
+    enough();
   }
 }
 
@@ -77,8 +91,9 @@ export async function download(
     try {
       return await once(url, silentMs, tally);
     } catch (e) {
-      if (e instanceof Refused) throw e;
-      if (n >= tries) throw new Error(`Failed to load ${url}. Check your connection and reload the page.`);
+      if (e instanceof Refused || e instanceof RangeError) throw e;
+      if (n >= tries)
+        throw new Error(`Failed to load ${url} (${e instanceof Error ? e.message : e}). Check your connection and reload the page.`, { cause: e });
       await new Promise((resolve) => setTimeout(resolve, waitMs * n));
     }
   }

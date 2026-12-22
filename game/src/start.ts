@@ -12,6 +12,6 @@ void loadArtStyle(TOUCH)
 
 declare global {
   interface Window {
-    firstLoadFailed?: () => void;
+    firstLoadFailed?: (why?: string) => void;
   }
 }

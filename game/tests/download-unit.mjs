@@ -73,6 +73,29 @@ const fails = (p) =>
   ok((await download("/a", undefined, quick)).byteLength === 10 && asked.n === 3, "a connection that went silent is given up and tried again");
 }
 {
+  const slow = () => new Promise((r) => setTimeout(r, 60));
+  const asked = { n: 0 };
+  globalThis.fetch = async (url, { signal }) => {
+    asked.n++;
+    let left = 8;
+    const body = new ReadableStream({
+      async pull(c) {
+        if (url === "/waits" && left === 8) await Promise.race([hang(signal), new Promise((r) => setTimeout(r, 400))]);
+        else await Promise.race([hang(signal), slow()]);
+        if (left--) c.enqueue(bytes(10));
+        else c.close();
+      },
+    });
+    return new Response(body);
+  };
+  const got = await Promise.all([download("/a", undefined, { waitMs: 1, silentMs: 300 }), download("/waits", undefined, { waitMs: 1, silentMs: 300 })]);
+  ok(got.every((b) => b.byteLength === 80) && asked.n === 2, `a slow file, and one that waits for its turn behind it, are left to finish (${asked.n} asked)`);
+}
+{
+  const asked = serve({ size: 10, parts: [4] }, { size: 10, parts: [10] });
+  ok((await download("/a", undefined, quick)).byteLength === 10 && asked.n === 2, "a file that ends too early is asked for again");
+}
+{
   const asked = serve(404);
   ok(/404/.test(await fails(download("/a", undefined, quick))) && asked.n === 1, "a missing file is not asked for twice");
 }

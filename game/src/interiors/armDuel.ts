@@ -75,7 +75,8 @@ export class ArmDuel {
   /** the host's own sum at each of its pushes, so both sides are judged at the same moment of their own pull */
   private hostPulls: { t: number; sum: number }[] = [];
   private guestMarks = 0;
-  private guestFirstMark = 0;
+  /** when the guest's GO would have been heard here, by the least held up of its reports */
+  private guestGo = 0;
   /** how long the guest had pulled, by its own clock, when it sent the newest report */
   private guestTime = 0;
   private lead = 0;
@@ -305,7 +306,8 @@ export class ArmDuel {
 
   private begin(o: Pick<Bout, "host" | "run" | "bet" | "guest" | "role">, self: number, now: number): void {
     this.bout = { ...o, self, born: now, gripAt: 0, hostPull: 0, guestPull: 0, heardHost: now, heardGuest: now, winner: 0, secs: 0, overAt: 0, yieldedAt: 0 };
-    this.lead = this.lastMark = this.guestMarks = this.guestFirstMark = this.guestTime = 0;
+    this.lead = this.lastMark = this.guestMarks = this.guestTime = 0;
+    this.guestGo = Infinity;
     this.hostPulls.length = 0;
   }
 
@@ -315,10 +317,10 @@ export class ArmDuel {
     b.heardGuest = now;
   }
 
-  /** The guest's first report leaves at its GO, which comes later than the host's by the way there; one held up on its way back is seen from the number that follow. */
+  /** The guest's first report leaves at its GO, which comes later than the host's by the way there, and the others at least MARK_EVERY_S apart. */
   private timeGuest(now: number): void {
-    if (!this.guestMarks++) this.guestFirstMark = now;
-    this.guestTime = Math.max(this.guestTime, now - this.guestFirstMark, (this.guestMarks - 1) * MARK_EVERY_S);
+    this.guestGo = Math.min(this.guestGo, now - this.guestMarks++ * MARK_EVERY_S);
+    this.guestTime = now - this.guestGo;
   }
 
   private hostSumAt(t: number): number {

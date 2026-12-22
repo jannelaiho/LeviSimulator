@@ -75,4 +75,7 @@ async function main(): Promise<void> {
   } else g.loading.hide();
 }
 
-main();
+main().catch((e) => {
+  window.firstLoadFailed?.("This browser could not start the game's 3D graphics. Close other tabs or restart the browser, then try again.");
+  throw e;
+});

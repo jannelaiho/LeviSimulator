@@ -162,7 +162,7 @@ for (const slow of [1, 2]) {
     // a phone on a lift: 0.3 to 0.8 s there and back, and every eight seconds or so nothing at all for a while
     const from = Math.random() * 8;
     const mobile = (now) => 0.15 + Math.random() * 0.25 + Math.max(0, 1.5 - ((now + from) % 8));
-    w.lag = { 1: mobile, 2: mobile };
+    w.lag = { [slow]: mobile };
     w.p[1].d.challenge(10, w.now);
     w.run(3);
     w.p[2].d.join(w.now);
@@ -388,6 +388,31 @@ for (const [gone, left] of [
   w.p[1].d.challenge(5, w.now);
   w.run(m.CHALLENGE_S + 1);
   check(w.p[1].seen.ends[0]?.why === "nobody" && !w.p[2].d.bout, "a challenge nobody takes ends by itself");
+}
+for (const held of [1, 3]) {
+  let hostWins = 0;
+  for (let k = 0; k < 1000; k++) {
+    const w = started(1, 2);
+    const until = w.now + 1.5 + held;
+    w.lag[2] = (now) => Math.max(LAG, until - now);
+    w.run(1.5);
+    w.run(50, (i) => {
+      if (i % 10 === 0) for (const id of [1, 2]) w.p[id].d.push([0.025, 0.085, 0.13][Math.floor(Math.random() * 3)], w.now);
+    });
+    if (w.p[1].seen.ends[0].kind === "won") hostWins++;
+  }
+  check(hostWins > 400 && hostWins < 600, `a stall of ${held} s right at GO favours neither (host ${hostWins} of 1000)`);
+}
+{
+  const w = started(1, 2);
+  w.run(2);
+  w.run(m.PULL_MAX_S + 6, pulls(w, { 1: 0.085, 2: 0.085 }));
+  w.p[1].d.challenge(0, w.now);
+  w.run(1);
+  w.p[2].d.join(w.now);
+  w.run(3);
+  w.run(12, pulls(w, { 1: 0.02, 2: 0.13 }));
+  check(w.p[2].seen.ends[1]?.kind === "won", "nothing of the first bout counts in a rematch");
 }
 {
   const w = started(1, 2);

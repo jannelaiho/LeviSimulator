@@ -10,13 +10,10 @@ Date.now = () => now;
 
 const { Room, SNOW_QID } = await loadRoom(`export { SNOW_QID } from "./src/snowball/proto.ts";`);
 
-const player = () => ({
-  a: { id: 7, nick: "Aino", s: null, rx: 0 },
-  stateTok: 150,
-  stateT: now,
-  strikes: 0,
-  strikeT: now,
-});
+const player = () => {
+  const r = Object.assign(Object.create(Room.prototype), { conns: new Map() });
+  return r.conn({ deserializeAttachment: () => ({ id: 7, nick: "Aino", s: null, rx: 0 }) });
+};
 const ws = { closed: 0, close: () => ws.closed++ };
 const room = Object.assign(Object.create(Room.prototype), { st: { f: () => {} }, scheduleFlush: () => {} });
 const at = (x) => ["s", x, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, ""];
@@ -24,11 +21,11 @@ const at = (x) => ["s", x, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, ""];
 {
   const c = player();
   for (let stall = 0; stall < 40; stall++) {
-    now += 12_000;
-    for (let i = 0; i < 60; i++) room.onState(ws, c, at(stall * 1000 + i), now);
-    if (c.a.s?.[0] !== stall * 1000 + 59) break;
+    now += 24_000;
+    for (let i = 0; i < 120; i++) room.onState(ws, c, at(stall * 1000 + i), now);
+    if (c.a.s?.[0] !== stall * 1000 + 119) break;
   }
-  ok(c.a.s?.[0] === 39_059, `after a stall the place that arrived last is the one the others see (${c.a.s?.[0]})`);
+  ok(c.a.s?.[0] === 39_119, `after a stall the place that arrived last is the one the others see (${c.a.s?.[0]})`);
   ok(c.strikes === 0 && !ws.closed, "a player whose connection keeps stalling is not thrown out");
 }
 {
@@ -50,7 +47,7 @@ const at = (x) => ["s", x, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, ""];
 }
 {
   const q = questRoom(Room, { questTok: undefined, questT: undefined, a: { id: 7, nick: "Aino", tok: 1, s: at(0).slice(1) } });
-  for (let i = 0; i < 18; i++) q.say("prog", SNOW_QID, [1, 0, 0, 0, 0, 0, 0, i]);
-  ok(q.sent.length === 18, `shared messages held up for five seconds all reach the others (${q.sent.length} of 18)`);
+  for (let i = 0; i < 23; i++) q.say("prog", SNOW_QID, [1, 0, 0, 0, 0, 0, 0, i]);
+  ok(q.sent.length === 23, `shared messages held up for six seconds all reach the others (${q.sent.length} of 23)`);
 }
 if (bad) process.exit(1);

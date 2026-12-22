@@ -1,15 +1,24 @@
 import { defineFeature } from "../features/context";
+import { senderNear } from "../net/heard";
 import { driveOf } from "../sim/vehicleBase";
 import { LeftCars, LEFTCAR_QID } from "./leftCars";
 import { standLeftCars } from "./leftCarStand";
 
 const CHECK_S = 0.4;
+const TAKER_M = 150;
 
 export default defineFeature("leftcars", {
   after: ["net", "quests"],
   mount(ctx) {
     const net = ctx.get("net");
-    const cars = new LeftCars((op, data) => net.sendQuest(op, LEFTCAR_QID, data));
+    const cars = new LeftCars(
+      (op, data) => net.sendQuest(op, LEFTCAR_QID, data),
+      Math.random,
+      (from, at) => {
+        const car = "mine" in at ? driveOf(ctx.state()).vehicles.find((v) => v.id === at.mine) : at;
+        return !car || senderNear(net.remotes.map, from, car.x, car.z, TAKER_M);
+      },
+    );
     const prevWelcome = net.onWelcome;
     net.onWelcome = (room, resumed) => {
       prevWelcome?.(room, resumed);

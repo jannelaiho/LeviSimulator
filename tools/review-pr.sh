@@ -16,8 +16,9 @@ The review must carry the lines "Verdict: no blocking findings" (or "Verdict: bl
 "Independent agent review: <who>", each on its own line; post refuses it otherwise.
 A review without the heading "## Independent review of <hash>" gets it for the pull request's current head,
 unless it is Markdown that names other commits and not that head. A heading that is there must name that head (7 or more hex digits);
-post refuses a review written for an older commit, because the merge gate reads the latest review. --force
-skips that check, for a review that really covers the head although its heading names another commit.
+post refuses a review written for an older commit, because the merge gate reads the latest review. A review of an
+older commit of the branch is accepted, and the output says so, when only main was merged in since: the change against
+main is then the same (as tools/open-pr.sh leaves a claude/… branch). --force skips that check, for a review that really covers the head although its heading names another commit.
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
 A review of a pull request based on another branch than main gets a last line naming the commit it was compared with,
 which lets tools/merge-pr.sh keep the review after the parent is merged.
@@ -44,6 +45,19 @@ default_repo() {
   [ -n "$repo" ] || repo=$(sh "$(dirname "$0")/role.sh" --print-repo) ||
     fail "the canonical repository could not be read (see above); pass --repo OWNER/REPO, or run this again if GitHub was down"
   case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
+}
+
+# only_main_since REVIEWED HEAD: REVIEWED is an ancestor of HEAD and both make the same change to main. Prints REVIEWED in full.
+only_main_since() {
+  old=$(git rev-parse -q --verify "$1^{commit}" 2>/dev/null) || return 1
+  git merge-base --is-ancestor "$old" "$2" 2>/dev/null || return 1
+  old_patch=$(patch_of "$old") && new_patch=$(patch_of "$2") || return 1
+  [ -n "$old_patch" ] && [ "$old_patch" = "$new_patch" ] || return 1
+  printf '%s\n' "$old"
+}
+patch_of() {
+  patch_base=$(git merge-base origin/main "$1" 2>/dev/null) || return 1
+  git diff --binary "$patch_base" "$1" | git patch-id --verbatim | cut -d' ' -f1
 }
 
 mode=${1-}
@@ -180,10 +194,13 @@ case "$mode" in
     ! printf '%s\n' "$lower_text" | grep -Eq '^[[:space:]>]*#+.*review|^[[:space:]>]*([a-z-]+ ){0,3}review(ed)? (of|commit) ' || has_heading=true
     # A push can take a few seconds to show on the pull request; wait for the head the review names.
     named=$(printf '%s\n' "$lower_text" | sed -n 's/^[[:space:]]*#*[[:space:]]*independent review of `\{0,1\}\([0-9a-f]\{7,40\}\).*/\1/p' | head -n 1)
+    base_ref=$(github_retry 'read the pull request base' gh api "repos/$repo/pulls/$pr" --jq .base.ref) || exit 2
+    covers=
     tries=0
     delay=${REVIEW_PR_RETRY_DELAY:-4}
     while [ -n "$named" ] && [ "$force" != true ] && [ "$tries" -lt 3 ]; do
       case "$head_sha" in "$named"*) break ;; esac
+      [ "$base_ref" != main ] || ! covers=$(only_main_since "$named" "$head_sha") || break
       tries=$((tries + 1))
       sleep "$delay"
       head_sha=$(github_retry 'read the pull request head' gh api "repos/$repo/pulls/$pr" --jq .head.sha) || exit 2
@@ -208,11 +225,14 @@ case "$mode" in
         [ -z "$other" ] ||
           fail "the review has no heading and names $other, not the pull request head $head_sha; if it covers the head, start it with \"## Independent review of $head_sha\""
       fi
+      [ "$base_ref" != main ] || [ -z "$named" ] || covers=$(only_main_since "$named" "$head_sha") || covers=
       case "$head_sha" in
-        "$reviewed"*) ;;
-        *) fail "the review is for $reviewed but the pull request head is now $head_sha; review the new head, or pass --force if it still covers it" ;;
+        "$reviewed"*) covers= ;;
+        *) [ -n "$covers" ] || fail "the review is for $reviewed but the pull request head is now $head_sha; review the new head, or pass --force if it still covers it" ;;
       esac
     fi
+    [ -z "$covers" ] ||
+      printf 'review-pr: the review is of %s; the head %s only took in main since and makes the same change, so it is accepted\n' "$covers" "$head_sha" >&2
     # The review is posted on the pushed head; commits only on this machine were not reviewed, and a plain git push
     # to a pull request's branch has silently not arrived before.
     local_branch=$(git branch --show-current 2>/dev/null || true)
@@ -226,7 +246,6 @@ case "$mode" in
       printf 'review-pr: added the heading "%s"\n' "$heading" >&2
     fi
     # The merge gate compares a stacked pull request with what the reviewer saw, so record the base when it is not main.
-    base_ref=$(github_retry 'read the pull request base' gh api "repos/$repo/pulls/$pr" --jq .base.ref) || exit 2
     record=
     if [ "$base_ref" != main ]; then
       record=$(github_retry 'compare the head with its base' gh api "repos/$repo/compare/$base_ref...$head_sha" --jq .merge_base_commit.sha) || exit 2
@@ -239,9 +258,14 @@ case "$mode" in
     # A file that starts with { is JSON; one that does not parse is refused, never posted as text.
     if [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" = '{' ]; then
       jq -e 'type == "object"' "$review_file" >/dev/null 2>&1 || fail "$review_file starts with { but is not valid JSON"
-      jq -e --arg sha "$head_sha" '.event == "COMMENT" and .commit_id == $sha' "$review_file" >/dev/null ||
+      jq -e --arg sha "$head_sha" --arg covers "$covers" '.event == "COMMENT" and (.commit_id == $sha or ($covers != "" and .commit_id == $covers))' "$review_file" >/dev/null ||
         fail "the JSON review must have \"event\": \"COMMENT\" and \"commit_id\": \"$head_sha\" (the current head)"
-      payload=$(jq --arg heading "$heading" --arg record "$record" "$complete .body |= complete" "$review_file") ||
+      if [ -n "$covers" ]; then
+        jq -r '.comments // [] | .[].path' "$review_file" | sort -u | while IFS= read -r path; do
+          git diff --quiet "$covers" "$head_sha" -- ":(top,literal)$path" || exit 1
+        done || fail "main also changed a file this review comments on, so its line numbers may be off on the new head; move them to the lines of $head_sha and name that commit"
+      fi
+      payload=$(jq --arg sha "$head_sha" --arg heading "$heading" --arg record "$record" "$complete .commit_id = \$sha | .body |= complete" "$review_file") ||
         fail "could not prepare the review"
     else
       payload=$(jq -Rs --arg sha "$head_sha" --arg heading "$heading" --arg record "$record" \

@@ -23,6 +23,8 @@ export interface Heli {
   padPose: Pose | null;
   /** takes the pad's helicopter away while a player flies it themselves (true), and puts it back on the pad (false) */
   lend(out: boolean): void;
+  /** hides the pad's parked helicopter while another player's stands in its place */
+  giveWay(on: boolean): void;
   readonly riding: boolean;
   selfFly: { label: string; price: number; start(s: SimState): boolean } | null;
 }
@@ -109,6 +111,7 @@ interface Hs {
   rpm: number;
   atHome: boolean;
   lent: boolean;
+  gaveWay: boolean;
 }
 
 function findPadSite(ctx: AppContext, place: NonNullable<AppContext["world"]["placement"]>): Site | null {
@@ -186,7 +189,7 @@ function fly(k: Hs, s: SimState, origin: "pad" | "airport"): boolean {
   const { ctx, padPose, top } = k;
   if (k.run) return false;
   // the airport counter has taken its fare already, so the helicopter comes from elsewhere then
-  if (k.lent) k.heli.group.visible = true;
+  if (k.lent || k.gaveWay) k.heli.group.visible = true;
   if (origin === "pad") {
     if (s.stats.money < FARE.pad) return false;
     s.stats.money -= FARE.pad;
@@ -272,6 +275,7 @@ const onSky = (k: Hs, fr: FrameInfo): void => {
   if (!k.atHome && !k.lent && ctx.camera.position.distanceTo(heli.group.position) > HOME_M) {
     put(k, k.padPose);
     k.atHome = true;
+    heli.group.visible = !k.gaveWay;
   }
 };
 
@@ -321,7 +325,7 @@ export default defineFeature("heli", {
     const profiles = ctx.get("profiles");
     const top0 = ((p) => (p ? { x: p[0], z: p[1] } : null))(heliLanding(ctx.world.features.lifts));
     const place = ctx.world.placement;
-    const handle: Heli = { pad: null, padPose: null, lend: () => {}, riding: false, selfFly: null };
+    const handle: Heli = { pad: null, padPose: null, lend: () => {}, giveWay: () => {}, riding: false, selfFly: null };
     if (!top0 || !place) return handle;
     const site = findPadSite(ctx, place);
     if (!site) return handle;
@@ -355,6 +359,7 @@ export default defineFeature("heli", {
       rpm: 0,
       atHome: true,
       lent: false,
+      gaveWay: false,
     };
     put(k, padPose);
     handle.pad = { x: site.x, z: site.z };
@@ -366,6 +371,11 @@ export default defineFeature("heli", {
       put(k, padPose);
       k.atHome = true;
       k.rpm = 0;
+      heli.group.visible = !k.gaveWay;
+    };
+    handle.giveWay = (on) => {
+      k.gaveWay = on;
+      if (k.atHome && !k.lent) heli.group.visible = !on;
     };
     Object.defineProperty(handle, "riding", { get: () => !!k.run });
     ctx.world.root.add(group);

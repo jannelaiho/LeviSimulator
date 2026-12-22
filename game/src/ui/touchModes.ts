@@ -110,10 +110,9 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc:is([data-m=derby],[data-m=conga],[data-m=crashed]) .tc-h{display:none!important}
 .tc[data-m=gun] .b.tc-h{right:26px;bottom:calc(112px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))}
 .tc[data-m=gun] .tc-h .cap{font-size:11px}
-.tc[data-m=drive] .b.tc-h{right:calc(232px*var(--u));bottom:calc(26px*var(--u));width:calc(58px*var(--u));height:calc(58px*var(--u));border-radius:16px}
+.tc[data-m=drive] .b.tc-h{right:calc(232px*var(--u));bottom:6px;width:calc(72px*var(--u));height:44px;padding:2px 0 0;border-radius:12px}
 .tc[data-m=drive] .tc-h .cap{font-size:11px}
-.tc[data-m=drive] .b.tc-c{right:calc(26px + 126px*var(--u));bottom:calc(190px*var(--u));padding:0 8px;font-size:11px!important;letter-spacing:0;border-radius:12px;opacity:.92}
-.tc[data-m=drive][data-drive-action=context] .b.tc-c{right:calc(26px + 168px*var(--u))}
+.tc[data-m=drive] .b.tc-c{right:calc(232px*var(--u));bottom:56px;width:calc(72px*var(--u));padding:0;font-size:11px!important;letter-spacing:0;border-radius:12px} /* low enough to leave the middle of the view clear */
 /* ---- extra buttons (only in their mode) */
 .tc .x3{display:none}
 .tc .b.x3{}

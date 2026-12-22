@@ -77,9 +77,9 @@ for (const q of [...QUESTS, ...STEP_QUESTS, ...FINALES, ...FINALES_MORE])
 for (const text of [def("butt_slide").pitch, ...def("butt_slide").steps])
   ok(text.includes("Shift+C") && touchText(text).includes("the bag: Butt-slide"), "Bum boarding says how to sit down, with the keys and on a phone");
 
-const park = { x: 7, z: 9 };
+const park = { x: 7, z: 9, label: "Junior Park (jumps)", icon: "🛹" };
 ok(def("backflip").target(run(), ctx({ places: { funPark: park } })).x === 7, "Send it points to the jumps");
-ok(def("backflip").target(run(), ctx({ places: { funPark: null } })) === null, "Send it points nowhere without a Fun Park");
+ok(def("backflip").target(run(), ctx({ places: { funPark: null } })) === null, "Send it points nowhere without a jump park");
 ok(def("style_points").target(run({ n: 70 }), ctx({ places: { funPark: park } })) === null, "Style points stops pointing once a trick has scored");
 
 const selfie = def("selfie");

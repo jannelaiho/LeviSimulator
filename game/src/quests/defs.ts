@@ -116,7 +116,7 @@ export interface QuestPlaces {
   blackPistes: Set<string>;
   bars: { x: number; z: number; id: string }[];
   gondolaTop: Pt2;
-  funPark: Pt2 | null;
+  funPark: Target | null;
   village: Pt2;
 }
 
@@ -191,7 +191,7 @@ export const handsFull = (c: QCtx): string => (c.s.carry?.hand?.sips ? "your han
 const giverT = (c: QCtx, id: GiverId, icon = "❗"): Target => ({ ...c.giver(id), label: `Talk to ${GIVERS[id].name}`, icon });
 export const REINDEER_PACE = 8;
 export const lostT = (r: QuestRun, name: string, icon: string): Target => ({ x: r.x, z: r.z, label: `${name} (go back for him)`, icon });
-const funParkT = (_r: QuestRun, c: QCtx): Target | null => (c.places.funPark ? { ...c.places.funPark, label: "Fun Park (jumps)", icon: "🛹" } : null);
+const funParkT = (_r: QuestRun, c: QCtx): Target | null => c.places.funPark;
 const inVenue = (s: SimState, id: string) => s.player.venueId === id || (!!s.interior?.id && s.interior.id.split(":")[0] === id);
 
 const happyHourAhead = (s: SimState): boolean => hourOfDay(s) >= 12 && hourOfDay(s) < 17;

@@ -1,5 +1,6 @@
 import { highWeather } from "../world/stormVisual";
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { audio } from "../audio";
 import { Rng } from "../npc/rng";
@@ -269,6 +270,7 @@ export class Aurora {
       side: THREE.DoubleSide,
       fog: false,
     });
+    artMaterial("eventAurora", this.mat);
     this.mesh = new THREE.Mesh(this.geometry(), this.mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -997;

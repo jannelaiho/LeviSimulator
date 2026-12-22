@@ -18,6 +18,7 @@ export interface Room extends Rect {
   wall: string;
   ceil: string;
   logs?: boolean;
+  carpet?: boolean;
   outdoor?: boolean;
   closed?: boolean;
 }

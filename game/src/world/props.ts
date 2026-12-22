@@ -5,6 +5,7 @@ import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
+import { artMaterial, artModel } from "../art/hooks";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -2891,6 +2892,7 @@ float bankNoise(vec2 p) {
       );
     };
     flameMat.customProgramCacheKey = () => "flame";
+    artMaterial("flames", flameMat);
     return flameMat;
   }
 
@@ -2995,7 +2997,11 @@ const P = {
     return (seed: number, detailed: boolean) => {
       const k = detailed ? seed + 10 : seed;
       let p = cache.get(k);
-      if (!p) cache.set(k, (p = detailed ? winterSpruce(100 + seed) : spruceProto(5, 100 + seed)));
+      if (!p) {
+        const art = artModel("villageSpruce")?.(seed);
+        p = art ? new Proto([{ geo: art, color: C("#ffffff"), vertexColors: true }]) : detailed ? winterSpruce(100 + seed) : spruceProto(5, 100 + seed);
+        cache.set(k, p);
+      }
       return p;
     };
   })(),

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { lowGradeUniforms } from "./lowGrade";
 
 const R = 80;
@@ -117,6 +118,7 @@ export class Aurora {
       side: THREE.DoubleSide,
       fog: false,
     });
+    artMaterial("aurora", this.mat);
     this.mesh = new THREE.Mesh(this.geometry(), this.mat);
     this.mesh.name = "aurora";
     this.mesh.frustumCulled = false;

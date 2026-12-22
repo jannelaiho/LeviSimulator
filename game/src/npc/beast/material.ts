@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../../art/hooks";
 import { BONES } from "./data";
 
 export const COAT_COLORS = 8;
@@ -67,6 +68,7 @@ export function beastMaterial(bones: { value: THREE.Texture | null }, glow: { va
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uBeastGlow;");
   };
   m.customProgramCacheKey = () => "beast";
+  artMaterial("animals", m);
   return m;
 }
 

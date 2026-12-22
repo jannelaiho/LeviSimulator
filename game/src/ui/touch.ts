@@ -89,6 +89,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc.on{display:block}
 .tc .b{position:absolute;pointer-events:auto;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--plate);color:var(--paper);
   font:600 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;min-width:44px;height:44px;padding:3px 10px 0;white-space:nowrap;touch-action:none}
+.tc .b *{pointer-events:none} /* a finger on an icon that is swapped mid-press would never send its touchend to the button */
 .tc .b.dn{background:var(--sign);color:var(--ink)}
 .tc .b.round{border-radius:50%;padding:3px 0 0}
 .tc .b .k{display:inline-block;min-width:20px;padding:2px 4px 0;margin-right:8px;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:600 15px/17px var(--f-display);text-align:center}

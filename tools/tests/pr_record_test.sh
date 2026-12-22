@@ -23,6 +23,7 @@ else echo "SUITE FAILED: tests: 1 passed, 1 failed, 0 skipped; failed checks: li
 exit "${E2E_RC:-0}"
 EOF
 printf '#!/bin/sh\necho "${SELECTION:-smoke}"\n' >"$repo/game/tests/e2e/affected.sh"
+printf 'console.log("art " + process.argv.slice(2).join(" "));\nprocess.exit(Number(process.env.ART_RC ?? 0));\n' >"$repo/game/tests/e2e/art-shaders.mjs"
 printf 'one\n' >"$repo/game/a.ts"
 chmod +x "$repo/tools/"*.sh "$repo/game/tests/e2e/affected.sh"
 git -C "$repo" add . && git -C "$repo" commit -q -m initial
@@ -65,6 +66,8 @@ posted() { grep -qx posted "$STAGES"; }
 
 CHECK_RC=1 run 1 'test:pr: T0 FAILED'
 ! posted && { grep -Fq "record: not posted (the run did not pass)" "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }; }
+ART_RC=1 run 1 'test:pr: art style shaders FAILED'
+! posted && ! grep -q '^e2e' "$STAGES" && grep -Fxq 'art --since origin/main' "$tmp/out"
 E2E_RC=1 run 1 'test:pr: E2E tests FAILED'
 ! posted && grep -Fq 'E2E (smoke): FAILED: tests: 1 passed, 1 failed' "$tmp/out"
 [ ! -s "$POSTED" ]

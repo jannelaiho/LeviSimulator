@@ -13,6 +13,7 @@ Usage:
   tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX] [--log FILE]
 
 The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; --force runs it) and the affected E2E tests plus smoke once for the pull request.
+Between them it compiles every art style's shaders in a browser, when a changed file can affect them (game/tests/e2e/art-shaders.mjs, about 40 seconds).
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke. When a rebase left REVIEWED_SHA
   outside the history, the commit on the branch with the same patch stands in for it; with none, the run stops.
@@ -245,6 +246,15 @@ if [ "$t0_state" = FAILED ]; then
   exit 1
 fi
 [ "$game_changed" = true ] || unit_state='passed (tools tests, in T0)'
+
+# The unit tests never compile a shader, so a changed one can break an art style unseen.
+if [ "$game_changed" = true ]; then
+  say 'test:pr: art style shaders'
+  if ! (cd "$root/game" && node tests/e2e/art-shaders.mjs --since "$base"); then
+    summary 'test:pr: art style shaders FAILED (see above)'
+    exit 1
+  fi
+fi
 
 # The E2E run's output is kept to find the tests that failed in the pool and passed on their one rerun, alone.
 e2e_log=$(mktemp)

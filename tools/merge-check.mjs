@@ -231,7 +231,7 @@ async function main(argv) {
         [tools, toolsTests],
       ]) {
         const found = some.length ? await checks(some)() : {};
-        const redo = some.filter((t) => t in found && onMain.has(t));
+        const redo = Object.keys(found).filter((t) => onMain.has(t));
         failed = { ...failed, ...(await branchsFault(found, redo.length ? checks(redo) : async () => ({}))) };
       }
     const names = Object.keys(failed);

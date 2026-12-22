@@ -206,7 +206,7 @@ export class FrozenCar {
       app: "maps",
       key: "frozencar",
       text: "A tourist's car won't start in the cold",
-      alert: { title: "Car won't start at −30", x: c.x, z: c.z },
+      alert: { title: "Car won't start at −30", x: c.x, z: c.z, still: () => this.car === c },
     });
     return true;
   }

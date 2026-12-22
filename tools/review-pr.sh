@@ -11,11 +11,11 @@ Usage:
 
 --review-file is either the review as JSON ({"commit_id": "<head sha>", "event": "COMMENT", "body": "...",
 "comments": [...]}, for findings on lines) or just the summary as Markdown, which is posted as a COMMENT on the
-current head. Write it to a file with a quoted heredoc (<<'EOF') so backticks are not run by the shell.
+current head (--body-file is another name for it). Write it to a file with a quoted heredoc (<<'EOF') so backticks are not run by the shell.
 The review must carry the lines "Verdict: no blocking findings" (or "Verdict: blocking findings") and
 "Independent agent review: <who>", each on its own line; post refuses it otherwise.
 A review without the heading "## Independent review of <hash>" gets it for the pull request's current head,
-unless it is Markdown that names another commit. A heading that is there must name that head (7 or more hex digits);
+unless it is Markdown that names other commits and not that head. A heading that is there must name that head (7 or more hex digits);
 post refuses a review written for an older commit, because the merge gate reads the latest review. --force
 skips that check, for a review that really covers the head although its heading names another commit.
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
@@ -134,8 +134,8 @@ case "$mode" in
           force=true
           shift
           ;;
-        --review-file)
-          [ "$#" -ge 2 ] || fail "--review-file requires a path"
+        --review-file|--body-file)
+          [ "$#" -ge 2 ] || fail "$1 requires a path"
           review_file=$2
           shift 2
           ;;
@@ -198,12 +198,15 @@ case "$mode" in
         fail "the heading of the review does not name a commit as \"## Independent review of <hash>\"; the head is $head_sha. If the review covers it, write that heading or leave the heading out and it is added"
       # A Markdown review carries no commit_id, so without a heading any other commit it names may be the one it covers.
       if [ -z "$reviewed" ] && [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" != '{' ]; then
+        other=
         for hash in $(printf '%s\n' "$lower_text" | grep -v '^<!-- reviewed against: ' | tr -c '0-9a-z' '\n' | grep -Ex '[0-9a-f]{7,40}' || true); do
           case "$head_sha" in
-            "$hash"*) ;;
-            *) fail "the review has no heading and names $hash, not the pull request head $head_sha; if it covers the head, start it with \"## Independent review of $head_sha\"" ;;
+            "$hash"*) other=; break ;;
+            *) other=${other:-$hash} ;;
           esac
         done
+        [ -z "$other" ] ||
+          fail "the review has no heading and names $other, not the pull request head $head_sha; if it covers the head, start it with \"## Independent review of $head_sha\""
       fi
       case "$head_sha" in
         "$reviewed"*) ;;

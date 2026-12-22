@@ -508,6 +508,10 @@ export class YetiGlue implements ShareHost {
     this.rig.root.visible = true;
   }
 
+  get rumoured(): boolean {
+    return this.zones.length > 0 && this.rumourLeft > RUMOUR_FADE_S;
+  }
+
   rumour(): boolean {
     this.remove();
     const ok = this.startRumour(this.lastPx, this.lastPz);
@@ -543,7 +547,7 @@ export default defineFeature("yeti", {
           app: "maps",
           key: "yeti.rumour",
           text: at ? `Something mystical is going on near ${at}` : "Something mystical is going on up on the fell",
-          alert: { title: "Something is moving on the fell", x, z },
+          alert: { title: "Something is moving on the fell", x, z, still: () => yeti.rumoured },
         });
       },
     });

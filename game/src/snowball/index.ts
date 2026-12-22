@@ -32,6 +32,7 @@ import { CamSnow, Splats } from "./splats";
 import { Reactions } from "./reactions";
 import { Forts } from "./forts";
 import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight";
+import { FightSync } from "./history";
 import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
 import { filmPlaying } from "../cutscene/holdSkip";
@@ -84,6 +85,7 @@ export class SnowballGlue {
   readonly balls: Balls;
   readonly splats: Splats;
   readonly fight: Fight;
+  private sync: FightSync;
   readonly forts: Forts;
   builtForts: BuiltFortTarget | null = null;
   readonly reactions: Reactions;
@@ -157,6 +159,15 @@ export class SnowballGlue {
       },
       say: (t, x, y, z) => o.npcs.say(t, x, y, z),
     });
+    this.sync = new FightSync({
+      fight: this.fight,
+      now: () => this.now(),
+      selfId: () => this.selfId(),
+      online: () => o.net.client.isOnline,
+      others: () => o.net.remotes.map,
+      send: (op, data) => this.send(op, FIGHT_QID, data, 1),
+      sent: () => !this.queue.length,
+    });
     this.fight.onResult = (m, won, draw, hits) => this.result(m, won, draw, hits);
     this.fight.onLine = (text, kind) => o.toast(text, kind);
     this.balls = new Balls({
@@ -223,13 +234,13 @@ export class SnowballGlue {
 
   private tok = 4;
   private tokT = 0;
-  private queue: { op: string; qid: string; data: number[]; until: number }[] = [];
+  private queue: { op: string; qid: string; data: (number | string)[]; until: number }[] = [];
   private refill(): void {
     const t = performance.now();
     this.tok = Math.min(4, this.tok + ((t - (this.tokT || t)) / 1000) * 2.2);
     this.tokT = t;
   }
-  private send(op: string, qid: string, data: number[], prio: 0 | 1): boolean {
+  private send(op: string, qid: string, data: (number | string)[], prio: 0 | 1): boolean {
     if (!this.o.net.client.isOnline) return false;
     this.refill();
     if (this.queue.length === 0 && this.tok >= (prio ? 1 : 2.5)) {
@@ -297,9 +308,16 @@ export class SnowballGlue {
     remoteToss.pose = (id, p) => this.remotePose(id, p) ?? prevRemote?.(id, p) ?? null;
     o.net.listenQuest(SNOW_QID, (id, _nick, op, data) => this.recvSnow(id, op, data));
     o.net.listenQuest(FIGHT_QID, (id, _nick, op, data) => {
-      if (id !== o.net.selfId && Array.isArray(data) && data.every((v) => typeof v === "number"))
-        this.fight.receive(id, op, data as number[], (t) => unwrapT(t, this.now()));
+      if (id === o.net.selfId || !Array.isArray(data)) return;
+      const unwrap = (t: number) => unwrapT(t, this.now());
+      if (this.sync.receive(id, op, data as (number | string)[], unwrap)) return;
+      if (data.every((v) => typeof v === "number")) this.fight.receive(id, op, data as number[], unwrap);
     });
+    const prevWelcome = o.net.onWelcome;
+    o.net.onWelcome = (room, resumed) => {
+      prevWelcome?.(room, resumed);
+      this.sync.welcome(room, resumed);
+    };
   }
 
   private registerActions(): void {
@@ -697,7 +715,7 @@ export class SnowballGlue {
       p.vz += fz * k * 0.5;
     }
     const fl = Math.max(0, Math.min(150, Math.round((b.steps * H * 1000) / 50)));
-    const tHit = b.t0 + fl * 50;
+    const tHit = Math.round(b.t0) + fl * 50;
     const m = this.myMatch();
     const now = this.now();
     if (m && this.fight.roundAt(m, tHit) >= 0 && b.npc !== -2) {
@@ -1136,6 +1154,7 @@ export class SnowballGlue {
     this.flushQueue();
     if (!paused) {
       this.scheduled(s);
+      this.sync.update(step);
       this.fight.update(step);
       this.balls.update(now);
     }

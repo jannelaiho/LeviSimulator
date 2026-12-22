@@ -2,9 +2,11 @@ import type { World } from "../types";
 import type { SimState } from "../sim";
 import type { FlipState, VehicleState } from "../sim/driveTypes";
 import { driveOf } from "../sim/vehicle";
+import { isMoving } from "../sim/vehicleBase";
 import type { Net } from "../net";
 import { PK, wireToYaw, yawToWire, type WireParked } from "../net/protocol";
 import { propsRegistry } from "../world/props";
+import { PROP_KIND } from "./propKinds";
 import type { DriveSystem } from ".";
 
 const SEND_MS = 100;
@@ -28,7 +30,7 @@ function wireOf(propId: number, v: VehicleState): WireParked {
   const q = (k: number) => Math.max(0, Math.min(100, Math.round((dn[k] ?? 0) * 100)));
   const bu = v.bumper ?? [0, 0];
   let flags = 0;
-  if (v.loose || (v.flip && !v.flip.rest) || v.air) flags |= PK.moving;
+  if (isMoving(v)) flags |= PK.moving;
   if ((v.alarm ?? 0) > 0) flags |= PK.alarm;
   if (v.flip) flags |= PK.flip;
   if (v.airbag) flags |= PK.airbag;
@@ -72,6 +74,11 @@ export class ParkedSync {
     return t;
   }
 
+  /** Mine to report while I drive it and until I have said where it came to rest; after that it is a parked car like any other. */
+  private mine(v: VehicleState, current: number): boolean {
+    return v.id === current || !!this.tracks.get(v.propId)?.driving;
+  }
+
   private receive(owner: number, p: WireParked): void {
     this.stats.recv++;
     const t = this.track(p[0]);
@@ -104,7 +111,7 @@ export class ParkedSync {
     this.tok = Math.min(20, this.tok + dt * 12);
     const seen = new Set<number>();
     if (this.drive.netTaken.size) {
-      const drop = d.vehicles.filter((v) => v.propId >= 0 && this.drive.netTaken.has(v.propId) && !v.entered && v.id !== d.current);
+      const drop = d.vehicles.filter((v) => v.propId >= 0 && this.drive.netTaken.has(v.propId) && !this.mine(v, d.current));
       if (drop.length) {
         d.vehicles = d.vehicles.filter((v) => !drop.includes(v));
         d.taken = d.taken.filter((id) => !drop.some((v) => v.propId === id));
@@ -113,7 +120,7 @@ export class ParkedSync {
     for (const v of d.vehicles) {
       if (v.propId < 0) continue;
       seen.add(v.propId);
-      if (v.entered || v.id === d.current) {
+      if (this.mine(v, d.current)) {
         this.sendTaken(v, v.id === d.current, online);
         continue;
       }
@@ -148,7 +155,8 @@ export class ParkedSync {
         continue;
       }
       const it = propsRegistry.current?.takeables()[propId];
-      if (!it || (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile")) {
+      const kind = it && PROP_KIND[it.kind];
+      if (!kind) {
         t.target = null;
         continue;
       }
@@ -157,8 +165,8 @@ export class ParkedSync {
       const away = Math.hypot(tx - it.x, tz - it.z) > 12;
       if (Math.hypot((away ? tx : it.x) - p.x, (away ? tz : it.z) - p.z) > WAKE_RANGE || this.time - t.wakeAt < 2) continue;
       t.wakeAt = this.time;
-      if (away) this.drive.queueDrive({ a: "wakeProp", propId, kind: it.kind, x: tx, z: tz, yaw: wireToYaw(t.target[3]), color: it.color });
-      else this.drive.queueDrive({ a: "wakeProp", propId, kind: it.kind, x: it.x, z: it.z, yaw: it.yaw + Math.PI, color: it.color });
+      if (away) this.drive.queueDrive({ a: "wakeProp", propId, kind, x: tx, z: tz, yaw: wireToYaw(t.target[3]), color: it.color });
+      else this.drive.queueDrive({ a: "wakeProp", propId, kind, x: it.x, z: it.z, yaw: it.yaw + Math.PI, color: it.color });
     }
   }
 
@@ -166,7 +174,7 @@ export class ParkedSync {
     const t = this.track(v.propId);
     if (!online || this.tok < 1 || this.time - t.sentAt < SEND_MS / 1000) return;
     if (driving === !!t.driving) return;
-    if (!driving && (Math.abs(v.speed) > 0.1 || v.rolling || v.loose || v.air)) return;
+    if (!driving && isMoving(v)) return;
     const w = wireOf(v.propId, v);
     w[8] &= ~(PK.moving | PK.alarm);
     if (driving) w[8] |= PK.taken;

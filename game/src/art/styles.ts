@@ -19,8 +19,8 @@ const MAX_CRASHES = 2;
 
 export const ART_STYLES: readonly ArtChoice[] = [
   { id: "anime", name: "Anime", ready: true, load: () => import("./anime") },
-  { id: "kunta", name: "Kunta", ready: false, load: () => import("./kunta") },
   { id: "manga", name: "Manga cartoon", ready: true, load: () => import("./manga") },
+  { id: "kunta", name: "Kunta", ready: false, load: () => import("./kunta") },
 ];
 
 export function pickStyle(search: string, saved: string | null, styles = ART_STYLES): ArtChoice | null {

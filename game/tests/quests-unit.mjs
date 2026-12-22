@@ -4,7 +4,9 @@ import { build } from "esbuild";
 const out = await build({
   stdin: {
     contents: `
-      export { QUEST_BY_ID } from "./src/quests/defs.ts";
+      export { QUESTS, QUEST_BY_ID } from "./src/quests/defs.ts";
+      export { STEP_QUESTS } from "./src/legend/steps.ts";
+      export { touchText } from "./src/ui/touchTexts.ts";
       export { FINALES } from "./src/legend/finales.ts";
       export { FINALES_MORE } from "./src/legend/finales-more.ts";
       export { applyCommand } from "./src/sim/commands.ts";
@@ -21,7 +23,7 @@ const out = await build({
 });
 installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { QUEST_BY_ID, FINALES, FINALES_MORE, applyCommand, newState } = M;
+const { QUESTS, QUEST_BY_ID, STEP_QUESTS, touchText, FINALES, FINALES_MORE, applyCommand, newState } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -67,6 +69,18 @@ for (const [id, step, name] of [
     `${id} step ${step + 1}: the tracker says so`,
   );
 }
+
+const NAMES_KEY = /(?<![\p{L}\p{N}.'’])(?:[B-HJ-Z]|Shift|Space)(?![\p{L}\p{N}'’])/u;
+for (const q of [...QUESTS, ...STEP_QUESTS, ...FINALES, ...FINALES_MORE])
+  for (const text of [q.pitch, ...q.steps])
+    if (NAMES_KEY.test(text)) ok(!NAMES_KEY.test(touchText(text)), `${q.id} names no key on a phone: "${touchText(text)}"`);
+for (const text of [def("butt_slide").pitch, ...def("butt_slide").steps])
+  ok(text.includes("Shift+C") && touchText(text).includes("the bag: Butt-slide"), "Bum boarding says how to sit down, with the keys and on a phone");
+
+const park = { x: 7, z: 9 };
+ok(def("backflip").target(run(), ctx({ places: { funPark: park } })).x === 7, "Send it points to the jumps");
+ok(def("backflip").target(run(), ctx({ places: { funPark: null } })) === null, "Send it points nowhere without a Fun Park");
+ok(def("style_points").target(run({ n: 70 }), ctx({ places: { funPark: park } })) === null, "Style points stops pointing once a trick has scored");
 
 const selfie = def("selfie");
 ok(selfie.progress(run(), ctx({ celebAt: 1185 })) === "expected at 19:45", "Paparazzi tells when the celebrity comes");

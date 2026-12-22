@@ -1,5 +1,7 @@
+import { artOnSky, artScreen } from "../art/hooks";
 import * as THREE from "three";
-import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
+import { STYLE_L } from "../render/style";
+import { sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
 import { Jet } from "../../../places/levi/content/intro/props";
@@ -9,6 +11,7 @@ import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
 
+import { showBeasts } from "./beastShow";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "../npc/body/cast";
 import { loadBody } from "../npc/body/mesh";
@@ -39,21 +42,6 @@ sun.position.set(-3, 4, Number(q.get("sunz")) || -2);
 scene.add(sun);
 const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
-function reindeer(low: boolean, phase: number, run: number): THREE.Group {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(reindeerBody(low), mat));
-  const leg = reindeerLeg(low);
-  let k = 0;
-  for (const along of [-0.55, 0.55])
-    for (const side of [-0.22, 0.22]) {
-      const m = new THREE.Mesh(leg, mat);
-      m.position.set(side, 0.95, along);
-      m.rotation.x = run * Math.sin(phase + (k++ % 2 ? Math.PI : 0) + (along > 0 ? 0.5 : 0)) * 0.7;
-      g.add(m);
-    }
-  return g;
-}
-
 const pick = (key: string, i: number): string | undefined => q.get(key)?.split(",")[i % q.get(key)!.split(",").length];
 function dressed(l: Look, wear: string | undefined): Look {
   const feat = l.feat ?? 0;
@@ -65,12 +53,10 @@ function dressed(l: Look, wear: string | undefined): Look {
   return l;
 }
 
-const phase = Number(q.get("phase")) || 0;
-const run = Number(q.get("run")) || 0;
 const items: THREE.Object3D[] = [];
-const set = q.get("set") ?? "reindeer";
-if (set === "reindeer") {
-  items.push(reindeer(false, phase, run), reindeer(true, phase, run));
+const set = q.get("set") ?? "beasts";
+if (set === "beasts") {
+  await showBeasts(scene, q);
 } else if (set === "sleigh") {
   items.push(new THREE.Mesh(sleigh(), mat));
 } else if (set === "vehicles") {
@@ -150,7 +136,7 @@ if (set === "reindeer") {
   for (const geo of [hareGeo, foxGeo, wolverineGeo, dogGeo]) items.push(new THREE.Mesh(geo(), mat));
 }
 items.forEach((o, i) => {
-  o.position.x = (i - (items.length - 1) / 2) * (set === "reindeer" ? 4.4 : set === "vehicles" ? 5 : 1.6);
+  o.position.x = (i - (items.length - 1) / 2) * (set === "vehicles" ? 5 : 1.6);
   o.rotation.y = -Math.PI / 2 + Number(q.get("yaw") || 0.6);
   scene.add(o);
 });
@@ -158,9 +144,39 @@ const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 80);
 const eye = Number(q.get("eye")) || 1.6;
 camera.position.set(0, eye, Number(q.get("dist")) || 12);
 camera.lookAt(0, Number(q.get("look")) || 1.3, 0);
-renderer.render(scene, camera);
-const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute("position").count) / 3;
-document.body.dataset.tris = JSON.stringify(
-  set === "reindeer" ? { full: tris(reindeerBody(false)) + 4 * tris(reindeerLeg(false)), low: tris(reindeerBody(true)) + 4 * tris(reindeerLeg(true)) } : {},
-);
+const screen = artScreen();
+if (screen) {
+  const outdoor = !q.has("in");
+  if (outdoor) scene.add(new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f4f6f8" })));
+  const day = {
+    twilight: 0,
+    sun: 1,
+    cloud: 0,
+    uniforms: {},
+    stars: {},
+    hemi: new THREE.HemisphereLight(),
+    light: sun,
+    fog: new THREE.Fog(0),
+    group: new THREE.Group(),
+  };
+  artOnSky()?.({ hours: Number(q.get("hour")) || 12, ...day });
+  camera.updateMatrixWorld();
+  screen.setSize(width, height, 4);
+  const none = new Float32Array(4);
+  const night = Number(q.get("night")) || 0;
+  screen.render(renderer, {
+    scene,
+    camera,
+    outdoor,
+    night,
+    time: 1,
+    dt: 0,
+    focus: new THREE.Vector3(),
+    lightSteps: STYLE_L,
+    rim: none,
+    bloom: null,
+    picture: null,
+  });
+} else renderer.render(scene, camera);
+document.body.dataset.tris = String(renderer.info.render.triangles);
 document.body.dataset.ready = "1";

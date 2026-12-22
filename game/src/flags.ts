@@ -20,7 +20,7 @@
  */
 
 /** People are drawn with the seamless character body and its movement (src/npc/body) instead of the jointed parts. */
-export const CHARACTER_BODY_ENABLED: boolean = false;
+export const CHARACTER_BODY_ENABLED: boolean = true;
 
 /** Two friends on one tow rope: it follows a reversing driver, they keep apart, and a towed sled's passenger adds to the load (src/tow). */
 export const TOW_TANDEM_ENABLED: boolean = true;

@@ -13,10 +13,15 @@ import { gaitAdvance, locoPose, newGait, seatedPose, type Gait } from "./anim";
 import { smokeOverlay } from "./smoking";
 import type { Vehicles } from "./vehicles";
 import type { Role } from "./talk";
-import { reindeerGeometries } from "./reindeer";
+import { BeastBatch } from "./beast/batch";
+import { reindeerCoat, reindeerTintOf } from "./beast/coats";
+import { antlersOf, deerPose } from "./beast/deer";
+import { FOREST_BEASTS } from "./beast/forest";
+import { newBeastPose, resetBeastPose } from "./beast/pose";
 import * as M from "./forestModels";
 import { animalMove, navBusy, navFace, NAV, type NavMem } from "./animalNav";
 import { place } from "../place/index.ts";
+import { artMaterial } from "../art/hooks";
 
 export const FOREST_LIFE = true;
 export const FOREST_VILLAGE = { ...place.core, r: 300 };
@@ -144,7 +149,7 @@ export interface SharedAnimal {
 export const animalPosture = (a: SharedAnimal): number =>
   a.kind === "owl" && (a.state === "fly" || a.state === "glide") ? 1 : a.kind === "fox" && a.state === "buried" ? 3 : 0;
 
-interface Animal extends NavMem {
+export interface Animal extends NavMem {
   active: boolean;
   kind: AnimalKind;
   x: number;
@@ -252,7 +257,7 @@ interface Deer extends NavMem {
   phase: number;
   ox: number;
   oz: number;
-  tint: THREE.Color;
+  tint: number;
   scale: number;
   ridden?: boolean;
 }
@@ -290,13 +295,9 @@ interface Site {
   lit: number;
 }
 
-const TINTS = [
-  new THREE.Color(1, 1, 1),
-  new THREE.Color(0.85, 0.85, 0.85),
-  new THREE.Color(1.15, 1.1, 1.05),
-  new THREE.Color(0.7, 0.68, 0.66),
-  new THREE.Color(1.5, 1.5, 1.5),
-];
+const DEER_POSE = newBeastPose();
+const BEAST_POSE = newBeastPose();
+const DEER_MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0 };
 const ORANGE = new THREE.Color("#ff6a10");
 const ORANGE2 = new THREE.Color("#ff8a1a");
 const HUNTER_GREEN = new THREE.Color("#3f4a2e");
@@ -379,14 +380,12 @@ export class ForestLife {
   private owlFly: THREE.InstancedMesh;
   private perchMesh: THREE.InstancedMesh;
   private perches: { live: boolean; x: number; y: number; z: number; yaw: number; snag: number }[] = [];
-  private deerBody: THREE.InstancedMesh;
-  private deerHead: THREE.InstancedMesh;
-  private deerLegs: THREE.InstancedMesh;
+  private deerBatch: BeastBatch;
+  private beasts = new Map<AnimalKind, BeastBatch>();
   private props: THREE.InstancedMesh[] = [];
   private beams: THREE.InstancedMesh;
   private nl = 0;
   private nw = 0;
-  private nd = 0;
   private nb = 0;
   private nof = 0;
   private npr = 0;
@@ -480,10 +479,15 @@ export class ForestLife {
     this.owlFly = mk(M.owlFlyGeo(), SLOTS);
     this.perchMesh = mk(M.owlPerchGeo(), MAX_PERCHES);
     for (let i = 0; i < MAX_PERCHES; i++) this.perches.push({ live: false, x: 0, y: 0, z: 0, yaw: 0, snag: 0 });
-    const rd = reindeerGeometries();
-    this.deerBody = mk(rd.body, MAX_DEER);
-    this.deerHead = mk(rd.head, MAX_DEER);
-    this.deerLegs = mk(rd.leg, MAX_DEER * 4);
+    this.deerBatch = new BeastBatch("reindeer", MAX_DEER, "forest-reindeer");
+    this.group.add(this.deerBatch.group);
+    for (const k of ANIMAL_KINDS) {
+      const f = FOREST_BEASTS[k];
+      if (!f) continue;
+      const batch = new BeastBatch(f.body, SLOTS, `forest-${k}`, f.solve);
+      this.beasts.set(k, batch);
+      this.group.add(batch.group);
+    }
     this.props = [mk(M.rifleGeo(), MAX_PEOPLE), mk(M.stickGeo(), MAX_PEOPLE), mk(M.tripodGeo(), MAX_PEOPLE)];
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0xfff2d0,
@@ -494,6 +498,7 @@ export class ForestLife {
       side: THREE.DoubleSide,
       fog: true,
     });
+    artMaterial("lampPools", beamMat);
     this.beams = mk(M.beamGeo(), MAX_PEOPLE, beamMat, "forest-life-beams");
     for (let i = 0; i < MAX_ANIMALS; i++)
       this.animals.push({
@@ -607,7 +612,7 @@ export class ForestLife {
       body.onTalk = (px, pz) => this.talked(p, px, pz);
       this.people.push(p);
     }
-    for (let i = 0; i < MAX_DEER; i++) this.deer.push({ active: false, x: 0, y: 0, z: 0, yaw: 0, v: 0, phase: i, ox: 0, oz: 0, tint: TINTS[0], scale: 1 });
+    for (let i = 0; i < MAX_DEER; i++) this.deer.push({ active: false, x: 0, y: 0, z: 0, yaw: 0, v: 0, phase: i, ox: 0, oz: 0, tint: 0, scale: 1 });
     for (let i = 0; i < MAX_SCENES + MAX_SITES; i++)
       this.scenes.push({
         active: false,
@@ -1578,7 +1583,7 @@ export class ForestLife {
       d.y = this.world.heightAt(d.x, d.z);
       d.yaw = h.yaw;
       d.v = 0;
-      d.tint = r.pick(TINTS);
+      d.tint = reindeerTintOf(r.next());
       d.scale = r.range(0.85, 1.05) * (i === n - 1 ? 0.72 : 1);
     }
     return s;
@@ -1700,6 +1705,7 @@ export class ForestLife {
       depthWrite: false,
       fog: true,
     });
+    artMaterial("sparks", fmat);
     const ggeo = new THREE.CircleGeometry(3.2, 20).rotateX(-Math.PI / 2);
     const gmat = new THREE.MeshBasicMaterial({
       color: 0xff7a30,
@@ -1710,6 +1716,7 @@ export class ForestLife {
       map: glowTexture(),
       fog: true,
     });
+    artMaterial("lampPools", gmat);
     for (const c of cand) {
       if (this.sites.length >= MAX_SITES) break;
       if (this.sites.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 500)) continue;
@@ -3027,7 +3034,9 @@ export class ForestLife {
   render(c: Ctx): void {
     const show = !this.paused;
     for (const k of ANIMAL_KINDS) this.kindN.set(k, 0);
-    this.nl = this.nw = this.nd = this.nb = this.nof = this.npr = 0;
+    this.nl = this.nw = this.nb = this.nof = this.npr = 0;
+    this.deerBatch.begin();
+    for (const b of this.beasts.values()) b.begin();
     this.np[0] = this.np[1] = this.np[2] = 0;
     if (show) {
       this.drawAnimals(c);
@@ -3050,11 +3059,10 @@ export class ForestLife {
     finishMesh(this.perchMesh, this.npr);
     finishMesh(this.legs, this.nl, true);
     finishMesh(this.wings, this.nw, true);
-    finishMesh(this.deerBody, this.nd, true);
-    finishMesh(this.deerHead, this.nd, true);
-    finishMesh(this.deerLegs, this.nd * 4, true);
     for (let i = 0; i < 3; i++) finishMesh(this.props[i], this.np[i]);
     finishMesh(this.beams, this.nb);
+    this.deerBatch.end();
+    for (const b of this.beasts.values()) b.end();
   }
 
   private drawPerches(c: Ctx, show: boolean): void {
@@ -3086,6 +3094,7 @@ export class ForestLife {
     for (const a of this.drawn) {
       if (!a.active) continue;
       if (lodFor(c, a.x, a.y + a.alt, a.z, DRAW_ANIMAL) < 0) continue;
+      if (this.drawBeast(c, a)) continue;
       const owlFlying = a.kind === "owl" && (a.state === "fly" || a.state === "glide");
       const im = owlFlying ? this.owlFly : this.kindMesh.get(a.kind)!;
       const i = owlFlying ? this.nof : this.kindN.get(a.kind)!;
@@ -3119,6 +3128,17 @@ export class ForestLife {
       this.drawLegs(a, c.time);
       this.drawWings(a, c.time);
     }
+  }
+
+  private drawBeast(c: Ctx, a: Animal): boolean {
+    const batch = this.beasts.get(a.kind);
+    const f = FOREST_BEASTS[a.kind];
+    if (!batch || !f) return false;
+    _P.set(a.x, a.y + a.alt - a.sink, a.z);
+    _M.compose(_P, _Q.setFromEuler(_E.set(a.pitch, a.yaw, a.roll, "YXZ")), _V.setScalar(a.scale));
+    f.pose(resetBeastPose(BEAST_POSE), a, c.time);
+    batch.add(_M, BEAST_POSE, f.coat(a), f.wears?.(a) ?? 0, BeastBatch.level(Math.hypot(a.x - c.cam.x, a.y - c.cam.y, a.z - c.cam.z)));
+    return true;
   }
 
   private drawLegs(a: Animal, t: number): void {
@@ -3164,32 +3184,17 @@ export class ForestLife {
   }
 
   private drawDeer(c: Ctx): void {
-    const t = c.time;
     for (const dr of this.deer) {
       if (!dr.active || lodFor(c, dr.x, dr.y, dr.z, DRAW_PEOPLE) < 0) continue;
-      const nd = this.nd;
-      _P.set(dr.x, dr.y + Math.abs(Math.sin(dr.phase)) * 0.03 * dr.v, dr.z);
+      _P.set(dr.x, dr.y, dr.z);
       _E.set(0, dr.yaw, 0, "YXZ");
-      _Q.setFromEuler(_E);
-      _V.setScalar(dr.scale);
-      _M.compose(_P, _Q, _V);
-      this.deerBody.setMatrixAt(nd, _M);
-      this.deerBody.setColorAt(nd, dr.tint);
-      _E.set(Math.sin(dr.phase * 2) * 0.05 + 0.1, Math.sin(t * 0.5 + dr.phase) * 0.2, 0, "YXZ");
-      _T.makeRotationFromEuler(_E).setPosition(0, 1.12, -0.55);
-      _B.multiplyMatrices(_M, _T);
-      this.deerHead.setMatrixAt(nd, _B);
-      this.deerHead.setColorAt(nd, dr.tint);
-      for (let lg = 0; lg < 4; lg++) {
-        const front = lg < 2,
-          side = lg % 2 ? 1 : -1;
-        const ph = dr.phase + (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0);
-        _T.makeRotationX(Math.sin(ph) * 0.5 * Math.min(1, dr.v / 2)).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
-        _B.multiplyMatrices(_M, _T);
-        this.deerLegs.setMatrixAt(nd * 4 + lg, _B);
-        this.deerLegs.setColorAt(nd * 4 + lg, dr.tint);
-      }
-      this.nd++;
+      _M.compose(_P, _Q.setFromEuler(_E), _V.setScalar(dr.scale));
+      DEER_MOOD.phase = dr.phase / (Math.PI * 2);
+      DEER_MOOD.v = dr.v;
+      DEER_MOOD.time = c.time;
+      DEER_MOOD.seed = dr.scale * 40 + dr.tint;
+      const level = BeastBatch.level(Math.hypot(dr.x - c.cam.x, dr.y - c.cam.y, dr.z - c.cam.z));
+      this.deerBatch.add(_M, deerPose(DEER_POSE, DEER_MOOD), reindeerCoat(dr.tint), antlersOf(dr.tint, dr.scale), level);
     }
   }
 
@@ -3358,7 +3363,7 @@ export class ForestLife {
       const q = (d.x - x) ** 2 + (d.z - z) ** 2;
       if (q < bd) (bd = q), (best = d);
     }
-    return best ? { ref: best, x: best.x, z: best.z, yaw: best.yaw, v: best.v, scale: best.scale, tint: Math.max(0, TINTS.indexOf(best.tint)) } : null;
+    return best ? { ref: best, x: best.x, z: best.z, yaw: best.yaw, v: best.v, scale: best.scale, tint: best.tint } : null;
   }
   rideTake(ref: object): boolean {
     const d = ref as Deer;

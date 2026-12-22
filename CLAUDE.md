@@ -95,7 +95,8 @@ The rules agents break most often:
 - **E2E covers only critical player flows;** a new feature gets unit tests, not a new E2E script. Tests press the
   real keys or touch controls. Update a test your change affects in the same pull request. **Flaky tests are deleted, not quarantined,** in their own pull request. A test
   failing for an unrelated reason: say so with the output; never delete, weaken or retry it in your pull request.
-- Anything not tried by hand goes under the pull request's "Not verified", one bullet per item.
+- Anything not tried by hand goes under the pull request's "Not verified", one bullet per item. A **known** fault or
+  left-out part gets its own issue, linked from the pull request, before the merge.
 
 ## Installed plugins
 

@@ -24,7 +24,7 @@ html:not(.touch) .ui:has(.hud-equip) .hud-prompt{max-width:min(880px,max(320px,c
 .hud-equip .hk span{display:inline-flex;align-items:center;gap:5px}
 .hud-equip .hk kbd{min-width:20px;padding:0 4px;box-sizing:border-box;text-align:center;background:var(--frost);box-shadow:none;color:var(--paper);font:600 10px/15px var(--f-display);vertical-align:0}
 .hud-equip .hk .c[hidden]{display:none}
-.ui.pregame .hud-equip{display:none}
+.ui.pregame .hud-equip,#app:has(:is(.mg,.bg-hud,.kar).show) .hud-equip{display:none}
 `;
 
 const VERB_S = 0.1;

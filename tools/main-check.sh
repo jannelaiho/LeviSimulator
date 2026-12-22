@@ -32,9 +32,32 @@ verdict() {
   } >>"$GITHUB_OUTPUT"
 }
 
+# Runs a command for at most $1 seconds, then kills it and everything it started: a child that ignores the stop signal would hold
+# the pipe to tee open for ever. Not every timeout(1) kills the whole group (Ubuntu 26.04's does not). Answers 124 when time ran out.
+limited() {
+  local limit=$1 pid end rc=0
+  shift
+  set -m
+  "$@" &
+  pid=$!
+  set +m
+  end=$((SECONDS + limit))
+  while kill -0 "$pid" 2>/dev/null; do
+    if ((SECONDS >= end)); then
+      kill -KILL -- "-$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      return 124
+    fi
+    sleep 0.2
+  done
+  wait "$pid" || rc=$?
+  kill -KILL -- "-$pid" 2>/dev/null || true
+  return "$rc"
+}
+
 for try in 1 2 3; do
   rc=0
-  (cd game && timeout -s KILL 300 npm ci) 2>&1 | tee "$log" || rc=$?
+  (cd game && limited 300 npm ci) 2>&1 | tee "$log" || rc=$?
   [[ $rc != 0 ]] || break
   # package.json and the lockfile disagree: two merges can cause that, and no retry helps.
   if grep -Eq '^npm (error|ERR!) code (EUSAGE|ERESOLVE|EINTEGRITY|EJSONPARSE|ETARGET|E404)' "$log"; then
@@ -47,9 +70,8 @@ for try in 1 2 3; do
 done
 
 rc=0
-# KILL reaches the whole process group: a child that ignored a gentler signal would hold the pipe to tee open for ever.
-timeout -s KILL "${MAIN_CHECK_LIMIT:-900}" sh tools/check.sh 2>&1 | tee "$log" || rc=$?
+limited "${MAIN_CHECK_LIMIT:-900}" sh tools/check.sh 2>&1 | tee "$log" || rc=$?
 [[ $rc != 0 ]] || { verdict pass; exit 0; }
-[[ $rc != 124 && $rc != 137 ]] || echo 'main-check: the checks did not finish in time' | tee -a "$log"
+[[ $rc != 124 ]] || echo 'main-check: the checks did not finish in time' | tee -a "$log"
 verdict fail
 exit "$rc"

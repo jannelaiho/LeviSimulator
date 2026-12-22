@@ -146,6 +146,7 @@ if (screen) {
   if (outdoor) scene.add(new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f4f6f8" })));
   const day = {
     twilight: 0,
+    sunDeg: 20,
     sun: 1 - (Number(q.get("night")) || 0),
     cloud: 0,
     snow: 0,

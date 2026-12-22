@@ -5,6 +5,7 @@ const H_PI = PI / 2;
 import { faceCounters } from "./counterFaces";
 import { arena } from "./arena";
 import { venueStyle } from "../sim/venueStyle";
+import { isLunchPlace } from "../peasoup/rules";
 import { clubConcept } from "../sim/clubs";
 import { CLUB_BUILDERS } from "./clubs";
 import { venueHasTag } from "../place/venues";
@@ -504,6 +505,20 @@ function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   });
 }
 
+const SOUP_QUEUE = 5;
+const SOUP_PLACES = 8;
+const ELBOW_ROOM_M = 0.5;
+
+function soupQueue(l: L, x0: number, z: number): void {
+  let n = 0;
+  for (let k = 0; k < SOUP_PLACES && n < SOUP_QUEUE; k++) {
+    const x = x0 - k * 0.8;
+    if (l.spots.some((o) => o.act !== "staff" && Math.hypot(o.x - x, o.z - z) < ELBOW_ROOM_M)) continue;
+    l.spot(x, z, n ? -H_PI : 0, "queue", 0, "soup queue", { outfit: n % 2 ? "local" : "ski", soup: true, lowOff: n >= 3 });
+    n++;
+  }
+}
+
 function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: number, cafe: boolean): InteriorLayout {
   const l = new L(r);
   const h = 3.2;
@@ -603,6 +618,7 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
   l.light(-1, h - 0.4, 1.0, cafe ? "#fff1d6" : "#ffc07a", cafe ? 6 : 4.5, 14);
   l.light((cx0 + cx1) / 2, h - 0.5, cz, "#ffd8a0", 3, 8);
   if (cafe) l.light(-W / 2 + 2, 2.4, D / 2 - 2, "#ffd8a0", 2.5, 8);
+  if (isLunchPlace(inp.style ?? inp.kind)) soupQueue(l, cx1 - 0.9, cz + 1.1);
   return l.build(
     inp.kind as InteriorKind,
     inp.id,

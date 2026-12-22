@@ -1,11 +1,12 @@
-import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
+import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
+import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 
 const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { Rules, DERBY_HEAT, DERBY_LINEUP } from "./src/events/rules.ts";`,
+      `export { Rules, DERBY_GRID, DERBY_HEAT, DERBY_HERDER, DERBY_LINEUP, freeStart } from "./src/events/rules.ts";`,
       `export { slalomField, bigairField, raceOrder, REINDEER_ODDS } from "./src/events/schedule.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
     ].join("\n"),
@@ -19,6 +20,7 @@ const out = await build({
   logLevel: "silent",
   define: { "import.meta.env": '{"DEV":false}' },
 });
+installBrowserStubs();
 installStorageStub();
 const g = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
@@ -152,8 +154,8 @@ const DAY3 = 2 * 1440;
     const rules = rulesWith(places, h);
     const s = g.newState();
     s.stats.hasSkis = true;
-    return [0, 1, 2].map((slot) => {
-      rules.startSlot = () => slot;
+    return [0, 1, 2, 3, 4].map((slot) => {
+      rules.startSlot = (spots) => (spots.length === 5 ? slot : NaN);
       const commands = [];
       rules[act](s, h, rules.state(s), commands);
       return commands.find((c) => c.type === "teleport");
@@ -182,8 +184,10 @@ const DAY3 = 2 * 1440;
   s.time = h.end - 1;
   s.player.mode = "walk";
   rules.startSlot = () => 1;
-  s.player.x = -14;
+  s.player.x = 14;
   rules.actDerby(s, h, rules.state(s), []);
+  rules.stepSled(s, 0.1);
+  ok(!!rules.state(s).sled, "signing up far from the start line does not let go of the reins");
   s.time = h.end + 20;
   clock = 11 * g.DERBY_HEAT + g.DERBY_LINEUP + 1;
   rules.stepSled(s, 0.1);
@@ -191,10 +195,57 @@ const DAY3 = 2 * 1440;
   clock = 12 * g.DERBY_HEAT;
   rules.stepSled(s, 0.1);
   ok(!rules.state(s).sled && /DNF/.test(texts(s)), "that heat still ends");
-  const grids = [0, 1, 2].map((slot) => {
-    return rules.derbyGrid(slot).join();
+}
+
+{
+  const places = [
+    [0, 0],
+    [1.4, 0],
+    [-1.4, 0],
+  ];
+  const on = (...spots) => spots.map(([x, z]) => ({ x, z }));
+  ok(g.freeStart(places, [], 0) === 0, "an empty start gives the first place");
+  ok(g.freeStart(places, on([20, 0], [0, 9]), 0) === 0, "bystanders do not matter");
+  ok(g.freeStart(places, on([0.2, 0]), 0) === 1, "a place somebody stands on is skipped");
+  ok(g.freeStart(places, on([0, 0]), 1) === 2, "friends who sign up in the same moment part, also when a place is taken");
+  ok(g.freeStart(places, on([-1.4, 0]), 2) === 0, "more friends than free places still get a free one");
+  ok(g.freeStart(places, on([0, 0], [1.4, 0], [-1.4, 0]), 4) === 1, "a full start still gives a place");
+}
+
+{
+  const W = await bundleWorld();
+  const D = W.buildPlaces(buildWorld(W).world).derby;
+  const rules = new g.Rules({ derby: D });
+  const grid = g.DERBY_GRID.map((_, i) => rules.derbyGrid(i));
+  ok(
+    grid.every(([x, z]) => rules.offCourse(x, z) < 8),
+    "every derby place is on the course, so nobody starts at half speed",
+  );
+  const herder = [0, 1].map((k) => D.tent[k] + (D.start[k] - D.tent[k]) * g.DERBY_HERDER);
+  const clear = grid.every(([x, z]) => {
+    for (let d = 0; d < 25; d += 0.25) if (Math.hypot(x + D.dir[0] * d - herder[0], z + D.dir[1] * d - herder[1]) < 2) return false;
+    return true;
   });
-  ok(new Set(grids).size === 3, "players in one heat start side by side");
+  ok(clear, "no derby place drives through the herder");
+  ok(
+    grid.every((a, i) => grid.every((b, j) => i === j || Math.hypot(a[0] - b[0], a[1] - b[1]) > 3.5)),
+    "sleighs in one heat start apart",
+  );
+}
+
+{
+  const h = happening("reindeer", DAY3 + 840, DAY3 + 900);
+  const bets = (old, money) => {
+    const rules = rulesWith({}, h);
+    const s = g.newState();
+    s.stats.money = money;
+    rules.state(s).bet = { id: old, deer: 2, amount: 20 };
+    rules.actReindeer(s, h, rules.state(s));
+    return { money: s.stats.money, bet: rules.state(s).bet, text: texts(s) };
+  };
+  const swapped = bets("624003:reindeer:0", 0);
+  ok(swapped.money === 0 && swapped.bet.id === h.id && /back/.test(swapped.text), "a new bet gives back the one still open on the other day count");
+  ok(bets(h.id, 5).money === 5, "moving a bet costs nothing");
 }
 
 if (bad) process.exit(1);

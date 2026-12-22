@@ -2,6 +2,7 @@ import "./armduel";
 import "./avanto";
 import "./bargame";
 import "./bolt";
+import "./cannon";
 import "./conga";
 import "./fallentree";
 import "./fishnet";

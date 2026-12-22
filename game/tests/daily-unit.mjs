@@ -7,7 +7,7 @@ globalThis.document.getElementById = () => null;
 globalThis.location.search = "?dailytest";
 const out = await build({
   stdin: {
-    contents: `export { Daily } from "./src/daily/index.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts";`,
+    contents: `export { Daily } from "./src/daily/index.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -18,7 +18,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { Daily, StreakStore, oldStreak, newState } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { Daily, StreakStore, oldStreak, newState, RemotePlayers, Scene } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 let failures = 0;
 const check = (c, name) => {
   console.log(`${c ? "PASS" : "FAIL"} ${name}`);
@@ -27,7 +29,8 @@ const check = (c, name) => {
 
 const KEY = "levisim.daily.v1";
 const NOW = Date.UTC(2026, 11, 23, 10);
-const open = (cardDue, onSave = () => {}, kept = () => true) => {
+const NO_SERVER = { map: new Map(), clockKnown: () => false, serverDate: () => NOW };
+const open = (cardDue, onSave = () => {}, kept = () => true, remotes = NO_SERVER, client = { isOnline: false, status: "offline" }) => {
   const state = newState(0, 0);
   const toasts = [];
   const daily = new Daily({
@@ -35,8 +38,8 @@ const open = (cardDue, onSave = () => {}, kept = () => true) => {
     hud: { toast: (t) => toasts.push(t.text) },
     commands: [],
     net: {
-      client: { isOnline: false },
-      remotes: { map: new Map(), clockKnown: () => false, serverDate: () => NOW },
+      client,
+      remotes,
       listenQuest: () => {},
       chat: { line: () => {} },
     },
@@ -159,5 +162,65 @@ tight.daily.flush(true);
 storage.setItem = setItem;
 console.warn = warn;
 check(warned === 1, `a failed write warns once in the console (${warned})`);
+
+{
+  storage.removeItem(KEY);
+  const HOUR = 3_600_000;
+  const real = [Date.now, performance.now];
+  let server = Date.UTC(2026, 11, 23, 14);
+  let setForward = 0;
+  let awake = 0;
+  const pass = (ms) => {
+    server += ms;
+    awake += ms;
+  };
+  Date.now = () => server + setForward;
+  performance.now = () => awake;
+  const remotes = new RemotePlayers(new Scene(), { heightAt: () => 0 });
+  remotes.clock(server, true);
+  const player = open(true, undefined, undefined, remotes);
+  const dayNow = () => {
+    player.step(0.3);
+    return player.daily.data.cur.day;
+  };
+  const today = dayNow();
+  setForward = 10 * HOUR;
+  pass(5000);
+  check(dayNow() === today, "a device clock set forward past midnight does not close today's challenges when the connection drops");
+  remotes.clock(server, true);
+  remotes.clear();
+  check(dayNow() === today, "nor in a longer drop once the server has been reached again");
+  pass(10 * HOUR);
+  check(dayNow() === today + 1, "a real midnight without a connection opens the next day");
+  [Date.now, performance.now] = real;
+}
+
+{
+  storage.removeItem(KEY);
+  const DAY = 86_400_000;
+  let server = false;
+  const remotes = { map: new Map(), clockKnown: () => server, serverNow: () => NOW, serverDate: () => NOW + DAY };
+  const client = { isOnline: false, status: "connecting" };
+  const ahead = open(false, undefined, undefined, remotes, client);
+  ahead.step(0.3);
+  check(!ahead.daily.data.cur && told(ahead.toasts) === 0, "with the device clock a day ahead, nothing starts before the server has answered");
+  server = true;
+  client.status = "online";
+  ahead.step(0.3);
+  check(ahead.daily.data.cur.day === Math.floor(NOW / DAY) && told(ahead.toasts) === 1, "then today's challenges start and are announced");
+  check(ahead.daily.status().list.length > 0, "and are listed");
+  client.status = "connecting";
+  server = false;
+  check(ahead.daily.status().list.length === 0, "goals of another day are never listed as today's");
+  ahead.step(0.3);
+  check(ahead.daily.data.cur.day === Math.floor(NOW / DAY), "a later reconnect does not start tomorrow's either");
+
+  storage.removeItem(KEY);
+  const alone = open(false, undefined, undefined, remotes, { isOnline: false, status: "connecting" });
+  alone.step(0.3);
+  alone.daily.o.net.client.status = "offline";
+  alone.step(0.3);
+  check(told(alone.toasts) === 1, "with no server to be reached they are announced by the device's own clock");
+}
 
 process.exit(failures ? 1 : 0);

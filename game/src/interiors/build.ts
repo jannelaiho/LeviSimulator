@@ -11,6 +11,7 @@ import { CLUB_PROPS } from "./clubProps";
 import { TUIKKU_PROPS } from "./tuikku";
 import { MEET_PROPS } from "./meetroom";
 import { AIRPORT_PROPS } from "../airport/props";
+import { HUT_PROPS } from "../hut/props";
 import { isFind } from "../fishnet/finds";
 import { drawShelf } from "../fishnet/models";
 
@@ -1666,7 +1667,7 @@ export function buildInterior(plan: InteriorLayout): BuiltInterior {
   }
   contactShade(c);
   for (const p of lay.props) {
-    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t] ?? AIRPORT_PROPS[p.t];
+    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t] ?? AIRPORT_PROPS[p.t] ?? HUT_PROPS[p.t];
     if (fn) fn(c, p);
   }
   root.add(c.b.build(mats()));

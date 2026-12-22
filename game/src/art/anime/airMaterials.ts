@@ -69,11 +69,11 @@ export const snowInTheAir = {
     paint(m, newBody(m.fragmentShader, ANIME_CANNON_F));
   },
   breath(m) {
-    paint(m, ANIME_BREATH_FS);
+    paint(m, ANIME_BREATH_FS, FLAKE);
   },
   skiSpray(m) {
     m.vertexShader = atEnd(m.vertexShader, ANIME_SPRAY_PARS_VS, ANIME_SPRAY_VS);
-    paint(m, ANIME_SPRAY_FS);
+    paint(m, ANIME_SPRAY_FS, FLAKE);
   },
   snowPuffs(m) {
     m.onBeforeCompile = dabShader;

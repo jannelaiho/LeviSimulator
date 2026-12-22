@@ -35,13 +35,15 @@ const copies = new Map([
   ["a", { kind: NPC_KIND.skier, r: remote(20, "ski") }],
   ["b", { kind: NPC_KIND.walker, r: remote(21, "walk") }],
 ]);
+const hunter = (x) => ({ kind: NPC_KIND.hunter, locked: true, swaps: true, r: { ...remote(x, "walk"), cur: { mode: "walk", x, z: 0 } } });
+const share = Object.assign(Object.create(NpcShare.prototype), { copies, d: { getState: () => ({ player: { x: 0, z: 0 } }) } });
 const people = castPeople({
   hittables: (list) => {
     list.length = 0;
     list.push(villager, skier);
   },
   remotes: () => remotes,
-  eachCopy: (fn) => NpcShare.prototype.eachCopy.call({ copies }, fn),
+  eachCopy: (fn) => share.eachCopy(fn),
 });
 
 const list = people();
@@ -56,6 +58,15 @@ const again = people();
 ok(again === list && again.every((p, i) => p === first[i]) && again[2].x === 15, "the next frame moves the same objects instead of making new ones");
 remotes[0].group.visible = false;
 ok(!people().some((p) => p.x === 15), "a player who teleports out of sight leaves no shadow behind");
+copies.set("c", hunter(29)).set("d", hunter(31));
+ok(
+  people()
+    .map((p) => p.x)
+    .join() === "1,2,11,20,31",
+  "of a friend's hunting party only those too far off to stand in the crowd are added",
+);
+copies.delete("c");
+copies.delete("d");
 remotes.length = 0;
 ok(people().length === 3, "a player who left casts nothing");
 

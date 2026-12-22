@@ -1,5 +1,6 @@
 import type { Pose } from "../npc/rig";
 import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
+import { NET_EMOTE, netPose } from "../fishnet/pose";
 import { isListening, listenPose } from "../cutscene/listen";
 import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../../../places/levi/content/tours/pose"; // wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 
@@ -366,6 +367,7 @@ function wormPose(p: Pose, at: number, dur: number): number {
 
 export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
   if (id === GAME_EMOTE) return gamePose(p, at);
+  if (id === NET_EMOTE) return netPose(p, at);
   if (id === PEE_EMOTE) return peePose(p, at);
   if (id === CUFF_EMOTE) return cuffPose(p, at);
   if (id === CONGA_EMOTE || id === CONGA_HEAD_EMOTE) return congaPose(p, id === CONGA_HEAD_EMOTE);
@@ -409,6 +411,7 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       id !== CONGA_EMOTE &&
       id !== CONGA_HEAD_EMOTE &&
       id !== GAME_EMOTE &&
+      id !== NET_EMOTE &&
       !(id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE))
   ) {
     if (e) e.id = 0;

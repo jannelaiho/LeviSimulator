@@ -6,12 +6,12 @@ installBrowserStubs();
 const out = await buildArt({
   contents: `import { useArtStyle } from "./src/art/hooks.ts"; import manga from "./src/art/manga/index.ts"; useArtStyle(manga);
       export * as THREE from "three"; export { manga }; export { AIR, airUniforms, setAir, stockAt } from "./src/art/manga/stocks.ts"; export { INK_PASS, PAGE } from "./src/art/manga/page.ts"; export { INK_CLOUD, INK_NIGHT } from "./src/art/manga/ground.ts";
-      export const load = () => Promise.all([import("./src/world/snowfall.ts"), import("./src/world/plumes.ts"), import("./src/world/lights.ts"), import("./src/events/fx.ts"), import("./src/fx/spindrift.ts")]);`,
+      export const load = () => Promise.all([import("./src/world/snowfall.ts"), import("./src/world/plumes.ts"), import("./src/world/lights.ts"), import("./src/events/fx.ts"), import("./src/fx/spindrift.ts"), import("./src/season/treeLights.ts")]);`,
 });
 const { THREE, manga, INK_PASS, INK_CLOUD, INK_NIGHT, AIR, airUniforms, setAir, stockAt, PAGE, load } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
-const [{ Snowfall }, { Plumes }, { haloPoints }, { Aurora, Storm }, { Spindrift }] = await load();
+const [{ Snowfall }, { Plumes }, { haloPoints }, { Aurora, Storm }, { Spindrift }, { treeLightMaterial }] = await load();
 
 let bad = 0;
 const ok = (cond, msg) => {
@@ -46,6 +46,15 @@ for (const m of [snow.points.material, near.material])
     m.vertexShader.includes("vSeed = seed;") && !/gl_PointSize = clamp\((flakeSize|uScale)/.test(m.vertexShader),
     "flakes get the ink look's own size and shape",
   );
+
+isMark("a bulb on a small Christmas tree", treeLightMaterial(), PAPER);
+{
+  const m = new THREE.PointsMaterial({ size: 0.42 });
+  manga.materials.fairyLights(m);
+  const sh = { uniforms: {}, fragmentShader: THREE.ShaderLib.points.fragmentShader };
+  m.onBeforeCompile(sh);
+  ok(m.blending === THREE.NoBlending && sh.fragmentShader.includes(PAPER), "a bulb on the big tree is a dot of paper");
+}
 
 const plumes = new Plumes([0, 5, 0], [0, 1, 0, 1, 0]);
 isMark("chimney smoke", plumes.group.getObjectByName("chimney-smoke").material, "gl_FragColor = vec4( 1.0 - ink, 1.0, 1.0 - ink, 0.0 );");

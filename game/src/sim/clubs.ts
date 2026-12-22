@@ -71,6 +71,8 @@ export const CLUB_COPY: Record<ClubConcept, { sub: string; line: string[]; board
 };
 
 export const LAST_SONG_H = 3.0;
+export const CLUB_CLOSE_H = 3.5;
+export const CLUB_OPEN_H = 6;
 export const LAST_SONG: Record<ClubConcept, string> = {
   disco: 'LAST SONG! The lights come up, everyone puts an arm round a stranger and sings "Porsas, Porsas, ikuisesti". Nobody knows the second verse.',
   techno: "Last track. The DJ plays one kick drum for twenty minutes. The crowd claps when it stops. Then the house lights. Everyone squints like a mole.",

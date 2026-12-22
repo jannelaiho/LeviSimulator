@@ -8,7 +8,7 @@ import { type CharacterBatch, newPose, type Look, type Pose } from "../../../../
 import { idlePose, seatedPose } from "../../../../game/src/npc/anim";
 import { makeLook } from "../../../../game/src/npc/look";
 import { Rng } from "../../../../game/src/npc/rng";
-import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
+import { CANVAS_TEXT_PX, clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
 import { biteMul } from "../../../../game/src/sim/progress";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import { setThinSolids } from "../../../../game/src/world/thinSolids";
@@ -1111,19 +1111,19 @@ export class IceFishing implements Minigame {
       g.fillRect(sx + 8, 40, sw - 16, 90);
       this.fishGlyph(g, hx, 70, 1, 30, "#" + FISH_COL[this.lastFish.sp].toString(16).padStart(6, "0"));
       g.fillStyle = "#fff";
-      g.font = "bold 13px sans-serif";
+      g.font = `bold ${CANVAS_TEXT_PX + 2}px sans-serif`;
       g.textAlign = "center";
-      g.fillText(`${FISH[this.lastFish.sp].fi} ${this.lastFish.kg.toFixed(2)} kg`, hx, 105);
+      g.fillText(`${FISH[this.lastFish.sp].fi} ${this.lastFish.kg.toFixed(2)} kg`, hx, 103, sw - 20);
       if (this.pb) {
         g.fillStyle = "#ffe680";
-        g.font = "bold 11px sans-serif";
-        g.fillText("PERSONAL BEST", hx, 121);
+        g.font = `bold ${CANVAS_TEXT_PX}px sans-serif`;
+        g.fillText("PERSONAL BEST", hx, 123, sw - 20);
       }
     }
     const rx = 176,
       rw = 156;
     g.textAlign = "left";
-    g.font = "11px sans-serif";
+    g.font = `${CANVAS_TEXT_PX}px sans-serif`;
     g.fillStyle = "#cfe0f0";
     g.fillText("JIG ON THE BEAT", rx, 12);
     const ph = ((((now - this.beat0) % BEAT) + BEAT) % BEAT) / BEAT;
@@ -1139,7 +1139,9 @@ export class IceFishing implements Minigame {
     }
     if (now - this.lastJig < 0.35) {
       g.fillStyle = this.jigOk > 0 ? "#7dff6a" : "#ff6a5a";
-      g.fillText(this.jigOk > 0 ? "nice jig!" : "off-beat", rx + rw - 52, 46);
+      g.textAlign = "right";
+      g.fillText(this.jigOk > 0 ? "nice jig!" : "off-beat", rx + rw, 46);
+      g.textAlign = "left";
     }
     const bar = (y: number, label: string, v: number, col: string) => {
       g.fillStyle = "#cfe0f0";
@@ -1152,7 +1154,7 @@ export class IceFishing implements Minigame {
     bar(60, "Fish interest", this.attraction, "#4fd8ff");
     if (this.phase === "reel") {
       const tc = this.fight.tension > 80 ? "#ff3b2a" : this.fight.tension > 55 ? "#ffb02a" : "#7dff6a";
-      bar(88, `Line tension${this.fight.slack > 1 ? " — SLACK!" : ""}`, this.fight.tension, tc);
+      bar(88, this.fight.slack > 1 ? "Tension — SLACK!" : "Line tension", this.fight.tension, tc);
       bar(114, `Line out ${this.fight.line.toFixed(1)} m`, (this.fight.line / (this.depth + 6)) * 100, "#c9b3e0");
     }
     if (this.phase === "bite") {
@@ -1161,7 +1163,7 @@ export class IceFishing implements Minigame {
       g.fillText("STRIKE!", rx + 30, 170);
     } else if (this.nibbleT > 0) {
       g.fillStyle = "#ffe680";
-      g.font = "bold 13px sans-serif";
+      g.font = `bold ${CANVAS_TEXT_PX + 2}px sans-serif`;
       g.fillText("nibble…", rx + 50, 170);
     }
     const m = this.c.getState().minigames;

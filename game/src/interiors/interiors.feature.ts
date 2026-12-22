@@ -3,6 +3,8 @@ import { InteriorSystem } from "./index";
 import { prepareSurfaces } from "./surfaces";
 import { runIdle } from "../idle";
 import { coatLook } from "../player/coatCheck";
+import { bannedAt } from "../sim/brawl";
+import { priceOf } from "../sim/party";
 import { withCounterExtras } from "../ui/counterExtras";
 
 export default defineFeature("interiors", {
@@ -19,6 +21,10 @@ export default defineFeature("interiors", {
       hooks: {
         push: (c) => ctx.push(c),
         toast: (text, kind = "info") => ctx.toast(text, kind),
+        sells: (item) => {
+          const s = ctx.state();
+          return !bannedAt(s, s.player.venueId) && s.stats.money >= priceOf(s, item, ctx.simWorld);
+        },
         openCounter: (title, sub, entries, line) => {
           const room = ctx.state().interior?.id;
           // the crime glue mounts after this one, so it is looked up when a counter opens

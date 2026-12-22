@@ -36,6 +36,7 @@ const known = [
   ["Wear it from Profile on your phone (P).", "Wear it from Profile on your phone."],
   ["Hold T to talk.", "Hold TALK to talk."],
   ["Hold I to draw it.", "Tap the bag to draw it."],
+  ["Sit down on a slope (Shift+C) and slide next to a rival", "Sit down on a slope (the bag: Butt-slide) and slide next to a rival"],
   ["LMB: swing · Shift+LMB: throw.", "HIT: swing · THROW: throw."],
   ["Walk up to the sign and press <b>E</b> to sing.", "Walk up to the sign and tap the action button to sing."],
   ["<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · mashing barely helps · <b>Esc</b> give up", "PULL on the pulse · mashing barely helps"],

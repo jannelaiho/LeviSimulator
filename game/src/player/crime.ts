@@ -1,5 +1,6 @@
 import { bribeAmounts, nearestOfficerSeed } from "../social/bribe";
 import * as THREE from "three";
+import { fuse } from "../render/fuse";
 import {
   THROW_RELEASE,
   THROW_TOTAL,
@@ -1227,6 +1228,7 @@ export class CrimeGlue implements StrikeHooks {
           o.add(bin);
           o.children[0].position.y += 0.47;
         }
+        fuse(o);
         this.spawnObjs.set(sp.key, o);
         this.group.add(o);
       }
@@ -1240,6 +1242,7 @@ export class CrimeGlue implements StrikeHooks {
       for (const [id, o] of this.groundObjs)
         if (!keep.has(id)) {
           this.group.remove(o);
+          o.traverse((part) => (part as THREE.Mesh).geometry?.dispose());
           this.groundObjs.delete(id);
         }
       for (const g of list)
@@ -1247,6 +1250,7 @@ export class CrimeGlue implements StrikeHooks {
           const m = weaponModel(g.w);
           if (m.rest === "lean") m.rest = "flat";
           const o = g.q && g.y !== undefined ? placeThrown(g.w, g.x, g.y, g.z, g.q) : restAt(m, w, g.x, g.z, g.yaw);
+          fuse(o);
           this.groundObjs.set(g.id, o);
           this.group.add(o);
         }
@@ -1292,6 +1296,7 @@ export class CrimeGlue implements StrikeHooks {
           st.position.set(x, 0.55, z);
           root.add(st);
         }
+        fuse(root);
         const pile = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f2f6fb" }));
         pile.scale.set(1.7, 0.5, 1.7);
         root.add(pile);
@@ -1318,6 +1323,7 @@ export class CrimeGlue implements StrikeHooks {
         coin.position.set(-0.3 + i * 0.14, 0.12, (i % 2) * 0.08 - 0.04);
         g.add(coin);
       }
+      fuse(g);
       g.position.set(b.x, w.heightAt(b.x, b.z), b.z);
       g.rotation.y = b.yaw;
       this.buskObjs.set(b.key, g);

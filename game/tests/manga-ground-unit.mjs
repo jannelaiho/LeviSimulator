@@ -31,7 +31,7 @@ const compile = (slot, patch = () => {}) => {
     patch(sh);
   };
   m.customProgramCacheKey = () => "today";
-  groundMaterials[slot](m);
+  manga.materials[slot](m);
   const lib = THREE.ShaderLib.lambert;
   const sh = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
   // the phone colours move the fog to this chunk
@@ -71,12 +71,22 @@ ok(
 const spray = { vertexShader: source("fx/skiSpray.ts"), fragmentShader: "" };
 groundMaterials.skiSpray(spray);
 ok(spray.vertexShader.includes("aSize * 1.8") && spray.vertexShader.includes("varying float vA;"), "ski spray is drawn as bigger lumps");
-const feet = { fragmentShader: source("npc/rig.ts"), uniforms: {} };
+const feet = new THREE.ShaderMaterial({ fragmentShader: source("npc/rig.ts"), uniforms: {}, transparent: true });
 groundMaterials.footShadows(feet);
+const inkPass = feet.uniforms.uInkPass;
 ok(
-  feet.uniforms.uInkPass?.value === 0 && feet.fragmentShader.includes("uInkPass > 0.5 ? step(0.3, a) : a"),
-  "foot shadows are solid in the ink pass and soft in portraits",
+  inkPass?.value === 0 && feet.uniforms.uInkIndoors?.value === 0 && feet.fragmentShader.includes("uInkPass > 0.5 ?"),
+  "foot shadows know the ink pass and rooms",
 );
+feet.onBeforeRender();
+ok(feet.blending === THREE.NormalBlending, "foot shadows are soft in portraits");
+inkPass.value = 1;
+feet.onBeforeRender();
+ok(
+  feet.blending === THREE.CustomBlending && feet.blendDst === THREE.OneMinusSrcColorFactor && feet.blendDstAlpha === THREE.OneFactor,
+  "foot shadows darken what is under them and leave its light alone in the ink pass",
+);
+inkPass.value = 0;
 
 const names = (text) => new Set(text.match(/\b[uv][A-Z]\w*/g));
 const drift = (slot, text, ...files) => {

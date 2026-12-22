@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 // Materials write flat albedo plus a light level instead of shaded colour; the ink pass turns both into ink.
 // styleL.w is 1 only while the ink pass draws: portraits and video pictures keep normal shading.
-// Alpha: 0.4..1 is shade..sunlit, 0.3..0 is lamplight. Normal blending pulls alpha towards 1, which stays "sunlit".
+// Alpha: 0.4..1 is shade..sunlit, 0.3..0 is lamplight. See-through materials leave it alone (seeThrough.ts).
 export function patchChunks(): void {
   const C = THREE.ShaderChunk as Record<string, string>;
   C.lights_fragment_end += `
@@ -17,7 +17,7 @@ if ( styleL.w > 0.5 ) {
     vec3 pDir = max( directionalLights[ 0 ].color, vec3( 1e-3 ) );
     float pSun = mangaE.b / pDir.b;
     float pLamp = max( 0.0, mangaE.r - pSun * pDir.r );
-    float pMin = pDir.r > pDir.b ? 3.9 : 0.5; // a warm key light is the sun: lamps only count under the moon
+    float pMin = mix( 0.5, 3.9, smoothstep( -0.25, 0.1, ( pDir.r - pDir.b ) / max( pDir.r, pDir.b ) ) ); // a warm key light is the sun: lamps only count under the moon
   #else
     float pSun = dot( mangaE, vec3( 0.333 ) );
     float pLamp = 0.0;

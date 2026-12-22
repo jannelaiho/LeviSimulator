@@ -14,7 +14,7 @@ export class TreeJob {
   private repeatIn = 0;
   private catchUp = 0;
 
-  constructor(readonly id: number) {}
+  constructor(readonly day: number) {}
 
   get work(): number {
     return Math.min(WORK, this.mine + this.theirs);
@@ -52,8 +52,8 @@ export class TreeJob {
     this.catchUp = CATCH_UP;
   }
 
-  receive(from: string, id: number, theirMine: number): boolean {
-    if (id !== this.id || !Number.isFinite(theirMine)) return false;
+  receive(from: string, day: number, theirMine: number): boolean {
+    if (day !== this.day || !Number.isFinite(theirMine)) return false;
     const n = Math.max(0, Math.min(WORK, Math.round(theirMine)));
     const had = this.others.get(from) ?? 0;
     if (n <= had) return false;

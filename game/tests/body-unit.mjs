@@ -23,8 +23,9 @@ const out = await build({
       `export { toLook } from "./src/net/identity.ts";`,
       `export { climbPose } from "./src/player/climbPose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
+      `export { shirtLook } from "./src/npc/shirt.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
-      `export { castOf, ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
+      `export { castLook, castOf, HAT, ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
       `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
       `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
@@ -143,6 +144,16 @@ const outfit = (l) => {
 ok(outfit(looks[0]) === 0 && outfit({ ...looks[0], knit: true }) === 1 && outfit(M.bareLook(looks[0])) === 2, "jacket, jumper and towel reach the shader");
 
 const people = Array.from({ length: 200 }, (_, i) => M.makeLook(new M.Rng(i + 1), i % 2 ? "street" : "local"));
+const committed = (l) => {
+  batch.begin();
+  batch.add(0, 0, 0, 0, M.newPose(), l);
+  batch.end();
+  const [feat, hat] = batch.body.bones.value.image.data.slice(OUTFIT - 2, OUTFIT);
+  return { hat, ponytail: (feat & M.FEAT.PONYTAIL) !== 0 };
+};
+const hooded = M.castLook({ ...M.makeLook(new M.Rng(5), "street"), hatType: 0, feat: M.FEAT.PONYTAIL }, "street", "teenager");
+ok(committed(hooded).hat === M.HAT.hood && !committed(hooded).ponytail, "a hood keeps the ponytail inside");
+ok(committed(M.shirtLook(hooded)).ponytail && committed(M.bareLook(hooded)).ponytail, "and the ponytail shows once the coat is off");
 const kinds = new Set(people.map((l) => `${l.cast.cloth} ${l.cast.hat} ${l.cast.stance}`));
 ok(kinds.size >= 6, `a crowd is made of different people (${kinds.size} kinds)`);
 const worker = people.find((l) => l.cast.cloth === 1);

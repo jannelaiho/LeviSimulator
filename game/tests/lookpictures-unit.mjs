@@ -19,6 +19,20 @@ test("the order does not matter with one --shot", () =>
     ]),
     [{ do: ["a", "b"], time: "12:00", shot: "x" }],
   ));
+test("a date holds for the pictures after it, and several stops need it from the start", () => {
+  const pictures = readPictures([
+    ["shot", "a"],
+    ["date", "2026-04-10"],
+    ["shot", "b"],
+    ["shot", "c"],
+  ]);
+  assert.deepEqual(
+    pictures.map((p) => p.date),
+    [undefined, "2026-04-10", "2026-04-10"],
+  );
+  checkScenes(pictures, 1);
+  assert.throws(() => checkScenes(pictures, 2), /--date/);
+});
 test("each --shot takes the steps before it, and time, weather and camera hold", () =>
   assert.deepEqual(
     readPictures([

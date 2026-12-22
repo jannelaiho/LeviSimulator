@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { seedT } from "../events/schedule";
+import { santaGeometry, santaMaterial } from "./model";
 import {
   FLEE_S,
   FLEE_SPEED,
@@ -31,28 +32,6 @@ const v3 = new THREE.Vector3();
 const STATIC_R = 3.5;
 const CLAIMED_KEY = "levi.impostor.claimed";
 
-const mats = {
-  coat: new THREE.MeshLambertMaterial({ color: "#c8141c" }),
-  fur: new THREE.MeshLambertMaterial({ color: "#f4f4f4" }),
-  skin: new THREE.MeshLambertMaterial({ color: "#d9a384" }),
-  belt: new THREE.MeshLambertMaterial({ color: "#1b1b1b" }),
-  boot: new THREE.MeshLambertMaterial({ color: "#16130f" }),
-  trainer: new THREE.MeshLambertMaterial({ color: "#e9edf0" }),
-  stripe: new THREE.MeshLambertMaterial({ color: "#2f6fc0" }),
-};
-const geo = {
-  legs: new THREE.CylinderGeometry(0.22, 0.26, 0.8, 8),
-  body: new THREE.CylinderGeometry(0.34, 0.46, 0.85, 10),
-  arm: new THREE.CylinderGeometry(0.09, 0.1, 0.65, 6),
-  head: new THREE.SphereGeometry(0.19, 10, 8),
-  beard: new THREE.ConeGeometry(0.22, 0.5, 8),
-  hat: new THREE.ConeGeometry(0.2, 0.42, 8),
-  brim: new THREE.CylinderGeometry(0.22, 0.22, 0.07, 10),
-  pom: new THREE.SphereGeometry(0.06, 6, 5),
-  boot: new THREE.BoxGeometry(0.2, 0.17, 0.34),
-  belt: new THREE.BoxGeometry(0.9, 0.08, 0.5),
-};
-
 export interface SantaState {
   x: number;
   z: number;
@@ -62,46 +41,11 @@ export interface SantaState {
   gone?: boolean;
 }
 
-interface SantaMesh {
-  group: THREE.Group;
-  beard: THREE.Mesh;
-  boots: THREE.Mesh[];
-}
-
-function buildSanta(fake: boolean, bulk: number): SantaMesh {
-  const group = new THREE.Group();
-  const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
-    const o = new THREE.Mesh(g, m);
-    o.position.set(x, y, z);
-    o.castShadow = true;
-    group.add(o);
-    return o;
-  };
-  const boots: THREE.Mesh[] = [];
-  for (const s of [-1, 1]) boots.push(add(geo.boot, fake ? mats.trainer : mats.boot, s * 0.14, 0.085, -0.04));
-  add(geo.legs, mats.coat, 0, 0.55, 0).scale.set(bulk, 1, bulk);
-  add(geo.body, mats.coat, 0, 1.15, 0).scale.set(bulk, 1, bulk);
-  add(geo.belt, mats.belt, 0, 1.0, 0).scale.set(0.8 * bulk, 1, 0.9 * bulk);
-  for (const s of [-1, 1]) {
-    const a = add(geo.arm, mats.coat, s * 0.42 * bulk, 1.18, 0);
-    a.rotation.z = s * 0.25;
-  }
-  add(geo.head, mats.skin, 0, 1.78, 0);
-  const beard = add(geo.beard, mats.fur, 0, fake ? 1.5 : 1.66, -0.12);
-  beard.rotation.x = Math.PI + (fake ? 0.9 : 0.25);
-  add(geo.brim, mats.fur, 0, 1.92, 0);
-  add(geo.hat, mats.coat, 0, 2.12, 0).rotation.z = 0.15;
-  add(geo.pom, mats.fur, 0.07, 2.34, 0);
-  if (fake) add(geo.pom, mats.stripe, 0.12, 0.09, -0.2).scale.set(1.6, 0.4, 1.8);
-  group.visible = false;
-  return { group, beard, boots };
-}
-
 const BULKS = [1.15, 1.0, 1.3, 1.08];
 
 export class Impostor {
   readonly group = new THREE.Group();
-  private readonly mesh: SantaMesh[] = [];
+  private readonly mesh: THREE.Mesh[] = [];
   santas: SantaState[] = [];
   id = "";
   mistakes = 0;
@@ -120,9 +64,12 @@ export class Impostor {
     },
   ) {
     for (let i = 0; i < SANTA_COUNT; i++) {
-      this.mesh.push(buildSanta(false, BULKS[i]));
+      const m = new THREE.Mesh(new THREE.BufferGeometry(), santaMaterial);
+      m.castShadow = true;
+      m.visible = false;
+      this.mesh.push(m);
+      this.group.add(m);
     }
-    this.mesh.forEach((m) => this.group.add(m.group));
   }
 
   sync(h: { id: string; x: number; z: number; start: number; wofs?: number } | null): void {
@@ -142,16 +89,17 @@ export class Impostor {
     const fake = impostorOf(seed);
     this.santas = spots.map((p, i) => ({ x: p.x, z: p.z, fake: i === fake, wrong: false, talked: false }));
     for (let i = 0; i < SANTA_COUNT; i++) {
-      this.group.remove(this.mesh[i].group);
-      this.mesh[i] = buildSanta(i === fake, BULKS[i]);
-      this.group.add(this.mesh[i].group);
+      const m = this.mesh[i];
+      m.geometry.dispose();
+      m.geometry = santaGeometry(i === fake, BULKS[i]);
+      m.visible = false;
     }
   }
 
   private reset(): void {
     this.santas = [];
     this.id = "";
-    this.mesh.forEach((m) => (m.group.visible = false));
+    this.mesh.forEach((m) => (m.visible = false));
   }
 
   private nearestIn(px: number, pz: number, range: number): number {
@@ -172,7 +120,7 @@ export class Impostor {
     const near = this.flee > 0 ? -1 : this.nearestIn(px, pz, TALK_M);
     for (let i = 0; i < this.santas.length; i++) {
       const s = this.santas[i];
-      const m = this.mesh[i].group;
+      const m = this.mesh[i];
       if (s.gone) continue;
       if (this.flee > 0 && i === this.fleeFrom) {
         this.flee -= dt;

@@ -96,7 +96,7 @@ function game({ keep = false } = {}) {
     g.secs(DT);
   };
   g.friend = (x, z) => {
-    const p = { id: FRIEND, cur: { x, z, mode: "walk", veh: 0, interior: "" }, velocityX: 0, velocityZ: 0, heardWithin: () => true };
+    const p = { id: FRIEND, cur: { x, z, mode: "walk", veh: 0, interior: "" }, velocityX: 0, velocityZ: 0, heardWithin: (_now, ms) => (g.quiet ?? 0) < ms };
     net.remotes.map.set(FRIEND, p);
     net.remotes.list = [p];
   };
@@ -145,6 +145,18 @@ const arrive = (g) => {
   g.go(COUPLE);
   g.press("couple");
   ok(g.paid.length === 1 && g.paid[0] === 120, `it is paid as before (${g.paid})`);
+}
+{
+  const g = game();
+  g.fetch();
+  together(g);
+  g.press("letGo");
+  g.hear("leave", [DAY, ME, 0]);
+  g.quiet = 19_900;
+  g.secs(0.5);
+  ok(g.label("alone") === null && g.label("lift") !== null, "a friend who has stood still for a while is not taken for gone");
+  g.quiet = 25_000;
+  ok(g.label("alone") !== null, "a friend who has not been heard for longer than that is");
 }
 {
   const g = game();

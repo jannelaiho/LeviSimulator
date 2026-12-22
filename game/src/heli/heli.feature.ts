@@ -307,7 +307,8 @@ function registerCounter(k: Hs): void {
     registerAction({
       id: "heli:pad",
       priority: PRIORITY.door,
-      label: (s) => (!k.run && !k.lent && nearPad(k, s) && s.player.mode === "walk" && s.player.grounded && !hurt(s) ? "Helicopter to the fell top" : null),
+      label: (s) =>
+        !k.run && !k.lent && nearPad(k, s) && s.player.mode === "walk" && s.player.grounded && !hurt(s) ? "Take the helicopter to the fell top" : null,
       run: () =>
         ctx.ui.openCounter(
           "Levi Helipad",

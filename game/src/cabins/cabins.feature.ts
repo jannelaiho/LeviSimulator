@@ -477,8 +477,8 @@ function registerCabinActions(ctx: AppContext, rooms: Rooms, menu: Menu) {
         if (!p) return null;
         const key = hasKey(s, p.def.id);
         const pass = passAt(p.def.id);
-        if (pass) return key ? `${p.def.name}: yours or ${pass.nick}'s` : `Go into ${pass.nick}'s ${p.def.name}`;
-        return key ? `Go into ${p.def.name}` : `${p.def.name}: rent or buy`;
+        if (pass) return key ? `Go into ${p.def.name} (yours or ${pass.nick}'s)` : `Go into ${pass.nick}'s ${p.def.name}`;
+        return key ? `Go into ${p.def.name}` : `Rent or buy ${p.def.name}`;
       },
       at: (s) => {
         const p = doorAt(s);

@@ -1,6 +1,8 @@
 import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
+import { audio } from "../audio";
+import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
@@ -126,18 +128,25 @@ function createState(ctx: AppContext) {
     lastState: null as Sim | null,
     lastMinute: -1,
     flip: 0,
+    crackle: new Repeat(2.5, 6),
   };
   return st;
 }
 
 function heardFixed(st: FuseSt, id: string, nick: string | null): void {
   doneEncounters.add(id);
-  if (nick !== null && st.live?.id === id) st.ctx.toast(LINES.fixedByOther(nick), "good");
+  if (nick === null || st.live?.id !== id) return;
+  sound(st, "clunk", 1);
+  st.ctx.toast(LINES.fixedByOther(nick), "good");
 }
 
 function near(st: FuseSt, s: Sim) {
   if (!st.live || !onFoot(s)) return false;
   return Math.hypot(s.player.x - st.boxX, s.player.z - st.boxZ) < REACH;
+}
+
+function sound(st: FuseSt, name: string, gain: number, pitch = 1): void {
+  audio.playOutdoors(name, st.boxX, st.ctx.world.heightAt(st.boxX, st.boxZ) + 1, st.boxZ, { gain, pitch });
 }
 
 const order = (h: Happening): number[] => {
@@ -158,6 +167,7 @@ function hide(st: FuseSt) {
 function open(st: FuseSt) {
   const h = st.live;
   if (!h) return;
+  sound(st, "creak", 0.6, 1.5);
   const blown = blownFuse(hash01(seedT(h), 73, 0xf05f));
   st.ctx.ui.choice.open({
     title: "Fuse box",
@@ -170,6 +180,7 @@ function open(st: FuseSt) {
       if (!cur || cur.id !== h.id) return;
       if (Number(c.id) === blown) {
         const eur = payFor(st.state.wrong);
+        sound(st, "clunk", 1);
         st.share.fix(cur.id);
         deed(st.ctx.state(), "fuse");
         saveClaimed(FIXED_KEY, cur.id);
@@ -181,6 +192,7 @@ function open(st: FuseSt) {
         return;
       }
       st.state.wrong++;
+      sound(st, "zap", 1, 0.8);
       st.lockUntil = performance.now() + LOCKOUT_SECS * 1000;
       st.ctx.toast(LINES.wrong, "bad");
     },
@@ -246,6 +258,7 @@ function installFrame(st: FuseSt): void {
       st.boxZ = st.live.z + OFFSET[1];
       st.group.position.set(st.boxX, st.ctx.world.heightAt(st.boxX, st.boxZ), st.boxZ);
       st.flip += f.dt;
+      if (st.crackle.tick(f.dt)) sound(st, "zap", 0.35, 1.2);
       st.lamp.color.setHex(Math.floor(st.flip * 2) % 2 ? 0xff3b30 : 0x5a1410);
       st.target.x = st.boxX;
       st.target.z = st.boxZ;

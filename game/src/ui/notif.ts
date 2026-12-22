@@ -152,8 +152,8 @@ export class Notifier {
   push(n: NotifIn): boolean {
     if (this.mode === "off" || !n || !n.text) return false;
     const now = Date.now();
-    if (n.alert && !n.alert.own && this.holdAlerts()) {
-      this.hold.add(n.key, n.alert, () => this.push(n));
+    if (n.alert && (this.racing() || (!n.alert.own && this.holdAlerts()))) {
+      this.hold.add(n.app, n.key, n.alert, () => this.push(n));
       return true;
     }
     const last = [...this.items].reverse().find((x) => x.key === n.key && now - x.t < BATCH_MS && !!n.many && !this.listed.has(x.id));
@@ -191,6 +191,7 @@ export class Notifier {
   }
 
   clear(app?: NotifApp): void {
+    this.hold.forgetTold(app);
     for (let i = this.items.length - 1; i >= 0; i--) if (!app || this.items[i].app === app) this.items.splice(i, 1);
     if (!app) this.queue.clear();
     else for (const [k, q] of this.queue) if (q.app === app) this.queue.delete(k);
@@ -242,13 +243,21 @@ export class Notifier {
   update(dt: number, s: SimState | null, playing: boolean): void {
     const now = Date.now();
     if (this.shown && (now >= this.shown.until || this.o.covered())) this.hide();
+    if (this.shown && this.racing()) {
+      this.holdBack(this.shown.it);
+      this.hide();
+    }
     if ((this.t += dt) < 0.25) return;
     this.t = 0;
     if (this.listed.size && !document.querySelector(".nt-list")) {
       for (let i = this.items.length - 1; i >= 0; i--) if (this.listed.has(this.items[i].id)) this.items.splice(i, 1);
       this.listed.clear();
     }
-    if (playing && !this.holdAlerts()) this.hold.release(now / 1000);
+    if (this.racing())
+      for (const [k, q] of this.queue) {
+        if (this.holdBack(q)) this.queue.delete(k);
+      }
+    else if (playing) this.hold.release(now / 1000, this.holdAlerts());
     this.badges(playing);
     if (this.mode !== "on" || !playing || !s) return;
     for (const [k, q] of this.queue) if (now - q.t0 > MAX_WAIT_MS) this.queue.delete(k);
@@ -259,6 +268,12 @@ export class Notifier {
     this.lastBanner = now;
     this.lastKey.set(pick.key, now);
     this.show(pick, now, s);
+  }
+
+  /** Keeps an alert that was on its way for after the race; it is on the phone's list already. */
+  private holdBack(it: Item): boolean {
+    if (it.alert) this.hold.add(it.app, it.key, it.alert, () => void enqueue(this.queue, it, Date.now(), ++this.seq), true);
+    return !!it.alert;
   }
 
   private show(it: Item, now: number, s?: SimState): void {
@@ -297,8 +312,15 @@ export class Notifier {
     }
   }
 
+  /** On a touch screen a banner would lie over the score panel of a race or match. */
+  private racing(): boolean {
+    if (!this.o.hudRoot.classList.contains("racing")) return false;
+    for (const p of this.o.hudRoot.querySelectorAll<HTMLElement>(".ev-race:not(.board)")) if (p.style.display !== "none") return true;
+    return false;
+  }
+
   private calm(s: SimState): boolean {
-    if (this.o.phoneOpen() || s.blackout || this.o.covered()) return false;
+    if (this.racing() || this.o.phoneOpen() || s.blackout || this.o.covered()) return false;
     if (this.o.hudRoot.classList.contains("pregame")) return false;
     const p = s.player;
     if (p.airTime > 0.05 || p.liftDrop || p.clm) return false;

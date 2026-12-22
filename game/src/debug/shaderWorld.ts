@@ -22,7 +22,7 @@ import { Graphics } from "../render";
 import { quality } from "../render/quality";
 import { makeUfo } from "../ufo/model";
 import { loadWorld } from "../world";
-import { panoramaShader } from "../world/tuikkuView";
+import { panoramaMaterial } from "../world/tuikkuView";
 import { showBeasts } from "./beastShow";
 
 type World = Awaited<ReturnType<typeof loadWorld>>;
@@ -69,24 +69,13 @@ function addEffects(scene: THREE.Scene, world: World): void {
   );
 }
 
-function clubRoom(): THREE.Scene {
-  const room = new THREE.Scene();
-  room.add(buildInterior(makeLayout({ id: "shader-check", kind: "club", name: "Bunker", area: 0 })).root);
-  new AvantoWater(room, 0, 0, 1, 1, new THREE.Vector3(1, 1, 1));
-  // Only some venues have these two: a lit floor and the fell restaurant's painted view.
-  const floor = new THREE.InstancedMesh(new THREE.BufferGeometry(), artMaterial("danceFloor", new THREE.MeshBasicMaterial()), 1);
-  floor.setColorAt(0, new THREE.Color());
-  const view = new THREE.MeshBasicMaterial({ map: new THREE.Texture(), side: THREE.BackSide, fog: false, toneMapped: false });
-  view.onBeforeCompile = panoramaShader({
-    uNightMap: { value: null },
-    uAurora: { value: 0 },
-    uN: { value: 1 },
-    uSun: { value: 0 },
-    uCloud: { value: 0 },
-    uWhite: { value: 0 },
-  });
-  room.add(floor, new THREE.Mesh(new THREE.BufferGeometry(), artMaterial("panorama", view)));
-  return room;
+function rooms(): THREE.Scene {
+  const scene = new THREE.Scene();
+  for (const name of ["Bunker", "Disco"]) scene.add(buildInterior(makeLayout({ id: "shader-check", kind: "club", name, area: 0 })).root);
+  new AvantoWater(scene, 0, 0, 1, 1, new THREE.Vector3(1, 1, 1));
+  const view = panoramaMaterial();
+  if (view) scene.add(new THREE.Mesh(new THREE.PlaneGeometry(), view.mat));
+  return scene;
 }
 
 const isCompiled = (renderer: THREE.WebGLRenderer, m: THREE.Material): boolean => !!(renderer.properties.get(m) as { currentProgram?: unknown }).currentProgram;
@@ -118,7 +107,7 @@ export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>): 
   const y = world.heightAt(x, z);
   scene.add(await thingsAt(x, y, z));
   addEffects(scene, world);
-  const room = clubRoom();
+  const indoors = rooms();
 
   const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 8000);
   camera.position.set(x, y + 3, z + 9);
@@ -141,8 +130,8 @@ export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>): 
       world.root.visible = true;
       checkPrograms(renderer);
     }
-    renderer.compile(room, camera);
-    gfx.render(room, camera, false);
+    renderer.compile(indoors, camera);
+    gfx.render(indoors, camera, false);
     checkPrograms(renderer);
     for (const m of new Set([...given.values()].flat())) if (!isCompiled(renderer, m)) undrawn.add(holderFor(m));
     renderer.compile(undrawn, camera, scene);

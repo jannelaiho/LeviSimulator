@@ -4,6 +4,7 @@ import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { HOUR } from "./hour";
 import { INKS } from "./inks";
 import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawLampPool, drawSpark } from "./machines";
+import { townPlan } from "./map";
 import { venueBoard, villageExtras } from "./paperwork";
 import { minding } from "./queue";
 import { patchChunks } from "./patch";
@@ -11,6 +12,7 @@ import { drawBody } from "./people";
 import { calmFloor, cutMist, inkPanorama, inkWater, municipalLayout, paintRoomMaterials, printSign } from "./rooms";
 import { StripScreen } from "./screen";
 import { SNOW } from "./snow";
+import css from "./ui.css?inline";
 import { squareSpruce, stripTree, treeCards } from "./trees";
 
 const sun = new THREE.Vector3(0, 1, 0);
@@ -29,6 +31,7 @@ const paper = () => new THREE.Color(INKS.paper);
 
 export default {
   setup: patchChunks,
+  css,
   screen: () => new StripScreen(sun),
   onSky(sky) {
     HOUR.now = sky.hours;
@@ -39,6 +42,7 @@ export default {
   onFrame: minding,
   shaders: { snow: (today) => today + SNOW, snowNormal: () => "" },
   values: {
+    map: townPlan,
     roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
     roomPlan: municipalLayout,

@@ -2,7 +2,7 @@ import { dayOf } from "../daily/clock";
 import { defineFeature, type AppContext, type FrameInfo } from "../features/context";
 import { DAY_RUN_ENABLED } from "../flags";
 import { flagsOf, GhostBodies, leanOf } from "../ghost/bodies";
-import { buildCourse, fmtTime, ghostAt, ghostTimeAt, project, Recorder, START_R, type Hit, type Run } from "../ghost/model";
+import { buildCourse, fmtTime, ghostAt, ghostSpeed, ghostTimeAt, project, Recorder, START_R, type Hit, type Run } from "../ghost/model";
 import { packRun, unpackRun } from "../ghost/proto";
 import { addTodayLine, refreshTodayLines } from "../menu/todayLines";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -154,6 +154,7 @@ class DayRun {
       this.stop();
       return true;
     }
+    if (this.course!.kind !== "ski") this.bodies.loadSleds();
     this.phase = "count";
     this.el = -COUNT_S;
     this.shown = 0;
@@ -270,7 +271,7 @@ class DayRun {
       this.readout();
     }
     this.rec.push(this.el, p.x, p.z, p.yaw, this.judge.s, flagsOf(this.ctx.avatar.board, p), leanOf(p));
-    if (c.kind === "ski") this.drawRivals(f.clock);
+    this.drawRivals(f.clock, c.kind !== "ski");
   }
 
   private giveUp(): void {
@@ -290,9 +291,13 @@ class DayRun {
     this.set(`<b>${fmtTime(now)}</b><i>${[place, this.tally.note(plan.rule), start].filter(Boolean).join(" · ")}</i>`);
   }
 
-  private drawRivals(clock: number): void {
+  private drawRivals(clock: number, sled: boolean): void {
     this.bodies.begin();
-    for (const r of this.rivals) if (ghostAt(r.run, this.el, this.g)) this.bodies.add(this.g, clock);
+    for (const r of this.rivals) {
+      if (!ghostAt(r.run, this.el, this.g)) continue;
+      if (sled) this.bodies.addSled(this.g, ghostSpeed(r.run, this.el), clock);
+      else this.bodies.add(this.g, clock);
+    }
     this.bodies.end();
   }
 

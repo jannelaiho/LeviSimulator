@@ -36,6 +36,12 @@ import { hotspotById, landingAt } from "./hopSpots";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 import { LIFT_BOARD_M } from "../world/spots";
 
+declare module "./deeds" {
+  interface Deeds {
+    dip: true;
+  }
+}
+
 export function buttSlope(w: Pick<SimWorld, "heightAt" | "pisteAt" | "isOnRoad">, x: number, z: number): boolean {
   if (w.isOnRoad(x, z)) return false;
   if (w.pisteAt(x, z)) return true;

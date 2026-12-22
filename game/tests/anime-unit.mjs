@@ -95,6 +95,14 @@ ok(
 const lobby = { id: "v2", kind: "hotel", name: "Hullu Porsas", area: 0 };
 const burning = (m) => m.buildInterior(m.makeLayout(lobby)).lights.filter((l) => l.base > 0);
 ok(burning(today).length === 3 && burning(anime).length === 4, "the lobby bar gets a lamp of its own in the anime style only");
+const techno = { id: "v18", kind: "club", name: "Taiga", area: 0 };
+const overBar = (m) => {
+  const lay = m.makeLayout(techno);
+  const bar = lay.props.find((p) => p.t === "counter");
+  const lights = m.buildInterior(lay).lights.filter((l) => l.base > 0);
+  return [lights.length, lights.some((l) => l.light.position.x === bar.x && l.light.position.z === bar.z)];
+};
+ok(`${overBar(today)}` === "4,false" && `${overBar(anime)}` === "4,true", "the techno bar takes over a side lamp in the anime style only");
 const wall = (m) => {
   const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;
   const shader = { vertexShader, fragmentShader, uniforms: {} };

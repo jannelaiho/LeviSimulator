@@ -6,12 +6,13 @@ const TUBE_REACH = 1.5;
 const CHANDELIER_REACH = 1.45;
 const SHOW_REACH = 0.8;
 const COUNTER_REACH = 2.2;
+const COUNTER_LAMP = { y: 2.9, color: "#ffd59a", i: 5, dist: 10 };
 const SIDE_TONE = 0.8;
 const CEILING_TONE = 0.72;
 
 const hangs = (l: LightDef) => l.y >= LOW_FIRE_Y;
 
-/** A pool has an edge, so every counter needs a lamp of its own (one under drawn pendants first) and wide fittings need wide pools. */
+/** A pool has an edge, so every counter needs a lamp of its own (one under drawn pendants first, and a full room with no counter lit gives up a small side lamp) and wide fittings need wide pools. */
 export function animeLamps(lay: InteriorLayout): LightDef[] {
   const near = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z) < COUNTER_REACH;
   const props = (t: string) => lay.props.filter((p) => p.t === t);
@@ -22,10 +23,13 @@ export function animeLamps(lay: InteriorLayout): LightDef[] {
     !hangs(l) ? 1 : l.fx && l.fx !== "pulse" ? SHOW_REACH : tubes ? TUBE_REACH : chandeliers.some((c) => near(c, l)) ? CHANDELIER_REACH : 1;
   const lamps = lay.lights.map((l) => ({ ...l, dist: l.dist * reach(l) }));
   const underPendant = (c: { x: number; z: number }) => Number(pendants.some((p) => near(p, c)));
-  for (const c of props("counter").sort((a, b) => underPendant(b) - underPendant(a))) {
-    if (lamps.length >= ROOM_LIGHTS) break;
-    if (!lamps.some((l) => hangs(l) && near(l, c))) lamps.push({ x: c.x, y: 2.9, z: c.z, color: "#ffd59a", i: 5, dist: 10 });
+  const counters = props("counter").sort((a, b) => underPendant(b) - underPendant(a));
+  const lit = (c: { x: number; z: number }) => lamps.some((l) => hangs(l) && near(l, c));
+  if (lamps.length >= ROOM_LIGHTS && counters.length && !counters.some(lit)) {
+    const small = lamps.findIndex((l) => hangs(l) && !l.fx && l.dist < COUNTER_LAMP.dist);
+    if (small >= 0) lamps.splice(small, 1);
   }
+  for (const c of counters) if (lamps.length < ROOM_LIGHTS && !lit(c)) lamps.push({ ...COUNTER_LAMP, x: c.x, z: c.z });
   return lamps;
 }
 

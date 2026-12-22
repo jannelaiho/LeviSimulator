@@ -21,14 +21,14 @@ const TAKEABLE_FP = "efab6b6d";
 const KNOCKABLES = 3837;
 const KNOCKABLE_FP = "1aff761a";
 /** Saves and the room's parked-car memory name these ids, so a change that renumbers them must update these. */
-const YARD_TAKEABLES = 2727;
-const YARD_TAKEABLE_FP = "012de7f1";
-const YARD_KNOCKABLES = 1169;
-const YARD_KNOCKABLE_FP = "4abe3c69";
+const YARD_TAKEABLES = 2719;
+const YARD_TAKEABLE_FP = "ab606658";
+const YARD_KNOCKABLES = 1173;
+const YARD_KNOCKABLE_FP = "02536c0e";
 const FELL_TAKEABLES = 265;
-const FELL_TAKEABLE_FP = "34356001";
+const FELL_TAKEABLE_FP = "217428f9";
 const FELL_KNOCKABLES = 28;
-const FELL_KNOCKABLE_FP = "16ad7aff";
+const FELL_KNOCKABLE_FP = "b289ee3b";
 const fnv = (str) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {

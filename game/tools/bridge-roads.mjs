@@ -16,6 +16,7 @@ const PATH_SHOULDER = 2;
 const LOWER_ROAD_SHOULDER = 3;
 const BANK_SLOPE = 0.5;
 const PATH_GRADE = 0.15;
+const PATH_MERGE_GRADE = 0.05;
 const PISTE_GRADE = 0.1;
 const PISTE_WIDTH = 8;
 const MAX_BANK = 24;
@@ -171,7 +172,7 @@ function pathRamps(paths, gaps, heightAt) {
           x: q.x,
           z: q.z,
           width: path.width ?? PISTE_WIDTH,
-          grade: path.width ? PATH_GRADE : PISTE_GRADE,
+          isPath: !!path.width,
           ground: heightAt(q.x, q.z),
           fill: 0,
           deck: 0,
@@ -198,7 +199,9 @@ function pathRamps(paths, gaps, heightAt) {
     const n = nodes[open.pop()];
     for (const [id, d] of n.next) {
       const m = nodes[id];
-      const fill = n.fill - d * m.grade;
+      const descent = (n.ground - m.ground) / d;
+      const merge = m.isPath ? Math.min(PATH_GRADE, Math.max(PATH_MERGE_GRADE, PATH_GRADE - descent)) : PISTE_GRADE;
+      const fill = n.fill - d * merge;
       if (fill <= m.fill + 1e-6 || m.ground >= n.deck) continue;
       m.fill = fill;
       m.deck = n.deck;

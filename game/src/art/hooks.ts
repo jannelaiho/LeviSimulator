@@ -29,6 +29,7 @@ export interface ArtMaterials {
   roomMist: THREE.PointsMaterial;
   /** The lit haze that drifts over a techno dance floor. */
   clubHaze: THREE.ShaderMaterial;
+  animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
 }

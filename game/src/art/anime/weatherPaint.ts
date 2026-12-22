@@ -98,6 +98,15 @@ function over(to: C, key: "lid" | "streak" | "strip" | "haze" | "shade" | "sun",
   return to.lerp(_night.lerp(_day, day), a.lid);
 }
 
+/** 0 is morning and 1 is evening. Around midnight and noon one turns into the other, as midwinter has twilight at noon and spring has it all night. */
+export function evening(hours: number): number {
+  return smooth(hours, 10.5, 14) - smooth(hours, 22.5, 24) * 0.5 + (1 - smooth(hours, 0, 1.5)) * 0.5;
+}
+
+function toEdge(to: C, key: keyof Edge, late: number, band: number): void {
+  to.lerp(_day.copy(DAWN[key]).lerp(DUSK[key], late), band);
+}
+
 const sunOver = (p: typeof DAY, a: AirMix): number => lerp(lerp(p.overcast.sunI, p.snow.sunI, a.snow), p.storm.sunI, a.storm);
 
 /** Repaints a clear sky's colours and light for the weather. */
@@ -112,18 +121,18 @@ export function animeWeather(sky: ArtSkyFrame, day: number): void {
   AIR.uBand.value = band;
   AIR.uNoAurora.value = Math.max(a.lid, smooth(band, 0, 0.4));
   if (band > 0) {
-    const e = sky.hours < 12 ? DAWN : DUSK;
-    dome.uHorizon.value.lerp(e.band, band);
-    dome.uMid.value.lerp(e.mid, band);
-    dome.uZenith.value.lerp(e.zenith, band);
-    dome.uCloudLit.value.lerp(e.lit, band);
-    dome.uCloudDark.value.lerp(e.dark, band);
+    const late = evening(sky.hours);
+    toEdge(dome.uHorizon.value, "band", late, band);
+    toEdge(dome.uMid.value, "mid", late, band);
+    toEdge(dome.uZenith.value, "zenith", late, band);
+    toEdge(dome.uCloudLit.value, "lit", late, band);
+    toEdge(dome.uCloudDark.value, "dark", late, band);
     dome.uGlowAmt.value *= 1 - band;
-    sky.fog.color.lerp(e.mid, band);
-    sky.hemi.color.lerp(e.shade, band);
-    sky.light.color.lerp(e.sun, band);
+    toEdge(sky.fog.color, "mid", late, band);
+    toEdge(sky.hemi.color, "shade", late, band);
+    toEdge(sky.light.color, "sun", late, band);
     sky.light.intensity = lerp(sky.light.intensity, 1.1, band);
-    if (sky.hours < 12) sky.stars.uAlpha.value *= 1 - band;
+    sky.stars.uAlpha.value *= 1 - band * (1 - late);
     for (let i = 0; i < 3; i++) sky.haze[i] *= 1 - band;
   }
   if (a.lid > 0) {
@@ -163,7 +172,7 @@ vec2 fleck( vec2 c, float seed, float worn ) {
   float a = atan( c.y, c.x + 1e-5 );
   float lobes = 0.13 * sin( a * 3.0 + seed * 17.0 ) + 0.08 * sin( a * 5.0 - seed * 29.0 );
   float tear = sin( c.x * 21.0 + seed * 40.0 ) * sin( c.y * 17.0 - seed * 31.0 );
-  float body = 0.78 + lobes - length( c ) * 2.0 - worn * ( 0.95 + 0.6 * tear );
+  float body = 0.78 + lobes - length( c ) * 2.0 - worn * ( 0.95 + 0.6 * tear ) - 1.2 * smoothstep( 0.8, 1.0, worn );
   float w = max( fwidth( body ), 1e-4 );
   float side = 0.2 - c.y * 2.2 - c.x * 0.7 + 0.12 * sin( c.x * 15.0 + seed * 9.0 );
   float s = max( fwidth( side ), 1e-4 );

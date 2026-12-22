@@ -415,7 +415,7 @@ export class SeasonWx {
       bg,
       new THREE.PointsMaterial({ color: "#dfe8f4", size: 0.35, transparent: true, opacity: 0.35, depthWrite: false, map: softDot() }),
     );
-    artMaterial("looseSnow", this.breath.material as THREE.PointsMaterial);
+    artMaterial("coldBreath", this.breath.material as THREE.PointsMaterial);
     this.breath.frustumCulled = false;
     this.breath.visible = false;
 

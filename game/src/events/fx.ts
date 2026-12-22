@@ -1,6 +1,6 @@
 import { highWeather } from "../world/stormVisual";
 import * as THREE from "three";
-import { artMaterial } from "../art/hooks";
+import { artMaterial, artValue } from "../art/hooks";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { audio } from "../audio";
 import { Rng } from "../npc/rng";
@@ -338,6 +338,7 @@ export class Storm {
   private veilMat: THREE.MeshBasicMaterial;
   amount = 0;
   private windT = 0;
+  private readonly fogTint = artValue("stormFogTint", 1);
   private snow: THREE.Points | null = null;
   private col = new THREE.Color();
   constructor(private scene: THREE.Scene) {
@@ -361,7 +362,7 @@ export class Storm {
       const far = highWeather() ? Math.min(fog.far, 115) : 150;
       fog.far = THREE.MathUtils.lerp(fog.far, far, a);
       fog.near = THREE.MathUtils.lerp(fog.near, highWeather() ? Math.min(fog.near, 6) : 1, a);
-      fog.color.lerp(this.col, a);
+      fog.color.lerp(this.col, a * this.fogTint);
     }
     this.veil.position.copy(cam);
     this.veilMat.color.copy(this.col);

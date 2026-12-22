@@ -28,8 +28,10 @@ export interface ArtMaterials {
   snowPuff: THREE.SpriteMaterial;
   /** Snow streaming low over the open fell. */
   spindrift: THREE.ShaderMaterial;
-  /** Snow blown along the ground, and villagers' breath. */
+  /** Snow blown along the ground. */
   looseSnow: THREE.PointsMaterial;
+  /** The player's extra breath below -15 C, on top of `breath`. */
+  coldBreath: THREE.PointsMaterial;
   eventFlames: THREE.ShaderMaterial;
   eventPuffs: THREE.ShaderMaterial;
   eventVeil: THREE.MeshBasicMaterial;
@@ -57,6 +59,8 @@ export interface ArtValues {
   shadow: { size: number; bias: number; normalBias: number; radius: number };
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
   outline: { line: number; lineFar: number; ao: number; allowed: boolean };
+  /** How far a snowstorm event pulls the fog to its own blue-white, 0 to 1. */
+  stormFogTint: number;
   /** The new people's meshes, once, as they load. */
   body: BodyData;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */

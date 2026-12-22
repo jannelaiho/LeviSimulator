@@ -85,6 +85,9 @@ export const snowInTheAir = {
   looseSnow(m) {
     m.onBeforeCompile = looseShader;
   },
+  coldBreath(m) {
+    m.visible = false;
+  },
   eventFlames(m) {
     m.fragmentShader = ANIME_FLAME_FS;
   },

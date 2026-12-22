@@ -2,8 +2,10 @@ export const ANIME_SKY_MAIN = `
 uniform float uDay, uLid, uVeil, uBand;
 // overcast is one flat lid drawn over the sky: it slides down from overhead and leaves a strip open along the fells
 vec3 lid(vec3 col, vec3 d, float az, float drift) {
+  // noise sampled on a circle, so the edge meets itself behind the player
+  vec2 around = normalize(d.xz + vec2(1e-4));
   float tilt = 0.06 * sin(az + 0.8) + 0.05 * sin(az * 2.0 - drift * 0.6) + 0.02 * sin(az * 5.0 + drift);
-  float torn = (vnoise(vec2(az * 9.0 + 40.0, 1.0)) - 0.5) * 0.035 + (vnoise(vec2(az * 34.0 + 110.0, 5.0)) - 0.5) * 0.012;
+  float torn = (vnoise(around * 9.0 + 40.0) - 0.5) * 0.035 + (vnoise(around * 34.0 + 110.0) - 0.5) * 0.012;
   float edge = mix(1.3, 0.17, uLid) + tilt * uLid + torn - 0.4 * uVeil;
   float over = d.y - edge;
   float w = max(fwidth(d.y), 0.0008);
@@ -11,7 +13,7 @@ vec3 lid(vec3 col, vec3 d, float az, float drift) {
   float k = vnoise(p * vec2(0.9, 3.1)) * 0.62 + vnoise(p * vec2(2.3, 8.7) + 5.0) * 0.38;
   float kw = max(fwidth(k), 0.004);
   vec3 c = mix(uCloudDark, uCloudLit, smoothstep(0.56 - kw, 0.56 + kw, k));
-  float lip = 0.018 + 0.03 * vnoise(vec2(az * 15.0 + 70.0, 9.0));
+  float lip = 0.018 + 0.03 * vnoise(around * 15.0 + 70.0);
   c = mix(mix(uCloudLit, uHorizon, 0.38), c, smoothstep(lip - w, lip + w, over));
   // the far end of the lid sinks into the falling snow in one cut
   c = mix(c, uHorizon, uVeil * smoothstep(0.16 + w, 0.16 - w, d.y + torn));
@@ -46,9 +48,10 @@ void main() {
   float e2 = pow(el, 0.55);
   vec3 col = e2 < 0.42 ? mix(uHorizon, uMid, smoothstep(0.02, 0.42, e2)) : mix(uMid, uZenith, smoothstep(0.42, 0.95, e2));
   float night = 1.0 - uDay;
+  vec3 flat_ = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-4));
   if (uBand > 0.0) {
     // before sunrise and after sunset the sky is three flat washes, the lowest one tallest where the sun is
-    float wash = (vnoise(vec2(az * 6.0 + 50.0, 2.0)) - 0.5) * 0.03 + (vnoise(vec2(az * 27.0 + 90.0, 7.0)) - 0.5) * 0.008;
+    float wash = (vnoise(flat_.xz * 6.0 + 50.0) - 0.5) * 0.03 + (vnoise(flat_.xz * 27.0 + 90.0) - 0.5) * 0.008;
     float side = 0.5 + 0.5 * cos(az - 3.14159265);
     float w = max(fwidth(d.y), 0.0008);
     float low = 0.05 + 0.16 * side * side + wash;
@@ -57,7 +60,6 @@ void main() {
     flatSky = mix(flatSky, uZenith, smoothstep(high - w, high + w, d.y));
     col = mix(col, flatSky, uBand);
   }
-  vec3 flat_ = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-4));
   float south = max(flat_.z, 0.0);
   col += uGlow * uGlowAmt * 0.32 * pow(south, 3.0) * exp(-el * 6.0);
   float drift = uCloudOff.x * 0.06;

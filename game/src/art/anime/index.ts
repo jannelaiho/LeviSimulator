@@ -94,6 +94,7 @@ export default {
     shadow: (today) => ({ ...today, bias: -0.0008, normalBias: 0.14, radius: 1.1 }),
     outline: (today) => ({ ...today, line: today.allowed ? 1 : 0, lineFar: 420, ao: 0 }),
     body: animeHeads,
+    stormFogTint: () => 0,
   },
   paintSky: animePalette,
   lowColor: animeTone,

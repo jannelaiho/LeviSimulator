@@ -413,7 +413,12 @@ export class FrameLoop {
       this.hudT = 0;
       const piste = p.pisteId ? (pisteById.get(p.pisteId) ?? null) : host.pisteName(state);
       choice.tick(state.stats.money);
-      hud.update(state, piste, this.prompt.text(), !controls.locked && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen);
+      hud.update(
+        state,
+        piste,
+        this.prompt.text(),
+        !controls.locked && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen && !host.maybe("gameMenu")?.isOpen,
+      );
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
       touch?.update();
     }

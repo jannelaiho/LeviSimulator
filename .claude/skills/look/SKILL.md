@@ -22,7 +22,7 @@ measuring frames at each. Use it instead of writing another ad-hoc look script.
 
 ```sh
 cd game
-sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --at square --shot square
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --at square --shot square --seed 1
 sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --low --at square --at mainroad --shot low --perf 5
 sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --at square --time 12:00 --shot noon --time 22:00 --shot night --weather heavysnow --shot storm
 sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --phone --at liftbottom@yaw=1.2,dist=10 --time 22:00 --weather snow --shot phone
@@ -51,11 +51,24 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops. Repeat it for several pictures in one start: each takes the `--do` steps given since the `--shot` before it, and `--time`, `--weather` and `--cam` hold until given again (with several stops, give the first picture its own `--time` and `--weather` if a later one has them). One line of output per picture; `--perf`, `--profile` and `--roots` measure once a stop, after the last |
 | `--perf <seconds>` | Measures drawn frames at each stop |
 | `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,top}`. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
-| `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30) |
+| `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30, or 120 with `--seed`) |
+| `--seed <n>` | Same characters, positions, clock and draw counts on every run with the same options: use it for every before and after pair (see below) |
 
 On software WebGL (cloud containers) it draws only the frames a picture needs (about a minute a stop); `--perf` and
 `--roots` need every frame and are slow there. Normal or `--gfx high` pictures: use `--size 640x360` (or smaller), one `--at` stop and `--freeze` or a small `--settle`; a normal run on the fell takes minutes and a lot of memory in the cloud, so try low first. Don't write a `run.sh --one` script just to get past the character
 creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints vite's "Local:" URL line when ready; stop it by its process id. A second serve is refused by vite's command lock unless `--bypass-lock` is passed; the script passes it, as each serve has its own directory and port.
+
+## Before and after pairs
+
+Give both runs the same `--seed 1` and the same other options, each on its own frozen build. Without it the
+outfits, the crowd and the draw counts differ on every run; with it two runs of one build give the same picture, so what
+differs is the change. The random numbers come from the seed and every frame is 1/60 s, counted instead of timed.
+
+- A seeded run always plays offline, even with a Worker behind the build: a room's clock and players differ every run.
+- `wait:<ms>` is counted in frames too. For a short effect use `--freeze --settle 0`, as the default settling is two seconds.
+- Toasts are hidden, and `--perf` measures the same frames each run (12 on software WebGL, whatever the seconds).
+- `--profile` runs for real seconds, so its numbers and any stop after it are not repeatable.
+- A change that itself draws random numbers, or adds or removes a character, can still move the others.
 
 ## Output
 
@@ -89,7 +102,7 @@ Example: `--do "L.setup.remote(4); L.setup.vehicle('car')"`. A frame of a short 
 
 - **Look at every PNG you take.** A `cam` far below `rig` means a wall pulled the camera in to the player's head:
   move the stop (`x,z`) or turn it (`@yaw=`).
-- Compare like with like: same places, same time, same weather, same graphics tier, on builds made the same way.
+- Compare like with like: `--seed`, same places, same time, same weather, same graphics tier, on builds made the same way.
   The numbers move with machine load; frame time is a guide, draw calls and triangles are exact.
 - For a feature, compare a build with its flag off against one with it on (`VITE_FLAGS=<name>`), on normal and
   with `--low`, and put the pictures on `pr-assets` (the `integrate` skill).

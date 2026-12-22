@@ -40,7 +40,7 @@ import { npcCars, type NpcCar } from "./npcBridge";
 import { CrashFx } from "./crash";
 import { mooseCarHit } from "../player/mooseGlue";
 import { sledSim } from "../sledhill/simHook";
-import { ridesTogether } from "../tow/rope";
+import { hangsFrom, ridesTogether } from "../tow/rope";
 import { onXc } from "../sim/xc";
 import { GETUP_GRACE_S, levelWithVehicle, mayHitAgain, playerDown } from "./trafficHit";
 
@@ -932,6 +932,7 @@ export class Impacts {
       const along = dx * fx + dz * fz,
         side = dx * -fz + dz * fx;
       if (Math.abs(along) > sp.len / 2 + 0.7 || Math.abs(side) > sp.wid / 2 + 0.6) continue;
+      if (hangsFrom(net.remotes.map, net.selfId, id)) continue;
       const last = this.remoteHitT.get(id);
       if (last !== undefined && this.time - last < 2.5) continue;
       this.remoteHitT.set(id, this.time);

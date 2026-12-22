@@ -169,6 +169,16 @@ ok(together([...remotes], -1, 7, 6) && !together([...remotes], -1, -1, 6), "a to
 ok(together([...remotes], 5, -1, 8), "and the skier with the passenger");
 ok(!together([[8, { cur: { mode: "walk", vcol: M.towToWire(7) } }]], -1, 7, 8), "a player on foot rides with nobody");
 
+const mates = new Map([...remotes, [4, skiCode(0)], [3, { cur: { mode: "walk", vcol: M.towToWire(7) } }]]);
+ok(
+  [5, 6, 8].every((id) => M.hangsFrom(mates, 7, id)),
+  "a sled, the passenger on it and a skier hang from their own driver, who cannot run them over",
+);
+ok(
+  ![5, 6, 8].some((id) => M.hangsFrom(mates, 9, id)) && ![3, 4, 99].some((id) => M.hangsFrom(mates, 7, id)),
+  "another driver, or somebody without a rope, has no such luck",
+);
+
 ok(M.mateSpread(0.5, 0, false) < 0 && M.mateSpread(-0.5, 0, false) > 0, "rope mates drift away from each other");
 ok(M.mateSpread(0, 0, true) === -M.mateSpread(0, 0, false), "mates on the same line pick opposite sides");
 ok(M.mateSpread(2, 0, true) === 0 && M.mateSpread(0.2, 6, true) === 0, "mates with room are left alone");

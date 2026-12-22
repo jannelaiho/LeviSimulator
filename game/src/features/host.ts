@@ -28,6 +28,7 @@ export class FeatureHost {
   private readonly debugGlobals: [string, unknown][] = [];
   private readonly disposers: (() => void)[] = [];
   private mounting = false;
+  private published: { levi: Record<string, unknown> | null } | null = null;
   readonly log: string[] = [];
 
   constructor(
@@ -80,9 +81,21 @@ export class FeatureHost {
       throw new Error(`features could not mount: ${diagnose(stuck, known)}`);
     }
     if (!this.core.debugOn) return;
-    Object.assign(window, Object.fromEntries(this.debugGlobals));
-    if (levi) for (const [k, v] of this.debugProps) levi[k] = v;
-    Object.assign(window, { __leviFeatures: this.log });
+    this.published = { levi };
+    for (const [k, v] of this.debugGlobals) this.publishGlobal(k, v);
+    for (const [k, v] of this.debugProps) this.publishProp(k, v);
+    this.publishGlobal("__leviFeatures", this.log);
+  }
+
+  // code that loads after the start registers late, so publish straight away from then on
+  private publishProp(name: string, value: unknown): void {
+    if (!this.published) this.debugProps.push([name, value]);
+    else if (this.published.levi) this.published.levi[name] = value;
+  }
+
+  private publishGlobal(name: string, value: unknown): void {
+    if (!this.published) this.debugGlobals.push([name, value]);
+    else Object.assign(window, { [name]: value });
   }
 
   frame(phase: FramePhase, info: FrameInfo): void {
@@ -177,8 +190,8 @@ export class FeatureHost {
       onPromptOverride: (fn) => void this.prompts.push(fn),
       onPisteName: (fn) => void this.pistes.push(fn),
       onWorldLive: (fn) => void this.live.push(fn),
-      debug: (name, value) => void this.debugProps.push([name, value]),
-      debugGlobal: (name, value) => void this.debugGlobals.push([name, value]),
+      debug: (name, value) => this.publishProp(name, value),
+      debugGlobal: (name, value) => this.publishGlobal(name, value),
       onDispose: (fn) => void this.disposers.push(fn),
     };
   }

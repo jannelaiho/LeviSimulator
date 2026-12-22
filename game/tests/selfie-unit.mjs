@@ -1,4 +1,4 @@
-import { SELFIE_REACH_M, TREE_CELL_M, TREE_CLEAR_M, TREE_MAX, cellHash, scatterTrees, selfieView } from "../src/voice/selfie.ts";
+import { FACE_BELOW_CROWN_M, SELFIE_REACH_M, TREE_CELL_M, TREE_CLEAR_M, TREE_MAX, cellHash, scatterTrees, selfieView } from "../src/voice/selfie.ts";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -14,9 +14,10 @@ for (const yaw of [0, 1, Math.PI / 2, 2.5, -2]) {
   const dx = v.x - 10,
     dz = v.z + 5;
   const ahead = dx * fx + dz * fz;
-  const d = Math.hypot(dx, v.y - 2, dz);
+  const face = 2 - FACE_BELOW_CROWN_M;
+  const d = Math.hypot(dx, v.y - face, dz);
   ok(ahead > SELFIE_REACH_M * 0.95 && d < 0.8, `yaw ${yaw}: the camera is held ${ahead.toFixed(2)} m in front of the face, ${d.toFixed(2)} m away`);
-  ok(v.tx === 10 && v.tz === -5 && v.ty < 2 && v.y > 2, `yaw ${yaw}: it looks back at the face from a little above`);
+  ok(v.tx === 10 && v.tz === -5 && v.ty === face && v.y > face && v.y < 2, `yaw ${yaw}: it looks back at the face from a little above`);
 }
 
 const out = new Float32Array(TREE_MAX * 3);

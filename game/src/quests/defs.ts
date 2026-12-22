@@ -3,6 +3,7 @@ import { rand } from "../sim/state";
 import type { Outfit } from "../npc/look";
 import type { Role } from "../npc/talk";
 import type { Act } from "../events/actors";
+import { mmToClock } from "../events/schedule";
 import { liveChain, styleOf } from "../sim/tricks";
 import type { World } from "../types";
 import { SKIS_KEY } from "../sim/keyNames";
@@ -133,7 +134,7 @@ export interface QCtx {
   contestWon: boolean;
   selfie: boolean;
   blackout: boolean;
-  celebToday: boolean;
+  celebAt: number | null;
   celebPos: Pt2 | null;
   nearestBar(): Pt2 | null;
   toast(text: string, kind?: "info" | "good" | "bad" | "drunk"): void;
@@ -183,7 +184,11 @@ export interface QuestDef {
 }
 
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
+export const handsFull = (c: QCtx): string => (c.s.carry?.hand?.sips ? "your hands are full: finish that drink first" : "");
+
 const giverT = (c: QCtx, id: GiverId, icon = "❗"): Target => ({ ...c.giver(id), label: `Talk to ${GIVERS[id].name}`, icon });
+export const REINDEER_PACE = 8;
+export const lostT = (r: QuestRun, name: string, icon: string): Target => ({ x: r.x, z: r.z, label: `${name} (go back for him)`, icon });
 const inVenue = (s: SimState, id: string) => s.player.venueId === id || (!!s.interior?.id && s.interior.id.split(":")[0] === id);
 
 export const QUESTS: QuestDef[] = [
@@ -192,7 +197,7 @@ export const QUESTS: QuestDef[] = [
     giver: "tourist",
     title: "Lost in Sirkka",
     pitch: '"I am looking for the gondola for TWO HOURS. Please, walk me there? Slowly. My legs are frozen in the shape of a chair."',
-    steps: ["Walk Günther to the Express gondola. He follows you; don't run off."],
+    steps: ["Walk Günther to the Express gondola. He follows you; don't run off"],
     reward: { money: 40, fun: 15 },
     escort: true,
     start(r, c) {
@@ -204,7 +209,7 @@ export const QUESTS: QuestDef[] = [
       c.follow(r, 5.2, ['"Hallo? HALLO? Wait for me!"', '"Too fast! I am German, not Finnish!"', '"Where did you go? It\'s so DARK."']);
       if (d2(r.x, r.z, c.places.gondola.x, c.places.gondola.z) < 16) return "done";
     },
-    target: (r, c) => ({ ...c.places.gondola, label: "Express gondola (with Günther)", icon: "🚡" }),
+    target: (r, c) => (r.k ? lostT(r, "Günther", "🚡") : { ...c.places.gondola, label: "Express gondola (with Günther)", icon: "🚡" }),
     progress: (r, c) => `${Math.round(d2(r.x, r.z, c.places.gondola.x, c.places.gondola.z))} m to go${r.k ? " · he lost you! go back" : ""}`,
     done: 'Günther hugs the gondola station. Then you. "Danke! I will tell everyone in Bielefeld about you."',
   },
@@ -234,6 +239,7 @@ export const QUESTS: QuestDef[] = [
             return b ? { ...b, label: "Nearest bar (lonkero to go)", icon: "🍺" } : null;
           })()
         : giverT(c, "teemu", "🍋"),
+    progress: (r, c) => (r.step === 0 ? handsFull(c) : ""),
     onTurnIn(r, c) {
       const h = c.s.carry?.hand;
       const sipped = !!h && h.sips < h.total;
@@ -338,14 +344,21 @@ export const QUESTS: QuestDef[] = [
     giver: "reception",
     title: "Paparazzi",
     pitch:
-      '"Some days a celebrity comes to town and the guests talk of nothing else. Get a selfie with them for the hotel wall. The map (M) shows what\'s on today."',
-    steps: ["Get a selfie with the visiting celebrity (M · Today in Levi)"],
+      '"Some days a celebrity comes to town and the guests talk of nothing else. Get a selfie with them for the hotel wall. I hear things at the desk: I\'ll tell you when."',
+    steps: ["Get a selfie with the visiting celebrity"],
     reward: { money: 40, fun: 15 },
     tick(r, c) {
       if (c.selfie) return "done";
     },
     target: (r, c) => (c.celebPos ? { ...c.celebPos, label: "The celebrity", icon: "📸" } : null),
-    progress: (r, c) => (c.celebPos ? "the celebrity is out right now!" : c.celebToday ? "a celebrity is in town today" : "no celebrity today: maybe tomorrow"),
+    progress: (r, c) =>
+      c.celebPos
+        ? "the celebrity is out right now!"
+        : c.celebAt === null
+          ? "gone for today: maybe tomorrow"
+          : c.s.time < c.celebAt
+            ? `expected at ${mmToClock(c.celebAt)}`
+            : "in town, but out of sight",
     done: "Selfie secured. Sanna frames it next to a photo of a reindeer wearing sunglasses.",
   },
   {
@@ -442,16 +455,19 @@ export const QUESTS: QuestDef[] = [
           c.toast(r.k === 1 ? "He bolts! Reindeer: 1, you: 0." : "He bolts again, slower. He is getting bored of this game.", "info");
         } else {
           r.step = 2;
+          r.k = 0;
           c.toast("He sighs and lets you loop the rope over his antlers. He has accepted his fate. Lead him back to Jouni.", "good");
         }
       }
       if (r.step === 2) {
-        c.follow(r, 6, ["*the reindeer sits down and refuses*", "*Rudolf-Pekka is eating a bush now*"]);
+        c.follow(r, REINDEER_PACE, ["*the reindeer sits down and refuses*", "*Rudolf-Pekka is eating a bush now*"]);
         const g = c.giver("herder");
         if (d2(r.x, r.z, g.x, g.z) < 12) return "done";
       }
     },
-    target: (r, c) => (r.step < 2 ? { x: r.x, z: r.z, label: "Rudolf-Pekka (escaped reindeer)", icon: "🦌" } : giverT(c, "herder", "🦌")),
+    target: (r, c) =>
+      r.step < 2 ? { x: r.x, z: r.z, label: "Rudolf-Pekka (escaped reindeer)", icon: "🦌" } : r.k ? lostT(r, "Rudolf-Pekka", "🦌") : giverT(c, "herder", "🦌"),
+    progress: (r) => (r.step === 2 && r.k ? "he lost you! go back" : ""),
     done: 'Rudolf-Pekka is back. Jouni says "Mm." It\'s the warmest "Mm" you\'ve ever heard.',
   },
   {

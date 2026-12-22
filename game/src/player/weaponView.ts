@@ -5,7 +5,8 @@ import type { Look, Pose } from "../npc/rig";
 import { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../npc/skeleton";
 import type { Avatar } from "./avatar";
 import type { World } from "../types";
-import { SnowPuffs } from "../fx/snowPuff";
+import { PUFF_UP_M, SnowPuffs } from "../fx/snowPuff";
+import { landingNormal, landingY, landsInSnow, thrownIntoSide } from "../world/landing";
 import { PROJ_G, THROW_DRAG, throwVelocity } from "./throwArc";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
@@ -282,6 +283,7 @@ interface Shard {
 const SHARDS = 40;
 const SHARD_LIFE = 14;
 const DRAG = THROW_DRAG;
+const OFF_THE_EDGE_M = 0.4;
 
 const DIR = new THREE.Vector3(0, -0.55, -1).normalize();
 const Q = new THREE.Quaternion();
@@ -565,7 +567,7 @@ export class WeaponView {
         pr.restT += dt;
         if (pr.restT > 20) done = true;
       } else if (pr.phase === "slide") {
-        this.world.normalAt(pr.p.x, pr.p.z, N);
+        landingNormal(this.world, pr.p.x, pr.p.z, pr.p.y, N);
         pr.v.x += N.x * PROJ_G * dt;
         pr.v.z += N.z * PROJ_G * dt;
         const sp = Math.hypot(pr.v.x, pr.v.z);
@@ -577,13 +579,18 @@ export class WeaponView {
         pr.p.x += pr.v.x * dt;
         pr.p.z += pr.v.z * dt;
         V.set(pr.p.x, 0, pr.p.z);
-        if (this.world.collide(V, 0.05)) {
+        if (thrownIntoSide(this.world, V, 0.05, pr.p.y)) {
           pr.p.x = V.x;
           pr.p.z = V.z;
           pr.v.x *= -0.2;
           pr.v.z *= -0.2;
         }
-        pr.p.y = this.world.heightAt(pr.p.x, pr.p.z) + 0.04;
+        const y = landingY(this.world, pr.p.x, pr.p.z, pr.p.y) + 0.04;
+        if (y < pr.p.y - OFF_THE_EDGE_M) {
+          pr.phase = "fly";
+          continue;
+        }
+        pr.p.y = y;
         if (ns < 0.1 && Math.hypot(N.x, N.z) < 0.25) pr.phase = "rest";
         else if (ns > 0.2) pr.obj.rotation.y += (pr.v.x * N.z - pr.v.z * N.x) * dt * 0.5;
       } else {
@@ -613,9 +620,9 @@ export class WeaponView {
             done = true;
             break;
           }
-          const g = this.world.heightAt(pr.p.x, pr.p.z);
+          const g = landingY(this.world, pr.p.x, pr.p.z, P0.y);
           V.set(pr.p.x, 0, pr.p.z);
-          const wall = pr.p.y < g + 8 && this.world.collide(V, 0.08);
+          const wall = pr.p.y < this.world.heightAt(pr.p.x, pr.p.z) + 8 && thrownIntoSide(this.world, V, 0.08, Math.max(P0.y, pr.p.y));
           const prop = !wall && this.hitProp(pr.p.x, pr.p.y, pr.p.z);
           if (wall || prop) {
             if (wall) N.set(V.x - pr.p.x, 0, V.z - pr.p.z);
@@ -637,21 +644,21 @@ export class WeaponView {
           if (pr.p.y <= g) {
             pr.p.y = g;
             hit.y = g;
-            const road = this.world.isOnRoad(pr.p.x, pr.p.z);
+            const road = !landsInSnow(this.world, pr.p.x, pr.p.z, P0.y);
             hit.surface = road ? "hard" : "snow";
-            this.world.normalAt(pr.p.x, pr.p.z, N);
+            landingNormal(this.world, pr.p.x, pr.p.z, P0.y, N);
             const vn = pr.v.dot(N);
             if (pr.w === "snowball" || (road && -vn > 2)) {
               hit.broke = true;
               if (pr.w === "bottle") this.shatter(pr.p.x, g + 0.03, pr.p.z, pr.v, N);
-              else this.fx().spawn(pr.p.x, pr.p.z, road ? 0.35 : 0.5, hit.fx, hit.fz);
+              else this.fx().spawn(pr.p.x, pr.p.z, road ? 0.35 : 0.5, hit.fx, hit.fz, g + PUFF_UP_M);
               out.push(hit);
               done = true;
               break;
             }
             hit.broke = false;
             out.push(hit);
-            this.fx().spawn(pr.p.x, pr.p.z, 0.25, hit.fx, hit.fz);
+            this.fx().spawn(pr.p.x, pr.p.z, 0.25, hit.fx, hit.fz, g + PUFF_UP_M);
             pr.v.addScaledVector(N, -vn);
             pr.v.multiplyScalar(0.35);
             pr.p.y = g + 0.04;

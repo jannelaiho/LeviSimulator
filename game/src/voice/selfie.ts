@@ -3,6 +3,7 @@ export const VIDEO_H = 192;
 
 export const SELFIE_REACH_M = 0.62;
 export const SELFIE_RISE_M = 0.1;
+export const FACE_BELOW_CROWN_M = 0.26;
 export const SELFIE_SIDE_M = 0.1;
 
 export const TREE_CELL_M = 6;
@@ -23,10 +24,10 @@ export function selfieView(hx: number, hy: number, hz: number, yaw: number, out:
   const s = Math.sin(yaw),
     c = Math.cos(yaw);
   out.x = hx - s * SELFIE_REACH_M + c * SELFIE_SIDE_M;
-  out.y = hy + SELFIE_RISE_M;
+  out.ty = hy - FACE_BELOW_CROWN_M;
+  out.y = out.ty + SELFIE_RISE_M;
   out.z = hz - c * SELFIE_REACH_M - s * SELFIE_SIDE_M;
   out.tx = hx;
-  out.ty = hy - 0.06;
   out.tz = hz;
   return out;
 }

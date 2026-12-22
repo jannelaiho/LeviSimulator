@@ -105,6 +105,66 @@ const first = `?style=${ART_STYLES[0].id}`;
   ok(go.pop() === "https://x.fi/?a=1&style=done", "without storage the address carries the choice");
 }
 
+{
+  const bundle = await build({
+    stdin: {
+      contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
+      resolveDir: process.cwd(),
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    write: false,
+    logLevel: "silent",
+    external: ["*/content/intro"],
+    plugins: [
+      {
+        name: "no-rooms",
+        setup(b) {
+          b.onLoad({ filter: /interiors[\\/]meetroom\.ts$/ }, () => ({ contents: `export const MEET_ID = "meet"` }));
+        },
+      },
+    ],
+  });
+  const start = async (keepPlace) => {
+    globalThis.location = { href: "https://x.fi/?meet", search: "?meet" };
+    const { startTrip, staysPut, newState, serialize } = await import(
+      `data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${keepPlace}`).toString("base64")}`
+    );
+    const calls = [];
+    const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
+    const parts = {
+      interiors: { interiorWorld: () => ({ door: { x: 900, z: 900, yaw: 0 } }) },
+      spawnNear: { begin: () => calls.push("spawnNear") },
+      airport: { arrive: () => (calls.push("airport"), false) },
+    };
+    const run = { playing: false, introPlaying: false, hotelStart: false, keepPlace };
+    const g = {
+      run,
+      ...Object.fromEntries("hud title controls net".split(" ").map((k) => [k, any()])),
+      world: { heightAt: () => 0 },
+      f: { venues: [] },
+      spawn: { x: 0, z: 0 },
+      commands: [],
+      rig: { snap: () => {} },
+      renderer: {},
+      profiles: { ensure: () => true, activeSave: () => serialize(newState(120, 340)), begin: () => {} },
+      host: { get: (k) => parts[k], maybe: (k) => parts[k] },
+    };
+
+    await startTrip(g, false);
+    return { x: Math.round(run.state.player.x), z: Math.round(run.state.player.z), calls: calls.join(), stays: staysPut(run) };
+  };
+  const kept = await start(true);
+  ok(
+    kept.x === 120 && kept.z === 340 && kept.calls === "" && kept.stays,
+    `a carried-on trip stays where it was: ${JSON.stringify([kept.x, kept.z, kept.calls])}`,
+  );
+  const usual = await start(false);
+  ok(usual.x > 800 && usual.calls === "spawnNear", `any other start still places the player: ${JSON.stringify([usual.x, usual.calls])}`);
+}
+
 const src = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src");
 const IMPORT = /^\s*(?:import|export)(?!\s+type\b)\s*(?:([^;'"]*?)\sfrom\s*)?["'](\.[^"']+)["']/gm;
 const typesOnly = (names) =>

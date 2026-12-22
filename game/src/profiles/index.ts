@@ -188,15 +188,16 @@ export class Profiles {
     if (changed) net.sendLook();
   }
 
-  save(state: SimState, json?: string): void {
+  save(state: SimState, json?: string): boolean {
     const c = this.playing;
-    if (!c) return;
-    this.store.writeSave(c.id, json ?? JSON.stringify({ ...state, events: [] }));
+    if (!c) return false;
+    const kept = this.store.writeSave(c.id, json ?? JSON.stringify({ ...state, events: [] }));
     const p = progOf(state);
     const levels: Record<string, number> = {};
     for (const k of SKILLS) levels[k.id] = levelOf(p.xp[k.id]);
     this.store.update(c.id, { sum: { day: day(state), money: Math.round(state.stats.money), levels } });
     this.cloud?.saved(c, document.hidden);
+    return kept;
   }
 
   private startWith(run: () => void): void {
@@ -463,7 +464,7 @@ export class Profiles {
     this.preview.dispose();
   }
 
-  play(): void {
+  private play(): void {
     const act = this.store.active;
     if (!act) return void this.newCharacter();
     this.menuOpen = false;

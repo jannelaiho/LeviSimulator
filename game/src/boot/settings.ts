@@ -4,13 +4,24 @@ import { onPrefs, prefs, setPrefs } from "../ui/prefs";
 import { mountMarkerSetting } from "../ui/markers";
 import type { Game } from "./game";
 
-export const mountArtSetting = (playing: () => boolean, save: () => void): void => {
+export const mountArtSetting = (playing: () => boolean, save: () => boolean): void => {
   const options = styleOptions(activeStyle());
   if (options.length < 2) return;
-  addSettingSelect("Art style", options, activeStyle, (id) => {
-    save();
-    switchStyle(id, playing());
+  let typing = false;
+  const apply = () => {
+    if (!sel || sel.value === activeStyle()) return;
+    if (save()) return switchStyle(sel.value, playing());
+    sel.value = activeStyle();
+    sel.labels[0].firstChild!.textContent = "Art style (your trip could not be saved)";
+  };
+  const sel = addSettingSelect("Art style", options, activeStyle, () => typing || apply());
+  // Some browsers change the choice on every arrow key, and each change would reload the page.
+  sel?.addEventListener("keydown", (e) => {
+    typing = e.code !== "Enter";
+    if (!typing) apply();
   });
+  sel?.addEventListener("pointerdown", () => (typing = false));
+  sel?.addEventListener("blur", apply);
 };
 
 export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">): void => {

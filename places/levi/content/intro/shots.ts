@@ -201,7 +201,7 @@ export class Stage {
     this.wash = new BlueWash(this.root);
     this.sled = new Car("snowmobile", "#c8202a", this.root);
     this.taxi = new Car("taxi", "", this.root);
-    this.deer = [new Deer(this.root, 1), new Deer(this.root, 0.92)];
+    this.deer = [new Deer(this.root, 1, 0), new Deer(this.root, 0.92, 2)];
     this.gear = new Gear(this.root, this.cast.hero.gear);
     this.holes = this.makeHoles();
     this.team = new DogTeam(this.root);
@@ -330,13 +330,17 @@ export class Stage {
     if (fn) p.update(t, fn);
   }
 
+  private deerGlow(k: number): void {
+    for (const d of this.deer) d.glow(k);
+  }
+
   hideAll(): void {
     for (const c of [this.bus, this.police, this.sled, this.taxi, ...this.convoy]) c.hide();
     this.wash.hide();
     this.team?.hide();
     this.sleigh?.hide();
     this.reki?.hide();
-    Deer.glow.value = 0;
+    this.deerGlow(0);
     for (const d of this.deer) d.hide();
     this.gear.group.visible = false;
     this.holes.visible = false;
@@ -352,6 +356,7 @@ export class Stage {
   dispose(): void {
     for (const c of [this.bus, this.police, this.sled, this.taxi, ...this.convoy]) c.dispose();
     this.wash.dispose();
+    for (const d of this.deer) d.dispose();
     this.root.removeFromParent();
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -364,7 +369,6 @@ export class Stage {
         (m.material as THREE.Material).dispose();
         return;
       }
-      if (o.parent?.parent === this.root && this.deer.some((d) => d.root === o.parent)) return;
       m.geometry?.dispose();
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       for (const mat of mats) mat?.dispose();
@@ -1253,7 +1257,7 @@ export class Stage {
       tod: 15.15,
       wx: WX({ snow: 0.25, cloud: 0.35, windX: 0.3 }),
       run: (t) => {
-        Deer.glow.value = 0.12;
+        this.deerGlow(0.12);
         const s = s0 + v * t;
         pathAt(loop, s, P);
         const x = P.x,
@@ -1632,7 +1636,7 @@ export class Stage {
       tod: 23.4,
       wx: WX({ snow: 0.45, cloud: 0.6, windX: 1.6 }),
       run: (t) => {
-        Deer.glow.value = 0.3;
+        this.deerGlow(0.3);
         const dyaw = roadYaw + Math.PI / 2;
         const lookAt = t < 1.0 ? 0.1 : 0.6 * smooth((t - 1.0) / 0.6) * (1 - 0.4 * smooth((t - 3.3) / 0.5));
         this.deer[0].place(

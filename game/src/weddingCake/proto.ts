@@ -6,7 +6,8 @@ import type { WireState } from "../net/protocol";
  *   prog  [day, condTenths, secsDs, xDm, zDm, yawCrad, front, back]  my cake: its condition, the time since both first lifted it, where it is,
  *                                      and who holds each end (0 = nobody). Condition 0 = it is a heap of cream
  *   join  [day, owner]                 may I take a free end of that player's cake
- *   leave [day, owner, how]            I let go of that player's cake: 0 = put it down, 1 = dropped it, 2 = fell; from the owner: my cake is gone
+ *   leave [day, owner, how]            I let go of that player's cake: 0 = put it down, 1 = dropped it, 2 = fell; from the owner: my cake is gone,
+ *                                      and 1 = because it is the same one as yours
  *   done  [day, mate, condTenths, secsDs, ruined]  my cake arrived, carried with that player
  * Old servers relay these unchecked, so a client runs validCake on what it hears too.
  */

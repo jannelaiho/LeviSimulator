@@ -605,7 +605,7 @@ export class SkiHire {
         : kind === "board"
           ? "You've already got a board and a pass."
           : "You've already got those.";
-    if (s.stats.money < q.total) return `That's €${q.total}. You have €${Math.round(s.stats.money)}.`;
+    if (s.stats.money < q.total) return `That's €${q.total}. You have €${Math.floor(s.stats.money)}.`;
     return null;
   }
 
@@ -1167,7 +1167,7 @@ export class SkiHire {
         const c = this.courier;
         const k = c
           ? `on:${c.phase === "prep" ? "p" : "d"}`
-          : `off:${s.stats.hasSkis}:${s.stats.hasLiftPass}:${s.stats.skiRental ?? ""}:${Math.round(s.stats.money)}`;
+          : `off:${s.stats.hasSkis}:${s.stats.hasLiftPass}:${s.stats.skiRental ?? ""}:${Math.floor(s.stats.money)}`;
         const status = body.querySelector<HTMLElement>(".sb-status");
         if (!full && k === key && status) {
           const html = this.statusHtml(s);

@@ -85,8 +85,8 @@ async function errorsIn(style) {
 
 let failed = true;
 try {
-  const { ART_STYLES } = await server.ssrLoadModule("/src/art/styles.ts");
-  const styles = ART_STYLES.map((s) => s.id).filter((id) => !opt.style || id === opt.style);
+  const { ART_STYLES, NO_STYLE } = await server.ssrLoadModule("/src/art/styles.ts");
+  const styles = [...ART_STYLES.map((s) => s.id), NO_STYLE].filter((id) => !opt.style || id === opt.style);
   if (!styles.length) throw new Error(`no art style "${opt.style}"`);
   const counts = await Promise.all(styles.map(errorsIn));
   failed = counts.some((n) => n > 0);

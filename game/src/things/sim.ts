@@ -219,7 +219,7 @@ export function atmMenu(s: SimState): MenuEntry[] {
   if (a.eatenDay === d) return [{ kind: "action", id: "atm:eaten", label: "Your card is inside the machine. Stare at it" }];
   const out: MenuEntry[] = [];
   const room = Math.min(ATM.WITHDRAW, Math.max(0, a.bank));
-  if (a.wdDay !== d && room > 0) out.push({ kind: "action", id: "atm:withdraw", label: `Withdraw €${room} (daily limit, €${ATM.FEE} fee)` });
+  if (a.wdDay !== d && room > ATM.FEE) out.push({ kind: "action", id: "atm:withdraw", label: `Withdraw €${room} (daily limit, €${ATM.FEE} fee)` });
   else if (a.wdDay === d) out.push({ kind: "action", id: "atm:limit", label: "Withdraw (today's limit is used up)" });
   out.push({ kind: "action", id: "atm:balance", label: "Balance + receipt" });
   if (a.parentsDay !== d && s.stats.money + a.bank < ATM.PARENTS_BELOW)
@@ -256,7 +256,7 @@ export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
     case "atm:withdraw": {
       if (a.wdDay === d) return (void toast(s, "Daily limit reached. The machine suggests 'budgeting'. You don't know that word.", "bad"), true);
       const amt = Math.min(ATM.WITHDRAW, Math.max(0, a.bank));
-      if (amt <= 0) return (void toast(s, `${name}: INSUFFICIENT FUNDS. Even the machine looks embarrassed.`, "bad"), true);
+      if (amt <= ATM.FEE) return (void toast(s, `${name}: INSUFFICIENT FUNDS. Even the machine looks embarrassed.`, "bad"), true);
       a.bank -= amt;
       a.wdDay = d;
       st.money += amt - ATM.FEE;

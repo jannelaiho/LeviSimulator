@@ -15,6 +15,7 @@ import { isTuikku, tuikkuMenu } from "./tuikku";
 import { COUNTER_LINES as SOUP_LINES, isLunchPlace, soupServed } from "../peasoup/rules";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
+import { SONG_TIP } from "../sim/party";
 import { SIPS } from "../sim/carry";
 import type { CameraRig } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
@@ -1016,6 +1017,7 @@ export class InteriorSystem {
       case "band": {
         if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21–01.", "info");
         H.push({ type: "act", action: "request" });
+        if (s.stats.money < SONG_TIP) return;
         return H.toast(`Up next: "${bandNow().next.name}". Excellent choice. (They had no choice.)`, "info");
       }
       case "mosh":

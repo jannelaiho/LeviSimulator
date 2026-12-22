@@ -92,6 +92,9 @@ const CONGA_GAP = 9.5;
 const CONGA_GRACE = 6;
 const PHOTO_R = 35;
 const CARPOOL_R = 60;
+/** the others see a player where they were a moment ago */
+const PLACE_SLACK = 60;
+const ROUND_S = 120;
 const AWAY_GRACE = 45;
 const REJOIN_MAX = 40;
 const TOMB_S = 60;
@@ -151,6 +154,7 @@ function writeSaved(v: SavedGroup | null): void {
 export class Coop {
   readonly groups = new Map<string, Group>();
   private s: SimState | null = null;
+  private places: QCtx["places"] | null = null;
   private tombs = new Map<string, number>();
   private lastSelf = 0;
   private offSince = 0;
@@ -386,16 +390,16 @@ export class Coop {
         if (g) this.recvLeave(c, g);
         return;
       case "done":
-        if (g && (g.host === host || g.rejoinT)) this.recvDone(c, g);
+        if (g && (g.host === host || g.rejoinT) && this.believesDone(g, id)) this.recvDone(c, g);
         return;
       case "pass":
-        if (g) this.recvPass(c, g);
+        if (g?.members.includes(id)) this.recvPass(c, g);
         return;
       case "mark":
-        if (g) this.recvMark(c, g);
+        if (g?.members.includes(id)) this.recvMark(c, g);
         return;
       case "prog":
-        if (g) this.recvProg(c, g);
+        if (g?.members.includes(id)) this.recvProg(c, g);
         return;
     }
   }
@@ -652,6 +656,34 @@ export class Coop {
     if (holder === this.self) g.myLeg = Math.max(g.myLeg, g.legs.get(holder) ?? 0);
   }
 
+  /** Anyone in the room can say that a group has finished, so only the one who judges it is heard, and only if my own part is done. */
+  private believesDone(g: Group, id: number): boolean {
+    const self = this.self;
+    if (id === self) return true;
+    if (!g.members.includes(id)) return false;
+    if (g.rejoinT || !g.members.includes(self)) return true;
+    if (!g.started) return false;
+    if (g.qid === "butt_race") return true;
+    if (g.qid === "relay") return (id === g.holder || g.holderGuessed) && Math.max(g.myLeg, g.legs.get(self) ?? 0) >= RELAY_LEG - 1;
+    if (id !== g.host) return false;
+    const me = this.member(self);
+    const near = (x: number, z: number, r: number): boolean => !!me && d2(me.x, me.z, x, z) < r + PLACE_SLACK;
+    switch (g.qid) {
+      case "group_photo":
+        return !!this.places && near(this.places.summit.x, this.places.summit.z, PHOTO_R);
+      case "carpool":
+        return !!this.places?.areena && near(this.places.areena.x, this.places.areena.z, CARPOOL_R);
+      case "conga": {
+        const leader = this.member(id);
+        return !!leader && near(leader.x, leader.z, CONGA_GAP * g.members.length);
+      }
+      case "shared_round":
+        return now() - (g.marks.get(self)?.t ?? -Infinity) < ROUND_S + JOIN_FRESH;
+      default:
+        return true;
+    }
+  }
+
   private recvDone(c: Recv, g: Group): void {
     const { id, nick, qid, def, data } = c;
     const self = this.self;
@@ -664,7 +696,7 @@ export class Coop {
     let bonus = 0;
     if (qid === "butt_race" && winner > 0) {
       extra = winner === self ? " YOU WON the race!" : ` ${winner === id ? nick : this.name(g, winner)} won the race.`;
-      if (winner === self) bonus = 20;
+      if (winner === self && (id === self || g.rejoinT)) bonus = 20;
     }
     this.h.reward(def, extra, bonus, g.members.length);
     return;
@@ -830,6 +862,7 @@ export class Coop {
 
   tick(s: SimState, c: QCtx): void {
     this.s = s;
+    this.places = c.places;
     const t = now();
     for (const [k, tt] of this.tombs) if (t > tt) this.tombs.delete(k);
     if (this.pending && t - this.pending.t > 5) {
@@ -980,12 +1013,12 @@ export class Coop {
       case "shared_round": {
         if (c.drinks > 0) {
           const venue = (s.interior?.id ?? (s.player.mode === "inside" ? (s.player.venueId ?? "") : "")).split(":")[0];
-          if (venue) this.send("mark", g.qid, [g.host, venue.slice(0, 32)]);
+          if (venue && this.send("mark", g.qid, [g.host, venue.slice(0, 32)])) g.marks.set(self, { venue: venue.slice(0, 32), t: now() });
         }
         if (!host) break;
         const tt = now();
         const marks = g.members.map((m) => g.marks.get(m));
-        if (marks.every((m) => m && tt - m.t < 120) && new Set(marks.map((m) => m!.venue)).size === 1) this.done(g);
+        if (marks.every((m) => m && tt - m.t < ROUND_S) && new Set(marks.map((m) => m!.venue)).size === 1) this.done(g);
         break;
       }
       case "conga": {

@@ -7,7 +7,7 @@ export * from "./src/drive/leftCars.ts";
 export { standLeftCars } from "./src/drive/leftCarStand.ts";
 export { ParkedSync } from "./src/drive/parkedSync.ts";
 export { propsRegistry } from "./src/world/props.ts";
-export { validQuest, validParked } from "./src/net/protocol.ts";
+export { PK, validQuest, validParked } from "./src/net/protocol.ts";
 export { applyDriveCommand, driveOf, makeVehicle, tickDrive, stepDrive } from "./src/sim/vehicle.ts";
 export { isMoving, VEHICLE_SPECS } from "./src/sim/vehicleBase.ts";
 export { newState } from "./src/sim/state.ts";
@@ -64,6 +64,10 @@ const drive = (p, v) => {
         return true;
       },
       () => 0,
+      (from, at) => {
+        const car = "mine" in at ? p.d.vehicles.find((v) => v.id === at.mine) : at;
+        return !car || Math.hypot(room[from - 1].s.player.x - car.x, room[from - 1].s.player.z - car.z) < 150;
+      },
     );
     p.cars.welcome(false);
   };
@@ -215,10 +219,12 @@ const drive = (p, v) => {
   B.cars.welcome(true);
   run(4);
   deaf.delete(2);
+  B.d.vehicles[0].x = B.s.player.x = 900;
   run();
-  out(B, 40);
+  out(B, 900);
+  for (const p of room) p.s.player.x = 900;
   run();
-  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 40), "a take whose message was refused is told after the connection comes back");
+  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 900), "a take whose message was refused is told after the connection comes back");
   B.cars.forget = C.cars.forget = held;
 
   fresh(A, 20);
@@ -255,6 +261,224 @@ const drive = (p, v) => {
   out(B, 30);
   run();
   ok(each(1) && room.every((p) => p.d.vehicles[0].x === 30), "an owner who has lost the car does not refuse it to the next one");
+
+  const one = (x) => each(1) && room.every((p) => p.d.vehicles[0].x === x);
+  const hold = (fn) => {
+    const forget = room.map((p) => p.cars.forget);
+    for (const p of room) p.cars.forget = () => {};
+    fn();
+    room.forEach((p, i) => (p.cars.forget = forget[i]));
+  };
+  const act = (p) => {
+    g.standLeftCars(p.s, p.cars, flat, now);
+    p.cars.tick(p.d.vehicles, p.d.current, p.id, now);
+  };
+
+  fresh(A, 20);
+  drive(B, B.d.vehicles[0]);
+  online.delete(1);
+  act(B);
+  online.add(1);
+  A.d.vehicles[0].damage = 9;
+  act(A);
+  run();
+  out(B, 40);
+  run();
+  ok(one(40), "a report of the owner's that crosses the claim leaves one car");
+
+  fresh(A, 20);
+  A.cars.welcome(true);
+  A.cars.tick(A.d.vehicles, -1, 1, now);
+  ok(!B.cars.others.size, "somebody back in the room has not told of their car yet");
+  drive(B, B.d.vehicles[0]);
+  act(B);
+  run();
+  out(B, 40);
+  run();
+  ok(one(40), "a car taken in that moment is claimed all the same");
+
+  fresh(A, 20);
+  drive(A, A.d.vehicles[0]);
+  A.cars.receive(2, 1, "leave", [A.d.current, 1], now, A.d.current);
+  run(3);
+  out(A, 45);
+  act(A);
+  A.cars.receive(2, 1, "leave", [A.d.vehicles[0].id, 1], now, -1);
+  run();
+  ok(one(45), "a second claim sent before the owner's refusal was heard does not take the car");
+
+  hold(() => {
+    fresh(A, 20);
+    drive(B, B.d.vehicles[0]);
+    online.delete(1);
+    run(4);
+    drive(A, A.d.vehicles[0]);
+    online.add(1);
+    A.cars.welcome(true);
+    online.delete(2);
+    run(4);
+    online.add(2);
+    B.cars.welcome(true);
+    run();
+    out(B, 40);
+    run();
+    out(A, 30);
+    run();
+    ok(one(30), "a refusal that got lost with the connection is heard after it comes back");
+
+    fresh(A, 20);
+    drive(B, B.d.vehicles[0]);
+    online.delete(1);
+    run(4);
+    drive(A, A.d.vehicles[0]);
+    out(A, 50);
+    online.add(1);
+    A.cars.welcome(true);
+    run();
+    out(B, 40);
+    run();
+    ok(one(40), "an owner who moved the car while cut off leaves it to the friend who took it meanwhile");
+
+    fresh(A, 20);
+    online.delete(3);
+    drive(C, C.d.vehicles[0]);
+    g.standLeftCars(C.s, C.cars, flat, now);
+    drive(B, B.d.vehicles[0]);
+    run();
+    online.add(3);
+    C.cars.welcome(true);
+    run();
+    out(C, 60);
+    out(B, 40);
+    run();
+    ok(one(40), "one who took it out of touch hears that somebody else has it");
+  });
+
+  fresh(A, 20);
+  online.delete(1);
+  drive(B, B.d.vehicles[0]);
+  hold(() => run(4));
+  run();
+  A.id = 7;
+  online.add(7);
+  A.cars.welcome(false);
+  run();
+  out(B, 40);
+  run();
+  ok(one(40), "an owner who comes back as another player hears that the car was taken");
+  online.delete(7);
+  A.id = 1;
+  online.add(1);
+  A.cars.welcome(false);
+  run();
+
+  const reload = (p) => {
+    Object.assign(p, player(p.id));
+    connect(p);
+  };
+  const spots = (p) =>
+    p.d.vehicles
+      .map((o) => o.x)
+      .sort((a, b) => a - b)
+      .join();
+
+  reload(A);
+  fresh(A, 20);
+  drive(B, B.d.vehicles[0]);
+  run();
+  online.delete(1);
+  hold(() => run(3));
+  online.add(1);
+  reload(A);
+  drive(A, g.makeVehicle(A.s, "car", 20, 5, 0, "#334455", flat));
+  out(A, 20);
+  run();
+  out(B, 40);
+  run();
+  for (const p of room) p.s.player.x = 0;
+  run();
+  ok(
+    room.every((p) => spots(p) === "20,40"),
+    `an owner who reloads the page keeps the next car with the same number and look ${room.map(spots).join(" | ")}`,
+  );
+
+  reload(A);
+  fresh(A, 20);
+  drive(B, B.d.vehicles[0]);
+  run();
+  online.delete(1);
+  run();
+  out(B, 40);
+  reload(C);
+  drive(C, g.makeVehicle(C.s, "car", 20, 5, 0, "#334455", flat));
+  out(C, 20);
+  run();
+  for (const p of room) p.s.player.x = 0;
+  run();
+  ok(
+    spots(B) === "20,40" && spots(C) === "20,40",
+    `another player's car of the same number and look is not taken for the one whose owner left ${spots(B)} | ${spots(C)}`,
+  );
+
+  const [first, , last] = room;
+  first.id = 3;
+  last.id = 1;
+  online.add(1).add(3);
+  reload(A);
+  reload(C);
+  fresh(A, 20);
+  drive(C, C.d.vehicles[0]);
+  run();
+  online.delete(1);
+  hold(() => run(2));
+  hold(() => {
+    online.delete(3);
+    run(2);
+    online.add(3);
+    reload(A);
+    drive(A, g.makeVehicle(A.s, "car", 50, 5, 0, "#0000ff", flat));
+    out(A, 50);
+    run();
+    drive(
+      B,
+      B.d.vehicles.find((o) => o.x === 50),
+    );
+    run();
+    online.add(1);
+    C.cars.welcome(true);
+    run();
+    out(B, 60);
+    run();
+  });
+  ok(
+    room.filter((p) => p.d.vehicles.some((o) => o.color === "#0000ff")).length === 3,
+    `a late claim to a car from before the reload does not take the next one of that number ${room.map(spots).join(" | ")}`,
+  );
+  first.id = 1;
+  last.id = 3;
+  reload(C);
+
+  online.add(1);
+  reload(A);
+  fresh(A, 20);
+  online.delete(1);
+  drive(B, B.d.vehicles[0]);
+  hold(() => run(4));
+  run();
+  drive(A, A.d.vehicles[0]);
+  out(A, 25);
+  A.id = 7;
+  online.add(7);
+  A.cars.welcome(false);
+  run();
+  out(B, 40);
+  run();
+  ok(one(40), "an owner who moved the car while away and comes back as another player gives it up too");
+  online.delete(7);
+  A.id = 1;
+  online.add(1);
+  A.cars.welcome(false);
+  run();
 
   for (const p of room) p.d.vehicles = [];
   run();
@@ -334,7 +558,7 @@ const drive = (p, v) => {
   g.propsRegistry.current = { takeables: () => takeables };
   const [A, B] = [1, 2].map((id) => {
     const p = player(id);
-    const net = { client: { isOnline: true } };
+    const net = { client: { isOnline: true }, remotes: { map: new Map() } };
     p.system = { netTaken: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
     p.sync = new g.ParkedSync(net, flat, p.system);
     p.net = net;
@@ -391,6 +615,64 @@ const drive = (p, v) => {
   const moving = v.speed;
   for (let i = 0; i < 180; i++) g.stepDrive(p.s, idle, flat, DT);
   ok(moving > 2 && Math.abs(v.speed) < 0.05, `the groomer stops when the driver lets go (${moving.toFixed(1)} to ${v.speed.toFixed(2)} m/s)`);
+}
+
+{
+  const sent = [];
+  let here = false;
+  const cars = new g.LeftCars(
+    (op, data) => (sent.push([op, ...data]), true),
+    () => 0,
+    () => here,
+  );
+  const hear = (from, op, data, now) => cars.receive(from, 1, op, data, now, -1);
+  const v = { ...g.makeVehicle(player(1).s, "car", 5, 5, 0, "#112233", flat), entered: true };
+  const tick = (now) => cars.tick([v], -1, 1, now);
+  cars.welcome(false);
+  for (let i = 0; i < 5; i++) tick(i * 400);
+  hear(2, "mark", g.encodeLeft({ ...v, id: 77 }), 90_000);
+  hear(3, "leave", [v.id, 1], 90_000);
+  hear(3, "leave", [77, 2], 90_000);
+  ok(!cars.lost.size && cars.others.size === 1, "a stranger far away can take neither my car nor a friend's");
+  here = true;
+  hear(3, "leave", [v.id, 1], 90_000);
+  hear(3, "leave", [77, 2], 90_000);
+  ok(cars.lost.has(v.id) && !cars.others.size, "who stands by it can");
+  cars.lost.clear();
+  sent.length = 0;
+  for (let i = 0; i < 100; i++) {
+    hear(4, "join", [], 100_000 + i * 400);
+    tick(100_000 + i * 400);
+  }
+  const heard = sent.map((q) => q[0]);
+  ok(heard.includes("mark") && heard.length <= 10, `somebody who keeps asking does not keep me answering (${heard.length} messages)`);
+}
+
+{
+  g.propsRegistry.current = { takeables: () => [{ id: 0, kind: "car", x: 0, z: 0, yaw: 0, color: "#ffffff" }] };
+  const p = player(1);
+  const net = { client: { isOnline: true }, remotes: { map: new Map() }, sendParked: () => true };
+  const system = { netTaken: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
+  const sync = new g.ParkedSync(net, flat, system);
+  const x = () => {
+    for (let i = 0; i < 200; i++) sync.update(p.s, DT);
+    return p.d.vehicles.find((v) => v.propId === 0)?.x;
+  };
+  const pose = (m, flags = 0, id = 0) => [id, m * 100, 0, 0, 0, 0, 0, 0, flags];
+  const at = (id, m) => net.remotes.map.set(id, { cur: { x: m, z: 0, interior: "" } });
+  p.s.player.x = 480;
+  at(2, 0);
+  net.onParked(2, pose(3, g.PK.taken));
+  at(2, 300);
+  net.onParked(3, pose(480));
+  ok(system.netTaken.has(0), "a stranger far away cannot park the car another player drives");
+  net.onParked(2, pose(500));
+  ok(Math.abs(x() - 500) < 0.1, "who drove it there can");
+  net.onParked(3, pose(500, g.PK.taken));
+  net.onParkedLeave(3);
+  net.onParked(3, pose(520));
+  ok(Math.abs(x() - 520) < 0.1, "so can a driver who was away for so long that the room gave the car back");
+  g.propsRegistry.current = null;
 }
 
 for (const speed of [0.2, 0.3, 0.38, 0.6, 2]) {

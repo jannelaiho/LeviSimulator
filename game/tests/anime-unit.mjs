@@ -13,7 +13,8 @@ async function load(style) {
       contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
         import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
         import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
-        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, Sky, Aurora, EventAurora };`,
+        import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
+        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats };`,
       resolveDir: new URL("..", import.meta.url).pathname,
       loader: "ts",
     },
@@ -77,6 +78,20 @@ ok(
   "faces, eyes, hair and clothes go through the anime paint",
 );
 ok(!new anime.EventAurora().mesh.material.visible, "the aurora event does not add a second aurora");
+
+ok(
+  /animeLamp\( pointLight/.test(lights.lights_fragment_begin) && /animeLit\( reflectedLight/.test(lights.lights_fragment_end),
+  "indoors a lamp cuts one hard pool and crossing pools stay one tone",
+);
+const lobby = { id: "v2", kind: "hotel", name: "Hullu Porsas", area: 0 };
+const burning = (m) => m.buildInterior(m.makeLayout(lobby)).lights.filter((l) => l.base > 0);
+ok(burning(today).length === 3 && burning(anime).length === 4, "the lobby bar gets a lamp of its own in the anime style only");
+const wall = (m) => {
+  const shader = { vertexShader: m.THREE.ShaderLib.lambert.vertexShader, uniforms: {} };
+  m.mats().solid.onBeforeCompile(shader);
+  return shader.vertexShader;
+};
+ok(/vColor\.rgb \*= abs/.test(wall(anime)) && !/vColor\.rgb \*= abs/.test(wall(today)), "room walls get their own tones in the anime style only");
 
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);

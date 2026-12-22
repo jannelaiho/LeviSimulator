@@ -2,7 +2,7 @@ export const ANIME_ROOM_GLSL = `
 vec3 animeRoom( vec3 albedo, vec3 sky ) {
   float hi = max( sky.r, max( sky.g, sky.b ) );
   vec3 tint = mix( sky / max( hi, 1e-3 ), vec3( 0.52, 0.74, 0.84 ), 0.36 );
-  return vec3( 0.004, 0.006, 0.008 ) + ( albedo + 0.028 ) * tint * ( 0.21 + 0.1 * min( hi, 2.4 ) );
+  return vec3( 0.004, 0.006, 0.008 ) + ( albedo + 0.028 ) * tint * ( 0.24 + 0.1 * min( hi, 2.4 ) );
 }
 // view space: a hanging lamp cuts a cone out of the dark, a low fire a ball
 vec3 animeLamp( vec3 color, float reach, vec3 at, vec3 to ) {

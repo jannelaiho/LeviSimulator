@@ -1,10 +1,11 @@
 // Players on different builds of the game against one server: tools/run-e2e.sh --versions (docs/agent-testing-run.md).
 import { execFileSync, spawn } from "node:child_process";
-import { createReadStream, existsSync, mkdirSync, openSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, openSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pipeline } from "node:stream";
 
 const HERE = "here";
 const TYPES = {
@@ -35,7 +36,7 @@ const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 function commitOf(version) {
   const ref = version === "main" ? "origin/main" : version;
   try {
-    if (version === "main") git("fetch", "--quiet", "origin", "main");
+    if (version === "main") execFileSync("sh", [path.join(git("rev-parse", "--show-toplevel"), "tools/sync-main.sh")], { stdio: "ignore" });
     return git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
   } catch {
     try {
@@ -65,6 +66,8 @@ function gameOf(version, here) {
     git("worktree", "add", "--detach", tree, commit);
   }
   if (!existsSync(path.join(game, "node_modules"))) symlinkSync(realpathSync(path.join(here, "node_modules")), path.join(game, "node_modules"));
+  const lock = (dir) => readFileSync(path.join(dir, "package-lock.json"), "utf8");
+  if (lock(game) !== lock(here)) console.log(`versions: ${version} was made with other packages, but is built with the ones installed here`);
   console.log(`versions: building ${version} (${commit.slice(0, 8)}) in ${tree}`);
   vite(game);
   writeFileSync(built, "");
@@ -73,11 +76,8 @@ function gameOf(version, here) {
 
 export function openVersions({ names, here, base, data, log, turn }) {
   const games = new Map();
-  const game = (version) => {
-    if (!games.has(version)) games.set(version, gameOf(version, here));
-    return games.get(version);
-  };
-  for (const name of names) game(name);
+  for (const name of new Set(names)) games.set(name, gameOf(name, here));
+  const unknown = (version) => new Error(`no build named "${version}" in this run: name it in --versions or --server`);
   const { hostname: host, port } = new URL(base);
   const output = openSync(log, "a");
   let worker = null;
@@ -100,7 +100,8 @@ export function openVersions({ names, here, base, data, log, turn }) {
 
   /** Stops the server and starts the one of `version` on the same stored data. */
   const server = async (version) => {
-    const files = game(version);
+    const files = games.get(version);
+    if (!files) throw unknown(version);
     if (alive()) {
       const ended = new Promise((done) => worker.once("exit", done));
       kill();
@@ -119,21 +120,28 @@ export function openVersions({ names, here, base, data, log, turn }) {
    * Chromium refuses the local WebSocket to a page filled through Playwright's route(), so this is a small proxy.
    */
   const front = async (page, version) => {
+    let current;
+    Object.defineProperty(page, "version", {
+      get: () => current,
+      set: (next) => {
+        if (!games.has(next)) throw unknown(next);
+        current = next;
+      },
+    });
     page.version = version;
     page.missing = [];
-    game(version);
     const web = http.createServer((q, r) => {
       const { pathname } = new URL(q.url, base);
       if (pathname.startsWith("/api/")) {
         const up = http.request({ host, port, path: q.url, method: q.method, headers: q.headers }, (from) => {
           r.writeHead(from.statusCode, from.headers);
-          from.pipe(r);
+          pipeline(from, r, () => {}); // ends the answer too when the server is stopped half-way through it
         });
         up.on("error", () => (r.headersSent ? r.destroy() : r.writeHead(502).end()));
         q.pipe(up);
         return;
       }
-      const file = buildFile(path.join(game(page.version), "dist"), pathname);
+      const file = buildFile(path.join(games.get(current), "dist"), pathname);
       if (!file) {
         page.missing.push(pathname);
         r.writeHead(404, { "cache-control": "no-store" }).end();

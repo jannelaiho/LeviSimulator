@@ -4,8 +4,8 @@ name: Merge when ready
 # "<pull request title> (#N)"), after
 # tools/merge-ready-pr.sh has checked the review and the recorded local checks. Cloud agent sessions
 # can push only their own branch, so this is how their reviewed pull requests reach main.
-# A push made with the workflow token starts no other workflow, so the draft release and the preview deploy
-# are started by dispatching their workflows.
+# A push made with the workflow token starts no other workflow, so tools/merge-followup.sh starts the draft release, the
+# preview deploy and the check of main by dispatching their workflows.
 # pull_request_target runs this file as it is on main, so a pull request cannot change the checks that merge
 # it. Only main is checked out; the pull request's code is never run.
 # No concurrency group: a pending run would be cancelled silently. Racing runs are safe, because GitHub
@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        id: checkout
         with:
           ref: main
           fetch-depth: 0
@@ -37,50 +38,32 @@ jobs:
           sh tools/merge-ready-pr.sh "$PR" --repo "$GITHUB_REPOSITORY" --confirm 2>&1 | tee "$RUNNER_TEMP/merge.log"
           rc=${PIPESTATUS[0]}
           set -e
-          if [ "$rc" = 3 ]; then
-            echo "refused=true" >>"$GITHUB_OUTPUT"
-            exit 0
-          fi
-          exit "$rc"
+          echo "rc=$rc" >>"$GITHUB_OUTPUT"
+          [ "$rc" = 3 ] || exit "$rc"
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-      # merge-pr.sh can fail after the merge, while it waits for GitHub or deletes the branch: main has moved then.
-      - name: Check whether it merged
-        id: state
-        if: always()
-        run: echo "merged=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .merged)" >>"$GITHUB_OUTPUT"
+      # Starts the draft release, the preview and the check of main after a merge, or comments why there was none.
+      - name: Follow up
+        if: always() && steps.checkout.outcome == 'success'
+        run: >-
+          sh tools/merge-followup.sh "$PR" --repo "$GITHUB_REPOSITORY" --rc "$RC" --log "$RUNNER_TEMP/merge.log"
+          --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --confirm
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-      - name: Update the draft release
-        if: always() && steps.state.outputs.merged == 'true'
-        run: gh workflow run draft-release.yml --repo "$GITHUB_REPOSITORY" --ref main
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: Deploy the preview
-        if: always() && steps.state.outputs.merged == 'true'
-        run: gh workflow run preview.yml --repo "$GITHUB_REPOSITORY" --ref main
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: Report what went wrong
-        if: always() && (steps.merge.outcome == 'failure' || steps.merge.outputs.refused == 'true')
+          RC: ${{ steps.merge.outputs.rc }}
+      # Without the checkout there is no script to run, and tools/ship-pr.sh would wait for an answer until its timeout.
+      - name: Say that GitHub was down
+        if: failure() && steps.checkout.outcome == 'failure'
         run: |
-          # merge-ready lists every unmet requirement at once, as a "- " line after its heading.
-          reason=$(sed -n '/^merge-ready: not merged; unmet requirements:/,$p' "$RUNNER_TEMP/merge.log")
-          [ -n "$reason" ] || reason=$(grep -E '^merge(-ready|-pr)?: ' "$RUNNER_TEMP/merge.log" | tail -1)
-          log="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          if [ "$MERGED" = true ]; then
-            printf 'Merged, but the clean-up after it failed: %s\n\nCheck the branch and the [run log](%s).\n' \
-              "$reason" "$log" >"$RUNNER_TEMP/comment.md"
-          else
-            printf 'Not merged: %s\n\nFix everything listed, then add the label again. The label has already been removed, so there is nothing to remove first (removing it gives a 404). [Run log](%s)\n' \
-              "$reason" "$log" >"$RUNNER_TEMP/comment.md"
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/ready%20to%20merge" >/dev/null || true
-          fi
-          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" >/dev/null
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/ready%20to%20merge" >/dev/null || true
+          for pause in 10 20 40 80 0; do
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body='Not merged: GitHub was down: the merge workflow could not check out main. Add the label again.' >/dev/null && exit 0
+            sleep "$pause"
+          done
+          exit 1
         env:
-          MERGED: ${{ steps.state.outputs.merged }}
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}

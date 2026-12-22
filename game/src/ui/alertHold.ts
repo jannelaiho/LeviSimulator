@@ -4,6 +4,8 @@ import type { NotifAlert } from "./notifQueue";
 export const RELEASE_GAP_S = 40;
 
 interface Held {
+  app: string;
+  told: boolean;
   alert: NotifAlert;
   send: () => void;
 }
@@ -13,8 +15,14 @@ export class AlertHold {
   private readonly held = new Map<string, Held>();
   private next = 0;
 
-  add(key: string, alert: NotifAlert, send: () => void): void {
-    this.held.set(key, { alert, send });
+  /** `told`: the phone lists it already, only its banner waits. */
+  add(app: string, key: string, alert: NotifAlert, send: () => void, told = false): void {
+    this.held.set(key, { app, told, alert, send });
+  }
+
+  /** The player has read what the phone lists for this app, or for all of them. */
+  forgetTold(app?: string): void {
+    for (const [key, h] of this.held) if (h.told && (!app || h.app === app)) this.held.delete(key);
   }
 
   /** `ownOnly` while the arrival steps still hold back everything but the player's own errands. */

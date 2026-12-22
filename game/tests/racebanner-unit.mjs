@@ -30,9 +30,9 @@ const ok = (condition, message) => {
 
 const run = (...at) => {
   const classes = new Set(at);
-  let board = false;
+  const panels = [{ style: { display: "" } }];
   const n = new Notifier({
-    hudRoot: { classList: { contains: (c) => classes.has(c) }, querySelector: () => (board ? {} : null) },
+    hudRoot: { classList: { contains: (c) => classes.has(c) }, querySelectorAll: () => panels },
     open() {},
     phoneOpen: () => false,
     covered: () => false,
@@ -48,7 +48,7 @@ const run = (...at) => {
   const wait = (seconds) => {
     for (let t = 0; t < seconds; t++, clock += 1000) n.update(1, newState(), true);
   };
-  return { classes, n, shown, wait, boardUp: () => (board = true) };
+  return { classes, n, shown, wait, panels };
 };
 
 {
@@ -99,11 +99,22 @@ const run = (...at) => {
   ok(shown.join() === "early,early", "a banner cut short by a race start is told again");
 }
 {
-  const { n, shown, wait, boardUp } = run("racing");
-  boardUp();
+  const { n, shown, wait, panels } = run("racing");
+  panels[0].style.display = "none";
   n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
   wait(20);
-  ok(shown.join() === "car", "a board of results holds nothing back");
+  ok(shown.join() === "car", "with no live panel up nothing is held back");
+}
+
+{
+  const { classes, n, shown, wait } = run();
+  n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
+  classes.add("racing");
+  wait(5);
+  n.clear("maps");
+  classes.clear();
+  wait(60);
+  ok(!shown.length, "news read on the phone during the race is not told again");
 }
 
 process.exit(failed ? 1 : 0);

@@ -153,7 +153,7 @@ export class Notifier {
     if (this.mode === "off" || !n || !n.text) return false;
     const now = Date.now();
     if (n.alert && (this.racing() || (!n.alert.own && this.holdAlerts()))) {
-      this.hold.add(n.key, n.alert, () => this.push(n));
+      this.hold.add(n.app, n.key, n.alert, () => this.push(n));
       return true;
     }
     const last = [...this.items].reverse().find((x) => x.key === n.key && now - x.t < BATCH_MS && !!n.many && !this.listed.has(x.id));
@@ -191,6 +191,7 @@ export class Notifier {
   }
 
   clear(app?: NotifApp): void {
+    this.hold.forgetTold(app);
     for (let i = this.items.length - 1; i >= 0; i--) if (!app || this.items[i].app === app) this.items.splice(i, 1);
     if (!app) this.queue.clear();
     else for (const [k, q] of this.queue) if (q.app === app) this.queue.delete(k);
@@ -271,7 +272,7 @@ export class Notifier {
 
   /** Keeps an alert that was on its way for after the race; it is on the phone's list already. */
   private holdBack(it: Item): boolean {
-    if (it.alert) this.hold.add(it.key, it.alert, () => void enqueue(this.queue, it, Date.now(), ++this.seq));
+    if (it.alert) this.hold.add(it.app, it.key, it.alert, () => void enqueue(this.queue, it, Date.now(), ++this.seq), true);
     return !!it.alert;
   }
 
@@ -313,7 +314,9 @@ export class Notifier {
 
   /** On a touch screen a banner would lie over the score panel of a race or match. */
   private racing(): boolean {
-    return this.o.hudRoot.classList.contains("racing") && !this.o.hudRoot.querySelector(".ev-race.board");
+    if (!this.o.hudRoot.classList.contains("racing")) return false;
+    for (const p of this.o.hudRoot.querySelectorAll<HTMLElement>(".ev-race:not(.board)")) if (p.style.display !== "none") return true;
+    return false;
   }
 
   private calm(s: SimState): boolean {

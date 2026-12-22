@@ -124,8 +124,8 @@ export interface ArtValues {
   };
   /** `renderOrder` of the signs in a room: above 4 draws them after glass, beams and haze. */
   signOrder: number;
-  /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
-  squareTree: { lean(height: number): number; starY: number };
+  /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, where its star sits, and its widest radius per metre of height. */
+  squareTree: { lean(height: number): number; starY: number; girth: number };
   /** How many of today's snowflakes are drawn, 0 to 1. */
   flakeShare: number;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
@@ -161,7 +161,20 @@ export interface ArtBend {
   move(pos: number[], i: number): void;
 }
 
+/** Things standing on the village square, each as [x, z]. */
+export interface ArtSquare {
+  tree: [number, number];
+  sculpture: [number, number] | null;
+  fires: [number, number][];
+  benches: [number, number][];
+  snowmen: [number, number][];
+  /** Claims a spot for a thin post people bump into. Returns the height of the ground, or null when something is already there. */
+  stand(x: number, z: number): number | null;
+}
+
 export interface ArtModels {
+  /** More things for the square, placed after everything of the game's own. */
+  squareExtras(square: ArtSquare): THREE.Object3D;
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
   tree(type: number, lod: number): THREE.BufferGeometry | null;
   treeCards(): THREE.Texture;

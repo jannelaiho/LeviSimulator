@@ -246,7 +246,7 @@ html.touch:not(.phone) .net-chat-in input{font-size:16px}
 html.touch:not(.phone) .net-chat.open{left:27%;width:46%;top:106px;bottom:auto;max-height:36vh;z-index:5}
 /* between the stick and the handbrake, above the horn: its answers are buttons too */
 html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{left:calc(156px/.66);right:calc(170px/.66);width:fit-content;max-width:none;margin:0 auto;transform:none;box-sizing:border-box}
-html.phone:has(.tc[data-m=drive][data-drive-action=context]) .so-line{right:calc(204px/.66)}
+html.phone:has(.tc[data-m=drive][data-drive-action=context]:not(.tc-passenger)) .so-line{right:calc(204px/.66)}
 html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line .t{white-space:normal}
 /* 667 and 568 px wide phones */
 @media (max-width:720px){

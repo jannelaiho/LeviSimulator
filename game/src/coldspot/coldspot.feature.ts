@@ -11,10 +11,10 @@ import { reportScore } from "../scores/report";
 import type { SimState } from "../sim/types";
 import { type Equipped, inHand } from "../sim/equipped";
 import { TOUCH } from "../ui/device";
-import { eventOfDay } from "../weather/events";
 import { wx } from "../weather/state";
 import { setThinSolids } from "../world/thinSolids";
 import { ColdField } from "./field";
+import { outlook } from "./outlook";
 import { COLD_EMOTE, thermometerPose } from "./pose";
 import { ColdPost, postSolid, smallThermometer, type Week } from "./post";
 import { BOARD, cleanCold, comparedTo, degrees, follow, nightOf, SETTLED_C, STILL_ENOUGH, tenth, WARMEST_C, whereFrom } from "./rules";
@@ -73,20 +73,6 @@ function weekLine(week: Week): string {
   return week ? `Coldest this week: ${degrees(week.c)}, ${week.nick}. ` : "Nobody has written anything down this week. ";
 }
 
-/** Cold snaps are the nights everybody can count on, so the post tells when the next one starts. */
-function outlook(): string {
-  if (coldNight()) return "Tonight is still and clear.";
-  const day = Math.floor(wx.now / 1440) + 1;
-  for (let d = day; d <= day + 2; d++) {
-    const ev = eventOfDay(d, wx.season.id);
-    if (ev?.kind !== "cold" || ev.end <= wx.now) continue;
-    if (ev.start <= wx.now) return "The cold snap is on. Come back when it gets dark.";
-    const h = String(Math.floor((ev.start % 1440) / 60)).padStart(2, "0");
-    return `Not tonight's air. A cold snap comes ${d === day ? "today" : d === day + 1 ? "tomorrow" : "the day after tomorrow"} at ${h}:00.`;
-  }
-  return "Wind or cloud keeps the air mixed. It takes a still, clear night.";
-}
-
 function atPost(st: ColdSt, s: SimState): boolean {
   const p = s.player;
   return !!st.post && (p.mode === "walk" || p.mode === "ski") && Math.hypot(p.x - st.at.x, p.z - st.at.z) < REACH_M;
@@ -105,7 +91,7 @@ function usePost(st: ColdSt, s: SimState): void {
     return say(st, "Back on its nail.");
   }
   if (doneTonight(s)) return say(st, `${weekLine(st.week)}You have had your one reading tonight.`);
-  if (!coldNight()) return say(st, weekLine(st.week) + outlook());
+  if (!coldNight()) return say(st, weekLine(st.week) + outlook(wx.now, wx.season.id));
   st.ctx.push({ type: "cold", cmd: { a: "take" } });
   st.shownC = wx.hereC;
   st.lastStop = null;

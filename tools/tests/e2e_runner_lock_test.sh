@@ -76,4 +76,15 @@ kill -0 "$child" 2>/dev/null && { kill "$child"; fail 'command kept running afte
 LEVI_E2E_RUNNERS=2 within_10s sh "$lock" sh -c "LEVI_E2E_RUNNERS=2 sh '$lock' true" ||
   fail 'second of two slots was not used'
 
+
+# Stopping the wrapper stops everything the command started, not only the command itself.
+sh "$lock" sh -c "sh -c 'echo \$\$ >\"$tmp/grandchild\"; exec sleep 60'; true" &
+wrapper=$!
+for _ in $(seq 100); do [ -s "$tmp/grandchild" ] && break; sleep 0.1; done
+[ -s "$tmp/grandchild" ] || fail 'the grandchild did not start'
+kill "$wrapper"
+wait "$wrapper" 2>/dev/null || true
+if kill -0 "$(cat "$tmp/grandchild")" 2>/dev/null; then fail 'a grandchild outlived the stopped wrapper'; fi
+[ -z "$(ls -A "$LEVI_E2E_RUNNER_DIR")" ] || fail 'slot left behind by the stopped wrapper'
+
 printf '%s\n' 'PASS e2e runs wait for a free machine-wide runner slot, pass on exit status and free stale or stopped slots'

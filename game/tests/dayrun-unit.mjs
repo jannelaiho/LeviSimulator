@@ -46,10 +46,11 @@ ok(M.planOf(D + 1).id !== M.planOf(D + 15).id, "a weekday does not get the same 
 ok(M.planOf(D, []) === null, "a place with no courses has no run of the day");
 
 const world = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url)));
-const known = new Set([...world.pistes.map((p) => p.id), ...M.buildRoutes(world.roads).map((c) => c.id)]);
+const lengthOf = (pts) => pts.reduce((sum, p, i) => sum + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+const metres = new Map([...world.pistes.map((p) => [p.id, lengthOf(p.points)]), ...M.buildRoutes(world.roads).map((c) => [c.id, c.len])]);
 ok(
-  M.COURSES.every((c) => known.has(c.id)),
-  "every course is a real piste or path",
+  M.COURSES.every((c) => Math.abs(metres.get(c.id) - c.m) < 5),
+  "every course is a real piste or path of the length it says",
 );
 ok(
   M.COURSES.every((c) => M.RULE_TEXT[c.rule] && (!M.isSled(c) || c.rule === "time")),

@@ -16,6 +16,7 @@ import { DailyBook, cleanData, type DailyData, type DailyEvent, type DailyOwed }
 import { DAILY_KEYS, TPL_BY_ID, type Flags } from "./templates";
 import { DailyUi } from "./ui";
 import { streakResult, type Credit, type StreakStore, type StreakView } from "./streak";
+import { applyCrimeCommand } from "../sim/crime";
 import { onFeedStat } from "../player/frostafeed";
 import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash";
 
@@ -47,6 +48,8 @@ export interface DailyOptions {
   runs: () => boolean;
   ran: (char: string, day: number) => boolean;
   save: () => void;
+  /** Whether that character's last save reached the disk. */
+  kept: (char: string) => boolean;
   cardDue: () => boolean;
   achv: { setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void };
   tile?: PhoneScoresApp | null;
@@ -85,7 +88,9 @@ export class Daily {
   private roomSeen = new Set<string>();
   readonly cash: CashRec;
   private calmT = 0;
-  private cashSave = false;
+  /** Paid in the running game only: still owed on disk until that character's save is written. */
+  private unsaved = new Map<string, DailyOwed[]>();
+  private refused = false;
   readonly log: string[] = [];
 
   constructor(private o: DailyOptions) {
@@ -264,11 +269,35 @@ export class Daily {
 
   flush(force = false): void {
     if (!force && !this.dirty && !this.st) return; // while playing the metrics move all the time: saved every few seconds
-    this.dirty = false;
+    this.settle();
+    const now = this.streaks.saved ? null : this.streaks.peek(this.o.chosen());
+    const data = { ...this.data, owed: [...this.data.owed, ...[...this.unsaved.values()].flat()] };
+    this.dirty = !this.write(KEY, now ? { ...data, streak: now.n, best: now.best, lastAll: now.last } : data);
+  }
+
+  private write(key: string, v: unknown): boolean {
     try {
-      const now = this.streaks.saved ? null : this.streaks.peek(this.o.chosen());
-      localStorage.setItem(KEY, JSON.stringify(now ? { ...this.data, streak: now.n, best: now.best, lastAll: now.last } : this.data));
-    } catch {}
+      localStorage.setItem(key, JSON.stringify(v));
+      this.refused = false;
+      return true;
+    } catch (e) {
+      if (!this.refused) console.warn("[daily] could not save", key, e);
+      this.refused = true;
+      return false;
+    }
+  }
+
+  private hold(owed: DailyOwed[]): void {
+    const id = this.o.char()!.id;
+    this.unsaved.set(id, [...(this.unsaved.get(id) ?? []), ...owed]);
+  }
+
+  private settle(): void {
+    for (const id of this.unsaved.keys())
+      if (this.o.kept(id)) {
+        this.unsaved.delete(id);
+        this.write(CASH_KEY, this.cash);
+      }
   }
 
   private done(evs: DailyEvent[], kept: Kept | null): void {
@@ -294,9 +323,11 @@ export class Daily {
   }
 
   private pay(state: SimState): void {
+    const owed = this.data.owed;
     const got = this.book.pay({ money: (n) => void (state.stats.money += n) });
     if (got.money) {
       this.log.push(`paid:${got.money}e`);
+      this.hold(owed);
       this.o.save();
       this.flush(true);
       this.ui.refresh();
@@ -304,10 +335,6 @@ export class Daily {
   }
 
   private allowance(state: SimState, step: number, fresh: boolean): void {
-    if (this.cashSave) {
-      this.cashSave = false;
-      this.o.save();
-    }
     if (fresh) this.calmT = 0;
     if (!this.live) return;
     const p = state.player;
@@ -323,11 +350,10 @@ export class Daily {
     const rec: CashRec = { top: day, amt, n: streak + 1 };
     Object.assign(this.cash, rec);
     sx.dailyCash = { ...rec };
-    try {
-      localStorage.setItem(CASH_KEY, JSON.stringify(this.cash));
-    } catch {}
-    this.o.commands.push({ type: "crime", cmd: { a: "gain", amount: amt, text: `${cashLine(amt, rec.n)}.`, kind: "good" } });
-    this.cashSave = true;
+    applyCrimeCommand(state, { a: "gain", amount: amt, text: `${cashLine(amt, rec.n)}.`, kind: "good" }, null);
+    this.hold([]);
+    this.o.save();
+    this.flush(true);
     this.log.push(`cash:${day}:${amt}`);
     this.ui.refresh();
   }

@@ -28,9 +28,7 @@ export default defineFeature("achvLoader", {
       },
     });
     let achv: Achievements | null = null;
-    const save = () => {
-      if (ctx.playing()) profiles.save(ctx.state(), serialize(ctx.state()));
-    };
+    const save = () => !ctx.playing() || profiles.save(ctx.state(), serialize(ctx.state()));
     // the frame hook is added at once so it keeps its place in the order; it does nothing until the chunk has loaded
     ctx.onFrame("afterVehicles", (f) => {
       achv?.update(f.paused ? 0 : f.dt, f.state, f.active);
@@ -67,6 +65,7 @@ export default defineFeature("achvLoader", {
               runs: () => !!ctx.maybe("dayrun")?.today(),
               ran: (char, day) => !!ctx.maybe("dayrun")?.ran(char, day),
               save,
+              kept: (id) => profiles.store.isKept(id),
               cardDue: () => !!ctx.maybe("today")?.due(),
               achv: a,
               tile: phone.achvApp,

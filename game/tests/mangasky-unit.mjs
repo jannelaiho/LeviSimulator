@@ -64,6 +64,11 @@ isMark("snow cannons", plumes.group.getObjectByName("cannon-spray").material, PA
   big.onBeforeCompile(bigSh);
   ok(sh.fragmentShader.includes("max( 0.2000,") && bigSh.fragmentShader.includes("max( 0.0400,"), "a wide glow does not become a wide disc");
   ok(m.customProgramCacheKey() !== big.customProgramCacheKey(), "each size has its own program");
+  const loose = new THREE.PointsMaterial();
+  manga.materials.looseSnow(loose);
+  const looseSh = { uniforms: {}, fragmentShader: THREE.ShaderLib.points.fragmentShader };
+  loose.onBeforeCompile(looseSh);
+  ok(loose.blending === THREE.NoBlending && looseSh.fragmentShader.includes(PAPER), "snow blown along the ground is dots of paper");
   manga.materials.signHalo(big);
   ok(!big.visible, "no disc covers a venue sign");
 }

@@ -29,6 +29,12 @@ import {
 } from "./rules";
 import { artMaterial } from "../art/hooks";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    drone: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     droneShow: {

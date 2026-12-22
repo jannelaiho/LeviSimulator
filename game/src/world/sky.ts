@@ -100,6 +100,7 @@ const AURORA_LIGHT = { color: new THREE.Color("#5dffa0"), amount: 0.18 };
 const SKY_PALETTE = {
   NIGHT,
   TWILIGHT,
+  POLAR_NOON,
   SUNNY,
   LOW_SUN,
   OVERCAST,

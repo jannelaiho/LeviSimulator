@@ -107,6 +107,7 @@ const opt = {
   hide: null,
   only: null,
   crop: null,
+  "no-hud": false,
 };
 const WITH_VALUE = new Set([
   "at",
@@ -138,7 +139,7 @@ const stops = [];
 const steps = [];
 const STEPS = new Set(["do", "shot", "time", "weather", "cam", "hide", "only", "crop"]);
 for (let i = 0; i < args.length; i++) {
-  const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
+  const m = /^--([a-z-]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
     pos.push(args[i]);
     continue;
@@ -157,7 +158,7 @@ if (!base || !outDir) {
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--style <id>] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
   );
   process.exit(2);
 }
@@ -203,8 +204,9 @@ const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.ph
 for (const p of pictures) if (p.crop) p.crop = readCrop(p.crop, view);
 const cams = pictures.flatMap((p) => (p.cam ? [p.cam] : []));
 if (cams.some((c) => c.length !== 6 || c.some(Number.isNaN))) throw new Error("--cam is x,y,z,lookX,lookY,lookZ");
-if (opt.freeze && (!SOFTWARE || opt.perf || opt.roots))
-  throw new Error("--freeze needs the draw-less software WebGL mode (no GPU, --perf or --roots): otherwise the game draws over it");
+if (opt.freeze && !SOFTWARE) throw new Error("--freeze needs software WebGL, or the game draws over it: put E2E_RENDER=software in front of the command");
+if (opt.freeze && (opt.perf || opt.roots)) throw new Error("--freeze does not go with --perf or --roots: they let the game draw every frame, over the picture");
+if (opt["no-hud"] && !pictures.some((p) => p.shot)) throw new Error("--no-hud changes a picture: give a --shot too");
 if (cams.length && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
 const SEED = opt.seed === null ? null : Number(opt.seed);
 if (SEED !== null && !(Number.isInteger(SEED) && SEED >= 0 && opt.seed !== "")) throw new Error("--seed is a whole number, e.g. --seed 1");
@@ -460,8 +462,9 @@ async function runSteps(page, codes) {
 
 async function takePicture(page, picture, stop) {
   const { hide, only, crop } = picture;
-  if (!pictures.some((p) => p.hide || p.only || p.crop)) return drawPicture(page, picture, stop);
-  await page.evaluate(`(${installPictureView})(window, ${JSON.stringify({ hide, only, offset: crop?.offset })})`);
+  const bare = opt["no-hud"] || !!crop;
+  if (!bare && !pictures.some((p) => p.hide || p.only || p.crop)) return drawPicture(page, picture, stop);
+  await page.evaluate(`(${installPictureView})(window, ${JSON.stringify({ hide, only, offset: crop?.offset, bare })})`);
   try {
     // where the game draws every frame itself, the next ones have to be drawn this way first
     if (!SOFTWARE && SEED === null) await frames(page, 3);

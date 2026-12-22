@@ -487,9 +487,18 @@ export function promptFor(key: ActionKey, s: SimState, now = performance.now() /
 
 export class ActionKeys {
   // target is in reach (a getter), and a target that walks off during the hold must not leave hold() undefined
-  private pending: { key: ActionKey; a: ContextAction; t0: number; alt?: ContextAction; altHold?: boolean; hold?: ContextAction["hold"] } | null = null;
+  private pending: {
+    key: ActionKey;
+    a: ContextAction;
+    t0: number;
+    alt?: ContextAction;
+    altHold?: boolean;
+    hold?: ContextAction["hold"];
+    only?: boolean;
+  } | null = null;
   private held: { key: ActionKey; a: ContextAction } | null = null;
   latchHolds = false;
+  private only = false;
   private latched = false;
 
   constructor(private commands: Command[]) {}
@@ -498,7 +507,20 @@ export class ActionKeys {
     return this.held && this.held.key === key ? this.held.a : null;
   }
 
+  /** A press sent during `send` runs what the key does on a hold, at the next tick, and never what it does on a tap. False when the press was refused. */
+  holdOnly(send: () => void): boolean {
+    this.only = true;
+    try {
+      send();
+    } finally {
+      this.only = false;
+    }
+    return !!this.pending?.only;
+  }
+
   press(key: ActionKey, s: SimState, now = performance.now() / 1000): boolean {
+    const only = this.only;
+    const t0 = only ? -Infinity : now;
     // a hold that ended by itself (a stage finished, the item changed) no longer needs this press to end it
     if (this.latched && this.held?.key === key && this.held.a.latches?.(s)) {
       this.cancel(s);
@@ -509,6 +531,7 @@ export class ActionKeys {
     if (key === "E") {
       const picked = pick("E", s, now);
       const disp = shownE && now - shownE.t < 0.3 ? list.find((q) => q.a === shownE!.a) : undefined;
+      if (only && !disp) return false;
       const shown = disp ?? picked;
       if (!shown) return false;
       if (!disp && lastPick?.stale) list = ranked(list, s);
@@ -521,22 +544,23 @@ export class ActionKeys {
     const quietHold = !!a.hold && !!a.holdLabel && !hl && key === "E" && !!holdAlt(a, s);
     // a hold that is not on offer (holdLabel null) runs nothing: a long press is then just the tap
     if (a.hold && hl !== null && !quietHold) {
-      this.pending = { key, a, t0: now, hold: a.hold };
+      this.pending = { key, a, t0, hold: a.hold, only };
       return true;
     }
     const alt = key === "E" ? holdAlt(a, s) : null;
     if (alt) {
       if (alt.hold) alt.a.pressed?.(s);
-      this.pending = { key, a, t0: now, alt: alt.a, altHold: !!alt.hold };
+      this.pending = { key, a, t0, alt: alt.a, altHold: !!alt.hold, only };
       return true;
     }
-    return this.runFrom(list, s);
+    return !only && this.runFrom(list, s);
   }
 
   release(key: ActionKey, s: SimState): boolean {
     if (this.pending && this.pending.key === key) {
-      const a = this.pending.a;
+      const { a, only } = this.pending;
       this.pending = null;
+      if (only) return true;
       const list = available(key, s);
       const i = list.findIndex((q) => q.a === a);
       return i >= 0 && this.runFrom(list.slice(i), s);

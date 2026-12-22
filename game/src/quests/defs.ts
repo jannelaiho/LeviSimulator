@@ -141,6 +141,8 @@ export interface QCtx {
   sayAt(x: number, z: number, text: string, who?: string): void;
   follow(r: QuestRun, speed: number, lost: string[]): boolean;
   aurora: number;
+  /** "none" while there are northern lights to wait for, else whether it is the middle of the light night */
+  lightNight: "none" | "wait" | "now";
   free(x: number, z: number): Pt2;
 }
 
@@ -195,6 +197,8 @@ const funParkT = (_r: QuestRun, c: QCtx): Target | null => c.places.funPark;
 const inVenue = (s: SimState, id: string) => s.player.venueId === id || (!!s.interior?.id && s.interior.id.split(":")[0] === id);
 
 const happyHourAhead = (s: SimState): boolean => hourOfDay(s) >= 12 && hourOfDay(s) < 17;
+
+const skyShow = (c: QCtx): boolean => c.aurora >= 0.25 || c.lightNight === "now";
 
 export const QUESTS: QuestDef[] = [
   {
@@ -702,14 +706,14 @@ export const QUESTS: QuestDef[] = [
       const p = c.s.player;
       const out = !c.s.interior && (p.mode === "walk" || p.mode === "ski");
       const dark = d2(p.x, p.z, c.places.village.x, c.places.village.z) > 250;
-      if (!out || !dark || c.aurora < 0.25) {
+      if (!out || !dark || !skyShow(c)) {
         r.n = 0;
         return;
       }
       if (c.moved > 0.03 * Math.max(1, c.dt * 60)) {
         if (r.n > 2 && r.t <= 0) {
           r.t = 6;
-          c.toast("Blurry. The aurora is now a green smear and you are a ghost. Hold still.", "info");
+          c.toast("Blurry. The sky is now a smear and you are a ghost. Hold still.", "info");
         }
         r.n = 0;
         return;
@@ -718,7 +722,7 @@ export const QUESTS: QuestDef[] = [
       if (r.n >= 6) return "done";
     },
     target: (r, c) => {
-      if (c.aurora < 0.25) return null;
+      if (!skyShow(c)) return null;
       const p = c.s.player,
         v = c.places.village;
       const d = d2(p.x, p.z, v.x, v.z);
@@ -727,14 +731,16 @@ export const QUESTS: QuestDef[] = [
       return { x: v.x + ((p.x - v.x) / l) * 270, z: v.z + ((p.z - v.z) / l) * 270, label: "Away from the village lights", icon: "🌌" };
     },
     progress: (r, c) =>
-      c.aurora < 0.25
-        ? "sky is quiet: wait for night and the revontulet (check the sky)"
+      !skyShow(c)
+        ? c.lightNight === "wait"
+          ? "no revontulet in a light spring night: Günther will take the midnight sky (from 23:00)"
+          : "sky is quiet: wait for night and the revontulet (check the sky)"
         : d2(c.s.player.x, c.s.player.z, c.places.village.x, c.places.village.z) <= 250
-          ? "aurora is up! get away from the village lights"
+          ? `${c.lightNight === "now" ? "the midnight sky will do" : "aurora is up"}! get away from the village lights`
           : r.n > 0
             ? `exposing… ${r.n.toFixed(1)} / 6 s`
-            : "aurora is up! stand still",
-    done: 'Click. A green sky, a black fell and a thumb. Günther cries. "It is the most beautiful thumb I have ever seen."',
+            : `${c.lightNight === "now" ? "the midnight sky will do" : "aurora is up"}! stand still`,
+    done: 'Click. A glowing sky, a black fell and a thumb. Günther cries. "It is the most beautiful thumb I have ever seen."',
   },
   {
     id: "safari",

@@ -74,7 +74,7 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   const hissi = findTagged(f.venues, "apres") ?? f.venues.find((v) => v.kind === "club");
   if (hissi) add("village", "apres", along(hissi.door, VILLAGE_SQUARE, 34, -10), 7, hissi.door, 1, 56);
   const areena = findTagged(f.venues, "arena") ?? findTagged(f.venues, "fallbackBar");
-  if (areena) add("village", "porsas", along(areena.door, VILLAGE_SQUARE, 40, 12), 9, areena.door, 1, 56, 0.08);
+  if (areena) add("village", "porsas", along(areena.door, VILLAGE_SQUARE, 40), 9, areena.door, 1, 56, 0.08);
   const club = findTagged(f.venues, "fallbackBar");
   if (club) out.push(inside("village", "porsasIn", club.id));
   const glacier = lift(featureAnchor("lift.glacier"));

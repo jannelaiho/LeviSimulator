@@ -55,6 +55,7 @@ const CSS = `
 .ph-head button{all:unset;cursor:pointer;padding:5px 10px;border-radius:999px;background:rgba(35,42,51,.08);color:#232a33;font:500 13px/1 var(--f-display)}
 .ph-head button:focus-visible{outline:2px solid var(--sign)}
 .ph-body{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.ph-body>*{flex-shrink:0}
 .ph-foot{padding:6px 12px 8px;font:600 11px/1.3 var(--f-display);color:#646d79;text-align:center}
 .ph-home{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px}
 .ph-home.many{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 4px;padding:8px 6px} /* more than 6 apps: three columns, smaller tiles (achv) tighter: four rows + the footer fit the 560 px phone */
@@ -115,9 +116,14 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-sf[data-lens=front] .vf::before{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
 html.touch .ph-sf .hint{display:none}
 html.touch .ph-sf .bar .emo:nth-of-type(n+6){display:none} /* four emotes fit a phone's bar; the keys reach all eight */
+html.touch .ph-sf[data-lens=back] .bar .emo:nth-of-type(n+5){display:none} /* the zoom button takes the fourth place */
+@media (max-width:760px){html.touch .ph-sf .bar .emo:nth-of-type(n+4){display:none}}
+@media (max-width:640px){html.touch .ph-sf .bar .emo:nth-of-type(n+3){display:none}}
 html.touch:has(.ph-sf.show:not(.sheetonly)) .tc .x3{display:none!important} /* kick / guard / pedals must not fire (or flip the lens) behind the frame */
 html:has(.ph-sf.show) :is(.hud-prompt,.hud-equip,.hud-tl,.hud-bl,.drv-heat,.tc-tags){visibility:hidden} /* a clear frame to walk and shoot in */
 .ph-sf .bar button.lens{padding:0 10px}
+.ph-sf .bar button.zm{min-width:34px;font-variant-numeric:tabular-nums}
+.ph-sf[data-lens=front] .bar button.zm{display:none}
 .ph-sf.sheetonly>:not(.fg-sheet){display:none}
 .ph-sf .rec{position:absolute;left:50%;transform:translateX(-50%);top:28px;padding:5px 10px 3px;background:#c0202c;font:600 15px/1 var(--f-display);color:#fff}
 .ph-sf .bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;align-items:center;padding:8px 10px;background:var(--plate-solid);pointer-events:auto;font:600 12px var(--f-body);color:var(--paper);white-space:nowrap}
@@ -153,6 +159,8 @@ const FILTERS: { name: string; css: string; tint: string | null }[] = [
   { name: "1987", css: "grayscale(1) contrast(1.25) brightness(1.15)", tint: null },
   { name: "Raw", css: "none", tint: null },
 ];
+
+const ZOOM_STEPS = [2, 4];
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const KIND_ICON: Record<string, string> = { bar: "🍺", club: "🪩", restaurant: "🍽️", cafe: "☕", hotel: "🏨", shop: "🛒", rental: "🎿", sauna: "🧖" };
@@ -199,6 +207,7 @@ export class Phone {
   } | null = null;
   private refreshT = 0;
   private taxiFilter = "";
+  private taxiListOf = "";
   private chatLog: { sys: boolean; text: string }[] = [];
   private saved: { pitch: number; dist: number; follow: boolean } | null = null;
   private look = 0;
@@ -245,12 +254,13 @@ export class Phone {
 
     this.sf = document.createElement("div");
     this.sf.className = "ph-sf";
-    const emo = EMOTES.map((d) => `<button class="emo" data-emo="${d.id}" title="${esc(d.name)} (${d.id})">${d.icon}</button>`).join("");
+    const emo = EMOTES.map((d, i) => `<button class="emo" data-emo="${d.id}" title="${esc(d.name)} (${i + 1})">${d.icon}</button>`).join("");
     this.sf.innerHTML =
       `<div class="vf"></div><div class="rec">● FROSTAGRAM · <span class="ln"></span></div>` +
-      `<div class="hint">WASD walk · mouse or ←/→ turn · ↑/↓ tilt · V flip lens · 1–8 emote · F filter · Space snap · Esc back</div>` +
+      `<div class="hint">WASD walk · mouse or ←/→ turn · ↑/↓ tilt · V flip lens · Z zoom · 1–${EMOTES.length} emote · F filter · Space snap · Esc back</div>` +
       `<div class="bar"><button data-a="back" title="Back (Esc)">✕</button><span class="sep"></span>${emo}<span class="sep"></span>` +
       `<button data-a="lens" class="lens" title="Flip the camera (V)">⟲ Flip</button>` +
+      `<button data-a="zoom" class="zm" title="Zoom (Z or the mouse wheel)">1×</button>` +
       `<button data-a="filter" title="Filter (F)">🎨 <span class="fl"></span></button><span class="sep"></span>` +
       `<button data-a="feed" title="Frostagram feed (G)">Feed</button>` +
       `<button data-a="snap" class="snap" title="Snap (Space)">Snap</button><img alt=""></div><div class="flash"></div>`;
@@ -268,7 +278,8 @@ export class Phone {
       else this.selfieAct(b.dataset.a ?? "");
       b.blur();
     });
-    this.sf.addEventListener("wheel", (e) => this.zoom(Math.sign(e.deltaY)), { passive: true });
+    // the camera's frame lets the mouse through and a locked pointer sends the wheel to the canvas, so the frame itself never gets it
+    addEventListener("wheel", (e) => this.zoom(Math.sign(e.deltaY)), { passive: true });
     o.hudRoot.parentElement?.append(this.sf);
     this.feed = new FrostaFeed({
       net: o.net,
@@ -335,6 +346,10 @@ export class Phone {
 
   get selfie(): boolean {
     return this.app === "selfie";
+  }
+
+  get backCamera(): boolean {
+    return this.selfie && this.lens === "back";
   }
 
   get deadReason(): string {
@@ -632,7 +647,7 @@ export class Phone {
     const t = driveOf(s).taxi;
     const status =
       !t || t.phase === "leaving"
-        ? `<div class="ph-card">📍 Pick-up: <b>right where you stand</b>.<br>Choose a drop-off below. You have <b>€${Math.round(s.stats.money)}</b>.</div>`
+        ? `<div class="ph-card">📍 Pick-up: <b>right where you stand</b>.<br>Choose a drop-off below. You have <b>€${Math.floor(s.stats.money)}</b>.</div>`
         : t.phase === "coming"
           ? `<div class="ph-card hi">🚕 Driver on the way to you · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>Destination: ${esc(t.dest.name)} · €${t.fee}</div>${TAXI_CANCEL}`
           : t.phase === "waiting"
@@ -641,6 +656,8 @@ export class Phone {
     if (!full) {
       const st = this.scr.querySelector(".ph-status");
       if (st && st.innerHTML !== status) st.innerHTML = status;
+      const list = this.scr.querySelector<HTMLElement>(".ph-list");
+      if (list && this.taxiListOf !== this.taxiState()) this.fillTaxiList(list);
       return;
     }
     const body = this.frame("🚕 Ruber", "Sober, legal, boring and correct. Night surcharge after 22.");
@@ -677,13 +694,20 @@ export class Phone {
       };
   }
 
+  private taxiState(): string {
+    const s = this.o.getState();
+    return `${s.player.mode}|${!!s.interior}|${driveOf(s).taxi?.phase ?? ""}`;
+  }
+
   private fillTaxiList(list: HTMLElement): void {
+    this.taxiListOf = this.taxiState();
     const s = this.o.getState();
     const p = s.player;
     const f = this.o.world.features;
     const q = this.taxiFilter.trim().toLowerCase();
     const canRide = (p.mode === "walk" || p.mode === "ski") && !s.interior;
-    const booked = !!driveOf(s).taxi;
+    const taxi = driveOf(s).taxi;
+    const booked = !!taxi;
     type D = { icon: string; name: string; x: number; z: number; sec: string; destinationId: string; friendId?: number };
     const dests: D[] = [];
     for (const f2 of this.friends())
@@ -703,7 +727,8 @@ export class Phone {
     let html = canRide
       ? ""
       : `<div class="ph-card">${s.interior ? "Go outside first. Taxis don't do indoor pick-ups." : "Get out of the vehicle / off the lift first."}</div>`;
-    if (booked) html += `<div class="ph-card">One taxi at a time. Patience is a Finnish virtue.</div>`;
+    if (taxi?.phase === "leaving") html += `<div class="ph-card">The last taxi is still driving off. You can order again in a moment.</div>`;
+    else if (booked) html += `<div class="ph-card">One taxi at a time. Patience is a Finnish virtue.</div>`;
     shown.forEach((d, i) => {
       if (d.sec !== sec) {
         sec = d.sec;
@@ -712,7 +737,7 @@ export class Phone {
       const km = Math.hypot(d.x - p.x, d.z - p.z) / 1000;
       html += `<button class="ph-row" data-i="${i}" data-destination-id="${esc(d.destinationId)}" ${canRide && !booked ? "" : "disabled"}><span>${d.icon}</span><span class="n">${esc(d.name)}</span><span class="m">${km.toFixed(1)} km · €${taxiFee(s, p.x, p.z, d.x, d.z)}</span></button>`;
     });
-    if (!shown.length) html += `<div class="ph-card">Nothing called "${esc(q)}" more than 120 m away. Try walking?</div>`;
+    if (!shown.length) html += `<div class="ph-card">Nothing called "${esc(this.taxiFilter.trim())}" more than 120 m away. Try walking?</div>`;
     list.innerHTML = html;
     list.querySelectorAll<HTMLButtonElement>("button[data-i]").forEach((b) => {
       b.onclick = () => {
@@ -953,13 +978,15 @@ export class Phone {
   }
 
   private selfieKey(code: string): boolean {
-    const m = /^(Digit|Numpad)([1-8])$/.exec(code);
+    const m = /^(Digit|Numpad)([1-9])$/.exec(code);
     if (m) {
-      this.o.wheels().start(Number(m[2]));
+      const e = EMOTES[Number(m[2]) - 1];
+      if (e) this.o.wheels().start(e.id);
       return true;
     }
     if (code === "KeyY" || code === "Tab") return false;
     if (code === "KeyV") this.selfieAct("lens");
+    else if (code === "KeyZ") this.selfieAct("zoom");
     else if (code === "KeyF") this.selfieAct("filter");
     else if (code === "KeyG") this.selfieAct("feed");
     else if (code === "Space" || code === "Enter" || code === "NumpadEnter" || code === "KeyP") this.selfieAct("snap");
@@ -969,7 +996,9 @@ export class Phone {
   private selfieAct(a: string): void {
     if (a === "back") this.show(this.o.net.client.isOnline ? "feed" : "home");
     else if (a === "lens") this.setLens(this.lens === "front" ? "back" : "front");
-    else if (a === "filter") {
+    else if (a === "zoom") {
+      if (this.lens === "back") this.setZoom(ZOOM_STEPS.find((z) => z > this.zoomK + 0.05) ?? 1);
+    } else if (a === "filter") {
       this.filter = (this.filter + 1) % FILTERS.length;
       this.sfFilter.textContent = FILTERS[this.filter].name;
     } else if (a === "snap") {
@@ -981,9 +1010,13 @@ export class Phone {
   }
 
   private zoom(dir: number): void {
-    if (this.app !== "selfie") return;
-    if (this.lens === "back") this.zoomK = Math.max(1, Math.min(4, this.zoomK * (1 - dir * 0.12)));
-    else this.o.rig.dist = Math.max(2.5, Math.min(8, this.o.rig.dist * (1 + dir * 0.12)));
+    if (this.app !== "selfie" || this.feed.sheetOpen) return;
+    if (this.lens === "back") this.setZoom(Math.max(1, Math.min(4, this.zoomK * (1 - dir * 0.12))));
+  }
+
+  private setZoom(k: number): void {
+    this.zoomK = k;
+    this.sf.querySelector(".zm")!.textContent = `${k < 1.05 ? 1 : +k.toFixed(1)}×`;
   }
 
   sceneShot(cap: string): void {

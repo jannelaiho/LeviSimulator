@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { parsePrompt } from "./src/ui/parsePrompt.ts"; export { promptOnButtons } from "./src/ui/promptDup.ts"; export { spreadTags, TAG_H } from "./src/ui/tagSpots.ts";`,
+    contents: `export { parsePrompt, buttonNote } from "./src/ui/parsePrompt.ts"; export { promptOnButtons, PromptHider } from "./src/ui/promptDup.ts"; export { spreadTags, TAG_H } from "./src/ui/tagSpots.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -12,7 +12,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { parsePrompt, promptOnButtons, spreadTags, TAG_H } = await import(
+const { parsePrompt, buttonNote, promptOnButtons, PromptHider, spreadTags, TAG_H } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -41,8 +41,7 @@ for (const [html, want, action = html] of [
   ["<b>E</b>: Talk · <b>Q</b>: Sip", true],
   ["<b>E</b>: Sit · <b>Hold E</b>: ask Aino &amp; Eero · give", true],
   ["", false],
-  ["<b>E</b>: Talk · hand in quest", false],
-  ["<b>E</b>: Zip up · WASD: write", false],
+  ["<b>E</b>: Zip up · <b>WASD</b>: Write", false],
   ["<b>E</b>: Talk · the beer is cold", false, "<b>E</b>: Talk"],
   ["<b>Hold E</b>: invite · give · <b>R</b>: Reload", false],
   ["Wait for the lift", false, ""],
@@ -75,6 +74,26 @@ const corner = [
 ];
 spreadTags(corner, 2, { right: 300, bottom: 120 });
 check(corner[0].y === 120 + TAG_H && corner[1].y === 60, "a label over the quest card or the small map goes below it");
+
+check(
+  buttonNote("Steal the car", "Talk to the local", true) === "hold to confirm · tap: Talk to the local",
+  "a risky action offers its second option on a tap",
+);
+check(buttonNote("Steal the car", "", true) === "hold to confirm", "a risky action alone only asks to confirm");
+check(
+  buttonNote("Talk", "ask the way", false) === "hold: ask the way" && buttonNote("", "Open", false) === "hold the button",
+  "other actions keep the option on a hold",
+);
+
+{
+  const keys = new Set(["e"]);
+  const villager = "<b>E</b>: Talk · <b>Hold E</b>: invite · give";
+  const h = new PromptHider();
+  check(h.update(villager, keys, villager) && h.update(villager, keys, ""), "a doubled line stays hidden while it fades");
+  const news = "<b>E</b>: Let go · 3 places free";
+  check(!h.update(news, keys, news) && !h.update(news, keys, ""), "a line that was showing keeps showing while it fades");
+  check(!h.update("IN THE LAKE!", keys, ""), "a new line with an empty button is judged afresh");
+}
 
 if (failed) process.exit(1);
 console.log("ALL OK");

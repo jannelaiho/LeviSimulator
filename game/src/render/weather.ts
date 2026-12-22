@@ -3,6 +3,10 @@ import { quality } from "./quality";
 import type { SimState } from "../sim/types";
 import { stillNightNow, wxFrame, wx } from "../weather/runtime";
 import { liveNow, liveWx } from "../weather/live";
+import { place } from "../place";
+import { twilightAt } from "../season/solar";
+
+const NO_SUN_ELEV = -0.03;
 
 export interface WeatherState {
   snow: number;
@@ -101,12 +105,8 @@ export function weatherAt(tMs: number): { snow: number; cloud: number; activity:
   return { snow, cloud, activity, windX: Math.cos(dir) * speed, windZ: Math.sin(dir) * speed };
 }
 
-function darkness(hour: number): number {
-  const h = ((hour % 24) + 24) % 24;
-  const x = clamp01(1 - (Math.abs(h - 12) - 1.8) / 2.6);
-  const tw = x * x * (3 - 2 * x);
-  return (1 - tw) * (1 - tw);
-}
+/** 1 in full night, 0 once the sun is near the horizon: the same dusk as the sky draws. */
+export const nightNow = (hour: number): number => 1 - twilightAt(place.latitude, weather.sunNoon ?? 12, weather.sunElev ?? NO_SUN_ELEV, hour);
 
 let hintedNight = -1;
 let evAurora = 0;
@@ -157,7 +157,7 @@ export function weatherFrame(s: SimState, dt: number, serverNow: number, active:
   weather.windZ = f.windZ ?? w.windZ;
   const hour = (s.time % 1440) / 60;
   const clear = (1 - weather.cloud) * (1 - weather.cloud);
-  weather.aurora = weather.activity * clear * darkness(hour);
+  weather.aurora = weather.activity * clear * nightNow(hour) ** 2;
   weather.visibility = 1 - 0.9 * Math.pow(weather.snow, 1.2);
   const tier = quality.tier;
   weather.maxFlakes = FLAKES[tier];

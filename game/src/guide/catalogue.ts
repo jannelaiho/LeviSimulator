@@ -9,6 +9,8 @@ import { T as SLED_HILL } from "../sledhill/site";
 import { SKIS_KEY } from "../sim/keyNames";
 import { BUY_PRICE, RENT_NIGHTS, RENT_PRICE } from "../cabins/catalogue";
 import { DAY_RUN_ENABLED } from "../flags";
+import { season } from "../season";
+import { lightNight } from "../season/evening";
 import { FARE, FLY_FARE } from "../heli/fares";
 import { CLOSES_H, lessonsOpen, OPENS_H } from "../jobs/lesson";
 import { BASE_PAY, JOB_BOARDS, PAY_PER_KM } from "../jobs/rules";
@@ -280,7 +282,7 @@ export const ENTRIES: GuideEntry[] = [
   {
     night: true,
     ...tour("aurora", "🌌", "Out to the dark lake shore to wait for the northern lights. Nature guarantees nothing."),
-    tip: (c, d) => (between(c.hour, 17, 6) ? `The aurora hunt runs tonight until 06:00. The base is ${d}.` : null),
+    tip: (c, d) => (between(c.hour, 17, 6) && !lightNight(season().sun) ? `The aurora hunt runs tonight until 06:00. The base is ${d}.` : null),
   },
   {
     id: "hunt",

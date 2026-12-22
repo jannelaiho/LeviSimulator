@@ -268,6 +268,8 @@ const HERD_TURN_M = 3;
 /** Slowing for the herd starts early enough for this, in m/s²; a car can brake at 6. */
 const HERD_BRAKE = 4.5;
 const HERD_LAND_M = 40;
+const WARNED_M = 70;
+const WARNED_V = 6;
 
 function freeAt(ox: number, oz: number, vx: number, vz: number, fx: number, fz: number, half: number, w: number, free: number): number {
   const rx = ox - vx,
@@ -357,6 +359,8 @@ export class Vehicles {
   readonly others: number[] = [];
   readonly fixed: number[] = [];
   readonly herd: number[] = [];
+  /** x, z pairs: places drivers have been warned about, where they slow down */
+  readonly warned: number[] = [];
   private fleet: Fleet | null = null;
   private fleetT = 0;
   private readonly lookRng = new Rng(1);
@@ -753,6 +757,11 @@ export class Vehicles {
     return false;
   }
 
+  private warnedAt(x: number, z: number): boolean {
+    for (let i = 0; i < this.warned.length; i += 2) if (dist2(this.warned[i] - x, this.warned[i + 1] - z) < WARNED_M) return true;
+    return false;
+  }
+
   /** Looks for the herd along the way the car is about to take, around corners too. */
   private herdOnRoute(v: Vehicle, net: RoadNet, half: number, free: number): number {
     const herd = this.herd;
@@ -947,6 +956,7 @@ export class Vehicles {
     if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && dist2(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
     let want = Math.min(cap, Math.max(0, (free - 2.2) * 0.9));
     if (herd < 40) want = Math.min(want, Math.sqrt(2 * HERD_BRAKE * Math.max(0, herd - 2.2)));
+    if (this.warnedAt(v.x, v.z)) want = Math.min(want, WARNED_V);
     if (v.type === 3) want = Math.min(want, this.sledBendV(net, v));
     const acc = want < v.v ? 6 : 2;
     v.braking = want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);

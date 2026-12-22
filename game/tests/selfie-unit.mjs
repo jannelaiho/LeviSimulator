@@ -1,4 +1,5 @@
 import { FACE_BELOW_CROWN_M, SELFIE_REACH_M, TREE_CELL_M, TREE_CLEAR_M, TREE_MAX, cellHash, scatterTrees, selfieView } from "../src/voice/selfie.ts";
+import { turnWithBody } from "../src/player/selfieTurn.ts";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -43,6 +44,11 @@ ok(half > 0 && half < n, `thin forest, fewer trees (${half})`);
 const h34 = cellHash(3, 4, 1);
 ok(h34 === cellHash(3, 4, 1) && h34 !== cellHash(4, 3, 1), "cells hash the same each time, and differently from each other");
 ok(TREE_CELL_M > TREE_CLEAR_M, "a cell is wider than the clear ring");
+
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+ok(near(turnWithBody("ski", false, 1, 1.4), 0.4), "on skis the phone camera turns with the skier, so the front one keeps the face");
+ok(near(turnWithBody("lift", false, 3.1, 0.2 - Math.PI), 0.2 + Math.PI - 3.1), "and takes the short way round");
+ok(turnWithBody("walk", false, 1, 2) === 0 && turnWithBody("ski", true, 1, 2) === 0, "on foot and indoors the body follows the camera instead");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

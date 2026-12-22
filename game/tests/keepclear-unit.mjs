@@ -13,6 +13,8 @@ export { decodeGrayPng } from "./src/world/grayPng.ts";
 export { setOpenYardForest, openYardStats } from "./src/world/openYards/dress.ts";
 export { findPitch } from "./src/minigames/molkkyPitch.ts";
 export { pitchGround } from "./src/minigames/molkkyGround.ts";
+export { ForestDressing } from "./src/world/forestDressing.ts";
+export { xcNet } from "./src/sim/xcTrack.ts";
 `);
 const { KeepClear } = M;
 
@@ -117,7 +119,20 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
 }
 
 {
-  const { f, q, town, props, keepClear, doorZones, huts, season, world } = buildWorld(M, { forest });
+  const { hf, f, q, town, props, keepClear, doorZones, huts, season, world } = buildWorld(M, { forest });
+
+  {
+    const net = M.xcNet(f);
+    const signs = [];
+    M.setSolidSink((x, z) => signs.push([x, z]));
+    const dressing = new M.ForestDressing(hf, q, null, f);
+    M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
+    const onTrack = signs.filter(([x, z]) => net.at(x, z, {}, 0)).length;
+    ok(signs.length > 500 && onTrack === 0, `no trail sign stands on a ski track (${onTrack} of ${signs.length})`);
+    let bushes = 0;
+    for (const t of net.trails) for (let i = 0; i < t.xs.length; i += 5) if (dressing.ok(t.xs[i], t.zs[i], 0.2)) bushes++;
+    ok(bushes === 0, `no bush or sapling grows on a ski track (${bushes} open spots)`);
+  }
 
   ok(M.seasonFeature.after.includes("skiHire"), "the season's decorations are placed after the rental huts");
   ok(town.doors.some((d) => d.venue) && doorZones >= 2 * town.doors.length, `every door keeps its ground clear (${town.doors.length} doors)`);

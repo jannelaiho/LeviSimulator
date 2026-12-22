@@ -13,6 +13,7 @@ import type { Places } from "../events/places";
 import type { Pose } from "../npc/rig";
 import { crashPose } from "../npc/anim";
 import { tossPose } from "../player/throwables";
+import { senderNear } from "../net/heard";
 import { remoteToss } from "../net/remotes";
 import { audio } from "../audio";
 import { PUFF_UP_M, SnowPuffs } from "../fx/snowPuff";
@@ -153,6 +154,10 @@ export class SnowballGlue {
         if (s.interior || s.player.mode === "inside") return null;
         const p = o.avatar.root.position;
         return { x: p.x, y: s.player.y, z: p.z };
+      },
+      near: (id, at, metres) => {
+        const r = o.net.remotes.map.get(id);
+        return !(r?.cur || r?.samples.length) || senderNear(o.net.remotes.map, id, at.x, at.z, metres);
       },
       other: (id) => {
         const r = o.net.remotes.map.get(id);
@@ -337,7 +342,8 @@ export class SnowballGlue {
     });
     registerAction(
       roundScoop(
-        (s) => TOUCH && this.inRound() && this.canScoop(s),
+        () => TOUCH && this.inRound(),
+        (s) => this.canScoop(s),
         (s) => this.startScoop(s, false, false),
       ),
     );

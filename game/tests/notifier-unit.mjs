@@ -15,6 +15,8 @@ const out = await build({
       setup(b) {
         b.onResolve({ filter: /\/notif$/ }, () => ({ path: "notif", namespace: "bare" }));
         b.onLoad({ filter: /.*/, namespace: "bare" }, () => ({ contents: "export class Notifier { constructor(o) { this.o = o; } }" }));
+        b.onResolve({ filter: /\/popCard$/ }, () => ({ path: "popCard", namespace: "bare-card" }));
+        b.onLoad({ filter: /.*/, namespace: "bare-card" }, () => ({ contents: "export const popCardOpen = () => !!globalThis.cardOpen;" }));
       },
     },
   ],
@@ -42,6 +44,10 @@ phone.chat.isOpen = true;
 ok(phone.covered(), "a notification waits on a phone while the chat line is open");
 phone.chat.isOpen = false;
 ok(!phone.covered(), "it may show once the chat line closes");
+
+globalThis.cardOpen = true;
+ok(phone.covered(), "a notification waits while the Today card is open");
+globalThis.cardOpen = false;
 
 const desktop = await mounted("?notouch");
 desktop.chat.isOpen = true;

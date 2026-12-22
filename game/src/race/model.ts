@@ -195,7 +195,7 @@ export class RaceBook {
     const ms = Math.round(time * 1000);
     r.me.time = ms / 1000;
     r.me.heard = now;
-    if (!r.solo) this.done = { host: r.host, run: r.run, ms, t: now, until: now + DONE_KEEP_S };
+    if (!r.solo && r.run) this.done = { host: r.host, run: r.run, ms, t: now, until: now + DONE_KEEP_S };
     this.tell(r, "done", [r.host, r.run, ms]);
     this.settle(r, now);
   }
@@ -205,6 +205,21 @@ export class RaceBook {
       this.done.t = now;
       this.send("done", [this.done.host, this.done.run, this.done.ms]);
     }
+  }
+
+  /** Back in the room as somebody new: the others' ids belong to other players now, so the race ends without them. */
+  strangers(now: number): void {
+    this.done = null;
+    this.offers.clear();
+    const r = this.race;
+    if (!r || r.solo) return;
+    if (r.phase === "gather") {
+      this.race = null;
+      return;
+    }
+    r.run = 0;
+    for (const q of r.racers) if (q !== r.me && q.time === null) q.out = true;
+    this.settle(r, now);
   }
 
   // the same array every call
@@ -340,7 +355,7 @@ export class RaceBook {
   }
 
   private tell(r: Race, op: string, data: QuestData): boolean {
-    return r.solo || this.send(op, data);
+    return r.solo || !r.run || this.send(op, data);
   }
 
   private settle(r: Race, now: number): void {

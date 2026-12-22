@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { chromium, firefox, webkit } from "playwright";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 
+export * as play from "./helpers/play.mjs";
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const BASE = (process.env.E2E_BASE ?? "http://127.0.0.1:8787").replace(/\/$/, "");
 export const OUT = process.env.E2E_OUT ?? path.join(HERE, "out");

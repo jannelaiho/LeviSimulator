@@ -11,6 +11,7 @@ import { onSite as sledOnSite } from "../sledhill/site";
 import { addThinPole } from "./thinSolids";
 import { openYardHit } from "./openYards/dress";
 import { place } from "../place/index.ts";
+import { type XcHit, type XcNet, xcNet } from "../sim/xcTrack";
 
 export const FOREST_DRESSING = true;
 const LOW = BUDGET.on;
@@ -22,6 +23,7 @@ const FAR_R = LOW ? 192 : 320;
 const PRINT_R = LOW ? 70 : 150;
 const DENS = LOW ? 0.6 : 1;
 const VILLAGE = { ...place.core, r: 230 };
+const SKI_TRACK = {} as XcHit;
 
 const enum K {
   Shrub,
@@ -364,6 +366,7 @@ export class ForestDressing {
   readonly counts: Record<string, number> = {};
   private tmp: number[][] = [];
   private cleared: { x: number; z: number; r: number }[] = [];
+  private skiTracks: XcNet;
 
   constructor(
     private hf: Heightfield,
@@ -372,6 +375,7 @@ export class ForestDressing {
     f: WorldFeatures,
   ) {
     this.group.name = "forest-dressing";
+    this.skiTracks = xcNet(f);
     const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
     const decal = new THREE.MeshLambertMaterial({
       color: 0x6f86a8,
@@ -418,11 +422,12 @@ export class ForestDressing {
         const l = Math.hypot(x1 - x0, z1 - z0);
         acc += l;
         if (acc < 180 || l < 1) continue;
-        acc = 0;
         const nx = -(z1 - z0) / l,
           nz = (x1 - x0) / l;
         const x = x1 + nx * (rd.width / 2 + 1.2),
           z = z1 + nz * (rd.width / 2 + 1.2);
+        if (this.skiTracks.at(x, z, SKI_TRACK, 0.3)) continue;
+        acc = 0;
         if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r + 150) continue;
         this.signs.push(x, z, Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2);
         addThinPole(x, z, 0.06, "trailSign", true);
@@ -442,6 +447,7 @@ export class ForestDressing {
     if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r) return false;
     const q = this.q;
     if (q.isOnRoad(x, z) || q.pisteAt(x, z) || q.nearBuilding(x, z, r + 1)) return false;
+    if (this.skiTracks.at(x, z, SKI_TRACK, r)) return false;
     if (tourKeepClear(x, z, r)) return false;
     if (sledOnSite(x, z, 8 + r)) return false;
     if (r > 0.6 && q.obstacleNear(x, z, r)) return false;

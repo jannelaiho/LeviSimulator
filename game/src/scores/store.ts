@@ -18,7 +18,10 @@ export interface CharScores {
   sent: Record<string, [string, number]>;
   seen: Record<string, { a?: number; w?: number; wk?: string }>;
   night?: Night;
+  /** Scores the server has not taken yet, by `board|day`: value, detail, when it was made. */
+  owed: Record<string, Owed>;
 }
+export type Owed = [v: number, d: string, t: number];
 interface Data {
   v: 1;
   key: string;
@@ -40,10 +43,11 @@ export class ScoreStore extends KeptJson<Data> {
   }
 
   of(char: string): CharScores {
-    const c = (this.d.chars[char] ??= { pb: {}, sent: {}, seen: {} });
+    const c = (this.d.chars[char] ??= { pb: {}, sent: {}, seen: {}, owed: {} });
     c.pb ??= {};
     c.sent ??= {};
     c.seen ??= {};
+    c.owed ??= {};
     return c;
   }
 

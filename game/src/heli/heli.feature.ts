@@ -13,7 +13,8 @@ import type { SimState } from "../sim";
 import { chaseCamera, flightSeconds, heliAt, headingTo, LIFT_U, type Pose, type Spot } from "./flight";
 import { buildHelicopter, SKID_Y } from "./model";
 import { xcNet, type XcHit } from "../sim/xcTrack";
-import { findSite, PAD_R, type Site } from "./site";
+import { findSite, PAD_R, type Probes, type Site } from "./site";
+import { findStand, type Spot3 } from "./padShare";
 import { setCullReachScale } from "../render/budget";
 import { pointAnchor } from "../place/anchors";
 import { artMaterial } from "../art/hooks";
@@ -25,6 +26,8 @@ export interface Heli {
   lend(out: boolean): void;
   /** hides the pad's parked helicopter while another player's stands in its place */
   giveWay(on: boolean): void;
+  /** ground beside the pad for a second rented helicopter, or null when there is none */
+  standBeside(occupied: (at: Spot3) => boolean): { x: number; z: number } | null;
   readonly riding: boolean;
   selfFly: { label: string; price: number; start(s: SimState): boolean } | null;
 }
@@ -114,7 +117,7 @@ interface Hs {
   gaveWay: boolean;
 }
 
-function findPadSite(ctx: AppContext, place: NonNullable<AppContext["world"]["placement"]>): Site | null {
+function padProbes(ctx: AppContext, place: NonNullable<AppContext["world"]["placement"]>): Probes {
   const world = ctx.simWorld;
   const f = ctx.world.features;
   const ground = (x: number, z: number): number => world.heightAt(x, z);
@@ -136,7 +139,7 @@ function findPadSite(ctx: AppContext, place: NonNullable<AppContext["world"]["pl
     }
     return false;
   };
-  return findSite(PAD_NEAR, {
+  return {
     heightAt: ground,
     clear: (x, z, r) =>
       !place.occHit(x, z, r) &&
@@ -145,7 +148,7 @@ function findPadSite(ctx: AppContext, place: NonNullable<AppContext["world"]["pl
       place.roadEdge(x, z) > r &&
       !onTrack(x, z, r) &&
       !world.collide({ x, y: ground(x, z), z }, r),
-  });
+  };
 }
 
 function buildPad(site: Site, heli: THREE.Object3D): THREE.Group {
@@ -198,8 +201,11 @@ function fly(k: Hs, s: SimState, origin: "pad" | "airport"): boolean {
   const end: Spot = { x: to.heli[0], y: ground(k, to.heli[0], to.heli[1]) + SKID_Y, z: to.heli[1] };
   let from: Spot;
   let u0 = 0;
-  if (origin === "pad") from = { x: padPose.x, y: padPose.y, z: padPose.z };
-  else {
+  if (origin === "pad") {
+    from = { x: padPose.x, y: padPose.y, z: padPose.z };
+    // another player's helicopter stands on the pad, so the film opens above it
+    if (k.gaveWay) u0 = LIFT_U;
+  } else {
     const ax = top.x + AIR_START[0];
     const az = top.z + AIR_START[1];
     from = { x: ax, y: ground(k, ax, az), z: az };
@@ -325,9 +331,10 @@ export default defineFeature("heli", {
     const profiles = ctx.get("profiles");
     const top0 = ((p) => (p ? { x: p[0], z: p[1] } : null))(heliLanding(ctx.world.features.lifts));
     const place = ctx.world.placement;
-    const handle: Heli = { pad: null, padPose: null, lend: () => {}, giveWay: () => {}, riding: false, selfFly: null };
+    const handle: Heli = { pad: null, padPose: null, lend: () => {}, giveWay: () => {}, standBeside: () => null, riding: false, selfFly: null };
     if (!top0 || !place) return handle;
-    const site = findPadSite(ctx, place);
+    const probes = padProbes(ctx, place);
+    const site = findSite(PAD_NEAR, probes);
     if (!site) return handle;
 
     const heli = buildHelicopter();
@@ -377,6 +384,7 @@ export default defineFeature("heli", {
       k.gaveWay = on;
       if (k.atHome && !k.lent) heli.group.visible = !on;
     };
+    handle.standBeside = (occupied) => findStand(padPose, probes, occupied);
     Object.defineProperty(handle, "riding", { get: () => !!k.run });
     ctx.world.root.add(group);
     ctx.onDispose(() => {

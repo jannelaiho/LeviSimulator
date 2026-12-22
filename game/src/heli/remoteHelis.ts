@@ -9,6 +9,8 @@ import { onPad, type Spot3 } from "./padShare";
 const PARK_GONE_M = 150;
 /** metres over the ground beyond which a helicopter whose pilot stopped sending is taken away at once */
 const AIR_GONE_M = 2;
+/** seconds a pilot must stand on the pad to claim it: one who boards beside it is drawn gliding across it for a moment */
+const CLAIM_S = 1;
 /** how quickly the drawn tilt follows the wire, per second */
 const TILT_K = 6;
 
@@ -46,6 +48,7 @@ export class RemoteHelis {
   private shown = new Map<number, Shown>();
   private spare: Helicopter[] = [];
   private frameNo = 0;
+  private claimT = 0;
 
   constructor(private heightAt: (x: number, z: number) => number) {
     this.root.name = "remote-helicopters";
@@ -68,6 +71,22 @@ export class RemoteHelis {
   /** true while any of them, flown or left standing, is on or just above `pad` */
   occupies(pad: Spot3): boolean {
     for (const s of this.shown.values()) if (onPad(pad, s)) return true;
+    return false;
+  }
+
+  /** true once one with its pilot still aboard has stood on `pad` for a moment; any left standing there is taken away for it */
+  claimed(pad: Spot3, dt: number): boolean {
+    let flown = false;
+    for (const s of this.shown.values()) if (s.landed && s.frame >= this.frameNo - 1 && onPad(pad, s)) flown = true;
+    this.claimT = flown ? this.claimT + dt : 0;
+    if (this.claimT < CLAIM_S) return false;
+    for (const [id, s] of this.shown) if (s.frame < this.frameNo - 1 && onPad(pad, s)) this.drop(id, s);
+    return true;
+  }
+
+  /** true while a pilot with a lower id than `selfId` stands where `h` does: of two who rented at once, the lower id keeps the pad */
+  outranks(selfId: number, h: Spot3): boolean {
+    for (const s of this.shown.values()) if (s.id < selfId && s.frame >= this.frameNo - 1 && onPad(h, s)) return true;
     return false;
   }
 

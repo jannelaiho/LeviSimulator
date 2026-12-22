@@ -18,6 +18,7 @@ export interface ArtMaterials {
   flames: THREE.MeshBasicMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
+  animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
 }

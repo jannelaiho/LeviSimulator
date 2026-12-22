@@ -1,3 +1,4 @@
+import { download } from "../../world/download";
 import * as THREE from "three";
 import { BEAST_FILES, BEASTS, type BeastKind } from "./list";
 
@@ -130,9 +131,7 @@ export function installBeast(kind: BeastKind, file: ArrayBuffer): BeastData {
 
 async function loadBeast(kind: BeastKind): Promise<void> {
   if (loaded.has(kind)) return;
-  const r = await fetch(BEAST_FILES[kind]());
-  if (!r.ok) throw new Error(`animal body ${kind}: ${r.status}`);
-  installBeast(kind, await r.arrayBuffer());
+  installBeast(kind, await download(BEAST_FILES[kind]()));
 }
 
 export async function loadBeasts(): Promise<void> {

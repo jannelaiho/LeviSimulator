@@ -11,7 +11,7 @@ Run browser tests against a fresh local Worker through the shared browser gate.
 Usage:
   tools/run-e2e.sh --tests REGEX [--workers N] [--port PORT] [--out DIR]
   tools/run-e2e.sh --script PATH [--gfx low|full] [--workers N] [--port PORT] [--out DIR]
-  tools/run-e2e.sh --players N [--phone] [--webkit] [--query QUERY] [--steps DIR] [--gfx low|full] [--port PORT] [--out DIR]
+  tools/run-e2e.sh --players N [--phone] [--webkit] [--query QUERY] [--clock ISO] [--steps DIR] [--gfx low|full] [--port PORT] [--out DIR]
   tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--no-smoke] [--workers N] [--port PORT] [--out DIR]
 
 --tests runs the feature tests selected by the contributor.
@@ -25,6 +25,8 @@ Usage:
 --phone opens every --players player as a phone (844x390, touch).
 --webkit opens the --players players in WebKit, Safari's engine; with --phone, as an iPhone.
 --query adds to every --players page address, such as "&date=2026-12-24".
+--clock starts the --players Worker and pages at that time, such as 2026-12-31T21:59:00Z, and lets a step move them on with
+  clock(iso). Linux with a C compiler only. --query "&date=" moves only the season in the page, not the server's day.
 --turn starts a local TURN relay (game/tests/e2e/turn.mjs) and gives the Worker VOICE_DEV_TURN, so the voice test
   checks signalling and media instead of skipping them. It works with --tests, --script and --players.
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
@@ -58,6 +60,7 @@ players=
 phone=
 webkit=
 query=
+clock=
 steps=
 turn=false
 while [ "$#" -gt 0 ]; do
@@ -94,6 +97,10 @@ while [ "$#" -gt 0 ]; do
     --query)
       [ "$#" -ge 2 ] || fail "--query requires a query string"
       query=$2
+      shift 2 ;;
+    --clock)
+      [ "$#" -ge 2 ] || fail "--clock requires a time such as 2026-12-31T21:59:00Z"
+      clock=$2
       shift 2 ;;
     --steps)
       [ "$#" -ge 2 ] || fail "--steps requires a directory"
@@ -158,6 +165,13 @@ done
 [ -z "$phone" ] || [ -n "$players" ] || fail "--phone requires --players"
 [ -z "$webkit" ] || [ -n "$players" ] || fail "--webkit requires --players"
 [ -z "$query" ] || [ -n "$players" ] || fail "--query requires --players"
+[ -z "$clock" ] || [ -n "$players" ] || fail "--clock requires --players"
+if [ -n "$clock" ]; then
+  [ "$(uname -s)" = Linux ] && command -v cc >/dev/null || fail "--clock needs Linux and a C compiler"
+  clock_at=$(date -u -d "$clock" +%s) || fail "--clock: not a time: $clock"
+  # exported: the run starts again under the lock without these options
+  export LEVI_CLOCK_OFFSET=$((clock_at - $(date -u +%s)))
+fi
 if [ -n "$players" ]; then
   script=$(cd "$(dirname "$0")/.." && pwd)/game/tests/e2e/helpers/players.mjs
   steps=${steps:-$(mktemp -d "${TMPDIR:-/tmp}/levi-steps.XXXXXX")}
@@ -340,6 +354,15 @@ trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+if [ -n "${LEVI_CLOCK_OFFSET:-}" ]; then
+  cc -O2 -shared -fPIC -o "$tmp/clockshim.so" tests/e2e/helpers/clockshim.c
+  printf '%s\n' "$LEVI_CLOCK_OFFSET" > "$tmp/clock"
+  workerd=$(node -p 'require("workerd").default')
+  printf '#!/bin/sh\nLD_PRELOAD="%s" exec "%s" "$@"\n' "$tmp/clockshim.so" "$workerd" > "$tmp/workerd"
+  chmod +x "$tmp/workerd"
+  export LEVI_CLOCK_FILE="$tmp/clock" MINIFLARE_WORKERD_PATH="$tmp/workerd"
+fi
 
 turn_var=
 if [ "$turn" = true ]; then

@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { ArtStyle } from "../hooks";
+import type { ArtStyle, ArtWorld } from "../hooks";
+import { FLOOD_TINT_GLSL } from "../../world/floodTint";
 import { airLight } from "./sky";
 import { repaint } from "./tag";
 
@@ -33,7 +34,42 @@ function keepsTag(m: THREE.Material): void {
   m.blendDstAlpha = THREE.OneFactor;
 }
 
-const DAB_V = `
+const uRise = { value: 0 };
+const RISE_M = [25, 60, 140, 300] as const;
+const flood: { uFloodMap: THREE.IUniform<THREE.Texture | null>; uFlood: THREE.IUniform<THREE.Vector2> } = {
+  uFloodMap: { value: null },
+  uFlood: { value: new THREE.Vector2() },
+};
+
+/** What loose snow is seen against: ground that climbs over the eye makes it white, not grey as against the sky, and a floodlit piste lights it. */
+export function weatherOverGround(camera: THREE.Camera, world: ArtWorld): void {
+  const e = camera.matrixWorld.elements;
+  const flat = Math.hypot(e[8], e[10]);
+  let rise = 0;
+  if (flat > 0.05) {
+    for (const m of RISE_M) {
+      const up = world.heightAt(e[12] - (e[8] / flat) * m, e[14] - (e[10] / flat) * m) - e[13];
+      rise = Math.max(rise, up / Math.hypot(up, m));
+    }
+  }
+  uRise.value = rise;
+  flood.uFloodMap.value = world.groundGlow.map.value;
+  flood.uFlood.value.set(world.groundGlow.half, world.groundGlow.strength.value);
+}
+
+const FLOOD_V = `
+uniform sampler2D uFloodMap;
+uniform vec2 uFlood;
+varying vec3 vFlood;
+vec3 floodAt(vec2 xz) {
+  float g = textureLod(uFloodMap, (xz + uFlood.x) / (2.0 * uFlood.x), 3.0).g;
+  return ${FLOOD_TINT_GLSL} * g * g * uFlood.y;
+}
+`;
+
+const NEAR_EYE = "cameraPosition.xz - 6.0 * vec2(viewMatrix[0][2], viewMatrix[2][2])";
+
+const DAB_V = `${FLOOD_V}
 varying float vPx, vId;
 float idOf(float n) { return fract(n * 0.61803 + 0.13); }
 `;
@@ -42,6 +78,7 @@ float idOf(float n) { return fract(n * 0.61803 + 0.13); }
 const DAB_F = `
 uniform vec3 uAirLit, uAirShade, uFlake, uFlakeHigh;
 varying float vPx, vId;
+varying vec3 vFlood;
 float h1(float n) { return fract(sin(n * 91.73) * 4375.85); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 4375.85); }
 float n2(vec2 p) {
@@ -64,28 +101,29 @@ const FINISH = `
 #include <colorspace_fragment>
 }`;
 
-const vertexDab = (vertex: string): string => {
-  const at = vertex.lastIndexOf("}");
-  return `${DAB_V}${vertex.slice(0, at)}  vPx = gl_PointSize;\n  vId = idOf(float(gl_VertexID));\n}`;
+const vertexDab = (vertex: string, at = NEAR_EYE): string => {
+  const end = vertex.lastIndexOf("}");
+  return `${DAB_V}${vertex.slice(0, end)}  vPx = gl_PointSize;\n  vId = idOf(float(gl_VertexID));\n  vFlood = floodAt(${at});\n}`;
 };
 
-function paint(m: THREE.ShaderMaterial, main: string, pars = ""): void {
-  Object.assign(m.uniforms, airLight);
-  m.vertexShader = vertexDab(m.vertexShader);
+function paint(m: THREE.ShaderMaterial, main: string, pars = "", litAt = NEAR_EYE): void {
+  Object.assign(m.uniforms, airLight, flood);
+  m.vertexShader = vertexDab(m.vertexShader, litAt);
   m.fragmentShader = `${DAB_F}${pars}\nvoid main() {${main}${FINISH}`;
   hangs(m);
 }
 
 /** Fewer and bigger flakes than today: white against the ground, grey against the sky. */
 function paintFlakes(m: THREE.ShaderMaterial): void {
+  m.uniforms.uRise = uRise;
   let v = m.vertexShader;
-  v = swap(v, "varying float vA;", "varying float vA, vHigh;");
+  v = swap(v, "varying float vA;", "uniform float uRise;\nvarying float vA, vHigh;");
   v = swap(
     v,
     "gl_PointSize = clamp(flakeSize * vStretch, 1.0, 14.0);",
     `float rare = fract(seed * 91.7), few = mix(1.0, mix(0.9, 0.4, uSnowStyle.x), smoothstep(4.0, 26.0, d));
           vStretch *= 1.0 + 1.1 * uSnowStyle.y;
-          vHigh = smoothstep(-0.04, 0.1, (p.y - uCam.y) / max(length(p - uCam), 0.1));
+          vHigh = smoothstep(-0.04, 0.1, (p.y - uCam.y) / max(length(p - uCam), 0.1) - uRise);
           vA = smoothstep(0.0, 0.2, vA) * step(rare, few);
           gl_PointSize = vA > 0.0 ? clamp(flakeSize * vStretch * mix(3.0, 2.3, uSnowStyle.x) * (1.0 - smoothstep(few * 0.8, few, rare)), uScale * 0.011, uScale * mix(0.035, 0.075, uSnowStyle.y)) : 0.0;`,
   );
@@ -97,7 +135,7 @@ function paintFlakes(m: THREE.ShaderMaterial): void {
   vec2 c = turned(vec2(dot(o, vFlakeAxis), dot(o, vec2(-vFlakeAxis.y, vFlakeAxis.x))), (vId - 0.5) * 1.3 / vStretch);
   float a = dab(c, min(0.62, 1.15 / vStretch)) * vA;
   if (a < 0.22) discard;
-  vec3 col = mix(uFlake * 1.04, uFlakeHigh * mix(vec3(0.44, 0.49, 0.52), vec3(0.76, 0.81, 0.83), vId), vHigh);
+  vec3 col = mix(uFlake * 1.04 + vFlood, uFlakeHigh * mix(vec3(0.44, 0.49, 0.52), vec3(0.76, 0.81, 0.83), vId), vHigh);
   gl_FragColor = vec4(col, a);`,
     "varying float vA, vStretch, vHigh;\nvarying vec2 vFlakeAxis;",
   );
@@ -114,7 +152,7 @@ function paintNearFlakes(m: THREE.ShaderMaterial): void {
     `
   float a = dab(turned((gl_PointCoord - 0.5) * 2.0, vId * 6.2832), 0.6) * smoothstep(0.1, 0.5, vA);
   if (a < 0.22) discard;
-  gl_FragColor = vec4(mix(uFlake, uFlakeHigh * 0.9, step(0.55, vId) * 0.6), a);`,
+  gl_FragColor = vec4(mix(uFlake, uFlakeHigh * 0.9, step(0.55, vId) * 0.6) + vFlood, a);`,
     "varying float vA;",
   );
 }
@@ -158,9 +196,10 @@ function paintSnowCannon(m: THREE.ShaderMaterial): void {
     `
   float a = puff((gl_PointCoord - 0.5) * 2.0, vId * 40.0, clamp(1.0 - vA * 1.5, 0.0, 1.0)) * 0.85;
   if (a < 0.22) discard;
-  gl_FragColor = vec4(mix(uAirShade * 1.25, uAirLit, step(0.35, vId)), a);
+  gl_FragColor = vec4(mix(uAirShade * 1.25, uAirLit, step(0.35, vId)) + vFlood, a);
   #include <fog_linear_fragment>`,
     `${PUFF_F}${SCRAP_PARS}`,
+    "p.xz",
   );
 }
 
@@ -170,7 +209,7 @@ function paintBreath(m: THREE.ShaderMaterial): void {
     `
   float a = puff((gl_PointCoord - 0.5) * vec2(2.0, 2.4), vId * 40.0, clamp(1.0 - vA * 2.6, 0.0, 1.0)) * 0.84;
   if (a < 0.22) discard;
-  gl_FragColor = vec4(mix(uAirShade, uAirLit, 0.7), a);
+  gl_FragColor = vec4(mix(uAirShade, uAirLit, 0.7) + vFlood, a);
   #include <fog_linear_fragment>`,
     `${PUFF_F}${SCRAP_PARS}`,
   );
@@ -188,7 +227,7 @@ function paintSkiSpray(m: THREE.ShaderMaterial): void {
     `
   float a = dab(turned((gl_PointCoord - 0.5) * 2.0, (vId - 0.5) * 2.4), 0.46) * smoothstep(0.0, 0.05, vA);
   if (a < 0.22) discard;
-  gl_FragColor = vec4(mix(uAirShade * 1.3, uAirLit, step(0.35, vId)), a);
+  gl_FragColor = vec4(mix(uAirShade * 1.3, uAirLit, step(0.35, vId)) + vFlood, a);
   #include <fog_linear_fragment>`,
     SCRAP_PARS,
   );
@@ -206,7 +245,7 @@ function paintPuffs(m: THREE.ShaderMaterial): void {
 }
 
 function paintLight(m: THREE.ShaderMaterial, pars: string, light: string): void {
-  Object.assign(m.uniforms, airLight);
+  Object.assign(m.uniforms, airLight, flood);
   m.vertexShader = vertexDab(m.vertexShader);
   m.fragmentShader = `${DAB_F}
 ${pars}
@@ -220,7 +259,9 @@ void main() {
 
 /** One program serves every puff, so all of them share these functions. */
 const puffShader: THREE.Material["onBeforeCompile"] = (shader) => {
-  Object.assign(shader.uniforms, airLight);
+  Object.assign(shader.uniforms, airLight, flood);
+  const end = shader.vertexShader.lastIndexOf("}");
+  shader.vertexShader = `${FLOOD_V}${shader.vertexShader.slice(0, end)}  vFlood = floodAt(${NEAR_EYE});\n}`;
   shader.fragmentShader = swap(
     swap(shader.fragmentShader, "void main() {", `#define vPx 1.0\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}${PUFF_F}\nvoid main() {`),
     "#include <map_fragment>",
@@ -228,12 +269,12 @@ const puffShader: THREE.Material["onBeforeCompile"] = (shader) => {
   vec2 c = (vMapUv - 0.5) * 2.0;
   float a = puff(c, 11.0, clamp(1.0 - opacity * 1.9, 0.0, 1.0)) * 0.88;
   if (a < 0.22) discard;
-  diffuseColor = vec4(mix(uAirShade * 1.2, uAirLit, smoothstep(-0.25, -0.1, c.y + (n2(c * 3.0) - 0.5) * 0.7)), a);`,
+  diffuseColor = vec4(mix(uAirShade * 1.2, uAirLit, smoothstep(-0.25, -0.1, c.y + (n2(c * 3.0) - 0.5) * 0.7)) + vFlood, a);`,
   );
 };
 
 const looseShader: THREE.Material["onBeforeCompile"] = (shader) => {
-  Object.assign(shader.uniforms, airLight);
+  Object.assign(shader.uniforms, airLight, flood);
   shader.vertexShader = vertexDab(shader.vertexShader);
   shader.fragmentShader = swap(
     swap(shader.fragmentShader, "void main() {", `${DAB_F}\nvoid main() {`),
@@ -241,7 +282,7 @@ const looseShader: THREE.Material["onBeforeCompile"] = (shader) => {
     `
   float a = dab(turned((gl_PointCoord - 0.5) * 2.0, (vId - 0.5) * 2.4), 0.5);
   if (a < 0.22) discard;
-  diffuseColor = vec4(mix(uAirShade * 1.3, uFlake, step(0.35, vId)), a);`,
+  diffuseColor = vec4(mix(uAirShade * 1.3, uFlake, step(0.35, vId)) + vFlood, a);`,
   );
 };
 

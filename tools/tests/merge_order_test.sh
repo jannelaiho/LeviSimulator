@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/hub/up"
+hub=$tmp/hub/up/project.git
+git init -q --bare "$hub"
+git init -q -b main "$tmp/repo"
+cd "$tmp/repo"
+git config user.name Tester
+git config user.email test@example.invalid
+printf 'a\nb\nc\nd\ne\nf\ng\n' >list.ts
+echo one >other.ts
+git add -A
+git commit -q -m base
+base=$(git rev-parse HEAD)
+git push -q "$hub" HEAD:refs/heads/main
+
+# pull NUMBER SED-SCRIPT FILE pushes a pull request that makes that edit on the base.
+pull() {
+  git checkout -q --detach "$base"
+  sed -i.bak "$2" "$3" && rm "$3.bak"
+  git commit -q -am "pull $1"
+  git -c push.negotiate=false push -q -f "$hub" "HEAD:refs/pull/$1/head"
+}
+pull 1 's/b/ONE/' list.ts
+pull 2 's/b/TWO/' list.ts
+pull 3 's/f/THREE/' list.ts
+git checkout -q -b mine "$base"
+sed -i.bak 's/b/MINE/' list.ts && rm list.ts.bak
+git commit -q -am mine
+
+cat >"$tmp/bin/gh" <<'MOCK'
+#!/bin/sh
+case "$*" in *"${DOWN_AT:-no such call}"*) echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1 ;; esac
+case "$*" in
+  'api --paginate --slurp repos/up/project/pulls?state=open&base=main&per_page=100')
+    jq -n --arg other "${OTHER_REPO:-up/project}" --argjson age "${AGE:-60}" --argjson mine "${MINE:-9}" '
+      [[{number: $mine, head: {ref: (env.MINE_REF // "mine"), repo: {full_name: "up/project"}}, updated_at: (now | todate)}],
+       [(1, 2, 3) | {number: ., head: {ref: "branch-\(.)", repo: {full_name: $other}}, updated_at: (now - $age | todate)}]]' ;;
+  'api --paginate --slurp repos/up/project/pulls/'*'/reviews?per_page=100')
+    n=${4#*pulls/}
+    cat "$REVIEWS/${n%%/*}" 2>/dev/null || echo '[[]]' ;;
+  *) echo "unexpected gh command: $*" >&2; exit 1 ;;
+esac
+MOCK
+chmod +x "$tmp/bin/gh"
+export PATH="$tmp/bin:$PATH" REVIEWS="$tmp/reviews" GH_RETRY_SECONDS=0
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$tmp/hub/.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/
+mkdir "$REVIEWS"
+
+# reviews NUMBER TIME VERDICT [TIME VERDICT]...
+reviews() {
+  local n=$1
+  shift
+  for ((; $# > 0; )); do
+    jq -n --arg at "2026-12-22T$1:00Z" --arg verdict "$2" --arg by "${BY:-OWNER}" '{submitted_at: $at, author_association: $by, body: "**Verdict:** \($verdict)"}'
+    shift 2
+  done | jq -s '[.]' >"$REVIEWS/$n"
+}
+order() {
+  local expected=$1 message=$2 status=0
+  "$root/tools/merge-order.sh" --repo up/project >"$tmp/output" 2>&1 || status=$?
+  if [[ $status -ne $expected ]] || { [ -n "$message" ] && ! grep -Fq -- "$message" "$tmp/output"; } || { [ -z "$message" ] && [ -s "$tmp/output" ]; } || [ -n "$(git for-each-ref refs/merge-order)" ]; then
+    cat "$tmp/output" >&2
+    printf 'FAIL merge-order: expected %s with "%s", got %s\n' "$expected" "$message" "$status" >&2
+    exit 1
+  fi
+}
+
+order 0 ''
+reviews 1 10:00 'no blocking findings'
+reviews 3 09:00 'no blocking findings'
+order 3 'https://github.com/up/project/pull/1 goes first (reviewed clean at 2026-12-22T10:00:00Z)'
+grep -Fxq '  list.ts' "$tmp/output"
+[ "$(grep -c 'goes first' "$tmp/output")" = 1 ]
+AGE=9000 order 0 ''
+OTHER_REPO=stranger/project order 0 ''
+reviews 9 09:30 'no blocking findings'
+order 0 ''
+reviews 9 10:30 'no blocking findings'
+order 3 'pull/1 goes first'
+reviews 9 10:00 'no blocking findings'
+order 3 'pull/1 goes first'
+reviews 2 10:00 'blocking findings' 11:00 'no blocking findings' 12:00 'blocking findings'
+rm "$REVIEWS/1" "$REVIEWS/9"
+order 0 ''
+reviews 2 10:00 'blocking findings' 11:00 'no blocking findings' 12:00 'no blocking findings'
+order 3 'pull/2 goes first (reviewed clean at 2026-12-22T11:00:00Z)'
+BY=NONE reviews 2 08:00 'no blocking findings'
+order 0 ''
+
+# One that conflicts with main cannot merge yet, so it holds nobody up.
+reviews 1 08:00 'no blocking findings'
+order 3 'pull/1 goes first'
+git checkout -q --detach "$base"
+sed -i.bak 's/b/MAIN/' list.ts && rm list.ts.bak
+git commit -q -am main
+git push -q "$hub" HEAD:refs/heads/main
+git checkout -q mine
+order 3 'this branch conflicts with main in:'
+grep -Fxq '  list.ts' "$tmp/output"
+! grep -Fq 'goes first' "$tmp/output" || exit 1
+git merge -q -X ours -m 'merge main' "$(git --git-dir="$hub" rev-parse main)"
+order 0 ''
+git reset -q --hard HEAD^
+DOWN_AT='pulls?state=open' order 75 'GitHub was down'
+git push -q -f "$hub" "$base:refs/heads/main"
+DOWN_AT=/reviews order 75 'GitHub was down'
+DOWN_AT=pulls/1/reviews order 75 'GitHub was down'
+MINE_REF=elsewhere order 0 'mine has no open pull request on main in up/project, so it waits for nobody'
+
+# One whose merge git cannot try is not "no conflict", and does not hide another one that goes first.
+unrelated=$(git commit-tree -m unrelated "$base^{tree}")
+git -c push.negotiate=false push -q -f "$hub" "$unrelated:refs/pull/2/head"
+order 3 'pull/1 goes first'
+grep -Fq 'git could not try the merge' "$tmp/output"
+rm "$REVIEWS/1"
+order 2 'git could not try the merge'
+git --git-dir="$hub" update-ref -d refs/pull/2/head
+order 1 'could not fetch the open pull requests'
+
+echo 'PASS merge-order names the conflicting pull requests that were reviewed clean first, and only those that can merge'

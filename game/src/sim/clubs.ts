@@ -20,7 +20,7 @@ export interface ClubDoor {
 }
 export const CLUB_DOOR: Record<ClubConcept, ClubDoor> = {
   disco: {
-    maxIntox: 86,
+    maxIntox: 74,
     refuse: ["\"Student card? That's a lift pass. And you can't stand up. Ei.\"", '"Haalarit or not, you\'re swaying like a birch in a storm. Tomorrow!"'],
     queue: 1,
   },
@@ -34,7 +34,7 @@ export const CLUB_DOOR: Record<ClubConcept, ClubDoor> = {
     queue: 1.6,
   },
   lodge: {
-    maxIntox: 92,
+    maxIntox: 80,
     refuse: ['"Boots on is fine. Feet on is required. Go and eat a makkara first."'],
     queue: 0.6,
   },

@@ -36,10 +36,18 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Shadows, outlines, snow on roofs | `values` |
 | Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
 | Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body` |
+| Vehicles | `values.vehiclePart`, `materials.things`, `materials.glass`; `materials.lampPools` and `models.layHeadlights` for the light in front of them |
+| Parked cars and other village props | `values.parkedPart`, `materials.props` |
+| Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`; see below |
+| Animals (`npc/beast`) | `materials.animals` |
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
 
-`onSky` and `onFrame` run every frame: allocate nothing in them.
+`onSky`, `onFrame` and `models.layHeadlights` run every frame: allocate nothing in them.
+
+In `ui.css`, put every rule inside `:root[data-art="<id>"] { … }` so it wins over the game's sheets. Phone and touch rules
+are `&.phone …` and `&.touch …` there. `@keyframes` and `@font-face` go outside the block, with the style's id in their name. A rule the
+game marks `!important`, or sets from code, needs `!important` in yours too.
 
 **A hook is missing?** Add it to `hooks.ts` and call it with one line where the game builds that thing. Pass today's
 value in and use what comes back, so today's look cannot change. Do not write `if (anime)` in the game's code.

@@ -6,7 +6,7 @@ globalThis.location = { search: "", hash: "", href: "http://x/" };
 const out = await build({
   stdin: {
     contents: [
-      `export { animeHeads } from "./src/art/anime/heads.ts";`,
+      `export { animeHeads, HAT_RIM } from "./src/art/anime/heads.ts";`,
       `export { animeBodyVertex, animePeople } from "./src/art/anime/people.ts";`,
       `export { depthPatch, surfacePatch } from "./src/npc/body/shader.ts";`,
       `export { parseBody } from "./src/npc/body/mesh.ts";`,
@@ -59,9 +59,23 @@ today.levels.forEach((t, level) => {
     length = Math.max(length, Math.abs(Math.hypot(n.getX(v), n.getY(v), n.getZ(v)) - 1));
   }
   ok(belowNeck === 0, `level ${level}: clothes stay where they were (${belowNeck})`);
-  ok(farthest < 0.06, `level ${level}: heads keep their size, so hats still fit (${farthest.toFixed(3)} m)`);
+  ok(farthest < 0.06, `level ${level}: heads keep their size, as edited at load (${farthest.toFixed(3)} m)`);
   ok(length < 0.1, `level ${level}: normals keep their length (${length.toFixed(3)})`);
 });
+
+{
+  const { neckY, head } = drawn.joints;
+  const { position, aMeta } = drawn.levels[0].attributes;
+  for (const [hat, rim] of Object.entries(M.HAT_RIM)) {
+    const show = Number(hat) === 4 ? 40 : Number(hat) < 3 ? 40 + Number(hat) : 44 + Number(hat);
+    let edge = Infinity;
+    for (let v = 0; v < position.count; v++) {
+      if (aMeta.getY(v) !== show || position.getZ(v) / head < 0.06 || Math.abs(position.getX(v)) / head > 0.05) continue;
+      edge = Math.min(edge, (position.getY(v) - neckY) / head);
+    }
+    ok(rim <= edge && edge < 0.2, `hat ${hat}: hair is not pushed out under it (from ${rim}, the hat ends at ${edge.toFixed(3)})`);
+  }
+}
 
 const chunks = () => ({
   uniforms: {},
@@ -72,6 +86,10 @@ const surface = chunks();
 const shadow = chunks();
 M.surfacePatch(surface, {}, today.joints);
 M.depthPatch(shadow, {}, today.joints);
+ok(
+  /int bits = int\(wear\.x\),/.test(surface.vertexShader),
+  "feature bits are read without + 0.5, which rounds odd numbers above 2^23 up and gives children beards",
+);
 const paint = M.animePeople(surface.fragmentShader);
 ok(paint.includes("animeFace(col, ro);") && !/if \(vMat == 4\) face\(/.test(paint), "faces are painted by the style");
 for (const [name, sh] of Object.entries({ surface, shadow }))

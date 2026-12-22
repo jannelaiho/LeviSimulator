@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import ghostPisteIds from "./ghost-pistes.json";
+import ghostPistes from "./ghost-pistes.json";
 import { dayOf } from "../src/daily/clock";
 import { plausibleScore } from "../src/dayrun/plan";
 import { cleanRoom } from "../src/net/protocol";
@@ -41,22 +41,26 @@ import {
   type SubmitResult,
   type SummaryReply,
 } from "../src/scores/proto";
-import { dayCourse, type DayExec, dayOpen, migrateDayRuns, onCourse, putDayRun, readDay } from "./dayrunDb";
+import { dayCourse, type DayExec, dayOpen, hasDayRun, migrateDayRuns, onCourse, putDayRun, readDay } from "./dayrunDb";
 import { cameToday, cleanAct, HutBook, migrateHut } from "./hutDb";
+import { Buckets, localTest, netOfReq, readObject } from "./limits";
+import { Quota } from "./quota";
+import { err, json } from "./reply";
+import { RoomBook } from "./roomBook";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const IP_BURST = 30;
-const IP_REFILL_MS = 1000;
+const NET_BURST = 40;
+const NET_REFILL_MS = 3000;
+const SCORES_BODY_MAX = 4096;
 const GHOST_BODY_MAX = 120_000;
 const HUT_BODY_MAX = 512;
-const HUT_NEW_BURST = 12;
-const HUT_NEW_MS = 10 * 60_000;
-const GHOST_PISTES = new Set<string>(ghostPisteIds);
-
-const json = (o: unknown, status = 200) =>
-  new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-const err = (status: number, error: string) => json({ error }, status);
+export const NET_NAMES_PER_DAY = 40;
+export const NET_GHOSTS_PER_DAY = 60;
+export const NET_GHOSTS_PER_PISTE = 4;
+export const NET_DAYRUNS_PER_DAY = 60;
+export const NET_HUT_PER_DAY = 30;
+const PISTE_M = new Map<string, number>(Object.entries(ghostPistes));
 
 async function runId(who: string, piste: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`kunniataulu-ghost:${who}/${piste}`)));
@@ -69,18 +73,16 @@ async function hashWho(key: string, char: string): Promise<string> {
 }
 
 type Row = Record<string, SqlStorageValue>;
-interface Bucket {
-  tok: number;
-  t: number;
-}
 
 export class Scores extends DurableObject<Env> {
   private sql: SqlStorage;
-  private keyRate = new Map<string, Bucket>();
-  private ipRate = new Map<string, Bucket>();
+  private keyRate = new Buckets();
+  private netRate = new Buckets();
   private pruned = 0;
   private readonly exec: DayExec = (q, ...args) => this.sql.exec<Row>(q, ...args).toArray();
   private readonly hut = new HutBook(this.exec);
+  private readonly rooms: RoomBook;
+  private readonly quota: Quota;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -91,7 +93,6 @@ export class Scores extends DurableObject<Env> {
       PRIMARY KEY(board, period, who)) WITHOUT ROWID`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS scores_rank ON scores(board, period, rv, ts)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS scores_who ON scores(who)`);
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS rooms(name TEXT PRIMARY KEY, t INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS ghosts(
       piste TEXT NOT NULL, who TEXT NOT NULL, nick TEXT NOT NULL, time REAL NOT NULL, run TEXT NOT NULL, ts INTEGER NOT NULL,
       PRIMARY KEY(piste, who)) WITHOUT ROWID`);
@@ -99,10 +100,12 @@ export class Scores extends DurableObject<Env> {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS ghosts_who ON ghosts(who)`);
     migrateDayRuns(this.exec);
     migrateHut(this.exec);
+    this.rooms = new RoomBook(this.exec, this.localTest);
+    this.quota = new Quota(this.exec);
   }
 
   private get localTest(): boolean {
-    return (this.env as { FEED_DEBUG?: string }).FEED_DEBUG === "1";
+    return localTest(this.env);
   }
 
   private get debug(): boolean {
@@ -119,7 +122,7 @@ export class Scores extends DurableObject<Env> {
     const char = url.searchParams.get("c") ?? "";
     const keyOk = SCORE_KEY_RE.test(key);
     const room = cleanRoom(url.searchParams.get("room"));
-    if (room && keyOk) this.sql.exec(`INSERT INTO rooms(name, t) VALUES(?, ?) ON CONFLICT(name) DO UPDATE SET t = excluded.t`, room, now);
+    if (room && keyOk) this.rooms.seen(room, netOfReq(req), now);
 
     if (req.method === "GET") {
       const who = keyOk && SCORE_CHAR_RE.test(char) ? await hashWho(key, char) : "";
@@ -139,40 +142,48 @@ export class Scores extends DurableObject<Env> {
     if (path === "/dayrun") return this.dayPut(req, key, char, now);
     if (path === "/hut") return this.hutPost(req, key, char, now);
     if (path !== "/") return err(404, "Not found");
-    return this.submit(req, key, now);
+    return this.submit(req, key, now, room);
   }
 
-  private take(map: Map<string, Bucket>, id: string, burst: number, refill: number, now: number): boolean {
-    const b = map.get(id) ?? { tok: burst, t: now };
-    b.tok = Math.min(burst, b.tok + Math.max(0, now - b.t) / refill);
-    b.t = now;
-    map.set(id, b);
-    if (map.size > 5000) map.clear();
-    if (b.tok < 1) return false;
-    b.tok -= 1;
-    return true;
-  }
-
-  private async submit(req: Request, key: string, now: number): Promise<Response> {
+  /** The network is asked first, so that one network cannot fill the list of keys. */
+  private busy(req: Request, kind: string, key: string, perKey: [number, number], perNet: [number, number], texts: [string, string]): Response | null {
     const wall = Date.now();
-    if (!this.take(this.keyRate, key, SCORES_BURST, SCORES_REFILL_MS, wall)) return err(429, "Easy now. The scorekeeper writes with a pencil.");
-    if (!this.take(this.ipRate, req.headers.get("cf-connecting-ip") ?? "local", IP_BURST, IP_REFILL_MS, wall))
-      return err(429, "Lots of records from your network. Try again in a bit.");
-    if (Number(req.headers.get("content-length") ?? 0) > 4096) return err(413, "Too much.");
-    let body: Record<string, unknown>;
-    try {
-      const text = await req.text();
-      if (text.length > 4096) return err(413, "Too much.");
-      body = JSON.parse(text) as Record<string, unknown>;
-    } catch {
-      return err(400, "Bad request");
-    }
-    if (!body || typeof body !== "object") return err(400, "Bad request");
+    if (!this.localTest && !this.netRate.take(`${kind}${netOfReq(req)}`, ...perNet, wall)) return err(429, texts[1]);
+    return this.keyRate.take(`${kind}${key}`, ...perKey, wall) ? null : err(429, texts[0]);
+  }
+
+  private async today(req: Request, kind: string, max: number): Promise<{ fits(): boolean; count(): void }> {
+    if (this.localTest) return { fits: () => true, count: () => {} };
+    const tag = await this.quota.tag(req, kind);
+    return { fits: () => this.quota.fits(kind, tag, max, Date.now()), count: () => this.quota.count(kind, tag, Date.now()) };
+  }
+
+  private onBoards(who: string): boolean {
+    return this.exec(`SELECT 1 FROM scores WHERE who = ? LIMIT 1`, who).length > 0;
+  }
+
+  private async submit(req: Request, key: string, now: number, room: string): Promise<Response> {
+    const busy = this.busy(
+      req,
+      "",
+      key,
+      [SCORES_BURST, SCORES_REFILL_MS],
+      [NET_BURST, NET_REFILL_MS],
+      ["Easy now. The scorekeeper writes with a pencil.", "Lots of records from your network. Try again in a bit."],
+    );
+    if (busy) return busy;
+    const got = await readObject(req, SCORES_BODY_MAX);
+    if (got.status !== 200) return got.status === 413 ? err(413, "Too much.") : err(400, "Bad request");
+    const { body } = got;
     const char = typeof body.c === "string" ? body.c : "";
     if (!SCORE_CHAR_RE.test(char)) return err(400, "Bad character id");
     const list = Array.isArray(body.s) ? body.s.slice(0, SCORES_BATCH) : [];
     if (!list.length) return err(400, "No scores");
     const who = await hashWho(key, char);
+    const names = await this.today(req, "names", NET_NAMES_PER_DAY);
+    const known = this.onBoards(who);
+    if (!known && list.some((e) => Array.isArray(e) && validScore(e[0], e[1])) && !names.fits())
+      return err(429, "Lots of new names from your network today. Try again tomorrow.");
     const nick = cleanNick(body.nick) || "Tourist";
     const P = periodsAt(now);
     this.sql.exec(`UPDATE scores SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
@@ -196,8 +207,9 @@ export class Scores extends DurableObject<Env> {
       const p = (["a", "w"] as const).find((q) => r.took?.[q] && made[q] === P[q]);
       if (p) pushes.push({ board: ok.def.id, value: ok.value, period: p });
     }
+    if (!known && this.onBoards(who)) names.count();
     this.prune(now);
-    for (const p of pushes) this.push(p.board, nick, p.value, p.period, now);
+    for (const p of pushes) this.push(p.board, nick, p.value, p.period, now, room);
     return json({ res } satisfies SubmitReply);
   }
 
@@ -262,16 +274,11 @@ export class Scores extends DurableObject<Env> {
     this.pruned = now;
     this.sql.exec(`DELETE FROM scores WHERE period >= 'd' AND period < ?`, periodsAt(now - 2 * DAY).d);
     this.sql.exec(`DELETE FROM scores WHERE period >= 'w' AND period < ?`, periodsAt(now - 14 * DAY).w);
-    this.sql.exec(`DELETE FROM rooms WHERE t <= ?`, now - 2 * HOUR);
   }
 
-  private push(board: string, nick: string, value: number, period: Period, now: number): void {
-    const rooms = this.sql
-      .exec<Row>(`SELECT name FROM rooms WHERE t > ? ORDER BY t DESC LIMIT 20`, now - 2 * HOUR)
-      .toArray()
-      .map((r) => String(r.name));
+  private push(board: string, nick: string, value: number, period: Period, now: number, room: string): void {
     const body = JSON.stringify(["F", "s", board, nick, value, period]);
-    for (const name of rooms) {
+    for (const name of this.rooms.told(now, room)) {
       const stub = this.env.ROOMS.get(this.env.ROOMS.idFromName(name));
       this.ctx.waitUntil(
         stub.fetch("https://room/feed-notify", { method: "POST", body }).then(
@@ -333,32 +340,38 @@ export class Scores extends DurableObject<Env> {
   }
 
   private async ghostPut(req: Request, key: string, char: string, now: number): Promise<Response> {
-    const wall = Date.now();
-    // one run is a few kilobytes and a player only improves a few times a session; the test worker lifts the address limit
-    if (!this.take(this.keyRate, `g${key}`, 4, 20_000, wall)) return err(429, "Easy now. The ghost keeper is still writing the last one down.");
-    if (!this.localTest && !this.take(this.ipRate, `g${req.headers.get("cf-connecting-ip") ?? "local"}`, 12, 5000, wall))
-      return err(429, "Lots of ghosts from your network. Try again in a bit.");
+    // one run is a few kilobytes and a player only improves a few times a session
+    const busy = this.busy(
+      req,
+      "g",
+      key,
+      [4, 20_000],
+      [12, 5000],
+      ["Easy now. The ghost keeper is still writing the last one down.", "Lots of ghosts from your network. Try again in a bit."],
+    );
+    if (busy) return busy;
     if (!SCORE_CHAR_RE.test(char)) return err(400, "Bad character id");
-    if (Number(req.headers.get("content-length") ?? 0) > GHOST_BODY_MAX) return err(413, "Too much.");
-    let body: Record<string, unknown>;
-    try {
-      const text = await req.text();
-      if (text.length > GHOST_BODY_MAX) return err(413, "Too much.");
-      body = JSON.parse(text) as Record<string, unknown>;
-    } catch {
-      return err(400, "Bad request");
-    }
-    const piste = body && typeof body.p === "string" ? body.p : "";
-    const time = body && typeof body.t === "number" ? Math.round(body.t * 100) / 100 : NaN;
-    const run = unpackRun(body?.r, time);
-    if (!GHOST_PISTE_RE.test(piste) || !GHOST_PISTES.has(piste)) return err(400, "No such piste");
+    const got = await readObject(req, GHOST_BODY_MAX);
+    if (got.status !== 200) return got.status === 413 ? err(413, "Too much.") : err(400, "Bad request");
+    const { body } = got;
+    const piste = typeof body.p === "string" ? body.p : "";
+    const time = typeof body.t === "number" ? Math.round(body.t * 100) / 100 : NaN;
+    const run = unpackRun(body.r, time);
+    const metres = PISTE_M.get(piste);
+    if (!metres) return err(400, "No such piste");
     if (!run) return err(400, "That run is not readable");
-    if (!plausibleRun(run)) return err(400, "That does not look like a run");
+    if (!plausibleRun(run) || !onCourse(run, metres)) return err(400, "That does not look like a run");
     const who = await hashWho(key, char);
     const nick = cleanNick(body.nick) || "Tourist";
+    const ghosts = await this.today(req, "ghosts", NET_GHOSTS_PER_DAY);
+    const here = await this.today(req, `ghosts:${piste}`, NET_GHOSTS_PER_PISTE);
     const have = this.sql.exec<Row>(`SELECT time FROM ghosts WHERE piste = ? AND who = ?`, piste, who).toArray()[0];
-    const improved = !have || time < Number(have.time);
+    const last = this.sql.exec<Row>(`SELECT time FROM ghosts WHERE piste = ? ORDER BY time, ts LIMIT 1 OFFSET ?`, piste, GHOST_KEEP - 1).toArray()[0];
+    const improved = have ? time < Number(have.time) : !last || time < Number(last.time);
     if (improved) {
+      if ((!have && !here.fits()) || !ghosts.fits()) return err(429, "Lots of ghosts from your network today. Try again tomorrow.");
+      ghosts.count();
+      if (!have) here.count();
       this.sql.exec(
         `INSERT INTO ghosts(piste, who, nick, time, run, ts) VALUES(?, ?, ?, ?, ?, ?)
          ON CONFLICT(piste, who) DO UPDATE SET nick = excluded.nick, time = excluded.time, run = excluded.run, ts = excluded.ts`,
@@ -389,56 +402,52 @@ export class Scores extends DurableObject<Env> {
   }
 
   private async dayPut(req: Request, key: string, char: string, now: number): Promise<Response> {
-    const wall = Date.now();
-    if (!this.take(this.keyRate, `d${key}`, 4, 20_000, wall)) return err(429, "Easy now. One run at a time.");
-    if (!this.localTest && !this.take(this.ipRate, `d${req.headers.get("cf-connecting-ip") ?? "local"}`, 12, 5000, wall))
-      return err(429, "Lots of runs from your network. Try again in a bit.");
+    const busy = this.busy(req, "d", key, [4, 20_000], [12, 5000], ["Easy now. One run at a time.", "Lots of runs from your network. Try again in a bit."]);
+    if (busy) return busy;
     if (!SCORE_CHAR_RE.test(char)) return err(400, "Bad character id");
-    if (Number(req.headers.get("content-length") ?? 0) > GHOST_BODY_MAX) return err(413, "Too much.");
-    let body: Record<string, unknown> | null;
-    try {
-      const text = await req.text();
-      if (text.length > GHOST_BODY_MAX) return err(413, "Too much.");
-      body = JSON.parse(text) as Record<string, unknown> | null;
-    } catch {
-      return err(400, "Bad request");
-    }
-    const day = body?.d;
-    const course = dayCourse(body?.k);
+    const got = await readObject(req, GHOST_BODY_MAX);
+    if (got.status !== 200) return got.status === 413 ? err(413, "Too much.") : err(400, "Bad request");
+    const { body } = got;
+    const day = body.d;
+    const course = dayCourse(body.k);
     if (!course || !dayOpen(day, dayOf(now))) return err(400, "That run is over");
-    const time = typeof body?.t === "number" ? Math.round(body.t * 100) / 100 : NaN;
-    const score = typeof body?.v === "number" ? Math.round(body.v * 100) / 100 : NaN;
-    const run = unpackRun(body?.r, time);
+    const time = typeof body.t === "number" ? Math.round(body.t * 100) / 100 : NaN;
+    const score = typeof body.v === "number" ? Math.round(body.v * 100) / 100 : NaN;
+    const run = unpackRun(body.r, time);
     if (!run || !plausibleRun(run) || !onCourse(run, course.m) || !plausibleScore(course.rule, time, score)) return err(400, "That does not look like a run");
     const who = await hashWho(key, char);
-    const put = putDayRun(this.exec, { day, id: course.id, who, nick: cleanNick(body?.nick) || "Tourist", score, time, run: body?.r as string, ts: now });
+    const runs = await this.today(req, "dayruns", NET_DAYRUNS_PER_DAY);
+    if (!hasDayRun(this.exec, day, course.id, who) && !runs.fits()) return err(429, "Lots of runs from your network today. Try again tomorrow.");
+    const put = putDayRun(this.exec, { day, id: course.id, who, nick: cleanNick(body.nick) || "Tourist", score, time, run: body.r as string, ts: now });
     if (put === "full") return err(409, "Today's table is full.");
+    if (put === "new") runs.count();
     return json(readDay(this.exec, day, course.id, who, false));
   }
 
   private async hutPost(req: Request, key: string, char: string, now: number): Promise<Response> {
-    const wall = Date.now();
-    if (!this.take(this.keyRate, `h${key}`, 6, 3000, wall)) return err(429, "Easy now. The hut has been here for eighty years.");
-    if (!this.localTest && !this.take(this.ipRate, `h${req.headers.get("cf-connecting-ip") ?? "local"}`, 20, 2000, wall))
-      return err(429, "It is crowded in the hut. Try again in a bit.");
+    const busy = this.busy(
+      req,
+      "h",
+      key,
+      [6, 3000],
+      [20, 2000],
+      ["Easy now. The hut has been here for eighty years.", "It is crowded in the hut. Try again in a bit."],
+    );
+    if (busy) return busy;
     if (!SCORE_CHAR_RE.test(char)) return err(400, "Bad character id");
-    if (Number(req.headers.get("content-length") ?? 0) > HUT_BODY_MAX) return err(413, "Too much.");
-    let body: Record<string, unknown> | null;
-    try {
-      const text = await req.text();
-      if (text.length > HUT_BODY_MAX) return err(413, "Too much.");
-      body = JSON.parse(text) as Record<string, unknown> | null;
-    } catch {
-      return err(400, "Bad request");
-    }
+    const got = await readObject(req, HUT_BODY_MAX);
+    if (got.status !== 200) return got.status === 413 ? err(413, "Too much.") : err(400, "Bad request");
+    const { body } = got;
     const act = cleanAct(body);
     if (!act) return err(400, "Nobody does that in the hut");
     const who = await hashWho(key, char);
     const day = dayOf(now);
-    const ip = req.headers.get("cf-connecting-ip") ?? "local";
-    const crowded = !this.localTest && !cameToday(this.exec, who, day) && !this.take(this.ipRate, `n${ip}`, HUT_NEW_BURST, HUT_NEW_MS, wall);
-    const visitor = { who, nick: cleanNick(body?.nick) || "Tourist", day, now };
+    const visitors = await this.today(req, "hut", NET_HUT_PER_DAY);
+    const came = cameToday(this.exec, who, day);
+    const crowded = !came && !visitors.fits();
+    const visitor = { who, nick: cleanNick(body.nick) || "Tourist", day, now };
     const done = crowded ? null : this.ctx.storage.transactionSync(() => this.hut.act(act, visitor));
+    if (done && !came) visitors.count();
     return json({ ...this.hut.read(who, day, now), done: done ?? 0, ...(done === null && { full: 1 }) });
   }
 
@@ -468,9 +477,10 @@ export class Scores extends DurableObject<Env> {
 
   private async ghostRun(piste: string | null, id: string | null): Promise<Response> {
     if (!piste || !GHOST_PISTE_RE.test(piste) || !id || !GHOST_ID_RE.test(id)) return err(400, "No such run");
-    for (const r of this.sql.exec<Row>(`SELECT who, nick, time, run FROM ghosts WHERE piste = ? ORDER BY time LIMIT ?`, piste, GHOST_KEEP)) {
-      if ((await runId(String(r.who), piste)) === id)
-        return json({ piste, id, nick: String(r.nick), time: Number(r.time), run: String(r.run) } satisfies GhostRun);
+    for (const { who } of this.sql.exec<Row>(`SELECT who FROM ghosts WHERE piste = ? ORDER BY time LIMIT ?`, piste, GHOST_KEEP).toArray()) {
+      if ((await runId(String(who), piste)) !== id) continue;
+      const r = this.sql.exec<Row>(`SELECT nick, time, run FROM ghosts WHERE piste = ? AND who = ?`, piste, who).toArray()[0];
+      if (r) return json({ piste, id, nick: String(r.nick), time: Number(r.time), run: String(r.run) } satisfies GhostRun);
     }
     return err(404, "That run is gone");
   }

@@ -7,7 +7,7 @@ export const GHOST_PISTES_MAX = 200;
 export const GHOST_MAX_SAMPLES = Math.ceil(MAX_S / SAMPLE_DT) + 2;
 export const GHOST_MAX_CHARS = 110_000;
 export const GHOST_MIN_TIME = 6;
-export const GHOST_MAX_SPEED = 75;
+export const GHOST_MAX_SPEED = 45;
 export const GHOST_MAX_STEP = 150;
 export const GHOST_SHOW = 8;
 

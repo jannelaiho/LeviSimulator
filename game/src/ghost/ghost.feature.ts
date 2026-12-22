@@ -141,6 +141,7 @@ function createStore(scores: Scores) {
     try {
       const r = await scores.link.call<GhostPutReply>("POST", "/ghost", { p: id, t: mine.time, r: packRun(mine), nick: scores.link.nick() }, { c: ch.id });
       // the server already holding a faster run, or refusing a malformed one, will not change by asking again, so both count as sent; a busy server does not
+      if (r?.status === 400) console.warn("[ghost] the server did not take this run:", r.error);
       if (r && (r.status === 200 || r.status === 400)) {
         sent[k] = mine.time;
         writeJson(SENT_KEY, sent);

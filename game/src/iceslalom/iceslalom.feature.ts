@@ -3,6 +3,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { currentVehicle } from "../sim/vehicle";
 import { iceField, lakeAt } from "../sim/iceField";
 import { reportScore } from "../scores/report";
+import { Claim, noteOn } from "../events/done";
 import { notify } from "../ui/notif";
 import { atGate, CONE_OFF, fmt, GATES, layout, lightEnough, parFor, prizeFor, PRIZE_FUN, stepRun, windowAt, type Course, type Run, type Window } from "./rules";
 import { artMaterial } from "../art/hooks";
@@ -33,14 +34,6 @@ type SlalomSt = ReturnType<typeof createState>;
 
 const now = (): number => performance.now() / 1000;
 
-const storedDay = (): number => {
-  try {
-    return Number(localStorage.getItem(PAID_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-};
-
 function createState(ctx: AppContext) {
   const cones = new THREE.InstancedMesh(
     new THREE.ConeGeometry(0.45, 1.1, 6),
@@ -64,7 +57,7 @@ function createState(ctx: AppContext) {
     nowT: 0,
     laidDay: 0,
     alerted: 0,
-    paidDay: 0,
+    paid: new Claim(PAID_KEY),
     shown: -1,
     runText: "",
     line: null as { text: string; until: number } | null,
@@ -102,17 +95,12 @@ function finish(st: SlalomSt, s: import("../sim").SimState, t: number, kind: str
   const tt = Math.round(t * 100) / 100;
   reportScore(BOARD, tt, "ice slalom");
   // one prize a day: the course can be driven again and again, the money only once
-  const day = st.sl.win?.day ?? 0;
-  const pay = st.paidDay === day || (st.net.client.isOnline && storedDay() === day) ? 0 : prizeFor(t, kind);
+  const day = String(st.sl.win?.day ?? 0);
+  const pay = st.paid.has(day) || noteOn(PAID_KEY, day) === day ? 0 : prizeFor(t, kind);
   if (pay) {
     s.stats.money += pay;
     s.stats.fun += PRIZE_FUN;
-    st.paidDay = day;
-    if (st.net.client.isOnline) {
-      try {
-        localStorage.setItem(PAID_KEY, String(st.paidDay));
-      } catch {}
-    }
+    st.paid.set(day);
   }
   st.sl.best = st.sl.best ? Math.min(st.sl.best, tt) : tt;
   st.line = {

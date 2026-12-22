@@ -75,7 +75,7 @@ const DECAL = {
 } as const;
 
 interface HoleView {
-  hole: IceHole;
+  r: number;
   group: THREE.Group;
   chunks: THREE.Mesh[];
 }
@@ -332,7 +332,7 @@ export class IceView {
       chunks.push(c);
     }
     this.group.add(g);
-    return { hole: h, group: g, chunks };
+    return { r: h.r, group: g, chunks };
   }
 
   private crack(x: number, z: number, hard: number, level: number): void {
@@ -496,12 +496,11 @@ export class IceView {
     for (const h of ice.holes) {
       live.add(h.id);
       let v = this.holes.get(h.id);
-      if (!v || v.hole.r !== h.r) {
+      if (!v || v.r !== h.r) {
         if (v) v.group.removeFromParent();
         v = this.holeView(h);
         this.holes.set(h.id, v);
       }
-      v.hole = h;
       const age = (s.time - h.t0) / TIME_SCALE; // real seconds, as sim/ice.ts
       (v.group.children[0] as THREE.Mesh).visible = age < 300;
       for (const c of v.chunks) {

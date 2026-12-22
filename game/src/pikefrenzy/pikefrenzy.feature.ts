@@ -4,8 +4,9 @@ import { Witness } from "../net/witness";
 import { defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
+import { noteOn } from "../events/done";
 import { notify } from "../ui/notif";
-import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, windowAt, type Window } from "./rules";
+import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, windowAt, WON_KEY, type Window } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -14,7 +15,6 @@ declare module "../features/context" {
 }
 
 export const PIKE_QID = "pike";
-const WON_KEY = "levi.pike.won";
 /** second field of a "done": the prize is paid. A third field of 1 says to somebody else than the sender, who may have left */
 const PAID = 1;
 /** a clock that jumps this long (game minutes) in one frame has skipped time that the room lives through */
@@ -194,6 +194,10 @@ export default defineFeature("pikefrenzy", {
       if (w && w !== restored && net.client.isOnline) {
         restored = w;
         if (wonKey.endsWith(`:${w.day}`)) pf.claims.restore(w.day);
+      }
+      if (w && w !== restored && !net.client.isOnline && !dayShift) {
+        restored = w;
+        if (noteOn(WON_KEY, `${w.day}`) === `${w.day}`) pf.claims.restore(w.day);
       }
       if (w && nowSec() >= remindAt && pf.claims.won(w.day)) {
         const here = net.remotes.map.size > 0 && wonKey === winKey(w.day);

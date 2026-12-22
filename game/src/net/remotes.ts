@@ -33,7 +33,7 @@ import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type Wir
 import { bathingOnWire, xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
-import { type NameBox, nameRank, newNameBox, thinNames } from "./nameCrowd";
+import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "./nameCrowd";
 import { titleOfLook } from "../titles/ladder";
 import { emoteFromBits, remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
@@ -279,9 +279,6 @@ interface Tag {
   /** the part of the sprite's width that the plate fills */
   plate: number;
 }
-const PLATE_H = 44 / 64;
-const NAME_FADE = 10;
-const _tagAt = new THREE.Vector3();
 
 function makeTag(nick: string, jacket: THREE.Color): Tag {
   const cv = document.createElement("canvas");
@@ -1182,17 +1179,9 @@ export class RemotePlayer {
   boxName(view: THREE.Matrix4, projection: THREE.Matrix4, dist: number): boolean {
     if (!this.group.visible || this.noTag || this.tagOpacity <= 0.02) return false;
     const sp = this.tag.sprite;
-    _tagAt.copy(sp.position).applyMatrix4(view);
-    const depth = -_tagAt.z;
-    if (depth < 0.1) return false;
-    const px = projection.elements[0] / depth;
-    const py = projection.elements[5] / depth;
     const b = this.nameBox;
-    const h = sp.scale.y * (this.title.sprite.visible ? 1.5 : PLATE_H);
-    b.halfW = (sp.scale.x * this.tag.plate * px) / 2;
-    b.halfH = (h * py) / 2;
-    b.x = _tagAt.x * px;
-    b.y = (_tagAt.y + (sp.scale.y * (1 - PLATE_H)) / 2) * py + b.halfH;
+    const rows = this.title.sprite.visible ? 1.5 : PLATE_ROWS;
+    if (!placeName(b, sp.position, sp.scale.x, sp.scale.y, this.tag.plate, rows, view, projection)) return false;
     b.keep = this.talking;
     b.rank = nameRank(dist, b.shown, this.talking);
     return true;

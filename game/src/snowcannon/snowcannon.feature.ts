@@ -13,12 +13,12 @@ import { deed } from "../sim/deeds";
 import { hourOfDay } from "../sim/state";
 import type { SimState } from "../sim/types";
 import type { PisteData } from "../types";
-import { Plumes } from "../world/plumes";
-import { pushFanSpray } from "../world/props";
+import { CANNON_QID } from "../net/protocol";
+import type { Plumes } from "../world/plumes";
+import { humAt, plume, StandingHeap } from "./heap";
 import {
   type CannonPose,
   CLOSES_H,
-  heapGrown,
   type HeapRecord,
   hiring,
   KNOCKS,
@@ -32,8 +32,9 @@ import {
   ThawJob,
   tipFor,
 } from "./rules";
-import { type CannonRow, cannonRow, type Ground, pickSick } from "./sites";
-import { CannonIce, HeapMesh } from "./view";
+import { type HeapTimes, SharedHeaps } from "./share";
+import { type CannonRow, cannonRow, type Ground, heapPlace, pickSick } from "./sites";
+import { CannonIce } from "./view";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -45,9 +46,7 @@ const ROWS = ["piste.front", "piste.slope8"] as const;
 const HEAP_KEY = "levisim.cannonheap.v1";
 const EAR_REACH_M = 3.2;
 const HUMS = 2;
-const HUM_REF_M = 7;
 const KNOCK_REF_M = 14;
-const GROW_STEP = 0.01;
 const SAVE_EVERY_S = 10;
 const SWING_S = 0.45;
 const POSE_BLEND = 18;
@@ -56,7 +55,6 @@ const LISTEN = "Listen to the snow cannon";
 const EVEN = "It hums evenly. Not this one";
 const THAW = Array.from({ length: KNOCKS }, (_, i) => `Knock the ice off when it coughs (${i}/${KNOCKS})`);
 const SLIPPED = "The ice held. Wait for the cough";
-const HUM_OPTS = { gain: 0.8, ref: HUM_REF_M, pitch: 1 };
 const KNOCK_OPTS = { gain: 1, ref: KNOCK_REF_M };
 
 interface Board {
@@ -68,7 +66,18 @@ interface Board {
 
 type CannonSt = ReturnType<typeof createState>;
 
-function createState(ctx: AppContext) {
+function shareHeaps(ctx: AppContext, adopt: (times: HeapTimes) => void): SharedHeaps {
+  const { world } = ctx;
+  return new SharedHeaps({
+    cannons: world.fanCannons,
+    placeOf: (c) => world.heaps.without(() => heapPlace(c, ground(ctx))),
+    build: (h) => new StandingHeap(ctx, h),
+    adopt,
+    send: (data) => ctx.get("net").sendQuest("mark", CANNON_QID, data),
+  });
+}
+
+function createState(ctx: AppContext, shared: SharedHeaps) {
   return {
     ctx,
     events: ctx.get("events"),
@@ -80,6 +89,7 @@ function createState(ctx: AppContext) {
     jobState: null as SimState | null,
     lastSick: -1,
     row: null as Plumes | null,
+    friendsHeaps: 0,
     sick: null as Plumes | null,
     ice: null as CannonIce | null,
     coughed: 0,
@@ -90,10 +100,8 @@ function createState(ctx: AppContext) {
     hums: Array.from({ length: HUMS }, () => new Repeat(1.9, 2.1)),
     near: new Array<number>(HUMS).fill(-1),
     heap: null as HeapRecord | null,
-    heapMesh: null as HeapMesh | null,
-    heapSpray: null as Plumes | null,
-    grown: 0,
-    heapHum: new Repeat(1.9, 2.1),
+    standing: null as StandingHeap | null,
+    shared,
     heapSave: new Repeat(SAVE_EVERY_S),
     lastTime: Number.NaN,
     lastNow: 0,
@@ -139,17 +147,9 @@ function boardAt(st: CannonSt, s: SimState): Board | null {
   return null;
 }
 
-function plume(st: CannonSt, cannons: readonly CannonPose[], coughing = false): Plumes {
-  const sprays: number[] = [];
-  for (const c of cannons) pushFanSpray(sprays, c.x, st.ctx.world.ground.hf.heightAt(c.x, c.z), c.z, c.yaw);
-  const p = new Plumes([], sprays, coughing);
-  p.setLight(st.ctx.world.sky, 1, 1);
-  st.ctx.scene.add(p.group);
-  return p;
-}
-
 function clearJob(st: CannonSt): void {
   st.job = null;
+  st.shared.work(null);
   st.jobState = null;
   st.board = null;
   st.row?.dispose();
@@ -159,17 +159,33 @@ function clearJob(st: CannonSt): void {
   if (st.events.jobTarget === st.target) st.events.jobTarget = null;
 }
 
+function rowOf(st: CannonSt, b: Board): CannonRow {
+  const { world } = st.ctx;
+  b.row ??= world.heaps.without(() => cannonRow(b.piste, world.fanCannons, ground(st.ctx)));
+  return b.row;
+}
+
+function sprayRow(st: CannonSt, row: CannonRow, sick: number): void {
+  st.row?.dispose();
+  st.friendsHeaps = st.shared.count;
+  st.row = plume(
+    st.ctx,
+    row.cannons.filter((c, n) => n !== sick && !c.sprays && !st.shared.growing(c, Date.now())),
+  );
+}
+
 function take(st: CannonSt, s: SimState, b: Board, rand = Math.random()): void {
   const { ctx } = st;
   if (st.events.jobTarget) return ctx.toast("Finish the job you have first. The cannons run all night.", "info");
   if (!hiring(hourOfDay(s))) return ctx.toast(`The cannons are looked after at night. Come back between ${OPENS_H}:00 and 0${CLOSES_H}:00.`, "info");
   if (st.heap) return ctx.toast("Every cannon is blowing. Come back tomorrow night.", "info");
-  b.row ??= cannonRow(b.piste, ctx.world.fanCannons, ground(ctx));
-  const { cannons } = b.row;
-  const i = pickSick(b.row, rand, st.lastSick);
+  const row = rowOf(st, b);
+  const { cannons } = row;
+  const i = pickSick(row, rand, st.lastSick, (c) => st.shared.has(c));
   const sick = cannons[i];
   if (!sick?.heap) return ctx.toast("Every cannon is blowing tonight. Nothing to fix.", "info");
   st.lastSick = i;
+  st.shared.work(sick);
   st.board = b;
   st.job = new ThawJob(
     i,
@@ -177,11 +193,8 @@ function take(st: CannonSt, s: SimState, b: Board, rand = Math.random()): void {
   );
   st.jobState = s;
   st.coughed = 0;
-  st.row = plume(
-    st,
-    cannons.filter((c, n) => n !== i && !c.sprays),
-  );
-  st.sick = plume(st, [sick], true);
+  sprayRow(st, row, i);
+  st.sick = plume(ctx, [sick], true);
   st.ice = new CannonIce(sick.x, ctx.world.heightAt(sick.x, sick.z), sick.z, sick.yaw);
   ctx.scene.add(st.ice.group);
   st.target.x = cannons.reduce((sum, c) => sum + c.x, 0) / cannons.length;
@@ -295,22 +308,10 @@ function loadHeap(st: CannonSt): void {
 }
 
 function setHeap(st: CannonSt, h: HeapRecord | null): void {
-  const { ctx } = st;
-  const { heaps, ground: land } = ctx.world;
-  st.heapMesh?.dispose();
-  st.heapSpray?.dispose();
-  st.heapMesh = st.heapSpray = null;
+  st.standing?.dispose();
   st.heap = h;
-  st.grown = h ? heapGrown(h, Date.now()) : 0;
-  heaps.set(h?.place ?? null, st.grown);
-  if (!h) return;
-  st.heapMesh = new HeapMesh(
-    h.place,
-    (x, z) => land.hf.heightAt(x, z),
-    (x, z) => heaps.bump(x, z),
-  );
-  ctx.scene.add(st.heapMesh.mesh);
-  if (st.grown < 1) st.heapSpray = plume(st, [h.cannon]);
+  st.shared.setMine(h);
+  st.standing = h && new StandingHeap(st.ctx, h);
 }
 
 function growHeap(st: CannonSt, dt: number, s: SimState): void {
@@ -333,29 +334,16 @@ function growHeap(st: CannonSt, dt: number, s: SimState): void {
     saveHeap(st);
     return;
   }
-  const grown = heapGrown(h, now);
-  if (grown - st.grown < GROW_STEP && (grown < 1 || st.grown === 1)) return;
-  st.grown = grown;
-  st.ctx.world.heaps.set(h.place, grown);
-  st.heapMesh?.shape();
-  if (grown === 1) {
-    st.heapSpray?.dispose();
-    st.heapSpray = null;
-  }
-}
-
-function humAt(st: CannonSt, c: CannonPose, pitch: number): void {
-  HUM_OPTS.pitch = pitch;
-  audio.playOutdoors("cannonHum", c.x, st.ctx.world.heightAt(c.x, c.z) + NOZZLE_Y, c.z, HUM_OPTS);
 }
 
 function hum(st: CannonSt, dt: number, s: SimState, job: ThawJob, row: CannonRow): void {
   const { near } = st;
+  const now = Date.now();
   near.fill(-1);
   for (let k = 0; k < HUMS; k++) {
     let bestD = Infinity;
     for (let i = 0; i < row.cannons.length; i++) {
-      if (i === job.sick || i === near[0]) continue;
+      if (i === job.sick || i === near[0] || st.shared.growing(row.cannons[i], now)) continue;
       const d = Math.hypot(row.cannons[i].x - s.player.x, row.cannons[i].z - s.player.z);
       if (d < bestD) {
         bestD = d;
@@ -364,7 +352,7 @@ function hum(st: CannonSt, dt: number, s: SimState, job: ThawJob, row: CannonRow
     }
     if (near[k] < 0 || !st.hums[k].tick(dt)) continue;
     const c = row.cannons[near[k]];
-    humAt(st, c, 0.95 + ((near[k] * 0.37) % 1) * 0.1);
+    humAt(st.ctx, c, 0.95 + ((near[k] * 0.37) % 1) * 0.1);
   }
 }
 
@@ -377,6 +365,7 @@ function work(st: CannonSt, dt: number, s: SimState): void {
     st.ctx.toast("Morning. The day crew takes over the cannons, and the pay.", "bad");
     return clearJob(st);
   }
+  if (st.shared.count !== st.friendsHeaps) sprayRow(st, row, job.sick);
   hum(st, dt, s, job, row);
   const cough = Math.floor(sick.coughs);
   if (cough !== st.coughed) {
@@ -437,12 +426,27 @@ function installActions(st: CannonSt): void {
 }
 
 export default defineFeature("snowcannon", {
-  after: ["profiles", "events", "jobs", "lesson", "fishnet"],
+  after: ["profiles", "events", "jobs", "lesson", "fishnet", "net"],
   mount(ctx) {
-    const st = createState(ctx);
+    const shared = shareHeaps(ctx, (times) => {
+      if (!st.heap) return;
+      Object.assign(st.heap, times);
+      st.standing?.regrow();
+      saveHeap(st);
+    });
+    const st: CannonSt = createState(ctx, shared);
     placeBoards(st);
     loadHeap(st);
     installActions(st);
+    const net = ctx.get("net");
+    const stopListening = net.listenQuest(CANNON_QID, (id, _nick, op, data) => {
+      if (id !== net.selfId) st.shared.hear(id, op, data, Date.now());
+    });
+    const prevWelcome = net.onWelcome;
+    net.onWelcome = (room, resumed) => {
+      prevWelcome?.(room, resumed);
+      st.shared.joined(resumed);
+    };
     ctx.onFrame("afterVehicles", (f) => {
       if (!f.playing || f.paused) return;
       const { state: s, dt } = f;
@@ -451,10 +455,10 @@ export default defineFeature("snowcannon", {
       const vh = ctx.renderer.domElement.height;
       st.row?.update(dt, vh);
       st.sick?.update(dt, vh);
-      st.heapSpray?.update(dt, vh);
       st.ice?.update(dt);
       growHeap(st, dt, s);
-      if (st.heap && st.heapSpray && st.heapHum.tick(dt)) humAt(st, st.heap.cannon, 1);
+      st.standing?.update(dt, vh, s.player.x, s.player.z);
+      st.shared.update(dt, vh, s.player.x, s.player.z, st.heap, !!s.clockShared, Date.now());
       work(st, dt, s);
     });
     ctx.debug("snowcannon", {
@@ -462,8 +466,7 @@ export default defineFeature("snowcannon", {
       take: (n: number, rand: number) => take(st, ctx.state(), st.places[n], rand),
       heap: (n: number, i: number, hour: number) => {
         const b = st.places[n];
-        b.row ??= cannonRow(b.piste, ctx.world.fanCannons, ground(ctx));
-        const c = b.row.cannons[i];
+        const c = rowOf(st, b).cannons[i];
         if (c.heap) setHeap(st, newHeap(c.heap, c, hour, Date.now()));
         return c;
       },
@@ -471,6 +474,9 @@ export default defineFeature("snowcannon", {
     ctx.onDispose(() => {
       clearJob(st);
       setHeap(st, null);
+      st.shared.clear();
+      stopListening();
+      net.onWelcome = prevWelcome;
       st.boards.dispose();
     });
   },

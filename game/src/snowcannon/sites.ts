@@ -111,10 +111,11 @@ export function cannonRow(piste: PisteData, cannons: readonly SnowCannon[], g: G
   };
 }
 
-export function pickSick(row: CannonRow, rand: number, last = -1): number {
+export function pickSick(row: CannonRow, rand: number, last = -1, taken: (c: RowCannon) => boolean = () => false): number {
   const able: number[] = [];
   row.cannons.forEach((c, i) => {
-    if (c.heap && i !== last) able.push(i);
+    if (c.heap && !taken(c)) able.push(i);
   });
-  return able.length ? able[Math.min(able.length - 1, Math.floor(rand * able.length))] : last;
+  const fresh = able.filter((i) => i !== last);
+  return fresh.length ? fresh[Math.min(fresh.length - 1, Math.floor(rand * fresh.length))] : (able[0] ?? -1);
 }

@@ -67,6 +67,7 @@ export default defineFeature("achvLoader", {
               runs: () => !!ctx.maybe("dayrun")?.today(),
               ran: (char, day) => !!ctx.maybe("dayrun")?.ran(char, day),
               save,
+              cardDue: () => !!ctx.maybe("today")?.due(),
               achv: a,
               tile: phone.achvApp,
             });

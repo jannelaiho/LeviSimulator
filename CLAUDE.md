@@ -71,8 +71,8 @@ The rules agents break most often:
 4. **Open the pull request as a draft with `tools/open-pr.sh`; merge with `tools/ship-pr.sh N --confirm`** only after
    a review posted with `tools/review-pr.sh post` (verdict `no blocking findings`) and a passing `test:pr` on the
    final head. Never `gh pr merge` or the merge button. Code is reviewed by an independent agent, never by its
-   author (`review` skill); docs-only and agent-rules pull requests are exempt. Workflow-file pull requests are
-   merged by the owner in a daily batch.
+   author (`review` skill); docs-only and agent-rules pull requests are exempt. Workflow-file pull requests
+   wait for the owner's yes, once a day.
 5. **An open pull request always has active work or a named blocker written in it;** before ending a session act on
    any that has none. Do not delete remote branches (a workflow does); remove your local worktree.
 6. **Decide and keep going.** When fairly sure which option is right, take it and say why. Ask the person you work for only about
@@ -90,7 +90,7 @@ The rules agents break most often:
 
 - Commands, from `game/` (Node 26): `npm run dev`, `typecheck`, `test:unit`, `check` (Biome CI). `tools/check.sh` runs the same T0 gate that GitHub runs.
 - While iterating run only the tests your change affects (`tools/run-e2e.sh --tests '<regex>'`). After the independent
-  review, run `npm run test:pr` from `game/` **once**, on the head you mean to merge (rebase by hand only on a conflict; the merge rebases a branch that is merely behind `main`). Format only with `npm run format` (Biome), never Prettier.
+  review, run `npm run test:pr` from `game/` **once**, on the head you mean to merge (rebase by hand only on a conflict; a branch merely behind `main` needs no rebase). Format only with `npm run format` (Biome), never Prettier.
 - **Never end your turn, or reply, while `test:pr` runs:** the run is stopped with the session. Run it detached and
   wait on its log in the same turn (command in docs/agent-testing-run.md). Runs never overlap.
 - **E2E covers only critical player flows;** a new feature gets unit tests, not a new E2E script. Tests press the

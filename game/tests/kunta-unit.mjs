@@ -4,7 +4,7 @@ import { buildArt } from "./helpers/art.mjs";
 const out = await buildArt({
   contents: [
     `import * as hooks from "./src/art/hooks.ts";`,
-    `import { INKS } from "./src/art/kunta/inks.ts";`,
+    `import { glsl, INKS } from "./src/art/kunta/inks.ts";`,
     `import { DYES, drawBody, drawCrowd, PRINTED, printParts, snowMaster } from "./src/art/kunta/people.ts";`,
     `import { patchChunks } from "./src/art/kunta/patch.ts";`,
     `import { flattenBuilding, ROOF_SNOW_M } from "./src/art/kunta/buildings.ts";`,
@@ -17,7 +17,7 @@ const out = await buildArt({
     `export * as air from "./src/art/kunta/air.ts";`,
     `export { AIR, Backdrop } from "./src/art/kunta/hour.ts";`,
     `export * as THREE from "three";`,
-    `export { BodyMeshes, CharacterBatch, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, Rng, crowdMaterial, drawCrowd, lookToWire, makeLook, newPose, ownJacket, snowMaster, ShaderLib, drawBody, flattenBuilding, parseBody };`,
+    `export { BodyMeshes, CharacterBatch, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, Rng, crowdMaterial, drawCrowd, lookToWire, makeLook, newPose, ownJacket, snowMaster, ShaderLib, drawBody, flattenBuilding, glsl, parseBody };`,
     `const { Snowfall } = await import("./src/world/snowfall.ts");`,
     `const { Plumes } = await import("./src/world/plumes.ts");`,
     `const { Spindrift } = await import("./src/fx/spindrift.ts");`,
@@ -47,7 +47,7 @@ Object.assign(globalThis, {
   document: { createElement: () => ({ getContext: () => pen }) },
 });
 const K = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { AIR, Backdrop, BodyMeshes, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, ShaderLib, THREE, air, body, drawBody, flattenBuilding, parseBody } = K;
+const { AIR, Backdrop, BodyMeshes, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, ShaderLib, THREE, air, body, drawBody, flattenBuilding, glsl, parseBody } = K;
 
 let bad = 0;
 const ok = (cond, msg) => {
@@ -101,7 +101,14 @@ body().onBeforeCompile(shader, null);
 ok(shader.vertexShader.includes("KSHOULDER = "), "people get the strip's shape");
 ok(shader.fragmentShader.includes("drawPerson(diffuseColor.rgb, kAcross);"), "people get a drawn face");
 ok(/if \(kSkin\) gl_FragColor/.test(shader.fragmentShader), "skin keeps its own colour instead of the nearest ink");
-ok(new Set([...Object.values(INKS), ...Object.values(DYES)]).size === 20, "clothes have five dyes that no house is painted with");
+ok(
+  new Set([...Object.values(INKS), ...Object.values(DYES)]).size === Object.keys(INKS).length + Object.keys(DYES).length,
+  "no two inks or dyes are the same colour",
+);
+ok(
+  Object.entries(DYES).every(([name, dye]) => name === "soot" || shader.fragmentShader.includes(glsl(dye))),
+  "every coloured dye is in the shader that prints clothes",
+);
 
 const crowd = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
 const crowdPaint = K.crowdMaterial({ value: 0 });
@@ -195,6 +202,36 @@ AIR.aurora = 0;
 still(cloth, 1, 30);
 ok(cloth.curtain < 0.01, "the aurora leaves when the game's own does");
 ok(cloth.reach < 1e-6, "clear air hides nothing");
+const WEATHERS = {
+  clear: { cloud: 0, snow: 0, wind: 1, blizzard: 0 },
+  "plain cloud": { cloud: 0.48, snow: 0, wind: 1, blizzard: 0 },
+  "light snow": { cloud: 0.66, snow: 0.24, wind: 1, blizzard: 0 },
+  "heavy snow": { cloud: 0.97, snow: 0.88, wind: 2.5, blizzard: 0 },
+  storm: { cloud: 1, snow: 1, wind: 12, blizzard: 1 },
+  whiteout: { cloud: 1, snow: 1, wind: 10.3, blizzard: 0 },
+};
+for (const night of [0, 1]) {
+  const seen = Object.entries(WEATHERS).map(([name, w]) => {
+    air.readSky({ hours: 12, aurora: 0, ...w });
+    still(cloth, night, 20);
+    return { name, reach: cloth.reach, sky: cloth.sky.clone() };
+  });
+  const when = night ? "night" : "day";
+  ok(
+    seen.every((s, i) => !i || s.reach > 1.4 * seen[i - 1].reach),
+    `by ${when} each worse weather hides more: ${seen.map((s) => `${s.name} ${Math.round(1 / Math.max(s.reach, 1e-5))} m`).join(", ")}`,
+  );
+  const [, , , heavy, storm, whiteout] = seen;
+  ok(biggest(storm.sky, whiteout.sky) > 0.1 && biggest(storm.sky, heavy.sky) > 0.04, `by ${when} a whiteout is pale and a storm dark`);
+}
+air.readSky({ hours: 12, aurora: 0, ...WEATHERS.storm, wind: 8, blizzard: 0 });
+ok(AIR.storm > 0.45 && AIR.whiteout === 0, "a real gale with snow is a storm, not a whiteout");
+{
+  const m = new K.Snowfall(10).points.material;
+  ok(m.uniforms.uFall?.value.y > 0.5 && !m.vertexShader.includes("uSnowStyle"), "the wind drives the flakes on every graphics tier");
+}
+air.readSky({ hours: 12, aurora: 0, ...WEATHERS.clear });
+still(cloth, 1, 30);
 const deep = cloth.sky.clone();
 for (let i = 0; i < 90; i++) cloth.update(1 / 30, 0.5 + 0.04 * (i % 2 ? 1 : -1), true);
 ok(biggest(deep, cloth.sky) < 1e-3, "a light level near the edge does not switch between day and night");

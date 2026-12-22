@@ -35,7 +35,6 @@ import { CallManager, type PhoneLike } from "./calls";
 import type { CallVideo } from "./video";
 import { SPEAK_LEVEL, newOnsetState, openMicStep } from "./speaking";
 import { TalkIcons } from "./talkIcon";
-import { voiceMutesKey } from "./mutes";
 import { LinkTurns } from "./linkTurns";
 import { MicLease } from "./micLease";
 import type { VoiceMode } from "./indexTypes";
@@ -142,8 +141,6 @@ export class VoiceSystem {
   readonly voiceOn = new Set<number>();
   private screenCap = new Set<number>();
   readonly peers = new Map<number, Peer>();
-  private mutes = new Set<string>();
-  private mutesFor = "";
   private ice: RTCIceServer[] | null = null;
   private iceExp = 0;
   private iceAsked = 0;
@@ -208,6 +205,7 @@ export class VoiceSystem {
     });
     this.ui = mountVoiceUi(this);
     this.calls = new CallManager(this, () => o.phone?.() ?? null, o.profileId, o.video ?? null);
+    o.net.onMute((id, on) => this.onMute(id, on));
     this.bindKeys();
     document.addEventListener("visibilitychange", () => this.onVisibility());
     addEventListener("pagehide", () => this.disable(true));
@@ -219,7 +217,7 @@ export class VoiceSystem {
       label: (s) => {
         const t = this.facing(s);
         if (!t) return null;
-        return this.isMuted(t.id) ? null : `Mute ${t.nick}'s voice`;
+        return this.isMuted(t.id) ? null : `Mute ${t.nick}`;
       },
       run: (s) => {
         const t = this.facing(s);
@@ -452,19 +450,16 @@ export class VoiceSystem {
   }
 
   isMuted(id: number): boolean {
-    const r = this.o.net.remotes.map.get(id);
-    return !!r && this.loadMutes().has(r.nick.toLowerCase());
+    return this.o.net.isMuted(id);
   }
   setMuted(id: number, on: boolean): void {
-    const r = this.o.net.remotes.map.get(id);
-    if (!r) return;
-    const m = this.loadMutes();
-    if (on) m.add(r.nick.toLowerCase());
-    else m.delete(r.nick.toLowerCase());
-    try {
-      localStorage.setItem(this.mutesKey(), JSON.stringify([...m]));
-    } catch {}
-    if (on) this.drop(id, true);
+    this.o.net.setMuted(id, on);
+  }
+  private onMute(id: number, on: boolean): void {
+    if (on) {
+      this.drop(id, true);
+      this.calls.part(id);
+    }
     this.ui.refresh();
   }
 
@@ -1152,22 +1147,6 @@ export class VoiceSystem {
       if (d < bd && dot > 0.8) (bd = d), (best = { id, nick: r.nick });
     }
     return best;
-  }
-
-  private mutesKey(): string {
-    return voiceMutesKey(this.o.profileId());
-  }
-  private loadMutes(): Set<string> {
-    const k = this.mutesKey();
-    if (k !== this.mutesFor) {
-      this.mutesFor = k;
-      try {
-        this.mutes = new Set((JSON.parse(localStorage.getItem(k) ?? "[]") as unknown[]).filter((x): x is string => typeof x === "string"));
-      } catch {
-        this.mutes = new Set();
-      }
-    }
-    return this.mutes;
   }
 
   private save(): void {

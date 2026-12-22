@@ -42,7 +42,7 @@ export default {
   onFrame: minding,
   shaders: { snow: () => SNOW, snowGlow: () => SNOW_GLOW, snowNormal: () => "" },
   values: {
-    flakeShare: () => 0.45,
+    flakeCount: () => (amount, most) => amount ** 0.6 * Math.min(9000, most),
     rocketFlicker: () => false,
     map: townPlan,
     roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),

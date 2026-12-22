@@ -18,7 +18,8 @@ A review without the heading "## Independent review of <hash>" gets it for the p
 unless it is Markdown that names other commits and not that head. A heading that is there must name that head (7 or more hex digits);
 post refuses a review written for an older commit, because the merge gate reads the latest review. A review of an
 older commit of the branch is accepted, and the output says so, when only main was merged in since: the change against
-main is then the same (as tools/open-pr.sh leaves a claude/… branch), and the head has no review of its own. --force skips that check, for a review that really covers the head although its heading names another commit.
+main is then the same (as tools/open-pr.sh leaves a claude/… branch), and the head has no review of its own and the
+latest review did not find problems in the same commit or a later one. --force skips that check, for a review that really covers the head although its heading names another commit.
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
 A review of a pull request based on another branch than main gets a last line naming the commit it was compared with,
 which lets tools/merge-pr.sh keep the review after the parent is merged.
@@ -232,8 +233,23 @@ case "$mode" in
     fi
     if [ -n "$covers" ]; then
       reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || exit 2
-      ! printf '%s\n' "$reviews" | jq -e --arg sha "$head_sha" 'any(.[][]; .commit_id == $sha and ((.body // "") | contains("Verdict:")))' >/dev/null ||
-        fail "the head $head_sha already has a review of its own, which this one of the older $covers would override; pass --force if it should"
+      # clash is "head" when the head has a review of its own, "again" when a clean review of this commit was followed by a blocking one of
+      # it, or the commit on which the latest review found problems.
+      clash=$(printf '%s\n' "$reviews" | jq -r --arg head "$head_sha" --arg covers "$covers" '
+        [.[][] | ((.body // "") | gsub("[*_]"; "")) as $body | select($body | contains("Verdict:"))
+          | ((([$body | match("independent review of `?([0-9a-f]{7,40})"; "i").captures[0].string][0]) // "none") | ascii_downcase) as $named
+          | {sha: .commit_id, clean: ($body | contains("Verdict: no blocking findings")),
+             same: (.commit_id == $covers or ($covers | startswith($named)))}]
+        | if any(.[]; .sha == $head) then "head"
+          elif length == 0 or .[-1].clean then ""
+          elif .[-1].sha != $covers then .[-1].sha
+          elif any(.[]; .clean and .same) then "again"
+          else "" end') || fail "could not read the earlier reviews"
+      case "$clash" in
+        head) fail "the head $head_sha already has a review of its own, which this one of the older $covers would override; pass --force if it should" ;;
+        '') ;;
+        *) [ "$clash" != again ] && ! git merge-base --is-ancestor "$covers" "$clash" 2>/dev/null || fail "the latest review found blocking problems, and this one of the older $covers would override it; review the head $head_sha, or pass --force if the findings are settled" ;;
+      esac
       printf 'review-pr: the review is of %s; the head %s only took in main since and makes the same change, so it is accepted\n' "$covers" "$head_sha" >&2
     fi
     # The review is posted on the pushed head; commits only on this machine were not reviewed, and a plain git push

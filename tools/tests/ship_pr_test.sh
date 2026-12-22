@@ -21,7 +21,7 @@ labelled() { grep -q '^label$' "$CALLS"; }
 case "$*" in
   'api repos/up/project/pulls/7')
     jq -n --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
-      '{state:"open",body:(env.BODY // "Closes #3"),user:{login:(env.LOGIN // "person")},merged:$merged,draft:$draft,head:{sha:"abc123",ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
+      '{state:"open",body:(env.BODY // "Closes #3"),user:{login:(env.LOGIN // "person")},merged:$merged,draft:$draft,base:{ref:"main"},head:{sha:"abc123",ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
   'api repos/up/project/pulls/7 --jq .merged')
     if labelled && { [ "$OUTCOME" = merge ] || [ "$(grep -c '^label$' "$CALLS")" -gt "${REFUSALS:-99}" ]; }; then echo true; else echo false; fi ;;
   'api --paginate --slurp repos/up/project/issues/7/comments?per_page=100')
@@ -125,6 +125,9 @@ HEAD_REPO=stranger/project ship 2 'only branches of up/project can be merged her
 [ ! -s "$CALLS" ] && [ ! -s "$CHECKS" ]
 BODY='No issue here' ship 1 'NOT MERGED: the description links no issue' --confirm
 [ ! -s "$CALLS" ] && [ ! -s "$CHECKS" ]
+BODY='This fixes the bug' ship 1 'NOT MERGED: the description links no issue' --confirm
+BODY='Refs #3' ship 0 'MERGED' --confirm
+"$root/tools/ship-pr.sh" --help | grep -Fq 'whose description links no issue'
 BODY=$'Text\r\n\r\nRelated to #3' ship 0 'MERGED' --confirm
 BODY='Bumps a package' LOGIN='dependabot[bot]' ship 0 'MERGED' --confirm
 DRAFT=false LABEL='ready to merge' ship 0 'MERGED' --confirm
@@ -168,6 +171,7 @@ git -C "$hub" update-ref refs/pull/7/head "$branch_head"
 root=$root_before
 cd "$tmp/work"
 NO_RECORD=1 ship 0 'warning: no test:pr record on this pull request' --confirm
+[ -z "$(git for-each-ref refs/ship-pr)" ] || { git for-each-ref refs/ship-pr >&2; echo 'FAIL ship-pr left refs behind' >&2; exit 1; }
 ALREADY_MERGED=true ship 0 'already merged' --confirm
 [ ! -s "$CALLS" ]
 ship 2 'whole number' --confirm --timeout soon

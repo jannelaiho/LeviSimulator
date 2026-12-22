@@ -83,7 +83,7 @@ const bare = (Glue, fields) => Object.assign(Object.create(Glue.prototype), fiel
     return list.length - before;
   };
   const snow = bare(M.SnowballGlue, {
-    o: { net: { selfId: 1 }, getState: () => ({ interior: null, player: { x: 0, z: 0 } }) },
+    o: { net: { selfId: 1, isMuted: () => false }, getState: () => ({ interior: null, player: { x: 0, z: 0 } }) },
     now: () => now,
     wind: () => [0, 0],
     fight: { matchOfFighter: () => null, matches: new Map() },

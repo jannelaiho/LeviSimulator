@@ -1,9 +1,9 @@
-import { HIP_H as HIP_H_, newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose } from "./rig";
+import { newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose } from "./rig";
+import { HIP_H, LEG, SHIN, THIGH } from "./skeleton";
 export { BOARD_SKID_EDGE, BOARD_SKID_YAW, BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
 
-const TH = 0.42,
-  SH = 0.42,
-  LEG = TH + SH;
+const TH = THIGH,
+  SH = SHIN;
 
 export function stepHz(speed: number): number {
   const s = Math.max(0, Math.min(8, speed));
@@ -128,7 +128,7 @@ function setLegPose(p: Pose, k: number, pelvisH: number, cL: number, lean: numbe
   p.hipR = R.hip * k;
   p.kneeL = L.knee * k + 0.04 * (1 - k);
   p.kneeR = R.knee * k + 0.04 * (1 - k);
-  p.crouch = (HIP_H_ - (pelvisH + (HIP_H_ - LEG)) / cL) * k;
+  p.crouch = (HIP_H - (pelvisH + (HIP_H - LEG)) / cL) * k;
   p.rootPitch = -lean;
   p.footPitch = lean;
   p.footL = L.foot * k;

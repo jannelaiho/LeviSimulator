@@ -1,15 +1,9 @@
 import * as THREE from "three";
 import { seatedPose, idlePose } from "../npc/anim";
-import { HIP_H, type Pose } from "../npc/rig";
+import type { Pose } from "../npc/rig";
+import { FARM, HIP_H, HIP_X, SHIN, SHOULDER_X, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "../npc/skeleton";
 
-const THIGH = 0.42;
-const SHIN = 0.42;
-const UARM = 0.29;
-const HAND = 0.295;
-const SHOULDER_X = 0.2;
-const SHOULDER_Y = 0.48;
-const TORSO_Y = 0.05;
-const HIP_X = 0.1;
+const HAND = FARM + 0.025;
 
 const BAR_PIVOT = [0, 0.95, -0.3] as const;
 const GRIP = [0.36, 1.0, -0.28] as const;

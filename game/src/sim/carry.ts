@@ -43,7 +43,7 @@ const SIP_T = 1.3;
 const DRAG_T = 1.6;
 export const REACH = 2.2;
 export const REACH_UP = 2;
-const ON_TOP = 0.3;
+const ON_TOP = 0.05;
 
 export function drinkName(id: ItemId): string {
   switch (id) {

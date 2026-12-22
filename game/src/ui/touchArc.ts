@@ -84,14 +84,14 @@ ${GUN} .b.x3.sid{${at(R_OUT, 112)};${SIZE}}
 .tc-gp .k1{right:calc(32px + ${J}px*var(--u) + 12px);bottom:${M}}
 .tc-gp .k2{right:20px;bottom:${M}}
 .tc-gp .b.quit{left:12px;top:6px;height:44px!important;min-width:0;padding:0 14px;border:4px solid transparent;background-clip:padding-box;box-shadow:none;border-radius:22px;${WORD}}
-.tc.arc .tc-x{left:12px;top:8px;${SIZE};font-size:20px!important}
-.tc.arc .b.x3.talk{${SIZE}}
+.tc.arc :is(.tc-x,.b.x3.talk){width:44px;height:44px!important;min-width:0;padding:0;border-radius:50%;${DISC}}
+.tc.arc :is(.tc-x,.b.x3.talk)::after{content:"";position:absolute;inset:-7px;border-radius:50%}
+.tc.arc .tc-x{left:12px;top:8px;font-size:20px!important}
 .tc.arc .b.x3.talk .ic{width:20px;height:20px}
 html.phone.touch .gun-ammo{right:calc(196px + env(safe-area-inset-right));bottom:24px}
-html.phone.touch .hunt-lic{right:calc(196px + env(safe-area-inset-right));bottom:58px;animation:tc-read 6s forwards}
+html.phone.touch .hunt-lic{right:calc(196px + env(safe-area-inset-right));bottom:58px}
+html.phone.touch:has(.tc[data-m=gun]) .hunt-lic{animation:tc-read 6s forwards}
 @keyframes tc-read{90%{opacity:1}to{opacity:0}}
-html.phone .mg.show .help{overflow:hidden;animation:tc-help 9s forwards}
-@keyframes tc-help{0%,92%{opacity:1;max-height:60px}to{opacity:0;max-height:0;margin:0}}
 /* Menu: round, top-right beside the phone button (placePhone sets its right); the items drop down as a list.
    The top-right row is secondary, so its buttons look small and light: a 40 px disc inside a transparent 2 px border keeps
    the 44 px touch target. */

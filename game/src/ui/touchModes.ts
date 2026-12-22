@@ -132,10 +132,7 @@ html.phone:has(.tc[data-m=gun]) .fg-sheet{left:auto;right:calc(220px + env(safe-
 /* what each mode does not use */
 .tc:is([data-m=ski],[data-m=seated],[data-m=lift],[data-m=mount],[data-m=husky],[data-m=sleigh],[data-m=derby],[data-m=conga],[data-m=shotski],[data-m=drive],[data-m=gun],[data-m=crashed]) :is(.tc-f,.tc-emo,.tc-g){display:none!important}
 .tc:is([data-m=seated],[data-m=sleigh],[data-m=derby],[data-m=drive],[data-m=gun],[data-m=crashed]) .tc-jump{display:none!important} /* mount keeps JUMP (the reindeer jumps) */
-.tc[data-m=mount] .tc-jump{right:16px;bottom:calc(176px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important} /* above GALLOP */
 .tc:is([data-m=derby],[data-m=conga],[data-m=crashed]) .tc-h{display:none!important}
-.tc[data-m=gun] .b.tc-h{right:26px;bottom:calc(112px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))}
-.tc[data-m=gun] .tc-h .cap{font-size:11px}
 /* ---- extra buttons (only in their mode) */
 .tc .x3{display:none}
 .tc .b.x3{}
@@ -143,27 +140,17 @@ html.phone:has(.tc[data-m=gun]) .fg-sheet{left:auto;right:calc(220px + env(safe-
 .tc.tc-passenger[data-m=drive] .x3.drv:is(.gas,.brk,.hb){display:none}
 /* Walking stays quiet. Combat controls appear only during an active exchange. */
 .tc:is([data-m=foot],[data-m=ski]).tc-combat .x3.ft{display:flex}
-.tc[data-m=foot].tc-combat .b.x3.grd{font-size:11px}
 html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and the other mode buttons step aside like HIT / JUMP do */
-.tc .b.x3.kick{right:calc(150px*var(--u));bottom:calc(162px*var(--u));width:calc(54px*var(--u));height:calc(54px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
-.tc .b.x3.grd{right:calc(22px*var(--u));bottom:calc(168px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
 .tc .b.x3.grd.dn{background:var(--paper);color:var(--ink)}
 .tc .x3.talk.on{display:flex} /* voice: hold to talk, top-left */
 .tc .b.x3.talk{left:var(--tl-x,16px);top:var(--tl-b,64px);width:calc(64px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;flex-direction:column;gap:2px;padding:2px 0 0}
 .tc .b.x3.talk.dn{background:var(--sign);color:var(--ink)}
-.tc .b.x3.fire{right:16px;bottom:16px;width:calc(84px*var(--u));height:calc(84px*var(--u))!important;border-radius:50%;background:var(--sign);color:var(--ink);font-size:17px;padding:3px 0 0}
+.tc .b.x3.fire{background:var(--sign);color:var(--ink)}
 .tc .b.x3.fire.dn{background:var(--paper)}
-.tc .b.x3.aim{right:calc(112px*var(--u));bottom:22px;width:calc(62px*var(--u));height:calc(62px*var(--u))!important;border-radius:50%;padding:3px 0 0}
 .tc .b.x3.aim.lit{background:var(--paper);color:var(--ink)}
-.tc .b.x3.rld{right:calc(96px*var(--u));bottom:calc(100px*var(--u));width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;padding:3px 6px 0}
-.tc .b.x3.hol{right:calc(160px*var(--u));bottom:calc(100px*var(--u));width:calc(66px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;letter-spacing:0;padding:3px 0 0}
-.tc .b.x3.scp{right:calc(160px*var(--u));bottom:calc(96px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 .tc .b.x3.scp.lit{background:var(--paper);color:var(--ink)}
-.tc .b.x3.brt{right:calc(186px*var(--u));bottom:22px;width:calc(58px*var(--u));height:calc(58px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
-.tc .b.x3.sid{right:calc(92px*var(--u));bottom:calc(166px*var(--u));width:48px;height:44px!important;border-radius:22px;font-size:12px;padding:3px 0 0}
-.tc .b.x3.big{right:16px;bottom:calc(92px*var(--u));width:calc(72px*var(--u));height:calc(72px*var(--u))!important;border-radius:50%;background:var(--sign);color:var(--ink);font-size:14px;padding:3px 0 0}
+.tc .b.x3.big{background:var(--sign);color:var(--ink)}
 .tc .b.x3.big.dn{background:var(--paper)}
-.tc .b.x3.alt{right:calc(100px*var(--u));bottom:calc(96px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 /* ---- minigame pads: labelled buttons in the right thumb arc, Quit small at the top left */
 .tc-gp{position:absolute;inset:0;pointer-events:none}
 .tc-gp .b{border-radius:50%;flex-direction:column}

@@ -8,6 +8,7 @@ const OFF = '<path d="M3.5 3.5l17 17"/>';
 export const BTN_ICON = {
   skisOn: svg(SKI),
   skisOff: svg(SKI + OFF),
+  getUp: svg('<path d="M12 16V4M6.5 9.5L12 4l5.5 5.5M4 21h16"/>'),
   punch: svg(
     '<path d="M5 11V8.5a1.8 1.8 0 0 1 3.5 0V7a1.8 1.8 0 0 1 3.5 0v.5a1.8 1.8 0 0 1 3.5 0V9A1.8 1.8 0 0 1 19 9v5c0 4-2.7 6.5-6.5 6.5S5 18 5 14.5zM5 11.5h6.5a2 2 0 0 1 0 4H9.5"/>',
   ),

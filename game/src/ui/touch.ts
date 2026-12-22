@@ -93,10 +93,6 @@ html.touch .vc-dlg .btn{min-height:55px} /* voice opt-in buttons: 44 px under th
 html.touch .map .legend>span:last-child{display:none}
 html.tc-dup .hud-prompt{visibility:hidden}
 html.tc-cov .minimap,html.tc-cov .drv-panel{visibility:hidden}
-html.touch:not(.phone) .minimap{bottom:236px} /* tablets: above the HANDS / emote buttons; (touch3) above the taller thumb arc */
-html.touch:not(.phone) .minimap-zoom{bottom:422px}
-html.touch:not(.phone):has(.tc:is([data-m=drive],[data-m=gun])) .minimap{bottom:276px} /* above the small USE pill */
-html.touch:not(.phone):has(.tc:is([data-m=drive],[data-m=gun])) .minimap-zoom{bottom:462px}
 html.touch .bg-hud .opt,html.touch .mg .extra>div{pointer-events:auto;min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0;background:rgba(255,255,255,.06)}
 html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg .extra b{pointer-events:auto}
 .tc{position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);z-index:70;pointer-events:none;font-family:var(--f-display);color:var(--paper);display:none}
@@ -153,13 +149,10 @@ html.touch:not(.tc-menu-open) .net-status{display:none!important}
 /* phones: no minimap (Menu → Map) */
 html.phone .minimap{display:none!important}
 /* phones: the close X takes the top-left corner while a screen covers the game, so the clock and quest card step aside;
-   an open Menu list sits where toasts appear; the gun plates move off the top-right buttons to above the aim buttons */
+   an open Menu list sits where toasts appear */
 html.tc-cov .hud-tl,html.phone.tc-cov :is(.drv-heat,.hud-bl){visibility:hidden}
 html.phone:has(.ph-sf.show:not(.sheetonly)) :is(.hud-tr,.tc-stick:not(.act)){visibility:hidden}
 html.tc-menu-open .ui .toasts,html.tc-menu-open .nt-ban{visibility:hidden}
-html.phone.touch .gun-ammo{right:calc(240px + env(safe-area-inset-right));bottom:96px}
-html.phone.touch .hunt-lic{right:calc(240px + env(safe-area-inset-right));bottom:132px}
-.tc[data-m=gun] .tc-h .cap{display:none} /* the caption would read "Fire", a second FIRE next to the real one */
 .tc-x{left:12px;top:12px;width:48px;height:48px!important;font-size:24px!important;background:var(--plate-solid)!important}
 .tc-pad{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;align-items:flex-end;pointer-events:none}
 .tc-pad .b{position:static;height:56px;min-width:56px}
@@ -509,9 +502,9 @@ export class TouchControls {
     if (game) document.documentElement.classList.remove("tc-dup");
     if (!covered && !game) {
       this.setE(c.e);
-      if (performance.now() > this.eReadAt && !this.eDanger) this.eBtn.classList.add("read");
+      if (performance.now() > this.eReadAt && !this.eDanger) this.eBtn.classList.toggle("read", true);
       this.setHands(c);
-      if (performance.now() > this.hReadAt) this.hBtn.classList.add("read");
+      if (performance.now() > this.hReadAt) this.hBtn.classList.toggle("read", true);
       const foot = c.mode === "walk" || c.mode === "inside";
       show(this.emoBtn, foot && !c.gun && !!this.o.wheels?.canEmoteNow());
       show(this.gBtn, c.gun);
@@ -528,7 +521,7 @@ export class TouchControls {
       const skis = skisPillLabel(c.skisWorn ?? false, this.cLabel, this.lastOff);
       const eSame = !!this.cLabel && !this.cHold && this.eLower.startsWith(this.cLower);
       show(this.cBtn, skisPillShown(c.mode, skis, eSame, mode));
-      if (skis) setPicture(this.cBtn, SKIS_OFF.test(skis) ? "skisOff" : "skisOn", skis);
+      if (skis) setPicture(this.cBtn, SKIS_OFF.test(skis) ? "skisOff" : skis === "Get up" ? "getUp" : "skisOn", skis);
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
       const dup = !!pr && this.hider.update((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);

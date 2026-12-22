@@ -115,20 +115,33 @@ const UNREACH_T = 12;
 const SHOUTS = [
   "Seis! Poliisi!",
   "Pysähdy! (Stop!)",
-  "Seis tai… tai… SEIS!",
+  "Seis tai… tai… SEIS! (Stop or… or… STOP!)",
   "Poliisi! Seis!",
-  "Älä juokse!",
-  "Hei! Sinä siellä!",
-  "Pysähdy heti!",
-  "Me tiedetään missä sun hotelli on!",
-  "Juokseminen on turhaa!",
+  "Älä juokse! (Don't run!)",
+  "Hei! Sinä siellä! (You there!)",
+  "Pysähdy heti! (Stop right now!)",
+  "Me tiedetään missä sun hotelli on! (We know your hotel!)",
+  "Juokseminen on turhaa! (Running is useless!)",
 ];
-const SLIP = ["Hups!", "Voi pyhä sylvi!", "Liukasta!", "Perkele, jäätä!", "Voi rähmä!", "Auts!"];
-const SEARCH = ["Missä se on?", "Se meni tuonne!", "Huhuu? Tule esiin!", "Tarkista lumikasat.", "Ei näy…", "Kahvi jäähtyy…"];
-const WAIT = ["Me odotetaan.", "Kyllä se sieltä tulee.", "Termos on täynnä.", "Meillä on aikaa.", "Ovi on tässä. Me ollaan tässä."];
-const GRAB = ["KIINNI!", "Sain sut!", "Nyt jäit kiinni!", "Käsi selän taakse!"];
-const SLIPPED = ["Hups! Se pääsi irti!", "Perkele, liukas!", "Hei! Takaisin!"];
-const GIVEUP = ["No, ei sitten.", "Kahville.", "Ensi kerralla!", "Paperitöitä…"];
+const SLIP = ["Hups!", "Voi pyhä sylvi! (Good grief!)", "Liukasta! (Slippery!)", "Perkele, jäätä! (Ice!)", "Voi rähmä!", "Auts!"];
+const SEARCH = [
+  "Missä se on? (Where did they go?)",
+  "Se meni tuonne! (That way!)",
+  "Huhuu? Tule esiin! (Come out!)",
+  "Tarkista lumikasat. (Check the snow piles.)",
+  "Ei näy… (Nothing…)",
+  "Kahvi jäähtyy… (The coffee is getting cold…)",
+];
+const WAIT = [
+  "Me odotetaan. (We'll wait.)",
+  "Kyllä se sieltä tulee. (They'll come out.)",
+  "Termos on täynnä. (The thermos is full.)",
+  "Meillä on aikaa. (We have time.)",
+  "Ovi on tässä. Me ollaan tässä. (The door is here. So are we.)",
+];
+const GRAB = ["KIINNI! (GOT YOU!)", "Sain sut! (Got you!)", "Nyt jäit kiinni! (You're caught!)", "Kädet selän taakse! (Hands behind your back!)"];
+const SLIPPED = ["Hups! Se pääsi irti! (They got loose!)", "Perkele, liukas! (Slippery one!)", "Hei! Takaisin! (Come back!)"];
+const GIVEUP = ["No, ei sitten. (Fine, then.)", "Kahville. (Coffee time.)", "Ensi kerralla! (Next time!)", "Paperitöitä… (Paperwork…)"];
 const LOSTSIGHT = [
   "Missä se on? (Where did they go?)",
   "Hetkinen… minne se meni? (Wait… where'd they go?)",

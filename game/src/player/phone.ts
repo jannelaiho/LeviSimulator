@@ -1,11 +1,11 @@
 import { keyText, withKeyLayout } from "../ui/keyLayout";
+import { fmtTemp } from "../weather/events";
 import { wx } from "../weather/state";
 import { wxPhoneLine } from "../weather/runtime";
 const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 import { stripEmojiLive } from "../ui/theme";
 import type { Command, SimInput, SimState } from "../sim";
 import { clockString, day } from "../sim";
-import { tempC } from "../sim/pee";
 import { driveOf, taxiFee } from "../sim/vehicle";
 import { towFee, towTarget } from "../sim/carCrash";
 import type { World } from "../types";
@@ -1151,7 +1151,7 @@ export class Phone {
     g.fillText(`${this.o.net.id.nick || "A tourist"} was here. Wish you were too. (No you don't.)`, col, y0 + 50);
     g.font = "500 17px system-ui, sans-serif";
     g.fillStyle = "#5b4a33";
-    g.fillText(`📍 ${where} · Day ${day(s)} · ${clockString(s)} · ${String(tempC(s)).replace("-", "−")} °C`, col, y0 + 84);
+    g.fillText(`📍 ${where} · Day ${day(s)} · ${clockString(s)} · ${fmtTemp(wx.hereC)}`, col, y0 + 84);
     g.fillText(`Filter: ${F.name} · shot on a Nokkia with Frostagram`, col, y0 + 112);
     g.save();
     g.translate(W - pad - 82, y0 + 78);

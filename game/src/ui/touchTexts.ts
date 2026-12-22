@@ -31,7 +31,7 @@ const PHRASES: [RegExp, string][] = [
   [/Shift\+LMB: throw/g, "THROW: throw"],
   [/\bLMB: throw/g, "THROW: throw"],
   [/with LMB\b/g, "with the HIT button"],
-  [/\bHit back with F\b/g, "Hit back with the PUNCH button"],
+  [/\bHit back with F\b/g, "Hit back with the Hands button"],
   [/\bLMB\b/g, "HIT"],
   [/\bRMB aim\b/g, "AIM to aim"],
   [/\bRMB\b/g, "AIM"],

@@ -1,3 +1,5 @@
+import { type InteractionSpot, spotStand } from "../world/spots";
+
 export const STEP_PAY = 15;
 export const FINISH_PAY = 40;
 export const RUN_M = 150;
@@ -14,7 +16,7 @@ export interface Step {
 
 export const STEPS: readonly Step[] = [
   { id: "gear", name: "Skis and a lift pass", text: "Rent skis and buy a lift pass at the Ski Rental.", spot: "rental" },
-  { id: "lift", name: "Ride a lift", text: "Take any chairlift up the hill.", spot: "lift" },
+  { id: "lift", name: "Ride a lift", text: "Take any lift up the hill.", spot: "lift" },
   { id: "run", name: "First run", text: "Ski down a piste.", spot: null },
   { id: "snap", name: "Post a snap", text: "Take a photo and post it on Frostagram from the phone.", spot: null },
   { id: "drink", name: "Après", text: "Have a drink at a bar.", spot: "bar" },
@@ -35,6 +37,18 @@ export interface Probe {
   mode: string;
   distance: number;
   drinks: number;
+}
+
+/** where to stand to board the nearest lift: the queue end of the station, not the drive wheel the lift line starts from */
+export function liftSpotNear(spots: readonly InteractionSpot[], p: { x: number; z: number }): { x: number; z: number } | null {
+  let best: { x: number; z: number } | null = null;
+  let bd = Infinity;
+  for (const sp of spots) {
+    const at = spotStand(sp);
+    const d = Math.hypot(at.x - p.x, at.z - p.z);
+    if (d < bd) (bd = d), (best = { x: at.x, z: at.z });
+  }
+  return best;
 }
 
 export const isNewCharacter = (p: Probe): boolean => !p.hasSkis && !p.hasPass && p.distance === 0 && p.drinks === 0;

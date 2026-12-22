@@ -1,4 +1,4 @@
-import { nameRank, newNameBox, thinNames } from "../src/net/nameCrowd.ts";
+import { nameRank, newNameBox, placeName, thinNames } from "../src/net/nameCrowd.ts";
 
 let bad = 0;
 const ok = (condition, message) => {
@@ -43,5 +43,16 @@ ok(
   "the names end up in order of rank",
 );
 
+const eye = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
+const lens = { elements: [1, 0, 0, 0, 0, 2] };
+const plate = newNameBox();
+ok(placeName(plate, { x: 2, y: 0, z: -4 }, 1.6, 0.4, 0.5, 44 / 64, eye, lens), "a plate in front of the camera is placed");
+ok(
+  plate.x === 0.5 && Math.abs(plate.halfW - 0.1) < 1e-9 && Math.abs(plate.y - plate.halfH - (0.4 * 10) / 64 / 2) < 1e-9,
+  "the box covers the plate, not the whole sprite",
+);
+ok(!placeName(plate, { x: 0, y: 0, z: 1 }, 1.6, 0.4, 0.5, 44 / 64, eye, lens), "a plate behind the camera is not placed");
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
+
 process.exit(bad ? 1 : 0);

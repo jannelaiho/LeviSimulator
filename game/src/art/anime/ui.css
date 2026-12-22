@@ -48,8 +48,7 @@
   .drv-controls,
   .enc-line,
   .gm,
-  .recap,
-  .today,
+  .pop-card,
   .snd-btn,
   .snd-panel,
   .nt-ban,
@@ -162,8 +161,7 @@
   .pf-add .pf-link {
     color: var(--snow-shade);
   }
-  .recap button,
-  .today button {
+  .pop-card button {
     letter-spacing: 0;
     text-transform: none;
   }

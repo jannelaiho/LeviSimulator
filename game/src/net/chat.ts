@@ -3,7 +3,7 @@ import { TOUCH } from "../ui/device";
 
 const CSS = `
 .net-chat{position:absolute;left:16px;bottom:132px;width:min(440px,46vw);display:flex;flex-direction:column;gap:2px;pointer-events:none;font:400 13.5px/1.3 var(--f-body)}
-.net-chat .ln{padding:4px 9px;background:var(--plate);color:var(--paper);transition:opacity .6s;word-wrap:break-word;align-self:flex-start;max-width:100%;flex:none}
+.net-chat .ln{padding:4px 9px;border-radius:var(--r-sm);background:var(--plate);color:var(--paper);transition:opacity .6s;word-wrap:break-word;align-self:flex-start;max-width:100%;flex:none}
 .net-chat .ln.fade{opacity:0}
 .net-chat .ln.gone{display:none} /* faded lines leave the layout; the open log shows them again */
 .net-chat.open{max-height:min(46vh,420px);overflow-y:auto;pointer-events:auto;scrollbar-width:thin} /* history, wheel/touch scroll */
@@ -15,14 +15,14 @@ const CSS = `
 .net-chat .ln .ts{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:2px;font-size:12px;font-style:normal}
 .net-chat-in{position:absolute;left:16px;bottom:96px;width:min(440px,46vw);display:none;pointer-events:auto}
 .net-chat-in.show{display:flex}
-.net-chat-in input{flex:1;font:inherit;font-size:14px;padding:8px 11px;border-radius:0;border:2px solid var(--sign);background:var(--plate-solid);color:var(--paper);outline:none}
+.net-chat-in input{flex:1;font:inherit;font-size:14px;padding:8px 11px;border-radius:var(--r);border:2px solid var(--sign);background:var(--plate-solid);color:var(--paper);outline:none}
 /* phones: the input sits at the top, clear of the on-screen keyboard and the thumb controls; 16px stops iOS zooming the page on focus */
 html.phone .net-chat-in{left:18vw;bottom:auto;top:56px;width:64vw;z-index:5}
 html.phone .net-chat-in input{font-size:16px;padding:9px 11px}
 html.phone .net-chat.open{top:calc(106px / .66);bottom:auto;left:calc(18vw / .66);width:calc(64vw / .66);max-height:calc(36vh / .66);z-index:5}
-.net-status{position:absolute;right:16px;bottom:44px;padding:5px 8px 3px;font:600 12px/1 var(--f-display);color:var(--paper);display:none}
+.net-status{position:absolute;right:16px;bottom:44px;padding:5px 8px;border-radius:var(--r-sm);font:600 var(--t-small)/1 var(--f-display);color:var(--paper);display:none}
 .net-title{margin:28px 0 0;padding:10px 12px;display:inline-flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:flex-start;max-width:640px;font:600 13px/1 var(--f-display);color:var(--muted);pointer-events:auto}
-.net-title input[type=text]{font:500 16px var(--f-body);letter-spacing:0;text-transform:none;width:170px;padding:7px 10px;border-radius:0;border:0;border-bottom:2px solid var(--paper);background:rgba(255,255,255,.08);color:var(--paper);outline:none}
+.net-title input[type=text]{font:500 16px var(--f-body);letter-spacing:0;text-transform:none;width:170px;padding:7px 10px;border-radius:var(--r-sm) var(--r-sm) 0 0;border:0;border-bottom:2px solid var(--paper);background:rgba(255,255,255,.08);color:var(--paper);outline:none}
 .net-title input[type=text]:focus{border-bottom-color:var(--sign)}
 .net-title input[type=text].bad{border-bottom-color:var(--bad)}
 .net-title .mini{padding:7px 10px 5px;font-size:15px;border-width:1px}

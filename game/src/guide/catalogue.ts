@@ -453,7 +453,7 @@ export const ENTRIES: GuideEntry[] = [
     how: "E at a board: take a run · follow the arrow · E at the door: hand it over",
     at: (c) => nearSquare(c, jobDoors(c)),
     done: (c) => c.ach("delivery"),
-    tip: (_c, d) => `Short of money? There is a delivery board ${d}. It pays by the run, and tips for speed.`,
+    tip: (_c, d) => `There is a delivery board ${d}. It pays by the run, and tips for speed.`,
   },
   {
     id: "cabin",

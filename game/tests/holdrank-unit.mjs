@@ -172,6 +172,19 @@ scene([lie, pp], () => {
   ok(press(HOLD_S + 0.2) === "snatch", "behind a carrier: holding E snatches the skis");
 });
 
+const ride = { id: "lift", priority: PRIORITY.lift, focus: "static", label: () => "Ride Express gondoli", run: tapOf("ride"), at: () => ({ x: 0, z: -4 }) };
+scene([ride, pp], () => {
+  const p = prompt();
+  ok(p.startsWith("E: Ride Express gondoli"), `in a lift queue: E rides, it does not rob the skier in front (${p})`);
+  ok(press(0.1) === "tap ride", "in a lift queue: a tap rides");
+});
+const skier = { ...talk, aim: () => 1, at: () => ({ x: 0, z: -1.2 }) };
+for (const z of [-0.8, -4, -10])
+  scene([{ ...ride, at: () => ({ x: 0, z }) }, skier, pp], () => {
+    const p = prompt();
+    ok(p.startsWith("E: Ride Express gondoli"), `in a lift queue, ${-z} m from the marker: E rides, it does not talk to the skier in front (${p})`);
+  });
+
 const scoop = {
   id: "crime:snowball",
   priority: 120,

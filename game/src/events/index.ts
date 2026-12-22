@@ -21,7 +21,9 @@ import {
   AIR_TRIES,
   DERBY_CPS,
   DERBY_HEAT,
+  DERBY_HERDER,
   DERBY_LANES,
+  freeStart,
   DERBY_LAPS,
   DERBY_LINEUP,
   derbyHeat,
@@ -105,6 +107,8 @@ interface Ping {
 const NEAR = 600;
 const ENTER_MAX = 40;
 const LAG_HERE = 0.25;
+/** Friends at one sign-up point, which reaches 12 m to each side. */
+const SIGN_UP_M = 25;
 const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 export interface LiveEncounter {
@@ -221,7 +225,7 @@ export class EventSystem {
     this.rules.starAt = (h, out) => this.starAt(h, out);
     const net = o.net;
     if (net) this.rules.clock = () => (net.client.isOnline && net.remotes.clockKnown() ? net.remotes.serverNow() : Date.now()) / 1000;
-    if (net) this.rules.startSlot = () => this.startSlot(net);
+    if (net) this.rules.startSlot = (places) => this.startSlot(net, places);
     this.storm = new Storm(o.scene);
     const g = new THREE.Group();
     g.name = "events";
@@ -286,12 +290,17 @@ export class EventSystem {
     addEventListener("blur", () => this.held.clear());
   }
 
-  private startSlot(net: EventsNet): number {
+  private startSlot(net: EventsNet, places: readonly (readonly number[])[]): number {
     const me = this.lastState?.player;
     if (!me || !net.client.isOnline) return 0;
-    let before = 0;
-    for (const [id, r] of net.remotes.map) if (id < net.selfId && r.cur && Math.hypot(r.cur.x - me.x, r.cur.z - me.z) < 500) before++;
-    return before % 3;
+    const outside: { x: number; z: number }[] = [];
+    let signingUp = 0;
+    for (const [id, { cur }] of net.remotes.map) {
+      if (!cur || cur.interior) continue;
+      outside.push(cur);
+      if (id < net.selfId && Math.hypot(cur.x - me.x, cur.z - me.z) < SIGN_UP_M) signingUp++;
+    }
+    return freeStart(places, outside, signingUp);
   }
 
   private sung(s: SimState, h: Happening): number {
@@ -1717,8 +1726,8 @@ export class EventSystem {
       l.hat = C("#c8141c");
       l.hatType = 2;
     });
-    const hx = tx + (sx - tx) * 0.25,
-      hz = tz + (sz - tz) * 0.25;
+    const hx = tx + (sx - tx) * DERBY_HERDER,
+      hz = tz + (sz - tz) * DERBY_HERDER;
     this.actors.set(herder, hx, this.y(hx, hz), hz, yawOf(sx - hx, sz - hz), "wave");
     this.props.reindeer(hx + 2.2, this.y(hx + 2.2, hz), hz, yawOf(sx - hx, sz - hz) + 0.8, this.time, 0);
     this.chant(

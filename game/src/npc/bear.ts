@@ -266,7 +266,7 @@ export class Bears {
       b.z += (gz - b.z) * k;
     }
     b.y = this.world.heightAt(b.x, b.z);
-    b.yaw += angDiff(a.yaw, b.yaw) * k;
+    b.yaw += angDiff(b.yaw, a.yaw) * k;
     const s = b.state;
     const j = Math.min(1, dt * 3);
     b.rear += ((s === "swipe" ? 0.55 : s === "alert" ? 1 : 0) - b.rear) * j;
@@ -480,6 +480,7 @@ export class Bears {
       if (!b.active) continue;
       if (dt > 0) this.step(c, b, sense, noises);
       if (!b.active) continue;
+      b.role = b.state === "killed" ? null : "bear";
       c.bodies.push(b);
       if (c.world.isOnRoad(b.x, b.z)) c.obstacles.push(b.x, b.z);
     }

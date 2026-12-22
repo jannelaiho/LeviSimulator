@@ -24,13 +24,13 @@ const CSS = `
 .vc-call .st{font-weight:400;font-size:14px}
 .vc-call .warn{font-weight:400;font-size:13px;color:#7a1d10}
 .vc-call .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
-.vc-call button{font:700 14px/1 var(--f-body,sans-serif);padding:10px 14px;border:2px solid #1d2414;background:#dfe6c8;color:#1d2414;cursor:pointer;min-width:84px;white-space:nowrap}
+.vc-call button{font:700 14px/1 var(--f-body,sans-serif);padding:10px 14px;border:2px solid transparent;border-radius:var(--r-sm);background:#d5dce3;color:#1d2414;cursor:pointer;min-width:84px;white-space:nowrap}
 .vc-call button.go{background:#2e8b57;color:#fff}
 .vc-call button.stop{background:#b3261e;color:#fff}
 .vc-call .keys{font-weight:400;font-size:12px;opacity:.75}
 html.touch .vc-call .keys{display:none}
 .vc-call .note{font-weight:400;font-size:13px}
-.vc-call .pick{position:absolute;left:12px;right:12px;bottom:84px;z-index:2;display:none;flex-direction:column;gap:4px;max-height:150px;overflow:auto;padding:6px;box-sizing:border-box;background:#f2f4f6;box-shadow:0 0 0 3px #171c23}
+.vc-call .pick{position:absolute;left:12px;right:12px;bottom:84px;z-index:2;display:none;flex-direction:column;gap:4px;max-height:150px;overflow:auto;padding:6px;box-sizing:border-box;background:#f2f4f6;border-radius:var(--r);box-shadow:0 0 0 3px #171c23}
 .vc-call .pick.show{display:flex}
 .vc-call .pick button{width:100%}
 /* video: the picture fills the screen, the name and clock sit on a strip above it, the buttons on one below */

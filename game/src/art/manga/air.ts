@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { INK_PASS } from "./page";
 
-/** Things in the air are marks, not see-through colour: alpha 0 is read by the ink pass as bare paper (white), the middle tone (green) or solid ink (black). */
+/** Things in the air are marks, not see-through colour: alpha 0 is read by the ink pass as bare paper (white) or the middle tone (green). */
 function mark(mat: THREE.ShaderMaterial): void {
   mat.blending = THREE.NoBlending;
   mat.fog = false;

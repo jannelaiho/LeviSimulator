@@ -46,8 +46,7 @@
   .toast,
   .card,
   .gm,
-  .recap,
-  .today,
+  .pop-card,
   .snd-panel,
   .pf-menu,
   .nt-ban,
@@ -98,6 +97,7 @@
 
   .btn,
   .map-btn,
+  .pop-card button,
   .help-rule {
     border-radius: var(--sag);
     background: transparent;
@@ -105,7 +105,9 @@
   }
   .btn.primary,
   .btn:hover,
-  .map-btn:hover {
+  .map-btn:hover,
+  .pop-card button[data-a="copy"],
+  .pop-card button:is(:hover, :focus-visible) {
     background: var(--mp);
     color: var(--mi);
   }

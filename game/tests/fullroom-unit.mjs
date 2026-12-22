@@ -47,6 +47,7 @@ function fullRoom() {
     history: [],
     st: { f: nothing, tick: nothing, join: nothing, leave: nothing },
     snow: { joinMessages: () => [], sweep: () => [], leave: () => [] },
+    heaps: { joinMarks: () => [] },
     drops: { empty: true, items: [], sweep: () => [], list: () => [], vouch: () => null },
   });
   room.armHeld = nothing;

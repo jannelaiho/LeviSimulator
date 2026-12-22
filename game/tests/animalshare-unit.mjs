@@ -3,7 +3,7 @@ import { installBeasts } from "./helpers/beasts.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { ForestLife } from "./src/npc/forestLife.ts"; export { BEASTS } from "./src/npc/beast/list.ts"; export { installBeast } from "./src/npc/beast/data.ts";`,
+    contents: `export { ForestLife } from "./src/npc/forestLife.ts"; export { NpcSystem } from "./src/npc/index.ts"; export { Bears } from "./src/npc/bear.ts"; export { MooseHerd } from "./src/npc/moose.ts"; export { BEASTS } from "./src/npc/beast/list.ts"; export { installBeast } from "./src/npc/beast/data.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -63,6 +63,53 @@ h.mirror(2 * 256 + 1, "hare", 3, 0, 3, 0, 0, 0, 1, 0, true);
 h.mirrorBodies[0].react.strike(9, 1, 0);
 const dead = h.animals.find((a) => a.active);
 check(dead?.state === "dead" && !dead.amb, "a lethal hit on a copy gives a carcass");
+
+const frame = (life) => {
+  const ctx = { ...f.lastCtx, dt: 0, hour: 10, pmode: "walk", bodies: [], obstacles: [], say: noop, cam: { x: 0, y: 0, z: 0 }, world: life.world };
+  life.sitesBuilt = true;
+  life.zoneOf = () => "none";
+  life.cam = { distanceTo: () => 5, copy: noop };
+  life.update(ctx);
+  return ctx.bodies;
+};
+
+const own2 = new m.ForestLife(world, 12);
+const taken = [];
+own2.onTake = (k) => taken.push(k.kind);
+own2.lastCtx = f.lastCtx;
+own2.cam = { distanceTo: () => 5 };
+own2.remoteKill("hare", 3, 3);
+const theirs = own2.animals.find((a) => a.active);
+own2.take(theirs);
+check(theirs?.state === "dead" && theirs.active && taken.length === 0, "a carcass another player shot is not mine to take");
+check(
+  frame(own2).some((b) => b.role === "game" && b.noTalk),
+  "another player's carcass is a kill nobody here is asked to take",
+);
+const prompted = (life) => !!m.NpcSystem.prototype.nearestTalkable.call({ ctx: { bodies: frame(life) } }, 3, 4, 0);
+check(!prompted(own2) && prompted(h), "only the one who shot it is asked to take it");
+h.onTake = (k) => taken.push(k.kind);
+h.take(dead);
+h.take(dead);
+check(taken.length === 1 && !dead.active, "my own kill is taken once");
+
+const roads = { ...world, isOnRoad: () => false, features: { roads: [] } };
+for (const [name, herd] of [
+  ["bear", new m.Bears(roads, 3)],
+  ["moose", new m.MooseHerd(roads, 3)],
+]) {
+  const walk = name === "bear" ? 0 : 1;
+  herd.mirror(515, 0, 0, 0, 0.4, 0, walk, 1);
+  herd.mirror(515, 0, 0, 0, 1.2, 0, walk, 1);
+  for (let i = 0; i < 120; i++) herd.stepMirror(herd.mirrors[0], herd.aims[0], 1 / 30);
+  const shot = herd.list[0];
+  shot.active = true;
+  shot.state = "killed";
+  const ctx = { ...f.lastCtx, dt: 0, hour: 10, pmode: "walk", bodies: [], obstacles: [], world: roads };
+  herd.update(ctx);
+  check(ctx.bodies.includes(shot) && shot.role === null, `a dead ${name} has nothing to say`);
+  check(Math.abs(Math.sin((herd.mirrors[0].yaw - 1.2) / 2)) < 0.02, `a copied ${name} turns to face the way it walks`);
+}
 
 const g = new m.ForestLife(world, 9);
 g.onAdopt = () => {};

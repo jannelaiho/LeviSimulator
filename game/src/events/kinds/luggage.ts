@@ -14,7 +14,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "luggage",
-  hash: 26,
   destination: false,
   inToday: false,
   alert: { title: "Your bag has turned up", text: "Kittilä airport called: the lost-luggage desk has it", at: true, only: bagMissing, own: true },

@@ -6,6 +6,7 @@ import { letsTheSunIn } from "../season/firstSunrise";
 import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
 import "./kinds";
+import { KIND_HASHES } from "./kinds/hashes";
 import { HERD_REACH, kindDef, type RegisteredKind, registeredKinds } from "./kinds/registry";
 import { doorFront, type Places } from "./places";
 
@@ -78,7 +79,7 @@ const CORE_KINDS: CoreKind[] = [
 ];
 const kindHash = (kind: string): number => {
   const i = (CORE_KINDS as string[]).indexOf(kind);
-  return i >= 0 ? i : (kindDef(kind)?.hash ?? -1);
+  return i >= 0 ? i : (KIND_HASHES[kind as RegisteredKind] ?? -1);
 };
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, kindHash(kind) * 131 + salt, SEED);
 

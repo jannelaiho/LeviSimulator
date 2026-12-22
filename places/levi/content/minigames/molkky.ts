@@ -962,18 +962,17 @@ export class Molkky implements Minigame {
       g.fillText(String(p.n), X, Y + 0.5);
     }
     g.textAlign = "left";
-    g.fillStyle = "#cfe0f0";
+    g.fillStyle = this.ui.ink;
     g.font = `${CANVAS_TEXT_PX}px sans-serif`;
-    g.fillText("POWER", 214, 12);
+    g.fillText("POWER", 214, 14);
     g.fillStyle = "#1a2638";
     g.fillRect(214, 22, 96, 12);
     g.fillStyle = "#ffd21a";
     g.fillRect(214, 22, 96 * this.power, 12);
     const need = 50 - (this.players[this.mySeat]?.score ?? 0);
-    g.fillStyle = "#cfe0f0";
+    g.fillStyle = this.ui.ink;
     g.fillText(`You need ${need}`, 214, 52);
     if (this.intox > 30) {
-      g.fillStyle = "#ffb02a";
       g.fillText("you wobble", 214, 70);
     }
   }

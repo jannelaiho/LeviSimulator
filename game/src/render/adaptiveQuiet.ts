@@ -1,3 +1,4 @@
+import { readNote, writeNote } from "../deviceNote";
 export const QUIET_STEPS = 4;
 
 const WINDOW_MS = 10_000;
@@ -8,7 +9,7 @@ const KEY = "levisim.quiet";
 type Listener = (step: number) => void;
 
 export class AdaptiveQuiet {
-  enabled = typeof localStorage === "undefined" || localStorage.getItem(KEY) !== "0";
+  enabled = readNote(KEY) !== "0";
   step = 0;
   private listeners: Listener[] = [];
   private windowMs = 0;
@@ -21,7 +22,7 @@ export class AdaptiveQuiet {
 
   setEnabled(on: boolean): void {
     this.enabled = on;
-    localStorage.setItem(KEY, on ? "1" : "0");
+    writeNote(KEY, on ? "1" : "0");
     this.reset();
   }
 

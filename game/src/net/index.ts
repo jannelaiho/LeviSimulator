@@ -39,7 +39,7 @@ import {
 } from "./protocol";
 import { type ListenQuest, QuestListeners } from "./questListeners";
 import { missedRenames } from "./renames";
-import { SEND_MS, SendClock, sendGap, watchersIn } from "./sendRule";
+import { type DoorOf, SEND_MS, SendClock, sendGap, watchersIn } from "./sendRule";
 import { type RemotePlayer, RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves";
 import { climbToWire } from "../player/climbPose";
@@ -117,6 +117,7 @@ export class Net {
   towDriver?: () => number;
   towYaw?: () => number | null;
   joinBits?: () => number;
+  doorOf?: DoorOf;
   onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw" | "shot", nick: string, ax: number, az: number, weapon: number, attacker?: number) => void;
   onRobbed?: (robber: number, nick: string) => void;
   onLoot?: (victim: number, nick: string, euros: number) => void;
@@ -847,7 +848,7 @@ export class Net {
 
   private sendState(s: SimState, checked: boolean): void {
     const w = this.localWire(s);
-    const gap = sendGap(this.serverFx, this.watchers, w, this.remotes.list);
+    const gap = sendGap(this.serverFx, this.watchers, w, this.remotes.list, this.doorOf);
     if (this.sendClock.take(w, performance.now(), gap, checked)) this.client.send(["s", ...w]);
   }
 

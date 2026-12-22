@@ -3,6 +3,7 @@ import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
 import { animeHeads } from "./heads";
 import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
+import { animeLamps, animeRoomPaint } from "./lamps";
 import { ANIME_LOW_TONE, animeTone, patchAnimeTone } from "./lowTier";
 import { animeCloudTones, animePalette } from "./palette";
 import { animeBodyVertex, animePeople } from "./people";
@@ -93,6 +94,7 @@ export default {
         shader.vertexShader = animeBodyVertex(shader.vertexShader);
       };
     },
+    room: animeRoomPaint,
     outline(m) {
       m.fragmentShader = newMain(m.fragmentShader, ANIME_INK_MAIN);
       m.uniforms.uInk.value.setRGB(0.16, 0.24, 0.25);
@@ -106,6 +108,8 @@ export default {
     shadow: (today) => ({ ...today, bias: -0.0008, normalBias: 0.14, radius: 1.1 }),
     outline: (today) => ({ ...today, line: today.allowed ? 1 : 0, lineFar: 420, ao: 0 }),
     body: animeHeads,
+    roomPlan: (today) => ({ ...today, lights: animeLamps(today) }),
+    roomShade: () => [0.06],
   },
   paintSky: animePalette,
   lowColor: animeTone,

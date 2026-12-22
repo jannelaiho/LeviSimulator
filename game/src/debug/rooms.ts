@@ -9,12 +9,18 @@ import { lampFrame } from "../interiors/lamps";
 import { makeCollider, makeLayout } from "../interiors/layout";
 import { InteriorLife } from "../interiors/life";
 import type { InteriorLayout, LayoutInput } from "../interiors/layoutTypes";
+import { driftSteam, makeSteam, steamFog } from "../interiors/steam";
 import { loadBody } from "../npc/body/mesh";
 import { venueHasTag } from "../place/venues";
 import { Graphics } from "../render";
 import { configureRenderer } from "../render/configure";
 import { quality, type Tier } from "../render/quality";
-import type { WorldFeatures } from "../types";
+import type { WorldFeatures, WorldMeta } from "../types";
+import { wx } from "../weather/state";
+import { Heightfield } from "../world/terrain";
+import { forestDensity } from "../world/trees";
+import { tuikkuPlan } from "../world/tuikkuPlan";
+import { setTuikkuViewSource } from "../world/tuikkuView";
 import { holdStill } from "./holdStill";
 
 type Vec = [number, number, number];
@@ -30,6 +36,8 @@ interface RoomShot {
   hour?: number;
   gfx?: Tier;
   people: boolean;
+  /** Sauna steam, 0 to 1. */
+  steam: number;
   /** Seconds and music bars into the animations. */
   t?: number;
   bar?: number;
@@ -50,6 +58,26 @@ const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 2
 const life = new InteriorLife();
 scene.add(life.batch.group);
 let built: BuiltInterior | null = null;
+let steam: THREE.Points | null = null;
+const fog = new THREE.Fog("#d8ccbc", 500, 1000);
+scene.fog = fog;
+
+async function loadFellView(): Promise<void> {
+  const meta: WorldMeta = await (await fetch("/world/meta.json")).json();
+  const [heights, forest] = await Promise.all([fetch(`/world/${meta.heightFile}`).then((r) => r.arrayBuffer()), createImage(`/world/${meta.forestMask}`)]);
+  const hf = new Heightfield(meta, heights);
+  const heightAt = (x: number, z: number) => hf.heightAt(x, z);
+  const plan = tuikkuPlan(features, heightAt);
+  if (plan) setTuikkuViewSource({ plan, heightAt, density: forestDensity(forest, hf.half).density, features, half: hf.half });
+}
+
+async function createImage(url: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
+await loadFellView();
 
 function layoutOf({ room, kind }: RoomShot): InteriorLayout {
   if (room === "airport") return airportLayout();
@@ -69,6 +97,13 @@ function draw(shot: RoomShot) {
   holdStill(t);
   if (shot.gfx && shot.gfx !== quality.tier) quality.set(shot.gfx);
   const lay = layoutOf(shot);
+  const hour = shot.hour ?? 21;
+  gfx.setHour(hour);
+  wx.now = hour * 60;
+  wx.daylight = 1 - gfx.night;
+  steam?.removeFromParent();
+  steam?.geometry.dispose();
+  steam = null;
   built?.root.removeFromParent();
   built?.dispose();
   built = buildInterior(lay);
@@ -86,7 +121,18 @@ function draw(shot: RoomShot) {
 
   const bar = shot.bar ?? 4.1;
   const beat = Math.max(0, 1 - ((bar * 4) % 1) * 5);
-  const hour = shot.hour ?? 21;
+  const kiuas = lay.kind === "sauna" ? lay.points.find((p) => p.kind === "kiuas") : undefined;
+  if (kiuas && shot.steam > 0) {
+    steam = makeSteam(kiuas);
+    (steam.material as THREE.PointsMaterial).opacity = 0.55 * shot.steam;
+    driftSteam(steam, t);
+    scene.add(steam);
+  }
+  // the game hazes only the sauna room itself
+  const room = lay.rooms.find((r) => r.name === "Sauna");
+  const { x: cx, z: cz } = camera.position;
+  const inSauna = !!room && cx >= room.x0 && cx <= room.x1 && cz >= room.z0 && cz <= room.z1;
+  steamFog(fog, steam && inSauna ? shot.steam : 0);
   life.setLayout(lay);
   life.setHour(hour);
   life.bandPlaying = lay.music === "arena" && gigOn(hour);
@@ -95,7 +141,6 @@ function draw(shot: RoomShot) {
   life.batch.group.visible = shot.people;
   for (const a of built.anims) a({ t, dt: 1 / 60, beat, bar });
   lampFrame(built.lights, t, 1 / 60, beat, bar, 1);
-  gfx.setHour(hour);
   scene.updateMatrixWorld(true);
   renderer.info.reset();
   gfx.render(scene, camera, false);
@@ -130,6 +175,7 @@ function readShot(query: string): RoomShot {
     hour: numbers("hour", 1)?.[0],
     gfx: tier ?? undefined,
     people: q.get("people") !== "0",
+    steam: Math.min(1, Math.max(0, numbers("steam", 1)?.[0] ?? 0)),
     t: numbers("t", 1)?.[0],
     bar: numbers("bar", 1)?.[0],
   };

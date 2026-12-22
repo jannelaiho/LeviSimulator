@@ -105,7 +105,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .b.round{border-radius:50%;padding:3px 0 0}
 .tc .b .k{display:inline-block;min-width:20px;padding:2px 4px 0;margin-right:8px;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:600 15px/17px var(--f-display);text-align:center}
 .tc .b.dn .k{background:var(--ink);color:var(--sign)}
-.tc .b .t{overflow:hidden;text-overflow:ellipsis;max-width:34vw;text-transform:none;letter-spacing:0;font:600 14px/1.1 var(--f-body)}
+.tc .b .t{overflow:hidden;padding-bottom:.1em;margin-bottom:-.1em;text-overflow:ellipsis;max-width:34vw;text-transform:none;letter-spacing:0;font:600 14px/1.1 var(--f-body)}
 .tc .hide{display:none!important}
 .tc-g{right:96px;bottom:74px;width:54px;height:54px!important}
 .tc-c{right:356px;bottom:14px;height:44px!important;font-size:13px!important} /* skis pill, left of the USE plate */
@@ -121,7 +121,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tc .b.tc-h{flex-direction:column;gap:1px;padding:4px 0 0;border-radius:50%}
 .tc-h .ic{width:26px;height:26px}
-.tc-h .cap{font:700 11px/1 var(--f-body);text-transform:none;letter-spacing:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-h .cap{font:700 11px/1 var(--f-body);padding-bottom:.15em;margin-bottom:-.15em;text-transform:none;letter-spacing:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tc-h .cap:empty{display:none}
 .tc .b.tc-emo{width:48px;height:48px;padding:0;border-radius:50%}
 .tc-emo .ic{width:26px;height:26px}
@@ -241,6 +241,12 @@ html.touch:not(.phone) .net-chat{bottom:200px}
 html.touch:not(.phone) .net-chat-in{left:27%;width:46%;top:56px;bottom:auto;z-index:5}
 html.touch:not(.phone) .net-chat-in input{font-size:16px}
 html.touch:not(.phone) .net-chat.open{left:27%;width:46%;top:106px;bottom:auto;max-height:36vh;z-index:5}
+/* between the stick and the pedals: its answers are buttons too */
+@media (min-width:640px){
+html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{left:calc(166px/.66);right:calc(312px/.66);width:fit-content;max-width:none;margin:0 auto;transform:none;box-sizing:border-box}
+html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line .t{white-space:normal}
+}
+@media (min-width:640px) and (max-width:720px){html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{right:calc(282px/.66)}}
 /* 667 and 568 px wide phones */
 @media (max-width:720px){
 html.phone .hud-bl{bottom:136px}

@@ -442,7 +442,7 @@ export class ThingsGlue {
       id: "things:atm",
       priority: PRIORITY.door + 12,
       focus: "static",
-      label: (s) => (walking(s) && this.machineNear(s, "atm") ? "Rahaa ATM" : null),
+      label: (s) => (walking(s) && this.machineNear(s, "atm") ? "Use the Rahaa ATM" : null),
       aim: (s) => {
         const m = this.machineNear(s, "atm");
         return m ? aimAt(s.player.x, s.player.z, s.player.yaw, m.x, m.z) : 0;
@@ -462,7 +462,7 @@ export class ThingsGlue {
         if (!walking(s)) return null;
         const m = this.machineNear(s, "vend");
         if (!m) return null;
-        return s.things?.jam?.id === m.id ? "Thump it" : "Vending machine";
+        return s.things?.jam?.id === m.id ? "Thump the vending machine" : "Use the vending machine";
       },
       aim: (s) => {
         const m = this.machineNear(s, "vend");

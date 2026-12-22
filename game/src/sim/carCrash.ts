@@ -499,7 +499,7 @@ export function callTow(s: SimState): void {
   const v = towTarget(s);
   if (!v) return toast(s, "Nothing to tow: none of your vehicles is damaged. Yet.", "info");
   const fee = towFee(v);
-  if (s.stats.money < fee) return toast(s, `Hinaus-Pertti wants €${fee} up front. You have €${Math.round(s.stats.money)}.`, "bad");
+  if (s.stats.money < fee) return toast(s, `Hinaus-Pertti wants €${fee} up front. You have €${Math.floor(s.stats.money)}.`, "bad");
   s.stats.money -= fee;
   d.tow = { id: v.id, t: 25, fee };
   toast(s, `Hinaus-Pertti: "Joo. Ten minutes." (€${fee}) He'll fix your ${v.name} wherever it is${v.flip ? ", wheels down" : ""}.`, "info");

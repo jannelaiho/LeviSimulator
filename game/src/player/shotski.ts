@@ -297,7 +297,7 @@ export class ShotSkiGlue {
       where: "both",
       label: (s) => {
         const a = this.againHere(s);
-        return a ? `Toinen kierros? Another shot ski (€${glassPrice(s, this.o.simWorld) * a.slots})` : null;
+        return a ? `Order another shot ski (toinen kierros, €${glassPrice(s, this.o.simWorld) * a.slots})` : null;
       },
       run: (s) => {
         const a = this.againHere(s);

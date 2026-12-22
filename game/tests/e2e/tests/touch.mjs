@@ -126,6 +126,7 @@ try {
   check(await until(page, () => document.querySelector(".snd-panel.show"), null, 3000), "Settings opens from the menu");
   await hands.tap(await center(".snd-x"));
   check(await until(page, () => !document.querySelector(".snd-panel.show"), null, 3000), "its own button closes Settings");
+  await until(page, () => document.querySelector(".tc-jump")?.offsetParent, null, 3000);
 
   const jb = await center(".tc-jump");
   if (check(!!jb, "JUMP on screen")) {

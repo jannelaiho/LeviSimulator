@@ -1,5 +1,5 @@
 import { RadialWheel, type WheelGeometry, type WheelSlot } from "./radialWheel";
-import { choiceKey, layoutChoices, stepSlot } from "./choiceLayout";
+import { choiceKey, layoutChoices, refusal, stepSlot } from "./choiceLayout";
 import { keysHint, type WheelNode } from "./wheelKeys";
 import { stripEmoji } from "./theme";
 
@@ -37,6 +37,8 @@ export interface ChoiceSpec<C extends Choice = Choice> {
   onLeave?(): void;
 }
 
+const REFUSED_MS = 2500;
+
 export interface ChoiceHooks {
   shown(spec: ChoiceSpec): void;
   opened(): void;
@@ -49,7 +51,7 @@ const CSS = `
 .rwheel.choice .slot{container-type:inline-size;width:var(--sw,110px);margin:0 0 0 calc(var(--sw,110px) / -2);transform:translateY(-50%)}
 .rwheel.choice .hub{padding:1px;background-clip:content-box;box-shadow:none}
 .rwheel.choice .slot.side:not(.long){width:var(--side);margin-left:calc(var(--side) / -2)}
-.rwheel.choice .slot .lb{font:600 15px/1.05 var(--f-display);overflow-wrap:anywhere;padding-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rwheel.choice .slot .lb{font:600 15px/1.05 var(--f-display);overflow-wrap:anywhere;padding-top:1px;padding-bottom:.15em;margin-bottom:-.15em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rwheel.choice .slot .sb{font:600 12px/1.15 var(--f-body);color:var(--sign);margin-top:3px}
 .rwheel.choice .slot.sel .sb{color:var(--ink)}
 .rwheel.choice .slot.off .sb{color:inherit}
@@ -93,6 +95,7 @@ export class ChoiceWheel {
   private ring: Ring[] = [];
   private shownIds: string[] = [];
   private keyed = false;
+  private refusedUntil = 0;
   private dirty = false;
   private money = Number.NaN;
   private geo: WheelGeometry = { w: DESKTOP_MAX, h: DESKTOP_MAX, hubW: DESKTOP_MAX * HUB, hubH: DESKTOP_MAX * HUB, rx: 180, ry: 180 };
@@ -109,6 +112,7 @@ export class ChoiceWheel {
     }
     this.w = new RadialWheel(parent, "", "", { cls: "choice", hover: true, maxArcDeg: HIGHLIGHT_MAX_DEG });
     this.w.onClick = (i) => this.choose(i);
+    this.w.onOffClick = (i) => this.refuse(i);
     this.w.onCentre = () => this.back(true);
     addEventListener("resize", () => this.spec && this.place());
   }
@@ -152,14 +156,21 @@ export class ChoiceWheel {
     const s = this.spec;
     if (!s) return;
     if (s.keep && !s.keep()) return this.end(true);
-    if (s.rebuild && Math.round(money) !== Math.round(this.money)) this.dirty = true;
+    if (s.rebuild && Math.floor(money) !== Math.floor(this.money)) this.dirty = true;
     this.money = money;
+    if (this.refusedUntil && performance.now() > this.refusedUntil) {
+      const at = this.w.selected;
+      const keyed = this.keyed;
+      this.retitle();
+      this.w.highlight(at);
+      this.keyed = keyed;
+    }
     if (this.dirty && s.rebuild) {
       this.dirty = false;
       s.choices = s.rebuild();
       this.relayout(true);
     }
-    const foot = s.wallet ? `You have €${Math.round(money)}` : "";
+    const foot = s.wallet ? `You have €${Math.floor(money)}` : "";
     if (this.w.foot !== foot) {
       this.w.foot = foot;
       this.w.highlight(this.w.selected);
@@ -179,6 +190,7 @@ export class ChoiceWheel {
     switch (k.a) {
       case "pick":
         if (this.w.digit(code) >= 0) this.choose(k.i);
+        else this.refuse(k.i);
         break;
       case "step": {
         const i = stepSlot(
@@ -291,14 +303,15 @@ export class ChoiceWheel {
     });
   }
 
-  private retitle(): void {
+  private retitle(why = ""): void {
     const s = this.spec!;
+    this.refusedUntil = 0;
     const touch = document.documentElement.classList.contains("touch");
     const g = this.grp ? this.groupNode(this.grp) : null;
     const canBack = !!g || !!s.onBack;
     const n = this.ring.length;
     const hint = touch ? (canBack ? "Tap here to go back" : "Tap to choose") : `${keysHint(n)}${canBack ? " · Esc back" : " · E leave"}`;
-    this.w.retitle(g ? `${stripEmoji(s.title)} › ${g.label}` : stripEmoji(s.title), hint, s.idle ?? "…");
+    this.w.retitle(g ? `${stripEmoji(s.title)} › ${g.label}` : stripEmoji(s.title), hint, why || (s.idle ?? "…"));
     if (this.keyed && this.w.selected < 0) this.keyed = false;
   }
 
@@ -323,6 +336,13 @@ export class ChoiceWheel {
     if (this.spec !== s) return;
     if (s.stay && !s.leaves?.(c)) this.dirty = true;
     else this.end(false);
+  }
+
+  private refuse(j: number): void {
+    const r = this.ring[j];
+    if (!this.spec || !r || !this.slotOff(j)) return;
+    this.retitle(refusal(this.spec.choices[r.choice], this.money));
+    this.refusedUntil = performance.now() + REFUSED_MS;
   }
 
   private back(hub: boolean): void {

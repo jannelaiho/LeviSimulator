@@ -25,7 +25,7 @@ const CSS = `
 .ac-owed .h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 6px 4px 8px;background:#b8860b;color:#fff;font:600 13px/1 var(--f-display);}
 .ac-o{display:flex;align-items:center;gap:8px;padding:4px 8px;border-top:1px solid rgba(35,42,51,.09);min-height:44px;box-sizing:border-box}
 .ac-o .n{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.ac-o .n b{font:600 14px/1.1 var(--f-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-o .n b{padding-bottom:.15em;margin-bottom:-.15em;font:600 14px/1.1 var(--f-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ac-o .n small{font-size:11.5px;opacity:.85}
 .ac-btn{all:unset;box-sizing:border-box;cursor:pointer;flex:none;min-height:36px;min-width:64px;padding:9px 12px;border-radius:10px;background:#232a33;color:#f2f4f6;font:600 14px/1 var(--f-display);text-align:center}
 .ac-btn:hover,.ac-btn:focus-visible{background:#3a4552;color:#fff}

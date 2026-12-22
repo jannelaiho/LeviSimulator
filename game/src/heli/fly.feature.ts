@@ -10,6 +10,7 @@ import { crash } from "../sim/crashState";
 import type { SimState } from "../sim";
 import { TOUCH } from "../ui/device";
 import { touchPad } from "../ui/touch";
+import { FLY_FARE } from "./fares";
 import { buildHelicopter, SKID_Y } from "./model";
 import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S, stepFlight } from "./pilot";
 import { SEAT_LIFT } from "./seats";
@@ -33,8 +34,6 @@ declare module "../features/context" {
   }
 }
 
-/** euros to rent it for one flight: dearer than the ride, because nobody else is liable */
-export const FLY_FARE = 260;
 /** euros the company bills for a hard landing, taken from what the player has on them */
 export const REPAIR_BILL = 400;
 /** the most intoxication the pilot will rent to */

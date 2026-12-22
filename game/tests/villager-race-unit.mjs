@@ -68,17 +68,19 @@ const race = (course, seed, { falls = false, extra, lineUpOnly = false, dx = 0, 
   const bodies = () => skiers.skiers.filter((s) => s.active && s.racer);
   let t = 0;
   let popped = 0;
+  let through = 0;
   const known = new Set();
   for (; t < 60 && field.some((e) => e.racer.phase !== "ready"); t += DT) {
     skiers.update(c);
     for (const s of bodies()) {
       if (!known.has(s) && seen(c, s)) popped++;
       known.add(s);
+      if (s.racer.phase === "come" && world.collide(new M.Vector3(s.x, 0, s.z), 0.2)) through++;
     }
   }
   const gathered = t;
   const grid = bodies().map((s) => ({ x: s.x, z: s.z }));
-  if (lineUpOnly) return { called, gathered, popped, grid };
+  if (lineUpOnly) return { called, gathered, popped, through, grid };
   extra?.(skiers, field);
   const end = course.pts.at(-1);
   Object.assign(c, { px: end[0] + 25, pz: end[1], pmode: "walk" });
@@ -194,6 +196,24 @@ for (const [course, seed] of [
       }
   check(appeared === 0, "nor makes them appear in view");
   check(late.length < runs * 0.01, `standing aside and looking elsewhere does not make them late (${late.length} of ${runs}: ${[...new Set(late)]})`);
+}
+
+{
+  const course = courses.find((c) => c.id === "piste1378406772");
+  const late = [];
+  let through = 0;
+  for (let dx = -24; dx <= 24; dx += 8)
+    for (let dz = -24; dz <= 24; dz += 8) {
+      if (Math.hypot(dx, dz) > 25) continue;
+      const r = race(course, 7 + dx * 50 + dz, { lineUpOnly: true, dx, dz });
+      if (r.gathered >= 25) late.push(`${dx},${dz}`);
+      through += r.through;
+    }
+  check(
+    late.length === 0,
+    `where a building stands beside the start they walk round it, wherever the player waits${late.map((l) => ` (late at ${l})`).join("")}`,
+  );
+  check(through === 0, "and through nothing on the way");
 }
 
 {

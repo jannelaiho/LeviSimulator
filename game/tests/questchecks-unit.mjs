@@ -34,6 +34,8 @@ const CASES = [
   ["molkky", "open", [ME, 1, 0, 0, "A", 0, 0], outdoors, [8, 1, 0, 0, "A", 0, 0]],
   ["molkky", "mark", [ME, 1, 0, 0, 0, 0, 0], outdoors, inBar, far, unseen, [ME, 1, 0, 0, 0, 0]],
   ["icefish", "mark", [0, 0], outdoors, inBar, far, [0]],
+  ["fishnet", "mark", [0, 0, 3], outdoors, inBar, far, unseen, [0, 0], [0, 0, 64], [0, 0, 3, 1], [1001, 0, 3]],
+  ["fishnet", "done", [0, 0, 2, 900], outdoors, inBar, far, unseen, [0, 0, 2], [0, 0, 16, 900], [0, 0, 2, 0], [0, 0, 2, 50_001]],
   ["tours", "prog", [40, 1], outdoors, inBar, unseen, [40, 2]],
   ["snowball", "pass", [4, 0, 0, 1], outdoors, inBar, far, [4, 0, 0, 41]],
   ["lumisota", "join", [1, 0, 1], outdoors, inBar, unseen, [1, 2, 1]],
@@ -43,6 +45,7 @@ const CASES = [
   ["heli", "mark", [0, 0, 0], outdoors, far, unseen, [0, 0, 4096]],
   ["heli", "mark", [0, 0, 0], { a: { ...inBar.a, out: [0, 0] } }, { a: { ...inBar.a, out: [9e6, 0] } }],
   ["hands", "pass", [1, 1, -1, 0], outdoors, unseen, [0, 1, -1, 0]],
+  ["prizedeer", "prog", [1, 5, "TmFsbGU"], unseen, [1, 5], [9, 5, "TmFsbGU"], [1, 5, "PGI-"]],
 ];
 
 for (const [qid, op, data, sender, ...refused] of CASES) {

@@ -49,7 +49,7 @@ const PHRASES: [RegExp, string][] = [
   [/\bT mutes/g, "MUTE mutes"],
   [/Press (?:T|Enter) to chat/g, "Chat is in the menu"],
   [/Enter to chat, Esc to cancel/g, "chat is in the menu"],
-  [/\bT to chat/g, "chat is in the menu"],
+  [/\bEnter to chat/g, "chat is in the menu"],
   [/\bM(?=:| [→·])/g, "Map"],
   [/\bClick\b(?!\.)/g, "Tap"],
   [/\bclick\b/g, "tap"],

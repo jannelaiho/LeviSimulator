@@ -122,8 +122,6 @@ export default defineFeature("gameMenu", {
     // the browser drops the mouse capture when the window loses focus too, and that must not open the menu
     let blurAt = -Infinity;
     addEventListener("blur", () => (blurAt = performance.now()));
-    let escAt = -Infinity;
-    addEventListener("keydown", (e) => e.code === "Escape" && (escAt = performance.now()), true);
 
     // Chrome spends the first Esc on freeing the mouse and never sends the key, so the game plays it back
     document.addEventListener("pointerlockchange", () => {
@@ -136,7 +134,7 @@ export default defineFeature("gameMenu", {
       setTimeout(() => {
         const leftWindow = document.hidden || !document.hasFocus() || blurAt > lostAt - 1000;
         const asked = lostAt - ctx.controls.unlockAskedAt <= 1000;
-        const escArrived = lostAt - escAt <= 1500;
+        const escArrived = lostAt - ctx.controls.escAt <= 1500;
         if (!leftWindow && !asked && !escArrived && ctx.active()) press("Escape");
       }, 150);
     });

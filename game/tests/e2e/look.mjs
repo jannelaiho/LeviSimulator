@@ -584,9 +584,10 @@ try {
   const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${scene.date ? `&date=${encodeURIComponent(scene.date)}` : ""}`;
   const url = `${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`;
   if (opt.title) {
-    await titlePictures(browser, url, outDir);
+    const errors = await titlePictures(browser, url, outDir);
+    if (errors.length) console.log(JSON.stringify({ errors }));
     await browser.close();
-    process.exit(0);
+    process.exit(errors.length ? 1 : 0);
   }
   const ctx = await browser.newContext(
     opt.phone

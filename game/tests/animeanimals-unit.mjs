@@ -4,6 +4,7 @@ import { buildArt } from "./helpers/art.mjs";
 import * as THREE from "three";
 
 const out = await buildArt({
+  external: ["three"],
   contents: `
       export { animeAnimals } from "./src/art/anime/animals.ts";
       export { beastMaterial } from "./src/npc/beast/material.ts";

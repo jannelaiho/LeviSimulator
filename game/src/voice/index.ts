@@ -891,7 +891,8 @@ export class VoiceSystem {
   }
 
   private async gathered(pc: RTCPeerConnection): Promise<void> {
-    if (pc.iceGatheringState === "complete") return;
+    // after a restart the browser still says "complete" for a moment, about the old candidates
+    if (pc.iceGatheringState === "complete" && pc.localDescription?.sdp.includes("a=candidate:")) return;
     await new Promise<void>((res) => {
       const t = setTimeout(res, GATHER_MS);
       pc.addEventListener("icegatheringstatechange", () => {

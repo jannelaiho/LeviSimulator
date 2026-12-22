@@ -147,8 +147,8 @@ function pickTech(s: SimState, w: SimWorld, inp: SimInput, style: XcStyle, deep:
   const stalled = v < 1 && x.q < 0.6;
   // tired skiers step up a hill they could stride when fresh; striding on would bring them to a halt
   const weary = (wDown || x.sinceKick < 0.9) && x.stam < 30 && (v < 1.6 || x.tech === XT.herring);
-  const steep = style === "skate" ? (weary ? 0.055 : 0.14) : weary ? 0.07 : 0.115;
-  const climbAt = steep - (x.tech === XT.herring ? (x.q < 0.6 ? 0.02 : 0.01) : 0) - (stalled ? 0.045 : 0);
+  const steep = style === "skate" ? (weary ? 0.045 : 0.14) : weary ? 0.065 : 0.115;
+  const climbAt = steep - (x.tech === XT.herring ? (x.q < 0.6 ? 0.02 : 0.01) : 0) - (stalled && !weary ? 0.045 : 0);
   const climbing = Math.max(rise, riseAhead) > climbAt;
   p.plough = inp.forward < -0.1 && v > 0.4;
   let tech: number = XT.glide;

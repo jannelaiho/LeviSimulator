@@ -23,6 +23,8 @@ export interface Actor extends Body {
   leaving?: number;
   /** another player may be watching: it does not go while only this player looks away */
   watched?: boolean;
+  /** Poses this one in its own way instead of by `act`. */
+  own?: (pose: Pose, a: Actor, time: number, speed: number) => void;
   lx?: number;
   lz?: number;
   gsp?: number;
@@ -52,6 +54,7 @@ function trackGroundSpeed(c: Ctx, a: Actor): void {
 }
 
 function actPose(pose: Pose, a: Actor, t: number, gsp: number): void {
+  if (a.own) return a.own(pose, a, t, gsp);
   switch (a.act) {
     case "walk":
       walkPose(pose, a.phase, gsp);

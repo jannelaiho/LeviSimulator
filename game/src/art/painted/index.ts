@@ -143,6 +143,7 @@ export default {
     },
     roomPlan: paintedPlan,
     lampBeat: () => LAMP_BEAT,
+    postRound: () => true,
     vehiclePart,
     parkedPart,
     sunLift: () => 0,

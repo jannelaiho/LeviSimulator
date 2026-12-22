@@ -139,6 +139,8 @@ export interface ArtValues {
   signOrder: number;
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, where its star sits, and its widest radius per metre of height. */
   squareTree: { lean(height: number): number; starY: number; girth: number };
+  /** Whether a postal carrier with a kick sled does a daily round in the village. */
+  postRound: boolean;
   /** How many of today's snowflakes are drawn, 0 to 1. */
   flakeShare: number;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */

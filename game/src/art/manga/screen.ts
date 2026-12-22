@@ -148,13 +148,16 @@ void main() {
   if ( sky ) ink = skyInk( normalize( mat3( uCam ) * v ), px );
   else {
     float flat_ = upFacing( gUv );
-    vec2 s = shape( texture2D( tColor, gUv ), dist, pg, flat_ );
+    vec4 g = texture2D( tColor, gUv );
+    vec2 s = shape( g, dist, pg, flat_ );
     ink = s.x;
     vec3 l = contour( w0, dist );
     float hair = l.y * step( 0.34, vn( pg * 0.05 + 40.0 ) );
     float cut = max( l.z, 0.9 * detail( dist ) * step( s.y, 0.5 ) );
     ink = mix( ink, 1.0, max( l.x, hair * ( 1.0 - s.x ) ) );
-    ink = mix( ink, 1.0 - s.x, max( cut * s.x, cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
+    // full light on pure black is a line somebody already drew: cutting it would leave two hollow ones
+    float drawn = step( 0.99, g.a ) * step( max( g.r, max( g.g, g.b ) ), 0.02 );
+    ink = mix( ink, 1.0 - s.x, max( cut * s.x * ( 1.0 - drawn ), cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
   }
   gl_FragColor = vec4( ink, 0.0, 0.0, 1.0 );
 }`;

@@ -32,6 +32,10 @@ type Link = ReturnType<typeof createLink>;
 const RESEND_S = 8;
 /** how long a player whose own connection is away keeps their place in a friend's game; the room holds their id a little longer */
 const AWAY_S = 25;
+/** the result of a finished game is told again this often, for as long as a friend may be away */
+const RESULT_EVERY_S = 5;
+/** a friend who asks for a seat they have and leaves at once got the stake back; one who only leaves has given it up */
+const REFUND_S = 2;
 
 const now = (): number => performance.now() / 1000;
 
@@ -53,6 +57,8 @@ function createLink(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) 
     awayAt: 0,
     id: 0,
     mine: null as OwnThrow | null,
+    result: null as { data: (number | string)[]; next: number; until: number } | null,
+    stakes: { game: "", asked: new Map<number, number>(), left: new Map<number, "refunded" | "forfeited">() },
   };
 }
 
@@ -104,13 +110,21 @@ function installMolkkyShare(w: Link): void {
     resolved: (seat, next, winner, pts) => {
       if (!w.run) return;
       const [a, b] = packPins(w.molkky.pinsNow());
-      send(w, "done", MOLKKY_QID, [w.net.selfId, w.run, seat, a, b, packSeats(w.molkky.seatsNow().seats), resultCode(next, winner), pts]);
+      const g = w.molkky.seatsNow();
+      const data = [w.net.selfId, w.run, seat, a, b, packSeats(g.seats), resultCode(next, winner), pts];
+      send(w, "done", MOLKKY_QID, data);
+      const t = now();
+      if (winner !== -1 && (g.friends[0] || g.friends[1])) w.result = { data, next: t + RESULT_EVERY_S, until: t + AWAY_S + RESULT_EVERY_S };
     },
     ended: () => {
       const g = w.follow.game;
       if (w.molkky.guest && g) send(w, "leave", MOLKKY_QID, [g.host, g.run]);
       else if (w.run) send(w, "leave", MOLKKY_QID, [w.net.selfId, w.run]);
       w.run = 0;
+    },
+    staked: (friend) => {
+      const left = w.stakes.left.get(friend);
+      return left === "forfeited" || (left !== "refunded" && w.net.remotes.map.has(friend));
     },
   };
 }
@@ -151,8 +165,42 @@ function missedRound(w: Link, g: HeardGame): boolean {
   return false;
 }
 
+function leaveUnpaid(w: Link, g: HeardGame): void {
+  send(w, "join", MOLKKY_QID, [g.host, g.run]);
+  send(w, "leave", MOLKKY_QID, [g.host, g.run]);
+}
+
+function noteStake(w: Link, id: number, op: string, data: unknown[]): void {
+  const st = w.stakes;
+  const [host, run] = w.molkky.hosting ? [w.net.selfId, w.run] : [w.follow.game?.host, w.follow.game?.run];
+  if (data[0] !== host || data[1] !== run) return;
+  const game = `${host}:${run}`;
+  if (st.game !== game) {
+    st.game = game;
+    st.asked.clear();
+    st.left.clear();
+  }
+  if (id === data[0] || (op !== "join" && op !== "leave") || st.left.has(id)) return;
+  if (op === "join") st.asked.set(id, now());
+  else st.left.set(id, now() - (st.asked.get(id) ?? -99) < REFUND_S ? "refunded" : "forfeited");
+}
+
+function tellResult(w: Link, t: number): void {
+  const r = w.result;
+  if (!r || t < r.next) return;
+  if (r.data[0] !== w.net.selfId) {
+    w.result = null;
+    return;
+  }
+  r.next = t + RESULT_EVERY_S;
+  send(w, "done", MOLKKY_QID, r.data);
+  send(w, "leave", MOLKKY_QID, [r.data[0], r.data[1]]);
+  if (t >= r.until) w.result = null;
+}
+
 function onMolkky(w: Link, id: number, nick: string, op: string, data: unknown[]): void {
   if (id === w.net.selfId) return;
+  noteStake(w, id, op, data);
   if (data[0] === w.net.selfId) return w.run && data[1] === w.run ? toMyGame(w, id, nick, op, data) : undefined;
   const before = w.follow.game;
   // a game is announced by a host standing at the pitch, so nobody can fake one from across the map
@@ -171,11 +219,10 @@ function onMolkky(w: Link, id: number, nick: string, op: string, data: unknown[]
       if (w.molkky.guest) w.molkky.guestRoster(g, names(w, g), missedRound(w, g));
       else if (w.askedHost === g.host && w.askedRun === g.run && w.follow.mySeat() >= 0) {
         w.askedHost = w.askedRun = 0;
-        if (w.molkky.active || distToPitch(w, p.x, p.z) > JOIN_M * 1.5 || !w.molkky.joinGame(g, w.follow.mySeat(), names(w, g)))
-          send(w, "leave", MOLKKY_QID, [g.host, g.run]);
+        if (w.molkky.active || distToPitch(w, p.x, p.z) > JOIN_M * 1.5 || !w.molkky.joinGame(g, w.follow.mySeat(), names(w, g))) leaveUnpaid(w, g);
       } else if (w.follow.keepsMySeat()) {
         // the host went quiet for so long that we took our stake back, and now it is back and still waiting for us
-        send(w, "leave", MOLKKY_QID, [g.host, g.run]);
+        leaveUnpaid(w, g);
       }
       return;
     }
@@ -260,6 +307,7 @@ function frame(w: Link): void {
     }
   }
   w.id = w.net.selfId;
+  tellResult(w, t);
   if (w.molkky.hosting) {
     if (!w.run) w.run = 1 + Math.floor(Math.random() * 999_999);
     if (t - w.lastOpen >= OPEN_EVERY_S) sendOpen(w);

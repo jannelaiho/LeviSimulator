@@ -35,6 +35,8 @@ export interface MolkkyShareOut {
   threw(seat: number, yaw: number, power: number, from: THREE.Vector3): void;
   resolved(seat: number, next: number, winner: number, pts: number): void;
   ended(): void;
+  /** whether this friend's stake is still in the pot */
+  staked(friend: number): boolean;
 }
 
 const ROWS = [
@@ -763,11 +765,19 @@ export class Molkky implements Minigame {
     this.share?.resolved(seat, this.turn, -1, pts);
   }
 
+  private pot(): number {
+    let stakes = this.players.length;
+    this.players.forEach((p, i) => {
+      if (p.friend && i !== this.mySeat && p.misses < 3 && this.share && !this.share.staked(p.friend)) stakes--;
+    });
+    return this.bet * stakes;
+  }
+
   private finish(winner: number, seat: number, pts: number): void {
     this.phase = "end";
     this.waitT = 3.2;
     const won = winner === this.mySeat;
-    const pot = this.bet * this.players.length;
+    const pot = this.pot();
     this.msg = won
       ? `EXACTLY 50! You win${pot ? ` the €${pot} pot` : ""}. Kaija claps with her mittens.`
       : winner >= 0
@@ -911,7 +921,7 @@ export class Molkky implements Minigame {
     this.ui.extra.innerHTML = `<table><tr><td></td><td>score</td><td>misses</td></tr>${rows}</table>`;
     this.ui.msg.textContent = this.phase === "aim" && !this.msg ? "Your throw." : this.msg;
     if (this.guest && this.phase === "aim") this.ui.msg.textContent = `${this.msg ? `${this.msg} ` : ""}Your throw.`;
-    this.ui.help.innerHTML = this.bet ? `Pot €${this.bet * this.players.length} · ` : "";
+    this.ui.help.innerHTML = this.bet ? `Pot €${this.pot()} · ` : "";
     this.ui.help.innerHTML += onTouch("Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit");
     const g = this.ui.g;
     const W = 320,

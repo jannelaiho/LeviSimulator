@@ -12,7 +12,7 @@ const { values: opt, positionals } = parseArgs({
   options: {
     room: { type: "string", multiple: true },
     gfx: { type: "string", default: "high" },
-    style: { type: "string", default: "today" },
+    style: { type: "string" },
     size: { type: "string", default: "800x450" },
     flags: { type: "string", default: "" },
     empty: { type: "boolean", default: false },
@@ -40,7 +40,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => (m.type() === "error" || m.text().startsWith("[flags] unknown")) && errors.push(m.text().slice(0, 600)));
-  const query = new URLSearchParams({ style: opt.style, ...(opt.flags && { flags: opt.flags }) });
+  const query = new URLSearchParams({ ...(opt.style && { style: opt.style }), ...(opt.flags && { flags: opt.flags }) });
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/rooms.html?${query}`);
   await Promise.race([
     page.waitForSelector("body[data-ready]", { state: "attached", timeout: 60000 }),

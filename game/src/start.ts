@@ -4,7 +4,7 @@ import { TOUCH } from "./ui/device";
 
 // main.ts pulls in modules that build shaders and colours as they load, so the art style must be in place first.
 void loadArtStyle(TOUCH)
-  .then(() => import("./main"))
+  .then((ready) => ready && import("./main"))
   .catch((e) => {
     window.firstLoadFailed?.();
     throw e;

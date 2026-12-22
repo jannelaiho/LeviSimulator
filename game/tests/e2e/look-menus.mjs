@@ -1,4 +1,4 @@
-// Menu pictures: every common menu and HUD state, on desktop and phone, in every art style, with the layout faults of each.
+// Menu pictures: every common menu and HUD state, on desktop and phone, in every art style players can pick, with the layout faults of each.
 //   sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs <out dir> [--style today|<id>]... [--device desktop|phone]... [--only state]... [--base url]
 // Without --base it builds the game and serves it offline itself. Writes <style>/<device>-<state>.jpg, index.html and report.md.
 // Exits 1 when a state could not be opened or the page logged an error; layout faults alone do not fail the run.
@@ -19,7 +19,8 @@ const DEVICES = {
 };
 const SQUARE = { x: -1336.5, z: -1662 };
 
-const styleIds = [...fs.readFileSync(path.join(GAME, "src/art/styles.ts"), "utf8").matchAll(/\{ id: "(\w+)", name:/g)].map((m) => m[1]);
+const styleLines = [...fs.readFileSync(path.join(GAME, "src/art/styles.ts"), "utf8").matchAll(/\{ id: "(\w+)", name: "[^"]+", ready: (\w+)/g)];
+const styleIds = styleLines.map((m) => m[1]);
 
 // the phone's own list, so a new app is pictured too and none is asked for that the phone does not have
 const appUnion = /^type App =([^;]+);/m.exec(fs.readFileSync(path.join(GAME, "src/player/phone.ts"), "utf8"))?.[1];
@@ -36,7 +37,7 @@ const { values: opt, positionals } = parseArgs({
   },
 });
 const out = positionals[0];
-const styles = opt.style ?? ["today", ...styleIds];
+const styles = opt.style ?? styleLines.filter((m) => m[2] === "true").map((m) => m[1]);
 const devices = opt.device ?? Object.keys(DEVICES);
 async function serve() {
   const child = spawn("sh", ["tests/e2e/look-serve.sh"], { cwd: GAME, stdio: ["ignore", "pipe", "inherit"] });

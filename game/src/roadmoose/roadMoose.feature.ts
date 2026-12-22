@@ -3,6 +3,7 @@ import { seedDay, seedT, type Happening } from "../events/schedule";
 import { defineFeature } from "../features/context";
 import { CatchNews } from "../huskyrun/share";
 import { F } from "../net/protocol";
+import { Witness, type Players } from "../net/witness";
 import { MOOSE_CALM_SPEED, MOOSE_THREAT, type Moose, type MooseHerd } from "../npc/moose";
 import { hash01 } from "../npc/rng";
 import { ROADMOOSE_QID, validRoadMoose } from "./proto";
@@ -24,6 +25,8 @@ const SHOWN_R = 140;
 const STAY_R = 45;
 /** somebody who says it was calmed must be this near the spot for it to pay */
 const SAY_R = 200;
+/** game minutes: who comes to the event later than this may have missed who was near the moose */
+const SAW_START = 1;
 const HELP_MIN_SECS = 1.5;
 /** the news goes on without whoever told it first: the lowest id left takes over after this long, plus a second per id */
 const SILENT_SECS = 20;
@@ -59,12 +62,17 @@ interface Deps {
   self: () => number;
   /** the room last joined, "" when none was */
   room: () => string;
+  players: () => Players;
+  /** real seconds, running on while the game does not */
+  clock: () => number;
   /** `lead` is the id of the friend who calmed it, or 0 when it was this player */
   pay: (eur: number, lead: number) => void;
 }
 
 export class RoadMooseGlue {
   private readonly news = new CatchNews();
+  /** whoever runs the moose may stand well away from it, so only those out of earshot are doubted */
+  private readonly witness = new Witness(SAY_R);
   private told: Told | null = null;
   private live: Happening | null = null;
   private entered = "";
@@ -110,7 +118,8 @@ export class RoadMooseGlue {
     this.live = h;
     if (this.mine && (!h || now >= h.end - END_SLACK || !this.mine.active)) this.letGo();
     if (!h) return;
-    if (this.entered !== h.id) this.enter(h);
+    if (this.entered !== h.id) this.enter(h, now);
+    this.watch(h);
     if (indoors) {
       // nobody sees it now, so it must not decide anything for the others
       if (this.mine) this.o.herd.retire(this.mine);
@@ -138,8 +147,15 @@ export class RoadMooseGlue {
     } else this.over(h);
   }
 
-  private enter(h: Happening): void {
+  private watch(h: Happening): void {
+    // the others stay where they were last seen while the connection is down
+    if (!this.o.self()) this.witness.missedSome();
+    this.witness.watch(this.o.players(), this.o.clock(), h.x, h.z);
+  }
+
+  private enter(h: Happening, now: number): void {
     this.entered = h.id;
+    this.witness.start(this.o.clock(), now - h.start < SAW_START);
     this.calm.clear();
     const [id, room, led, ...rest] = loadClaimed(OVER_KEY).split("|");
     if (id === h.id || this.claimed === h.id) this.over(h);
@@ -214,9 +230,9 @@ export class RoadMooseGlue {
   }
 
   /** Another player's moose has gone. `near`: they are by the spot, so their word is good for the pay too. */
-  heard(day: number, lead: number, near: boolean): void {
+  heard(from: number, day: number, lead: number, near: boolean): void {
     const h = this.live;
-    if (!h || seedDay(h) !== day) return;
+    if (!h || seedDay(h) !== day || this.witness.neverNear(from, this.o.clock())) return;
     this.over(h);
     this.letGo();
     if (this.told?.data[0] !== day || this.told.room !== this.o.room()) this.tell(h, { data: [day, lead], led: false, room: this.o.room() });
@@ -290,6 +306,8 @@ export default defineFeature("roadMoose", {
       },
       self: () => (net.client.isOnline ? net.selfId : 0),
       room: () => room,
+      players: () => net.remotes.map,
+      clock: () => performance.now() / 1000,
       pay: (eur, lead) =>
         ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: lead ? HELPER_LINE(nickOf(lead), eur) : MOOSE_LINE(eur), kind: "good" } }),
     });
@@ -301,7 +319,7 @@ export default defineFeature("roadMoose", {
       if (qid !== ROADMOOSE_QID) return prevQ?.(id, nick, op, qid, data);
       if (id === net.selfId || !today || !validRoadMoose(op, data)) return;
       const from = net.remotes.map.get(id)?.cur;
-      glue.heard(data[0], data[1], !!from && Math.hypot(from.x - today.x, from.z - today.z) < SAY_R);
+      glue.heard(id, data[0], data[1], !!from && Math.hypot(from.x - today.x, from.z - today.z) < SAY_R);
     };
     const gather = (): void => {
       const list = net.remotes.list;

@@ -7,15 +7,15 @@ export * from "./src/ownsled/rules.ts";
 export * from "./src/ownsled/paints.ts";
 export * from "./src/ownsled/spot.ts";
 export * from "./src/ownsled/share.ts";
-export { standClear } from "./src/ownsled/parked.ts";
+export { ParkedSleds, standClear } from "./src/ownsled/parked.ts";
 export { ownersKit } from "./src/ownsled/kit.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
-export { CABINS, BUY_PRICE } from "./src/cabins/catalogue.ts";
+export { CABINS, BUY_PRICE, cabinOf } from "./src/cabins/catalogue.ts";
 export { drawnDoor } from "./src/cabins/door.ts";
 export { validQuest } from "./src/net/protocol.ts";
 export { applyDriveCommand, driveOf, currentVehicle } from "./src/sim/vehicle.ts";
 export { newState, serialize, deserialize, day } from "./src/sim/state.ts";
-export { Color } from "three";
+export { Color, Scene } from "three";
 `);
 
 let bad = 0;
@@ -39,6 +39,9 @@ const owner = () => {
   const s = fresh();
   g.buySled(s, "cabin1", 1, HOME, flat);
   return s;
+};
+const clock = (s, day, hour) => {
+  s.time = day * 1440 + hour * 60;
 };
 const tomorrow = (s) => {
   s.time += 1440;
@@ -98,6 +101,74 @@ const away = (s) => {
   g.keepSled(s, spotOf, flat);
   ok(g.ownVehicle(s).x === 900, "a sled ridden past midnight counts as used today");
 }
+{
+  const s = fresh();
+  clock(s, 3, 20);
+  g.buySled(s, "cabin1", 1, HOME, flat);
+  g.ownVehicle(s).x = 900;
+  s.player.x = 905;
+  s.interior = { id: "v12" };
+  s.player.mode = "inside";
+  clock(s, 4, 0.1);
+  ok(!g.keepSled(s, spotOf, flat) && g.ownVehicle(s).x === 900, "midnight in a bar does not take the sled from the door");
+  clock(s, 4, 7);
+  ok(!g.keepSled(s, spotOf, flat) && g.ownVehicle(s).x === 900, "nor does the morning while the player is still in there");
+  s.player.x = 10;
+  ok(g.keepSled(s, spotOf, flat) && g.standsAt(s, HOME), "it comes home while the player sleeps in the cabin");
+}
+for (const [what, harm] of [
+  ["wrecked", { damage: 80 }],
+  ["flipped", { flip: { rest: true } }],
+]) {
+  const s = owner();
+  Object.assign(g.ownVehicle(s), harm);
+  tomorrow(s);
+  g.keepSled(s, spotOf, flat);
+  ok(g.ownVehicle(s).damage > 0 || g.ownVehicle(s).flip, `${what} at the cabin: not mended before the player's eyes`);
+  away(s);
+  g.keepSled(s, spotOf, flat);
+  ok(g.ownVehicle(s).damage === 0 && !g.ownVehicle(s).flip, `${what} at the cabin: sound again the next morning`);
+}
+{
+  const s = owner();
+  const v = g.ownVehicle(s);
+  v.x = 900;
+  g.driveOf(s).tow = { id: v.id };
+  const money = s.stats.money;
+  ok(g.fetchSled(s, "cabin1", HOME, flat).why === "towed" && s.stats.money === money, "a sled already being towed is not paid for twice");
+  tomorrow(s);
+  away(s);
+  ok(!g.keepSled(s, spotOf, flat) && g.ownVehicle(s) === v, "nor taken home from under the tow truck");
+  g.driveOf(s).tow = null;
+  g.driveOf(s).current = v.id;
+  ok(g.fetchSled(s, "cabin1", HOME, flat).why === "owned" && s.stats.money === money, "nor fetched from under its rider");
+  g.driveOf(s).current = -1;
+  g.driveOf(s).vehicles.push({ id: 99, kind: "car", x: 1, z: 1 });
+  ok(g.fetchSled(s, "cabin1", HOME, flat).why === "blocked" && s.stats.money === money, "a car on the place blocks the fetch and takes no money");
+  g.driveOf(s).vehicles = g.driveOf(s).vehicles.filter((q) => !q.own);
+  g.keepSled(s, spotOf, flat);
+  s.events = [];
+  tomorrow(s);
+  g.keepSled(s, spotOf, flat);
+  g.keepSled(s, spotOf, flat);
+  ok(!g.ownVehicle(s) && s.events.length === 1, "a blocked place is told once a morning");
+  g.driveOf(s).vehicles = [];
+  tomorrow(s);
+  ok(g.keepSled(s, spotOf, flat) && g.standsAt(s, HOME), "and the sled comes the morning after it is free");
+}
+for (const [i, q] of g.SLED_PAINTS.entries()) {
+  const s = fresh();
+  g.buySled(s, "cabin1", i, HOME, flat);
+  const bought = g.ownVehicle(s).color;
+  g.driveOf(s).vehicles = [];
+  tomorrow(s);
+  away(s);
+  g.keepSled(s, spotOf, flat);
+  g.keepSled(s, spotOf, flat);
+  const back = g.deserialize(g.serialize(s));
+  g.cleanSled(back);
+  ok(bought === q.hex && g.ownVehicle(back).color === q.hex, `${q.name} stays ${q.name}`);
+}
 for (const [what, lose] of [
   ["sunk", (s) => (g.driveOf(s).vehicles = [])],
   ["impounded", (s) => (g.ownVehicle(s).impounded = true)],
@@ -143,11 +214,20 @@ for (const [what, lose] of [
   back.drive.vehicles.push({ ...g.ownVehicle(back), id: 77 });
   g.cleanSled(back);
   ok(back.drive.vehicles.filter((v) => v.own).length === 1, "a doubled sled in a save is thrown out");
-  for (const junk of [{ v: 1, paint: 44, cabin: "cabin1", day: 1 }, { v: 1, paint: 0, cabin: "x", day: 1 }, { v: 1, paint: 0, cabin: "cabin1" }, 7, null]) {
+  for (const junk of [7, null, [], "sled"]) {
     const q = owner();
     q.ownSled = junk;
     g.cleanSled(q);
-    ok(!g.sledOf(q) && !g.ownVehicle(q), `a broken save field is dropped: ${JSON.stringify(junk)}`);
+    ok(!g.sledOf(q) && !g.ownVehicle(q), `an unreadable record is dropped: ${JSON.stringify(junk)}`);
+  }
+  for (const patch of [{ paint: 44 }, { paint: "x" }, { cabin: "x" }, { cabin: 3 }, { day: undefined }, { v: 2 }]) {
+    const q = owner();
+    g.cabinOf(q).owned.push("cabin3");
+    Object.assign(q.ownSled, patch);
+    g.cleanSled(q);
+    const o = g.sledOf(q);
+    const whole = o && o.v === 1 && Number.isFinite(o.day) && g.ownVehicle(q)?.color === g.SLED_PAINTS[o.paint].hex;
+    ok(whole && o.cabin === ("cabin" in patch ? "cabin3" : "cabin1"), `one damaged value does not cost the sled: ${Object.keys(patch)}`);
   }
   const old = fresh();
   delete old.drive;
@@ -198,6 +278,22 @@ for (const [what, lose] of [
   share.welcome();
   share.tick(null, 1800);
   ok(sent.map((m) => m[0]).join() === "join,leave", "a sled ridden off during a dropout is taken away afterwards");
+  share.tick(here, 1900);
+  sent.length = 0;
+  share.receive(9, "prog", g.encodeSled(here), 0);
+  share.welcome();
+  ok(share.others.size === 0, "a new connection starts from an empty list");
+  share.tick(here, 2000);
+  ok(sent.map((m) => m[0]).join() === "join,prog", "a parked sled is told again after a dropout");
+  share.tick(null, 2100);
+  sent.length = 0;
+  share.welcome();
+  share.tick(null, 2200);
+  ok(sent.map((m) => m[0]).join() === "join,leave", "a leave lost in a dying connection is sent again");
+  sent.length = 0;
+  share.welcome();
+  share.tick(here, 2300, true);
+  ok(sent.map((m) => m[0]).join() === "join", "a sliding sled holds back its place but not the question");
   share.receive(5, "prog", g.encodeSled(here), 0);
   share.receive(6, "prog", [1, 2], 0);
   ok(share.others.size === 1 && share.others.get(5).x === 1, "a friend's place is kept, a broken one is not");
@@ -209,9 +305,27 @@ for (const [what, lose] of [
 {
   const p = { x: 0, z: 0, yaw: 0, paint: 0 };
   const taken = [{ x: 0, z: 0 }];
-  const a = g.standClear(p, taken);
-  const b = g.standClear(p, [...taken, a]);
+  const open = () => true;
+  const a = g.standClear(p, taken, open);
+  const b = g.standClear(p, [...taken, a], open);
   ok(Math.hypot(a.x, a.z) > 1.5 && Math.hypot(b.x - a.x, b.z - a.z) > 1.5, "sleds of friends who share a cabin stand side by side");
+  ok(g.standClear(p, taken, (x) => x < 0.5).x < -1, "with a wall on one side the friend's sled takes the other");
+
+  const scene = new g.Scene();
+  const parked = new g.ParkedSleds(scene, flat, open);
+  const others = new Map([5, 6].map((id) => [id, { ...p }]));
+  const riding = new Set();
+  const show = (mine) => parked.refresh(others, mine, 0, 0, 12, (id) => riding.has(id));
+  const places = () => scene.children[0].children.map((m) => m.position.x.toFixed(1)).sort();
+  show(p);
+  const shown = places();
+  ok(shown.length === 2 && new Set([...shown, "0.0"]).size === 3, "two friends' sleds and mine stand on three places");
+  show(null);
+  ok(places().join() === shown.join(), "riding off does not make a friend's sled jump into the free place");
+  riding.add(5);
+  show(null);
+  ok(parked.count === 1, "a sled is not drawn parked while its owner rides it");
+  parked.dispose();
 }
 {
   const kit = g.ownersKit();
@@ -239,6 +353,23 @@ for (const [what, lose] of [
       sp && Math.round(Math.hypot(d.door[0] - sp.x, d.door[1] - sp.z)),
     );
     ok(!!at, `${c.name} has room for a sled`);
+    if (!at) continue;
+    const along = (q, f) => [q.x - Math.sin(at.yaw) * f, q.z - Math.cos(at.yaw) * f];
+    const free = (x, z, r) => !world.collide({ x, y: 0, z }, r);
+    ok(
+      [-1, 0, 1].every((m) => free(...along(at, m), 0.8) && !world.isOnRoad(...along(at, m))),
+      `${c.name}: nothing stands in the sled and it is off the road`,
+    );
+    ok(
+      [2, 3, 4, 5].every((m) => free(...along(at, m), 0.6)),
+      `${c.name}: it can be ridden straight out`,
+    );
+    ok(Math.abs(world.heightAt(...along(at, 1.4)) - world.heightAt(...along(at, -1.4))) < 0.6, `${c.name}: it stands level`);
+    const friend = g.standClear({ ...at, paint: 0 }, [at], (x, z) => free(x, z, 0.7));
+    ok(
+      Math.hypot(friend.x - at.x, friend.z - at.z) > 1.5 && [-1, 0, 1].every((m) => free(...along(friend, m), 0.55)),
+      `${c.name}: a friend's sled fits beside it`,
+    );
   }
 }
 console.log(bad ? `${bad} failed` : "ownsled ok");

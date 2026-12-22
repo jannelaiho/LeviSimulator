@@ -35,6 +35,7 @@ export function decodeSled(data: unknown): ParkedSled | null {
 export class SledShare {
   readonly others = new Map<number, ParkedSled>();
   private said = "";
+  private told = false;
   private ask = false;
   private answerAt = 0;
 
@@ -46,7 +47,7 @@ export class SledShare {
   welcome(): void {
     this.others.clear();
     // a sled ridden off while we were cut off still has to be taken back
-    this.said = this.said ? "?" : "";
+    this.said = this.told ? "?" : "";
     this.ask = true;
     this.answerAt = 0;
   }
@@ -69,9 +70,10 @@ export class SledShare {
     for (const id of this.others.keys()) if (!online(id)) this.others.delete(id);
   }
 
-  /** `mine`: where my sled stands, or null when I have none or it is not standing anywhere. */
-  tick(mine: ParkedSled | null, now: number): void {
+  /** `mine`: where my sled stands, or null when I have none or it is not standing anywhere. `moving`: it is still sliding, so its place waits. */
+  tick(mine: ParkedSled | null, now: number, moving = false): void {
     if (this.ask && this.send("join", [])) this.ask = false;
+    if (moving) return;
     const data = mine ? encodeSled(mine) : null;
     const key = data ? data.join() : "";
     const due = this.answerAt > 0 && now >= this.answerAt;
@@ -79,6 +81,7 @@ export class SledShare {
     if (key === this.said && !(due && data)) return;
     if (!(data ? this.send("prog", data) : this.send("leave", []))) return;
     this.said = key;
+    if (data) this.told = true;
     if (due) this.answerAt = 0;
   }
 }

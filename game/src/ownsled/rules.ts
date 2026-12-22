@@ -1,6 +1,6 @@
-import { cabinDef } from "../cabins/catalogue";
+import { CABINS, cabinDef, owns } from "../cabins/catalogue";
 import type { VehicleState } from "../sim/driveTypes";
-import { day, toast } from "../sim/state";
+import { toast } from "../sim/state";
 import type { SimState, SimWorld } from "../sim/types";
 import { driveOf, makeVehicle } from "../sim/vehicle";
 import { SLED_PAINTS } from "./paints";
@@ -15,6 +15,8 @@ export const RESCUE_PRICE = 250;
 const HOME_M = 2.5;
 /** metres: closer than this a player outdoors would see it come or go */
 const SEEN_M = 60;
+/** game minutes past midnight when the neighbour does the rounds: a sled left outside a bar is still there at closing time */
+const ROUNDS_MIN = 6 * 60;
 /** a wreck this bad cannot be ridden home by a neighbour */
 const WRECKED = 50;
 
@@ -23,7 +25,7 @@ export interface OwnSled {
   paint: number;
   /** the cabin it is taken back to */
   cabin: string;
-  /** trip day it was last ridden or brought home */
+  /** the day, counted from one morning round to the next, it was last ridden or brought home */
   day: number;
   /** under the ice or with the police */
   gone?: true;
@@ -33,32 +35,40 @@ export type SpotOf = (cabin: string) => SledSpot | null;
 
 export const sledOf = (s: SimState): OwnSled | null => (s as WithSled).ownSled ?? null;
 
+const sledDay = (s: SimState): number => Math.floor((s.time - ROUNDS_MIN) / 1440) + 1;
+
 export function ownVehicle(s: SimState): VehicleState | null {
   for (const v of driveOf(s).vehicles) if (v.own) return v;
   return null;
 }
 
+/** Repairs a damaged record rather than dropping it: it stands for a lot of the player's money. */
 export function cleanSled(s: SimState): void {
   const x = s as WithSled;
   if (x.ownSled === undefined && !s.drive) return;
   const o = x.ownSled;
-  const good =
-    !!o &&
-    typeof o === "object" &&
-    o.v === 1 &&
-    Number.isInteger(o.paint) &&
-    !!SLED_PAINTS[o.paint] &&
-    typeof o.cabin === "string" &&
-    !!cabinDef(o.cabin) &&
-    Number.isFinite(o.day);
-  if (!good) delete x.ownSled;
+  const kept = !!o && typeof o === "object" && !Array.isArray(o);
+  if (kept) {
+    o.v = 1;
+    if (!Number.isInteger(o.paint) || !SLED_PAINTS[o.paint]) {
+      o.paint = 0;
+      const v = ownVehicle(s);
+      if (v) v.color = SLED_PAINTS[0].hex;
+    }
+    if (typeof o.cabin !== "string" || !cabinDef(o.cabin)) o.cabin = (CABINS.find((c) => owns(s, c.id)) ?? CABINS[0]).id;
+    if (!Number.isFinite(o.day)) o.day = sledDay(s);
+  } else {
+    if (o !== undefined) console.warn("ownsled: unreadable record in the save, dropped", o);
+    delete x.ownSled;
+  }
   const d = driveOf(s);
-  const keep = good ? ownVehicle(s) : null;
+  const keep = kept ? ownVehicle(s) : null;
   if (d.vehicles.some((v) => v.own && v !== keep)) d.vehicles = d.vehicles.filter((v) => !v.own || v === keep);
 }
 
-export type SledDeal = { ok: true } | { ok: false; why: "money" | "owned" | "unknown" | "blocked" };
+export type SledDeal = { ok: true } | { ok: false; why: "money" | "owned" | "unknown" | "blocked" | "towed" };
 
+const beingTowed = (s: SimState, v: VehicleState | null): boolean => !!v && driveOf(s).tow?.id === v.id;
 const blocked = (s: SimState, at: SledSpot): boolean => driveOf(s).vehicles.some((v) => !v.own && Math.hypot(v.x - at.x, v.z - at.z) < 3);
 
 function bringHome(s: SimState, o: OwnSled, at: SledSpot, w: SimWorld): void {
@@ -68,7 +78,7 @@ function bringHome(s: SimState, o: OwnSled, at: SledSpot, w: SimWorld): void {
   v.own = true;
   v.stolen = false;
   v.entered = true;
-  o.day = day(s);
+  o.day = sledDay(s);
   delete o.gone;
 }
 
@@ -78,7 +88,7 @@ export function buySled(s: SimState, cabin: string, paint: number, at: SledSpot,
   if (s.stats.money < SLED_PRICE) return { ok: false, why: "money" };
   if (blocked(s, at)) return { ok: false, why: "blocked" };
   s.stats.money -= SLED_PRICE;
-  const o: OwnSled = { v: 1, paint, cabin, day: day(s) };
+  const o: OwnSled = { v: 1, paint, cabin, day: sledDay(s) };
   (s as WithSled).ownSled = o;
   bringHome(s, o, at, w);
   return { ok: true };
@@ -102,6 +112,7 @@ export function fetchSled(s: SimState, cabin: string, at: SledSpot, w: SimWorld)
   if (!o || !cabinDef(cabin)) return { ok: false, why: "unknown" };
   const v = ownVehicle(s);
   if (standsAt(s, at) || (v && driveOf(s).current === v.id)) return { ok: false, why: "owned" };
+  if (beingTowed(s, v)) return { ok: false, why: "towed" };
   const price = fetchPrice(s);
   if (s.stats.money < price) return { ok: false, why: "money" };
   if (blocked(s, at)) return { ok: false, why: "blocked" };
@@ -117,7 +128,7 @@ export function keepSled(s: SimState, spotOf: SpotOf, w: SimWorld): boolean {
   if (!o) return false;
   const d = driveOf(s);
   const v = ownVehicle(s);
-  const today = day(s);
+  const today = sledDay(s);
   if (o.day > today) o.day = today;
   if (v && d.current === v.id) {
     o.day = today;
@@ -141,9 +152,16 @@ export function keepSled(s: SimState, spotOf: SpotOf, w: SimWorld): boolean {
     return false;
   }
   const p = s.player;
-  const inSight = (x: number, z: number): boolean => !s.interior && Math.hypot(p.x - x, p.z - z) < SEEN_M;
-  if (inSight(at.x, at.z) || (v && inSight(v.x, v.z))) return false;
-  if ((v && d.tow?.id === v.id) || blocked(s, at)) return false;
+  const near = (x: number, z: number): boolean => Math.hypot(p.x - x, p.z - z) < SEEN_M;
+  if (!s.interior && near(at.x, at.z)) return false;
+  // indoors too: a sound sled outside the building the player is in is their way home
+  if (v && !lost && near(v.x, v.z) && !(s.interior && isBroken(v))) return false;
+  if (beingTowed(s, v)) return false;
+  if (blocked(s, at)) {
+    o.day = today;
+    if (lost) toast(s, `The neighbour came by with your ${SLED_NAME}, but something is parked on its place. Move it and he tries again tomorrow.`, "bad");
+    return true;
+  }
   bringHome(s, o, at, w);
   if (lost) toast(s, `Your ${SLED_NAME} is back at the cabin, dried out and running.`, "good");
   return true;

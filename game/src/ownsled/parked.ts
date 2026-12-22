@@ -7,16 +7,29 @@ import type { ParkedSled } from "./share";
 
 const SHOW_M = 180;
 const APART_M = 1.7;
-const MOVES = 8;
+/** places to try, in metres to the right and ahead */
+const SHIFTS = [
+  [0, 0],
+  [APART_M, 0],
+  [-APART_M, 0],
+  [2 * APART_M, 0],
+  [-2 * APART_M, 0],
+  [0, 3.4],
+  [APART_M, 3.4],
+  [-APART_M, 3.4],
+] as const;
 
-/** Sleds of players who share a cabin stand on the same place: shift the later ones sideways. */
-export function standClear(p: ParkedSled, taken: readonly { x: number; z: number }[]): { x: number; z: number } {
-  const rx = Math.cos(p.yaw),
-    rz = -Math.sin(p.yaw);
-  for (let i = 0; i < MOVES; i++) {
-    const x = p.x + rx * APART_M * i,
-      z = p.z + rz * APART_M * i;
-    if (!taken.some((t) => Math.hypot(t.x - x, t.z - z) < APART_M - 0.1)) return { x, z };
+type At = { x: number; z: number };
+const apart = (a: At, b: At): boolean => Math.hypot(a.x - b.x, a.z - b.z) > APART_M - 0.1;
+
+/** Sleds of players who share a cabin stand on the same place: move the later ones to free ground beside or ahead. */
+export function standClear(p: ParkedSled, taken: readonly At[], clear: (x: number, z: number) => boolean): At {
+  const fx = -Math.sin(p.yaw),
+    fz = -Math.cos(p.yaw);
+  for (const [side, ahead] of SHIFTS) {
+    const at = { x: p.x - fz * side + fx * ahead, z: p.z + fx * side + fz * ahead };
+    if (!taken.every((t) => apart(t, at))) continue;
+    if ((!side && !ahead) || [-1, 0, 1].every((f) => clear(at.x + fx * f, at.z + fz * f))) return at;
   }
   return { x: p.x, z: p.z };
 }
@@ -25,10 +38,12 @@ export function standClear(p: ParkedSled, taken: readonly { x: number; z: number
 export class ParkedSleds {
   private readonly group = new THREE.Group();
   private readonly models = new Map<number, VehicleModel>();
+  private readonly stands = new Map<number, { for: ParkedSled; at: At }>();
 
   constructor(
     scene: THREE.Scene,
     private readonly world: World,
+    private readonly clear: (x: number, z: number) => boolean,
   ) {
     this.group.name = "parked-own-sleds";
     scene.add(this.group);
@@ -55,7 +70,10 @@ export class ParkedSleds {
         this.drop(id);
         continue;
       }
-      const at = standClear(p, taken);
+      const had = this.stands.get(id);
+      const stays = had && had.for.x === p.x && had.for.z === p.z && taken.every((t) => apart(t, had.at));
+      const at = stays ? had.at : standClear(p, taken, this.clear);
+      if (!stays) this.stands.set(id, { for: p, at });
       taken.push(at);
       this.place(id, p, at.x, at.z, hour);
     }
@@ -88,6 +106,7 @@ export class ParkedSleds {
   }
 
   private drop(id: number): void {
+    this.stands.delete(id);
     const m = this.models.get(id);
     if (!m) return;
     disposeModel(m);

@@ -59,6 +59,7 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
     } else if (r.why === "money")
       ctx.toast(`That's €${price}. You have €${Math.floor(s.stats.money)}. The delivery boards and the ski school pay by the job.`, "bad");
     else if (r.why === "blocked") ctx.toast("Something is parked on the place already. Move it first.", "bad");
+    else if (r.why === "towed") ctx.toast("Hinaus-Pertti is already on the way to it. You can hear the truck.", "bad");
     return r.ok;
   };
 
@@ -118,7 +119,7 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
 
 function shareSled(ctx: AppContext): (s: SimState) => void {
   const net = ctx.get("net");
-  const parked = new ParkedSleds(ctx.scene, ctx.world);
+  const parked = new ParkedSleds(ctx.scene, ctx.world, (x, z) => !ctx.simWorld.collide({ x, y: 0, z }, 0.7));
   ctx.onDispose(() => parked.dispose());
   const share = new SledShare((op, data) => net.sendQuest(op, OWNSLED_QID, data));
   const prevWelcome = net.onWelcome;
@@ -141,8 +142,8 @@ function shareSled(ctx: AppContext): (s: SimState) => void {
     const o = sledOf(s);
     const mine: ParkedSled | null = o && v && !v.impounded && currentVehicle(s) !== v ? { x: v.x, z: v.z, yaw: v.yaw, paint: o.paint } : null;
     share.forget(online);
-    const moving = mine && v && (Math.abs(v.speed) > 0.1 || v.loose || v.rolling || v.air);
-    if (net.client.isOnline && !moving) share.tick(mine, performance.now());
+    const moving = !!mine && !!v && !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air);
+    if (net.client.isOnline) share.tick(mine, performance.now(), moving);
     parked.refresh(share.others, mine, s.player.x, s.player.z, hourOfDay(s), ridden);
   };
 }

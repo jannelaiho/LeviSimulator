@@ -1361,7 +1361,8 @@ export class InteriorSystem {
       f.length = 0;
       const d = this.life.pDrawn;
       f.push({ id: -1, x: d.x, y: d.y, z: d.z, yaw: d.yaw, pose: this.life.playerPose, look: bare ? bareLook(this.life.pLook) : this.life.pLook, flags: 0 });
-      for (const [id, rp] of this.remotePoses) f.push({ id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pose: rp.pose, look: rp.look, flags: rp.flags });
+      for (const [id, rp] of this.remotePoses)
+        if (rp.tag.visible) f.push({ id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pose: rp.pose, look: rp.look, flags: rp.flags });
       this.afterDraw(f);
     }
 
@@ -1615,6 +1616,7 @@ export class InteriorSystem {
       }
       if (c.flags & NF.seated) this.life.remoteGame?.(r.id, p);
       if (c.flags & (32 | 8192 | 16384 | 32768 | 2 | 4 | 64)) this.fight.remoteHook(c.flags, p, time, r.id);
+      const hidden = this.life.inTheWay?.(c.x, c.z) ?? false;
       if (c.flags & 32) {
         const k = (rp.carrier ??= { pose: newPose(), phase: 0, x: c.x, z: c.z });
         const step = Math.min(0.5, Math.hypot(c.x - k.x, c.z - k.z));
@@ -1625,11 +1627,12 @@ export class InteriorSystem {
         else idlePose(k.pose, time, 2, r.id);
         k.pose.shL = k.pose.shR = 2.6;
         k.pose.elbowL = k.pose.elbowR = 1.2;
-        rb.add(c.x, c.y, c.z, c.yaw + Math.PI, k.pose, (BOUNCER_LOOK ??= toLook([0x1c1f26, 0x15171c, 0x111111, 0x111111, 0x2a2a2a, 3, 0])), 0);
+        if (!hidden) rb.add(c.x, c.y, c.z, c.yaw + Math.PI, k.pose, (BOUNCER_LOOK ??= toLook([0x1c1f26, 0x15171c, 0x111111, 0x111111, 0x2a2a2a, 3, 0])), 0);
         cx += Math.sin(c.yaw) * 0.25;
         cz += Math.cos(c.yaw) * 0.25;
       } else if (rp.carrier) rp.carrier = undefined;
-      rb.add(cx, y, cz, c.yaw, p, look, 0, rp.tag.position);
+      if (hidden) rp.tag.position.set(cx, y + 2, cz);
+      else rb.add(cx, y, cz, c.yaw, p, look, 0, rp.tag.position);
       rp.x = cx;
       rp.y = y;
       rp.z = cz;
@@ -1638,7 +1641,7 @@ export class InteriorSystem {
       rp.flags = c.flags;
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
       rp.tag.scale.set(h * 4, h, 1);
-      rp.tag.visible = true;
+      rp.tag.visible = !hidden;
     }
     rb.end();
     this.dropRemotes(seen);

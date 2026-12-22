@@ -157,6 +157,15 @@ for (const [host, guest] of [
   w.run(5);
   check(w.p[2].seen.ends[0]?.kind === "gaveUp", "a guest who lets go loses even if the host never answers");
 }
+for (const how of ["giveUp", "leaveRoom"]) {
+  const w = started(1, 2);
+  w.run(3);
+  w.down.add(1);
+  w.run(2.5);
+  w.p[2].d[how](w.now);
+  w.run(5);
+  check(w.p[2].seen.ends[0]?.kind === "off", `a guest who lets go of a host that had already dropped pays nothing (${how})`);
+}
 {
   const w = started(1, 2);
   w.run(3);

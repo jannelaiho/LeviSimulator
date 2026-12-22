@@ -492,12 +492,12 @@ if (uHiDetail > 0.5) {
   float glintF = (1.0 - smoothstep(12.0, 55.0, dist)) * (1.0 - rmask) * (1.0 - lake) * (1.0 - smoothstep(0.3, 0.6, slope));
   vec2 pxX = dFdx(wp), pxY = dFdy(wp);
   float pxArea = pxX.x * pxY.y - pxX.y * pxY.x;
-  if (glintF > 0.001 && abs(pxArea) > 1e-10) {
+  float sunLit = smoothstep(0.0, 0.6, uSunUp) * smoothstep(0.4, 2.0, dot(directionalLights[0].color, vec3(0.333))) * smoothstep(0.0, 0.12, dot(normal, directionalLights[0].direction));
+  float lampLit = glow * smoothstep(0.4, 1.1, uGlowStrength);
+  if (glintF * (sunLit + lampLit) > 0.001 && abs(pxArea) > 1e-10) {
     vec3 sunL = transformDirectionByInverseViewMatrix(directionalLights[0].direction, viewMatrix);
     vec3 toEye = normalize(cameraPosition - vWPos);
     vec3 sunH = normalize(sunL + toEye), lampH = normalize(vec3(0.0, 1.0, 0.0) + toEye);
-    float sunLit = smoothstep(0.0, 0.6, uSunUp) * smoothstep(0.4, 2.0, dot(directionalLights[0].color, vec3(0.333))) * smoothstep(0.0, 0.12, dot(normal, directionalLights[0].direction));
-    float lampLit = glow * uGlowStrength;
     float lod = max(0.0, log2(max(length(pxX), length(pxY)) * GLINT_SPACING_PX / GLINT_CELL_M));
     for (int k = 0; k < 2; k++) {
       float level = floor(lod) + float(k);

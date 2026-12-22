@@ -1,6 +1,7 @@
 import { localFightPose } from "../combat/localPose";
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
+import { artModel } from "../art/hooks";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
@@ -100,6 +101,7 @@ export class Avatar {
   private target: Pose = newPose();
   pose: Pose = newPose();
   private bathing = false;
+  private readonly carries = artModel("playerCarries")?.();
   private lean = 0;
   private tuckAmt = 0;
   private grabAmt = 0;
@@ -151,6 +153,12 @@ export class Avatar {
     this.batch.glow.value = 0.12;
     this.root.add(this.batch.group, this.chair, this.gondola);
     this.chair.visible = this.gondola.visible = false;
+    if (this.carries) {
+      const { back, hand } = this.carries;
+      back.matrixAutoUpdate = hand.matrixAutoUpdate = false;
+      this.batch.follow = { torso: back.matrix, hand: hand.matrix };
+      this.root.add(back, hand);
+    }
     if (features) for (const l of features.lifts) this.liftTypes.set(l.id, l.type);
   }
 
@@ -228,8 +236,10 @@ export class Avatar {
       rate = 16;
     }
     if (!fallen && (mode === "walk" || mode === "ski")) rate = this.landingAndWobble(t, p, mode, time, rate);
+    let tossing = false;
     if (!fallen) {
       const tr = this.toss?.(t, mode);
+      tossing = tr != null;
       if (tr != null) rate = tr;
     }
     const em = this.emote?.(t, mode, time);
@@ -279,6 +289,16 @@ export class Avatar {
     this.batch.begin();
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
+    if (this.carries) {
+      const free =
+        mode === "walk" && !fallen && !st.hasSkis && !t.sled && !t.boardCarry && !p.bench && !p.clm && !p.pee && !this.bathing && em == null && !(p.climb ?? 0);
+      this.carries.back.visible = free;
+      const m = this.carries.hand.matrix;
+      const { 12: hx, 13: hy, 14: hz } = m.elements;
+      m.makeRotationY(yaw).setPosition(hx, hy, hz);
+      this.carries.hand.visible =
+        free && !tossing && !fr?.swing && !fr?.guard && !ht.held && !h.cup && !h.smoke && !h.weapon && !h.gun && h.busk <= 0 && h.throwAt < 0;
+    }
   }
 
   private trackMotion(p: PlayerState, st: Stats, mode: string, previousMode: string, dt: number): void {

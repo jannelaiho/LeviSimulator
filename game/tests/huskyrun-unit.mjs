@@ -356,9 +356,22 @@ ok(
   reload.c.active = { ...home, id: "2:husky:0", wofs: 0 };
   reload.run(1, () => 0);
   ok(reload.c.hidden, "and so does the second");
-  reload.c.active = home;
-  reload.run(1, () => 0);
-  ok(reload.glue.news.outgoing(0, reload.c.time)?.[0] === WORLD_DAY, "a reload by way of the offline day still tells the online room");
+
+  const away = mk(2, true);
+  away.c.active = { ...home, id: "2:husky:0", wofs: 0 };
+  away.run(2, () => 0);
+  away.c.active = home;
+  away.run(1, () => 0);
+  ok(away.glue.news.outgoing(0, away.c.time)?.[0] === WORLD_DAY, "a reload by way of the offline day still tells the online room");
+  const before = away.c.time;
+  away.c.time = home.end + 60;
+  away.c.active = null;
+  away.run(1, () => 0);
+  away.glue.news.outgoing(0, away.c.time);
+  away.c.time = before;
+  away.c.active = home;
+  away.run(1, () => 0);
+  ok(away.glue.news.outgoing(0, away.c.time)?.[0] === WORLD_DAY, "so does a catcher who skipped time offline and came back");
 
   const hid = mk();
   hid.c.others = [[4, () => [500, 400]]];

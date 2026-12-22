@@ -95,7 +95,7 @@ export class HuskyRunGlue {
       if (h) {
         doneEncounters.add(h.id);
         this.resumeNews(h);
-      }
+      } else this.toldId = "";
       this.live = null;
       this.musher.on = false;
       this.view.hide();

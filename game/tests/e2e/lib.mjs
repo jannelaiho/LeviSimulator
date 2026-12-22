@@ -318,6 +318,14 @@ export async function enterGame(page, timeoutMs = 45000 * SLACK) {
   await startNew(page);
   if (!(await skipIntro(page, { timeoutMs }))) throw new Error("enterGame: HUD never came up");
 }
+/** Back into the game after page.reload(), as the character already made there (enterGame would make a new one). */
+export async function resumeGame(page, { online = false, timeoutMs = 45000 * SLACK } = {}) {
+  await waitTitle(page);
+  await page.click(".pf-acts [data-k=play]");
+  if (!(await skipIntro(page, { timeoutMs }))) throw new Error("resumeGame: HUD never came up");
+  if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
+  return page;
+}
 export const webglRenderer = (page) =>
   page
     .evaluate(() => {

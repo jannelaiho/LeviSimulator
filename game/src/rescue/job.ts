@@ -1,4 +1,4 @@
-import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
+import { Claim } from "../events/done";
 import { seedDay } from "../events/schedule";
 import { Witness } from "../net/witness";
 import { validRescue, type RescueOp } from "./proto";
@@ -150,7 +150,7 @@ export class RescueJob {
   private slack = Infinity;
   private noticed = "";
   private forced = false;
-  private claimed = recallClaimed(CLAIMED_KEY);
+  private readonly claim = new Claim(CLAIMED_KEY);
   private room = "";
   private clock = 0;
   private me = { x: NaN, z: NaN };
@@ -177,7 +177,7 @@ export class RescueJob {
   private enter(h: Spot, now: number): void {
     this.id = h.id;
     this.day = h.start === undefined ? 0 : seedDay(h as Parameters<typeof seedDay>[0]);
-    this.over = h.id === this.claimed;
+    this.over = this.claim.has(h.id);
     this.cas = this.over ? null : { x: h.x, z: h.z, yaw: 0, phase: "down", wait: 0 };
     this.by = this.lead = this.lost = this.helper = NOBODY;
     this.sure = true;
@@ -366,10 +366,8 @@ export class RescueJob {
     this.by = NOBODY;
     this.over = true;
     this.cas = null;
-    this.claimed = this.id;
+    this.claim.set(this.id);
     this.sayIn = by === ME ? 0 : this.later();
-    doneEncounters.add(this.id);
-    saveClaimed(CLAIMED_KEY, this.id);
     if (towed && cas) this.o.sound?.("home", cas.x, cas.z);
     const fee = towed ? TOW_FEE : PATROL_FEE;
     if (by === ME) {
@@ -573,7 +571,7 @@ export class RescueJob {
   }
 
   force(x: number, z: number): void {
-    this.claimed = "";
+    this.claim.forget();
     this.patrol = null;
     this.enter({ id: `debug:${x}:${z}`, x, z }, 0);
     this.forced = true;

@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import { lookDelta } from "../ui/prefs";
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
@@ -91,7 +92,7 @@ export class BarUi {
   }
 
   show(title: string, msg: string, help = ""): void {
-    this.hud.innerHTML = `<div class="t">${stripEmoji(title)}</div><div class="m">${msg}</div>${help ? `<div class="h">${onTouch(help)}</div>` : ""}`;
+    this.hud.innerHTML = `<div class="t">${stripEmoji(title)}</div><div class="m">${msg}</div>${help ? `<div class="h">${keyText(onTouch(help))}</div>` : ""}`;
     this.hud.classList.add("show");
     this.closeAt = 0;
   }

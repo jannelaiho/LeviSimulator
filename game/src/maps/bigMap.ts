@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import type { World } from "../types";
 import type { RemotePlayer } from "../net/remotes";
 import { eventMarkers } from "../events/markers";
@@ -304,7 +305,7 @@ export class BigMap {
 
     const hint = document.createElement("div");
     hint.className = "map2-hint";
-    hint.innerHTML = "Drag · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>C</kbd> centre · <kbd>M</kbd> close";
+    withKeyLayout(() => (hint.innerHTML = keyText("Drag · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>C</kbd> centre · <kbd>M</kbd> close")));
 
     const credit = PHONE ? document.createElement("div") : null;
     if (credit) {

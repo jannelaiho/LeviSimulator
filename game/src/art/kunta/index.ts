@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
+import { drawAnimal } from "./animals";
 import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { HOUR } from "./hour";
 import { INKS } from "./inks";
@@ -52,6 +53,7 @@ export default {
       m.onBeforeCompile = () => {};
       m.customProgramCacheKey = () => "kunta-tree";
     },
+    animals: drawAnimal,
     walls: mark("KUNTA_WALL"),
     logs: mark("KUNTA_WALL"),
     ground: mark("KUNTA_GROUND"),

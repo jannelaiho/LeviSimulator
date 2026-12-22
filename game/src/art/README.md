@@ -4,7 +4,8 @@ A player can choose how the game looks on their own screen. `Today` is the game 
 other style is one folder, `art/<id>/`, whose `index.ts` exports an `ArtStyle` ([hooks.ts](hooks.ts) lists and types
 every hook).
 
-Try one with `?style=<id>` in the address, also in `gallery.html`; `?style=today` forces today's look.
+Try one with `?style=<id>` in the address, also in `gallery.html`; `?style=today` forces today's look and
+forgets the saved choice.
 
 ## How it loads
 
@@ -17,6 +18,8 @@ because the game builds its shaders, colours and models as its modules load. So:
   take the rest from what the hook passes you. `artstyles-unit` checks it, and at run time the game logs an error
   and shows today's look.
 - **Nothing outside `art/<id>/` imports the style's files,** so players of other styles never download them.
+- **A style that crashes the graphics twice in 10 minutes is dropped.** The saved choice and `?style=` are cleared, today's
+  look opens and one line on the title screen says so (`styleCrashed`). On touch devices a page that died on screen counts too.
 - Put changes to three's `ShaderChunk` in `setup()`, not at the top of a file.
 
 ## Adding a style
@@ -31,9 +34,9 @@ because the game builds its shaders, colours and models as its modules load. So:
 |---|---|
 | How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, `shaders.hillShade`, or three's chunks in `setup()` |
 | Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
-| Rooms indoors | `values.roomPlan` (wall colours, lamps), `materials.room`, `materials.roomSign`, `values.signOrder`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze` |
+| Rooms indoors | `values.roomPlan` (wall colours, lamps), `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze` |
 | Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
-| Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks`; `shaders.villageLight`; `values.stormFogTint` |
+| Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks`, `signHalo`; `shaders.villageLight`; `values.stormFogTint`, `values.flakeShare` |
 | More things on the village square | `models.squareExtras`: `stand()` claims a free spot for each post |
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
 | Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog) |

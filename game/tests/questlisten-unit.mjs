@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { flatSource } from "./flat-source.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
 let bad = 0;
@@ -61,6 +62,13 @@ const ok = (c, m) => {
   );
   const wraps = files.filter((f) => /\bonQuest\s*\??[=:]/.test(fs.readFileSync(path.join(root, f), "utf8")));
   ok(files.length > 500 && !wraps.length, `features listen with net.listenQuest, none wraps net.onQuest${wraps.length ? `: ${wraps.join(", ")}` : ""}`);
+}
+{
+  const net = flatSource(new URL("../src/net/index.ts", import.meta.url));
+  ok(
+    net.includes("quest:(id,nick,op,qid,data)=>!this.client.watch&&this.questListeners.hear(id,nick,op,qid,data)"),
+    "the game hands every quest message to the listeners, except while only watching",
+  );
 }
 
 process.exit(bad ? 1 : 0);

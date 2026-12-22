@@ -39,6 +39,9 @@ Testing comes in four tiers. Each stage runs its tier once:
 | T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | each release |
 | T3 | the full e2e suite | only when the owner asks for it |
 
+Run one unit test with `npm run test:unit -- <part of its name>`, not `node tests/<name>-unit.mjs`: run directly, a crash
+prints the whole base64 bundle and buries the error.
+
 - **The affected tests are picked for you:** `npm run test:affected` (or `npm run test:affected -- <tag>` for
   a release) prints the tests with the files that chose them and ends with the `ONLY=` value to run, `FULL`
   or `NONE`. The map is built from the `// e2e:` / `// covers:` header lines of each test script plus `tests/e2e/covers.json`; a file it does not know gets the smoke set, so add a `// covers:` line to the test script that covers it.

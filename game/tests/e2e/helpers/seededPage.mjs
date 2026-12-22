@@ -113,6 +113,8 @@ export function installSeed(win, { seed, stepMs, date }) {
   nativeRaf(frame);
 
   win.__seed = {
+    // of its own: how much was drawn from Math.random before the skiers are made changes with the build
+    skiers: seed >>> 0,
     realNow,
     run,
     pause,

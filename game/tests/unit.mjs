@@ -69,4 +69,5 @@ for (const r of [...results].sort((a, b) => (a.f < b.f ? -1 : 1)))
   process.stdout.write(`--- ${r.f} (${r.s.toFixed(1)} s${r.code ? `, exit ${r.code}` : ""})\n${r.out}`);
 console.log(`unit: ${files.length - failed.length} of ${files.length} passed in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${jobs} at once`);
 for (const r of failed) console.log(`UNIT FAILED: ${r.f}`);
-process.exit(failed.length ? 1 : 0);
+// not process.exit: on a pipe it drops the output not yet written, and the failed names are last
+process.exitCode = failed.length ? 1 : 0;

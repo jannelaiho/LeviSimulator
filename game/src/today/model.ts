@@ -28,13 +28,22 @@ export interface TodayQuest extends Spot {
   ready: boolean;
 }
 
+export interface TodayRun extends Spot {
+  id: string;
+  title: string;
+  course: string;
+  rule: string;
+  result: string;
+}
+
 export interface TodayModel {
   goals: GoalIn[];
   haveGoals: boolean;
   left: string;
-  streak: number;
+  streak: string;
   happening: TodayHappening | null;
   quest: TodayQuest | null;
+  run: TodayRun | null;
 }
 
 const clock = (m: number): string => {
@@ -92,6 +101,13 @@ export function renderToday(m: TodayModel, a: Acts): string {
         })
         .join("")
     : `<li class="none"><span>Today's three appear once you are out on the fell.</span></li>`;
+  const r = m.run;
+  const run = r
+    ? `<section><h3>Run of the day</h3><p><b>${esc(r.title)}</b> <span>${esc(r.course)}</span></p>` +
+      (r.result
+        ? `<p class="at">${esc(r.result)}</p><span class="td-acts"><button type="button" data-a="run">See the result</button></span></section>`
+        : `<p class="at">${esc(r.rule)} Your first finished run counts.</p>${acts(r.id, r, a)}</section>`)
+    : "";
   const hap = m.happening
     ? `<section><h3>Next happening</h3><p><b>${esc(m.happening.title)}</b> <span>${esc(m.happening.when)}</span></p><p class="at">${esc(m.happening.place)}</p>${acts(m.happening.id, m.happening, a)}</section>`
     : "";
@@ -99,7 +115,7 @@ export function renderToday(m: TodayModel, a: Acts): string {
     ? `<section><h3>Nearest quest</h3><p><b>${esc(m.quest.name)}</b> <span>${m.quest.ready ? "is waiting for your report" : "has a job for you"}</span></p>${acts(m.quest.id, m.quest, a)}</section>`
     : "";
   return (
-    `<header><h2>Today</h2><span>${m.haveGoals ? `new three in ${esc(m.left)}${m.streak ? ` · streak ${m.streak}` : ""}` : ""}</span></header>` +
-    `<ul class="td-goals">${goals}</ul>${hap}${q}<footer><button type="button" data-a="close">Close</button></footer>`
+    `<header><h2>Today</h2><span>${m.haveGoals ? `new three in ${esc(m.left)}${m.streak ? ` · ${esc(m.streak)}` : ""}` : ""}</span></header>` +
+    `<ul class="td-goals">${goals}</ul>${run}${hap}${q}<footer><button type="button" data-a="close">Close</button></footer>`
   );
 }

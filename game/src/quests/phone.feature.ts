@@ -45,8 +45,10 @@ export default defineFeature("questsPhone", {
           const h = hopFor(t);
           const why = big.hopBusy() ?? (hopBlock(ctx.state()) ? HOP_BLOCK_TEXT[hopBlock(ctx.state())!] : null);
           if (!h || why) return void (why && ctx.toast(`Teleport: ${why}.`, "info"));
-          ctx.push({ type: "hop", id: h.id });
-          ctx.rig.snap();
+          ctx.ui.jump(`Teleporting to ${h.name}…`, () => {
+            ctx.push({ type: "hop", id: h.id });
+            ctx.rig.snap();
+          });
           guide.setWaypoint(e, t);
         }
       },

@@ -34,9 +34,9 @@ Testing comes in four tiers. Each stage runs its tier once:
 
 | Tier | What | When |
 |---|---|---|
-| T0 | format, check, both type-checks, build, unit tests | every code change; a release runs the same checks locally on the release commit |
+| T0 | format, check, both type-checks, build, unit tests | every code change; `Check main` runs the same checks on `main` before a release |
 | T1 | the affected e2e tests plus the smoke set | once per pull request, after the independent review is clean |
-| T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | each release |
+| T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | a release made by hand, when the owner asks for it |
 | T3 | the full e2e suite | only when the owner asks for it |
 
 Run one unit test with `npm run test:unit -- <part of its name>`, not `node tests/<name>-unit.mjs`: run directly, a crash
@@ -55,7 +55,7 @@ prints the whole base64 bundle and buries the error.
 - **The smoke set** is `sanity|ios|touch`. `social` and `reconnect` (two players each) are added only when a changed file is listed under `netSmoke.covers` in `covers.json` (`net/`, `social/`, `worker/`, the feed phone app, `npc/talk.ts`); a FULL harness change still runs them. Changed-file picks beyond the smoke set are capped at 6 for a pull request (`--no-cap` lifts it). Shared files (`main.ts`, `net/index.ts`,
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
   fixed tests: `flow` for `main.ts`, `boot/` and `ui/screens.ts`.
-- **Art style shaders.** `test:pr` compiles the shaders of every art style in a browser (`node tests/e2e/art-shaders.mjs`, from `game/`; `--style painted` for one) when a changed file is in `game/src/art/`, calls `art/hooks` or holds shader text. Unit tests only match shader text, so run it yourself after changing a shader. It also fails when a style changes a material hook that `src/debug/shaderWorld.ts` never draws: add the thing there.
+- **Art style shaders.** `test:pr` compiles the shaders of every art style in a browser (`node tests/e2e/art-shaders.mjs`, from `game/`; `--style painted` for one) when a changed file is in `game/src/art/`, calls `art/hooks` or holds shader text. `Check main` always does, before a release. Unit tests do not compile shaders, so run it yourself after changing one. A material hook that `src/debug/shaderWorld.ts` never builds fails `artshader-hooks-unit.mjs`: add the thing there.
 - **Turning on a flag** runs that feature's tests, not the full suite.
 - **Tests drive the real input.** Press the keys, touch controls and prompt choices a player uses; do not call
   feature functions or set state directly to get past the part being tested. A test that skips the input path

@@ -52,13 +52,13 @@ const context = (x, z, yaw) => {
 
 const seen = (c, sk) => c.frustum.containsPoint(new M.Vector3(sk.x, sk.y + 1, sk.z));
 
-const race = (course, seed, { falls = false, extra, lineUpOnly = false } = {}) => {
+const race = (course, seed, { falls = false, extra, lineUpOnly = false, dx = 0, dz = 0, turn = 0 } = {}) => {
   const rng = new M.Rng(seed);
   const skiers = new M.Skiers(world, seed);
   const field = drawAll(course, () => rng.next(), falls);
   const [a, b] = course.pts;
   const yaw = Math.atan2(a[0] - b[0], a[1] - b[1]);
-  const c = context(a[0], a[1], yaw);
+  const c = context(a[0] + dx, a[1] + dz, yaw + turn);
   const called = skiers.callRacers(
     course.id,
     field.map((e) => e.racer),
@@ -68,17 +68,19 @@ const race = (course, seed, { falls = false, extra, lineUpOnly = false } = {}) =
   const bodies = () => skiers.skiers.filter((s) => s.active && s.racer);
   let t = 0;
   let popped = 0;
+  let through = 0;
   const known = new Set();
   for (; t < 60 && field.some((e) => e.racer.phase !== "ready"); t += DT) {
     skiers.update(c);
     for (const s of bodies()) {
       if (!known.has(s) && seen(c, s)) popped++;
       known.add(s);
+      if (s.racer.phase === "come" && world.collide(new M.Vector3(s.x, 0, s.z), 0.2)) through++;
     }
   }
   const gathered = t;
   const grid = bodies().map((s) => ({ x: s.x, z: s.z }));
-  if (lineUpOnly) return { called, gathered, popped, grid };
+  if (lineUpOnly) return { called, gathered, popped, through, grid };
   extra?.(skiers, field);
   const end = course.pts.at(-1);
   Object.assign(c, { px: end[0] + 25, pz: end[1], pmode: "walk" });
@@ -177,6 +179,66 @@ for (const [course, seed] of [
 }
 
 {
+  let runs = 0;
+  let appeared = 0;
+  const late = [];
+  for (const course of courses)
+    for (const [dx, dz] of [
+      [0, 24],
+      [-17, -17],
+      [17, -17],
+    ])
+      for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        runs++;
+        const r = race(course, 1100 + dx + dz * 3, { lineUpOnly: true, dx, dz, turn });
+        if (r.gathered >= 25) late.push(course.name);
+        appeared += r.popped;
+      }
+  check(appeared === 0, "nor makes them appear in view");
+  check(late.length < runs * 0.01, `standing aside and looking elsewhere does not make them late (${late.length} of ${runs}: ${[...new Set(late)]})`);
+}
+
+{
+  const course = courses.find((c) => c.id === "piste1378406772");
+  const late = [];
+  let through = 0;
+  for (let dx = -24; dx <= 24; dx += 8)
+    for (let dz = -24; dz <= 24; dz += 8) {
+      if (Math.hypot(dx, dz) > 25) continue;
+      const r = race(course, 7 + dx * 50 + dz, { lineUpOnly: true, dx, dz });
+      if (r.gathered >= 25) late.push(`${dx},${dz}`);
+      through += r.through;
+    }
+  check(
+    late.length === 0,
+    `where a building stands beside the start they walk round it, wherever the player waits${late.map((l) => ` (late at ${l})`).join("")}`,
+  );
+  check(through === 0, "and through nothing on the way");
+}
+
+{
+  const skiers = new M.Skiers(world, 1);
+  const mid = [0, 0, 0, 0];
+  let least = Infinity;
+  let where = "";
+  for (const course of courses) {
+    const field = M.drawField(course.len).map((e) => e.racer);
+    const [x, z] = course.pts[0];
+    for (let dx = -25; dx <= 25; dx++)
+      for (let dz = -25; dz <= 25; dz++) {
+        if (Math.hypot(dx, dz) > 25) continue;
+        const called = skiers.callRacers(course.id, field, x + dx, z + dz);
+        skiers.at(skiers.runs[skiers.raceRun], skiers.raceLine, mid);
+        for (const r of field) {
+          const room = called ? Math.hypot(mid[0] - mid[3] * r.lane - x - dx, mid[1] + mid[2] * r.lane - z - dz) : 0;
+          if (room < least) [least, where] = [room, course.name];
+        }
+      }
+  }
+  check(least > 1.5, `wherever the player stands near a start, no villager's place is there (${least.toFixed(1)} m at ${where})`);
+}
+
+{
   const course = pick(500);
   const [a, b] = course.pts;
   const c = context(a[0], a[1], Math.atan2(a[0] - b[0], a[1] - b[1]));
@@ -192,7 +254,7 @@ for (const [course, seed] of [
     for (let t = 0; t < s; t += DT) {
       const before = racers().map((q) => [q, q.x, q.z]);
       skiers.update(c);
-      for (const [q, x, z] of before) if (q.v < 4) step = Math.max(step, Math.hypot(q.x - x, q.z - z));
+      for (const [q, x, z] of before) step = Math.max(step, Math.hypot(q.x - x, q.z - z));
     }
     return step;
   };

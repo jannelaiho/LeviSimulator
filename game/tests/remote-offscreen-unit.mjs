@@ -16,7 +16,11 @@ Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", max
 globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
-  stdin: { contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export * as THREE from "three";`, resolveDir: root, loader: "ts" },
+  stdin: {
+    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export * as THREE from "three";`,
+    resolveDir: root,
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
@@ -56,4 +60,84 @@ ok(drawnAt(0, -20) === 1, "a remote within shadow range in front is drawn");
 ok(drawnAt(0, 20) === 1, "a remote within shadow range behind the camera is still drawn");
 drawnAt(0, 120);
 ok(r.head.y > 1 && r.head.distanceTo(new THREE.Vector3(0, 1.5, 120)) < 1, "an off-screen remote still has its head placed for the name tag");
+
+const F_GROUNDED = M.F.grounded;
+const roof = {
+  id: 1,
+  x: 0,
+  z: -10,
+  c: 1,
+  s: 0,
+  hw: 4,
+  hd: 4,
+  circle: false,
+  base: 0,
+  h: 5,
+  ck: 6,
+  poly: [-4, -14, 4, -14, 4, -6, -4, -6],
+  pitch: 0.5,
+  rise: 2,
+};
+const post = { id: 2, x: 20, z: -10, c: 1, s: 0, hw: 0.3, hd: 0.3, circle: false, base: 0, h: 2.5, ck: 7 };
+world.climbShapes = (_x, _z, _r, out) => ((out[0] = roof), (out[1] = post), 2);
+const feetAt = (mode, x, y, z) => {
+  r = remotes.add(2, "x", look);
+  const t = performance.now();
+  const e = [2, 0, x * 100, y * 100, z * 100, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED, 0, 0, 0, 0, ""];
+  for (const dt of [1200, 900, 600]) remotes.ingest(t - dt, [e], 1);
+  remotes.update(0.016, 1, cam, 12, false);
+  return r.held.y;
+};
+const near = (a, b) => Math.abs(a - b) < 0.35;
+for (const mode of ["ski", "walk"]) {
+  ok(near(feetAt(mode, 0, 7, -10), 7), `${mode}: someone on the ridge of a roof is drawn on it`);
+  ok(near(feetAt(mode, 0, 5, -6.1), 5), `${mode}: and at its eaves`);
+  ok(near(feetAt(mode, 0, 2, -10), 0), `${mode}: a height below the roof still means the ground`);
+  ok(near(feetAt(mode, 10, 2, -10), 0), `${mode}: as it does in the open`);
+  ok(near(feetAt(mode, 20, 2.5, -10), 0), `${mode}: and by a wall nobody can stand on`);
+}
+{
+  r = remotes.add(2, "x", look);
+  const at = (z, y, flags) => [2, 0, 0, y * 100, z * 100, 0, M.MODES.indexOf("ski"), 400, 0, flags, 0, 0, 0, 0, ""];
+  const t = performance.now();
+  const path = [];
+  for (let i = 0; i < 40; i++) {
+    const z = -9 + i * 0.4;
+    const y = z <= -6 ? 5 + Math.min(2, (-6 - z) * 0.5) : Math.max(0, 5 - 4.9 * ((z + 6) / 4) ** 2);
+    path.push(at(z, y, z <= -6 || y === 0 ? F_GROUNDED : 0));
+  }
+  const real = performance.now;
+  const heights = [];
+  let now = t;
+  performance.now = () => now;
+  for (let k = 0; k < 250; k++) {
+    now = t + k * 16;
+    if (k % 6 === 0 && k / 6 < path.length) remotes.ingest(now, [path[k / 6]], 1);
+    remotes.update(0.016, 1, cam, 12, false);
+    if (Number.isFinite(r.held.y)) heights.push(r.held.y);
+  }
+  performance.now = real;
+  const steps = heights.slice(1).map((y, i) => y - heights[i]);
+  ok(heights.some((y) => y > 4.8) && near(heights.at(-1), 0), "a skier goes over the eaves and lands");
+  ok(
+    steps.slice(30).every((d) => d < 0.15 && d > -0.6),
+    `without a flash of the street on the way (${Math.min(...steps.slice(30)).toFixed(2)}, ${Math.max(...steps.slice(30)).toFixed(2)})`,
+  );
+}
+{
+  r = remotes.add(2, "x", look);
+  const real = performance.now;
+  let now = performance.now();
+  performance.now = () => now;
+  const settleAt = (z, y) => {
+    for (let i = 0; i < 40; i++) {
+      now += 100;
+      remotes.ingest(now, [[2, 0, 0, y * 100, z * 100, 0, M.MODES.indexOf("ski"), 0, 0, F_GROUNDED, 0, 0, 0, 0, ""]], 1);
+      remotes.update(0.1, 1, cam, 12, false);
+    }
+    return r.held.y;
+  };
+  ok(near(settleAt(-10, 7), 7) && near(settleAt(20, 0), 0) && near(settleAt(20, 2), 0), "once down, a height above open ground means the ground again");
+  performance.now = real;
+}
 process.exit(bad ? 1 : 0);

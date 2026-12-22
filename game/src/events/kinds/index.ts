@@ -10,6 +10,7 @@ import "./lost";
 import "./luggage";
 import "./moose";
 import "./stranded";
+import "./sunrise";
 import "./tree";
 import "./wallet";
 import "./wedding";

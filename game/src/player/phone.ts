@@ -16,8 +16,11 @@ import type { Wheels } from "./wheels";
 import { EMOTES } from "./emotes";
 import { feedJpeg, FrostaFeed } from "./frostafeed";
 import { ICON_CSS, ICONS, iconHtml } from "./phoneIcons";
+import { downloadPhoto, keepPhoto } from "./photoFile";
 import { phoneTaxiVenues } from "./phoneTaxi";
 import { keysHint, namedKeys } from "../ui/wheelKeys";
+import { IOS } from "../ui/device";
+import { drawFiltered } from "../canvasFilter";
 
 export interface PhoneOptions {
   hudRoot: HTMLElement;
@@ -122,6 +125,7 @@ html:has(.ph-sf.show) :is(.hud-prompt,.hud-equip,.hud-tl){visibility:hidden} /* 
 .ph-sf .bar button.snap{background:var(--sign);color:var(--ink);font:600 17px/1 var(--f-display);padding:0 14px}
 .ph-sf .bar .sep{width:1px;height:24px;background:var(--rule);margin:0 3px}
 .ph-sf .bar img{height:34px;border:1px solid var(--paper);display:none}
+html.touch .ph-sf .bar img{height:44px;box-sizing:border-box}
 .ph-sf .flash{position:fixed;inset:0;background:#fff;opacity:0;transition:opacity .35s}
 .ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:600 12px/1 var(--f-display);color:var(--paper);text-shadow:var(--outline)}
 `;
@@ -207,7 +211,6 @@ export class Phone {
   private wantShot = false;
   private sceneCap: string | null = null;
   lastShot: string | null = null;
-  download = true;
   together?: (el: HTMLElement) => void;
   calls?: (el: HTMLElement) => void;
   meetupTaxi?: (id: number, nick: string) => boolean;
@@ -250,6 +253,7 @@ export class Phone {
       `<button data-a="feed" title="Frostagram feed (G)">Feed</button>` +
       `<button data-a="snap" class="snap" title="Snap (Space)">Snap</button><img alt=""></div><div class="flash"></div>`;
     this.sfShot = this.sf.querySelector("img")!;
+    if (IOS) this.sfShot.addEventListener("click", () => this.lastShot && void keepPhoto(this.lastShot));
     this.sfFilter = this.sf.querySelector(".fl")!;
     this.sfLens = this.sf.querySelector(".ln")!;
     this.flash = this.sf.querySelector(".flash")!;
@@ -305,9 +309,16 @@ export class Phone {
       this.guideApp.focus(item);
       return this.app ? this.show("guide") : this.open("guide");
     }
-    const more: Partial<Record<string, App>> = { tours: "tours", taxi: "taxi", ski: "ski", achv: "achv" };
+    const more: Partial<Record<string, App>> = { tours: "tours", taxi: "taxi", ski: "ski", achv: "achv", cabins: "cabins" };
     const mo = more[app];
-    if (mo && (mo === "taxi" || (mo === "tours" && this.toursApp) || (mo === "ski" && this.skiApp) || (mo === "achv" && this.achvApp)))
+    if (
+      mo &&
+      (mo === "taxi" ||
+        (mo === "tours" && this.toursApp) ||
+        (mo === "ski" && this.skiApp) ||
+        (mo === "achv" && this.achvApp) ||
+        (mo === "cabins" && this.cabinsApp))
+    )
       return this.app ? this.show(mo) : this.open(mo);
     if (app === "feed" && typeof item === "number") this.feed.focus(item);
     const to: App =
@@ -1002,12 +1013,7 @@ export class Phone {
       this.flash.style.transition = "opacity .45s";
       this.flash.style.opacity = "0";
     });
-    if (this.download) {
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `greetings-from-levi-${Date.now()}.png`;
-      a.click();
-    }
+    if (!IOS) downloadPhoto(url);
     const F = FILTERS[this.filter];
     const jpeg = this.feed.prompts && this.o.net.client.isOnline ? feedJpeg(gl, F.css, F.tint) : null;
     this.lastFeedShot = jpeg;
@@ -1026,7 +1032,7 @@ export class Phone {
         this.momentsInFrame?.() ?? [],
       );
     }
-    this.o.toast("📸 Snapped! Saved as a postcard. 47 photos of a snowman and now this.", "good");
+    this.o.toast(`📸 Snapped! ${IOS ? "Tap the small postcard to keep it" : "Saved as a postcard"}. 47 photos of a snowman and now this.`, "good");
   }
 
   private where(): string {
@@ -1055,10 +1061,7 @@ export class Phone {
     g.fillStyle = paper;
     g.fillRect(0, 0, W, H);
     const F = FILTERS[this.filter];
-    g.save();
-    g.filter = F.css;
-    g.drawImage(gl, pad, pad, pw, ph);
-    g.restore();
+    drawFiltered(g, F.css, gl, [0, 0, gl.width, gl.height], [pad, pad, pw, ph]);
     if (F.tint) {
       g.fillStyle = F.tint;
       g.fillRect(pad, pad, pw, ph);

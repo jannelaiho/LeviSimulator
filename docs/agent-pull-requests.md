@@ -53,7 +53,7 @@ tools/review-pr.sh post N --repo "$REPO" --review-file PATH --confirm
 tools/ship-pr.sh N --confirm
 ```
 
-`tools/open-pr.sh --merge-main` merges main into a branch instead of rebasing it; `ship-pr.sh` uses it on `claude/…` branches, which may not be force-pushed, and says whether the patch stayed the same.
+`tools/open-pr.sh --merge-main` merges main into a branch instead of rebasing it; a rerun that only changes the title or description of an open pull request needs it to take in main (the script says when the branch is behind); `ship-pr.sh` uses it on `claude/…` branches, which may not be force-pushed, and says whether the patch stayed the same.
 
 ## What a pull request must say
 
@@ -76,12 +76,12 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 - Release-note lines, one per player-visible change, under the heading they belong to:
   **Features**, **Fixes**, **Technical improvements**, **Known issues**.
 
-## Releases (for reference; a person runs them)
+## Releases (for reference; they run by themselves)
 
-`main` is released by publishing a GitHub Release tagged `vMAJOR.MINOR.PATCH`, which triggers the deploy workflow.
-Checks run locally on the pull request head and never deploy to production. Each merge to `main` deploys a preview
-(https://main-levi-simulator.rotsi.workers.dev, its own data) with `.github/workflows/preview.yml`, which builds but runs no tests:
-the release runs the checks locally on the commit it releases.
+After each merge the `Check main` workflow runs T0 on `main`; when it passes, the `Release` workflow publishes that commit
+as `vMAJOR.MINOR.PATCH` and deploys it. A merge that changes only docs, tools or tests makes no release. Pausing and going
+back a version: the `release` skill. Checks run locally on the pull request head and never deploy to production. Each merge to `main` deploys a preview
+(https://main-levi-simulator.rotsi.workers.dev, its own data) with `.github/workflows/preview.yml`, which builds but runs no tests.
 Any branch can be tried the same way: run the `Deploy branch preview` workflow with the branch name (Actions tab, or
 `gh workflow run preview-branch.yml -f branch=<name>`). It deploys to `https://b-<branch-slug>-<hash>-levi-simulator.rotsi.workers.dev` (the run summary shows it; `tools/preview-name.sh <branch>` prints the name)
 with its own data; run it again with `-f action=delete` to remove it. A preview is removed when its pull request is merged; otherwise run the delete action. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
@@ -112,4 +112,4 @@ with its own data; run it again with `-f action=delete` to remove it. A preview 
   review but does not post it: the author posts it. Documentation-only and agent-rules pull requests are exempt.
 - Anything a pull request did not try by hand goes in its "Not verified" section, one bullet per item, in words a
   player can act on (device, input, second player); `tools/playtest-list.sh` gathers those from the pull requests
-  merged since the last published release. When the owner releases, the coordinator posts that list to them.
+  merged since the last published release, or since a time with `--since`. The coordinator posts the day's list to the owner once a day.

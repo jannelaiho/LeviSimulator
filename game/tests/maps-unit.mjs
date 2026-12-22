@@ -27,6 +27,7 @@ const {
   edgeArrow,
   distanceText,
   distanceKey,
+  shortCredits,
   uprightAngle,
   LabelBoxes,
   pickBand,
@@ -117,6 +118,12 @@ ok(distanceKey(341) === distanceKey(344) && distanceKey(341) !== distanceKey(352
   c.copyFrom(b);
   ok(!c.place(0, 0, 8, 8) && c.place(40, 40, 50, 50), "copyFrom carries the placed boxes over");
 }
+ok(
+  shortCredits(["Heights and photo © Land Office (Virasto), CC BY 4.0", "Map data © Street Folk, ODbL"]) === "© Land Office · © Street Folk",
+  "the map's credit line names every source, without the licence",
+);
+const credited = JSON.parse(fs.readFileSync(`${root}/public/world/meta.json`, "utf8")).attribution;
+ok(shortCredits(credited).split(" · ").length === credited.length, "no source of the real map data is left out");
 ok(near(uprightAngle(-1, 0), 0) && near(uprightAngle(0, -1), Math.PI / 2) && near(uprightAngle(-1, -1), Math.PI / 4), "text along a line is never upside down");
 
 {

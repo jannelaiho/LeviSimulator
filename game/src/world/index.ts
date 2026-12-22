@@ -6,6 +6,7 @@ import { VillageLightMap } from "./villageLight";
 import { power } from "./power";
 import { CameraGate } from "./cameraGate";
 import { SlopeJumps } from "./slopeJumps";
+import { SnowHeaps } from "./snowHeaps";
 import { SlopeShapes } from "./slopeShapes";
 import { findMegaJumps } from "./megaJumps";
 import * as THREE from "three";
@@ -37,7 +38,7 @@ import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../
 import { WorldQueries } from "./queries";
 import { KeepClear } from "./keepClear";
 import { GlowMap, LightPool, type LightSource } from "./lights";
-import { Props, type PropStats } from "./props";
+import { Props, type PropStats, type SnowCannon } from "./props";
 import { Yards } from "./yards";
 import { setOpenYardForest } from "./openYards/dress";
 import { readGrayPng } from "./grayPng";
@@ -102,6 +103,8 @@ export interface WorldInternals {
     addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck?: number): void;
   };
   keepClear: KeepClear;
+  fanCannons: readonly SnowCannon[];
+  heaps: SnowHeaps;
   roofs: ReadonlyMap<string, RoofInfo>;
   windows: ReadonlyMap<string, readonly number[]>;
   doors: readonly DoorInfo[];
@@ -200,13 +203,22 @@ function liftNear(features: WorldFeatures, x: number, z: number, maxDist: number
   return best;
 }
 
-function worldNormalAt(hf: Heightfield, lifts: Lifts, jumps: SlopeJumps, shapes: SlopeShapes, x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
+function worldNormalAt(
+  hf: Heightfield,
+  lifts: Lifts,
+  jumps: SlopeJumps,
+  shapes: SlopeShapes,
+  heaps: SnowHeaps,
+  x: number,
+  z: number,
+  out: THREE.Vector3,
+): THREE.Vector3 {
   // a station deck is level, so nobody standing on it is pulled down the snow's slope beneath
   const deck = lifts.deckAt(x, z);
   if (deck > -Infinity && deck >= hf.heightAt(x, z)) return out.set(0, 1, 0);
-  if (!jumps.near(x, z) && !shapes.near(x, z)) return hf.normalAt(x, z, out);
+  if (!jumps.near(x, z) && !shapes.near(x, z) && !heaps.near(x, z)) return hf.normalAt(x, z, out);
   const e = 0.35,
-    H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true) + shapes.bump(a, b);
+    H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true) + shapes.bump(a, b) + heaps.bump(a, b, true);
   return out.set(H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e)).normalize();
 }
 
@@ -548,6 +560,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));
   const pool = new LightPool(scene, lightSources, 8);
   const extras: ExtraSolids[] = [];
+  const heaps = new SnowHeaps();
 
   const parts: UpdateParts = {
     pistes,
@@ -586,10 +599,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     venueWindows,
     sky,
     ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex },
-    heightAt: (x, z) => Math.max(hf.heightAt(x, z) + jumps.bump(x, z) + shapes.bump(x, z) + roads.deck.at(x, z), lifts.deckAt(x, z)),
+    heightAt: (x, z) => Math.max(hf.heightAt(x, z) + jumps.bump(x, z) + shapes.bump(x, z) + heaps.bump(x, z) + roads.deck.at(x, z), lifts.deckAt(x, z)),
     roadDeckAt: (x, z) => roads.deck.at(x, z),
     forestDensityAt: (x, z) => forest.densityAt(x, z),
-    normalAt: (x, z, out) => worldNormalAt(hf, lifts, jumps, shapes, x, z, out),
+    normalAt: (x, z, out) => worldNormalAt(hf, lifts, jumps, shapes, heaps, x, z, out),
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
     isOnPath: (x, z) => queries.isOnPath(x, z),
@@ -604,6 +617,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       return n;
     },
     keepClear,
+    fanCannons: props.fanCannons,
+    heaps,
     roofs: town.roofInfo,
     windows: town.windows,
     doors: town.doors,
@@ -625,6 +640,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       liftClock = sec;
     },
     stallLift: (id) => lifts.stall(id),
+    addLight: (light) => pool.add(light),
     pinLight: (light) => pool.pin(light),
     update(dt, camera) {
       updateWorld(parts, dt, camera, liftClock);

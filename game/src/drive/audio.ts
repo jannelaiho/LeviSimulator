@@ -1,19 +1,13 @@
 import { audio } from "../audio";
+import type { VehicleKind } from "../sim/driveTypes";
 
-let ctx: AudioContext | null = null;
-function ac(): AudioContext | null {
-  try {
-    ctx ??= new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
-    return ctx;
-  } catch {
-    return null;
-  }
-}
+const HORN_PITCH: Partial<Record<VehicleKind, number>> = { kicksled: 2.2, snowmobile: 1.4, snowcat: 0.5 };
 
-export function horn(kind: "car" | "snowmobile" | "kicksled" | "snowcat" = "car"): void {
-  const pitch = kind === "kicksled" ? 2.2 : kind === "snowmobile" ? 1.4 : kind === "snowcat" ? 0.5 : 1;
-  audio.play("horn", null, { pitch, gain: 0.9 });
+/** The horn of the vehicle this player drives, or of one that stands at `at`. */
+export function horn(kind: VehicleKind, at: { x: number; y: number; z: number } | null = null): void {
+  const pitch = HORN_PITCH[kind] ?? 1;
+  if (at) audio.playOutdoors("horn", at.x, at.y, at.z, { pitch, gain: 0.9, ref: 8 });
+  else audio.play("horn", null, { pitch, gain: 0.9 });
 }
 
 export function stealSound(): void {
@@ -23,8 +17,8 @@ export function stealSound(): void {
 export function siren(volume: number): void {
   const st = audio.getSettings();
   volume *= st.muted ? 0 : st.master * st.sfx;
-  const a = ac();
-  if (!a || volume <= 0.01) return;
+  const a = audio.e?.ctx;
+  if (a?.state !== "running" || volume <= 0.01) return;
   const t = a.currentTime;
   const g = a.createGain();
   g.gain.value = 0.05 * volume;

@@ -1,5 +1,4 @@
 import { build } from "esbuild";
-import { flatSource } from "./flat-source.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { buildWorld, bundleWorld, ROOT } from "./helpers/world.mjs";
 
@@ -245,7 +244,6 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
     ].some(([op, d]) => M.validBolt(op, d)),
     "other messages, wrong lengths and numbers out of range are refused",
   );
-  ok(/\w+\.qid===BOLT_QID&&!validBolt\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))), "the room checks them");
 }
 
 {

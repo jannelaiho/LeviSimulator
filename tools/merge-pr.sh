@@ -20,6 +20,10 @@ new base without a conflict and gives exactly the head's files (main changed lin
 the branch's own). A conflict resolved by hand in Markdown (not CLAUDE.md, AGENTS.md or .claude/) or in a shared e2e test list
 (covers.json, known-failures.txt) that is exactly git's union of both sides, or a Markdown-only difference, keeps the review
 too; any other hand-resolved conflict or change still requires a review of the current head.
+A review posted while the pull request was based on another branch records the commit it was compared with. After the
+parent is squash-merged and the pull request's own commits are moved to main, the reviewed patch is taken from there, so
+the same rule compares exactly the change the reviewer saw. That does not hold when main was merged into it after that commit;
+then, and when only the base moved to main, the merge must land nothing but the reviewed change, or it is refused.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
 (a Markdown-only difference or conflict resolution also counts; test list changes do not).
@@ -197,7 +201,7 @@ if [ "$comment_only" = true ]; then
 fi
 current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
   git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
-# same_patch OLD: whether the change OLD made to its base is the head's change. Answers 0 when the verbatim patch
+# same_patch OLD [OLD_BASE]: whether the change OLD made to its base (its merge base with main by default) is the head's change. Answers 0 when the verbatim patch
 # ids match (a plain patch id ignores whitespace, which can change what code does), or when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
 # (main changed lines next to the branch's own); 1 when that replay conflicts; 2 when the head differs. A conflict
 # resolved by hand can place or change lines in ways a patch comparison does not see, so it does not count, except in
@@ -269,7 +273,7 @@ delta_in_conflicts() {
   done
 }
 same_patch() {
-  old_base=$(git -C "$worktree" merge-base "$main_sha" "$1")
+  old_base=${2:-$(git -C "$worktree" merge-base "$main_sha" "$1")}
   old_patch=$(git -C "$worktree" diff --binary "$old_base" "$1" | git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
   [ -z "$old_patch" ] || [ "$old_patch" != "$current_patch" ] || return 0
   head_tree=$(git -C "$worktree" rev-parse "$head_sha^{tree}") || return 2
@@ -288,21 +292,80 @@ same_patch() {
   # Only a review survives a comment-only fix: test:pr also checks formatting, which a comment can break.
   [ "$comment_fix_ok" = true ] && sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || return 2
 }
+# stack_base OLD: the base the clean review of OLD was posted against, when tools/review-pr.sh recorded one other than main.
+stack_base() {
+  stack_reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || return 2
+  recorded=$(printf '%s\n' "$stack_reviews" | jq -r --arg sha "$1" '[.[][]
+    | select(.commit_id == $sha and .state == "COMMENTED"
+      and ((.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings"))
+      and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))
+    | .body][-1] // ""') || return 2
+  recorded=$(printf '%s\n' "$recorded" | tr -d '\r' | sed -n 's/^<!-- reviewed against: \([0-9a-f]\{40\}\) -->$/\1/p' | tail -n 1)
+  [ -n "$recorded" ] || return 0
+  [ "$recorded" != "$1" ] && git -C "$worktree" merge-base --is-ancestor "$recorded" "$1" 2>/dev/null ||
+    refuse "the review of $1 records the base $recorded, which is not in its history; review the new head $head_sha"
+  printf '%s\n' "$recorded"
+}
+# plain_merge ARG...: merge-tree without .gitattributes, whose merge=union would keep both sides of a conflict without a word.
+plain_merge() {
+  git --attr-source="$(git hash-object -t tree /dev/null)" -C "$worktree" merge-tree --write-tree --name-only "$@"
+}
+# need_only_reviewed ONTO WHEN_CONFLICT: refuse unless merging the reviewed commit into ONTO gives the same files as putting only
+# the change since reviewed_base on it. Otherwise commits of the former base branch, which no review here covered, would come along.
+need_only_reviewed() {
+  merge_status=0
+  landed=$(plain_merge "$1" "$reviewed_sha") || merge_status=$?
+  [ "$merge_status" != 1 ] || refuse "the reviewed commit conflicts with main; $2"
+  [ "$merge_status" = 0 ] || fail "git could not try the merge of the reviewed commit (exit $merge_status, see above)"
+  only_reviewed=$(plain_merge --merge-base="$reviewed_base" "$1" "$reviewed_sha") || merge_status=$?
+  [ "$merge_status" -le 1 ] || fail "git could not try the merge of the reviewed change (exit $merge_status, see above)"
+  [ "$merge_status" = 0 ] && [ "$landed" = "$only_reviewed" ] ||
+    refuse "the review covers only the change since $reviewed_base, and more may be merged: main lacks a part of the branch this pull request was based on, or changed the same lines itself; review the whole change on $head_sha"
+}
+# changed_lines FROM TO: the files and lines a change adds and removes, without their surroundings.
+changed_lines() {
+  changed=$(git -C "$worktree" diff --no-ext-diff --no-textconv --no-color --no-renames -U0 "$1" "$2") || return 1
+  printf '%s\n' "$changed" | grep '^[+-]'
+}
+when_conflict='rebase it, push and add the label again'
+reviewed_base=
+if [ "$docs_only" != true ]; then
+  git -C "$worktree" cat-file -e "$reviewed_sha^{commit}" 2>/dev/null ||
+    fail "reviewed commit is unavailable locally; fetch it before verifying the review"
+  reviewed_base=$(stack_base "$reviewed_sha") || exit $?
+fi
 if [ "$head_sha" != "$reviewed_sha" ] && sh "$(dirname "$0")/flag-flip-delta.sh" "$worktree" "$reviewed_sha" "$head_sha" "$main_sha"; then
-  :
+  [ -z "$reviewed_base" ] || need_only_reviewed "$main_sha" "$when_conflict"
 elif [ "$head_sha" != "$reviewed_sha" ]; then
   [ "$rebased_after_review" = true ] ||
     refuse "reviewed SHA does not match the current PR head; review the new head"
-  git -C "$worktree" cat-file -e "$reviewed_sha^{commit}" 2>/dev/null ||
-    fail "reviewed commit is unavailable locally; fetch it before verifying the rebase"
   same=0
   comment_fix_ok=true
   delta_kind=lists
-  same_patch "$reviewed_sha" || same=$?
+  # When the reviewed commit took main in after the recorded base, the change since that base also holds main's own changes,
+  # which main may since have undone, so the usual base is compared instead.
+  compare_base=$reviewed_base
+  if [ -n "$reviewed_base" ]; then
+    shared=$(git -C "$worktree" merge-base "$main_sha" "$reviewed_sha") || fail "the reviewed commit shares no history with main"
+    if ! git -C "$worktree" merge-base --is-ancestor "$shared" "$reviewed_base"; then
+      compare_base=
+    fi
+  fi
+  same_patch "$reviewed_sha" "$compare_base" || same=$?
   [ "$same" != 1 ] ||
     refuse "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
   [ "$same" = 0 ] ||
     refuse "the head changed after the review; post a delta review on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
+  if [ "$compare_base" != "$reviewed_base" ]; then
+    need_only_reviewed "$head_base" "post a delta review of the conflict resolution on the new head $head_sha"
+  elif [ -n "$reviewed_base" ] && ! plain_merge --merge-base="$reviewed_base" "$head_base" "$reviewed_sha" >/dev/null; then
+    # Only merge=union or a resolution by hand made this fit, and either may have kept lines of the former base branch.
+    reviewed_lines=$(changed_lines "$reviewed_base" "$reviewed_sha") && head_lines=$(changed_lines "$head_base" "$head_sha") &&
+      [ "$reviewed_lines" = "$head_lines" ] ||
+      refuse "the lines changed on $head_sha are not the ones reviewed; post a delta review on it (tools/review-pr.sh handoff $pr --repo $repo)"
+  fi
+elif [ -n "$reviewed_base" ]; then
+  need_only_reviewed "$main_sha" "$when_conflict"
 fi
 # The test record names the commit test:pr passed on and that commit's patch id. The commit may never have been
 # pushed (tested, then rebased), so a matching patch id is enough; otherwise the commit must replay to the head.

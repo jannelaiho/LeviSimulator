@@ -174,7 +174,7 @@ export class ToursView {
   private readonly dogs = new BeastBatch("husky", 40, "tours-dogs", solveDog);
   private readonly tug = new THREE.Vector3();
   private lines: Inst;
-  private readonly deer = new BeastBatch("reindeer", 12, "tours-deer");
+  private readonly deer = new BeastBatch("reindeer", 20, "tours-deer");
   private readonly eye = new THREE.Vector3();
   private sleds: THREE.Mesh[] = [];
   private sleighs: THREE.Group[] = [];
@@ -718,6 +718,10 @@ export class ToursView {
       g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1));
       this.rekiAt.forEach((r, i) => this.drawReki(r, i));
     }
+    for (let i = 0; i < g.boarders.length; i++) {
+      const d = g.boarders[i];
+      if (!d.ridden && (nearBase || d.out)) this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, g.herd.length + i + 1, d.tint, d.scale);
+    }
     this.dogs.end();
     this.lines.end();
     this.deer.end();
@@ -835,14 +839,22 @@ export class ToursView {
     }
   }
 
-  private drawDeer(x: number, z: number, yaw: number, v: number, phase: number, graze: number, i: number): void {
+  private drawDeer(
+    x: number,
+    z: number,
+    yaw: number,
+    v: number,
+    phase: number,
+    graze: number,
+    i: number,
+    tint = i ? farmTint(i - 1) : 0,
+    sc = 0.96 + (i % 3) * 0.04,
+  ): void {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
     const y = this.gy(x, z);
     const pitch = clamp(Math.atan2(this.gy(x + fx, z + fz) - this.gy(x - fx, z - fz), 2), -0.4, 0.4);
-    const sc = 0.96 + (i % 3) * 0.04;
     mat(x, y, z, yaw, pitch, 0, sc, sc, sc, M2);
-    const tint = i ? farmTint(i - 1) : 0;
     DEER_MOOD.phase = phase / (Math.PI * 2);
     DEER_MOOD.v = v;
     DEER_MOOD.time = this.time;

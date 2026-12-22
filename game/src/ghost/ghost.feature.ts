@@ -1,11 +1,6 @@
-import * as THREE from "three";
 import { defineFeature, type AppContext, type FrameInfo, type Handles } from "../features/context";
-import { BOARD_STANCE_YAW, boardPose, skiPose } from "../npc/anim";
-import { CharacterBatch, newPose, resetPose } from "../npc/rig";
+import { flagsOf, GhostBodies, leanOf } from "./bodies";
 import {
-  F_BOARD,
-  F_PLOUGH,
-  F_TUCK,
   FINISH_R,
   JUMP_M,
   MAX_S,
@@ -50,8 +45,6 @@ const MAX_COURSES_KEPT = 40;
 const SAMPLE_S = 0.25;
 const RESULT_S = 7;
 const LOCK_M = 40;
-const GHOST_OPACITY = 0.7;
-const GHOST_TINT = "#2fb4e0";
 
 const CSS = `
 .ghost-plate{position:fixed;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 44px));transform:translateX(-50%);z-index:40;display:none;align-items:baseline;gap:10px;
@@ -216,35 +209,12 @@ function createPlate() {
   return { el, set, hide, dispose };
 }
 
-function createBody(ctx: AppContext) {
-  const batch = new CharacterBatch(1, "ghost");
-  batch.group.visible = false;
-  batch.group.userData.noShadow = true;
-  const root = new THREE.Group();
-  root.name = "ghost";
-  root.add(batch.group);
-  ctx.scene.add(root);
-  batch.group.traverse((o) => {
-    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-    // only the body parts: the blob shadow keeps its own blending and draw order
-    if (m && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
-      m.transparent = true;
-      m.opacity = GHOST_OPACITY;
-      m.depthWrite = true;
-    }
-  });
-  // frosted over, so the ghost reads at a distance whatever the player wears
-  const ice = new THREE.Color(GHOST_TINT);
-  const look = { ...ctx.avatar.look, jacket: ice, pants: ice, hat: ice, glove: ice, boot: ice, scarf: ice, skin: ice, gear: ice, accent: ice, hair: ice };
-  return { batch, root, look, pose: newPose() };
-}
-
 interface Live {
   ctx: AppContext;
   courses: Course[];
   store: Store;
   plate: ReturnType<typeof createPlate>;
-  body: ReturnType<typeof createBody>;
+  body: GhostBodies;
   g: number[];
   hit: Hit;
   rec: Recorder;
@@ -266,18 +236,12 @@ interface Live {
 const stop = (k: Live): void => {
   k.course = null;
   k.ghost = null;
-  k.body.batch.group.visible = false;
+  k.body.show(false);
   k.plate.hide();
 };
 
-// what the player's own avatar leans by (src/player/avatar.ts), so the ghost does not lean harder than the run did
-const leanOf = (p: { steer: number; speed: number }): number => p.steer * Math.min(1, p.speed / 12) * 0.6;
-
-const flagsOf = (k: Live, p: { tuck: boolean; plough: boolean }): number =>
-  (p.tuck ? F_TUCK : 0) | (p.plough ? F_PLOUGH : 0) | (k.ctx.avatar.board ? F_BOARD : 0);
-
 const finish = (k: Live, c: Course, p: Skier): void => {
-  const run = k.rec.finish(k.t, p.x, p.z, p.yaw, c.len, flagsOf(k, p), leanOf(p));
+  const run = k.rec.finish(k.t, p.x, p.z, p.yaw, c.len, flagsOf(k.ctx.avatar.board, p), leanOf(p));
   const best = k.store.book[c.id];
   const faster = run.d.length > 0 && (!best || run.time < best.time);
   if (faster) k.store.keepBest(c.id, run);
@@ -294,14 +258,14 @@ const finish = (k: Live, c: Course, p: Skier): void => {
   k.resultT = RESULT_S;
   k.course = null;
   k.ghost = null;
-  k.body.batch.group.visible = false;
+  k.body.show(false);
 };
 
 const follow = (k: Live, c: Course): void => {
   k.course = c;
   k.ghost = k.store.ghostFor(c.id);
   k.versus = k.store.versusOf(c.id);
-  k.body.batch.group.visible = !!k.ghost;
+  k.body.show(!!k.ghost);
   if (!k.ghost) k.plate.hide();
 };
 
@@ -350,20 +314,11 @@ const sampleRun = (k: Live, p: Skier): boolean => {
 };
 
 const drawGhost = (k: Live, f: FrameInfo): void => {
-  const { g, body } = k;
-  const world = k.ctx.world;
-  if (k.ghost && !ghostAt(k.ghost, k.t, g)) body.batch.group.visible = false;
-  else if (k.ghost) {
-    const bd = (g[4] & F_BOARD) !== 0;
-    resetPose(body.pose);
-    const pitch = Math.atan2(world.heightAt(g[0] - Math.sin(g[2]), g[1] - Math.cos(g[2])) - world.heightAt(g[0] + Math.sin(g[2]), g[1] + Math.cos(g[2])), 2);
-    if (bd) boardPose(body.pose, g[5], pitch, f.clock, 0.3);
-    else skiPose(body.pose, -g[5], (g[4] & F_TUCK) !== 0 ? 1 : 0, (g[4] & F_PLOUGH) !== 0 ? 1 : 0, pitch, f.clock, 0.3);
-    body.root.position.set(g[0], world.heightAt(g[0], g[1]), g[1]);
-    body.batch.begin();
-    body.batch.add(0, 0, 0, g[2] + (bd ? BOARD_STANCE_YAW : 0), body.pose, body.look, 0);
-    body.batch.end();
-  }
+  if (!k.ghost) return;
+  if (!ghostAt(k.ghost, k.t, k.g)) return k.body.show(false);
+  k.body.begin();
+  k.body.add(k.g, f.clock);
+  k.body.end();
 };
 
 const onFrame = (k: Live, f: FrameInfo): void => {
@@ -373,8 +328,8 @@ const onFrame = (k: Live, f: FrameInfo): void => {
     stop(k);
     k.resultT = 0;
   }
-  // a live race against other players has its own readout (src/race): no ghost alongside it
-  if (k.ctx.maybe("race")?.busy()) {
+  // a live race and the run of the day have their own readout: no ghost alongside them
+  if (k.ctx.maybe("race")?.busy() || k.ctx.maybe("dayrun")?.busy()) {
     if (k.course || k.resultT > 0) stop(k);
     k.resultT = 0;
     return;
@@ -402,7 +357,7 @@ const onFrame = (k: Live, f: FrameInfo): void => {
   k.sample -= dt;
   if (k.sample <= 0 && dt > 0 && !sampleRun(k, p)) return;
 
-  if (dt > 0) k.rec.push(k.t, p.x, p.z, p.yaw, k.lastS, flagsOf(k, p), leanOf(p));
+  if (dt > 0) k.rec.push(k.t, p.x, p.z, p.yaw, k.lastS, flagsOf(k.ctx.avatar.board, p), leanOf(p));
   drawGhost(k, f);
 };
 
@@ -433,7 +388,7 @@ export default defineFeature("ghost", {
     scores.extras.push(rivalsPage);
 
     const plate = createPlate();
-    const body = createBody(ctx);
+    const body = new GhostBodies(ctx, 1);
     const k: Live = {
       ctx,
       courses,
@@ -474,7 +429,7 @@ export default defineFeature("ghost", {
       const at = scores.extras.indexOf(rivalsPage);
       if (at >= 0) scores.extras.splice(at, 1);
       plate.dispose();
-      body.root.removeFromParent();
+      body.dispose();
     });
     return handle;
   },

@@ -14,6 +14,7 @@ import { weaponModel, restAt } from "../player/weaponView";
 import { throwVelocity } from "../player/throwArc";
 import { registerAction, PRIORITY } from "../player/actions";
 import { buttSlide } from "../player/builtinActions";
+import { lyingAt } from "../world/drawnRoofs";
 import { propsRegistry } from "../world/props";
 import { LAMP_BIT } from "../net/protocol";
 import { audio } from "../audio";
@@ -199,6 +200,7 @@ export class LootGlue {
 
   private show(id: string, kind: LootKind, x: number, y: number, z: number, yaw: number): void {
     if (this.shown.has(id)) return;
+    y = lyingAt(x, y, z);
     const obj = this.makeObj(kind, x, y, z, yaw);
     const spark = sparkle();
     spark.position.set(x, y + 0.35, z);

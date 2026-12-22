@@ -21,7 +21,7 @@ export const ART_STYLES: readonly ArtChoice[] = [
   { id: "anime", name: "Anime", ready: true, load: () => import("./anime") },
   { id: "manga", name: "Manga", ready: true, load: () => import("./manga") },
   { id: "painted", name: "Painted", ready: true, load: () => import("./painted") },
-  { id: "kunta", name: "Comic strip", ready: false, load: () => import("./kunta") },
+  { id: "kunta", name: "Comic strip", ready: true, load: () => import("./kunta") },
 ];
 
 export function pickStyle(search: string, saved: string | null, styles = ART_STYLES): ArtChoice | null {
@@ -33,6 +33,8 @@ export function pickStyle(search: string, saved: string | null, styles = ART_STY
 export function styleOptions(active: string, styles = ART_STYLES): [string, string][] {
   return [[TODAY, "Default"], ...styles.filter((s) => s.ready || s.id === active).map((s): [string, string] => [s.id, s.name])];
 }
+
+export const styleName = (id: string): string => ART_STYLES.find((s) => s.id === id)?.name ?? "Default";
 
 export function addressWithoutStyle(href: string): string {
   const url = new URL(href);
@@ -114,7 +116,7 @@ export function switchStyle(id: string, playing: boolean): void {
   if (id === active) return;
   try {
     if (id !== TODAY) localStorage.setItem(KEY, id);
-    if (playing) sessionStorage.setItem(CARRY_ON, "1");
+    sessionStorage.setItem(CARRY_ON, playing ? "1" : "0");
   } catch {
     // Without storage the address is the only way to carry the choice over the reload.
     const url = new URL(addressWithoutStyle(location.href));
@@ -124,6 +126,15 @@ export function switchStyle(id: string, playing: boolean): void {
   const next = addressWithoutStyle(location.href);
   if (next === location.href) location.reload();
   else location.replace(next);
+}
+
+/** The name of the style this page was reloaded for, or null on any other load. Ask before `takeCarryOn`. */
+export function switchedStyle(): string | null {
+  try {
+    return sessionStorage.getItem(CARRY_ON) === null ? null : styleName(active);
+  } catch {
+    return null;
+  }
 }
 
 export function takeCarryOn(): boolean {

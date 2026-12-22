@@ -1,4 +1,5 @@
 import { activeStyle, styleOptions, switchStyle } from "./styles";
+import { leaveBehindLoading, styleMessage } from "../ui/screens";
 import "./titleStyles.css";
 
 export function mountTitleStyles(slot: HTMLElement): void {
@@ -16,12 +17,12 @@ export function mountTitleStyles(slot: HTMLElement): void {
     b.textContent = label;
     b.setAttribute("aria-pressed", String(id === activeStyle()));
     b.addEventListener("click", () => {
-      if (id !== activeStyle())
-        for (const other of buttons) {
-          other.setAttribute("aria-pressed", String(other === b));
-          other.disabled = true;
-        }
-      switchStyle(id, false);
+      if (id === activeStyle()) return;
+      for (const other of buttons) {
+        other.setAttribute("aria-pressed", String(other === b));
+        other.disabled = true;
+      }
+      leaveBehindLoading(styleMessage(label), () => switchStyle(id, false));
     });
     return b;
   });

@@ -1,0 +1,113 @@
+import fs from "node:fs";
+import { loadRoom, questRoom } from "./helpers/room.mjs";
+
+const { Room, checkQuest, checkedQuests } = await loadRoom(`export { checkQuest, checkedQuests } from "./worker/questChecks/registry.ts";`);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const ME = 7;
+const at = (x = 0, mode = 0, interior = "", veh = 0) => [x, 0, 0, 0, mode, 0, 0, 0, 0, veh, 0, interior];
+const outdoors = { a: { id: ME, nick: "Aino", tok: 1, s: at() } };
+const inBar = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, 3, "v1") } };
+const far = { a: { id: ME, nick: "Aino", tok: 1, s: at(9e6) } };
+const unseen = { a: { id: ME, nick: "Aino", tok: 1 } };
+const driving = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, 5, "", 1) } };
+const LONG_AGO = { born: 1e6 - 6e5 };
+
+// [quest id, op, data, the sender it is allowed for, senders or data it is refused for]
+const CASES = [
+  ["shotski", "open", [ME, 1, 0, 0, 0, 4, ""], outdoors, far, unseen, [8, 1, 0, 0, 0, 4, ""]],
+  ["horn", "mark", [], driving, outdoors, { a: { ...driving.a, s: at(0, 5) } }, { a: { ...driving.a, s: at(0, 5, "v1", 1) } }, unseen, [1]],
+  ["hunt", "mark", [0, 0, 0], outdoors, inBar, far, unseen, [0, 0, 99]],
+  ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeOn: true }, outdoors, { ...far, peeOn: true }, { ...outdoors, peeT: 1 }],
+  ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeT: 1e6 - 10 }, { ...inBar, peeT: 1e6 - 10 }],
+  ["congaline", "roster", [ME, 1, 8], outdoors, unseen, [8, 1, ME], [ME, 1, ME]],
+  ["bolt", "done", [600, 5, 0, 0], unseen, [600, 5, 0], [600, 5, 0, -1]],
+  ["race", "open", [ME, 1, "p1", 0, 0], outdoors, inBar, far, [8, 1, "p1", 0, 0]],
+  ["bargame", "mark", [0, 1, 1], inBar, outdoors, unseen, [0, 1, 401]],
+  ["armduel", "open", [ME, 1, 5, 0], inBar, outdoors, [8, 1, 5, 0], [ME, 1, 5, ME]],
+  ["avanto", "open", [ME, 1, 5], inBar, outdoors, [8, 1, 5]],
+  ["molkky", "open", [ME, 1, 0, 0, "A", 0, 0], outdoors, [8, 1, 0, 0, "A", 0, 0]],
+  ["molkky", "mark", [ME, 1, 0, 0, 0, 0, 0], outdoors, inBar, far, unseen, [ME, 1, 0, 0, 0, 0]],
+  ["icefish", "mark", [0, 0], outdoors, inBar, far, [0]],
+  ["fishnet", "mark", [0, 0, 3], outdoors, inBar, far, unseen, [0, 0], [0, 0, 64], [0, 0, 3, 1], [1001, 0, 3]],
+  ["fishnet", "done", [0, 0, 2, 900], outdoors, inBar, far, unseen, [0, 0, 2], [0, 0, 16, 900], [0, 0, 2, 0], [0, 0, 2, 50_001]],
+  ["tours", "prog", [40, 1], outdoors, inBar, unseen, [40, 2]],
+  ["snowball", "pass", [4, 0, 0, 1], outdoors, inBar, far, [4, 0, 0, 41]],
+  ["lumisota", "join", [1, 0, 1], outdoors, inBar, unseen, [1, 2, 1]],
+  ["treefall", "prog", [600, 9], LONG_AGO, { born: 1e6 }, [600]],
+  ["husky", "done", [600, 5], unseen, [600], [-1, 5]],
+  ["rescue", "prog", [600, 1, 30, 0, 0], outdoors, inBar, far, unseen, [600, 0, 30, 0, 0]],
+  ["rescue", "done", [600, 1, 0], unseen, [600, 1], [1e7, 1, 0]],
+  ["roadmoose", "done", [600, 0], unseen, [600], [600, 1e7]],
+  ["heli", "mark", [0, 0, 0], outdoors, far, unseen, [0, 0, 4096]],
+  ["heli", "mark", [0, 0, 0], { a: { ...inBar.a, out: [0, 0] } }, { a: { ...inBar.a, out: [9e6, 0] } }],
+  ["hands", "pass", [1, 1, -1, 0], outdoors, unseen, [0, 1, -1, 0]],
+  ["prizedeer", "prog", [1, 5, "TmFsbGU"], unseen, [1, 5], [9, 5, "TmFsbGU"], [1, 5, "PGI-"]],
+];
+
+for (const [qid, op, data, sender, ...refused] of CASES) {
+  const good = questRoom(Room, sender);
+  good.say(op, qid, data);
+  ok(
+    JSON.stringify(good.sent) === JSON.stringify([["Q", ME, "Aino", op, qid, data]]) && good.c.questTok === 4 && !good.struck.length,
+    `${qid} ${op}: a proper message is passed on and counts against the limit`,
+  );
+  const through = refused.filter((r) => {
+    const q = Array.isArray(r) ? questRoom(Room, sender) : questRoom(Room, r);
+    q.say(op, qid, Array.isArray(r) ? r : data);
+    return q.sent.length || q.struck.length || q.counted.length || q.c.questTok !== 5;
+  });
+  ok(
+    refused.length > 0 && !through.length,
+    `${qid} ${op}: ${refused.length} wrong ones are dropped without a strike${through.length ? `: ${JSON.stringify(through)}` : ""}`,
+  );
+}
+
+{
+  const tested = new Set(CASES.map(([qid]) => qid));
+  const missing = checkedQuests().filter((qid) => !tested.has(qid));
+  ok(
+    checkedQuests().length >= tested.size && !missing.length,
+    `every quest id with a check is tried here${missing.length ? `, not ${missing.join(", ")}` : ""}`,
+  );
+  const dir = new URL("../worker/questChecks/", import.meta.url);
+  const index = fs.readFileSync(new URL("index.ts", dir), "utf8");
+  const left = fs.readdirSync(dir).filter((f) => f !== "index.ts" && f !== "registry.ts" && !index.includes(`"./${f.slice(0, -3)}"`));
+  ok(!left.length, `questChecks/index.ts imports every check${left.length ? `, not ${left.join(", ")}` : ""}`);
+  let threw = false;
+  try {
+    checkQuest("husky", () => true);
+  } catch {
+    threw = true;
+  }
+  ok(threw, "a second check for the same quest id is an error, not a silent replacement");
+}
+
+{
+  const q = questRoom(Room, unseen);
+  q.say("done", "someday", [1]);
+  ok(q.sent.length === 1, "a quest id the server does not know is relayed, as newer clients expect");
+  q.say("done", "Bad Id", [1]);
+  ok(q.sent.length === 1 && q.struck.join() === "2", "a malformed message is two strikes");
+  const empty = questRoom(Room, { ...unseen, questTok: 0.5 });
+  empty.say("done", "husky", [600]);
+  ok(!empty.sent.length && empty.struck.join() === "1", "the message limit comes before the check");
+}
+
+{
+  const sled = [ME + 1, 100, 0];
+  const q = questRoom(Room, outdoors);
+  q.say("mark", "sled", sled);
+  ok(!q.sent.length && q.c.sledT === undefined, "a sled bump from nobody on a sled is dropped");
+  const k = questRoom(Room, outdoors);
+  k.room.snow = { message: (...m) => (k.asked = m) && { relay: false, out: [] } };
+  k.say("mark", "knock", [1, 2]);
+  ok(k.asked[0] === ME && !k.sent.length && k.c.questTok === 5, "a snowman message the room's store refuses is dropped");
+}
+
+process.exit(bad ? 1 : 0);

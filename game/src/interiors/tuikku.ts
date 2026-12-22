@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { L, FACE, exitDoor, STOOL_Y } from "./layoutKit";
+import { L, FACE, exitDoor, PANELLED_ROOM, PLASTERED_ROOM, STOOL_Y } from "./layoutKit";
 import type { Rand, InteriorLayout, LayoutInput, Prop } from "./layout";
 import { plane, shade, type Ctx } from "./buildKit";
 import { ITEMS, type MenuEntry } from "../sim/items";
@@ -83,7 +83,7 @@ function tuikkuLayoutCtx(inp: LayoutInput, r: Rand, seed: number) {
   const W = 18,
     D = 14,
     h = 3.6;
-  l.room("Panorama hall", -W / 2, -D / 2, W / 2, D / 2, h, FLOOR, WALL, CEIL);
+  l.room("Panorama hall", -W / 2, -D / 2, W / 2, D / 2, h, FLOOR, WALL, CEIL, PANELLED_ROOM);
   const doorX = 5.2;
   exitDoor(l, doorX, D, 1.5, "#2a1e16");
   const sx = 3.0,
@@ -243,7 +243,7 @@ function stairsDown(c: TuikkuLayoutCtx): void {
 
 function fellBuffet(c: TuikkuLayoutCtx): void {
   const { l, r, sx, sz, BX, BZ, BW, BD, bh } = c;
-  l.room("Fell buffet", BX - BW / 2, BZ - BD / 2, BX + BW / 2, BZ + BD / 2, bh, "#6d5038", "#86817a", "#4a3424");
+  l.room("Fell buffet", BX - BW / 2, BZ - BD / 2, BX + BW / 2, BZ + BD / 2, bh, "#6d5038", "#86817a", "#4a3424", { ...PLASTERED_ROOM, ceil: "panels" });
   const z0 = BZ - BD / 2,
     z1 = BZ + BD / 2,
     x0 = BX - BW / 2,

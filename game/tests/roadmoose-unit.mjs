@@ -1,7 +1,6 @@
 import { build } from "esbuild";
 import { installBeasts } from "./helpers/beasts.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { flatSource } from "./flat-source.mjs";
 import { buildWorld, bundleWorld, ROOT } from "./helpers/world.mjs";
 
 installBrowserStubs();
@@ -13,6 +12,9 @@ const out = await build({
   stdin: {
     contents: `
 export { RoadMooseGlue, mooseFee, helperFee } from "./src/roadmoose/roadMoose.feature.ts";
+export { FriendNoise } from "./src/player/friendNoise.ts";
+export { emoteToBits } from "./src/player/emotes.ts";
+export { VEHICLES } from "./src/net/protocol.ts";
 export { ROADMOOSE_QID, validRoadMoose } from "./src/roadmoose/proto.ts";
 export { validQuest } from "./src/net/protocol.ts";
 export { doneEncounters } from "./src/events/done.ts";
@@ -58,7 +60,7 @@ class Room {
   h;
   constructor(h = happening(), name = "sirkka") {
     this.name = name;
-    this.sends = 0;
+    this.sends = this.honks = 0;
     this.h = h;
     this.now = h.start + 5;
   }
@@ -80,25 +82,48 @@ class Room {
       players: () => new Map(this.clients.filter((o) => o !== c).map((o) => [o.id, { cur: { x: o.x, z: o.z } }])),
       pay: (eur, lead) => c.pays.push([eur, lead]),
     });
+    c.horns = [];
+    c.cur = () => ({
+      x: c.x,
+      y: 0,
+      z: c.z,
+      mode: c.mode,
+      flags: M.emoteToBits(c.emote ?? 0),
+      veh: c.mode === "drive" ? M.VEHICLES.indexOf(c.car) + 1 : 0,
+      interior: c.interior ? "bar" : "",
+    });
+    c.friends = new M.FriendNoise({
+      herd: c.herd,
+      kinds: M.VEHICLES,
+      send: () => {
+        this.honks++;
+        for (const o of this.clients) if (o !== c) o.friends.heard({ cur: c.cur() });
+      },
+      sound: (kind, x, _y, z) => c.horns.push([kind, x, z]),
+    });
+    c.asFriend = { cur: c.cur() };
     this.clients.push(c);
     return c;
   }
   leave(c) {
     this.clients.splice(this.clients.indexOf(c), 1);
   }
-  step(h = this.h) {
+  /** `dt` 0: everybody has the map open, which stops their world */
+  step(h = this.h, dt = DT) {
     this.now += DT / 2;
     for (const c of this.clients) {
       c.x += c.vx * DT;
       c.z += c.vz * DT;
     }
+    for (const c of this.clients) c.asFriend.cur = c.cur();
     for (const c of this.clients) {
+      c.friends.watch(this.clients.filter((o) => o !== c).map((o) => o.asFriend));
       kept = c.saved;
       c.bodies.length = c.obstacles.length = 0;
       const cam = new M.Vector3(c.x, world.heightAt(c.x, c.z) + 2, c.z);
       const frustum = new M.Frustum();
       c.herd.update({
-        dt: DT,
+        dt,
         hour: 12,
         px: c.x,
         pz: c.z,
@@ -416,10 +441,6 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
     ].some(([op, d]) => M.validRoadMoose(op, d)),
     "anything else is not",
   );
-  ok(
-    /\w+\.qid===ROADMOOSE_QID&&!validRoadMoose\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))),
-    "the room checks it before relaying",
-  );
 }
 {
   fresh();
@@ -568,5 +589,74 @@ for (const [how, go] of [
   r.leave(b);
   r.run(3);
   ok(was === "charge" && m.state === "leave" && !a.told.length, "when the friend it charges at is gone it gives up, without a word to the others");
+}
+{
+  /** A waiting moose that player 1 runs, and what becomes of it when player 2 does `act` from `gap` metres away. */
+  const scare = (gap, act) => {
+    fresh();
+    const r = new Room();
+    const a = r.join(1, ...far(60));
+    const b = r.join(2, ...far(gap, -1));
+    r.run(1);
+    act(r, b);
+    r.run(1);
+    return { r, a, b, state: own(a)[0].state, copy: seen(b)[0]?.state };
+  };
+  const honk = (car) => (r, b) => {
+    b.mode = "drive";
+    b.car = car;
+    b.friends.honk(car, b.x, b.z);
+  };
+  const near = scare(70, honk("van"));
+  ok(near.state === "flee" && near.copy === "flee", `a friend's horn 70 m away sends the moose off for both (${near.state}, ${near.copy})`);
+  ok(near.a.horns.length === 1 && near.a.horns[0].join() === ["van", near.b.x, near.b.z].join(), "and the others hear it from the friend's van");
+  ok(near.a.told.includes("scared"), "the player who runs the moose is told why it left");
+  near.r.run(3);
+  ok(!near.a.pays.length && !near.b.pays.length && near.r.sent?.[1] === 0, "nobody is paid for a moose scared off by a horn");
+  near.b.friends.honk("van", near.b.x, near.b.z);
+  ok(near.r.honks === 1, "honking at a moose that already runs is not sent");
+
+  const out = scare(85, honk("car"));
+  ok(out.copy === "stand" && out.r.honks === 0, "a horn that no moose hears is not sent");
+  ok(scare(30, honk("kicksled")).r.honks === 0, "a kicksled bell is not heard 30 m away");
+  ok(scare(15, honk("kicksled")).state === "flee", "but it is at 15 m");
+  const alone = scare(100, honk("car"));
+  alone.a.mode = "drive";
+  alone.a.car = "car";
+  alone.a.friends.honk("car", alone.a.x, alone.a.z);
+  ok(alone.r.honks === 1 && alone.b.horns.length === 1, "the others also hear the horn of the player who runs the moose");
+
+  const paused = scare(30, (r, b) => {
+    honk("car")(r, b);
+    r.step(r.h, 0);
+  });
+  ok(paused.state === "flee", "a horn that sounds while the map is open is heard when it closes");
+
+  const lies = scare(30, (r, b) => r.clients[0].friends.heard({ cur: b.cur() }));
+  ok(lies.state !== "flee" && !lies.a.horns.length, "a horn from somebody who is not driving is ignored");
+  const parked = scare(30, (r, b) => r.clients[0].friends.heard({ cur: { ...b.cur(), mode: "drive", veh: 1, interior: "bar" } }));
+  ok(parked.state !== "flee", "so is one from indoors");
+  const gone = scare(30, (r) => r.clients[0].friends.heard(undefined));
+  ok(gone.state !== "flee", "and so is one from somebody who has left");
+
+  const gesture = (id) => (_r, b) => (b.emote = id);
+  ok(scare(40, gesture(1)).state === "flee", "a friend's loud gesture 40 m away scares it");
+  ok(scare(40, gesture(2)).state !== "flee", "a quiet one does not");
+  ok(scare(50, gesture(1)).state !== "flee", "nor does a loud one further off");
+  const held = scare(60, gesture(1));
+  [held.b.x, held.b.z] = far(30, -1);
+  held.r.run(1);
+  ok(own(held.a)[0].state !== "flee", "a gesture is heard where it starts, not where a friend still making it goes");
+  const driver = scare(40, (_r, b) => {
+    b.mode = "drive";
+    b.car = "car";
+    b.emote = 1;
+  });
+  ok(driver.state !== "flee", "one from somebody at the wheel does not count");
+  const indoors = scare(40, (_r, b) => {
+    b.interior = true;
+    b.emote = 1;
+  });
+  ok(indoors.state !== "flee", "nor one made indoors");
 }
 process.exit(bad ? 1 : 0);

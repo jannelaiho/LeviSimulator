@@ -54,7 +54,7 @@ import { newConvoy, playerSlot, resumeConvoy, stepConvoy, type ConvoyRun } from 
 import { benchPose, mushPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
 import { REKI, SLED, SLEIGH } from "./dims";
 import type { ToursView } from "./view";
-import { PADDOCK_R } from "./paddock";
+import { PADDOCK_R, stepHome } from "./paddock";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import type { AuroraAct, SleighAct } from "./indexTypes";
@@ -102,6 +102,14 @@ export interface Deer {
   out?: boolean;
 }
 
+/** A player's own reindeer boarding with the herd (content/prizeDeer). */
+export interface Boarder extends Deer {
+  name: string;
+  tint: number;
+  scale: number;
+  mine: boolean;
+}
+
 export interface HuskyAct {
   kind: "husky";
   run: HuskyRun;
@@ -120,6 +128,7 @@ export type TourAct = HuskyAct | SafariAct | SleighAct | AuroraAct;
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const H: PathHit = { s: 0, d: 0, u: 0 };
 const V = new THREE.Vector3();
+const STEP = new THREE.Vector3();
 const DESK_CLEAR_M = 3.2;
 const DESK_BODY_M = 1.8;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -132,6 +141,7 @@ export class ToursGlue {
   view: ToursView | null = null;
   active: TourAct | null = null;
   readonly herd: Deer[] = [];
+  readonly boarders: Boarder[] = [];
   desk: { x: number; z: number; yaw: number } | null = null;
   leftSled: { x: number; z: number; yaw: number } | null = null;
   readonly log: { id: TourId; board: string; value: number | null; detail: string }[] = [];
@@ -194,12 +204,9 @@ export class ToursGlue {
     }
     this.registerActions();
 
-    const prevQ = o.net.onQuest;
-    o.net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === TOURS_QID) {
-        if (id !== o.net.selfId) this.remotes.receive(id, op, data);
-      } else prevQ?.(id, nick, op, qid, data);
-    };
+    o.net.listenQuest(TOURS_QID, (id, _nick, op, data) => {
+      if (id !== o.net.selfId) this.remotes.receive(id, op, data);
+    });
     const prevBits = o.net.emoteBits;
     o.net.emoteBits = () => {
       const id = this.wireEmote(o.getState());
@@ -1344,24 +1351,10 @@ export class ToursGlue {
   }
 
   private walkHome(d: Deer, dt: number): boolean {
-    const pd = this.sites.reindeer.paddock;
-    const r = Math.hypot(d.x - pd.x, d.z - pd.z);
-    if (r < PADDOCK_R - 2.5) {
+    if (!stepHome(d, this.sites.reindeer.paddock, STEP.setY(0), this.o.world, dt)) {
       d.out = false;
       return false;
     }
-    const gx = pd.x + PADDOCK_R + 3,
-      gz = pd.z;
-    const atGate = Math.hypot(d.x - gx, d.z - gz) < 2.5 || (r < PADDOCK_R + 1 && d.x > pd.x + PADDOCK_R - 3);
-    const tx = atGate ? pd.x + 4 : gx,
-      tz = atGate ? pd.z : gz;
-    let da = Math.atan2(-(tx - d.x), -(tz - d.z)) - d.yaw;
-    da = Math.atan2(Math.sin(da), Math.cos(da));
-    d.yaw += da * Math.min(1, dt * 2.5);
-    d.v += ((r > 40 ? 2.6 : 1.2) - d.v) * Math.min(1, dt * 2);
-    const P = new THREE.Vector3(d.x - Math.sin(d.yaw) * d.v * dt, 0, d.z - Math.cos(d.yaw) * d.v * dt);
-    if (this.o.world.collide(P, 0.45)) d.yaw += dt * 1.2;
-    if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
     d.phase += d.v * dt * 4.2;
     d.graze = Math.max(0, d.graze - dt);
     d.spook = 0;
@@ -1371,11 +1364,18 @@ export class ToursGlue {
   private updateHerd(dt: number, s: SimState, a: TourAct | null): void {
     const p = s.player;
     const pd = this.sites.reindeer.paddock;
-    if (Math.hypot(p.x - pd.x, p.z - pd.z) > 160 && !this.herd.some((d) => d.out)) return;
+    if (Math.hypot(p.x - pd.x, p.z - pd.z) > 160 && !this.herd.some((d) => d.out) && !this.boarders.some((d) => d.out)) return;
+    this.moveDeer(this.herd, dt, s, a);
+    this.moveDeer(this.boarders, dt, s, a);
+  }
+
+  private moveDeer(herd: readonly Deer[], dt: number, s: SimState, a: TourAct | null): void {
+    const p = s.player;
+    const pd = this.sites.reindeer.paddock;
     const lichen = a?.kind === "reindeer" && a.phase === "farm" ? a.lichen : 0;
     const pv = Math.hypot(p.vx, p.vz);
     const R = PADDOCK_R - 2.2;
-    for (const d of this.herd) {
+    for (const d of herd) {
       if (d.ridden) continue;
       if (d.out && this.walkHome(d, dt)) continue;
       d.t -= dt;

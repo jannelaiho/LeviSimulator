@@ -10,6 +10,7 @@ import { crash } from "../sim/crashState";
 import type { SimState } from "../sim";
 import { TOUCH } from "../ui/device";
 import { touchPad } from "../ui/touch";
+import { FLY_FARE } from "./fares";
 import { buildHelicopter, SKID_Y } from "./model";
 import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S, stepFlight } from "./pilot";
 import { SEAT_LIFT } from "./seats";
@@ -33,8 +34,6 @@ declare module "../features/context" {
   }
 }
 
-/** euros to rent it for one flight: dearer than the ride, because nobody else is liable */
-export const FLY_FARE = 260;
 /** euros the company bills for a hard landing, taken from what the player has on them */
 export const REPAIR_BILL = 400;
 /** the most intoxication the pilot will rent to */
@@ -480,15 +479,11 @@ export default defineFeature("heliFly", {
       held: null,
       pin: { x: 0, y: 0, z: 0 },
     };
-    const prevQuest = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === HELI_QID) remote.hear(id, net.selfId, op, data, rest);
-      else prevQuest?.(id, nick, op, qid, data);
-    };
+    const stopListening = net.listenQuest(HELI_QID, (id, _nick, op, data) => remote.hear(id, net.selfId, op, data, rest));
     const call = new ParkedCall((op, data) => net.sendQuest(op, HELI_QID, data));
     ctx.onDispose(() => {
       net.mountBits = prevBits;
-      net.onQuest = prevQuest;
+      stopListening();
       if (k.pad) touchPad.release("heliFly");
       remoteMount.pose = prevPose;
       remote.clear();

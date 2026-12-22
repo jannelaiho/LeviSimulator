@@ -27,6 +27,12 @@ import {
 } from "./lesson";
 import { SharedLesson, type WaitingClass } from "./lessonShare";
 
+declare module "../features/context" {
+  interface Handles {
+    lesson: { boards: readonly { x: number; z: number }[] };
+  }
+}
+
 const MEET_M = 6;
 const PULL_UP_M = 3.2;
 const DRAW_M = 420;
@@ -150,7 +156,7 @@ function point(st: LessonSt, at: readonly [number, number], label: string): void
 }
 
 function take(st: LessonSt, s: SimState, p: Place): void {
-  if (st.events.jobTarget) return st.ctx.toast("Finish your delivery run first. The kids can smell the pizza.", "info");
+  if (st.events.jobTarget) return st.ctx.toast("Finish the job you have first. The kids want your full attention.", "info");
   if (!lessonsOpen(s.time)) return st.ctx.toast(`The ski school is closed. Lessons run from ${OPENS_H}:00 to ${CLOSES_H}:00.`, "info");
   if (!s.stats.hasSkis) return st.ctx.toast(LINES.noSkis, "info");
   st.job = p;
@@ -363,5 +369,6 @@ export default defineFeature("lesson", {
       share.classes = null;
       st.boards.dispose();
     });
+    return { boards: st.places };
   },
 });

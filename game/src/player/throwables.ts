@@ -1,3 +1,4 @@
+import { flightDrop, roofDrop } from "../world/drawnRoofs";
 import * as THREE from "three";
 import { WEAPONS, isGun, type WeaponId } from "../combat/weapons";
 import type { Body, NpcSystem } from "../npc";
@@ -335,6 +336,17 @@ class Shards {
   }
 }
 
+/** The position is where the thing really is, and what others are sent; only its picture follows the drawn roof. */
+function drawInFlight(obj: THREE.Object3D): void {
+  const { x, y, z } = obj.position;
+  const drop = flightDrop(x, y, z);
+  obj.matrixAutoUpdate = drop === 0;
+  if (drop === 0) return;
+  obj.updateMatrix();
+  obj.matrix.elements[13] -= drop;
+  obj.matrixWorldNeedsUpdate = true;
+}
+
 const ARC_DOTS = 40;
 class Arc {
   readonly group = new THREE.Group();
@@ -379,13 +391,14 @@ class Arc {
       const g = env.floor(P.x, P.z, P.y + 0.1);
       A_C.copy(P);
       if (P.y <= g || env.wall(A_C, 0.08, A_N) || P.y > env.ceil(P.x, P.z) - 0.05) {
-        this.ring.position.set(P.x, Math.max(P.y, g) + 0.03, P.z);
+        const y = Math.max(P.y, g);
+        this.ring.position.set(P.x, y + 0.03 - (env.indoor ? 0 : flightDrop(P.x, y, P.z)), P.z);
         this.ring.visible = P.y <= g + 0.05;
         break;
       }
       if (t >= next) {
         next += spacing;
-        m.makeTranslation(P.x, P.y, P.z);
+        m.makeTranslation(P.x, P.y - (env.indoor ? 0 : flightDrop(P.x, P.y, P.z)), P.z);
         this.dots.setMatrixAt(n++, m);
       }
     }
@@ -642,7 +655,14 @@ export class ThrowGlue {
     return it ? { x: it.x, y: it.y, z: it.z, yaw: it.yaw } : { x: s.player.x, y: s.player.y, z: s.player.z, yaw: s.player.yaw };
   }
 
+  /** From the real height, also where the hand is drawn lower. */
   private launchPoint(s: SimState, k: ThrowKind, out: THREE.Vector3): THREE.Vector3 {
+    this.handPoint(s, k, out);
+    if (!s.interior) out.y += roofDrop(s.player.x, s.player.y, s.player.z);
+    return out;
+  }
+
+  private handPoint(s: SimState, k: ThrowKind, out: THREE.Vector3): THREE.Vector3 {
     const m = this.me(s);
     const handYaw = s.interior ? m.yaw : this.o.avatar.renderedYaw;
     const fx = -Math.sin(handYaw),
@@ -791,6 +811,7 @@ export class ThrowGlue {
     Q2.setFromAxisAngle(V1.set(1, 0, 0), k === "chair" ? -0.3 : long ? -Math.PI / 2 + 0.25 : -1);
     obj.quaternion.copy(Q1).multiply(Q2);
     env.parent.add(obj);
+    if (!env.indoor) drawInFlight(obj);
     const h = model.half;
     const corners: THREE.Vector3[] = [];
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) corners.push(new THREE.Vector3(sx * h.x, sy * h.y, sz * h.z));
@@ -885,6 +906,7 @@ export class ThrowGlue {
         for (const f of this.flyers) if (f.phase === "fly") this.physics(s, f, H);
       }
       for (const f of this.flyers) {
+        if (!f.env.indoor) drawInFlight(f.obj);
         f.age += step;
         f.sndT -= step;
         if (f.phase === "rest") {

@@ -11,7 +11,12 @@ cat >"$tmp/bin/npm" <<'MOCK'
 echo try >>"$TRIES"
 [ -z "${NPM_CODE:-}" ] || [ "$(wc -l <"$TRIES")" -gt "${NPM_FAILS:-99}" ] || { echo "npm error code $NPM_CODE" >&2; exit 1; }
 MOCK
-chmod +x "$tmp/bin/npm"
+cat >"$tmp/bin/npx" <<'MOCK'
+#!/bin/sh
+[ -z "${NO_BROWSER:-}" ]
+MOCK
+printf '#!/bin/sh\n%s\n%s\n%s\n' '[ "${PWD##*/} $1" = "game tests/e2e/art-shaders.mjs" ] || exit 9' '[ -z "${SLOW_STYLE:-}" ] || sleep 30' '[ -z "${BAD_STYLE:-}" ] || { echo "art-shaders: $BAD_STYLE: FAILED: undeclared identifier"; exit 1; }' >"$tmp/bin/node"
+chmod +x "$tmp/bin/npm" "$tmp/bin/npx" "$tmp/bin/node"
 export PATH="$tmp/bin:$PATH" TRIES="$tmp/tries" GITHUB_OUTPUT="$tmp/out" MAIN_CHECK_PAUSE=0
 
 check() { # exit code, text in the outputs, tries, body of check.sh
@@ -30,8 +35,19 @@ check 1 'result=fail' 1 "$many"
 grep -Fxq 'TOOLS TEST FAILED: y_test.sh' "$GITHUB_OUTPUT"
 [[ $(grep -c '^FAIL' "$GITHUB_OUTPUT") == 30 ]]
 MAIN_CHECK_LIMIT=1 check 124 'main-check: the checks did not finish in time' 1 'sleep 5'
-MAIN_CHECK_LIMIT=1 MAIN_CHECK_KILL=1 check 137 'main-check: the checks did not finish in time' 1 'trap "" TERM; while :; do sleep 1; done'
+began=$SECONDS
+MAIN_CHECK_LIMIT=1 check 124 'main-check: the checks did not finish in time' 1 '(trap "" TERM; sleep 30) & wait'
+((SECONDS - began < 15)) || { echo 'FAIL main-check: a child that ignores the stop signal held the check up' >&2; exit 1; }
+BAD_STYLE=anime check 1 'art-shaders: anime: FAILED: undeclared identifier' 1 ':'
+grep -Fxq 'main-check: art style shaders failed' "$GITHUB_OUTPUT"
+SLOW_STYLE=1 MAIN_CHECK_LIMIT=1 check 124 'main-check: art style shaders failed' 1 ':'
+: >"$TRIES"; : >"$GITHUB_OUTPUT"
+NO_BROWSER=1 "$tmp/tools/main-check.sh" >/dev/null 2>&1 && exit 1
+[[ ! -s $GITHUB_OUTPUT ]]
 # A download that fails is tried again and says nothing about main; a lockfile that does not fit does.
+began=$SECONDS
+check 0 'result=pass' 1 'sleep 30 & echo done'
+((SECONDS - began < 15)) || { echo 'FAIL main-check: a program left running held the check up' >&2; exit 1; }
 NPM_CODE=ECONNRESET NPM_FAILS=2 check 0 'result=pass' 3 ':'
 : >"$TRIES"; : >"$GITHUB_OUTPUT"
 NPM_CODE=ECONNRESET "$tmp/tools/main-check.sh" >/dev/null 2>&1 && exit 1

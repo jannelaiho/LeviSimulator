@@ -1,5 +1,5 @@
 import { deed } from "../sim/deeds";
-import { defineFeature, type AppContext, type FrameInfo, type Handles } from "../features/context";
+import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
 import { buildCourse, FINISH_R, fmtTime, project, type Hit } from "../ghost/model";
 import { RACE_MAX, RACE_QID } from "../net/protocol";
 import { registerAction, PRIORITY } from "../player/actions";
@@ -10,6 +10,7 @@ import type { Pt } from "../types";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import { FALSE_M, FALSE_PENALTY_S, FALSE_S_PER_M, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
+import { StartHold } from "./standStill";
 import { addResult, loadResults, resultOf } from "./results";
 import { resultsPage } from "./resultsPage";
 import { drawField, type Entrant } from "./villagers";
@@ -32,6 +33,7 @@ const LEAVE_R = 60;
 const SAME_START_M = 3;
 const NEAR_R = START_R + 15;
 const SAMPLE_S = 0.25;
+const LEFT_SHOW_S = 4;
 const COME_MAX_S = 25;
 const COME_NONE_S = 45;
 
@@ -129,6 +131,8 @@ interface Ctl {
   gateAt: Pt;
   shownGate: number;
   field: Field | null;
+  leftT: number;
+  hold: StartHold;
   held: number;
   lastRaw: number;
 }
@@ -193,6 +197,7 @@ const pickHost = (k: Ctl, s: SimState, ride: RaceKind): string | null => {
 
 const pick = (k: Ctl, s: SimState): string | null => {
   k.act = null;
+  if (k.ctx.maybe("dayrun")?.busy()) return null;
   const r = k.book.race;
   const online = k.net.client.isOnline;
   if (!online && (r ? !r.solo : k.net.remotes.map.size > 0)) return null;
@@ -446,7 +451,10 @@ const trackRun = (k: Ctl, r: Race, c: RaceCourse, f: FrameInfo, t: number): bool
   const p = f.state.player;
   const { judge, hit } = k;
   if (r.phase === "gather") {
-    if (Math.hypot(p.x - r.x, p.z - r.z) > LEAVE_R || rideOf(f.state) !== c.kind) return (void (out(k), aim(k, null, 0)), false);
+    if (Math.hypot(p.x - r.x, p.z - r.z) > LEAVE_R || rideOf(f.state) !== c.kind) {
+      k.leftT = LEFT_SHOW_S;
+      return (void (out(k), aim(k, null, 0)), false);
+    }
   } else if (r.phase === "count") {
     follow(k, c, p.x, p.z, 0);
   } else if (r.phase === "run" && !r.me.out && r.me.time === null) {
@@ -466,6 +474,13 @@ const trackRun = (k: Ctl, r: Race, c: RaceCourse, f: FrameInfo, t: number): bool
     else k.book.progress(judge.s, t);
   }
   return true;
+};
+
+const holdAtStart = (k: Ctl, { state, input, dt }: TickInfo): void => {
+  const r = k.book.race;
+  if (!r || (r.phase !== "gather" && r.phase !== "count") || k.byId.get(r.course)?.kind !== "ski") return k.hold.reset();
+  const p = state.player;
+  if (Math.hypot(p.x - r.x, p.z - r.z) <= NEAR_R) k.hold.step(state, input, dt);
 };
 
 const onFrame = (k: Ctl, f: FrameInfo): void => {
@@ -494,8 +509,11 @@ const onFrame = (k: Ctl, f: FrameInfo): void => {
   if (!r) {
     k.tracking = null;
     aim(k, null, 0);
-    return void k.plate.hide();
+    if (k.leftT <= 0) return void k.plate.hide();
+    k.leftT -= SAMPLE_S;
+    return k.plate.set("<b>out</b><i>you left the start</i>");
   }
+  k.leftT = 0;
   const c = k.byId.get(r.course);
   if (!c) return void (out(k), aim(k, null, 0));
   if (!trackRun(k, r, c, f, t)) return;
@@ -526,11 +544,7 @@ export default defineFeature("race", {
         return !!c && !c.interior && Math.hypot(c.x - r.x, c.z - r.z) <= NEAR_R;
       },
     );
-    const prevQ = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === RACE_QID) book.onMsg(id, nick, op, data, now(k));
-      else prevQ?.(id, nick, op, qid, data);
-    };
+    const stopListening = net.listenQuest(RACE_QID, (id, nick, op, data) => book.onMsg(id, nick, op, data, now(k)));
 
     const k: Ctl = {
       ctx,
@@ -557,10 +571,13 @@ export default defineFeature("race", {
       gateAt: [0, 0],
       shownGate: -1,
       field: null,
+      leftT: 0,
+      hold: new StartHold(),
       held: 0,
       lastRaw: rawNow(),
     };
     const offs = registerActions(k);
+    ctx.onTick("beforeStep", (t) => holdAtStart(k, t));
     ctx.onFrame("afterNpcs", (f) => onFrame(k, f));
 
     const handle = {
@@ -573,7 +590,7 @@ export default defineFeature("race", {
     ctx.debug("race", handle);
     ctx.onDispose(() => {
       for (const o of offs) o();
-      net.onQuest = prevQ;
+      stopListening();
       const at = scores.extras.indexOf(page);
       if (at >= 0) scores.extras.splice(at, 1);
       aim(k, null, 0);

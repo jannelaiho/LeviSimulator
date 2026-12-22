@@ -11,7 +11,8 @@ import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type Interaction
 import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
-import { activeEntries, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type Pos } from "./catalogue";
+import { activeEntries, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
+import { onTouch } from "../ui/touchTexts";
 
 export interface GuideOptions {
   scene: THREE.Scene;
@@ -32,6 +33,10 @@ export interface GuideOptions {
   fightSpot: () => Pos | null;
   fireworks: () => Pos | null;
   meet: () => Pos | null;
+  lessons: () => readonly Pos[];
+  helipad: () => Pos | null;
+  cabins: () => readonly Pos[];
+  dayRun: () => GuideRun | null;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
   live: (kind: string) => boolean;
@@ -130,6 +135,10 @@ export class Guide {
       fightSpot: o.fightSpot(),
       fireworks: o.fireworks(),
       meet: o.meet(),
+      lessons: o.lessons,
+      helipad: o.helipad,
+      cabins: o.cabins,
+      dayRun: o.dayRun,
       crime: this.crime,
       online: o.online(),
       ach: (id) => {
@@ -285,7 +294,7 @@ export class Guide {
       ["Where", esc(e.where) + (p ? ` <span class="m">(${this.distText(p, s)})</span>` : "")],
       ["When", when],
       ["Price", esc(e.price)],
-      ["How", esc(e.how)],
+      ["How", esc(onTouch(e.how))],
       ["Done", dn === null ? "Nobody's counting" : dn ? "Yes. Respect." : "Not yet"],
     ];
     let acts = "";
@@ -297,7 +306,7 @@ export class Guide {
     if (e.app) acts += `<button class="ph-btn alt" data-a="app">${esc(e.app.label)}</button>`;
     body.innerHTML =
       `<div class="gd-hero"><small>${esc(group?.name ?? "")}</small><b>${esc(e.name)}</b></div>` +
-      `<div class="ph-card">${esc(e.pitch)}</div>` +
+      `<div class="ph-card">${esc(onTouch(e.pitch))}</div>` +
       `<dl class="gd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>` +
       `<div class="gd-acts">${acts}</div>`;
     const btn = (a: string) => body.querySelector<HTMLButtonElement>(`[data-a="${a}"]`);
@@ -341,7 +350,7 @@ export class Guide {
     const c = this.ctx();
     const out: MapPoi[] = [];
     for (const e of activeEntries()) {
-      const p = this.posOf(e, c);
+      const p = e.daily ? null : this.posOf(e, c);
       if (!p) continue;
       const near = out.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < 12);
       if (near) near.name += ` · ${e.name}`;

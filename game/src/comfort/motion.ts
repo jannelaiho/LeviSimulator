@@ -2,14 +2,21 @@ import { onPrefs, prefs } from "../ui/prefs";
 
 const asked = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 let calm = false;
+let page: HTMLElement | null = null;
 
 function read(): void {
   calm = prefs.calm === "on" || (prefs.calm === "device" && !!asked?.matches);
-  if (typeof document !== "undefined") document.documentElement?.classList?.toggle("calm", calm);
+  page?.classList.toggle("calm", calm);
 }
 read();
 onPrefs(read);
 asked?.addEventListener?.("change", read);
+
+/** Lets the style sheets know too. */
+export function markCalm(): void {
+  page = document.documentElement;
+  read();
+}
 
 /** The player, or their device, asks for less movement and no flashing. */
 export const calmMotion = (): boolean => calm;

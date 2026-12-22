@@ -32,8 +32,7 @@ const STILL_MS = 0.7;
 const LEAVE_M = 1;
 const LINE_S = 7;
 const POSE_RATE = 12;
-const FRONT_M = 0.42;
-const HAND_UP_M = 1.42;
+const ABOVE_HAND_M = 0.25;
 
 interface ColdSt {
   ctx: AppContext;
@@ -163,20 +162,14 @@ function lookText(st: ColdSt): string {
   st.textC = c;
   if (!st.settled) return (st.text = `${degrees(c)}, still moving`);
   const than = comparedTo(st.lastStop, c);
-  const write = goodReading(st)
-    ? TOUCH
-      ? "Write it down, or walk on"
-      : "<b>Q</b>: Write it down, or walk on"
-    : coldNight()
-      ? "Too mild to write down"
-      : "The air is mixing. Wait for a still, clear sky";
+  const write = goodReading(st) ? "Write it down, or walk on" : coldNight() ? "Too mild to write down" : "The air is mixing. Wait for a still, clear sky";
   return (st.text = `${degrees(c)}${than ? `, ${than}` : ""} · ${write}`);
 }
 
 function lookPose(t: Pose, time: number): number {
   idlePose(t, time, 5, 0);
-  t.shR = 0.95;
-  t.elbowR = 1.25;
+  t.shR = 0.7;
+  t.elbowR = 1.15;
   t.armOutR = 0.05;
   t.headPitch = 0.16;
   return POSE_RATE;
@@ -188,15 +181,14 @@ function installPose(st: ColdSt): void {
   avatar.emote = (t, mode, time) => (st.look && mode === "walk" ? lookPose(t, time) : prev ? prev(t, mode, time) : null);
 }
 
-function showInHand(st: ColdSt, s: SimState): void {
+function showInHand(st: ColdSt): void {
   const g = st.inHand;
   g.visible = !!st.look;
   if (!st.look) return;
-  const p = s.player;
-  const fx = -Math.sin(p.yaw),
-    fz = -Math.cos(p.yaw);
-  g.position.set(p.x + fx * FRONT_M - fz * 0.17, p.y + HAND_UP_M, p.z + fz * FRONT_M + fx * 0.17);
-  g.rotation.y = p.yaw;
+  const { avatar } = st.ctx;
+  st.ctx.get("crime").view.handPos(g.position, avatar.renderedYaw);
+  g.position.y += ABOVE_HAND_M;
+  g.rotation.y = avatar.renderedYaw;
 }
 
 async function askWeek(st: ColdSt): Promise<void> {
@@ -253,7 +245,7 @@ function update(st: ColdSt, dt: number, s: SimState): void {
     st.ctx.get("profiles").save(s);
   }
   updatePost(st, s);
-  showInHand(st, s);
+  showInHand(st);
 }
 
 const RINGS_M = [16, 20, 24, 29, 34, 40, 47];
@@ -303,7 +295,7 @@ function buildingSpots(ctx: AppContext): { x: number; z: number }[] {
 }
 
 export default defineFeature("coldspot", {
-  after: ["scores", "profiles", "season", "interiors"],
+  after: ["scores", "profiles", "season", "interiors", "crime"],
   mount(ctx) {
     const st: ColdSt = {
       ctx,

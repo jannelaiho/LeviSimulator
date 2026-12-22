@@ -22,7 +22,7 @@ const buf = readFileSync(WORLD_DIR + meta.heightFile);
 const hf = new M.Heightfield(meta, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
 const middle = (points) => ({ x: points.reduce((a, p) => a + p[0], 0) / points.length, z: points.reduce((a, p) => a + p[1], 0) / points.length });
 const field = new M.ColdField({ size: meta.size, heightAt: (x, z) => hf.heightAt(x, z), buildings: features.buildings.map((b) => middle(b.points)) });
-const SQUARE = [-1460, -1770];
+const SQUARE = [-1339, -1671];
 const at = (x, z, night, still = 1) => field.offset(x, hf.heightAt(x, z), z, night, still);
 
 const coldest = (night) => {
@@ -74,10 +74,10 @@ ok(
     M.comparedTo(-30, -28) === "2.0 milder than your last stop",
   "a stop is compared with the one before",
 );
-ok(M.whereFrom(-1460, -2970, SQUARE) === "1.2 km north" && M.whereFrom(-960, -1770, SQUARE) === "500 m east", "the place is told from the square");
+ok(M.whereFrom(-1339, -2871, SQUARE) === "1.2 km north" && M.whereFrom(-839, -1671, SQUARE) === "500 m east", "the place is told from the square");
 {
   let longest = 0;
-  for (let a = 0; a < 6.3; a += 0.1) longest = Math.max(longest, M.whereFrom(-1460 + Math.sin(a) * 4900, -1770 + Math.cos(a) * 4900, SQUARE).length);
+  for (let a = 0; a < 6.3; a += 0.1) longest = Math.max(longest, M.whereFrom(SQUARE[0] + Math.sin(a) * 4900, SQUARE[1] + Math.cos(a) * 4900, SQUARE).length);
   ok(longest <= 28, `the place fits the leaderboard's note (${longest})`);
 }
 

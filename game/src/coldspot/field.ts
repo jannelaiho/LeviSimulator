@@ -12,8 +12,9 @@ const EDGE_FROM_M = 150;
 const EDGE_TO_M = 450;
 
 const POOL_C = 17;
-const HEAT_C = 4;
-const HEAT_FULL = 1.2;
+const HEAT_C = 1.5;
+const HEAT_FULL = 0.5;
+const HEAT_STIRS = 0.9;
 const DIP_C_PER_M = 0.45;
 const DIP_MAX_M = 4;
 const RISE_C_PER_M = 0.075;
@@ -125,8 +126,9 @@ export class ColdField {
     const day = Math.max(0, up) * DAY_C_PER_M;
     if (still <= 0) return day;
     const dip = Math.max(-DIP_MAX_M, Math.min(DIP_MAX_M, this.at(this.ground, x, z) - y));
-    const cold = this.at(this.pool, x, z) * POOL_C * this.patch(x, z, night) + dip * DIP_C_PER_M;
-    const warm = Math.min(RISE_MAX_C, Math.max(0, up) * RISE_C_PER_M) + clamp01(this.at(this.heat, x, z) / HEAT_FULL) * HEAT_C;
+    const houses = clamp01(this.at(this.heat, x, z) / HEAT_FULL);
+    const cold = this.at(this.pool, x, z) * POOL_C * this.patch(x, z, night) * (1 - HEAT_STIRS * houses) + dip * DIP_C_PER_M;
+    const warm = Math.min(RISE_MAX_C, Math.max(0, up) * RISE_C_PER_M) + houses * HEAT_C;
     return day * (1 - still) + (warm - cold) * still;
   }
 }

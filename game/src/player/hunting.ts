@@ -109,13 +109,15 @@ export class HuntGlue {
       self: () => (this.net?.client.isOnline ? this.net.selfId : 0),
       send: (op, data) => !!this.net?.sendQuest(op, PARTY_QID, data),
       friend: (id) => this.net?.remotes.map.get(id)?.cur ?? null,
+      nick: (id) => this.nick(id),
+      permit: () => this.moosePermit,
       leads: () => f.joinedHunt() !== null,
       onIn: (id, drive) => this.friendTakesMe(id, drive),
       onOut: (id, why) => this.friendParts(id, why),
-      onMember: (id, permit) => this.friendJoins(id, permit),
+      onMember: (id, permit, fresh) => this.friendJoins(id, permit, fresh),
       onNews: (what) => this.dogNews(what),
       onHit: (from, h) => this.friendHit(from, h),
-      onDown: (d) => this.friendDown(d),
+      onDown: (d, mine) => this.friendDown(d, mine),
     });
     if (o.share) o.share.onFriendHunter = (owner, x, z) => this.friendHunterTalk(owner, x, z);
     o.npcs.moose.onCopyShot = (key, dmg, fx, fz) => this.copyShot("moose", key, dmg, fx, fz);
@@ -554,17 +556,16 @@ export class HuntGlue {
   }
 
   private friendHunterTalk(owner: number, x: number, z: number): void {
-    if (this.party.leader === owner) {
-      this.hunters(this.pick(QUIET), x, z);
+    if (this.party.in) {
+      this.o.share?.hunterSay(owner, this.pick(QUIET), x, z);
       return;
     }
-    if (this.party.in) return;
     if (!this.licensed) {
       this.o.share?.hunterSay(owner, NO_CARD, x, z);
       this.say(NO_CARD_HELP, "info", true);
       return;
     }
-    this.party.ask(owner, this.moosePermit);
+    this.party.ask(owner);
   }
 
   private friendTakesMe(id: number, drive: boolean): void {
@@ -601,9 +602,10 @@ export class HuntGlue {
     );
   }
 
-  private friendJoins(id: number, permit: boolean): boolean {
+  private friendJoins(id: number, permit: boolean, fresh: boolean): boolean {
     const p = this.o.getState().player;
-    const drive = permit && this.o.npcs.forest.armMoose();
+    const drive = this.o.npcs.forest.armMoose(permit);
+    if (!fresh) return drive;
     this.log.push("friend joined");
     this.hunters(`${this.nick(id)}? Good. Eight metres apart, all of you.`, p.x, p.z);
     return drive;
@@ -618,18 +620,19 @@ export class HuntGlue {
     const b = this.o.share?.shownAs(h.slot, NPC_KIND[h.kind]) as (Bear | Moose) | null | undefined;
     const at = this.net?.remotes.map.get(from)?.cur;
     if (!b?.active || !at || Math.hypot(at.x - b.x, at.z - b.z) > SHOT_R) return;
-    if (h.kind === "bear" && b.wound <= 0 && !this.bearCharged.has(b as Bear)) this.bearShotFirst.set(b as Bear, from);
+    const whole = b.wound <= 0;
     this.by = { id: from, party: h.party };
     try {
       b.react?.strike(h.dmg, h.fx, h.fz, true);
     } finally {
       this.by = null;
     }
+    if (h.kind === "bear" && whole && b.wound > 0 && b.state !== "killed" && !this.bearCharged.has(b as Bear)) this.bearShotFirst.set(b as Bear, from);
   }
 
-  private friendDown(d: Down): void {
+  private friendDown(d: Down, mine: boolean): void {
     const p = this.o.getState().player;
-    const mine = d.shooter === this.me;
+    d.kg = Math.min(d.kg, GAME_KG[d.kind === "bear" ? "bear" : "mooseBull"].rec);
     if (Math.hypot(d.x - p.x, d.z - p.z) > SHOT_R + 120) return;
     if (d.kind === "bear") this.bearDown(d, mine);
     else this.mooseDown(d, mine, d.party > 0);

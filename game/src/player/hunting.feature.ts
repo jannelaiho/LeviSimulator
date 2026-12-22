@@ -36,6 +36,7 @@ export default defineFeature("hunt", {
     ctx.onFrame("player", ({ state: s, dt }) => {
       if (s !== lastState && ctx.playing()) {
         lastState = s;
+        hunt.party.quit();
         if (s.hunt) s.hunt = cleanHunt(s.hunt);
         else
           takeBrowserWide(

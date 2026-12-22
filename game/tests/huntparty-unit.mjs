@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 import { installBeasts } from "./helpers/beasts.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
@@ -6,14 +7,14 @@ import { questNet } from "./helpers/questNet.mjs";
 const out = await build({
   stdin: {
     contents: `
-export { HuntGlue } from "./src/player/hunting.ts";
+export { default as huntFeature } from "./src/player/hunting.feature.ts";
 export { PARTY_QID, validParty, partyAllowed } from "./src/player/huntPartyWire.ts";
 export { NpcShare } from "./src/npcshare/share.ts";
 export { ForestLife } from "./src/npc/forestLife.ts";
 export { MooseHerd } from "./src/npc/moose.ts";
 export { Bears } from "./src/npc/bear.ts";
 export { NpcSystem } from "./src/npc/index.ts";
-export { validQuest, validNpcEntries, npcInRange, MODES, FX_NPCS, FX_CROWD, FX_BEARS, FX_ANIMALS, FX_HUNTERS } from "./src/net/protocol.ts";
+export { NPC_KIND, validQuest, validNpcEntries, npcInRange, MODES, FX_NPCS, FX_CROWD, FX_BEARS, FX_ANIMALS, FX_HUNTERS } from "./src/net/protocol.ts";
 export { BEASTS } from "./src/npc/beast/list.ts";
 export { installBeast } from "./src/npc/beast/data.ts";
 export { PerspectiveCamera } from "three";`,
@@ -51,7 +52,7 @@ const world = {
   isOnRoad: () => false,
   pisteAt: () => null,
   venueNear: () => null,
-  features: { roads: [], venues: [], pistes: [], lifts: [] },
+  features: { buildings: [], roads: [], venues: [], pistes: [], lifts: [] },
 };
 /** far from the village, where moose and bears are at home */
 const X = 3000,
@@ -62,12 +63,14 @@ class Room {
   players = [];
   /** quest messages the room let through */
   relayed = [];
+  /** a server from before the party has no check for it and relays whatever is well formed */
+  oldServer = false;
   /** how many times a player's quest message is refused before it goes out */
   busy = 0;
 
-  join(id, { permit = true, card = true, x = X, z = Z, old = false } = {}) {
+  join(id, { permit = true, card = true, x = X, z = Z, old = false, nick = `P${id}` } = {}) {
     const quests = questNet();
-    const p = { id, old, online: true, toasts: [], heat: 0, quests };
+    const p = { id, nick, old, online: true, toasts: [], heat: 0, quests };
     p.state = {
       time: DAY * 1440 + 600,
       interior: null,
@@ -120,25 +123,33 @@ class Room {
       send: (msg) => this.poses(p, msg),
       openText: () => null,
     });
-    p.hunt = new m.HuntGlue({
+    const handles = {
+      crime: { guns: { drawn: () => null }, blood: { splat: noop } },
+      phone: { lastShot: null },
+      profiles: { save: () => true },
+      npcShare: p.share,
+      net,
+    };
+    p.hunt = m.huntFeature.mount({
       npcs,
-      guns: { drawn: () => null },
       world,
-      blood: { splat: noop },
       commands: { push: (c) => (p.heat += c.cmd.amount) },
-      getState: () => p.state,
+      state: () => p.state,
       toast: (t) => p.toasts.push(t),
-      hudRoot: { append: noop },
-      share: p.share,
+      hud: { root: { append: noop } },
+      get: (name) => handles[name],
+      playing: () => true,
+      onDispose: noop,
+      onFrame: (_, fn) => (p.frame = fn),
+      debug: noop,
     });
-    p.hunt.connectNet(net);
     this.players.push(p);
     return p;
   }
 
   meet(p, o) {
     p.remotes.set(o.id, {
-      nick: `P${o.id}`,
+      nick: o.nick,
       get cur() {
         const s = o.state.player;
         return { x: s.x, y: 0, z: s.z, yaw: 0, mode: s.mode, interior: o.state.interior ? "v1" : "", flags: 0 };
@@ -161,23 +172,24 @@ class Room {
     this.busy = 0;
     const q = m.validQuest(op, qid, data);
     if (!q) throw new Error(`malformed ${op} ${data}`);
-    if (qid !== m.PARTY_QID || !m.partyAllowed(op, q.data, p.id, this.wire(p))) return true;
+    if (qid !== m.PARTY_QID || (!this.oldServer && !m.partyAllowed(op, q.data, p.id, this.wire(p)))) return true;
     this.relayed.push([p.id, op, ...q.data]);
-    for (const o of this.players) if (!o.old) o.quests.hearQuest(p.id, `P${p.id}`, op, qid, q.data);
+    for (const o of this.players) if (!o.old && o.online) o.quests.hearQuest(p.id, p.nick, op, qid, q.data);
     return true;
   }
 
   poses(p, msg) {
+    if (!p.online) return false;
     const { x, z } = p.state.player;
     const list = m.validNpcEntries(msg, 1, (ex, ez, kind) => m.npcInRange(kind, Math.hypot(ex - x * 100, ez - z * 100)));
-    for (const o of this.players) if (o !== p) o.share.onWire(["L", p.id, 0, ...list]);
+    for (const o of this.players) if (o !== p && o.online) o.share.onWire(["L", p.id, 0, ...list]);
     return true;
   }
 
   run(seconds) {
     for (let t = 0; t < seconds; t += DT)
       for (const p of this.players) {
-        p.hunt.update(DT);
+        p.frame({ state: p.state, dt: DT });
         p.share.frame(DT, true, !!p.state.interior);
         // the copies are placed by the remote players' own clock, which stands still here
         for (const c of p.share.copies.values()) c.r.cur ??= c.r.samples?.at(-1) ?? null;
@@ -215,6 +227,14 @@ const bull = (p, dx = 40) => {
   const a = p.npcs.moose.spawnAt(p.state.player.x + dx, p.state.player.z, X, Z, "bull", "stand");
   a.crowd = true;
   return a;
+};
+/** the hunters' dog finds something now */
+const drive = (p) => {
+  const f = p.npcs.forest,
+    s = f.joinedHunt();
+  f.moose = p.npcs.moose;
+  s.findT = 0;
+  f.stepJoined({ ...f.lastCtx, pmode: "walk", frustum: { intersectsSphere: () => false } }, s);
 };
 const shoot = (p, kind, dmg = 6) => {
   const list = [];
@@ -291,14 +311,24 @@ const shoot = (p, kind, dmg = 6) => {
   talk(friend);
   room.run(1);
   check(s.moose && friend.toasts.some((t) => /A moose drive today/.test(t)), "a friend's permit brings one");
-  s.moose = false;
-  s.drove = true;
   const third = room.join(3, { x: X - 6 });
+  drive(lead);
+  const first = s.bull;
+  check(first?.active && first.crowd && !s.moose, "the drive brings a bull, which knows it is hunted");
   // looks go out again every three seconds, and a copy needs one
   room.run(4);
   talk(third);
   room.run(1);
-  check(!s.moose && third.hunt.party.leader === 1 && third.toasts.some((t) => /had their moose today/.test(t)), "one party has one bull, however many permits");
+  check(third.hunt.party.leader === 1 && third.toasts.some((t) => /A moose drive today/.test(t)), "whoever joins while it is about is not told it is over");
+  for (let i = 0; i < 4; i++) drive(lead);
+  check(!s.moose && s.bull === first && lead.npcs.moose.list.filter((q) => q.active).length === 1, "one party has one bull, however many permits");
+  first.react.strike(12, 1, 0, true);
+  room.run(1);
+  const fourth = room.join(4, { x: X - 8 });
+  room.run(4);
+  talk(fourth);
+  room.run(1);
+  check(!s.moose && fourth.toasts.some((t) => /had their moose today/.test(t)), "and whoever joins when it is down is told so");
   lead.npcs.forest.onEvent("huntMoose", X + 60, Z);
   room.run(0.5);
   check(
@@ -435,9 +465,13 @@ const shoot = (p, kind, dmg = 6) => {
   shoot(friend, "moose", 12);
   room.run(1);
   check(lead.npcs.moose.list[0].wound === 0, "a hit from much too far off is not believed");
+  friend.state.player.x = X + 6;
+  room.run(0.5);
   lead.quests.hearQuest(2, "P2", "pass", m.PARTY_QID, [1, 200, 0, 5000, 100, 0, 0]);
+  const shown = [...Array(64).keys()].find((n) => lead.share.shownAs(n, m.NPC_KIND.moose));
+  lead.quests.hearQuest(2, "P2", "pass", m.PARTY_QID, [1, shown, 1, 5000, 100, 0, 0]);
   lead.quests.hearQuest(2, "P2", "pass", m.PARTY_QID, ["x"]);
-  check(lead.npcs.moose.list[0].wound === 0, "a hit on something that is not shown under that slot does nothing");
+  check(shown !== undefined && lead.npcs.moose.list[0].wound === 0, "a hit on something that is not shown under that slot does nothing");
 }
 
 {
@@ -454,6 +488,199 @@ const shoot = (p, kind, dmg = 6) => {
   lead.npcs.forest.shareableHunters(noop, (a) => found.push(a.kind));
   check(list.join() === "dog" && found.join() === "dog,hare", "what the dog finds is shown to those who walk along");
   room.run(1);
+}
+
+const joined = (opts, friendOpts) => {
+  const r = together(opts, friendOpts);
+  talk(r.friend);
+  r.room.run(1);
+  return r;
+};
+
+{
+  const { room, lead, friend } = joined();
+  const third = room.join(3, { x: X - 6 });
+  room.run(4);
+  talk(third);
+  room.run(1);
+  third.state.player.mode = "drive";
+  room.run(0.5);
+  check(friend.hunt.party.leader === 1 && lead.hunt.party.size === 1, "one friend leaving does not end it for the other");
+  third.state.player.mode = "walk";
+  room.run(4);
+  talk(third);
+  room.run(22);
+  bull(friend, 30);
+  room.run(1);
+  shoot(third, "moose", 12);
+  room.run(1);
+  check(
+    [lead, friend, third].every((p) => p.state.hunt.meat === 25) && third.state.hunt.kills.moose === 1,
+    "a moose that another guest's game runs is shared as well",
+  );
+}
+
+{
+  const { room, lead, friend } = joined();
+  const forged = (from, data) => friend.quests.hearQuest(from, `P${from}`, "done", m.PARTY_QID, data);
+  const at = [X * 100, Z * 100, 4000];
+  forged(3, [2, 0, 1, ...at, 0]);
+  forged(1, [2, 0, 0, ...at, 0]);
+  check(!friend.heat && !friend.state.hunt.kills.moose, "a kill I never shot for is not mine, whoever says so");
+  forged(3, [3, 1, 0, ...at, 0]);
+  check(!friend.state.hunt.meat, "a stranger cannot hand out the party's moose");
+  bull(lead);
+  room.run(1);
+  shoot(friend, "moose", 1);
+  room.run(16);
+  forged(1, [2, 1, 0, ...at, 0]);
+  check(!friend.state.hunt.kills.moose, "nor is one long after my shot");
+  friend.quests.hearQuest(3, "Mallory", "roster", m.PARTY_QID, [2, 1]);
+  check(friend.hunt.party.leader === 1, "nobody else can say that I walk with them");
+  for (const data of [
+    [2, 1, 0],
+    [2, 1, 0, ...at, 99],
+    [2, 1.5, 0, ...at, 0],
+  ])
+    forged(1, data);
+  friend.quests.hearQuest(1, "P1", "roster", m.PARTY_QID, [2]);
+  check(friend.hunt.party.leader === 1 && !friend.state.hunt.meat, "a message of the wrong shape is ignored");
+}
+
+{
+  const { room, lead, friend } = joined();
+  lead.online = false;
+  room.run(3);
+  lead.npcs.forest.joinHunt(X, Z, false);
+  room.run(1);
+  lead.online = true;
+  room.run(22);
+  check(!friend.hunt.party.in, "a party that ended while its leader was offline ends for the guest too");
+}
+
+{
+  const { room, lead, friend } = joined();
+  friend.online = false;
+  room.run(5);
+  check(lead.hunt.party.size === 1, "a guest who is offline for a moment keeps the place");
+  room.run(50);
+  check(lead.hunt.party.size === 0, "one who stays away does not");
+  friend.online = true;
+  room.run(1);
+  check(friend.hunt.party.leader === 1 && lead.hunt.party.size === 1, "and is back in on returning");
+  check(lead.said.filter((t) => /P2\? Good/.test(t)).length <= 2, "the hunters do not greet the same friend all day");
+}
+
+{
+  const { room, lead, friend } = joined();
+  const said = lead.said.length;
+  room.run(120);
+  check(friend.hunt.party.leader === 1 && lead.hunt.party.size === 1 && lead.said.length === said, "two quiet minutes change nothing");
+  friend.state = { ...friend.state };
+  room.run(1);
+  check(!friend.hunt.party.in && lead.hunt.party.size === 0, "another character is not in the party");
+}
+
+{
+  const { room, lead, friend } = joined();
+  friend.state.interior = { id: "v1" };
+  friend.state.player.mode = "inside";
+  room.run(0.5);
+  check(!friend.hunt.party.in && lead.hunt.party.size === 0, "going indoors ends it");
+}
+
+{
+  const room = new Room();
+  room.oldServer = true;
+  const lead = room.join(1);
+  const friend = room.join(2, { x: X + 6 });
+  startParty(lead);
+  room.run(1.5);
+  talk(friend);
+  bull(lead);
+  room.run(1);
+  shoot(friend, "moose", 12);
+  room.run(1);
+  check(friend.state.hunt.meat === 25 && lead.state.hunt.meat === 25, "it works through a server that does not know the messages");
+}
+
+{
+  const { room, lead } = together({}, { old: true });
+  bull(lead);
+  room.run(1);
+  lead.npcs.moose.list[0].react.strike(12, 1, 0, true);
+  room.run(1);
+  check(lead.hunt.party.size === 0 && lead.state.hunt.meat === 25, "beside an older game the leader hunts as before");
+}
+
+{
+  const room = new Room();
+  const solo = room.join(1);
+  solo.online = false;
+  startParty(solo);
+  bull(solo);
+  room.run(1);
+  solo.npcs.moose.list[0].react.strike(12, 1, 0, true);
+  room.run(1);
+  check(solo.state.hunt.meat === 25 && solo.state.hunt.kills.moose === 1 && !solo.heat, "offline, a party's moose is legal");
+  solo.npcs.forest.joinHunt(X, Z, false);
+  const lone = bull(solo, 30);
+  lone.react.strike(12, 1, 0, true);
+  room.run(1);
+  check(solo.heat > 0 && solo.state.hunt.meat === 25, "and one shot alone is poached");
+}
+
+{
+  const { room, lead, friend } = joined();
+  const b = lead.npcs.bears.spawnAt(X + 30, Z, X, Z);
+  room.run(1);
+  shoot(friend, "bears", 6);
+  room.run(0.5);
+  b.react.strike(12, 1, 0, true);
+  room.run(1);
+  check(b.state === "killed" && lead.heat > 0 && lead.heat < 50 && !friend.heat, "shooting the bear that a friend wounded is defence");
+}
+
+{
+  const { room, lead, friend } = joined();
+  bull(lead);
+  lead.npcs.bears.spawnAt(X + 30, Z, X, Z);
+  room.run(1);
+  const before = room.relayed.length;
+  room.busy = 1;
+  shoot(friend, "moose", 1);
+  shoot(friend, "bears", 1);
+  room.run(1);
+  const hits = room.relayed.slice(before).filter((r) => r[1] === "pass");
+  check(hits.length === 2 && hits[0][4] !== hits[1][4], "waiting shots at two animals stay two");
+}
+
+{
+  const { room, lead, friend } = joined();
+  const hare = lead.npcs.forest.newAnimal("hare", X + 40, Z, "sit");
+  hare.amb = true;
+  lead.npcs.forest.joinedHunt().found = hare;
+  const heard = friend.said.length;
+  lead.npcs.forest.onEvent("dogFound", X + 40, Z);
+  room.run(4);
+  check(friend.said.length === heard + 1 && friend.npcs.forest.mirrors.some((q) => q.active && q.kind === "hare"), "a guest hears the dog's find and sees it");
+  const said = friend.said.length;
+  talk(friend);
+  check(friend.said.length === said + 1 && friend.hunt.party.leader === 1, "talking to the hunters again gets a word, not a second joining");
+}
+
+{
+  const { room, lead, friend } = together();
+  bull(lead);
+  room.run(1);
+  const like = { enabled: true, moose: friend.npcs.moose, bears: friend.npcs.bears, hittables: (out) => out.splice(0) };
+  const list = m.NpcSystem.prototype.shootable.call(like, []);
+  check(
+    list.length === 1 && m.NpcSystem.prototype.shootable.call({ ...like, enabled: false }, []).length === 0,
+    "what a bullet can hit includes a friend's moose",
+  );
+  const guns = readFileSync(new URL("../src/player/guns.ts", import.meta.url), "utf8");
+  check(/npcs\.shootable\(/.test(guns) && !/npcs\.hittables\(/.test(guns), "and every gun asks for that list");
 }
 
 process.exit(failures ? 1 : 0);

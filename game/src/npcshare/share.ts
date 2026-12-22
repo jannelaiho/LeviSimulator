@@ -140,6 +140,8 @@ const HUNT_STALE_S = 3;
 /** a hunter's flag bit that says its owner joined the party; such a party cannot be taken (a rifle is not throwable, so the throw bit is free) */
 const HUNT_JOINED = THROW_BIT;
 const RIFLE_BITS = weaponToBits("rifle", false);
+/** metres: how near a hunter of another player's party stands in the crowd, as one of mine does */
+const HUNTER_BODY_R = 30;
 /** metres from the camera beyond which a new walker copy may appear in view */
 const POP_R = 60;
 /** copies of people drawn at once */
@@ -1543,18 +1545,24 @@ export class NpcShare {
     this.copies.delete(key);
   }
 
-  /** Copies that are not in the crowd's list of bodies: walkers already are. */
+  /** Copies that are not in the crowd's list of bodies. */
   eachCopy(fn: (r: RemotePlayer) => void): void {
-    for (const c of this.copies.values()) if (c.kind !== NPC_KIND.walker) fn(c.r);
+    for (const c of this.copies.values()) if (!this.inCrowd(c)) fn(c.r);
   }
 
-  /** each walker copy stands in the crowd as a body (src/npc pushes these into its list every frame) */
+  private inCrowd(c: Copy): boolean {
+    if (c.kind === NPC_KIND.walker) return true;
+    const s = c.r.cur;
+    return joinedHunter(c) && !!s && this.near(s.x, s.z, HUNTER_BODY_R);
+  }
+
+  /** each walker copy, and each near hunter a friend walks with, stands in the crowd as a body (src/npc pushes these into its list every frame) */
   private readonly pushProxies = (ctx: { bodies: Body[] }): void => {
     if (!this.copies.size || this.hidden) return;
     for (const c of this.copies.values()) {
       const s = c.r.cur;
-      const joined = c.locked && c.swaps;
-      if (!s || (c.kind !== NPC_KIND.walker && !joined)) continue;
+      const joined = joinedHunter(c);
+      if (!s || !this.inCrowd(c)) continue;
       if (!c.proxy || (c.proxy.role === "hunter") !== joined) c.proxy = joined ? this.hunterProxy(c) : this.makeProxy(c);
       const p = c.proxy;
       p.x = s.x;
@@ -1591,7 +1599,7 @@ export class NpcShare {
       bd = r;
     for (const c of this.copies.values()) {
       const s = c.r.cur;
-      if (!s || c.owner !== owner || !c.locked || !c.swaps) continue;
+      if (!s || c.owner !== owner || !joinedHunter(c)) continue;
       const d = Math.hypot(s.x - x, s.z - z);
       if (d < bd) (bd = d), (best = s);
     }
@@ -1680,6 +1688,7 @@ export class NpcShare {
   }
 }
 
+const joinedHunter = (c: Copy): boolean => c.locked && c.swaps;
 const isPupil = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & SKI_PUPIL) !== 0;
 const onFoot = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & F.hasSkis) === 0;
 const inClass = (c: Copy): boolean => !isPupil(c) && c.kind === NPC_KIND.skier && (c.flags & F.plough) !== 0 && (c.r.look.scale ?? 1) < 0.8;

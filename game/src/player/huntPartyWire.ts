@@ -18,8 +18,8 @@ const UNIT: Range = [-100, 100];
 
 /**
  * A hunting party several players walk in, on the quest relay. The leader is the player whose game runs the hunters.
- *   join   [leader, permit]                               I would like to walk with the party you lead (permit 1: I may shoot a moose)
- *   roster [member, drive]                                leader: you are in (drive 1: the party's moose is still to come)
+ *   join   [leader, permit]                               I walk with the party you lead, or would like to (permit 1: I may shoot a moose); repeated while I do
+ *   roster [member, drive]                                leader, answering a join: you are in (drive 1: the party's moose is still to come); not leading, it answers leave
  *   leave  [leader]                                       I am out of that party; from the leader itself: the party is over
  *   prog   [NEWS, x, z]                                   leader: the dog has found something (cm)
  *   pass   [owner, slot, kind, dmg, fx, fz, party]        I shot your animal (npcshare slot, GAME_KINDS, hundredths; party: the one I may shoot it for, else 0)

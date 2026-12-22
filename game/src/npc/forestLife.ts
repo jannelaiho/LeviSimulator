@@ -287,8 +287,8 @@ interface Scene {
   joined: boolean;
   findT: number;
   moose: boolean;
-  /** the party's moose has come: one bull a party, however many permits are in it */
-  drove: boolean;
+  /** the party's moose, once it has come: one a party, however many permits are in it */
+  bull: import("./moose").Moose | null;
   /** what the dog found last */
   found: Animal | null;
 }
@@ -638,7 +638,7 @@ export class ForestLife {
         joined: false,
         findT: 0,
         moose: false,
-        drove: false,
+        bull: null,
         found: null,
       });
     for (let i = 0; i < 8; i++) this.noisePool.push({ x: 0, z: 0, r: 0 });
@@ -839,8 +839,8 @@ export class ForestLife {
     s.animals.length = 0;
     s.site = null;
     s.told = false;
-    s.joined = s.moose = s.drove = false;
-    s.found = null;
+    s.joined = s.moose = false;
+    s.bull = s.found = null;
     s.findT = 0;
     this.stats.scenes[kind] = (this.stats.scenes[kind] ?? 0) + 1;
     return s;
@@ -1237,7 +1237,7 @@ export class ForestLife {
       if (!on && !s.joined) continue;
       s.joined = on;
       s.moose = on && moose;
-      s.drove = false;
+      s.bull = null;
       s.findT = this.rng.range(12, 22);
       s.st = 0;
       if (on) for (const p of s.people) p.mode = "walk";
@@ -1245,10 +1245,11 @@ export class ForestLife {
     }
     return false;
   }
-  /** A friend with a moose permit joins my party. Whether its bull is still to come. */
-  armMoose(): boolean {
+  /** A friend walks with my party, with a moose permit or without. Whether its bull is on its way or still about. */
+  armMoose(permit: boolean): boolean {
     const s = this.joinedHunt();
-    if (!s || s.drove) return false;
+    if (!s || !permit) return false;
+    if (s.bull) return s.bull.active && s.bull.state !== "killed";
     s.moose = true;
     return true;
   }
@@ -1307,7 +1308,7 @@ export class ForestLife {
         if (bull) {
           bull.crowd = true;
           s.moose = false;
-          s.drove = true;
+          s.bull = bull;
           if (dog) (dog.state = "bay"), (dog.st = 0), (dog.ax = x), (dog.az = z);
           this.onEvent?.("huntMoose", x, z);
           return;

@@ -25,6 +25,8 @@ export interface GuideOptions {
   openGuide: (id?: string) => void;
   closePhone: () => void;
   openApp: (app: GuideApp) => void;
+  /** the arrival steps are still showing the way */
+  arriving: () => boolean;
   online: () => boolean;
   tourStart: ((id: TourId) => Pos | null) | null;
   tourDesk: () => Pos | null;
@@ -53,6 +55,7 @@ const RACK_REACH_M = 1.8;
 const STORE = "levi.guide.v1";
 const HINT_KEY = "levi.guide.hint";
 const FIRST_S = 120;
+const AFTER_ARRIVAL_S = 60;
 const GAP_S = 600;
 const MAX_TIPS = 3;
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
@@ -373,6 +376,12 @@ export class Guide {
     this.playT += dt;
     if ((this.checkT -= dt) > 0) return;
     this.checkT = 5;
+    if (this.o.arriving()) {
+      this.playT = FIRST_S - AFTER_ARRIVAL_S;
+      this.lastTip = -1e9;
+      this.tips = 0;
+      return;
+    }
     if (this.playT < FIRST_S || this.tips >= MAX_TIPS || this.playT - this.lastTip < GAP_S || this.wp) return;
     if (s.blackout || s.player.mode === "drive") return;
     const c = this.ctx();

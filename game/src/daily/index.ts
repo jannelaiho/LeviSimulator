@@ -1,3 +1,4 @@
+import { inAirport } from "../airport/model";
 import { phoneRoute } from "../ui/hints";
 import type { Command, SimState, Toast } from "../sim/types";
 import type { World } from "../types";
@@ -231,7 +232,7 @@ export class Daily {
       this.ui.refresh();
     }
     const cur = this.data.cur;
-    if (cur && !cur.told) {
+    if (cur && !cur.told && !inAirport(state)) {
       cur.told = true;
       this.dirty = true;
       if (!this.o.cardDue()) this.o.hud.toast({ text: `Today's three challenges are up. ${phoneRoute("Achievements")}.`, kind: "info", after: true });

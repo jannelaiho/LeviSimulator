@@ -31,6 +31,12 @@
   --drunk: #c7a6f2;
   --r: 8px;
   --r-sm: 5px;
+  /* text sizes of panels, menus and cards */
+  --t-note: 11px;
+  --t-small: 12px;
+  --t-body: 13px;
+  --t-item: 15px;
+  --t-title: 18px;
   --mis: none;
   --f-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --f-display: var(--f-body);
@@ -740,6 +746,74 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   background: rgba(242, 244, 246, 0.16);
 }
 
+.air-invite {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 8, 16, 0.55);
+}
+.air-invite .card {
+  width: min(440px, 88vw);
+  box-sizing: border-box;
+  background: var(--plate-solid);
+}
+.air-invite p {
+  margin: 0 0 18px;
+  font: 400 var(--t-item) / 1.5 var(--f-body);
+  color: var(--muted);
+}
+.air-invite .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.pop-card {
+  position: fixed;
+  left: 50%;
+  top: max(14px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 55;
+  box-sizing: border-box;
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
+  border-radius: var(--r);
+  background: var(--plate-solid);
+  color: var(--paper);
+  font: 400 var(--t-body) / 1.35 var(--f-body);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+.pop-card.show {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.2s;
+}
+.pop-card h2 {
+  margin: 0;
+  font: 600 var(--t-title) / 1.2 var(--f-display);
+}
+.pop-card button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--frost);
+  color: var(--paper);
+  font: 600 var(--t-body) / 1 var(--f-display);
+  cursor: pointer;
+}
+.pop-card button:hover,
+.pop-card button:focus-visible {
+  background: var(--sign);
+  color: var(--ink);
+}
+
 /* short screens (landscape phones, small windows): the menu tightens and the fine print drops closer to the edge */
 @media (max-height: 520px) {
   .title-menu {
@@ -766,7 +840,7 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   padding: 4px 7px;
   gap: 4px;
   white-space: nowrap;
-  border-radius: 3px;
+  border-radius: var(--r-sm);
   background: rgba(10, 14, 20, 0.5);
   color: var(--paper, #f3efe6);
   font: 500 12px / 1.2 var(--f-body);

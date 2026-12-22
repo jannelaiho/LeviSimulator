@@ -50,7 +50,7 @@ function room(ids, teacherId, buildings = []) {
     p.flush = () => {
       if (p.choked) return;
       // the room stamps a message when it gets it
-      for (const l of p.outbox.splice(0)) for (const o of g.players) if (o !== p && p.on && o.on) o.inbox.push(["L", p.id, g.clock, ...l]);
+      for (const l of p.outbox.splice(0)) for (const o of g.players) if (o !== p && p.on && o.on) o.inbox.push(["L", p.id, g.clock - (g.late ?? 0), ...l]);
     };
     p.camera = new m.PerspectiveCamera(60, 1.6, 0.1, 2000);
     p.skiers = new m.Skiers(world, id);
@@ -396,7 +396,7 @@ for (const leads of [true, false]) {
   check(g.count(W) === 4 && !W.place.shown, "a second teacher's child is shown, also when it looks like one of the first class");
 }
 /** a lesson that ends at the friend's feet, then `seconds` of the way home: what the friend sees move, come and go in view */
-function walkHome({ buildings, before = 6, seconds, dt = 0.1, behind = false, cutOff = false, events = [] }) {
+function walkHome({ buildings, before = 6, seconds, dt = 0.1, behind = false, cutOff = false, late = 0, events = [] }) {
   const g = room([7, 3], 7, buildings);
   const { T } = g;
   const [W] = g.others;
@@ -408,6 +408,7 @@ function walkHome({ buildings, before = 6, seconds, dt = 0.1, behind = false, cu
   }
   g.end();
   g.run(1.5);
+  g.late = late;
   const r = { g, W, step: 0, back: 0, stood: 0, askew: 0, turned: 0, looked: 0, came: 0, went: 0, inside: 0, most: 0 };
   const first = g.seen(W).copies[0].r.look.seed;
   const sights = () => new Map(g.seen(W).copies.map((c) => [c.r.look.seed, { ...c.r.cur }]));
@@ -642,6 +643,35 @@ for (const [side, name] of [
     ],
   });
   check(steady(r), "a fight their teacher sees later neither doubles nor moves the children the friend watches");
+}
+for (const [where, events] of [
+  ["", []],
+  [" while the teacher goes indoors", [[5, goIn]]],
+  [
+    " and walks on",
+    [
+      [
+        6,
+        (T) => {
+          for (const a of T.actors.map.values()) a.fight = null;
+          T.bodies.length = 0;
+        },
+      ],
+    ],
+  ],
+]) {
+  for (const dt of [0.035, 1 / 60]) {
+    const hit = (T) => {
+      const [a] = T.actors.map.values();
+      a.fight = { mode: "stagger" };
+      T.bodies.push(a);
+    };
+    const r = walkHome({ seconds: 20, dt, late: 150, events: [[4, hit], ...events] });
+    check(
+      r.step < 0.03 + dt * 2 && !r.came && !r.went && r.most === 3,
+      `a child hit on the way home${where} neither jumps nor vanishes on the friend's screen (${dt.toFixed(3)} s frames)`,
+    );
+  }
 }
 {
   const g = room([7, 3, 9], 7);

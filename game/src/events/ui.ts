@@ -19,11 +19,11 @@ const CSS = `
 .ev-panel .row.tgt{background:rgba(255,196,0,.14)}
 .ev-panel .foot{margin-top:6px;color:var(--muted);font-size:11.5px}
 .ev-panel.ev-mirror{position:static;display:block;width:auto;max-height:none;padding:10px 0 0;background:none}
-.ev-race{border-top:4px solid var(--sign);line-height:1.4}
+.ev-race{line-height:1.4}
 .ev-race>div:first-child{font:600 20px/1.1 var(--f-display)!important;padding:3px 0 4px}
 .ev-race b{color:var(--sign)}
 .ev-arrow{position:absolute;left:0;top:0;pointer-events:none;font:600 15px/1 var(--f-display);color:var(--paper);white-space:nowrap;display:none;z-index:4}
-.ev-arrow .tag{display:inline-block;padding:5px 8px 3px;background:var(--plate)}
+.ev-arrow .tag{display:inline-block;padding:5px 8px 3px;background:var(--plate);border-radius:var(--r-sm)}
 .ev-arrow .tag::before{content:"";display:inline-block;width:8px;height:8px;margin:0 7px 2px 0;background:var(--sign)}
 .ev-arrow.ping .tag::before{background:#3fd8ff}
 .ev-arrow.hotspot .tag::before{background:#ff5ad8}

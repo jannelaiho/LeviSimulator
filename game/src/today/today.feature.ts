@@ -4,6 +4,7 @@ import { descOf, TPL_BY_ID } from "../daily/templates";
 import { streakTag } from "../daily/streak";
 import { driveOf, taxiFee } from "../sim/vehicle";
 import { popCard } from "../ui/popCard";
+import { inAirport } from "../airport/model";
 import { nextHappening, renderToday, type Spot, type TodayModel } from "./model";
 
 declare module "../features/context" {
@@ -18,25 +19,19 @@ const SHOW_S = 14;
 const FAR_M = 120;
 
 const CSS = `
-.today{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:55;width:min(380px,calc(100vw - 24px));
-  box-sizing:border-box;max-height:calc(100vh - 28px);overflow-y:auto;padding:12px 14px 10px;background:var(--plate-solid);color:var(--paper);
-  border-top:4px solid var(--sign);font:400 13px/1.35 var(--f-body);opacity:0;pointer-events:none;transition:opacity .6s}
-.today.show{opacity:1;pointer-events:auto;transition:opacity .2s}
+.today{width:min(380px,calc(100vw - 24px));padding:12px 14px}
 .today header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
-.today h2{margin:0;font:600 15px/1.2 var(--f-display)}
-.today header span{color:var(--muted);font-size:12px}
-.today h3{margin:10px 0 3px;font:600 12px/1 var(--f-display);color:var(--sign)}
+.today header span{color:var(--muted);font-size:var(--t-small)}
+.today h3{margin:10px 0 3px;font:600 var(--t-small)/1 var(--f-display);color:var(--sign)}
 .today p{margin:0}
 .today p span,.today li span{color:var(--muted)}
-.today .at{font-size:12px;color:var(--muted)}
+.today .at{font-size:var(--t-small);color:var(--muted)}
 .today ul{margin:0;padding:0;list-style:none}
 .today li{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:4px 0;border-top:1px solid var(--rule)}
 .today li.done b{text-decoration:line-through;opacity:.6}
-.today li span{flex-basis:100%;font-size:12px}
-.today small{color:var(--muted);font-size:11px}
+.today li span{flex-basis:100%;font-size:var(--t-small)}
+.today small{color:var(--muted);font-size:var(--t-note)}
 .today .td-acts{display:flex;flex-wrap:wrap;gap:6px;margin:5px 8px 0 0}
-.today button{min-height:36px;padding:0 12px;border:1px solid var(--rule);background:transparent;color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
-.today button:hover,.today button:focus-visible{background:var(--sign);color:var(--ink)}
 .today footer{display:flex;justify-content:flex-end;margin-top:8px}
 `;
 
@@ -51,7 +46,7 @@ export default defineFeature("today", {
     style.textContent = CSS;
     document.head.append(style);
     const card = document.createElement("div");
-    card.className = "today";
+    card.className = "today pop-card";
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-label", "Today");
     ctx.hud.root.append(card);
@@ -118,7 +113,28 @@ export default defineFeature("today", {
       if (i >= 0) quests.sections.splice(i, 1);
     });
 
+    const today = (): string => String(dayOf(ctx.maybe("daily")?.now() ?? Date.now()));
+    const seenToday = (): boolean => {
+      try {
+        return localStorage.getItem(SEEN_KEY) === today();
+      } catch {
+        return false;
+      }
+    };
+    const markSeen = (): void => {
+      try {
+        localStorage.setItem(SEEN_KEY, today());
+      } catch {}
+    };
+
+    let arrived = false;
+    let waiting: { auto: boolean } | null = null;
+
     function show(auto: boolean): void {
+      arrived = true;
+      markSeen();
+      waiting = ctx.ui.overlayOpen() ? { auto } : null;
+      if (waiting) return;
       const m = model();
       const spots = new Map<string, { s: Spot; name: string; icon: string }>();
       if (m.happening)
@@ -152,27 +168,19 @@ export default defineFeature("today", {
     }
 
     let activeS = 0;
-    let arrived = false;
-    const today = (): string => String(dayOf(ctx.maybe("daily")?.now() ?? Date.now()));
-    const due = (): boolean => {
-      if (arrived || ctx.debugOn) return false;
-      try {
-        return localStorage.getItem(SEEN_KEY) !== today();
-      } catch {
-        return true;
-      }
-    };
+    const due = (): boolean => !arrived && !ctx.debugOn && !seenToday();
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
-      if (arrived || !f.active) return;
+      if (waiting && f.active && !ctx.ui.overlayOpen()) return show(waiting.auto);
+      if (arrived || !f.active || inAirport(f.state)) return;
       activeS += f.dt;
       if (activeS < ARRIVE_DELAY_S || ctx.ui.overlayOpen()) return;
+      activeS = 0;
+      // the arrival steps show the card themselves when they are done
+      if (ctx.maybe("arrival")?.firstDay()) return;
       const first = due();
       arrived = true;
       if (!first) return;
-      try {
-        localStorage.setItem(SEEN_KEY, today());
-      } catch {}
       show(true);
     });
     ctx.debug("today", { show: () => show(false), hide, model });

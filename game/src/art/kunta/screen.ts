@@ -67,9 +67,9 @@ vec3 backcloth( vec3 d, float px ) {
       c = mix( c, LINE, ink );
     }
   }
-  if ( uNight < 0.99 && uSun.w > 0.02 ) {
+  if ( uNight < 0.99 && uSun.w > 0.1 ) {
     float r = toSun( d, uSun, fells( uSun.x ) ) - ${SUN_R};
-    c = mix( c, mix( r < 0.0 ? ${glsl(INKS.butter)} : c, LINE, pen( r, px, 1.1 * uS ) ), ( 1.0 - uNight ) * open * smoothstep( 0.02, 0.12, uSun.w ) );
+    c = mix( c, mix( r < 0.0 ? ${glsl(INKS.butter)} : c, LINE, pen( r, px, 1.1 * uS ) ), ( 1.0 - uNight ) * open * sunShown( uSun ) );
   }
   // clouds are all of one approved size, and wait in a row
   if ( uWeather.y > 0.02 && el > 0.2 && el < 0.5 ) {

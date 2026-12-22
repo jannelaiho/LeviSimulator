@@ -15,8 +15,8 @@ float farFells( float az ) { return 0.03 + 0.012 * ripple( az, 2.0 ); }
 
 float levi( float az ) {
   float x = mod( az - 0.95 + 3.14159, 6.28318 ) - 3.14159, x2 = mod( az + 2.0 + 3.14159, 6.28318 ) - 3.14159;
-  float hump = max( 0.135 * exp( -pow( abs( x ) / 0.85, 2.6 ) ), 0.075 * exp( -pow( abs( x2 ) / 0.7, 2.4 ) ) );
-  return hump + 0.003 * ripple( az * 2.0, 1.0 ) * smoothstep( 0.004, 0.03, hump );
+  float hump = 0.135 * exp( -pow( abs( x ) / 0.85, 2.6 ) );
+  return max( hump, 0.075 * exp( -pow( abs( x2 ) / 0.7, 2.4 ) ) ) + 0.003 * ripple( az * 2.0, 1.0 ) * smoothstep( 0.004, 0.03, hump );
 }
 
 // Levi: one broad bald hump, forest up to the tree line, pistes cut straight down through it
@@ -90,12 +90,13 @@ float airInk( vec3 d, float el, float az, float px ) {
 
 // the sun is bare paper inside one brushed line; a low one tints the sky around it
 float sunInk( float ink, vec3 d, float el, float az, float px ) {
-  if ( uSun.w < 0.02 ) return ink;
+  float shown = sunShown( uSun );
+  if ( shown <= 0.0 ) return ink;
   float r = toSun( d, uSun, max( farFells( uSun.x ), levi( uSun.x ) ) ) - ${SUN_R};
-  float low = 1.0 - smoothstep( 0.1, 0.2, uSun.z );
-  if ( r > 0.0 && r < 0.13 ) ink = max( ink, 0.2 * low );
+  float low = 1.0 - smoothstep( 0.1, 0.2, uSun.y );
+  if ( r > 0.0 && r < 0.13 ) ink = max( ink, 0.2 * low * shown );
   float line = ( 1.3 + 0.9 * vn( vec2( az, el ) * 60.0 ) ) * px;
-  return mix( ink, abs( r ) < line ? 1.0 : r < 0.0 ? 0.0 : ink, smoothstep( 0.02, 0.12, uSun.w ) );
+  return mix( ink, abs( r ) < line ? 1.0 : r < 0.0 ? 0.0 : ink, shown );
 }
 
 float skyInk( vec3 d, float px, vec4 mark ) {

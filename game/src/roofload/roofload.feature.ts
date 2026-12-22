@@ -21,6 +21,7 @@ import { alongOf, type Face, faceAt, faceOf, gableOf, type LoadedRoof, partAt, p
 import { FallenView } from "./fallen";
 import { LoadView } from "./loadMesh";
 import { type Slab, Slabs, slideSeconds } from "./slabs";
+import { type KeptRoof, ROOF_ROOM_ID, readRoster } from "./keep";
 import { fellToday, isHeavy, isOverdue, snowAge, snowDepth } from "./snow";
 import type { RoofCommand, RoofRecord } from "./simTypes";
 import { ROOF_QID } from "./wire";
@@ -86,6 +87,7 @@ class RoofWork {
   private swing = 0;
   private doorStrokes = 0;
   private puffs = 0;
+  private told: (KeptRoof & { day: number })[] = [];
 
   constructor(private readonly ctx: AppContext) {
     const { world, scene } = ctx;
@@ -266,6 +268,25 @@ class RoofWork {
     if (tell) this.net.sendQuest("mark", ROOF_QID, [roof.index, part, cm, Math.round(x * 100), Math.round(z * 100)]);
   }
 
+  /** kept until the game runs: the room sends it while the player is still joining */
+  hearRoom(op: string, data: readonly unknown[]): void {
+    const roster = op === "roster" ? readRoster(data) : null;
+    if (roster) this.told.push(roster);
+  }
+
+  private takeTold(): void {
+    this.readDay();
+    for (const { roof: index, day, door, fell } of this.told) {
+      const site = this.sites.find((q) => q.roof.index === index);
+      if (!site || Math.abs(day - this.day) > 1) continue;
+      const { key, parts } = site.roof;
+      for (let part = 0; part < parts; part++)
+        if (fell[part] && (this.record(site)?.days[part] ?? 0) < day) this.cmd({ a: "clear", roof: key, part, day, cm: fell[part], paid: false });
+      if (door && (this.record(site)?.door ?? 0) < day) this.cmd({ a: "door", roof: key, day });
+    }
+    this.told.length = 0;
+  }
+
   hear(op: string, data: readonly unknown[]): void {
     const site = this.sites.find((q) => q.roof.index === data[0]);
     if (!site) return;
@@ -406,6 +427,7 @@ class RoofWork {
       this.seen = s;
     }
     if (this.dayTick.tick(dt)) this.readDay();
+    if (this.told.length) this.takeTold();
     this.swing = Math.max(0, this.swing - dt);
     this.slabs.update(dt);
     const settle = this.settleTick.tick(dt),
@@ -483,7 +505,8 @@ export default defineFeature("roofload", {
     const net = ctx.get("net");
     ctx.onDispose(
       net.listenQuest(ROOF_QID, (id, _nick, op, data) => {
-        if (id !== net.selfId) work.hear(op, data);
+        if (id === ROOF_ROOM_ID) work.hearRoom(op, data);
+        else if (id !== net.selfId) work.hear(op, data);
       }),
     );
     const prev = avatar.emote;

@@ -204,4 +204,21 @@ const tok = (n) => n.toLowerCase().repeat(3);
   ok(s.join("Aino", tok("Aino")).w.re === 1, "after a long quiet evening a restart still finds everyone");
 }
 
+{
+  const roofs = new Server();
+  await roofs.start();
+  const { ws } = roofs.join("Aino", TOK.a);
+  roofs.room.conns.get(ws).a.s = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  for (const part of [3, 4]) {
+    await roofs.say(ws, ["q", "mark", "roofload", [1, part, 80, 0, 0]]);
+    wait(3000);
+  }
+  await roofs.start();
+  const heard = roofs.join("Boris", TOK.b).ws.sent.filter((m) => m[0] === "Q" && m[4] === "roofload");
+  ok(
+    heard.length === 1 && heard[0][3] === "roster" && heard[0][5][3] === `${"0".repeat(6)}2828${"0".repeat(14)}`,
+    `after a restart one who joins hears of both roof parts cleared before it (${JSON.stringify(heard)})`,
+  );
+}
+
 process.exit(bad ? 1 : 0);

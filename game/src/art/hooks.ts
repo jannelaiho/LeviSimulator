@@ -54,6 +54,8 @@ export interface ArtMaterials {
   bubbles: THREE.MeshLambertMaterial;
   /** Additive flames, sparks and small lamps. */
   sparks: THREE.Material;
+  /** Christmas bulbs, one point each: a shader on the small trees round the square, plain points on the big tree, eaves and yards. */
+  fairyLights: THREE.ShaderMaterial | THREE.PointsMaterial;
   /** Headlight beams, halos round lamps and the glow round a fire. */
   lampPools: THREE.Material;
   /** Everything solid standing about outdoors, parked cars included: one mesh with vertex colours. */

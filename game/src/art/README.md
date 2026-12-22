@@ -43,13 +43,13 @@ because the game builds its shaders, colours and models as its modules load. So:
 | More things in the village | `models.villageExtras`: ask `free()` for a clear spot, then `stand()` claims it |
 | The board over each venue's door | `models.venueBoard` |
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
-| Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog) |
+| Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog); a style that draws its own sun places it with [sunDisc.ts](sunDisc.ts) |
 | Shadows, outlines, snow on roofs | `values` |
 | Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
 | Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |
 | Dry grass standing in the snow (none today) | `models.groundPlant` |
 | Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body`, `values.snowShoveller` |
-| Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `standing` (event huts and poles, the sled hill's hut, the helicopter pad), `glass`, `bubbles`, `sparks`; `materials.lampPools` and `models.layHeadlights` for the light they throw; mission markers are `beacons` and `beaconIcons`; a dream's light is `guidingLight` |
+| Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `standing` (event huts and poles, the sled hill's hut, the helicopter pad), `glass`, `bubbles`, `sparks`, `fairyLights` (Christmas bulbs); `materials.lampPools` and `models.layHeadlights` for the light they throw; mission markers are `beacons` and `beaconIcons`; a dream's light is `guidingLight` |
 | Parked cars and other village props | `values.parkedPart`, `materials.props` |
 | Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`; see below |
 | Animals (`npc/beast`) | `materials.animals` |

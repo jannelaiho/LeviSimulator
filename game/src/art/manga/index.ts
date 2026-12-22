@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { castWorld } from "../castMap";
 import type { ArtStyle } from "../hooks";
-import { inkFlakes, inkHalo, inkLooseSnow, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
+import { placeSun } from "../sunDisc";
+import { inkFairyLights, inkFlakes, inkHalo, inkLooseSnow, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./buildings";
 import { gigGear } from "./gear";
 import { groundMaterials, groundShaders, INK_CLOUD, INK_INDOORS, INK_NIGHT } from "./ground";
@@ -13,6 +14,7 @@ import { inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
 import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
 import { keepLightUnderGlass } from "./seeThrough";
+import { SUN_R } from "./sky";
 import { AIR } from "./stocks";
 import { drawAnimal, drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
@@ -53,6 +55,7 @@ export default {
     AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value) * (1 - sky.snow));
     AIR.fog = sky.fog;
     if (sky.uniforms.uCloudOff) AIR.drift = sky.uniforms.uCloudOff.value;
+    placeSun(sky, SUN_R, AIR.sun);
     const p = sky.light.position;
     p.y = Math.max(p.y, LOWEST_SUN * Math.hypot(p.x, p.z));
   },
@@ -118,6 +121,7 @@ export default {
     glass: drawThing,
     bubbles: drawBubble,
     sparks: drawSpark,
+    fairyLights: inkFairyLights,
     lampPools: drawLampPool,
     beacons: drawBeacon,
     beaconIcons: drawBeaconIcon,

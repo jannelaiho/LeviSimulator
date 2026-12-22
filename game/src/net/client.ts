@@ -54,7 +54,8 @@ const STEADY_MS = 30_000;
 // a weak connection that keeps dropping still comes back at once, within the room's grace
 const FREE_BOUNCES = 4;
 const PONG_TIMEOUT_MS = 13_000;
-const CLOCKS_AGREE_MS = 1000;
+/** how far the device clock and performance.now() may drift apart while the page is awake */
+export const CLOCKS_AGREE_MS = 1000;
 const ANSWER_TIMEOUT_MS = 13_000;
 const LATE_TICK_MS = 8_000;
 const WAKE_QUIET_MS = 5_000;

@@ -1,6 +1,8 @@
 import { CLUB_CLOSE_H } from "./clubs";
 import { clamp, pick, rand, toast } from "./state";
 import { tempC } from "./pee";
+import { fmtTemp } from "../weather/events";
+import { wx } from "../weather/state";
 import type { SimState, SimWorld } from "./types";
 import type { CoatCommand, CoatState } from "./coatTypes";
 export type { CoatCommand, CoatState } from "./coatTypes";
@@ -83,7 +85,7 @@ export function coatStopsLeave(s: SimState, w: SimWorld): boolean {
   const it = s.interior;
   if (!c?.at || !it || c.at !== it.id || c.warned || s.brawl?.eject) return false;
   c.warned = true;
-  toast(s, `Your jacket is still in the narikka (#${c.ticket}). It's ${tempC(s)} °C outside. E again to go anyway.`, "bad");
+  toast(s, `Your jacket is still in the narikka (#${c.ticket}). It's ${fmtTemp(wx.hereC)} outside. E again to go anyway.`, "bad");
   void w;
   return true;
 }

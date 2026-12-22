@@ -27,7 +27,8 @@ const CALM_SPEED = 1.6;
 const CALM_S = 4;
 const WAVE_S = 4.5;
 const TURN = 3.2;
-const SHUT_IN = 12;
+const SHUT_IN_S = 2;
+const SHUT_IN_M = 6;
 
 export const yawTo = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 
@@ -51,10 +52,27 @@ function awayFrom(b: YetiBrain, px: number, pz: number, pick: () => number): voi
   b.tz = b.z + Math.sin(a) * 200;
 }
 
-/** a new goal when something is in its way: anywhere, or while it goes away not back towards the player unless `blocked` shows it is shut in */
-export function wayRound(b: YetiBrain, px: number, pz: number, pick: () => number, blocked = 0): void {
+export interface Held {
+  x: number;
+  z: number;
+  s: number;
+}
+
+/** real seconds spent pushing at things without getting further than a few metres, so trees passed on the way never add up */
+export function heldFor(h: Held, b: YetiBrain, dt: number): number {
+  if (Math.hypot(b.x - h.x, b.z - h.z) > SHUT_IN_M) {
+    h.x = b.x;
+    h.z = b.z;
+    h.s = 0;
+  }
+  h.s += dt;
+  return h.s;
+}
+
+/** a new goal when something is in its way: anywhere, or while it goes away not back towards the player unless `held` seconds show it is shut in */
+export function wayRound(b: YetiBrain, px: number, pz: number, pick: () => number, held = 0): void {
   const going = b.state === "bolt" || b.state === "leave";
-  const a = going ? Math.atan2(b.z - pz, b.x - px) + (pick() - 0.5) * Math.min(Math.PI * 2, 3 + Math.max(0, blocked - SHUT_IN) * 0.5) : pick() * Math.PI * 2;
+  const a = going ? Math.atan2(b.z - pz, b.x - px) + (pick() - 0.5) * Math.min(Math.PI * 2, 3 + Math.max(0, held - SHUT_IN_S) * 3) : pick() * Math.PI * 2;
   b.tx = b.x + Math.cos(a) * 60;
   b.tz = b.z + Math.sin(a) * 60;
 }

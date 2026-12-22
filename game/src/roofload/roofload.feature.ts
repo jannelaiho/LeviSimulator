@@ -457,7 +457,7 @@ class RoofWork {
 }
 
 export default defineFeature("roofload", {
-  after: ["roofStairs", "net"],
+  after: ["roofStairs", "net", "wheels"],
   mount(ctx) {
     const work = new RoofWork(ctx);
     const { avatar } = ctx;

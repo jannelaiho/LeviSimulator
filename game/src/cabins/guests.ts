@@ -64,6 +64,17 @@ export interface Pass {
   cabin: string;
 }
 
+/** An invitation whose host is not here, or not known yet after a reload; it holds again once they answer for the room. */
+interface Waiting {
+  nick: string;
+  room: string;
+  askAt: number;
+  wait: number;
+}
+const WAITING_KEEP = 8;
+const ASK_FIRST_S = 5;
+const ASK_MOST_S = 300;
+
 /** What a host owes the guests of their own rooms. */
 export class Hosting {
   private keys: string[] = [];
@@ -98,7 +109,52 @@ export class Hosting {
 export class Guests {
   readonly passes: Pass[] = [];
   private readonly decor = new Map<string, { mask: number; finds: number }>();
+  private waiting: Waiting[] = [];
   onDrop: ((room: string) => void) | null = null;
+  onKeep: ((kept: string) => void) | null = null;
+
+  /** Takes back the invitations of this page from before a reload, as `onKeep` gave them. */
+  restore(kept: string | null): void {
+    let list: unknown = null;
+    try {
+      list = JSON.parse(kept ?? "[]");
+    } catch {
+      return;
+    }
+    if (!Array.isArray(list)) return;
+    for (const e of list.slice(0, WAITING_KEEP)) if (Array.isArray(e) && typeof e[0] === "string" && parseRoom(e[1])) this.await(e[0], e[1]);
+  }
+
+  private await(nick: string, room: string): void {
+    this.forget(nick);
+    this.waiting.push({ nick, room, askAt: 0, wait: ASK_FIRST_S });
+    if (this.waiting.length > WAITING_KEEP) this.waiting.shift();
+  }
+
+  private forget(nick: string, room?: string): boolean {
+    const had = this.waiting.length;
+    this.waiting = this.waiting.filter((w) => w.nick !== nick || (room !== undefined && w.room !== room));
+    return this.waiting.length < had;
+  }
+
+  private keep(): void {
+    this.onKeep?.(JSON.stringify([...this.waiting, ...this.passes].map((p) => [p.nick, p.room])));
+  }
+
+  /** Asks for the rooms of absent hosts when somebody of that name is here, ever more rarely; the host answers with the decorations. */
+  askAgain(nowS: number, here: (nick: string) => boolean, send: (room: string) => boolean): void {
+    for (const w of this.waiting) {
+      if (nowS < w.askAt || !here(w.nick) || !send(w.room)) continue;
+      w.askAt = nowS + w.wait;
+      w.wait = Math.min(ASK_MOST_S, w.wait * 2);
+    }
+  }
+
+  /** Somebody answered for a room: when it is the host an invitation waits for, it holds again. */
+  answered(host: number, nick: string, room: unknown): boolean {
+    const w = this.waiting.find((q) => q.nick === nick && q.room === room);
+    return !!w && this.invited(host, nick, w.room);
+  }
 
   private drop(i: number): void {
     const room = this.passes[i].room;
@@ -121,18 +177,25 @@ export class Guests {
     for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host && this.passes[i].room !== room) this.drop(i);
     for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host) this.passes.splice(i, 1);
     this.passes.push({ host, nick, room, cabin: r.cabin });
+    this.forget(nick);
+    this.keep();
     return true;
   }
 
-  withdrawn(host: number): void {
+  withdrawn(host: number, nick = ""): void {
     for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host) this.drop(i);
+    this.forget(nick);
+    this.keep();
   }
 
   /** The host's key to this room is gone (check-out, or another rent), so nobody follows the invitation any more. */
-  ended(host: number, room: unknown): boolean {
+  ended(host: number, room: unknown, nick = ""): boolean {
     const had = this.passes.length;
     for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host && this.passes[i].room === room) this.drop(i);
-    return this.passes.length < had;
+    const gone = this.passes.length < had;
+    const waited = typeof room === "string" && this.forget(nick, room);
+    if (gone || waited) this.keep();
+    return gone || waited;
   }
 
   /** The newest pass into this cabin from a host who is still online, or null. Allocation-free. */
@@ -145,7 +208,12 @@ export class Guests {
   }
 
   prune(online: (id: number) => boolean): void {
-    for (let i = this.passes.length - 1; i >= 0; i--) if (!online(this.passes[i].host)) this.drop(i);
+    for (let i = this.passes.length - 1; i >= 0; i--) {
+      const p = this.passes[i];
+      if (online(p.host)) continue;
+      this.drop(i);
+      this.await(p.nick, p.room);
+    }
   }
 
   decorFrom(sender: number, room: unknown, mask: unknown, senderInRoom: boolean, finds: unknown = 0): boolean {

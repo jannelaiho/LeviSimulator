@@ -22,6 +22,7 @@ import {
   DECOR,
   hasKey,
   owns,
+  minutesToCheckOut,
   RENT_NIGHTS,
   RENT_PRICE,
   rentCabin,
@@ -58,6 +59,9 @@ const PREFIX = "cabin:";
 const SIGN_CHECK_S = 1;
 /** a host answers guests' requests for its decorations at most this often, milliseconds */
 const DECOR_SEND_MS = 1000;
+/** sim minutes before noon when a host inside hears that the rent runs out: a real minute */
+const WARN_MIN = 30;
+const KEPT_KEY = "levi.cabinInvites";
 
 class CabinSign {
   readonly group = new THREE.Group();
@@ -112,6 +116,21 @@ class CabinSign {
 }
 
 const idAfter = (e: MenuEntry, verb: string): string | null => (e.id.startsWith(`${PREFIX}${verb}:`) ? e.id.slice(PREFIX.length + verb.length + 1) : null);
+
+function keepInvites(guests: Guests): void {
+  try {
+    guests.restore(sessionStorage.getItem(KEPT_KEY));
+  } catch {
+    // storage blocked: invitations last until a reload
+  }
+  guests.onKeep = (kept) => {
+    try {
+      sessionStorage.setItem(KEPT_KEY, kept);
+    } catch {
+      // as above
+    }
+  };
+}
 
 type Rooms = ReturnType<typeof roomAccess>;
 type Decor = ReturnType<typeof decorSync>;
@@ -223,33 +242,74 @@ function decorSync(ctx: AppContext, guests: Guests) {
     if (hosting.greet(room, inside)) owed.add(room);
   };
 
+  const inRoom = (id: number, room: unknown) => net.remotes.map.get(id)?.cur?.interior === room;
   const social = ctx.get("social");
   guests.onDrop = (room) => interiors.removeRoom(room);
   const prevInvite = net.onInvite;
   net.onInvite = (id, nick, inv) => {
     prevInvite?.(id, nick, inv);
     if (inv.act !== CABIN_ACT || social.isMuted(id)) return;
+    if (inv.interior === over.room) over.room = "";
     if (guests.invited(id, nick, inv.interior)) net.sendQuest("join", CABIN_QID, [inv.interior]);
   };
   const prevWithdrawn = net.onInviteWithdrawn;
   net.onInviteWithdrawn = (id, act) => {
     prevWithdrawn?.(id, act);
-    if (act === CABIN_ACT) guests.withdrawn(id);
+    if (act === CABIN_ACT) guests.withdrawn(id, net.remotes.map.get(id)?.nick);
   };
-  net.listenQuest(CABIN_QID, (id, _nick, op, data) => {
+  /** the friend's room whose key went back; whoever is in it, or still on the way in, is shown out */
+  const over = { room: "", nick: "" };
+  net.listenQuest(CABIN_QID, (id, nick, op, data) => {
     if (id === net.selfId || !Array.isArray(data)) return;
     const room = data[0];
     if (op === "join") {
       if (typeof room === "string" && inOwnRoom(ctx.state(), room) && room !== cabinOfRoom(room)) oweDecor(room);
       else if (typeof room === "string") hosting.askedFor(room, cabinOf(ctx.state()).room);
     } else if (op === "leave") {
-      if (guests.ended(id, room)) social.clearInvites(CABIN_ACT, id);
+      const known = typeof room === "string" && guests.hasPass(room);
+      const invited = guests.ended(id, room, nick);
+      if (invited) social.clearInvites(CABIN_ACT, id);
+      if (typeof room === "string" && (invited || (!known && inRoom(id, room))) && !guests.hasPass(room)) Object.assign(over, { room, nick });
     } else if (op === "prog") {
-      const inRoom = net.remotes.map.get(id)?.cur?.interior === room;
-      if (guests.decorFrom(id, room, data[1], inRoom, data[2])) interiors.refreshRoom(room as string);
+      if (guests.answered(id, nick, room) && over.room === room) over.room = "";
+      if (guests.decorFrom(id, room, data[1], inRoom(id, room), data[2])) interiors.refreshRoom(room as string);
     }
   });
-  return { sendDecor, oweDecor, tellEnded, greetGuests };
+  const askAgain = () =>
+    guests.askAgain(
+      performance.now() / 1000,
+      (nick) => [...net.remotes.map.values()].some((r) => r.nick === nick),
+      (room) => net.sendQuest("join", CABIN_QID, [room]),
+    );
+  return { sendDecor, oweDecor, tellEnded, greetGuests, askAgain, over };
+}
+
+/** Nobody stays in a cabin whose key has gone back, host or guest. */
+function checkOutInside(ctx: AppContext, over: Decor["over"]) {
+  const interiors = ctx.get("interiors");
+  let warned = 0;
+  let told = "";
+  return (s: SimState) => {
+    const id = s.interior?.id;
+    const cabin = id ? cabinOfRoom(id) : null;
+    if (!id || !cabin) {
+      told = "";
+      return;
+    }
+    const left = minutesToCheckOut(s, cabin);
+    if (inOwnRoom(s, id)) {
+      const until = cabinOf(s).rent?.until ?? 0;
+      if (left === null || left > WARN_MIN || warned === until) return;
+      warned = until;
+      ctx.toast(`Check-out is at noon, in a minute. ${RENT_NIGHTS} more nights are €${RENT_PRICE}: open Cabins on your phone.`, "info");
+      return;
+    }
+    const mine = id === cabin || parseRoom(id)?.token === cabinOf(s).room;
+    if (!mine && over.room !== id) return;
+    if (!mine && told !== id) ctx.toast(`Check-out: ${over.nick}'s key goes back, so everybody out.`, "info");
+    told = id;
+    interiors.exit();
+  };
 }
 
 function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Rooms, decor: Decor, asked: { room: string }) {
@@ -478,12 +538,14 @@ export default defineFeature("cabins", {
     const interiors = ctx.get("interiors");
     const net = ctx.get("net");
     const guests = new Guests();
+    keepInvites(guests);
     const online = (id: number) => net.remotes.map.has(id);
     const { placed, dispose } = placeCabins(ctx);
     const rooms = roomAccess(ctx, guests, placed);
     const decor = decorSync(ctx, guests);
     const { myRoom, refreshRooms } = rooms;
-    const { sendDecor, tellEnded, greetGuests } = decor;
+    const { sendDecor, tellEnded, greetGuests, askAgain } = decor;
+    const showOut = checkOutInside(ctx, decor.over);
     const asked = { room: "" };
     const menu = doorMenu(ctx, guests, placed, rooms, decor, asked);
     const { doorRows, decorRows, pick } = menu;
@@ -521,6 +583,7 @@ export default defineFeature("cabins", {
       }
       signT -= fr.dt;
       if (signT > 0) return;
+      if (fr.playing && !fr.paused) showOut(s);
       signT = SIGN_CHECK_S;
       const finds = findsMask(findsOf(s));
       if (finds !== shelf) {
@@ -533,6 +596,8 @@ export default defineFeature("cabins", {
         tellEnded();
         sendDecor();
         greetGuests();
+        askAgain();
+        if (!net.client.isOnline) asked.room = "";
         // a guest who reloaded inside someone's room has no decorations for it until they ask
         const it = s.interior;
         if (it && it.id !== asked.room && !inOwnRoom(s, it.id) && parseRoom(it.id) && net.sendQuest("join", CABIN_QID, [it.id])) asked.room = it.id;

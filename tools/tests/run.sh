@@ -2,6 +2,8 @@
 set -eu
 
 # The largest files start first, since they take longest. TOOLS_JOBS sets how many run at once.
+# The last cat of each job reads a pipe on purpose: from file to file cat uses copy_file_range, which does not lock the
+# shared file position, so two jobs printing at once into one log file overwrite each other.
 root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 jobs=${TOOLS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 [ "$jobs" -le 8 ] || jobs=8
@@ -14,7 +16,7 @@ printf '%s\n' "$tests" | LOGS=$logs xargs -n 1 -P "$jobs" sh -c '
   name=${1#./}
   if bash "$1" >"$LOGS/$name" 2>&1; then failed=; else failed="TOOLS TEST FAILED: $name"; fi
   { printf "Running %s\n" "$name"; cat "$LOGS/$name"; [ -z "$failed" ] || printf "%s\n" "$failed"; } >"$LOGS/$name.out"
-  cat "$LOGS/$name.out"
+  cat "$LOGS/$name.out" | cat
   [ -z "$failed" ]
 ' sh || status=1
 for test in $tests; do

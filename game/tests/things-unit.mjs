@@ -49,6 +49,19 @@ ok(
 s.stats.money = 100;
 s.things.atm = { bank: ATM.BANK_START, debt: 0, wdDay: 0, parentsDay: 0, odDay: 0, eatenDay: 0 };
 
+{
+  const g = newState(0, 0, 7);
+  g.stats.money = 0;
+  applyThingsCommand(g, { a: "atm", id: "atm:balance", tag: 1 });
+  g.things.atm.bank = ATM.FEE;
+  ok(!atmMenu(g).some((e) => e.id === "atm:withdraw"), "an account that only covers the fee offers no withdrawal");
+  applyThingsCommand(g, { a: "atm", id: "atm:withdraw", tag: 2 });
+  ok(g.stats.money === 0 && g.things.atm.bank === ATM.FEE, "and the machine takes nothing");
+  g.things.atm.bank = ATM.FEE + 1;
+  applyThingsCommand(g, { a: "atm", id: "atm:withdraw", tag: 3 });
+  ok(g.stats.money === 1 && g.things.atm.bank === 0, "one euro over the fee comes out");
+}
+
 const m0 = s.stats.money;
 let got = null;
 for (let i = 0; i < 20 && !got; i++) {

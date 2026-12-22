@@ -182,7 +182,7 @@ export function progressAfter(s: SimState, pre: ProgPre, commands: Command[], dt
   if (st.intox > pre.intox) st.intox -= (st.intox - pre.intox) * 0.2 * skillT(s, "party");
   if (commands.some((c) => c.type === "buy") && st.money < pre.money) {
     const back = Math.round((pre.money - st.money) * 0.1 * skillT(s, "rep") * 100) / 100;
-    if (back > 0) st.money += back;
+    if (back > 0) st.money = Math.round((st.money + back) * 100) / 100;
   }
   if (skillLevel(s, "rep") >= 2 && pl.mode === "inside" && commands.some((c) => c.type === "enter")) {
     const i = Math.floor(s.time * 7.13) % (REGULAR_LINES.length * 2);

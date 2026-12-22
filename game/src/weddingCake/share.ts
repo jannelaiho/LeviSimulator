@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { AppContext } from "../features/context";
 import { remoteSled } from "../net/remotes";
+import { KEEPALIVE_MS } from "../net/sendRule";
 import type { Pose } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
 import type { SimInput, SimState } from "../sim";
@@ -10,7 +11,7 @@ import { polePose } from "./pose";
 import { CAKE_QID } from "./proto";
 
 const RUN_MPS = 7.8;
-const FRESH_MS = 6000;
+const FRESH_MS = KEEPALIVE_MS + 2000;
 const SHOW_M = 260;
 
 interface Hooks extends Omit<BarrowDeps, "friends"> {

@@ -8,6 +8,7 @@ import { FOG_A, SUN_DISC } from "./atmosphere";
 import { capFog, distanceCull, restoreCull } from "./budget";
 import { beginLowGrade, endLowGrade, GRADE_GLSL } from "./lowGrade";
 import { quality, TIERS, type TierSpec } from "./quality";
+import { nightNow, weather } from "./weather";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, STYLE_SUN, stylePrefs } from "./style";
 import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
@@ -82,6 +83,9 @@ const GRADE: GradeKey[] = [
   [14.5, [0.96, 0.99, 1.07], [1.12, 1.05, 0.95], 1.06, [0.004, 0.006, 0.011]],
   [16.8, NIGHT_KEY[1], NIGHT_KEY[2], NIGHT_KEY[3], NIGHT_KEY[4]],
 ];
+/** Hours from noon in `GRADE`: where the day's own colours end, and where the night's begin. */
+const DAY_GRADE_H = 2.5;
+const NIGHT_GRADE_H = 4.8;
 const INDOOR_KEY: GradeKey = [0, [0.95, 0.96, 1.06], [1.06, 1.0, 0.92], 1.08, [0.004, 0.002, 0.004]];
 const NO_LIFT: GradeKey[4] = [0, 0, 0];
 
@@ -328,9 +332,10 @@ export class Graphics {
   }
 
   setHour(hours: number): void {
-    const h = ((hours % 24) + 24) % 24;
-    const x = Math.min(Math.max(1 - (Math.abs(h - 12) - 1.8) / 2.6, 0), 1);
-    this.night = 1 - x * x * (3 - 2 * x);
+    this.night = nightNow(hours);
+    const fromNoon = ((((hours - (weather.sunNoon ?? 12) + 12) % 24) + 24) % 24) - 12;
+    const byDay = Math.min(DAY_GRADE_H, Math.abs(fromNoon));
+    const h = 12 + Math.sign(fromNoon) * (byDay + (NIGHT_GRADE_H - byDay) * this.night);
     let a = GRADE[0],
       b = GRADE[0],
       t = 0;

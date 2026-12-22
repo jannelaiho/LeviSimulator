@@ -2,12 +2,12 @@ import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
-import { promptOnButtons } from "./promptDup";
+import { PromptHider } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
 import { closePopCard } from "./popCard";
 import { touchFullscreenEntry } from "./pwa";
-import { parsePrompt } from "./parsePrompt";
+import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
@@ -105,7 +105,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .b.round{border-radius:50%;padding:3px 0 0}
 .tc .b .k{display:inline-block;min-width:20px;padding:2px 4px 0;margin-right:8px;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:600 15px/17px var(--f-display);text-align:center}
 .tc .b.dn .k{background:var(--ink);color:var(--sign)}
-.tc .b .t{overflow:hidden;text-overflow:ellipsis;max-width:34vw;text-transform:none;letter-spacing:0;font:600 14px/1.1 var(--f-body)}
+.tc .b .t{overflow:hidden;padding-bottom:.1em;margin-bottom:-.1em;text-overflow:ellipsis;max-width:34vw;text-transform:none;letter-spacing:0;font:600 14px/1.1 var(--f-body)}
 .tc .hide{display:none!important}
 .tc-g{right:96px;bottom:74px;width:54px;height:54px!important}
 .tc-c{right:356px;bottom:14px;height:44px!important;font-size:13px!important} /* skis pill, left of the USE plate */
@@ -121,7 +121,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tc .b.tc-h{flex-direction:column;gap:1px;padding:4px 0 0;border-radius:50%}
 .tc-h .ic{width:26px;height:26px}
-.tc-h .cap{font:700 11px/1 var(--f-body);text-transform:none;letter-spacing:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-h .cap{font:700 11px/1 var(--f-body);padding-bottom:.15em;margin-bottom:-.15em;text-transform:none;letter-spacing:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tc-h .cap:empty{display:none}
 .tc .b.tc-emo{width:48px;height:48px;padding:0;border-radius:50%}
 .tc-emo .ic{width:26px;height:26px}
@@ -243,6 +243,12 @@ html.touch:not(.phone) .net-chat{bottom:200px}
 html.touch:not(.phone) .net-chat-in{left:27%;width:46%;top:56px;bottom:auto;z-index:5}
 html.touch:not(.phone) .net-chat-in input{font-size:16px}
 html.touch:not(.phone) .net-chat.open{left:27%;width:46%;top:106px;bottom:auto;max-height:36vh;z-index:5}
+/* between the stick and the pedals: its answers are buttons too */
+@media (min-width:640px){
+html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{left:calc(166px/.66);right:calc(312px/.66);width:fit-content;max-width:none;margin:0 auto;transform:none;box-sizing:border-box}
+html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line .t{white-space:normal}
+}
+@media (min-width:640px) and (max-width:720px){html.phone:has(.tc[data-m=drive]:not(.tc-passenger)) .so-line{right:calc(282px/.66)}}
 /* 667 and 568 px wide phones */
 @media (max-width:720px){
 html.phone .hud-bl{bottom:136px}
@@ -318,7 +324,12 @@ export class TouchControls {
 
   private m3: TouchModes;
   private stickV: { x: number; y: number; run: boolean } | null = null;
+  private hider = new PromptHider();
   private eDanger = false;
+  private eTap = false;
+  private eHeld = false;
+  private eStop = false;
+  private eHold = "";
   private eConf = 0;
 
   constructor(
@@ -336,6 +347,7 @@ export class TouchControls {
       cards?: [string, () => void][];
       toTitle?: () => void;
       qIdle?: () => boolean;
+      holdOnly?: (send: () => void) => boolean;
     },
   ) {
     const st = document.createElement("style");
@@ -516,7 +528,7 @@ export class TouchControls {
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
-      const dup = !!pr && promptOnButtons((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
+      const dup = !!pr && this.hider.update((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
       document.documentElement.classList.toggle("tc-dup", dup);
       const jl = c.shotski
         ? "Drink"
@@ -572,6 +584,7 @@ export class TouchControls {
     const down = (e: TouchEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      if (b === this.eBtn && this.eHeld) return void (this.eStop = true);
       b.classList.add("dn");
       if (b === this.eBtn && this.eDanger) return this.startConfirm();
       if (kind === "hold") sendKey(code, true);
@@ -581,7 +594,10 @@ export class TouchControls {
       e.stopPropagation();
       if (!b.classList.contains("dn")) return;
       b.classList.remove("dn");
-      if (b === this.eBtn && (this.eConf || !held.has(code))) return this.cancelConfirm();
+      if (b === this.eBtn && (this.eConf || !held.has(code))) {
+        if (this.eConf && this.eTap && e.type === "touchend") this.holdE();
+        return this.cancelConfirm();
+      }
       if (kind === "hold") sendKey(code, false);
       else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
       else this.wheel(code);
@@ -639,6 +655,26 @@ export class TouchControls {
       if (this.eDanger) tapKey("KeyE");
     }, CONFIRM_MS);
   }
+
+  /** Presses E as a hold, for the option beside a risky action. Clearing snow goes on until it is done, the player walks off or the button is touched again. */
+  private holdE(): void {
+    const hold = this.eHold;
+    const start = performance.now();
+    let frames = 0;
+    this.eHeld = true;
+    this.eStop = false;
+    const taken = this.o.holdOnly?.(() => sendKey("KeyE", true));
+    const wait = (): void => {
+      const ms = performance.now() - start;
+      const goesOn = taken && !this.eStop && ms < WORK_MS && LONG_WORK.test(hold) && this.eHold === hold && !this.stick && held.has("KeyE");
+      if (++frames > 2 && ms > SHORT_HOLD_MS && !goesOn) {
+        this.eHeld = false;
+        sendKey("KeyE", false);
+      } else requestAnimationFrame(wait);
+    };
+    requestAnimationFrame(wait);
+  }
+
   private cancelConfirm(): void {
     if (this.eConf) clearTimeout(this.eConf);
     this.eConf = 0;
@@ -666,14 +702,16 @@ export class TouchControls {
     this.eSig = html;
     const { label, hold } = parsePrompt(html);
     this.eLower = label.toLowerCase();
+    this.eHold = hold;
     show(this.eBtn, !!(label || hold));
     if (!label && !hold) return;
     this.eBtn.querySelector(".ic")!.innerHTML = ICON[iconFor(label || hold)];
     this.eBtn.querySelector(".t")!.textContent = label || hold.charAt(0).toUpperCase() + hold.slice(1);
     this.eDanger = !!label && DANGER.test(label);
+    this.eTap = this.eDanger && !!hold && !!this.o.holdOnly && this.c.mode !== "drive";
     if (!this.eDanger) this.cancelConfirm();
     this.eBtn.classList.toggle("danger", this.eDanger);
-    this.eBtn.querySelector(".h")!.textContent = this.eDanger ? "hold to confirm" : label ? (hold ? `hold: ${hold}` : "") : "hold the button";
+    this.eBtn.querySelector(".h")!.textContent = buttonNote(label, this.eDanger && !this.eTap ? "" : hold, this.eDanger);
     const len = (label || hold).length;
     this.eBtn.classList.toggle("long", len > 22);
     this.eBtn.classList.toggle("xlong", len > 36);
@@ -1106,6 +1144,10 @@ function show(el: HTMLElement, on: boolean): void {
   if (el.classList.contains("hide") === on) el.classList.toggle("hide", !on);
 }
 
+const LONG_WORK = /^(brush off|dig out)/i;
+const WORK_MS = 12_000;
+// longer than a frame at the lowest frame cap, or the game may never see the press
+const SHORT_HOLD_MS = 100;
 const HOLD_MS = 260;
 const Q_DRAG_MS = 150;
 

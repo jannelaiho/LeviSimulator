@@ -35,6 +35,12 @@ export default defineFeature("questsPhone", {
             : null,
         };
       },
+      offerMarked: (o) => guide.isMarked(markId(o.giverId)),
+      markOffer: (o) => {
+        const id = markId(o.giverId);
+        if (guide.isMarked(id)) guide.clearWaypoint();
+        else guide.setWaypoint({ id, name: o.giver, icon: "!" }, o);
+      },
       go: (act, id, t) => {
         const e = { id: markId(id), name: t.label, icon: t.icon };
         if (act === "mark") {

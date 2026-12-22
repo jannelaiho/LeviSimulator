@@ -12,3 +12,15 @@ export function promptOnButtons(html: string, keys: ReadonlySet<string>, action:
     return key === undefined ? WHEEL.test(part) || held.includes(plainPart(part)) : keys.has(key);
   });
 }
+
+/** Whether to hide the prompt line because the buttons say it all. The line keeps its last text while it fades out and the button is empty by then, so the last answer holds. */
+export class PromptHider {
+  private html = "";
+  private hidden = false;
+
+  update(html: string, keys: ReadonlySet<string>, action: string): boolean {
+    if (action || html !== this.html) this.hidden = promptOnButtons(html, keys, action);
+    this.html = html;
+    return this.hidden;
+  }
+}

@@ -54,8 +54,8 @@ export class CoatGlue {
       label: (s) => {
         const c = s.coat;
         if (!c?.at) return `Hand in your jacket (narikka €${COAT_FEE})`;
-        if (c.at === s.interior?.id) return `Collect jacket (ticket #${c.ticket})`;
-        return `Narikka (your jacket is at ${c.name})`;
+        if (c.at === s.interior?.id) return `Collect your jacket (ticket #${c.ticket})`;
+        return `Ask at the narikka (your jacket is at ${c.name})`;
       },
       use: (s) => o.push({ type: "coat", cmd: s.coat?.at === s.interior?.id ? "collect" : "check" }),
     };

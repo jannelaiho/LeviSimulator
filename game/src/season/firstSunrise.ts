@@ -34,5 +34,5 @@ export const letsTheSunIn = (kind: string): boolean => !DARKENS_THE_FELL.has(kin
 
 export const clock = (hour: number): string => {
   const min = Math.round(hour * 60);
-  return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+  return `${Math.floor(min / 60) % 24}:${String(min % 60).padStart(2, "0")}`;
 };

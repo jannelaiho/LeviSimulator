@@ -65,5 +65,11 @@ const b = new AchEngine(fresh(), { skill: 1 });
 b.feedStat({ k: "post", day: "2026-12-12", subject: null, moments: ["bear"] });
 ok(b.val("fg_bear") === 1 && b.val("fg_moments") === 1, "a bear shot feeds its goal and the album");
 
+const soon = new AchEngine(fresh(), { skill: 1 });
+soon.feedStat({ k: "post", day: "2026-12-12", counts: true, subject: null, moments: ["mate"] });
+soon.feedStat({ k: "post", day: "2026-12-12", counts: false, subject: "reindeer", moments: ["mate", "bear"] });
+ok(soon.val("fg_posts") === 1 && soon.val("fg_mates") === 1, "a post too soon after another adds nothing to the totals");
+ok(soon.val("fg_bear") === 1 && soon.val("fg_deer") === 1 && soon.val("fg_moments") === 2, "a rare sight in a post too soon after another is not lost");
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

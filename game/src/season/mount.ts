@@ -481,7 +481,7 @@ export class SeasonWx {
   private buyRockets(s: SimState): void {
     const p = this.rocketPrice();
     if (s.stats.money < p) {
-      s.events.push({ text: `Rasse: "€${p}. You have €${Math.round(s.stats.money)}. Sparklers are free if you just look at them."`, kind: "bad" });
+      s.events.push({ text: `Rasse: "€${p}. You have €${Math.floor(s.stats.money)}. Sparklers are free if you just look at them."`, kind: "bad" });
       return;
     }
     s.stats.money -= p;

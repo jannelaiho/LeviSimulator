@@ -30,7 +30,7 @@ export const payout = (cond: number, secs: number, metres: number, ruined: numbe
 export const sharedPayout = (cond: number, secs: number, metres: number, ruined: number): number =>
   Math.round((payout(cond, secs, metres, ruined) * TOGETHER) / 5) * 5;
 
-export const grade = (cond: number): string => (cond >= 85 ? "flawless" : cond >= 55 ? "a little lopsided" : "a modern art piece");
+export const grade = (cond: number): string => (cond >= 85 ? "a flawless" : cond >= 55 ? "a little lopsided" : "a modern art piece");
 
 export const WARN = [75, 50, 25] as const;
 
@@ -49,7 +49,7 @@ export const LINES = {
   goneOther: "The long cake is gone.",
   ruinedOther: "The cake is a heap of cream.",
   helped: "The couple remembers you from the last cake. You get coffee this time.",
-  done: (eur: number, cond: number) => `The couple cuts a ${grade(cond)} cake. The groom's mother gives you €${eur} and a very long hug.`,
-  doneShared: (eur: number, cond: number) => `The couple cuts a ${grade(cond)} cake for the whole table. Nobody asks who Raimo is. €${eur} each.`,
+  done: (eur: number, cond: number) => `The couple cuts ${grade(cond)} cake. The groom's mother gives you €${eur} and a very long hug.`,
+  doneShared: (eur: number, cond: number) => `The couple cuts ${grade(cond)} cake for the whole table. Nobody asks who Raimo is. €${eur} each.`,
   wait: ['"A cake. We asked for one cake."', '"Is it a bad sign if the cake is late?"'],
 } as const;

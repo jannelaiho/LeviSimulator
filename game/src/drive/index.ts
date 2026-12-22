@@ -1,3 +1,4 @@
+import { nightNow } from "../render/weather";
 import * as THREE from "three";
 import { artModel } from "../art/hooks";
 import { vehicleBankRide } from "../sim/snowBank";
@@ -16,7 +17,7 @@ import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, Runner, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
-import { skyNight, vehicleLighting } from "./vehicleLook";
+import { vehicleLighting } from "./vehicleLook";
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
@@ -468,7 +469,7 @@ export class DriveSystem {
     const d = driveOf(s);
     const p = s.player;
     if (p.mode !== "drive" || s.blackout) return null;
-    if (d.ride && d.current < 0) return { text: `riding with ${esc(d.ride.nick)}` };
+    if (d.ride && d.current < 0) return { text: `Riding with ${esc(d.ride.nick)}` };
     const v = d.current >= 0 ? currentVehicle(s) : null;
     if (!v) return { text: "" };
     if (d.police && d.police.phase === "chase")
@@ -635,7 +636,7 @@ export class DriveSystem {
     const d = driveOf(s);
     const p = s.player;
     const h = ((hourOfDay(s) % 24) + 24) % 24;
-    const dark = skyNight(h);
+    const dark = nightNow(h);
     vehicleLighting(dark);
     this.remoteCars.dark = dark;
     this.remoteCars.time = time;

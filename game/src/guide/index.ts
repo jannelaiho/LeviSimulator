@@ -84,6 +84,7 @@ const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 export class Guide {
   private sel: string | null = null;
+  private listScroll = 0;
   private body: HTMLElement | null = null;
   private crime: CrimeSpots | null = null;
   private pois: MapPoi[] | null = null;
@@ -232,12 +233,16 @@ export class Guide {
       foot: "Matkailuinfo · tourist information · Esc back",
       render: (body) => {
         this.body = body;
+        this.listScroll = 0;
         this.draw();
       },
       back: () => {
-        if (!this.sel) return false;
+        const from = this.sel;
+        if (!from) return false;
         this.sel = null;
         this.draw();
+        if (this.body) this.body.scrollTop = this.listScroll;
+        this.body?.querySelector<HTMLButtonElement>(`[data-g="${from}"]`)?.focus({ preventScroll: true });
         return true;
       },
       key: () => false,
@@ -283,6 +288,7 @@ export class Guide {
     body.querySelectorAll<HTMLButtonElement>("[data-g]").forEach((b) => {
       b.onclick = () => {
         this.sel = b.dataset.g ?? null;
+        this.listScroll = body.scrollTop;
         this.draw();
         body.scrollTop = 0;
       };

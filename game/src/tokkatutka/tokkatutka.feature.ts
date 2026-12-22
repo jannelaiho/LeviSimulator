@@ -40,17 +40,8 @@ export default defineFeature("tokkatutka", {
     const isNews = (x: number, z: number): boolean => !board.known(x, z) && byRoad(ctx.world.features.roads, x, z);
 
     const newReindeer = (x: number, z: number): boolean => {
-      let best = deer.nearest(x, z, SEE_M, spot, isNews);
-      best = ctx.npcs.forest.nearestDeer(x, z, best, spot, isNews);
-      const herd = traffic.herd;
-      for (let i = 0; i < herd.length; i += 2) {
-        const d = Math.hypot(herd[i] - x, herd[i + 1] - z);
-        if (d >= best || board.known(herd[i], herd[i + 1])) continue;
-        best = d;
-        spot.x = herd[i];
-        spot.z = herd[i + 1];
-      }
-      return best < SEE_M;
+      const best = deer.nearest(x, z, SEE_M, spot, isNews);
+      return ctx.npcs.forest.nearestDeer(x, z, best, spot, isNews) < SEE_M;
     };
 
     ctx.drive.honkListeners.push((v) => {

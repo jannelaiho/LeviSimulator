@@ -307,7 +307,7 @@ const { THREE } = M;
     ok(honk(z) === `mark,0,${z * 100},0,1,true`, "a honk at real reindeer replaces a warning nobody can trust");
   }
   traffic.herd.push(0, -1700);
-  ok(honk(-1700) === "mark,0,-170000,0,1,true", "the herd on the main road counts");
+  ok(honk(-1700) === ",false", "the herd on the main road is the ski bus driver's to warn about");
   herds.push([0, -2000]);
   services.net.open = false;
   ok(honk(-2000) === ",true", "a warning the room does not take");

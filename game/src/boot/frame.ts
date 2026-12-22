@@ -229,8 +229,9 @@ export class FrameLoop {
   }
 
   private brushHeld(): boolean {
-    const { keys, controls } = this.g;
-    return (keys.holding("E")?.id === "vehicle" && controls.down("KeyE")) || (keys.holding("Q")?.id === "drive" && controls.down("KeyQ"));
+    const { keys, controls, run } = this.g;
+    const { state } = run;
+    return keys.goesOn("E", "vehicle", controls.down("KeyE"), state) || keys.goesOn("Q", "drive", controls.down("KeyQ"), state);
   }
 
   private placePlayer(dt: number, paused: boolean, p: PlayerState): void {

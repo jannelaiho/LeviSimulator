@@ -288,6 +288,7 @@ export class FrameLoop {
     host.frame("player", fi);
     host.frame("beforeDrive", fi);
     drive.update(state, pos, dt, this.clock, paused, avatar.root);
+    if (phone.backCamera && p.mode === "drive") avatar.root.visible = false;
     host.frame("afterVehicles", fi);
     const mouse = wheels.filterMouse(controls.consumeMouse());
     if (phone.selfie && state.player.mode === "drive" && this.g.camera.fov !== 65) {

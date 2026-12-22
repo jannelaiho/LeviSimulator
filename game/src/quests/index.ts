@@ -70,6 +70,7 @@ export interface OfferRow {
   giverId: GiverId;
   x: number;
   z: number;
+  reach: number;
   pitch: string;
   money: number;
   dist: number;
@@ -909,6 +910,7 @@ export class QuestSystem {
         giverId: def.giver,
         x: at.x,
         z: at.z,
+        reach: TALK_R,
         pitch: def.pitch,
         money: def.reward.money,
         dist: near(def.giver),

@@ -40,7 +40,7 @@ const pick = <T>(a: T[], r: number): T => a[Math.min(a.length - 1, Math.floor(r 
 const REFUSED = [
   'The officer looks at the money. Then at you. Then writes for a long time. "Lahjonnan yritys." (Attempted bribery.)',
   '"We have a word for this in Finland," he says. "It is a long word. It is on your fine now."',
-  'His partner stops sipping her coffee. "Did he just…" "He did." More paperwork. For you.',
+  'His partner stops sipping her coffee. "Was that a…" "It was." More paperwork. For you.',
   '"Put that away. Slowly." He photographs it for the report. You are now in a report.',
 ];
 const TOO_MUCH = "\"That's not coffee money. That's a bribe.\" The tired officer suddenly looks very awake.";

@@ -31,6 +31,7 @@ const CUT = 0.7;
 
 export function onCourse(run: Run, metres: number): boolean {
   const { d } = run;
+  if (d[3] > MISSED_M) return false;
   if (d[d.length - STRIDE + 3] < metres - MISSED_M) return false;
   let path = 0;
   for (let i = STRIDE; i < d.length; i += STRIDE) path += Math.hypot(d[i] - d[i - STRIDE], d[i + 1] - d[i - STRIDE + 1]);
@@ -39,8 +40,11 @@ export function onCourse(run: Run, metres: number): boolean {
 
 const count = (exec: DayExec, sql: string, ...args: (string | number)[]): number => Number(exec(sql, ...args)[0]?.n ?? 0);
 
+export const hasDayRun = (exec: DayExec, day: number, id: string, who: string): boolean =>
+  exec(`SELECT 1 AS n FROM dayruns WHERE day = ? AND course = ? AND who = ?`, day, id, who).length > 0;
+
 export function putDayRun(exec: DayExec, e: DayEntry): "new" | "had" | "full" {
-  if (exec(`SELECT 1 AS n FROM dayruns WHERE day = ? AND course = ? AND who = ?`, e.day, e.id, e.who).length) return "had";
+  if (hasDayRun(exec, e.day, e.id, e.who)) return "had";
   if (count(exec, `SELECT COUNT(*) AS n FROM dayruns WHERE day = ? AND course = ?`, e.day, e.id) >= DAY_ROWS_MAX) return "full";
   exec(
     `INSERT INTO dayruns(day, course, who, nick, score, time, run, ts) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,

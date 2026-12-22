@@ -1,18 +1,35 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
-import { TOUCH } from "../ui/device";
+import { FilmFrame } from "../cutscene/film";
 import { bindHoldSkip } from "../cutscene/holdSkip";
 import { busDrive } from "../events/busRoute";
 import type { SimState } from "../sim";
-import { buildRoadCar } from "./model";
-import { along, approach, FILM, type Kind, rounded, type Spot, Track, watch } from "./route";
+import type { PropVehicle } from "../npc/vehicles";
+import { advance, approach, FILM, type Going, type Kind, rounded, type Spot, Track, watch } from "./route";
 import { freezeInput } from "../player/freezeInput";
 
 /** seconds at the start in which keys do not skip, so the key that picked the ride cannot end it */
 const GRACE_S = 0.6;
 const ROUND_M = 6;
 const SWING = 3;
-const HINT_S = 3;
+const LINE_S = 8;
+
+/** the last picture waits this far before the stop, so the ride comes up to it and does not drive away from it */
+const PASS_M = 4;
+/** no car may stand where the ride appears */
+const CLEAR_M = 30;
+const TOP_V = 25;
+const SIGHT_M = 40;
+/** behind a car that does not move, the film ends after this many times its length */
+const PATIENCE = 1.5;
+const AXLE_M = 2;
+const LANE_M = 1.6;
+const LOOKS: Record<Kind, { type: number; color: string }> = { bus: { type: 2, color: "#2f6f4f" }, taxi: { type: 1, color: "#e8c53a" } };
+
+const keepRight = (p: { x: number; z: number; yaw: number }): void => {
+  p.x += Math.cos(p.yaw) * LANE_M;
+  p.z -= Math.sin(p.yaw) * LANE_M;
+};
 
 const LINES: Record<Kind, string> = {
   bus: "Airport bus · one reindeer on the road, a driver who has seen everything",
@@ -23,9 +40,9 @@ interface Run {
   kind: Kind;
   s: SimState;
   track: Track;
-  car: THREE.Group;
   t: number;
   dur: number;
+  going: Going;
   yaw: number;
   cut: { x: number; z: number };
   done: () => void;
@@ -43,14 +60,24 @@ export default defineFeature("roadride", {
       bus: new Track(rounded(approach(drive.pts, drive.stop, FILM.bus.meters), ROUND_M)),
       taxi: new Track(rounded(approach(drive.pts, drive.stop, FILM.taxi.meters), ROUND_M)),
     };
-    const cars = new Map<Kind, THREE.Group>();
-    const root = new THREE.Group();
-    root.name = "roadride";
-    ctx.world.root.add(root);
-    ctx.onDispose(() => {
-      root.removeFromParent();
-      root.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-    });
+    // drawn as one of the village's own vehicles, which the traffic keeps clear of
+    const car: PropVehicle = {
+      active: false,
+      type: 0,
+      x: 0,
+      y: 0,
+      z: 0,
+      yaw: 0,
+      pitch: 0,
+      v: 0,
+      r: 2.5,
+      color: new THREE.Color(),
+      honkT: 0,
+      fixed: true,
+      box: [1, 2, 2],
+    };
+    ctx.npcs.traffic.props.push(car);
+    ctx.onDispose(() => ctx.npcs.traffic.props.splice(ctx.npcs.traffic.props.indexOf(car), 1));
 
     const at = { x: 0, z: 0, yaw: 0 };
     const view = { x: 0, z: 0, yaw: 0 };
@@ -58,33 +85,38 @@ export default defineFeature("roadride", {
     const look: Spot = { x: 0, y: 0, z: 0 };
     const look3 = new THREE.Vector3();
     let run: Run | null = null;
+    const film = new FilmFrame(ctx.app);
+    ctx.onDispose(() => film.dispose());
 
     function end(r: Run): void {
       if (run !== r) return;
       run = null;
-      r.car.visible = false;
+      film.close();
+      car.active = false;
       ctx.rig.snap();
       r.done();
     }
 
     function play(kind: Kind, s: SimState): Promise<void> {
       if (run || tracks[kind].total < 20) return Promise.resolve();
-      let car = cars.get(kind);
-      if (!car) {
-        car = buildRoadCar(kind);
-        cars.set(kind, car);
-        root.add(car);
-      }
-      car.visible = true;
+      const look = LOOKS[kind];
+      car.type = look.type;
+      car.color.set(look.color);
+      car.box = ctx.npcs.traffic.kindFootprint(kind, look.color);
+      car.active = true;
+      tracks[kind].at(0, at);
+      ctx.npcs.traffic.clearAround(at.x, at.z, CLEAR_M);
+      film.open();
+      film.say(LINES[kind], undefined, LINE_S);
       const track = tracks[kind];
       const cut = { x: 0, z: 0 };
-      track.at(along(0.55, track.total * 0.97), at);
+      track.at(track.total - PASS_M, at);
       cut.x = at.x + Math.cos(at.yaw) * 9;
       cut.z = at.z - Math.sin(at.yaw) * 9;
       track.at(0, at);
       const yaw = at.yaw;
       return new Promise<void>((resolve) => {
-        run = { kind, s, track, car: car!, t: 0, dur: FILM[kind].seconds, yaw, cut, done: resolve };
+        run = { kind, s, track, t: 0, dur: FILM[kind].seconds, going: { m: 0, v: TOP_V }, yaw, cut, done: resolve };
       });
     }
 
@@ -110,11 +142,21 @@ export default defineFeature("roadride", {
       r.t += dt;
       bound.hold.frame(dt);
       if (run !== r) return;
-      const u = Math.min(1, r.t / r.dur);
-      r.track.at(along(u, r.track.total), at);
+      film.frame(dt, bound.hold.holding);
+      const u = advance(r.going, r.track.total, r.dur, r.t > dt ? ctx.npcs.traffic.roomAhead(car, SIGHT_M) : SIGHT_M, dt);
+      r.track.at(r.going.m, at);
+      keepRight(at);
       const y = world.heightAt(at.x, at.z);
-      r.car.position.set(at.x, y, at.z);
-      r.car.rotation.y = at.yaw;
+      car.v = r.going.v;
+      car.x = at.x;
+      car.y = y;
+      car.z = at.z;
+      car.yaw = at.yaw;
+      car.pitch = Math.atan2(
+        world.heightAt(at.x - Math.sin(at.yaw) * AXLE_M, at.z - Math.cos(at.yaw) * AXLE_M) -
+          world.heightAt(at.x + Math.sin(at.yaw) * AXLE_M, at.z + Math.cos(at.yaw) * AXLE_M),
+        2 * AXLE_M,
+      );
       const turn = at.yaw - r.yaw;
       r.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-SWING * dt));
       view.x = at.x;
@@ -126,10 +168,10 @@ export default defineFeature("roadride", {
       ctx.camera.position.set(eye.x, eye.y, eye.z);
       ctx.camera.up.set(0, 1, 0);
       ctx.camera.lookAt(look3.set(look.x, look.y, look.z));
-      if (u >= 1) end(r);
+      if (u >= 1 || r.t >= r.dur * PATIENCE) end(r);
     });
 
-    ctx.onPromptOverride(() => (run ? (run.t < HINT_S ? (TOUCH ? "Hold to skip" : "Hold any key to skip") : LINES[run.kind]) : null));
+    ctx.onPromptOverride(() => (run ? "" : null));
 
     for (const ride of airport.rides) {
       if (ride.id === "bus" || ride.id === "taxi") ride.land = (s) => play(ride.id as Kind, s);

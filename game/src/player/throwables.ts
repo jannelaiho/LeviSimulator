@@ -485,7 +485,7 @@ const HEAVY_LINES = [
   "That's assault with a chair!",
   "Okay. OKAY. You're dead.",
 ];
-const LIGHT_LINES = ["Hey!", "Did you just throw that at me?", "Not cool, tourist!", "Ow! My hat!", "Mitä vittua?!", "Really? REALLY?"];
+const LIGHT_LINES = ["Hey!", "Did you just throw that at me?", "Not cool, tourist!", "Ow! My hat!", "Mitä ihmettä?!", "Really? REALLY?"];
 
 const V1 = new THREE.Vector3(),
   V2 = new THREE.Vector3(),

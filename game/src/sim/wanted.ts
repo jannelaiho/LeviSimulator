@@ -373,7 +373,7 @@ function lost(s: SimState, world: SimWorld): void {
 const SPOTTED = [
   '"SIELLÄ SE ON!" (There they are!) — they spotted you again.',
   '"Seis! Poliisi!" They found you. Run!',
-  'A flashlight beam lands on your face. "Hei! Sinä siellä!"',
+  'A torch beam lands on your face. "Hei! Sinä siellä!"',
 ];
 const SEARCH_LINES = [
   "Searching… The poliisi lost sight of you. Keep your head down.",

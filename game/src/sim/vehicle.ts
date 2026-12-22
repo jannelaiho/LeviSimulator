@@ -524,16 +524,17 @@ export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
     fz = -Math.cos(v.yaw);
   const rx = Math.cos(v.yaw),
     rz = -Math.sin(v.yaw);
-  let ox = v.x - rx * (spec.wid / 2 + 0.7),
-    oz = v.z - rz * (spec.wid / 2 + 0.7);
+  const side = spec.wid / 2 + (v.kind === "kicksled" || v.kind === "snowmobile" ? 0.5 : 0.7);
+  let ox = v.x - rx * side,
+    oz = v.z - rz * side;
   for (const [a, b] of [
     [-1, 0],
     [1, 0],
     [0, -1],
     [0, 1],
   ] as const) {
-    POS.x = v.x + rx * a * (spec.wid / 2 + 0.7) + fx * b * (spec.len / 2 + 0.8);
-    POS.z = v.z + rz * a * (spec.wid / 2 + 0.7) + fz * b * (spec.len / 2 + 0.8);
+    POS.x = v.x + rx * a * side + fx * b * (spec.len / 2 + 0.8);
+    POS.z = v.z + rz * a * side + fz * b * (spec.len / 2 + 0.8);
     const px = POS.x,
       pz = POS.z;
     if (!w.collide(POS, 0.4)) {
@@ -541,10 +542,6 @@ export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
       oz = pz;
       break;
     }
-  }
-  if (v.kind === "kicksled" || v.kind === "snowmobile") {
-    ox = v.x - rx * (spec.wid / 2 + 0.5);
-    oz = v.z - rz * (spec.wid / 2 + 0.5);
   }
   POS.x = ox;
   POS.z = oz;
@@ -2160,6 +2157,8 @@ function returnSkis(s: SimState, x: number, z: number): void {
   );
 }
 
+export const CHASE_AFTER_S = 0.8;
+export const CHASE_MS = 5.4;
 function stepChaser(s: SimState, dt: number): void {
   const d = driveOf(s);
   const c = d.chaser!;
@@ -2197,7 +2196,7 @@ function stepChaser(s: SimState, dt: number): void {
     d.chaser = null;
     return;
   }
-  const sp = c.t < 0.8 ? 0 : 5.4;
+  const sp = c.t < CHASE_AFTER_S ? 0 : CHASE_MS;
   if (dist > 0.01) {
     c.x += (dx / dist) * Math.min(dist, sp * dt);
     c.z += (dz / dist) * Math.min(dist, sp * dt);
@@ -2262,7 +2261,7 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
           spd > 14
             ? pick(s, [
                 `Wipers on maximum at ${Math.round(spd * 3.6)} km/h, blower on hurricane. Steering: optional.`,
-                "Wipers on maximum, blower on hurricane. Rally Finland would be proud.",
+                "Wipers on maximum, blower on hurricane. A rally driver would be proud.",
               ])
             : pick(s, ["Wipers on max, blower on full. Lapland car wash: drive-through edition.", "Wipers on max. The snow fights back. You win, mostly."]),
           "info",

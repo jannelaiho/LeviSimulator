@@ -40,6 +40,7 @@ export class PlayerGive {
       cigOut: (nick) => void d.commands.push({ type: "carry", cmd: { a: "giveCig", player: nick } }),
       cigIn: (nick) => void d.commands.push({ type: "carry", cmd: { a: "gotCig", player: nick } }),
     });
+    net.onMute((id, on) => on && this.give.inc?.from === id && this.give.decline());
     net.listenQuest(GIVE_QID, (id, nick, op, data) => void this.give.receive(id, nick, op, GIVE_QID, data));
 
     registerAction({
@@ -91,7 +92,7 @@ export class PlayerGive {
     let best: Near | null = null;
     for (const r of this.d.net.remotes.map.values()) {
       const c = r.cur;
-      if (!c || (c.interior ?? "") !== room) continue;
+      if (r.muted || !c || (c.interior ?? "") !== room) continue;
       if (c.mode === "drive" || c.mode === "lift") continue;
       const d = Math.hypot(c.x - me.x, c.z - me.z);
       if (d > GIVE_RANGE) continue;

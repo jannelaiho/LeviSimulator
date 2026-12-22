@@ -49,6 +49,7 @@ const person = (m) => {
   const { vertexShader, fragmentShader } = m.THREE.ShaderLib.standard;
   const shader = { uniforms: {}, vertexShader, fragmentShader };
   cloth.onBeforeCompile(shader);
+  shader.defines = cloth.defines;
   return shader;
 };
 
@@ -66,7 +67,15 @@ ok(
   ["vec3 drawnN = normal;", "p = h * HEAD * 0.86", "|| mat == 11 ||", "vDirectionalShadowCoord[0].z -= 0.0012;"].every((s) => figure.vertexShader.includes(s)),
   "heads get the drawn proportions and do not shade themselves",
 );
-ok(figure.fragmentShader.includes("gFine = 0.0;") && figure.fragmentShader.includes("vMat == 4 ? 1.0 : mix(0.66"), "cloth loses its fine grain");
+ok(
+  figure.fragmentShader.includes("gFine = 0.0;") && figure.fragmentShader.includes("if (vMat < 15 && vMat != 4) col *= mix(0.66"),
+  "cloth loses its fine grain",
+);
+const leastShade = Number(figure.fragmentShader.match(/max\(shadeL, ([\d.]+) \+ [\d.]+ \* sunL\)/)?.[1]);
+ok(
+  leastShade >= 0.25 && "PAINTED_SNOWLIT" in figure.defines && figure.fragmentShader.includes("if (bare) col *= 1.3"),
+  "the shaded side of a person stays readable at night, the face most of all",
+);
 ok(
   T.ShaderChunk.lights_fragment_begin.includes("1.0 - 0.88 * smoothstep") && !today.THREE.ShaderChunk.lights_fragment_begin.includes("1.0 - 0.88 * smoothstep"),
   "lamps go pale by day, only in this style",
@@ -133,13 +142,16 @@ ok(brightness(today, venues[2], 0, 4, 0) !== brightness(today, venues[2], 1, 4.6
 const lodge = painted.makeLayout({ id: "v34", kind: "club", name: "Hissi", area: 0 });
 const floorOf = (lay) => lay.rooms.find((r) => r.name === "Ice bar").floor;
 ok(floorOf(painted.paintedPlan(lodge)) === floorOf(lodge), "the ice bar keeps its tiles");
-const lobby = painted.makeLayout(venues[1]);
+const lobby = painted.makeLayout({ id: "plain", kind: "hotel", name: "Testi", area: 200 });
 ok(painted.paintedPlan(lobby).rooms[0].wall !== lobby.rooms[0].wall, "log walls turn silver");
 
 const sky = new painted.Sky(new T.Scene());
 sky.setTimeOfDay(12);
 ok(sky.domeMat.fragmentShader.includes("float sheet(") && sky.domeMat.uniforms.uDay.value > 0.5, "the painted sky is drawn and knows it is day");
 ok(!sky.aurora.mat.visible && sky.domeMat.uniforms.uAur === sky.aurora.mat.uniforms.uStrength, "the sky paints the one northern light");
+const footOfArc = Number(sky.domeMat.fragmentShader.match(/float foot = ([\d.]+) -/)?.[1]);
+const topOfLevelView = Math.sin((14 * Math.PI) / 180);
+ok(footOfArc > 0.1 && footOfArc < topOfLevelView - 0.05, "the northern light stands where a player looks without tilting the camera up");
 
 const flat = { n: 3, half: 1, cell: 1, h: new Float32Array(9), at: () => 0, normalAt: (_x, _z, out) => out.set(0, 1, 0) };
 const ground = painted.buildTerrain(flat, new T.Texture(), 1);
@@ -149,8 +161,19 @@ for (const mesh of [ground.mesh, ground.detail]) {
   mesh.material.onBeforeCompile(shader);
   const s = shader.fragmentShader;
   ok(
-    s.includes("vec3 fresh = ") && s.includes("* 0.42 * uSnowDay") && !s.includes("(1.0 - fr * 0.6) * 0.2;") && s.includes("float glintF = 0.0 * "),
+    s.includes("vec3 CREAM = ") && s.includes("* 0.42 * uSnowDay") && !s.includes("(1.0 - fr * 0.6) * 0.2;") && s.includes("float glintF = 0.0 * "),
     `${mesh.name || "ground"}: painted snow, no glow or glitter`,
+  );
+  ok(
+    shader.uniforms.uRunMap &&
+      shader.uniforms.uHillMap &&
+      s.includes("bool runAt(") &&
+      s.indexOf("vec3 lampsNear") > s.indexOf("NUM_POINT_LIGHTS; i") &&
+      s.indexOf("vec3 lampsNear") < s.indexOf("NUM_DIR_LIGHTS; i") &&
+      s.includes("sunny = reflectedLight.directDiffuse - lampsNear") &&
+      s.includes("sunny + rest * mix(held, 1.0, lake)") &&
+      s.indexOf("const float KNEE") < s.indexOf("#include <opaque_fragment>"),
+    `${mesh.name || "ground"}: knows the runs and the fall of the fell, and holds the lamps back before the light is written`,
   );
 }
 

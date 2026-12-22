@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
 import { carTraits } from "../sim/snowCar";
@@ -91,6 +92,7 @@ export class DriveHud {
     this.sctx = this.screen.getContext("2d")!;
     root.parentElement?.insertBefore(this.vig, root);
     root.parentElement?.insertBefore(this.screen, root);
+    withKeyLayout(() => (this.controlFlags = -1));
   }
 
   setBrush(progress: number | null, label = ""): void {
@@ -308,7 +310,7 @@ export class DriveHud {
         ];
         if (controlFlags & 2) rows.push(`<div class="drv-control-row"><kbd>K</kbd><span>Radio: low / loud / off</span></div>`);
         if (controlFlags & 8) rows.push(`<div class="drv-control-row"><kbd>V</kbd><span>Hood view</span></div>`);
-        this.controls.innerHTML = `<div class="drv-control-title">Controls</div>${rows.join("")}`;
+        this.controls.innerHTML = keyText(`<div class="drv-control-title">Controls</div>${rows.join("")}`);
       }
     }
 

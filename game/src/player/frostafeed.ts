@@ -1,4 +1,6 @@
+import { apiAddress } from "../net/serverAddress";
 import { drawFiltered } from "../canvasFilter";
+import { dateOf } from "../daily/clock";
 import type { Net } from "../net";
 import { FEED_CAPTION_MAX, FEED_COMMENT_MAX, FEED_KEY_RE, FEED_PAGE, type FeedComment, type FeedPost, readCommentPush } from "../net/feedProto";
 import { addSettingToggle } from "../ui/audioSettings";
@@ -70,7 +72,7 @@ html.phone .ph-head:has(.fg-tabs)>span:not(.fg-tabs){display:none}
 html.touch .fg-post :is(.fg-like,.fg-cmt,.fg-more){min-width:44px;min-height:40px;box-sizing:border-box}
 html.touch .fg-post .fg-more{display:grid;place-items:center}
 .fg-menu{display:none;gap:6px}
-.fg-menu.show{display:flex}
+.fg-menu.show{display:flex;flex-wrap:wrap}
 .fg-menu button{padding:6px 10px;border-radius:8px;background:#232a33;color:#f2f4f6;font:600 12px/1 var(--f-display);}
 .fg-gone{font-size:11.5px;opacity:.65;font-style:italic;padding:2px 0}
 .fg-pill{position:sticky;top:0;z-index:2;align-self:center;display:none;padding:7px 14px;border-radius:999px;background:#c0202c;color:#fff;font:600 12px/1 var(--f-display);cursor:pointer;box-shadow:0 2px 6px #0004}
@@ -135,17 +137,6 @@ function loadStore(): Store {
   };
 }
 
-function feedBase(): string {
-  const q = new URLSearchParams(location.search).get("server");
-  const env = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
-  const ws = q || env;
-  if (ws && /^wss?:\/\//.test(ws)) {
-    const u = new URL(ws);
-    return `${u.protocol === "wss:" ? "https:" : "http:"}//${u.host}/api/feed`;
-  }
-  return "/api/feed";
-}
-
 export function feedJpeg(gl: HTMLCanvasElement, filterCss: string, tint: string | null): string {
   const side = Math.min(gl.width, gl.height);
   const sx = (gl.width - side) / 2,
@@ -194,7 +185,7 @@ export interface PostMeta {
 
 export class FrostaFeed {
   private st = loadStore();
-  private base = feedBase();
+  private base = apiAddress("/api/feed");
   private sheet: HTMLDivElement;
   private sheetImg: HTMLImageElement;
   private sheetIn: HTMLInputElement;
@@ -332,7 +323,7 @@ export class FrostaFeed {
     const counts = now - this.st.counted >= FEED_COUNT_GAP_MS;
     if (counts) this.st.counted = now;
     this.save();
-    stat({ k: "post", day: new Date(now).toISOString().slice(0, 10), counts, subject, moments });
+    stat({ k: "post", day: dateOf(now), counts, subject, moments });
     this.newest = Math.max(this.newest, id);
   }
 
@@ -399,6 +390,7 @@ export class FrostaFeed {
   onPush(m: unknown[]): void {
     if (m[0] === "p" && typeof m[1] === "number") {
       if (this.st.mine.includes(m[1])) return;
+      if (typeof m[2] === "string" && this.muted(m[2])) return;
       const pill = !!this.view && m[1] > this.newest;
       if (pill) this.view?.pill.classList.add("show");
       if (this.tagging?.post(m, !!this.view)) return;
@@ -411,7 +403,7 @@ export class FrostaFeed {
       const likes = m[3];
       const card = this.view?.list.querySelector<HTMLElement>(`.fg-post[data-id="${m[1]}"] .fg-like span`);
       if (card) card.textContent = String(likes);
-      if (!this.st.mine.includes(m[1])) return;
+      if (!this.st.mine.includes(m[1]) || this.muted(String(m[2] ?? ""))) return;
       const lk = `${m[1]}:${String(m[2] ?? "")}`;
       const first = !this.likesIn.has(lk);
       if (first) this.likesIn.add(lk), stat({ k: "likeIn" });
@@ -445,7 +437,7 @@ export class FrostaFeed {
 
   private onComment(m: unknown[]): void {
     const c = readCommentPush(m);
-    if (!c) return;
+    if (!c || this.muted(c.nick)) return;
     const self = c.nick === this.o.net.id.nick;
     const card = this.view?.list.querySelector<HTMLElement>(`.fg-post[data-id="${c.post}"]`);
     if (card) {
@@ -538,7 +530,7 @@ export class FrostaFeed {
       this.oldest = 0;
     }
     for (const p of r.posts) {
-      v.list.append(this.card(p));
+      if (p.mine || !this.muted(p.nick)) v.list.append(this.card(p));
       if (p.mine) {
         this.selfMark(p.id, p.liked);
         stat({ k: "best", n: p.likes - (p.liked ? 1 : 0) });
@@ -580,10 +572,24 @@ export class FrostaFeed {
     this.save();
   }
 
+  private dropMuted(): void {
+    for (const el of this.view?.list.querySelectorAll<HTMLElement>(".fg-post[data-nick]") ?? []) {
+      if (!this.muted(el.dataset.nick ?? "")) continue;
+      const img = el.querySelector(".fg-img img");
+      if (img) this.view?.io.unobserve(img);
+      el.remove();
+    }
+  }
+
+  private muted(nick: string): boolean {
+    return this.o.net.mutes.hasName(nick);
+  }
+
   private card(p: FeedPost): HTMLElement {
     const el = document.createElement("div");
     el.className = "fg-post";
     el.dataset.id = String(p.id);
+    if (!p.mine) el.dataset.nick = p.nick;
     el.innerHTML =
       `<div class="fg-ph"><i></i><b></b><span class="m"></span><button class="fg-more" title="More">⋯</button></div>` +
       `<div class="fg-menu"></div><div class="fg-img"><img alt="" decoding="async" width="560" height="560"></div>` +
@@ -623,7 +629,10 @@ export class FrostaFeed {
         setLike(!!r.liked, r.likes);
         if (p.mine) this.selfMark(p.id, !!r.liked);
         else if (r.liked) stat({ k: "liked", id: p.id });
-      } else setLike(!on, Math.max(0, n + (on ? -1 : 1)));
+      } else {
+        setLike(!on, Math.max(0, n + (on ? -1 : 1)));
+        if (r?.error) this.o.toast(r.error, "bad");
+      }
     };
     this.commentsUi(el, p);
     const menu = el.querySelector<HTMLElement>(".fg-menu")!;
@@ -645,8 +654,14 @@ export class FrostaFeed {
         else this.o.toast(r?.error ?? "Couldn't delete: offline?", "bad");
       };
     } else {
-      menu.innerHTML = `<button data-m="report">Report</button><button data-m="hide">Hide</button>`;
-      menu.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
+      menu.innerHTML = `<button data-m="report">Report</button><button data-m="hide">Hide</button><button data-mute></button>`;
+      const mute = menu.querySelector<HTMLButtonElement>("[data-mute]")!;
+      mute.textContent = `Mute ${p.nick}`;
+      mute.onclick = () => {
+        this.o.net.setMutedName(p.nick, true);
+        this.dropMuted();
+      };
+      menu.querySelectorAll<HTMLButtonElement>("button[data-m]").forEach((b) => {
         b.onclick = async () => {
           const kind = b.dataset.m === "report" ? "report" : "hide";
           gone(kind === "report" ? "Reported. Hidden for you. Kiitos." : "Hidden.");
@@ -732,7 +747,7 @@ export class FrostaFeed {
       return;
     }
     list.innerHTML = "";
-    for (const c of r.comments) list.append(this.commentRow(c, post, el, !!r.owner));
+    for (const c of r.comments) if (c.mine || !this.muted(c.nick)) list.append(this.commentRow(c, post, el, !!r.owner));
     if (!r.comments.length) list.innerHTML = `<div class="fg-cnone">No comments yet. Say something nice.</div>`;
     this.setCount(el, r.count);
   }

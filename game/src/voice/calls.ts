@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import { notify } from "../ui/notif";
 import { audio } from "../audio";
 import type { VoiceSystem } from "./index";
@@ -252,6 +253,11 @@ export class CallManager {
     this.render();
   }
 
+  /** Ends the call with a player who is now muted; a group call goes on without their voice. */
+  part(id: number): void {
+    if (this.st !== "idle" && id === this.peer && this.members.size <= 1) this.hangup();
+  }
+
   hangup(): void {
     if (this.st === "idle") return;
     const op = this.st === "out" ? "cancel" : this.st === "in" ? "decline" : "hangup";
@@ -488,7 +494,7 @@ export class CallManager {
       st = this.muted ? `${clock} · you are muted` : clock;
       const add = this.members.size + 1 < CALL_MAX ? `<button data-c="add">${this.adding ? "Back" : "Add"}</button>` : "";
       btns = `<button data-c="mute">${this.muted ? "Unmute" : "Mute"}</button>${add}<button class="stop" data-c="hangup">Hang up</button>`;
-      keys = "M mute · Backspace hang up";
+      keys = keyText("M mute · Backspace hang up");
     }
     const warn =
       (this.st === "live" || this.st === "out") && !this.v.callCanSend()

@@ -141,11 +141,13 @@ const EVENING = {
   cloudLit: new THREE.Color("#ab957a"),
   glow: new THREE.Color("#94643a"),
 };
-const FALLING = { night: new THREE.Color("#444a46"), dusk: new THREE.Color("#74827f"), day: new THREE.Color("#c4c8c0") };
+const FALLING = { night: new THREE.Color("#444a46"), dusk: new THREE.Color("#8d9a96"), day: new THREE.Color("#c4c8c0") };
 const DRIVEN = { night: new THREE.Color("#28353a"), dusk: new THREE.Color("#53646a"), day: new THREE.Color("#8d9a9a") };
+const WHITE = { night: new THREE.Color("#4d5a5e"), dusk: new THREE.Color("#a3afad"), day: new THREE.Color("#d2d6d1") };
 const HAZE = new THREE.Color("#f4d1a7").multiplyScalar(0.84);
-const HEAVY_M = 340;
-const STORM_M = 62;
+const HEAVY_M = 170;
+const STORM_M = 56;
+const WHITEOUT_M = 40;
 
 const blank = (): Mood => {
   const m = { airI: 0, sunI: 0 } as Mood;
@@ -179,7 +181,7 @@ const NIGHT_FLAKE = new THREE.Color("#a3a698");
 const step = THREE.MathUtils.smoothstep;
 
 /** Every sky is mixed from the seven moods above; nothing of the game's own sky colours is left. */
-export function paintSky(sky: ArtSkyFrame, storm: number): void {
+export function paintSky(sky: ArtSkyFrame, storm: number, whiteout: number): void {
   const u = sky.uniforms;
   const dusk = sky.twilight;
   const rise = step(sky.sunDeg, -5, 1);
@@ -217,6 +219,13 @@ export function paintSky(sky: ArtSkyFrame, storm: number): void {
   open.cloudLit.lerp(veil, storm * 0.75);
   open.cloudDark.lerp(veil, storm * 0.55);
 
+  through(WHITE, dusk, light);
+  open.zenith.lerp(veil, whiteout);
+  open.mid.lerp(veil, whiteout);
+  open.horizon.lerp(veil, whiteout);
+  open.cloudLit.lerp(veil, whiteout);
+  open.cloudDark.lerp(veil, whiteout);
+
   u.uZenith.value.copy(open.zenith);
   u.uMid.value.copy(open.mid);
   u.uHorizon.value.copy(open.horizon);
@@ -234,7 +243,7 @@ export function paintSky(sky: ArtSkyFrame, storm: number): void {
 
   sky.hemi.color.copy(open.air);
   sky.hemi.groundColor.copy(open.bounce);
-  sky.hemi.intensity = open.airI * (1 - 0.22 * storm * light);
+  sky.hemi.intensity = open.airI * (1 - 0.22 * storm * (1 - whiteout) * light) * (1 + 0.5 * whiteout);
   sky.light.color.copy(open.sun);
   sky.light.intensity = open.sunI * (1 - 0.5 * Math.max(falling, storm) * closed);
 
@@ -242,6 +251,7 @@ export function paintSky(sky: ArtSkyFrame, storm: number): void {
   sky.fog.color.copy(open.horizon);
   sky.fog.far = Math.min(sky.fog.far, THREE.MathUtils.lerp(sky.fog.far, HEAVY_M, step(sky.snow, 0.15, 0.85)));
   sky.fog.far = Math.min(sky.fog.far, THREE.MathUtils.lerp(sky.fog.far, STORM_M, storm));
+  sky.fog.far = Math.min(sky.fog.far, THREE.MathUtils.lerp(sky.fog.far, WHITEOUT_M, whiteout));
   sky.fog.near = sky.fog.far * 0.06;
   const haze = Math.max(rise * 0.5, day) * (1 - closed);
   sky.haze[0] = HAZE.r * haze;
@@ -348,17 +358,18 @@ void main() {
       col = mix(col, cc, closed);
     }
   }
-  // one still arc of northern light, hard along its foot; an aurora night makes the same arc a little taller and brighter
-  float aur = max(uAur * 0.8, uAurEvent) * (1.0 - uLid);
+  // one still arc of northern light, low over the roofs so that a level look finds it, hard along its foot; an aurora night makes the same arc a little taller and brighter
+  float quiet = smoothstep(0.03, 0.2, uAur) * mix(0.7, 1.0, smoothstep(0.2, 1.0, uAur));
+  float aur = max(quiet, uAurEvent) * (1.0 - uLid);
   if (aur > 0.01 && d.y > 0.0) {
     float az = atan(d.x, -d.z), big = clamp(uAurEvent, 0.0, 1.0);
-    float foot = 0.36 - 0.15 * pow(az - 0.25, 2.0) + 0.014 * sin(az * 7.0 + uCloudOff.x) + 0.02 * vnoise(vec2(az * 9.0, 0.0));
+    float foot = 0.175 - 0.055 * pow(az - 0.25, 2.0) + 0.014 * sin(az * 7.0 + uCloudOff.x) + 0.02 * vnoise(vec2(az * 9.0, 0.0));
     foot += big * 0.035 * sin(az * 4.3 + uCloudOff.x * 2.0);
     float up = d.y - foot, high = max(up, 0.0);
     float ray = 0.6 + 0.4 * vnoise(vec2(az * mix(46.0, 30.0, big), uCloudOff.x * 3.0));
-    float fade = mix(15.0, 10.0, big) * mix(1.7, 0.75, ray);
+    float fade = mix(11.0, 6.0, big) * mix(1.7, 0.75, ray);
     float a = smoothstep(mix(-0.012, -0.035, big), 0.008, up) * exp(-high * fade) * (0.55 + 0.45 * ray);
-    a *= smoothstep(1.45, 0.7, abs(az - 0.25));
+    a *= smoothstep(1.6, 0.8, abs(az - 0.25));
     vec3 light = mix(vec3(0.30, 0.55, 0.40), vec3(0.62, 0.80, 0.56), exp(-high * mix(40.0, 14.0, big)));
     col = mix(col, light * (1.0 + 0.25 * big), min(a * aur * mix(0.72, 0.85, big), 0.8));
   }

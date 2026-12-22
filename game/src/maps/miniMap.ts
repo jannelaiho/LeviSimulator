@@ -378,7 +378,7 @@ export class MiniMap {
     const x = (e.x + SIZE / 2) * pr,
       y = (e.y + SIZE / 2) * pr;
     drawPlayerDot(c, x, y, jacketCss(rp), (e.inside ? 4 : 3) * pr, !e.inside || this.spot.inside);
-    if (!e.inside || PHONE) return;
+    if (!e.inside || PHONE || rp.muted) return;
     let w = this.nickW.get(rp.nick);
     if (w === undefined) {
       w = c.measureText(rp.nick).width / pr;

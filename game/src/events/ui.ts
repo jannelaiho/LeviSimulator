@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import * as THREE from "three";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
@@ -50,6 +51,8 @@ export interface ArrowTarget {
   kind: "event" | "ping" | "hotspot" | "quest";
 }
 
+const MEASURE_MS = 250;
+
 export class EventsUi {
   readonly panel: HTMLDivElement;
   private body: HTMLDivElement;
@@ -62,6 +65,8 @@ export class EventsUi {
   private spot: Spot = { x: 0, y: 0 };
   private lastSpot: Spot = { x: 0, y: 0 };
   private shown = false;
+  private size = { w: 160, h: 0, parentW: 0, parentH: 0 };
+  private measuredAt = -Infinity;
   open = false;
   mirror: HTMLElement | null = null;
 
@@ -120,14 +125,27 @@ export class EventsUi {
         return `<div class="row ${cls}${targetKey === h.id ? " tgt" : ""}"><span class="t">${mmToClock(h.start)}–${mmToClock(h.end)}</span><span>${escapeHtml(stripEmoji(h.title))} <small>${escapeHtml(h.place)}</small>${cls === "now" ? " · NOW" : ""}</span></div>`;
       })
       .join("");
-    const html = onTouch(
-      `<h3>Today in Levi · ${weekdayName(wday)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`,
+    const html = keyText(
+      onTouch(
+        `<h3>Today in Levi · ${weekdayName(wday)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`,
+      ),
     );
     if (html !== this.html) {
       this.html = html;
       this.body.innerHTML = html;
     }
     if (this.mirror && this.mirror.innerHTML !== html) this.mirror.innerHTML = html;
+  }
+
+  /** Reading a size lays the whole page out, so it is read when the marker changes, and now and then for a late font or a turned phone. */
+  private measure(): void {
+    const now = performance.now();
+    if (now - this.measuredAt < MEASURE_MS) return;
+    this.measuredAt = now;
+    this.size.w = this.arrow.offsetWidth || 160;
+    this.size.h = this.arrow.offsetHeight;
+    this.size.parentW = this.parent.clientWidth;
+    this.size.parentH = this.parent.clientHeight;
   }
 
   updateArrow(t: ArrowTarget | null, camera: THREE.Camera, px: number, pz: number, alpha = 1): void {
@@ -140,9 +158,13 @@ export class EventsUi {
     const d = Math.hypot(t.x - px, t.z - pz);
     const dist = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
     const txt = `${stripEmoji(t.label)} · ${dist}`;
-    if (this.tag.textContent !== txt) this.tag.textContent = txt;
-    this.arrow.className = `ev-arrow ${t.kind}`;
-    this.arrow.style.display = "block";
+    const kind = `ev-arrow ${t.kind}`;
+    if (this.tag.textContent !== txt || this.arrow.className !== kind || this.arrow.style.display !== "block") {
+      this.tag.textContent = txt;
+      this.arrow.className = kind;
+      this.arrow.style.display = "block";
+      this.measuredAt = -Infinity;
+    }
     const W = innerWidth,
       H = innerHeight;
     const v = this.v.set(t.x, t.y + 6, t.z).project(camera);
@@ -169,17 +191,21 @@ export class EventsUi {
       sy = cy + dy;
       ang = Math.atan2(dy, dx) + Math.PI / 2;
     }
-    this.arr.style.display = onScreen ? "none" : "inline-block";
+    const arr = onScreen ? "none" : "inline-block";
+    if (this.arr.style.display !== arr) {
+      this.arr.style.display = arr;
+      this.measuredAt = -Infinity;
+    }
     this.arr.style.transform = `rotate(${ang.toFixed(2)}rad)`;
-    const w = this.arrow.offsetWidth || 160;
+    this.measure();
+    const { w, h } = this.size;
     const spot = this.spot;
     spot.x = Math.max(6, Math.min(W - w - 6, sx - w / 2));
     spot.y = sy - 12;
     this.plates.update(this.parent);
     if (this.plates.boxes.n) {
-      const h = this.arrow.offsetHeight;
-      const maxX = this.parent.clientWidth - w - 6;
-      const maxY = this.parent.clientHeight - h - 6;
+      const maxX = this.size.parentW - w - 6;
+      const maxY = this.size.parentH - h - 6;
       spot.x = Math.max(6, Math.min(maxX, spot.x - this.plates.left));
       spot.y -= this.plates.top;
       clearSpot(spot, w, h, this.plates.boxes, maxX, maxY, this.shown ? this.lastSpot : null);

@@ -37,6 +37,8 @@ const CASES = [
   ["huntparty", "done", [8, 7, 1, 0, 0, 1800, 4], inBar, [8, 7, 2, 0, 0, 1800, 4]],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeOn: true }, outdoors, { ...far, peeOn: true }, { ...outdoors, peeT: 1 }],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeT: 1e6 - 10 }, { ...inBar, peeT: 1e6 - 10 }],
+  ["contest", "prog", ["derby:1000", 3, 900], unseen, ["derby:1000", 3], ["derby:x", 3, 900], ["derby:1000", 201, 900]],
+  ["contest", "done", ["3:slalom:0", 3245], unseen, ["3:slalom:0", 0], ["3:storm:0", 3245]],
   ["congaline", "roster", [ME, 1, 8], outdoors, unseen, [8, 1, ME], [ME, 1, ME]],
   ["bolt", "done", [600, 5, 0, 0], unseen, [600, 5, 0], [600, 5, 0, -1]],
   ["nuutti", "open", [3], outdoors, inBar, unseen, [-1], ["a"], [3, 1]],
@@ -94,6 +96,8 @@ const CASES = [
   ["weddingcake", "join", [600, 8], outdoors, [600], [600, 0]],
   ["roofload", "mark", [2, 5, 80, 1000, 2000], outdoors, inBar, far, unseen, [2, 5, 0, 1000, 2000]],
   ["roofload", "done", [2, 1000, 2000], outdoors, inBar, far, unseen, [32, 1000, 2000]],
+  ["icehole", "open", [600, 600, 320, 12, 1], outdoors, [600, 600, 320, 12], [600, 600, 700, 12, 1], [600, 600, 320, 601, 1]],
+  ["icehole", "mark", [600, 600, 100, 12, "car:334455"], outdoors, [600, 600, 100, 12, "tank:334455"], [600, 600, 100, 12, "car:red"]],
   ["prizedeer", "prog", [1, 5, "TmFsbGU"], unseen, [1, 5], [9, 5, "TmFsbGU"], [1, 5, "PGI-"]],
 ];
 
@@ -141,6 +145,9 @@ for (const [qid, op, data, sender, ...refused] of CASES) {
   ok(q.sent.length === 1, "a quest id the server does not know is relayed, as newer clients expect");
   q.say("done", "Bad Id", [1]);
   ok(q.sent.length === 1 && q.struck.join() === "2", "a malformed message is two strikes");
+  const forger = questRoom(Room, outdoors);
+  forger.say("roster", "roofload", [2, 20_000, 1, "0".repeat(24), "0".repeat(24)]);
+  ok(!forger.sent.length, "only the room itself tells which roofs are clear");
   const empty = questRoom(Room, { ...unseen, questTok: 0.5 });
   empty.say("done", "husky", [600]);
   ok(!empty.sent.length && empty.struck.join() === "1", "the message limit comes before the check");

@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "./keyLayout";
 import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml } from "./promptHtml";
@@ -69,7 +70,7 @@ export class Hud {
       this.bars[k] = { fill, label: lab };
     }
     this.heat = el("div", "bar hud-heat", tl);
-    const hl = el("div", "", this.heat, "Heat");
+    const hl = el("div", "", this.heat, "Poliisi interest");
     const ht = el("div", "track", this.heat);
     const hf = el("div", "fill", ht);
     hf.style.background = "var(--bad)";
@@ -85,7 +86,8 @@ export class Hud {
     this.piste = el("div", "hud-piste", bl);
     this.prompt = el("div", "panel hud-prompt", this.root);
     this.lockHint = el("div", "panel hud-lock", this.root, "Click to grab the mouse");
-    this.hint = el("div", "panel hud-hint", this.root, "H help · M map");
+    this.hint = el("div", "panel hud-hint", this.root, "");
+    withKeyLayout(() => (this.hint.textContent = keyText("H help · M map")));
     this.bl = bl;
     this.intoxBar = this.bars.intox.fill.parentElement!.parentElement as HTMLDivElement;
     this.intoxBar.style.display = "none";
@@ -111,7 +113,7 @@ export class Hud {
     const heat = br ? br.heat : 0;
     if (heat > 0.5 || (br && br.policeComing)) {
       this.heat.style.display = "";
-      set("heat", heat, `Heat ${Math.round(heat)}${br?.policeComing ? " · police on the way" : ""}`);
+      set("heat", heat, `Poliisi interest ${Math.round(heat)}${br?.policeComing ? " · on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
     const euros = Math.floor(st.money);
     const nowM = performance.now();
@@ -261,7 +263,7 @@ export class Hud {
     this.echoCur = this.cur;
     this.echoLine = line;
     this.echoWheel = wheel;
-    this.cur?.e.classList.toggle("echo", wheel && this.prompt.textContent === stripEmoji(onTouch(this.cur.t.text)));
+    this.cur?.e.classList.toggle("echo", wheel && this.prompt.textContent === keyText(stripEmoji(onTouch(this.cur.t.text))));
   }
   chatOpen = false;
   private placedWheel = false;
@@ -308,8 +310,8 @@ export class Hud {
 
   private show(t: Toast): void {
     const e = el("div", `panel toast ${t.kind}`, this.toasts);
-    e.textContent = stripEmoji(t.text);
-    if (t.html) e.innerHTML = t.html;
+    e.textContent = keyText(stripEmoji(t.text));
+    if (t.html) e.innerHTML = keyText(t.html);
     e.title = e.textContent ?? "";
     const life = t.life ?? Math.min(PHONE ? 9000 : 5500, 2500 + t.text.length * 25);
     this.cur = { e, t, at: performance.now(), outT: 0 };

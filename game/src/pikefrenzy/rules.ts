@@ -1,5 +1,6 @@
 import { hash01 } from "../npc/rng";
 
+export const WON_KEY = "levi.pike.won";
 export const FRENZY_MIN = 300;
 export const FIRST_DAY = 2;
 export const DAY_ODDS = 0.45;

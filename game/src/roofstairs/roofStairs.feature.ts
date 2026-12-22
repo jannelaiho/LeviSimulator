@@ -42,7 +42,7 @@ export default defineFeature("roofStairs", {
     const near: ClimbShape[] = [];
     let shownAt = -1;
     let armed = true;
-    ctx.onPromptOverride((s: SimState) => {
+    ctx.onPromptNote((s: SimState) => {
       const p = s.player;
       if (s.interior || p.mode !== "walk" || p.clm || !p.grounded) return null;
       const n = solids.climbShapes(p.x, p.z, PROMPT_RESET_M, near, 0);

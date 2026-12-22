@@ -39,6 +39,7 @@ for (const [material, lib] of [
   assert.equal(count(sh.fragmentShader, "varying float vDirt;"), 1);
   if (lib !== "physical") assert.ok(!sh.fragmentShader.includes("#include <envmap_fragment>"), `${lib}: no reflections`);
   assert.equal(material.metalness ?? 0, 0);
+  assert.ok(!("PAINTED_SNOWLIT" in material.defines), `${lib}: a car keeps the light of the parked one beside it`);
 }
 
 const own = new THREE.MeshLambertMaterial();

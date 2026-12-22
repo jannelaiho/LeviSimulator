@@ -3254,6 +3254,14 @@ export class ForestLife {
       bd = d;
       best = a.kind;
     }
+    for (const m of this.moose ? [...this.moose.list, ...this.moose.mirrors] : []) {
+      if (!m.shown || m.state === "killed" || Math.hypot(m.x - this.cam.x, m.z - this.cam.z) > bd) continue;
+      SPH.center.set(m.x, m.y + 1.4, m.z);
+      SPH.radius = 0.8;
+      if (!this.frustum.intersectsSphere(SPH)) continue;
+      bd = Math.hypot(m.x - this.cam.x, m.z - this.cam.z);
+      best = "moose";
+    }
     for (const dr of this.deer) {
       if (!dr.active || Math.hypot(dr.x - this.cam.x, dr.z - this.cam.z) > bd) continue;
       SPH.center.set(dr.x, dr.y + 1, dr.z);

@@ -63,7 +63,7 @@ export const CLUB_COPY: Record<ClubConcept, { sub: string; line: string[]; board
     sub: "at the bar",
     line: [
       '"Tervetuloa Hissiin! Boots on, jackets off, ring the bell if you\'re rich!"',
-      '"Tuolihissi: hot, sweet, and it lifts you up. Like the chairlift, but legal after 22."',
+      '"Tuolihissi: hot, sweet, and it lifts you up. Like the chairlift, but legal after 22:00."',
       '"The ice bar is round the back. Bring a fur. Or a friend."',
     ],
     board: "HISSI · BAARI",

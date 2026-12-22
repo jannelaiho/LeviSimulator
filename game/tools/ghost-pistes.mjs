@@ -4,15 +4,17 @@ import { placeJson } from "../placeConfig.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
-export function ghostPisteIds() {
+const metres = (points) => Math.round(points.slice(1).reduce((m, p, i) => m + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0));
+
+export function ghostPistes() {
   const f = JSON.parse(fs.readFileSync(`${ROOT}public/${placeJson.world}/features.json`, "utf8"));
-  return f.pistes.filter((p) => p.type === "downhill" && !p.area).map((p) => p.id);
+  return Object.fromEntries(f.pistes.filter((p) => p.type === "downhill" && !p.area).map((p) => [p.id, metres(p.points)]));
 }
 
 export const OUT = `${ROOT}worker/ghost-pistes.json`;
-export const render = () => `${JSON.stringify(ghostPisteIds(), null, 2)}\n`;
+export const render = () => `${JSON.stringify(ghostPistes(), null, 2)}\n`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   fs.writeFileSync(OUT, render());
-  console.log(`ghost-pistes: ${ghostPisteIds().length} ids`);
+  console.log(`ghost-pistes: ${Object.keys(ghostPistes()).length} pistes`);
 }

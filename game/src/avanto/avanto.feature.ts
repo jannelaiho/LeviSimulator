@@ -258,12 +258,13 @@ function installHook(st: AvantoState): void {
 }
 
 function installPrompt(st: AvantoState): void {
+  st.ctx.onPromptNote((s) => {
+    if (st.dare || !st.afterLine || !s.interior) return null;
+    if (now() < st.afterLine.until) return st.afterLine.text;
+    st.afterLine = null;
+    return null;
+  });
   st.ctx.onPromptOverride((s) => {
-    if (!st.dare && st.afterLine && s.interior) {
-      if (now() < st.afterLine.until) return st.afterLine.text;
-      st.afterLine = null;
-      return null;
-    }
     if (!st.dare || !s.interior) return null;
     const sec = Math.floor(st.dare.t);
     const n = rivalsIn(st.dare);

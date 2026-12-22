@@ -39,6 +39,7 @@ const known = [
   ["Hold I to draw it.", "In the menu, open Gear and emotes to draw it."],
   ["Sit down on a slope (Shift+C) and slide next to a rival", "Sit down on a slope (Butt-slide, under Gear and emotes in the menu) and slide next to a rival"],
   ["LMB: swing · Shift+LMB: throw.", "HIT: swing · THROW: throw."],
+  ["Pekka punched you! Hit back with F.", "Pekka punched you! Hit back with the Hands button."],
   ["Walk up to the sign and press <b>E</b> to sing.", "Walk up to the sign and tap the action button to sing."],
   ["<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · mashing barely helps · <b>Esc</b> give up", "PULL on the pulse · mashing barely helps"],
   ["<b>Esc</b> get up", ""],

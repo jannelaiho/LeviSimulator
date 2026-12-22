@@ -8,15 +8,13 @@ declare module "../features/context" {
 }
 
 export default defineFeature("feedTags", {
-  after: ["net", "phone", "profiles"],
+  after: ["net", "phone"],
   mount(ctx) {
     const net = ctx.get("net");
     const feed = ctx.get("phone").feed;
-    const profiles = ctx.get("profiles");
     const tags = new FeedTags({
       net,
       pos: () => ctx.state().player,
-      profileId: () => profiles.playing?.id ?? "",
       mine: (id) => feed.isMine(id),
       seen: () => feed.seenId,
     });

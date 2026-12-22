@@ -105,6 +105,9 @@ vec4 animeFlatPool( vec4 t ) {
   return vec4( t.rgb / max( peak, 1e-3 ), 0.42 * smoothstep( 0.26 - w, 0.26 + w, q ) + 0.4 * smoothstep( 0.6 - w, 0.6 + w, q ) );
 }`;
 
+/** The heights of a traffic pool's vertices, one attribute for each row of three across. A row every 3 m follows a crest. */
+const LAY_NAMES = ["lay0", "lay1", "lay2", "lay3", "lay4", "lay5", "lay6"];
+
 /** Cuts a soft glow texture into a flat pool with a brighter core, sharp at any distance. */
 export const animeLampPools = (m: THREE.Material): void => {
   const [chunk, uv] = m instanceof THREE.PointsMaterial ? ["#include <map_particle_fragment>", "gl_PointCoord"] : ["#include <map_fragment>", "vMapUv"];
@@ -112,15 +115,15 @@ export const animeLampPools = (m: THREE.Material): void => {
     m,
     "animeLampPools",
     [
-      ["#include <common>", "#include <common>\n#ifdef LAID_POOLS\nattribute vec3 lay0, lay1, lay2, lay3;\n#endif"],
+      ["#include <common>", `#include <common>\n#ifdef LAID_POOLS\nattribute vec3 ${LAY_NAMES.join(", ")};\n#endif`],
       [
         "#include <begin_vertex>",
         `#include <begin_vertex>
 #ifdef LAID_POOLS
 {
   int row = gl_VertexID / 3;
-  vec3 lay = row == 0 ? lay0 : row == 1 ? lay1 : row == 2 ? lay2 : lay3;
-  transformed.y = lay[ gl_VertexID - row * 3 ];
+  vec3 lay[ ${LAY_NAMES.length} ] = vec3[]( ${LAY_NAMES.join(", ")} );
+  transformed.y = lay[ row ][ gl_VertexID - row * 3 ];
 }
 #endif`,
       ],
@@ -158,10 +161,8 @@ export const animeLayHeadlights: ArtModels["layHeadlights"] = (beam, world) => {
   pos.needsUpdate = true;
 };
 
-const LAY_NAMES = ["lay0", "lay1", "lay2", "lay3"];
 type Ground = Parameters<ArtModels["layHeadlights"]>[1];
 
-/** Each pool's instance carries the heights of its own 12 vertices, one `vec3` a row. */
 function layShared(beams: THREE.InstancedMesh, world: Ground): void {
   const m = beams.material as THREE.Material;
   if (!m.defines?.LAID_POOLS) {

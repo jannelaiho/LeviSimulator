@@ -423,7 +423,7 @@ for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M
   for (const hex of ["#fff2c4", "#fff8e8", "#fff1c8"]) {
     const c = new M.Color(hex);
     const lamp = { r: Math.min(c.r, unlit), g: c.g, b: c.b, a: pool };
-    ok(isGround({ ...lamp, r: c.r }) && !isGround(lamp), `an unlit ${hex} lamp in another car's glow is not taken for a tyre rut`);
+    ok(unlit < 1 && isGround({ ...lamp, r: c.r }) && !isGround(lamp), `an unlit ${hex} lamp in another car's glow is not taken for a tyre rut`);
   }
   const track = Number(/gl_FragColor = vec4\(0\.0, ([\d.]+) \* m, \1 \* m, 1\.0\);/.exec(ground)?.[1]);
   ok(track > 0.2 && track < 0.6, "a fresh track darkens the snow without turning it to ink");

@@ -255,7 +255,7 @@ export class AchEngine {
     }
     for (const [k, n] of Object.entries(a.deeds ?? {})) this.add(`deed:${k}`, this.delta(`deed:${k}`, n));
     for (const id of a.cabins?.owned ?? []) this.put("cabins", id);
-    this.max("nets", a.fishnet?.lifted ?? 0);
+    this.add("nets", this.delta("nets", a.fishnet?.lifted));
     if (a.fishnet?.finds?.includes("photo")) this.flag("ring_back");
     const q = a.quests;
     if (q) {

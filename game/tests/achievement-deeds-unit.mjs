@@ -83,4 +83,8 @@ ok(got.includes("net:0") && got.includes("net:1") && !got.includes("net:2"), "ne
 ok(got.includes("ring:0"), "so does a ring already given back");
 ok(!play(net, fisher).some((g) => g.startsWith("net:") || g.startsWith("ring:")), "and only once");
 
+const nextTrip = newState(0, 0, 1);
+nextTrip.fishnet = { ...fisher.fishnet, lifted: 10 };
+ok(play(net, nextTrip).includes("net:2"), "nets add up over trips");
+
 process.exit(bad ? 1 : 0);

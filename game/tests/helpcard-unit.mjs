@@ -27,6 +27,7 @@ ok(!named.length && !touch.includes("<kbd"), `the touch card names no keyboard k
 for (const row of ["Left thumb", "Action button", "Hands", "Menu", "Tap to close"]) ok(texts(touch).includes(row), `the touch card has "${row}"`);
 const desktop = helpCard(false);
 ok(desktop.includes("<kbd>E</kbd>") && desktop.includes("Backspace") && !desktop.includes("Left thumb"), "the desktop card lists the keys");
+for (const k of ["Esc", "J", "L", "N", "R"]) ok(desktop.includes(`<span class="k"><kbd>${k}</kbd></span>`), `the desktop card lists ${k}`);
 ok(/overlay\(parent, "help", helpCard\(TOUCH\)\)/.test(fs.readFileSync("src/ui/screens.ts", "utf8")), "the Controls card is made for the device it is on");
 if (failed) process.exit(1);
 console.log("ALL OK");

@@ -9,6 +9,7 @@ export interface TouchCtx {
   c?: string;
   gun: boolean;
   mode: string;
+  passenger?: boolean;
   skisWorn?: boolean;
   shotski?: boolean;
   xc?: boolean;

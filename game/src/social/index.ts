@@ -13,6 +13,7 @@ import { escapeHtml } from "../ui/hud";
 import { audio } from "../audio";
 import type { Meetup, MeetDest } from "./meetup";
 import { BEAM_FEE } from "./meetup";
+import { pingPlace } from "./pingPlace";
 
 export const ACTS: Record<string, { icon: string; name: string; follow?: boolean }> = {
   meet: { icon: "📍", name: "meet up" },
@@ -525,7 +526,7 @@ export class SocialSystem {
     if (!this.meetup || id === this.o.net.selfId || !this.others || this.blocked || (this.line && this.line.kind !== "sugg")) return;
     if ((this.muted.get(id) ?? 0) > now()) return;
     const p = this.o.getState().player;
-    this.showMeet({ label: nick, follow: 0, who: [id], x, z, interior: "" }, `${nick}: meet me at ${label}, ${km(Math.hypot(x - p.x, z - p.z))}`, "no");
+    this.showMeet({ label: nick, follow: 0, who: [id], x, z, interior: "" }, `${nick}: meet me ${pingPlace(label)}, ${km(Math.hypot(x - p.x, z - p.z))}`, "no");
   }
 
   private receive(id: number, nick: string, inv: WireInvite): void {
@@ -701,14 +702,17 @@ export class SocialSystem {
     return best;
   }
 
-  private suggest(s: SimState, t: number): void {
+  private inCompany(s: SimState, ds: Doing[]): boolean {
     const p = s.player;
     const myVenue = s.interior ? s.interior.id.split(":")[0] : "";
+    return ds.some(
+      (d) => (d.interior && myVenue && d.interior.split(":")[0] === myVenue) || (!d.interior && !s.interior && Math.hypot(d.x - p.x, d.z - p.z) < 40),
+    );
+  }
+
+  private suggest(s: SimState, t: number): void {
     const ds = this.doings();
-    if (
-      ds.some((d) => (d.interior && myVenue && d.interior.split(":")[0] === myVenue) || (!d.interior && !s.interior && Math.hypot(d.x - p.x, d.z - p.z) < 40))
-    )
-      return;
+    if (this.inCompany(s, ds)) return;
     const groups = new Map<string, Doing[]>();
     for (const d of ds) groups.set(d.group, [...(groups.get(d.group) ?? []), d]);
     const hod = hourOfDay(s);
@@ -905,6 +909,7 @@ export class SocialSystem {
     this.paintT -= dt;
     if (this.paintT > 0) return;
     this.paintT = 0.25;
+    if (this.line?.kind === "sugg" && this.inCompany(this.o.getState(), this.doings())) this.hide(T.gap);
     const l = this.blocked ? null : this.line;
     const keys = !l
       ? ""

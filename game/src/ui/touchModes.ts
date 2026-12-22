@@ -116,6 +116,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .x3{display:none}
 .tc .b.x3{}
 .tc[data-m=drive] .x3.drv,.tc[data-m=gun] .x3.gun.on,.tc[data-m=mount] .x3.mnt,.tc[data-m=derby] .x3.dby{display:flex}
+.tc.tc-passenger[data-m=drive] .x3.drv:is(.gas,.brk,.hb){display:none}
 /* Driving dock: throttle is the only bright, tall target; braking and utilities form a quiet companion column. */
 .tc .b.x3.pedal{border-radius:16px;flex-direction:column;gap:4px;font-size:15px}
 .tc .b.x3.pedal small{font:500 11px/1 var(--f-body);text-transform:none;letter-spacing:0;opacity:.72}
@@ -426,6 +427,7 @@ export class TouchModes {
     this.el.dataset.m = m;
     const fighting = (m === "foot" || m === "ski") && !!c.fighting;
     this.el.classList.toggle("tc-combat", fighting);
+    this.el.classList.toggle("tc-passenger", m === "drive" && !!c.passenger);
     const driveAction = m === "drive" ? driveActionOf(c.e) : "none";
     if (this.el.dataset.driveAction !== driveAction) this.el.dataset.driveAction = driveAction;
     const g = c.mg ?? (c.game === "karaoke" ? "karaoke" : "");

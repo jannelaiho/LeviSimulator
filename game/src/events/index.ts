@@ -68,6 +68,8 @@ import type { Role } from "../npc/talk";
 import type { Look } from "../npc/rig";
 import type { Rng } from "../npc/rng";
 import { onTouch } from "../ui/touchTexts";
+import { TOUCH } from "../ui/device";
+import { PING_HERE, pingPlace } from "../social/pingPlace";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
 
@@ -365,7 +367,7 @@ export class EventSystem {
     if (lift) return { x: p.x, z: p.z, label: `${lift.name} lift` };
     const pis = w.pisteAt(p.x, p.z);
     if (pis?.name) return { x: p.x, z: p.z, label: pis.name };
-    return { x: p.x, z: p.z, label: "here" };
+    return { x: p.x, z: p.z, label: PING_HERE };
   }
 
   private dropPing(s: SimState): void {
@@ -378,17 +380,18 @@ export class EventSystem {
     const { x, z, label } = this.placeLabel(s);
     const net = this.o.net;
     if (net?.client.isOnline && net.sendPing?.(x, z, label)) {
-      s.events.push({ text: `📍 Ping sent: "Meet me at ${label}!" Everyone online sees your beacon for 3 minutes.`, kind: "good" });
+      s.events.push({ text: `📍 Ping sent: "Meet me ${pingPlace(label)}!" Everyone online sees your beacon for 3 minutes.`, kind: "good" });
     } else {
       this.receivePing(net?.selfId ?? 0, "You", x, z, label);
-      s.events.push({ text: `📍 Meet-up ping dropped at ${label}. (Offline: only the reindeer can see it.)`, kind: "info" });
+      s.events.push({ text: `📍 Meet-up ping dropped ${pingPlace(label)}. (Offline: only the reindeer can see it.)`, kind: "info" });
     }
   }
 
   private receivePing(id: number, nick: string, x: number, z: number, label: string): void {
     this.pings = this.pings.filter((p) => p.id !== id);
     this.pings.push({ id, nick, x, z, label, until: this.time + 180 });
-    if (this.o.net && nick !== "You") this.o.net.chat.line("sys", `📍 ${nick}: meet me at ${label}! (follow the cyan beacon · M → aim the arrow at it)`);
+    if (this.o.net && nick !== "You")
+      this.o.net.chat.line("sys", `📍 ${nick}: meet me ${pingPlace(label)}! (follow the cyan beacon${TOUCH ? "" : " · M → aim the arrow at it"})`);
     this.targetIdx = -1;
     audio.play("jingle", null, { bus: "ui", gain: 0.5 });
   }

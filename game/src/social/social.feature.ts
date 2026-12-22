@@ -29,7 +29,7 @@ export default defineFeature("social", {
         if (i) out.push({ act: "icefish", x: i.x, z: i.z, r: 14, label: "at the ice-fishing hut", title: "Ice fishing at the hut" });
         return out;
       },
-      busy: () => !!minigames.current,
+      busy: () => !!minigames.current || !!ctx.maybe("race")?.book.race,
       keyBusy: (code) => (code === "KeyB" && ctx.drive.usesB(ctx.state())) || (code === "KeyK" && radioAvailable(ctx.state())),
       closePhone: () => phone.close(),
       activity: (s) => {

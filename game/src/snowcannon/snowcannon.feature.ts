@@ -27,7 +27,8 @@ import {
   OPENS_H,
   PAY,
   readHeap,
-  skipTime,
+  realMs,
+  shiftHeap,
   ThawJob,
   tipFor,
 } from "./rules";
@@ -41,7 +42,7 @@ const HUMS = 2;
 const HUM_REF_M = 7;
 const KNOCK_REF_M = 14;
 const GROW_STEP = 0.01;
-const SKIP_MIN = 5;
+const SAVE_EVERY_S = 10;
 const SWING_S = 0.45;
 const POSE_BLEND = 18;
 const NOZZLE_Y = 2;
@@ -54,7 +55,6 @@ const KNOCK_OPTS = { gain: 1, ref: KNOCK_REF_M };
 
 interface Board {
   piste: PisteData;
-  name: string;
   x: number;
   z: number;
   row: CannonRow | null;
@@ -87,7 +87,10 @@ function createState(ctx: AppContext) {
     heapMesh: null as HeapMesh | null,
     heapSpray: null as Plumes | null,
     grown: 0,
+    heapHum: new Repeat(1.9, 2.1),
+    heapSave: new Repeat(SAVE_EVERY_S),
     lastTime: Number.NaN,
+    lastNow: 0,
     lastShared: false,
     lastState: null as SimState | null,
     target: { x: 0, z: 0, label: "", icon: "❄️" },
@@ -116,7 +119,7 @@ function placeBoards(st: CannonSt): void {
       for (const side of [11, -11, 15, -15, 20, -20]) {
         probe.set(bottom[0] + ux * up - uz * side, 0, bottom[1] + uz * up + ux * side);
         if (world.collide(probe, 1.2) || world.isOnRoad(probe.x, probe.z) || world.liftNear(probe.x, probe.z, 16)) continue;
-        st.places.push({ piste, name: piste.name || piste.ref || "the slope", x: probe.x, z: probe.z, row: null });
+        st.places.push({ piste, x: probe.x, z: probe.z, row: null });
         const small = `nights ${OPENS_H}–0${CLOSES_H} · good ears needed`;
         st.boards.add("SNOW CANNON HAND WANTED", small, probe.x, world.heightAt(probe.x, probe.z), probe.z, Math.atan2(-ux, -uz));
         break search;
@@ -175,13 +178,12 @@ function take(st: CannonSt, s: SimState, b: Board, rand = Math.random()): void {
   st.sick = plume(st, [sick], true);
   st.ice = new CannonIce(sick.x, ctx.world.heightAt(sick.x, sick.z), sick.z, sick.yaw);
   ctx.scene.add(st.ice.group);
-  const middle = cannons[Math.floor(cannons.length / 2)];
-  st.target.x = middle.x;
-  st.target.z = middle.z;
+  st.target.x = cannons.reduce((sum, c) => sum + c.x, 0) / cannons.length;
+  st.target.z = cannons.reduce((sum, c) => sum + c.z, 0) / cannons.length;
   st.target.label = `${cannons.length} cannons, one is freezing`;
   st.events.jobTarget = st.target;
   ctx.toast(
-    `One of the ${cannons.length} cannons on ${b.name} has ice in its fan. The good ones hum. Find the one that knocks. €${PAY}, more if you hit it right.`,
+    `One of the ${cannons.length} cannons on the slopes above this board has ice in its fan. The good ones hum. Find the one that knocks. €${PAY}, more if you hit it right.`,
     "info",
   );
 }
@@ -305,20 +307,21 @@ function setHeap(st: CannonSt, h: HeapRecord | null): void {
   if (st.grown < 1) st.heapSpray = plume(st, [h.cannon]);
 }
 
-function growHeap(st: CannonSt, s: SimState): void {
+function growHeap(st: CannonSt, dt: number, s: SimState): void {
   const shared = !!s.clockShared;
   const jump = s.time - st.lastTime;
-  const slept = s === st.lastState && !shared && !st.lastShared && jump > SKIP_MIN;
+  const now = Date.now();
+  const offline = s === st.lastState && !shared && !st.lastShared;
+  const drift = now - st.lastNow - realMs(jump);
+  st.lastNow = now;
   st.lastTime = s.time;
   st.lastShared = shared;
   st.lastState = s;
   const h = st.heap;
   if (!h) return;
-  if (slept) {
-    skipTime(h, jump);
-    saveHeap(st);
-  }
-  const now = Date.now();
+  if (offline) shiftHeap(h, drift);
+  h.seenOffline = shared ? undefined : now;
+  if (st.heapSave.tick(dt)) saveHeap(st);
   if (now >= h.until) {
     setHeap(st, null);
     saveHeap(st);
@@ -333,6 +336,11 @@ function growHeap(st: CannonSt, s: SimState): void {
     st.heapSpray?.dispose();
     st.heapSpray = null;
   }
+}
+
+function humAt(st: CannonSt, c: CannonPose, pitch: number): void {
+  HUM_OPTS.pitch = pitch;
+  audio.playOutdoors("cannonHum", c.x, st.ctx.world.heightAt(c.x, c.z) + NOZZLE_Y, c.z, HUM_OPTS);
 }
 
 function hum(st: CannonSt, dt: number, s: SimState, job: ThawJob, row: CannonRow): void {
@@ -350,8 +358,7 @@ function hum(st: CannonSt, dt: number, s: SimState, job: ThawJob, row: CannonRow
     }
     if (near[k] < 0 || !st.hums[k].tick(dt)) continue;
     const c = row.cannons[near[k]];
-    HUM_OPTS.pitch = 0.95 + ((near[k] * 0.37) % 1) * 0.1;
-    audio.playOutdoors("cannonHum", c.x, st.ctx.world.heightAt(c.x, c.z) + NOZZLE_Y, c.z, HUM_OPTS);
+    humAt(st, c, 0.95 + ((near[k] * 0.37) % 1) * 0.1);
   }
 }
 
@@ -440,7 +447,8 @@ export default defineFeature("snowcannon", {
       st.sick?.update(dt, vh);
       st.heapSpray?.update(dt, vh);
       st.ice?.update(dt);
-      growHeap(st, s);
+      growHeap(st, dt, s);
+      if (st.heap && st.heapSpray && st.heapHum.tick(dt)) humAt(st, st.heap.cannon, 1);
       work(st, dt, s);
     });
     ctx.debug("snowcannon", {

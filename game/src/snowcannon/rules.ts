@@ -73,6 +73,8 @@ export interface HeapRecord {
   made: number;
   ready: number;
   until: number;
+  /** When it was last seen in the player's own offline day, which stands still while the game is closed. */
+  seenOffline?: number;
 }
 
 export const realMs = (gameMinutes: number): number => (gameMinutes / TIME_SCALE) * 1000;
@@ -88,11 +90,10 @@ export function heapGrown(h: HeapRecord, now: number): number {
   return SEEDLING + (1 - SEEDLING) * Math.max(0, (now - h.made) / (h.ready - h.made));
 }
 
-export function skipTime(h: HeapRecord, gameMinutes: number): void {
-  const ms = realMs(gameMinutes);
-  h.made -= ms;
-  h.ready -= ms;
-  h.until -= ms;
+export function shiftHeap(h: HeapRecord, ms: number): void {
+  h.made += ms;
+  h.ready += ms;
+  h.until += ms;
 }
 
 const finite = (...n: unknown[]): boolean => n.every(Number.isFinite);
@@ -104,8 +105,10 @@ export function readHeap(raw: string | null, now: number): HeapRecord | null {
     if (!h?.place || !h.cannon) return null;
     const { place, cannon, made, ready, until } = h as HeapRecord;
     if (!finite(place.x, place.z, place.dx, place.dz, cannon.x, cannon.z, cannon.yaw, made, ready, until)) return null;
-    if (now >= until || made > ready || until - now > realMs(DAY_H * 60)) return null;
-    return { place, cannon, made, ready, until };
+    const read: HeapRecord = { place, cannon, made, ready, until };
+    if (finite(h.seenOffline)) shiftHeap(read, Math.max(0, now - (h.seenOffline as number)));
+    if (now >= read.until || made > ready || read.until - now > realMs(DAY_H * 60)) return null;
+    return read;
   } catch {
     return null;
   }

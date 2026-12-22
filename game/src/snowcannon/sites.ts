@@ -32,6 +32,7 @@ const RUN_OUT_M = 25;
 const LIFT_CLEAR_M = 12;
 const CROSSING_M = 10;
 const LANDING_M = 17;
+const NEARBY_M = 80;
 const HARD_VN = -14;
 const SPEEDS = [8, 12, 16, 20, 24];
 
@@ -54,25 +55,29 @@ export function heapPlace(c: SnowCannon, g: Ground): HeapPlace | null {
     dx = -dx;
     dz = -dz;
   }
+  const near = {
+    ...g,
+    features: { ...g.features, lifts: g.features.lifts.filter((l) => distToPolyline(l.points, c.x, c.z) < NEARBY_M) },
+  };
+  const others = runs.filter((p) => p !== own && distToPolyline(p.points, c.x, c.z) < NEARBY_M);
   const lead = (HEAP.K + HEAP.LD - HEAP.L) / 2;
   for (const shift of SHIFTS_M)
     for (const reach of THROWS_M) {
       const x = c.x + Math.sin(c.yaw) * reach + dx * (shift - lead),
         z = c.z + Math.cos(c.yaw) * reach + dz * (shift - lead);
-      if (isClear(x, z, dx, dz, own, runs, g) && landsWell(x, z, dx, dz, own, g)) return { x, z, dx, dz };
+      if (isClear(x, z, dx, dz, others, near) && landsWell(x, z, dx, dz, own, g)) return { x, z, dx, dz };
     }
   return null;
 }
 
-function isClear(x: number, z: number, dx: number, dz: number, own: PisteData, runs: readonly PisteData[], g: Ground): boolean {
+function isClear(x: number, z: number, dx: number, dz: number, others: readonly PisteData[], g: Ground): boolean {
   for (let d = -HEAP.L - RUN_IN_M; d <= HEAP.K + HEAP.LD + RUN_OUT_M; d += 3)
     for (let lat = -HEAP_HALF_W; lat <= HEAP_HALF_W; lat += HEAP_HALF_W / 2) {
       const px = x + dx * d - dz * lat,
         pz = z + dz * d + dx * lat;
       if (Math.abs(g.heightAt(px, pz) - g.hf.heightAt(px, pz)) > 0.03 || g.obstacleNear(px, pz, 0.8)) return false;
       if (g.features.lifts.some((l) => distToPolyline(l.points, px, pz) < LIFT_CLEAR_M)) return false;
-      for (const p of runs) {
-        if (p === own) continue;
+      for (const p of others) {
         const q = nearestDir(p.points, px, pz);
         if (q.d < CROSSING_M && Math.abs(q.dx * dx + q.dz * dz) < 0.85) return false;
       }

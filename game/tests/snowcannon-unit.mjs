@@ -50,7 +50,9 @@ ok(
 );
 const late = M.newHeap(place, cannon, 6.9999, now);
 ok(M.heapGrown(late, late.ready) === 1, "a cannon fixed at the last moment still makes a heap");
-M.skipTime(h, 8 * 60);
+const closed = M.readHeap(JSON.stringify({ ...h, seenOffline: now + 1000 }), h.until + 5000);
+ok(closed && Math.abs(M.heapGrown(closed, h.until + 5000) - M.heapGrown(h, now + 1000)) < 1e-9, "a heap of an offline day waits while the game is closed");
+M.shiftHeap(h, -M.realMs(8 * 60));
 ok(M.heapGrown(h, now) === 1, "sleeping through the night finishes the heap");
 
 const heaps = new M.SnowHeaps();

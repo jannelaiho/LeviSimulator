@@ -22,7 +22,6 @@ export function heapHeight(d: number, lat: number, smooth = false): number {
   return h * (1 - t * t * (3 - 2 * t));
 }
 
-/** Heaps of snow that appear and grow while the game runs. */
 export class SnowHeaps {
   private place: HeapPlace | null = null;
   private grown = 0;

@@ -53,6 +53,7 @@ const ctx = (over = {}) => ({
   ],
   helipad: () => ({ x: 1, z: 2 }),
   cabins: () => [],
+  hut: () => ({ x: 3, z: 4 }),
   dayRun: () => null,
   ach: (id) => (asked.add(id), false),
   ...over,
@@ -66,7 +67,7 @@ ok(
   "every row is in a group",
 );
 
-for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin"]) {
+for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin", "hut"]) {
   const e = row(id);
   ok(!!e, `${id} is in the guide`);
   if (!e) continue;

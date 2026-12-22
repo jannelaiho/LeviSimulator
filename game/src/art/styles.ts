@@ -88,7 +88,7 @@ function stepBack(id: string): string {
     } else if (id === FIRST_STYLE) {
       localStorage.setItem(KEY, NO_STYLE);
       step = "Going back to a plain look.";
-      notice = `Showing a plain look: ${name} kept crashing on this device.`;
+      notice = `Showing a plain look: ${name} kept crashing on this device. Pick a style to try again.`;
     }
     sessionStorage.setItem(NOTICE, notice);
   } catch {}

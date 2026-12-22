@@ -322,7 +322,7 @@ export default defineFeature("fishnet", {
     ctx.debug("fishnet", { net: () => st });
     ctx.onDispose(ctx.get("net").listenQuest(FISHNET_QID, (id, _nick, op, data) => st && friendPulled(st, id, op, data)));
     ctx.onDispose(addTodayLine({ id: "fishnet", order: 5, text: () => netLine(ctx.get("profiles").activeSave(), dayOf(now(ctx))) }));
-    ctx.onPromptOverride(() => (st && st.lineT > 0 ? st.line : null));
+    ctx.onPromptNote(() => (st && st.lineT > 0 ? st.line : null));
     ctx.onFrame("afterNpcs", (f) => {
       if (!st) return;
       // friends go on seeing this player while the map is open, so the work ends in real time

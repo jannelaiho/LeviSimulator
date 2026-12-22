@@ -576,6 +576,10 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   background: rgba(8, 11, 16, 0.5);
   text-align: right;
 }
+.title .fine a,
+.snd-body .hint a {
+  color: inherit;
+}
 .loading {
   flex-direction: column;
   align-items: flex-start;

@@ -11,4 +11,6 @@ export interface PartyState {
   sweetDay: number;
   surfSeq: number;
   cheerSeq: number;
+  /** arm wrestling bets won from the locals today */
+  armWon?: number;
 }

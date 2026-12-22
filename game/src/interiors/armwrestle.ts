@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { SimState } from "../sim/types";
+import { armBetsLeft } from "../sim/party";
 import { audio } from "../audio";
 import type { CameraRig } from "../player/cameraRig";
 import type { Look, Pose } from "../npc/rig";
@@ -19,6 +20,7 @@ const BEAT = 0.5;
 const MAX_T = 45;
 
 const CHALLENGE = -1;
+const HONOUR = { label: "Just for honour", v: 0 };
 const TABLE_REACH = 1.7;
 const CAMERA = { x: 0.3, y: 1.6, z: 2.1 };
 /** nobody is drawn from this far on the camera's side of the table to a body's width behind the camera */
@@ -151,9 +153,11 @@ export class ArmWrestle implements BarGame {
     const desc = sz > 0.66 ? "a wardrobe with a moustache" : sz > 0.33 ? "big, bored and very sure of himself" : "wiry. The wiry ones are the worst";
     const intox = s.stats.intox;
     const you = intox > 60 ? " You are seeing two of him." : intox > 30 ? " You feel strong. That's the beer talking." : "";
-    const opts = this.stakes(s);
+    const bets = armBetsLeft(s) > 0;
+    const opts = bets ? this.stakes(s) : [HONOUR];
+    const spent = bets ? "" : " He has lost enough money to you for one day.";
     if (this.ctx.duel.link?.company()) opts.push({ label: "Challenge a player", v: CHALLENGE });
-    this.ui.pick("💪 Arm wrestling", `${nm} is ${desc}.${you}<br>`, opts, (v) => {
+    this.ui.pick("💪 Arm wrestling", `${nm} is ${desc}.${you}${spent}<br>`, opts, (v) => {
       if (v === null || this.tableGone(s)) return;
       if (v === CHALLENGE)
         this.ui.pick("💪 Arm wrestling", `${nm} gives up his chair and will be the referee.<br>`, this.stakes(s), (bet) => {
@@ -172,7 +176,7 @@ export class ArmWrestle implements BarGame {
   }
 
   private stakes(s: SimState): { label: string; v: number }[] {
-    const opts = [{ label: "Just for honour", v: 0 }];
+    const opts = [HONOUR];
     for (const b of [5, 10, 20]) if (s.stats.money >= b) opts.push({ label: `€${b} on the table`, v: b });
     return opts;
   }

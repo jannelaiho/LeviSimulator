@@ -7,7 +7,7 @@ const out = await build({
     contents: [
       `import "./src/render/flagSim.ts";`,
       `export { Rules, DERBY_GRID, DERBY_HEAT, DERBY_HERDER, DERBY_LINEUP, grazing, startPlace } from "./src/events/rules.ts";`,
-      `export { slalomField, bigairField, raceOrder, REINDEER_ODDS } from "./src/events/schedule.ts";`,
+      `export { slalomField, bigairField, raceOrder, raceOrderOn, REINDEER_ODDS } from "./src/events/schedule.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
       `export { EventJoin } from "./src/events/join.ts";`,
       `export { derbyFromWire, derbyOf, JK, joinFromWire, joinToWire } from "./src/bus/wire.ts";`,
@@ -77,6 +77,17 @@ const DAY3 = 2 * 1440;
   ok(jump(field[1].score - 0.25) === 50, "Big Air: third place pays its prize");
   ok(jump(field[0].score + 0.5) === 150, "Big Air: a win after a third place pays up to the winner's prize");
   ok(jump(field[0].score + 1) === 0, "Big Air: the winner is paid once");
+}
+
+{
+  const wins = g.REINDEER_ODDS.map(() => 0);
+  const DAYS = 20000;
+  for (let day = 1; day <= DAYS; day++) wins[g.raceOrderOn(day)[0]]++;
+  const back = g.REINDEER_ODDS.map((odds, i) => (wins[i] / DAYS) * odds);
+  ok(
+    back.every((b) => b > 0.75 && b < 1),
+    `reindeer race: every bet pays back a little less than it costs over time (${back.map((b) => b.toFixed(2)).join(" ")})`,
+  );
 }
 
 {

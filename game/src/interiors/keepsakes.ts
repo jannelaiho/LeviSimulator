@@ -2,6 +2,7 @@ import type { Prop } from "./layoutTypes";
 import { plane, wpos, type Ctx } from "./buildKit";
 import { DINING_KEEPSAKES } from "./keepsakesDining";
 import { QUICK_KEEPSAKES } from "./keepsakesQuick";
+import { STAY_KEEPSAKES } from "./keepsakesStay";
 import type { Finish } from "./surfaces";
 import { noticeTexture, portraitRow } from "./keepsakeArt";
 
@@ -131,6 +132,7 @@ const skiFence: Draw = (c, p) => {
 export const KEEPSAKES: Record<string, Draw> = {
   ...DINING_KEEPSAKES,
   ...QUICK_KEEPSAKES,
+  ...STAY_KEEPSAKES,
   kettles,
   cups,
   portraits,

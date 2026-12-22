@@ -142,7 +142,7 @@ ok(brightness(today, venues[2], 0, 4, 0) !== brightness(today, venues[2], 1, 4.6
 const lodge = painted.makeLayout({ id: "v34", kind: "club", name: "Hissi", area: 0 });
 const floorOf = (lay) => lay.rooms.find((r) => r.name === "Ice bar").floor;
 ok(floorOf(painted.paintedPlan(lodge)) === floorOf(lodge), "the ice bar keeps its tiles");
-const lobby = painted.makeLayout(venues[1]);
+const lobby = painted.makeLayout({ id: "plain", kind: "hotel", name: "Testi", area: 200 });
 ok(painted.paintedPlan(lobby).rooms[0].wall !== lobby.rooms[0].wall, "log walls turn silver");
 
 const sky = new painted.Sky(new T.Scene());

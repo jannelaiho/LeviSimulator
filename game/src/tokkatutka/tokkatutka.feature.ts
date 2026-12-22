@@ -101,7 +101,7 @@ export default defineFeature("tokkatutka", {
         if (told) board.put(id, nick, told, now);
       }),
     );
-    ctx.onPromptOverride((s) => (lineT > 0 && driveOf(s).police?.phase !== "chase" ? line : null));
+    ctx.onPromptNote((s) => (lineT > 0 && driveOf(s).police?.phase !== "chase" ? line : null));
     ctx.onFrame("afterNpcs", (f) => {
       for (let i = 0; i < markers.length; i++) eventMarkers.push(markers[i]);
       if (f.paused) return;

@@ -162,6 +162,7 @@ html.phone .hud-prompt,html.phone .bg-hud,html.phone .mg,html.phone .bg-meter{zo
 /* minigame panels: top left beside Quit, clear of the left stick */
 html.phone .mg{left:200px;top:10px}
 html.phone .drv-heat{top:8px;font-size:12px;padding:6px 8px 4px;white-space:nowrap}
+html.phone .drv-police{left:312px;top:8px;transform:none;font-size:15px;padding:8px 10px 6px;white-space:nowrap}
 html.phone .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:92px}
 html.phone .net-chat{bottom:auto;top:calc(100% - 330px);left:160px}
 html.phone .hud-prompt{bottom:190px}

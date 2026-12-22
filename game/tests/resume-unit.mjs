@@ -59,6 +59,8 @@ ok(/if\(!\w+\.persisted\)\{?this\.drop\(\);/.test(client), "a page that goes awa
 installStorageStub();
 let now = 1000;
 performance.now = () => now;
+let slept = 0;
+Date.now = () => now + slept;
 const timers = [];
 const sockets = [];
 globalThis.window = { setTimeout: (f) => timers.push(f), setInterval: () => 0, addEventListener() {} };
@@ -124,6 +126,29 @@ hello();
 welcome(true);
 nc.stop();
 ok(resumes.at(-1) === true, "the silence is counted from the last word, not from the welcome");
+ok(last(20000, null, true) === true, "one late hello after an early lost one still resumes the held slot");
+
+const lostThen = (away) => {
+  nc.start();
+  hello();
+  welcome(false);
+  away();
+  hello();
+  lose(1000);
+  hello();
+  welcome(true);
+  nc.stop();
+  return resumes.at(-1);
+};
+ok(lostThen(() => lose(RESUME_GRACE_MS + 1000)) === false, "nor when the retry after the lost welcome is quick");
+ok(lostThen(() => lose(RESUME_GRACE_MS - 500)) === false, "a hello close to the end of the grace counts as late");
+const asleep = () => {
+  slept += 300_000;
+  lose(1000);
+};
+ok(lostThen(asleep) === false, "time a phone spent asleep counts");
+ok(lostThen(() => (nc.stop(), nc.start())) === false, "leaving on purpose gives the slot up at once");
+ok(lostThen(() => (nc.switchRoom("other"), undefined)) === false, "so does changing rooms");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

@@ -81,6 +81,9 @@ function serverUrl(room: string): string {
   return `${base}${base.includes("?") ? "&" : "?"}room=${encodeURIComponent(room)}`;
 }
 
+// under the room's grace: a hello takes a while to arrive, and keeping a build is the safer mistake
+const LATE_HELLO_MS = RESUME_GRACE_MS - 5000;
+
 export class NetClient {
   status: NetStatus = "idle";
   watch = false;
@@ -148,6 +151,7 @@ export class NetClient {
     this.stopped = true;
     clearTimeout(this.retryTimer);
     this.drop();
+    this.forgetSlot();
     this.setStatus("offline", "stopped");
   }
 
@@ -155,6 +159,7 @@ export class NetClient {
     this.room = room;
     this.hops = 0;
     this.drop();
+    this.forgetSlot();
     this.open();
   }
 
@@ -166,6 +171,11 @@ export class NetClient {
     if (this.ws?.readyState !== WebSocket.OPEN || this.status !== "online") return false;
     this.ws.send(JSON.stringify(m));
     return true;
+  }
+
+  // the room has no slot of ours to resume any more, so every hello from here is a late one
+  private forgetSlot(): void {
+    if (this.heardAt) this.heardAt = -Infinity;
   }
 
   private setStatus(s: NetStatus, why: string): void {
@@ -208,7 +218,7 @@ export class NetClient {
       const [nick, look] = this.hello();
       ws.send(JSON.stringify(this.watch ? ["h", PROTO, nick, look, null, helloInfo(), FX, HELLO_WATCH] : ["h", PROTO, nick, look, SESSION, helloInfo(), FX]));
       this.lastRx = performance.now();
-      if (this.heardAt && this.lastRx - this.heardAt > RESUME_GRACE_MS) this.lateHellos++;
+      if (this.heardAt && Date.now() - this.heardAt > LATE_HELLO_MS) this.lateHellos++;
       this.pingOut = 0;
       this.pingTimer = window.setInterval(() => {
         const now = performance.now();
@@ -227,7 +237,7 @@ export class NetClient {
       this.ws = null;
       clearInterval(this.pingTimer);
       if (ev.code === 4001) return;
-      if (ev.code === 4003) (SESSION = tabToken(true)), (this.fails = 0);
+      if (ev.code === 4003) (SESSION = tabToken(true)), (this.fails = 0), this.forgetSlot();
       if (ev.code === 4004) this.fails = 0;
       this.failed(ev.reason || `closed ${ev.code}`);
     };
@@ -244,7 +254,7 @@ export class NetClient {
 
   private message(data: string): void {
     this.lastRx = performance.now();
-    if (this.status === "online") this.heardAt = this.lastRx;
+    if (this.status === "online") this.heardAt = Date.now();
     if (data === "pong") {
       const rtt = performance.now() - this.pingSent;
       this.ping = this.ping < 0 ? rtt : this.ping * 0.7 + rtt * 0.3;
@@ -266,7 +276,8 @@ export class NetClient {
         // after two late hellos, a resume is of the slot made by the first one, whose welcome never arrived
         if (this.lateHellos > 1) delete w.re;
         this.lateHellos = 0;
-        this.heardAt = this.lastRx;
+        // the wall clock: performance.now() stands still while a phone sleeps
+        this.heardAt = Date.now();
         this.setStatus("online", "");
         h.welcome(w);
         dropsHook.welcome?.(w);

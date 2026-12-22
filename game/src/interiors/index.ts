@@ -1740,6 +1740,9 @@ export class InteriorSystem {
     if (this.steam) {
       this.steam.removeFromParent();
       this.steam.geometry.dispose();
+      const m = this.steam.material as THREE.PointsMaterial;
+      m.map?.dispose();
+      m.dispose();
       this.steam = null;
     }
     this.steamT = 0;

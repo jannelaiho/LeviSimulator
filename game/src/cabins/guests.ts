@@ -122,7 +122,7 @@ export class Guests {
       return;
     }
     if (!Array.isArray(list)) return;
-    for (const e of list.slice(0, WAITING_KEEP)) if (Array.isArray(e) && typeof e[0] === "string" && parseRoom(e[1])) this.await(e[0], e[1]);
+    for (const e of list.slice(-WAITING_KEEP)) if (Array.isArray(e) && typeof e[0] === "string" && parseRoom(e[1])) this.await(e[0], e[1]);
   }
 
   private await(nick: string, room: string): void {
@@ -135,6 +135,12 @@ export class Guests {
     const had = this.waiting.length;
     this.waiting = this.waiting.filter((w) => w.nick !== nick || (room !== undefined && w.room !== room));
     return this.waiting.length < had;
+  }
+
+  renamed(from: string, to: string): void {
+    for (const p of this.passes) if (p.nick === from) p.nick = to;
+    for (const w of this.waiting) if (w.nick === from) w.nick = to;
+    this.keep();
   }
 
   private keep(): void {

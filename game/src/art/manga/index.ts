@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { castWorld } from "../castMap";
 import type { ArtStyle } from "../hooks";
 import { inkFlakes, inkHalo, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./buildings";
@@ -39,6 +40,7 @@ export default {
   },
   css,
   screen: () => new MangaScreen(),
+  onWorld: castWorld,
   onSky(sky) {
     PAGE.hour = sky.hours;
     sky.group.visible = false;

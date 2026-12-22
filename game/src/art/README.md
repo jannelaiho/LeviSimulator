@@ -51,6 +51,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Animals (`npc/beast`) | `materials.animals` |
 | The maps' own drawing (land, roads, runs, icons) | `values.map` |
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
+| Ground shadows on Low graphics | `onWorld: castWorld`, then `castFrame` and `CAST_GLSL` from [castMap.ts](castMap.ts) |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
 
 `onSky`, `onFrame` and `models.layHeadlights` run every frame: allocate nothing in them.

@@ -21,6 +21,7 @@ check(await until(page, () => !document.querySelector(".gm")?.classList.contains
 
 await page.keyboard.press("Escape");
 await until(page, () => document.querySelector(".gm")?.classList.contains("show"), null, 3000);
+check(await page.evaluate(() => !document.pointerLockElement), "the open menu has released the mouse");
 const box = await page.locator(".gm button", { hasText: "Map" }).boundingBox();
 await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 check(await until(page, () => window.__levi.maps.big.isOpen, null, 3000), "a mouse click on Map opens the big map");

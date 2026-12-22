@@ -124,9 +124,10 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
 const NEVER_BEFORE_GIVING = new Set(["voice-mute", "pee", "pee:urgent"]);
 const THEFT = /^(Steal|Hijack)\b/;
 const TAXI_NEAR = 4;
-function beatsGiving({ a, label }: Avail, faced: boolean): boolean {
-  if (!label || PEOPLE.has(a.id) || (a.id === "vehicle" && THEFT.test(label))) return false;
-  return a.ambient ? !faced : !a.minor;
+const isTheft = ({ a, label }: Avail): boolean => a.id === "vehicle" && THEFT.test(label);
+function beatsGiving(e: Avail, faced: boolean): boolean {
+  if (!e.label || PEOPLE.has(e.a.id) || isTheft(e)) return false;
+  return e.a.ambient ? !faced : !e.a.minor;
 }
 function firstWithout(rest: Avail[], s: SimState): Avail | undefined {
   const real = rest.filter((e) => !e.a.minor);
@@ -188,8 +189,12 @@ let heldUnder: ContextAction | null = null;
 let heldOver: ContextAction | null = null;
 const NO_ACTION: ContextAction = { id: "", priority: 0, label: () => null, run: () => false };
 const underAlt: { a: ContextAction; label: string; hold?: boolean } = { a: NO_ACTION, label: "", hold: true };
+function ownHold(a: ContextAction, s: SimState): string | null {
+  if (!a.hold || !a.holdLabel || (rival && rival.for === a && rival.alt.a.yields)) return null;
+  return a.holdLabel(s);
+}
 function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: string; hold?: boolean } | null {
-  if (a.hold && a.holdLabel && a.holdLabel(s)) return null;
+  if (ownHold(a, s)) return null;
   if (heldUnder && heldUnder !== a && (a.ambient || a === heldOver)) {
     const l = heldUnder.holdLabel ? heldUnder.holdLabel(s) : null;
     if (l) {
@@ -199,8 +204,8 @@ function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: stri
     }
   }
   if (minorAlt && minorAlt.a !== a) return minorAlt;
-  if (rival && rival.for === a) return rival.alt;
   if (yieldAlt && yieldAlt.a !== a) return yieldAlt;
+  if (rival && rival.for === a) return rival.alt;
   return ambientAlt && ambientAlt.a !== a ? ambientAlt : null;
 }
 
@@ -311,6 +316,8 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   if (cand.some((q) => q.e.a.id === "door" && (q.faced || q.d < DOOR_TOUCH))) for (const q of cand) if (q.e.a.id === "crime:pickpocket") q.c += 1e3;
   if (hasAction(cand, "lift")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
+  // the bus drives off again, the friend standing at the stop does not
+  if (hasAction(cand, "join:bus-board")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   const purse = cand.find((q) => q.e.a.id === "crime:pickpocket");
   if (purse) for (const q of cand) if (q.e.a.id === "talk" && Math.hypot(q.x - purse.x, q.z - purse.z) < 0.3) q.c += 2e3;
   for (const q of cand) if (q.d < TAXI_NEAR && q.e.a.id === "vehicle" && q.e.label.startsWith("Get in the taxi")) q.c = -2;
@@ -329,8 +336,9 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   const w = cand[0],
     win = w.e;
   // the runner-up: a different thing (two bands of one seat, same spot or label, don't count)
-  const run = cand.find((q, k) => k > 0 && q.d <= RIVAL_NEAR && q.e.label !== win.label && Math.hypot(q.x - w.x, q.z - w.z) > 0.3);
-  if (run && !(win.a.hold && win.a.holdLabel && win.a.holdLabel(s))) {
+  const friend = isTheft(win) ? cand.find((q) => q.e.a.yields && q.d <= RIVAL_NEAR) : undefined;
+  const run = friend ?? cand.find((q, k) => k > 0 && q.d <= RIVAL_NEAR && q.e.label !== win.label && Math.hypot(q.x - w.x, q.z - w.z) > 0.3);
+  if (run && (friend || !(win.a.hold && win.a.holdLabel && win.a.holdLabel(s)))) {
     const label = run.e.a.raw ? rawLabel(run.e.label) : run.e.label;
     if (label) rival = { for: win.a, alt: { a: run.e.a, label } };
   }
@@ -455,7 +463,7 @@ export function promptFor(key: ActionKey, s: SimState, now = performance.now() /
   const { a, label } = top;
   const parts: string[] = [];
   if (label) parts.push(a.raw ? label : `<b>${key}</b>: ${label}`);
-  const hl = a.hold && a.holdLabel ? a.holdLabel(s) : null;
+  const hl = ownHold(a, s);
   if (hl) parts.push(`<b>Hold ${key}</b>: ${hl}`);
   else if (key === "E" && !lastPick?.stale) {
     const alt = holdAlt(a, s);
@@ -496,7 +504,7 @@ export class ActionKeys {
     if (!list.length) return false;
     const a = list[0].a;
     a.pressed?.(s);
-    const hl = a.hold && a.holdLabel ? a.holdLabel(s) : undefined;
+    const hl = a.hold && a.holdLabel ? ownHold(a, s) : undefined;
     const quietHold = !!a.hold && !!a.holdLabel && !hl && key === "E" && !!holdAlt(a, s);
     // a hold that is not on offer (holdLabel null) runs nothing: a long press is then just the tap
     if (a.hold && hl !== null && !quietHold) {

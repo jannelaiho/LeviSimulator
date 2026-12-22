@@ -1,5 +1,5 @@
 import { aboveVehicle } from "./climb";
-import { driveOf, newDriveState, VEHICLE_SPECS } from "./vehicleBase";
+import { driveOf, isMoving, newDriveState, VEHICLE_SPECS } from "./vehicleBase";
 export { driveOf, newDriveState, VEHICLE_SPECS };
 export type { VehicleSpec } from "./vehicleBase";
 import { wx } from "../weather/state";
@@ -123,6 +123,9 @@ const SP_OUT: number[] = [],
   SP_SCR: number[] = [];
 const TRAIL_PEEK = 8;
 
+export const vehicleName = (kind: VehicleKind, n: number): string =>
+  kind === "car" ? CAR_NAMES[n % CAR_NAMES.length] : kind === "van" ? VAN_NAMES[n % VAN_NAMES.length] : VEHICLE_SPECS[kind].name;
+
 export function makeVehicle(
   s: SimState,
   kind: VehicleKind,
@@ -136,13 +139,7 @@ export function makeVehicle(
 ): VehicleState {
   const d = driveOf(s);
   const id = d.nextId++;
-  const nm =
-    name ??
-    (kind === "car"
-      ? CAR_NAMES[(propId >= 0 ? propId : id) % CAR_NAMES.length]
-      : kind === "van"
-        ? VAN_NAMES[(propId >= 0 ? propId : id) % VAN_NAMES.length]
-        : VEHICLE_SPECS[kind].name);
+  const nm = name ?? vehicleName(kind, propId >= 0 ? propId : id);
   const v: VehicleState = {
     id,
     kind,
@@ -729,6 +726,9 @@ function finishDrive(s: SimState, v: VehicleState, w: SimWorld, vl: number, dept
   if (v.damage >= 100 && !wrecked) toast(s, `The ${v.name} is wrecked. It limps on at walking pace, smoking like a sauna stove.`, "bad");
 }
 
+// a groomer's tracks are driven, not freewheeling: it stops when the driver lets go
+const TRACKS_HOLD = 2.5;
+
 function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, dt: number): void {
   if (crashPre(s, v, w, dt)) return;
   if ((s.coldCrank ?? 0) > 0) {
@@ -802,6 +802,8 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
       a = -sp.brake * BRAKE_MUL;
       v.braking = true;
     } else a = -sp.accel * 0.7 * clamp(1 + vl / sp.maxRev, -1, 1);
+  } else if (v.kind === "snowcat") {
+    a = -Math.sign(vl) * Math.min(TRACKS_HOLD, Math.abs(vl) / dt);
   }
   const maxA = mu * G * (sp.offroad === "tank" ? 1 : v.braking ? 2.2 : 1.25);
   a = clamp(a, -maxA, maxA);
@@ -954,7 +956,7 @@ export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void 
     const imp = resolve(A, B, c, 0.2, 0.35);
     hit = true;
     setBody(q, B);
-    if (imp > 0.4 && q.id !== d.current) q.loose = true;
+    if (q.id !== d.current && (imp > 0.4 || isMoving(q))) q.loose = true;
     if (imp > 1) {
       const dva = Math.hypot(A.vx - ax, A.vz - az),
         dvb = Math.hypot(B.vx - bx, B.vz - bz);
@@ -1653,7 +1655,7 @@ function movePolice(s: SimState, c: PoliceState, w: SimWorld, ty: number, dt: nu
     const imp = resolve(A, B, ct, 0.2, 0.35);
     setPolice(c, A);
     setBody(q, B);
-    if (q.id !== d.current && imp > 0.4) q.loose = true;
+    if (q.id !== d.current && (imp > 0.4 || isMoving(q))) q.loose = true;
     const dvb = Math.hypot(B.vx - bx, B.vz - bz);
     if (dvb > 2) registerImpact(s, q, dvb, -ct.nx, -ct.nz, ct.cx, ct.cz);
     if (q.id !== d.current && !q.entered && imp > 1.5 && !(q.alarm && q.alarm > 0)) q.alarm = 6 + Math.min(6, imp);

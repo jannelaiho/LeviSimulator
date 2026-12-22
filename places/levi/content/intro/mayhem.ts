@@ -607,8 +607,6 @@ function rifleMoose(S: Stage, k: MayhemCtx, m: Scope, g: RifleGeo): void {
       yawH = yaw + Math.PI * a;
       p.expr = 1;
       p.headYaw = 0.6 * (1 - a);
-      H.set(hx, hy, hz, yawH, p, hero);
-      H.hold(guns.rifle, true);
     } else if (t < 0.98) {
       hp = hAt(t);
       yawH = yaw + Math.PI;
@@ -633,7 +631,10 @@ function rifleMoose(S: Stage, k: MayhemCtx, m: Scope, g: RifleGeo): void {
     const px = hx + fx * hp,
       pz = hz + fz * hp;
     cast.add(px, t < 0.98 ? gy(px, pz) : y, pz, yawH, p, hero);
-    if (t >= 0.28) {
+    if (t < 0.28) {
+      H.set(hx, hy, hz, yawH, p, hero);
+      H.hold(guns.rifle, true);
+    } else {
       const r = guns.rifle;
       r.matrixAutoUpdate = true;
       r.visible = true;

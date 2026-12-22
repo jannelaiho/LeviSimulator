@@ -1,8 +1,11 @@
 import { build } from "esbuild";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * as THREE from "three"; import "./src/render/atmosphere.ts"; export { beginLowGrade, endLowGrade, lowGradeUniforms, GRADE_GLSL } from "./src/render/lowGrade.ts";`,
+    contents: `export * as THREE from "three"; import "./src/render/atmosphere.ts"; export { beginLowGrade, endLowGrade, lowGradeUniforms, GRADE_GLSL } from "./src/render/lowGrade.ts"; export { Breath } from "./src/fx/breath.ts"; export { SkiSpray } from "./src/fx/skiSpray.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -13,7 +16,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { THREE, beginLowGrade, endLowGrade, lowGradeUniforms, GRADE_GLSL } = await import(
+const { THREE, beginLowGrade, endLowGrade, lowGradeUniforms, GRADE_GLSL, Breath, SkiSpray } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -30,6 +33,19 @@ for (const name of ["basic", "lambert", "phong", "standard", "physical", "points
   ok(fog > 0 && fog < f.indexOf("#include <tonemapping_fragment>") && !f.includes("#include <fog_fragment>"), `${name}: fog is mixed in before tone mapping`);
   const mine = THREE.UniformsUtils.clone(lib.uniforms);
   ok(mine.gradeHi?.value === lowGradeUniforms().gradeHi.value && !!mine.fogLinear, `${name}: a material shares the one set of grade values`);
+}
+
+for (const [name, fx] of [
+  ["breath", new Breath(new THREE.Scene())],
+  ["ski spray", new SkiSpray(new THREE.Scene(), () => 0)],
+]) {
+  const { fragmentShader, uniforms } = fx.points.material;
+  ok(
+    /#include <fog_linear_fragment>\s*#include <tonemapping_fragment>\s*#include <colorspace_fragment>/.test(fragmentShader) &&
+      !fragmentShader.includes("#include <fog_fragment>"),
+    `${name}: fog, then tone mapping, then screen colours`,
+  );
+  ok(uniforms.gradeHi?.value === lowGradeUniforms().gradeHi.value, `${name}: shares the one set of grade values`);
 }
 
 ok(

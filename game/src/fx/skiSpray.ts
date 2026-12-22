@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import { onBoard } from "../sim/board";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { LOW_END } from "../ui/device";
 
 const SPRAY = LOW_END ? 160 : 640;
@@ -39,7 +40,7 @@ export class SkiSpray {
     g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("aAlpha", new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uScale: { value: 400 }, uBright: { value: 1 } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, lowGradeUniforms(), { uScale: { value: 400 }, uBright: { value: 1 } }]),
       vertexShader: `
         attribute float aSize;
         attribute float aAlpha;
@@ -63,7 +64,9 @@ export class SkiSpray {
           vec2 c = gl_PointCoord - 0.5;
           float a = smoothstep(0.5, 0.1, length(c));
           gl_FragColor = vec4(vec3(0.93, 0.96, 1.0) * uBright, a * a * vA);
-          #include <fog_fragment>
+          #include <fog_linear_fragment>
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
       transparent: true,
       depthWrite: false,

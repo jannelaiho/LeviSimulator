@@ -1,4 +1,5 @@
-import { newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose } from "./rig";
+import { newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose, type RestPose } from "./rig";
+import { armsAt } from "./arms";
 import { HIP_H, LEG, SHIN, THIGH } from "./skeleton";
 export { BOARD_SKID_EDGE, BOARD_SKID_YAW, BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
 
@@ -489,6 +490,7 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
   switch (variant) {
     case 0: {
       const g = Math.max(0, Math.sin(t * 0.8 + seed * 5));
+      (p as RestPose).rest = clamp01(1 - g * 2.5);
       p.shR = 0.3 + g * (0.4 + 0.3 * Math.sin(t * 5.1 + seed));
       p.elbowR = 0.9 + g * 0.6;
       p.armOutR = 0.2 + g * 0.2;
@@ -547,6 +549,7 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.elbowR = 0.28 + 0.03 * br;
       p.twistL = p.twistR = 0.35;
       const g = Math.pow(Math.max(0, Math.sin(t * 0.31 + seed * 4)), 24);
+      (p as RestPose).rest = clamp01(1 - g * 2.5);
       p.shR += g * 0.55;
       p.elbowR += g * 1.1;
       p.twistR += g * 0.4;
@@ -562,6 +565,7 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.headPitch = 0.45;
       break;
   }
+  (p as RestPose).restArms = armsAt(p);
   return p;
 }
 

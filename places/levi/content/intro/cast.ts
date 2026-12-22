@@ -39,7 +39,7 @@ export class Cast {
     let l = this.looks.get("tour-" + key);
     if (!l) {
       const [seed, outfit, jacket, hat] = T[key];
-      l = makeLook(new Rng(seed), outfit);
+      l = makeLook(new Rng(seed), outfit, null);
       if (jacket) l.jacket.set(jacket);
       l.hatType = hat;
       this.looks.set("tour-" + key, l);

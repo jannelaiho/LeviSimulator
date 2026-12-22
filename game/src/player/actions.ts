@@ -23,6 +23,8 @@ export interface ContextAction {
   minor?: boolean;
   ambient?: boolean;
   yields?: boolean;
+  /** While true, E offers nobody to talk to, give to or rob. */
+  mutesPeople?: (s: SimState) => boolean;
   ground?: boolean;
   at?(s: SimState): { x: number; y?: number; z: number; r?: number } | null;
 }
@@ -83,6 +85,7 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
     out.push({ a, label: l });
     if (a.blocks) break;
   }
+  if (key === "E" && actions.some((a) => a.mutesPeople?.(s))) for (let i = out.length - 1; i >= 0; i--) if (PEOPLE.has(out[i].a.id)) out.splice(i, 1);
   // a silent action that only has a hold variant (dig out / brush a snowy car) never outranks a labelled
   if (TOUCH && key === "E" && out.length > 1 && out[0].label === "" && out.some((e) => e.label && !e.a.minor)) {
     const silent = out.filter((e) => e.label === "" && !!e.a.hold);

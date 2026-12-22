@@ -43,7 +43,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 `onSky` and `onFrame` run every frame: allocate nothing in them.
 
 In `ui.css`, put every rule inside `:root[data-art="<id>"] { … }` so it wins over the game's sheets. Phone and touch rules
-are `&.phone …` and `&.touch …` there. `@keyframes` go outside the block, with the style's id in their name. A rule the
+are `&.phone …` and `&.touch …` there. `@keyframes` and `@font-face` go outside the block, with the style's id in their name. A rule the
 game marks `!important`, or sets from code, needs `!important` in yours too.
 
 **A hook is missing?** Add it to `hooks.ts` and call it with one line where the game builds that thing. Pass today's

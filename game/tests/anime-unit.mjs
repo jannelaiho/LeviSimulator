@@ -21,6 +21,7 @@ async function load(style) {
     nodePaths: [new URL("../node_modules", import.meta.url).pathname],
     format: "esm",
     platform: "neutral",
+    loader: { ".css": "text" },
     mainFields: ["module", "main"],
     write: false,
     logLevel: "silent",

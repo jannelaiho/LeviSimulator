@@ -23,7 +23,7 @@ const OFF = [
 ];
 const DUTY = [0.62, 0.45, 0.36];
 const AMP = [0.28, 0.42, 0.6];
-function leg(u: number, d: number, a: number, out: { a: number; l: number }): void {
+export function strideLeg(u: number, d: number, a: number, out: { a: number; l: number }): void {
   if (u < d) {
     out.a = a * (1 - (2 * u) / d);
     out.l = 0;
@@ -42,7 +42,7 @@ export function sampleDeerLeg(phase: number, index: number, weights: readonly nu
   for (let i = 0; i < 3; i++) {
     if (weights[i] < 1e-3) continue;
     const u = phase + OFF[i][index];
-    leg(u - Math.floor(u), DUTY[i], AMP[i] * (index < 2 ? 1 : 0.92), stride);
+    strideLeg(u - Math.floor(u), DUTY[i], AMP[i] * (index < 2 ? 1 : 0.92), stride);
     out.a += weights[i] * stride.a;
     out.l += weights[i] * stride.l;
   }

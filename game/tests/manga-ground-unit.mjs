@@ -1,0 +1,59 @@
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export * as THREE from "three"; export { groundMaterials, groundShaders } from "./src/art/manga/ground.ts"; export { default as manga } from "./src/art/manga/index.ts";`,
+    resolveDir: process.cwd(),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const { THREE, groundMaterials, groundShaders, manga } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+let bad = 0;
+const ok = (cond, msg) => {
+  if (cond) return;
+  bad++;
+  console.log("FAIL", msg);
+};
+
+const compile = (slot, patch = () => {}) => {
+  const m = new THREE.MeshLambertMaterial();
+  let ranToday = false;
+  m.onBeforeCompile = (sh) => {
+    ranToday = true;
+    patch(sh);
+  };
+  m.customProgramCacheKey = () => "today";
+  groundMaterials[slot](m);
+  const lib = THREE.ShaderLib.lambert;
+  const sh = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
+  // the phone colours move the fog to this chunk
+  sh.fragmentShader = sh.fragmentShader.replace("#include <tonemapping_fragment>", "#include <fog_linear_fragment>\n#include <tonemapping_fragment>");
+  m.onBeforeCompile(sh, null);
+  ok(ranToday, `${slot}: today's shader patch still runs`);
+  ok(m.customProgramCacheKey() !== "today", `${slot}: has its own program`);
+  return { m, sh };
+};
+
+for (const slot of ["ground", "roads", "skiTrails", "snowPiles", "pisteMarkers"]) {
+  const { sh } = compile(slot, (s) => {
+    if (slot === "pisteMarkers") s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvMarkerHeight = position.y;");
+  });
+  ok(sh.uniforms.uInkNight, `${slot}: knows when it is night`);
+  ok(sh.fragmentShader.indexOf("gl_FragColor") > sh.fragmentShader.indexOf("#include <opaque_fragment>"), `${slot}: writes ink over today's colour`);
+  ok(!/fog(_linear)?_fragment/.test(sh.fragmentShader), `${slot}: no haze over the ink`);
+}
+ok(!compile("roads").sh.fragmentShader.includes("#include <map_fragment>"), "roads: the ink takes the place of today's surface");
+ok(!compile("skiTrails").sh.fragmentShader.includes("#include <map_fragment>"), "ski trails: the ink takes the place of today's surface");
+ok(compile("lampHalos").sh.fragmentShader.includes("discard"), "lamp halos are left out by day");
+
+for (const slot of Object.keys(groundMaterials)) ok(manga.materials[slot] === groundMaterials[slot], `the manga style uses the ${slot} ink`);
+for (const name of Object.keys(groundShaders)) ok(manga.shaders[name] === groundShaders[name], `the manga style uses the ${name} shader`);
+
+if (bad) process.exit(1);
+console.log("manga ground: ok");

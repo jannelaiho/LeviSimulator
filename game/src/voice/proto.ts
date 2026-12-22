@@ -215,13 +215,24 @@ export function needsLink(meTalker: boolean, themTalker: boolean): boolean {
   return meTalker || themTalker;
 }
 
+/** The server ignores a player who switches voice on again sooner than this. */
+export const ON_MIN_MS = 1500;
+
+/** Both players may offer at once: the lower id's offer stands, the other answers it and then offers again. */
+export function onOffer(selfId: number, from: number, oursUnanswered: boolean): "answer" | "ignore" | "answerThenOffer" {
+  if (!oursUnanswered) return "answer";
+  return selfId < from ? "ignore" : "answerThenOffer";
+}
+
 export interface VoiceCand {
   id: number;
   d: number;
+  /** both indoors in one room, or both outdoors: the server carries no first offer through a door */
+  same: boolean;
 }
 
 export function pickPeers(cands: VoiceCand[], current: Set<number>, max = VOICE_MAX_PEERS): Set<number> {
-  const ok = cands.filter((c) => Number.isFinite(c.d) && c.d <= (current.has(c.id) ? VOICE_DROP_M : VOICE_CONNECT_M));
+  const ok = cands.filter((c) => Number.isFinite(c.d) && (c.same || current.has(c.id)) && c.d <= (current.has(c.id) ? VOICE_DROP_M : VOICE_CONNECT_M));
   ok.sort((a, b) => a.d - b.d || a.id - b.id);
   return new Set(ok.slice(0, max).map((c) => c.id));
 }

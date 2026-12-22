@@ -9,6 +9,7 @@ import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
 import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
 import { NO_OFFERS, type Net, type RideOffer } from "../net";
 import { carSeat, remoteCarModel, type CarPose } from "../net/remotes";
+import { PROP_KIND } from "./propKinds";
 import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { RemoteCars } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
@@ -47,14 +48,6 @@ type Target =
   | { t: "ride"; o: RideOffer; seat: number };
 
 const LAY_HEADLIGHTS = artModel("layHeadlights");
-const PROP_KIND: Record<string, VehicleKind | undefined> = {
-  car: "car",
-  van: "van",
-  pickup: "pickup",
-  snowmobile: "snowmobile",
-  kicksled: "kicksled",
-  mound: "car",
-};
 const PROP_DIMS: Record<string, [number, number]> = {
   mound: [4.6, 2.0],
   car: [4.4, 1.8],
@@ -142,6 +135,8 @@ interface Puff {
 type DriveState = ReturnType<typeof driveOf>;
 type Vehicle = NonNullable<ReturnType<typeof currentVehicle>>;
 type Player = SimState["player"];
+
+const dirtOn = (v: VehicleState): number => Math.max(v.snow ?? 0, v.screen ?? 0, VEHICLE_SPECS[v.kind].enclosed ? (v.frost ?? 0) : 0);
 
 export class DriveSystem {
   readonly group = new THREE.Group();
@@ -358,8 +353,8 @@ export class DriveSystem {
       case "own": {
         if (t.v.buried) return "";
         if (t.v.flip) return "";
-        const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? (t.v.frost ?? 0) : 0);
-        if (dirty > 0.15) return `Get in the ${esc(t.v.name)} anyway`;
+        if (t.v.kind === "kicksled") return "Take the kick sled (potkukelkka)";
+        if (dirtOn(t.v) > 0.15) return `Get ${t.v.kind === "snowmobile" ? "on" : "in"} the ${esc(t.v.name)} anyway`;
         return `Drive the ${esc(t.v.name)}${t.v.damage >= 100 ? " (wrecked)" : ""}`;
       }
       case "prop": {
@@ -435,8 +430,7 @@ export class DriveSystem {
       if (t.v.flip?.rest)
         return `Push the ${esc(t.v.name)} back onto its wheels${(driveOf(s).pushHelpers ?? 0) > 0 ? ` (${driveOf(s).pushHelpers} helping)` : " (friends make it easier)"}`;
       if (t.v.buried) return `Dig out ${esc(t.v.name)}`;
-      const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? (t.v.frost ?? 0) : 0);
-      return dirty > 0.15 ? "Brush off the snow" : null;
+      return t.v.kind !== "kicksled" && dirtOn(t.v) > 0.15 ? "Brush off the snow" : null;
     }
     if (t?.t === "prop") {
       if (t.p.kind === "mound") return "Dig out the snowed-in car";

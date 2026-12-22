@@ -235,6 +235,9 @@ try {
     ok(first() === "quest", `a quest giver beside a parked car, a passer-by, someone asking for a cigarette and a busking spot gets E (${first()})`);
     crowd.push(person("door", 500, 0, -1.5));
     ok(first() === "door", `a door you face still beats the quest giver behind you (${first()})`);
+    for (const off of crowd.splice(0)) off();
+    crowd.push(person("social:give", 300, 0, -0.5), person("join:bus-board", 300, 0, -2.5));
+    ok(first() === "join:bus-board", `boarding the bus gets E with a friend standing nearer (${first()})`);
   } finally {
     for (const off of crowd) off();
     log.length = 0;
@@ -307,6 +310,39 @@ try {
       offer("talk", 650, { at: () => ({ x: 2, z: 0 }) });
       offer("snow", 300, { minor: true, ambient: true });
       ok(tapped() === "give", `nor does a passer-by further off than your friend (${log.at(-1)})`);
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 1, z: -0.6 }) });
+      const brush = { holdLabel: () => "Brush off the snow", hold: () => void log.push("brush") };
+      offer("vehicle", 800, { label: () => "Steal the car anyway", at: () => ({ x: 0, z: -2.5, r: 2 }), ...brush });
+      ok(tapped() === "vehicle", `at a car door with a friend at your side, E is the car (${log.at(-1)})`);
+      ok(held() === "give", `and Hold E gives, also when the car is snowy (${log.at(-1)})`);
+      ok(/Hold E<\/b>: give/.test(promptFor("E", state, ++now)), "and the prompt says so");
+      offer("talk", 650, { at: () => ({ x: 0.6, z: -0.6 }) });
+      ok(held() === "give", `a passer-by nearer than the friend does not change that (${log.at(-1)})`);
+      clear();
+      offer("vehicle", 800, { label: () => "Steal the car anyway", at: () => ({ x: 0, z: -2.5, r: 2 }), ...brush });
+      ok(held() === "brush", `with no friend there, Hold E brushes the snow off (${log.at(-1)})`);
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 1, z: -0.6 }) });
+      offer("vehicle", 800, { label: () => "Drive the car", at: () => ({ x: 0, z: -2.5, r: 2 }), ...brush });
+      ok(held() === "brush", `your own car is brushed first (${log.at(-1)})`);
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 0, z: -1 }) });
+      offer("vehicle", 800, { label: () => "Steal the car", at: () => ({ x: 2.5, z: 0, r: 2 }) });
+      ok(tapped() === "give", `facing the friend with the car at your side, E gives (${log.at(-1)})`);
+      ok(held() === "vehicle", `and Hold E is the car (${log.at(-1)})`);
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 1, z: -1 }) });
+      offer("vehicle", 800, { label: () => "Steal the car", at: () => ({ x: 2, z: 0 }) });
+      offer("lift", 500, { at: () => ({ x: 0, z: -1 }) });
+      ok(tapped() === "lift", `a lift, a friend and a parked car: E is the lift (${log.at(-1)})`);
+      ok(held() === "give", `and Hold E gives, not the car (${log.at(-1)})`);
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 1, z: -1 }) });
+      offer("drops:pick", 880, { minor: true, at: () => ({ x: 0, z: -0.5 }) });
+      offer("snowfort:pack", 108, { ground: true });
+      ok(tapped() === "drops:pick", `a snowball in hand and a dropped item at your feet: E picks the item up (${log.at(-1)})`);
+      ok(held() === "give", `and Hold E gives (${log.at(-1)})`);
     } finally {
       clear();
     }

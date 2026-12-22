@@ -192,7 +192,7 @@ export default defineFeature("pikefrenzy", {
             app: "maps",
             key: "pikefrenzy",
             text: "Rumour says a giant pike is in the lake. First to land it wins.",
-            alert: { title: "Giant pike on the ice", x: camp.x, z: camp.z },
+            alert: { title: "Giant pike on the ice", x: camp.x, z: camp.z, still: () => !!events.pikeTarget },
           });
         }
       } else events.pikeTarget = null;

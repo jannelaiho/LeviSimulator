@@ -8,6 +8,7 @@ import { audio } from "../audio";
 import { Pedestrians } from "./pedestrians";
 import { Reindeer, type DeerHit, type DeerHitResult } from "./reindeer";
 import { Bears } from "./bear";
+import { BodyIndex } from "./bodyIndex";
 import { MooseHerd, type Moose } from "./moose";
 import { ForestLife, FOREST_LIFE, type AnimalKind, type SceneKind } from "./forestLife";
 import { LiftRiders } from "./riders";
@@ -101,6 +102,8 @@ export class NpcSystem {
   readonly forest: ForestLife;
   private rng = new Rng(4242);
   private ctx: Ctx;
+  private readonly index = new BodyIndex();
+  private readonly close: Body[] = [];
   private frustum = new THREE.Frustum();
   private pm = new THREE.Matrix4();
   private time = 0;
@@ -258,6 +261,7 @@ export class NpcSystem {
     this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.pm);
     c.bodies.length = 0;
+    this.index.stale();
     c.obstacles.length = 0;
     const h = ((player.hour % 24) + 24) % 24;
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
@@ -287,6 +291,7 @@ export class NpcSystem {
     for (const f of this.extras) f(c);
     if (c.dt > 0) this.brawl.update(c);
     this.batch.end();
+    this.index.stale();
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     this.lastMs = performance.now() - t0;
   }
@@ -326,7 +331,7 @@ export class NpcSystem {
       fz = -Math.cos(yaw);
     let best: Body | null = null,
       bd = Infinity;
-    for (const b of this.ctx.bodies) {
+    for (const b of this.bodiesNear(x, z, maxDist, this.close)) {
       if (!b.role || b.noTalk || b.role === "driver" || b.fight) continue;
       const dx = b.x - x,
         dz = b.z - z;
@@ -425,6 +430,11 @@ export class NpcSystem {
 
   get bodies(): readonly Body[] {
     return this.ctx.bodies;
+  }
+
+  /** The bodies that may touch the square `reach` metres round a point, and a few just outside it: for a search among the hundreds of all in every frame. */
+  bodiesNear(x: number, z: number, reach: number, out: Body[]): Body[] {
+    return this.index.near(this.ctx.bodies, x, z, reach, out);
   }
 
   get angryCount(): number {
@@ -562,7 +572,7 @@ export class NpcSystem {
     if (!Number.isFinite(p.x + p.z)) return false;
     const x0 = p.x,
       z0 = p.z;
-    for (const b of bodies ? this.ctx.bodies : NO_BODIES) {
+    for (const b of bodies ? this.bodiesNear(p.x, p.z, R, this.close) : NO_BODIES) {
       if (b.fight?.mode === "down") continue;
       if (!Number.isFinite(b.x + b.z + b.r)) continue; // a broken body must never poison the player
       let dx = p.x - b.x,

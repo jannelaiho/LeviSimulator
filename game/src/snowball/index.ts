@@ -868,6 +868,7 @@ export class SnowballGlue {
 
   private scoopPose(t: Pose, u: number, time: number): void {
     const dig = Math.min(1, u * 2.5);
+    t.boardCarry = false;
     t.crouch = 0.42 * dig;
     t.hipL = t.hipR = 1.1 * dig;
     t.kneeL = t.kneeR = 1.7 * dig;

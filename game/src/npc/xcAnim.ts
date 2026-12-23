@@ -1,5 +1,5 @@
 import { newPose, resetPose, type Pose } from "./rig";
-import { FARM as ARM_LOWER, HIP_H, LEG, SHIN, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "./skeleton";
+import { FARM as ARM_LOWER, HIP_H, HIP_X, LEG, SHIN, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "./skeleton";
 import { mixPose } from "./anim";
 import { smooth01, clamp } from "../math.ts";
 
@@ -30,6 +30,7 @@ export interface XcPoseIn {
   phase: number;
   lean: number;
   slopePitch: number;
+  across: number;
   speed: number;
   time: number;
   seed: number;
@@ -40,6 +41,9 @@ export interface XcPoseIn {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 let hipY = 0.85;
+let riseSide = 0;
+/** How far out from the middle a foot stands on a leg spread by `out`. */
+const reachOut = (out: number): number => HIP_X + 0.8 * Math.sin(out);
 function setHip(p: Pose): void {
   hipY = HIP_H - p.crouch + p.rootY;
 }
@@ -63,7 +67,8 @@ function leg(p: Pose, left: boolean, tf: number, lift: number, heel: number, out
   const c = Math.cos(heel),
     s = Math.sin(heel);
   const ax = tf - TOE_F * c + TOE_D * s;
-  const ay = TOE_Y + lift + TOE_F * s + TOE_D * c;
+  const rise = Math.tan(p.footPitch) * ax + (left ? -riseSide : riseSide) * reachOut(out);
+  const ay = TOE_Y + rise + lift + TOE_F * s + TOE_D * c;
   const dy = (hipY - ay) / Math.max(0.6, Math.cos(out));
   legIK(ax, dy);
   if (left) {
@@ -115,6 +120,9 @@ function base(p: Pose, a: XcPoseIn): void {
   p.xc = true;
   p.rootY = ROOT_Y - 0.05 * a.sink; // was 0.22, which on top of the world sink buried the skis
   p.footPitch = a.slopePitch;
+  p.footRoll = a.across;
+  p.xcStand = 1;
+  riseSide = Math.tan(a.across);
   p.headPitch = -0.2;
 }
 
@@ -234,7 +242,7 @@ function skateLeg(p: Pose, left: boolean, h: number, roll: number): void {
     out = 0.1;
   }
   const side = left ? 1 : -1;
-  lift -= side * roll * (0.1 + 0.8 * Math.sin(out));
+  lift -= side * roll * reachOut(out);
   leg(p, left, tf, lift, heel, out, 0);
 }
 function skate(p: Pose, a: XcPoseIn): void {
@@ -242,7 +250,7 @@ function skate(p: Pose, a: XcPoseIn): void {
   const ph = a.phase % 1;
   const hR = ph * 2,
     hL = (ph * 2 + 1) % 2;
-  p.crouch = 0.13 + 0.04 * Math.cos(ph * Math.PI * 4) + 0.04 * a.tired;
+  p.crouch = 0.13 + 0.04 * Math.cos(ph * Math.PI * 4) + 0.04 * a.tired + 0.3 * Math.abs(riseSide);
   p.torsoPitch = 0.42 + 0.12 * Math.max(0, Math.sin(ph * Math.PI * 4 - 0.6));
   setHip(p);
   const side = Math.sin(ph * Math.PI * 2);
@@ -348,6 +356,7 @@ export function xcPose(out: Pose, an: XcAnim, a: XcPoseIn, dt: number): Pose {
   out.skis = 1;
   out.poles = true;
   out.rootRoll += a.lean;
+  out.edge = a.lean;
   out.torsoRoll += -a.lean * 0.4;
   out.rootY += TRACK_RIDE * Math.max(0, 1 - a.sink * 3);
   return out;

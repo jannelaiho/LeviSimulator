@@ -8,7 +8,7 @@ const out = await build({
     contents: [
       `export { installBody } from "./src/npc/body/mesh.ts";`,
       `export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts";`,
-      `export { F, MODES } from "./src/net/protocol.ts";`,
+      `export { F, MODES, xcToWire } from "./src/net/protocol.ts";`,
       `export { Avatar } from "./src/player/avatar.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
       `export { CharacterBatch } from "./src/npc/rig.ts";`,
@@ -128,7 +128,7 @@ check(
 const SEND_MS = 100;
 const LAG_MS = 60;
 /** The same run as a friend sees it. */
-function seen(gear, ticks) {
+function seen(gear, ticks, steer = 0, vcol = 0) {
   const friend = new M.RemotePlayer(2, "x", { jacket: 1, pants: 1, hat: 1, skin: 1, gear: 1, scale: 1 });
   const batch = new M.CharacterBatch(2, "test");
   let feet = NaN;
@@ -143,7 +143,10 @@ function seen(gear, ticks) {
     if (now - sent >= SEND_MS) {
       sent = now;
       const flags = M.F.hasSkis | gear | (f.grounded ? M.F.grounded : 0);
-      mail.push({ now, wire: [0, Math.round(f.y * 100), Math.round(f.z * 100), 0, M.MODES.indexOf(f.mode ?? "ski"), SPEED * 100, 0, flags, 0, 0, 0, ""] });
+      mail.push({
+        now,
+        wire: [0, Math.round(f.y * 100), Math.round(f.z * 100), 0, M.MODES.indexOf(f.mode ?? "ski"), SPEED * 100, 0, flags, steer * 100, 0, vcol, ""],
+      });
     }
     while (mail.length && mail[0].now + LAG_MS <= now) {
       const m = mail.shift();
@@ -151,7 +154,7 @@ function seen(gear, ticks) {
     }
     batch.begin();
     friend.update(friend.renderTime(now, TICK), TICK, i * TICK, world, eye, batch, false, null);
-    if (friend.cur) drawn.push({ ahead: friend.slope.ahead, d: -friend.cur.z, feet, air: !(friend.cur.flags & M.F.grounded) });
+    if (friend.cur) drawn.push({ ahead: friend.slope.ahead, d: -friend.cur.z, feet, lean: friend.pose.rootRoll, air: !(friend.cur.flags & M.F.grounded) });
   });
   return drawn;
 }
@@ -174,5 +177,25 @@ const waits = seen(0, [...ticks.slice(0, halt), ...Array(180).fill(ticks[halt])]
 check(waits.at(-1).ahead > 0 && waits.at(-1).ahead === waits.at(-60).ahead, "a friend whose game is paused in mid-air keeps their angle");
 const offSkis = seen(0, ticks.slice(0, halt).concat(ticks.slice(halt, halt + 60).map((f) => ({ ...f, mode: "lift" }))));
 check(offSkis.at(-1).ahead === 0, "a friend on a lift does not keep the angle of their last run");
+
+const level = Array.from({ length: 90 }, () => ({ x: 0, y: heightAt(0, 0), z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, grounded: true }));
+const rider = M.newState(0, 0, 7);
+Object.assign(rider.player, { mode: "ski", speed: SPEED });
+rider.stats.hasSkis = true;
+for (const kind of [undefined, "classic"])
+  for (const steer of [1, -1]) {
+    const what = `${kind ? "on cross-country skis" : "on downhill skis"} into a ${steer > 0 ? "right" : "left"} turn`;
+    const me = new M.Avatar();
+    me.heightAt = heightAt;
+    me.xc = kind ? { tech: 0, phase: 0, sink: 0, tired: 0 } : null;
+    rider.stats.xcSkis = kind;
+    level.forEach((f, i) => {
+      Object.assign(rider.player, f, { steer });
+      me.update(rider.player, rider.stats, TICK, 0, i * TICK);
+    });
+    check(me.pose.rootRoll * steer < -0.1, `the player leans ${what}`);
+    const friend = seen(0, level, steer, kind ? M.xcToWire(0, false, 1, 0) : 0).at(-1);
+    check(friend.lean * steer < -0.1, `a friend leans ${what}`);
+  }
 
 if (failed) process.exitCode = 1;

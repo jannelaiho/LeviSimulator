@@ -1,0 +1,5 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Sky lab (dev only)</title><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas><script type="module">// the northern lights take their shape from the wall clock: one moment, so two runs give the same picture
+Date.now = () => Date.UTC(2026, 11, 23, 20);
+import { holdStill } from "/src/debug/holdStill.ts"; import { loadArtStyle } from "/src/art/styles.ts"; holdStill(0); await loadArtStyle(); await import("/src/debug/skyLab.ts");</script></body></html>

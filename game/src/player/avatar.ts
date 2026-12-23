@@ -1,7 +1,7 @@
 import { holdLoad, holdTool, loadPose } from "./loadPose";
 import type { Load } from "../npc/loads";
 import { localFightPose } from "../combat/localPose";
-import { gunPose, throwPose, type GunId } from "../combat/weapons";
+import { gunNeedsBothArms, gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
@@ -13,12 +13,14 @@ import {
   BOARD_SKID_EDGE,
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
+  boardNotOnYet,
   boardUnderArm,
   bootsOnly,
   boardPose,
   equipmentBoardYaw,
   equipmentPose,
   freeHandBusy,
+  holdBoard,
   gaitAir,
   gaitReset,
   gaitTrack,
@@ -231,6 +233,7 @@ export class Avatar {
     this.tows.platter.visible = tow === "platter";
     if (mode !== "walk") gaitReset(this.gt);
     let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, this.slope.ahead, dt, time);
+    if (this.board && this.equipmentOn && this.equipmentT < 1 && st.hasSkis && mode === "ski" && !p.butt) boardNotOnYet(t, this.equipmentT);
     this.loadCode = 0;
     const h = this.hold;
     rate = this.holdPose(t, p, mode, time, rate);
@@ -241,6 +244,7 @@ export class Avatar {
       if (fought != null) {
         rate = fought;
         this.armsUsed = true;
+        t.boardCarry = false;
       }
     }
     if (fallen && this.fall) {
@@ -266,24 +270,30 @@ export class Avatar {
     const ht = t as HandPose;
     ht.held = 0;
     ht.heldTilt = 0;
+    let handAt = 0;
     if (!fallen) {
       const hr = this.hands?.(t, mode, p.yaw, em != null || !!p.clm || !!p.pee || (p.climb ?? 0) > 0.05 || h.busk > 0 || h.throwAt >= 0);
       if (hr != null) {
         rate = Math.max(rate, hr);
         freeHandBusy(t);
+        handAt = ht.heldL ? -1 : 1;
       }
     }
     if (em != null || h.busk > 0 || h.smoke || h.tool || p.pee || this.armsUsed) freeHandBusy(t);
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
-    if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
+    const loaded = this.loadCode !== 0 && em == null && !this.armsUsed && !p.pee;
+    if (loaded) holdLoad(t, this.loadCode);
     if (h.tool && !ht.held && !this.armsUsed && !p.pee) holdTool(t, h.tool);
     if (mode === "drive") this.satKind = this.rideKind;
     if (this.climbing?.moving && !fallen) {
       if (mode === "drive") idlePose(t, time, 5, 0);
       carRidePose(this.satPose, time, 0.9, this.climbing.seat, this.look.scale, this.satKind, this.look.bulk, this.rideSteer);
       this.climbing.pose(t, this.satPose, this.look.scale);
+      t.boardCarry = false;
       rate = 40;
     }
+    if ((em != null && !t.boardLeft) || h.busk > 0 || p.pee) t.boardCarry = false;
+    holdBoard(t, h.cup || h.weapon || h.throwAt >= 0 || handAt > 0, h.smoke || loaded || handAt < 0);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       const { x, z } = this.root.position;
@@ -307,6 +317,8 @@ export class Avatar {
     this.pose.poles = t.poles;
     this.pose.board = t.board;
     this.pose.boardCarry = t.boardCarry;
+    this.pose.boardLeft = t.boardLeft;
+    this.pose.aloft = t.aloft;
     this.pose.sled = t.sled;
     this.pose.cup = t.cup;
     this.pose.shovel = t.shovel;
@@ -380,7 +392,18 @@ export class Avatar {
       xcPose(
         t,
         this.xcAnim,
-        { tech: x.tech, phase: x.phase, lean: this.lean * 0.6, slopePitch, speed: p.speed, time, seed: 0.3, sink: x.sink, tired: x.tired },
+        {
+          tech: x.tech,
+          phase: x.phase,
+          lean: -this.lean * 0.6,
+          slopePitch,
+          across: this.slope.across,
+          speed: p.speed,
+          time,
+          seed: 0.3,
+          sink: x.sink,
+          tired: x.tired,
+        },
         dt,
       );
       if (p.wobble) {
@@ -539,6 +562,7 @@ export class Avatar {
     }
     if (h.gun && h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
       gunPose(t, h.gun, h.aim, h.aimPitch + h.pitchAdj);
+      if (gunNeedsBothArms(h.gun, h.aim)) t.boardCarry = false;
       t.pelvisYaw += h.legYaw;
       t.torsoYaw += h.twist - h.legYaw;
     }

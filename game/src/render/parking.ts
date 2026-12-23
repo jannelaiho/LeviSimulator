@@ -69,7 +69,7 @@ export function setShown(o: THREE.Object3D, on: boolean): void {
 }
 
 function swapRemove(list: THREE.Object3D[], o: THREE.Object3D): boolean {
-  const i = list.indexOf(o);
+  const i = list.lastIndexOf(o);
   if (i < 0) return false;
   const last = list.pop() as THREE.Object3D;
   if (last !== o) list[i] = last;

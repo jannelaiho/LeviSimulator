@@ -25,7 +25,7 @@ const git = (...a) =>
     .toString()
     .trim();
 const name = release.replace(/^(preview|branch)-/, "");
-if (/^v\d/.test(release)) spawnSync("git", ["-C", repo, "fetch", "-q", "origin", "tag", release, "--no-tags"], { stdio: "ignore" });
+if (/^v\d/.test(release)) spawnSync("git", ["-C", repo, "-c", "gc.auto=0", "fetch", "-q", "origin", "tag", release, "--no-tags"], { stdio: "ignore" });
 const found = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "--quiet", `${name}^{commit}`]);
 if (found.status !== 0) {
   console.error(`where: no release or commit "${name}" in this checkout; fetch it first (git fetch origin)`);

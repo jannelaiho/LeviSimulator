@@ -85,7 +85,9 @@ remember_check() {
     printf 'ship-pr: could not note the passed check in %s; another run starts from the beginning\n' "$checked_file" >&2
 }
 merge_check() {
-  github_retry 'fetch main and the branch' git fetch -q "https://github.com/$repo.git" \
+  # git 2.56 cleans up in the background after a fetch, and that deletes a worktree which "git worktree add" (in
+  # merge-check.mjs) is still making; gc.auto=0 stops it.
+  github_retry 'fetch main and the branch' git -c gc.auto=0 fetch -q "https://github.com/$repo.git" \
     "+refs/heads/main:refs/ship-pr/$$/main" "+refs/pull/$pr/head:refs/ship-pr/$$/head" || gh_failed $?
   newest_main=$(git rev-parse "refs/ship-pr/$$/main")
   branch_head=$(git rev-parse "refs/ship-pr/$$/head")

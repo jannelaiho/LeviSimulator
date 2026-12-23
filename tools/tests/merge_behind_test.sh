@@ -60,6 +60,7 @@ case "$*" in
     outage() { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
     if [ -n "${TEST_BASE_MOVES:-}" ] && [ "$(wc -l <"$TEST_PUTS")" -le "$TEST_BASE_MOVES" ]; then
       bash "$LAND_DURING" >&2
+      [ -z "${TEST_THEN:-}" ] || : >"$TEST_MERGED$TEST_THEN"
       echo 'gh: Base branch was modified. Review and try the merge again. (HTTP 405)' >&2
       exit 1
     fi
@@ -147,6 +148,7 @@ status=$(run_merge)
   echo 'FAIL a conflicting branch was not refused' >&2
   exit 1
 }
+[[ $(wc -l <"$TEST_PUTS") -eq 1 ]] || { echo 'FAIL a conflict was sent to GitHub again' >&2; exit 1; }
 [[ $(git --git-dir="$tmp/origin.git" rev-parse main feature) == "$main_before"$'\n'"$feature_before" ]] || {
   echo 'FAIL a refused merge changed main or the branch' >&2
   exit 1
@@ -253,9 +255,10 @@ during() {
 }
 during 1 other.ts 0 2 'Squash-merged PR #42' 'once'
 during 3 other.ts 0 4 'Squash-merged PR #42' 'three times'
-during 4 other.ts 3 4 'GitHub refused the squash merge' 'again and again'
-during 1 shared.ts 3 1 'main changed the same files during the merge: shared.ts (commit' 'the same file'
-LABELLED= during 1 shared.ts 3 1 'main changed the same files during the merge: shared.ts (commit' 'the same file, merged by hand'
+during 4 other.ts 3 4 'because main kept moving; nothing conflicts' 'again and again'
+during 1 shared.ts 3 1 'main changed the same files after the label was added: shared.ts (commit' 'the same file'
+LABELLED= during 1 shared.ts 3 1 'main changed the same files after the label was added: shared.ts (commit' 'the same file, merged by hand'
+TEST_THEN=.closed during 1 other.ts 3 1 'GitHub refused the squash merge' 'the pull request was closed meanwhile'
 printf '%s\n' 'PASS merge asks again when main moved during the merge'
 
 printf '%s\n' 'PASS merge squashes a branch that is only behind main and refuses one that conflicts'

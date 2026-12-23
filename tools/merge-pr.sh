@@ -461,17 +461,18 @@ files_changed() {
   touched=$(git -C "$worktree" -c core.quotePath=false diff --name-only --no-renames "$1" "$2") || return 1
   printf '%s\n' "$touched" | grep -Ev '^$|\.md$|^\.claude/skills/|^docs/' || [ $? = 1 ]
 }
-# refuse_same_files WHEN COMMITS: refuse when one of these commits of main changed a file that the branch changes too.
+# refuse_same_files COMMITS: refuse when one of these commits of main changed a file that the branch changes too.
+# ship-pr.sh, also an older copy on a branch, knows this refusal by its words and labels again.
 refuse_same_files() {
   own_files=$(files_changed "$head_base" "$head_sha") || fail "git could not list the files of the branch"
-  for landed in $2; do
+  for landed in $1; do
     landed_files=$(files_changed "$landed^" "$landed") || fail "git could not list the files of $landed"
     [ -n "$own_files" ] && [ -n "$landed_files" ] || continue
     same_status=0
     same_files=$(printf '%s\n' "$landed_files" | grep -Fx -- "$own_files") || same_status=$?
     [ "$same_status" != 1 ] || continue
     [ "$same_status" = 0 ] || fail "could not compare the files of the branch with those of $landed (exit $same_status, see above)"
-    refuse "main changed the same files $1: $(printf '%s\n' "$same_files" | paste -sd ' ' -) (commit $landed); run tools/ship-pr.sh, which checks the branch with the newest main and adds the label again"
+    refuse "main changed the same files after the label was added: $(printf '%s\n' "$same_files" | paste -sd ' ' -) (commit $landed); run tools/ship-pr.sh, which checks the branch with the newest main and adds the label again"
   done
 }
 checked_main=$main_sha
@@ -481,7 +482,7 @@ if [ -n "$labelled_at" ]; then
   # ship-pr.sh looks at main a few seconds before it adds the label.
   landed_since=$(git -C "$worktree" log --first-parent --since-as-filter="@$((labelled_at - 10))" --format=%H "$checked_main" "^$head_sha") ||
     fail "git could not list what main gained since the label"
-  refuse_same_files 'after the label was added' "$landed_since"
+  refuse_same_files "$landed_since"
 fi
 
 # One commit on main per pull request. GitHub builds it, so it cannot be a fast-forward: the sha makes it
@@ -529,10 +530,12 @@ while ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); do
         newest_main=$(git -C "$worktree" rev-parse origin/main) || fail "git could not read main"
         landed_since=$(git -C "$worktree" log --first-parent --format=%H "$newest_main" "^$checked_main" "^$head_sha") ||
           fail "git could not list what main gained during the merge"
-        refuse_same_files 'during the merge' "$landed_since"
+        refuse_same_files "$landed_since"
         checked_main=$newest_main
         continue
-      fi ;;
+      fi
+      [ "$now_merged" != open ] ||
+        refuse "GitHub refused the squash merge ($put_error) because main kept moving; nothing conflicts, so run tools/ship-pr.sh again, or add the label again" ;;
   esac
   case "$put_error" in
     *'HTTP 405'*|*'HTTP 409'*|*'HTTP 422'*)

@@ -39,7 +39,7 @@ export interface ThingsOptions {
   choice: ChoiceWheel;
   openMap: () => void;
   net?: Net;
-  happenings?: (now: number) => { title: string; place: string; start: number; end: number; surprise?: boolean }[];
+  happenings?: (now: number) => readonly { title: string; place: string; start: number; end: number; surprise?: boolean }[];
 }
 
 interface Board {

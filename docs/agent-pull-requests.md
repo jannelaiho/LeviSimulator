@@ -15,9 +15,17 @@ named blocker written in the pull request. Opening it is not a stopping point. B
 reply, list the open pull requests (`gh api 'repos/{owner}/{repo}/pulls?state=open'`) and act on any
 that has none of these. A draft is no exception: a stalled draft names its blocker in its description.
 
-## Leftovers become issues
+## Fix the change's own faults before merging
 
-Before merging, give every known fault or left-out part of the change its own issue, and link it from the pull
+A fault that the change itself causes, found by the review, a test or a try, is fixed in the same pull request, also
+when the review calls it non-blocking or it is rare. Fix all findings of a review together, add the test that would
+have caught them, and get one review of that delta before `test:pr`. If the delta review finds more small faults, fix those a player
+would meet in normal play; the rest may become issues, so that the rounds end.
+
+## Other leftovers become issues
+
+These get their own issue instead: a fault that was there before the change, a part left out on purpose, and a fault whose
+fix is larger than the change or needs a decision (say which in the issue). File it before merging, and link it from the pull
 request: under **Known issues** in the release notes when a player would notice it, otherwise under **What changed**.
 Write the number after a description, as in `(#N)`, never right after close, fix, resolve, related to or refs: the
 merge and release-note tools act on those words. Search the open issues first and link one that already covers it; else file it with `tools/create_issue.sh`

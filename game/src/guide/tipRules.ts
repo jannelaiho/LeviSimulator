@@ -5,6 +5,8 @@ const MAX_TIPS = 3;
 const NEWCOMER_NIGHT_GAP_S = 240;
 const NEWCOMER_MAX_TIPS = 6;
 
+export const atNight = (h: number): boolean => h >= 18 || h < 6;
+
 export type TipTurn = "none" | "night" | "any";
 
 /** Which tips may come now: a newcomer's nights are short of things to do, so something open at night may come sooner. */

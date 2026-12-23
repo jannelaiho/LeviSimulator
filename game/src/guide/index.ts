@@ -15,9 +15,9 @@ import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type Interaction
 import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
-import { activeEntries, atMark, atNight, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
-import { type EveningAim, eveningOrder } from "./evening";
-import { tipBeats, TipPace, type TipRank } from "./tipRules";
+import { activeEntries, atMark, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
+import { pickTonight, type Tonight } from "./evening";
+import { atNight, tipBeats, TipPace, type TipRank } from "./tipRules";
 import { onTouch } from "../ui/touchTexts";
 
 export interface GuideOptions {
@@ -56,8 +56,6 @@ export interface GuideOptions {
   pb: (board: string) => boolean;
   live: (kind: string) => boolean;
 }
-
-export type Tonight = EveningAim & Pos & Pick<GuideEntry, "id" | "name" | "icon">;
 
 type GuideTarget = { x: number; z: number; label: string; icon: string };
 
@@ -343,16 +341,9 @@ export class Guide {
     body.querySelector<HTMLButtonElement>(".gd-acts button:not([disabled])")?.focus();
   }
 
-  /** One thing worth doing tonight that can still be finished, or null by day. */
   tonight(): Tonight | null {
     const c = this.ctx();
-    if (!atNight(c.hour)) return null;
-    for (const e of eveningOrder(activeEntries(), c)) {
-      const aim = e.evening?.(c);
-      const p = aim && this.posOf(e, c);
-      if (p) return { ...aim, x: p.x, z: p.z, id: e.id, name: e.name, icon: e.icon };
-    }
-    return null;
+    return pickTonight(activeEntries(), c, (e) => this.posOf(e, c));
   }
 
   setWaypoint(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {

@@ -4,6 +4,7 @@ import { ITEMS } from "../sim/items";
 import { CLUB_CLOSE_H, CLUB_OPEN_H } from "../sim/clubs";
 import { season } from "../season";
 import type { GuideCtx, GuideEntry, Pos } from "./catalogue";
+import { atNight } from "./tipRules";
 
 export interface EveningAim {
   title: string;
@@ -54,11 +55,19 @@ export function nextPlace(c: GuideCtx): Pos | null {
   return best;
 }
 
-/** Tonight's candidates in the order they are offered: what the player never did first, another one first each night. */
-export function eveningOrder(entries: readonly GuideEntry[], c: GuideCtx): GuideEntry[] {
+export type Tonight = EveningAim & Pos & Pick<GuideEntry, "id" | "name" | "icon">;
+
+/** One thing that can still be done tonight, or null by day: what the player never did first, and another one first each night. */
+export function pickTonight(entries: readonly GuideEntry[], c: GuideCtx, posOf: (e: GuideEntry) => Pos | null): Tonight | null {
+  if (!atNight(c.hour)) return null;
   const all = entries.filter((e) => e.evening);
   const first = nightOf(c.s.time) % all.length || 0;
   const turned = [...all.slice(first), ...all.slice(0, first)];
-  const fresh = turned.filter((e) => !e.done?.(c));
-  return fresh.length ? fresh : all;
+  const did = (e: GuideEntry): boolean => !!e.done?.(c);
+  for (const e of [...turned.filter((q) => !did(q)), ...turned.filter(did)]) {
+    const aim = e.evening?.(c);
+    const p = aim && posOf(e);
+    if (p) return { ...aim, x: p.x, z: p.z, id: e.id, name: e.name, icon: e.icon };
+  }
+  return null;
 }

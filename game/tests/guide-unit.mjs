@@ -12,10 +12,10 @@ await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { ENTRIES, GROUPS, atMark, atNight } from "./src/guide/catalogue.ts";`,
-      `export { tipTurn, tipBeats, TipPace } from "./src/guide/tipRules.ts";`,
+      `export { ENTRIES, GROUPS, atMark } from "./src/guide/catalogue.ts";`,
+      `export { atNight, tipTurn, tipBeats, TipPace } from "./src/guide/tipRules.ts";`,
       `export { seasonFrame } from "./src/season/index.ts";`,
-      `export { eveningOrder, minutesLeft } from "./src/guide/evening.ts";`,
+      `export { pickTonight, minutesLeft } from "./src/guide/evening.ts";`,
       `export { touchText, namesKey } from "./src/ui/touchTexts.ts";`,
       `export { ACH_BY_ID } from "./src/achievements/catalogue.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
@@ -126,6 +126,7 @@ ok(
     const s = g.newState();
     s.time = (hour < 6 ? 2880 : 1440) + hour * 60;
     s.stats.money = 500;
+    [s.player.x, s.player.z] = square;
     s.achv = { v: 1, seen: {}, night: { g: 1, bars } };
     return ctx({ s, hour, tourSpot: () => ({ x: 7, z: 8 }), coldPost: () => ({ x: 1, z: 1 }), ...over });
   };
@@ -152,16 +153,34 @@ ok(
   ok(spot(by(3, [], disco)).x === disco.door[0] && spot(by(4, [], disco)).x !== disco.door[0], "and to no club after closing time");
   ok(row("cold").evening(at(20)) === null && !!row("cold").evening(at(20, [], { coldNight: () => true })), "the cold hollow only on a still night");
   ok(row("tour.aurora").evening(at(23)) && !row("tour.aurora").evening(at(12)), "the aurora hunt only while it runs");
-  const first = (day, over) => {
+  const tonight = (c) => g.pickTonight(g.ENTRIES, c, (e) => e.at(c))?.id ?? null;
+  const still = { coldNight: () => true };
+  const on = (day, over) => {
     const c = at(20, [], over);
     c.s.time += day * 1440;
-    return g.eveningOrder(g.ENTRIES, c)[0].id;
+    return tonight(c);
   };
-  ok(new Set([first(0), first(1), first(2)]).size === 3, "another thing comes first every night");
-  ok(first(0, { crawlBest: () => 10, pb: (b) => b === "town.cold" }) === "tour.aurora", "what was never done comes before the rest");
-  const late = at(23);
-  const after = at(1);
-  ok(g.eveningOrder(g.ENTRIES, late)[0].id === g.eveningOrder(g.ENTRIES, after)[0].id, "midnight does not change the goal");
+  const didAll = { crawlBest: () => 10, pb: (b) => b === "town.cold", ach: () => true };
+  ok(new Set([on(0, still), on(1, still), on(2, still)]).size === 3, "another thing comes first every night");
+  ok(new Set([0, 1, 2].map((d) => on(d, { ...still, ...didAll }))).size === 3, "also when all have been done before");
+  const noCold = { crawlBest: () => 10, ach: () => true };
+  ok(
+    [0, 1, 2].every((d) => on(d, { ...noCold, ...still }) === "cold"),
+    "what was never done comes before the rest",
+  );
+  ok(
+    [0, 1, 2].every((d) => ["crawl", "tour.aurora"].includes(on(d, noCold))),
+    "but not when it cannot be done tonight",
+  );
+  ok(tonight(at(23)) !== null && tonight(at(23)) === tonight(at(1)), "midnight does not change the goal");
+  ok(tonight(at(17.9)) === null && tonight(at(18)) !== null && tonight(at(12)) === null, "there is no evening goal by day");
+  const sledMoney = at(20);
+  sledMoney.s.stats.money = 30;
+  ok(
+    row("tour.aurora").evening(sledMoney) === null && row("tour.aurora").evening(at(20)).line.includes("€35"),
+    "the aurora hunt asks what the marked sled costs",
+  );
+  ok(row("crawl").tip(at(20), "x") && row("crawl").tip(at(12), "x") === null, "the bar crawl is tipped at night only");
   g.seasonFrame(Date.UTC(2026, 11, 24, 10), 1);
   ok(crawl(at(18)) === null && row("crawl").open(at(18)) === false, "no bar crawl on Christmas Eve");
   g.seasonFrame(Date.UTC(2027, 0, 20, 10), 1);

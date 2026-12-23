@@ -3,7 +3,7 @@ import type { loadWorld } from "../world";
 type World = Awaited<ReturnType<typeof loadWorld>>;
 import type { Places } from "../events/places";
 import type { CrimeSpots } from "../player/crimeSpots";
-import { TOURS, hourOpen, hoursText, type TourId } from "../../../places/levi/content/tours/defs";
+import { AURORA_SLED_EXTRA, TOURS, hourOpen, hoursText, type TourId } from "../../../places/levi/content/tours/defs";
 import { xcNet } from "../sim/xcTrack";
 import { T as SLED_HILL } from "../sledhill/site";
 import { SKIS_KEY } from "../sim/keyNames";
@@ -17,6 +17,7 @@ import { BASE_PAY, JOB_BOARDS, PAY_PER_KM } from "../jobs/rules";
 import { SLED_PRICE } from "../ownsled/rules";
 import { FORT_SLOTS } from "../snowman/fortKeep";
 import { workedBar } from "../sim/crime";
+import { atNight } from "./tipRules";
 import { crawlAim, CRAWL_MOST, type EveningAim, nextPlace } from "./evening";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
@@ -131,7 +132,6 @@ const jobDoors = (c: GuideCtx): Pos[] =>
     return v ? [{ x: v.door[0], z: v.door[1] }] : [];
   });
 const rental = (c: GuideCtx) => venue(c.world, /./, "rental");
-export const atNight = (h: number): boolean => between(h, 18, 6);
 const between = (h: number, a: number, b: number) => (a <= b ? h >= a && h < b : h >= a || h < b);
 const tour = (id: TourId, icon: string, pitch: string): GuideEntry =>
   !TOURS[id]
@@ -166,6 +166,8 @@ const tour = (id: TourId, icon: string, pitch: string): GuideEntry =>
         app: { id: "tours", label: "Book (Safaris)" },
         tip: (c, d) => `${TOURS[id].name} runs until ${String(TOURS[id].to).padStart(2, "0")}:00. The base is ${d}.`,
       };
+
+const AURORA_SLED_PRICE = (TOURS.aurora?.price ?? 0) + AURORA_SLED_EXTRA;
 
 const exceptChristmasEve = (when: string): string => (season().christmasEve ? "Not on Christmas Eve" : when);
 
@@ -300,8 +302,8 @@ export const ENTRIES: GuideEntry[] = [
     ...tour("aurora", "🌌", "Out to the dark lake shore to wait for the northern lights. Nature guarantees nothing."),
     tip: (c, d) => (between(c.hour, 17, 6) && !lightNight(season().sun) ? `The aurora hunt runs tonight until 06:00. The base is ${d}.` : null),
     evening: (c) =>
-      TOURS.aurora && between(c.hour, 17, 5) && !lightNight(season().sun) && c.s.stats.money >= TOURS.aurora.price
-        ? { title: TOURS.aurora.name, line: `Out to the dark lake shore for €${TOURS.aurora.price}. Leaves until 06:00.` }
+      TOURS.aurora && between(c.hour, 17, 5) && !lightNight(season().sun) && c.s.stats.money >= AURORA_SLED_PRICE
+        ? { title: TOURS.aurora.name, line: `Out to the dark lake shore by snowmobile sled, €${AURORA_SLED_PRICE}. Leaves until 06:00.` }
         : null,
   },
   {
@@ -644,7 +646,7 @@ export const ENTRIES: GuideEntry[] = [
     open: (c) => crawlAim(c) !== null,
     done: (c) => c.crawlBest() >= CRAWL_MOST,
     tip: (c, d) => {
-      const n = crawlAim(c)?.n;
+      const n = atNight(c.hour) && crawlAim(c)?.n;
       return n ? `The locals say nobody manages a drink in ${n} places in one night. The nearest is ${d}.` : null;
     },
     evening: crawlAim,

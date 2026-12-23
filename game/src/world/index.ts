@@ -152,7 +152,7 @@ async function fetchWorldAssets(amount?: Amount) {
   const tally = new Tally(PACKED_HEIGHTS ? 2 : 3, amount);
   const [heightBuf, terrainImg, forestBuf, features] = await Promise.all([
     meta.then((m) => fetchHeights(PACKED_HEIGHTS, BASE + m.heightFile, m.heightGrid, tally)),
-    download(BASE + terrainTexture, tally).then((bytes) => loadBytesAsImage(bytes, "image/jpeg")),
+    download(BASE + terrainTexture, tally).then((bytes) => loadBytesAsImage(bytes, "image/webp")),
     download(BASE + forestMask, tally),
     asked,
   ]);

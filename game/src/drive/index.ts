@@ -1201,7 +1201,7 @@ export class DriveSystem {
     const shaky = this.patience.tick(!!this.net?.client.isOnline, paused ? 0 : dt);
     if (c && followRide(r, c, this.net?.remotes.map.get(r.driver)?.nick)) {
       this.rideLostT = 0;
-      if (this.net && !paused && !this.rideOutSent && this.cmds && !keepSeat(r, this.net)) {
+      if (this.net && !this.rideOutSent && this.cmds && !keepSeat(r, this.net) && !paused) {
         this.rideOutSent = true;
         this.cmds.push({ type: "drive", cmd: { a: "hopOut", why: "Somebody else got the seat first." } });
       }

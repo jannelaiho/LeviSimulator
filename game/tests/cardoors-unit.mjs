@@ -695,9 +695,9 @@ for (const [kind, seats] of [
   full.net.rideCar = () => null;
   full.frames(120);
   ok(full.cmds.length === 2 && full.cmds[1].cmd.a === "hopOut", "and on the next ride still gets off when the driver does");
-  const van = board("van", false);
+  const van = board("van", true);
   const { climbIn } = van.drive;
-  ok(!van.cmds.length && van.d.ride.seat === 2, "in a van there is another seat");
+  ok(!van.cmds.length && van.d.ride.seat === 2, "in a van there is another seat, also for a paused player");
   ok(climbIn.moving && climbIn.seat === 2 && climbIn.door === 3, `which one climbs into by the back door on the same side (${climbIn.door})`);
 }
 

@@ -158,6 +158,15 @@ printf '%s\n' "$first_main $branch_head" >.git/ship-pr-checked/7
 git -C "$hub" update-ref refs/heads/main "$first_main"
 MOVES_AFTER_LABEL=1 SECOND_MAIN=$(git -C "$hub" rev-parse refs/next/11) OUTCOME=refuse REFUSALS=1 REFUSAL='Not merged: because main kept moving' KEEP=1 ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$(git -C "$hub" rev-parse refs/next/11) $branch_head --since $first_main" ] || { cat "$CHECKS" >&2; echo 'FAIL the kept check does not count the commits' >&2; exit 1; }
+printf '%s\n' "$first_main $branch_head" >.git/ship-pr-checked/7
+git -C "$hub" update-ref refs/heads/main "$first_main"
+printf '#!/bin/sh\n[ "$1" != rev-list ] || exit 128\nexec "%s" "$@"\n' "$(command -v git)" >"$tmp/bin/git"
+chmod +x "$tmp/bin/git"
+hash -r
+MOVES_AFTER_LABEL=1 OUTCOME=refuse REFUSALS=1 REFUSAL='Not merged: because main kept moving' KEEP=1 ship 0 'MERGED' --confirm
+rm "$tmp/bin/git"
+hash -r
+[ "$(paste -sd' ' "$CHECKS")" = "$second_main $branch_head --since $first_main" ] || { cat "$CHECKS" >&2; echo 'FAIL commits that could not be counted got the shorter check' >&2; exit 1; }
 # More than 10 commits since the last whole check need another one, from where that one ended.
 for landed in 10:--near 11:; do
   git -C "$hub" update-ref refs/heads/main "$first_main"

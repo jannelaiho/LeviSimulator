@@ -30,7 +30,16 @@ const SHOWN = 25;
 
 const importsOf = (text) =>
   [...text.replace(/^\s*(?:import|export) type [^;]*;/gm, "").matchAll(/(?:\bfrom|\bimport|\bURL)\s*\(?\s*["'`]([^"'`\n]+)["'`]/g)].map((m) => m[1]);
-const passedOnBy = (text) => [...text.matchAll(/^\s*export\s+(?:\*|\{[^}]*\})[^;"']*from\s*["']([^"'\n]+)["']/gm)].map((m) => m[1]);
+const passedOnBy = (text) => {
+  const exported = [...text.matchAll(/^\s*export\s*\{([^}]*)\}(?!\s*from)/gm)].flatMap((m) =>
+    [...m[1].matchAll(/(?:^|,)\s*(?!type\s)(\w+)/g)].map((n) => n[1]),
+  );
+  const imported = [...text.matchAll(/^\s*import\s+(?!type\s)([^;"']*?)\s*from\s*["']([^"'\n]+)["']/gm)];
+  return [
+    ...[...text.matchAll(/^\s*export\s+(?:\*|\{[^}]*\})[^;"']*from\s*["']([^"'\n]+)["']/gm)].map((m) => m[1]),
+    ...imported.filter((m) => exported.some((name) => (m[1].match(/\w+/g) ?? []).includes(name))).map((m) => m[2]),
+  ];
+};
 const quotedIn = (text) => [...text.matchAll(/["'`}]([\w@./-]+)["'`]/g)].map((m) => m[1]);
 const namesIn = (text) =>
   [...text.replace(/^\s*#.*$/gm, "").matchAll(/(?:\$\{?\w+\}?\/)?([\w.-]+(?:\/[\w.-]+)*\.(?:sh|mjs|py|yml|json|txt|md))\b/g)].map((m) => m[1]);
@@ -46,7 +55,7 @@ const readerOf = (file) => {
 
 const FOR_ALL_CODE =
   /^\.nvmrc$|^game\/public\/|^(?:game\/src|places)\/(?!.*\.(?:ts|css|md)$)|^game\/(?:worker\/|places\/)?(?:tsconfig[\w.]*|package|package-lock|biome)\.json$|^game\/[^/]+\.(?:jsonc|ts|mjs)$|^game\/tests\/(?:unit|helpers\/(?:shortStacks|ordinaryDay))\.mjs$/;
-const TESTING = /^game\/tests\/(?!e2e\/)/;
+const TESTING = /^game\/tests\//;
 
 /**
  * The tests that depend on a file changed on both sides. `files` lists the merged tree and `read` returns the text of one.
@@ -80,7 +89,7 @@ export function testsForBoth(files, read, ours, theirs, near = false) {
     for (const f of seen) for (const n of next(f)) seen.add(n);
     return seen;
   };
-  // An index file that only passes a file on does not hide who uses it.
+  // A file that passes on what it imports does not hide who uses it.
   const passes = (file) => {
     if (!passedOn.has(file)) {
       const names = present.has(file) && file.endsWith(".ts") ? passedOnBy(read(file)) : [];

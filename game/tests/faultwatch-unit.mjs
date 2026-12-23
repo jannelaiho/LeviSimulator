@@ -51,9 +51,10 @@ const ok = (c, m) => {
 
 // the page's inline script: what stops the game's own scripts from starting
 const inline = readFileSync(new URL("../index.html", import.meta.url), "utf8").match(/<script>([\s\S]*?)<\/script>/)[1];
-function page({ host = "game.example", search = "", optOut = null, resources = [] } = {}) {
+function page({ host = "game.example", search = "", optOut = null, resources = [], opened = "navigate", files = "{a}", live = "<p>{a}" } = {}) {
   const sent = [];
   const nodes = {};
+  const reloads = [];
   const node = (k) => (nodes[k] ??= { hidden: true, textContent: "", addEventListener() {} });
   let onError;
   class ErrorEvent {
@@ -73,23 +74,46 @@ function page({ host = "game.example", search = "", optOut = null, resources = [
     addEventListener: (_, fn) => (onError = fn),
     document: {
       getElementById: () => ({ querySelector: node }),
-      querySelector: (q) => (q.startsWith("meta") ? { content: "v1.2.3" } : node(q)),
+      querySelector: (q) => (q.startsWith("meta") ? { content: "v1.2.3" } : q.includes("importmap") ? files && { textContent: files } : node(q)),
     },
-    location: { hostname: host, origin: `https://${host}`, search, reload() {} },
+    location: { hostname: host, origin: `https://${host}`, search, reload: () => reloads.push(1) },
     localStorage: { getItem: () => optOut },
+    fetch: async () => (live === null ? Promise.reject(new Error("offline")) : { ok: true, text: async () => live }),
     navigator: { sendBeacon: (url, blob) => sent.push([url, JSON.parse(blob.text).x[0]]) },
-    performance: { getEntriesByType: () => resources },
+    performance: { getEntriesByType: (type) => (type === "navigation" ? [{ type: opened }] : resources) },
   });
-  return { sent, nodes, window, fail: (o) => onError(o), broke: (o) => onError(new ErrorEvent({ target: {}, ...o })) };
+  return { sent, nodes, reloads, window, fail: (o) => onError(o), broke: (o) => onError(new ErrorEvent({ target: {}, ...o })) };
 }
+const scriptFails = (p) => p.fail({ target: { tagName: "SCRIPT", src: "https://game.example/assets/index-Xy12Cd34.js" } });
+const settled = () => new Promise((done) => setTimeout(done, 5));
 {
   const p = page({ resources: [{ name: "https://game.example/assets/sim-Ab12Cd34.js", responseStatus: 404 }] });
-  p.fail({ target: { tagName: "SCRIPT", src: "https://game.example/assets/index-Xy12Cd34.js" } });
+  scriptFails(p);
   ok(
     p.sent.length === 1 && p.sent[0][0] === "/api/ev" && p.sent[0][1].m === "did not load: sim.js" && p.sent[0][1].b === "v1.2.3",
     "a script that did not load is reported by the file that was missing",
   );
   ok(p.nodes.button.hidden === false, "and the player gets the button to try again");
+}
+for (const [what, o, times] of [
+  ["whose files a release took away while it loaded opens itself again", { live: "<p>{b}" }, 1],
+  ["that was opened again already does not reload for ever", { live: "<p>{b}", opened: "reload" }, 0],
+  ["that is still the one on the server is left alone", {}, 0],
+  ["without a network is left alone", { live: null }, 0],
+  ["that names no files, as on a dev server, is left alone", { files: null, live: "<p>{b}" }, 0],
+]) {
+  const first = page(o);
+  scriptFails(first);
+  const later = page(o);
+  later.window.firstLoadFailed();
+  await settled();
+  ok(first.reloads.length === times && later.reloads.length === times, `a page ${what}`);
+}
+{
+  const p = page({ live: "<p>{b}" });
+  p.window.firstLoadFailed("This browser could not start the graphics.");
+  await settled();
+  ok(!p.reloads.length, "a fault that no new release mends does not open the page again");
 }
 {
   const p = page();

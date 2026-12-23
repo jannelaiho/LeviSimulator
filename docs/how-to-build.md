@@ -124,7 +124,7 @@ One Worker serves the static game and the API; Durable Objects hold state. It ru
 - **One Durable Object per room.** Each player opens one WebSocket to `/api/ws?room=…`. The room keeps the roster, a shared world clock, chat history and events. A full room answers with the next room's name.
 - **Global objects** for a photo feed, high scores and anonymous stats.
 - **Hibernation API.** The room uses `acceptWebSocket` and an auto-response for `ping`, so idle rooms sleep and cost nothing.
-- **Compact JSON messages.** Each message is an array whose first element is a one-letter tag, for example `["s", ...state]` for position at up to 15 per second, batched back by the server at about 10 Hz with only changed players.
+- **Compact JSON messages.** Each message is an array whose first element is a one-letter tag, for example `["s", ...state]` for position at up to 15 per second, passed on at once in a small room, and batched at about 10 Hz with only changed players in a larger one (a pending timer keeps the server awake, which the free plan limits).
 - **The server trusts nobody.** Every field of every message is validated and rate-limited in the room, and the server never relays a value it did not check. Rules both sides enforce live in a shared module that imports no DOM or three.js, with a unit test.
 - **Voice** is relayed only, never recorded, and the microphone opens only when the player acts.
 

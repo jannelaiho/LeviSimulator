@@ -13,9 +13,15 @@ export function pagePolicy(): Plugin {
   return {
     name: "page-policy",
     apply: "build",
-    transformIndexHtml: {
-      order: "post",
-      handler: (html) => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: policyFor(html) }, injectTo: "head-prepend" }],
+    enforce: "post",
+    // Vite puts its import map into the page after every transformIndexHtml hook, so the policy is written last of all.
+    generateBundle(_, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type !== "asset" || !file.fileName.endsWith(".html")) continue;
+        const html = String(file.source);
+        const policy = `<meta http-equiv="Content-Security-Policy" content="${policyFor(html).replaceAll("'", "&#39;")}">`;
+        file.source = html.replace(/<head>/, (head) => `${head}\n    ${policy}`);
+      }
     },
   };
 }

@@ -111,6 +111,8 @@ export default async ({ A, lib }) => {
 
 **Scripted walks.** Software WebGL frames are slow, so a walk that teleports the player once per wall-clock tick covers less ground than it appears to, and a straight line to a door is often blocked by a building. Step the walk by the game's own dt: set the position or input, `await simWait(page, seconds)` (it counts sim ticks, not wall time), and repeat in short hops along a path that goes around buildings, checking the position after each hop.
 
+**The ski bus in a simulated day.** `__levi.join.bus` is the bus line: `debug()` gives its stops, timetable and coaches. It follows the shared clock, so a day stepped faster than real time replaces that clock and steps the bus beside the villagers (`bus.clock = () => T`, then per step `T += dt; npcs.update(dt, …); bus.update(dt, state)`, with `dt` under 1 s) and puts it back at the end (`delete bus.clock`). A bus that is not stepped stands in the road and holds up all traffic.
+
 **Workers on 4 cores.** Use 1 worker (the default on software WebGL). Two workers doubled CPU use, slowed every test and ran the container out of memory, so the run was no faster.
 
 **Shortened timers in tests.** The test Worker (`FEED_DEBUG=1`, set by `tools/run-e2e.sh`) keeps a dropped player's slot for 6 s instead of `RESUME_GRACE_MS` (30 s); `reconnect` waits on that. Add other test-only shortenings the same way, gated on `feedDebug(env)`, never on a client query. A shader or profile cache does not help: logic tests compile shaders only for `shot()` frames, and `chromium.launch` cannot take a persistent profile.

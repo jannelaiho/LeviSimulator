@@ -10,7 +10,7 @@ const NOT_IN_WORD = String.raw`(?<![\p{L}\p{N}_'’.&°-])`;
 const END = String.raw`(?![\p{L}\p{N}_'’&]|-\p{L})`;
 const word = (re: string, flags = "g"): RegExp => new RegExp(NOT_IN_WORD + re + END, `${flags}u`);
 
-const PHRASES: [RegExp, string][] = [
+export const PHRASES: [RegExp, string][] = [
   [/Space \/ F \/ <b>Click<\/b> on the pulse/g, "PULL on the pulse"],
   [/Mouse \/ WASD aim · <b>Click<\/b> \/ F \/ Space throw/g, "Drag to aim · THROW"],
   [/Tap W\/Space on the beat to jig/g, "Tap JIG on the beat"],
@@ -25,11 +25,7 @@ const PHRASES: [RegExp, string][] = [
   [/Thumb throttle is W\. Brake is S\./g, "GAS is the throttle. BRAKE is the brake."],
   [/W kick, Shift run/g, "stick forward: kick, all the way: run"],
   [/then hold S backflip · W frontflip · A\/D spin/g, "then stick back: backflip · forward: frontflip · sideways: spin"],
-  [/\bthen E(?=$| near)/g, "then tap E"],
   [/ ?\((?:E|M|P)\)/g, ""],
-  [/Shift\+LMB: throw/g, "THROW: throw"],
-  [/\bLMB: throw/g, "THROW: throw"],
-  [/with LMB\b/g, "with the HIT button"],
   [/\bHit back with F\b/g, "Hit back with the Hands button"],
   [/\bLMB\b/g, "HIT"],
   [/\bRMB aim\b/g, "AIM to aim"],

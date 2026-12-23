@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { build } from "./helpers/build.mjs";
 
 const out = await build({
@@ -8,7 +9,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { touchText, onTouch, namesKey } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { touchText, onTouch, namesKey, PHRASES } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (c, m) => {
@@ -38,7 +39,6 @@ const known = [
   ["Hold T to talk.", "Hold TALK to talk."],
   ["Hold I to draw it.", "In the menu, open Gear and emotes to draw it."],
   ["Sit down on a slope (Shift+C) and slide next to a rival", "Sit down on a slope (Butt-slide, under Gear and emotes in the menu) and slide next to a rival"],
-  ["LMB: swing · Shift+LMB: throw.", "HIT: swing · THROW: throw."],
   ["Pekka punched you! Hit back with F.", "Pekka punched you! Hit back with the Hands button."],
   ["Walk up to the sign and press <b>E</b> to sing.", "Walk up to the sign and tap the action button to sing."],
   ["<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · <b>Esc</b> give up", "PULL on the pulse"],
@@ -54,6 +54,18 @@ for (const [from, to] of known) {
   ok(!namesKey(got) && touchText(got) === got, "  names no key and stays as it is the second time");
   ok(onTouch(from) === from, "  and is unchanged without a touch screen");
 }
+const written = ["src", "../places"]
+  .flatMap((dir) => readdirSync(dir, { recursive: true }).map((f) => `${dir}/${f}`))
+  .filter((f) => /\.(ts|json)$/.test(f) && !f.endsWith("ui/touchTexts.ts"))
+  .map((f) => readFileSync(f, "utf8"))
+  .join("\n");
+const keyTagsOff = written.replace(/<(b|kbd)>((?:Hold |Press )?(?:[A-Z]|Space|Shift|Esc|Enter|Tab|WASD))<\/\1>/g, "$2");
+const builtAtRunTime = ["<b>1</b> choose", "Press Enter to chat"];
+for (const [re] of PHRASES)
+  ok(
+    [written, keyTagsOff, ...builtAtRunTime].some((t) => t.search(re) >= 0),
+    `a text of the game still says ${re.source} (reworded? then reword its line in PHRASES too)`,
+  );
 ok(touchText("Space on the kick.", "Kick") === "KICK button on the kick.", "the jump button goes by what it says now");
 for (const t of [
   "APRÈS! −5°C",

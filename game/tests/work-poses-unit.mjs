@@ -3,7 +3,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export { LOAD, LOADS } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
+    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -24,7 +24,13 @@ const ok = (c, m) => {
 };
 const finite = (p) => Object.values(p).every((v) => typeof v !== "number" || Number.isFinite(v));
 
-const shared = { "the near end of a saw": M.SAW_EMOTE, "the far end of a saw": M.SAW_FAR_EMOTE, "pushing a car": M.PUSH_EMOTE };
+const shared = {
+  "the near end of a saw": M.SAW_EMOTE,
+  "the far end of a saw": M.SAW_FAR_EMOTE,
+  "pushing a car": M.PUSH_EMOTE,
+  "drilling a hole": M.DRILL_EMOTE,
+  "aiming at mölkky pins": M.MOLKKY_EMOTE,
+};
 for (const [what, id] of Object.entries(shared)) {
   const flags = M.emoteToBits(id) | 5;
   ok(
@@ -42,7 +48,7 @@ for (const [load, id] of Object.entries(M.LOAD_EMOTE)) {
     `carrying ${load} round-trips on the second page only`,
   );
 }
-ok(new Set([...Object.values(shared), ...Object.values(M.LOAD_EMOTE)]).size === 6, "every kind of work has its own id");
+ok(new Set([...Object.values(shared), ...Object.values(M.LOAD_EMOTE)]).size === 8, "every kind of work has its own id");
 ok(M.loadOfEmote(0) === null && M.loadOfEmote(M.PUSH_EMOTE) === null, "other emotes carry nothing");
 
 ok(Math.abs(M.sawSlide(0) + M.sawSlide(M.STROKE)) < 1e-9 && M.sawSlide(0) > 0.2, "the saw stands at its ends exactly when a press counts");
@@ -66,6 +72,52 @@ for (const board of M.JOB_BOARDS) {
   p.held = 3;
   M.holdLoad(p, M.LOAD.pizzas);
   ok(p.held === 3, "a drink on its way to the mouth stays in the hand");
+}
+
+{
+  const who = 77;
+  const p = M.newPose();
+  const seen = (id, now) => M.remoteEmote(who, id ? M.emoteToBits(id) | 5 : 5, p, 3, false, now);
+  seen(M.DRILL_EMOTE, 0);
+  ok(M.toolInHand(who) === M.TOOL.auger, "a friend drilling holds the drill");
+  seen(M.GAME_EMOTE, 3);
+  ok(M.toolInHand(who) === M.TOOL.fishingRod && p.hipL > 1, "then sits down with the rod");
+  seen(M.MOLKKY_EMOTE, 5);
+  const back = p.shR;
+  ok(M.toolInHand(who) === M.TOOL.molkkyStick && back < 0, "a friend aiming holds the stick behind them");
+  seen(0, 6);
+  seen(0, 6.2);
+  ok(M.toolInHand(who) === 0 && p.shR > 0.8, "the stick leaves the hand and the arm swings through");
+  ok(seen(0, 7) === 3, "and then the friend stands as before");
+  ok(
+    [M.TOOL.auger, M.TOOL.molkkyStick, M.TOOL.fishingRod].every((c) => M.LOADS[c]),
+    "every tool can be drawn",
+  );
+}
+{
+  const p = M.newPose();
+  M.molkkyAimPose(p, 0, 2, 0.1);
+  const soft = p.shR;
+  M.molkkyAimPose(p, 0, 2, 0.9);
+  ok(p.shR < soft, "a harder throw is drawn further back");
+  M.drillPose(p, 0, 0, 0, 1, 1);
+  const upright = p.torsoPitch;
+  M.drillPose(p, 0, M.DRILL_DEEP, 0, 1, 1);
+  ok(p.torsoPitch > upright && finite(p), "the back bends as the drill goes down");
+}
+{
+  const p = M.newPose();
+  const run = { lean: 0, brake: 0, kick: -1, running: false, speed: 5, dist: 0, time: 0 };
+  for (const o of [run, { ...run, brake: 1 }, { ...run, lean: 1 }, { ...run, running: true }]) {
+    M.mushPose(p, o);
+    ok(finite(p) && p.fistL === 0.9 && p.fistR === 0.9, `both hands close on the handlebar (${JSON.stringify(o).slice(1, 45)})`);
+  }
+  const ride = { speed: 2, lean: 0, brake: 0, flat: false, back: false, time: 0, seed: 0 };
+  for (const kind of [0, 1]) {
+    const q = M.riderPose(M.newPose(), { ...ride, kind });
+    ok(finite(q) && q.fistL > 0.3 && q.shL < 1, `a slow rider holds on to the ${kind ? "tube" : "toboggan"}`);
+  }
+  ok(M.riderPose(M.newPose(), { ...ride, kind: 1, speed: 14 }).shL > 2, "a fast one on a tube throws both arms up");
 }
 
 for (const side of [false, true]) {

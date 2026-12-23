@@ -910,7 +910,7 @@ export class ToursGlue {
         this.endHusky(s, false, "The dogs went home without you. Kaisa has seen worse. Not much worse.");
       return;
     }
-    const back = r.running ? 1.75 : SLED.footZ;
+    const back = r.running ? SLED.runZ : SLED.footZ;
     this.pin(s, r.x + Math.sin(r.yaw) * back, r.z + Math.cos(r.yaw) * back, r.yaw);
     if (r.phase === "finish" && r.v < 0.05 && r.s >= this.sites.husky.loop.len - 2) this.endHusky(s, true);
   }

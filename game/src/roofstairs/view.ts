@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { stepsIn } from "../npc/body/steps";
 import { LOW_END } from "../ui/device";
 import { Chunked, type MeshBuilder, Proto } from "../world/mesh";
 import type { RoofInfo } from "../world/roofs";
@@ -9,7 +10,6 @@ export const RANGE = 650;
 export const RANGE_LOW = 280;
 const RUNG = 0.3;
 const ROOF_RUNG = 0.4;
-const STEP_RISE = 0.18;
 
 const STEEL = new THREE.Color("#9aa1a8");
 const DARK = new THREE.Color("#6b7178");
@@ -114,7 +114,7 @@ export class RoofStairsView {
         post(D, d, yD);
         post(D + L, d, yE);
       }
-      const n = Math.max(2, Math.round(a.rise / STEP_RISE));
+      const n = stepsIn(a.rise);
       for (let i = 1; i < n; i++) {
         const s = D + (L * i) / n,
           y = yD + ((yE - yD) * i) / n;

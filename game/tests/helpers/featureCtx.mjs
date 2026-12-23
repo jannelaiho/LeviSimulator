@@ -22,7 +22,7 @@ export const anything = (own = {}) =>
 export const fakeContext = (own) => new Proxy(own, { get: (t, k) => (k in t || !/^on[A-Z]/.test(String(k)) ? t[k] : () => {}) });
 
 /** Bundles modules (paths from `game/`), with a stand-in browser. Returns their exports and the storage. */
-export async function loadFeature(contents) {
+export async function loadFeature(contents, options = {}) {
   const storage = memStorage();
   installBrowserStubs({ storage });
   const out = await build({
@@ -34,6 +34,7 @@ export async function loadFeature(contents) {
     loader: { ".glsl": "text", ".css": "text" },
     write: false,
     logLevel: "silent",
+    ...options,
   });
   const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
   return { M, storage };

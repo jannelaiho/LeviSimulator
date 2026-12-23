@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { installBody } from "./helpers/body.mjs";
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
@@ -6,6 +7,7 @@ installBrowserStubs();
 const out = await buildArt({
   define: { "import.meta.env": '{"DEV":false}' },
   contents: `
+export { installBody } from "./src/npc/body/mesh.ts";
 export { makeLayout, makeCollider } from "./src/interiors/layout.ts";
 export { InteriorLife } from "./src/interiors/life.ts";
 export { buildInterior } from "./src/interiors/build.ts";
@@ -14,6 +16,7 @@ export { newPose, NUMERIC_POSE_KEYS } from "./src/npc/rig.ts";
 export * as THREE from "three";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBody(M);
 const { venues } = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
 
 let bad = 0;

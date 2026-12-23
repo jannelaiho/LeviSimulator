@@ -1,3 +1,4 @@
+import { installBody } from "./helpers/body.mjs";
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
@@ -5,6 +6,7 @@ installBrowserStubs();
 const out = await buildArt({
   define: { "import.meta.env": '{"DEV":false}' },
   contents: `
+export { installBody } from "./src/npc/body/mesh.ts";
 export * from "./src/interiors/band.ts";
 export { buildInterior } from "./src/interiors/build.ts";
 export { makeLayout } from "./src/interiors/layout.ts";
@@ -15,6 +17,7 @@ export * as K from "./src/npc/skeleton.ts";
 export * as THREE from "three";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBody(M);
 const { K, THREE } = M;
 
 let bad = 0;

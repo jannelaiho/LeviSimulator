@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { looksOf, pausedLine } from "./e2e/helpers/playerLooks.mjs";
@@ -120,7 +120,9 @@ end();
 await soon(1);
 assert.equal(limit.line(), null);
 
-const clockFile = path.join(mkdtempSync(path.join(tmpdir(), "levi-clock-")), "clock");
+const clockDir = mkdtempSync(path.join(tmpdir(), "levi-clock-"));
+process.on("exit", () => rmSync(clockDir, { recursive: true, force: true }));
+const clockFile = path.join(clockDir, "clock");
 writeFileSync(clockFile, "0\n");
 const clock = shiftedClock(clockFile);
 await assert.rejects(clock.set("not a time", []), /not a time/);

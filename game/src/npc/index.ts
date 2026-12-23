@@ -11,7 +11,7 @@ import { Bears } from "./bear";
 import { MooseHerd, type Moose } from "./moose";
 import { ForestLife, FOREST_LIFE, type AnimalKind, type SceneKind } from "./forestLife";
 import { LiftRiders } from "./riders";
-import { CharacterBatch } from "./rig";
+import { CharacterBatch, type OnDrawn } from "./rig";
 import { Rng } from "./rng";
 import { Skiers } from "./skiers";
 import { ambientLine, Bubbles, lineFor, ROLE_LABEL, roleName, type Role } from "./talk";
@@ -117,6 +117,9 @@ export class NpcSystem {
   readonly extras: ((c: Ctx) => void)[] = [];
   setSinkAt(fn: ((x: number, y: number, z: number) => number) | null): void {
     this.batch.sinkAt = fn;
+  }
+  setOnDrawn(fn: OnDrawn): void {
+    this.batch.onDrawn = fn;
   }
 
   constructor(scene: THREE.Scene, world: World, overlayParent: HTMLElement, seed = 1) {

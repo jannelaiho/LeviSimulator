@@ -1,3 +1,4 @@
+import { installBody } from "./helpers/body.mjs";
 import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 installStorageStub();
 installBrowserStubs();
@@ -5,6 +6,7 @@ const { bundleWorld } = await import("./helpers/world.mjs");
 const { FriendScreen, friendClock } = await import("./helpers/friend.mjs");
 const { toSurface } = await import("./helpers/surface.mjs");
 const g = await bundleWorld(`
+export { installBody } from "./src/npc/body/mesh.ts";
 export { RemotePlayers, remoteCarModel } from "./src/net/remotes.ts";
 export { rideCode } from "./src/net/protocol.ts";
 export { newPose } from "./src/npc/rig.ts";
@@ -15,6 +17,7 @@ export { makeVehicleModel } from "./src/drive/models.ts";
 export { vehicleShape } from "./src/drive/vehicleLook.ts";
 export * as THREE from "three";
 `);
+installBody(g);
 const { THREE } = g;
 const { Euler, Matrix4, Object3D, Quaternion, Vector3 } = THREE;
 

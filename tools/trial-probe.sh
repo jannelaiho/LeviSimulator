@@ -1,6 +1,6 @@
 #!/bin/bash
 H=https://$1-levi-simulator.rotsi.workers.dev
-D=game/public/trial
+D=game/public/trial; mkdir -p $D/plain; brotli -dc $D/br/x.js > $D/plain/x.js
 for round in 1 2; do for p in plain br brnt; do for e in br gzip zstd identity "gzip, deflate, br, zstd" none; do
 if [ "$e" = none ]; then a=(-H 'accept-encoding:'); else a=(-H "accept-encoding: $e"); fi
 rm -f o h; code=$(curl -sS -D h -o o -w '%{http_code}' "${a[@]}" $H/trial/$p/x.js)

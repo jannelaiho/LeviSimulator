@@ -45,7 +45,7 @@ const player = (id, { old = false, online = true } = {}) => {
   const p = { id, old, s: g.newState(0, 0), commands: [], film: false, bus: { riding: null }, tours: { riding: false }, online };
   const list = [];
   p.net = { selfId: id, holdSend: false, client: { isOnline: online }, remotes: { list } };
-  p.helis = { nearestLanded: () => (p.heli ? 9 : -1), pose: (n) => (n === 9 ? p.heli : null) };
+  p.helis = { landedNear: (_x, _z, _r, out) => p.heli && out.push(p.heli) };
   const handles = { heliFly: { remotes: p.helis }, net: p.net, tours: p.tours, join: { bus: p.bus }, airport: { away: () => p.film } };
   g.sideBySide.mount({
     simWorld,
@@ -257,7 +257,7 @@ for (const [name, out] of [
   ok(gap(ps) === 0, "nobody is moved out of a helicopter's seat");
   for (const p of ps) {
     delete p.s.heliRide;
-    Object.assign(p.s.player, { x: heli.x + 3.4, y: world.heightAt(heli.x + 3.4, heli.z), grounded: true });
+    Object.assign(p.s.player, { x: heli.x - 3.4, y: world.heightAt(heli.x - 3.4, heli.z), yaw: 0, grounded: true });
   }
   run(3);
   ok(gap(ps) >= g.TOUCHING_M, `three put down beside a friend's helicopter stand apart (${gap(ps).toFixed(2)} m)`);

@@ -170,9 +170,7 @@ function groundOf(ctx: AppContext, s: SimState, from: Place, roadToo: boolean): 
     const c = newest(r);
     if (c?.mode === "drive") cars.push(c);
   }
-  const helis = ctx.maybe("heliFly")?.remotes;
-  const heli = helis?.pose(helis.nearestLanded(from.x, from.z, HELI_NEAR_M));
-  if (heli) cars.push({ x: heli.x, z: heli.z });
+  ctx.maybe("heliFly")?.remotes.landedNear(from.x, from.z, HELI_NEAR_M, cars);
   // a parked car's own yard counts as taken, and whoever got out of it stands there
   const inYard = inTakenSpot(from.x, from.z);
   // whoever has just got out stands within the circle already, and may only move away from the vehicle

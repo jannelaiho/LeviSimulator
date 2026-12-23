@@ -114,6 +114,26 @@ for (const kind of ["car", "van", "snowmobile", "taxi"]) {
   cars.sweep();
   cars.sweep();
   ok(!shade.visible, "no patches are left when the last car is gone");
+
+  let mine = false;
+  const pass = (n) => {
+    for (let i = 0; i < n; i++) cars.sweep(1 / 60, () => mine);
+  };
+  cars.sweep();
+  draw(1);
+  cars.leave(1);
+  pass(30);
+  ok(cars.count === 1 && shade.count === 1, "a car its driver has just left still stands there");
+  mine = true;
+  pass(1);
+  ok(cars.count === 0, "until my own copy of it stands there");
+  mine = false;
+  draw(1);
+  cars.leave(1);
+  draw(1);
+  cars.leave(1);
+  pass(100);
+  ok(cars.count === 0, "and it does not wait for ever");
 }
 
 console.log(bad ? `${bad} FAILED` : "ALL OK");

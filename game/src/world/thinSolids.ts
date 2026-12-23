@@ -145,9 +145,9 @@ export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[
   }
   return n;
 }
-function dynPush(thrown: boolean): void {
+function dynPush(thrown: boolean, from = 0, to = dynLists.length): void {
   const withHeights = Number.isFinite(pv[3]);
-  for (let di = 0; di < dynLists.length; di++) {
+  for (let di = from; di < to; di++) {
     const l = dynLists[di];
     const hs = withHeights ? dynHeights[di] : undefined;
     const tops = thrown && withHeights ? dynTops[di] : undefined;
@@ -216,6 +216,19 @@ export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: num
   pos.x = pv[0];
   pos.z = pv[1];
   return true;
+}
+
+export function touchesSolidOf(owner: string, x: number, z: number, r: number): boolean {
+  const di = dynOwners.indexOf(owner);
+  if (di < 0) return false;
+  pv[0] = x;
+  pv[1] = z;
+  pv[2] = r;
+  pv[3] = NaN;
+  pv[4] = 0;
+  phit = false;
+  dynPush(false, di, di + 1);
+  return phit;
 }
 const trunkCb = (tx: number, tz: number, tr: number): void => {
   const dx = pv[0] - tx,

@@ -62,6 +62,22 @@ links_issue() {
     | test("(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?|related to|refs):?[ \\t]+#[0-9]+"; "i"))' >/dev/null
 }
 
+# pulls_with_head REPO N...: the numbers whose head GitHub can give. One without is named, since one missing head makes git fetch none of them.
+pulls_with_head() {
+  heads_repo=$1
+  shift
+  [ "$#" -gt 0 ] || return 0
+  heads=$(github_retry 'list the heads of the open pull requests' git ls-remote "https://github.com/$heads_repo.git" \
+    $(printf 'refs/pull/%s/head ' "$@")) || return $?
+  for n in "$@"; do
+    if printf '%s\n' "$heads" | cut -f 2 | grep -Fqx "refs/pull/$n/head"; then
+      printf '%s\n' "$n"
+    else
+      printf '%s: GitHub has no head for pull request %s, so it is left out\n' "${GH_LIST_WHO:-gh-list}" "$n" >&2
+    fi
+  done
+}
+
 # doc_path PATH: a Markdown file that is not an agent rule. Changing one, or resolving a conflict in it, keeps the review and the test:pr record.
 doc_path() {
   case "$1" in

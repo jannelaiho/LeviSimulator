@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { search: "", hash: "", href: "http://localhost/" };

@@ -39,8 +39,8 @@ Testing comes in four tiers. Each stage runs its tier once:
 | T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | a release made by hand, when the owner asks for it |
 | T3 | the full e2e suite | only when the owner asks for it |
 
-Run one unit test with `npm run test:unit -- <part of its name>`, not `node tests/<name>-unit.mjs`: run directly, a crash
-prints the whole base64 bundle and buries the error. Judge a run by its exit code: a test that crashes halfway has printed only PASS lines, so a search for FAIL
+Run one unit test with `npm run test:unit -- <part of its name>`, not `node tests/<name>-unit.mjs`: run directly, it uses
+today's date. Take `build` from `tests/helpers/build.mjs`, not from `esbuild`, so that a crash prints a short stack. Judge a run by its exit code: a test that crashes halfway has printed only PASS lines, so a search for FAIL
 looks clean.
 
 The unit tests run as if it were an ordinary day, 20 January 2027, because the game follows the real calendar.

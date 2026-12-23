@@ -1,4 +1,4 @@
-// Preloaded by unit.mjs. Tests import their bundle as a data: URL, and an error's stack repeats all of it on every line,
+// Preloaded by unit.mjs, and imported by build.mjs for a test that is run by itself. Tests import their bundle as a data: URL, and an error's stack repeats all of it on every line,
 // megabytes long: Node's own report of a crash is cut off before the message, and a logged one before the lines after it.
 import { inspect } from "node:util";
 

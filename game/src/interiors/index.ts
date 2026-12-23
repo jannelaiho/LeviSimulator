@@ -80,6 +80,8 @@ export interface InteriorOptions {
   hooks: InteriorHooks;
   outdoorBubbles?: { clear(): void };
   playerLook?: () => Look | undefined;
+  /** Builds the shaders of everything in a scene ahead of its first picture. */
+  warm?: (scene: THREE.Scene) => Promise<void>;
 }
 
 type ITarget =
@@ -597,6 +599,7 @@ export class InteriorSystem {
     this.buildLoad ??= import("./build").then(
       (m) => {
         this.buildFn = m.buildInterior;
+        if (!this.busy && !this.built.size) void this.warmRooms(m.roomSample);
       },
       (err) => {
         console.warn("the code of the rooms did not load", err);
@@ -605,6 +608,23 @@ export class InteriorSystem {
       },
     );
     return this.buildLoad;
+  }
+
+  /** The shaders nearly all rooms share, so the first door does not wait for them. */
+  private async warmRooms(roomSample: () => THREE.Group): Promise<void> {
+    try {
+      const sample = roomSample();
+      this.scene.add(sample);
+      let built: Promise<void> | undefined;
+      try {
+        built = this.o.warm?.(this.scene);
+      } finally {
+        this.scene.remove(sample);
+      }
+      await built;
+    } catch (err) {
+      console.warn("the shaders of the rooms were not built ahead", err);
+    }
   }
 
   private ensureBuilt(id: string): BuiltInterior | null {

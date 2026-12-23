@@ -447,7 +447,7 @@ export class Graphics {
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);
     const gk = outdoor ? this.grade : INDOOR_KEY;
     const fog = scene.fog as THREE.Fog | null;
-    if (outdoor && fog) limitSight(fog.far);
+    limitSight(outdoor && fog ? fog.far : Number.POSITIVE_INFINITY);
     const screen = this.artScreen();
     if (screen) {
       this.showArt(scene, camera, outdoor);

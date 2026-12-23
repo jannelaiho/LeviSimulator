@@ -21,6 +21,7 @@ import { LAMP_BIT } from "../net/protocol";
 import { audio } from "../audio";
 import { POCKET, POCKET_IDS, POCKET_MAX, WALLET_OWNERS, isLootWeapon, isPocketId, lootName, type LootKind, type PocketId } from "./defs";
 import { audit, lootSpots, stock, hashStr, type LootSpot, type Stocked } from "./spots";
+import { fuse } from "../render/fuse";
 import { disposeLootGeometries, glowDisc, pocketModel, sparkle } from "./models";
 import { LootNet } from "./net";
 import { takenUnder, type LootCommand, type LootState } from "./sim";
@@ -192,9 +193,9 @@ export class LootGlue {
       const m = weaponModel(kind === "flare" ? "flaregun" : (kind as WeaponId));
       const o = restAt(m, this.o.world, x, z, yaw);
       o.position.y = y;
-      return o;
+      return fuse(o);
     }
-    const g = pocketModel(kind as PocketId);
+    const g = fuse(pocketModel(kind as PocketId));
     g.position.set(x, y, z);
     g.rotation.y = yaw;
     return g;

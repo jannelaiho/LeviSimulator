@@ -1,6 +1,9 @@
 import { wx } from "../weather/state";
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, NUMERIC_POSE_KEYS, type BlendPose, type Look, type Pose } from "../npc/rig";
+import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "../npc/skeleton";
+import { benchLegs } from "../player/sit";
+import { SEAT_H_MAX } from "../world/seats";
 import { clearHeld } from "../hands/pose";
 import { roomBusy } from "../hands/timing";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim";
@@ -11,7 +14,7 @@ import { lateHour } from "./arrival";
 import { soupQueue } from "../peasoup/rules";
 import { eveBustle } from "../season/christmasEve";
 import { quality } from "../render/quality";
-import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layout";
+import type { Collider, InteriorKind, InteriorLayout, Rect, Seat, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "../../../places/levi/content/interiors/band";
 import { FEAT } from "../npc/rig";
 import type { ClubConcept } from "../sim/clubs";
@@ -269,6 +272,67 @@ export function bandPose(p: Pose, act: string, t: number, seed: number, beat: nu
     p.elbowR = 1.0 + Math.sin(t * 13 + 1) * 0.2;
     p.armOutL = p.armOutR = 0.2;
     p.torsoPitch = 0.2;
+  }
+  return p;
+}
+
+const WRIST_OVER_THIGH = 0.12;
+
+/** Puts one wrist on the thigh, `reach` metres from the hip. */
+function handOnThigh(p: Pose, stoop: number, left: boolean, reach: number): void {
+  const lean = p.torsoPitch + stoop;
+  const hip = left ? p.hipL : p.hipR;
+  const ahead = reach * Math.sin(hip) - SHOULDER_Y * Math.sin(lean);
+  const down = TORSO_Y + SHOULDER_Y * Math.cos(lean) + reach * Math.cos(hip) - WRIST_OVER_THIGH;
+  const d = Math.min(UARM + FARM - 0.005, Math.hypot(ahead, down));
+  const bend = Math.PI - Math.acos((UARM * UARM + FARM * FARM - d * d) / (2 * UARM * FARM));
+  const sh = Math.atan2(ahead, down) - Math.acos((UARM * UARM + d * d - FARM * FARM) / (2 * UARM * d)) + lean;
+  if (left) {
+    p.shL = sh;
+    p.elbowL = bend;
+  } else {
+    p.shR = sh;
+    p.elbowR = bend;
+  }
+}
+
+const BENT = 0;
+const PROPPED = 2;
+
+function saunaPose(p: Pose, t: number, seed: number, stoop: number, way: number): void {
+  const breath = Math.sin(t * 0.9 + seed) * 0.02;
+  p.headYaw *= 0.5;
+  if (way === BENT) {
+    p.torsoPitch = 0.75 - stoop + breath;
+    p.shL = 1.12 + breath;
+    p.shR = 1.16 + breath;
+    p.elbowL = 0.6;
+    p.elbowR = 0.7;
+    p.armOutL = p.armOutR = 0;
+    p.twistL = p.twistR = 0.35;
+    p.headPitch = -0.25 + Math.sin(t * 0.3 + seed) * 0.12;
+    return;
+  }
+  p.torsoPitch = way === PROPPED ? -0.18 + breath : 0.12 + breath;
+  p.headPitch = (way === PROPPED ? -0.12 : 0.18) + Math.sin(t * 0.3 + seed) * 0.1;
+  handOnThigh(p, stoop, true, 0.3);
+  handOnThigh(p, stoop, false, 0.25);
+  if (way !== PROPPED) return;
+  p.shR = p.torsoPitch + stoop - 0.5;
+  p.elbowR = 0.08;
+  p.armOutR = 0.3;
+}
+
+/** Sits somebody on a seat of a room; draw them `seat.feet` over the floor and `sitForward` in front of it. */
+export function sitOn(p: Pose, t: number, seed: number, seat: Seat | null | undefined, drink: boolean, look: Look): Pose {
+  const h = (seat?.y ?? 0.46) - (seat?.feet ?? 0);
+  sitPose(p, t, seed, h, drink);
+  if (h <= SEAT_H_MAX) benchLegs(p, h, look.scale, 0.5 + 0.5 * Math.sin(t * 0.9 + seed), 0.5 + 0.5 * Math.sin(t * 0.9 + seed + 1.3));
+  const stoop = look.stoop ?? 0;
+  if (seat?.lauteet !== undefined && !drink) saunaPose(p, t, seed, stoop, seat.lauteet);
+  else {
+    handOnThigh(p, stoop, true, 0.3);
+    if (!drink) handOnThigh(p, stoop, false, 0.26);
   }
   return p;
 }
@@ -947,14 +1011,8 @@ export class InteriorLife {
           case "sit":
           case "sauna": {
             const seat = s.seat !== undefined ? this.lay!.seats[s.seat] : undefined;
-            sitPose(p, t, n.seed, seat?.y ?? 0.46, s.act === "sit" && n.style !== 2);
-            if (s.act === "sauna") {
-              p.torsoPitch = 0.35;
-              p.shL = p.shR = 0.7;
-              p.elbowL = p.elbowR = 1.3;
-              p.headPitch = 0.3 + Math.sin(t * 0.3 + n.seed) * 0.1;
-            }
-            y = 0;
+            sitOn(p, t, n.seed, seat, s.act === "sit" && n.style !== 2, n.look);
+            y = seat?.feet ?? 0;
             const forward = sitForward(seat?.type);
             x -= Math.sin(yaw) * forward;
             z -= Math.cos(yaw) * forward;
@@ -1192,8 +1250,7 @@ export class InteriorLife {
     yaw: number,
     speed: number,
     walkPhase: number,
-    seatY: number | null,
-    seatType: string | null,
+    seat: Seat | null,
     intox: number,
     t: number,
     beat: number,
@@ -1217,7 +1274,7 @@ export class InteriorLife {
       p.armOutL = 1.0;
       p.headPitch = -0.3;
       p.torsoRoll = Math.sin(t * 2.2) * 0.2;
-    } else if (anim === "sleep" || (seatType === "bed" && seatY !== null)) {
+    } else if (anim === "sleep" || seat?.type === "bed") {
       crashPose(p, 0, t, 0);
       p.armOutL = p.armOutR = 0.25;
       p.legOutL = p.legOutR = 0.05;
@@ -1245,13 +1302,12 @@ export class InteriorLife {
       p.shR = 1.0 + Math.sin(Math.min(Math.PI, at * 4)) * 0.8;
       p.elbowR = 0.4;
       p.torsoPitch = 0.2 * k;
-    } else if (seatY !== null) {
-      sitPose(p, t, 0.3, seatY, hasCup);
-      const forward = sitForward(seatType);
+    } else if (seat) {
+      sitOn(p, t, 0.3, seat, hasCup, this.pLook);
+      const forward = sitForward(seat.type);
       rx -= Math.sin(yaw) * forward;
       rz -= Math.cos(yaw) * forward;
-      ry = y - seatY;
-      if (seatType === "bench" && y > 0.8) ry = y - seatY;
+      ry = y - seat.y + (seat.feet ?? 0);
     } else if (speed > 0.25) {
       walkPose(p, walkPhase, speed);
       if (hasCup) {
@@ -1263,11 +1319,11 @@ export class InteriorLife {
     } else {
       idlePose(p, t, hasCup ? 1 : drunk > 0.4 ? 3 : 0, 1.3);
     }
-    if (anim !== "sleep" && seatType !== "bed") drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
-    if (this.pHold && seatY === null && !anim) this.pHold(p);
-    if (this.pOverlay && seatY === null && !anim) this.pOverlay(p);
+    if (anim !== "sleep" && seat?.type !== "bed") drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
+    if (this.pHold && !seat && !anim) this.pHold(p);
+    if (this.pOverlay && !seat && !anim) this.pOverlay(p);
     clearHeld(p);
-    if (this.pHand && !roomBusy(anim)) this.pHand(p, ryaw, seatY === null && speed <= 0.25);
+    if (this.pHand && !roomBusy(anim)) this.pHand(p, ryaw, !seat && speed <= 0.25);
     if (this.pGame) {
       const d = this.gd;
       d.x = rx;

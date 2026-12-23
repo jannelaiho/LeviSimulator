@@ -248,7 +248,7 @@ export const MEET_PROPS: Record<string, PropFn> = {
       d = p.d ?? 5;
     b.box(p.x, 0.72, p.z, w, 0.05, d, "#d8d2c4");
     b.box(p.x, 0.715, p.z, w + 0.02, 0.012, d + 0.02, "#7a7f86");
-    for (const s of [-1, 1]) b.box(p.x, 0, p.z + s * (d / 2 - 0.5), w - 0.3, 0.72, 0.08, "#5a5f66");
+    for (const s of [-1, 1]) b.box(p.x, 0, p.z + s * (d / 2 - 0.32), w - 0.3, 0.72, 0.08, "#5a5f66");
     b.box(p.x, 0.05, p.z, 0.08, 0.06, d - 1, "#5a5f66");
     const sx = p.x,
       sz = p.z + 1.9;

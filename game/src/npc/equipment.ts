@@ -55,6 +55,7 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
   p.kneeR += 0.18 * bend;
   if (carried) {
     bootsOnly(p);
+    p.xc = false;
     if (board) boardOnShoulder(p);
     else skisOnShoulder(p);
   } else if (board) {

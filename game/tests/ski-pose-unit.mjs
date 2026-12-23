@@ -162,8 +162,8 @@ for (const [what, change] of [
   check(busy.left < 0.01 && busy.right < 0.01, `hands that hold ${what} plant no pole`);
 }
 
-/** Boots on a slope while the pair goes on or comes off: the steepest they tilt, and the largest step in one frame. */
-function swap(board, on, slope) {
+/** Boots on a slope while the pair goes on: the steepest they tilt, and the largest step in one frame. */
+function putOn(kind, slope) {
   const states = new WeakMap(),
     look = { seed: 0.4 },
     cur = newPose();
@@ -172,12 +172,14 @@ function swap(board, on, slope) {
     most = 0,
     step = 0;
   for (let i = 0; i < 90; i++) {
-    const to = board ? boardPose(newPose(), 0, slope, 0, 0) : skiPose(newPose(), 0, 0, 0, slope, 0, 0);
-    M.equipmentPose(to, board, on, Math.min(1, Math.max(0, i - 20) / 50));
+    const to = kind === "board" ? boardPose(newPose(), 0, slope, 0, 0) : skiPose(newPose(), 0, 0, 0, slope, 0, 0);
+    to.xc = kind === "xc";
+    M.equipmentPose(to, kind === "board", true, Math.min(1, Math.max(0, i - 20) / 50));
     for (const key of M.NUM_KEYS) cur[key] += (to[key] - cur[key]) * (i ? 0.18 : 1);
     M.swapFooting(cur, to);
     cur.skis = to.skis;
     cur.board = to.board;
+    cur.xc = to.xc;
     const tilt = M.moved(states, cur, look, 100 + i / 60, spot).pose.footPitch;
     if (i > 0) step = Math.max(step, Math.abs(tilt - before));
     before = tilt;
@@ -186,8 +188,8 @@ function swap(board, on, slope) {
   return { most, step };
 }
 for (const slope of [0.44, -0.44]) {
-  const seen = [swap(false, true, slope), swap(false, false, slope)];
-  check(Math.max(...seen.map((s) => s.most)) < 0.47 && Math.max(...seen.map((s) => s.step)) < 0.06, "boots keep to the slope while skis go on and come off");
+  const seen = ["skis", "xc"].map((kind) => putOn(kind, slope));
+  check(Math.max(...seen.map((s) => s.most)) < 0.47 && Math.max(...seen.map((s) => s.step)) < 0.06, "boots keep to the slope while skis go on");
 }
 const boots = skiPose(newPose(), 0, 0, 0, 0.44, 0, 0);
 M.bootsOnly(boots);

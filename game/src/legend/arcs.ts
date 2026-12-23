@@ -103,7 +103,7 @@ export const ARCS: readonly Arc[] = [
   },
   {
     giver: "tourist",
-    problem: "Has one night left in Lapland and a lot to tell Bielefeld.",
+    problem: "Has one night left and a lot to tell Bielefeld.",
     steps: [
       {
         quests: ["lost_tourist"],

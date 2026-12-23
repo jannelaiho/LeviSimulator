@@ -1,7 +1,7 @@
 import { derbyFromWire } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
 import { CLOCKS_AGREE_MS } from "./client";
-import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "../player/poseKeys";
+import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
@@ -23,6 +23,7 @@ import {
   gaitAir,
   gaitReset,
   gaitTrack,
+  type Gait,
   jumpPose,
   idlePose,
   locoPose,
@@ -55,7 +56,8 @@ import { carAt } from "../drive/carSeat";
 import { ClimbIn } from "../player/climbIn";
 import { CAR_LIFT, copySeated, leanWith, newSeated, seatAt, type Seated, seatUpOf } from "../player/vehicleSeat";
 import type { VehicleKind } from "../sim/driveTypes";
-import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
+import type { FlightAt } from "../npc/body/steps";
+import { SinkSmoother, skiSinkAt, snowSinkAt, wadeAt } from "../fx/snowDepth";
 import { benchPose, cabinRidePose } from "../player/sit";
 import { remoteFightPose } from "../combat/remotePose";
 import { feetDrop } from "../world/drawnRoofs";
@@ -451,6 +453,9 @@ export class RemotePlayer {
   private tuck = 0;
   private skid = 0;
   private gt = newGait(Math.random() * 6);
+  get walkGait(): Gait {
+    return this.gt;
+  }
   private gY = NaN;
   private gVy = 0;
   private prevMode = "";
@@ -846,7 +851,7 @@ export class RemotePlayer {
   private poseWalk(fr: UpdFrame): void {
     const { s, flags, time, dt, y, grounded, drunk, hasSkis } = fr;
     const tp = this.target;
-    const soft = Math.max(0, (snowSoftness(s.x, s.z) - 0.45) / 0.5);
+    const soft = wadeAt(s.x, s.z);
     gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12, y);
     locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);
     if (dt > 0 && Number.isFinite(this.gY)) this.gVy += ((y - this.gY) / dt - this.gVy) * (1 - Math.exp(-14 * dt));
@@ -1150,6 +1155,7 @@ export class RemotePlayer {
     const cur = this.pose;
     const a = fr.snap ? 1 : 1 - Math.exp(-fr.rate * fr.dt);
     for (const key of NUM_KEYS) cur[key] += (tp[key] - cur[key]) * a;
+    for (const key of STEP_KEYS) cur[key] = tp[key];
     if (fr.fallen) for (const key of ROOT_KEYS) cur[key] = tp[key];
     swapFooting(cur, tp);
     this.pose.skis = tp.skis;
@@ -1423,6 +1429,10 @@ export class RemotePlayers {
     this.root.add(this.batch.group);
     this.batch.groundAt = (x, z) => this.world.heightAt(x, z);
     scene.add(this.root);
+  }
+
+  set flightAt(at: FlightAt | null) {
+    this.batch.flightAt = at;
   }
 
   add(id: number, nick: string, look: WireLook): RemotePlayer {

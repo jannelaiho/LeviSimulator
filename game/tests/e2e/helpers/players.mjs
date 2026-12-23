@@ -51,7 +51,13 @@ const served = () =>
     .catch(() => "");
 // vite must not empty the folder: wrangler dev answers 404 for everything once its assets folder has been removed
 const build = async () => {
-  await run("npx", ["vite", "build", "--outDir", dist, "--emptyOutDir", "false"], process.env.E2E_FLAGS ? { VITE_FLAGS: process.env.E2E_FLAGS } : {});
+  // game/dist stays locked; a folder of its own may be built while tools/check.sh builds
+  const beside = process.env.E2E_DIST ? ["--bypass-lock"] : [];
+  await run(
+    "npx",
+    ["vite", "build", ...beside, "--outDir", dist, "--emptyOutDir", "false"],
+    process.env.E2E_FLAGS ? { VITE_FLAGS: process.env.E2E_FLAGS } : {},
+  );
   const index = readFileSync(path.join(dist, "index.html"), "utf8");
   await lib.sleep(2000); // wrangler notices changed files, the Worker's own included, a moment later
   for (const until = Date.now() + 60_000; (await served()) !== index; await lib.sleep(500)) {

@@ -3,6 +3,7 @@ import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import { artValue } from "../art/hooks";
 import type { RoadKind, VenueData, World } from "../types";
+import { wadeAt } from "../fx/snowDepth";
 import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
 import { shovelPose } from "../player/shovelPose";
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, tierDt, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
@@ -1883,7 +1884,7 @@ export class Pedestrians {
     const gsc = p.look?.scale ?? 1;
     const g = (p.gait ??= newGait(p.phase));
     // (shoves / separation make a few quick steps, never a sprint: speed capped)
-    if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, 0, 2.2, p.y / gsc);
+    if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, wadeAt(p.x, p.z), 2.2, p.y / gsc);
     if (lod >= 2) idlePose(pose, c.time, 5, p.seed);
     else {
       locoPose(pose, g, c.time, p.guide ? 0 : dr > 0 ? 1 : 5, p.seed);

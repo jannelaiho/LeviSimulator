@@ -1630,6 +1630,9 @@ export class NpcShare {
       p.z = s.z;
       p.yaw = s.yaw;
       p.h = 1.95 * (c.r.look.scale ?? 1);
+      p.gait = c.r.walkGait;
+      p.look = c.r.look;
+      p.gaitUnit = 1;
       // nobody fights a copy here: a blow takes it over (react) instead
       p.fight = null;
       ctx.bodies.push(p);

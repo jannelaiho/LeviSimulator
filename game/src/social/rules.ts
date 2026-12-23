@@ -84,17 +84,12 @@ export function rapportAfter(r: number, what: "talk" | "drink" | "cig" | "drinkT
 export const ACCEPT: Record<InviteKind, string[]> = {
   drink: ["One drink. Okay, two. Lead the way!", "You're buying? Then I'm coming.", "Kippis to new friends! Where to?", "My group went to bed at nine."],
   slopes: ["Sure! I'll try to keep up. I won't.", "Let's go. If I fall, you saw nothing.", "Okay! Which way is up again?"],
-  sauna: ["Sauna? Now you're talking Finnish.", "Yes. Löyly fixes everything.", "I'll bring the beer."],
+  sauna: ["Yes. Löyly fixes everything.", "I'll bring the beer."],
 };
 export const REFUSE: Record<InviteKind, string[]> = {
-  drink: [
-    "Thanks, but I'm pacing myself. Since 2019.",
-    "My partner is waiting at the hotel. Angrily.",
-    "Maybe later. Probably not.",
-    "I don't know you. Very Finnish of me, I know.",
-  ],
+  drink: ["Thanks, but I'm pacing myself. Since 2019.", "My partner is waiting at the hotel. Angrily.", "Maybe later. Probably not."],
   slopes: ["My legs filed a complaint this morning.", "Maybe tomorrow. Tomorrow-me is very sporty.", "Ski? I came here for the buffet."],
-  sauna: ["With a stranger? I'm not Finnish enough yet.", "Sauna? Twice today. I'm soup.", "No thanks, I'm still recovering from the last one."],
+  sauna: ["With a stranger? In that towel?", "Sauna? Twice today. I'm soup.", "No thanks, I'm still recovering from the last one."],
 };
 export const ON_DUTY_NO: Record<string, string> = {
   police: '"Kiitos, but I\'m on duty. We both know."',
@@ -115,24 +110,14 @@ export const CONGA = ["CONGA! Obviously.", "Wait for me! Da-da-da-da-da-HEY!"];
 export const CHEER = ["Woo! You're amazing!", "ENCORE!", "That's my friend up there!", "Louder! Louder!"];
 export const BACK_UP = ["Hey! Leave my friend alone!", "Two of us now. Think about it.", "Come on then! …Actually, please don't."];
 export const FLEE = ["Nope. I don't do fights. Moi!", "I'll, um, call someone. Bye!", "This was nice until now. Bye!"];
-export const KIPPIS = [
-  "Kippis!",
-  "To us! And to Lapland!",
-  "One more and I'm telling you my life story.",
-  "This is the best holiday friendship I've had today.",
-];
+export const KIPPIS = ["Kippis!", "To us!", "One more and I'm telling you my life story.", "This is the best holiday friendship I've had today."];
 export const LEAD_START = ["Come, I'll show you.", "Follow me! I know a shortcut. Probably."];
 export const LEAD_DONE = ["Here we are. Have fun!", "Tell them I sent you. They won't care.", "There you go."];
 
 export const GIVE_DRINK = {
   police: '"Not on duty. Not in front of the van."',
   staff: "\"Not while I'm working. But that's kind.\"",
-  ok: [
-    "Oh! For me? You're a saint.",
-    "Kiitos! A drink from a stranger. Very Lapland.",
-    "Okay, you're my best friend now.",
-    "Cheers! I'll remember you. Until tomorrow.",
-  ],
+  ok: ["Oh! For me? You're a saint.", "Kiitos! A drink from a stranger.", "Okay, you're my best friend now.", "Cheers! I'll remember you. Until tomorrow."],
 };
 export const GIVE_CIG = {
   police: '"No thank you. And smoke over there, not here."',

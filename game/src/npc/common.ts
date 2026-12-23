@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { World } from "../types";
-import type { CharacterBatch } from "./rig";
+import type { Gait } from "./anim";
+import type { CharacterBatch, Look } from "./rig";
 import type { Rng } from "./rng";
 import type { FallAnim } from "./ragdoll";
 import type { Role } from "./talk";
@@ -54,6 +55,10 @@ export interface Body {
   z: number;
   r: number;
   h: number;
+  gait?: Gait;
+  look?: Look | null;
+  /** How many metres one unit of `gait` is: the size of the body, unless said otherwise. */
+  gaitUnit?: number;
   role: Role | null;
   noTalk?: boolean;
   onTalk?: (px: number, pz: number) => void;

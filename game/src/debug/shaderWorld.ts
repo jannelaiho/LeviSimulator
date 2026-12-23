@@ -14,6 +14,7 @@ import { buildHelicopter } from "../heli/model";
 import { AvantoWater } from "../interiors/avantoWater";
 import { buildInterior } from "../interiors/build";
 import { makeLayout } from "../interiors/layout";
+import { newGait } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { CharacterBatch, newPose } from "../npc/rig";
 import { Rng } from "../npc/rng";
@@ -54,7 +55,7 @@ function addEffects(scene: THREE.Scene, world: World): void {
   new Breath(scene);
   new SkiSpray(scene, heightAt);
   new SnowPuffs(scene, heightAt);
-  new Tracks({ scene, world, npcs: null as never, remotes: () => [] });
+  new Tracks({ scene, world, npcs: null as never, remotes: () => [], gait: () => newGait(), size: () => 1 });
   scene.add(
     traffic.group,
     new Spindrift(

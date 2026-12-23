@@ -222,7 +222,8 @@ html.phone .pf-more::after{content:"";position:absolute;inset:-14px -13px}
 html.phone .title-styles button{padding:12px 4px}
 html.phone .title h1{font-size:24px}
 html.phone .title p{margin:4px 0 10px;font-size:13px}
-html.phone .title .fine{display:none}
+html.phone .title .fine .credits{display:none}
+html.phone .title .fine a{display:block;padding:8px 4px}
 html.phone .ph{top:calc(8px + env(safe-area-inset-top));bottom:calc(8px + env(safe-area-inset-bottom));transform:none;height:auto;max-height:none;right:calc(12px + env(safe-area-inset-right))} /* full size, was zoom .75 */
 html.phone .ph .ph-top{padding-bottom:4px}
 html.touch:has(.gm.show) .tc{visibility:hidden}

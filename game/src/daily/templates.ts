@@ -171,9 +171,16 @@ export function poolOf(flags: Flags): Tpl[] {
 
 export const DAILY_KEYS: ReadonlySet<string> = new Set(TEMPLATES.flatMap((t) => t.m));
 
+const amount = (t: Tpl, n: number): number => Math.floor(n * (t.scale ?? 1) * 10 + 1e-9) / 10;
+
+export function fmtProgress(t: Tpl, at: number, n: number): string {
+  const whole = t.unit === "×" ? `${amount(t, n)} times` : fmtN(t, n);
+  return `${amount(t, at).toLocaleString("en-GB")} / ${whole}`;
+}
+
 export function fmtN(t: Tpl, n: number): string {
   const u = t.unit ?? "";
-  const v = Math.floor(n * (t.scale ?? 1) * 10 + 1e-9) / 10;
+  const v = amount(t, n);
   if (!u) return `${v}`;
   if (u === "×") return v === 1 ? "once" : v === 2 ? "twice" : `${v} times`;
   if (u === "km" || u === "m" || u === "km/h" || u === "pts") return `${v.toLocaleString("en-GB")} ${u}`;

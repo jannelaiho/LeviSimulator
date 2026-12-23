@@ -325,6 +325,30 @@ for (const [why, meanwhile] of [
   is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "an answer waits for who is away for a moment");
 }
 
+{
+  const s = await scene({}, {});
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  pass(15_000);
+  await s.drop(1);
+  await s.say(2, "y", 1, 1);
+  pass(20_000);
+  s.heard();
+  await s.back(1);
+  is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "for as long as their place is kept");
+}
+
+{
+  const s = await scene({}, {});
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  pass(2000);
+  await s.back(1);
+  s.heard();
+  await s.say(2, "y", 1, 1);
+  is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "an answer reaches the inviter's new connection");
+  await s.back(1);
+  is(s.heard("Y")[0], [], "but does not come again to a third: a new invitation may have been lost with the second");
+}
+
 for (const [how, cut] of [
   ["never closed", () => {}],
   ["closes only after the answer", (s) => s.drop(1)],

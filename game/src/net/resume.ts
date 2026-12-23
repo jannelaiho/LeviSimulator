@@ -53,7 +53,8 @@ export type InvitedBy = Map<number, { t: number; act: string; msg: unknown[] }>;
 
 /**
  * By who answered, the newest answer to my invitation, for my next connection: this one may be dead already. An answer sent here is kept only
- * `until` I can invite the same player again: that invitation may get lost, and my game would take the old answer for its own.
+ * `until` I can invite the same player again, which is at once after a reconnect: that invitation may get lost, and my game would take the old
+ * answer for its own.
  */
 export type InviteAnswers = Map<number, { until: number; msg: unknown[] }>;
 

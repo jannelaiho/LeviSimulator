@@ -805,7 +805,7 @@ export class Room extends DurableObject<Env> {
     for (const [w2, o] of this.conns) {
       if (o.a.id !== iid) continue;
       this.send(w2, answer);
-      (o.answers ??= new Map()).set(c.a.id, { until: invite.t + INVITE_PAIR_MS, msg: answer });
+      if (invite.t >= o.born) (o.answers ??= new Map()).set(c.a.id, { until: invite.t + INVITE_PAIR_MS, msg: answer });
     }
     for (const h of this.held.map.values()) if (h.id === iid) (h.answers ??= new Map()).set(c.a.id, { until: Infinity, msg: answer });
     this.stayAwake();

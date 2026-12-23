@@ -18,7 +18,8 @@ import { spawnHidden, unseen, lodFor, type Ctx } from "../npc/common";
 import { makeLook } from "../npc/look";
 import { newPose, type Look, type Pose } from "../npc/rig";
 import { Rng } from "../npc/rng";
-import { idlePose, walkPose, skisOnShoulder } from "../npc/anim";
+import { IDLE_CHAT, IDLE_PHONE, idlePose, mixPose, walkPose, skisOnShoulder } from "../npc/anim";
+import { smoothstep } from "../math.ts";
 import { sledRidePose } from "./ridePose";
 import { leanWith, sledSeat } from "./sledSeat";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../drive/models";
@@ -415,6 +416,7 @@ export class SkiHire {
   private riderPose: Pose = newPose();
   private clerkLooks: Look[] = [];
   private clerkPose: Pose = newPose();
+  private phonePose: Pose = newPose();
   private remotes = new Map<number, RemoteCourier>();
   private lastHutLine = 0;
 
@@ -1010,8 +1012,13 @@ export class SkiHire {
       const y = this.o.world.heightAt(x, z);
       const lod = lodFor(c, x, y, z, 120);
       if (lod < 0) continue;
-      idlePose(this.clerkPose, time, i % 3, i * 1.7);
-      if (i % 2 === 0) this.clerkPose.phone = Math.sin(time * 0.2 + i) > 0.2;
+      const caller = i % 2 === 0;
+      const calling = caller ? smoothstep(0.2, 0.32, Math.sin(time * 0.2 + i)) : 0;
+      idlePose(this.clerkPose, time, caller ? IDLE_CHAT : i % 3 || IDLE_CHAT, i * 1.7);
+      if (calling > 0) {
+        mixPose(this.clerkPose, idlePose(this.phonePose, time, IDLE_PHONE, i * 1.7), calling);
+        this.clerkPose.phone = calling > 0.4;
+      }
       c.batch.add(x, y, z, h.yaw + Math.PI + 0.5, this.clerkPose, this.clerkLooks[i], lod);
     }
     const k = this.courier;

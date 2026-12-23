@@ -1,6 +1,7 @@
 import { openTrip } from "../events/done";
 import { deserialize, leaveUnknownRoom, newState, TICK } from "../sim";
 import { hotelStartBlock } from "../sim/hotelStart";
+import { leaveNewFurniture } from "../sim/roomSpot";
 import { MEET_ID } from "../interiors/meetroom";
 import { TOUCH } from "../ui/device";
 import type { Game } from "./game";
@@ -38,14 +39,16 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   }
   const loaded = !fresh && saved ? deserialize(saved) : null;
   const state = (run.state = loaded ?? newState(spawn.x, spawn.z));
-  leaveUnknownRoom(state, (id) => !!g.host.get("interiors").layout(id));
+  const rooms = g.host.get("interiors");
+  leaveUnknownRoom(state, (id) => !!rooms.layout(id));
+  leaveNewFurniture(state, state.interior ? rooms.interiorWorld(state.interior.id) : null);
   openTrip(state);
   run.resumed = !!loaded;
   run.keepPlace &&= run.resumed;
   if (!loaded) state.player.yaw = spawnYaw(g);
   state.player.y = world.heightAt(state.player.x, state.player.z);
   profiles.begin(state, !loaded);
-  const meetAt = MEET_START && !run.keepPlace && !state.interior ? g.host.get("interiors").interiorWorld(MEET_ID)?.door : null;
+  const meetAt = MEET_START && !run.keepPlace && !state.interior ? rooms.interiorWorld(MEET_ID)?.door : null;
   if (meetAt) {
     state.player.x = meetAt.x - Math.sin(meetAt.yaw) * 1.0;
     state.player.z = meetAt.z - Math.cos(meetAt.yaw) * 1.0;

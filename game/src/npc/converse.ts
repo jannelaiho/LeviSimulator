@@ -134,7 +134,6 @@ export function speak(p: RestPose, t: number, seed: number, seated = false): voi
   p.restArms = armsAt(p);
 }
 
-/** A nod now and then. */
 export function listen(p: Pose, t: number, seed: number): void {
   const at = t * 0.21 + seed * 1.7;
   const u = (at - Math.floor(at)) / 0.21;

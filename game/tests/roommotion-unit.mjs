@@ -111,6 +111,45 @@ ok(walked > 0, "people came and went while this was watched");
   ok(most === 1, `guests go out of the door one at a time (${most})`);
 }
 
+{
+  const lay = M.makeLayout({ id: "plain", kind: "bar", name: "Bar", area: 0 });
+  const life = new M.InteriorLife();
+  life.setLayout(lay);
+  life.setHour(22);
+  const camera = new M.THREE.PerspectiveCamera(60, 1.7, 0.1, 100);
+  life.see(camera, M.makeCollider(lay));
+  life.update(40, 0);
+  const guest = life.active.find((n) => ["talk", "drink", "stand"].includes(n.spot.act) && n.spot.role !== "bouncer");
+  ok(guest, "a guest stands in the bar");
+  const aside = guest.spot.yaw + 0.8;
+  life.pDrawn.x = guest.spot.x - Math.sin(aside);
+  life.pDrawn.z = guest.spot.z - Math.cos(aside);
+  const turned = () => guest.pose.headYaw + guest.pose.torsoYaw;
+  life.heed(guest.spot.x, guest.spot.z);
+  life.update(42, 0);
+  ok(turned() > 0.4, `a guest somebody talks to looks at them (${turned().toFixed(2)} of 0.8)`);
+
+  const tender = life.active.find((n) => n.spot.act === "staff");
+  let still = 0;
+  for (let t = 40; t < 100; t += 0.1) {
+    life.update(t, 0);
+    if (Math.sin(t * 0.3 + tender.seed) < 0 && tender.pose.elbowR > 0.7 && !(tender.pose.rest < 1)) still++;
+  }
+  ok(!still, `staff with nothing to do let the arm hang (${still} moments with it out)`);
+
+  life.active = life.npcs.filter((n) => ["talk", "drink", "sit"].includes(n.spot.act)).slice(0, 40);
+  for (const n of life.active) n.walk = undefined;
+  life.takeSeats();
+  const friend = life.active.find((n) => n.circle);
+  const size = friend.circle.length;
+  const { x, z } = friend.spot;
+  friend.walk = { out: false, t0: 100, x0: x + 1, z0: z, x1: x, z1: z, len: 1 };
+  life.takeSeats();
+  ok(!friend.circle, "somebody on the way in is not in the talk yet");
+  for (let t = 100; t < 104; t += 0.1) life.update(t, 0);
+  ok(friend.circle?.length === size, "somebody who has come to their friends joins the talk");
+}
+
 const PIZZA_M = 0.38;
 for (const w of [4, 5, 6.3, 7.5, 9]) {
   const { root, anims, dispose } = M.buildInterior({

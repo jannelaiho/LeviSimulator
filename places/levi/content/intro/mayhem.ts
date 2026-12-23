@@ -1204,7 +1204,7 @@ function sceneArrest(S: Stage, k: MayhemCtx, m: Scope): void {
         ez = hz + rz * s * 0.55 + cz * lerp(-2.5 - i, 0.25, inK);
       if (inK < 1) walkPose(p, stridePhase(inK * 3, 2.5), 2.5);
       else if (w > 0) walkPose(p, stridePhase(w, 1.4), 1.4);
-      else idlePose(p, t, 0, 7 + i);
+      else idlePose(p, t, 5, 7 + i);
       if (inK > 0.8) {
         if (s > 0) {
           p.shL = 1.0;

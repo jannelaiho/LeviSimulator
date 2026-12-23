@@ -301,7 +301,7 @@ export function sitOn(p: Pose, t: number, seed: number, seat: Seat | null | unde
   if (seat?.lauteet !== undefined && !drink) saunaPose(p, t, seed, stoop, seat.lauteet);
   else {
     handOnThigh(p, stoop, true, 0.3);
-    if (!drink) sitWay(p, t, stoop, seed, room);
+    if (!drink) sitWay(p, t, stoop, seed, h <= SEAT_H_MAX ? room : 0);
   }
   return p;
 }
@@ -588,6 +588,7 @@ export class InteriorLife {
   }
   private active: Npc[] = [];
   private occ = -1;
+  private arrived = false;
   // looking at them (after CHURN_FORCE s it stops waiting), and never someone drawn away from their spot (a shot
   private viewOk = false;
   private readonly viewPos = new THREE.Vector3();
@@ -935,7 +936,10 @@ export class InteriorLife {
     const d = Math.min(w.len, Math.max(0, a) * WALK_V);
     if (d >= w.len) {
       if (w.out) w.done = true;
-      else n.walk = undefined;
+      else {
+        n.walk = undefined;
+        this.arrived = true;
+      }
       return w.out ? { x: w.x1, z: w.z1, yaw: yawTo } : null;
     }
     walkPose(p, stridePhase(d, WALK_V) + n.seed, WALK_V);
@@ -1033,7 +1037,7 @@ export class InteriorLife {
             z -= Math.sin(yaw) * danceSway() * n.look.scale;
             break;
           case "staff":
-            idlePose(p, t, 0, n.seed);
+            idlePose(p, t, 5, n.seed);
             {
               const busy = smooth01(Math.sin(t * 0.3 + n.seed) / 0.5);
               p.shR = mix(p.shR, 0.9, busy);
@@ -1144,8 +1148,9 @@ export class InteriorLife {
     if (gone.length) {
       for (const n of gone) (n.walk = undefined), (n.dx = n.dy = n.dz = undefined);
       this.active = this.active.filter((n) => !gone.includes(n));
-      this.takeSeats();
     }
+    if (gone.length || this.arrived) this.takeSeats();
+    this.arrived = false;
   }
 
   private converse(n: Npc, t: number): void {

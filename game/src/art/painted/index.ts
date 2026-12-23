@@ -123,6 +123,16 @@ export default {
     logs: paintedWalls(true),
     roofs: paintedRoofs,
     roads: paintedRoads,
+    skiTrails(m) {
+      repaint(
+        m,
+        (sh) => {
+          const wider = edit(sh.fragmentShader, "float gw = ", "float gw = 1.35 * ");
+          sh.fragmentShader = edit(wider, "vec3(0.56, 0.63, 0.78)", "vec3(0.42, 0.51, 0.68)");
+        },
+        "xc",
+      );
+    },
     people: (m) => drawn(m, true),
     body(m) {
       repaint(m, (sh) => {

@@ -9,6 +9,9 @@ jobs=${TOOLS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 [ "$jobs" -le 8 ] || jobs=8
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
+# As actions/checkout sets for the merge workflow: git 2.56 starts a clean-up in the background after a fetch or commit, and
+# that deletes a worktree which "git worktree add" is still making.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0
 cd "$root/tools/tests"
 tests=$(ls -S ./*_test.sh)
 status=0

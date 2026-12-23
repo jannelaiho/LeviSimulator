@@ -46,6 +46,9 @@ export interface PhoneOptions {
 
 type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "achv" | "guide" | "cabins" | "quests";
 
+/** Long enough for a browser to have saved the photo. */
+const DOWNLOAD_MS = 60_000;
+
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
   border-radius:28px;padding:10px 10px 18px;--pr:12px;--pline:rgba(35,42,51,.09);background:#0c0e11;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.4);
@@ -1086,9 +1089,9 @@ export class Phone {
     this.wantShot = false;
     const shot = `photo ${++this.shots}`;
     this.lastShot = shot;
+    this.photo = null;
     this.postcard(gl).toBlob((photo) => {
       if (photo) this.developed(shot, photo);
-      else this.o.toast("The photo did not come out. Try again.", "bad");
     }, "image/png");
     this.flash.style.transition = "none";
     this.flash.style.opacity = "0.85";
@@ -1118,13 +1121,15 @@ export class Phone {
   }
 
   private developed(shot: string, photo: Blob): void {
+    const newest = this.lastShot === shot;
+    if (IOS && !newest) return;
     const url = URL.createObjectURL(photo);
-    if (this.lastShot === shot) {
+    if (newest) {
       URL.revokeObjectURL(this.sfShot.src);
       this.photo = photo;
       this.sfShot.src = url;
       this.sfShot.style.display = "block";
-    }
+    } else setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_MS);
     if (!IOS) downloadPhoto(url);
   }
 

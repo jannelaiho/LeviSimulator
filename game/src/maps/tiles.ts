@@ -19,7 +19,7 @@ const KEY_OFF = 500;
 export class MapTiles {
   readonly data: MapData;
   readonly pr: number;
-  private relief: HTMLCanvasElement | null = null;
+  private readonly reliefs: { day: HTMLCanvasElement | null; night: HTMLCanvasElement | null } = { day: null, night: null };
   private readonly hills: HillShade;
   private forest: Uint8ClampedArray | null = null;
   private keys = new Int32Array(CAPACITY).fill(-1);
@@ -37,7 +37,8 @@ export class MapTiles {
     const img = new Image();
     img.onload = () => {
       this.forest = forestCover(img);
-      this.relief = null;
+      this.reliefs.day = this.reliefs.night = null;
+      this.prepareReliefs();
       this.keys.fill(-1);
     };
     img.onerror = () => console.warn("[maps] no forest mask; the map is drawn without the forest tint");
@@ -49,6 +50,15 @@ export class MapTiles {
       shapes = p.shapes;
       this.repaint();
     });
+  }
+
+  private relief(night: boolean): HTMLCanvasElement {
+    return (this.reliefs[night ? "night" : "day"] ??= makeRelief(this.hills, this.forest, night));
+  }
+
+  /** Both are made ahead, so that dusk only swaps one for the other. */
+  private prepareReliefs(): void {
+    for (const night of [PAL.night, !PAL.night]) runIdle(() => void this.relief(night));
   }
 
   private setCap(n: number): void {
@@ -90,10 +100,9 @@ export class MapTiles {
       cv.width = cv.height = TILE_PX;
       this.tiles[i] = cv;
     }
-    if (!this.relief) this.relief = makeRelief(this.hills, this.forest);
     const mpp = BANDS[band];
     const span = TILE_PX * mpp;
-    paintTile(cv.getContext("2d")!, this.data, this.relief, -this.data.half + ix * span, -this.data.half + iz * span, mpp, TILE_PX, this.pr);
+    paintTile(cv.getContext("2d")!, this.data, this.relief(PAL.night), -this.data.half + ix * span, -this.data.half + iz * span, mpp, TILE_PX, this.pr);
     this.keys[i] = key;
     this.used[i] = ++this.clock;
     this.drawn++;
@@ -195,7 +204,6 @@ export class MapTiles {
   setNight(night: boolean): void {
     if (night === PAL.night) return;
     setMapNight(night);
-    this.relief = null;
     this.repaint();
   }
 

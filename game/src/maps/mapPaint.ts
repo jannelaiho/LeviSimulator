@@ -240,10 +240,11 @@ function tinted([r, g, b]: readonly number[], alpha: Uint8ClampedArray, px: numb
   return cv;
 }
 
-export function makeRelief(hills: HillShade, forest: Uint8ClampedArray | null): HTMLCanvasElement {
-  const shade = tinted(PAL.shade, hills.finish().dark, HILL_PX);
+export function makeRelief(hills: HillShade, forest: Uint8ClampedArray | null, night: boolean): HTMLCanvasElement {
+  const look = night ? LOOK.night : LOOK.day;
+  const shade = tinted(look.shade, hills.finish().dark, HILL_PX);
   if (!forest) return shade;
-  const out = tinted(PAL.forest, forest, FOREST_PX);
+  const out = tinted(look.forest, forest, FOREST_PX);
   out.getContext("2d")!.drawImage(shade, 0, 0, FOREST_PX, FOREST_PX);
   return out;
 }

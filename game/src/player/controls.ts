@@ -1,5 +1,6 @@
 import { KeepGoing } from "../comfort/keepGoing";
 import { Latches } from "../comfort/latches";
+import { ease } from "../comfort/timing";
 import { lookDelta } from "../ui/prefs";
 import type { SimInput } from "../sim";
 import { TOUCH } from "../ui/device";
@@ -209,6 +210,7 @@ export class Controls {
     out.camYaw = camYaw;
     out.handbrake = this.down("Space");
     out.brush = this.down("KeyB");
+    out.ease = ease();
     return out;
   }
 

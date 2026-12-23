@@ -1,5 +1,5 @@
 // Fails when a change makes the game clearly heavier: draw calls, triangles, new objects a frame, textures and shapes held, and the
-// download, in fixed scenes against tests/weight-limits.json. Counts only, never times, so a slow machine changes nothing.
+// download, in fixed scenes against tests/weight-limits.json. Counts only, never times: a busy machine moves new objects and the drive a little, which `noise` in helpers/weights.mjs allows for.
 //   node tests/e2e/weight.mjs [--since <git ref>] [--main <git ref>]
 // With --since it runs only when a file that can change a count differs from that commit; test:pr runs it so.
 // Over a limit, it counts main too (--main, else where the branch left it): what main already had is told, not failed.
@@ -208,6 +208,7 @@ async function visit(page, { at, room, road, time, turns = TURNS }) {
 async function countOn(device, url, dist) {
   const { page: screen, level, style, scenes } = DEVICES[device];
   const browser = await chromium.launch({ args: [...GPU_ARGS, "--js-flags=--expose-gc"], channel: "chromium" });
+  const errors = [];
   let tooLong = false;
   const late = setTimeout(() => {
     tooLong = true;
@@ -218,7 +219,6 @@ async function countOn(device, url, dist) {
     await context.addInitScript((level) => localStorage.setItem("levisim.gfx", level), level);
     const page = await context.newPage();
     page.setDefaultTimeout(LONGEST_MS);
-    const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const asked = new Set();
     page.on("response", (r) => r.ok() && asked.add(new URL(r.url()).pathname));
@@ -262,12 +262,13 @@ async function countOn(device, url, dist) {
     const held = await page.evaluate(() => window.__held());
     counts[`${device}, after all scenes: textures`] = Math.round(held.tex / 1e6);
     counts[`${device}, after all scenes: shapes`] = Math.round(held.buf / 1e6);
-    if (errors.length) throw new Error(`the game threw errors, so its counts mean nothing: ${[...new Set(errors)].slice(0, 5).join("; ")}`);
+    if (errors.length) throw new Error("the game threw errors");
     const none = Object.keys(counts).filter((name) => !(counts[name] > 0));
     if (none.length) throw new Error(`nothing was counted for ${none.join(", ")}`);
     return { counts, lines };
   } catch (e) {
-    throw tooLong ? new Error(`${device}: not done after ${LONGEST_MS / 1000} s`, { cause: e }) : e;
+    if (tooLong) throw new Error(`${device}: not done after ${LONGEST_MS / 1000} s`, { cause: e });
+    throw errors.length ? new Error(`the game threw errors, so it cannot be weighed: ${[...new Set(errors)].slice(0, 5).join("; ")}`, { cause: e }) : e;
   } finally {
     clearTimeout(late);
     await browser.close();

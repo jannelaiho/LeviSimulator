@@ -32,9 +32,16 @@ ok(heavier(draws, grown, grown).length === 0, "and not against one that leaves m
 ok(heavier(draws, grown, {}).join() === draws.join(), "a count that main did not give is held against the change");
 const objects = ["phone, slope: objects"];
 ok(
-  heavier(objects, { "phone, slope: objects": 1030 }, { "phone, slope: objects": 1000 }).length === 0 &&
-    heavier(objects, { "phone, slope: objects": 1080 }, { "phone, slope: objects": 1000 }).length === 1,
-  "new objects may differ by a few percent between two equal runs, and no more",
+  heavier(objects, { "phone, slope: objects": 1110 }, { "phone, slope: objects": 1000 }).length === 0 &&
+    heavier(objects, { "phone, slope: objects": 1130 }, { "phone, slope: objects": 1000 }).length === 1,
+  "new objects may differ by an eighth between two equal runs, and no more",
+);
+const driving = ["phone, driving: draws"];
+ok(
+  heavier(driving, { "phone, driving: draws": 430 }, { "phone, driving: draws": 428 }).length === 0 &&
+    heavier(driving, { "phone, driving: draws": 440 }, { "phone, driving: draws": 428 }).length === 1 &&
+    heavier(draws, { "phone, slope: draws": 430 }, { "phone, slope: draws": 428 }).length === 1,
+  "a drive may differ by a few draw calls, and a scene where the player stands still may not",
 );
 
 ok(

@@ -2,12 +2,14 @@
 export const KINDS = {
   draws: { says: "draw calls a frame", room: 0.06, noise: 0.002 },
   triangles: { says: "triangles a frame", room: 0.06, noise: 0.002 },
-  objects: { says: "KB of new objects a frame", room: 0.15, noise: 0.06 },
+  objects: { says: "KB of new objects a frame", room: 0.15, noise: 0.12 },
   textures: { says: "MB of textures held", room: 0.06, noise: 0.005 },
   shapes: { says: "MB of shapes held", room: 0.06, noise: 0.005 },
   download: { says: "KB downloaded", room: 0.03, noise: 0.002 },
 };
 const LEAST_ROOM = 5;
+// a drive on a busy machine differs by a few draw calls between equal runs, where every other scene repeats exactly
+const DRIVING_NOISE = 0.02;
 
 const kindOf = (name) => {
   const kind = KINDS[name.split(" ").at(-1)];
@@ -36,8 +38,10 @@ export function unwatched(limits, counts) {
 
 export const over = (limits, counts) => Object.keys(limits).filter((name) => counts[name] > limits[name]);
 
+const noiseOf = (name) => Math.max(kindOf(name).noise, name.includes("driving") ? DRIVING_NOISE : 0);
+
 /** Of the names over their limit, those that this change made heavier than main. The others were over before it. */
-export const heavier = (names, counts, main) => names.filter((name) => !(counts[name] <= main[name] * (1 + kindOf(name).noise)));
+export const heavier = (names, counts, main) => names.filter((name) => !(counts[name] <= main[name] * (1 + noiseOf(name))));
 
 const SLACK = 0.85;
 

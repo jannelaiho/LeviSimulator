@@ -37,6 +37,7 @@ cat >"$tmp/bin/gh" <<'MOCK'
 case "$*" in
   'api repos/{owner}/{repo}') echo '{"full_name":"up/project","owner":{"login":"up"}}' ;;
   'api repos/up/project/pulls?head=up:feature&state=open --jq .[0].number // empty') echo 5 ;;
+  'api repos/up/project/pulls/5') [ -z "${NO_PULL:-}" ] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }; jq -n --arg body "${BODY-Closes #3}" '{body: $body, user: {login: "me"}}' ;;
   'api --paginate --slurp repos/up/project/issues/5/comments?per_page=100')
     [ -z "${NO_LIST:-}" ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
     jq -n --rawfile body "$POSTED" '[[{body:$body,author_association:"OWNER",html_url:"https://example.invalid/c/1"}]]' ;;
@@ -67,6 +68,10 @@ run() {
 }
 posted() { grep -qx posted "$STAGES"; }
 
+BODY='No issue' run 2 'test:pr: no test was run: the description of pull request 5 links no issue'
+[ ! -s "$STAGES" ]
+NO_PULL=1 CHECK_RC=1 run 1 'test:pr: T0 FAILED'
+BODY='No issue' CHECK_RC=1 run 1 'test:pr: T0 FAILED' --no-record
 ORDER_RC=3 run 3 'merge-order: pull request 9 goes first'
 [ ! -s "$STAGES" ]
 grep -Fq -- '--ignore-order runs now' "$tmp/out"

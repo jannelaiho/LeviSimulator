@@ -1,4 +1,5 @@
 import { type InteractionSpot, spotStand } from "../world/spots";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export const STEP_PAY = 15;
 export const FINISH_PAY = 40;
@@ -83,8 +84,6 @@ export function complete(a: ArrivalState, id: StepId): boolean {
   a.done.push(id);
   return true;
 }
-
-const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export interface PanelView {
   just: Step | null;

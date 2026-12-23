@@ -1,6 +1,7 @@
 import type { OfferRow, QuestLog } from "./index";
 import type { Target } from "./defs";
 import { onTouch } from "../ui/touchTexts";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export interface QuestsAppHost {
   log: () => QuestLog;
@@ -51,7 +52,6 @@ html.touch .qa-btn,html.touch .qa-sec button{min-height:44px;min-width:44px}
 
 let cssDone = false;
 const COOP = "#coop";
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const far = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 
 export function questsPhoneApp(host: QuestsAppHost) {

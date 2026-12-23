@@ -18,6 +18,7 @@ import type { InteriorLayout } from "../interiors/layout";
 import { camFromPath, camPath } from "./names";
 import { place } from "../place";
 import "./webcams.css";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export const AUTO_SECONDS = 20;
 const NEAR_M = 260;
@@ -38,7 +39,6 @@ export interface WebcamDeps {
   backToTitle: () => void;
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const two = (n: number) => String(n).padStart(2, "0");
 export const stampText = (now: Date, s: SimState): string =>
   `${two(now.getDate())}.${two(now.getMonth() + 1)}.${now.getFullYear()}  ${two(Math.floor(hourOfDay(s)))}:${two(Math.floor(s.time % 60))}  ${fmtTemp(wx.tempC)}`;

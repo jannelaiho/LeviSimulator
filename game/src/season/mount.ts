@@ -19,7 +19,7 @@ import { TIME_SCALE } from "../sim/timeScale";
 import { liftClosedReason, UPPER_TOP_M } from "../weather/runtime";
 import { fmtTemp } from "../weather/events";
 import { toursOf } from "../../../places/levi/content/tours/state";
-import { isRealNewYear, onSeasonChange, season, seasonWallMs } from "./index";
+import { onSeasonChange, season, seasonWallMs, toRealNewYear } from "./index";
 import { FireworksShow, type Launch } from "./fireworks";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import type { Wheels } from "../player/wheels";
@@ -28,7 +28,7 @@ import type { Net } from "../net";
 import { buildTreeGeometry, TREE_LIGHTS, treeLightLocal } from "./treeGeo";
 import { treeLightMaterial } from "./treeLights";
 import { villageShells } from "./villageShow";
-import { crowdSize, midnightShow, type ShowSites, showSites, signSpot, signStep, signText } from "./newYear";
+import { crowdSize, midnightShow, realCrowdSize, type ShowSites, showSites, signSpot, signStep, signText, signViewLast } from "./newYear";
 import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
 import { power } from "../world/power";
 import { pointAnchor } from "../place/anchors";
@@ -73,7 +73,13 @@ const ROCKET_SEE_M = 600;
 const STAND_SERVE_HALF = 1.3;
 const SIGN_UP_M = 15;
 const SKY_FLASH = 0.65;
+const SIGN_W = 512;
+const SIGN_H = 256;
 const SIGN_TEXT_PX = 490;
+const GREET_MIN = 3;
+const GREET_REAL_MIN = 5;
+const SIGN_DIGIT_PX = 190;
+const SIGN_LINE_PX = 100;
 
 const _free = new THREE.Vector3();
 function freeGround(W: World & { keepClear: KeepClear }, x: number, z: number, r: number): boolean {
@@ -209,7 +215,7 @@ export class SeasonWx {
     for (const [x, z] of spots.chairs) takeSpot(x, z, CHAIR_R);
     takeSpot(spots.stand[0], spots.stand[1], STAND_R);
     this.stallSpots = spots.stalls;
-    this.treeSpots = spots.trees;
+    this.treeSpots = signViewLast(spots.trees, [P.square[0], P.square[1]], signSpot([P.square[0], P.square[1]], this.sites));
     this.chairSpots = spots.chairs;
     this.standPos = [spots.stand[0], spots.stand[1]];
     {
@@ -342,12 +348,12 @@ export class SeasonWx {
     this.chairs.visible = false;
 
     const cc = document.createElement("canvas");
-    cc.width = 512;
-    cc.height = 160;
+    cc.width = SIGN_W;
+    cc.height = SIGN_H;
     this.signCtx = cc.getContext("2d")!;
     this.signTex = new THREE.CanvasTexture(cc);
     this.sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.signTex, transparent: true, depthWrite: false, fog: false }));
-    this.sign.scale.set(20, 6.25, 1);
+    this.sign.scale.set(20, 10, 1);
     const [signX, signZ] = signSpot([sx, sz], this.sites);
     this.sign.position.set(signX, W.heightAt(sx, sz) + SIGN_UP_M, signZ);
     this.sign.visible = false;
@@ -708,10 +714,11 @@ export class SeasonWx {
   ): void {
     const t0 = performance.now();
     const k = Math.round(now / 1440);
-    const toMid = k * 1440 - now;
+    const real = nye ? toRealNewYear() : null;
+    const toMid = real === null ? k * 1440 - now : real * 60 * TIME_SCALE;
     const P = this.o.places;
     if (nye && !indoors) {
-      const n = crowdSize(toMid);
+      const n = real === null ? crowdSize(toMid) : realCrowdSize(real);
       for (let i = 0; i < n; i++) {
         const a = this.actors.get(`ny:${i}`, i % 5 === 0 ? "kid" : "street", "tourist");
         const ang = hash01(i, 1, 9) * Math.PI * 2,
@@ -734,38 +741,46 @@ export class SeasonWx {
         this.actors.set(a, x, this.o.world.heightAt(x, z), z, look, act);
       }
     }
-    const step = nye ? signStep(toMid) : 0;
+    const step = nye ? signStep(toMid, real ?? toMid) : 0;
     if (step !== this.signStep) {
       this.signStep = step;
       const { month, dateKey } = season();
       const text = signText(step, month, Number(dateKey.slice(0, 4)));
       const c = this.signCtx;
-      c.clearRect(0, 0, 512, 160);
+      c.clearRect(0, 0, SIGN_W, SIGN_H);
       if (text) {
-        const px = text.length <= 2 ? 120 : 52;
+        const rows = text.split("\n");
+        const px = text.length <= 2 ? SIGN_DIGIT_PX : SIGN_LINE_PX;
         c.font = `bold ${px}px sans-serif`;
-        c.font = `bold ${Math.floor(px * Math.min(1, SIGN_TEXT_PX / c.measureText(text).width))}px sans-serif`;
+        const widest = Math.max(...rows.map((row) => c.measureText(row).width));
+        const fit = Math.floor(px * Math.min(1, SIGN_TEXT_PX / widest));
+        c.font = `bold ${fit}px sans-serif`;
         c.textAlign = "center";
         c.textBaseline = "middle";
-        c.lineWidth = 8;
-        c.strokeStyle = "rgba(0,0,0,0.75)";
-        c.strokeText(text, 256, 80);
-        c.fillStyle = text.length <= 2 ? "#ffe066" : "#ffffff";
-        c.fillText(text, 256, 80);
+        c.lineWidth = 12;
+        c.lineJoin = "round";
+        c.strokeStyle = "rgba(0,0,0,0.85)";
+        c.fillStyle = "#ffe066"; // the comic strip prints white in the air as pale smoke
+        rows.forEach((row, i) => {
+          const y = SIGN_H / 2 + (i - (rows.length - 1) / 2) * fit * 1.15;
+          c.strokeText(row, SIGN_W / 2, y);
+          c.fillText(row, SIGN_W / 2, y);
+        });
       }
       this.signTex.needsUpdate = true;
     }
     this.sign.visible = step !== 0 && !indoors;
     if (nye && !paused) {
-      const key = `ny:${k}`;
-      if (indoors && toMid <= 0 && toMid > -3 && !this.toldKey.has(key)) {
+      const midnight = toMid <= 0 && (real === null ? toMid > -GREET_MIN : real > -GREET_REAL_MIN);
+      const key = real === null ? `ny:${k}` : "ny:real";
+      if (indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
         s.events.push({
           text: "🍾 The whole bar counts down: KYMMENEN… YHDEKSÄN… … HYVÄÄ UUTTA VUOTTA! Strangers hug you. Outside, the sky starts thumping.",
           kind: "good",
         });
         s.stats.fun += 15;
-      } else if (!indoors && toMid <= 0 && toMid > -3 && !this.toldKey.has(key)) {
+      } else if (!indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
         const d = Math.hypot(s.player.x - P.square[0], s.player.z - P.square[1]);
         s.events.push({
@@ -799,9 +814,9 @@ export class SeasonWx {
     }
     this.villageFireworks(now, cam);
     const ws = Math.floor(seasonWallMs() / 1000);
-    if (isRealNewYear() && ws !== this.prevWallSec && this.prevWallSec > 0) {
+    if (real !== null && ws !== this.prevWallSec && this.prevWallSec > 0) {
       for (let j = this.prevWallSec + 1; j <= ws && j - this.prevWallSec < 10; j++) {
-        if (hash01(j, 1, 0x2027) < 0.85) {
+        if (hash01(j, 1, 0x2027) < (real > 0 ? 0.3 : 0.85)) {
           const site = this.sites.main[j % 2];
           this.fw.launch(
             {

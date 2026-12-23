@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/impostor/rules.ts"; export * from "./src/impostor/model.ts";`,
+    contents: `export * from "./src/impostor/rules.ts"; export * from "./src/impostor/model.ts"; export { FEAT } from "./src/npc/rig.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -50,15 +50,16 @@ ok(M.caughtPay() === M.CATCH_FEE + M.LOOT_FEE && M.caughtPay() > 0, "catching hi
 ok(M.lineFor(true, 0) !== M.lineFor(false, 0), "the fake sounds different");
 ok(M.MAX_WRONG >= 2, "a player gets more than one wrong guess");
 
-const has = (g, hex) => {
-  const c = g.getAttribute("color");
-  const want = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  for (let i = 0; i < c.count; i++) if (want.every((v, k) => Math.abs(c.array[i * 3 + k] - v) < 1e-3)) return true;
-  return false;
+const look = (fake) => {
+  const l = { feat: M.FEAT.BACKPACK | M.FEAT.BEARD };
+  M.dressSanta(l, fake, 1.2);
+  return l;
 };
-const real = M.santaGeometry(false, 1);
-const fake = M.santaGeometry(true, 1);
-ok(real.groups.length === 0 && fake.groups.length === 0, "a Santa is one draw call");
-ok(has(real, "#16130f") && !has(real, "#e9edf0"), "a real Santa wears black boots");
-ok(has(fake, "#e9edf0") && has(fake, "#2f6fc0") && !has(fake, "#16130f"), "the fake wears white trainers with a stripe");
+const real = look(false);
+const fake = look(true);
+const hex = (c) => `#${c.getHexString()}`;
+ok(hex(real.boot) === "#16130f" && hex(fake.boot) === "#e9edf0", "a real Santa wears black boots, the fake white trainers");
+ok(real.feat & M.FEAT.BEARD && real.feat & M.FEAT.MUSTACHE, "a real Santa has a grown beard");
+ok(!(fake.feat & (M.FEAT.BEARD | M.FEAT.MUSTACHE)), "nothing grows on the fake's face");
+ok(hex(real.jacket) === hex(fake.jacket) && real.bulk === fake.bulk, "from afar they look the same");
 process.exit(bad ? 1 : 0);

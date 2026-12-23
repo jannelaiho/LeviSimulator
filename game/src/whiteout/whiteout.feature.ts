@@ -5,7 +5,7 @@ import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
 import { Claim } from "../events/done";
 import type { Happening } from "../events/schedule";
-import { buildTourist } from "../airporterrands/tourist";
+import { person } from "../airporterrands/tourist";
 import { weather } from "../render/weather";
 import { hash01 } from "../npc/rng";
 import { arrived, compass, estimate, follow, FOUND_M, LINES, lostThem, pay, pickShelters, ramp, REACH, type Shelters, type Stage } from "./rules";
@@ -42,8 +42,6 @@ export default defineFeature("whiteout", {
     ctx.onDispose(() => {
       reset(st);
       releaseWeather();
-      ctx.scene.remove(...st.kin);
-      for (const m of st.kin) m.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     });
     return handle;
   },
@@ -51,9 +49,7 @@ export default defineFeature("whiteout", {
 
 function createState(ctx: Ctx) {
   const events = ctx.get("events");
-  const kin = [buildTourist(), buildTourist()];
-  for (const k of kin) k.visible = false;
-  ctx.scene.add(...kin);
+  const kin = [person(ctx, "family:parent", undefined, "ski").at, person(ctx, "family:child", undefined, "kid").at];
   return {
     ctx,
     events,

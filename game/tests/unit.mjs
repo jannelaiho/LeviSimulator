@@ -88,20 +88,15 @@ const runTogether = (group) =>
     p.on("close", async (code, signal) => {
       await messagesRead;
       clearTimeout(timer);
-      const why = `the shared run ended (${signal ?? `exit ${code}`})`;
-      if (waiting.length && code !== 0) {
-        out += `FAIL not finished: ${why}\n`;
+      if (waiting.length && (code !== 0 || !done.length)) {
+        out += `FAIL not finished: its process ended (${signal ?? `exit ${code}`})\n`;
         settle(code || 1);
       }
-      const last = done.at(-1)?.f;
-      while (waiting.length) {
-        out = `FAIL not run: ${why} in ${last}\n`;
-        settle(1);
-      }
-      finish(done);
+      // a crash, or a village that a test changed, ends the process: the tests after it get a new one
+      finish(waiting.length ? [...done, ...(await runTogether(waiting))] : done);
     });
   });
-const readsVillage = files.filter((f) => fs.readFileSync(path.join(dir, f), "utf8").includes("readVillage()")).sort();
+const readsVillage = files.filter((f) => /^(?:import|const) \{ readVillage \}/m.test(fs.readFileSync(path.join(dir, f), "utf8"))).sort();
 const together = readsVillage.length > 1 ? readsVillage : [];
 const tasks = files.filter((f) => !together.includes(f)).map((f) => async () => [await run(f)]);
 if (together.length) tasks.unshift(() => runTogether(together));

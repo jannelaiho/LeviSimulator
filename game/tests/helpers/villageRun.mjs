@@ -16,17 +16,38 @@ const { q } = village;
 const shapes = [];
 for (const { x, z } of [...q.obstacles, ...q.tops, ...q.buildings.map(({ points: [[x, z]] }) => ({ x, z }))]) q.climbShapes(x, z, 1, shapes);
 village.props.takeables();
+village.props.knockables();
+q.onXc(0, 0);
 const before = fingerprint(village);
 // three.js leaves its mark here and warns when a test brings its own copy
 delete globalThis.__THREE__;
-const globals = Object.getOwnPropertyDescriptors(globalThis);
-const log = { ...console };
 
+const timers = new Set();
+for (const [start, stop] of [
+  ["setTimeout", clearTimeout],
+  ["setInterval", clearInterval],
+  ["setImmediate", clearImmediate],
+]) {
+  const real = globalThis[start];
+  globalThis[start] = Object.assign((...args) => {
+    const timer = real(...args);
+    timers.add(() => stop(timer));
+    return timer;
+  }, real);
+}
+const stopTimers = () => {
+  for (const stop of timers) stop();
+  timers.clear();
+};
+
+const kept = [globalThis, console, Math, Date, performance, process.env].map((o) => [o, Object.getOwnPropertyDescriptors(o)]);
+const exitListeners = process.listeners("exit");
 const restoreGlobals = () => {
-  // Reflect: Node adds a few of its own that cannot be deleted
-  for (const key of Reflect.ownKeys(globalThis)) if (!Object.hasOwn(globals, key)) Reflect.deleteProperty(globalThis, key);
-  Object.defineProperties(globalThis, globals);
-  Object.assign(console, log);
+  for (const [o, own] of kept) {
+    // Reflect: Node adds a few of its own that cannot be deleted
+    for (const key of Reflect.ownKeys(o)) if (!Object.hasOwn(own, key)) Reflect.deleteProperty(o, key);
+    Object.defineProperties(o, own);
+  }
 };
 
 for (const stream of [process.stdout, process.stderr])
@@ -54,10 +75,20 @@ for (const file of process.argv.slice(2)) {
   process.exitCode = undefined;
   try {
     await import(pathToFileURL(file).href);
+    // as when run alone, what the test left running may still fail it
+    await new Promise((quiet) => process.once("beforeExit", () => setImmediate(quiet)));
   } catch (error) {
     if (error !== EXIT) fail(`crashed: ${inspect(error)}`);
   }
+  stopTimers();
   code ??= process.exitCode ?? 0;
+  for (const listener of process.listeners("exit"))
+    if (!exitListeners.includes(listener)) {
+      process.off("exit", listener);
+      process.exitCode = code;
+      listener(code);
+      code = process.exitCode;
+    }
   restoreGlobals();
   const changed = fingerprint(village) !== before;
   if (changed) fail("this test changed the village that others read after it: give it its own with buildWorld");

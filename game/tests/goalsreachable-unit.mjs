@@ -3,7 +3,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { AchEngine, freshChar } from "./src/achievements/engine.ts"; export { ACHIEVEMENTS } from "./src/achievements/catalogue.ts"; export { CONGA_NPC_MAX } from "./src/sim/conga.ts"; export { dateOf } from "./src/daily/clock.ts"; export { ForestLife } from "./src/npc/forestLife.ts";`,
+    contents: `export { AchEngine, freshChar } from "./src/achievements/engine.ts"; export { ACHIEVEMENTS } from "./src/achievements/catalogue.ts"; export { CONGA_NPC_MAX } from "./src/sim/conga.ts"; export { dateOf } from "./src/daily/clock.ts"; export { ForestLife } from "./src/npc/forestLife.ts"; export { TEMPLATES } from "./src/daily/templates.ts"; export { PROP_KIND } from "./src/drive/propKinds.ts"; export { npcKind } from "./src/drive/npcBridge.ts"; export { VEHICLES } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -15,7 +15,7 @@ const out = await build({
 });
 installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { AchEngine, freshChar, ACHIEVEMENTS, CONGA_NPC_MAX, dateOf, ForestLife } = M;
+const { AchEngine, freshChar, ACHIEVEMENTS, CONGA_NPC_MAX, dateOf, ForestLife, TEMPLATES, PROP_KIND, npcKind, VEHICLES } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -58,6 +58,13 @@ ok(hunter.val("hunt_legal") === 1, "a legal moose is a legal kill");
 
 ok(dateOf(Date.UTC(2026, 11, 22, 22, 30)) === "2026-12-23", "a photo after midnight in Levi belongs to the new day");
 ok(dateOf(Date.UTC(2027, 0, 5, 10, 0)) === "2027-01-05", "the date keeps its written form");
+
+const NPC_TYPES = [0, 1, 2, 3, 4, 5, 6];
+const NPC_STYLES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+const drivable = new Set([...Object.values(PROP_KIND), ...NPC_TYPES.flatMap((type) => NPC_STYLES.map((style) => npcKind(type, style)))]);
+const vehicleGoals = [...TEMPLATES, ...ACHIEVEMENTS].flatMap((g) => [g.m].flat().flatMap((m) => (m.startsWith("v:") ? [[g.id, m.slice(2)]] : [])));
+ok(vehicleGoals.length >= 8, `goals about a vehicle are found (${vehicleGoals.length})`);
+for (const [id, kind] of vehicleGoals) ok(VEHICLES.includes(kind) && drivable.has(kind), `${id}: a player can get into a ${kind}`);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

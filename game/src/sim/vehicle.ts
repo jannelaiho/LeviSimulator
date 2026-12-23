@@ -236,6 +236,7 @@ export function newestLast(d: DriveState, v: VehicleState): void {
 }
 
 function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "enterNpc" | "enterOwn" }>, w: SimWorld): void {
+  if (wantedOf(s).bust) return;
   const d = driveOf(s);
   const p = s.player;
   const sledKind = c.a === "enterOwn" ? d.vehicles.find((q) => q.id === c.id)?.kind : c.kind;
@@ -274,15 +275,20 @@ function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "
         );
       }
     } else {
-      if (c.kind === "police") escalate(s, "Stole the poliisi van", "★★★ You stole the POLIISI VAN. With the siren. Everybody in Sirkka is filming.");
-      else addHeat(s, 20, "carjacking");
-      toast(
-        s,
-        c.kind === "snowmobile"
-          ? `You haul the rider off the ${v.name}. They did not consent. The poliisi will hear about this.`
-          : `You commandeer the ${v.name}. The driver did not consent. The poliisi will hear about this.`,
-        "bad",
-      );
+      if (c.kind === "police") {
+        const news = "You stole the POLIISI VAN. With the siren. Everybody in Sirkka is filming.";
+        if (wantedStars(s) >= 3) toast(s, news, "bad");
+        escalate(s, "Stealing the poliisi van", `★★★ ${news}`);
+      } else {
+        addHeat(s, 20, "carjacking");
+        toast(
+          s,
+          c.kind === "snowmobile"
+            ? `You haul the rider off the ${v.name}. They did not consent. The poliisi will hear about this.`
+            : `You commandeer the ${v.name}. The driver did not consent. The poliisi will hear about this.`,
+          "bad",
+        );
+      }
     }
   }
   if (!v) return;

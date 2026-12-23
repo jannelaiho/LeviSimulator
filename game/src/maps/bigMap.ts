@@ -13,7 +13,9 @@ import {
   distanceKey,
   distanceText,
   edgeArrow,
+  FLICK_WAIT_MS,
   fitMpp,
+  flickSpeed,
   glide,
   newsSpot,
   panBy,
@@ -54,9 +56,8 @@ const DYN_HZ = TOUCH ? 15 : 30;
 const STEP_S = 0.055;
 const FLICK_S = 0.2;
 const FLICK_MIN = 0.25;
-const FLICK_WAIT_MS = 60;
 const NOTCH = 50;
-const BASE_HZ = 30;
+const BASE_HZ = TOUCH ? 15 : 30;
 const TILE_BUDGET = 6;
 const ICON_MPP = 2.6;
 const NAME_MPP = 1;
@@ -1171,17 +1172,17 @@ export class BigMap {
       }
       this.moved += Math.abs(dx) + Math.abs(dy);
       if (this.moved > 6) this.pan(dx, dy);
-      const ms = Math.max(1, e.timeStamp - this.dragAt);
+      const ms = e.timeStamp - this.dragAt;
       this.dragAt = e.timeStamp;
-      this.flickX += (dx / ms - this.flickX) * 0.4;
-      this.flickY += (dy / ms - this.flickY) * 0.4;
+      this.flickX = flickSpeed(this.flickX, dx, ms);
+      this.flickY = flickSpeed(this.flickY, dy, ms);
     });
     const up = (e: PointerEvent) => {
       const i = this.ptrId[0] === e.pointerId ? 0 : this.ptrId[1] === e.pointerId ? 1 : -1;
       if (i < 0) return;
       if (e.type === "pointerup" && this.moved <= 6 && i === 0 && this.ptrId[1] < 0) this.tap(this.ptrX[0], this.ptrY[0]);
       this.drop(i);
-      if (e.type !== "pointerup" || this.moved <= 6 || this.ptrId[0] >= 0 || e.timeStamp - this.dragAt > FLICK_WAIT_MS) return;
+      if (e.type !== "pointerup" || calmMotion() || this.moved <= 6 || this.ptrId[0] >= 0 || e.timeStamp - this.dragAt > FLICK_WAIT_MS) return;
       if (Math.hypot(this.flickX, this.flickY) > FLICK_MIN) this.pan(this.flickX * FLICK_S * 1000, this.flickY * FLICK_S * 1000, FLICK_S);
     };
     cv.addEventListener("pointerup", up);
@@ -1195,7 +1196,7 @@ export class BigMap {
         const f = Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025))));
         // a wheel turns in notches, a trackpad follows the fingers by itself
         const notch = e.deltaMode === 1 || Math.abs(e.deltaY) >= NOTCH;
-        this.zoomBy(f, e.clientX - r.left, e.clientY - r.top, notch ? STEP_S : 0);
+        this.zoomBy(f, e.clientX - r.left, e.clientY - r.top, notch || this.gliding ? STEP_S : 0);
       },
       { passive: false },
     );

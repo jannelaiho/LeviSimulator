@@ -37,6 +37,16 @@ export function glide(v: MapView, to: MapView, dt: number, settleS: number): boo
   return false;
 }
 
+export const FLICK_WAIT_MS = 60;
+const FLICK_MEMORY_MS = 30;
+
+/** The speed of a drag in pixels per ms after a move of `d` pixels. A finger that rested has none, so its last twitch throws nothing. */
+export function flickSpeed(was: number, d: number, ms: number): number {
+  if (ms > FLICK_WAIT_MS) return 0;
+  const t = Math.max(1, ms);
+  return was + (d / t - was) * (1 - Math.exp(-t / FLICK_MEMORY_MS));
+}
+
 const OVERSHOOT = 0.15;
 
 export function clampView(v: MapView, half: number): void {

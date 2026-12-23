@@ -22,6 +22,7 @@ const {
   worldZ,
   zoomAt,
   glide,
+  flickSpeed,
   panBy,
   clampView,
   fitMpp,
@@ -93,6 +94,13 @@ ok(near(worldX(v, screenX(v, 37.5)), 37.5) && near(worldZ(v, screenY(v, 812)), 8
   ok(off < 1e-6, `the point zoomed at never leaves the cursor on the way (${off} px)`);
   ok(steps > 6 && steps < 30, `a zoom step takes a moment, not long (${steps} frames of 60 a second)`);
   ok(now.mpp === aim.mpp && now.cx === aim.cx && now.cz === aim.cz, "and ends exactly where it aimed");
+}
+
+{
+  let speed = 0;
+  for (let i = 0; i < 12; i++) speed = flickSpeed(speed, 12, 8);
+  ok(speed > 1.3 && speed <= 1.5, `a quick drag is let go with its speed (${speed.toFixed(2)} px/ms)`);
+  ok(flickSpeed(speed, 1, 1800) === 0, "a finger that rested first throws nothing with its last twitch");
 }
 
 {

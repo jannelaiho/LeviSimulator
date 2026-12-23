@@ -8,7 +8,7 @@ html:not(.touch) .net-chat{left:16px;bottom:206px}
 .net-chat .ln.fade{opacity:0}
 .net-chat .ln.gone{display:none} /* faded lines leave the layout; the open log shows them again */
 .net-chat.open{max-height:min(46vh,420px);overflow-y:auto;pointer-events:auto;scrollbar-width:thin} /* history, wheel/touch scroll */
-html:not(.touch) .net-chat.open{max-height:min(46vh,420px,calc(100vh - 400px))}
+html:not(.touch) .net-chat.open{max-height:max(120px,min(46vh,420px,calc(100vh - 400px)))}
 .net-chat.open .ln{opacity:1!important;display:block!important}
 @media (prefers-reduced-motion: reduce){.net-chat .ln{transition:none}}
 .net-chat .ln b{font-weight:700;color:var(--sign)}

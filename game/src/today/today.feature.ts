@@ -20,7 +20,7 @@ const FAR_M = 120;
 
 const CSS = `
 .today{width:min(380px,calc(100vw - 24px));padding:12px 14px}
-html:not(.touch):has(.today.show) .hud-prompt{visibility:hidden}
+@media (max-height:800px){html:not(.touch):has(.today.show) .hud-prompt{visibility:hidden}}
 .today header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
 .today header span{color:var(--muted);font-size:var(--t-small)}
 .today h3{margin:10px 0 3px;font:600 var(--t-small)/1 var(--f-display);color:var(--sign)}

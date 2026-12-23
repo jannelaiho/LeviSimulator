@@ -230,7 +230,7 @@ function decorSync(ctx: AppContext, guests: Guests) {
     const mask = decorMask(shownDecor(ctx.state()));
     const finds = findsMask(findsOf(ctx.state()));
     // a reply the client's shared quest budget refused stays owed for the next try
-    for (const room of owed) if (net.sendQuest("prog", CABIN_QID, [room, mask, finds])) owed.delete(room);
+    for (const room of owed) if (net.sendCatchUp("prog", CABIN_QID, [room, mask, finds])) owed.delete(room);
     decorSentAt = performance.now();
   };
   const oweDecor = (room: string) => {
@@ -287,7 +287,7 @@ function decorSync(ctx: AppContext, guests: Guests) {
     guests.askAgain(
       performance.now() / 1000,
       (nick) => [...net.remotes.map.values()].some((r) => r.nick === nick),
-      (room) => net.sendQuest("join", CABIN_QID, [room]),
+      (room) => net.sendCatchUp("join", CABIN_QID, [room]),
     );
   return { sendDecor, oweDecor, tellEnded, greetGuests, askAgain, checkOutOf };
 }
@@ -499,7 +499,7 @@ function registerCabinActions(ctx: AppContext, rooms: Rooms, menu: Menu) {
         const at = { x: s.player.x, z: s.player.z };
         ctx.ui.openCounter(
           p.def.name,
-          "for rent or sale",
+          "For rent or sale",
           'A note on the door: "Key under the mat. Pay by the night or for keeps. Sauna wood included."',
           () => doorRows(p.def.id),
           () => Math.hypot(ctx.state().player.x - at.x, ctx.state().player.z - at.z) < DOOR_REACH + 2,
@@ -526,8 +526,8 @@ function registerCabinActions(ctx: AppContext, rooms: Rooms, menu: Menu) {
         const left = rents(s, id) && !owns(s, id) ? rentLeftText(s) : null;
         ctx.ui.openCounter(
           cabinDef(id)?.name ?? "Cabin",
-          left ? `decorations · rented ${left}` : "decorations",
-          'A glossy catalogue: "Next-day delivery". Out here, next-minute: the shop is a snowmobile away.',
+          "Decorations",
+          `A glossy catalogue: "Next-day delivery". Out here, next-minute: the shop is a snowmobile away.${left ? ` The cabin is rented ${left}.` : ""}`,
           decorRows,
           () => {
             const s = ctx.state();
@@ -612,7 +612,7 @@ export default defineFeature("cabins", {
         askAgain();
         // a guest who reloaded inside someone's room has no decorations for it until they ask
         const it = s.interior;
-        if (it && it.id !== asked.room && !inOwnRoom(s, it.id) && parseRoom(it.id) && net.sendQuest("join", CABIN_QID, [it.id])) asked.room = it.id;
+        if (it && it.id !== asked.room && !inOwnRoom(s, it.id) && parseRoom(it.id) && net.sendCatchUp("join", CABIN_QID, [it.id])) asked.room = it.id;
       }
     });
     ctx.onTick("afterStep", (t) => {

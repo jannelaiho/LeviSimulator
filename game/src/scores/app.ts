@@ -46,6 +46,7 @@ html.touch .sc-seg button{min-height:44px;box-sizing:border-box;display:grid;pla
 .sc-b .n{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .sc-b .n b{padding-bottom:.15em;margin-bottom:-.15em;font:600 15px/1.1 var(--f-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-b .n small{font-size:12px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html:not(.touch) .sc-b .n small{white-space:normal}
 .sc-b .v{flex:none;font:600 15px/1 var(--f-display);font-variant-numeric:tabular-nums}
 .sc-b.more{justify-content:space-between;font:600 14px/1 var(--f-display);border-bottom:0;background:#fff;box-shadow:inset 0 0 0 1px rgba(35,42,51,.2);margin-top:4px}
 .sc-b.dim{opacity:.55;min-height:36px}

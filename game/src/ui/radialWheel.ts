@@ -1,3 +1,4 @@
+import { fitFont } from "./choiceLayout";
 import { stripEmoji } from "./theme";
 import { arcEdges, slotAtEdges } from "./wheelArc";
 import { keyIndex, slotKey, stepDir, stepSlot } from "./wheelKeys";
@@ -31,6 +32,7 @@ export interface WheelOptions {
   evenArc?: boolean;
   noStick?: boolean;
   keepKeyed?: boolean;
+  fitLabels?: boolean;
 }
 
 const CSS = `
@@ -190,8 +192,17 @@ export class RadialWheel {
         return `<div class="slot${s.disabled ? " off" : ""}${s.held ? " held" : ""}${Math.abs(Math.sin(a)) > SIDE_SIN ? " side" : ""}${LONG_WORD.test(s.label) ? " long" : ""}" data-i="${i}" style="left:${x}px;top:${y}px">${key ? `<span class="n">${key}</span>` : ""}${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}${s.stack ? `<span class="mk"><b class="cy" data-d="-1">‹</b>${s.stack.at}/${s.stack.of}<b class="cy" data-d="1">›</b></span>` : ""}</div>`;
       })
       .join("");
+    if (this.opts.fitLabels) this.fitLabels();
     if (this.sel >= 0 && (this.sel >= n || slots[this.sel]?.disabled)) this.sel = -1;
     this.paint();
+  }
+
+  private fitLabels(): void {
+    const labels = [...this.slotsEl.querySelectorAll<HTMLElement>(".lb")];
+    const fits = labels.map((el) => fitFont(parseFloat(getComputedStyle(el).fontSize), el.scrollWidth, el.clientWidth));
+    labels.forEach((el, i) => {
+      if (fits[i]) el.style.fontSize = `${fits[i]}px`;
+    });
   }
 
   move(dx: number, dy: number): void {
@@ -398,11 +409,12 @@ export class RadialWheel {
     } else this.hl.style.opacity = "0";
     this.stick.style.transform = `translate(${this.vx * 0.55}px, ${this.vy * 0.55}px)`;
     const s = this.sel >= 0 ? this.slots[this.sel] : null;
-    const big = s ? (s.full ?? s.label) : this.idle;
+    const big = s ? (s.full ?? s.label) : this.idle || this.title;
+    const small = s || this.idle ? `<div class="t">${esc(this.title)}</div>` : "";
     const sub = s && this.opts.hover && s.sub ? `<div class="s">${esc(s.sub)}</div>` : "";
     const alt = s?.alt ? `<div class="w"><span class="k">${esc(s.alt.key)}</span>${esc(s.alt.text)}</div>` : "";
     const foot = this.foot ? `<div class="w">${esc(this.foot)}</div>` : "";
-    this.mid.innerHTML = `<div class="t">${esc(this.title)}</div><div class="c">${esc(big)}</div>${sub}${alt}${foot}<div class="h">${esc(this.hint)}</div>`;
+    this.mid.innerHTML = `${small}<div class="c">${esc(big)}</div>${sub}${alt}${foot}<div class="h">${esc(this.hint)}</div>`;
   }
 }
 

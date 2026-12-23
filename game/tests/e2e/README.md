@@ -196,6 +196,8 @@ A test that cannot mean anything on the machine prints `SKIP <reason>` and stops
 `ios` when WebKit has no WebGL 2 there, and a test that measures real time when the game draws fewer than 10 frames a
 second (`needRealTime()`). A skip is listed with
 its reason and counted as skipped in the summary; it is never counted as a pass.
+A test that goes on but leaves some of its checks out prints `skipPart("<why>: <what>")` for each part, never
+`check(true, "… skipped")`: the suite lists every one and ends its line with `skipped parts: <test>(<n>)`.
 
 ```sh
 E2E_RENDER=software E2E_LOWGFX=1 E2E_AUDIO=null E2E_SLOW=4 E2E_WORKERS=1 npm run test:e2e -- http://127.0.0.1:8787

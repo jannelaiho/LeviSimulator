@@ -330,7 +330,7 @@ const ROLE_LINES: Record<string, string[]> = {
     '"Dance in ski boots, they said. It\'ll be fun, they said."',
     '"I lost my friends three songs ago. Who are you? You\'re my friend now."',
   ],
-  local: ["*silent Finnish nod*", '"It\'s only −25. Spring is coming."', '"Tourists. Cute. They wear six layers."'],
+  local: ["*silent Finnish nod*", '"You call this winter? Spring is coming."', '"Tourists. Cute. They wear six layers."'],
   patron: [
     '"The reindeer stew is incredible. Sorry, Rudolph."',
     "\"Is it night? It's always night. I've lost track of days.\"",

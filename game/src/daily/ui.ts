@@ -1,6 +1,6 @@
 import { fmtLeft } from "./clock";
 import { allReward, milestoneOf, rewardOf, type DailyBook, type DayRec } from "./book";
-import { descOf, fmtN, TPL_BY_ID, type Tier } from "./templates";
+import { descOf, fmtProgress, TPL_BY_ID, type Tier } from "./templates";
 import type { Pick } from "./gen";
 import { streakRule, streakTag, type StreakView } from "./streak";
 
@@ -71,8 +71,7 @@ export class DailyUi {
       if (!t) return "";
       const v = Math.min(p.n, b.progress(p));
       const pct = Math.max(0, Math.min(100, (v / p.n) * 100));
-      const prog =
-        p.n > 1 && !done ? `<span class="dl-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${esc(fmtN(t, v))} / ${esc(fmtN(t, p.n))}</small>` : "";
+      const prog = p.n > 1 && !done ? `<span class="dl-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${esc(fmtProgress(t, v, p.n))}</small>` : "";
       return `<div class="dl-c${done ? " done" : ""}${bonus ? " bonus" : ""}"><span class="m">${done ? "✓" : "☐"}</span><span class="t"><em>${TIER[t.tier]} · ${esc(rw(rewardOf(t.tier)))}</em><b>${esc(t.name)}</b><span>${esc(descOf(t, p.n))}</span>${prog}</span></div>`;
     };
     c.picks.forEach((p, i) => (html += row(p, c.done[i], false)));

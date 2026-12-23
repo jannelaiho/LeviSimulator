@@ -93,7 +93,7 @@ export class SendClock {
 
   /** `checked`: another message is about to go that the room checks against my position. Counts as sent when true. */
   take(me: WireState, now: number, gapMs: number, checked: boolean): boolean {
-    if (checked && !gapMs) return false;
+    if (checked && !gapMs && this.key) return false;
     const key = JSON.stringify(me);
     const crossedDoor = me[11] !== this.interior;
     if (!stateDue(key !== this.key, now - this.at, checked || crossedDoor ? 0 : gapMs)) return false;

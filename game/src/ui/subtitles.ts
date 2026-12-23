@@ -54,6 +54,8 @@ class Strip {
   private prompt: HTMLElement | null = null;
   private photo: HTMLElement | null = null;
   private placedAt = -1e9;
+  private phone: HTMLElement | null = null;
+  private beside = false;
   private alone = false;
 
   private mount(): HTMLDivElement {
@@ -145,7 +147,20 @@ class Strip {
         this.placedAt = now;
         this.placeTouch(root);
       }
-    }
+    } else this.placeBesidePhone(root);
+  }
+
+  private placeBesidePhone(root: HTMLDivElement): void {
+    if (!this.phone || !this.phone.isConnected) this.phone = document.querySelector<HTMLElement>(".ph");
+    const up = !!this.phone?.classList.contains("show");
+    if (!up && !this.beside) return;
+    const now = performance.now();
+    if (up && this.beside && now - this.placedAt < 250) return;
+    this.placedAt = now;
+    this.beside = up;
+    const left = up ? this.phone!.getBoundingClientRect().left : 0;
+    root.style.left = up ? `${Math.round(left / 2)}px` : "";
+    root.style.maxWidth = up ? `${Math.round(left - 40)}px` : "";
   }
 
   private placeTouch(root: HTMLDivElement): void {

@@ -7,7 +7,7 @@ globalThis.document.getElementById = () => null;
 globalThis.location.search = "?dailytest";
 const out = await build({
   stdin: {
-    contents: `export { Daily } from "./src/daily/index.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three";`,
+    contents: `export { Daily } from "./src/daily/index.ts"; export { TPL_BY_ID, fmtProgress } from "./src/daily/templates.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,7 +17,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { Daily, StreakStore, oldStreak, newState, RemotePlayers, Scene } = await import(
+const { Daily, TPL_BY_ID, fmtProgress, StreakStore, oldStreak, newState, RemotePlayers, Scene } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 let failures = 0;
@@ -26,9 +26,14 @@ const check = (c, name) => {
   if (!c) failures++;
 };
 
+const unitTpl = (u) => [...TPL_BY_ID.values()].find((t) => t.unit === u);
+check(fmtProgress(unitTpl("bars"), 1, 2) === "1 / 2 different bars", "a goal's progress names its unit once");
+check(fmtProgress(unitTpl("×"), 1, 2) === "1 / 2 times", "counted goals read as numbers");
+
 const KEY = "levisim.daily.v1";
 const NOW = Date.UTC(2026, 11, 23, 10);
 const NO_SERVER = { map: new Map(), clockKnown: () => false, serverDate: () => NOW };
+let away = false;
 const open = (cardDue, onSave = () => {}, kept = () => true, remotes = NO_SERVER, client = { isOnline: false, status: "offline" }) => {
   const state = newState(0, 0);
   const toasts = [];
@@ -51,6 +56,7 @@ const open = (cardDue, onSave = () => {}, kept = () => true, remotes = NO_SERVER
     save: () => onSave(state),
     kept,
     cardDue: () => cardDue,
+    away: () => away,
     achv: { setToday: () => {} },
   });
   return { daily, state, toasts, step: (dt) => daily.update(dt, state, true) };
@@ -80,6 +86,17 @@ const plain = open(false);
 plain.step(0.3);
 plain.step(0.3);
 check(told(plain.toasts) === 1, "without the card they are announced once");
+
+const landing = open(false);
+const cash = () => landing.toasts.filter((t) => t.includes("allowance")).length + landing.state.events.filter((t) => t.text.includes("allowance")).length;
+away = true;
+for (let i = 0; i < 40; i++) landing.step(0.3);
+check(cash() === 0 && landing.daily.cash.amt === 0, "the allowance waits while the ride from the airport plays");
+away = false;
+for (let i = 0; i < 40; i++) landing.step(0.3);
+check(cash() === 1, "and comes with its message once the player stands in the village");
+storage.removeItem(KEY);
+storage.removeItem("levisim.dailycash.v1");
 
 let saved = 0;
 let owedAtSave = 0;

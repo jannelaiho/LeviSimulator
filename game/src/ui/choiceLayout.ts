@@ -73,3 +73,11 @@ export function choiceKey(code: string, o: { highlighted: boolean; keyHighlighte
   }
   return { a: "none" };
 }
+
+const MIN_LABEL_PX = 10.5;
+
+/** The font size at which the widest word of a label fits its slot; 0 when it fits already. */
+export function fitFont(size: number, wordW: number, slotW: number): number {
+  if (!slotW || wordW <= slotW) return 0;
+  return Math.max(MIN_LABEL_PX, Math.floor((size * slotW * 2) / wordW) / 2);
+}

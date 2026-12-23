@@ -11,11 +11,7 @@ const NEVER: Record<string, string[]> = {
   patrol: ["\"I'm on duty. Also I don't smoke. Also: no.\"", '"Ski patrol. We carry bandages, not cigarettes."'],
   bouncer: ['"No." He doesn\'t even look at you.', '"Do I look like a vending machine?" He looks like a wardrobe. A no-smoking wardrobe.'],
 };
-const GIVE = [
-  '"Sure, here." They shake one out of the pack for you.',
-  '"Take one. It\'s minus twenty, we have to stick together."',
-  '"Here. Don\'t tell my wife."',
-];
+const GIVE = ['"Sure, here." They shake one out of the pack for you.', '"Take one. It\'s cold, we have to stick together."', '"Here. Don\'t tell my wife."'];
 const GIVE_REMARK = [
   "\"Here. That'll be one beer later.\" You both know it won't.",
   '"Fine. But this is how it starts. Then you\'re out here at 3 a.m. like me."',

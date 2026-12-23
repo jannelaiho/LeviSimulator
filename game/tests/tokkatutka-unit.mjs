@@ -256,6 +256,7 @@ const { THREE } = M;
   const services = {
     net: {
       sendQuest: (op, _id, data) => services.net.open && (sent.push([op, ...data]), true),
+      sendCatchUp: (...m) => services.net.sendQuest(...m),
       open: true,
       listenQuest: (_id, hear) => ((services.net.hear = hear), () => {}),
       client: { isOnline: true },

@@ -727,11 +727,11 @@ export class IceFishing implements Minigame {
     this.reeling = false;
     this.say(
       this.hooked.giant
-        ? "HOOKED! Something HUGE is on the line!"
+        ? `HOOKED! Something HUGE is on the line! ${prefs.holdToggle ? "Press" : "Hold"} to reel!`
         : prefs.holdToggle
           ? "HOOKED! Press to reel, press again when the line strains!"
           : "HOOKED! Hold to reel, let go when the line strains!",
-      1.6,
+      this.hooked.giant ? 2.4 : 1.6,
     );
     audio.play("thump", null, { bus: "ui", gain: 0.5 });
     void s;

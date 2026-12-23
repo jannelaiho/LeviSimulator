@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { audio } from "../audio";
+import { calmMotion } from "../comfort/motion";
 import type { Command, ItemId, SimState } from "../sim/types";
 import { ROUND_PRICE } from "../sim/party";
 import { CLUB_CLOSE_H, CLUB_OPEN_H, LAST_SONG, LAST_SONG_H, type ClubConcept } from "../sim/clubs";
@@ -77,9 +78,10 @@ export class ClubFx {
       case "photo": {
         audio.play("click", null, { gain: 0.8 });
         let n = 0;
+        const bright = calmMotion() ? "0.25" : "0.85";
         const flash = () => {
           this.flashEl.style.transition = "none";
-          this.flashEl.style.opacity = "0.85";
+          this.flashEl.style.opacity = bright;
           requestAnimationFrame(() => {
             this.flashEl.style.transition = "opacity .35s ease-out";
             this.flashEl.style.opacity = "0";

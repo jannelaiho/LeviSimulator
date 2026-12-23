@@ -78,6 +78,93 @@ const run = (s, w, yaw, secs, each) => {
   s.player.mode = "drive";
   run(s, deck, 0, 5);
   check(v.y < 0.9 && v.z > -0.5, `a snowcat does not pop up on the platform (z ${v.z.toFixed(2)}, y ${v.y.toFixed(2)})`);
+
+  const highest = (world, z, set, seconds = 4) => {
+    const q = person(world, 0, z);
+    const read = set(q);
+    let top = -Infinity;
+    for (let i = 0; i < seconds * 60; i++) {
+      M.step(q, keys(0, 0), [], world, DT);
+      top = Math.max(top, read().y);
+    }
+    return { top, z: read().z };
+  };
+  const stops = ({ top, z }, name) => check(top < 0.9 && z > -0.5, `${name} stops at the platform's side (z ${z.toFixed(2)}, highest ${top.toFixed(2)})`);
+  const tumbling = (q) => {
+    Object.assign(q.player, { mode: "crashed", crashT: 3.5, vz: -12 });
+    return () => q.player;
+  };
+  stops(highest(deck, 3, tumbling), "a crashed player who still tumbles");
+  const loose = (kind, more) => (q) => {
+    q.player.x = 40;
+    const l = M.makeVehicle(q, kind, 0, 4, 0, "#fff", deck);
+    Object.assign(l, { vx: 0, vz: -12, entered: true }, more);
+    M.driveOf(q).seeded = true;
+    return () => l;
+  };
+  stops(highest(deck, 3, loose("car", { loose: true })), "a knocked car");
+  stops(highest(deck, 3, loose("snowmobile", { rolling: true })), "a snowmobile without a driver");
+  stops(highest(deck, 3, loose("car", { flip: { roll: 0, pitch: 0, vr: 5, vp: 0, rest: false, push: 0, q: 0 } })), "a car rolling over");
+  stops(highest(deck, 3, loose("car", { air: true, vy: 3 })), "a car in the air");
+  for (const kind of ["kicksled", "car"]) {
+    let ridden = null;
+    const post = {
+      ...deck,
+      collide: (pos) => {
+        if (!ridden || ridden.z >= 0) return false;
+        pos.z += 0.005;
+        return true;
+      },
+    };
+    const driver = (q) => {
+      const l = loose(kind, {})(q)();
+      ridden = l;
+      M.driveOf(q).current = l.id;
+      q.player.mode = "drive";
+      return () => l;
+    };
+    stops(highest(post, 3, driver), `a ${kind} that hits a post as it crosses the edge`);
+  }
+
+  const flyer = person(flat, 0, 0, "ski");
+  Object.assign(flyer.player, { y: 6, grounded: false, mode: "crashed", crashT: 3.5, vy: 0, vz: -9 });
+  let last = 6;
+  let drop = 0;
+  let down = 0;
+  run(flyer, flat, 0, 9, (q) => {
+    drop = Math.max(drop, last - q.player.y);
+    last = q.player.y;
+    if (last > 0.01) down += DT;
+  });
+  check(
+    drop < 0.4 && down > 0.9,
+    `whoever crashes in the air falls down, ${down.toFixed(2)} s from 6 m, and does not snap (largest step ${drop.toFixed(2)} m)`,
+  );
+  check(flyer.player.mode !== "crashed" && flyer.player.y === 0, `and gets up again (${flyer.player.mode})`);
+  for (const [y, z, vz, vy] of [
+    [1.2, 1, -9, 1],
+    [1.5, 2, -12, 0],
+    [2.2, 3, -9, 0],
+  ]) {
+    const into = person(deck, 0, z, "ski");
+    Object.assign(into.player, { y, grounded: false, mode: "crashed", crashT: 3.5, vy, vz });
+    let up = 0;
+    last = y;
+    run(into, deck, 0, 4, (q) => {
+      up = Math.max(up, q.player.y - last);
+      last = q.player.y;
+    });
+    check(up < 0.1 && into.player.y === 0, `flying into the platform's side from ${y} m up ends below it (largest step up ${up.toFixed(2)} m)`);
+  }
+  const slider = person(deck, 0, -1);
+  Object.assign(slider.player, { mode: "crashed", crashT: 3.5, vz: 9 });
+  drop = 0;
+  last = 3;
+  run(slider, deck, 0, 9, (q) => {
+    drop = Math.max(drop, last - q.player.y);
+    last = q.player.y;
+  });
+  check(drop < 0.5 && last === 0, `sliding off the platform is a fall (largest step ${drop.toFixed(2)} m)`);
 }
 
 {

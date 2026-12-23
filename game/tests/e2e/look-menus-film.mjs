@@ -119,7 +119,7 @@ export async function filmMenu(browser, page, { file, title, open, is, close }) 
   await saveSheet(browser, file, {
     width: TIMES.length * WIDTH,
     css: `div{display:flex}figure{margin:0;width:${WIDTH}px}img{width:100%;display:block}h2,p,figcaption{margin:8px}`,
-    body: row(`${title}, opening`, opening) + row(`${title}, closing`, closing),
+    rows: [row(`${title}, opening`, opening), row(`${title}, closing`, closing)],
   });
   return opened;
 }

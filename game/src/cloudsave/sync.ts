@@ -27,7 +27,6 @@ async function digest(text: string): Promise<string> {
 }
 
 export class CloudSync {
-  note = "";
   private base = apiAddress("/api/save");
   private busy = new Set<string>();
   private again = new Set<string>();
@@ -148,10 +147,10 @@ export class CloudSync {
           return false;
         }
         if (!r.v.stale) {
-          this.host.store.update(c.id, { cloud: { key: link.key, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: [], full: p.full } });
+          this.host.store.update(c.id, { cloud: { ...link, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: [], full: p.full } });
           this.retryAt.delete(c.id);
           this.retryMs.delete(c.id);
-          if (link.untold) this.tellNewCode(c);
+          if (link.untold) this.host.noted?.();
           return true;
         }
         // an earlier write of this device's landed though its reply was lost: write again on top of it
@@ -170,9 +169,13 @@ export class CloudSync {
     this.host.store.update(c.id, { cloud: { ...this.newLink(), untold: true } });
   }
 
-  private tellNewCode(c: CharMeta): void {
-    this.note = `${c.name} was also played on another device. This device's progress now has its own recovery code (Save code in the ⋯ menu); the old code keeps the other device's.`;
-    this.host.noted?.();
+  /** Characters whose new code the player has not heard of, and can use: a backup is stored under it. */
+  untold(): CharMeta[] {
+    return this.host.store.list.filter((c) => c.cloud?.untold && c.cloud.rev > 0);
+  }
+
+  told(ids: readonly string[]): void {
+    for (const c of this.untold()) if (c.cloud && ids.includes(c.id)) this.host.store.update(c.id, { cloud: { ...c.cloud, untold: undefined } });
   }
 
   async beforePlay(c: CharMeta): Promise<void> {
@@ -203,7 +206,7 @@ export class CloudSync {
     this.host.adopt(c.id, d.extra);
     const p = await this.payload(c.id);
     const sum = p?.sum ?? "";
-    this.host.store.update(c.id, { cloud: { key, rev: head.rev, at: head.at, sum, sent: [], full: p?.full ?? "" } });
+    this.host.store.update(c.id, { cloud: { ...c.cloud, key, rev: head.rev, at: head.at, sum, sent: [], full: p?.full ?? "" } });
   }
 
   async restore(input: string): Promise<CharMeta> {

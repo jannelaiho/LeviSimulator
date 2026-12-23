@@ -110,7 +110,7 @@ try {
     window.fetch = real;
     const rev = P.playing.cloud.rev;
     await P.cloud.beforePlay(P.playing);
-    return { ok: ok || ok2, revBefore: rev, key: P.playing.cloud.key, rev: P.playing.cloud.rev, note: P.cloud.note };
+    return { ok: ok || ok2, revBefore: rev, key: P.playing.cloud.key, rev: P.playing.cloud.rev, note: P.cloud.untold().length };
   });
   check(!lost.ok && lost.revBefore === a2.rev, "the write's reply never arrived, and the retry never got through");
   check(lost.key === K && lost.rev === a2.rev + 1 && !lost.note, `A takes the landed write as its own: same code, rev ${lost.rev}`);
@@ -131,14 +131,19 @@ try {
     const P = window.__leviProfiles;
     for (let i = 0; i < 100 && P.cloud.busy.size; i++) await new Promise((r) => setTimeout(r, 100));
     await P.cloud.beforePlay(P.playing);
-    return { key: P.playing.cloud.key, rev: P.playing.cloud.rev, note: P.cloud.note };
+    return { name: P.playing.name, key: P.playing.cloud.key, rev: P.playing.cloud.rev, note: P.cloud.untold().length };
   });
   check(fork.key !== K && fork.rev === 0, "A's diverged progress moved to a new code");
   check(!fork.note, "nothing is said of the new code while nothing is stored under it");
   const a3 = await backup(A);
   check(a3.ok && a3.key === fork.key && a3.rev === 1, "A backs up under its new code");
-  const told = await A.evaluate(() => window.__leviProfiles.cloud.note);
-  check(/another device/.test(told), `and the title screen will say why: ${told}`);
+  const told = await A.evaluate(() =>
+    window.__leviProfiles.cloud
+      .untold()
+      .map((c) => c.name)
+      .join(),
+  );
+  check(told === fork.name, `and the title screen will say why, for ${told}`);
 
   const api = (key, init = {}) =>
     A.evaluate(

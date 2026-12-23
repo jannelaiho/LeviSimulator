@@ -30,7 +30,7 @@ export interface CloudLink {
   sum: string;
   sent: string[];
   full: string;
-  /** a new code after a split from another device, not told to the player until a backup is stored under it */
+  /** a new code after a split from another device, kept until the title screen has told the player */
   untold?: true;
 }
 

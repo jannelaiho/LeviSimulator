@@ -74,6 +74,7 @@ export class Profiles {
   private carries = new Map<string, Carry>();
   private pendingCarry = new Map<string, Map<string, unknown>>();
   readonly cloud: CloudSync | null = null;
+  private toldCodes: string[] = [];
   private starting = false;
   private warned = false;
   /** The next start asked to fly in to the airport. */
@@ -258,7 +259,8 @@ export class Profiles {
     if (!c) return false;
     if (await this.toNewPage(how, c)) return true;
     if (!this.cloud) return false;
-    this.cloud.note = "";
+    this.cloud.told(this.toldCodes);
+    this.toldCodes = [];
     await this.cloud.beforePlay(c).catch((e) => console.warn("[cloudsave] check before play failed", e));
     this.refreshSummary(c);
     // the check may have brought a newer trip from another device
@@ -358,11 +360,16 @@ export class Profiles {
       ? `<button class="btn primary pf-play" data-k="play"><span class="tri"></span>${hasSave ? `Continue as ${esc(act.name)}` : `Play as ${esc(act.name)}`}</button>`
       : `<button class="btn primary pf-play" data-k="new"><span class="plus">+</span>Create character</button><button class="pf-link" data-k="import">or import a code</button>`;
     const first = !list.length ? `<div class="pf-first">Pick a name and a jacket. Everything else you earn on the slopes and in the bars.</div>` : "";
+    const split = this.store.migrated ? [] : (this.cloud?.untold() ?? []);
+    this.toldCodes = split.map((c) => c.id);
     const migrated = this.store.migrated
       ? `<div class="pf-note">Your earlier trip is now the character “${esc(list[0]?.name ?? "")}”. Nothing was lost.</div>`
-      : this.cloud?.note
-        ? `<div class="pf-note">${esc(this.cloud.note)}</div>`
-        : "";
+      : split
+          .map(
+            (c) =>
+              `<div class="pf-note">${esc(c.name)} was also played on another device. This device's progress now has its own recovery code (Save code in the ⋯ menu); the old code keeps the other device's.</div>`,
+          )
+          .join("");
     this.box.classList.toggle("pf-empty", !list.length);
     const intro = this.o.watchIntro ? `<button class="pf-link pf-intro" data-k="intro">Watch the intro <kbd>I</kbd></button>` : "";
     const extra = this.links.map((l, i) => `<button class="pf-link pf-x" data-x="${i}">${esc(l.label)} <kbd>${l.key}</kbd></button>`).join("");

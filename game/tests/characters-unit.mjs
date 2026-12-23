@@ -272,7 +272,7 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   await cloud.settled(3000);
   const newKey = c.cloud.key;
   ok(newKey !== oldKey && c.cloud.rev === 0, "progress another device never saw moves to a new code");
-  ok(told === 0 && cloud.note === "", "the new code is not told while nothing could be stored under it");
+  ok(told === 0 && cloud.untold().length === 0, "the new code is not told while nothing could be stored under it");
 
   const later = new M.CharStore();
   const again = later.list[0];
@@ -281,12 +281,17 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   next.leave(again);
   await next.settled(3000);
   ok(again.cloud.key === newKey && again.cloud.rev === 1, "after a reload the first backup lands under the new code");
-  ok(told === 1 && /another device/.test(next.note), "and now the title hears that another device played on");
-  next.note = "";
+  ok(told === 1 && next.untold()[0] === again, "and now the title hears that another device played on");
   later.writeSave(again.id, `{"money":4}`);
   next.leave(again);
   await next.settled(3000);
-  ok(told === 1 && next.note === "", "once only");
+  const third = new M.CharStore();
+  const last = new M.CloudSync({ store: third, extra: () => ({}), adopt: () => {} });
+  ok(again.cloud.rev === 1 && last.untold().length === 1, "a page closed before the title was seen does not lose it, nor do later backups");
+  last.told(["someone else"]);
+  ok(last.untold().length === 1, "only a note that was on screen counts as told");
+  last.told([third.list[0].id]);
+  ok(last.untold().length === 0 && new M.CharStore().list[0].cloud?.untold === undefined, "once told it is not told again");
 }
 
 {
@@ -310,7 +315,30 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   const mine = store.list.find((x) => x.id === c.id).cloud;
   ok(got.id !== c.id && got.cloud.key === code, "a code entered where the trip went its own way gives a second character");
   ok(mine.key !== code && mine.rev === 1 && puts.join() === mine.key, "the one that was here is backed up under its new code at once");
-  ok(/another device/.test(cloud.note), "and its player is told");
+  ok(
+    cloud
+      .untold()
+      .map((x) => x.id)
+      .join() === c.id,
+    "and its player is told",
+  );
+}
+
+{
+  disk.clear();
+  const store = new M.CharStore();
+  const c = store.create("Aino", look);
+  store.writeSave(c.id, `{"money":1}`);
+  store.update(c.id, { cloud: link(5) });
+  globalThis.fetch = async (_url, init) =>
+    init.headers["x-save-key"] === link(5).key ? new Response(JSON.stringify({ rev: 9, at: 9, sum: "other", stale: true })) : new Response("", { status: 507 });
+  const seen = [];
+  const p = Object.create(M.Profiles.prototype);
+  const cloud = new M.CloudSync({ store, extra: () => ({}), adopt: () => {} });
+  const codes = { open: true, show: (_n, _l, at) => seen.push(at.key), status: (at) => seen.push(at) };
+  Object.assign(p, { store, cloud, codes, extra: () => ({}) });
+  await p.exportCode();
+  ok(seen.join() === [link(5).key, c.cloud.key, -1].join(), "a code that changes while it is on screen says so, and that nothing is stored yet");
 }
 
 {
@@ -356,7 +384,7 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   Object.assign(p, {
     store,
     o: { start: (fresh) => started.push([store.active.name, fresh]) },
-    cloud: { beforePlay: () => new Promise((r) => (finish = r)) },
+    cloud: { told() {}, beforePlay: () => new Promise((r) => (finish = r)) },
     box: { querySelector: () => null },
     preview: { stop() {}, dispose() {} },
     render() {},

@@ -1551,9 +1551,6 @@ export class Props {
     draw();
     onPrefs(() => drawn !== prefs.shapes && draw());
   }
-  get slopeMapCanvas(): HTMLCanvasElement {
-    return this.sm.canvas;
-  }
   private flagCloth(name: string, w: number, h: number, x: number, z: number, y: number, yaw: number): void {
     const rect = this.atlas.rect[name];
     if (!rect) return;

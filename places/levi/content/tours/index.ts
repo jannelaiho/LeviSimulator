@@ -54,7 +54,7 @@ import { tourWeatherBlock } from "../../../../game/src/weather/runtime";
 import { book, bookBlock, fmtLap, isOpen, priceOf, punchTicket, remember, returnTicket, toursOf, MEMORIES } from "./state";
 import { tourSites, type TourSites } from "./sites";
 import { pathAt, pathNear, type PathHit, type PathPt } from "./path";
-import { FINISH_BEFORE, newHuskyRun, remount, stepHusky, type HuskyInput, type HuskyRun } from "./husky";
+import { newHuskyRun, remount, stepHusky, type HuskyInput, type HuskyRun } from "./husky";
 import { newConvoy, playerSlot, resumeConvoy, stepConvoy, type ConvoyRun } from "./convoy";
 import { benchPose, mushPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
 import { REKI, SLED, SLEIGH } from "./dims";
@@ -1641,6 +1641,5 @@ export class ToursGlue {
 }
 
 const IDLE: HuskyInput = { steer: 0, brake: false, kick: false, run: false, go: false };
-export const HUSKY_FINISH_BEFORE = FINISH_BEFORE;
 void pathNear;
 void H;

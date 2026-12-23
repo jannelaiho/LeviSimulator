@@ -308,6 +308,17 @@ export function canvasSigns(items: SignItem[], width = 512): THREE.Mesh {
 }
 
 const font = (px: number) => `bold ${px}px 'Trebuchet MS', 'Segoe UI', sans-serif`;
+/** Sets the largest whole size at which the text is no wider than `max`, but never below `min`. Safari takes milliseconds to load each size, so it jumps close to the answer. */
+export function fitFont(g: CanvasRenderingContext2D, text: string, from: number, max: number, min: number): void {
+  let px = from;
+  g.font = font(px);
+  let width = g.measureText(text).width;
+  while (width > max && px > min) {
+    px = Math.max(min, Math.min(px - 1, Math.floor((px * max) / width) + 1));
+    g.font = font(px);
+    width = g.measureText(text).width;
+  }
+}
 function lettering(text: string, fg: string, bg: string | null, glow: string | null) {
   return (g: CanvasRenderingContext2D, w: number, h: number) => {
     if (bg) {
@@ -316,9 +327,7 @@ function lettering(text: string, fg: string, bg: string | null, glow: string | n
     }
     g.textAlign = "center";
     g.textBaseline = "middle";
-    let px = Math.floor(h * 0.78);
-    g.font = font(px);
-    while (g.measureText(text).width > w * 0.92 && px > 8) g.font = font(--px);
+    fitFont(g, text, Math.floor(h * 0.78), w * 0.92, 8);
     if (glow) {
       g.shadowColor = glow;
       g.shadowBlur = 12;
@@ -516,9 +525,7 @@ export function zeroPoint(c: LookCtx): void {
         draw: (g, W, H) => {
           g.textAlign = "center";
           g.textBaseline = "middle";
-          let px = Math.floor(H * 0.8);
-          g.font = font(px);
-          while (g.measureText("NOLLA POINT").width > W * 0.94) g.font = font(--px);
+          fitFont(g, "NOLLA POINT", Math.floor(H * 0.8), W * 0.94, 8);
           const tw = g.measureText("NOLLA POINT").width,
             wa = g.measureText("NOLLA ").width;
           g.shadowBlur = 14;

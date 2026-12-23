@@ -9,8 +9,6 @@ src/interiors/build.ts types: SwingDoor
 src/interiors/layout.ts types: LightDef
 src/interiors/layout.ts types: Opening
 src/interiors/layout.ts types: Platform
-src/interiors/layout.ts types: Seat
-src/interiors/layout.ts types: SpotAct
 src/loot/sim.ts types: PocketItem
 src/npc/index.ts types: CarProxy
 src/npc/pedestrians.ts types: BodyKind
@@ -35,8 +33,6 @@ src/sim/xc.ts types: XcRace
 src/sim/xc.ts types: XcStyle
 src/social/rules.ts types: SocialRole
 src/things/sim.ts types: AtmState
-src/voice/proto.ts exports: sdpCandidates
-src/world/openYards/dress.ts exports: setOpenYardForestFn
 src/world/props.ts types: DoorInfo
 src/world/props.ts types: RoadData
 src/world/slopeMap.ts exports: drawSlopeMap

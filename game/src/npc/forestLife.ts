@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flameMesh } from "../world/flame";
 import { rollWeight } from "./gameWeight";
 import type { World } from "../types";
 import { fellY } from "../world/fell";
@@ -1716,16 +1717,6 @@ export class ForestLife {
     cand.sort((a, b) => b.s - a.s);
     const geo = M.laavuGeo();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const fgeo = M.flameGeo();
-    const fmat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: true,
-    });
-    artMaterial("sparks", fmat);
     const ggeo = new THREE.CircleGeometry(3.2, 20).rotateX(-Math.PI / 2);
     const gmat = new THREE.MeshBasicMaterial({
       color: 0xff7a30,
@@ -1747,7 +1738,7 @@ export class ForestLife {
       mesh.rotation.y = c.yaw;
       mesh.updateMatrix();
       mesh.matrixAutoUpdate = false;
-      const flame = new THREE.Mesh(fgeo, fmat);
+      const flame = flameMesh(0.24, 0.66, this.sites.length * 0.3);
       flame.position.set(c.x, y + 0.05, c.z);
       flame.name = "forest-laavu-fire";
       const glow = new THREE.Mesh(ggeo, gmat);
@@ -1787,8 +1778,7 @@ export class ForestLife {
       if (fv) {
         const t = c.time;
         const f = 0.85 + 0.15 * Math.sin(t * 13 + Math.sin(t * 7.3) * 2) + 0.08 * Math.sin(t * 23.1);
-        s.flame.scale.set(s.lit * (0.9 + 0.1 * Math.sin(t * 9)), s.lit * f * 1.1, s.lit * (0.9 + 0.1 * Math.cos(t * 8)));
-        s.flame.rotation.y = t * 0.7;
+        s.flame.scale.setScalar(s.lit);
         (s.glow.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.14 * s.lit * f;
       }
       s.crackle -= c.dt;

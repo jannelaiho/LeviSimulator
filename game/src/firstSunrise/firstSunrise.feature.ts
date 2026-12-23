@@ -206,7 +206,6 @@ export class FirstSunrise {
     }
     if (!this.fire) return;
     this.fire.group.visible = on;
-    if (on) this.fire.flicker(this.clock);
   }
 
   private talk(dt: number, s: SimState, now: number, sinceEdge: number, up: boolean, view: number): void {

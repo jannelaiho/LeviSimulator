@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { flatSparks, flatStreak } from "../burst";
 import type { ArtSkyFrame, ArtStyle } from "../hooks";
+import type { FlamePaint } from "../../world/flame";
 import { eventStrength } from "../northernLights";
 import { AIR } from "./hour";
 import { glsl, INKS } from "./inks";
@@ -156,7 +157,19 @@ export function readSky(sky: ArtSkyFrame): void {
   PLATE.uFall.value.set(sky.snow, AIR.storm * (1 - 0.5 * AIR.whiteout));
 }
 
+const ink = (hex: string): string => `pow( ${glsl(hex)}, vec3( 2.2 ) )`;
+/** Two flat inks, redrawn seven times a second: calm enough beside the still strip. */
+const PRINTED_FLAME: FlamePaint = {
+  key: "-kunta",
+  beat: 7,
+  code: `diffuseColor = vec4( heat > 0.34 + 0.5 * up ? ${ink(INKS.butter)} : ${ink(INKS.rust)}, 1.0 );`,
+};
+
 export const inTheAir = {
+  flames(m) {
+    m.userData.flame = PRINTED_FLAME;
+    Object.assign(m, { transparent: false, depthWrite: true, blending: THREE.NormalBlending });
+  },
   snowfall: (m) =>
     flakes(
       m,

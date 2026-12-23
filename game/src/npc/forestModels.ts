@@ -98,7 +98,7 @@ export function laavuGeo(): THREE.BufferGeometry {
     LOG2 = 0x5a3c28,
     SNOW = 0xeef3fa,
     ROOF = 0x3a2a20,
-    STONE = 0x55524e;
+    STONE = 0x77716b;
   const parts: THREE.BufferGeometry[] = [];
   const zb = 3.6,
     w = 4.2;
@@ -159,15 +159,5 @@ export function laavuGeo(): THREE.BufferGeometry {
       );
   parts.push(prep(new THREE.BoxGeometry(1.1, 0.12, 0.7), SNOW).translate(w / 2 + 0.7, 0.58, zb - 0.6));
   parts.push(prep(new THREE.CylinderGeometry(2.8, 3.0, 0.04, 16), 0xd2dae6).translate(0, 0.0, 0.4));
-  return merge(parts);
-}
-
-export function flameGeo(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI * 2;
-    parts.push(prep(new THREE.ConeGeometry(0.16, 0.6, 5, 1, true), k === 0 ? 0xffb040 : 0xff7a20).translate(Math.cos(a) * 0.08, 0.3, Math.sin(a) * 0.08));
-  }
-  parts.push(prep(new THREE.ConeGeometry(0.08, 0.35, 5, 1, true), 0xfff0a0).translate(0, 0.2, 0));
   return merge(parts);
 }

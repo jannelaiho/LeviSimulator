@@ -5,6 +5,7 @@ import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
+import { flameMaterial, flameQuad, tickFlames } from "./flame";
 import { type ArtSquare, artMaterial, artModel, artValue } from "../art/hooks";
 import { litSpruces } from "./litSpruces";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
@@ -348,14 +349,6 @@ function torchProto(): Proto {
   return new Proto([
     { geo: cyl(0.025, 0.035, 1.3, 5, 0, 0.65, 0), color: C("#4a3020") },
     { geo: cyl(0.06, 0.04, 0.16, 6, 0, 1.34, 0), color: C("#1a1410") },
-  ]);
-}
-
-function flameProto(r: number, h: number): Proto {
-  return new Proto([
-    { geo: new THREE.ConeGeometry(r, h, 7, 1, true).translate(0, h / 2, 0), color: C("#c83c08") },
-    { geo: new THREE.ConeGeometry(r * 0.75, h * 0.8, 6, 1, true).rotateY(0.5).translate(r * 0.15, h * 0.4, 0), color: C("#e0640e") },
-    { geo: new THREE.ConeGeometry(r * 0.45, h * 0.5, 6, 1, true).translate(0, h * 0.25, 0), color: C("#ffc04a") },
   ]);
 }
 
@@ -843,8 +836,6 @@ export class Props {
   private pinMat!: THREE.MeshLambertMaterial;
   readonly slopeMaps: { x: number; z: number; yaw: number }[] = [];
   glowMat!: THREE.MeshBasicMaterial;
-  flameMat!: THREE.MeshBasicMaterial;
-  private flameTime = { value: 0 };
   private chunks: PropChunk[] = [];
   private xmasMat: THREE.PointsMaterial | null = null;
 
@@ -1539,7 +1530,9 @@ export class Props {
     registerPoleFlag({ kind: "station", x, y, z, yaw, L: w, H: h, u0: 0.02, poleR: 0.05, top: y + 0.8, base: y - 7.2, rect });
   }
   private flame(x: number, y: number, z: number, r: number, h: number, seed: number): void {
-    this.flameB.at(x, z).add(flameProto(r, h), place(x, y, z, seed * 6.28, 1, 1, 1, this.m), null, null, [x, y, z, seed]);
+    this.flameB
+      .at(x, z)
+      .add(new Proto([{ geo: flameQuad(r, h), color: C("#ffffff"), vertexColors: true }]), place(x, y, z, 0, 1, 1, 1, this.m), null, null, [x, y, z, seed]);
   }
   private fire(x: number, z: number, kind: "basket" | "candle" | "torch", seed: number, light = true): void {
     const g = this.y(x, z);
@@ -2925,8 +2918,6 @@ export class Props {
     const flagDepth = flagDepthMaterial("world", { L: 1.8 });
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     this.glowMat = glowMat;
-    const flameMat = this.makeFlameMaterial();
-    this.flameMat = flameMat;
 
     const chunks = new Map<string, PropChunk>();
     const add = (set: Chunked, mat: THREE.Material, name: string, order = 0, range = FAR_RANGE, far?: readonly FarTier[]) => {
@@ -2959,7 +2950,7 @@ export class Props {
     add(this.flagB, flagMat, "prop-flags");
     for (const o of this.group.children) if (o.name === "prop-flags") hookFlagMesh(o as THREE.Mesh, flagDepth);
     add(this.glowB, glowMat, "prop-lights");
-    add(this.flameB, flameMat, "flames", 5);
+    add(this.flameB, flameMaterial(), "flames", 5);
     this.chunks = [...chunks.values()];
 
     this.addChristmasBulbs();
@@ -3002,43 +2993,6 @@ float bankNoise(vec2 p) {
     bankMat.customProgramCacheKey = () => "snowbanks-glow-2";
     artMaterial("snowPiles", bankMat);
     return bankMat;
-  }
-
-  private makeFlameMaterial(): THREE.MeshBasicMaterial {
-    const flameMat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      toneMapped: false,
-      transparent: true,
-      opacity: 0.8,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      forceSinglePass: true,
-    });
-    const time = this.flameTime;
-    flameMat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = time;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aExtra;\nuniform float uTime;").replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-{
-  // model matrix is identity (merged in world space): flicker around the flame base
-  vec3 b = aExtra.xyz;
-  float s = aExtra.w * 37.0;
-  vec3 d = transformed - b;
-  float h = max(d.y, 0.0);
-  float k = 1.0 + 0.22 * sin(uTime * 13.0 + s) + 0.12 * sin(uTime * 23.0 + s * 1.7);
-  d.y *= k;
-  d.x += h * h * 0.35 * sin(uTime * 7.0 + s + d.y * 4.0);
-  d.z += h * h * 0.35 * cos(uTime * 6.0 + s * 1.3 + d.y * 4.0);
-  d.xz *= 1.0 + 0.1 * sin(uTime * 17.0 + s * 2.1);
-  transformed = b + d;
-}`,
-      );
-    };
-    flameMat.customProgramCacheKey = () => "flame";
-    artMaterial("flames", flameMat);
-    return flameMat;
   }
 
   private addChristmasBulbs(): void {
@@ -3090,7 +3044,7 @@ float bankNoise(vec2 p) {
   }
 
   tick(dt: number): void {
-    this.flameTime.value += dt;
+    tickFlames(dt);
   }
 
   update(camera: THREE.Camera): void {

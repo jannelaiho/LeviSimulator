@@ -172,7 +172,7 @@ for source in "$base_url" $(git -C "$root" remote); do
   shallow || break
   github_retry "fetch the full history from $source" git -C "$root" fetch -q --depth=2147483647 --no-tags --no-write-fetch-head "$source" HEAD || true
 done
-! shallow || fail "nothing was pushed: this is a shallow clone and its full history could not be fetched (see above); run this again, or git fetch --unshallow REMOTE with the remote that has this branch"
+! shallow || fail "nothing was pushed: this is a shallow clone and no remote gave its full history; run this again if a fetch failed above, add the remote that has the missing commits, or push from a fresh full clone"
 # Keep origin/<base> current: test:pr and reviewers diff against it, and a rebase onto another remote leaves it stale.
 git -C "$root" update-ref "refs/remotes/origin/$base" "$base_sha" 2>/dev/null || true
 # A cloud session that started outside the repository folder missed the SessionStart hook, so its identity is still

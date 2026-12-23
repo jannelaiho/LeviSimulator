@@ -367,7 +367,7 @@ g clone -q --depth 1 --no-single-branch -b feature "file://$tmp/fork.git" "$tmp/
 [[ $(git rev-parse --is-shallow-repository) = true ]]
 before=$(git rev-parse HEAD)
 EXISTING= run 2 --merge-main --title 'feat: next' --body-file "$tmp/body.md" --issue 7
-grep -Fq 'its full history could not be fetched' "$tmp/out"
+grep -Fq 'no remote gave its full history' "$tmp/out"
 [[ $(git rev-parse HEAD) = "$before" && -z $(git status --porcelain) ]]
 cd "$tmp/cut"
 EXISTING= run 0 --merge-main --title 'feat: next' --body-file "$tmp/body.md" --issue 7

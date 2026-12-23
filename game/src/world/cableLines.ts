@@ -32,6 +32,7 @@ export function cableMesh(pairs: readonly number[], color: THREE.ColorRepresenta
   const lines = { value: 1080 };
   const material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
   material.onBeforeCompile = (sh) => {
+    if (!sh.vertexShader.includes("#include <project_vertex>")) throw new Error("cables: the shader changed");
     sh.uniforms.uPictureLines = lines;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec3 run;\nattribute float side;\nuniform float uPictureLines;")

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { rng } from "../../world/util";
 import { paintBirchCard, paintedBirch, paintedPine, paintPineCard } from "./pines";
+import { edit } from "./tag";
 import { treeStrokes } from "./treeStrokes";
 
 const DEEP = new THREE.Color("#22342f");
@@ -152,7 +153,8 @@ export const cardAlpha = (vertexShader: string): string =>
 
 /** A far tree is a tenth of its card's size: without the smaller copies of the sheet it is whichever few dots the pixels happen to hit. */
 export const farCard = (fragmentShader: string): string =>
-  fragmentShader.replace(
+  edit(
+    fragmentShader,
     "#include <map_fragment>",
     `vec2 cardStep = fwidth(vMapUv) * vec2(textureSize(map, 0));
 float shrunk = clamp(log2(max(cardStep.x, cardStep.y)) / 3.0, 0.0, 1.0);

@@ -187,7 +187,7 @@ export const inTheAir = {
       m,
       `behind( 0.7 );\n${BODY(`atNight( ${glsl(INKS.paper)} )`, "min( a * vA, 1.0 ) - 0.22 - 0.8 * smoothstep( 90.0, 200.0, 1.0 / gl_FragCoord.w )")}`,
     ),
-  cannonSpray: (m) => redraw(m, puff(`( smoothstep( 0.0, 0.5, vA ) - 1.2 * ${PEN_TOO_THICK} )`)),
+  cannonSpray: (m) => redraw(m, puff(`( smoothstep( 0.0, 0.5, vA ) - 3.0 * ${PEN_TOO_THICK} )`)),
   breath: (m) => redraw(m, puff("0.5 * smoothstep( 0.0, 0.14, vA )")),
   skiSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
   spindrift(m) {

@@ -2,6 +2,8 @@ import { defineFeature } from "../features/context";
 import { KnotTalk } from "./knots";
 import type { Spot } from "./layoutTypes";
 
+const NEAR_M = 1.2;
+
 export default defineFeature("knots", {
   after: ["interiors"],
   mount(ctx) {
@@ -11,6 +13,10 @@ export default defineFeature("knots", {
       say: (from, text) => interiors.sayFrom(from, "Sauna-goer", text),
       leave: (who) => interiors.sendOut(who),
       tell: (text) => ctx.toast(text, "info"),
+      standingAt: (at) => {
+        const it = ctx.state().interior;
+        return !!it && it.seat < 0 && Math.hypot(it.x - at.x, it.z - at.z) < NEAR_M;
+      },
     });
     interiors.knotsHook = { label: () => talk.label, use: (p) => talk.look(p) };
     ctx.onFrame("afterNpcs", (f) => {

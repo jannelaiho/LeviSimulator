@@ -16,7 +16,7 @@ const ok = (c, m) => {
 const spot = { x: 0, z: 0 };
 const setup = (guests) => {
   const log = [];
-  const room = { guests };
+  const room = { guests, standing: true };
   const talk = new M.KnotTalk({
     bathers: () => room.guests,
     say: (from, text) => log.push(`${from.name}: ${text}`),
@@ -25,6 +25,7 @@ const setup = (guests) => {
       room.guests = room.guests.filter((g) => g !== who);
     },
     tell: (text) => log.push(text),
+    standingAt: (at) => at === spot && room.standing,
   });
   const run = (seconds, id = "v44") => {
     for (let i = 0; i < seconds * 10; i++) talk.update(0.1, id);
@@ -40,7 +41,7 @@ const far = { name: "far", x: 3, z: 0 };
   ok(talk.label === M.ADMIRE, "at first they look like knots");
   talk.look(spot);
   run(5);
-  talk.look(spot);
+  ok(talk.label === M.ADMIRE, "the prompt does not give the turn away while the builder talks");
   run(10);
   const told = M.TALK.map((t) => `${t.voice === "builder" ? "near" : "far"}: ${t.text}`);
   ok(JSON.stringify(log) === JSON.stringify([...told, "far leaves", M.TRUTH]), "the nearest guest built them, the other one leaves, and it is told once");
@@ -70,6 +71,22 @@ const far = { name: "far", x: 3, z: 0 };
   room.guests = [far];
   run(8);
   ok(log.length === 1, "a builder who has gone says nothing more");
+}
+{
+  const { log, talk, run } = setup([near, far]);
+  for (let i = 0; i <= M.TALK.length; i++) {
+    talk.look(spot);
+    run(0.2);
+  }
+  ok(log.length === M.TALK.length + 2 && log.at(-1) === M.TRUTH, "pressing again brings the next line at once");
+}
+{
+  const { log, room, talk, run } = setup([near, far]);
+  talk.look(spot);
+  run(5);
+  room.standing = false;
+  run(15);
+  ok(!log.includes(M.TRUTH) && talk.label === M.AGAIN, "somebody who sat down or walked off is not told that they stand");
 }
 {
   const { log, talk, run } = setup([near, far]);

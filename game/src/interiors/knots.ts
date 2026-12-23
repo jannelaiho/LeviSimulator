@@ -37,11 +37,11 @@ export interface Bather {
 }
 
 export interface KnotRoom<T extends Bather> {
-  /** the guests sitting on the hot benches now */
   bathers: () => readonly T[];
   say: (from: T, text: string) => void;
   leave: (who: T) => void;
   tell: (text: string) => void;
+  standingAt: (at: Bather) => boolean;
 }
 
 export class KnotTalk<T extends Bather> {
@@ -52,15 +52,19 @@ export class KnotTalk<T extends Bather> {
   private builder: T | null = null;
   private neighbour: T | null = null;
   private looks = 0;
+  private at: Bather = { x: 0, z: 0 };
 
   constructor(private readonly o: KnotRoom<T>) {}
 
   get label(): string {
-    return this.seen ? AGAIN : ADMIRE;
+    return this.seen && !this.builder ? AGAIN : ADMIRE;
   }
 
   look(at: Bather): void {
-    if (this.builder) return;
+    if (this.builder) {
+      this.t = TALK[this.turn]?.at ?? TRUTH_AT;
+      return;
+    }
     if (this.seen) return this.o.tell(STILL[this.looks++ % STILL.length]);
     this.seen = true;
     const far = (b: Bather) => Math.hypot(b.x - at.x, b.z - at.z);
@@ -68,6 +72,7 @@ export class KnotTalk<T extends Bather> {
     if (!builder) return this.o.tell(ALONE);
     this.builder = builder;
     this.neighbour = neighbour ?? null;
+    this.at = at;
     this.t = 0;
     this.turn = 0;
   }
@@ -82,7 +87,7 @@ export class KnotTalk<T extends Bather> {
     for (; this.turn < TALK.length && this.t >= TALK[this.turn].at; this.turn++) this.speak(TALK[this.turn]);
     if (this.t >= TRUTH_AT) {
       this.builder = this.neighbour = null;
-      this.o.tell(TRUTH);
+      if (this.o.standingAt(this.at)) this.o.tell(TRUTH);
     }
     this.t += dt;
   }

@@ -11,7 +11,7 @@
 // covers: game/src/season/mount.ts
 // covers: places/levi/content/minigames/iceFishing.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilSim, simWait, watchErrors, checkNoErrors, boot, chairLift, holdOffHappenings } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, teleport, untilSim, simWait, watchErrors, checkNoErrors, boot, chairLift, holdOffHappenings } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -19,14 +19,6 @@ try {
   const A = watchErrors(await ctx.newPage());
   await boot(A, { query: "&lowgfx=1" });
   await holdOffHappenings(A);
-  const tp = (x, z, yaw) =>
-    A.evaluate(
-      (a) => {
-        window.__levi.commands.push({ type: "teleport", ...a });
-        window.__levi.rig.yaw = a.yaw;
-      },
-      { x, z, yaw },
-    );
   const prompt = () => A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
   const liftOffered = () => A.evaluate(() => window.__leviTargets().some((t) => t.id === "lift"));
 
@@ -39,7 +31,7 @@ try {
   const ul = Math.hypot(cx - bx, cz - bz);
   const sx = bx + (-(cz - bz) / ul) * 9,
     sz = bz + ((cx - bx) / ul) * 9;
-  await tp(sx, sz, Math.atan2(-(bx - sx), -(bz - sz)));
+  await teleport(A, { x: sx, z: sz, yaw: Math.atan2(-(bx - sx), -(bz - sz)) });
   await A.waitForTimeout(800);
   const beside = await prompt();
   check(!/Ride/.test(beside) && !(await liftOffered()), `9 m beside the station: no lift offered (${JSON.stringify(beside)})`);
@@ -49,8 +41,7 @@ try {
   let offered = 0,
     atGate = "";
   for (const st of lift.stands) {
-    await tp(st.x, st.z, st.yaw);
-    await until(A, (a) => Math.hypot(window.__levi.state.player.x - a.x, window.__levi.state.player.z - a.z) < 0.5, st, 15000);
+    await teleport(A, st, { within: 0.5, timeout: 15000 });
     await simWait(A, 0.5);
     await untilSim(A, () => /Ride/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 4);
     if (await liftOffered()) offered++;
@@ -129,7 +120,7 @@ try {
   );
   check(free.bad.length === 0, `every one has open ground in front${free.bad.length ? `: not ${free.bad.join(", ")}` : ""}`);
   if (free.first) {
-    await tp(free.first.x, free.first.z, free.first.yaw);
+    await teleport(A, free.first);
     await A.waitForTimeout(800);
     const p = await A.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z }));
     check(Math.hypot(p.x - free.first.x, p.z - free.first.z) < 0.3, `standing in front of ${free.first.s.name}: not pushed away`);

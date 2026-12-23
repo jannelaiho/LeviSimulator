@@ -3,7 +3,7 @@
 // covers: game/src/sim/physics.ts
 // covers: game/src/player/controls.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, simWait, until, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, simWait, teleport, until, watchErrors } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -44,10 +44,7 @@ if (!check(!!spot, "an open flat spot near the start")) await finish(browser);
 
 let mode = "walk";
 const settle = async () => {
-  await page.evaluate((s) => {
-    const L = window.__levi;
-    L.commands.push({ type: "teleport", x: s.x, z: s.z, yaw: 0 });
-  }, spot);
+  await teleport(page, { x: spot.x, z: spot.z, yaw: 0 }, { timeout: 8000 });
   await until(
     page,
     (s) => {

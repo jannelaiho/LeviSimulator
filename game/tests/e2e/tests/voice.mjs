@@ -2,7 +2,7 @@
 // covers: game/src/voice/
 // covers: game/worker/voice.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, skip, until, sleep, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, skip, teleport, until, sleep, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: [...GPU_ARGS, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const room = process.env.E2E_ROOM ? "" : `&room=voice-${Date.now() % 1e6}`;
@@ -94,7 +94,7 @@ try {
     const s = window.__levi.state.player;
     return { x: s.x, z: s.z };
   });
-  await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 300, z }), sp);
+  await teleport(B, { x: sp.x + 300, z: sp.z }, { within: 5 });
   const idle = await until(
     A,
     () =>
@@ -199,7 +199,7 @@ try {
     `300 m apart: no offer / answer, no credentials requested (${farSig.length})`,
   );
 
-  await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 8, z }), sp);
+  await teleport(B, { x: sp.x + 8, z: sp.z }, { within: 3 });
   const cred = await until(A, () => window.__vlog.find((e) => e.dir === "in" && e.m[0] === "I")?.m ?? null, null, 15000);
   check(!!cred, `the server answers the credential request (${JSON.stringify(cred)?.slice(0, 120)})`);
   if (cred && cred[1] !== 1) {

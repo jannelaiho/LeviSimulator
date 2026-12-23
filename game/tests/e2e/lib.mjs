@@ -464,6 +464,30 @@ export async function lookAway(page, seconds = 1.5) {
   await simWait(page, seconds);
   await turn(-Math.PI);
 }
+/** Moves the player and waits until they stand within `within` m of the point. Throws with where they are and what E offers when they do not arrive. */
+export async function teleport(page, { x, z, yaw }, { within = 1, timeout = 5000 } = {}) {
+  await page.evaluate(
+    (to) => {
+      window.__levi.commands.push({ type: "teleport", ...to });
+      if (to.yaw !== undefined) window.__levi.rig.yaw = to.yaw;
+    },
+    yaw === undefined ? { x, z } : { x, z, yaw },
+  );
+  const there = ([x, z, within]) => {
+    const p = window.__levi.state.player;
+    return Math.hypot(p.x - x, p.z - z) < within;
+  };
+  if (await until(page, there, [x, z, within], timeout)) return;
+  const now = await page.evaluate(() => {
+    const { state } = window.__levi;
+    const { x, z, mode } = state.player;
+    return { x, z, mode, room: state.interior?.id, offered: window.__leviAction().offered, near: window.__leviTargets().map((t) => t.id) };
+  });
+  throw new Error(
+    `teleport: the player is ${Math.hypot(now.x - x, now.z - z).toFixed(1)} m from ${x.toFixed(1)}, ${z.toFixed(1)}: at ${now.x.toFixed(1)}, ${now.z.toFixed(1)} (${now.mode}${now.room ? ` in ${now.room}` : ""}), E offers ${now.offered ?? "nothing"} (in reach: ${now.near.join(", ") || "nothing"})`,
+  );
+}
+
 /**
  * Presses E and returns the id of the action that ran, also when the prompt has faded. With `want`, waits for that
  * action to be the one E would run and throws, without pressing, naming the one offered instead.

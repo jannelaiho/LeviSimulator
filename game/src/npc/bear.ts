@@ -5,7 +5,7 @@ import { BeastBatch } from "./beast/batch";
 import { BEAR_COAT, bearPose, type BearMood, bearStride } from "./beast/bear";
 import { newBeastPose } from "./beast/pose";
 import type { World } from "../types";
-import { lodFor, unseen, type Body, type BodyReact, type Ctx } from "./common";
+import { lodAhead, unseen, type Body, type BodyReact, type Ctx } from "./common";
 import type { PlayerHit } from "./fight";
 import { angDiff, clamp, Rng } from "./rng";
 import { forestRegistry } from "../world/trees";
@@ -876,9 +876,9 @@ export class Bears {
     BEAR_BLIPS.length = 0;
     this.batch.begin();
     for (const b of (this.drawn ??= [...this.list, ...this.mirrors])) {
-      if (!b.active || lodFor(c, b.x, b.y, b.z, 420) < 0) continue;
+      if (!b.active || lodAhead(c, b.x, b.y, b.z, 420) < 0) continue;
       if (Math.hypot(b.x - c.px, b.z - c.pz) < 60 && b.state !== "killed") BEAR_BLIPS.push({ x: b.x, z: b.z });
-      this.draw(c, b);
+      if (!c.outOfView) this.draw(c, b);
     }
     this.batch.end();
   }

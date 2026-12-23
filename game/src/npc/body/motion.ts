@@ -1,6 +1,7 @@
 import type { HandPose, Pose, RestPose, SmokePose } from "../rig";
 import { type Arm, type Arms, armsAt, CROSSED, setArms } from "../arms";
 import { offSnow, overSnow } from "./ride";
+import { copyPose } from "../copyPose";
 import { castOf, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
 import { spring, type Spring } from "./spring";
@@ -94,7 +95,7 @@ export interface Spot {
 /** Weight, lag and breath layered on top of a pose, which is left as it was. `time` is in real seconds. */
 export function moved(states: Motions, src: Pose, look: Look, time: number, spot?: Spot): Motion {
   const s = stateOf(states, look, src, time);
-  const p = Object.assign(s.pose, src);
+  const p = copyPose(s.pose, src);
   Object.assign(s, RELAXED);
   const dt = clamp(time - s.time, 0, 0.1);
   s.time = time;

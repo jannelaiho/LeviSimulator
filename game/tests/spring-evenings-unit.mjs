@@ -1,7 +1,8 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
-const { bundleWorld, buildWorld } = await import("./helpers/world.mjs");
+const { bundleWorld } = await import("./helpers/world.mjs");
+const { readVillage } = await import("./helpers/village.mjs");
 const M = await bundleWorld(`
 export { seasonAt } from "./src/season/calendar.ts";
 export { onSeasonChange, seasonFrame } from "./src/season/index.ts";
@@ -29,7 +30,7 @@ const H = 3600_000;
 const LAT = M.place.latitude;
 const noonOf = (mo, d) => Date.UTC(mo > 9 ? 2026 : 2027, mo - 1, d, 10);
 const seasonOf = (mo, d) => M.seasonAt(noonOf(mo, d));
-const { places } = buildWorld(M);
+const { places } = await readVillage();
 const plansOn = (mo, d) => {
   M.seasonFrame(noonOf(mo, d), 1);
   return Array.from({ length: 60 }, (_, i) =>

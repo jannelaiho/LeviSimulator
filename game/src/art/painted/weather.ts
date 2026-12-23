@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { flatSparks, flatStreak } from "../burst";
+import { flatSparks } from "../burst";
 import type { ArtStyle, ArtWorld } from "../hooks";
 import type { FlamePaint } from "../../world/flame";
 import { FLOOD_TINT_GLSL } from "../../world/floodTint";
@@ -210,18 +210,21 @@ function paintSnowCannon(m: THREE.ShaderMaterial): void {
   );
 }
 
-/** Small enough that a face still shows behind it. */
+/** A thin wash with a worn rim, so a face still shows behind it. */
 function paintBreath(m: THREE.ShaderMaterial): void {
-  m.vertexShader = swap(m.vertexShader, "uScale * aSize / d", "uScale * aSize * 0.45 / d");
+  m.vertexShader = swap(m.vertexShader, "uScale * aSize / d", "uScale * aSize * 0.85 / d");
   paint(
     m,
     `
-  float a = puff((gl_PointCoord - 0.5) * vec2(2.0, 2.4), vId * 40.0, clamp(1.0 - vA * 2.6, 0.0, 1.0)) * 0.84;
-  if (a < 0.22) discard;
-  gl_FragColor = vec4(uFlake * 0.85 + vFlood, a);
+  vec2 c = turned((gl_PointCoord - 0.5) * 2.0, vId * 6.2832);
+  float worn = clamp(1.0 - vA * 3.0, 0.0, 1.0);
+  float a = 0.4 * (1.0 - worn * worn) * smoothstep(0.0, 0.5, 1.0 - length(c) + (n2(c * 2.3 + vId * 40.0) - 0.6) * mix(0.5, 1.1, worn));
+  if (a < 0.02) discard;
+  gl_FragColor = vec4(uFlake * 1.25 + vFlood, a);
   #include <fog_linear_fragment>`,
-    `${PUFF_F}${SCRAP_PARS}`,
+    SCRAP_PARS,
   );
+  keepsTag(m);
 }
 
 /** Half as many scraps of snow, shrinking as they fall apart. */
@@ -270,30 +273,38 @@ void main() {
 const puffShader: THREE.Material["onBeforeCompile"] = (shader) => {
   Object.assign(shader.uniforms, airLight, flood);
   const end = shader.vertexShader.lastIndexOf("}");
-  shader.vertexShader = `${FLOOD_V}${shader.vertexShader.slice(0, end)}  vFlood = floodAt(${NEAR_EYE});\n}`;
+  shader.vertexShader = `${FLOOD_V}varying float vLump;\n${shader.vertexShader.slice(0, end)}  vFlood = floodAt(${NEAR_EYE});\n  vLump = rotation;\n}`;
   shader.fragmentShader = swap(
-    swap(shader.fragmentShader, "void main() {", `#define vPx 1.0\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}${PUFF_F}\nvoid main() {`),
+    swap(
+      shader.fragmentShader,
+      "void main() {",
+      `#define vPx 1.0\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}varying float vLump;\nvoid main() {`,
+    ),
     "#include <map_fragment>",
     `
   vec2 c = (vMapUv - 0.5) * 2.0;
-  float a = puff(c, 11.0, clamp(1.0 - opacity * 1.9, 0.0, 1.0)) * 0.88;
+  vec2 lump = turned(c, vLump * 9.0) + vLump * 5.0;
+  float worn = clamp(1.0 - opacity * 1.9, 0.0, 1.0);
+  float a = 0.88 * smoothstep(0.0, 0.07, 1.0 - length(c) + (n2(lump * 2.4) * 0.65 + n2(lump * 5.5) * 0.35 - 0.5) * 0.7 - mix(0.24, 0.86, worn));
   if (a < 0.22) discard;
-  diffuseColor = vec4(mix(uAirShade * 1.2, uAirLit, smoothstep(-0.25, -0.1, c.y + (n2(c * 3.0) - 0.5) * 0.7)) + vFlood, a);`,
+  diffuseColor = vec4(mix(mix(uAirShade, uAirLit, 0.6) * 1.2, uAirLit * 1.4, smoothstep(-0.5, -0.4, turned(c, -vLump).y + (n2(c * 3.0) - 0.5) * 0.7)) + vFlood, a);`,
   );
 };
 
-const looseShader: THREE.Material["onBeforeCompile"] = (shader) => {
-  Object.assign(shader.uniforms, airLight, flood);
-  shader.vertexShader = vertexDab(shader.vertexShader);
-  shader.fragmentShader = swap(
-    swap(shader.fragmentShader, "void main() {", `${DAB_F}\nvoid main() {`),
-    "#include <map_particle_fragment>",
-    `
+const looseDabs =
+  (color: string): THREE.Material["onBeforeCompile"] =>
+  (shader) => {
+    Object.assign(shader.uniforms, airLight, flood);
+    shader.vertexShader = vertexDab(shader.vertexShader);
+    shader.fragmentShader = swap(
+      swap(shader.fragmentShader, "void main() {", `${DAB_F}\nvoid main() {`),
+      "#include <map_particle_fragment>",
+      `
   float a = dab(turned((gl_PointCoord - 0.5) * 2.0, (vId - 0.5) * 2.4), 0.5);
   if (a < 0.22) discard;
-  diffuseColor = vec4(mix(uAirShade * 1.3, uFlake, step(0.35, vId)) + vFlood, a);`,
-  );
-};
+  diffuseColor = vec4(${color} + vFlood, a);`,
+    );
+  };
 
 /** Three strokes of gouache, one inside the other, redrawn ten times a second as in a drawn film. */
 const PAINTED_FLAME: FlamePaint = {
@@ -327,7 +338,12 @@ export const weather = {
     hangs(m);
   },
   looseSnow(m) {
-    m.onBeforeCompile = looseShader;
+    m.onBeforeCompile = looseDabs("mix(uAirShade * 1.3, uFlake, step(0.35, vId))");
+    hangs(m);
+  },
+  waterDrops(m) {
+    m.onBeforeCompile = looseDabs("mix(uAirShade * vec3(0.4, 0.55, 0.65), uFlake, step(0.75, vId))");
+    m.customProgramCacheKey = () => "painted-drops";
     hangs(m);
   },
   spindrift(m) {
@@ -346,20 +362,14 @@ export const weather = {
   rocketSparks(m) {
     flatSparks(
       m,
-      `float a = dab( turned( ( gl_PointCoord - 0.5 ) * 2.0, 1.1 ) / max( 0.75 * vFade, 0.1 ), 0.62 );
-      if ( a < 0.02 ) discard;
-      gl_FragColor = vec4( mix( vC, vec3( dot( vC, vec3( 0.3, 0.59, 0.11 ) ) ), 0.1 ) * 1.5, a );`,
-      { grow: 1.2, least: 0.01, pars: `#define vPx ( 1.0 / fwidth( gl_PointCoord.x ) )\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}` },
+      `float s = along().x;
+      float a = spark( 0.85 + 0.15 * sin( s * 17.0 ) );
+      gl_FragColor = vec4( vC * 1.05, a );`,
+      { grow: 0.7, least: 0.0045 },
     );
-    Object.assign(m.uniforms, airLight);
     keepsTag(m);
   },
-  rocketStreaks(m) {
-    repaint(m, (sh) => {
-      sh.fragmentShader = swap(sh.fragmentShader, "#include <opaque_fragment>", flatStreak("gl_FragColor = vec4( hue * 0.7, 1.0 );"));
-    });
-    keepsTag(m);
-  },
+  rocketStreaks: (m) => void (m.visible = false),
   eventVeil(m) {
     repaint(m, (sh) => {
       sh.uniforms.uVeil = airLight.uVeil;

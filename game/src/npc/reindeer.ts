@@ -10,6 +10,7 @@ import { REINDEER_COATS, reindeerCoat } from "./beast/coats";
 import { reindeerTintOf } from "./beast/tints";
 import { antlersOf, deerPose, fallenDeerPose } from "./beast/deer";
 import { newBeastPose } from "./beast/pose";
+import { bendInto, followBend, type Bend } from "./beast/bend";
 import { strideRad } from "./deerGait";
 import { carProfile, COM_H, DeerBody, type CarProxy } from "./deerTumble";
 import type { FightState } from "./common";
@@ -23,11 +24,23 @@ import { smoothstep } from "../math.ts";
 
 const MAX_DEER = 36;
 const POSE = newBeastPose();
-const MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
+const MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0, rest: 0 };
 const FALL = { time: 0, seed: 0, flail: 0, head: 0, foldF: 0, foldH: 0, slack: false };
 const TAU = Math.PI * 2;
 const HERDS = 4;
 const HERDER = 4;
+const LIE_CHANCE = 0.35;
+const LIE_S: [number, number] = [40, 110];
+const LIE_DOWN_S = 2.6;
+const GET_UP_S = 1.6;
+const LEAP_UP_S = 0.5;
+const WAKE_M = 9;
+const STEP_OFF_V = 1.2;
+const HURRY_V = 1.5;
+const HURRY_ACCEL = 9;
+const CALM_ACCEL = 0.9;
+const HURRY_TURN = 7;
+const CALM_TURN = 1.1;
 const ASIDE_V = 4;
 const ASIDE_KEEP_S = 0.4;
 const ASIDE_WAIT_S = 2;
@@ -40,10 +53,16 @@ const CALL_THERE_M = 50;
 const CALL_TAKE_M = 90;
 const VILLAGE = { ...place.core, r: 380 };
 
-interface Deer extends Body {
+interface Deer extends Body, Bend {
   active: boolean;
   herd: number;
   yaw: number;
+  /** Where it means to head and how fast; `yaw` and `v` follow. */
+  face: number;
+  pace: number;
+  lying: boolean;
+  /** 0 on its feet, 1 lying down. */
+  rest: number;
   v: number;
   phase: number;
   graze: number;
@@ -174,6 +193,10 @@ export class Reindeer {
         role: "reindeer",
         herd: 0,
         yaw: 0,
+        face: 0,
+        pace: 0,
+        lying: false,
+        rest: 0,
         v: 0,
         phase: 0,
         graze: 0,
@@ -259,11 +282,13 @@ export class Reindeer {
       P.set(d.x, 0, d.z);
       if (this.world.collide(P, 0.6) && Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
       d.y = this.world.heightAt(d.x, d.z);
-      d.yaw = r.next() * 6.28;
-      d.v = 0;
+      d.yaw = d.face = r.next() * 6.28;
+      d.v = d.pace = 0;
+      d.lying = herd !== HERDER && r.chance(LIE_CHANCE) && !this.world.isOnRoad(d.x, d.z);
+      d.rest = d.lying ? 1 : 0;
       d.t = r.range(1, 6);
       d.walking = false;
-      d.graze = r.next();
+      d.graze = d.lying ? 0 : r.next();
       d.phase = r.next() * 6;
       d.tint = reindeerTintOf(r.next());
       d.blocker = false;
@@ -464,7 +489,10 @@ export class Reindeer {
     }
     if (!d.blocker) c.obstacles.push(d.x, d.z);
     if (d.fight) {
-      d.v = 6;
+      d.v = d.pace = 6;
+      d.face = d.yaw;
+      d.lying = false;
+      d.rest = 0;
       d.walking = true;
       d.phase += strideRad(d.v / d.scale) * dt;
       d.graze += ((d.fight.mode === "charge" ? 0.55 : 0) - d.graze) * Math.min(1, dt * 4);
@@ -488,9 +516,9 @@ export class Reindeer {
         }
       } else {
         d.walking = true;
-        d.yaw += angDiff(d.yaw, Math.atan2(-(tx - d.x), -(tz - d.z))) * Math.min(1, dt * 2);
+        d.face = Math.atan2(-(tx - d.x), -(tz - d.z));
       }
-      if (d.walking) d.v = 1.1;
+      d.pace = 1.1;
       c.obstacles.push(d.x, d.z);
     } else if (d.t <= 0) {
       d.t = this.rng.range(3, 10);
@@ -498,37 +526,45 @@ export class Reindeer {
       const far = dist2(tx - d.x, tz - d.z) > 10;
       if (far) {
         d.walking = true;
-        d.yaw = Math.atan2(-(tx - d.x), -(tz - d.z)) + this.rng.range(-0.5, 0.5);
-      } else if (d.walking) d.yaw += this.rng.range(-1.5, 1.5);
-      d.v = d.walking ? this.rng.range(0.5, 0.9) : 0;
+        d.face = Math.atan2(-(tx - d.x), -(tz - d.z)) + this.rng.range(-0.5, 0.5);
+      } else if (d.walking) d.face = d.yaw + this.rng.range(-1.5, 1.5);
+      if (d.walking) d.pace = this.rng.range(0.5, 0.9);
+      d.lying = !d.walking && d.herd !== HERDER && this.rng.chance(LIE_CHANCE) && !this.world.isOnRoad(d.x, d.z);
+      if (d.lying) d.t = this.rng.range(...LIE_S);
     }
     const pd = dist2(d.x - c.px, d.z - c.pz);
     if (d.spookT && d.spookT > 0) {
       d.spookT -= dt;
       d.walking = true;
       d.blocker = false;
-      d.v = d.spookT > 1.5 ? 6.5 : 3;
-      d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 3);
+      d.pace = d.spookT > 1.5 ? 6.5 : 3;
+      d.face = Math.atan2(c.px - d.x, c.pz - d.z);
       d.t = 2;
     } else if (pd < (d.herd === HERDER ? 2.2 : 5) && !d.blocker) {
       d.walking = true;
-      d.v = 2.2;
-      d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 4);
+      d.pace = STEP_OFF_V;
+      d.face = Math.atan2(c.px - d.x, c.pz - d.z);
       d.t = 2;
     }
     if (d.asideWait! > 0) this.stepAside(d, dt);
-    if (!d.walking) d.v = Math.max(0, d.v - dt);
+    if (d.lying && (d.walking || d.blocker || pd < WAKE_M)) {
+      d.lying = false;
+      d.t = Math.min(d.t, 4);
+    }
+    this.steer(d, dt);
     const x0 = d.x,
       z0 = d.z;
     if (d.v > 0.01 && animalMove(this.world, d, -Math.sin(d.yaw) * d.v * dt, -Math.cos(d.yaw) * d.v * dt, 0.5 * d.scale, null, dt)) {
       const s = Math.sin(d.yaw) * NAV.nz - Math.cos(d.yaw) * NAV.nx >= 0 ? 1 : -1;
       d.yaw += angDiff(d.yaw, Math.atan2(NAV.nz * s, -NAV.nx * s)) * Math.min(1, dt * 3);
+      d.face = d.yaw;
     }
     if (wallsOf(this.world).pushOut(d.x, d.z, 0.7 * d.scale)) {
       d.x = WALL.x;
       d.z = WALL.z;
       const s = Math.sin(d.yaw) * WALL.nz - Math.cos(d.yaw) * WALL.nx >= 0 ? 1 : -1;
       d.yaw += angDiff(d.yaw, Math.atan2(WALL.nz * s, -WALL.nx * s)) * Math.min(1, dt * 3);
+      d.face = d.yaw;
       if (!d.blocker && wallsOf(this.world).pushOut(this.herdX[d.herd], this.herdZ[d.herd], 3)) {
         this.herdX[d.herd] = WALL.x;
         this.herdZ[d.herd] = WALL.z;
@@ -537,7 +573,7 @@ export class Reindeer {
     if (d.asideT! > 0) d.asideStuck = (d.x - x0) * d.asideX! + (d.z - z0) * d.asideZ! < 0.2 * d.v * dt ? d.asideStuck! + dt : 0;
     d.y = this.world.heightAt(d.x, d.z);
     d.phase += strideRad(d.v / d.scale) * dt;
-    d.graze += ((d.walking ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
+    d.graze += ((d.walking || d.rest > 0 ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
     c.bodies.push(d);
   }
 
@@ -547,17 +583,27 @@ export class Reindeer {
     d.asideT! -= dt;
     d.t = 1;
     d.walking = d.asideT! > 0;
-    if (!d.walking) {
-      d.v = 0;
-      return;
-    }
+    if (!d.walking) return;
     if (d.asideStuck! > ASIDE_STUCK_S) {
       d.asideStuck = 0;
       d.asideX = -d.asideX!;
       d.asideZ = -d.asideZ!;
     }
-    d.v = ASIDE_V;
-    d.yaw += angDiff(d.yaw, Math.atan2(-d.asideX!, -d.asideZ!)) * Math.min(1, dt * 8);
+    d.pace = ASIDE_V;
+    d.face = Math.atan2(-d.asideX!, -d.asideZ!);
+  }
+
+  private steer(d: Deer, dt: number): void {
+    const flees = d.walking && d.pace > HURRY_V;
+    if (!d.lying) d.rest = Math.max(0, d.rest - dt / (flees ? LEAP_UP_S : GET_UP_S));
+    else if (d.v < 0.02) d.rest = Math.min(1, d.rest + dt / LIE_DOWN_S);
+    const pace = d.walking && d.rest < 0.15 ? d.pace : 0;
+    const rush = Math.max(pace, d.v) > HURRY_V;
+    const change = (rush ? HURRY_ACCEL : CALM_ACCEL) * dt;
+    d.v += clamp(pace - d.v, -change, change);
+    if (!d.walking || d.rest > 0.15) return;
+    const most = (rush ? HURRY_TURN : CALM_TURN) * dt;
+    d.yaw += clamp(angDiff(d.yaw, d.face) * Math.min(1, dt * (rush ? 8 : 3)), -most, most);
   }
 
   owns(b: object): boolean {
@@ -637,6 +683,8 @@ export class Reindeer {
       res.vz = cr.vz;
     }
     d.crash = cr;
+    d.lying = false;
+    d.rest = 0;
     d.fight = downFight();
     d.walking = true;
     d.blocker = false;
@@ -703,8 +751,10 @@ export class Reindeer {
     d.x = x;
     d.z = z;
     d.y = this.world.heightAt(x, z);
-    d.yaw = yaw;
-    d.v = Math.max(0, v);
+    d.yaw = d.face = yaw;
+    d.lying = false;
+    d.rest = 0;
+    d.v = d.pace = Math.max(0, v);
     d.walking = d.v > 0.2;
     d.t = 3;
     d.crash = null;
@@ -1038,7 +1088,7 @@ export class Reindeer {
       d.crash = null;
       d.t = 1;
       d.walking = false;
-      d.v = 0;
+      d.face = d.yaw;
     }
     return;
   }
@@ -1129,13 +1179,14 @@ export class Reindeer {
       MOOD.seed = d.scale * 40 + d.tint;
       MOOD.graze = d.graze;
       MOOD.slope = pitch;
+      MOOD.rest = d.rest;
       deerPose(POSE, MOOD);
       if (limp) {
         POSE.legs[2].a *= 0.35;
         POSE.legs[2].l = Math.max(POSE.legs[2].l, 0.35);
         POSE.lower += Math.max(0, Math.sin(d.phase)) * 0.06;
       }
-      this.batch.add(M, POSE, reindeerCoat(d.tint), antlersOf(d.tint, d.scale), level);
+      this.batch.add(M, bendInto(POSE, followBend(d, c.dt)), reindeerCoat(d.tint), antlersOf(d.tint, d.scale), level);
     }
     this.batch.end();
   }

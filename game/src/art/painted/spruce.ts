@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { rng } from "../../world/util";
 import { paintBirchCard, paintedBirch, paintedPine, paintPineCard } from "./pines";
+import { edit } from "./tag";
 import { treeStrokes } from "./treeStrokes";
 
 const DEEP = new THREE.Color("#22342f");
@@ -150,6 +151,21 @@ export function treeColors(vertexShader: string): string {
 export const cardAlpha = (vertexShader: string): string =>
   vertexShader.replace("vColor.rgb = vec3(instanceColor.r);", "vColor = vec4(vec3(instanceColor.r), 1.0);");
 
+/** A far tree is a tenth of its card's size: without the smaller copies of the sheet it is whichever few dots the pixels happen to hit. */
+export const farCard = (fragmentShader: string): string =>
+  edit(
+    fragmentShader,
+    "#include <map_fragment>",
+    `vec2 cardStep = fwidth(vMapUv) * vec2(textureSize(map, 0));
+float shrunk = clamp(log2(max(cardStep.x, cardStep.y)) / 3.0, 0.0, 1.0);
+vec4 card = texture2D(map, vMapUv);
+// clear paper round a tree is black and darkens the smaller copies
+card.rgb /= mix(1.0, max(card.a, 0.05), shrunk);
+// and a thin trunk or crown covers less than half of its pixels there
+card.a *= 1.0 + 0.5 * shrunk;
+diffuseColor *= card;`,
+  );
+
 /** Far trees are cards from one sheet, one column a kind. */
 export function paintCards(sheet: THREE.Texture | null): void {
   const canvas = sheet?.image as HTMLCanvasElement | undefined;
@@ -167,6 +183,8 @@ export function paintCards(sheet: THREE.Texture | null): void {
     paint[kind](x, w, canvas.height);
     x.restore();
   }
+  sheet.generateMipmaps = true;
+  sheet.minFilter = THREE.LinearMipmapLinearFilter;
   sheet.needsUpdate = true;
 }
 

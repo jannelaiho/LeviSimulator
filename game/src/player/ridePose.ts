@@ -136,7 +136,8 @@ export function carRidePose(t: Pose, time: number, seed: number, seat: number, s
   if (seat === 0) {
     const pelvisY = HIP_H - t.crouch;
     const { x, apart, y, z } = WHEEL_HOLD;
-    for (const s of [-1, 1]) armIK(t, s, (x + s * apart) / scale, y / scale - pelvisY, z / scale, bulk);
+    armIK(t, -1, (x - apart) / scale, y / scale - pelvisY, z / scale, bulk);
+    armIK(t, 1, (x + apart) / scale, y / scale - pelvisY, z / scale, bulk);
     t.fistL = t.fistR = BAR_FIST;
   }
   return t;

@@ -46,18 +46,21 @@ const PICTURES = {
   "Watch the ski jumping": "eye",
   "Check the ski-boot dryer": "eye",
   "Read the beer list": "eye",
+  "Join the race": "flag",
+  "Call it a night (best photo 80/100)": "camera",
   "Give the ski instructor a cigarette": "smoke",
 };
 for (const [label, icon] of Object.entries(PICTURES)) ok(iconFor(label) === icon, `"${label}" shows ${icon}, got ${iconFor(label)}`);
 
-const WHOEVER = ["local", "ski instructor", "ski patrol", "lift attendant", "Bus Stop", "Sauna Sami", "Beer Bear", "Photo Pia", "Buy Me"];
+const WHOEVER = ["local", "ski instructor", "ski patrol", "lift attendant", "Bus Stop", "Sauna Sami", "Beer Bear", "Photo Pia", "Buy Me", "Race Raimo"];
 const OF_SOMEBODY = {
   talk: (who) => `Talk to the ${who}`,
   hand: (who) => `Pickpocket the ${who}`,
   "hand, robbing": (who) => `Rob the ${who}`,
   "hand, pockets": (who) => `Go through ${who}'s pockets`,
   "hand, giving": (who) => `Give something to ${who}`,
-  "flag, a race": (who) => `Join ${who}'s snowmobile race`,
+  "flag, a race": (who) => `Join ${who}'s race down the Front slope`,
+  "flag, a sled race": (who) => `Join ${who}'s kick-sled race along the village`,
   "talk, joining": (who) => `Join ${who} in the ice hole: last one in wins`,
   phone: (who) => `Call ${who}`,
   car: (who) => `Ride along with ${who}`,

@@ -42,7 +42,10 @@ export class PromptLine {
     if (p.mode === "crashed") return "Getting up… slowly…";
     if (brawl.down) return "";
     const info = drive.info(state);
-    if (info?.only) return note === null ? info.text : withNote(note, info.text);
+    if (info?.only) {
+      const text = TOUCH ? promptFade.compose([{ id: "police", html: info.text, standing: true }]) : info.text;
+      return note === null ? text : withNote(note, text);
+    }
     if (note !== null && TOUCH) return note;
     const sideDrivingGuide = !TOUCH && drive.driving(state) !== null;
     const eLine = promptFor("E", state);
@@ -53,8 +56,9 @@ export class PromptLine {
     const cPrompt = !handsOff ? promptFor("C", state) : "";
     const qPrompt = cPrompt ? (qOnly ? `${qOnly} · ${cPrompt}` : cPrompt) : qOnly;
     const parts = [ePrompt, qPrompt, info?.text ?? ""];
+    const riding = !!info?.standing;
     if (p.mode === "lift" && TOUCH) parts.push("Hold <b>Space</b> to fast-forward ▶▶");
-    if (TOUCH) return parts.filter(Boolean).join(" · ");
+    if (TOUCH) return (riding ? parts.slice(0, 2) : parts).filter(Boolean).join(" · ");
     this.all = parts.filter(Boolean).join(" · ");
     const eId = focusE()?.id ?? "E";
     const ambientE = isAmbientE(eId) || isIdleOption(focusEAction());
@@ -84,7 +88,7 @@ export class PromptLine {
       [
         { id: eId, html: parts[0], standing: standingE, ambient: ambientE },
         { id: "Q:" + (currentAction("Q", state)?.id ?? ""), html: parts[1], standing: true },
-        { id: "info", html: parts[2], standing: !!info?.standing },
+        { id: "info", html: parts[2], standing: riding },
         { id: "lift:ff", html: parts[3] ?? "", standing: true },
         { id: "fight", html: fightHint, standing: false },
       ],

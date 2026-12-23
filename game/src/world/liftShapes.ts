@@ -142,6 +142,44 @@ function held(key: string, make: () => THREE.BufferGeometry): THREE.Mesh {
 /** The chair a player sits in: the seat is at the origin and it faces -z, as people do. */
 export const seatedChair = (): THREE.Mesh => held("chair", () => chairGeo(true).rotateY(Math.PI).translate(0, 2.58, 0.1));
 
+/** The floor and the bench top of the cabin a player rides in, up from the rider's place. */
+export const CABIN_FLOOR = -0.84;
+export const CABIN_BENCH = -0.44;
+let pane: { geometry: THREE.BufferGeometry; material: THREE.Material } | null = null;
+
+/** `dirt` tells a style how high up a window a point is: -1 at the sill, -2 at the top. */
+function cabinPane(): NonNullable<typeof pane> {
+  const geometry = new THREE.BoxGeometry(1.88, 1.85, 1.88);
+  const at = geometry.getAttribute("position");
+  const height = Float32Array.from({ length: at.count }, (_, i) => -1.5 - at.getY(i) / 1.85);
+  geometry.setAttribute("dirt", new THREE.BufferAttribute(height, 1));
+  const material = new THREE.MeshLambertMaterial({ color: "#9fc4e0", transparent: true, opacity: 0.25, depthWrite: false });
+  return { geometry, material: artMaterial("glass", material) };
+}
+
+/** The gondola cabin a player sits in: see-through, the rider's place is at the origin and they face -z. */
+export function seatedCabin(): THREE.Mesh {
+  const cabin = held("cabin", () => {
+    const parts = [
+      box(1.9, 0.12, 1.9, 0, CABIN_FLOOR - 0.06, 0, "#d0302a"),
+      box(2, 0.15, 2, 0, 1.05, 0, "#eeeeee"),
+      box(1.7, 0.08, 0.45, 0, CABIN_BENCH - 0.04, 0.02, "#333333"),
+      box(1.7, 0.42, 0.06, 0, CABIN_BENCH + 0.3, 0.27, "#333333", 0.12),
+      box(0.1, 1.5, 0.1, 0, 1.85, 0, "#333333"),
+    ];
+    for (const s of [-1, 1]) {
+      parts.push(box(0.06, 0.36, 0.36, s * 0.7, CABIN_BENCH - 0.24, 0.04, "#333333"));
+      for (const z of [-0.95, 0.95]) parts.push(box(0.08, 1.95, 0.08, s * 0.95, 0.08, z, "#d0302a"));
+    }
+    return mergeParts(parts);
+  });
+  pane ??= cabinPane();
+  const glass = new THREE.Mesh(pane.geometry, pane.material);
+  glass.position.y = 0.08;
+  cabin.add(glass);
+  return cabin;
+}
+
 /** What pulls a player up a drag lift: their feet are at the origin, they face -z and the stick is at their right hand. */
 export const heldTow = (kind: TowKind): THREE.Mesh =>
   held(kind, () => {

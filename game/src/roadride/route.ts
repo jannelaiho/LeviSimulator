@@ -273,9 +273,10 @@ export function shutFor(track: Track, bothWays: boolean): (x: number, z: number,
 
 export type Kind = "bus" | "taxi";
 
-export const FILM = { bus: { seconds: 20, meters: 160 }, taxi: { seconds: 16, meters: 210 } } as const;
+/** both start after the tight bend some 170 m before the stop, in which there is no room to steer round a parked car */
+export const FILM = { bus: { seconds: 20, meters: 160 }, taxi: { seconds: 13, meters: 165 } } as const;
 
-/** the second picture starts with the ride 20 to 25 m off, near enough to know it */
+/** the second picture starts with the ride some 17 m off, near enough to know it */
 const SECOND_SHOT = 0.7;
 
 export const along = (u: number, meters: number): number => meters * (1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 1.8));

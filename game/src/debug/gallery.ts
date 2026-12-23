@@ -10,6 +10,7 @@ import { bareLook, makeLook, playerLook, type Outfit } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { showBeasts } from "./beastShow";
+import { showSeats } from "./seatShow";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "../npc/body/cast";
 import { loadBody } from "../npc/body/mesh";
@@ -56,6 +57,8 @@ const items: THREE.Object3D[] = [];
 const set = q.get("set") ?? "beasts";
 if (set === "beasts") {
   await showBeasts(scene, q);
+} else if (set === "seats") {
+  showSeats(scene, q);
 } else if (set === "sleigh") {
   items.push(new THREE.Mesh(sleigh(), mat));
 } else if (set === "vehicles") {

@@ -4,6 +4,7 @@ import type { World } from "../types";
 import { available, PRIORITY, registerAction } from "./actions";
 import { isHotTubSeat, seatsNear, sittable, slotAt, slotHeight, slotsOf, type SeatSpot } from "../world/seats";
 import { npcSeated, seatUse } from "../world/seats";
+import { CABIN_BENCH, CABIN_FLOOR } from "../world/liftShapes";
 import { crimeSpots, type WeaponSpot } from "./crimeSpots";
 import { F, MODES } from "../net/protocol";
 import { HIP_H, SHIN, THIGH, type Pose } from "../npc/rig";
@@ -60,6 +61,13 @@ export function benchLegs(p: Pose, h: number, scale: number, swayL: number, sway
 export function benchPose(p: Pose, t: number, seed: number, h: number, scale = 1): Pose {
   seatedPose(p, t, seed, false);
   return benchLegs(p, h, scale, 0.5 + 0.5 * Math.sin(t * 0.9 + seed), 0.5 + 0.5 * Math.sin(t * 0.9 + seed + 1.3));
+}
+
+/** On the bench of a gondola cabin, drawn at the rider's place in `seatedCabin`. */
+export function cabinRidePose(t: Pose, time: number, seed: number, scale: number): Pose {
+  benchPose(t, time, seed, CABIN_BENCH - CABIN_FLOOR, scale);
+  t.rootY = CABIN_FLOOR;
+  return t;
 }
 
 let opts: SitOpts | null = null;

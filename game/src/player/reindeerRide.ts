@@ -494,7 +494,7 @@ export class ReindeerRide {
       this.told = true;
       this.o.toast(
         TOUCH
-          ? "Stick forward: walk on / trot, all the way: gallop. Left / right: turn (slowly, it has opinions). Back: whoa. E: get off."
+          ? "Stick forward: walk on / trot. Gallop button: gallop. Left / right: turn (slowly, it has opinions). Back: whoa. E: get off."
           : "W: walk on / trot · Shift: gallop · A / D: turn (it has opinions) · S: whoa · Q: pat it · E: get off.",
         "info",
       );

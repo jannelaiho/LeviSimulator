@@ -19,7 +19,8 @@ import { makeLook } from "../npc/look";
 import { newPose, type Look, type Pose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import { idlePose, walkPose, skisOnShoulder } from "../npc/anim";
-import { sledRidePose, SLED_ANCHOR } from "./ridePose";
+import { sledRidePose } from "./ridePose";
+import { leanWith, sledSeat } from "./sledSeat";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../drive/models";
 import { SKI_POIS } from "../ui/skiPois";
 import { heliLanding } from "../heli/landing";
@@ -49,6 +50,8 @@ export interface Hut {
   xc: boolean;
 }
 
+const COURIER_SLED = { kind: "snowmobile" as const, x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+const SEAT = { x: 0, y: 0, z: 0 };
 const QID = "skibuddy";
 const BRAND = "#13a3c9";
 const HUT_COUNTER_M = 1.5;
@@ -716,14 +719,19 @@ export class SkiHire {
     return m;
   }
 
+  private slopeUnder(x: number, z: number, yaw: number): number {
+    const w = this.o.world;
+    const fx = -Math.sin(yaw) * 1.3,
+      fz = -Math.cos(yaw) * 1.3;
+    return Math.atan2(w.heightAt(x + fx, z + fz) - w.heightAt(x - fx, z - fz), 2.6);
+  }
+
   private placeSled(m: VehicleModel, x: number, z: number, yaw: number, speed: number, dark: number): void {
     const w = this.o.world;
     const y = w.heightAt(x, z);
     m.root.position.set(x, y, z);
     m.root.rotation.set(0, yaw, 0);
-    const fx = -Math.sin(yaw),
-      fz = -Math.cos(yaw);
-    m.body.rotation.x = Math.atan2(w.heightAt(x + fx * 1.3, z + fz * 1.3) - w.heightAt(x - fx * 1.3, z - fz * 1.3), 2.6);
+    m.body.rotation.x = this.slopeUnder(x, z, yaw);
     setModelLights(m, true, dark);
     if (m.beam) {
       m.beam.visible = dark > 0.05 && Math.abs(speed) > 0.2;
@@ -1041,11 +1049,14 @@ export class SkiHire {
       const lod = lodFor(c, x, y, z);
       if (lod < 0) return;
       sledRidePose(this.riderPose, { role: 0, scale: look.scale, bulk: look.bulk, speed, steer: 0, time: c.time, seed: 3 });
-      const ay = SLED_ANCHOR[0][0],
-        az = SLED_ANCHOR[0][1];
-      const px = x + Math.sin(yaw) * az,
-        pz = z + Math.cos(yaw) * az;
-      c.batch.add(px, y + ay, pz, yaw, this.riderPose, look, lod);
+      COURIER_SLED.x = x;
+      COURIER_SLED.y = y;
+      COURIER_SLED.z = z;
+      COURIER_SLED.yaw = yaw;
+      COURIER_SLED.pitch = this.slopeUnder(x, z, yaw);
+      sledSeat(COURIER_SLED, 0, SEAT);
+      leanWith(COURIER_SLED, this.riderPose);
+      c.batch.add(SEAT.x, SEAT.y, SEAT.z, yaw, this.riderPose, look, lod);
       return;
     }
     const y = w.heightAt(rx, rz);

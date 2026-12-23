@@ -39,7 +39,7 @@ const GRIPS = {
   kicksled: kickParts.filter(highUp),
 };
 for (const kind of ["snowmobile", "kicksled"]) ok(GRIPS[kind].length > 0, `${kind}: the drawn handlebar is found`);
-const SEAT = new Vector3(0, 1.01, 0.82);
+const BACK_SEATS = { snowmobile: new Vector3(0, 1.01, 0.82), kicksled: new Vector3(0, 0.67, -0.25) };
 const SLOPE = (20 * Math.PI) / 180;
 const SLOPES = {
   "flat snow": [0, 0],
@@ -65,7 +65,7 @@ function worstHand(kind, sled, pose, bulk) {
   }
   return worst;
 }
-const offSeat = (sled) => new Vector3().setFromMatrixPosition(body.pelvis).distanceTo(SEAT.clone().applyMatrix4(sled));
+const offSeat = (sled, kind) => new Vector3().setFromMatrixPosition(body.pelvis).distanceTo(BACK_SEATS[kind].clone().applyMatrix4(sled));
 const cm = (m) => `${(m * 100).toFixed(1)} cm`;
 
 for (const [slope, tilt] of Object.entries(SLOPES)) {
@@ -95,7 +95,7 @@ for (const [slope, tilt] of Object.entries(SLOPES)) {
   g.placeRoot(body.root, 0, 0, 0, 0.7, pose, 1);
   body.root.premultiply(figure.matrixWorld);
   g.placeBody(body, pose, 0);
-  ok(offSeat(sled) < 0.03, `own screen, passenger, ${slope}: ${cm(offSeat(sled))} from the seat`);
+  ok(offSeat(sled, "snowmobile") < 0.03, `own screen, passenger, ${slope}: ${cm(offSeat(sled, "snowmobile"))} from the seat`);
 }
 
 const remotes = new g.RemotePlayers(new THREE.Scene(), { heightAt: () => AT.y });
@@ -136,7 +136,7 @@ for (const kind of ["snowmobile", "kicksled"])
     const off = worstHand(kind, sled, driver.pose, driver.look.bulk);
     ok(off < 0.03, `a friend's screen, ${kind}, ${slope}: hands within ${cm(off)} of the grips`);
     settle(passenger);
-    if (kind === "snowmobile") ok(offSeat(sled) < 0.03, `a friend's screen, passenger, ${slope}: ${cm(offSeat(sled))} from the seat`);
+    ok(offSeat(sled, kind) < 0.03, `a friend's screen, ${kind} passenger, ${slope}: ${cm(offSeat(sled, kind))} from the seat`);
   }
 
 if (bad) process.exit(1);

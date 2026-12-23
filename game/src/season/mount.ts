@@ -162,9 +162,17 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
       if (framing.some((p) => Math.hypot(p[0] - x, p[1] - z) < MARKET_TREE_APART_M)) continue;
       framing.push([x, z, Math.atan2(sx - x, sz - z) + Math.PI]);
     }
-  trees.push(...framing);
+  trees.unshift(...framing);
   for (const d of P.barRoute) ring(d[0], d[1], 3, 8, 14, 0.9, 40 + Math.round(d[1]), chairs, 24);
   return { stalls, trees, chairs, stand };
+}
+
+const NEW_YEAR_XMAS = 0.6;
+
+/** New Year leaves out the last trees: they would hide the year's sign (signViewLast). */
+export function treesShown(n: number, xmas: number): number {
+  if (xmas > NEW_YEAR_XMAS) return n;
+  return xmas === NEW_YEAR_XMAS ? Math.ceil(n * 0.6) : 0;
 }
 
 export class SeasonWx {
@@ -632,7 +640,7 @@ export class SeasonWx {
 
     const xm = sea.xmas;
     if (this.xmasLights) this.xmasLights.visible = !(sea.offSeason || sea.id === "spring" || sea.id === "vappu" || (sea.id === "early" && sea.xmas === 0));
-    const nTrees = xm >= 1 ? this.treeSpots.length : xm >= 0.6 ? Math.ceil(this.treeSpots.length * 0.6) : 0;
+    const nTrees = treesShown(this.treeSpots.length, xm);
     this.trees.count = nTrees;
     this.trees.visible = this.treeLights.visible = nTrees > 0 && !indoors;
     (this.treeLights.geometry as THREE.BufferGeometry).setDrawRange(0, nTrees * TREE_LIGHTS);

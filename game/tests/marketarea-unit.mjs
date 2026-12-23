@@ -7,6 +7,9 @@ export { crimeSpots } from "./src/player/crimeSpots.ts";
 export { liftEntrySpot } from "./src/world/spots.ts";
 export { MARKET_R } from "./src/world/marketArea.ts";
 export { distToWalkway, walkways, walkwayLines, WALKWAY_HALF_W } from "./src/world/walkways.ts";
+export { treesShown } from "./src/season/mount.ts";
+export { signSpot, signViewLast, showSites } from "./src/season/newYear.ts";
+export { thinPoles } from "./src/world/thinSolids.ts";
 export { findPitch } from "./src/minigames/molkkyPitch.ts";
 export { pitchGround } from "./src/minigames/molkkyGround.ts";
 `);
@@ -33,6 +36,26 @@ ok(
 );
 ok(stalls.length >= 5, `the market has its stalls (${stalls.length})`);
 ok(places.sculptures.length >= 3, `the sculptures stand (${places.sculptures.length})`);
+ok(
+  places.sculptures.every(([x, z]) => !q.collide(new M.WorldVector3(x, 0, z), 3.4)),
+  "no sculpture stands in the ice bar or against anything else",
+);
+const torch = places.torch.path;
+const [top, base] = [torch.at(0), places.torch.base];
+const up = world.heightAt(top[0], top[1]) > world.heightAt(base[0], base[1]);
+const SIGN = M.signSpot(
+  places.square,
+  M.showSites(places.square, (along) => torch.at(torch.total * (up ? along : 1 - along))),
+);
+for (const [when, xmas] of [
+  ["advent", 0.75],
+  ["Christmas", 1],
+  ["New Year", 0.6],
+]) {
+  const drawn = M.signViewLast(trees, places.square, SIGN).slice(0, M.treesShown(trees.length, xmas)).filter(atSquare).length;
+  ok(drawn >= (xmas === 0.6 ? 2 : near.length), `the trees frame the market in ${when} (${drawn})`);
+}
+ok(M.treesShown(trees.length, 0) === 0, "no Christmas trees out of season");
 for (const [name, list, r] of [
   ["tree", trees, TREE_R],
   ["stall", stalls, STALL_R],
@@ -72,6 +95,15 @@ for (const line of ways)
       if (q.obstacleNear(x, z, 1) || q.nearBuilding(x, z, 1)) blocked.push([x.toFixed(1), z.toFixed(1)]);
     }
   }
+const posts = props.knockables().map((k) => [k.x, k.z]);
+for (let i = 0; i + 2 < M.thinPoles.length; i += 3) posts.push([M.thinPoles[i], M.thinPoles[i + 1]]);
+const onWay = posts.filter((p) => !clearOfWays(p, 0));
+ok(onWay.length === 0, `no post or sign on the walkway ${onWay.map((p) => p.map((n) => n.toFixed(1))).join(" ")}`);
+const own = f.roads.findIndex((r) => r.id === "r27702751");
+ok(
+  props.walkwayLanterns.length >= 10 && props.walkwayLanterns.every(([x, z]) => (q.nearestRoad(x, z, own)?.edge ?? 1) > 0.5),
+  `the lanterns stand beside the walkway, never on a street or another path (${props.walkwayLanterns.length})`,
+);
 ok(blocked.length === 0, `nothing solid on the walkway ${blocked.join(" ")}`);
 ok(
   M.walkwayLines.slice(0, 2).every((line) => nearest(line[0], ways[0].concat(M.walkwayLines[0])) < 0.1),

@@ -60,7 +60,7 @@ import { dressOpenYards, type YardKit } from "./openYards/dress";
 import { lanternLiteProto } from "./openYards/protos";
 import { inMarket } from "./marketArea";
 import { yardProtoKit } from "./yards";
-import { distToWalkway, WALKWAY_HALF_W, WALKWAY_SIGN, walkways } from "./walkways";
+import { distToWalkway, isWalkwayRoad, WALKWAY_HALF_W, WALKWAY_SIGN, walkways } from "./walkways";
 import { registerHeat } from "./heat";
 import { xcNet } from "../sim/xcTrack";
 import { onTowLine } from "./liftShapes";
@@ -968,9 +968,11 @@ export class Props {
     this.parkingBays.push(...kept);
   }
 
+  readonly walkwayLanterns: [number, number][] = [];
   /** Nothing here gets an id of its own, so it comes after everything that is numbered. */
   private lightWalkways(): void {
     const all = walkways(this.f);
+    const own = this.f.roads.findIndex((r) => isWalkwayRoad(r.id));
     const kit = this.yardKit(true);
     const stand = lanternLiteProto(),
       glow = yardProtoKit.snowLanternGlow();
@@ -981,7 +983,8 @@ export class Props {
           const px = x - dz * off,
             pz = z + dx * off;
           if (this.q.obstacleNear(px, pz, 0.7) || this.q.nearBuilding(px, pz, 0.7) || this.keep.hit(px, pz, 0.3)) return;
-          if (distToWalkway(all, px, pz) < WALKWAY_HALF_W + 0.6) return;
+          if (distToWalkway(all, px, pz) < WALKWAY_HALF_W + 0.6 || (this.q.nearestRoad(px, pz, own)?.edge ?? 1) < 0.6) return;
+          this.walkwayLanterns.push([px, pz]);
           kit.put(stand, px, pz, 0);
           kit.put(glow, px, pz, 0, { layer: "candle" });
           this.glow.add(px, pz, 2.2, 0.3, { ownPower: true });

@@ -11,7 +11,7 @@ const gameDir = fileURLToPath(new URL("../", import.meta.url));
 try {
   await build({
     stdin: {
-      contents: `export { lodAhead, lodFor, tierDt, STEP_NEAR, STEP_FAR_AT } from "./src/npc/common.ts"; export { Frustum, Vector3 } from "three";`,
+      contents: `export { fullBodyOutdoors, lodAhead, lodFor, tierDt, STEP_NEAR, STEP_FAR_AT } from "./src/npc/common.ts"; export { Frustum, Vector3 } from "three";`,
       resolveDir: gameDir,
       loader: "ts",
     },
@@ -21,7 +21,7 @@ try {
     outfile,
     write: true,
   });
-  const { lodAhead, lodFor, tierDt, STEP_NEAR, STEP_FAR_AT, Frustum, Vector3 } = await import(pathToFileURL(outfile));
+  const { fullBodyOutdoors, lodAhead, lodFor, tierDt, STEP_NEAR, STEP_FAR_AT, Frustum, Vector3 } = await import(pathToFileURL(outfile));
   const dt = 1 / 60;
   const run = (dist, farDt, seconds) => {
     const b = { stepAcc: 0 };
@@ -50,6 +50,9 @@ try {
   assert.equal(lodFor(seen, 5, 0, 5), 0, "somebody close by is posed in full");
   assert.equal(lodFor({ ...seen, outOfView: true }, 5, 0, 5), -1, "nobody outside is posed while the player is in a room");
   assert.equal(lodAhead({ ...seen, outOfView: true }, 5, 0, 5, 380), 0, "an animal ahead keeps its mark on the map while the player is in a room");
+  assert.equal(fullBodyOutdoors("high", 1), 28, "a computer shows the whole body to 28 m");
+  const phone = fullBodyOutdoors("low", 0.5);
+  assert.ok(phone > 8 && phone < 10, `a phone shows it only close by, at ${phone} m`);
   console.log("ALL OK");
 } finally {
   rmSync(dir, { recursive: true, force: true });

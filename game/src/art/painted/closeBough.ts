@@ -11,7 +11,6 @@ type Point = number[];
 
 const between = (a: Point, b: Point, t: number, drop: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - drop, a[2] + (b[2] - a[2]) * t];
 
-/** One twig in needles, laid on with a single stroke: narrow, folded along its middle, light on top and dark beneath. */
 export function sprig(tri: Tri, root: Point, tip: Point, wide: number, root_: THREE.Color, tip_: THREE.Color, sag: number): void {
   const dx = tip[0] - root[0],
     dz = tip[2] - root[2],
@@ -27,7 +26,6 @@ export function sprig(tri: Tri, root: Point, tip: Point, wide: number, root_: TH
   tri(root, tip, r_, SHADE, root_, SHADE, 0.1);
 }
 
-/** A bough hangs like a comb: twigs to both sides of a drooping rib, longest in the middle, and the snow lying along the rib. `at` is the bough's own surface. */
 export function closeBough(
   tri: Tri,
   at: (along: number, side: number, lift?: number) => Point,

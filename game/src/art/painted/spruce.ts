@@ -20,7 +20,6 @@ interface Growth {
   simple?: boolean;
   /** A bough is two triangles and its snow one. */
   far?: boolean;
-  /** Every bough of the near level again, twig by twig. */
   close?: boolean;
   seed: number;
   low?: number;
@@ -92,16 +91,17 @@ function paintedSpruce(g: Growth): THREE.BufferGeometry {
         .lerp(r() < 0.5 ? DEEP : TIP, r() * 0.6)
         .clone();
       const tip = c.clone().lerp(TIP, 0.55);
+      const laden = r() <= g.snow;
+      const load = laden && !g.far ? Math.min(0.02, L * 0.1) * (0.7 + r() * 0.6) : 0;
+      const push = laden && !g.far ? 0.25 + r() * 0.25 : 0;
       if (g.close) {
-        const laden = r() <= g.snow;
-        closeBough(tri, at, L, half, laden ? Math.min(0.02, L * 0.1) * (0.7 + r() * 0.6) : 0, laden ? 0.25 + r() * 0.25 : 0, c, twigs);
-        if (laden) r();
+        closeBough(tri, at, L, half, load, push, c, twigs);
         continue;
       }
       if (g.far) {
         tri(root, t1, l, DEEP, tip, c, 0.4);
         tri(root, q, t1, DEEP, c, tip, 0.4);
-        if (r() < g.snow) tri(at(0.12, 0, 0.012), at(0.7, 0.6, 0.012), at(0.7, -0.6, 0.012), SNOW, BLUE, SNOW, 0.65);
+        if (laden) tri(at(0.12, 0, 0.012), at(0.7, 0.6, 0.012), at(0.7, -0.6, 0.012), SNOW, BLUE, SNOW, 0.65);
         continue;
       }
       tri(root, m, l, DEEP, c, c, 0.45);
@@ -110,9 +110,7 @@ function paintedSpruce(g: Growth): THREE.BufferGeometry {
       tri(m, q, t2, c, c, tip, 0.35);
       tri(m, t1, l, c, tip, c, 0.35);
       tri(m, q, t1, c, c, tip, 0.35);
-      if (r() > g.snow) continue;
-      const load = Math.min(0.02, L * 0.1) * (0.7 + r() * 0.6);
-      const push = 0.25 + r() * 0.25;
+      if (!laden) continue;
       const s0 = at(g.even ? 0.32 : 0.12, 0, load * 1.6),
         s1 = at(0.55, -0.72 * push * 2, load),
         s2 = at(0.6, 0.66 * push * 2, load),

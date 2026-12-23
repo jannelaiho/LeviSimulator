@@ -18,6 +18,7 @@ export class CloseTrees {
   private readonly index = new Int32Array(MOST + 1);
   private readonly type = new Int32Array(MOST + 1);
   private found = 0;
+  private on = true;
 
   constructor(models: readonly (THREE.BufferGeometry | null)[], material: THREE.Material, group: THREE.Group) {
     this.dissolve(material, true);
@@ -63,6 +64,10 @@ export class CloseTrees {
   /** True when the trees around x, z have to be looked up again: `clear`, `add` them, then `place`. */
   stale(x: number, z: number, on: boolean): boolean {
     const h = this.hole.value;
+    if (on !== this.on) {
+      this.on = on;
+      for (const m of this.meshes) if (m) m.visible = on;
+    }
     if (!on) {
       if (h.z >= 0) this.clear(x, z);
       return false;
@@ -84,7 +89,7 @@ export class CloseTrees {
     if (!this.meshes[type]) return;
     const a = mesh.instanceMatrix.array;
     const { x, y: z } = this.hole.value;
-    for (let i = 0; i < mesh.count; i++) {
+    for (let i = 0; i < mesh.instanceMatrix.count; i++) {
       const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z);
       if (d >= REACH || (this.found > MOST && d >= this.dist[MOST])) continue;
       let k = Math.min(this.found, MOST);

@@ -35,7 +35,6 @@ function stemAt(y: number): readonly [x: number, z: number, radius: number] {
   return [lo[1] + (hi[1] - lo[1]) * f, lo[2] + (hi[2] - lo[2]) * f, lo[3] + (hi[3] - lo[3]) * f];
 }
 
-/** The near pine again, with its needles in bunches on bent limbs and its bark in plates. The tufts keep their places. */
 export function closePine(): THREE.BufferGeometry {
   const s = treeStrokes();
   const r = rng(161);

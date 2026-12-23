@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./build.mjs";
 import { installBrowserStubs, memStorage } from "./browser.mjs";
 
 /** A value that answers every call and property, for the parts of the game a test does not look at. */
@@ -28,7 +28,6 @@ export async function loadFeature(contents) {
     format: "esm",
     platform: "neutral",
     mainFields: ["module", "main"],
-    nodePaths: [new URL("../../node_modules", import.meta.url).pathname],
     loader: { ".glsl": "text", ".css": "text" },
     write: false,
     logLevel: "silent",
@@ -54,10 +53,10 @@ export function mountFeature(feature, state, { own = {}, handles = {} } = {}) {
   });
   const handle = feature.mount(ctx);
   let clock = 0;
-  const run = (seconds, dt = 0.1) => {
+  const run = (seconds, dt = 0.1, over = {}) => {
     for (let t = 0; t < seconds; t += dt) {
       clock += dt;
-      for (const fn of frames) fn({ dt, clock, state, playing: true, paused: false, active: true, bg: false });
+      for (const fn of frames) fn({ dt, clock, state, playing: true, paused: false, active: true, bg: false, ...over });
     }
   };
   return { handle, run, toasts, debug };

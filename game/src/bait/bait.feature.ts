@@ -111,7 +111,7 @@ export default defineFeature("bait", {
             () => profiles.save(s, serialize(s)),
           );
       }
-      if (!spot) return;
+      if (!spot || f.paused || !f.playing) return;
       const p = f.state.player;
       spot.age += f.dt;
       const dist = Math.hypot(p.x - spot.x, p.z - spot.z);

@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, memStorage, noop } from "./helpers/browser.mjs";
 
 const storage = memStorage();
@@ -14,7 +14,6 @@ const out = await build({
   format: "esm",
   platform: "neutral",
   mainFields: ["module", "main"],
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });

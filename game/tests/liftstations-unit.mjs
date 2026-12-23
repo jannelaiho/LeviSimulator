@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { readFileSync } from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -38,6 +38,7 @@ const out = await build({
 export { Heightfield } from "./src/world/terrain.ts";
 export { GlowMap } from "./src/world/lights.ts";
 export { Lifts, stationBuildingIds } from "./src/world/lifts.ts";
+export { TOW_LEAN, TOW_LENGTH, TOW_ROPE, chairGeo, heldTow, onTowLine, towAt, towGeo, towKind } from "./src/world/liftShapes.ts";
 export { liftStation } from "./src/world/spots.ts";
 `,
     resolveDir: ROOT,
@@ -231,6 +232,49 @@ ok(stop(10, { from: 0, shared: false }).after === 0, "offline the chairs catch u
   mine.stall(chair.id, false);
   mine.update(1, null);
   ok(a > 0 && b > 0 && lag(chair) < a && lag(other) > b, "two lifts can stand still at once, and start one by one");
+}
+
+{
+  const box = (g) => (g.computeBoundingBox(), g.boundingBox);
+  for (const kind of ["tbar", "platter"]) {
+    const bar = M.TOW_ROPE[kind] - Math.cos(M.TOW_LEAN) * M.TOW_LENGTH[kind];
+    ok(bar > 0.6 && bar < 1.05, `the ${kind}'s seat pulls at the hip (${bar.toFixed(2)} m over the snow)`);
+    const mesh = M.heldTow(kind);
+    mesh.updateMatrixWorld(true);
+    const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+    ok(box(g).max.y > 3.5 && box(g).min.z < -1.5 && box(g).max.z > 0.1, `a rider's ${kind} reaches up and forwards to the rope`);
+  }
+  const facingDown = [];
+  let snowOnFloor = 0;
+  lifts.group.traverse((o) => {
+    if (o.name !== "lift-stations" && o.name !== "gondoli-stations") return;
+    const p = o.geometry.getAttribute("position").array;
+    for (let i = 0; i < p.length; i += 9) {
+      const y = p[i + 1];
+      if (Math.abs(y - 0.186) > 0.001 || p[i + 4] !== y || p[i + 7] !== y) continue;
+      const up = (p[i + 5] - p[i + 2]) * (p[i + 6] - p[i]) - (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]);
+      snowOnFloor++;
+      if (up <= 0) facingDown.push(o.name);
+    }
+  });
+  ok(
+    snowOnFloor > 50 && !facingDown.length,
+    `the snow trodden into the stations is seen from above (${snowOnFloor} triangles, ${facingDown.length} face down)`,
+  );
+
+  const drags = f.lifts.filter((l) => M.towKind(l.type) && l.points.length >= 2);
+  ok(
+    drags.length > 10 && drags.every((l) => M.towAt(f.lifts, l.points[0][0], l.points[0][1]) === M.towKind(l.type)),
+    `at the bottom of each of the ${drags.length} drag lifts a friend is given that lift's own bar`,
+  );
+  const [x, z] = drags[0].points[0];
+  ok(
+    M.onTowLine(f.lifts, x, z, 1) && !M.onTowLine([chair], chair.points[0][0], chair.points[0][1], 5),
+    "only a drag lift keeps its line clear, chairs pass overhead",
+  );
+  const full = M.chairGeo(true).getAttribute("position").count / 3,
+    simple = M.chairGeo(false).getAttribute("position").count / 3;
+  ok(simple < full && full <= 280, `a chair is ${full} triangles, ${simple} on low graphics`);
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

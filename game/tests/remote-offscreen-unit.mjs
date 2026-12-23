@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const noop = () => {};
 const ctx = new Proxy({}, { get: (t, k) => (k === "measureText" ? () => ({ width: 10 }) : k in t ? t[k] : noop), set: (t, k, v) => ((t[k] = v), true) });
@@ -60,6 +60,17 @@ ok(drawnAt(0, -20) === 1, "a remote within shadow range in front is drawn");
 ok(drawnAt(0, 20) === 1, "a remote within shadow range behind the camera is still drawn");
 drawnAt(0, 120);
 ok(r.head.y > 1 && r.head.distanceTo(new THREE.Vector3(0, 1.5, 120)) < 1, "an off-screen remote still has its head placed for the name tag");
+
+drawnAt(0, -40);
+const onScreen = () => r.tagSprite.scale.y * cam.projectionMatrix.elements[5];
+const plain = onScreen();
+const lens = cam.fov;
+cam.fov = 12;
+cam.updateProjectionMatrix();
+drawnAt(0, -40);
+ok(onScreen() < plain * 1.4, "a name stays small when a rifle scope brings its player near");
+cam.fov = lens;
+cam.updateProjectionMatrix();
 
 const F_GROUNDED = M.F.grounded;
 const roof = {

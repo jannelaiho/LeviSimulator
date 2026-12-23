@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { readFileSync } from "node:fs";
 
 const out = await build({

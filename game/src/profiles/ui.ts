@@ -1,5 +1,5 @@
 import "./profiles.css";
-import { cleanNick, NICK_MAX } from "../net/protocol";
+import { nameTrouble, NICK_MAX } from "../net/protocol";
 import { showCloudKey } from "../cloudsave/proto";
 import { randomNick } from "../net/identity";
 import { REWARDS } from "../sim/progress";
@@ -138,12 +138,18 @@ export class Creator {
   }
 
   private submit(): void {
-    const n = cleanNick(this.name);
-    if (!n || n !== this.name) {
+    if (this.judgeName()) {
       this.o.querySelector<HTMLInputElement>("input[data-k=name]")?.focus();
       return;
     }
-    this.finish({ name: n, look: this.look });
+    this.finish({ name: this.name, look: this.look });
+  }
+
+  private judgeName(): string {
+    const why = nameTrouble(this.name);
+    this.o.querySelector("input[data-k=name]")!.classList.toggle("bad", !!why);
+    this.o.querySelector(".pf-why")!.textContent = why;
+    return why;
   }
 
   private finish(r: CreatorResult | null): void {
@@ -193,7 +199,7 @@ export class Creator {
       `<div class="pf-sec">Who</div>` +
       f(
         "Name",
-        `<input type="text" data-k="name" maxlength="${NICK_MAX}" value="${esc(this.name)}" spellcheck="false" title="2–${NICK_MAX} letters, digits, _ . -">`,
+        `<input type="text" data-k="name" maxlength="${NICK_MAX}" value="${esc(this.name)}" spellcheck="false" title="2–${NICK_MAX} letters, digits, _ . -" aria-describedby="pf-why"><div class="pf-why" id="pf-why" role="status"></div>`,
       ) +
       f("Height", `<input type="range" data-r="height" min="0.9" max="1.1" step="0.01" value="${L.height}">`) +
       f("Build", `<input type="range" data-r="build" min="0.95" max="1.18" step="0.01" value="${L.build}">`) +
@@ -236,9 +242,8 @@ export class Creator {
         : "");
     const nameIn = form.querySelector<HTMLInputElement>("input[data-k=name]")!;
     nameIn.addEventListener("input", () => {
-      this.name = nameIn.value;
-      const n = cleanNick(nameIn.value);
-      nameIn.classList.toggle("bad", !n || n !== nameIn.value);
+      this.name = nameIn.value.normalize("NFC").trim(); // a phone keyboard ends a suggested word with a space
+      this.judgeName();
     });
     nameIn.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;

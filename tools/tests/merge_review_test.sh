@@ -100,7 +100,10 @@ check_gate 3 --same-account-agent-review
 grep -Fq 'lacks the "Independent agent review: <who>" line' "$tmp/output"
 REVIEW_BODY='Verdict: blocking findings' check_gate 3
 grep -Fq 'post a delta review on the head' "$tmp/output"
+REVIEWER=other REVIEW_BODY='Verdict: blocking findings, it lacks "Verdict: no blocking findings"' check_gate 3
+grep -Fq 'post a delta review on the head' "$tmp/output"
 ASSOCIATION=NONE REVIEWER=outsider REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 3 --same-account-agent-review
+grep -Fq 'post a delta review on the head' "$tmp/output"
 REVIEWER=other REACHED=true check_gate 3
 not_tried() { if grep -Fq 'squash merge' "$tmp/output"; then echo 'FAIL merge went on past the T0 check' >&2; exit 1; fi; }
 T0=failure REVIEWER=other check_gate 3

@@ -16,6 +16,7 @@ Loaded only for code work. Read it before touching the game or the worker;
   Code imports pack files from `places/levi/`; a `PLACE=<id>` client build redirects those imports to
   `places/<id>/` (`game/placePack.ts`), so every pack needs each file the game imports, except under `content/`: a Levi-only content file the pack lacks falls back to the inert stand-in of the same path in `game/src/place/emptyContent/` (a `*.feature.ts` there is dropped when the pack has a feature of that id). `tools/smoke-place.sh [id]` builds a pack, starts its Worker and has two players meet; `places/test` is the empty pack it uses. Unit tests and the type
   check always use Levi; place-only features live in `places/<id>/content/*.feature.ts`, which the registry finds for the chosen pack only (a bare import such as `three` there resolves from `game/`); the Worker gets only `place.json`, through `__PLACE__` (`game/wranglerPlace.mjs`).
+- **Saved times.** Joining a room can set `s.time` back by hours. A state field that keeps a time to wait for or to count from (`s.time + 30`) needs its line in `game/src/net/clockBack.ts`, or the wait grows by those hours.
 - **Horizon.** The land beyond the map is painted by the sky shader (`game/src/world/skyline.ts`) from three rings of real
   hill heights in `places/<id>/skyline.json`, baked with `tools/build_skyline.py`. Heights are stretched with distance, so do not measure from it.
 - **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.
@@ -30,7 +31,7 @@ Loaded only for code work. Read it before touching the game or the worker;
   by cost: distance (minus `at().r`, so a big thing such as a door or vehicle is reached from its edge) divided by
   how squarely the player faces it; the lowest wins. A faced door has its cost cut to a fifth, so a new E action
   at or beside a venue door loses to the door unless it sets `blocks: true` (the first fitting action in
-  `PRIORITY` order stops the search) or a wide `r`. People (talk, pickpocket, give) are pushed behind a door,
+  `PRIORITY` order stops the search) or a wide `r`. An action that goes before others names them in `beats` where it is registered (`waitsFor` is the other way round); add no new rule to `arbitrate`. People (talk, pickpocket, give) are pushed behind a door,
   an encounter or a conga. The action already on the prompt keeps a small bonus, so it does not flicker.
   `debugTargets(s)` lists each action's cost and distance; check it before you reach for an E2E run.
 - **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
@@ -42,6 +43,9 @@ Loaded only for code work. Read it before touching the game or the worker;
   `tests/questchecks-unit.mjs`; do not add checks to `room.ts`.
 - **A remote player's slot stays held for 30 s after they drop** and nothing announces it, so their last state keeps being drawn. A feature that needs
   to know the player is still live asks `RemotePlayer.heardWithin(serverNow, ms)` and sends its own heartbeat bit (state is otherwise sent only on change, keepalive 20 s).
+- **Saves and server tables only gain fields.** After a bad release the version before it runs with what the newer one wrote: never
+  rename, drop or give a new meaning to a saved field, a stored key or a column. A new Durable Object class (a migration in
+  `wrangler.jsonc`) cuts the way back to every version before it, so ship it alone, in a release of its own.
 - **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
   other players. Append; never renumber.
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).

@@ -69,7 +69,8 @@ case "$all" in
   'api repos/up/project/commits/'*'/check-runs?check_name=check&filter=latest '*)
     printf '{"check_runs":[{"name":"check","conclusion":null,"app":{"slug":"github-actions"}},{"name":"check","conclusion":"%s","app":{"slug":"github-actions"}},{"name":"check","conclusion":"%s","app":{"slug":"github-actions"}}]}' "${CHECK:-success}" "${FAILED_ONCE:+failure}" | answer ;;
   'api repos/up/project/actions/workflows/auto-release.yml --jq '*)
-    if [[ -n ${PRESSED:-} ]] && grep -q '^deploy' "$CALLS"; then state=disabled_manually; else state=${STATE:-active}; fi
+    if [[ -n ${PRESSED_WHILE_LOOKING:-} && -s $LOOKS ]]; then state=disabled_manually
+    elif [[ -n ${PRESSED:-} ]] && grep -q '^deploy' "$CALLS"; then state=disabled_manually; else state=${STATE:-active}; fi
     grep -q '^pause' "$CALLS" && state=disabled_manually
     printf '{"state":"%s"}' "$state" | answer ;;
   'api -X PUT repos/up/project/actions/workflows/auto-release.yml/disable') echo pause >>"$CALLS" ;;
@@ -89,13 +90,46 @@ case "$all" in
     echo 9 ;;
   'api -X PATCH repos/up/project/issues/9 -f state=closed '*) echo close >>"$CALLS" ;;
   'api -X POST repos/{owner}/{repo}/issues/9/issue-field-values '*) cat >/dev/null; echo priority >>"$CALLS"; echo Urgent ;;
+  'api -H Accept: application/vnd.github.raw+json repos/up/project/contents/game/wrangler.jsonc?ref='*)
+    [[ -z ${NO_STORAGE:-} ]] || { echo 'gh: HTTP 404' >&2; exit 1; }
+    echo '    { "tag": "v1", "new_sqlite_classes": ["Room"] },'
+    [[ ${4#*ref=} = "${OLD_STORAGE:-}" ]] || echo '    { "tag": "v2", "new_sqlite_classes": ["Feed"] }' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
-chmod +x "$tmp/bin/gh"
+cat >"$tmp/bin/curl" <<'MOCK'
+#!/bin/bash
+url=${!#} out=/dev/stdout
+for ((i = 1; i < $#; i++)); do j=$((i + 1)); [[ ${!i} != -o ]] || out=${!j}; done
+SERVED=$(sed -n 's/^deploy //p' "$CALLS" | tail -n 1)
+SERVED=${SERVED:-v1.0.99}
+[[ $url != https://live.test/ ]] || echo look >>"$LOOKS"
+looks=$(wc -l <"$LOOKS")
+fault=${PAGE_FAULT:-}
+((looks < ${HEALS_AT:-99})) || fault=
+fail() { echo "curl: (22) error: $1" >&2; exit 22; }
+case "$fault $url" in
+  'down '*) fail 503 ;;
+  'server '*/api/health) fail 500 ;;
+  'sick '*/api/health) printf no ;;
+  'missing '*.js) fail 404 ;;
+  'html '*.js) printf text/html ;;
+  'style '*.css) printf text/html ;;
+  'empty '*/) echo '<html></html>' ;;
+  *.js)
+    : >"$out"
+    [[ -n ${UNNAMED:-} ]] || printf 'x=`Version %s`' "${NAMED:-$SERVED}" >"$out"
+    printf 'text/javascript; charset=utf-8' ;;
+  *.css) printf 'text/css; charset=utf-8' ;;
+  *.woff2) printf 'font/woff2' ;;
+  */api/health) printf ok ;;
+  *) echo '<script type="module" src="/assets/index-a.js"></script><link rel="stylesheet" href="/assets/index-b.css"><link href="/assets/f.woff2">' ;;
+esac
+MOCK
+chmod +x "$tmp/bin/gh" "$tmp/bin/curl"
 export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DRAFT="$tmp/draft" TARGET="$tmp/target" RUNS="$tmp/runs" FILED="$tmp/filed" DOWN_ONCE="$tmp/down"
 export CHECKED="$checked" DEPLOYS='success success' DECOY= RUN_URL=https://run
-export GITHUB_REPOSITORY=up/project GITHUB_SHA="$newest" GH_RETRY_SECONDS=0 DEPLOY_PAUSE=0 DEPLOY_CHECKS=2 PRIORITY_FIELD_ID=1
+export GITHUB_REPOSITORY=up/project GITHUB_SHA="$newest" GH_RETRY_SECONDS=0 DEPLOY_PAUSE=0 DEPLOY_CHECKS=2 PAGE_PAUSE=0 PAGE_CHECKS=2 LIVE_URL=https://live.test LOOKS="$tmp/looks" PRIORITY_FIELD_ID=1
 mkdir tools
 cp "$root"/tools/{update-draft-release.sh,release-notes.mjs} tools/
 
@@ -107,7 +141,7 @@ wrong() { echo "FAIL $*" >&2; failures=$((failures + 1)); }
 expect() {
   local name=$1 want_rc=$2 want_out=$3 want_calls=$4 rc=0 out calls
   shift 4
-  : >"$CALLS"
+  : >"$CALLS"; : >"$LOOKS"
   rm -f "$DOWN_ONCE"
   [[ -n ${KEEP_ISSUE:-} ]] || : >"$FILED"
   [[ -n ${PUBLISHED:-} ]] && printf false >"$DRAFT" || printf true >"$DRAFT"
@@ -166,6 +200,20 @@ DOWN_AT='*deploy.yml/dispatches*' DOWN_FOR_GOOD=1 DOWN_WITH='HTTP 403' expect 'a
 going='{"id":2000,"head_branch":"v1.0.100","status":"in_progress","conclusion":null},'$was_live
 HISTORY=$going expect 'joins a deploy that is going instead of starting another' 1 '' pause release deploy --confirm
 said 'did not finish in time'
+for fault in 'down does not answer (curl: (22) error: 503)' 'empty asks for no script' 'missing /assets/index-a.js did not arrive (curl: (22) error: 404)' \
+  'html index-a.js came as text/html' 'style index-b.css came as text/html' 'server the server does not answer (curl: (22) error: 500)' 'sick the server gives a wrong answer'; do
+  PAGE_FAULT=${fault%% *} expect "pauses when the live page stays broken: $fault" 1 '' 'deploy v1.0.100,deploy v1.0.100,pause' release deploy --confirm
+  said "${fault#* }"
+done
+NAMED=v1.0.99 expect 'is not content with the page of another release' 1 '' 'deploy v1.0.100,deploy v1.0.100,pause' release deploy --confirm
+said 'still that of v1.0.99'
+UNNAMED=1 expect 'goes on when the page does not name its release, and says so' 0 '*is live' 'deploy v1.0.100' release deploy --confirm
+said 'it was not compared with v1.0.100'
+PAGE_FAULT=missing HEALS_AT=2 expect 'waits for a page that is right a moment later' 0 '*is live' 'deploy v1.0.100' release deploy --confirm
+PAGE_FAULT=missing HEALS_AT=3 expect 'deploys once more when the page stays broken' 0 '*is live' 'deploy v1.0.100,deploy v1.0.100' release deploy --confirm
+PUBLISHED='' expect 'looks at the page of a release that is live already' 0 '*v1.0.99 is live already' '' release deploy --confirm
+[[ $(wc -l <"$LOOKS") = 1 ]] || wrong 'did not look at the live page once'
+PUBLISHED='' PAGE_FAULT=missing PRESSED_WHILE_LOOKING=1 expect 'does not undo a "Go back" pressed while it looks at the page' 0 '' '' release deploy --confirm
 
 unset PUBLISHED
 DECOY=1 expect 'asks for a version when it cannot tell which is live' 1 '' '' release rollback --confirm
@@ -179,6 +227,15 @@ unbuilt=${crashed/2000/3000}
 PUBLISHED=1 HISTORY=$unbuilt expect 'goes back from the live version when the newest one never got built' 0 '*v1.0.98 is live*' 'pause,deploy v1.0.98' release rollback --confirm
 expect 'goes back to the version it is given' 0 '*v1.0.99 is live*' 'pause,deploy v1.0.99' release rollback v1.0.99 --confirm
 expect 'refuses to go back to a draft' 1 '' '' release rollback v1.0.100 --confirm
+OLD_STORAGE=v1.0.98 expect 'refuses at once to go back past a change of the storage' 1 '' '' release rollback --confirm
+said "before a change of the server's storage that v1.0.99 has"
+OLD_STORAGE=v1.0.99 expect 'goes to a version with newer storage' 0 '*v1.0.98 is live*' 'pause,deploy v1.0.98' release rollback --confirm
+NO_STORAGE=1 expect 'goes back although the storage cannot be read' 0 '*v1.0.98 is live*' 'pause,deploy v1.0.98' release rollback --confirm
+said "could not tell whether the server's storage allows v1.0.98"
+DOWN_AT='*deploy.yml/runs?per_page=20*' DOWN_FOR_GOOD=1 expect 'goes to a named version although the live one cannot be read' 0 '*v1.0.98 is live*' 'pause,deploy v1.0.98' release rollback v1.0.98 --confirm
+NAMED=v1.0.99 expect 'says when the page gone back from is still there' 1 '' 'pause,deploy v1.0.98' release rollback --confirm
+PAGE_FAULT=server expect 'says when the version gone back to does not work' 1 '' 'pause,deploy v1.0.98' release rollback --confirm
+said 'its page does not work; automatic releases are paused'
 DEPLOYS='failure failure' expect 'says when going back failed' 1 '' 'pause,deploy v1.0.98,deploy v1.0.98' release rollback --confirm
 said 'v1.0.98 did not deploy cleanly; automatic releases are paused'
 DOWN_AT='*disable' DOWN_FOR_GOOD=1 DOWN_WITH='HTTP 403' expect 'still goes back when it cannot pause, and says so' 1 '*still ON*' 'deploy v1.0.98' release rollback --confirm

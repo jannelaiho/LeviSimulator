@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: { contents: `export { lateHour } from "./src/interiors/arrival.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },

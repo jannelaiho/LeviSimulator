@@ -88,6 +88,7 @@ export interface VehicleModel {
   blue: THREE.MeshBasicMaterial[];
   beam: THREE.Mesh | null;
   paint: THREE.MeshLambertMaterial;
+  plate?: THREE.MeshLambertMaterial;
   eye: THREE.Vector3;
   cam: [number, number];
   engine: THREE.Vector3;
@@ -322,6 +323,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
     else syncWheels(m);
   }
   const plate = plateMaterial(fakePlate(modelSeed++));
+  m.plate = plate;
   for (const p of shape.plates) {
     const pm = new THREE.Mesh(plateGeo, plate);
     pm.position.set(p.x, p.y, p.z);
@@ -514,6 +516,8 @@ export function disposeModel(m: VehicleModel): void {
   });
   releasePaint(m.paint);
   m.paint.dispose();
+  m.plate?.map?.dispose();
+  m.plate?.dispose();
   m.tail.dispose();
   m.lamp?.dispose();
   m.head.dispose();

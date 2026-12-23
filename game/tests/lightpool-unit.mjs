@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({

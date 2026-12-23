@@ -1,4 +1,5 @@
 const NS = "http://www.w3.org/2000/svg";
+const RIM = "#17202b";
 
 export interface ReticleView {
   on: boolean;
@@ -19,16 +20,24 @@ function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
   return e;
 }
 
+/** Four lines drawn twice, first wider and dark, so the mark shows on snow. */
+function rimmed(id: string, into: SVGGElement, svg: SVGSVGElement): SVGLineElement[] {
+  const shape = el("g", { id }, el("defs", {}, svg));
+  el("use", { href: `#${id}`, stroke: RIM, "stroke-width": 6, "stroke-linecap": "square" }, into);
+  el("use", { href: `#${id}` }, into);
+  return Array.from({ length: 4 }, () => el("line", {}, shape));
+}
+
 export class Reticle {
   private root: HTMLDivElement;
-  private ticks: SVGLineElement[] = [];
+  private ticks: SVGLineElement[];
   private tickG: SVGGElement;
   private dot: SVGCircleElement;
   private ringBg: SVGCircleElement;
   private ringArc: SVGPathElement;
   private blockG: SVGGElement;
   private hitG: SVGGElement;
-  private hitL: SVGLineElement[] = [];
+  private hitL: SVGLineElement[];
   private scopeEl: HTMLDivElement;
   private hitT = 0;
   private hitDur = 0;
@@ -38,7 +47,7 @@ export class Reticle {
   constructor(parent: HTMLElement) {
     const st = document.createElement("style");
     st.textContent = `.gun-ret{position:fixed;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:30;opacity:0;transition:opacity .12s}
-.gun-ret svg{position:absolute;left:-200px;top:-200px;width:400px;height:400px;overflow:visible;filter:drop-shadow(0 0 1.2px rgba(0,0,0,.85))}
+.gun-ret svg{position:absolute;left:-200px;top:-200px;width:400px;height:400px;overflow:visible;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
 .gun-scope{position:fixed;inset:0;pointer-events:none;z-index:29;opacity:0;display:none}
 .gun-scope:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 0 calc(min(46vh,46vw) - 2px),#000 min(46vh,46vw))}
 .gun-scope i{position:absolute;background:#000}
@@ -53,15 +62,15 @@ export class Reticle {
     const svg = el("svg", { viewBox: "-200 -200 400 400" });
     this.root.append(svg);
     this.tickG = el("g", { stroke: "#fff", "stroke-width": 2.5, "stroke-linecap": "butt" }, svg);
-    for (let i = 0; i < 4; i++) this.ticks.push(el("line", {}, this.tickG));
-    this.dot = el("circle", { r: 1.8, fill: "#fff" }, svg);
+    this.ticks = rimmed("gun-ticks", this.tickG, svg);
+    this.dot = el("circle", { r: 1.8, fill: "#fff", stroke: RIM, "stroke-width": 3, "paint-order": "stroke" }, svg);
     this.ringBg = el("circle", { r: 20, fill: "none", stroke: "#fff", "stroke-opacity": 0.25, "stroke-width": 3 }, svg);
     this.ringArc = el("path", { fill: "none", stroke: "#ffd24a", "stroke-width": 3 }, svg);
     this.blockG = el("g", { stroke: "#ff9a3a", "stroke-width": 2.5, fill: "none" }, svg);
     el("circle", { r: 6 }, this.blockG);
     el("line", { x1: -4.2, y1: -4.2, x2: 4.2, y2: 4.2 }, this.blockG);
     this.hitG = el("g", { "stroke-linecap": "round" }, svg);
-    for (let i = 0; i < 4; i++) this.hitL.push(el("line", {}, this.hitG));
+    this.hitL = rimmed("gun-hits", this.hitG, svg);
     this.scopeEl = document.createElement("div");
     this.scopeEl.className = "gun-scope";
     for (const c of ["h", "v", "hl", "hr", "vb"]) {

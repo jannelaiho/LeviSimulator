@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
@@ -209,7 +209,6 @@ ok(M.decodeFixed("done", M.encodeAnswer(CUT.id)) === CUT.id, "the previous clien
     format: "esm",
     platform: "neutral",
     mainFields: ["module", "main"],
-    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
     write: false,
     logLevel: "silent",
   });

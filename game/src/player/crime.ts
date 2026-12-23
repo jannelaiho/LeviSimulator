@@ -1,5 +1,6 @@
 import { bribeAmounts, nearestOfficerSeed } from "../social/bribe";
 import * as THREE from "three";
+import { fuse } from "../render/fuse";
 import {
   THROW_RELEASE,
   THROW_TOTAL,
@@ -33,7 +34,7 @@ import type { Net } from "../net";
 import type { InteriorSystem } from "../interiors";
 import { F, robberyAmount } from "../net/protocol";
 import { propsRegistry } from "../world/props";
-import { ThrowArc } from "./throwArc";
+import { ThrowArc, faceThrow } from "./throwArc";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Avatar } from "./avatar";
 import type { StrikeHooks, StrikeInfo } from "./brawl";
@@ -56,6 +57,7 @@ export interface CrimeHooks {
 }
 
 export interface CrimeOptions {
+  rig: { readonly yaw: number };
   scene: THREE.Scene;
   world: World;
   npcs: NpcSystem;
@@ -449,14 +451,33 @@ export class CrimeGlue implements StrikeHooks {
     }
   }
 
+  private throwUpdate(s: SimState, step: number): void {
+    const th = this.throwing;
+    if (!th) return;
+    th.at += step;
+    if (!th.fired) {
+      const mode = s.player.mode;
+      const outdoors = !s.interior && (mode === "walk" || mode === "ski" || mode === "lift");
+      if (s.crime?.weapon?.id !== th.w || !outdoors || (s.brawl?.downT ?? 0) > 0) {
+        this.throwing = null;
+        return;
+      }
+      faceThrow(s, this.o.rig.yaw, Math.min(1, th.at / THROW_RELEASE));
+      if (th.at < THROW_RELEASE) return;
+      th.fired = true;
+      this.throwNow(th.w, s);
+    } else if (th.at >= THROW_TOTAL) this.throwing = null;
+  }
+
   private throwNow(w: WeaponId, s: SimState): void {
     const p = s.player;
+    const yaw = this.o.rig.yaw;
     this.cmd({ a: "throw" });
     const from = this.view.handPos(new THREE.Vector3(), this.o.avatar.renderedYaw);
     from.y = Math.max(from.y, p.y + 1.5);
-    if (w === "snowball" && this.snowballThrow?.(s, from, p.yaw)) return;
-    const best = this.aimAssist(p.x, p.z, p.yaw, null);
-    this.view.throwFrom(w, from, p.yaw, best);
+    if (w === "snowball" && this.snowballThrow?.(s, from, yaw)) return;
+    const best = this.aimAssist(p.x, p.z, yaw, null);
+    this.view.throwFrom(w, from, yaw, best);
     audio.play("whoosh", null, { gain: 0.5, pitch: w === "snowball" ? 1.3 : 1 });
   }
 
@@ -1148,20 +1169,12 @@ export class CrimeGlue implements StrikeHooks {
       ) {
         const from = this.view.handPos(new THREE.Vector3(), this.o.avatar.renderedYaw);
         from.y = Math.max(from.y, p.y + 1.5);
-        this.arc.show(hw, from, p.yaw, this.aimAssist(p.x, p.z, p.yaw, null), performance.now() / 1000);
+        this.arc.show(hw, from, this.o.rig.yaw, this.aimAssist(p.x, p.z, this.o.rig.yaw, null), performance.now() / 1000);
       } else this.arc.hide();
     }
+    this.throwUpdate(s, step);
     const wid = c?.weapon?.id ?? null;
     const outdoors = !s.interior && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift");
-    const th = this.throwing;
-    if (th) {
-      th.at += step;
-      if (!th.fired && (wid !== th.w || !outdoors || (s.brawl?.downT ?? 0) > 0)) this.throwing = null;
-      else if (!th.fired && th.at >= THROW_RELEASE) {
-        th.fired = true;
-        this.throwNow(th.w, s);
-      } else if (th.at >= THROW_TOTAL) this.throwing = null;
-    }
     this.o.avatar.hold.throwAt = this.throwing ? this.throwing.at : -1;
     for (const id of this.signsTaken) {
       if (spawnTaken(s, `w:sign:${id}`)) continue;
@@ -1227,6 +1240,7 @@ export class CrimeGlue implements StrikeHooks {
           o.add(bin);
           o.children[0].position.y += 0.47;
         }
+        fuse(o);
         this.spawnObjs.set(sp.key, o);
         this.group.add(o);
       }
@@ -1240,6 +1254,7 @@ export class CrimeGlue implements StrikeHooks {
       for (const [id, o] of this.groundObjs)
         if (!keep.has(id)) {
           this.group.remove(o);
+          o.traverse((part) => (part as THREE.Mesh).geometry?.dispose());
           this.groundObjs.delete(id);
         }
       for (const g of list)
@@ -1247,6 +1262,7 @@ export class CrimeGlue implements StrikeHooks {
           const m = weaponModel(g.w);
           if (m.rest === "lean") m.rest = "flat";
           const o = g.q && g.y !== undefined ? placeThrown(g.w, g.x, g.y, g.z, g.q) : restAt(m, w, g.x, g.z, g.yaw);
+          fuse(o);
           this.groundObjs.set(g.id, o);
           this.group.add(o);
         }
@@ -1292,6 +1308,7 @@ export class CrimeGlue implements StrikeHooks {
           st.position.set(x, 0.55, z);
           root.add(st);
         }
+        fuse(root);
         const pile = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f2f6fb" }));
         pile.scale.set(1.7, 0.5, 1.7);
         root.add(pile);
@@ -1318,6 +1335,7 @@ export class CrimeGlue implements StrikeHooks {
         coin.position.set(-0.3 + i * 0.14, 0.12, (i % 2) * 0.08 - 0.04);
         g.add(coin);
       }
+      fuse(g);
       g.position.set(b.x, w.heightAt(b.x, b.z), b.z);
       g.rotation.y = b.yaw;
       this.buskObjs.set(b.key, g);

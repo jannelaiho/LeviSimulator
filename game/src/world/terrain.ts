@@ -698,7 +698,6 @@ export function buildTerrain(
   quality.onChange(() => (uniforms.uHiDetail.value = hiDetail() ? 1 : 0));
   const detailTex = makeDetailTexture();
   const mesh = new THREE.Mesh(geo, terrainMaterial(texture, uniforms, detailTex, hf.half, null, null));
-  drawInCells(mesh, GROUND_CELL_M);
   mesh.name = "terrain";
   mesh.matrixAutoUpdate = false;
 
@@ -715,6 +714,7 @@ export function buildTerrain(
   detail.name = "terrain-detail";
   detail.frustumCulled = false;
   detail.matrixAutoUpdate = false;
+  drawInCells(mesh, GROUND_CELL_M);
   const cull = new TileCull(dgeo, 2 * R + 1, { tileQuads: DETAIL_TILE_QUADS, follow: true, nearExtra: DETAIL_TILE_NEAR });
   return { mesh, detail, uniforms, heightTex, detailTex, cull };
 }

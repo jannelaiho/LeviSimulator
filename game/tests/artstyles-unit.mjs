@@ -212,7 +212,16 @@ const first = `?style=${ART_STYLES[0].id}`;
     const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
     const parts = {
       // a friend's cabin is known only once the loaded trip is the running one
-      interiors: { interiorWorld: () => ({ door: { x: 900, z: 900, yaw: 0 } }), layout: (id) => (id === "cabin" && run.state?.interior ? {} : null) },
+      interiors: {
+        interiorWorld: (id) => ({
+          door: { x: 900, z: 900, yaw: 0 },
+          spawn: { x: 5, z: 6, yaw: 0 },
+          seats: [],
+          floorAt: () => 0,
+          collide: (pos) => id === "refurnished" && !!(pos.x += 1),
+        }),
+        layout: (id) => ((id === "cabin" || id === "refurnished") && run.state?.interior ? {} : null),
+      },
       spawnNear: { begin: () => calls.push("spawnNear") },
       airport: { arrive: () => (calls.push("airport"), false) },
     };
@@ -248,6 +257,7 @@ const first = `?style=${ART_STYLES[0].id}`;
       calls: calls.join(),
       stays: staysPut(run),
       room: run.state.interior?.id,
+      spot: run.state.interior && [run.state.interior.x, run.state.interior.z].join(),
       mode: run.state.player.mode,
     };
   };
@@ -256,7 +266,9 @@ const first = `?style=${ART_STYLES[0].id}`;
     ok(kept.x === 120 && kept.z === 340 && !kept.calls && kept.stays, `a carried-on trip stays where it was (${search}): ${JSON.stringify(kept)}`);
   }
   const inside = await start(false, "", true, "cabin");
-  ok(inside.room === "cabin" && inside.mode === "inside", `a trip saved in a room goes on in it: ${JSON.stringify(inside)}`);
+  ok(inside.room === "cabin" && inside.mode === "inside" && inside.spot === "0,0", `a trip saved in a room goes on in it: ${JSON.stringify(inside)}`);
+  const shut = await start(false, "", true, "refurnished");
+  ok(shut.room === "refurnished" && shut.spot === "5,6", `a trip saved where furniture now stands goes on at the room's door: ${JSON.stringify(shut)}`);
   const lost = await start(false, "", true, "sauna-of-tomorrow");
   ok(!lost.room && lost.mode === "walk" && lost.x === 120, `a trip saved in a room this version lacks goes on outside: ${JSON.stringify(lost)}`);
   const usual = await start(false, "?meet");

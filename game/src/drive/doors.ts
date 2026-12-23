@@ -169,11 +169,6 @@ export class DoorSet {
     this.asked[index] = Math.max(this.asked[index], open);
   }
 
-  get shut(): boolean {
-    for (const a of this.asked) if (a > 0.01) return false;
-    return this.which === 0;
-  }
-
   /** `far`: the body is drawn as one plain piece. */
   update(body: THREE.Object3D, paint: THREE.Material, far = false): void {
     let which = 0;
@@ -193,6 +188,11 @@ export class DoorSet {
       } else hinge.rotation.y = door.side * WIDE_OPEN * open;
     }
     for (let i = 0; i < this.asked.length; i++) this.asked[i] = 0;
+  }
+
+  get shut(): boolean {
+    for (const a of this.asked) if (a > 0.01) return false;
+    return this.which === 0;
   }
 
   private fit(which: number, body: THREE.Object3D, paint: THREE.Material): void {

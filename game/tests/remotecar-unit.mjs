@@ -104,14 +104,14 @@ for (const kind of ["car", "van", "pickup", "taxi", "police", "snowcat", "snowmo
   ok(model().detail === "joined", "an undamaged one is drawn joined");
   model().doors.swing(0, 0.5);
   draw(10);
-  ok(model().detail === "parts" && model().doors.anyOpen, "but in parts while a door is open");
+  ok(model().detail === "parts" && !model().doors.shut, "but in parts while a door is open");
   draw(10);
   draw(10);
-  ok(model().detail === "joined" && !model().doors.anyOpen, "and joined again once it is shut");
+  ok(model().detail === "joined" && model().doors.shut, "and joined again once it is shut");
   cars.leave(1);
   model().doors.swing(0, 0.5);
   cars.sweep(0.01, () => false);
-  ok(model().detail === "parts" && model().doors.anyOpen, "also when its driver has just left it");
+  ok(model().detail === "parts" && !model().doors.shut, "also when its driver has just left it");
 }
 
 {

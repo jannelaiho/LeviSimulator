@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ArtFrame, ArtVillage } from "../hooks";
+import { LOD } from "../../npc/common";
 import { INKS } from "./inks";
 
 const WAITING = [
@@ -14,11 +15,16 @@ const BODY_M = 0.28,
 const SEEN_M = 140;
 
 let line: THREE.Group | null = null;
+let draw: ((near: boolean) => void) | null = null;
+let near = false;
 const head = new THREE.Vector3();
 
 /** Runs every frame. */
 export function minding({ focus }: ArtFrame): void {
-  if (line) line.visible = (head.x - focus.x) ** 2 + (head.z - focus.z) ** 2 < SEEN_M * SEEN_M;
+  if (!line) return;
+  const d2 = (head.x - focus.x) ** 2 + (head.z - focus.z) ** 2;
+  line.visible = d2 < SEEN_M * SEEN_M;
+  if (draw && near !== d2 < LOD.full * LOD.full) draw((near = !near));
 }
 
 async function call(out: THREE.Group, village: ArtVillage, spots: [number, number][], facing: number): Promise<void> {
@@ -32,8 +38,7 @@ async function call(out: THREE.Group, village: ArtVillage, spots: [number, numbe
   ]);
   const batch = new CharacterBatch(WAITING.length, "kunta-queue");
   const rng = new Rng(5);
-  batch.begin();
-  for (const [i, [role, coat]] of WAITING.entries()) {
+  const people = WAITING.map(([role, coat], i) => {
     const [x, z] = spots[i]!;
     const y = village.stand(x, z, facing, BODY_M, BODY_M, TALL_M);
     const pose = newPose();
@@ -42,9 +47,15 @@ async function call(out: THREE.Group, village: ArtVillage, spots: [number, numbe
     look.jacket.set(coat);
     look.feat = (look.feat ?? 0) & ~FEAT.GAITER;
     if (look.cast) look.cast.jacketTint = look.jacket.r + look.jacket.g * 2 + look.jacket.b * 4;
-    batch.add(x, y, z, facing - Math.PI / 2, pose, look, 0);
-  }
-  batch.end();
+    return { x, y, z, pose, look };
+  });
+  draw = (close) => {
+    batch.liteR2 = close ? Infinity : -1;
+    batch.begin();
+    for (const { x, y, z, pose, look } of people) batch.add(x, y, z, facing - Math.PI / 2, pose, look, 0);
+    batch.end();
+  };
+  draw(near);
   out.add(batch.group);
 }
 

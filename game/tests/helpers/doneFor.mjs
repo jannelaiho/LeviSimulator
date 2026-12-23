@@ -41,7 +41,7 @@ function filesAsTree(repo) {
 
 /**
  * A short name for what the lines and files that `counts` picks say between two commits, or "" when there are none. It stays the
- * same when main is merged in, unless main changed lines right beside, and when other files change. Without `to` it is about the files as they lie in the checkout.
+ * same when main is merged in, unless main changed lines right beside or the heading of the same function, and when other files change. Without `to` it is about the files as they lie in the checkout.
  */
 function mark(repo, from, to, counts) {
   const git = gitIn(repo);

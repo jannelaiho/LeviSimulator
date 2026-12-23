@@ -75,7 +75,7 @@ try {
   git("checkout", "-q", "-f", "main");
   git("clean", "-qfd");
   const lights = (sun, lamp) =>
-    `function sun() {\n  a();\n  b({\n    intensity: ${sun},\n  });\n  c();\n}\n\nfunction lamp() {\n  a();\n  b({\n    intensity: ${lamp},\n  });\n  c();\n}\n`;
+    `function light() {\n  const sun = {\n    a: 1,\n    intensity: ${sun},\n  };\n  const lamp = {\n    a: 1,\n    intensity: ${lamp},\n  };\n}\n`;
   write("game/src/world/lights.ts", lights(1, 1));
   const unlit = commit();
   write("game/src/world/lights.ts", lights(9, 1));

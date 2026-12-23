@@ -295,8 +295,8 @@ function frameRateSetting(): HTMLLabelElement {
   return l;
 }
 
-/** Phones and other weak devices on low graphics: big maps of the ground go to the graphics card at half size. */
-export function smallMaps(): boolean {
+/** Phones and other weak devices on low graphics: the map of pistes, roads and paths goes to the graphics card at half size. The lamp light map does not: small pools of light would get weaker. */
+export function smallGroundMap(): boolean {
   return LOW_END && quality.tier === "low";
 }
 

@@ -70,6 +70,8 @@ Loaded only for code work. Read it before touching the game or the worker;
   every knockable or takeable (a seat, a sign) skips those with `isLeftOut`; a search by distance needs nothing.
 - **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
   other players. Append; never renumber.
+  The same goes for the found things: a loot spot's number is its line in `places/<id>/loot.json`, whatever is moved or
+  taken away around it. Add spots at the end (at most `MAX_SPOTS`), and never make such a list by walking the world.
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).
 - **Debug handles** for tests live on `window.__levi` (state, commands, world, npcs and most systems),
   `window.__leviNet` and `window.__leviQuests`. They exist in dev builds and with `?debug` in the address.

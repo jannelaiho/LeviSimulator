@@ -7,6 +7,7 @@ import { hasTours, tourSites } from "../../../places/levi/content/tours/sites";
 import { xcNet } from "../sim/xcTrack";
 import { FIRE as SLED_FIRE, toWorld as sledAt } from "../sledhill/site";
 import { CK, type ClimbShape } from "../sim/climbShape";
+import pack from "../../../places/levi/loot.json" with { type: "json" };
 import { CAT, WALLET_OWNERS, type LootKind, type SpotCat } from "./defs";
 
 export interface LootSpot {
@@ -19,6 +20,8 @@ export interface LootSpot {
   roof?: boolean;
   dead?: boolean;
 }
+
+export type PlannedSpot = Pick<LootSpot, "cat" | "x" | "z" | "yaw">;
 
 export const MAX_SPOTS = 138;
 const RANGE = 2400;
@@ -40,7 +43,7 @@ interface SpotCtx {
   f: World["features"];
   rnd: () => number;
   near: (x: number, z: number, r?: number) => boolean;
-  add: (cat: SpotCat, x: number, z: number, yaw: number, cap: number, roofY?: number) => void;
+  add: (cat: SpotCat, x: number, z: number, yaw: number, cap: number) => void;
 }
 
 function addFireSpots({ f, near, add, rnd }: SpotCtx): void {
@@ -170,9 +173,22 @@ function addCabinSpots({ f, near, add, rnd }: SpotCtx): void {
   }
 }
 
+function roofTop(world: World, x: number, z: number): number | null {
+  const shapes: ClimbShape[] = [];
+  const n = world.climbShapes?.(x, z, 1, shapes) ?? 0;
+  let top = -Infinity;
+  for (let k = 0; k < n; k++) {
+    const s = shapes[k];
+    if (s.ck !== CK.building || !s.poly) continue;
+    const poly: [number, number][] = [];
+    for (let q = 0; q + 1 < s.poly.length; q += 2) poly.push([s.poly[q], s.poly[q + 1]]);
+    if (pointIn(x, z, poly)) top = Math.max(top, s.base + s.h + (s.rise ?? 0));
+  }
+  return Number.isFinite(top) ? top : null;
+}
+
 function addRoofSpots({ world, f, near, add, rnd }: SpotCtx): void {
   if (world.climbShapes) {
-    const shapes: ClimbShape[] = [];
     for (const b of f.buildings) {
       if (b.height < 3 || b.height > 12 || b.points.length < 3 || rnd() > 0.12) continue;
       let cx = 0,
@@ -181,18 +197,7 @@ function addRoofSpots({ world, f, near, add, rnd }: SpotCtx): void {
       cx /= b.points.length;
       cz /= b.points.length;
       if (!near(cx, cz, 1300) || !pointIn(cx, cz, b.points)) continue;
-      shapes.length = 0;
-      const n = world.climbShapes(cx, cz, 1, shapes);
-      let top = -Infinity;
-      for (let k = 0; k < n; k++) {
-        const s = shapes[k];
-        if (s.ck !== CK.building || !s.poly) continue;
-        const poly: [number, number][] = [];
-        for (let q = 0; q + 1 < s.poly.length; q += 2) poly.push([s.poly[q], s.poly[q + 1]]);
-        if (!pointIn(cx, cz, poly)) continue;
-        top = Math.max(top, s.base + s.h + (s.rise ?? 0));
-      }
-      if (Number.isFinite(top)) add("roof", cx, cz, rnd() * 6.28, 14, top);
+      if (roofTop(world, cx, cz) !== null) add("roof", cx, cz, rnd() * 6.28, 14);
     }
   }
 }
@@ -213,7 +218,39 @@ function addForestSpots({ world, f, near, add, rnd }: SpotCtx): void {
   }
 }
 
-export function lootSpots(world: World): LootSpot[] {
+function clearSpot(world: World, x: number, z: number): [number, number] | null {
+  const probe = new THREE.Vector3();
+  const clear = (cx: number, cz: number): boolean => {
+    probe.set(cx, 0, cz);
+    world.collide(probe, 0.6);
+    return Math.hypot(probe.x - cx, probe.z - cz) < 0.02;
+  };
+  if (clear(x, z)) return [x, z];
+  for (const d of [0.8, 1.6, 2.4, 3.2])
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const cx = x + Math.sin(a) * d,
+        cz = z + Math.cos(a) * d;
+      if (clear(cx, cz)) return [cx, cz];
+    }
+  return null;
+}
+
+function placeSpot(world: World, i: number, { cat, x, z, yaw }: PlannedSpot): LootSpot {
+  if (cat === "roof") {
+    const y = roofTop(world, x, z);
+    if (y === null) audit.dead++;
+    return { i, cat, x, y: y ?? world.heightAt(x, z), z, yaw, roof: true, ...(y === null ? { dead: true } : {}) };
+  }
+  const free = clearSpot(world, x, z);
+  if (!free) audit.dead++;
+  else if (free[0] !== x || free[1] !== z) audit.moved++;
+  const [nx, nz] = free ?? [x, z];
+  const y = world.heightAt(nx, nz) + (world.snowBankAt?.(nx, nz) ?? 0);
+  return { i, cat, x: nx, y, z: nz, yaw, ...(free ? {} : { dead: true }) };
+}
+
+export function planSpots(world: World): PlannedSpot[] {
   const f = world.features;
   const sp = f.spawns.find((q) => q.id === "village") ?? f.spawns[0] ?? { x: 0, z: 0 };
   let seed = 48271;
@@ -221,39 +258,13 @@ export function lootSpots(world: World): LootSpot[] {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  const probe = new THREE.Vector3();
-  const CLEAR = 0.6;
-  const clear = (x: number, z: number): boolean => {
-    probe.set(x, 0, z);
-    world.collide(probe, CLEAR);
-    return Math.hypot(probe.x - x, probe.z - z) < 0.02;
-  };
-  const nudge = (x: number, z: number): [number, number] | null => {
-    if (clear(x, z)) return [x, z];
-    for (const d of [0.8, 1.6, 2.4, 3.2])
-      for (let k = 0; k < 12; k++) {
-        const a = (k / 12) * Math.PI * 2;
-        const cx = x + Math.sin(a) * d,
-          cz = z + Math.cos(a) * d;
-        if (clear(cx, cz)) return [cx, cz];
-      }
-    return null;
-  };
   const near = (x: number, z: number, r = RANGE) => Math.hypot(x - sp.x, z - sp.z) < r;
-  const out: LootSpot[] = [];
-  audit.moved = audit.dead = 0;
+  const out: PlannedSpot[] = [];
   const counts: Partial<Record<SpotCat, number>> = {};
-  const add = (cat: SpotCat, x: number, z: number, yaw: number, cap: number, roofY?: number) => {
+  const add = (cat: SpotCat, x: number, z: number, yaw: number, cap: number) => {
     if ((counts[cat] ?? 0) >= cap || !Number.isFinite(x + z)) return;
     counts[cat] = (counts[cat] ?? 0) + 1;
-    const q = roofY === undefined ? nudge(x, z) : [x, z];
-    const [nx, nz] = q ?? [x, z];
-    if (roofY === undefined) {
-      if (!q) audit.dead++;
-      else if (nx !== x || nz !== z) audit.moved++;
-    }
-    const y = roofY ?? world.heightAt(nx, nz) + (world.snowBankAt?.(nx, nz) ?? 0);
-    out.push({ i: 0, cat, x: nx, y, z: nz, yaw, ...(roofY !== undefined ? { roof: true } : {}), ...(q ? {} : { dead: true }) });
+    out.push({ cat, x, z, yaw });
   };
   const c: SpotCtx = { world, f, rnd, near, add };
   addFireSpots(c);
@@ -264,10 +275,16 @@ export function lootSpots(world: World): LootSpot[] {
   addCabinSpots(c);
   addRoofSpots(c);
   addForestSpots(c);
-
-  out.length = Math.min(out.length, MAX_SPOTS);
-  out.forEach((q, i) => (q.i = i));
   return out;
+}
+
+/** A spot's number is its line in the pack's loot.json: friends and saves name it, so only ever add lines at the end. */
+export const FIXED_SPOTS = pack.spots as readonly PlannedSpot[];
+
+export function lootSpots(world: World, fixed = FIXED_SPOTS): LootSpot[] {
+  audit.moved = audit.dead = 0;
+  const plan = fixed.length ? fixed : planSpots(world);
+  return plan.slice(0, MAX_SPOTS).map((q, i) => placeSpot(world, i, q));
 }
 
 export { hashStr };

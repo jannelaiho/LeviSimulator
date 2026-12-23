@@ -74,7 +74,7 @@ export function openRoom(Room, held, proto) {
   const sockets = [];
   const nothing = () => {};
   const room = standRoom(Room, {
-    ctx: { acceptWebSocket: (ws) => sockets.push(ws), getWebSockets: () => sockets, getWebSocketAutoResponseTimestamp: () => null, storage: { put: nothing } },
+    ctx: { acceptWebSocket: (ws) => sockets.push(ws), getWebSockets: () => sockets, getWebSocketAutoResponseTimestamp: () => null, storage: { put: nothing, setAlarm: nothing } },
     held,
   });
   room.armHeld = nothing;

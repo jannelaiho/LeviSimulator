@@ -797,19 +797,6 @@ export class BarFight implements IndoorBrawl {
       stats: this.stats,
     };
   }
-
-  nearestBody(x: number, z: number): Body | null {
-    let best: Body | null = null,
-      bd = Infinity;
-    for (const b of this.list) {
-      const d = Math.hypot(b.x - x, b.z - z);
-      if (d < bd) {
-        bd = d;
-        best = b;
-      }
-    }
-    return best;
-  }
 }
 
 function pick<T>(a: readonly T[]): T {

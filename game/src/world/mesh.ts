@@ -1,6 +1,7 @@
 // Geometry helpers for merged, vertex-coloured static meshes (props, building details).
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { drawInCells, sortIntoCells } from "../render/cells";
 import { setShown } from "../render/parking";
 import { FarLod, type FarTier, farTrisFrame } from "./farTris";
 import { dist2 } from "../sim/dist";
@@ -442,14 +443,18 @@ export class DeferredMeshes {
   mesh(set: Chunked, k: number, mat: THREE.Material, range: number, far?: readonly FarTier[]): THREE.Mesh {
     const b = set.map.get(k);
     if (!b) throw new Error(`no chunk ${k}`);
+    // the shaders of flags and flames move their corners out of the cell
+    const standing = !set.withExtra && !mat.transparent && mat.depthWrite;
     if (!b.deferred) {
       const built = new THREE.Mesh(b.geometry(), mat);
+      if (standing) drawInCells(built);
       if (far) this.addLod(built, set, k, far);
       return built;
     }
     const g = new THREE.BufferGeometry();
     g.boundingSphere = NOWHERE.clone();
     const m = new THREE.Mesh(g, mat);
+    if (standing) drawInCells(m);
     m.visible = false;
     const [x, z] = set.centre(k),
       h = set.size / 2 + MARGIN;
@@ -485,7 +490,7 @@ export class DeferredMeshes {
       this.list[p.i] = last;
       last.i = p.i;
     }
-    p.b.geometry(p.m.geometry);
+    sortIntoCells(p.b.geometry(p.m.geometry));
   }
 
   // Call before the systems' show() each frame, with the drawing camera.

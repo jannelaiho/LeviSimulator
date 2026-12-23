@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { Pt, WorldFeatures } from "../types";
+import { drawInCells } from "../render/cells";
 import type { Heightfield } from "./terrain";
 import { at as pointAlong, distToPolyline, nearestDir } from "./polyline";
 import type { SlopeJumps } from "./slopeJumps";
@@ -358,7 +359,7 @@ export class SlopeShapes {
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+    const m = drawInCells(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })));
     artMaterial("snowPiles", m.material);
     m.name = "slope-shapes";
     m.receiveShadow = true;

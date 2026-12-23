@@ -215,8 +215,4 @@ export class YardSale {
     this.collecting = 0;
     this.avatar.gearOff = false;
   }
-
-  get scattered(): number {
-    return this.pieces.length;
-  }
 }

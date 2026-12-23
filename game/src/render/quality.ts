@@ -1,7 +1,8 @@
-import { readNote, writeNote } from "../deviceNote";
+import { dropNote, readNote, writeNote } from "../deviceNote";
 import { LOW_END, TOUCH } from "../ui/device";
 import { addSettingToggle, settingGroup } from "../ui/settingToggle";
-import { adaptiveQuiet, quietDpr } from "./adaptiveQuiet";
+import { adaptiveQuiet, EARLY_FPS, quietDpr } from "./adaptiveQuiet";
+import { PaceWatch } from "./paceWatch";
 import { stylePrefs } from "./style";
 import { forgetSmoothTrouble } from "./smoothEdges";
 import { FPS_CHOICES, type FpsChoice, frameCap } from "./frameCap";
@@ -75,6 +76,14 @@ export const TIERS: Record<Tier, TierSpec> = {
 
 const KEY = "levisim.gfx";
 const AUTO_KEY = "levisim.gfx.auto";
+const AUTO_TOP_KEY = "levisim.gfx.auto.top";
+const AUTO_FAILS_KEY = "levisim.gfx.auto.fails";
+
+const ORDER: readonly Tier[] = ["low", "medium", "high"];
+const SLOW_WINDOWS_TO_LOWER = 3;
+export const RAISE_AFTER_MS = 5 * 60_000;
+
+const isTier = (s: string | null): s is Tier => s === "low" || s === "medium" || s === "high";
 
 type Listener = (t: Tier) => void;
 
@@ -82,11 +91,16 @@ class Quality {
   setting: TierSetting;
   tier: Tier;
   private listeners: Listener[] = [];
+  private readonly pace = new PaceWatch();
+  private judged = readNote(AUTO_KEY) !== null;
+  private earned: Tier | null = null;
 
   constructor() {
-    const s = readNote(KEY) || "auto";
-    this.setting = s === "low" || s === "medium" || s === "high" ? s : "auto";
+    const s = readNote(KEY);
+    this.setting = isTier(s) ? s : "auto";
     this.tier = this.setting === "auto" ? this.autoGuess() : this.setting;
+    // looking at the card stops the picture for a moment, so not first when a raise is due during play
+    if (this.setting === "auto" && !LOW_END && this.tier !== "high") deviceGuess();
   }
 
   get spec(): TierSpec {
@@ -110,6 +124,12 @@ class Quality {
     forgetSmoothTrouble();
     this.setting = s;
     writeNote(KEY, s);
+    this.pace.restart();
+    this.earned = null;
+    if (s === "auto") {
+      for (const key of [AUTO_KEY, AUTO_TOP_KEY, AUTO_FAILS_KEY]) dropNote(key);
+      this.judged = false;
+    }
     this.apply(s === "auto" ? this.autoGuess() : s);
   }
 
@@ -123,37 +143,76 @@ class Quality {
   private autoGuess(): Tier {
     if (LOW_END) return "low";
     const saved = readNote(AUTO_KEY);
-    if (saved === "low" || saved === "medium" || saved === "high") return saved;
-    const g = gpuGuess();
-    if (TOUCH && g === "high") return "medium";
-    return g;
+    return isTier(saved) ? saved : deviceGuess();
   }
 
-  private probeT = 0;
-  private probeN = 0;
-  private probeSum = 0;
-  private probeDone = false;
-  probe(dtMs: number, active: boolean): void {
-    if (this.probeDone || this.setting !== "auto" || !active) return;
-    this.probeT += dtMs;
-    if (this.probeT < 2500) return;
-    if (dtMs > 200) return;
-    this.probeSum += dtMs;
-    if (++this.probeN < 150) return;
-    const avg = this.probeSum / this.probeN;
-    this.probeN = 0;
-    this.probeSum = 0;
-    let t = this.tier;
-    if (avg > 36) t = t === "high" ? "medium" : "low";
-    else if (avg < 22 && t === "medium" && readNote(AUTO_KEY) !== "medium" && !TOUCH)
-      t = "high"; // never auto-raise on battery
-    else this.probeDone = true;
-    console.info(`[gfx] auto probe ${avg.toFixed(1)} ms -> ${t}`);
-    writeNote(AUTO_KEY, t);
-    if (t === this.tier) this.probeDone = true;
-    this.apply(t);
-    this.probeT = 1500;
+  /** Call once per drawn frame. `active` is false while a menu, a loading screen or another window has the player's attention. */
+  watchPace(elapsedMs: number, active: boolean, limit: number): void {
+    if (LOW_END || this.setting !== "auto") return;
+    if (!active) return this.pace.rest();
+    if (!this.pace.sample(elapsedMs, limit)) return;
+    if (!this.judged) {
+      if (limit === 0 || limit >= EARLY_FPS) this.judgeFirst(limit);
+      else this.pace.steadyMs = 0;
+    }
+    if (this.pace.slowWindows >= SLOW_WINDOWS_TO_LOWER) this.lower();
+    else if (!this.earned && this.pace.steadyMs >= RAISE_AFTER_MS * 2 ** Math.max(0, fails() - 1)) this.earnRaise();
   }
+
+  /** Changing the level stops the picture for a moment, so a level that was earned back waits for a time when nobody sees it. */
+  raiseUnseen(): void {
+    if (!this.earned) return;
+    const t = this.earned;
+    this.earned = null;
+    this.pace.restart();
+    this.apply(t);
+  }
+
+  private judgeFirst(limit: number): void {
+    this.judged = true;
+    const uncapped = limit === 0 || limit >= 60;
+    const raise = this.tier === "medium" && !TOUCH && uncapped && this.pace.steadyMs > 0;
+    writeNote(AUTO_KEY, raise ? "high" : this.tier);
+    if (!raise) return;
+    this.pace.restart();
+    this.apply("high");
+  }
+
+  private lower(): void {
+    const at = ORDER.indexOf(this.tier);
+    if (at === 0) return;
+    this.judged = true;
+    if (at > hadRank()) writeNote(AUTO_TOP_KEY, this.tier);
+    writeNote(AUTO_FAILS_KEY, String(fails() + 1));
+    writeNote(AUTO_KEY, ORDER[at - 1]);
+    this.earned = null;
+    this.pace.restart();
+    this.apply(ORDER[at - 1]);
+  }
+
+  private earnRaise(): void {
+    const next = ORDER.indexOf(this.tier) + 1;
+    this.pace.steadyMs = 0;
+    if (next >= ORDER.length || (next > hadRank() && next > ORDER.indexOf(deviceGuess()))) return;
+    this.earned = ORDER[next];
+    writeNote(AUTO_KEY, this.earned);
+  }
+}
+
+function fails(): number {
+  return Math.max(0, Math.floor(Number(readNote(AUTO_FAILS_KEY)) || 0));
+}
+
+/** The best level this device has been lowered from, -1 for none. */
+function hadRank(): number {
+  return ORDER.indexOf(readNote(AUTO_TOP_KEY) as Tier);
+}
+
+let guessed: Tier | null = null;
+
+function deviceGuess(): Tier {
+  guessed ??= gpuGuess();
+  return TOUCH && guessed === "high" ? "medium" : guessed;
 }
 
 function gpuGuess(): Tier {

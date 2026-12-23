@@ -145,10 +145,6 @@ export function filterSdp(sdp: unknown): { sdp: string; relay: number } | null {
   return { sdp: out.join("\r\n") + "\r\n", relay };
 }
 
-export function sdpCandidates(sdp: string): string[] {
-  return sdp.split(/\r?\n/).filter((l) => /^a=candidate:/i.test(l));
-}
-
 export function sdpLeaks(sdp: string): string | null {
   for (const l of sdp.split(/\r?\n/)) {
     if (/^a=candidate:/i.test(l)) {

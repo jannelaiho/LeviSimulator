@@ -1,5 +1,5 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
-import { pruneChat } from "./chatKeep";
+import { chatAlarmAt, pruneChat } from "./chatKeep";
 import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type InvitedBy, type RosterEntry } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, shortHold } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
@@ -97,6 +97,8 @@ import {
   FX_NPCS,
   npcKindOk,
   NPC_MSG_MAX,
+  PAIR,
+  PAIR_MSG_MAX,
   NPC_RELAY_CM,
   npcInRange,
   NPC_RATE,
@@ -224,6 +226,12 @@ const INSIDE_MODE = MODES.indexOf("inside");
 const INDOOR_HIT_RANGE_CM = 400;
 const BRAWL_MODES = new Set([MODES.indexOf("walk"), MODES.indexOf("ski"), MODES.indexOf("crashed")]);
 
+function sizeAllowed(msg: string): number {
+  if (msg.startsWith('["d",')) return VOICE_MSG_MAX;
+  if (msg.startsWith('["l",')) return NPC_MSG_MAX;
+  return msg.startsWith(`["${PAIR}",`) ? PAIR_MSG_MAX : MAX_MSG_BYTES;
+}
+
 const newConn = (a: Attachment): Conn => ({
   a,
   stateTok: STATE_BURST,
@@ -242,6 +250,7 @@ const newConn = (a: Attachment): Conn => ({
 export class Room extends DurableObject<Env> {
   private conns = new Map<WebSocket, Conn>();
   private history: [string, string, number][] = [];
+  private chatAlarm = false;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private viewersTimer: ReturnType<typeof setTimeout> | null = null;
   private lastFlush = 0;
@@ -287,6 +296,10 @@ export class Room extends DurableObject<Env> {
     if (dh >= 0) this.dpHolder = socks[dh];
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
+      if (this.history.length) {
+        this.chatAlarm = (await ctx.storage.getAlarm()) !== null;
+        this.armChatAlarm();
+      }
       const pk = (await ctx.storage.get<[number, ...WireParked][]>("parked")) ?? [];
       const live = new Set<number>();
       const owned = new Set<number>();
@@ -319,6 +332,15 @@ export class Room extends DurableObject<Env> {
       this.roofs.load(await ctx.storage.get("roofs"));
       this.snowSweep(Date.now());
     });
+  }
+
+  /** old chat goes even when nobody ever comes back to the room */
+  async alarm(): Promise<void> {
+    this.chatAlarm = false;
+    pruneChat(this.history, Date.now());
+    if (this.history.length) await this.ctx.storage.put("chat", this.history);
+    else await this.ctx.storage.delete("chat");
+    this.armChatAlarm();
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -371,7 +393,7 @@ export class Room extends DurableObject<Env> {
     const c = this.conn(ws);
     if (!c) return;
     if (typeof msg !== "string") return this.strike(ws, c, 5);
-    if (msg.length > MAX_MSG_BYTES && !(msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",')) && !(msg.length <= NPC_MSG_MAX && msg.startsWith('["l",'))) {
+    if (msg.length > sizeAllowed(msg)) {
       if (msg.length > MAX_MSG_BYTES * 8) ws.close(1009, "Message too big");
       return this.strike(ws, c, 5);
     }
@@ -427,6 +449,8 @@ export class Room extends DurableObject<Env> {
         return this.dropMessage(ws, c, m, now);
       case "l":
         return this.onNpcs(ws, c, m, now);
+      case PAIR:
+        return this.onPair(ws, c, m, now);
       case "a":
       case "i":
       case "d":
@@ -466,6 +490,13 @@ export class Room extends DurableObject<Env> {
       else this.flush();
     }
     return;
+  }
+
+  private onPair(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    const [, state, npcs] = m;
+    if (m.length !== 3 || !Array.isArray(state) || state[0] !== "s" || !Array.isArray(npcs) || npcs[0] !== "l") return this.strike(ws, c, 2);
+    this.onState(ws, c, state, now);
+    this.onNpcs(ws, c, npcs, now);
   }
 
   private onNick(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
@@ -1022,7 +1053,15 @@ export class Room extends DurableObject<Env> {
     pruneChat(this.history, now);
     if (this.history.length > CHAT_HISTORY) this.history.splice(0, this.history.length - CHAT_HISTORY);
     void this.ctx.storage.put("chat", this.history);
+    this.armChatAlarm();
     this.broadcast(["c", c.a.id, nick, text, now]);
+  }
+
+  private armChatAlarm(): void {
+    const at = this.chatAlarm ? null : chatAlarmAt(this.history);
+    if (at === null) return;
+    this.chatAlarm = true;
+    void this.ctx.storage.setAlarm(at);
   }
 
   private viewers(): Record<string, number> {

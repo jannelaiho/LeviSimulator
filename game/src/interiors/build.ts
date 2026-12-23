@@ -51,7 +51,6 @@ function linesWallOf(lay: InteriorLayout, rm: Room, axis: "x" | "z", at: number)
   });
 }
 
-/** What a room's floor slab covers: the room and the walls it does not share. */
 function footprint(lay: InteriorLayout, rm: Room): Rect {
   const reach = (axis: "x" | "z", at: number, out: number) => at + out * (linesWallOf(lay, rm, axis, at) ? -WALL_T : WALL_T);
   return { x0: reach("z", rm.x0, -1), x1: reach("z", rm.x1, 1), z0: reach("x", rm.z0, -1), z1: reach("x", rm.z1, 1) };

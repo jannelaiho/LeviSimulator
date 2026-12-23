@@ -30,7 +30,7 @@ const ok = (c, m) => {
 const BIG = 512;
 const SMALL = BIG / 4;
 const CELL = SMALL / 2;
-function forest() {
+function forest(picked = null) {
   const group = new ParkingGroup();
   const all = [];
   const mesh = (name, visible = false) => {
@@ -63,10 +63,23 @@ function forest() {
   let calls = 0;
   const show = group.show.bind(group);
   group.show = (o, on) => (calls++, show(o, on));
-  const self = { group, big, gate: { stale: () => true }, hdActive: false, styled: false };
+  const self = Object.assign(Object.create(Forest.prototype), {
+    group,
+    big,
+    gate: { stale: () => true },
+    hdActive: false,
+    styled: false,
+    picked,
+    nearCells: [[], []],
+    mergedChunks: [],
+    seenFrom: new THREE.Matrix4(),
+    shadeFrom: new THREE.Matrix4(),
+  });
   return {
     update: (camera, dist) => ((calls = 0), Forest.prototype.update.call(self, camera, dist), calls),
     shown: () => all.filter((m) => m.visible).map((m) => m.name),
+    toPick: () => self.nearCells.map((cells, level) => cells.map((c) => (level ? c.lo : c.hi)[0].name).sort()),
+    merged: () => self.mergedChunks.length,
     drawn: () => group.children.map((m) => m.name).sort(),
   };
 }
@@ -99,5 +112,34 @@ ok(same, "and after three jumps to the other end");
 const turn = step(1500, 1500, 1.02);
 ok(most < every / 10, `no step of the walk goes through more than ${most} groups of ${every}`);
 ok(turn < every / 12, `a turn of the head goes through ${turn} groups of ${every}`);
+{
+  const byTree = forest({});
+  const byCell = forest();
+  let match = true;
+  let near = 0;
+  let merged = 0;
+  for (const [x, z, yaw] of [
+    [100, 100, 0],
+    [1500, 1500, 1],
+    [1540, 1480, 2.5],
+    [2900, 2900, 4],
+  ]) {
+    camera.position.set(x, 15, z);
+    camera.rotation.set(0, yaw, 0);
+    camera.updateMatrixWorld();
+    byTree.update(camera, 1800);
+    byCell.update(camera, 1800);
+    const names = (level) =>
+      byCell
+        .shown()
+        .filter((n) => n.startsWith(level))
+        .sort();
+    match &&= String(byTree.toPick()) === String([names("hi "), names("lo ")]) && !byTree.shown().some((n) => /^(hi|lo) /.test(n));
+    match &&= byTree.merged() === 16 * byTree.shown().filter((n) => n.startsWith("big ")).length;
+    near += byTree.toPick().flat().length;
+    merged += byTree.merged();
+  }
+  ok(match && near > 0 && merged > 0, "picked tree by tree, the near cells are the ones that would be drawn whole, and are not drawn twice");
+}
 if (failed) process.exit(1);
 console.log("ALL OK");

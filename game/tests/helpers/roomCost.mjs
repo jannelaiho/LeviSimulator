@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { DoubleSide } from "three";
 import { installBrowserStubs } from "./browser.mjs";
 import { build } from "./build.mjs";
 
@@ -32,6 +33,7 @@ export async function load(features, styleId) {
   }
   const { makeLayout } = await import("./src/interiors/layout.ts");
   const { buildInterior } = await import("./src/interiors/build.ts");
+  const { MEET_SITES } = await import("./src/interiors/meetroom.ts");
   const { venueHasTag } = await import("./src/place/venues.ts");
   const { LOW_END } = await import("./src/ui/device.ts");
   const { venues, buildings } = JSON.parse(readFileSync(features, "utf8"));
@@ -45,6 +47,8 @@ export async function load(features, styleId) {
     name,
     layout: () => makeLayout({ id, kind, name, area: areaOf(id), own: venueHasTag(id, "playerHotel") }),
   }));
+  const extras = [...MEET_SITES.map(({ id, name }) => ({ id, name, kind: "hotel" })), { id: "mokki", name: "your friend's mökki", kind: "cabin" }];
+  for (const { id, name, kind } of extras) rooms.push({ id, kind, name, layout: () => makeLayout({ id, kind, name, area: 0 }) });
   ${others
     .map(
       ({ id, name, needs, layout }) => `{
@@ -59,7 +63,10 @@ export async function load(features, styleId) {
 }
 `;
 
-/** Triangles and draw calls of everything visible under `root`, whether or not a camera sees it. */
+/** How many times three draws this material: twice when see-through from both sides, never when hidden. */
+const passes = (m) => (m?.visible ? (m.transparent && m.side === DoubleSide && !m.forceSinglePass ? 2 : 1) : 0);
+
+/** Triangles and draw calls of everything visible under `root`, by three's own rules, whether or not a camera sees it. */
 export function countDrawing(root) {
   let triangles = 0;
   let draws = 0;
@@ -67,10 +74,17 @@ export function countDrawing(root) {
     if (!o.geometry || !(o.isMesh || o.isPoints || o.isLine)) return;
     const { index, attributes, drawRange, groups } = o.geometry;
     const copies = o.isInstancedMesh ? o.count : 1;
-    const corners = Math.max(0, Math.min((index ?? attributes.position).count - drawRange.start, drawRange.count));
-    if (!copies || !corners) return;
-    draws += Array.isArray(o.material) ? groups.length : 1;
-    if (o.isMesh) triangles += (corners / 3) * copies;
+    const first = drawRange.start;
+    const last = Math.min((index ?? attributes.position).count, first + drawRange.count);
+    const parts = Array.isArray(o.material)
+      ? groups.map((g) => ({ from: g.start, to: g.start + g.count, times: passes(o.material[g.materialIndex]) }))
+      : [{ from: first, to: last, times: passes(o.material) }];
+    for (const { from, to, times } of parts) {
+      const corners = Math.min(to, last) - Math.max(from, first);
+      if (corners <= 0 || !copies) continue;
+      draws += times;
+      if (o.isMesh) triangles += (corners / 3) * copies * times;
+    }
   });
   return { triangles: Math.round(triangles), draws };
 }
@@ -135,8 +149,8 @@ export function changedRooms(before, after) {
   const old = new Map(before.map((r) => [r.id, r]));
   const now = new Set(after.map((r) => r.id));
   return [
-    ...after.map((r) => ({ id: r.id, name: r.name, before: old.get(r.id) ?? none, after: r })),
-    ...before.filter((r) => !now.has(r.id)).map((r) => ({ id: r.id, name: r.name, before: r, after: none })),
+    ...after.map((r) => ({ id: r.id, name: r.name, before: old.get(r.id) ?? none, after: r, only: old.has(r.id) ? undefined : "after" })),
+    ...before.filter((r) => !now.has(r.id)).map((r) => ({ id: r.id, name: r.name, before: r, after: none, only: "before" })),
   ]
     .filter((r) => most(r, GROWTH) || most(r, DRAWS))
     .sort((a, b) => most(b, GROWTH) - most(a, GROWTH) || most(b, DRAWS) - most(a, DRAWS));

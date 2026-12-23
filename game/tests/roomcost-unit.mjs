@@ -20,6 +20,20 @@ same(countDrawing(under(new THREE.Mesh(box().toNonIndexed(), plain))), { triangl
 same(countDrawing(under(new THREE.InstancedMesh(box(), plain, 5))), { triangles: 60, draws: 1 }, "five copies in one draw");
 same(countDrawing(under(new THREE.Mesh(box(), Array(6).fill(plain)))), { triangles: 12, draws: 6 }, "a draw for each side with a material of its own");
 same(countDrawing(under(new THREE.Points(box(), plain))), { triangles: 0, draws: 1 }, "points have no triangles");
+const unseen = new THREE.MeshBasicMaterial({ visible: false });
+same(countDrawing(under(new THREE.Mesh(box(), unseen))), { triangles: 0, draws: 0 }, "a hidden material is not drawn");
+same(countDrawing(under(new THREE.Mesh(box(), [plain, unseen, unseen, unseen, unseen, plain]))), { triangles: 4, draws: 2 }, "only the sides that show");
+const seeThrough = { transparent: true, side: THREE.DoubleSide };
+same(
+  countDrawing(under(new THREE.Mesh(box(), new THREE.MeshBasicMaterial({ ...seeThrough, forceSinglePass: false })))),
+  { triangles: 24, draws: 2 },
+  "see-through from both sides is drawn twice",
+);
+same(
+  countDrawing(under(new THREE.Mesh(box(), new THREE.MeshBasicMaterial({ ...seeThrough, forceSinglePass: true })))),
+  { triangles: 12, draws: 1 },
+  "unless it asks for once",
+);
 const hidden = under(new THREE.Mesh(box(), plain));
 hidden.visible = false;
 same(countDrawing(under(hidden)), { triangles: 0, draws: 0 }, "what is hidden costs nothing");
@@ -39,14 +53,20 @@ same(
 );
 same([changed[3].before.high.triangles, changed[4].after.high.triangles], [0, 0], "a new room and one that is gone count from and to nothing");
 
+same(
+  changed.map((r) => r.only ?? "both"),
+  ["both", "both", "both", "after", "before", "both"],
+  "and are marked as such",
+);
+
 const game = path.resolve(import.meta.dirname, "..");
 const { venues } = JSON.parse(readFileSync(path.join(game, "public/world/features.json"), "utf8"));
 const { rooms, lacks } = await countRooms(game, "painted");
 same(lacks, [], "no room is left out");
 same(
   rooms.map((r) => r.id),
-  [...venues.map((v) => v.id), "airport", "hut", "cabin"],
-  "every venue and the rooms that are not venues",
+  [...venues.map((v) => v.id), "meetroom", "meetroom-panodraama", "meetroom-k6", "meetroom-sirkkatahti", "mokki", "airport", "hut", "cabin"],
+  "every venue and every other room with a door",
 );
 ok(
   rooms.every((r) => r.high.triangles > 1000 && r.low.triangles > 1000 && r.high.draws > 3),

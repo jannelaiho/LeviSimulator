@@ -46,7 +46,7 @@ if (opt.before) {
       ["room", "name", "high before", "after", "change", "low before", "after", "change", "draws high", "low"],
       rows.map((r) => [
         r.id,
-        r.name,
+        r.only ? `${r.name} (${r.only} only)` : r.name,
         ...change(r, "high", "triangles"),
         ...change(r, "low", "triangles"),
         signed(r.after.high.draws - r.before.high.draws),

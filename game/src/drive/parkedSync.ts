@@ -17,6 +17,8 @@ const WAKE_RANGE = 75;
 const TAKE_OVER_M = 100;
 /** the room knows my new position by then */
 const HEARD_S = 0.5;
+/** a car closer than this to its own place counts as standing there */
+const MOVED_M = 1;
 const B = 101;
 
 interface Track {
@@ -34,6 +36,8 @@ interface Track {
   roomPose?: WireParked;
   /** when I was last too far from it, or indoors, for the room to hear of it */
   awayAt?: number;
+  /** I moved it, but the room has no place for it: it hears when I am near */
+  untold?: boolean;
 }
 
 const keyOf = (p: WireParked): string => `${p.slice(0, 8).join(",")},${p[8] & ~PK.alarm}`;
@@ -71,6 +75,7 @@ export class ParkedSync {
   private time = 0;
   private tok = 20;
   private sitsIn = -1;
+  private justIn = false;
   readonly stats = { sent: 0, recv: 0, applied: 0 };
 
   constructor(
@@ -98,6 +103,7 @@ export class ParkedSync {
     this.stats.recv++;
     if (owner && !this.free(owner, p)) return;
     const t = this.track(p[0]);
+    t.untold = false;
     const taken = !!(p[8] & PK.taken);
     // somebody took it while I still waited to tell where I had left it
     if (taken && t.driving && !t.held && p[0] !== this.sitsIn) t.driving = false;
@@ -137,7 +143,10 @@ export class ParkedSync {
   /** Another room, or the same one after a break: who drives what is told anew. `mine` are the cars the room holds as driven by me, null when it kept my place but does not say. */
   private afresh(mine: readonly number[] | null): void {
     this.drive.netTaken.clear();
+    this.justIn = this.net.client.isOnline;
     for (const t of this.tracks.values()) {
+      if (this.justIn) t.target = null;
+      t.untold = false;
       t.owner = undefined;
       t.roomPose = undefined;
       t.held = !mine && t.driving;
@@ -149,11 +158,25 @@ export class ParkedSync {
     }
   }
 
+  /** Cars that stand away from their own place, by another room or from before this page, and that this room did not name. */
+  private findUntold(vehicles: readonly VehicleState[]): void {
+    const homes = propsRegistry.current?.takeables();
+    if (!homes) return;
+    this.justIn = false;
+    for (const v of vehicles) {
+      const home = v.propId >= 0 && !v.impounded ? homes[v.propId] : undefined;
+      if (!home || Math.hypot(home.x - v.x, home.z - v.z) < MOVED_M) continue;
+      const t = this.track(v.propId);
+      t.untold = !t.target && !t.driving && !this.drive.netTaken.has(v.propId);
+    }
+  }
+
   update(s: SimState, dt: number): void {
     this.time += dt;
     const d = driveOf(s);
     const online = this.net.client.isOnline;
     this.tok = Math.min(20, this.tok + dt * 12);
+    if (this.justIn && online) this.findUntold(d.vehicles);
     const seen = new Set<number>();
     this.sitsIn = -1;
     if (this.drive.netTaken.size) {
@@ -185,6 +208,11 @@ export class ParkedSync {
         const nt = this.track(v.propId);
         nt.key = v.loose ? "" : key;
         continue;
+      }
+      if (t.untold && !v.loose) {
+        if (!this.waitedNear(s, v, t)) continue;
+        t.untold = false;
+        t.key = "";
       }
       if (key === t.key || !online || this.time - t.sentAt < SEND_MS / 1000 || this.tok < 1) continue;
       if (this.net.sendParked(w)) {
@@ -236,14 +264,18 @@ export class ParkedSync {
     return !s.interior && Math.hypot(s.player.x - v.x, s.player.z - v.z) * 100 < PARK_RANGE_CM - 1000;
   }
 
+  private waitedNear(s: SimState, v: VehicleState, t: Track): boolean {
+    if (!this.heardFrom(s, v)) t.awayAt = this.time;
+    return t.awayAt === undefined || this.time - t.awayAt >= HEARD_S;
+  }
+
   private sendTaken(v: VehicleState, driving: boolean, online: boolean, s: SimState): void {
     const t = this.track(v.propId);
     if (!online || this.tok < 1 || this.time - t.sentAt < SEND_MS / 1000) return;
     if (driving === !!t.driving && !(driving && t.sayAgain)) return;
     if (!driving && isMoving(v)) return;
     if (!driving && !t.held) {
-      if (!this.heardFrom(s, v)) t.awayAt = this.time;
-      if (t.awayAt !== undefined && this.time - t.awayAt < HEARD_S) return;
+      if (!this.waitedNear(s, v, t)) return;
     }
     const w = wireOf(v.propId, v);
     w[8] &= ~(PK.moving | PK.alarm);

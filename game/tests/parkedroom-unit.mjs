@@ -334,5 +334,83 @@ for (const early of [false, true]) {
   );
 }
 
+const walk = (p, x) => Object.assign(p.s.player, { x });
+const parkAt = (game, p, x) => {
+  enter(p);
+  game.run(1);
+  drive(p, x);
+  g.applyDriveCommand(p.s, { a: "exit" }, flat);
+};
+{
+  const { game, a, b } = await start();
+  drive(a, 64);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  const other = new Game();
+  await other.ready;
+  const c = other.add("Cilla");
+  for (const p of [b, a]) {
+    game.leave(p);
+    walk(p, p === a ? 700 : 60);
+    if (p === b) p.d.vehicles = [];
+    if (p === b) p.d.taken = [];
+    other.players.push(p);
+    other.join(p);
+    other.run(3);
+  }
+  walk(c, 60);
+  other.run(3);
+  ok(stands(c) === 0 && other.said === 0, "a car I moved in another room is not told of from far away");
+  walk(a, 70);
+  other.run(3);
+  ok(
+    [a, b, c].every((p) => stands(p) === 64),
+    `it stands in one place for all once I am near it (${[a, b, c].map(stands)})`,
+  );
+  const said = other.said;
+  other.run(10);
+  ok(said === 1 && other.said === said, `told once (${other.said})`);
+}
+
+{
+  const game = new Game();
+  await game.ready;
+  const [a, b] = ["Aino", "Boris"].map((n) => game.add(n));
+  game.run(1);
+  game.drop(a);
+  parkAt(game, a, 56);
+  game.load(a);
+  game.run(40);
+  game.join(a);
+  walk(b, 60);
+  game.run(3);
+  ok(stands(a) === 56 && stands(b) === 56, `a car taken and parked offline before a reload is told of (${stands(a)}, ${stands(b)})`);
+}
+
+{
+  const game = new Game();
+  await game.ready;
+  const [a, b] = ["Aino", "Boris"].map((n) => game.add(n));
+  game.run(1);
+  game.drop(a);
+  parkAt(game, a, 56);
+  walk(a, 700);
+  game.load(a);
+  game.run(40);
+  game.join(a);
+  game.run(3);
+  parkAt(game, b, 30);
+  game.run(3);
+  walk(a, 50);
+  game.run(3);
+  ok(stands(a) === 30 && stands(b) === 30, `a friend who moves it first decides (${stands(a)}, ${stands(b)})`);
+  const c = game.add("Cilla");
+  Object.assign(c.d, g.driveOf(structuredClone({ ...a.s, events: [] })));
+  carOf(c).x = 90;
+  walk(c, 90);
+  game.run(3);
+  ok(stands(c) === 30 && stands(a) === 30, `a place the room knows is not overruled by one who comes in (${stands(c)})`);
+}
+
 console.log(bad ? `${bad} FAILED` : "ALL OK");
 process.exit(bad ? 1 : 0);

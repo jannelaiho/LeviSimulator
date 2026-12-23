@@ -559,8 +559,47 @@ for (const played of [true, false]) {
   if (!played) other.playing = null;
   await turn();
   await cloud.beforePlay(store.list[0]);
+  if (played) {
+    cloud.leave(c);
+    await cloud.settled(3000);
+    ok(cloud.untold().includes(c), "and the title tells of the split");
+  }
   if (played) ok(saves() === "1" && c.cloud.key !== link(1).key, "pressing play in a second tab leaves a newer trip under its own code");
   else ok(saves() === "99" && c.cloud.key === link(1).key, "and brings it once the other tab is back at its title");
+  other.playing = null;
+  await turn();
+}
+
+for (const during of [false, true]) {
+  const { store, c, cloud, saves } = await olderHere();
+  const other = new M.CharStore();
+  const { payload } = Object.getPrototypeOf(cloud);
+  const backUp = async () => {
+    other.writeSave(c.id, `{"money":50}`);
+    const { sum, full } = await payload.call({ host: { store: other, extra: () => ({}) } }, c.id);
+    other.update(c.id, { cloud: { ...link(during ? 3 : 2), sum, full } });
+  };
+  if (!during) await backUp();
+  const get = globalThis.fetch;
+  globalThis.fetch = async (...a) => {
+    if (during) await backUp();
+    return get(...a);
+  };
+  const got = await cloud.restore(CODE);
+  ok(
+    got.id === c.id && saves() === "50" && store.list.length === 1 && got.cloud.rev === (during ? 3 : 2),
+    `a backup another tab made ${during ? "while the reply was on its way" : "earlier"} is not taken for another device's`,
+  );
+}
+
+{
+  const { store, c, cloud, saves } = await olderHere();
+  for (const n of ["B", "C", "D"]) store.writeSave(store.create(n, look).id, `{"money":0}`);
+  const other = new M.CharStore();
+  other.playing = c.id;
+  await turn();
+  const why = await cloud.restore(CODE).catch((e) => e.message);
+  ok(/another tab/.test(why) && saves() === "0,0,0,1", "with every slot taken the player is sent to the other tab, not told to delete somebody");
   other.playing = null;
   await turn();
 }

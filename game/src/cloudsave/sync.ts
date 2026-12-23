@@ -226,7 +226,13 @@ export class CloudSync {
     store.refresh();
     const have = store.list.find((c) => c.cloud?.key === key);
     if (have && this.busy.has(have.id)) throw new Error(`${have.name} is still being backed up. Try again in a moment.`);
+    let played = false;
     if (have?.cloud) {
+      if (have.cloud.rev > r.v.rev) {
+        // another tab backed up while the reply was on its way
+        store.setActive(have.id);
+        return have;
+      }
       const now = await this.payload(have.id);
       if (have.cloud.rev === r.v.rev || (now && this.mine(have.cloud, r.v, now.sum))) {
         if (have.cloud.rev !== r.v.rev) this.adoptHead(have, have.cloud, r.v);
@@ -234,13 +240,19 @@ export class CloudSync {
         return have;
       }
       // a trip that is being played would save itself over the newer one
-      if (now && now.sum === have.cloud.sum && !(await store.isPlayed(have.id))) {
+      played = await store.isPlayed(have.id);
+      if (now && now.sum === have.cloud.sum && !played) {
         await this.apply(have, key, r.v, d);
         store.setActive(have.id);
         return have;
       }
     }
-    if (store.full) throw new Error("All character slots are taken. Delete one first.");
+    if (store.full)
+      throw new Error(
+        played
+          ? `${have?.name} is being played in another tab. Go back to the title there, then try again.`
+          : "All character slots are taken. Delete one first.",
+      );
     if (have) {
       this.fork(have);
       void this.push(have);

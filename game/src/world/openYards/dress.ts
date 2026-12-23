@@ -204,9 +204,6 @@ export function setOpenYardForest(img: GrayImage, half: number): void {
     return Math.min(1, px[v * w + u] / p97);
   };
 }
-export function setOpenYardForestFn(fn: (x: number, z: number) => number): void {
-  forestAt = fn;
-}
 
 export function dressOpenYards(k: YardKit): OpenYardStats {
   const t0 = performance.now();

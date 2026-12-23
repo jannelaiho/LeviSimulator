@@ -240,6 +240,8 @@ export class Avatar {
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
     this.tows.tbar.rotation.y = this.tows.platter.rotation.y = p.yaw;
     this.chair.position.set(0, 0.0, 0);
+    this.batch.groundAt = p.grounded && this.heightAt ? this.heightAt : null;
+    this.batch.origin.copy(this.root.position);
     this.batch.begin();
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
@@ -528,7 +530,7 @@ export class Avatar {
     if (dt <= 0) return;
     // 120 / 144 Hz display the sim steps 0 or 1 times per frame, which made the stride phase stutter and feet slide
     const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0);
-    gaitTrack(this.gt, this.root.position.x, this.root.position.z, p.yaw, dt, soft, Number.isFinite(p.speed) ? p.speed + 0.5 : 0);
+    gaitTrack(this.gt, this.root.position.x, this.root.position.z, p.yaw, dt, soft, Number.isFinite(p.speed) ? p.speed + 0.5 : 0, p.y);
   }
 
   private fightPose(t: Pose, b: BrawlState, time: number, rate: number): number {

@@ -3,6 +3,7 @@ import { armsAt } from "../arms";
 import { castOf, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
 import { clamp } from "../../math.ts";
+import { feelGround, newFooting, standOnSlope, type Footing, type GroundAt } from "./footing";
 
 export interface Motion {
   pose: Pose;
@@ -15,6 +16,7 @@ export interface Motion {
   wristR: number;
   raiseL: number;
   raiseR: number;
+  footRoll: number;
 }
 interface Spring {
   x: number;
@@ -27,10 +29,11 @@ interface State extends Motion {
   roll: Spring;
   swing: number;
   rest: number;
+  footing: Footing;
 }
 
 const WRIST_REST = 0.2;
-const RELAXED = { hipX: 0, hipRoll: 0, headRoll: 0, shrug: 0, armOut: 0, wristL: WRIST_REST, wristR: WRIST_REST, raiseL: 0, raiseR: 0 };
+const RELAXED = { hipX: 0, hipRoll: 0, headRoll: 0, shrug: 0, armOut: 0, wristL: WRIST_REST, wristR: WRIST_REST, raiseL: 0, raiseR: 0, footRoll: 0 };
 /** One per batch: the same look can be drawn by two batches in a frame. */
 export type Motions = WeakMap<Look, State>;
 const drawn = new WeakMap<Pose, State>();
@@ -47,14 +50,33 @@ function spring(s: Spring, target: number, stiffness: number, damping: number, d
 function stateOf(states: Motions, look: Look, src: Pose, time: number): State {
   let s = states.get(look);
   if (!s) {
-    s = { ...RELAXED, pose: { ...src }, time, weight: { x: 0, v: 0 }, nod: { x: 0, v: 0 }, roll: { x: 0, v: 0 }, swing: 0, rest: resting(src) };
+    s = {
+      ...RELAXED,
+      pose: { ...src },
+      time,
+      weight: { x: 0, v: 0 },
+      nod: { x: 0, v: 0 },
+      roll: { x: 0, v: 0 },
+      swing: 0,
+      rest: resting(src),
+      footing: newFooting(),
+    };
     states.set(look, s);
   }
   return s;
 }
 
+/** Where somebody stands, on ground whose slope their feet follow. */
+export interface Spot {
+  groundAt: GroundAt;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
 /** Weight, lag and breath layered on top of a pose, which is left as it was. `time` is in real seconds. */
-export function moved(states: Motions, src: Pose, look: Look, time: number): Motion {
+export function moved(states: Motions, src: Pose, look: Look, time: number, spot?: Spot): Motion {
   const s = stateOf(states, look, src, time);
   const p = Object.assign(s.pose, src);
   Object.assign(s, RELAXED);
@@ -80,6 +102,7 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   const swing = (p.shR - p.shL) * 0.5;
   const lag = dt > 0 ? clamp((swing - s.swing) / Math.max(dt, 0.008), -8, 8) * 0.03 : 0;
   s.swing = swing;
+  if (spot) feelGround(s.footing, spot.groundAt, spot.x, spot.y, spot.z, spot.yaw, dt);
   if (!upright) return s;
 
   const weight = s.weight.x;
@@ -95,6 +118,10 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   if (walking > 0) walk(s, p, walking, 1 - armsBusy);
   if (standing > 0) stand(s, p, standing, time, seed);
   if (skiing) ski(s, p, time, seed);
+  else if (spot) {
+    standOnSlope(p, s.footing, walking);
+    s.footRoll = Math.atan(s.footing.right) - p.rootRoll;
+  }
   return s;
 }
 
@@ -126,11 +153,11 @@ function bear(s: State, p: Pose, c: Cast, standing: number, walking: number): vo
 
 function walk(s: State, p: Pose, k: number, free: number): void {
   const mid = (p.shL + p.shR) / 2;
-  const wide = 1 + 0.42 * k * free;
+  const wide = 1 + 0.2 * k * free;
   p.shL = mid + (p.shL - mid) * wide;
   p.shR = mid + (p.shR - mid) * wide;
-  p.elbowL += 0.18 * k * free;
-  p.elbowR += 0.18 * k * free;
+  p.elbowL += 0.12 * k * free;
+  p.elbowR += 0.12 * k * free;
   p.torsoRoll -= s.weight.x * 0.05 * k;
   p.torsoPitch += 0.05 * k;
   p.torsoYaw *= 1 + 0.35 * k * free;
@@ -222,6 +249,9 @@ function ski(s: State, p: Pose, time: number, seed: number): void {
   s.hipX = -lean * 0.1;
   s.headRoll = -(p.rootRoll + p.torsoRoll) * 0.8;
 }
+
+/** The slope somebody was last drawn on, for the shadow under them. */
+export const footingOf = (states: Motions, look: Look): Footing | undefined => states.get(look)?.footing;
 
 let still: Motion | null = null;
 export const unmoved = (pose: Pose): boolean => drawn.delete(pose);

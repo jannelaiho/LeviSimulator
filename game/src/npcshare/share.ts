@@ -342,6 +342,7 @@ export class NpcShare {
 
   constructor(private d: ShareDeps) {
     this.root.name = "npc-copies";
+    this.batch.groundAt = (x, z) => d.world.heightAt(x, z);
     this.root.add(this.batch.group);
     d.scene.add(this.root);
     d.npcs.moose.suppress = (x, z) => this.ceded(x, z);

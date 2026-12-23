@@ -15,8 +15,8 @@ them. If anything below fails, stop and report: do not improvise around it.
    browser (`game/tests/e2e/start-check.mjs`: a new player walks, sees a picture, and goes on after a reload). When it passes it starts the `Release` workflow
    (`.github/workflows/auto-release.yml`) for that commit.
 2. `tools/auto-release.sh` makes the draft release point at that commit, publishes it, starts the deploy workflow on its tag
-   and waits until it is live, then looks at the live page: its scripts and styles arrive, it is the right release, the server
-   answers. A page that stays broken counts as a failed deploy. It makes no release when only docs, tools or tests changed since the last one. While releases
+   and waits until it is live, then looks at the live page: its scripts and styles arrive, they name the
+   right release, the server answers. A page that stays broken counts as a failed deploy. It makes no release when only docs, tools or tests changed since the last one. While releases
    are on, a run also deploys the newest release when it is not the live one.
 3. Any failure files one urgent issue, "A release failed", which closes itself after a release that works. A deploy that fails
    twice also pauses automatic releases.

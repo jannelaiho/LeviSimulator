@@ -44,7 +44,11 @@ for (const stream of [worker.stdout, worker.stderr]) stream.on("data", (text) =>
 const stopWorker = async () => {
   const gone = new Promise((done) => worker.once("exit", done));
   if (worker.exitCode === null && worker.kill("SIGTERM")) await Promise.race([gone, sleep(5000)]);
-  rmSync(data, { recursive: true, force: true, maxRetries: 5 });
+  try {
+    rmSync(data, { recursive: true, force: true, maxRetries: 5 });
+  } catch (e) {
+    console.log(`start-check: ${data} was left behind: ${e.message}`);
+  }
 };
 
 for (const signal of ["SIGINT", "SIGTERM"])
@@ -75,7 +79,8 @@ const saved = (page) =>
     document.dispatchEvent(new Event("visibilitychange"));
     const key = Object.keys(localStorage).find((k) => /^levisim\.char\..+\.save$/.test(k));
     const save = key && JSON.parse(localStorage[key]);
-    return save ? { money: save.stats.money, x: (save.interior ?? save.player).x, z: (save.interior ?? save.player).z } : null;
+    if (!save) throw new Error("the trip was not saved");
+    return { money: save.stats.money, x: (save.interior ?? save.player).x, z: (save.interior ?? save.player).z };
   });
 
 /** How many different colours the 3D picture has, without the menus and texts over it. */
@@ -149,13 +154,19 @@ async function play() {
       if (!answers) errors.push("the server never answered the game");
       step("reloading");
       const kept = await saved(page);
-      if (!kept) throw new Error("the trip was not saved");
+      // a trip that cannot be read begins anew without a word, with the money every new trip has
+      await page.addInitScript((money) => {
+        const key = Object.keys(localStorage).find((k) => /^levisim\.char\..+\.save$/.test(k));
+        const save = JSON.parse(localStorage[key]);
+        save.stats.money = money;
+        localStorage[key] = JSON.stringify(save);
+      }, kept.money + 111);
       await page.reload();
       await page.waitForSelector(".title.show");
       step("going on with the saved trip");
       await intoTheGame(page);
       const before = await saved(page);
-      if (before.money !== kept.money) errors.push(`${at}: the money went from ${kept.money} to ${before.money}`);
+      if (before.money !== kept.money + 111) errors.push(`${at}: the saved ${kept.money + 111} € became ${before.money} €`);
       await page.keyboard.down("KeyW");
       let moved = 0;
       for (const end = Date.now() + WALK_MS; moved < WALK_M && Date.now() < end; ) {
@@ -192,5 +203,5 @@ try {
   await stopWorker();
 }
 for (const e of errors) console.log(`start-check: FAILED: ${e}`);
-if (!errors.length) console.log("start-check: OK");
+console.log(errors.length ? `start-check: the server said:\n${said}` : "start-check: OK");
 process.exit(errors.length ? 1 : 0);

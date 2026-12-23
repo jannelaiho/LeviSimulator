@@ -25,7 +25,7 @@ verdict() {
     printf 'result=%s\nlines<<%s\n' "$1" "$end"
     [[ $1 == pass ]] || {
       # What failed comes first: with many failures the details are cut, never the names.
-      grep -E '^(UNIT FAILED|TOOLS TEST FAILED|check\.sh: failed|main-check: |(art-shaders|start-check): .*FAILED)' "$log" | cut -c1-300 | head -n 20 || true
+      grep -E '^(UNIT FAILED|TOOLS TEST FAILED|check\.sh: failed|main-check: |art-shaders: .*FAILED|start-check: (FAILED|first try):)' "$log" | cut -c1-300 | head -n 20 || true
       grep -E '^FAIL|error TS[0-9]+|^npm (error|ERR!)' "$log" | cut -c1-300 | head -n 30 || true
     }
     printf '%s\n' "$end"

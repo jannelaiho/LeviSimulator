@@ -180,33 +180,42 @@ deploy_once() {
   return 1
 }
 
-# Prints what is wrong with the page players get, or nothing. $1 is the tag it should be; a page that names no release is not compared.
+# Prints what is wrong with the page players get, or nothing. $1 is the release it should be, $2 a folder for its files. The settings
+# screen names the release ("Version v1.0.99"), in one of the scripts that the page loads at once.
 page_fault() {
-  page=$(curl -fsS --max-time 20 "$live_url/") || { echo "$live_url does not answer"; return 0; }
+  page=$(curl -fsS --max-time 20 "$live_url/" 2>"$2/error") || { echo "$live_url does not answer ($(cat "$2/error"))"; return 0; }
   files=$(printf '%s\n' "$page" | grep -oE '(src|href)="/assets/[^"]+"' | cut -d'"' -f2 | sort -u) || true
   printf '%s\n' "$files" | grep -q '\.js$' || { echo 'the page asks for no script'; return 0; }
-  named=$(printf '%s\n' "$page" | sed -n 's/.*<meta name="release" content="\(v[0-9.]*\)[" ].*/\1/p' | head -n 1)
-  [ -z "$named" ] || [ "$named" = "$1" ] || { echo "the page is still that of $named"; return 0; }
+  : >"$2/scripts"
   for file in $files; do
-    type=$(curl -fsS --max-time 60 -o /dev/null -w '%{content_type}' "$live_url$file") || { echo "$file is missing"; return 0; }
+    type=$(curl -fsS --max-time 60 -o "$2/file" -w '%{content_type}' "$live_url$file" 2>"$2/error") ||
+      { echo "$file did not arrive ($(cat "$2/error"))"; return 0; }
     case "$file $type" in
-      *.js' '*javascript*|*.css' 'text/css*) ;;
+      *.js' '*javascript*) cat "$2/file" >>"$2/scripts" || { echo "$file could not be read"; return 0; } ;;
+      *.css' 'text/css*) ;;
       *.js' '*|*.css' '*) echo "$file came as ${type:-nothing}"; return 0 ;;
     esac
   done
-  [ "$(curl -fsS --max-time 20 "$live_url/api/health")" = ok ] || echo 'the server does not answer'
+  named=$(grep -aoE 'Version v[0-9]+\.[0-9]+\.[0-9]+' "$2/scripts" | head -n 1) || true
+  named=${named#Version }
+  [ -n "$named" ] || echo "auto-release: the live page does not say which release it is; it was not compared with $1" >&2
+  [ -z "$named" ] || [ "$named" = "$1" ] || { echo "the page is still that of $named"; return 0; }
+  health=$(curl -fsS --max-time 20 "$live_url/api/health" 2>"$2/error") || { echo "the server does not answer ($(cat "$2/error"))"; return 0; }
+  [ "$health" = ok ] || echo 'the server gives a wrong answer'
 }
 
 # A new version takes a moment to reach every Cloudflare location, so a fault counts only when it stays.
 page_works() {
   checks=${PAGE_CHECKS:-6}
+  looked=$(mktemp -d "${TMPDIR:-/tmp}/live-page.XXXXXX") || return 1
   while :; do
-    fault=$(page_fault "$1" 2>/dev/null)
-    [ -n "$fault" ] || return 0
+    fault=$(page_fault "$1" "$looked") || fault='it could not be looked at'
     checks=$((checks - 1))
-    [ "$checks" -gt 0 ] || break
+    [ -n "$fault" ] && [ "$checks" -gt 0 ] || break
     sleep "${PAGE_PAUSE:-15}"
   done
+  rm -rf "$looked"
+  [ -n "$fault" ] || return 0
   echo "auto-release: the live page of $1 is broken: $fault" >&2
   return 1
 }
@@ -223,6 +232,8 @@ deploy_newest() {
       echo "auto-release: $tag is live already"
       return 0
     fi
+    # Looking at the page takes a while, and "Go back a version" may have been pressed meanwhile.
+    stop_when_paused
     if deploy_once "$tag" && page_works "$tag"; then
       echo "auto-release: $tag is live"
       return 0
@@ -234,27 +245,32 @@ deploy_newest() {
 }
 
 storage_steps() {
-  github_retry "read the storage of $1" gh api -H 'Accept: application/vnd.github.raw+json' "repos/$repo/contents/game/wrangler.jsonc?ref=$1" |
+  gh api -H 'Accept: application/vnd.github.raw+json' "repos/$repo/contents/game/wrangler.jsonc?ref=$1" |
     sed -n 's/.*{ *"tag": *"\([^"]*\)".*/\1/p'
 }
 
-# Cloudflare refuses a version that does not know the newest storage step (a Durable Object migration) of the live one. What
-# cannot be read does not stop somebody who has to go back.
+# Cloudflare refuses a version that does not know the newest storage step (a Durable Object migration) of the live one, $1. What
+# cannot be read does not stop somebody who has to go back, and is asked for only once.
 storage_allows() {
-  newest=$(storage_steps "$1" | tail -n 1)
+  newest=
+  [ -z "$1" ] || newest=$(storage_steps "$1" | tail -n 1)
   steps=$(storage_steps "$2")
-  [ -z "$newest" ] || [ -z "$steps" ] || printf '%s\n' "$steps" | grep -Fxq -- "$newest"
+  [ -n "$newest" ] && [ -n "$steps" ] ||
+    { echo "auto-release: could not tell whether the server's storage allows $2; going on, and Cloudflare refuses it if not" >&2; return 0; }
+  printf '%s\n' "$steps" | grep -Fxq -- "$newest"
 }
 
 rollback() {
   tags=$(published_tags) || return 1
-  live=$(live_tag) || [ -n "$target" ] || return 1
-  if [ -z "$target" ]; then
+  if [ -n "$target" ]; then
+    live=$(GH_RETRY_SECONDS=0 live_tag) || live=
+  else
+    live=$(live_tag) || return 1
     target=$(printf '%s\n' "$tags" | grep -Fx -A1 -- "$live" | sed -n 2p)
     [ -n "$target" ] || fail "cannot tell which version was before ${live:-the live one}; name a version"
   fi
   printf '%s\n' "$tags" | grep -Fxq -- "$target" || fail "$target is not a published release"
-  [ -z "$live" ] || storage_allows "$live" "$target" ||
+  storage_allows "$live" "$target" ||
     fail "$target is from before a change of the server's storage that $live has, so Cloudflare would refuse it. Nothing was changed: name a newer version, or revert the fault on main"
   state='automatic releases are paused'
   pause || state="automatic releases are still ON: press Disable workflow at $release_page"

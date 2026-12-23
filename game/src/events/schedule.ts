@@ -179,9 +179,9 @@ export function dayPlan(day: number, P: Places): Happening[] {
     17,
     30,
   );
-  add("santa", "🎅", "Joulupukki visits", "at the village square", "kids queue, adults get judged", P.santa, 12, 13.5, 40);
   {
     const xm = season().xmas;
+    if (xm > 0) add("santa", "🎅", "Joulupukki visits", "at the village square", "kids queue, adults get judged", P.santa, 12, 13.5, 40);
     if (xm >= 0.75)
       add("santa", "🎅", "Joulupukki's evening round", "at the village square", "elves with gifts, the naughty list is out", P.santa, 17, 18.25, 40);
     if (xm >= 1) add("santa", "🎅", "Joulupukki's late round", "at the village square", "one more lap before the sleigh goes home", P.santa, 20, 21, 30);

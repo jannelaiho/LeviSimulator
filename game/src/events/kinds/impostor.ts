@@ -1,3 +1,4 @@
+import { season } from "../../season";
 import { registerKind } from "./registry";
 
 declare module "./registry" {
@@ -15,7 +16,7 @@ registerKind({
     at: true,
   },
   plan: ({ day, P, add, rnd }) => {
-    if (day >= 2 && rnd("impostor") < 0.35) {
+    if (season().xmas > 0 && day >= 2 && rnd("impostor") < 0.35) {
       const m0 = 14 + Math.floor(rnd("impostor", 1) * 8) * 0.25;
       add(
         "impostor",

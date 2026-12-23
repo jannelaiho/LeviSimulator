@@ -47,6 +47,7 @@ import {
   TOURS,
   type TourId,
 } from "./defs";
+import { tourWeatherBlock } from "../../../../game/src/weather/runtime";
 import { book, bookBlock, fmtLap, isOpen, priceOf, punchTicket, remember, returnTicket, toursOf, MEMORIES } from "./state";
 import { tourSites, type TourSites } from "./sites";
 import { pathAt, pathNear, type PathHit, type PathPt } from "./path";
@@ -1505,7 +1506,7 @@ export class ToursGlue {
         const s = this.o.getState();
         const t = toursOf(s);
         const a = this.engaged ? this.active : null;
-        const k = `${t.booked?.id ?? ""}:${t.booked?.sled ?? ""}:${a?.kind ?? ""}:${t.rideHome ? 1 : 0}:${Math.floor(hourOfDay(s))}:${Math.round(s.stats.money)}:${t.memories.length}`;
+        const k = `${t.booked?.id ?? ""}:${t.booked?.sled ?? ""}:${a?.kind ?? ""}:${t.rideHome ? 1 : 0}:${Math.floor(hourOfDay(s))}:${Math.round(s.stats.money)}:${t.memories.length}:${TOUR_IDS.map((id) => tourWeatherBlock(id) ?? "").join()}`;
         if (!full && k === key) return;
         key = k;
         let html = "";
@@ -1525,9 +1526,13 @@ export class ToursGlue {
         html += `<div class="ph-sec">Tours</div>`;
         const opts: { id: TourId; sled: boolean }[] = [];
         for (const id of TOUR_IDS) for (const sled of id === "aurora" ? [false, true] : [false]) opts.push({ id, sled });
+        const told = new Set<string>();
         opts.forEach((o, i) => {
           const d = TOURS[o.id];
           const why = a ? "On a tour already." : bookBlock(s, o.id, o.sled);
+          const weatherWhy = tourWeatherBlock(o.id);
+          const closed = !weatherWhy && !isOpen(s, o.id);
+          const news = !a && !t.booked && weatherWhy && !told.has(weatherWhy);
           const best = t.best[o.id];
           const bt =
             best === undefined
@@ -1538,7 +1543,11 @@ export class ToursGlue {
                   ? ` · best ${best.toFixed(1)} s`
                   : ` · best ${best}/100`;
           const nm = o.id === "aurora" ? `${d.name}, ${o.sled ? "snowmobile sled" : "minibus"}` : d.name;
-          html += `<button class="ph-row" data-i="${i}" ${why ? `disabled title="${esc(why)}"` : ""}><span></span><span class="n">${esc(nm)}<br><small style="opacity:.75">${hoursText(d)}${isOpen(s, o.id) ? "" : " · closed now"}${o.sled ? "" : esc(bt)}</small></span><span class="m">€${priceOf(o.id, o.sled)}</span></button>`;
+          if (news) {
+            told.add(weatherWhy);
+            html += `<div class="ph-card">${esc(weatherWhy)}</div>`;
+          }
+          html += `<button class="ph-row" data-i="${i}" ${why ? "disabled" : ""}><span></span><span class="n">${esc(nm)}<br><small style="opacity:.75">${hoursText(d)}${closed ? " · closed now" : ""}${o.sled ? "" : esc(bt)}</small></span><span class="m">€${priceOf(o.id, o.sled)}</span></button>`;
         });
         if (t.memories.length) {
           html += `<div class="ph-sec">Trip memories · ${t.memories.length}/${Object.keys(MEMORIES).length}</div>`;

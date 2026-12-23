@@ -80,6 +80,15 @@ ok(validState(row(0x7fffffff))?.[7] <= FLAGS_MAX, "server validState clamps flag
 
 const gunKinds = M.GUN_IDS;
 for (const id of gunKinds) {
+  const down = weaponToBits(id, false);
+  const up = weaponToBits(id, false, true);
+  ok(!weaponFromBits(down).aiming && weaponFromBits(up).aiming && weaponFromBits(up).id === id, `a friend reads whether the ${id} is aimed`);
+  ok(validState(row(up))?.[7] === up && up <= 0x1ffffff, `today's server and the oldest one pass an aimed ${id} on`);
+  ok(!weaponFromBits(up).throwing && !M.WEAPONS[id].throwable, `an aimed ${id} is never a throw, which is how an older client reads the bit`);
+}
+ok(weaponToBits("shovel", false, true) === weaponToBits("shovel", false), "only a gun is aimed");
+ok(!weaponFromBits(weaponToBits("bottle", true)).aiming && !weaponFromBits(M.THROW_BIT).aiming, "a thrown bottle and a bit without a gun are not aiming");
+for (const id of gunKinds) {
   const categories = Object.entries(M.CAT).filter(([, cat]) => cat.items.some(([kind]) => kind === id));
   ok(categories.length > 0, `${id} can be found in world loot`);
 }

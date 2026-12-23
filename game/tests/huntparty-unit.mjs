@@ -15,6 +15,7 @@ export { MooseHerd } from "./src/npc/moose.ts";
 export { Bears } from "./src/npc/bear.ts";
 export { NpcSystem } from "./src/npc/index.ts";
 export { NPC_KIND, validQuest, validNpcEntries, npcInRange, MODES, FX_NPCS, FX_CROWD, FX_BEARS, FX_ANIMALS, FX_HUNTERS } from "./src/net/protocol.ts";
+export { weaponFromBits } from "./src/combat/weapons.ts";
 export { BEASTS } from "./src/npc/beast/list.ts";
 export { installBeast } from "./src/npc/beast/data.ts";
 export { PerspectiveCamera } from "three";`,
@@ -246,6 +247,12 @@ const shoot = (p, kind, dmg = 6) => {
   const { room, lead, friend } = together();
   check(hunters(friend).length >= 2, "a friend can talk to the hunters another player walks with");
   check(hunters(lead).length === 0, "the leader has no copies of their own hunters");
+  const copies = [...friend.share.copies.values()].filter((c) => c.kind === m.NPC_KIND.hunter);
+  const guns = copies.map((c) => m.weaponFromBits(c.r.cur.flags)).filter((w) => w.id === "rifle");
+  check(
+    guns.length > 0 && guns.every((w) => !w.aiming) && copies.every((c) => c.locked),
+    "a joined party cannot be taken, and its hunters keep their rifles low",
+  );
   talk(friend);
   room.run(1);
   check(friend.hunt.party.leader === 1 && lead.hunt.party.size === 1, "talking to them joins the friend's party");

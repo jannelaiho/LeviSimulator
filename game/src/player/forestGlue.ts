@@ -101,9 +101,7 @@ export class ForestGlue {
     }
     const line = LINES[e];
     if (!line) return;
-    if (ONCE.has(e)) {
-      if (this.seen.has(e)) return;
-    }
+    if (ONCE.has(e) && (this.seen.has(e) || s.player.mode === "inside")) return;
     const now = performance.now() / 1000;
     const important = e === "makkara" || e === "lostHome" || e === "lostFollow" || e === "jayTheft";
     if (!important && now - this.toastT < 6) return;

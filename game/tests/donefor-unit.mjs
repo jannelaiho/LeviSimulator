@@ -122,6 +122,10 @@ try {
 const M = "0123456789ab";
 const link = (style, mark) => `![s](https://github.com/o/r/blob/pr-assets/pr/x/${sheetName(style, mark).replace(".jpg", "-d30028ccf8.jpg")}?raw=true)\n`;
 assert.equal(sheetsMissing(link("painted", M) + link("kunta", M), M), "");
+const plain = (style, mark) => `![sheet-${style}-of-${mark}](https://github.com/o/r/blob/pr-assets/pr/x/sheet-${style}-d30028ccf8.jpg?raw=true)\n`;
+assert.equal(sheetsMissing(plain("painted", M) + plain("kunta", M), M), "", "the mark is in the link's text");
+assert.equal(sheetsMissing(plain("painted", M) + plain("kunta", "ba9876543210"), M), "old");
+assert.equal(sheetsMissing(plain("painted", M) + plain("painted", M), M), "none", "one look twice is not both");
 assert.equal(sheetsMissing("", M), "none");
 assert.equal(sheetsMissing(link("painted", M), M), "none", "one look is not both");
 assert.equal(sheetsMissing(link("painted", M) + link("kunta", "ba9876543210"), M), "old");

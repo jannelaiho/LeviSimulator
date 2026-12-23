@@ -1,5 +1,6 @@
 // Suite preload (node --import ./preload.mjs): every page.goto() gets &room=$E2E_ROOM; every console.log line is prefixed with seconds since start.
 import { chromium, firefox, webkit } from "playwright";
+import { holdDraws } from "./helpers/holdDraws.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 const room = process.env.E2E_ROOM;
 const LOW = process.env.E2E_GFX === "low";
@@ -8,7 +9,7 @@ const AUDIO_ARGS = process.env.E2E_AUDIO === "null" ? ["--mute-audio", "--disabl
 const SOFTWARE = (process.env.E2E_RENDER ?? (process.platform === "darwin" ? "gpu" : "software")) === "software";
 const SCALE = SOFTWARE ? Number(process.env.E2E_SCALE ?? 0.5) : 0;
 const scaled = (drawnInSoftware, x) => (drawnInSoftware && SCALE > 0 ? [{ ...(x[0] ?? {}), deviceScaleFactor: SCALE }, ...x.slice(1)] : x);
-// Software WebGL spends ~90% of a frame drawing: a logic test draws only frames it asks for (window.__e2eDraw). E2E_DRAW=all draws every frame.
+// Software WebGL spends ~90% of a frame drawing: a logic test draws only frames it asks for (helpers/holdDraws.mjs). E2E_DRAW=all draws every frame.
 const DRAW_LESS = LOW && SOFTWARE && process.env.E2E_DRAW !== "all";
 const FRAME_SKIP = Number(process.env.E2E_FRAME_SKIP ?? (DRAW_LESS ? 1 : 3));
 
@@ -49,30 +50,6 @@ const noShadows = () => {
   });
 };
 
-const drawLess = () => {
-  let gfx;
-  window.__e2eDraw = 0;
-  Object.defineProperty(window, "__gfx", {
-    configurable: true,
-    get: () => gfx,
-    set(v) {
-      gfx = v;
-      // no shader warm-up either: it compiles every material in the background for frames that are never drawn
-      if (v.renderer) v.renderer.compileAsync = undefined;
-      const render = v.render.bind(v);
-      v.render = (scene, camera, outdoor) => {
-        if (window.__e2eDraw > 0 || window.__levi?.phone?.wantShot) {
-          if (window.__e2eDraw > 0) window.__e2eDraw--;
-          return render(scene, camera, outdoor);
-        }
-        // what three.js's render() would have updated, for the code that reads world matrices (bubbles, labels)
-        if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
-        if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
-      };
-    },
-  });
-};
-
 if (room) {
   const wrapPage = async (p, drawnInSoftware) => {
     if (p.__e2eWrapped) return p;
@@ -80,7 +57,7 @@ if (room) {
     if (LOW && FRAME_SKIP > 1) await p.addInitScript(capFrames, FRAME_SKIP);
     // not WebKit: it plays in real time as it is
     if (DRAW_LESS && drawnInSoftware) {
-      await p.addInitScript(drawLess);
+      await p.addInitScript(holdDraws);
       await p.addInitScript(noShadows);
     }
     // a test of the browser's own lock sets E2E_POINTER_LOCK=real

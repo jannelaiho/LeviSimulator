@@ -170,6 +170,7 @@ export interface SimState {
   soup?: import("../peasoup/simTypes").SoupState;
   ice?: import("./iceTypes").IceState;
   dips?: number;
+  greeted?: { day: number; lines: Record<string, string> };
   party?: import("./partyTypes").PartyState;
   crime?: import("./crimeTypes").CrimeState;
   pee?: import("./peeTypes").PeeState;

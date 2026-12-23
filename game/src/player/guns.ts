@@ -72,6 +72,7 @@ type BodyHit = { n: number; x: number; y: number; z: number; d: number };
 type ShotTally = { hits: string[]; people: boolean; police: boolean; deer: boolean; bear: boolean; reach: number };
 
 const V = new THREE.Vector3();
+const NO_FLARES: readonly THREE.Vector3[] = [];
 const D = new THREE.Vector3();
 const O = new THREE.Vector3();
 const M = new THREE.Vector3();
@@ -1049,8 +1050,8 @@ export class GunGlue {
     return "none";
   }
 
-  flarePoints(): THREE.Vector3[] {
-    return this.flares.map((f) => f.p);
+  flarePoints(): readonly THREE.Vector3[] {
+    return this.flares.length ? this.flares.map((f) => f.p) : NO_FLARES;
   }
 
   private launchFlare(from: THREE.Vector3, dir: THREE.Vector3, ghost: boolean): void {

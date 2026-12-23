@@ -41,6 +41,7 @@ const world = {
   isOnRoad: () => road,
   collide: () => false,
   liftPath: () => null,
+  venueNear: () => null,
 };
 const input = { forward: 0, right: 0, run: false, jump: false, jumpHeld: false, jumpCharge: false, jumpRelease: false, camYaw: 0 };
 const run = (s, commands) => step(s, input, commands, world, TICK);
@@ -116,7 +117,7 @@ driveOf(s).skis = { itemId: 1, label: "borrowed skis", kind: "normal" };
 ok(skisHoldLabel(s) === null, "on a street borrowed skis stay on the shoulder");
 
 const quiet = new Proxy({}, { get: () => () => null });
-registerBuiltinActions({ world, npcs: quiet, drive: quiet, events: quiet, interiors: quiet, openBooth: () => {} });
+registerBuiltinActions({ world, npcs: quiet, drive: quiet, events: { rules: quiet }, interiors: quiet, openBooth: () => {} });
 const pressC = (s, seconds, during = () => {}) => {
   const commands = [];
   const keys = new ActionKeys(commands);

@@ -797,7 +797,7 @@ export class DriveSystem {
       rode.seat = ride?.seat ?? 0;
       this.leftCab = !!cab;
     }
-    if (aboard !== was) {
+    if (aboard !== was || (ride && way.intoOther(rode.seat))) {
       if (this.leftCab) rode.seat = this.cabSeat = onRight(rode.car, aboard ? stood : p) ? 3 : 2;
       const seen = this.hasRode && !calmMotion() && !this.d.avatar.headless && !v?.flip && (aboard || p.mode === "walk");
       const blocked = (x: number, z: number) => this.d.world.collide(V3.set(x, p.y, z), CLIMB_ROOM_M);
@@ -1201,7 +1201,7 @@ export class DriveSystem {
     const shaky = this.patience.tick(!!this.net?.client.isOnline, paused ? 0 : dt);
     if (c && followRide(r, c, this.net?.remotes.map.get(r.driver)?.nick)) {
       this.rideLostT = 0;
-      if (this.net && !this.rideOutSent && this.cmds && !keepSeat(r, this.net)) {
+      if (this.net && !paused && !this.rideOutSent && this.cmds && !keepSeat(r, this.net)) {
         this.rideOutSent = true;
         this.cmds.push({ type: "drive", cmd: { a: "hopOut", why: "Somebody else got the seat first." } });
       }

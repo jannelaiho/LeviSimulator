@@ -171,6 +171,11 @@ export class ClimbIn {
     this.moving = this.active = false;
   }
 
+  /** Still on the way into another seat than this one. */
+  intoOther(seat: number): boolean {
+    return this.moving && !this.leaving && this.seat !== seat;
+  }
+
   /** False when nobody could have come this way: too far off, or no room beside the seat. No doors at all is a way in from any side. */
   start(c: Seated, doors: readonly Doorway[] | undefined, seat: number, who: Standing, leaving: boolean, blocked: (x: number, z: number) => boolean): boolean {
     this.stop();

@@ -879,12 +879,12 @@ export class RemotePlayer {
       sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
       fr.rate = 14;
     } else if (mode === "drive") {
-      carRidePose(tp, time, this.seed, 0, this.look.scale, VEHICLES[s.veh - 1] ?? null);
+      carRidePose(tp, time, this.seed, 0, this.look.scale, VEHICLES[s.veh - 1] ?? null, this.look.bulk);
     } else if (mode === "ride") {
       if (rideKind === "kicksled") {
         seatedPose(tp, time, this.seed, false);
         tp.crouch = 0.5;
-      } else carRidePose(tp, time, this.seed, rideSeat(s.vcol), this.look.scale, rideKind);
+      } else carRidePose(tp, time, this.seed, rideSeat(s.vcol), this.look.scale, rideKind, this.look.bulk);
       if (drunk > 0.4) {
         tp.shR = 2.4 + Math.sin(time * 5 + this.seed) * 0.4;
         tp.elbowR = 0.4;

@@ -151,6 +151,10 @@ export function readSky(sky: ArtSkyFrame): void {
   AIR.aurora = sky.aurora;
   AIR.auroraEvent = eventStrength(eventAurora.value);
   AIR.wind = sky.wind;
+  const { toMoon, toSun, moonUp } = sky.heavens;
+  AIR.moon.set(toMoon.x, toMoon.y, toMoon.z, moonUp);
+  AIR.moonSun.copy(toSun);
+  AIR.turn.setFromMatrix4(sky.heavens.turn);
   // the strongest live wind reaches 0.65: a real gale is a storm
   AIR.whiteout = smooth(drifting, 0.7, 0.95) * (1 - sky.blizzard);
   PLATE.uFall.value.set(sky.snow, AIR.storm * (1 - 0.5 * AIR.whiteout));

@@ -119,13 +119,19 @@ check(
 );
 check(m.ghostSpeed({ ...moving, d: [] }, 0) === 0, "an empty run does not move");
 
-const { M: F } = await loadFeature(`export { default as ghost } from "./src/ghost/ghost.feature.ts";`);
+const { M: F, storage } = await loadFeature(
+  `export { default as ghost } from "./src/ghost/ghost.feature.ts"; export { PerPiste } from "./src/ghost/perPiste.ts";`,
+);
 const plates = [];
 document.createElement = () => {
   const on = new Set();
   const el = {
     style: {},
     innerHTML: "",
+    isConnected: true,
+    replaceChildren() {},
+    querySelector: () => null,
+    after() {},
     setAttribute() {},
     append() {},
     remove() {},
@@ -168,6 +174,216 @@ skier.x = 300;
 play(0.1);
 skiTo(360);
 check(/^<b class="(ahead)?">/.test(plate.shows()), "the same piste again shows the gap to the ghost at once");
+
+const stored = (k) => JSON.parse(storage.getItem(`levisim.ghost.${k}`) ?? "{}");
+const times = () => Object.fromEntries(Object.entries(stored("v1")).map(([id, r]) => [id, r.t]));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const pistes = Array.from({ length: 44 }, (_, i) => line(`p${i}`, i * 1000, i * 1000 + 300));
+const hills = anything({ heightAt: (x) => 100000 - x * 0.3, features: { pistes } });
+const openTab = (id) => {
+  const player = { ...skier, x: 0, mode: "walk" };
+  const sent = [];
+  const served = {
+    "/ghost/index": { pistes: {} },
+    "/ghost": { rows: [[1, "Rival", best.time, "r1", 0]] },
+    "/ghost/run": { nick: "Rival", time: best.time, run: m.packRun(best) },
+  };
+  const call = async (method, path, body) => (method === "POST" ? (sent.push(`${body.p} ${body.t.toFixed(1)}`), { status: 200 }) : served[path]);
+  const link = { uploads: true, online: () => true, char: () => ({ id }), nick: () => id, call };
+  const extras = [];
+  const t = mountFeature(F.ghost, { player }, { own: { world: hills }, handles: { scores: { link, extras } } });
+  const ski = (i, step) => {
+    Object.assign(player, { x: i * 1000, mode: "ski" });
+    t.run(0.1);
+    while (player.x < i * 1000 + 290) {
+      player.x += step;
+      t.run(0.1);
+    }
+    player.mode = "walk";
+    t.run(0.1);
+  };
+  // opens the "Piste ghosts" page, the piste (listed once it has a run), and presses the first row that says `label`
+  const race = async (name, label) => {
+    const press = async (text) => {
+      const at = plates.findLastIndex((e) => e.textContent === text);
+      plates
+        .slice(0, at)
+        .findLast((e) => e.onclick)
+        .onclick();
+      await settle();
+    };
+    extras[0].render(document.createElement("div"));
+    await settle();
+    await press(name);
+    await press(label);
+  };
+  const plateText = plates.findLast((e) => e.className?.includes("ghost-plate"));
+  return { ski, sent, race, plate: () => plateText.shows(), handle: t.handle };
+};
+const settle = () => new Promise((done) => setTimeout(done, 0));
+const fresh = () => ["v1", "rival.v1", "sent.v1", "owner.v1"].forEach((k) => storage.removeItem(`levisim.ghost.${k}`));
+
+for (const [first, second] of [
+  [0, 1],
+  [1, 0],
+]) {
+  fresh();
+  const tabs = [openTab("aino"), openTab("bertta")];
+  tabs[first].ski(first, 2);
+  tabs[second].ski(second, 2);
+  tabs[first].ski(first + 2, 2);
+  await settle();
+  check(same(Object.keys(times()).sort(), ["p0", "p1", `p${first + 2}`].sort()), `both tabs keep their runs, tab ${first} first`);
+  check(stored("owner.v1").p0 === "aino" && stored("owner.v1").p1 === "bertta", "and each run its character");
+  check(same(Object.keys(stored("sent.v1")).sort(), ["aino/p0", "bertta/p1", `${first ? "bertta" : "aino"}/p${first + 2}`].sort()), "and what was sent");
+}
+
+fresh();
+let [a, b] = [openTab("aino"), openTab("bertta")];
+a.ski(0, 2);
+await settle();
+b.ski(0, 3);
+await settle();
+const fastest = times().p0;
+a.ski(0, 2.5);
+await settle();
+check(a.plate().includes(`best ${m.fmtTime(fastest)}`), "an open tab knows the faster run that another one saved");
+check(times().p0 === fastest && stored("owner.v1").p0 === "bertta", "the faster run on the same piste stays, with its character");
+check(a.sent.length === 1 && b.sent.length === 1, "a run that another tab beat is not sent");
+a.ski(0, 4);
+await settle();
+check(times().p0 < fastest && stored("owner.v1").p0 === "aino" && a.sent.length === 2, "a still faster one replaces it");
+check(Math.abs(openTab("aino").handle.book().p0.time - times().p0) < 1e-9, "the next visit races it");
+
+fresh();
+[a, b] = [openTab("aino"), openTab("bertta")];
+for (let i = 0; i < 44; i++) (i % 2 ? a : b).ski(i, 4);
+check(
+  same(
+    Object.keys(times()),
+    pistes.slice(4).map((p) => p.id),
+  ),
+  "two tabs together keep the forty newest pistes",
+);
+a.ski(4, 6);
+b.ski(0, 4);
+check(!!times().p4 && !times().p5 && !!times().p0, "an improved run counts as new");
+
+const { setItem } = storage;
+const { warn } = console;
+const whileFull = async (play) => {
+  // the small blocks still fit when the runs no longer do
+  storage.setItem = (k, v) => {
+    if (k === "levisim.ghost.v1") throw new Error("quota");
+    setItem(k, v);
+  };
+  console.warn = () => {};
+  await play();
+  storage.setItem = setItem;
+  console.warn = warn;
+};
+fresh();
+[a, b] = [openTab("aino"), openTab("bertta")];
+await whileFull(() => {
+  a.ski(0, 2);
+  a.ski(1, 4);
+});
+b.ski(0, 3);
+const kept = times().p0;
+a.ski(2, 2);
+await settle();
+check(times().p0 === kept && stored("owner.v1").p0 === "bertta", "a run that a full storage refused does not take back a faster one");
+check(!!times().p1 && !!times().p2 && stored("owner.v1").p1 === "aino", "it is written with the next one otherwise");
+
+fresh();
+storage.setItem("levisim.ghost.v1", m.stringifyBook({ p7: best }));
+[a, b] = [openTab("aino"), openTab("bertta")];
+b.ski(0, 2);
+await whileFull(async () => {
+  a.ski(0, 3);
+  a.ski(7, 0.5);
+  await settle();
+});
+check(stored("owner.v1").p0 === "bertta" && stored("owner.v1").p7 === "aino", "nor does it claim the older run that is still stored");
+
+await whileFull(async () => {
+  a.ski(0, 4);
+  await settle();
+});
+check(stored("owner.v1").p0 === "bertta" && a.sent.filter((x) => x.startsWith("p0 ")).length === 2, "but it is sent as this character's");
+
+fresh();
+const forty = Object.fromEntries(pistes.slice(0, 40).map((p) => [p.id, best]));
+storage.setItem("levisim.ghost.v1", m.stringifyBook(forty));
+a = openTab("aino");
+await whileFull(() => a.ski(41, 2));
+check(!!a.handle.book().p0 && !!times().p0, "and the oldest run is not forgotten for it");
+
+fresh();
+a = openTab("aino");
+a.ski(0, 2);
+await settle();
+const [stale, staleOwner] = ["v1", "owner.v1"].map((k) => storage.getItem(`levisim.ghost.${k}`));
+a.ski(0, 4);
+a.ski(1, 2);
+await settle();
+const mine = times();
+storage.setItem("levisim.ghost.v1", stale);
+storage.setItem("levisim.ghost.owner.v1", staleOwner);
+a.ski(2, 2);
+check(times().p0 === mine.p0 && times().p1 === mine.p1 && stored("owner.v1").p1 === "aino", "what a tab of an older version overwrote is written back");
+
+fresh();
+storage.setItem("levisim.ghost.rival.v1", JSON.stringify({ p3: "broken", p4: { id: "r0", nick: "Old", time: best.time, r: m.packRun(best) } }));
+[a, b] = [openTab("aino"), openTab("bertta")];
+a.ski(0, 2);
+b.ski(1, 2);
+a.ski(3, 2);
+check(!!times().p3, "a broken rival does not stop the run");
+await a.race("p0", "1. Rival");
+await b.race("p1", "1. Rival");
+check(same(Object.keys(stored("rival.v1")), ["p4", "p0", "p1"]), "the rivals chosen in two tabs are both kept");
+check(a.handle.rival("p0")?.nick === "Rival" && a.handle.rival("p4")?.nick === "Old", "and raced");
+await a.race("p0", "Your best");
+await b.race("p1", "1. Rival");
+check(same(Object.keys(stored("rival.v1")), ["p4", "p1"]), "one let go in a tab does not come back from the other");
+for (let i = 10; i < 18; i++) {
+  a.ski(i, 2);
+  await a.race(`p${i}`, "1. Rival");
+}
+check(Object.keys(stored("rival.v1")).length === 8 && !stored("rival.v1").p4, "eight are kept, the oldest go first");
+
+fresh();
+const old = m.parseBook(m.stringifyBook({ p5: best, p6: mk(25) }));
+storage.setItem("levisim.ghost.v1", m.stringifyBook(old));
+a = openTab("aino");
+check(same(a.handle.book(), old), "runs saved before owners were kept open as they are");
+a.ski(0, 2);
+check(same(m.parseBook(storage.getItem("levisim.ghost.v1")).p5, old.p5) && Object.keys(times()).join() === "p5,p6,p0", "and stay when a new one is saved");
+a.ski(5, 0.5);
+await settle();
+check(stored("owner.v1").p5 === "aino" && a.sent.some((x) => x.startsWith("p5 ")), "the first character to start there claims the run and sends it");
+
+const rivalsTab = () => new F.PerPiste({ key: "rivals", read: JSON.parse, text: JSON.stringify, max: 3 });
+storage.setItem("rivals", JSON.stringify({ x: "old", y: "old" }));
+[a, b] = [rivalsTab(), rivalsTab()];
+const pick = (tab, id, who) => {
+  tab.set(id, who);
+  tab.write();
+};
+pick(a, "x", undefined);
+pick(b, "y", "new");
+check(storage.getItem("rivals") === '{"y":"new"}', "a rival let go in one tab does not come back from another");
+pick(a, "y", "newer");
+b.refresh();
+check(b.get("y") === "newer", "the last choice on a piste counts in both");
+pick(a, "p", "1");
+pick(b, "q", "2");
+pick(a, "r", "3");
+check(storage.getItem("rivals") === '{"p":"1","q":"2","r":"3"}', "the oldest choice goes first");
+storage.removeItem("rivals");
+b.refresh();
+check(b.get("q") === "2", "emptied storage does not take away what the page knows");
 
 console.log(failures ? "SOME FAILED" : "ALL OK");
 process.exit(failures ? 1 : 0);

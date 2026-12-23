@@ -14,7 +14,7 @@ const TONGUE = [
   [0.035, 0.38],
   [0.001, 0.5],
 ] as const;
-/** Along the fire, towards the room, height, width, and how far into its own flicker it starts. */
+/** Along the fire, in towards the chimney, height, width, and how far into its own flicker it starts. */
 const TONGUES = {
   outer: [
     [-0.24, 0.1, 0.72, 1.05, 0],

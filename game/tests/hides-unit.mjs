@@ -29,6 +29,8 @@ for (const on of ["chair", "bench"])
   for (const which of [0, 1, 2]) {
     const layers = [];
     drawHide({ geo: (g) => layers.push(g) }, which, on);
+    const triangles = layers.reduce((n, g) => n + g.getIndex().count / 3, 0);
+    ok(triangles <= 300, `${on} hide ${which} stays light: a restaurant has thirty (${triangles} triangles)`);
     layers.forEach((g, layer) => {
       const name = `${on} hide ${which}, layer ${layer}`;
       const index = g.getIndex().array;
@@ -49,8 +51,11 @@ for (const on of ["chair", "bench"])
         c.fromBufferAttribute(pos, i2);
         volume += a.dot(b.cross(c)) / 6;
       }
-      const shut = edges.size === index.length && [...edges].every((e) => edges.has(e.split(">").reverse().join(">")));
-      ok(shut, `${name} has no holes and no side turned the wrong way`);
+      ok(edges.size === index.length, `${name} has no side turned the wrong way`);
+      if (layer === 0) {
+        const shut = [...edges].every((e) => edges.has(e.split(">").reverse().join(">")));
+        ok(shut, `${name} has no holes`);
+      }
       ok(volume > 0, `${name} faces outwards`);
       let clear = true;
       let above = true;

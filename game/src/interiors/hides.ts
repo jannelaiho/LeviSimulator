@@ -11,9 +11,7 @@ const OVER_BACK: Lie = [
   [0.21, 0.533],
   [0.17, 0.5],
   [0.156, 0.34],
-  [0.148, 0.19],
-  [0.125, 0.085],
-  [0.05, 0.05],
+  [0.115, 0.08],
   [-0.1, 0.05],
   [-0.215, 0.048],
   [-0.262, 0.01],
@@ -29,18 +27,18 @@ const ON_BENCH: Lie = [
 ];
 /** Half the width along the line, one row a hide: narrow neck, wide belly, and the legs that make the edge uneven. */
 const CUTS = [
-  [0.07, 0.17, 0.22, 0.2, 0.165, 0.185, 0.2, 0.17, 0.2, 0.165, 0.2, 0.225, 0.1],
-  [0.13, 0.215, 0.175, 0.22, 0.19, 0.155, 0.19, 0.2, 0.17, 0.2, 0.16, 0.215, 0.15],
-  [0.08, 0.15, 0.225, 0.185, 0.21, 0.17, 0.155, 0.195, 0.2, 0.155, 0.195, 0.2, 0.09],
+  [0.07, 0.17, 0.22, 0.2, 0.165, 0.185, 0.17, 0.165, 0.2, 0.225, 0.1],
+  [0.13, 0.215, 0.175, 0.22, 0.19, 0.155, 0.2, 0.2, 0.16, 0.215, 0.15],
+  [0.08, 0.15, 0.225, 0.185, 0.21, 0.17, 0.195, 0.155, 0.195, 0.2, 0.09],
 ];
 const COATS = [
   ["#d8d0c0", "#83786b"],
   ["#cfc6b6", "#5f564d"],
   ["#e6e0d4", "#b3a896"],
 ];
-const ACROSS = [-1, -0.55, 0, 0.55, 1];
+const ACROSS = [-1, -0.45, 0.45, 1];
 
-function hideShape(lie: Lie, cut: readonly number[], width: number, lift: number): THREE.BufferGeometry {
+function hideShape(lie: Lie, cut: readonly number[], width: number, lift: number, under: boolean): THREE.BufferGeometry {
   const spots: number[] = [];
   const faces: number[] = [];
   const row = ACROSS.length * 2;
@@ -62,7 +60,7 @@ function hideShape(lie: Lie, cut: readonly number[], width: number, lift: number
     const at = i * row;
     for (let j = 0; j < n - 1; j++) {
       quad(at + j, at + j + 1, at + row + j + 1, at + row + j);
-      quad(at + n + j, at + n + row + j, at + n + row + j + 1, at + n + j + 1);
+      if (under) quad(at + n + j, at + n + row + j, at + n + row + j + 1, at + n + j + 1);
     }
     quad(at, at + row, at + row + n, at + n);
     quad(at + n - 1, at + n * 2 - 1, at + row + n * 2 - 1, at + row + n - 1);
@@ -88,7 +86,7 @@ export function drawHide(b: GeoBag, which: number, on: "chair" | "bench" = "chai
   let layers = shapes.get(key);
   if (!layers) {
     const lie = on === "chair" ? OVER_BACK : ON_BENCH;
-    layers = [hideShape(lie, CUTS[k], 1, 0), hideShape(lie, [...CUTS[k]].reverse(), 0.6, 0.007)];
+    layers = [hideShape(lie, CUTS[k], 1, 0, true), hideShape(lie, [...CUTS[k]].reverse(), 0.6, 0.007, false)];
     shapes.set(key, layers);
   }
   layers.forEach((g, i) => b.geo(g, 0, 0, 0, COATS[k][i]));

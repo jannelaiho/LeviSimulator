@@ -3,6 +3,7 @@ import { buildPlaces } from "../events/places";
 import { lakeAt } from "../sim/iceField";
 import type { World } from "../types";
 import type { KeepClear } from "../world/keepClear";
+import { MARKET_R } from "../world/marketArea";
 import { spotTaken } from "../world/takenSpots";
 import { collideThin } from "../world/thinSolids";
 import { forestRegistry } from "../world/trees";
@@ -15,6 +16,7 @@ export type PitchWorld = World & {
 };
 
 const EVENT_SPOT_M = 9;
+const MARKET_MARGIN_M = 5;
 const BANK_M = 0.08;
 
 const _p = new THREE.Vector3();
@@ -34,11 +36,13 @@ function eventSpots(w: World): number[] {
 export function pitchGround(w: PitchWorld, live: boolean): PitchGround {
   const spots = live ? [] : eventSpots(w);
   const f = w.features;
+  const square = w.stats?.square;
   const place = live ? null : w.placement;
   return {
     open(x, z, r) {
       if (w.isOnRoad(x, z) || w.pisteAt(x, z) || lakeAt(f, x, z) || w.keepClear?.hit(x, z, r)) return false;
       if (!live && spotTaken(x, z, r)) return false;
+      if (!live && square && Math.hypot(x - square[0], z - square[1]) < MARKET_R + MARKET_MARGIN_M) return false;
       for (let i = 0; i < spots.length; i += 2) {
         const dx = spots[i] - x,
           dz = spots[i + 1] - z;

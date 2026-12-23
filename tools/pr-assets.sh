@@ -35,24 +35,37 @@ git -C "$root" check-ref-format --branch "$branch" >/dev/null || {
   echo "pr-assets: invalid branch name: $branch" >&2
   exit 2
 }
-tmp=$(mktemp -d)
-cleanup() { git -C "$root" worktree remove --force "$tmp/wt" 2>/dev/null || true; rm -rf "$tmp"; }
-trap cleanup EXIT
-git -C "$root" fetch -q origin pr-assets
-git -C "$root" worktree add -q --detach "$tmp/wt" origin/pr-assets
+# A repository of its own: a shallow or filtered fetch in this checkout would leave it shallow or partial for
+# good. It sits inside the git directory, with a copy of its config, so identity and credentials still apply.
+common=$(cd "$root" && cd "$(git rev-parse --git-common-dir)" && pwd)
+tmp=$(mktemp -d "$common/pr-assets.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+git init -q --bare "$tmp/repo"
+cp "$common/config" "$tmp/repo/config"
+git config --file "$tmp/repo/config" core.bare true
+assets() { GIT_INDEX_FILE="$tmp/index" git --git-dir="$tmp/repo" "$@"; }
+# Only the newest commit and its folder listings: the pictures themselves are never downloaded.
+latest() {
+  assets fetch -q --no-tags --depth 1 --filter=blob:none origin refs/heads/pr-assets
+  tip=$(assets rev-parse FETCH_HEAD)
+}
+latest
 attempt=1
 while :; do
-  mkdir -p "$tmp/wt/pr/$branch"
+  assets read-tree "$tip"
   for f in "$@"; do
-    cp "$f" "$tmp/wt/pr/$branch/"
+    blob=$(assets hash-object -w --no-filters --stdin <"$f")
+    assets update-index --add --cacheinfo 100644 "$blob" "pr/$branch/$(basename "$f")"
   done
-  git -C "$tmp/wt" add pr
-  if git -C "$tmp/wt" diff --cached --quiet; then
+  tree=$(assets write-tree --missing-ok)
+  head=$tip
+  if [ "$tree" = "$(assets rev-parse "$tip^{tree}")" ]; then
     echo "pr-assets: already on pr-assets, nothing to push" >&2
     break
   fi
-  git -C "$tmp/wt" commit -q -m "docs: add screenshots for $branch"
-  git -C "$tmp/wt" push -q origin HEAD:pr-assets && break
+  head=$(assets commit-tree "$tree" -p "$tip" -m "docs: add screenshots for $branch")
+  assets push -q origin "$head:refs/heads/pr-assets" && break
   if [ "$attempt" -gt 3 ]; then
     echo "pr-assets: push failed $attempt times, giving up" >&2
     exit 1
@@ -60,10 +73,9 @@ while :; do
   echo "pr-assets: push failed, retrying on the latest pr-assets ($attempt of 3)" >&2
   sleep "$attempt"
   attempt=$((attempt + 1))
-  git -C "$root" fetch -q origin pr-assets
-  git -C "$tmp/wt" reset -q --hard origin/pr-assets
+  latest
 done
-git -C "$tmp/wt" log -1 --format='%h %ae %s'
+assets log -1 --format='%h %ae %s' "$head"
 repo=$(git -C "$root" config remote.origin.url | sed -E 's#\.git/*$##; s#.*[/:]([^/:]+/[^/]+)$#\1#')
 for f in "$@"; do
   name=$(basename "$f")

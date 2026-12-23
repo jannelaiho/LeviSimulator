@@ -6,6 +6,7 @@ import type { RoadKind, VenueData, World } from "../types";
 import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
 import { shovelPose } from "../player/shovelPose";
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, tierDt, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
+import { skisOnShoulder } from "./equipment";
 import type { Brawl } from "./fight";
 import { bareLook, makeLook, type Outfit } from "./look";
 import { speak, takePart } from "./converse";
@@ -1909,10 +1910,7 @@ export class Pedestrians {
       pose.elbowR = 0.15;
       pose.armOutR = 0.1;
     } else if (p.carry) {
-      pose.skis = 2;
-      pose.shR = 0.35;
-      pose.elbowR = 2.2;
-      pose.armOutR = 0.25;
+      skisOnShoulder(pose);
     } else if (p.sled) {
       pose.sled = true;
       pose.shR = 0.25;
@@ -2000,10 +1998,7 @@ export class Pedestrians {
         idlePose(pose, c.time, calm ? 5 : s.variant, s.seed);
         if (s.drunk > 0) drunkOverlay(pose, s.drunk * 0.8, c.time, s.seed);
         if (s.skis) {
-          pose.skis = 2;
-          pose.shR = 0.35;
-          pose.elbowR = 2.2;
-          pose.armOutR = 0.25;
+          skisOnShoulder(pose);
           pose.cup = false;
         }
         if (lod < 2) this.company(s, pose, c.time);

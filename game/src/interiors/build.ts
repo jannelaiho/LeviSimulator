@@ -339,6 +339,18 @@ const clad =
   (c, p) =>
     c.b.as(finish, () => draw(c, p));
 
+/** Gives a beam that hangs down from its lamp an alpha that is gone at its far end. */
+function fadeOut(g: THREE.BufferGeometry, long: number): void {
+  const at = g.attributes.position,
+    col = g.attributes.color;
+  const faded = new Float32Array(at.count * 4);
+  for (let i = 0; i < at.count; i++) {
+    const left = Math.max(0, 1 + at.getY(i) / long);
+    faded.set([col.getX(i), col.getY(i), col.getZ(i), left ** 1.4 * 1.6], i * 4);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(faded, 4));
+}
+
 const PROPS: Record<string, PropFn> = {
   guitarAmp(c, p) {
     const b = c.b;
@@ -732,27 +744,39 @@ const PROPS: Record<string, PropFn> = {
     const bag = new GeoBag();
     const cols = ["#ff2fae", "#2fd6ff", "#9a4bff", "#36ff7a", "#ffd23a", "#ff5a2a"];
     const n = p.n ?? 6;
-    const cone = new THREE.CylinderGeometry(0.02, 0.6, 4.2, 10, 1, true);
-    cone.translate(0, -2.1, 0);
+    const y = p.y ?? 4;
+    const long = y * 1.12;
+    const cone = new THREE.CylinderGeometry(0.07, 0.09 + long * 0.075, long, 14, 5, true);
+    cone.translate(0, -long / 2, 0);
     const groups: THREE.Group[] = [];
-    for (let i = 0; i < n; i++) {
+    const lamp = (i: number): [number, number] => {
       const a = (i / n) * Math.PI * 2;
+      return [p.x + Math.cos(a) * 3.2, p.z + Math.sin(a) * 2.6];
+    };
+    for (let i = 0; i < n; i++) {
+      const [x, z] = lamp(i),
+        [x1, z1] = lamp(i + 1);
       bag.geo(cone, 0, 0, 0, cols[i % cols.length], "additive");
       const mesh = bag.build(mats());
+      for (const m of mesh.children) fadeOut((m as THREE.Mesh).geometry, long);
       const grp = new THREE.Group();
-      grp.position.set(p.x + Math.cos(a) * 3.2, p.y ?? 4, p.z + Math.sin(a) * 2.6);
+      grp.position.set(x, y - 0.3, z);
       grp.add(mesh);
       c.root.add(grp);
       groups.push(grp);
-      c.b.box(grp.position.x, grp.position.y - 0.25, grp.position.z, 0.25, 0.25, 0.25, "#222");
+      for (const up of [0, 0.16]) c.b.rod([x, y - 0.12 + up, z], [x1, y - 0.12 + up, z1], 0.025, "#8c9098");
+      c.b.sphere(x, y - 0.3, z, 0.15, "#1c1c20", 8);
     }
+    const atBack = groups.map((g) => Math.max(0, (p.z - g.position.z) / 2.6));
     c.geos.push(cone);
-    c.anims.push(({ lampT: t, beat }) => {
-      groups.forEach((g, i) => {
-        g.rotation.x = Math.sin(t * (0.7 + i * 0.13) + i) * 0.6;
-        g.rotation.z = Math.cos(t * (0.9 + i * 0.11) + i * 2) * 0.6;
-        g.visible = (Math.floor(t * 2) + i) % 4 !== 0 || beat > 0.5;
-      });
+    c.anims.push(({ lampT: t, bar }) => {
+      const beat = Math.floor(bar * 2);
+      for (let i = 0; i < groups.length; i++) {
+        const g = groups[i];
+        g.rotation.x = Math.sin(t * (0.7 + i * 0.13) + i) * (0.5 - 0.15 * atBack[i]) - 0.25 * atBack[i];
+        g.rotation.z = Math.cos(t * (0.9 + i * 0.11) + i * 2) * 0.5;
+        g.visible = (beat + i) % 4 !== 0;
+      }
     });
   },
   djBooth(c, p) {

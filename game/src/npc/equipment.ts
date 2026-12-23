@@ -29,17 +29,26 @@ export function skisOnShoulder(p: Pose): void {
   p.armOutR = 0.15;
   p.twistR = 0.2;
   p.fistR = CARRY_FIST;
+  p.shL = Math.min(p.shL, 0.6);
+  p.elbowL = Math.min(p.elbowL, 0.6);
+  p.armOutL = Math.min(p.armOutL, 0.22);
+  p.twistL = Math.min(p.twistL, 0.15);
 }
 
-export function boardOnShoulder(p: Pose): void {
+const BUSY_FIST = 0.1;
+export const freeHandBusy = (p: Pose): void => {
+  if (p.skis === 2) p.fistL = Math.max(p.fistL, BUSY_FIST);
+};
+
+export function boardUnderArm(p: Pose): void {
   p.skis = 0;
   p.poles = false;
   p.board = false;
   p.boardCarry = true;
-  p.shR = 0.55;
-  p.elbowR = 2.2;
-  p.armOutR = 0.28;
-  p.twistR = 0.45;
+  p.shR = -0.04;
+  p.elbowR = 0.16;
+  p.armOutR = 0.2;
+  p.twistR = 0;
   p.fistR = CARRY_FIST;
 }
 
@@ -56,7 +65,7 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
   if (carried) {
     bootsOnly(p);
     p.xc = false;
-    if (board) boardOnShoulder(p);
+    if (board) boardUnderArm(p);
     else skisOnShoulder(p);
   } else if (board) {
     p.skis = 0;

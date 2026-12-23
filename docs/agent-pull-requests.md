@@ -125,7 +125,7 @@ with its own data; run it again with `-f action=delete` to remove it. A preview 
 - An open issue titled "main is broken: …" means the checks fail on `main` itself, usually because two merges that each
   passed alone fail together (the `Check main` workflow files it and closes it). A red T0 with the same failure is not
   your branch's fault: fix that issue first, or wait for its fix and merge `main` in again.
-- "main was not checked" means downloads kept failing: `Check main` had no verdict three times in a row, so nothing was released.
+- "main was not released" means that `Check main` ended without a result, mostly because downloads failed three times in a row.
   Start it again once they work (`gh workflow run main-check.yml --ref main`); the issue closes itself.
 - Code is reviewed by someone who did not write it, with the `review` skill, before it is merged. An authoring
   agent delegates to an independent review agent and never reviews its own work. Fix blocking findings and review

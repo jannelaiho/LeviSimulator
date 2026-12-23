@@ -3,7 +3,7 @@ name: Check main
 # Two pull requests that each passed T0 alone can fail together, so the same checks run on main after a merge. When they
 # fail, tools/main-check-report.sh files one urgent issue naming the check and the merges since main last passed, and closes
 # it when main passes again. A run without a verdict, because a download failed, starts a new check by itself: three in all, and
-# then an issue says that main was not checked.
+# then an issue says that main was not released.
 # The merge workflow dispatches this after a label merge: a push made with the workflow token starts no workflow.
 # The repository is public, so these minutes are free (about 14 min a run, in six jobs side by side); if it ever goes private they count against the
 # 2,000 min/month Free quota.
@@ -126,6 +126,7 @@ jobs:
       issues: write
     outputs:
       start: ${{ steps.start.outcome }}
+      told: ${{ steps.told.outcome }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -135,7 +136,8 @@ jobs:
         run: sh tools/auto-release.sh start "$GITHUB_SHA" --confirm
         env:
           GH_TOKEN: ${{ github.token }}
-      - if: failure()
+      - id: told
+        if: failure()
         run: sh tools/auto-release.sh report fail --confirm
         env:
           GH_TOKEN: ${{ github.token }}
@@ -143,38 +145,77 @@ jobs:
 
   # No verdict, or a pass whose release job broke before it could start the release. A failed check never comes here. It starts
   # a new run and does not repeat this one: that would check an old commit, and throw out the newer one that waits.
+  # This job and the next name no action: a runner downloads every named one before the first step, and that may be what fails.
   again:
-    needs: [join, report, release]
+    needs: [join, check, report, release]
     if: >-
       ${{ !cancelled() && needs.join.result != 'skipped' && (needs.join.outputs.result == '' ||
-      (needs.join.outputs.result == 'pass' && needs.release.outputs.start != 'success' && needs.release.outputs.start != 'failure')) }}
+      (needs.join.outputs.result == 'pass' && needs.check.result == 'success' &&
+      needs.release.outputs.start != 'success' && needs.release.outputs.start != 'failure')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
-      contents: read
       actions: write
-      issues: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      TRY: ${{ inputs.try || '1' }}
     steps:
-      # Without a checkout, which may be the very download that fails.
       - name: Wait, then check main again
-        if: env.TRY < 3
         run: |
-          [ "$TRY" = 1 ] && sleep 60 || sleep 300
+          case "$TRY" in
+            1) sleep 60 ;;
+            2) sleep 300 ;;
+            *) echo 'This was the last try.'; exit 1 ;;
+          esac
           for pause in 15 30 60 0; do
             gh workflow run main-check.yml --repo "$GITHUB_REPOSITORY" --ref main -f try="$((TRY + 1))" && exit 0
             sleep "$pause"
           done
           exit 1
-      - if: ${{ !cancelled() && (failure() || !(env.TRY < 3)) }}
-        uses: actions/checkout@v7
-        with:
-          sparse-checkout: tools
-          persist-credentials: false
-      - name: File an issue that main was not checked
-        if: ${{ !cancelled() && (failure() || !(env.TRY < 3)) }}
-        run: >-
-          sh tools/main-check-report.sh unchecked --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
-          --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --confirm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRY: ${{ inputs.try || '1' }}
+
+  # Nothing is released and nobody was told: no new try, or a result whose own report broke. When only the "check" job broke, a
+  # new try could not help, since its failure outweighs a later pass. tools/main-check-report.sh closes the issue by its first line.
+  tell:
+    needs: [join, check, report, release, again]
+    if: >-
+      ${{ !cancelled() && needs.join.result != 'skipped' && (
+      (needs.again.result != 'success' && needs.again.result != 'skipped') ||
+      (needs.join.outputs.result == 'fail' && needs.report.result != 'success') ||
+      (needs.join.outputs.result == 'pass' && needs.check.result != 'success') ||
+      (needs.release.outputs.start == 'failure' && needs.release.outputs.told != 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      issues: write
+    steps:
+      - name: File an issue that main was not released
+        run: |
+          marker='<!-- main not released -->'
+          body=$(printf '%s\n' "$marker" '## Problem' '' \
+            'The check of `main` ended without a release and without another report: downloads kept failing, or GitHub did. Nothing new goes live until a check of `main` ends.' '' \
+            "[Run log]($RUN_URL) for $GITHUB_SHA" '' '## Spec' '' \
+            '- **Goal:** `main` is checked and released again.' \
+            '- Read in the log which job broke. Once downloads work, start the check: `gh workflow run main-check.yml --ref main`.' \
+            '- This issue closes itself when a check of `main` has a result.')
+          open_issue() {
+            gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+              --jq "[.[] | select((.body // \"\") | startswith(\"$marker\")) | .number][0] // empty"
+          }
+          file_issue() {
+            known=$(open_issue) || return 1
+            [ -z "$known" ] || { echo "Issue #$known is open already."; return 0; }
+            known=$(gh api "repos/$GITHUB_REPOSITORY/issues" -f title='main was not released' -f type=Bug -f body="$body" --jq .number) ||
+              return 1
+            echo "Filed issue #$known."
+            printf '{"issue_field_values":[{"field_id":50993446,"value":"Urgent"}]}' |
+              gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$known/issue-field-values" --input - >/dev/null ||
+              echo '::warning::The issue has no priority.'
+          }
+          for pause in 15 60 300 600 0; do
+            file_issue && exit 0
+            sleep "$pause"
+          done
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

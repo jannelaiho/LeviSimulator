@@ -6,11 +6,11 @@ usage() {
 Tell people when main breaks, with one issue that closes itself when main passes again.
 
 Usage:
-  tools/main-check-report.sh pass|fail|unchecked --repo OWNER/REPO --sha SHA --run-url URL [--lines TEXT] --confirm
+  tools/main-check-report.sh pass|fail --repo OWNER/REPO --sha SHA --run-url URL [--lines TEXT] --confirm
 
 The "Check main" workflow runs it after the checks. fail files one urgent bug that names the failing checks (TEXT, the failure
 lines of tools/check.sh) and the merges since main last passed; while that issue is open it files no other. pass closes it.
-unchecked files one urgent issue that main was not checked or not released, because downloads kept failing; pass and fail close it.
+Both close the issue "main was not released", which the workflow files itself when a run ends without a result.
 EOF
 }
 
@@ -24,7 +24,7 @@ GH_LIST_WHO=main-check
 
 result=${1:-}
 case "$result" in
-  pass|fail|unchecked) shift ;;
+  pass|fail) shift ;;
   -h|--help) usage; exit 0 ;;
   *) usage >&2; exit 2 ;;
 esac
@@ -48,10 +48,7 @@ done
 case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
 [ -n "$sha" ] || fail "--sha is required"
 
-broken_marker='<!-- main check -->'
-unchecked_marker='<!-- main not checked -->'
-marker=$broken_marker
-[ "$result" != unchecked ] || marker=$unchecked_marker
+marker='<!-- main check -->'
 open_reports() {
   reports=$(gh_list_once "repos/$repo/issues?state=open&per_page=100") || return 1
   printf '%s\n' "$reports" | jq -r --arg m "$1" \
@@ -68,10 +65,8 @@ close_reports() {
 }
 
 unclosed=
-if [ "$result" != unchecked ]; then
-  unchecked=$(github_retry 'read the open issues' open_reports "$unchecked_marker") &&
-    close_reports "$unchecked" "main was checked again at $sha: $result." || unclosed=true
-fi
+unreleased=$(github_retry 'read the open issues' open_reports '<!-- main not released -->') &&
+  close_reports "$unreleased" "main was checked again at $sha: $result." || unclosed=true
 if [ "$result" = pass ]; then
   close_reports "$known" "main passes again at $sha." || exit 2
   [ -z "$unclosed" ] || exit 2
@@ -79,7 +74,7 @@ if [ "$result" = pass ]; then
 fi
 
 if [ -n "$known" ]; then
-  printf 'main-check: main is still %s; issue #%s is already open\n' "$([ "$result" = fail ] && echo broken || echo unchecked)" "$(printf '%s' "$known" | tr '\n' ' ')"
+  printf 'main-check: main is still broken; issue #%s is already open\n' "$(printf '%s' "$known" | tr '\n' ' ')"
   [ -z "$unclosed" ] || exit 2
   exit 0
 fi
@@ -101,11 +96,6 @@ title="main is broken: $(printf '%s\n' "$lines" | sed -n 's/^UNIT FAILED: *//p; 
 [ "$title" != 'main is broken: ' ] || title='main is broken'
 body=$(printf '%s\n## Problem\n\nThe checks fail on `main`, so every branch that merges `main` in fails too.\n\n```\n%s\n```\n\n[Run log](%s)\n\nMerged since `main` last passed, newest first:\n\n%s\n\n## Spec\n\n- **Goal:** `sh tools/check.sh` passes on `main` again.\n- Two merges that each passed alone can fail together. Fix forward, or revert the merge that broke it.\n- This issue closes itself when `main` passes.' \
   "$marker" "$lines" "$run_url" "$merges")
-if [ "$result" = unchecked ]; then
-  title='main was not checked'
-  body=$(printf '%s\n## Problem\n\nThe check of `main` was tried several times, and each time a download or a machine failed before it could say whether `main` works, or before it could start the release. Nothing new goes live until a check ends.\n\n[Run log](%s)\n\nMerged since `main` last passed, newest first:\n\n%s\n\n## Spec\n\n- **Goal:** `main` is checked and released again.\n- Read in the log what could not be downloaded. If it works again, start the check: `gh workflow run main-check.yml --ref main`.\n- This issue closes itself when a check of `main` ends.' \
-    "$marker" "$run_url" "$merges")
-fi
 
 # One attempt, for github_retry: an attempt whose answer was lost may have filed the issue.
 file_report() {

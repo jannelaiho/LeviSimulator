@@ -51,6 +51,7 @@ export default async ({ A, lib }) => {
   const until = Date.now() + MINUTES * 60000;
   for (let round = 1; Date.now() < until; round++)
     for (const [part, play] of Object.entries(parts)) {
+      if (Date.now() > until) break;
       await hands.vitals();
       const end = await play().catch((e) => `FAILED ${e.message.slice(0, 200)}`);
       const { frame, script, shapes, pictures, elements } = await hands.vitals();

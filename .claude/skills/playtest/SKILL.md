@@ -30,7 +30,8 @@ setsid nohup tools/run-e2e.sh --players 2 --webkit --gfx full --as "phone+painte
 | `4-friends` | an invitation refused and one accepted | pictures, what each player reads |
 | `5-mixed` | eight minutes of everything | script time and memory, part by part |
 
-Each result lands in `$D/NAME.out`, films and recordings in `$D/out/playtest`, pictures in `$D/out/shots`. For a special
+Each result lands in `$D/NAME.out`, films and recordings in `$D/out/playtest`, pictures in `$D/out/shots`. A part that
+breaks off says `failed` and keeps what it had. A changed helper needs a new run, a changed step file does not. For a special
 day add `--clock 2026-12-31T21:50:00Z`.
 
 ## 3. Look and listen

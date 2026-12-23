@@ -21,9 +21,9 @@ async function arrive(page, address, lib, seen) {
   await sleep(8000);
   await picture("openingFilm");
   await lib.skipIntro(page);
-  await lib.until(page, () => window.__levi.state.interior?.id === "airport", null, 60000);
 
   const hands = await lib.thumbs(page);
+  await hands.sees("the airport", () => window.__levi.state.interior?.id === "airport", 60);
   await hands.vitals();
   for (const spot of AIRPORT_WALK) await hands.walk(spot);
   await picture("airport");
@@ -35,7 +35,7 @@ async function arrive(page, address, lib, seen) {
   seen.busFilm = await hands.film("arrival-bus", { seconds: 20, fps: 1 });
 
   await hands.act("Enter", 60);
-  await lib.until(page, () => !!window.__levi.state.interior, null, 10000);
+  await hands.sees("the hotel", () => !!window.__levi.state.interior);
   await sleep(1500);
   await hands.walk({ x: 0, z: -1.9 });
   await hands.act("Check in");
@@ -60,7 +60,7 @@ export default async ({ A, browser, lib }) => {
   try {
     return await arrive(page, address.toString(), lib, seen);
   } catch (e) {
-    return { failed: e.message, where: await lib.shot(page, "arrival-failed", 60000), seen };
+    return { failed: e.stack, errors: lib.realErrors(page), where: await lib.shot(page, "arrival-failed", 60000), seen };
   } finally {
     await context.close();
   }

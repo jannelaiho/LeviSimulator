@@ -13,6 +13,7 @@ export function installFilmClock() {
   const film = { on: false, t: 0, offset: 0, lengths: [], script: [] };
   let frames = [];
   let timers = [];
+  const handedOver = new Map();
   let ids = FILM_IDS;
   let cost = 0;
   let last = 0;
@@ -41,8 +42,8 @@ export function installFilmClock() {
   performance.now = () => (film.on ? film.t : now() + film.offset);
   window.requestAnimationFrame = (f) => (film.on ? queue(f) : raf((t) => (film.on ? queue(f) : timed(f)(t))));
   window.cancelAnimationFrame = (id) => {
-    if (id > FILM_IDS) frames = frames.filter(([i]) => i !== id);
-    else caf(id);
+    frames = frames.filter(([i]) => i !== id);
+    caf(handedOver.get(id) ?? id);
   };
   window.setTimeout = (f, ms = 0, ...args) => {
     if (!film.on || typeof f !== "function") return later(f, ms, ...args);
@@ -50,8 +51,8 @@ export function installFilmClock() {
     return ids;
   };
   window.clearTimeout = (id) => {
-    if (id > FILM_IDS) timers = timers.filter((q) => q.id !== id);
-    else forget(id);
+    timers = timers.filter((q) => q.id !== id);
+    forget(handedOver.get(id) ?? id);
   };
 
   film.start = () => {
@@ -61,8 +62,9 @@ export function installFilmClock() {
   film.stop = () => {
     film.offset = film.t - now();
     film.on = false;
-    for (const [, f] of frames) raf(timed(f));
-    for (const { at, f, args } of timers) later(f, Math.max(0, at - film.t), ...args);
+    handedOver.clear();
+    for (const [id, f] of frames) handedOver.set(id, raf(timed(f)));
+    for (const { id, at, f, args } of timers) handedOver.set(id, later(f, Math.max(0, at - film.t), ...args));
     frames = [];
     timers = [];
   };

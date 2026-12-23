@@ -1,14 +1,12 @@
 // Plays a phone page as a person does, for step files and one-off scripts: lib.thumbs(page) (docs/agent-testing-run.md).
 import fs from "node:fs";
 import path from "node:path";
-import { OUT, sleep, syntheticFinger } from "../lib.mjs";
+import { OUT, sleep, syntheticFinger, until } from "../lib.mjs";
+import { listenTo } from "./listen.mjs";
 import { toasts } from "./play.mjs";
 import { installFilmClock, installRecorder, installThumbs } from "./thumbsPage.mjs";
 
 const SIM_HZ = 60;
-const CLICK = 14000;
-const LOUDNESS_S = 0.25;
-
 const wav = (pcm, rate) => {
   const head = Buffer.alloc(44);
   head.write("RIFF", 0);
@@ -25,18 +23,6 @@ const wav = (pcm, rate) => {
   head.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([head, pcm]);
 };
-
-/** Loudness in dB for every quarter of a second, and how many times the sound jumps as a click does. */
-export function listenTo(samples, rate) {
-  const step = Math.round(rate * LOUDNESS_S);
-  const loudness = [];
-  for (let i = 0; i + step <= samples.length; i += step) {
-    const power = samples.subarray(i, i + step).reduce((sum, v) => sum + (v / 32768) ** 2, 0) / step;
-    loudness.push(Math.round(10 * Math.log10(power + 1e-10)));
-  }
-  const clicks = samples.reduce((n, v, i) => n + (i > 0 && Math.abs(v - samples[i - 1]) > CLICK ? 1 : 0), 0);
-  return { loudness: loudness.join(" "), clicks };
-}
 
 async function contactSheet(page, frames, { fps, cols, width }) {
   const paper = await page.context().browser().newPage();
@@ -81,18 +67,20 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
   const hands = {
     /** Walks round walls to a point with the stick, turning the camera with the other thumb. `wait: false` returns at once. */
     async walk({ x, z }, { stop = 1, push = 1, camera = true, seconds = 60, wait = true } = {}) {
-      const line = await page.evaluate(
+      const { points, short } = await page.evaluate(
         ([x, z, stop]) => {
           const { walk } = window.__play;
           walk.to = [x, z];
           walk.stop = stop;
           walk.plan();
-          return walk.points;
+          return { points: walk.points, short: walk.short };
         },
         [x, z, stop],
       );
-      await page.evaluate(([line, how]) => window.__thumbs.walk(line, how), [line, { stop, push, camera }]);
-      return wait ? finish(seconds) : "walking";
+      await page.evaluate(([line, how]) => window.__thumbs.walk(line, how), [points, { stop, push, camera }]);
+      if (!wait) return "walking";
+      const end = await finish(seconds);
+      return end === "there" && short ? `ended ${short.toFixed(1)} m short` : end;
     },
     /** Skis, or drives what the player sits in, along [x, z] points; `top` is in m/s. */
     async ride(line, { top = 13, seconds = 60, wait = true } = {}) {
@@ -106,6 +94,10 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
         window.__thumbs.done("stopped");
         return end;
       }),
+    /** Waits until `condition` holds in the page, and throws what did not happen when it never does. */
+    async sees(what, condition, seconds = 10) {
+      if (!(await until(page, condition, null, seconds * 1000))) throw new Error(`${what}: did not happen in ${seconds} s`);
+    },
     /** Brakes to a stop and gets out of the car. */
     async getOut() {
       await page.evaluate(() => window.__thumbs.brake());
@@ -141,7 +133,7 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
         const { memory } = window.__gfx.renderer.info;
         const seen = {
           frames: lengths.length,
-          frame: { half: at(lengths, 0.5), slowest1in100: at(lengths, 0.99) },
+          frame: { half: at(lengths, 0.5), slowest1in100: at(lengths, 0.99), worst: at(lengths, 1) },
           script: { half: at(script, 0.5), slowest1in100: at(script, 0.99), worst: at(script, 1), over50: script.filter((v) => v > 50).length },
           shapes: memory.geometries,
           pictures: memory.textures,

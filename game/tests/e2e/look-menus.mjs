@@ -1,5 +1,6 @@
 // Menu pictures: every common menu and HUD state, on desktop and phone, in every art style players can pick, with the layout faults of each.
-//   sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs <out dir> [--style today|<id>]... [--device desktop|phone]... [--only state]... [--base url] [--webkit]
+//   sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs <out dir> [--style today|<id>]... [--device desktop|phone]... [--only state]... [--film state]... [--base url] [--webkit]
+// --film shows how that menu opens and closes, in <style>/<device>-<state>-film.jpg, and takes no picture that --only does not name.
 // --webkit takes them in Safari's engine, to set beside a run without it. Without --base it builds the game and serves it offline itself. Writes <style>/<device>-<state>.jpg, index.html and report.md.
 // Exits 1 when a state could not be opened or the page logged an error; layout faults alone do not fail the run.
 import { spawn } from "node:child_process";
@@ -12,6 +13,7 @@ import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { GPU_ARGS, SOFTWARE, realErrors, setClock, skipIntro, startNew, suppressDraws, until, waitTitle, watchErrors } from "./lib.mjs";
 import { auditLayout } from "./look-menus-audit.mjs";
 import { screenStates } from "./look-menus-screens.mjs";
+import { filmMenu } from "./look-menus-film.mjs";
 
 const GAME = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const DEVICES = {
@@ -34,6 +36,7 @@ const { values: opt, positionals } = parseArgs({
     style: { type: "string", multiple: true },
     device: { type: "string", multiple: true },
     only: { type: "string", multiple: true },
+    film: { type: "string", multiple: true, default: [] },
     base: { type: "string" },
     webkit: { type: "boolean" },
   },
@@ -60,10 +63,8 @@ async function serve() {
 
 const key = (page, code, type) =>
   page.evaluate(([code, type]) => void document.body.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true })), [code, type]);
-const openGear = async (page) => {
-  await page.locator(".tc .tc-menu").tap({ timeout: 10000 });
-  await page.locator(".tc-top .b", { hasText: "Gear and emotes" }).tap({ timeout: 5000 });
-};
+const openTouchMenu = (page) => page.locator(".tc .tc-menu").tap({ timeout: 10000 });
+const openGear = (page) => page.locator(".tc-top .b", { hasText: "Gear and emotes" }).tap({ timeout: 5000 });
 const press = async (page, code) => {
   await key(page, code, "keydown");
   await key(page, code, "keyup");
@@ -118,7 +119,7 @@ const leaveVehicle = async (page) => {
 };
 const driving = (page) => page.evaluate(() => window.__levi.state.player.mode !== "walk");
 
-// every state closes itself, so one that fails does not spoil the next
+// every state closes itself, so one that fails does not spoil the next; `before` is what must be up before the menu itself opens
 function playStates(phone) {
   const act = async (page, selector, code) => (phone ? page.locator(selector).tap({ timeout: 10000 }) : press(page, code));
   return [
@@ -126,11 +127,12 @@ function playStates(phone) {
     { name: "map", open: (p) => press(p, "KeyM"), is: shown(".map2"), close: (p) => press(p, "KeyM") },
     {
       name: "map-legend",
-      // open already on a desktop, shut on a phone
-      open: async (p) => {
+      before: async (p) => {
         await press(p, "KeyM");
-        if (!(await shown(".map2-legend.show")(p))) await click(p, ".map2-keybtn");
+        // open already on a desktop, shut on a phone
+        if (await shown(".map2-legend.show")(p)) await click(p, ".map2-keybtn");
       },
+      open: (p) => click(p, ".map2-keybtn"),
       is: shown(".map2-legend.show"),
       close: (p) => press(p, "KeyM"),
     },
@@ -175,16 +177,17 @@ function playStates(phone) {
     })),
     {
       name: "guide-entry",
-      open: async (p) => {
+      before: async (p) => {
         const opened = await p.evaluate(() => window.__levi.setup.app("guide"));
         if (opened !== true) throw new Error(opened);
-        await p.evaluate(() => document.querySelector('[data-g="lesson"]').click());
       },
+      open: (p) => click(p, '[data-g="lesson"]'),
       is: shown(".ph.show .gd-acts"),
       close: (p) => p.evaluate(() => void window.__levi.setup.closeApp()),
     },
     {
       name: "wheel",
+      before: phone ? openTouchMenu : undefined,
       open: (p) => (phone ? openGear(p) : key(p, "Tab", "keydown")),
       is: marked("wheel-open"),
       close: async (p) => (phone ? press(p, "Escape") : key(p, "Tab", "keyup")),
@@ -193,7 +196,7 @@ function playStates(phone) {
       ? [
           {
             name: "touch-menu",
-            open: (p) => p.locator(".tc .tc-menu").tap({ timeout: 10000 }),
+            open: openTouchMenu,
             is: marked("tc-menu-open"),
             close: (p) => p.locator(".tc .tc-menu").tap(),
           },
@@ -233,9 +236,13 @@ function playStates(phone) {
 const STATES = ["title", "creator", "title-saved", ...new Set([...playStates(false), ...playStates(true)].map((s) => s.name))];
 const unknown = opt.only?.filter((name) => !STATES.includes(name)) ?? [];
 if (unknown.length) console.error(`no state called ${unknown.join(", ")}: ${STATES.join(", ")}`);
-if (!out || unknown.length || styles.some((s) => s !== "today" && !styleIds.includes(s)) || devices.some((d) => !(d in DEVICES))) {
+// what is drawn in the 3D view does not stand still while the pictures are taken
+const FILMS = [...new Set(devices.flatMap((d) => playStates(d === "phone").filter((s) => s.open && !s.world)).map((s) => s.name))];
+const unfilmed = opt.film.filter((name) => !FILMS.includes(name));
+if (unfilmed.length) console.error(`no film of ${unfilmed.join(", ")} on ${devices.join(" or ")}: ${FILMS.join(", ")}`);
+if (!out || unknown.length || unfilmed.length || styles.some((s) => s !== "today" && !styleIds.includes(s)) || devices.some((d) => !(d in DEVICES))) {
   console.error(
-    `usage: node tests/e2e/look-menus.mjs <out dir> [--style today|${styleIds.join("|")}]... [--device desktop|phone]... [--only state]... [--base url] [--webkit]`,
+    `usage: node tests/e2e/look-menus.mjs <out dir> [--style today|${styleIds.join("|")}]... [--device desktop|phone]... [--only state]... [--film state]... [--base url] [--webkit]`,
   );
   process.exit(2);
 }
@@ -275,16 +282,57 @@ async function run(browser, base, style, device, results) {
   if (SOFTWARE) await page.addInitScript(fakePointerLock);
   fs.mkdirSync(path.join(out, style), { recursive: true });
   const dir = `${style}/${device}`;
-  const wanted = (name) => !opt.only || opt.only.includes(name);
+  const wanted = (name) => (opt.only ? opt.only.includes(name) : !opt.film.length);
 
   let drawn = false;
-  const take = async ({ name, open, is, close, scroll, tabs, settle, world }) => {
-    if (!wanted(name)) return;
+  const filmed = async ({ name, before, open, is, close }) => {
+    const result = { style, device, name: `${name}-film` };
+    results.push(result);
+    let closed = false;
+    let still = false;
+    try {
+      const up = await openMenus(page);
+      if (up) result.error = `${up} still open from before`;
+      if (!drawn) await draw(page);
+      drawn = true;
+      await before?.(page);
+      result.file = `${dir}-${name}-film.jpg`;
+      const { opened, moved } = await filmMenu(browser, page, {
+        file: path.join(out, result.file),
+        title: `${style} ${device} ${name}${opt.webkit ? " (WebKit)" : ""}`,
+        open,
+        is,
+        close: async (p) => {
+          closed = true;
+          await close(p);
+        },
+      });
+      if (!opened) result.error ??= "did not open";
+      still = !moved;
+    } catch (e) {
+      result.error ??= String(e.message ?? e).split("\n")[0];
+      if (result.file && !fs.existsSync(path.join(out, result.file))) delete result.file;
+    }
+    try {
+      if (!closed) await close(page);
+      await page.waitForTimeout(200);
+      const left = await openMenus(page);
+      if (left) result.error ??= `did not close: ${left}`;
+    } catch (e) {
+      result.error ??= `did not close: ${String(e.message ?? e).split("\n")[0]}`;
+    }
+    console.log(`${style} ${device} ${name} film${result.error ? ` FAILED: ${result.error}` : still ? ": nothing moves" : ""}`);
+  };
+  const take = async (state) => {
+    if (opt.film.includes(state.name)) await filmed(state);
+    if (!wanted(state.name)) return;
+    const { name, before: prepare, open, is, close, scroll, tabs, settle, world } = state;
     const result = { style, device, name };
     results.push(result);
     try {
       const before = await openMenus(page);
       if (before) result.error = `${before} still open from before`;
+      await prepare?.(page);
       await open?.(page);
       if (is && !(await is(page))) {
         await page.waitForTimeout(1500);

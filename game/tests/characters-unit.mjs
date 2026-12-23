@@ -784,6 +784,17 @@ for (const closed of [false, true]) {
   const kept = JSON.parse(disk.get("levisim.achv.v1")).chars;
   ok(kept.bertta?.mine === "imported" && kept[id]?.mine === "theirs", "achievements imported there are kept, beside what the other tab wrote");
   ok(JSON.parse(disk.get("levisim.scores.v1")).chars.bertta.pb.run.v === 5, "and so are the bests");
+
+  const played = Object.create(M.Achievements.prototype);
+  const store = new M.AchStore();
+  store.put(id, M.freshChar());
+  Object.assign(played, { store, engines: new Map(), env: { t: { lifts: 1, venues: 1 } }, o: { char: () => ({ id }) }, playingId: "" });
+  played.engine();
+  played.adopt("cecilia", {});
+  M.pageMemory.old = () => false;
+  played.engine().c.pts = 99;
+  store.flush(true);
+  ok(JSON.parse(disk.get("levisim.achv.v1")).chars[id].pts === 99, "what the character here earns after such an import is kept too");
   M.pageMemory.old = () => false;
   M.pageMemory.writers.clear();
 }

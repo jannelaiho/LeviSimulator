@@ -57,6 +57,8 @@ for (const { venue, t, each, colours } of [
   };
   for (const q of props) DINING_KEEPSAKES[t]({ b }, q);
   ok(count(pieces, colours) === each, `${t}: ${each} pieces in a row (${count(pieces, colours)})`);
+  const breads = pieces.filter((q) => colours?.includes(q.color)).length;
+  if (t === "breadPole") ok(breads === 3 * each, `no pole misses a loaf (${breads})`);
   if (t === "ties") ok(pieces.length === 3 * each * 2.5, `every other tie has stripes (${pieces.length} parts)`);
   const { geometry } = b.build({ solid: material }).children[0];
   const index = geometry.getIndex().array;
@@ -66,6 +68,7 @@ for (const { venue, t, each, colours } of [
 
   const [a, c, d, n] = [0, 1, 2, 3].map(() => new THREE.Vector3());
   let turned = 0;
+  const seen = [0, 0];
   for (let i = 0; i < index.length; i += 3) {
     const [i0, i1, i2] = index.slice(i, i + 3);
     a.fromBufferAttribute(pos, i0);
@@ -75,8 +78,14 @@ for (const { venue, t, each, colours } of [
     n.set(0, 0, 0);
     for (const k of [i0, i1, i2]) n.add(d.fromBufferAttribute(nor, k));
     if (c.dot(n) <= 0) turned++;
+    if (Math.abs(c.x) > 0.9 * c.length()) seen[c.x > 0 ? 1 : 0] += c.length() / 2;
   }
   ok(turned === 0, `every side of ${t} faces outwards (${turned} do not)`);
+
+  if (t === "ties") {
+    const least = 0.25 * 3 * each * 0.02 * 0.4;
+    ok(Math.min(...seen) > least, `a row of ties shows from both its ends (${seen.map((q) => q.toFixed(2)).join(" and ")} m2 of edge)`);
+  }
 
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox;

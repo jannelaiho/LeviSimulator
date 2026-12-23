@@ -1,5 +1,5 @@
 // Exit 0 when HEAD differs from BASE only by comments and blank lines in .ts/.mjs/.js/.py files.
-// Usage: node tools/comment-only-check.mjs REPO_DIR BASE_REF HEAD_REF
+// Usage: node tools/comment-only-check.mjs REPO_DIR BASE_REF HEAD_REF [FILE]   (FILE: judge only this one)
 // Reads both versions with `git show` and only parses them; it never runs the pull request's code. esbuild (from this
 // checkout's game/node_modules, never from REPO_DIR, which may be a pull request's tree) rebuilds each file from its
 // syntax tree, which drops comments and keeps what a line break means (automatic semicolon insertion). Anything it
@@ -10,9 +10,9 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const [dir, base, head] = process.argv.slice(2);
+const [dir, base, head, only] = process.argv.slice(2);
 if (!dir || !base || !head) {
-  console.error("usage: comment-only-check.mjs REPO_DIR BASE_REF HEAD_REF");
+  console.error("usage: comment-only-check.mjs REPO_DIR BASE_REF HEAD_REF [FILE]");
   process.exit(2);
 }
 const gitBytes = (...args) => execFileSync("git", ["-C", dir, ...args], { maxBuffer: 1 << 28 });
@@ -44,7 +44,9 @@ def toks(p):
 sys.exit(0 if toks(sys.argv[1]) == toks(sys.argv[2]) else 1)
 `;
 
-const changes = git("diff", "--no-renames", "--name-status", "-z", base, head).split("\0").filter(Boolean);
+const changes = git("diff", "--no-renames", "--name-status", "-z", base, head, ...(only ? ["--", `:(literal)${only}`] : []))
+  .split("\0")
+  .filter(Boolean);
 let bad = 0;
 const tmp = mkdtempSync(path.join(tmpdir(), "comment-only-"));
 try {

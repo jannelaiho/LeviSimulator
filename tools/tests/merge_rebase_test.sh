@@ -98,7 +98,7 @@ status=0
   --reviewed-sha "$TEST_HEAD" --tested-sha "$reviewed" --confirm) >"$tmp/output" 2>&1 || status=$?
 test "$status" = 3
 grep -Fq 'the head changed after test:pr passed' "$tmp/output"
-comment_fix '/* hides code */\n'
+comment_fix 'feature /* hides code */\n'
 status=$(run_merge --rebased-after-review)
 test "$status" = 3
 grep -Fq 'the head changed after the review' "$tmp/output"

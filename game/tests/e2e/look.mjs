@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { frameLimit, liftGameLimits, NO_DISPLAY_LIMIT } from "./helpers/frameLimits.mjs";
+import { countDraws, featureCosts, sampleTimes, watchHooks } from "./helpers/featureCosts.mjs";
 import { findLoneTree, holdCamera, readTree, TREE_KINDS } from "./helpers/loneTree.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
@@ -32,13 +33,14 @@ import { titlePictures } from "./look-title.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
 function selfTimes(profile, frames, top, calls) {
-  const per = (profile.endTime - profile.startTime) / 1000 / profile.samples.length;
+  const spent = sampleTimes(profile);
   const frameOf = new Map(profile.nodes.map((n) => [n.id, n.callFrame]));
   const callerOf = new Map(profile.nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.callFrame.functionName])));
   const self = new Map();
   let busy = 0;
   let perDraw = 0;
-  for (const id of profile.samples) {
+  for (const [i, id] of profile.samples.entries()) {
+    const per = spent[i];
     const f = frameOf.get(id);
     if (/^\((idle|program|root|garbage collector)\)$/.test(f.functionName)) continue;
     const key = `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
@@ -104,6 +106,8 @@ const opt = {
   uncapped: false,
   profile: 0,
   heap: false,
+  draws: false,
+  live: false,
   top: 20,
   ski: false,
   settle: null,
@@ -186,7 +190,7 @@ if (!base || !outDir) {
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
   );
   console.error("       --seed plays offline: no other players, and every answer of the server is a 502");
   process.exit(2);
@@ -198,6 +202,7 @@ if (pictures.some((p) => p.weather && !Object.hasOwn(WEATHER, p.weather))) throw
 if (opt.uncapped && !(Number(opt.perf) > 0)) throw new Error("--uncapped is for --perf: give its seconds too");
 if (stops.some((s) => s.tree) && (opt.ski || opt.front || ["yaw", "dist", "pitch"].some((k) => opt[k] !== null)))
   throw new Error("--tree places the camera itself, @dist= away: leave out --yaw, --dist, --pitch, --front and --ski");
+if (stops.some((s) => s.tree) && opt.draws) throw new Error("--draws turns the camera around, and --tree holds it: use --at");
 if (stops.some((s) => s.tree) && SOFTWARE && !opt.gfx && !opt.low && !opt.phone)
   console.error("look: without a graphics card the game picks low graphics, which draws other trees: give --gfx high for a computer's");
 if (stops.some((s) => s.venue) && (opt.ski || opt.roots)) throw new Error("--ski and --roots measure outdoors: leave out --venue");
@@ -265,34 +270,51 @@ const untilTrue = SEED === null ? until : untilSeeded;
 
 // Runs the real render path with the GL draw calls turned into no-ops, so the CPU time is the game's JS plus three's
 // traversal and state setup, not rasterisation (which software WebGL would drown it in).
-async function profileFrames(page, ctx, stop, target) {
+const leaveOutDraws = (page) =>
+  page.evaluate(() => {
+    const gl = window.__levi.renderer.getContext();
+    const kept = {};
+    for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements"]) {
+      kept[k] = gl[k];
+      gl[k] = () => {};
+    }
+    const several = gl.getExtension("WEBGL_multi_draw");
+    if (several) several.multiDrawElementsWEBGL = () => {};
+    window.__drawAgain = () => {
+      if (several) delete several.multiDrawElementsWEBGL;
+      for (const k in kept) gl[k] = kept[k];
+      if ("__e2eDraw" in window) window.__e2eDraw = 0;
+    };
+    if ("__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
+  });
+
+// whole rounds of the shadows, which are drawn every second or third frame
+const DRAW_FRAMES = 12;
+
+async function drawsPerGroup(page) {
+  await leaveOutDraws(page);
+  const draws = await page.evaluate(`(${countDraws})(window.__levi, window.__gfx, {
+    directions: 4,
+    frames: ${DRAW_FRAMES},
+    run: ${SEED === null ? "(n) => new Promise((res) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : res()); requestAnimationFrame(f); })" : "(n) => window.__seed.run(n)"},
+  })`);
+  await page.evaluate(() => window.__drawAgain());
+  return { ...draws, groups: draws.groups.slice(0, Number(opt.top)) };
+}
+
+async function profileFrames(page, ctx, target) {
   const seconds = Number(opt.profile);
   const cdp = await ctx.newCDPSession(page);
-  await page.evaluate(
-    ({ ski }) => {
+  await leaveOutDraws(page);
+  if (opt.ski)
+    await page.evaluate(() => {
       const L = window.__levi;
-      const gl = L.renderer.getContext();
-      const kept = {};
-      for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements"]) {
-        kept[k] = gl[k];
-        gl[k] = () => {};
-      }
-      const several = gl.getExtension("WEBGL_multi_draw");
-      if (several) several.multiDrawElementsWEBGL = () => {};
-      window.__profileRestore = () => {
-        if (several) delete several.multiDrawElementsWEBGL;
-        for (const k in kept) gl[k] = kept[k];
-        if ("__e2eDraw" in window) window.__e2eDraw = 0;
-      };
-      if ("__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
-      if (ski) {
-        L.state.stats.hasSkis = true;
-        L.state.stats.xcSkis = false;
-        if (L.state.player.mode !== "ski") L.commands.push({ type: "toggleSkis" });
-      }
-    },
-    { ski: opt.ski },
-  );
+      L.state.stats.hasSkis = true;
+      L.state.stats.xcSkis = false;
+      if (L.state.player.mode !== "ski") L.commands.push({ type: "toggleSkis" });
+    });
+  if (!(await page.evaluate(() => window.__nameHooks(window.__levi.renderer))))
+    throw new Error("no feature hooks were found: helpers/featureCosts.mjs no longer fits features/host.ts");
   if (opt.ski && !(await untilTrue(page, () => window.__levi.state.player.mode === "ski", null, 10000))) throw new Error("the skis never went on");
   await frames(page, Number(opt.settle ?? 30));
   if (opt.ski) await page.keyboard.down("KeyW");
@@ -345,10 +367,11 @@ async function profileFrames(page, ctx, stop, target) {
   const last = seen[seen.length - 1];
   const framesDrawn = last.frames;
   const heap = opt.heap ? allocators(heapProfile.head, (Date.now() - t0) / 1000, Math.max(1, framesDrawn), Number(opt.top)) : {};
+  const costs = featureCosts({ profile, heap: heapProfile?.head, frames: Math.max(1, framesDrawn), top: Number(opt.top) });
   if (opt.ski) await page.keyboard.up("KeyW");
   await page.evaluate(() => {
     window.__profileCounting = false;
-    window.__profileRestore();
+    window.__drawAgain();
   });
   await cdp.detach();
   const q = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
@@ -360,6 +383,7 @@ async function profileFrames(page, ctx, stop, target) {
     ...(opt.ski ? { medianSpeed: +q(seen.map((x) => x.speed)).toFixed(1) } : {}),
     ...selfTimes(profile, Math.max(1, framesDrawn), Number(opt.top), last.drawn / Math.max(1, framesDrawn)),
     ...heap,
+    costs,
   };
 }
 
@@ -590,8 +614,11 @@ const browser = await chromium.launch(opt.uncapped ? { args: [...GPU_ARGS, ...NO
 let failed = false;
 let page;
 try {
-  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${scene.date ? `&date=${encodeURIComponent(scene.date)}` : ""}${debugQuery(opt.query)}`;
-  const url = `${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`;
+  // a seeded page lives on a fixed day in January
+  const date =
+    scene.date || (opt.live && SEED !== null && !/(^|[?&])date=/.test(opt.query) ? new Date().toLocaleDateString("sv", { timeZone: "Europe/Helsinki" }) : "");
+  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${date ? `&date=${encodeURIComponent(date)}` : ""}${debugQuery(opt.query)}`;
+  const url = `${base.replace(/\/$/, "")}/?debug${query}${opt.live ? "" : neutralQuery(query)}`;
   if (opt.title) {
     const errors = await titlePictures(browser, url, outDir);
     if (errors.length) console.log(JSON.stringify({ errors }));
@@ -610,6 +637,7 @@ try {
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
   if (opt.uncapped) await page.addInitScript(liftGameLimits);
+  if (Number(opt.profile) > 0) await page.addInitScript(`(${watchHooks})(window)`);
   // without a limit software WebGL would draw the title screen without a pause, and the page would hear no click
   if (SEED !== null || opt.uncapped || (!opt.perf && !opt.roots)) await suppressDraws(page);
   if (SEED !== null) await seedPage(page, SEED);
@@ -681,7 +709,7 @@ try {
         ...taken?.line,
       };
     }
-    if (Number(opt.perf) > 0 || opt.roots || Number(opt.profile) > 0) watch.at(`measuring ${stop.where}`);
+    if (Number(opt.perf) > 0 || opt.roots || opt.draws || Number(opt.profile) > 0) watch.at(`measuring ${stop.where}`);
     if (Number(opt.perf) > 0) {
       // the frames before were not drawn: keep shader compiles and uploads out of the measured ones
       if ((SEED !== null || opt.uncapped) && SOFTWARE) {
@@ -811,13 +839,14 @@ try {
           }),
       );
     }
+    if (opt.draws) line.draws = await drawsPerGroup(page);
     if (Number(opt.profile) > 0) {
-      line.profile = await profileFrames(page, ctx, stop, target);
+      line.profile = await profileFrames(page, ctx, target);
       await page.evaluate(() => window.__seed?.pause());
     }
     console.log(JSON.stringify(line));
   }
-  if (!pictures.some((p) => p.shot || p.do.length) && !Number(opt.perf) && !Number(opt.profile) && !opt.roots)
+  if (!pictures.some((p) => p.shot || p.do.length) && !Number(opt.perf) && !Number(opt.profile) && !opt.roots && !opt.draws)
     console.error("no picture was saved: add --shot NAME");
 } catch (e) {
   failed = true;

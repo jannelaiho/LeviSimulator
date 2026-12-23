@@ -99,6 +99,9 @@ if [ "$only" != tests ]; then
       wait "${job%%:*}" || step="${step:+$step, }${job#*:}"
     done
     [ -z "$step" ] || { printf 'check.sh: a check or the build failed (see above)\n' >&2; exit 1; }
+    # The check of main would refuse such a page, and with it every release.
+    step='the built page'
+    node tests/helpers/builtPage.mjs
     # report only: lists new unused code, never fails the run
     npm run --silent unused || true
   else

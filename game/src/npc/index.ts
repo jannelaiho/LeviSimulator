@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { World } from "../types";
-import { LOD, type Body, type Ctx } from "./common";
+import { fullBodyOutdoors, LOD, type Body, type Ctx } from "./common";
 import { SnowPuffs } from "../fx/snowPuff";
 import { Brawl, type AttackKind, type AttackResult, type PlayerHit } from "./fight";
 import { playFx } from "./fightfx";
@@ -20,6 +20,7 @@ import { Vehicles } from "./vehicles";
 import { PoliceForce } from "./police";
 import type { AttackMod } from "../combat/weapons";
 import { BUDGET } from "../render/budget";
+import { quality } from "../render/quality";
 import { aimAt, SWITCH_S } from "../player/actions";
 import { dist2 } from "../sim/dist";
 
@@ -189,7 +190,6 @@ export class NpcSystem {
       this.bubbles.say(ambientLine(this.rng), v.set(x, y + 0.2, z), { small: true, seconds: 2.2, ambient: true, who: roleName(role) });
     };
     this.vehicles.onHonk = (x, y, z, text) => this.bubbles.say(text, v.set(x, y, z), { small: true, seconds: 2.5 });
-    this.vehicles.onArrest = () => this.onArrest?.();
     this.police = new PoliceForce(world, this.vehicles, this.brawl, seed * 606);
     this.police.onCaught = (x, z) => this.onArrest?.(x, z);
     this.brawl.onPlayerHit = (h) => {
@@ -323,7 +323,7 @@ export class NpcSystem {
     }
     LOD.budget = this.budget;
     LOD.near = 55 * (0.55 + 0.45 * this.budget);
-    LOD.full = 28 * (0.55 + 0.45 * this.budget);
+    LOD.full = fullBodyOutdoors(quality.tier, this.budget);
     this.batch.liteR2 = LOD.full ** 2;
     LOD.mid = 180 * (0.55 + 0.45 * this.budget);
   }
@@ -443,7 +443,6 @@ export class NpcSystem {
     return this.brawl.angry;
   }
 
-  callPolice(): void {}
   dismissPolice(): void {}
   get policeComing(): boolean {
     return this.police.active;

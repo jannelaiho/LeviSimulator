@@ -579,6 +579,12 @@ export class Profiles {
     return true;
   }
 
+  /** The player has not seen this title screen, so nothing on it counts as told. */
+  playBehindCover(how?: StartHow): void {
+    this.toldCodes = [];
+    this.playActive(how);
+  }
+
   playActive(how: StartHow = "play"): void {
     if (this.starting) return;
     this.flyIn = how === "fly";

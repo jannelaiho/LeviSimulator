@@ -128,7 +128,7 @@ export class CloudSync {
         }
         // remembered before sending: if the reply never arrives, the server's checksum still says the write was ours
         const sent = keepSent(link.sent, p.sum);
-        this.host.store.update(c.id, { cloud: { ...link, sent } });
+        this.host.store.update(c.id, { cloud: { ...link, untold: c.cloud?.untold, sent } });
         this.last.set(c.id, Date.now());
         const r = await this.call<PutReply>(
           "PUT",
@@ -147,10 +147,10 @@ export class CloudSync {
           return false;
         }
         if (!r.v.stale) {
-          this.host.store.update(c.id, { cloud: { ...link, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: [], full: p.full } });
+          this.host.store.update(c.id, { cloud: { ...c.cloud, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: [], full: p.full } });
           this.retryAt.delete(c.id);
           this.retryMs.delete(c.id);
-          if (link.untold) this.host.noted?.();
+          if (c.cloud?.untold) this.host.noted?.();
           return true;
         }
         // an earlier write of this device's landed though its reply was lost: write again on top of it

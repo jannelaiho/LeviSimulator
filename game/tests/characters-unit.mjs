@@ -290,8 +290,18 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   ok(again.cloud.rev === 1 && last.untold().length === 1, "a page closed before the title was seen does not lose it, nor do later backups");
   last.told(["someone else"]);
   ok(last.untold().length === 1, "only a note that was on screen counts as told");
+  let reply;
+  globalThis.fetch = () => new Promise((r) => (reply = () => r(new Response(JSON.stringify({ rev: 2, at: 2 })))));
+  third.writeSave(third.list[0].id, `{"money":5}`);
+  last.leave(third.list[0]);
+  await until(() => reply);
   last.told([third.list[0].id]);
-  ok(last.untold().length === 0 && new M.CharStore().list[0].cloud?.untold === undefined, "once told it is not told again");
+  reply();
+  await last.settled(3000);
+  ok(
+    last.untold().length === 0 && new M.CharStore().list[0].cloud?.untold === undefined,
+    "once told it is not told again, not even by a backup that was on its way",
+  );
 }
 
 {
@@ -389,8 +399,12 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
     preview: { stop() {}, dispose() {} },
     render() {},
   });
-  p.playActive("fresh");
+  let shown;
+  p.cloud.told = (ids) => (shown = ids);
+  p.toldCodes = ["a"];
+  p.playBehindCover("fresh");
   await new Promise((r) => setTimeout(r, 5));
+  ok(shown?.length === 0, "a title behind the loading picture marks nothing as told");
   p.select(bertta.id);
   ok(store.active === aino, "nobody else can be chosen while a trip is about to start");
   store.setActive(bertta.id);

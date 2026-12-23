@@ -221,6 +221,14 @@ ok(
   "loose snow is painted and marked as air",
 );
 
+const drops = painted.artMaterial("waterDrops", new T.PointsMaterial());
+ok(
+  marksAir(drops) &&
+    drops.customProgramCacheKey() !== loose.customProgramCacheKey() &&
+    compiled(drops, "points").fragmentShader !== compiled(loose, "points").fragmentShader,
+  "drops of water are painted in a colour of their own",
+);
+
 const scene = new T.Scene();
 const storm = new painted.Storm(scene);
 const drift = new painted.Spindrift();

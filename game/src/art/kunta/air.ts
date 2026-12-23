@@ -206,6 +206,7 @@ export const inTheAir = {
     patched(m, "kunta-loose", `behind( 0.5 );\n${FLECK(DRIFT, "0.35 - length( gl_PointCoord - 0.5 )")}`);
     asFleck(m);
   },
+  waterDrops: (m) => patched(m, "kunta-drops", `behind( 0.7 );\n${BODY(`atNight( ${glsl(INKS.workBlue)} )`, "0.42 - length( gl_PointCoord - 0.5 )")}`),
   coldBreath: hide,
   aurora: hide,
   eventAurora(m) {

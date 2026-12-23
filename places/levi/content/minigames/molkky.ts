@@ -102,11 +102,7 @@ interface Local {
   throwT: number;
 }
 
-const TAUNT = [
-  "Mölkky is a game of patience. And of beer.",
-  "Aim for the twelve. Everyone aims for the twelve.",
-  "We play until fifty. Or until the beer freezes.",
-];
+const TAUNT = ["A game of patience. And of beer.", "Aim for the twelve. Everyone aims for the twelve.", "We play until fifty. Or until the beer freezes."];
 const PITCH_TAKEN = "One pitch, one game. They were first.";
 const NPC_GOOD = ["Exactly where I wanted it.", "Hah! Birch never lies.", "That's how my grandmother did it."];
 const NPC_MISS = ["The snow moved.", "Wind.", "I was being polite."];
@@ -780,10 +776,10 @@ export class Molkky implements Minigame {
     const won = winner === this.mySeat;
     const pot = this.pot();
     this.msg = won
-      ? `EXACTLY 50! You win${pot ? ` the €${pot} pot` : ""}. Kaija claps with her mittens.`
+      ? `EXACTLY 50! You win${pot ? ` the €${pot} pot` : ""}. Kaija claps.`
       : winner >= 0
         ? `${this.players[winner].name} wins. "Good game. Same time tomorrow?"`
-        : "You're out. The locals finish without you, politely.";
+        : "You're out. The locals finish without you.";
     this.c.commands.push({ type: "minigame", cmd: { a: "molkkyEnd", won, bet: this.bet, pot } });
     audio.play(won ? "cheer" : "groan", null, { bus: "ui", gain: 0.4 });
     if (!this.guest) this.share?.resolved(seat, this.turn, winner < 0 ? -2 : winner, pts);
@@ -818,7 +814,7 @@ export class Molkky implements Minigame {
         this.chatT = 18 + Math.random() * 20;
         const l = pickR(this.locals);
         if (l && Math.hypot(l.x - camPos.x, l.z - camPos.z) < 18)
-          this.c.npcs.say(pickR(["Mölkky? One game. Five minutes. Maybe six hours.", "Pentti, it's your turn since 2019.", ...TAUNT]), l.x, st.y + 1.85, l.z);
+          this.c.npcs.say(pickR(["Mölkky? Five minutes. Maybe six hours.", "Pentti, it's your turn since 2019.", ...TAUNT]), l.x, st.y + 1.85, l.z);
       }
       return;
     }
@@ -1219,7 +1215,7 @@ export class Molkky implements Minigame {
       return false;
     }
     this.refund();
-    this.localSays("Game's off, then. Same time tomorrow.");
+    this.localSays("Game's off, then.");
     this.guest = false;
     this.close();
     return true;

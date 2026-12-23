@@ -28,6 +28,6 @@ export function confiscateGuns(s: SimState): boolean {
   c.loaded = {};
   const names = list.map((id) => WEAPONS[id].name.toLowerCase());
   const what = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-  toast(s, `They confiscate your ${what}. "You can apply to get ${list.length > 1 ? "them" : "it"} back. In writing. In Finnish."`, "bad");
+  toast(s, `They confiscate your ${what}. "Apply to get ${list.length > 1 ? "them" : "it"} back. In writing. In Finnish."`, "bad");
   return true;
 }

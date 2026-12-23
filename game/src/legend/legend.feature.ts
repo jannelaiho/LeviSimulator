@@ -54,7 +54,7 @@ export default defineFeature("legend", {
         grantFavours(s);
         words = ` ★ ${name}'s story is done. Favour: ${favourText(a.arc)}`;
       } else words = ` ★ ${name}'s story ${a.step}/${ARC_STEPS}.`;
-      return a.after.id !== a.before.id ? `${words} You're now a ${a.after.name}.` : words;
+      return a.after.id !== a.before.id ? `${words} New title: ${a.after.name}.` : words;
     };
 
     quests.story = {

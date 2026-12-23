@@ -21,14 +21,14 @@ export interface ClubDoor {
 export const CLUB_DOOR: Record<ClubConcept, ClubDoor> = {
   disco: {
     maxIntox: 74,
-    refuse: ["\"Student card? That's a lift pass. And you can't stand up. Ei.\"", '"Haalarit or not, you\'re swaying like a birch in a storm. Tomorrow!"'],
+    refuse: ["\"That's a lift pass. And you can't stand up. Ei.\"", '"You\'re swaying like a birch in a storm. Tomorrow!"'],
     queue: 1,
   },
   techno: {
     maxIntox: 62,
     refuse: [
-      '"Not tonight." He looks at your neon ski jacket for a long time. "Not tonight."',
-      '"Dress code is black. And sober-ish. You are neither."',
+      '"Not tonight." He looks at your ski jacket for a long time.',
+      '"Dress code is black and sober. You are neither."',
       '"Who\'s playing tonight?" You don\'t know. "Exactly. Next."',
     ],
     queue: 1.6,
@@ -44,17 +44,17 @@ export const CLUB_COPY: Record<ClubConcept, { sub: string; line: string[]; board
   disco: {
     sub: "at the bar",
     line: [
-      '"STUDENT NIGHT! Show me your haalarit or your student card. A lift pass also works. Anything works."',
+      '"Student card? A lift pass also works. Anything works."',
       "\"Disco Pinkki? It's pink. That's the whole recipe.\"",
-      "The bartender slides a sticky menu across the sticky bar. Your elbow is now part of the bar.",
+      "The bar is sticky. Your elbow is now part of it.",
     ],
     board: "OPISKELIJAHINNAT · STUDENT PRICES",
   },
   techno: {
     sub: "at the bar",
     line: [
-      "The bartender, dressed in black, says nothing. Points at the board. Waits.",
-      "\"Black Taiga. It's black. It's taiga. It's 4 a.m. somewhere.\"",
+      "The bartender says nothing. Points at the board. Waits.",
+      "\"Black Taiga. It's black. It's 4 a.m. somewhere.\"",
       '"Water is free. Dancing for nine hours is not."',
     ],
     board: "BAR · BLACK",
@@ -62,9 +62,9 @@ export const CLUB_COPY: Record<ClubConcept, { sub: string; line: string[]; board
   lodge: {
     sub: "at the bar",
     line: [
-      '"Tervetuloa Hissiin! Boots on, jackets off, ring the bell if you\'re rich!"',
-      '"Tuolihissi: hot, sweet, and it lifts you up. Like the chairlift, but legal after 22:00."',
-      '"The ice bar is round the back. Bring a fur. Or a friend."',
+      '"Boots on, jackets off, ring the bell if you\'re rich!"',
+      '"Tuolihissi: hot, sweet, and it lifts you up."',
+      '"The ice bar is round the back. Bring a friend."',
     ],
     board: "HISSI · BAARI",
   },
@@ -74,7 +74,7 @@ export const LAST_SONG_H = 3.0;
 export const CLUB_CLOSE_H = 3.5;
 export const CLUB_OPEN_H = 6;
 export const LAST_SONG: Record<ClubConcept, string> = {
-  disco: 'LAST SONG! The lights come up, everyone puts an arm round a stranger and sings "Porsas, Porsas, ikuisesti". Nobody knows the second verse.',
-  techno: "Last track. The DJ plays one kick drum for twenty minutes. The crowd claps when it stops. Then the house lights. Everyone squints like a mole.",
-  lodge: "Last song: humppa. The whole room forms a train and hops out towards the door. You are carriage number four.",
+  disco: 'LAST SONG! Everyone sings "Porsas, Porsas, ikuisesti". Nobody knows the second verse.',
+  techno: "Last track: one kick drum. The crowd claps when it stops.",
+  lodge: "Last song: humppa. The whole room forms a train. You are carriage number four.",
 };

@@ -2,15 +2,18 @@ import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 installStorageStub();
 installBrowserStubs();
 const { bundleWorld } = await import("./helpers/world.mjs");
+const { toSurface } = await import("./helpers/surface.mjs");
 const g = await bundleWorld(`
 export { applyDriveCommand, driveOf, makeVehicle, stepDrive } from "./src/sim/vehicle.ts";
 export { VEHICLE_SPECS } from "./src/sim/vehicleBase.ts";
 export { newState } from "./src/sim/state.ts";
+export * as THREE from "three";
+export { CAR_LIFT, carSeat } from "./src/net/remotes.ts";
 export { carRidePose, kickSledPose, KICKSLED_ANCHOR } from "./src/player/ridePose.ts";
 export { newPose } from "./src/npc/rig.ts";
 export { cabinRidePose, HIP_ON_SEAT } from "./src/player/sit.ts";
 export { CABIN_BENCH, CABIN_FLOOR } from "./src/world/liftShapes.ts";
-export { HIP_H, SHIN, THIGH } from "./src/npc/skeleton.ts";
+export { FARM, HIP_H, newArmFrame, newBodyFrame, placeArm, placeFigure, SHIN, THIGH } from "./src/npc/skeleton.ts";
 export { CAR_HEADROOM, SEAT_DEPTH } from "./src/npc/body/shader.ts";
 export { vehicleShape, N_CAR_VARIANTS, UNDER_TRAY } from "./src/drive/vehicleLook.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
@@ -99,6 +102,43 @@ for (const scale of [0.9, 1, 1.1]) {
   ok(gap >= -0.001, `size ${scale}: nobody sits lower than the tray under the car (${gap.toFixed(3)} m to spare in the lowest)`);
   ok(p.underRoof === 1 && ceiling >= 0.03, `size ${scale}: hats flatten under the roof of every car (${ceiling.toFixed(3)} m below its top in the lowest)`);
   ok(low > 0.12, `size ${scale}: the driver's ankles stay above the floor of every car (lowest ${low.toFixed(2)} m over the road)`);
+}
+const isRing = ({ geo, role }) => {
+  const size = geo.boundingBox.getSize(new g.THREE.Vector3());
+  return role === "trim" && geo.boundingBox.max.x < 0 && [size.x, Math.hypot(size.y, size.z)].every((d) => d > 0.3 && d < 0.4);
+};
+const DRIVEN = [...Array(g.N_CAR_VARIANTS).keys()]
+  .map((i) => ["car", i])
+  .concat([
+    ["taxi", 0],
+    ["pickup", 0],
+  ]);
+for (const [kind, variant] of DRIVEN) {
+  const shape = g.vehicleShape(kind, variant);
+  for (const { geo } of shape.parts) geo.computeBoundingBox();
+  const rings = shape.parts.filter(isRing).map(({ geo }) => geo);
+  let off = 0;
+  for (const [scale, bulk] of [
+    [0.88, 0.9],
+    [1, 1],
+    [1.1, 1.2],
+  ]) {
+    const pose = g.carRidePose(g.newPose(), 0, 0, 0, scale, kind, bulk);
+    const at = g.carSeat({ x: 0, z: 0, yaw: 0, speed: 0, kind, seatZ: shape.seatZ }, 0, { x: 0, y: 0, z: 0 });
+    const body = g.newBodyFrame();
+    const arm = g.newArmFrame();
+    const y = shape.seatY - 0.97 + at.y + g.CAR_LIFT;
+    const motion = g.placeFigure(body, at.x, y, at.z, 0, pose, { scale, bulk, stoop: 0 });
+    for (const left of [true, false]) {
+      g.placeArm(arm, body.torso, motion.pose, left, bulk, motion);
+      const hand = new g.THREE.Vector3(0, -g.FARM - 0.025, 0).applyMatrix4(arm.fore);
+      off = Math.max(off, toSurface(g.THREE, rings, hand));
+    }
+  }
+  ok(
+    rings.length === 1 && off < 0.04,
+    `${kind} ${variant}: hands of every size of driver are on the drawn steering wheel (${(off * 100).toFixed(1)} cm off, ${rings.length} wheel)`,
+  );
 }
 for (const scale of [0.9, 1, 1.1]) {
   const p = g.newPose();

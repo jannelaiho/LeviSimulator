@@ -145,9 +145,9 @@ export class Meetup {
       this.o.commands.push({ type: "teleport", x, z, yaw, apart: true });
     });
     const lines = [
-      `Beamed to ${nick}. €${BEAM_FEE}. Your atoms arrived in roughly the right order.`,
-      `Bzzt. You're next to ${nick}. €${BEAM_FEE}, and one sock stayed behind.`,
-      `Beamed to ${nick} for €${BEAM_FEE}. The reindeer saw nothing. The reindeer will tell everyone.`,
+      `−€${BEAM_FEE}. Your atoms arrived in roughly the right order.`,
+      `−€${BEAM_FEE}. One sock stayed behind.`,
+      `−€${BEAM_FEE}. The reindeer saw nothing. The reindeer will tell everyone.`,
     ];
     this.o.toast(lines[Math.floor(Math.random() * lines.length)], "good");
     return true;

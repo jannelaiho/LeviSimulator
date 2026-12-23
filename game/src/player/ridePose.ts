@@ -4,11 +4,15 @@ import { SEAT_DEPTH } from "../npc/body/shader";
 import type { Pose } from "../npc/rig";
 import { FARM, HIP_H, HIP_X, SHIN, SHOULDER_X, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "../npc/skeleton";
 import { clamp } from "../math.ts";
+import { STEERING_WHEEL } from "../drive/steeringWheel";
+import { RIDE_SEATS } from "../sim/vehicle";
 
 const HAND = FARM + 0.025;
 
 const BAR_PIVOT = [0, 0.95, -0.3] as const;
-const GRIP = [0.36, 1.0, -0.28] as const;
+const GRIP = [0.38, 1.0, -0.13] as const;
+/** shorter people lean forward to reach the bar */
+const FULL_REACH_SCALE = 1.04;
 const SEAT_TOP = 0.91;
 const BOARD_X = 0.34;
 const BOARD_Y = 0.395;
@@ -111,8 +115,15 @@ const HIGH_ROOFS: ReadonlySet<string> = new Set(["van", "police", "snowcat"]);
 
 const BAR_FIST = 0.9;
 
+/** Where a driver's hands are on the wheel, at ten to two: metres from the driver's place, which is 0.72 m under `seatY` and 0.2 m ahead of `seatZ`. */
+const WHEEL_HOLD = (() => {
+  const { x, up, ahead, r, tilt } = STEERING_WHEEL;
+  const high = r * Math.sin(Math.PI / 6);
+  return { x: x - RIDE_SEATS.car[0][0], apart: r * Math.cos(Math.PI / 6), y: up + 0.72 + high * Math.cos(tilt), z: 0.2 - ahead - high * Math.sin(tilt) };
+})();
+
 /** In a car seat the shins reach forward to the pedals: hanging down, the feet came out through the floor. Tall people lean back under the roof. */
-export function carRidePose(t: Pose, time: number, seed: number, seat: number, scale: number, kind: string | null): Pose {
+export function carRidePose(t: Pose, time: number, seed: number, seat: number, scale: number, kind: string | null, bulk = 1): Pose {
   seatedPose(t, time, seed, false);
   const tall = Math.max(0, scale - 1);
   t.underRoof = kind && HIGH_ROOFS.has(kind) ? 0 : seat < 2 ? 1 : 1 + BACK_ROOF_DROP;
@@ -123,8 +134,9 @@ export function carRidePose(t: Pose, time: number, seed: number, seat: number, s
   t.kneeL = t.kneeR = 0.3;
   t.footPitch = 0;
   if (seat === 0) {
-    t.shL = t.shR = 0.45;
-    t.elbowL = t.elbowR = 1.7;
+    const pelvisY = HIP_H - t.crouch;
+    const { x, apart, y, z } = WHEEL_HOLD;
+    for (const s of [-1, 1]) armIK(t, s, (x + s * apart) / scale, y / scale - pelvisY, z / scale, bulk);
     t.fistL = t.fistR = BAR_FIST;
   }
   return t;
@@ -152,7 +164,7 @@ export function sledRidePose(t: Pose, o: RideOpts): Pose {
   t.footPitch = 0;
   t.footL = t.footR = 0;
   if (role === 0) {
-    t.torsoPitch = 0.3 + 0.12 * spd;
+    t.torsoPitch = 0.3 + 0.12 * spd + Math.max(0, FULL_REACH_SCALE - sc) * 1.2;
     t.torsoRoll = lean;
     t.headPitch = -t.torsoPitch * 0.75;
     t.headYaw = steer * 0.25;

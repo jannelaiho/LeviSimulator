@@ -3381,7 +3381,7 @@ const DOG_BODIES: Body[] = [0, 1].map(() => ({
   fight: null,
   friends: null,
 }));
-const LOST_CALLS = ["Hello? Anyone? HELLO?", "Excuse me! Which way is… anywhere?", "Is that a person? Please be a person!", "Village? Glögi? Help?"];
+const LOST_CALLS = ["Hello? Anyone? HELLO?", "Excuse me! Which way is… anywhere?", "Please be a person!", "Village? Glögi? Help?"];
 const PHOTO_MUTTER = [
   "Cloud. Of course. Cloud.",
   "Kp five and I'm photographing fog.",

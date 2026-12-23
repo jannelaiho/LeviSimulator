@@ -212,19 +212,12 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
   l.light(TX, HGT - 0.3, TZ - 1.4, "#f4f8ff", 3.2, 11);
   l.light(TX, HGT - 0.3, TZ + 1.6, "#f4f8ff", 3.2, 11);
   l.light(W / 2 - 1.0, 2.0, 2.7, "#ffd9a0", 1.5, 5);
-  return l.build(
-    "hotel",
-    inp.id,
-    inp.name,
-    onTouch(`${site.title[0]}${site.title.slice(1).toLowerCase()}. Booked "daily, recurring, forever". E at the screen starts the meeting clock.`),
-    seed,
-    {
-      hemi: { sky: "#f4f6ff", ground: "#4a4e56", i: 1.0 },
-      background: "#0c1018",
-      spawn: { x: doorX, z: D / 2 - 1.1, yaw: 0 },
-      music: "none",
-    },
-  );
+  return l.build("hotel", inp.id, inp.name, `${site.title[0]}${site.title.slice(1).toLowerCase()}. Booked "daily, recurring, forever".`, seed, {
+    hemi: { sky: "#f4f6ff", ground: "#4a4e56", i: 1.0 },
+    background: "#0c1018",
+    spawn: { x: doorX, z: D / 2 - 1.1, yaw: 0 },
+    music: "none",
+  });
 }
 
 type PropFn = (c: Ctx, p: Prop) => void;
@@ -471,25 +464,25 @@ export interface StandupNet {
 const MEET_POINTS = new Set<Point["kind"]>(["screen", "whiteboard", "flipchart", "speakerphone", "pulla"]);
 const LINES: Partial<Record<Point["kind"], string[]>> = {
   whiteboard: [
-    '"DO NOT ERASE", dated 2019. Nobody dares. It has outlived two reorganisations.',
-    'Q1 goals: ski, sauna, ship it. Nobody knows what "it" is. Two of three on track.',
-    'Someone drew a circle and wrote "synergy". It has been the strategy ever since.',
+    '"DO NOT ERASE", dated 2019. It has outlived two reorganisations.',
+    "Q1 goals: ski, sauna, ship it. Two of three on track.",
+    'A circle and the word "synergy". It has been the strategy ever since.',
   ],
   flipchart: [
-    'The burndown goes up. "It\'s a burn-UP chart," says the facilitator, confidently.',
-    "Work left: more than yesterday. Velocity: impressive, in the wrong direction.",
+    'The burndown goes up. "It\'s a burn-UP chart," says the facilitator.',
+    "Velocity: impressive, in the wrong direction.",
     "The ideal line is dashed. So are everyone's hopes.",
   ],
   speakerphone: [
-    'Beep. "You are the first participant in this meeting." You have been here for ten minutes.',
-    "The cable is knotted in a way that would impress a sailor. Three green lights, one red. Nobody knows why.",
-    '"Can you hear me now?" says the phone, to nobody. Then: "…kssshhhh…"',
+    '"You are the first participant." You have been here for ten minutes.',
+    "Three green lights, one red. Nobody knows why.",
+    '"Can you hear me now?" says the phone, to nobody.',
     "You press mute. Or unmute. The phone isn't telling.",
   ],
   pulla: [
-    "Coffee: hot, black, strong enough to stand a spoon in. Pulla: cardamom. Morale +10.",
-    "There is one pulla left. Taking it is a career decision. You take it.",
-    'The thermos says "tea". It is coffee. It is always coffee.',
+    "Coffee strong enough to stand a spoon in. Morale +10.",
+    "There is one pulla left. Taking it is a career decision.",
+    'The thermos says "tea". It is always coffee.',
   ],
 };
 
@@ -531,7 +524,7 @@ export class Standup {
     if (p.kind === "speakerphone" && voiceApi.roomOpenMic) return `Turn the open mic ${voiceApi.roomOpenMic.get() ? "off" : "on"}`;
     if (p.kind !== "screen") return p.label;
     const c = this.cur;
-    if (!c || c.done) return "Start the meeting (board + clock)";
+    if (!c || c.done) return "Start the meeting";
     return `End the meeting (running ${clock((performance.now() - c.t0) / 1000)})`;
   }
 
@@ -539,7 +532,7 @@ export class Standup {
     if (!MEET_POINTS.has(p.kind)) return false;
     if (p.kind === "speakerphone" && voiceApi.roomOpenMic) {
       const on = !voiceApi.roomOpenMic.get();
-      if (on && !voiceApi.available?.()) return (this.o.toast("Voice chat is off or listen-only: turn it on in Settings, under Online, first.", "info"), true);
+      if (on && !voiceApi.available?.()) return (this.o.toast("Voice chat is off or listen-only: turn it on in Settings, under Online.", "info"), true);
       voiceApi.roomOpenMic.set(on);
       const how = voiceApi.micMuted?.() ? "You're still muted; T unmutes." : "You're live while you're in here; T mutes.";
       this.o.toast(on ? `Open mic in this room: on. ${how}` : "Open mic in this room: off. Hold T to talk.", "info");
@@ -587,7 +580,7 @@ export class Standup {
   private send(op: string, data: (number | string)[]): void {
     const net = this.o.net;
     if (net.client.isOnline && net.selfId) {
-      if (!net.sendQuest(op, STANDUP_QID, data)) this.o.toast("One moment: the screen is still thinking.", "info");
+      if (!net.sendQuest(op, STANDUP_QID, data)) this.o.toast("The screen is still thinking.", "info");
       return;
     }
     this.onMsg(this.self(), net.id.nick, op, data);
@@ -638,7 +631,7 @@ export class Standup {
     if (op === "done") {
       if (!c || c.run !== run || c.done) return;
       c.done = Math.max(1, ms || now - c.t0);
-      this.o.toast(`Meeting over: ${clock(c.done / 1000)}. Back to work. (The sauna counts as work.)`, "good");
+      this.o.toast(`Meeting over: ${clock(c.done / 1000)}. The sauna counts as work.`, "good");
       this.draw();
       return;
     }
@@ -648,7 +641,7 @@ export class Standup {
     } else if (op !== "open") return;
     else if (from !== this.self() && (host !== from || !this.starts.ok(from))) return;
     this.cur = { run, host: Number.isFinite(host) ? host : from, t0: now - ms, done: 0, seen: new Map() };
-    if (op === "open") this.o.toast(`Meeting started by ${this.name(this.cur.host)}. Speak whenever you like; the clock is watching.`, "good");
+    if (op === "open") this.o.toast(`Meeting started by ${this.name(this.cur.host)}. The clock is watching.`, "good");
     this.draw();
   }
 

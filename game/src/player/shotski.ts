@@ -339,7 +339,7 @@ export class ShotSkiGlue {
   private entry(s: SimState): MenuEntry {
     const n = this.slotsFor(s);
     const g = glassPrice(s, this.o.simWorld);
-    return { kind: "action", id: "shotski", label: `Shot ski: ${n} glasses on an old downhill ski (€${g} a glass)`, short: "Shot ski", price: g * n };
+    return { kind: "action", id: "shotski", label: `Shot ski: ${n} glasses on one ski (€${g} a glass)`, short: "Shot ski", price: g * n };
   }
 
   private openOutdoorMenu(): void {
@@ -347,7 +347,7 @@ export class ShotSkiGlue {
     this.o.hooks.openCounter(
       "Après-ski bar",
       "Outdoor bar",
-      'The bartender blows on her fingers. "Quick, before the beer freezes."',
+      '"Quick, before the beer freezes."',
       () => {
         const rows = ids.map((id): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price }));
         rows.push(this.entry(this.o.getState()));
@@ -1190,7 +1190,7 @@ export class ShotSkiGlue {
             ? `Too early · ${Math.abs(run.off ?? 0).toFixed(2)} s`
             : run.off !== null && run.off < SKI_MISS - GO_T - 0.01
               ? `Too late · ${run.off.toFixed(2)} s`
-              : "Too late · you never pressed";
+              : "You never pressed";
     } else if (t < SKI_READY) {
       big = "Shot ski!";
       cls = "ready";

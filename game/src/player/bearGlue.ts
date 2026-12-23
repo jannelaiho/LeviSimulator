@@ -7,13 +7,13 @@ const LOUD_EMOTES = new Set([1, 3, 4, 7]);
 const WORM = 8;
 
 const LINES: Partial<Record<BearEvent, [string, ToastKind]>> = {
-  notice: ["A brown bear. Awake. In December. It is as unhappy about this as you are. Don't run.", "bad"],
+  notice: ["A brown bear. Awake. Don't run.", "bad"],
   chase: ["You ran. The bear takes that as an invitation.", "bad"],
-  calmLeave: ["The bear decides you're not worth staying awake for and ambles off.", "good"],
-  deadLeave: ["The bear sniffs you, concludes you're mostly lonkero, and wanders off.", "good"],
+  calmLeave: ["The bear decides you're not worth staying awake for.", "good"],
+  deadLeave: ["The bear concludes you're mostly lonkero and wanders off.", "good"],
   scared: ["The bear does not like the noise. It leaves, briskly.", "good"],
-  hurt: ["The bear has had enough of this and leaves. Honestly, same.", "good"],
-  carHit: ["You hit a bear. It gets up, looks at your bonnet, and leaves. The bonnet stays.", "bad"],
+  hurt: ["The bear has had enough and leaves. Same.", "good"],
+  carHit: ["You hit a bear. It gets up and leaves. Your bonnet doesn't.", "bad"],
 };
 
 export class BearGlue {

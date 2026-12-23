@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { makeVehicleModel, setModelSnow } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
 import { FLOOR_M, SEATS } from "../heli/seats";
-import { carSeat, seatLift } from "../net/remotes";
+import { carSeat } from "../net/remotes";
+import { isSled, leanWith, sledSeat } from "../player/sledSeat";
 import { castLook, type RoleName } from "../npc/body/cast";
 import { seatedPose } from "../npc/anim";
 import { shirtLook } from "../npc/shirt";
@@ -25,6 +26,8 @@ export function showSeats(scene: THREE.Scene, q: URLSearchParams): void {
   const gap = Number(q.get("gap")) || 5;
   const yaw = Number(q.get("yaw")) || 0;
   const scale = Number(q.get("scale")) || 1;
+  const pitch = Number(q.get("pitch")) || 0;
+  const roll = Number(q.get("roll")) || 0;
   const batch = new CharacterBatch(kinds.length * 4, "gallery-seats");
   const at = { x: 0, y: 0, z: 0 };
   let n = 0;
@@ -60,7 +63,17 @@ export function showSeats(scene: THREE.Scene, q: URLSearchParams): void {
       setModelSnow(model, 0, 0, false);
       root = model.root;
       const seatY = model.shape?.seatY;
-      const car = { x, y: seatY === undefined ? 0 : seatY - 0.97, z: 0, yaw, speed: 0, kind: k, seatZ: seatY === undefined ? undefined : model.shape?.seatZ };
+      const car = {
+        x,
+        y: seatY === undefined ? 0 : seatY - 0.97,
+        z: 0,
+        yaw,
+        pitch,
+        roll,
+        speed: 0,
+        kind: k,
+        seatZ: seatY === undefined ? undefined : model.shape?.seatZ,
+      };
       RIDE_SEATS[k].forEach((_, seat) => {
         const look = next();
         if (k === "snowmobile") sledRidePose(pose, { role: seat, speed: 0, steer: 0, time: 1, scale: look.scale, bulk: look.bulk });
@@ -68,10 +81,17 @@ export function showSeats(scene: THREE.Scene, q: URLSearchParams): void {
         else if (k === "kicksled") {
           seatedPose(pose, 1, seat, false);
           pose.crouch = 0.5;
-        } else carRidePose(pose, 1, seat, seat, look.scale, k);
-        carSeat(car, seat, at);
-        batch.add(at.x, car.y + at.y + seatLift(k), at.z, yaw, pose, look, 0);
+        } else carRidePose(pose, 1, seat, seat, look.scale, k, look.bulk);
+        if (isSled(k)) {
+          sledSeat(car, seat, at);
+          leanWith(car, pose);
+        } else {
+          carSeat(car, seat, at);
+          at.y += car.y + 0.25;
+        }
+        batch.add(at.x, at.y, at.z, yaw, pose, look, 0);
       });
+      if (isSled(k)) root.rotation.set(pitch, 0, roll, "YXZ");
       root.userData.spec = VEHICLE_SPECS[k];
     }
     root.position.x = x;

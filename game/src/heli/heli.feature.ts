@@ -43,6 +43,7 @@ const AIR_START: readonly [number, number] = [250, 1700];
 /** the low-end distance cull is sized for a walker; at cruise speed it would reveal scenery a few seconds ahead of the camera */
 const FILM_CULL_SCALE = 8;
 const LINE_S = 8;
+const SHORT = "Helicopter to the fell";
 const FILM_LINE = "Helicopter to the fell top";
 /** seconds at the start in which keys do not skip, so the key that started the ride cannot end it */
 const GRACE_S = 0.6;
@@ -291,7 +292,7 @@ function registerCounter(k: Hs): void {
   const { ctx, handle } = k;
   const rows = (): MenuEntry[] => {
     const own = handle.selfFly;
-    const list: MenuEntry[] = [{ kind: "action", id: `${ROW}pad`, label: "Helicopter to the fell top", price: FARE.pad }];
+    const list: MenuEntry[] = [{ kind: "action", id: `${ROW}pad`, label: "Helicopter to the fell top", short: SHORT, price: FARE.pad }];
     if (own) list.push({ kind: "action", id: `${ROW}fly`, label: own.label, price: own.price });
     return list;
   };
@@ -411,6 +412,7 @@ export default defineFeature("heli", {
     ctx.maybe("airport")?.rides.push({
       id: "helicopter",
       label: "Helicopter to the fell top",
+      short: SHORT,
       price: FARE.airport,
       caption: FILM_LINE,
       silent: true,

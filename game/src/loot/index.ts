@@ -410,9 +410,10 @@ export class LootGlue {
   }
 
   private syncGround(s: SimState): void {
-    const g = s.crime?.ground ?? [];
+    const g = s.crime?.ground;
+    if (!g?.length && !this.announced.size) return;
     const now = new Set<number>();
-    for (const q of g) {
+    for (const q of g ?? []) {
       if (q.interior || !isLootWeapon(q.w) || q.w === "pebble") continue;
       now.add(q.id);
       if (this.announced.has(q.id) || this.o.crime.stillInHand(q.id)) continue;
@@ -663,7 +664,7 @@ export class LootGlue {
       const r = this.o.avatar.root.position;
       this.placeLamp(this.lamps[0], p.x, p.z, p.yaw, V.set(r.x, r.y + 1.72, r.z), night);
     }
-    if (!s.interior) {
+    if (!s.interior && this.o.net.remotes.map.size) {
       const lit: { r: { cur: { x: number; z: number; yaw: number } | null; head: THREE.Vector3 }; d: number }[] = [];
       for (const r of this.o.net.remotes.map.values()) {
         const c = r.cur;
@@ -682,16 +683,16 @@ export class LootGlue {
       this.group.add(g);
       this.flareGlow.push(g);
     }
-    this.flareGlow.forEach((g, i) => {
+    for (const [i, g] of this.flareGlow.entries()) {
       const q = fl[i];
       g.visible = !!q;
-      if (!q) return;
+      if (!q) continue;
       const gy = this.o.world.heightAt(q.x, q.z);
       const above = Math.max(0, q.y - gy);
       g.position.set(q.x, gy + 0.08, q.z);
       g.scale.setScalar(Math.min(30, 9 + above * 0.4));
       (g.material as THREE.MeshBasicMaterial).opacity = (0.25 + 0.55 * night) * (0.85 + Math.random() * 0.3) * Math.max(0.2, 1 - above / 120);
-    });
+    }
     const gun = !!this.o.crime.guns.drawn();
     const hasBinoc = !!s.loot?.pocket.some((q) => q.id === "binoculars");
     if (this.binoc && (!hasBinoc || gun || s.interior || p.mode !== "walk" || p.speed > 1.2 || (s.brawl?.downT ?? 0) > 0)) this.binoc = false;

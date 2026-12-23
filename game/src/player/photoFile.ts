@@ -7,16 +7,13 @@ export function downloadPhoto(url: string): void {
   a.click();
 }
 
-export function photoFile(url: string): File {
-  const bytes = Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) => c.charCodeAt(0));
-  return new File([bytes], NAME(), { type: "image/png" });
-}
+export const photoFile = (photo: Blob): File => new File([photo], NAME(), { type: "image/png" });
 
 const SHEET_OPEN_OR_CLOSED = ["InvalidStateError", "AbortError"];
 
 /** iPhones ask about every download, and only the share sheet can put a picture in Photos. */
-export async function keepPhoto(url: string): Promise<void> {
-  const files = [photoFile(url)];
+export async function keepPhoto(photo: Blob, url: string): Promise<void> {
+  const files = [photoFile(photo)];
   if (!navigator.canShare?.({ files })) return downloadPhoto(url);
   try {
     await navigator.share({ files });

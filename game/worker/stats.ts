@@ -375,7 +375,7 @@ async function uniqGet(storage: DurableObjectStorage, now: number): Promise<{ to
 }
 
 const E = "e:";
-const ERR_DAYS_KEEP = 14;
+export const ERR_DAYS_KEEP = 14;
 const ERR_TOP = 25;
 
 export async function statsErrAdd(storage: DurableObjectStorage, req: Request): Promise<Response> {
@@ -412,7 +412,7 @@ const FB_PER_IP = 3;
 const FB_REFILL_MS = 10 * 60_000;
 const FB_PER_NET_DAY = 12;
 const FB_PER_HOUR = 60;
-const FB_KEEP = 500;
+export const FB_KEEP = 500;
 const FB_SHOW = 50;
 const F = "f:";
 const fbRate = new Buckets();

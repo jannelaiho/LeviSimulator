@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>What Levi Simulator stores about you</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <style>
+      :root {
+        --ground: #f2f4f6;
+        --ink: #0e1218;
+        --muted: #55606c;
+        --rule: #cfd6dd;
+        --sign: #1f5f8b;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ground: #171c23;
+          --ink: #f2f4f6;
+          --muted: #abb4bd;
+          --rule: #353d48;
+          --sign: #a6d0ec;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 40px 20px 56px;
+        background: var(--ground);
+        color: var(--ink);
+        font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      }
+      main {
+        max-width: 620px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 28px;
+        font-size: 26px;
+        line-height: 1.25;
+        text-wrap: balance;
+      }
+      dt {
+        padding-top: 14px;
+        border-top: 1px solid var(--rule);
+        font-weight: 600;
+      }
+      dd {
+        margin: 2px 0 14px;
+      }
+      code {
+        white-space: nowrap;
+      }
+      a {
+        color: var(--sign);
+      }
+      footer {
+        padding-top: 14px;
+        border-top: 1px solid var(--rule);
+        color: var(--muted);
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>What Levi Simulator stores about you</h1>
+      <dl>
+        <dt>Who you are</dt>
+        <dd>You don’t need an account, and the game never asks for your real name, email or location.</dd>
+        <dt>Your progress</dt>
+        <dd>It is saved in your browser. A backup under your recovery code is kept on our server for 400 days after you last used it.</dd>
+        <dt>What others see</dt>
+        <dd>The name you choose, your character, where you are in the village and what you write in chat. Use a made-up name.</dd>
+        <dt>Chat</dt>
+        <dd>People who join later can read the last 2 hours. Older lines are no longer shown, and are cleared the next time somebody joins that room.</dd>
+        <dt>Frostagram</dt>
+        <dd>Photos are pictures of the game, never from your camera. Everybody can see them and their comments, with player names. The newest 200 photos are kept, and you can delete your own.</dd>
+        <dt>Results</dt>
+        <dd>Your best results and ghost runs are shown with your player name, and the all-time lists have no end date. The run of the day is kept for 14 days and the hut’s guest book for 30.</dd>
+        <dt>Voice</dt>
+        <dd>It is passed on to players near you and never recorded. The microphone opens only when you use it.</dd>
+        <dt>Counting visits</dt>
+        <dd>We count visits, first steps in the game and errors with a random number that is not tied to your name. Daily figures are kept for 90 days and errors for 14. To be left out, open the game once with <code>?nostats=1</code> at the end of its address.</dd>
+        <dt>Feedback</dt>
+        <dd>What you send is kept without your name, the newest 500 messages.</dd>
+        <dt>Network address</dt>
+        <dd>Our host, Cloudflare, handles it to deliver the game and keep out abuse, and keeps a log of requests for some days. If you report a photo or comment, a short scrambled tag is stored with the report, never the address.</dd>
+        <dt>Having something removed</dt>
+        <dd>Send it with the feedback form in the game: open the phone, then Profile, then Feedback. Say what should go and the player name on it. Any number of stars will do. The form is anonymous, so we can’t write back. You can also mute or report anybody in the game.</dd>
+      </dl>
+      <footer>Levi Simulator is an unofficial fan project.</footer>
+    </main>
+  </body>
+</html>

@@ -1,8 +1,16 @@
 import * as THREE from "three";
 import { ART_STYLES, FIRST_STYLE } from "../art/styles";
+import { loadBeasts } from "../npc/beast/data";
 import { loadBody } from "../npc/body/mesh";
 import type { Flight } from "../npc/body/steps";
+import { handPose } from "../hands/pose";
+import { VESSEL } from "../hands/proto";
+import { newAct } from "../hands/timing";
+import type { Pose } from "../npc/rig";
 import { Avatar } from "../player/avatar";
+import { applyEmote } from "../player/emotes";
+import { astridePose, DeerFigure, newGait } from "../player/reindeerRidePose";
+import { tossPose } from "../player/throwables";
 import { YardSale } from "../player/yardSale";
 import { Graphics } from "../render";
 import { configureRenderer } from "../render/configure";
@@ -69,6 +77,8 @@ const DEFAULTS = {
   ride: "walk",
   /** The speed at the start of a run, in metres a second. */
   speed: "0",
+  /** What the person does from the first picture on, one of ACTS. */
+  act: "",
   drunk: "0",
   gfx: "high",
 };
@@ -96,6 +106,7 @@ const CASES: Record<string, Partial<Ask>> = {
   runup: { ground: "up", keys: "0:W+Shift", every: "3" },
   rundown: { ground: "down", keys: "0:W+Shift", every: "3" },
   stand: { ground: "up", keys: "", every: "30" },
+  deer: { ground: "across", keys: "", act: "deer", angle: "0", every: "20" },
   stairsup: { ground: "stairsup", every: "3" },
   stairsdown: { ground: "stairsdown", every: "3" },
   hop: { keys: "0:W+Shift,60:W+Shift+Space,75:W+Shift", from: "58", every: "6", road: "1" },
@@ -120,6 +131,46 @@ const CASES: Record<string, Partial<Ask>> = {
   gondola: { ...LIFT, ride: "gondola", dist: "14" },
 };
 
+const RIDDEN = "deer";
+const ACTS: Record<string, (avatar: Avatar, at: () => number) => void> = {
+  wave: (avatar, at) => (avatar.emote = (t) => (at() < 0 ? null : applyEmote(t, 1, at()))),
+  shrug: (avatar, at) => (avatar.emote = (t) => (at() < 0 ? null : applyEmote(t, 6, at()))),
+  toss: (avatar, at) => (avatar.toss = (t) => tossAt(t, at())),
+  pickup: (avatar, at) => {
+    const act = newAct("pickup", VESSEL.none);
+    avatar.hands = (t, _mode, yaw) => {
+      act.t = at();
+      return act.t < 0 || act.t > act.dur ? null : handPose(t, act, { yaw, turn: false });
+    };
+  },
+  gun: (avatar, at) => {
+    const { hold } = avatar;
+    hold.weapon = true;
+    hold.gun = "pistol";
+    avatar.emote = () => {
+      hold.aim = Math.min(1, Math.max(0, at() * 4));
+      return null;
+    };
+  },
+  deer: (avatar) => {
+    const fig = new DeerFigure(1, 0);
+    const gait = newGait();
+    fig.group.name = RIDDEN;
+    scene.add(fig.group);
+    avatar.emote = (t, _mode, time) => {
+      const { x, y, z } = avatar.root.position;
+      fig.place(x, y, z, 0, 0, gait, time, true);
+      return astridePose(t, { sc: avatar.look.scale, bulk: avatar.look.bulk, ds: 1, x, y, z, yaw: 0, fig, gait, time, seed: 0.3 });
+    };
+  },
+};
+
+function tossAt(t: Pose, at: number): number | null {
+  if (at < 0 || at > 0.8) return null;
+  tossPose(t, false, at < 0.4 ? at / 0.4 : -1, at - 0.4);
+  return at < 0.4 ? 14 : 30;
+}
+
 const KEYS: Record<string, (i: SimInput) => void> = {
   W: (i) => (i.forward += 1),
   S: (i) => (i.forward -= 1),
@@ -135,7 +186,7 @@ const PRESSED: Record<string, Command> = { C: { type: "toggleSkis" }, E: { type:
 const style = new URLSearchParams(location.search).get("style") ?? FIRST_STYLE;
 if (style !== "today" && !ART_STYLES.some((s) => s.id === style))
   throw new Error(`no art style "${style}": ${ART_STYLES.map((s) => s.id).join(", ")} or today`);
-await loadBody();
+await Promise.all([loadBody(), loadBeasts(["reindeer"])]);
 const canvas = document.getElementById("gl") as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.info.autoReset = false;
@@ -317,6 +368,9 @@ function film(query: string) {
   s.stats.intox = numberOf(ask, "drunk", 0, 100);
   const avatar = new Avatar(world.features);
   avatar.board = onBoard(s);
+  if (ask.act && !Object.hasOwn(ACTS, ask.act)) throw new Error(`no act "${ask.act}": ${Object.keys(ACTS).join(", ")}`);
+  let done = 0;
+  if (ask.act) ACTS[ask.act](avatar, () => (done - from) * TICK);
   const stairs = GROUNDS[ask.ground].flight;
   avatar.heightAt = stairs ? () => 0 : heightAt;
   if (stairs) avatar.flightAt = () => stairs;
@@ -348,6 +402,7 @@ function film(query: string) {
   const edge = GROUNDS[ask.ground].size / 2 - EDGE_M;
   try {
     for (let at = 0; speeds.length < frames; at++) {
+      done = at;
       // three.js takes the ids of its objects from the same numbers: without this, one object more changes how a body falls
       random.reset(at + 1);
       const held = script.get(at);
@@ -407,6 +462,7 @@ function film(query: string) {
     avatar.root.removeFromParent();
     spray.points.removeFromParent();
     scene.getObjectByName("yard-sale")?.removeFromParent();
+    scene.getObjectByName(RIDDEN)?.removeFromParent();
   }
   return { case: name, style, gfx: quality.tier, speeds, jpg: sheet.toDataURL("image/jpeg", 0.9) };
 }

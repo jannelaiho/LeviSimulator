@@ -338,7 +338,10 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
     const sits = (id, seat) => {
       const r = remotes.map.get(id);
       const want = M.ridePose(M.newPose(), kind, seat, 1, r.seed, r.look.scale, r.look.bulk, 0);
-      return Math.max(...[want.hipL, want.kneeL, want.legOutL].map((v, i) => Math.abs(v - poses.get(r.look)[i])));
+      const legs = [want.hipL, want.kneeL, want.legOutL];
+      const { satPose: aimed } = r;
+      const climbedInto = [aimed.hipL, aimed.kneeL, aimed.legOutL];
+      return Math.max(...legs.map((v, i) => Math.max(Math.abs(v - poses.get(r.look)[i]), Math.abs(v - climbedInto[i]))));
     };
     climbs([by(DRIVER, -1), by(PASSENGER, 1)]);
     const on = [climbs([drives, by(PASSENGER, 1)]), climbs([drives, rides])];
@@ -627,6 +630,8 @@ for (const [kind, seats] of [
     return Math.sign((s.player.x - t.x) * Math.cos(t.yaw) - (s.player.z - t.z) * Math.sin(t.yaw));
   };
   ok(letOut(1, () => false) === 1 && letOut(-1, () => false) === -1, "one gets out of a taxi on the side one got in by");
+  const wallOnTheRight = (p) => p.x > 0.5;
+  ok(letOut(1, wallOnTheRight) === -1, "or on the other one when a wall is in the way");
 }
 
 process.exit(bad ? 1 : 0);

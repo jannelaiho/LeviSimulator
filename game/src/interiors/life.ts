@@ -769,7 +769,8 @@ export class InteriorLife {
     for (const n of this.npcs) {
       const isOn = on.has(n);
       if (n.walk) {
-        if (n.walk.out && want.has(n))
+        if (n.walk.out && want.has(n)) {
+          this.keepPose(n, t);
           n.walk = {
             ...n.walk,
             out: false,
@@ -780,6 +781,7 @@ export class InteriorLife {
             len: Math.hypot(n.spot.x - (n.dx ?? n.walk.x0), n.spot.z - (n.dz ?? n.walk.z0)),
             t0: t,
           };
+        }
         continue;
       }
       if (isOn === want.has(n)) continue;

@@ -47,6 +47,8 @@ function evening({ id, kind, name }, from, to) {
   for (let f = 0; f < 50 * FPS; f++) {
     const t = 40 + f / FPS;
     if (f === 10 * FPS) life.setHour(to);
+    if (f === 13 * FPS) life.setHour(from);
+    if (f === 17 * FPS) life.setHour(to);
     life.update(t, Math.max(0, 1 - ((t * 2.1) % 1) * 5));
     const drawn = life.active.filter((n) => n.dx !== undefined);
     for (const n of drawn) {
@@ -54,9 +56,10 @@ function evening({ id, kind, name }, from, to) {
       if (n.walk) walked++;
       if (was?.f === f - 1) {
         if (Math.hypot(n.dx - was.x, n.dy - was.y, n.dz - was.z) > STEP_M) leaps.add(who(n));
+        if (Math.abs(Math.atan2(Math.sin(n.dyaw - was.yaw), Math.cos(n.dyaw - was.yaw))) > TURN) snaps.add(`${who(n)}: turns round`);
         for (const [i, k] of ANGLES.entries()) if (Math.abs(n.pose[k] - was.pose[i]) > TURN) snaps.add(`${who(n)}: ${k}`);
       }
-      last.set(n, { f, x: n.dx, y: n.dy, z: n.dz, pose: ANGLES.map((k) => n.pose[k]) });
+      last.set(n, { f, yaw: n.dyaw, x: n.dx, y: n.dy, z: n.dz, pose: ANGLES.map((k) => n.pose[k]) });
       if (n.spot.act === "staff" && lay.solids.some((q) => n.dx > q.x0 && n.dx < q.x1 && n.dz > q.z0 && n.dz < q.z1)) inside.add(who(n));
     }
     if (f % 30) continue;
@@ -75,7 +78,7 @@ function evening({ id, kind, name }, from, to) {
 let walked = 0;
 for (const [id, from, to] of [
   ["v0", 22, 19],
-  ["v12", 19, 22],
+  ["v12", 22, 12],
   ["v17", 19, 22],
   ["v3", 21, 23],
   ["v18", 23, 5],

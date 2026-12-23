@@ -85,6 +85,7 @@ for (const board of M.JOB_BOARDS) {
   seen(M.MOLKKY_EMOTE, 5);
   const back = p.shR;
   ok(M.toolInHand(who) === M.TOOL.molkkyStick && back < 0, "a friend aiming holds the stick behind them");
+  seen(M.MOLKKY_EMOTE, 5.9);
   seen(0, 6);
   seen(0, 6.2);
   ok(M.toolInHand(who) === 0 && p.shR > 0.8, "the stick leaves the hand and the arm swings through");

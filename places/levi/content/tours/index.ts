@@ -9,6 +9,7 @@ import { driveOf } from "../../../../game/src/sim/vehicle";
 import { crash } from "../../../../game/src/sim/physics";
 import type { loadWorld } from "../../../../game/src/world";
 import type { NpcSystem } from "../../../../game/src/npc";
+import { strideRad } from "../../../../game/src/npc/deerGait";
 import type { Net } from "../../../../game/src/net";
 import type { EventSystem } from "../../../../game/src/events";
 import type { Pose } from "../../../../game/src/npc/rig";
@@ -103,6 +104,7 @@ export interface Deer {
   fed: boolean;
   spook: number;
   eatT: number;
+  scale: number;
   ridden?: boolean;
   out?: boolean;
 }
@@ -111,7 +113,6 @@ export interface Deer {
 export interface Boarder extends Deer {
   name: string;
   tint: number;
-  scale: number;
   mine: boolean;
 }
 
@@ -207,6 +208,7 @@ export class ToursGlue {
         fed: false,
         spook: 0,
         eatT: 0,
+        scale: 0.96 + ((i + 1) % 3) * 0.04,
       });
     }
     this.registerActions();
@@ -1433,7 +1435,7 @@ export class ToursGlue {
       d.out = false;
       return false;
     }
-    d.phase += d.v * dt * 4.2;
+    d.phase += strideRad(d.v / d.scale) * dt;
     d.graze = Math.max(0, d.graze - dt);
     d.spook = 0;
     return true;
@@ -1507,7 +1509,7 @@ export class ToursGlue {
       d.z -= Math.cos(d.yaw) * d.v * dt;
       const rr = Math.hypot(d.x - pd.x, d.z - pd.z);
       if (rr > R + 0.6) (d.x = pd.x + ((d.x - pd.x) / rr) * (R + 0.6)), (d.z = pd.z + ((d.z - pd.z) / rr) * (R + 0.6));
-      d.phase += d.v * dt * 4.2;
+      d.phase += strideRad(d.v / d.scale) * dt;
       const wantGraze = d.v < 0.1 && d.spook <= 0 && !(lichen > 0 && !d.fed && pdist < 6) && Math.sin(d.t * 0.7 + d.phase * 0.1) > 0.2 ? 1 : 0;
       d.graze += (wantGraze - d.graze) * Math.min(1, dt * 1.5);
     }

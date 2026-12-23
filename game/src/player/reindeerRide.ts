@@ -642,7 +642,7 @@ export class ReindeerRide {
       if (this.hopStep(s, r, dt, h0)) return;
     } else if (Math.abs(r.v) > 0.01 && this.groundStep(s, r, dt, h0, gallop)) return;
     if (this.tireAndBuck(s, r, dt, drunk, sp, gallop, fx, fz)) return;
-    advanceGait(r.gait, r.v, r.buckT > 0, r.idle > 4 && sp < 0.1, inp.turn, dt);
+    advanceGait(r.gait, r.v, r.buckT > 0, r.idle > 4 && sp < 0.1, inp.turn, dt, r.fig.scale);
     r.gait.hop = r.hop >= 0 ? r.hop / r.hopLen : -1;
     r.gait.hopH = r.hop >= 0 ? r.hopH : 0.5;
     r.gait.land = r.landT > 0 ? r.landT / 0.4 : 0;
@@ -1245,7 +1245,7 @@ export class ReindeerRide {
     }
     m.px = s.x;
     m.pz = s.z;
-    advanceGait(m.gait, s.speed * m.dir, code.buck, code.graze, s.steer, dt);
+    advanceGait(m.gait, s.speed * m.dir, code.buck, code.graze, s.steer, dt, m.fig.scale);
     m.gait.hopH = jumpHeight(s.speed); // height / time from its speed, as the rider's jump (no new wire bits)
     m.gait.hop = code.hop ? Math.min(0.95, (m.gait.hop < 0 ? 0 : m.gait.hop) + dt / Math.max(0.35, jumpTime(m.gait.hopH))) : -1;
     const fx = -Math.sin(s.yaw),
@@ -1274,7 +1274,7 @@ export class ReindeerRide {
     l.v = Math.max(1.2, l.v - dt * 0.8);
     const w = this.o.world;
     if (animalMove(w, l, -Math.sin(l.yaw) * l.v * dt, -Math.cos(l.yaw) * l.v * dt, 0.5 * m.fig.scale, null, dt)) l.yaw += dt * 1.5;
-    advanceGait(m.gait, l.v, false, false, 0, dt);
+    advanceGait(m.gait, l.v, false, false, 0, dt, m.fig.scale);
     const y = w.heightAt(l.x, l.z);
     m.fig.place(l.x, y, l.z, l.yaw, 0, m.gait, time, false, Math.hypot(l.x - this.eyeX, l.z - this.eyeZ));
     if (l.t > 12 || (!this.o.net.remotes.map.has(id) && l.t > 6)) {

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flameMesh } from "../world/flame";
 import { rollWeight } from "./gameWeight";
 import type { World } from "../types";
 import { fellY } from "../world/fell";
@@ -17,6 +18,7 @@ import { BeastBatch } from "./beast/batch";
 import { reindeerCoat } from "./beast/coats";
 import { reindeerTintOf } from "./beast/tints";
 import { antlersOf, deerPose } from "./beast/deer";
+import { strideRad } from "./deerGait";
 import { airborne } from "./beast/birdPose";
 import { FOREST_BEASTS } from "./beast/forest";
 import { newBeastPose, resetBeastPose } from "./beast/pose";
@@ -332,20 +334,8 @@ const BIRD = new Set<AnimalKind>(["ptarmigan", "jay", "raven", "capercaillie", "
 
 /** Metres a stride covers. */
 function strideOf(a: Animal): number {
-  switch (a.kind) {
-    case "hare":
-      return a.v > 4 ? 2.6 : 0.9;
-    case "fox":
-      return a.v > 4 ? 2.2 : 0.75;
-    case "wolverine":
-      return 1.6;
-    case "dog":
-      return a.v > 3 ? 1.8 : 0.8;
-    case "squirrel":
-      return a.v > 3.2 ? 0.9 : 0.5;
-    default:
-      return 0.25;
-  }
+  const stride = FOREST_BEASTS[a.kind].stride;
+  return stride ? Math.max(0.1, stride(a.v / a.scale) * a.scale) : 0.25;
 }
 
 const _M = new THREE.Matrix4(),
@@ -1727,16 +1717,6 @@ export class ForestLife {
     cand.sort((a, b) => b.s - a.s);
     const geo = M.laavuGeo();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const fgeo = M.flameGeo();
-    const fmat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: true,
-    });
-    artMaterial("sparks", fmat);
     const ggeo = new THREE.CircleGeometry(3.2, 20).rotateX(-Math.PI / 2);
     const gmat = new THREE.MeshBasicMaterial({
       color: 0xff7a30,
@@ -1758,7 +1738,7 @@ export class ForestLife {
       mesh.rotation.y = c.yaw;
       mesh.updateMatrix();
       mesh.matrixAutoUpdate = false;
-      const flame = new THREE.Mesh(fgeo, fmat);
+      const flame = flameMesh(0.24, 0.66, this.sites.length * 0.3);
       flame.position.set(c.x, y + 0.05, c.z);
       flame.name = "forest-laavu-fire";
       const glow = new THREE.Mesh(ggeo, gmat);
@@ -1798,8 +1778,7 @@ export class ForestLife {
       if (fv) {
         const t = c.time;
         const f = 0.85 + 0.15 * Math.sin(t * 13 + Math.sin(t * 7.3) * 2) + 0.08 * Math.sin(t * 23.1);
-        s.flame.scale.set(s.lit * (0.9 + 0.1 * Math.sin(t * 9)), s.lit * f * 1.1, s.lit * (0.9 + 0.1 * Math.cos(t * 8)));
-        s.flame.rotation.y = t * 0.7;
+        s.flame.scale.setScalar(s.lit);
         (s.glow.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.14 * s.lit * f;
       }
       s.crackle -= c.dt;
@@ -2928,8 +2907,8 @@ export class ForestLife {
     s.c = Math.max(0, s.c - dt);
     for (const dr of this.deer) {
       if (!dr.active) continue;
-      const tx = h.x + s.dx * dr.oz - s.dz * dr.ox + Math.sin(s.st * 0.3 + dr.phase) * 2;
-      const tz = h.z + s.dz * dr.oz + s.dx * dr.ox + Math.cos(s.st * 0.27 + dr.phase) * 2;
+      const tx = h.x + s.dx * dr.oz - s.dz * dr.ox + Math.sin(s.st * 0.3 + dr.oz) * 2;
+      const tz = h.z + s.dz * dr.oz + s.dx * dr.ox + Math.cos(s.st * 0.27 + dr.ox) * 2;
       const mx = tx - dr.x,
         mz = tz - dr.z,
         md = Math.hypot(mx, mz);
@@ -2939,7 +2918,7 @@ export class ForestLife {
       if (md > 0.3 || navBusy(dr)) dr.yaw += angDiff(dr.yaw, dface) * Math.min(1, dt * (navBusy(dr) ? 7 : 2.5));
       animalMove(this.world, dr, -Math.sin(dr.yaw) * dr.v * dt, -Math.cos(dr.yaw) * dr.v * dt, 0.45, dr, dt);
       dr.y = this.world.heightAt(dr.x, dr.z);
-      dr.phase += dr.v * dt * 4.2;
+      dr.phase += strideRad(dr.v / dr.scale) * dt;
       if (this.onPrint && Math.sin(dr.phase) > 0.98 && Math.hypot(dr.x - c.px, dr.z - c.pz) < 80)
         this.onPrint(dr.x, dr.z, -Math.sin(dr.yaw), -Math.cos(dr.yaw), 1.6);
     }
@@ -3134,7 +3113,7 @@ export class ForestLife {
       _E.set(0, dr.yaw, 0, "YXZ");
       _M.compose(_P, _Q.setFromEuler(_E), _V.setScalar(dr.scale));
       DEER_MOOD.phase = dr.phase / (Math.PI * 2);
-      DEER_MOOD.v = dr.v;
+      DEER_MOOD.v = dr.v / dr.scale;
       DEER_MOOD.time = c.time;
       DEER_MOOD.seed = dr.scale * 40 + dr.tint;
       const level = BeastBatch.level(Math.hypot(dr.x - c.cam.x, dr.y - c.cam.y, dr.z - c.cam.z));

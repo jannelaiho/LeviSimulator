@@ -19,6 +19,8 @@ export interface ForestBeast {
   body: BeastKind;
   /** Fills `p` from the animal's state. Where it stands, its slope, roll and size are already handled. */
   pose(p: BeastPose, a: Animal, time: number): void;
+  /** Metres an animal of size 1 covers in one stride at this speed, so that its planted feet do not slide. */
+  stride?(v: number): number;
   coat(a: Animal): Coat;
   wears?(a: Animal): number;
   solve?: typeof solveBeast;

@@ -5,7 +5,8 @@ import { makeLook } from "./look";
 import { Rng } from "./rng";
 import { lodFor, unseen, type Body, type Ctx } from "./common";
 import type { Brawl } from "./fight";
-import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "./xcAnim";
+import { newXcAnim, xcAdvance, xcPose, type XcAnim, type XcPoseIn } from "./xcAnim";
+import { riseAcross, riseAhead } from "./skiFeet";
 import { xcNet, type XcHit, type XcNet, type XcTrail } from "../sim/xcTrack";
 import { BUDGET } from "../render/budget";
 
@@ -49,7 +50,7 @@ const SUITS = ["#d81b2b", "#1b4fd8", "#f2c200", "#111111", "#0aa36b", "#ff5a1f",
 const PLAYER_CLEAR_M = 0.9;
 const REJOIN_M = 6;
 const HIT = {} as XcHit;
-const STAND = { tech: 0, phase: 0, lean: 0, slopePitch: 0, speed: 0, time: 0, seed: 0.5, sink: 0, tired: 1 };
+const RIDE: XcPoseIn = { tech: 0, phase: 0, lean: 0, slopePitch: 0, across: 0, speed: 0, time: 0, seed: 0.5, sink: 0, tired: 0 };
 
 export interface XcRaceView {
   pappa: boolean;
@@ -387,11 +388,16 @@ export class XcSkiers {
   private draw(sk: Sk, c: Ctx, dt: number): void {
     const lod = lodFor(c, sk.x, sk.y, sk.z, 420);
     if (lod < 0) return;
+    const { heightAt } = this.world;
+    RIDE.slopePitch = lod < 2 ? riseAhead(heightAt, sk.x, sk.z, sk.yaw) : 0;
+    RIDE.across = lod < 2 ? riseAcross(heightAt, sk.x, sk.z, sk.yaw) : 0;
+    RIDE.time = c.time;
+    RIDE.seed = sk.look.seed ?? 0.5;
     if (sk.fight || sk.hurt) {
       if (!this.brawl?.pose(sk, POSE, c.time)) {
-        STAND.time = c.time;
-        STAND.seed = sk.look.seed ?? 0.5;
-        xcPose(POSE, sk.an, STAND, dt);
+        RIDE.tech = RIDE.phase = RIDE.speed = 0;
+        RIDE.tired = 1;
+        xcPose(POSE, sk.an, RIDE, dt);
       }
       POSE.skis = 1;
       POSE.xc = true;
@@ -399,23 +405,11 @@ export class XcSkiers {
       return;
     }
     const per = Math.max(0.5, Math.min(1.15, 1.45 - 0.13 * sk.v)) * (sk.tech === 2 ? 1.3 : 1);
-    const ph = xcAdvance(sk.an, sk.tech, per, dt);
-    xcPose(
-      POSE,
-      sk.an,
-      {
-        tech: sk.tech,
-        phase: ph,
-        lean: 0,
-        slopePitch: 0,
-        speed: sk.v,
-        time: c.time,
-        seed: sk.look.seed ?? 0.5,
-        sink: 0,
-        tired: sk.type === "tourist" ? 0.5 : 0,
-      },
-      dt,
-    );
+    RIDE.tech = sk.tech;
+    RIDE.phase = xcAdvance(sk.an, sk.tech, per, dt);
+    RIDE.speed = sk.v;
+    RIDE.tired = sk.type === "tourist" ? 0.5 : 0;
+    xcPose(POSE, sk.an, RIDE, dt);
     c.batch.add(sk.x, sk.y, sk.z, sk.yaw, POSE, sk.look, lod);
   }
 

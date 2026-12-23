@@ -324,7 +324,7 @@ try {
   });
   for (const s of stops) {
     const { moving, id } = s;
-    const shot = path.join(out, `${label}-${s.where.replace(/\W/g, "_")}.png`);
+    const shot = path.join(out, `${label}-${s.file}.png`);
     if (!(await leaveVenue(page, waitFor))) throw new Error(`could not leave the room before ${s.where}`);
     await doorFadeOver(page, waitFor);
     if (moving) {

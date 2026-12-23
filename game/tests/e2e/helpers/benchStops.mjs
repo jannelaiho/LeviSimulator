@@ -12,7 +12,13 @@ export function readStops(args) {
     if (value === undefined || value.startsWith("--")) throw new Error(`${arg} needs a stop`);
     for (const where of value.split(";").map((s) => s.trim())) stops.push(readStop(where, venue));
   });
-  return stops.length ? stops : [readStop("square", false), readStop("front", false)];
+  return named(stops.length ? stops : [readStop("square", false), readStop("front", false)]);
+}
+
+// two stops at one place must not overwrite each other's picture
+function named(stops) {
+  const files = stops.map((s) => s.where.replace(/\W/g, "_"));
+  return stops.map((s, i) => ({ ...s, file: files.indexOf(files[i]) === files.lastIndexOf(files[i]) ? files[i] : `${files[i]}-${i + 1}` }));
 }
 
 function readStop(text, venue) {

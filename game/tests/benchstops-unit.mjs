@@ -7,6 +7,12 @@ assert.deepEqual(where("http://x", "/tmp/out", "a", "--seconds", "5"), ["square"
 assert.deepEqual(where("--at", "square; summit", "--venue", "v39;v12:bar", "--at", "-10.5/20"), ["square", "summit", "v39", "v12:bar", "-10.5/20"]);
 assert.deepEqual(where("--venue", "v39"), ["v39"], "a room alone brings no outdoor stop");
 
+assert.deepEqual(
+  readStops(["--venue", "v39:counter,0;v12;v39:counter,1.5"]).map((s) => s.file),
+  ["v39_counter-1", "v12", "v39_counter-3"],
+  "two cameras in one room keep a picture each",
+);
+
 const [room, bar, square, ski, drive] = readStops(["--venue", "v39;v12:bar,1.5,4,-0.2", "--at", "square,3.1,14;ski:piste1;drive:Some Road"]);
 assert.deepEqual([room.venue, room.yaw, room.dist, room.pitch], [true, undefined, undefined, undefined]);
 assert.deepEqual([bar.venue, bar.where, bar.yaw, bar.dist, bar.pitch], [true, "v12:bar", "1.5", "4", "-0.2"]);

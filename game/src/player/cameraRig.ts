@@ -268,7 +268,8 @@ export class CameraRig {
     if (!moved) this.sinceMove += dt;
     this.onLift = onLift;
     this.glide = Math.max(0, this.glide - dt / GLIDE_S);
-    this.anchor.set(px, py, pz).addScaledVector(this.glideFrom, this.glide * this.glide * (3 - 2 * this.glide) * (1 - this.aim));
+    this.glideFrom.multiplyScalar(1 - this.aim);
+    this.anchor.set(px, py, pz).addScaledVector(this.glideFrom, this.glide * this.glide * (3 - 2 * this.glide));
   }
 
   private besideCable(py: number, dt: number): number {

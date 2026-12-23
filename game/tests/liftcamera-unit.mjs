@@ -195,4 +195,33 @@ for (const [name, view, seen] of [
   ok(!lost.length, `${name}: no roof or wheel hides the rider${lost.length ? `: ${lost.join(", ")}` : ""}`);
   ok(!jumps.length, `${name}: the camera moves without a jump${jumps.length ? `: ${jumps.join(", ")}` : ""}`);
 }
+for (const [name, before] of [
+  ["boarding with a raised gun", 1],
+  ["raising a gun just after boarding", 0],
+]) {
+  const view = (start) => {
+    const rig = new M.CameraRig(new THREE.PerspectiveCamera(65, 2, 0.3, 9000));
+    const p = { mode: "walk", yaw: 0, speed: 0, grounded: true, butt: false, airTime: 0, vy: 0, vx: 0, vz: 0, steer: 0 };
+    return Array.from({ length: 180 }, (_, i) => {
+      if (i === 60) p.mode = "lift";
+      rig.aim = i < 60 ? before : i < 90 ? 1 : Math.max(0, rig.aim - 0.1);
+      rig.update(
+        0,
+        0,
+        i < 60 ? start : 0,
+        p,
+        { dx: 0, dy: 0, wheel: 0 },
+        TICK,
+        i * TICK,
+        0,
+        () => 0,
+        () => false,
+      );
+      return rig.camera.position.z;
+    });
+  };
+  const still = view(0);
+  const off = Math.max(...view(QUEUE_M).map((z, i) => (i < 90 ? 0 : Math.abs(z - still[i]))));
+  ok(off < 0.5, `${name}: the camera does not swing away again when the gun comes down (${off.toFixed(2)} m)`);
+}
 process.exit(bad ? 1 : 0);

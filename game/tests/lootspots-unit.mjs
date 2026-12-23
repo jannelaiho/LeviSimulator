@@ -17,6 +17,7 @@ const ok = (c, m) => {
 
 const PINNED = 129;
 const PINNED_HASH = "401e529c79e7f28c";
+const KNOWN_BLOCKED = [16, 24, 59, 60, 61, 71];
 const hash = createHash("sha256")
   .update(JSON.stringify(M.FIXED_SPOTS.slice(0, PINNED).map((s) => [s.cat, s.x, s.z, s.yaw])))
   .digest("hex")
@@ -25,6 +26,10 @@ ok(
   hash === PINNED_HASH,
   `the first ${PINNED} lines of places/levi/loot.json are as released (${hash}). A line's place in the file is the spot's number, which friends and saves use: ` +
     "changing, moving or removing one splits friends on two builds. Add new spots at the end",
+);
+ok(
+  M.FIXED_SPOTS.length === PINNED,
+  `the test pins every line of the list (${PINNED} of ${M.FIXED_SPOTS.length}). After adding spots at the end, raise PINNED and take the hash printed above`,
 );
 ok(M.FIXED_SPOTS.length <= M.MAX_SPOTS, `every spot fits in the message that lists the taken ones (${M.FIXED_SPOTS.length} of ${M.MAX_SPOTS})`);
 ok(
@@ -39,8 +44,12 @@ ok(
   spots.length === M.FIXED_SPOTS.length && spots.every((s, i) => s.i === i && s.cat === M.FIXED_SPOTS[i].cat && away[i] < 3.3),
   `every spot stands where its line says, give or take a step aside (${Math.max(...away).toFixed(1)} m at most)`,
 );
-const dead = spots.filter((s) => s.dead);
-ok(dead.length <= 8, `nearly every spot has room for its thing (blocked: ${dead.map((s) => `${s.i} ${s.cat}`).join(", ")})`);
+const newlyBlocked = spots.filter((s) => s.dead && !KNOWN_BLOCKED.includes(s.i)).map((s) => `${s.i} ${s.cat} at ${Math.round(s.x)}, ${Math.round(s.z)}`);
+ok(
+  !newlyBlocked.length,
+  `no more spots are built over than before (${newlyBlocked.join("; ") || "none"}). ` +
+    "Nothing lies at a blocked spot: move what stands there, or accept it by adding the number to KNOWN_BLOCKED. Its line in loot.json stays",
+);
 ok(
   spots.every((s) => s.dead || (s.roof ? s.y > world.heightAt(s.x, s.z) + 2 : s.y >= world.heightAt(s.x, s.z))),
   "things lie on the ground, or up on a roof",

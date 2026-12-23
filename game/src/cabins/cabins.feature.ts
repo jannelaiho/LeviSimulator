@@ -499,7 +499,7 @@ function registerCabinActions(ctx: AppContext, rooms: Rooms, menu: Menu) {
         const at = { x: s.player.x, z: s.player.z };
         ctx.ui.openCounter(
           p.def.name,
-          "for rent or sale",
+          "For rent or sale",
           'A note on the door: "Key under the mat. Pay by the night or for keeps. Sauna wood included."',
           () => doorRows(p.def.id),
           () => Math.hypot(ctx.state().player.x - at.x, ctx.state().player.z - at.z) < DOOR_REACH + 2,
@@ -526,8 +526,8 @@ function registerCabinActions(ctx: AppContext, rooms: Rooms, menu: Menu) {
         const left = rents(s, id) && !owns(s, id) ? rentLeftText(s) : null;
         ctx.ui.openCounter(
           cabinDef(id)?.name ?? "Cabin",
-          left ? `decorations · rented ${left}` : "decorations",
-          'A glossy catalogue: "Next-day delivery". Out here, next-minute: the shop is a snowmobile away.',
+          "Decorations",
+          `A glossy catalogue: "Next-day delivery". Out here, next-minute: the shop is a snowmobile away.${left ? ` The cabin is rented ${left}.` : ""}`,
           decorRows,
           () => {
             const s = ctx.state();

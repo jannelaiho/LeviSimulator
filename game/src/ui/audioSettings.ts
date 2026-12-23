@@ -23,7 +23,9 @@ html:has(.overlay.show:not(.title):not(.loading)) .snd-btn{display:none}
 .snd-panel.show{display:flex;flex-direction:column}
 .snd-panel header{display:flex;align-items:baseline;gap:10px}
 .snd-panel h4{margin:0;font:600 var(--t-title)/1 var(--f-display)}
-.snd-panel .snd-x{align-self:center;min-width:32px;height:32px;margin:-6px -8px -4px auto;padding:0;border:0;background:transparent;color:var(--paper);font:400 22px/1 var(--f-body);cursor:pointer}
+html:not(.touch):has(.snd-panel.show) .hud-tl{visibility:hidden}
+html.touch .snd-x kbd{display:none}
+.snd-panel .snd-x{align-self:center;display:flex;align-items:center;justify-content:center;gap:6px;min-width:32px;height:32px;margin:-6px -8px -4px auto;padding:0 8px;border:0;background:transparent;color:var(--paper);font:400 22px/1 var(--f-body);cursor:pointer}
 .snd-panel .snd-x:hover{color:var(--sign)}
 .snd-tabs{display:flex;flex:none;margin:8px 0 6px;border-bottom:1px solid var(--rule)}
 .snd-panel .snd-tabs button{flex:1;min-height:32px;margin-bottom:-1px;padding:0 4px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:600 var(--t-body)/1 var(--f-display);cursor:pointer}
@@ -145,7 +147,7 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     ["ambience", "Ambience"],
   ];
   panel.innerHTML =
-    `<header><h4>Settings</h4><button type="button" class="snd-x" aria-label="Close settings">×</button></header>` +
+    `<header><h4>Settings</h4><button type="button" class="snd-x" aria-label="Close settings"><kbd>Esc</kbd>×</button></header>` +
     `<div class="snd-tabs" role="tablist" aria-label="Settings groups">${SETTING_GROUPS.map(([id, name]) => `<button type="button" role="tab" id="snd-tab-${id}" aria-controls="snd-${id}" data-tab="${id}">${name}</button>`).join("")}</div>` +
     `<div class="snd-body">${SETTING_GROUPS.map(([id]) => `<div role="tabpanel" id="snd-${id}" aria-labelledby="snd-tab-${id}" data-group="${id}"></div>`).join("")}</div>`;
   settingGroup("sound")!.innerHTML =

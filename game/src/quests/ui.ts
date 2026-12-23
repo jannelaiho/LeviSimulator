@@ -13,8 +13,8 @@ const CSS = `
 .qt-w{color:var(--muted);margin-top:2px;font-size:11.5px}
 .qt-x{color:var(--muted)!important;cursor:pointer;margin-left:auto}
 .qt-x:hover{color:var(--bad)!important}
-.qt.flash{animation:qtFlash 1.2s ease-out}
-@keyframes qtFlash{0%{background:rgba(95,202,126,.35)}100%{background:transparent}}
+html:not(.calm) .qt.new .qt-s{animation:qt-new 1.4s}
+@keyframes qt-new{0%{clip-path:inset(0 100% 0 0);color:var(--sign);animation-timing-function:linear}30%{clip-path:inset(0);color:var(--sign)}75%{clip-path:inset(0);color:var(--sign)}}
 `;
 
 export interface TrackerView {
@@ -28,6 +28,7 @@ export interface TrackerView {
 export class QuestTracker {
   readonly el: HTMLDivElement;
   private html = "";
+  private task = "";
   onClick: (() => void) | null = null;
   onQuit: (() => void) | null = null;
 
@@ -46,6 +47,7 @@ export class QuestTracker {
       if ((e.target as HTMLElement).closest(".qt-x")) this.onQuit?.();
       else this.onClick?.();
     });
+    this.el.addEventListener("animationend", () => this.el.classList.remove("new"));
     const tl = hudRoot.querySelector(".hud-tl");
     (tl ?? hudRoot).append(this.el);
   }
@@ -58,11 +60,9 @@ export class QuestTracker {
     this.html = html;
     this.el.innerHTML = html;
     this.el.classList.toggle("show", !!v);
-  }
-
-  flash(): void {
-    this.el.classList.remove("flash");
-    void this.el.offsetWidth;
-    this.el.classList.add("flash");
+    // counters inside a step run on without writing it anew
+    const task = v ? `${v.title}|${v.step}`.replace(/\d+/g, "") : "";
+    if (task !== this.task) this.el.classList.toggle("new", !!task);
+    this.task = task;
   }
 }

@@ -1,3 +1,5 @@
+import { calmMotion } from "../comfort/motion";
+import { CountTo, Readable } from "./countTo";
 import { keyText, withKeyLayout } from "./keyLayout";
 import { clockString, type SimState, type Toast } from "../sim";
 import { interestBar } from "./policeInterest";
@@ -96,6 +98,8 @@ export class Hud {
     this.toasts = el("div", "toasts", this.root);
   }
 
+  private purse = new CountTo();
+  private kmh = new Readable();
   private lastMoney = NaN;
   private moneyUntil = 0;
   private runTop = 0;
@@ -124,7 +128,7 @@ export class Hud {
       this.moneyUntil = nowM + 4500;
     }
     this.money.parentElement!.classList.toggle("idle", nowM > this.moneyUntil);
-    setText(this.money, `€${euros}`);
+    setText(this.money, `€${this.purse.value(euros, nowM, calmMotion())}`);
     const pt = s.party && s.party.day === Math.floor(s.time / 1440) + 1 ? s.party.today : 0;
     setText(this.fun, pt ? `${pt} drink${pt === 1 ? "" : "s"} today` : "");
     this.fun.style.display = "none";
@@ -138,7 +142,7 @@ export class Hud {
     else if (p.mode !== "crashed") this.runTop = 0;
     if (p.mode === "ski" || p.mode === "lift" || p.mode === "crashed") {
       const top = this.runTop >= 25 && p.mode !== "lift" && this.runTop - p.speed * 3.6 >= 3 ? ` · top ${Math.round(this.runTop)}` : "";
-      setHTML(this.speed, `${Math.round(p.speed * 3.6)}<small> km/h${top}</small>`);
+      setHTML(this.speed, `${this.kmh.value(Math.round(p.speed * 3.6), nowM)}<small> km/h${top}</small>`);
     } else setHTML(this.speed, "");
     if (p.mode === "ski" || p.mode === "crashed") {
       if (piste) {

@@ -1,3 +1,4 @@
+import { Readable } from "../ui/countTo";
 import { keyText, withKeyLayout } from "../ui/keyLayout";
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
@@ -234,6 +235,7 @@ export class DriveHud {
     this.panel.classList.toggle("whole", whole);
   }
 
+  private kmh = new Readable();
   private nameFor = -1;
   private nameUntil = 0;
   update(s: SimState): void {
@@ -251,7 +253,7 @@ export class DriveHud {
     }
     let key = "";
     if (v) {
-      const kmh = Math.round(Math.abs(v.speed) * 3.6);
+      const kmh = this.kmh.value(Math.round(Math.abs(v.speed) * 3.6), performance.now());
       const gear = v.speed < -0.3 ? "R" : kmh === 0 ? "N" : "D";
       const tags: string[] = [];
       if (v.damage >= 100) tags.push("WRECKED");
@@ -269,7 +271,7 @@ export class DriveHud {
       }
       this.panel.style.display = "block";
     } else if (s.player.mode === "drive" && d.ride) {
-      const kmh = Math.round(Math.abs(d.ride.speed) * 3.6);
+      const kmh = this.kmh.value(Math.round(Math.abs(d.ride.speed) * 3.6), performance.now());
       key = `ride|${kmh}|${d.ride.nick}|${d.ride.kind}`;
       if (key !== this.last) {
         this.speed.innerHTML = `${kmh}<small>km/h</small>`;

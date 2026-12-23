@@ -19,17 +19,20 @@ interface CarrierSet {
   last: Float32Array;
   /** who boarded this carrier from the queue, so they are the ones seated and the ones who get off at the top */
   own: (Look[] | null)[];
+  /** whose first rider is drawn by somebody else, or has jumped */
+  away: Uint8Array;
 }
 
-/** One seat of an emptied chair, for a rider somebody else draws. */
+/** The first seat of a chair, whose rider somebody else draws for a while. */
 export interface TakenSeat {
   x: number;
   y: number;
   z: number;
   /** the way the lift goes */
   yaw: number;
-  /** the rider goes on up as one of the lift's own */
-  giveBack(look: Look): void;
+  look: Look;
+  /** the lift draws the rider again */
+  giveBack(): void;
 }
 
 const SEAT_Y = -2.52;
@@ -104,6 +107,7 @@ export class LiftRiders {
           load: new Int8Array(im.count).fill(-1),
           last: new Float32Array(im.count * 7),
           own: new Array<Look[] | null>(im.count).fill(null),
+          away: new Uint8Array(im.count),
         });
     });
   }
@@ -141,6 +145,7 @@ export class LiftRiders {
           if (set.load[i] > 0) this.dismount(c, set, i);
           set.load[i] = -1;
           set.own[i] = null;
+          set.away[i] = 0;
           continue;
         }
         const h = hash01(i, set.kind.length, 31);
@@ -167,8 +172,8 @@ export class LiftRiders {
         m.fromArray(a, i * 16);
         const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI;
         if (set.kind === "chair") {
-          for (let k = 0; k < riders; k++) {
-            const look = set.own[i]?.[k] ?? this.looks[(i * 7 + k * 13) % LOOKS];
+          for (let k = set.away[i]; k < riders; k++) {
+            const look = this.chairLook(set, i, k);
             const sx = chairSeatOffset(k, riders);
             seat.set(sx, SEAT_Y, SEAT_Z).applyMatrix4(m);
             const lod = lodFor(c, seat.x, seat.y - 1, seat.z, FAR);
@@ -204,7 +209,11 @@ export class LiftRiders {
     this.primed = true;
   }
 
-  /** Empties the next chair up the line from x, z (fx, fz is the way up), or the last one behind when none is ahead. */
+  private chairLook(set: CarrierSet, i: number, k: number): Look {
+    return set.own[i]?.[k] ?? this.looks[(i * 7 + k * 13) % LOOKS];
+  }
+
+  /** Hands over the first rider of the next chair up the line from x, z (fx, fz is the way up), or of the last one behind when none is ahead. */
   takeSeat(x: number, z: number, fx: number, fz: number, reach: number): TakenSeat | null {
     let best: CarrierSet | null = null;
     let at = -1;
@@ -224,19 +233,22 @@ export class LiftRiders {
       }
     }
     if (!best) return null;
-    const { mesh, load, own } = best;
-    load[at] = 0;
-    own[at] = null;
+    const { mesh, load, own, away } = best;
+    if (load[at] <= 0) {
+      load[at] = 1;
+      own[at] = null;
+    }
+    away[at] = 1;
     m.fromArray(mesh.instanceMatrix.array, at * 16);
-    seat.set(chairSeatOffset(0, 1), SEAT_Y, SEAT_Z).applyMatrix4(m);
+    seat.set(chairSeatOffset(0, load[at]), SEAT_Y, SEAT_Z).applyMatrix4(m);
     return {
       x: seat.x,
       y: seat.y,
       z: seat.z,
       yaw: Math.atan2(m.elements[8], m.elements[10]),
-      giveBack(look) {
-        load[at] = 1;
-        own[at] = [look];
+      look: this.chairLook(best, at, 0),
+      giveBack: () => {
+        away[at] = 0;
       },
     };
   }
@@ -263,9 +275,9 @@ export class LiftRiders {
     if (x === 0 && z === 0) return;
     if (unseen(c, x, y - 3, z, FAR + 10)) return;
     const riders = set.load[i];
-    for (let k = 0; k < riders; k++) {
-      const chair = set.kind === "chair";
-      const look = (chair ? set.own[i]?.[k] : null) ?? this.looks[chair ? (i * 7 + k * 13) % LOOKS : (i * 5 + k * 11) % LOOKS];
+    const chair = set.kind === "chair";
+    for (let k = set.away[i]; k < riders; k++) {
+      const look = chair ? this.chairLook(set, i, k) : this.looks[(i * 5 + k * 11) % LOOKS];
       const lat = chair ? chairSeatOffset(k, riders) : towSide(k) * TOW_BESIDE;
       const gx = x + L[o + 5] * lat,
         gz = z + L[o + 6] * lat;

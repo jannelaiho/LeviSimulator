@@ -39,10 +39,11 @@ export class StandIn {
     if (!this.at.visible) return this.actors.remove(key);
     const a = this.actors.get(key, outfit, "tourist", tweak);
     a.soft = true;
+    a.pinned = true;
     a.own = pose;
     const { x, y, z } = this.at.position;
     const v = a.gsp ?? 0;
-    const up = onTop ? (c.batch.sinkAt?.(x, y, z) ?? 0) : 0;
+    const up = onTop ? Math.max(0, c.batch.sinkAt?.(x, y, z) ?? 0) : 0;
     this.actors.set(a, x, y + up, z, this.at.rotation.y + turn, v > WALKS_FROM ? "walk" : "idle", Math.min(v, RUNS_FROM));
     this.actors.draw(c);
   };
@@ -50,11 +51,6 @@ export class StandIn {
   readonly act = (pose: StandInOpts["pose"]): void => {
     this.o = { ...this.o, pose };
   };
-
-  get look(): Look {
-    const { key, outfit, tweak } = this.o;
-    return this.actors.get(key, outfit, "tourist", tweak).look;
-  }
 
   /** Somebody else takes this place. */
   recast(key: string, tweak: StandInOpts["tweak"]): void {

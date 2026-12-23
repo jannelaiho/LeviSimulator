@@ -97,6 +97,8 @@ function sitDown(st: StallSt, lift: string): void {
   const d = Math.hypot(dx, dz) || 1;
   st.seat = st.ctx.npcs.riders.takeSeat(p.x, p.z, dx / d, dz / d, REACH_M);
   if (!st.seat) return;
+  const { look } = st.seat;
+  st.rider.recast("lift:rider", (l) => Object.assign(l, look));
   st.rider.at.position.set(st.seat.x, st.seat.y, st.seat.z);
   st.rider.at.rotation.set(0, st.seat.yaw, 0);
   st.rider.at.visible = true;
@@ -118,11 +120,15 @@ function endEncounter(st: StallSt, bail = false) {
     st.fallT = 5;
     st.fallV = 0;
     st.fallY = st.rider.at.position.y;
-  } else {
-    if (st.rider.at.visible) st.seat?.giveBack(st.rider.look);
-    st.rider.at.visible = false;
-  }
+    st.seat = null;
+  } else rideOn(st);
+}
+
+function rideOn(st: StallSt): void {
+  if (!st.seat) return;
+  st.seat.giveBack();
   st.seat = null;
+  st.rider.at.visible = false;
 }
 
 function sinceSeen(st: StallSt): number {
@@ -228,6 +234,7 @@ function installFrame(st: StallSt): void {
       st.sayDone = null;
       st.stops.clear();
       st.toldStop = toldStops();
+      rideOn(st);
       st.rider.at.visible = false;
     }
     const p = s.player;
@@ -239,6 +246,7 @@ function installFrame(st: StallSt): void {
     const stopped = st.stops.left(riding) > 0;
     if (!!s.liftStall !== stopped) s.liftStall = stopped;
     tellOthers(st, riding, passed);
+    if (st.active && !stopped) rideOn(st);
     if (f.paused || !f.playing) return;
     st.clock += f.dt;
     if (st.fallT > 0 && !st.active) {

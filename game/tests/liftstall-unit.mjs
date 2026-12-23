@@ -104,9 +104,25 @@ const chairs = (alongs, side = 3) => {
   const scene = new M.Group().add(lifts);
   return { mesh, riders: new M.LiftRiders(scene, { heightAt: () => 0 }, 1) };
 };
+const drawnAt = (riders) => {
+  const seats = [];
+  riders.render({
+    cam: { x: 0, y: 5, z: 0 },
+    hour: 12,
+    time: 0,
+    dt: 0,
+    budget: 1,
+    frustum: { intersectsSphere: () => true },
+    batch: { add: (x, y, z) => seats.push(z) },
+  });
+  return seats.length;
+};
 const line = chairs([-20, 2, 24, 46]);
 const taken = line.riders.takeSeat(0, 0, 0, 1, 60);
 ok(taken.z > 23 && taken.z < 25 && taken.y < 8 && taken.yaw === 0, "the frightened rider sits in the next chair up the line, not in the player's own");
+const held = drawnAt(line.riders);
+taken.giveBack();
+ok(drawnAt(line.riders) === held + 1, "the lift leaves the taken rider to the feature and draws them again when given back");
 line.mesh.userData.up[2] = 0;
 ok(line.riders.takeSeat(0, 0, 0, 1, 60).z > 45, "a chair on its way down is not taken");
 ok(chairs([-10, 1]).riders.takeSeat(0, 0, 0, 1, 60).z < -9, "with no chair ahead the one behind is taken");

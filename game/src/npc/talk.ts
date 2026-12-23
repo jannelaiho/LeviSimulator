@@ -176,7 +176,7 @@ const LINES: Record<Role, string[]> = {
     "I tried to say 'kiitos' and the waiter laughed at me.",
     "We came for the aurora. So far we've seen a lot of dark.",
     "How do you pronounce 'Hullu Porsas'? Hooloo Porsche? Holy Pastas?",
-    "My phone died at −20. So did my will to live.",
+    "My phone died in the cold. So did my will to live.",
     "Have you tried the reindeer stew? I feel bad. It was delicious.",
     "Wunderbar! Aber so kalt!",
     "Selfie? Just one more. Okay, eleven more.",
@@ -326,7 +326,7 @@ const NIGHT: Partial<Record<Role, string[]>> = {
   local: [
     "Look up. No, UP. Revontulet. Don't whistle.",
     "Grandma said the fox sweeps its tail on the fells and makes the lights. Grandma also said I was a fox.",
-    "Night, −28. Perfect for drying socks outside. They become planks.",
+    "A cold night. Perfect for drying socks outside. They become planks.",
   ],
   tourist: [
     "Is that green thing the aurora or a hotel sign?",

@@ -377,15 +377,41 @@ function platterGeo(): THREE.BufferGeometry {
   ]);
 }
 
+const LEAN_COS = Math.cos(-0.5);
+const LEAN_SIN = Math.sin(-0.5);
 function turnAt(t: Turn, s: number, out: THREE.Vector3): THREE.Vector3 {
   const th = Math.min(Math.PI, Math.max(0, s / t.r));
   const c = Math.cos(th),
     sn = Math.sin(th);
   return out.set(t.cx + (t.ax * c + t.bx * sn) * t.r, t.y0 + ((t.y1 - t.y0) * th) / Math.PI, t.cz + (t.az * c + t.bz * sn) * t.r);
 }
-function turnYaw(t: Turn, s: number): number {
+function turnHeading(t: Turn, s: number, out: THREE.Vector3): THREE.Vector3 {
   const th = Math.min(Math.PI, Math.max(0, s / t.r));
-  return Math.atan2(-t.ax * Math.sin(th) + t.bx * Math.cos(th), -t.az * Math.sin(th) + t.bz * Math.cos(th));
+  const c = Math.cos(th),
+    sn = Math.sin(th);
+  return out.set(t.bx * c - t.ax * sn, 0, t.bz * c - t.az * sn);
+}
+/** A carrier at `at`, facing along the level part of `heading`, leaning by the angle whose cosine and sine are given. */
+export function carrierMatrix(out: Float32Array, o: number, at: THREE.Vector3, heading: THREE.Vector3, leanCos: number, leanSin: number): void {
+  const len = Math.sqrt(heading.x * heading.x + heading.z * heading.z);
+  const s = len > 0 ? heading.x / len : 0,
+    c = len > 0 ? heading.z / len : 1;
+  out[o] = c;
+  out[o + 1] = 0;
+  out[o + 2] = -s;
+  out[o + 3] = 0;
+  out[o + 4] = s * leanSin;
+  out[o + 5] = leanCos;
+  out[o + 6] = c * leanSin;
+  out[o + 7] = 0;
+  out[o + 8] = s * leanCos;
+  out[o + 9] = -leanSin;
+  out[o + 10] = c * leanCos;
+  out[o + 11] = 0;
+  out[o + 12] = at.x;
+  out[o + 13] = at.y;
+  out[o + 14] = at.z;
+  out[o + 15] = 1;
 }
 
 function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeometry {
@@ -517,9 +543,7 @@ export class Lifts {
   private time = 0;
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
-  private m = new THREE.Matrix4();
-  private q = new THREE.Quaternion();
-  private e = new THREE.Euler();
+  private heading = new THREE.Vector3();
   private one = new THREE.Vector3(1, 1, 1);
   private decks: number[] = [];
   private deckCells = new Map<number, number[]>();
@@ -904,16 +928,18 @@ export class Lifts {
       const loop = this.loopLength(rt);
       const surface = rt.spec.surface;
       const start = rt.offset + this.time * rt.spec.speed + loop - rt.lag;
+      const places = im.instanceMatrix.array as Float32Array;
+      const shell = this.shell && rt.spec.carrier === "bubble" ? (this.shell.instanceMatrix.array as Float32Array) : null;
+      const ups = im.userData.up as Uint8Array;
       for (let k = 0; k < rt.carrierCount; k++) {
         const g = rt.groups;
         let s = (start + (g ? Math.floor(k / g[1]) * (loop / g[0]) + (k % g[1]) * 3.5 : k * rt.spec.spacing)) % loop;
         const goingUp = s < L;
-        let yaw: number;
         const turn = s < L ? null : s < L + tTop ? rt.topTurn : s >= 2 * L + tTop ? rt.bottomTurn : null;
         if (turn) {
           s -= turn === rt.topTurn ? L : 2 * L + tTop;
           turnAt(turn, s, this.tmp);
-          yaw = turnYaw(turn, s);
+          turnHeading(turn, s, this.heading);
         } else {
           const line = goingUp ? rt.up : rt.down;
           if (!goingUp) s -= L + tTop;
@@ -921,14 +947,14 @@ export class Lifts {
           const back = s > line.length - 2;
           line.at(back ? s - 2 : s + 2, this.tmp2);
           line.at(s, this.tmp);
-          yaw = back ? Math.atan2(this.tmp.x - this.tmp2.x, this.tmp.z - this.tmp2.z) : Math.atan2(this.tmp2.x - this.tmp.x, this.tmp2.z - this.tmp.z);
+          if (back) this.heading.subVectors(this.tmp, this.tmp2);
+          else this.heading.subVectors(this.tmp2, this.tmp);
         }
-        this.e.set(surface && goingUp ? -0.5 : 0, yaw, 0, "YXZ");
-        this.q.setFromEuler(this.e);
-        this.m.compose(this.tmp, this.q, this.one);
-        im.setMatrixAt(rt.carrierStart + k, this.m);
-        if (this.shell && rt.spec.carrier === "bubble") this.shell.setMatrixAt(rt.carrierStart + k, this.m);
-        (im.userData.up as Uint8Array)[rt.carrierStart + k] = goingUp ? 1 : 0;
+        const leans = surface && goingUp;
+        const o = (rt.carrierStart + k) * 16;
+        carrierMatrix(places, o, this.tmp, this.heading, leans ? LEAN_COS : 1, leans ? LEAN_SIN : 0);
+        if (shell) for (let i = 0; i < 16; i++) shell[o + i] = places[o + i];
+        ups[rt.carrierStart + k] = goingUp ? 1 : 0;
       }
       im.instanceMatrix.needsUpdate = true;
     }

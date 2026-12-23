@@ -92,5 +92,29 @@ for (const kind of ["car", "van", "snowmobile", "taxi"]) {
   g.disposeModel(m);
   ok(plates.length === 1 && gone === 1, `${kind}: its number plate picture goes with it`);
 }
+
+{
+  const group = new g.Group();
+  const cars = new g.RemoteCars(
+    group,
+    (m, x, z) => m.root.position.set(x, 0, z),
+    () => false,
+  );
+  const shade = group.children.find((c) => c.name === "groundShade");
+  const draw = (id) => cars.draw(id, "car", 0xb03020, id * 10, 0, 0, 0, 0, 1 / 60, 10);
+  for (let i = 0; i < 3; i++) {
+    cars.sweep();
+    draw(1);
+    draw(2);
+  }
+  ok(shade.count === 2 && shade.visible, "each friend's car has one dark patch under it");
+  cars.sweep();
+  draw(2);
+  ok(shade.count === 1, "a car that is gone takes its patch along");
+  cars.sweep();
+  cars.sweep();
+  ok(!shade.visible, "no patches are left when the last car is gone");
+}
+
 console.log(bad ? `${bad} FAILED` : "ALL OK");
 process.exit(bad ? 1 : 0);

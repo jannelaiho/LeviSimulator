@@ -1,5 +1,5 @@
 // Saved and shared content is seeded from these, so their outputs must stay bit-identical.
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {

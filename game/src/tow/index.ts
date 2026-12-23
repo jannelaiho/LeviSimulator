@@ -5,11 +5,14 @@ import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { canGrab, hookBack, hookOf, isReversing, mateSpread, mustRelease, pullYaw, ropePull, towedRiders, type RopePull } from "./rope";
 import { TOW_TANDEM_ENABLED } from "../flags";
 import { currentVehicle } from "../sim/vehicle";
+import { audio } from "../audio";
 import { towToWire, towerOf } from "./wire";
 import { towLoad } from "../sim/towLoad";
 
 const MAX_ROPES = 6;
 const DRAW_RANGE = 160;
+
+const hooked = (at: { x: number; y: number; z: number }): void => void audio.playOutdoors("clack", at.x, at.y + 1, at.z, { gain: 0.7, pitch: 1.3 });
 
 interface Candidate {
   id: number;
@@ -26,6 +29,10 @@ export class Tow {
   private readonly ropes: THREE.Line[] = [];
   private readonly ends: Float32Array[] = [];
   private readonly prevHook = { x: 0, z: 0 };
+  private snapped = false;
+  private heldBefore = -1;
+  /** who each friend held on to when last looked at */
+  private readonly holds = new Map<number, number>();
   private reversing = false;
   private tracked = -1;
   private loadT = 0;
@@ -155,6 +162,7 @@ export class Tow {
     const along = this.reversing ? -c.speed : c.speed;
     ropePull(p.x, p.z, p.vx, p.vz, this.hook.x, this.hook.z, -Math.sin(c.yaw) * along, -Math.cos(c.yaw) * along, this.pull);
     if (mustRelease(c.kind, 0, this.pull.dist)) {
+      this.snapped = true;
       this.towing = -1;
       return;
     }
@@ -185,6 +193,28 @@ export class Tow {
     if (self < 0 || !this.net.client.isOnline) towLoad.riders = 0;
     else if (TOW_TANDEM_ENABLED) towLoad.riders = towedRiders(this.net.remotes.map, self, self, this.towing);
     else towLoad.riders = this.towedBy(self);
+  }
+
+  /**
+   * Taking hold is heard from every rider, the snap only from one's own rope: a friend's rope is drawn metres too long at speed, so
+   * there a snap and letting go look the same. While `paused` the changes pass unheard, so they do not all sound afterwards.
+   */
+  sounds(paused: boolean): void {
+    const me = this.getState().player;
+    if (this.towing >= 0 && this.heldBefore < 0 && !paused) hooked(me);
+    this.heldBefore = this.towing;
+    if (this.snapped && !paused) audio.playOutdoors("treeCrack", me.x, me.y + 1, me.z, { gain: 0.6 });
+    this.snapped = false;
+    for (const [id, r] of this.net.remotes.map) {
+      const cur = r.visible ? r.cur : null;
+      if (!cur) {
+        this.holds.delete(id);
+        continue;
+      }
+      const driver = cur.mode === "ski" ? towerOf(cur.vcol) : -1;
+      if (driver >= 0 && this.holds.get(id) === -1 && !paused) hooked(cur);
+      this.holds.set(id, driver);
+    }
   }
 
   frame(): void {

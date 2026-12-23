@@ -7,6 +7,8 @@ import { driveOf } from "./vehicleBase";
 
 const G = 9.81;
 const BRAKE_MUL = 2.2;
+/** m/s² lost with the foot off the gas. */
+const ENGINE_DRAG = 0.6;
 
 export interface CarTraits {
   drive: 0 | 1 | 2;
@@ -269,7 +271,7 @@ function carSubstep(v: VehicleState, sp: CarSpecLike, tr: CarTraits, carAx: { id
   }
   vl = nvx * fx + nvz * fz;
   vs = nvx * rx + nvz * rz;
-  let res = 0.12 + 0.0009 * vl * vl + I.extraResist;
+  let res = 0.12 + 0.0009 * vl * vl + I.extraResist + (Math.abs(thr) < 0.1 ? ENGINE_DRAG : 0);
   if (depth > 0) {
     res += Math.sqrt(depth) * tr.plough * (0.65 + 0.04 * Math.abs(vl) + belly * (1.2 + 0.35 * Math.abs(vl))) + 0.9 * bog * depth;
     if (thr < -0.1 && vl < 0) res *= 0.6;

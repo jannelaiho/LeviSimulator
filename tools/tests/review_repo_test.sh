@@ -18,7 +18,7 @@ case "$*" in
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     [ -z "${REVIEWS:-}" ] || { printf '%s\n' "$REVIEWS"; exit; }
-    printf '[[{"state":"COMMENTED","commit_id":"%s","body":"Verdict: blocking findings"}]]\n' "${REVIEWED_SHA:-old}" ;;
+    printf '[[{"state":"COMMENTED","commit_id":"%s","author_association":"OWNER","body":"Verdict: blocking findings"}]]\n' "${REVIEWED_SHA:-old}" ;;
   'api --paginate --slurp repos/upstream/project/pulls/43/files?per_page=100') cat "$BIG" ;;
   'api repos/upstream/project/pulls/43')
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
@@ -38,6 +38,15 @@ grep -Fq '"## Independent review of abcdef1234567"' <<<"$handoff"
 grep -Fq 'Verdict: no blocking findings' <<<"$handoff"
 re=$("$root/tools/review-pr.sh" handoff 42 --repo upstream/project --re-review)
 grep -Fq 'Follow-up review after old' <<<"$re"
+stranger=$(REVIEWS='[[{"state":"COMMENTED","commit_id":"old","author_association":"OWNER","body":"Verdict: blocking findings"},
+  {"state":"COMMENTED","commit_id":"abcdef1234567","author_association":"NONE","body":"Verdict: no blocking findings"}]]' \
+  "$root/tools/review-pr.sh" handoff 42 --repo upstream/project)
+grep -Fq 'Follow-up review after old' <<<"$stranger" || { echo 'FAIL a review by a stranger shortened the next review' >&2; exit 1; }
+printf '%s\n' '## Independent review of abcdef1234567' '> Verdict: blocking findings' '' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/two.md"
+if "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/two.md" --confirm 2>"$tmp/two.err"; then
+  echo 'FAIL a review with two verdicts was posted' >&2; exit 1
+fi
+grep -Fq 'lines that disagree' "$tmp/two.err"
 defaulted=$("$root/tools/review-pr.sh" handoff 42)
 grep -Fq 'Follow-up review after old' <<<"$defaulted"
 [[ $("$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.json" --confirm) == review-link ]]
@@ -136,7 +145,7 @@ jq '.comments[0].path = "a.txt"' "$tmp/before-main.json" >"$tmp/moved-lines.json
 refuses "$merged" "$tmp/moved-lines.json" 'line numbers may be off'
 REVIEWED_SHA=$merged refuses "$merged" "$tmp/before-main.md" 'already has a review of its own'
 verdicts() {
-  for verdict; do jq -n --arg sha "${verdict%% *}" --arg v "${verdict#* }" '{state: "COMMENTED", commit_id: $sha, body: ("**Verdict**: " + ($v | split("|") | if .[1] then "\(.[0])\n## Independent review of \(.[1][0:9])" else .[0] end))}'; done | jq -sc '[.]'
+  for verdict; do jq -n --arg sha "${verdict%% *}" --arg v "${verdict#* }" '{state: "COMMENTED", commit_id: $sha, author_association: (env.BY // "OWNER"), body: ("**Verdict**: " + ($v | split("|") | if .[1] then "\(.[0])\n## Independent review of \(.[1][0:9])" else .[0] end))}'; done | jq -sc '[.]'
 }
 found='blocking findings'
 later=$(git commit-tree -p "$merged" -m "main moves again" "$merged^{tree}")
@@ -145,6 +154,9 @@ REVIEWS=$(verdicts "$reviewed no $found" "$reviewed $found") refuses "$merged" "
 REVIEWS=$(verdicts "$reviewed no $found" "$merged $found") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
 REVIEWS=$(verdicts "$merged $found") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
 REVIEWS=$(verdicts "$merged no $found|$reviewed" "$reviewed $found") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
+quoted="$found: it lacks the line Verdict: no $found"
+REVIEWS=$(verdicts "$reviewed no $found" "$merged $quoted") refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
+REVIEWS=$(verdicts "$merged $found" | jq -c --argjson late "$(BY=NONE verdicts "$merged no $found")" '. + $late') refuses "$later" "$tmp/before-main.md" 'the latest review found blocking problems'
 REVIEWS=$(verdicts "$merged $found") refuses "$merged" "$tmp/before-main.md" 'already has a review of its own'
 REVIEWS=$(verdicts "$reviewed $found" "$reviewed no $found") accepts "$merged" "$tmp/before-main.md"
 REVIEWS=$(verdicts "$reviewed $found") accepts "$merged" "$tmp/before-main.md"

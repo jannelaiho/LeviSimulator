@@ -1223,7 +1223,7 @@ function vanSpec(kind: ShapeKind): CarSpec {
     tailWH: [0.13, 0.5],
     mirror: [-h + 1.0, 1.22],
     plateF: 0.48,
-    plateR: [0.62, h + 0.005],
+    plateR: [0.66, h + 0.005],
     roof: [-h + 1.8, h - 0.15, 2.08],
     hood: [-h + 0.15, -h + 0.8, 1.05],
     grille: [0.8, 0.26, 0.82],
@@ -1306,7 +1306,7 @@ function pickupSpec(): CarSpec {
     tailWH: [0.12, 0.36],
     mirror: [-0.95, 1.24],
     plateF: 0.6,
-    plateR: [0.66, 2.605],
+    plateR: [0.79, 2.605],
     roof: [-0.3, 0.45, 1.81],
     hood: [-2.4, -1.2, 1.12],
     grille: [0.9, 0.32, 0.85],
@@ -1973,7 +1973,7 @@ function carVShape(kind: ShapeKind, v: number): VShape {
         h: 0.3,
         x: sx * ((s.cabinW / 2) * (1 - s.tumble[2] * sstep(s.tumble[0], s.tumble[1], 1.48)) + 0.012),
         y: 1.48,
-        z: 0.55,
+        z: 1.5,
         ry: (sx * Math.PI) / 2,
       });
     out.labels.push({ text: "POLIISI", bg: "#ffffff", fg: "#1d3f9e", w: 0.9, h: 0.18, x: 0, y: 1.6, z: s.L / 2 + 0.012, ry: 0 });

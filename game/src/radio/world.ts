@@ -189,7 +189,8 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
     const pal = paletteFor(st, v.name, v.id);
     bars.push({ name: v.name, style: st, open: `${String(pal?.open[0] ?? 12).padStart(2, "0")}:00` });
   }
-  const ago = (t: number) => Math.max(0, now - t);
+  // joining a room can set the clock back past the event
+  const ago = (t: number) => (t > now ? Infinity : now - t);
   const st = (() => {
     try {
       return w.npcs?.stats();

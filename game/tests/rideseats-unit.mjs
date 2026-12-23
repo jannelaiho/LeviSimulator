@@ -1,16 +1,19 @@
 import { buildArt } from "./helpers/art.mjs";
+import { installBody } from "./helpers/body.mjs";
 import { friendState } from "./helpers/friend.mjs";
 import { installNetPage } from "./helpers/netPage.mjs";
 
 const node = installNetPage({ getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 });
 const out = await buildArt({
   contents: `
+export { installBody } from "./src/npc/body/mesh.ts";
 export { Net } from "./src/net/index.ts";
 export { rideCode } from "./src/net/protocol.ts";
 export { freeRideSeat, keepSeat } from "./src/drive/rideSeats.ts";
 `,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBody(M);
 const { Scene } = await import("three");
 
 let bad = 0;

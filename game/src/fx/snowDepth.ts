@@ -79,6 +79,8 @@ export function setGroomedHook(fn: ((x: number, z: number) => number) | null): v
   groomedAt = fn;
 }
 
+const lakeShare = (m: NonNullable<typeof M>, x: number, z: number): number => smoothstep(0.3, 0.7, bil(m.lake, m.lRes, 1, 0, x, z, m.half, false));
+
 export function snowSoftness(x: number, z: number): number {
   const m = M;
   if (!m) return 0.5;
@@ -87,7 +89,7 @@ export function snowSoftness(x: number, z: number): number {
   const road = smoothstep(0, 0.14, bil(m.surf, m.sRes, 4, 2, x, z, m.half, true));
   const path = smoothstep(0, 0.3, bil(m.surf, m.sRes, 4, 3, x, z, m.half, true));
   const pcov = smoothstep(0.45, 0.6, Math.hypot(r, g));
-  const lake = smoothstep(0.3, 0.7, bil(m.lake, m.lRes, 1, 0, x, z, m.half, false));
+  const lake = lakeShare(m, x, z);
   const yard = smoothstep(0.08, 0.45, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
   let s = 1;
   s = mix(s, 0.3, pcov);
@@ -127,6 +129,7 @@ export function snowReliefAt(x: number, z: number): number {
   let micro = (detailR(x / 6, z / 6) - 0.5) * 0.12 + (detailR(x / 1.7, z / 1.7) - 0.5) * 0.04;
   micro *= 1 - smoothstep(0, 0.05, Math.max(bil(m.surf, m.sRes, 4, 2, x, z, m.half, true), bil(m.surf, m.sRes, 4, 3, x, z, m.half, true)));
   micro *= 1 - smoothstep(0.05, 0.4, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
+  micro *= 1 - lakeShare(m, x, z);
   if (groomedAt) micro *= 1 - groomedAt(x, z);
   return micro;
 }

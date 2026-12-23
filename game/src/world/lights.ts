@@ -124,7 +124,7 @@ export class GlowMap {
       pz = (z + this.half) * this.s;
     const r = Math.max(1.5, radius * this.s);
     // a pool widened to fit a coarse map would pile up with its neighbours into more light than they give
-    this.ctx.globalCompositeOperation = r > radius * this.s ? "lighten" : "lighter";
+    this.ctx.globalCompositeOperation = !this.ownPower && r > radius * this.s ? "lighten" : "lighter";
     const g = this.ctx.createRadialGradient(px, pz, 0, px, pz, r);
     const v = Math.round(255 * strength);
     const w = Math.round(v * 0.45);

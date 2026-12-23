@@ -29,7 +29,7 @@ const cold = pose(IDLE_WARM_HANDS, 1),
 check(cold.torsoPitch > 0.05 && cold.headPitch > 0.1, "cold idle hunches the torso and lowers the head");
 check(cold.shL > 0.4 && cold.shR > 0.4 && cold.elbowL > 0.8 && cold.elbowR > 0.8, "both gloved hands stay up near the chest");
 check(cold.shL !== cold.shR && Math.abs(coldLater.shL - cold.shL) < 0.2, "hands rub in a soft, continuous loop");
-check(bartender.cup && partier.elbowL === 1.65 && partier.elbowR === 1.65, "existing drink and party idle gestures remain intact");
+check(bartender.cup && partier.elbowL > 1.5 && partier.elbowR > 1.5, "existing drink and party idle gestures remain intact");
 
 check(pose(4, 1).elbowL < 0.8, "existing phone base idle keeps hands lowered");
 

@@ -18,7 +18,7 @@ export function skiTip(phase: SkiPoseState["phase"], t: number): number {
 }
 
 export function shotSkiPose(p: Pose, s: SkiPoseState, time: number): Pose {
-  idlePose(p, time, 0, s.seed);
+  idlePose(p, time, 5, s.seed);
   const grip = s.phase === "after" ? 1 - smoothstep(0.6, 1.4, s.t) : 1;
   const lift = skiTip(s.phase, s.t);
   const sh = 0.62 + 0.75 * lift;

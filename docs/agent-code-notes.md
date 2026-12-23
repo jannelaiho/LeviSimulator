@@ -60,6 +60,8 @@ Loaded only for code work. Read it before touching the game or the worker;
   `console.error`: when you catch a fault and carry on, log it with a fixed text and the error itself (`console.warn("[shop] prices", e)`), never swallow it
   or put a player's text in it. A fault that throws nothing calls `report()` (`telemetry/report.ts`). `node tools/where.mjs v1.0.120 '<where>'` turns a
   report's place into the line of code. Nothing is sent from localhost or with `?debug`.
+  After changing how faults are reported, run `node tests/e2e/break-check.mjs` in the game folder: it breaks a local build in the ways players could
+  meet and fails when one leaves no report. It is run by hand, not by `test:pr`.
 - **Features register themselves.** A new feature is a `*.feature.ts` file in its own folder, found
   automatically ([game/src/features/README.md](../game/src/features/README.md)). It gets the shared services
   through `AppContext`, lists what it must come after, and hooks into the frame, the prompt line and the debug

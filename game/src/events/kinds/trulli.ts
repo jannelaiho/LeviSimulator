@@ -10,6 +10,7 @@ declare module "./registry" {
 
 registerKind({
   kind: "trulli",
+  hideBeaconWhenDone: true,
   plan: ({ P, add }) => {
     if (!season().easter) return;
     add("trulli", "🌿", "Easter witches", "at the village square", "a blessing with a willow twig (E): €2 or something to eat", P.santa, START_H, END_H, 40);

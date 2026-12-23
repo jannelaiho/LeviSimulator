@@ -23,7 +23,6 @@ function dyed(geo: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
   return g;
 }
 
-/** Tied under the chin, with the corner hanging down the back. The cheeks are lipstick, the freckles eyebrow pencil. */
 function headscarf(): THREE.BufferGeometry {
   const cap = new THREE.SphereGeometry(0.182, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.6).scale(1, 1.02, 1.08).rotateX(0.55).translate(0, 0.21, 0.012);
   const jaw = new THREE.TorusGeometry(0.152, 0.024, 5, 14, Math.PI).rotateZ(Math.PI).scale(1, 1.02, 1.6).rotateX(-0.12).translate(0, 0.2, -0.035);
@@ -62,7 +61,7 @@ function skirt(): THREE.BufferGeometry {
 
 const apron = () => dyed(new THREE.CylinderGeometry(0.268, 0.335, 0.34, 6, 1, true, Math.PI - 0.55, 1.1).translate(0, -0.27, 0), "#efe6d2");
 
-/** Willow in bud, with the feathers and crepe paper every child has too much of. Held at the origin, pointing up. */
+/** Held at the origin, pointing up. */
 function twigs(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 6; i++) {
@@ -83,7 +82,7 @@ function twigs(): THREE.BufferGeometry {
   return mergeGeometries(parts);
 }
 
-/** Longer than its owner. It stands on the ground: `y` runs up from there. */
+/** Stands on the ground at y 0. */
 function broom(): THREE.BufferGeometry {
   return mergeGeometries([
     dyed(new THREE.CylinderGeometry(0.014, 0.016, 1.5, 6).translate(0, 0.95, 0), "#8b6a44"),
@@ -92,7 +91,7 @@ function broom(): THREE.BufferGeometry {
   ]);
 }
 
-/** The copper pot every Finnish grandmother keeps for show. Hung by the handle from the origin. */
+/** Hangs by its handle from the origin. */
 function pot(): THREE.BufferGeometry {
   const copper = "#b8683a";
   return mergeGeometries([
@@ -111,7 +110,6 @@ const _turn = new THREE.Quaternion();
 const _size = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** What the children wear and carry, laid over figures that something else has drawn. */
 export class WitchGear {
   readonly group = new THREE.Group();
   readonly glow = { value: 0 };

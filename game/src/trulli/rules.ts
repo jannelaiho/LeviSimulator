@@ -1,4 +1,6 @@
-import type { Leftover } from "../nuutti/rules";
+import { type Leftover, leftoverOf } from "../nuutti/rules";
+import { ITEMS } from "../sim/items";
+import type { SimState } from "../sim/types";
 
 export const START_H = 11;
 export const END_H = 16.5;
@@ -22,6 +24,15 @@ export function standing(at: Spot, facing: number): Spot[] {
     x: at.x + (Math.sin(facing + a) - Math.sin(facing)) * ARC_M,
     z: at.z + (Math.cos(facing + a) - Math.cos(facing)) * ARC_M,
   }));
+}
+
+const FOR_CHILDREN: ReadonlySet<string> = new Set(["food", "snack", "soft", "hot"]);
+
+export function treatOf(s: SimState, out: Leftover): boolean {
+  if (!leftoverOf(s, out)) return false;
+  if (!out.hand) return true;
+  const it = ITEMS[out.hand];
+  return FOR_CHILDREN.has(it.cat) && (it.intox ?? 0) <= 0;
 }
 
 export type Deal = "food" | "money" | "credit";

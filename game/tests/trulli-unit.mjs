@@ -82,14 +82,24 @@ const player = (x, z, money = 50, more = {}) => ({
   ...more,
 });
 const trulli = new M.Trulli(ctx);
-const run = (s, secs) => {
+const sight = { dt: 0, cam: { x: hx, y: 0, z: hz }, frustum: { intersectsSphere: () => true }, world: W, fill: false };
+const run = (s, secs, watched = false) => {
   state = s;
-  for (let t = 0; t < secs; t += 0.1) trulli.update(0.1, s);
+  for (let t = 0; t < secs; t += 0.1) {
+    trulli.update(0.1, s);
+    if (!watched && trulli.near) trulli.here = true;
+  }
 };
 const far = player(sx + 60, sz);
 run(far, 5);
 ok(!said.length && trulli.label(far) === null, "nothing is said to somebody far away");
 const s = player(hx, hz);
+trulli.here = false;
+run(s, 3, true);
+ok(!said.length && trulli.label(s) === null, "nobody is asked to pay before they have come");
+sight.dt = 5;
+const seen = [1, 2, 3, 4, 5].map(() => trulli.arrived(sight, happening));
+ok(seen.join() === "false,false,false,false,true", "they do not pop up in view, but come after 20 seconds of staring");
 run(s, 8);
 ok(said.join("|") === M.RHYME.join("|"), "the four say the rhyme, a line each");
 ok(trulli.label(s) === "Pay the witches €2", "the prompt names the price");
@@ -111,6 +121,11 @@ ok(
   /^Give the witches your /.test(trulli.label(fed)) && trulli.deal(fed) && fed.carry.hand === null && pushed.length === 1,
   "what is in the hand will do instead of money",
 );
+for (const id of ["beer", "flask", "teraglogi", "smokes"]) {
+  const drinker = player(hx, hz, 50, { carry: { hand: { item: id, sips: 2 } } });
+  run(drinker, 1);
+  ok(trulli.label(drinker) === "Pay the witches €2" && trulli.deal(drinker) && drinker.carry.hand.item === id, `children are not given a ${id}`);
+}
 const driving = player(hx, hz, 50);
 driving.player.mode = "drive";
 run(driving, 1);

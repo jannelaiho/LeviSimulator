@@ -4,15 +4,15 @@ import { doneEncounters } from "../events/done";
 import type { Happening } from "../events/schedule";
 import { type AppContext, defineFeature } from "../features/context";
 import { cueHand } from "../hands/cue";
-import type { Ctx } from "../npc/common";
+import { type Ctx, unseen } from "../npc/common";
 import { FEAT, type Look, type Pose } from "../npc/rig";
-import { type Leftover, leftoverOf, takeLeftover } from "../nuutti/rules";
+import { type Leftover, takeLeftover } from "../nuutti/rules";
 import { PRIORITY, registerAction } from "../player/actions";
 import { onFoot } from "../player/onFoot";
 import { season } from "../season";
 import type { SimState } from "../sim/types";
 import { WitchGear } from "./gear";
-import { dealFor, FEE, HEARD_M, labelFor, LINES, REACH_M, RHYME, RHYME_GAP_S, type Spot, standing, TALK_EVERY_S, WITCHES } from "./rules";
+import { dealFor, FEE, HEARD_M, labelFor, LINES, REACH_M, RHYME, RHYME_GAP_S, type Spot, standing, TALK_EVERY_S, treatOf, WITCHES } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -21,6 +21,7 @@ declare module "../features/context" {
 }
 
 const NEAR_M = 160;
+const HIDE_AT_FIRST_S = 20;
 const PARENT = "trulli:parent";
 const PARENT_BEHIND_M = 5;
 const TURN_RATE = 5;
@@ -53,6 +54,8 @@ export class Trulli {
   private lastMinute = -1;
   private lastState: SimState | null = null;
   private near = false;
+  here = false;
+  private waited = 0;
   private line = 0;
   private hush = 0;
 
@@ -73,11 +76,17 @@ export class Trulli {
     this.gear.glow.value = c.batch.glow.value;
     this.sinkAt = c.batch.sinkAt;
     this.actors.begin();
-    if (this.today && this.near) this.stand(c);
+    if (this.today && this.near && this.arrived(c, this.today)) this.stand(c);
     this.actors.end();
     this.actors.draw(c);
     this.gear.end();
   };
+
+  private arrived(c: Ctx, h: Happening): boolean {
+    this.waited += c.dt;
+    this.here ||= !!c.fill || this.waited > HIDE_AT_FIRST_S || unseen(c, h.x, c.world.heightAt(h.x, h.z), h.z, NEAR_M);
+    return this.here;
+  }
 
   private stand(c: Ctx): void {
     const p = this.ctx.state().player;
@@ -107,7 +116,11 @@ export class Trulli {
     const h = this.today;
     const d = h && !s.interior ? Math.hypot(s.player.x - h.x, s.player.z - h.z) : Infinity;
     this.near = d < NEAR_M;
-    if (d < HEARD_M && onFoot(s)) this.speak(dt, s);
+    if (!this.near) {
+      this.here = false;
+      this.waited = 0;
+    }
+    if (this.here && d < HEARD_M && onFoot(s)) this.speak(dt, s);
   }
 
   private lay(h: Happening, s: SimState): void {
@@ -145,7 +158,7 @@ export class Trulli {
   }
 
   nearest(s: SimState): Spot | null {
-    if (!this.today || !this.near || !onFoot(s)) return null;
+    if (!this.today || !this.here || !onFoot(s)) return null;
     let best: Spot | null = null;
     let bd = REACH_M;
     for (const p of this.spots) {
@@ -160,13 +173,13 @@ export class Trulli {
 
   label(s: SimState): string | null {
     if (this.blessed(s) || !this.nearest(s)) return null;
-    return labelFor(dealFor(s.stats.money, leftoverOf(s, this.food)), this.food);
+    return labelFor(dealFor(s.stats.money, treatOf(s, this.food)), this.food);
   }
 
   deal(s: SimState): boolean {
     const at = this.nearest(s);
     if (!at || this.blessed(s)) return false;
-    const deal = dealFor(s.stats.money, leftoverOf(s, this.food));
+    const deal = dealFor(s.stats.money, treatOf(s, this.food));
     if (deal === "food") {
       const { name, hand } = this.food;
       takeLeftover(s, this.food);

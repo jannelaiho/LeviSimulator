@@ -825,6 +825,7 @@ export class Phone {
     if (!full) {
       const list = this.scr.querySelector(".ph-body");
       const follow = atEnd(list);
+      const height = list?.scrollHeight ?? 0;
       const tg = this.scr.querySelector<HTMLElement>(".ph-together");
       if (tg) this.together?.(tg);
       const cl = this.scr.querySelector<HTMLElement>(".ph-calls");
@@ -834,7 +835,7 @@ export class Phone {
         el.innerHTML = rows;
         this.wireFriendRows(fr);
       }
-      if (list && follow) list.scrollTop = list.scrollHeight;
+      if (list && follow && list.scrollHeight > height) list.scrollTop = list.scrollHeight;
       return;
     }
     const body = this.frame("💬 WhatsSnow", "Click a friend: taxi to them · arrow = direction from where you face");

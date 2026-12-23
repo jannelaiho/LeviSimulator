@@ -23,6 +23,7 @@ import {
   type VPart,
   type VShape,
 } from "./vehicleLook";
+import { DoorSet, type Skin } from "./doors";
 import { snowLook, snowShell } from "./snowShell";
 import { BUDGET } from "../render/budget";
 import { artMaterial } from "../art/hooks";
@@ -100,6 +101,7 @@ export interface VehicleModel {
   buryOf: { kind: ShapeKind; color: string; propId: number } | null;
   parts: THREE.Mesh[];
   whole: THREE.Mesh[] | null;
+  doors: DoorSet | null;
 }
 
 function box(g: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material): THREE.Mesh {
@@ -133,11 +135,12 @@ function labelMat(text: string, bg: string, fg: string): THREE.MeshBasicMaterial
   return m;
 }
 
-interface BuiltMesh {
+export interface BuiltMesh {
   geo: THREE.BufferGeometry;
   mat: "paint" | "matte" | "shiny" | "glass" | "light" | "head" | "tail" | "snow";
   pos: THREE.Vector3;
   pivot: string | null;
+  parts: VPart[];
 }
 const builtCache = new Map<VShape, { meshes: BuiltMesh[]; pivots: Map<string, THREE.Vector3> }>();
 const PLATE_ROLES = new Set(["plate", "plateBlue", "plateText"]);
@@ -179,7 +182,7 @@ function buildShape(shape: VShape) {
     geo.translate(-pos.x, -pos.y, -pos.z);
     geo.computeBoundingBox();
     geo.userData.shared = true;
-    meshes.push({ geo, mat: gr.mat, pos, pivot: gr.pivot });
+    meshes.push({ geo, mat: gr.mat, pos, pivot: gr.pivot, parts: gr.parts });
   }
   const out = { meshes, pivots };
   builtCache.set(shape, out);
@@ -228,6 +231,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
   const g = m.body;
   m.shape = shape;
   const built = buildShape(shape);
+  const skins: Skin[] = [];
   const groups = new Map<string, THREE.Group>();
   for (const bm of built.meshes) {
     const mat =
@@ -249,6 +253,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
     const mesh = new THREE.Mesh(bm.geo, mat);
     mesh.position.copy(bm.pos);
     if (isBodywork(bm)) m.parts.push(mesh);
+    if (isBodywork(bm) || bm.mat === "light") skins.push({ mesh, built: bm });
     if (bm.pivot) {
       let gr = groups.get(bm.pivot);
       if (!gr) {
@@ -262,6 +267,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
       gr.add(mesh);
     } else g.add(mesh);
   }
+  if (shape.doors) m.doors = new DoorSet(shape, skins);
   if (kind === "snowmobile" || kind === "snowcat" || kind === "pickup") {
     const kit = new THREE.Group();
     kit.name = `${kind}-blender-kit`;
@@ -432,6 +438,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
     buryOf: null,
     parts: [],
     whole: null,
+    doors: null,
     cam: [7, 2.6],
     engine: new THREE.Vector3(0, 1, -1.5),
     wheelR: 0.33,

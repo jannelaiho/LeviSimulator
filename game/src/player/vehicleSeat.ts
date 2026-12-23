@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Doorway } from "../drive/vehicleLook";
 import type { VehicleKind } from "../sim/driveTypes";
 import { RIDE_SEATS } from "../sim/vehicle";
 import { KICKSLED_ANCHOR, SLED_ANCHOR } from "./ridePose";
@@ -19,8 +20,24 @@ export interface Seated extends Placed {
   seatZ?: readonly [number, number];
   /** How far `y` is above where the model stands. */
   seatUp?: number;
+  doors?: readonly Doorway[];
 }
 type Spot = { x: number; y: number; z: number };
+
+export const newSeated = (): Seated => ({ kind: "car", x: 0, y: 0, z: 0, yaw: 0 });
+
+export function copySeated(c: Seated, out: Seated): void {
+  out.kind = c.kind;
+  out.x = c.x;
+  out.y = c.y;
+  out.z = c.z;
+  out.yaw = c.yaw;
+  out.pitch = c.pitch;
+  out.roll = c.roll;
+  out.seatZ = c.seatZ;
+  out.seatUp = c.seatUp;
+  out.doors = c.doors;
+}
 
 /** A figure in a car stands this much above the car's own `y`. */
 export const CAR_LIFT = 0.25;

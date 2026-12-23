@@ -27,6 +27,8 @@ interface Entry {
   pz: number;
   seen: number;
   whole: boolean;
+  /** seconds an empty car still stands here, until this player's own copy of it does */
+  left: number;
 }
 
 const DENT: readonly (readonly [number, number, number, number])[] = [
@@ -38,6 +40,7 @@ const DENT: readonly (readonly [number, number, number, number])[] = [
 
 const WHOLE_M = { low: 25, medium: 60, high: 90 } as const;
 const WHOLE_BAND_M = 5;
+const HANDOVER_S = 1.2;
 const PLAIN_TAN = Math.tan((65 * Math.PI) / 360);
 
 /** `zoom`: how much larger the view shows things than with the plain camera, as through binoculars. */
@@ -91,14 +94,11 @@ export class RemoteCars {
       const m = makeVehicleModel(kind, hex);
       this.group.add(m.root);
       const v = { id: 100000 + id, kind, dent: [0, 0, 0, 0], bumper: [0, 0], cracked: false, airbag: false, flip: null, air: false } as VehicleState;
-      e = { key, m, v, yaw, speed, steer: 0, brake: 0, roll: 0, off: 0, sink: 0, px: x, pz: z, seen: 0, whole: false };
+      e = { key, m, v, yaw, speed, steer: 0, brake: 0, roll: 0, off: 0, sink: 0, px: x, pz: z, seen: 0, whole: false, left: 0 };
       this.cars.set(id, e);
     }
     e.seen = this.frame;
-    if (this.shadedFrame !== this.frame) {
-      this.shadedFrame = this.frame;
-      this.shade.restart();
-    }
+    e.left = 0;
     const m = e.m;
     m.root.visible = true;
     if (dt > 0) {
@@ -138,6 +138,7 @@ export class RemoteCars {
     e.whole = drawnWhole(dist, e.whole, quality.tier, this.zoom);
     setModelWhole(m, e.whole && !tier && !v.flip && !m.root.userData.crash);
     applyDamageLook(m, e.v, y, dt);
+    m.doors?.update(m.body, m.paint, !!m.whole?.[0]?.visible);
     m.tail.color.setHex(e.brake > 0 ? 0xff1a10 : 0xb01010);
     setModelLights(m, true, this.dark);
     setModelSnow(m, 0, 0, false);
@@ -148,10 +149,8 @@ export class RemoteCars {
     for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
     if (!v.flip) {
       vehicleAir.run(kind, x, y, z, yaw, speed, e.off > 0, dt);
-      m.root.updateMatrixWorld();
-      this.shade.add(m.root.matrixWorld, VEHICLE_SPECS[kind].len, VEHICLE_SPECS[kind].wid, e.sink);
+      this.shadeUnder(e, kind);
     }
-    this.shade.show();
     const seatY = m.shape?.seatY;
     return {
       y,
@@ -159,7 +158,30 @@ export class RemoteCars {
       roll: m.root.rotation.z + m.motion.lean,
       seatY,
       seatZ: seatY !== undefined ? m.shape?.seatZ : undefined,
+      doors: v.flip ? undefined : m.shape?.doors,
     };
+  }
+
+  /** The car of a friend that stands at a place. */
+  at(x: number, z: number, within: number): VehicleModel | null {
+    for (const e of this.cars.values()) if (Math.hypot(e.px - x, e.pz - z) < within) return e.m;
+    return null;
+  }
+
+  private shadeUnder(e: Entry, kind: VehicleKind): void {
+    if (this.shadedFrame !== this.frame) {
+      this.shadedFrame = this.frame;
+      this.shade.restart();
+    }
+    e.m.root.updateMatrixWorld();
+    this.shade.add(e.m.root.matrixWorld, VEHICLE_SPECS[kind].len, VEHICLE_SPECS[kind].wid, e.sink);
+    this.shade.show();
+  }
+
+  /** Remote player `id` has got out: the car stays until the message about it is here. */
+  leave(id: number): void {
+    const e = this.cars.get(id);
+    if (e) e.left = HANDOVER_S;
   }
 
   /** Stop drawing remote player `id`'s vehicle (out of range, got out, left). */
@@ -170,12 +192,23 @@ export class RemoteCars {
     this.cars.delete(id);
   }
 
-  sweep(): void {
+  sweep(dt: number, stands: (x: number, z: number) => boolean): void {
     if (this.shadedFrame !== this.frame) {
       this.shade.restart();
       this.shade.show();
     }
-    for (const [id, e] of this.cars) if (this.frame - e.seen > 2) this.drop(id);
+    for (const [id, e] of this.cars) if (e.left <= 0 && this.frame - e.seen > 2) this.drop(id);
     this.frame++;
+    for (const [id, e] of this.cars) {
+      if (e.left <= 0) continue;
+      e.left -= dt;
+      if (e.left <= 0 || stands(e.px, e.pz)) {
+        this.drop(id);
+        continue;
+      }
+      e.seen = this.frame;
+      e.m.doors?.update(e.m.body, e.m.paint, !!e.m.whole?.[0]?.visible);
+      this.shadeUnder(e, e.v.kind);
+    }
   }
 }

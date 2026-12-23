@@ -46,6 +46,7 @@ import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "./poseKeys";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import type { Settle } from "./settle";
+import type { ClimbIn } from "./climbIn";
 import { heldTow, seatedCabin, seatedChair, towKind } from "../world/liftShapes";
 import { isHotTubSeat } from "../world/seats";
 import type { GrabKind } from "../sim/tricks";
@@ -170,6 +171,10 @@ export class Avatar {
   rideSpeed = 0;
   xc: { tech: number; phase: number; sink: number; tired: number } | null = null;
   private xcAnim: XcAnim = newXcAnim();
+  /** Set while the player is on the way through a car's door. */
+  climbing: ClimbIn | null = null;
+  private readonly satPose = newPose();
+  private satKind: string | null = null;
 
   headAt(out: THREE.Vector3): THREE.Vector3 {
     out.copy(this.renderedHead);
@@ -256,6 +261,13 @@ export class Avatar {
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
     if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
     if (h.tool && !ht.held && !this.armsUsed && !p.pee) holdTool(t, h.tool);
+    if (mode === "drive") this.satKind = this.rideKind;
+    if (this.climbing?.moving && !fallen) {
+      if (mode === "drive") idlePose(t, time, 5, 0);
+      carRidePose(this.satPose, time, 0.9, this.climbing.seat, this.look.scale, this.satKind, this.look.bulk, this.rideSteer);
+      this.climbing.pose(t, this.satPose, this.look.scale);
+      rate = 40;
+    }
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);
@@ -264,7 +276,7 @@ export class Avatar {
 
     const cur = this.pose;
     const tgt = t;
-    const a = snap ? 1 : 1 - Math.exp(-rate * dt);
+    const a = snap && !this.climbing?.moving ? 1 : 1 - Math.exp(-rate * dt);
     for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
     const free = cur as RestPose;
     const freeTarget = tgt as RestPose;
@@ -295,7 +307,7 @@ export class Avatar {
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
     this.tows.tbar.rotation.y = this.tows.platter.rotation.y = p.yaw;
     this.chair.position.set(0, 0.0, 0);
-    this.batch.groundAt = mode === "drive" ? null : (this.heightAt ?? null);
+    this.batch.groundAt = mode === "drive" || this.climbing?.moving ? null : (this.heightAt ?? null);
     this.batch.origin.copy(this.root.position);
     if (this.headless) this.pose.headYaw = 0;
     this.batch.begin();

@@ -10,6 +10,7 @@ import { bareLook, makeLook, playerLook, type Outfit } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { showBeasts } from "./beastShow";
+import { showClimb } from "./climbShow";
 import { showSeats } from "./seatShow";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "../npc/body/cast";
@@ -64,6 +65,8 @@ if (set === "beasts") {
   await showBeasts(scene, q);
 } else if (set === "seats") {
   showSeats(scene, q);
+} else if (set === "climb") {
+  showClimb(scene, q);
 } else if (set === "sleigh") {
   items.push(new THREE.Mesh(sleigh(), mat));
 } else if (set === "vehicles") {

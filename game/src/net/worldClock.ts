@@ -15,6 +15,8 @@ export class WorldClock {
   readonly timeScale = TIME_SCALE;
   private skyLag = 0;
   private shared = false;
+  private trip: SimState | null = null;
+  /** kept while the connection is lost, or the trip's happenings would change to another day's and back */
   dayShift = 0;
 
   world(serverNow: number, online: boolean): number | null {
@@ -28,7 +30,7 @@ export class WorldClock {
     if (w === null) {
       s.clockShared = false;
       this.shared = false;
-      this.dayShift = 0;
+      if (s !== this.trip) this.dayShift = 0;
       return;
     }
     let d = wrap(w, 1440) - wrap(s.time, 1440);
@@ -52,6 +54,7 @@ export class WorldClock {
     }
     s.clockShared = true;
     this.shared = true;
+    this.trip = s;
     this.dayShift = Math.round((w - s.time) / 1440);
   }
 

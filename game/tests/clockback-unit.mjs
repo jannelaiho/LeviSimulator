@@ -124,4 +124,19 @@ c3.debugOffsetMs = clock.debugOffsetMs;
 c3.sync(empty, now, true);
 check(Math.abs(before - empty.time - HOURS_BACK * 60) < 2, "a fresh trip without any of these joins too");
 
+const lost = trip();
+const c4 = new m.WorldClock();
+c4.debugOffsetMs = clock.debugOffsetMs;
+c4.sync(lost, now, false);
+check(c4.dayShift === 0, "a trip that never joined has its own days");
+c4.sync(lost, now, true);
+const shift = c4.dayShift;
+c4.sync(lost, now, false);
+check(shift > 0 && c4.dayShift === shift, "a lost connection keeps the room's day");
+check(!lost.clockShared, "but the clock is no longer shared");
+c4.sync(lost, now, true);
+check(c4.dayShift === shift, "and so does coming back");
+c4.sync(trip(), now, false);
+check(c4.dayShift === 0, "another trip begun offline has its own days");
+
 process.exit(bad ? 1 : 0);

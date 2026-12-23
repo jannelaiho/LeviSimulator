@@ -3,8 +3,8 @@ import type * as THREE from "three";
 import type { World } from "../../../../game/src/types";
 import { weather } from "../../../../game/src/render/weather";
 import { capFog, distanceCull, restoreCull } from "../../../../game/src/render/budget";
-import { FrameCap, frameCap } from "../../../../game/src/render/frameCap";
-import { LOW_END, TOUCH } from "../../../../game/src/ui/device";
+import { FrameCap, QUIET_FPS, frameCap } from "../../../../game/src/render/frameCap";
+import { LOW_END, TOUCH, heldUpright } from "../../../../game/src/ui/device";
 import { skyNight } from "../../../../game/src/drive/vehicleLook";
 import { HoldSkip, RELEASE } from "../../../../game/src/cutscene/holdSkip";
 import { IntroAudio } from "./audio";
@@ -270,7 +270,7 @@ function runIntro(opts: PlayIntroOptions, putBack: (() => void)[]): Promise<void
       }
     };
     const step = (now: number) => {
-      if (!cap.due(now, frameCap.fps)) return;
+      if (!cap.due(now, heldUpright() ? QUIET_FPS : frameCap.fps)) return;
       const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
       if (opts.clock) T = opts.clock();

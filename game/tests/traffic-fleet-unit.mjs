@@ -75,6 +75,40 @@ check(
   `held car back on its timetable: ${Math.hypot(sl.x - d.slots[k].x, sl.z - d.slots[k].z).toFixed(3)} m`,
 );
 
+{
+  const all = make(),
+    waits = make();
+  const near = { x: -1450, z: -2200, reach: 500 };
+  let seen = 0,
+    off = 0,
+    slept = 0;
+  const same = (t) => {
+    all.tick(t, env, none);
+    waits.tick(t, env, none, near);
+    all.slots.forEach((p, k) => {
+      const q = waits.slots[k];
+      if (!p.on || p.held) return;
+      if (Math.hypot(p.x - near.x, p.z - near.z) > near.reach) {
+        if (p.s !== q.s) slept++;
+        return;
+      }
+      seen++;
+      off = Math.max(off, Math.hypot(p.x - q.x, p.z - q.z), Math.abs(p.s - q.s));
+    });
+  };
+  for (let i = 0; i < 9000; i++) {
+    near.x += Math.sin(i / 700) * 0.5;
+    if (i === 3000) near.x += 1500;
+    if (i === 5000) near.x -= 1500;
+    if (i === 4000) for (const f of [all, waits]) for (const p of f.slots) p.held = p.k % 3 === 0;
+    if (i === 6000) for (const f of [all, waits]) for (const p of f.slots) p.held = false;
+    if (i === 8000) for (const f of [all, waits]) f.restart();
+    same(T0 + i / 30 + (i > 7000 ? 45 : 0) - (i >= 8000 ? 20 : 0));
+  }
+  check(seen > 10000 && slept > 100000, `cars near the player ${seen}, cars left waiting ${slept}`);
+  check(off < 1e-6, `every car within reach of the player is where it would be without the waiting: ${off} m`);
+}
+
 const full = make();
 full.tick(T0 + 1000, { level: () => 1, speed: () => 1 }, none);
 const near = full.slots.filter((s) => s.on && Math.hypot(s.x + 1450, s.z + 2200) < 500).length;

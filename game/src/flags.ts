@@ -18,6 +18,3 @@
  * Overrides reach the client only; the Worker always runs the defaults below, so an override build does not cover
  * the server half of a flag.
  */
-
-/** One course a day for everyone, the first finished run counts, and a result to send to friends (src/dayrun). */
-export const DAY_RUN_ENABLED: boolean = true;

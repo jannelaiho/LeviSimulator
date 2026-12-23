@@ -68,13 +68,9 @@ const show = (cls, text) => {
 ok(show("toast", "Press C to put skis on.").textContent === "Tap the Skis button to put skis on.", "a new toast names the button before it is drawn");
 ok(show("toast", "Space to stop.").textContent.includes("BRAKE button"), "and the jump button by the name it has now");
 ok(show("toast", "E get in · Q honk").style.display === "none", "a toast of key hints only is hidden");
-ok(
-  show("ph-foot", "C camera · tap the heart to like · ⋯ report / hide · Esc back").textContent === "tap the heart to like · ⋯ report / hide",
-  "a phone footer drops its key hints",
-);
-const late = element("ph-scr", "");
+const late = element("so-line", "");
 page.push(late);
 words.now();
-ok(watched.includes(late), "a phone made later is watched too");
+ok(watched.includes(late), "a line made later is watched too");
 
 process.exit(failed ? 1 : 0);

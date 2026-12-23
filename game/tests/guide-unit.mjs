@@ -76,10 +76,22 @@ for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery",
   const e = row(id);
   ok(!!e, `${id} is in the guide`);
   if (!e) continue;
-  const left = [e.how, e.pitch].map((t) => g.touchText(t)).filter(g.namesKey);
-  ok(!left.length, `  and names no keyboard key on a touch screen${left.length ? `: ${left}` : ""}`);
   if (e.done) ok(e.done(ctx()) === false, "  and is not done by a new player");
 }
+const onPage = (e) => [e.pitch, e.where, e.when, e.price, e.how].filter(Boolean);
+const keyed = g.ENTRIES.map((e) => g.touchText(e.how ?? "")).filter(g.namesKey);
+ok(!keyed.length, `no row names a keyboard key on a touch screen${keyed.length ? `: ${keyed}` : ""}`);
+const words = (e) =>
+  onPage(e)
+    .join(" ")
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+const wordy = g.ENTRIES.filter((e) => words(e) > 42 || words({ pitch: e.pitch }) > 16).map((e) => `${e.id} ${words(e)}`);
+ok(!wordy.length, `every row stays short${wordy.length ? `: ${wordy.join(", ")}` : ""}`);
+ok(
+  g.ENTRIES.every((e) => !e.where || !e.at),
+  "a row with a place of its own leaves the where to the map",
+);
 ok(
   [...asked].every((id) => g.ACH_BY_ID.has(id)),
   `the achievements that count as done exist (${[...asked].join(", ")})`,

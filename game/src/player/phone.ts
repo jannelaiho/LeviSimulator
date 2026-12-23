@@ -24,6 +24,7 @@ import { phoneTaxiVenues } from "./phoneTaxi";
 import { turnWithBody } from "./selfieTurn";
 import { namedKeys } from "../ui/wheelKeys";
 import { IOS, TOUCH } from "../ui/device";
+import { onTouch } from "../ui/touchTexts";
 import { drawFiltered } from "../canvasFilter";
 
 export interface PhoneOptions {
@@ -672,7 +673,7 @@ export class Phone {
         : t.phase === "coming"
           ? `<div class="ph-card hi">🚕 Driver on the way · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>${esc(t.dest.name)} · €${t.fee}</div>${TAXI_CANCEL}`
           : t.phase === "waiting"
-            ? `<div class="ph-card hi">🚕 <b>Your taxi is here!</b> Walk up and press <b>E</b>.<br>${esc(t.dest.name)} · €${t.fee} · leaves in ${Math.max(0, Math.ceil(45 - t.t))} s</div>${TAXI_CANCEL}`
+            ? `<div class="ph-card hi">🚕 <b>Your taxi is here!</b> ${onTouch("Walk up and press <b>E</b>.")}<br>${esc(t.dest.name)} · €${t.fee} · leaves in ${Math.max(0, Math.ceil(45 - t.t))} s</div>${TAXI_CANCEL}`
             : `<div class="ph-card hi">🚕 Riding to <b>${esc(t.dest.name)}</b>. Rate your driver: ★★★★★ (mandatory)</div>`;
     if (!full) {
       const st = this.scr.querySelector(".ph-status");

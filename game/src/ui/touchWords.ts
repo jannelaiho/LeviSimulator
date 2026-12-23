@@ -2,8 +2,8 @@ import { KEYCAP, namesKey, touchText } from "./touchTexts";
 
 const KEYTOK = String.raw`(?:[A-Z]|[A-Z]\/[A-Z]|Space|SPACE|Shift|SHIFT|Esc|ESC|Enter|ENTER|Tab|TAB|LMB|RMB|Click|CLICK|\d+(?:[–-]\d+)?|[←→↑↓]|↑\/↓|←\/→)`;
 const KEYHINT = new RegExp(String.raw`^(?:Hold |HOLD )?${KEYTOK}(?:\s*(?:\/|or)\s*${KEYTOK})*:?\s+\S`);
-const WHERE = ".toast, .hud-prompt, .ph-foot, .so-line";
-const HOLDERS = ".toasts, .hud-prompt, .ph-scr, .so-line";
+const WHERE = ".toast, .hud-prompt, .so-line";
+const HOLDERS = ".toasts, .hud-prompt, .so-line";
 
 export function textNodes(el: Node): Text[] {
   const out: Text[] = [];
@@ -30,14 +30,9 @@ function reword(jump: string): void {
     }
     if (el.classList.contains("hud-prompt") && document.documentElement.classList.contains("tc-dup")) continue;
     if (!namesKey(txt) && !txt.includes("·")) continue;
-    if (!el.classList.contains("ph-foot")) unwrapCaps(el);
+    unwrapCaps(el);
     for (const n of textNodes(el)) {
-      let v = n.nodeValue ?? "";
-      if (el.classList.contains("ph-foot") && v.includes(" · ")) {
-        const keep = v.split(" · ").filter((x) => !KEYHINT.test(x.trim()));
-        v = keep.join(" · ");
-      } else if (el.classList.contains("ph-foot") && KEYHINT.test(v.trim()) && v.length < 24) v = "";
-      v = touchText(v, jump);
+      const v = touchText(n.nodeValue ?? "", jump);
       if (v !== n.nodeValue) n.nodeValue = v;
     }
   }

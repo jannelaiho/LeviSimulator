@@ -81,9 +81,10 @@ const CSS = `
 .gd-tk.na{border-style:dotted}
 .gd-open{font:600 11px/1 var(--f-display);padding:2px 6px 1px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
 .gd-open.no{opacity:.5}
-.gd-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:12.5px}
-.gd-dl dt{font:600 11px/1.5 var(--f-display);opacity:.65}
-.gd-dl dd{margin:0}
+.gd-at{display:flex;align-items:center;gap:8px;margin-top:3px;font-size:12px}
+.gd-at span:first-child:not(.gd-open){opacity:.85}
+.gd-facts{padding:2px 2px 0;font-size:12.5px;line-height:1.45}
+.gd-facts b{display:block;font-weight:600}
 .gd-acts{display:flex;flex-direction:column;gap:5px;margin-top:4px}
 `;
 
@@ -237,7 +238,6 @@ export class Guide {
       sub: "things to do",
       color: "#8a3b2a",
       title: "Visit Sirkka",
-      foot: "Matkailuinfo · tourist information · Esc back",
       render: (body) => {
         this.body = body;
         this.listScroll = 0;
@@ -290,8 +290,7 @@ export class Guide {
       }
     }
     body.innerHTML =
-      `<div class="gd-hero"><b>Welcome to Sirkka</b><small>${list.length} things to do. You have done ${done} of the ${known} we can count. The tourist office believes in you. Mostly.</small></div>` +
-      html;
+      `<div class="gd-hero"><b>Welcome to Sirkka</b><small>You have done ${done} of ${known}. The tourist office believes in you. Mostly.</small></div>` + html;
     body.querySelectorAll<HTMLButtonElement>("[data-g]").forEach((b) => {
       b.onclick = () => {
         this.sel = b.dataset.g ?? null;
@@ -310,26 +309,29 @@ export class Guide {
     const marked = this.wp?.id === e.id;
     const canRide = (s.player.mode === "walk" || s.player.mode === "ski") && !s.interior && !driveOf(s).taxi;
     const far = p ? Math.hypot(p.x - s.player.x, p.z - s.player.z) > 120 : false;
-    const group = GROUPS.find((g) => g.id === e.group);
-    const when = `${esc(e.when)}${op === true ? ` · <b>open now</b>` : op === false ? ` · <b>not now</b>` : ""}`;
-    const rows: [string, string][] = [
-      ["Where", esc(e.where) + (p ? ` <span class="m">(${this.distText(p, s)})</span>` : "")],
-      ["When", when],
-      ["Price", esc(e.price)],
-      ["How", esc(keyText(onTouch(e.how)))],
-      ["Done", dn === null ? "Nobody's counting" : dn ? "Yes. Respect." : "Not yet"],
-    ];
+    const pills =
+      (dn ? `<span class="gd-open">done</span>` : "") + (op === null ? "" : `<span class="gd-open${op ? "" : " no"}">${op ? "open" : "closed"}</span>`);
+    const where = p ? this.distText(p, s) : esc(e.where ?? "");
+    const at = where || pills ? `<div class="gd-at">${where ? `<span>${where}</span>` : ""}${pills}</div>` : "";
+    const facts = [e.when, e.price].filter(Boolean).join(" · ");
+    const how = e.how ? esc(keyText(onTouch(e.how))) : "";
     let acts = "";
     if (p) acts += `<button class="ph-btn" data-a="map">${marked ? "Remove the map marker" : "Show on map"}</button>`;
-    if (p && far)
-      acts += `<button class="ph-btn alt" data-a="taxi" ${canRide ? "" : "disabled"}>Taxi there · €${taxiFee(s, s.player.x, s.player.z, p.x, p.z)}</button>`;
-    if (p && far && !canRide)
-      acts += `<div class="ph-foot" style="padding:0">${s.interior ? "Taxi: go outside first." : driveOf(s).taxi ? "Taxi: one at a time." : "Taxi: get out / off first."}</div>`;
+    if (p && far) {
+      const why = canRide
+        ? `€${taxiFee(s, s.player.x, s.player.z, p.x, p.z)}`
+        : s.interior
+          ? "go outside first"
+          : driveOf(s).taxi
+            ? "one at a time"
+            : "get off first";
+      acts += `<button class="ph-btn alt" data-a="taxi" ${canRide ? "" : "disabled"}>Taxi · ${why}</button>`;
+    }
     if (e.app) acts += `<button class="ph-btn alt" data-a="app">${esc(e.app.label)}</button>`;
     body.innerHTML =
-      `<div class="gd-hero"><small>${esc(group?.name ?? "")}</small><b>${esc(e.name)}</b></div>` +
+      `<div class="gd-hero"><b>${esc(e.name)}</b>${at}</div>` +
       `<div class="ph-card">${esc(onTouch(e.pitch))}</div>` +
-      `<dl class="gd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>` +
+      (facts || how ? `<div class="gd-facts">${facts ? `<b>${esc(facts)}</b>` : ""}${how}</div>` : "") +
       `<div class="gd-acts">${acts}</div>`;
     const btn = (a: string) => body.querySelector<HTMLButtonElement>(`[data-a="${a}"]`);
     const bm = btn("map");
@@ -349,7 +351,7 @@ export class Guide {
   setWaypoint(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {
     this.mark(e, p);
     this.o.closePhone();
-    this.o.toast(`${e.name}: marked on your map. Follow the arrow.`, "info");
+    this.o.toast(`${e.name}: follow the arrow.`, "info");
   }
 
   hasMark(): boolean {
@@ -408,7 +410,7 @@ export class Guide {
     if (this.wp && atMark(this.wp, s.player, !!s.interior)) {
       const e = activeEntries().find((q) => q.id === this.wp!.id);
       this.unmark();
-      if (e) this.o.toast(`${e.name}: you're here. ${e.how}`, "good");
+      if (e) this.o.toast(e.how ? `${e.name}. ${e.how}` : `${e.name}: you're here.`, "good");
     }
     if (paused) return;
     this.pace.play(s, dt);

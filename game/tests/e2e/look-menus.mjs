@@ -174,6 +174,16 @@ function playStates(phone) {
       close: (p) => p.evaluate(() => void window.__levi.setup.closeApp()),
     })),
     {
+      name: "guide-entry",
+      open: async (p) => {
+        const opened = await p.evaluate(() => window.__levi.setup.app("guide"));
+        if (opened !== true) throw new Error(opened);
+        await p.evaluate(() => document.querySelector('[data-g="lesson"]').click());
+      },
+      is: shown(".ph.show .gd-acts"),
+      close: (p) => p.evaluate(() => void window.__levi.setup.closeApp()),
+    },
+    {
       name: "wheel",
       open: (p) => (phone ? openGear(p) : key(p, "Tab", "keydown")),
       is: marked("wheel-open"),

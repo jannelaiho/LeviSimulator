@@ -35,7 +35,7 @@ export function crawlAim(c: GuideCtx): EveningAim | null {
   if (!fits) return null;
   return {
     title: `${fits.word} places in one night`,
-    line: "A drink in each before 06:00. Bars, clubs and restaurants count. Water does not.",
+    line: "A drink in each before 06:00. Water does not count.",
     v,
     n: fits.n,
   };

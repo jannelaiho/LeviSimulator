@@ -22,7 +22,7 @@ import {
   visibilityLoss,
 } from "../sim/vehicle";
 import { NO_OFFERS, type Net, type RideOffer } from "../net";
-import { remoteCarModel, type CarPose } from "../net/remotes";
+import { remoteCarModel, remoteDoors, type CarPose } from "../net/remotes";
 import { PROP_KIND } from "./propKinds";
 import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { RemoteCars, viewZoom } from "./remoteCars";
@@ -47,7 +47,9 @@ import { Roost } from "../fx/roost";
 import { carTraits } from "../sim/snowCar";
 import { lakeAt } from "../sim/iceField";
 import { DRIVER_PLACE } from "../player/ridePose";
-import { seatFigure, seatUpOf } from "../player/vehicleSeat";
+import { ClimbIn } from "../player/climbIn";
+import { copySeated, newSeated, type Seated, seatFigure, seatUpOf } from "../player/vehicleSeat";
+import { carAt } from "./carSeat";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
@@ -111,6 +113,10 @@ const TAXI_DRIVER_SHOUTS = ["My TAXI?! Who drives the drunk people home now?!", 
 const DODGE_LINES = ["Hullu!", "Whoa!", "Varo! (Watch out!)", "Perkele!", "*dives into snowbank*", "Get off the pavement!"];
 /** rad/s: how a car tips to the driver's side as somebody gets in */
 const CLIMB_IN_ROCK = 0.35;
+const CLIMB_ROOM_M = 0.25;
+/** metres: a car drawn this close to where one was is that car */
+const SAME_CAR_M = 1.5;
+const TILTED = new THREE.Euler();
 const V3 = new THREE.Vector3();
 const V3b = new THREE.Vector3();
 const E = new THREE.Euler();
@@ -148,6 +154,8 @@ type DriveState = ReturnType<typeof driveOf>;
 type Vehicle = NonNullable<ReturnType<typeof currentVehicle>>;
 type Player = SimState["player"];
 
+/** metres from a car's middle: clear of whoever takes the seat, and of the door */
+const PULLED_OUT = { side: 1.8, back: 1.3 };
 const dirtOn = (v: VehicleState): number => Math.max(v.snow ?? 0, v.screen ?? 0, VEHICLE_SPECS[v.kind].enclosed ? (v.frost ?? 0) : 0);
 
 export class DriveSystem {
@@ -206,6 +214,12 @@ export class DriveSystem {
   private rideOutSent = false;
   private readonly patience = new SeatPatience();
   private ownPose: CarPose | null = null;
+  private readonly climbIn = new ClimbIn();
+  /** Where the player last stood on their feet, and the car and seat they last sat in. */
+  private readonly stood = { x: Number.NaN, y: 0, z: 0, yaw: 0 };
+  private readonly rode = { car: newSeated(), seat: 0 };
+  private hasRode = false;
+  private wasAboard = false;
   private rider: { av: THREE.Object3D; r: RideState; pyaw: number } | null = null;
 
   constructor(private d: DriveDeps) {
@@ -233,6 +247,8 @@ export class DriveSystem {
     net.afterRemotes = () => this.seatRider();
     remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt, dist) => this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt, dist);
     remoteCarModel.drop = (id) => this.remoteCars.drop(id);
+    remoteCarModel.leave = (id) => this.remoteCars.leave(id);
+    remoteDoors.swing = (c, door, open) => this.swingDoor(c, door, open);
   }
 
   private takeables(): readonly Takeable[] {
@@ -622,8 +638,8 @@ export class DriveSystem {
     const r = this.runners.add(c.look ?? undefined);
     const rx = Math.cos(c.yaw),
       rz = -Math.sin(c.yaw);
-    const x = c.x - rx * 1.8,
-      z = c.z - rz * 1.8;
+    const x = c.x - rx * PULLED_OUT.side + Math.sin(c.yaw) * PULLED_OUT.back,
+      z = c.z - rz * PULLED_OUT.side + Math.cos(c.yaw) * PULLED_OUT.back;
     const a = Math.random() * 0.8 - 0.4;
     this.fleers.push({ r, x, z, dx: -rx * Math.cos(a) + rz * Math.sin(a), dz: -rz * Math.cos(a) - rx * Math.sin(a), t: 0 });
     this.d.npcs.say(lines[Math.floor(Math.random() * lines.length)], x, this.d.world.heightAt(x, z) + 2.1, z);
@@ -690,7 +706,7 @@ export class DriveSystem {
     this.remoteCars.dark = dark;
     this.remoteCars.time = time;
     this.remoteCars.zoom = viewZoom(this.d.camera.fov, this.d.camera.zoom);
-    this.remoteCars.sweep();
+    this.remoteCars.sweep(dt, this.standsAt);
     setNpcSolids(this.d.npcs, d.vehicles);
 
     this.syncTakeables(d);
@@ -754,6 +770,61 @@ export class DriveSystem {
     if (!this.cockpit) return;
     this.cockpit.group.visible = this.atWheel;
     if (this.atWheel) this.cockpit.update(v.steer, v.speed, dark, Math.max(v.screen ?? 0, v.frost ?? 0) >= 0.03);
+  }
+
+  /** Follows the player through the door of a car. `feet` is where they are drawn when they are not in one. */
+  climb(s: SimState, dt: number, feet: THREE.Vector3 | null): ClimbIn | null {
+    const { climbIn: way, stood } = this;
+    const d = driveOf(s);
+    const p = s.player;
+    const v = p.mode === "drive" ? currentVehicle(s) : null;
+    const ride = p.mode === "drive" && !v ? d.ride : null;
+    const aboard = !!v || !!ride;
+    const was = this.wasAboard;
+    this.wasAboard = aboard;
+    const { rode } = this;
+    if (aboard) {
+      const fresh = v ? (was ? this.ownPose : null) : this.net?.rideCar(ride!.driver);
+      const car = fresh ?? (v ? carAt(v.kind, v.color, v) : ride);
+      this.hasRode = !!car;
+      if (car) copySeated(car, rode.car);
+      rode.seat = ride?.seat ?? 0;
+    }
+    if (aboard !== was) {
+      const seen = this.hasRode && !calmMotion() && !this.d.avatar.headless && !v?.flip && (aboard || p.mode === "walk");
+      const blocked = (x: number, z: number) => this.d.world.collide(V3.set(x, p.y, z), CLIMB_ROOM_M);
+      if (!seen || !way.start(rode.car, rode.car.doors, rode.seat, aboard ? stood : p, !aboard, blocked)) way.stop();
+    }
+    if (feet && !aboard) {
+      stood.x = feet.x;
+      stood.y = feet.y;
+      stood.z = feet.z;
+      stood.yaw = p.yaw + this.turnLag;
+      if (p.mode !== "walk" && p.mode !== "ski") way.stop();
+    }
+    if (!way.active) return null;
+    if (this.d.avatar.headless) way.stop();
+    way.step(dt, rode.car, v?.speed ?? ride?.speed ?? 0, aboard ? null : stood);
+    if (way.active) this.swingDoor(rode.car, way.door, way.open);
+    return way;
+  }
+
+  private readonly standsAt = (x: number, z: number): boolean => {
+    for (const { root } of this.models.values()) if (Math.hypot(root.position.x - x, root.position.z - z) < SAME_CAR_M) return true;
+    return false;
+  };
+
+  private swingDoor(c: Seated, door: number, open: number): void {
+    let best: VehicleModel | null = null;
+    let near = SAME_CAR_M;
+    for (const m of this.models.values()) {
+      const dist = Math.hypot(m.root.position.x - c.x, m.root.position.z - c.z);
+      if (dist >= near || !m.doors) continue;
+      near = dist;
+      best = m;
+    }
+    best = this.remoteCars.at(c.x, c.z, near) ?? best;
+    best?.doors?.swing(door, open);
   }
 
   private leaveCockpit(): void {
@@ -826,6 +897,7 @@ export class DriveSystem {
       for (const b of m.blue) b.color.setHex(isCur && Math.sin(time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
+      m.doors?.update(m.body, m.paint);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puffs.snow(at, vx, vy, vz, life));
       if (!v.flip && !v.air) this.shadeUnder(m, v.kind, v.sink ?? 0);
       const at = m.root.position;
@@ -976,9 +1048,11 @@ export class DriveSystem {
             speed: cur.speed,
             kind: cur.kind,
             seatZ: om.shape?.seatZ,
+            doors: cur.flip ? undefined : om.shape?.doors,
           }
         : null;
 
+    const way = this.climbIn;
     this.rider = null;
     if (p.mode === "drive" && d.ride && d.current < 0) {
       avatar.visible = true;
@@ -995,14 +1069,22 @@ export class DriveSystem {
         avatar.rotateY(-(p.yaw + this.turnLag));
         avatar.visible = true;
       } else {
-        const hidden = !cur || (VEHICLE_SPECS[cur.kind].enclosed && (seatY === undefined || !!cur.flip));
+        const hidden = !cur || (VEHICLE_SPECS[cur.kind].enclosed && ((seatY === undefined && !way.active) || !!cur.flip));
         if (hidden) avatar.visible = false;
         else if (this.ownPose) {
-          if (seatY !== undefined) avatar.visible = true;
+          if (seatY !== undefined || way.active) avatar.visible = true;
           seatFigure(avatar, this.ownPose, 0, p.yaw + this.turnLag);
         }
       }
     }
+    if (way.moving && (cur || p.mode !== "drive")) this.placeClimbing(avatar, (cur && this.ownPose) || this.rode.car, p);
+  }
+
+  private placeClimbing(avatar: THREE.Object3D, c: Seated, p: Player): void {
+    const at = this.climbIn.place(c, p.mode === "drive" ? null : this.stood);
+    avatar.position.set(at.x, at.y, at.z);
+    this.climbIn.turn(c, p.yaw + this.turnLag, avatar.quaternion, TILTED);
+    avatar.visible = true;
   }
 
   private updateBrushing(d: DriveState, p: Player, pos: THREE.Vector3, dt: number, time: number, paused: boolean, avatar: THREE.Object3D): void {
@@ -1043,7 +1125,11 @@ export class DriveSystem {
     const q = this.rider;
     if (!q) return;
     const c = this.net?.rideCar(q.r.driver) ?? q.r;
-    seatFigure(q.av, c, q.r.seat, q.pyaw + this.turnLag);
+    if (this.climbIn.moving) {
+      const at = this.climbIn.place(c, null);
+      q.av.position.set(at.x, at.y, at.z);
+      this.climbIn.turn(c, q.pyaw + this.turnLag, q.av.quaternion, TILTED);
+    } else seatFigure(q.av, c, q.r.seat, q.pyaw + this.turnLag);
   }
 
   private updateRide(s: SimState, dt: number, paused: boolean): void {

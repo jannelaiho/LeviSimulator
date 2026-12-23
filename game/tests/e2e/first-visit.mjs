@@ -3,8 +3,8 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import zlib from "node:zlib";
 import { chromium } from "playwright";
+import { pack, packedType } from "../helpers/packed.mjs";
 import { enterGame, GPU_ARGS, hudLive, neutralQuery, suppressDraws, waitTitle } from "./lib.mjs";
 
 const args = process.argv.slice(2);
@@ -17,30 +17,15 @@ const opt = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(
 const mbit = Number(opt("mbit", 10));
 const top = Number(opt("top", 10));
 
-// Cloudflare packs only the types on its own fixed list. These are the ones the game has; public/_headers puts /assets/*.bin on it.
-const PACKED = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".json": "application/json",
-  ".webmanifest": "application/manifest+json",
-  ".wasm": "application/wasm",
-  ".svg": "image/svg+xml",
-};
-const packedType = (file) => PACKED[path.extname(file)] ?? (/[\\/]assets[\\/][^\\/]+\.bin$/.test(file) ? "application/x-protobuf" : null);
 const PLAIN = { ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2" };
 
 const packed = new Map();
-function pack(file) {
-  if (!packed.has(file)) {
-    const bytes = fs.readFileSync(file);
-    const quality = { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } };
-    packed.set(file, packedType(file) ? zlib.brotliCompressSync(bytes, quality) : bytes);
-  }
+function packedOnce(file) {
+  if (!packed.has(file)) packed.set(file, pack(file));
   return packed.get(file);
 }
 // packed before the page asks, so that packing takes no time from the visit
-for (const f of fs.readdirSync(path.join(dist, "assets"))) if (!f.endsWith(".map")) pack(path.join(dist, "assets", f));
+for (const f of fs.readdirSync(path.join(dist, "assets"))) if (!f.endsWith(".map")) packedOnce(path.join(dist, "assets", f));
 
 const server = http.createServer((req, res) => {
   const { pathname } = new URL(req.url, "http://x");
@@ -51,7 +36,7 @@ const server = http.createServer((req, res) => {
     file = path.join(dist, "index.html");
   }
   const type = packedType(file);
-  const body = pack(file);
+  const body = packedOnce(file);
   // Cloudflare lets the browser keep a file outside /assets only if it asks again: a second look at it costs an empty answer
   const kept = pathname.startsWith("/assets/")
     ? { "cache-control": "public, max-age=31536000, immutable" }

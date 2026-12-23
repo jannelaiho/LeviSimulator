@@ -760,9 +760,10 @@ export class DriveSystem {
   private findUntouched(d: DriveState, homes: readonly Takeable[]): void {
     const { asParked, remoteCars } = this;
     const { x, z } = this.d.camera.position;
+    const tier = quality.tier === "low" ? "medium" : quality.tier;
     for (const id of asParked) if (!d.taken.includes(id)) asParked.delete(id);
     for (const v of d.vehicles) {
-      const far = v.propId >= 0 && drawnWhole(Math.hypot(v.x - x, v.z - z), asParked.has(v.propId), quality.tier, remoteCars.zoom);
+      const far = v.propId >= 0 && drawnWhole(Math.hypot(v.x - x, v.z - z), asParked.has(v.propId), tier, remoteCars.zoom);
       if (far && untouched(v, d, homes[v.propId]) && !this.netTaken.has(v.propId) && !this.models.get(v.id)?.doors?.moving) asParked.add(v.propId);
       else asParked.delete(v.propId);
     }
@@ -890,10 +891,12 @@ export class DriveSystem {
         m = makeVehicleModel(v.kind, v.color, v.propId);
         this.models.set(v.id, m);
         this.group.add(m.root);
-        m.root.position.set(v.x, v.y, v.z);
       }
       m.root.visible = !this.asParked.has(v.propId);
-      if (!m.root.visible) continue;
+      if (!m.root.visible) {
+        m.root.position.set(v.x, v.y, v.z);
+        continue;
+      }
       const isCur = v === cur;
       if (isCur !== (this.rockedBy === v.id)) {
         m.motion.leanV += isCur ? CLIMB_IN_ROCK : -CLIMB_IN_ROCK;

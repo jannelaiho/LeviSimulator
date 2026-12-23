@@ -90,8 +90,13 @@ for (const [what, change] of Object.entries(changes)) {
   ok(sync() === "true,false", "made loose it stays in the far picture, and only the loose car is solid");
   eye.x = it.x + 10;
   ok(sync() === "false,false", "close by the loose car is drawn itself");
-  eye.x = it.x + { low: 27, medium: 62, high: 92 }[M.quality.tier];
-  ok(sync() === "false,false", "and stays so a little way off");
+  const { tier } = M.quality;
+  for (const [t, far] of Object.entries({ low: 62, medium: 62, high: 92 })) {
+    M.quality.tier = t;
+    eye.x = it.x + far;
+    ok(sync() === "false,false", `and stays so ${far} m away on ${t}`);
+  }
+  M.quality.tier = tier;
   eye.x = it.x + 150;
   ok(sync() === "true,false", "until it is far away again");
   const swung = { doors: { moving: true } };

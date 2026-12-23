@@ -6,6 +6,8 @@ export interface StayState {
   step: StayStep;
   /** the ride id the player arrived by; absent on saves made before bus and taxi arrivals got the errand */
   by?: string;
+  /** a trip resumed with the room still waiting was told so once */
+  told?: true;
 }
 
 export type WithStay = { stay?: StayState };
@@ -55,6 +57,14 @@ export function next(st: StayState, at: { inHotel: boolean; distToHotel: number;
 }
 
 export const checkInPending = (st: StayState | undefined): boolean => st?.step === "ski" || st?.step === "desk";
+
+/** The line for a player who resumes away from the hotel: check-in every time, the room only once. */
+export function remindOutside(st: StayState): string | null {
+  if (st.step === "desk") return LINES.deskOutside;
+  if (st.step !== "room" || st.told) return null;
+  st.told = true;
+  return LINES.roomOutside;
+}
 
 /** check-in is on offer only at the desk step */
 export const canCheckIn = (st: StayState | undefined): boolean => st?.step === "desk";

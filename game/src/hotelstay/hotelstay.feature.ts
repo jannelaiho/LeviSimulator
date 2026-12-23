@@ -15,6 +15,7 @@ import {
   LINES,
   next,
   PROMPT_S,
+  remindOutside,
   startsFor,
   type StayStep,
   type WithStay,
@@ -162,8 +163,12 @@ export default defineFeature("hotelstay", {
         announced = true;
         // the bus and the taxi stop at the door: a line here would cover the door's own prompt
         if (Math.hypot(s.player.x - door.x, s.player.z - door.z) > AT_DOOR_M) {
-          mark();
-          say(st.step === "desk" ? LINES.deskOutside : LINES.roomOutside);
+          const line = remindOutside(st);
+          if (line) {
+            mark();
+            say(line);
+            profiles.save(s);
+          }
         }
       } else if (here && !inSaid && (st.step === "desk" || st.step === "room")) {
         // said when the player walks in, so it never covers the door's own prompt

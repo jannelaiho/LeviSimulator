@@ -127,7 +127,7 @@ function rideToFarm(t) {
     t.press();
   }
   ok(t.tours.herd.every((d) => d.fed) && g.toursOf(t.s).best.reindeer !== undefined, "with lichen in hand E feeds each reindeer instead of mounting it");
-  for (const d of t.tours.herd) d.eatT = 0;
+  for (const d of t.tours.herd) Object.assign(d, { eatT: 0, rest: 0 });
   ok(offers(t.s)?.id === "ride:mount", "with empty hands the same reindeer can be ridden");
 }
 {

@@ -1,4 +1,5 @@
 import type { Pt } from "../../../../game/src/types";
+import { teamBend } from "../../../../game/src/npc/beast/bend";
 
 export const STEP = 2;
 
@@ -178,5 +179,7 @@ export function curvatureAt(p: TPath, s: number, span = 5): number {
   const cr = A.tx * B.tz - A.tz * B.tx;
   return Math.asin(Math.max(-1, Math.min(1, cr))) / (2 * span);
 }
+/** How a sled dog bends its neck here when the team runs at `v`. */
+export const dogBend = (p: TPath, s: number, v: number): number => teamBend(-curvatureAt(p, s, 2.5), v);
 const A: PathPt = { x: 0, z: 0, tx: 1, tz: 0 },
   B: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };

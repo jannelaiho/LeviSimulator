@@ -7,6 +7,8 @@ import type { Pt, World } from "../types";
 import type { KeepClear } from "../world/keepClear";
 import { takeSpot } from "../world/takenSpots";
 import { setThinSolids } from "../world/thinSolids";
+import { touchesSolid } from "../world/standingRoom";
+import type { Stand } from "../events/watchers";
 import { distToWalkway, WALKWAY_HALF_W, walkways } from "../world/walkways";
 import { Actors, type Actor } from "../events/actors";
 import { Path } from "../events/path";
@@ -31,7 +33,7 @@ import type { Net } from "../net";
 import { buildTreeGeometry, TREE_LIGHTS, treeLightLocal } from "./treeGeo";
 import { treeLightMaterial } from "./treeLights";
 import { villageShells } from "./villageShow";
-import { crowdSize, midnightShow, realCrowdSize, type ShowSites, showSites, signSpot, signStep, signText, signViewLast } from "./newYear";
+import { crowdPlaces, crowdSize, midnightShow, realCrowdSize, type ShowSites, showSites, signSpot, signStep, signText, signViewLast } from "./newYear";
 import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
 import { power } from "../world/power";
 import { pointAnchor } from "../place/anchors";
@@ -85,6 +87,7 @@ const SKY_FLASH = 0.65;
 const SIGN_W = 512;
 const SIGN_H = 256;
 const SIGN_TEXT_PX = 490;
+const NOBODY: Stand[] = [];
 const GREET_MIN = 3;
 const GREET_REAL_MIN = 5;
 const SIGN_DIGIT_PX = 190;
@@ -215,6 +218,8 @@ export class SeasonWx {
   private readonly elf: ElfStep = { x: 0, z: 0, yaw: 0, walking: false };
   private solidTrees = -1;
   private solidStalls = false;
+  private crowdAt: Stand[] | null = null;
+  private readonly solid = (x: number, z: number, r: number): boolean => touchesSolid(this.o.world, x, z, r);
   readonly standPos: [number, number] = [0, 0];
   private chairs: THREE.InstancedMesh;
   private chairSpots: [number, number, number][] = [];
@@ -656,6 +661,7 @@ export class SeasonWx {
     const hut = [this.standPos[0], this.standPos[1], this.standYaw] as const;
     const solids = marketSolids(hut, stalls ? this.stallSpots : [], this.treeSpots.slice(0, trees), (x, z) => this.o.world.heightAt(x, z));
     setThinSolids(MARKET_SOLIDS, solids.list, solids.heights);
+    this.crowdAt = null;
   }
 
   private camPos = new THREE.Vector3();
@@ -785,12 +791,10 @@ export class SeasonWx {
     const P = this.o.places;
     if (nye && !indoors) {
       const n = real === null ? crowdSize(toMid) : realCrowdSize(real);
+      const crowd = n > 0 ? (this.crowdAt ??= crowdPlaces([P.square[0], P.square[1]], this.solid)) : NOBODY;
       for (let i = 0; i < n; i++) {
         const a = this.actors.get(`ny:${i}`, i % 5 === 0 ? "kid" : "street", "tourist");
-        const ang = hash01(i, 1, 9) * Math.PI * 2,
-          r = 4 + 12 * Math.sqrt(hash01(i, 2, 9));
-        const x = P.square[0] + Math.cos(ang) * r,
-          z = P.square[1] + Math.sin(ang) * r;
+        const { x, z } = crowd[i];
         const look = Math.atan2(-(this.sites.main[1][0] - x), -(this.sites.main[1][1] - z));
         const act =
           toMid <= 0 && toMid > -8

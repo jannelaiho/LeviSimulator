@@ -1,7 +1,9 @@
 import type { HandPose, Pose, RestPose, SmokePose } from "../rig";
 import { armsAt } from "../arms";
+import { offSnow, overSnow } from "./ride";
 import { castOf, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
+import { spring, type Spring } from "./spring";
 import { clamp } from "../../math.ts";
 
 export interface Motion {
@@ -16,10 +18,6 @@ export interface Motion {
   raiseL: number;
   raiseR: number;
 }
-interface Spring {
-  x: number;
-  v: number;
-}
 interface State extends Motion {
   time: number;
   weight: Spring;
@@ -27,18 +25,6 @@ interface State extends Motion {
   roll: Spring;
   swing: number;
   rest: number;
-  ride: Ride;
-}
-/** How a skier or boarder has moved up to now, for what follows from it: rising between turns, legs over bumps, the pole for the next turn. */
-interface Ride {
-  on: boolean;
-  lean: number;
-  rate: number;
-  slope: number;
-  bump: Spring;
-  side: number;
-  plant: number;
-  hand: number;
 }
 
 const WRIST_REST = 0.2;
@@ -46,17 +32,6 @@ const RELAXED = { hipX: 0, hipRoll: 0, headRoll: 0, shrug: 0, armOut: 0, wristL:
 /** One per batch: the same look can be drawn by two batches in a frame. */
 export type Motions = WeakMap<Look, State>;
 const drawn = new WeakMap<Pose, State>();
-
-const newRide = (): Ride => ({ on: false, lean: 0, rate: 0, slope: 0, bump: { x: 0, v: 0 }, side: 0, plant: 1, hand: 0 });
-
-function spring(s: Spring, target: number, stiffness: number, damping: number, dt: number): void {
-  const steps = Math.max(1, Math.ceil(dt / 0.017));
-  const h = dt / steps;
-  for (let i = 0; i < steps; i++) {
-    s.v += (stiffness * stiffness * (target - s.x) - 2 * damping * stiffness * s.v) * h;
-    s.x += s.v * h;
-  }
-}
 
 function stateOf(states: Motions, look: Look, src: Pose, time: number): State {
   let s = states.get(look);
@@ -70,7 +45,6 @@ function stateOf(states: Motions, look: Look, src: Pose, time: number): State {
       roll: { x: 0, v: 0 },
       swing: 0,
       rest: resting(src),
-      ride: newRide(),
     };
     states.set(look, s);
   }
@@ -95,7 +69,7 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   const upright = Math.abs(p.rootPitch) < 0.6 && Math.abs(p.rootRoll) < 0.9 && !p.xc && (riding ? !p.board : p.hipL + p.hipR < 1.8 && !p.board);
   const skiing = upright && p.skis === 1;
   if (riding) overSnow(s, p, dt);
-  else s.ride.on = false;
+  else offSnow(s);
   const stride = Math.max(Math.abs(p.hipL - p.hipR), Math.abs(p.kneeL - p.kneeR) * 0.6);
   const walking = upright && !skiing ? clamp(stride * 1.6, 0, 1) : 0;
   const armsBusy = clamp(Math.max(Math.abs(p.shL), Math.abs(p.shR)) * 1.4 - 0.7, 0, 1);
@@ -230,55 +204,6 @@ function stand(s: State, p: Pose, k: number, time: number, seed: number): void {
   p.headPitch += Math.sin(time * 0.9 + seed) * 0.06 * k;
   s.headRoll += Math.tanh(turn * 3) * 0.1 * k;
   s.shrug += Math.max(0, Math.sin(time * 2.3)) * 0.008 * k;
-}
-
-const PLANT_S = 0.5;
-
-function overSnow(s: State, p: Pose, dt: number): void {
-  const r = s.ride;
-  const lean = p.edge;
-  const slope = p.board ? -p.footRoll : p.footPitch;
-  if (!r.on) {
-    Object.assign(r, { on: true, lean, rate: 0, slope, side: 0, plant: 1 });
-    r.bump.x = r.bump.v = 0;
-  }
-  if (dt > 0) {
-    r.rate += (clamp((lean - r.lean) / dt, -6, 6) - r.rate) * Math.min(1, dt * 14);
-    r.bump.v += clamp(slope - r.slope, -0.25, 0.25) * 2.4;
-    if (r.plant < 1) r.plant = Math.min(1, r.plant + dt / PLANT_S);
-  }
-  r.lean = lean;
-  r.slope = slope;
-  spring(r.bump, 0, 9, 0.6, dt);
-  const rising = clamp(Math.abs(r.rate) / 2.2, 0, 1) * (1 - clamp(Math.abs(lean) / 0.45, 0, 1));
-  const give = clamp(r.bump.x, -0.06, 0.12);
-  p.crouch = Math.max(0.015, p.crouch - rising * 0.07 + give);
-  p.torsoPitch += give * 1.6;
-  if (p.board) return;
-  if (Math.abs(lean) > 0.16) r.side = Math.sign(lean);
-  if (r.side !== 0 && lean * r.side < 0.07 && r.rate * r.side < -0.5) {
-    r.hand = -r.side;
-    r.side = 0;
-    r.plant = 0;
-  }
-  if (r.plant < 1 && p.skiYawR < 0.12) plantPole(p, r.hand > 0, r.plant);
-}
-
-/** The hand on the inside of the coming turn swings its pole ahead, touches the snow and lets the pole fall behind again. */
-function plantPole(p: Pose, left: boolean, u: number): void {
-  const pole = left ? p.poleL : p.poleR;
-  if (!p.poles || pole > -0.6) return;
-  const out = Math.sin(Math.PI * Math.min(1, u * 1.15));
-  const swing = Math.sin(Math.PI * clamp(u * 1.5, 0, 1));
-  if (left) {
-    p.shL += 0.34 * out;
-    p.elbowL -= 0.2 * out;
-    p.poleL += (-0.95 - pole) * swing;
-  } else {
-    p.shR += 0.34 * out;
-    p.elbowR -= 0.2 * out;
-    p.poleR += (-0.95 - pole) * swing;
-  }
 }
 
 function ski(s: State, p: Pose, time: number, seed: number): void {

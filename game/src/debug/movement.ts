@@ -1,8 +1,16 @@
 import * as THREE from "three";
 import { ART_STYLES, FIRST_STYLE } from "../art/styles";
+import { loadBeasts } from "../npc/beast/data";
 import { loadBody } from "../npc/body/mesh";
 import type { Flight } from "../npc/body/steps";
+import { handPose } from "../hands/pose";
+import { VESSEL } from "../hands/proto";
+import { newAct } from "../hands/timing";
+import type { Pose } from "../npc/rig";
 import { Avatar } from "../player/avatar";
+import { applyEmote } from "../player/emotes";
+import { astridePose, DeerFigure, newGait } from "../player/reindeerRidePose";
+import { tossPose } from "../player/throwables";
 import { Graphics } from "../render";
 import { configureRenderer } from "../render/configure";
 import { quality, type Tier } from "../render/quality";
@@ -43,6 +51,9 @@ const DEFAULTS = {
   dist: "7.2",
   road: "0",
   skis: "0",
+  board: "0",
+  /** What the person does from the first picture on, one of ACTS; `ride` puts them on a reindeer. */
+  act: "",
   drunk: "0",
   gfx: "high",
 };
@@ -64,9 +75,48 @@ const CASES: Record<string, Partial<Ask>> = {
   runup: { ground: "up", keys: "0:W+Shift", every: "3" },
   rundown: { ground: "down", keys: "0:W+Shift", every: "3" },
   stand: { ground: "up", keys: "", every: "30" },
+  ride: { ground: "across", keys: "", act: "ride", angle: "0", every: "20" },
   stairsup: { ground: "stairsup", every: "3" },
   stairsdown: { ground: "stairsdown", every: "3" },
 };
+
+const ACTS: Record<string, (avatar: Avatar, at: () => number) => void> = {
+  wave: (avatar, at) => (avatar.emote = (t) => (at() < 0 ? null : applyEmote(t, 1, at()))),
+  shrug: (avatar, at) => (avatar.emote = (t) => (at() < 0 ? null : applyEmote(t, 6, at()))),
+  toss: (avatar, at) => (avatar.toss = (t) => tossAt(t, at())),
+  pickup: (avatar, at) => {
+    const act = newAct("pickup", VESSEL.none);
+    avatar.hands = (t, _mode, yaw) => {
+      act.t = at();
+      return act.t < 0 || act.t > act.dur ? null : handPose(t, act, { yaw, turn: false });
+    };
+  },
+  gun: (avatar, at) => {
+    const { hold } = avatar;
+    hold.weapon = true;
+    hold.gun = "pistol";
+    avatar.emote = () => {
+      hold.aim = Math.min(1, Math.max(0, at() * 4));
+      return null;
+    };
+  },
+  ride: (avatar) => {
+    const fig = new DeerFigure(1, 0);
+    const gait = newGait();
+    scene.add(fig.group);
+    avatar.emote = (t, _mode, time) => {
+      const { x, y, z } = avatar.root.position;
+      fig.place(x, y, z, 0, 0, gait, time, true);
+      return astridePose(t, { sc: avatar.look.scale, bulk: avatar.look.bulk, ds: 1, x, y, z, yaw: 0, fig, gait, time, seed: 0.3 });
+    };
+  },
+};
+
+function tossAt(t: Pose, at: number): number | null {
+  if (at < 0 || at > 0.8) return null;
+  tossPose(t, false, at < 0.4 ? at / 0.4 : -1, at - 0.4);
+  return at < 0.4 ? 14 : 30;
+}
 
 const KEYS: Record<string, (i: SimInput) => void> = {
   W: (i) => (i.forward += 1),
@@ -79,7 +129,7 @@ const KEYS: Record<string, (i: SimInput) => void> = {
 const style = new URLSearchParams(location.search).get("style") ?? FIRST_STYLE;
 if (style !== "today" && !ART_STYLES.some((s) => s.id === style))
   throw new Error(`no art style "${style}": ${ART_STYLES.map((s) => s.id).join(", ")} or today`);
-await loadBody();
+await Promise.all([loadBody(), loadBeasts(["reindeer"])]);
 const canvas = document.getElementById("gl") as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.info.autoReset = false;
@@ -231,8 +281,14 @@ function film(query: string) {
   Object.assign(p, { x: 0, y: heightAt(0, 0), z: 0, yaw: 0, mode: "walk", grounded: true });
   s.stats.warmth = 90;
   s.stats.hasSkis = numberOf(ask, "skis", 0, 1) === 1;
+  if (numberOf(ask, "board", 0, 1) === 1) s.stats.hasSkis = true;
   s.stats.intox = numberOf(ask, "drunk", 0, 100);
+  if (ask.act && !Object.hasOwn(ACTS, ask.act)) throw new Error(`no act "${ask.act}": ${Object.keys(ACTS).join(", ")}`);
+  const props = scene.children.length;
   const avatar = new Avatar();
+  avatar.board = numberOf(ask, "board") === 1;
+  let done = 0;
+  if (ask.act) ACTS[ask.act](avatar, () => (done - from) * TICK);
   const stairs = GROUNDS[ask.ground].flight;
   avatar.heightAt = stairs ? () => 0 : heightAt;
   if (stairs) avatar.flightAt = () => stairs;
@@ -260,6 +316,7 @@ function film(query: string) {
   const edge = GROUNDS[ask.ground].size / 2 - EDGE_M;
   try {
     for (let at = 0; speeds.length < frames; at++) {
+      done = at;
       const held = script.get(at);
       if (held) {
         Object.assign(input, { forward: 0, right: 0, run: false });
@@ -294,6 +351,7 @@ function film(query: string) {
   } finally {
     dispose(ground.root);
     avatar.root.removeFromParent();
+    for (const left of scene.children.slice(props)) left.removeFromParent();
   }
   return { case: name, style, gfx: quality.tier, speeds, jpg: sheet.toDataURL("image/jpeg", 0.9) };
 }

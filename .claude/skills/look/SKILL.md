@@ -206,10 +206,10 @@ sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --before origin/main
 - It saves one strip a case, with the time and speed over each picture, and `sheet-<style>.jpg` with them all. There is a mark across the snow
   every half metre: a foot that stands must stay beside its mark.
 - Cases (`CASES` in `game/src/debug/movement.ts`; add one there): `walk`, `front`, `run`, `start`, `stop`, `runstop`, `turn`, `runturn`,
-  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`.
+  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`, `ride`.
 - After `@`, any of: `keys` (held keys by step, 60 steps a second: `0:W+Shift,90:` runs and lets go after 1.5 s; W, A, S, D, Shift), `ground`
   (`flat`, `up`, `down`, `across`, `stairsup`, `stairsdown`, `bumps`), `deg` (slope, 20), `from`, `every` and `frames` (first step, steps between
-  pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`, `skis=1` (carried), `drunk` (0 to 100), `gfx`.
+  pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`, `skis=1` or `board=1` (carried), `act` (from the first picture on: `wave`, `shrug`, `toss`, `pickup`, `gun`, or `ride` a reindeer), `drunk` (0 to 100), `gfx`.
 - The same command gives the same strips, so a difference between before and after is the change.
 - By hand: `npm run dev`, then `/movement.html?case=stop&style=kunta`; without `case` it shows them all.
 - It leaves out villagers and friends, skiing, jumps, footprints, and how deep a foot sinks into the snow. Check the final result once in the game.

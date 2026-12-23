@@ -2,7 +2,9 @@ import { CARRY_FIST } from "../npc/equipment";
 import type { Pose } from "../npc/rig";
 import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
 import { CUT_TOP, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, sawPose, sawSlide } from "../fallentree/pose";
-import { NET_EMOTE, netPose } from "../fishnet/pose";
+import { NET_EMOTE, netPose, PULL_RATE } from "../fishnet/pose";
+import { SHOVEL_EMOTE, shovelPose, STROKE_S } from "./shovelPose";
+import { KNOCK_EMOTE, knockPose } from "../snowcannon/pose";
 import { PUSH_EMOTE, pushPose } from "../frozencar/pose";
 import {
   DRILL_DEEP,
@@ -383,7 +385,9 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   if (id === GAME_EMOTE) return fishPose(p, at, 0, 0, "rest", 1, 1);
   if (id === DRILL_EMOTE) return drillPose(p, at, DRILL_DEEP * Math.min(1, at / DRILL_S), at * DRILL_TURN, 1, 1);
   if (id === MOLKKY_EMOTE) return molkkyAimPose(p, at, 2, 0.5);
-  if (id === NET_EMOTE) return netPose(p, at);
+  if (id === NET_EMOTE) return netPose(p, at, PULL_RATE, 1, 1);
+  if (id === KNOCK_EMOTE) return knockPose(p, at, at);
+  if (id === SHOVEL_EMOTE) return shovelPose(p, (at / STROKE_S) % 1, 1, 1);
   if (id === CHOP_EMOTE) return chopPose(p, at);
   if (id === SAW_EMOTE || id === SAW_FAR_EMOTE)
     return sawPose(p, at, sawSlide(performance.now() / 1000), id === SAW_EMOTE ? 1 : -1, CUT_TOP + GRIP_UP - 0.08, 1, 1);
@@ -428,7 +432,14 @@ export function remoteEmoteFor(playerId: number, id: number, now = performance.n
 }
 /** The TOOL a friend holds in the activity they are seen at. */
 export const toolInHand = (playerId: number): number => remoteEm.get(playerId)?.tool ?? 0;
-const toolOf = (id: number): number => (id === DRILL_EMOTE ? TOOL.auger : id === MOLKKY_EMOTE ? TOOL.molkkyStick : id === GAME_EMOTE ? TOOL.fishingRod : 0);
+const TOOLS: Readonly<Record<number, number>> = {
+  [DRILL_EMOTE]: TOOL.auger,
+  [MOLKKY_EMOTE]: TOOL.molkkyStick,
+  [GAME_EMOTE]: TOOL.fishingRod,
+  [NET_EMOTE]: TOOL.fishnet,
+  [KNOCK_EMOTE]: TOOL.mallet,
+};
+const toolOf = (id: number): number => TOOLS[id] ?? 0;
 export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void) | null } = { onRemote: null };
 
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
@@ -443,6 +454,8 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       id !== CONGA_HEAD_EMOTE &&
       id !== GAME_EMOTE &&
       id !== NET_EMOTE &&
+      id !== KNOCK_EMOTE &&
+      id !== SHOVEL_EMOTE &&
       id !== BUSK_EMOTE &&
       id !== CHOP_EMOTE &&
       id !== SAW_EMOTE &&

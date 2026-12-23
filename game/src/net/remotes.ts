@@ -12,8 +12,9 @@ import {
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
   buttPose,
-  boardOnShoulder,
+  boardUnderArm,
   bootsOnly,
+  freeHandBusy,
   boardPose,
   crashPose,
   drunkOverlay,
@@ -356,7 +357,8 @@ export interface RemoteHandGate extends GateIn {
 }
 export const remoteHands: {
   pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null;
-} = { pose: null };
+  reachingForWeapon: ((id: number) => boolean) | null;
+} = { pose: null, reachingForWeapon: null };
 const HAND_GATE: RemoteHandGate = {
   mode: "",
   speed: 0,
@@ -789,7 +791,7 @@ export class RemotePlayer {
     jumpPose(tp, this.gt);
     this.gY = y;
     if (hasSkis) {
-      if (flags & F.board) boardOnShoulder(tp);
+      if (flags & F.board) boardUnderArm(tp);
       else skisOnShoulder(tp);
     }
     drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
@@ -906,6 +908,7 @@ export class RemotePlayer {
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
       if (isGun(wb.id)) {
+        freeHandBusy(tp);
         if (this.shotAimed && this.aimSeen && !wb.aiming) this.aimUntil = 0;
         this.aimSeen = wb.aiming;
         const shooting = performance.now() / 1000 < this.aimUntil;
@@ -936,6 +939,7 @@ export class RemotePlayer {
     const tp = this.target;
     fr.armsUsed = false;
     fr.onSled = false;
+    tp.shovel = false;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
     if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) {
       fr.rate = 14;
@@ -1045,6 +1049,7 @@ export class RemotePlayer {
     tph.heldTilt = 0;
     const throwing = this.held.at >= 0 && this.held.at < THROW_TOTAL;
     const climbing = mode === "walk" && climbFromWire(s.vcol) != null;
+    let handling = false;
     if (remoteHands.pose) {
       const g = HAND_GATE;
       g.mode = mode;
@@ -1058,13 +1063,16 @@ export class RemotePlayer {
       g.armed = fr.armed;
       g.cup = (flags & F.cup) !== 0;
       const hr = remoteHands.pose(this.id, tp, g);
+      handling = hr != null;
       if (hr != null) fr.rate = Math.max(fr.rate, hr);
+      if (remoteHands.reachingForWeapon?.(this.id)) this.held.id = null;
     }
     const tool = mode === "walk" && !fr.fallen && !fr.armsUsed ? toolInHand(this.id) : 0;
     if (tool) holdTool(tp, tool);
     const handsFree = !fr.fallen && !fr.fightOn && !fr.armsUsed && !fr.armed && !throwing && !climbing && fr.mounted == null;
     const load = mode === "walk" && handsFree && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
     if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
+    if (handling || fr.fightOn || fr.armsUsed || throwing || climbing || fr.mounted != null || emoteFromBits(flags) !== 0) freeHandBusy(tp);
     const equipmentActive = this.equipmentT < 1;
     fr.equipmentActive = equipmentActive;
     if (equipmentActive && !fr.fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {
@@ -1083,6 +1091,7 @@ export class RemotePlayer {
     swapFooting(cur, tp);
     this.pose.skis = tp.skis;
     this.pose.poles = tp.poles;
+    this.pose.shovel = tp.shovel;
     this.pose.board = tp.board;
     this.pose.boardCarry = tp.boardCarry;
     this.pose.cup = tp.cup;

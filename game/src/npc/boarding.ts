@@ -1,6 +1,6 @@
 import { npcLiftClosedAt } from "../weather/runtime";
 import type { LiftData, World } from "../types";
-import { boardOnShoulder, idlePose, walkPose } from "./anim";
+import { boardUnderArm, idlePose, skisOnShoulder, walkPose } from "./anim";
 import { lodFor, slopeLife, unseenR, type Ctx } from "./common";
 import { newPose, type Look } from "./rig";
 import { hash01 } from "./rng";
@@ -156,8 +156,8 @@ export class LiftBoarding {
           idlePose(pose, c.time, b.board ? 2 : 3, b.seed);
           if (b.phase === Waiting) pose.headYaw = 0.7;
         }
-        if (b.board) boardOnShoulder(pose);
-        else pose.skis = 2;
+        if (b.board) boardUnderArm(pose);
+        else skisOnShoulder(pose);
         c.batch.add(b.x, b.y, b.z, b.yaw + (b.board && !moving ? 0.9 : 0), pose, b.look, lod);
         this.drawn++;
       }

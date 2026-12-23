@@ -13,11 +13,12 @@ import {
   BOARD_SKID_EDGE,
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
-  boardOnShoulder,
+  boardUnderArm,
   bootsOnly,
   boardPose,
   equipmentBoardYaw,
   equipmentPose,
+  freeHandBusy,
   gaitAir,
   gaitReset,
   gaitTrack,
@@ -100,6 +101,7 @@ export class Avatar {
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
   toss: ((t: Pose, mode: string) => number | null) | null = null;
   hands: ((t: Pose, mode: string, yaw: number, busy: boolean) => number | null) | null = null;
+  reachingForWeapon: () => boolean = () => false;
   hold = {
     cup: false,
     smoke: false,
@@ -237,6 +239,7 @@ export class Avatar {
         this.armsUsed = true;
       }
     }
+    h.tool = 0;
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
     const ht = t as HandPose;
@@ -244,11 +247,15 @@ export class Avatar {
     ht.heldTilt = 0;
     if (!fallen) {
       const hr = this.hands?.(t, mode, p.yaw, em != null || !!p.clm || !!p.pee || (p.climb ?? 0) > 0.05 || h.busk > 0 || h.throwAt >= 0);
-      if (hr != null) rate = Math.max(rate, hr);
+      if (hr != null) {
+        rate = Math.max(rate, hr);
+        freeHandBusy(t);
+      }
     }
+    if (em != null || h.busk > 0 || h.smoke || h.tool || p.pee || this.armsUsed) freeHandBusy(t);
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
     if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
-    if (h.tool && !this.armsUsed) holdTool(t, h.tool);
+    if (h.tool && !ht.held && !this.armsUsed && !p.pee) holdTool(t, h.tool);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);
@@ -422,7 +429,7 @@ export class Avatar {
     jumpPose(t, this.gt);
     rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
     if (st.hasSkis && !this.skisAway) {
-      if (this.board) boardOnShoulder(t);
+      if (this.board) boardUnderArm(t);
       else skisOnShoulder(t);
     }
     drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);

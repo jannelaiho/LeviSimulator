@@ -3,6 +3,7 @@ import type { SimState } from "../sim";
 import type { World } from "../types";
 import { inTheWay, type WayWorld } from "../world/wayFree";
 import type { Pose } from "../npc/rig";
+import { rollPose } from "./pose";
 import { registerAction, actionById } from "../player/actions";
 import { RoundSolids } from "../world/thinSolids";
 import { propPhysicsRegistry } from "../world/propPhysics";
@@ -38,6 +39,9 @@ export interface Snowman {
 
 const R = [0.45, 0.33, 0.24];
 const ROLL_S = [2.0, 1.6, 1.3];
+/** seconds a rolled ball takes from the snow up to its place */
+const LIFT_S = 0.4;
+const _ball = new THREE.Vector3();
 const MAX_MINE = 3;
 /** less than the room a builder needs: the wire rounds positions */
 const HEARD_R = 0.3;
@@ -91,7 +95,8 @@ export class Snowmen {
   /** in the room's list but not shown; they take up its places all the same */
   private readonly unseen = new Set<string>();
   private nextSid = 1 + Math.floor(Math.random() * 1e6);
-  private roll = { x: 0, z: 0, spin: 0 };
+  private roll = { x: 0, z: 0, spin: 0, lift: 0 };
+  private readonly inHands = { up: 0, r: 0, away: 0 };
   private nextHandle = -10;
   private solids = new RoundSolids("knock:snowmen");
   private group = new THREE.Group();
@@ -270,7 +275,28 @@ export class Snowmen {
     const [rx, rz] = this.front(s, 0.9);
     this.roll.x = rx;
     this.roll.z = rz;
+    this.roll.lift = this.liftsNow(this.cur!) ? 1 : 0;
     audio.play("crunch", { x: c.x, y: c.y + 0.2, z: c.z }, { gain: 0.45, pitch: 0.8 });
+  }
+
+  /** The second and third ball go up when they are almost ready, or grow in their place when there is no room beside the first. */
+  private liftsNow(c: Snowman): boolean {
+    if (c.stage === 0) return false;
+    const room = (R[0] + R[c.stage]) * c.size;
+    return Math.hypot(this.roll.x - c.x, this.roll.z - c.z) < room || (1 - c.prog) * ROLL_S[c.stage] < LIFT_S;
+  }
+
+  private holdBall(s: SimState, c: Snowman): void {
+    const { x, y, z } = s.player;
+    const r = R[c.stage] * c.size * (0.3 + 0.7 * c.prog);
+    const k = this.roll.lift * this.roll.lift * (3 - 2 * this.roll.lift);
+    const ground = this.o.world.heightAt(this.roll.x, this.roll.z) + r * 0.9;
+    const top = c.y + stackY(c.size)[c.stage] - R[c.stage] * c.size + r;
+    _ball.set(this.roll.x + (c.x - this.roll.x) * k, c.stage === 0 ? ground : ground + (top - ground) * k, this.roll.z + (c.z - this.roll.z) * k);
+    const h = this.inHands;
+    h.r = r;
+    h.up = _ball.y - y;
+    h.away = Math.hypot(_ball.x - x, _ball.z - z);
   }
 
   tick(s: SimState, dt: number): void {
@@ -305,6 +331,8 @@ export class Snowmen {
       this.rolling = false;
       return;
     }
+    this.roll.lift = Math.min(1, Math.max(0, this.roll.lift + (this.liftsNow(c) ? dt : -dt) / LIFT_S));
+    this.holdBall(s, c);
     const drunk = s.stats.intox / 100;
     c.prog += (dt / ROLL_S[c.stage]) * (1 - drunk * 0.25) * (1 + Math.min(0.6, moved / dt / 3) * (c.stage === 0 ? 1 : 0));
     if (c.prog >= 1) {
@@ -561,14 +589,12 @@ export class Snowmen {
       this.views.set(c.key, v);
     }
     if (rolling && c.stage > 0) {
-      const r = R[c.stage] * c.size * (0.3 + 0.7 * c.prog);
       const b = v.balls[c.stage];
       b.visible = true;
       v.root.updateMatrixWorld();
-      const local = new THREE.Vector3(this.roll.x, this.o.world.heightAt(this.roll.x, this.roll.z) + r * 0.9, this.roll.z);
-      v.root.worldToLocal(local);
-      b.position.copy(local);
-      b.scale.setScalar(r);
+      this.holdBall(s, c);
+      v.root.worldToLocal(b.position.copy(_ball));
+      b.scale.setScalar(this.inHands.r);
       b.rotation.x = this.roll.spin;
     }
     if (sig === v.sig) return;
@@ -578,6 +604,7 @@ export class Snowmen {
     const ys = stackY(sz);
     for (let i = 0; i < 3; i++) {
       const b = v.balls[i];
+      if (rolling && i > 0 && i === c.stage) continue;
       const done = i < c.stage;
       const growing = i === c.stage && c === this.cur && i === 0;
       b.visible = done || growing;
@@ -588,11 +615,12 @@ export class Snowmen {
       if (growing) b.rotation.x = this.roll.spin;
     }
     const full = c.stage >= 3;
-    v.head.visible = full && c.down === 0;
+    v.head.visible = (full && c.down === 0) || (rolling && c.stage === 2);
     const hy = ys[2],
       hr = R[2] * sz,
       hx = c.lean * 0.16;
     for (const o of v.head.children) {
+      if (o.name) o.visible = full;
       if (o.name.startsWith("eye")) {
         const ex = o.name === "eye-1" ? -1 : 1;
         o.position.set(hx + ex * 0.08 * sz, hy + 0.06 * sz, hr * 0.92);
@@ -603,7 +631,7 @@ export class Snowmen {
         o.position.set(hx, hy, hr + 0.1 * sz);
         o.scale.set(sz * (c.decor & 1 ? 1 : 0.6), sz * (c.decor & 1 ? 1 : 0.6), sz);
       } else if (o.name === "cig") {
-        o.visible = !!(c.decor & 2);
+        o.visible = full && !!(c.decor & 2);
         o.position.set(hx + 0.07 * sz, hy - 0.1 * sz, hr * 0.95 + 0.04);
         o.scale.set(0.012, 0.09, 0.012);
         o.rotation.set(Math.PI / 2 - 0.2, 0, 0.3);
@@ -628,20 +656,10 @@ export class Snowmen {
     void s;
   }
 
-  pose(t: Pose, mode: string): number | null {
+  pose(t: Pose, mode: string, look: { scale: number; bulk: number }): number | null {
     if (!this.rolling || mode !== "walk") return null;
-    const time = performance.now() / 1000;
-    t.crouch = 0.2;
-    t.hipL = t.hipR = 0.6;
-    t.kneeL = t.kneeR = 0.8;
-    t.torsoPitch = 0.75;
-    t.headPitch = 0.2;
-    const push = Math.sin(time * 6) * 0.15;
-    t.shL = 1.25 + push;
-    t.shR = 1.25 - push;
-    t.elbowL = t.elbowR = 0.35;
-    t.armOutL = t.armOutR = 0.18;
-    return 10;
+    const { up, r, away } = this.inHands;
+    return rollPose(t, performance.now() / 1000, up, r, away, look.scale, look.bulk);
   }
 
   debug(): { key: string; x: number; z: number; stage: number; down: number; size: number; decor: number }[] {

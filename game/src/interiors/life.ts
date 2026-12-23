@@ -1100,7 +1100,7 @@ export class InteriorLife {
   /** The guest whose place this is looks at the player and answers. */
   heed(x: number, z: number): void {
     for (const n of this.active) {
-      if (n.x !== x || n.z !== z) continue;
+      if (n.x !== x || n.z !== z || !TALKING.has(n.spot.act)) continue;
       if (n.heedT === -Infinity) this.keepPose(n, this.lastT);
       n.heedT = this.lastT + HEED_S;
     }

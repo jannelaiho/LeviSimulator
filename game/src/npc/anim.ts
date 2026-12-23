@@ -8,10 +8,11 @@ export {
   BOARD_SKID_EDGE,
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
-  boardOnShoulder,
+  boardUnderArm,
   bootsOnly,
   equipmentBoardYaw,
   equipmentPose,
+  freeHandBusy,
   skisOnShoulder,
   swapFooting,
 } from "./equipment";

@@ -3,7 +3,7 @@ import * as THREE from "three";
 /** Goods in the hands, as codes of `HandPose.held`: kept far from the wire's vessel codes, which grow from the bottom. */
 export const LOAD = { pizzas: 101, groceries: 102, groceriesLeft: 103, skiBag: 104 } as const;
 /** The tools of an activity, drawn like the goods. */
-export const TOOL = { auger: 105, molkkyStick: 106, fishingRod: 107 } as const;
+export const TOOL = { auger: 105, molkkyStick: 106, fishingRod: 107, fishnet: 108, mallet: 109 } as const;
 export type Load = "pizzas" | "groceries" | "skiBag";
 
 export interface LoadPiece {
@@ -28,11 +28,23 @@ const piece = (col: number, size: LoadPiece["size"], at: LoadPiece["at"], turn =
 });
 
 const BUCKET = 0xc23a2a;
+const MESH = 0x52736a;
+const FLOAT = 0xc8452f;
 
 const BAG: LoadLook["pieces"] = [
   piece(0xe9e4d4, [0.14, 0.13, 0.012], [0, -0.05, 0]),
   piece(0xe9e4d4, [0.17, 0.32, 0.29], [0, -0.27, 0]),
   piece(0x2c5c8f, [0.176, 0.09, 0.296], [0, -0.26, 0]),
+];
+
+/** gathered in the hand, spreading into open mesh on its way down to the water */
+const NET: LoadLook["pieces"] = [
+  piece(MESH, [0.03, 0.13, 0.03], [0, -0.02, 0], 0.4),
+  piece(MESH, [0.055, 0.09, 0.035], [0, -0.12, 0], 0.4),
+  ...[-0.075, -0.025, 0.025, 0.075].map((x) => piece(MESH, [0.009, 0.95, 0.009], [x, -0.63, 0])),
+  ...Array.from({ length: 11 }, (_, i) => piece(MESH, [0.16, 0.009, 0.009], [0, -0.18 - i * 0.075, 0])),
+  piece(FLOAT, [0.05, 0.075, 0.05], [0.08, -0.24, 0], 0.5),
+  piece(FLOAT, [0.05, 0.075, 0.05], [0.08, -0.54, 0], 0.2),
 ];
 
 export const LOADS: Readonly<Record<number, LoadLook>> = {
@@ -75,6 +87,15 @@ export const LOADS: Readonly<Record<number, LoadLook>> = {
       piece(BUCKET, [0.3, 0.42, 0.173], [0, 0.21, 0], 0, "feet"),
       piece(BUCKET, [0.3, 0.42, 0.173], [0, 0.21, 0], Math.PI / 3, "feet"),
       piece(BUCKET, [0.3, 0.42, 0.173], [0, 0.21, 0], -Math.PI / 3, "feet"),
+    ],
+  },
+  [TOOL.fishnet]: { both: true, pieces: NET },
+  [TOOL.mallet]: {
+    both: false,
+    pieces: [
+      piece(0xc79a5c, [0.032, 0.4, 0.032], [0, 0.13, 0]),
+      piece(0x24262a, [0.085, 0.09, 0.17], [0, 0.34, 0]),
+      piece(0xd9822b, [0.09, 0.095, 0.03], [0, 0.34, 0]),
     ],
   },
 };

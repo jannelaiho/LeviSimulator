@@ -21,7 +21,8 @@ const SIZE = "640x360";
 const LOOK = `--gfx high --seed 1 --size ${SIZE} --freeze --no-hud --settle 30 --at square`.split(" ");
 // each holds about 3 GB on software WebGL
 const BROWSERS = Number(process.env.LOOK_PAIRS_BROWSERS) || 4;
-const go = (x, z, yaw = 0) => ["--do", `L.commands.push({type:"teleport",x:${x},z:${z},yaw:${yaw}})`, "--do", "frames:20"];
+// people outside the view of the game's own camera are not drawn, so it has to look about where --cam does
+const go = (x, z, yaw = 0, view = 0) => ["--do", `L.rig.yaw=${view},L.commands.push({type:"teleport",x:${x},z:${z},yaw:${yaw}})`, "--do", "frames:20"];
 // L.setup answers with a reason instead of throwing, which would leave a picture of the wrong thing
 const setup = (call) => ["--do", `Promise.resolve(L.setup.${call}).then((r)=>{if(r!==true)throw new Error("setup: "+r)})`];
 
@@ -48,7 +49,7 @@ export const STOPS = {
   sky: ["--time", "21:00", ...go(-1336, -1648), "--do", AURORA, "--do", "frames:120", "--cam", "-1336,206,-1648,-1336,205,-1680"],
   room: ["--time", "21:00", ...setup('interior("v12", "bar")'), "--cam", "2,1.9,4,-1,1.2,-3"],
   track: ["--do", 'L.commands.push({type:"leave"})', "--do", "frames:60", "--time", "12:00", ...go(-2538, 158), "--cam", "-2540,201.5,156,-2547,197.4,153"],
-  chairs: ["--time", "12:00", ...go(-100, 1280), "--cam", "-70,303,1262,-110,286,1290", "--crop", "240,190,240,135"],
+  chairs: ["--time", "12:00", ...go(-60, 1262, 2.18, 2.18), "--cam", "-70,303,1262,-110,286,1290", "--crop", "240,190,240,135"],
   yard: ["--time", "12:00", ...go(-1468, -1838, 2.8), "--cam", "-1468,226,-1838,-1482,200,-1795"],
   people: ["--time", "12:00", ...row(true), "--cam", "-1351.6,204.8,-1652.2,-1354.1,204.2,-1655.3"],
   street: STREET,

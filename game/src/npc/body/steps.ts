@@ -29,6 +29,8 @@ export const AIMS_FROM = 0.45;
 const FAR = 0.3;
 const GRIP_S = 0.1;
 const FOLLOW = 14;
+/** Somebody this many metres off the flight has been moved, not walked. */
+const STRAYED = 1;
 
 /** The step a foot stands on or left last, and how firmly, 0 to 1. */
 interface Hold {
@@ -69,11 +71,16 @@ export function feelSteps(t: Treads, flightAt: FlightAt | null | undefined, x: n
   } else if (here) t.on += (1 - t.on) * k;
   const f = t.flight;
   if (!f) return;
+  t.at = (x - f.x) * f.ux + (z - f.z) * f.uz;
+  if (t.at < -STRAYED || t.at > f.run + STRAYED || Math.abs(y - f.foot - f.rise * clamp01(t.at / f.run)) > STRAYED) {
+    t.flight = null;
+    t.on = 0;
+    return;
+  }
   const s = Math.sin(yaw);
   const c = Math.cos(yaw);
   t.ahead = -s * f.ux - c * f.uz;
   t.right = c * f.ux - s * f.uz;
-  t.at = (x - f.x) * f.ux + (z - f.z) * f.uz;
   t.y = y;
   t.scale = scale;
   t.dt = dt;

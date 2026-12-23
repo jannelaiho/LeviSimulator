@@ -55,7 +55,7 @@ function addEffects(scene: THREE.Scene, world: World): void {
   new Breath(scene);
   new SkiSpray(scene, heightAt);
   new SnowPuffs(scene, heightAt);
-  new Tracks({ scene, world, npcs: null as never, remotes: () => [], gait: () => newGait() });
+  new Tracks({ scene, world, npcs: null as never, remotes: () => [], gait: () => newGait(), size: () => 1 });
   scene.add(
     traffic.group,
     new Spindrift(

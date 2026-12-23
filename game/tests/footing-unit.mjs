@@ -169,6 +169,22 @@ for (const [name, speed, yaw, scale, soft] of [
   check(M.snowSinkAt(20, 0) === 0 && M.wadeAt(20, 0) === 0, "nobody sinks into something built over it");
 }
 
+{
+  const flight = { x: 0, z: 0, ux: 0, uz: -1, half: 2, run: 2.4, foot: 100, rise: 1.8, steps: 10 };
+  const states = new WeakMap();
+  const look = LOOK();
+  const at = (i, x, y, z, on) =>
+    M.moved(states, M.walkPose(M.newPose(), i * 0.09, 2.4), look, 10 + i * DT, { groundAt: () => 0, x, y, z, yaw: 0, flightAt: () => (on ? flight : null) })
+      .pose;
+  for (let i = 0; i < 30; i++) at(i, 0, 100.9, -1.2, true);
+  let wildest = 0;
+  for (let i = 30; i < 60; i++) {
+    const p = at(i, 0, 0, 80, false);
+    wildest = Math.max(wildest, Math.abs(p.hipL), Math.abs(p.hipR));
+  }
+  check(wildest < 1, `somebody moved from a flight to far below keeps their feet down (hips at most ${wildest.toFixed(2)} rad)`);
+}
+
 const TWENTY = Math.tan((20 * Math.PI) / 180);
 for (const [name, ahead, right, speed] of [
   ["walking up 20 degrees", TWENTY, 0, 2.1],

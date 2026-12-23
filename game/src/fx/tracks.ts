@@ -387,7 +387,7 @@ const MAX_CAP = 8000;
 
 const nearCam = (cam: THREE.Vector3, x: number, z: number, r2: number) => (x - cam.x) ** 2 + (z - cam.z) ** 2 < r2;
 const STRIP_MAX = 1.5;
-/** Ground raised this much above the land is a deck or a ramp somebody built, not snow to sink into. */
+/** A deck this far above the land is what people stand on, not the snow under it. */
 const BUILT_M = 0.15;
 /** The foot in a posthole tile is this far ahead of its middle: a drag mark trails behind. */
 const HOLE_AHEAD = 0.13;
@@ -419,6 +419,7 @@ export interface TrackDeps {
   npcs: NpcSystem;
   remotes: () => Iterable<RemotePlayer>;
   gait: () => Gait;
+  size: () => number;
 }
 
 export class Tracks {
@@ -444,7 +445,11 @@ export class Tracks {
   constructor(private d: TrackDeps) {
     this.world = d.world;
     const g = d.world.ground;
-    initSnowDepth(g, (x, z) => d.world.heightAt(x, z) - g.hf.heightAt(x, z) > BUILT_M);
+    const { world } = d;
+    initSnowDepth(
+      g,
+      (x, z) => (world.roadDeckAt?.(x, z) ?? 0) > BUILT_M || (world.liftDeckAt?.(x, z) ?? Number.NEGATIVE_INFINITY) - g.hf.heightAt(x, z) > BUILT_M,
+    );
     const pos: number[] = [];
     const idx: number[] = [];
     const NX = 2,
@@ -638,10 +643,10 @@ export class Tracks {
     return e;
   }
 
-  /** `gait` is what the body is drawn with, tracked at `size`: its feet decide where the prints are. Nobody has one out of sight, where the distance walked has to do. */
-  private walk(key: unknown, x: number, z: number, speed: number, life: number, npc: boolean, gait?: Gait, size = 1): void {
+  /** `gait` is what the body is drawn with, in units of `unit` metres: its feet decide where the prints are. Nobody has one out of sight, where the distance walked has to do. */
+  private walk(key: unknown, x: number, z: number, speed: number, life: number, npc: boolean, gait?: Gait, size = 1, unit = size): void {
     const e = this.em(key, x, z);
-    const drawn = gait?.ok && Math.abs(gait.x * size - x) + Math.abs(gait.z * size - z) < 0.5 ? gait : undefined;
+    const drawn = gait?.ok && Math.abs(gait.x * unit - x) + Math.abs(gait.z * unit - z) < 0.5 ? gait : undefined;
     const steps = drawn ? stepsAt(drawn.phase) : Number.NaN;
     const stepped = steps !== e.steps && !Number.isNaN(steps) && !Number.isNaN(e.steps);
     e.steps = steps;
@@ -656,8 +661,8 @@ export class Tracks {
       const { stood } = e;
       if (stood.soft >= 0) this.print(stood.x, stood.z, stood.fx, stood.fz, stood.right, stood.soft, life, size);
       const f = footfall(drawn);
-      stood.x = f.x * size;
-      stood.z = f.z * size;
+      stood.x = drawn.x * unit + (f.x - drawn.x) * size;
+      stood.z = drawn.z * unit + (f.z - drawn.z) * size;
       stood.fx = f.fx;
       stood.fz = f.fz;
       stood.right = f.right;
@@ -879,7 +884,7 @@ export class Tracks {
         if (Math.hypot(p.vx, p.vz) > 0.8) this.smear("me", p.x, p.z, 1.0, 0.9, life);
         else this.ems.delete("me");
       } else if (p.mode === "walk" && onGround && rideNow.me) this.ems.delete("me");
-      else if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false, this.d.gait());
+      else if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false, this.d.gait(), this.d.size(), 1);
       else if (p.mode === "ski" && p.butt && onGround) this.smear("me", p.x, p.z, 0.6, 0.9, life);
       else if (p.mode === "ski" && onGround) {
         const sp = Math.hypot(p.vx, p.vz);
@@ -910,7 +915,7 @@ export class Tracks {
         if (s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
         else this.ems.delete(key);
       } else if (s.mode === "walk" && s.veh === 0 && grounded && mountFromWire(s.vcol)) this.ems.delete(key);
-      else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false, r.walkGait);
+      else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false, r.walkGait, r.look.scale, 1);
       else if (s.mode === "ski" && grounded && s.flags & F.seated) this.smear(key, s.x, s.z, 0.6, 0.9, life);
       else if (s.mode === "ski" && grounded) this.ski(key, s.x, s.z, s.speed, s.steer, life, 0, !!(s.flags & F.plough) && !(s.flags & F.board));
       else if (s.mode === "crashed" && s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
@@ -921,7 +926,7 @@ export class Tracks {
         if (b.r > 0.7 || b.role === "driver" || "fallT" in b || !nearCam(cam, b.x, b.z, NR2)) continue;
         if (b.kind && b.kind !== "person" && b.kind !== "kid" && b.kind !== "patrol" && b.kind !== "bouncer") continue;
         if (Math.abs(b.y - this.world.heightAt(b.x, b.z)) > 0.4) continue;
-        this.walk(b, b.x, b.z, 1.4, life * 0.6, true, b.gait, b.look?.scale);
+        this.walk(b, b.x, b.z, 1.4, life * 0.6, true, b.gait, b.look?.scale, b.gaitUnit);
       }
       const CR2 = 120 * 120;
       for (const c of npcCars(this.d.npcs)) {

@@ -17,6 +17,7 @@ export default defineFeature("tracks", {
       npcs: ctx.npcs,
       remotes: () => net.remotes.map.values(),
       gait: () => ctx.avatar.walkGait,
+      size: () => ctx.avatar.look.scale ?? 1,
     });
     ctx.onFrame("afterRemotes", (f) => tracks.update(f.dt, f.state, ctx.camera, f.paused || !f.playing));
     ctx.debug("tracks", tracks);

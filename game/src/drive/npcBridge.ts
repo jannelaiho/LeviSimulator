@@ -14,7 +14,8 @@ export interface NpcBody {
   kind?: string;
   role?: string | null;
   gait?: Gait;
-  look?: Look;
+  look?: Look | null;
+  gaitUnit?: number;
 }
 
 const POLICE_VAN = 6;

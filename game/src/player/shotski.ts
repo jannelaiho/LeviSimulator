@@ -143,6 +143,7 @@ export class ShotSkiGlue {
     big: HTMLDivElement;
     sub: HTMLDivElement;
     meter: HTMLDivElement;
+    zone: HTMLDivElement;
     marker: HTMLDivElement;
     hit: HTMLDivElement;
     key: string;
@@ -1144,12 +1145,10 @@ export class ShotSkiGlue {
     const meter = el("meter", r);
     const span = SKI_MISS - SKI_READY;
     const zone = el("zone", meter);
-    zone.style.left = `${((GO_T - SKI_GOOD - SKI_READY) / span) * 100}%`;
-    zone.style.width = `${((2 * SKI_GOOD) / span) * 100}%`;
     for (let i = 1; i < 3; i++) el("tick", meter).style.left = `${((i * SKI_BEAT) / span) * 100}%`;
     const marker = el("marker", meter);
     const hit = el("hit", meter);
-    return { root: r, kick, big, sub, meter, marker, hit, key: "", fade: 0 };
+    return { root: r, kick, big, sub, meter, zone, marker, hit, key: "", fade: 0 };
   }
 
   private neighbourName(run: ShotRun): string {
@@ -1161,6 +1160,14 @@ export class ShotSkiGlue {
     return names[lineIndex(run.id + 7, i, 2, names.length)];
   }
 
+  private showMoment(): void {
+    const { style } = this.mg.zone;
+    const good = SKI_GOOD * ease();
+    const span = SKI_MISS - SKI_READY;
+    style.left = `${((GO_T - good - SKI_READY) / span) * 100}%`;
+    style.width = `${((2 * good) / span) * 100}%`;
+  }
+
   private overlay(run: ShotRun | null, dt: number): void {
     const M = this.mg;
     const on = !!run && (run.phase === "count" || run.phase === "after");
@@ -1169,6 +1176,7 @@ export class ShotSkiGlue {
       M.key = "";
       return;
     }
+    if (!M.key) this.showMoment();
     const touch = matchMedia("(pointer: coarse)").matches;
     const key = touch ? "<b>DRINK</b>" : "<b>SPACE</b>";
     const out = run.res[run.me];

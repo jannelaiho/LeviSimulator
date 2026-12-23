@@ -182,7 +182,13 @@ const dare = (ease) => {
   return m.breathe(d);
 };
 check(dare(1) === "panic" && dare(2) === "good", "and breathing in the ice hole forgive twice as much");
-check(m.outcomeOf(m.fairOff({ off: 0.4 })) === 3 && m.outcomeOf(m.fairOff({ off: 0.4, ease: 2 })) === 1, "so does the shot ski, for friends too");
+const drink = (ease) => {
+  const run = { phase: "count", t: m.GO_T + 0.4, me: 0, who: [-2, 0], res: [0, 0], off: null };
+  const s = { shotski: { run }, player: {}, stats: { intox: 0, fun: 0 }, record: { drinks: 0 }, events: [] };
+  m.applyShotSkiCommand(s, { a: "press", ease }, { features: { venues: [] } });
+  return [run.res[0], m.outcomeOf(m.fairOff(run))].join();
+};
+check(drink() === "3,3" && drink(2) === "1,1", "so does the shot ski, and friends are told the same result");
 
 const pb = {};
 const scores = new m.Scores({

@@ -26,6 +26,7 @@ export class PopupsGlue {
   readonly wallet = new THREE.Group();
   private readonly spark = sparkle();
   private live: Happening | null = null;
+  forceCut: number | null = null;
   private readonly claim = new Claim(CLAIMED_KEY);
 
   constructor(
@@ -44,7 +45,7 @@ export class PopupsGlue {
 
   update(time: number, clock: number): void {
     const cut = this.o.active(time, "blackout");
-    power.cut = cut ? blackoutLevel(cut, time) : 0;
+    power.cut = this.forceCut ?? (cut ? blackoutLevel(cut, time) : 0);
 
     const h = this.o.active(time, "wallet");
     this.live = h && !this.claim.has(h.id) ? h : null;

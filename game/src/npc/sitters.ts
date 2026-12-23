@@ -20,7 +20,7 @@ import { benchLegs, benchPose } from "../player/sit";
 import { weather } from "../render/weather";
 import { quality } from "../render/quality";
 
-import { keyHash, kindOf, visitId, visitsFor, WIN, type SeatKind, type SitAct, type Visit, type WxSample } from "./sitSchedule";
+import { keyHash, visitId, visitsFor, WIN, type SeatKind, type SitAct, type Visit, type WxSample } from "./sitSchedule";
 import { spawnHidden, unseen } from "./common";
 import { smooth01 } from "../math.ts";
 export type { SeatKind, SitAct } from "./sitSchedule";
@@ -107,19 +107,6 @@ function mixPose(a: Pose, b: Pose, k: number): void {
   }
 }
 
-interface Cand {
-  key: string;
-  slots: string[];
-  x: number[];
-  z: number[];
-  yaw: number;
-  h: number[];
-  y: number;
-  kind: SeatKind;
-  kid: number;
-  w: number;
-}
-
 const V = new THREE.Vector3();
 const tmp4 = [0, 0, 0, 0];
 const SCHED_R = 150;
@@ -129,7 +116,7 @@ export class Sitters {
   readonly list: Ped[] = [];
   enabled = true;
   busNear: ((x: number, z: number, r: number) => TrafficCar | null) | null = null;
-  readonly stats = { chose: 0, sat: 0, stood: 0, gaveUp: 0, tipped: 0, annoyed: 0, bumped: 0, boarded: 0, missed: 0, interrupted: 0, smallTalk: 0 };
+  readonly stats = { sat: 0, stood: 0, gaveUp: 0, tipped: 0, annoyed: 0, bumped: 0, boarded: 0, missed: 0, interrupted: 0, smallTalk: 0 };
   private chairs: { key: string; x: number; z: number; yaw: number }[] | null = null;
   private near: SeatSpot[] = [];
   private pl: { x: number; z: number; key: string | null }[] = [];
@@ -205,192 +192,6 @@ export class Sitters {
     return !this.playerAt(c, x, z);
   }
 
-  private stormy(): boolean {
-    const s = weather.snow,
-      wind = Math.hypot(weather.windX, weather.windZ);
-    const w = weather as { wxKind?: string | null; wxK?: number };
-    if (w.wxKind === "blizzard" && (w.wxK ?? 1) > 0.4) return true;
-    return (s > 0.7 && wind > 5) || s > 0.85;
-  }
-
-  consider(p: Ped, c: Ctx, partner: Ped | null, force = false): boolean {
-    if (!force) return false;
-    if (!this.enabled || p.st || p.fight || p.carry || p.sled || p.conga || p.guide || p.talkT > 0 || p.mode !== 0) return false;
-    if (partner && (!partner.active || partner.fight || partner.st || partner.carry || partner.sled || partner.leader !== p)) return false;
-    if (!force && this.list.length >= this.cap(c)) return false;
-    if (!force && Math.abs(p.x - c.px) > 160 && Math.abs(p.z - c.pz) > 160) return false;
-    const fx = -Math.sin(p.yaw),
-      fz = -Math.cos(p.yaw);
-    const need = partner ? 2 : 1;
-    let best: Cand | null = null,
-      sum = 0;
-    const R = force ? 25 : 12;
-    const look = (key: string, kind: SeatKind, xs: number[], zs: number[], slots: string[], yaw: number, hs: number[], y: number, kid: number) => {
-      const a = 1;
-      const mx = xs.reduce((q, v) => q + v, 0) / xs.length,
-        mz = zs.reduce((q, v) => q + v, 0) / zs.length;
-      const dx = mx - p.x,
-        dz = mz - p.z,
-        d = Math.hypot(dx, dz);
-      if (d > R || (!force && dx * fx + dz * fz < -2)) return;
-      let pick: number[] | null = null;
-      const free = xs.map((x, i) => sittable(hs[i]) && this.slotFree(c, slots[i], x, zs[i], null));
-      if (need === 1) {
-        const f: number[] = [];
-        free.forEach((ok, i) => ok && f.push(i));
-        if (f.length) pick = [f[Math.floor(this.rng.next() * f.length)]];
-      } else for (let i = 0; i + 1 < free.length && !pick; i++) if (free[i] && free[i + 1]) pick = [i, i + 1];
-      if (!pick) return;
-      const w = a * (1.2 - d / R);
-      sum += w;
-      if (this.rng.next() * sum < w)
-        best = {
-          key,
-          slots: pick.map((i) => slots[i]),
-          x: pick.map((i) => xs[i]),
-          z: pick.map((i) => zs[i]),
-          yaw,
-          h: pick.map((i) => hs[i]),
-          y,
-          kind,
-          kid,
-          w: a,
-        };
-    };
-    for (const st of seatsNear(p.x, p.z, R, this.near)) {
-      const n = slotsOf(st);
-      const xs: number[] = [],
-        zs: number[] = [],
-        hs: number[] = [],
-        ks: string[] = [];
-      for (let i = 0; i < n; i++) {
-        const q = slotAt(st, i);
-        xs.push(q.x);
-        zs.push(q.z);
-        hs.push(slotHeight(st, this.world.heightAt(q.x, q.z)));
-        ks.push(slotKeyOf(st, i));
-      }
-      look(st.key, kindOf(st.key), xs, zs, ks, st.yaw, hs, st.y, st.kid ?? -1);
-    }
-    this.chairs ??= crimeSpots(this.world)
-      .weapons.filter((w) => w.w === "chair")
-      .map((w) => ({ key: w.key, x: w.x + Math.sin(w.yaw) * 0.03, z: w.z + Math.cos(w.yaw) * 0.03, yaw: w.yaw }));
-    if (!partner)
-      for (const ch of this.chairs) {
-        if (Math.abs(ch.x - p.x) > R || Math.abs(ch.z - p.z) > R || seatUse.gone?.(ch.key)) continue;
-        look(ch.key, "chair", [ch.x], [ch.z], [ch.key], ch.yaw, [0.47], this.world.heightAt(ch.x, ch.z), -1);
-      }
-    const b = best as Cand | null;
-    if (!b) return false;
-    if (!force && !this.rng.chance(clamp(0.24 * b.w, 0, 0.5))) return false;
-    if (!this.start(p, c, b, 0, partner)) return false;
-    if (partner && !this.start(partner, c, b, 1, p)) {
-      this.giveUp(p, c, false);
-      return false;
-    }
-    this.stats.chose++;
-    return true;
-  }
-
-  private start(p: Ped, c: Ctx, b: Cand, i: number, partner: Ped | null): boolean {
-    const hx = b.x[i],
-      hz = b.z[i];
-    standSpot(hx, hz, b.yaw, this.sw, V);
-    const ax = V.x,
-      az = V.z;
-    if (Math.abs(this.world.heightAt(ax, az) - this.world.heightAt(p.x, p.z)) > 1.5) return false;
-    for (let k = 1; k <= 3; k++) {
-      const u = k / 4;
-      if (this.walls.blocked(p.x + (ax - p.x) * u, p.z + (az - p.z) * u, 0.25) >= 0) return false;
-    }
-    if (!claimSlot(b.slots[i], p, false)) return false;
-    const act = this.actFor(p, c, b.kind, !!partner);
-    const st: SitState = {
-      slot: b.slots[i],
-      seat: b.key,
-      kind: b.kind,
-      kid: b.kid,
-      hx,
-      hz,
-      hy: this.world.heightAt(hx, hz),
-      yaw: b.yaw,
-      h: b.h[i],
-      ax,
-      az,
-      phase: 0,
-      t: 0,
-      dur: this.durFor(act, b.kind),
-      act,
-      partner,
-      lead: i === 0,
-      chkT: this.rng.range(0, 0.5),
-      said: false,
-      look: this.lookYaw(hx, hz, b.yaw),
-      sx: 0,
-      sz: 0,
-      syaw: 0,
-      td: 1,
-      then: "",
-      bus: null,
-      visit: null,
-    };
-    if (act === "watch" && Number.isNaN(st.look)) st.act = "rest";
-    p.st = st;
-    this.list.push(p);
-    return true;
-  }
-
-  private actFor(p: Ped, c: Ctx, kind: SeatKind, pair: boolean): SitAct {
-    const h = ((c.hour % 24) + 24) % 24,
-      r = this.rng.next();
-    if (kind === "swing") return "swing";
-    if (kind === "tub") return pair ? "talk" : r < 0.75 ? "rest" : "drink";
-    if ((p.drunk ?? 0) > 0.5 && (h >= 22 || h < 6.5) && r < 0.6) return "slump";
-    if (pair) return "talk";
-    if (kind === "bus") return "wait";
-    if (kind === "chair") return r < 0.6 ? "drink" : r < 0.85 ? "phone" : "rest";
-    const lunch = h >= 11 && h < 14,
-      fika = h >= 14.5 && h < 17.5;
-    if (kind === "picnic") return lunch ? (r < 0.75 ? "snack" : "phone") : r < 0.5 ? "rest" : "phone";
-    if (r < 0.3) return "rest";
-    if (r < 0.5) return "phone";
-    if (r < 0.72) return "watch";
-    return lunch || fika ? "snack" : "rest";
-  }
-  private durFor(act: SitAct, kind: SeatKind): number {
-    const r = this.rng;
-    let d: number;
-    switch (act) {
-      case "rest":
-        d = r.range(15, 55);
-        break;
-      case "phone":
-        d = r.range(25, 80);
-        break;
-      case "snack":
-        d = r.range(50, 140);
-        break;
-      case "drink":
-        d = r.range(80, 220);
-        break;
-      case "watch":
-        d = r.range(35, 110);
-        break;
-      case "talk":
-        d = r.range(50, 160);
-        break;
-      case "slump":
-        d = r.range(90, 260);
-        break;
-      case "wait":
-        d = r.range(90, 240);
-        break;
-      default:
-        d = r.range(20, 60);
-    }
-    if (kind === "log") d *= 1.3;
-    return this.stormy() && act !== "slump" && kind !== "tub" ? Math.min(d * 0.25, 20) : d;
-  }
   private lookYaw(x: number, z: number, yaw: number): number {
     this.lifts ??= this.world.features.lifts.map((l) => l.points[0] as [number, number]).filter((q) => !!q);
     let best = NaN,

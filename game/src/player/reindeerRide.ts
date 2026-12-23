@@ -46,7 +46,6 @@ const PAT = ["*content snort*", "*ear flick*", "*chews*"];
 const SHORT = ["*stops short*", "*snort*", "*side-steps*"];
 const HOMESICK = ["*looks back at the farm*", "*pulls for home*", "*sighs, homesick*"];
 const FOREST_SHOUT = ["Hei! Se on mun poro!", "Oi! That's my reindeer!", "Perkele, bring her back!"];
-const GAIT_V = [0, WALK_V, TROT_V, GALLOP_V];
 
 type Kind = "wild" | "herder" | "forest" | "paddock";
 interface Cand {
@@ -147,7 +146,6 @@ export class ReindeerRide {
   calm = false;
   smart = true;
   dryRun = false;
-  touchGait: number | null = null;
   readonly stats = {
     mounts: 0,
     bolts: 0,
@@ -211,12 +209,12 @@ export class ReindeerRide {
     return !!this.ride;
   }
 
-  gaitState(): { mounted: boolean; v: number; gait: "stand" | "walk" | "trot" | "gallop" | "back"; stam: number; held: number | null; bucking: boolean } {
+  gaitState(): { mounted: boolean; v: number; gait: "stand" | "walk" | "trot" | "gallop" | "back"; stam: number; bucking: boolean } {
     const r = this.ride;
     const v = r ? r.v : 0;
     const a = Math.abs(v);
     const gait = !r || a < 0.3 ? "stand" : v < 0 ? "back" : a < 2.6 ? "walk" : a < 7 ? "trot" : "gallop";
-    return { mounted: !!r, v, gait, stam: r ? r.stam : 1, held: this.touchGait, bucking: !!r && r.buckT > 0 };
+    return { mounted: !!r, v, gait, stam: r ? r.stam : 1, bucking: !!r && r.buckT > 0 };
   }
 
   private get deer() {
@@ -460,7 +458,6 @@ export class ReindeerRide {
       pz: m.z,
       prints: 0,
     };
-    this.touchGait = null;
     rideNow.me = true;
     this.stats.mounts++;
     if (rodeo) this.stats.rodeos++;
@@ -550,7 +547,6 @@ export class ReindeerRide {
     const r = this.ride;
     if (!r) return;
     this.ride = null;
-    this.touchGait = null;
     rideNow.me = false;
     this.stats.rides++;
     this.stats.lastDist = r.dist;
@@ -617,11 +613,10 @@ export class ReindeerRide {
     const h0 = w.heightAt(r.x, r.z);
     const dir = r.v < -0.1 ? -1 : 1;
     const slope = (w.heightAt(r.x + fx * 2.5 * dir, r.z + fz * 2.5 * dir) - h0) / 2.5;
-    const held = this.touchGait !== null && inp.fwd > -0.15;
-    const asked = Math.abs(inp.fwd) > 0.15 || Math.abs(inp.turn) > 0.15 || (held && this.touchGait! > 0);
+    const asked = Math.abs(inp.fwd) > 0.15 || Math.abs(inp.turn) > 0.15;
     r.idle = asked ? 0 : r.idle + dt;
-    const gallop = inp.gallop || (held && this.touchGait === 3);
-    this.desiredSpeed(r, slope, held, dt);
+    const gallop = inp.gallop;
+    this.desiredSpeed(r, slope, dt);
     let homeRate = 0;
     if (r.kind === "paddock" && !r.mine && this.o.tours) homeRate = this.homesick(s, r, dt, (k) => (this.want = Math.min(this.want, k)));
     const avoidRate = this.avoidObstacles(r, inp, gallop, dt);
@@ -650,12 +645,11 @@ export class ReindeerRide {
 
   private want = 0;
 
-  private desiredSpeed(r: Ride, slope: number, held: boolean, dt: number): void {
+  private desiredSpeed(r: Ride, slope: number, dt: number): void {
     const w = this.o.world;
     const inp = this.inp;
     this.want = 0;
-    if (held) this.want = GAIT_V[this.touchGait!];
-    else if (inp.fwd > 0.15) this.want = inp.gallop ? GALLOP_V : TOUCH && inp.fwd < 0.5 ? WALK_V : TROT_V;
+    if (inp.fwd > 0.15) this.want = inp.gallop ? GALLOP_V : TOUCH && inp.fwd < 0.5 ? WALK_V : TROT_V;
     else if (inp.fwd < -0.15) this.want = r.v > 0.3 ? 0 : -0.7;
     if (slope > 0.62 && this.want > 0) {
       this.want = 0;

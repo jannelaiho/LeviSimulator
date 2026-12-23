@@ -31,6 +31,7 @@ import {
 import { COURT_REACH } from "../../../../game/src/player/reach";
 import { escapeHtml } from "../../../../game/src/ui/hud";
 import { FRIEND_SEAT0, type HeardGame, type SeatScore, seatFor } from "../../../../game/src/minigames/molkkyWire";
+import { setHtml, setPlain } from "../../../../game/src/ui/writeOnce";
 import { onTouch } from "../../../../game/src/ui/touchTexts";
 
 export interface MolkkyShareOut {
@@ -67,6 +68,8 @@ const AIM_MAX = 0.6;
 const DOTS = 40;
 const FRIEND_WAIT_S = 40;
 const PENDING_MAX_S = 4;
+
+const HELP = onTouch("Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit");
 
 type Phase = "idle" | "pick" | "aim" | "fly" | "settle" | "next" | "remote" | "wait" | "end";
 
@@ -361,10 +364,11 @@ export class Molkky implements Minigame {
     for (const b of [5, 10, 20]) if (money >= b) this.pickOpts.push({ label: `€${b} each, winner takes all`, v: b });
     this.phase = "pick";
     this.show();
-    this.ui.extra.innerHTML = this.pickOpts.map((o, i) => `<div><b>${i + 1}</b> ${o.label}</div>`).join("");
-    this.ui.msg.textContent = `Pentti: "${pickR(TAUNT)}"`;
-    this.ui.help.innerHTML = onTouch(`<b>1</b>–<b>${this.pickOpts.length}</b> choose · <b>Esc</b> never mind`);
+    setHtml(this.ui.extra, this.pickOpts.map((o, i) => `<div><b>${i + 1}</b> ${o.label}</div>`).join(""));
+    setPlain(this.ui.msg, `Pentti: "${pickR(TAUNT)}"`);
+    setHtml(this.ui.help, onTouch(`<b>1</b>–<b>${this.pickOpts.length}</b> choose · <b>Esc</b> never mind`));
     this.ui.g.clearRect(0, 0, 320, 96);
+    this.picture.length = 0;
     this.ui.cv.style.display = "none";
   }
 
@@ -486,7 +490,7 @@ export class Molkky implements Minigame {
 
   private landing(from: THREE.Vector3, v0: THREE.Vector3, out: THREE.Vector3, dots?: (p: THREE.Vector3, i: number) => void): THREE.Vector3 {
     out.copy(from);
-    const v = v0.clone();
+    const v = FLIGHT.copy(v0);
     let t = 0,
       next = 0,
       i = 0;
@@ -891,13 +895,12 @@ export class Molkky implements Minigame {
     const from = this.hand(yaw, TMP);
     const v = TMP2;
     this.launch(yaw, this.power, from, v);
-    const m = new THREE.Matrix4();
     let n = 0;
     const land = this.landing(from, v, TMP3, (q, i) => {
       if (n >= DOTS) return;
       const sc = 1 - (i / DOTS) * 0.4;
-      m.makeScale(sc, sc, sc).setPosition(q);
-      this.arcDots.setMatrixAt(n++, m);
+      DOT.makeScale(sc, sc, sc).setPosition(q);
+      this.arcDots.setMatrixAt(n++, DOT);
     });
     this.arcDots.count = n;
     this.arcDots.instanceMatrix.needsUpdate = true;
@@ -913,11 +916,36 @@ export class Molkky implements Minigame {
           `<tr class="${p.out ? "out" : i === this.turn && this.phase !== "end" ? "turn" : ""}"><td>${escapeHtml(p.name)}</td><td>${p.score}</td><td>${"✕".repeat(p.misses)}</td></tr>`,
       )
       .join("");
-    this.ui.extra.innerHTML = `<table><tr><td></td><td>score</td><td>misses</td></tr>${rows}</table>`;
-    this.ui.msg.textContent = this.phase === "aim" && !this.msg ? "Your throw." : this.msg;
-    if (this.guest && this.phase === "aim") this.ui.msg.textContent = `${this.msg ? `${this.msg} ` : ""}Your throw.`;
-    this.ui.help.innerHTML = this.bet ? `Pot €${this.pot()} · ` : "";
-    this.ui.help.innerHTML += onTouch("Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit");
+    setHtml(this.ui.extra, `<table><tr><td></td><td>score</td><td>misses</td></tr>${rows}</table>`);
+    const yours = this.phase === "aim" && (this.guest || !this.msg);
+    setPlain(this.ui.msg, yours ? `${this.msg ? `${this.msg} ` : ""}Your throw.` : this.msg);
+    setHtml(this.ui.help, (this.bet ? `Pot €${this.pot()} · ` : "") + HELP);
+    if (this.pictureChanged()) this.drawPicture();
+  }
+
+  private picture: number[] = [];
+
+  private differs(i: number, v: number): boolean {
+    if (this.picture[i] === v) return false;
+    this.picture[i] = v;
+    return true;
+  }
+
+  private pictureChanged(): boolean {
+    let changed = false;
+    let i = 0;
+    for (const p of this.pins) {
+      if (this.differs(i++, p.x)) changed = true;
+      if (this.differs(i++, p.z)) changed = true;
+      if (this.differs(i++, p.up ? 1 : 0)) changed = true;
+    }
+    if (this.differs(i++, this.power)) changed = true;
+    if (this.differs(i++, this.players[this.mySeat]?.score ?? 0)) changed = true;
+    if (this.differs(i++, this.intox > 30 ? 1 : 0)) changed = true;
+    return changed;
+  }
+
+  private drawPicture(): void {
     const g = this.ui.g;
     const W = 320,
       Hh = 96;
@@ -1275,4 +1303,6 @@ const Q = new THREE.Quaternion();
 const TMP = new THREE.Vector3();
 const TMP2 = new THREE.Vector3();
 const TMP3 = new THREE.Vector3();
+const FLIGHT = new THREE.Vector3();
+const DOT = new THREE.Matrix4();
 const REST = { x: 0, z: 0 };

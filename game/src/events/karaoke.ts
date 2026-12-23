@@ -1,3 +1,4 @@
+import { setHtml } from "../ui/writeOnce";
 import { audio } from "../audio";
 import { venueHasTag } from "../place/venues";
 import { hash01 } from "../npc/rng";
@@ -319,7 +320,7 @@ export class KaraokeGame {
       this.lyEl.innerHTML = ly;
       this.ly2El.textContent = t < COUNT_IN * this.beat ? song.lyrics[0] : (song.lyrics[li + 1] ?? "");
     }
-    this.scoreEl.innerHTML = `Score <b>${this.pts}</b> · combo <b>${this.combo}</b>`;
+    setHtml(this.scoreEl, `Score <b>${this.pts}</b> · combo <b>${this.combo}</b>`);
     this.draw(t);
     if (t > this.len) this.finish(false);
   }
@@ -385,7 +386,7 @@ export class KaraokeGame {
     this.stopAudio();
     const song = this.song!;
     this.helpEl.textContent = quit ? "You fled the stage." : "";
-    if (!quit) this.scoreEl.innerHTML = `Final score <b>${score}</b> / 1000 · ${Math.round(acc * 100)}% on beat · best combo <b>${this.maxCombo}</b>`;
+    if (!quit) setHtml(this.scoreEl, `Final score <b>${score}</b> / 1000 · ${Math.round(acc * 100)}% on beat · best combo <b>${this.maxCombo}</b>`);
     if (quit) this.closeAt = performance.now() / 1000 + 2;
     if (!quit) audio.play(acc > 0.5 ? "cheer" : "groan", null, { bus: "ui", gain: 0.7 });
     const res = { score, acc, combo: this.maxCombo, song: song.title, quit, relaxed: this.ease > 1 };

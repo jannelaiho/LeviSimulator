@@ -113,8 +113,23 @@ export function paintLampPool(m: THREE.Material): void {
   if (m instanceof THREE.PointsMaterial) m.size *= 0.6;
 }
 
+const ROUND = `
+float spark = length( gl_PointCoord - 0.5 );
+diffuseColor.a *= max( smoothstep( 0.31, 0.26, spark ), 0.3 * smoothstep( 0.5, 0.2, spark ) );
+if ( diffuseColor.a < 0.004 ) discard;
+#include <opaque_fragment>`;
+
+/** A dab of light with a faint ring round it; a bare point is drawn as a square. */
 export function paintSpark(m: THREE.Material): void {
   if (m.transparent) keepTags(m);
+  if (m instanceof THREE.PointsMaterial)
+    repaint(
+      m,
+      (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", ROUND);
+      },
+      "spark",
+    );
 }
 
 function sillAndTop(geometry: THREE.BufferGeometry): [number, number] {

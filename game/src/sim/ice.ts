@@ -134,6 +134,7 @@ function swim(s: SimState, sw: SwimState, inp: SimInput, w: SimWorld, dt: number
   const ice = iceOf(s);
   const p = s.player;
   const st = s.stats;
+  const ease = (sw.ease = inp.ease ?? 1);
   sw.t += dt;
   sw.msgCd -= dt;
   p.mode = "walk";
@@ -153,14 +154,14 @@ function swim(s: SimState, sw: SwimState, inp: SimInput, w: SimWorld, dt: number
 
   const side = inp.right > 0.5 ? 1 : inp.right < -0.5 ? -1 : 0;
   const drunk = st.intox / 100;
-  const weak = sw.t > SWIM_LIMIT * 0.6 ? 0.75 : 1;
+  const weak = sw.t > SWIM_LIMIT * ease * 0.6 ? 0.75 : 1;
   if (side !== 0 && side !== sw.lastSide) {
-    if (rand(s) > drunk * 0.45) sw.grip += 0.11 * weak;
+    if (rand(s) > drunk * 0.45) sw.grip += 0.11 * weak * ease;
     sw.lastSide = side;
   }
   if (inp.forward > 0.5) sw.grip += 0.07 * weak * dt;
   if (inp.jump) sw.grip += 0.05 * weak * dt;
-  sw.grip = Math.max(0, sw.grip - 0.22 * dt);
+  sw.grip = Math.max(0, sw.grip - (0.22 / ease) * dt);
   if (sw.msgCd <= 0 && sw.t > 1.2 && sw.grip < 0.15) {
     toast(
       s,
@@ -196,7 +197,7 @@ function swim(s: SimState, sw: SwimState, inp: SimInput, w: SimWorld, dt: number
     if (!ice.swim) return false;
   }
 
-  if (sw.t > SWIM_LIMIT) {
+  if (sw.t > SWIM_LIMIT * ease) {
     ice.swim = null;
     ice.rescue = { applied: false };
     if (!s.blackout) s.blackout = { t: 0, applied: true };

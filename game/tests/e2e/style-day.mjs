@@ -17,6 +17,8 @@ const SEE = `void (window.__see=(x,z,yaw=0,back=5,dist=5,pitch=0.25,left=Math.mi
 // L.setup answers with a reason instead of throwing, which would leave a picture of the wrong thing
 const OK = `void (window.__ok=(r)=>{if(r!==true)throw new Error("setup: "+r)})`;
 const HAP = `void (window.__hap=(kind,into=0.4)=>{for(let d=0;d<30;d++)for(const h of L.events.rules.plan(d))if(h.kind===kind){L.state.time=h.start+(h.end-h.start)*into;return window.__h=h;}throw new Error("no "+kind)})`;
+// both shows are over the front slope, seen from the foot of it
+const SHOW = `void (window.__show=(x,z)=>{const t=L.events.places.torch.path,[tx,tz]=t.at(t.total/2);__go(x,z,Math.atan2(x-tx,z-tz),7,-0.3)})`;
 const key = (code, type = "keydown") => `void window.dispatchEvent(new KeyboardEvent(${JSON.stringify(type)},{code:${JSON.stringify(code)},bubbles:true}))`;
 const phone = ["--phone", "--low"];
 const desk = ["--low", "--size", "1280x720"];
@@ -125,8 +127,8 @@ const G = {
     args: desk,
     stops: [
       ["aurora", ["--time", "21:30"], [`__hap("aurora",0.5)`, `__go(-1339,-1585,0,7,-0.4)`, "frames:120"]],
-      ["fireworks", [], [`__hap("fireworks",0.5)`, `__go(-1339,-1585,0,7,-0.4)`, "frames:120"]],
-      ["drones", [], [`L.droneShow.force()`, `__go(-1339,-1585,0,7,-0.4)`, "frames:300"]],
+      ["fireworks", [], [`__hap("fireworks",0.5)`, `__show(-1290,-1560)`, "frames:530"]],
+      ["drones", [], [`L.droneShow.force()`, `__show(-1325,-1625)`, "frames:300"]],
       ["torch", [], [`__hap("torch",0.3)`, `__go(-1330,-1585,3.1,7,0.05)`, "frames:120"]],
     ],
   },
@@ -233,6 +235,8 @@ for (const g of groups) {
       GO,
       "--do",
       SEE,
+      "--do",
+      SHOW,
       "--do",
       HAP,
       "--do",

@@ -55,6 +55,7 @@
     "^game/tests/[^/]+-unit\\.mjs$",
     "^game/tests/headers\\.mjs$",
     "^game/tests/unit\\.mjs$",
+    "^game/tests/e2e/break-check\\.mjs$",
     "^game/tests/e2e/covers\\.json$",
     "^game/tests/e2e/affected\\.(mjs|sh)$",
     "^game/tests/e2e/known(\\.mjs|-failures\\.txt)$",

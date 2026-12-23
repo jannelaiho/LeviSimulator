@@ -111,7 +111,22 @@ try {
     if (style && shown !== style) throw new Error(`--as: asked for the style ${style}, the game shows ${shown}`);
     return page;
   };
-  const openPhone = (version, style) => join({ screen: "phone", style }, version);
+  const openPhone = async (version, style) => {
+    const others = players.some((page) => !page.isClosed());
+    const page = await join({ screen: "phone", style }, version);
+    // whoever joins far from the others is driven to them by taxi, which would undo a step's teleport
+    if (
+      others &&
+      !(await lib.until(
+        page,
+        () => !window.__leviNet.arrivePending && !window.__levi.commands.length && window.__levi.state.player.mode !== "drive",
+        null,
+        60_000,
+      ))
+    )
+      throw new Error("openPhone: the taxi to the others never stopped");
+    return page;
+  };
   const addresses = new Map();
   const reload = async (pages, whileAway) => {
     for (const page of pages) if (!page.url().startsWith("about:")) addresses.set(page, page.url());

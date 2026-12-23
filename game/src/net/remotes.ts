@@ -47,10 +47,10 @@ import { RIDE_SEATS, seatOffset } from "../sim/vehicle";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "../player/ridePose";
 import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
-import { benchPose } from "../player/sit";
+import { benchPose, cabinRidePose } from "../player/sit";
 import { remoteFightPose } from "../combat/remotePose";
 import { feetDrop } from "../world/drawnRoofs";
-import { heldTow, seatedChair, towAt, type TowKind } from "../world/liftShapes";
+import { heldTow, seatedCabin, seatedChair, towAt, type TowKind } from "../world/liftShapes";
 import { seatHeightAt } from "../world/seats";
 import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
@@ -71,7 +71,7 @@ export function carSeat(c: CarPose, seat: number, out: { x: number; y: number; z
   if (c.seatZ) {
     const tbl = RIDE_SEATS[c.kind] ?? RIDE_SEATS.car;
     const r = tbl[Math.max(0, Math.min(tbl.length - 1, seat))][0];
-    const f = -(seat < 2 ? c.seatZ[0] - 0.2 : c.seatZ[1] - 0.18);
+    const f = -(seat < 2 ? c.seatZ[0] - 0.2 : c.seatZ[1] - 0.4);
     out.x = c.x + r * Math.cos(c.yaw) - f * Math.sin(c.yaw);
     out.z = c.z - r * Math.sin(c.yaw) - f * Math.cos(c.yaw);
     out.y = 0;
@@ -102,7 +102,7 @@ export const remoteCarModel: {
 } = { fn: null, drop: null };
 const readsCold = (flags: number): boolean => emoteFromBits(flags) === COLD_EMOTE;
 const CAR_DETAIL_M = 150;
-const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
+export const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
 
 export const remoteCarLook: {
   fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null;
@@ -229,7 +229,6 @@ function lerpAngle(a: number, b: number, k: number): number {
 }
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
-const MAT_CHAIR = new THREE.MeshLambertMaterial({ color: "#c0392b" });
 const MAT_METAL = new THREE.MeshLambertMaterial({ color: "#3a3d42" });
 const MAT_GLASS = new THREE.MeshLambertMaterial({
   color: "#9fc4e0",
@@ -246,16 +245,6 @@ function box(mat: THREE.Material, sx: number, sy: number, sz: number, x: number,
   return m;
 }
 
-function gondolaProp(): THREE.Group {
-  const g = new THREE.Group();
-  g.add(
-    box(MAT_CHAIR, 1.9, 0.12, 1.9, 0, -0.9, 0),
-    box(MAT_GLASS, 1.88, 1.85, 1.88, 0, 0.08, 0),
-    box(MAT_METAL, 2, 0.15, 2, 0, 1.05, 0),
-    box(MAT_METAL, 0.1, 1.5, 0.1, 0, 1.85, 0),
-  );
-  return g;
-}
 const VDIM: Record<(typeof VEHICLES)[number], [number, number, number, boolean]> = {
   car: [4.3, 0.75, 1.8, true],
   van: [5, 1.4, 2, true],
@@ -482,7 +471,7 @@ export class RemotePlayer {
   private lastX = NaN;
   private lastZ = NaN;
   private chair: THREE.Object3D | null = null;
-  private gondola: THREE.Group | null = null;
+  private gondola: THREE.Object3D | null = null;
   private tow: { kind: TowKind | null; mesh: THREE.Object3D | null } | null = null;
   private vehicle: THREE.Group | null = null;
   private vehKey = "";
@@ -500,6 +489,8 @@ export class RemotePlayer {
     z: 0,
     yaw: 0,
     aimYaw: 0,
+    thrownYaw: 0,
+    thrownAt: -Infinity,
   };
   get climbKind(): number {
     return remoteClimbKind(this.id);
@@ -855,10 +846,11 @@ export class RemotePlayer {
   private poseLift(fr: UpdFrame): void {
     const { flags, time, hasSkis, seated, gondola } = fr;
     const tp = this.target;
-    if (seated) {
-      seatedPose(tp, time, this.seed, hasSkis && !gondola && !(flags & F.board));
-      if (hasSkis && flags & F.board && !gondola) tp.board = true;
-      tp.crouch = gondola ? 1.15 : 0.85;
+    if (gondola) cabinRidePose(tp, time, this.seed, this.look.scale);
+    else if (seated) {
+      seatedPose(tp, time, this.seed, hasSkis && !(flags & F.board));
+      if (hasSkis && flags & F.board) tp.board = true;
+      tp.crouch = 0.85;
     } else {
       if (flags & F.board && hasSkis) boardPose(tp, 0, 0, time, this.seed);
       else skiPose(tp, 0, 0, 0, 0, time, this.seed);
@@ -887,12 +879,12 @@ export class RemotePlayer {
       sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
       fr.rate = 14;
     } else if (mode === "drive") {
-      carRidePose(tp, time, this.seed, true);
+      carRidePose(tp, time, this.seed, true, this.look.scale);
     } else if (mode === "ride") {
       if (rideKind === "kicksled") {
         seatedPose(tp, time, this.seed, false);
         tp.crouch = 0.5;
-      } else carRidePose(tp, time, this.seed, false);
+      } else carRidePose(tp, time, this.seed, false, this.look.scale);
       if (drunk > 0.4) {
         tp.shR = 2.4 + Math.sin(time * 5 + this.seed) * 0.4;
         tp.elbowR = 0.4;
@@ -1103,7 +1095,7 @@ export class RemotePlayer {
   private syncProps(fr: UpdFrame): RemoteCarView | null {
     const { s, mode, dt, y, dist, seated, gondola } = fr;
     if (seated && !gondola && !this.chair) this.group.add((this.chair = seatedChair()));
-    if (gondola && !this.gondola) this.group.add((this.gondola = gondolaProp()));
+    if (gondola && !this.gondola) this.group.add((this.gondola = seatedCabin()));
     if (this.chair) this.chair.visible = seated && !gondola;
     this.syncTow(fr);
     if (this.gondola) this.gondola.visible = gondola;
@@ -1123,7 +1115,7 @@ export class RemotePlayer {
     }
     for (const prop of [this.chair, this.gondola, this.vehicle, this.tow?.mesh]) {
       if (!prop) continue;
-      prop.position.set(s.x, y + (prop === this.gondola ? 0.2 : 0), s.z);
+      prop.position.set(s.x, y, s.z);
       prop.rotation.set(0, s.yaw, 0);
     }
     if (this.vehicle) remoteCarLook.fn?.(this.id, this.vehicle, mode === "drive" ? s.flags : 0, dt);

@@ -202,6 +202,8 @@ export interface SimInput {
   brush?: boolean;
   speedMul?: number;
   aim?: boolean;
+  /** how many times slower the player may press, see comfort/timing.ts */
+  ease?: number;
 }
 
 export type ActionId = "dance" | "karaoke" | "sleep" | "sauna" | "avanto" | "avantoWin" | import("./partyTypes").PartyAction;

@@ -15,13 +15,13 @@ import type { InteriorWorld, SimInput, SimState, SimWorld } from "./types";
 import {
   DEFAULT_MOVE,
   DODGE_CD,
-  DODGE_SLIP,
-  DODGE_T,
+  dodgeTime,
   GETUP_GRACE,
   GUARD_BROKEN,
   GUARD_RAISE,
   isKick,
   MOVES,
+  slips,
   sloppiness,
   stunScale,
   type MoveId,
@@ -128,8 +128,9 @@ function startDodge(s: SimState, c: Extract<BrawlCommand, { a: "dodge" }>, w: Si
   if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.eject || (b.dodgeCd ?? 0) > 0) return;
   const l = Math.hypot(c.dx, c.dz);
   if (!(l > 1e-3)) return;
-  b.dodge = { t: 0, dx: c.dx / l, dz: c.dz / l };
-  b.dodgeCd = DODGE_CD;
+  const ease = c.ease ?? 1;
+  b.dodge = { t: 0, dx: c.dx / l, dz: c.dz / l, ease };
+  b.dodgeCd = DODGE_CD * ease;
   st.energy = clamp(st.energy - 1.5, 0, 100);
   return;
 }
@@ -187,10 +188,10 @@ function takeHit(s: SimState, c: Extract<BrawlCommand, { a: "getHit" }>, w: SimW
     dz = Number.isFinite(c.dz) ? c.dz : 0;
   let str = clamp(c.strength, 1, 3);
   const fight = c.by === "person" || c.by === "bouncer" || c.by === "patrol";
-  if (fight && b.dodge && b.dodge.t >= DODGE_SLIP[0] && b.dodge.t <= DODGE_SLIP[1] && str < 3) {
+  if (fight && b.dodge && slips(b.dodge) && str < 3) {
     b.slips = (b.slips ?? 0) + 1;
     b.calm = 0;
-    b.counter = COUNTER_T;
+    b.counter = COUNTER_T * (b.dodge.ease ?? 1);
     return;
   }
   const yaw = s.interior && p.mode === "inside" ? s.interior.yaw : p.yaw;
@@ -206,7 +207,7 @@ function takeHit(s: SimState, c: Extract<BrawlCommand, { a: "getHit" }>, w: SimW
     } else {
       b.blocks = (b.blocks ?? 0) + 1;
       b.calm = 0;
-      if (fight) b.counter = COUNTER_T;
+      if (fight) b.counter = COUNTER_T * (b.guardEase ?? 1);
       st.energy = clamp(st.energy - 1, 0, 100);
       p.vx += dx * 0.7;
       p.vz += dz * 0.7;
@@ -284,6 +285,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       return startSwing(s, c, w);
     case "guard":
       b.guardHeld = !!c.on;
+      b.guardEase = c.ease;
       break;
     case "dodge":
       return startDodge(s, c, w);
@@ -412,9 +414,10 @@ function stepStance(s: SimState, w: SimWorld, b: BrawlState, dt: number): void {
     const d = b.dodge;
     const t0 = d.t;
     d.t += dt;
-    const f = (u: number) => 1 - (1 - Math.min(1, u / DODGE_T)) ** 3;
+    const dur = dodgeTime(d);
+    const f = (u: number) => 1 - (1 - Math.min(1, u / dur)) ** 3;
     if (b.downT <= 0) stepAlong(s, w, d.dx, d.dz, 0.8 * (f(d.t) - f(t0)));
-    if (d.t >= DODGE_T) b.dodge = null;
+    if (d.t >= dur) b.dodge = null;
   }
 }
 

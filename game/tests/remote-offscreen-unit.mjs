@@ -1,4 +1,5 @@
 import { build } from "./helpers/build.mjs";
+import { FriendScreen, friendClock } from "./helpers/friend.mjs";
 
 const noop = () => {};
 const ctx = new Proxy({}, { get: (t, k) => (k === "measureText" ? () => ({ width: 10 }) : k in t ? t[k] : noop), set: (t, k, v) => ((t[k] = v), true) });
@@ -17,7 +18,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { remoteFooting, remoteHands } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export { weaponToBits } from "./src/combat/weapons.ts"; export * as THREE from "three";`,
+    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { remoteFooting, remoteHands } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export { weaponToBits } from "./src/combat/weapons.ts"; export * as THREE from "three";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -46,12 +47,11 @@ cam.position.set(0, 2, 0);
 cam.lookAt(0, 2, -1);
 cam.updateMatrixWorld(true);
 const batch = remotes.batch;
+const clock = friendClock();
+const screen = new FriendScreen(remotes, cam, clock, { idleTime: 1 });
 const drawnAt = (x, z) => {
   r = remotes.add(2, "x", look);
-  const t = performance.now();
-  const e = [2, 0, Math.round(x * 100), 0, Math.round(z * 100), 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
-  for (const dt of [1200, 900, 600]) remotes.ingest(t - dt, [e], 1);
-  remotes.update(0.016, 1, cam, 12, false);
+  screen.arrive([{ id: 2, mode: "walk", x, z }]);
   return batch.drawn;
 };
 ok(drawnAt(0, -120) === 1, "a remote in front of the camera is drawn");
@@ -93,10 +93,7 @@ const post = { id: 2, x: 20, z: -10, c: 1, s: 0, hw: 0.3, hd: 0.3, circle: false
 world.climbShapes = (_x, _z, _r, out) => ((out[0] = roof), (out[1] = post), 2);
 const feetAt = (mode, x, y, z) => {
   r = remotes.add(2, "x", look);
-  const t = performance.now();
-  const e = [2, 0, x * 100, y * 100, z * 100, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED, 0, 0, 0, 0, ""];
-  for (const dt of [1200, 900, 600]) remotes.ingest(t - dt, [e], 1);
-  remotes.update(0.016, 1, cam, 12, false);
+  screen.arrive([{ id: 2, mode, x, y, z, flags: F_GROUNDED }]);
   return r.held.y;
 };
 const near = (a, b) => Math.abs(a - b) < 0.35;
@@ -119,12 +116,8 @@ const near = (a, b) => Math.abs(a - b) < 0.35;
   M.remoteHands.pose = (_id, _p, g) => ((busy = g.busy), null);
   const walk = (emote) => {
     r = remotes.add(2, "x", look);
-    const t = performance.now();
-    const bits = M.emoteToBits(emote);
-    const flags = F_GROUNDED | M.F.hasSkis | bits;
-    const e = [2, 0, 0, 0, -1000, 0, M.MODES.indexOf("walk"), 0, 0, flags, 0, 0, 0, "", ...(emote > 31 ? [emote] : [])];
-    for (const dt of [1200, 900, 600]) remotes.ingest(t - dt, [e], 1);
-    for (let i = 0; i < 40; i++) remotes.update(0.05, 1, cam, 12, false);
+    const flags = F_GROUNDED | M.F.hasSkis | M.emoteToBits(emote);
+    screen.keep([{ id: 2, mode: "walk", z: -10, flags, pose: emote > 31 ? emote : null }], 2, 0.05);
     return { busy, poles: r.drawnPose.skis === 2 && r.drawnPose.fistL < 0.05 };
   };
   const [idle, later, waving] = [0, 255, 1].map(walk);
@@ -134,16 +127,10 @@ const near = (a, b) => Math.abs(a - b) < 0.35;
   M.remoteHands.pose = pose;
 }
 for (const mode of ["walk", "ski"]) {
-  const real = performance.now;
-  let now = performance.now();
-  performance.now = () => now;
   r = remotes.add(2, "x", look);
+  const holding = (bits) => [{ id: 2, mode, z: -10, flags: F_GROUNDED | bits }];
   const arm = (bits, steps = 30) => {
-    for (let i = 0; i < steps; i++) {
-      now += 100;
-      remotes.ingest(now, [[2, 0, 0, 0, -1000, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED | bits, 0, 0, 0, 0, ""]], 1);
-      remotes.update(0.1, 1, cam, 12, false);
-    }
+    screen.keep(holding(bits), steps / 10, 0.1);
     return r.drawnPose.elbowR;
   };
   const down = arm(0);
@@ -179,9 +166,8 @@ for (const mode of ["walk", "ski"]) {
     );
     ok(Math.abs(settled(held, 5)[0] - low) < 0.1, `${mode}: letting go right after a shot brings the ${id} down at once`);
     arm(aimed);
-    const hear = (bits) => remotes.ingest(now, [[2, 0, 0, 0, -1000, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED | bits, 0, 0, 0, 0, ""]], 1);
-    now += 50;
-    hear(held);
+    clock.pass(50);
+    screen.hear(holding(held));
     shoot();
     ok(
       settled(held, 10)[0] > low + 0.4,
@@ -194,7 +180,6 @@ for (const mode of ["walk", "ski"]) {
       arm(held);
     }
   }
-  performance.now = real;
 }
 for (const mode of ["ski", "walk"]) {
   ok(near(feetAt(mode, 0, 7, -10), 7), `${mode}: someone on the ridge of a roof is drawn on it`);
@@ -205,25 +190,18 @@ for (const mode of ["ski", "walk"]) {
 }
 {
   r = remotes.add(2, "x", look);
-  const at = (z, y, flags) => [2, 0, 0, y * 100, z * 100, 0, M.MODES.indexOf("ski"), 400, 0, flags, 0, 0, 0, 0, ""];
-  const t = performance.now();
   const path = [];
   for (let i = 0; i < 40; i++) {
     const z = -9 + i * 0.4;
     const y = z <= -6 ? 5 + Math.min(2, (-6 - z) * 0.5) : Math.max(0, 5 - 4.9 * ((z + 6) / 4) ** 2);
-    path.push(at(z, y, z <= -6 || y === 0 ? F_GROUNDED : 0));
+    path.push({ id: 2, mode: "ski", y, z, speed: 4, flags: z <= -6 || y === 0 ? F_GROUNDED : 0 });
   }
-  const real = performance.now;
   const heights = [];
-  let now = t;
-  performance.now = () => now;
   for (let k = 0; k < 250; k++) {
-    now = t + k * 16;
-    if (k % 6 === 0 && k / 6 < path.length) remotes.ingest(now, [path[k / 6]], 1);
-    remotes.update(0.016, 1, cam, 12, false);
+    if (k % 6 === 0 && k / 6 < path.length) screen.hear([path[k / 6]]);
+    screen.frame(0.016);
     if (Number.isFinite(r.held.y)) heights.push(r.held.y);
   }
-  performance.now = real;
   const steps = heights.slice(1).map((y, i) => y - heights[i]);
   ok(heights.some((y) => y > 4.8) && near(heights.at(-1), 0), "a skier goes over the eaves and lands");
   ok(
@@ -233,25 +211,9 @@ for (const mode of ["ski", "walk"]) {
 }
 {
   r = remotes.add(2, "x", look);
-  const real = performance.now;
-  let now = performance.now();
-  performance.now = () => now;
-  const settleAt = (z, y) => {
-    for (let i = 0; i < 40; i++) {
-      now += 100;
-      remotes.ingest(now, [[2, 0, 0, y * 100, z * 100, 0, M.MODES.indexOf("ski"), 0, 0, F_GROUNDED, 0, 0, 0, 0, ""]], 1);
-      remotes.update(0.1, 1, cam, 12, false);
-    }
-    return r.held.y;
-  };
   const ON_TOP = 0x710000;
-  const entry = (mode, x, z, y, vcol = 0) => [2, 0, x * 100, y * 100, z * 100, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED, 0, 0, vcol, 0, ""];
-  const show = (mode, x, z, y, vcol) => {
-    for (let i = 0; i < 20; i++) {
-      now += 100;
-      remotes.ingest(now, [entry(mode, x, z, y, vcol)], 1);
-      remotes.update(0.1, 1, cam, 12, false);
-    }
+  const show = (mode, x, z, y, vcol = 0) => {
+    screen.keep([{ id: 2, mode, x, y, z, flags: F_GROUNDED, vcol }], 2, 0.1);
     return r.held.y;
   };
   ok(near(show("walk", 30, 20, 3.25, ON_TOP), 3.25), "someone who climbed a bus is drawn on it");
@@ -279,8 +241,8 @@ for (const mode of ["ski", "walk"]) {
   M.remoteFooting.onVehicle = glue.onVehicle;
   const arriveAt = (x, z, y) => {
     r = remotes.add(2, "x", look);
-    remotes.ingest((now += 100), [entry("ski", x, z, y)], 1);
-    remotes.update(0.1, 1, cam, 12, false);
+    screen.hear([{ id: 2, mode: "ski", x, y, z, flags: F_GROUNDED }]);
+    screen.frame(0.1);
     return r.held.y;
   };
   drive.vehicles.push({ id: 7, kind: "car", x: 60, y: 0, z: 20, yaw: 0 }, { id: 8, kind: "pickup", x: 80, y: 0, z: 20, yaw: 1 });
@@ -301,8 +263,10 @@ for (const mode of ["ski", "walk"]) {
   }
   M.remoteFooting.onVehicle = undefined;
   show("walk", 50, 20, 0);
-  ok(near(settleAt(-10, 7), 7) && near(settleAt(20, 0), 0) && near(settleAt(20, 2), 0), "once down, a height above open ground means the ground again");
-  performance.now = real;
+  ok(
+    near(show("ski", 0, -10, 7), 7) && near(show("ski", 0, 20, 0), 0) && near(show("ski", 0, 20, 2), 0),
+    "once down, a height above open ground means the ground again",
+  );
 }
 {
   const crowd = new M.RemotePlayers(new THREE.Scene(), { heightAt: () => 0 });
@@ -310,20 +274,16 @@ for (const mode of ["ski", "walk"]) {
   from.position.set(500, 2, 500);
   from.lookAt(500, 2, 499);
   from.updateMatrixWorld(true);
-  const t = performance.now();
-  const people = [
+  const crowdScreen = new FriendScreen(crowd, from, clock);
+  const spots = [
     [0, -8],
     [0.05, -12],
     [5, -12],
     [-9, -40],
-  ].map(([x, z], i) => {
-    const p = crowd.add(i + 2, "Aino", [0xe8412c, 0x20242c, 0xe8412c, 0xffd23a, 0x111111, 1, 1]);
-    const e = [i + 2, 0, (500 + x) * 100, 0, (500 + z) * 100, 0, 0, 0, 0, F_GROUNDED, 0, 0, 0, 0, ""];
-    for (const dt of [1200, 900, 600]) crowd.ingest(t - dt, [e], 1);
-    return p;
-  });
+  ].map(([x, z], i) => ({ id: i + 2, mode: "walk", x: 500 + x, z: 500 + z, flags: F_GROUNDED }));
+  const people = spots.map(({ id }) => crowd.add(id, "Aino", [0xe8412c, 0x20242c, 0xe8412c, 0xffd23a, 0x111111, 1, 1]));
   const names = () => {
-    for (let i = 0; i < 60; i++) crowd.update(0.05, 1, from, 12, false);
+    crowdScreen.keep(spots, 3, 0.05);
     return people.map((p) => (p.tagSprite.visible ? 1 : 0)).join("");
   };
   const quiet = names();

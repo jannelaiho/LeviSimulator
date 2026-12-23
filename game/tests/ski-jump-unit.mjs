@@ -1,12 +1,13 @@
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { friendState } from "./helpers/friend.mjs";
 
 installBrowserStubs();
 const out = await build({
   stdin: {
     contents: [
       `export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts";`,
-      `export { F, MODES } from "./src/net/protocol.ts";`,
+      `export { F } from "./src/net/protocol.ts";`,
       `export { Avatar } from "./src/player/avatar.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
       `export { CharacterBatch } from "./src/npc/rig.ts";`,
@@ -140,7 +141,7 @@ function seen(gear, ticks) {
     if (now - sent >= SEND_MS) {
       sent = now;
       const flags = M.F.hasSkis | gear | (f.grounded ? M.F.grounded : 0);
-      mail.push({ now, wire: [0, Math.round(f.y * 100), Math.round(f.z * 100), 0, M.MODES.indexOf(f.mode ?? "ski"), SPEED * 100, 0, flags, 0, 0, 0, ""] });
+      mail.push({ now, wire: friendState({ mode: f.mode ?? "ski", y: f.y, z: f.z, speed: SPEED, flags }) });
     }
     while (mail.length && mail[0].now + LAG_MS <= now) {
       const m = mail.shift();

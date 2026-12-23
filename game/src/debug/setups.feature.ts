@@ -2,6 +2,9 @@ import { defineFeature } from "../features/context";
 import type { AppContext } from "../features/context";
 import { GUN_IDS, type GunId } from "../combat/weapons";
 import { crimeOf } from "../sim/crime";
+import { carryOf } from "../sim/carryState";
+import { ITEMS } from "../sim/items";
+import type { ItemId } from "../sim/itemTypes";
 import { QUEST_BY_ID } from "../quests/defs";
 import type { Group } from "../quests/coop";
 import type { VehicleKind } from "../sim/driveTypes";
@@ -78,6 +81,11 @@ export default defineFeature("setups", {
         ((crimeOf(ctx.state()).guns ??= {}) as Partial<Record<GunId, number>>)[id] ??= 20;
         ctx.push({ type: "crime", cmd: { a: "gun", op: "loadAll", w: id } });
         ctx.push({ type: "crime", cmd: { a: "gun", op: draw ? "draw" : "holster", w: id } });
+        return true;
+      },
+      hold(item: ItemId, sips = 5): Result {
+        if (!ITEMS[item]) return `unknown item ${item}`;
+        carryOf(ctx.state()).hand = { item, sips, total: sips };
         return true;
       },
       remote(dist = 4, side = 0, nick = "Testi"): number {

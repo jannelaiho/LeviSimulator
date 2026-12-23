@@ -460,9 +460,11 @@ export class NpcSystem {
   }
 
   hittables(out: Body[] = []): Body[] {
-    out.length = 0;
+    // cut only at the end, as in Vehicles.activeTrafficCars
+    let n = 0;
+    if (this.enabled) for (const b of this.ctx.bodies) if (b.r <= 1.2 && b.role !== "driver") out[n++] = b;
+    out.length = n;
     if (!this.enabled) return out;
-    for (const b of this.ctx.bodies) if (b.r <= 1.2 && b.role !== "driver") out.push(b);
     this.skiers.moving(out);
     this.xcPlayers?.moving(out);
     return out;

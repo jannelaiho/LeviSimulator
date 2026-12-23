@@ -961,6 +961,7 @@ export class Impacts {
     }
   }
 
+  private readonly cars: NpcCar[] = [];
   private traffic(s: SimState): void {
     const p = s.player;
     if (playerDown(p.mode, s.brawl?.downT ?? 0)) {
@@ -969,7 +970,7 @@ export class Impacts {
     }
     if (this.trafficT > 0) return;
     if (climbBusy(s)) return;
-    for (const c of npcCars(this.d.npcs)) {
+    for (const c of npcCars(this.d.npcs, this.cars)) {
       if (Math.abs(c.v) < 1.2) continue;
       if (Math.abs(c.x - p.x) > 10 || Math.abs(c.z - p.z) > 10) continue;
       if (!mayHitAgain(this.trafficHitT.get(c), this.time)) continue;

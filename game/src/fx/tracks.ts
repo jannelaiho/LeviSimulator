@@ -14,7 +14,7 @@ import { HEIGHT_GLSL, SNOW_MICRO_GLSL, type TerrainUniforms, type Heightfield } 
 import { VEHICLE_SPECS, vehicleSink } from "../sim/vehicle";
 import { onBoard } from "../sim/board";
 import type { VehicleKind } from "../sim/driveTypes";
-import { npcBodies, npcCars } from "../drive/npcBridge";
+import { npcBodies, type NpcCar, npcCars } from "../drive/npcBridge";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { quality, type Tier } from "../render/quality";
 import { initSnowDepth, snowSoftness } from "./snowDepth";
@@ -432,6 +432,7 @@ export class Tracks {
   private aC: THREE.InstancedBufferAttribute;
   private aD: THREE.InstancedBufferAttribute;
   private uni: Record<string, THREE.IUniform>;
+  private readonly cars: NpcCar[] = [];
   private head = 0;
   private filled = 0;
   private cap: number;
@@ -927,7 +928,7 @@ export class Tracks {
         this.walk(b, b.x, b.z, 1.4, life * 0.6, true, b.gait, b.look?.scale, b.gaitUnit);
       }
       const CR2 = 120 * 120;
-      for (const c of npcCars(this.d.npcs)) {
+      for (const c of npcCars(this.d.npcs, this.cars)) {
         if (!nearCam(cam, c.x, c.z, CR2) || Math.abs(c.v) < 0.5) continue;
         const k: VehicleKind | "bus" | "plough" =
           c.type === 2

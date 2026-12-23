@@ -211,6 +211,7 @@ export class DriveSystem {
   private boom = new ChaseBoom();
   private sirenT = 0;
   private readonly nearCars: NpcCar[] = [];
+  private readonly blockCars: NpcCar[] = [];
   private bubbleT = 0;
   private dodgeT = 0;
   private time = 0;
@@ -1337,7 +1338,7 @@ export class DriveSystem {
     if (this.trafficHandled) return;
     const r = sp.wid / 2;
     const off = Math.max(0, sp.len / 2 - r);
-    for (const c of npcCars(this.d.npcs)) {
+    for (const c of npcCars(this.d.npcs, this.blockCars)) {
       const cdx = c.x - v.x,
         cdz = c.z - v.z;
       if (Math.abs(cdx) > 15 || Math.abs(cdz) > 15) continue;

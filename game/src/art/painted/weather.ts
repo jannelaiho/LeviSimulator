@@ -197,9 +197,10 @@ varying vec3 vSun;
 
 const SCRAP_PARS = "varying float vA;\n#include <fog_pars_fragment>";
 
-/** Fine mist: thin washes that close up at the fan and come apart where the snow lands. The sizes fill no more of the picture than the game's own. */
+/** Fine mist: thin washes that close up at the fan and come apart where the snow lands. The sizes fill no more of the picture than the game's own, near or far. */
 function paintSnowCannon(m: THREE.ShaderMaterial): void {
-  m.vertexShader = swap(m.vertexShader, "float size = 0.5 + life * 3.5;", "float size = 1.0 + life * 2.6;");
+  m.vertexShader = swap(m.vertexShader, "float size = 0.5 + life * 3.5;", "float size = 0.9 + life * 2.6;");
+  m.vertexShader = swap(m.vertexShader, "float maxPx = 120.0;", "float maxPx = 112.0;");
   paint(
     m,
     `

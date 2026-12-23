@@ -9,6 +9,7 @@ import type { SimState } from "../sim/types";
 import type { LiftData } from "../types";
 import { wx, wxBareU, wxPowderU } from "./state";
 import { liveWx } from "./live";
+import { clamp01, smooth01 } from "../math.ts";
 export { wx } from "./state";
 
 const NAMES: Record<WxKind | "powder", string> = { blizzard: "Blizzard", cold: "Cold snap", bluebird: "Bluebird day", powder: "Fresh powder" };
@@ -23,8 +24,6 @@ let lastDay = -1;
 let lastDate = "";
 let debugMounted = false;
 
-const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const sm = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export function worldNow(s: SimState, wallMs: number): number {
@@ -142,9 +141,9 @@ function setDerived(sea: SeasonFrame, w: AmbientIn, live: LiveWx, kind: WxKind |
   wx.upperClosed = !!live && live.ev.kind === "blizzard" && (live.phase === "on" || live.phase === "easing");
   wx.closingIn = live?.phase === "warning" && live.ev.kind === "blizzard" ? Math.max(0, Math.ceil(live.ev.start - now)) : null;
 
-  const afternoon = sm((hour - 11.5) / 2) * (1 - sm((hour - 18) / 2));
+  const afternoon = smooth01((hour - 11.5) / 2) * (1 - smooth01((hour - 18) / 2));
   wx.slush = clamp01((temp + 1) / 4) * afternoon;
-  wx.ice = sea.id === "spring" || sea.id === "vappu" ? clamp01((-temp - 2) / 6) * (1 - afternoon) * sm((12 - hour) / 3) : 0;
+  wx.ice = sea.id === "spring" || sea.id === "vappu" ? clamp01((-temp - 2) / 6) * (1 - afternoon) * smooth01((12 - hour) / 3) : 0;
   wx.powder = kind === "blizzard" ? k : kind === "powder" ? wx.k : 0;
   wxPowderU.value = wx.powder;
   wxBareU.value = 1 - sea.snowCover;
@@ -230,7 +229,7 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   if (liveWx.data && liveWx.blend > 0) temp = lerp(temp, liveWx.data.tempC, liveWx.blend);
   if (kind === "cold") temp = lerp(temp, -30 - 3 * Math.cos(((hour - 14) / 24) * Math.PI * 2), k);
   if (kind === "blizzard") temp = lerp(temp, -7, k);
-  if (kind === "bluebird") temp = lerp(temp, -11 + 3 * sm((hour - 10) / 4), k);
+  if (kind === "bluebird") temp = lerp(temp, -11 + 3 * smooth01((hour - 10) / 4), k);
   wx.tempC = temp;
 
   blendAmbient(w, kind, k, live, now);

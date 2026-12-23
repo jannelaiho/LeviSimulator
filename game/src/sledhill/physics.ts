@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import { bumpAt, onLanes, runoutAt, sOf, uOf, BANK_S, RUNOUT_U0, RUNOUT_U1 } from "./site";
 import { SLED_R } from "./proto";
+import { angleDiff as angDiff } from "../math.ts";
 
 export type SledKind = 0 | 1;
 export const TOBOGGAN: SledKind = 0;
@@ -56,7 +57,7 @@ export interface SledEvents {
 const G = 9.81;
 const N = new Vector3(0, 1, 0);
 const P = new Vector3();
-export const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+export { angDiff };
 
 export function newSled(kind: SledKind, x: number, y: number, z: number, heading: number): Sled {
   return { kind, x, y, z, vx: 0, vy: 0, vz: 0, heading, spin: heading, spinRate: 0, grounded: true, air: 0 };

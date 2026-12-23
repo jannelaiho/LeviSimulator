@@ -346,7 +346,7 @@ export class SnowballGlue {
       minor: true,
       label: (s) => (this.canScoop(s) ? "" : null),
       holdLabel: (s) => (this.canScoop(s) && !TOUCH ? "Scoop a snowball" : null),
-      // a tap on open snow is not a scoop (it reaches whatever else E has here); hold E scoops,
+      // on desktop a tap on open snow is not a scoop, it reaches whatever else E has here; holding scoops
       run: (s) => (TOUCH ? this.startScoop(s, false, false) : false),
       hold: (s) => void this.startScoop(s, false, true),
       release: () => this.release(),

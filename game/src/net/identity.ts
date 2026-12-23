@@ -3,6 +3,7 @@ import type { Look } from "../npc/rig";
 import { cleanNick, type WireLook } from "./protocol";
 import { wireExtras } from "../profiles/look";
 import { SHIRT_BIT, shirtLook } from "../npc/shirt";
+import { pick } from "../math.ts";
 
 const KEY = "levisim.net.v1";
 
@@ -52,8 +53,7 @@ const NOUN = [
 ];
 
 export function randomNick(): string {
-  const r = (a: string[]) => a[Math.floor(Math.random() * a.length)];
-  return `${r(ADJ)}${r(NOUN)}${Math.floor(Math.random() * 90) + 10}`.slice(0, 16);
+  return `${pick(ADJ)}${pick(NOUN)}${Math.floor(Math.random() * 90) + 10}`.slice(0, 16);
 }
 
 const JACKETS = [0xe8412c, 0xff7a1a, 0xffd23a, 0x2fb3e8, 0x1d5fd6, 0x3ac46a, 0xc42a7a, 0x7a3ad6, 0xf2f2f2, 0x16a6a0, 0xff4f8b, 0x9bd93a, 0xff5a1f, 0x1b1e24];
@@ -63,9 +63,16 @@ const GEAR = [0xf2f2f2, 0x111111, 0xe63946, 0xffd166, 0x06d6a0, 0x118ab2, 0xff7b
 export const SKINS = [0xf3d2bd, 0xeac0a2, 0xdca587, 0xc68863, 0xa8704c, 0x7d4f33, 0xf6dccb];
 
 export function randomLook(): WireLook {
-  const r = (a: number[]) => a[Math.floor(Math.random() * a.length)];
-  const jacket = r(JACKETS);
-  return [jacket, r(PANTS), r(HATS), Math.random() < 0.5 ? jacket : r(HATS), r(GEAR), Math.floor(Math.random() * SKINS.length), Math.random() < 0.7 ? 0 : 1];
+  const jacket = pick(JACKETS);
+  return [
+    jacket,
+    pick(PANTS),
+    pick(HATS),
+    Math.random() < 0.5 ? jacket : pick(HATS),
+    pick(GEAR),
+    Math.floor(Math.random() * SKINS.length),
+    Math.random() < 0.7 ? 0 : 1,
+  ];
 }
 
 const col = (n: number) => new THREE.Color(n);

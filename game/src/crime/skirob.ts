@@ -17,6 +17,7 @@ import { addHoldVariant } from "./holdVariant";
 import { TOUCH } from "../ui/device";
 import type { EquipSlot, Wheels } from "../player/wheels";
 import { SKIS_KEY } from "../sim/keyNames";
+import { pick } from "../math.ts";
 
 export interface SkiRobDeps {
   npcs: NpcSystem;
@@ -77,7 +78,6 @@ const LUNGE_M = 2.6;
 
 let seq = 0;
 const rnd = (): number => api.force ?? Math.random();
-const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
 export const api = {
   force: null as number | null,

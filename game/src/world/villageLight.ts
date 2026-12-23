@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { smooth } from "../math.ts";
 
 const RESOLUTION = 1024;
 const SPAN = 512;
@@ -12,8 +13,6 @@ export function makeVillageLightUniforms(enabled: { value: number }) {
 }
 
 export type VillageLightUniforms = ReturnType<typeof makeVillageLightUniforms>;
-
-const smooth = (t: number) => t * t * (3 - 2 * t);
 
 const darkTexture = () => {
   const tex = new THREE.DataTexture(new Uint8Array(4), 1, 1);

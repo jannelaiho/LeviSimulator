@@ -3,6 +3,7 @@ import type { Body, Ctx } from "./common";
 import type { Pose, SmokePose } from "./rig";
 import { cigTips } from "./smokeTips";
 import { sampleWind } from "../render/wind";
+import { smooth } from "../math.ts";
 
 const NEVER = new Set(["police", "patrol", "bouncer", "instructor", "liftop", "kid", "bartender", "driver", "reindeer", "bear", "moose", "dog", "game"]);
 const MORE = new Set(["partier", "drunk"]);
@@ -72,7 +73,6 @@ export function smokingPose(b: Body, t: number): number {
 
 export const smokeClock = { t: 0 };
 export const smokeBudget = { cap: 8, used: 0 };
-const ss = (k: number) => k * k * (3 - 2 * k);
 
 export function smokeOverlay(b: Body, pose: Pose, c: Ctx, lod: number): boolean {
   smokeClock.t = c.time;
@@ -86,18 +86,18 @@ export function smokeOverlay(b: Body, pose: Pose, c: Ctx, lod: number): boolean 
     puff = 0,
     flick = 0;
   if (s.u < 1.5) {
-    k = ss(Math.min(1, s.u / 0.5));
+    k = smooth(Math.min(1, s.u / 0.5));
     level = 1.8;
   } else if (s.u > s.D - 1.6) {
     k = 0;
     flick = Math.min(1, (s.u - (s.D - 1.6)) / 0.5);
   } else {
     const w = (s.u - 1.5) % s.I;
-    if (w < 0.6) k = ss(w / 0.6);
+    if (w < 0.6) k = smooth(w / 0.6);
     else if (w < 1.8) {
       k = 1;
       level = 2.2;
-    } else if (w < 2.4) k = 1 - ss((w - 1.8) / 0.6);
+    } else if (w < 2.4) k = 1 - smooth((w - 1.8) / 0.6);
     if (w > 2.2 && w < 3.8) puff = 1 - Math.abs(w - 3) / 0.8;
     const n = Math.floor((s.u - 1.5) / s.I);
     if (smokeForce.b === b ? smokeForce.flick : hash(s.seed + n * 0.37) < 0.35) {

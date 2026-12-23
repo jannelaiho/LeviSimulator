@@ -5,6 +5,7 @@ import { CHOP_EMOTE, chopPose } from "../hut/pose";
 import { COLD_EMOTE, thermometerPose } from "../coldspot/pose";
 import { isListening, listenPose } from "../cutscene/listen";
 import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../../../places/levi/content/tours/pose"; // wire-only ids 13 / 14: on a dog sled, a passenger on a tour
+import { clamp, smooth } from "../math.ts";
 
 export interface EmoteDef {
   id: number;
@@ -168,9 +169,6 @@ export function emoteDef(id: number): EmoteDef | null {
 
 export const emoteToBits = (id: number): number => (id > 15 ? EMOTE_EXT_BIT | (((id - 16) & 15) << EMOTE_SHIFT) : (id & 15) << EMOTE_SHIFT);
 export const emoteFromBits = (flags: number): number => ((flags & EMOTE_MASK) >>> EMOTE_SHIFT) + (flags & EMOTE_EXT_BIT ? 16 : 0);
-
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export function buskPose(p: Pose, at: number): void {
   p.shL = p.shR = 1.0 + 0.25 * Math.sin(at * 3);

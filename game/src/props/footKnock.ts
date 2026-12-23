@@ -20,6 +20,7 @@ import type { WayWorld } from "../world/wayFree";
 import { RoundSolids } from "../world/thinSolids";
 import type { SnowballGlue } from "../snowball";
 import type { BuiltForts } from "../snowfort/builtForts";
+import { pick } from "../math.ts";
 
 interface FootSpec {
   need: number;
@@ -77,7 +78,6 @@ const OUCH = [
 ];
 const HEAD_LINE = ["The head rolls off. The body stands there, judging you.", "One punch, one headless snowman. Cold."];
 
-const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const NEAR: Knockable[] = [];
 const HALF: Knockable[] = [];
 const HEADLESS_H = 1.2;

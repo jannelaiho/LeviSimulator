@@ -1,5 +1,6 @@
 import type { Path } from "../events/path";
 import { TIME_SCALE } from "../sim/timeScale";
+import { clamp } from "../math.ts";
 
 export const TEAM_SIZE = 6;
 export const RUN_REACH = 170;
@@ -11,8 +12,6 @@ const ROW_GAP = 2.3;
 const ROW_SIDE = 0.55;
 
 export const realSecs = (gameMinutes: number): number => gameMinutes / TIME_SCALE;
-
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 export function runDistance(t: number, len: number): number {
   const end = Math.max(len, TIRE_SECS + SETTLE_SECS + 1);

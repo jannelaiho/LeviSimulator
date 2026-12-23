@@ -28,6 +28,7 @@ import { renderFeedback } from "../feedback/form";
 import { codeValid, GIFT_IDS, giftEligible } from "../gift/gift";
 import { CloudSync } from "../cloudsave/sync";
 import { refreshTodayLines } from "../menu/todayLines";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 
 export interface Carry {
   read(id: string): unknown;
@@ -52,8 +53,6 @@ export interface ProfilesOptions {
   watchIntro?: () => void;
   hotel?: { name: string; block: (save: string) => string | null; start: () => void };
 }
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export class Profiles {
   readonly store = new CharStore();
@@ -360,11 +359,11 @@ export class Profiles {
         const on = act?.id === c.id;
         const nm =
           this.renaming === c.id
-            ? `<input class="pf-rename" data-rename="${c.id}" maxlength="16" value="${esc(c.name)}" spellcheck="false">`
-            : `<div class="nm">${esc(c.name)}</div>`;
-        const card = `<button class="pf-card ${on ? "on" : ""}" data-c="${c.id}" aria-pressed="${on}"><img alt="" src="${this.portrait(c)}">${nm}<div class="sub">${esc(this.summary(c))}</div></button>`;
+            ? `<input class="pf-rename" data-rename="${c.id}" maxlength="16" value="${escapeHtml(c.name)}" spellcheck="false">`
+            : `<div class="nm">${escapeHtml(c.name)}</div>`;
+        const card = `<button class="pf-card ${on ? "on" : ""}" data-c="${c.id}" aria-pressed="${on}"><img alt="" src="${this.portrait(c)}">${nm}<div class="sub">${escapeHtml(this.summary(c))}</div></button>`;
         const more = on
-          ? `<button class="pf-more ${this.menuOpen ? "open" : ""}" data-k="menu" aria-label="Manage ${esc(c.name)}" aria-haspopup="menu" aria-expanded="${this.menuOpen}" title="Manage character">⋯</button>`
+          ? `<button class="pf-more ${this.menuOpen ? "open" : ""}" data-k="menu" aria-label="Manage ${escapeHtml(c.name)}" aria-haspopup="menu" aria-expanded="${this.menuOpen}" title="Manage character">⋯</button>`
           : "";
         return `<div class="pf-slot ${on ? "on" : ""}">${card}${more}${on && this.menuOpen ? this.menuHtml(c, hasSave) : ""}</div>`;
       })
@@ -374,22 +373,22 @@ export class Profiles {
         ? `<div class="pf-slot pf-add"><button class="pf-card add" data-k="new"><span class="plus">+</span>New character<small>${list.length}/${MAX_CHARS} slots</small></button><button class="pf-link" data-k="import">or import a code</button></div>`
         : "";
     const acts = act
-      ? `<button class="btn primary pf-play" data-k="play"><span class="tri"></span>${hasSave ? `Continue as ${esc(act.name)}` : `Play as ${esc(act.name)}`}</button>`
+      ? `<button class="btn primary pf-play" data-k="play"><span class="tri"></span>${hasSave ? `Continue as ${escapeHtml(act.name)}` : `Play as ${escapeHtml(act.name)}`}</button>`
       : `<button class="btn primary pf-play" data-k="new"><span class="plus">+</span>Create character</button><button class="pf-link" data-k="import">or import a code</button>`;
     const first = !list.length ? `<div class="pf-first">Pick a name and a jacket. Everything else you earn on the slopes and in the bars.</div>` : "";
     const split = this.store.migrated ? [] : (this.cloud?.untold() ?? []);
     this.toldCodes = split.map((c) => c.id);
     const migrated = this.store.migrated
-      ? `<div class="pf-note">Your earlier trip is now the character “${esc(list[0]?.name ?? "")}”. Nothing was lost.</div>`
+      ? `<div class="pf-note">Your earlier trip is now the character “${escapeHtml(list[0]?.name ?? "")}”. Nothing was lost.</div>`
       : split
           .map(
             (c) =>
-              `<div class="pf-note">${esc(c.name)} was also played on another device. This device's progress now has its own recovery code (Save code in the ⋯ menu); the old code keeps the other device's.</div>`,
+              `<div class="pf-note">${escapeHtml(c.name)} was also played on another device. This device's progress now has its own recovery code (Save code in the ⋯ menu); the old code keeps the other device's.</div>`,
           )
           .join("");
     this.box.classList.toggle("pf-empty", !list.length);
     const intro = this.o.watchIntro ? `<button class="pf-link pf-intro" data-k="intro">Watch the intro <kbd>I</kbd></button>` : "";
-    const extra = this.links.map((l, i) => `<button class="pf-link pf-x" data-x="${i}">${esc(l.label)} <kbd>${l.key}</kbd></button>`).join("");
+    const extra = this.links.map((l, i) => `<button class="pf-link pf-x" data-x="${i}">${escapeHtml(l.label)} <kbd>${l.key}</kbd></button>`).join("");
     const side = `${this.hotelHtml()}${intro}${extra}`;
     const row = list.length ? `<div class="pf-row">${cards}${add}${side ? `<div class="pf-side">${side}</div>` : ""}</div>` : first;
     this.box.innerHTML = `${row}<div class="pf-acts">${acts}<span class="pf-online"></span>${list.length ? "" : intro + extra}</div>${migrated}`;
@@ -531,7 +530,7 @@ export class Profiles {
   }
 
   private menuHtml(c: CharMeta, hasSave: boolean): string {
-    const nm = esc(c.name);
+    const nm = escapeHtml(c.name);
     let body: string;
     if (this.confirm === "del")
       body = `<div class="pf-confirm"><b>Delete ${nm}?</b><span>Their trip, skills and outfits are gone for good. Save a code first if unsure.</span>
@@ -574,8 +573,8 @@ export class Profiles {
     if (!h || !save) return "";
     const why = h.block(save);
     return why
-      ? `<button class="pf-link pf-hotel" data-k="hotel" disabled>Start at ${esc(h.name)} <small>${esc(why)}</small></button>`
-      : `<button class="pf-link pf-hotel" data-k="hotel">Start at ${esc(h.name)} <kbd>K</kbd></button>`;
+      ? `<button class="pf-link pf-hotel" data-k="hotel" disabled>Start at ${escapeHtml(h.name)} <small>${escapeHtml(why)}</small></button>`
+      : `<button class="pf-link pf-hotel" data-k="hotel">Start at ${escapeHtml(h.name)} <kbd>K</kbd></button>`;
   }
 
   private startAtHotel(): boolean {
@@ -828,8 +827,8 @@ export class Profiles {
     const rewards = REWARDS.map((r) => {
       const got = p.unlocked.includes(r.id);
       return got
-        ? `<div class="rw"><span class="n">${esc(r.name)}</span><button data-wear="${r.id}" class="${wear.includes(r.id) ? "" : "off"}">${wear.includes(r.id) ? "Wearing" : "Wear"}</button></div>`
-        : `<div class="rw locked"><span class="n">${esc(r.name)}</span><span>${esc(r.need)}</span></div>`;
+        ? `<div class="rw"><span class="n">${escapeHtml(r.name)}</span><button data-wear="${r.id}" class="${wear.includes(r.id) ? "" : "off"}">${wear.includes(r.id) ? "Wearing" : "Wear"}</button></div>`
+        : `<div class="rw locked"><span class="n">${escapeHtml(r.name)}</span><span>${escapeHtml(r.need)}</span></div>`;
     }).join("");
     const q = (s as SimState & { quests?: { total?: number } }).quests?.total ?? 0;
     const st = styleOf(s);

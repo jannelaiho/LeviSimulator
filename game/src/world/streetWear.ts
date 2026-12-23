@@ -1,5 +1,6 @@
 import type { Pt } from "../types";
 import { place } from "../place/index.ts";
+import { smoothstep } from "../math.ts";
 
 export const WEAR_RES = 1024;
 export const WEAR_RES_LOW = 512;
@@ -16,11 +17,7 @@ export function hash01(s: string): number {
   return ((h >>> 0) % 10007) / 10007;
 }
 
-export function smoothstep(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
+export { smoothstep };
 export function wearPixel(x: number, z: number, res: number): [number, number] {
   const s = res / WEAR_SIZE;
   return [(x - WEAR_X0) * s, (z - WEAR_Z0) * s];

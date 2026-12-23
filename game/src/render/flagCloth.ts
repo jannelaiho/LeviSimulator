@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { sampleWind } from "./wind";
+import { smoothstep } from "../math.ts";
 
 export const FLAG_HIDE_MAX = 8;
 
@@ -232,10 +233,6 @@ const noiseF = (x: number) => {
     fr = x - i;
   return hashF(i) + (hashF(i + 1) - hashF(i)) * fr * fr * (3 - 2 * fr);
 };
-const sstep = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 export function worldFlagPh(x: number, z: number): number {
   const v = x * 0.1731 + z * 0.2913;
   return v - Math.floor(v);
@@ -254,7 +251,7 @@ export function flagClothCPU(u: number, v: number, L: number, ph: number, Ph: TH
     dz = W.x * Math.sin(sw) + W.y * Math.cos(sw);
   const droop = Math.min(1.42 + (0.05 - 1.42) * fly + (0.1 + (0.07 - 0.1) * fly) * s, 1.5);
   const k = 6.9115 / L;
-  const a = L * s * (0.012 + 0.075 * sstep(0.05, 0.6, fly));
+  const a = L * s * (0.012 + 0.075 * smoothstep(0.05, 0.6, fly));
   const p0 = ph * 6.2832 + 2 * noiseF(t * 0.15 + ph * 7);
   const wave = a * (Math.sin(k * u - Ph.x + p0 + v * 1.7) + 0.35 * Math.sin(2.3 * k * u - Ph.y + p0 * 1.9 - v * 2.3));
   const along = u * Math.cos(droop) * (1 - 0.06 * s * fly);

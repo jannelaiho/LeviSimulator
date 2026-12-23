@@ -1,6 +1,7 @@
 import { Matrix4, type Vector3 } from "three";
 import { BONE, type BeastData } from "./data";
 import { newBeastPose, resetBeastPose, solveBeast, type BeastPose } from "./pose";
+import { clamp } from "../../math.ts";
 
 export interface DogPose extends BeastPose {
   /** How far each foot is laid back flat on the ground, in radians, as when a dog sits. */
@@ -23,7 +24,6 @@ const ROLL = new Matrix4();
 const LIFT = 0.36;
 const SLIDE = 0.07;
 const PAD = 0.03;
-const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 const lean = (from: Vector3, to: Vector3): number => Math.atan2(from.z - to.z, from.y - to.y);
 const span = (a: Vector3, b: Vector3): number => Math.hypot(a.y - b.y, a.z - b.z);
 const corner = (near: number, d: number, far: number): number => Math.acos(clamp((near * near + d * d - far * far) / (2 * near * d), -1, 1));

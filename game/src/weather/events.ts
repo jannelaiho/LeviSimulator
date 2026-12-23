@@ -4,6 +4,7 @@ import { hash01 } from "../npc/rng";
 import type { SeasonId } from "../season/calendar";
 import { clock, sunRises, sunSets } from "../season/firstSunrise";
 import { sunDay } from "../season/sunDay";
+import { smooth01 } from "../math.ts";
 
 export type WxKind = "blizzard" | "cold" | "bluebird";
 export type WxPhase = "warning" | "on" | "easing" | "powder";
@@ -76,15 +77,13 @@ const DAWN_H = 7;
 /** The real sky over Levi is mostly overcast, so every third night clears whatever it does. `day` is the one it begins on. */
 export const isStillNight = (day: number): boolean => day % STILL_EVERY === 0;
 
-const sm = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-
 /** 1 while a still, clear night lasts, 0 on other nights and by day. */
 export function stillNight(now: number): number {
   const night = nightOf(now);
   if (!isStillNight(night)) return 0;
   const dusk = (night - 1) * 1440 + STILL_FROM_H * 60 - DUSK_MIN;
   const dawn = night * 1440 + DAWN_H * 60;
-  return sm((now - dusk) / DUSK_MIN) * (1 - sm((now - dawn) / 60));
+  return smooth01((now - dusk) / DUSK_MIN) * (1 - smooth01((now - dawn) / 60));
 }
 
 export function eventAt(now: number, season: SeasonId | null, forced: WxEvent | null = null): { ev: WxEvent; phase: WxPhase; k: number } | null {
@@ -94,10 +93,10 @@ export function eventAt(now: number, season: SeasonId | null, forced: WxEvent | 
     if (!ev) continue;
     if (now >= ev.warn && now < ev.start) return { ev, phase: "warning", k: 0 };
     if (now >= ev.start && now < ev.end) {
-      const k = sm((now - ev.start) / RAMP) * sm((ev.end - now) / RAMP);
+      const k = smooth01((now - ev.start) / RAMP) * smooth01((ev.end - now) / RAMP);
       return { ev, phase: now > ev.end - RAMP ? "easing" : "on", k };
     }
-    if (ev.kind === "blizzard" && now >= ev.end && now < ev.powderEnd) return { ev, phase: "powder", k: 1 - sm((now - (ev.powderEnd - 60)) / 60) };
+    if (ev.kind === "blizzard" && now >= ev.end && now < ev.powderEnd) return { ev, phase: "powder", k: 1 - smooth01((now - (ev.powderEnd - 60)) / 60) };
   }
   return null;
 }

@@ -1,6 +1,7 @@
 import type { HandPose, Pose } from "../npc/rig";
 import { bitesOf, drinkTilt, heldAt, type Act, type DrinkTilt } from "./timing";
 import { VESSEL } from "./proto";
+import { clamp } from "../math.ts";
 
 interface Arm {
   sh: number;
@@ -17,7 +18,6 @@ const _rest: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
 const _a: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
 const _tilt: DrinkTilt = { tilt: 0, head: 0 };
 
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const smooth = (t: number) => {
   const x = clamp(t, 0, 1);
   return x * x * (3 - 2 * x);

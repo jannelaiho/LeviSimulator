@@ -94,7 +94,7 @@ export function available(key: ActionKey, s: SimState): Avail[] {
     if (a.blocks) break;
   }
   if (key === "E" && actions.some((a) => a.mutesPeople?.(s))) for (let i = out.length - 1; i >= 0; i--) if (isPerson(out[i].a.id)) out.splice(i, 1);
-  // a silent action that only has a hold variant (dig out / brush a snowy car) never outranks a labelled
+  // a hold-only action with no label never outranks a labelled real target: a tap does what the prompt shows
   if (TOUCH && key === "E" && out.length > 1 && out[0].label === "" && out.some((e) => e.label && !e.a.minor)) {
     const silent = out.filter((e) => e.label === "" && !!e.a.hold);
     if (silent.length) {
@@ -411,7 +411,7 @@ function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: b
     }
   }
   challenger = null;
-  // nothing was showing: a new prompt must be there APPEAR_S first (one-frame blips at radius edges stay hidden;
+  // nothing was showing: a new prompt must be there APPEAR_S first, or radius edges blink; press() still runs it meanwhile
   const wasShowing = !!cur && cur.room === room && list.some((q) => q.a === cur.e.a && shows(q, s));
   if (top && !wasShowing && (!cur || cur.room === room) && shows(top, s)) {
     if (!appear || appear.a !== top.a) appear = { a: top.a, since: now };

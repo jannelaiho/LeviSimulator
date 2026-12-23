@@ -1,3 +1,5 @@
+import { clamp } from "../math.ts";
+
 /** seconds for the rotors to reach flying speed from a standstill, and to stop again */
 export const SPOOL_S = 5;
 export const SPOOL_DOWN_S = 7;
@@ -63,7 +65,6 @@ export function newFlight(x: number, y: number, z: number, yaw: number): Flight 
   return { x, y, z, yaw, vx: 0, vy: 0, vz: 0, yawRate: 0, pitch: 0, roll: 0, rpm: 0, landed: true };
 }
 
-const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 const ease = (k: number, dt: number): number => 1 - Math.exp(-k * dt);
 
 /** forward speed along the heading (negative when backing), metres per second */

@@ -45,6 +45,7 @@ import { inSpot, outdoorCounter, scratchSpot, SPOT_SLACK, spotDistance } from ".
 import { remoteSki, shotSkiPose, skiTip, type SkiPoseState } from "./shotskiPose";
 import { SHOTSKI_QID, wireToYaw, yawToWire } from "../net/protocol";
 import type { ListenQuest } from "../net/questListeners";
+import { smoothstep, wrapAngle } from "../math.ts";
 
 interface NetLike {
   selfId: number;
@@ -124,10 +125,6 @@ interface ViewData {
 
 const _barSpot = scratchSpot("counter");
 const now = () => performance.now() / 1000;
-const sm = (a: number, b: number, x: number) => {
-  const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return u * u * (3 - 2 * u);
-};
 const JOIN_ON = true;
 const WALK = 1.35;
 const SKI_FWD = 0.32;
@@ -791,7 +788,7 @@ export class ShotSkiGlue {
     m.group.visible = show;
     if (!show) return;
     const age = v.local ? (v.phase === "gather" ? v.t : 99) : now() - d.born;
-    const k = sm(0.2, 1.3, age);
+    const k = smoothstep(0.2, 1.3, age);
     const fx = -Math.sin(v.yaw),
       fz = -Math.cos(v.yaw);
     const ex = v.x + fx * SKI_FWD,
@@ -800,7 +797,7 @@ export class ShotSkiGlue {
     const cx = from.x + (ex - from.x) * k,
       cz = from.z + (ez - from.z) * k;
     const tip = skiTip(v.phase, v.t);
-    const lower = v.phase === "after" ? sm(0.9, 1.8, v.t) : 0;
+    const lower = v.phase === "after" ? smoothstep(0.9, 1.8, v.t) : 0;
     m.group.position.set(cx - fx * 0.1 * tip, this.floorY(v) + SKI_Y - 0.12 * (1 - k) + 0.26 * tip - 0.18 * lower, cz - fz * 0.1 * tip);
     m.group.rotation.set(0, v.yaw, 0);
     m.tilt.rotation.x = 1.05 * tip;
@@ -1237,13 +1234,12 @@ export class ShotSkiGlue {
     const rig = this.o.rig;
     if (!rig || dt <= 0) return;
     const on = !!run && (run.phase === "count" || run.phase === "after");
-    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
     if (on && run) {
       if (!this.cam) this.cam = { yaw: rig.yaw, pitch: rig.pitch, dist: rig.dist, follow: rig.autoFollow };
       rig.autoFollow = false;
       const side = run.me < run.slots / 2 - 0.5 ? 1 : -1;
       const k = 1 - Math.exp(-3.2 * dt);
-      rig.yaw += wrap(run.yaw + side * 0.45 - rig.yaw) * k;
+      rig.yaw += wrapAngle(run.yaw + side * 0.45 - rig.yaw) * k;
       rig.dist += ((s.interior ? 3.2 : 4.4) - rig.dist) * k;
       rig.pitch += (0.3 - rig.pitch) * k;
     } else if (this.cam) {
@@ -1254,7 +1250,7 @@ export class ShotSkiGlue {
         return;
       }
       const k = 1 - Math.exp(-4 * dt);
-      const dy = wrap(c.yaw - rig.yaw);
+      const dy = wrapAngle(c.yaw - rig.yaw);
       rig.yaw += dy * k;
       rig.dist += (c.dist - rig.dist) * k;
       rig.pitch += (c.pitch - rig.pitch) * k;

@@ -1,6 +1,7 @@
 import { idlePose } from "../npc/anim";
 import type { Pose } from "../npc/rig";
 import { GO_T, SKI_AFTER, SKI_BEAT, SKI_READY, SKI_TIP_END } from "../sim/shotski";
+import { smoothstep } from "../math.ts";
 
 export interface SkiPoseState {
   phase: "gather" | "count" | "after";
@@ -10,20 +11,15 @@ export interface SkiPoseState {
   seed: number;
 }
 
-const sm = (a: number, b: number, x: number) => {
-  const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return u * u * (3 - 2 * u);
-};
-
 export function skiTip(phase: SkiPoseState["phase"], t: number): number {
   if (phase === "gather") return 0;
   if (phase === "after") return 0;
-  return sm(GO_T - 0.25, GO_T + 0.12, t) * (1 - sm(SKI_TIP_END - 0.55, SKI_TIP_END, t));
+  return smoothstep(GO_T - 0.25, GO_T + 0.12, t) * (1 - smoothstep(SKI_TIP_END - 0.55, SKI_TIP_END, t));
 }
 
 export function shotSkiPose(p: Pose, s: SkiPoseState, time: number): Pose {
   idlePose(p, time, 0, s.seed);
-  const grip = s.phase === "after" ? 1 - sm(0.6, 1.4, s.t) : 1;
+  const grip = s.phase === "after" ? 1 - smoothstep(0.6, 1.4, s.t) : 1;
   const lift = skiTip(s.phase, s.t);
   const sh = 0.62 + 0.75 * lift;
   const el = 1.25 + 0.5 * lift;
@@ -40,13 +36,13 @@ export function shotSkiPose(p: Pose, s: SkiPoseState, time: number): Pose {
   p.headYaw *= 0.3;
   if (s.phase === "count") {
     const at = GO_T + (s.out === 1 ? 0 : s.off);
-    const head = sm(at - 0.15, at + 0.15, s.t) * (1 - sm(at + 0.75, at + 1.1, s.t));
+    const head = smoothstep(at - 0.15, at + 0.15, s.t) * (1 - smoothstep(at + 0.75, at + 1.1, s.t));
     p.headPitch = p.headPitch * (1 - head) - 0.7 * head;
     p.torsoPitch = -0.14 * head;
     p.crouch = Math.max(p.crouch, 0.02);
     if (s.t > SKI_READY && s.t < GO_T - 0.2) p.crouch += 0.015 * Math.max(0, Math.sin(((s.t - SKI_READY) * Math.PI * 2) / SKI_BEAT));
   } else if (s.phase === "after") {
-    const k = 1 - sm(SKI_AFTER - 0.8, SKI_AFTER, s.t);
+    const k = 1 - smoothstep(SKI_AFTER - 0.8, SKI_AFTER, s.t);
     if (s.out === 1) {
       p.expr = 2;
       p.headPitch = -0.1 * k;

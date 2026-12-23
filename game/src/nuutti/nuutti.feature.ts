@@ -46,6 +46,7 @@ import {
   takeLeftover,
 } from "./rules";
 import { NUUTTI_QID, validNuutti, WORN_EVERY_S, WORN_KEEP_S } from "./wire";
+import { pick } from "../math.ts";
 
 declare module "../features/context" {
   interface Handles {
@@ -92,8 +93,6 @@ function dress(goat: number): (l: Look) => void {
   };
 }
 const DRESS = BUILD.map((_, i) => dress(i));
-
-const pick = <T>(lines: readonly T[]): T => lines[Math.floor(Math.random() * lines.length)];
 
 export class NuuttiGoats {
   evening: NuuttiState | null = null;

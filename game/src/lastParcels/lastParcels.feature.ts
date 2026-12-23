@@ -37,6 +37,7 @@ import {
   waitsForSharedClock,
 } from "./rules";
 import { isHome, lanternSpots } from "./spots";
+import { pick } from "../math.ts";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -58,8 +59,6 @@ const LANTERN_VILLAGE_M = 420;
 const DRUNK = 0.7;
 const SLED_GONE_M = 80;
 const _free = new THREE.Vector3();
-
-const pickLine = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)];
 
 export class LastParcels {
   round: Round | null = null;
@@ -195,7 +194,7 @@ export class LastParcels {
       this.hush -= dt;
       if (this.hush <= 0 && !this.waiting && onFoot(s) && Math.hypot(s.player.x - h.x, s.player.z - h.z) < TALK_M) {
         this.hush = TALK_EVERY_S;
-        this.say(pickLine(this.finished ? LINES.after : LINES.sit), h.x, h.z, "Joulupukki");
+        this.say(pick(this.finished ? LINES.after : LINES.sit), h.x, h.z, "Joulupukki");
       }
     }
     this.actors.end();
@@ -304,7 +303,7 @@ export class LastParcels {
     if (!this.round) return;
     if (unseen) this.round.unseen++;
     this.sound("door", d);
-    this.say(pickLine(unseen ? LINES.unseen : LINES.seen), d.x, d.z, "Child");
+    this.say(pick(unseen ? LINES.unseen : LINES.seen), d.x, d.z, "Child");
     if (this.allDelivered) this.finish(s);
     else this.save(s);
   }

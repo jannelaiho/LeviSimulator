@@ -87,8 +87,6 @@ src/daily/cash.ts exports: DAILY_CASH
 src/daily/clock.ts exports: helsinki
 src/daily/gen.ts exports: EPOCH
 src/daily/index.ts exports: BUILD_FLAGS
-src/daily/index.ts exports: RIDE_OFF
-src/daily/index.ts exports: RIDE_THROWN
 src/daily/index.ts exports: rewardLine
 src/daily/templates.ts exports: TEMPLATES
 src/daily/templates.ts types: FlagKey

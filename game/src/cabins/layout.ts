@@ -54,7 +54,10 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
   l.openings[l.openings.length - 1].swing = 1;
   l.prop("lauteet", (SX0 + SX1) / 2, SZ0 + 0.55, { w: SX1 - SX0, d: 1.1 });
   l.solid((SX0 + SX1) / 2, SZ0 + 0.55, SX1 - SX0, 1.1);
-  for (const off of [0, -BENCH_STEP, BENCH_STEP]) l.seat((SX0 + SX1) / 2 + off, SZ0 + 0.45, PI, 0.95, "bench");
+  for (const [i, off] of [0, -BENCH_STEP, BENCH_STEP].entries()) {
+    const seat = l.seat((SX0 + SX1) / 2 + off, SZ0 + 0.37, PI, 0.95, "bench");
+    Object.assign(l.seats[seat], { feet: 0.46, lauteet: i });
+  }
   const kx = SX1 - 0.5,
     kz = SZ1 - 0.5;
   l.prop("kiuas", kx, kz, {});

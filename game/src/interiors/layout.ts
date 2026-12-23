@@ -279,7 +279,7 @@ function barTables(c: BarCtx): void {
         l.solid(x, tz + s * 0.68, len, 0.3);
         for (let k = 0; k < 3; k++)
           l.seatNpc(
-            x - len / 2 + 0.45 + k * ((len - 0.9) / 2),
+            x - len / 2 + 0.6 + k * ((len - 1.2) / 2),
             tz + s * 0.68,
             s > 0 ? 0 : PI,
             0.45,
@@ -907,8 +907,10 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.solid((sx0 + sx1) / 2, sz0 + 0.85, sx1 - sx0, 1.7);
   for (let i = 0; i < 3; i++) {
     const x = sx0 + 0.8 + i * 1.3;
-    l.seatNpc(x, sz0 + 0.55, PI, 0.95, "bench", 0.2 + i * 0.25, "sauna-goer", "sauna", "towel");
-    l.seatNpc(x + 0.5, sz0 + 1.45, PI, 0.45, "bench", 0.5 + i * 0.15, "sauna-goer", "sauna", "towel");
+    const upper = l.seatNpc(x, sz0 + 0.8, PI, 0.95, "bench", 0.2 + i * 0.25, "sauna-goer", "sauna", "towel");
+    const lower = l.seatNpc(x + 0.5, sz0 + 1.7, PI, 0.45, "bench", 0.5 + i * 0.15, "sauna-goer", "sauna", "towel");
+    Object.assign(l.seats[upper], { feet: 0.46, lauteet: i });
+    l.seats[lower].lauteet = (i + 1) % 3;
   }
   const kx = sx0 + 0.6,
     kz = sz1 - 0.7;

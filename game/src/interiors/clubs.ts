@@ -308,8 +308,8 @@ const techno: Builder = (inp, r, seed) => {
     l.prop("vipBooth", x, z, { y: gh, yaw: FACE.east, c: i ? "#1a1a1a" : "#2a0a14" });
     for (let k = 0; k < 3; k++) {
       const sz = z - 0.8 + k * 0.8;
-      l.seat(W / 2 - 0.65, sz, FACE.east, gh + 0.45, "sofa");
-      l.spot(W / 2 - 0.65, sz, FACE.east, "sit", 0.12 + r.next() * 0.6, "VIP", { seat: l.seats.length - 1, outfit: "glam", y: gh });
+      l.seat(W / 2 - 0.75, sz, FACE.east, gh + 0.45, "sofa");
+      l.spot(W / 2 - 0.75, sz, FACE.east, "sit", 0.12 + r.next() * 0.6, "VIP", { seat: l.seats.length - 1, outfit: "glam", y: gh });
     }
     l.solid(W / 2 - 0.65, z, 0.9, 2.6);
     l.solid(x - 0.75, z, 0.8, 0.8);
@@ -322,7 +322,7 @@ const techno: Builder = (inp, r, seed) => {
 
   toilets(l, r, "west", -W / 2, -D / 2 + 0.6, -2.6, -3.6, blk, 6);
   l.prop("bench", -4.0, D / 2 - 0.55, { w: 5.0, yaw: PI, c: "#222" });
-  for (let i = 0; i < 4; i++) l.seatNpc(-5.9 + i * 1.25, D / 2 - 0.6, PI, 0.45, "bench", 0.3 + i * 0.15, "clubber", i % 2 ? "phone" : "sit", blk());
+  for (let i = 0; i < 4; i++) l.seatNpc(-5.9 + i * 1.25, D / 2 - 0.6, FACE.north, 0.45, "bench", 0.3 + i * 0.15, "clubber", "sit", blk());
   l.solid(-4.0, D / 2 - 0.55, 5.0, 0.5);
 
   l.light(0, h - 0.8, -0.5, "#ffffff", 9, 20, "strobe");
@@ -430,7 +430,7 @@ function lodgeLongTable(c: LodgeCtx): void {
     l.solid(tx, tz + s * 0.72, tw, 0.35);
     for (let k = 0; k < 4; k++) {
       const x = tx - tw / 2 + 0.6 + k * 1.15;
-      if ((k + (s > 0 ? 1 : 0)) % 2) l.seatNpc(x, tz + s * 0.8, s > 0 ? 0 : PI, 0.45, "bench", 0.12 + r.next() * 0.7, "skier", "sit", ski());
+      if ((k + (s > 0 ? 1 : 0)) % 2) l.seatNpc(x, tz + s * 0.7, s > 0 ? 0 : PI, 0.45, "bench", 0.12 + r.next() * 0.7, "skier", "sit", ski());
       else l.spot(x, tz + s * 0.72, s > 0 ? 0 : PI, "dance", 0.45 + r.next() * 0.4, "dancer", { y: 0.45, outfit: ski(), dance: r.chance(0.5) ? 0 : 1 });
     }
   }

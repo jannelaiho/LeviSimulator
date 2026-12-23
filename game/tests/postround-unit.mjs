@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
-const { bundleWorld, buildWorld } = await import("./helpers/world.mjs");
+const { bundleWorld } = await import("./helpers/world.mjs");
+const { readVillage } = await import("./helpers/village.mjs");
 const M = await bundleWorld(`
 export { place } from "./src/place/index.ts";
 export { wallsOf } from "./src/npc/walls.ts";
@@ -20,7 +21,7 @@ assert.equal(M.roundSeconds(9 * 60), 0);
 assert.equal(M.roundSeconds(1440 * 3 + 9 * 60 + 30), 60, "half a game hour is a real minute");
 assert.equal(M.roundSeconds(16 * 60), -1, "done for the day");
 
-const { world, town } = buildWorld(M);
+const { world, town } = await readVillage();
 const clear = (x, z) => !M.wallsOf(world).pushOut(x, z, 0.7);
 const { x, z } = M.place.core;
 const houses = M.pickHouses(town.doors, x, z, clear);
@@ -47,7 +48,7 @@ assert.equal(visited.size, 7, "the carrier stands at every door before the day e
 assert.ok(jump < 2, `the way has no jumps (${jump.toFixed(1)} m in half a second)`);
 assert.ok(inWall < 20, `the way goes round the houses (${inWall} half seconds in a wall)`);
 const npcs = { extras: [], root: new M.Group() };
-const post = new M.PostRound({ world: Object.assign(world, { doors: town.doors }), npcs });
+const post = new M.PostRound({ world: { ...world, doors: town.doors }, npcs });
 post.route = route;
 // out of the picture: the crowd draws nobody, and lets go of who has left
 post.actors.draw = () => post.actors.map.forEach((a, key) => a.leaving !== undefined && post.actors.map.delete(key));

@@ -1,6 +1,6 @@
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
-import { buildWorld, bundleWorld } from "./helpers/world.mjs";
+import { readVillage } from "./helpers/village.mjs";
 
 const out = await build({
   stdin: {
@@ -287,8 +287,7 @@ const DAY3 = 2 * 1440;
 }
 
 {
-  const W = await bundleWorld();
-  const D = W.buildPlaces(buildWorld(W).world).derby;
+  const D = (await readVillage()).places.derby;
   const rules = new g.Rules({ derby: D });
   const grid = g.DERBY_GRID.map((_, i) => rules.derbyGrid(i));
   ok(

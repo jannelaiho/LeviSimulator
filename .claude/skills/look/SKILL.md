@@ -32,7 +32,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 
 | Option | Meaning |
 |---|---|
-| `--at <place or x,z>` | A stop; repeat for more. `square`, `hotel`, `frontslope`, `summit`, `mainroad`, `liftbottom`, or `x,z` in game metres. `@yaw=…,dist=…,pitch=…` after it sets that stop's camera. Default: `square` |
+| `--at <place or x,z>` | A stop; repeat for more. `square`, `hotel`, `frontslope`, `summit`, `mainroad`, `liftbottom`, or `x,z` in game metres. `@yaw=…,dist=…,pitch=…` after it sets that stop's camera. Where something solid stands at `x,z`, the player stands at the nearest free point and the run says where. Default: `square` |
 | `--venue <id>[:<point>]` | A stop inside a venue, such as `--venue v12:bar --venue v10:bar`; repeat for more, in any order with `--at`. It stands on the first point of that kind, or just inside the door without one. A venue that cannot be entered prints `{"stop": …, "error": …}`, the run goes on and exits 1. Not with `--ski` or `--roots` |
 | `--yaw`, `--dist`, `--pitch` | Camera for every stop. The yaw is the player's: forward is `(-sin yaw, -cos yaw)`, and the camera sits behind. Default yaw 0 |
 | `--date YYYY-MM-DD[THH:MM]` | Day of the year, for the season and the sun (`?date=`; also `MM-DD`). The optional `THH:MM` is the Helsinki wall-clock time on that date for the date parser (default 12:00); the game-world time of day is the separate `--time`. Several pictures may each have their own. Each new date waits about ten seconds of game time for the roads to follow the season; people already dressed keep their clothes |
@@ -46,6 +46,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--low` | Low graphics as a weak phone gets it (`&lowgfx=1`). Not the same as `--gfx low`, a computer with the graphics setting on low |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
 | `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
+| `--query "a=1&b=2"` | Adds these parameters to the address, also with `--title`, such as the switch of a prototype |
 | `--style <id>` | Opens the game in that art style (`game/src/art/README.md`), finished or not. Without it you get the one new players get; `today` is the world without a style |
 | `--front` | Camera in front of the avatar (also `@front=1` on one stop) |
 | `--do <js>` | Repeatable, run in order; `wait:<ms>` waits real time and `frames:<n>` waits that many animation frames. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do`. It is read when its step runs, before the settle frames: for a value that matches the picture, such as the prompt line at a new place, put a `--do frames:60` before the step that reads it |
@@ -66,10 +67,14 @@ On software WebGL (cloud containers) it draws only the frames a picture needs (a
 `--roots` need every frame and are slow there. Normal or `--gfx high` pictures: use `--size 640x360` (or smaller), one `--at` stop and `--freeze` or a small `--settle`; a normal run on the fell takes minutes and a lot of memory in the cloud, so try low first. Don't write a `run.sh --one` script just to get past the character
 creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [--dist DIR] [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints vite's "Local:" URL line when ready (`--dist DIR` serves a build you already have instead, and `VITE_FLAGS=<name>` in front goes into the build it makes); stop it by its process id, and its server stops with it. A port that is already in use is refused before the build, so an old server cannot answer in place of yours. A second serve is refused by vite's command lock unless `--bypass-lock` is passed; the script passes it, as each serve has its own directory and port.
 
+**The sky** (clouds, moon, stars, northern lights, snowfall): `--at "-905,-1939@yaw=-1.0,pitch=-0.02,dist=8"` is open. At `frontslope` and
+the ski rental the slope pushes the camera up, so the picture is mostly ground. Snowfall in motion is several pictures of one run:
+`--seed 1 --settle 0 --weather heavysnow --do frames:6 --shot a --do frames:6 --shot b`.
+
 ## A change to looks: `look-pairs.mjs`, always
 
 Before the review of any change to how the world, its people or its things are drawn, take the fixed set of pictures.
-It builds this tree and the commit it left `main` at, takes the same eight seeded pictures of both in Painted and Comic
+It builds this tree and the commit it left `main` at (it prints which), takes the same ten seeded pictures of both in Painted and Comic
 strip, and saves `sheet-painted.jpg` and `sheet-kunta.jpg`: before, after, and the changed pixels in magenta (amber: changed a little).
 
 ```sh
@@ -78,10 +83,11 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --only night --style painted      # som
 node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # any two commits, such as another pull request
 ```
 
-- The stops: `people` (seven outfits from close by), `street` (a car, a sign, houses), `chairs` (a chairlift with hoods),
+- The stops: `people` (seven outfits from close by), `street` (a car, a sign, houses), `yard` (a village yard
+  from above), `chairs` (a chairlift with hoods),
   `track` (snow, forest, the start of a ski track), `night` (the same people, lamp light, an owner who chases a thief),
-  `sky` (the square under northern lights), `room` (a bar with guests) and `low` (the street again, on low graphics). Each stands
-  for a fault that went live unseen.
+  `sky` (the square under northern lights), `room` (a bar with guests), `low` (the street again, on low graphics) and `animals`
+  (moose, reindeer, sled dog and fox, from the model gallery, not the game). Each stands for a fault that went live unseen.
 - Every row but `low` is on **high** graphics, what a computer with a graphics card gets; each heading says which. Low is switched on
   in the running game, as in Settings, so what the game leaves out only when it starts on low (Painted's lights under the eaves)
   still shows there.

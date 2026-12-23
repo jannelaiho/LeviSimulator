@@ -331,7 +331,7 @@ export class CodeDialog {
 
   show(name: string, code: string, cloud?: { key: string; backedUp: number; old: readonly string[] }): void {
     const other = cloud?.old.length
-      ? `<p>The trip from the other device is under <span class="pf-oldkey">${cloud.old.map(showCloudKey).join(" and ")}</span>. Import that code to bring it in.</p>`
+      ? `<p>The trip from the other device is under ${cloud.old.map((key) => `<span class="pf-oldkey">${showCloudKey(key)}</span>`).join(" and ")}. Import that code to bring it in.</p>`
       : "";
     const short = cloud ? showCloudKey(cloud.key) : "";
     this.o.innerHTML = cloud

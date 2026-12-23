@@ -237,7 +237,7 @@ export class CloudSync {
       if (r.status === 429) throw new Error("Too many tries. Wait a minute and try again.");
       throw new Error("Couldn't reach the backup server. Check the connection and try again.");
     }
-    if (!r.v.rev || !r.v.data) throw new Error("No backup found for that code. Check it for typos.");
+    if (!r.v.rev || !r.v.data) throw new Error("No backup is stored under that code any more, or it has a typo.");
     const d = await unpackBody(r.v.data);
     const store = this.host.store;
     store.refresh();

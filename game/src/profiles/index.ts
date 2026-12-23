@@ -424,12 +424,13 @@ export class Profiles {
   }
 
   private async bringTrip(b: HTMLButtonElement): Promise<void> {
-    b.disabled = true;
+    if (this.starting) return;
     b.textContent = "Bringing it in…";
+    // nothing else on the title may change the characters, or draw this button anew, before the answer
+    this.busyStarting(true);
     const why = await this.importFromCode(b.dataset.bring!);
-    if (!why || !b.isConnected) return;
-    b.disabled = false;
-    b.textContent = `${why} Try again`;
+    this.busyStarting(false);
+    if (why) b.textContent = why;
   }
 
   private bindHandlers(act: CharMeta | null): void {

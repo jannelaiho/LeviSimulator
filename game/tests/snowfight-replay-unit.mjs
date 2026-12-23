@@ -3,7 +3,8 @@ import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
-    contents: 'export * from "./src/snowball/fight.ts"; export { Forts } from "./src/snowball/forts.ts";',
+    contents:
+      'export * from "./src/snowball/fight.ts"; export { Forts } from "./src/snowball/forts.ts"; export { FightSync } from "./src/snowball/history.ts";',
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -108,6 +109,74 @@ ok(same === compared && scored > 20, `a match that goes on stands as one worked 
   const n = matchOf(g, 5);
   g.replay(n, now);
   ok(state(m, now) === state(n, now) && state(m, now) !== later, "a clock set back takes the score back with it");
+}
+
+const goOn = (told, until, seed = 5) => {
+  now = START;
+  const f = newFight();
+  const m = matchOf(f, seed);
+  const seen = [];
+  while (now < until) {
+    now += 50;
+    for (const [kind, what] of told) if (what.t > now - 50 && what.t <= now) f[kind](m, { ...what });
+    f.update(0.05);
+    seen.push([...m.flag]);
+  }
+  f.replay(m, now);
+  const g = newFight();
+  const n = matchOf(g, seed);
+  for (const [kind, what] of told) g[kind](n, { ...what });
+  g.replay(n, now);
+  return { m, seen, same: state(m, now) === state(n, now) };
+};
+
+{
+  const end = KEY + M.ROUND_S * 1000;
+  const told = [
+    ["enter", { id: 1, team: 0, t: KEY - 2000 }],
+    ["note", { t: end - 1500, k: "grab", who: 1, team: 1 }],
+  ];
+  const { m, seen, same: alike } = goOn(told, end + 3000);
+  ok(seen.some((f) => f.includes(1)) && !m.flag.includes(1) && alike, "a flag still carried when the round ends goes back, with nothing noted after it");
+}
+
+for (const [how, team] of [
+  ["left the fight", -1],
+  ["left the room", M.GONE],
+]) {
+  const told = [
+    ["enter", { id: 1, team: 0, t: KEY - 2000 }],
+    ["enter", { id: 1, team, t: KEY + 5000 }],
+    ["enter", { id: 1, team: 0, t: KEY + 8000 }],
+    ["note", { t: KEY + 12_000, k: "grab", who: 1, team: 1 }],
+  ];
+  const { m, same: alike } = goOn(told, KEY + 15_000);
+  ok(m.flag.includes(1) && alike, `whoever ${how} and came back keeps the flag they took since`);
+}
+
+{
+  now = KEY + 20_000;
+  const f = newFight();
+  const m = matchOf(f, 5);
+  f.enter(m, { id: 7, team: 0, t: KEY - 2000 });
+  f.note(m, { t: KEY + 3000, k: "hitN", slot: 8, by: 7, head: false });
+  f.replay(m, now);
+  const had = state(m, now);
+  const sync = Object.assign(Object.create(M.FightSync.prototype), {
+    o: { fight: f, selfId: () => 1, now: () => now },
+    streams: new Map(),
+    saw: new Set(),
+    whole: new Set(),
+    asks: 0,
+    resumed: false,
+    since: Number.POSITIVE_INFINITY,
+  });
+  sync.finish(m, { count: 0, whole: true, roster: [], log: [] }, 0);
+  f.replay(m, now);
+  const g = newFight();
+  const n = matchOf(g, 5);
+  g.replay(n, now);
+  ok(state(m, now) === state(n, now) && had !== state(m, now), "a history with nothing in it takes back what only I had");
 }
 
 {

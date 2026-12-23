@@ -211,7 +211,7 @@ export class SnowballGlue {
         const p = o.avatar.root.position;
         return { x: p.x, y: s.player.y, z: p.z };
       },
-      watched: (at) => Math.hypot(at.x - o.camera.position.x, at.z - o.camera.position.z) <= SEEN_M,
+      watched: (at) => this.fight.joined !== 0 || Math.hypot(at.x - o.camera.position.x, at.z - o.camera.position.z) <= SEEN_M,
       near: (id, at, metres) => {
         const r = o.net.remotes.map.get(id);
         return !(r?.cur || r?.samples.length) || senderNear(o.net.remotes.map, id, at.x, at.z, metres);

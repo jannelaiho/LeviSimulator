@@ -118,7 +118,7 @@ export interface FightOptions {
   near: (id: number, at: Spot, metres: number) => boolean;
   other: (id: number) => { x: number; y: number; z: number } | null;
   say: (text: string, x: number, y: number, z: number) => void;
-  /** Whether villagers' throws at this spot can be seen or heard. The score never depends on it. */
+  /** Whether villagers' throws at this spot can be seen, heard or felt. Their own score never depends on it. */
   watched?: (at: Spot) => boolean;
 }
 

@@ -4,9 +4,11 @@ import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
 installBrowserStubs();
 console.info = () => {};
 let gpu = "";
+let cards = 0;
 document.documentElement = { classList: { add() {} } };
 document.createElement = () => ({
   getContext: () => ({
+    lookedUp: cards++,
     getExtension: (name) => (name === "WEBGL_debug_renderer_info" ? { UNMASKED_RENDERER_WEBGL: 1 } : null),
     getParameter: () => gpu,
   }),
@@ -153,12 +155,20 @@ ok(note("levisim.gfx.auto") === null, "a 30 fps limit says nothing about a bette
 v.play(MINUTE, fine);
 ok(v.quality.tier === "high", "so the laptop is judged once the limit is gone");
 
+newPlayer(INTEL);
+v = await visit();
+v.play(MINUTE, fine, { limit: 30 });
+v.play(MINUTE, () => 30);
+ok(v.changes.length === 0, "good time under a 30 fps limit does not raise a laptop that is choppy without it");
+
 newPlayer(MAC);
 localStorage.setItem("levisim.gfx.auto", "medium");
 v = await visit();
+cards = 0;
 v.play(6 * MINUTE, fine);
 v.quality.raiseUnseen();
 ok(v.quality.tier === "high", "a strong computer that the version before lowered for good comes back");
+ok(cards === 0, "the graphics card is not looked up during play");
 
 newPlayer(MAC);
 v = await visit();

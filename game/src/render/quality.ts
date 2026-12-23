@@ -99,6 +99,8 @@ class Quality {
     const s = readNote(KEY);
     this.setting = isTier(s) ? s : "auto";
     this.tier = this.setting === "auto" ? this.autoGuess() : this.setting;
+    // looking at the card stops the picture for a moment, so not first when a raise is due during play
+    if (this.setting === "auto" && !LOW_END && this.tier !== "high") deviceGuess();
   }
 
   get spec(): TierSpec {
@@ -149,7 +151,10 @@ class Quality {
     if (LOW_END || this.setting !== "auto") return;
     if (!active) return this.pace.rest();
     if (!this.pace.sample(elapsedMs, limit)) return;
-    if (!this.judged && (limit === 0 || limit >= EARLY_FPS)) this.judgeFirst(limit);
+    if (!this.judged) {
+      if (limit === 0 || limit >= EARLY_FPS) this.judgeFirst(limit);
+      else this.pace.steadyMs = 0;
+    }
     if (this.pace.slowWindows >= SLOW_WINDOWS_TO_LOWER) this.lower();
     else if (!this.earned && this.pace.steadyMs >= RAISE_AFTER_MS * 2 ** Math.max(0, fails() - 1)) this.earnRaise();
   }

@@ -42,7 +42,7 @@ export function tickStats(s: SimState, w: SimWorld, dt: number): void {
         pick(s, [
           "Your toes have filed a formal complaint. Get inside!",
           "You can no longer feel your face. Glögi or sauna, now!",
-          "Frostbite is knocking. It's −25 °C, genius.",
+          "Frostbite is knocking. Get indoors, genius.",
         ]),
         "bad",
       );

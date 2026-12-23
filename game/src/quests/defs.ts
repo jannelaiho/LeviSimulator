@@ -489,7 +489,7 @@ export const QUESTS: QuestDef[] = [
     giver: "sculptor",
     title: "A nose for art",
     pitch:
-      '"My snowman has no nose. Without a nose he is just three balls. Get me a carrot from the supermarket. Hurry, the art is melting. (It is −22. It is not melting.)"',
+      '"My snowman has no nose. Without a nose he is just three balls. Get me a carrot from the supermarket. Hurry, the art is melting. (It is not melting.)"',
     steps: ["Buy a carrot at a supermarket or kiosk (it's on the menu)", "Bring it to Veikko (E)"],
     reward: { money: 20, fun: 15 },
     turnIn: 1,

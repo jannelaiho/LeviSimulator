@@ -150,13 +150,13 @@ const LINES: Record<Role, string[]> = {
     "Moi. Everything okay here? Good. Keep it that way.",
     "Poliisi. Just checking. Nice hat.",
     "Have you been drinking? …Everybody has been drinking. Carry on.",
-    "We have one rule here: don't make us run. It's −22.",
+    "We have one rule here: don't make us run. Not in these boots.",
     "Kittilä has the best putka in Lapland. Don't try it.",
   ],
   local: [
     "Moi!",
     "Moi moi. Cold today? No. This is normal.",
-    "−22? Nice weather. Shorts weather nearly.",
+    "You call this cold? Shorts weather, nearly.",
     "Ei se mitään. It's nothing.",
     "You walk like a tourist. That's okay. We all were once. No we weren't.",
     "Sauna first, then talk.",
@@ -274,7 +274,7 @@ const MORE: Partial<Record<Role, string[]>> = {
     "Tourists ask where the city is. This is the city. The reindeer is the mayor.",
     "Kaamos is not 'dark'. It is 'cosy'. Very, very cosy. For two months.",
     "My cousin opened a sauna inside his sauna. Business is good.",
-    "Ten degrees warmer tomorrow. So, −14. Barbecue weather.",
+    "Ten degrees warmer tomorrow. Barbecue weather.",
     "You want Finnish happiness? Silence, coffee, and nobody visiting.",
   ],
   tourist: [
@@ -311,7 +311,7 @@ const MORE: Partial<Record<Role, string[]>> = {
     "My grandpa skis to the shop. Uphill both ways. He says.",
     "Did you see the northern lights? I saw them. They said hi.",
   ],
-  liftop: ["Smile, it's −25 and you're paying for this.", "If you drop a pole, it's the mountain's pole now."],
+  liftop: ["Smile, you're paying to sit in this wind.", "If you drop a pole, it's the mountain's pole now."],
   partier: [
     "Ski boots on the dance floor! It's not dancing, it's clomping with passion!",
     "Hullu Porsas closes at half past three. Then we go to Hullu Porsas again in my head.",

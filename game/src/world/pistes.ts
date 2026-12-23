@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import { DIFFICULTY_COLOR, type WorldFeatures } from "../types";
 import { type GlowMap, type LightSource, haloPoints } from "./lights";
+import { mountPoleShapes, type PoleMark } from "./pisteShapes";
 import { polylineLength, walkPolyline } from "./util";
 import { stormVisual } from "./stormVisual";
 
@@ -23,18 +24,19 @@ export class PisteExtras {
     keepOff: (x: number, z: number, r: number) => boolean = () => false,
   ) {
     this.group.name = "piste-extras";
-    const markers: { x: number; y: number; z: number; c: string }[] = [];
+    const markers: PoleMark[] = [];
     const floods: { x: number; y: number; z: number; yaw: number }[] = [];
 
     for (const p of f.pistes) {
       if (p.type !== "downhill" || p.area || p.points.length < 2) continue;
       const len = polylineLength(p.points);
-      const color = DIFFICULTY_COLOR[p.difficulty];
+      const base = DIFFICULTY_COLOR[p.difficulty];
+      const color = base === "#111111" ? "#1a1a1a" : base;
       walkPolyline(p.points, 24, 10, (x, z, dx, dz, i) => {
         const side = i % 2 ? 13 : -13;
         const mx = x - dz * side,
           mz = z + dx * side;
-        if (!keepOff(mx, mz, 1)) markers.push({ x: mx, y: ground(mx, mz), z: mz, c: color });
+        if (!keepOff(mx, mz, 1)) markers.push({ x: mx, y: ground(mx, mz), z: mz, yaw: Math.atan2(dx, dz), difficulty: p.difficulty, color });
       });
       if (p.lit === false) continue;
       if (p.lit === undefined && (len < 200 || p.difficulty === "advanced" || p.difficulty === "expert" || p.difficulty === "freeride")) continue;
@@ -80,10 +82,11 @@ totalEmissiveRadiance += mix(vec3(0.74), diffuseColor.rgb, 0.44) * smoothstep(1.
     markers.forEach((k, i) => {
       m.makeTranslation(k.x, k.y, k.z);
       mMesh.setMatrixAt(i, m);
-      mMesh.setColorAt(i, c.set(k.c === "#111111" ? "#1a1a1a" : k.c));
+      mMesh.setColorAt(i, c.set(k.color));
     });
     mMesh.computeBoundingSphere();
     this.markerCount = markers.length;
+    mountPoleShapes(this.group, markers);
 
     const poleGeo = new THREE.CylinderGeometry(0.12, 0.2, 13, 6, 1, true).translate(0, 6.5, 0);
     const headGeo = new THREE.BoxGeometry(2.0, 0.6, 0.4).rotateX(-0.6).translate(0, 13, 0.3);

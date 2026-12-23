@@ -4,6 +4,7 @@ import { mergeOrThrow, playerHeading, prep } from "./animalRig";
 import { BeastBatch } from "./beast/batch";
 import { CALF_COAT, MOOSE_COAT, moosePose, mooseWears, type MooseMood, mooseStride } from "./beast/moose";
 import { newBeastPose } from "./beast/pose";
+import { bendInto, followBend, type Bend } from "./beast/bend";
 import type { World } from "../types";
 import { lodFor, unseen, type Body, type BodyReact, type Ctx } from "./common";
 import type { PlayerHit } from "./fight";
@@ -90,7 +91,8 @@ interface MirrorAim {
 }
 export const MOOSE_KILL = 9;
 
-export interface Moose extends Body, NavMem {
+export interface Moose extends Body, NavMem, Bend {
+  yaw: number;
   active: boolean;
   wound: number;
   state: State;
@@ -1393,6 +1395,6 @@ export class MooseHerd {
     E.set(pitch * (1 - m.roll), m.yaw, m.roll * 1.4 * m.rollSide + Math.sin(c.time * 3.1) * 0.1 * MOOD.stumble, "YXZ");
     AT.compose(V.set(m.x, m.y + m.roll * 0.2 * m.scale, m.z), Q.setFromEuler(E), SIZE.setScalar(m.scale));
     const level = BeastBatch.level(Math.hypot(m.x - c.cam.x, m.y - c.cam.y, m.z - c.cam.z));
-    this.batch.add(AT, moosePose(POSE, MOOD), m.calf ? CALF_COAT : MOOSE_COAT, mooseWears(m.antlers, m.hackle), level);
+    this.batch.add(AT, bendInto(moosePose(POSE, MOOD), followBend(m, c.dt)), m.calf ? CALF_COAT : MOOSE_COAT, mooseWears(m.antlers, m.hackle), level);
   }
 }

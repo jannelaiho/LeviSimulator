@@ -218,7 +218,28 @@ sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --case flip --before
 - The same command gives the same strips, so a difference between before and after is the change.
 - By hand: `npm run dev`, then `/movement.html?case=stop&style=kunta`; without `case` it shows them all.
 - Space jumps when it is let go: `80:Space,133:` crouches and then jumps. A trick needs a moment without keys in the air first (see `LEAP`).
-- It leaves out villagers and friends, cross-country skis, vehicles, footprints and ski tracks, the empty chair and the puff of snow after a jump off a lift, and how deep a foot sinks into the snow. Check the final result once in the game.
+- It leaves out villagers and friends, cross-country skis, vehicles, footprints and ski tracks, the empty chair and the puff of snow after a jump off a lift, and how deep a foot sinks into the snow. Check the final result once in the game, with `film.mjs` below.
+
+## People in the running game: `film.mjs`
+
+For villagers, footprints, lift decks, the roof stairs and anything else that needs the real village, `film.mjs` starts the game (nothing has to be
+built first), holds real keys and draws the same kind of strips from a camera that follows one person: about 20 seconds a strip in the cloud, after
+half a minute to start.
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film                                                   # every case in Painted and Comic strip
+sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film --case villager --case "me@at=-1433,-1826,3.14&keys=0:W+Shift,70:" --style kunta
+sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film --case footprints --before origin/main                         # the strip of that commit above the one of this tree
+```
+
+- Cases (`CASES` in `game/tests/e2e/helpers/filmCase.mjs`; add one there): `me`, `villager`, `villagerfront`, `footprints`, `stairs`, `deck`.
+- After `@`, any of: `at` (`x,z` or `x,z,yaw`; several parted by `;`, and the first where the person can be seen is used), `time` (`12:00`), `do` (a setup
+  such as `L.setup.ski()`, run at each place tried, with a fresh game for the next case; write `&` in it as `%26`), `who` (`me`, or `villager`: the nearest one walking in the clear), `keys`, `from`, `every`,
+  `frames`, `angle`, `dist` (as in `movement.mjs`), `up` (camera height over the feet, in metres), `clear=0` (film although something seems to hide the person).
+- It looks for trees, walls, snowbanks and other villagers between the camera and the person when the film starts, not along the player's whole way. A sign or an awning over a
+  high camera is not noticed.
+- The game's own camera does the filming, because villagers only move their legs where it sees them.
+- The same command films the same people, so `--before` compares like with like; how a step falls can still differ by a frame. Each style has its own villagers.
 
 ## A whole day in one style: `style-day.mjs`
 
@@ -234,7 +255,7 @@ A group that has all its pictures is not shot again, so a stopped run goes on wh
 
 ## Moving pictures
 
-A person on foot, on skis, on a board or on a lift: `movement.mjs` above. To picture other movement at speed in the game, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
+A person on foot, on skis, on a board or on a lift: `movement.mjs` or `film.mjs` above. To picture other movement at speed in the game, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
 
 ```sh
 --do "L.setup.ski()" --do wait:2000 --do "void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))" --do frames:40 --shot moving

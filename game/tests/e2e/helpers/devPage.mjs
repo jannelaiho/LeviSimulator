@@ -34,25 +34,31 @@ export function checkOut(ref, bring = [], lend = []) {
   }
 }
 
-/** Opens a debug page of the tree at `root`, runs `use(page, errors)` and returns its answer with the errors the page logged; `use` may take out those it deals with. */
-export async function withDevPage({ browser, root = GAME, cacheDir, url, viewport }, use) {
-  const errors = [];
-  // the commit before may not know a flag that this tree adds
-  const fault = (m) => m.type() === "error" || (root === GAME && m.text().startsWith("[flags] unknown"));
+/** Serves the tree at `root` without building it: its address and how to stop. */
+export async function serveTree({ root = GAME, cacheDir } = {}) {
   const server = await createServer({
     root,
     configFile: path.join(root, "vite.config.ts"),
     cacheDir,
     logLevel: "error",
-    server: { host: "127.0.0.1", port: 0, hmr: false },
+    server: { host: "127.0.0.1", port: 0, hmr: false, forwardConsole: false },
   });
   await server.listen();
+  return { url: `http://127.0.0.1:${server.httpServer.address().port}`, close: () => server.close() };
+}
+
+/** Opens a debug page of the tree at `root`, runs `use(page, errors)` and returns its answer with the errors the page logged; `use` may take out those it deals with. */
+export async function withDevPage({ browser, root = GAME, cacheDir, url, viewport }, use) {
+  const errors = [];
+  // the commit before may not know a flag that this tree adds
+  const fault = (m) => m.type() === "error" || (root === GAME && m.text().startsWith("[flags] unknown"));
+  const server = await serveTree({ root, cacheDir });
   const page = await browser.newPage({ viewport });
   try {
     const broke = new Promise((resolve) => page.once("pageerror", resolve));
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => fault(m) && errors.push(m.text().slice(0, 600)));
-    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/${url}`);
+    await page.goto(`${server.url}/${url}`);
     const ready = page.waitForSelector("body[data-ready]", { state: "attached", timeout: 60000 });
     await Promise.race([ready, broke.then((e) => Promise.reject(e))]).catch((e) => Promise.reject(new Error(errors[0] ?? e.message)));
     return { answer: await use(page, errors), errors };

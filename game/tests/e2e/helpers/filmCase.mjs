@@ -1,0 +1,97 @@
+// The cases of film.mjs and how one is written: `name@key=value&key=value`.
+export const CELL = { width: 220, height: 290 };
+
+const DEFAULTS = {
+  /** Where the player stands: x,z or x,z,yaw. With several, parted by `;`, the first where nothing hides the person is used. */
+  at: "-1433.3,-1826.6,0;-1433.3,-1826.6,3.14",
+  time: "12:00",
+  /** Run in the page with the debug handle `L`, once the player stands there. */
+  do: "",
+  /** `me`, or `villager`: the nearest one who walks where nothing hides them. */
+  who: "me",
+  /** Real keys by step, 60 a second: `0:W+Shift,60:` runs and lets go after a second. */
+  keys: "",
+  from: "60",
+  every: "4",
+  frames: "8",
+  /** Where the camera stands, in degrees round the person as they set out: 0 behind, 90 their right, 180 in front. */
+  angle: "90",
+  dist: "7.2",
+  /** How far the camera stands above their feet, in metres. */
+  up: "1",
+  /** 0 films also when something seems to hide the person. */
+  clear: "1",
+};
+
+const STREETS = "-1560,-1845,0;-1595,-1705,0;-1460,-1930,0;-1690,-1692,0";
+
+export const CASES = {
+  me: { keys: "0:W" },
+  villager: { who: "villager", at: STREETS },
+  villagerfront: { who: "villager", at: STREETS, angle: "160" },
+  footprints: { at: "-1560,-1845,0;-1500,-1500,0", keys: "0:W", from: "150", every: "10", angle: "20", dist: "9", up: "8" },
+  stairs: { at: "-1785,-2291.7,1.56;-1640.9,-2122.3,1.61;-1724.4,-2176.3,1.77", keys: "0:W", from: "30", every: "8", angle: "-90", up: "1.6" },
+  deck: { at: "-1362,-1618,3.14", keys: "0:W", from: "0", every: "10", angle: "90", up: "1.6" },
+};
+
+const CODES = { Shift: "ShiftLeft", Space: "Space" };
+
+function readKeys(text) {
+  const script = new Map();
+  for (const part of text.split(",").filter(Boolean)) {
+    const [at, held, ...rest] = part.split(":");
+    const names = (held ?? "").split("+").filter(Boolean);
+    if (!/^\d+$/.test(at) || held === undefined || rest.length || names.some((k) => !(Object.hasOwn(CODES, k) || /^[A-Z]$/.test(k))))
+      throw new Error(`keys=${text} should look like 0:W+Shift,60: with letters, Shift and Space`);
+    script.set(
+      Number(at),
+      names.map((k) => CODES[k] ?? `Key${k}`),
+    );
+  }
+  return script;
+}
+
+function readPlaces(text) {
+  return text.split(";").map((one) => {
+    const numbers = one.split(",").map((n) => (n.trim() ? Number(n) : Number.NaN));
+    if (![2, 3].includes(numbers.length) || !numbers.every(Number.isFinite)) throw new Error(`at=${text} should be x,z or x,z,yaw, several parted by ;`);
+    const [x, z, yaw = 0] = numbers;
+    return { x, z, yaw };
+  });
+}
+
+export function readCase(spec) {
+  const cut = spec.indexOf("@");
+  const name = cut < 0 ? spec : spec.slice(0, cut);
+  if (!Object.hasOwn(CASES, name)) throw new Error(`no case "${name}": ${Object.keys(CASES).join(", ")}`);
+  const ask = { ...DEFAULTS, ...CASES[name] };
+  for (const [key, value] of new URLSearchParams(cut < 0 ? "" : spec.slice(cut + 1).replaceAll("+", "%2B"))) {
+    if (!Object.hasOwn(DEFAULTS, key)) throw new Error(`no option "${key}": ${Object.keys(DEFAULTS).join(", ")}`);
+    ask[key] = value;
+  }
+  const number = (key, least, most, whole = false) => {
+    const n = Number(ask[key]);
+    if (!ask[key].trim() || !(n >= least && n <= most) || (whole && !Number.isInteger(n)))
+      throw new Error(`${key}=${ask[key]} should be a ${whole ? "whole " : ""}number from ${least} to ${most}`);
+    return n;
+  };
+  if (!["me", "villager"].includes(ask.who)) throw new Error(`who=${ask.who} should be me or villager`);
+  if (!/^\d\d:\d\d$/.test(ask.time)) throw new Error(`time=${ask.time} should be HH:MM`);
+  if (ask.who === "villager" && ask.keys) throw new Error("keys move the player: leave them out with who=villager");
+  return {
+    spec,
+    name,
+    who: ask.who,
+    time: ask.time,
+    do: ask.do,
+    places: readPlaces(ask.at),
+    keys: readKeys(ask.keys),
+    from: number("from", 0, 3600, true),
+    every: number("every", 1, 600, true),
+    frames: number("frames", 1, 24, true),
+    angle: (number("angle", -360, 360) * Math.PI) / 180,
+    dist: number("dist", 1, 60),
+    up: number("up", 0, 60),
+    clear: number("clear", 0, 1, true) === 1,
+  };
+}

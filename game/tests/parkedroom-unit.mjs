@@ -263,7 +263,10 @@ for (const early of [false, true]) {
   a.s.interior = null;
   a.s.player.x = 90;
   game.run(3);
-  ok(stands(a) === 100 && stands(b) === 100, `a friend who took it ${early ? "before" : "after"} I came back decides where it stands (${stands(a)}, ${stands(b)})`);
+  ok(
+    stands(a) === 100 && stands(b) === 100,
+    `a friend who took it ${early ? "before" : "after"} I came back decides where it stands (${stands(a)}, ${stands(b)})`,
+  );
 }
 
 {

@@ -155,7 +155,7 @@ export class ParkedSync {
     const online = this.net.client.isOnline;
     this.tok = Math.min(20, this.tok + dt * 12);
     const seen = new Set<number>();
-    this.sitsIn = d.vehicles.find((v) => v.id === d.current)?.propId ?? -1;
+    this.sitsIn = -1;
     if (this.drive.netTaken.size) {
       const drop = d.vehicles.filter((v) => v.propId >= 0 && this.drive.netTaken.has(v.propId) && !this.mine(v, d.current));
       if (drop.length) {
@@ -166,6 +166,7 @@ export class ParkedSync {
     for (const v of d.vehicles) {
       if (v.propId < 0) continue;
       seen.add(v.propId);
+      if (v.id === d.current) this.sitsIn = v.propId;
       if (this.mine(v, d.current)) {
         this.sendTaken(v, v.id === d.current, online, s);
         continue;

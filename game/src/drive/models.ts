@@ -481,10 +481,11 @@ const WM = new THREE.Matrix4();
 const WR = new THREE.Matrix4();
 /** The wheels stay on the road while the body they hang in dips and leans. */
 const UNTILT = new THREE.Matrix4();
+const TILT = new THREE.Euler();
 export function syncWheels(m: VehicleModel): void {
   if (!m.wheelSets.length) return;
   const st = m.wheelState;
-  const { x: dive, z: lean } = m.body.rotation;
+  const { dive, lean } = m.motion;
   const n = m.wheels.length * 2;
   let changed = st[n] !== dive || st[n + 1] !== lean;
   st[n] = dive;
@@ -499,7 +500,7 @@ export function syncWheels(m: VehicleModel): void {
     }
   }
   if (!changed) return;
-  UNTILT.makeRotationFromEuler(m.body.rotation).transpose();
+  UNTILT.makeRotationFromEuler(TILT.set(dive, 0, lean)).transpose();
   for (const set of m.wheelSets) {
     for (let k = 0; k < set.wheels.length; k++) {
       const wi = set.wheels[k];

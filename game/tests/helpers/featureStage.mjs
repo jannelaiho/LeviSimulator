@@ -13,7 +13,7 @@ const BUNDLE = "features-bundle.js";
 const STAGE_EXPORTS = `
 export * as THREE from "three";
 export { FEATURES } from "./src/features/registry.ts";
-export { newState } from "./src/sim/state.ts";
+export { newState, TIME_SCALE } from "./src/sim/state.ts";
 export { driveOf } from "./src/sim/vehicleBase.ts";
 export { makeVehicle } from "./src/sim/vehicle.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
@@ -91,7 +91,7 @@ const element = (tag) =>
     getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }),
   });
 
-/** A page whose clock and timers move only with `pass`. The network never answers. */
+/** A page whose clock and timers move only with `pass`. A timer's callback gets the clock, as an animation frame's does. The network never answers. */
 export function installPage() {
   installBrowserStubs({ storage: memStorage() });
   Object.assign(document, {
@@ -141,19 +141,28 @@ export function installPage() {
   globalThis.setTimeout = start(false);
   globalThis.setInterval = start(true);
   globalThis.clearTimeout = globalThis.clearInterval = (id) => timers.delete(id);
-  globalThis.requestAnimationFrame = (fn) => globalThis.setTimeout(() => fn(now), 16);
+  globalThis.requestAnimationFrame = (fn) => globalThis.setTimeout(fn, 16);
   globalThis.cancelAnimationFrame = globalThis.clearTimeout;
   let seed = 1;
   Math.random = () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646;
   return {
-    pass(ms) {
-      now += ms;
-      for (const [id, t] of [...timers]) {
-        if (t.at > now) continue;
-        if (t.every) t.at = now + t.every;
+    /** Runs what falls due, earliest first, through `attempt`; one callback at most `most` times, so that a long jump stays cheap. */
+    pass(ms, attempt, most = Infinity) {
+      const end = now + ms;
+      const runs = new Map();
+      for (;;) {
+        let id = 0;
+        for (const [k, t] of timers) if (t.at <= end && (!id || t.at < timers.get(id).at)) id = k;
+        if (!id) break;
+        const t = timers.get(id);
+        const n = (runs.get(t.fn) ?? 0) + 1;
+        runs.set(t.fn, n);
+        now = Math.max(now, t.at);
+        if (t.every && n < most) t.at += t.every;
         else timers.delete(id);
-        t.fn();
+        if (n <= most) attempt(t.fn, now);
       }
+      now = end;
     },
     clear: () => timers.clear(),
   };

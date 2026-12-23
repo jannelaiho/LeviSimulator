@@ -5,6 +5,7 @@ import { buildStage, bundleFeatures, installPage } from "./helpers/featureStage.
 const FRAME_S = 0.1;
 const FRAMES = 25;
 const LONGEST_TIMER_MS = 3600_000;
+const SLOW_TIMER_RUNS = 3;
 
 const page = installPage();
 let bad = 0;
@@ -61,14 +62,15 @@ async function start(feature, newStage, M) {
     const over = enter();
     for (let i = 0; i < FRAMES; i++) {
       clock += FRAME_S;
-      attempt(page.pass, FRAME_S * 1000);
+      state.time += FRAME_S * M.TIME_SCALE;
+      page.pass(FRAME_S * 1000, attempt);
       if (!over) for (const fn of hooks.tick) attempt(fn, { dt: FRAME_S, state, input });
       const frame = { dt: FRAME_S, clock, state, pos, playing: true, paused: false, active: true, bg: false, ...over };
       for (const fn of hooks.frame) attempt(fn, frame);
       for (const fn of hooks.ask) attempt(fn, state);
       for (const a of offered()) for (const ask of [a.at, a.holdLabel]) if (ask) attempt(ask.bind(a), state);
     }
-    for (const a of offered()) {
+    for (const a of own.playing() ? offered() : []) {
       if (ran.has(a)) continue;
       ran.add(a);
       doing = `${name}, doing ${a.id}`;
@@ -77,7 +79,7 @@ async function start(feature, newStage, M) {
     await chunksLoaded();
   }
   doing = "in a slow timer";
-  attempt(page.pass, LONGEST_TIMER_MS);
+  page.pass(LONGEST_TIMER_MS, attempt, SLOW_TIMER_RUNS);
   await chunksLoaded();
   doing = "when taken away";
   for (const fn of hooks.dispose) attempt(fn);

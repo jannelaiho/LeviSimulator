@@ -51,6 +51,8 @@ pull request 1 (fix: 1) also changes: one.ts, sp ace.ts
 pull request 4 (fix: 4) also changes: a.ts, b.ts, c.ts, d.ts, one.ts and 1 more
 EXPECTED
 [ -z "$(git for-each-ref refs/shared-files)" ]
+mkdir game
+(cd game && "$root/tools/shared-files.sh" --repo up/project) | diff "$tmp/output" -
 git checkout -q -B mine "$base"
 echo word >>notes.md && git commit -q -am notes
 [ -z "$("$root/tools/shared-files.sh" --repo up/project)" ]

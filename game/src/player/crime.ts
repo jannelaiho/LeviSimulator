@@ -325,7 +325,7 @@ export class CrimeGlue implements StrikeHooks {
     this.guns.connectNet(net);
     net.weaponBits = () => {
       const s = this.o.getState();
-      return this.throwing ? weaponToBits(this.throwing.w, true) : weaponToBits(s.crime?.weapon?.id ?? null, false);
+      return this.throwing ? weaponToBits(this.throwing.w, true) : weaponToBits(s.crime?.weapon?.id ?? null, false, this.guns.raised);
     };
     net.emoteBits = () => (this.o.getState().crime?.busk ? emoteToBits(BUSK_EMOTE) : 0);
     net.remotes.onDrawn = () => this.drawOthers();

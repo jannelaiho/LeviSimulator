@@ -143,6 +143,8 @@ export const withoutExtEmote = (flags: number): number => (flags & EMOTE_EXT_BIT
  * and the server sends it the look-alike code in "T".
  *
  *   flags bits 16..19  held weapon, wire index 1..WEAPON_MAX: a found weapon sends its look-alike (LOOT_ALIAS) here
+ *   flags bit 24       throwing the held weapon; with a gun in bits 16..19: aiming it (every server passes the bit on, and
+ *                      an older client ignores it, since a gun cannot be thrown)
  *   flags bits 25..28  the found weapon itself: 1..LOOT_N = full weapon index WEAPON_MAX + n; only valid with
  *                      its look-alike in bits 16..19 (lootFlagsSafe clears anything else)
  *   flags bit 29       headlamp on

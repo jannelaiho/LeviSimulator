@@ -269,8 +269,8 @@ const AD_BED: Record<AdKind, GenreId> = { safari: "polka", bar: "schlager", hire
 const BLOCKS_A_DAY = 96;
 /** the share of a pile of records that is played before one of them comes round again */
 const REST = 0.65;
-/** the most links between records that a block has; each gets its own place in the round of jokes */
-const LINKS = 2;
+/** places in the round of eight jokes from one block to the next: far enough that every joke gets its turn and none is back within half an hour */
+const LINK_STRIDE = 5;
 /** seconds between two starts of the same record, over midnight too */
 const GAP = 22 * 60;
 const SEAM = Math.ceil(GAP / BLOCK);
@@ -376,7 +376,7 @@ function buildBlock(k: number, day: Day): Item[] {
   const push = (it: Omit<Item, "start" | "block" | "idx" | "nth" | "seed" | "presenter"> & { presenter?: PresenterId }) => {
     const turn = it.ad ?? it.kind;
     // links go by the block, not by a count that would start over at midnight
-    const nth = turn === "link" ? (k % BLOCKS_A_DAY) * LINKS + links++ : (day.nth.get(turn) ?? 0);
+    const nth = turn === "link" ? (k % BLOCKS_A_DAY) * LINK_STRIDE + links++ : (day.nth.get(turn) ?? 0);
     day.nth.set(turn, nth + 1);
     out.push({ presenter: host, ...it, start: t0 + t, seed: Math.floor(r() * 1e9), block: k, idx: out.length, nth });
     t += it.dur;

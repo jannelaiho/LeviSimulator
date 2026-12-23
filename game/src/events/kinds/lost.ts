@@ -10,7 +10,7 @@ declare module "./registry" {
 registerKind({
   kind: "lost",
   inToday: false,
-  alert: { title: "Lost tourist", text: "Somebody on the main road cannot find their hotel", at: true },
+  alert: { title: "Lost tourist", text: "Walk them from the main road to their hotel", at: true },
   plan: ({ day, P, add, rnd }) => {
     if (day >= 2 && rnd("lost") < 0.3 && rnd("flight") >= 0.3) {
       const l0 = 10 + Math.floor(rnd("lost", 1) * 16) * 0.5;
@@ -19,7 +19,7 @@ registerKind({
         "🧭",
         "Lost tourist",
         "on the village main road",
-        "they cannot find their hotel: walk them there (E)",
+        "walk them to their hotel (E)",
         P.bus.path.at(P.bus.stop + (rnd("lost", 3) - 0.5) * 2 * HERD_REACH) as Pt,
         l0,
         l0 + 3,

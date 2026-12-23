@@ -24,5 +24,5 @@ export function confiscateStolenSkis(s: SimState): string | null {
     if (s.player.mode === "ski") s.player.mode = "walk";
   }
   const what = carried && worn ? `the ${worn.label} and the ${carried.label}` : `the ${one.label}`;
-  return `They take ${what} too. "These go back to their owner. Rental skis are not a finders-keepers thing."`;
+  return `They take ${what} too. "These go back to their owner."`;
 }

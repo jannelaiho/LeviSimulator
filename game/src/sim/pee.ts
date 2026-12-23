@@ -65,8 +65,8 @@ function finish(s: SimState, a: PeeAct, early: boolean): void {
     toast(s, text, "good");
     return true;
   };
-  if (drawn >= 3 && badge("art1", "Your first snow signature. It will last until the next snowfall.")) return;
-  if ((ps.art ?? 0) >= 25 && badge("art25", "Pee artist: 25 m of snow calligraphy. The Lapland Art Council won't return your calls.")) return;
+  if (drawn >= 3 && badge("art1", "Your first snow signature.")) return;
+  if ((ps.art ?? 0) >= 25 && badge("art25", "Pee artist: 25 m of snow calligraphy.")) return;
   if (reach >= 1.5 && prevBest < 1.5 && badge("far", `Personal best: ${reach.toFixed(2)} m. Nobody measured, but you know.`)) return;
   if (!early && reach >= 1.0 && reach > prevBest + 0.05 && prevBest >= 1.0) toast(s, `New personal best: ${reach.toFixed(2)} m.`, "good");
 }
@@ -81,13 +81,13 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
     const late = h >= 21 || h < 4;
     if (cmd.busy && late && bladderOf(s) >= 25) {
       if (ps.queue != null) {
-        toast(s, `Still ${Math.max(1, Math.ceil(ps.queue / 9))} ahead of you. Keep dancing.`, "info");
+        toast(s, `Still ${Math.max(1, Math.ceil(ps.queue / 9))} ahead of you.`, "info");
         return;
       }
       if (rand(s) < 0.75) {
         ps.queue = 14 + rand(s) * 22;
         ps.ahead = Math.max(1, Math.ceil(ps.queue / 9));
-        toast(s, `WC queue: ${ps.ahead} ahead. You start the pee dance.`, "info");
+        toast(s, `WC queue: ${ps.ahead} ahead.`, "info");
         return;
       }
     }
@@ -113,12 +113,12 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
       toast(
         s,
         pick(s, [
-          `${deg}. It freezes on the lamp post as a small amber icicle. Public art, technically.`,
-          `The lamp post, ${deg}: a little amber icicle forms. The town will remember. Briefly.`,
+          `${deg}: a small amber icicle on the lamp post. Public art, technically.`,
+          `${deg}: a little amber icicle on the lamp post. The town will remember. Briefly.`,
         ]),
         "drunk",
       );
-    } else toast(s, pick(s, ["The lamp post has seen worse.", `Only ${deg}: too warm for an icicle. Disappointing.`]), "info");
+    } else toast(s, pick(s, ["The lamp post has seen worse.", `Only ${deg}: too warm for an icicle.`]), "info");
     return;
   }
   if (cmd.vs) {
@@ -128,8 +128,8 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
     if (Math.abs(me - them) < 0.05) toast(s, `Distance contest with ${who}: a draw at ${me.toFixed(2)} m. Nobody shakes hands.`, "info");
     else if (me > them) {
       ps.wins = (ps.wins ?? 0) + 1;
-      toast(s, `Distance contest: ${me.toFixed(2)} m vs ${who}'s ${them.toFixed(2)} m. You win. Don't tell your mother.`, "good");
-    } else toast(s, `Distance contest: ${who} wins, ${them.toFixed(2)} m to your ${me.toFixed(2)} m. Hydrate.`, "bad");
+      toast(s, `Distance contest: ${me.toFixed(2)} m vs ${who}'s ${them.toFixed(2)} m. You win.`, "good");
+    } else toast(s, `Distance contest: ${who} wins, ${them.toFixed(2)} m to your ${me.toFixed(2)} m.`, "bad");
     return;
   }
   if (!canPee(s)) return;
@@ -142,10 +142,7 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
     st.money = Math.max(0, st.money - FINE);
     toast(
       s,
-      pick(s, [
-        `The poliisi saw that. Notebook out: public urination, €${FINE}.`,
-        `Right in front of the poliisi. "Järjestyslaki." €${FINE}, and a long look.`,
-      ]),
+      pick(s, [`The poliisi saw that. Public urination: €${FINE}.`, `Right in front of the poliisi. "Järjestyslaki." €${FINE}, and a long look.`]),
       "bad",
     );
   } else if ((cmd.seen ?? 0) > 0) {
@@ -153,7 +150,7 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
     toast(
       s,
       pick(s, [
-        "Public urination. Someone films it for the group chat.",
+        "Someone films it for the group chat.",
         "Witnesses. Finnish ones, so nobody will ever mention it.",
         "A family walks past. Nobody makes eye contact.",
       ]),
@@ -195,22 +192,14 @@ export function stepPee(s: SimState, inp: SimInput, dt: number): boolean {
   if (ps.queue != null) {
     if (!s.interior) {
       ps.queue = undefined;
-      quip(s, "You gave up your place in the WC queue.", "info", 10);
+      quip(s, "You lost your place in the WC queue.", "info", 10);
     } else {
       ps.queue -= dt;
       if (ps.queue <= 0) {
         ps.queue = undefined;
         bl = 0;
         ps.hinted = false;
-        toast(
-          s,
-          pick(s, [
-            "Your turn at last. The relief is almost spiritual.",
-            "Finally. Someone has written a poem on the wall. It's not bad.",
-            "In. Out. Somebody knocks the whole time.",
-          ]),
-          "good",
-        );
+        toast(s, pick(s, ["Your turn at last.", "Finally. The poem on the wall is not bad.", "In. Out. Somebody knocks the whole time."]), "good");
       }
     }
   }
@@ -255,7 +244,7 @@ export function stepPee(s: SimState, inp: SimInput, dt: number): boolean {
     start(s, true);
     brawlState(s).dignity = clamp(brawlState(s).dignity - 6, 0, 100);
     st.fun = Math.max(0, st.fun - 2);
-    toast(s, "Couldn't hold it. Right here, then.", "bad");
+    toast(s, "Couldn't hold it.", "bad");
   }
   return !!p.pee;
 }

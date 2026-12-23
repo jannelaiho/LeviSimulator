@@ -540,7 +540,7 @@ export function tickXc(s: SimState, w: SimWorld, dt: number): void {
     if (was < 0.35 && x.chill >= 0.35)
       toast(s, "Sweaty base layer + " + fmtTemp(wx.hereC) + " = instant regret. Keep moving, or get a hot drink at the kota.", "bad");
   } else if (moving || p.mode === "inside") x.chill = clamp(x.chill - 0.03 * dt, 0, 1);
-  if (x.stam < 12 && on && x.sinceKick < 0.3 && Math.floor(s.time) % 3 === 0) quip(s, "Your legs file a formal complaint. Glide for a bit.", "bad", 120);
+  if (x.stam < 12 && on && x.sinceKick < 0.3 && Math.floor(s.time) % 3 === 0) quip(s, "Your legs are empty. Glide for a bit.", "bad", 120);
   x.wob = on ? x.wob : 0;
 
   const r = x.race;
@@ -554,7 +554,7 @@ export function tickXc(s: SimState, w: SimWorld, dt: number): void {
   r.away = !on || far ? r.away + dt : 0;
   if (r.away > 25) {
     x.race = null;
-    toast(s, r.pappa ? "Pappa Pertti waits at the finish, then shrugs and skis home. Race abandoned." : "Time trial abandoned.", "info");
+    toast(s, r.pappa ? "Race abandoned. Pappa Pertti shrugs and skis home." : "Time trial abandoned.", "info");
     return;
   }
   if (!on) return;
@@ -611,14 +611,14 @@ export function applyXcCommand(s: SimState, c: XcCommand, w: SimWorld): void {
       return;
     case "drink": {
       const st = s.stats;
-      if (st.money < KOTA_PRICE) return toast(s, "Hot blueberry juice is €4. Your wallet is colder than you.", "bad");
+      if (st.money < KOTA_PRICE) return toast(s, "Hot blueberry juice is €4.", "bad");
       st.money -= KOTA_PRICE;
       x.stam = 100;
       x.chill = 0;
       x.sweat = Math.max(0, x.sweat - 0.6);
       x.heat = 0.2;
       st.fun += 2;
-      return toast(s, "Hot blueberry juice by the fire. Your fingers come back online one by one.", "good");
+      return toast(s, "Your fingers come back online one by one.", "good");
     }
     case "style": {
       const st = s.stats;

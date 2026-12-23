@@ -33,7 +33,7 @@
         const o = document.getElementById("first-load");
         if (!o) return;
         o.querySelector("p").textContent = "Flight diverted to Rovaniemi. (Failed to load.)";
-        o.querySelector("span").textContent = why ?? "The game did not arrive whole. Check your connection and try again.";
+        o.querySelector("span").textContent = why ?? "The game did not arrive whole. Check your connection.";
         o.querySelector("i").hidden = true;
         o.querySelector("button").hidden = false;
       };

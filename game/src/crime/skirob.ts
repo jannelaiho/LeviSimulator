@@ -134,10 +134,10 @@ interface Rob {
 }
 
 const CARRY_HINT: Toast = TOUCH
-  ? { text: "A stolen pair rides along beside yours: the guy behind the shop buys skis, or drop it from HANDS.", kind: "info", after: true }
+  ? { text: "The guy behind the shop buys stolen skis, or drop them from HANDS.", kind: "info", after: true }
   : {
-      text: `A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold ${SKIS_KEY} to drop it.`,
-      html: `A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold <kbd>${SKIS_KEY}</kbd> to drop it.`,
+      text: `The guy behind the shop buys stolen skis, or hold ${SKIS_KEY} to drop them.`,
+      html: `The guy behind the shop buys stolen skis, or hold <kbd>${SKIS_KEY}</kbd> to drop them.`,
       kind: "info",
       after: true,
     };
@@ -251,9 +251,9 @@ function takeDown(r: Rob, s: SimState, b: Body, c: Command[]): void {
   toast(
     s,
     kid
-      ? `You take a child's ${m.label}, cartoon reindeer and all. A ski school files a report, in triplicate.`
+      ? `You take a child's ${m.label}. A ski school files a report.`
       : fallen
-        ? `You pick the ${m.label} out of the snow before the ${label} can. Finders keepers (it's not).`
+        ? `You take the ${m.label} before the ${label} can.`
         : `You pull the ${m.label} off the dazed ${label}.`,
     kid ? "bad" : "drunk",
   );
@@ -273,7 +273,7 @@ function snatch(r: Rob, s: SimState, b: Body, c: Command[]): void {
     const h = 12 + witnesses(r, b);
     r.npcs.provoke(b, pick(SNATCHED), 0.5);
     heat(c, h, `snatching a ${label}'s ${gear(b)}`);
-    toast(s, `You yank the ${m.label} off the ${label}'s shoulder and leg it.`, "bad");
+    toast(s, `You snatch the ${m.label} off the ${label}'s shoulder.`, "bad");
     api.stats.snatched++;
     api.last = { how: "snatch", ok: true, chance, heat: h, label: m.label, d: distTo(s, b) };
     return;
@@ -281,7 +281,7 @@ function snatch(r: Rob, s: SimState, b: Body, c: Command[]): void {
   const h = 8 + witnesses(r, b);
   r.npcs.provoke(b, pick(HOLD_ON), 0.7);
   heat(c, h, `trying to snatch a ${label}'s ${gear(b)}`);
-  toast(s, `The ${label} holds on to their ${gear(b)} like a koala. Tug of war: lost.`, "bad");
+  toast(s, `The ${label} holds on to their ${gear(b)} like a koala.`, "bad");
   api.stats.snatchFailed++;
   api.last = { how: "snatch", ok: false, chance, heat: h, label: "", d: distTo(s, b) };
 }
@@ -298,13 +298,7 @@ function threaten(r: Rob, s: SimState, b: Body, c: Command[]): void {
     say(r, b, pick(HAND_OVER));
     r.npcs.brawl.scare(b, 8);
     heat(c, h, gun ? "armed robbery (skis)" : w ? "robbing a skier at weapon-point" : "shaking down a skier");
-    toast(
-      s,
-      w
-        ? `You wave ${WEAPONS[w].a} meaningfully. The ${label} hands over the ${m.label} and backs away.`
-        : `The ${label} remembers the last round and hands over the ${m.label} without a word.`,
-      "bad",
-    );
+    toast(s, w ? `The ${label} hands over the ${m.label} and backs away.` : `The ${label} hands over the ${m.label} without a word.`, "bad");
     api.stats.threatened++;
     api.last = { how: "threat", ok: true, chance, heat: h, label: m.label, d: distTo(s, b) };
     return;
@@ -312,7 +306,7 @@ function threaten(r: Rob, s: SimState, b: Body, c: Command[]): void {
   const h = 8 + witnesses(r, b);
   r.npcs.provoke(b, pick(REFUSE), 0.8);
   heat(c, h, "threatening a skier");
-  toast(s, silly ? `The ${label} looks at ${WEAPONS[w!].a}, then at you. "No." Then it gets physical.` : `The ${label} is not impressed. Not at all.`, "bad");
+  toast(s, silly ? `The ${label} looks at ${WEAPONS[w!].a}. "No."` : `The ${label} is not impressed.`, "bad");
   api.stats.threatFailed++;
   api.last = { how: "threat", ok: false, chance, heat: h, label: "", d: distTo(s, b) };
 }
@@ -400,7 +394,7 @@ function wrapFence(fence: ContextAction): void {
         crime: true,
         heat: 6,
         reason: "fencing stolen skis",
-        text: `"Nice. Very nice." He hands you €${price} for the ${m.label}. Nobody saw anything. Especially not you.`,
+        text: `"Nice. Very nice." €${price}. Nobody saw anything.`,
       },
     });
     audio.play("cash", null, { gain: 0.6 });
@@ -432,7 +426,7 @@ function ditch(s: SimState): void {
   c.ground.push({ id: c.nextId++, kind: "skis", x: p.x + fx * 1.1, y: p.y, z: p.z + fz * 1.1, yaw: p.yaw + Math.PI / 2, t: s.time, day: day(s), stolen: m });
   if (c.ground.length > 40) c.ground.shift();
   setCarried(s, null);
-  toast(s, `You ditch the ${m.label} in the snow. Unattended skis in Lapland… bold.`);
+  toast(s, "Unattended skis in Lapland… bold.");
 }
 
 function registerDitchSlot(r: Rob, wheels: Wheels): void {
@@ -486,7 +480,7 @@ function registerPickup(): void {
       const c = carryOf(s);
       c.ground = c.ground.filter((q) => q !== g);
       setCarried(s, g.stolen!);
-      toast(s, `You pick up the ${g.stolen!.label} again. Still not yours.`);
+      toast(s, "Still not yours.");
       return true;
     },
   });
@@ -534,7 +528,7 @@ function takeBack(r: Rob, s: SimState, b: Body, carried: StolenSkis | null): voi
   }
   giveBack(b);
   say(r, b, "Mine. MINE.");
-  toast(s, `While you see stars, the ${nameOf(b)} pries the ${lab} out of your hands. Karma has excellent timing.`, "bad");
+  toast(s, `The ${nameOf(b)} takes the ${lab} back while you see stars.`, "bad");
   api.stats.takenBack++;
 }
 

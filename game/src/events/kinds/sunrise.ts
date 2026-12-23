@@ -22,7 +22,7 @@ registerKind({
       "🌅",
       "First sunrise of the year",
       "on top of the fell",
-      `the first sun in three weeks, up from ${clock(sunRises(sun))} to ${clock(sunSets(sun))}: look south, coffee on the fire (E)`,
+      `up from ${clock(sunRises(sun))} to ${clock(sunSets(sun))}: look south, coffee on the fire (E)`,
       [view.x, view.z],
       START_H,
       END_H,

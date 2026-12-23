@@ -68,11 +68,7 @@ export function hopStart(s: SimState): boolean {
   s.cooldown.hop = s.time;
   toast(
     s,
-    pick(s, [
-      "Teleported. Your ears pop. The taxi drivers will never know.",
-      "Teleported. A reindeer saw it happen and has decided not to talk about it.",
-      "Teleported. It takes a few seconds to recharge, like you.",
-    ]),
+    pick(s, ["Teleported. The taxi drivers will never know.", "Teleported. A reindeer saw it happen.", "Teleported. It takes a few seconds to recharge."]),
     "info",
   );
   return true;

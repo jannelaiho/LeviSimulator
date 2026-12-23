@@ -392,9 +392,11 @@ export class Graphics {
     const r = this.renderer;
     if (!r.compileAsync) return Promise.resolve();
     const was = r.getRenderTarget();
-    if (this.composer || this.artScreen()) r.setRenderTarget(this.warmTarget);
+    const screen = this.artScreen();
+    if (this.composer || screen) r.setRenderTarget(this.warmTarget);
     try {
-      return r.compileAsync(scene, camera).then(() => {});
+      const own = r.compileAsync(scene, camera);
+      return Promise.all([own, screen?.warm?.(r, scene, camera)]).then(() => {});
     } finally {
       r.setRenderTarget(was);
     }

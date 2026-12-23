@@ -162,8 +162,8 @@ function signGeo(): THREE.BufferGeometry {
 }
 
 const KICK_LINES = [
-  "The moose kicks you with a front hoof. You lie in the snow and reconsider your approach to wildlife.",
-  "A moose hoof, delivered at speed. You are now part of the snowbank.",
+  "The moose kicks you. You reconsider your approach to wildlife.",
+  "A moose hoof, delivered at speed.",
   "The moose makes its point. Its point is a hoof.",
 ];
 

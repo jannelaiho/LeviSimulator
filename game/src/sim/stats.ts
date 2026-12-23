@@ -41,7 +41,7 @@ export function tickStats(s: SimState, w: SimWorld, dt: number): void {
         s,
         pick(s, [
           "Your toes have filed a formal complaint. Get inside!",
-          "You can no longer feel your face. Glögi or sauna, now!",
+          "You can't feel your face. Glögi or sauna, now!",
           "Frostbite is knocking. Get indoors, genius.",
         ]),
         "bad",
@@ -52,7 +52,7 @@ export function tickStats(s: SimState, w: SimWorld, dt: number): void {
   if (st.energy <= 3 && !inside) {
     s.cooldown.tired -= m;
     if (s.cooldown.tired <= 0) {
-      toast(s, "You are exhausted. Food, coffee or a bed would be nice.", "bad");
+      toast(s, "You are exhausted. Food, coffee or a bed.", "bad");
       s.cooldown.tired = 30;
     }
   }
@@ -82,8 +82,7 @@ function checkNewDay(s: SimState): void {
   const d = day(s);
   if (d <= s.lastDay) return; // "<=": the online clock may step back a few minutes when it syncs; never re-run a day
   s.lastDay = d;
-  if (passMidnight(s) && !(s as { shop?: { season?: boolean } }).shop?.season)
-    toast(s, `Day ${d}: your lift pass expired. Your rental skis didn't: they're yours for the trip.`);
+  if (passMidnight(s) && !(s as { shop?: { season?: boolean } }).shop?.season) toast(s, `Day ${d}: your lift pass expired.`);
 }
 
 function skiPatrol(s: SimState): void {
@@ -136,7 +135,7 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld, dream: DreamEnd | null = n
   let msg: string;
   const drinkingVenues = f.venues.filter((v) => (v.kind === "bar" || v.kind === "club" || v.kind === "restaurant") && (v.door[0] !== v.x || v.door[1] !== v.z));
   if (dream === "home") {
-    msg = `You wake up on the doorstep of ${home}, hugging the door handle. You made it home. It is not your home.`;
+    msg = `You wake up on the doorstep of ${home}. It is not your home.`;
   } else if (drinkingVenues.length) {
     const v = pick(s, drinkingVenues);
     const dx = v.door[0] - v.x;
@@ -168,7 +167,7 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld, dream: DreamEnd | null = n
   st.energy = clamp(st.energy - 15, 0, 100);
   st.warmth = clamp(st.warmth - 20, 0, 100);
   st.fun += dream ? 15 : 10;
-  toast(s, shared ? `BLACKOUT. The night went on without your memory. ${msg}` : `BLACKOUT (${Math.round(skip / 60)} h gone). ${msg}`, "drunk");
+  toast(s, shared ? `BLACKOUT. ${msg}` : `BLACKOUT (${Math.round(skip / 60)} h gone). ${msg}`, "drunk");
 }
 
 /** Going to bed before this hour ends the night; from it on, it is the next night's sleep. */
@@ -187,7 +186,7 @@ export function sleep(s: SimState): void {
   st.energy = clamp(100 - st.hangover * 0.5, 0, 100);
   checkNewDay(s);
   if (st.hangover > 30) {
-    toast(s, "Good morning! Your head is a drum and someone is playing it. HANGOVER. Water helps. Probably.", "drunk");
+    toast(s, "Your head is a drum and someone is playing it. HANGOVER. Water helps.", "drunk");
     s.venueLine = "You wake up face-down. The minibar is suspiciously empty.";
   } else {
     toast(s, `Day ${day(s)}, 09:00. You wake up fresh as Lappish snow.`, "good");
@@ -207,10 +206,10 @@ function nap(s: SimState): void {
   const rested = clamp(100 - st.hangover * 0.5, 0, 100);
   st.energy = clamp(Math.max(st.energy, st.energy + (rested - st.energy) * (night ? 1 : 0.6)), 0, 100);
   if (st.hangover > 30) {
-    toast(s, "A power nap. The party never stopped without you. Your head disagrees: HANGOVER. Water helps.", "drunk");
+    toast(s, "The party never stopped without you. HANGOVER. Water helps.", "drunk");
     s.venueLine = "You wake up face-down. The minibar is suspiciously empty.";
   } else {
-    toast(s, night ? "A proper night's nap. The party never stopped without you." : "A power nap. The party never stopped without you.", "good");
+    toast(s, night ? "The party never stopped without you." : "A power nap. The party never stopped without you.", "good");
     s.venueLine = "Rested. The bed was a cloud.";
   }
 }

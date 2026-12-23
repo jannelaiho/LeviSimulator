@@ -65,7 +65,7 @@ const SIDE_LINES = [
   "You've got snow on your… everywhere.",
 ];
 const ACT_SIDE: Partial<Record<SitAct, string[]>> = {
-  wait: ["Bus is late. Bus is always late.", "Have you seen the ski bus? Big, white, never here?"],
+  wait: ["Bus is late. Bus is always late.", "The ski bus? Big, white, never here?"],
   phone: ["*doesn't look up from the phone*", "Sorry, my battery dies in the cold. Like me."],
   slump: ["*snores*", "Mmmh… five more minutes, mum…"],
   drink: ["Kippis!", "Best seat in Levi. Don't tell anyone."],

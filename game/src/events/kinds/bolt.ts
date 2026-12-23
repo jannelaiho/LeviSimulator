@@ -14,7 +14,7 @@ registerKind({
   hideBeaconWhenDone: true,
   alert: {
     title: "Runaway racing reindeer",
-    text: "A racing reindeer is loose at the reindeer field. Get behind it and drive it back to its handler",
+    text: "Get behind the loose reindeer and drive it back to its handler",
     at: true,
   },
   pos: (_P, h, _now, out) => {
@@ -32,7 +32,7 @@ registerKind({
       "🦌",
       "Runaway racing reindeer",
       "at the reindeer field",
-      "the spare slipped its rein. Get behind it and drive it back to its handler",
+      "get behind it and drive it back to its handler",
       [f.x(HOME.s, HOME.l), f.z(HOME.s, HOME.l)] as Pt,
       RACE_HOUR + BOLT_FROM / 60,
       RACE_HOUR + BOLT_TO / 60,

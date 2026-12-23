@@ -604,12 +604,12 @@ export class QuestSystem {
     const solo = QUESTS.filter((d) => !d.coop && !d.story);
     const soloDone = solo.filter((d) => q.done[d.id]).length;
     const coopDone = QUESTS.filter((d) => d.coop && q.done[d.id]).length;
-    if (q.total === 1) this.o.toast("★ Odd-job hero: first quest done. Word gets around in a village this small.", "good");
+    if (q.total === 1) this.o.toast("★ Odd-job hero: first quest done.", "good");
     if (def.coop && coopDone === 1) this.o.toast("★ Better together: first co-op quest done!", "good");
     if (!def.coop && soloDone === solo.length && !q.done["__all"]) {
       q.done["__all"] = day(s);
       s.stats.fun += 50;
-      this.o.toast(`★ Honorary Sirkka local: you've helped every single person in the village. +50 fun`, "good");
+      this.o.toast(`★ Honorary Sirkka local: you've helped everyone in the village. +50 fun`, "good");
     }
   }
 
@@ -804,15 +804,14 @@ export class QuestSystem {
         if (!def) return;
         const why = def.blocked?.(this.ctx);
         if (why) return this.openOffer(s, def, why);
-        if (q.active.length >= MAX_SOLO)
-          return this.openOffer(s, def, `"You already have ${MAX_SOLO} quests going. Finish one, or give one up with its giver."`);
+        if (q.active.length >= MAX_SOLO) return this.openOffer(s, def, `"You already have ${MAX_SOLO} quests going. Finish one or give one up."`);
         const r: QuestRun = { id: def.id, step: 0, n: 0, t: 0, x: 0, z: 0, k: 0, a: 0, b: 0, day: day(s) };
         this.ctx.s = s;
         def.start?.(r, this.ctx);
         q.active.push(r);
         q.focus = q.active.length - 1;
         this.o.choice.close();
-        this.o.toast(`📜 New quest: ${def.title}. ${def.steps[0]}.`, "good");
+        this.o.toast(`📜 New quest: ${def.title}.`, "good");
         this.tracker.flash();
         return;
       }
@@ -824,8 +823,8 @@ export class QuestSystem {
         const def = QUEST_BY_ID.get(arg);
         this.o.choice.close();
         if (!def) return;
-        if (!this.coop.online) return this.o.toast("Co-op quests need other players online. (Connect from the title screen; Enter to chat.)", "bad");
-        if (this.coop.mine()) return this.o.toast("You're already in a co-op quest. Leave it first (talk to its giver).", "bad");
+        if (!this.coop.online) return this.o.toast("Co-op quests need other players online. Connect from the title screen.", "bad");
+        if (this.coop.mine()) return this.o.toast("You're already in a co-op quest. Leave it first.", "bad");
         this.coop.start(def);
         return;
       }
@@ -854,7 +853,7 @@ export class QuestSystem {
     q.active.splice(i, 1);
     if (q.focus >= q.active.length) q.focus = 0;
     this.hudT = 1;
-    this.o.toast(`Quest dropped: ${def.title}. ${GIVERS[def.giver].name} pretends not to mind.`, "info");
+    this.o.toast(`Quest dropped: ${def.title}.`, "info");
   }
 
   leaveCoop(): void {
@@ -1155,9 +1154,7 @@ export class QuestSystem {
       this.tracker.set(
         focus && !hidden
           ? {
-              header: PHONE
-                ? `Quest ${q.focus + 1}/${views.length}`
-                : `📜 Quest ${q.focus + 1}/${views.length} · ${doneN}/${QUESTS.length} done${views.length > 1 ? " · click: next" : ""}`,
+              header: PHONE ? `Quest ${q.focus + 1}/${views.length}` : `📜 Quest ${q.focus + 1}/${views.length} · ${doneN}/${QUESTS.length} done`,
               title: focus.title,
               step: focus.step,
               prog: focus.prog,

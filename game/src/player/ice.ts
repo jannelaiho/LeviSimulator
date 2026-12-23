@@ -566,10 +566,10 @@ export class IceView {
       const n = 10,
         f = Math.min(n, Math.round(sw.grip * n));
       const left = Math.max(0, Math.ceil(SWIM_LIMIT * (sw.ease ?? 1) - sw.t));
-      return `IN THE LAKE! Alternate <b>A</b> / <b>D</b> to claw your way out <span style="font-family:monospace">[${"▮".repeat(f)}${"▯".repeat(n - f)}]</span> · arms go numb in ${left} s`;
+      return `IN THE LAKE! Alternate <b>A</b> / <b>D</b> <span style="font-family:monospace">[${"▮".repeat(f)}${"▯".repeat(n - f)}]</span> · arms go numb in ${left} s`;
     }
-    if (ice.skim) return "WATER SKIMMING! Keep your speed up!";
-    if (ice.stress > 0.05 && s.stats.intox <= 55 && s.player.mode !== "inside") return "⚠ <b>Thin ice!</b> It's cracking. Back off the way you came.";
+    if (ice.skim) return "Keep your speed up!";
+    if (ice.stress > 0.05 && s.stats.intox <= 55 && s.player.mode !== "inside") return "⚠ <b>Thin ice!</b> Back off the way you came.";
     return null;
   }
 }

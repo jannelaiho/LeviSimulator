@@ -55,7 +55,7 @@ interface Hooked {
 const CROWD = 7;
 const JUNK = ["an old rubber boot", "a frozen mitten (left)", "a Koof can from 1994", "someone's car keys", "a very surprised crayfish"];
 
-const BIG_LINES = ["Ohhoh! Iso kala!", "Now THAT is a fish!", "Perkele, what a monster!", "Photo! Somebody take a photo!", "I've sat here 30 years for that."];
+const BIG_LINES = ["Ohhoh! Iso kala!", "Now THAT is a fish!", "Perkele, what a monster!", "Photo! Somebody take a photo!", "30 years I've sat here."];
 const SMALL_LINES = ["Pikkunen. Throw it back… or don't.", "Bait-sized. Nice.", "Cute fish.", "Ahven is ahven.", "Soup fish!"];
 const AMBIENT = [
   "Nothing for three hours. Perfect day.",
@@ -445,11 +445,11 @@ export class IceFishing implements Minigame {
         else
           this.pekkaSay(
             pickR([
-              "Tap on the beat. Fish like a steady rhythm. Like Finnish tango.",
+              "Tap on the beat. Like Finnish tango.",
               "Small twitch is a nibble. Big dip — STRIKE!",
               "When the line screams, let go. When it's slack, reel.",
-              "Ice is thinner near the shore and the river mouth. Don't be a statistic.",
-              "Golden perch? Legend. My grandfather saw one. He was very drunk.",
+              "Ice is thinner near the shore and the river mouth.",
+              "Golden perch? My grandfather saw one. He was very drunk.",
             ]),
           );
       },
@@ -603,7 +603,7 @@ export class IceFishing implements Minigame {
     this.auger.position.set(x, y + 0.05, z);
     this.auger.visible = true;
     this.begin(s);
-    this.say("Drilling… (the auger bites into 40 cm of ice)");
+    this.say("Drilling…");
   }
 
   private sitAt(s: SimState, h: { x: number; z: number; y: number; own: Hole | null }): void {
@@ -652,7 +652,7 @@ export class IceFishing implements Minigame {
 
   quit(): void {
     if (this.phase === "idle") return;
-    if (this.phase === "reel" && this.hooked) this.say("You let go. The fish thanks you and leaves.");
+    if (this.phase === "reel" && this.hooked) this.say("The fish thanks you and leaves.");
     this.phase = "idle";
     this.hooked = null;
     this.sharedHole = null;
@@ -685,7 +685,7 @@ export class IceFishing implements Minigame {
       if (this.nibbleT > 0) {
         this.attraction = Math.max(0, this.attraction - 25);
         this.nibbleT = 0;
-        this.say("Too early — that was only a nibble. The fish is spooked.");
+        this.say("Too early. That was only a nibble.");
         audio.play("splash", null, { bus: "ui", gain: 0.1 });
         return;
       }
@@ -710,7 +710,7 @@ export class IceFishing implements Minigame {
     } else {
       this.attraction = Math.max(0, this.attraction - 6);
       this.jigOk = -1;
-      this.say("Too jerky. Keep it on the beat.", 1);
+      this.say("Keep it on the beat.", 1);
     }
   }
 
@@ -730,7 +730,7 @@ export class IceFishing implements Minigame {
     this.reeling = false;
     this.say(
       this.hooked.giant
-        ? `HOOKED! Something HUGE is on the line! ${prefs.holdToggle ? "Press" : "Hold"} to reel!`
+        ? `HOOKED! Something HUGE! ${prefs.holdToggle ? "Press" : "Hold"} to reel!`
         : prefs.holdToggle
           ? "HOOKED! Press to reel, press again when the line strains!"
           : "HOOKED! Hold to reel, let go when the line strains!",
@@ -868,7 +868,7 @@ export class IceFishing implements Minigame {
           this.group.add(h.g);
           this.holes.push(h);
           this.trimHoles();
-          this.say("Through! Water wells up. Sit down on the bucket…", 1.6);
+          this.say("Through! Sit down on the bucket…", 1.6);
           this.startJig();
         }
         break;
@@ -909,7 +909,7 @@ export class IceFishing implements Minigame {
         const h = this.hooked!;
         const end = stepFight(this.fight, h.kg, this.reeling, dt / (h.relaxed ? EASIER : 1));
         if (end === "snapped") return this.lost(`SNAP! The line breaks. Something ${h.kg > 3 ? "huge" : "angry"} swims off with your jig.`);
-        if (end === "slack") return this.lost("Slack line — the fish spits the hook out.");
+        if (end === "slack") return this.lost("Slack line: the fish spits the hook out.");
         if (end === "landed") this.landed();
         break;
       }

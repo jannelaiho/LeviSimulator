@@ -212,7 +212,7 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
       }
     }
   }
-  // the way in: main roads leading to the south-west end of that stretch (never along the stretch itself), from the
+  // the way in: main roads leading to the south-west end of that stretch, never along the stretch itself
   const end = core.pts[core.pts.length - 1];
   const g = roadGraph(roads, ["main"], end[0], end[1], 2600, true, true);
   const from = nearestNode(g, end[0], end[1], 25);

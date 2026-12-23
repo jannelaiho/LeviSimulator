@@ -17,6 +17,10 @@ const CROWD_FROM_MIN = 60;
 const CROWD_FULL_MIN = 15;
 const CROWD_UNTIL_MIN = 90;
 const CROWD_LEAVES_MIN = 10;
+const REAL_CROWD_FROM_MIN = 10;
+const REAL_CROWD_UNTIL_MIN = 20;
+const REAL_CROWD_MOVES_MIN = 3;
+const SIGN_VIEW_HALF_M = 12;
 const SIGN_FROM_SQUARE_M = 60;
 const SLOPE_SITES = [
   { along: 0.55, aside: -70 },
@@ -29,23 +33,30 @@ export const SHOW_S = 150;
 const GREETING = -1;
 const MINUTES = 100;
 
-/** What the sign shows, as a number so that asking every frame allocates nothing: 0 is an empty sign. */
-export function signStep(toMidMin: number): number {
-  if (toMidMin > SIGN_BEFORE_MIN || toMidMin <= -SIGN_AFTER_MIN) return 0;
+/** What the sign shows, as a number so that asking every frame allocates nothing: 0 is an empty sign. `shownMin` is the time left on the clock that the sign follows. */
+export function signStep(toMidMin: number, shownMin = toMidMin): number {
+  if (shownMin > SIGN_BEFORE_MIN || shownMin <= -SIGN_AFTER_MIN) return 0;
   if (toMidMin <= 0) return GREETING;
   const seconds = toMidMin / TIME_SCALE;
-  return seconds <= COUNT_S ? Math.ceil(seconds) : MINUTES + Math.ceil(toMidMin);
+  return seconds <= COUNT_S ? Math.ceil(seconds) : MINUTES + Math.ceil(shownMin);
 }
 
 export function signText(step: number, month: number, year: number): string {
   if (step === 0) return "";
-  if (step === GREETING) return `HYVÄÄ UUTTA VUOTTA ${month === 12 ? year + 1 : year}!`;
-  return step > MINUTES ? `NEW YEAR IN ${step - MINUTES} MIN` : String(step);
+  if (step === GREETING) return `HYVÄÄ UUTTA\nVUOTTA ${month === 12 ? year + 1 : year}!`;
+  return step > MINUTES ? `NEW YEAR IN\n${step - MINUTES} MIN` : String(step);
 }
 
 export function crowdSize(toMidMin: number): number {
   const arrive = (CROWD_FROM_MIN - toMidMin) / (CROWD_FROM_MIN - CROWD_FULL_MIN);
   const leave = (CROWD_UNTIL_MIN + toMidMin) / CROWD_LEAVES_MIN;
+  return Math.round(CROWD * Math.max(0, Math.min(1, arrive, leave)));
+}
+
+/** The same at the real New Year, in real minutes. */
+export function realCrowdSize(toMidMin: number): number {
+  const arrive = (REAL_CROWD_FROM_MIN - toMidMin) / REAL_CROWD_MOVES_MIN;
+  const leave = (REAL_CROWD_UNTIL_MIN + toMidMin) / REAL_CROWD_MOVES_MIN;
   return Math.round(CROWD * Math.max(0, Math.min(1, arrive, leave)));
 }
 
@@ -67,6 +78,19 @@ export function signSpot(square: Pt, sites: ShowSites): Pt {
     dz = (a[1] + b[1]) / 2 - square[1];
   const d = Math.hypot(dx, dz) || 1;
   return [square[0] + (dx / d) * SIGN_FROM_SQUARE_M, square[1] + (dz / d) * SIGN_FROM_SQUARE_M];
+}
+
+/** The New Year season puts up only the first of the trees, so those between the square and the sign come last. */
+export function signViewLast<T extends readonly number[]>(trees: readonly T[], square: Pt, sign: Pt): T[] {
+  const dx = sign[0] - square[0],
+    dz = sign[1] - square[1];
+  const d = Math.hypot(dx, dz) || 1;
+  const hides = ([x, z]: T) => {
+    const ahead = ((x - square[0]) * dx + (z - square[1]) * dz) / d;
+    const aside = ((x - square[0]) * dz - (z - square[1]) * dx) / d;
+    return ahead > 0 && ahead < d && Math.abs(aside) < SIGN_VIEW_HALF_M;
+  };
+  return [...trees.filter((t) => !hides(t)), ...trees.filter(hides)];
 }
 
 const KINDS: BurstKind[] = ["peony", "peony", "chrys", "willow", "ring", "palm", "crossette", "strobe", "peony", "chrys"];

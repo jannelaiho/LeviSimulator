@@ -103,6 +103,11 @@ git -c push.negotiate=false push -q -f "$hub" "$aged:refs/pull/1/head"
 DRAFT=1 order 0 "$still"
 DAY=$today reviews 1 "$(at 60)" 'no blocking findings'
 DRAFT=1 order 3 'pull/1 goes first'
+reviews 1 08:00 'no blocking findings'
+first_review=$(cat "$REVIEWS/1")
+DAY=$today reviews 1 "$(at 60)" 'no blocking findings'
+jq -s '[map(.[0][0])]' <(echo "$first_review") "$REVIEWS/1" >"$tmp/both" && mv "$tmp/both" "$REVIEWS/1"
+DRAFT=1 order 3 'pull/1 goes first (reviewed clean at 2026-12-22T08:00:00Z)'
 reviews 1 10:00 'no blocking findings'
 
 # --pr judges that pull request, whatever is checked out.

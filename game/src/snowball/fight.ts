@@ -14,7 +14,6 @@ import { FORT_D, type Forts } from "./forts";
 import { H, SMALL, stepBall } from "./balls";
 
 export const TEAM_NAMES = ["Red", "Blue"] as const;
-export const TEAM_FI = ["Punaiset", "Siniset"] as const;
 export const TEAM_COL = ["#ff5a5a", "#5a8cff"] as const;
 export const SIDE = 6;
 export const ROUND_S = 60;
@@ -24,6 +23,8 @@ export const ROUNDS = 2;
 export const OUT_S = 4;
 export const CAP_PTS = 3;
 export const RESULT_S = 8;
+/** a hit in the last second may still be on its way from a friend */
+const SETTLE_MS = 1200;
 
 export interface Spot {
   id: number;
@@ -89,6 +90,8 @@ export interface Match {
   plans: Map<number, Seg[]>;
   spawned: Set<string>;
   ended: boolean;
+  /** over, and waiting for the last hits */
+  settling: boolean;
   dirty: boolean;
   replayT: number;
   looks: Look[];
@@ -274,6 +277,7 @@ export class Fight {
       plans: new Map(),
       spawned: new Set(),
       ended: false,
+      settling: false,
       dirty: true,
       replayT: 0,
       looks,
@@ -750,11 +754,28 @@ export class Fight {
     }
   }
 
+  private finish(m: Match, now: number): void {
+    m.ended = true;
+    this.replay(m, now);
+    this.stats.ended++;
+    const [a, b] = m.score;
+    const line =
+      a === b
+        ? `Lumisota at ${m.spot.name}: a ${a}–${b} draw. Everybody is wet.`
+        : `Lumisota at ${m.spot.name}: Team ${TEAM_NAMES[a > b ? 0 : 1]} wins ${Math.max(a, b)}–${Math.min(a, b)}!`;
+    const me = this.o.me();
+    const close = !!me && Math.hypot(me.x - m.spot.x, me.z - m.spot.z) < 80;
+    const myTeam = this.teamOf(m, this.o.selfId(), now);
+    if (myTeam >= 0) this.onResult?.(m, a !== b && (a > b ? 0 : 1) === myTeam, a === b, m.hits.get(this.o.selfId()) ?? 0);
+    else if (close) this.onLine?.(`🏆 ${line}`, "info");
+  }
+
   update(dt: number): void {
     const now = this.o.now();
     for (const [key, m] of this.matches) {
       const ph = this.phase(m, now);
       if (ph === "gone") {
+        if (m.settling && !m.ended && this.joined === key) this.finish(m, now);
         this.walkOff(m);
         this.matches.delete(key);
         if (this.joined === key) this.joined = 0;
@@ -762,20 +783,9 @@ export class Fight {
       }
       if (m.dirty || now - m.replayT > 250) this.replay(m, now);
       this.spawnThrows(m, now);
-      if (ph === "result" && !m.ended) {
-        m.ended = true;
-        this.replay(m, now);
-        this.stats.ended++;
-        const [a, b] = m.score;
-        const line =
-          a === b
-            ? `Lumisota at ${m.spot.name}: a ${a}–${b} draw. Everybody is wet.`
-            : `Lumisota at ${m.spot.name}: Team ${TEAM_NAMES[a > b ? 0 : 1]} wins ${Math.max(a, b)}–${Math.min(a, b)}!`;
-        const me = this.o.me();
-        const close = !!me && Math.hypot(me.x - m.spot.x, me.z - m.spot.z) < 80;
-        const myTeam = this.teamOf(m, this.o.selfId(), now);
-        if (myTeam >= 0) this.onResult?.(m, a !== b && (a > b ? 0 : 1) === myTeam, a === b, m.hits.get(this.o.selfId()) ?? 0);
-        else if (close) this.onLine?.(`🏆 ${line}`, "info");
+      if (ph === "result") m.settling = true;
+      if (ph === "result" && !m.ended && now - this.endT(m) >= SETTLE_MS) {
+        this.finish(m, now);
       }
     }
     void dt;

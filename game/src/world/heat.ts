@@ -99,9 +99,3 @@ export function heatNear(x: number, z: number, r: number, kinds?: HeatKind[]): H
     }
   return best;
 }
-
-export function clearHeat(): void {
-  list.length = 0;
-  ids.clear();
-  grid.clear();
-}

@@ -2241,9 +2241,10 @@ export class CharacterBatch {
   }
 
   private load(l: LoadLook, pitch: number, hand: number): void {
-    if (l.chest) loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
-    else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
-    for (const { size, at, turn, col } of l.pieces) {
+    for (const { size, at, turn, col, on } of l.pieces) {
+      if (on === "chest") loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
+      else if (on === "feet") Ym.copy(R);
+      else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
       loc(Xm, Ym, at[0], at[1], at[2], 0, turn, 0, "XYZ");
       Xm.scale(_s.set(size[0], size[1], size[2]));
       this.put(PART.Small, Xm, col);

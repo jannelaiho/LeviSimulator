@@ -3,6 +3,7 @@ import { bundleWorld, buildWorld } from "./helpers/world.mjs";
 
 installBrowserStubs({ noisyPixels: true });
 const M = await bundleWorld(`
+export { applyCommand } from "./src/sim/commands.ts";
 export { step } from "./src/sim/index.ts";
 export { newState } from "./src/sim/state.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
@@ -318,6 +319,23 @@ const getsAway = (x, z) => {
 const polygon = (pts) => Math.abs(pts.reduce((sum, [x, z], i) => sum + x * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * z, 0)) / 2;
 const CELL = 0.1;
 const BODY = 0.3;
+const crowded = [];
+/** With neighbours on both sides and no floor in front: these get up where they sat. */
+const HEMMED_IN = /^Tuikkuu 14$| cabin 5$/;
+const standUp = (lay, room, i) => {
+  const seat = lay.seats[i];
+  const s = M.newState(0, 0, 5);
+  s.player.mode = "inside";
+  s.interior = { id: "r", x: seat.x, y: 0, z: seat.z, yaw: 0, seat: i };
+  M.applyCommand(s, { type: "sit", seat: -1 }, room);
+  M.step(s, keys(0, 0), [], room, DT);
+  const at = s.interior;
+  if (seat.type === "bed") return at;
+  if (Math.hypot(at.x - seat.x, at.z - seat.z) < 0.28 && !HEMMED_IN.test(`${lay.name} ${i}`)) crowded.push(`${lay.name}: in ${seat.type} ${i}`);
+  const other = lay.seats.findIndex((q, j) => j !== i && Math.hypot(q.x - at.x, q.z - at.z) < 0.28);
+  if (other >= 0) crowded.push(`${lay.name}: from ${seat.type} ${i} into ${other}`);
+  return at;
+};
 const roomFaults = (lay) => {
   const col = M.makeCollider(lay);
   const q = { x: 0, z: 0, y: 0 };
@@ -372,14 +390,17 @@ const roomFaults = (lay) => {
   };
   const cutOff = lay.points.filter((p) => !p.to && !touches(seen, p.x, p.z, p.r)).map((p) => `no way to the ${p.kind}`);
   const kept = lay.seats.flatMap((seat, i) => {
-    for (let k = 0; k < 8; k++) {
-      const s = M.newState(0, 0, 5);
-      s.player.mode = "inside";
-      s.interior = { id: "r", x: seat.x, y: 0, z: seat.z, yaw: 0, seat: i };
-      run(s, room, (k * Math.PI) / 4, 1.5);
-      if (!s.interior || leaves(s.interior.x, s.interior.z)) return [];
-    }
-    return [`${seat.type} ${seat.x.toFixed(1)},${seat.z.toFixed(1)}`];
+    const getsOut = (from, seated) => {
+      for (let k = 0; k < 8; k++) {
+        const s = M.newState(0, 0, 5);
+        s.player.mode = "inside";
+        s.interior = { id: "r", x: from.x, y: 0, z: from.z, yaw: 0, seat: seated };
+        run(s, room, (k * Math.PI) / 4, 1.5);
+        if (!s.interior || leaves(s.interior.x, s.interior.z)) return true;
+      }
+      return false;
+    };
+    return getsOut(seat, i) && getsOut(standUp(lay, room, i), -1) ? [] : [`${seat.type} ${seat.x.toFixed(1)},${seat.z.toFixed(1)}`];
   });
   return [...kept, ...cutOff];
 };
@@ -413,5 +434,7 @@ const roomFaults = (lay) => {
     `${seats} seats in ${rooms.length} meeting rooms and friends' cabins: whoever sits down gets out, and nothing is out of reach ${spots(bad)}`,
   );
 }
+
+check(!crowded.length, `getting up leaves nobody in a seat, their own or the next ${spots(crowded)} (${crowded.length})`);
 
 if (failed) process.exit(1);

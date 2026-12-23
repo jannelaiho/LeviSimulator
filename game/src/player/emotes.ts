@@ -4,6 +4,19 @@ import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
 import { CUT_TOP, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, sawPose, sawSlide } from "../fallentree/pose";
 import { NET_EMOTE, netPose } from "../fishnet/pose";
 import { PUSH_EMOTE, pushPose } from "../frozencar/pose";
+import {
+  DRILL_DEEP,
+  DRILL_EMOTE,
+  DRILL_S,
+  DRILL_TURN,
+  drillPose,
+  fishPose,
+  MOLKKY_EMOTE,
+  MOLKKY_SWING_S,
+  molkkyAimPose,
+  molkkyThrowPose,
+} from "../minigames/poses";
+import { TOOL } from "../npc/loads";
 import { CHOP_EMOTE, chopPose } from "../hut/pose";
 import { COLD_EMOTE, thermometerPose } from "../coldspot/pose";
 import { isListening, listenPose } from "../cutscene/listen";
@@ -180,18 +193,6 @@ export function buskPose(p: Pose, at: number): void {
   p.headPitch -= 0.25;
   p.expr = 1;
   p.rootRoll += Math.sin(at * 2.2) * 0.06;
-}
-
-export function gamePose(p: Pose, at: number): number {
-  p.crouch = 0.16;
-  p.kneeL = p.kneeR = 0.3;
-  p.torsoPitch = 0.22;
-  p.headPitch = 0.3;
-  p.shR = 0.5 + 0.35 * Math.sin(at * 1.6);
-  p.elbowR = 0.5;
-  p.shL = 0.25;
-  p.elbowL = 0.8;
-  return 8;
 }
 
 function wavePose(p: Pose, at: number): number {
@@ -379,7 +380,9 @@ function wormPose(p: Pose, at: number, dur: number): number {
 }
 
 export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
-  if (id === GAME_EMOTE) return gamePose(p, at);
+  if (id === GAME_EMOTE) return fishPose(p, at, 0, 0, "rest", 1, 1);
+  if (id === DRILL_EMOTE) return drillPose(p, at, DRILL_DEEP * Math.min(1, at / DRILL_S), at * DRILL_TURN, 1, 1);
+  if (id === MOLKKY_EMOTE) return molkkyAimPose(p, at, 2, 0.5);
   if (id === NET_EMOTE) return netPose(p, at);
   if (id === CHOP_EMOTE) return chopPose(p, at);
   if (id === SAW_EMOTE || id === SAW_FAR_EMOTE)
@@ -416,13 +419,16 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   return 14;
 }
 
-const remoteEm = new Map<number, { id: number; t0: number; said: number }>();
+const remoteEm = new Map<number, { id: number; t0: number; said: number; seen: number; threw: number; tool: number }>();
 
 /** Seconds another player has been doing `id`, or -1 when they are not. */
 export function remoteEmoteFor(playerId: number, id: number, now = performance.now() / 1000): number {
   const e = remoteEm.get(playerId);
   return e?.id === id ? now - e.t0 : -1;
 }
+/** The TOOL a friend holds in the activity they are seen at. */
+export const toolInHand = (playerId: number): number => remoteEm.get(playerId)?.tool ?? 0;
+const toolOf = (id: number): number => (id === DRILL_EMOTE ? TOOL.auger : id === MOLKKY_EMOTE ? TOOL.molkkyStick : id === GAME_EMOTE ? TOOL.fishingRod : 0);
 export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void) | null } = { onRemote: null };
 
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
@@ -443,12 +449,17 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       id !== SAW_FAR_EMOTE &&
       id !== PUSH_EMOTE &&
       id !== COLD_EMOTE &&
+      id !== DRILL_EMOTE &&
+      id !== MOLKKY_EMOTE &&
       !(id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE))
   ) {
-    if (e) e.id = 0;
-    return rate;
+    if (!e) return rate;
+    if (e.id === MOLKKY_EMOTE && now - e.seen < MOLKKY_SWING_S) e.threw = now;
+    e.id = e.tool = 0;
+    const at = now - e.threw;
+    return at < MOLKKY_SWING_S ? molkkyThrowPose(p, now, 2, at) : rate;
   }
-  if (!e) remoteEm.set(playerId, (e = { id: 0, t0: now, said: 0 }));
+  if (!e) remoteEm.set(playerId, (e = { id: 0, t0: now, said: 0, seen: now, threw: -Infinity, tool: 0 }));
   if (e.id !== id) {
     e.id = id;
     e.t0 = now;
@@ -457,10 +468,13 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       emoteEvents.onRemote?.(playerId, id);
     }
   }
+  e.seen = now;
+  e.tool = 0;
   if (id === BUSK_EMOTE) {
     buskPose(p, now - e.t0);
     return rate;
   }
   if (isListening(flags, "walk")) return listenPose(p, now - e.t0);
+  e.tool = toolOf(id);
   return applyEmote(p, id, now - e.t0, cup, 0.1);
 }

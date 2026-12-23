@@ -1,7 +1,7 @@
 import { defineFeature } from "../features/context";
 import type { AppContext } from "../features/context";
 import * as THREE from "three";
-import { idlePose } from "../npc/anim";
+import { IDLE_CHAT, idlePose } from "../npc/anim";
 import { makeLook, type Outfit } from "../npc/look";
 import { FEAT, newPose } from "../npc/rig";
 import { Rng } from "../npc/rng";
@@ -138,7 +138,7 @@ export default defineFeature("setups", {
         drawRow = (c) => {
           for (let i = 0; i < people.length; i++) {
             const p = people[i];
-            idlePose(p.pose, 2 + i, 0, i);
+            idlePose(p.pose, 2 + i, IDLE_CHAT, i);
             c.batch.add(p.x, p.y, p.z, mid.yaw + Math.PI, p.pose, p.look, 0);
           }
         };

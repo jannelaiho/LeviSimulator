@@ -177,6 +177,11 @@ function selfieMode(interior: unknown, mode: string): boolean {
   return !!interior || mode === "walk" || mode === "ski" || mode === "lift" || mode === "drive";
 }
 
+/** the app a notification names, by the home tile that shows its number */
+const NEWS_APP: Partial<Record<string, string>> = { friends: "calls", selfie: "feed", scores: "scores", guide: "guide" };
+
+const atEnd = (el: Element | null): boolean => !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+
 export class Phone {
   private el: HTMLDivElement;
   private scr: HTMLDivElement;
@@ -189,7 +194,7 @@ export class Phone {
   private app: App | null = null;
   extraApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement) => void } | null = null;
   skiApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
-  scoresApp: import("../scores/app").PhoneScoresApp | null = null;
+  scoresApp: ReturnType<import("../scores/app").ScoresApp["phoneApp"]> | null = null;
   achvApp: import("../scores/app").PhoneScoresApp | null = null;
   toursApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   guideApp: (import("../scores/app").PhoneScoresApp & { focus: (id?: string | number) => void }) | null = null;
@@ -230,11 +235,13 @@ export class Phone {
   private sceneCap: string | null = null;
   lastShot: string | null = null;
   together?: (el: HTMLElement) => void;
-  calls?: (el: HTMLElement) => void;
+  /** true when it was just opened and has something at its top the player has not seen */
+  calls?: (el: HTMLElement, opened: boolean) => boolean;
   meetupTaxi?: (id: number, nick: string) => boolean;
   homeExtra?: (scr: HTMLElement) => void;
   notifKey?: () => boolean;
   onShow?: (app: string) => void;
+  newsItem?: (app: string) => number | string | undefined;
   inFrame?: () => string | null;
   momentsInFrame?: () => readonly string[];
   readonly feed: FrostaFeed;
@@ -344,6 +351,7 @@ export class Phone {
     )
       return this.app ? this.show(mo) : this.open(mo);
     if (app === "feed" && typeof item === "number") this.feed.focus(item);
+    if (app === "scores") this.scoresApp?.focus(item);
     const to: App =
       app === "feed" ? (this.o.net.client.isOnline ? "feed" : "home") : app === "scores" && this.scoresApp ? "scores" : app === "calls" ? "friends" : "home";
     if (this.app) this.show(to);
@@ -483,6 +491,9 @@ export class Phone {
   }
 
   private launch(n: number): void {
+    const app = NEWS_APP[this.homeIds[n - 1]];
+    const item = app ? this.newsItem?.(app) : undefined;
+    if (app && item !== undefined && (app !== "feed" || this.o.net.client.isOnline)) return this.openAt(app, item);
     if (n === 1) this.show("taxi");
     else if (n === 2) this.show("friends");
     else if (n === 3) this.show(this.o.net.client.isOnline ? "feed" : "selfie");
@@ -812,15 +823,19 @@ export class Phone {
       : `<div class="ph-card">${online ? "Nobody else online in this room. Forever alone, but with reindeer." : this.o.net.client.trying ? "No connection to the others right now. It is tried again by itself." : this.o.net.client.outdated ? "The game was updated. Reload the page to meet the others again." : "Offline. Turn on “Play online” on the title screen to see friends."}</div>`;
     rows = `<div class="ph-sec">Online · ${online ? fr.length + 1 : 0}</div>` + rows;
     if (!full) {
+      const list = this.scr.querySelector(".ph-body");
+      const follow = atEnd(list);
+      const height = list?.scrollHeight ?? 0;
       const tg = this.scr.querySelector<HTMLElement>(".ph-together");
       if (tg) this.together?.(tg);
       const cl = this.scr.querySelector<HTMLElement>(".ph-calls");
-      if (cl) this.calls?.(cl);
+      if (cl) this.calls?.(cl, false);
       const el = this.scr.querySelector(".ph-friends");
       if (el && el.innerHTML !== rows) {
         el.innerHTML = rows;
         this.wireFriendRows(fr);
       }
+      if (list && follow && list.scrollHeight > height) list.scrollTop = list.scrollHeight;
       return;
     }
     const body = this.frame("💬 WhatsSnow", "Click a friend: taxi to them · arrow = direction from where you face");
@@ -835,7 +850,7 @@ export class Phone {
     const tg = body.querySelector<HTMLElement>(".ph-together");
     if (tg) this.together?.(tg);
     const cl = body.querySelector<HTMLElement>(".ph-calls");
-    if (cl) this.calls?.(cl);
+    const callNews = !!cl && !!this.calls?.(cl, true);
     body.querySelector<HTMLButtonElement>("[data-ping]")!.onclick = () => this.ping();
     // the calls list above has its own inputs (Do not disturb)
     const input = body.querySelector<HTMLInputElement>(".ph-in input")!;
@@ -849,6 +864,7 @@ export class Phone {
     this.guardInput(input, send);
     body.querySelector<HTMLButtonElement>("[data-send]")!.onclick = send;
     this.renderLog();
+    body.scrollTop = callNews ? 0 : body.scrollHeight;
   }
 
   private wireFriendRows(fr: ReturnType<Phone["friends"]>): void {
@@ -865,14 +881,15 @@ export class Phone {
   private renderLog(): void {
     const log = this.scr.querySelector(".ph-log");
     if (!log) return;
+    const body = log.closest(".ph-body");
+    const follow = atEnd(body);
     log.innerHTML =
       this.chatLog
         .filter((l) => !l.nick || !this.o.net.mutes.hasName(l.nick))
         .slice(-14)
         .map((l) => `<div class="${l.sys ? "sys" : ""}">${esc(l.text)}</div>`)
         .join("") || `<div class="sys">No messages yet. Say "moi".</div>`;
-    const body = log.closest(".ph-body");
-    if (body) body.scrollTop = body.scrollHeight;
+    if (body && follow) body.scrollTop = body.scrollHeight;
   }
 
   private ping(): void {

@@ -499,6 +499,7 @@ export class ForestDressing {
       const ex = Math.cos(yaw) * L * 0.5,
         ez = -Math.sin(yaw) * L * 0.5;
       if (!this.ok(x + ex, z + ez, 0.3) || !this.ok(x - ex, z - ez, 0.3)) return;
+      if (lakeAt(this.features, x + ex, z + ez) || lakeAt(this.features, x - ex, z - ez)) return;
       this.put(out, K.Log, x, z, yaw, L, 1 + r * 0.4, 1 + r * 0.4, 0.9, -0.08);
     });
     for (let i = 0; i < 5; i++)

@@ -143,8 +143,15 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
         zs = lake.outline.map((p) => p[1]);
       for (let cx = Math.floor(Math.min(...xs) / 16); cx * 16 < Math.max(...xs); cx++)
         for (let cz = Math.floor(Math.min(...zs) / 16); cz * 16 < Math.max(...zs); cz++)
-          for (const placed of dressing.buildNear(cx, cz))
-            for (let i = 0; i < placed.length; i += 16) M.lakeAt(f, placed[i + 12], placed[i + 14]) ? onIce.push([placed[i + 12], placed[i + 14]]) : ashore++;
+          dressing.buildNear(cx, cz).forEach((placed) => {
+            for (let i = 0; i < placed.length; i += 16) {
+              const [x, z, ex, ez] = [placed[i + 12], placed[i + 14], placed[i] / 2, placed[i + 2] / 2];
+              // only a log is this long, and it lies along its x axis
+              const spots = Math.hypot(ex, ez) > 1.4 ? [-1, 0, 1].map((k) => [x + ex * k, z + ez * k]) : [[x, z]];
+              if (spots.some((p) => M.lakeAt(f, ...p))) onIce.push([x, z]);
+              else ashore++;
+            }
+          });
     }
     ok(ashore > 100 && onIce.length === 0, `no bush, stone or log lies on a lake (${onIce.length}, and ${ashore} ashore)`);
   }

@@ -17,6 +17,7 @@ const SEEN_KEY = "levi.today.seen";
 const ARRIVE_DELAY_S = 8;
 const SHOW_S = 14;
 const FAR_M = 120;
+const HERE_M = 25;
 
 const CSS = `
 .today{width:min(380px,calc(100vw - 24px));padding:12px 14px}
@@ -63,6 +64,7 @@ export default defineFeature("today", {
     const dist = (p: Spot): string => {
       const s = ctx.state().player;
       const d = Math.hypot(p.x - s.x, p.z - s.z);
+      if (d < HERE_M) return "close by";
       return d < 1000 ? `${Math.round(d / 10) * 10} m away` : `${(d / 1000).toFixed(1)} km away`;
     };
 

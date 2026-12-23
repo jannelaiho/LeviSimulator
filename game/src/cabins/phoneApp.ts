@@ -36,10 +36,9 @@ export function cabinsPhoneApp(host: CabinsAppHost) {
   let shown = "";
   return {
     name: "Cabins",
-    sub: "rent · buy · keys",
+    sub: "rent · buy",
     color: "#7a5230",
     title: "Cabins",
-    foot: "Rent a few nights or buy one for good · Esc back",
     back: (): boolean => {
       if (sure === null) return false;
       sure = null;
@@ -71,13 +70,13 @@ export function cabinsPhoneApp(host: CabinsAppHost) {
                   const rentBtn = c.rent
                     ? `<button class="cb-btn" data-rent="${esc(c.id)}"${c.rentShort ? " disabled" : ""}>${esc(c.rent.label)} €${c.rent.price}</button>`
                     : "";
-                  return `<div class="cb-c${c.status === "free" ? "" : " mine"}"><div class="h"><b>${esc(c.name)}</b><small>${c.arrow} ${c.dist} m</small></div><div class="l">${esc(c.line)}</div>${
+                  return `<div class="cb-c${c.status === "free" ? "" : " mine"}"><div class="h"><b>${esc(c.name)}</b><small>${c.arrow} ${c.dist} m</small></div>${c.line ? `<div class="l">${esc(c.line)}</div>` : ""}${
                     rentBtn || buyBtn ? `<div class="b">${rentBtn}${buyBtn}</div>` : ""
                   }</div>`;
                 })
                 .join("")
-            : `<div class="cb-quiet">No cabins to let in this part of the world.</div>`) +
-          `<div class="cb-quiet">Decorations are in the catalogue on the coffee table, inside a cabin you hold the key to.</div>`;
+            : `<div class="cb-quiet">No cabins to let here.</div>`) +
+          `<div class="cb-quiet">Decorations are in the catalogue on your cabin's coffee table.</div>`;
         body.querySelectorAll<HTMLButtonElement>("[data-rent]").forEach((b) => {
           b.onclick = () => {
             sure = null;

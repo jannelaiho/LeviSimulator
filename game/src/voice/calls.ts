@@ -1,4 +1,3 @@
-import { keyText } from "../ui/keyLayout";
 import { ago, clearNews, notify } from "../ui/notif";
 import { audio } from "../audio";
 import type { VoiceSystem } from "./index";
@@ -36,8 +35,6 @@ html:not(.touch) .vc-call{left:10px;right:10px;bottom:18px}
 .vc-call button{font:700 14px/1 var(--f-body,sans-serif);padding:10px 14px;border:2px solid transparent;border-radius:var(--r-sm);background:#d5dce3;color:#1d2414;cursor:pointer;min-width:84px;white-space:nowrap}
 .vc-call button.go{background:#2e8b57;color:#fff}
 .vc-call button.stop{background:#b3261e;color:#fff}
-.vc-call .keys{font-weight:400;font-size:12px;opacity:.75}
-html.touch .vc-call .keys{display:none}
 .vc-call .note{font-weight:400;font-size:13px}
 .ph-row .vc-miss{display:block;margin-top:2px;color:#b3261e;overflow:hidden;text-overflow:ellipsis}
 .vc-call .pick{position:absolute;left:12px;right:12px;bottom:84px;z-index:2;display:none;flex-direction:column;gap:4px;max-height:150px;overflow:auto;padding:6px;box-sizing:border-box;background:#f2f4f6;border-radius:var(--r);box-shadow:0 0 0 3px #171c23}
@@ -57,7 +54,6 @@ html.touch .vc-call .keys{display:none}
 .vc-call .btns.live{flex-wrap:nowrap;gap:6px}
 .vc-call .btns.live button{flex:1;min-width:0;padding:10px 4px;font-size:13px}
 html.touch .vc-call button{min-height:44px}
-.vc-call.vid .keys{padding:0 6px 7px;background:#232a33;color:#f2f4f6;width:100%;box-sizing:border-box}
 /* the phone put away mid-call: a small handset at the phone's place, out of the way of movement */
 .vc-pip{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:29;display:none;flex-direction:column;width:100px;padding:5px 5px 6px;box-sizing:border-box;
   border-radius:12px 12px 14px 14px;background:#171c23;border:2px solid #3a434f;pointer-events:auto;cursor:pointer;color:#f2f4f6;font:600 12px/1.15 var(--f-display,sans-serif)}
@@ -708,30 +704,22 @@ export class CallManager {
     const age = Math.floor((performance.now() - this.t0) / 1000);
     const clock = `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`;
     let st = this.line,
-      btns = "",
-      keys = "";
-    if (this.st === "in")
-      (btns = `<button class="go" data-c="answer">Answer</button><button class="stop" data-c="decline">Decline</button>`),
-        (keys = "Enter answer · Backspace decline");
-    else if (this.st === "out") (btns = `<button class="stop" data-c="hangup">Cancel</button>`), (keys = "Backspace cancel");
+      btns = "";
+    if (this.st === "in") btns = `<button class="go" data-c="answer">Answer</button><button class="stop" data-c="decline">Decline</button>`;
+    else if (this.st === "out") btns = `<button class="stop" data-c="hangup">Cancel</button>`;
     else if (this.st === "live") {
       st = this.v.micMuted ? `${clock} · you are muted` : clock;
       const apps = `<button data-c="apps">Apps</button>`;
       const add = this.members.size + 1 < CALL_MAX ? `<button data-c="add">${this.adding ? "Back" : "Add"}</button>` : "";
       btns = `<button data-c="mute">${this.v.micMuted ? "Unmute" : "Mute"}</button>${add}${apps}<button class="stop" data-c="hangup">Hang up</button>`;
-      keys = keyText("M mute · A apps · Backspace hang up");
     } else if (this.st === "back") {
       if (this.v.micMuted) st += " · you are muted";
       btns = `<button data-c="mute">${this.v.micMuted ? "Unmute" : "Mute"}</button><button data-c="apps">Apps</button><button class="stop" data-c="hangup">Hang up</button>`;
-      keys = keyText("M mute · A apps · Backspace hang up");
     }
-    const warn =
-      (this.st === "live" || this.st === "out") && !this.v.callCanSend()
-        ? `<div class="warn">No microphone: they can't hear you (you can still listen).</div>`
-        : "";
+    const warn = (this.st === "live" || this.st === "out") && !this.v.callCanSend() ? `<div class="warn">No microphone: they can't hear you.</div>` : "";
     const group = this.st === "live" && this.members.size > 1;
     const note = this.st === "live" && this.note ? `<div class="note">${escapeHtml(this.note)}</div>` : "";
-    const html = `<div class="who">${escapeHtml(group ? this.names() : this.nick)}</div><div class="st"></div>${warn}${note}<div class="btns${this.st === "live" || this.st === "back" ? " live" : ""}">${btns}</div><div class="keys">${keys}</div>`;
+    const html = `<div class="who">${escapeHtml(group ? this.names() : this.nick)}</div><div class="st"></div>${warn}${note}<div class="btns${this.st === "live" || this.st === "back" ? " live" : ""}">${btns}</div>`;
     if (html !== this.infoHtml) this.info.innerHTML = this.infoHtml = html;
     setStatus(this.info.querySelector(".st")!, st);
   }
@@ -773,13 +761,13 @@ export class CallManager {
       if (r) back.add(r.id);
       html += row(m.nick, r?.id ?? 0, m);
     }
-    if (!on) html += `<div class="ph-card">Turn on voice chat in Settings, under Online, to make calls.</div>`;
+    if (!on) html += `<div class="ph-card">To make calls, turn on voice chat in Settings, under Online.</div>`;
     else {
       const rows = here
         .filter((r) => !back.has(r.id))
         .map((r) => row(r.nick, r.id))
         .join("");
-      html += here.length ? rows : `<div class="ph-card">Nobody to call in this room yet.</div>`;
+      html += rows;
       html += `<label class="ph-row" style="justify-content:space-between"><span class="n">Do not disturb</span><input type="checkbox" data-dnd ${this.dnd ? "checked" : ""}></label>`;
     }
     if (html !== this.listHtml || !box.childElementCount) {

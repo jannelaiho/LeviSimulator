@@ -59,10 +59,9 @@ export function questsPhoneApp(host: QuestsAppHost) {
   let shown = "";
   return {
     name: "Quests",
-    sub: "jobs · locals · story",
+    sub: "jobs · story",
     color: "#a07a1c",
     title: "Quests",
-    foot: "Track one to follow it on the HUD · Esc back",
     back: (): boolean => {
       if (sure === null) return false;
       sure = null;

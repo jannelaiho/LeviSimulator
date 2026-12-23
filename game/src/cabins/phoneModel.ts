@@ -40,7 +40,7 @@ export function cabinCards(s: SimState, at: (id: string) => { x: number; z: numb
       id: c.id,
       name: c.name,
       status: owned ? "owned" : rented ? "rented" : "free",
-      line: owned ? "Yours" : rented ? `Rented ${rentLeftText(s) ?? ""}`.trim() : `€${RENT_PRICE} for ${RENT_NIGHTS} nights · €${BUY_PRICE} to keep`,
+      line: owned ? "Yours" : rented ? `Rented ${rentLeftText(s) ?? ""}`.trim() : "",
       dist: Math.round(Math.hypot(pos.x - s.player.x, pos.z - s.player.z)),
       arrow: arrowTo(s.player.x, s.player.z, pos.x, pos.z),
       rent: more

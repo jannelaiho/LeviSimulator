@@ -370,7 +370,7 @@ function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Room
       out.push({
         kind: "action",
         id: `${PREFIX}buy:${id}`,
-        label: "Buy it: yours for the whole holiday and after",
+        label: "Buy it: yours for good",
         short: "Buy",
         price: BUY_PRICE,
         group: "cabin",
@@ -401,10 +401,7 @@ function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Room
   };
 
   const broke = (s: SimState, price: number) =>
-    ctx.toast(
-      `That's €${price}. You have €${Math.floor(s.stats.money)}. Lapland is not cheap. The delivery boards at Pitsa Factory, Ä-market and Ski Rental pay per run.`,
-      "bad",
-    );
+    ctx.toast(`That's €${price}. You have €${Math.floor(s.stats.money)}. The delivery boards at Pitsa Factory, Ä-market and Ski Rental pay per run.`, "bad");
 
   const pick = (e: MenuEntry): boolean => {
     if (e.kind !== "action" || !e.id.startsWith(PREFIX)) return false;
@@ -436,8 +433,8 @@ function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Room
       const name = cabinDef(id)?.name ?? "The cabin";
       ctx.toast(
         rent
-          ? `${name} is yours ${rentLeftText(s) ?? "for now"}. The key was under the mat, like the owner said.`
-          : `${name} is yours. The owner shakes your hand, leaves the sauna wood and points at the empty snowmobile place outside.`,
+          ? `${name} is yours ${rentLeftText(s) ?? "for now"}. The key was under the mat.`
+          : `${name} is yours. The owner leaves the sauna wood and points at the empty snowmobile place.`,
         "good",
       );
       return true;
@@ -453,7 +450,7 @@ function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Room
       profiles.save(s);
       refreshRooms();
       if (s.interior && inOwnRoom(s, s.interior.id)) oweDecor(s.interior.id);
-      ctx.toast(`${DECOR.find((d) => d.id === buyD)?.name ?? "It"} delivered. It looks like it was always there.`, "good");
+      ctx.toast(`${DECOR.find((d) => d.id === buyD)?.name ?? "It"} delivered.`, "good");
       return true;
     }
     const moved = idAfter(e, "away") ?? idAfter(e, "out");
@@ -500,7 +497,7 @@ function registerCabinActions(ctx: AppContext, rooms: Rooms, menu: Menu) {
         ctx.ui.openCounter(
           p.def.name,
           "For rent or sale",
-          'A note on the door: "Key under the mat. Pay by the night or for keeps. Sauna wood included."',
+          'A note on the door: "Key under the mat. Pay by the night or for keeps."',
           () => doorRows(p.def.id),
           () => Math.hypot(ctx.state().player.x - at.x, ctx.state().player.z - at.z) < DOOR_REACH + 2,
         );
@@ -527,7 +524,7 @@ function registerCabinActions(ctx: AppContext, rooms: Rooms, menu: Menu) {
         ctx.ui.openCounter(
           cabinDef(id)?.name ?? "Cabin",
           "Decorations",
-          `A glossy catalogue: "Next-day delivery". Out here, next-minute: the shop is a snowmobile away.${left ? ` The cabin is rented ${left}.` : ""}`,
+          `A glossy catalogue: "Next-day delivery". Out here, next-minute.${left ? ` The cabin is rented ${left}.` : ""}`,
           decorRows,
           () => {
             const s = ctx.state();

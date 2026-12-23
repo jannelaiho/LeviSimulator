@@ -297,7 +297,7 @@ export class VoiceSystem {
       if (!ok) {
         this.micDenied = true;
         this.ptt = this.touchTalk = false;
-        this.ui.hint("No microphone: you can still listen. Settings has the voice options, under Online.");
+        this.ui.hint("No microphone: you can still listen.");
       } else if (this.lease.unwanted || !this.settings.on || this.settings.mode === "listen" || document.hidden) this.closeMic();
       else for (const p of this.peers.values()) p.sending = false;
       this.ui.refresh();

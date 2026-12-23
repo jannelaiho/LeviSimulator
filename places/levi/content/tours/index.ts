@@ -1513,14 +1513,13 @@ export class ToursGlue {
     }
   }
 
-  phoneApp(): { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } {
+  phoneApp(): { name: string; sub: string; color: string; title: string; render: (body: HTMLElement, full: boolean) => void } {
     let key = "";
     const app = {
       name: "Safaris",
       sub: "tours · shuttle",
       color: "#20382c",
       title: COMPANY_SHORT,
-      foot: COMPANY_SLOGAN,
       render: (body: HTMLElement, full: boolean): void => {
         const s = this.o.getState();
         const t = toursOf(s);
@@ -1535,11 +1534,10 @@ export class ToursGlue {
           const at = this.startOf(t.booked.id);
           const dist = Math.hypot(at.x - s.player.x, at.z - s.player.z);
           const bus = t.booked.id === "aurora" && !t.booked.sled;
-          html += `<div class="ph-card hi">Ticket: <b>${esc(d.name)}</b>${bus ? " by minibus" : t.booked.id === "aurora" ? " by sled" : ""} · ${hoursText(d)}<br>${bus ? "The minibus leaves when you say so." : `Start: ${dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`} away, at the safari base.`}</div>`;
+          html += `<div class="ph-card hi">Ticket: <b>${esc(d.name)}</b>${bus ? " by minibus" : t.booked.id === "aurora" ? " by sled" : ""} · ${hoursText(d)}<br>${bus ? "The minibus leaves when you say so." : `Start: ${dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`} away.`}</div>`;
           html += `<button class="ph-row" data-a="go"><span>🚐</span><span class="n">${bus ? "Minibus to the lake shore" : "Shuttle to the safari base"}</span><span class="m">included</span></button>`;
           html += `<button class="ph-row" data-a="refund"><span>✕</span><span class="n">Cancel the ticket</span><span class="m">refund €${Math.floor(t.booked.paid * 0.8)}</span></button>`;
-        } else
-          html += `<div class="ph-card">Book here, at the kiosk by the square, or pay on the spot at the safari base west of Sirkka. You have <b>€${Math.round(s.stats.money)}</b>.</div>`;
+        } else html += `<div class="ph-card">You have <b>€${Math.round(s.stats.money)}</b>.</div>`;
         if (!a && t.rideHome)
           html += `<button class="ph-row" data-a="home"><span>🚐</span><span class="n">Shuttle back to the village</span><span class="m">included</span></button>`;
         html += `<div class="ph-sec">Tours</div>`;
@@ -1551,6 +1549,7 @@ export class ToursGlue {
           const why = a ? "On a tour already." : bookBlock(s, o.id, o.sled);
           const weatherWhy = tourWeatherBlock(o.id);
           const closed = !weatherWhy && !isOpen(s, o.id);
+          const poor = !a && !t.booked && !weatherWhy && s.stats.money < priceOf(o.id, o.sled);
           const news = !a && !t.booked && weatherWhy && !told.has(weatherWhy);
           const best = t.best[o.id];
           const bt =
@@ -1566,7 +1565,7 @@ export class ToursGlue {
             told.add(weatherWhy);
             html += `<div class="ph-card">${esc(weatherWhy)}</div>`;
           }
-          html += `<button class="ph-row" data-i="${i}" ${why ? "disabled" : ""}><span></span><span class="n">${esc(nm)}<br><small style="opacity:.75">${hoursText(d)}${closed ? " · closed now" : ""}${o.sled ? "" : esc(bt)}</small></span><span class="m">€${priceOf(o.id, o.sled)}</span></button>`;
+          html += `<button class="ph-row" data-i="${i}" ${why ? "disabled" : ""}><span></span><span class="n">${esc(nm)}<br><small style="opacity:.75">${hoursText(d)}${closed ? " · closed now" : poor ? " · not enough money" : ""}${o.sled ? "" : esc(bt)}</small></span><span class="m">€${priceOf(o.id, o.sled)}</span></button>`;
         });
         if (t.memories.length) {
           html += `<div class="ph-sec">Trip memories · ${t.memories.length}/${Object.keys(MEMORIES).length}</div>`;

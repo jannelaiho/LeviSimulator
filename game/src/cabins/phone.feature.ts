@@ -39,10 +39,10 @@ export default defineFeature("cabinsPhone", {
       const name = cabinDef(id)?.name ?? "The cabin";
       ctx.toast(
         more
-          ? `${name} stays yours ${rentLeftText(s) ?? "for now"}. The owner answers with a thumbs up.`
+          ? `${name} stays yours ${rentLeftText(s) ?? "for now"}.`
           : kind === "rent"
-            ? `${name} is yours ${rentLeftText(s) ?? "for now"}. The key was under the mat, like the owner said.`
-            : `${name} is yours. The owner shakes your hand, leaves the sauna wood and points at the empty snowmobile place outside.`,
+            ? `${name} is yours ${rentLeftText(s) ?? "for now"}. The key was under the mat.`
+            : `${name} is yours. The owner leaves the sauna wood and points at the empty snowmobile place.`,
         "good",
       );
       return true;

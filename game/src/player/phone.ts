@@ -22,7 +22,7 @@ import { ICON_CSS, ICONS, iconHtml } from "./phoneIcons";
 import { downloadPhoto, keepPhoto } from "./photoFile";
 import { phoneTaxiVenues } from "./phoneTaxi";
 import { turnWithBody } from "./selfieTurn";
-import { keysHint, namedKeys } from "../ui/wheelKeys";
+import { namedKeys } from "../ui/wheelKeys";
 import { IOS, TOUCH } from "../ui/device";
 import { drawFiltered } from "../canvasFilter";
 
@@ -192,18 +192,17 @@ export class Phone {
   private sfLens!: HTMLSpanElement;
   private flash: HTMLDivElement;
   private app: App | null = null;
-  extraApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement) => void } | null = null;
-  skiApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
+  extraApp: { name: string; sub: string; color: string; title: string; render: (body: HTMLElement) => void } | null = null;
+  skiApp: { name: string; sub: string; color: string; title: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   scoresApp: ReturnType<import("../scores/app").ScoresApp["phoneApp"]> | null = null;
   achvApp: import("../scores/app").PhoneScoresApp | null = null;
-  toursApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
+  toursApp: { name: string; sub: string; color: string; title: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   guideApp: (import("../scores/app").PhoneScoresApp & { focus: (id?: string | number) => void }) | null = null;
   cabinsApp: {
     name: string;
     sub: string;
     color: string;
     title: string;
-    foot: string;
     render: (body: HTMLElement, full: boolean) => void;
     back: () => boolean;
   } | null = null;
@@ -212,7 +211,6 @@ export class Phone {
     sub: string;
     color: string;
     title: string;
-    foot: string;
     render: (body: HTMLElement, full: boolean) => void;
     back: () => boolean;
   } | null = null;
@@ -279,7 +277,7 @@ export class Phone {
       `<button data-a="feed" title="Frostagram feed (G)">Feed</button>` +
       `<button data-a="snap" class="snap" title="Snap (Space)">Snap</button><img alt=""></div><div class="flash"></div>`;
     const hint = this.sf.querySelector(".hint")!;
-    const keys = `WASD walk · mouse or ←/→ turn · ↑/↓ tilt · V flip lens · Z zoom · 1–${EMOTES.length} emote · F filter · Space snap · Esc back`;
+    const keys = `WASD walk · mouse turn · V flip · Z zoom · 1–${EMOTES.length} emote · F filter · Space snap`;
     withKeyLayout(() => (hint.textContent = keyText(keys)));
     this.sfShot = this.sf.querySelector("img")!;
     if (IOS) this.sfShot.addEventListener("click", () => this.lastShot && void keepPhoto(this.lastShot));
@@ -373,7 +371,7 @@ export class Phone {
   get deadReason(): string {
     const s = this.o.getState();
     if (s.blackout) return "Your phone shows 3% battery and a photo you don't remember taking. Later.";
-    if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside") return "Black screen. The phone is frozen solid. Warm it up indoors.";
+    if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside") return "The phone is frozen solid. Warm it up indoors.";
     return "";
   }
 
@@ -519,7 +517,7 @@ export class Phone {
     if (this.app === "selfie") {
       const m = s.player.mode;
       if (!selfieMode(s.interior, m)) {
-        this.o.toast("Selfie over. Both hands needed for whatever this is.", "info");
+        this.o.toast("Selfie over. Both hands needed.", "info");
         return this.show("home");
       }
       const why = this.camBlocked?.();
@@ -536,7 +534,7 @@ export class Phone {
       const bat = this.el.querySelector(".bat");
       if (bat) bat.textContent = String(Math.round(wx.battery));
       if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside") {
-        this.o.toast("Your phone died. The cold ate the battery. Warm it up indoors (in a bar, ideally).", "bad");
+        this.o.toast("The cold ate your phone's battery. Warm it up indoors (in a bar, ideally).", "bad");
         return this.close();
       }
       this.render(false);
@@ -553,7 +551,7 @@ export class Phone {
         break;
       case "ski":
         if (this.skiApp) {
-          if (full) this.skiApp.render(this.frame(this.skiApp.title, this.skiApp.foot), true);
+          if (full) this.skiApp.render(this.frame(this.skiApp.title), true);
           else {
             const b = this.scr.querySelector<HTMLElement>(".ph-body");
             if (b) this.skiApp.render(b, false);
@@ -562,7 +560,7 @@ export class Phone {
         break;
       case "tours":
         if (this.toursApp) {
-          if (full) this.toursApp.render(this.frame(this.toursApp.title, this.toursApp.foot), true);
+          if (full) this.toursApp.render(this.frame(this.toursApp.title), true);
           else {
             const b = this.scr.querySelector<HTMLElement>(".ph-body");
             if (b) this.toursApp.render(b, false);
@@ -587,7 +585,7 @@ export class Phone {
         if (this.cabinsApp) {
           const app = this.cabinsApp;
           if (full) {
-            app.render(this.frame(app.title, app.foot), true);
+            app.render(this.frame(app.title), true);
             this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
           } else {
             // the app redraws only when what it shows changed, so a key held on a button keeps its focus
@@ -600,7 +598,7 @@ export class Phone {
         if (this.questsApp) {
           const app = this.questsApp;
           if (full) {
-            app.render(this.frame(app.title, app.foot), true);
+            app.render(this.frame(app.title), true);
             this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
           } else {
             const b = this.scr.querySelector<HTMLElement>(".ph-body");
@@ -616,23 +614,20 @@ export class Phone {
         }
         break;
       case "extra":
-        if (full && this.extraApp) this.extraApp.render(this.frame(this.extraApp.title, this.extraApp.foot));
+        if (full && this.extraApp) this.extraApp.render(this.frame(this.extraApp.title));
         break;
       case "friends":
         this.renderFriends(full);
         break;
       case "feed":
-        if (full)
-          this.feed.render(this.frame("Frostagram", "C camera · tap the heart to like · ⋯ report / hide · Esc back"), this.scr.querySelector(".ph-head")!, () =>
-            this.show("selfie"),
-          );
+        if (full) this.feed.render(this.frame("Frostagram"), this.scr.querySelector(".ph-head")!, () => this.show("selfie"));
         break;
     }
   }
 
-  private frame(title: string, foot: string): HTMLDivElement {
+  private frame(title: string, foot = ""): HTMLDivElement {
     const ic = this.app ? HEAD_ICON[this.app] : undefined;
-    this.scr.innerHTML = `<div class="ph-head"><button data-back title="Back (Esc)">‹</button>${ic ? iconHtml(ic) : ""}<span>${title}</span></div><div class="ph-body"></div><div class="ph-foot">${foot}</div>`;
+    this.scr.innerHTML = `<div class="ph-head"><button data-back title="Back (Esc)">‹</button>${ic ? iconHtml(ic) : ""}<span>${title}</span></div><div class="ph-body"></div>${foot ? `<div class="ph-foot">${foot}</div>` : ""}`;
     this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => this.show("home");
     return this.scr.querySelector(".ph-body")!;
   }
@@ -642,8 +637,8 @@ export class Phone {
 
   private renderHome(): void {
     const apps: [string, string, string, string][] = [
-      ["taxi", "Ruber", "taxi · Hinaus tow", "#d9a400"],
-      ["friends", "WhatsSnow", "friends · chat · ping", "#2e8b57"],
+      ["taxi", "Ruber", "taxi · tow", "#d9a400"],
+      ["friends", "WhatsSnow", "friends · chat", "#2e8b57"],
       ["selfie", "Frostagram", "feed · camera", "#d6336c"],
       ["maps", "Moogle Maps", "map · events", "#3b72c4"],
     ];
@@ -662,7 +657,7 @@ export class Phone {
     ));
     this.scr.innerHTML =
       `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `<span class="ph-k">${keys[k]}</span>` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
-      `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>${[keysHint(Math.min(apps.length, 10)), ...keys.slice(10).filter(Boolean)].join(" · ")} open · ↑/↓ Enter · Esc / P close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`;
+      `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>Esc / P close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`;
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
     this.homeExtra?.(this.scr);
   }
@@ -673,9 +668,9 @@ export class Phone {
     const t = driveOf(s).taxi;
     const status =
       !t || t.phase === "leaving"
-        ? `<div class="ph-card">📍 Pick-up: <b>right where you stand</b>.<br>Choose a drop-off below. You have <b>€${Math.floor(s.stats.money)}</b>.</div>`
+        ? `<div class="ph-card">Picks you up where you stand. You have <b>€${Math.floor(s.stats.money)}</b>.</div>`
         : t.phase === "coming"
-          ? `<div class="ph-card hi">🚕 Driver on the way to you · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>Destination: ${esc(t.dest.name)} · €${t.fee}</div>${TAXI_CANCEL}`
+          ? `<div class="ph-card hi">🚕 Driver on the way · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>${esc(t.dest.name)} · €${t.fee}</div>${TAXI_CANCEL}`
           : t.phase === "waiting"
             ? `<div class="ph-card hi">🚕 <b>Your taxi is here!</b> Walk up and press <b>E</b>.<br>${esc(t.dest.name)} · €${t.fee} · leaves in ${Math.max(0, Math.ceil(45 - t.t))} s</div>${TAXI_CANCEL}`
             : `<div class="ph-card hi">🚕 Riding to <b>${esc(t.dest.name)}</b>. Rate your driver: ★★★★★ (mandatory)</div>`;
@@ -686,20 +681,20 @@ export class Phone {
       if (list && this.taxiListOf !== this.taxiState()) this.fillTaxiList(list);
       return;
     }
-    const body = this.frame("🚕 Ruber", "Sober, legal, boring and correct. Night surcharge after 22:00.");
+    const body = this.frame("🚕 Ruber", "Night surcharge after 22:00.");
     const tv = towTarget(s);
     const towing = driveOf(s).tow;
     const tow = towing
       ? `<div class="ph-card">🛻 Hinaus-Pertti is on his way (${Math.max(0, Math.ceil(towing.t))} s).</div>`
       : tv
-        ? `<button class="ph-row ph-tow"><span>🛻</span><span class="n">Hinaus: tow &amp; fix the ${esc(tv.name)}${tv.flip ? " (on its roof)" : ""}</span><span class="m">€${towFee(tv)}</span></button>`
+        ? `<button class="ph-row ph-tow"><span>🛻</span><span class="n">Tow &amp; fix the ${esc(tv.name)}${tv.flip ? " (on its roof)" : ""}</span><span class="m">€${towFee(tv)}</span></button>`
         : "";
     const statusClick = (e: Event) => {
       if (!(e.target as HTMLElement).closest?.(".ph-taxi-x")) return;
       this.o.commands.push({ type: "drive", cmd: { a: "cancelTaxi" } });
       window.setTimeout(() => this.app === "taxi" && this.renderTaxi(true), 200);
     };
-    body.innerHTML = `${tow}<div class="ph-status">${status}</div><div class="ph-in"><input type="text" placeholder="Where to? (type to filter)" maxlength="30"></div><div class="ph-list" style="display:flex;flex-direction:column;gap:5px"></div>`;
+    body.innerHTML = `${tow}<div class="ph-status">${status}</div><div class="ph-in"><input type="text" placeholder="Where to?" maxlength="30"></div><div class="ph-list" style="display:flex;flex-direction:column;gap:5px"></div>`;
     body.querySelector(".ph-status")!.addEventListener("click", statusClick);
     const input = body.querySelector<HTMLInputElement>(".ph-in input")!;
     input.value = this.taxiFilter;
@@ -750,18 +745,15 @@ export class Phone {
       });
     const shown = dests.filter((d) => Math.hypot(d.x - p.x, d.z - p.z) > 120 && (!q || d.name.toLowerCase().includes(q))).slice(0, 40);
     let sec = "";
-    let html = canRide
-      ? ""
-      : `<div class="ph-card">${s.interior ? "Go outside first. Taxis don't do indoor pick-ups." : "Get out of the vehicle / off the lift first."}</div>`;
-    if (taxi?.phase === "leaving") html += `<div class="ph-card">The last taxi is still driving off. You can order again in a moment.</div>`;
-    else if (booked) html += `<div class="ph-card">One taxi at a time. Patience is a Finnish virtue.</div>`;
+    let html = "";
+    const why = !canRide ? (s.interior ? "go outside first" : "get off first") : taxi?.phase === "leaving" ? "wait a moment" : booked ? "one at a time" : "";
     shown.forEach((d, i) => {
       if (d.sec !== sec) {
         sec = d.sec;
         html += `<div class="ph-sec">${sec}</div>`;
       }
       const km = Math.hypot(d.x - p.x, d.z - p.z) / 1000;
-      html += `<button class="ph-row" data-i="${i}" data-destination-id="${esc(d.destinationId)}" ${canRide && !booked ? "" : "disabled"}><span>${d.icon}</span><span class="n">${esc(d.name)}</span><span class="m">${km.toFixed(1)} km · €${taxiFee(s, p.x, p.z, d.x, d.z)}</span></button>`;
+      html += `<button class="ph-row" data-i="${i}" data-destination-id="${esc(d.destinationId)}" ${why ? "disabled" : ""}><span>${d.icon}</span><span class="n">${esc(d.name)}</span><span class="m">${why || `${km.toFixed(1)} km · €${taxiFee(s, p.x, p.z, d.x, d.z)}`}</span></button>`;
     });
     if (!shown.length) html += `<div class="ph-card">Nothing called "${esc(this.taxiFilter.trim())}" more than 120 m away. Try walking?</div>`;
     list.innerHTML = html;
@@ -820,7 +812,7 @@ export class Phone {
             return `<button class="ph-row" data-f="${i}" title="Call a taxi to ${esc(f.nick)}"><span class="ar">${rel}</span><span class="n"><b>${esc(f.nick)}</b>${f.where ? ` <span class="m">· ${esc(f.where)}</span>` : ""}</span><span class="m">${dist} ${COMPASS[oct(brg)]} 🚕</span></button>`;
           })
           .join("")
-      : `<div class="ph-card">${online ? "Nobody else online in this room. Forever alone, but with reindeer." : this.o.net.client.trying ? "No connection to the others right now. It is tried again by itself." : this.o.net.client.outdated ? "The game was updated. Reload the page to meet the others again." : "Offline. Turn on “Play online” on the title screen to see friends."}</div>`;
+      : `<div class="ph-card">${online ? "Nobody else online. Forever alone, but with reindeer." : this.o.net.client.trying ? "No connection to the others. Trying again." : this.o.net.client.outdated ? "The game was updated. Reload the page." : "Offline. Turn on “Play online” on the title screen."}</div>`;
     rows = `<div class="ph-sec">Online · ${online ? fr.length + 1 : 0}</div>` + rows;
     if (!full) {
       const list = this.scr.querySelector(".ph-body");
@@ -838,12 +830,12 @@ export class Phone {
       if (list && follow && list.scrollHeight > height) list.scrollTop = list.scrollHeight;
       return;
     }
-    const body = this.frame("💬 WhatsSnow", "Click a friend: taxi to them · arrow = direction from where you face");
+    const body = this.frame("💬 WhatsSnow");
     body.innerHTML =
       `<div class="ph-calls" style="display:flex;flex-direction:column;gap:5px"></div>` +
       `<div class="ph-together" style="display:flex;flex-direction:column;gap:5px"></div>` +
       `<div class="ph-friends" style="display:flex;flex-direction:column;gap:5px">${rows}</div>` +
-      `<button class="ph-btn" data-ping>📍 Ping my location ("meet me here")</button>` +
+      `<button class="ph-btn" data-ping>📍 Ping my location</button>` +
       `<div class="ph-sec">Chat</div><div class="ph-log"></div>` +
       `<div class="ph-in"><input type="text" placeholder="${online ? "Message everyone…" : "Offline (reindeer only)"}" maxlength="140"><button class="ph-btn" data-send>Send</button></div>`;
     this.wireFriendRows(fr);
@@ -1111,7 +1103,7 @@ export class Phone {
         this.momentsInFrame?.() ?? [],
       );
     }
-    this.o.toast(`📸 Snapped! ${IOS ? "Tap the small postcard to keep it" : "Saved as a postcard"}. 47 photos of a snowman and now this.`, "good");
+    this.o.toast(`📸 ${IOS ? "Tap the small postcard to keep it" : "Saved as a postcard"}. 47 photos of a snowman and now this.`, "good");
   }
 
   private where(): string {

@@ -154,6 +154,16 @@ export function carRidePose(t: Pose, time: number, seed: number, seat: number, s
   return t;
 }
 
+function holdBar(t: Pose, s: number, turn: number, scale: number, gripY: number, rootZ: number, bulk: number): void {
+  const c = Math.cos(turn),
+    sn = Math.sin(turn);
+  const gx = s * GRIP[0] - BAR_PIVOT[0],
+    gz = GRIP[2] - BAR_PIVOT[2];
+  const x = BAR_PIVOT[0] + gx * c + gz * sn,
+    z = BAR_PIVOT[2] - gx * sn + gz * c;
+  armIK(t, s, x / scale, gripY, (z - rootZ) / scale, bulk);
+}
+
 export function sledRidePose(t: Pose, o: RideOpts): Pose {
   seatedPose(t, o.time, o.seed ?? 0, false);
   const role = o.role > 0 ? 1 : 0;
@@ -163,11 +173,8 @@ export function sledRidePose(t: Pose, o: RideOpts): Pose {
   const spd = Math.min(1, Math.abs(o.speed) / 12);
   const steer = clamp(o.steer, -1, 1);
   const seed = o.seed ?? 0;
-  const rx = (x: number) => x / sc,
-    ry = (y: number) => (y - rootY) / sc,
-    rz = (z: number) => (z - rootZ) / sc;
   const bounce = (Math.sin(o.time * 13 + seed * 5) * 0.6 + Math.sin(o.time * 7.3 + seed)) * 0.012 * spd;
-  const pelvisY = ry(SEAT_TOP + 0.1 + bounce);
+  const pelvisY = (SEAT_TOP + 0.1 + bounce - rootY) / sc;
   t.crouch = HIP_H - pelvisY;
   const lean = -steer * (0.06 + 0.16 * spd);
   t.rootPitch = t.rootRoll = 0;
@@ -186,23 +193,23 @@ export function sledRidePose(t: Pose, o: RideOpts): Pose {
     t.headPitch = -0.05;
     t.headYaw = Math.sin(o.time * 0.4 + seed * 3) * 0.35;
   }
-  const footZ = role === 0 ? rootZ - 0.08 : Math.min(0.85, rootZ + 0.05);
-  for (const s of [-1, 1]) legIK(t, s, rx(s * BOARD_X), ry(BOARD_Y + ANKLE_UP) - pelvisY, rz(footZ));
+  const footX = BOARD_X / sc;
+  const footY = (BOARD_Y + ANKLE_UP - rootY) / sc - pelvisY;
+  const footZ = ((role === 0 ? rootZ - 0.08 : Math.min(0.85, rootZ + 0.05)) - rootZ) / sc;
+  legIK(t, -1, -footX, footY, footZ);
+  legIK(t, 1, footX, footY, footZ);
   if (role === 0) {
     t.fistL = t.fistR = BAR_FIST;
-    const th = -steer * 0.5;
-    const c = Math.cos(th),
-      sn = Math.sin(th);
-    for (const s of [-1, 1]) {
-      const gx = s * GRIP[0] - BAR_PIVOT[0],
-        gz = GRIP[2] - BAR_PIVOT[2];
-      const x = BAR_PIVOT[0] + gx * c + gz * sn,
-        z = BAR_PIVOT[2] - gx * sn + gz * c;
-      armIK(t, s, rx(x), ry(GRIP[1]) - pelvisY, rz(z), o.bulk);
-    }
+    const turn = -steer * 0.5;
+    const gripY = (GRIP[1] - rootY) / sc - pelvisY;
+    holdBar(t, -1, turn, sc, gripY, rootZ, o.bulk);
+    holdBar(t, 1, turn, sc, gripY, rootZ, o.bulk);
   } else {
-    const dz = SLED_ANCHOR[0][1];
-    for (const s of [-1, 1]) armIK(t, s, rx(s * 0.2), ry(SEAT_TOP + 0.3) - pelvisY, rz(dz + 0.1), o.bulk);
+    const handX = 0.2 / sc;
+    const handY = (SEAT_TOP + 0.3 - rootY) / sc - pelvisY;
+    const handZ = (SLED_ANCHOR[0][1] + 0.1 - rootZ) / sc;
+    armIK(t, -1, -handX, handY, handZ, o.bulk);
+    armIK(t, 1, handX, handY, handZ, o.bulk);
   }
   t.skis = 0;
   t.poles = false;

@@ -18,8 +18,8 @@ export class Minigames {
     const prev = c.avatar.emote;
     c.avatar.emote = (t, mode, time) => {
       const g = mode === "walk" ? this.current : null;
-      c.avatar.hold.tool = g?.tool ?? 0;
       if (g) {
+        c.avatar.hold.tool = g.tool ?? 0;
         const r = g.pose(t, time, c.avatar.look);
         if (r != null) return r;
       }

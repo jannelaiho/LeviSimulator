@@ -9,6 +9,8 @@ import type { Body } from "../npc";
 import { idlePose } from "../npc/anim";
 import type { Pose } from "../npc/rig";
 import { anchorFiles } from "../place/anchors";
+import { emoteToBits } from "../player/emotes";
+import { SHOVEL_EMOTE, shovelPose, STROKE_S } from "../player/shovelPose";
 import { PRIORITY, registerAction } from "../player/actions";
 import { type RoofAccess, STAIR, toWorld } from "../roofstairs/plan";
 import { season } from "../season";
@@ -27,9 +29,7 @@ import type { RoofCommand, RoofRecord } from "./simTypes";
 import { isAtRoof, ROOF_QID } from "./wire";
 
 const STROKES = 4;
-const STROKE_S = 0.55;
 const DOOR_STROKES = 3;
-const POSE_BLEND = 16;
 const SAFE_AT = 0.6;
 const ASTRIDE_M = 1.3;
 const LIFT = 0.5;
@@ -526,21 +526,14 @@ class RoofWork {
     }
   }
 
-  pose(t: Pose, time: number): number {
+  get shovelling(): boolean {
+    return this.swing > 0;
+  }
+
+  pose(t: Pose, time: number, look: { scale: number; bulk: number }): number {
     if (this.swing <= 0) return 0;
     idlePose(t, time, 0, 0);
-    const ph = 1 - this.swing / STROKE_S;
-    const k = ph < 0.55 ? ph / 0.55 : 1 - (ph - 0.55) / 0.45;
-    t.shovel = true;
-    t.torsoPitch = 0.65 - k * 0.5;
-    t.torsoYaw = k * 0.7;
-    t.kneeL = t.kneeR = 0.45 - k * 0.3;
-    t.shR = 0.7 + k * 0.5;
-    t.elbowR = 0.5;
-    t.poleR = -1.2 + k * 0.4;
-    t.shL = 0.95 + k * 0.4;
-    t.elbowL = 0.9;
-    return POSE_BLEND;
+    return shovelPose(t, 1 - this.swing / STROKE_S, look.scale, look.bulk);
   }
 
   dispose(): void {
@@ -595,7 +588,9 @@ export default defineFeature("roofload", {
       net.onWelcome = prevWelcome;
     });
     const prev = avatar.emote;
-    avatar.emote = (t, mode, time) => (mode === "walk" && work.pose(t, time)) || (prev ? prev(t, mode, time) : null);
+    avatar.emote = (t, mode, time) => (mode === "walk" && work.pose(t, time, avatar.look)) || (prev ? prev(t, mode, time) : null);
+    const prevBits = net.emoteBits;
+    net.emoteBits = () => (work.shovelling && ctx.state().player.mode === "walk" ? emoteToBits(SHOVEL_EMOTE) : (prevBits?.() ?? 0));
     ctx.onFrame("afterVehicles", (f) => {
       if (f.playing && !f.paused) work.update(f.dt, f.state);
     });

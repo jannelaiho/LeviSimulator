@@ -936,6 +936,7 @@ export class RemotePlayer {
     const tp = this.target;
     fr.armsUsed = false;
     fr.onSled = false;
+    tp.shovel = false;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
     if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) {
       fr.rate = 14;
@@ -1083,6 +1084,7 @@ export class RemotePlayer {
     swapFooting(cur, tp);
     this.pose.skis = tp.skis;
     this.pose.poles = tp.poles;
+    this.pose.shovel = tp.shovel;
     this.pose.board = tp.board;
     this.pose.boardCarry = tp.boardCarry;
     this.pose.cup = tp.cup;

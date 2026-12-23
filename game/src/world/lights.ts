@@ -140,6 +140,8 @@ export class LightPool {
   private pinnedBehind: LightSource | null = null;
   strength = 1;
   villageNight = 0;
+  /** 0 in a power cut: only the fires, which flicker, still give light */
+  mains = 1;
   constructor(
     scene: THREE.Scene,
     private sources: LightSource[],
@@ -205,7 +207,7 @@ export class LightPool {
       l.position.set(s.x, s.y, s.z);
       l.color.copy(s.color);
       l.distance = s.distance;
-      l.intensity = s.intensity * this.strength * (1 - (1 - (s.highNightScale ?? 1)) * villageNight);
+      l.intensity = s.intensity * this.strength * (s.flicker ? 1 : this.mains) * (1 - (1 - (s.highNightScale ?? 1)) * villageNight);
     });
   }
 }

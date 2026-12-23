@@ -2998,13 +2998,13 @@ float bankNoise(vec2 p) {
       }
   }
 
-  setNight(n: number): void {
-    this.signMat.emissiveIntensity = 0.18 + 0.35 * n;
+  setNight(n: number, on: number): void {
+    this.signMat.emissiveIntensity = (0.18 + 0.35 * n) * on;
     this.flagMat.emissiveIntensity = this.signMat.emissiveIntensity;
     this.mapMat.emissiveIntensity = this.pinMat.emissiveIntensity = 0.22 + 0.45 * n;
     this.solidMat.color.setScalar(1 + 0.25 * n);
     this.bankMat.color.copy(this.solidMat.color);
-    if (this.xmasMat) this.xmasMat.opacity = 0.55 + 0.45 * n;
+    if (this.xmasMat) this.xmasMat.opacity = (0.55 + 0.45 * n) * on;
   }
 
   tick(dt: number): void {

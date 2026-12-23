@@ -30,6 +30,9 @@ Every model call re-reads the whole context, so the number of calls drives cost 
   If it is taken, leave it and say so. Agents of one person share a login, so an assignee with that person's name is
   another agent unless you assigned it yourself or were told that it was assigned for you.
   For one slice of an epic, only a pull request for the same slice counts as taken; the epic's assignee does not.
+- **Looking for something to fix (a speed lane, an audit)? File and assign the issue as soon as you have measured the
+  fault, before you write the fix,** and search the open issues again right before you file: another agent may have found
+  the same fault since you started. If one did, leave it to them and add your measurement there.
 - File with `tools/create_issue.sh`, adding `--assignee @me` only when you start on the issue now (assigning moves it to
   In Progress on the board; an issue you only file, such as a workflow note, is left unassigned and stays in Todo). It requires a type (Bug, Feature or Task) and a Priority (urgent,
   high, medium or low), sets the issue's Priority field (not a label; change it later with `tools/set_priority.sh`)

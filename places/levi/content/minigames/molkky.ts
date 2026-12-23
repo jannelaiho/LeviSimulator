@@ -1246,12 +1246,6 @@ export class Molkky implements Minigame {
     if (l) this.c.npcs.say(text, l.x, this.site!.y + 1.85, l.z);
   }
 
-  debugPins(): { n: number; x: number; y: number; z: number; up: boolean }[] {
-    return this.pins.map((p) => ({ n: p.n, x: p.x, y: p.y, z: p.z, up: p.up }));
-  }
-  debugStick(): { x: number; y: number; z: number; shown: boolean; moving: boolean } {
-    return { x: this.sp.x, y: this.sp.y, z: this.sp.z, shown: this.stick.visible, moving: !this.landed || Math.hypot(this.sv.x, this.sv.z) > 0.05 };
-  }
   debugAim(aim: number, power: number): void {
     this.aim = clamp(aim, -AIM_MAX, AIM_MAX);
     this.power = clamp(power, 0, 1);
@@ -1259,24 +1253,6 @@ export class Molkky implements Minigame {
   }
   debugScores(...sc: number[]): void {
     sc.forEach((v, i) => this.players[i] && (this.players[i].score = v));
-  }
-  debugNoMisses(): void {
-    for (const p of this.players) p.misses = 0;
-  }
-  debugAimAt(n: number): void {
-    const st = this.site!;
-    const pin = this.pins.find((p) => p.n === n);
-    if (!pin) return;
-    for (let k = 0; k < 2; k++) {
-      const h = this.hand(this.baseYaw() + this.aim, new THREE.Vector3());
-      const dx = pin.x - h.x,
-        dz = pin.z - h.z;
-      const a = Math.atan2(-dx, -dz) - this.baseYaw();
-      this.aim = Math.atan2(Math.sin(a), Math.cos(a));
-      this.power = this.powerFor(Math.hypot(dx, dz) - 0.25);
-    }
-    void st;
-    this.debugExact = true;
   }
 }
 

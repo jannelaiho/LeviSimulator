@@ -1,6 +1,5 @@
 import type { Pt, WorldFeatures } from "../../../../game/src/types";
 import { Obstacles, type Probe } from "../../../../game/src/sim/xcRoute";
-import { lakeAt } from "../../../../game/src/sim/iceField";
 import { pointAnchor } from "../../../../game/src/place/anchors";
 import { makePath, pathAt, pathNear, resample, spline, STEP, type PathHit, type PathPt, type TPath } from "./path";
 
@@ -42,8 +41,6 @@ export interface TourSites {
   lamps: Pt[];
   clear: number[];
 }
-
-const EDGE = 2645;
 
 const yawTo = (fromX: number, fromZ: number, toX: number, toZ: number): number => Math.atan2(-(toX - fromX), -(toZ - fromZ));
 
@@ -264,47 +261,4 @@ export function tourKeepClear(x: number, z: number, r = 0): boolean {
     if ((x - a[i]) ** 2 + (z - a[i + 1]) ** 2 < d * d) return true;
   }
   return false;
-}
-
-export interface TourAudit {
-  name: string;
-  len: number;
-  solid: number;
-  lake: number;
-  road: number;
-  edge: number;
-  maxGrade: number;
-  minRadius: number;
-}
-
-export function auditTourSites(f: WorldFeatures, heightAt: (x: number, z: number) => number): TourAudit[] {
-  const t = tourSites(f);
-  const obs = new Obstacles(f);
-  const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 },
-    Q: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
-  const one = (name: string, p: TPath, hw: number): TourAudit => {
-    const a: TourAudit = { name, len: p.len, solid: 0, lake: 0, road: 0, edge: 0, maxGrade: 0, minRadius: Infinity };
-    for (let s = 0; s < p.len; s += 1) {
-      pathAt(p, s, P);
-      obs.probe(P.x, P.z, hw, P.tx, P.tz, 0, PR);
-      if (PR.clr < 0) a.solid++;
-      const r = obs.roadAt(P.x, P.z, hw);
-      if (r.cap >= 0 && Math.abs(r.ux * P.tx + r.uz * P.tz) > 0.75) a.road++;
-      if (lakeAt(f, P.x, P.z)) a.lake++;
-      if (Math.abs(P.x) > EDGE || Math.abs(P.z) > EDGE) a.edge++;
-      pathAt(p, s + 6, Q);
-      if (p.closed || s + 6 < p.len) {
-        a.maxGrade = Math.max(a.maxGrade, Math.abs(heightAt(Q.x, Q.z) - heightAt(P.x, P.z)) / 6);
-        const sin = Math.abs(P.tx * Q.tz - P.tz * Q.tx);
-        if (sin > 1e-4) a.minRadius = Math.min(a.minRadius, 6 / Math.asin(Math.min(1, sin)));
-      }
-    }
-    return a;
-  };
-  return [
-    one("husky", t.husky.loop, t.husky.hw),
-    one("sleigh", t.reindeer.loop, t.reindeer.hw),
-    one("safari", t.safari.loop, t.safari.hw),
-    one("aurora", t.aurora.route, t.safari.hw),
-  ];
 }

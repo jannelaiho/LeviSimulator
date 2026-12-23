@@ -120,10 +120,6 @@ export class LiftRiders {
     return this.boarding?.boarded ?? 0;
   }
 
-  get carrierSets(): number {
-    return this.sets.length;
-  }
-
   render(c: Ctx): void {
     this.drawn = 0;
     this.boarding?.render(c);

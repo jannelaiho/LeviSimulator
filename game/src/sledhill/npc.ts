@@ -11,7 +11,7 @@ import { BUDGET } from "../render/budget";
 import { audio } from "../audio";
 import { wx } from "../weather/state";
 import { bounceSleds, groundAt, newCtl, newEvents, newSled, stepSled, TOBOGGAN, TUBE, angDiff, type Sled, type SledCtl, type SledEvents } from "./physics";
-import { CARPET, GATE_S, LANES, PATH_U, RUNOUT_U0, sOf, toWorld, TRAP_S, uOf, YAW_DOWN, D, laneAt } from "./site";
+import { CARPET, GATE_S, LANES, PATH_U, RUNOUT_U0, sOf, toWorld, TRAP_S, uOf, YAW_DOWN, D } from "./site";
 import { riderPose, towPose, SEAT_Y } from "./pose";
 import { TOBOGGAN_COLORS, TUBE_COLORS, groundTilt, type SledPool } from "./models";
 import { clamp } from "../math.ts";
@@ -812,9 +812,6 @@ export class SledNpcs {
     if (s.st !== "ride" || !cc) return;
     this.spill(s, cc, v, "hit");
   }
-  knockBody(s: Sledder, vx: number, vz: number): void {
-    if (this.ctx) this.knock(s, vx, vz, 1.5, this.ctx);
-  }
   sayAt(s: Sledder, hitter: boolean): void {
     if (this.ctx) this.react(s, this.ctx, hitter);
   }
@@ -898,11 +895,5 @@ export class SledNpcs {
     const by: Record<string, number> = {};
     for (const s of this.list) if (s.on) by[s.st] = (by[s.st] ?? 0) + 1;
     return { on: this.list.filter((s) => s.on).length, loose: this.loose.length, states: by, ...this.stats };
-  }
-  laneBusy(lane: number): number {
-    let best = 999;
-    for (const s of this.list)
-      if (s.on && s.st === "ride" && laneAt(sOf(s.sled.x, s.sled.z), uOf(s.sled.x, s.sled.z)) === lane) best = Math.min(best, sOf(s.sled.x, s.sled.z));
-    return best;
   }
 }

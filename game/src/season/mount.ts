@@ -1066,12 +1066,6 @@ export class SeasonWx {
       fxMs: +this.t.fxMs.toFixed(3),
     };
   }
-  get burstLog() {
-    return this.fw.log;
-  }
-  get launchSites() {
-    return this.sites;
-  }
   get standAt() {
     return this.standPos;
   }

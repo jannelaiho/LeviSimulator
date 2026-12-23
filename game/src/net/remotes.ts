@@ -69,7 +69,7 @@ import { remoteFightPose } from "../combat/remotePose";
 import { feetDrop } from "../world/drawnRoofs";
 import { heldTow, seatedCabin, seatedChair, towAt, type TowKind } from "../world/liftShapes";
 import { seatHeightAt } from "../world/seats";
-import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
+import { climbFromWire, onTopOfSomething, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
 import { LOD } from "../npc/common";
 import { SeatRuns } from "./seatRuns";
@@ -531,9 +531,6 @@ export class RemotePlayer {
     thrownYaw: 0,
     thrownAt: -Infinity,
   };
-  get climbKind(): number {
-    return remoteClimbKind(this.id);
-  }
   keepPosed = false;
   aimUntil = 0;
   aimPitch = 0;

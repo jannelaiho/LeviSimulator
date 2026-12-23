@@ -4,7 +4,7 @@ import { bundleWorld } from "./helpers/world.mjs";
 installBrowserStubs();
 const M = await bundleWorld(`
 export { boardGeometry, paintLines } from "./src/world/signFace.ts";
-export { signRows } from "./src/world/looks.ts";
+export { fitFont, signRows } from "./src/world/looks.ts";
 export { signPlace } from "./src/world/venueSigns.ts";
 export { nameOnSign } from "./src/world/venueSign/spec.ts";
 export { dirBoardPx } from "./src/world/signs.ts";
@@ -84,6 +84,29 @@ ok(
 const geo = M.boardGeometry(1.1, 0.5, 0.12);
 const uv = [...geo.attributes.uv.array];
 ok(new Set(uv.slice(0, 32)).size === 1 && new Set(uv.slice(32)).size > 1, "a board shows its picture on the front and back only");
+
+const fitted = (text, from, max, min) => {
+  let tries = 0;
+  const g = {
+    font: "",
+    // widths rounded up to whole pixels per letter, as hinted fonts are
+    measureText: (t) => (tries++, { width: t.length * Math.ceil(Number(/(\d+)px/.exec(g.font)[1]) * 0.55) }),
+  };
+  M.fitFont(g, text, from, max, min);
+  return { px: Number(/(\d+)px/.exec(g.font)[1]), tries };
+};
+const stepwise = (text, from, max, min) => {
+  let px = from;
+  while (text.length * Math.ceil(px * 0.55) > max && px > min) px--;
+  return px;
+};
+const texts = ["A", "MYLLYN BAARI", "HOTEL OF THE NORTHERN LIGHTS"];
+const cases = texts.flatMap((t) => [30, 60, 99, 199].flatMap((from) => [40, 118, 235, 471].map((max) => [t, from, max, 8])));
+ok(
+  cases.every((c) => fitted(...c).px === stepwise(...c)),
+  "sign lettering gets the largest size that fits, as if every size had been tried",
+);
+ok(Math.max(...cases.map((c) => fitted(...c).tries)) <= 5, "sign lettering tries only a few sizes");
 
 if (bad) process.exit(1);
 console.log("ALL OK");

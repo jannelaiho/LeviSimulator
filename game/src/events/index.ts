@@ -755,10 +755,6 @@ export class EventSystem {
     return this.ui.close();
   }
 
-  setHudVisible(on: boolean): void {
-    this.ui.setVisible(on);
-  }
-
   private raceEl: HTMLDivElement | null = null;
   /** `board`: a list of results that stands there for a while, not a run to steer by, so news may show. */
   private hudPanel(html: string | null, board = false): void {

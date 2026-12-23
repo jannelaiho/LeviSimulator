@@ -82,7 +82,7 @@ import { escapeHtml } from "../ui/hud";
 import { raceActions } from "./raceActions";
 import { nightNow } from "../render/weather";
 import { smooth01 } from "../math.ts";
-import { watcherPlaces } from "./watchers";
+import { settleWatchers } from "./watchers";
 import { MARKET_SOLIDS } from "../season/marketSolids";
 import { touchesSolid } from "../world/standingRoom";
 import { solidsOf } from "../world/thinSolids";
@@ -1049,16 +1049,6 @@ export class EventSystem {
 
   private readonly solid = (x: number, z: number, r: number): boolean => touchesSolid(this.o.world, x, z, r);
 
-  private placeWatchers(k: number, cx: number, cz: number, rIn: number, rOut: number): void {
-    const market = solidsOf(MARKET_SOLIDS);
-    let placed = true;
-    for (let i = 0; i < k && placed; i++) placed = watchers[i].watching?.of === k && watchers[i].watching?.market === market;
-    if (placed) return;
-    watcherPlaces(watchers.slice(0, k), cx, cz, rIn, rOut, this.solid).forEach((place, i) => {
-      watchers[i].watching = { place, of: k, market };
-    });
-  }
-
   private spectators(
     key: string,
     n: number,
@@ -1077,7 +1067,7 @@ export class EventSystem {
     const w = this.o.world;
     const k = Math.round(n * (0.6 + 0.4 * Math.min(1, (this.o.npcs as { stats(): { budget: number } }).stats?.().budget ?? 1)));
     for (let i = 0; i < k; i++) watchers[i] = this.actors.get(`${key}:c${i}`, i % 5 === 4 ? "ski" : outfit, role, tweak);
-    this.placeWatchers(k, cx, cz, rIn, rOut);
+    settleWatchers(watchers, k, n, cx, cz, rIn, rOut, solidsOf(MARKET_SOLIDS), this.solid);
     for (let i = 0; i < k; i++) {
       const a = watchers[i];
       const { x: tx, z: tz, fromX: sx, fromZ: sz } = a.watching!.place;

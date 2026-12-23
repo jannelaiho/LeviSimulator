@@ -11,7 +11,7 @@ export { treesShown } from "./src/season/mount.ts";
 export { marketLoop } from "./src/season/marketLoop.ts";
 export { marketSolids } from "./src/season/marketSolids.ts";
 export { Rng } from "./src/npc/rng.ts";
-export { watcherPlaces } from "./src/events/watchers.ts";
+export { settleWatchers, watcherPlaces } from "./src/events/watchers.ts";
 export { MARKET_SOLIDS } from "./src/season/marketSolids.ts";
 export { elfStep, ELF_MPS } from "./src/season/elfWalk.ts";
 export { Path } from "./src/events/path.ts";
@@ -181,9 +181,9 @@ const front = ([x, z, yaw]) => [x + Math.sin(yaw) * 1.6, z + Math.cos(yaw) * 1.6
 ok(![stand, ...stalls].some((p) => stops(front(p))), "there is room to stand in front of every counter");
 
 const WATCHERS = 16;
-const ROUT = 20;
+const RING = { cx: places.square[0], cz: places.square[1], rIn: 9, rOut: 20 };
 const solid = (x, z, r) => M.touchesSolid(world, x, z, r);
-const ring = (crowd, isSolid = solid) => M.watcherPlaces(crowd, ...places.square, 9, ROUT, isSolid);
+const ring = (crowd, isSolid = solid) => M.watcherPlaces(crowd, WATCHERS, RING, isSolid);
 const crowdOf = (night) => {
   const r = new M.Rng(night + 1);
   return Array.from({ length: WATCHERS }, () => ({ seed: r.next() * 100 }));
@@ -214,6 +214,36 @@ const viaStall = settled.flat().filter((p) => meets(p, (w) => stops(w))).length;
 const viaSolid = settled.flat().filter((p) => meets(p, ([x, z]) => solid(x, z, 0.25))).length;
 ok(viaStall === 0, `nobody walks in through a stall, a tree or the fireworks hut (${viaStall})`);
 ok(viaSolid === 0, `nor through anything else (${viaSolid})`);
+
+{
+  const show = nights[0].map(({ seed }) => ({ seed }));
+  const own = bare[0].find((p) => !inSolid(p));
+  let asked = 0;
+  let propUp = false;
+  const withProp = (x, z, r) => {
+    asked++;
+    return solid(x, z, r) || (propUp && far([x, z], at(own)) < 0.8 + r);
+  };
+  const market = [];
+  const frame = (k, m = market) => M.settleWatchers(show, k, WATCHERS, ...places.square, RING.rIn, RING.rOut, m, withProp);
+  const spots = (k) => show.slice(0, k).map((w) => at(w.watching.place).join());
+  frame(10);
+  propUp = true;
+  frame(10);
+  ok(!show.slice(0, 10).some((w) => inSolid(w.watching.place) || withProp(...at(w.watching.place), 0.38)), "nobody stands in what the show itself puts up");
+  const ten = spots(10);
+  asked = 0;
+  frame(10);
+  ok(asked === 0 && spots(10).join() === ten.join(), "their places are worked out once");
+  frame(WATCHERS);
+  ok(spots(10).join() === ten.join() && !show.some((w) => inSolid(w.watching.place)), "those who join later leave the others where they stand");
+  frame(10);
+  asked = 0;
+  frame(WATCHERS);
+  ok(asked === 0, "and keep their own place when they come back");
+  frame(WATCHERS, [1]);
+  ok(asked > 0, "all are placed again when the market changes");
+}
 
 for (const [when, withStalls, withTrees] of [
   ["with the market up", true, true],

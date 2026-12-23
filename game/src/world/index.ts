@@ -29,6 +29,7 @@ import { ForestDressing } from "./forestDressing";
 import { applyTimberGlass } from "./timberGlass";
 import { applyRoofSnow } from "./roofSnow";
 import { Town, type DoorInfo } from "./town";
+import { DrawnViews } from "../render/drawnViews";
 import { Lifts, stationBuildingIds } from "./lifts";
 import { PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks";
@@ -407,6 +408,7 @@ interface UpdateParts extends TimeOfDayParts {
 }
 
 const chunkGate = new CameraGate();
+const drawnViews = new DrawnViews();
 
 function updateWorld(p: UpdateParts, dt: number, camera: THREE.Camera, liftClock: number | null): void {
   deferredMeshes.look(camera);
@@ -698,6 +700,9 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     cullTerrain(camera) {
       updateTerrainDetail(parts.terrain.uniforms, parts.terrain.detail, parts.hf, camera);
       for (const c of parts.terrain.cull) c.update(camera);
+      drawnViews.take(camera, parts.sky.dir);
+      parts.forest.pick(drawnViews);
+      parts.lifts.pick(drawnViews);
     },
     updateIndoors(dt) {
       parts.lifts.advance(dt, liftClock);

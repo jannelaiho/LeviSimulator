@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import type { DrawnViews } from "../render/drawnViews";
+import { SeenInstances, seesInstance, shapeSphere } from "../render/seenInstances";
 import type { LiftData, LiftType, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { GlowMap, LightSource } from "./lights";
@@ -519,7 +521,9 @@ export class Lifts {
   readonly group = new THREE.Group();
   private lifts: LiftRuntime[] = [];
   private byId = new Map<string, LiftRuntime>();
+  /** Where every carrier on the fell is. Riders read them; only those in `drawn` go to the graphics card. */
   private carriers = new Map<string, THREE.InstancedMesh>();
+  private drawn: { from: THREE.InstancedMesh; seen: SeenInstances }[] = [];
   private time = 0;
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
@@ -777,18 +781,20 @@ export class Lifts {
         high = shapes[k](true);
       const im = new THREE.InstancedMesh(hiDetail() ? high : low, lambertVC, counts[k]);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      im.frustumCulled = false;
+      im.visible = false;
       im.userData.up = new Uint8Array(counts[k]);
       im.name = `lift-carrier-${k}`;
       this.carriers.set(k, im);
-      this.group.add(im);
-      carrierLods.push({ mesh: im, low, high });
+      const seen = new SeenInstances(im.geometry, lambertVC, counts[k], `lift-drawn-${k}`);
+      this.drawn.push({ from: im, seen });
+      this.group.add(im, seen.mesh);
+      carrierLods.push({ mesh: seen.mesh, low, high });
     }
     quality.onChange(() => {
       const high = hiDetail();
       for (const lod of [...stationLods, ...carrierLods]) {
         lod.mesh.geometry = high ? lod.high : lod.low;
-        lod.mesh.computeBoundingSphere();
+        if (lod.mesh.frustumCulled) lod.mesh.computeBoundingSphere();
       }
     });
     if (counts.bubble) {
@@ -796,26 +802,43 @@ export class Lifts {
       shellGeo.rotateX(-Math.PI / 2 + 0.35);
       shellGeo.scale(1.5, 1.0, 0.95);
       shellGeo.translate(0, -2.05, 0.05);
-      const shell = new THREE.InstancedMesh(
+      const seen = new SeenInstances(
         shellGeo,
         artMaterial("bubbles", new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide })),
         counts.bubble,
+        "chair-bubbles",
+        { colored: true },
       );
-      shell.frustumCulled = false;
-      shell.renderOrder = 2;
-      shell.name = "chair-bubbles";
-      shell.userData.noShadow = true;
+      seen.mesh.renderOrder = 2;
+      seen.mesh.userData.noShadow = true;
+      const tints = new Float32Array(counts.bubble * 3);
       const c = new THREE.Color();
       for (const rt of this.lifts)
-        if (rt.spec.carrier === "bubble") for (let k = 0; k < rt.carrierCount; k++) shell.setColorAt(rt.carrierStart + k, c.set(rt.tint ?? "#555"));
-      this.shell = shell;
-      this.group.add(shell);
+        if (rt.spec.carrier === "bubble") for (let k = 0; k < rt.carrierCount; k++) c.set(rt.tint ?? "#555").toArray(tints, (rt.carrierStart + k) * 3);
+      this.shell = { seen, tints };
+      this.group.add(seen.mesh);
     }
     this.update(0);
   }
 
   private stationMat: THREE.MeshLambertMaterial;
-  private shell: THREE.InstancedMesh | null = null;
+  private shell: { seen: SeenInstances; tints: Float32Array } | null = null;
+
+  /** Picks the carriers for the picture about to be drawn. */
+  pick(views: DrawnViews): void {
+    for (const { from, seen } of this.drawn) this.pickFrom(from, seen, null, views.picture, views.shade);
+    const bubbles = this.carriers.get("bubble");
+    if (this.shell && bubbles) this.pickFrom(bubbles, this.shell.seen, this.shell.tints, views.picture, null);
+  }
+
+  private pickFrom(from: THREE.InstancedMesh, seen: SeenInstances, tints: Float32Array | null, picture: THREE.Frustum, shade: THREE.Frustum | null): void {
+    const places = from.instanceMatrix.array;
+    const shape = shapeSphere(seen.mesh.geometry);
+    seen.clear();
+    for (let i = 0; i < from.count; i++)
+      if (seesInstance(picture, places, i * 16, shape) || (shade && seesInstance(shade, places, i * 16, shape))) seen.add(places, tints, i);
+    seen.send();
+  }
 
   private dirAt(track: number[], i: number): THREE.Vector3 {
     const n = track.length / 3;
@@ -902,7 +925,6 @@ export class Lifts {
       const surface = rt.spec.surface;
       const start = rt.offset + this.time * rt.spec.speed + loop - rt.lag;
       const places = im.instanceMatrix.array as Float32Array;
-      const shell = this.shell && rt.spec.carrier === "bubble" ? (this.shell.instanceMatrix.array as Float32Array) : null;
       const ups = im.userData.up as Uint8Array;
       for (let k = 0; k < rt.carrierCount; k++) {
         const g = rt.groups;
@@ -927,11 +949,8 @@ export class Lifts {
         const o = (rt.carrierStart + k) * 16;
         carrierMatrix(places, o, this.tmp, this.heading, leans ? LEAN_COS : 1, leans ? LEAN_SIN : 0);
         if (surface && !goingUp) places[o + 5] = TOW_REELED_IN;
-        if (shell) for (let i = 0; i < 16; i++) shell[o + i] = places[o + i];
         ups[rt.carrierStart + k] = goingUp ? 1 : 0;
       }
-      im.instanceMatrix.needsUpdate = true;
     }
-    if (this.shell) this.shell.instanceMatrix.needsUpdate = true;
   }
 }

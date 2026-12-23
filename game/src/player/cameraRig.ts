@@ -39,6 +39,21 @@ const LOOK_PAST = 3;
 const AIM_LEAST = 0.45;
 const NO_FACE_PITCH = 1.15;
 
+const LIFT_DIST = 9;
+const LIFT_DIST_RATE = 1.5;
+/** Getting on or off a lift moves the player several metres in one frame; the camera glides after in this many seconds. */
+const GLIDE_S = 1;
+const GLIDE_MOST_M = 30;
+/** The player is drawn between two ticks, so the move can take one more tick to show in full. */
+const MOVE_SHOWN_S = 0.016;
+const DUCK_RATE = 14;
+const RISE_RATE = 2;
+/** A chair hangs this far under its cable, which the camera would rise through on its way out of a station: it passes beside it. */
+const CABLE_UP = 2.5;
+const CABLE_NEAR = 1.2;
+const CABLE_ASIDE = 1;
+const ASIDE_RATE = 5;
+
 /** How high the camera goes in a room: with a wall right behind the player it climbs over the head instead of into it. */
 export function overHead(eyeY: number, sinPitch: number, dist: number, ceiling: number): number {
   const flat = eyeY + sinPitch * dist;
@@ -96,6 +111,14 @@ export class CameraRig {
   private fovSet = 0;
   private bigK = 0;
   private bigSide = 1;
+  private onLift = false;
+  private sinceMove = MOVE_SHOWN_S;
+  private liftK = 0;
+  private duck = 0;
+  private glide = 0;
+  private aside = 0;
+  private readonly glideFrom = new THREE.Vector3();
+  private readonly anchor = new THREE.Vector3();
 
   constructor(private camera: THREE.PerspectiveCamera) {}
 
@@ -178,12 +201,17 @@ export class CameraRig {
     blocked?: (x: number, z: number, y?: number) => boolean,
     heading = p.yaw,
     clearLogEnds?: (pos: THREE.Vector3) => void,
+    slopeUnderCover?: (x: number, y: number, z: number, ux: number, uz: number, reach: number, slope: number) => number,
   ): void {
     const aim = this.aim;
+    this.glideAfter(px, py, pz, p.mode === "lift", dt);
+    px = this.anchor.x;
+    py = this.anchor.y;
+    pz = this.anchor.z;
     this.readMouse(p, heading, px, pz, mouse, dt);
 
-    let dist = p.mode === "lift" ? Math.max(this.dist, 9) : this.dist;
-    const shA = this.shoulderOffset(px, py, pz, dt, blocked);
+    let dist = this.dist + Math.max(0, LIFT_DIST - this.dist) * this.liftK;
+    const shA = this.shoulderOffset(px, py, pz, dt, blocked) + this.besideCable(py, dt);
     const ox = px + Math.cos(this.yaw) * shA,
       oz = pz - Math.sin(this.yaw) * shA;
     const skiing = p.mode === "ski" && !p.butt && !this.indoors;
@@ -202,6 +230,7 @@ export class CameraRig {
     if (this.bigK < 1e-3) this.bigK = 0;
     dist *= 1 + BIG_AIR_BACK * this.bigK;
     const oy = this.yaw + BIG_AIR_SWING * this.bigSide * this.bigK;
+    pitch = this.duckUnder(px, py, pz, oy, pitch, dist, p.mode === "lift", dt, slopeUnderCover);
     pitch = this.avoidWall(ox, oz, px, py, pz, oy, pitch, dist, dt, heightAt, blocked);
     dist = Math.min(dist, this.boom);
     const fk = this.aimTarget(px, py, pz, ox, oz, p, heading, sk, skiing, dt);
@@ -226,6 +255,51 @@ export class CameraRig {
     const d = intox / 100;
     this.tipsy = d > 0.1 && swayOn() ? (Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4) * (d - 0.1) * 0.25 : 0;
     if (this.tipsy !== 0) this.camera.rotateZ(this.tipsy);
+  }
+
+  private glideAfter(px: number, py: number, pz: number, onLift: boolean, dt: number): void {
+    const moved = onLift !== this.onLift;
+    if (moved) this.sinceMove = 0;
+    if (this.sinceMove < MOVE_SHOWN_S && this.initialised) {
+      this.glideFrom.set(this.anchor.x - px, this.anchor.y - py, this.anchor.z - pz);
+      this.glide = this.glideFrom.length() < GLIDE_MOST_M ? 1 : 0;
+    }
+    if (!this.initialised) this.glide = 0;
+    if (!moved) this.sinceMove += dt;
+    this.onLift = onLift;
+    this.glide = Math.max(0, this.glide - dt / GLIDE_S);
+    this.glideFrom.multiplyScalar(1 - this.aim);
+    this.anchor.set(px, py, pz).addScaledVector(this.glideFrom, this.glide * this.glide * (3 - 2 * this.glide));
+  }
+
+  private besideCable(py: number, dt: number): number {
+    const near = this.onLift ? Math.max(0, 1 - Math.abs(this.pos.y - py - CABLE_UP) / CABLE_NEAR) : 0;
+    const want = near * Math.min(1, this.duck * 8) * CABLE_ASIDE;
+    this.aside += (want - this.aside) * (this.initialised ? 1 - Math.exp(-ASIDE_RATE * dt) : 1);
+    if (this.aside < 1e-3) this.aside = 0;
+    return this.aside * (1 - this.aim);
+  }
+
+  /** Keeps the camera and its view of the player under a lift station's roof and wheel. */
+  private duckUnder(
+    px: number,
+    py: number,
+    pz: number,
+    oy: number,
+    pitch: number,
+    dist: number,
+    onLift: boolean,
+    dt: number,
+    slopeUnderCover?: (x: number, y: number, z: number, ux: number, uz: number, reach: number, slope: number) => number,
+  ): number {
+    const slope = slopeUnderCover?.(px, py + this.lookH, pz, Math.sin(oy), Math.cos(oy), dist + 0.5, Math.tan(pitch)) ?? Infinity;
+    const want = Math.max(0, pitch - Math.atan(slope)) * (1 - this.aim);
+    const fresh = !this.initialised;
+    this.duck += (want - this.duck) * (fresh ? 1 : 1 - Math.exp(-(want > this.duck ? DUCK_RATE : RISE_RATE) * dt));
+    if (this.duck < 1e-3) this.duck = 0;
+    this.liftK += ((onLift && slope === Infinity ? 1 : 0) - this.liftK) * (fresh ? 1 : 1 - Math.exp(-LIFT_DIST_RATE * dt));
+    if (this.liftK < 1e-3) this.liftK = 0;
+    return pitch - this.duck;
   }
 
   private readMouse(p: PlayerState, heading: number, px: number, pz: number, mouse: { dx: number; dy: number; wheel: number }, dt: number): void {

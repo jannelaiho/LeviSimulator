@@ -1553,7 +1553,7 @@ export class Skiers {
         want.add(`${l.id}|${h}`);
       }
     }
-    this.syncGroups(c, this.queues, want, (k) => this.makeQueue(k, life));
+    this.syncGroups(c, this.queues, this.queuesPending, want, (k) => this.makeQueue(k, life));
     this.tickQueues(c);
     const vw = new Set<string>();
     const hh = ((c.hour % 24) + 24) % 24;
@@ -1563,14 +1563,21 @@ export class Skiers {
         vw.add(`${i}|${h}|0`);
         if (hash01(i, h) < 0.6) vw.add(`${i}|${h}|1`);
       }
-    this.syncGroups(c, this.views, vw, (k) => this.makeView(k));
+    this.syncGroups(c, this.views, this.viewsPending, vw, (k) => this.makeView(k));
     this.primed = true;
   }
 
   private primed = false;
-  private pending = new Map<string, QueueMember[]>();
+  private queuesPending = new Map<string, QueueMember[]>();
+  private viewsPending = new Map<string, QueueMember[]>();
 
-  private syncGroups(c: Ctx, groups: Map<string, QueueMember[]>, want: Set<string>, make: (k: string) => QueueMember[]): void {
+  private syncGroups(
+    c: Ctx,
+    groups: Map<string, QueueMember[]>,
+    pending: Map<string, QueueMember[]>,
+    want: Set<string>,
+    make: (k: string) => QueueMember[],
+  ): void {
     const hidden = (g: QueueMember[]) => g.every((m) => unseen(c, m.x, m.y, m.z));
     const spot = (k: string) => k.slice(0, k.indexOf("|"));
     for (const [k, g] of groups) {
@@ -1583,14 +1590,14 @@ export class Skiers {
       let taken = false;
       for (const o of groups.keys()) if (spot(o) === sp && o.split("|").slice(2).join("|") === k.split("|").slice(2).join("|")) taken = true;
       if (taken) continue;
-      let g = this.pending.get(k);
-      if (!g) this.pending.set(k, (g = make(k)));
+      let g = pending.get(k);
+      if (!g) pending.set(k, (g = make(k)));
       if (!this.primed || hidden(g)) {
         groups.set(k, g);
-        this.pending.delete(k);
+        pending.delete(k);
       }
     }
-    for (const k of this.pending.keys()) if (!want.has(k) && !groups.has(k)) this.pending.delete(k);
+    for (const k of pending.keys()) if (!want.has(k) && !groups.has(k)) pending.delete(k);
   }
 
   private makeView(key: string): QueueMember[] {

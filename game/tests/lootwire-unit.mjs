@@ -194,7 +194,12 @@ for (const id of gunKinds) {
   client.isOnline = false;
   shift = 0;
   ok(look(glue) === "7", "and the one from before the room answered does not come back alone either");
+  for (const room of ["yllas", "ruka"]) glue.cmd({ a: "taken", key: `${room}:600`, idx: [9] });
   client.isOnline = true;
+  shift = 600;
+  ok(look(glue) === "3,4,5", "visits to other rooms do not bring the first room's items back");
+  for (let day = 0; day < 9; day++) glue.cmd({ a: "taken", key: `ruka:${day}`, idx: [9] });
+  ok(state.loot.before.length === 4, "the save keeps only the last few lists");
   shift = 601;
   ok(look(glue) === "", "the next day has new items");
 }

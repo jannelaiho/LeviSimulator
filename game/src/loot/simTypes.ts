@@ -4,8 +4,8 @@ import type { GunId } from "../combat/weapons";
 export interface LootState {
   key: string;
   taken: number[];
-  /** what was taken under the key before this one: a reload starts alone, before the room answers */
-  before?: { key: string; taken: number[] };
+  /** what was taken under the last few other keys: a reload starts alone, before the room answers */
+  before?: { key: string; taken: number[] }[];
   pocket: PocketItem[];
   lamp?: boolean;
 }

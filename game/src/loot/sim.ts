@@ -15,10 +15,12 @@ export function lootOf(s: SimState): LootState {
   return (s.loot ??= { key: "", taken: [], pocket: [] });
 }
 
+const KEPT_LISTS = 4;
 const NONE: readonly number[] = [];
 export function takenUnder(L: LootState | undefined, key: string): readonly number[] {
   if (L?.key === key) return L.taken;
-  return L?.before?.key === key ? L.before.taken : NONE;
+  if (L?.before) for (const b of L.before) if (b.key === key) return b.taken;
+  return NONE;
 }
 
 const FOOD_LINES = ["Your knees stop shaking.", "You feel 12% more Finnish.", "Somewhere, a grandmother approves.", "Sisu restored."];
@@ -35,7 +37,8 @@ function markTaken(s: SimState, cmd: Extract<LootCommand, { a: "taken" }>): void
   if (typeof cmd.key !== "string" || !Array.isArray(cmd.idx)) return;
   if (L.key !== cmd.key) {
     const taken = takenUnder(L, cmd.key).slice();
-    if (L.key) L.before = { key: L.key, taken: L.taken };
+    const others = (L.before ?? []).filter((b) => b.key !== cmd.key);
+    if (L.key) L.before = [{ key: L.key, taken: L.taken }, ...others].slice(0, KEPT_LISTS);
     L.key = cmd.key;
     L.taken = taken;
   }

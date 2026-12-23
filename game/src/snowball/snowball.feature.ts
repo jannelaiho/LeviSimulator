@@ -31,7 +31,7 @@ export default defineFeature("snowball", {
       active: (t, kind) => events.rules.active(t, kind as never),
       toast: (text, kind = "info") => ctx.toast(text, kind),
       clockOffset: () => worldClock.debugOffsetMs,
-      character: () => (profiles.playing ?? profiles.store.active)?.id ?? "",
+      characterId: () => (profiles.playing ?? profiles.store.active)?.id ?? "",
     });
     const field = snowball.field;
     if (field) {

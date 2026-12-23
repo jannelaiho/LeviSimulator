@@ -688,47 +688,6 @@ const PROPS: Record<string, PropFn> = {
     c.b.box(0, -0.35, 0, 0.6, 0.7, 0.02, "#9fb8c8", "glow");
     c.b.pop();
   },
-  ledFloor(c, p) {
-    const w = Math.round(p.w ?? 6),
-      d = Math.round(p.d ?? 5);
-    const g = new THREE.BoxGeometry(0.94, 0.04, 0.94);
-    const m = new THREE.MeshBasicMaterial({ color: "#ffffff" });
-    const im = new THREE.InstancedMesh(g, m, w * d);
-    const mx = new THREE.Matrix4();
-    let i = 0;
-    for (let a = 0; a < w; a++)
-      for (let k = 0; k < d; k++) {
-        mx.makeTranslation(p.x - w / 2 + 0.5 + a, 0.0, p.z - d / 2 + 0.5 + k);
-        im.setMatrixAt(i, mx);
-        im.setColorAt(i++, new THREE.Color(0));
-      }
-    c.root.add(im);
-    c.geos.push(g);
-    c.materials.push(m);
-    c.b.box(p.x, -0.02, p.z, w + 0.1, 0.03, d + 0.1, "#050505");
-    const col = new THREE.Color();
-    c.anims.push(({ lampT: t, beat, bar }) => {
-      let j = 0;
-      const mode = Math.floor(bar / 4) % 3;
-      for (let a = 0; a < w; a++)
-        for (let k = 0; k < d; k++) {
-          let hue: number, l: number;
-          if (mode === 0) {
-            hue = ((a + k) * 0.08 + t * 0.15) % 1;
-            l = 0.15 + 0.4 * beat * ((a + k + Math.floor(bar)) & 1 ? 1 : 0.3);
-          } else if (mode === 1) {
-            const rr = Math.hypot(a - w / 2 + 0.5, k - d / 2 + 0.5);
-            hue = (rr * 0.1 + t * 0.2) % 1;
-            l = 0.1 + 0.45 * Math.max(0, Math.sin(rr * 1.5 - t * 6));
-          } else {
-            hue = (Math.floor(bar) * 0.27 + a * 0.05) % 1;
-            l = 0.12 + 0.45 * ((a * 7 + k * 13 + Math.floor(t * 4)) % 5 === 0 ? 1 : 0.15) + 0.2 * beat;
-          }
-          im.setColorAt(j++, col.setHSL(hue, 1, l));
-        }
-      im.instanceColor!.needsUpdate = true;
-    });
-  },
   mirrorBall(c, p) {
     const g = new THREE.IcosahedronGeometry(p.w ?? 0.35, p.w ? 2 : 1);
     const m = new THREE.MeshLambertMaterial({ color: "#d8dce8", emissive: "#404458", flatShading: true });
@@ -803,32 +762,6 @@ const PROPS: Record<string, PropFn> = {
     plane(c, lw.texture, p.x, (p.y ?? 1) + h / 2, p.z, Math.PI, w, h);
     c.anims.push(({ dt, lampT, beat }) => lw.update(dt, lampT, beat));
   },
-  vipArea(c, p) {
-    const b = c.b;
-    const w = p.w ?? 4,
-      d = p.d ?? 4,
-      h = p.h ?? 0.3;
-    b.box(p.x, 0, p.z, w, h, d, "#2a0a18");
-    b.box(p.x, h, p.z, w - 0.1, 0.01, d - 0.1, "#5a0a2a");
-    const x0 = p.x - w / 2,
-      z1 = p.z + d / 2;
-    const posts: [number, number][] = [];
-    for (let z = p.z - d / 2 + 0.4; z <= z1; z += 1.2) posts.push([x0 - 0.15, z]);
-    for (let x = x0 + 1.0; x <= p.x + w / 2 - 0.3; x += 1.2) posts.push([x, z1 + 0.15]);
-    posts.forEach(([x, z]) => {
-      b.cyl(x, 0, z, 0.12, 0.03, "#c9a23a", 10);
-      b.cyl(x, 0, z, 0.03, 0.95, "#c9a23a", 6);
-      b.sphere(x, 0.98, z, 0.05, "#e8c24a", 6);
-    });
-    for (let i = 0; i < posts.length - 1; i++) {
-      const [ax, az] = posts[i];
-      const [bx, bz] = posts[i + 1];
-      for (let k = 1; k < 8; k++) {
-        const t = k / 8;
-        b.sphere(ax + (bx - ax) * t, 0.9 - Math.sin(t * Math.PI) * 0.15, az + (bz - az) * t, 0.03, "#b0102a", 4);
-      }
-    }
-  },
   sofa: clad(WOOL, (c, p) => {
     const b = c.b;
     const w = p.w ?? 2;
@@ -858,13 +791,6 @@ const PROPS: Record<string, PropFn> = {
     b.box(-w / 2 + 0.42, 0.53, 0.06, 0.35, 0.33, 0.1, c.r.pick(["#e8c27a", "#c83a3a", "#f0f0f0"]), "solid", 0.3);
     b.pop();
   }),
-  champagne(c, p) {
-    const b = c.b;
-    b.cyl(p.x, p.y ?? 0, p.z, 0.3, 0.45, "#c0c0c8", 12);
-    b.cyl(p.x, (p.y ?? 0) + 0.45, p.z, 0.25, 0.02, "#e8f4ff", 10);
-    b.cyl(p.x + 0.05, (p.y ?? 0) + 0.3, p.z, 0.04, 0.45, "#1a3a1a", 6, "solid", 0.6, 0.2);
-    b.cyl(p.x - 0.08, (p.y ?? 0) + 0.3, p.z + 0.05, 0.04, 0.42, "#1a3a1a", 6, "solid", 0.6, -0.25);
-  },
   stall(c, p) {
     const b = c.b;
     b.push(p.x, 0, p.z, p.yaw);

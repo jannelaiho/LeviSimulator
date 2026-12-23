@@ -160,7 +160,8 @@ tree itself, so nothing has to be built first.
 sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@hour=23&from=0,2,2&to=0,2,-7" --gfx high,low --style kunta
 ```
 
-- `--room` repeats. It takes a venue id, `airport`, `cabin`, or any name with a kind (`"party@kind=cabin"`). After `@`: `from` and `to`
+- `--room` repeats. It takes a venue id, `airport`, `cabin`, or any name with a kind (`"party@kind=cabin"`). A made-up id with `kind=club` draws one of the real
+  club layouts (disco, techno or lodge, picked from the name). After `@`: `from` and `to`
   (camera and the point it looks at, room metres), `fov`, `hour` (21), `t` (seconds into the animations), `bar` (music bar, moves the club lights),
   `steam` (sauna steam, 0 to 1; put `from` in the sauna room, as the haze is only drawn from inside it).
   Without a camera it looks in from the door. The JSON line of a picture lists the rooms' extents and the lamps, to place one.

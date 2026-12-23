@@ -315,6 +315,7 @@ export class FightSync {
     const told = merge ? s.roster.filter((r) => !this.stayed(r, m.roster)) : s.roster;
     m.roster = [];
     m.log = [];
+    m.dirty = true;
     for (const r of [...told, ...roster]) f.enter(m, r);
     for (const e of [...s.log, ...log]) f.note(m, e);
     (s.whole ? this.whole : this.saw).add(m.key);

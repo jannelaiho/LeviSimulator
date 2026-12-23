@@ -14,6 +14,8 @@ import { StylePass, STYLE_L, STYLE_RIM, STYLE_SUN, stylePrefs } from "./style";
 import { setShadowReach } from "./outOfSight";
 import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
 import { shareDepth } from "./instancedDepth";
+import { SceneSweep } from "./sceneSweep";
+import { endSight, limitSight, shadeWhole } from "./sight";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { shadowTarget } from "./shadowTarget";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
@@ -111,7 +113,7 @@ export class Graphics {
   private light: THREE.DirectionalLight | null = null;
   private lastSet = new THREE.Vector3(NaN, 0, 0);
   private sunDir = new THREE.Vector3(0, 1, 0);
-  private flagT = 0;
+  private readonly shadowSweep: SceneSweep;
   private time = 0;
   private mediumShadowFrame = 0;
   private shadowCadence = new ShadowCadence();
@@ -141,6 +143,7 @@ export class Graphics {
       picture: null,
     };
     this.spec = quality.spec;
+    this.shadowSweep = new SceneSweep(scene, SHADOW_FLAG_INTERVAL_S, (o) => this.flagShadow(o, this.artFrame.focus, this.spec.shadowRange > 45));
     this.applyTier();
     quality.onChange(() => {
       this.spec = quality.spec;
@@ -229,7 +232,7 @@ export class Graphics {
         const m = (o as THREE.Mesh).material;
         if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
       });
-    this.flagT = 0;
+    this.shadowSweep.restart();
   }
 
   applyStyle(): void {
@@ -275,6 +278,7 @@ export class Graphics {
     this.scene.traverse((o) => {
       if (!this.light && (o as THREE.DirectionalLight).isDirectionalLight) this.light = o as THREE.DirectionalLight;
     });
+    if (this.light) shadeWhole(this.light);
     return this.light;
   }
 
@@ -298,44 +302,42 @@ export class Graphics {
     this.bloom?.setSize(Math.round(innerWidth * pr * 0.5), Math.round(innerHeight * pr * 0.5));
   }
 
-  private flagShadows(focus: THREE.Vector3, cullFar: boolean): void {
-    this.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      const mat = m.material as THREE.Material;
-      if (!mat || Array.isArray(mat)) return;
-      const lit =
-        (mat as THREE.MeshLambertMaterial).isMeshLambertMaterial ||
-        (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial ||
-        (mat as THREE.MeshPhongMaterial).isMeshPhongMaterial;
-      if (!lit) return;
-      if (!m.receiveShadow) {
-        m.receiveShadow = true;
-        mat.needsUpdate = true;
-      }
-      const n = m.name;
-      const crowd = m.userData.crowd === true;
-      const big = !crowd && m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
-      const bs = m.geometry.boundingSphere;
-      let far = false;
-      if (cullFar && bs && !crowd && !(m as THREE.InstancedMesh).isInstancedMesh) {
-        _c.copy(bs.center).applyMatrix4(m.matrixWorld);
-        const dx = _c.x - focus.x;
-        const dz = _c.z - focus.z;
-        far = dropsFromShadowPass(dx * dx + dz * dz, bs.radius * m.matrixWorld.getMaxScaleOnAxis(), m.castShadow);
-      }
-      m.castShadow =
-        !far &&
-        !m.userData.noShadow &&
-        !mat.transparent &&
-        !big &&
-        n !== "terrain" &&
-        n !== "terrain-detail" &&
-        n !== "trees-impostor" &&
-        n !== "trees-mid" &&
-        (mat as THREE.MeshLambertMaterial).alphaTest === 0;
-      if (m.castShadow) shareDepth(m);
-    });
+  private flagShadow(o: THREE.Object3D, focus: THREE.Vector3, cullFar: boolean): void {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const mat = m.material as THREE.Material;
+    if (!mat || Array.isArray(mat)) return;
+    const lit =
+      (mat as THREE.MeshLambertMaterial).isMeshLambertMaterial ||
+      (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial ||
+      (mat as THREE.MeshPhongMaterial).isMeshPhongMaterial;
+    if (!lit) return;
+    if (!m.receiveShadow) {
+      m.receiveShadow = true;
+      mat.needsUpdate = true;
+    }
+    const n = m.name;
+    const crowd = m.userData.crowd === true;
+    const big = !crowd && m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
+    const bs = m.geometry.boundingSphere;
+    let far = false;
+    if (cullFar && bs && !crowd && !(m as THREE.InstancedMesh).isInstancedMesh) {
+      _c.copy(bs.center).applyMatrix4(m.matrixWorld);
+      const dx = _c.x - focus.x;
+      const dz = _c.z - focus.z;
+      far = dropsFromShadowPass(dx * dx + dz * dz, bs.radius * m.matrixWorld.getMaxScaleOnAxis(), m.castShadow);
+    }
+    m.castShadow =
+      !far &&
+      !m.userData.noShadow &&
+      !mat.transparent &&
+      !big &&
+      n !== "terrain" &&
+      n !== "terrain-detail" &&
+      n !== "trees-impostor" &&
+      n !== "trees-mid" &&
+      (mat as THREE.MeshLambertMaterial).alphaTest === 0;
+    if (m.castShadow) shareDepth(m);
   }
 
   setHour(hours: number): void {
@@ -371,11 +373,7 @@ export class Graphics {
       setShadowReach(0);
       return;
     }
-    this.flagT -= dt;
-    if (this.flagT <= 0) {
-      this.flagT = SHADOW_FLAG_INTERVAL_S;
-      this.flagShadows(focus, s.shadowRange > 45);
-    }
+    this.shadowSweep.step(dt);
     if (!L.position.equals(this.lastSet)) this.sunDir.copy(L.position).normalize();
     const moved = this.lastFocus.distanceTo(focus);
     this.lastFocus.copy(focus);
@@ -444,6 +442,8 @@ export class Graphics {
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);
     const gk = outdoor ? this.grade : INDOOR_KEY;
+    const fog = scene.fog as THREE.Fog | null;
+    limitSight(outdoor && fog ? fog.far : Number.POSITIVE_INFINITY);
     const screen = this.artScreen();
     if (screen) {
       this.showArt(scene, camera, outdoor);
@@ -490,6 +490,7 @@ export class Graphics {
       this.renderer.render(scene, camera);
       endLowGrade();
     }
+    endSight();
     this.artFrame.dt = 0;
     if (saved) {
       FOG_A.set(saved);

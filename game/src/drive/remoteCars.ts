@@ -4,6 +4,7 @@ import type { VehicleKind, VehicleState } from "../sim/driveTypes";
 import { VEHICLE_SPECS } from "../sim/vehicle";
 import { F } from "../net/protocol";
 import type { RemoteCarView } from "../net/remotes";
+import { flashBeacons } from "./beacons";
 import { disposeModel, fitModelDetail, makeVehicleModel, setModelLights, setModelSnow, type VehicleModel } from "./models";
 import { applyDamageLook } from "./crash";
 import { vehicleAir } from "../fx/vehicleAir";
@@ -175,7 +176,7 @@ export class RemoteCars {
       m.beam.visible = lit;
       (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * this.dark;
     }
-    for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
+    flashBeacons(m.blue, e.v.kind, true, this.time);
   }
 
   at(x: number, z: number, within: number): VehicleModel | null {

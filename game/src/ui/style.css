@@ -412,7 +412,7 @@ html.touch .ui .toasts {
   left: auto;
   right: 16px;
   bottom: auto;
-  top: 84px;
+  top: max(84px, var(--race-b, 0px) + 6px, var(--ban-b, 0px) + 6px);
   transform: none;
   width: min(360px, 44vw);
   align-items: flex-end;
@@ -420,7 +420,7 @@ html.touch .ui .toasts {
 }
 html.phone .ui .toasts {
   zoom: 1;
-  top: calc(64px + env(safe-area-inset-top));
+  top: max(64px + env(safe-area-inset-top), var(--race-b, 0px) + 6px, var(--ban-b, 0px) + 6px);
   right: calc(12px + env(safe-area-inset-right));
   width: min(380px, 42vw);
 }
@@ -923,7 +923,7 @@ html.phone .clock-plate i {
     padding: 3px 10px;
   }
   html.phone:has(.clock-plate.on:not(.off)) .ui .toasts {
-    top: calc(106px + env(safe-area-inset-top));
+    top: max(106px + env(safe-area-inset-top), var(--ban-b, 0px) + 6px);
   }
 }
 

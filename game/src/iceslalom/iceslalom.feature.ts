@@ -5,8 +5,25 @@ import { iceField, lakeAt } from "../sim/iceField";
 import { reportScore } from "../scores/report";
 import { Claim, noteOn } from "../events/done";
 import { notify } from "../ui/notif";
-import { atGate, CONE_OFF, fmt, GATES, layout, lightEnough, parFor, prizeFor, PRIZE_FUN, stepRun, windowAt, type Course, type Run, type Window } from "./rules";
+import {
+  atGate,
+  CONE_OFF,
+  fmt,
+  GATES,
+  layoutSteps,
+  lightEnough,
+  parFor,
+  prizeFor,
+  PRIZE_FUN,
+  stepRun,
+  windowAt,
+  type Course,
+  type Run,
+  type Window,
+} from "./rules";
 import { artMaterial } from "../art/hooks";
+import { runIdle } from "../idle";
+import type { WorldFeatures } from "../types";
 
 declare module "../features/context" {
   interface Handles {
@@ -56,6 +73,8 @@ function createState(ctx: AppContext) {
     col: new THREE.Color(),
     nowT: 0,
     laidDay: 0,
+    search: findCourse(ctx.world.features),
+    found: null as Course | null,
     alerted: 0,
     paid: new Claim(PAID_KEY),
     shown: -1,
@@ -77,18 +96,28 @@ function place(st: SlalomSt, c: Course): void {
   if (st.cones.instanceColor) st.cones.instanceColor.needsUpdate = true;
 }
 
-function lay(st: SlalomSt): void {
-  const f = st.ctx.world.features;
+function* findCourse(f: WorldFeatures): Generator<undefined, Course | null> {
   const lakes = iceField(f).lakes.filter((L) => L.lake.kind !== "river" && L.lake.area > 4000);
-  st.sl.course = null;
   const camp = lakes.find((L) => L.camp)?.camp;
   const anchor = camp ?? (lakes[0] ? { x: (lakes[0].minX + lakes[0].maxX) / 2, z: (lakes[0].minZ + lakes[0].maxZ) / 2 } : { x: 0, z: 0 });
   const home = camp ? lakeAt(f, camp.x, camp.z) : null;
   for (const L of home ? [home, ...lakes.filter((q) => q !== home)] : lakes) {
-    st.sl.course = layout(L, anchor);
-    if (st.sl.course) break;
+    const course = yield* layoutSteps(L, anchor);
+    if (course) return course;
   }
-  if (st.sl.course) place(st, st.sl.course);
+  return null;
+}
+
+function searchOn(st: SlalomSt): boolean {
+  const step = st.search.next();
+  if (step.done && step.value) st.found = step.value;
+  return !!step.done;
+}
+
+function lay(st: SlalomSt): void {
+  while (!searchOn(st));
+  st.sl.course = st.found;
+  if (st.found) place(st, st.found);
 }
 
 function finish(st: SlalomSt, s: import("../sim").SimState, t: number, kind: string): void {
@@ -206,6 +235,7 @@ export default defineFeature("iceslalom", {
   after: ["minigames", "worldClock", "net", "events"],
   mount(ctx) {
     const st = createState(ctx);
+    runIdle(() => searchOn(st));
     installFrame(st);
     installPrompt(st);
     ctx.debug("iceslalom", { sl: st.sl, cones: st.cones, force: () => st.sl.force(st.nowT) });

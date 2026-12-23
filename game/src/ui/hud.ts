@@ -221,7 +221,8 @@ export class Hud {
       const panel = (document.querySelector(".bg-hud.show,.mg.show") ?? document.querySelector(".shotski-mg"))?.getBoundingClientRect();
       const spot = toastSpot(panel?.width ? panel : null, innerWidth);
       if (this.toasts.style.width !== spot.width) this.toasts.style.width = spot.width;
-      if (this.toasts.style.top !== spot.top) this.toasts.style.top = spot.top;
+      const top = spot.top && `max(${spot.top}, var(--ban-b, 0px) + 6px)`;
+      if (this.toasts.style.top !== top) this.toasts.style.top = top;
     }
     let w = "";
     if (chatUp) {

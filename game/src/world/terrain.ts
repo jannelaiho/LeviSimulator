@@ -7,7 +7,7 @@ import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
 import { fellY } from "./fell";
-import { drawInCells } from "../render/cells";
+import { drawGroundInCells } from "../render/cells";
 import { TileCull } from "./tileCull";
 
 const glslY = (m: number): string => fellY(m).toFixed(1);
@@ -744,7 +744,7 @@ export function buildTerrain(
   detail.renderOrder = GROUND_ORDER;
   detail.frustumCulled = false;
   detail.matrixAutoUpdate = false;
-  drawInCells(mesh, GROUND_CELL_M);
+  drawGroundInCells(mesh, GROUND_CELL_M);
   const cull = new TileCull(dgeo, 2 * R + 1, { tileQuads: DETAIL_TILE_QUADS, follow: true, nearExtra: DETAIL_TILE_NEAR });
   return { mesh, detail, uniforms, heightTex, detailTex, cull };
 }

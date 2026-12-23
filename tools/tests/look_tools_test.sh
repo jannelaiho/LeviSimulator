@@ -112,3 +112,11 @@ if profile FAILURES=1 ERROR='unknown place "x"'; then fail 'an ordinary error pa
 [[ $(cat "$tmp/runs") == x ]] || fail 'an ordinary error was measured again'
 [[ -z $(ls "$TMPDIR") ]] || fail 'profile-frame.sh left files behind'
 echo 'PASS a crashed profile runs once more, an ordinary error does not'
+echo 'console.log(process.argv.slice(4).join(" "));' >tests/e2e/look.mjs
+asked() { sh "$tmp/tools/profile-frame.sh" "$@" 2>/dev/null; }
+run53='--at 429.4,-444.4@yaw=-0.893'
+[[ $(asked) == "--ski $run53 --seed 1 --profile 15" ]] || fail 'the default is not the seeded ski run'
+[[ $(asked --ski --seed 3) == "--ski --seed 3 $run53 --profile 15" ]] || fail 'the seed asked for was not kept'
+[[ $(asked --ski --at summit) == '--ski --at summit --profile 15' ]] || fail 'a ski run elsewhere was changed'
+[[ $(asked --low) == '--low --at frontslope --profile 15' ]] || fail 'a standing run was changed'
+echo 'PASS the profile tool skis a piste by default'

@@ -5,7 +5,8 @@ set -eu
 #
 #   tools/profile-frame.sh [--at frontslope] [--ski] [--profile 15] [--top 20] [--low|--gfx high] [--time 12:00] [--weather clear] [--size 640x360]
 #
-# Any tests/e2e/look.mjs option works. Defaults: --at frontslope, --profile 15, and --ski when no option is given (pass --ski yourself otherwise). The GL draw calls are no-ops, so
+# Any tests/e2e/look.mjs option works. Defaults: --at frontslope, --profile 15, and --ski when no option is given (pass --ski yourself otherwise).
+# --ski without --at or --venue skis down piste 5.3 with --seed 1, the same route every time. The GL draw calls are no-ops, so
 # the numbers are the game's JS plus three's per-frame traversal and state setup, not rasterisation or GPU time.
 # When the page crashes or stops answering (it can run out of memory on software WebGL) the measurement runs once more.
 # Peak memory of the browser's processes goes to stderr after each run.
@@ -33,7 +34,15 @@ for _ in $(seq 1 60); do
 done
 grep -q "127.0.0.1:$port" "$log" || { cat "$log" >&2; exit 1; }
 if [ $# -eq 0 ]; then set -- --ski; fi
-case " $* " in *" --at"* | *" --venue"*) ;; *) set -- "$@" --at frontslope ;; esac
+case " $* " in
+  *" --at"* | *" --venue"*) ;;
+  *" --ski"*)
+    # piste 5.3, straight down: on the front slope the player only crawls
+    set -- "$@" --at '429.4,-444.4@yaw=-0.893'
+    case " $* " in *" --seed"*) ;; *) set -- "$@" --seed 1 ;; esac
+    ;;
+  *) set -- "$@" --at frontslope ;;
+esac
 case " $* " in *" --profile"*) ;; *) set -- "$@" --profile 15 ;; esac
 
 # resident memory of a process and everything under it, in MB: "<total> <largest process> <its --type>"

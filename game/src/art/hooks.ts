@@ -72,6 +72,8 @@ export interface ArtMaterials {
   spindrift: THREE.ShaderMaterial;
   /** Snow blown along the ground. */
   looseSnow: THREE.PointsMaterial;
+  /** Drops thrown up when somebody falls through the ice. */
+  waterDrops: THREE.PointsMaterial;
   /** The player's extra breath below -15 C, on top of `breath`. */
   coldBreath: THREE.PointsMaterial;
   eventFlames: THREE.ShaderMaterial;

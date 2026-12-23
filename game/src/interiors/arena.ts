@@ -28,12 +28,12 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
     l.solid(s * 9.6, sz1 + 0.6, 0.8, 0.7);
   }
   const y = STAGE_H;
-  l.prop("micStand", 0, sz1 - 0.45, { y });
-  l.spot(0, sz1 - 0.95, PI, "mic", 0, "band singer", { y, outfit: "street" });
-  l.spot(-3.4, sz1 - 1.6, PI - 0.25, "guitar", 0, "guitarist", { y, outfit: "dark" });
-  l.prop("guitar", -3.4, sz1 - 1.6, { y, yaw: PI - 0.25, c: "#c8202a" });
-  l.spot(3.4, sz1 - 1.6, PI + 0.25, "bass", 0, "bassist", { y, outfit: "dark" });
-  l.prop("guitar", 3.4, sz1 - 1.6, { y, yaw: PI + 0.25, c: "#2a5ad8", s: "bass" });
+  l.prop("micStand", 0, sz1 - 0.45, { y, s: "empty" });
+  l.spot(0, sz1 - 0.95, PI, "mic", 0, "band singer", { y, outfit: "glam" });
+  l.spot(-3.4, sz1 - 1.6, PI - 0.25, "guitar", 0, "guitarist", { y, outfit: "black" });
+  l.prop("guitarAmp", -3.4, sz1 - 1.6, { y, yaw: PI - 0.25 });
+  l.spot(3.4, sz1 - 1.6, PI + 0.25, "bass", 0, "bassist", { y, outfit: "black" });
+  l.prop("guitarAmp", 3.4, sz1 - 1.6, { y, yaw: PI + 0.25 });
   l.prop("drumKit", 0, -D / 2 + 2.1, { y, yaw: PI });
   l.spot(0, -D / 2 + 1.25, PI, "drums", 0, "drummer", { y: y + 0.05, outfit: "street" });
   l.prop("keyboard", -6.0, sz1 - 2.6, { y, yaw: PI + 0.35 });

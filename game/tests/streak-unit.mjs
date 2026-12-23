@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { memStorage } from "./helpers/browser.mjs";
 
 globalThis.localStorage = memStorage();
@@ -12,7 +12,6 @@ const out = await build({
   bundle: true,
   format: "esm",
   platform: "neutral",
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });

@@ -1,5 +1,5 @@
 import { installStorageStub } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
@@ -17,7 +17,6 @@ const out = await build({
   bundle: true,
   format: "esm",
   platform: "neutral",
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });
@@ -75,7 +74,10 @@ for (const q of [...QUESTS, ...STEP_QUESTS, ...FINALES, ...FINALES_MORE])
   for (const text of [q.pitch, ...q.steps])
     if (NAMES_KEY.test(text)) ok(!NAMES_KEY.test(touchText(text)), `${q.id} names no key on a phone: "${touchText(text)}"`);
 for (const text of [def("butt_slide").pitch, ...def("butt_slide").steps])
-  ok(text.includes("Shift+C") && touchText(text).includes("the bag: Butt-slide"), "Bum boarding says how to sit down, with the keys and on a phone");
+  ok(
+    text.includes("Shift+C") && touchText(text).includes("Butt-slide, under Gear and emotes in the menu"),
+    "Bum boarding says how to sit down, with the keys and on a phone",
+  );
 
 const park = { x: 7, z: 9, label: "Junior Park (jumps)", icon: "🛹" };
 ok(def("backflip").target(run(), ctx({ places: { funPark: park } })).x === 7, "Send it points to the jumps");

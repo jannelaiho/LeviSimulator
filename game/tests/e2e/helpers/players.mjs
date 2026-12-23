@@ -4,22 +4,28 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { chromium, devices, webkit } from "playwright";
+import { chromium, devices, firefox, webkit } from "playwright";
 import * as lib from "../lib.mjs";
 // the runner starts a copy of this file from a folder beside helpers/, hence "../helpers/"
+import { firefoxOptions } from "../helpers/firefox.mjs";
 import { shiftedClock } from "../helpers/shiftedClock.mjs";
+import { looksOf, pausedLine } from "../helpers/playerLooks.mjs";
 import { stepRunner } from "../helpers/stepResult.mjs";
 import { openVersions } from "../helpers/versions.mjs";
 
 const IDLE_MS = 30 * 60_000;
 const STEP_MS = 10 * 60_000;
+const WRITTEN_MS = 500;
 const dir = path.resolve(process.env.E2E_STEPS);
 const versions = process.env.E2E_VERSIONS ? process.env.E2E_VERSIONS.split(",") : [];
 const count = versions.length || Number(process.env.E2E_PLAYERS ?? 2);
-const engine = process.env.E2E_WEBKIT ? webkit : chromium;
+const engine = { webkit, firefox }[process.env.E2E_ENGINE] ?? chromium;
 const PHONE =
-  engine === webkit ? devices["iPhone 13 landscape"] : { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
-const view = process.env.E2E_PHONE ? PHONE : { viewport: { width: 1280, height: 720 } };
+  engine === webkit
+    ? devices["iPhone 13 landscape"]
+    : { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, ...(engine === chromium ? { isMobile: true } : {}) };
+const DESKTOP = { viewport: { width: 1280, height: 720 } };
+const looks = looksOf(process.env.E2E_AS, count, process.env.E2E_PHONE ? "phone" : "desktop");
 // with --clock the season follows that clock, where a test run would otherwise switch it off
 const season = process.env.LEVI_CLOCK_FILE && !/(^|&)(date|season)=/.test(process.env.E2E_QUERY ?? "") ? "&season=clock" : "";
 const query = `&noairport${season}${lib.debugQuery(process.env.E2E_QUERY ?? "")}`;
@@ -87,31 +93,49 @@ if (versions.length) {
   await mix.server(servers[0]);
 }
 const microphone = process.env.E2E_TURN ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] : [];
-const browser = await engine.launch(engine === chromium ? { args: [...lib.GPU_ARGS, ...microphone] } : {});
+const LAUNCH = {
+  chromium: () => ({ args: [...lib.GPU_ARGS, ...microphone] }),
+  firefox: () => firefoxOptions({ calls: !!process.env.E2E_TURN }),
+  webkit: () => ({}),
+};
+const browser = await engine.launch(await LAUNCH[engine.name()]());
 try {
   const players = [];
-  const join = async (options, version = versions.at(-1)) => {
-    const context = await browser.newContext(options);
+  const join = async ({ screen, style }, version = versions.at(-1)) => {
+    const context = await browser.newContext(screen === "phone" ? PHONE : DESKTOP);
     await shifted?.install(context);
     const page = lib.watchErrors(await context.newPage());
     if (mix) await mix.front(page, version);
-    players.push(await lib.startQuiet(page, { online: true, query }));
+    players.push(await lib.startQuiet(page, { online: true, query: style ? `${query}&style=${style}` : query }));
+    const shown = style && (await page.evaluate(() => document.documentElement.dataset.art ?? "today"));
+    if (style && shown !== style) throw new Error(`--as: asked for the style ${style}, the game shows ${shown}`);
     return page;
   };
-  const openPhone = (version) => join(PHONE, version);
-  const clock = (iso) => {
+  const openPhone = (version, style) => join({ screen: "phone", style }, version);
+  const addresses = new Map();
+  const reload = async (pages, whileAway) => {
+    for (const page of pages) if (!page.url().startsWith("about:")) addresses.set(page, page.url());
+    // everyone leaves before anyone returns, or one still connected would take A's place as the keeper
+    for (const page of pages) await page.goto("about:blank");
+    await whileAway?.();
+    for (const page of pages) {
+      await page.goto(addresses.get(page));
+      await lib.resumeGame(page, { online: true });
+    }
+  };
+  const clock = (iso, options = {}) => {
     if (!shifted) throw new Error("clock: start the run with --clock to move the server's clock");
     return shifted.set(
       iso,
       players.filter((page) => !page.isClosed()),
+      options.reload ? reload : null,
     );
   };
-  for (let i = 0; i < count; i++) await join(view, versions[i]);
+  for (let i = 0; i < count; i++) await join(looks[i], versions[i]);
   lib.check(players.length === count, `${count} players online`);
   report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}`);
   const runStep = stepRunner(report);
   const ran = new Map();
-  const addresses = new Map();
   let lastStep = Date.now();
   while (browser.isConnected() && !existsSync(stop) && Date.now() - lastStep < IDLE_MS) {
     if (existsSync(rebuild)) {
@@ -122,13 +146,7 @@ try {
         await run("npm", ["run", "typecheck"]);
         await build(); // while the players stay where they are, so a failed build costs nothing
         const open = players.filter((page) => !page.isClosed());
-        for (const page of open) if (!page.url().startsWith("about:")) addresses.set(page, page.url());
-        // everyone leaves before anyone returns, or one still connected would take A's place as the keeper
-        for (const page of open) await page.goto("about:blank");
-        for (const page of open) {
-          await page.goto(addresses.get(page));
-          await lib.resumeGame(page, { online: true });
-        }
+        await reload(open);
         report("rebuild", `done, ${open.length} players reloaded`);
       } catch (e) {
         report("rebuild", `ERROR ${e?.stdout ?? ""}${e?.stderr ?? ""}${e?.stack ?? e}`);
@@ -136,18 +154,24 @@ try {
       lastStep = Date.now();
     }
     for (const file of stepFiles()) {
-      if (existsSync(stop)) break;
+      if (existsSync(stop) || existsSync(rebuild)) break;
       const full = path.join(dir, file);
       const at = statSync(full, { throwIfNoEntry: false })?.mtimeMs;
       if (at === undefined || ran.get(file) === at) continue;
+      // still being written, perhaps; the steps after it wait too, so that they run in order
+      if (Math.abs(Date.now() - at) < WRITTEN_MS) break;
       ran.set(file, at);
       const name = path.basename(file, ".mjs");
       rmSync(outFile(name), { force: true });
-      await runStep(name, async () => {
-        const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
-        const [A, B, C, D] = players;
-        return timed(step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
-      });
+      await runStep(
+        name,
+        async () => {
+          const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
+          const [A, B, C, D] = players;
+          return timed(step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
+        },
+        () => pausedLine(players),
+      );
       lastStep = Date.now();
     }
     await lib.sleep(300);

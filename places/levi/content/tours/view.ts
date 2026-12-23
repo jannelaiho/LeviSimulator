@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { SimState } from "../../../../game/src/sim";
+import { nightNow } from "../../../../game/src/render/weather";
 import { hourOfDay } from "../../../../game/src/sim";
 import { driveOf } from "../../../../game/src/sim/vehicle";
 import type { loadWorld } from "../../../../game/src/world";
@@ -668,6 +669,7 @@ export class ToursView {
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         fog: true,
       }),
     );
@@ -699,7 +701,7 @@ export class ToursView {
     const p = s.player;
     this.time += dt;
     const h = hourOfDay(s);
-    this.dark = clamp(Math.abs(h - 12) / 2.5 - 0.3, 0, 1);
+    this.dark = nightNow(h);
     this.glowMat.color.setRGB(0.5 + 0.95 * this.dark, 0.42 + 0.62 * this.dark, 0.3 + 0.26 * this.dark);
     this.poolMat.opacity = 0.2 * this.dark;
     for (const m of this.signMats) m.emissiveIntensity = 0.06 + 0.2 * this.dark;

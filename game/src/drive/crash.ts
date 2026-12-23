@@ -882,7 +882,6 @@ interface Look {
   L: number;
   W: number;
   H: number;
-  top: number;
   bonnet: THREE.Mesh[];
   crack: THREE.Mesh | null;
   airbag: THREE.Mesh | null;
@@ -956,7 +955,6 @@ function lookOf(m: VehicleModel, v: VehicleState): Look {
   const L = sp.len,
     W = sp.wid;
   const base = new Map<THREE.Object3D, Base>();
-  let top = 0.9;
   for (const o of m.body.children) {
     if (!(o instanceof THREE.Mesh) || o.userData.base instanceof THREE.Vector3) continue;
     o.geometry.computeBoundingBox();
@@ -965,16 +963,14 @@ function lookOf(m: VehicleModel, v: VehicleState): Look {
       dy = (bb.max.y - bb.min.y) * o.scale.y,
       dz = (bb.max.z - bb.min.z) * o.scale.z;
     let zone: Base["zone"] = "-";
-    if (dz > L * 0.75 && o.material === m.paint) {
-      zone = "long";
-      top = Math.max(top, o.position.y + dy / 2);
-    } else if (dz < 0.2 && dy < 0.25 && dx > W * 0.95 && Math.abs(o.position.z) > L / 2 - 0.2) zone = o.position.z < 0 ? "bf" : "br";
+    if (dz > L * 0.75 && o.material === m.paint) zone = "long";
+    else if (dz < 0.2 && dy < 0.25 && dx > W * 0.95 && Math.abs(o.position.z) > L / 2 - 0.2) zone = o.position.z < 0 ? "bf" : "br";
     else if (o.position.z < -L / 2 + 0.75) zone = "f";
     else if (o.position.z > L / 2 - 0.75) zone = "r";
     else if (dz > L * 0.75) zone = "long";
     base.set(o, { p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone(), zone });
   }
-  const look: Look = { base, L, W, H: H_OF[v.kind] ?? 1.5, top, bonnet: [], crack: null, airbag: null, airbagT: 0, paint: m.paint, roll: 0, pitch: 0 };
+  const look: Look = { base, L, W, H: H_OF[v.kind] ?? 1.5, bonnet: [], crack: null, airbag: null, airbagT: 0, paint: m.paint, roll: 0, pitch: 0 };
   ud.crash = look;
   return look;
 }
@@ -1045,13 +1041,14 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
     const len = 0.42;
     const z0 = -lk.L / 2 + 0.55 + cf * 0.4;
     const wdt = lk.W - 0.3;
+    const lid = m.engine.y - 0.1;
     for (let i = 0; i < 2; i++) {
       const pl = lk.bonnet[i];
       const sg = i === 0 ? -1 : 1;
       pl.visible = true;
       pl.scale.set(wdt, 0.03, len);
       pl.rotation.set(sg < 0 ? -a : a, 0, 0);
-      pl.position.set(0, lk.top + Math.sin(a) * len * 0.5, z0 + sg * Math.cos(a) * len * 0.5);
+      pl.position.set(0, lid + Math.sin(a) * len * 0.5, z0 + sg * Math.cos(a) * len * 0.5);
     }
   } else for (const pl of lk.bonnet) pl.visible = false;
   if (v.cracked && m.screenSnow) {

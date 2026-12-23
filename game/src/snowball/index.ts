@@ -1,4 +1,6 @@
 import { keyText } from "../ui/keyLayout";
+import { artMaterial } from "../art/hooks";
+import { boardGeometry } from "../world/signFace";
 import * as THREE from "three";
 import { flightDrop, lyingAt } from "../world/drawnRoofs";
 import { landingY } from "../world/landing";
@@ -47,6 +49,7 @@ const MUTED_FLIGHT_S = 4;
 const MUTED_ASIDE = 6;
 const THROW_EARLY_MS = 1500;
 const THROW_LATE_MS = 5000;
+const HIT_LATE_MS = 20_000;
 const THROWS_EACH = 12;
 
 export interface SnowballOptions {
@@ -824,6 +827,8 @@ export class SnowballGlue {
       ra.thr = t0;
       audio.play("whoosh", { x, y, z }, { gain: 0.35, pitch: d[0] === 2 ? 1 : 1.3 });
     } else if (op === "mark" && d[0] === 3 && d.length >= 8) {
+      const me = d[1] !== 0 && d[1] === this.selfId();
+      if (me && this.local - Math.max(0, this.lastThrow) > HIT_LATE_MS) return;
       this.stats.recvHits++;
       const t0 = unwrapT(d[2], now);
       const slot = (d[7] & 15) - 1;
@@ -840,7 +845,7 @@ export class SnowballGlue {
         this.splats.body(r.group, x - r.cur.x, y - r.cur.y, z - r.cur.z, (b?.vx ?? 0) * -1, (b?.vz ?? 0) * -1, 0.3, null);
         audio.play("thump", { x, y, z }, { gain: 0.5, pitch: 1.6 });
       }
-      if (d[1] === this.selfId() && d[1] !== 0) {
+      if (me) {
         this.stats.myHitsOnPlayers++;
         const tnow = performance.now();
         if (tnow - this.hitToastT > 4000) {
@@ -1136,10 +1141,10 @@ export class SnowballGlue {
     x.textAlign = "center";
     x.fillText("LUMISOTA", 128, 66);
     x.font = "22px sans-serif";
-    x.fillText("snowball fight · E", 128, 104);
+    x.fillText("snowball fight", 128, 104);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const board = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 });
+    const board = artMaterial("signs", new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 }));
     const wood = new THREE.MeshLambertMaterial({ color: "#6b4a2e" });
     for (const sp of this.fight.spots) {
       const s = new THREE.Group();
@@ -1149,7 +1154,7 @@ export class SnowballGlue {
       s.rotation.y = Math.atan2(sp.az, -sp.ax) + Math.PI / 2;
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1), wood);
       post.position.y = 0.8;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 0.05), board);
+      const b = new THREE.Mesh(boardGeometry(1.2, 0.6, 0.12), board);
       b.position.y = 1.55;
       s.add(post, b);
       g.add(s);

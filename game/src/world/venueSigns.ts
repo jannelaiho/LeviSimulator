@@ -5,16 +5,51 @@ import type { VenueData } from "../types";
 const GUTTER = 8;
 const ATLAS_W = 2048;
 
+/** The map says which hotel is the player's; the building does not. */
+export const nameOnSign = (name: string): string => name.replace(/\s*\(.*\)$/, "");
+
 export interface VenueSignPlacement {
   venue: VenueData;
   x: number;
   y: number;
   z: number;
   yaw: number;
+  /** Metres it has to hang in front of the wall, for a roof edge that comes down over it. */
+  out: number;
 }
 
-export function venueSignMesh(items: VenueSignPlacement[], drawBoard: (v: VenueData) => HTMLCanvasElement): THREE.Mesh {
-  const boards = items.map((it) => drawBoard(it.venue));
+/** A board with one line of letters: this high in the picture and on the wall. */
+export const ONE_LINE_PX = 112;
+export const SIGN_H = 1.1;
+const STEP_M = 0.25;
+const OUT_M = 1.5;
+
+/** The spot nearest the middle of the door where the whole board is clear of walls: along the wall first, then further out. */
+export function signPlace(
+  it: Pick<VenueSignPlacement, "x" | "z" | "yaw" | "out">,
+  w: number,
+  clear: (x: number, z: number) => boolean,
+): { x: number; z: number } {
+  const c = Math.cos(it.yaw),
+    s = Math.sin(it.yaw);
+  for (let out = it.out; out <= it.out + OUT_M; out += STEP_M)
+    for (let k = 0; k * STEP_M <= w / 2; k++)
+      for (const side of k ? [k * STEP_M, -k * STEP_M] : [0]) {
+        const x = it.x + side * c + out * s,
+          z = it.z - side * s + out * c;
+        let free = true;
+        for (let t = -w / 2; free && t <= w / 2; t += w / 12) free = clear(x + t * c, z - t * s);
+        if (free) return { x, z };
+      }
+  return { x: it.x + it.out * s, z: it.z + it.out * c };
+}
+
+export function venueSignMesh(
+  items: VenueSignPlacement[],
+  drawBoard: (v: VenueData) => HTMLCanvasElement,
+  clear: (x: number, z: number) => boolean,
+): THREE.Mesh {
+  const boards = items.map((it) => drawBoard({ ...it.venue, name: nameOnSign(it.venue.name) }));
   const order = boards.map((_, i) => i).sort((a, b) => boards[b].height - boards[a].height || boards[b].width - boards[a].width);
   const width = Math.max(ATLAS_W, ...boards.map((b) => b.width + GUTTER * 2));
   const slot: { x: number; y: number }[] = [];
@@ -52,10 +87,12 @@ export function venueSignMesh(items: VenueSignPlacement[], drawBoard: (v: VenueD
       u1 = (s.x + b.width) / width,
       v0 = 1 - (s.y + b.height) / height,
       v1 = 1 - s.y / height;
-    const h = 1.1;
+    const h = (SIGN_H * b.height) / ONE_LINE_PX;
+    const rise = (h - SIGN_H) / 2;
     const w = (h * b.width) / b.height;
     const c = Math.cos(it.yaw),
       sn = Math.sin(it.yaw);
+    const at = signPlace(it, w, clear);
     for (const side of [1, -1]) {
       const base = pos.length / 3;
       for (const [lx, ly] of [
@@ -65,7 +102,7 @@ export function venueSignMesh(items: VenueSignPlacement[], drawBoard: (v: VenueD
         [-0.5, 0.5],
       ]) {
         const X = lx * w * side;
-        pos.push(it.x + X * c, it.y + ly * h, it.z - X * sn);
+        pos.push(at.x + X * c, it.y + rise + ly * h, at.z - X * sn);
       }
       uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);

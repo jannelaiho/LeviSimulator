@@ -12,7 +12,7 @@ export * as Faces from "./src/roofload/faces.ts";
 export * as Slab from "./src/roofload/slabs.ts";
 export { loadGeometry } from "./src/roofload/loadMesh.ts";
 export { fallenHeight } from "./src/roofload/fallen.ts";
-export { validRoof } from "./src/roofload/wire.ts";
+export { isAtRoof, validRoof } from "./src/roofload/wire.ts";
 export { planRoofAccess, worldProbes, toWorld } from "./src/roofstairs/plan.ts";
 export { RoofSolids } from "./src/roofstairs/solids.ts";
 export { surfaceAt, SWEPT_ID } from "./src/sim/climbShape.ts";
@@ -21,6 +21,7 @@ export { outdoorEnv } from "./src/player/throwables.ts";
 export { seasonFrame } from "./src/season/index.ts";
 export { default as feature } from "./src/roofload/roofload.feature.ts";
 export { newState } from "./src/sim/state.ts";
+export { place } from "./src/place/index.ts";
 export { step } from "./src/sim/index.ts";
 `);
 const { Book, Snow, Faces, Slab } = M;
@@ -42,8 +43,11 @@ const DAY = 20809;
   );
   const rec = { days: [DAY], fell: [80], owed: 0, fine: 0, door: 0 };
   ok(
-    Snow.snowAge(rec, 0, 0, DAY) === 0 && Snow.snowAge(rec, 0, 0, DAY + 3) === 3 && Snow.snowAge(rec, 0, 0, DAY + 90) === 7,
-    "a cleared part grows for a week and stays",
+    Snow.snowAge(rec, 0, 0, DAY) === 0 &&
+      Snow.snowAge(rec, 0, 0, DAY + 3) === 3 &&
+      Snow.snowAge(rec, 0, 0, DAY + 6) === 6 &&
+      Snow.snowAge(rec, 0, 0, DAY + 90) === Snow.snowAge(undefined, 0, 0, DAY + 90),
+    "a cleared part grows for a week, then it goes like a roof nobody cleared",
   );
   ok(
     Snow.snowAge(rec, 0, 0, DAY - 1) === 0 && Snow.snowAge(rec, 3, 0, DAY - 400) === Snow.snowAge(undefined, 3, 0, DAY - 400),
@@ -93,23 +97,26 @@ const cut = (s, part, cm, paid = true, day = DAY) => Book.applyRoofCommand(s, { 
 }
 
 {
-  const here = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
-  const fine = [2, 5, 80, 1000, 2000];
-  ok(M.validRoof("mark", fine, here) && M.validRoof("done", [2, 1000, 2000], here), "a slab and a freed door pass the server");
+  const [rx, rz] = M.place.roofs[2].map((n) => n * 100);
+  const here = [rx + 1000, 0, rz, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  const fine = [2, 5, 80, rx, rz];
+  ok(M.validRoof("mark", fine, here) && M.validRoof("done", [2, rx, rz], here), "a slab and a freed door pass the server");
   ok(
     ![
       ["mark", fine, null],
       ["mark", fine, [...here.slice(0, 11), "v1"]],
-      ["mark", [2, 5, 80, 1000, 20_000], here],
-      ["mark", [2, 24, 80, 0, 0], here],
-      ["mark", [2, 5, 0, 0, 0], here],
-      ["mark", [2, 5, 251, 0, 0], here],
-      ["mark", [-1, 5, 80, 0, 0], here],
-      ["mark", ["2", 5, 80, 0, 0], here],
+      ["mark", [2, 5, 80, rx, rz + 2000], here],
+      ["mark", [1, 5, 80, rx, rz], here],
+      ["mark", fine, [rx + 9000, 0, rz, ...here.slice(3)]],
+      ["mark", [2, 24, 80, rx, rz], here],
+      ["mark", [2, 5, 0, rx, rz], here],
+      ["mark", [2, 5, 251, rx, rz], here],
+      ["mark", [-1, 5, 80, rx, rz], here],
+      ["mark", ["2", 5, 80, rx, rz], here],
       ["mark", fine.slice(1), here],
-      ["mark", [32, 5, 80, 1000, 2000], here],
-      ["done", [2, 1000, 2000], [...here.slice(0, 11), "v1"]],
-      ["done", [2, 1000, 20_000], here],
+      ["mark", [32, 5, 80, rx, rz], here],
+      ["done", [2, rx, rz], [...here.slice(0, 11), "v1"]],
+      ["done", [2, rx, rz + 2000], here],
       ["done", fine, here],
       ["open", fine, here],
     ].some((a) => M.validRoof(...a)),
@@ -137,7 +144,22 @@ const roofs = ids.map(([key, id], i) => {
     );
   return { key, id, roof, way: plan.list.find((a) => a.building === id) };
 });
+ok(
+  JSON.stringify(M.place.roofs) === JSON.stringify(roofs.map(({ roof }) => [Math.round(roof.x), Math.round(roof.z), Math.ceil(roof.reach)])),
+  "the server knows where the six roofs are (place.json)",
+);
 ok(roofs.length === 6 && roofs.every((r) => r.roof && r.way), "each of the six has a plain two-sided roof and a way up");
+ok(
+  roofs.every(({ roof: r }, i) =>
+    [
+      r.door,
+      ...r.faces.flatMap((fa) =>
+        Array.from({ length: fa.parts }, (_, k) => Faces.partMiddle(fa, fa.first + k)).map((mid) => ({ x: fa.x + fa.sx * mid, z: fa.z + fa.sz * mid })),
+      ),
+    ].every((at) => M.isAtRoof(i, at.x * 100, at.z * 100)),
+  ),
+  "every part and door of a roof counts as at that roof",
+);
 ok(
   roofs.every((r) => r.roof.door),
   "and a door under the snow",
@@ -384,9 +406,16 @@ const FAR_DAY = 30_000;
   const s = M.newState(0, 0, 1);
   const p = s.player;
   const villager = { x: 0, y: 0, z: 0, role: "tourist", kind: "walker" };
+  let welcomed = 0;
   const net = {
+    onWelcome: () => welcomed++,
     selfId: "me",
-    sendQuest: (op, _qid, data) => sent.push([op, data]),
+    client: { isOnline: true },
+    sendQuest: (op, _qid, data) => {
+      sent.push([op, data]);
+      heard("me", "", op, data);
+      return true;
+    },
     listenQuest: (_qid, fn) => {
       heard = fn;
       return () => {};
@@ -467,9 +496,12 @@ const FAR_DAY = 30_000;
   );
   villager.x = s.drive.vehicles[0].x = 0;
 
-  heard("me", "", "mark", [1, 1, 60, 0, 0]);
-  for (let i = 0; i < 2; i++) heard("b", "", "mark", [1, 1, 60, 0, 0]);
-  heard("b", "", "mark", [1, 23, 60, 0, 0]);
+  const eave = [Math.round(roof.x * 100), Math.round(roof.z * 100)];
+  heard("me", "", "mark", [1, 1, 60, ...eave]);
+  heard("b", "", "mark", [1, 1, 60, eave[0] + 9000, eave[1]]);
+  ok(cmds.filter((c) => c.a === "clear").length === 1, "a slab at a place where that roof is not is not believed");
+  for (let i = 0; i < 2; i++) heard("b", "", "mark", [1, 1, 60, ...eave]);
+  heard("b", "", "mark", [1, 23, 60, ...eave]);
   heard("b", "", "mark", [31, 1, 60, 0, 0]);
   const clears = cmds.filter((c) => c.a === "clear");
   ok(clears.length === 2 && clears[1].part === 1 && !clears[1].paid && sent.length === 1, "a friend's slab comes down once here, unpaid and not told again");
@@ -507,7 +539,7 @@ const FAR_DAY = 30_000;
     M.seasonFrame(Date.parse(iso), 1);
     run(11);
   };
-  turn("2027-07-15T12:00:00Z");
+  turn("2027-05-25T12:00:00Z");
   ok(
     inWinter > 0 && boards() === 0 && work.sites.every((q) => q.ages.every((a) => a === 0)),
     `without snow the ${inWinter} boards are gone and the roofs are clear`,
@@ -535,7 +567,7 @@ const FAR_DAY = 30_000;
     roster(today).slice(0, 4),
     roster(today, { roof: 32 }),
     roster(today, { fell: Array(24).fill(251) }),
-    roster(today - 3),
+    roster(today - 7),
   ];
   heard("b", "", "roster", roster(today));
   for (const b of bad) heard(-1, "", "roster", b);
@@ -570,6 +602,90 @@ const FAR_DAY = 30_000;
   ok(s.roofload[other.roof.key].days[0] === today + 3, "a device that slept for days takes the news of the day it wakes on");
   slept = 0;
   work.setDayShift(work.dayShift);
+
+  const away = work.sites[0];
+  const own = Array(24).fill(0);
+  const spare = { days: [today - 2, today - 1, today - 9], fell: [70, 0, 50], owed: 0, fine: 0, door: today - 1 };
+  s.roofload[away.roof.key] = structuredClone(spare);
+  sent.length = 0;
+  run(1);
+  ok(!sent.length, "what I cleared alone waits until I am at that roof");
+  Object.assign(p, { x: away.roof.x + away.roof.reach + 5, z: away.roof.z });
+  net.sendQuest = () => false;
+  run(5);
+  const answer = (q) => heard("me", "", ...q);
+  net.sendQuest = (op, _qid, data) => {
+    sent.push([op, data]);
+    answer([op, data]);
+    return true;
+  };
+  run(20);
+  const place = [Math.round(away.roof.x * 100), Math.round(away.roof.z * 100)];
+  own[0] = 70;
+  const first = [...roster(today - 2, { roof: 0, door: 0, fell: own }), ...place];
+  own[0] = 0;
+  own[1] = 1;
+  const second = [...roster(today - 1, { roof: 0, door: 1, fell: own }), ...place];
+  ok(
+    JSON.stringify(sent) ===
+      JSON.stringify([
+        ["prog", first],
+        ["prog", second],
+      ]),
+    "there the room is told, also after a send that failed, once and a day at a time, not of what is older than a week",
+  );
+  net.onWelcome("levi", true);
+  heard(-1, "", "roster", first.slice(0, 5));
+  heard(-1, "", "roster", second.slice(0, 5));
+  run(20);
+  ok(welcomed === 1 && sent.length === 2, "after a short drop a room that knows is not told again");
+  net.onWelcome("levi", true);
+  heard(-1, "", "roster", first.slice(0, 5));
+  run(20);
+  ok(sent.length === 3 && JSON.stringify(sent[2][1]) === JSON.stringify(second), "but it is told what never arrived");
+  net.onWelcome("other", false);
+  run(20);
+  ok(sent.length === 5, "another room is told too");
+  const silent = [];
+  net.sendQuest = (op) => silent.push(op);
+  net.onWelcome("old", false);
+  run(60);
+  ok(silent.length === 3, "a server that does not answer is told three times");
+  net.onWelcome("levi", false);
+
+  sent.length = 0;
+  s.roofload = {};
+  heard("b", "", "prog", [...second.slice(0, 5), place[0] + 9000, place[1]]);
+  run(0.2);
+  ok(!s.roofload[away.roof.key]?.days[1], "a roster from another place is not believed");
+  heard("b", "", "prog", second);
+  run(1);
+  const heardOf = s.roofload[away.roof.key];
+  ok(
+    heardOf.days[1] === today - 1 && heardOf.door === today - 1 && heardOf.owed === 0 && !work.slabs.falling(away.roof) && !sent.length,
+    "a friend's roster clears the parts here at once, with nothing sliding",
+  );
+  s.roofload = undefined;
+  work.seen = null;
+  run(0.2);
+  ok(s.roofload?.[away.roof.key]?.days[1] === today - 1, "another character in the same room gets the roofs of the room");
+
+  s.roofload = { [away.roof.key]: { days: Array(3).fill(today + 9), fell: Array(3).fill(50), owed: 0, fine: 0, door: today + 9 } };
+  silent.length = 0;
+  heard("b", "", "prog", second);
+  run(0.2);
+  ok(
+    s.roofload[away.roof.key].days[1] === today - 1 && s.roofload[away.roof.key].door === today - 1,
+    "a clearing from a clock that ran ahead does not hide the room's news",
+  );
+  s.roofload = undefined;
+  heard("b", "", "mark", [0, 4, 60, ...place]);
+  heard("b", "", "done", [0, ...place]);
+  run(20);
+  ok(
+    s.roofload[away.roof.key].days[4] === today && s.roofload[away.roof.key].door === today && !silent.length,
+    "what a friend cleared is not told back to the room",
+  );
 
   const [, , torn] = ids;
   const all = work;

@@ -11,8 +11,8 @@ Run browser tests against a fresh local Worker through the shared browser gate.
 Usage:
   tools/run-e2e.sh --tests REGEX [--workers N] [--port PORT] [--out DIR]
   tools/run-e2e.sh --script PATH [--gfx low|full] [--workers N] [--port PORT] [--out DIR]
-  tools/run-e2e.sh --players N [--phone] [--webkit] [--query QUERY] [--clock ISO] [--steps DIR] [--gfx low|full] [--port PORT] [--out DIR]
-  tools/run-e2e.sh --versions V1,V2[,V3,V4] [--server VERSION[,VERSION]] [--phone] [--query QUERY] [--clock ISO] [--steps DIR] [--port PORT] [--out DIR]
+  tools/run-e2e.sh --players N [--phone] [--webkit | --firefox] [--as LOOKS] [--query QUERY] [--clock ISO] [--steps DIR] [--gfx low|full] [--port PORT] [--out DIR]
+  tools/run-e2e.sh --versions V1,V2[,V3,V4] [--server VERSION[,VERSION]] [--phone] [--as LOOKS] [--query QUERY] [--clock ISO] [--steps DIR] [--port PORT] [--out DIR]
   tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--no-smoke] [--workers N] [--port PORT] [--out DIR]
 
 --tests runs the feature tests selected by the contributor.
@@ -29,6 +29,9 @@ Usage:
   "page.version = VERSION" replaces the files a player is served.
 --phone opens every --players player as a phone (844x390, touch).
 --webkit opens the --players players in WebKit, Safari's engine; with --phone, as an iPhone.
+--firefox opens them in Firefox. Once per machine, from game/: npx playwright install firefox
+--as gives each --players or --versions player a screen (phone, desktop) and an art style: one entry a player, words joined
+  by "+", such as "phone+kunta,painted,desktop".
 --query adds to every --players page address, such as "&date=2026-12-24".
 --clock starts the --players Worker and pages at that time, such as 2026-12-31T21:59:00Z, and lets a step move them on with
   clock(iso). Linux with a C compiler only. --query "&date=" moves only the season in the page, not the server's day.
@@ -63,7 +66,8 @@ script=
 script_gfx=low
 players=
 phone=
-webkit=
+engine=
+as=
 query=
 clock=
 steps=
@@ -108,13 +112,18 @@ while [ "$#" -gt 0 ]; do
       server=$2
       shift 2
       ;;
-    --webkit)
-      webkit=1
+    --webkit | --firefox)
+      [ -z "$engine" ] || fail "choose either --webkit or --firefox"
+      engine=${1#--}
       shift ;;
     --phone)
       phone=1
       shift
       ;;
+    --as)
+      [ "$#" -ge 2 ] || fail "--as requires a look for each player, such as phone+kunta,painted"
+      as=$2
+      shift 2 ;;
     --query)
       [ "$#" -ge 2 ] || fail "--query requires a query string"
       query=$2
@@ -185,7 +194,9 @@ done
 [ -z "$steps" ] || [ -n "$players" ] || fail "--steps requires --players"
 [ -z "$server" ] || [ -n "$versions" ] || fail "--server requires --versions"
 [ -z "$phone" ] || [ -n "$players" ] || fail "--phone requires --players"
-[ -z "$webkit" ] || [ -n "$players" ] || fail "--webkit requires --players"
+[ -z "$engine" ] || [ -n "$players" ] || fail "--$engine requires --players"
+[ -z "$as" ] || [ -n "$players" ] || fail "--as requires --players or --versions"
+[ -z "$as" ] || [ "$(printf '%s' "$as" | awk -F, '{ print NF }')" = "$players" ] || fail "--as must name $players players"
 [ -z "$query" ] || [ -n "$players" ] || fail "--query requires --players"
 [ -z "$clock" ] || [ -n "$players" ] || fail "--clock requires --players"
 if [ -n "$clock" ]; then
@@ -203,7 +214,7 @@ if [ -n "$players" ]; then
     [ ! -e "$used" ] || fail "--steps: $used is left from another run; choose a new folder"
   done
   printf 'e2e: save step files into %s\n' "$steps"
-  export E2E_PHONE="$phone" E2E_WEBKIT="$webkit" E2E_QUERY="$query" E2E_PLAYERS=$players E2E_VERSIONS="$versions" E2E_SERVER="$server" E2E_STEPS=$steps E2E_TEST_TIMEOUT="${E2E_TEST_TIMEOUT:-7200}" E2E_RETRY=0
+  export E2E_PHONE="$phone" E2E_ENGINE="$engine" E2E_AS="$as" E2E_QUERY="$query" E2E_PLAYERS=$players E2E_VERSIONS="$versions" E2E_SERVER="$server" E2E_STEPS=$steps E2E_TEST_TIMEOUT="${E2E_TEST_TIMEOUT:-7200}" E2E_RETRY=0
 fi
 [ -n "$selection" ] || [ "$mode" != tests ] || fail "--tests requires a regular expression"
 [ "$turn" = false ] || [ "$mode" != affected ] || fail "--turn works with --tests, --script or --players"

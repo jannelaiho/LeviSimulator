@@ -1,3 +1,5 @@
+import { artMaterial } from "../art/hooks";
+import { boardGeometry, paintLines } from "../world/signFace";
 import * as THREE from "three";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
@@ -82,9 +84,8 @@ class CabinSign {
     this.tex.colorSpace = THREE.SRGBColorSpace;
     const p = new THREE.Mesh(post, postMat);
     p.position.y = 0.7;
-    const b = new THREE.Mesh(board, new THREE.MeshLambertMaterial({ map: this.tex, side: THREE.DoubleSide }));
-    // in front of the post, which would otherwise cut through the lettering
-    b.position.set(0, 1.25, 0.07);
+    const b = new THREE.Mesh(board, artMaterial("signs", new THREE.MeshLambertMaterial({ map: this.tex })));
+    b.position.y = 1.25;
     this.group.add(p, b);
     this.group.name = "cabin-sign";
   }
@@ -100,12 +101,16 @@ class CabinSign {
     g.strokeStyle = "#c9a878";
     g.lineWidth = 8;
     g.strokeRect(12, 12, 488, 200);
-    g.fillStyle = "#f2e6cc";
-    g.textAlign = "center";
-    g.font = "600 58px system-ui, sans-serif";
-    g.fillText(mine ? this.name : "VUOKRATAAN", 256, 100);
-    g.font = "40px system-ui, sans-serif";
-    g.fillText(mine ? "yours" : "for rent or sale", 256, 166);
+    const color = "#f2e6cc";
+    paintLines(
+      g,
+      { x: 28, y: 22, w: 456, h: 180 },
+      [
+        { text: mine ? this.name : "VUOKRATAAN", px: 58, color, bold: true },
+        { text: mine ? "yours" : "for rent or sale", px: 40, color },
+      ],
+      "system-ui, sans-serif",
+    );
     this.tex.needsUpdate = true;
   }
 
@@ -143,7 +148,7 @@ function placeCabins(ctx: AppContext) {
   const sp = f.spawns.find((s) => s.id === "village") ?? f.spawns[0];
   const post = new THREE.CylinderGeometry(0.05, 0.05, 1.4, 6);
   const postMat = new THREE.MeshLambertMaterial({ color: "#3a2a1c" });
-  const board = new THREE.PlaneGeometry(1.1, 0.48);
+  const board = boardGeometry(1.1, 0.48, 0.12);
   const placed: Placed[] = [];
   for (const def of CABINS) {
     const b = f.buildings.find((q) => q.id === def.building);

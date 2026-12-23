@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: { contents: `export * from "./src/ui/touchTexts.ts";`, resolveDir: process.cwd(), loader: "ts" },
@@ -36,8 +36,8 @@ const known = [
   ["2 other skiers are here. Press Enter to chat.", "2 other skiers are here. Chat is in the menu."],
   ["Wear it from Profile on your phone (P).", "Wear it from Profile on your phone."],
   ["Hold T to talk.", "Hold TALK to talk."],
-  ["Hold I to draw it.", "Tap the bag to draw it."],
-  ["Sit down on a slope (Shift+C) and slide next to a rival", "Sit down on a slope (the bag: Butt-slide) and slide next to a rival"],
+  ["Hold I to draw it.", "In the menu, open Gear and emotes to draw it."],
+  ["Sit down on a slope (Shift+C) and slide next to a rival", "Sit down on a slope (Butt-slide, under Gear and emotes in the menu) and slide next to a rival"],
   ["LMB: swing · Shift+LMB: throw.", "HIT: swing · THROW: throw."],
   ["Pekka punched you! Hit back with F.", "Pekka punched you! Hit back with the Hands button."],
   ["Walk up to the sign and press <b>E</b> to sing.", "Walk up to the sign and tap the action button to sing."],

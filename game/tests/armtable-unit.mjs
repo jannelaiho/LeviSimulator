@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -14,7 +14,6 @@ const out = await build({
   platform: "node",
   write: false,
   logLevel: "silent",
-  nodePaths: [`${ROOT}node_modules`],
   define: { "import.meta.env": '{"DEV":false}' },
 });
 const { ArmWrestle } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);

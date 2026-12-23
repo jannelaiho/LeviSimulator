@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const flagOn = {
   name: "flag-on",
@@ -29,7 +29,7 @@ const out = await build({
       `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
       `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
-      `export { Matrix4, Vector3 } from "three";`,
+      `export { Matrix4, Quaternion, Vector3 } from "three";`,
     ].join("\n"),
     resolveDir: process.cwd(),
     loader: "ts",
@@ -102,6 +102,35 @@ for (let frame = 0; frame < 20; frame++) {
 ok(JSON.stringify(poses) === before, "the movement layered on a walk leaves the pose itself alone");
 
 const texture = batch.body.bones.value;
+const boneAt = (row, bone) => {
+  const e = Array.from(texture.image.data.subarray((row * M.TEXELS + bone * 3) * 4, (row * M.TEXELS + bone * 3 + 3) * 4));
+  return new M.Matrix4().set(...e, 0, 0, 0, 1);
+};
+const halfway = (a, b) => {
+  const [qa, qb] = [new M.Quaternion(), new M.Quaternion()];
+  const [sa, sb, at] = [new M.Vector3(), new M.Vector3(), new M.Vector3()];
+  a.decompose(at, qa, sa);
+  b.decompose(at, qb, sb);
+  return new M.Matrix4().compose(at, qa.slerp(qb, 0.5), sa.lerp(sb, 0.5)).elements;
+};
+let apart = 0;
+looks.forEach((_, i) => {
+  for (const [half, a, b] of [
+    [13, 1, 3],
+    [16, 5, 6],
+    [17, 0, 7],
+    [20, 10, 11],
+    [21, 1, 2],
+    [22, 0, 1],
+  ]) {
+    const want = halfway(boneAt(i, a), boneAt(i, b));
+    boneAt(i, half).elements.forEach((v, k) => {
+      if (k < 12) apart = Math.max(apart, Math.abs(v - want[k]));
+    });
+  }
+});
+ok(apart < 1e-3, `a joint bends halfway between the bones on its two sides (off by ${apart.toFixed(5)})`);
+
 const hand = new M.Vector3(...joints.wrist);
 const held = new M.Vector3();
 const body = M.newBodyFrame();

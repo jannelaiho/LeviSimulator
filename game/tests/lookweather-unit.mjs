@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { WEATHER } from "./e2e/look-weather.mjs";
 
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };

@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
@@ -72,15 +72,24 @@ for (const [season, date] of [
 
 const first = dayOf("2026-12-10");
 const heard = new Map();
+const told = new Map();
 let soonest = { gap: Infinity };
+let joke = { gap: Infinity };
 for (let k = first; k < first + 400 * DAY; k++)
   for (const it of M.blockItems(k)) {
+    for (const text of jokes(it)) {
+      const gap = (it.start - (told.get(text) ?? -Infinity)) / 60;
+      if (gap < joke.gap) joke = { gap, at: new Date(it.start * 1000).toISOString(), text };
+      told.set(text, it.start);
+    }
     if (it.kind !== "song") continue;
     const gap = (it.start - (heard.get(it.song) ?? -Infinity)) / 60;
     if (gap < soonest.gap) soonest = { gap, at: new Date(it.start * 1000).toISOString() };
     heard.set(it.song, it.start);
   }
 ok(soonest.gap > 20, `no record comes back within 20 minutes in 400 days, midnights too (${soonest.gap.toFixed(1)} at ${soonest.at})`);
+
+ok(joke.gap > 20, `nor does a joke or an advert's line (${joke.gap.toFixed(1)} at ${joke.at}: ${joke.text})`);
 
 const late = dayOf("2026-12-10") + 70;
 const other = await load("second");

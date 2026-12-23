@@ -258,7 +258,7 @@ export interface Item {
   bed?: GenreId;
   block: number;
   idx: number;
-  /** how many of its kind the day has had before it, for scripts that take turns */
+  /** its place among those of its kind in the day, for scripts that take turns */
   nth: number;
 }
 
@@ -269,6 +269,8 @@ const AD_BED: Record<AdKind, GenreId> = { safari: "polka", bar: "schlager", hire
 const BLOCKS_A_DAY = 96;
 /** the share of a pile of records that is played before one of them comes round again */
 const REST = 0.65;
+/** places in the round of eight jokes from one block to the next: far enough that every joke gets its turn and none is back within half an hour */
+const LINK_STRIDE = 5;
 /** seconds between two starts of the same record, over midnight too */
 const GAP = 22 * 60;
 const SEAM = Math.ceil(GAP / BLOCK);
@@ -283,6 +285,8 @@ interface Day {
   played: Map<number, number>;
   /** when the next day first plays each record it opens with */
   tomorrow: Map<number, number>;
+  adsPlayed: Map<AdKind, number>;
+  adsTomorrow: Map<AdKind, number>;
 }
 
 const days = new Map<number, Day>();
@@ -306,13 +310,15 @@ function newDay(day: number): Day {
     ads: Math.floor(r() * ADS.length),
     played: new Map(),
     tomorrow: new Map(),
+    adsPlayed: new Map(),
+    adsTomorrow: new Map(),
   };
 }
 
-function openingOf(d: number): Map<number, number> {
+function openingOf(d: number): Day {
   const day = newDay(d);
   for (let i = 0; i < SEAM; i++) buildBlock(d * BLOCKS_A_DAY + i, day);
-  return day.played;
+  return day;
 }
 
 /** A block depends on what the day has played before it, so the day is built from its start. Every listener gets the same. */
@@ -324,7 +330,11 @@ export function blockItems(k: number): Item[] {
     days.set(d, (day = newDay(d)));
   }
   while (day.blocks.length <= k - d * BLOCKS_A_DAY) {
-    if (day.blocks.length === BLOCKS_A_DAY - SEAM) day.tomorrow = openingOf(d + 1);
+    if (day.blocks.length === BLOCKS_A_DAY - SEAM) {
+      const next = openingOf(d + 1);
+      day.tomorrow = next.played;
+      day.adsTomorrow = next.adsPlayed;
+    }
     day.blocks.push(buildBlock(d * BLOCKS_A_DAY + day.blocks.length, day));
   }
   return day.blocks[k - d * BLOCKS_A_DAY];
@@ -345,6 +355,16 @@ function takeSong(day: Day, xmas: boolean, now: number, left: number): { song: n
   return fits(song) ? { song } : { song, fade: Math.max(0, lasts(song) - left) };
 }
 
+/** The next advert in turn. One with set lines is passed over when the next day opens with it soon; tours and bars have a new text each time. */
+function takeAd(day: Day, now: number): AdKind {
+  for (;;) {
+    const ad = ADS[day.ads++ % ADS.length];
+    if (ad !== "safari" && ad !== "bar" && (day.adsTomorrow.get(ad) ?? Infinity) - now <= GAP) continue;
+    if (!day.adsPlayed.has(ad)) day.adsPlayed.set(ad, now);
+    return ad;
+  }
+}
+
 function buildBlock(k: number, day: Day): Item[] {
   const t0 = k * BLOCK;
   const r = rng(hashStr("poronkusema:" + k));
@@ -352,16 +372,18 @@ function buildBlock(k: number, day: Day): Item[] {
   const host: PresenterId = Math.floor(k / 2) % 2 === 0 ? "teuvo" : "riikka";
   const out: Item[] = [];
   let t = 0;
+  let links = 0;
   const push = (it: Omit<Item, "start" | "block" | "idx" | "nth" | "seed" | "presenter"> & { presenter?: PresenterId }) => {
     const turn = it.ad ?? it.kind;
-    const nth = day.nth.get(turn) ?? 0;
+    // links go by the block, not by a count that would start over at midnight
+    const nth = turn === "link" ? (k % BLOCKS_A_DAY) * LINK_STRIDE + links++ : (day.nth.get(turn) ?? 0);
     day.nth.set(turn, nth + 1);
     out.push({ presenter: host, ...it, start: t0 + t, seed: Math.floor(r() * 1e9), block: k, idx: out.length, nth });
     t += it.dur;
   };
 
   const pushAd = (dur: number) => {
-    const ad = ADS[day.ads++ % ADS.length];
+    const ad = takeAd(day, t0 + t);
     push({ kind: "ad", dur, ad, presenter: "jari", bed: AD_BED[ad] });
   };
   let slot = Math.floor(r() * 7);

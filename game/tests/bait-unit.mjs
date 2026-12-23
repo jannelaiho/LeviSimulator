@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
 const out = await build({
@@ -58,5 +58,13 @@ const lay = (spawns) => {
   state.player.x = COME_RANGE + 20;
   run(BAIT_LIFE_S + 1, 0.5);
   ok(!debug.bait.spot && state.bait === 1, "a bait left alone rots and is gone");
+}
+{
+  const { debug, run } = lay(true);
+  run(5);
+  const { age } = debug.bait.spot;
+  run(60, 1, { paused: true });
+  run(60, 1, { playing: false });
+  ok(age > 4 && debug.bait.spot.age === age, "bait does not rot while the game is paused");
 }
 process.exit(bad ? 1 : 0);

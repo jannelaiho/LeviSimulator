@@ -3,6 +3,7 @@ import { nightNow } from "../render/weather";
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
 import { quality } from "../render/quality";
+import { groundShade } from "../drive/groundShade";
 import {
   lampGlow,
   paintForVariant,
@@ -307,6 +308,32 @@ const BLUE_ON = new THREE.Color(0.3, 0.5, 4),
 const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
   ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
 
+const PASS_M = 0.65;
+function sideReach(
+  v: { x: number; z: number; yaw: number; v: number },
+  foot: readonly number[],
+  side: number,
+  x: number,
+  z: number,
+  nx: number,
+  nz: number,
+  px: number,
+  pz: number,
+  dx: number,
+  dz: number,
+): number {
+  const ax = v.x - px,
+    az = v.z - pz;
+  if (Math.abs(ax) > 26 || Math.abs(az) > 26) return 0;
+  const along = ax * dx + az * dz;
+  const closing = Math.abs(v.v) * 1.6 + 3 + foot[1];
+  if (Math.abs(along) > closing) return 0;
+  const heading = Math.abs(-Math.sin(v.yaw) * dx - Math.cos(v.yaw) * dz);
+  if (heading < 0.8) return 0;
+  const out = (v.x - x) * nx + (v.z - z) * nz;
+  return out > 0 && out - foot[0] - PASS_M < side ? out + foot[0] + PASS_M : 0;
+}
+
 export class Vehicles {
   clearAround(x: number, z: number, r: number): void {
     for (const car of this.list) {
@@ -453,7 +480,7 @@ export class Vehicles {
     this.beams.count = 0;
     this.beams.renderOrder = 2;
     this.group.add(this.beams);
-    this.group.add(lampGlow.points);
+    this.group.add(lampGlow.points, groundShade.mesh);
     this.beacons = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), BEACON_CAP);
     this.beacons.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BEACON_CAP * 3), 3);
     this.beacons.frustumCulled = false;
@@ -777,6 +804,13 @@ export class Vehicles {
     }
     for (const q of this.props) if (q.active && boxPush(p, q.x, q.z, q.yaw, q.box, r, q.v)) pushed = true;
     return pushed;
+  }
+
+  reachPast(side: number, x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number {
+    let reach = 0;
+    for (const v of this.list) if (v.active && v.type !== 3) reach = Math.max(reach, sideReach(v, footOf(v), side, x, z, nx, nz, px, pz, dx, dz));
+    for (const v of this.props) if (v.active) reach = Math.max(reach, sideReach(v, v.box, side, x, z, nx, nz, px, pz, dx, dz));
+    return reach;
   }
 
   private herdWithin(x: number, z: number, r: number): boolean {
@@ -1212,6 +1246,7 @@ export class Vehicles {
       this.meshes[row][0].setColorAt(i, v.color);
       this.meshes[row][2].setColorAt(i, v.braking && !v.wreck ? BRAKE : LAMP);
       pushLamps(TSHAPES[row], M, true, dark);
+      groundShade.add(M, TSHAPES[row].L, TSHAPES[row].W);
       if (v.wreck) {
         const on = Math.floor(c.time * 2.4) % 2 === 0;
         const hl = LEN[t] / 2 + 0.02;
@@ -1277,6 +1312,7 @@ export class Vehicles {
       this.meshes[e.t][0].setColorAt(i, e.color);
       this.meshes[e.t][2].setColorAt(i, e.lamp ?? LAMP);
       pushLamps(TSHAPES[e.t], e.m, true, dark);
+      groundShade.add(e.m, TSHAPES[e.t].L, TSHAPES[e.t].W);
       if (e.t === 6) {
         beacon(e.m, 6, 0);
         beacon(e.m, 6, 1);
@@ -1284,6 +1320,7 @@ export class Vehicles {
     }
     this.extras.length = 0;
     lampGlow.flush();
+    groundShade.flush();
     this.beacons.count = nbc;
     this.beacons.visible = nbc > 0;
     this.beacons.instanceMatrix.needsUpdate = true;

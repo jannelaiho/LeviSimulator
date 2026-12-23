@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import fs from "node:fs";
 
 const root = new URL("..", import.meta.url).pathname;

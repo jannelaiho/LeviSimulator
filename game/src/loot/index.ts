@@ -147,11 +147,10 @@ export class LootGlue {
   }
 
   private restock(s: SimState): void {
-    const online = this.o.net.client.isOnline;
-    this.room = hashStr(online ? this.o.net.client.room : "solo") & 0x7fffff;
-    this.day = Math.floor(s.time / 1440) + (online ? this.o.dayShift() : 0);
+    const shift = this.o.dayShift();
+    this.room = hashStr(this.o.net.client.isOnline || shift ? this.o.net.client.room : "solo") & 0x7fffff;
+    this.day = Math.floor(s.time / 1440) + shift;
     const k = this.key();
-    if (s.loot?.key !== k) this.cmd({ a: "taken", key: k, idx: [] });
     if (k === this.stockKey || !this.spots) return;
     this.stockKey = k;
     this.stocked = this.spots.map((sp) => stock(sp, this.room, this.day));

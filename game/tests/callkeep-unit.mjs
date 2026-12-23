@@ -707,6 +707,44 @@ function twoHalves() {
   ok(whole(v), `after unmuting it is (${v.states()})`);
 }
 
+{
+  const { v, meet } = twoHalves();
+  const [a, b, c] = v.players;
+  const { send } = c.net.client;
+  let first = 0;
+  c.net.client.send = (m) => {
+    if (m[1] === "accept" && !first) (first = m[2]), (c.held = []);
+    return send(m);
+  };
+  meet();
+  for (let t = 0; t < 30 && !first; t++) v.run(0.5);
+  v.run(5.5);
+  const { held } = c;
+  c.held = [];
+  c.calls.onMessage(["Z", "knock", first === a.id ? b.id : a.id]);
+  c.held = [...held, ...c.held];
+  flush(c);
+  ok(c.calls.livePeers.has(a.id) && c.calls.livePeers.has(b.id), `a late answer still counts after another friend knocked (${v.states()})`);
+  v.run(20);
+  ok(whole(v), `and everybody ends up together (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  talk(v);
+  v.drop(c);
+  v.run(1);
+  for (const p of [a, b]) p.voiceOn.add(c.id);
+  v.join(c, false);
+  v.run(3);
+  ok(c.calls.st === "back" && c.calls.answers === a.id, "a group asks before the player's voice is announced");
+  mute(c, a);
+  v.announce(c);
+  v.run(10);
+  ok(c.calls.livePeers.has(b.id), `muting that friend then leaves the way open for the others (${v.states()})`);
+}
+
 for (const who of [0, 1, 2, 3, 4, 5]) {
   const v = village(...NAMES);
   v.players[who].previous = true;

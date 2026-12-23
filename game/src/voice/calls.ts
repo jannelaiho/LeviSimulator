@@ -285,7 +285,7 @@ export class CallManager {
       return this.end("Call ended");
     }
     // a group already on its way goes on without the muted friend's voice
-    if (left.includes(this.asked) && this.asked !== this.joining) this.withdraw();
+    if (left.includes(this.asked) && (this.asked !== this.joining || this.answers)) this.withdraw();
   }
 
   private readonly mutedAs = (id: number, nick: string) => this.v.net.isMutedAs(id, nick);
@@ -349,7 +349,10 @@ export class CallManager {
         if (this.st === "out" && id === this.peer) (this.line = "Ringing…"), this.startTone("back"), this.render();
         return;
       case "fail": {
-        if (m[3] === "moved") return void (this.joining = 0);
+        if (m[3] === "moved") {
+          if (id === this.joining || !id) this.joining = 0;
+          return;
+        }
         // 0: the friend is not back yet
         if (this.st === "back" || (this.asked && (id === this.asked || !id))) return void (this.asked = 0);
         const why = String(m[3] ?? "");
@@ -367,7 +370,8 @@ export class CallManager {
       }
       case "accept":
       case "live": {
-        const joins = id === this.joining;
+        // a late answer to an earlier knock counts too: the server has taken the player over already
+        const joins = id === this.joining || (this.st === "live" && op === "live" && !this.members.has(id));
         if (this.st === "live" && joins) {
           this.loseMembers();
           this.pause();
@@ -486,7 +490,7 @@ export class CallManager {
 
   private withdraw(): void {
     if (this.asked) this.v.net.client.send(["z", "hangup", this.asked]);
-    this.asked = 0;
+    this.asked = this.answers = this.joining = 0;
   }
 
   private readonly here = (id: number, nick: string) => this.v.callable(id) && this.v.net.remotes.map.get(id)?.nick === nick;

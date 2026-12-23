@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { ArtMaterials } from "../hooks";
 import { HILL_GLSL, RUN_GLSL, slopeUniforms } from "../slopeMap";
 import { glsl, INKS } from "./inks";
+import { ROAD_GONE } from "../../world/roadEnd";
 import { PEN } from "./snow";
 
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
@@ -46,6 +47,8 @@ if ( kind <= 2 ) {
   float zebra = uStreetBox.w > 0.5 ? texture2D( uStreetWear, clamp( ( wp - uStreetBox.xy ) * uStreetBox.z, 0.0, 1.0 ) ).g : 0.0;
   if ( zebra > 0.3 && kind <= 1 && abs( u ) < 0.9 ) kuntaBase = mix( ${glsl(INKS.concrete)}, ${glsl(INKS.paper)}, smoothstep( 0.25 - pa, 0.25 + pa, abs( fract( ax ) - 0.5 ) ) );
   kuntaDash = penLine( abs( ax ) - hw + 0.12, pa ) * open * mix( 0.8, 0.2, smoothstep( 40.0, 180.0, dist ) );
+  ${ROAD_GONE}
+  kuntaBase = mix( kuntaBase, ${glsl(INKS.paper)}, step( 0.45, roadGone + ( nz( wp / 5.0 ) - 0.5 ) * 0.2 ) );
 } else if ( kind == 3 ) {
   float near = 1.0 - smoothstep( 0.02, 0.045, pv ), foot = 0.0;
   float n = floor( v / 0.68 ), way = mod( n, 2.0 ) * 2.0 - 1.0;
@@ -125,7 +128,7 @@ float kuntaDash = 0.0;
   float px = max( length( vec2( dFdx( along ), dFdy( along ) ) ), 1e-5 );
   float id = floor( along / 0.8 );
   float at = ( fract( along / 0.8 ) - 0.3 - 0.4 * fract( sin( id * 12.9898 ) * 43758.5453 ) ) * 0.8;
-  if ( kSnow ) kuntaDash = penLine( at, px ) * steep * ( 1.0 - smoothstep( 0.08, 0.16, px ) ) * step( 0.35, fract( vKuntaW.y * 0.9 + fract( id * 0.618 ) ) );
+  if ( kSnow ) kuntaDash = penLine( at, px ) * steep * ( 1.0 - smoothstep( 0.08, 0.16, px ) ) * step( 0.5, fract( id * 0.5 + 0.25 ) ) * step( 0.35, fract( vKuntaW.y * 0.9 + fract( id * 0.618 ) ) );
 }
 `;
 

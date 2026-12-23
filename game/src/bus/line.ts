@@ -356,14 +356,7 @@ export class BusLine {
     return q.blockedT < 1 || q.waitsFor !== c || this.coaches.indexOf(c) > this.coaches.indexOf(q);
   }
 
-  private freeAhead(c: Coach, s: SimState, el = 0): number {
-    ahead.fx = -Math.sin(c.yaw);
-    ahead.fz = -Math.cos(c.yaw);
-    ahead.hw = this.box[0];
-    ahead.nose = this.box[1];
-    ahead.x = c.x;
-    ahead.z = c.z;
-    ahead.free = 60;
+  private peopleAhead(c: Coach, s: SimState): void {
     const p = s.player;
     if (!this.ride && !s.interior && p.mode !== "inside" && p.mode !== "lift" && !p.perch) aheadCheck(p.x, p.z, p.mode === "drive" ? 1.2 : 0.45);
     for (let i = 0, rl = this.o.net?.remotes.list; rl && i < rl.length; i++) {
@@ -381,6 +374,17 @@ export class BusLine {
     }
     const herd = this.o.npcs.traffic.herd;
     for (let i = 0; i < herd.length; i += 2) aheadCheck(herd[i], herd[i + 1], 0.3);
+  }
+
+  private freeAhead(c: Coach, s: SimState, el = 0): number {
+    ahead.fx = -Math.sin(c.yaw);
+    ahead.fz = -Math.cos(c.yaw);
+    ahead.hw = this.box[0];
+    ahead.nose = this.box[1];
+    ahead.x = c.x;
+    ahead.z = c.z;
+    ahead.free = 60;
+    if (!c.detour.off) this.peopleAhead(c, s);
     ahead.free = Math.min(ahead.free, this.laneFree(c, s, el));
     c.waitsFor = null;
     for (const q of this.coaches) {
@@ -428,7 +432,7 @@ export class BusLine {
     }
     for (let i = 0; i < T.fixed.length; i += 2) this.note(T.fixed[i], T.fixed[i + 1], 0, LYING_FOOT, PERSON);
     for (let i = 0; i < T.herd.length; i += 2) this.note(T.herd[i], T.herd[i + 1], 0, PERSON_FOOT, PERSON);
-    for (const b of bodies) if (!lies(b) && !T.carFoot(b)) this.note(b.x, b.z, b.yaw, PERSON_FOOT, PERSON);
+    for (const b of bodies) if (!lies(b) && !T.carFoot(b)) this.note(b.x, b.z, b.yaw, b.r > 1.2 ? LYING_FOOT : PERSON_FOOT, PERSON);
   }
 
   private meets(c: Coach, x: number, z: number, yaw: number, v: number, reach: number): boolean {

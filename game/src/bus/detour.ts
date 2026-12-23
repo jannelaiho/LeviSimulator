@@ -21,7 +21,7 @@ export const noDetour = (): Detour => ({ off: 0, from: 0, rampIn: 1, back: 0, ra
 
 /** It stands there until somebody moves it. */
 export const STANDS = 1;
-/** Kept clear of only while the coach is out of its lane. */
+/** Looked at only during a detour: in its lane the coach looks straight ahead for people itself. */
 export const PERSON = 2;
 const BESIDE = 4;
 
@@ -170,7 +170,7 @@ export class DetourPlanner {
     if (!this.cars && !d.off) return reach;
     for (let q = Math.ceil(s); q < s + reach; q++) {
       this.pose(q, d);
-      const i = this.hit(sideAt(d, q + AXLE_F) !== 0 || sideAt(d, q - AXLE_R) !== 0);
+      const i = this.hit(d.off !== 0);
       if (i < 0) continue;
       this.metStanding = !!(this.flags[i] & STANDS);
       return Math.max(0, q - 1 - s);

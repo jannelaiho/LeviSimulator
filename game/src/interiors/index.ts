@@ -54,7 +54,7 @@ import { season } from "../season";
 import { MEET_SITES, meetDoor, meetMarker } from "./meetroom";
 import { AvantoWater } from "./avantoWater";
 import type { RemoteLike } from "./indexTypes";
-import { driftSteam, makeSteam, steamFog } from "./steam";
+import { driftSteam, inSaunaRoom, makeSteam, steamFog, undressedAt } from "./steam";
 export type { RemoteLike } from "./indexTypes";
 
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
@@ -1395,8 +1395,7 @@ export class InteriorSystem {
     const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1;
     lampFrame(b.lights, t, dt, beat, bar, house, pace);
     this.swingDoors(dt, b, e.lay);
-    const sr = e.lay.rooms.find((r) => r.name === "Sauna");
-    this.inSauna = !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1;
+    this.inSauna = inSaunaRoom(e.lay, fp.x, fp.z);
     this.updateSteam(dt);
     this.avantoWater?.update(dt);
 
@@ -1412,10 +1411,10 @@ export class InteriorSystem {
     const p = s.player;
     const pl = this.o.playerLook?.();
     if (pl) this.life.pLook = pl;
-    const bare = e.lay.kind === "sauna";
+    const bare = undressedAt(e.lay, fp.x, fp.z);
     this.life.pBare = bare;
     this.life.pHidden = !!this.watchCam;
-    const hole = bare ? e.lay.props.find((q) => q.t === "iceHole") : undefined;
+    const hole = e.lay.kind === "sauna" ? e.lay.props.find((q) => q.t === "iceHole") : undefined;
     this.life.pPlungeAt = hole ? { x: hole.x, z: hole.z } : null;
     this.life.updatePlayer(
       fp.x,
@@ -1455,7 +1454,7 @@ export class InteriorSystem {
           bare,
         });
       for (const [id, rp] of this.remotePoses)
-        if (rp.tag.visible) f.push({ id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pose: rp.pose, look: rp.look, flags: rp.flags, bare });
+        if (rp.tag.visible) f.push({ id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pose: rp.pose, look: rp.look, flags: rp.flags, bare: !!rp.look.bare });
       for (const draw of this.afterDraw) draw(f);
     }
 
@@ -1628,9 +1627,7 @@ export class InteriorSystem {
   private updateRemotes(dt: number, time: number, beat: number, lay: InteriorLayout): void {
     const rb = this.remoteBatch;
     rb.begin();
-    // remote players in the same sauna are undressed too (their interior id is on the wire already);
-    const bare = lay.kind === "sauna";
-    const hole = bare ? lay.props.find((q) => q.t === "iceHole") : undefined;
+    const hole = lay.kind === "sauna" ? lay.props.find((q) => q.t === "iceHole") : undefined;
     const seen = new Set<number>();
     for (const r of this.remotes()) {
       const c = r.cur;
@@ -1697,7 +1694,7 @@ export class InteriorSystem {
           y = c.y - 1.25;
         }
       }
-      const look = bare ? bareLook(r.look) : r.look;
+      const look = undressedAt(lay, c.x, c.z) ? bareLook(r.look) : r.look;
       drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
       const busy = (c.flags & (NF.seated | NF.dance | NF.sing | NF.sleep | NF.plunge)) !== 0;
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);

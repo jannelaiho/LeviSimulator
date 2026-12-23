@@ -283,6 +283,11 @@ export function setModelDetail(m: VehicleModel, detail: ModelDetail): void {
   for (const o of m.whole) o.visible = detail === "whole";
 }
 
+/** `sound`: nothing is dented, broken or tipped over. */
+export function fitModelDetail(m: VehicleModel, sound: boolean, far = false): void {
+  setModelDetail(m, !sound ? "parts" : far ? "whole" : (m.doors?.shut ?? true) ? "joined" : "parts");
+}
+
 let modelSeed = 1;
 function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
   const g = m.body;

@@ -4,7 +4,8 @@ installBrowserStubs?.();
 const { bundleWorld } = await import("./helpers/world.mjs");
 const g = await bundleWorld(`
 export { drawnWhole, RemoteCars, viewZoom } from "./src/drive/remoteCars.ts";
-export { disposeModel, makeVehicleModel, setModelDetail, setModelSnow } from "./src/drive/models.ts";
+export { looksSound } from "./src/drive/crash.ts";
+export { disposeModel, fitModelDetail, makeVehicleModel, setModelDetail, setModelSnow } from "./src/drive/models.ts";
 export { F } from "./src/net/protocol.ts";
 export { outOfSight, setShadowReach } from "./src/render/outOfSight.ts";
 export { Box3, DoubleSide, Frustum, Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
@@ -112,6 +113,23 @@ for (const kind of ["car", "van", "pickup", "taxi", "police", "snowcat", "snowmo
   model().doors.swing(0, 0.5);
   cars.sweep(0.01, () => false);
   ok(model().detail === "parts" && !model().doors.shut, "also when its driver has just left it");
+}
+
+{
+  const m = g.makeVehicleModel("car", "#aa2222");
+  const drawn = (v) => (g.fitModelDetail(m, g.looksSound(m, v)), m.detail);
+  ok(drawn({}) === "joined", "my own car is drawn joined while it is sound");
+  for (const [what, v] of Object.entries({
+    dented: { dent: [0.3, 0, 0, 0] },
+    "with a loose bumper": { bumper: [1, 0] },
+    "with a cracked windscreen": { cracked: true },
+    "with its airbag out": { airbag: true },
+    "tipped over": { flip: { roll: 1, pitch: 0, rest: false } },
+    "in the air": { air: true },
+  }))
+    ok(drawn(v) === "parts" && drawn({}) === "joined", `but in parts ${what}`);
+  m.doors.swing(0, 0.5);
+  ok(drawn({}) === "parts", "and with a door open");
 }
 
 {

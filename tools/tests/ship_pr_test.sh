@@ -100,6 +100,8 @@ ship() {
   fi
 }
 
+unlabelled() { ! grep -q '^label$' "$CALLS" || { echo 'FAIL ship-pr added the label after a refusal' >&2; exit 1; }; }
+
 export DRAFT=true LABEL= OUTCOME=merge
 ship 2 'merging requires --confirm'
 ship 0 'MERGED pull request 7' --confirm
@@ -119,7 +121,8 @@ for n in 1 2 3 4 5 6 7 8 9 10 11; do
   git -C "$hub" update-ref "refs/next/$n" "$newer"
 done
 MOVES="[ CHECK -gt 3 ] || git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 0 'MERGED' --confirm
-[ "$(wc -l <"$CHECKS")" -eq 4 ] && tail -1 "$CHECKS" | grep -q "^$(git -C "$hub" rev-parse refs/next/3) "
+[ "$(wc -l <"$CHECKS")" -eq 4 ]
+tail -1 "$CHECKS" | grep -q "^$(git -C "$hub" rev-parse refs/next/3) "
 git -C "$hub" update-ref refs/heads/main "$first_main"
 MOVES="git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 1 'NOT MERGED: main moved during each of 10 checks in a row' --confirm
 [ "$(paste -sd' ' "$CALLS")" = ready ]
@@ -163,9 +166,11 @@ MOVES="git -C $hub update-ref refs/pull/7/head $pushed_head" ship 0 'MERGED' --c
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $pushed_head" ]
 git -C "$hub" update-ref refs/pull/7/head "$branch_head"
 HEAD_REPO=stranger/project ship 2 'only branches of up/project can be merged here' --confirm
-[ ! -s "$CALLS" ] && [ ! -s "$CHECKS" ]
+[ ! -s "$CALLS" ]
+[ ! -s "$CHECKS" ]
 BODY='No issue here' ship 1 'NOT MERGED: the description links no issue' --confirm
-[ ! -s "$CALLS" ] && [ ! -s "$CHECKS" ]
+[ ! -s "$CALLS" ]
+[ ! -s "$CHECKS" ]
 BODY='This fixes the bug' ship 1 'NOT MERGED: the description links no issue' --confirm
 BODY='Refs #3' ship 0 'MERGED' --confirm
 "$root/tools/ship-pr.sh" --help | grep -Fq 'whose description links no issue'
@@ -174,7 +179,7 @@ BODY='Bumps a package' LOGIN='dependabot[bot]' ship 0 'MERGED' --confirm
 DRAFT=false LABEL='ready to merge' ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'unlabel label' ]
 OUTCOME=refuse ship 1 'Not merged: no passing test:pr record' --confirm
-! grep -Fq 'an old refusal' "$tmp/output"
+! grep -Fq 'an old refusal' "$tmp/output" || { cat "$tmp/output" >&2; echo 'FAIL ship-pr answered with an old refusal' >&2; exit 1; }
 grep -Fq 'NOT MERGED: pull request 7 was refused' "$tmp/output"
 same_files='Not merged: merge-pr: main changed the same files after the label was added: a.ts (commit abc); run tools/ship-pr.sh'
 OUTCOME=refuse REFUSALS=1 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
@@ -232,11 +237,11 @@ done
 # A refusal is not an outage and stops the merge before the label; once the workflow is at work, it only waits for the next poll.
 export DOWN_WITH='Forbidden (HTTP 403)'
 DOWN=99 DOWN_AT='api repos/up/project/pulls/7' ship 2 'could not read the pull request (gh: Forbidden (HTTP 403))' --confirm
-! grep -Fq 'GitHub was down' "$tmp/output"
+! grep -Fq 'GitHub was down' "$tmp/output" || { cat "$tmp/output" >&2; echo 'FAIL ship-pr called a refusal an outage' >&2; exit 1; }
 DOWN=99 DOWN_AT=ready ship 2 'could not mark pull request 7 ready for review' --confirm
-! grep -q '^label$' "$CALLS"
+unlabelled
 DRAFT=false LABEL='ready to merge' DOWN=99 DOWN_AT='-X DELETE' ship 2 'could not take the old label off' --confirm
-! grep -q '^label$' "$CALLS"
+unlabelled
 DOWN=2 DOWN_AT='--jq .merged' ship 0 'MERGED pull request 7' --confirm
 OUTCOME=refuse REFUSAL='Merged, but the clean-up after it failed' DOWN=999 DOWN_AT='--jq .merged' ship 1 'GitHub did not confirm it within 0 s' --confirm --timeout 0
 unset DOWN_WITH

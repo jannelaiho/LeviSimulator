@@ -70,7 +70,7 @@ export class LoadingScreen {
 }
 
 export const finePrint = (attribution: string[]): string =>
-  `${attribution.join("<br>")}<br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>, CC BY 4.0<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.`;
+  `<span class="credits">${attribution.join("<br>")}<br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>, CC BY 4.0<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.<br></span><a href="/privacy.html" target="_blank" rel="noopener">What the game stores about you</a>`;
 
 export const styleMessage = (name: string): string => `Changing the look to ${name}…`;
 

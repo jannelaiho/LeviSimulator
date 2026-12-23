@@ -18,6 +18,7 @@ import { idlePose, walkPose, skiPose, seatedPose, boardPose, buttPose, crashPose
 import { kickSledPose, sledRidePose } from "../player/ridePose";
 import { climbPose } from "../player/climbPose";
 import { astridePose, newGait, saddleH } from "../player/reindeerRidePose";
+import { boardOnShoulder, skisOnShoulder } from "../npc/equipment";
 import { applyEmote } from "../player/emotes";
 import { newXcAnim, xcPose } from "../npc/xcAnim";
 import { handPose } from "../hands/pose";
@@ -85,9 +86,14 @@ if (set === "beasts") {
   const looks = outfits.slice(0, n).map((o) => makeLook(rng, o));
   const weapons = new WeaponView(scene, null as never, null as never);
   if (q.has("lite")) batch.liteR2 = -1;
+  const figures: (() => void)[] = [];
   batch.begin();
   looks.forEach((l0, i) => {
     let l = l0;
+    if (q.get("player")) looks[i] = l = playerLook();
+    const role = pick("role", i);
+    if (role) l = castLook(l, "street", role as RoleName);
+    const worn = dressed(l, pick("wear", i));
     const pose: RestPose = newPose();
     if (walk) {
       pose.hipL = Math.sin(walk) * 0.5;
@@ -112,6 +118,24 @@ if (set === "beasts") {
     pose.fistL = pose.fistR = Number(pick("fist", i)) || 0;
     if (act === "walk") walkPose(pose, 1 + i, 1.5);
     if (act === "run") walkPose(pose, 1.2 + i, 5);
+    if (act === "skis" || act === "carryboard") {
+      walkPose(pose, 1 + i, 1.5);
+      (act === "skis" ? skisOnShoulder : boardOnShoulder)(pose);
+    }
+    if (act?.startsWith("gait")) {
+      const phase = Number(act.slice(4)) || 0;
+      const speed = Number(q.get("speed")) || 1.5;
+      const now = performance.now;
+      for (let k = 60; k > 0; k--) {
+        performance.now = () => now.call(performance) - k * 16;
+        batch.begin();
+        batch.add(0, 0, 0, 0, walkPose(pose, phase - k * 0.016 * speed * 4, speed), worn);
+      }
+      performance.now = now;
+      batch.begin();
+      figures.forEach((draw) => draw());
+      walkPose(pose, phase, speed);
+    }
     if (act === "ski") skiPose(pose, 0.35, 0, 0, 0, 1, i);
     if (act === "sit") seatedPose(pose, 1, i, false);
     if (act === "bench") benchPose(pose, 1, i, 0.45);
@@ -144,13 +168,10 @@ if (set === "beasts") {
       if (isGun(weapon)) gunPose(pose, weapon, Number(pick("aim", i)) || 0, Number(pick("pitch", i)) || 0);
       else Object.assign(pose, { fistR: 0.85, shR: 0.45, elbowR: 1.15, armOutR: 0.25 });
     }
-    if (q.get("player")) looks[i] = l = playerLook();
-    const role = pick("role", i);
-    if (role) l = castLook(l, "street", role as RoleName);
     const x = (i - (n - 1) / 2) * (Number(q.get("gap")) || 0.9);
     const yaw = Number(pick("yaw", i) ?? 0.5);
-    const worn = dressed(l, pick("wear", i));
-    batch.add(x, 0, 0, yaw, pose, worn, Number(pick("lod", i)) || 0);
+    figures.push(() => batch.add(x, 0, 0, yaw, pose, worn, Number(pick("lod", i)) || 0));
+    figures[i]();
     weapons.updateOther(i, weapon, x, 0, 0, yaw, pose, worn);
   });
   batch.end();

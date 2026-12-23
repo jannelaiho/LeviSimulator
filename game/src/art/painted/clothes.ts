@@ -200,7 +200,7 @@ void boots(inout vec3 col, inout float ro) {
   draw(abs(vB.y - 0.030), 0.0014, 0.9);
   float lx = abs(abs(vB.x) - ANKLE_X);
   if (on(17)) {
-    if (vBN.z < -0.15 && vB.y > 0.045 && min(abs(vB.y - 0.062), abs(vB.y - 0.1)) < 0.0065) col = vec3(0.50, 0.50, 0.48);
+    if (vBN.z < -0.15 && vB.y > 0.045 && min(abs(vB.y - 0.056), abs(vB.y - 0.086)) < 0.0065) col = vec3(0.50, 0.50, 0.48);
     return;
   }
   if ((vBN.y > 0.25 || vBN.z < -0.55) && lx < 0.02 && vB.z > -0.12 && vB.y > 0.05) {
@@ -250,7 +250,7 @@ void helmet(inout vec3 col, inout float ro) {
 
 void goggles(inout vec3 col, inout float ro) {
   vec2 q = vec2(vB.x, vB.y - EYE.y) / HEAD;
-  float d = abs(q.y - 0.004) - 0.03 + 0.12 * max(0.0, abs(q.x) - 0.055);
+  float d = max(abs(q.y - 0.004) - 0.03 + 0.12 * max(0.0, abs(q.x) - 0.055), NOSE_ROOM(q));
   vec3 glass = chance(14.0) < 0.4 ? vec3(0.70, 0.36, 0.12) : chance(14.0) < 0.75 ? vec3(0.26, 0.42, 0.48) : vec3(0.68, 0.55, 0.20);
   float band = q.x + q.y * 0.8;
   if (band > 0.018 && band < 0.040 || band > 0.046 && band < 0.052) glass = glass * 1.25 + 0.08;

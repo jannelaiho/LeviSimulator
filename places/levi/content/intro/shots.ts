@@ -6,6 +6,7 @@ import { busDrive } from "../../../../game/src/events/busRoute";
 import { Path } from "../../../../game/src/events/places";
 import { iceField } from "../../../../game/src/sim/iceField";
 import { bareLook } from "../../../../game/src/npc/look";
+import { strideRad } from "../../../../game/src/npc/deerGait";
 import { crashPose, drunkOverlay, idlePose, mixPose, skiPose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
 import { newPose, type Look } from "../../../../game/src/npc/rig";
 import { applyEmote, congaPose } from "../../../../game/src/player/emotes";
@@ -1269,7 +1270,7 @@ export class Stage {
         sleigh.place((a, b) => this.gy(a, b), x, z, yaw);
         const d = -TM.SLEIGH.deerZ;
         pathAt(loop, s + d, P);
-        this.deer[1].place(world, P.x, P.z, Math.atan2(-P.tx, -P.tz), t * 9.5, 1, 0, Math.sin(t * 0.8) * 0.1, t);
+        this.deer[1].place(world, P.x, P.z, Math.atan2(-P.tx, -P.tz), strideRad(v) * t, v, 0, Math.sin(t * 0.8) * 0.1, t);
         reinsPose(p, t, 2.2, TM.SLEIGH.driverY);
         cast.add(x + fx * -TM.SLEIGH.driverZ, this.gy(x, z), z + fz * -TM.SLEIGH.driverZ, yaw, p, herder);
         benchPose(p, t, 1.7, TM.SLEIGH.guestY, 0.15);

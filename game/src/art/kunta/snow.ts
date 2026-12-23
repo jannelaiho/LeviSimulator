@@ -103,9 +103,10 @@ if ( wild && near > 0.0 && yard > 0.12 ) {
 }
 kuntaBase = mix( kuntaBase, ${glsl(INKS.slush)}, step( 0.5, road ) );
 if ( lake > 0.0 ) {
+  // the wind packs the snow against the shore, so a patch of ice closes with an edge of its own before it gets there
   vec2 wind = mat2( 0.8, 0.6, - 0.6, 0.8 ) * wp;
-  float ice = nz( wind / vec2( 77.0, 38.0 ) ) * 0.7 + nz( wind / vec2( 23.0, 9.0 ) ) * 0.3 - 0.56, iw = max( fwidth( ice ), 0.002 );
-  kuntaBase = mix( kuntaBase, ${glsl("#bcd0da")}, smoothstep( -iw, iw, ice ) * lake );
+  float ice = nz( wind / vec2( 77.0, 38.0 ) ) * 0.7 + nz( wind / vec2( 23.0, 9.0 ) ) * 0.3 - 0.56 - ( 1.0 - lake ) * 0.5, iw = max( fwidth( ice ), 0.002 );
+  kuntaBase = mix( kuntaBase, ${glsl("#bcd0da")}, smoothstep( -iw, iw, ice ) );
 }
 if ( uBare > 0.0 ) {
   float mf = nz( wp / 19.0 ) * 0.6 + nz( wp / 5.3 ) * 0.4;

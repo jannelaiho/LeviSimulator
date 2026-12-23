@@ -309,6 +309,7 @@ export interface CallSlot {
   call?: CallState | null;
   ringT?: number;
   invT?: number;
+  knockT?: number;
   noRing?: Map<number, number>;
   /** a player from the other half of a broken group call, who invited this one while they talk in their own half */
   knock?: { id: number; t: number };
@@ -403,15 +404,15 @@ function joinGroup(a: CallSide, b: CallSide, cb: CallState, find: CallFind, now:
 }
 
 /** The player answers a knock: over from their own half of a broken call to the other one, in one step. */
-function moveOver(a: CallSide, ca: CallState, b: CallSide | null, cb: CallState | null, find: CallFind, now: number): CallResult {
+function moveOver(a: CallSide, ca: CallState | null, b: CallSide | null, cb: CallState | null, find: CallFind, now: number): CallResult {
   const k = a.s.knock;
   a.s.knock = undefined;
   const asked = !!b && k?.id === b.id && now - k.t < CALL_RING_MS;
   if (!asked || cb?.st !== "live" || !a.voice || !b.voice || callOthers(cb).includes(a.id) || callOthers(cb).length + 1 >= CALL_MAX)
     return { toA: ["Z", "fail", b?.id ?? 0, "moved"] };
-  const left = leaveCall(a, ca, find, now, "moved");
+  const left = ca ? leaveCall(a, ca, find, now, "moved") : {};
   const res = joinGroup(a, b, cb, find, now);
-  return { toA: res.toA, also: [...left.also!, ...res.also!], touched: [...left.touched!, ...res.touched!] };
+  return { toA: res.toA, also: [...(left.also ?? []), ...res.also!], touched: [...(left.touched ?? []), ...res.touched!] };
 }
 
 export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: number, reason = "", find?: CallFind): CallResult {
@@ -445,8 +446,8 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       const declined = now - (a.s.noRing?.get(b.id) ?? -Infinity) < CALL_REDIAL_MS;
       if (cb) {
         // one direction only, or the two halves of a broken call would swap players for ever
-        const knock = reason === "u" && !declined && cb.st === "live" && lowest(a, ca) < lowest(b, cb);
-        if (knock) (a.s.invT = now), (b.s.knock = { id: a.id, t: now });
+        const knock = reason === "u" && !declined && now - (a.s.knockT ?? -Infinity) >= CALL_INVITE_MIN_MS && cb.st === "live" && lowest(a, ca) < lowest(b, cb);
+        if (knock) (a.s.knockT = now), (b.s.knock = { id: a.id, t: now });
         return { toA: ["Z", "fail", bid, "busy"], toB: knock ? ["Z", "knock", a.id] : undefined };
       }
       if (declined) return { toA: ["Z", "fail", bid, "declined"] };
@@ -459,12 +460,13 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       end();
       return { toB: ["Z", "cancel", a.id] };
     case "accept": {
-      if (ca?.st === "live") return moveOver(a, ca, b, cb, lookup, now);
+      // their own half can end while the answer is on its way
+      if (ca?.st === "live" || (!ca && a.s.knock?.id === bid)) return moveOver(a, ca, b, cb, lookup, now);
       if (ca?.st === "in" && ca.g && b && ca.peer === b.id && cb?.st === "live" && a.voice && b.voice && callOthers(cb).length + 1 < CALL_MAX) {
         return joinGroup(a, b, cb, lookup, now);
       }
       if (!b || ca?.st !== "in" || ca.g || ca.peer !== b.id || cb?.st !== "out" || cb.peer !== a.id || !a.voice || !b.voice) {
-        if (ca?.peer === bid) a.s.call = null;
+        if (ca?.peer === bid || (ca?.st === "in" && !lookup(ca.peer))) a.s.call = null;
         return { toA: ["Z", "hangup", bid] };
       }
       a.s.call = { peer: b.id, st: "live", t: now };

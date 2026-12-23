@@ -411,6 +411,35 @@ ok(
   op("invite", 1, 4, "u");
   T += CALL_RING_MS;
   ok(op("accept", 4, 1).toA?.[3] === "moved" && talksWith(4, 5, 6), "an old knock is not answered");
+  halves();
+  op("invite", 1, 4, "u");
+  ok(op("invite", 1, 3).toA?.[1] === "ringing", "a knock does not hold up an invitation made by hand");
+  ok(
+    op("accept", 4, 2).toA?.[3] === "moved" && op("accept", 4, 1).toA?.[3] === "moved" && talksWith(4, 5, 6),
+    "only the one who knocked is answered, and once",
+  );
+  halves();
+  add(1, 3);
+  op("invite", 1, 4, "u");
+  for (const id of [7, 8]) (all[id] = side(id)), add(1, id);
+  op("accept", 4, 1);
+  ok(talksWith(4, 1, 2, 3, 7, 8), "the last free place is taken");
+  halves();
+  add(1, 3), add(1, 7);
+  op("invite", 1, 4, "u");
+  add(1, 8);
+  op("invite", 1, 5, "u");
+  op("accept", 4, 1);
+  ok(op("accept", 5, 1).toA?.[3] === "moved" && talksWith(5, 6), "a call that filled up meanwhile takes nobody more, and the own half goes on");
+  halves();
+  op("invite", 1, 5, "u");
+  op("hangup", 4, 5), op("hangup", 6, 5);
+  ok(!all[5].s.call && op("accept", 5, 1).toA?.join() === "Z,live,1" && talksWith(5, 1, 2), "the friend is taken over also when their own half has just ended");
+  halves();
+  op("invite", 1, 3);
+  delete all[1];
+  callOp("accept", all[3], null, (T += 1000), "", find);
+  ok(!all[3].s.call, "an answer to somebody who is gone leaves nobody busy");
 }
 function callOthersCount(side) {
   return side.s.call ? 1 + (side.s.call.grp?.length ?? 0) : 0;

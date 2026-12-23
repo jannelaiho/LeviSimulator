@@ -116,6 +116,7 @@ function village(...nicks) {
     send(ws, m) {
       const p = ws.p;
       if (p.tok !== ws) return;
+      if (p.held && m[0] === "Z") return void p.held.push(m);
       if (m[0] === "A" && m[1] !== p.id) m[2] ? p.voiceOn.add(m[1]) : p.voiceOn.delete(m[1]);
       if (m[0] === "Z" && p.previous && (m[1] === "knock" || m[3] === "moved")) m = m[1] === "knock" ? ["Z", "none", 0] : m.slice(0, 3);
       if (m[0] === "Z") p.calls.onMessage(p.old && m[1] === "hangup" ? m.slice(0, 3) : m);
@@ -612,12 +613,106 @@ const orders = (xs) => (xs.length < 2 ? [xs] : xs.flatMap((x, i) => orders([...x
   ok(!a.calls.livePeers.size && [b, c, d, e, f].every((p) => p.calls.livePeers.size === 4), `hanging up afterwards is for good (${v.states()})`);
 }
 
+const flush = (p, but = () => false) => {
+  const { held } = p;
+  p.held = null;
+  for (const m of held) if (!but(m)) p.calls.onMessage(m);
+};
+/** Aino with Bert and Cilla with Daavid, each waiting for the other two */
+function twoHalves() {
+  const v = village(...NAMES.slice(0, 4));
+  talk(v);
+  const holdBack = (p, mates) => {
+    const { callable } = p.voice;
+    p.voice.callable = (id) => mates.includes(id) && callable(id);
+    return () => (p.voice.callable = callable);
+  };
+  const free = v.players.map((p, i) => holdBack(p, [[2], [1], [4], [3]][i]));
+  comeBack(v, [1, 1, 1, 1], 12);
+  return { v, meet: () => free.forEach((f) => f()) };
+}
+
+{
+  const { v, meet } = twoHalves();
+  const [, , c, d] = v.players;
+  ok(v.states() === "live2 live1 live4 live3", `two halves (${v.states()})`);
+  c.held = [];
+  d.held = [];
+  meet();
+  v.run(3);
+  flush(c, () => true);
+  flush(d, () => true);
+  v.run(20);
+  ok(whole(v), `a lost knock is followed by another (${v.states()})`);
+}
+
+{
+  const { v, meet } = twoHalves();
+  const [a, , c, d] = v.players;
+  for (const p of [c, d]) {
+    const { send } = p.net.client;
+    let lost = false;
+    p.net.client.send = (m) => (m[1] === "accept" && !lost ? (lost = true) : send(m));
+  }
+  meet();
+  v.run(25);
+  ok(whole(v), `an answer the server never read is given again (${v.states()})`);
+  ok(a.phoneOpened + c.phoneOpened === 0, "and nobody hears a ring");
+}
+
+{
+  const { v, meet } = twoHalves();
+  const [a, b, c] = v.players;
+  c.held = [];
+  const { send } = c.net.client;
+  c.net.client.send = (m) => (m[1] === "accept" ? ((c.held = []), send(m)) : send(m));
+  c.held = null;
+  meet();
+  for (let t = 0; t < 20 && !c.held?.some((m) => m[1] === "live"); t++) v.run(0.5);
+  now += KEEP_MS;
+  c.calls.keep.expire(now);
+  c.net.client.send = send;
+  flush(c);
+  ok(c.calls.livePeers.has(a.id) && c.calls.livePeers.has(b.id), `going over near the end of the half minute still works (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  talk(v);
+  v.drop(c);
+  v.run(1);
+  const { send } = c.net.client;
+  c.net.client.send = (m) => (m[1] === "accept" ? ((c.held = []), send(m)) : send(m));
+  v.join(c);
+  for (let t = 0; t < 20 && !c.held; t++) v.run(0.5);
+  c.net.client.send = send;
+  mute(c, a);
+  flush(c);
+  v.run(5);
+  ok(c.calls.livePeers.has(b.id) && b.calls.livePeers.has(c.id), `muting the friend whose group is just being joined keeps the group (${v.states()})`);
+}
+
+{
+  const { v, meet } = twoHalves();
+  const [a, b, c, d] = v.players;
+  for (const p of [c, d]) mute(p, a);
+  b.voice.callable = () => false;
+  v.players[0].voice.callable = (id) => a.voiceOn.has(id);
+  v.run(4);
+  ok(v.states() === "live2 live1 live4 live3", `the knock of a muted friend is not answered (${v.states()})`);
+  meet();
+  for (const p of [c, d]) p.muted.clear();
+  v.run(20);
+  ok(whole(v), `after unmuting it is (${v.states()})`);
+}
+
 for (const who of [0, 1, 2, 3, 4, 5]) {
   const v = village(...NAMES);
   v.players[who].previous = true;
   talk(v);
   comeBack(v, [6, 6.5, 0, 1, 1, 7], 40);
-  ok(whole(v), `also when player ${who + 1} still has a game that knows nothing of halves (${v.states()})`);
+  ok(whole(v), `the same six, player ${who + 1} with a game that knows nothing of halves (${v.states()})`);
 }
 
 {

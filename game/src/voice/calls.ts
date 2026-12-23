@@ -19,6 +19,8 @@ export interface PhoneLike {
 /** "back": the connection broke in a live call, which goes on when the friends are back */
 type St = "idle" | "out" | "in" | "live" | "back";
 const RING_S = 20;
+/** the server answers at once, or not at all when it had too many messages from this player */
+const JOIN_MS = 5_000;
 
 const CSS = `
 .vc-call{position:absolute;left:12px;right:12px;top:34px;bottom:12px;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
@@ -118,8 +120,9 @@ export class CallManager {
   private asked = 0;
   /** who rang to go on with the call before the server knew of this player's voice */
   private answers = 0;
-  /** a friend in the other half of a broken group call, whom this player goes over to, until the server says how it went */
-  private moving = 0;
+  /** a friend whose group call this player goes into by itself, until the server says how it went */
+  private joining = 0;
+  private joinT = 0;
   private home = "";
   private links = 0;
   /** by the wall clock, because performance.now() can stand still while the device sleeps */
@@ -276,8 +279,13 @@ export class CallManager {
 
   /** Nobody waits for a friend who is muted, here now or not. */
   private partMuted(): void {
-    for (const id of this.keep.leaveAll(this.mutedAs, Date.now())) if (id === this.asked) this.withdraw();
-    if (!this.keep.waiting) this.end("Call ended");
+    const left = this.keep.leaveAll(this.mutedAs, Date.now());
+    if (!this.keep.waiting) {
+      this.withdraw();
+      return this.end("Call ended");
+    }
+    // a group already on its way goes on without the muted friend's voice
+    if (left.includes(this.asked) && this.asked !== this.joining) this.withdraw();
   }
 
   private readonly mutedAs = (id: number, nick: string) => this.v.net.isMutedAs(id, nick);
@@ -310,6 +318,7 @@ export class CallManager {
         if (this.st === "idle" && m[5] === "u" && this.keep.hasLeft(id, nick, Date.now())) return void this.v.net.client.send(["z", "hangup", id]);
         if (this.st === "back" && this.keep.expects(id, nick, Date.now())) {
           this.asked = this.answers = id;
+          this.joining = group ? id : 0;
           return this.answerFriend();
         }
         if (this.st !== "idle" || this.dnd || this.v.isMuted(id)) return void this.v.net.client.send(["z", "decline", id, "u"]);
@@ -324,15 +333,23 @@ export class CallManager {
         return;
       }
       case "knock":
-        if (this.st !== "live" || this.moving || this.members.has(id) || this.v.isMuted(id) || !this.keep.expects(id, this.nickOf(id), Date.now())) return;
-        this.moving = id;
+        if (
+          this.st !== "live" ||
+          (this.joining && Date.now() - this.joinT < JOIN_MS) ||
+          this.members.has(id) ||
+          this.v.isMuted(id) ||
+          !this.keep.expects(id, this.nickOf(id), Date.now())
+        )
+          return;
+        this.joining = id;
+        this.joinT = Date.now();
         return void this.v.net.client.send(["z", "accept", id]);
       case "ringing":
         if (id === this.asked) this.keep.ringing(id, Date.now());
         if (this.st === "out" && id === this.peer) (this.line = "Ringing…"), this.startTone("back"), this.render();
         return;
       case "fail": {
-        if (m[3] === "moved") return void (this.moving = 0);
+        if (m[3] === "moved") return void (this.joining = 0);
         // 0: the friend is not back yet
         if (this.st === "back" || (this.asked && (id === this.asked || !id))) return void (this.asked = 0);
         const why = String(m[3] ?? "");
@@ -349,19 +366,20 @@ export class CallManager {
         return;
       }
       case "accept":
-      case "live":
-        if (this.st === "live" && id === this.moving) {
+      case "live": {
+        const joins = id === this.joining;
+        if (this.st === "live" && joins) {
           this.loseMembers();
           this.pause();
         }
-        if (this.st === "back" ? this.keep.expects(id, this.nickOf(id), Date.now()) : (this.st === "out" || this.st === "in") && id === this.peer) {
+        if (this.st === "back" ? joins || this.keep.expects(id, this.nickOf(id), Date.now()) : (this.st === "out" || this.st === "in") && id === this.peer) {
           const again = this.st === "back";
           this.stopTone();
           this.st = "live";
           if (again) (this.peer = id), (this.nick = this.nickOf(id));
           else (this.t0 = performance.now()), (this.muted = false);
           this.keep.resumed(id);
-          this.asked = 0;
+          this.asked = this.joining = 0;
           this.home = this.address;
           this.links = this.v.net.client.links;
           this.line = "";
@@ -374,6 +392,7 @@ export class CallManager {
           this.render();
         } else if (this.st !== "live") this.v.net.client.send(["z", "hangup", id]);
         return;
+      }
       case "join":
         if (this.st === "live" && !this.members.has(id) && this.members.size + 1 < CALL_MAX) {
           this.members.add(id);
@@ -421,6 +440,7 @@ export class CallManager {
 
   private lose(id: number): void {
     if (id === this.asked) this.asked = 0;
+    if (id === this.joining) this.joining = 0;
     this.keep.lose(id, this.nickOf(id), Date.now());
     this.v.lostTouch(id);
   }
@@ -428,6 +448,7 @@ export class CallManager {
   /** a friend the call waits for has ended it */
   private forget(id: number): void {
     if (id === this.asked) this.asked = 0;
+    if (id === this.joining) this.joining = 0;
     this.keep.gone(id);
     if (!this.keep.waiting) this.end("Call ended");
   }
@@ -455,7 +476,7 @@ export class CallManager {
   private pause(): void {
     this.stopVideo();
     this.st = "back";
-    this.asked = this.moving = 0;
+    this.asked = this.joining = 0;
     this.adding = false;
     this.note = "";
     this.line = "Reconnecting…";
@@ -523,7 +544,7 @@ export class CallManager {
   private end(line: string): void {
     this.stopVideo();
     this.keep.quit(Date.now());
-    this.asked = this.moving = 0;
+    this.asked = this.joining = 0;
     this.v.callEnded();
     this.stopTone();
     this.st = "idle";

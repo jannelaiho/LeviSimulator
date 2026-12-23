@@ -3,7 +3,7 @@ import type * as THREE from "three";
 const STEP_M = 0.15;
 const WALL_GAP_M = 0.05;
 /** Up to here only what stands as high as this counts, so a snowbank or a crate beside the vehicle does not pull the camera in. */
-const NEAR_LOOK_H = 2.2;
+export const NEAR_LOOK_H = 2.2;
 const FAR_FROM = 1 / 3;
 const CLOSE_PART = 0.45;
 const OVER_RIDER_M = 2.5;
@@ -21,9 +21,16 @@ export function chaseRoom(x: number, y: number, z: number, sx: number, sz: numbe
     if (!blocked(x + sx * far, z + sz * far)) continue;
     let d = far - dist / 6;
     while (d + STEP_M < far && !blocked(x + sx * (d + STEP_M), z + sz * (d + STEP_M))) d += STEP_M;
-    return Math.max(0, d - WALL_GAP_M);
+    d = Math.max(0, d - WALL_GAP_M);
+    const usualClosest = dist * CLOSE_PART;
+    return d < usualClosest && !tallBetween(x, y, z, sx, sz, d, usualClosest, blocked) ? usualClosest : d;
   }
   return dist;
+}
+
+function tallBetween(x: number, y: number, z: number, sx: number, sz: number, from: number, to: number, blocked: Blocked): boolean {
+  for (let d = from; d < to; d += STEP_M) if (blocked(x + sx * d, z + sz * d, y + NEAR_LOOK_H)) return true;
+  return blocked(x + sx * to, z + sz * to, y + NEAR_LOOK_H);
 }
 
 /** 0 with the usual room behind the vehicle, 1 with a wall right behind the driver. */

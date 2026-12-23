@@ -6,6 +6,7 @@ import type { NpcSystem } from "../npc";
 import type { ActionKind } from "../player/actionKind";
 import type { Avatar } from "../player/avatar";
 import type { CameraRig } from "../player/cameraRig";
+import { swayRoom } from "../player/swayRoom";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
 import {
@@ -31,7 +32,7 @@ import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
 import { wantedOf } from "../sim/wanted";
 import { Cockpit, cabinOf } from "./cockpit";
-import { chaseHeight, chaseLook, chaseRoom, chaseTight, keepOutside } from "./chaseCamera";
+import { chaseHeight, chaseLook, chaseRoom, chaseTight, keepOutside, NEAR_LOOK_H } from "./chaseCamera";
 import { drivingFov, rollsOver } from "./fov";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
@@ -1430,9 +1431,12 @@ export class DriveSystem {
       let cyy = by + chaseHeight(baseH * this.zoom + this.camPitch * dist * 0.6, baseH, tight);
       if (drunk > 0.15) {
         const a = (drunk - 0.15) * 1.6;
-        cx += Math.sin(time * 0.9) * a;
+        const dx = Math.sin(time * 0.9) * a,
+          dz = Math.cos(time * 0.7) * a;
         cyy += Math.sin(time * 1.3 + 1) * a * 0.4;
-        cz += Math.cos(time * 0.7) * a;
+        const k = swayRoom(cx, cz, dx, dz, by + NEAR_LOOK_H, blocked);
+        cx += dx * k;
+        cz += dz * k;
       }
       const ground = this.d.world.heightAt(cx, cz) + 0.8;
       if (cyy < ground) cyy = ground;

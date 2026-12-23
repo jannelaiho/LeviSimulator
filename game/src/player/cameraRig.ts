@@ -1,5 +1,6 @@
 import { prefs } from "../ui/prefs";
 import { calmMotion, swayOn } from "../comfort/motion";
+import { swayRoom } from "./swayRoom";
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
 
@@ -206,7 +207,7 @@ export class CameraRig {
     const fk = this.aimTarget(px, py, pz, ox, oz, p, heading, sk, skiing, dt);
     if (fk && this.focus) dist += (3.2 - dist) * fk;
     const sh = 1.1 * fk;
-    this.settleCamera(ox, oz, py, pitch, oy, dist, fk, heightAt, intox, time, dt);
+    this.settleCamera(ox, oz, py, pitch, oy, dist, fk, heightAt, intox, time, dt, blocked);
     if (clearLogEnds && aim < 1) {
       clearLogEnds(this.camera.position);
       this.camera.position.lerp(this.pos, aim);
@@ -365,6 +366,7 @@ export class CameraRig {
     intox: number,
     time: number,
     dt: number,
+    blocked?: (x: number, z: number, y?: number) => boolean,
   ): void {
     const aim = this.aim;
     const cp = Math.cos(pitch);
@@ -378,9 +380,12 @@ export class CameraRig {
     const d = intox / 100;
     if (d > 0.15 && swayOn()) {
       const a = (d - 0.15) * 1.2;
-      cx += Math.sin(time * 0.9) * a;
+      const dx = Math.sin(time * 0.9) * a,
+        dz = Math.cos(time * 0.7) * a;
       cy += Math.sin(time * 1.3 + 1) * a * 0.4;
-      cz += Math.cos(time * 0.7) * a;
+      const k = swayRoom(cx, cz, dx, dz, cy, blocked);
+      cx += dx * k;
+      cz += dz * k;
     }
 
     if (!this.initialised) {

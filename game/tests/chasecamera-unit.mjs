@@ -4,7 +4,9 @@ import { bundleWorld, buildWorld } from "./helpers/world.mjs";
 installBrowserStubs();
 const M = await bundleWorld(`
 export * from "./src/drive/chaseCamera.ts";
-export { CameraRig } from "./src/player/cameraRig.ts";
+export { DriveSystem } from "./src/drive/index.ts";
+export { newState } from "./src/sim/state.ts";
+export { swayRoom } from "./src/player/swayRoom.ts";
 export { buildingClimb } from "./src/sim/climbShape.ts";
 export { pointInPolygon } from "./src/world/util.ts";
 export * as THREE from "three";
@@ -27,15 +29,38 @@ const PICTURE_EDGE = 0.45;
 const SLED = [5, 2.1];
 const CAR = [7, 2.6];
 const VAN = [8.5, 3.2];
-function chase(x, z, yaw, [usual, height]) {
-  const y = world.heightAt(x, z);
-  const sx = Math.sin(yaw),
-    sz = Math.cos(yaw);
-  const dist = M.chaseRoom(x, y, z, sx, sz, usual, blocked);
-  const tight = M.chaseTight(dist, usual);
-  const pos = new THREE.Vector3(x + sx * dist, y + M.chaseHeight(height + 0.11 * dist, height, tight), z + sz * dist);
-  q.clearLogEnds(pos);
-  return { pos, dist, tight };
+const scene = {
+  ...world,
+  clearLogEnds: (pos) => q.clearLogEnds(pos),
+};
+const s = M.newState();
+s.player.mode = "drive";
+s.drive = { current: 1, vehicles: [{ id: 1, kind: "car", yaw: 0, speed: 0 }] };
+const mouse = { dx: 0, dy: 0, wheel: 0 };
+/** The game's own vehicle camera, for a vehicle standing at x, z with the camera on the `yaw` side of it. */
+function parked(x, z, yaw, cam, { zoom = 1, intox = 0 } = {}) {
+  s.stats.intox = intox;
+  s.drive.vehicles[0].yaw = yaw;
+  const camera = new THREE.PerspectiveCamera(65);
+  const at = new THREE.Vector3(x, world.heightAt(x, z), z);
+  const drive = Object.assign(Object.create(M.DriveSystem.prototype), {
+    d: { camera, world: scene },
+    models: new Map([[1, { cam, root: { position: at } }]]),
+    camPos: new THREE.Vector3(),
+    camInit: false,
+    camPitch: 0.18,
+    zoom,
+    idle: 0,
+    orbit: 0,
+    turnLag: 0,
+    shake: 0,
+  });
+  return { camera, frame: (time) => drive.camera(s, at, mouse, 1 / 30, time, blocked) };
+}
+function chase(x, z, yaw, cam) {
+  const { camera, frame } = parked(x, z, yaw, cam);
+  ok(frame(0), "the vehicle's camera is in use");
+  return camera.position;
 }
 
 const logs = f.buildings.filter((b) => b.logs ?? b.kind === "cabin");
@@ -59,6 +84,7 @@ const pointsOut = (pts, k) => {
     const d = room((_x, z) => z >= wall);
     ok(d < wall && d > wall - 0.4, `a wall ${wall.toFixed(1)} m behind: the camera stands just before it (${d.toFixed(2)} m)`);
   }
+  ok(room((_x, z, y) => z >= 1.9 && z < 2.6 && !(y > 1.8)) === 5 * 0.45, "a fence behind leaves the camera above it, not at the driver's neck");
   ok(room((_x, z, y) => z >= 1 && z < 1.4 && y < 1) === 5, "a crate right behind does not pull the camera in");
   ok(M.chaseHeight(1.3, 2.1, M.chaseTight(0.6, 5)) >= 2.5, "with a wall right behind the camera stands over the rider, zoomed in or not");
   ok(M.chaseHeight(2.6, 2.1, M.chaseTight(4, 5)) === 2.6, "with room behind the height is the usual one");
@@ -90,7 +116,7 @@ for (const b of logs)
         if (world.collide(probe.set(px, 0, pz), 0.6)) continue;
         for (const turn of [-0.5, 0, 0.5]) {
           stood++;
-          const { pos } = chase(px, pz, out + Math.PI + turn, cam);
+          const pos = chase(px, pz, out + Math.PI + turn, cam);
           const at = `${kind} at ${px.toFixed(1)}, ${pz.toFixed(1)} beside ${b.id}`;
           ok(!inHouse(pos), `${at}: the camera is outside every house`);
           if (pos.y < base + h)
@@ -99,6 +125,30 @@ for (const b of logs)
       }
     }
   }
+let swayed = 0;
+for (const b of logs.slice(0, 60)) {
+  const [ax, az] = b.points[0],
+    [bx, bz] = b.points[1];
+  const len = Math.hypot(bx - ax, bz - az);
+  for (const side of [-1, 1]) {
+    const nx = (side * (bz - az)) / len,
+      nz = (-side * (bx - ax)) / len;
+    const x = (ax + bx) / 2 + nx * 1.9,
+      z = (az + bz) / 2 + nz * 1.9;
+    if (inHouse({ x, z }) || world.collide(probe.set(x, 0, z), 0.6)) continue;
+    for (const zoom of [0.6, 1, 2.5]) {
+      const { camera, frame } = parked(x, z, Math.atan2(-nx, -nz), SLED, { zoom, intox: 100 });
+      let inside = 0;
+      for (let i = 0; i < 300; i++) {
+        frame(i / 15);
+        if (inHouse(camera.position)) inside++;
+      }
+      swayed++;
+      ok(!inside, `drunk with the back to ${b.id}, zoom ${zoom}: the camera sways into the house in ${inside} of 300 frames`);
+    }
+  }
+}
+ok(swayed > 60, `${swayed} drunk drivers with their back to a wall`);
 ok(stood > 10000, `${stood} places beside log house corners`);
 console.log(`${stood} places, ${bad} bad`);
 process.exit(bad ? 1 : 0);

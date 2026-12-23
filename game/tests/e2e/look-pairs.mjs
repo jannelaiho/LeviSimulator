@@ -61,6 +61,8 @@ if (!process.env.LOOK_PAIRS_GATED) {
 const out = path.resolve(process.env.INIT_CWD ?? process.cwd(), positionals[0]);
 const temp = mkdtempSync(path.join(tmpdir(), "look-pairs-"));
 const children = new Set();
+// a picture depends on the stops before it, so those of another choice of stops are no pair
+const folder = (side) => path.join(out, side, opt.only ? stops.join("-") : "all");
 
 function cleanUp() {
   for (const c of children) c.kill();
@@ -103,11 +105,12 @@ async function serve(root, name) {
   });
 }
 
-/** Takes the pictures of one build in one style. A stop that fails is left out and the rest still taken; returns why, by stop. */
+/** Takes the pictures of one build in one style. A stop that fails is left out and the rest still taken; returns why, by stop, and which stops were taken after a restart. */
 async function shoot(base, style, dir) {
   mkdirSync(dir, { recursive: true });
   for (const s of stops) rmSync(path.join(dir, `${s}.png`), { force: true });
   const failed = {};
+  let restarted = [];
   let left = stops;
   while (left.length) {
     const args = left.flatMap((s) => [...STOPS[s], "--shot", s]);
@@ -116,15 +119,16 @@ async function shoot(base, style, dir) {
       ["tests/e2e/look.mjs", base, dir, "--style", style, "--seed", "1", "--size", SIZE, "--freeze", "--no-hud", "--settle", "30", "--at", "square", ...args],
       GAME,
     );
-    if (status === 0) return failed;
+    if (status === 0) return { failed, restarted };
     const why = /"errors?":\s*(\[?".*)/.exec(text)?.[1] ?? text.slice(-500);
     const at = left.findIndex((s) => !existsSync(path.join(dir, `${s}.png`)));
     // every picture is there, so the page itself reported a fault such as a broken shader
-    if (at < 0) return { ...failed, page: why };
+    if (at < 0) return { failed: { ...failed, page: why }, restarted };
     failed[left[at]] = why;
     left = left.slice(at + 1);
+    restarted = left;
   }
-  return failed;
+  return { failed, restarted };
 }
 
 const data = (file) => `data:image/png;base64,${readFileSync(file).toString("base64")}`;
@@ -136,16 +140,18 @@ async function sheet(browser, style, faults) {
   const page = await browser.newPage({ viewport: { width: width * 3 + 16, height: 400 } });
   const rows = [];
   for (const s of stops) {
-    const files = ["before", "after"].map((side) => path.join(out, side, style, `${s}.png`));
+    const files = ["before", "after"].map((side) => path.join(folder(side), style, `${s}.png`));
     const [before, after] = files.map((f) => (existsSync(f) ? data(f) : null));
     const pair = before && after ? await page.evaluate(comparePictures, { before, after }) : null;
-    const says = pair
+    const share = pair
       ? pair.changed === 0
         ? "the same"
         : `${pair.changed < 0.1 ? "under 0.1" : pair.changed.toFixed(1)} % of the picture changed`
       : "no pair";
+    const apart = pair && faults.before.restarted.includes(s) !== faults.after.restarted.includes(s);
+    const says = apart ? `${share}, but one side was started again after a stop that failed, so people and clouds stand elsewhere` : share;
     console.log(`look-pairs: ${style} ${s}: ${says}`);
-    const cell = (url, side) => (url ? `<img src="${url}">` : `<p class="none">no picture: ${esc(faults[side][s] ?? "see the log")}</p>`);
+    const cell = (url, side) => (url ? `<img src="${url}">` : `<p class="none">no picture: ${esc(faults[side].failed[s] ?? "see the log")}</p>`);
     rows.push(`<h2>${s}: ${says}</h2><div>${cell(before, "before")}${cell(after, "after")}${pair ? `<img src="${pair.marked}">` : ""}</div>`);
   }
   await page.setContent(
@@ -177,7 +183,7 @@ try {
   for (const f of ["look-pairs.mjs", "look.mjs", "lib.mjs", "look-pictures.mjs", "helpers/seededPage.mjs"])
     tools.update(readFileSync(path.join(import.meta.dirname, f)));
   const key = `${commit} ${tools.digest("hex")}`;
-  const has = (style) => stops.every((s) => existsSync(path.join(out, "before", style, `${s}.png`)));
+  const has = (style) => stops.every((s) => existsSync(path.join(folder("before"), style, `${s}.png`)));
   const fresh = existsSync(noteFile) && readFileSync(noteFile, "utf8") === key;
   if (!fresh) rmSync(path.join(out, "before"), { recursive: true, force: true });
   const missing = styles.filter((s) => !has(s));
@@ -185,16 +191,17 @@ try {
     newer ? serveCommit(newer, "after") : serve(GAME, "after"),
     missing.length ? serveCommit(commit, "before") : null,
   ]);
-  const faults = Object.fromEntries(styles.map((s) => [s, { before: {}, after: {} }]));
+  const faults = Object.fromEntries(styles.map((s) => [s, { before: { failed: {}, restarted: [] }, after: { failed: {}, restarted: [] } }]));
   const jobs = [...styles.map((s) => ["after", s, after]), ...missing.map((s) => ["before", s, before])];
   const worker = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const [side, style, base] = job;
       const t = Date.now();
-      faults[style][side] = await shoot(base, style, path.join(out, side, style));
+      faults[style][side] = await shoot(base, style, path.join(folder(side), style));
       console.log(`look-pairs: ${side} ${style}: ${Math.round((Date.now() - t) / 1000)} s`);
-      for (const [stop, why] of Object.entries(faults[style][side])) console.log(`look-pairs: ${side} ${style} ${stop} FAILED: ${why}`);
-      if (side === "after" && Object.keys(faults[style][side]).length) failed = true;
+      const broken = Object.entries(faults[style][side].failed);
+      for (const [stop, why] of broken) console.log(`look-pairs: ${side} ${style} ${stop} FAILED: ${why}`);
+      if (side === "after" && broken.length) failed = true;
     }
   };
   await Promise.all(Array.from({ length: BROWSERS }, worker));

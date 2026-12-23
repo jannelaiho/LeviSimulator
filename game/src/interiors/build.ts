@@ -1355,11 +1355,12 @@ const PROPS: Record<string, PropFn> = {
     const b = c.b;
     const d = p.d ?? 6;
     const rr = new Rand(p.n ?? 1);
-    b.box(p.x, 0, p.z, 0.5, 1.9, d, "#d8dcdf");
+    const spineTop = 1.9;
+    b.box(p.x, 0, p.z, 0.5, spineTop, d, "#d8dcdf");
     for (const s of [-1, 1])
-      for (let y = 0.15; y < 1.9; y += 0.42) {
+      for (let y = 0.15; y < spineTop; y += 0.42) {
         b.box(p.x + s * 0.4, y, p.z, 0.32, 0.03, d, "#c0c4c8");
-        stockShelf(b, rr, p.s ?? "", p.x + s * 0.54, p.x + s * 0.563, s, y + 0.03, p.z - d / 2 + 0.05, p.z + d / 2 - 0.05);
+        stockShelf(b, rr, p.s ?? "", p.x + s * 0.54, p.x + s * 0.563, s, y + 0.03, p.z - d / 2 + 0.05, p.z + d / 2 - 0.05, y + 0.42 > spineTop);
       }
   },
   fridges(c, p) {
@@ -1375,7 +1376,12 @@ const PROPS: Record<string, PropFn> = {
     for (let x = -w / 2 + 0.6; x < w / 2 - 0.3; x += 1.0) {
       b.box(x, 0.15, -0.38, 0.92, 1.8, 0.02, "#d8f0ff", "glass");
       for (let y = 0.3; y < 1.9; y += 0.35)
-        for (let k = -0.35; k <= 0.35; k += 0.1) b.cyl(x + k, y, -0.2, 0.033, 0.12, c.r.pick(["#ffd23a", "#2a6fdb", "#e84a4a", "#f4f4f4", "#3ac46a"]), 6);
+        b.showing(
+          (_, ny, nz) => ny > -0.6 && nz < 0.6,
+          () => {
+            for (let k = -0.35; k <= 0.35; k += 0.1) b.cyl(x + k, y, -0.2, 0.033, 0.12, c.r.pick(["#ffd23a", "#2a6fdb", "#e84a4a", "#f4f4f4", "#3ac46a"]), 6);
+          },
+        );
       b.box(x, 0.12, -0.39, 0.92, 0.03, 0.02, "#a0f0ff", "glow");
     }
     b.pop();

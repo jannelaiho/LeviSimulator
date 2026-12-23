@@ -7,6 +7,7 @@ export * as THREE from "three";
 export { roundedBox, slab } from "./src/interiors/slab.ts";
 export { lyingBag } from "./src/airport/suitcase.ts";
 export { DEPARTMENTS, stockShelf } from "./src/interiors/goods.ts";
+export { GeoBag } from "./src/interiors/geo.ts";
 export { makeLayout, Rand } from "./src/interiors/layout.ts";
 `,
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -18,7 +19,7 @@ export { makeLayout, Rand } from "./src/interiors/layout.ts";
   write: false,
   logLevel: "silent",
 });
-const { THREE, roundedBox, slab, lyingBag, DEPARTMENTS, stockShelf, makeLayout, Rand } = await import(
+const { THREE, roundedBox, slab, lyingBag, DEPARTMENTS, stockShelf, GeoBag, makeLayout, Rand } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 let bad = 0;
@@ -77,10 +78,67 @@ const see = (z, half) => {
 };
 const drawn = {
   as: (_, draw) => draw(),
+  showing: (_, draw) => draw(),
   box: (_x, _y, z, _w, _h, d) => see(z, d / 2),
   cyl: (_x, _y, z, r) => see(z, r),
   rod: (from, _to, r) => see(from[2], r),
 };
 for (let seed = 1; seed <= 40; seed++) for (const name of Object.keys(DEPARTMENTS)) stockShelf(drawn, new Rand(seed), name, 0.54, 0.563, 1, 0.18, -2, 2);
 ok(reach.z0 >= -2.001 && reach.z1 <= 2.001, `goods stay on their shelf (${reach.z0.toFixed(3)} to ${reach.z1.toFixed(3)})`);
+
+const material = new THREE.MeshBasicMaterial();
+const mats = { solid: material, glow: material, glass: material, additive: material, shade: material };
+const solidOf = (bag) => bag.build(mats).children[0];
+const trianglesOf = (mesh) => mesh.geometry.getIndex().count / 3;
+
+const turned = new GeoBag();
+turned.push(0, 0, 0, Math.PI / 2);
+turned.showing(
+  (nx) => nx > 0.6,
+  () => turned.box(0, 0, 0, 1, 2, 3, "#fff", "solid", 0, 0, 0.1),
+);
+turned.pop();
+const face = solidOf(turned);
+face.geometry.computeBoundingBox();
+ok(trianglesOf(face) === 2 && face.geometry.getAttribute("position").count === 4, "only the side that shows is kept, with its own corners");
+ok(face.geometry.boundingBox.max.z < -0.3, "and it is the side that faces that way in the prop's own directions");
+
+const wholeBag = () => Object.assign(new GeoBag(), { showing: (_, draw) => draw() });
+const stocked = (bag, name, out, open) => {
+  stockShelf(bag, new Rand(7), name, out * 0.54, out * 0.563, out, 0, -1, 1, open);
+  const mesh = solidOf(bag);
+  mesh.updateMatrixWorld();
+  return mesh;
+};
+const caster = new THREE.Raycaster();
+const eye = new THREE.Vector3();
+const goal = new THREE.Vector3();
+const aim = new THREE.Vector3();
+/** The share of looks at goods that face `out`, from the aisle at x above 0, that end clearly deeper in than on the whole goods. */
+function holes(whole, cut, out, r) {
+  let looks = 0;
+  let missed = 0;
+  for (let i = 0; i < 700; i++) {
+    eye.set(0.9 + r.next() * 0.8, r.next() * 1.6 - 0.3, r.next() * 3 - 1.5);
+    goal.set(out * 0.45, 0.02 + r.next() * 0.2, r.next() * 1.9 - 0.95);
+    caster.set(eye, aim.copy(goal).sub(eye).normalize());
+    const [want] = caster.intersectObject(whole);
+    // what stands on a shelf board is not seen from under it
+    if (!want || (eye.y < 0 && want.point.y < 0.03)) continue;
+    looks++;
+    const [got] = caster.intersectObject(cut);
+    if (!got || want.point.x - got.point.x > 0.05) missed++;
+  }
+  return missed / looks;
+}
+for (const name of Object.keys(DEPARTMENTS)) {
+  const whole = stocked(wholeBag(), name, 1, false);
+  const cut = stocked(new GeoBag(), name, 1, false);
+  const share = trianglesOf(cut) / trianglesOf(whole);
+  ok(share < 0.5, `${name} draws under half of its triangles (${trianglesOf(cut)} of ${trianglesOf(whole)})`);
+  const front = holes(whole, cut, 1, new Rand(3));
+  ok(front < 0.01, `${name} has no holes from the aisle (${(front * 100).toFixed(1)}% of looks)`);
+  const top = holes(stocked(wholeBag(), name, -1, true), stocked(new GeoBag(), name, -1, true), -1, new Rand(5));
+  ok(top < 0.01, `${name} on the top board has none from the next aisle either (${(top * 100).toFixed(1)}%)`);
+}
 process.exit(bad ? 1 : 0);

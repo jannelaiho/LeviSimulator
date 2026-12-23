@@ -273,8 +273,14 @@ const soupTins: Draw = (c, p) => {
             const x = (i - (side - 1) / 2) * CAN.r * 2,
               z = (j - (side - 1) / 2) * CAN.r * 2 - wide / 2,
               y = 0.12 + level * CAN.h;
-            b.cyl(x, y, z, CAN.r * 0.98, CAN.h * 0.98, "#c3c7c6", 8);
-            b.cyl(x, y + 0.04, z, CAN.r, CAN.h - 0.08, (level + i + j) % 5 ? "#4f7a35" : "#d9a233", 8);
+            b.showing(
+              (_, ny) => ny > -0.6,
+              () => b.cyl(x, y, z, CAN.r * 0.98, CAN.h * 0.98, "#c3c7c6", 8),
+            );
+            b.showing(
+              (_, ny) => Math.abs(ny) < 0.6,
+              () => b.cyl(x, y + 0.04, z, CAN.r, CAN.h - 0.08, (level + i + j) % 5 ? "#4f7a35" : "#d9a233", 8),
+            );
           }
       }
     }),

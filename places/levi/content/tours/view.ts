@@ -1151,7 +1151,7 @@ export class ToursView {
 
   private rider(c: Ctx, x: number, z: number, yaw: number, speed: number, steer: number, look: Look, seed: number): void {
     const y = this.gy(x, z);
-    sledRidePose(this.pose, { role: 0, scale: look.scale, bulk: look.bulk, speed, steer, time: c.time, seed });
+    sledRidePose(this.pose, c.time, seed, 0, look.scale, speed, steer, look.bulk);
     const ay = SLED_ANCHOR[0][0],
       az = SLED_ANCHOR[0][1];
     this.figure(c, x + Math.sin(yaw) * az, y + ay, z + Math.cos(yaw) * az, yaw, look);

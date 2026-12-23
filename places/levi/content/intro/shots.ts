@@ -1188,15 +1188,7 @@ export class Stage {
           c.place(world, x, z, yaw, s, -steer * 0.4);
           c.lights(true, skyNight(13.4));
           c.m.root.updateMatrixWorld(true);
-          sledRidePose(p, {
-            role: 0,
-            scale: hero4 ? hero.scale : looks[i].scale,
-            bulk: hero4 ? hero.bulk : looks[i].bulk,
-            speed: v,
-            steer,
-            time: t + i,
-            seed: 1 + i,
-          });
+          sledRidePose(p, t + i, 1 + i, 0, hero4 ? hero.scale : looks[i].scale, v, steer, hero4 ? hero.bulk : looks[i].bulk);
           if (i === 0 && t > 1.4) p.headYaw = -1.1 * smooth((t - 1.4) / 0.4);
           if (hero4 && t > 0.8) {
             const k = smooth((t - 0.8) / 0.3);
@@ -1587,7 +1579,7 @@ export class Stage {
         this.sled.place(world, x, z, yaw, s, -steer * 0.4);
         this.sled.lights(true, 1);
         this.sled.m.root.updateMatrixWorld(true);
-        sledRidePose(p, { role: 0, scale: hero.scale, bulk: hero.bulk, speed: vS, steer, time: t, seed: 1 });
+        sledRidePose(p, t, 1, 0, hero.scale, vS, steer, hero.bulk);
         this.v.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]).applyMatrix4(this.sled.m.body.matrixWorld);
         cast.add(this.v.x, this.v.y, this.v.z, yaw, p, hero);
         const ps = s - 6.5;
@@ -1671,7 +1663,7 @@ export class Stage {
         this.sled.place(world, sx, sz, roadYaw, s);
         this.sled.lights(true, 1);
         this.sled.m.root.updateMatrixWorld(true);
-        sledRidePose(p, { role: 0, scale: hero.scale, bulk: hero.bulk, speed: t < 1.5 ? 6 * (1 - t / 1.5) : 0, steer: 0, time: t, seed: 1 });
+        sledRidePose(p, t, 1, 0, hero.scale, t < 1.5 ? 6 * (1 - t / 1.5) : 0, 0, hero.bulk);
         if (t > 2.2) {
           const k = smooth((t - 2.2) / 0.4);
           p.phone = true;

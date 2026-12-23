@@ -143,7 +143,7 @@ if (set === "beasts") {
     if (act === "sit") seatedPose(pose, 1, i, false);
     if (act === "bench") benchPose(pose, 1, i, 0.45);
     if (act === "board") boardPose(pose, 0.4, 0, 1, i);
-    if (act === "sled") sledRidePose(pose, { role: 0, speed: 4, steer: 0, time: 1, scale: l.scale, bulk: l.bulk });
+    if (act === "sled") sledRidePose(pose, 1, 0, 0, l.scale, 4, 0, l.bulk);
     if (act === "butt") buttPose(pose, 3, 0, 1);
     if (act?.startsWith("crash")) crashPose(pose, Number(act.slice(5)) || 0, 1, 0);
     const [verb, arg] = (act ?? "").split(":");

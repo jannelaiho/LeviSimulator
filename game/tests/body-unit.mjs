@@ -451,6 +451,22 @@ for (let i = 0; i < 90; i++) {
 ok(Math.abs(last - copy.pose.elbowR) > 0.05, "a villager another player runs rests their arms here too");
 ok(jump < 0.3, `somebody who stops walking eases into it (largest step ${jump.toFixed(2)})`);
 
+const LOOSE = [5, 6].map((slot) => (M.BONES * 3 + slot) * 4 + 3);
+const trailing = (seconds, pose) => {
+  let most = 0;
+  for (let t = 0; t < seconds; t += 0.016) {
+    clock += 16;
+    batch.begin();
+    batch.add(0, 0, 0, 0, pose(t), looks[1]);
+    batch.end();
+    if (t > seconds - 1) most = Math.max(most, ...LOOSE.map((at) => Math.abs(batch.body.array[at] - 1)));
+  }
+  return most;
+};
+const inStep = trailing(3, (t) => M.walkPose(M.newPose(), t * 6, 1.5));
+const atRest = trailing(6, () => M.newPose());
+ok(inStep > 0.02 && inStep <= 0.5 && atRest < 0.02, `a scarf's end swings with the steps and comes to rest (${inStep.toFixed(3)}, then ${atRest.toFixed(3)})`);
+
 const crossed = people.find((l) => l.cast.stance === 4);
 const off = new WeakMap();
 let step = 0;

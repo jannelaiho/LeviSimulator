@@ -1,3 +1,4 @@
+import { lyingBag, standingCase } from "./suitcase";
 import * as THREE from "three";
 import type { Prop } from "../interiors/layout";
 import { plane, wpos, type Ctx } from "../interiors/buildKit";
@@ -75,9 +76,8 @@ export const AIRPORT_PROPS: Record<string, PropFn> = {
     b.pop();
 
     const n = LOW_END ? 6 : 10;
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    geo.translate(0, 0.5, 0);
-    const mat = new THREE.MeshLambertMaterial();
+    const geo = lyingBag();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     mesh.name = "airport-bags";
     const col = new THREE.Color();
@@ -175,12 +175,13 @@ export const AIRPORT_PROPS: Record<string, PropFn> = {
   bagPile(c, p) {
     const b = c.b;
     b.push(p.x, 0, p.z, p.yaw);
-    b.box(-0.4, 0, 0.1, 0.6, 0.7, 0.35, "#4a4a5a");
-    b.box(0.25, 0, -0.2, 0.55, 0.55, 0.3, "#d62828");
-    b.box(0.1, 0.55, -0.2, 0.45, 0.4, 0.28, "#ffd23a");
+    standingCase(b, -0.4, 0, 0.1, 0.6, 0.7, 0.35, "#4a4a5a");
+    standingCase(b, 0.25, 0, -0.2, 0.55, 0.55, 0.3, "#b5342b");
+    b.box(0.1, 0.57, -0.2, 0.45, 0.38, 0.28, "#d9a62e");
     b.box(-0.1, 0, 0.45, 1.4, 0.25, 0.32, "#2a2a2a");
-    b.box(0.5, 0, 0.35, 0.35, 0.45, 0.3, "#16a6a0");
-    b.box(-0.55, 0.7, 0.05, 0.3, 0.25, 0.14, "#e8e8e8");
+    for (const x of [-0.5, 0.3]) b.box(x, 0, 0.45, 0.05, 0.255, 0.33, "#c4bfb2");
+    standingCase(b, 0.5, 0, 0.35, 0.35, 0.45, 0.3, "#2f7d78");
+    b.box(-0.55, 0.72, 0.05, 0.3, 0.23, 0.14, "#e8e8e8");
     b.pop();
   },
   nameBoard(c, p) {

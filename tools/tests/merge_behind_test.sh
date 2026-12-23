@@ -97,7 +97,7 @@ case "$*" in
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end')
     if [ "${TEST_OUTAGE:-}" = stale ] && [ "$(echo read >>"$TEST_PUTS.reads"; wc -l <"$TEST_PUTS.reads")" -le 3 ]; then echo open; exit 0; fi
     if [ -f "$TEST_MERGED" ]; then echo merged; elif [ -f "$TEST_MERGED.closed" ]; then echo closed; else echo open; fi ;;
-  'api repos/upstream/project/commits/'*'/check-runs?check_name=T0&filter=all&per_page=100')
+  'api repos/upstream/project/commits/'*'/check-runs?filter=all&per_page=100')
     echo '{"check_runs":[{"id":1,"name":"T0","status":"completed","conclusion":"success","app":{"slug":"github-actions"},"html_url":"https://example.invalid/t0"}]}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac

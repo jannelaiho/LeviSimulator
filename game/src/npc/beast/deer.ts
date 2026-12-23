@@ -1,9 +1,11 @@
 import { gaitW, sampleDeerLeg } from "../deerGait";
+import { smoothstep } from "../../math.ts";
 import { resetBeastPose, type BeastPose } from "./pose";
 
 const TAU = Math.PI * 2;
 const W: [number, number, number] = [0, 0, 0];
 const LEG = { a: 0, l: 0 };
+const LIE_DROP = 0.58;
 
 /** Which antlers a reindeer wears, as bits of its body's optional parts. Uses the size steps a ridden one has on the wire, so every player sees the same. */
 export function antlersOf(tint: number, scale: number): number {
@@ -24,6 +26,8 @@ export interface DeerMood {
   graze: number;
   /** Lean of the ground, so the head stays level on a slope. */
   slope?: number;
+  /** 0 stands, 1 lies with its legs folded under it. */
+  rest?: number;
 }
 
 /** Standing, digging for lichen, walking, trotting or galloping. */
@@ -69,7 +73,29 @@ export function deerPose(p: BeastPose, m: DeerMood): BeastPose {
   p.tail = 0.5 * gallop;
   p.tailYaw = Math.max(0, Math.sin(t * 0.9) - 0.8) * Math.sin(t * 24) * 2;
   if (m.slope) p.neck -= m.slope * 0.5;
+  if (m.rest) lieDown(p, m.rest, t);
   return p;
+}
+
+/** Down on the front knees first, and up again hind end first. */
+function lieDown(p: BeastPose, rest: number, t: number): void {
+  const fore = smoothstep(0, 0.6, rest);
+  const hind = smoothstep(0.35, 1, rest);
+  const down = (fore + hind) / 2;
+  p.lower += LIE_DROP * down;
+  p.hips -= 0.42 * (fore - hind);
+  p.neck += 0.25 * (fore - hind) * fore;
+  for (let k = 0; k < 4; k++) {
+    const fold = k < 2 ? fore : hind;
+    const L = p.legs[k];
+    L.plant = 1 - fold;
+    L.a = L.a * (1 - fold) + fold * (k < 2 ? -0.35 : 0.75);
+    L.l = L.l * (1 - fold) + fold;
+    L.out = 0.06 * fold;
+  }
+  const chew = down * Math.max(0, Math.min(1, 0.6 + Math.sin(t * 0.13) * 2));
+  p.jaw = Math.max(p.jaw * (1 - down), chew * (0.5 + 0.5 * Math.sin(t * 6)) * 0.13);
+  p.headYaw += chew * 0.03 * Math.sin(t * 6);
 }
 
 /** Scrapes the snow off the lichen with one front foot, a few strokes at a time. */

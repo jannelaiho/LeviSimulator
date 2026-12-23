@@ -26,6 +26,7 @@ type Rect = Pick<Room, "x0" | "x1" | "z0" | "z1">;
 const WALL_T = 0.12;
 const LINING_T = 0.02;
 const POST_W = 0.08;
+import { flameMesh } from "../world/flame";
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
 import { PANEL, LOG_COURSE, type Finish } from "./surfaces";
 import type { BuiltInterior, SwingDoor } from "./buildTypes";
@@ -1661,6 +1662,32 @@ function laserBeam(): THREE.BufferGeometry {
 }
 VENUE_PROPS.lasers = lasers;
 
+/** Always the same number of lamps, lit or not: the number is part of every shader. */
+function lamps(root: THREE.Group, plan: InteriorLayout["lights"]): BuiltInterior["lights"] {
+  const lights: BuiltInterior["lights"] = [];
+  for (let i = 0; i < ROOM_LIGHTS; i++) {
+    const d = plan[i];
+    const L = new THREE.PointLight(d?.color ?? "#ffffff", d ? d.i : 0, d?.dist ?? 1, 1.2);
+    if (d) L.position.set(d.x, d.y, d.z);
+    root.add(L);
+    lights.push({ light: L, base: d ? d.i : 0, fx: d?.fx, color: new THREE.Color(d?.color ?? "#fff"), phase: i * 1.7 });
+  }
+  return lights;
+}
+
+/** One small piece of everything that many rooms are made of, to build their shaders before the first door. Never dispose of it: three drops a shader with its last material. */
+export function roomSample(): THREE.Group {
+  const root = new THREE.Group();
+  const bag = new GeoBag();
+  for (const kind of ["solid", "glow", "glass", "shade"] as const) bag.box(0, 0, 0, 1, 1, 1, "#ffffff", kind);
+  root.add(bag.build(mats()), flameMesh(1, 1));
+  const c = { root, textures: [], materials: [], geos: [] };
+  for (const additive of [false, true]) plane(c, new THREE.Texture(), 0, 0, 0, 0, 1, 1, { additive });
+  lamps(root, []);
+  root.add(new THREE.HemisphereLight());
+  return root;
+}
+
 export function buildInterior(plan: InteriorLayout): BuiltInterior {
   const lay = artValue("roomPlan", plan);
   const root = new THREE.Group();
@@ -1689,14 +1716,7 @@ export function buildInterior(plan: InteriorLayout): BuiltInterior {
   root.add(c.b.build(mats()));
   const doors = swingDoors(c);
 
-  const lights: BuiltInterior["lights"] = [];
-  for (let i = 0; i < ROOM_LIGHTS; i++) {
-    const d = lay.lights[i];
-    const L = new THREE.PointLight(d?.color ?? "#ffffff", d ? d.i : 0, d?.dist ?? 1, 1.2);
-    if (d) L.position.set(d.x, d.y, d.z);
-    root.add(L);
-    lights.push({ light: L, base: d ? d.i : 0, fx: d?.fx, color: new THREE.Color(d?.color ?? "#fff"), phase: i * 1.7 });
-  }
+  const lights = lamps(root, lay.lights);
   const hemi = new THREE.HemisphereLight(lay.hemi.sky, lay.hemi.ground, lay.hemi.i);
   root.add(hemi);
   return {

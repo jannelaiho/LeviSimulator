@@ -18,6 +18,7 @@ export default defineFeature("interiors", {
       parent: ctx.app,
       outdoorBubbles: ctx.npcs.bubbles,
       playerLook: () => coatLook(ctx.avatar.look),
+      warm: (scene) => ctx.gfx.warm(scene, ctx.camera),
       hooks: {
         push: (c) => ctx.push(c),
         toast: (text, kind = "info") => ctx.toast(text, kind),

@@ -484,6 +484,11 @@ const STATION_MARGIN = 2.5;
 
 export function stationBuildingIds(f: WorldFeatures): Set<string> {
   const out = new Set<string>();
+  const extents = f.buildings.map(({ points: [first, ...rest] }) => {
+    let r = 0;
+    for (const [x, z] of rest) r = Math.max(r, Math.hypot(x - first[0], z - first[1]));
+    return r;
+  });
   for (const l of f.lifts) {
     const shape = l.points.length > 1 ? stationShape(l.type, specFor(l.type)) : undefined;
     if (!shape) continue;
@@ -495,10 +500,14 @@ export function stationBuildingIds(f: WorldFeatures): Set<string> {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const ux = (b[0] - a[0]) / len,
         uz = (b[1] - a[1]) / len;
-      for (const bd of f.buildings) {
+      const hl = shape.half + STATION_MARGIN,
+        hw = shape.width / 2 + STATION_MARGIN,
+        reach = Math.hypot(hl, hw) + 1;
+      for (let i = 0; i < f.buildings.length; i++) {
+        const bd = f.buildings[i];
         if (bd.venueId || out.has(bd.id)) continue;
-        const hl = shape.half + STATION_MARGIN,
-          hw = shape.width / 2 + STATION_MARGIN;
+        const [cx, cz] = bd.points[0];
+        if (Math.hypot(cx - a[0], cz - a[1]) > extents[i] + reach) continue;
         let hit = bd.points.some(([x, z]) => {
           const rx = x - a[0],
             rz = z - a[1];

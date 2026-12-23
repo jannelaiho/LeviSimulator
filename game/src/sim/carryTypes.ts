@@ -22,6 +22,8 @@ export interface CarryState {
   coughSeq: number;
   spillSeq: number;
   fly: { seq: number; id: number; x: number; y: number; z: number } | null;
+  /** The ground item last put down by hand. */
+  put?: number;
   spillCd: number;
   emptyT: number;
   bum?: import("./bumTypes").BumState;

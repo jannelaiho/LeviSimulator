@@ -1,9 +1,14 @@
-import { VESSEL, type ActKind, type Vessel } from "./proto";
+import { bends, VESSEL, type ActKind, type Vessel } from "./proto";
 
 export const GIVE_S = 1.0;
 export const TAKE_S = 1.05;
 export const RELEASE_AT = 0.55;
 export const GRIP_AT = 0.48;
+export const BEND_S = 0.95;
+/** The hand is at the ground: what lies there comes along from now on, or stays. */
+export const BEND_GRIP_S = 0.4;
+export const BEND_SPEED_MAX = 1.2;
+export const BEND_BELOW_M = 0.45;
 export const STOW_AT = 0.9;
 export const OFFER_MAX_S = 10;
 export const QUEUE_MAX = 3;
@@ -29,6 +34,7 @@ const BITES: Partial<Record<Vessel, number>> = { [VESSEL.bun]: 2, [VESSEL.sausag
 export function actDur(kind: ActKind | "offer", v: Vessel): number {
   if (kind === "give") return GIVE_S;
   if (kind === "take") return TAKE_S;
+  if (bends(kind)) return BEND_S;
   if (kind === "light") return 1.15;
   if (kind === "offer") return OFFER_MAX_S;
   if (kind === "eat") return EAT_S[v] ?? 2.0;
@@ -135,9 +141,17 @@ export function consumeKind(item: string): "eat" | "drink" | null {
 export function heldAt(kind: ActKind | "offer", at: number, dur: number, pocket: boolean): boolean {
   if (kind === "give") return at < RELEASE_AT * dur;
   if (kind === "take") return at >= GRIP_AT * dur && (!pocket || at < STOW_AT * dur);
+  if (kind === "pickup") return at >= BEND_GRIP_S;
+  if (kind === "putdown") return at < BEND_GRIP_S;
   if (kind === "light") return at < 0.78 * dur;
   return true;
 }
+
+/** A pick-up that puts a weapon in the right hand. */
+export const armsHand = (a: Act): boolean => a.kind === "pickup" && a.vessel === VESSEL.none && !a.pocket;
+export const reachingForWeapon = (a: Act | null): boolean => !!a && armsHand(a) && a.t < BEND_GRIP_S;
+
+export const actPace = (a: Act | null, speed: number): number => (a && bends(a.kind) && speed > BEND_SPEED_MAX ? 3 : 1);
 
 export interface GateIn {
   mode: string;
@@ -185,7 +199,7 @@ export class ActQueue {
   readonly wait: Act[] = [];
 
   push(a: Act): Act | null {
-    const handOver = a.kind === "give" || a.kind === "take" || a.kind === "offer" || a.kind === "light";
+    const handOver = a.kind === "give" || a.kind === "take" || a.kind === "offer" || a.kind === "light" || bends(a.kind);
     if (!this.cur || handOver) {
       if (handOver) this.wait.length = 0;
       this.cur = a;

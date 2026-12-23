@@ -7,11 +7,17 @@ const out = await build({
       `export * from "./src/hands/proto.ts";`,
       `export { handPose, clearHeld } from "./src/hands/pose.ts";`,
       `export { startNpcHand, stepNpcHands, npcHandPose, npcHandCount } from "./src/hands/npcActs.ts";`,
-      `export { validQuest } from "./src/net/protocol.ts";`,
+      `export { validQuest, SERVER_FX, FX_BEND } from "./src/net/protocol.ts";`,
+      `export { LocalHands } from "./src/hands/local.ts";`,
+      `export { RemoteHands } from "./src/hands/remote.ts";`,
+      `export { cueBend, cueHand, handCue } from "./src/hands/cue.ts";`,
+      `export { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "./src/npc/skeleton.ts";`,
+      `export { newPose } from "./src/npc/rig.ts";`,
+      `export { Vector3 } from "three";`,
       `export { ITEMS } from "./src/sim/items.ts";`,
       `export { POCKET } from "./src/loot/defs.ts";`,
       `export { GiveNet } from "./src/social/give.ts";`,
-      `export { noteHand, HAND_RING } from "./src/sim/carry.ts";`,
+      `export { applyCarryCommand, noteHand, HAND_RING } from "./src/sim/carry.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -374,12 +380,124 @@ ok(
     !validHands("pass", [1.5, 1, 0, 0], walk),
   "new server: malformed ones refused",
 );
+{
+  const down = handsToWire({ act: "putdown", vessel: VESSEL.glass, face: 1, pocket: false });
+  const up = handsToWire({ act: "pickup", vessel: VESSEL.none, face: 1, pocket: false });
+  ok(validHands("pass", down, walk) && validHands("pass", up, walk) && handsFromWire("pass", down).act === "putdown", "picking up and putting down round trip");
+  ok(
+    !validHands("pass", down, inside) &&
+      !validHands("pass", [6, VESSEL.rocket, 0, 0], walk) &&
+      !validHands("pass", [7, VESSEL.glass, 0, 1], walk) &&
+      validHands("pass", [6, 0, 0, 1], walk),
+    "and only on foot, with a glass or nothing",
+  );
+  ok(M.SERVER_FX & M.FX_BEND, "the server announces that it takes them");
+}
+{
+  const cues = [];
+  const player = { mode: "walk", bench: null, speed: 0, grounded: true, x: 0, y: 0, z: 0, yaw: 0 };
+  const state = { player, carry: null, interior: null };
+  const right = { cup: false, weapon: false };
+  let known = false;
+  const local = new M.LocalHands({
+    getState: () => state,
+    bodies: () => [],
+    rightHand: (o) => Object.assign(o, right),
+    fight: (o) => Object.assign(o, { swing: false, down: false }),
+    roomAnim: () => "",
+    send: (d) => cues.push(d),
+    sendsBends: () => known,
+  });
+  M.handCue.fn = (c) => local.cue(c);
+  const at = { x: 0, y: 0, z: -0.6 };
+  ok(M.cueBend("pickup", "beer", at, "glass") && cues.length === 0, "an older server is not sent a move it does not know");
+  known = true;
+  local.update(0, false);
+  local.q.clear();
+  const put = M.cueBend("putdown", "beer", at, "glass");
+  ok(cues.length === 1 && cues[0][0] === ACT.putdown, "a newer one is");
+  local.update(M.BEND_GRIP_S - 0.05, false);
+  local.update(1, true);
+  ok(!put(), "nothing changes place before the hand is there, nor in a pause");
+  local.update(0.1, false);
+  ok(put(), "then it does");
+  local.q.clear();
+  const cut = M.cueBend("putdown", "beer", at, "glass");
+  local.q.clear();
+  ok(cut(), "a bend cut short leaves the thing where it belongs");
+  right.weapon = true;
+  M.cueBend("pickup", "wallet", at, "pocket");
+  ok(local.q.cur.side === -1 && !local.reachingForWeapon, "with a weapon in hand the other hand takes a wallet, and the weapon stays");
+  local.q.clear();
+  M.cueBend("pickup", "axe", at, "weapon");
+  ok(local.q.cur.side === 1 && local.reachingForWeapon, "a new weapon comes up in the hand that will hold it");
+  right.weapon = false;
+  M.cueBend("pickup", "wallet", at, "pocket");
+  ok(local.q.cur.side === -1, "and what comes right after it goes in the other hand");
+  right.weapon = false;
+  local.q.clear();
+  ok(!M.cueBend("pickup", "beer", { x: 0, y: 1, z: -0.6 }, "glass"), "nobody kneels for what lies high up");
+  M.cueHand({ kind: "eat", item: "makkara" });
+  const eating = local.q.cur;
+  ok(!M.cueBend("pickup", "beer", at, "glass") && local.q.cur === eating, "a bite is not cut off");
+  local.q.clear();
+  player.speed = 3;
+  ok(!M.cueBend("pickup", "beer", at, "glass") && !local.q.cur, "nobody bends down at a walk");
+  player.speed = 0;
+  player.mode = "ski";
+  ok(!M.cueBend("pickup", "beer", at, "glass"), "nor on skis");
+  M.handCue.fn = null;
+}
+{
+  const remote = new M.RemoteHands();
+  const gate = { mode: "walk", speed: 0, grounded: true, fighting: false, down: false, busy: false, yaw: 0, turn: true, armed: false, cup: false };
+  const side = (pocket, armed) => {
+    remote.announced(1, { act: "pickup", vessel: VESSEL.none, face: 0, pocket });
+    gate.armed = armed;
+    const p = M.newPose();
+    remote.pose(1, p, gate);
+    return remote.map.get(1).q.cur.side;
+  };
+  ok(side(false, false) === 1 && side(false, true) === 1 && remote.reachingForWeapon(1), "a friend's arm stays the same when the weapon arrives mid-bend");
+  ok(side(true, true) === -1 && !remote.reachingForWeapon(1), "and a friend with a weapon pockets things with the other hand");
+}
+{
+  const s = { player: { mode: "walk", x: 0, y: 0, z: 0, yaw: 0 }, stats: {}, time: 0, events: [], carry: null, interior: null };
+  M.noteHand(s, "take", "beer");
+  s.carry.hand = { item: "beer", sips: 2, total: 4 };
+  const world = { heightAt: () => 0 };
+  M.applyCarryCommand(s, { a: "drop", put: true }, world);
+  const put = s.carry.put;
+  M.applyCarryCommand(s, { a: "tossLand", item: "beer", x: 0.5, y: 0, z: 0, yaw: 0, total: 4 }, world);
+  ok(put === s.carry.ground[0].id && s.carry.put === put && s.carry.ground.length === 2, "a thrown glass that lands close by was not put down by hand");
+}
+{
+  const hand = new M.Vector3();
+  const body = M.newBodyFrame();
+  const arm = M.newArmFrame();
+  for (const side of [1, -1]) {
+    const reach = (t) => {
+      const a = newAct("pickup", VESSEL.glass);
+      a.t = t;
+      a.side = side;
+      const p = M.newPose();
+      handPose(p, a, { yaw: 0, turn: true });
+      M.placeFigure(body, 0, 0, 0, 0, p, null);
+      M.placeArm(arm, body.torso, p, side < 0, 1);
+      return { y: hand.set(0, -M.FARM, 0).applyMatrix4(arm.fore).y, z: hand.z, held: p.held };
+    };
+    const low = reach(M.BEND_GRIP_S);
+    ok(low.y > 0.05 && low.y < 0.25 && low.z < -0.3, `the ${side < 0 ? "left" : "right"} hand reaches the ground in front (${low.y.toFixed(2)} m up)`);
+    ok(reach(0.2).held === 0 && low.held === VESSEL.glass, "and the glass is in it only from there on");
+    ok(Math.abs(reach(0).y - reach(M.BEND_S).y) < 0.02, "starts and ends upright");
+  }
+}
 // new client -> old server: the generic quest check alone relays it unchanged
 const vq = validQuest("pass", HANDS_QID, w);
 ok(!!vq && vq.qid === HANDS_QID && JSON.stringify(vq.data) === JSON.stringify(w), "old server: relays it as a plain quest message");
 // old server relays junk too: the new client drops what it cannot read
 ok(
-  handsFromWire("pass", [7, 1, 0, 0]) === null && handsFromWire("pass", [1, 40, 0, 0]) === null && handsFromWire("open", w) === null,
+  handsFromWire("pass", [8, 1, 0, 0]) === null && handsFromWire("pass", [1, 40, 0, 0]) === null && handsFromWire("open", w) === null,
   "new client: ignores what it does not know",
 );
 // old client <- new client: an unknown quest id falls through its handlers (the give relay ignores it, nothing else reads it)

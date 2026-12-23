@@ -24,6 +24,8 @@ export const ROUNDS = 2;
 export const OUT_S = 4;
 export const CAP_PTS = 3;
 export const RESULT_S = 8;
+/** a hit in the last second may still be on its way from a friend */
+const SETTLE_MS = 1200;
 
 export interface Spot {
   id: number;
@@ -762,7 +764,7 @@ export class Fight {
       }
       if (m.dirty || now - m.replayT > 250) this.replay(m, now);
       this.spawnThrows(m, now);
-      if (ph === "result" && !m.ended) {
+      if (ph === "result" && !m.ended && now - this.endT(m) >= SETTLE_MS) {
         m.ended = true;
         this.replay(m, now);
         this.stats.ended++;

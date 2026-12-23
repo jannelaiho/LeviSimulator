@@ -167,6 +167,22 @@ const start = () => {
 
 {
   const [a, b] = start();
+  const said = [];
+  for (const p of [a, b]) p.fight.onResult = (m) => said.push(m.score.join());
+  const end = a.fight.endT(only(a));
+  now = end - 400;
+  run(0.3);
+  const late = Math.round(now);
+  a.fight.playerHit(only(a), b.id, a.id, -1, false, late);
+  run(0.6);
+  ok(now > end && said.length === 0, "the result waits a moment for a hit still on its way");
+  b.fight.playerHit(only(b), b.id, a.id, -1, false, late);
+  run(1.5);
+  ok(said.length === 2 && said[0] === said[1], "so both friends are told the same score");
+  fresh();
+}
+{
+  const [a, b] = start();
   ok(agree(a, b) && only(a).hits.size === 2, "two players see one score");
   const before = only(a).score.slice();
   quit(b);

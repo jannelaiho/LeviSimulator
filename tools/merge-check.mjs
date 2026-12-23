@@ -55,7 +55,7 @@ const readerOf = (file) => {
 };
 
 const FOR_ALL_CODE =
-  /^\.nvmrc$|^game\/public\/|^(?:game\/src|places)\/(?!.*\.(?:ts|css|md)$)|^game\/(?:worker\/|places\/)?(?:tsconfig[\w.]*|package|package-lock|biome)\.json$|^game\/[^/]+\.(?:jsonc|ts|mjs)$|^game\/tests\/(?:unit|helpers\/(?:shortStacks|ordinaryDay))\.mjs$/;
+  /^\.nvmrc$|^game\/public\/|^(?:game\/src|places)\/(?!.*\.(?:ts|css|md)$)|^game\/(?:worker\/|places\/)?(?:tsconfig[\w.]*|package|package-lock|biome)\.json$|^game\/[^/]+\.(?:jsonc|ts|mjs)$|^game\/tests\/(?:unit|helpers\/(?:shortStacks|ordinaryDay|villageRun|fingerprint))\.mjs$/;
 const TESTING = /^game\/tests\//;
 
 /**

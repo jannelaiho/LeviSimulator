@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -56,13 +57,72 @@ const run = (f) =>
     });
   });
 
-const results = new Array(files.length);
+// the tests that only read the built village take turns in one process, which builds it once
+const runTogether = (group) =>
+  new Promise((finish) => {
+    const waiting = [...group];
+    const done = [];
+    let out = "";
+    let t0 = Date.now();
+    let timer;
+    let built = false;
+    let ended = false;
+    const p = spawn(process.execPath, [...preload, path.join(dir, "helpers", "villageRun.mjs"), ...group.map((f) => path.join(dir, f))], {
+      cwd: path.join(dir, ".."),
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
+    });
+    const settle = (code) => {
+      done.push({ f: waiting.shift(), code, out, s: (Date.now() - t0) / 1000 });
+      out = "";
+      t0 = Date.now();
+    };
+    const watch = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        out += `FAIL still running after ${LIMIT_MS / 1000} s: stopped\n`;
+        p.kill("SIGKILL");
+      }, LIMIT_MS);
+    };
+    watch();
+    p.stdout.on("data", (d) => (out += d));
+    p.stderr.on("data", (d) => (out += d));
+    p.on("message", (m) => {
+      built ||= m.built === true;
+      ended ||= m.ended === true;
+      if (m.out !== undefined) out += m.out;
+      if (m.done === undefined) return;
+      settle(m.code);
+      watch();
+    });
+    // the last messages can arrive after the process has closed
+    const messagesRead = once(p, "disconnect");
+    p.on("close", async (code, signal) => {
+      await messagesRead;
+      clearTimeout(timer);
+      if (!built) {
+        const why = `${out}FAIL not run: the shared village was not built\n`;
+        while (waiting.length) {
+          out = why;
+          settle(code || 1);
+        }
+      }
+      if (waiting.length && !ended) {
+        out += `FAIL not finished: its process ended (${signal ?? `exit ${code}`})\n`;
+        settle(code || 1);
+      }
+      // a test that crashed, changed the village or left something running ends the process: the rest get a new one
+      finish(waiting.length ? [...done, ...(await runTogether(waiting))] : done);
+    });
+  });
+const readsVillage = files.filter((f) => /^(?:import|const) \{ readVillage \}/m.test(fs.readFileSync(path.join(dir, f), "utf8"))).sort();
+const together = readsVillage.length > 1 ? readsVillage : [];
+const tasks = files.filter((f) => !together.includes(f)).map((f) => async () => [await run(f)]);
+if (together.length) tasks.unshift(() => runTogether(together));
+
+const results = [];
 let next = 0;
 const worker = async () => {
-  while (next < files.length) {
-    const i = next++;
-    results[i] = await run(files[i]);
-  }
+  while (next < tasks.length) results.push(...(await tasks[next++]()));
 };
 const t0 = Date.now();
 await Promise.all(Array.from({ length: jobs }, worker));

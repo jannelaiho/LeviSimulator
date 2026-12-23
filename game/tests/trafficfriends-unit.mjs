@@ -39,6 +39,9 @@ const ok = (c, m) => {
 };
 const DT = 1 / 30;
 const T0 = 1_765_000_000;
+// a season with full traffic and blizzards, on whatever date this runs
+M.wx.season = M.seasonAt(T0 * 1000);
+M.sunDay.sun = null;
 const env = { level: () => 1, speed: () => 1 };
 const worldOf = (roads) => ({ features: { roads, lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true });
 
@@ -192,9 +195,6 @@ const player = (world, px, pz, clock) => {
   const roads = JSON.parse(readFileSync(`${ROOT}public/world/features.json`, "utf8")).roads;
   const world = worldOf(roads);
   const secondsAt = (minutes) => (minutes - M.worldMinutes(0)) / M.TIME_SCALE;
-  // a season with blizzards, on whatever date this runs
-  M.wx.season = M.seasonAt(T0 * 1000);
-  M.sunDay.sun = null;
   const firstDay = Math.floor(M.worldMinutes(T0 * 1000) / 1440) + 1;
   const storms = Array.from({ length: 200 }, (_, k) => M.eventOfDay(firstDay + k, M.wx.season.id)).filter((e) => e?.kind === "blizzard");
   const moments = {
@@ -204,25 +204,28 @@ const player = (world, px, pz, clock) => {
   };
   for (const [name, joinedAt] of Object.entries(moments)) {
     let t = joinedAt - 60;
-    const join = () => {
+    const join = (daysBehind) => {
       const p = player(world, -1450, -2200, null);
       const state = { player: { x: -1450, z: -2200 }, clockShared: true };
       const net = { client: { isOnline: true }, remotes: { serverNow: () => t * 1000, clockKnown: () => true, map: new Map() } };
       mountFeature(M.trafficShare, state, { own: { npcs: { traffic: p.traffic } }, handles: { net } });
-      return () => {
-        state.time = M.worldMinutes(t * 1000);
+      const step = () => {
+        state.time = M.worldMinutes(t * 1000) - daysBehind * 1440;
         p.step();
         return p.traffic.fleet.slots;
       };
+      return { step, gameAt: p.traffic.gameAt };
     };
-    const early = join();
-    early();
+    const early = join(0);
+    early.step();
     t = joinedAt;
-    const late = join();
-    const was = early();
-    const now = late();
+    const late = join(5);
+    const was = early.step();
+    const now = late.step();
     const differ = was.filter((sl, k) => sl.on !== now[k].on || (sl.on && Math.abs(sl.vs - now[k].vs) > 1e-9));
     ok(differ.length === 0, `a friend who joins ${name} has the same cars at the same speeds (${differ.length} of ${was.length} differ)`);
+    const off = Math.abs(late.gameAt(joinedAt - 60) - M.worldMinutes((joinedAt - 60) * 1000));
+    ok(off < 0.01, `and reads the hour and weather of a trip from when it began (${off.toFixed(2)} min off)`);
   }
 }
 

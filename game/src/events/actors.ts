@@ -1,4 +1,5 @@
 import { IDLE_CHAT, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, stridePhase, walkPose } from "../npc/anim";
+import { shovelPose } from "../player/shovelPose";
 import { lodFor, unseen, type Body, type Ctx } from "../npc/common";
 import type { Brawl } from "../npc/fight";
 import { makeLook, type Outfit } from "../npc/look";
@@ -111,17 +112,7 @@ function actPose(pose: Pose, a: Actor, t: number, gsp: number): void {
     }
     case "shovel": {
       idlePose(pose, t, 0, a.seed);
-      const ph = (t * 0.7 + a.seed) % 1;
-      const s = ph < 0.55 ? ph / 0.55 : 1 - (ph - 0.55) / 0.45;
-      pose.shovel = true;
-      pose.torsoPitch = 0.65 - s * 0.5;
-      pose.torsoYaw = s * 0.7;
-      pose.kneeL = pose.kneeR = 0.45 - s * 0.3;
-      pose.shR = 0.7 + s * 0.5;
-      pose.elbowR = 0.5;
-      pose.poleR = -1.2 + s * 0.4;
-      pose.shL = 0.95 + s * 0.4;
-      pose.elbowL = 0.9;
+      shovelPose(pose, (t * 0.7 + a.seed) % 1, a.look.scale, a.look.bulk);
       break;
     }
     case "phone":

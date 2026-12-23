@@ -414,6 +414,8 @@ class UpdFrame {
   mounted: number | null = null;
   fallen = false;
   fightOn = false;
+  /** a throw, a drink from the shot-ski or a sled's rope has the arms */
+  armsUsed = false;
   equipmentActive = false;
 }
 
@@ -952,8 +954,12 @@ export class RemotePlayer {
   private poseFeatures(fr: UpdFrame): void {
     const { s, mode, flags, time, dt, world, y, drunk } = fr;
     const tp = this.target;
+    fr.armsUsed = false;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
-    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) fr.rate = 14;
+    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) {
+      fr.rate = 14;
+      fr.armsUsed = true;
+    }
     const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null;
     fr.mounted = mounted;
     if (mounted != null) fr.rate = mounted;
@@ -963,7 +969,10 @@ export class RemotePlayer {
     }
     if (s.veh === 0 && !s.interior && (mode === "ski" || mode === "walk")) {
       const sr = remoteSled.pose?.(this.id, s, mode, (flags & F.down) !== 0, tp, y, time, dt) ?? null;
-      if (sr != null) fr.rate = sr;
+      if (sr != null) {
+        fr.rate = sr;
+        fr.armsUsed = true;
+      }
     }
   }
 
@@ -1040,7 +1049,10 @@ export class RemotePlayer {
       fr.rate = 24;
     }
     const tr = remoteToss.pose?.(this.id, tp);
-    if (tr != null) fr.rate = tr;
+    if (tr != null) {
+      fr.rate = tr;
+      fr.armsUsed = true;
+    }
   }
 
   private poseHands(fr: UpdFrame): void {
@@ -1066,7 +1078,7 @@ export class RemotePlayer {
       const hr = remoteHands.pose(this.id, tp, g);
       if (hr != null) fr.rate = Math.max(fr.rate, hr);
     }
-    const handsFree = !fr.fallen && !fr.fightOn && !fr.armed && !throwing && !climbing && fr.mounted == null;
+    const handsFree = !fr.fallen && !fr.fightOn && !fr.armsUsed && !fr.armed && !throwing && !climbing && fr.mounted == null;
     const load = mode === "walk" && handsFree && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
     if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
     const equipmentActive = this.equipmentT < 1;

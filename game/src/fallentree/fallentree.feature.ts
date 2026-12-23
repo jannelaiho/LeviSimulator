@@ -18,7 +18,7 @@ import { cutAt, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, SAW_STAND, sawPose, sawSlide 
 import type { Pose } from "../npc/rig";
 import type { Avatar } from "../player/avatar";
 import { emoteToBits, remoteEmoteFor } from "../player/emotes";
-import { inFight, standFree } from "../player/workSpot";
+import { standFree } from "../player/workSpot";
 import { worldShift } from "../net/worldClock";
 
 declare module "../sim/deeds" {
@@ -414,11 +414,11 @@ export default defineFeature("fallenTree", {
     });
     const { avatar } = ctx;
     const prevEmote = avatar.emote;
-    avatar.emote = (t, mode, time) => prevEmote?.(t, mode, time) ?? (inFight(avatar) ? null : tree.pose(t, ctx.state(), time, avatar.look));
+    avatar.emote = (t, mode, time) => prevEmote?.(t, mode, time) ?? (avatar.armsUsed ? null : tree.pose(t, ctx.state(), time, avatar.look));
     const prevBits = net.emoteBits;
     net.emoteBits = () => {
       const other = prevBits?.() ?? 0;
-      const id = other || inFight(avatar) ? 0 : tree.emote(ctx.state());
+      const id = other || avatar.armsUsed ? 0 : tree.emote(ctx.state());
       return id ? emoteToBits(id) : other;
     };
     const findTree = (now: number): Happening | null => events.rules.active(now, "tree");

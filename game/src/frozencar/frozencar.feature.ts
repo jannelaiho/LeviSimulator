@@ -33,7 +33,7 @@ import {
 import { pick } from "../math.ts";
 import { emoteToBits } from "../player/emotes";
 import type { Avatar } from "../player/avatar";
-import { inFight, standFree } from "../player/workSpot";
+import { standFree } from "../player/workSpot";
 import { PUSH_EMOTE, pushPose, pushSpot } from "./pose";
 
 declare module "../features/context" {
@@ -296,10 +296,10 @@ export default defineFeature("frozencar", {
     });
     const { avatar } = ctx;
     const prevEmote = avatar.emote;
-    avatar.emote = (t, mode, time) => prevEmote?.(t, mode, time) ?? (inFight(avatar) ? null : fc.pose(t, ctx.state(), time, avatar.look));
+    avatar.emote = (t, mode, time) => prevEmote?.(t, mode, time) ?? (avatar.armsUsed ? null : fc.pose(t, ctx.state(), time, avatar.look));
     const net = ctx.get("net");
     const prevBits = net.emoteBits;
-    net.emoteBits = () => prevBits?.() || (fc.leaning(ctx.state()) && !inFight(avatar) ? emoteToBits(PUSH_EMOTE) : 0);
+    net.emoteBits = () => prevBits?.() || (fc.leaning(ctx.state()) && !avatar.armsUsed ? emoteToBits(PUSH_EMOTE) : 0);
     ctx.onFrame("player", (f) => fc.update(f.dt, f.state, f.paused || !f.playing));
     ctx.debug("frozencar", fc);
     ctx.onDispose(fc.dispose);

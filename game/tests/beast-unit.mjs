@@ -102,7 +102,7 @@ const wild = (kind) => {
 };
 for (const [kind, posed, stride, speeds] of [
   ["reindeer", (p, v, phase) => M.deerPose(p, { phase, v, time: 1, seed: 0, graze: 0 }), (v) => v / M.strideHz(v), [0.5, 0.9, 1.6, 3.4, 6.5, 11]],
-  ["husky", (p, v, strides) => M.huskyPose(p, { ...M.newDogMood(), strides, v }), M.huskyStride, [0.8, 1.5, 3, 5, 8]],
+  ["husky", (p, v, strides) => M.huskyPose(p, { ...M.newDogMood(), strides, v }), M.huskyStride, [0.4, 0.8, 1.5, 3, 5, 8]],
   [...wild("fox"), [0.8, 2.3, 5, 9]],
   [...wild("hare"), [1.4, 2.5, 5, 10]],
   [...wild("wolverine"), [0.8, 1.6, 4, 6.5]],
@@ -133,6 +133,11 @@ for (const [kind, posed, stride, speeds] of [
       `${kind} at ${v} m/s: its planted feet move with the ground (${front.toFixed(2)} front, ${hind.toFixed(2)} hind)`,
     );
   }
+}
+
+for (let i = 0; i < 20; i++) {
+  const slow = M.huskyPose(M.newDogPose(), { ...M.newDogMood(), strides: i / 20, v: 0.2 });
+  if (slow.legs.some((l) => Math.abs(l.a) > 0.12)) bad++, console.log(`FAIL husky: a team that has all but stopped stands on straight legs (${i})`);
 }
 
 M.solveBeast(deer, M.deerPose(pose, { phase: 0, v: 0, time: 0, seed: 0, graze: 1 }), bones);

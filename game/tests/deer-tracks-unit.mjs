@@ -42,4 +42,11 @@ tracks.begin(DT);
 assert.equal(tracks.at(500, 500, 1, 0.4).v, 0, "one that appears somewhere else starts standing");
 tracks.begin(0);
 assert.equal(tracks.at(500, 501, 1, 0).v, 0, "a paused game moves nobody");
+const santa = new DeerTracks(4);
+let away = null;
+for (let i = 0; i < 12 * 30; i++) {
+  santa.begin(1 / 30);
+  away = santa.at(3 * (i / 30) ** 2, 0, 1, 0);
+}
+assert.ok(away.v > 10, `one that speeds up without end keeps galloping (${away.v})`);
 console.log("PASS reindeer that are only placed walk by how far they moved");

@@ -39,7 +39,7 @@ export class RudolfView {
     const moved = Math.hypot(dx, dz);
     if (moved > JUMP_M) md.v = 0;
     else if (dt > 0) {
-      md.v += (moved / dt - md.v) * Math.min(1, dt * 8);
+      md.v += (moved / dt / SIZE - md.v) * Math.min(1, dt * 8);
       if (moved > 0.01) this.yaw += angDiff(this.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 8);
     }
     md.time += dt;

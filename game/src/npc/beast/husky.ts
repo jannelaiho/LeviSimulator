@@ -49,7 +49,7 @@ export const huskyWears = (i: number, harness: boolean, panting: boolean): numbe
 export const tugClip = (out: Vector3): Vector3 => out.set(0, 0.602, 0.29);
 
 /** Metres a dog covers in one stride at this speed. */
-export const huskyStride = (v: number): number => 0.35 + 0.29 * Math.max(0.5, v);
+export const huskyStride = (v: number): number => Math.max(0.02, (0.35 + 0.29 * v) * clamp01(v / 0.8));
 
 export interface DogMood {
   /** Strides run so far. */

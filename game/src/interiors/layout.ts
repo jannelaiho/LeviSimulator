@@ -252,7 +252,7 @@ function barFireside(c: BarCtx): void {
   } else {
     l.prop("sofa", -W / 2 + 0.5, fz, { yaw: -H_PI, w: 2.6, c: "#6a1a4a" });
     l.solid(-W / 2 + 0.5, fz, 0.8, 2.6);
-    for (let i = 0; i < 3; i++) l.seatNpc(-W / 2 + 0.65, fz - 0.8 + i * 0.8, -H_PI, 0.45, "sofa", 0.15 + i * 0.25, "patron");
+    for (let i = 0; i < 3; i++) l.seats[l.seatNpc(-W / 2 + 0.65, fz - 0.8 + i * 0.8, -H_PI, 0.45, "sofa", 0.15 + i * 0.25, "patron")].legroom = 0.6;
     l.prop("coffeeTable", -W / 2 + 1.6, fz, { w: 0.7, d: 1.2 });
     l.solid(-W / 2 + 1.6, fz, 0.7, 1.2);
     l.prop("songbook", -W / 2 + 1.6, fz - 0.2, { y: 0.45 });
@@ -784,8 +784,7 @@ function hotel(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): I
   l.solid(lx - 0.2, lz, 1.2, 0.7);
   l.prop("sofa", lx - 1.6, lz, { yaw: -H_PI, w: 2.0, c: "#5a3a2a" });
   l.solid(lx - 1.75, lz, 0.6, 2.0);
-  l.seatNpc(lx - 1.45, lz - 0.5, -H_PI, 0.45, "sofa", 0.4, "hotel guest");
-  l.seatNpc(lx - 1.45, lz + 0.5, -H_PI, 0.45, "sofa", 0.7, "hotel guest");
+  for (const s of [-1, 1]) l.seats[l.seatNpc(lx - 1.45, lz + s * 0.5, -H_PI, 0.45, "sofa", s < 0 ? 0.4 : 0.7, "hotel guest")].legroom = 0.65;
   l.prop("armchair", lx, lz - 1.4, { yaw: PI, c: "#6b2f2a" });
   l.prop("fur", lx, lz - 1.4, { yaw: PI, y: 0.45 });
   l.seatNpc(lx, lz - 1.4, PI, 0.45, "armchair", 0.5, "hotel guest");

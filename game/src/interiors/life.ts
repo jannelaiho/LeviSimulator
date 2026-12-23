@@ -327,7 +327,9 @@ function saunaPose(p: Pose, t: number, seed: number, stoop: number, way: number)
 export function sitOn(p: Pose, t: number, seed: number, seat: Seat | null | undefined, drink: boolean, look: Look): Pose {
   const h = (seat?.y ?? 0.46) - (seat?.feet ?? 0);
   sitPose(p, t, seed, h, drink);
-  if (h <= SEAT_H_MAX) benchLegs(p, h, look.scale, 0.5 + 0.5 * Math.sin(t * 0.9 + seed), 0.5 + 0.5 * Math.sin(t * 0.9 + seed + 1.3));
+  const room = (seat?.legroom ?? Infinity) - sitForward(seat?.type);
+  if (h <= SEAT_H_MAX) benchLegs(p, h, look.scale, 0.5 + 0.5 * Math.sin(t * 0.9 + seed), 0.5 + 0.5 * Math.sin(t * 0.9 + seed + 1.3), room);
+  else p.kneeL = p.kneeR = 1.71 + Math.max(0, look.scale - 1) * 1.4;
   const stoop = look.stoop ?? 0;
   if (seat?.lauteet !== undefined && !drink) saunaPose(p, t, seed, stoop, seat.lauteet);
   else {

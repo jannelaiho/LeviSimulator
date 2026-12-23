@@ -59,6 +59,8 @@ export interface Seat {
   feet?: number;
   /** Which way of sitting in the heat this place on a sauna bench has. */
   lauteet?: number;
+  /** Metres from the seat to a low table in front of it, when the feet of tall people would reach into it. */
+  legroom?: number;
 }
 
 export type PointKind =

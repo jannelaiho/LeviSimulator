@@ -188,9 +188,9 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
       l.seat(x, z, yaw, 0.47, "chair");
     }
   l.prop("chair", TX, TZ + TL / 2 + 0.5, { yaw: 0, c: "#2f3a4a" });
-  l.seat(TX, TZ + TL / 2 + 0.5, 0, 0.47, "chair");
+  l.seats[l.seat(TX, TZ + TL / 2 + 0.5, 0, 0.47, "chair")].legroom = 0.77;
   l.prop("chair", TX, TZ - TL / 2 - 0.5, { yaw: PI, c: "#5a2a2a" });
-  l.seat(TX, TZ - TL / 2 - 0.5, PI, 0.47, "chair");
+  l.seats[l.seat(TX, TZ - TL / 2 - 0.5, PI, 0.47, "chair")].legroom = 0.77;
   l.prop("mtScreen", SCREEN.x, SCREEN.z, { yaw: FACE.south, y: SCREEN.y, w: SCREEN.w, h: SCREEN.h });
   l.point("screen", SCREEN.x, -D / 2 + 0.6, 7.5, "Stand-up screen");
   l.prop("sign", SCREEN.x, -D / 2 + 0.07, { y: 3.62, w: 3.2, h: 0.2, s: `${site.title} · max 12 hlö`, c: "#1d2a3a", c2: "#e6e3db", yaw: FACE.south });

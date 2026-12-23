@@ -3,11 +3,13 @@ import type { Pose } from "../npc/rig";
 import { FEAT, type Look } from "../npc/rigTypes";
 import { NECK_Y, newArmFrame, newBodyFrame, placeArm, placeFigure, UARM } from "../npc/skeleton";
 
-/** A drawn person that snow can stick to: another player, as this screen shows them. */
+/** A drawn person that snow can stick to, in the space their snow is put in. */
 export interface Wearer {
   readonly held: { x: number; y: number; z: number; yaw: number };
   readonly drawnPose: Pose;
   readonly renderedLook: Look;
+  /** Seen from their own eyes: the head is not drawn. */
+  readonly headless?: boolean;
 }
 
 /** Where the snow sits, measured from the part of the body it hit. */
@@ -121,4 +123,5 @@ export function placeStuck(m: THREE.Object3D, w: Wearer, s: StuckAt): void {
   frame.decompose(_spare, _turn, _size);
   m.position.copy(s.at).applyMatrix4(frame);
   m.quaternion.copy(_turn).multiply(s.turn);
+  m.visible = !(w.headless && s.part === "head");
 }

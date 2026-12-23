@@ -1,3 +1,4 @@
+import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
 
@@ -7,7 +8,7 @@ globalThis.document.getElementById = () => null;
 globalThis.location.search = "?dailytest";
 const out = await build({
   stdin: {
-    contents: `export { Daily } from "./src/daily/index.ts"; export { TPL_BY_ID, fmtProgress } from "./src/daily/templates.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three";`,
+    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Daily } from "./src/daily/index.ts"; export { TPL_BY_ID, fmtProgress } from "./src/daily/templates.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,9 +18,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { Daily, TPL_BY_ID, fmtProgress, StreakStore, oldStreak, newState, RemotePlayers, Scene } = await import(
-  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
-);
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBody(M);
+const { Daily, TPL_BY_ID, fmtProgress, StreakStore, oldStreak, newState, RemotePlayers, Scene } = M;
 let failures = 0;
 const check = (c, name) => {
   console.log(`${c ? "PASS" : "FAIL"} ${name}`);

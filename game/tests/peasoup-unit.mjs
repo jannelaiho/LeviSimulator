@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
+import { installBody } from "./helpers/body.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { buildArt } from "./helpers/art.mjs";
 
 installBrowserStubs();
 const out = await buildArt({
   contents: `
+export { installBody } from "./src/npc/body/mesh.ts";
 export * from "./src/peasoup/rules.ts";
 export * from "./src/peasoup/sim.ts";
 export { MustardRow } from "./src/peasoup/row.ts";
@@ -23,6 +25,7 @@ export * as L from "./src/jobs/lesson.ts";
 `,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBody(M);
 
 let bad = 0;
 const ok = (c, m) => {

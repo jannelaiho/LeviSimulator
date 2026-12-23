@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { FEAT, type Look } from "./rig";
-import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "./body/cast";
 import type { Rng } from "./rng";
 
@@ -150,7 +149,7 @@ export function makeLook(r: Rng, outfit: Outfit, role?: RoleName | null): Look {
     limb,
     seed: r.next(),
   };
-  const cast = CHARACTER_BODY_ENABLED && role !== null ? castLook(look, outfit, role) : look;
+  const cast = role !== null ? castLook(look, outfit, role) : look;
   return lookTweak ? lookTweak(cast, outfit) : cast;
 }
 

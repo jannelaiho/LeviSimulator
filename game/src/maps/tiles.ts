@@ -3,9 +3,10 @@ import { quality } from "../render/quality";
 import { LOW_END } from "../ui/device";
 import { onPrefs, prefs } from "../ui/prefs";
 import { buildMapData, type MapData } from "./mapData";
-import { PAL, makeRelief, paintTile, setMapNight } from "./mapPaint";
+import { forestCover, HillShade, PAL, makeRelief, paintTile, setMapNight } from "./mapPaint";
 import { pickBand } from "./mapMath";
 import { place } from "../place";
+import { runIdle } from "../idle";
 
 export const BANDS: readonly number[] = [0.25, 0.5, 1, 2, 4, 8];
 export const TILE_PX = 256;
@@ -19,7 +20,8 @@ export class MapTiles {
   readonly data: MapData;
   readonly pr: number;
   private relief: HTMLCanvasElement | null = null;
-  private forest: HTMLImageElement | null = null;
+  private readonly hills: HillShade;
+  private forest: Uint8ClampedArray | null = null;
   private keys = new Int32Array(CAPACITY).fill(-1);
   private used = new Float64Array(CAPACITY);
   private tiles: (HTMLCanvasElement | null)[] = new Array(CAPACITY).fill(null);
@@ -29,12 +31,14 @@ export class MapTiles {
   private visibleBand = -1;
   private visibleComplete = false;
 
-  constructor(private world: World) {
+  constructor(world: World) {
     this.data = buildMapData(world.features, world.meta.size);
     this.pr = Math.min(2, Math.max(1, typeof devicePixelRatio === "number" ? devicePixelRatio : 1));
+    this.hills = new HillShade((x, z) => world.heightAt(x, z), this.data.size);
+    runIdle(() => this.hills.step());
     const img = new Image();
     img.onload = () => {
-      this.forest = img;
+      this.forest = forestCover(img);
       this.relief = null;
       this.keys.fill(-1);
     };
@@ -88,7 +92,7 @@ export class MapTiles {
       cv.width = cv.height = TILE_PX;
       this.tiles[i] = cv;
     }
-    if (!this.relief) this.relief = makeRelief((x, z) => this.world.heightAt(x, z), this.data.size, this.forest);
+    if (!this.relief) this.relief = makeRelief(this.hills, this.forest);
     const mpp = BANDS[band];
     const span = TILE_PX * mpp;
     paintTile(cv.getContext("2d")!, this.data, this.relief, -this.data.half + ix * span, -this.data.half + iz * span, mpp, TILE_PX, this.pr);

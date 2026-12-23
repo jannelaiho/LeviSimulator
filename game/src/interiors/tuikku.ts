@@ -194,10 +194,11 @@ function selfServiceCounter(c: TuikkuLayoutCtx): void {
   l.solid(cx, (cz0 + cz1) / 2, 0.8, cz1 - cz0);
   l.solid((-W / 2 + cx) / 2, cz0 - 0.2, cx + W / 2, 0.4);
   l.prop("tkTrayRail", cx + 0.55, (cz0 + cz1) / 2, { w: cz1 - cz0 - 0.2 });
-  l.prop("hotCase", cx, cz0 + 0.8, { y: 1.0 });
-  l.prop("tkSoup", cx, cz0 + 1.9, { y: 1.0 });
-  l.prop("tkMunkki", cx, cz0 + 3.0, { y: 1.0 });
-  l.prop("pastryCase", cx, cz0 + 4.2, { y: 1.0 });
+  l.prop("hotCase", cx, cz0 + 0.5, { y: 1.0, yaw: H_PI });
+  l.prop("tkSoup", cx, cz0 + 2.45, { y: 1.0 });
+  l.prop("tkMunkki", cx, cz0 + 3.4, { y: 1.0 });
+  l.prop("register", cx, cz0 + 4.03, { y: 1.0, yaw: H_PI });
+  l.prop("pastryCase", cx, cz0 + 4.65, { y: 1.0, yaw: H_PI, w: 0.8 });
   l.prop("coffeeMachine", -W / 2 + 0.4, cz0 + 2.5, { y: 0.9, yaw: FACE.west });
   l.prop("backShelf", -W / 2 + 0.25, (cz0 + cz1) / 2, { w: cz1 - cz0 - 0.4, h: 0.9, yaw: FACE.west });
   l.prop("tkMenuBoard", -W / 2 + 0.07, (cz0 + cz1) / 2, { y: 2.05, yaw: FACE.west, w: 2.8, h: 1.25 });

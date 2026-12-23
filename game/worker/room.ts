@@ -642,7 +642,9 @@ export class Room extends DurableObject<Env> {
     const pk = validParked(m, 1);
     if (!pk) return this.strike(ws, c, 2);
     const a = c.a.s;
-    if (!a || a[11] || Math.hypot(a[0] - pk[1], a[2] - pk[2]) > PARK_RANGE_CM) return;
+    // a driver who got out while the connection was away may be far off or indoors by now
+    const leaves = !(pk[8] & PK.taken) && !!c.a.pk?.includes(pk[0]);
+    if (!leaves && (!a || a[11] || Math.hypot(a[0] - pk[1], a[2] - pk[2]) > PARK_RANGE_CM)) return;
     if (!this.parked.has(pk[0]) && this.parked.size >= PARK_KEEP) {
       let oldK = -1,
         oldT = Infinity;

@@ -687,7 +687,7 @@ export class Net {
   onParkedLeave?: (id: number) => void;
   onParkedAfresh?: (mine: readonly number[]) => void;
   sendParked(p: WireParked): boolean {
-    if (!this.client.isOnline) return false;
+    if (!this.sends) return false;
     return this.client.send(["k", ...p]);
   }
 

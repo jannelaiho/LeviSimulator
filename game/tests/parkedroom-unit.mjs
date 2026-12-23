@@ -9,6 +9,7 @@ export { ParkedSync } from "./src/drive/parkedSync.ts";
 export { propsRegistry } from "./src/world/props.ts";
 export { PK, validParked } from "./src/net/protocol.ts";
 export { applyDriveCommand, driveOf } from "./src/sim/vehicle.ts";
+export { SendClock } from "./src/net/sendRule.ts";
 export { newState } from "./src/sim/state.ts";
 `);
 
@@ -74,24 +75,28 @@ class Game {
   /** what a page that has just loaded knows of the others' cars: nothing */
   load(p) {
     p.net = { client: { isOnline: false }, remotes: { map: new Map() } };
-    p.net.sendParked = (w) => p.net.client.isOnline && (p.game.say(p, ["k", ...w]), true);
+    p.clock = new g.SendClock();
+    p.net.sendParked = (w) => p.net.client.isOnline && (p.game.where(p, true), p.game.say(p, ["k", ...w]), true);
     p.system = { netTaken: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
     p.sync = new g.ParkedSync(p.net, flat, p.system);
+  }
+  /** my position, as the net client sends it with a friend near: on its own, and before a message that the room checks against it */
+  where(p, checked) {
+    const { x, z } = p.s.player;
+    const w = [Math.round(x * 100), 0, Math.round(z * 100), 0, 0, 0, 0, 0, 0, 0, 0, p.s.interior?.id ?? ""];
+    if (p.clock.take(w, now, 0, checked)) this.say(p, ["s", ...w]);
   }
   hear(p, m) {
     if (m[0] === "w") {
       p.net.client.isOnline = true;
+      p.clock.reset();
       p.net.onParkedAfresh(m[1].pk ?? []);
       for (const k of m[1].parked ?? []) p.net.onParked(0, g.validParked(k));
     } else if (m[0] === "K") p.net.onParked(m[1], g.validParked(m, 2));
     else if (m[0] === "l") p.net.onParkedLeave(m[1]);
   }
   say(p, m) {
-    this.said++;
-    if (m[0] === "k") {
-      const c = this.room.conns.get(p.ws);
-      c.a.s = [Math.round(p.s.player.x * 100), 0, Math.round(p.s.player.z * 100), 0, 0, 0, 0, 0, 0, 0, 0, ""];
-    }
+    if (m[0] === "k") this.said++;
     this.room.webSocketMessage(p.ws, JSON.stringify(m));
   }
   join(p) {
@@ -126,6 +131,7 @@ class Game {
       for (const p of this.players) {
         for (const m of p.inbox.splice(0)) this.hear(p, m);
         p.sync.update(p.s, DT);
+        if (p.net.client.isOnline) this.where(p, false);
       }
     }
   }
@@ -207,6 +213,59 @@ for (const reload of [false, true])
     [a, b, c].every((p) => stands(p) === 60),
     `and once both are out it stands in one place for all (${[a, b, c].map(stands)})`,
   );
+}
+
+for (const away of [5, 40])
+  for (const [where, interior, x] of [
+    ["indoors", { id: "v12" }, 60],
+    ["500 m off", null, 560],
+  ]) {
+    const { game, a, b } = await start();
+    game.drop(a);
+    drive(a, 60);
+    g.applyDriveCommand(a.s, { a: "exit" }, flat);
+    a.s.interior = interior;
+    a.s.player.x = x;
+    game.run(away);
+    game.join(a);
+    b.s.player.x = 60;
+    game.run(3);
+    const what = `parked while away for ${away} s, back ${where}`;
+    if (away === 40) {
+      ok(stands(b) === 5, `${what}: at its old place for the friend`);
+      a.s.interior = null;
+      a.s.player.x = 70;
+      game.run(3);
+    }
+    ok(stands(a) === 60 && stands(b) === 60, `${what}: where the driver left it in the end (${stands(a)}, ${stands(b)})`);
+  }
+
+{
+  const { game, a, b } = await start();
+  game.drop(a);
+  a.s = g.newState();
+  a.d = g.driveOf(a.s);
+  a.d.seeded = true;
+  Object.assign(a.s.player, { mode: "walk", x: 2, z: 0 });
+  game.load(a);
+  game.run(5);
+  game.join(a);
+  game.run(3);
+  ok(stands(a) !== null && Math.abs(stands(a) - stands(b)) < 0.1, `a page with a save from before the drive gives the car back (${stands(a)}, ${stands(b)})`);
+}
+
+{
+  const game = new Game();
+  await game.ready;
+  const [a, b, c] = ["Aino", "Boris", "Cilla"].map((n) => game.add(n));
+  game.run(1);
+  enter(a);
+  game.run(DT);
+  enter(c);
+  game.run(1);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(5);
+  ok(stands(c) === "driving" && stands(a) === null && stands(b) === null, "of two who took it at once, the one still in it drives it for all");
 }
 
 {

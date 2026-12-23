@@ -67,6 +67,13 @@ const toasts = [];
 const world = { features: { lifts: [] }, heightAt: () => 0 };
 const { Scene } = await import("three");
 const net = new Net({ scene: new Scene(), world, hudRoot: node(), bubbles: { say() {} }, controls: {}, toast: (t) => toasts.push(t.text) });
+{
+  const told = [];
+  net.onParkedAfresh = (mine) => told.push(`mine ${mine}`);
+  net.onParked = (_id, p) => told.push(`car ${p[0]}`);
+  net.client.h.welcome({ id: 1, nick: "Me", room: "levi", cap: 40, players: [], chat: [], parked: [[7, 0, 0, 0, 0, 0, 0, 0, 0]], pk: [7] });
+  ok(told.slice(-2).join() === "mine 7,car 7", `a welcome forgets who drove what before it tells of the parked cars (${told})`);
+}
 const sent = [];
 net.client.send = (m) => (sent.push(m), true);
 net.client.status = "online";

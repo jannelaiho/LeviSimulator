@@ -5,7 +5,7 @@ import { driveOf } from "../sim/vehicle";
 import { isMoving } from "../sim/vehicleBase";
 import type { Net } from "../net";
 import { senderNear } from "../net/heard";
-import { PK, wireToYaw, yawToWire, type WireParked } from "../net/protocol";
+import { PARK_RANGE_CM, PK, releaseParked, wireToYaw, yawToWire, type WireParked } from "../net/protocol";
 import { propsRegistry } from "../world/props";
 import { PROP_KIND } from "./propKinds";
 import type { DriveSystem } from ".";
@@ -15,6 +15,8 @@ const SEND_MS = 100;
 const WAKE_RANGE = 75;
 /** only from here can a car be taken from the player who drives it */
 const TAKE_OVER_M = 100;
+/** the room knows my new position by then */
+const HEARD_S = 0.5;
 const B = 101;
 
 interface Track {
@@ -26,6 +28,12 @@ interface Track {
   driving?: boolean;
   /** what I last said of it may be unknown to the room, or overruled by now */
   sayAgain?: boolean;
+  /** the room holds it as driven by me, so it hears from anywhere where I left it */
+  held?: boolean;
+  /** where the room last saw a car that it says I drive */
+  roomPose?: WireParked;
+  /** when I was last too far from it, or indoors, for the room to hear of it */
+  awayAt?: number;
 }
 
 const keyOf = (p: WireParked): string => `${p.slice(0, 8).join(",")},${p[8] & ~PK.alarm}`;
@@ -90,7 +98,10 @@ export class ParkedSync {
     if (owner && !this.free(owner, p)) return;
     const t = this.track(p[0]);
     const taken = !!(p[8] & PK.taken);
-    if (t.driving && taken && !owner) return;
+    if (t.driving && taken && !owner) {
+      if (t.held) t.roomPose = p;
+      return;
+    }
     if (t.driving && !taken) t.sayAgain = true;
     t.key = keyOf(p);
     if (taken) {
@@ -125,9 +136,14 @@ export class ParkedSync {
     this.drive.netTaken.clear();
     for (const t of this.tracks.values()) {
       t.owner = undefined;
+      t.roomPose = undefined;
+      t.held = false;
       if (t.driving) t.sayAgain = true;
     }
-    for (const propId of mine) this.track(propId).driving = true;
+    for (const propId of mine) {
+      const t = this.track(propId);
+      t.driving = t.held = true;
+    }
   }
 
   update(s: SimState, dt: number): void {
@@ -147,7 +163,7 @@ export class ParkedSync {
       if (v.propId < 0) continue;
       seen.add(v.propId);
       if (this.mine(v, d.current)) {
-        this.sendTaken(v, v.id === d.current, online);
+        this.sendTaken(v, v.id === d.current, online, s);
         continue;
       }
       const t = this.tracks.get(v.propId);
@@ -175,6 +191,7 @@ export class ParkedSync {
     }
     const p = s.player;
     for (const [propId, t] of this.tracks) {
+      if (t.roomPose && !seen.has(propId)) this.giveBack(t, t.roomPose);
       if (!t.target || seen.has(propId)) continue;
       if (d.taken.includes(propId)) {
         if (!d.vehicles.some((q) => q.propId === propId)) t.target = null;
@@ -196,11 +213,33 @@ export class ParkedSync {
     }
   }
 
-  private sendTaken(v: VehicleState, driving: boolean, online: boolean): void {
+  /** The save this page began with is older than the drive, so nobody has the car. */
+  private giveBack(t: Track, pose: WireParked): void {
+    if (this.tok < 1) return;
+    const free = releaseParked(pose);
+    if (!this.net.sendParked(free)) return;
+    this.tok -= 1;
+    this.stats.sent++;
+    t.driving = t.held = false;
+    t.roomPose = undefined;
+    t.key = keyOf(free);
+    t.target = free;
+  }
+
+  /** The room refuses a parked car from somebody indoors or far from it, unless it holds the car as theirs. */
+  private heardFrom(s: SimState, v: VehicleState): boolean {
+    return !s.interior && Math.hypot(s.player.x - v.x, s.player.z - v.z) * 100 < PARK_RANGE_CM - 1000;
+  }
+
+  private sendTaken(v: VehicleState, driving: boolean, online: boolean, s: SimState): void {
     const t = this.track(v.propId);
     if (!online || this.tok < 1 || this.time - t.sentAt < SEND_MS / 1000) return;
     if (driving === !!t.driving && !(driving && t.sayAgain)) return;
     if (!driving && isMoving(v)) return;
+    if (!driving && !t.held) {
+      if (!this.heardFrom(s, v)) t.awayAt = this.time;
+      if (t.awayAt !== undefined && this.time - t.awayAt < HEARD_S) return;
+    }
     const w = wireOf(v.propId, v);
     w[8] &= ~(PK.moving | PK.alarm);
     if (driving) w[8] |= PK.taken;
@@ -212,6 +251,8 @@ export class ParkedSync {
     t.target = null;
     t.driving = driving;
     t.sayAgain = false;
+    t.held = driving;
+    t.roomPose = undefined;
     t.owner = undefined;
     this.drive.netTaken.delete(v.propId);
   }

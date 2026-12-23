@@ -7,6 +7,7 @@ import { holdDraws } from "./helpers/holdDraws.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 
 export * as play from "./helpers/play.mjs";
+export { thumbs } from "./helpers/thumbs.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const BASE = (process.env.E2E_BASE ?? "http://127.0.0.1:8787").replace(/\/$/, "");
@@ -707,7 +708,7 @@ export const visibleCentre = (page, selector) =>
   }, selector);
 
 // WebKit has no CDP touch input, so the page makes the pointer and touch events, and the click that a still finger ends in
-function syntheticFinger([type, id, p]) {
+export function syntheticFinger([type, id, p]) {
   const POINTER_BASE = 1000;
   if (!window.__e2eFingers) {
     window.__e2eFingers = new Map();

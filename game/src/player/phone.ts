@@ -180,6 +180,8 @@ function selfieMode(interior: unknown, mode: string): boolean {
 /** the app a notification names, by the home tile that shows its number */
 const NEWS_APP: Partial<Record<string, string>> = { friends: "calls", selfie: "feed", scores: "scores", guide: "guide" };
 
+const atEnd = (el: Element | null): boolean => !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+
 export class Phone {
   private el: HTMLDivElement;
   private scr: HTMLDivElement;
@@ -821,6 +823,8 @@ export class Phone {
       : `<div class="ph-card">${online ? "Nobody else online in this room. Forever alone, but with reindeer." : this.o.net.client.trying ? "No connection to the others right now. It is tried again by itself." : this.o.net.client.outdated ? "The game was updated. Reload the page to meet the others again." : "Offline. Turn on “Play online” on the title screen to see friends."}</div>`;
     rows = `<div class="ph-sec">Online · ${online ? fr.length + 1 : 0}</div>` + rows;
     if (!full) {
+      const list = this.scr.querySelector(".ph-body");
+      const follow = atEnd(list);
       const tg = this.scr.querySelector<HTMLElement>(".ph-together");
       if (tg) this.together?.(tg);
       const cl = this.scr.querySelector<HTMLElement>(".ph-calls");
@@ -830,6 +834,7 @@ export class Phone {
         el.innerHTML = rows;
         this.wireFriendRows(fr);
       }
+      if (list && follow) list.scrollTop = list.scrollHeight;
       return;
     }
     const body = this.frame("💬 WhatsSnow", "Click a friend: taxi to them · arrow = direction from where you face");
@@ -876,14 +881,14 @@ export class Phone {
     const log = this.scr.querySelector(".ph-log");
     if (!log) return;
     const body = log.closest(".ph-body");
-    const atEnd = !!body && body.scrollHeight - body.scrollTop - body.clientHeight < 40;
+    const follow = atEnd(body);
     log.innerHTML =
       this.chatLog
         .filter((l) => !l.nick || !this.o.net.mutes.hasName(l.nick))
         .slice(-14)
         .map((l) => `<div class="${l.sys ? "sys" : ""}">${esc(l.text)}</div>`)
         .join("") || `<div class="sys">No messages yet. Say "moi".</div>`;
-    if (body && atEnd) body.scrollTop = body.scrollHeight;
+    if (body && follow) body.scrollTop = body.scrollHeight;
   }
 
   private ping(): void {

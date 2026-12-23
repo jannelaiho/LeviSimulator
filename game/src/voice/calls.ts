@@ -415,7 +415,7 @@ export class CallManager {
           this.members = new Set([id]);
           this.v.linkNow(id);
           this.nicks.set(id, this.nick);
-          this.settleMissed();
+          this.settleMissed(this.nick);
           this.adding = false;
           this.note = "";
           this.startVideo(!again);
@@ -430,6 +430,7 @@ export class CallManager {
           this.keep.rejoined(id);
           if (id === this.asked) this.asked = 0;
           this.nicks.set(id, this.v.net.remotes.map.get(id)?.nick ?? "Someone");
+          this.settleMissed(this.nickOf(id));
           this.say(`${this.nicks.get(id)} joined`);
         }
         return;
@@ -575,10 +576,9 @@ export class CallManager {
     notify({ app: "calls", key: "calls.missed", text: `Missed call from ${this.nick}`, many: (n) => `${n} missed calls` });
   }
 
-  /** they talk with each other now */
-  private settleMissed(): void {
-    if (!this.missedCalls.some((m) => m.nick === this.nick)) return;
-    this.missedCalls = this.missedCalls.filter((m) => m.nick !== this.nick);
+  private settleMissed(nick: string): void {
+    if (!this.missedCalls.some((m) => m.nick === nick)) return;
+    this.missedCalls = this.missedCalls.filter((m) => m.nick !== nick);
     if (!this.missedCalls.length) clearNews("calls");
   }
 

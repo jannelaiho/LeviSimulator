@@ -197,7 +197,6 @@ export class Notifier {
     return k;
   }
 
-  /** What the newest unread news of an app is about. */
   newestItem(app: NotifApp): number | string | undefined {
     let newest: Item | undefined;
     for (const x of this.items) if (x.app === app && x.t >= (newest?.t ?? 0)) newest = x;

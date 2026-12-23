@@ -896,7 +896,6 @@ for (const n of [3, 4, 5]) {
   ok(!k.waiting, "and the call has nobody to wait for");
 }
 
-console.log(bad ? "SOME FAILED" : "ALL OK");
 {
   const v = village("Aino", "Bert", "Cilla");
   const [a, b, c] = v.players;
@@ -960,6 +959,17 @@ console.log(bad ? "SOME FAILED" : "ALL OK");
   a.calls.answer();
   opens();
   ok(b.calls.st === "live" && !box.innerHTML.includes("Aino</b><small"), "it is settled once they talk");
+  b.muted.clear();
+  b.net.remotes.map.delete(7);
+  b.net.remotes.map.set(3, { id: 3, nick: "Cilla" });
+  opens();
+  const listed = box.innerHTML.includes("Cilla</b><small");
+  v.run(12);
+  a.calls.invite(c.id);
+  c.calls.answer();
+  opens();
+  ok(listed && b.calls.livePeers.has(3) && !box.innerHTML.includes("vc-miss"), "and by a friend who joins the group call");
 }
 
+console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

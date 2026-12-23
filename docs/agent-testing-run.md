@@ -25,6 +25,8 @@ Headless browsers are heavy on this game, and several agents may share one machi
 
 **Detached start.** A cloud shell call stops at 600000 ms, and a full `test:pr` can take longer. Start it detached from `game/` and wait for it in the same turn: `nohup npm run test:pr -- --log /tmp/test-pr.log > /tmp/test-pr.out 2>&1 &` (plain `nohup` works on Linux and macOS; `setsid` is Linux only), then block on the log with the wait loop below, as often as it takes. Do not end the turn while it runs.
 
+**Stopping a run.** `npm run test:pr -- --stop`, from `game/` of the same checkout or worktree, ends your run with everything it started (build, Worker, browsers, runner slot). Do not kill the noted process id: that ends only `npm` and leaves the run going.
+
 
 
 **One-off script through the runner.** `tools/run-e2e.sh --script PATH [--gfx low|full]` runs one uncommitted script through the same build, Worker, lock and gate as a listed test, with no header and no change to `tests/`. The script imports the helpers as `../lib.mjs`, like the ones in `tests/` (the runner copies it beside `tests/` for the run and removes the copy). `--tests '<regex>'` instead runs committed scripts whose `// e2e: <name> <low|full>` header name matches. Take pictures with `shot()`: the page switches all box and text shadows off to run faster, so a plain `page.screenshot` shows buttons without them. End it with `check(...)` calls and `await finish(browser)`: a script with no check counts as failed. The runner exports `ONLY`, so a script must not read a variable of that name for itself (every step would be skipped without a word). A plain Playwright script outside the runner stalls at character creation, because the world is built before the page can be used.

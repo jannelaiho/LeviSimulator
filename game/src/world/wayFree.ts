@@ -11,7 +11,6 @@ export function addRoomDoor(x: number, z: number): void {
   roomDoors.push(x, z);
 }
 
-/** Whether a thing of radius `r` would stand in front of a door or where people queue for a lift. */
 export function inTheWay(world: WayWorld, x: number, z: number, r: number): boolean {
   if (world.keepClear.hit(x, z, r)) return true;
   for (let i = 0; i < roomDoors.length; i += 2) if (Math.hypot(roomDoors[i] - x, roomDoors[i + 1] - z) < VENUE_DOOR_R + r) return true;

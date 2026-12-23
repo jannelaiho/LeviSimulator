@@ -205,12 +205,12 @@ const run = (s, w, yaw, secs, each) => {
     return true;
   };
   const w = { ...flat, collide: ring };
-  const drive = (world, forward, secs) => {
+  const drive = (world, forward, secs, yawAt = () => 0) => {
     const s = person(world, 0, 0);
     const un = new M.Unstuck();
     let moved = 0;
     for (let i = 0; i < secs * 60; i++) {
-      const inp = keys(0, forward);
+      const inp = keys(yawAt(i * DT), forward);
       M.step(s, inp, [], world, DT);
       if (un.tick(s, inp, world, DT)) moved++;
     }
@@ -220,6 +220,8 @@ const run = (s, w, yaw, secs, each) => {
   check(free.moved === 1 && Math.hypot(free.p.x, free.p.z) > 1.6, "shut in on every side, pushing puts you on open ground");
   check(drive(w, 1, M.STUCK_AFTER_S - 1).moved === 0, "not before the wait is over");
   check(drive(w, 0, M.STUCK_AFTER_S + 2).moved === 0, "standing still never moves you");
+  pit.r = 1.2;
+  check(drive(w, 1, M.STUCK_AFTER_S + 2, (t) => (Math.floor(t) % 2) * Math.PI).moved === 1, "pacing to and fro in there counts as shut in too");
   const oneWall = { ...flat, collide: (pos, r) => pos.z < -0.5 + r && !!((pos.z = -0.5 + r) || true) };
   check(drive(oneWall, 1, M.STUCK_AFTER_S * 2).moved === 0, "pushing against an ordinary wall never moves you");
 }

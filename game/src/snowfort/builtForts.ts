@@ -94,6 +94,8 @@ export class BuiltForts {
   private chunks: Chunk[] = [];
   private dirty = true;
   private gone: number[] = [];
+  /** in the room's list but not shown; they take up its places all the same */
+  private readonly unseen = new Set<string>();
   private solids: number[] = [];
   private solidTops: number[] = [];
   private reT = REANNOUNCE_S;
@@ -124,6 +126,7 @@ export class BuiltForts {
   }
 
   private rejoin(sameRoom: boolean): void {
+    this.unseen.clear();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const f = this.list[i];
       if (f.myFid) this.rename(f, 0, f.myFid, 0);
@@ -138,7 +141,7 @@ export class BuiltForts {
   private listed(): void {
     this.gone.length = 0;
     // a full room shows a new fort without keeping it, so a missing one may still be standing
-    const full = this.list.filter((f) => f.owner !== 0 || f.listed).length >= FORT_ROOM_CAP;
+    const full = this.list.filter((f) => f.owner !== 0 || f.listed).length + this.unseen.size >= FORT_ROOM_CAP;
     for (const f of this.list.slice()) {
       if (f.owner === 0 && !f.listed) {
         if (!full && (roomKeeps(f) || (f.told !== "no" && this.o.net?.resumed))) {
@@ -315,7 +318,11 @@ export class BuiltForts {
       if (!f) {
         const x = d[2] / 100,
           z = d[3] / 100;
-        if (!Number.isFinite(x + z) || this.wallInTheWay(x, z, d[4] / 1000)) return true;
+        if (!Number.isFinite(x + z)) return true;
+        if (this.wallInTheWay(x, z, d[4] / 1000)) {
+          if (this.o.net?.listing) this.unseen.add(key);
+          return true;
+        }
         if (this.list.length >= MAX_ALL && !this.dropOldestRemote()) return true;
         const n = Math.max(0, Math.min(FORT_SLOTS, d[5])),
           mask = d[6] & placedMask(n);

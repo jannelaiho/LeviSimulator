@@ -140,7 +140,6 @@ export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
   },
 };
 
-/** how close to a vehicle's side a person gets */
 export const VEHICLE_PAD_M = 0.35;
 
 export function newDriveState(): DriveState {
@@ -174,7 +173,6 @@ export function driveOf(s: SimState): DriveState {
 /** Still sliding or tumbling. A vehicle that came to rest on its side can keep `loose`, so that alone says nothing. */
 export const isMoving = (v: VehicleState): boolean => !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air || !!v.flip);
 
-/** Puts whoever is closer than `pad` to a vehicle's sides on the nearest edge of that margin. */
 export function pushOffVehicle(q: VehicleState, pos: { x: number; z: number }, pad: number): boolean {
   const sp = VEHICLE_SPECS[q.kind];
   const dx = pos.x - q.x,

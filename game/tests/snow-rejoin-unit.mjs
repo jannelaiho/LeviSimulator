@@ -504,7 +504,59 @@ const downToTwo = (p, x) => {
   drop(e);
   join(e, 2);
   run(3);
-  ok(keys(e) === "1:52=15 1:53=3", `nor in the room's own list (${keys(e)})`);
+  ok(keys(e) === "1:52=15 1:53=3", `nor after a rejoin, when the room sends its list (${keys(e)})`);
+  const c = man(d, 54, doorAt + 5, 1);
+  run(3);
+  const before = keys(e);
+  c.x = doorAt + 3;
+  d.men.announce(c);
+  run(3);
+  ok(before.includes("1:54=1") && !keys(e).includes("1:54"), `a snowball rolled into a doorway goes away for the others (${before} | ${keys(e)})`);
+}
+
+{
+  const [d, e] = fresh(2);
+  doorAt = 20;
+  fort(d, 60, doorAt + 4.5);
+  fort(d, 61, doorAt + 9);
+  run(6);
+  ok(keys(e) === "1:61=15", `one end of a wall in front of a door is enough (${keys(e)})`);
+}
+
+{
+  doorAt = NaN;
+  const all = fresh(7);
+  for (let i = 0; i < 7; i++) {
+    fort(all[i], 100 + i, i * 10);
+    fort(all[i], 200 + i, i * 10 + 5);
+    run(4);
+  }
+  const last = all[6];
+  doorAt = 0;
+  drop(last);
+  join(last, 7, { resumed: true });
+  run(6);
+  ok(!last.forts.debug().some((f) => f.key === "1:100"), "a full room's list has a fort that is not shown");
+  ok(last.forts.debug().filter((f) => f.key.startsWith("me:")).length === 2, "it takes up its place, so your own forts outlive a short drop");
+}
+
+{
+  const [d] = fresh(1);
+  doorAt = 20;
+  const at = (x, weapon = null) => ({
+    player: { x, y: 0, z: 0, yaw: 0, mode: "walk", grounded: true, speed: 0, onRoad: false },
+    crime: { weapon },
+    stats: { intox: 0 },
+    carry: { hand: null },
+    messages: [],
+  });
+  Object.assign(d.forts.o.world, { isOnRoad: () => false, pisteAt: () => null, normalAt: (_x, _z, n) => Object.assign(n, { x: 0, y: 1, z: 0 }) });
+  const ball = { id: "snowball" };
+  ok(!d.forts.canPack(at(doorAt, ball)) && d.forts.canPack(at(60, ball)), "no fort is started in front of a door");
+  d.men.start(at(doorAt));
+  const refused = d.men.list.length;
+  d.men.start(at(60));
+  ok(refused === 0 && d.men.list.length === 1, "and no snowman");
 }
 
 if (fails) {

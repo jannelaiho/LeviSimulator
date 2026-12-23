@@ -88,6 +88,8 @@ export class Snowmen {
   private cur: Snowman | null = null;
   rolling = false;
   private gone: number[] = [];
+  /** in the room's list but not shown; they take up its places all the same */
+  private readonly unseen = new Set<string>();
   private nextSid = 1 + Math.floor(Math.random() * 1e6);
   private roll = { x: 0, z: 0, spin: 0 };
   private nextHandle = -10;
@@ -137,6 +139,7 @@ export class Snowmen {
   }
 
   private rejoin(sameRoom: boolean): void {
+    this.unseen.clear();
     for (const c of this.list.slice()) {
       if (c.mySid) this.rename(c, 0, c.mySid, 0);
       if (c.owner !== 0) this.drop(c, false);
@@ -149,7 +152,7 @@ export class Snowmen {
   private listed(): void {
     this.gone.length = 0;
     // a full room shows a new snowman without keeping it, so a missing one may still be standing
-    const full = this.list.length >= SNOW_ROOM_CAP;
+    const full = this.list.length + this.unseen.size >= SNOW_ROOM_CAP;
     for (const c of this.list.slice()) {
       if (c.owner !== 0 || c.listed) continue;
       if (!full && (c.told === "kept" || (c.told === "small" && this.o.net?.resumed))) this.drop(c, false);
@@ -377,6 +380,7 @@ export class Snowmen {
       if (!Number.isFinite(x + z)) return;
       if (inTheWay(this.o.world, x, z, HEARD_R)) {
         if (c) this.drop(c, false);
+        if (this.o.net?.listing) this.unseen.add(key);
         return;
       }
       if (!c) {

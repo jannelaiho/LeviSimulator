@@ -35,6 +35,7 @@ import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type Wir
 import { bathingOnWire, xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
+import { prefs } from "../ui/prefs";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "./nameCrowd";
 import { titleOfLook } from "../titles/ladder";
 import { COLD_EMOTE } from "../coldspot/pose";
@@ -414,6 +415,8 @@ class UpdFrame {
   dist = 0;
   far = false;
   offscreen = false;
+  /** Keeps a name the same size on the screen through a rifle scope. */
+  nameScale = 1;
   drunk = 0;
   butt = false;
   hasSkis = false;
@@ -1179,7 +1182,7 @@ export class RemotePlayer {
 
     const sp = this.tag.sprite;
     sp.position.copy(this.head);
-    const h = Math.max(0.4, Math.min(14, dist * 0.055));
+    const h = Math.max(0.4, Math.min(14, dist * 0.055)) * fr.nameScale;
     sp.scale.set(h * 4, h, 1);
     const op = dist < 90 ? 1 : Math.max(0, 1 - (dist - 90) / 260);
     this.tagOpacity = op;
@@ -1380,6 +1383,7 @@ export class RemotePlayers {
     this.batch.cam.copy(this.camPos);
     this.batch.liteR2 = LOD.full ** 2;
     this.batch.begin();
+    FRAME.nameScale = Math.min(1, 1 / (camera.projectionMatrix.elements[5] * Math.tan((prefs.fov * Math.PI) / 360)));
     const riders: RemotePlayer[] = [];
     for (const r of this.map.values()) {
       const last = r.samples[r.samples.length - 1];

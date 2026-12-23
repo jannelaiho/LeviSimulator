@@ -88,6 +88,11 @@ export interface Doorway {
   /** The windows are painted on, so the doorway needs its own ceiling. */
   solid: boolean;
   seat: number;
+  /** It runs back along the side instead of swinging out. */
+  slides?: boolean;
+  /** Where one stands on the ground in front of a door high up, and the steps to it, as metres from the middle line and up. */
+  stand?: number;
+  steps?: readonly (readonly [number, number])[];
 }
 
 const PARKED_PART_MIN_VOLUME_M3 = 0.04;
@@ -1645,7 +1650,9 @@ function snowcatFront(b: B): void {
   for (let i = 0; i < 12; i++) b.add(i % 2 ? "black" : "yellow", new THREE.BoxGeometry(0.34, 0.1, 0.05).rotateX(-0.2).translate(-1.87 + i * 0.34, 1.28, -3.2));
   for (const sx of [-1, 1]) {
     b.add("steel", rod(sx * 0.45, 1.4, -2.3, sx * 0.5, 0.95, -3.0, 0.045));
-    b.add("steel", bx(0.05, 0.05, 0.14, sx * 1.12, 2.1, -0.8));
+    b.add("steel", bx(0.05, 0.05, 0.14, sx * 1.12, 1.9, -0.92));
+    for (const y of SNOWCAT_STEPS) b.add("steel", bx(0.2, 0.04, 0.42, sx * 2.23, y, SNOWCAT_STEP_Z));
+    for (const z of [-0.2, 0.2]) b.add("steel", rod(sx * 2.16, 1.2, SNOWCAT_STEP_Z + z, sx * 2.16, SNOWCAT_STEPS[0], SNOWCAT_STEP_Z + z, 0.02));
     b.add("steel", new THREE.CylinderGeometry(0.07, 0.07, 0.04, 8, 1).rotateZ(Math.PI / 2).translate(sx * 1.14, 2.0, 2.0));
     b.add("steel", rod(sx * 0.9, 3.4, -1.6, sx * 0.9, 3.4, 0.3, 0.022));
     for (const z of [-1.6, 0.3]) b.add("steel", rod(sx * 0.9, 3.4, z, sx * 0.9, 3.27, z, 0.022));
@@ -1940,7 +1947,7 @@ function doorsOf(s: CarSpec, solid: boolean): Doorway[] {
   const belt = A[1];
   const post = (y: number) => A[0] + ((y - A[1]) / (B2[1] - A[1])) * (B2[0] - A[0]) + BEHIND_POST;
   const out: Doorway[] = [];
-  const rows = s.dlo.length > 1 && s.seams.length > 2 && !solid ? 2 : 1;
+  const rows = solid || (s.dlo.length > 1 && s.seams.length > 2) ? 2 : 1;
   for (let row = 0; row < rows; row++)
     for (const side of [-1, 1] as const) {
       const front = s.seams[row],
@@ -1962,7 +1969,8 @@ function doorsOf(s: CarSpec, solid: boolean): Doorway[] {
         floorY: s.yb - UNDER_TRAY + 0.02,
         belt,
         solid,
-        seat: A[0] + 0.95 + row * 0.85,
+        seat: A[0] + 0.95 + row * (solid ? 1.2 : 0.85),
+        slides: solid && row > 0,
       });
     }
   return out;
@@ -2038,7 +2046,7 @@ function carVShape(kind: ShapeKind, v: number): VShape {
         h: 0.3,
         x: sx * ((s.cabinW / 2) * (1 - s.tumble[2] * smoothstep(s.tumble[0], s.tumble[1], 1.48)) + 0.012),
         y: 1.48,
-        z: 1.5,
+        z: 1.62,
         ry: (sx * Math.PI) / 2,
       });
     out.labels.push({ text: "POLIISI", bg: "#ffffff", fg: "#1d3f9e", w: 0.9, h: 0.18, x: 0, y: 1.6, z: s.L / 2 + 0.012, ry: 0 });
@@ -2067,6 +2075,34 @@ function snowmobileVShape(): VShape {
   return out;
 }
 
+const SNOWCAT_STEPS = [0.48, 0.9] as const;
+const SNOWCAT_STEP_Z = -1.15;
+function snowcatDoor(side: -1 | 1): Doorway {
+  const [front, back, low, belt, high] = [-1.72, -0.8, 1.64, 1.98, 3.12];
+  return {
+    side,
+    edge: [
+      [front, low],
+      [front, high],
+      [back, high],
+      [back, low],
+    ],
+    front,
+    back,
+    outside: 1.1,
+    skin: { low: 0.9, high: 0.9 },
+    floorY: 1.5,
+    belt,
+    solid: true,
+    seat: back,
+    stand: 2.6,
+    steps: [
+      [2.2, SNOWCAT_STEPS[0]],
+      [1.62, 1.34],
+    ],
+  };
+}
+
 function snowcatVShape(): VShape {
   const { b, L, W } = snowcatShape();
   const out: VShape = {
@@ -2084,6 +2120,7 @@ function snowcatVShape(): VShape {
     beacons: [{ x: 0.6, y: 3.42, z: -0.2, w: 0.25, h: 0.2, d: 0.25, color: 0xff9a1a }],
     lamps: [],
   };
+  if (!lowDetail) out.doors = [-1, 1].map((sx) => snowcatDoor(sx as -1 | 1));
   return out;
 }
 

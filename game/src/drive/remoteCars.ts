@@ -1,3 +1,4 @@
+import { CAR_STAYS_S, doorsOf } from "./carSeat";
 import * as THREE from "three";
 import type { VehicleKind, VehicleState } from "../sim/driveTypes";
 import { VEHICLE_SPECS } from "../sim/vehicle";
@@ -40,7 +41,6 @@ const DENT: readonly (readonly [number, number, number, number])[] = [
 
 const WHOLE_M = { low: 25, medium: 60, high: 90 } as const;
 const WHOLE_BAND_M = 5;
-const HANDOVER_S = 1.2;
 const PLAIN_TAN = Math.tan((65 * Math.PI) / 360);
 
 /** `zoom`: how much larger the view shows things than with the plain camera, as through binoculars. */
@@ -158,7 +158,7 @@ export class RemoteCars {
       roll: m.root.rotation.z + m.motion.lean,
       seatY,
       seatZ: seatY !== undefined ? m.shape?.seatZ : undefined,
-      doors: v.flip ? undefined : m.shape?.doors,
+      doors: doorsOf(kind, m.shape, !!v.flip),
     };
   }
 
@@ -180,7 +180,7 @@ export class RemoteCars {
   /** Remote player `id` has got out: the car stays until the message about it is here. */
   leave(id: number): void {
     const e = this.cars.get(id);
-    if (e) e.left = HANDOVER_S;
+    if (e) e.left = CAR_STAYS_S;
   }
 
   /** Stop drawing remote player `id`'s vehicle (out of range, got out, left). */

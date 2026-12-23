@@ -267,7 +267,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
       gr.add(mesh);
     } else g.add(mesh);
   }
-  if (shape.doors) m.doors = new DoorSet(shape, skins);
+  if (shape.doors?.length) m.doors = new DoorSet(shape, skins);
   if (kind === "snowmobile" || kind === "snowcat" || kind === "pickup") {
     const kit = new THREE.Group();
     kit.name = `${kind}-blender-kit`;

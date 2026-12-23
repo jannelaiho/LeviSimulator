@@ -49,7 +49,8 @@ import { jumpLevel } from "../sim/jumpCharge";
 import { buskPose, peePose } from "./emotes";
 import { benchPose, cabinRidePose } from "./sit";
 import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "./poseKeys";
-import { carRidePose, kickSledPose, sledRidePose, towPose } from "./ridePose";
+import { ridePose, towPose } from "./ridePose";
+import type { VehicleKind } from "../sim/driveTypes";
 import { climbPoseLocal } from "./climbPose";
 import type { Settle } from "./settle";
 import type { ClimbIn } from "./climbIn";
@@ -182,8 +183,7 @@ export class Avatar {
     this.batch.glow.value = 0.1 + 0.25 * n;
   }
 
-  rideKind: string | null = null;
-  rideRole = 0;
+  rideKind: VehicleKind | null = null;
   rideSeat = 0;
   rideSteer = 0;
   rideSpeed = 0;
@@ -191,7 +191,7 @@ export class Avatar {
   private xcAnim: XcAnim = newXcAnim();
   climbing: ClimbIn | null = null;
   private readonly satPose = newPose();
-  private satKind: string | null = null;
+  private satKind: VehicleKind = "car";
 
   headAt(out: THREE.Vector3): THREE.Vector3 {
     out.copy(this.renderedHead);
@@ -285,10 +285,10 @@ export class Avatar {
     const loaded = this.loadCode !== 0 && em == null && !this.armsUsed && !p.pee;
     if (loaded) holdLoad(t, this.loadCode);
     if (h.tool && !ht.held && !this.armsUsed && !p.pee) holdTool(t, h.tool);
-    if (mode === "drive") this.satKind = this.rideKind;
+    if (mode === "drive") this.satKind = this.rideKind ?? "car";
     if (this.climbing?.moving && !fallen) {
       if (mode === "drive") idlePose(t, time, 5, 0);
-      carRidePose(this.satPose, time, 0.9, this.climbing.seat, this.look.scale, this.satKind, this.look.bulk, this.rideSteer);
+      ridePose(this.satPose, this.satKind, this.climbing.seat, time, 0.9, this.look.scale, this.look.bulk, this.rideSpeed, this.rideSteer);
       this.climbing.pose(t, this.satPose, this.look.scale);
       t.boardCarry = false;
       rate = 40;
@@ -444,21 +444,10 @@ export class Avatar {
     } else if (mode === "lift") {
       this.liftPose(t, st, liftType, slopePitch, time);
       rate = 10;
-    } else if (mode === "drive" && this.rideRole === 1 && this.rideKind !== "snowmobile") {
-      if (this.rideKind === "kicksled") {
-        seatedPose(t, time, 0.9, false);
-        t.crouch = 0.5;
-      } else carRidePose(t, time, 0.9, this.rideSeat, this.look.scale, this.rideKind, this.look.bulk);
-      rate = 10;
-    } else if (mode === "drive" && this.rideRole === 0 && this.rideKind && this.rideKind !== "snowmobile" && this.rideKind !== "kicksled") {
-      carRidePose(t, time, 0.9, 0, this.look.scale, this.rideKind, this.look.bulk, this.rideSteer);
-      rate = 10;
-    } else if (mode === "drive" && this.rideKind === "kicksled") {
-      kickSledPose(t, this.rideSpeed || p.speed, time, this.look.scale, this.look.bulk);
-      rate = 10;
     } else if (mode === "drive") {
-      sledRidePose(t, time, 0, this.rideRole, this.look.scale, this.rideSpeed, this.rideSteer, this.look.bulk);
-      rate = 14;
+      const kind = this.rideKind ?? "car";
+      ridePose(t, kind, this.rideSeat, time, 0.9, this.look.scale, this.look.bulk, this.rideSpeed || (kind === "kicksled" ? p.speed : 0), this.rideSteer);
+      rate = kind === "snowmobile" ? 14 : 10;
     } else {
       idlePose(t, time, 5, 0);
     }

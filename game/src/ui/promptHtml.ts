@@ -20,6 +20,8 @@ export function promptHtml(p: string, chunks = false): string {
   return lastOut;
 }
 
+export const promptText = (p: string, chunks = false): string => keyText(build(p, chunks)).replace(/<[^>]*>/g, "");
+
 function build(p: string, chunks: boolean): string {
   const html = stripEmoji(p)
     .replace(/<b>([^<]*)<\/b>/g, (m, t: string) => (KEY_RE.test(t) ? m : `<strong>${t}</strong>`))

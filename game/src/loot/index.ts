@@ -414,7 +414,7 @@ export class LootGlue {
     for (const q of g) {
       if (q.interior || !isLootWeapon(q.w) || q.w === "pebble") continue;
       now.add(q.id);
-      if (this.announced.has(q.id)) continue;
+      if (this.announced.has(q.id) || this.o.crime.stillInHand(q.id)) continue;
       this.announced.add(q.id);
       const y = q.y !== undefined ? q.y - 0.05 : this.o.world.heightAt(q.x, q.z);
       this.relay.event(2, [GROUND_GID + q.id, weaponIndex(q.w), Math.round(q.x * 100), Math.round(y * 100), Math.round(q.z * 100), q.dur]);

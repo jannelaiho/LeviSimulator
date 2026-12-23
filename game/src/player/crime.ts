@@ -49,6 +49,9 @@ import { actionPass, BUSK_NEAR, PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns";
 import { isLootWeapon } from "../loot/defs";
 import { dist2 } from "../sim/dist";
+import { cueBend, type BendFor, type Reached } from "../hands/cue";
+import { Lifting } from "../hands/lifting";
+import { BEND_GRIP_S } from "../hands/timing";
 
 export interface CrimeHooks {
   choice: ChoiceWheel;
@@ -140,10 +143,14 @@ const V = new THREE.Vector3();
 const V2 = new THREE.Vector3();
 const VIEW_R = 150;
 const BEHIND = 0.5;
+/** Held by its back, which stands at hand height: nobody bends for it. */
+const STANDS: WeaponId = "chair";
 
 /** coins one passer-by gives in a set; without a limit, standing still and singing earns more than any job */
 const BUSK_COINS_EACH = 2;
 const BUSK_CROWD_FORGETS = 90;
+
+const groundKeyOf = (id: number): string => `ground:${id}`;
 
 export class CrimeGlue implements StrikeHooks {
   readonly blood: BloodFx;
@@ -155,14 +162,16 @@ export class CrimeGlue implements StrikeHooks {
   private group = new THREE.Group();
   private spawnObjs = new Map<string, THREE.Object3D>();
   private groundObjs = new Map<number, THREE.Object3D>();
-  private groundKey = "";
+  private groundKey: string | null = null;
+  private readonly lifting = new Lifting();
+  private putting: { id: number; w: WeaponId; reached: Reached } | null = null;
   private litterObjs = new Map<string, THREE.Object3D>();
   private driveObjs = new Map<string, { root: THREE.Group; pile: THREE.Mesh }>();
   private buskObjs = new Map<string, THREE.Object3D>();
   private progress = new Map<string, number>();
   private robbed = new WeakSet<Body>();
   private pops: MoneyPopups;
-  private seen = { pop: -1, hit: -1, brk: -1, thr: -1 };
+  private seen = { pop: -1, hit: -1, brk: -1, thr: -1, put: -1 };
   private stateRef: SimState | null = null;
   private syncT = 0;
   private buskT = 0;
@@ -325,7 +334,7 @@ export class CrimeGlue implements StrikeHooks {
     this.guns.connectNet(net);
     net.weaponBits = () => {
       const s = this.o.getState();
-      return this.throwing ? weaponToBits(this.throwing.w, true) : weaponToBits(s.crime?.weapon?.id ?? null, false, this.guns.raised);
+      return this.throwing ? weaponToBits(this.throwing.w, true) : weaponToBits(s.crime?.weapon?.id ?? this.putting?.w ?? null, false, this.guns.raised);
     };
     net.emoteBits = () => (this.o.getState().crime?.busk ? emoteToBits(BUSK_EMOTE) : 0);
     net.remotes.onDrawn = () => this.drawOthers();
@@ -718,7 +727,7 @@ export class CrimeGlue implements StrikeHooks {
       }
       case "pick":
         this.cmd({ a: "take", w: t.spot.w, key: t.spot.key, respawn: t.spot.respawn, price: t.spot.price, text: this.pickText(t.spot) });
-        audio.play(t.spot.price ? "cash" : "clack", null, { gain: 0.6 });
+        audio.play(t.spot.price ? "cash" : "clack", null, { gain: 0.6, delay: this.lift(t.spot.key, t.spot.w, this.spawnObjs.get(t.spot.key), "weapon") });
         if (t.spot.w === "chair") {
           let bb: Body | null = null,
             bd = 30;
@@ -738,7 +747,7 @@ export class CrimeGlue implements StrikeHooks {
         return true;
       case "ground":
         this.cmd({ a: "take", w: t.w, ground: t.id });
-        audio.play("clack", null, { gain: 0.6 });
+        audio.play("clack", null, { gain: 0.6, delay: this.lift(groundKeyOf(t.id), t.w, this.groundObjs.get(t.id), "weapon") });
         return true;
       case "sign":
         this.cmd({
@@ -748,12 +757,11 @@ export class CrimeGlue implements StrikeHooks {
           respawn: 600,
           text: 'The bent sign now says "ST". Q: swing it.',
         });
-        if (propPhysicsRegistry.current?.takeAway(t.id)) this.signsTaken.add(t.id);
-        audio.play("clunk", null, { gain: 0.7 });
+        this.ripSign(t.id);
         return true;
       case "can":
         this.cmd({ a: "empties", n: 1, key: t.spot.key, respawn: 150 });
-        audio.play("clack", null, { gain: 0.5, pitch: 1.6 });
+        audio.play("clack", null, { gain: 0.5, pitch: 1.6, delay: this.lift(t.spot.key, t.spot.name, this.litterObjs.get(t.spot.key), "pocket") });
         return true;
       case "pickpocket":
         this.pickpocket(s, t.b, t.label);
@@ -766,6 +774,53 @@ export class CrimeGlue implements StrikeHooks {
         this.cmd({ a: "busk", on: true });
         this.buskT = 1.5;
         return true;
+    }
+  }
+
+  /** Bends down for it when it lies low; the seconds until the hand is there. */
+  private lift(key: string, item: string, o: THREE.Object3D | undefined, what: BendFor): number {
+    if (!o || o.userData.high) return 0;
+    return this.lifting.start(key, cueBend("pickup", item, o.position, what)) ? BEND_GRIP_S : 0;
+  }
+
+  private ripSign(id: number): void {
+    const k = propsRegistry.current?.knockables()[id];
+    const bent = this.lifting.start(`sign:${id}`, k ? cueBend("pickup", "sign", k, "weapon") : null, () => {
+      if (propPhysicsRegistry.current?.takeAway(id)) this.signsTaken.add(id);
+    });
+    audio.play("clunk", null, { gain: 0.7, delay: bent ? BEND_GRIP_S : 0 });
+  }
+
+  private startPutting(s: SimState): void {
+    const c = s.crime;
+    if (!c || (c.put ?? -1) === this.seen.put) return;
+    this.seen.put = c.put ?? -1;
+    const g = c.ground.find((q) => q.id === c.put);
+    if (!g || g.w === STANDS) return;
+    const reached = cueBend("putdown", g.w, { x: g.x, y: this.o.world.heightAt(g.x, g.z), z: g.z }, "weapon");
+    if (!reached) return;
+    this.layDown();
+    this.putting = { id: g.id, w: g.w, reached };
+    this.syncT = 0;
+  }
+
+  private layDown(): void {
+    const o = this.putting && this.groundObjs.get(this.putting.id);
+    if (o) o.visible = true;
+    this.putting = null;
+  }
+
+  /** On its way to the ground: still in the hand, for friends too. */
+  stillInHand(id: number): boolean {
+    return this.putting?.id === id;
+  }
+
+  private stepHands(s: SimState): void {
+    this.startPutting(s);
+    if (this.putting?.reached()) this.layDown();
+    if (this.lifting.step()) {
+      this.groundKey = null;
+      this.syncT = 0;
     }
   }
 
@@ -1140,7 +1195,10 @@ export class CrimeGlue implements StrikeHooks {
       this.seen.hit = c?.hitSeq ?? 0;
       this.seen.brk = c?.breakSeq ?? 0;
       this.seen.thr = c?.throwSeq ?? 0;
-      this.groundKey = "";
+      this.seen.put = c?.put ?? -1;
+      this.lifting.clear();
+      this.putting = null;
+      this.groundKey = null;
       this.blood.clear();
       for (const key of Object.keys(c?.taken ?? {})) {
         const m = /^w:sign:(\d+)$/.exec(key);
@@ -1170,7 +1228,8 @@ export class CrimeGlue implements StrikeHooks {
       } else this.arc.hide();
     }
     this.throwUpdate(s, step);
-    const wid = c?.weapon?.id ?? null;
+    this.stepHands(s);
+    const wid = c?.weapon?.id ?? this.putting?.w ?? null;
     const outdoors = !s.interior && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift");
     this.o.avatar.hold.throwAt = this.throwing ? this.throwing.at : -1;
     for (const id of this.signsTaken) {
@@ -1229,9 +1288,11 @@ export class CrimeGlue implements StrikeHooks {
     const near = (x: number, z: number) => Math.abs(x - p.x) < VIEW_R && Math.abs(z - p.z) < VIEW_R;
     for (const sp of this.spots.weapons) {
       let o = this.spawnObjs.get(sp.key);
-      const show = near(sp.x, sp.z) && !spawnTaken(s, sp.key);
+      const show = near(sp.x, sp.z) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));
       if (!o && show) {
-        o = restAt(weaponModel(sp.w), w, sp.x, sp.z, sp.yaw);
+        const m = weaponModel(sp.w);
+        o = restAt(m, w, sp.x, sp.z, sp.yaw);
+        o.userData.high = !!sp.price || m.rest !== "flat";
         if (sp.price) {
           const bin = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.45), new THREE.MeshLambertMaterial({ color: "#c0392b" }));
           bin.position.y = 0.22;
@@ -1250,7 +1311,7 @@ export class CrimeGlue implements StrikeHooks {
       this.groundKey = key;
       const keep = new Set(list.map((g) => g.id));
       for (const [id, o] of this.groundObjs)
-        if (!keep.has(id)) {
+        if (!keep.has(id) && !this.lifting.has(groundKeyOf(id))) {
           this.group.remove(o);
           o.traverse((part) => (part as THREE.Mesh).geometry?.dispose());
           this.groundObjs.delete(id);
@@ -1260,6 +1321,8 @@ export class CrimeGlue implements StrikeHooks {
           const m = weaponModel(g.w);
           if (m.rest === "lean") m.rest = "flat";
           const o = g.q && g.y !== undefined ? placeThrown(g.w, g.x, g.y, g.z, g.q) : restAt(m, w, g.x, g.z, g.yaw);
+          o.userData.high = !g.q && g.w === STANDS;
+          o.visible = this.putting?.id !== g.id;
           fuse(o);
           this.groundObjs.set(g.id, o);
           this.group.add(o);
@@ -1267,7 +1330,7 @@ export class CrimeGlue implements StrikeHooks {
     }
     for (const sp of this.spots.litter) {
       let o = this.litterObjs.get(sp.key);
-      const show = near(sp.x, sp.z) && !spawnTaken(s, sp.key);
+      const show = near(sp.x, sp.z) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));
       if (!o && show) {
         o =
           sp.name === "can"

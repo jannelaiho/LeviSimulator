@@ -113,6 +113,15 @@ refute unrelated
 change looser "$base" "echo limit=3 >tools/limit.sh"
 check 3 'conflicts with the newest main in' "$tighter" "$looser"
 grep -Fq '  tools/limit.sh' "$tmp/output"
+change main_name "$base" "sed -i.bak '1i\\
+import \"./b.ts\";' game/src/c.ts; rm game/src/c.ts.bak"
+change branch_name "$base" "sed -i.bak '1i\\
+import \"./a.ts\";' game/src/c.ts; rm game/src/c.ts.bak"
+check 4 'conflicts with the newest main, only in import lines, in' "$main_name" "$branch_name"
+grep -Fxq '  game/src/c.ts' "$tmp/output"
+change main_code "$main_name" "echo 'export const d = 1;' >>game/src/c.ts"
+change branch_code "$branch_name" "echo 'export const d = 2;' >>game/src/c.ts"
+check 3 'conflicts with the newest main in' "$main_code" "$branch_code"
 
 change broken "$base" "printf 'export const c: string = 1;\n' >game/src/c.ts"
 check 0 'warning: main fails these without the branch' "$broken" "$triple"

@@ -11,6 +11,8 @@ const out = await build({
       `export { LocalHands } from "./src/hands/local.ts";`,
       `export { RemoteHands } from "./src/hands/remote.ts";`,
       `export { cueBend, cueHand, handCue } from "./src/hands/cue.ts";`,
+      `export { Lifting } from "./src/hands/lifting.ts";`,
+      `export { applyCrimeCommand, crimeOf } from "./src/sim/crime.ts";`,
       `export { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "./src/npc/skeleton.ts";`,
       `export { newPose } from "./src/npc/rig.ts";`,
       `export { Vector3 } from "three";`,
@@ -399,11 +401,13 @@ ok(
   const state = { player, carry: null, interior: null };
   const right = { cup: false, weapon: false };
   let known = false;
+  let swing = false;
+  let hot = false;
   const local = new M.LocalHands({
     getState: () => state,
     bodies: () => [],
     rightHand: (o) => Object.assign(o, right),
-    fight: (o) => Object.assign(o, { swing: false, down: false }),
+    fight: (o) => Object.assign(o, { swing, down: false, hot }),
     roomAnim: () => "",
     send: (d) => cues.push(d),
     sendsBends: () => known,
@@ -434,6 +438,17 @@ ok(
   right.weapon = false;
   M.cueBend("pickup", "wallet", at, "pocket");
   ok(local.q.cur.side === -1, "and what comes right after it goes in the other hand");
+  local.q.clear();
+  right.weapon = true;
+  const down = M.cueBend("putdown", "shovel", at, "weapon");
+  ok(local.q.cur.side === 1 && !local.reachingForWeapon && !down(), "a weapon is put down by the hand that holds it, which keeps it on the way");
+  swing = true;
+  local.update(0.01, false);
+  ok(down() && !local.q.cur, "a blow ends the bend at once");
+  swing = false;
+  hot = true;
+  ok(!M.cueBend("pickup", "shovel", at, "weapon") && !local.q.cur, "and in a fight nobody kneels: the weapon is in the hand at once");
+  hot = false;
   right.weapon = false;
   local.q.clear();
   ok(!M.cueBend("pickup", "beer", { x: 0, y: 1, z: -0.6 }, "glass"), "nobody kneels for what lies high up");
@@ -449,6 +464,37 @@ ok(
   M.handCue.fn = null;
 }
 {
+  const lifting = new M.Lifting();
+  let there = false;
+  let taken = 0;
+  ok(
+    lifting.start(
+      "can",
+      () => there,
+      () => taken++,
+    ) && lifting.has("can"),
+    "a thing being picked up still lies there",
+  );
+  ok(!lifting.step() && taken === 0, "until the hand is at it");
+  there = true;
+  ok(lifting.step() && taken === 1 && !lifting.has("can") && !lifting.step(), "then it leaves the ground, once");
+  ok(!lifting.start("can", null, () => taken++) && taken === 2 && !lifting.has("can"), "without a bend it leaves at once");
+}
+{
+  const s = { player: { mode: "walk", x: 0, y: 0, z: 0, yaw: 0, speed: 0 }, stats: {}, time: 0, events: [], carry: null, interior: null };
+  const c = M.crimeOf(s);
+  c.weapon = { id: "shovel", dur: 5 };
+  M.applyCrimeCommand(s, { a: "drop" }, null);
+  const put = c.ground[0];
+  ok(c.put === put.id && Math.abs(put.z + 0.58) < 0.01, "a weapon is put down where the hand reaches");
+  c.weapon = { id: "pole", dur: 5 };
+  M.applyCrimeCommand(s, { a: "take", w: "shovel", ground: put.id }, null);
+  ok(
+    c.weapon.id === "shovel" && c.ground.length === 1 && c.ground[0].w === "pole" && c.put === put.id,
+    "a weapon let go for another one was not put down by hand",
+  );
+}
+{
   const remote = new M.RemoteHands();
   const gate = { mode: "walk", speed: 0, grounded: true, fighting: false, down: false, busy: false, yaw: 0, turn: true, armed: false, cup: false };
   const side = (pocket, armed) => {
@@ -458,6 +504,10 @@ ok(
     remote.pose(1, p, gate);
     return remote.map.get(1).q.cur.side;
   };
+  remote.announced(1, { act: "putdown", vessel: VESSEL.none, face: 0, pocket: false });
+  gate.armed = true;
+  remote.pose(1, M.newPose(), gate);
+  ok(remote.map.get(1).q.cur.side === 1 && !remote.reachingForWeapon(1), "a friend puts a weapon down with the hand that holds it");
   ok(side(false, false) === 1 && side(false, true) === 1 && remote.reachingForWeapon(1), "a friend's arm stays the same when the weapon arrives mid-bend");
   ok(side(true, true) === -1 && !remote.reachingForWeapon(1), "and a friend with a weapon pockets things with the other hand");
 }
@@ -476,8 +526,8 @@ ok(
   const body = M.newBodyFrame();
   const arm = M.newArmFrame();
   for (const side of [1, -1]) {
-    const reach = (t) => {
-      const a = newAct("pickup", VESSEL.glass);
+    const reach = (t, vessel = VESSEL.glass) => {
+      const a = newAct("pickup", vessel);
       a.t = t;
       a.side = side;
       const p = M.newPose();
@@ -488,6 +538,8 @@ ok(
     };
     const low = reach(M.BEND_GRIP_S);
     ok(low.y > 0.05 && low.y < 0.25 && low.z < -0.3, `the ${side < 0 ? "left" : "right"} hand reaches the ground in front (${low.y.toFixed(2)} m up)`);
+    const armed = reach(M.BEND_GRIP_S, VESSEL.none);
+    ok(armed.y > 0.05 && armed.y < 0.25 && armed.z < -0.3, `also for a weapon (${armed.y.toFixed(2)} m up, ${(-armed.z).toFixed(2)} m ahead)`);
     ok(reach(0.2).held === 0 && low.held === VESSEL.glass, "and the glass is in it only from there on");
     ok(Math.abs(reach(0).y - reach(M.BEND_S).y) < 0.02, "starts and ends upright");
   }

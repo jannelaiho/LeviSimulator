@@ -29,7 +29,8 @@ A branch rewritten since its last push (a rebase) is pushed with --force-with-le
   on the remote branch is in HEAD, so it never drops a commit pushed from elsewhere.
 --merge-main (the default on claude/… branches) brings a branch that is behind the base up to date by merging the base in (committed as you, pushed with a
   plain push) instead of rebasing, so a branch that may not be force-pushed, such as a cloud session's claude/… one,
-  is never rewritten. A conflict aborts the merge and lists the files, like the rebase path.
+  is never rewritten. A conflict in import lines alone is joined (tools/merge-imports.mjs), which keeps the review; any other
+  aborts the merge and lists the files, like the rebase path.
 Nothing is pushed while a commit on the branch has an agent as author or committer, or carries a Co-authored-by or
   Claude-Session trailer or a "generated with" line; tools/agent-commits.sh fix rewrites them. Nothing is pushed either
   while a line the branch adds is a leftover conflict marker (<<<<<<<, ||||||| or >>>>>>>), or while a file
@@ -177,9 +178,32 @@ if [ -n "$existing" ] && [ -n "$title$body_file" ] && [ "$merge_asked" = false ]
   git -C "$root" merge-base --is-ancestor "$base_sha" HEAD ||
     printf 'open-pr: note: only the title or description changes; the branch itself is behind %s, which is fine for a merge (--merge-main takes it in)\n' "$base" >&2
 fi
+# join_imports BASE: finishes the merge in progress when it conflicts only in import lines.
+join_imports() {
+  clashing=$(git -C "$root" -c core.quotePath=false diff --name-only --diff-filter=U) || return 1
+  [ -n "$clashing" ] || return 1
+  old_ifs=$IFS
+  IFS='
+'
+  set -f
+  set -- "$1" $clashing
+  set +f
+  IFS=$old_ifs
+  joined_base=$1
+  shift
+  # With several common ancestors a clash can be missing against one of them.
+  [ "$(printf '%s\n' "$joined_base" | wc -l)" -eq 1 ] || return 1
+  node "$tools/merge-imports.mjs" "$root" "$joined_base" "$base_sha" "$start_head" --write "$@" || return 1
+  git -C "$root" --literal-pathspecs add -- "$@" && git -C "$root" -c commit.cleanup=strip commit -q --no-edit || {
+    printf 'open-pr: the import lines were joined, but the merge could not be committed (see above)\n' >&2
+    return 1
+  }
+  printf 'open-pr: joined the import lines of both sides, which keeps the review once the T0 check passes, in:\n%s\n' "$(printf '  %s\n' "$@")" >&2
+}
 if [ "$merge_main" = true ] && [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
   printf 'open-pr: merging %s/%s into the branch\n' "$repo" "$base" >&2
-  if ! merge_err=$(git -C "$root" merge -q --no-ff --no-edit "$base_sha" 2>&1); then
+  if ! merge_err=$(git -C "$root" merge -q --no-ff --no-edit "$base_sha" 2>&1) &&
+    ! join_imports "$(git -C "$root" merge-base --all "$base_sha" "$start_head")"; then
     conflicts=$(git -C "$root" diff --name-only --diff-filter=U | sed 's/^/  /')
     [ -n "$conflicts" ] || conflicts="  (no file listed; git said: $merge_err)"
     git -C "$root" merge --abort >/dev/null 2>&1 || true

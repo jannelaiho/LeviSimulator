@@ -114,6 +114,7 @@ export class NpcSystem {
   onPlayerHit: ((h: PlayerHit) => void) | null = null;
   onArrest: ((x?: number, z?: number) => void) | null = null;
   enabled = true;
+  outOfView = false;
   readonly extras: ((c: Ctx) => void)[] = [];
   setSinkAt(fn: ((x: number, y: number, z: number) => number) | null): void {
     this.batch.sinkAt = fn;
@@ -237,6 +238,7 @@ export class NpcSystem {
     c.pmode = player.mode;
     this.bubbles.listener = player;
     c.budget = this.budget;
+    c.outOfView = this.outOfView;
     this.brawl.playerDown = !!player.down;
     camera.updateMatrixWorld();
     // interiors) or the first frame lets the crowd fill at once (c.fill, ~0.6 s); otherwise NPCs only spawn unseen

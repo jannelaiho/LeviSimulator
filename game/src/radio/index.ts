@@ -1,5 +1,5 @@
 import { audio } from "../audio";
-import { clamp01, setPos, Smooth, type Engine } from "../audio/engine";
+import { clamp01, Fader, setPos, Smooth, type Engine } from "../audio/engine";
 import type { Bank } from "../audio/bank";
 import { paletteFor } from "../audio/playlist";
 import { congaClock } from "../player/emotes";
@@ -62,7 +62,7 @@ export class RadioSystem {
   private w: RadioWiring = {};
   private world: World | null = null;
   private car!: {
-    g: Smooth;
+    g: Fader;
     cut: GainNode;
     stat: Smooth;
     statSrc: AudioBufferSourceNode | null;
@@ -71,9 +71,9 @@ export class RadioSystem {
     bleedG: Smooth;
     bleedOn: boolean;
   };
-  private ven!: { g: Smooth; lp: Smooth; pan: PannerNode };
-  private hut!: { g: Smooth; pan: PannerNode };
-  private rem!: { g: Smooth; pan: PannerNode };
+  private ven!: { g: Fader; lp: Smooth; pan: PannerNode };
+  private hut!: { g: Fader; pan: PannerNode };
+  private rem!: { g: Fader; pan: PannerNode };
   private built = false;
   private idle = 0;
   private readonly mix = { car: 0, ven: 0, hut: 0, rem: 0, hear: 0 };
@@ -177,7 +177,7 @@ export class RadioSystem {
   private build(e: Engine): void {
     const c = e.ctx;
     this.e = e;
-    const carG = e.gain(0, e.music);
+    const carG = e.gain(0);
     const cut = e.gain(1, carG);
     const lp = e.filter("lowpass", 9000, 0.7, cut);
     const pk = c.createBiquadFilter();
@@ -193,7 +193,7 @@ export class RadioSystem {
     const bleedBp = e.filter("bandpass", 1100, 1.2, bleedG);
     const bleed = new Talker(c, bleedBp, 0.35);
     this.car = {
-      g: new Smooth(c, carG.gain, 0.25),
+      g: new Fader(e, carG, e.music, 0.25, true),
       cut,
       stat: new Smooth(c, statIn.gain, 0.05),
       statSrc: null,
@@ -206,22 +206,22 @@ export class RadioSystem {
     const duck = audio.musicDuck ?? e.music;
     const vpan = e.panner(0, 0, 0, 6, 1.1, 2000);
     vpan.connect(duck);
-    const vg = e.gain(0, vpan);
+    const vg = e.gain(0);
     const vlp = e.filter("lowpass", 6000, 0.8, vg);
     const vhp = e.filter("highpass", 130, 0.7, vlp);
-    this.ven = { g: new Smooth(c, vg.gain, 0.3), lp: new Smooth(c, vlp.frequency, 0.25), pan: vpan };
+    this.ven = { g: new Fader(e, vg, vpan, 0.3, true), lp: new Smooth(c, vlp.frequency, 0.25), pan: vpan };
     this.venIn = vhp;
     const hpan = e.panner(0, 0, 0, 3, 1.3, 2000);
     hpan.connect(e.music);
-    const hg = e.gain(0, hpan);
+    const hg = e.gain(0);
     const hbp = e.filter("bandpass", 1300, 0.5, hg);
-    this.hut = { g: new Smooth(c, hg.gain, 0.4), pan: hpan };
+    this.hut = { g: new Fader(e, hg, hpan, 0.4, true), pan: hpan };
     this.hutIn = hbp;
     const rpan = e.panner(0, 0, 0, 4, 1.4, 2000);
     rpan.connect(e.music);
-    const rg = e.gain(0, rpan);
+    const rg = e.gain(0);
     const rlp = e.filter("lowpass", 650, 0.9, rg);
-    this.rem = { g: new Smooth(c, rg.gain, 0.3), pan: rpan };
+    this.rem = { g: new Fader(e, rg, rpan, 0.3, true), pan: rpan };
     this.remIn = rlp;
     this.built = true;
   }
@@ -322,7 +322,8 @@ export class RadioSystem {
     const any = m.car + m.ven + m.hut + m.rem > 0.001;
     if (any) this.idle = 0;
     else this.idle += dt;
-    if (!any && this.idle > 2) {
+    const plugged = this.car.g.plugged || this.ven.g.plugged || this.hut.g.plugged || this.rem.g.plugged;
+    if (!any && (this.idle > 2 || !plugged)) {
       if (this.feed) this.stopFeed();
       this.car.g.set(0);
       this.ven.g.set(0);

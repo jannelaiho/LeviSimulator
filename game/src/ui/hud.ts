@@ -2,9 +2,11 @@ import { calmMotion } from "../comfort/motion";
 import { CountTo } from "./countTo";
 import { keyText, withKeyLayout } from "./keyLayout";
 import { clockString, type SimState, type Toast } from "../sim";
+import { showWarning } from "./hudQuiet";
 import { interestBar } from "./policeInterest";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml, promptText } from "./promptHtml";
+import { setHTML, setText } from "./setHtml";
 import { promptSpot, toastSpot, widthBeside } from "./promptSpot";
 import { stripEmoji } from "./theme";
 import { onTouch } from "./touchTexts";
@@ -19,16 +21,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?:
   if (html) e.innerHTML = html;
   parent?.append(e);
   return e;
-}
-
-function setText(e: HTMLElement, v: string): void {
-  if (e.textContent !== v) e.textContent = v;
-}
-function setHTML(e: HTMLElement, v: string): void {
-  if ((e as HTMLElement & { _h?: string })._h !== v) {
-    e.innerHTML = v;
-    (e as HTMLElement & { _h?: string })._h = v;
-  }
 }
 
 const MODE_LABEL: Record<string, string> = {
@@ -117,9 +109,9 @@ export class Hud {
     const br = s.brawl;
     const heat = br ? br.heat : 0;
     if (interestBar(s)) {
-      this.heat.style.display = "";
+      showWarning(this.heat, true);
       set("heat", heat, `Poliisi interest ${Math.round(heat)}${br?.policeComing ? " · on the way" : ""}`);
-    } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
+    } else showWarning(this.heat, false);
     const euros = Math.floor(st.money);
     const nowM = performance.now();
     if (euros !== this.lastMoney) {

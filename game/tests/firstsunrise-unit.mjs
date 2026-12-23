@@ -1,7 +1,8 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
-const { bundleWorld, buildWorld } = await import("./helpers/world.mjs");
+const { bundleWorld } = await import("./helpers/world.mjs");
+const { readVillage } = await import("./helpers/village.mjs");
 const M = await bundleWorld(`
 export * from "./src/season/firstSunrise.ts";
 export { seasonAt } from "./src/season/calendar.ts";
@@ -51,7 +52,7 @@ ok(
   "the sky clears before the climb and until the sun has set",
 );
 
-const r = buildWorld(M);
+const r = await readVillage();
 const plansOn = (y, mo, d) => {
   M.seasonFrame(helsinki(y, mo, d), 1);
   return Array.from({ length: 120 }, (_, i) => M.dayPlan(i + 2, r.places));

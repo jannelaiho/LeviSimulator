@@ -14,6 +14,11 @@ export function tagged(fragmentShader: string, tag: number): string {
   return fragmentShader.replace(at, `${at}\nif (linearToOutputTexel(vec4(0.5)).r < 0.51) gl_FragColor.a = ${tag.toFixed(2)};`);
 }
 
+export function edit(text: string, from: string, to: string): string {
+  if (!text.includes(from)) throw new Error(`painted: the game's shader changed near "${from}"`);
+  return text.replace(from, () => to);
+}
+
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
 /** Runs after the game's own changes to the material. Materials that share a program key also share their paint, unless they get a `key` here. */

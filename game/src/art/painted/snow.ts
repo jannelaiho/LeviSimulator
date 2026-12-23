@@ -1,17 +1,19 @@
 import * as THREE from "three";
 import { fellY } from "../../world/fell";
 import { HILL_GLSL, RUN_GLSL, slopeUniforms } from "../slopeMap";
-import { repaint } from "./tag";
+import { edit, repaint } from "./tag";
 
 /**
  * Snow as a painter of the northern winter mixes it: hardly ever white, and every change of tone says something.
  * Cooler and darker is steeper, or turned from the south. Creamy is loose snow, blue-grey is snow pressed hard.
  * A groomed run is ruled in passes of the machine; where it is steep and busy it is scraped to the hard snow.
  */
-export const PAINTED_SNOW_F = `
+const PAINTED_SNOW_F = `
 {
   float hi = max(col.r, max(col.g, col.b)), lo = min(col.r, min(col.g, col.b));
   float white = smoothstep(0.26, 0.4, dot(col, vec3(0.3333))) * (1.0 - smoothstep(0.14, 0.3, hi - lo)) * (1.0 - lake * 0.5);
+  vec2 wpX = dFdx(wp), wpY = dFdy(wp);
+  if (white > 0.0) {
   const vec3 CREAM = vec3(0.98, 0.935, 0.85), PLAIN = vec3(0.87, 0.88, 0.87), COOL = vec3(0.67, 0.745, 0.80), DEEP = vec3(0.47, 0.57, 0.67);
   vec3 trod = vec3(0.79, 0.81, 0.79);
   vec2 wd = vec2(0.8, 0.6), wc = vec2(-0.6, 0.8);
@@ -27,22 +29,29 @@ export const PAINTED_SNOW_F = `
   paint = mix(paint, CREAM, smoothstep(0.66, 0.74, plane));
 
   float walked = clamp(max(smoothstep(0.02, 0.3, fpath), yt * 0.8) + village * 0.35, 0.0, 1.0) * off;
-  float patchy = nz(wp / 9.0) * 0.7 + nz(wp / 2.6) * 0.3;
-  paint = mix(paint, trod, walked * smoothstep(0.44, 0.52, patchy));
-  float steps = smoothstep(0.66, 0.70, nz(wp / 0.33) * 0.7 + nz(wp / 1.5) * 0.3) * walked * nearF;
-  paint = mix(paint, trod * 0.86, steps * 0.55);
+  if (walked > 0.0) {
+    float patchy = nz(wp / 9.0) * 0.7 + nz(wp / 2.6) * 0.3;
+    paint = mix(paint, trod, walked * smoothstep(0.44, 0.52, patchy));
+    if (nearF > 0.0) {
+      float steps = smoothstep(0.66, 0.70, nz(wp / 0.33) * 0.7 + nz(wp / 1.5) * 0.3) * walked * nearF;
+      paint = mix(paint, trod * 0.86, steps * 0.55);
+    }
+  }
 
   float wildF = (1.0 - pcov) * (1.0 - rmask) * (1.0 - walked) * (1.0 - smoothstep(90.0, 320.0, dist));
+  float lee = 0.0;
+  if (wildF > 0.0) {
   float windy = smoothstep(${fellY(440).toFixed(1)}, ${fellY(485).toFixed(1)}, vWPos.y);
   float ph = q.x / mix(6.4, 3.4, step(0.5, windy)) + nz(q / vec2(16.0, 9.0)) * 3.2;
   float saw = fract(ph);
   float where = smoothstep(0.46, 0.56, nz(q / vec2(29.0, 13.0) + 0.7) + windy * 0.12) * wildF;
-  float lee = smoothstep(0.78, 0.84, saw) * (1.0 - smoothstep(0.95, 1.0, saw)) * where;
+  lee = smoothstep(0.78, 0.84, saw) * (1.0 - smoothstep(0.95, 1.0, saw)) * where;
   float crest = smoothstep(0.55, 0.74, saw) * (1.0 - smoothstep(0.78, 0.81, saw)) * where;
   paint = mix(paint, mix(paint, CREAM, 0.75) * 1.02, crest);
   paint = mix(paint, paint * vec3(0.76, 0.83, 0.90), lee);
+  }
 
-  vec2 down, wpX = dFdx(wp), wpY = dFdy(wp);
+  vec2 down;
   float across, along;
   float edge = 0.0, seamN = 0.0;
   vec2 over = vec2(0.0);
@@ -50,6 +59,7 @@ export const PAINTED_SNOW_F = `
     over = vec2(-down.y, down.x);
     float firm = pcov * (1.0 - rmask);
     vec2 runX = vec2(dot(wpX, down), dot(wpX, over)), runY = vec2(dot(wpY, down), dot(wpY, over));
+    if (firm > 0.0) {
     // "laps" is a whole number of noise tiles in the 128 m after which the metres along a run start over
     #define nzRun(laps, wide) textureGrad(uDetail, vec2(along * laps / 128.0, across / wide), runX * vec2(laps / 128.0, 1.0 / wide), runY * vec2(laps / 128.0, 1.0 / wide)).r
     float wob = (nz(wp / 37.0) - 0.5) * 1.1;
@@ -84,6 +94,8 @@ export const PAINTED_SNOW_F = `
     pressed = mix(pressed, CREAM, ridge * fine * 0.7);
     pressed *= 1.0 - ridgeShade * fine * 0.10;
     paint = mix(paint, pressed, firm);
+    seamN = ridge * fine;
+    }
     float rim = abs(across) + (nz(wp / 3.1) - 0.5) * 1.6;
     // where two runs flow into one there is no untouched side, only a low ridge
     float outer = 1.0 - smoothstep(0.3, 0.5, length(texture2D(uSurf, suv + over * sign(across) * 5.0 / (2.0 * uHalf)).rg * 2.0 - 1.0));
@@ -93,14 +105,30 @@ export const PAINTED_SNOW_F = `
     paint = mix(paint, CREAM * 1.02, lip * away * (1.0 - rmask) * 0.85);
     paint = mix(paint, mix(COOL, DEEP, 0.6), foot * away * (1.0 - pcov) * off * 0.75);
     edge = (lip - foot) * away;
-    seamN = ridge * fine;
   }
 
   col = mix(col, paint, white);
   vec2 tilt = (vec2(nz(wp / 23.0 + 0.13), nz(wp / 23.0 + 0.61)) - 0.5) * 0.3 + (vec2(nz(wp / 6.0 + 0.37), nz(wp / 6.0 + 0.81)) - 0.5) * 0.12;
   surfN.xz = mix(surfN.xz, tilt * (1.0 - rmask) * (1.0 - pcov * 0.6) + wd * lee * 0.7 + over * (seamN * 0.2), white);
+  }
 }
 `;
+
+/** What the paint covers on every patch of snow: fine relief and drifts of the plain look, each several reads of the noise. */
+const UNDER_PAINT = [
+  ["surfN.xz += off * (vec2(nz(wp / 5.0 + 0.31), nz(wp / 5.0 + 0.67)) - 0.5) * (0.7 + 0.5 * under) * (0.4 + 0.6 * nearF);", ""],
+  ["if (open * nearF > 0.0) {", "if (false) {"],
+  ["if (deepP > 0.0) {", "if (false) {"],
+  ["if (berm * off > 0.0) surfN.xz", "if (false) surfN.xz"],
+  ["if (grainF > 0.0) {", "if (false) {"],
+  ["for (int k = 0; k < 3; k++) {", "for (int k = 0; k < 0; k++) {"],
+] as const;
+
+export function paintedSnow(today: string): string {
+  let text = today;
+  for (const [from, to] of [...UNDER_PAINT, ["diffuseColor.rgb = col;", `${PAINTED_SNOW_F}diffuseColor.rgb = col;`]]) text = edit(text, from, to);
+  return text;
+}
 
 /** Low sun only grazes level snow, so lean the snow towards it: otherwise shade and light come out the same white. */
 export const PAINTED_SNOW_NORMAL_F = `#if NUM_DIR_LIGHTS > 0

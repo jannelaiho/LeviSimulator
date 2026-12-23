@@ -138,8 +138,10 @@ export interface ArtValues {
   rocketFlicker: boolean;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
   sunLift: number;
-  /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
-  outline: { line: number; lineFar: number; ao: number; allowed: boolean };
+  /** How many reads the ground's noise may take where it is seen at a slant. The ground asks for it some twenty times a pixel. */
+  groundNoiseAniso: number;
+  /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines, `samples` is the scene's edge smoothing. */
+  outline: { line: number; lineFar: number; ao: number; allowed: boolean; samples: number };
   /** How far a snowstorm event pulls the fog to its own blue-white, 0 to 1. */
   stormFogTint: number;
   /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
@@ -338,8 +340,8 @@ export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? nu
 
 export const artLowScreen = (): ArtScreen | null => ask("lowScreen")?.lowScreen?.() ?? null;
 
-/** The style draws the final picture itself, so the canvas needs no edge smoothing of its own. */
-export const artOwnsScreen = (low: boolean): boolean => !!(ask("screen")?.screen ?? (low && style?.lowScreen));
+/** No tier of the style draws the scene straight to the canvas, so the canvas needs no edge smoothing of its own. */
+export const artOwnsScreen = (): boolean => !!(ask("screen")?.screen ?? ask("lowScreen")?.lowScreen);
 
 export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);
 

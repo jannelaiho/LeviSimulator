@@ -1,7 +1,7 @@
 import { MathUtils, Matrix4, Vector2 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle, ArtWorld } from "../hooks";
 import { drawAnimal } from "./animals";
-import { BRUSH_FS, SHOW_FS, UNLINED, fogReach } from "./brush";
+import { BRUSH_FS, EDGES_FS, UNLINED, fogReach } from "./brush";
 import { paintedRoads, paintedRoofs, paintedWalls, roofSnow } from "./buildings";
 import { dabTexture } from "./dabs";
 import { dryGrass } from "./grass";
@@ -13,18 +13,13 @@ import { paintedMap } from "./map";
 import { drawnPeople, drawnPeopleVertex } from "./people";
 import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { lights, lightsFromEvent, moveLights, PAINTED_SKY_MAIN, paintSky } from "./sky";
-import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F, paintedGround } from "./snow";
+import { paintedSnow, PAINTED_SNOW_NORMAL_F, paintedGround } from "./snow";
 import { paintedScenery, sceneryDay } from "./scenery";
 import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
-import { repaint, TAG_TREE, tagged } from "./tag";
+import { edit, repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
 import { uFall, weatherOverGround, weather } from "./weather";
-
-function edit(text: string, from: string, to: string): string {
-  if (!text.includes(from)) throw new Error(`painted: the game's shader changed near "${from}"`);
-  return text.replace(from, () => to);
-}
 
 const eye = {
   uCamWorld: { value: new Matrix4() },
@@ -71,7 +66,7 @@ export default {
   shaders: {
     lightRamp: () => PAINTED_RAMP_GLSL,
     rimLight: () => "",
-    snow: (today) => edit(today, "diffuseColor.rgb = col;", `${PAINTED_SNOW_F}diffuseColor.rgb = col;`),
+    snow: paintedSnow,
     snowNormal: (today) => `${today}${PAINTED_SNOW_NORMAL_F}`,
     snowGlow: (today) => edit(edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"), "float glintF = ", "float glintF = 0.0 * "),
   },
@@ -156,13 +151,15 @@ export default {
       Object.assign(m.uniforms, eye, slopeUniforms, { tDab: { value: dabTexture() } });
     },
     picture(m) {
-      m.fragmentShader = SHOW_FS;
+      m.fragmentShader = EDGES_FS;
+      m.defines = { ...m.defines, THIN: "" };
     },
   },
   values: {
     outline(today) {
       lowLine.value = today.allowed ? 1 : UNLINED;
-      return { ...today, line: lowLine.value, ao: 0 };
+      // the brush makes every edge hard again, so four samples a pixel bought little: EDGES_FS smooths the finished paint
+      return { ...today, line: lowLine.value, ao: 0, samples: 0 };
     },
     roomPlan: paintedPlan,
     lampBeat: () => LAMP_BEAT,
@@ -170,6 +167,7 @@ export default {
     vehiclePart,
     parkedPart,
     sunLift: () => 0,
+    groundNoiseAniso: (today) => Math.min(today, 2),
     flakeCount: () => (amount, most) => amount ** 0.7 * Math.min(16000, most),
     signLightWarmth: () => 0.88,
     rocketFlicker: () => false,

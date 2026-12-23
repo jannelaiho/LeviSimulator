@@ -944,7 +944,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.spot(hx - 0.5, hz + 1.3, PI * 0.9, "steam", 0.6, "steaming Finn", { outfit: "towel" });
   l.light(hx + 1.3, 1.6, hz - 0.6, "#ffb860", 4, 12, "flicker");
   l.prop("benchKnots", -0.25, sz0 + 1.45, { y: 0.46 });
-  l.point("knots", -0.25, sz0 + 1.95, 0.75, ADMIRE);
+  l.point("knots", -0.25, sz0 + 1.95, 0.65, ADMIRE);
   return l.build(
     "sauna",
     inp.id,

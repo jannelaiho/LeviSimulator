@@ -133,6 +133,11 @@ for (const lay of saunas) {
 
 {
   const lay = rooms.find((l) => l.kind === "sauna");
+  const knots = lay.points.find((p) => p.kind === "knots");
+  ok(
+    lay.seats.every((s) => Math.hypot(s.x - knots.x, s.z - knots.z) > knots.r),
+    "E still stands a player up from the benches, and does not offer the knots",
+  );
   const life = new M.InteriorLife();
   life.setLayout(lay);
   life.setHour(19);

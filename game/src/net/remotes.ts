@@ -1,4 +1,4 @@
-import { derbyFromWire } from "../bus/wire";
+import { derbyFromWire, JK, joinKindOf } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
 import { CLOCKS_AGREE_MS } from "./client";
 import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "../player/poseKeys";
@@ -195,7 +195,11 @@ const FIN: FallInput = {
   nz: 0,
 };
 
-const onFoot = (s: Sample): boolean => (s.mode === "walk" && s.veh === 0 && s.vcol === 0) || s.mode === "inside";
+const onFoot = (s: Sample): boolean => {
+  if (s.mode !== "walk") return s.mode === "inside";
+  const held = joinKindOf(s);
+  return s.veh === 0 && (s.vcol === 0 || held === JK.torch || held === JK.sparkler);
+};
 /** Sat down or stood up between two poses: the move to or from the seat is drawn by `Settle`, not slid through here. */
 const seatChange = (a: Sample, b: Sample): boolean =>
   ((a.flags ^ b.flags) & F.seated) !== 0 && a.mode === b.mode && a.interior === b.interior && onFoot(a) && onFoot(b);
@@ -734,7 +738,7 @@ export class RemotePlayer {
   /** The figure on its way to or from a bench; `cur` stays at the place that was sent. */
   private onTheWay(s: Sample, dt: number): Sample {
     const { sitting } = this;
-    if (s.mode !== "walk" || s.veh !== 0 || s.vcol !== 0 || (s.flags & (F.grounded | F.down)) !== F.grounded || bathingOnWire(s.mode, s.flags)) {
+    if (!onFoot(s) || s.flags & F.down || bathingOnWire(s.mode, s.flags)) {
       sitting.reset();
       return s;
     }

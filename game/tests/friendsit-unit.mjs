@@ -1,5 +1,5 @@
-import { build } from "./helpers/build.mjs";
-import { installStorageStub } from "./helpers/browser.mjs";
+import { buildArt } from "./helpers/art.mjs";
+import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 let bad = 0;
 const ok = (condition, message) => {
@@ -7,39 +7,21 @@ const ok = (condition, message) => {
   if (!condition) bad++;
 };
 
-installStorageStub();
-const noop = () => {};
-const ctx = new Proxy({}, { get: (t, k) => (k === "measureText" ? () => ({ width: 10 }) : k in t ? t[k] : noop), set: (t, k, v) => ((t[k] = v), true) });
-globalThis.window = globalThis;
-globalThis.document = {
-  createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx }),
-  addEventListener: noop,
-  documentElement: { classList: { add: noop } },
-};
-globalThis.location = { search: "", href: "http://localhost/" };
-globalThis.addEventListener = noop;
-globalThis.matchMedia = () => ({ matches: false });
-globalThis.screen = { width: 1920, height: 1080 };
-const out = await build({
-  stdin: {
-    contents: `
-      export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts";
-      export { F, MODES, yawToWire } from "./src/net/protocol.ts";
-      export { RoomSitter } from "./src/interiors/roomSitter.ts";
-      export { newPose } from "./src/npc/rig.ts";
-      export { toLook } from "./src/net/identity.ts";
-      export * as THREE from "three";`,
-    resolveDir: new URL("..", import.meta.url).pathname,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+installBrowserStubs();
+globalThis.matchMedia ??= () => ({ matches: false });
+const out = await buildArt({
+  contents: `
+    export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts";
+    export { F, MODES, yawToWire } from "./src/net/protocol.ts";
+    export { InteriorSystem } from "./src/interiors/index.ts";
+    export { RoomSitter } from "./src/interiors/roomSitter.ts";
+    export { JK, joinToWire } from "./src/bus/wire.ts";
+    export { newPose } from "./src/npc/rig.ts";
+    export { toLook } from "./src/net/identity.ts";
+    export * as THREE from "three";`,
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { F, MODES, RemotePlayer, RoomSitter, THREE, newPose, sampleFrom, yawToWire } = M;
+const { F, InteriorSystem, JK, MODES, RemotePlayer, RoomSitter, THREE, joinToWire, newPose, sampleFrom, yawToWire } = M;
 
 const LOOK = [1, 1, 1, 1, 1, 0, 0];
 const FRAME_S = 1 / 60;
@@ -48,7 +30,6 @@ const LAG_MS = 60;
 const MOST_M_S = 6.5;
 const world = { heightAt: () => 0, features: { lifts: [] } };
 const cam = new THREE.Vector3(0, 2, 6);
-const batch = { groundAt: null, add: noop };
 
 /** The friend's own simulation: walks up, sits at 1 s, is up again at 4 s and walks off at 5 s. `at` puts them somewhere at once, as sitting down does. */
 const story =
@@ -60,10 +41,31 @@ const story =
     return { x: up.x, z: up.z - gone * 1.4, yaw: up.yaw, flags: 0, speed: gone ? 1.4 : 0 };
   };
 
-function watch(tell, { inside = false, gapMs = 100, flags = 0, seats = [], col = { floorAt: () => 0 } } = {}) {
+const batch = { groundAt: null, add: noop };
+
+/** The real drawing of friends in a room, on its own; `drawn` is what goes to the figures' batch. */
+function roomOf(r, seats, floor) {
+  const drawn = {};
+  const system = Object.create(InteriorSystem.prototype, {
+    cur: { value: "v1" },
+    remoteBatch: { value: { begin: noop, end: noop, add: (x, y, z, yaw, pose) => Object.assign(drawn, { x, y, z, yaw, crouch: pose.crouch }) } },
+    remotePoses: { value: new Map() },
+    remotes: { value: () => [r] },
+    scene: { value: new THREE.Scene() },
+    camPos: { value: cam },
+    life: { value: {} },
+    fight: { value: { remoteHook: noop } },
+  });
+  const lay = { kind: "bar", seats, props: [], points: [], rooms: [] };
+  return (time) => {
+    system.updateRemotes(FRAME_S, time, 0, { lay, col: { floorAt: () => floor } });
+    return { ...drawn, told: { ...system.remoteAt(r.id) } };
+  };
+}
+
+function watch(tell, { inside = false, gapMs = 100, flags = () => 0, vcol = 0, seats = [], floor = 0 } = {}) {
   const r = new RemotePlayer(2, "x", LOOK);
-  const sitter = new RoomSitter();
-  const pose = newPose();
+  const room = inside ? roomOf(r, seats, floor) : null;
   const mail = [];
   const frames = [];
   let nextSend = 0;
@@ -72,8 +74,8 @@ function watch(tell, { inside = false, gapMs = 100, flags = 0, seats = [], col =
       nextSend += gapMs;
       const s = tell(t);
       const mode = MODES.indexOf(inside ? "inside" : "walk");
-      const wire = [Math.round(s.x * 100), Math.round((s.y ?? 0) * 100), Math.round(s.z * 100), yawToWire(s.yaw), mode, (s.speed ?? 0) * 100, 0];
-      mail.push({ at: t + LAG_MS, t, wire: [...wire, s.flags | F.grounded | flags, 0, 0, 0, inside ? "v1" : ""] });
+      const wire = [Math.round(s.x * 100), Math.round((s.y ?? floor) * 100), Math.round(s.z * 100), yawToWire(s.yaw), mode, (s.speed ?? 0) * 100, 0];
+      mail.push({ at: t + LAG_MS, t, wire: [...wire, (s.flags | F.grounded | flags(t)) & ~(s.off ?? 0), 0, 0, vcol, inside ? "v1" : ""] });
     }
     while (mail.length && mail[0].at <= t) {
       const m = mail.shift();
@@ -82,32 +84,28 @@ function watch(tell, { inside = false, gapMs = 100, flags = 0, seats = [], col =
     r.update(r.renderTime(t, FRAME_S), FRAME_S, t / 1000, world, cam, batch, false, null);
     const c = r.cur;
     if (!c) continue;
-    if (inside) {
-      const sits = sitter.step(FRAME_S, (c.flags & F.seated) !== 0, c, seats, col);
-      if (sits) sitter.pose(pose, t / 1000, 2, 5, false, r.look);
-      const at = sits ? sitter.at : c;
-      frames.push({ t, x: at.x, y: at.y, z: at.z, yaw: at.yaw, sits, crouch: pose.crouch, seated: (c.flags & F.seated) !== 0 });
-    } else
-      frames.push({
-        t,
-        x: r.held.x,
-        y: r.held.y,
-        z: r.held.z,
-        yaw: r.held.yaw,
-        crouch: r.drawnPose.crouch,
-        cur: { x: c.x, z: c.z },
-        seated: (c.flags & F.seated) !== 0,
-      });
+    const at = room ? room(t / 1000) : { x: r.held.x, y: r.held.y, z: r.held.z, yaw: r.held.yaw, crouch: r.drawnPose.crouch };
+    frames.push({ t, ...at, cur: { x: c.x, z: c.z }, seated: (c.flags & F.seated) !== 0 });
   }
   return frames;
 }
-const fastest = (frames, from = 500, to = Infinity) => {
-  let most = 0;
-  frames.forEach((f, i) => {
-    if (i && f.t > from && f.t < to) most = Math.max(most, Math.hypot(f.x - frames[i - 1].x, f.y - frames[i - 1].y, f.z - frames[i - 1].z) / FRAME_S);
-  });
-  return most;
+/** The most of `of(previous, this)` between two frames. */
+const mostBetween = (frames, of, from = 500, to = Infinity) =>
+  frames.reduce((most, f, i) => (i && f.t > from && f.t < to ? Math.max(most, of(frames[i - 1], f)) : most), 0);
+const turned = (a, b) => Math.abs(Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw))) / FRAME_S;
+const bent = (a, b) => Math.abs(b.crouch - a.crouch) / FRAME_S;
+/** Radians and crouch metres a second: a change in one frame is above both. */
+const MOST_TURN = 9;
+const MOST_BEND = 3;
+const smooth = (seen, label, to = Infinity) => {
+  const v = fastest(seen, 500, to);
+  ok(v < MOST_M_S, `${label}: no jump (fastest ${v.toFixed(1)} m/s)`);
+  const turn = mostBetween(seen, turned, 500, to);
+  ok(turn < MOST_TURN, `${label}: turns round, and does not flip (${turn.toFixed(1)} rad/s)`);
+  const bend = mostBetween(seen, bent, 500, to);
+  ok(bend > 0.3 && bend < MOST_BEND, `${label}: goes down and up bit by bit (${bend.toFixed(2)} m/s)`);
 };
+const fastest = (frames, from, to) => mostBetween(frames, (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / FRAME_S, from, to);
 const near = (f, p, m = 0.02) => Math.hypot(f.x - p.x, f.z - p.z) < m;
 const at = (frames, t) => frames.find((f) => f.t >= t);
 
@@ -116,8 +114,7 @@ for (const gapMs of [100, 500]) {
   const seen = watch(story(bench), { gapMs });
   const label = `a friend on a bench, a pose every ${gapMs} ms`;
   // far friends' walking off is remotepace-unit's
-  const most = fastest(seen, 500, gapMs > 100 ? 5000 : Infinity);
-  ok(most < MOST_M_S, `${label}: no jump (fastest ${most.toFixed(1)} m/s)`);
+  smooth(seen, label, gapMs > 100 ? 5000 : Infinity);
   ok(near(at(seen, 3500), bench.seat) && at(seen, 3500).crouch > 0.2, `${label}: ends up seated on it`);
   ok(near(at(seen, 4950 + gapMs), bench.up, 0.1) && at(seen, 4950 + gapMs).crouch < 0.1, `${label}: stands beside it afterwards`);
   ok(
@@ -127,19 +124,54 @@ for (const gapMs of [100, 500]) {
   ok(near(seen.at(-1), seen.at(-1).cur, 0.05), `${label}: walks on where they really are`);
 }
 {
-  const seen = watch(story(bench), { flags: F.bathing });
+  const seen = watch(story(bench), { flags: () => F.bathing });
   const step = seen.findIndex((f) => f.seated);
   ok(near(seen[step], bench.seat), "into a hot tub nobody walks backwards: they are in it at once, as before");
 }
 
 const chair = { x: 0, z: 0, y: 0.47, yaw: 0, type: "chair" };
 const ledge = { x: 0, z: 0, y: 1.3, yaw: 0, type: "bench", feet: 0.46, lauteet: 0 };
-for (const [name, seat] of Object.entries({ "a chair": chair, "the upper sauna bench": ledge })) {
+for (const [name, seat, floor] of [
+  ["a chair", chair, 0],
+  ["a chair on a platform", { ...chair, y: 0.77, feet: 0.3 }, 0.3],
+  ["the upper sauna bench", ledge, 0],
+]) {
   const tell = story({ from: { x: 0.8, z: -0.3, yaw: 1 }, seat: { x: 0, z: 0, y: seat.y, yaw: 0 }, up: { x: 0, z: -0.6, yaw: 0 } });
-  const seen = watch(tell, { inside: true, seats: [seat] });
-  ok(fastest(seen) < MOST_M_S, `a friend on ${name}: no jump (fastest ${fastest(seen).toFixed(1)} m/s)`);
-  ok(Math.abs(at(seen, 3500).y - (seat.feet ?? 0)) < 1e-6 && at(seen, 3500).sits, `a friend on ${name}: sits with the feet where the seat wants them`);
-  ok(!seen.at(-1).sits && seen.at(-1).y === 0, `a friend on ${name}: stands on the floor afterwards`);
+  const seen = watch(tell, { inside: true, seats: [seat], floor });
+  smooth(seen, `a friend on ${name}`);
+  ok(Math.abs(at(seen, 3500).y - (seat.feet ?? 0)) < 1e-6, `a friend on ${name}: sits with the feet where the seat wants them`);
+  const { y } = at(seen, 1300);
+  ok(y >= floor - 1e-6 && y <= Math.max(floor, seat.feet ?? 0) + 1e-6, `a friend on ${name}: on the way there the feet are on the floor (${y.toFixed(2)} m)`);
+  ok(Math.abs(seen.at(-1).y - floor) < 1e-6, `a friend on ${name}: stands on the floor afterwards`);
+  ok(
+    seen.every((f) => near(f.told, f, 1e-6)),
+    `a friend on ${name}: a throw aims at the figure`,
+  );
+}
+for (const [name, flag] of Object.entries({ "is thrown out": 32, "is knocked down": F.down, "falls asleep": 1024 })) {
+  const seen = watch(story(bench), { inside: true, seats: [chair], flags: (t) => (t >= 1300 && t < 3900 ? flag : 0) });
+  const off = flag === 32 ? 0.35 : 0.1;
+  ok(near(at(seen, 1550), chair, off), `whoever ${name} half way to a chair is at once where they really are`);
+}
+{
+  const knocked = watch(story(bench), { flags: (t) => (t >= 1300 && t < 3900 ? F.down : 0) });
+  ok(near(at(knocked, 1550), bench.seat), "whoever is knocked down half way to a bench is at once where they really are");
+  const bus = watch(story(bench), { vcol: joinToWire(JK.bus) });
+  ok(
+    near(
+      bus.find((f) => f.seated),
+      bench.seat,
+      0.6,
+    ) && near(at(bus, 1400), bench.seat),
+    "a bus passenger is where the bus puts them",
+  );
+  smooth(watch(story(bench), { vcol: joinToWire(JK.torch) }), "a friend with a torch in the hand");
+}
+{
+  const tell = story(bench);
+  const hop = watch((t) => (t >= 4130 && t < 4600 ? { ...tell(t), y: 1.2 * (1 - ((t - 4365) / 235) ** 2), off: F.grounded } : tell(t)));
+  const v = mostBetween(hop, (a, b) => Math.hypot(b.x - a.x, b.z - a.z) / FRAME_S);
+  ok(v < MOST_M_S, `getting up with a jump: no jump sideways (fastest ${v.toFixed(1)} m/s)`);
 }
 {
   const bed = { x: 0, z: 0, y: 0.5, yaw: 0, type: "bed" };

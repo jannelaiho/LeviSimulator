@@ -401,6 +401,11 @@ export class InteriorSystem {
     return e;
   }
 
+  /** Where a friend in the room is drawn. */
+  remoteAt(id: number): { readonly x: number; readonly z: number } | null {
+    return this.remotePoses.get(id) ?? null;
+  }
+
   remoteTag(id: number): THREE.Sprite | null {
     return this.remotePoses.get(id)?.tag ?? null;
   }

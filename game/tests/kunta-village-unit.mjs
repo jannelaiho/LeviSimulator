@@ -17,6 +17,7 @@ export { INKS } from "./src/art/kunta/inks.ts";
 export { artVillage } from "./src/world/artVillage.ts";
 export { flattenBuilding } from "./src/art/kunta/buildings.ts";
 export { signPaint, villageExtras } from "./src/art/kunta/paperwork.ts";
+export { minding } from "./src/art/kunta/queue.ts";
 `,
   "./tests/helpers/kuntaRoofs.ts",
 );
@@ -199,6 +200,25 @@ ok(
 ok(props.knockables().length === before, "nothing that other players can knock over is added or renumbered");
 const meshes = group.children.filter((o) => o.isMesh);
 ok(meshes.length === 2, "all signs together are two draws");
+
+{
+  const queue = group.getObjectByName("kunta-queue");
+  for (let i = 0; i < 100 && queue.children.length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+  const [near, far] = queue.children;
+  const at = signs.find((s) => s.kind === "queue");
+  const from = (m) => {
+    M.minding({ focus: { x: at.x + m, z: at.z } });
+    return [near.visible, far.visible].join();
+  };
+  ok(queue.parent === group && queue.children.length === 2, "the name finds the whole queue, not one of its two bodies");
+  ok(
+    from(5) === "true,false" && from(80) === "false,true" && from(200) === "false,false",
+    "the queue is drawn whole close by, simply further off, and not from afar",
+  );
+  queue.visible = false;
+  from(5);
+  ok(!queue.visible, "a queue the nightmare has hidden stays hidden in the next frame");
+}
 
 if (bad) {
   console.log(`${bad} failed`);

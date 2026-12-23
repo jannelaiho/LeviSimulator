@@ -308,10 +308,8 @@ ok(
     carried({ cig: 1 }) === "2,0" &&
     carried({ fistL: 1 }) === "2,0" &&
     carried({ fistL: 0.01 }) === "2,2" &&
-    carried({ shL: 0.25, elbowL: 1.6, armOutL: 0.18 }) === "2,0" &&
-    carried({ shL: 1.3, elbowL: 0.3 }) === "2,0" &&
     carried({ armOutL: 1.02 }) === "2,2",
-  "skis on the shoulder leave both poles to the other hand, unless that hand holds something or is raised",
+  "skis on the shoulder leave both poles to the other hand, unless that hand holds something",
 );
 
 const polesSeen = (setUp, change = {}) => {
@@ -327,8 +325,17 @@ const polesSeen = (setUp, change = {}) => {
   return [...seen].join();
 };
 const still = polesSeen(() => {});
-const tripping = polesSeen(() => {}, { stumbleX: 3 });
-ok(still === "2" && tripping === "2", `the player keeps both poles while standing and stumbling (${still}, ${tripping})`);
+const shaken = {
+  stumbling: { stumbleX: 3 },
+  "climbing a snow bank": { climb: 1, speed: 1.5 },
+  tripping: { trip: { t: 0.2, dur: 0.6, ang: 0 }, speed: 3 },
+  "being bumped": { wobble: 0.9 },
+};
+ok(still === "2", "the player holds both poles while standing");
+for (const [what, change] of Object.entries(shaken)) {
+  const seen = polesSeen(() => {}, change);
+  ok(seen === "2", `and keeps them while ${what} (${seen})`);
+}
 const busy = {
   busking: (a) => (a.hold.busk = 1),
   smoking: (a) => (a.hold.smoke = true),

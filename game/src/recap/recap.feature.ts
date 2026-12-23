@@ -97,7 +97,7 @@ export default defineFeature("recap", {
       sleptAt: null,
     };
     // test and debug sessions jump the clock across days all the time: only a test that asks (?recaptest) gets the card
-    const recapTest = /[?&]recaptest\b/.test(location.search);
+    const recapTest = /[?&](recaptest|notices)\b/.test(location.search);
     let pending: Recap | null = null;
     ctx.onFrame("afterNpcs", (f) => {
       if (!f.playing) return;

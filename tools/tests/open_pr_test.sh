@@ -34,7 +34,7 @@ case "$*" in
       {number: 5, title: "mine", head: {ref: "feature", repo: {full_name: "o/r"}}, updated_at: (now | todate)}]]' ;;
   'api --paginate --slurp repos/o/r/pulls?state=open&per_page=100')
     jq -n --arg body "${OTHER_BODY:-}" '[[{number: 8, html_url: "https://github.com/o/r/pull/8", body: null}], [{number: 9, html_url: "https://github.com/o/r/pull/9", body: $body}]]' ;;
-  'api --paginate --slurp repos/o/r/pulls/5/reviews?per_page=100') echo '[[]]' ;;
+  'api --paginate --slurp repos/o/r/pulls/5/reviews?per_page=100') printf '%s\n' "${REVIEWS:-[[]]}" ;;
   'api --paginate --slurp repos/o/r/pulls/6/reviews?per_page=100')
     echo '[[{"submitted_at": "2026-12-22T10:00:00Z", "author_association": "OWNER", "body": "Verdict: no blocking findings"}]]' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
@@ -156,6 +156,28 @@ run 0
   { cat "$tmp/out" >&2; echo 'FAIL a clean rebase with new context was not pushed' >&2; exit 1; }
 run 0 --no-rebase --issue 9
 grep -Fq -- '--issue is ignored without --body-file' "$tmp/out"
+
+# A push that changes the agent rules after a clean review says that the review is gone; other changes do not.
+export EXISTING='{"number":5,"html_url":"u","head":{"sha":"HEADSHA"},"body":"Closes #7"}'
+review() { printf '[[{"author_association":"OWNER","commit_id":"%s","body":"Verdict: %s"}]]' "$(git rev-parse HEAD)" "$1"; }
+edit() { mkdir -p "$(dirname "$1")" && printf '%s\n' "$RANDOM $1" >>"$1" && g add -f "$1" && g commit -qm 'docs: a note'; }
+left_behind() {
+  local expected=$1
+  REVIEWS=$2 run 0 --no-rebase
+  [[ $(grep -c 'so it no longer counts' "$tmp/out") = "$expected" ]] ||
+    { cat "$tmp/out" >&2; echo "FAIL expected $expected warnings: $3" >&2; exit 1; }
+}
+clean=$(review 'no blocking findings')
+edit docs/notes.md; left_behind 0 "$clean" 'an ordinary document'
+edit .claude/skills/look/SKILL.md; left_behind 1 "$clean" 'a skill'
+clean=$(review 'no blocking findings')
+edit CLAUDE.md; g push -q origin feature; left_behind 1 "$clean" 'CLAUDE.md, pushed by hand'
+g revert --no-edit HEAD >/dev/null; left_behind 0 "$clean" 'an edit taken back'
+blocked=$(review 'blocking findings')
+edit game/AGENTS.md; left_behind 0 "$blocked" 'no clean review'
+echo 0 >"$DOWN_COUNT"; DOWN=99 DOWN_AT=pulls/5/reviews left_behind 0 "$clean" 'unreadable reviews'
+grep -Fq 'could not tell whether this push leaves a review behind' "$tmp/out"
+unset REVIEWS
 
 # --merge-main merges the base in with a plain push and never rewrites the branch; a conflict aborts and names the file.
 (cd "$tmp/other" && printf 'x\n' >other.txt && g add other.txt && g commit -qm 'chore: other' && g push -q -f origin m:main)

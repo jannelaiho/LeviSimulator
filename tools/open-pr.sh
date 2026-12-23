@@ -44,6 +44,7 @@ After opening, or after a push of new commits of the branch's own, one line name
   is done for the change as it is now: the check passed in this checkout, or both sheets are in the description under the link
   texts that tools/pr-assets.sh prints. Commits to tests, tools or documents leave both valid, and so does taking main in, unless
   main changed lines right beside the branch's own or the heading of the same function.
+A run on an open pull request warns when .claude/, CLAUDE.md or AGENTS.md changed since its clean review, which then no longer counts.
 After the description is sent, a warning names each picture whose link GitHub did not store as it was written.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
@@ -343,6 +344,25 @@ elif [ -n "$remote_sha" ] && ! git -C "$root" merge-base --is-ancestor "$remote_
   git -C "$root" push -q --force-with-lease="refs/heads/$branch:$remote_sha" --set-upstream "$remote" "HEAD:refs/heads/$branch"
 else
   git -C "$root" push -q --set-upstream "$remote" "HEAD:refs/heads/$branch"
+fi
+
+# The merge gate keeps a review across comments and ordinary documents (tools/comment-only-delta.sh), not the agent rules.
+rules_patch() {
+  git -C "$root" diff --no-ext-diff --no-textconv --no-color --no-renames "$base_sha...$1" -- \
+    .claude ':(glob)**/CLAUDE.md' ':(glob)**/AGENTS.md' 2>/dev/null | grep '^[-+]' || true
+}
+# Compared with the reviewed commit, as the merge gate does, so that a plain git push before this run is seen too.
+if [ -n "$existing" ]; then
+  if reviews=$(gh_list "repos/$repo/pulls/$(printf '%s\n' "$existing" | jq -r .number)/reviews?per_page=100") &&
+    reviewed=$(printf '%s\n' "$reviews" | jq -r "$REVIEW_JQ"'[.[][] | select(by_maintainer and verdict != null)][-1]
+      | select(. != null and verdict == "clean") | .commit_id // ""'); then
+    if [ -n "$reviewed" ] && git -C "$root" cat-file -e "$reviewed^{commit}" 2>/dev/null &&
+      [ "$(rules_patch "$reviewed")" != "$(rules_patch HEAD)" ]; then
+      warn ".claude/, CLAUDE.md or AGENTS.md changed since the review, so it no longer counts: get a new one (tools/review-pr.sh handoff)"
+    fi
+  else
+    warn "could not tell whether this push leaves a review behind"
+  fi
 fi
 
 # opened ANSWER: prints the address, then names each picture of the sent description that is not in the stored one.

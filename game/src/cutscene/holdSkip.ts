@@ -84,6 +84,9 @@ export function filmPlaying(): boolean {
   return false;
 }
 
+/** A film or the dream has the screen: cards and messages wait, and none of them takes a key. */
+export const sceneTaken = (): boolean => filmPlaying() || document.documentElement.classList.contains("dreaming");
+
 export function filmRunning(active: () => boolean): () => void {
   films.push(active);
   return () => {

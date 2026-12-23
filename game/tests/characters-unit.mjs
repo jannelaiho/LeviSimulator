@@ -497,7 +497,7 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   ok(M.playedSave({ playing: null, store }) === "", "nobody played, nothing left");
 }
 
-for (const playing of [false, true]) {
+const olderHere = async () => {
   disk.clear();
   const store = new M.CharStore();
   const c = store.create("Aino", look);
@@ -505,21 +505,128 @@ for (const playing of [false, true]) {
   const cloud = new M.CloudSync({ store, extra: () => ({}), adopt: () => {} });
   const { sum, full } = await cloud.payload(c.id);
   store.update(c.id, { cloud: { ...link(1), sum, full } });
-  if (playing) store.playing = c.id;
   const data = await M.packBody(JSON.stringify({ v: 1, name: "Aino", look, save: { money: 99 }, extra: {} }));
-  globalThis.fetch = async (_url, init) =>
-    new Response(JSON.stringify(init.method === "GET" ? { rev: 2, at: 2, sum: "other", data } : { rev: 1, at: 1 }), {
-      headers: { "content-type": "application/json" },
-    });
-  const got = await cloud.restore("LEVI-ABCDE-FGHJK-MNPQR-STVWX");
+  const puts = [];
+  globalThis.fetch = async (_url, init) => {
+    if (init.method === "GET") return new Response(JSON.stringify({ rev: 2, at: 2, sum: "other", data }));
+    puts.push(init.headers["x-save-key"]);
+    return new Response(JSON.stringify({ rev: puts.length, at: 1 }));
+  };
+  const saves = () =>
+    new M.CharStore().list
+      .map((x) => JSON.parse(store.readSave(x.id)).money)
+      .sort()
+      .join();
+  return { store, c, cloud, puts, saves };
+};
+const CODE = "LEVI-ABCDE-FGHJK-MNPQR-STVWX";
+const turn = () => new Promise((r) => setTimeout(r, 5));
+
+for (const where of ["nowhere", "here", "in another tab"]) {
+  const { store, c, cloud, puts, saves } = await olderHere();
+  const other = new M.CharStore();
+  if (where === "here") store.playing = c.id;
+  if (where === "in another tab") other.playing = c.id;
+  await turn();
+  const got = await cloud.restore(CODE);
   await cloud.settled(3000);
-  const saves = store.list.map((x) => JSON.parse(store.readSave(x.id)).money).join();
-  if (playing)
-    ok(
-      got.id !== c.id && saves === "1,99" && c.cloud.key !== got.cloud.key,
-      "a newer trip is kept beside the one being played, which would save itself over it",
-    );
-  else ok(got.id === c.id && saves === "99", "a newer trip takes the place of the older one that nobody plays");
+  if (where === "nowhere") {
+    ok(got.id === c.id && saves() === "99", "a newer trip takes the place of the older one that nobody plays");
+    continue;
+  }
+  ok(
+    got.id !== c.id && saves() === "1,99" && c.cloud.key !== got.cloud.key,
+    `a newer trip is kept beside the one being played ${where}, which would save itself over it`,
+  );
+  if (where === "in another tab") {
+    const theirs = other.list.find((x) => x.id === c.id);
+    other.writeSave(c.id, `{"money":2}`);
+    other.update(c.id, { played: 1 });
+    const there = new M.CloudSync({ store: other, extra: () => ({}), adopt: () => {} });
+    there.leave(theirs);
+    await there.settled(3000);
+    ok(saves() === "2,99" && puts.length === 2 && !puts.includes(got.cloud.key), "and that tab's next save and backup leave the newer trip alone");
+  }
+  store.playing = other.playing = null;
+  await turn();
+}
+
+for (const played of [true, false]) {
+  const { store, c, cloud, saves } = await olderHere();
+  const other = new M.CharStore();
+  other.playing = c.id;
+  await turn();
+  if (!played) other.playing = null;
+  await turn();
+  await cloud.beforePlay(store.list[0]);
+  if (played) {
+    cloud.leave(c);
+    await cloud.settled(3000);
+    ok(cloud.untold().includes(c), "and the title tells of the split");
+  }
+  if (played) ok(saves() === "1" && c.cloud.key !== link(1).key, "pressing play in a second tab leaves a newer trip under its own code");
+  else ok(saves() === "99" && c.cloud.key === link(1).key, "and brings it once the other tab is back at its title");
+  other.playing = null;
+  await turn();
+}
+
+for (const during of [false, true]) {
+  const { store, c, cloud, saves } = await olderHere();
+  const other = new M.CharStore();
+  const { payload } = Object.getPrototypeOf(cloud);
+  const backUp = async () => {
+    other.writeSave(c.id, `{"money":50}`);
+    const { sum, full } = await payload.call({ host: { store: other, extra: () => ({}) } }, c.id);
+    other.update(c.id, { cloud: { ...link(during ? 3 : 2), sum, full } });
+  };
+  if (!during) await backUp();
+  const get = globalThis.fetch;
+  globalThis.fetch = async (...a) => {
+    if (during) await backUp();
+    return get(...a);
+  };
+  const got = await cloud.restore(CODE);
+  ok(
+    got.id === c.id && saves() === "50" && store.list.length === 1 && got.cloud.rev === (during ? 3 : 2),
+    `a backup another tab made ${during ? "while the reply was on its way" : "earlier"} is not taken for another device's`,
+  );
+}
+
+for (const how of ["beforePlay", "restore"]) {
+  const { store, c, cloud, saves } = await olderHere();
+  const other = new M.CharStore();
+  store.isPlayed = async () => {
+    other.writeSave(c.id, `{"money":50}`);
+    other.update(c.id, { cloud: { ...link(1), key: "WXYZABCDEFGHJKMNPQRS" } });
+    return false;
+  };
+  const why = await (how === "restore" ? cloud.restore(CODE) : cloud.beforePlay(c)).catch((e) => e.message);
+  ok(saves() === "50" && c.cloud.key.startsWith("WXYZ"), `a trip another tab saves and splits at the last moment is not written over (${how})`);
+  if (how === "restore") ok(/another tab/.test(why), "and the player is asked to try again");
+}
+
+{
+  const { store, c, cloud, saves } = await olderHere();
+  for (const n of ["B", "C", "D"]) store.writeSave(store.create(n, look).id, `{"money":0}`);
+  const other = new M.CharStore();
+  other.playing = c.id;
+  await turn();
+  const why = await cloud.restore(CODE).catch((e) => e.message);
+  ok(/another tab/.test(why) && saves() === "0,0,0,1", "with every slot taken the player hears that the other tab is why another slot is needed");
+  other.playing = null;
+  await turn();
+}
+
+{
+  const { c, cloud, saves } = await olderHere();
+  const locks = navigator.locks;
+  Object.defineProperty(navigator, "locks", { value: undefined, configurable: true });
+  const other = new M.CharStore();
+  other.playing = c.id;
+  const got = await cloud.restore(CODE);
+  other.playing = null;
+  Object.defineProperty(navigator, "locks", { value: locks, configurable: true });
+  ok(got.id === c.id && saves() === "99", "a browser that cannot tell its tabs apart still plays and restores");
 }
 
 {

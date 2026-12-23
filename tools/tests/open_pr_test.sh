@@ -241,10 +241,14 @@ early
 (cd "$tmp/other" && printf 'z\n' >third.txt && g add third.txt && g commit -qm 'chore: third' && g push -q -f origin HEAD:main)
 run 0 --merge-main
 [[ -f third.txt ]] && ! grep -Eq 'goes first|also changes|shaders' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL taking main in repeats the warnings' >&2; exit 1; }
-git -C "$REMOTE" update-ref -d refs/pull/6/head
 printf 'more\n' >>file.txt && g commit -qam 'fix: still more'
-run 0 --no-rebase
+down; DOWN=99 DOWN_AT='pulls?state=open&base=main' run 0 --no-rebase
 grep -Fq 'could not tell which open pull requests change the same files' "$tmp/out"
 grep -Fq 'could not tell whether another pull request goes first' "$tmp/out"
+git -C "$REMOTE" update-ref -d refs/pull/6/head
+printf 'and more\n' >>file.txt && g commit -qam 'fix: even more'
+run 0 --no-rebase
+grep -Fq 'shared-files: GitHub has no head for pull request 6, so it is left out' "$tmp/out"
+! grep -Fq 'could not tell' "$tmp/out"
 
 printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits and leftover conflict markers'

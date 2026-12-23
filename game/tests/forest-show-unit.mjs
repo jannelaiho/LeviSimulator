@@ -1,5 +1,5 @@
 // The forest leaves alone the blocks it has already hidden: what is shown must stay the same as when every block is gone through.
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 globalThis.location = { search: "" };
 globalThis.localStorage = { getItem: () => null };

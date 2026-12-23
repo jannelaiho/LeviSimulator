@@ -5,6 +5,7 @@ import { CAUGHT_R, dreaming, watched, type Dream } from "../sim/dream";
 import { subtitles } from "../ui/subtitles";
 import { frozenBeast } from "../npc/beast/batch";
 import { newBeastPose } from "../npc/beast/pose";
+import { sceneOnly } from "../cutscene/film";
 
 const FOG = new THREE.Color(0x2b2f38);
 const FOG_NEAR = 2;
@@ -27,7 +28,7 @@ const CLOSE = "It is right behind you.";
 const AWAY = ["sky", "events", "kunta-queue"];
 const WATCHED = "It stands still while you look at it.";
 
-const CSS = `html.dreaming .ui,html.dreaming .chat-bubble,html.dreaming .sub-cue{visibility:hidden}html.dreaming .hud-prompt{visibility:visible}`;
+const CSS = `${sceneOnly("html.dreaming", ".tc,.snd-panel")}html.dreaming #app .ui .hud-prompt{visibility:visible!important}`;
 
 interface Deps {
   scene: THREE.Scene;

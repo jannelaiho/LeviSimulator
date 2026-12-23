@@ -224,7 +224,6 @@ function fling(s: SimState, line: string): void {
 }
 
 const LIGHT_FAIL = [
-  "Click. Click. The wind laughs at you in Finnish.",
   "Click… click… the lighter produces one sad spark.",
   "Click. Your mittens are not designed for this.",
   "Click. You almost set your scarf on fire.",
@@ -265,16 +264,12 @@ function smoke(s: SimState, w: SimWorld): void {
     const cough = 0.1 + st.hangover * 0.002 + (p.mode === "ski" ? 0.15 : 0) + (p.mode === "lift" ? 0.1 : 0);
     if (rand(s) < cough) {
       c.coughSeq++;
-      toast(s, pick(s, ["*cough* *COUGH*", "You cough so hard a reindeer looks up.", "*cough* A passing Finn nods, then keeps walking."]), "bad");
+      toast(s, pick(s, ["*cough* *COUGH*", "You cough so hard a reindeer looks up."]), "bad");
     }
     if (c.smoke.drags <= 0) butt(s);
     return;
   }
-  if (c.cigs <= 0)
-    return toast(
-      s,
-      c.hand ? "No smokes left. The shop sells them, at Lapland prices." : "Your hands are empty. Bars sell drinks to go, the shop sells smokes.",
-    );
+  if (c.cigs <= 0) return toast(s, c.hand ? "No smokes left. The shop sells them." : "Your hands are empty. Bars sell drinks to go, the shop sells smokes.");
   const inside = p.mode === "inside";
   const chance = lightChance(s);
   c.lightSeq++;

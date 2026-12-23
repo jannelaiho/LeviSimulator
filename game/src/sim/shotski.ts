@@ -53,14 +53,7 @@ export const packRes = (res: SkiOutcome[]): number => res.reduce<number>((a, r, 
 export const unpackRes = (n: number, i: number): SkiOutcome => ((n >> (i * 2)) & 3) as SkiOutcome;
 
 export const SKI_LINES: Record<1 | 2 | 3, string[]> = {
-  1: [
-    "Kippis!",
-    "Not a drop wasted.",
-    "Smooth as a groomed piste.",
-    "Yksi, kaksi, GULP.",
-    "Like a Finnish national team.",
-    "Perfect sync. The bartender nods.",
-  ],
+  1: ["Kippis!", "Not a drop wasted.", "Smooth as a groomed piste.", "Yksi, kaksi, GULP.", "Perfect sync. The bartender nods."],
   2: [
     "Sorry! You're wearing my kossu.",
     "Too soon! Neighbour marinated.",

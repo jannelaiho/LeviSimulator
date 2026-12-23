@@ -439,7 +439,7 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   if (id !== "liftpass" && id !== "rental" && id !== "boardrental" && !xcKind && bannedAt(s, s.player.venueId))
     return say(s, '"You\'re the one who was punching people outside. Not tonight."', "bad");
   const price = priceOf(s, id, w);
-  if (st.money < price) return say(s, "Card declined. The bartender looks at you with deep Nordic pity.", "bad");
+  if (st.money < price) return say(s, "Card declined. The bartender looks at you with deep pity.", "bad");
   if (buyToHand(s, id, price)) return onBought(s, id, w);
   st.money -= price;
   let line0 = "";
@@ -525,7 +525,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
       skipTime(s, 5);
       if (wx.kind === "cold" && wx.k > 0.4) {
         st.fun += 10;
-        return say(s, "AVANTO AT −30. Your hair freezes into a helmet. The locals nod: you are one of them now.", "good");
+        return say(s, "AVANTO AT −30. Your hair freezes into a helmet.", "good");
       }
       return say(s, pick(s, AVANTO_LINES), "good");
     case "avantoWin":
@@ -546,7 +546,7 @@ const AVANTO_WIN_LINES = [
 
 const AVANTO_LINES = [
   "Your soul briefly leaves your body.",
-  'AVANTO! You make a sound only dolphins can hear. A Finn nods: "Good for the blood."',
+  "AVANTO! You make a sound only dolphins can hear.",
   "Every hangover cell in your body evacuates at once.",
 ];
 

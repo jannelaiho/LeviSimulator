@@ -426,7 +426,7 @@ function ditch(s: SimState): void {
   c.ground.push({ id: c.nextId++, kind: "skis", x: p.x + fx * 1.1, y: p.y, z: p.z + fz * 1.1, yaw: p.yaw + Math.PI / 2, t: s.time, day: day(s), stolen: m });
   if (c.ground.length > 40) c.ground.shift();
   setCarried(s, null);
-  toast(s, "Unattended skis in Lapland… bold.");
+  toast(s, "Unattended skis… bold.");
 }
 
 function registerDitchSlot(r: Rob, wheels: Wheels): void {

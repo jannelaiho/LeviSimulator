@@ -134,7 +134,7 @@ export const TEMPLATES: Tpl[] = [
   T("s_wallet", "spicy", "law", "Finders Keepers", "Lift a wallet. Ethics end at −20 °C.", "wallets"),
   T("s_conga", "spicy", "nightlife", "Hip Leader", "Lead a conga line of {n}.", "conga", [5, 6], { unit: "people" }),
   T("s_blackout", "spicy", "nightlife", "Lost Evening", "Black out and wake up somewhere unplanned.", "blackout"),
-  T("s_drinks", "spicy", "nightlife", "Lapland Hydration", "Have {n}. The liver files a complaint.", "drinks", [6, 8], { unit: "drinks" }),
+  T("s_drinks", "spicy", "nightlife", "Liver Day", "Have {n}. It will not thank you.", "drinks", [6, 8], { unit: "drinks" }),
   T("s_pee", "spicy", "village", "Nature Calls", "Answer nature's call outdoors. Somebody saw.", "pee_n"),
   T("s_plunge", "spicy", "water", "Thin Ice Policy", "Fall through the ice on a lake. Fishermen saw nothing.", "plunges"),
   T("s_rescued", "spicy", "water", "Defrost Service", "Get fished out of a lake by the rescue service.", "rescued"),

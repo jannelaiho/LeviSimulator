@@ -662,12 +662,7 @@ function stepBust(s: SimState, w: SimWorld, dt: number): boolean {
   return true;
 }
 
-const KNOCKED = [
-  "You get flattened into the snow.",
-  "Your face meets Lapland. Lapland wins.",
-  "The snow is very soft and very cold.",
-  "The sky spins for a moment.",
-];
+const KNOCKED = ["You get flattened into the snow.", "The snow is very soft and very cold.", "The sky spins for a moment."];
 
 const KNOCKED_IN = ["You are looking at the underside of a table.", "The floor smells of beer and regret.", "Down you go. Somebody's still cheering."];
 const SPIN_FALL = ["You fall over. Nobody even touched you.", "Haymaker! It misses everything, including the planet."];

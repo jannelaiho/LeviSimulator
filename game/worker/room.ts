@@ -336,11 +336,10 @@ export class Room extends DurableObject<Env> {
 
   /** old chat goes even when nobody ever comes back to the room */
   async alarm(): Promise<void> {
-    if (pruneChat(this.history, Date.now())) {
-      if (this.history.length) await this.ctx.storage.put("chat", this.history);
-      else await this.ctx.storage.delete("chat");
-    }
     this.chatAlarm = false;
+    pruneChat(this.history, Date.now());
+    if (this.history.length) await this.ctx.storage.put("chat", this.history);
+    else await this.ctx.storage.delete("chat");
     this.armChatAlarm();
   }
 

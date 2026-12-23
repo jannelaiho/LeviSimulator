@@ -52,7 +52,8 @@ function world(chat) {
   /** time passes; the room sleeps, and an alarm that comes due wakes it */
   w.pass = async (ms) => {
     const end = now + ms;
-    while (w.alarm !== null && w.alarm <= end) {
+    for (let rings = 0; w.alarm !== null && w.alarm <= end; rings++) {
+      if (rings > 20) throw new Error("the alarm rings for ever");
       now = Math.max(now, w.alarm);
       w.alarm = null;
       await w.wake();
@@ -105,5 +106,34 @@ function world(chat) {
   await w.wake();
   await w.pass(1);
   ok(!w.disk.has("chat"), "a line without a time is cleared at once");
+}
+{
+  const w = world();
+  await w.wake();
+  w.say("early");
+  now += 1.5 * H;
+  w.say("late");
+  const ring = async () => {
+    now = w.alarm;
+    w.alarm = null;
+    await w.room.alarm();
+  };
+  await ring();
+  ok(w.lines().join() === "late" && w.alarm === now + 1.5 * H, "a room that never slept sets the next alarm for the younger line");
+  const { storage } = w.room.ctx;
+  const { delete: remove } = storage;
+  storage.delete = async () => {
+    throw new Error("the disk is busy");
+  };
+  now = w.alarm;
+  w.alarm = null;
+  const failed = await w.room.alarm().then(
+    () => false,
+    () => true,
+  );
+  ok(failed && w.lines().join() === "late", "a clean-up that fails says so, and Cloudflare rings again");
+  storage.delete = remove;
+  await w.room.alarm();
+  ok(!w.disk.has("chat") && w.alarm === null, "the second ring clears the chat");
 }
 if (bad) process.exit(1);

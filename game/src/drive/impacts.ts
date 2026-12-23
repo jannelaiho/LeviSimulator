@@ -127,6 +127,16 @@ const EDGE = [
 const DEEP = ["Deep powder grabs your ski tips. A perfect forward somersault.", "Off-piste powder: 1, you: 0.", "Waist-deep snow. Your skis stop. You don't."];
 const DRUNK_EDGE = ["Your skis went left. You went right. YARD SALE!", "You were skiing beautifully. In your head."];
 
+/** Loose cars farther from the player than this knock nobody over. */
+const LONE_M = 90;
+const REACH_ROOM_M = 10;
+function keepWithin(bodies: Body[], x: number, z: number, m: number): Body[] {
+  let n = 0;
+  for (const b of bodies) if (Math.abs(b.x - x) < m && Math.abs(b.z - z) < m) bodies[n++] = b;
+  bodies.length = n;
+  return bodies;
+}
+
 const N = new THREE.Vector3();
 const HIT_BY_SKIER = [
   "A skier ploughs straight into you. Yard sale for two!",
@@ -363,7 +373,7 @@ export class Impacts {
           }
         }
       } else if (spd < 0.05) this.shovedByUs.delete(q.id);
-      if (Math.abs(q.x - p.x) > 90 || Math.abs(q.z - p.z) > 90) continue;
+      if (Math.abs(q.x - p.x) > LONE_M || Math.abs(q.z - p.z) > LONE_M) continue;
       const ours = this.shovedByUs.has(q.id);
       if (ours && q.loose) this.carProps(s, q);
       const sp = VEHICLE_SPECS[q.kind];
@@ -372,7 +382,7 @@ export class Impacts {
         rx = Math.cos(q.yaw),
         rz = -Math.sin(q.yaw);
       const reach = sp.len / 2 + 1.3;
-      bodies ??= this.d.npcs.hittables(this.bodies);
+      bodies ??= keepWithin(this.d.npcs.hittables(this.bodies), p.x, p.z, LONE_M + REACH_ROOM_M);
       for (const b of bodies) {
         const dx = b.x - q.x,
           dz = b.z - q.z;

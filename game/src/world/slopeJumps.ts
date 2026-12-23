@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { Pt, WorldFeatures } from "../types";
-import { at, distToPolyline, nearestDir } from "./polyline";
+import { drawInCells } from "../render/cells";
+import { at, distToPolyline, nearestDir, boxOf, inBox } from "./polyline";
 import type { Heightfield } from "./terrain";
 import { polylineLength } from "./util";
 import { megaProfile, type MegaJump } from "./megaJumps";
@@ -47,7 +48,7 @@ export class SlopeJumps {
     megas: readonly MegaJump[] = [],
   ) {
     this.group.name = "slope-jumps";
-    const lifts = f.lifts.map((l) => l.points);
+    const lifts = f.lifts.map((l) => ({ pts: l.points, box: boxOf(l.points, 30) }));
     for (const m of megas) this.jumps.push({ ...m });
     const inMega = (x: number, z: number, pad: number) => {
       for (const m of megas) {
@@ -61,7 +62,7 @@ export class SlopeJumps {
     const ok = (x: number, z: number, minD: number) => {
       if (inMega(x, z, 12)) return false;
       for (const j of this.jumps) if (Math.hypot(j.x - x, j.z - z) < minD) return false;
-      for (const pts of lifts) if (distToPolyline(pts, x, z) < 30) return false;
+      for (const { pts, box } of lifts) if (inBox(box, x, z) && distToPolyline(pts, x, z) < 30) return false;
       for (const b of f.buildings) {
         const [bx, bz] = b.points[0];
         if (Math.abs(bx - x) < 45 && Math.abs(bz - z) < 45) return false;
@@ -76,40 +77,24 @@ export class SlopeJumps {
         b = l.points[l.points.length - 1];
       return hf.heightAt(a[0], a[1]) < hf.heightAt(b[0], b[1]) ? a : b;
     });
-    const boxes = f.buildings.map((b) => {
-      let x0 = Infinity,
-        x1 = -Infinity,
-        z0 = Infinity,
-        z1 = -Infinity;
-      for (const [x, z] of b.points) {
-        x0 = Math.min(x0, x);
-        x1 = Math.max(x1, x);
-        z0 = Math.min(z0, z);
-        z1 = Math.max(z1, z);
-      }
-      return [x0, x1, z0, z1];
-    });
-    const runBoxes = allRuns.map((p) => {
-      let x0 = Infinity,
-        x1 = -Infinity,
-        z0 = Infinity,
-        z1 = -Infinity;
-      for (const [x, z] of p.points) {
-        x0 = Math.min(x0, x);
-        x1 = Math.max(x1, x);
-        z0 = Math.min(z0, z);
-        z1 = Math.max(z1, z);
-      }
-      return [x0 - 12, x1 + 12, z0 - 12, z1 + 12];
-    });
+    const boxes = f.buildings.map((b) => boxOf(b.points, 0));
+    const runBoxes = allRuns.map((p) => boxOf(p.points, 12));
     const clearLine = (own: Pt[], jx: number, jz: number, dx: number, dz: number, hw: number) => {
       for (const [ex, ez] of ends) if (Math.hypot(ex - jx - dx * 20, ez - jz - dz * 20) < 45 || Math.hypot(ex - jx, ez - jz) < 45) return false;
       for (const [bx, bz] of liftBottoms) if (Math.hypot(bx - jx - dx * 20, bz - jz - dz * 20) < 80) return false;
+      const path = boxOf(
+        [
+          [jx - dx * 8, jz - dz * 8],
+          [jx + dx * 50, jz + dz * 50],
+        ],
+        hw + 4,
+      );
+      const near = boxes.filter(([x0, x1, z0, z1]) => x1 >= path[0] && x0 <= path[1] && z1 >= path[2] && z0 <= path[3]);
       for (let d = -8; d <= 50; d += 5) {
         const x = jx + dx * d,
           z = jz + dz * d;
-        for (const pts of lifts) if (distToPolyline(pts, x, z) < 14) return false;
-        for (const [x0, x1, z0, z1] of boxes) if (x > x0 - hw - 4 && x < x1 + hw + 4 && z > z0 - hw - 4 && z < z1 + hw + 4) return false;
+        for (const { pts, box } of lifts) if (inBox(box, x, z) && distToPolyline(pts, x, z) < 14) return false;
+        for (const [x0, x1, z0, z1] of near) if (x > x0 - hw - 4 && x < x1 + hw + 4 && z > z0 - hw - 4 && z < z1 + hw + 4) return false;
         if (d >= -2 && obstacleNear) for (let lat = -hw; lat <= hw; lat += hw) if (obstacleNear(x - dz * lat, z + dx * lat, 1.5)) return false;
         if (d >= 0)
           for (let i = 0; i < allRuns.length; i++) {
@@ -268,7 +253,7 @@ export class SlopeJumps {
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+    const m = drawInCells(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })));
     artMaterial("snowPiles", m.material);
     m.name = "slope-jumps";
     m.receiveShadow = true;

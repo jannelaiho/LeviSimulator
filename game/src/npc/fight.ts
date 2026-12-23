@@ -80,8 +80,6 @@ export class Brawl {
   onPlayerHit: ((h: PlayerHit) => void) | null = null;
   onBurst: ((text: string, x: number, y: number, z: number, big: boolean) => void) | null = null;
   onPuff: ((x: number, z: number, amount: number) => void) | null = null;
-  /** legacy hook (knockout stars are gone); never called */
-  onStars: ((b: Body, seconds: number) => void) | null = null;
   private heightAt: ((x: number, z: number) => number) | null = null;
   onLand: ((b: Body, final: boolean) => void) | null = null;
   playerDown = false;

@@ -135,7 +135,7 @@ export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>, r
       world.setTimeOfDay(hour);
       world.update(1 / 60, camera);
       gfx.setHour(hour);
-      gfx.update(1, camera.position, false);
+      gfx.update(1, camera.position);
       renderer.compile(scene, camera);
       // Drawing the whole village without a graphics card takes far longer than compiling its shaders.
       world.root.visible = false;

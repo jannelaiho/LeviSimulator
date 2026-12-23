@@ -1,6 +1,7 @@
 // Geometry helpers for merged, vertex-coloured static meshes (props, building details).
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { drawInCells, sortIntoCells } from "../render/cells";
 import { setShown } from "../render/parking";
 import { FarLod, type FarTier, farTrisFrame } from "./farTris";
 import { dist2 } from "../sim/dist";
@@ -11,6 +12,14 @@ export interface Part {
   vertexColors?: boolean;
 }
 
+function copyNumbers(from: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: 2 | 3, to: Float32Array, at: number): void {
+  if (from instanceof THREE.BufferAttribute && from.itemSize === size && !from.normalized) {
+    to.set(from.array, at);
+    return;
+  }
+  for (let i = 0; i < from.count; i++) for (let k = 0; k < size; k++) to[at + i * size + k] = from.getComponent(i, k);
+}
+
 export class Proto {
   readonly pos: Float32Array;
   readonly nor: Float32Array;
@@ -18,34 +27,37 @@ export class Proto {
   readonly uv: Float32Array | null;
   readonly idx: Uint32Array;
   constructor(parts: Part[], keepUv = false) {
-    const pos: number[] = [],
-      nor: number[] = [],
-      col: number[] = [],
-      uv: number[] = [],
-      idx: number[] = [];
-    for (const p of parts) {
-      const g = p.geo;
-      if (!g.getAttribute("normal")) g.computeVertexNormals();
-      const pa = g.getAttribute("position"),
-        na = g.getAttribute("normal"),
-        ua = g.getAttribute("uv"),
-        ca = p.vertexColors ? g.getAttribute("color") : undefined;
-      const base = pos.length / 3;
-      for (let i = 0; i < pa.count; i++) {
-        pos.push(pa.getX(i), pa.getY(i), pa.getZ(i));
-        nor.push(na.getX(i), na.getY(i), na.getZ(i));
-        if (ca) col.push(p.color.r * ca.getX(i), p.color.g * ca.getY(i), p.color.b * ca.getZ(i));
-        else col.push(p.color.r, p.color.g, p.color.b);
-        if (keepUv) uv.push(ua ? ua.getX(i) : 0, ua ? ua.getY(i) : 0);
-      }
-      if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i));
-      else for (let i = 0; i < pa.count; i++) idx.push(base + i);
+    let count = 0,
+      corners = 0;
+    for (const { geo } of parts) {
+      if (!geo.getAttribute("normal")) geo.computeVertexNormals();
+      const n = geo.getAttribute("position").count;
+      count += n;
+      corners += geo.index ? geo.index.count : n;
     }
-    this.pos = new Float32Array(pos);
-    this.nor = new Float32Array(nor);
-    this.col = new Float32Array(col);
-    this.uv = keepUv ? new Float32Array(uv) : null;
-    this.idx = new Uint32Array(idx);
+    this.pos = new Float32Array(count * 3);
+    this.nor = new Float32Array(count * 3);
+    this.col = new Float32Array(count * 3);
+    this.uv = keepUv ? new Float32Array(count * 2) : null;
+    this.idx = new Uint32Array(corners);
+    let base = 0,
+      c = 0;
+    for (const { geo, color, vertexColors } of parts) {
+      const n = geo.getAttribute("position").count;
+      copyNumbers(geo.getAttribute("position"), 3, this.pos, base * 3);
+      copyNumbers(geo.getAttribute("normal"), 3, this.nor, base * 3);
+      const ca = vertexColors ? geo.getAttribute("color") : undefined;
+      for (let i = 0, o = base * 3; i < n; i++, o += 3) {
+        this.col[o] = ca ? color.r * ca.getX(i) : color.r;
+        this.col[o + 1] = ca ? color.g * ca.getY(i) : color.g;
+        this.col[o + 2] = ca ? color.b * ca.getZ(i) : color.b;
+      }
+      const ua = geo.getAttribute("uv");
+      if (this.uv && ua) copyNumbers(ua, 2, this.uv, base * 2);
+      const corner = geo.index?.array;
+      for (let i = 0, m = corner ? corner.length : n; i < m; i++) this.idx[c++] = base + (corner ? corner[i] : i);
+      base += n;
+    }
   }
   get triangles(): number {
     return this.idx.length / 3;
@@ -442,14 +454,18 @@ export class DeferredMeshes {
   mesh(set: Chunked, k: number, mat: THREE.Material, range: number, far?: readonly FarTier[]): THREE.Mesh {
     const b = set.map.get(k);
     if (!b) throw new Error(`no chunk ${k}`);
+    // the shaders of flags and flames move their corners out of the cell
+    const standing = !set.withExtra && !mat.transparent && mat.depthWrite;
     if (!b.deferred) {
       const built = new THREE.Mesh(b.geometry(), mat);
+      if (standing) drawInCells(built);
       if (far) this.addLod(built, set, k, far);
       return built;
     }
     const g = new THREE.BufferGeometry();
     g.boundingSphere = NOWHERE.clone();
     const m = new THREE.Mesh(g, mat);
+    if (standing) drawInCells(m);
     m.visible = false;
     const [x, z] = set.centre(k),
       h = set.size / 2 + MARGIN;
@@ -485,7 +501,7 @@ export class DeferredMeshes {
       this.list[p.i] = last;
       last.i = p.i;
     }
-    p.b.geometry(p.m.geometry);
+    sortIntoCells(p.b.geometry(p.m.geometry));
   }
 
   // Call before the systems' show() each frame, with the drawing camera.

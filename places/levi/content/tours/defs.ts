@@ -55,13 +55,6 @@ export const TOURS: Record<TourId, TourDef> = {
 };
 export const AURORA_SLED_EXTRA = 10;
 
-export const BOARD_DEFS = {
-  husky: "tours.husky",
-  safari: "tours.safari",
-  reindeer: "tours.reindeer",
-  aurora: "tours.aurora",
-} as const;
-
 export function hourOpen(def: TourDef, hour: number): boolean {
   const h = ((hour % 24) + 24) % 24;
   return def.from <= def.to ? h >= def.from && h < def.to : h >= def.from || h < def.to;
@@ -73,8 +66,6 @@ export const GUIDE = "Jorma";
 export const HERDER = "Antti";
 export const MUSHER = "Kaisa";
 export const AURORA_GUIDE = "Aila";
-
-export const DOGS = ["Räyh", "Möly", "Pulla", "Kossu", "Nakki", "Sisu"];
 
 export const HERDER_LINES = [
   "This is Tauno. He is the fastest reindeer on the farm. That is not saying much.",

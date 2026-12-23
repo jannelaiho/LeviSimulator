@@ -50,10 +50,10 @@ case "$*" in
     [ "$(grep -c '^unlabel$' "$CALLS")" = 1 ] || { echo 'gh: Label does not exist (HTTP 404)' >&2; exit 1; } ;;
   'api repos/up/project/issues/7/labels -f labels[]=ready to merge') echo label >>"$CALLS"; lost label
     [ -z "${MOVES_AFTER_LABEL:-}" ] || git -C "$HUB" update-ref refs/heads/main "$SECOND_MAIN" ;;
-  'api repos/up/project/commits/abc123/check-runs?check_name=T0&filter=all&per_page=100')
+  'api repos/up/project/commits/abc123/check-runs?filter=all&per_page=100')
     [ -n "${RETRY:-}" ] || ! labelled || { echo 'the T0 check was read after the label' >&2; exit 1; }
     jq -n --arg c "${T0:-success}" '{check_runs:[{id:1,name:"T0",status:"completed",conclusion:$c,app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/5/job/6"}]}' ;;
-  "api repos/up/project/commits/${RETRY:-none}/check-runs?check_name=T0&filter=all&per_page=100")
+  "api repos/up/project/commits/${RETRY:-none}/check-runs?filter=all&per_page=100")
     jq -n '{check_runs:[{id:2,name:"T0",status:"completed",conclusion:"failure",app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/8/job/9"}]}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac

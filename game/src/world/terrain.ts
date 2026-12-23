@@ -7,6 +7,7 @@ import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
 import { fellY } from "./fell";
+import { drawInCells } from "../render/cells";
 import { TileCull } from "./tileCull";
 
 const glslY = (m: number): string => fellY(m).toFixed(1);
@@ -17,6 +18,8 @@ export class Heightfield {
   readonly half: number;
   readonly cell: number;
   readonly h: Float32Array;
+  private readonly levels: Float32Array;
+  private readonly cellsAt = new Uint32Array(65536);
 
   constructor(meta: WorldMeta, raw: ArrayBuffer) {
     this.n = meta.heightGrid;
@@ -26,8 +29,17 @@ export class Heightfield {
     const v = new DataView(raw);
     const k = (meta.heightMax - meta.heightMin) / 65535;
     const count = this.n * this.n;
+    this.levels = Float32Array.from({ length: 65536 }, (_, code) => fellY(meta.heightMin + code * k));
     this.h = new Float32Array(count);
-    for (let i = 0; i < count; i++) this.h[i] = fellY(meta.heightMin + v.getUint16(i * 2, true) * k);
+    for (let i = 0; i < count; i++) {
+      const code = v.getUint16(i * 2, true);
+      this.h[i] = this.levels[code];
+      this.cellsAt[code]++;
+    }
+  }
+
+  heightsOfMoreThan(cells: number): Set<number> {
+    return new Set(this.levels.filter((_, code) => this.cellsAt[code] > cells));
   }
 
   heightAt(x: number, z: number): number {
@@ -643,7 +655,7 @@ export function buildTerrain(
   hf: Heightfield,
   texture: THREE.Texture,
   step: number,
-): { mesh: THREE.Mesh; detail: THREE.Mesh; uniforms: TerrainUniforms; heightTex: THREE.DataTexture; detailTex: THREE.DataTexture; cull: TileCull[] } {
+): { mesh: THREE.Mesh; detail: THREE.Mesh; uniforms: TerrainUniforms; heightTex: THREE.DataTexture; detailTex: THREE.DataTexture; cull: TileCull } {
   const n = hf.n;
   const m = Math.floor((n - 1) / step) + 1;
   const pos = new Float32Array(m * m * 3);
@@ -732,16 +744,15 @@ export function buildTerrain(
   detail.renderOrder = GROUND_ORDER;
   detail.frustumCulled = false;
   detail.matrixAutoUpdate = false;
-  const cull: TileCull[] = [];
-  if ((m - 1) % TILE_QUADS === 0) cull.push(new TileCull(geo, m, { tileQuads: TILE_QUADS }));
-  cull.push(new TileCull(dgeo, 2 * R + 1, { tileQuads: DETAIL_TILE_QUADS, follow: true, nearExtra: DETAIL_TILE_NEAR }));
+  drawInCells(mesh, GROUND_CELL_M);
+  const cull = new TileCull(dgeo, 2 * R + 1, { tileQuads: DETAIL_TILE_QUADS, follow: true, nearExtra: DETAIL_TILE_NEAR });
   return { mesh, detail, uniforms, heightTex, detailTex, cull };
 }
 
 /** After everything that stands on the ground and hides it, before the sky (1000): the ground is the costliest surface to colour. */
 const GROUND_ORDER = 900;
 export const DETAIL_R = 100;
-const TILE_QUADS = 32;
+const GROUND_CELL_M = 128;
 const DETAIL_TILE_QUADS = 20;
 const DETAIL_TILE_NEAR = 30;
 

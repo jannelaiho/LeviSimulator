@@ -8,6 +8,7 @@ import { bareGableTop, buildingClimb, profileTop, type ClimbShape, type GableTop
 const CELL = 50;
 const FINE = 12.5;
 const MARGIN = 2;
+const ROUNDING_M = 0.001;
 const FINE_BODY = 0.6;
 const CLIMB_STEP = 0.45;
 const WALL_TOP_M = 0.15;
@@ -125,6 +126,8 @@ export class WorldQueries {
   private roadSegs: Seg[] = [];
   private pisteSegs: Seg[] = [];
   private buildings: BuildingData[];
+  /** x0, z0, x1, z1 of each building. */
+  private boxes: number[] = [];
   private pistes: PisteData[];
   private areas: number[] = [];
 
@@ -246,8 +249,12 @@ export class WorldQueries {
   nearBuilding(x: number, z: number, margin: number): boolean {
     const list = this.buildingGrid.at(x, z);
     if (!list) return false;
-    const m2 = margin * margin;
+    const m2 = margin * margin,
+      reach = margin + ROUNDING_M,
+      box = this.boxes;
     for (const i of list) {
+      const o = i * 4;
+      if (x < box[o] - reach || z < box[o + 1] - reach || x > box[o + 2] + reach || z > box[o + 3] + reach) continue;
       const pts = this.buildings[i].points;
       if (pointInPolygon(x, z, pts)) return true;
       for (let k = 0, j = pts.length - 1; k < pts.length; j = k++) if (distSqToSegment(x, z, pts[j][0], pts[j][1], pts[k][0], pts[k][1]) < m2) return true;
@@ -258,19 +265,23 @@ export class WorldQueries {
   nearestRoad(x: number, z: number, skipOwner = -1, kinds?: ReadonlySet<string>): RoadHit | null {
     const list = this.nearRoadGrid.at(x, z);
     if (!list) return null;
-    let best: RoadHit | null = null;
+    let best = -1,
+      edge = Infinity;
     for (const id of list) {
       const sg = this.roadSegs[id];
       if (sg.owner === skipOwner) continue;
       const rd = this.roads[sg.owner];
       if (kinds && !kinds.has(rd.kind)) continue;
       const e = Math.sqrt(distSqToSegment(x, z, sg.ax, sg.az, sg.bx, sg.bz)) - rd.width / 2;
-      if (!best || e < best.edge) {
-        const l = Math.hypot(sg.bx - sg.ax, sg.bz - sg.az) || 1;
-        best = { edge: e, owner: sg.owner, dx: (sg.bx - sg.ax) / l, dz: (sg.bz - sg.az) / l, width: rd.width };
+      if (e < edge) {
+        edge = e;
+        best = id;
       }
     }
-    return best;
+    if (best < 0) return null;
+    const { ax, az, bx, bz, owner } = this.roadSegs[best];
+    const l = Math.hypot(bx - ax, bz - az) || 1;
+    return { edge, owner, dx: (bx - ax) / l, dz: (bz - az) / l, width: this.roads[owner].width };
   }
 
   onCarriageway(x: number, z: number): boolean {
@@ -328,7 +339,8 @@ export class WorldQueries {
   }
 
   obstacleNear(x: number, z: number, r: number): boolean {
-    const list = this.obstacleGrid.at(x, z);
+    // up to MARGIN both grids hold every obstacle in reach, and the fine one has far fewer others
+    const list = (r <= MARGIN ? this.obstacleFine : this.obstacleGrid).at(x, z);
     if (!list) return false;
     for (const id of list) {
       const o = this.obstacles[id];

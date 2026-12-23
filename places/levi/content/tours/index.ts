@@ -11,6 +11,7 @@ import type { loadWorld } from "../../../../game/src/world";
 import type { NpcSystem } from "../../../../game/src/npc";
 import { strideRad } from "../../../../game/src/npc/deerGait";
 import { followBend, type Bend } from "../../../../game/src/npc/beast/bend";
+import { followRest, LIE_S, RISEN, type Resting } from "../../../../game/src/npc/beast/rest";
 import type { Net } from "../../../../game/src/net";
 import type { EventSystem } from "../../../../game/src/events";
 import type { Pose } from "../../../../game/src/npc/rig";
@@ -89,10 +90,15 @@ export interface ToursOptions {
 
 export { PADDOCK_R };
 const START_AGAIN_R = 6;
+const WAKE_M = 6;
+const LICHEN_M = 16;
+const ELBOW_ROOM_M = 1.8;
+const FARM_LIE_CHANCE = 0.15;
+const MOST_LYING = 0.6;
 export const TOUR_SLED_NAME = "Overpromise rental snowmobile";
 export const HERD = ["Raili", "Pertti", "Sirpa", "Urho", "Lumi"];
 
-export interface Deer extends Bend {
+export interface Deer extends Bend, Resting {
   x: number;
   z: number;
   yaw: number;
@@ -196,6 +202,7 @@ export class ToursGlue {
     for (let i = 0; i < HERD.length; i++) {
       const a = (i / HERD.length) * Math.PI * 2 + 0.6;
       const r = 3 + (i % 3) * 2.2;
+      const rests = i % 3 === 1;
       this.herd.push({
         x: pd.x + Math.cos(a) * r,
         z: pd.z + Math.sin(a) * r,
@@ -205,10 +212,12 @@ export class ToursGlue {
         graze: 0,
         tx: 0,
         tz: 0,
-        t: i * 1.3,
+        t: rests ? LIE_S[0] + i * 9 : i * 1.3,
         fed: false,
         spook: 0,
         eatT: 0,
+        lying: rests,
+        rest: rests ? 1 : 0,
         scale: 0.96 + ((i + 1) % 3) * 0.04,
       });
     }
@@ -1450,6 +1459,17 @@ export class ToursGlue {
     this.moveDeer(this.boarders, dt, s, a);
   }
 
+  private mayLie(herd: readonly Deer[], d: Deer): boolean {
+    let lying = 0;
+    for (const q of herd) if (q.lying) lying++;
+    if (lying >= Math.ceil(herd.length * MOST_LYING)) return false;
+    return !this.crowds(this.herd, d) && !this.crowds(this.boarders, d);
+  }
+
+  private crowds(herd: readonly Deer[], d: Deer): boolean {
+    return herd.some((q) => q !== d && !q.ridden && Math.hypot(q.x - d.x, q.z - d.z) < ELBOW_ROOM_M);
+  }
+
   private moveDeer(herd: readonly Deer[], dt: number, s: SimState, a: TourAct | null): void {
     const p = s.player;
     const pd = this.sites.reindeer.paddock;
@@ -1469,17 +1489,25 @@ export class ToursGlue {
         tz = d.tz;
       if (d.eatT > 0) {
         d.eatT -= dt;
-        d.graze += (1 - d.graze) * Math.min(1, dt * 3);
+        d.lying = false;
+        followRest(d, dt, false, false);
+        d.graze += ((d.rest > 0 ? 0 : 1) - d.graze) * Math.min(1, dt * 3);
         d.v += (0 - d.v) * Math.min(1, dt * 4);
         continue;
       }
       if (pv > 3.3 && pdist < 7 && p.mode === "walk") d.spook = 3.5;
+      if (d.lying && (d.spook > 0 || pdist < WAKE_M || (lichen > 0 && pdist < LICHEN_M))) {
+        d.lying = false;
+        d.t = Math.min(d.t, 4);
+      }
+      followRest(d, dt, d.v < 0.02 && d.graze < 0.2, d.spook > 0);
+      const down = d.lying || d.rest > RISEN;
       if (d.spook > 0) {
         d.spook -= dt;
         tx = d.x - (dx / (pdist || 1)) * 6;
         tz = d.z - (dz / (pdist || 1)) * 6;
         speed = 3.4;
-      } else if (lichen > 0 && !d.fed && pdist < 16) {
+      } else if (lichen > 0 && !d.fed && pdist < LICHEN_M) {
         tx = p.x;
         tz = p.z;
         speed = pdist > 1.7 ? 1.25 : 0;
@@ -1492,6 +1520,10 @@ export class ToursGlue {
           d.tz = pd.z + Math.sin(ang) * r;
           tx = d.tx;
           tz = d.tz;
+          if (pdist > WAKE_M && !(lichen > 0) && Math.random() < FARM_LIE_CHANCE && this.mayLie(herd, d)) {
+            d.lying = true;
+            d.t = LIE_S[0] + Math.random() * (LIE_S[1] - LIE_S[0]);
+          }
         }
         speed = Math.hypot(tx - d.x, tz - d.z) > 0.6 ? 0.75 : 0;
       }
@@ -1500,8 +1532,8 @@ export class ToursGlue {
       const ex = tx - d.x,
         ez = tz - d.z,
         el = Math.hypot(ex, ez);
-      if (el < 0.4) speed = 0;
-      if (el > 0.05) {
+      if (el < 0.4 || down) speed = 0;
+      if (el > 0.05 && !down) {
         let da = Math.atan2(-ex, -ez) - d.yaw;
         da = Math.atan2(Math.sin(da), Math.cos(da));
         d.yaw += da * Math.min(1, dt * (speed > 2 ? 5 : 2.2));
@@ -1512,7 +1544,8 @@ export class ToursGlue {
       const rr = Math.hypot(d.x - pd.x, d.z - pd.z);
       if (rr > R + 0.6) (d.x = pd.x + ((d.x - pd.x) / rr) * (R + 0.6)), (d.z = pd.z + ((d.z - pd.z) / rr) * (R + 0.6));
       d.phase += strideRad(d.v / d.scale) * dt;
-      const wantGraze = d.v < 0.1 && d.spook <= 0 && !(lichen > 0 && !d.fed && pdist < 6) && Math.sin(d.t * 0.7 + d.phase * 0.1) > 0.2 ? 1 : 0;
+      const wantGraze =
+        !d.lying && d.rest === 0 && d.v < 0.1 && d.spook <= 0 && !(lichen > 0 && !d.fed && pdist < 6) && Math.sin(d.t * 0.7 + d.phase * 0.1) > 0.2 ? 1 : 0;
       d.graze += (wantGraze - d.graze) * Math.min(1, dt * 1.5);
     }
   }

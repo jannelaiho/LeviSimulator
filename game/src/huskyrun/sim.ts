@@ -59,6 +59,18 @@ export function dogAtDist(road: Path, stop: number, dist: number, i: number, out
   return out;
 }
 
+const TURN_SPAN = 2.5;
+const ABOUT_TURN = 2.6;
+const BEHIND = [0, 0, 0, 0];
+const AHEAD = [0, 0, 0, 0];
+/** How sharply the road turns under a dog, in radians a metre, left positive. Nothing where the team turns back. */
+export function dogTurn(road: Path, stop: number, dist: number, i: number): number {
+  dogAtDist(road, stop, dist - TURN_SPAN, i, BEHIND);
+  dogAtDist(road, stop, dist + TURN_SPAN, i, AHEAD);
+  const turn = Math.atan2(BEHIND[3] * AHEAD[2] - BEHIND[2] * AHEAD[3], BEHIND[2] * AHEAD[2] + BEHIND[3] * AHEAD[3]);
+  return Math.abs(turn) > ABOUT_TURN ? 0 : turn / (2 * TURN_SPAN);
+}
+
 export const MUSHER_ARRIVE_SECS = 7;
 export const MUSHER_GREET_SECS = 2.5;
 export const MUSHER_DRIVE_SECS = 11;

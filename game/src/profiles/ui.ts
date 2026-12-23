@@ -112,7 +112,7 @@ export class Creator {
         <div class="pf-form"></div>
         <div class="pf-foot"><button class="btn" data-k="rand">Randomise</button><span class="grow"></span><button class="btn" data-k="cancel">Cancel</button><button class="btn primary" data-k="ok">${init ? "Save" : "Create"}</button></div>
       </div>
-      <div class="pf-stage"><div class="hint">Drag to turn</div></div>`;
+      <div class="pf-stage"><div class="pf-view"></div><div class="hint">Drag to turn</div></div>`;
     this.o.querySelector<HTMLButtonElement>("[data-k=cancel]")!.onclick = () => this.finish(null);
     this.o.querySelector<HTMLButtonElement>("[data-k=ok]")!.onclick = () => this.submit();
     this.o.querySelector<HTMLButtonElement>("[data-k=rand]")!.onclick = () => {
@@ -123,7 +123,7 @@ export class Creator {
     this.renderForm();
     this.o.classList.add("show");
     this.o.focus({ preventScroll: true });
-    this.showPreview(this.o.querySelector<HTMLElement>(".pf-stage")!, touchDevice);
+    this.showPreview(this.o.querySelector<HTMLElement>(".pf-view")!, touchDevice);
     return new Promise((res) => (this.done = res));
   }
 

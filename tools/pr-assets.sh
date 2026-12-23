@@ -4,6 +4,8 @@
 # nested twice) and pushes that branch (never the code branch).
 # The stored name carries a hash of the content (shot.png -> shot-1a2b3c4d5e.png): a branch name is used again after a
 # merge, and the pictures of the merged pull request must stay as they were.
+# A look-pairs sheet (sheet-painted-of-<mark>.jpg) is stored without its mark, which stays in the link's text: a cloud
+# session's way to GitHub breaks some image links whose address holds long hex strings.
 # Prints a ready Markdown image link for each file at the end, also for one that was already there.
 set -e
 usage() {
@@ -54,7 +56,7 @@ latest() {
 }
 stored() {
   hash=$(assets hash-object -w --no-filters --stdin <"$1")
-  name=$(basename "$1")
+  name=$(basename "$1" | sed -E 's/^(sheet-[a-z]+)-of-[0-9a-f]{12}(\.[a-z]+)$/\1\2/')
   short=$(printf %.10s "$hash")
   case $name in
     *.*) name=${name%.*}-$short.${name##*.} ;;

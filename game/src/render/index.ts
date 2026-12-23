@@ -15,6 +15,7 @@ import { setShadowReach } from "./outOfSight";
 import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
 import { shareDepth } from "./instancedDepth";
 import { SceneSweep } from "./sceneSweep";
+import { endSight, limitSight, shadeWhole } from "./sight";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { shadowTarget } from "./shadowTarget";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
@@ -277,6 +278,7 @@ export class Graphics {
     this.scene.traverse((o) => {
       if (!this.light && (o as THREE.DirectionalLight).isDirectionalLight) this.light = o as THREE.DirectionalLight;
     });
+    if (this.light) shadeWhole(this.light);
     return this.light;
   }
 
@@ -440,6 +442,8 @@ export class Graphics {
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);
     const gk = outdoor ? this.grade : INDOOR_KEY;
+    const fog = scene.fog as THREE.Fog | null;
+    limitSight(outdoor && fog ? fog.far : Number.POSITIVE_INFINITY);
     const screen = this.artScreen();
     if (screen) {
       this.showArt(scene, camera, outdoor);
@@ -486,6 +490,7 @@ export class Graphics {
       this.renderer.render(scene, camera);
       endLowGrade();
     }
+    endSight();
     this.artFrame.dt = 0;
     if (saved) {
       FOG_A.set(saved);

@@ -319,6 +319,7 @@ async function profileFrames(page, ctx, target) {
     throw new Error("no feature hooks were found: helpers/featureCosts.mjs no longer fits features/host.ts");
   if (opt.ski && !(await untilTrue(page, () => window.__levi.state.player.mode === "ski", null, 10000))) throw new Error("the skis never went on");
   await frames(page, Number(opt.settle ?? 30));
+  const from = await page.evaluate(({ x, z }) => ({ x, z, yaw: window.__levi.state.player.yaw }), target);
   if (opt.ski) await page.keyboard.down("KeyW");
   await cdp.send("Profiler.enable");
   await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
@@ -331,30 +332,31 @@ async function profileFrames(page, ctx, target) {
     });
   }
   const t0 = Date.now();
-  const from = { x: target.x, z: target.z };
-  await page.evaluate(() => {
-    window.__profileFrames = 0;
-    window.__profileCalls = 0;
-    window.__profileCounting = true;
-    const f = () => {
-      if (!window.__profileCounting) return;
-      window.__profileFrames++;
-      window.__profileCalls += window.__levi.renderer.info.render.calls;
-      requestAnimationFrame(f);
-    };
-    requestAnimationFrame(f);
-  });
-  const sample = () =>
-    page.evaluate(
-      ({ from, reset }) => {
-        const L = window.__levi;
+  await page.evaluate(
+    ({ from, reset }) => {
+      window.__profileFrames = 0;
+      window.__profileCalls = 0;
+      window.__profileCounting = true;
+      const L = window.__levi;
+      const f = () => {
+        if (!window.__profileCounting) return;
+        window.__profileFrames++;
+        window.__profileCalls += L.renderer.info.render.calls;
         const p = L.state.player;
-        if (reset && Math.hypot(p.x - from.x, p.z - from.z) > 250) L.commands.push({ type: "teleport", x: from.x, z: from.z, yaw: p.yaw });
-        const r = L.renderer.info.render;
-        return { calls: r.calls, tris: r.triangles, frames: window.__profileFrames, drawn: window.__profileCalls, speed: p.speed };
-      },
-      { from, reset: opt.ski },
-    );
+        // asked in the frame loop, with the first heading: a long seeded run then goes back at the same frame every time
+        if (reset && Math.hypot(p.x - from.x, p.z - from.z) > 250) L.commands.push({ type: "teleport", ...from });
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    },
+    { from, reset: opt.ski },
+  );
+  const sample = () =>
+    page.evaluate(() => {
+      const L = window.__levi;
+      const r = L.renderer.info.render;
+      return { calls: r.calls, tris: r.triangles, frames: window.__profileFrames, drawn: window.__profileCalls, speed: L.state.player.speed };
+    });
   const seen = [];
   let over = false;
   // a seeded profile covers the same frames in every run, however fast the build

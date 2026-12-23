@@ -3,9 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox, webkit } from "playwright";
+import { holdDraws } from "./helpers/holdDraws.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 
 export * as play from "./helpers/play.mjs";
+export { thumbs } from "./helpers/thumbs.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const BASE = (process.env.E2E_BASE ?? "http://127.0.0.1:8787").replace(/\/$/, "");
@@ -566,45 +568,9 @@ export async function leaveAirport(page) {
   await skipRideFilm(page);
   return out;
 }
-/** Software WebGL spends ~90% of a frame drawing, which starves clicks: draws only the frames asked for with window.__e2eDraw. */
+/** Software WebGL spends ~90% of a frame drawing, which starves clicks: draws only the frames asked for (helpers/holdDraws.mjs). */
 export async function suppressDraws(page) {
-  if (!SOFTWARE) return;
-  await page.addInitScript(() => {
-    let gfx;
-    // a buffer that is sent in parts keeps only the part of its last frame: the frames not drawn were never sent
-    const sendWhole = (scene) =>
-      scene.traverse((o) => {
-        for (const a of [o.instanceMatrix, o.instanceColor, ...Object.values(o.geometry?.attributes ?? {})]) {
-          const buffer = a?.data ?? a;
-          if (!buffer?.updateRanges?.length) continue;
-          buffer.clearUpdateRanges();
-          buffer.needsUpdate = true;
-        }
-      });
-    window.__e2eDraw = 0;
-    let drawn = null;
-    Object.defineProperty(window, "__gfx", {
-      configurable: true,
-      get: () => gfx,
-      set(v) {
-        gfx = v;
-        if (v.renderer) v.renderer.compileAsync = undefined;
-        const render = v.render.bind(v);
-        v.render = (scene, camera, outdoor) => {
-          if (window.__e2eDraw > 0) {
-            window.__e2eDraw--;
-            // where every frame is drawn, as in a measurement, only the first one has parts missing
-            if (Number.isFinite(window.__e2eDraw) || drawn !== scene) sendWhole(scene);
-            drawn = scene;
-            return render(scene, camera, outdoor);
-          }
-          drawn = null;
-          if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
-          if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
-        };
-      },
-    });
-  });
+  if (SOFTWARE) await page.addInitScript(holdDraws);
 }
 /** A start that fails prints the page's own errors: a feature that cannot mount only shows as a click that timed out. */
 export function tellingPageErrors(start) {
@@ -742,7 +708,7 @@ export const visibleCentre = (page, selector) =>
   }, selector);
 
 // WebKit has no CDP touch input, so the page makes the pointer and touch events, and the click that a still finger ends in
-function syntheticFinger([type, id, p]) {
+export function syntheticFinger([type, id, p]) {
   const POINTER_BASE = 1000;
   if (!window.__e2eFingers) {
     window.__e2eFingers = new Map();

@@ -73,8 +73,8 @@ export const sheetName = (style, looks) => `sheet-${style}${looks ? `-of-${looks
 
 /** Whether a description shows a sheet of every style: "none" or "old" when one is missing, "" when all show the change marked `looks`. */
 export function sheetsMissing(description, looks) {
-  const shown = description.replace(/<!--[\s\S]*?-->/g, "").match(/\/pr-assets\/[^\s)"']+/g) ?? [];
-  const lacks = (name) => STYLES.some((style) => !shown.some((link) => link.includes(`/sheet-${style}${name}-`)));
+  const shown = description.replace(/<!--[\s\S]*?-->/g, "").match(/(\[[^\]\n]*\]\([^\s)]*)?\/pr-assets\/[^\s)"']+/g) ?? [];
+  const lacks = (name) => STYLES.some((style) => !shown.some((link) => link.includes(`/sheet-${style}-`) && link.includes(name)));
   if (!lacks(`-of-${looks}`)) return "";
   return lacks("") ? "none" : "old";
 }
@@ -99,8 +99,11 @@ const TO_DO = {
     const file = changedLooks(repo, base);
     const missing = file && sheetsMissing(readFileSync(descriptionFile, "utf8"), looksMark(repo, base, "HEAD"));
     if (!missing) return "";
-    const why = missing === "old" ? ", and the sheets in the description are not of the change as it is now" : "";
-    return `${file} changes how the game looks${why}: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4.5 minutes), look at both sheets and put them in the description under the names they were saved with (tools/pr-assets.sh)`;
+    const why =
+      missing === "old"
+        ? ", and the sheets in the description are not of the change as it is now, or their link texts do not say so (keep the text that tools/pr-assets.sh prints)"
+        : "";
+    return `${file} changes how the game looks${why}: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4.5 minutes), look at both sheets and put them in the description with the links that tools/pr-assets.sh prints, text and all`;
   },
 };
 

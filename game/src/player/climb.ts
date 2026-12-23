@@ -25,6 +25,7 @@ export class ClimbGlue {
   private seenT = 0;
   private readonly asked = blankShape();
   private readonly traffic: NpcCar[] = [];
+  private readonly cars: NpcCar[] = [];
   readonly stats = { seen: 0, extras: 0 };
 
   constructor(private o: ClimbOpts) {
@@ -79,13 +80,12 @@ export class ClimbGlue {
     const p = s.player;
     let n = 0;
     if ((p.mode === "walk" || p.mode === "ski") && !s.interior) {
-      let cars: NpcCar[] = [];
       try {
-        cars = npcCars(this.o.npcs);
+        npcCars(this.o.npcs, this.cars);
       } catch {
-        cars = [];
+        this.cars.length = 0;
       }
-      for (const c of cars) {
+      for (const c of this.cars) {
         if (!c.active || Math.abs(c.x - p.x) > 30 || Math.abs(c.z - p.z) > 30) continue;
         const e = (climbExtra.list[n] ??= blankShape());
         if (this.shapeOf(c, e)) n++;

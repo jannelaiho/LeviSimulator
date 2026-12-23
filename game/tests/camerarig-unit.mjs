@@ -123,6 +123,18 @@ for (const d of [0.1, 0.5, 1, 1.5]) {
   frames();
   check(Math.abs(cam.position.x - rig.shoulder) < 0.01, "aiming fires along the camera, so log ends do not move it");
 }
+for (const d of [0.5, 1.5, 3]) {
+  const cam = new THREE.PerspectiveCamera(65);
+  const rig = new CameraRig(cam);
+  rig.autoFollow = false;
+  const beside = (x) => x >= d;
+  let most = -9;
+  for (let i = 0; i < 1200; i++) {
+    rig.update(0, 0, 0, p, { dx: 0, dy: 0, wheel: 0 }, 1 / 30, i / 30, 100, heightAt, beside);
+    most = Math.max(most, cam.position.x);
+  }
+  check(most < d, `drunk with a wall ${d} m to the side, the camera sways up to it and not into it (${most.toFixed(2)} m)`);
+}
 const corner = settle((x, z) => z >= 0.1 || x >= 0.1);
 check(overHead(corner.cam) > NEAR_PLANE, "in a tight corner the camera looks down over the head");
 check(!open.rig.overHead, "with room around the player a selfie shows the face");

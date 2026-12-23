@@ -38,7 +38,7 @@ s.player.mode = "drive";
 s.drive = { current: 1, vehicles: [{ id: 1, kind: "car", yaw: 0, speed: 0 }] };
 const mouse = { dx: 0, dy: 0, wheel: 0 };
 /** The game's own vehicle camera, for a vehicle standing at x, z with the camera on the `yaw` side of it. */
-function parked(x, z, yaw, cam, { zoom = 1, intox = 0 } = {}) {
+function parked(x, z, yaw, cam, { zoom = 1, intox = 0, solid = blocked } = {}) {
   s.stats.intox = intox;
   s.drive.vehicles[0].yaw = yaw;
   const camera = new THREE.PerspectiveCamera(65);
@@ -55,7 +55,7 @@ function parked(x, z, yaw, cam, { zoom = 1, intox = 0 } = {}) {
     turnLag: 0,
     shake: 0,
   });
-  return { camera, frame: (time) => drive.camera(s, at, mouse, 1 / 30, time, blocked) };
+  return { camera, frame: (time) => drive.camera(s, at, mouse, 1 / 30, time, solid), drive };
 }
 function chase(x, z, yaw, cam) {
   const { camera, frame } = parked(x, z, yaw, cam);
@@ -125,6 +125,27 @@ for (const b of logs)
       }
     }
   }
+{
+  const [x, z] = [0, 0];
+  const top = world.heightAt(x, z) + 1.4;
+  const fence = (_x, pz, y) => pz >= z + 3.6 && pz < z + 4.4 && !(y - 0.75 >= top - 0.35);
+  const { camera, frame } = parked(x, z, 0, SLED, { zoom: 0.6, intox: 100, solid: fence });
+  let inside = 0;
+  for (let i = 0; i < 600; i++) {
+    frame(i / 15);
+    if (fence(camera.position.x, camera.position.z, camera.position.y)) inside++;
+  }
+  ok(!inside, `drunk and zoomed in before a fence: the camera sways into it in ${inside} of 600 frames`);
+}
+{
+  const [x, z] = [0, 0];
+  const { camera, frame, drive } = parked(x, z, 0, SLED, { solid: (px) => px > x + 1 });
+  frame(0);
+  drive.camPos.x = x + 4;
+  frame(1 / 30);
+  ok(camera.position.x <= x + 1, `a camera that trails through a house comes out at once (${camera.position.x.toFixed(2)} m)`);
+}
+
 let swayed = 0;
 for (const b of logs.slice(0, 60)) {
   const [ax, az] = b.points[0],

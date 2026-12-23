@@ -1434,7 +1434,7 @@ export class DriveSystem {
         const dx = Math.sin(time * 0.9) * a,
           dz = Math.cos(time * 0.7) * a;
         cyy += Math.sin(time * 1.3 + 1) * a * 0.4;
-        const k = swayRoom(cx, cz, dx, dz, by + NEAR_LOOK_H, blocked);
+        const k = swayRoom(cx, cz, dx, dz, Math.min(cyy, by + NEAR_LOOK_H), blocked);
         cx += dx * k;
         cz += dz * k;
       }

@@ -23,6 +23,9 @@ float paintLay(vec3 p) {
 }
 float paintCut(float x, float at) { return smoothstep(at - 0.05, at + 0.05, x); }`;
 
+/** The blue of the sky belongs in the snow's shade; at full strength it turns cream walls turquoise and yellow ones lime. */
+const PLAIN_AIR = "mix(hemisphereLights[0].skyColor, dot(hemisphereLights[0].skyColor, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.05, 1.0, 0.92), 0.75) * 2.2";
+
 /** Two coats that do not quite cover each other, then a drier stroke along the timber. Glass and window frames stay clean. */
 const walls = (logs: boolean): string => `
 {
@@ -37,7 +40,7 @@ const walls = (logs: boolean): string => `
   lay *= mix(0.93, 1.07, paintCut(dry, 0.5));
   float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), lo = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
   float chalk = smoothstep(0.42, 0.62, lo) * (1.0 - smoothstep(0.1, 0.25, hi - lo)) * (1.0 - pane);
-  lay = mix(lay, mix(vec3(0.62, 0.67, 0.71), vec3(0.75, 0.73, 0.67), paintCut(coat * 0.7 + dry * 0.3, 0.49)), chalk);
+  lay = mix(lay, mix(vec3(0.64, 0.64, 0.62), vec3(0.75, 0.72, 0.65), paintCut(coat * 0.7 + dry * 0.3, 0.49)), chalk);
   diffuseColor.rgb *= mix(vec3(1.0), lay, max(timber, chalk));
 }`;
 
@@ -51,6 +54,7 @@ export const paintedWalls =
         f = swap(f, "#include <color_fragment>", `#include <color_fragment>${walls(logs)}`);
         // no wood grain and no mirror in the panes: only the high tier has them
         f = f.replace("diffuseColor.rgb *= 1.0 + timber * fade *", "diffuseColor.rgb *= 1.0 + 0.0 *");
+        f = swap(f, "hemisphereLights[0].skyColor * 2.2", PLAIN_AIR);
         sh.fragmentShader = f.replace("float reflection = glass", "float reflection = 0.0 * glass");
       },
       logs ? "logs" : "walls",

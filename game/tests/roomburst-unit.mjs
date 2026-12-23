@@ -99,6 +99,30 @@ const at = (x) => ["s", x, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, ""];
   a.go(31);
   ok(timers.size === 0 && placesOf(b.heard, 1).at(-1) === 31, "and the next one goes at once again");
 
+  for (const [gap, held] of [
+    [180, 0],
+    [240, 1],
+  ]) {
+    [a, b] = fill(2);
+    for (let i = 0; i < 5; i++) a.go(i), pass(100);
+    pass(gap - 100);
+    a.go(5);
+    ok(timers.size === held, `after ${gap} ms of silence ${held ? "the room waits for what else was held up" : "a place goes at once"}`);
+  }
+
+  [a, b] = fill(2);
+  let awake = 0;
+  let longest = 0;
+  for (let t = 0; t < 24_000; t++) {
+    const walks = t % 6000 < 3000;
+    if (walks && t % 100 === 0) a.go(t);
+    if (t % 100 === 95) b.go(t);
+    if (timers.size) awake++;
+    longest = Math.max(longest, ...[...timers.values()].map((w) => w.at - now));
+    pass(1);
+  }
+  ok(awake < 500 && longest <= 50, `one who walks and stops beside a friend who moves costs no lasting timer (${awake} ms of 24 s, ${longest} ms at most)`);
+
   const five = fill(5);
   let waits = 0;
   for (let i = 0; i < 20; i++) for (const p of five) p.go(i), (waits += timers.size), pass(20);

@@ -203,6 +203,8 @@ const MOVER_MS = 1000;
 const HELD_UP_MS = 50;
 /** a longer silence from somebody who was sending steadily is a stall, whose first position is out of date */
 const STALL_MS = 200;
+/** what was held up arrives together: well under HELD_UP_MS, so that the position after it goes at once again */
+const GATHER_MS = 30;
 const STRIKES_FORGIVEN_PER_S = 1;
 const CAM_MIN_MS = 250;
 const VIEWERS_MS = 1000;
@@ -456,10 +458,14 @@ export class Room extends DurableObject<Env> {
     else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
     c.dirty = true;
     const atOnce = this.movers(now) * this.conns.size <= AT_ONCE_MAX;
-    if (atOnce && gap > STALL_MS && (c.stateGap ?? gap) <= STALL_MS) c.gatherTill = now + HELD_UP_MS;
+    if (atOnce && gap > STALL_MS && (c.stateGap ?? gap) <= STALL_MS) c.gatherTill = now + GATHER_MS;
     c.stateGap = gap;
-    if (atOnce && now - (c.passedT ?? 0) >= HELD_UP_MS && now >= (c.gatherTill ?? 0)) this.flush();
-    else this.scheduleFlush();
+    if (!atOnce) this.scheduleFlush();
+    else {
+      const wait = Math.max((c.gatherTill ?? 0) - now, (c.passedT ?? 0) + HELD_UP_MS - now);
+      if (wait > 0) this.scheduleFlush(wait);
+      else this.flush();
+    }
     return;
   }
 

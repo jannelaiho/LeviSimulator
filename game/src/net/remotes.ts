@@ -1450,6 +1450,7 @@ export class RemotePlayer {
     this.group.visible = !hidden;
     if (!s || s.mode === "inside" || s.interior || (hidden && !this.keepPosed)) {
       this.sitting.reset();
+      this.cabT = 0;
       return;
     }
 
@@ -1476,6 +1477,7 @@ export class RemotePlayer {
     }
     if (fr.far) {
       this.group.visible = false;
+      this.cabT = 0;
       if (!this.keepPosed) return;
     }
 

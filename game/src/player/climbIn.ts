@@ -178,7 +178,7 @@ export class ClimbIn {
     toCar(c, who, HERE);
     if (!(Math.hypot(HERE.x, HERE.z) < NOT_BESIDE_M)) return false;
     const open = doors.length ? null : openWay(c, seat);
-    const outside = open?.outside ?? doors[0].stand ?? doors[0].outside;
+    const outside = open?.outside ?? doors[0].outside;
     const beside = Math.abs(HERE.x) > outside;
     if (leaving && !beside) return false;
     const right = open ? HERE.x > 0 : beside ? HERE.x > 0 : seat % 2 === 1;
@@ -209,13 +209,13 @@ export class ClimbIn {
         this.stop();
         return false;
       }
-      const x = this.side * Math.max(outside + 0.35, this.side * HERE.x);
+      const x = this.side * Math.max(doors[0]?.stand ?? outside + 0.35, this.side * HERE.x);
       const dx = x - this.step1.x,
         dz = HERE.z - this.step1.z;
       const near = Math.min(1, LAST_STEPS_M / Math.max(0.01, Math.hypot(dx, dz)));
       this.from.x = this.step1.x + dx * near;
       this.from.z = this.step1.z + dz * near;
-      this.from.yaw = wrap(who.yaw - c.yaw);
+      this.from.yaw = this.turned(who.yaw - c.yaw, this.side * this.way.turnIn);
     }
     this.first.x = HERE.x;
     this.first.z = HERE.z;
@@ -240,7 +240,8 @@ export class ClimbIn {
       this.setK(1 - part(this.t, w.stand));
       out.x = HERE.x;
       out.z = HERE.z;
-      out.yaw = wrap(who.yaw - c.yaw) + (this.steps.length ? 0 : side * way.turnIn * Math.sin(Math.PI * this.k));
+      const turn = side * way.turnIn;
+      out.yaw = this.steps.length ? this.turned(who.yaw - c.yaw, turn) : wrap(who.yaw - c.yaw) + turn * Math.sin(Math.PI * this.k);
       this.moving = this.t < w.stand[1];
       if (this.t >= (hasDoor ? w.shut[1] : w.stand[1])) this.stop();
       return;
@@ -252,9 +253,14 @@ export class ClimbIn {
     const u = part(this.t, w.walk);
     out.x = mix(from.x, step1.x, u);
     out.z = mix(from.z, step1.z, u);
-    out.yaw = from.yaw + wrap(side * way.turnIn - from.yaw) * u;
+    out.yaw = mix(from.yaw, side * way.turnIn, u);
     this.moving = this.t < w.sit[1];
     if (this.t >= (hasDoor ? w.shut[1] : w.sit[1])) this.stop();
+  }
+
+  /** The angle `yaw` counted the short way round from `to`. */
+  private turned(yaw: number, to: number): number {
+    return to + wrap(yaw - to);
   }
 
   private setK(k: number): void {

@@ -117,6 +117,8 @@ export interface TaxiState {
   fee: number;
   arrive?: boolean;
   stuck?: number;
+  /** the side its passenger got in by: 1 is the right */
+  side?: number;
 }
 
 export interface ChaserState {

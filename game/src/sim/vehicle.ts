@@ -416,6 +416,7 @@ function boardTaxi(s: SimState): void {
   t.phase = "riding";
   t.t = 0;
   t.speed = 0;
+  t.side = (p.x - t.x) * Math.cos(t.yaw) - (p.z - t.z) * Math.sin(t.yaw) > 0 ? 1 : -1;
   p.mode = "drive";
   d.current = -1;
   toast(
@@ -2119,9 +2120,15 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
         p.mode = "walk";
         const rx = Math.cos(t.yaw),
           rz = -Math.sin(t.yaw);
-        for (const back of [besideDoor("taxi", TAXI_LET_OUT_SEAT), 0]) {
-          POS.x = t.x - rx * 1.8 + Math.sin(t.yaw) * back;
-          POS.z = t.z - rz * 1.8 + Math.cos(t.yaw) * back;
+        const back = besideDoor("taxi", TAXI_LET_OUT_SEAT),
+          same = 1.8 * (t.side ?? -1);
+        for (const [out, along] of [
+          [same, back],
+          [same, 0],
+          [-same, back],
+        ]) {
+          POS.x = t.x + rx * out + Math.sin(t.yaw) * along;
+          POS.z = t.z + rz * out + Math.cos(t.yaw) * along;
           if (!w.collide(POS, 0.4)) break;
         }
         p.x = POS.x;

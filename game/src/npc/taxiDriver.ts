@@ -9,7 +9,6 @@ const AT = { x: 0, y: 0, z: 0 };
 const POSE = newPose();
 let look: Look | null = null;
 
-/** The one who has not said a word and never will. */
 export function drawTaxiDriver(batch: CharacterBatch, cab: Seated, time: number, lod = 0): void {
   look ??= makeLook(new Rng(SEED), "local");
   carRidePose(POSE, time, look.seed ?? 0, 0, look.scale, "taxi", look.bulk);

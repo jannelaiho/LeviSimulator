@@ -154,7 +154,6 @@ export class Avatar {
     return this.root.localToWorld(out);
   }
 
-  /** On the way down to a bench or up from it. */
   settle: Settle | null = null;
   private readonly sat = newPose();
   private benchH = 0.45;

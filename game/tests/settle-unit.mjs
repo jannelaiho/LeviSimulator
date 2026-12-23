@@ -78,6 +78,28 @@ for (const [name, from] of Object.entries({
   ok(half.on && longest(half, up) < 0.08, "changing your mind half way does not jump");
   ok(Math.abs(up[0].k - half.k) < 0.15, `nor does the pose (${half.k.toFixed(2)} to ${up[0].k.toFixed(2)})`);
 }
+for (const [name, speed] of [
+  ["walks", 1.9],
+  ["runs", 5],
+]) {
+  const settle = new Settle();
+  settle.step(DT, true, 0, 0, 0);
+  let last = { x: 0, z: 0 };
+  let most = 0;
+  let behind = 0;
+  let frames = 0;
+  for (let i = 1; i < 240; i++) {
+    const z = -speed * i * DT;
+    const on = settle.step(DT, false, 0, z, 0, 0.32);
+    const at = on ? settle.at : { x: 0, z };
+    most = Math.max(most, Math.hypot(at.x - last.x, at.z - last.z) / DT);
+    behind = Math.max(behind, Math.abs(at.z - z));
+    last = { x: at.x, z: at.z };
+    if (on) frames++;
+  }
+  ok(frames * DT < 1.3 && behind < speed * 0.35, `whoever ${name} off from the seat is followed closely (${behind.toFixed(2)} m behind at most)`);
+  ok(most < speed * 1.8 + 1, `and without a dash (${most.toFixed(1)} m/s)`);
+}
 {
   const settle = new Settle();
   settle.step(DT, false, 40, 40, 0);

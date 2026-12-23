@@ -128,23 +128,31 @@ const BESIDE: readonly [ahead: number, aside: number][] = [
   [0, -0.6],
   [-0.2, 0.7],
   [-0.2, -0.7],
-  [-0.75, 0],
 ];
+const IN_FRONT = 0.3;
+const BEHIND = -0.75;
+const SEAT_APART = 0.45;
 
 /** Up from a chair there is a place to stand next to it: on the seat itself you would stand in the chair. */
 function standBeside(it: NonNullable<SimState["interior"]>, w: SimWorld): void {
-  const iw = w.interior?.(it.id);
-  const seat = iw?.seats[it.seat];
-  if (!iw || !seat || seat.type === "bed") return;
+  const room = w.interior?.(it.id);
+  const seat = room?.seats[it.seat];
+  if (!room || !seat || seat.type === "bed") return;
   const fx = -Math.sin(seat.yaw),
     fz = -Math.cos(seat.yaw);
-  for (const [f, r] of BESIDE) {
-    const at = { x: seat.x + fx * f - fz * r, y: 0, z: seat.z + fz * f + fx * r };
-    if (iw.collide(at, 0.28)) continue;
-    it.x = at.x;
-    it.z = at.z;
-    return;
-  }
+  const spot = (ahead: number, aside: number) => ({ x: seat.x + fx * ahead - fz * aside, y: 0, z: seat.z + fz * ahead + fx * aside });
+  const level = room.floorAt(seat.x, seat.z);
+  const free = (at: ReturnType<typeof spot>): boolean =>
+    !room.collide({ ...at }, 0.28) &&
+    Math.abs(room.floorAt(at.x, at.z) - level) < 0.3 &&
+    room.seats.every((q) => q === seat || Math.hypot(q.x - at.x, q.z - at.z) > SEAT_APART);
+  const clearWay = (ahead: number, aside: number): boolean =>
+    [0.25, 0.5, 0.75].every((k) => !room.collide(spot(IN_FRONT + (ahead - IN_FRONT) * k, aside * k), 0.02));
+  const beside = BESIDE.find(([ahead, aside]) => free(spot(ahead, aside)) && clearWay(ahead, aside));
+  const behind = seat.type === "chair" || seat.type === "stool" ? spot(BEHIND, 0) : null;
+  const to = beside ? spot(...beside) : behind && free(behind) ? behind : spot(IN_FRONT, 0);
+  it.x = to.x;
+  it.z = to.z;
 }
 
 function sitInterior(s: SimState, cmd: Extract<Command, { type: "sit" }>, w: SimWorld): void {

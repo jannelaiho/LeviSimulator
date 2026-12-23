@@ -1396,7 +1396,7 @@ export class InteriorSystem {
       fp.x = at.x;
       fp.z = at.z;
       fp.yaw = at.yaw;
-      fp.y = floorY + near.y * this.settle.k;
+      fp.y = floorY + (near.y - floorY) * this.settle.k;
     }
     this.life.pSettle = this.settle.active ? this.settle : null;
     this.life.pSettleSeat = near;

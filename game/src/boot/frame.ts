@@ -259,7 +259,7 @@ export class FrameLoop {
     const turn = Math.atan2(Math.sin(p.yaw - prev.yaw), Math.cos(p.yaw - prev.yaw));
     this.turnLag = this.g.rig.aim <= 0 && Math.abs(turn) < TURN_SNAP ? turn * (a - 1) : 0;
     avatar.settle = null;
-    if (p.mode !== "walk" || (p.bench && isHotTubSeat(p.bench.key))) this.settle.reset();
+    if (p.mode !== "walk" || !p.grounded || p.jumpWind || (p.bench && isHotTubSeat(p.bench.key))) this.settle.reset();
     else if (this.settle.step(paused ? 0 : dt, !!p.bench, p.x, p.z, p.yaw)) {
       const { at } = this.settle;
       pos.set(at.x, world.heightAt(at.x, at.z), at.z);

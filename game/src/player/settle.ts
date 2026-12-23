@@ -20,11 +20,14 @@ export interface Place {
   yaw: number;
 }
 
-/** The u for which smooth(u) is v. */
 const unsmooth = (v: number): number => 0.5 - Math.sin(Math.asin(1 - 2 * v) / 3);
 
 /** How far the hips are in front of the seat, as a share of the reach, with the feet planted. */
 const hipsOut = (k: number): number => 1 - Math.sin(SAT_HIP * k) / Math.sin(SAT_HIP);
+
+const WALK_OFF_SPEED = 0.4;
+const WALK_OFF_MOST = 1.2;
+const NEAR_M = 0.04;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -44,6 +47,7 @@ export class Settle {
   private t = 0;
   private walkS = 0;
   private k0 = 0;
+  private leaving = 0;
 
   reset(): void {
     this.last.x = Number.NaN;
@@ -59,6 +63,7 @@ export class Settle {
       this.active = false;
       this.k = seated ? 1 : 0;
     } else if (seated !== this.seated) this.start(seated, x, z, yaw, reach);
+    else if (this.active && !seated && (this.leaving > 0 || Math.hypot(x - last.x, z - last.z) > WALK_OFF_SPEED * dt)) this.leaving += dt;
     this.seated = seated;
     last.x = x;
     last.z = z;
@@ -72,6 +77,7 @@ export class Settle {
     const px = at.x,
       pz = at.z;
     if (seated) this.sitting(reach);
+    else if (this.leaving > 0) this.walkOff(x, z, yaw, dt);
     else this.standing(x, z, yaw, reach);
     const moved = Math.hypot(at.x - px, at.z - pz);
     this.phase += (moved / STEP_M) * Math.PI;
@@ -91,6 +97,7 @@ export class Settle {
     at.yaw = from.yaw;
     this.t = seated ? 0 : unsmooth(1 - this.k) * STAND_S;
     this.k0 = this.k;
+    this.leaving = 0;
     this.phase = 0;
     this.active = true;
     if (!seated) return;
@@ -137,6 +144,17 @@ export class Settle {
     at.z = sz + (z - sz) * u;
     at.yaw = from.yaw + wrap(yaw - from.yaw) * u;
     if (u >= 1) this.active = false;
+  }
+
+  /** The player walks away while still getting up: closes in on them harder and harder, without a dash. */
+  private walkOff(x: number, z: number, yaw: number, dt: number): void {
+    const { at, leaving } = this;
+    const c = 1 - Math.exp(-(4 + 30 * leaving * leaving) * dt);
+    this.k *= Math.exp(-9 * dt);
+    at.x += (x - at.x) * c;
+    at.z += (z - at.z) * c;
+    at.yaw += wrap(yaw - at.yaw) * (1 - Math.exp(-10 * dt));
+    if (leaving > WALK_OFF_MOST || (this.k < 0.02 && Math.hypot(x - at.x, z - at.z) < NEAR_M)) this.active = false;
   }
 
   /** `p` stands, `sat` sits; leaves in `p` what is between the two. */

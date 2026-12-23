@@ -246,6 +246,7 @@ const LEN = W.pistes[PISTE];
     true,
   );
   await show(150);
+  ok(/Layers 150/.test(await names("a")), "a result shown again also gets the all-time place that the hidden better one held");
   time.pass(20 * DAY);
   await send(8, 62);
   await send(10, 180, "Layers");
@@ -258,6 +259,14 @@ const LEN = W.pistes[PISTE];
     true,
   );
   ok(/Layers 180/.test(await names("a")), "a lesser result made while a false one was first takes the all-time place");
+  await show(219);
+  time.pass(8 * DAY);
+  await send(10, 185, "Layers");
+  await set(
+    (await found("?name=layers")).find((i) => i.value === 219),
+    true,
+  );
+  ok(/Layers 185/.test(await names("a")), "and the best of several does");
 }
 {
   await send(9, 220, "Bygone");

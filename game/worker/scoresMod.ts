@@ -108,7 +108,7 @@ export function setResult(exec: DayExec, { kind, place, who, value }: ResultKey,
     if (kind === "score") lowerBar(exec, place, who, rv);
   }
   bringBack(exec, kind, place, who);
-  if (kind === "score" && hide) nextBest(exec, place, who);
+  if (kind === "score") nextBest(exec, place, who);
   return true;
 }
 
@@ -124,7 +124,8 @@ function lowerBar(exec: DayExec, place: string, who: string, rv: number): void {
 function nextBest(exec: DayExec, place: string, who: string): void {
   exec(
     `INSERT INTO scores(board, period, who, nick, value, rv, detail, ts) SELECT board, 'a', who, nick, value, rv, detail, ts
-     FROM scores WHERE board = ?1 AND who = ?2 ORDER BY rv, ts LIMIT 1 ON CONFLICT(board, period, who) DO NOTHING`,
+     FROM scores WHERE board = ?1 AND who = ?2 ORDER BY rv, ts LIMIT 1
+     ON CONFLICT(board, period, who) DO UPDATE SET value = excluded.value, rv = excluded.rv, detail = excluded.detail, ts = excluded.ts WHERE excluded.rv < rv`,
     place,
     who,
   );

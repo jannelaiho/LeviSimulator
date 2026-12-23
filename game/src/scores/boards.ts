@@ -174,7 +174,7 @@ export const BOARDS: BoardDef[] = [
     min: 6,
     max: 90,
     digits: 2,
-    how: "On a marked day, take a snowmobile or kick sled through every cone gate on the frozen lake, in order.",
+    how: "On a marked day, a snowmobile or kick sled through every cone gate, in order.",
   },
   {
     id: "town.crawl",
@@ -195,7 +195,7 @@ export const BOARDS: BoardDef[] = [
     best: "max",
     min: 50,
     max: 20000,
-    how: "Ride a reindeer (E next to one). Metres before you get off or get thrown.",
+    how: "Ride a reindeer (E next to one). Metres before you come off.",
   },
   {
     id: "sled.speed",
@@ -206,7 +206,7 @@ export const BOARDS: BoardDef[] = [
     min: 5,
     max: 120,
     digits: 1,
-    how: "Kelkkamäki east of Lastenmaa: a toboggan or tube from the top of a lane, through the speed check.",
+    how: "Kelkkamäki east of Lastenmaa: a toboggan or tube from the top, through the speed check.",
   },
   {
     id: "sled.dist",
@@ -249,7 +249,7 @@ export const BOARDS: BoardDef[] = [
     min: -80,
     max: -10,
     digits: 1,
-    how: "On a still, clear night: take the thermometer from the cold post by the square. One reading a night.",
+    how: "On a still, clear night: take the thermometer from the cold post by the square.",
   },
   {
     id: "event.torch",
@@ -323,7 +323,7 @@ export const BOARDS: BoardDef[] = [
     min: 1,
     max: 3650,
     quiet: true,
-    how: "Days in a row with the three daily challenges or the Run of the day done. One missed day a week is forgiven.",
+    how: "Days in a row with the daily three or the Run of the day done.",
   },
 ];
 

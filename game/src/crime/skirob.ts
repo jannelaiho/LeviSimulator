@@ -205,9 +205,8 @@ function downTarget(r: Rob, s: SimState): Body | null {
   let best: Body | null = null,
     bd = 2.2;
   for (const b of r.npcs.bodies) {
-    if (!hasSkis(b)) continue;
     const down = b.fight ? b.fight.mode === "down" : ((b as B).fallT ?? 0) > 0;
-    if (!down) continue;
+    if (!down || !hasSkis(b)) continue;
     const dd = Math.hypot(b.x - p.x, b.z - p.z);
     if (dd < bd) {
       bd = dd;

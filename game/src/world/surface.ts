@@ -1,5 +1,5 @@
 import { freeAfterUpload } from "../render/freeAfterUpload";
-import { quality, smallMaps } from "../render/quality";
+import { quality, smallGroundMap } from "../render/quality";
 // World-space surface masks for terrain shading:
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
@@ -91,7 +91,7 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): { map: THREE.D
   paintBands(RES, paintRoads, (d, first) => {
     for (let i = 0; i < d.length; i++) px[first + i] = (px[first + i] & 0xffff) | (d[i] << 16);
   });
-  const small = smallMaps();
+  const small = smallGroundMap();
   const size = small ? RES / 2 : RES;
   const t = new THREE.DataTexture(small ? new Uint8Array(halved(px, RES).buffer) : out, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.magFilter = THREE.LinearFilter;

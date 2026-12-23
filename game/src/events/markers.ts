@@ -1,3 +1,5 @@
+import { mmToClock } from "./schedule";
+
 export interface EvMarker {
   x: number;
   z: number;
@@ -5,9 +7,33 @@ export interface EvMarker {
   label: string;
   active: boolean;
   kind: "event" | "hotspot" | "ping" | "quest";
+  /** going on now and told to the player: the map names it at every zoom */
+  news?: boolean;
 }
 
 export const eventMarkers: EvMarker[] = [];
+
+/** The named marks of what is going on now, one object for each, reused from frame to frame. */
+export class NewsMarks {
+  private readonly marks = new Map<string, { title: string; end: number | undefined; mark: EvMarker }>();
+
+  at(key: string, kind: EvMarker["kind"], icon: string, title: string, x: number, z: number, end?: number): EvMarker {
+    let m = this.marks.get(key);
+    if (!m) {
+      m = { title: "", end: undefined, mark: { x, z, icon, label: "", active: true, kind, news: true } };
+      this.marks.set(key, m);
+    }
+    if (m.title !== title || m.end !== end) {
+      m.title = title;
+      m.end = end;
+      m.mark.label = end === undefined ? title : `${title} · until ${mmToClock(end)}`;
+    }
+    m.mark.icon = icon;
+    m.mark.x = x;
+    m.mark.z = z;
+    return m.mark;
+  }
+}
 
 const TAU = Math.PI * 2;
 

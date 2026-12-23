@@ -149,9 +149,7 @@ try {
     A,
     () => {
       const c = document.querySelector(".vc-chip.show.muted");
-      return c?.querySelector("span").textContent === "Mic muted · T" && c.getAttribute("aria-pressed") === "true" && window.__leviVoice.openMuted
-        ? true
-        : null;
+      return c?.querySelector("span").textContent === "Mic muted · T" && c.getAttribute("aria-pressed") === "true" && window.__leviVoice.micMuted ? true : null;
     },
     null,
     2000,
@@ -175,7 +173,7 @@ try {
   await shot(A, "open-mic-muted");
   const focusBefore = await A.evaluate(() => document.activeElement?.tagName);
   await A.click(".vc-chip");
-  const unmuted = await until(A, () => (!window.__leviVoice.openMuted && window.__leviVoice.wouldSend(false) ? true : null), null, 2000);
+  const unmuted = await until(A, () => (!window.__leviVoice.micMuted && window.__leviVoice.wouldSend(false) ? true : null), null, 2000);
   check(
     !!unmuted && !!(await chipIs("Mic live · T mutes")),
     "open mic: a click on the chip unmutes it, and the sender gives the speech to a nearby player again",
@@ -183,7 +181,7 @@ try {
   const afterClick = await A.evaluate(() => ({ focus: document.activeElement?.tagName, lock: !!document.pointerLockElement }));
   check(afterClick.focus === focusBefore && !afterClick.lock, `the chip click takes neither focus nor the pointer (${afterClick.focus})`);
   await A.click(".vc-chip");
-  const clickMuted = await until(A, () => (window.__leviVoice.openMuted && document.querySelector(".vc-chip.muted") ? true : null), null, 2000);
+  const clickMuted = await until(A, () => (window.__leviVoice.micMuted && document.querySelector(".vc-chip.muted") ? true : null), null, 2000);
   check(!!clickMuted, "open mic: a click on the chip mutes it");
   await A.evaluate(() => {
     window.__leviVoice.simulateMicLevel(null);

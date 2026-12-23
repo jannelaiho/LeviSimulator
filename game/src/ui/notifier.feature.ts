@@ -11,7 +11,7 @@ declare module "../features/context" {
 }
 
 export default defineFeature("notifier", {
-  after: ["phone", "wheels", "net"],
+  after: ["phone", "wheels", "net", "maps"],
   mount(ctx) {
     const phone = ctx.get("phone");
     const wheels = ctx.get("wheels");
@@ -25,6 +25,9 @@ export default defineFeature("notifier", {
     phone.homeExtra = (scr) => notifier.fillHome(scr);
     phone.notifKey = () => notifier.openKey();
     phone.onShow = (app) => notifier.seen(app);
+    const { big } = ctx.get("maps");
+    big.unread = () => notifier.unread("maps") > 0;
+    big.onOpen = () => notifier.seen("maps");
     ctx.onFrame("afterVehicles", (f) => notifier.update(f.dt, f.state, f.active));
     ctx.debugGlobal("__leviNotif", notifier);
     return notifier;

@@ -22,14 +22,10 @@ import {
   VOICE_CONNECT_M,
   VOICE_DROP_M,
   VOICE_RESERVE_BYTES,
-  meetMicLive,
   micChip,
   micChipText,
   micChipToggles,
   talkPill,
-  meetMuteOnEntry,
-  openMuteOnLeave,
-  callHearsMic,
   VOICE_MAX_PEERS,
   VOICE_MEET_PEERS,
   voicePeerLimit,
@@ -474,12 +470,6 @@ function callOthersCount(side) {
   );
 }
 
-ok(meetMicLive(true, true, false, true), "in the room + option on + not muted: sending");
-ok(!meetMicLive(false, true, false, true), "outside the room: not sending (push-to-talk again)");
-ok(!meetMicLive(true, false, false, true), "option off (the default): not sending");
-ok(!meetMicLive(true, true, true, true), "muted with T / TALK: not sending");
-ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending");
-
 {
   const T = Date.UTC(2026, 11, 6, 12);
   ok(
@@ -513,20 +503,25 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
   ok(c(true, false, "open", false, true) === "open-live", "open mic, sending: live");
   ok(c(true, false, "open", false, false) === "open-quiet", "open mic, quiet: open");
   ok(c(true, false, "open", true, false) === "open-muted" && c(true, false, "open", true, true) === "open-muted", "open mic, muted: muted whatever else");
-  ok(c(true, false, "ptt", true, true) === "live" && c(true, false, "ptt", true, false) === "idle", "push-to-talk ignores the open-mic mute");
+  ok(
+    c(true, false, "ptt", true, false) === "call-muted" && c(true, false, "ptt", false, true) === "live" && c(true, false, "ptt", false, false) === "idle",
+    "push-to-talk, muted on a call: the chip says so",
+  );
   ok(c(false, false, "listen", true, false) === "listen" && c(false, true, "listen", false, true) === "listen", "listen only: listening");
   ok(c(true, true, "open", true, true) === "room-live" && c(true, true, "open", false, false) === "room-muted", "the meeting room's open mic comes first");
   ok(
     micChipText("open-live", false) === "Mic live · T mutes" &&
       micChipText("open-quiet", false) === "Mic open · T mutes" &&
-      micChipText("open-muted", false) === "Mic muted · T",
-    "desktop words for the open mic",
+      micChipText("open-muted", false) === "Mic muted · T" &&
+      micChipText("call-muted", false) === "Mic muted · P",
+    "desktop words for the open mic and a muted call",
   );
   ok(
     micChipText("open-live", true) === "Mic live · tap mutes" &&
       micChipText("open-quiet", true) === "Mic open · tap mutes" &&
-      micChipText("open-muted", true) === "Mic muted · tap",
-    "touch words for the open mic",
+      micChipText("open-muted", true) === "Mic muted · tap" &&
+      micChipText("call-muted", true) === "Mic muted · tap",
+    "touch words for the open mic and a muted call",
   );
   ok(
     micChipText("room-live", false) === "Room mic live · T mutes" && micChipText("room-muted", true) === "Room mic muted · Talk",
@@ -537,37 +532,15 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
     "push-to-talk words are unchanged",
   );
   ok(
-    ["open-live", "open-quiet", "open-muted"].every(micChipToggles) && !["listen", "room-live", "room-muted", "live", "idle"].some(micChipToggles),
-    "only the player's own open mic chip takes a click",
+    ["open-live", "open-quiet", "open-muted", "call-muted"].every(micChipToggles) &&
+      !["listen", "room-live", "room-muted", "live", "idle"].some(micChipToggles),
+    "the open mic chip and a muted chip take a click",
   );
   ok(talkPill(false, "open", true, false) === "mute" && talkPill(false, "open", true, true) === "unmute", "touch Talk with open mic: Mute / Unmute");
   ok(talkPill(false, "open", false, false) === "talk", "touch Talk with open mic before the microphone is open: Talk (asks for it)");
-  ok(talkPill(true, "open", true, true) === "talk" && talkPill(false, "ptt", true, true) === "talk", "meeting room and push-to-talk: Talk");
-}
-
-{
-  ok(meetMuteOnEntry("open", true), "open mic muted outside: the room mic starts muted (nothing leaves)");
-  ok(!meetMuteOnEntry("open", false), "open mic live outside: the room mic starts live");
-  ok(!meetMuteOnEntry("ptt", true) && !meetMuteOnEntry("listen", true), "push-to-talk: the room mic starts live as before, a stale open-mic mute is ignored");
-  ok(openMuteOnLeave("open", true, false) && !openMuteOnLeave("open", false, true), "open mic: muted or unmuted in the room, the same outside");
-  ok(openMuteOnLeave("ptt", false, true) && !openMuteOnLeave("ptt", true, false), "push-to-talk: leaving the room leaves the open-mic mute alone");
-}
-
-{
-  ok(!callHearsMic(true, "open", false, false, false, true), "open mic muted outside: the call partner hears nothing");
-  ok(callHearsMic(true, "open", false, false, false, false), "open mic live outside: the call partner hears it");
-  ok(!callHearsMic(true, "open", false, true, true, true), "open mic muted, carried into the room with a call: the call partner hears nothing");
-  ok(!callHearsMic(true, "open", false, true, true, false), "muted in the room (T there): the call partner hears nothing");
-  ok(callHearsMic(true, "open", false, true, false, true), "unmuted in the room: the call partner hears it (the room mute decides indoors)");
-  ok(
-    callHearsMic(true, "ptt", false, false, false, true) && callHearsMic(true, "ptt", false, true, true, true),
-    "push-to-talk: the call hears the mic as before, whatever the mutes",
-  );
-  ok(!callHearsMic(true, "open", true, false, false, false) && !callHearsMic(true, "ptt", true, false, false, false), "muted on the call: nothing");
-  ok(
-    !callHearsMic(true, "listen", false, false, false, false) && !callHearsMic(false, "open", false, false, false, false),
-    "listen only or no microphone: nothing",
-  );
+  ok(talkPill(false, "ptt", true, true) === "unmute", "push-to-talk, muted on a call: Unmute");
+  ok(talkPill(false, "ptt", false, true) === "unmute", "push-to-talk, muted on a call with the microphone closed: Unmute");
+  ok(talkPill(true, "open", true, true) === "talk" && talkPill(false, "ptt", true, false) === "talk", "meeting room and push-to-talk: Talk");
 }
 
 {

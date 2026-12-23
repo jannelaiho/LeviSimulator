@@ -3,7 +3,7 @@ import type { VoiceMode } from "./indexTypes";
 import { TOUCH } from "../ui/device";
 import { settingGroup } from "../ui/settingToggle";
 import { mountZoom, ZOOM_CSS } from "./zoom";
-import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
+import { micChip, micChipMuted, micChipText, micChipToggles, type MicChip } from "./proto";
 import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export interface VoiceUi {
@@ -63,7 +63,7 @@ function mountChip(v: VoiceSystem): { chip: HTMLDivElement; chipText: HTMLElemen
   chip.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (chip.classList.contains("tog") && !chip.classList.contains("cov")) v.toggleOpenMute();
+    if (chip.classList.contains("tog") && !chip.classList.contains("cov")) v.toggleMic();
   });
   return { chip, chipText: chip.querySelector("span")! };
 }
@@ -195,10 +195,10 @@ function applyChipKind(chip: HTMLElement, chipText: HTMLElement, kind: MicChip):
   chipText.textContent = micChipText(kind, TOUCH);
   const tog = micChipToggles(kind);
   chip.classList.toggle("tog", tog);
-  chip.classList.toggle("muted", kind === "open-muted");
+  chip.classList.toggle("muted", micChipMuted(kind));
   if (tog) {
     chip.setAttribute("role", "button");
-    chip.setAttribute("aria-pressed", kind === "open-muted" ? "true" : "false");
+    chip.setAttribute("aria-pressed", micChipMuted(kind) ? "true" : "false");
   } else {
     chip.removeAttribute("role");
     chip.removeAttribute("aria-pressed");
@@ -259,7 +259,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       }
       const cov = v.covered;
       if (cov !== covNow) chip.classList.toggle("cov", (covNow = cov));
-      const kind = micChip(v.canTalk, v.meetOpenHere && v.isTalker, v.settings.mode, v.openMuted, on);
+      const kind = micChip(v.canTalk, v.meetOpenHere && v.isTalker, v.settings.mode, v.micMuted, on);
       if (kind === kindNow) return;
       kindNow = kind;
       applyChipKind(chip, chipText, kind);

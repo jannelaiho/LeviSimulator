@@ -77,8 +77,7 @@ export interface ArtMaterials {
   foam: THREE.MeshLambertMaterial;
   eventPuffs: THREE.ShaderMaterial;
   eventVeil: THREE.MeshBasicMaterial;
-  fireworks: THREE.ShaderMaterial;
-  /** The sparks of the New Year show and of players' own rockets; `fireworks` is the village event. See `art/burst.ts`. */
+  /** The sparks of the New Year show and of players' own rockets, and of the village fireworks. See `art/burst.ts`. */
   rocketSparks: THREE.ShaderMaterial;
   /** The line behind each of those sparks, not drawn on Low graphics. */
   rocketStreaks: THREE.LineBasicMaterial;
@@ -270,7 +269,7 @@ export interface ArtWorld {
   renderer: THREE.WebGLRenderer;
   heightAt(x: number, z: number): number;
   /** Lamp light (red) and floodlight (green) on the ground, over the whole square map. */
-  groundGlow: { map: THREE.IUniform<THREE.Texture | null>; strength: THREE.IUniform<number>; half: number };
+  groundGlow: { map: THREE.IUniform<THREE.Texture | null>; flood: THREE.IUniform<number>; half: number };
   /** Houses, posts and things near a point; the results are reused by the next call. */
   shapesNear(x: number, z: number, r: number, out: ClimbShape[]): number;
   eachTree(x: number, z: number, r: number, fn: (x: number, z: number, trunk: number, height: number) => void): void;

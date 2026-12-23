@@ -5,7 +5,7 @@ import { BRUSH_FS, SHOW_FS, UNLINED, fogReach } from "./brush";
 import { paintedRoads, paintedRoofs, paintedWalls, roofSnow } from "./buildings";
 import { dabTexture } from "./dabs";
 import { dryGrass } from "./grass";
-import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
+import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL, uLampNight } from "./light";
 import { castWorld } from "../castMap";
 import { bakeSlopes, slopeUniforms } from "../slopeMap";
 import { LowBrush, lowLine, patchLowShadows } from "./low";
@@ -40,6 +40,7 @@ let world: ArtWorld | null = null;
 function onFrame(f: ArtFrame): void {
   f.lightSteps.fill(0);
   if (world && f.outdoor) weatherOverGround(f.camera, world);
+  uLampNight.value = f.outdoor ? f.night : 0;
   if (!f.picture) return;
   if (f.bloom) f.bloom.skip = true;
   f.picture.uBloomOn.value = 0;

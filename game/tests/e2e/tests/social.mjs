@@ -127,7 +127,8 @@ try {
   const bId = await B.evaluate(() => window.__leviNet.selfId);
   const label = await A.evaluate(() => window.__leviSocial.players.nearest(window.__levi.state)?.nick ?? null);
   check(!!label, `A faces B within reach (${label})`);
-  const offered = await A.evaluate((id) => window.__leviSocial.players.give.offer(id, "B", { kind: "drink", item: "beer", n: 1, sips: 3, total: 5 }), bId);
+  // somebody appearing makes several features ask for their state at once, which can use up the send budget for a moment
+  const offered = await until(A, (id) => window.__leviSocial.players.give.offer(id, "B", { kind: "drink", item: "beer", n: 1, sips: 3, total: 5 }), bId, 5000);
   check(offered, "A holds out the beer");
   const prompt = await until(B, () => window.__leviSocial.players.give.pendingLabel(), null, 8000);
   check(!!prompt, `B gets the prompt: ${prompt}`);

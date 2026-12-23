@@ -33,6 +33,8 @@ export interface Launch {
   seed: number;
   rocket?: boolean;
   lean?: number;
+  /** seconds from the ground to the burst */
+  fuse?: number;
 }
 
 interface Shell {
@@ -235,7 +237,7 @@ export class FireworksShow {
       vx: Math.sin(tilt) * Math.cos(az) * v0,
       vy: Math.cos(tilt) * v0,
       vz: Math.sin(tilt) * Math.sin(az) * v0,
-      fuse: l.rocket ? 2.2 + 0.4 * r(7) : 4.1 + 0.5 * r(7) + 0.15 * l.size,
+      fuse: l.fuse ?? (l.rocket ? 2.2 + 0.4 * r(7) : 4.1 + 0.5 * r(7) + 0.15 * l.size),
       age: 0,
       l,
       c1,

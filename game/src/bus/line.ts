@@ -4,7 +4,7 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { PropVehicle } from "../npc/vehicles";
 import type { Net } from "../net";
-import { registerAction, PRIORITY } from "../player/actions";
+import { PEOPLE, registerAction, PRIORITY } from "../player/actions";
 import { seatsNear } from "../world/seats";
 import { AXLE_F, AXLE_R, buildLine, DOOR_Z, DWELL, pathAt, timetable, type BusLineRoute, type StopSpot } from "./route";
 import { isVirtualStop, stopKerb } from "../world/busStopKerb";
@@ -489,6 +489,8 @@ export class BusLine {
   private actions(): void {
     registerAction({
       id: "join:bus-board",
+      // the bus drives off again, the friend standing at the stop does not
+      beats: PEOPLE,
       priority: PRIORITY.seat + 10,
       focus: "static",
       label: (s) => {

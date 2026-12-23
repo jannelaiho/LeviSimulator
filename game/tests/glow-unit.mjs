@@ -20,7 +20,7 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const u = { uGlowMap: { value: null }, uGlowStrength: { value: 1 } };
+const u = { uGlowMap: { value: null }, uGlowStrength: { value: 1 }, uFloodStrength: { value: 1 } };
 const make = (opts) => {
   const m = new M.MeshLambertMaterial();
   M.applyGlow(m, u, 2000, opts);

@@ -147,9 +147,9 @@ export function heldAt(kind: ActKind | "offer", at: number, dur: number, pocket:
   return true;
 }
 
-/** A pick-up that puts a weapon in the right hand. */
-export const armsHand = (a: Act): boolean => a.kind === "pickup" && a.vessel === VESSEL.none && !a.pocket;
-export const reachingForWeapon = (a: Act | null): boolean => !!a && armsHand(a) && a.t < BEND_GRIP_S;
+/** A bend that brings a weapon to or from the right hand. */
+export const armsHand = (a: Act): boolean => bends(a.kind) && a.vessel === VESSEL.none && !a.pocket;
+export const reachingForWeapon = (a: Act | null): boolean => !!a && a.kind === "pickup" && armsHand(a) && a.t < BEND_GRIP_S;
 
 export const actPace = (a: Act | null, speed: number): number => (a && bends(a.kind) && speed > BEND_SPEED_MAX ? 3 : 1);
 

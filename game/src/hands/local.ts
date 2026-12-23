@@ -30,6 +30,8 @@ export interface RightHand {
 export interface FightNow {
   swing: boolean;
   down: boolean;
+  /** Blows are being traded: no time to kneel. */
+  hot: boolean;
 }
 
 export interface LocalHandsDeps {
@@ -48,7 +50,7 @@ const CUP = VESSEL.glass;
 const GATE: GateIn = { mode: "", speed: 0, grounded: true, fighting: false, down: false, busy: false };
 const FRAME: HandFrame = { yaw: 0, turn: true };
 const RIGHT: RightHand = { cup: false, weapon: false };
-const FIGHT: FightNow = { swing: false, down: false };
+const FIGHT: FightNow = { swing: false, down: false, hot: false };
 
 export class LocalHands {
   readonly q = new ActQueue();
@@ -79,7 +81,7 @@ export class LocalHands {
   private canBend(s: SimState, y: number): boolean {
     const p = s.player;
     if (this.q.cur && !bends(this.q.cur.kind)) return false;
-    return p.mode === "walk" && !p.bench && Math.abs(p.speed) < BEND_SPEED_MAX && y - p.y < BEND_BELOW_M && this.canCue();
+    return p.mode === "walk" && !p.bench && Math.abs(p.speed) < BEND_SPEED_MAX && y - p.y < BEND_BELOW_M && this.canCue() && !FIGHT.hot;
   }
 
   canCue(): boolean {

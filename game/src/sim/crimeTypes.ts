@@ -6,6 +6,8 @@ export interface CrimeState {
   weapon: { id: WeaponId; dur: number } | null;
   ground: GroundWeapon[];
   nextId: number;
+  /** The ground weapon last put down by hand. */
+  put?: number;
   empties: number;
   earned: number;
   loot: number;

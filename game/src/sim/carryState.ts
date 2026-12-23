@@ -4,6 +4,8 @@ import type { SimState } from "./types";
 
 export const DRAGS = 7;
 export const BURN_S = 150;
+/** How far ahead the hand of someone who bends down reaches the ground. */
+export const PUT_M = 0.58;
 
 export type { HandHintKind, HandHints } from "./carryTypes";
 export const HAND_RING = 4;

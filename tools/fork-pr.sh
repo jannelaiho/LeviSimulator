@@ -139,6 +139,9 @@ case "$cmd" in
     git fetch -q "$remote" "refs/pull/$pr/head"
     [ "$(git rev-parse FETCH_HEAD)" = "$head_sha" ] || fail "the fetched head is not $head_sha; try again"
     mkdir -p "$dir"
+    dir=$(CDPATH= cd -- "$dir" && pwd)
+    # checkout-index leaves out everything outside the current folder.
+    cd "$(git rev-parse --show-toplevel)"
     # checkout-index from a scratch index, not git archive: the pull request's own .gitattributes (export-ignore,
     # export-subst) must not decide which files the tested tree has.
     idx=$(mktemp -u)

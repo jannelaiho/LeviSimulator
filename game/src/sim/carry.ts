@@ -1,6 +1,6 @@
 import { stepOutside } from "./doorstep";
 import { ITEMS } from "./items";
-import { BURN_S, carryOf, DRAGS, HAND_RING, noteHand } from "./carryState";
+import { BURN_S, carryOf, DRAGS, HAND_RING, noteHand, PUT_M } from "./carryState";
 export { BURN_S, carryOf, DRAGS, HAND_RING, noteHand };
 export type { HandHintKind, HandHints } from "./carryState";
 import { brawlState } from "./brawl";
@@ -43,7 +43,6 @@ export const CIGS_PER_PACK = 10;
 const SIP_T = 1.3;
 const DRAG_T = 1.6;
 export const REACH = 2.2;
-const PUT_M = 0.58;
 export const REACH_UP = 2;
 const ON_TOP = 0.05;
 

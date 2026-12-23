@@ -200,5 +200,10 @@ for (const [name, flag] of Object.entries({ "is thrown out": 32, "is knocked dow
   ok(p.hipL > 0.3 && p.hipL < 0.6, `the legs carry over from the walk (${p.hipL.toFixed(2)})`);
 }
 
+{
+  const away = watch((t) => ({ x: t < 1000 ? 5 : 3000, z: 0, yaw: 0, flags: 0 }));
+  ok(near(away.at(-1), { x: 3000, z: 0 }), "a friend too far away to be drawn is not left behind for throws to hit");
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

@@ -1326,6 +1326,8 @@ export class RemotePlayer {
     const fr = FRAME;
     const drawn = this.onTheWay(s, dt);
     fr.s = drawn;
+    this.held.x = drawn.x;
+    this.held.z = drawn.z;
     fr.time = time;
     fr.dt = dt;
     fr.world = world;

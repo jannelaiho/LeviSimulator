@@ -87,6 +87,7 @@ export class FireworksShow {
   private pPos: Float32Array;
   private pCol: Float32Array;
   private pSize: Float32Array;
+  private pTrail: Float32Array;
   private lPos: Float32Array;
   private lCol: Float32Array;
   private mat: THREE.ShaderMaterial;
@@ -126,10 +127,12 @@ export class FireworksShow {
     this.pPos = new Float32Array(n * 3);
     this.pCol = new Float32Array(n * 3);
     this.pSize = new Float32Array(n);
+    this.pTrail = new Float32Array(n * 3);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(this.pPos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("aCol", new THREE.BufferAttribute(this.pCol, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("aSize", new THREE.BufferAttribute(this.pSize, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("aTrail", new THREE.BufferAttribute(this.pTrail, 3).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
       uniforms: { uScale: { value: 400 } },
       vertexShader: `
@@ -478,7 +481,7 @@ export class FireworksShow {
   private write(cam: THREE.Camera, viewportH: number): void {
     this.mat.uniforms.uScale.value = viewportH * 0.9;
     const n = this.live;
-    const lines = this.lPos.length > 6;
+    const lines = this.lPos.length > 6 && (this.lines.material as THREE.Material).visible;
     let L = 0;
     for (let i = 0; i < n; i++) {
       const t = this.age[i] / this.life[i];
@@ -497,6 +500,10 @@ export class FireworksShow {
       this.pCol[i * 3 + 1] = g * 4.5;
       this.pCol[i * 3 + 2] = bl * 4.5;
       this.pSize[i] = this.sz[i];
+      const back = Math.min(this.age[i], this.fl[i] & 1 ? 0.4 : 0.26);
+      this.pTrail[i * 3] = this.vx[i] * back;
+      this.pTrail[i * 3 + 1] = this.vy[i] * back;
+      this.pTrail[i * 3 + 2] = this.vz[i] * back;
       if (lines && !(this.fl[i] & 16) && !(this.fl[i] & 2)) {
         const st = this.fl[i] & 1 ? 0.16 : 0.07;
         const o = L * 6;
@@ -517,7 +524,7 @@ export class FireworksShow {
     }
     const g = this.pts.geometry;
     g.setDrawRange(0, n);
-    for (const k of ["position", "aCol", "aSize"]) {
+    for (const k of ["position", "aCol", "aSize", "aTrail"]) {
       const a = g.getAttribute(k) as THREE.BufferAttribute;
       a.clearUpdateRanges();
       a.addUpdateRange(0, n * a.itemSize);

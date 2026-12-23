@@ -15,10 +15,12 @@ export interface YardKit {
   doors: DoorInfo[];
   occ: { hit(x: number, z: number, r: number): boolean; add(x: number, z: number, r: number): void };
   avoid: number[];
-  glow: GlowMap;
+  glow: Pick<GlowMap, "add">;
   chimneys: number[];
   lamps: readonly number[];
   afterDressing(settle: () => void): void;
+  /** What is put down until this is called with false keeps its number, but is neither drawn nor in reach. */
+  leaveOut(on: boolean): void;
   parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[];
   square: [number, number];
   put(
@@ -33,6 +35,7 @@ export interface YardKit {
   kEnd(kind: KnockKind, r: number, yaw?: number, hw?: number): void;
   takeable(kind: TakeableKind, obstacle: boolean): void;
   takeRack(): void;
+  heaterPost(x: number, z: number, yaw: number): void;
   fire(x: number, z: number, seed: number): void;
   lights(a: THREE.Vector3, b: THREE.Vector3, warm: boolean): void;
   count(name: string, n?: number): void;
@@ -47,7 +50,6 @@ export interface YardKit {
     sledge: Proto;
     snowman: Proto[];
     snowPile: Proto;
-    heaterPost: Proto;
     car(kind: "car" | "van" | "pickup", paint: THREE.Color): Proto;
   };
   cars: { colors: string[]; styleW: number[]; styleWHotel: number[]; rental: string[]; padDeck: number };

@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { flatSparks, flatStreak } from "../burst";
+import { flatSparks } from "../burst";
 import type { ArtSkyFrame, ArtStyle } from "../hooks";
+import type { FlamePaint } from "../../world/flame";
 import { eventStrength } from "../northernLights";
 import { AIR } from "./hour";
 import { glsl, INKS } from "./inks";
@@ -151,12 +152,28 @@ export function readSky(sky: ArtSkyFrame): void {
   AIR.aurora = sky.aurora;
   AIR.auroraEvent = eventStrength(eventAurora.value);
   AIR.wind = sky.wind;
+  const { toMoon, toSun, moonUp } = sky.heavens;
+  AIR.moon.set(toMoon.x, toMoon.y, toMoon.z, moonUp);
+  AIR.moonSun.copy(toSun);
+  AIR.turn.setFromMatrix4(sky.heavens.turn);
   // the strongest live wind reaches 0.65: a real gale is a storm
   AIR.whiteout = smooth(drifting, 0.7, 0.95) * (1 - sky.blizzard);
   PLATE.uFall.value.set(sky.snow, AIR.storm * (1 - 0.5 * AIR.whiteout));
 }
 
+const ink = (hex: string): string => `pow( ${glsl(hex)}, vec3( 2.2 ) )`;
+/** Two flat inks, redrawn seven times a second: calm enough beside the still strip. */
+const PRINTED_FLAME: FlamePaint = {
+  key: "-kunta",
+  beat: 7,
+  code: `diffuseColor = vec4( heat > 0.34 + 0.5 * up ? ${ink(INKS.butter)} : ${ink(INKS.rust)}, 1.0 );`,
+};
+
 export const inTheAir = {
+  flames(m) {
+    m.userData.flame = PRINTED_FLAME;
+    Object.assign(m, { transparent: false, depthWrite: true, blending: THREE.NormalBlending });
+  },
   snowfall: (m) =>
     flakes(
       m,
@@ -215,18 +232,15 @@ export const inTheAir = {
     ),
   /** Printed dots, each in the nearest of the strip's own inks, with no pen line round them. */
   rocketSparks(m) {
-    flatSparks(m, `behind( ${ROCKET_SEEN} );\nfloat fleck = 0.5 * spark();\ngl_FragColor = vec4( sparkInk( vC ) * fleck, fleck );`, {
-      grow: 1.3,
-      least: 0.011,
+    flatSparks(m, `behind( ${ROCKET_SEEN} );\nfloat fleck = 0.5 * spark( 1.0 );\ngl_FragColor = vec4( sparkInk( vC ) * fleck, fleck );`, {
+      grow: 0.8,
+      least: 0.006,
       pars: SPARK_INK,
     });
     redraw(m, m.fragmentShader);
     asFleck(m);
   },
-  rocketStreaks(m) {
-    patched(m, "kunta-rocket-streaks", `behind( ${ROCKET_SEEN} );\n${flatStreak("gl_FragColor = vec4( sparkInk( hue ) * 0.5, 0.5 );")}`, SPARK_INK);
-    asFleck(m);
-  },
+  rocketStreaks: (m) => void (m.visible = false),
   /** A lamp is a small butter-coloured disc. */
   lampHalos(m) {
     const today = m.onBeforeCompile;

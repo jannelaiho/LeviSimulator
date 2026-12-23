@@ -17,13 +17,13 @@ import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } fro
 import { FAR_PROPS } from "./farTris";
 import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadCols, quadN, windowKit } from "./buildingTrim";
+import type { SnowFoot } from "./wallFoot";
 import { ATLAS, deeperSnow, Builder, CELL_M, type RoofInfo, SNOW, SNOW_SHADE, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
 import { BUILDING_ART } from "./buildingArt";
 import { ParkingGroup } from "../render/parking";
-import { LOW_END, TOUCH } from "../ui/device";
 import { roofColorFor, wallColorFor } from "./buildingLook";
 import type { DoorInfo } from "./townTypes";
 import { place as placeConfig } from "../place/index.ts";
@@ -48,20 +48,8 @@ const _lo = new THREE.Color(),
   _hi = new THREE.Color();
 const FLOOR_RAISE = 0.45;
 
-const APRON: [number, number][] = [
-  [0, 0.5],
-  [0.3, 0.42],
-  [0.65, 0.22],
-  [1, -0.08],
-];
-const APRON_LEAN: [number, number][] = [
-  [0, 0.5],
-  [0.45, 0.32],
-  [1, -0.08],
-];
 const LAMP_ON = new THREE.Color("#ffd9a0");
 const LAMP_OFF = new THREE.Color("#8f9396");
-const APRON_COARSE = TOUCH || LOW_END;
 
 function snowPillow(w: number, d: number, h: number, x: number, y: number, z: number): { geo: THREE.BufferGeometry; color: THREE.Color }[] {
   const foot = h * 0.4;
@@ -431,57 +419,6 @@ function edgeBalconies(
   }
 }
 
-function edgeApron(isDoor: boolean, doorS: number, e: EdgeFrame, hf: Heightfield, D: MeshBuilder): void {
-  const { ax, az, ux, uz, nx, nz, len } = e;
-  const segs: [number, number][] = isDoor
-    ? [
-        [0, doorS - 1.0],
-        [doorS + 1.0, len],
-      ]
-    : [[0, len]];
-  for (const [s0, s1] of segs) {
-    if (s1 - s0 < 0.4) continue;
-    const p0x = ax + ux * s0,
-      p0z = az + uz * s0,
-      p1x = ax + ux * s1,
-      p1z = az + uz * s1;
-    const h0 = hf.heightAt(p0x, p0z),
-      h1 = hf.heightAt(p1x, p1z);
-    const profile = APRON_COARSE ? APRON_LEAN : APRON;
-    let n = Math.max(1, Math.ceil((s1 - s0) / (APRON_COARSE ? 8 : 6)));
-    if (n > 1) {
-      let flat = true;
-      for (let k = 1; k < n && flat; k++) {
-        const u = k / n;
-        const lerp = h0 + (h1 - h0) * u;
-        flat = Math.abs(hf.heightAt(p0x + (p1x - p0x) * u, p0z + (p1z - p0z) * u) - lerp) < 0.1;
-      }
-      if (flat) n = 1;
-    }
-    let prev: [number, number, number][] | null = null;
-    for (let k = 0; k <= n; k++) {
-      const u = k / n;
-      const end = k === 0 || k === n ? (n === 1 ? 1 : 0.35) : 1;
-      const wob = 1 + 0.18 * Math.sin(p0x * 0.9 + p0z * 0.7 + k * 1.9);
-      const px = p0x + (p1x - p0x) * u,
-        pz = p0z + (p1z - p0z) * u;
-      const row: [number, number, number][] = [];
-      for (const [fd, fh] of profile) {
-        const x = px + nx * 1.0 * wob * end * fd,
-          z = pz + nz * 1.0 * wob * end * fd;
-        row.push([x, hf.heightAt(x, z) + fh * end * wob, z]);
-      }
-      if (prev) {
-        for (let j = 0; j < profile.length - 1; j++) {
-          D.tri(prev[j], prev[j + 1], row[j + 1], SNOW);
-          D.tri(prev[j], row[j + 1], row[j], SNOW);
-        }
-      }
-      prev = row;
-    }
-  }
-}
-
 function edgeGlow(e: EdgeFrame, u0: number, lit: boolean[], glow: GlowMap): void {
   const { ax, az, ux, uz, nx, nz, len } = e;
   for (let k = 0; (k + 1) * CELL_M <= len; k++) {
@@ -584,6 +521,7 @@ export class Town {
   private signGlow: THREE.Points | null = null;
   lampCount = 0;
   readonly doors: DoorInfo[] = [];
+  readonly snowFeet: SnowFoot[] = [];
   /** Venues whose building already carries its name over the door. */
   private readonly ownSigns = new Set<string>();
   private readonly porchSigns = new Set<string>();
@@ -1110,6 +1048,7 @@ export class Town {
 
     this.addFacade(bd, pts, hf, ground, top, color, D, trim, doorEdge, doorS, doorY, !!venue, { info, walls, glaze });
 
+    if (!this.sinking) this.snowFeet.push({ pts, doorEdge, doorS });
     this.addEdgeDetails(bd, pts, hf, ground, top, color, rebuilt, coreAll, doorEdge, doorS, D, glow, P, m, lit, r);
   }
 
@@ -1276,7 +1215,6 @@ export class Town {
       const balconyEdge =
         (bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6;
       if (balconyEdge) edgeBalconies(bd, i, e, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r);
-      edgeApron(i === doorEdge, doorS, e, hf, D);
       if (bd.kind !== "industrial") edgeGlow(e, u0, lit, glow);
     }
   }

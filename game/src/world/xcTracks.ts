@@ -1,6 +1,7 @@
 import { addThinPole, thinPoles } from "./thinSolids";
 import { addSeat } from "./seats";
 import * as THREE from "three";
+import { flameMesh } from "./flame";
 import { artMaterial } from "../art/hooks";
 import type { WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
@@ -39,17 +40,8 @@ export class XcTracks {
   private headMat = new THREE.MeshBasicMaterial({ color: "#3a3a36", toneMapped: false });
   private halo: THREE.Points | null = null;
   private fire: THREE.Mesh | null = null;
-  private fireMat = new THREE.MeshBasicMaterial({
-    color: "#ffb04a",
-    toneMapped: false,
-    transparent: true,
-    opacity: 0.95,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
   private props: THREE.Object3D[] = [];
   private night = 0;
-  private t = 0;
   readonly net: XcNet;
   readonly solids: number[] = [];
 
@@ -363,7 +355,7 @@ export class XcTracks {
       const firX = kota.x + fx * 4.2,
         firZ = kota.z + fz * 4.2,
         fy = hf.heightAt(firX, firZ);
-      const stone = new Proto([{ geo: new THREE.DodecahedronGeometry(0.16, 0), color: _c.set("#5d5f63").clone() }]);
+      const stone = new Proto([{ geo: new THREE.DodecahedronGeometry(0.16, 0), color: _c.set("#77716b").clone() }]);
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2;
         wood.add(stone, place(firX + Math.cos(a) * 0.62, fy + 0.07, firZ + Math.sin(a) * 0.62, a));
@@ -383,14 +375,12 @@ export class XcTracks {
         this.solids.push(bx, bz, 0.9, 0.17, door + Math.PI / 2);
         addSeat(`xc:kota:${sgn}`, bx, bz, by, Math.atan2(bx - firX, bz - firZ), 0.58, 1.8, true);
       }
-      const fg = new THREE.PlaneGeometry(0.7, 0.95).translate(0, 0.47, 0);
-      const fg2 = fg.clone().rotateY(Math.PI / 2);
-      const flame = new THREE.Mesh(mergeTwo(fg, fg2), this.fireMat);
+      const flame = flameMesh(0.3, 0.95, 0.4);
       flame.position.set(firX, fy + 0.08, firZ);
       flame.name = "xc-kota-fire";
       this.fire = flame;
       this.group.add(flame);
-      lights.push({ x: firX, y: fy + 1.0, z: firZ, color: new THREE.Color("#ff9a40"), intensity: 160, distance: 18, flicker: true });
+      lights.push({ x: firX, y: fy + 1.0, z: firZ, color: new THREE.Color("#ff9a40"), intensity: 60, distance: 18, flicker: true });
       glow.add(firX, firZ, 12, 0.7, { ownPower: true });
       const sx = kota.x + fx * 6.5 + fz * 2.2,
         sz = kota.z + fz * 6.5 - fx * 2.2,
@@ -706,34 +696,9 @@ float aa(float d, float w) { float f = max(fwidth(d), 1e-4); return 1.0 - smooth
       const reach = this.range + bs.radius;
       c.mesh.visible = dx * dx + dz * dz < reach * reach;
     }
-    this.t += dt;
-    if (this.fire) {
-      const fl = 0.85 + 0.15 * Math.sin(this.t * 13.1) + 0.08 * Math.sin(this.t * 31.7);
-      this.fire.scale.set(1, fl, 1);
-      this.fire.rotation.y = Math.sin(this.t * 2.3) * 0.15;
-      this.fire.visible = Math.hypot(this.fire.position.x - p.x, this.fire.position.z - p.z) < 400;
-      this.fireMat.color.setRGB(1, 0.55 + 0.12 * fl, 0.2);
-    }
+    if (this.fire) this.fire.visible = Math.hypot(this.fire.position.x - p.x, this.fire.position.z - p.z) < 400;
     void this.night;
   }
-}
-
-function mergeTwo(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeometry {
-  const pa = a.getAttribute("position").array as Float32Array,
-    pb = b.getAttribute("position").array as Float32Array;
-  const g = new THREE.BufferGeometry();
-  const pos = new Float32Array(pa.length + pb.length);
-  pos.set(pa);
-  pos.set(pb, pa.length);
-  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const ia = a.index!.array,
-    ib = b.index!.array;
-  const n = pa.length / 3;
-  const idx: number[] = [];
-  for (let i = 0; i < ia.length; i++) idx.push(ia[i]);
-  for (let i = 0; i < ib.length; i++) idx.push(ib[i] + n);
-  g.setIndex(idx);
-  return g;
 }
 
 const XC_F = `

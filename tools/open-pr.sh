@@ -354,7 +354,7 @@ if [ "$base" = main ] && { [ -z "$existing" ] || [ "$remote_sha" != "$start_head
   fi
   if looks=$(node "$tools/../game/tests/helpers/changesLooks.mjs" "$root" "$base_sha"); then
     [ -z "$looks" ] ||
-      warn "$looks changes how the game looks: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 2 minutes), look at both sheets and put them in the description (tools/pr-assets.sh)"
+      warn "$looks changes how the game looks: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4 minutes), look at both sheets and put them in the description (tools/pr-assets.sh)"
   else
     warn "could not tell whether the change needs pictures"
   fi

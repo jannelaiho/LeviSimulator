@@ -1,47 +1,32 @@
 import { newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose, type RestPose } from "./rig";
 import { armsAt, CROSSED, setArms } from "./arms";
 import { chat } from "./converse";
-import { HIP_H, LEG, SHIN, THIGH } from "./skeleton";
+import { HIP_H, LEG, legIK } from "./legs";
 import { smooth, clamp01 } from "../math.ts";
 export { BOARD_SKID_EDGE, BOARD_SKID_YAW, BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
-
-const TH = THIGH,
-  SH = SHIN;
 
 export function stepHz(speed: number): number {
   const s = Math.max(0, Math.min(8, speed));
   const wb = (0.14 + 0.1 * Math.max(0, Math.min(1, (s - 1.4) / 1))) * Math.min(1, s / 1.2) * (1 - Math.max(0, Math.min(1, (s - 2.45) / 0.6)) ** 2);
   return Math.max(1.2, Math.min(3.4, 1.3 + 0.5 * s - 0.03 * s * s + wb));
 }
-export function strideLen(speed: number, soft = 0): number {
+export function strideLen(speed: number, soft = 0, steep = 0): number {
   const s = Math.max(0.3, speed);
-  return ((2 * s) / stepHz(s)) * (1 - 0.25 * Math.max(0, Math.min(1, soft)));
+  return ((2 * s) / stepHz(s)) * (1 - 0.25 * Math.max(0, Math.min(1, soft))) * (1 - 0.28 * Math.max(0, Math.min(1, steep)));
 }
-export function stridePhase(dist: number, speed: number, soft = 0): number {
+export function stridePhase(dist: number, speed: number, soft = 0, steep = 0): number {
   const d = Number.isFinite(dist) ? dist : 0;
-  return (d * 2 * Math.PI) / strideLen(speed, soft);
+  return (d * 2 * Math.PI) / strideLen(speed, soft, steep);
 }
 
 export interface GaitOpts {
   accel?: number;
   turn?: number;
   soft?: number;
+  /** 0 on the flat to 1 on a steep slope, up or down: shorter and quicker steps. */
+  steep?: number;
 }
 
-function legIK(x: number, y: number, out: { hip: number; knee: number }): void {
-  let d = Math.hypot(x, y);
-  const max = LEG * 0.999;
-  if (d > max) {
-    x *= max / d;
-    y *= max / d;
-    d = max;
-  }
-  d = Math.max(0.2, d);
-  const cK = (TH * TH + SH * SH - d * d) / (2 * TH * SH);
-  const cH = (TH * TH + d * d - SH * SH) / (2 * TH * d);
-  out.knee = Math.PI - Math.acos(Math.max(-1, Math.min(1, cK)));
-  out.hip = Math.atan2(x, -y) + Math.acos(Math.max(-1, Math.min(1, cH)));
-}
 const IK = { hip: 0, knee: 0 };
 function smin(a: number, b: number, k: number): number {
   const h = clamp01(0.5 + (0.5 * (b - a)) / k);
@@ -89,11 +74,12 @@ function solveLeg(x: number, y: number, h: number, out: { hip: number; knee: num
 function swingArms(p: Pose, a: number, sp: number, k: number, run: number, jr: number, sprint: number, pelY: number): number {
   const fR = 0.5 + 0.5 * a,
     fL = 0.5 - 0.5 * a;
-  const Aw = (0.2 + 0.11 * Math.min(2.4, sp)) * k;
-  let shL = 0.04 - Aw * a,
-    shR = 0.04 + Aw * a;
-  let elL = 0.2 + 0.42 * fL * k,
-    elR = 0.2 + 0.42 * fR * k;
+  const Aw = (0.17 + 0.09 * Math.min(2.4, sp)) * k;
+  const mid = 0.04 - 0.11 * k;
+  let shL = mid - Aw * a,
+    shR = mid + Aw * a;
+  let elL = 0.16 + 0.24 * fL * k,
+    elR = 0.16 + 0.24 * fR * k;
   let twL = 0.12,
     twR = 0.12;
   let torY = -pelY * 2.25;
@@ -151,7 +137,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   const jr = clamp01((sp - 3) / 1.5);
   const sprint = clamp01((sp - 4.5) / 2.5);
   const amt = Math.min(1, sp / 0.9);
-  const stride = strideLen(sp, soft);
+  const stride = strideLen(sp, soft, o?.steep);
   const wd = 0.62 - 0.06 * clamp01((sp - 1.4) / 1.0);
   const maxStance = 1.0 - 0.18 * run;
   const duty = Math.min(wd * walk + (0.38 - 0.06 * sprint) * run, maxStance / Math.max(0.1, stride));
@@ -162,8 +148,8 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   const vFlat = 0.16 * walk + 0.12 * run;
   const vHeel = 0.5 * walk + 0.32 * run;
   const u0 = phase / (2 * Math.PI);
-  const acc = Math.max(-6, Math.min(6, o?.accel ?? 0));
-  const lean = ((0.03 + 0.015 * jr) * run + 0.02 * sprint) * amt + Math.max(-0.1, Math.min(0.1, 0.01 * acc * Math.min(1, sp)));
+  const acc = Math.max(-14, Math.min(8, o?.accel ?? 0));
+  const lean = ((0.03 + 0.015 * jr) * run + 0.07 * sprint) * amt + Math.max(-0.17, Math.min(0.1, 0.012 * acc * Math.min(1, sp)));
   const cL = Math.cos(lean),
     sL = Math.sin(lean);
   let stanceCompress = 0;
@@ -264,8 +250,8 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   p.rootRoll = Math.cos(2 * Math.PI * (u0 - duty / 2)) * 0.034 * k * (1 - 0.45 * run);
   p.torsoRoll = -p.rootRoll * 0.82;
   const turn = Math.max(-4, Math.min(4, o?.turn ?? 0));
-  p.torsoPitch = 0.03 + (0.04 + 0.02 * jr) * run + 0.04 * sprint + 0.02 * acc + 0.07 * soft * k;
-  p.rootRoll += Math.max(-0.12, Math.min(0.12, 0.35 * Math.atan((sp * turn) / 9.81)));
+  p.torsoPitch = 0.03 + (0.04 + 0.02 * jr) * run + 0.04 * sprint + 0.014 * acc + 0.07 * soft * k;
+  p.rootRoll += Math.max(-0.24, Math.min(0.24, 0.6 * Math.atan((sp * turn) / 9.81)));
   p.headPitch = 0.04 * walk + 0.06 * run - lean - p.torsoPitch * 0.9;
   if (!Number.isFinite(p.hipL + p.hipR + p.kneeL + p.kneeR + p.crouch + p.footL + p.footR)) {
     resetPose(p);
@@ -302,17 +288,51 @@ export interface Gait {
   land: number;
   landT: number;
   wind: number;
+  pivot: number;
+  steep: number;
+  y: number;
+  /** Phase left of the step that ends a walk; negative while walking on. */
+  lastStep: number;
 }
 export function newGait(phase = 0): Gait {
-  return { phase, speed: 0, acc: 0, turn: 0, soft: 0, x: 0, z: 0, yaw: 0, ok: false, air: 0, airT: -1, vy: 0, vy0: 3.8, lead: 1, land: 0, landT: 9, wind: 0 };
+  return {
+    phase,
+    speed: 0,
+    acc: 0,
+    turn: 0,
+    soft: 0,
+    x: 0,
+    z: 0,
+    yaw: 0,
+    ok: false,
+    air: 0,
+    airT: -1,
+    vy: 0,
+    vy0: 3.8,
+    lead: 1,
+    land: 0,
+    landT: 9,
+    wind: 0,
+    pivot: 0,
+    steep: 0,
+    y: Number.NaN,
+    lastStep: -1,
+  };
 }
+/** Metres of rise per metre walked that count as fully steep. */
+const STEEP = 0.4;
 export function gaitReset(g: Gait): void {
   g.ok = false;
 }
-export function gaitTrack(g: Gait, x: number, z: number, yaw: number, dt: number, soft = 0, maxSpeed = 12): void {
+export function gaitTrack(g: Gait, x: number, z: number, yaw: number, dt: number, soft = 0, maxSpeed = 12, y = Number.NaN): void {
   if (!(dt > 0)) return;
   let dist = g.ok ? Math.hypot(x - g.x, z - g.z) : 0;
   if (!Number.isFinite(dist) || dist > 3) dist = 0;
+  if (dist > 0.004) {
+    const rise = Math.abs(y - g.y) / dist;
+    g.steep += ((rise < 1.2 ? Math.min(1, rise / STEEP) : 0) - g.steep) * (1 - Math.exp(-5 * dt));
+  }
+  g.y = y;
   let dy = g.ok ? yaw - g.yaw : 0;
   dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   g.x = x;
@@ -337,21 +357,46 @@ export function gaitAdvance(g: Gait, dist: number, dYaw: number, dt: number, sof
   const tr = Number.isFinite(dYaw) ? dYaw / dt : 0;
   g.turn += ((Math.abs(tr) < 12 ? tr : 0) - g.turn) * (1 - Math.exp(-4 * dt));
   g.soft += ((Number.isFinite(soft) ? soft : 0) - g.soft) * (1 - Math.exp(-3 * dt));
-  if (g.airT < 0) g.phase = (g.phase + stridePhase(dist, Math.max(0.3, g.speed), g.soft)) % (Math.PI * 200);
+  if (g.airT >= 0) return;
+  const pivot = Math.max(0, Math.min(PIVOT_MAX, PIVOT_M * (Math.abs(g.turn) - PIVOT_FREE)) - g.speed);
+  g.pivot += (pivot - g.pivot) * (1 - Math.exp(-12 * dt));
+  const step = stridePhase(dist + g.pivot * dt, Math.max(0.3, g.speed + g.pivot), g.soft, g.steep);
+  g.phase = (g.phase + lastStep(g, step, dt)) % (Math.PI * 200);
+}
+/** Somebody turning on the spot steps round as if walking at this many metres per radian. */
+const PIVOT_M = 0.22;
+const PIVOT_MAX = 0.6;
+const PIVOT_FREE = 0.5;
+const LAST_STEP_S = 0.2;
+const STOPS_WITHIN_S = 0.25;
+/** Somebody coming to a stop puts the foot that is in the air down at once and takes no new step. */
+function lastStep(g: Gait, step: number, dt: number): number {
+  if (g.lastStep < 0) {
+    if (g.speed > 1.8 || g.speed < 0.02 || g.pivot > 0.1 || g.speed + g.acc * STOPS_WITHIN_S > 0.1) return step;
+    g.lastStep = Math.PI - (g.phase % Math.PI);
+  } else if (g.pivot > 0.1 || (g.speed > 0.1 && g.acc > -0.05)) {
+    g.lastStep = -1;
+    return step;
+  }
+  const part = Math.min(g.lastStep, Math.max(step, (Math.PI * dt) / LAST_STEP_S));
+  g.lastStep -= part;
+  return part;
 }
 const LOCO = newPose();
-const LOCO_OPTS: GaitOpts = { accel: 0, turn: 0, soft: 0 };
+const LOCO_OPTS: GaitOpts = { accel: 0, turn: 0, soft: 0, steep: 0 };
 export function locoWeight(speed: number): number {
   return smooth(clamp01((speed - 0.12) / 0.55));
 }
 export function locoPose(p: Pose, g: Gait, t: number, idleVariant: number, seed: number): Pose {
-  const w = locoWeight(g.speed);
+  const speed = g.speed + g.pivot;
+  const w = locoWeight(speed);
   if (w <= 0) return idlePose(p, t, idleVariant, seed);
   LOCO_OPTS.accel = g.acc;
   LOCO_OPTS.turn = g.turn;
   LOCO_OPTS.soft = g.soft;
-  if (w >= 1) return walkPose(p, g.phase, g.speed, LOCO_OPTS);
-  walkPose(LOCO, g.phase, g.speed, LOCO_OPTS);
+  LOCO_OPTS.steep = g.steep;
+  if (w >= 1) return walkPose(p, g.phase, speed, LOCO_OPTS);
+  walkPose(LOCO, g.phase, speed, LOCO_OPTS);
   idlePose(p, t, idleVariant, seed);
   return mixPose(p, LOCO, w);
 }

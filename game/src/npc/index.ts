@@ -121,6 +121,7 @@ export class NpcSystem {
 
   constructor(scene: THREE.Scene, world: World, overlayParent: HTMLElement, seed = 1) {
     this.root.name = "npcs";
+    this.batch.groundAt = (x, z) => world.heightAt(x, z);
     this.puffs = new SnowPuffs(scene, (x, z) => world.heightAt(x, z));
     this.peds = new Pedestrians(world, seed * 101);
     this.skiers = new Skiers(world, (globalThis as { __seed?: { skiers: number } }).__seed?.skiers);

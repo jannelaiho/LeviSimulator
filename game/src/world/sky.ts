@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { type ArtSkyFrame, artMaterial, artOnSky, artValue } from "../art/hooks";
 import { rng } from "./util";
+import { BRIGHT_STARS, equatorial, Heavens } from "./heavens";
 import { makeSkylineTexture, SKYLINE_GLSL, skylineSlope } from "./skyline";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
 import { lowGradeUniforms } from "../render/lowGrade";
@@ -82,6 +83,9 @@ const _sunDir = new THREE.Vector3();
 const _pos: SunPos = { alt: 0, az: 0 };
 const DEG = Math.PI / 180;
 const _bz = new THREE.Color();
+const FIRST_NIGHT = "2026-12-23";
+const NIGHT_LIGHT_SLOPE = 0.49;
+const FAINT_STARS = 2000;
 
 const OVERCAST = {
   night: new THREE.Color("#1a1e2a"),
@@ -123,7 +127,10 @@ export class Sky {
   private starMat: THREE.ShaderMaterial;
   private aurora: Aurora;
   private sunDir = new THREE.Vector3(0, 0.04, 1).normalize();
-  private moonDir = new THREE.Vector3(0.55, 0.38, 0.55).normalize();
+  private readonly heavens = new Heavens();
+  private skyDate = "";
+  private readonly nightLight = new THREE.Vector3(0, NIGHT_LIGHT_SLOPE, 1);
+  private readonly stars: THREE.Points;
   private southDir = new THREE.Vector3(0.3, 0.3, 1).normalize();
   private time = 0;
   private cloudX = 0;
@@ -146,7 +153,8 @@ export class Sky {
         uHorizon: { value: new THREE.Color() },
         uGlow: { value: new THREE.Color("#f0aa98") },
         uGlowAmt: { value: 0 },
-        uMoonDir: { value: this.moonDir },
+        uMoonDir: { value: this.heavens.toMoon },
+        uMoonSun: { value: this.heavens.toSun },
         uMoonAmt: { value: 1 },
         uMid: { value: new THREE.Color() },
         uRidge: { value: 1 },
@@ -245,12 +253,12 @@ export class Sky {
           float sunVis = uSunAmt * step(-0.03, d.y) * (1.0 - cloudA * 0.9);
           col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(uDisc.x, uDisc.y, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.1 + pow(max(sm, 0.0), 14.0) * 0.03)
             + vec3(1.0, 0.72, 0.45) * uSunAmt * (1.0 - cloudA * 0.6) * pow(max(sm, 0.0), 5.0) * 0.05;
+          float m = dot(d, uMoonDir);
+          col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (1.0 - cloudA) * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
           if (uRidge > 0.0 && d.y < SKYLINE_TOP) {
             float glowTint = uGlowAmt * (0.35 + 0.65 * pow(south, 3.0));
             col = skyline(col, d, flat_.xz, uHorizon + uGlow * glowTint * 0.5);
           }
-          float m = dot(d, uMoonDir);
-          col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (1.0 - cloudA) * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -266,34 +274,40 @@ export class Sky {
     this.group.add(this.dome);
 
     const r = rng(7);
-    const nStars = 3000;
+    const nStars = BRIGHT_STARS.length + FAINT_STARS;
     const sp = new Float32Array(nStars * 3);
     const ss = new Float32Array(nStars);
+    const shine = new Float32Array(nStars);
     for (let i = 0; i < nStars; i++) {
-      const y = Math.pow(r(), 0.8) * 0.98 + 0.02;
-      const a = r() * Math.PI * 2;
-      const rr = Math.sqrt(1 - y * y);
-      sp[i * 3] = Math.cos(a) * rr * 90;
-      sp[i * 3 + 1] = y * 90;
-      sp[i * 3 + 2] = Math.sin(a) * rr * 90;
+      const known = BRIGHT_STARS[i];
+      if (known) equatorial(known[0], known[1], _sunDir);
+      else {
+        const z = r() * 2 - 1;
+        const a = r() * Math.PI * 2;
+        const rr = Math.sqrt(1 - z * z);
+        _sunDir.set(Math.cos(a) * rr, Math.sin(a) * rr, z);
+      }
+      _sunDir.multiplyScalar(90).toArray(sp, i * 3);
       ss[i] = r();
+      shine[i] = known ? THREE.MathUtils.clamp(1 - known[2] / 6, 0.45, 1.1) : 0.4 * r() ** 3;
     }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute("position", new THREE.BufferAttribute(sp, 3));
     sg.setAttribute("seed", new THREE.BufferAttribute(ss, 1));
+    sg.setAttribute("shine", new THREE.BufferAttribute(shine, 1));
     this.starMat = new THREE.ShaderMaterial({
       uniforms: { ...lowGradeUniforms(), uTime: { value: 0 }, uAlpha: { value: 1 } },
       vertexShader: `
-        attribute float seed;
+        attribute float seed, shine;
         uniform float uTime;
         varying float vB;
         void main() {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           ${FAR_Z}
-          float big = step(0.93, seed);
-          gl_PointSize = 1.4 + big * 1.6;
-          vB = (0.35 + 0.65 * fract(seed * 13.7)) * (0.75 + 0.25 * sin(uTime * (1.5 + seed * 4.0) + seed * 40.0));
-          vB *= smoothstep(0.0, 0.25, position.y / 90.0);
+          float up = (mat3(modelMatrix) * position).y / 90.0;
+          gl_PointSize = 1.5 + 2.6 * shine;
+          vB = (0.25 + 1.1 * shine) * (1.0 + (0.12 + 0.3 * smoothstep(0.5, 0.0, up)) * sin(uTime * (1.5 + seed * 4.0) + seed * 40.0));
+          vB *= smoothstep(0.075, mix(0.4, 0.13, smoothstep(0.35, 0.6, shine)), up);
         }`,
       fragmentShader: `
         uniform float uAlpha;
@@ -310,10 +324,11 @@ export class Sky {
       depthWrite: false,
       fog: false,
     });
-    const stars = new THREE.Points(sg, this.starMat);
-    stars.frustumCulled = false;
-    stars.renderOrder = -999;
-    this.group.add(stars);
+    this.stars = new THREE.Points(sg, this.starMat);
+    this.stars.frustumCulled = false;
+    this.stars.renderOrder = -999;
+    this.stars.matrixAutoUpdate = false;
+    this.group.add(this.stars);
 
     this.aurora = new Aurora(quality.tier === "low");
     this.group.add(this.aurora.mesh);
@@ -340,6 +355,7 @@ export class Sky {
       blizzard: 0,
       uniforms: this.domeMat.uniforms,
       stars: this.starMat.uniforms,
+      heavens: this.heavens,
       hemi: this.hemi,
       light: this.dir,
       fog: this.fog,
@@ -363,7 +379,8 @@ export class Sky {
     (u.uZenith.value as THREE.Color).copy(NIGHT.zenith).lerp(TWILIGHT.zenith, t);
     (u.uHorizon.value as THREE.Color).copy(NIGHT.horizon).lerp(TWILIGHT.horizon, t);
     u.uGlowAmt.value = t * 0.9 + 0.4 * (1 - THREE.MathUtils.smoothstep(Math.abs(sunDeg + 2), 0, 8));
-    u.uMoonAmt.value = 1 - 0.6 * t;
+    this.turnHeavens(dh0);
+    u.uMoonAmt.value = (1 - 0.6 * t) * this.heavens.moonUp;
     (u.uMid.value as THREE.Color).copy(MID_NIGHT).lerp(MID_TWI, t);
     (u.uGlow.value as THREE.Color)
       .copy(GLOW_AM)
@@ -403,7 +420,7 @@ export class Sky {
     this.dir.color.lerp(POLAR_NOON.dir, noon0);
     this.dir.intensity = THREE.MathUtils.lerp(this.dir.intensity, POLAR_NOON.dirI, noon0);
     this.dir.intensity *= 1 - 0.55 * cl;
-    this.dir.position.copy(this.moonDir).lerp(this.southDir, t).normalize().multiplyScalar(1000);
+    this.dir.position.copy(this.nightLight).lerp(this.southDir, t).normalize().multiplyScalar(1000);
     const bz = weather.wxKind === "blizzard" ? (weather.wxK ?? 0) : 0;
     if (bz > 0.01) {
       _oc.set(0x3b4150).lerp(_bz.set(0x9aa3b4), t);
@@ -532,6 +549,21 @@ export class Sky {
       this.artOnSky(a);
     }
     this.steady();
+  }
+
+  private turnHeavens(hoursFromNoon: number): void {
+    const { heavens, nightLight } = this;
+    const date = weather.dateKey ?? FIRST_NIGHT;
+    if (date !== this.skyDate) {
+      this.skyDate = date;
+      const [year, month, day] = date.split("-").map(Number);
+      heavens.setDate(year, month, day);
+    }
+    heavens.turnTo(hoursFromNoon, place.latitude);
+    this.stars.matrix.copy(heavens.turn);
+    this.stars.matrixWorldNeedsUpdate = true;
+    // the snow is lit from one height all night, so a high moon does not bleach it and a low one does not leave it black
+    nightLight.set(heavens.toMoon.x, 0, heavens.toMoon.z).normalize().setY(NIGHT_LIGHT_SLOPE).normalize();
   }
 
   /** Light that drifts by a hair every frame would have to be sent to every shader again, so it stays put until the change could be seen. */

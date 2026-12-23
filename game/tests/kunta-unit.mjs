@@ -15,6 +15,7 @@ const out = await buildArt({
     `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
     `const { ShaderLib } = await import("three");`,
     `export * as air from "./src/art/kunta/air.ts";`,
+    `export { Heavens } from "./src/world/heavens.ts";`,
     `export { AIR, Backdrop } from "./src/art/kunta/hour.ts";`,
     `export * as THREE from "three";`,
     `export { BodyMeshes, CharacterBatch, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, Rng, crowdMaterial, drawCrowd, lookToWire, makeLook, newPose, ownJacket, snowMaster, ShaderLib, drawBody, flattenBuilding, glsl, parseBody };`,
@@ -205,6 +206,7 @@ AIR.aurora = 0;
 still(cloth, 1, 30);
 ok(northern.x < 0.01 && northern.y < 0.01, "the aurora leaves when the game's own does");
 ok(cloth.reach < 1e-6, "clear air hides nothing");
+const heavens = new K.Heavens();
 const WEATHERS = {
   clear: { cloud: 0, snow: 0, wind: 1, blizzard: 0 },
   "plain cloud": { cloud: 0.48, snow: 0, wind: 1, blizzard: 0 },
@@ -215,7 +217,7 @@ const WEATHERS = {
 };
 for (const night of [0, 1]) {
   const seen = Object.entries(WEATHERS).map(([name, w]) => {
-    air.readSky({ hours: 12, aurora: 0, ...w });
+    air.readSky({ hours: 12, aurora: 0, heavens, ...w });
     still(cloth, night, 20);
     return { name, reach: cloth.reach, sky: cloth.sky.clone() };
   });
@@ -227,13 +229,13 @@ for (const night of [0, 1]) {
   const [, , , heavy, storm, whiteout] = seen;
   ok(biggest(storm.sky, whiteout.sky) > 0.1 && biggest(storm.sky, heavy.sky) > 0.04, `by ${when} a whiteout is pale and a storm dark`);
 }
-air.readSky({ hours: 12, aurora: 0, ...WEATHERS.storm, wind: 8, blizzard: 0 });
+air.readSky({ hours: 12, aurora: 0, heavens, ...WEATHERS.storm, wind: 8, blizzard: 0 });
 ok(AIR.storm > 0.45 && AIR.whiteout === 0, "a real gale with snow is a storm, not a whiteout");
 {
   const m = new K.Snowfall(10).points.material;
   ok(m.uniforms.uFall?.value.y > 0.5 && !m.vertexShader.includes("uSnowStyle"), "the wind drives the flakes on every graphics tier");
 }
-air.readSky({ hours: 12, aurora: 0, ...WEATHERS.clear });
+air.readSky({ hours: 12, aurora: 0, heavens, ...WEATHERS.clear });
 still(cloth, 1, 30);
 const deep = cloth.sky.clone();
 for (let i = 0; i < 90; i++) cloth.update(1 / 30, 0.5 + 0.04 * (i % 2 ? 1 : -1), true);

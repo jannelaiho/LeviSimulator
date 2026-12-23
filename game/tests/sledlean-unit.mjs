@@ -2,6 +2,7 @@ import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 installStorageStub();
 installBrowserStubs();
 const { bundleWorld } = await import("./helpers/world.mjs");
+const { toSurface } = await import("./helpers/surface.mjs");
 const g = await bundleWorld(`
 export { RemotePlayers, remoteCarModel } from "./src/net/remotes.ts";
 export { MODES, VEHICLES, rideCode, yawToWire } from "./src/net/protocol.ts";
@@ -9,10 +10,12 @@ export { newPose } from "./src/npc/rig.ts";
 export { FARM, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot } from "./src/npc/skeleton.ts";
 export { kickSledPose, sledRidePose } from "./src/player/ridePose.ts";
 export { seatOnSled } from "./src/player/sledSeat.ts";
+export { makeVehicleModel } from "./src/drive/models.ts";
+export { vehicleShape } from "./src/drive/vehicleLook.ts";
 export * as THREE from "three";
 `);
 const { THREE } = g;
-const { Euler, Line3, Matrix4, Object3D, Quaternion, Vector3 } = THREE;
+const { Euler, Matrix4, Object3D, Quaternion, Vector3 } = THREE;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -20,16 +23,22 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const GRIPS = {
-  snowmobile: [
-    [0.38, 1, -0.28],
-    [0.38, 1, -0.06],
-  ],
-  kicksled: [
-    [0.27, 1.02, 0],
-    [0.27, 1.02, 0.01],
-  ],
+const kick = g.makeVehicleModel("kicksled", "#aa3322").root;
+kick.updateMatrixWorld(true);
+const kickParts = [];
+kick.traverse((o) => o.isMesh && kickParts.push(o.geometry.clone().applyMatrix4(o.matrixWorld)));
+const highUp = (geo) => {
+  geo.computeBoundingBox();
+  return geo.boundingBox.min.y > 0.9;
 };
+const GRIPS = {
+  snowmobile: g
+    .vehicleShape("snowmobile")
+    .parts.filter((p) => p.tag === "bar" && p.role === "black")
+    .map((p) => p.geo),
+  kicksled: kickParts.filter(highUp),
+};
+for (const kind of ["snowmobile", "kicksled"]) ok(GRIPS[kind].length > 0, `${kind}: the drawn handlebar is found`);
 const SEAT = new Vector3(0, 1.01, 0.82);
 const SLOPE = (20 * Math.PI) / 180;
 const SLOPES = {
@@ -52,8 +61,7 @@ function worstHand(kind, sled, pose, bulk) {
   for (const left of [true, false]) {
     g.placeArm(arm, body.torso, pose, left, bulk);
     const hand = new Vector3(0, -g.FARM - 0.025, 0).applyMatrix4(arm.fore);
-    const [from, to] = GRIPS[kind].map(([x, y, z]) => new Vector3(left ? -x : x, y, z).applyMatrix4(sled));
-    worst = Math.max(worst, hand.distanceTo(new Line3(from, to).closestPointToPoint(hand, true, new Vector3())));
+    worst = Math.max(worst, toSurface(THREE, GRIPS[kind], hand.applyMatrix4(sled.clone().invert())));
   }
   return worst;
 }

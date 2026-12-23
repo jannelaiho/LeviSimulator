@@ -107,7 +107,7 @@ export const remoteCarModel: {
 } = { fn: null, drop: null };
 const readsCold = (flags: number): boolean => emoteFromBits(flags) === COLD_EMOTE;
 const CAR_DETAIL_M = 150;
-const CAR_LIFT = 0.25;
+export const CAR_LIFT = 0.25;
 
 export const remoteCarLook: {
   fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null;

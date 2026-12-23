@@ -96,6 +96,11 @@ export function notify(n: NotifIn): boolean {
   return inst ? inst.push(n) : false;
 }
 
+/** Takes an app's news back when it is settled without the phone. */
+export function clearNews(app: NotifApp): void {
+  inst?.clear(app);
+}
+
 export class Notifier {
   mode: NotifMode = loadMode();
   dnd: () => boolean = () => false;
@@ -190,6 +195,13 @@ export class Notifier {
     let k = 0;
     for (const x of this.items) if (!app || x.app === app) k += x.n;
     return k;
+  }
+
+  /** What the newest unread news of an app is about. */
+  newestItem(app: NotifApp): number | string | undefined {
+    let newest: Item | undefined;
+    for (const x of this.items) if (x.app === app && x.t >= (newest?.t ?? 0)) newest = x;
+    return newest?.item;
   }
 
   clear(app?: NotifApp): void {
@@ -394,7 +406,7 @@ function loadMode(): NotifMode {
   }
 }
 
-function ago(t: number): string {
+export function ago(t: number): string {
   const m = Math.round((Date.now() - t) / 60000);
   return m < 1 ? "now" : m < 60 ? `${m} min` : `${Math.round(m / 60)} h`;
 }

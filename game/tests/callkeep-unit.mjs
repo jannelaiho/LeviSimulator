@@ -71,6 +71,7 @@ function village(...nicks) {
         return p.id;
       },
       remotes: { map },
+      mutes: { hasName: (n) => p.muted.has(nicks.indexOf(n) + 1) },
       isMutedAs: (id) => p.muted.has(id),
       client: {
         room: "levi",
@@ -88,6 +89,7 @@ function village(...nicks) {
     };
     const voice = {
       net: p.net,
+      voiceOn: p.voiceOn,
       settings: { on: true },
       inTrip: true,
       handsBusy: false,
@@ -895,4 +897,69 @@ for (const n of [3, 4, 5]) {
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  const box = { innerHTML: "", childElementCount: 1, times: [], querySelector: () => null };
+  box.querySelectorAll = (q) =>
+    q === ".ago"
+      ? (box.times = box.innerHTML
+          .split('class="ago"')
+          .slice(1)
+          .map(() => ({ textContent: "" })))
+      : [];
+  const opens = (opened = true) => b.phone.calls(box, opened);
+  const rows = () =>
+    [...box.innerHTML.matchAll(/data-call="(\d+)" (disabled)?>.*?<b>(.*?)<\/b>(?:<small.*?>(.*?) ·.*?<\/small>)?<\/span><span class="m">(.*?)</g)].map((m) =>
+      m.slice(1).join("|"),
+    );
+  const giveUp = (p) => {
+    p.calls.dial(b.id);
+    v.run(2);
+    p.calls.hangup();
+    v.run(31);
+  };
+  b.voiceOn.add(1).add(3);
+  ok(!opens() && rows().join() === "1||Aino||Call,3||Cilla||Call", "nobody has called: a plain list");
+  giveUp(c);
+  ok(!opens(false), "a refresh of the open list does not move it");
+  ok(
+    opens() && rows().join() === "3||Cilla|Missed call|Call back,1||Aino||Call",
+    "the missed caller comes first, with a way to call back, and the list opens at it",
+  );
+  ok(!opens(), "it is news only once");
+  now += 150_000;
+  opens(false);
+  ok(box.times[0].textContent === "3 min", "it says how long ago");
+  giveUp(c);
+  giveUp(a);
+  ok(
+    opens() && rows().join() === "1||Aino|Missed call|Call back,3||Cilla|2 missed calls|Call back",
+    "the newest caller is first, and calls of one friend are counted",
+  );
+  b.voice.settings.on = false;
+  opens();
+  ok(rows().join() === "1|disabled|Aino|Missed call|,3|disabled|Cilla|2 missed calls|", "with voice chat off the list still says who called");
+  b.voice.settings.on = true;
+  b.net.remotes.map.delete(3);
+  opens();
+  ok(rows()[1] === "0|disabled|Cilla|2 missed calls|Not here now", "a caller who left is still named");
+  b.net.remotes.map.set(7, { id: 7, nick: "Cilla" });
+  b.voiceOn.add(7);
+  opens();
+  ok(rows()[1] === "7||Cilla|2 missed calls|Call back", "a caller who came back under a new number can be called");
+  b.muted.add(3);
+  opens();
+  ok(!rows().some((r) => r.includes("Cilla|2")), "a muted player's missed calls are not shown");
+  b.calls.dial(a.id);
+  opens();
+  ok(
+    rows().some((r) => r.includes("Aino|Missed call")),
+    "a call back that nobody has answered yet leaves the missed call listed",
+  );
+  a.calls.answer();
+  opens();
+  ok(b.calls.st === "live" && !box.innerHTML.includes("Aino</b><small"), "it is settled once they talk");
+}
+
 process.exit(bad ? 1 : 0);

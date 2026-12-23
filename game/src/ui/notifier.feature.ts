@@ -24,6 +24,7 @@ export default defineFeature("notifier", {
     });
     phone.homeExtra = (scr) => notifier.fillHome(scr);
     phone.notifKey = () => notifier.openKey();
+    phone.newsItem = (app) => notifier.newestItem(app);
     phone.onShow = (app) => notifier.seen(app);
     const { big } = ctx.get("maps");
     big.unread = () => notifier.unread("maps") > 0;

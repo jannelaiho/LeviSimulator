@@ -8,7 +8,7 @@ import { onScore, reportScore, type ScoreReport } from "./report";
 import { ScoreStore, type CharScores, type Pb } from "./store";
 import { owe, owedNow, refusedForGood, settle } from "./owed";
 import { ScoreWatch } from "./watch";
-import { ScoresApp, type PhoneExtra, type PhoneScoresApp } from "./app";
+import { ScoresApp, type PhoneExtra } from "./app";
 
 export interface ScoresOptions {
   net: Net;
@@ -80,7 +80,7 @@ export class Scores {
     if (location.search.includes("debug")) Object.assign(window, { __leviScores: this });
   }
 
-  phoneApp(): PhoneScoresApp {
+  phoneApp(): ReturnType<ScoresApp["phoneApp"]> {
     return this.app.phoneApp();
   }
 

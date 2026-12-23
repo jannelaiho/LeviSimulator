@@ -46,21 +46,25 @@ html:not(.calm) {
     }
   }
 
+  /* a mask, because what a clip-path hides cannot be pressed yet */
   .gm,
   .overlay.help .card,
-  .ev-panel:not(.ev-mirror) {
-    clip-path: inset(var(--edge) var(--edge) 100%);
+  .ev-panel:not(.ev-mirror),
+  .snd-panel,
+  .map2-legend {
+    --all: calc(100% - 2 * var(--edge));
+    mask: linear-gradient(#000 0 0) var(--edge) var(--edge) / var(--all) 0 no-repeat no-clip;
   }
   .snd-panel,
   .map2-legend {
-    clip-path: inset(100% var(--edge) var(--edge));
+    mask-position: var(--edge) calc(100% - var(--edge));
   }
   .gm,
   .ev-panel:not(.ev-mirror),
   .snd-panel,
   .map2-legend {
     transition:
-      clip-path 0.12s var(--go),
+      mask-size 0.12s var(--go),
       display 0.12s allow-discrete;
   }
   .gm.show,
@@ -68,18 +72,10 @@ html:not(.calm) {
   .ev-panel.show:not(.ev-mirror),
   .snd-panel.show,
   .map2-legend.show {
-    clip-path: inset(var(--edge));
-    transition: clip-path 0.18s var(--come);
-  }
-  @starting-style {
-    .gm.show,
-    .overlay.help.show .card,
-    .ev-panel.show:not(.ev-mirror) {
-      clip-path: inset(var(--edge) var(--edge) 100%);
-    }
-    .snd-panel.show,
-    .map2-legend.show {
-      clip-path: inset(100% var(--edge) var(--edge));
+    mask-size: var(--all) var(--all);
+    transition: mask-size 0.18s var(--come);
+    @starting-style {
+      mask-size: var(--all) 0;
     }
   }
   .overlay.help:not(.show) {
@@ -91,7 +87,7 @@ html:not(.calm) {
       display 0.12s allow-discrete;
   }
   .overlay.help .card {
-    transition: clip-path 0.12s var(--go);
+    transition: mask-size 0.12s var(--go);
   }
   .overlay.help.show {
     @starting-style {

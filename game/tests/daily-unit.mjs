@@ -546,6 +546,69 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
   }
 
   {
+    const [a, b] = start();
+    const c = open(true);
+    c.step(0.3);
+    b.daily.offset = DAY;
+    b.step(0.3);
+    finish(b, 0);
+    b.step(0.3);
+    a.daily.flush(true);
+    c.daily.flush(true);
+    c.daily.offset = DAY;
+    c.step(0.3);
+    finish(c, 0);
+    c.step(0.3);
+    check(
+      paidFor(b) === 1 && paidFor(c) === 0 && c.daily.data.cur.done[0],
+      "a tab that heard of the newer day only from the one behind does not pay it again either",
+    );
+  }
+
+  {
+    const [a, b] = start();
+    for (const t of [a, b]) t.daily.offset = DAY;
+    for (const t of [a, b]) t.step(0.3);
+    for (const t of [a, b]) t.daily.offset = 0;
+    for (const t of [a, b]) {
+      finish(t, 0);
+      t.step(0.3);
+    }
+    check(paidFor(a) + paidFor(b) === 1, "with both clocks set back from a day already begun, a challenge is still paid once");
+  }
+
+  {
+    const [a, b] = start();
+    const { day } = a.daily.data.cur;
+    b.daily.offset = DAY;
+    b.step(0.3);
+    finish(b, 0);
+    b.step(0.3);
+    a.daily.flush(true);
+    const other = stored();
+    other.cur = { ...other.later[0].cur, done: [false, true, false] };
+    delete other.later;
+    storage.setItem(KEY, JSON.stringify(other));
+    a.daily.flush(true);
+    check(stored().later.length === 1 && stored().later[0].cur.done.join() === "true,true,false", "two records of the same waiting day become one");
+
+    const block = stored();
+    const waiting = block.later[0];
+    const on = (n, change = {}) => ({ ...waiting, cur: { ...waiting.cur, day: day + n, ...change } });
+    block.later = [on(9), on(1, { picks: [null, null, null] }), on(1, { day: "x" }), null, ...[8, 7, 6, 5, 4, 3, 2, 1].map((n) => on(n))];
+    storage.setItem(KEY, JSON.stringify(block));
+    const fresh = open(true);
+    fresh.step(0.3);
+    fresh.daily.flush(true);
+    check(
+      stored()
+        .later.map((l) => l.cur.day - day)
+        .join() === "1,2,3,4,5",
+      "the five nearest waiting days are kept, and broken ones are dropped",
+    );
+  }
+
+  {
     storage.setItem(KEY, JSON.stringify({ v: 1, owed: [{ why: "test", money: 70 }] }));
     const a = open(
       true,

@@ -1,5 +1,7 @@
 import type { DailyData, DailyOwed, DayPart, DayRec } from "./book";
 
+const LATER_KEPT = 5;
+
 /** The list without one of its entries for each one in `gone`. */
 export function without(list: readonly DailyOwed[], gone: readonly DailyOwed[]): DailyOwed[] {
   const left = [...gone];
@@ -66,6 +68,6 @@ export function joinDay(mine: DailyData, theirs: DailyData, today: number): bool
     if (same) joinPart(same, part);
     else later.push(part);
   }
-  mine.later = later;
+  mine.later = later.sort((a, b) => (a.cur?.day ?? 0) - (b.cur?.day ?? 0)).slice(0, LATER_KEPT);
   return news;
 }

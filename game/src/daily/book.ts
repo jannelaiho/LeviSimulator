@@ -36,7 +36,9 @@ export const freshData = (): DailyData => ({ v: 1, top: 0, cur: null, ach: fresh
 
 function cleanDay(x: unknown): DayPart {
   const d = (x && typeof x === "object" ? x : {}) as Partial<DayPart>;
-  const cur = d.cur && typeof d.cur === "object" && Array.isArray(d.cur.picks) && Array.isArray(d.cur.done) ? d.cur : null;
+  const c = d.cur;
+  const picks = (l: unknown): boolean => Array.isArray(l) && l.every((p) => p && typeof p === "object");
+  const cur = c && typeof c === "object" && Number.isFinite(c.day) && picks(c.picks) && Array.isArray(c.done) ? c : null;
   return { top: typeof d.top === "number" && Number.isFinite(d.top) ? d.top : 0, cur, ach: cleanChar(d.ach) };
 }
 

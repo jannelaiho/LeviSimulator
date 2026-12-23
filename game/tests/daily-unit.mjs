@@ -479,6 +479,72 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
     check(a.daily.data.cur.day === day && a.daily.data.top === day, "a tab whose clock runs a day ahead does not end today in the others");
   }
 
+  const DAY = 86_400_000;
+  const done = () => stored().cur.done.join();
+  {
+    const [a, b] = start();
+    const { day } = a.daily.data.cur;
+    b.daily.offset = DAY;
+    b.step(0.3);
+    finish(b, 0);
+    b.step(0.3);
+    check(paidFor(b) === 1 && stored().cur.day === day + 1, "a tab whose clock is a day ahead finishes a challenge of its day");
+    finish(a, 1);
+    a.step(0.3);
+    a.daily.flush(true);
+    check(stored().cur.day === day && done() === "false,true,false", "the tab behind it saves its own day");
+    const owed = owedOnDisk();
+    a.daily.offset = DAY;
+    a.step(0.3);
+    a.step(0.3);
+    check(
+      a.daily.data.cur.day === day + 1 && a.daily.data.cur.done.join() === "true,false,false",
+      "and finds the other's challenge done when its own day turns",
+    );
+    finish(a, 0);
+    for (let i = 0; i < 3; i++) a.step(0.3);
+    check(paidFor(a) === 1 && owedOnDisk() === owed && !a.daily.log.includes(`day:${day + 1}`), "it is not paid again");
+    a.daily.flush(true);
+    check(!stored().later.length && done() === "true,false,false", "the waiting day is then the current one");
+  }
+
+  {
+    const [a, b] = start();
+    const { day } = a.daily.data.cur;
+    b.daily.offset = DAY;
+    b.step(0.3);
+    finish(b, 0);
+    b.step(0.3);
+    a.daily.flush(true);
+    const reloaded = open(true);
+    reloaded.daily.offset = DAY;
+    reloaded.step(0.3);
+    check(reloaded.daily.data.cur.day === day + 1 && reloaded.daily.data.cur.done[0], "a page opened later reads the newer day from the storage");
+    a.daily.flush(true);
+    finish(b, 1);
+    b.step(0.3);
+    a.daily.flush(true);
+    check(stored().cur.day === day && stored().later.length === 1 && stored().later[0].cur.done.join() === "true,true,false", "both keep being written on");
+    const { later: _, ...without } = stored();
+    storage.setItem(KEY, JSON.stringify(without));
+    a.daily.flush(true);
+    check(stored().later[0].cur.done[0], "a tab of the version before, which drops the newer day, does not lose it for good");
+    const far = open(true);
+    far.daily.offset = 30 * DAY;
+    far.step(0.3);
+    far.daily.flush(true);
+    a.daily.flush(true);
+    b.daily.flush(true);
+    a.daily.flush(true);
+    check(
+      stored()
+        .later.map((l) => l.cur.day - day)
+        .sort((x, y) => x - y)
+        .join() === "1,30",
+      "nor does a third tab with yet another date",
+    );
+  }
+
   {
     storage.setItem(KEY, JSON.stringify({ v: 1, owed: [{ why: "test", money: 70 }] }));
     const a = open(
@@ -509,6 +575,25 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
     a.daily.flush(true);
     check(stored().cur.done[0], "with the storage emptied, the page writes back what it remembers");
   }
+}
+
+{
+  storage.removeItem(KEY);
+  const day = Math.floor(NOW / 86_400_000);
+  storage.setItem("levisim.streak.v1", JSON.stringify({ a: { n: 2, best: 2, last: day - 1, forgiven: 0 } }));
+  const t = open(true);
+  for (let i = 0; i < 40; i++) t.step(0.3);
+  t.daily.o.ran = (_id, d) => d === day;
+  const money = t.state.stats.money;
+  t.daily.ranToday();
+  check(t.state.stats.money === money + 100 && !t.daily.data.owed.length, "the Run of the day pays the third day's streak reward at once");
+  check(
+    t.toasts.some((x) => x.includes("3-day streak: €100")),
+    "and says so",
+  );
+  t.daily.ranToday();
+  t.step(0.3);
+  check(t.state.stats.money === money + 100, "but only once");
 }
 
 process.exit(failures ? 1 : 0);

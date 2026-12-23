@@ -1,4 +1,4 @@
-import type { DailyData, DailyOwed, DayRec } from "./book";
+import type { DailyData, DailyOwed, DayPart, DayRec } from "./book";
 
 /** The list without one of its entries for each one in `gone`. */
 export function without(list: readonly DailyOwed[], gone: readonly DailyOwed[]): DailyOwed[] {
@@ -10,7 +10,7 @@ export function without(list: readonly DailyOwed[], gone: readonly DailyOwed[]):
   });
 }
 
-function joinCounts(mine: DailyData, theirs: DailyData): void {
+function joinCounts(mine: DayPart, theirs: DayPart): void {
   const [to, from] = [mine.ach, theirs.ach];
   // the larger count, not the sum: the same block is joined again and again
   for (const [k, n] of Object.entries(from.m)) if (Number.isFinite(n)) to.m[k] = Math.max(to.m[k] ?? 0, n);
@@ -34,12 +34,8 @@ function joinDone(mine: DayRec, theirs: DayRec): boolean {
   return news;
 }
 
-/** Takes in what another tab did of the day; what is owed is not touched. Returns whether the challenges look different now. */
-export function joinDay(mine: DailyData, theirs: DailyData, today: number): boolean {
-  mine.hist = [...new Set([...mine.hist, ...theirs.hist])].sort((a, b) => a - b).slice(-60);
+function joinPart(mine: DayPart, theirs: DayPart): boolean {
   const day = mine.cur?.day ?? -1;
-  // a tab without a connection may go by a device clock that runs ahead
-  if (theirs.cur && theirs.cur.day > Math.max(day, today)) return false;
   mine.top = Math.max(mine.top, theirs.top);
   if (!theirs.cur || theirs.cur.day < day) return false;
   if (!mine.cur || theirs.cur.day > day) {
@@ -51,4 +47,25 @@ export function joinDay(mine: DailyData, theirs: DailyData, today: number): bool
   }
   joinCounts(mine, theirs);
   return joinDone(mine.cur, theirs.cur);
+}
+
+/** Takes in what another tab did of the day; what is owed is not touched. Returns whether the challenges look different now. */
+export function joinDay(mine: DailyData, theirs: DailyData, today: number): boolean {
+  mine.hist = [...new Set([...mine.hist, ...theirs.hist])].sort((a, b) => a - b).slice(-60);
+  // a tab without a connection may go by a device clock that runs ahead: its day waits until it is today here too
+  const reached = Math.max(mine.cur?.day ?? -1, today);
+  const later: DayPart[] = [];
+  let news = false;
+  for (const { top, cur, ach } of [theirs, ...theirs.later, ...mine.later]) {
+    const part = { top, cur, ach };
+    if (!cur || cur.day <= reached) {
+      if (joinPart(mine, part)) news = true;
+      continue;
+    }
+    const same = later.find((l) => l.cur?.day === cur.day);
+    if (same) joinPart(same, part);
+    else later.push(part);
+  }
+  mine.later = later;
+  return news;
 }

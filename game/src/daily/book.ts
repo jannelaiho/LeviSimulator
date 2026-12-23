@@ -18,27 +18,35 @@ export interface DayRec {
   told: boolean;
 }
 
-export interface DailyData {
-  v: 1;
+export interface DayPart {
   top: number;
   cur: DayRec | null;
   ach: CharAch;
+}
+
+export interface DailyData extends DayPart {
+  v: 1;
+  /** Days that tabs with a clock ahead of this one have begun. */
+  later: DayPart[];
   hist: number[];
   owed: DailyOwed[];
 }
 
-export const freshData = (): DailyData => ({ v: 1, top: 0, cur: null, ach: freshChar(), hist: [], owed: [] });
+export const freshData = (): DailyData => ({ v: 1, top: 0, cur: null, ach: freshChar(), later: [], hist: [], owed: [] });
+
+function cleanDay(x: unknown): DayPart {
+  const d = (x && typeof x === "object" ? x : {}) as Partial<DayPart>;
+  const cur = d.cur && typeof d.cur === "object" && Array.isArray(d.cur.picks) && Array.isArray(d.cur.done) ? d.cur : null;
+  return { top: typeof d.top === "number" && Number.isFinite(d.top) ? d.top : 0, cur, ach: cleanChar(d.ach) };
+}
 
 export function cleanData(x: unknown): DailyData {
   const d = (x && typeof x === "object" ? x : {}) as Partial<DailyData>;
   const f = freshData();
-  const num = (v: unknown, def: number) => (typeof v === "number" && Number.isFinite(v) ? v : def);
-  const cur = d.cur && typeof d.cur === "object" && Array.isArray(d.cur.picks) && Array.isArray(d.cur.done) ? d.cur : null;
   return {
     v: 1,
-    top: num(d.top, 0),
-    cur,
-    ach: cleanChar(d.ach),
+    ...cleanDay(d),
+    later: Array.isArray(d.later) ? d.later.map(cleanDay).filter((l) => l.cur) : f.later,
     hist: Array.isArray(d.hist) ? d.hist.filter((n) => typeof n === "number").slice(-60) : [],
     owed: Array.isArray(d.owed) ? d.owed.filter((o) => o && typeof o.why === "string") : f.owed,
   };

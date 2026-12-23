@@ -284,6 +284,7 @@ export class CrimeGlue implements StrikeHooks {
     band("crime:busk", PRIORITY.talk + 10, ["busk"]);
     registerAction({
       id: "crime:buskStop",
+      standing: true,
       priority: PRIORITY.interior - 10,
       label: (s) => (s.crime?.busk ? "Stop busking" : null),
       run: () => this.cmd({ a: "busk", on: false }),

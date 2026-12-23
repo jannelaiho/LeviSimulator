@@ -4,6 +4,7 @@ import type { Rules } from "./rules";
 export const raceActions = (rules: Pick<Rules, "giveUpLabel" | "giveUp" | "sledding">): ContextAction[] => [
   {
     id: "event:giveup",
+    standing: true,
     priority: PRIORITY.event + 5,
     blocks: true,
     label: (s) => (rules.giveUpLabel(s) ? "" : null),

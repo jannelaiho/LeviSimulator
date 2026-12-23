@@ -1,3 +1,5 @@
+import type { ActionKind } from "../player/actionKind";
+
 export interface TouchCtx {
   playing: boolean;
   overlay: boolean;
@@ -6,6 +8,7 @@ export interface TouchCtx {
   wheel: boolean;
   game: null | "game" | "karaoke";
   e: string;
+  eKind?: ActionKind | null;
   q: string;
   c?: string;
   gun: boolean;

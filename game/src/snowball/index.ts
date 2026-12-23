@@ -976,12 +976,16 @@ export class SnowballGlue {
       for (const [, tm] of this.fight.players(m, now)) c[tm]++;
       return `Join the snowball fight (team ${TEAM_NAMES[c[0] <= c[1] ? 0 : 1]})`;
     }
+    return this.flagInReach(s, m, team, now) ? `Grab the ${TEAM_NAMES[1 - team]} flag` : null;
+  }
+
+  private flagInReach(s: SimState, m: Match, team: number, now: number): boolean {
+    const p = s.player;
     const enemy = 1 - team;
-    if (ph === "round" && !m.flag[enemy] && this.outNow() <= 0 && m.flag[team] !== me) {
-      const f = this.forts.flagAt(enemy, [0, 0]);
-      if (this.forts.active && Math.hypot(f[0] - p.x, f[1] - p.z) < 2.4) return `Grab the ${TEAM_NAMES[enemy]} flag`;
-    }
-    return null;
+    if (s.interior || (p.mode !== "walk" && p.mode !== "ski") || !this.forts.active) return false;
+    if (this.fight.phase(m, now) !== "round" || m.flag[enemy] || this.outNow() > 0 || m.flag[team] === this.selfId()) return false;
+    const f = this.forts.flagAt(enemy, [0, 0]);
+    return Math.hypot(f[0] - p.x, f[1] - p.z) < 2.4;
   }
 
   private fightRun(s: SimState): boolean {
@@ -1010,7 +1014,7 @@ export class SnowballGlue {
       );
       return true;
     }
-    if (this.fightLabel(s)?.startsWith("Grab")) {
+    if (this.flagInReach(s, m, team, now)) {
       this.fight.event(m, "grab", 1 - team);
       this.o.toast(`You've got the ${TEAM_NAMES[1 - team]} flag! Run it back to your fort.`, "good");
       audio.play("whoosh", null, { gain: 0.4, pitch: 0.8 });

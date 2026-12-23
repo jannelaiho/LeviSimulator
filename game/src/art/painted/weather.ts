@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { flatSparks, flatStreak } from "../burst";
+import { flatSparks } from "../burst";
 import type { ArtStyle, ArtWorld } from "../hooks";
+import type { FlamePaint } from "../../world/flame";
 import { FLOOD_TINT_GLSL } from "../../world/floodTint";
 import { airLight } from "./sky";
 import { repaint } from "./tag";
@@ -294,7 +295,24 @@ const looseShader: THREE.Material["onBeforeCompile"] = (shader) => {
   );
 };
 
+/** Three strokes of gouache, one inside the other, redrawn ten times a second as in a drawn film. */
+const PAINTED_FLAME: FlamePaint = {
+  key: "-painted",
+  beat: 10,
+  code: `
+  float grain = flameNoise( vec2( x * 5.0 + seed, up * tall * 1.6 - t * 1.9 ) ) - 0.5;
+  float soft = max( fwidth( heat ), 0.02 );
+  vec3 tone = mix( vec3( 0.74, 0.13, 0.025 ), vec3( 1.0, 0.36, 0.05 ), smoothstep( 0.0, soft, heat - 0.17 - 0.2 * up + grain * 0.12 ) );
+  tone = mix( tone, vec3( 1.0, 0.76, 0.32 ), smoothstep( 0.0, soft, heat - 0.42 - 0.55 * up + grain * 0.12 ) );
+  diffuseColor = vec4( tone, 0.96 * smoothstep( 0.0, soft, heat ) );
+  if ( diffuseColor.a < 0.22 ) discard;`,
+};
+
 export const weather = {
+  flames(m) {
+    m.userData.flame = PAINTED_FLAME;
+    hangs(m);
+  },
   snowfall: paintFlakes,
   snowfallNear: paintNearFlakes,
   smoke: paintSmoke,
@@ -328,20 +346,14 @@ export const weather = {
   rocketSparks(m) {
     flatSparks(
       m,
-      `float a = dab( turned( ( gl_PointCoord - 0.5 ) * 2.0, 1.1 ) / max( 0.75 * vFade, 0.1 ), 0.62 );
-      if ( a < 0.02 ) discard;
-      gl_FragColor = vec4( mix( vC, vec3( dot( vC, vec3( 0.3, 0.59, 0.11 ) ) ), 0.1 ) * 1.5, a );`,
-      { grow: 1.2, least: 0.01, pars: `#define vPx ( 1.0 / fwidth( gl_PointCoord.x ) )\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}` },
+      `float s = along().x;
+      float a = spark( 0.85 + 0.15 * sin( s * 17.0 ) );
+      gl_FragColor = vec4( vC * 1.05, a );`,
+      { grow: 0.7, least: 0.0045 },
     );
-    Object.assign(m.uniforms, airLight);
     keepsTag(m);
   },
-  rocketStreaks(m) {
-    repaint(m, (sh) => {
-      sh.fragmentShader = swap(sh.fragmentShader, "#include <opaque_fragment>", flatStreak("gl_FragColor = vec4( hue * 0.7, 1.0 );"));
-    });
-    keepsTag(m);
-  },
+  rocketStreaks: (m) => void (m.visible = false),
   eventVeil(m) {
     repaint(m, (sh) => {
       sh.uniforms.uVeil = airLight.uVeil;

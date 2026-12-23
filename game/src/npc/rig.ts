@@ -5,12 +5,14 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { box as roundBox } from "../world/mesh";
 import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
 import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
+import { CHEST_LOAD, LOADS, type LoadLook } from "./loads";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import { FEAT, type Look } from "./rigTypes";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
-import { moved, seated, unmoved, type Motion } from "./body/motion";
+import type { Footing, GroundAt } from "./body/footing";
+import { footingOf, moved, seated, unmoved, type Motion, type Spot } from "./body/motion";
 import { FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
@@ -1617,6 +1619,7 @@ void main() {`,
   return m;
 }
 
+const SPOT: Spot = { groundAt: () => 0, x: 0, y: 0, z: 0, yaw: 0 };
 let BLOB_GEO: THREE.BufferGeometry | null = null;
 function blobMaterial(): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
@@ -1657,7 +1660,7 @@ const VESSEL_FIST = 0.5;
 function fist(p: Pose & HandPose, left: boolean): number {
   const own = left ? p.fistL : p.fistR;
   if (p.poles || p.shovel || (!left && p.flag)) return Math.max(own, POLE_FIST);
-  if ((!left && (p.cup || p.phone)) || (p.held && !!p.heldL === left)) return Math.max(own, VESSEL_FIST);
+  if ((!left && (p.cup || p.phone)) || (p.held && !!p.heldL === left && !LOADS[p.held])) return Math.max(own, VESSEL_FIST);
   return own;
 }
 const BODY_GRIP = FARM + 0.03;
@@ -1728,6 +1731,10 @@ export class CharacterBatch {
   private nBlob = 0;
   drawn = 0;
   sinkAt: ((x: number, y: number, z: number) => number) | null = null;
+  /** Set where people stand on open ground: feet and shadows then follow its slope. */
+  groundAt: GroundAt | null = null;
+  /** Where the group itself stands in the world, for a batch that is moved as a whole. */
+  readonly origin = new THREE.Vector3();
   readonly cam = new THREE.Vector3();
   liteR2 = Infinity;
   reserve = 0;
@@ -1788,7 +1795,7 @@ export class CharacterBatch {
     }
   }
 
-  private blob(x: number, y: number, z: number, yaw: number, pose: Pose, sc: number): void {
+  private blob(x: number, y: number, z: number, yaw: number, pose: Pose, sc: number, on?: Footing): void {
     if (this.nBlob >= this.blobs.instanceMatrix.count) return;
     if (pose.hipL + pose.hipR > 2.2) return;
     const a = Math.min(1, 1.15 - Math.max(0, pose.rootY) * 1.3);
@@ -1800,9 +1807,11 @@ export class CharacterBatch {
     const len = pose.skis === 1 ? 1.9 : 1.0;
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
+    const right = on?.right ?? 0,
+      ahead = on?.ahead ?? 0;
     const e = _t.elements;
     e[0] = c * r;
-    e[1] = 0;
+    e[1] = right * r;
     e[2] = -s * r;
     e[3] = 0;
     e[4] = 0;
@@ -1810,12 +1819,14 @@ export class CharacterBatch {
     e[6] = 0;
     e[7] = 0;
     e[8] = s * r * len;
-    e[9] = 0;
+    e[9] = -ahead * r * len;
     e[10] = c * r * len;
     e[11] = 0;
     e[12] = d > 0.05 ? (x + px) * 0.5 + (px - x) * 0.3 : x;
-    e[13] = y + 0.02;
     e[14] = d > 0.05 ? (z + pz) * 0.5 + (pz - z) * 0.3 : z;
+    const ox = e[12] - x,
+      oz = e[14] - z;
+    e[13] = y + 0.02 + (c * ox - s * oz) * right - (s * ox + c * oz) * ahead;
     e[15] = 1;
     _t.toArray(this.blobs.instanceMatrix.array as Float32Array, this.nBlob * 16);
     this.nBlob++;
@@ -1973,6 +1984,15 @@ export class CharacterBatch {
     }
   }
 
+  private spotAt(groundAt: GroundAt, x: number, y: number, z: number, yaw: number): Spot {
+    SPOT.groundAt = groundAt;
+    SPOT.x = x + this.origin.x;
+    SPOT.y = y + this.origin.y;
+    SPOT.z = z + this.origin.z;
+    SPOT.yaw = yaw;
+    return SPOT;
+  }
+
   private addBody(
     body: BodyMeshes,
     x: number,
@@ -1985,12 +2005,13 @@ export class CharacterBatch {
     head: THREE.Vector3 | undefined,
     level: number,
   ): void {
-    const m = level < 2 ? moved(body.motions, src, look, NPC_TIME.value) : undefined;
+    const spot = this.groundAt ? this.spotAt(this.groundAt, x, ground, z, yaw) : undefined;
+    const m = level < 2 ? moved(body.motions, src, look, NPC_TIME.value, spot) : undefined;
     if (!m) unmoved(src);
     const pose = m?.pose ?? src;
     this.setRoot(x, y, z, yaw, pose, look.scale);
     placeBody(BODY, pose, look.stoop ?? 0, m);
-    this.blob(x, ground, z, yaw, pose, look.scale);
+    this.blob(x, ground, z, yaw, pose, look.scale, m && spot ? footingOf(body.motions, look) : undefined);
     if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
     body.set(BONE.pelvis, Pm, look.bulk);
     body.set(BONE.torso, Tm, look.bulk);
@@ -2040,7 +2061,17 @@ export class CharacterBatch {
     body.set(BONE.thigh[i], Lm, look.limb);
     loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
     body.set(BONE.shin[i], Km, look.limb);
-    loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, back - out, "ZYX");
+    loc(
+      Am,
+      Km,
+      0,
+      -SHIN,
+      0,
+      -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR),
+      L ? pose.skiYawL : pose.skiYawR,
+      back - out + (m?.footRoll ?? 0),
+      "ZYX",
+    );
     body.set(BONE.foot[i], Am);
     this.addSki(pose, look, L);
   }
@@ -2115,7 +2146,8 @@ export class CharacterBatch {
       this.put(PART.Cup, Xm, WHITE);
     }
     const hp = pose as HandPose;
-    if (hp.held && !!hp.heldL === L) this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
+    if (hp.held && (!!hp.heldL === L || LOADS[hp.held]?.both))
+      this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
   }
 
   private addLegs(pose: Pose, look: Look, lk: number): void {
@@ -2180,8 +2212,19 @@ export class CharacterBatch {
     this.put(PART.Small, Xm, TORCH_WOOD);
   }
 
+  private load(l: LoadLook, pitch: number, hand: number): void {
+    if (l.chest) loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
+    else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
+    for (const { size, at, turn, col } of l.pieces) {
+      loc(Xm, Ym, at[0], at[1], at[2], 0, turn, 0, "XYZ");
+      Xm.scale(_s.set(size[0], size[1], size[2]));
+      this.put(PART.Small, Xm, col);
+    }
+  }
+
   private held(code: number, pitch: number, hand: number): void {
     if (code === HELD_TORCH) return this.torch(pitch, hand);
+    if (LOADS[code]) return this.load(LOADS[code], pitch, hand);
     const h = HELD[code];
     if (!h) return;
     loc(Xm, Em, 0, -hand - 0.03, -0.04, pitch, 0, 0, "XYZ");

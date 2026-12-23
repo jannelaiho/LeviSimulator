@@ -1,3 +1,4 @@
+import { isLeftOut } from "./propsTypes";
 import type { ArtThing, ArtVillage } from "../art/hooks";
 import type { WorldFeatures } from "../types";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
@@ -39,7 +40,10 @@ function towardsRoad(x: number, z: number, roadEdge: (x: number, z: number) => n
 }
 
 function thingsOf(f: WorldFeatures, props: Props, roadEdge: (x: number, z: number) => number): ArtThing[] {
-  const things: ArtThing[] = props.knockables().map(({ kind, x, z, yaw }) => ({ kind, x, z, yaw: TURNLESS.has(kind) ? towardsRoad(x, z, roadEdge) : yaw }));
+  const things: ArtThing[] = props
+    .knockables()
+    .filter((k) => !isLeftOut(k))
+    .map(({ kind, x, z, yaw }) => ({ kind, x, z, yaw: TURNLESS.has(kind) ? towardsRoad(x, z, roadEdge) : yaw }));
   for (const st of f.busStops ?? []) {
     const kerb = isVirtualStop(st.name) ? null : stopKerb(f.roads, st.x, st.z);
     if (kerb) things.push({ kind: "bus", x: kerb.signX, z: kerb.signZ, yaw: Math.atan2(-kerb.nx, -kerb.nz) });

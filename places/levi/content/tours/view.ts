@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flameMesh } from "../../../../game/src/world/flame";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { SimState } from "../../../../game/src/sim";
 import { nightNow } from "../../../../game/src/render/weather";
@@ -7,6 +8,7 @@ import { driveOf } from "../../../../game/src/sim/vehicle";
 import type { loadWorld } from "../../../../game/src/world";
 import type { NpcSystem } from "../../../../game/src/npc";
 import { strideRad } from "../../../../game/src/npc/deerGait";
+import { bendInto } from "../../../../game/src/npc/beast/bend";
 import type { Net } from "../../../../game/src/net";
 import { lodFor, type Body, type Ctx } from "../../../../game/src/npc/common";
 import { makeLook } from "../../../../game/src/npc/look";
@@ -20,7 +22,7 @@ import { antlersOf, deerPose } from "../../../../game/src/npc/beast/deer";
 import { newDogPose, solveDog } from "../../../../game/src/npc/beast/dogSolve";
 import { huskyCoat, huskyPose, huskySize, huskyStride, huskyWears, newDogMood, tugClip } from "../../../../game/src/npc/beast/husky";
 import { newBeastPose } from "../../../../game/src/npc/beast/pose";
-import { flameGeo, laavuGeo, tripodGeo } from "../../../../game/src/npc/forestModels";
+import { laavuGeo, tripodGeo } from "../../../../game/src/npc/forestModels";
 import { sledRidePose, SLED_ANCHOR } from "../../../../game/src/player/ridePose";
 import { emoteFromBits } from "../../../../game/src/player/emotes";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../../../../game/src/drive/models";
@@ -316,18 +318,9 @@ export class ToursView {
     this.buildDesk(lit);
     this.buildStakes(lit);
     this.buildTrails();
-    const fmat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: true,
-    });
-    artMaterial("sparks", fmat);
     const f = o.sites.safari.fire;
     const fy = this.w.heightAt(f[0], f[1]);
-    this.flame = new THREE.Mesh(flameGeo(), fmat);
+    this.flame = flameMesh(0.36, 1.1, 0.7);
     this.flame.position.set(f[0], fy + 0.05, f[1]);
     this.flame.name = "tours-fire";
     this.fireGlow = new THREE.Mesh(
@@ -723,8 +716,6 @@ export class ToursView {
     this.flame.visible = this.fireGlow.visible = nearBase;
     if (nearBase) {
       const fl = 0.85 + 0.15 * Math.sin(this.time * 11) + 0.1 * Math.sin(this.time * 17.3 + 1);
-      this.flame.scale.set(1.5 * fl, 1.9 * (0.9 + 0.2 * Math.sin(this.time * 7.1)), 1.5 * fl);
-      this.flame.rotation.y = this.time * 0.7;
       (this.fireGlow.material as THREE.MeshBasicMaterial).opacity = (0.1 + 0.16 * this.dark) * fl;
 
       this.scanRemotes(dt);
@@ -736,12 +727,12 @@ export class ToursView {
       this.teams.forEach((tm, i) => this.drawTeam(tm, i));
       this.drawYardDogs(a?.kind === "husky" && a.run.phase === "ready", p, dt);
       this.rides.forEach((r, i) => this.drawSleigh(r, i));
-      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1, farmTint(i), d.scale));
+      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1, farmTint(i), d.scale, d.bend));
       this.rekiAt.forEach((r, i) => this.drawReki(r, i));
     }
     for (let i = 0; i < g.boarders.length; i++) {
       const d = g.boarders[i];
-      if (!d.ridden && (nearBase || d.out)) this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, g.herd.length + i + 1, d.tint, d.scale);
+      if (!d.ridden && (nearBase || d.out)) this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, g.herd.length + i + 1, d.tint, d.scale, d.bend);
     }
     this.dogs.end();
     this.lines.end();
@@ -860,7 +851,7 @@ export class ToursView {
     }
   }
 
-  private drawDeer(x: number, z: number, yaw: number, v: number, phase: number, graze: number, i: number, tint: number, sc: number): void {
+  private drawDeer(x: number, z: number, yaw: number, v: number, phase: number, graze: number, i: number, tint: number, sc: number, bend = 0): void {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
     const y = this.gy(x, z);
@@ -874,7 +865,7 @@ export class ToursView {
     DEER_MOOD.slope = pitch;
     const level = BeastBatch.level(Math.hypot(x - this.eye.x, y - this.eye.y, z - this.eye.z));
     this.muzzle.copy(beastData("reindeer").pivots[BONE.jaw]);
-    this.deer.add(M2, deerPose(DEER_POSE, DEER_MOOD), reindeerCoat(tint), antlersOf(tint, sc), level, BONE.head, this.muzzle);
+    this.deer.add(M2, bendInto(deerPose(DEER_POSE, DEER_MOOD), bend), reindeerCoat(tint), antlersOf(tint, sc), level, BONE.head, this.muzzle);
   }
 
   private sceneSleighs(s: SimState, pos: THREE.Vector3, dt: number, a: SleighAct | null): void {

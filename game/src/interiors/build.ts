@@ -15,6 +15,9 @@ import { HUT_PROPS } from "../hut/props";
 import { KEEPSAKES } from "./keepsakes";
 import { fireplace } from "./fireplace";
 import { drawHide, hideAt } from "./hides";
+import { stockShelf } from "./goods";
+import { BOARD_MODELS, BOOT_SHELLS, leanBoard, leanSkis, SKI_MODELS, skiBoot } from "./rentalGear";
+import { standingCase } from "../airport/suitcase";
 import { BENCH_KNOTS } from "./knots";
 import { isFind } from "../fishnet/finds";
 import { drawShelf } from "../fishnet/models";
@@ -305,6 +308,7 @@ function contactShade(c: Ctx): void {
 }
 
 type PropFn = (c: Ctx, p: Prop) => void;
+const DOUGHNUT = new THREE.TorusGeometry(0.048, 0.03, 6, 10);
 const BOTTLES = ["#2f6b2a", "#8a5a1a", "#c8d8e0", "#6a1a1a", "#1a3a6a", "#d8b040", "#3a3a3a"];
 const BRIGHT = ["#e8412c", "#ff7a1a", "#ffd23a", "#2fb3e8", "#1d5fd6", "#3ac46a", "#c42a7a", "#7a3ad6", "#f2f2f2", "#16a6a0", "#ff4f8b"];
 
@@ -904,7 +908,16 @@ const PROPS: Record<string, PropFn> = {
     const b = c.b;
     b.box(p.x, p.y ?? 1.05, p.z, 1.2, 0.04, 0.5, "#d8dcdf");
     b.box(p.x, (p.y ?? 1.05) + 0.04, p.z, 1.2, 0.4, 0.5, "#cfe6f0", "glass");
-    for (let i = 0; i < 6; i++) b.sphere(p.x - 0.45 + i * 0.18, (p.y ?? 1.05) + 0.1, p.z, 0.07, i % 2 ? "#c8843a" : "#e8b060", 6, "solid", 0.6);
+    for (let i = 0; i < 6; i++) {
+      const x = p.x - 0.45 + i * 0.18;
+      const y = (p.y ?? 1.05) + 0.04;
+      for (const z of [-0.12, 0.08]) {
+        if (i < 3) {
+          b.cyl(x, y, p.z + z, 0.075, 0.05, "#b8752f", 10, "solid", 0.75);
+          b.cyl(x, y + 0.05, p.z + z, 0.04, 0.018, "#8a4f22", 8, "solid", 0.6);
+        } else b.geo(DOUGHNUT, x, y + 0.03, p.z + z, "#d29a55", "solid", 0, 1, 1, 1, Math.PI / 2);
+      }
+    }
   },
   coffeeMachine(c, p) {
     const b = c.b;
@@ -988,11 +1001,13 @@ const PROPS: Record<string, PropFn> = {
   luggageCart(c, p) {
     const b = c.b;
     b.box(p.x, 0.15, p.z, 1.0, 0.04, 0.55, "#c9a23a");
-    for (const s of [-1, 1]) b.cyl(p.x + s * 0.48, 0.15, p.z, 0.02, 1.6, "#c9a23a", 6);
+    for (const s of [-1, 1]) {
+      b.cyl(p.x + s * 0.48, 0.15, p.z, 0.02, 1.6, "#c9a23a", 6);
+      for (const z of [-0.2, 0.2]) b.rod([p.x + s * 0.4 - 0.02, 0.07, p.z + z], [p.x + s * 0.4 + 0.02, 0.07, p.z + z], 0.07, "#26292d", 10);
+    }
     b.box(p.x, 1.75, p.z, 1.0, 0.04, 0.04, "#c9a23a");
-    b.box(p.x - 0.2, 0.2, p.z, 0.45, 0.7, 0.3, "#2a6fdb");
-    b.box(p.x + 0.25, 0.2, p.z, 0.4, 0.5, 0.35, "#d62828");
-    b.box(p.x, 0.9, p.z, 0.9, 0.18, 0.12, "#f0f0f0");
+    standingCase(b, p.x - 0.2, 0.19, p.z, 0.45, 0.7, 0.3, "#2c5e93");
+    standingCase(b, p.x + 0.25, 0.19, p.z, 0.4, 0.55, 0.34, "#a8382c");
   },
   bear(c, p) {
     const b = c.b;
@@ -1272,14 +1287,11 @@ const PROPS: Record<string, PropFn> = {
       n = p.n ?? 16;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0.1, w, 0.15, 0.4, "#555");
-    b.box(0, 1.5, 0.15, w, 0.06, 0.2, "#555");
+    b.box(0, 1.35, 0.17, w, 0.06, 0.16, "#555");
     for (let i = 0; i < n; i++) {
       const x = -w / 2 + 0.15 + (i / (n - 1)) * (w - 0.3);
-      const col = c.r.pick(BRIGHT);
-      const len = 1.55 + c.r.next() * 0.3;
-      b.box(x - 0.04, 0.1, 0.05, 0.07, len, 0.02, col, "solid", -0.08);
-      b.box(x + 0.04, 0.1, 0.05, 0.07, len, 0.02, col, "solid", -0.08);
-      b.box(x, 0.65, 0.0, 0.1, 0.08, 0.06, "#222");
+      const part = i / n;
+      leanSkis(b, x, 0.15, -0.04, 1.6 + part * 0.25, SKI_MODELS[Math.floor(part * SKI_MODELS.length)]);
     }
     b.pop();
   },
@@ -1290,7 +1302,7 @@ const PROPS: Record<string, PropFn> = {
     b.push(p.x, 0, p.z, p.yaw);
     for (let i = 0; i < n; i++) {
       const x = -w / 2 + 0.2 + (i / (n - 1)) * (w - 0.4);
-      b.box(x, 0.1, 0.0, 0.27, 1.5, 0.02, c.r.pick(BRIGHT), "solid", -0.1);
+      leanBoard(b, x, 0.12, 0.0, BOARD_MODELS[Math.floor((i / n) * BOARD_MODELS.length)]);
     }
     b.box(0, 0, 0.1, w, 0.12, 0.35, "#555");
     b.pop();
@@ -1299,14 +1311,14 @@ const PROPS: Record<string, PropFn> = {
     const b = c.b;
     const w = p.w ?? 2.4;
     b.push(p.x, 0, p.z, p.yaw);
-    for (let y = 0.2; y < 2.2; y += 0.4) {
-      b.box(0, y, 0, w, 0.04, 0.4, "#8a8e92");
-      for (let x = -w / 2 + 0.15; x < w / 2 - 0.1; x += 0.3) {
-        const col = c.r.pick(["#111", "#f0f0f0", "#d62828", "#2a6fdb", "#ff8c1a"]);
-        b.box(x, y + 0.04, 0.0, 0.12, 0.3, 0.28, col);
-        b.box(x + 0.06, y + 0.04, 0, 0.0, 0.1, 0.28, col);
+    b.as(PLAIN, () => {
+      for (let row = 0; row < 5; row++) {
+        const y = 0.2 + row * 0.4;
+        b.box(0, y, 0, w, 0.04, 0.4, "#8a8e92");
+        for (let x = -w / 2 + 0.17; x < w / 2 - 0.1; x += 0.3)
+          for (const s of [-1, 1]) skiBoot(b, x + s * 0.06, y + 0.04, 0, BOOT_SHELLS[row % BOOT_SHELLS.length]);
       }
-    }
+    });
     b.pop();
   },
   helmetShelf(c, p) {
@@ -1349,20 +1361,13 @@ const PROPS: Record<string, PropFn> = {
   shelf(c, p) {
     const b = c.b;
     const d = p.d ?? 6;
-    const salmiakki = p.s === "SALMIAKKI";
     const rr = new Rand(p.n ?? 1);
     b.box(p.x, 0, p.z, 0.5, 1.9, d, "#d8dcdf");
-    for (const s of [-1, 1]) {
+    for (const s of [-1, 1])
       for (let y = 0.15; y < 1.9; y += 0.42) {
         b.box(p.x + s * 0.4, y, p.z, 0.32, 0.03, d, "#c0c4c8");
-        for (let z = -d / 2 + 0.1; z < d / 2 - 0.1; z += 0.12 + rr.next() * 0.05) {
-          const hh = 0.15 + rr.next() * 0.17;
-          const col = salmiakki ? (rr.chance(0.6) ? "#111111" : rr.chance(0.5) ? "#f4f4f4" : "#c8a030") : rr.pick(BRIGHT);
-          b.box(p.x + s * 0.43, y + 0.03, p.z + z, 0.22, hh, 0.1, col);
-          if (salmiakki && rr.chance(0.4)) b.box(p.x + s * 0.545, y + 0.03 + hh / 2, p.z + z, 0.01, 0.05, 0.05, "#f4f4f4", "solid", Math.PI / 4);
-        }
+        stockShelf(b, rr, p.s ?? "", p.x + s * 0.54, p.x + s * 0.563, s, y + 0.03, p.z - d / 2 + 0.05, p.z + d / 2 - 0.05);
       }
-    }
   },
   fridges(c, p) {
     const b = c.b;

@@ -45,6 +45,8 @@ export interface AudioFrameInfo {
   map?: boolean;
   help?: boolean;
   npcs?: unknown;
+  /** Phase of the walk as it is drawn, so that a step is heard when the foot lands. */
+  stepPhase?: number;
 }
 
 interface VenueEmitter {
@@ -685,6 +687,7 @@ export class GameAudio {
     const mode = p.mode;
     this.indoors = inside;
     this.still = !!info.paused;
+    this.stepPhase = info.stepPhase;
 
     const blackFade = this.listenAndDuck(camera, info, state);
 
@@ -1137,10 +1140,13 @@ export class GameAudio {
     L.powder.set(powder);
   }
 
+  private stepPhase: number | undefined;
+  private walkedTo = 0;
   private footstepSounds(dt: number, s: SimState, inside: boolean): void {
     if (this.still) return;
     const p = s.player;
     const mode = p.mode;
+    const phase = this.stepPhase ?? p.walkPhase;
     if (mode === "walk" || (inside && mode === "inside")) {
       const ix = s.interior ? s.interior.x : p.x,
         iz = s.interior ? s.interior.z : p.z;
@@ -1148,12 +1154,13 @@ export class GameAudio {
       this.stepX = ix;
       this.stepZ = iz;
       const spd = moved < 5 && dt > 0 ? Math.max(s.interior ? 0 : p.speed, moved / dt) : p.speed;
-      let step = Math.floor(p.walkPhase / Math.PI);
+      let step = Math.floor(phase / Math.PI);
       if (s.interior) {
         if (moved < 5) this.stepDist += moved;
         step = Math.floor(this.stepDist / 0.7);
       }
-      if (step !== this.lastStep && spd > 0.3 && spd < 15) {
+      const carried = !s.interior && Math.abs(p.walkPhase - this.walkedTo) < 0.3;
+      if (step !== this.lastStep && !carried && spd > 0.3 && spd < 15) {
         const wade = inside ? 0 : (p.wade ?? 0);
         const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad || wx.squeak ? 0 : p.pisteId ? 3 : 1;
         this.play("step", null, {
@@ -1163,6 +1170,7 @@ export class GameAudio {
           speed: spd,
         });
       }
+      if (step !== this.lastStep) this.walkedTo = p.walkPhase;
       this.lastStep = step;
       const running = spd > 4.2 && !rideNow.me;
       this.runT = running ? Math.min(PANT_FULL, this.runT + dt) : Math.max(0, this.runT - dt * 2);
@@ -1177,7 +1185,7 @@ export class GameAudio {
           });
         }
       }
-    } else this.lastStep = Math.floor(p.walkPhase / Math.PI);
+    } else this.lastStep = Math.floor(phase / Math.PI);
   }
 
   private lastLiftType: LiftType | undefined;
@@ -1520,8 +1528,13 @@ export class GameAudio {
   }
 
   private mainPlayer(): SongPlayer | null {
-    const s = this.music.find((q) => q.key && q.inside) ?? this.music.find((q) => q.key);
-    return s ? s.player : null;
+    let heard: SongPlayer | null = null;
+    for (const q of this.music) {
+      if (!q.key) continue;
+      if (q.inside) return q.player;
+      heard ??= q.player;
+    }
+    return heard;
   }
   musicBeat(): number {
     const p = this.mainPlayer();
@@ -1530,6 +1543,11 @@ export class GameAudio {
   musicBar(): number {
     const p = this.mainPlayer();
     return p ? p.barPos() : 0;
+  }
+  /** Beats a minute, four to a bar; 0 when nothing plays. */
+  musicBpm(): number {
+    const s = this.mainPlayer()?.song;
+    return s ? 240 / s.barLen : 0;
   }
   get nowPlaying(): {
     key: string;

@@ -1,3 +1,4 @@
+import { stepOutside } from "./doorstep";
 import { ITEMS } from "./items";
 import { BURN_S, carryOf, DRAGS, HAND_RING, noteHand } from "./carryState";
 export { BURN_S, carryOf, DRAGS, HAND_RING, noteHand };
@@ -307,7 +308,7 @@ function throwOut(s: SimState, w: SimWorld): void {
   const id = s.interior?.id ?? p.venueId;
   const iw = s.interior ? (w.interior?.(s.interior.id) ?? null) : null;
   const v = id ? w.features.venues.find((q) => q.id === id) : undefined;
-  if (iw) p.yaw = iw.door.yaw;
+  if (iw) stepOutside(p, iw.door, w);
   p.mode = "walk";
   p.venueId = null;
   p.vx = p.vy = p.vz = 0;

@@ -646,7 +646,8 @@ export class CrashFx {
       const doorX = c.x - rx * 1.25,
         doorZ = c.z - rz * 1.25;
       if (!q.r && !gone && q.t > 1.6 && Math.hypot(c.wreck!.vx, c.wreck!.vz) < 0.3) {
-        q.r = this.runners.add();
+        q.r = this.runners.add(c.look ?? undefined);
+        c.empty = true;
         q.x = doorX;
         q.z = doorZ;
         audio.play("door", { x: doorX, y: c.y + 1, z: doorZ }, { gain: 0.7 });
@@ -693,6 +694,7 @@ export class CrashFx {
       if ((back && !walking) || !c.active) {
         if (!gone && back) audio.play("door", { x: q.x, y: c.y + 1, z: q.z }, { gain: 0.6 });
         this.runners.remove(q.r);
+        c.empty = false;
         this.drivers.splice(i, 1);
       }
     }

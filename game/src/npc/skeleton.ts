@@ -1,15 +1,12 @@
 import * as THREE from "three";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { drawnMotion, type Motion } from "./body/motion";
+import { HIP_H } from "./legs";
 import { loc } from "./localMatrix";
 import type { Pose } from "./rig";
 import type { Look } from "./rigTypes";
 
-export const HIP_H = 0.92;
-export const HIP_X = 0.1;
-export const THIGH = 0.42;
-export const SHIN = 0.42;
-export const LEG = THIGH + SHIN;
+export { HIP_H, HIP_X, LEG, SHIN, THIGH } from "./legs";
 export const TORSO_Y = 0.05;
 export const SHOULDER_X = CHARACTER_BODY_ENABLED ? 0.165 : 0.2;
 export const SHOULDER_Y = CHARACTER_BODY_ENABLED ? 0.43 : 0.48;

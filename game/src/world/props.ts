@@ -5,6 +5,7 @@ import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
+import { flameMaterial, flameQuad, tickFlames } from "./flame";
 import { type ArtSquare, artMaterial, artModel, artValue } from "../art/hooks";
 import { litSpruces } from "./litSpruces";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
@@ -69,7 +70,7 @@ import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
 import { ParkingGroup } from "../render/parking";
 import { FAR_PROPS, type FarTier } from "./farTris";
-import type { KnockKind, TakeableKind } from "./propsTypes";
+import { OFF_MAP, type KnockKind, type TakeableKind } from "./propsTypes";
 export type { KnockKind, TakeableKind } from "./propsTypes";
 const PAD_DECK = 0.075;
 const BOOTH_HALF_M = 1.25;
@@ -92,6 +93,9 @@ const STEEL = C("#9aa1a8");
 const BLACK = C("#16181b");
 
 const WALKWAY_LANTERN_M = 7;
+const CAR_KINDS: ReadonlySet<TakeableKind> = new Set(["car", "van", "pickup", "mound"]);
+const CAR_IN_BAY_M = 1.5;
+const POST_TO_BAY_M = 3.6;
 const CAR_COLORS = [
   "#ececec",
   "#f2f2ee",
@@ -348,14 +352,6 @@ function torchProto(): Proto {
   return new Proto([
     { geo: cyl(0.025, 0.035, 1.3, 5, 0, 0.65, 0), color: C("#4a3020") },
     { geo: cyl(0.06, 0.04, 0.16, 6, 0, 1.34, 0), color: C("#1a1410") },
-  ]);
-}
-
-function flameProto(r: number, h: number): Proto {
-  return new Proto([
-    { geo: new THREE.ConeGeometry(r, h, 7, 1, true).translate(0, h / 2, 0), color: C("#c83c08") },
-    { geo: new THREE.ConeGeometry(r * 0.75, h * 0.8, 6, 1, true).rotateY(0.5).translate(r * 0.15, h * 0.4, 0), color: C("#e0640e") },
-    { geo: new THREE.ConeGeometry(r * 0.45, h * 0.5, 6, 1, true).translate(0, h * 0.25, 0), color: C("#ffc04a") },
   ]);
 }
 
@@ -843,8 +839,6 @@ export class Props {
   private pinMat!: THREE.MeshLambertMaterial;
   readonly slopeMaps: { x: number; z: number; yaw: number }[] = [];
   glowMat!: THREE.MeshBasicMaterial;
-  flameMat!: THREE.MeshBasicMaterial;
-  private flameTime = { value: 0 };
   private chunks: PropChunk[] = [];
   private xmasMat: THREE.PointsMaterial | null = null;
 
@@ -865,7 +859,9 @@ export class Props {
   private m = new THREE.Matrix4();
   private xmasPos: number[] = [];
   private xmasCol: number[] = [];
-  private lastPut: { b: MeshBuilder; v0: number; p: Proto; x: number; z: number; yaw: number; paint: THREE.Color | null } | null = null;
+  /** While set, what is put down is only numbered: it is not drawn, and its record lies far off the map. */
+  private leaveOut = false;
+  private lastPut: { b: MeshBuilder; v0: number; p: Proto; x: number; z: number; yaw: number; paint: THREE.Color | null; out: boolean } | null = null;
   private takeRecs: TakeableRec[] = [];
   private knockRecs: KnockRec[] = [];
   private knockPublic: Knockable[] | null = null;
@@ -957,15 +953,39 @@ export class Props {
     this.placeFellSkiRacks();
     for (const settle of this.afterDressing) settle();
     this.afterDressing.length = 0;
-    this.clearMarketBays();
+    this.clearEmptyBays();
+    this.standHeaterPosts();
     this.lightWalkways();
     this.build(g);
   }
 
-  private clearMarketBays(): void {
-    const kept = this.parkingBays.filter((b) => !inMarket(this.square, b.x, b.z));
+  /** A bay is ploughed only where a car stands; the others lie under the snow. */
+  private clearEmptyBays(): void {
+    const cars = this.takeRecs.filter((t) => CAR_KINDS.has(t.kind));
+    const kept = this.parkingBays.filter((b) => !inMarket(this.square, b.x, b.z) && cars.some((c) => Math.hypot(c.x - b.x, c.z - b.z) < CAR_IN_BAY_M));
     this.parkingBays.length = 0;
     this.parkingBays.push(...kept);
+  }
+
+  private readonly heaterPosts: { id: number; x: number; z: number; yaw: number }[] = [];
+  /** Numbered at once, but put up only when it is known which bays have a car. */
+  private dealHeaterPost(x: number, z: number, yaw: number): void {
+    const before = this.leaveOut;
+    this.leaveOut = true;
+    this.kBegin(x, z);
+    this.kEnd("heater", 0.15);
+    this.leaveOut = before;
+    this.heaterPosts.push({ id: this.knockRecs.length - 1, x, z, yaw });
+  }
+  private standHeaterPosts(): void {
+    for (const { id, x, z, yaw } of this.heaterPosts) {
+      if (!this.parkingBays.some((b) => Math.hypot(b.x - x, b.z - z) < POST_TO_BAY_M)) continue;
+      this.kBegin(x, z);
+      this.put(P.heaterPost, x, z, yaw);
+      this.kEnd("heater", 0.15);
+      this.knockRecs[id] = { ...this.knockRecs.pop()!, id };
+      this.count("heaterPosts");
+    }
   }
 
   readonly walkwayLanterns: [number, number][] = [];
@@ -1019,6 +1039,10 @@ export class Props {
       chimneys: this.town.chimneys,
       lamps: this.town.lamps,
       afterDressing: (settle) => this.afterDressing.push(settle),
+      heaterPost: (x, z, yaw) => this.dealHeaterPost(x, z, yaw),
+      leaveOut: (on) => {
+        this.leaveOut = on;
+      },
       parkingBays: this.parkingBays,
       square: this.square,
       keepOut: [],
@@ -1061,7 +1085,6 @@ export class Props {
         sledge: P.sledge,
         snowman: P.snowman,
         snowPile: P.snowPile,
-        heaterPost: heaterPostProto(),
         car: (kind, paint) => carProto(kind, paint),
       },
       cars: { colors: CAR_COLORS, styleW: STYLE_W, styleWHotel: STYLE_W_HOTEL, rental: RENTAL_COLORS, padDeck: PAD_DECK },
@@ -1074,14 +1097,14 @@ export class Props {
     const rec: TakeableRec = {
       id: reserved >= 0 ? reserved : this.takeRecs.length,
       kind,
-      x: lp.x,
-      z: lp.z,
+      x: lp.out ? OFF_MAP : lp.x,
+      z: lp.out ? OFF_MAP : lp.z,
       yaw: lp.yaw,
       color: "#" + (lp.paint ?? C("#c9ccd1")).getHexString(),
       rack,
       b: lp.b,
       v0: lp.v0,
-      vn: lp.p.pos.length / 3,
+      vn: lp.out ? 0 : lp.p.pos.length / 3,
       obs: hasObstacle ? this.q.obstacleCount : -1,
       hidden: false,
       saved: null,
@@ -1101,14 +1124,14 @@ export class Props {
       this.takeRecs.push({
         id: this.takeRecs.length,
         kind: it.board ? "board" : "skis",
-        x: lp.x + it.lx * c + 0.22 * s,
-        z: lp.z - it.lx * s + 0.22 * c,
+        x: lp.out ? OFF_MAP : lp.x + it.lx * c + 0.22 * s,
+        z: lp.out ? OFF_MAP : lp.z - it.lx * s + 0.22 * c,
         yaw: lp.yaw,
         color: it.color,
         rack,
         b: lp.b,
-        v0: lp.v0 + it.v0,
-        vn: it.vn,
+        v0: lp.out ? lp.v0 : lp.v0 + it.v0,
+        vn: lp.out ? 0 : it.vn,
         obs: -1,
         hidden: false,
         saved: null,
@@ -1172,10 +1195,11 @@ export class Props {
       const vn = b.count - v0;
       if (vn > 0) ranges.push({ b, v0, vn, saved: null });
     }
-    if (!ranges.length) return;
+    if (!ranges.length && !this.leaveOut) return;
+    const [x, z] = this.leaveOut ? [OFF_MAP, OFF_MAP] : [sn.x, sn.z];
     const obs: number[] = [];
     for (let i = sn.obs; i < this.q.obstacleCount; i++) obs.push(i);
-    this.knockRecs.push({ id: this.knockRecs.length, kind, x: sn.x, z: sn.z, y: this.y(sn.x, sn.z), r, hw, yaw, ranges, obs, down: false, lamp: -1 });
+    this.knockRecs.push({ id: this.knockRecs.length, kind, x, z, y: this.y(x, z), r, hw, yaw, ranges, obs, down: false, lamp: -1 });
   }
   private addLampKnockables(): void {
     const t = this.town;
@@ -1357,7 +1381,8 @@ export class Props {
   ): void {
     const s = opts.s ?? 1;
     const b = (opts.builder ?? this.solid).at(x, z);
-    this.lastPut = { b, v0: b.count, p, x, z, yaw, paint: opts.paint ?? null };
+    this.lastPut = { b, v0: b.count, p, x, z, yaw, paint: opts.paint ?? null, out: this.leaveOut };
+    if (this.leaveOut) return;
     b.add(p, place(x, this.y(x, z) + (opts.dy ?? 0), z, yaw, s, s, s, this.m), null, opts.paint ?? null, opts.extra);
   }
   private signQuad(
@@ -1539,7 +1564,9 @@ export class Props {
     registerPoleFlag({ kind: "station", x, y, z, yaw, L: w, H: h, u0: 0.02, poleR: 0.05, top: y + 0.8, base: y - 7.2, rect });
   }
   private flame(x: number, y: number, z: number, r: number, h: number, seed: number): void {
-    this.flameB.at(x, z).add(flameProto(r, h), place(x, y, z, seed * 6.28, 1, 1, 1, this.m), null, null, [x, y, z, seed]);
+    this.flameB
+      .at(x, z)
+      .add(new Proto([{ geo: flameQuad(r, h), color: C("#ffffff"), vertexColors: true }]), place(x, y, z, 0, 1, 1, 1, this.m), null, null, [x, y, z, seed]);
   }
   private fire(x: number, z: number, kind: "basket" | "candle" | "torch", seed: number, light = true): void {
     const g = this.y(x, z);
@@ -2311,7 +2338,6 @@ export class Props {
     }
     const nearHotel = (x: number, z: number) => hotels.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 70 * 70);
     const nearHub = (x: number, z: number) => hubs.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 75 * 75);
-    const post = heaterPostProto();
     const moved: { car: ParkedCar; bay: Bay; id: number; onLane: boolean; market: boolean }[] = [];
     const spare: Bay[] = [];
     const parked: number[] = [];
@@ -2382,10 +2408,7 @@ export class Props {
             const px = cx + nx * 2.75 + dx * 1.35,
               pz = cz + nz * 2.75 + dz * 1.35;
             if (!this.q.nearBuilding(px, pz, 0.3)) {
-              this.kBegin(px, pz);
-              this.put(post, px, pz, yaw + Math.PI);
-              this.kEnd("heater", 0.15);
-              this.count("heaterPosts");
+              this.dealHeaterPost(px, pz, yaw + Math.PI);
             }
           }
           const bay: Bay = { cx, cz, dx, dz, nx, nz, run };
@@ -2925,8 +2948,6 @@ export class Props {
     const flagDepth = flagDepthMaterial("world", { L: 1.8 });
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     this.glowMat = glowMat;
-    const flameMat = this.makeFlameMaterial();
-    this.flameMat = flameMat;
 
     const chunks = new Map<string, PropChunk>();
     const add = (set: Chunked, mat: THREE.Material, name: string, order = 0, range = FAR_RANGE, far?: readonly FarTier[]) => {
@@ -2959,7 +2980,7 @@ export class Props {
     add(this.flagB, flagMat, "prop-flags");
     for (const o of this.group.children) if (o.name === "prop-flags") hookFlagMesh(o as THREE.Mesh, flagDepth);
     add(this.glowB, glowMat, "prop-lights");
-    add(this.flameB, flameMat, "flames", 5);
+    add(this.flameB, flameMaterial(), "flames", 5);
     this.chunks = [...chunks.values()];
 
     this.addChristmasBulbs();
@@ -3002,43 +3023,6 @@ float bankNoise(vec2 p) {
     bankMat.customProgramCacheKey = () => "snowbanks-glow-2";
     artMaterial("snowPiles", bankMat);
     return bankMat;
-  }
-
-  private makeFlameMaterial(): THREE.MeshBasicMaterial {
-    const flameMat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      toneMapped: false,
-      transparent: true,
-      opacity: 0.8,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      forceSinglePass: true,
-    });
-    const time = this.flameTime;
-    flameMat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = time;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aExtra;\nuniform float uTime;").replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-{
-  // model matrix is identity (merged in world space): flicker around the flame base
-  vec3 b = aExtra.xyz;
-  float s = aExtra.w * 37.0;
-  vec3 d = transformed - b;
-  float h = max(d.y, 0.0);
-  float k = 1.0 + 0.22 * sin(uTime * 13.0 + s) + 0.12 * sin(uTime * 23.0 + s * 1.7);
-  d.y *= k;
-  d.x += h * h * 0.35 * sin(uTime * 7.0 + s + d.y * 4.0);
-  d.z += h * h * 0.35 * cos(uTime * 6.0 + s * 1.3 + d.y * 4.0);
-  d.xz *= 1.0 + 0.1 * sin(uTime * 17.0 + s * 2.1);
-  transformed = b + d;
-}`,
-      );
-    };
-    flameMat.customProgramCacheKey = () => "flame";
-    artMaterial("flames", flameMat);
-    return flameMat;
   }
 
   private addChristmasBulbs(): void {
@@ -3090,7 +3074,7 @@ float bankNoise(vec2 p) {
   }
 
   tick(dt: number): void {
-    this.flameTime.value += dt;
+    tickFlames(dt);
   }
 
   update(camera: THREE.Camera): void {
@@ -3110,6 +3094,7 @@ const P = {
   benchFur: benchProto(true),
   benchSnow: benchProto(false),
   bin: binProto(),
+  heaterPost: heaterPostProto(),
   molok: molokProto(),
   busShelter: busShelterProto(),
   bikeRack: bikeRackProto(),

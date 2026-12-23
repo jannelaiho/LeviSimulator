@@ -365,6 +365,7 @@ interface TimeOfDayParts {
 }
 
 function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
+  const byDay = artValue("lampsByDay", { ground: 0.35, near: 0.5 });
   return (hours) => {
     p.sky.setTimeOfDay(hours);
     p.pistes.updateWeather();
@@ -389,9 +390,9 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     setForestNight(p.forest, night);
     p.terrain.uniforms.uGlowMap.value = on > 0 ? p.glowMaps.mains : p.glowMaps.ownPower;
     p.villageLight?.setPower(p.terrain.uniforms.villageLight, on > 0);
-    p.terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * night;
+    p.terrain.uniforms.uGlowStrength.value = THREE.MathUtils.lerp(byDay.ground, 1.1, night);
     p.terrain.uniforms.uFloodStrength.value = 0.35 + 0.75 * night;
-    p.pool.strength = 0.5 + 0.5 * lit;
+    p.pool.strength = THREE.MathUtils.lerp(byDay.near, 1, lit);
     p.pool.villageNight = lit;
     p.pool.mains = on;
   };
@@ -486,7 +487,7 @@ function buildForestLayer(
   const dressing = new ForestDressing(hf, queries, forest, features);
   root.add(dressing.group);
   const roadside = new Roadside(hf, features, queries);
-  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms, place.snow);
+  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, town.snowFeet, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms, place.snow);
   root.add(wallDrifts.group);
   const bankField = scheduleSnowBanks(hf, [props.group, wallDrifts.group]);
   root.add(roadside.group);

@@ -3,19 +3,24 @@
 // node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone] [--date MM-DD] [--time HH:MM] [--seconds 5] [--at "square;front;summit;x/z"] [--headed]
 //   [--style painted|kunta|today] ("today" is no style) [--dpr 2] the screen's pixel ratio (a MacBook has 2); each stop reports the ratio and size drawn, which the tier limits
 //   --at also takes "ski" (or "ski:<piste id>") and, as the last stop, "drive" (or "drive:<road name>"): measured while moving, with the metres covered in movedM
+//   --seed 1 draws the same scene every run (offline, standing stops only), so two builds differ only by their code; its frames are 1/60 s of game time each, and --seconds counts 60 of them
+//   Each stop lists under "shaders" those built during it, the thing that asked for each and, once the measuring has begun, the length of that frame; on a ski run that is a fault (exit 1), except for shadows and phones
+//   --shaders leaves out the drawing, so that check works without a graphics card (frame times mean nothing then): --shaders --at ski --style kunta --seconds 45
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chromium, devices } from "playwright";
 import * as play from "./helpers/play.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
-import { GPU_ARGS, SOFTWARE, enterGame, neutralQuery, setClock, suppressDraws, waitTitle, watchErrors, webglRenderer, until } from "./lib.mjs";
+import { lateShaders, leaveOutDraws, watchShaders } from "./helpers/shaderWatch.mjs";
+import { enterSeeded, readSeed, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
+import { GPU_ARGS, SOFTWARE, enterGame, neutralQuery, realErrors, setClock, suppressDraws, waitTitle, watchErrors, webglRenderer, until } from "./lib.mjs";
 
 const a = process.argv.slice(2);
 const [base, out, label] = a;
 if (!base || !out || !label) {
   console.error(
-    "usage: node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier t] [--phone] [--date MM-DD] [--time HH:MM] [--seconds n] [--at stops] [--style id] [--dpr n] [--headed] [--software]",
+    "usage: node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier t] [--phone] [--date MM-DD] [--time HH:MM] [--seconds n] [--at stops] [--style id] [--dpr n] [--seed n] [--headed] [--software] [--shaders]",
   );
   process.exit(2);
 }
@@ -23,10 +28,13 @@ const opt = (k, d) => (a.includes(`--${k}`) ? a[a.indexOf(`--${k}`) + 1] : d);
 const has = (k) => a.includes(`--${k}`);
 const tier = opt("tier", "high");
 const phone = has("phone");
+const undrawn = has("shaders");
+const held = SOFTWARE && !undrawn;
 const seconds = Number(opt("seconds", 5));
 const stops = opt("at", "square;front")
   .split(";")
   .map((s) => s.trim());
+const seed = readSeed(has("seed") ? (opt("seed") ?? "") : null);
 const style = opt("style", "");
 const dpr = Number(opt("dpr", phone ? devices["iPhone 13 landscape"].deviceScaleFactor : 1));
 const MOVING = /^(ski|drive)(?::(.+))?$/;
@@ -40,7 +48,9 @@ const usageError = !(dpr > 0)
       ? `--at does not know "${unknownStop}": square, front, summit, x/z, ski or drive`
       : stops.slice(0, -1).some((s) => MOVING.exec(s)?.[1] === "drive")
         ? "drive must be the last stop: the player stays in the car"
-        : null;
+        : seed !== null && stops.some((s) => MOVING.test(s))
+          ? "--seed takes standing stops only: no two runs ski or drive the same line"
+          : null;
 if (usageError) {
   console.error(usageError);
   process.exit(2);
@@ -51,39 +61,51 @@ fs.mkdirSync(out, { recursive: true });
 const args = [...GPU_ARGS, "--enable-precise-memory-info", "--js-flags=--expose-gc", "--disable-gpu-vsync", "--disable-frame-rate-limit"];
 // --headed: some GPUs need a visible window to draw at full speed
 const browser = await chromium.launch({ args, channel: "chromium", headless: !has("headed") });
-const res = { label, tier, phone };
+const res = { label, tier, phone, ...(undrawn ? { undrawn } : {}), ...(seed === null ? {} : { seed }) };
 // every console message of the page, for a run that never gets far enough to report anything else
 const consoleLines = [];
 const PISTE = "piste33513164";
 const ROAD = "Leviraitti";
 const LEAST_SPEED = 2;
+// every seeded run measures the same frames; a software frame takes over a second, so there only a few
+const SEEDED_FRAMES = seed === null ? null : held ? 12 : Math.ceil(seconds * 60);
+
+const waitFor = seed === null ? until : untilSeeded;
 
 // on software WebGL nothing works while every frame is drawn, so frames are drawn only while a stop is measured
-const drawFrames = (page, on) => (SOFTWARE ? page.evaluate((n) => void (window.__e2eDraw = n), on ? 1e9 : 0) : null);
+const drawFrames = (page, on) => (held ? page.evaluate((n) => void (window.__e2eDraw = n), on ? 1e9 : 0) : null);
 
 async function picture(page, file) {
-  if (SOFTWARE) {
-    await page.evaluate(() => void (window.__e2eDraw = 2));
+  if (undrawn) return;
+  if (held) {
+    await page.evaluate(() => {
+      window.__e2eDraw = 2;
+      void window.__seed?.run(2);
+    });
     await until(page, () => window.__e2eDraw === 0, null, 30000);
   }
   await page.screenshot({ path: file });
 }
 
-// runs in the page: the frame times of the next `ms`, and how far the player went in them
-const sampleFrames = (ms) =>
+// runs in the page: the frame times of the next `ms`, or of `count` frames, and how far the player went in them
+const sampleFrames = ({ ms, count }) =>
   new Promise((done, fail) => {
+    const realNow = window.__seed?.realNow ?? (() => performance.now());
     const L = window.__levi;
     const mover = () => L.state.drive?.vehicles.find((v) => v.id === L.state.drive.current) ?? L.state.player;
     const dt = [];
     let last = null;
     let moved = 0;
     let { x, z } = mover();
-    const t0 = performance.now();
+    const t0 = realNow();
     window.__benchDrew = false;
+    const built = window.__shadersBuilt;
+    let seen = built.length;
     const f = () => {
-      const n = performance.now();
+      const n = realNow();
       if (window.__benchDrew) {
         if (last !== null) dt.push(n - last);
+        for (; seen < built.length; seen++) built[seen].frameMs = +(n - (last ?? t0)).toFixed(1);
         last = n;
         window.__benchDrew = false;
         const m = mover();
@@ -92,7 +114,8 @@ const sampleFrames = (ms) =>
         z = m.z;
       }
       if (n - t0 > ms + 60000 && !dt.length) return fail(new Error("the game drew no frames"));
-      if (n - t0 < ms || !dt.length) return requestAnimationFrame(f);
+      if (count ? dt.length < count : n - t0 < ms || !dt.length) return requestAnimationFrame(f);
+      window.__seed?.pause();
       dt.sort((x, y) => x - y);
       const r = L.renderer.info.render;
       const canvas = L.renderer.domElement;
@@ -111,13 +134,17 @@ const sampleFrames = (ms) =>
       });
     };
     requestAnimationFrame(f);
+    void window.__seed?.run(Number.POSITIVE_INFINITY);
   });
 
 async function measure(page) {
   const before = os.loadavg()[0];
-  const { seconds: took, ...perf } = await page.evaluate(sampleFrames, seconds * 1000);
+  const { seconds: took, ...perf } = await page.evaluate(sampleFrames, { ms: seconds * 1000, count: SEEDED_FRAMES });
   return { took, perf: { loadAvg: +Math.max(before, os.loadavg()[0]).toFixed(1), ...perf } };
 }
+
+const forgetShaders = (page) => page.evaluate(() => void (window.__shadersBuilt.length = 0));
+const shadersBuilt = (page) => page.evaluate(() => window.__shadersBuilt);
 
 async function startMoving(page, kind, id) {
   if (kind === "ski") {
@@ -139,6 +166,7 @@ async function startMoving(page, kind, id) {
 async function measureMoving(page, kind, id, shot) {
   const go = await startMoving(page, kind, id);
   await page.evaluate(() => void (window.__benchDone = false));
+  await forgetShaders(page);
   const trip = go({ max: seconds + 240, cond: () => window.__benchDone });
   const work = async () => {
     const fast = () => {
@@ -165,10 +193,11 @@ async function measureMoving(page, kind, id, shot) {
   }
   const { took, perf } = measured;
   const { falls } = await trip;
+  const shaders = await shadersBuilt(page);
   // slow software frames also slow the game down, so there any movement will do
   if (perf.movedM < (SOFTWARE ? 0.5 : LEAST_SPEED * took)) throw new Error(`${kind}: the player moved only ${perf.movedM} m in ${took.toFixed(1)} s`);
   await picture(page, shot);
-  return { ...perf, falls };
+  return { ...perf, falls, shaders };
 }
 
 const usedStyle = (page) => page.evaluate(() => document.documentElement.dataset.art ?? "today");
@@ -195,10 +224,12 @@ try {
   page.on("pageerror", (e) => consoleLines.push(`pageerror: ${String(e).slice(0, 300)}`));
   page.setDefaultTimeout(180000);
   res.gpu = await webglRenderer(page);
-  if (/swiftshader|llvmpipe|softpipe|basic render|software|no webgl|unknown/i.test(res.gpu) && !has("software"))
+  if (/swiftshader|llvmpipe|softpipe|basic render|software|no webgl|unknown/i.test(res.gpu) && !has("software") && !undrawn)
     throw new Error(`no real graphics card (${res.gpu}): frame times would mean nothing. --software runs anyway, for memory and pictures`);
   if (SOFTWARE) await page.addInitScript(fakePointerLock);
-  await suppressDraws(page);
+  if (undrawn) await page.addInitScript(leaveOutDraws);
+  else await suppressDraws(page);
+  if (seed !== null) await seedPage(page, seed);
   const date = opt("date", "");
   // with --date the season runs live; without it the neutral season keeps runs comparable
   const q = `&noairport${date ? "&season=live" : ""}`;
@@ -210,7 +241,8 @@ try {
   res.screenRatio = await page.evaluate(() => devicePixelRatio);
   const heap = () => page.evaluate(() => (globalThis.gc?.(), Math.round(performance.memory.usedJSHeapSize / 1048576)));
   res.titleHeapMB = await heap();
-  await enterGame(page);
+  if (seed === null) await enterGame(page);
+  else if (!(await enterSeeded(page, { phone }))) throw new Error("the HUD never came up");
   res.inGameMs = Date.now() - t0;
   if (date) await page.evaluate((d) => window.__leviSeason.setDate(d), date);
   await page.evaluate(() => (window.__leviWeather.force = { snow: 0, cloud: 0 }));
@@ -224,7 +256,9 @@ try {
       return render(s, c);
     };
   });
+  await page.evaluate(watchShaders);
   res.stops = [];
+  const late = [];
   const home = await page.evaluate(() => {
     const { dist, pitch, autoFollow } = window.__levi.rig;
     return { dist, pitch, autoFollow };
@@ -234,7 +268,10 @@ try {
     const [, moving, id] = MOVING.exec(s) ?? [];
     if (moving) {
       await page.evaluate((home) => Object.assign(window.__levi.rig, home), home);
-      res.stops.push({ where: s, shot, ...(await measureMoving(page, moving, id, shot)) });
+      const measured = await measureMoving(page, moving, id, shot);
+      res.stops.push({ where: s, ...(undrawn ? {} : { shot }), ...measured });
+      // phones build nothing ahead, and neither does a run that holds its frames back
+      if (moving === "ski" && !phone && !held) late.push(...lateShaders(measured.shaders));
       if (moving === "ski") await play.wearSkis(page, false);
       await checkStyle(page);
       continue;
@@ -252,7 +289,7 @@ try {
       return w.split("/").map(Number);
     }, where);
     await page.evaluate(([x, z, yaw]) => window.__levi.commands.push({ type: "teleport", x, z, yaw }), [p[0], p[1], Number(yaw)]);
-    await until(page, ([x, z]) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, p, 15000);
+    await waitFor(page, ([x, z]) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, p, 15000);
     await page.evaluate(
       ([yaw, dist, pitch]) => {
         const r = window.__levi.rig;
@@ -261,16 +298,27 @@ try {
       },
       [Number(yaw), Number(dist), Number(pitch)],
     );
-    await page.waitForTimeout(3000);
+    if (seed === null) await page.waitForTimeout(3000);
+    else {
+      await page.evaluate(() => window.__seed.run(180));
+      await settleShade(page);
+    }
+    await forgetShaders(page);
     await drawFrames(page, true);
     const { movedM, ...perf } = (await measure(page)).perf;
     await drawFrames(page, false);
+    const shaders = await shadersBuilt(page);
     await picture(page, shot);
-    res.stops.push({ where, shot, ...perf });
+    res.stops.push({ where, ...(undrawn ? {} : { shot }), ...perf, shaders });
     await checkStyle(page);
   }
   res.gameHeapMB = await heap();
-  res.errors = page.errors.slice(0, 8).map((e) => e.slice(0, 240));
+  if (late.length) {
+    res.error = `built during the ski run, not ahead of it: ${late.map((b) => `${b.material} for ${b.thing}`).join("; ")}`;
+    process.exitCode = 1;
+  }
+  // a seeded run is offline, so its API calls fail with 502
+  res.errors = (seed === null ? page.errors : realErrors(page, /the server responded with a status of 502/)).slice(0, 8).map((e) => e.slice(0, 240));
 } catch (e) {
   res.error = String(e).split("\n")[0].slice(0, 300);
   process.exitCode = 1;

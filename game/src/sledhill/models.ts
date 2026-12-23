@@ -1,5 +1,6 @@
 import { boardGeometry } from "../world/signFace";
 import * as THREE from "three";
+import { flameMesh } from "../world/flame";
 import type { World } from "../types";
 import { haloPoints } from "../world/lights";
 import {
@@ -215,12 +216,9 @@ export function hutRoofGeos(): { boards: THREE.BufferGeometry[]; snow: THREE.Buf
 export class HillView {
   readonly group = new THREE.Group();
   private trap: ReturnType<typeof textTexture>;
-  private flame: THREE.Mesh;
-  private flameLight: THREE.Mesh;
   private carpetTex: THREE.CanvasTexture;
   private nightMats: THREE.MeshBasicMaterial[] = [];
   private floodHead: THREE.MeshBasicMaterial;
-  private time = 0;
 
   constructor(world: World) {
     this.group.name = "sledhill";
@@ -449,7 +447,7 @@ export class HillView {
       const c = at(FIRE.s, FIRE.u);
       const g = new THREE.Group();
       g.position.copy(c);
-      const stone = fixed("#5b5f66");
+      const stone = fixed("#77716b");
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2;
         const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.17), stone);
@@ -463,11 +461,9 @@ export class HillView {
         l.position.y = 0.1;
         g.add(l);
       }
-      const flameMat = artMaterial("sparks", new THREE.MeshBasicMaterial({ color: "#ffb347", transparent: true, opacity: 0.9, toneMapped: false }));
-      this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 7).translate(0, 0.55, 0), flameMat);
-      const innerMat = artMaterial("sparks", new THREE.MeshBasicMaterial({ color: "#fff3b0", transparent: true, opacity: 0.9, toneMapped: false }));
-      this.flameLight = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 6).translate(0, 0.4, 0), innerMat);
-      g.add(this.flame, this.flameLight);
+      const flame = flameMesh(0.28, 0.9, 0.6);
+      flame.position.y = 0.1;
+      g.add(flame);
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * Math.PI * 2 + 0.4;
         const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.8, 8).rotateZ(Math.PI / 2), log);
@@ -586,12 +582,7 @@ export class HillView {
   }
 
   update(dt: number, carpetOn: boolean): void {
-    this.time += dt;
     if (carpetOn) this.carpetTex.offset.y = (this.carpetTex.offset.y - (dt * CARPET.speed) / 1.2) % 1;
-    const f = 1 + Math.sin(this.time * 11) * 0.12 + Math.sin(this.time * 17.3) * 0.08;
-    this.flame.scale.set(1, f, 1);
-    this.flameLight.scale.set(1, 2 - f, 1);
-    this.flame.rotation.y += dt * 2;
   }
 }
 

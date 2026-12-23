@@ -8,6 +8,7 @@ import { registerAction } from "../player/actions";
 import {
   tKeyAction,
   needsLink,
+  VOICE_CONNECT_M,
   onOffer,
   ON_MIN_MS,
   filterSdp,
@@ -35,7 +36,6 @@ import { CallManager, type PhoneLike } from "./calls";
 import type { CallVideo } from "./video";
 import { SPEAK_LEVEL, newOnsetState, openMicStep } from "./speaking";
 import { TalkIcons } from "./talkIcon";
-import { voiceMutesKey } from "./mutes";
 import { LinkTurns } from "./linkTurns";
 import { MicLease } from "./micLease";
 import type { VoiceMode } from "./indexTypes";
@@ -68,6 +68,7 @@ interface Settings {
 const KEY = "levi.voice";
 const OFFER_TIMEOUT_MS = 12_000;
 const GATHER_MS = 4000;
+const HEARD_MS = 500;
 const VOICE_FRAME_MS = 28;
 /** the server ignores a second announcement within ON_MIN_MS and would never send the list of who has voice on */
 const ANNOUNCE_GAP_MS = ON_MIN_MS + 300;
@@ -142,8 +143,6 @@ export class VoiceSystem {
   readonly voiceOn = new Set<number>();
   private screenCap = new Set<number>();
   readonly peers = new Map<number, Peer>();
-  private mutes = new Set<string>();
-  private mutesFor = "";
   private ice: RTCIceServer[] | null = null;
   private iceExp = 0;
   private iceAsked = 0;
@@ -208,6 +207,7 @@ export class VoiceSystem {
     });
     this.ui = mountVoiceUi(this);
     this.calls = new CallManager(this, () => o.phone?.() ?? null, o.profileId, o.video ?? null);
+    o.net.onMute((id, on) => this.onMute(id, on));
     this.bindKeys();
     document.addEventListener("visibilitychange", () => this.onVisibility());
     addEventListener("pagehide", () => this.disable(true));
@@ -219,7 +219,7 @@ export class VoiceSystem {
       label: (s) => {
         const t = this.facing(s);
         if (!t) return null;
-        return this.isMuted(t.id) ? null : `Mute ${t.nick}'s voice`;
+        return this.isMuted(t.id) ? null : `Mute ${t.nick}`;
       },
       run: (s) => {
         const t = this.facing(s);
@@ -364,6 +364,22 @@ export class VoiceSystem {
   linkNow(id: number): void {
     this.backoff.delete(id);
   }
+  private heardAt = -1e9;
+  private heardNow = false;
+  /** whether somebody would hear the player: in a call, or near enough with their voice on */
+  get heard(): boolean {
+    const now = performance.now();
+    if (now - this.heardAt < HEARD_MS) return this.heardNow;
+    this.heardAt = now;
+    this.heardNow = this.calls.livePeers.size > 0;
+    const st = this.o.getState();
+    for (const id of this.voiceOn) {
+      if (this.heardNow) break;
+      const c = this.isMuted(id) ? null : this.cand(st, id);
+      this.heardNow = !!c && c.same && c.d <= VOICE_CONNECT_M;
+    }
+    return this.heardNow;
+  }
   get handsBusy(): boolean {
     const s = this.o.getState();
     return !s.interior && (s.player.mode === "drive" || s.player.mode === "ski");
@@ -439,19 +455,16 @@ export class VoiceSystem {
   }
 
   isMuted(id: number): boolean {
-    const r = this.o.net.remotes.map.get(id);
-    return !!r && this.loadMutes().has(r.nick.toLowerCase());
+    return this.o.net.isMuted(id);
   }
   setMuted(id: number, on: boolean): void {
-    const r = this.o.net.remotes.map.get(id);
-    if (!r) return;
-    const m = this.loadMutes();
-    if (on) m.add(r.nick.toLowerCase());
-    else m.delete(r.nick.toLowerCase());
-    try {
-      localStorage.setItem(this.mutesKey(), JSON.stringify([...m]));
-    } catch {}
-    if (on) this.drop(id, true);
+    this.o.net.setMuted(id, on);
+  }
+  private onMute(id: number, on: boolean): void {
+    if (on) {
+      this.drop(id, true);
+      this.calls.part(id);
+    }
     this.ui.refresh();
   }
 
@@ -1141,22 +1154,6 @@ export class VoiceSystem {
     return best;
   }
 
-  private mutesKey(): string {
-    return voiceMutesKey(this.o.profileId());
-  }
-  private loadMutes(): Set<string> {
-    const k = this.mutesKey();
-    if (k !== this.mutesFor) {
-      this.mutesFor = k;
-      try {
-        this.mutes = new Set((JSON.parse(localStorage.getItem(k) ?? "[]") as unknown[]).filter((x): x is string => typeof x === "string"));
-      } catch {
-        this.mutes = new Set();
-      }
-    }
-    return this.mutes;
-  }
-
   private save(): void {
     try {
       localStorage.setItem(KEY, JSON.stringify(this.settings));
@@ -1168,6 +1165,7 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   const v = new VoiceSystem(o);
   voiceApi.setTalking = (on) => v.setTalking(on);
   voiceApi.available = () => v.available() && v.canTalk;
+  voiceApi.heard = () => v.heard;
   voiceApi.talkPill = () => v.talkPill;
   voiceApi.touchTalking = () => v.touchHeld;
   voiceApi.inOpenMeeting = () => v.meetOpenHere;

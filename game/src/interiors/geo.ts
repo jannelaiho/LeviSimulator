@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { paintLines } from "../world/signFace";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { surfaceAttributes, type Finish } from "./surfaces";
 
@@ -245,9 +246,7 @@ export function menuTexture(title: string, lines: [string, string][]): THREE.Can
   g.lineWidth = 14;
   g.strokeRect(0, 0, 512, 256);
   g.fillStyle = "#f4f0e0";
-  g.font = 'bold 34px "Comic Sans MS", "Trebuchet MS", sans-serif';
-  g.textAlign = "center";
-  g.fillText(title, 256, 46);
+  paintLines(g, { x: 26, y: 10, w: 460, h: 54 }, [{ text: title, px: 34, color: "#f4f0e0", bold: true }], '"Comic Sans MS", "Trebuchet MS", sans-serif');
   g.font = '22px "Comic Sans MS", "Trebuchet MS", sans-serif';
   lines.slice(0, 6).forEach(([a, b], i) => {
     const y = 86 + i * 30;
@@ -384,8 +383,8 @@ export class LedWall {
     this.texture = tex(c);
     this.texture.magFilter = THREE.NearestFilter;
   }
-  update(dt: number, beat: number): void {
-    this.t += dt;
+  update(dt: number, t: number, beat: number): void {
+    this.t = t;
     this.acc += dt;
     if (this.acc < 1 / 15) return;
     this.acc = 0;

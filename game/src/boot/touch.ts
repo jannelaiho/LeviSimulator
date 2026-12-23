@@ -7,6 +7,11 @@ import { askedCardOpen } from "../ui/popCard";
 import type { Game } from "./game";
 import { filmPlaying } from "../cutscene/holdSkip";
 import { overlayOpen } from "./overlays";
+import { currentVehicle } from "../sim/vehicle";
+import type { SimState } from "../sim";
+
+const speedOf = (s: SimState): number =>
+  s.player.mode === "drive" ? (currentVehicle(s)?.speed ?? s.drive?.ride?.speed ?? 0) : s.player.mode === "ski" ? s.player.speed : 0;
 
 export const mountTouch = (g: Game): TouchControls | null => {
   if (!TOUCH) return null;
@@ -38,6 +43,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
       gun: !!host.get("crime").guns.drawn(),
       mode: g.run.state.player.mode,
       passenger: g.run.state.player.mode === "drive" && !g.drive.driving(g.run.state),
+      speed: speedOf(g.run.state),
       skisWorn: g.run.state.player.mode === "ski" && !g.run.state.player.butt && !brawl.down && !g.run.state.blackout,
       shotski: !!g.run.state.shotski?.run,
       xc: g.run.state.player.mode === "ski" && !!g.run.state.stats.xcSkis && !g.run.state.player.butt,

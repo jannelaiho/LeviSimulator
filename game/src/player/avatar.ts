@@ -39,7 +39,7 @@ import { jumpLevel } from "../sim/jumpCharge";
 import { buskPose, peePose } from "./emotes";
 import { benchPose } from "./sit";
 import { NUM_KEYS, ROOT_KEYS } from "./poseKeys";
-import { kickSledPose, sledRidePose } from "./ridePose";
+import { carRidePose, kickSledPose, sledRidePose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import { isHotTubSeat } from "../world/seats";
 import type { GrabKind } from "../sim/tricks";
@@ -105,6 +105,7 @@ export class Avatar {
   private tuckAmt = 0;
   private grabAmt = 0;
   private drawYaw = 0;
+  turnLag = 0;
   private prevMode = "";
   private equipmentT = 1;
   private equipmentOn = false;
@@ -268,7 +269,7 @@ export class Avatar {
     hp.heldL = ht.heldL;
     hp.heldTilt = ht.heldTilt;
 
-    let yaw = p.yaw;
+    let yaw = p.yaw + this.turnLag;
     if (this.board && !p.butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && liftType && liftType !== "chair_lift" && liftType !== "gondola" && liftType !== "other");
       if (equipmentActive) yaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
@@ -358,17 +359,16 @@ export class Avatar {
       this.liftPose(t, st, liftType, slopePitch, time);
       rate = 10;
     } else if (mode === "drive" && this.rideRole === 1 && this.rideKind !== "snowmobile") {
-      seatedPose(t, time, 0.9, false);
-      t.crouch = 0.5;
+      if (this.rideKind === "kicksled") {
+        seatedPose(t, time, 0.9, false);
+        t.crouch = 0.5;
+      } else carRidePose(t, time, 0.9, false);
       rate = 10;
     } else if (mode === "drive" && this.rideRole === 0 && (this.rideKind === "car" || this.rideKind === "taxi" || this.rideKind === "pickup")) {
-      seatedPose(t, time, 0.9, false);
-      t.crouch = 0.5;
-      t.shL = t.shR = 0.45;
-      t.elbowL = t.elbowR = 1.7;
+      carRidePose(t, time, 0.9, true);
       rate = 10;
     } else if (mode === "drive" && this.rideKind === "kicksled") {
-      kickSledPose(t, this.rideSpeed || p.speed, time);
+      kickSledPose(t, this.rideSpeed || p.speed, time, this.look.scale, this.look.bulk);
       rate = 10;
     } else if (mode === "drive") {
       sledRidePose(t, { role: this.rideRole, scale: this.look.scale, bulk: this.look.bulk, speed: this.rideSpeed, steer: this.rideSteer, time });

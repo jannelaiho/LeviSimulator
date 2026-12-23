@@ -2,8 +2,9 @@ import * as THREE from "three";
 import type { TouchCtx } from "./touchTypes";
 import { PHONE } from "./device";
 import { tagText } from "./tagText";
-import { toggleRadio } from "../radio/api";
 import { voiceApi } from "../voice/flag";
+import { isMoving } from "./hudQuiet";
+import { type BtnIcon, setPicture } from "./touchIcons";
 import { spreadTags, type TagSpot } from "./tagSpots";
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
@@ -67,7 +68,10 @@ export function modeOf(c: TouchCtx): TMode {
 
 export const DANGER = /^(jump off|bail out|give up|abandon|quit|steal\b|.*\banyway$|leave the vip)/i;
 const LEAVE = /^<b>E<\/b>: (?:get|bail|jump) out\b(?!.*<b>Hold E<\/b>)/i;
-export const driveActionOf = (prompt: string): "exit" | "context" | "none" => (LEAVE.test(prompt) ? "exit" : prompt ? "context" : "none");
+const BAIL = /^<b>E<\/b>: (bail|jump) out\b/i;
+/** "bail": leaving at speed. It has no button of its own, so a thumb cannot hit it by mistake; the Menu list offers it. */
+export const driveActionOf = (prompt: string): "exit" | "bail" | "context" | "none" =>
+  LEAVE.test(prompt) ? (BAIL.test(prompt) ? "bail" : "exit") : prompt ? "context" : "none";
 export const CONFIRM_MS = 600;
 
 const S = String.raw;
@@ -90,20 +94,29 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .tc-g{right:calc(232px*var(--u));bottom:calc(104px*var(--u))}
 .tc .b.tc-emo{right:calc(214px*var(--u));bottom:22px}
 /* compact USE (driving, gun drawn): a pill above the cluster */
-/* The action above the driving dock is context-sensitive: exit actions stay quiet; a useful nearby action earns focus. */
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(126px*var(--u));height:44px;border-radius:12px;padding:0 10px;opacity:.92}
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e:not(.dn){background:var(--plate);color:var(--paper)}
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e .t{font-size:11px;line-height:1.05;-webkit-line-clamp:2}
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e .h{display:none}
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger{width:calc(152px*var(--u));box-shadow:inset 0 0 0 1px var(--bad,#d9503f)}
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger .h{display:block;font-size:11px}
-.tc[data-m=drive][data-drive-action=context] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(168px*var(--u));height:50px;border-radius:14px;background:var(--sign);color:var(--ink);opacity:1}
-.tc[data-m=drive][data-drive-action=context] .b.tc-e .t{font-size:13px;line-height:1.1;-webkit-line-clamp:2}
-.tc[data-m=drive][data-drive-action=context] .b.tc-e .h{display:block}
-/* small phones: a message of several lines ends above the exit button */
-@media (max-width:720px) and (max-height:400px){.tc[data-m=drive][data-drive-action] .b.tc-e{bottom:161px}}
-@media (min-width:721px) and (max-height:360px){html.phone .tc[data-m=drive][data-drive-action] .b.tc-e{bottom:168px}html.phone .tc[data-m=drive] .b.x3.gas{height:142px!important}}
-@media (max-width:620px){.tc[data-m=drive] .b.x3.gas{height:114px!important}.tc[data-m=drive][data-drive-action] .b.tc-e{bottom:138px}}
+/* Driving: buttons are drawn small, so the road shows. The invisible ::after around each keeps what a thumb can hit large;
+   the areas meet between two buttons and never overlap. */
+.tc[data-m=drive]{--big:max(44px,calc(52px*var(--u)));--row:calc(18px + var(--big) + 14px);--col:calc(var(--big) + 28px)}
+.tc[data-m=drive] .b:is(.tc-e,.tc-h,.hb){width:44px;height:44px!important;padding:0;border:2px solid transparent;border-radius:50%;background-clip:padding-box;justify-content:center}
+.tc[data-m=drive] .b:is(.tc-e,.tc-h,.hb) .ic{width:20px;height:20px}
+.tc[data-m=drive] .b:is(.gas,.brk){bottom:18px;width:var(--big);height:var(--big)!important;padding:0;border-radius:50%;font:600 12px/1 var(--f-body);letter-spacing:0;text-transform:none}
+.tc[data-m=drive] .b:is(.tc-e,.tc-h,.hb,.gas,.brk)::after{content:"";position:absolute;inset:-6px}
+.tc[data-m=drive] .b.gas{right:18px;background:var(--sign);color:var(--ink)}
+.tc[data-m=drive] .b.gas.dn{background:var(--paper)}
+.tc[data-m=drive] .b.gas::after{inset:-26px -18px -18px -14px}
+.tc[data-m=drive] .b.brk{right:calc(18px + var(--col))}
+.tc[data-m=drive] .b.brk::after{inset:-12px -14px -18px}
+.tc[data-m=drive] .b.hb{right:calc(18px + var(--col) + (var(--big) - 44px)/2);bottom:var(--row)}
+.tc[data-m=drive] .b.hb::after{inset:-10px -10px 0}
+.tc[data-m=drive] .b.tc-h{right:calc(18px + 2*var(--col));bottom:18px}
+.tc[data-m=drive] .b.tc-h::after{inset:-14px -6px -18px -14px}
+.tc[data-m=drive] .tc-h .cap{display:none}
+.tc[data-m=drive] .b.tc-e{right:calc(18px + (var(--big) - 44px)/2);bottom:calc(var(--row) + 20px)}
+.tc[data-m=drive] .b.tc-e .t{font-size:13px;line-height:1.1}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e:not(.dn){background-color:var(--plate);color:var(--paper)}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e .tx,.tc[data-m=drive][data-drive-action=bail] .b.tc-e{display:none!important}
+.tc[data-m=drive][data-drive-action=context] .b.tc-e{bottom:calc(var(--row) + 60px);width:auto;max-width:176px;padding:0 12px;border-radius:22px;justify-content:flex-start}
+.tc[data-m=drive][data-drive-action=context] .b.tc-e .t{-webkit-line-clamp:2}
 .tc[data-m=gun] .b.tc-e{right:16px;bottom:calc(178px*var(--u));width:calc(150px*var(--u));height:48px;border-radius:24px}
 .tc[data-m=gun] .b.tc-e .h{display:none}
 .tc[data-m=gun] .b.tc-e .t{font-size:13px}
@@ -119,68 +132,31 @@ html.phone:has(.tc[data-m=gun]) .fg-sheet{left:auto;right:calc(220px + env(safe-
 /* what each mode does not use */
 .tc:is([data-m=ski],[data-m=seated],[data-m=lift],[data-m=mount],[data-m=husky],[data-m=sleigh],[data-m=derby],[data-m=conga],[data-m=shotski],[data-m=drive],[data-m=gun],[data-m=crashed]) :is(.tc-f,.tc-emo,.tc-g){display:none!important}
 .tc:is([data-m=seated],[data-m=sleigh],[data-m=derby],[data-m=drive],[data-m=gun],[data-m=crashed]) .tc-jump{display:none!important} /* mount keeps JUMP (the reindeer jumps) */
-.tc[data-m=mount] .tc-jump{right:16px;bottom:calc(176px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important} /* above GALLOP */
 .tc:is([data-m=derby],[data-m=conga],[data-m=crashed]) .tc-h{display:none!important}
-.tc[data-m=gun] .b.tc-h{right:26px;bottom:calc(112px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))}
-.tc[data-m=gun] .tc-h .cap{font-size:11px}
-.tc[data-m=drive] .b.tc-h{right:calc(232px*var(--u));bottom:calc(26px*var(--u));width:calc(58px*var(--u));height:calc(58px*var(--u));border-radius:16px}
-.tc[data-m=drive] .tc-h .cap{font-size:11px}
 /* ---- extra buttons (only in their mode) */
 .tc .x3{display:none}
 .tc .b.x3{}
 .tc[data-m=drive] .x3.drv,.tc[data-m=gun] .x3.gun.on,.tc[data-m=mount] .x3.mnt,.tc[data-m=derby] .x3.dby{display:flex}
 .tc.tc-passenger[data-m=drive] .x3.drv:is(.gas,.brk,.hb){display:none}
-/* Driving dock: throttle is the only bright, tall target; braking and utilities form a quiet companion column. */
-.tc .b.x3.pedal{border-radius:16px;flex-direction:column;gap:4px;font-size:15px}
-.tc .b.x3.pedal small{font:500 11px/1 var(--f-body);text-transform:none;letter-spacing:0;opacity:.72}
-.tc .b.x3.gas{right:18px;bottom:18px;width:calc(92px*var(--u));height:calc(150px*var(--u))!important;background:var(--sign);color:var(--ink);box-shadow:0 3px 12px rgba(0,0,0,.24)}
-.tc .b.x3.gas.dn{background:var(--paper)}
-.tc .b.x3.brk{right:calc(122px*var(--u));bottom:18px;width:calc(98px*var(--u));height:calc(72px*var(--u))!important;border-radius:16px}
-.tc .b.x3.rad{left:var(--tl-x,16px);top:var(--tl-b,64px);width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;flex-direction:column;gap:2px;padding:2px 0 0}
-.tc .b.x3.rad small{font:500 11px/1 var(--f-body);text-transform:none;opacity:.75}
-.tc .b.x3.rad.hide{display:none!important}
 /* Walking stays quiet. Combat controls appear only during an active exchange. */
 .tc:is([data-m=foot],[data-m=ski]).tc-combat .x3.ft{display:flex}
-.tc[data-m=foot].tc-combat .b.x3.grd{font-size:11px}
 html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and the other mode buttons step aside like HIT / JUMP do */
-.tc .b.x3.kick{right:calc(150px*var(--u));bottom:calc(162px*var(--u));width:calc(54px*var(--u));height:calc(54px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
-.tc .b.x3.grd{right:calc(22px*var(--u));bottom:calc(168px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
 .tc .b.x3.grd.dn{background:var(--paper);color:var(--ink)}
-.tc .x3.talk.on{display:flex} /* voice: hold to talk, top-left (under RADIO in a car) */
+.tc .x3.talk.on{display:flex} /* voice: hold to talk, top-left */
 .tc .b.x3.talk{left:var(--tl-x,16px);top:var(--tl-b,64px);width:calc(64px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;flex-direction:column;gap:2px;padding:2px 0 0}
-.tc .b.x3.talk small{font:500 11px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.talk.dn{background:var(--sign);color:var(--ink)}
-.tc[data-m=drive] .b.x3.talk{top:calc(var(--tl-b,64px) + 8px + 52px*var(--u))}
-.tc .b.x3.hb{right:calc(122px*var(--u));bottom:calc(100px*var(--u));width:calc(98px*var(--u));height:max(44px,calc(44px*var(--u)))!important;border-radius:14px;font-size:11px;padding:2px 0 0}  /* 44 px: the smallest target a thumb hits reliably, also on 667-wide phones */
-.tc .b.x3.fire{right:16px;bottom:16px;width:calc(84px*var(--u));height:calc(84px*var(--u))!important;border-radius:50%;background:var(--sign);color:var(--ink);font-size:17px;padding:3px 0 0}
+.tc .b.x3.fire{background:var(--sign);color:var(--ink)}
 .tc .b.x3.fire.dn{background:var(--paper)}
-.tc .b.x3.aim{right:calc(112px*var(--u));bottom:22px;width:calc(62px*var(--u));height:calc(62px*var(--u))!important;border-radius:50%;padding:3px 0 0}
 .tc .b.x3.aim.lit{background:var(--paper);color:var(--ink)}
-.tc .b.x3.rld{right:calc(96px*var(--u));bottom:calc(100px*var(--u));width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;padding:3px 6px 0}
-.tc .b.x3.hol{right:calc(160px*var(--u));bottom:calc(100px*var(--u));width:calc(66px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;letter-spacing:0;padding:3px 0 0}
-.tc .b.x3.scp{right:calc(160px*var(--u));bottom:calc(96px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 .tc .b.x3.scp.lit{background:var(--paper);color:var(--ink)}
-.tc .b.x3.brt{right:calc(186px*var(--u));bottom:22px;width:calc(58px*var(--u));height:calc(58px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
-.tc .b.x3.sid{right:calc(92px*var(--u));bottom:calc(166px*var(--u));width:48px;height:44px!important;border-radius:22px;font-size:12px;padding:3px 0 0}
-.tc .b.x3.big{right:16px;bottom:calc(92px*var(--u));width:calc(72px*var(--u));height:calc(72px*var(--u))!important;border-radius:50%;background:var(--sign);color:var(--ink);font-size:14px;padding:3px 0 0}
+.tc .b.x3.big{background:var(--sign);color:var(--ink)}
 .tc .b.x3.big.dn{background:var(--paper)}
-.tc .b.x3.alt{right:calc(100px*var(--u));bottom:calc(96px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 /* ---- minigame pads: labelled buttons in the right thumb arc, Quit small at the top left */
 .tc-gp{position:absolute;inset:0;pointer-events:none}
-.tc-gp .b{border-radius:50%;padding:3px 0 0;font-size:14px}
-.tc-gp .b.big{background:var(--sign);color:var(--ink);font-size:15px}
+.tc-gp .b{border-radius:50%;flex-direction:column}
+.tc-gp .b.big{background:var(--sign);color:var(--ink)}
 .tc-gp .b.big.dn{background:var(--paper)}
-.tc-gp .b small{display:block;font:500 11px/1 var(--f-body);text-transform:none;letter-spacing:0;opacity:.8;margin-top:2px}
-.tc-gp .b{flex-direction:column}
-.tc-gp :is(.r2,.r3){font-size:26px;line-height:.8}
-.tc-gp .r1{right:16px;bottom:16px;width:calc(88px*var(--u));height:calc(88px*var(--u))!important}
-.tc-gp .r2{right:calc(26px*var(--u));bottom:calc(118px*var(--u));width:calc(62px*var(--u));height:calc(62px*var(--u))!important}
-.tc-gp .r3{right:calc(118px*var(--u));bottom:24px;width:calc(62px*var(--u));height:calc(62px*var(--u))!important}
-.tc-gp .l1{left:16px;bottom:16px;width:calc(76px*var(--u));height:calc(76px*var(--u))!important}
-.tc-gp .l2{left:calc(104px*var(--u));bottom:16px;width:calc(76px*var(--u));height:calc(76px*var(--u))!important}
-.tc-gp .k1{right:calc(104px*var(--u));bottom:16px;width:calc(76px*var(--u));height:calc(76px*var(--u))!important}
-.tc-gp .k2{right:16px;bottom:16px;width:calc(76px*var(--u));height:calc(76px*var(--u))!important}
-.tc-gp .quit{left:10px;top:8px;height:44px!important;min-width:72px;border-radius:22px;font-size:13px;padding:3px 14px 0}
+.tc-gp :is(.r2,.r3){font-size:22px;line-height:.8}
 .tc-gp .quit .ring,.tc-gp .b .ring{position:absolute;inset:-4px;border-radius:26px;pointer-events:none;box-shadow:0 0 0 3px var(--bad,#d9503f);clip-path:inset(0 100% 0 0);opacity:0}
 .tc-gp .b.conf .ring{opacity:1;transition:clip-path ${CONFIRM_MS}ms linear;clip-path:inset(0 0 0 0)}
 html.tc-game .hud-tl{visibility:hidden}
@@ -195,30 +171,30 @@ html.tc-game .hud-tl{visibility:hidden}
 .tc:not([data-m=foot]):not([data-m=ski]):not([data-m=seated]) .tc-tags{display:none}
 `;
 
-type PadBtn = { code: string; label: string; sub?: string; pos: string; kind: "hold" | "tap" | "confirm"; big?: boolean };
+type PadBtn = { code: string; label: string; pos: string; kind: "hold" | "tap" | "confirm"; big?: boolean };
 
 export function padFor(mg: string): PadBtn[] | null {
   switch (mg) {
     case "darts":
       return [
-        { code: "Space", label: "Throw", sub: "drag to aim", pos: "r1", kind: "tap", big: true },
+        { code: "Space", label: "Throw", pos: "r1", kind: "tap", big: true },
         { code: "Escape", label: "Quit", pos: "quit", kind: "confirm" },
       ];
     case "arm":
       return [
-        { code: "Space", label: "Pull", sub: "on the pulse", pos: "r1", kind: "tap", big: true },
+        { code: "Space", label: "Pull", pos: "r1", kind: "tap", big: true },
         { code: "Escape", label: "Give up", pos: "quit", kind: "confirm" },
       ];
     case "molkky":
       return [
-        { code: "Space", label: "Throw", sub: "drag: aim", pos: "r1", kind: "tap", big: true },
-        { code: "KeyW", label: "+", sub: "power", pos: "r2", kind: "hold" },
-        { code: "KeyS", label: "−", sub: "power", pos: "r3", kind: "hold" },
+        { code: "Space", label: "Throw", pos: "r1", kind: "tap", big: true },
+        { code: "KeyW", label: "+", pos: "r2", kind: "hold" },
+        { code: "KeyS", label: "−", pos: "r3", kind: "hold" },
         { code: "Escape", label: "Quit", pos: "quit", kind: "confirm" },
       ];
     case "ice":
       return [
-        { code: "Space", label: "Jig", sub: "hold: reel", pos: "r1", kind: "hold", big: true },
+        { code: "Space", label: "Jig", pos: "r1", kind: "hold", big: true },
         { code: "Escape", label: "Stand up", pos: "quit", kind: "tap" },
       ];
     case "karaoke":
@@ -231,7 +207,7 @@ export function padFor(mg: string): PadBtn[] | null {
       ];
     case "avanto":
       return [
-        { code: "Space", label: "Breathe", sub: "on the cue", pos: "r1", kind: "tap", big: true },
+        { code: "Space", label: "Breathe", pos: "r1", kind: "tap", big: true },
         { code: "KeyE", label: "Climb out", pos: "quit", kind: "tap" },
       ];
     case "pick":
@@ -240,6 +216,7 @@ export function padFor(mg: string): PadBtn[] | null {
   return null;
 }
 
+const HANDBRAKE = `<span class="ic" role="img" aria-label="Handbrake"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M10.4 15V9h2a1.7 1.7 0 0 1 0 3.5h-2M4.6 6.6a9.5 9.5 0 0 0 0 10.8M19.4 6.6a9.5 9.5 0 0 1 0 10.8"/></svg></span>`;
 const V = new THREE.Vector3();
 
 export class TouchModes {
@@ -272,7 +249,10 @@ export class TouchModes {
   private plates = { right: 0, bottom: 0 };
   mode: TMode = "foot";
   game = "";
-  private radioBtn!: HTMLDivElement;
+  private brakeBtn: HTMLDivElement;
+  private handBtn: HTMLDivElement;
+  private brakeLabel = "Brake";
+  moving = false;
   private talkBtn: HTMLDivElement | null = null;
   private talkLabel = "talk";
 
@@ -287,32 +267,33 @@ export class TouchModes {
     this.tagsEl = div("tc-tags", this.el);
     this.el.prepend(this.tagsEl);
     this.btn("drv pedal gas", "Gas", (d) => ((this.gas = d), h.restick()));
-    this.btn("drv pedal brk", "Brake<small>hold: reverse</small>", (d) => ((this.brake = d), h.restick()));
-    this.btn("drv hb", "Handbrake", (d) => h.send("Space", d));
-    this.radioBtn = this.btn("drv rad", "Radio", (d) => {
-      if (!d) return;
-      const lv = toggleRadio();
-      this.radioBtn.innerHTML = lv < 0 ? "Radio" : ["Radio<small>off</small>", "Radio<small>low</small>", "Radio<small>loud</small>"][lv];
-    });
+    this.brakeBtn = this.btn("drv pedal brk", "Brake", (d) => ((this.brake = d), h.restick()));
+    this.handBtn = this.btn("drv hb", HANDBRAKE, (d) => h.send("Space", d));
     this.fireBtn = this.btn("gun fire", "Fire", () => {});
     this.fireButton(this.fireBtn);
-    this.aimBtn = this.btn("gun aim", "Aim", (d) => d && this.setAim(!this.aimOn));
-    this.holBtn = this.btn("gun hol", "Holster", (d) => d && h.guns?.holster());
-    this.rldBtn = this.btn("gun rld", "Reload", (d) => d && h.guns?.reloadKey());
-    this.scpBtn = this.btn("gun scp", "Scope", (d) => d && this.cycleScope());
-    this.brtBtn = this.btn("gun brt", "Hold<br>breath", (d) => h.guns?.setBreath(d));
-    this.sidBtn = this.btn("gun sid", "⇄", (d) => d && h.guns?.swapShoulder());
+    this.aimBtn = this.small("gun aim", "aim", "Aim", (d) => d && this.setAim(!this.aimOn));
+    this.holBtn = this.small("gun hol", "holster", "Holster", (d) => d && h.guns?.holster());
+    this.rldBtn = this.small("gun rld", "reload", "Reload", (d) => d && h.guns?.reloadKey());
+    this.scpBtn = this.small("gun scp", "scope", "Scope", (d) => d && this.cycleScope());
+    this.brtBtn = this.small("gun brt", "breath", "Breath", (d) => h.guns?.setBreath(d));
+    this.sidBtn = this.small("gun sid", "shoulder", "Other shoulder", (d) => d && h.guns?.swapShoulder());
     this.btn("mnt big", "Gallop", (d) => ((this.gallop = d), h.restick()));
-    this.btn("dby big", "Hyvä<br>poro!", (d) => h.send("KeyW", d));
-    this.btn("dby alt", "Whoa", (d) => h.send("KeyS", d));
-    this.btn("ft kick", "Kick", (d) => h.send("KeyV", d));
-    this.btn("ft grd", "Guard", (d) => h.send("KeyG", d));
-    this.talkBtn = this.btn("talk", "Talk<small>hold</small>", (d) => voiceApi.setTalking?.(d));
+    this.btn("dby big", "Hyvä!", (d) => h.send("KeyW", d));
+    this.small("dby alt", "whoa", "Whoa", (d) => h.send("KeyS", d));
+    this.small("ft kick", "kick", "Kick", (d) => h.send("KeyV", d));
+    this.small("ft grd", "guard", "Guard", (d) => h.send("KeyG", d));
+    this.talkBtn = this.small("talk", "talk", "Talk (hold)", (d) => voiceApi.setTalking?.(d));
     const off = () => (this.talkBtn as (HTMLDivElement & { reset?: () => void }) | null)?.reset?.();
     addEventListener("blur", off);
     addEventListener("pagehide", off);
     document.addEventListener("visibilitychange", () => document.hidden && off());
     this.gp = div("tc-gp hide", this.el);
+  }
+
+  private small(cls: string, icon: BtnIcon, name: string, cb: (down: boolean) => void): HTMLDivElement {
+    const b = this.btn(`${cls} sm`, "", cb);
+    setPicture(b, icon, name);
+    return b;
   }
 
   private btn(cls: string, html: string, cb: (down: boolean) => void): HTMLDivElement {
@@ -398,6 +379,7 @@ export class TouchModes {
     g.setScope(next);
   }
   private scopeMag: 0 | 4 | 8 = 0;
+  private scopeShown = 0;
 
   stick(v: { x: number; y: number; run: boolean } | null): { x: number; y: number; run: boolean } | null {
     if (this.mode === "drive") {
@@ -452,16 +434,20 @@ export class TouchModes {
     if (this.el.dataset.g !== g) this.el.dataset.g = g;
     document.documentElement.classList.toggle("tc-game", m === "game" && !covered);
     if (m === "gun") this.gunUpdate();
-    this.radioBtn.classList.toggle("hide", !c.radio);
+    this.moving = (m === "drive" || m === "ski") && isMoving(this.moving, c.speed ?? 0);
+    this.handBtn.classList.toggle("hide", !this.moving && !this.handBtn.classList.contains("dn"));
+    const brake = this.moving && (c.speed ?? 0) > 0 ? "Brake" : "Back";
+    if (brake !== this.brakeLabel) this.brakeBtn.textContent = this.brakeLabel = brake;
     if (this.talkBtn) {
-      const idle = (m === "foot" || m === "ski" || m === "lift") && (voiceApi.talkPill?.() ?? "talk") === "talk" && !voiceApi.inOpenMeeting?.();
+      const unheard = m === "foot" || m === "ski" || m === "lift" || (!voiceApi.touchTalking?.() && !voiceApi.heard?.());
+      const idle = unheard && (voiceApi.talkPill?.() ?? "talk") === "talk" && !voiceApi.inOpenMeeting?.();
       const on = !covered && m !== "game" && !!voiceApi.available?.() && !idle;
       if (!on) (this.talkBtn as HTMLDivElement & { reset?: () => void }).reset?.();
       vis(this.talkBtn, on);
       const lb = on ? (voiceApi.talkPill?.() ?? "talk") : this.talkLabel;
       if (lb !== this.talkLabel) {
         this.talkLabel = lb;
-        this.talkBtn.innerHTML = lb === "mute" ? "Mute<small>tap</small>" : lb === "unmute" ? "Unmute<small>tap</small>" : "Talk<small>hold</small>";
+        setPicture(this.talkBtn, lb === "unmute" ? "muted" : "talk", lb === "mute" ? "Mute" : lb === "unmute" ? "Unmute" : "Talk (hold)");
       }
     }
     if (m === "game" && !covered) this.padUpdate(g);
@@ -489,15 +475,19 @@ export class TouchModes {
     this.el.classList.toggle("tc-aimed", aimed);
     this.el.classList.toggle("tc-scoped", aimed && g.scoped);
     this.aimBtn.classList.toggle("lit", aimed);
-    this.aimBtn.textContent = aimed ? "Aimed" : "Aim";
     vis(this.fireBtn, true);
     vis(this.holBtn, !aimed);
     vis(this.aimBtn, true);
     vis(this.rldBtn, canReload || g.reloading);
-    this.rldBtn.textContent = g.reloading ? "…" : "Reload";
+    this.rldBtn.classList.toggle("busy", !!g.reloading);
     vis(this.scpBtn, aimed && rifle);
     if (!aimed && this.scopeMag) this.scopeMag = 0;
-    this.scpBtn.textContent = this.scopeMag ? `×${this.scopeMag}` : "Scope";
+    if (this.scopeMag !== this.scopeShown) {
+      this.scopeShown = this.scopeMag;
+      this.scpBtn.ariaLabel = "";
+      if (this.scopeMag) this.scpBtn.textContent = `×${this.scopeMag}`;
+      else setPicture(this.scpBtn, "scope", "Scope");
+    }
     this.scpBtn.classList.toggle("lit", this.scopeMag > 0);
     vis(this.brtBtn, aimed);
     vis(this.sidBtn, aimed);
@@ -526,8 +516,8 @@ export class TouchModes {
     this.gpSig = sig;
     this.gp.innerHTML = "";
     for (const k of spec) {
-      const b = div(`b ${k.pos}${k.big ? " big" : ""}`, this.gp);
-      b.innerHTML = `${esc(k.label)}${k.sub ? `<small>${esc(k.sub)}</small>` : ""}${k.kind === "confirm" ? '<i class="ring"></i>' : ""}`;
+      const b = div(`b ${k.pos}${k.big ? " big" : k.pos === "quit" ? "" : g === "karaoke" ? " key" : " sm"}`, this.gp);
+      b.innerHTML = `${esc(k.label)}${k.kind === "confirm" ? '<i class="ring"></i>' : ""}`;
       b.dataset.code = k.code;
       let id = -1,
         timer = 0;

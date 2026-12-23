@@ -1,3 +1,4 @@
+import { boardGeometry } from "../world/signFace";
 import * as THREE from "three";
 import type { World } from "../types";
 import { haloPoints } from "../world/lights";
@@ -283,7 +284,7 @@ export class HillView {
         "#ffffff",
         "bold 54px sans-serif",
       );
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 0.55), new THREE.MeshLambertMaterial({ map: sign.tex, side: THREE.DoubleSide }));
+      const board = new THREE.Mesh(boardGeometry(3.9, 0.55, 0.12), artMaterial("signs", new THREE.MeshLambertMaterial({ map: sign.tex })));
       board.position.y = 2.05;
       g.add(p1, p2, board);
       this.group.add(g);
@@ -305,7 +306,7 @@ export class HillView {
       const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), winMat);
       win.position.set(-0.6, 1.45, HUT.d / 2 + 0.01);
       const name = textTexture(["KELKKAMAJA", "~sleds · tubes · plasters"], 512, 160, "#f3e6c8", "#3b2414", "bold 56px serif", "#3b2414");
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.47), new THREE.MeshLambertMaterial({ map: name.tex }));
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.47), artMaterial("signs", new THREE.MeshLambertMaterial({ map: name.tex })));
       plate.position.set(0.85, 1.7, HUT.d / 2 + 0.02);
       const door = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.8), fixed("#4a2c16"));
       door.position.set(0.85, 0.9, HUT.d / 2 + 0.015);
@@ -500,8 +501,8 @@ export class HillView {
         "bold 48px sans-serif",
         "#f8f3e3",
       );
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.9), new THREE.MeshLambertMaterial({ map: t.tex, side: THREE.DoubleSide }));
-      board.position.y = 2.0;
+      const board = new THREE.Mesh(boardGeometry(2.6, 1.9, 0.12), artMaterial("signs", new THREE.MeshLambertMaterial({ map: t.tex })));
+      board.position.set(0, 2.0, -0.04);
       const wood = fixed("#5a3a20");
       const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.9, 0.1).translate(-1.15, 1.45, -0.04), wood);
       const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.9, 0.1).translate(1.15, 1.45, -0.04), wood);
@@ -520,7 +521,7 @@ export class HillView {
       p2.position.copy(b);
       const ban = textTexture(["NOPEUSVALVONTA · SPEED CHECK"], 1024, 96, "#facc15", "#111111", "bold 60px sans-serif");
       const len = Math.hypot(b.x - a.x, b.z - a.z);
-      const banner = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.5), new THREE.MeshLambertMaterial({ map: ban.tex, side: THREE.DoubleSide }));
+      const banner = new THREE.Mesh(boardGeometry(len, 0.5, 0.03), artMaterial("signs", new THREE.MeshLambertMaterial({ map: ban.tex })));
       banner.position.set((a.x + b.x) / 2, Math.max(a.y, b.y) + 3.1, (a.z + b.z) / 2);
       banner.rotation.y = YAW_DOWN;
       this.trap = textTexture(["--", "~km/h"], 256, 160, "#0b0f14", "#ff4d2e", "bold 92px monospace");
@@ -537,7 +538,7 @@ export class HillView {
       for (let d = 10; d <= 50; d += 10) {
         const c = at(TRAP_S + d, RUNOUT_U1 + 1.2);
         const t = textTexture([`${d} m`], 192, 96, "#ffffff", "#1d4ed8", "bold 64px sans-serif", "#1d4ed8");
-        const bd = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), new THREE.MeshLambertMaterial({ map: t.tex, side: THREE.DoubleSide }));
+        const bd = new THREE.Mesh(boardGeometry(0.8, 0.4, 0.08), artMaterial("signs", new THREE.MeshLambertMaterial({ map: t.tex })));
         bd.position.set(c.x, c.y + 1.1, c.z);
         bd.rotation.y = YAW_DOWN - Math.PI / 2 + 0.6;
         const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 4).translate(0, 0.55, 0), pm);

@@ -1,6 +1,7 @@
 import type { World } from "../types";
 import { quality } from "../render/quality";
 import { LOW_END } from "../ui/device";
+import { onPrefs, prefs } from "../ui/prefs";
 import { buildMapData, type MapData } from "./mapData";
 import { PAL, makeRelief, paintTile, setMapNight } from "./mapPaint";
 import { pickBand } from "./mapMath";
@@ -40,6 +41,12 @@ export class MapTiles {
     img.onerror = () => console.warn("[maps] no forest mask; the map is drawn without the forest tint");
     img.src = `/${place.world}/${world.meta.forestMask}`;
     quality.onChange(() => this.setCap(capFor()));
+    let shapes = prefs.shapes;
+    onPrefs((p) => {
+      if (p.shapes === shapes) return;
+      shapes = p.shapes;
+      this.repaint();
+    });
   }
 
   private setCap(n: number): void {
@@ -190,6 +197,10 @@ export class MapTiles {
     if (night === PAL.night) return;
     setMapNight(night);
     this.relief = null;
+    this.repaint();
+  }
+
+  private repaint(): void {
     this.keys.fill(-1);
     this.used.fill(0);
     this.epoch++;

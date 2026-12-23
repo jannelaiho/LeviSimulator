@@ -10,6 +10,8 @@ const CSS = `
 .drv-control-row{display:flex;align-items:center;gap:7px;white-space:nowrap}
 .drv-control-row kbd{min-width:27px;padding:1px 4px 0;box-sizing:border-box;text-align:center;background:rgba(255,255,255,.12);border-radius:3px;color:var(--paper);font:600 10px/1.5 var(--f-display)}
 html.touch .drv-controls{display:none!important}
+html.phone .drv-panel{min-width:0}
+html.phone .drv-panel.still:not(:has(.drv-name.show)),html.phone .drv-panel.forward .drv-gear,html.phone .drv-panel.whole .drv-dmg{display:none!important}
 .drv-speed{font:300 36px/1 var(--f-display);font-variant-numeric:tabular-nums;padding-top:4px}
 .drv-speed small{font:600 14px var(--f-display);color:var(--muted);margin-left:4px}
 .drv-name{font:600 12px/1 var(--f-display);color:var(--muted);margin-top:6px}
@@ -224,6 +226,12 @@ export class DriveHud {
     }
   }
 
+  private look(still: boolean, forward: boolean, whole: boolean): void {
+    this.panel.classList.toggle("still", still);
+    this.panel.classList.toggle("forward", forward);
+    this.panel.classList.toggle("whole", whole);
+  }
+
   private nameFor = -1;
   private nameUntil = 0;
   update(s: SimState): void {
@@ -255,6 +263,7 @@ export class DriveHud {
         this.name.textContent = tr ? `${v.name} · ${tr.tag}` : v.name;
         this.dmg.style.width = `${Math.min(100, v.damage)}%`;
         this.tag.textContent = tags.join(" · ");
+        this.look(kmh === 0 && !tags.length, gear !== "R", v.damage < 1);
       }
       this.panel.style.display = "block";
     } else if (s.player.mode === "drive" && d.ride) {
@@ -266,6 +275,7 @@ export class DriveHud {
         this.dmg.style.width = "0%";
         const behind = d.ride.kind === "snowmobile";
         this.tag.textContent = behind ? "On the back" : d.ride.seat === 1 ? "Front seat" : "Back seat";
+        this.look(kmh === 0, true, true);
       }
       this.panel.style.display = "block";
     } else if (s.player.mode === "drive" && d.taxi?.phase === "riding") {
@@ -275,6 +285,7 @@ export class DriveHud {
         this.name.textContent = `→ ${d.taxi.dest.name}`;
         this.dmg.style.width = "0%";
         this.tag.textContent = `€${d.taxi.fee}`;
+        this.look(false, true, true);
       }
       this.panel.style.display = "block";
     } else this.panel.style.display = "none";

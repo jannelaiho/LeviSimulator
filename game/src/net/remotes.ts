@@ -45,7 +45,7 @@ import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { RIDE_SEATS, seatOffset } from "../sim/vehicle";
-import { kickSledPose, sledRidePose } from "../player/ridePose";
+import { carRidePose, kickSledPose, sledRidePose } from "../player/ridePose";
 import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
 import { benchPose } from "../player/sit";
@@ -523,6 +523,7 @@ export class RemotePlayer {
     return this.pose;
   }
   car: CarPose | null = null;
+  muted = false;
 
   get renderedLook(): Look {
     const s = this.cur;
@@ -891,20 +892,19 @@ export class RemotePlayer {
       sledRidePose(tp, { role: 0, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
       fr.rate = 14;
     } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
-      kickSledPose(tp, s.speed, time);
+      kickSledPose(tp, s.speed, time, this.look.scale, this.look.bulk);
       tp.rootY = -0.3;
       fr.rate = 10;
     } else if (mode === "ride" && rideKind === "snowmobile") {
       sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
       fr.rate = 14;
     } else if (mode === "drive") {
-      seatedPose(tp, time, this.seed, false);
-      tp.crouch = 0.5;
-      tp.shL = tp.shR = 0.45;
-      tp.elbowL = tp.elbowR = 1.7;
+      carRidePose(tp, time, this.seed, true);
     } else if (mode === "ride") {
-      seatedPose(tp, time, this.seed, false);
-      tp.crouch = 0.5;
+      if (rideKind === "kicksled") {
+        seatedPose(tp, time, this.seed, false);
+        tp.crouch = 0.5;
+      } else carRidePose(tp, time, this.seed, false);
       if (drunk > 0.4) {
         tp.shR = 2.4 + Math.sin(time * 5 + this.seed) * 0.4;
         tp.elbowR = 0.4;
@@ -1194,12 +1194,12 @@ export class RemotePlayer {
     const op = this.tagOpacity * this.nameShown;
     sp.material.opacity = op;
     this.title.sprite.material.opacity = op;
-    sp.visible = !this.noTag && op > 0.02;
+    sp.visible = !this.noTag && !this.muted && op > 0.02;
   }
 
   /** false when there is no name to show or it is behind the camera */
   boxName(view: THREE.Matrix4, projection: THREE.Matrix4, dist: number): boolean {
-    if (!this.group.visible || this.noTag || this.tagOpacity <= 0.02) return false;
+    if (!this.group.visible || this.noTag || this.muted || this.tagOpacity <= 0.02) return false;
     const sp = this.tag.sprite;
     const b = this.nameBox;
     const rows = this.title.sprite.visible ? 1.5 : PLATE_ROWS;

@@ -1,3 +1,4 @@
+import { blockLedge } from "./ledge";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { CK, feetOn, onShape, rayShape, STAIR_ID, SWEPT_ID, slopeAt, surfaceAt, type ClimbShape } from "./climbShape";
 import { rand } from "./state";
@@ -800,6 +801,8 @@ export function climbCrashed(s: SimState, w: SimWorld, dt: number): boolean {
     return true;
   }
   p.vy -= G * dt;
+  const ox = p.x,
+    oz = p.z;
   p.x += p.vx * dt;
   p.z += p.vz * dt;
   p.y += p.vy * dt;
@@ -810,6 +813,7 @@ export function climbCrashed(s: SimState, w: SimWorld, dt: number): boolean {
     p.x = POS.x;
     p.z = POS.z;
   }
+  blockLedge(w, p, ox, oz);
   const g = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z));
   if (p.y > g) return true;
   const drop = pr.air - g;

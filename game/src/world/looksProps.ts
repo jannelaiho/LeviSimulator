@@ -448,6 +448,26 @@ function core(k: YardKit, x: LooksExtra): void {
   const r = lookRng("corestreets", 1);
   const lan = lanternProto();
   const doorNear = (px: number, pz: number, d: number) => k.doors.some((q) => Math.hypot(q.x - px, q.z - pz) < d);
+  const lampNear = (px: number, pz: number, d: number) => {
+    for (let j = 0; j < k.lamps.length; j += 2) if (Math.hypot(k.lamps[j] - px, k.lamps[j + 1] - pz) < d) return true;
+    return false;
+  };
+  const lanternSpot = (cx: number, cz: number, nx: number, nz: number, kerb: number, px: number, pz: number): Pt | null => {
+    if (lampNear(px, pz, 7)) return null;
+    if (!k.q.onCarriageway(px, pz)) return [px, pz];
+    for (const out of [0.5, 0.9, 1.4]) {
+      const x = cx + nx * (kerb + out),
+        z = cz + nz * (kerb + out);
+      if (!k.q.onCarriageway(x, z) && !k.q.nearBuilding(x, z, 0.5) && !k.occ.hit(x, z, 0.3) && !doorNear(x, z, 2)) return [x, z];
+    }
+    return null;
+  };
+  const light = (px: number, pz: number, real: boolean) => {
+    k.put(lan.body, px, pz, 0);
+    k.put(lan.glow, px, pz, 0, { layer: "glow" });
+    k.glow.add(px, pz, 7, 0.55);
+    if (real) x.lights.push({ x: px, y: k.hf.heightAt(px, pz) + 3.6, z: pz, color: C("#ffd9a0"), intensity: 40, distance: 14 });
+  };
   let n = 0,
     side = 1;
   for (let i = 0; i < s.length; i += 5) {
@@ -465,12 +485,14 @@ function core(k: YardKit, x: LooksExtra): void {
         const px = ax + ux * t - uz * off * side,
           pz = az + uz * t + ux * off * side;
         if (k.q.nearBuilding(px, pz, 0.7) || k.occ.hit(px, pz, 0.5) || k.q.obstacleNear(px, pz, 0.4) || doorNear(px, pz, 2.5)) continue;
-        k.put(lan.body, px, pz, 0);
-        k.put(lan.glow, px, pz, 0, { layer: "glow" });
+        const spot = lanternSpot(ax + ux * t, az + uz * t, -uz * side, ux * side, s[i + 4], px, pz);
+        if (spot) light(spot[0], spot[1], n % 2 === 0);
         k.q.addCircle(px, pz, 0.12);
         k.occ.add(px, pz, 0.6);
-        k.glow.add(px, pz, 7, 0.55);
-        if (n % 2 === 0) x.lights.push({ x: px, y: k.hf.heightAt(px, pz) + 3.6, z: pz, color: C("#ffd9a0"), intensity: 40, distance: 14 });
+        if (spot?.[0] !== px || spot[1] !== pz) {
+          const post = k.q.obstacleCount - 1;
+          k.afterDressing(() => (spot ? k.q.moveObstacle(post, spot[0], spot[1]) : k.q.dropObstacle(post)));
+        }
         n++;
         break;
       }

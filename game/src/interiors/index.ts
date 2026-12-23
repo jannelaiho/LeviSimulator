@@ -1,3 +1,4 @@
+import { boardGeometry } from "../world/signFace";
 import { keepTrying } from "./keepTrying";
 import * as THREE from "three";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "../net/nameCrowd";
@@ -10,6 +11,8 @@ import { STYLE_COPY } from "../sim/venueStyle";
 import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
 import { ClubFx } from "./clubFx";
 import { lampFrame } from "./lamps";
+import { CALM_BAR_S, CALM_PACE, CALM_PULSE, LampPulse } from "../comfort/flashes";
+import { calmMotion, swayOn } from "../comfort/motion";
 import { venueHasTag } from "../place/venues";
 import { wx } from "../weather/state";
 import { isTuikku, tuikkuMenu } from "./tuikku";
@@ -18,7 +21,7 @@ import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SONG_TIP } from "../sim/party";
 import { SIPS } from "../sim/carry";
-import type { CameraRig } from "../player/cameraRig";
+import { type CameraRig, overHead } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { remoteHands, type RemoteHandGate } from "../net/remotes";
 import { clearHeld } from "../hands/pose";
@@ -291,6 +294,7 @@ export class InteriorSystem {
   readonly bar: BarGames;
   readonly fight: BarFight;
   private clubFx: ClubFx;
+  private lampPulse = new LampPulse();
   private musicBar0 = 0;
   private musicIdle = 99;
 
@@ -526,8 +530,8 @@ export class InteriorSystem {
     cg.fillText("(party, shoes off)", 128, 80);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-    sign.position.set(0, 1.2, 0.06);
+    const sign = new THREE.Mesh(boardGeometry(1.1, 0.42, 0.12), new THREE.MeshBasicMaterial({ map: tex }));
+    sign.position.y = 1.2;
     g.add(post, lamp, halo, sign);
     g.position.set(dx + Math.cos(yaw) * 1.2, y, dz - Math.sin(yaw) * 1.2);
     g.rotation.y = yaw + Math.PI;
@@ -1262,7 +1266,7 @@ export class InteriorSystem {
       return true;
     }
     for (const r of this.remotes()) {
-      if (r.id !== id || !r.cur || r.cur.interior !== this.cur) continue;
+      if (r.id !== id || r.muted || !r.cur || r.cur.interior !== this.cur) continue;
       const figure = this.remotePoses.get(id);
       if (!figure) {
         this.pendingRemoteChat.push({ id, remote: r, nick, text, room, generation: roomGeneration });
@@ -1349,12 +1353,16 @@ export class InteriorSystem {
     this.musicIdle = mBar !== this.musicBar0 ? 0 : this.musicIdle + dt;
     this.musicBar0 = mBar;
     const live = this.musicIdle < 0.5 && this.music.currentId !== "sauna";
-    const beat = live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5);
-    const bar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // never negative / NaN (count-ins)
-    for (const a of b.anims) a({ t, dt, beat, bar });
+    const calm = calmMotion();
+    const songBar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // never negative / NaN (count-ins)
+    const kick = this.lampPulse.level(live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5), dt);
+    const bar = calm ? clock / CALM_BAR_S : songBar;
+    const beat = calm ? CALM_PULSE : kick;
+    const pace = calm ? CALM_PACE : 1;
+    for (const a of b.anims) a({ t, lampT: t * pace, dt, beat, bar, songBar });
     if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440));
     const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1;
-    lampFrame(b.lights, t, dt, beat, bar, house);
+    lampFrame(b.lights, t, dt, beat, bar, house, pace);
     this.swingDoors(dt, b, e.lay);
     const sr = e.lay.rooms.find((r) => r.name === "Sauna");
     this.inSauna = !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1;
@@ -1480,11 +1488,11 @@ export class InteriorSystem {
       }
     }
     let cx = tgt.x + sx * dist,
-      cy = tgt.y + sy * dist,
+      cy = overHead(tgt.y, sy, dist, ceil),
       cz = tgt.z + sz * dist;
     const floor = e.col.floorAt(cx, cz) + 0.35;
     if (cy < floor) cy = floor;
-    const dr = intox / 100;
+    const dr = swayOn() ? intox / 100 : 0;
     if (dr > 0.15) {
       const a = (dr - 0.15) * 0.4;
       cx += Math.sin(time * 0.9) * a;
@@ -1705,8 +1713,8 @@ export class InteriorSystem {
       rp.flags = c.flags;
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
       rp.tag.scale.set(h * 4, h, 1);
-      rp.tag.visible = !hidden;
-      rp.hidden = hidden;
+      rp.tag.visible = !hidden && !r.muted;
+      rp.hidden = hidden || !!r.muted;
       rp.talking = r.talking ?? false;
     }
     rb.end();

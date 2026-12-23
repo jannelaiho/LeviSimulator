@@ -114,8 +114,8 @@ function signTexture(): THREE.CanvasTexture {
   c.textBaseline = "middle";
   c.fillText("SKIBUDDY", 128, 36);
   c.fillStyle = "#1d6f86";
-  c.font = "600 26px 'DIN Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif";
-  c.fillText("SKI HIRE · LIFT PASSES · RE-ISSUE", 130, 74);
+  c.font = "600 30px 'DIN Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif";
+  c.fillText("SKI HIRE · LIFT PASSES", 130, 74);
   signTex = new THREE.CanvasTexture(cv);
   signTex.colorSpace = THREE.SRGBColorSpace;
   signTex.anisotropy = 4;

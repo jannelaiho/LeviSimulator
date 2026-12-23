@@ -1,4 +1,6 @@
 import { keyText } from "../ui/keyLayout";
+import { artMaterial } from "../art/hooks";
+import { boardGeometry } from "../world/signFace";
 import * as THREE from "three";
 import { flightDrop, lyingAt } from "../world/drawnRoofs";
 import { landingY } from "../world/landing";
@@ -42,6 +44,10 @@ import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
 import { filmPlaying } from "../cutscene/holdSkip";
 
+/** seconds: longer than a ball is in the air */
+const MUTED_FLIGHT_S = 4;
+/** metres beside its path: wind, and a change of speed while it flies */
+const MUTED_ASIDE = 6;
 const THROW_EARLY_MS = 1500;
 const THROW_LATE_MS = 5000;
 const THROWS_EACH = 12;
@@ -528,6 +534,7 @@ export class SnowballGlue {
     this.stats.thrown++;
     audio.play("whoosh", { x, y, z }, { gain: 0.45, pitch: big ? 1 : 1.3 });
     if (
+      (m || !this.mutedAhead(x, z, vx, vz)) &&
       this.send(
         "prog",
         SNOW_QID,
@@ -546,6 +553,25 @@ export class SnowballGlue {
     )
       this.stats.sent++;
     return true;
+  }
+
+  /** The one who is hit works out the hit, so a ball on its way to a muted player is not told to the others. */
+  private mutedAhead(x: number, z: number, vx: number, vz: number): boolean {
+    return this.o.net.remotes.list.some((r) => {
+      if (!r.muted || !r.cur || r.cur.interior) return false;
+      const dx = r.cur.x - x,
+        dz = r.cur.z - z;
+      const rx = vx - r.velocityX,
+        rz = vz - r.velocityZ;
+      const v = Math.hypot(rx, rz) || 1;
+      const along = (dx * rx + dz * rz) / v;
+      return along > -MUTED_ASIDE && along < v * MUTED_FLIGHT_S && Math.abs(dx * rz - dz * rx) / v < MUTED_ASIDE;
+    });
+  }
+
+  private inMyFight(id: number): boolean {
+    const m = this.myMatch();
+    return !!m && this.fight.teamOf(m, id) >= 0;
   }
 
   private npcThrowBack(b: Body, tx: number, ty: number, tz: number, err: number): void {
@@ -769,6 +795,7 @@ export class SnowballGlue {
       if (s.interior || Math.hypot(x - s.player.x, z - s.player.z) > 300) return;
       const [wx, wz] = this.wind(t0);
       const m = this.fight.matchOfFighter(x, z);
+      if (this.o.net.isMuted(id) && !this.inMyFight(id)) return;
       this.balls.launch({
         owner: id,
         npc: -1,
@@ -1105,10 +1132,10 @@ export class SnowballGlue {
     x.textAlign = "center";
     x.fillText("LUMISOTA", 128, 66);
     x.font = "22px sans-serif";
-    x.fillText("snowball fight · E", 128, 104);
+    x.fillText("snowball fight", 128, 104);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const board = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 });
+    const board = artMaterial("signs", new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 }));
     const wood = new THREE.MeshLambertMaterial({ color: "#6b4a2e" });
     for (const sp of this.fight.spots) {
       const s = new THREE.Group();
@@ -1118,7 +1145,7 @@ export class SnowballGlue {
       s.rotation.y = Math.atan2(sp.az, -sp.ax) + Math.PI / 2;
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1), wood);
       post.position.y = 0.8;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 0.05), board);
+      const b = new THREE.Mesh(boardGeometry(1.2, 0.6, 0.12), board);
       b.position.y = 1.55;
       s.add(post, b);
       g.add(s);

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { artMaterial, artValue } from "../art/hooks";
 import { audio } from "../audio";
+import { FlashGate } from "../comfort/flashes";
+import { calmMotion } from "../comfort/motion";
 import { hash01 } from "../npc/rng";
 import { quality } from "../render/quality";
 import "./fireworksAudio";
@@ -93,6 +95,8 @@ export class FireworksShow {
   private lightC: THREE.Color[] = [];
   private lightNext = 0;
   readonly flash = new THREE.Color(0, 0, 0);
+  private readonly flashes = new FlashGate();
+  private lightT = 0;
   readonly log: BurstLog[] = [];
   private _c = new THREE.Color();
 
@@ -352,16 +356,19 @@ export class FireworksShow {
     }
     this.spawn(s.x, s.y, s.z, 0, 0, 0, 0.22, 0, [1, 0.95, 0.85], 34 + 14 * size, 16, 3);
     const lc = this._c.setRGB(...(l.kind === "willow" || l.kind === "palm" ? GOLD : s.c1));
-    if (this.lights.length) {
+    const lit = !calmMotion() && this.flashes.pass(this.lightT);
+    if (lit && this.lights.length) {
       const k = this.lightNext++ % this.lights.length;
       const L = this.lights[k];
       L.position.set(s.x, s.y, s.z);
       this.lightC[k].copy(lc).lerp(new THREE.Color(1, 1, 1), 0.3);
       this.lightE[k] = (l.rocket ? 0.35 : 1) * (0.8 + 0.3 * size);
     }
-    this.flash.r = Math.min(1.5, this.flash.r + lc.r * 0.25);
-    this.flash.g = Math.min(1.5, this.flash.g + lc.g * 0.25);
-    this.flash.b = Math.min(1.5, this.flash.b + lc.b * 0.25);
+    if (lit) {
+      this.flash.r = Math.min(1.5, this.flash.r + lc.r * 0.25);
+      this.flash.g = Math.min(1.5, this.flash.g + lc.g * 0.25);
+      this.flash.b = Math.min(1.5, this.flash.b + lc.b * 0.25);
+    }
     const d = Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z);
     const delay = d / SOUND;
     this.log.push({ t: performance.now(), x: s.x, y: s.y, z: s.z, dist: d, delay, kind: l.kind });
@@ -386,6 +393,7 @@ export class FireworksShow {
   }
 
   update(dt: number, cam: THREE.Camera, viewportH: number): void {
+    this.lightT += dt;
     dt = Math.min(dt, 0.05);
     const cp = cam.position;
     for (let i = this.shells.length - 1; i >= 0; i--) this.stepShell(this.shells[i], dt, cp);

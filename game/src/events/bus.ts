@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { SimState } from "../sim";
+import { nightNow } from "../render/weather";
+import { hourOfDay, type SimState } from "../sim";
 import type { NpcSystem } from "../npc";
 import type { PropVehicle } from "../npc/vehicles";
 import type { Pt, World } from "../types";
@@ -23,7 +24,9 @@ const AXLE_R = 3.4;
 const DOOR_Z = 5.15;
 const COACH = new THREE.Color("#b3261e");
 const CASE = ["#e0302a", "#2a62e0", "#ffd21a", "#29a84a", "#ff5ad8", "#202020"].map((h) => new THREE.Color(h));
-const LINES = ["Where is Santa?", "It's so DARK", "My wheels don't work on snow!", "Is this Rovaniemi?", "Why is the sun broken?"];
+const LINES = ["Where is Santa?", "My wheels don't work on snow!", "Is this Rovaniemi?"];
+const DARK_LINES = [...LINES, "It's so DARK", "Why is the sun broken?"];
+const DARK = 0.5;
 const DEST_OF = [0, 1, 0, 2, 1, 3, 0, 1, 2, 0, 4, 1, 0, 2];
 
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
@@ -711,7 +714,7 @@ export class TourBus {
       wk.cyaw = wk.yaw;
       this.o.props.cases.add(wk.cx, w.heightAt(wk.cx, wk.cz), wk.cz, wk.yaw, 1, 1, 1, wk.sp > 0.15 ? -0.5 : 0);
       this.o.props.tint(this.o.props.cases, CASE[i % CASE.length]);
-      if (i % 4 === 0 && wk.phase === 1) this.o.chant(wk.key, LINES, wk.x, y + 2.2, wk.z, 6);
+      if (i % 4 === 0 && wk.phase === 1) this.o.chant(wk.key, nightNow(hourOfDay(s)) > DARK ? DARK_LINES : LINES, wk.x, y + 2.2, wk.z, 6);
     }
   }
 

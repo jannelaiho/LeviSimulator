@@ -53,7 +53,6 @@ const QUEUE_TALK = 3;
 const STOOD = 0.1;
 
 export interface Ped extends Body, WallMem {
-  renderedLookBare?: boolean;
   active: boolean;
   st?: SitState | null;
   sitT?: number;
@@ -1631,9 +1630,6 @@ export class Pedestrians {
     p.phase += stridePhase((p.moving * dt) / (p.look?.scale ?? 1), p.moving / (p.look?.scale ?? 1));
   }
 
-  sitNear(n: number, r = 40): number {
-    return this.lastCtx ? this.sit.goNear(this.lastCtx, this.peds, n, r) : 0;
-  }
   spawnSitter(x: number, z: number, yaw: number, v: Visit): Ped | null {
     const c = this.lastCtx;
     if (!c) return null;
@@ -1739,33 +1735,6 @@ export class Pedestrians {
     p.fight = null;
   }
 
-  nearestWalker(x: number, z: number): Ped | null {
-    let best: Ped | null = null,
-      bd = Number.POSITIVE_INFINITY;
-    for (const p of this.peds) {
-      if (!p.active || p.st || p.leader || p.conga || p.guide || p.fight || p.kind !== "person") continue;
-      const d = dist2(p.x - x, p.z - z);
-      if (d < bd) (bd = d), (best = p);
-    }
-    return best;
-  }
-  plantSitter(seat: Parameters<Sitters["plant"]>[2], i = -1, act?: Parameters<Sitters["plant"]>[4], dur?: number): string | null {
-    const c = this.lastCtx;
-    if (!c) return null;
-    let best: Ped | null = null,
-      bd = -1;
-    for (const p of this.peds) {
-      if (!p.active || p.st || p.leader || p.conga || p.guide || p.fight || p.kind !== "person") continue;
-      if (this.peds.some((q) => q.active && q.leader === p)) continue;
-      const d = dist2(p.x - c.px, p.z - c.pz);
-      if (d > bd) (bd = d), (best = p);
-    }
-    return best ? this.sit.plant(c, best, seat, i, act, dur) : null;
-  }
-  renderedSitterBare(slot: string): boolean {
-    for (const p of this.peds) if (p.st?.slot === slot) return p.renderedLookBare === true;
-    return false;
-  }
   private sitterLook(p: Ped): Look {
     return p.st?.phase === 2 && isHotTubSeat(p.st.seat) ? bareLook(p.look) : p.look;
   }
@@ -1864,7 +1833,6 @@ export class Pedestrians {
       this.sit.pose(p, pose, c, lod);
       const hand = npcHandPose(p, pose);
       const look = this.sitterLook(p);
-      p.renderedLookBare = look.bare === true;
       c.batch.add(p.x, p.y, p.z, p.yaw, pose, look, lod);
       if (hand) clearHeld(pose);
       return;

@@ -305,7 +305,3 @@ export function remount(r: HuskyRun): void {
   r.uv = 0;
   r.over = 0;
 }
-
-export function teamWaiting(r: HuskyRun): boolean {
-  return r.phase === "off" && r.v < 0.1 && r.stopS < -1;
-}

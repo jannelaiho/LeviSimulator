@@ -17,6 +17,20 @@ case "${1:-}" in
     ;;
 esac
 
+# CHECK_PART splits the whole run over several machines: 1/3, 2/3 and 3/3 are thirds of the unit tests, rest is everything else.
+# It is a variable, not an option, because the workflows of main also run a branch's older check.sh, which then runs everything.
+part=${CHECK_PART:-}
+# the tools tests run this script too
+unset CHECK_PART
+if [ -n "$part" ]; then
+  [ "$#" -eq 0 ] || { printf 'check.sh: CHECK_PART goes with no option\n' >&2; exit 2; }
+  case "$part" in
+    rest) ;;
+    [1-9]/[1-9]) only=tests ;;
+    *) printf 'check.sh: CHECK_PART must be rest or like 2/3, not %s\n' "$part" >&2; exit 2 ;;
+  esac
+fi
+
 place_out=
 finish() {
   status=$?
@@ -24,6 +38,7 @@ finish() {
   stage=
   [ "$only" = all ] || stage=" ($only stage only)"
   [ "$game" = true ] || stage="$stage (no game)"
+  [ -z "$part" ] || stage=" (part $part)"
   if [ "$status" -eq 0 ]; then
     printf 'check.sh: PASS%s\n' "$stage"
   else
@@ -92,9 +107,10 @@ if [ "$only" != tests ]; then
   fi
 fi
 [ "$only" != build ] || exit 0
-if [ "$game" = true ]; then
+if [ "$game" = true ] && [ "$part" != rest ]; then
   step='unit tests (the UNIT FAILED lines above)'
-  npm run test:unit
+  UNIT_PART=$part npm run test:unit
 fi
+case "$part" in */*) exit 0 ;; esac
 step='tools tests'
 bash "$root/tools/tests/run.sh"

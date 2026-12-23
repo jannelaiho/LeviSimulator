@@ -848,10 +848,11 @@ export class RemotePlayer {
     if (inCab) this.cabT = CAR_STAYS_S;
     else this.cabT = isOnFoot(mode) ? Math.max(0, this.cabT - dt) : 0;
     if (this.cabT > 0) rode.seat = this.cabSeat;
-    if (aboard !== was && this.hasRode && fr.dist < CLIMB_SEEN_M && !calmMotion() && (aboard || mode === "walk")) {
+    const turned = aboard !== was || (mode === "ride" && climb.intoOther(rode.seat));
+    if (turned && this.hasRode && fr.dist < CLIMB_SEEN_M && !calmMotion() && (aboard || mode === "walk")) {
       const blocked = (x: number, z: number) => world.collide(CLEAR.set(x, y, z), CLIMB_ROOM_M);
       climb.start(rode.car, rode.car.doors, rode.seat, aboard ? stood : fr.s, !aboard, blocked);
-    } else if (aboard !== was) climb.stop();
+    } else if (turned) climb.stop();
     if (!aboard) {
       stood.x = s.x;
       stood.y = y;

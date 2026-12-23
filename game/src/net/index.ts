@@ -825,6 +825,15 @@ export class Net {
     return used;
   }
 
+  seatLost(driver: number, seat: number): boolean {
+    const code = rideCode(driver, seat);
+    for (const r of this.remotes.list) {
+      const last = r.samples[r.samples.length - 1];
+      if (r.id < this.selfId && last?.mode === "ride" && last.vcol === code) return true;
+    }
+    return false;
+  }
+
   private watchPassengers(s: SimState): void {
     const d = (s as SimState & { drive?: DriveState }).drive;
     const driving = s.player.mode === "drive" && !!d && d.current >= 0;

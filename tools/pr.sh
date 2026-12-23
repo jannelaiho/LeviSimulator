@@ -11,6 +11,10 @@ Run the browser-test gate for a pull request.
 Usage:
   tools/pr.sh [--full-selection REGEX] [--force] [--no-record] [--ignore-order] [--log FILE]
   tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX] [--log FILE]
+  tools/pr.sh --stop
+
+--stop ends the run going in this checkout or worktree, with everything it started, and no other run. A second run here
+is refused while one is going.
 
 The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; --force runs it) and the affected E2E tests plus smoke once for the pull request.
 Between them it compiles every art style's shaders in a browser, when a changed file can affect them (game/tests/e2e/art-shaders.mjs, about 40 seconds).
@@ -41,6 +45,7 @@ force=false
 record=true
 ignore_order=false
 log=
+stop=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --fix)
@@ -80,6 +85,10 @@ while [ "$#" -gt 0 ]; do
       log=$2
       shift 2
       ;;
+    --stop)
+      stop=true
+      shift
+      ;;
     -h|--help)
       usage
       exit 0
@@ -90,6 +99,57 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+# The start time tells a run from a later process that got the same number.
+started() { LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null; }
+run_file=$(git rev-parse --absolute-git-dir)/test-pr.pid
+running=
+if [ -f "$run_file" ]; then
+  { read -r run_pid && read -r run_started; } <"$run_file" || run_pid=
+  [ -z "$run_pid" ] || [ "$(started "$run_pid")" != "$run_started" ] || running=$run_pid
+fi
+
+# Freezes each process before looking for its children, so none can start another or go on to its next stage.
+freeze() {
+  kill -STOP "$1" 2>/dev/null || return 0
+  printf '%s\n' "$1"
+  for child in $(pgrep -P "$1"); do
+    freeze "$child"
+  done
+}
+# A zombie has ended, though kill -0 still finds it.
+alive() {
+  for one in "$@"; do
+    case $(ps -o stat= -p "$one" 2>/dev/null) in
+      '' | Z*) ;;
+      *) printf '%s\n' "$one" ;;
+    esac
+  done
+}
+if [ "$stop" = true ]; then
+  if [ -z "$running" ]; then
+    printf 'test:pr: no run is going in this checkout\n'
+    exit 0
+  fi
+  tree=$(freeze "$running")
+  kill $tree 2>/dev/null || true
+  kill -CONT $tree 2>/dev/null || true
+  left=$tree
+  tries=0
+  while [ -n "$left" ] && [ "$tries" -lt 20 ]; do
+    sleep 1
+    left=$(alive $left)
+    tries=$((tries + 1))
+  done
+  [ -z "$left" ] || kill -9 $left 2>/dev/null || true
+  printf 'test:pr: stopped the run (pid %s) and everything it started\n' "$running"
+  exit 0
+fi
+if [ -n "$running" ]; then
+  printf 'test:pr: a run is already going in this checkout (pid %s); wait for it, or stop it with --stop\n' "$running" >&2
+  exit 2
+fi
+printf '%s\n%s\n' "$$" "$(started "$$")" >"$run_file"
 
 # say prints a line that belongs on the terminal; with --log everything else goes only to the log.
 exec 3>&1

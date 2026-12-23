@@ -27,6 +27,7 @@ const out = await build({
       export { bindInput } from "./src/boot/input.ts";
       export { BrawlGlue } from "./src/player/brawl.ts";
       export { Brawl } from "./src/npc/fight.ts";
+      export { deserialize, serialize } from "./src/sim/state.ts";
       export { applyBrawlCommand, stepBrawl } from "./src/sim/brawl.ts";
       export { iceOf, stepIce } from "./src/sim/ice.ts";
       export { EventJoin } from "./src/events/join.ts";
@@ -396,6 +397,10 @@ up = guard(0.5);
 up.s.player.mode = "drive";
 up.pass(0.02);
 check(!up.g.guarding, "nobody guards at the wheel");
+up = guard(0.5);
+const saved = m.deserialize(m.serialize({ ...up.s, version: 1 }));
+for (let t = 0; t < 1; t += 0.02) m.stepBrawl(saved, ground, 0.02);
+check(up.s.brawl.guard === 1 && saved.brawl.guard === 0, "a saved game starts with the arms down");
 m.setPrefs({ holdToggle: false });
 const dodge = (wait) => {
   const f = fighter();

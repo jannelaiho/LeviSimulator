@@ -333,6 +333,7 @@ export class TouchControls {
       ctx: () => TouchCtx;
       wheels?: TouchWheels;
       guns?: TouchGuns;
+      lowerGuard?: () => void;
       tags?: (n: number) => TouchTag[];
       pickTag?: (t: TouchTag) => boolean;
       indoors?: () => boolean;
@@ -424,6 +425,7 @@ export class TouchControls {
       camera: o.camera,
       heightAt: o.heightAt,
       indoors: o.indoors,
+      lowerGuard: o.lowerGuard,
       look: (dx, dy) => {
         const k = LOOK * this.m3.lookScale();
         this.o.controls.mouseDX += dx * k;

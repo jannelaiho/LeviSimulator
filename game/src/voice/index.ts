@@ -163,6 +163,8 @@ export class VoiceSystem {
   private touchTalk = false;
   /** one for every way out: call, group call, meeting room and players nearby */
   micMuted = false;
+  /** the open mic was muted when the player chose another mode: it comes back muted */
+  private openMuted = false;
   private wasInMeet = false;
   private selfVoiceT = 0;
   private talkingNow = false;
@@ -249,11 +251,13 @@ export class VoiceSystem {
   }
   private openMicPress(): void {
     this.lease.usedByPlayer();
-    if (this.mic) this.toggleMic();
-    else this.tryTalk();
+    if (this.mic) return this.toggleMic();
+    if (this.micMuted && !this.micAsking) this.toggleMic();
+    this.tryTalk();
   }
   toggleMic(): void {
     this.micMuted = !this.micMuted;
+    this.openMuted = false;
     this.applyMute();
     this.calls.render();
   }
@@ -357,9 +361,7 @@ export class VoiceSystem {
     this.askMic();
   }
   callEnded(): void {
-    if (!this.lease.callEnded(this.micAsking)) return;
-    this.micMuted = false;
-    this.closeMic();
+    if (this.lease.callEnded(this.micAsking)) this.closeMic();
   }
   private get micReturns(): boolean {
     return this.lease.comesBack(!!this.mic || this.micAsking, this.settings.mode === "open" || this.wasInMeet);
@@ -458,6 +460,9 @@ export class VoiceSystem {
 
   async setMode(mode: VoiceMode): Promise<void> {
     if (mode === this.settings.mode) return;
+    if (this.settings.mode === "open") this.openMuted = this.micMuted;
+    if (mode === "open" && this.openMuted) this.micMuted = true;
+    this.applyMute();
     this.settings.mode = mode;
     this.save();
     if (!this.settings.on) return;
@@ -1187,6 +1192,7 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   voiceApi.available = () => v.available() && v.canTalk;
   voiceApi.heard = () => v.heard;
   voiceApi.talkPill = () => v.talkPill;
+  voiceApi.micMuted = () => v.micMuted;
   voiceApi.touchTalking = () => v.touchHeld;
   voiceApi.inOpenMeeting = () => v.meetOpenHere;
   voiceApi.roomOpenMic = { get: () => v.settings.meetOpen, set: (on) => v.setMeetOpen(on) };

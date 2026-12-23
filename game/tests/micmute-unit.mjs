@@ -55,13 +55,15 @@ performance.now = () => now;
 Date.now = () => now;
 
 const tracks = [];
+let prompt = null;
+let stuckLinks = false;
 const stream = () => {
   const track = { kind: "audio", enabled: true, readyState: "live", stop: () => (track.readyState = "ended") };
   tracks.push(track);
   return { getTracks: () => [track], getAudioTracks: () => [track] };
 };
 Object.defineProperty(globalThis, "navigator", {
-  value: { userAgent: "node", maxTouchPoints: 0, mediaDevices: { getUserMedia: async () => stream(), enumerateDevices: async () => [] } },
+  value: { userAgent: "node", maxTouchPoints: 0, mediaDevices: { getUserMedia: async () => (await prompt, stream()), enumerateDevices: async () => [] } },
   configurable: true,
 });
 globalThis.RTCRtpReceiver = {};
@@ -71,7 +73,7 @@ globalThis.RTCPeerConnection = class {
   connectionState = "connected";
   localDescription = { sdp: "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=candidate:1 1 udp 1 1.2.3.4 5 typ relay\r\n" };
   addTransceiver() {
-    const sender = { track: null, replaceTrack: async (t) => void (sender.track = t) };
+    const sender = { track: null, replaceTrack: async (t) => void (stuckLinks || (sender.track = t)) };
     return { sender, receiver: { track: { kind: "audio" } }, setCodecPreferences() {} };
   }
   setLocalDescription = async () => {};
@@ -147,6 +149,7 @@ async function player({ mode = "ptt", meetOpen = false, ownMic = true } = {}) {
   p.v = v;
   const chip = made.find((el) => el.className === "vc-chip");
   p.client = client;
+  p.chip = chip;
   p.lies = 0;
   p.hears = (id) => {
     const t = v.peers.get(id)?.tx?.sender.track;
@@ -154,7 +157,6 @@ async function player({ mode = "ptt", meetOpen = false, ownMic = true } = {}) {
   };
   p.heardBy = () => [NEAR, PARTNER, THIRD].filter(p.hears).join();
   p.says = () => {
-    v.calls.render();
     const call = v.calls.going ? v.calls.info.querySelector(".st").textContent.includes("you are muted") : null;
     return `${v.calls.st}${call ? " muted" : ""}, chip${chip.classList.contains("muted") || chip.querySelector("span").textContent.startsWith("Room mic muted") ? " muted" : ""}`;
   };
@@ -226,6 +228,7 @@ const BOTH = `${NEAR},${PARTNER}`;
   p.v.setDevice("other");
   await p.run();
   is(p, "", "live muted, chip muted", "another microphone chosen while muted stays silent");
+  ok(tracks.at(-1).readyState === "live" && !tracks.at(-1).enabled, "the new microphone is switched off itself");
   M(p);
   await p.run();
   is(p, `${BOTH},${THIRD}`, "live, chip", "Unmute brings the open mic back for everybody");
@@ -242,8 +245,9 @@ const BOTH = `${NEAR},${PARTNER}`;
   await p.run();
   is(p, BOTH, "live, chip", "Unmute on the call screen opens it for both");
   T(p);
+  ok(p.says().startsWith("live muted"), "T mutes the call too, and the call screen says so at once");
   await p.run();
-  is(p, "", "live muted, chip muted", "T mutes the call too, and the call screen says so");
+  is(p, "", "live muted, chip muted", "nobody hears after T");
   T(p);
   await p.hangup();
   is(p, `${NEAR}`, "idle, chip", "unmuted with T before the call ended: open mic as chosen");
@@ -340,7 +344,47 @@ for (const mode of ["open", "ptt"]) {
   await p.hangup();
   ok(!p.v.isTalker, "a microphone opened for a call closes with it");
   await p.call();
-  is(p, BOTH, "live, chip", "the next call starts unmuted, since the microphone was off in between");
+  is(p, "", "live muted, chip muted", "the next call starts muted too");
+  await p.hangup();
+  T(p);
+  await p.run();
+  is(p, `${NEAR}`, "idle, chip", "T with the microphone closed opens it, not muted");
+}
+for (const other of ["listen", "ptt"]) {
+  const p = await player({ mode: "open" });
+  T(p);
+  await p.run();
+  await p.v.setMode(other);
+  await p.run();
+  is(p, "", "idle, chip", `open mic muted, then ${other}: silent`);
+  await p.v.setMode("open");
+  await p.run(3);
+  is(p, "", "idle, chip muted", `back from ${other}: the open mic is still muted`);
+}
+{
+  let allow;
+  prompt = new Promise((done) => (allow = done));
+  const p = await player();
+  await p.call();
+  M(p);
+  await p.run();
+  allow();
+  await p.run();
+  ok(p.v.isTalker, "the player allows the microphone after muting");
+  is(p, "", "live muted, chip muted", "it opens muted");
+  prompt = null;
+  M(p);
+  await p.run();
+  is(p, `${PARTNER}`, "live, chip", "Unmute opens it for the call");
+  stuckLinks = true;
+  M(p);
+  await p.run();
+  is(p, "", "live muted, chip muted", "a link that never lets go of the microphone carries no sound while muted");
+  stuckLinks = false;
+  p.v.ui.live(true, false);
+  p.chip.on.click({ preventDefault() {}, stopPropagation() {} });
+  await p.run();
+  is(p, `${PARTNER}`, "live, chip", "a click on the muted sign unmutes a push-to-talk call");
 }
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

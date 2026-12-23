@@ -1,4 +1,5 @@
 import { keyText, withKeyLayout } from "../ui/keyLayout";
+import type { ActionKind } from "../player/actionKind";
 import { defineFeature } from "../features/context";
 import { TOUCH } from "../ui/device";
 import { actionHintRows } from "./actionRows";
@@ -6,7 +7,7 @@ import { hintMode, HintTimer, wholeRide, type HintMode } from "./mode";
 import { onBoard } from "../sim/board";
 
 interface ControlHints {
-  showActions(standingE: boolean, e: string, q: string): { e: boolean; q: boolean };
+  showActions(standingE: boolean, e: string, q: string, cKind: ActionKind | null): { e: boolean; q: boolean };
   fight(on: boolean): void;
 }
 
@@ -24,15 +25,15 @@ const CSS = `
 html.touch .context-guide{display:none!important}
 `;
 const capital = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
-const SKIS_ROW = /^C .*(Skis|Snowboard) (on|off)$/i;
 const row = (key: string, label: string) => `<div class="context-guide-row"><kbd>${key}</kbd>${label}</div>`;
 const guide = (title: string, rows: string) => `<div class="context-guide-title">${title}</div>${rows}`;
-const actionGuide = (e: string, q: string) => {
+const actionGuide = (e: string, q: string, cKind: ActionKind | null) => {
+  const skis = cKind === "skisOn" || cKind === "skisOff";
   const eRows = actionHintRows(e, "E");
   const qRows = actionHintRows(q, "Q");
   let html = "";
   for (const hint of eRows) html += row(hint.key, capital(hint.label));
-  for (const hint of qRows) if (!SKIS_ROW.test(`${hint.key} ${hint.label}`)) html += row(hint.key, capital(hint.label));
+  for (const hint of qRows) if (!(skis && hint.key === "C")) html += row(hint.key, capital(hint.label));
   return { html, e: eRows.length > 0, q: qRows.length > 0 };
 };
 
@@ -140,10 +141,10 @@ export default defineFeature("controlHints", {
       style.remove();
     });
     return {
-      showActions(standingE: boolean, e: string, q: string) {
+      showActions(standingE: boolean, e: string, q: string, cKind: ActionKind | null) {
         const eHtml = shown && standingE ? e : "";
         const qHtml = shown ? q : "";
-        const next = actionGuide(eHtml, qHtml);
+        const next = actionGuide(eHtml, qHtml, cKind);
         if (next.html !== actions) {
           actions = next.html;
           root.innerHTML = keyText(base + actions);

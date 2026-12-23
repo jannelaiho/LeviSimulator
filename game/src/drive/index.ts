@@ -460,6 +460,7 @@ export class DriveSystem {
     }
     const t = this.findTarget(s);
     if (t?.t === "taxi") return "taxi";
+    if (t?.t === "skisOff") return "skisOff";
     if (t?.t === "own") return !t.v.buried && !t.v.flip && t.v.kind !== "kicksled" && dirtOn(t.v) > 0.15 ? "danger" : null;
     if (t?.t === "prop") return t.p.kind === "mound" || t.kind === "kicksled" ? null : "theft";
     return t?.t === "steal" || (t?.t === "npc" && t.kind) ? "theft" : null;
@@ -480,6 +481,11 @@ export class DriveSystem {
       return propSnow(t.p.id, t.p.kind) > 0.15 && t.kind !== "kicksled" ? "Brush off the snow" : null;
     }
     return null;
+  }
+
+  longBrush(s: SimState): boolean {
+    const t = this.findTarget(s);
+    return !(t?.t === "own" && t.v.flip?.rest) && this.brushLabel(s) !== null;
   }
 
   usesB(s: SimState): boolean {

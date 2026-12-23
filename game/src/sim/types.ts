@@ -126,6 +126,8 @@ export interface Toast {
   html?: string;
   /** a newer message of the same series replaces the ones still waiting */
   series?: string;
+  /** an announcement of the day's programme */
+  announce?: boolean;
 }
 
 export interface SimState {

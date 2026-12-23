@@ -243,7 +243,6 @@ export class BigMap {
   private drawnCx = NaN;
   private drawnCz = NaN;
   private drawnMpp = NaN;
-  private baseDraws = 0;
   private px = 0;
   private pz = 0;
   private pyaw = 0;
@@ -632,51 +631,6 @@ export class BigMap {
     }, STEP_S);
   }
 
-  debugState(): {
-    open: boolean;
-    cx: number;
-    cz: number;
-    mpp: number;
-    w: number;
-    h: number;
-    picked: string | null;
-    hits: number;
-    baseDraws: number;
-    tileBand: number;
-    wantedBand: number;
-    tilesComplete: boolean;
-    tiles: number;
-    night: boolean;
-    hop: string | null;
-    teleport: "none" | "on" | "off";
-    hopText: string;
-    settled: boolean;
-  } {
-    const v = this.view;
-    const p = this.picked;
-    const tp = !p || this.tpBtn.style.display === "none" ? "none" : this.tpBtn.disabled ? "off" : "on";
-    return {
-      open: this.isOpen,
-      cx: v.cx,
-      cz: v.cz,
-      mpp: v.mpp,
-      w: v.w,
-      h: v.h,
-      picked: p?.name ?? null,
-      hits: this.hits,
-      baseDraws: this.baseDraws,
-      tileBand: this.tiles.visibleBandIndex,
-      wantedBand: this.tiles.bandFor(v.mpp / this.pr, this.base.width, this.base.height),
-      tilesComplete: this.tiles.visibleBandComplete,
-      tiles: this.tiles.held,
-      night: this.tiles.night,
-      hop: p?.hop?.id ?? null,
-      teleport: tp,
-      hopText: this.cardHop.textContent ?? "",
-      settled: !this.dirty && !this.gliding,
-    };
-  }
-
   private resize(): void {
     const r = this.stage.getBoundingClientRect();
     const w = Math.max(200, Math.round(r.width));
@@ -718,7 +672,6 @@ export class BigMap {
   }
 
   private drawBase(): void {
-    this.baseDraws++;
     const c = this.bctx;
     const v = this.view;
     const pr = this.pr;

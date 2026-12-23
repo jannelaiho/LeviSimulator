@@ -1,6 +1,6 @@
 import { WORLD_DIR } from "./helpers/world.mjs";
 import { installStorageStub } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,7 +36,6 @@ await build({
   bundle: true,
   format: "esm",
   platform: "node",
-  nodePaths: [`${root}node_modules`],
   outfile,
   write: true,
   logLevel: "silent",

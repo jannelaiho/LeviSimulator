@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {} };
 const out = await build({

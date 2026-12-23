@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: { contents: `export * from "./src/ui/clearSpot.ts"; export { PlateBoxes } from "./src/ui/plateBoxes.ts";`, resolveDir: process.cwd(), loader: "ts" },

@@ -107,11 +107,23 @@ try {
     return page;
   };
   const openPhone = (version) => join(PHONE, version);
-  const clock = (iso) => {
+  const addresses = new Map();
+  const reload = async (pages, whileAway) => {
+    for (const page of pages) if (!page.url().startsWith("about:")) addresses.set(page, page.url());
+    // everyone leaves before anyone returns, or one still connected would take A's place as the keeper
+    for (const page of pages) await page.goto("about:blank");
+    await whileAway?.();
+    for (const page of pages) {
+      await page.goto(addresses.get(page));
+      await lib.resumeGame(page, { online: true });
+    }
+  };
+  const clock = (iso, options = {}) => {
     if (!shifted) throw new Error("clock: start the run with --clock to move the server's clock");
     return shifted.set(
       iso,
       players.filter((page) => !page.isClosed()),
+      options.reload ? reload : null,
     );
   };
   for (let i = 0; i < count; i++) await join(view, versions[i]);
@@ -119,7 +131,6 @@ try {
   report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}`);
   const runStep = stepRunner(report);
   const ran = new Map();
-  const addresses = new Map();
   let lastStep = Date.now();
   while (browser.isConnected() && !existsSync(stop) && Date.now() - lastStep < IDLE_MS) {
     if (existsSync(rebuild)) {
@@ -130,13 +141,7 @@ try {
         await run("npm", ["run", "typecheck"]);
         await build(); // while the players stay where they are, so a failed build costs nothing
         const open = players.filter((page) => !page.isClosed());
-        for (const page of open) if (!page.url().startsWith("about:")) addresses.set(page, page.url());
-        // everyone leaves before anyone returns, or one still connected would take A's place as the keeper
-        for (const page of open) await page.goto("about:blank");
-        for (const page of open) {
-          await page.goto(addresses.get(page));
-          await lib.resumeGame(page, { online: true });
-        }
+        await reload(open);
         report("rebuild", `done, ${open.length} players reloaded`);
       } catch (e) {
         report("rebuild", `ERROR ${e?.stdout ?? ""}${e?.stderr ?? ""}${e?.stack ?? e}`);

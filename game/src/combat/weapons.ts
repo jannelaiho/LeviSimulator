@@ -402,6 +402,8 @@ interface GunPose {
   elbowL: number;
   armOutL: number;
   twistL: number;
+  fistL: number;
+  fistR: number;
   torsoYaw: number;
   torsoPitch: number;
   headPitch: number;
@@ -454,6 +456,7 @@ export function gunPose(p: GunPose, id: GunId, aim: number, pitch = 0): void {
   const k = Math.max(0, Math.min(1, aim));
   const pc = Math.max(-0.7, Math.min(0.9, pitch));
   const L = (a: number, b: number) => a + (b - a) * k;
+  p.fistR = 0.85;
   if (id === "flaregun") {
     const up = pc * k;
     p.shR = L(0.25, 1.5 + up);
@@ -464,6 +467,7 @@ export function gunPose(p: GunPose, id: GunId, aim: number, pitch = 0): void {
     return;
   }
   const g = GUN_ARMS[id];
+  p.fistL = g.low ? 0.7 : 0.7 * k;
   let i = 0;
   while (i < GUN_PITCH.length - 2 && pc > GUN_PITCH[i + 1]) i++;
   const f = (pc - GUN_PITCH[i]) / (GUN_PITCH[i + 1] - GUN_PITCH[i]);
@@ -535,6 +539,7 @@ interface ThrowPose {
   shR: number;
   elbowR: number;
   armOutR: number;
+  fistR: number;
   shL: number;
   elbowL: number;
   torsoYaw: number;
@@ -564,6 +569,7 @@ export function throwPose(p: ThrowPose, at: number): void {
 }
 
 export function carryPose(p: ThrowPose): void {
+  p.fistR = 0.85;
   p.shR = 0.45;
   p.elbowR = 1.15;
   p.armOutR = 0.25;

@@ -271,7 +271,7 @@ export function drawnPeopleVertex(vertex: string, fragment?: string): string {
     v = swap(v, "vec4 cell(int i)", `${measures(fragment)}\nvec4 cell(int i)`);
     v = swap(
       v,
-      "vec3 objectNormal = mat3(skin) * normal;",
+      "vec3 objectNormal = mat3(skin) * posedNormal;",
       `vec3 drawnN = normal;
 int mat_ = int(aMeta.x + 0.5);
 if (mat_ == 4) drawnN = normalize(mix(normal, normalize(position - vec3(0.0, NECK_Y + 0.1 * HEAD, 0.02)), 0.92));

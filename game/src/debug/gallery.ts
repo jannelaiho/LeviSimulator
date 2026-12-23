@@ -103,6 +103,7 @@ if (set === "beasts") {
         elbowL: 0.9,
         armOutL: -0.3,
       });
+    pose.fistL = pose.fistR = Number(pick("fist", i)) || 0;
     if (act === "walk") walkPose(pose, 1 + i, 1.5);
     if (act === "run") walkPose(pose, 1.2 + i, 5);
     if (act === "ski") skiPose(pose, 0.35, 0, 0, 0, 1, i);

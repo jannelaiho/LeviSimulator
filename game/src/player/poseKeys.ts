@@ -26,6 +26,8 @@ export const NUM_KEYS = [
   "elbowR",
   "twistL",
   "twistR",
+  "fistL",
+  "fistR",
   "poleL",
   "poleR",
   "skiYawL",

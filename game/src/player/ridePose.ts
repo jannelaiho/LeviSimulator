@@ -109,6 +109,8 @@ const CAR_SEAT = 0.32;
 export const BACK_ROOF_DROP = 0.04;
 const HIGH_ROOFS: ReadonlySet<string> = new Set(["van", "police", "snowcat"]);
 
+const BAR_FIST = 0.9;
+
 /** In a car seat the shins reach forward to the pedals: hanging down, the feet came out through the floor. Tall people lean back under the roof. */
 export function carRidePose(t: Pose, time: number, seed: number, seat: number, scale: number, kind: string | null): Pose {
   seatedPose(t, time, seed, false);
@@ -123,6 +125,7 @@ export function carRidePose(t: Pose, time: number, seed: number, seat: number, s
   if (seat === 0) {
     t.shL = t.shR = 0.45;
     t.elbowL = t.elbowR = 1.7;
+    t.fistL = t.fistR = BAR_FIST;
   }
   return t;
 }
@@ -162,6 +165,7 @@ export function sledRidePose(t: Pose, o: RideOpts): Pose {
   const footZ = role === 0 ? rootZ - 0.08 : Math.min(0.85, rootZ + 0.05);
   for (const s of [-1, 1]) legIK(t, s, rx(s * BOARD_X), ry(BOARD_Y + ANKLE_UP) - pelvisY, rz(footZ));
   if (role === 0) {
+    t.fistL = t.fistR = BAR_FIST;
     const th = -steer * 0.5;
     const c = Math.cos(th),
       sn = Math.sin(th);
@@ -205,6 +209,7 @@ export function kickSledPose(t: Pose, speed: number, time: number, scale: number
   const gripZ = (KICKSLED_GRIP[2] - rootZ) / sc;
   armIK(t, -1, -gripX, gripY, gripZ, bulk);
   armIK(t, 1, gripX, gripY, gripZ, bulk);
+  t.fistL = t.fistR = BAR_FIST;
   t.skis = 0;
   t.poles = false;
   return t;
@@ -219,10 +224,12 @@ export function towPose(t: Pose, left = false): void {
     t.elbowL = TOW_HOLD.elbow;
     t.armOutL = TOW_HOLD.out;
     t.poleL = 0;
+    t.fistL = BAR_FIST;
   } else {
     t.shR = TOW_HOLD.sh;
     t.elbowR = TOW_HOLD.elbow;
     t.armOutR = TOW_HOLD.out;
     t.poleR = 0;
+    t.fistR = BAR_FIST;
   }
 }

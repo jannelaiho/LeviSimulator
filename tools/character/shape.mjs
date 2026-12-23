@@ -246,13 +246,14 @@ const slimTrunk = loft(
   0.016,
 );
 const slimUpper = cone(shoulder, elbow, 0.057, 0.046);
-const slimLower = cone(elbow, add(wrist, mul(armDir, -0.004)), 0.047, 0.043);
+const slimLower = cone(elbow, add(wrist, mul(armDir, 0.02)), 0.047, 0.032);
+const slimEnd = (ax, y) => (ax - wrist[0]) * armDir[0] + (y - wrist[1]) * armDir[1] + 0.004;
 const slimSlope = cone([0.045, t(S.neck - 0.075), 0.012], add(shoulder, [-0.012, -0.004, 0]), 0.044, 0.046);
 const slimTop = (x, y, z) => {
   const ax = Math.abs(x);
-  return smin(smin(slimTrunk(x, y, z), slimSlope(ax, y, z), 0.045), smin(slimUpper(ax, y, z), slimLower(ax, y, z), 0.03), 0.045);
+  return smin(smin(slimTrunk(x, y, z), slimSlope(ax, y, z), 0.045), smin(slimUpper(ax, y, z), smax(slimLower(ax, y, z), slimEnd(ax, y), 0.004), 0.03), 0.045);
 };
-piece(slimTop, [-armSpan, t(-0.2), -0.2], [armSpan, t(0.6), 0.2], 0.0088, 1500, MAT.top, WEAR.slimTop, upperWeights, { err: 0.02 });
+piece(slimTop, [-armSpan, t(-0.2), -0.2], [armSpan, t(0.6), 0.2], 0.0088, 1500, MAT.top, WEAR.slimTop, upperWeights, { err: 0.02, levels: [1500, 680, 180] });
 
 // ---- trousers ----------------------------------------------------------------------------------------------------
 
@@ -348,32 +349,63 @@ piece(boots, [-ankle[0] - 0.12, -0.02, -0.29], [ankle[0] + 0.12, ankle[1] + 0.16
 // ---- hands: u runs along the arm, the thumb is on the forward side -----------------------------------------------
 
 const HAND = 1.3;
-const hand = (f) => (x, y, z) => {
-  const dx = Math.abs(x) - wrist[0];
-  const dy = y - wrist[1];
-  return f((dx * armDir[0] + dy * armDir[1]) / HAND, (dx * -armDir[1] + dy * armDir[0]) / HAND, z / HAND) * HAND;
-};
+const hand =
+  (f, size = HAND) =>
+  (x, y, z) => {
+    const dx = Math.abs(x) - wrist[0];
+    const dy = y - wrist[1];
+    return f((dx * armDir[0] + dy * armDir[1]) / size, (dx * -armDir[1] + dy * armDir[0]) / size, z / size) * size;
+  };
 const wristStub = cone([-0.03, 0, 0], [0.012, 0, 0], 0.04, 0.034);
 const mittenPalm = ell([0.05, -0.004, 0.002], [0.048, 0.024, 0.043]);
 const mittenTip = ell([0.098, -0.014, 0.002], [0.044, 0.023, 0.04], 0, -0.35);
 const mittenThumb = cone([0.03, -0.006, -0.034], [0.078, -0.02, -0.056], 0.018, 0.0155);
 const mitten = hand((u, v, z) => smin(smin(smin(wristStub(u, v, z), mittenPalm(u, v, z), 0.025), mittenTip(u, v, z), 0.03), mittenThumb(u, v, z), 0.014));
-const palm = ell([0.05, 0, 0], [0.047, 0.02, 0.04]);
-const fingers = [-0.029, -0.01, 0.009, 0.027].map((z, i) => {
-  const l = [0.034, 0.039, 0.036, 0.028][i];
-  const mid = [0.084 + l * 0.8, -0.008, z * 1.05];
-  return [cone([0.084, 0.002, z], mid, 0.0108, 0.0102), cone(mid, [mid[0] + l * 0.55, -0.034, z * 1.05], 0.0102, 0.0092)];
+const HAND_SIZE = 1.18;
+const wristRound = cone([-0.075, 0, 0], [0.012, 0, 0], 0.014, 0.029);
+const handHeel = ell([0.034, -0.002, 0.004], [0.034, 0.0165, 0.03]);
+const thumbMound = ell([0.036, -0.0095, -0.022], [0.031, 0.0135, 0.0155], 0, 0, -0.35);
+// knuckle along the arm, knuckle across the palm, length, how far it spreads, how far it bends
+const FINGERS = [
+  [0.083, -0.0305, 0.067, -0.09, 0.2],
+  [0.088, -0.0102, 0.075, -0.03, 0.26],
+  [0.084, 0.0102, 0.069, 0.06, 0.34],
+  [0.075, 0.0292, 0.055, 0.17, 0.42],
+].map(([u, z, length, spread, bend], i) => {
+  const knuckle = [u, 0.0035 - Math.abs(i - 1.2) * 0.0015, z];
+  const step = (from, l, angle) => add(from, mul([Math.cos(angle) * Math.cos(spread), -Math.sin(angle), Math.cos(angle) * Math.sin(spread)], l));
+  const second = step(knuckle, length * 0.44, bend);
+  const third = step(second, length * 0.31, bend + 0.42);
+  const tip = step(third, length * 0.25, bend + 0.72);
+  const r = i === 3 ? 0.0079 : 0.0089;
+  return {
+    palm: cone([0.012, 0, z * 0.6], knuckle, 0.0145, 0.0112),
+    joints: [cone(knuckle, second, r * 1.06, r), cone(second, third, r, r * 0.95), cone(third, tip, r * 0.95, r * 0.86)],
+  };
 });
-const thumb = [cone([0.028, -0.006, -0.032], [0.058, -0.016, -0.05], 0.014, 0.0115), cone([0.058, -0.016, -0.05], [0.084, -0.028, -0.05], 0.0115, 0.0095)];
+const THUMB = [
+  [0.028, -0.009, -0.026],
+  [0.055, -0.017, -0.047],
+  [0.079, -0.0245, -0.056],
+  [0.1, -0.03, -0.057],
+];
+const thumb = [cone(THUMB[0], THUMB[1], 0.0145, 0.0112), cone(THUMB[1], THUMB[2], 0.0112, 0.0101), cone(THUMB[2], THUMB[3], 0.0101, 0.0088)];
+const chain = (parts, k) => (u, v, z) => parts.reduce((d, part) => smin(d, part(u, v, z), k), 1);
+const palm = chain([wristRound, handHeel, ...FINGERS.map((f) => f.palm)], 0.016);
+const digits = [...FINGERS.map((f) => chain(f.joints, 0.004)), chain(thumb, 0.005)];
 const glove = hand((u, v, z) => {
-  let f = 1;
-  for (const [near, far] of fingers) f = Math.min(f, smin(near(u, v, z), far(u, v, z), 0.006));
-  return smin(smin(smin(wristStub(u, v, z), palm(u, v, z), 0.022), f, 0.009), smin(thumb[0](u, v, z), thumb[1](u, v, z), 0.006), 0.012);
-});
+  const fingers = Math.min(...digits.slice(0, 4).map((d) => d(u, v, z)));
+  return smin(smin(smin(palm(u, v, z), thumbMound(u, v, z), 0.012), fingers, 0.007), digits[4](u, v, z), 0.011);
+}, HAND_SIZE);
+const gloveWeights = (p) => {
+  const w = {};
+  armWeights(w, p, 1);
+  return w;
+};
 const handHi = [wrist[0] + 0.14 * HAND, wrist[1] + 0.07, 0.09 * HAND];
 const handLo = [-handHi[0], wrist[1] - 0.17 * HAND, -handHi[2]];
 piece(mitten, handLo, handHi, 0.0062, 560, MAT.glove, SHOW.mitten, handWeights);
-piece(glove, handLo, handHi, 0.0046, 1100, MAT.glove, SHOW.glove, handWeights);
+piece(glove, handLo, handHi, 0.0034, 1700, MAT.glove, SHOW.glove, gloveWeights, { err: 0.02, levels: [1700, 900, 260] });
 
 // ---- head, in its own units above the neck joint -----------------------------------------------------------------
 
@@ -641,4 +673,5 @@ export const joints = {
   neckY,
   eye: eyes.centre,
   eyeR: eyes.radius,
+  fingers: { knuckle: 0.086 * HAND_SIZE, middle: 0.115 * HAND_SIZE, thumb: -0.0463 * HAND_SIZE },
 };

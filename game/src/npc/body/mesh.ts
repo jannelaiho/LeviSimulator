@@ -31,6 +31,8 @@ export interface Joints {
   neckY: number;
   eye: V3;
   eyeR: number;
+  /** The gloved or bare hand, along the arm from the wrist: its knuckles, middle joints, and where the thumb begins across the palm. */
+  fingers: { knuckle: number; middle: number; thumb: number };
 }
 interface Header {
   scale: number;
@@ -237,7 +239,18 @@ export class BodyMeshes {
     for (let r = 0; r < 3; r++) e[12 + r] = to[r] * x + to[4 + r] * y + to[12 + r] - (e[r] * x + e[4 + r] * y);
   }
 
-  commit(level: number, look: Look, features: number, expression: number, flames: boolean, sway: number, sitting: number, underRoof: number): void {
+  commit(
+    level: number,
+    look: Look,
+    features: number,
+    expression: number,
+    flames: boolean,
+    sway: number,
+    sitting: number,
+    underRoof: number,
+    fistL: number,
+    fistR: number,
+  ): void {
     if (this.n >= this.capacity) return;
     if (this.n >= this.height) this.grow();
     this.joints(level);
@@ -256,7 +269,9 @@ export class BodyMeshes {
     o = this.color(o, look.pants);
     o = this.color(o, look.hat);
     o = this.color(o, look.glove);
+    a[o - 1] = fistL;
     o = this.color(o, look.boot);
+    a[o - 1] = fistR;
     o = this.color(o, look.scarf);
     o = this.color(o, look.skin);
     o = this.color(o, look.accent ?? look.jacket);

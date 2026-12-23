@@ -88,6 +88,54 @@ for (const g of levels) {
 }
 ok(levels.length === 3 && sound, "every vertex's weights add up to one, in all three levels of detail");
 
+const GLOVE = 22;
+const SLIM_TOP = 45;
+const [armX, armY] = [Math.sin(joints.arm), -Math.cos(joints.arm)];
+const rightHand = (g, show, keep) => {
+  const { position, aMeta } = g.attributes;
+  const points = new Map();
+  for (let v = 0; v < position.count; v++) {
+    if (aMeta.getY(v) !== show || position.getX(v) < 0) continue;
+    const [dx, dy, z] = [position.getX(v) - joints.wrist[0], position.getY(v) - joints.wrist[1], position.getZ(v)];
+    const p = { along: dx * armX + dy * armY, up: dy * armX - dx * armY, z };
+    if (keep(p)) points.set(v, p);
+  }
+  return points;
+};
+const separate = (g, points) => {
+  const group = new Map([...points.keys()].map((v) => [v, v]));
+  const root = (v) => (group.get(v) === v ? v : root(group.get(v)));
+  const index = g.index.array;
+  for (let i = 0; i < index.length; i += 3) {
+    const own = [index[i], index[i + 1], index[i + 2]].filter((v) => points.has(v));
+    for (const v of own) group.set(root(v), root(own[0]));
+  }
+  return new Set([...points.keys()].map(root)).size;
+};
+const digits = levels.slice(0, 2).map((g) => [
+  separate(
+    g,
+    rightHand(g, GLOVE, (p) => p.along > joints.fingers.knuckle + 0.03 && p.z > joints.fingers.thumb),
+  ),
+  separate(
+    g,
+    rightHand(g, GLOVE, (p) => p.along > joints.fingers.knuckle && p.z < joints.fingers.thumb),
+  ),
+]);
+ok(
+  digits.every(([fingers, thumbs]) => fingers === 4 && thumbs === 1),
+  `a hand has four fingers and a thumb apart from each other, also on the lighter body (${digits.join(" and ")})`,
+);
+const thickness = (points) => Math.max(...[...points.values()].map((p) => Math.hypot(p.up, p.z)));
+const steps = levels.slice(0, 2).map((g) => {
+  const atWrist = (p) => p.along > -0.05 && p.along < 0.005;
+  return thickness(rightHand(g, GLOVE, atWrist)) - thickness(rightHand(g, SLIM_TOP, atWrist));
+});
+ok(
+  steps.every((d) => Math.abs(d) < 0.006),
+  `a bare arm is as thick as the hand where they meet (${steps.map((d) => (d * 1000).toFixed(1))} mm)`,
+);
+
 const looks = Array.from({ length: 40 }, (_, i) => M.makeLook(new M.Rng(i + 1), "street"));
 const poses = looks.map((_, i) => M.walkPose(M.newPose(), i * 0.7, 1.5));
 const before = JSON.stringify(poses);
@@ -132,6 +180,26 @@ looks.forEach((_, i) => {
   }
 });
 ok(apart < 1e-3, `a joint bends halfway between the bones on its two sides (off by ${apart.toFixed(5)})`);
+
+const fists = (change) => {
+  const b = new M.CharacterBatch(1, "fists");
+  b.begin();
+  b.add(0, 0, 0, 0, Object.assign(M.newPose(), change), looks[0]);
+  b.end();
+  const row = b.body.bones.value.image.data;
+  return [3, 4].map((slot) => row[(M.BONES * 3 + slot) * 4 + 3]);
+};
+const [open, poling, cup, leftHeld, bars] = [{}, { poles: true }, { cup: true }, { held: 1, heldL: true }, { fistL: 0.9, fistR: 0.9 }].map(fists);
+ok(
+  open.every((f) => f === 0) &&
+    poling.every((f) => f > 0.9) &&
+    cup[0] === 0 &&
+    cup[1] > 0.3 &&
+    leftHeld[0] > 0.3 &&
+    leftHeld[1] === 0 &&
+    bars.every((f) => f > 0.8),
+  "a hand is open until it holds something, and only the hand that holds it closes",
+);
 
 const hand = new M.Vector3(...joints.wrist);
 const held = new M.Vector3();

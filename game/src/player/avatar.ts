@@ -424,6 +424,7 @@ export class Avatar {
       }
     }
     if (h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
+      t.fistR = 0.85;
       t.shR = 0.45;
       t.elbowR = 1.15;
       t.armOutR = 0.25;

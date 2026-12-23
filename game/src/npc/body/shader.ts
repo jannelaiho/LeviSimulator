@@ -22,6 +22,11 @@ const vertexHead = (j: Joints): string => `
 #define SEAT_DEPTH ${f(SEAT_DEPTH)}
 #define CAR_HEADROOM ${f(CAR_HEADROOM)}
 #define HAT_GIVE 0.05
+const vec2 WRIST = vec2(${f(j.wrist[0])}, ${f(j.wrist[1])});
+const vec2 ALONG_ARM = vec2(${f(Math.sin(j.arm))}, ${f(-Math.cos(j.arm))});
+const vec2 KNUCKLE = vec2(${f(j.fingers.knuckle)}, 0.003);
+const vec2 MIDDLE = vec2(${f(j.fingers.middle)}, -0.008);
+#define THUMB_Z ${f(j.fingers.thumb)}
 attribute vec4 aBone;
 attribute vec4 aWeight;
 attribute vec4 aMeta;
@@ -68,6 +73,30 @@ int colorSlot(int m) {
   if (m == 13) return 7;
   if (m == 15) return 0;
   return 2;
+}
+void bendAt(inout vec2 p, inout vec2 n, vec2 joint, float angle) {
+  float a = angle * smoothstep(-0.006, 0.01, p.x - joint.x);
+  mat2 turn = mat2(cos(a), -sin(a), sin(a), cos(a));
+  p = joint + turn * (p - joint);
+  n = turn * n;
+}
+void closeHand(inout vec3 p, inout vec3 n, bool mitten, float fist) {
+  float side = sign(p.x);
+  mat2 toHand = mat2(ALONG_ARM.x, -ALONG_ARM.y, ALONG_ARM.y, ALONG_ARM.x);
+  vec2 q = toHand * (vec2(abs(p.x), p.y) - WRIST), m = toHand * vec2(n.x * side, n.y);
+  if (p.z > THUMB_Z) {
+    vec2 shorter = vec2(9.0 * (p.z + 0.01) * (p.z + 0.01), 0.0);
+    bendAt(q, m, MIDDLE - shorter, fist * (mitten ? 0.9 : 1.35));
+    bendAt(q, m, KNUCKLE - shorter, fist * 1.15);
+  } else {
+    float tip = smoothstep(0.035, 0.12, q.x) * fist;
+    q -= vec2(0.012, 0.03) * tip;
+    p.z += 0.03 * tip;
+  }
+  q = q * toHand;
+  m = m * toHand;
+  p.xy = WRIST * vec2(side, 1.0) + vec2(q.x * side, q.y);
+  n.xy = vec2(m.x * side, m.y);
 }
 float satOn(float hem) { return clamp((SHORTEST_COAT - hem) / (SHORTEST_COAT - SAT_ON_HEM), 0.0, 1.0); }
 void shapeTrunk(inout vec3 p, int mat, int show, vec4 build, int cloth) {
@@ -119,9 +148,14 @@ mat4 skin = boneAt(aBone.x) * (1.0 - aWeight.y - aWeight.z - aWeight.w);
 if (aWeight.y > 0.0) skin += boneAt(aBone.y) * aWeight.y;
 if (aWeight.z > 0.0) skin += boneAt(aBone.z) * aWeight.z;
 if (aWeight.w > 0.0) skin += boneAt(aBone.w) * aWeight.w;
+vec3 posed = position, posedNormal = normal;
+if (int(aMeta.x + 0.5) == 2) {
+  float fist = cell(${TEXEL} + (position.x < 0.0 ? 3 : 4)).a;
+  if (fist > 0.0) closeHand(posed, posedNormal, int(aMeta.y + 0.5) == 15, fist);
+}
 `;
 const POSITION = `
-vec3 rest = position;
+vec3 rest = posed;
 int show = int(aMeta.y + 0.5);
 int mat = int(aMeta.x + 0.5);
 float ao = aMeta.z / 255.0;
@@ -545,7 +579,7 @@ export function surfacePatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
   Object.assign(sh.uniforms, uniforms);
   sh.vertexShader = sh.vertexShader
     .replace("#include <common>", `#include <common>\n${vertexHead(j)}`)
-    .replace("#include <beginnormal_vertex>", `${SKIN}vec3 objectNormal = mat3(skin) * normal;`)
+    .replace("#include <beginnormal_vertex>", `${SKIN}vec3 objectNormal = mat3(skin) * posedNormal;`)
     .replace("#include <begin_vertex>", POSITION);
   sh.fragmentShader = sh.fragmentShader
     .replace("void main() {", `${fragmentHead(j)}\nvoid main() {\nfloat bodyRoughness = 0.8;`)

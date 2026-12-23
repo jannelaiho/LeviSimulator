@@ -10,7 +10,7 @@ const out = await build({
       `export { validQuest, SERVER_FX, FX_BEND } from "./src/net/protocol.ts";`,
       `export { LocalHands } from "./src/hands/local.ts";`,
       `export { RemoteHands } from "./src/hands/remote.ts";`,
-      `export { cueBend, cueHand, handCue } from "./src/hands/cue.ts";`,
+      `export { cueBend, cueHand, cueReach, handCue } from "./src/hands/cue.ts";`,
       `export { Lifting } from "./src/hands/lifting.ts";`,
       `export { applyCrimeCommand, crimeOf } from "./src/sim/crime.ts";`,
       `export { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "./src/npc/skeleton.ts";`,
@@ -461,6 +461,43 @@ ok(
   player.speed = 0;
   player.mode = "ski";
   ok(!M.cueBend("pickup", "beer", at, "glass"), "nor on skis");
+  ok(M.cueReach("take", "ski", at) && local.reachingForWeapon, "but a ski that leans there is reached for");
+  local.q.clear();
+  player.mode = "walk";
+  cues.length = 0;
+  known = false;
+  const take = M.cueReach("take", "shovel", at);
+  ok(
+    cues.length === 1 && cues[0][0] === ACT.take && cues[0][1] === VESSEL.none && validHands("pass", cues[0], walk),
+    "a reach goes to every server, as a take of nothing",
+  );
+  known = true;
+  ok(local.q.cur.side === 1 && local.reachingForWeapon && local.carried === 0 && !take(), "what stands stays there until the hand is at it");
+  local.update(M.REACH_GRIP_S + 0.01, false);
+  const slow = local.carried;
+  ok(take() && !local.reachingForWeapon && slow < 0.05, "then it comes along from where it stood");
+  local.update(0.12, false);
+  ok(local.carried > 0.2 && local.carried < 0.9, "on its way into the grip");
+  swing = true;
+  local.update(0.01, false);
+  ok(local.carried === 1 && !local.q.cur, "a blow puts it in the grip at once");
+  swing = false;
+  hot = true;
+  ok(!M.cueReach("take", "shovel", at) && !M.cueReach("give", "chair", at) && !local.q.cur, "nobody reaches slowly in a fight");
+  hot = false;
+  player.speed = 3;
+  ok(!M.cueReach("take", "shovel", at), "nor on the run");
+  player.speed = 0;
+  right.weapon = true;
+  const stand = M.cueReach("give", "chair", at);
+  ok(local.q.cur.side === 1 && local.carried === 1 && !stand(), "a chair is stood down by the hand that holds it");
+  local.update(M.REACH_GRIP_S - 0.01, false);
+  ok(local.carried < 0.05 && !stand(), "and is upright as it touches the ground");
+  local.update(0.02, false);
+  ok(stand(), "where it then stays");
+  right.weapon = false;
+  ok(M.actPace(local.q.cur, 3) > 1, "walking off hurries it");
+  local.q.clear();
   M.handCue.fn = null;
 }
 {
@@ -507,9 +544,42 @@ ok(
   remote.announced(1, { act: "putdown", vessel: VESSEL.none, face: 0, pocket: false });
   gate.armed = true;
   remote.pose(1, M.newPose(), gate);
-  ok(remote.map.get(1).q.cur.side === 1 && !remote.reachingForWeapon(1), "a friend puts a weapon down with the hand that holds it");
-  ok(side(false, false) === 1 && side(false, true) === 1 && remote.reachingForWeapon(1), "a friend's arm stays the same when the weapon arrives mid-bend");
-  ok(side(true, true) === -1 && !remote.reachingForWeapon(1), "and a friend with a weapon pockets things with the other hand");
+  ok(remote.map.get(1).q.cur.side === 1 && !remote.hidesWeapon(1, "axe"), "a friend puts a weapon down with the hand that holds it");
+  ok(side(false, false) === 1 && side(false, true) === 1 && remote.hidesWeapon(1, "axe"), "a friend's arm stays the same when the weapon arrives mid-bend");
+  remote.announced(1, { act: "take", vessel: VESSEL.none, face: 0, pocket: false });
+  gate.armed = false;
+  remote.pose(1, M.newPose(), gate);
+  ok(
+    remote.map.get(1).q.cur.side === 1 && remote.hidesWeapon(1, "axe") && remote.carried(1) === 0 && remote.carried(2) === 1,
+    "a friend reaches for what stands, and it is not in the hand yet",
+  );
+  for (const [act, grip] of [
+    ["give", M.REACH_GRIP_S],
+    ["putdown", M.BEND_GRIP_S],
+  ]) {
+    remote.announced(1, { act, vessel: VESSEL.none, face: 0, pocket: false });
+    gate.armed = true;
+    remote.pose(1, M.newPose(), gate);
+    ok(!remote.hidesWeapon(1, "chair"), `${act}: a friend's weapon is in the hand on the way down`);
+    const { q } = remote.map.get(1);
+    q.cur.t = grip + 0.01;
+    ok(remote.hidesWeapon(1, "chair"), `${act}: and gone from it once it is on the ground, though the state still says otherwise`);
+    q.cur.t = 5;
+    remote.pose(1, M.newPose(), gate);
+    ok(!q.cur && remote.hidesWeapon(1, "chair") && !remote.hidesWeapon(1, "axe"), `${act}: also after the move, but not a new weapon`);
+    remote.announced(1, { act, vessel: VESSEL.none, face: 0, pocket: false });
+    remote.pose(1, M.newPose(), gate);
+    remote.hidesWeapon(1, "chair");
+    remote.map.get(1).q.cur.t = grip + 0.01;
+    const gone = remote.hidesWeapon(1, "chair");
+    remote.hidesWeapon(1, null);
+    ok(gone && !remote.hidesWeapon(1, "pistol"), `${act}: a gun drawn while the arm is still down shows at once`);
+    ok(!remote.hidesWeapon(1, "chair"), `${act}: picked up again it shows at once`);
+    Object.assign(remote.map.get(1), { laid: "chair", laidAt: performance.now() / 1000 - 2 });
+    ok(!remote.hidesWeapon(1, "chair"), `${act}: and only for a moment`);
+  }
+  gate.armed = false;
+  ok(side(true, true) === -1 && !remote.hidesWeapon(1, "axe"), "and a friend with a weapon pockets things with the other hand");
 }
 {
   const s = { player: { mode: "walk", x: 0, y: 0, z: 0, yaw: 0 }, stats: {}, time: 0, events: [], carry: null, interior: null };
@@ -526,8 +596,8 @@ ok(
   const body = M.newBodyFrame();
   const arm = M.newArmFrame();
   for (const side of [1, -1]) {
-    const reach = (t, vessel = VESSEL.glass) => {
-      const a = newAct("pickup", vessel);
+    const reach = (t, vessel = VESSEL.glass, kind = "pickup") => {
+      const a = newAct(kind, vessel);
       a.t = t;
       a.side = side;
       const p = M.newPose();
@@ -542,6 +612,11 @@ ok(
     ok(armed.y > 0.05 && armed.y < 0.25 && armed.z < -0.3, `also for a weapon (${armed.y.toFixed(2)} m up, ${(-armed.z).toFixed(2)} m ahead)`);
     ok(reach(0.2).held === 0 && low.held === VESSEL.glass, "and the glass is in it only from there on");
     ok(Math.abs(reach(0).y - reach(M.BEND_S).y) < 0.02, "starts and ends upright");
+    const across = reach(M.REACH_GRIP_S, VESSEL.none, "take");
+    ok(
+      across.y > 0.8 && across.y < 1.2 && across.z < -0.45,
+      `standing, it reaches the shaft or the back of a chair (${across.y.toFixed(2)} m up, ${(-across.z).toFixed(2)} m ahead)`,
+    );
   }
 }
 // new client -> old server: the generic quest check alone relays it unchanged

@@ -115,6 +115,7 @@ export class Avatar {
   toss: ((t: Pose, mode: string) => number | null) | null = null;
   hands: ((t: Pose, mode: string, yaw: number, busy: boolean) => number | null) | null = null;
   reachingForWeapon: () => boolean = () => false;
+  weaponCarried: () => number = () => 1;
   hold = {
     cup: false,
     smoke: false,

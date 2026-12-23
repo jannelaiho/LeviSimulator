@@ -365,7 +365,7 @@ if [ "$e2e_ok" = false ]; then
   exit 1
 fi
 if [ -n "$retried" ]; then
-  # Passed on retry: counts as passed, but the pull request must say so (see "Passed on retry" in CLAUDE.md).
+  # Passed on retry: counts as passed, but the pull request must say so (see docs/agent-testing-pr.md).
   printf 'test:pr: passed on retry: %s failed in the pool and passed or skipped on the one rerun, alone.\n' "$retried"
   printf 'test:pr: paste under Checks: "Passed on retry: %s (first run: <test>.try1.log; issue #N)"; for a test that skipped alone write "(skipped alone; issue #N)"\n' "$retried"
 fi

@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 const out = await build({
@@ -7,7 +7,6 @@ const out = await build({
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   bundle: true,
   format: "esm",
   platform: "node",

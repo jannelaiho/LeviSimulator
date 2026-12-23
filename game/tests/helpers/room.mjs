@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./build.mjs";
 import { fileURLToPath } from "node:url";
 
 const GAME = fileURLToPath(new URL("../..", import.meta.url));
@@ -27,20 +27,35 @@ export async function loadRoom(extra = "", room = "./worker/room.ts") {
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 }
 
+/** A room without its Durable Object, with every part that does nothing; `fields` replace the ones a test watches. */
+export function standRoom(Room, fields) {
+  const nothing = () => {};
+  return Object.assign(Object.create(Room.prototype), {
+    conns: new Map(),
+    held: { map: new Map(), take: () => null },
+    parked: new Map(),
+    history: [],
+    dpHolder: null,
+    st: { f: nothing, tick: nothing, join: nothing, leave: nothing },
+    snow: { message: () => ({ relay: true, out: [] }), joinMessages: () => [], sweep: () => [], leave: () => [] },
+    heaps: { hear: () => ({ relay: true, gone: [] }), joinMarks: () => [] },
+    roofs: { hear: () => false, joinMarks: () => [] },
+    drops: { empty: true, items: [], sweep: () => [], list: () => [], vouch: () => null },
+    ...fields,
+  });
+}
+
 /** A room holding only what a quest message meets on its way to the other players. */
 export function questRoom(Room, conn) {
   const c = { a: { id: 7, nick: "Aino", tok: 1, s: null }, born: 0, strikes: 0, questTok: 5, questT: 1e6, ...conn };
   const sent = [];
   const counted = [];
   const struck = [];
-  const room = Object.assign(Object.create(Room.prototype), {
+  const room = standRoom(Room, {
     conns: new Map([[{}, c]]),
     st: { f: (k) => counted.push(k) },
-    snow: { message: () => ({ relay: true, out: [] }) },
     snowSent: () => {},
-    heaps: { hear: () => ({ relay: true, gone: [] }) },
     saveHeaps: () => {},
-    roofs: { hear: () => false },
     strike: (_ws, _c, n) => struck.push(n),
     broadcast: (m) => sent.push(m),
   });

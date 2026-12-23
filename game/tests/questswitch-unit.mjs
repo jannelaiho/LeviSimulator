@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.location = { search: "", href: "http://localhost/" };
@@ -19,7 +19,6 @@ const out = await build({
   mainFields: ["module", "main"],
   define: { "import.meta.env": "{}" },
   loader: { ".css": "empty" },
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "error",
 });

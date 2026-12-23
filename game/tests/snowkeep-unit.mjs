@@ -1,5 +1,5 @@
 import { flatSource } from "./flat-source.mjs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {

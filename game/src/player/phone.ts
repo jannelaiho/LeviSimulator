@@ -1025,6 +1025,13 @@ export class Phone {
     this.sf.querySelector(".zm")!.textContent = `${k < 1.05 ? 1 : +k.toFixed(1)}×`;
   }
 
+  /** Shows the offered post sheet over the game: it lives in the camera overlay, which may be closed. */
+  revealSheet(): void {
+    if (this.app === "selfie") return;
+    this.sf.classList.add("show", "sheetonly");
+    this.o.controls.unlock();
+  }
+
   sceneShot(cap: string): void {
     this.sceneCap = cap;
   }
@@ -1044,11 +1051,7 @@ export class Phone {
           cap,
           this.app === "selfie",
         );
-        if (shown && this.app !== "selfie") {
-          // the sheet lives in the camera overlay: show only the sheet over the game, and free the mouse so Post can be clicked
-          this.sf.classList.add("show", "sheetonly");
-          this.o.controls.unlock();
-        }
+        if (shown) this.revealSheet();
       }
     }
     if (!this.wantShot || this.app !== "selfie") return;

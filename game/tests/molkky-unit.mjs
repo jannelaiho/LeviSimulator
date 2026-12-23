@@ -1,5 +1,5 @@
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { readFileSync } from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -36,7 +36,6 @@ export { TuikkuSite } from "./src/world/tuikku.ts";
   bundle: true,
   format: "esm",
   platform: "node",
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });

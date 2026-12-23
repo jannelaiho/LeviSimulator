@@ -13,7 +13,7 @@ import { person } from "../airporterrands/tourist";
 import type { StandIn } from "../events/standIn";
 import type { TakenSeat } from "../npc/riders";
 import { crashPose, seatedPose } from "../npc/anim";
-import type { Pose } from "../npc/rig";
+import { HIP_H, type Pose } from "../npc/rig";
 
 declare module "../features/context" {
   interface Handles {
@@ -31,7 +31,6 @@ const BESIDE_M = 60;
 const SAME_LINE_M = 10;
 const CHAIR_AHEAD_M = 10;
 const REACH_M = 60;
-const SEAT_DROP = 0.85;
 
 type StallSt = ReturnType<typeof createState>;
 
@@ -48,7 +47,6 @@ function buildRider(ctx: AppContext): StandIn {
 function hangOn(pose: Pose, t: number, seed: number): void {
   seatedPose(pose, t * 2, seed, true);
   pose.poles = false;
-  pose.rootY = -SEAT_DROP;
   pose.shR = 2.5 + Math.sin(t * 6 + seed) * 0.3;
   pose.elbowR = 0.3;
   pose.expr = 1;
@@ -99,7 +97,7 @@ function sitDown(st: StallSt, lift: string): void {
   if (!st.seat) return;
   const { look } = st.seat;
   st.rider.recast("lift:rider", (l) => Object.assign(l, look));
-  st.rider.at.position.set(st.seat.x, st.seat.y, st.seat.z);
+  st.rider.at.position.set(st.seat.x, st.seat.y - HIP_H * look.scale + 0.06, st.seat.z);
   st.rider.at.rotation.set(0, st.seat.yaw, 0);
   st.rider.at.visible = true;
 }

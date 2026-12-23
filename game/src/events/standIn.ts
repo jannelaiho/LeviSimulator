@@ -24,6 +24,8 @@ type Crowd = { extras: ((c: Ctx) => void)[] };
 /** Draws a real villager wherever a feature puts `at`, for as long as `at` is visible. */
 export class StandIn {
   readonly at = new THREE.Group();
+  /** how far above `at` an `onTop` person was last drawn */
+  raised = 0;
   private readonly actors = new Actors();
 
   constructor(
@@ -43,8 +45,8 @@ export class StandIn {
     a.own = pose;
     const { x, y, z } = this.at.position;
     const v = a.gsp ?? 0;
-    const up = onTop ? Math.max(0, c.batch.sinkAt?.(x, y, z) ?? 0) : 0;
-    this.actors.set(a, x, y + up, z, this.at.rotation.y + turn, v > WALKS_FROM ? "walk" : "idle", Math.min(v, RUNS_FROM));
+    this.raised = onTop ? Math.max(0, c.batch.sinkAt?.(x, y, z) ?? 0) : 0;
+    this.actors.set(a, x, y + this.raised, z, this.at.rotation.y + turn, v > WALKS_FROM ? "walk" : "idle", Math.min(v, RUNS_FROM));
     this.actors.draw(c);
   };
 

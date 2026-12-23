@@ -159,6 +159,7 @@ export class Impostor {
       const g = this.o.heightAt(s.x, s.z);
       m.visible = true;
       m.position.set(s.x, Number.isFinite(g) ? g : 0, s.z);
+      this.suits[i].position.y = this.cast[i].raised;
       const toP = Math.atan2(-(px - s.x), -(pz - s.z));
       m.rotation.y = i === near ? toP : s.x * 0.37;
       if (i === near && !s.talked) {

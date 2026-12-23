@@ -26,6 +26,7 @@ exit "${E2E_RC:-0}"
 EOF
 printf '#!/bin/sh\necho "${SELECTION:-smoke}"\n' >"$repo/game/tests/e2e/affected.sh"
 printf 'console.log("art " + process.argv.slice(2).join(" "));\nprocess.exit(Number(process.env.ART_RC ?? 0));\n' >"$repo/game/tests/e2e/art-shaders.mjs"
+printf 'console.log("weight " + process.argv.slice(2).join(" "));\nprocess.exit(Number(process.env.WEIGHT_RC ?? 0));\n' >"$repo/game/tests/e2e/weight.mjs"
 printf 'one\n' >"$repo/game/a.ts"
 chmod +x "$repo/tools/"*.sh "$repo/game/tests/e2e/affected.sh"
 git -C "$repo" add . && git -C "$repo" commit -q -m initial
@@ -89,6 +90,10 @@ ART_RC=1 run 1 'test:pr: art style shaders FAILED'
 unposted
 no_browser_tests
 grep -Fxq 'art --since origin/main' "$tmp/out"
+WEIGHT_RC=1 run 1 'test:pr: weight of the game FAILED'
+unposted
+no_browser_tests
+grep -Fxq 'weight --since origin/main' "$tmp/out"
 E2E_RC=1 run 1 'test:pr: E2E tests FAILED'
 unposted
 grep -Fq 'E2E (smoke): FAILED: tests: 1 passed, 1 failed' "$tmp/out"

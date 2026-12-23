@@ -1,0 +1,76 @@
+import { readFileSync } from "node:fs";
+import { canWeigh, explain, heavier, limitFor, loose, over, table, unwatched } from "./helpers/weights.mjs";
+
+let failed = 0;
+const ok = (condition, message) => {
+  console.log(`${condition ? "PASS" : "FAIL"} ${message}`);
+  if (!condition) failed++;
+};
+
+const text = readFileSync(new URL("./weight-limits.json", import.meta.url), "utf8");
+const file = "game/tests/weight-limits.json";
+const real = JSON.parse(text);
+const lines = text.trim().split("\n").slice(1, -1);
+ok(
+  Object.keys(real).length === lines.length && lines.every((l) => /^ {2}"[^"]+: \w+": \d+,?$/.test(l)),
+  "the limits stand one to a line, so raising one is a change of one line",
+);
+ok(
+  Object.keys(real).every((name) => limitFor(name, real[name]) > real[name]),
+  "every limit is of a kind that the check knows",
+);
+
+const limits = { "phone, slope: draws": 260, "phone, slope: objects": 1000, "whole build: download": 14000 };
+const same = { "phone, slope: draws": 260, "phone, slope: objects": 900, "whole build: download": 13000 };
+ok(over(limits, same).length === 0 && unwatched(limits, same).length === 0, "a count at its limit passes");
+const grown = { ...same, "phone, slope: draws": 261 };
+ok(over(limits, grown).join() === "phone, slope: draws", "one draw call more than the limit does not");
+
+const draws = ["phone, slope: draws"];
+ok(heavier(draws, grown, same).join() === draws.join(), "it is held against a change that adds the draw call");
+ok(heavier(draws, grown, grown).length === 0, "and not against one that leaves main as heavy as it was");
+ok(heavier(draws, grown, {}).join() === draws.join(), "a count that main did not give is held against the change");
+const objects = ["phone, slope: objects"];
+ok(
+  heavier(objects, { "phone, slope: objects": 1030 }, { "phone, slope: objects": 1000 }).length === 0 &&
+    heavier(objects, { "phone, slope: objects": 1060 }, { "phone, slope: objects": 1000 }).length === 1,
+  "new objects may differ by a few percent between two equal runs, and no more",
+);
+
+ok(
+  unwatched(limits, { ...same, "phone, bar: draws": 9 }).length === 1 && unwatched(limits, { "phone, slope: draws": 260 }).length === 2,
+  "a count without a limit and a limit without a count are both told",
+);
+let unknown = "";
+try {
+  limitFor("phone, slope: seconds", 3);
+} catch (e) {
+  unknown = e.message;
+}
+ok(/seconds/.test(unknown), "a kind of count that nobody defined stops the check");
+
+ok(limitFor("phone, bar: draws", 17) === 22, "a small count keeps room for a few more");
+ok(limitFor("phone, slope: triangles", 1_448_436) === 1_540_000, "a large limit is a round number above the count and its room");
+ok(
+  loose(limits, same).length === 0 && loose(limits, { ...same, "phone, slope: draws": 200 }).join() === '"phone, slope: draws": 212,',
+  "a limit far above its count is named, with the line that lowers it",
+);
+const limitText = `${JSON.stringify(limits, null, 2)}\n`;
+const told = explain("phone, slope: draws", { limits, counts: { ...same, "phone, slope: draws": 300 }, main: same, text: limitText, file });
+ok(/^phone, slope: 300 draw calls a frame, the limit is 260, on main 260\n/.test(told), "the message says what grew, how much and from what");
+ok(told.includes(`line 2 of ${file} becomes  "phone, slope: draws": 318,`), "and gives the one line that would allow it");
+ok(table(limits, same).split("\n").length === 4 && /slope: draws +260 +260 +100%/.test(table(limits, same)), "every count is listed with its limit");
+
+ok(
+  ["game/src/npc/index.ts", "places/levi/loot.json", "game/public/world/terrain.webp", "game/index.html", "game/vite.config.ts", file].every(canWeigh),
+  "code, place data, pictures, the build and the limits are weighed",
+);
+ok(
+  !["game/worker/room.ts", "game/public/privacy.html", "game/src/art/README.md", "game/tests/bus-unit.mjs", "tools/pr.sh", "places/test/place.json"].some(
+    canWeigh,
+  ),
+  "the server, documents, tests and tools are not",
+);
+
+console.log(failed ? `${failed} checks failed` : "all checks passed");
+process.exit(failed ? 1 : 0);

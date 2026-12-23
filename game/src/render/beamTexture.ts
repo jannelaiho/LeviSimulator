@@ -13,7 +13,7 @@ export function beamTexture(): THREE.Texture {
       const v = y / 127;
       const spread = 0.25 + 0.75 * (1 - v);
       const u = (Math.abs(x / 63 - 0.5) * 2) / spread;
-      const a = Math.max(0, 1 - u * u) * Math.pow(Math.sin(v * Math.PI * 0.95), 0.8) * (0.25 + 0.75 * v);
+      const a = Math.max(0, 1 - u * u) * Math.pow(Math.max(0, Math.sin(v * Math.PI)), 0.8) * (0.25 + 0.75 * v);
       const i = (y * 64 + x) * 4;
       img.data[i] = 255;
       img.data[i + 1] = 240;

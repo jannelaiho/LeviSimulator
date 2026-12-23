@@ -509,7 +509,7 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
       1.5 + rand(s) * 0.5,
       false,
       pick(s, [
-        "CRACK! The ice gives way and Lapland swallows you whole. The air is freezing, the water is +1 °C. Your body chooses violence.",
+        "CRACK! The ice gives way and Lapland swallows you whole. The water is +1 °C. Your body chooses violence.",
         "SPLOOSH. You are now doing an avanto. Nobody charged you for it. Nobody is impressed either.",
         "The ice says its one word, and you're in. The water is so cold it feels hot. That's bad.",
       ]),

@@ -396,7 +396,7 @@ export function vendThump(s: SimState, machine: string): string | null {
 
 const JUNK = [
   'Junk mail: a pizza menu, a gym flyer and a letter for "The Current Resident". You are not the current resident.',
-  "A seed catalogue. In Lapland. In winter. Optimism is Finland's quiet superpower.",
+  "A seed catalogue. In Lapland. Optimism is Finland's quiet superpower.",
   'A postcard from Tenerife: "Wish you were here. It\'s +24." Cruel.',
   "An electricity bill. You put it back very, very gently.",
   "Empty. Except for a single, frozen ladybird. You close the lid with respect.",

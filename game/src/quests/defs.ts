@@ -30,7 +30,10 @@ export const GIVERS: Record<GiverId, GiverDef> = {
     name: "Günther",
     label: "Günther (lost tourist)",
     outfit: "ski",
-    hello: ['"Hallo! Do you speak human? Everything here is dark and everything is a hotel."', '"My phone died at −20. My map died with it. Can you help?"'],
+    hello: [
+      '"Hallo! Do you speak human? Everything here is dark and everything is a hotel."',
+      '"My phone died in the cold. My map died with it. Can you help?"',
+    ],
     idle: '"I am fine now. I have accepted the darkness. Danke."',
   },
   teemu: {

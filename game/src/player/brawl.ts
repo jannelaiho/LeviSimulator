@@ -336,6 +336,11 @@ export class BrawlGlue {
     this.guardOn = false;
   }
 
+  /** The arms stay up without a held key. */
+  get guardKept(): boolean {
+    return this.guardOn && this.guardHold < 0;
+  }
+
   /** No key reaches the guard here, so one kept up by "Key holds" would stay for good. */
   private outOfReach(s: SimState): boolean {
     const m = s.player.mode;
@@ -390,7 +395,7 @@ export class BrawlGlue {
       this.lowerGuard();
       this.buffered = null;
     }
-    if (this.guardOn && this.guardHold < 0 && this.outOfReach(s)) this.lowerGuard();
+    if (this.guardKept && this.outOfReach(s)) this.lowerGuard();
     if (this.kickHold >= 0 && (this.kickHold += dt) >= HOLD_T) {
       this.kickHold = -1;
       this.kick(true);

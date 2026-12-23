@@ -386,7 +386,7 @@ const guard = (held) => {
 check(guard(0.5).hit() === "hurt", "arms go down with the key");
 m.setPrefs({ holdToggle: true });
 let up = guard(0.5);
-check(up.g.guarding && up.hit() === "blocked", "with key holds on Toggle they stay up");
+check(up.g.guardKept && up.hit() === "blocked", "with key holds on Toggle they stay up");
 up.g.press("guard");
 up.g.release("guard");
 up.pass(0.5);
@@ -416,7 +416,21 @@ check(again(1) && !again(0.7), "and is ready again after 0.85 s");
 relaxed(true);
 check(dodge(0.5) === "slipped" && dodge(0.75) === "hurt", "with relaxed timing for 0.6 s");
 check(again(1.9) && !again(1.5), "and the wait grows as much, so it covers no more of a fight");
+const caught = () => {
+  let open = 0;
+  for (let t = 0.02; t < 1.2; t += 0.02) {
+    const f = guard(0.5);
+    f.g.press("dodge");
+    f.pass(t);
+    if (f.hit() === "hurt") open += 0.02;
+  }
+  return open;
+};
+m.setPrefs({ holdToggle: true });
+const openLong = caught();
 relaxed(false);
+check(openLong <= caught() + 0.03, `behind a kept guard a longer dodge leaves the player open no longer (${openLong.toFixed(2)} s)`);
+m.setPrefs({ holdToggle: false });
 
 const windUp = () => {
   const c = {

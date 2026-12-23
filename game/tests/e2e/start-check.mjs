@@ -2,7 +2,7 @@
 //   npm run build && node tests/e2e/start-check.mjs
 // No debug address and no debug handles: position and money are read from the save the game itself writes.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -15,9 +15,17 @@ const COLOURS_MIN = 40;
 const WALK_M = 1;
 const WALK_MS = 40_000;
 const FRAME_GAP_MS = 250;
+const TRY_MS = 240_000;
 
 if (!existsSync(path.join(game, "dist/index.html"))) {
   console.log("start-check: FAILED: no build in game/dist, run `npm run build` first");
+  process.exit(1);
+}
+
+// tools/auto-release.sh tells by this text which release the live page is
+const first = readFileSync(path.join(game, "dist/index.html"), "utf8").match(/\/assets\/[^"]+\.js/g) ?? [];
+if (!first.some((file) => /Unreleased build|Version v\d/.test(readFileSync(path.join(game, "dist", file), "utf8")))) {
+  console.log("start-check: FAILED: no script that the page loads at once names the release (audioSettings.ts)");
   process.exit(1);
 }
 
@@ -31,17 +39,25 @@ const freePort = () =>
     });
   });
 
-const data = mkdtempSync(path.join(tmpdir(), "levi-start-"));
-const port = await freePort();
-const base = `http://127.0.0.1:${port}`;
+let worker;
 let said = "";
-const worker = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", data], {
-  cwd: game,
-  stdio: ["ignore", "pipe", "pipe"],
-  env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
-});
-for (const stream of [worker.stdout, worker.stderr]) stream.on("data", (text) => (said = (said + text).slice(-3000)));
-const stopWorker = async () => {
+let base;
+let data;
+async function startWorker() {
+  data = mkdtempSync(path.join(tmpdir(), "levi-start-"));
+  const port = await freePort();
+  base = `http://127.0.0.1:${port}`;
+  said = "";
+  worker = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", data], {
+    cwd: game,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+  });
+  for (const stream of [worker.stdout, worker.stderr]) stream.on("data", (text) => (said = (said + text).slice(-3000)));
+  await workerAnswers();
+}
+
+async function stopWorker() {
   const gone = new Promise((done) => worker.once("exit", done));
   if (worker.exitCode === null && worker.kill("SIGTERM")) await Promise.race([gone, sleep(5000)]);
   try {
@@ -49,11 +65,11 @@ const stopWorker = async () => {
   } catch (e) {
     console.log(`start-check: ${data} was left behind: ${e.message}`);
   }
-};
+}
 
 for (const signal of ["SIGINT", "SIGTERM"])
   process.once(signal, () => {
-    worker.kill("SIGTERM");
+    worker?.kill("SIGTERM");
     process.exit(1);
   });
 
@@ -67,7 +83,7 @@ async function workerAnswers() {
     )
       return;
   }
-  throw new Error(`the server did not start:\n${said}`);
+  throw new Error("the server did not start");
 }
 
 /** The trip as the game keeps it when its page goes away. */
@@ -179,7 +195,8 @@ async function play() {
       console.log(`start-check: ${colours} colours, ${answers} messages from the server, walked ${moved.toFixed(1)} m`);
     };
     try {
-      await Promise.race([broken, visit()]);
+      const late = sleep(TRY_MS).then(() => Promise.reject(new Error(`still not done after ${TRY_MS / 1000} s`)));
+      await Promise.race([broken, visit(), late]);
     } catch (e) {
       errors.push(`${at}: ${e.message.split("\n")[0]}`);
     }
@@ -189,18 +206,23 @@ async function play() {
   return [...new Set(errors)];
 }
 
-let errors;
-try {
-  await workerAnswers();
-  errors = await play();
-  if (errors.length) {
-    for (const e of errors) console.log(`start-check: first try: ${e}`);
-    errors = await play();
+async function attempt() {
+  try {
+    await startWorker();
+    return await play();
+  } catch (e) {
+    return [e.message.split("\n")[0]];
+  } finally {
+    await stopWorker();
   }
-} catch (e) {
-  errors = [e.message];
-} finally {
-  await stopWorker();
+}
+
+let errors = await attempt();
+if (errors.length) {
+  for (const e of errors) console.log(`start-check: first try: ${e}`);
+  console.log(`start-check: the server said:\n${said}`);
+  errors = await attempt();
+  if (!errors.length && process.env.GITHUB_ACTIONS) console.log("::warning::The built game started only on the second try; the log says what failed first");
 }
 for (const e of errors) console.log(`start-check: FAILED: ${e}`);
 console.log(errors.length ? `start-check: the server said:\n${said}` : "start-check: OK");

@@ -241,7 +241,7 @@ deploy_newest() {
   done
   stop_when_paused
   pause || echo "auto-release: automatic releases are still on" >&2
-  fail "$tag did not go live"
+  fail "$tag is not live and working"
 }
 
 storage_steps() {
@@ -315,7 +315,7 @@ report() {
     false) now='Automatic releases are still on: the next merge tries again.' ;;
     *) now="Whether automatic releases are paused could not be read; see $release_page" ;;
   esac
-  body=$(printf '%s\n## Problem\n\nA release of `main` failed: [run log](%s). Players may have the old version, or a new one that does not answer.\n\n%s\n\n## Spec\n\n- **Goal:** the newest release is live and automatic releases are on.\n- If the game is down, [go back a version](%s).\n- Read the log, fix the cause on `main` and wait for `Check main`, then enable the Release workflow if it is paused and run it once.\n- This issue closes itself after a release that works.' \
+  body=$(printf '%s\n## Problem\n\nA release of `main` failed: [run log](%s). Players may have the old version, or a new one that is broken or does not answer; the end of the log says which.\n\n%s\n\n## Spec\n\n- **Goal:** the newest release is live and automatic releases are on.\n- If the game is down, [go back a version](%s).\n- Read the log, fix the cause on `main` and wait for `Check main`, then enable the Release workflow if it is paused and run it once.\n- This issue closes itself after a release that works.' \
     "$marker" "${RUN_URL:-not known}" "$now" "$rollback_page")
   issue=$(github_retry 'file the issue' file_report "$body") || return 1
   echo "auto-release: filed issue #$issue"

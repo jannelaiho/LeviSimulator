@@ -41,27 +41,12 @@ export function shrinkVideoSdp(sdp: string): string {
   return out.join("\r\n") + "\r\n";
 }
 export const VOICE_MEET_PEERS = 11;
-export function meetMicLive(inMeet: boolean, optOn: boolean, muted: boolean, hasMic: boolean): boolean {
-  return inMeet && optOn && !muted && hasMic;
-}
-
-export function meetMuteOnEntry(mode: string, openMuted: boolean): boolean {
-  return mode === "open" && openMuted;
-}
-export function openMuteOnLeave(mode: string, meetMuted: boolean, openMuted: boolean): boolean {
-  return mode === "open" ? meetMuted : openMuted;
-}
-
-export function callHearsMic(hasMic: boolean, mode: string, callMuted: boolean, inMeet: boolean, meetMuted: boolean, openMuted: boolean): boolean {
-  const ownMute = mode === "open" && (inMeet ? meetMuted : openMuted);
-  return hasMic && mode !== "listen" && !callMuted && !ownMute;
-}
-
-export type MicChip = "listen" | "room-live" | "room-muted" | "open-live" | "open-quiet" | "open-muted" | "live" | "idle";
-export function micChip(canTalk: boolean, roomMic: boolean, mode: string, openMuted: boolean, on: boolean): MicChip {
+export type MicChip = "listen" | "room-live" | "room-muted" | "open-live" | "open-quiet" | "open-muted" | "call-muted" | "live" | "idle";
+export function micChip(canTalk: boolean, roomMic: boolean, mode: string, muted: boolean, on: boolean): MicChip {
   if (!canTalk) return "listen";
   if (roomMic) return on ? "room-live" : "room-muted";
-  if (mode === "open") return openMuted ? "open-muted" : on ? "open-live" : "open-quiet";
+  if (mode === "open") return muted ? "open-muted" : on ? "open-live" : "open-quiet";
+  if (muted) return "call-muted";
   return on ? "live" : "idle";
 }
 // constant strings: the chip is decided every frame and must not build a new one each time
@@ -72,6 +57,7 @@ const CHIP_DESK: Record<MicChip, string> = {
   "open-live": "Mic live · T mutes",
   "open-quiet": "Mic open · T mutes",
   "open-muted": "Mic muted · T",
+  "call-muted": "Mic muted · P",
   live: "Mic live",
   idle: "Mic · hold T",
 };
@@ -82,6 +68,7 @@ const CHIP_TOUCH: Record<MicChip, string> = {
   "open-live": "Mic live · tap mutes",
   "open-quiet": "Mic open · tap mutes",
   "open-muted": "Mic muted · tap",
+  "call-muted": "Mic muted · tap",
   live: "Mic live",
   idle: "Mic",
 };
@@ -89,11 +76,15 @@ export function micChipText(c: MicChip, touch: boolean): string {
   return (touch ? CHIP_TOUCH : CHIP_DESK)[c];
 }
 export function micChipToggles(c: MicChip): boolean {
-  return c === "open-live" || c === "open-quiet" || c === "open-muted";
+  return c === "open-live" || c === "open-quiet" || micChipMuted(c);
 }
-export function talkPill(roomMic: boolean, mode: string, hasMic: boolean, openMuted: boolean): "talk" | "mute" | "unmute" {
-  if (roomMic || mode !== "open" || !hasMic) return "talk";
-  return openMuted ? "unmute" : "mute";
+export function micChipMuted(c: MicChip): boolean {
+  return c === "open-muted" || c === "call-muted";
+}
+export function talkPill(roomMic: boolean, mode: string, hasMic: boolean, muted: boolean): "talk" | "mute" | "unmute" {
+  if (roomMic || (mode === "open" && !hasMic)) return "talk";
+  if (muted) return "unmute";
+  return mode === "open" ? "mute" : "talk";
 }
 export function voicePeerLimit(interior?: string | null): number {
   return isMeetRoom(interior) ? VOICE_MEET_PEERS : VOICE_MAX_PEERS;

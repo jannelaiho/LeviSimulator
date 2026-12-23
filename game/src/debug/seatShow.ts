@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { makeVehicleModel } from "../drive/models";
+import { makeVehicleModel, setModelSnow } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
 import { FLOOR_M, SEATS } from "../heli/seats";
 import { carSeat, seatLift } from "../net/remotes";
@@ -57,6 +57,7 @@ export function showSeats(scene: THREE.Scene, q: URLSearchParams): void {
       const model = makeVehicleModel(kind as VehicleKind, colors[i] || "#b02a2a");
       const k = kind as VehicleKind;
       if (model.beam) model.beam.visible = false;
+      setModelSnow(model, 0, 0, false);
       root = model.root;
       const seatY = model.shape?.seatY;
       const car = { x, y: seatY === undefined ? 0 : seatY - 0.97, z: 0, yaw, speed: 0, kind: k, seatZ: seatY === undefined ? undefined : model.shape?.seatZ };

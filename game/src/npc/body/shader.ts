@@ -8,6 +8,8 @@ export const SAT_ON_HEM = 0.3;
 const SHORTEST_COAT = 0.6;
 /** metres: how far below the hip joint somebody who sits is flat against the seat */
 export const SEAT_DEPTH = 0.08;
+/** metres: from the underside of a car rider to the ceiling */
+export const CAR_HEADROOM = 1.15;
 
 // Slots after the bones: jacket, trousers, hat, gloves, boots, scarf, skin, accent, hair, then two of settings and four of the person's cast.
 const vertexHead = (j: Joints): string => `
@@ -18,6 +20,8 @@ const vertexHead = (j: Joints): string => `
 #define SHORTEST_COAT ${f(SHORTEST_COAT)}
 #define SAT_ON_HEM ${f(SAT_ON_HEM)}
 #define SEAT_DEPTH ${f(SEAT_DEPTH)}
+#define CAR_HEADROOM ${f(CAR_HEADROOM)}
+#define HAT_GIVE 0.05
 attribute vec4 aBone;
 attribute vec4 aWeight;
 attribute vec4 aMeta;
@@ -132,7 +136,8 @@ vFace = cell(${TEXEL + 14});
 int bits = int(wear.x), hat = int(wear.y + 0.5), outfit = int(wear.z + 0.5), extras = int(wear.w + 0.5);
 vBits = ivec3(bits, hat, outfit);
 vec3 tint = cell(${TEXEL} + colorSlot(mat)).rgb;
-vC2 = cell(${TEXEL + 7}).rgb;
+vec4 accent = cell(${TEXEL + 7});
+vC2 = accent.rgb;
 if (mat == 10 && show == 12) tint = vec3(0.50, 0.42, 0.33);
 if (show == 5 && hat != 3 && hat < 6) {
   vec3 h = (rest - vec3(0.0, NECK_Y, 0.0)) / HEAD;
@@ -170,6 +175,13 @@ if (mat == 1 || show == 44 || show == 45) {
   vec3 up = hips[1].xyz;
   float under = -SEAT_DEPTH - dot(transformed - (hips * vec4(0.0, HIP_Y, 0.0, 1.0)).xyz, up) / dot(up, up);
   transformed += up * max(0.0, under) * satOn(build.y) * smoothstep(HIP_Y - 0.3, HIP_Y - 0.18, rest.y);
+}
+if (accent.a > 0.0) {
+  mat4 hips = boneAt(0.0);
+  float tall = length(hips[1].xyz);
+  vec3 up = hips[1].xyz / tall;
+  float over = dot(transformed - (hips * vec4(0.0, HIP_Y, 0.0, 1.0)).xyz, up) + SEAT_DEPTH * tall - CAR_HEADROOM + HAT_GIVE;
+  if (over > 0.0) transformed -= up * (over - HAT_GIVE * (1.0 - exp(-over / HAT_GIVE))) * accent.a;
 }
 `;
 

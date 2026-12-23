@@ -11,7 +11,7 @@ export { newPose } from "./src/npc/rig.ts";
 export { cabinRidePose, HIP_ON_SEAT } from "./src/player/sit.ts";
 export { CABIN_BENCH, CABIN_FLOOR } from "./src/world/liftShapes.ts";
 export { HIP_H, SHIN, THIGH } from "./src/npc/skeleton.ts";
-export { SEAT_DEPTH } from "./src/npc/body/shader.ts";
+export { CAR_HEADROOM, SEAT_DEPTH } from "./src/npc/body/shader.ts";
 export { vehicleShape, N_CAR_VARIANTS, UNDER_TRAY } from "./src/drive/vehicleLook.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
 export { drivingFov } from "./src/drive/fov.ts";
@@ -89,12 +89,15 @@ for (const scale of [0.9, 1, 1.1]) {
   const hipOverSeat = (g.HIP_H - p.crouch) * scale + 0.25 - 0.97;
   let low = 9;
   let gap = 9;
+  let ceiling = 9;
   for (const shape of [...Array(g.N_CAR_VARIANTS).keys()].map((i) => g.vehicleShape("car", i)).concat(g.vehicleShape("taxi"), g.vehicleShape("pickup"))) {
     low = Math.min(low, shape.seatY + hipOverSeat - drop(p.hipL, p.kneeL) * scale);
     const tray = Math.min(...shape.body.top.map(([, y]) => y)) - g.UNDER_TRAY;
     gap = Math.min(gap, shape.seatY + hipOverSeat - g.SEAT_DEPTH * scale - tray);
+    ceiling = Math.min(ceiling, shape.body.roof[2] - (shape.seatY + hipOverSeat - g.SEAT_DEPTH * scale + g.CAR_HEADROOM));
   }
   ok(gap >= -0.001, `size ${scale}: nobody sits lower than the tray under the car (${gap.toFixed(3)} m to spare in the lowest)`);
+  ok(p.underRoof === 1 && ceiling >= 0.03, `size ${scale}: hats flatten under the roof of every car (${ceiling.toFixed(3)} m below its top in the lowest)`);
   ok(low > 0.12, `size ${scale}: the driver's ankles stay above the floor of every car (lowest ${low.toFixed(2)} m over the road)`);
 }
 for (const scale of [0.9, 1, 1.1]) {

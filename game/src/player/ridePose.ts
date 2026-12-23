@@ -111,6 +111,7 @@ const CAR_SEAT = 0.32;
 export function carRidePose(t: Pose, time: number, seed: number, atWheel: boolean, scale: number): Pose {
   seatedPose(t, time, seed, false);
   const tall = Math.max(0, scale - 1);
+  t.underRoof = 1;
   t.crouch = HIP_H - CAR_SEAT / scale - SEAT_DEPTH;
   t.torsoPitch = -0.28 - 2 * tall;
   t.headPitch = 0.26 + 2 * tall;

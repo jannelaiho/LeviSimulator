@@ -60,11 +60,6 @@ export function weatherOverGround(camera: THREE.Camera, world: ArtWorld): void {
   flood.uFlood.value.set(world.groundGlow.half, world.groundGlow.strength.value);
 }
 
-/** Rooms stand in the same coordinates as the village, so the lamps outside must not light the people in them. */
-export function lampsOnlyOutdoors(): void {
-  flood.uFlood.value.y = 0;
-}
-
 const FLOOD_V = `
 uniform sampler2D uFloodMap;
 uniform vec2 uFlood;

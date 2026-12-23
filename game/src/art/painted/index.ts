@@ -5,7 +5,7 @@ import { BRUSH_FS, SHOW_FS, UNLINED, fogReach } from "./brush";
 import { paintedRoads, paintedRoofs, paintedWalls, roofSnow } from "./buildings";
 import { dabTexture } from "./dabs";
 import { dryGrass } from "./grass";
-import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
+import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL, uLampNight } from "./light";
 import { castWorld } from "../castMap";
 import { bakeSlopes, slopeUniforms } from "../slopeMap";
 import { LowBrush, lowLine, patchLowShadows } from "./low";
@@ -19,7 +19,7 @@ import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./
 import { repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
-import { lampsOnlyOutdoors, uFall, weatherOverGround, weather } from "./weather";
+import { uFall, weatherOverGround, weather } from "./weather";
 
 function edit(text: string, from: string, to: string): string {
   if (!text.includes(from)) throw new Error(`painted: the game's shader changed near "${from}"`);
@@ -40,7 +40,7 @@ let world: ArtWorld | null = null;
 function onFrame(f: ArtFrame): void {
   f.lightSteps.fill(0);
   if (world && f.outdoor) weatherOverGround(f.camera, world);
-  else lampsOnlyOutdoors();
+  uLampNight.value = f.outdoor ? f.night : 0;
   if (!f.picture) return;
   if (f.bloom) f.bloom.skip = true;
   f.picture.uBloomOn.value = 0;

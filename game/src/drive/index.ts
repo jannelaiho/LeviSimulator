@@ -47,9 +47,11 @@ import { Roost } from "../fx/roost";
 import { carTraits } from "../sim/snowCar";
 import { lakeAt } from "../sim/iceField";
 import { DRIVER_PLACE } from "../player/ridePose";
-import { ClimbIn } from "../player/climbIn";
+import { ClimbIn, onRight } from "../player/climbIn";
+import { CharacterBatch } from "../npc/rig";
+import { drawTaxiDriver } from "../npc/taxiDriver";
 import { copySeated, newSeated, type Seated, seatFigure, seatUpOf } from "../player/vehicleSeat";
-import { carAt } from "./carSeat";
+import { carAt, doorsOf } from "./carSeat";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
@@ -155,7 +157,7 @@ type Vehicle = NonNullable<ReturnType<typeof currentVehicle>>;
 type Player = SimState["player"];
 
 /** metres from a car's middle: clear of whoever takes the seat, and of the door */
-const PULLED_OUT = { side: 1.8, back: 1.3 };
+const PULLED_OUT = { side: 1.8, beside: 0.9, back: 1.3 };
 const dirtOn = (v: VehicleState): number => Math.max(v.snow ?? 0, v.screen ?? 0, VEHICLE_SPECS[v.kind].enclosed ? (v.frost ?? 0) : 0);
 
 export class DriveSystem {
@@ -165,6 +167,11 @@ export class DriveSystem {
   private models = new Map<number, VehicleModel>();
   private police: VehicleModel | null = null;
   private taxi: VehicleModel | null = null;
+  private readonly cab = newSeated();
+  /** Behind the driver, on the side the player gets in or out. */
+  cabSeat = 2;
+  private cabby: CharacterBatch | null = null;
+  private cabbyT = 0;
   private readonly runners: Runners;
   private chaser: Runner | null = null;
   private chaserKey = -1;
@@ -219,6 +226,7 @@ export class DriveSystem {
   private readonly stood = { x: Number.NaN, y: 0, z: 0, yaw: 0 };
   private readonly rode = { car: newSeated(), seat: 0 };
   private hasRode = false;
+  private leftCab = false;
   private wasAboard = false;
   private rider: { av: THREE.Object3D; r: RideState; pyaw: number } | null = null;
 
@@ -630,22 +638,23 @@ export class DriveSystem {
     if (t.kind === "police") return this.d.npcs.police.steal(t.c);
     removeNpcCar(t.c);
     if (t.kind === "snowmobile") {
-      if (t.c.look) this.evictRider(t.c);
-    } else this.evictDriver(t.c, t.kind === "taxi" ? TAXI_DRIVER_SHOUTS : DRIVER_SHOUTS);
+      if (t.c.look) this.evictRider(t.c, undefined, onRight(t.c, this.stood) ? -1 : 1);
+    } else this.evictDriver(t.c, t.kind === "taxi" ? TAXI_DRIVER_SHOUTS : DRIVER_SHOUTS, VEHICLE_SPECS[t.kind].wid / 2 + PULLED_OUT.beside);
   }
 
-  private evictDriver(c: NpcCar, lines: string[]): void {
+  private evictDriver(c: NpcCar, lines: string[], out: number = PULLED_OUT.side): void {
     const r = this.runners.add(c.look ?? undefined);
     const rx = Math.cos(c.yaw),
       rz = -Math.sin(c.yaw);
-    const x = c.x - rx * PULLED_OUT.side + Math.sin(c.yaw) * PULLED_OUT.back,
-      z = c.z - rz * PULLED_OUT.side + Math.cos(c.yaw) * PULLED_OUT.back;
+    const x = c.x - rx * out + Math.sin(c.yaw) * PULLED_OUT.back,
+      z = c.z - rz * out + Math.cos(c.yaw) * PULLED_OUT.back;
     const a = Math.random() * 0.8 - 0.4;
     this.fleers.push({ r, x, z, dx: -rx * Math.cos(a) + rz * Math.sin(a), dz: -rz * Math.cos(a) - rx * Math.sin(a), t: 0 });
     this.d.npcs.say(lines[Math.floor(Math.random() * lines.length)], x, this.d.world.heightAt(x, z) + 2.1, z);
   }
 
-  private evictRider(c: NpcCar, thrown?: boolean): void {
+  /** `side`: 1 throws them off to the right, -1 to the left. */
+  private evictRider(c: NpcCar, thrown?: boolean, side = -1): void {
     const rolling = thrown ?? Math.abs(c.v) > 0.6;
     const before = this.fleers.length;
     this.evictDriver(c, rolling ? SLED_THROWN_SHOUTS : SLED_RIDER_SHOUTS);
@@ -654,8 +663,10 @@ export class DriveSystem {
     if (!f) return;
     const rx = Math.cos(c.yaw),
       rz = -Math.sin(c.yaw);
-    f.x = c.x - rx * (rolling ? 1.6 : 1.0);
-    f.z = c.z - rz * (rolling ? 1.6 : 1.0);
+    f.x = c.x + rx * side * (rolling ? 1.6 : 1.0);
+    f.z = c.z + rz * side * (rolling ? 1.6 : 1.0);
+    f.dx *= -side;
+    f.dz *= -side;
     if (rolling) {
       f.t = -0.9;
       const y = this.d.world.heightAt(f.x, f.z);
@@ -779,18 +790,21 @@ export class DriveSystem {
     const p = s.player;
     const v = p.mode === "drive" ? currentVehicle(s) : null;
     const ride = p.mode === "drive" && !v ? d.ride : null;
-    const aboard = !!v || !!ride;
+    const cab = p.mode === "drive" && !v && !ride && d.taxi?.phase === "riding" && this.taxi ? this.cab : null;
+    const aboard = !!v || !!ride || !!cab;
     const was = this.wasAboard;
     this.wasAboard = aboard;
     const { rode } = this;
     if (aboard) {
-      const fresh = v ? (was ? this.ownPose : null) : this.net?.rideCar(ride!.driver);
-      const car = fresh ?? (v ? carAt(v.kind, v.color, v) : ride);
+      const fresh = v ? (was ? this.ownPose : null) : ride && this.net?.rideCar(ride.driver);
+      const car = cab ?? fresh ?? (v ? carAt(v.kind, v.color, v) : ride);
       this.hasRode = !!car;
       if (car) copySeated(car, rode.car);
       rode.seat = ride?.seat ?? 0;
+      this.leftCab = !!cab;
     }
     if (aboard !== was) {
+      if (this.leftCab) rode.seat = this.cabSeat = onRight(rode.car, aboard ? stood : p) ? 3 : 2;
       const seen = this.hasRode && !calmMotion() && !this.d.avatar.headless && !v?.flip && (aboard || p.mode === "walk");
       const blocked = (x: number, z: number) => this.d.world.collide(V3.set(x, p.y, z), CLIMB_ROOM_M);
       if (!seen || !way.start(rode.car, rode.car.doors, rode.seat, aboard ? stood : p, !aboard, blocked)) way.stop();
@@ -815,8 +829,13 @@ export class DriveSystem {
   };
 
   private swingDoor(c: Seated, door: number, open: number): void {
+    if (door < 0) return;
     let best: VehicleModel | null = null;
     let near = SAME_CAR_M;
+    if (this.taxi && Math.hypot(this.cab.x - c.x, this.cab.z - c.z) < near) {
+      this.taxi.doors?.swing(door, open);
+      return;
+    }
     for (const m of this.models.values()) {
       const dist = Math.hypot(m.root.position.x - c.x, m.root.position.z - c.z);
       if (dist >= near || !m.doors) continue;
@@ -959,6 +978,7 @@ export class DriveSystem {
     if (d.taxi) {
       if (!this.taxi) {
         this.taxi = makeVehicleModel("taxi", "#111214");
+        setModelSnow(this.taxi, 0, 0, false);
         this.group.add(this.taxi.root);
       }
       const t = d.taxi;
@@ -967,6 +987,7 @@ export class DriveSystem {
       setModelLights(this.taxi, true, dark);
       this.shadeUnder(this.taxi, "taxi");
       const { x, y, z } = this.taxi.root.position;
+      this.seatCabby(this.taxi, dt, dark);
       vehicleAir.run("taxi", x, y, z, t.yaw, t.speed, false, dt);
       if (this.taxi.beam) {
         this.taxi.beam.visible = dark > 0.05;
@@ -975,7 +996,36 @@ export class DriveSystem {
     } else if (this.taxi) {
       disposeModel(this.taxi);
       this.taxi = null;
+      if (this.cabby) this.cabby.group.visible = false;
     }
+  }
+
+  private seatCabby(m: VehicleModel, dt: number, dark: number): void {
+    const { cab } = this;
+    const { position, rotation } = m.root;
+    const seatY = m.shape?.seatY;
+    cab.kind = "taxi";
+    cab.seatUp = seatY === undefined ? 0 : seatUpOf(seatY);
+    cab.seatZ = seatY === undefined ? undefined : m.shape?.seatZ;
+    cab.doors = m.shape?.doors;
+    cab.x = position.x;
+    cab.y = position.y + cab.seatUp;
+    cab.z = position.z;
+    cab.yaw = rotation.y;
+    cab.pitch = rotation.x + m.motion.dive;
+    cab.roll = rotation.z + m.motion.lean;
+    m.doors?.update(m.body, m.paint);
+    if (!this.cabby) {
+      this.cabby = new CharacterBatch(1, "taxi-driver");
+      this.group.add(this.cabby.group);
+    }
+    const { cabby } = this;
+    this.cabbyT += dt;
+    cabby.group.visible = true;
+    cabby.glow.value = 0.1 + 0.25 * dark;
+    cabby.begin();
+    drawTaxiDriver(cabby, cab, this.cabbyT);
+    cabby.end();
   }
 
   private updateChaser(d: DriveState, p: Player, dt: number, paused: boolean): void {
@@ -1048,7 +1098,7 @@ export class DriveSystem {
             speed: cur.speed,
             kind: cur.kind,
             seatZ: om.shape?.seatZ,
-            doors: cur.flip ? undefined : om.shape?.doors,
+            doors: doorsOf(cur.kind, om.shape, !!cur.flip),
           }
         : null;
 
@@ -1069,6 +1119,13 @@ export class DriveSystem {
         avatar.rotateY(-(p.yaw + this.turnLag));
         avatar.visible = true;
       } else {
+        const cab = !cur && d.taxi?.phase === "riding" && this.taxi ? this.cab : null;
+        if (cab) {
+          avatar.visible = true;
+          seatFigure(avatar, cab, this.cabSeat, p.yaw + this.turnLag);
+          if (way.moving) this.placeClimbing(avatar, cab, p);
+          return;
+        }
         const hidden = !cur || (VEHICLE_SPECS[cur.kind].enclosed && ((seatY === undefined && !way.active) || !!cur.flip));
         if (hidden) avatar.visible = false;
         else if (this.ownPose) {

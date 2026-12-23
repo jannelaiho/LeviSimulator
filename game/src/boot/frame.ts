@@ -302,11 +302,10 @@ export class FrameLoop {
     const wheels = host.get("wheels");
     const { state } = run;
     const { pos } = this;
-    avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
+    avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? "taxi") : null;
     {
       const rv = p.mode === "drive" ? state.drive?.vehicles.find((q) => q.id === state.drive!.current) : undefined;
-      avatar.rideRole = rv ? 0 : 1;
-      avatar.rideSeat = state.drive?.ride?.seat ?? 0;
+      avatar.rideSeat = rv ? 0 : (state.drive?.ride?.seat ?? drive.cabSeat);
       avatar.rideSteer = rv?.steer ?? 0;
       avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0;
     }

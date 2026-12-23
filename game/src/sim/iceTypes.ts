@@ -64,4 +64,5 @@ export interface SwimState {
   yaw: number;
   holeId: number;
   msgCd: number;
+  ease?: number;
 }

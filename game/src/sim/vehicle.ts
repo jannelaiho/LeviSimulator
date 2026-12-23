@@ -195,8 +195,24 @@ const VILLAGE_VEHICLES: readonly { spawn: () => string; kind: VehicleKind; color
   { spawn: () => featureAnchor("lift.southChair"), kind: "snowcat", color: "#d22020", minD: 30 },
 ];
 
-/** Friends do not tell which of their vehicles the village owns, but no other pickup or groomer has these colours unless it was taken from its driver. */
-export const isVillageVehicle = (kind: VehicleKind, color: string): boolean => VILLAGE_VEHICLES.some((q) => q.kind === kind && q.color === color.toLowerCase());
+/** A friend's report does not say that a vehicle is the village's, but traffic has no pickup or groomer in these colours. */
+function isVillageVehicle(v: VehicleState): boolean {
+  if (v.propId >= 0) return false;
+  if (v.fixture) return true;
+  for (const q of VILLAGE_VEHICLES) if (q.kind === v.kind && q.color === v.color.toLowerCase()) return true;
+  return false;
+}
+
+/** Every player begins with their own set, so of several alike that friends handed me only the newest stays. `vehicles` has the newest last. */
+export function isKeptForVillage(v: VehicleState, vehicles: readonly VehicleState[]): boolean {
+  if (!isVillageVehicle(v)) return false;
+  for (let i = vehicles.length - 1; i >= 0; i--) {
+    const o = vehicles[i];
+    if (o === v) return true;
+    if (o.entered && !o.leftBy && o.kind === v.kind && o.color === v.color && isVillageVehicle(o)) return false;
+  }
+  return true;
+}
 
 function seed(s: SimState, w: SimWorld): void {
   const d = driveOf(s);
@@ -1171,14 +1187,14 @@ const forgettable = (v: VehicleState, d: DriveState): boolean =>
   v.propId < 0 &&
   !!v.entered &&
   !v.own &&
-  !v.fixture &&
   !v.leftBy &&
   !v.impounded &&
   !v.rolling &&
   !v.loose &&
   (!v.flip || v.flip.rest) &&
   v.id !== d.current &&
-  v.id !== d.tow?.id;
+  v.id !== d.tow?.id &&
+  !isKeptForVillage(v, d.vehicles);
 
 /** `vehicles` is in the order they became mine or were last entered. A parked car stays: its prop is gone from the world for good. */
 function forgetHijacked(d: DriveState, p: { x: number; z: number }): void {

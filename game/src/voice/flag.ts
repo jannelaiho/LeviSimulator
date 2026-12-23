@@ -5,6 +5,7 @@ export const voiceApi: {
   available?: () => boolean;
   heard?: () => boolean;
   talkPill?: () => "talk" | "mute" | "unmute";
+  micMuted?: () => boolean;
   touchTalking?: () => boolean;
   inOpenMeeting?: () => boolean;
   roomOpenMic?: { get(): boolean; set(on: boolean): void };

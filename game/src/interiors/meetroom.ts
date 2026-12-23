@@ -541,7 +541,8 @@ export class Standup {
       const on = !voiceApi.roomOpenMic.get();
       if (on && !voiceApi.available?.()) return (this.o.toast("Voice chat is off or listen-only: turn it on in Settings, under Online, first.", "info"), true);
       voiceApi.roomOpenMic.set(on);
-      this.o.toast(on ? "Open mic in this room: on. You're live while you're in here; T mutes." : "Open mic in this room: off. Hold T to talk.", "info");
+      const how = voiceApi.micMuted?.() ? "You're still muted; T unmutes." : "You're live while you're in here; T mutes.";
+      this.o.toast(on ? `Open mic in this room: on. ${how}` : "Open mic in this room: off. Hold T to talk.", "info");
       return true;
     }
     if (p.kind !== "screen") {

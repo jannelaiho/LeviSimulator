@@ -194,13 +194,14 @@ flash("a storm", () => Object.assign(AIR, { storm: 1, fogFar: 70 }));
 flash("nightfall", () => (AIR.night = 1));
 Object.assign(AIR, { cloud: 1, snow: 0, storm: 0, aurora: 1, fogFar: 5000 });
 still(cloth, 1, 30);
-ok(cloth.curtain < 0.01, "no aurora is drawn under a lid of cloud");
+const northern = cloth.lights.uniforms.uLights.value;
+ok(northern.x < 0.01 && northern.y < 0.01, "no aurora is drawn under a lid of cloud");
 AIR.cloud = 0;
 still(cloth, 1, 30);
-ok(cloth.curtain > 0.95 && cloth.lid < 0.01, "a clear sky draws the aurora");
+ok(northern.x > 0.95 && northern.y > 0.95 && cloth.lid < 0.01, "a clear sky draws the aurora");
 AIR.aurora = 0;
 still(cloth, 1, 30);
-ok(cloth.curtain < 0.01, "the aurora leaves when the game's own does");
+ok(northern.x < 0.01 && northern.y < 0.01, "the aurora leaves when the game's own does");
 ok(cloth.reach < 1e-6, "clear air hides nothing");
 const WEATHERS = {
   clear: { cloud: 0, snow: 0, wind: 1, blizzard: 0 },

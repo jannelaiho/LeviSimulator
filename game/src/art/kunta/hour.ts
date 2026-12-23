@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { NorthernLights } from "../northernLights";
 import { INKS, vec } from "./inks";
 
 interface Cloth {
@@ -26,10 +27,9 @@ const FORENOON_ENDS_H = 10.4;
 const NOON_ENDS_H = 13.4;
 /** How long the colourist takes to swap one flat colour for the next, in real seconds. */
 const SWAP_S = 1.6;
-const CURTAIN_S = 3;
 
 /** What the sky says, written by `onSky`. */
-export const AIR = { hours: 12, cloud: 0, snow: 0, storm: 0, whiteout: 0, aurora: 0, wind: 0, fogFar: 5000, sun: new THREE.Vector4() };
+export const AIR = { hours: 12, cloud: 0, snow: 0, storm: 0, whiteout: 0, aurora: 0, auroraEvent: 0, wind: 0, fogFar: 5000, sun: new THREE.Vector4() };
 
 /** How far one can see, in metres. */
 const SIGHT = { cloud: 1500, snow: 150, storm: 58, whiteout: 40 };
@@ -50,8 +50,7 @@ export class Backdrop {
   clouds = 0;
   /** 1 when falling snow hides the fells and the clouds. */
   veil = 0;
-  /** How far the aurora curtain is drawn. */
-  curtain = 0;
+  readonly lights = new NorthernLights();
   /** One divided by how many metres can be seen; 0 in clear air. */
   reach = 0;
   slide = 0;
@@ -89,7 +88,7 @@ export class Backdrop {
         )
       : 0;
     this.reach += (haze - this.reach) * k;
-    this.curtain += (smooth(AIR.aurora, 0.06, 0.45) * (1 - this.lid) - this.curtain) * (cut ? 1 : 1 - Math.exp(-dt / CURTAIN_S));
+    this.lights.update(dt, AIR.aurora * (1 - this.lid), AIR.auroraEvent * (1 - this.lid), outdoor);
     this.slide = (this.slide + dt * (0.0012 + 0.0004 * AIR.wind)) % (Math.PI * 2);
   }
 

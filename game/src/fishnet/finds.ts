@@ -23,15 +23,15 @@ export interface FindDef {
 }
 
 export const FINDS: readonly FindDef[] = [
-  { id: "boot", name: "a rubber boot", line: "Rubber boot, left, size 43. Someone has been walking in circles since 1996." },
-  { id: "ladle", name: "a sauna ladle", line: "Sauna ladle. 'Property of' is still readable. The rest was scratched off by whoever it became property of." },
-  { id: "phone", name: "a phone that still rings", line: "The phone. Years under the ice, and the battery shows two bars." },
-  { id: "roomkey", name: "a hotel key", line: "Hotel key, room 9. The hotel changed to cards long ago. The key deposit is still open." },
-  { id: "ring", name: "a wedding ring", line: "Wedding ring. Inside it says 'Aino & Pekka 1974'. There is a Pekka with a hut on the ice." },
-  { id: "bottle", name: "a message in a bottle", line: "Message in a bottle: 'Sauna too hot. Send help, or beer.' No date. No beer either." },
+  { id: "boot", name: "a rubber boot", line: "Left boot. Someone has been walking in circles since 1996." },
+  { id: "ladle", name: "a sauna ladle", line: "Sauna ladle. 'Property of' is still readable. The rest isn't." },
+  { id: "phone", name: "a phone that still rings", line: "Years under the ice, and the battery shows two bars." },
+  { id: "roomkey", name: "a hotel key", line: "Hotel key, room 9. The key deposit is still open." },
+  { id: "ring", name: "a wedding ring", line: "Wedding ring: 'Aino & Pekka 1974'. There is a Pekka with a hut on the ice." },
+  { id: "bottle", name: "a message in a bottle", line: "Message in a bottle: 'Sauna too hot. Send help, or beer.'" },
   { id: "skate", name: "a hockey skate", line: "Hockey skate. A small perch had moved in. It has been asked to leave." },
-  { id: "teeth", name: "a set of dentures", line: "Dentures, upper. They smile at everybody who comes in, also in the dark." },
-  { id: "gnome", name: "a garden gnome", line: "Garden gnome. Every morning he faces the wall. You have never turned him." },
+  { id: "teeth", name: "a set of dentures", line: "Dentures. They smile at everybody who comes in." },
+  { id: "gnome", name: "a garden gnome", line: "Garden gnome. Every morning he faces the wall." },
   { id: "clock", name: "an alarm clock", line: "Alarm clock, stopped at 05:40. The only kind thing it ever did." },
   { id: "bell", name: "a reindeer bell", line: "Reindeer bell. Ring it and something outside answers." },
   { id: "sign", name: "a weak ice sign", line: "Sign: 'Weak ice'. It was right." },
@@ -41,10 +41,10 @@ export const FINDS: readonly FindDef[] = [
 ];
 
 export const PHONE_CALLS: readonly string[] = [
-  "'Finally! Is the pizza coming or not?' They hang up before you can say it was 2004.",
-  "'Where are you?' Under the ice, for the most part. 'Again?'",
-  "A recorded voice says your call is important. You did not call.",
-  "Somebody breathes, then says 'Sorry, wrong lake.'",
+  "'Finally! Is the pizza coming or not?'",
+  "'Where are you?' Under the ice. 'Again?'",
+  "'Your call is important.' You did not call.",
+  "'Sorry, wrong lake.'",
   "'Mum here. Do you have a hat on?' You do now.",
 ];
 

@@ -454,7 +454,7 @@ export class TouchControls {
     this.el.classList.add("arc");
     this.xBtn = this.button(this.el, "tc-x", "×", "Escape", "tap");
     const rot = div("tc-rot", document.body);
-    rot.innerHTML = "<b>Turn sideways</b><span>Levi Simulator plays in landscape. The fell is wider than it is tall.</span>";
+    rot.innerHTML = "<b>Turn sideways</b><span>The fell is wider than it is tall.</span>";
     document.body.append(this.el);
 
     const cv = o.canvas;

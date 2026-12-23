@@ -39,9 +39,8 @@ declare module "../features/context" {
 export const CALM_R = 4.5;
 const CLAIMED_KEY = "levi.husky.calmed";
 const CATCH_KEY = "levi.husky.catch";
-export const line = (eur: number): string =>
-  `🐕 The dogs flop down panting at your feet. A musher jogs up, out of breath, and drives the team home. She presses €${eur} into your hand.`;
-export const helperLine = (nick: string, eur: number): string => `🐕 ${nick} calms the dogs. The musher saw you chasing them too and slips you €${eur}.`;
+export const line = (eur: number): string => `🐕 A musher jogs up, out of breath, and gives you €${eur}.`;
+export const helperLine = (nick: string, eur: number): string => `🐕 ${nick} calms the dogs. You helped: €${eur}.`;
 const CHASE_NEAR = 150;
 const HELP_NEAR = 80;
 const CHASE_SPEED_MAX = 20;

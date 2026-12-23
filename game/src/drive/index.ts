@@ -89,7 +89,7 @@ const DRIVER_SHOUTS = [
 ];
 const SLED_RIDER_SHOUTS = [
   "HEI! Mun moottorikelkka! (My snowmobile!)",
-  "That's a rental! The deposit is in MY name!",
+  "The deposit is in MY name!",
   "Perkele! I was going to the ice-fishing hole!",
   "You don't even have a helmet!",
   "Fine. I'll ski. Like an animal.",
@@ -100,7 +100,7 @@ const STUCK_S = 2;
 const SLED_THROWN_SHOUTS = [
   "*face-first into the powder* …PERKELE!",
   "Mmmf! (There's snow in my everything!)",
-  "I'm calling the poliisi! As soon as I find my phone in this snow!",
+  "I'm calling the poliisi! As soon as I find my phone!",
 ];
 const TAXI_DRIVER_SHOUTS = ["My TAXI?! Who drives the drunk people home now?!", "Taksi on varattu! (The taxi is taken!)", "Meter's still running, you know!"];
 const DODGE_LINES = ["Hullu!", "Whoa!", "Varo! (Watch out!)", "Perkele!", "*dives into snowbank*", "Get off the pavement!"];
@@ -341,8 +341,7 @@ export class DriveSystem {
     const d = driveOf(s);
     const p = s.player;
     if (p.mode === "drive") {
-      if (d.ride && d.current < 0)
-        return Math.abs(d.ride.speed) < RIDE_STEP_OUT ? "Get out" : `Jump out (at ${Math.round(Math.abs(d.ride.speed) * 3.6)} km/h!)`;
+      if (d.ride && d.current < 0) return Math.abs(d.ride.speed) < RIDE_STEP_OUT ? "Get out" : `Jump out (${Math.round(Math.abs(d.ride.speed) * 3.6)} km/h!)`;
       const v = d.current >= 0 ? currentVehicle(s) : null;
       if (!v) return null;
       if (v.flip?.rest) return "Crawl out";
@@ -383,7 +382,7 @@ export class DriveSystem {
       case "ride": {
         const what = rideName(t.o.car.kind);
         if (!t.seat) return `${esc(t.o.nick)}'s ${what} is full`;
-        if (Math.abs(t.o.car.speed) > 3) return `${esc(t.o.nick)}'s ${what} is moving: wait for them to stop`;
+        if (Math.abs(t.o.car.speed) > 3) return `${esc(t.o.nick)}'s ${what} is moving`;
         return `Hop in with ${esc(t.o.nick)}${t.o.car.kind === "kicksled" ? " (sit on the kick sled)" : t.o.car.kind === "snowmobile" ? " (ride on the back)" : ""}`;
       }
       case "exit":
@@ -451,7 +450,7 @@ export class DriveSystem {
     const t = this.findTarget(s);
     if (t?.t === "own") {
       if (t.v.flip?.rest)
-        return `Push the ${esc(t.v.name)} back onto its wheels${(driveOf(s).pushHelpers ?? 0) > 0 ? ` (${driveOf(s).pushHelpers} helping)` : " (friends make it easier)"}`;
+        return `Push the ${esc(t.v.name)} back onto its wheels${(driveOf(s).pushHelpers ?? 0) > 0 ? ` (${driveOf(s).pushHelpers} helping)` : ""}`;
       if (t.v.buried) return `Dig out ${esc(t.v.name)}`;
       return t.v.kind !== "kicksled" && dirtOn(t.v) > 0.15 ? "Brush off the snow" : null;
     }
@@ -498,8 +497,7 @@ export class DriveSystem {
     if (d.ride && d.current < 0) return { text: `Riding with ${esc(d.ride.nick)}`, standing: true };
     const v = d.current >= 0 ? currentVehicle(s) : null;
     if (!v) return { text: "" };
-    if (d.police && d.police.phase === "chase")
-      return { text: "<b>POLIISI!</b> Stop the vehicle (<b>S</b>) to pull over · or floor it (bad idea)", only: true };
+    if (d.police && d.police.phase === "chase") return { text: "<b>POLIISI!</b> Pull over: stop the vehicle (<b>S</b>)", only: true };
     if (v.flip) return { text: "" };
     if (v.stuckT > 2) return { text: "Stuck! <b>S</b> reverse" };
     return { text: "" };
@@ -1000,12 +998,12 @@ export class DriveSystem {
         const net = this.net;
         const there = net?.client.isOnline ? net.remotes.map.get(r.driver) : undefined;
         const why = !net?.client.isOnline
-          ? "The connection dropped and so did your ride. You climb out."
+          ? "The connection dropped. You climb out."
           : !there
-            ? `${r.nick} vanished into thin air (flew home?). You climb out of the empty ${rideName(r.kind)}.`
+            ? `${r.nick} vanished. You climb out.`
             : c || there.cur?.mode === "drive"
-              ? `${r.nick} drove off without you. Rude. You're left standing in the snow.`
-              : `${r.nick} got out, so you get out too.`;
+              ? `${r.nick} drove off without you. Rude.`
+              : `${r.nick} got out, so you do too.`;
         this.cmds.push({ type: "drive", cmd: { a: "hopOut", why } });
       }
     }

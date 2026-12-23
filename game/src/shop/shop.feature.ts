@@ -34,7 +34,7 @@ export default defineFeature("shop", {
       const s = ctx.state();
       const r = buyFromShop(s, e.id);
       if (!r.ok) {
-        if (r.why === "money") ctx.toast(`That's €${e.price}. You have €${Math.floor(s.stats.money)}. The teenager goes back to the phone.`, "bad");
+        if (r.why === "money") ctx.toast(`That's €${e.price}. You have €${Math.floor(s.stats.money)}.`, "bad");
         return true;
       }
       audio.play("cash", null, { gain: 0.6 });
@@ -43,7 +43,7 @@ export default defineFeature("shop", {
         ctx.toast(`${r.look.name}: yours. ${r.look.line} Swap outfits in ${phoneRoute("Profile")}.`, "good");
       } else {
         profiles.save(s);
-        ctx.toast("Season pass: today's lift pass is on it, and a fresh one every morning of the trip.", "good");
+        ctx.toast("Season pass: a fresh lift pass every morning, today's too.", "good");
       }
       return true;
     };

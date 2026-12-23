@@ -52,7 +52,7 @@ const LAND_REF = { gain: 0.9, ref: 9, pitch: 0.7 };
 const CREAK = { gain: 1, ref: 12, pitch: 0.6 };
 const CRACK = { gain: 0.8, ref: 12, pitch: 0.7 };
 const SCRAPE = { gain: 0.6, pitch: 1.1 };
-const HIT_TEXT = ["A roof's worth of snow lands on you. It was up there all week, waiting.", "Snow, from above, all at once. Somebody up there has a shovel."];
+const HIT_TEXT = ["A roof's worth of snow lands on you.", "Snow, all at once. Somebody up there has a shovel."];
 const DIG = Array.from({ length: STROKES }, (_, i) => `Cut the snow loose (${i}/${STROKES})`);
 const DIG_ON_IT = DIG.map((t) => `${t}. You are standing on it`);
 const FREE_DOOR = Array.from({ length: DOOR_STROKES }, (_, i) => `Dig the door free (${i}/${DOOR_STROKES})`);
@@ -486,7 +486,7 @@ class RoofWork {
     if (!rec || rec.owed <= 0 || this.slabs.falling(site.roof)) return;
     for (const age of site.ages) if (isHeavy(age)) return;
     if (this.buried(site)) {
-      if (!site.toldDoor) this.ctx.toast("The roof is clear, but the snow lies against the door. Somebody inside is knocking.", "info");
+      if (!site.toldDoor) this.ctx.toast("The snow lies against the door. Somebody inside is knocking.", "info");
       site.toldDoor = true;
       return;
     }

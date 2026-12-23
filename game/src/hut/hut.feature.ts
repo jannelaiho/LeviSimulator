@@ -17,7 +17,7 @@ import { addRoomDoor } from "../world/wayFree";
 import { BOOK_CSS, logs, newsText, renderBook } from "./book";
 import { HutClient } from "./client";
 import { BOOK_AT, BOX_AT, hutLayout, STOVE_AT } from "./layout";
-import { BOOK_LINES, linesFor, lineText, NO_LINE } from "./lines";
+import { BOOK_LINES, linesFor, NO_LINE } from "./lines";
 import { fits, mayBurn } from "./limits";
 import { axeModel, type HutModel, hutModel, logModel, PIPE } from "./model";
 import { BLOCK, BLOCK_AT, BODY_D, BODY_W, DOOR, HUT_AT, HUT_DOOR, HUT_NAME, HUT_YAW, toWorld } from "./place";
@@ -46,8 +46,8 @@ const FRIEND_GAP_MS = 5000;
 const AXES = 6;
 const SHOULDER_M = 1.42;
 const ARM_M = 0.58;
-const FULL_DAY = "The book has no room for new names right now. Try again later.";
-const NO_ANSWER = "Your fingers are too cold to manage it. Try again in a moment.";
+const FULL_DAY = "The book has no room for new names. Try again later.";
+const NO_ANSWER = "Your fingers are too cold. Try again in a moment.";
 
 const beenToday = ({ me }: HutReply): boolean => me.left > 0 || me.took > 0 || me.line !== NO_LINE;
 const named = (nick: string): string => (nick === "The warden" ? "the warden" : nick);
@@ -219,7 +219,7 @@ class Hut {
   private hutNow(s: SimState): HutReply | null {
     const r = this.client.now(s);
     if (!r) {
-      this.say("It is too dark to see. Give your eyes a moment.");
+      this.say("Give your eyes a moment.");
       void this.client.read(0);
     }
     return r;
@@ -227,21 +227,18 @@ class Hut {
 
   private lookInBox(r: HutReply): void {
     if (!r.wood) return this.say("Bark, dust and one mitten. No wood.");
-    const from = r.from ? ` The ones on top are from ${named(r.from)}.` : "";
+    const from = r.from ? ` From ${named(r.from)}.` : "";
     this.say(`${r.wood === 1 ? "One log" : `${r.wood} logs`}, dry.${from}`);
   }
 
   private async useBox(s: SimState): Promise<void> {
     const r = this.hutNow(s);
     if (!r) return;
-    if (this.client.busy) return this.say("One thing at a time. It is cold.");
+    if (this.client.busy) return this.say("One thing at a time.");
     const have = armful(s);
     if (!have) return this.lookInBox(r);
     const n = fits(have, r.wood, r.me.left);
-    if (!n)
-      return this.say(
-        r.me.left >= LEFT_DAY_MAX ? "You have done enough for one day. Leave some for the others to do." : "The box is full. Somebody has been busy.",
-      );
+    if (!n) return this.say(r.me.left >= LEFT_DAY_MAX ? "Enough for one day. Leave some for the others to do." : "The box is full.");
     if (!this.client.shared()) {
       this.ctx.push({ type: "hut", cmd: { a: "ownStack", day: r.day } });
       return this.stacked(n);
@@ -250,7 +247,7 @@ class Hut {
     if (s !== this.state) return;
     if (!got) return this.say(NO_ANSWER);
     if (got.full) return this.say(FULL_DAY);
-    if (!got.done) return this.say("The box is full. Somebody was faster.");
+    if (!got.done) return this.say("The box is full.");
     this.ctx.push({ type: "hut", cmd: { a: "stack", n: got.done, first: got.me.left === got.done } });
     this.stacked(got.done);
     this.tellOthers();
@@ -259,26 +256,21 @@ class Hut {
   private stacked(n: number): void {
     audio.play("woodKnock", null, { gain: 0.6 });
     const put = n === 1 ? "One log" : `${n} logs`;
-    this.say(
-      this.client.shared()
-        ? `${put} for whoever comes next. The guest book is on the table.`
-        : `${put} in the box. You are offline, so the next one to come is you.`,
-    );
+    this.say(this.client.shared() ? `${put} for whoever comes next.` : `${put}. You are offline, so the next one to come is you.`);
   }
 
   private async useStove(s: SimState): Promise<void> {
     const r = this.hutNow(s);
     if (!r) return;
-    if (this.client.busy) return this.say("One thing at a time. It is cold.");
+    if (this.client.busy) return this.say("One thing at a time.");
     if (stoveBurns(s)) {
       const min = Math.max(1, Math.round((s.hut?.fire ?? 0) / 60));
       const by = r.lit && r.lit !== this.ctx.get("scores").link.nick() ? ` ${r.lit} lit it.` : "";
       return this.say(`It burns for about ${min === 1 ? "one more minute" : `${min} more minutes`}.${by}`);
     }
-    if (r.wood < FIRE_LOGS) return this.say(`A fire takes ${FIRE_LOGS} logs and the box has ${r.wood || "none"}. The axe is outside, by the block.`);
-    if (!mayBurn(r.wood, r.me.took)) return this.say("You have had your two fires for today. The rest is for the next one.");
-    const thanks =
-      r.from && r.from !== this.ctx.get("scores").link.nick() ? `The wood is from ${named(r.from)}. Chop some for the next one.` : "It catches at once.";
+    if (r.wood < FIRE_LOGS) return this.say(`A fire takes ${FIRE_LOGS} logs and the box has ${r.wood || "none"}. The axe is outside.`);
+    if (!mayBurn(r.wood, r.me.took)) return this.say("Two fires a day. The rest is for the next one.");
+    const thanks = r.from && r.from !== this.ctx.get("scores").link.nick() ? `The wood is from ${named(r.from)}.` : "It catches at once.";
     if (!this.client.shared()) {
       this.ctx.push({ type: "hut", cmd: { a: "ownLight", day: r.day } });
       return this.caught(thanks);
@@ -324,7 +316,7 @@ class Hut {
     this.pop.hide();
     this.ctx.ui.choice.open({
       title: "Sign the guest book",
-      line: left ? "You left wood. You may be proud." : "You left no wood. The book expects a reason.",
+      line: left ? "You left wood." : "You left no wood. The book expects a reason.",
       choices: linesFor(left).map((i) => ({ id: String(i), label: BOOK_LINES[i].short, full: BOOK_LINES[i].text })),
       keep: () => this.at(this.ctx.state(), BOOK_AT),
       onPick: (c) => void this.sign(Number(c.id)),
@@ -340,13 +332,13 @@ class Hut {
       const got = await this.client.act({ a: "sign", line });
       if (s !== this.state) return;
       if (got?.full) return this.say(FULL_DAY);
-      if (!got?.done) return this.say(got ? "The page changed while you were writing. Try again." : NO_ANSWER);
+      if (!got?.done) return this.say(got ? "The page changed. Try again." : NO_ANSWER);
       this.ctx.push({ type: "hut", cmd: { a: "signed", day: got.day } });
       this.tellOthers();
     }
     this.news = null;
     const after = this.client.shared() ? "Come back tomorrow and see who was here after you." : "You are offline, so only you will read it.";
-    this.say(`You wrote: "${lineText(line)}" ${after}`, NEWS_S);
+    this.say(after, NEWS_S);
     this.unsaved = true;
   }
 

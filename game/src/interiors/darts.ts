@@ -130,7 +130,7 @@ export class DartsGame implements BarGame {
     this.turnPts = [];
     this.au = this.av = 0;
     this.t = 0;
-    this.msg = vs ? `${nm}: "You throw first. Guests do."` : "Practice: three darts a turn, as long as you like.";
+    this.msg = vs ? `${nm}: "You throw first. Guests do."` : "Three darts a turn, as long as you like.";
     this.phase = "aim";
     this.keys.clear();
     this.ctx.life.playerBatch.group.visible = false;

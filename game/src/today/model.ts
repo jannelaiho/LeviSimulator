@@ -98,9 +98,9 @@ function acts(id: string, p: Spot, a: Acts): string {
   const fare = a.fare(p);
   const far = fare !== null;
   return (
-    `<span class="td-acts"><button type="button" data-a="map" data-id="${esc(id)}">${a.marked(id) ? "Clear marker" : "Show on map"}</button>` +
-    (far ? `<button type="button" data-a="taxi" data-id="${esc(id)}">Taxi there · €${fare}</button>` : "") +
-    `</span><small>${esc(a.dist(p))}</small>`
+    `<span class="td-acts"><button type="button" data-a="map" data-id="${esc(id)}">${a.marked(id) ? "Clear marker" : `Show on map · ${esc(a.dist(p))}`}</button>` +
+    (far ? `<button type="button" data-a="taxi" data-id="${esc(id)}">Taxi · €${fare}</button>` : "") +
+    "</span>"
   );
 }
 

@@ -105,7 +105,7 @@ function atDoor(st: JobSt, s: SimState): boolean {
 
 function take(st: JobSt, s: SimState, p: Placed): boolean {
   if (!st.run && st.events.jobTarget) {
-    st.ctx.toast("You already have a job on the slope. Somebody up there will ask where you went.", "info");
+    st.ctx.toast("You already have a job on the slope.", "info");
     return true;
   }
   const r = pickRun(p.venue, st.venues, Math.random(), st.last);
@@ -121,7 +121,7 @@ function take(st: JobSt, s: SimState, p: Placed): boolean {
   st.target.label = "";
   st.events.jobTarget = st.target;
   st.ctx.toast(
-    `${dropped ? `You hand the ${dropped.what} back. ` : ""}${p.board.pickup} To ${r.toName}, ${r.dist} m away: ${timeLeft(r)} on the clock. €${r.pay} plus a tip for speed.`,
+    `${dropped ? `You hand the ${dropped.what} back. ` : ""}${p.board.pickup} To ${r.toName}, ${r.dist} m, in ${timeLeft(r)}. €${r.pay} plus a tip for speed.`,
     "info",
   );
   return true;
@@ -138,7 +138,7 @@ function deliver(st: JobSt, s: SimState): boolean {
   const what = b?.what ?? "delivery";
   st.ctx.toast(
     r.late
-      ? `Late. At ${st.run.toName} they take the ${what}, count out €${r.paid} slowly and keep the tip.`
+      ? `Late. ${st.run.toName} counts out €${r.paid} slowly and keeps the tip.`
       : `${st.run.toName} signs for the ${what}. €${r.paid}${r.tip ? ` and a €${r.tip} tip` : ""}.`,
     r.late ? "info" : "good",
   );
@@ -196,7 +196,7 @@ function installRun(st: JobSt): void {
     }
     st.run.t += t.dt;
     if (st.run.t > st.run.limit + GIVE_UP_S) {
-      st.ctx.toast(`${st.run.toName} gave up waiting and ordered from somewhere else. The run is off.`, "bad");
+      st.ctx.toast(`${st.run.toName} gave up waiting. The run is off.`, "bad");
       clear(st);
     }
   });

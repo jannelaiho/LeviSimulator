@@ -98,14 +98,14 @@ export class Bum {
         c.push({ type: "carry", cmd: { a: "giveCig" } });
         cueHand({ kind: "give", item: "cig", body: a });
         this.asker = null;
-        this.say(a, pick(['"Kiitos! You\'re a legend."', "\"Oh, thank you. Next one's on me. (It won't be.)\"", '"Kiitos. Smoking area friends for life."']));
+        this.say(a, pick(['"Kiitos! You\'re a legend."', "\"Next one's on me. (It won't be.)\"", '"Kiitos. Smoking area friends for life."']));
       },
       holdLabel: (s) => (this.asking(s) ? "say no" : null),
       hold: (s) => {
         const a = this.asking(s);
         if (!a) return;
         this.asker = null;
-        this.say(a, pick(['"Fair enough. Eleven euros a pack, I get it."', '"No worries." They ask the next person.', '"Ok, ok."']));
+        this.say(a, pick(['"Eleven euros a pack, I get it."', '"No worries." They ask the next person.', '"Ok, ok."']));
       },
       aim: (s) => {
         const a = this.asking(s);
@@ -184,10 +184,7 @@ export class Bum {
     if (!best) return false;
     this.asker = { b: best, until: performance.now() / 1000 + 9 };
     best.onTalk?.(p.x, p.z);
-    this.say(
-      best,
-      pick(['"Hey… could I bum one off you?"', '"Sorry, do you have a spare cigarette? I\'ll pay you back. In spirit."', '"Psst. One cigarette? Mine froze."']),
-    );
+    this.say(best, pick(['"Hey… could I bum one off you?"', '"A spare cigarette? I\'ll pay you back. In spirit."', '"Psst. One cigarette? Mine froze."']));
     return true;
   }
 

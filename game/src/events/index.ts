@@ -75,7 +75,6 @@ import type { Role } from "../npc/talk";
 import type { Look } from "../npc/rig";
 import type { Rng } from "../npc/rng";
 import { onTouch } from "../ui/touchTexts";
-import { TOUCH } from "../ui/device";
 import { PING_HERE, pingPlace } from "../social/pingPlace";
 import { racePanel } from "../ui/racePanel";
 import { escapeHtml } from "../ui/hud";
@@ -367,7 +366,7 @@ export class EventSystem {
 
   liftHold(s: SimState): boolean {
     if (!this.rules.liftHold(s.time)) return false;
-    s.events.push({ text: "Lift on hold: whiteout. The lift attendant is just a voice in the snow saying 'ei'.", kind: "bad" });
+    s.events.push({ text: "Lift on hold: whiteout. A voice in the snow says 'ei'.", kind: "bad" });
     return true;
   }
 
@@ -408,7 +407,7 @@ export class EventSystem {
   dropPing(s: SimState): void {
     const now = performance.now();
     if (now - this.pingSentAt < 20000) {
-      s.events.push({ text: `Easy — you can ping again in ${Math.ceil((20000 - (now - this.pingSentAt)) / 1000)} s.`, kind: "info" });
+      s.events.push({ text: `You can ping again in ${Math.ceil((20000 - (now - this.pingSentAt)) / 1000)} s.`, kind: "info" });
       return;
     }
     this.pingSentAt = now;
@@ -416,7 +415,7 @@ export class EventSystem {
     const net = this.o.net;
     if (net?.client.isOnline && net.sendPing?.(x, z, label)) {
       deed(s, "ping");
-      s.events.push({ text: `📍 Ping sent: "Meet me ${pingPlace(label)}!" Everyone online sees your beacon for 3 minutes.`, kind: "good" });
+      s.events.push({ text: `📍 Ping sent: "Meet me ${pingPlace(label)}!" Everyone online sees it for 3 minutes.`, kind: "good" });
     } else {
       this.receivePing(net?.selfId ?? 0, "You", x, z, label);
       s.events.push({ text: `📍 Meet-up ping dropped ${pingPlace(label)}. (Offline: only the reindeer can see it.)`, kind: "info" });
@@ -426,8 +425,7 @@ export class EventSystem {
   private receivePing(id: number, nick: string, x: number, z: number, label: string): void {
     this.pings = this.pings.filter((p) => p.id !== id);
     this.pings.push({ id, nick, x, z, label, until: this.time + 180 });
-    if (this.o.net && nick !== "You")
-      this.o.net.chat.line("sys", `📍 ${nick}: meet me ${pingPlace(label)}! (follow the cyan beacon${TOUCH ? "" : " · M → aim the arrow at it"})`);
+    if (this.o.net && nick !== "You") this.o.net.chat.line("sys", `📍 ${nick}: meet me ${pingPlace(label)}! (follow the cyan beacon)`);
     this.targetIdx = -1;
     audio.play("jingle", null, { bus: "ui", gain: 0.5 });
   }
@@ -776,10 +774,10 @@ export class EventSystem {
 
   private raceHud(r: { next: number; total: number; t: number; missed: number; started: boolean } | null): void {
     if (!r) return this.hudPanel(null);
-    const gate = r.next < r.total ? `Gate <b>${r.next + 1}</b> / ${r.total}` : "<b>FINISH!</b> Go go go!";
+    const gate = r.next < r.total ? `Gate <b>${r.next + 1}</b> / ${r.total}` : "<b>FINISH!</b>";
     const html = r.started
-      ? `<div style="font-size:20px;font-weight:700">⛷️ ${r.t.toFixed(1)} s${r.missed ? ` <span style="color:#ff7a6a">+${r.missed * 2} s</span>` : ""}</div><div>${gate} · follow the green pillar</div>`
-      : `<div style="font-size:18px;font-weight:700">⛷️ SLALOM: get ready!</div><div>Face downhill and push off (W). Ski through each gate at the <b>green pillar</b>.<br>Missed gate = +2 s · finish under the banner at the bottom.</div>`;
+      ? `<div style="font-size:20px;font-weight:700">⛷️ ${r.t.toFixed(1)} s${r.missed ? ` <span style="color:#ff7a6a">+${r.missed * 2} s</span>` : ""}</div><div>${gate}</div>`
+      : `<div style="font-size:18px;font-weight:700">⛷️ SLALOM: get ready!</div><div>Push off (W) and ski through each gate at the <b>green pillar</b>. Missed gate = +2 s.</div>`;
     this.hudPanel(html);
   }
 
@@ -796,7 +794,7 @@ export class EventSystem {
         this.beacons.add(K.lip[0], gy + RAMP_H, K.lip[1], "🎿", "quest", cam, true);
         this.targets.push({ key: "race", x: K.lip[0], y: gy, z: K.lip[1], label: "🎿 Kicker", kind: "quest" });
         const kmh = Math.round(Math.hypot(s.player.vx, s.player.vz) * 3.6);
-        html = `${T(`🎿 BIG AIR · jump ${a.tries + 1}/${AIR_TRIES} · ${kmh} km/h`)}<div>Push off (<b>W</b>) and ride straight over the kicker at the <b>green pillar</b>.<br>In the air: let go of W, then hold <b>S</b> backflip · <b>W</b> frontflip · <b>A</b>/<b>D</b> spin. Land upright!</div>`;
+        html = `${T(`🎿 BIG AIR · jump ${a.tries + 1}/${AIR_TRIES} · ${kmh} km/h`)}<div>Push off (<b>W</b>), straight over the kicker at the <b>green pillar</b>.<br>In the air: let go of W, then hold <b>S</b> backflip · <b>W</b> frontflip · <b>A</b>/<b>D</b> spin</div>`;
       } else if (a.phase === "air") {
         const t = s.player.trick;
         const deg = (v: number) => Math.round((Math.abs(v) * 180) / Math.PI);
@@ -816,7 +814,7 @@ export class EventSystem {
           html += `<div style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v.toFixed(1)}</span>`).join(" · ")}</div>`;
         }
         if (a.tries < AIR_TRIES) {
-          html += `<div style="margin-top:4px"><b>E</b> at the landing or the judges' table: snowmobile tow back up (${AIR_TRIES - a.tries} jump${AIR_TRIES - a.tries > 1 ? "s" : ""} left)</div>`;
+          html += `<div style="margin-top:4px"><b>E</b> at the landing or the judges' table: tow back up (${AIR_TRIES - a.tries} jump${AIR_TRIES - a.tries > 1 ? "s" : ""} left)</div>`;
           const near = Math.hypot(s.player.x - K.land[0], s.player.z - K.land[1]) < 250 || Math.hypot(s.player.x - K.table[0], s.player.z - K.table[1]) < 30;
           if (!near) {
             const gy = w.heightAt(K.table[0], K.table[1]);
@@ -833,7 +831,7 @@ export class EventSystem {
       if (r.done) {
         html = `${T(`🏁 ${r.t.toFixed(2)} s${r.place ? ` · place ${r.place}/${r.of ?? 4}` : ""}`)}<div>${!r.place ? "The herder looks at the watch…" : r.place === 1 ? "Heat winner! Your reindeer demands lichen." : "Your reindeer is proud of you anyway. Probably."}</div>`;
       } else if (r.wait > 0) {
-        html = `${T(`🛷 REINDEER DERBY · heat starts in ${Math.ceil(r.wait)} s`)}<div><b>W</b> = "Hyvä poro!" (faster, tires it) · <b>S</b> = brake · <b>A</b>/<b>D</b> = steer<br>${r.laps} laps through the <b>green pillars</b>. It's ice: the sled slides, steer early!</div>`;
+        html = `${T(`🛷 REINDEER DERBY · heat starts in ${Math.ceil(r.wait)} s`)}<div><b>W</b> = "Hyvä poro!" (faster, tires it) · <b>S</b> = brake · <b>A</b>/<b>D</b> = steer<br>${r.laps} laps through the <b>green pillars</b>. It's ice, steer early!</div>`;
       } else {
         const c = this.rules.derbyCp(r.next);
         const gy = w.heightAt(c[0], c[1]);
@@ -857,7 +855,7 @@ export class EventSystem {
         .sort((x, y) => y.v - x.v)
         .slice(0, 4);
       return this.hudPanel(
-        `${T(`🎤 KARAOKE NIGHT at ${this.P.karaoke.name}`)}<div>Walk up to the pink <b>KARAOKE</b> sign on the stage and press <b>E</b> to sing.<br>Hit <b>← ↓ ↑ →</b> on the beat; the crowd is the jury.</div><div style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v}</span>`).join(" · ")}</div>`,
+        `${T(`🎤 KARAOKE NIGHT at ${this.P.karaoke.name}`)}<div>Press <b>E</b> at the <b>KARAOKE</b> sign on the stage to sing.</div><div style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v}</span>`).join(" · ")}</div>`,
         true,
       );
     }

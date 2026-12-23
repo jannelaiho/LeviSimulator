@@ -300,7 +300,7 @@ export class ThingsGlue {
         title: m.name,
         key: `machine:${m.id}`,
         idle: "Holiday account",
-        line: `Account €${Math.round(a.bank)}${a.debt ? ` · owed €${a.debt}` : ""}. "Lapland's friendliest machine." (Machine's own words.)`,
+        line: `Account €${Math.round(a.bank)}${a.debt ? ` · owed €${a.debt}` : ""}`,
         choices: T.atmMenu(s).map(atmChoice),
         wallet: true,
         stay: true,
@@ -322,7 +322,7 @@ export class ThingsGlue {
       title: m.name,
       key: `machine:${m.id}`,
       idle: "Snacks · drinks · warmers",
-      line: "A humming red box. Prices displayed proudly.",
+      line: "A humming red box.",
       choices: counterChoices(T.vendMenu(s, m.id), s.stats.money, () => 0),
       wallet: true,
       onPick: (c) => {
@@ -399,9 +399,7 @@ export class ThingsGlue {
     }
     lines.push({
       head: "LIFTS",
-      text: wx?.upperLiftsClosed
-        ? "Upper lifts CLOSED (blizzard). Lower lifts running. The gondola café is open and smug about it."
-        : "Running. Day pass at any SkiBuddy hut or ticket booth. Lift pass checks are random. So is the ski patrol's mood.",
+      text: wx?.upperLiftsClosed ? "Upper lifts CLOSED (blizzard). Lower lifts running." : "Running. Day pass at any ticket booth.",
     });
     const now = s.time;
     const list = (this.o.happenings?.(now) ?? [])
@@ -410,7 +408,7 @@ export class ThingsGlue {
       .slice(0, 4);
     lines.push({
       head: "TODAY IN LEVI",
-      text: list.length ? list.map((h) => `${hh(h.start)} ${h.title} (${h.place})`).join(" · ") : "Nothing scheduled. Make your own fun. Responsibly-ish.",
+      text: list.length ? list.map((h) => `${hh(h.start)} ${h.title} (${h.place})`).join(" · ") : "Nothing scheduled. Make your own fun.",
     });
     if (wx && Number.isFinite(wx.tempC))
       lines.push({
@@ -423,11 +421,11 @@ export class ThingsGlue {
       h >= 15 && h < 19
         ? {
             head: "⚠ TOURIST AVALANCHE WARNING",
-            text: "Après-ski in progress. Large groups in matching jackets may descend on bars without warning. Keep to the side.",
+            text: "Large groups in matching jackets may descend on bars.",
           }
         : { head: "LOST & FOUND", text: "One mitten (left). One mitten (also left). A dignity, unclaimed since Friday." },
     );
-    lines.push({ head: "WARM UP", text: "Fire baskets on the square and by the bar doors. Hand warmers at the Automaatti. Hot tubs: step in and thaw." });
+    lines.push({ head: "WARM UP", text: "Fire baskets on the square and by the bar doors. Hand warmers at the Automaatti." });
     return { title: "LEVI · ILMOITUKSET / NOTICES", lines, foot: "Kylätoimikunta (the village committee)" };
   }
 
@@ -497,10 +495,7 @@ export class ThingsGlue {
         if (b.kind === "notice") this.overlay.open(this.notice(s));
         else {
           o.openMap();
-          o.toast(
-            b.kind === "xcmap" ? "Ladut (ski trails): the blue lines. You are the arrow." : `Slope map: you are the arrow. The sled hill is east of Lastenmaa.`,
-            "info",
-          );
+          o.toast(b.kind === "xcmap" ? "Ski trails are the blue lines. You are the arrow." : "You are the arrow. The sled hill is east of Lastenmaa.", "info");
         }
       },
     });
@@ -544,10 +539,7 @@ export class ThingsGlue {
     const owner = (s: SimState, c: Command[], what: string, p: number) => {
       if (Math.random() < p) {
         c.push({ type: "crime", cmd: { a: "heat", amount: 2, reason: what } });
-        o.toast(
-          `"HEI! ${["Mitä sä teet?", "That's ours!", "Ei saa!"][Math.floor(Math.random() * 3)]}" A face in the window. Nothing serious, but they'll remember you.`,
-          "bad",
-        );
+        o.toast(`"HEI! ${["Mitä sä teet?", "That's ours!", "Ei saa!"][Math.floor(Math.random() * 3)]}" They'll remember you.`, "bad");
       }
     };
 
@@ -589,7 +581,7 @@ export class ThingsGlue {
             w: "shovel",
             key: `things:shovel:${q.id}`,
             respawn: 240,
-            text: 'You "borrow" a snow shovel. Driveways pay €8 to €16 a go, they say.',
+            text: 'You "borrow" a snow shovel. Driveways pay €8 to €16 a go.',
           },
         });
         owner(s, c, "borrowing a neighbour's shovel", 0.25);
@@ -613,8 +605,8 @@ export class ThingsGlue {
         const h = heatNear(q.x, q.z, 1, ["kota"]);
         o.toast(
           h && burningAt(h, hourOfDay(s))
-            ? "Inside: a fire, reindeer hides, three silent Finns and a kettle. Nobody looks up. You're welcome to stand close to the walls: they're warm."
-            : "The kota is dark and smells of smoke and old sausages. The fire gets lit in the evening.",
+            ? "A fire and three silent Finns. Stand close to the walls: they're warm."
+            : "Dark. The fire gets lit in the evening.",
           "info",
         );
       },

@@ -209,7 +209,7 @@ bumpRelease(crowd, "v1.0.70", 2, 60);
 ok(crowd["v1.0.70"] === 3, "a release that is known makes nobody move");
 
 const mk = (n, b, d, more) => ({ k: "error", m: "x", n, b: { [b]: n }, d: { [d]: n }, ...more });
-const { top, releases, hardToday } = mergeErrDays(
+const { top, releases, hardToday, now } = mergeErrDays(
   [
     ["2026-12-10", { cccccccc: mk(50, "b0", "phone"), dddddddd: mk(9, "b0", "phone") }],
     ["2026-12-17", { aaaaaaaa: mk(5, "b1", "phone", { p: "a.js:1:1", pb: "b1" }), bbbbbbbb: mk(1, "b1", "phone") }],
@@ -225,6 +225,13 @@ const { top, releases, hardToday } = mergeErrDays(
 ok(
   top.length === 2 && top[0].h === "cccccccc" && top[1].h === "aaaaaaaa" && top[1].n === 7 && top[1].today === 2 && top[1].b.b1 === 5 && top[1].b.b2 === 2,
   "top errors merge days, count today, sort by total and put what the game carried on from last",
+);
+ok(
+  now
+    .map((f) => `${f.h} ${f.k} ${f.today} ${f.first}`)
+    .sort()
+    .join() === "aaaaaaaa error 2 2026-12-17,cccccccc error 9 2026-12-10",
+  "every fault of the day is listed for the watch, with its first day",
 );
 ok(hardToday === 11, "the day's faults are counted over every row, without what the game carried on from");
 ok(top[0].n === 9 && top[0].first === "2026-12-10" && top[1].first === "2026-12-17", "a fault from before the week is not counted but keeps its first day");

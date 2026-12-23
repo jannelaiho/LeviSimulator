@@ -18,8 +18,8 @@ const insideOut = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.scale(-1,
 export function aimDots(count: number, radius: number): THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
   // the inside of a larger dark ball is hidden by the light one except at its edge
   const geo = mergeGeometries([
-    painted(insideOut(new THREE.SphereGeometry(radius * 1.7, 8, 6)), RIM),
-    painted(new THREE.SphereGeometry(radius, 8, 6), "#ffffff"),
+    painted(insideOut(new THREE.SphereGeometry(radius * 1.7, 6, 4)), RIM),
+    painted(new THREE.SphereGeometry(radius, 6, 4), "#ffffff"),
   ]);
   const dots = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }), count);
   dots.name = "aim-dots";

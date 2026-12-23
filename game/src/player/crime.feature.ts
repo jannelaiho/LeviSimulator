@@ -10,6 +10,7 @@ export default defineFeature("crime", {
       world: ctx.world,
       npcs: ctx.npcs,
       avatar: ctx.avatar,
+      rig: ctx.rig,
       commands: ctx.commands,
       getState: ctx.state,
       hudRoot: ctx.hud.root,

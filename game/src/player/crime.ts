@@ -33,7 +33,7 @@ import type { Net } from "../net";
 import type { InteriorSystem } from "../interiors";
 import { F, robberyAmount } from "../net/protocol";
 import { propsRegistry } from "../world/props";
-import { ThrowArc } from "./throwArc";
+import { ThrowArc, faceThrow } from "./throwArc";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Avatar } from "./avatar";
 import type { StrikeHooks, StrikeInfo } from "./brawl";
@@ -56,6 +56,7 @@ export interface CrimeHooks {
 }
 
 export interface CrimeOptions {
+  rig: { readonly yaw: number };
   scene: THREE.Scene;
   world: World;
   npcs: NpcSystem;
@@ -449,14 +450,33 @@ export class CrimeGlue implements StrikeHooks {
     }
   }
 
+  private throwUpdate(s: SimState, step: number): void {
+    const th = this.throwing;
+    if (!th) return;
+    th.at += step;
+    if (!th.fired) {
+      const mode = s.player.mode;
+      const outdoors = !s.interior && (mode === "walk" || mode === "ski" || mode === "lift");
+      if (s.crime?.weapon?.id !== th.w || !outdoors || (s.brawl?.downT ?? 0) > 0) {
+        this.throwing = null;
+        return;
+      }
+      faceThrow(s, this.o.rig.yaw, Math.min(1, th.at / THROW_RELEASE));
+      if (th.at < THROW_RELEASE) return;
+      th.fired = true;
+      this.throwNow(th.w, s);
+    } else if (th.at >= THROW_TOTAL) this.throwing = null;
+  }
+
   private throwNow(w: WeaponId, s: SimState): void {
     const p = s.player;
+    const yaw = this.o.rig.yaw;
     this.cmd({ a: "throw" });
     const from = this.view.handPos(new THREE.Vector3(), this.o.avatar.renderedYaw);
     from.y = Math.max(from.y, p.y + 1.5);
-    if (w === "snowball" && this.snowballThrow?.(s, from, p.yaw)) return;
-    const best = this.aimAssist(p.x, p.z, p.yaw, null);
-    this.view.throwFrom(w, from, p.yaw, best);
+    if (w === "snowball" && this.snowballThrow?.(s, from, yaw)) return;
+    const best = this.aimAssist(p.x, p.z, yaw, null);
+    this.view.throwFrom(w, from, yaw, best);
     audio.play("whoosh", null, { gain: 0.5, pitch: w === "snowball" ? 1.3 : 1 });
   }
 
@@ -1148,20 +1168,12 @@ export class CrimeGlue implements StrikeHooks {
       ) {
         const from = this.view.handPos(new THREE.Vector3(), this.o.avatar.renderedYaw);
         from.y = Math.max(from.y, p.y + 1.5);
-        this.arc.show(hw, from, p.yaw, this.aimAssist(p.x, p.z, p.yaw, null), performance.now() / 1000);
+        this.arc.show(hw, from, this.o.rig.yaw, this.aimAssist(p.x, p.z, this.o.rig.yaw, null), performance.now() / 1000);
       } else this.arc.hide();
     }
+    this.throwUpdate(s, step);
     const wid = c?.weapon?.id ?? null;
     const outdoors = !s.interior && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift");
-    const th = this.throwing;
-    if (th) {
-      th.at += step;
-      if (!th.fired && (wid !== th.w || !outdoors || (s.brawl?.downT ?? 0) > 0)) this.throwing = null;
-      else if (!th.fired && th.at >= THROW_RELEASE) {
-        th.fired = true;
-        this.throwNow(th.w, s);
-      } else if (th.at >= THROW_TOTAL) this.throwing = null;
-    }
     this.o.avatar.hold.throwAt = this.throwing ? this.throwing.at : -1;
     for (const id of this.signsTaken) {
       if (spawnTaken(s, `w:sign:${id}`)) continue;

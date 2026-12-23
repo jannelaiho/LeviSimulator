@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { WeaponId } from "../combat/weapons";
+import type { SimState } from "../sim";
 import type { World } from "../types";
 import { landingY, thrownIntoSide } from "../world/landing";
 import { aimDots, aimRing } from "./aimDots";
@@ -20,6 +21,14 @@ export function throwVelocity(w: WeaponId, from: THREE.Vector3, yaw: number, tar
     return out.set((dx / d) * speed, (target.y - from.y + 0.5 * PROJ_G * t * t) / t, (dz / d) * speed);
   }
   return out.set(-Math.sin(yaw) * speed, 3.2, -Math.cos(yaw) * speed);
+}
+
+/** The body turns only on foot: on skis or a sled it would change the run. */
+export function faceThrow(s: SimState, yaw: number, share: number): void {
+  if (!s.interior && s.player.mode !== "walk") return;
+  const who = s.interior ?? s.player;
+  const d = yaw - who.yaw;
+  who.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * share;
 }
 
 const DOTS = 48;

@@ -23,6 +23,7 @@ import { aimDots, aimRing } from "./aimDots";
 import type { Avatar } from "./avatar";
 import type { CameraRig } from "./cameraRig";
 import type { CrimeGlue } from "./crime";
+import { faceThrow } from "./throwArc";
 import {
   THROW,
   drinkKind,
@@ -931,12 +932,6 @@ export class ThrowGlue {
     }
   }
 
-  private faceView(s: SimState, share: number): void {
-    const who = s.interior ?? s.player;
-    const d = this.o.rig.yaw - who.yaw;
-    who.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * share;
-  }
-
   private windUpdate(s: SimState, dt: number): void {
     const w = this.wind;
     if (!w) {
@@ -951,7 +946,7 @@ export class ThrowGlue {
         return;
       }
       w.charge = Math.min(1, w.charge + dt / THROW[w.kind].charge);
-      this.faceView(s, Math.min(1, dt * AIM_TURN));
+      faceThrow(s, this.o.rig.yaw, Math.min(1, dt * AIM_TURN));
       const env = this.env(s);
       // with Q a tap throws too, so the arc waits until the press is plainly a hold
       if (env && dt > 0 && w.t >= ARC_AFTER_S) {
@@ -962,8 +957,8 @@ export class ThrowGlue {
       return;
     }
     this.arc.hide();
-    // a tap is over before the body has turned; on skis a turn would change the run
-    if (!w.fired && s.player.mode !== "ski") this.faceView(s, Math.min(1, w.t / REL_T));
+    // a tap is over before the body has turned
+    if (!w.fired) faceThrow(s, this.o.rig.yaw, Math.min(1, w.t / REL_T));
     if (!w.fired && w.t >= REL_T) {
       w.fired = true;
       if (this.held(s) === w.kind) this.fire(s, w.kind, w.charge);

@@ -4,6 +4,7 @@ import { bundleWorld } from "./helpers/world.mjs";
 installBrowserStubs();
 const M = await bundleWorld(`
 export { ThrowGlue, REL_T } from "./src/player/throwables.ts";
+export { CrimeGlue } from "./src/player/crime.ts";
 export { aimDots } from "./src/player/aimDots.ts";
 export { newState } from "./src/sim/state.ts";
 export * as THREE from "three";
@@ -67,12 +68,36 @@ const forward = thrower({ viewYaw: 0.4, bodyYaw: 0.4 });
 tap(forward);
 ok(near(forward.thrown[0], 0.4) && near(forward.s.player.yaw, 0.4), "with the view ahead nothing turns");
 
-const skier = thrower({ mode: "ski" });
-skier.t.press();
-skier.t.release();
-for (let i = 0; i < 20; i++) skier.t.windUpdate(skier.s, FRAME);
-ok(near(skier.thrown[0], Math.PI / 2), "a skier's tap also goes where the view points");
-ok(near(skier.s.player.yaw, 0), "but does not turn the skis");
+for (const held of [0.1, 1]) {
+  const skier = thrower({ mode: "ski" });
+  tap(skier, held);
+  ok(near(skier.thrown[0], Math.PI / 2), `a skier's throw after ${held} s also goes where the view points`);
+  ok(near(skier.s.player.yaw, 0), "but does not turn the skis");
+}
+
+for (const [weapon, mode] of [
+  ["snowball", "walk"],
+  ["bottle", "walk"],
+  ["snowball", "ski"],
+  ["bottle", "ski"],
+]) {
+  const { t, s } = thrower({ mode });
+  s.crime.weapon.id = weapon;
+  const thrown = [];
+  const c = Object.create(M.CrimeGlue.prototype);
+  Object.assign(c, {
+    o: { ...t.o, npcs: { bodies: [] } },
+    throwing: { w: weapon, at: 0, fired: false },
+    view: { handPos: (out) => out.set(0, 1.5, 0), throwFrom: (_w, _from, yaw) => thrown.push(yaw) },
+    snowballThrow: (_s, _from, yaw) => !!thrown.push(yaw),
+  });
+  for (let i = 0; i < 60; i++) c.throwUpdate(s, FRAME);
+  ok(thrown.length === 1 && near(thrown[0], Math.PI / 2), `a clicked ${weapon} on ${mode} goes once, where the view points`);
+  ok(
+    near(s.player.yaw, mode === "walk" ? Math.PI / 2 : 0) && c.throwing === null,
+    mode === "walk" ? "and the body turns that way" : "and the skis do not turn",
+  );
+}
 
 const dots = M.aimDots(4, 0.05);
 const tone = dots.geometry.getAttribute("color");

@@ -105,7 +105,7 @@ export default async ({ A, lib }) => {
 
 **After a reload** use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button.
 
-**Quiet start for flow checks.** On software WebGL (a cloud container) `lib.mjs boot()` builds every world chunk first, which can stall the page past a click's timeout in an ad-hoc script. `startQuiet(page, { query, online })` starts a new trip instead with draws suppressed (only `shot()` frames and frames asked for with `window.__e2eDraw` are drawn), as `look.mjs` does through `suppressDraws(page)`. For two players in vehicles, `helpers/pair.mjs openVehiclePair({ kind })` returns `{ browser, A, B, close }`.
+**Quiet start for flow checks.** On software WebGL (a cloud container) `lib.mjs boot()` builds every world chunk first, which can stall the page past a click's timeout in an ad-hoc script. `startQuiet(page, { query, online })` starts a new trip instead with draws suppressed (only `shot()` frames, frames asked for with `window.__e2eDraw` and the frame a phone photo is read from are drawn), as `look.mjs` does through `suppressDraws(page)`. For two players in vehicles, `helpers/pair.mjs openVehiclePair({ kind })` returns `{ browser, A, B, close }`.
 
 **The title screen.** `sh tests/e2e/gate.sh node tests/e2e/look.mjs <url> <out> --title` (with a build served, as for any look) saves the main menu at desktop and phone size, `title-desktop.png` and `title-phone.png`, in about half a minute; the 3D view behind the menu is left out, since a screenshot with it times out on software WebGL.
 
@@ -113,7 +113,6 @@ export default async ({ A, lib }) => {
 
 **Firefox.** `tools/run-e2e.sh --players 2 --firefox --steps DIR` opens the players in Firefox, and it plays in real time. Once per machine, from `game/`: `npx playwright install firefox`. On a machine without a screen the helper (`helpers/firefox.mjs`) starts `Xvfb`, because Firefox has no WebGL without a display, even headless. Things to know:
 
-- A photo taken in the game is blank while draws are held back: set `window.__e2eDraw = 1e9` first and 0 afterwards.
 - Sound stays "suspended", and everyone in a call silent, without a sound device: run `pulseaudio -n --daemonize=yes --exit-idle-time=-1 -L "module-null-sink" -L "module-native-protocol-unix auth-anonymous=1 socket=/tmp/pulse.sock"` and start the run with `PULSE_SERVER=unix:/tmp/pulse.sock`.
 - With `--turn` the microphone is a pretend one, and a shared screen is the real (empty) one. For a Chrome player beside them, launch `chromium` in a step.
 - Firefox's own keys (Quick Find, the menu bar) and its own mouse grab work only in a window: launch with `headless: false` under `Xvfb` and `openbox`, set `E2E_POINTER_LOCK=real`, and press keys with `xdotool` (`setxkbmap fi` for a Finnish keyboard).

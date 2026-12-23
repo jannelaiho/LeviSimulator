@@ -10,6 +10,7 @@ import { crash } from "../../../../game/src/sim/physics";
 import type { loadWorld } from "../../../../game/src/world";
 import type { NpcSystem } from "../../../../game/src/npc";
 import { strideRad } from "../../../../game/src/npc/deerGait";
+import { followBend, type Bend } from "../../../../game/src/npc/beast/bend";
 import type { Net } from "../../../../game/src/net";
 import type { EventSystem } from "../../../../game/src/events";
 import type { Pose } from "../../../../game/src/npc/rig";
@@ -91,7 +92,7 @@ const START_AGAIN_R = 6;
 export const TOUR_SLED_NAME = "Overpromise rental snowmobile";
 export const HERD = ["Raili", "Pertti", "Sirpa", "Urho", "Lumi"];
 
-export interface Deer {
+export interface Deer extends Bend {
   x: number;
   z: number;
   yaw: number;
@@ -1510,6 +1511,7 @@ export class ToursGlue {
       const rr = Math.hypot(d.x - pd.x, d.z - pd.z);
       if (rr > R + 0.6) (d.x = pd.x + ((d.x - pd.x) / rr) * (R + 0.6)), (d.z = pd.z + ((d.z - pd.z) / rr) * (R + 0.6));
       d.phase += strideRad(d.v / d.scale) * dt;
+      followBend(d, dt);
       const wantGraze = d.v < 0.1 && d.spook <= 0 && !(lichen > 0 && !d.fed && pdist < 6) && Math.sin(d.t * 0.7 + d.phase * 0.1) > 0.2 ? 1 : 0;
       d.graze += (wantGraze - d.graze) * Math.min(1, dt * 1.5);
     }

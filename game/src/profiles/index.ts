@@ -839,7 +839,7 @@ export class Profiles {
     }
   }
 
-  phoneApp(getState: () => SimState): { name: string; sub: string; color: string; readonly title: string; foot: string; render: (body: HTMLElement) => void } {
+  phoneApp(getState: () => SimState): { name: string; sub: string; color: string; readonly title: string; render: (body: HTMLElement) => void } {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     return {
@@ -849,7 +849,6 @@ export class Profiles {
       get title() {
         return self.playing?.name ?? "Profile";
       },
-      foot: "Skills grow slowly as you play.",
       render: (body) => this.renderSheet(body, getState()),
     };
   }
@@ -863,7 +862,7 @@ export class Profiles {
       const lo = xpFor(lv),
         hi = xpFor(Math.min(MAX_LEVEL, lv + 1));
       const pct = lv >= MAX_LEVEL ? 100 : Math.max(0, Math.min(100, ((xp - lo) / (hi - lo)) * 100));
-      return `<div class="sk"><b>${k.name}</b><span class="lv">${lv}${lv >= MAX_LEVEL ? " max" : ""}</span><span class="bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${lv ? k.bonus(lv / MAX_LEVEL) : `Grows with ${k.how}.`}</small></div>`;
+      return `<div class="sk"><b>${k.name}</b><span class="lv">${lv}${lv >= MAX_LEVEL ? " max" : ""}</span><span class="bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${lv ? k.bonus(lv / MAX_LEVEL) : k.how}</small></div>`;
     }).join("");
     const wear = c?.look.wear ?? [];
     const rewards = REWARDS.map((r) => {
@@ -889,7 +888,7 @@ export class Profiles {
     const grant = (): void => {
       this.claimGift(s);
       this.equipGift(s);
-      toast(s, `Founding Tester set unlocked and equipped. Change it in ${phoneRoute("Profile → Wardrobe")}.`, "good");
+      toast(s, `Founding Tester set equipped. Change it in ${phoneRoute("Profile → Wardrobe")}.`, "good");
       this.renderSheet(body, s);
     };
     const claim = body.querySelector<HTMLButtonElement>("[data-claim]");

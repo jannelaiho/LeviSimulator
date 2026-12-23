@@ -26,6 +26,7 @@ import { VESSEL } from "../hands/proto";
 import { movePose } from "../combat/poses";
 import { MOVES, type MoveId } from "../combat/moves";
 import { benchPose } from "../player/sit";
+import { sitOn } from "../interiors/life";
 const q = new URLSearchParams(location.search);
 if (CHARACTER_BODY_ENABLED) await loadBody();
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -79,6 +80,7 @@ if (set === "beasts") {
   const rng = new Rng(Number(q.get("seed")) || 7);
   const walk = Number(q.get("walk")) || 0;
   const looks = outfits.slice(0, n).map((o) => makeLook(rng, o));
+  if (q.has("lite")) batch.liteR2 = -1;
   batch.begin();
   looks.forEach((l0, i) => {
     let l = l0;
@@ -117,6 +119,7 @@ if (set === "beasts") {
     const at = Number(pick("at", i)) || 0.5;
     if (verb === "kick") kickSledPose(pose, 3, 0.65, l.scale, l.bulk);
     if (verb === "xc") xcPose(pose, newXcAnim(), { tech: Number(arg), phase: at, lean: 0, slopePitch: 0, speed: 3, time: 1, seed: i, sink: 0, tired: 0 }, 1);
+    if (verb === "sauna") sitOn(pose, 1, i, { x: 0, y: 0.46, z: 0, yaw: 0, type: "bench", lauteet: Number(arg) }, false, l);
     if (verb === "climb") climbPose(pose, Number(arg), at, 1.2, 1, 0, false);
     if (verb === "emote") applyEmote(pose, Number(arg), at);
     if (verb === "move") movePose(pose, arg as MoveId, at * MOVES[arg as MoveId].dur);

@@ -334,7 +334,7 @@ export class BigMap {
 
     const hint = document.createElement("div");
     hint.className = "map2-hint";
-    withKeyLayout(() => (hint.innerHTML = keyText("Drag · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>C</kbd> centre · <kbd>M</kbd> close")));
+    withKeyLayout(() => (hint.innerHTML = keyText("Drag · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>M</kbd> close")));
 
     const credit = PHONE ? document.createElement("div") : null;
     if (credit) {

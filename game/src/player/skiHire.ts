@@ -660,7 +660,7 @@ export class SkiHire {
     this.riderLook = this.courierLook(1 + Math.floor(Math.random() * 1000));
     const q = deliveryQuote(s, kind, pass, fee);
     this.o.toast(
-      `SkiBuddy: courier leaving ${hut.name.replace(/^Ski hire · /, "the ")} hut. ETA ~${Math.round(prep + 12)} s. €${q.total} on delivery.${m.direct ? "" : ` Meeting point: ${m.where}.`}`,
+      `SkiBuddy: courier here in about ${Math.round(prep + 12)} s. €${q.total} on delivery.${m.direct ? "" : ` Meeting point: ${m.where}.`}`,
       "good",
     );
     return true;
@@ -913,7 +913,7 @@ export class SkiHire {
           c.phase = "drive";
           c.t = 0;
         } else if (c.t > 120) {
-          this.o.toast("SkiBuddy: the courier gave up waiting and left. No charge, but you've been rated 1 star.", "bad");
+          this.o.toast("SkiBuddy: the courier gave up waiting. No charge, but you've been rated 1 star.", "bad");
           this.toLeave(c);
         }
         break;
@@ -1150,14 +1150,13 @@ export class SkiHire {
     }
   }
 
-  phoneApp(): { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } {
+  phoneApp(): { name: string; sub: string; color: string; title: string; render: (body: HTMLElement, full: boolean) => void } {
     let key = "";
     return {
       name: "SkiBuddy",
-      sub: "skis delivered · huts",
+      sub: "skis delivered",
       color: BRAND,
       title: "SkiBuddy",
-      foot: "Rental skis are yours for the trip. Lost them? €8 for a fresh pair.",
       render: (body, full) => {
         const s = this.o.getState();
         const c = this.courier;
@@ -1189,12 +1188,12 @@ export class SkiHire {
           ? `Your rental <b>${SKI_LABEL[st.skiRental]}</b> went missing. ${st.skiRental === "board" ? "A fresh one" : "A fresh pair"} is €${REISSUE_FEE}.`
           : "No skis yet.";
       const hut = this.nearestHut(p.x, p.z);
-      return `${has}<br>📍 Delivery to: <b>${m.where}</b>.<br>Nearest hut: ${hut.name.replace(/^Ski hire · /, "")} (${hut.d < 1000 ? `${Math.round(hut.d)} m` : `${(hut.d / 1000).toFixed(1)} km`}).`;
+      return `${has}${m.direct ? "" : `<br>📍 Delivery to: <b>${m.where}</b>.`}<br>Nearest hut: ${hut.name.replace(/^Ski hire · /, "")}, ${hut.d < 1000 ? `${Math.round(hut.d)} m` : `${(hut.d / 1000).toFixed(1)} km`}.`;
     }
     const d = Math.round(Math.hypot(c.x - p.x, c.z - p.z));
     switch (c.phase) {
       case "prep":
-        return `🎿 Packing your bag at ${c.from.replace(/^Ski hire · /, "the ")} hut… leaves in <b>${Math.max(1, Math.ceil(c.prep - c.t))} s</b>.`;
+        return `🎿 Packing your bag… leaves in <b>${Math.max(1, Math.ceil(c.prep - c.t))} s</b>.`;
       case "drive":
         return `🛷 Courier on the way · <b>${d} m</b>${c.direct ? "" : `<br>Meeting point: ${c.where} (follow the arrow)`}`;
       case "wait":
@@ -1224,15 +1223,14 @@ export class SkiHire {
       opts.push({ kind: "board", pass: !st.hasLiftPass, label: st.hasLiftPass ? "Snowboard" : own === "board" ? "Lift pass" : "Snowboard + lift pass" });
       if (!st.hasLiftPass) opts.push({ kind: "board", pass: false, label: "Snowboard only" });
       opts.push({ kind: "classic", pass: false, label: "XC skis, classic" }, { kind: "skate", pass: false, label: "XC skis, skate" });
-      html += `<div class="ph-sec">Deliver to me · €${fee} delivery</div>`;
+      html += `<div class="ph-sec">Delivery · €${fee}</div>`;
       opts.forEach((o, i) => {
         const q = deliveryQuote(s, o.kind, o.pass, fee);
         if (!o.pass && (o.kind === "downhill" || o.kind === "board") && q.skis === 0) return;
         const why = this.canOrder(s, o.kind, o.pass);
         const parts = [q.skis ? `${o.kind === "board" ? "board" : "skis"} €${q.skis}` : "", q.pass ? `pass €${q.pass}` : ""].filter(Boolean).join(" + ");
-        html += `<button class="ph-row" data-i="${i}" ${why ? `disabled title="${why.replace(/"/g, "&quot;")}"` : ""}><span>${o.kind === "board" ? "🏂" : "🎿"}</span><span class="n">${o.label}<br><small style="opacity:.75">${parts || "nothing to bring"} + delivery</small></span><span class="m">€${q.total}</span></button>`;
+        html += `<button class="ph-row" data-i="${i}" ${why ? "disabled" : ""}><span>${o.kind === "board" ? "🏂" : "🎿"}</span><span class="n">${o.label}<br><small style="opacity:.75">${why || parts || "nothing to bring"}</small></span><span class="m">€${q.total}</span></button>`;
       });
-      html += `<div class="ph-card">Or walk to a <b>SkiBuddy hut</b> (blue ski sign on the map) at any lift base, the XC start or a hotel reception (ski storage).</div>`;
       body.dataset.opts = JSON.stringify(opts);
     }
     body.innerHTML = html;

@@ -5,7 +5,8 @@ installBrowserStubs();
 const M = await bundleWorld(`
 export { boardGeometry, paintLines } from "./src/world/signFace.ts";
 export { signRows } from "./src/world/looks.ts";
-export { nameOnSign, signPlace } from "./src/world/venueSigns.ts";
+export { signPlace } from "./src/world/venueSigns.ts";
+export { nameOnSign } from "./src/world/venueSign/spec.ts";
 export { dirBoardPx } from "./src/world/signs.ts";
 `);
 

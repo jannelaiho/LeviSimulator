@@ -36,7 +36,7 @@ const out = await build({
       `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
       `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
-      `export { Matrix4, Quaternion, Vector3 } from "three";`,
+      `export { Matrix4, Quaternion, Triangle, Vector3 } from "three";`,
     ].join("\n"),
     resolveDir: process.cwd(),
     loader: "ts",
@@ -139,6 +139,88 @@ const steps = levels.slice(0, 2).map((g) => {
 ok(
   steps.every((d) => Math.abs(d) < 0.006),
   `a bare arm is as thick as the hand where they meet (${steps.map((d) => (d * 1000).toFixed(1))} mm)`,
+);
+
+const BARE_LEGS = 47;
+const LEG_MATERIAL = 16;
+const TOWEL_HEM = joints.hipY - 0.31;
+const drawnAt = (g, batchOfOne, v) => {
+  const rows = batchOfOne.body.bones.value.image.data;
+  const { position, aBone, aWeight } = g.attributes;
+  const rest = new M.Vector3().fromBufferAttribute(position, v);
+  const drawn = new M.Vector3();
+  for (let k = 0; k < 4; k++) {
+    const m = rows.subarray(aBone.getComponent(v, k) * 12);
+    const w = aWeight.getComponent(v, k);
+    const along = (r) => m[r] * rest.x + m[r + 1] * rest.y + m[r + 2] * rest.z + m[r + 3];
+    drawn.add(new M.Vector3(along(0), along(4), along(8)).multiplyScalar(w));
+  }
+  return drawn;
+};
+/** How many times a closed surface goes around a point: 0 outside it, 1 inside. */
+const windings = (triangles, p) => {
+  let angle = 0;
+  for (const t of triangles) {
+    const [a, b, c] = [t.a.clone().sub(p), t.b.clone().sub(p), t.c.clone().sub(p)];
+    const [la, lb, lc] = [a.length(), b.length(), c.length()];
+    const under = la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
+    angle += 2 * Math.atan2(a.dot(b.clone().cross(c)), under);
+  }
+  return Math.round(Math.abs(angle) / (4 * Math.PI));
+};
+const furthestOut = (g, batchOfOne) => {
+  const { position, aMeta } = g.attributes;
+  const index = g.index.array;
+  const at = new Map();
+  const legs = [];
+  const towel = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const corners = [index[i], index[i + 1], index[i + 2]];
+    if (aMeta.getY(corners[0]) !== BARE_LEGS) continue;
+    for (const v of corners) if (!at.has(v)) at.set(v, drawnAt(g, batchOfOne, v));
+    if (aMeta.getX(corners[0]) === LEG_MATERIAL) legs.push(corners);
+    else towel.push(new M.Triangle(...corners.map((v) => at.get(v))));
+  }
+  const nearest = new M.Vector3();
+  let out = 0;
+  for (const corners of legs)
+    for (const share of [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+      [0.5, 0.5, 0],
+      [0, 0.5, 0.5],
+      [0.5, 0, 0.5],
+    ]) {
+      if (corners.reduce((y, v, k) => y + position.getY(v) * share[k], 0) < TOWEL_HEM) continue;
+      const p = corners.reduce((sum, v, k) => sum.addScaledVector(at.get(v), share[k]), new M.Vector3());
+      if (windings(towel, p) === 0) out = Math.max(out, Math.min(...towel.map((t) => t.closestPointToPoint(p, nearest).distanceTo(p))));
+    }
+  return out;
+};
+const strides = Array.from({ length: 6 }, (_, k) => [1.5, 3, 5].map((speed) => M.walkPose(M.newPose(), (k * Math.PI) / 3, speed))).flat();
+const standing = [0, 1, 2, 3, 5].map((variant) => M.idlePose(M.newPose(), 2, variant, 1));
+const guests = [
+  [0.88, 0.8],
+  [1, 1],
+  [1.1, 1.3],
+].map(([scale, limb]) => M.bareLook({ ...M.makeLook(new M.Rng(9), "street"), scale, limb }));
+const showing = levels.map((g, level) => {
+  let out = 0;
+  for (const guest of guests)
+    for (const pose of [...standing, ...strides]) {
+      const one = new M.CharacterBatch(1, "guest");
+      if (level === 1) one.liteR2 = -1;
+      one.begin();
+      one.add(0, 0, 0, 0, pose, guest, level === 2 ? 1 : 0);
+      one.end();
+      out = Math.max(out, furthestOut(g, one));
+    }
+  return out;
+});
+ok(
+  showing.every((d) => d < 0.012),
+  `a towel hides the thighs of somebody who stands, walks or runs, on all three bodies (${showing.map((d) => (d * 1000).toFixed(1))} mm)`,
 );
 
 const looks = Array.from({ length: 40 }, (_, i) => M.makeLook(new M.Rng(i + 1), "street"));

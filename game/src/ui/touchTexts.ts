@@ -45,7 +45,6 @@ const PHRASES: [RegExp, string][] = [
   [/\bShift\+C\b/g, "Butt-slide, under Gear and emotes in the menu"],
   [/\bHold Y: emotes/g, "Gear and emotes in the menu"],
   [/\(hold Y\)/g, "(Gear and emotes in the menu)"],
-  [/Hold T to talk \(touch: the TALK pill\) · chat stays on Enter/g, "Hold TALK to talk · chat is in the menu"],
   [/\bHold T to talk/g, "Hold TALK to talk"],
   [/\bT mutes/g, "MUTE mutes"],
   [/Press (?:T|Enter) to chat/g, "Chat is in the menu"],
@@ -66,7 +65,6 @@ const PHRASES: [RegExp, string][] = [
   [/S\/W flip, A\/D spin/g, "stick back / forward: flip, left / right: spin"],
   [/\blet go of W\b/g, "let go of the stick"],
   [/· Shift gallop/g, "· GALLOP"],
-  [/C camera · Space snap/g, "Camera · the round button snaps"],
 ];
 
 const STICK: [RegExp, string][] = [

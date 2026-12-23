@@ -312,6 +312,6 @@ export class Scores {
     else seen.w = 2;
     this.store.touch(ch.id);
     if (notify({ app: "scores", key: "scores.beat", text: `${nick} took your #1 on ${def.title}`, item: def.id })) return;
-    this.o.toast(`${nick} just took your #1 on ${def.title}: ${fmtScore(def, value)}. Are you going to stand for that?`, "bad");
+    this.o.toast(`${nick} just took your #1 on ${def.title}: ${fmtScore(def, value)}.`, "bad");
   }
 }

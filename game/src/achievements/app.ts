@@ -1,5 +1,4 @@
 import type { PhoneScoresApp } from "../scores/app";
-import { TOUCH } from "../ui/device";
 import { ACHIEVEMENTS, GROUPS, need, TIER_NAMES, totals, type AchDef, type Group, type Targets } from "./catalogue";
 import type { CharAch, Owed } from "./engine";
 import { escapeHtml as esc } from "../ui/escapeHtml";
@@ -92,7 +91,6 @@ export class AchApp {
       sub: "trophies · rewards",
       color: "#8a6100",
       title: "Achievements",
-      foot: TOUCH ? "Tap a group · Claim rewards" : "↑/↓ Enter · ←/→ group · Esc back",
       render: (body) => {
         if (!document.getElementById("achv-css")) {
           const st = document.createElement("style");
@@ -225,7 +223,7 @@ export class AchApp {
     const row = (d: AchDef) => {
       const have = Math.min(d.n.length, c.got[d.id] ?? 0);
       if (!have && d.hidden)
-        return `<div class="ac-a lock"><span class="m">?</span><span class="t"><b>???</b><span>Hidden achievement. Keep playing, and behaving badly.</span></span></div>`;
+        return `<div class="ac-a lock"><span class="m">?</span><span class="t"><b>???</b><span>Hidden. Keep behaving badly.</span></span></div>`;
       const next = Math.min(have, d.n.length - 1);
       const done = have >= d.n.length;
       const goal = need(d, next, t);

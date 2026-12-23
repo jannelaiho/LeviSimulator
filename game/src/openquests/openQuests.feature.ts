@@ -156,7 +156,7 @@ function giverHtml(qs: QSt, g: Giver): string {
 }
 
 function drawAvail(qs: QSt, list: Giver[]): void {
-  const html = list.map((g) => giverHtml(qs, g)).join("") || `<div class="none">Nothing new to start right now. Check back tomorrow.</div>`;
+  const html = list.map((g) => giverHtml(qs, g)).join("") || `<div class="none">Nothing new to start. Check back tomorrow.</div>`;
   if (html !== qs.shownAvail) {
     qs.shownAvail = html;
     qs.big.avail.innerHTML = html;

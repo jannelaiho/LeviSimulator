@@ -316,7 +316,7 @@ export class ToursView {
     this.buildBase(lit);
     this.buildShore(lit);
     this.buildDesk(lit);
-    this.buildStakes(lit);
+    this.buildStakes(new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.buildTrails();
     const f = o.sites.safari.fire;
     const fy = this.w.heightAt(f[0], f[1]);
@@ -569,7 +569,7 @@ export class ToursView {
     this.group.add(face);
   }
 
-  private buildStakes(lit: THREE.Material): void {
+  private buildStakes(mat: THREE.Material): void {
     const t = this.o.sites;
     const put = (geo: THREE.BufferGeometry, paths: [TPath, number, number][], name: string) => {
       const ms: THREE.Matrix4[] = [];
@@ -590,7 +590,7 @@ export class ToursView {
           );
         }
       }
-      const im = new THREE.InstancedMesh(geo, lit, ms.length);
+      const im = new THREE.InstancedMesh(geo, mat, ms.length);
       ms.forEach((m, i) => im.setMatrixAt(i, m));
       im.name = name;
       im.frustumCulled = false;

@@ -19,6 +19,7 @@ import {
   roleClass,
   vehicleShape,
   VMAT,
+  VMAT_ROWS,
   wheelGeos,
   type ShapeKind,
   type VPart,
@@ -348,8 +349,8 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
         const geos = wheelGeos(w.r, w.w, 1, shape.rim);
         geos.tyre.userData.shared = geos.rim.userData.shared = true;
         const count = shape.wheels.filter((o) => o.r === w.r && o.w === w.w).length;
-        const tyres = new THREE.InstancedMesh(geos.tyre, VMAT.matte, count);
-        const rims = new THREE.InstancedMesh(geos.rim, VMAT.shiny, count);
+        const tyres = new THREE.InstancedMesh(geos.tyre, VMAT_ROWS.matte, count);
+        const rims = new THREE.InstancedMesh(geos.rim, VMAT_ROWS.shiny, count);
         tyres.boundingSphere = rims.boundingSphere = sphere;
         set = { tyres, rims, plain: geos.rim, wheels: [], rimLocal: [] };
         sets.set(key, set);

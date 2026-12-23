@@ -1,3 +1,4 @@
+import { bodiesNear } from "./helpers/bodiesNear.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
 import { installBeasts } from "./helpers/beasts.mjs";
@@ -47,6 +48,7 @@ const rig = (shoo) => {
   const npcs = {
     traffic: { props: [], solids: [], herd: [], fixed: [], carFoot: () => null, kindFootprint: () => [1.28, 6.5, 6.1] },
     bodies: c.bodies,
+    bodiesNear: bodiesNear(c.bodies),
     bubbles: { say: (t) => said.push(t) },
     rideDeer: shoo ? herd : { anyNear: () => false, makeWay: () => false },
   };

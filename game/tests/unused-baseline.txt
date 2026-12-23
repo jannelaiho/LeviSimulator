@@ -10,8 +10,13 @@ src/interiors/layout.ts types: LightDef
 src/interiors/layout.ts types: Opening
 src/interiors/layout.ts types: Platform
 src/loot/sim.ts types: PocketItem
+src/maps/bigMap.ts classMembers: BigMap.debugState
+src/maps/miniMap.ts classMembers: MiniMap.debugState
+src/npc/index.ts classMembers: NpcSystem.callPolice
 src/npc/index.ts types: CarProxy
 src/npc/pedestrians.ts types: BodyKind
+src/npc/vehicles.ts classMembers: Vehicles.callPolice
+src/player/tabWheel.ts classMembers: TabWheel.slotPoint
 src/render/style.ts exports: styleRim
 src/sim/carry.ts types: CarryState
 src/sim/carry.ts types: HandHintKind
@@ -31,8 +36,10 @@ src/sim/vehicle.ts exports: newDriveState
 src/sim/vehicle.ts types: VehicleSpec
 src/sim/xc.ts types: XcRace
 src/sim/xc.ts types: XcStyle
+src/social/index.ts classMembers: SocialSystem.addHint
 src/social/rules.ts types: SocialRole
 src/things/sim.ts types: AtmState
+src/ui/choiceWheel.ts classMembers: ChoiceWheel.slotPoint
 src/world/props.ts types: DoorInfo
 src/world/props.ts types: RoadData
 src/world/slopeMap.ts exports: drawSlopeMap

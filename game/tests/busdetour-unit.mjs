@@ -1,3 +1,4 @@
+import { bodiesNear } from "./helpers/bodiesNear.mjs";
 import { build } from "./helpers/build.mjs";
 import fs from "node:fs";
 
@@ -92,7 +93,7 @@ const state = { player: { x: 1e6, y: 0, z: 1e6, mode: "walk", speed: 0 }, interi
 const rig = () => {
   const bodies = [];
   const traffic = { props: [], solids: [], herd: [], fixed: [], carFoot: (b) => b.foot ?? null, kindFootprint: (k) => (k === "bus" ? BUS : CAR) };
-  const npcs = { traffic, bodies, bubbles: { say() {} }, rideDeer: { anyNear: () => false, makeWay: () => false } };
+  const npcs = { traffic, bodies, bodiesNear: bodiesNear(bodies), bubbles: { say() {} }, rideDeer: { anyNear: () => false, makeWay: () => false } };
   const bus = new BusLine({ world: { features, heightAt: () => 0, isOnRoad }, npcs, net: null, getState: () => state, toast() {}, tour: null });
   bus.clock = () => T;
   bus.update(DT, state);

@@ -1,4 +1,5 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { bodiesNear } from "./helpers/bodiesNear.mjs";
 import { build } from "./helpers/build.mjs";
 import { readFileSync } from "node:fs";
 
@@ -154,7 +155,11 @@ const scene = () => {
 
 {
   const traffic = { solids: [], fixed: [], herd: [1.25, -30, 1.25, -33.5] };
-  const bus = Object.assign(Object.create(M.TourBus.prototype), { o: { npcs: { bodies: [], traffic } }, box: [1.28, 6.5, 6.1] });
+  const bus = Object.assign(Object.create(M.TourBus.prototype), {
+    o: { npcs: { bodies: [], bodiesNear: bodiesNear([]), traffic } },
+    around: [],
+    box: [1.28, 6.5, 6.1],
+  });
   const coach = { x: 1.475, z: 0, yaw: 0 };
   const s = { interior: { id: "v1" }, player: {} };
   const free = bus.freeAhead(coach, s);

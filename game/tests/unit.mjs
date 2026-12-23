@@ -58,6 +58,7 @@ const runTogether = (group) =>
     let out = "";
     let t0 = Date.now();
     let timer;
+    let built = false;
     const p = spawn(process.execPath, [...preload, path.join(dir, "helpers", "villageRun.mjs"), ...group.map((f) => path.join(dir, f))], {
       cwd: path.join(dir, ".."),
       stdio: ["ignore", "pipe", "pipe", "ipc"],
@@ -78,6 +79,7 @@ const runTogether = (group) =>
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (out += d));
     p.on("message", (m) => {
+      built ||= m.built === true;
       if (m.out !== undefined) out += m.out;
       if (m.done === undefined) return;
       settle(m.code);
@@ -88,6 +90,13 @@ const runTogether = (group) =>
     p.on("close", async (code, signal) => {
       await messagesRead;
       clearTimeout(timer);
+      if (!built) {
+        const why = `${out}FAIL not run: the shared village was not built\n`;
+        while (waiting.length) {
+          out = why;
+          settle(code || 1);
+        }
+      }
       if (waiting.length && (code !== 0 || !done.length)) {
         out += `FAIL not finished: its process ended (${signal ?? `exit ${code}`})\n`;
         settle(code || 1);

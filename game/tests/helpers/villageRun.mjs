@@ -6,7 +6,9 @@ import { fingerprint } from "./fingerprint.mjs";
 import { short } from "./shortStacks.mjs";
 import { readVillage } from "./village.mjs";
 
-const EXIT = Symbol("process.exit");
+const EXIT = new Error("process.exit");
+const { exit } = process;
+const nextTurn = setImmediate;
 
 const tell = (message) => process.send(message);
 installBrowserStubs();
@@ -41,7 +43,7 @@ const stopTimers = () => {
 };
 
 const kept = [globalThis, console, Math, Date, performance, process.env].map((o) => [o, Object.getOwnPropertyDescriptors(o)]);
-const exitListeners = process.listeners("exit");
+const listeners = ["exit", "beforeExit"].map((event) => [event, process.listeners(event)]);
 const restoreGlobals = () => {
   for (const [o, own] of kept) {
     // Reflect: Node adds a few of its own that cannot be deleted
@@ -57,37 +59,52 @@ for (const stream of [process.stdout, process.stderr])
   };
 
 let code;
-const { exit } = process;
-process.prependListener("uncaughtException", () => {
-  process.exit = exit;
-});
+let exited;
 process.exit = (asked = process.exitCode ?? 0) => {
   code ??= asked;
+  exited();
   throw EXIT;
 };
 const fail = (text) => {
-  console.log(`FAIL ${text}`);
+  tell({ out: short(`FAIL ${text}\n`) });
   code ||= 1;
 };
 
+process.setUncaughtExceptionCaptureCallback((error) => {
+  if (error === EXIT) return;
+  fail(`crashed: ${inspect(error)}`);
+  exit(1);
+});
+
+tell({ built: true });
 for (const file of process.argv.slice(2)) {
   code = undefined;
+  const exiting = new Promise((resolve) => {
+    exited = resolve;
+  });
   process.exitCode = undefined;
   try {
     await import(pathToFileURL(file).href);
     // as when run alone, what the test left running may still fail it
-    await new Promise((quiet) => process.once("beforeExit", () => setImmediate(quiet)));
+    await Promise.race([exiting, new Promise((quiet) => process.once("beforeExit", () => nextTurn(quiet)))]);
   } catch (error) {
     if (error !== EXIT) fail(`crashed: ${inspect(error)}`);
   }
   stopTimers();
   code ??= process.exitCode ?? 0;
-  for (const listener of process.listeners("exit"))
-    if (!exitListeners.includes(listener)) {
-      process.off("exit", listener);
+  for (const [event, own] of listeners)
+    for (const listener of process.listeners(event)) {
+      if (own.includes(listener)) continue;
+      process.off(event, listener);
+      if (event !== "exit") continue;
       process.exitCode = code;
-      listener(code);
-      code = process.exitCode;
+      code = undefined;
+      try {
+        listener(process.exitCode);
+      } catch (error) {
+        if (error !== EXIT) fail(`crashed: ${inspect(error)}`);
+      }
+      code ??= process.exitCode;
     }
   restoreGlobals();
   const changed = fingerprint(village) !== before;

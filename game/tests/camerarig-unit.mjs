@@ -109,6 +109,20 @@ for (const d of [0.1, 0.5, 1, 1.5]) {
   check(Math.abs(face) < 0.1, `a selfie near a wall has the face in the middle (${face.toFixed(2)})`);
   check(rig.overHead, "and too near one, the phone hears that there is no room");
 }
+{
+  const cam = new THREE.PerspectiveCamera(65);
+  const rig = new CameraRig(cam);
+  rig.autoFollow = false;
+  const aside = (pos) => void (pos.x += 0.4);
+  const frames = () => {
+    for (let i = 0; i < 120; i++) rig.update(0, 0, 0, p, { dx: 0, dy: 0, wheel: 0 }, 1 / 60, i / 60, 0, heightAt, () => false, 0, aside);
+  };
+  frames();
+  check(Math.abs(cam.position.x - 0.4) < 1e-6, `beside log ends the camera steps aside once, not every frame more (${cam.position.x.toFixed(2)} m)`);
+  rig.aim = 1;
+  frames();
+  check(Math.abs(cam.position.x - rig.shoulder) < 0.01, "aiming fires along the camera, so log ends do not move it");
+}
 const corner = settle((x, z) => z >= 0.1 || x >= 0.1);
 check(overHead(corner.cam) > NEAR_PLANE, "in a tight corner the camera looks down over the head");
 check(!open.rig.overHead, "with room around the player a selfie shows the face");

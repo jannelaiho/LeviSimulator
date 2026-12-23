@@ -176,6 +176,7 @@ export class CameraRig {
     heightAt: (x: number, z: number) => number,
     blocked?: (x: number, z: number, y?: number) => boolean,
     heading = p.yaw,
+    clearLogEnds?: (pos: THREE.Vector3) => void,
   ): void {
     const aim = this.aim;
     this.readMouse(p, heading, px, pz, mouse, dt);
@@ -206,6 +207,10 @@ export class CameraRig {
     if (fk && this.focus) dist += (3.2 - dist) * fk;
     const sh = 1.1 * fk;
     this.settleCamera(ox, oz, py, pitch, oy, dist, fk, heightAt, intox, time, dt);
+    if (clearLogEnds && aim < 1) {
+      clearLogEnds(this.camera.position);
+      this.camera.position.lerp(this.pos, aim);
+    }
     if (!this.selfie) this.lookPast(oy);
     this.selfie = false;
     this.airDip(p, skiing, dt);

@@ -126,6 +126,7 @@ export interface World {
   forestDensityAt?(x: number, z: number): number;
   snowBankAt?(x: number, z: number): number;
   snowBanks?: { depthAt(x: number, z: number): number; tileCount: number; tris: number; buildMs: number };
+  clearLogEnds(pos: THREE.Vector3): void;
   shotBlocked?(x: number, z: number, h: number): boolean;
   venueNear(x: number, z: number, maxDist: number): VenueData | null;
   liftNear(x: number, z: number, maxDist: number): LiftData | null;

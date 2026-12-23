@@ -112,25 +112,27 @@ For skis, put `--do "L.setup.ski()" --do wait:2000` first. The driver's view in 
 ## A change to looks: `look-pairs.mjs`, always
 
 Before the review of any change to how the world, its people or its things are drawn, take the fixed set of pictures.
-It builds this tree and the commit it left `main` at (it prints which), takes the same ten seeded pictures of both in Painted and Comic
+It builds this tree and the commit it left `main` at (it prints which), takes the same twelve seeded pictures of both in Painted and Comic
 strip, and saves `sheet-painted-of-<mark>.jpg` and `sheet-kunta-of-<mark>.jpg` (no mark with `--only` or after a fault; it tells `tools/open-pr.sh` which change they show, so keep the names): before, after, and the changed pixels in magenta (amber: changed a little).
 
 ```sh
-node tests/e2e/look-pairs.mjs /tmp/pairs                                  # from game/, about 4 minutes in the cloud; a rerun takes only the new side
+node tests/e2e/look-pairs.mjs /tmp/pairs                                  # from game/, about 4.5 minutes in the cloud; a rerun takes only the new side
 node tests/e2e/look-pairs.mjs /tmp/pairs --only night --style painted      # some of it, while tuning
 node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # any two commits, such as another pull request
 ```
 
-- The stops: `people` (seven outfits from close by, someone with skis on the shoulder, someone with a snowboard and a backpack), `street` (a car, a sign, houses), `yard` (a village yard
+- The rows, not in the order of the sheet: `people` (seven outfits from close by, someone with skis on the shoulder, someone with a snowboard and a backpack), `street` (a car, a sign, houses), `yard` (a village yard
   from above), `chairs` (a chairlift with hoods),
   `track` (snow, forest, the start of a ski track), `night` (the same people, lamp light, an owner who chases a thief),
-  `sky` (the square under northern lights), `room` (a bar with guests), `low` (the street again, on low graphics) and `animals`
+  `sky` (the square under northern lights), `room` (a bar with guests), `low` (the street again, on low graphics), `phone-cars` (parked cars) and
+  `phone-yard` (the yard, pools of lamp light), both at night as a phone draws them, and `animals`
   (moose, reindeer, sled dog and fox, from the model gallery, not the game). Each stands for a fault that went live unseen.
 - A change to a file in an `interiors` folder or to a style's rooms adds four rooms from close by: `concert`, `club`, `kitchen` and
   `counter` (from `rooms.html`, not the game; about 40 seconds more). `--only club` asks for one at any time.
-- Every row but `low` is on **high** graphics, what a computer with a graphics card gets; each heading says which. Low is switched on
+- Every row but `low` and the two `phone-` ones is on **high** graphics, what a computer with a graphics card gets; each heading says which. Low is switched on
   in the running game, as in Settings, so what the game leaves out only when it starts on low (Painted's lights under the eaves)
-  still shows there.
+  still shows there. The `phone-` rows come from a game started as a phone, which also builds simpler things and smaller maps
+  than a computer on low: a fault that only phones have shows there and nowhere else.
 - **Look at every row, not only at the one you worked on.** Something you did not mean to change is a fault of the change:
   fix it before the review. A thing that looks wrong on both sides is an older fault: file it.
 - Under about 1 %, scattered snowflakes, or a chair, a skier or a villager a step further on is no change of looks:
@@ -141,11 +143,12 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # a
 - A row that says it was taken some seconds apart compares two moments, not two looks: run the command again.
 - It exits 1 when a pair is missing. A commit from before 23 December 2026 lacks `L.setup.row` and `L.setup.chaser`, so `people` and `night` fail on it.
 - A new thing that no stop shows gets its own pair with `look.mjs --seed 1` as well. When a fault in looks slips through, move or add a stop
-  (`STOPS`), and keep the whole run near four minutes.
+  (`STOPS`, or `PHONES` for the phone), and keep the whole run under five minutes. Each change of `--time` between two stops costs ten seconds or more, so the night stops
+  stand together, then the day ones.
 - A new effect, or a thing made only when it is first needed, can stop the game for a moment while its shader is built. Serve the build and run
   `node tests/e2e/render-bench.mjs <url> /tmp/bench ski --shaders --at ski --style kunta --seconds 45` (then `--style painted`): it exits 1 and
   names what asked for a shader during the run. A hidden stand-in in the scene, or a style's own `warm`, gets it built ahead.
-- The pictures are 640x360. More of low graphics, and phones: `look.mjs --low` or `--phone`. Menus: below.
+- The pictures are 640x360. More of a phone: `look.mjs --phone --low`. Menus: below.
 
 ## The phone's action button
 

@@ -100,7 +100,7 @@ const TO_DO = {
     const missing = file && sheetsMissing(readFileSync(descriptionFile, "utf8"), looksMark(repo, base, "HEAD"));
     if (!missing) return "";
     const why = missing === "old" ? ", and the sheets in the description are not of the change as it is now" : "";
-    return `${file} changes how the game looks${why}: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4 minutes), look at both sheets and put them in the description under the names they were saved with (tools/pr-assets.sh)`;
+    return `${file} changes how the game looks${why}: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4.5 minutes), look at both sheets and put them in the description under the names they were saved with (tools/pr-assets.sh)`;
   },
 };
 

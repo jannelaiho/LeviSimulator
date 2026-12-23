@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Pose, Look } from "../npc/rig";
 import { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../npc/skeleton";
 import { crashPose, seatedPose } from "../npc/anim";
+import { boardUnderLeftArm } from "../npc/equipment";
 import { benchPose } from "../player/sit";
 import { remoteSled } from "../net/remotes";
 import { quality } from "../render/quality";
@@ -63,12 +64,14 @@ export function joinPose(t: Pose, kind: number, lift: number, time: number, seed
       t.elbowR = 0.2;
       t.armOutR = 0.15;
       t.cup = false;
+      boardUnderLeftArm(t);
       return null;
     case JK.sparkler:
       t.shR = 2.0 + Math.sin(time * 9 + seed) * 0.55;
       t.elbowR = 0.5 + Math.sin(time * 9 + seed + 1) * 0.3;
       t.armOutR = 0.3 + Math.sin(time * 4.5 + seed) * 0.35;
       t.cup = false;
+      boardUnderLeftArm(t);
       return 18;
     case JK.lie:
       crashPose(t, 0, time, 0);

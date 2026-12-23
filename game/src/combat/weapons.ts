@@ -452,6 +452,8 @@ const GUN_ARMS: Record<"rifle" | "shotgun" | "pistol", { low: ArmRow | null; aim
 const ARM_KEYS = ["shR", "elbowR", "armOutR", "twistR", "shL", "elbowL", "armOutL", "twistL"] as const;
 const _row = [0, 0, 0, 0, 0, 0, 0, 0];
 
+export const gunNeedsBothArms = (id: GunId, aim: number): boolean => id !== "flaregun" && (aim > 0.02 || GUN_ARMS[id].low !== null);
+
 export function gunPose(p: GunPose, id: GunId, aim: number, pitch = 0): void {
   const k = Math.max(0, Math.min(1, aim));
   const pc = Math.max(-0.7, Math.min(0.9, pitch));

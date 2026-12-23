@@ -236,6 +236,10 @@ export const SURPRISE_NEWS: Record<string, [now: string, over: string]> = {
     "Joulupukki has been seen sitting down by the village square. Even he needs a moment this evening.",
     "Nothing more to report about Joulupukki's sit-down by the village square. We did not ask about the sack.",
   ],
+  trulli: [
+    "Small witches with willow twigs are on the village square. A blessing is two euros. They also take cards.",
+    "The Easter witches have gone home to count the money. The square is blessed until next year.",
+  ],
 };
 
 function surpriseLine(r: R, w: RadioWorld): string | null {

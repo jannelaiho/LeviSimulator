@@ -210,18 +210,21 @@ function paintSnowCannon(m: THREE.ShaderMaterial): void {
   );
 }
 
-/** Small enough that a face still shows behind it. */
+/** A thin wash with a worn rim, so a face still shows behind it. */
 function paintBreath(m: THREE.ShaderMaterial): void {
-  m.vertexShader = swap(m.vertexShader, "uScale * aSize / d", "uScale * aSize * 0.45 / d");
+  m.vertexShader = swap(m.vertexShader, "uScale * aSize / d", "uScale * aSize * 0.85 / d");
   paint(
     m,
     `
-  float a = puff((gl_PointCoord - 0.5) * vec2(2.0, 2.4), vId * 40.0, clamp(1.0 - vA * 2.6, 0.0, 1.0)) * 0.84;
-  if (a < 0.22) discard;
-  gl_FragColor = vec4(uFlake * 0.85 + vFlood, a);
+  vec2 c = turned((gl_PointCoord - 0.5) * 2.0, vId * 6.2832);
+  float worn = clamp(1.0 - vA * 3.0, 0.0, 1.0);
+  float a = 0.4 * (1.0 - worn * worn) * smoothstep(0.0, 0.5, 1.0 - length(c) + (n2(c * 2.3 + vId * 40.0) - 0.6) * mix(0.5, 1.1, worn));
+  if (a < 0.02) discard;
+  gl_FragColor = vec4(uFlake * 1.25 + vFlood, a);
   #include <fog_linear_fragment>`,
-    `${PUFF_F}${SCRAP_PARS}`,
+    SCRAP_PARS,
   );
+  keepsTag(m);
 }
 
 /** Scraps of snow, shrinking as they fall apart. */
@@ -270,15 +273,21 @@ void main() {
 const puffShader: THREE.Material["onBeforeCompile"] = (shader) => {
   Object.assign(shader.uniforms, airLight, flood);
   const end = shader.vertexShader.lastIndexOf("}");
-  shader.vertexShader = `${FLOOD_V}${shader.vertexShader.slice(0, end)}  vFlood = floodAt(${NEAR_EYE});\n}`;
+  shader.vertexShader = `${FLOOD_V}varying float vLump;\n${shader.vertexShader.slice(0, end)}  vFlood = floodAt(${NEAR_EYE});\n  vLump = rotation;\n}`;
   shader.fragmentShader = swap(
-    swap(shader.fragmentShader, "void main() {", `#define vPx 1.0\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}${PUFF_F}\nvoid main() {`),
+    swap(
+      shader.fragmentShader,
+      "void main() {",
+      `#define vPx 1.0\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}varying float vLump;\nvoid main() {`,
+    ),
     "#include <map_fragment>",
     `
   vec2 c = (vMapUv - 0.5) * 2.0;
-  float a = puff(c, 11.0, clamp(1.0 - opacity * 1.9, 0.0, 1.0)) * 0.88;
+  vec2 lump = turned(c, vLump * 9.0) + vLump * 5.0;
+  float worn = clamp(1.0 - opacity * 1.9, 0.0, 1.0);
+  float a = 0.88 * smoothstep(0.0, 0.07, 1.0 - length(c) + (n2(lump * 2.4) * 0.65 + n2(lump * 5.5) * 0.35 - 0.5) * 0.7 - mix(0.24, 0.86, worn));
   if (a < 0.22) discard;
-  diffuseColor = vec4(mix(uAirShade * 1.2, uAirLit, smoothstep(-0.25, -0.1, c.y + (n2(c * 3.0) - 0.5) * 0.7)) + vFlood, a);`,
+  diffuseColor = vec4(mix(mix(uAirShade, uAirLit, 0.6) * 1.2, uAirLit * 1.4, smoothstep(-0.5, -0.4, turned(c, -vLump).y + (n2(c * 3.0) - 0.5) * 0.7)) + vFlood, a);`,
   );
 };
 

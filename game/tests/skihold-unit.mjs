@@ -117,16 +117,21 @@ driveOf(s).skis = { itemId: 1, label: "borrowed skis", kind: "normal" };
 ok(skisHoldLabel(s) === null, "on a street borrowed skis stay on the shoulder");
 
 const quiet = new Proxy({}, { get: () => () => null });
-registerBuiltinActions({ world, npcs: quiet, drive: quiet, events: { rules: quiet }, interiors: quiet, openBooth: () => {} });
-const pressC = (s, seconds, during = () => {}) => {
+let venue = null;
+const entered = [];
+const doors = { doorNear: () => venue, requestEnter: (id) => entered.push(id) };
+const interiors = new Proxy(doors, { get: (d, k) => d[k] ?? (() => null) });
+registerBuiltinActions({ world, npcs: quiet, drive: quiet, events: { rules: quiet }, interiors, openBooth: () => {} });
+const press = (key, s, seconds, during = () => {}) => {
   const commands = [];
   const keys = new ActionKeys(commands);
-  keys.press("C", s, 100);
+  keys.press(key, s, 100);
   during();
   keys.tick(s, 100 + seconds);
-  keys.release("C", s);
+  keys.release(key, s);
   run(s, commands);
 };
+const pressC = (...how) => press("C", ...how);
 road = true;
 s = fresh();
 pressC(s, 0.1);
@@ -138,6 +143,17 @@ ok(s.player.mode === "walk" && skisAway(s), "a long C on a street puts them away
 pressC(s, 0.1);
 pressC(s, 1, () => (s.player.speed = 2));
 ok(s.player.mode === "walk" && skisAway(s), "a hold begun while still counts, also when the skis start to glide under it");
+
+s = fresh();
+press("E", s, 0.1);
+ok(!entered.length, "E away from any door enters nothing");
+venue = { id: "v7", name: "Bistro", door: [0, -1] };
+press("E", s, 0.1);
+ok(entered.join() === "v7", "E at a door enters the venue");
+run(s, [{ type: "toggleSkis" }]);
+press("E", s, 0.1);
+ok(entered.join() === "v7,v7" && s.player.mode === "walk", "and on skis takes them off on the way in");
+venue = null;
 
 propsRegistry.current = { takeables: () => [{ kind: "skis", rack: 0, x: 0, z: 0, yaw: 0 }] };
 s = fresh();

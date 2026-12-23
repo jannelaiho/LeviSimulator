@@ -8,7 +8,7 @@ globalThis.document.getElementById = () => null;
 globalThis.location.search = "?dailytest";
 const out = await build({
   stdin: {
-    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Daily } from "./src/daily/index.ts"; export { TPL_BY_ID, fmtProgress } from "./src/daily/templates.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three";`,
+    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Daily } from "./src/daily/index.ts"; export { pageMemory } from "./src/profiles/keptJson.ts"; export { TPL_BY_ID, fmtProgress } from "./src/daily/templates.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -844,6 +844,17 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
     storage.removeItem(KEY);
     a.daily.flush(true);
     check(stored().cur.done[0], "with the storage emptied, the page writes back what it remembers");
+  }
+
+  {
+    M.pageMemory.writers.clear();
+    const [a] = start();
+    a.daily.flush(true);
+    const counted = () => JSON.stringify(stored().ach.m);
+    const before = counted();
+    finish(a, 0);
+    M.pageMemory.write();
+    check(counted() !== before && counted() === JSON.stringify(a.daily.data.ach.m), "when a trip ends the challenges are written with the other stores");
   }
 }
 

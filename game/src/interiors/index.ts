@@ -34,7 +34,7 @@ import type { BuiltInterior } from "./build";
 import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Spot } from "./layout";
 import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
-import { InteriorLife, dancePose, sitForward, sitPose } from "./life";
+import { InteriorLife, dancePose, fullBodyRange, sitForward, sitPose } from "./life";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { carryPose, weaponFromBits } from "../combat/weapons";
@@ -1447,6 +1447,8 @@ export class InteriorSystem {
     this.bar.frame(dt, s, camera, rig);
     this.nameRemotes(dt, camera);
     this.life.see(camera, e.col);
+    this.remoteBatch.cam.setFromMatrixPosition(camera.matrixWorld);
+    this.remoteBatch.liteR2 = fullBodyRange() ** 2;
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     return true;
   }

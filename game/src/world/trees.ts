@@ -911,6 +911,7 @@ export class Forest {
         const bigMatrices = bigCount.map((n) => new Float32Array(n * 16));
         const bigColors = bigCount.map((n) => new Float32Array(n * 3));
         const bigFilled: number[] = new Array(TYPES).fill(0);
+        const bigParts: THREE.Mesh[][] = bigCount.map(() => []);
         for (let sz = bz * GROUP; sz < Math.min(sdim, bz * GROUP + GROUP); sz++)
           for (let sx = bx * GROUP; sx < Math.min(sdim, bx * GROUP + GROUP); sx++) {
             const types = buckets[sz * sdim + sx];
@@ -963,8 +964,10 @@ export class Forest {
               mid.computeBoundingSphere();
               mid.visible = false;
               mid.name = "trees-mid";
+              mid.userData.start = at;
               this.group.add(mid);
               sc0.mid.push(mid);
+              bigParts[t].push(mid);
               this.lodMeshes.push({ m: mid, t: t as TreeType, lod: 1 });
               const matrices = mid.instanceMatrix.array as Float32Array;
               const colors = (mid.instanceColor as THREE.InstancedBufferAttribute).array as Float32Array;
@@ -981,6 +984,8 @@ export class Forest {
                   mesh.computeBoundingSphere();
                   mesh.visible = false;
                   mesh.name = name;
+                  mesh.userData.whole = mid;
+                  mesh.userData.start = from;
                   this.group.add(mesh);
                   this.lodMeshes.push({ m: mesh, t: t as TreeType, lod });
                   return mesh;
@@ -1002,6 +1007,7 @@ export class Forest {
           mesh.computeBoundingSphere();
           mesh.visible = false;
           mesh.name = "trees-far";
+          for (const part of bigParts[t]) part.userData.whole = mesh;
           this.group.add(mesh);
           bc.mid.push(mesh);
           this.lodMeshes.push({ m: mesh, t: t as TreeType, lod: 1 });

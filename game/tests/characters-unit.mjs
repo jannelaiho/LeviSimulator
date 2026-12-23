@@ -41,7 +41,7 @@ const M = await load(`
   export { newState } from "./src/sim/state";
   export { CloudSync } from "./src/cloudsave/sync";
   export { randomCharLook } from "./src/profiles/look";
-  export { needsNewPage, openNewPage, takeStart } from "./src/boot/newPage";
+  export { needsNewPage, openNewPage, playedSave, takeStart } from "./src/boot/newPage";
   export { cleanHunt, cleanBait, huntOf } from "./src/player/huntSave";
   export { takeBrowserWide } from "./src/player/browserWide";
   export { GiveNet, GIVE_QID } from "./src/social/give";
@@ -485,6 +485,48 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   p.save(trip);
   ok(told === 2, "a later refusal is told again");
   full = false;
+}
+
+{
+  disk.clear();
+  const store = new M.CharStore();
+  const aino = store.create("Aino", look);
+  store.writeSave(aino.id, "{aino}");
+  store.writeSave(store.create("Bertta", look).id, "{bertta}");
+  ok(M.playedSave({ playing: aino, store }) === "{aino}", "a character imported during a trip is not taken for the one that was left");
+  ok(M.playedSave({ playing: null, store }) === "", "nobody played, nothing left");
+}
+
+for (const playing of [false, true]) {
+  disk.clear();
+  const store = new M.CharStore();
+  const c = store.create("Aino", look);
+  store.writeSave(c.id, `{"money":1}`);
+  const cloud = new M.CloudSync({ store, extra: () => ({}), adopt: () => {} });
+  const { sum, full } = await cloud.payload(c.id);
+  store.update(c.id, { cloud: { ...link(1), sum, full } });
+  if (playing) store.playing = c.id;
+  const data = await M.packBody(JSON.stringify({ v: 1, name: "Aino", look, save: { money: 99 }, extra: {} }));
+  globalThis.fetch = async (_url, init) =>
+    new Response(JSON.stringify(init.method === "GET" ? { rev: 2, at: 2, sum: "other", data } : { rev: 1, at: 1 }), {
+      headers: { "content-type": "application/json" },
+    });
+  const got = await cloud.restore("LEVI-ABCDE-FGHJK-MNPQR-STVWX");
+  await cloud.settled(3000);
+  const saves = store.list.map((x) => JSON.parse(store.readSave(x.id)).money).join();
+  if (playing)
+    ok(
+      got.id !== c.id && saves === "1,99" && c.cloud.key !== got.cloud.key,
+      "a newer trip is kept beside the one being played, which would save itself over it",
+    );
+  else ok(got.id === c.id && saves === "99", "a newer trip takes the place of the older one that nobody plays");
+}
+
+{
+  const p = Object.create(M.Profiles.prototype);
+  Object.assign(p, { store: new M.CharStore(), preview: { restore() {} }, render() {}, flyIn: true });
+  p.toTitle();
+  ok(p.flyIn === false, "a start that ends back at the title does not leave its flight to the next character");
 }
 
 {

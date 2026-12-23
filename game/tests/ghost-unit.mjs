@@ -3,7 +3,7 @@ import { anything, loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/ghost/model.ts"; export * from "./src/ghost/proto.ts";`,
+    contents: `export * from "./src/ghost/model.ts"; export * from "./src/ghost/proto.ts"; export { fmtScore } from "./src/scores/proto.ts"; export { stay } from "./src/avanto/record.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -78,6 +78,13 @@ const g = [0, 0, 0, 0, 0, 0];
 check(m.ghostAt(best, 10, g) && Math.abs(g[0] - 200) < 8, "the ghost is where it was 10 s in");
 check(!m.ghostAt(best, 60, g), "the ghost is over after its time");
 check((m.fmtTime(102.34) === "1:42.3" && m.fmtTime(7.05) === "0:07.1") || m.fmtTime(7.05) === "0:07.0", "times read m:ss.t");
+check(m.fmtTime(9.96) === "0:10.0" && m.fmtTime(59.97) === "1:00.0" && m.fmtTime(9.94) === "0:09.9", "a time that rounds up never reads 0:010.0 or 0:60.0");
+const plain = { unit: "time" };
+check(
+  m.fmtScore(plain, 59.6) === "1:00" && m.fmtScore(plain, 65) === "1:05" && m.fmtScore({ ...plain, digits: 2 }, 69.999) === "1:10.00",
+  "nor on a score board",
+);
+check(m.stay(59.97) === "1:00.0" && m.stay(59.9) === "59.9 s", "nor in the ice hole");
 check(m.fmtGap(1.24) === "+1.2" && m.fmtGap(-0.86) === "−0.9" && m.fmtGap(0.01) === "0.0", "gaps read with a sign");
 
 const back = m.parseBook(m.stringifyBook({ p1: best }));

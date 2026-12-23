@@ -149,5 +149,39 @@ for (const id of gunKinds) {
     "a dropped item is picked up with the uses it has left",
   );
 }
+{
+  const { M: L } = await loadFeature(`export { LootGlue } from "./src/loot/index.ts";`);
+  const client = { isOnline: true, room: "sirkka" };
+  let shift = 600;
+  const state = { time: 720, player: { x: 0, y: 0, z: 0, yaw: 0 }, loot: { key: "", pocket: [], taken: [] } };
+  const make = () =>
+    new L.LootGlue(
+      anything({
+        getState: () => state,
+        commands: { push: (c) => M.applyLootCommand(state, c.cmd, {}) },
+        dayShift: () => shift,
+        net: anything({ client }),
+        toast: () => {},
+      }),
+    );
+  const look = (glue) => (glue.restock(state), glue.takenList(state).join());
+  let glue = make();
+  look(glue);
+  glue.cmd({ a: "taken", key: glue.key(), idx: [3] });
+  client.isOnline = false;
+  ok(look(glue) === "3", "an item taken stays taken while the connection is lost");
+  glue.cmd({ a: "taken", key: glue.key(), idx: [4] });
+  client.isOnline = true;
+  ok(look(glue) === "3,4", "and with the friends again, with what was taken meanwhile");
+  client.isOnline = false;
+  shift = 0;
+  glue = make();
+  ok(look(glue) === "", "the first moments of a reload, before the room answers, have another stock");
+  client.isOnline = true;
+  shift = 600;
+  ok(look(glue) === "3,4", "which does not make the room's items come back");
+  shift = 601;
+  ok(look(glue) === "", "the next day has new items");
+}
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

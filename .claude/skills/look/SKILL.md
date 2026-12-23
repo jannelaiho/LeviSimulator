@@ -117,6 +117,7 @@ sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus                   
 sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --style kunta --device phone        # one style, one size
 sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --only hud --only settings --base http://127.0.0.1:8895
 sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus-safari --webkit --device phone      # in Safari's engine
+sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --film pause --film settings       # how they open and close
 ```
 
 - `index.html` shows the pictures with one column a style. `report.md` lists, per state, text under 11 px, text cut off, letters cut off at the bottom,
@@ -126,7 +127,11 @@ sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus-safari --webkit --
 - It exits 1 when a state did not open or the page logged an error. One style on a phone takes about two minutes on
   software WebGL.
 - It serves offline, so the phone apps show their offline screens. Give `--base` with a Worker behind it for the online ones.
-- A new menu belongs in its `playStates` list; phone apps are read from `phone.ts`.
+- **How a menu moves:** `--film <state>` (repeat for more) saves `<style>/<device>-<state>-film.jpg`: the opening and the closing, each at 0, 40, 90 and
+  250 ms, and above each row what moved. Add `--webkit` for Safari's engine, which draws masks and clips differently, and give it its own out directory.
+  It holds the page's animations and timers and sets their time, so it shows CSS motion at any machine speed, but not motion that code steps itself (the open map's
+  zoom, running numbers). The 3D view stands still, so states drawn in it (driving, `screen-…`, a bar order, the phone camera) have no film.
+- A new menu belongs in its `playStates` list, with whatever must be up first as its `before`; phone apps are read from `phone.ts`.
 
 ## Rooms: use `rooms.mjs` first
 

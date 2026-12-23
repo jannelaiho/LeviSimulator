@@ -91,7 +91,7 @@ if (await relock()) {
     [escKeptByBrowser, "keeps the key"],
   ]) {
     await page.waitForTimeout(1200);
-    await relock();
+    check(await relock(), "a click grabs the mouse again");
     await page.waitForTimeout(1200);
     await page.keyboard.press("KeyJ");
     check(await listUp(), "J opens today's list");
@@ -110,7 +110,7 @@ if (await relock()) {
   await page.keyboard.press("KeyH");
   const kept = async (open, isUp, name) => {
     await page.waitForTimeout(1200);
-    await relock();
+    check(await relock(), `a click grabs the mouse before ${name}`);
     await page.waitForTimeout(1500);
     await open();
     check(await isUp(), `${name} is up with the mouse grabbed`);

@@ -480,7 +480,7 @@ export class EventSystem {
     this.together.add(h.id);
     s.stats.fun += 10 + 3 * Math.min(5, friends.length);
     s.events.push({
-      text: `👥 Party's better together: you and ${friends.slice(0, 3).join(", ")}${friends.length > 3 ? ` +${friends.length - 3}` : ""} at the ${h.title}. +fun`,
+      text: `👥 Party's better together. ${h.title}, with ${friends.slice(0, 3).join(", ")}${friends.length > 3 ? ` +${friends.length - 3}` : ""}. +fun`,
       kind: "good",
     });
   }

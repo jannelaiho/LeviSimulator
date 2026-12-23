@@ -12,6 +12,8 @@ export * from "./src/lastParcels/spots.ts";
 export { LastParcels } from "./src/lastParcels/lastParcels.feature.ts";
 export { wx } from "./src/weather/state.ts";
 export { worldMinutes } from "./src/net/worldMinutes.ts";
+export * from "./src/season/market.ts";
+export { bustle, occupancy } from "./src/interiors/life.ts";
 export { gigOn } from "../places/levi/content/interiors/band.ts";
 export { Vector3 } from "three";
 `);
@@ -32,6 +34,23 @@ ok(M.eveBustle(at(9)) === 1 && M.eveBustle(at(12)) === 1, "the streets are as bu
 ok(M.eveBustle(at(13.5)) < 1 && M.eveBustle(at(13.5)) > M.eveBustle(at(15)), "they empty bit by bit");
 ok(M.eveBustle(at(15)) === M.eveBustle(at(23)) && M.eveBustle(at(23)) < 0.5, "and stay quiet for the evening");
 ok(M.eveBustle(at(24.1)) === M.eveBustle(at(23)) && M.eveBustle(at(29)) < 0.5 && M.eveBustle(at(30)) === 1, "through the night until morning");
+
+const days = { usual: M.seasonAt(helsinki(12, 23, 12)), eve: M.seasonAt(helsinki(12, 24, 12)), january: M.seasonAt(helsinki(1, 20, 12)) };
+const market = (day) => [9.9, 10, 14.9, 15, 20.9, 21].map((h) => +M.marketOpen(days[day], h)).join("");
+ok(
+  market("usual") === "011110" && market("eve") === "011000" && market("january") === "000000",
+  "the market sells from 10 to 21, on the 24th to 15, and not in January",
+);
+const news = (day, h) => M.marketNews(days[day], h);
+ok(news("eve", 14).includes("are open") && news("eve", 16).includes("shut for Christmas Eve"), "the radio news knows that the market shuts at 15 on the 24th");
+ok(
+  news("usual", 16).includes("are open") && news("usual", 22).includes("shut for the night") && news("usual", 3).includes("opens at ten"),
+  "and its hours on other days",
+);
+ok(M.bustle("bar", 23) === M.occupancy("bar", 23), "a bar looks and sounds full from the street on a usual night");
+M.wx.season = days.eve;
+ok(M.bustle("bar", 23) < 0.3 && M.bustle("bar", 11.5) === M.occupancy("bar", 11.5), "and nearly empty on the night of the 24th, but not before noon");
+M.wx.season = days.usual;
 ok(!M.eveCandles(at(13)) && M.eveCandles(at(14)) && M.eveCandles(at(24.5)) && !M.eveCandles(at(28)), "candles burn from 14:00 into the night");
 
 const r = buildWorld(M);

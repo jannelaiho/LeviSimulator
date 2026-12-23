@@ -10,7 +10,7 @@ import { Bank } from "./bank";
 import { genreName, makeSong, musicStats, SongPlayer, type GenreId, type Song } from "./songs";
 import { bandSong, paletteFor, Playlist, STYLE_GENRE, type Palette } from "./playlist";
 import { venueStyle } from "../sim/venueStyle";
-import { occupancy } from "../interiors/life";
+import { bustle } from "../interiors/life";
 import { TOUCH } from "../ui/device";
 import { bandNow, gigOn } from "../../../places/levi/content/interiors/band";
 import type { InteriorKind } from "../interiors/layout";
@@ -1326,7 +1326,7 @@ export class GameAudio {
         continue;
       }
       const dist = Math.hypot(v.x - lx, v.z - lz);
-      const occ = v.arena && gig ? 1 : occupancy(v.v.kind as InteriorKind, hour);
+      const occ = v.arena && gig ? 1 : bustle(v.v.kind as InteriorKind, hour);
       const busy = 0.35 + 0.65 * occ;
       const boost = night && (v.v.kind === "bar" || v.v.kind === "club") ? 1.25 : 1;
       // (never louder at the door than inside: the leak tops out a few dB under the inside level)
@@ -1344,7 +1344,7 @@ export class GameAudio {
     const e = this.e!;
     const kind = ins?.v.kind;
     e.setSpace(ins?.pal?.room ?? (kind === "sauna" ? "small" : "room"));
-    const occ = kind ? (ins?.arena && gig ? 1 : occupancy(kind as InteriorKind, hour)) : 0.5;
+    const occ = kind ? (ins?.arena && gig ? 1 : bustle(kind as InteriorKind, hour)) : 0.5;
     L.crowd.set((CHATTER[kind ?? "hotel"] ?? 0.1) * (0.25 + occ) * ROOM_CHATTER);
     L.crowdLP.set(3600);
     setPos(L.crowdPan, m[0], m[1], m[2]);

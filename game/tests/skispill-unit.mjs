@@ -1,14 +1,16 @@
 import { build } from "./helpers/build.mjs";
 
 const out = await build({
-  stdin: { contents: `export { skisPillShown, skisPillLabel } from "./src/ui/skisPill.ts";`, resolveDir: process.cwd(), loader: "ts" },
+  stdin: { contents: `export { CaptionOnce, skisPillShown, skisPillLabel, stowLabel } from "./src/ui/skisPill.ts";`, resolveDir: process.cwd(), loader: "ts" },
   bundle: true,
   format: "esm",
   platform: "node",
   write: false,
   logLevel: "silent",
 });
-const { skisPillShown, skisPillLabel } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { CaptionOnce, skisPillShown, skisPillLabel, stowLabel } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let failed = 0;
 const ok = (c, m) => {
@@ -36,4 +38,31 @@ ok(
 );
 ok(skisPillLabel(false, "Get up", "Skis off") === "Get up", "the live label wins");
 ok(skisPillLabel(false, "", "Skis off") === "", "no label on a sled or while walking");
+ok(stowLabel("skis", "put skis away", false, false, "foot") === "put skis away", "on a street the place above Jump puts the skis away");
+ok(stowLabel("down", "", false, false, "foot") === "put down", "a held thing is put down there");
+ok(stowLabel("down", "", true, false, "foot") === "", "the skis button keeps its place on snow");
+ok(stowLabel("skis", "put skis away", false, true, "foot") === "", "gone in a fight, where KICK stands there");
+ok(stowLabel("down", "", false, false, "mount") === "" && stowLabel("down", "", false, false, "gun") === "", "only on foot");
+ok(stowLabel(null, "put skis away", false, false, "foot") === "", "nothing to put away, no button");
+const frames = (c, label, from, to, inSight = true) => {
+  for (let t = from; t <= to; t += 50) c.set(label, t, inSight);
+};
+const cap = new CaptionOnce(6000);
+frames(cap, "put skis away", 1000, 6900);
+ok(!cap.read(), "the words stay for their 6 seconds");
+frames(cap, "put skis away", 6950, 7100);
+frames(cap, "", 7150, 7300);
+frames(cap, "put skis away", 7350, 7400);
+ok(cap.read(), "and once read they stay away");
+const quick = new CaptionOnce(6000);
+frames(quick, "put skis away", 1000, 3000);
+frames(quick, "", 3050, 20000);
+frames(quick, "put down", 20050, 20100);
+ok(!quick.read(), "words tapped away early do not use up the next ones' time");
+frames(quick, "put down", 40000, 41000);
+ok(!quick.read(), "time without frames (a menu, another app) does not count");
+frames(quick, "put down", 41050, 60000, false);
+ok(!quick.read(), "nor does time out of sight");
+frames(quick, "put skis away", 60050, 60200);
+ok(!quick.settled(60200) && quick.settled(60600), "a double tap does not do what the button turned into");
 process.exit(failed ? 1 : 0);

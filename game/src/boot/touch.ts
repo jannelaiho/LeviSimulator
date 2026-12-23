@@ -1,5 +1,6 @@
 import { radioAvailable } from "../radio/api";
 import { current, focusEKind, focusELongHold, kindFor, preferE, promptFor, touchTagsE } from "../player/actions";
+import { stow, stowOffer } from "../player/stow";
 import { TOUCH } from "../ui/device";
 import { TouchControls } from "../ui/touch";
 import { MENU } from "../menu/names";
@@ -48,6 +49,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
       mode: g.run.state.player.mode,
       passenger: g.run.state.player.mode === "drive" && !g.drive.driving(g.run.state),
       speed: speedOf(g.run.state),
+      stow: brawl.down || filmPlaying() ? null : stowOffer(g.run.state),
       skisWorn: g.run.state.player.mode === "ski" && !g.run.state.player.butt && !brawl.down && !g.run.state.blackout,
       shotski: !!g.run.state.shotski?.run,
       xc: g.run.state.player.mode === "ski" && !!g.run.state.stats.xcSkis && !g.run.state.player.butt,
@@ -77,6 +79,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
       fighting: performance.now() / 1000 - brawl.fightAt < 4 || brawl.guardKept,
     }),
     guns: host.get("crime").guns,
+    stow: () => stow(g.run.state, g.commands),
     lowerGuard: () => brawl.letGo(),
     tags: (n) =>
       filmPlaying() ? [] : g.run.state.interior ? interiors.touchTargets(g.run.state, n).map((t) => ({ ...t, id: "interior" })) : touchTagsE(g.run.state, n),

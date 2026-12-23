@@ -2,6 +2,7 @@
 
     pip install bpy numpy && npm pack ara3d-data   (MakeHuman's base mesh and targets, CC0)
     python tools/character/head.py <unpacked ara3d-data>/assets
+    (cd game && npx biome format --write ../tools/character/head.json)
 
 Sizes are in head units above the neck joint, as in shape.mjs: forward is -z, y is up.
 """

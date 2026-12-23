@@ -83,7 +83,7 @@ if (await relock()) {
   await dropLock();
   check(!(await up()), "losing the window focus does not open the menu");
   await page.waitForTimeout(1200);
-  await relock();
+  check(await relock(), "a click grabs the mouse before the overlay");
   await page.waitForTimeout(1200);
   await page.keyboard.press("KeyH");
   await escAlsoSent();
@@ -101,7 +101,7 @@ if (await relock()) {
     check(!(await listUp()) && !(await up()), `Esc closes today's list and not more, in a browser that ${browserKind}`);
   }
   await page.waitForTimeout(1200);
-  await relock();
+  check(await relock(), "a click grabs the mouse before a plain lock loss");
   await page.waitForTimeout(1200);
   await escKeptByBrowser();
   check(await up(), "a plain lock loss with nothing else open still opens the menu");

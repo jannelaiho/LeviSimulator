@@ -88,6 +88,11 @@ frame();
 frame();
 ok(withdrawn.join() === "darts", `an activity that ended while the connection was away is taken back once it returns (${withdrawn.join()})`);
 
+clock += INVITE_ALL_MS;
+ask("race", 2);
+clock += INVITE_PAIR_MS + 500;
+ok(ask("darts", 0) && heard(2) === "Anna is on the way: darts.", "an invitation to everyone reaches who was invited half a minute ago");
+
 const others = [...net.remotes.map.values()];
 clock += INVITE_ALL_MS;
 ask("sauna", 2);

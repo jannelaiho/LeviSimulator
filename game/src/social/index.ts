@@ -152,6 +152,7 @@ html.phone .so-line.meet{max-width:470px} /* three keys: end left of the thumb b
 `;
 
 const BEAM_ASK_S = 5;
+/** the server counts from when an invitation arrived there */
 const INVITE_LAG_MS = 1000;
 
 const T = {
@@ -331,7 +332,7 @@ export class SocialSystem {
     if (!this.others) return false;
     const t = performance.now();
     const to = opts.to ?? 0;
-    const wait = Math.max(INVITE_MIN_MS - (t - this.lastInviteT), to ? this.pairWait(to, t) : INVITE_ALL_MS - (t - this.lastInviteAllT));
+    const wait = Math.max(INVITE_MIN_MS - (t - this.lastInviteT), to ? this.pairWait(to, t) + INVITE_LAG_MS : INVITE_ALL_MS - (t - this.lastInviteAllT));
     if (wait > 0) {
       if (!opts.quiet) this.o.toast(`Invite again in ${Math.ceil(wait / 1000)} s.`, "info");
       return false;
@@ -352,9 +353,9 @@ export class SocialSystem {
     return true;
   }
 
-  /** ms until the server passes on another invitation to the same player; it counts from when the last one arrived there */
+  /** ms until the server passes on another invitation to the same player */
   private pairWait(id: number, t: number): number {
-    return INVITE_PAIR_MS + INVITE_LAG_MS - (t - (this.invitedAt.get(id) ?? -Infinity));
+    return INVITE_PAIR_MS - (t - (this.invitedAt.get(id) ?? -Infinity));
   }
 
   withdraw(act: string): void {

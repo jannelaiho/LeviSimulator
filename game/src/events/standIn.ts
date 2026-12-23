@@ -15,6 +15,8 @@ export interface StandInOpts {
   pose?: (pose: Pose, a: Actor, time: number, speed: number) => void;
   /** added to the anchor's turn: the figures face -z */
   turn?: number;
+  /** stands on the snow instead of in it, so that the shoes show */
+  onTop?: boolean;
 }
 
 type Crowd = { extras: ((c: Ctx) => void)[] };
@@ -33,14 +35,15 @@ export class StandIn {
   }
 
   private readonly draw = (c: Ctx): void => {
-    const { key, outfit, tweak, pose, turn = 0 } = this.o;
+    const { key, outfit, tweak, pose, turn = 0, onTop } = this.o;
     if (!this.at.visible) return this.actors.remove(key);
     const a = this.actors.get(key, outfit, "tourist", tweak);
     a.soft = true;
     a.own = pose;
     const { x, y, z } = this.at.position;
     const v = a.gsp ?? 0;
-    this.actors.set(a, x, y, z, this.at.rotation.y + turn, v > WALKS_FROM ? "walk" : "idle", Math.min(v, RUNS_FROM));
+    const up = onTop ? (c.batch.sinkAt?.(x, y, z) ?? 0) : 0;
+    this.actors.set(a, x, y + up, z, this.at.rotation.y + turn, v > WALKS_FROM ? "walk" : "idle", Math.min(v, RUNS_FROM));
     this.actors.draw(c);
   };
 

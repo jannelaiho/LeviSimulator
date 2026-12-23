@@ -9,8 +9,8 @@ import type { SimState } from "../sim";
 import { LIFTSTOP_QID, validLiftStop } from "./proto";
 import { AHEAD_M, HOLD_S, MIN_GAP_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, onLine, stallAt, stalls, talk, tip } from "./rules";
 import { LiftStops } from "./stops";
-import { artMaterial } from "../art/hooks";
 import { person } from "../airporterrands/tourist";
+import { seatedChair } from "../world/liftShapes";
 import { crashPose, seatedPose } from "../npc/anim";
 import type { Pose } from "../npc/rig";
 
@@ -35,16 +35,21 @@ type StallSt = ReturnType<typeof createState>;
 
 function buildRider(ctx: AppContext): THREE.Group {
   const { at, act } = person(ctx, "lift:rider", undefined, "ski");
-  const bench = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.5), artMaterial("things", new THREE.MeshLambertMaterial({ color: "#c0392b" })));
-  bench.position.y = -0.05;
-  at.add(bench);
   act((pose, a, t) => {
     const falling = at.rotation.x > 0;
-    bench.visible = !falling;
     if (falling) crashPose(pose, 0, t, 1);
     else hangOn(pose, t, a.seed);
   });
   return at;
+}
+
+function buildChair(ctx: AppContext): THREE.Object3D {
+  const chair = seatedChair();
+  chair.name = "liftstall-chair";
+  chair.visible = false;
+  ctx.scene.add(chair);
+  ctx.onDispose(() => ctx.scene.remove(chair));
+  return chair;
 }
 
 function hangOn(pose: Pose, t: number, seed: number): void {
@@ -58,6 +63,7 @@ function hangOn(pose: Pose, t: number, seed: number): void {
 
 function createState(ctx: AppContext) {
   const rider = buildRider(ctx);
+  const chair = buildChair(ctx);
   return {
     ctx,
     net: ctx.get("net"),
@@ -70,6 +76,7 @@ function createState(ctx: AppContext) {
     sayDone: null as string | null,
     hanging: null as string | null,
     rider,
+    chair,
     active: false,
     panic: 0,
     clock: 0,
@@ -238,6 +245,7 @@ function installFrame(st: StallSt): void {
     tellOthers(st, riding, passed);
     if (f.paused || !f.playing) return;
     st.clock += f.dt;
+    st.chair.visible = st.rider.visible;
     if (st.fallT > 0 && !st.active) {
       st.fallT -= f.dt;
       const ground = st.ctx.world.heightAt(st.rider.position.x, st.rider.position.z) + 0.25;
@@ -271,7 +279,9 @@ function installFrame(st: StallSt): void {
       st.rider.visible = true;
       const shake = (st.panic / 100) * 0.12;
       st.rider.position.set(st.spot.x, st.spot.y, st.spot.z);
-      st.rider.rotation.set(0, st.spot.yaw, Math.sin(st.clock * 9) * shake);
+      st.rider.rotation.set(0, st.spot.yaw, 0);
+      st.chair.position.copy(st.rider.position);
+      st.chair.rotation.set(0, st.spot.yaw + Math.PI, Math.sin(st.clock * 9) * shake);
       if (st.sway.tick(f.dt)) riderSound(st, "creak", 0.7, 1.2);
       if ((st.moan -= f.dt) <= 0) {
         riderSound(st, "groan", 0.5, 1.4);

@@ -7,7 +7,7 @@ import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { seedT } from "../events/schedule";
 import { StandIn } from "../events/standIn";
-import { dressSanta, slippedBeard } from "./model";
+import { costume, costumeMaterial, dressSanta } from "./model";
 import {
   FLEE_S,
   FLEE_SPEED,
@@ -55,7 +55,7 @@ const BULKS = [1.15, 1.0, 1.3, 1.08];
 export class Impostor {
   readonly group = new THREE.Group();
   private readonly cast: StandIn[] = [];
-  private readonly beard = slippedBeard();
+  private readonly suits: THREE.Mesh[] = [];
   santas: SantaState[] = [];
   id = "";
   mistakes = 0;
@@ -75,8 +75,12 @@ export class Impostor {
       say: (text: string, kind: "good" | "bad" | "info") => void;
     },
   ) {
+    const suitMat = costumeMaterial();
     for (let i = 0; i < SANTA_COUNT; i++) {
-      const p = new StandIn(o.npcs, { key: `santa:${i}`, outfit: "local" });
+      const p = new StandIn(o.npcs, { key: `santa:${i}`, outfit: "local", onTop: true });
+      const suit = new THREE.Mesh(new THREE.BufferGeometry(), suitMat);
+      this.suits.push(suit);
+      p.at.add(suit);
       this.cast.push(p);
       this.group.add(p.at);
     }
@@ -102,7 +106,8 @@ export class Impostor {
       const p = this.cast[i];
       p.recast(`santa:${seed}:${i}`, (l) => dressSanta(l, i === fake, BULKS[i]));
       p.at.visible = false;
-      if (i === fake) p.at.add(this.beard);
+      this.suits[i].geometry.dispose();
+      this.suits[i].geometry = costume(i === fake, BULKS[i]);
     }
   }
 
@@ -215,7 +220,7 @@ export class Impostor {
 
   dispose(): void {
     this.group.removeFromParent();
-    this.beard.geometry.dispose();
+    for (const m of this.suits) m.geometry.dispose();
     for (const p of this.cast) p.dispose();
   }
 

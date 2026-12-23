@@ -150,7 +150,7 @@ heard.length = 0;
 for (let t = 0; t < 30; t += 0.1) rescue.update(0.1, 0, 0, 0, 0, false);
 ok(heard.length === 0, "nothing sounds once the skier is safe");
 
-const santas = new M.Impostor({ heightAt: () => 0, square: () => [0, 0], free: () => true, pay() {}, say() {} });
+const santas = new M.Impostor({ npcs: { extras: [] }, heightAt: () => 0, square: () => [0, 0], free: () => true, pay() {}, say() {} });
 santas.force(0, 0);
 const fake = santas.santas.findIndex((s) => s.fake);
 const at = santas.santas[fake];

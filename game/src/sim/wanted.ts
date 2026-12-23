@@ -373,7 +373,7 @@ const SEARCH_LINES = [
 ];
 const LIFT_LINES = [
   "The poliisi stop at the lift gate. No lift pass, no pursuit.",
-  "Nobody in the Finnish police rides a lift on duty.",
+  "Nobody in the poliisi rides a lift on duty.",
   "The poliisi won't ride the lift. You wave from the chair.",
 ];
 const LOST_AT = [

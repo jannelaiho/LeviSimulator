@@ -14,7 +14,7 @@ const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { CharacterBatch, FEAT, newPose } from "./src/npc/rig.ts";`,
+      `export { CharacterBatch, FEAT, newPose, PART } from "./src/npc/rig.ts";`,
       `export * from "./src/npc/skeleton.ts";`,
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
@@ -25,8 +25,10 @@ const out = await build({
       `export { localFightPose } from "./src/combat/localPose.ts";`,
       `export { throwPose, THROW_RELEASE } from "./src/combat/weapons.ts";`,
       `export { applyEmote } from "./src/player/emotes.ts";`,
-      `export { skisOnShoulder } from "./src/npc/equipment.ts";`,
+      `export { freeHandBusy, skisOnShoulder } from "./src/npc/equipment.ts";`,
       `export { climbPose } from "./src/player/climbPose.ts";`,
+      `export { Avatar } from "./src/player/avatar.ts";`,
+      `export { netPose } from "./src/fishnet/pose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { NUM_KEYS } from "./src/player/poseKeys.ts";`,
       `export { carRidePose, BACK_ROOF_DROP } from "./src/player/ridePose.ts";`,
@@ -286,6 +288,98 @@ ok(
     leftHeld[1] === 0 &&
     bars.every((f) => f > 0.8),
   "a hand is open until it holds something, and only the hand that holds it closes",
+);
+
+const withSkis = (p) => {
+  M.skisOnShoulder(p);
+  return p;
+};
+const carried = (change = {}) => {
+  const b = new M.CharacterBatch(1, "carried");
+  const p = withSkis(M.walkPose(M.newPose(), 1, 1.5));
+  b.begin();
+  b.add(0, 0, 0, 0, Object.assign(p, change), looks[0]);
+  b.end();
+  return [b.countOf(M.PART.Ski), b.countOf(M.PART.Pole)].join();
+};
+ok(
+  carried() === "2,2" &&
+    carried({ held: 1, heldL: true }) === "2,0" &&
+    carried({ cig: 1 }) === "2,0" &&
+    carried({ fistL: 1 }) === "2,0" &&
+    carried({ fistL: 0.01 }) === "2,2" &&
+    carried({ armOutL: 1.02 }) === "2,2",
+  "skis on the shoulder leave both poles to the other hand, unless that hand holds something",
+);
+
+const polesSeen = (setUp, change = {}) => {
+  const avatar = new M.Avatar();
+  setUp(avatar);
+  const seen = new Set();
+  const player = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, steer: 0, grounded: true, mode: "walk", stumbleX: 0, stumbleZ: 0, ...change };
+  const stats = { hasSkis: true, intox: 0, warmth: 80 };
+  for (let i = 0; i < 360; i++) {
+    avatar.update(player, stats, 1 / 60, 0, i / 60);
+    if (i > 60) seen.add(avatar.batch.countOf(M.PART.Pole));
+  }
+  return [...seen].join();
+};
+const still = polesSeen(() => {});
+const shaken = {
+  stumbling: { stumbleX: 3 },
+  "climbing a snow bank": { climb: 1, speed: 1.5 },
+  tripping: { trip: { t: 0.2, dur: 0.6, ang: 0 }, speed: 3 },
+  "being bumped": { wobble: 0.9 },
+};
+ok(still === "2", "the player holds both poles while standing");
+for (const [what, change] of Object.entries(shaken)) {
+  const seen = polesSeen(() => {}, change);
+  ok(seen === "2", `and keeps them while ${what} (${seen})`);
+}
+const busy = {
+  busking: (a) => (a.hold.busk = 1),
+  smoking: (a) => (a.hold.smoke = true),
+  "lying knocked down": (a) => (a.fight = { downT: 20, downTotal: 20 }),
+  hauling: (a) => (a.emote = (t, _mode, time) => M.netPose(t, time)),
+};
+for (const [job, setUp] of Object.entries(busy)) ok(polesSeen(setUp) === "0", `the poles are away for the whole of ${job}`);
+
+const gearClearance = (look, pose) => {
+  const b = new M.CharacterBatch(1, "clearance");
+  b.begin();
+  b.add(0, 0, 0, 0, pose, look);
+  b.end();
+  const slot = b.counts.findIndex((n, i) => n === 4 && [1, 1, 0, 0].every((kind, k) => b.col2[i].array[k * 4 + 3] === kind));
+  const at = new M.Vector3();
+  const m = new M.Matrix4();
+  const nearest = (first, from, to, low, high) => {
+    let least = Infinity;
+    for (let i = first; i < first + 2; i++) {
+      m.fromArray(b.meshes[slot].instanceMatrix.array, i * 16);
+      for (let u = 0; u <= 1; u += 0.02) {
+        at.lerpVectors(from, to, u).applyMatrix4(m).divideScalar(look.scale);
+        if (at.y > low && at.y < high) least = Math.min(least, Math.hypot(at.x, at.z));
+      }
+    }
+    return least;
+  };
+  if (slot < 0) return { poles: 0, skis: 0 };
+  return {
+    skis: nearest(2, new M.Vector3(0, -0.117, -0.9), new M.Vector3(0, -0.117, 0.8), 1.35, 1.75),
+    poles: nearest(0, new M.Vector3(0, 0.05, 0), new M.Vector3(0, -1.1, 0), 0.75, 1.35),
+  };
+};
+const carriers = looks.flatMap((look) => [
+  ...[0, 2, 3, 5].map((variant) => gearClearance(look, withSkis(M.idlePose(M.newPose(), 2, variant, 0.4)))),
+  ...[0, 0.8, 1.6, 2.4, 3.2, 4, 4.8, 5.6].map((phase) => gearClearance(look, withSkis(M.walkPose(M.newPose(), phase, 1.5)))),
+]);
+ok(
+  carriers.every((c) => c.skis > 0.12),
+  "skis on the shoulder stay clear of the neck, standing and walking",
+);
+ok(
+  carriers.every((c) => c.poles > 0.17),
+  "carried poles stay clear of the waist, also in the idles with hands on the hips or arms crossed",
 );
 
 const hand = new M.Vector3(...joints.wrist);

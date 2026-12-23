@@ -1,17 +1,19 @@
 import { newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose, type RestPose } from "./rig";
 import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "./skeleton";
 import { armsAt, CROSSED, setArms } from "./arms";
+import { HEEL, SOLE, TOE } from "./body/steps";
 import { chat } from "./converse";
-import { HIP_H, LEG, legIK } from "./legs";
+import { HIP_H, HIP_X, LEG, legIK } from "./legs";
 import { smooth, clamp01 } from "../math.ts";
 export {
   BOARD_SKID_EDGE,
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
-  boardOnShoulder,
+  boardUnderArm,
   bootsOnly,
   equipmentBoardYaw,
   equipmentPose,
+  freeHandBusy,
   skisOnShoulder,
   swapFooting,
 } from "./equipment";
@@ -43,9 +45,6 @@ function smin(a: number, b: number, k: number): number {
   const h = clamp01(0.5 + (0.5 * (b - a)) / k);
   return b + (a - b) * h - k * h * (1 - h);
 }
-const HEEL = 0.088,
-  TOE = 0.212,
-  SOLE = 0.108;
 const RK = { x: 0, y: 0 };
 function rocker(xr: number, a: number): void {
   if (a >= 0) {
@@ -132,10 +131,52 @@ function setLegPose(p: Pose, k: number, pelvisH: number, cL: number, lean: numbe
   p.footPitch = lean;
   p.footL = L.foot * k;
   p.footR = R.foot * k;
+  p.swingL = L.st ? 0 : L.v * k;
+  p.swingR = R.st ? 0 : R.v * k;
+  const { stride, duty, lands } = SHAPE;
+  p.plantL = (lands + (1 - L.v) * (1 - duty) * stride) * k;
+  p.plantR = (lands + (1 - R.v) * (1 - duty) * stride) * k;
   // (taken out so planted feet don't slide sideways): side * x * sin(yaw) / leg length
-  const out0 = 0.04 - 0.008 * run;
+  const out0 = OUT - 0.008 * run;
   p.legOutL = out0 - (L.st ? L.x : xO + (xT - xO) * smooth(L.v)) * LN.sy * 1.2 * k;
   p.legOutR = out0 + (R.st ? R.x : xO + (xT - xO) * smooth(R.v)) * LN.sy * 1.2 * k;
+}
+
+const SHAPE = { stride: 0, duty: 0, lands: 0 };
+const running = (sp: number): number => smooth(clamp01((sp - 2.45) / 0.45));
+/** How long a stride is, for how much of it a foot stands, and how far ahead of the hips it comes down. */
+function shapeStride(sp: number, soft: number, steep: number | undefined): void {
+  const run = running(sp);
+  const sprint = clamp01((sp - 4.5) / 2.5);
+  const wd = 0.62 - 0.06 * clamp01((sp - 1.4) / 1.0);
+  const maxStance = 1.0 - 0.18 * run;
+  SHAPE.stride = strideLen(sp, soft, steep);
+  SHAPE.duty = Math.min(wd * (1 - run) + (0.38 - 0.06 * sprint) * run, maxStance / Math.max(0.1, SHAPE.stride));
+  SHAPE.lands = SHAPE.stride * SHAPE.duty * (0.4 - 0.1 * run);
+}
+
+const OUT = 0.04;
+
+export const FOOTFALL = { x: 0, z: 0, fx: 0, fz: 0, right: false };
+/** Steps begun by a stride position: even while the left foot stands, odd while the right does. */
+export const stepsAt = (phase: number): number => Math.floor(phase / Math.PI + 1e-4);
+/** Where the middle of the sole is that came down last, and the way it points, in the units and at the size that `g` is tracked in. */
+export function footfall(g: Gait): typeof FOOTFALL {
+  const sp = g.speed + g.pivot;
+  shapeStride(sp, clamp01(g.soft), g.steep);
+  const steps = stepsAt(g.phase);
+  const since = Math.max(0, g.phase - steps * Math.PI) / (2 * Math.PI);
+  const ahead = (SHAPE.lands - SHAPE.stride * since) * Math.min(1, sp / 0.9) + (TOE - HEEL) / 2;
+  const right = steps % 2 !== 0;
+  const side = (right ? 1 : -1) * (HIP_X + OUT * LEG);
+  const fx = -Math.sin(g.yaw);
+  const fz = -Math.cos(g.yaw);
+  FOOTFALL.x = g.x + fx * ahead - fz * side;
+  FOOTFALL.z = g.z + fz * ahead + fx * side;
+  FOOTFALL.fx = fx;
+  FOOTFALL.fz = fz;
+  FOOTFALL.right = right;
+  return FOOTFALL;
 }
 
 export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): Pose {
@@ -143,17 +184,14 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   if (!Number.isFinite(phase)) phase = 0;
   const sp = Number.isFinite(speed) ? Math.max(0, speed) : 0;
   const soft = clamp01(o?.soft ?? 0);
-  const run = smooth(clamp01((sp - 2.45) / 0.45));
+  const run = running(sp);
   const walk = 1 - run;
   const jr = clamp01((sp - 3) / 1.5);
   const sprint = clamp01((sp - 4.5) / 2.5);
   const amt = Math.min(1, sp / 0.9);
-  const stride = strideLen(sp, soft, o?.steep);
-  const wd = 0.62 - 0.06 * clamp01((sp - 1.4) / 1.0);
-  const maxStance = 1.0 - 0.18 * run;
-  const duty = Math.min(wd * walk + (0.38 - 0.06 * sprint) * run, maxStance / Math.max(0.1, stride));
+  shapeStride(sp, soft, o?.steep);
+  const { stride, duty, lands: X0 } = SHAPE;
   const S = stride * duty;
-  const X0 = S * (0.4 - 0.1 * run);
   const th0 = (0.24 * walk + 0.05 * run) * amt;
   const phiMax = (0.62 * walk + (0.85 + 0.15 * sprint) * run) * amt;
   const vFlat = 0.16 * walk + 0.12 * run;

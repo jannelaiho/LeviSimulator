@@ -3,9 +3,11 @@ import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import { artValue } from "../art/hooks";
 import type { RoadKind, VenueData, World } from "../types";
+import { wadeAt } from "../fx/snowDepth";
 import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
 import { shovelPose } from "../player/shovelPose";
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, tierDt, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
+import { skisOnShoulder } from "./equipment";
 import type { Brawl } from "./fight";
 import { bareLook, makeLook, type Outfit } from "./look";
 import { speak, takePart } from "./converse";
@@ -1882,7 +1884,7 @@ export class Pedestrians {
     const gsc = p.look?.scale ?? 1;
     const g = (p.gait ??= newGait(p.phase));
     // (shoves / separation make a few quick steps, never a sprint: speed capped)
-    if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, 0, 2.2, p.y / gsc);
+    if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, wadeAt(p.x, p.z), 2.2, p.y / gsc);
     if (lod >= 2) idlePose(pose, c.time, 5, p.seed);
     else {
       locoPose(pose, g, c.time, p.guide ? 0 : dr > 0 ? 1 : 5, p.seed);
@@ -1909,10 +1911,7 @@ export class Pedestrians {
       pose.elbowR = 0.15;
       pose.armOutR = 0.1;
     } else if (p.carry) {
-      pose.skis = 2;
-      pose.shR = 0.35;
-      pose.elbowR = 2.2;
-      pose.armOutR = 0.25;
+      skisOnShoulder(pose);
     } else if (p.sled) {
       pose.sled = true;
       pose.shR = 0.25;
@@ -2000,10 +1999,7 @@ export class Pedestrians {
         idlePose(pose, c.time, calm ? 5 : s.variant, s.seed);
         if (s.drunk > 0) drunkOverlay(pose, s.drunk * 0.8, c.time, s.seed);
         if (s.skis) {
-          pose.skis = 2;
-          pose.shR = 0.35;
-          pose.elbowR = 2.2;
-          pose.armOutR = 0.25;
+          skisOnShoulder(pose);
           pose.cup = false;
         }
         if (lod < 2) this.company(s, pose, c.time);

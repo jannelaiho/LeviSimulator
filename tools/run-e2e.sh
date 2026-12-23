@@ -360,7 +360,7 @@ fi
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/levi-e2e.XXXXXX")
 assets=
 if [ -n "${E2E_FLAGS:-}" ]; then
-  VITE_FLAGS=$E2E_FLAGS npx vite build --outDir "$tmp/dist" --emptyOutDir
+  VITE_FLAGS=$E2E_FLAGS npx vite build --bypass-lock --outDir "$tmp/dist" --emptyOutDir
   assets="$tmp/dist"
   export E2E_DIST="$assets"
 fi

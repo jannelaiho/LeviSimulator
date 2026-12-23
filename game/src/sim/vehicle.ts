@@ -951,7 +951,7 @@ export function wheelPositions(v: VehicleState, out: number[] = []): number[] {
 const CRASH_LINES = [
   "The building is fine. Your ride is not.",
   "You parked. Abruptly. Into a wall.",
-  "Finnish buildings are built for −40 °C and drivers like you.",
+  "This wall is built for −40 °C and drivers like you.",
   "That's going to buff out. (It is not going to buff out.)",
 ];
 
@@ -2320,13 +2320,13 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
           s,
           spd > 14
             ? pick(s, [`Wipers on maximum at ${Math.round(spd * 3.6)} km/h. Steering: optional.`, "Wipers on maximum. A rally driver would be proud."])
-            : pick(s, ["Lapland car wash: drive-through edition.", "The snow fights back. You win, mostly."]),
+            : pick(s, ["Car wash, drive-through edition.", "The snow fights back. You win, mostly."]),
           "info",
         );
       }
       if (Math.max(cur.screen ?? 0, VEHICLE_SPECS[cur.kind].enclosed ? (cur.frost ?? 0) : 0) < 0.02 && wasLean > 0.9 && d.snowMsgCd <= 0) {
         d.snowMsgCd = 30;
-        toast(s, "You can see Lapland again. It's mostly dark.", "good");
+        toast(s, "You can see the road again. It's mostly dark.", "good");
       }
     }
     if (visibilityLoss(cur) > 0.55 && spd > 8 && d.snowMsgCd <= 0) {
@@ -2335,11 +2335,7 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
         s,
         cur.kind === "snowmobile"
           ? "You ride with your head stuck out to the side like a dog."
-          : pick(s, [
-              "You can't see a thing.",
-              "Driving by Braille. Hold Q for max wipers.",
-              "You see one wiper-shaped slice of Lapland. Hold Q for max wipers.",
-            ]),
+          : pick(s, ["You can't see a thing.", "Driving by Braille. Hold Q for max wipers.", "You see one wiper-shaped slice of road. Hold Q for max wipers."]),
         "bad",
       );
     }
@@ -2375,7 +2371,7 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
     v.snow = v.screen = v.frost = 0;
     d.brushing = -1;
     s.stats.fun += 1;
-    toast(s, pick(s, ["Lapland car wash complete.", "Spotless. For about forty minutes.", "All windows clear. The poliisi would be proud."]), "good");
+    toast(s, pick(s, ["Car wash complete.", "Spotless. For about forty minutes.", "All windows clear. The poliisi would be proud."]), "good");
   }
   void w;
 }

@@ -534,14 +534,11 @@ export function policeBribe(s: SimState, amount: number, officer: number, w: Sim
   st.fun += out.outcome === "coffee" ? 4 : 2;
 }
 
-const PANTTI = ["Very Finnish of you.", "You feel like a responsible citizen.", "A pensioner behind you nods with respect."];
+const PANTTI = ["You feel like a responsible citizen.", "A pensioner behind you nods with respect."];
 const FENCE = ["Nice skis. Never seen them before.", "Ski swap. Very eco.", "My cousin always needs skis."];
 const PULLA = ["The officer gives half the pulla to his partner. Trust established.", '"Is it home-made?" It is not. They eat it anyway.'];
 const SORRY = ["You apologise in three languages. The officer nods slowly.", "The younger officer looks like he might cry."];
-const ARGUE = [
-  "You explain that it was the reindeer's fault. The officer writes something down.",
-  "The officer listens with the patience of 20 winters in Lapland.",
-];
+const ARGUE = ["You explain that it was the reindeer's fault. The officer writes something down.", "The officer has heard it before. From a better liar."];
 const ARGUE_ARREST = ['You argue. Loudly. "Okei. Putka."', '"Do you know who I am?" "Soon we will." The handcuffs come out.'];
 const WARN = [
   "A stern look and a nod. Warning only for {why}.",

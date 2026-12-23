@@ -115,6 +115,7 @@ export interface World {
   heightAt(x: number, z: number): number;
   normalAt(x: number, z: number, out: THREE.Vector3): THREE.Vector3;
   roadDeckAt?(x: number, z: number): number;
+  liftDeckAt?(x: number, z: number): number;
   pisteAt(x: number, z: number): PisteData | null;
   isOnRoad(x: number, z: number): boolean;
   isOnPath?(x: number, z: number): boolean;

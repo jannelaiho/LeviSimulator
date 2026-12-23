@@ -14,7 +14,7 @@ All commands run from `game/` in a worktree of the branch.
 ## 1. Build with the flag on, for your build only
 
 ```sh
-VITE_FLAGS=<name> npx vite build --outDir <your own directory>      # <name>: the constant without _ENABLED, lower case
+VITE_FLAGS=<name> npx vite build --bypass-lock --outDir <your own directory>      # <name>: the constant without _ENABLED, lower case
 ```
 
 On the dev server, `?flags=<name>` does the same. Do not edit `src/flags.ts` until the flip commit. The local

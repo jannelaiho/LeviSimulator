@@ -1,4 +1,4 @@
-import { BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "../src/npc/equipment.ts";
+import { BOARD_STANCE_YAW, boardUnderArm, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "../src/npc/equipment.ts";
 import { build } from "./helpers/build.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -87,8 +87,8 @@ const pose = () => ({
 });
 
 let p = pose();
-boardOnShoulder(p);
-ok(p.boardCarry && !p.board && p.skis === 0 && !p.poles, "a carried snowboard is attached to the shoulder, not the feet");
+boardUnderArm(p);
+ok(p.boardCarry && !p.board && p.skis === 0 && !p.poles, "a carried snowboard is under the arm, not on the feet");
 p.poles = true;
 skisOnShoulder(p);
 ok(!p.board && !p.boardCarry && p.skis === 2 && !p.poles, "switching to skis clears the snowboard and pole carry states");
@@ -102,7 +102,7 @@ p = pose();
 equipmentPose(p, true, false, 0.1);
 ok(p.board && !p.boardCarry, "taking a snowboard off starts with it on the feet");
 equipmentPose(p, true, false, 0.8);
-ok(p.boardCarry && !p.board && p.skis === 0 && !p.poles, "taking a snowboard off ends with it on the shoulder");
+ok(p.boardCarry && !p.board && p.skis === 0 && !p.poles, "taking a snowboard off ends with it under the arm");
 
 ok(near(equipmentBoardYaw(true, 0), 0) && near(equipmentBoardYaw(true, 1), BOARD_STANCE_YAW), "snowboard equip turns from travel to riding stance");
 ok(near(equipmentBoardYaw(false, 0), BOARD_STANCE_YAW) && near(equipmentBoardYaw(false, 1), 0), "snowboard unequip turns back out of riding stance");

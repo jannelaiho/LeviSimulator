@@ -21,7 +21,6 @@ const LAST = ['One left. A long sigh. "…Take it. Merry Christmas."', '"My last
 const REFUSE = [
   '"Buy your own, they\'re eleven euros."',
   '"Sorry, last one." There are clearly six in the pack.',
-  '"Nope. Lapland prices, my friend."',
   "They pretend not to understand English. Then Finnish.",
 ];
 const AGAIN = [

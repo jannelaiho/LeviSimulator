@@ -53,7 +53,7 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
   switch (c.a) {
     case "buyGear": {
       if (m.pilkki && m.auger) return;
-      if (st.money < GEAR_PRICE) return toast(s, 'Pilkki-Pekka: "No money, no fish. That\'s the Lappish way."', "bad");
+      if (st.money < GEAR_PRICE) return toast(s, 'Pilkki-Pekka: "No money, no fish."', "bad");
       st.money -= GEAR_PRICE;
       m.pilkki = m.auger = true;
       toast(s, `Rod, bucket and auger rented (€${GEAR_PRICE}). Pekka: "Drill where the ice is thick. Not where I'm standing."`, "good");

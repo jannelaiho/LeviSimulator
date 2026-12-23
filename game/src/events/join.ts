@@ -185,7 +185,7 @@ export class EventJoin {
       if (this.clap.streak % 4 === 0) s.stats.fun += 1;
       if (this.clap.streak === 12) this.o.toast("You are the rhythm section now.", "good");
     } else {
-      if (this.clap.streak >= 6) this.o.toast("Off the beat. A Finnish man nearby nods: that is jazz.", "info");
+      if (this.clap.streak >= 6) this.o.toast("Off the beat. A man nearby calls it jazz.", "info");
       this.clap.streak = 0;
     }
     this.clap.best = Math.max(this.clap.best, this.clap.streak);
@@ -193,7 +193,7 @@ export class EventJoin {
 
   private getUp(): void {
     if (!this.lie) return;
-    if (this.lie.t > 30) this.o.toast("Your back is now exactly the temperature of Lapland.", "info");
+    if (this.lie.t > 30) this.o.toast("Your back is now as cold as the snow.", "info");
     this.lie = null;
   }
 

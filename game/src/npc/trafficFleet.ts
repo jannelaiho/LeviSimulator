@@ -1,6 +1,6 @@
 import type { RoadKind } from "../types";
 import { copyCursor, type Cursor, type RoadNet } from "./roads";
-import { hash01, Rng } from "./rng";
+import { angDiff, clamp, hash01, Rng } from "./rng";
 
 export const TRIP = 200;
 const ROAD_PER_KM = 3.2;
@@ -8,6 +8,135 @@ const SNOW_PER_KM = 0.45;
 const PLOW_SLOTS = 2;
 
 export const junctionWeight = (k: RoadKind): number => (k === "main" ? 2 : k === "street" ? 0.8 : 1);
+
+export const LOOK_STEP_M = 5;
+const CORNER_ANGLE = 0.45;
+const CORNER_V = 10;
+const SLOWEST_CORNER_V = 4.5;
+export const CORNER_BRAKE = 2.2;
+export const PULL_AWAY = 2;
+/** How long a car keeps to its corner speed, from the corner until it has come round. */
+const ROUND_S = 1.5;
+
+export interface Corner {
+  m: number;
+  turn: number;
+  v: number;
+}
+
+const heading = [0, 0, 0, 0];
+function yawAt(net: RoadNet, c: Cursor): number {
+  net.sample(c, heading);
+  return Math.atan2(-heading[2], -heading[3]);
+}
+
+/** Moves the cursor just past the next corner, at most `far` metres on. `out.m` is up to one step short of the corner. */
+export function nextCorner(net: RoadNet, c: Cursor, rng: Rng, far: number, out: Corner): boolean {
+  let yaw = yawAt(net, c);
+  for (let m = 0; m + LOOK_STEP_M <= far; m += LOOK_STEP_M) {
+    net.advance(c, LOOK_STEP_M, rng, junctionWeight);
+    const next = yawAt(net, c);
+    const turn = angDiff(yaw, next);
+    yaw = next;
+    if (Math.abs(turn) < CORNER_ANGLE) continue;
+    out.m = m;
+    out.turn = turn;
+    out.v = clamp(CORNER_V - 4 * Math.abs(turn), SLOWEST_CORNER_V, CORNER_V);
+    return true;
+  }
+  return false;
+}
+
+/** A stretch of a trip from one corner to the next: round the corner, pull away, cruise, brake. */
+class Leg {
+  t = 0;
+  s = 0;
+  end = 0;
+  to = 0;
+  private roundS = 0;
+  private pullS = 0;
+  private cruiseS = 0;
+  private brakeS = 0;
+  private from = 0;
+  private top = 0;
+
+  set(t: number, s: number, end: number, from: number, to: number, top: number, roundS: number): void {
+    this.t = t;
+    this.s = s;
+    this.end = end;
+    const long = end - s;
+    this.from = Math.min(from, Math.sqrt(to * to + 2 * CORNER_BRAKE * long));
+    const toBrake = Math.max(0, this.from ** 2 - to ** 2) / (2 * CORNER_BRAKE);
+    this.roundS = Math.min(roundS, Math.max(0, long - toBrake) / this.from);
+    const left = long - this.roundS * this.from;
+    this.to = Math.min(to, Math.sqrt(this.from ** 2 + 2 * PULL_AWAY * left));
+    const peak = (CORNER_BRAKE * this.from ** 2 + PULL_AWAY * this.to ** 2 + 2 * PULL_AWAY * CORNER_BRAKE * left) / (PULL_AWAY + CORNER_BRAKE);
+    this.top = Math.max(this.from, this.to, Math.min(top, Math.sqrt(peak)));
+    this.pullS = (this.top - this.from) / PULL_AWAY;
+    this.brakeS = (this.top - this.to) / CORNER_BRAKE;
+    const cruise = left - (this.pullS * (this.from + this.top)) / 2 - (this.brakeS * (this.top + this.to)) / 2;
+    this.cruiseS = Math.max(0, cruise) / this.top;
+  }
+
+  get endT(): number {
+    return this.t + this.roundS + this.pullS + this.cruiseS + this.brakeS;
+  }
+
+  at(t: number): number {
+    let u = clamp(t - this.t, 0, this.endT - this.t);
+    let s = this.s;
+    const round = Math.min(u, this.roundS);
+    s += round * this.from;
+    u -= round;
+    const pull = Math.min(u, this.pullS);
+    s += pull * (this.from + (pull * PULL_AWAY) / 2);
+    u -= pull;
+    const cruise = Math.min(u, this.cruiseS);
+    s += cruise * this.top;
+    u -= cruise;
+    return Math.min(this.end, s + u * (this.top - (u * CORNER_BRAKE) / 2));
+  }
+}
+
+const found: Corner = { m: 0, turn: 0, v: 0 };
+
+/** Where a car on time is: the whole trip depends on its route alone, so every client gets the same. */
+class Timetable {
+  private readonly leg = new Leg();
+  private readonly cur: Cursor = { r: 0, i: 0, dir: 1, t: 0 };
+  private readonly rng = new Rng(1);
+  private net!: RoadNet;
+  private corners = false;
+  private vs = 0;
+  private scanned = 0;
+
+  start(net: RoadNet, sl: Slot): void {
+    this.net = net;
+    copyCursor(this.cur, sl.cur);
+    this.rng.copy(sl.rng);
+    this.corners = !sl.snow;
+    this.vs = sl.vs;
+    this.scanned = 0;
+    this.toNext(sl.t0, 0, sl.vs, 0);
+  }
+
+  at(t: number): number {
+    while (t > this.leg.endT) this.toNext(this.leg.endT, this.leg.end, this.leg.to, ROUND_S);
+    return this.leg.at(t);
+  }
+
+  private toNext(t: number, s: number, from: number, roundS: number): void {
+    const far = this.corners ? this.vs * TRIP - this.scanned : 0;
+    if (nextCorner(this.net, this.cur, this.rng, far, found)) {
+      const end = this.scanned + found.m;
+      this.scanned = end + LOOK_STEP_M;
+      this.leg.set(t, s, end, from, Math.min(this.vs, found.v), this.vs, roundS);
+    } else {
+      this.corners = false;
+      this.leg.set(t, s, s + 2 * this.vs * TRIP, from, this.vs, this.vs, roundS);
+    }
+  }
+}
 
 export function hourTraffic(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
@@ -30,6 +159,7 @@ export interface Slot {
   look2: number;
   vmax: number;
   vs: number;
+  readonly times: Timetable;
   cur: Cursor;
   rng: Rng;
   s: number;
@@ -97,6 +227,7 @@ export class Fleet {
         look2: 0,
         vmax: 0,
         vs: 0,
+        times: new Timetable(),
         cur: { r: 0, i: 0, dir: 1, t: 0 },
         rng: new Rng(1),
         s: 0,
@@ -123,7 +254,7 @@ export class Fleet {
   }
 
   due(sl: Slot, t: number): number {
-    return Math.max(0, (t - sl.t0) * sl.vs);
+    return sl.times.at(t);
   }
 
   move(sl: Slot, d: number): void {
@@ -194,6 +325,7 @@ export class Fleet {
     if (sl.type === 4) sl.vmax = 7;
     sl.vs = sl.vmax * (sl.type === 3 ? 0.65 : 0.85) * env.speed(sl.t0);
     sl.on = runs;
+    if (runs) sl.times.start(net, sl);
   }
 
   tick(t: number, env: FleetEnv, onEnd: (sl: Slot) => void): void {

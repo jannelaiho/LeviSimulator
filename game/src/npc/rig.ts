@@ -12,6 +12,7 @@ import { FEAT, type Look } from "./rigTypes";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import type { Footing, GroundAt } from "./body/footing";
+import type { FlightAt } from "./body/steps";
 import { footingOf, moved, seated, unmoved, type Motion, type Spot } from "./body/motion";
 import { boardOnSnow, footOnSnow, reach, snowPlane, type LegAngles } from "./skiFeet";
 import { EYES, FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
@@ -127,6 +128,12 @@ export interface Pose {
   stand: number;
   footL: number;
   footR: number;
+  /** How far a foot in the air has come on its way to the next step, 0 to 1; 0 for one that stands. */
+  swingL: number;
+  swingR: number;
+  /** How far ahead of the hips, as they are now, that foot will stand. */
+  plantL: number;
+  plantR: number;
   shL: number;
   shR: number;
   armOutL: number;
@@ -196,6 +203,10 @@ export const NUMERIC_POSE_KEYS = [
   "stand",
   "footL",
   "footR",
+  "swingL",
+  "swingR",
+  "plantL",
+  "plantR",
   "shL",
   "shR",
   "armOutL",
@@ -249,6 +260,10 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
   stand: 0,
   footL: 0,
   footR: 0,
+  swingL: 0,
+  swingR: 0,
+  plantL: 0,
+  plantR: 0,
   shL: 0,
   shR: 0,
   armOutL: 0.12,
@@ -1631,7 +1646,7 @@ void main() {`,
   return m;
 }
 
-const SPOT: Spot = { groundAt: () => 0, x: 0, y: 0, z: 0, yaw: 0 };
+const SPOT: Spot = { groundAt: () => 0, x: 0, y: 0, z: 0, yaw: 0, flightAt: null, scale: 1 };
 let BLOB_GEO: THREE.BufferGeometry | null = null;
 function blobMaterial(): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
@@ -1666,16 +1681,27 @@ const _t = new THREE.Matrix4();
 const _s = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
+const _held = new THREE.Vector3();
+const _side = new THREE.Vector3();
 const XC_POLE = 1.33;
 const POLE_FIST = 0.95;
 const VESSEL_FIST = 0.5;
+/** Somebody with skis on the right shoulder has both poles in the left hand, unless that hand is busy (`freeHandBusy`). */
+const carriesPoles = (p: Pose & HandPose & SmokePose): boolean => p.skis === 2 && !p.cig && !(p.held && p.heldL) && p.fistL < 0.05;
 function fist(p: Pose & HandPose, left: boolean): number {
   const own = left ? p.fistL : p.fistR;
-  if (p.poles || p.shovel || (!left && p.flag)) return Math.max(own, POLE_FIST);
+  if (p.poles || (left && carriesPoles(p)) || p.shovel || (!left && p.flag)) return Math.max(own, POLE_FIST);
   if ((!left && (p.cup || p.phone)) || (p.held && !!p.heldL === left && !LOADS[p.held])) return Math.max(own, VESSEL_FIST);
   return own;
 }
 const BODY_GRIP = FARM + 0.03;
+/** Carried skis stand on edge, base to base, from the shoulder down to the hand in front; their bindings are behind the shoulder. */
+const ON_SHOULDER = new THREE.Vector3(0.19, 0.545, 0.02);
+const SKI_HAND = new THREE.Vector3(0.2, 0.47, -0.22);
+const SKI_BASE = -0.13;
+const SKI_REST = -0.4;
+/** A carried snowboard lies along the hip on its edge, with the bindings outwards. */
+const BOARD_ON_EDGE = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0.1, -0.995), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -0.995, -0.1));
 const R0 = new THREE.Matrix4();
 const CM = new THREE.Matrix4();
 const BODY = newBodyFrame();
@@ -1779,6 +1805,8 @@ export class CharacterBatch {
   sinkAt: ((x: number, y: number, z: number) => number) | null = null;
   /** Set where people stand on open ground: feet and shadows then follow its slope. */
   groundAt: GroundAt | null = null;
+  /** The stairs at a spot, for people who may climb them. */
+  flightAt: FlightAt | null = null;
   /** Where the group itself stands in the world, for a batch that is moved as a whole. */
   readonly origin = new THREE.Vector3();
   readonly cam = new THREE.Vector3();
@@ -2030,17 +2058,18 @@ export class CharacterBatch {
       if (pose.stand > 0) this.ground(pose);
       this.put(PART.Board, pose.stand > 0 ? Dm : R, look.gear);
     } else if (pose.boardCarry) {
-      loc(Xm, R, 0.2, 0.9, 0.05, 0, 0, 1.25, "XYZ");
-      this.put(PART.Board, Xm, look.gear);
+      this.carriedBoard(look);
     }
   }
 
-  private spotAt(groundAt: GroundAt, x: number, y: number, z: number, yaw: number): Spot {
+  private spotAt(groundAt: GroundAt, x: number, y: number, z: number, yaw: number, scale: number): Spot {
     SPOT.groundAt = groundAt;
     SPOT.x = x + this.origin.x;
     SPOT.y = y + this.origin.y;
     SPOT.z = z + this.origin.z;
     SPOT.yaw = yaw;
+    SPOT.flightAt = this.flightAt;
+    SPOT.scale = scale;
     return SPOT;
   }
 
@@ -2056,7 +2085,7 @@ export class CharacterBatch {
     head: THREE.Vector3 | undefined,
     level: number,
   ): void {
-    const spot = this.groundAt ? this.spotAt(this.groundAt, x, ground, z, yaw) : undefined;
+    const spot = this.groundAt ? this.spotAt(this.groundAt, x, ground, z, yaw, look.scale) : undefined;
     const m = level < 2 ? moved(body.motions, src, look, NPC_TIME.value, spot) : undefined;
     if (!m) unmoved(src);
     const pose = m?.pose ?? src;
@@ -2191,6 +2220,7 @@ export class CharacterBatch {
       if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1));
       this.put(PART.Pole, Xm, look.gear);
     }
+    if (L && carriesPoles(pose)) this.carriedPoles(pose, look, hand);
     if (!L && pose.shovel) {
       loc(Xm, Em, 0, -hand - 0.02, 0, pose.poleR, 0, 0, "XYZ");
       this.put(PART.Shovel, Xm, look.gear);
@@ -2248,10 +2278,7 @@ export class CharacterBatch {
 
   private addGear(pose: Pose, look: Look): void {
     if (pose.skis === 2) {
-      loc(Bm, Tm, 0.15 * look.bulk, 0.66, 0.02, 0.3, 0.1, 0.25, "XYZ");
-      this.put(PART.Ski, Bm, look.gear);
-      loc(Xm, Bm, 0.07, 0, 0, 0, 0, 0, "XYZ");
-      this.put(PART.Ski, Xm, look.gear);
+      this.carriedSkis(look);
     } else if (pose.skis === 3) {
       loc(Xm, R0, -1.3, 0.1, 0.9, 0, 1.1, 0.2, "XYZ");
       this.put(PART.Ski, Xm, look.gear);
@@ -2263,8 +2290,7 @@ export class CharacterBatch {
       if (pose.stand > 0) blendTo(Xm, Dm, pose.stand);
       this.put(PART.Board, Xm, look.gear);
     } else if (pose.boardCarry) {
-      loc(Xm, Tm, 0.15 * look.bulk, 0.57, 0.04, 0.08, 0.05, 1.25, "XYZ");
-      this.put(PART.Board, Xm, look.gear);
+      this.carriedBoard(look);
     }
     if (pose.sled) {
       loc(Xm, R0, 0, 0, 1.75, 0, 0, 0, "XYZ");
@@ -2275,6 +2301,41 @@ export class CharacterBatch {
       this.put(PART.Akja, Xm, look.gear);
     }
     // (pose.counter is drawn by addCounter at a fixed spot: it must not follow the bartender around)
+  }
+
+  private carriedSkis(look: Look): void {
+    const shoulder = _v.copy(ON_SHOULDER);
+    shoulder.x *= look.bulk;
+    shoulder.applyMatrix4(Tm);
+    const usual = _v2.copy(SKI_HAND);
+    usual.x *= look.bulk;
+    usual.applyMatrix4(Tm);
+    const hand = _held.set(0, -BODY_GRIP, 0).applyMatrix4(Em);
+    const holds = Math.max(0, 1 - hand.distanceTo(usual) / (0.25 * look.scale));
+    const back = usual.lerp(hand, holds).sub(shoulder).normalize().negate();
+    const edge = _held.setFromMatrixColumn(Tm, 1).normalize();
+    edge.addScaledVector(back, -edge.dot(back)).normalize();
+    const side = _side.crossVectors(back, edge);
+    Bm.makeBasis(edge, side, back).scale(_s.setScalar(look.scale));
+    Bm.setPosition(shoulder.addScaledVector(side, -SKI_BASE * look.scale).addScaledVector(back, -SKI_REST * look.scale));
+    this.put(PART.Ski, Bm, look.gear);
+    loc(Xm, Bm, 0, 2 * SKI_BASE, 0, 0, 0, Math.PI, "XYZ");
+    this.put(PART.Ski, Xm, look.gear);
+  }
+
+  private carriedBoard(look: Look): void {
+    loc(Xm, Tm, 0.205 * look.bulk, 0.075, -0.02, 0, 0, 0.06, "XYZ");
+    Xm.multiply(BOARD_ON_EDGE);
+    this.put(PART.Board, Xm, look.gear);
+  }
+
+  private carriedPoles(pose: Pose, look: Look, hand: number): void {
+    const level = pose.torsoPitch - pose.shL - pose.elbowL - 1.15 + 0.4 * pose.shL;
+    for (let i = 0; i < 2; i++) {
+      loc(Ym, Em, i * 0.022 - 0.011, -hand - 0.02, 0, level + i * 0.05, 0, 0, "XYZ");
+      loc(Xm, Ym, 0, 0.4, 0, 0, 0, 0, "XYZ");
+      this.put(PART.Pole, Xm, look.gear);
+    }
   }
 
   private torch(pitch: number, hand: number): void {

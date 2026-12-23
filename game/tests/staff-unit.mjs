@@ -87,10 +87,11 @@ for (const [v, lay] of rooms) {
     let last = null,
       foot = [null, null],
       slid = 0,
-      through = 0,
-      nearest = 9,
+      low = 9,
       elbow = 0,
       busy = 0,
+      typed = 0,
+      astray = 0,
       spoon = 0,
       stirs = 0;
     const hit = new Set();
@@ -101,6 +102,10 @@ for (const [v, lay] of rooms) {
       if (last) for (const [i, k] of ANGLES.entries()) ok(Math.abs(pose[k] - last[i]) < 0.35, `${who}: ${k} leaps`);
       last = ANGLES.map((k) => pose[k]);
       seen.add(pose.held);
+      if (st.work === "till" && !pose.held && Math.min(pose.fistL, pose.fistR) > 0.24) {
+        typed++;
+        if (!st.places.some((q) => q.at?.till && Math.abs(q.step * 0.24 - aside) < 0.001)) astray++;
+      }
       if (Math.max(pose.fistL, pose.fistR) > 0.18) busy++;
       for (const [i, left] of [true, false].entries()) {
         const side = left ? -1 : 1;
@@ -132,17 +137,17 @@ for (const [v, lay] of rooms) {
           spoon++;
           if (Math.min(...off) < 0.08) stirs++;
         }
-        if (at.z < -0.26) through = Math.min(through, at.y - st.top);
-        if (at.z < -0.26) nearest = Math.min(nearest, at.y - st.top);
+        if (at.z < -0.26) low = Math.min(low, at.y - st.top);
       }
     }
     ok(slid < 0.004, `${who}: standing feet stay where they are (${(slid * 100).toFixed(1)} cm)`);
     if (!/ice/.test(s.role)) ok(busy > 20 * FPS, `${who} has something to do (${(busy / FPS).toFixed(0)} s of 150)`);
+    if (s.role === "cashier") ok(typed > 5 * FPS && !astray, `${who} types at the till only (${typed} moments, ${astray} elsewhere)`);
     if (!st.top) continue;
     ok(!hit.size, `${who}: ${[...hit].join(", ")}`);
     if (spoon) ok(stirs > spoon * 0.75, `${who} stirs in the pot (${Math.round((stirs / spoon) * 100)} % of the time)`);
-    ok(through > -0.01, `${who}: hands stay over the counter (${(through * 100).toFixed(1)} cm)`);
-    ok(nearest < (seen.has(M.HELD_CLOTH) ? 0.07 : 0.19), `${who}: hands reach it (${(nearest * 100).toFixed(1)} cm)`);
+    ok(low > -0.01, `${who}: hands stay over the counter (${(low * 100).toFixed(1)} cm)`);
+    ok(low < (seen.has(M.HELD_CLOTH) ? 0.07 : 0.19), `${who}: hands reach it (${(low * 100).toFixed(1)} cm)`);
     ok(elbow < 1.36, `${who}: elbows stay below the shoulders (${elbow.toFixed(2)} m)`);
     if (st.work === "bar") for (const code of seen) used.add(code);
   }

@@ -44,7 +44,7 @@ import { openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
 import { Cover } from "./cover";
 import { mountArtSetting, mountCredits, mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
-import { needsNewPage, openNewPage } from "./newPage";
+import { needsNewPage, openNewPage, playedSave } from "./newPage";
 import { replayIntro, startTrip } from "./trip";
 
 export const saveGame = (g: Game): boolean => !g.run.playing || g.profiles.save(g.run.state, serialize(g.run.state));
@@ -287,9 +287,8 @@ export function bootUi(g: Game): void {
   g.profiles.onQuit = () => {
     if (!g.run.playing) return;
     saveGame(g);
-    const { playing, store, cloud } = g.profiles;
-    g.run.left = (playing && store.readSave(playing.id)) ?? "";
-    if (playing) cloud?.leave(playing);
+    g.run.left = playedSave(g.profiles);
+    if (g.profiles.playing) g.profiles.cloud?.leave(g.profiles.playing);
     host.get("phone").close();
     closeAudioSettings();
     choice.close();

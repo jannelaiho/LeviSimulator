@@ -1,3 +1,5 @@
+import type { TiledMask } from "./tiledMask";
+import { freeAfterUpload } from "../render/freeAfterUpload";
 import { configureRenderer } from "../render/configure";
 import { loadBody } from "../npc/body/mesh";
 import { quality } from "../render/quality";
@@ -126,6 +128,7 @@ export interface WorldInternals {
     uniforms: import("./terrain").TerrainUniforms;
     heightTex: THREE.DataTexture;
     detailTex: THREE.DataTexture;
+    pistesAndRoads: TiledMask;
   };
 }
 
@@ -303,15 +306,17 @@ function buildGround(
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(quality.tier === "high" ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate = true;
+  freeAfterUpload(tex);
   const terrain = buildTerrain(hf, tex, BUDGET.on ? BUDGET.terrainStep : 2);
-  terrain.uniforms.uSurf.value = buildSurfaceMask(features, half);
+  const surface = buildSurfaceMask(features, half);
+  terrain.uniforms.uSurf.value = surface.map;
   terrain.uniforms.uLake.value = buildLakeMask(hf);
   terrain.uniforms.uYard.value = buildYardMask(features, half);
   const forestTex = new THREE.Texture(forestImg);
   forestTex.flipY = false;
   forestTex.needsUpdate = true;
   terrain.uniforms.uForest.value = forestTex;
-  return terrain;
+  return { ...terrain, pistesAndRoads: surface.mask };
 }
 
 function buildSlopeFeatures(
@@ -643,7 +648,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     root,
     venueWindows,
     sky,
-    ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex },
+    ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex, pistesAndRoads: terrain.pistesAndRoads },
     heightAt: (x, z) => Math.max(hf.heightAt(x, z) + jumps.bump(x, z) + shapes.bump(x, z) + heaps.bump(x, z) + roads.deck.at(x, z), lifts.deckAt(x, z)),
     roadDeckAt: (x, z) => roads.deck.at(x, z),
     liftDeckAt: (x, z) => lifts.deckAt(x, z),

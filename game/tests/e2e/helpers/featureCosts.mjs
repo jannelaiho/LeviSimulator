@@ -13,10 +13,12 @@ export function watchHooks(win) {
     if (typeof key === "string" && Array.isArray(value) && value.length && isHook(value[0])) lists.add(this);
     return set.call(this, key, value);
   };
-  // a profile shows only a name that stands in the source, not one worked out as these are
+  // A profile shows only a name that stands in the source, not one worked out as these are. The code that never runs makes
+  // the function too long to inline: V8's heap profile leaves out inlined functions, so the bytes would go to the caller.
+  const never = `if (fn === null) { ${"fn(a, b); ".repeat(200)} }`;
   const named = (name, fn) => {
     const key = JSON.stringify(name);
-    return Object.assign(new Function("fn", `return { ${key}(a, b) { return fn(a, b); } }[${key}]`)(fn), { isNamed: true });
+    return Object.assign(new Function("fn", `return { ${key}(a, b) { ${never} return fn(a, b); } }[${key}]`)(fn), { isNamed: true });
   };
   win.__nameHooks = (renderer) => {
     win.Map.prototype.set = set;
@@ -38,7 +40,8 @@ export const sampleTimes = ({ samples, timeDeltas, endTime, startTime }) => {
   return samples.map((_, i) => Math.max(0, i + 1 < samples.length ? timeDeltas[i + 1] : last) / 1000);
 };
 
-const nameOf = ({ functionName, url, lineNumber }) => `${functionName || "(anonymous)"} ${url.split("/").pop()}:${lineNumber + 1}`;
+const nameOf = ({ functionName, url, lineNumber, columnNumber }) =>
+  `${functionName || "(anonymous)"} ${url.split("/").pop()}:${lineNumber + 1}:${columnNumber + 1}`;
 const isOwn = ({ functionName }) => functionName.startsWith(HOOK) || functionName === DRAWING;
 
 /**
@@ -115,10 +118,10 @@ export function featureCosts({ profile, heap = null, frames, top = 20 }) {
 }
 
 /**
- * Runs in the page. Counts what is drawn over `frames` frames in each of `directions` directions, by the names above each
- * mesh. `run` draws that many frames.
+ * Runs in the page. Counts what is drawn in each of `directions` directions, by the names above each mesh, for as long as `run`
+ * takes over `frames` frames. The game may leave some of those out, so the counts are shared among the ones it drew.
  */
-export async function countDraws(L, { directions, frames, run }) {
+export async function countDraws(L, gfx, { directions, frames, run }) {
   const { renderer, scene, rig } = L;
   const draw = renderer.renderBufferDirect;
   const groups = new Map();
@@ -129,37 +132,46 @@ export async function countDraws(L, { directions, frames, run }) {
   };
   let direction = 0;
   const { yaw } = rig;
+  const drawn = new Array(directions).fill(0);
+  const { render } = gfx;
+  const count = (...a) => {
+    drawn[direction]++;
+    return render.apply(gfx, a);
+  };
   try {
     for (; direction < directions; direction++) {
       rig.yaw = yaw + (direction * 2 * Math.PI) / directions;
       rig.snap();
       await run(3);
+      gfx.render = count;
       renderer.renderBufferDirect = (camera, from, geometry, material, object, group) => {
         const before = renderer.info.render.calls;
         draw.call(renderer, camera, from, geometry, material, object, group);
         const calls = renderer.info.render.calls - before;
         if (!calls) return;
         const name = pathOf(object);
-        if (!groups.has(name)) groups.set(name, { picture: 0, shadow: 0, each: new Array(directions).fill(0) });
-        const g = groups.get(name);
+        if (!groups.has(name)) groups.set(name, { picture: new Array(directions).fill(0), shadow: new Array(directions).fill(0) });
         // three.js draws shadow maps without a scene
-        g[from === null ? "shadow" : "picture"] += calls;
-        g.each[direction] += calls;
+        groups.get(name)[from === null ? "shadow" : "picture"][direction] += calls;
       };
       await run(frames);
       renderer.renderBufferDirect = draw;
+      gfx.render = render;
+      if (!drawn[direction]) throw new Error("the game drew no frame to count");
     }
   } finally {
     renderer.renderBufferDirect = draw;
+    gfx.render = render;
     rig.yaw = yaw;
     rig.snap();
   }
   const r = (v) => +v.toFixed(1);
+  const mean = (each) => each.reduce((t, v, d) => t + v / drawn[d], 0) / directions;
   const list = [...groups].map(([group, g]) => ({
     group,
-    picture: g.picture / frames / directions,
-    shadow: g.shadow / frames / directions,
-    most: r(Math.max(...g.each) / frames),
+    picture: mean(g.picture),
+    shadow: mean(g.shadow),
+    most: r(Math.max(...drawn.map((n, d) => (g.picture[d] + g.shadow[d]) / n))),
   }));
   const sum = (k) => r(list.reduce((t, g) => t + g[k], 0));
   return {

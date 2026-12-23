@@ -202,6 +202,7 @@ if (pictures.some((p) => p.weather && !Object.hasOwn(WEATHER, p.weather))) throw
 if (opt.uncapped && !(Number(opt.perf) > 0)) throw new Error("--uncapped is for --perf: give its seconds too");
 if (stops.some((s) => s.tree) && (opt.ski || opt.front || ["yaw", "dist", "pitch"].some((k) => opt[k] !== null)))
   throw new Error("--tree places the camera itself, @dist= away: leave out --yaw, --dist, --pitch, --front and --ski");
+if (stops.some((s) => s.tree) && opt.draws) throw new Error("--draws turns the camera around, and --tree holds it: use --at");
 if (stops.some((s) => s.tree) && SOFTWARE && !opt.gfx && !opt.low && !opt.phone)
   console.error("look: without a graphics card the game picks low graphics, which draws other trees: give --gfx high for a computer's");
 if (stops.some((s) => s.venue) && (opt.ski || opt.roots)) throw new Error("--ski and --roots measure outdoors: leave out --venue");
@@ -287,11 +288,14 @@ const leaveOutDraws = (page) =>
     if ("__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
   });
 
+// whole rounds of the shadows, which are drawn every second or third frame
+const DRAW_FRAMES = 12;
+
 async function drawsPerGroup(page) {
   await leaveOutDraws(page);
-  const draws = await page.evaluate(`(${countDraws})(window.__levi, {
+  const draws = await page.evaluate(`(${countDraws})(window.__levi, window.__gfx, {
     directions: 4,
-    frames: 4,
+    frames: ${DRAW_FRAMES},
     run: ${SEED === null ? "(n) => new Promise((res) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : res()); requestAnimationFrame(f); })" : "(n) => window.__seed.run(n)"},
   })`);
   await page.evaluate(() => window.__drawAgain());
@@ -610,7 +614,9 @@ const browser = await chromium.launch(opt.uncapped ? { args: [...GPU_ARGS, ...NO
 let failed = false;
 let page;
 try {
-  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${scene.date ? `&date=${encodeURIComponent(scene.date)}` : ""}${debugQuery(opt.query)}`;
+  // a seeded page lives on a fixed day in January
+  const date = scene.date || (opt.live && SEED !== null ? new Date().toLocaleDateString("sv", { timeZone: "Europe/Helsinki" }) : "");
+  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${date ? `&date=${encodeURIComponent(date)}` : ""}${debugQuery(opt.query)}`;
   const url = `${base.replace(/\/$/, "")}/?debug${query}${opt.live ? "" : neutralQuery(query)}`;
   if (opt.title) {
     const errors = await titlePictures(browser, url, outDir);

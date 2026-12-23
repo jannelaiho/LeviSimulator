@@ -185,6 +185,7 @@ interface Conn {
   strikes: number;
   strikeT: number;
   dirty: boolean;
+  passedT?: number;
   voice?: VoiceConn;
   born: number;
 }
@@ -192,6 +193,11 @@ interface Conn {
 const STATE_RATE = 15;
 /** a mobile connection that stalls sends everything it held back at once: room for a stall the client itself still waits out */
 const STATE_BURST = 150;
+/** movers times listeners up to which each position is passed on at once: a pending timer is billed as awake time, a sent message is free */
+const AT_ONCE_MAX = 25;
+const MOVER_MS = 1000;
+/** positions that arrive closer together were held up on the way: only the last of them is passed on */
+const HELD_UP_MS = 50;
 const STRIKES_FORGIVEN_PER_S = 1;
 const CAM_MIN_MS = 250;
 const VIEWERS_MS = 1000;
@@ -443,7 +449,8 @@ export class Room extends DurableObject<Env> {
     if (!(s[7] & EMOTE_EXT_BIT) && (s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE) c.peeOn = true;
     else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
     c.dirty = true;
-    this.scheduleFlush();
+    if (now - (c.passedT ?? 0) >= HELD_UP_MS && this.movers(now) * this.conns.size <= AT_ONCE_MAX) this.flush();
+    else this.scheduleFlush();
     return;
   }
 
@@ -1223,6 +1230,12 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  private movers(now: number): number {
+    let n = 0;
+    for (const c of this.conns.values()) if (c.a.s && now - c.a.rx < MOVER_MS) n++;
+    return n;
+  }
+
   private scheduleFlush(): void {
     if (this.flushTimer) return;
     const wait = Math.max(0, this.lastFlush + BATCH_MS - Date.now());
@@ -1230,6 +1243,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private flush(): void {
+    if (this.flushTimer) clearTimeout(this.flushTimer);
     this.flushTimer = null;
     const now = Date.now();
     this.lastFlush = now;
@@ -1237,6 +1251,7 @@ export class Room extends DurableObject<Env> {
     for (const [ws, c] of this.conns) {
       if (!c.dirty || !c.a.s) continue;
       c.dirty = false;
+      c.passedT = now;
       list.push([c.a.id, Math.max(0, now - c.a.rx), ...c.a.s]);
       try {
         ws.serializeAttachment(c.a);

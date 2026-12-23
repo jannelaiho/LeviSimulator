@@ -69,6 +69,7 @@ export interface SnowballOptions {
   hudRoot: HTMLElement;
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
   clockOffset: () => number;
+  characterId: () => string;
   camera: THREE.Camera;
 }
 
@@ -120,6 +121,7 @@ export class SnowballGlue {
   private arcDots: THREE.InstancedMesh;
   private hitToastT = -1e9;
   private leaveT = 0;
+  private fighterId = "";
   private roundSeen = new Map<number, number>();
   private schedBase = new Map<string, number>();
   private signs: THREE.Group;
@@ -926,6 +928,16 @@ export class SnowballGlue {
     return null;
   }
 
+  private leaveFightOfAnother(): void {
+    const m = this.myMatch();
+    if (m && this.o.characterId() !== this.fighterId) this.fight.leave(m);
+  }
+
+  private joinFight(m: Match): number {
+    this.fighterId = this.o.characterId();
+    return this.fight.join(m);
+  }
+
   private inRound(): boolean {
     const m = this.myMatch();
     return !!m && this.fight.phase(m, this.now()) === "round";
@@ -989,13 +1001,13 @@ export class SnowballGlue {
         `Lumisota! Teams fill up with locals in ${GATHER_S} s. Red vs Blue, ${m.rounds} rounds of ${m.roundS % 60 ? `${m.roundS} s` : `${m.roundS / 60} min`}. A hit puts you out for a moment; bring their flag home for ${3} points.`,
         "good",
       );
-      this.fight.join(m);
+      this.joinFight(m);
       return true;
     }
     const me = this.selfId();
     const team = this.fight.teamOf(m, me, now);
     if (team < 0) {
-      const t = this.fight.join(m);
+      const t = this.joinFight(m);
       this.o.toast(
         `You're on team ${TEAM_NAMES[t]} (${TEAM_COL[t] === "#ff5a5a" ? "red" : "blue"} hats). Scoop with R, throw with R. Hide behind your fort.`,
         "good",
@@ -1204,6 +1216,7 @@ export class SnowballGlue {
     const now = this.now();
     this.flushQueue();
     if (!paused) {
+      this.leaveFightOfAnother();
       this.scheduled(s);
       this.sync.update(step);
       this.fight.update(step);

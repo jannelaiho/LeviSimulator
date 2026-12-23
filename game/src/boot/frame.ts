@@ -12,6 +12,7 @@ import { prefs } from "../ui/prefs";
 import { closeAudioSettings } from "../ui/audioSettings";
 import { markerCtx } from "../ui/markers";
 import { adaptiveQuiet } from "../render/adaptiveQuiet";
+import { heldUpright } from "../ui/device";
 import { COVERED_MS, frameCap } from "../render/frameCap";
 import { quality } from "../render/quality";
 import { runFrameTasks } from "../render/frameTasks";
@@ -101,7 +102,7 @@ export class FrameLoop {
       requestAnimationFrame(this.frame);
       if (document.hidden) return;
       runFrameTasks(now);
-      if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || !document.hasFocus()))) return;
+      if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || heldUpright() || !document.hasFocus()))) return;
       workStart = performance.now();
       this.judgePace(now);
       g.cover.frame(workStart);
@@ -165,7 +166,7 @@ export class FrameLoop {
       this.frameMs = end - this.frameEnd;
       this.workMs = end - workStart;
       this.frameEnd = end;
-      this.paceActive = run.playing && !paused && !g.cover.active && run.timeScale <= 1 && !jumpBlocked(g) && document.hasFocus();
+      this.paceActive = run.playing && !paused && !g.cover.active && run.timeScale <= 1 && !jumpBlocked(g) && !heldUpright() && document.hasFocus();
     }
   };
 
@@ -458,7 +459,8 @@ export class FrameLoop {
     const paused = !run.playing || help.isOpen || map.isOpen;
     gfx.setHour(this.skyHour);
     if (!bg) gfx.update(dt, pos);
-    if (!bg && !this.g.cover.blind) {
+    const mapAsked = map.isOpen && !indoors;
+    if (!bg && !this.g.cover.blind && (mapAsked || !heldUpright() || frameCap.coveredDue(performance.now()))) {
       if (!indoors) capFog(scene), distanceCull(scene, camera);
       if (!indoors) world.cullTerrain(camera);
       gfx.render(indoors ? interiors.scene : scene, camera, !indoors);

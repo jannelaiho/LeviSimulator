@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { calmMotion } from "../comfort/motion";
+import { isHeliPassenger } from "../heli/seats";
+import type { HappState } from "../events/rules";
 import type { SimState } from "../sim";
 import type { Avatar } from "./avatar";
 import { CLOSEST, type CameraRig } from "./cameraRig";
@@ -28,19 +30,20 @@ const eye = new THREE.Vector3();
 const turn = new THREE.Euler();
 
 /** Falls, tricks, fights and whatever else has taken the camera are seen from outside. */
-export function eyesFit(s: SimState, rig: Pick<CameraRig, "aim" | "focus" | "autoFollow">, busy: boolean): boolean {
+export function eyesFit(s: SimState & { happenings?: HappState }, rig: Pick<CameraRig, "aim" | "focus" | "autoFollow">, busy: boolean): boolean {
   const p = s.player;
   if (busy || s.interior || (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "lift")) return false;
   if (rig.aim > 0 || rig.focus || !rig.autoFollow) return false;
+  if (isHeliPassenger(s) || s.happenings?.sled || s.ice?.swim) return false;
   if (p.butt || p.fall || p.trip || p.pee || p.clm) return false;
   if (p.trick && Math.abs(p.trick.flip) + Math.abs(p.trick.spin) > 0.3) return false;
   return !s.brawl || (s.brawl.heat <= 0 && s.brawl.downT <= 0);
 }
 
 export class OwnEyes {
-  /** The player has zoomed all the way in. */
   chosen = false;
   on = false;
+  private fits = false;
   private rest = 0;
   private readonly head = new THREE.Vector3();
   private fresh = true;
@@ -51,11 +54,10 @@ export class OwnEyes {
     private readonly rig: CameraRig,
   ) {}
 
-  /** Takes the scroll that switches, and leaves every other one to the zoom. */
-  zoom(mouse: { wheel: number }, dt: number, canSwitch: boolean): void {
+  zoom(mouse: { wheel: number }, dt: number): void {
     const rested = this.rest >= REST;
     this.rest = mouse.wheel === 0 ? this.rest + dt : 0;
-    if (!canSwitch || mouse.wheel === 0) return;
+    if (!this.fits || mouse.wheel === 0) return;
     if (this.chosen) {
       this.chosen = mouse.wheel < 0;
       mouse.wheel = 0;
@@ -63,6 +65,7 @@ export class OwnEyes {
   }
 
   step(fits: boolean): void {
+    this.fits = fits;
     const on = this.chosen && fits;
     if (on && !this.on) this.fresh = true;
     this.on = on;

@@ -245,6 +245,8 @@ export class FrameLoop {
       sceneTaken() ||
       this.phone.selfie ||
       !!host.get("ride").riding ||
+      host.get("tours").riding ||
+      !!host.get("heliFly").flight ||
       !!host.get("join").busy ||
       !!host.get("minigames").current ||
       choice.isOpen ||
@@ -329,7 +331,7 @@ export class FrameLoop {
     if (phone.backCamera && p.mode === "drive") avatar.root.visible = false;
     host.frame("afterVehicles", fi);
     const mouse = wheels.filterMouse(controls.consumeMouse());
-    eyes.zoom(mouse, dt, p.mode !== "drive" && !state.interior);
+    eyes.zoom(mouse, dt);
     if (phone.selfie && state.player.mode === "drive" && this.g.camera.fov !== prefs.fov) {
       this.g.camera.fov = prefs.fov;
       this.g.camera.updateProjectionMatrix();

@@ -22,11 +22,12 @@ const camera = new THREE.PerspectiveCamera();
 const rig = new g.CameraRig(camera);
 const eyes = new g.OwnEyes(camera, rig);
 const wait = () => {
-  for (let i = 0; i < 20; i++) eyes.zoom({ wheel: 0 }, DT, true);
+  for (let i = 0; i < 20; i++) eyes.zoom({ wheel: 0 }, DT);
 };
-const scroll = (wheel, can = true) => {
+const scroll = (wheel, fits = true) => {
+  eyes.step(fits);
   const mouse = { wheel };
-  eyes.zoom(mouse, DT, can);
+  eyes.zoom(mouse, DT);
   return mouse.wheel;
 };
 
@@ -40,11 +41,12 @@ scroll(-1);
 ok(!eyes.chosen, "one long scroll in stops behind the player");
 wait();
 scroll(-1, false);
-ok(!eyes.chosen, "a scroll in a vehicle or a room switches nothing here");
+ok(!eyes.chosen, "a scroll while something else has the view, such as a rifle's scope, does not switch");
 wait();
 scroll(-1);
 ok(eyes.chosen, "one more scroll in at the closest zoom looks out of the player's own eyes");
 ok(scroll(-1) === 0 && eyes.chosen, "scrolling on changes nothing");
+ok(scroll(1, false) === 1 && eyes.chosen, "nor does it switch back");
 ok(scroll(1) === 0 && !eyes.chosen, "a scroll out goes back behind the player, at the closest zoom");
 
 const state = (player = {}, more = {}) => ({ interior: null, player: { mode: "walk", yaw: 0, speed: 0, ...player }, ...more });
@@ -55,6 +57,9 @@ ok(!g.eyesFit(state({}, { interior: { id: "bar" } }), free, false), "seen from o
 ok(!g.eyesFit(state(), { ...free, aim: 0.5 }, false), "seen from outside: aiming");
 ok(!g.eyesFit(state(), { ...free, focus: new THREE.Vector3() }, false), "seen from outside: talking to somebody");
 ok(!g.eyesFit(state(), { ...free, autoFollow: false }, false), "seen from outside: a selfie or another act with its own camera");
+ok(!g.eyesFit(state({}, { heliRide: { seat: 1 } }), free, false), "seen from outside: a helicopter's passenger");
+ok(!g.eyesFit(state({}, { happenings: { sled: { t: 0 } } }), free, false), "seen from outside: the reindeer derby");
+ok(!g.eyesFit(state({}, { ice: { swim: { t: 0 } } }), free, false), "seen from outside: a swim in the ice hole");
 ok(!g.eyesFit(state(), free, true), "seen from outside: a ride or a game");
 ok(!g.eyesFit(state({ mode: "ski", trick: { flip: 1, spin: 0 } }), free, false), "seen from outside: a flip");
 ok(!g.eyesFit(state({}, { brawl: { heat: 1, downT: 0 } }), free, false), "seen from outside: a fight");

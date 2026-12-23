@@ -19,6 +19,9 @@ export function stowLabel(stow: Stow | null, skisHold: string, skisShown: boolea
   return stow === "down" ? "put down" : skisHold;
 }
 
+/** Beside a rack the skis button also says what holding it does. */
+export const rackCaption = (skisHold: string, skisShown: boolean): string => (skisShown && skisHold.endsWith("in the rack") ? `Hold: ${skisHold}` : "");
+
 const SETTLE_MS = 500;
 /** A longer gap between frames is a menu, another app or a locked phone. */
 const LONGEST_FRAME_MS = 250;

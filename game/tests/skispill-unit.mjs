@@ -1,14 +1,18 @@
 import { build } from "./helpers/build.mjs";
 
 const out = await build({
-  stdin: { contents: `export { CaptionOnce, skisPillShown, skisPillLabel, stowLabel } from "./src/ui/skisPill.ts";`, resolveDir: process.cwd(), loader: "ts" },
+  stdin: {
+    contents: `export { CaptionOnce, skisPillShown, skisPillLabel, rackCaption, stowLabel } from "./src/ui/skisPill.ts";`,
+    resolveDir: process.cwd(),
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
   write: false,
   logLevel: "silent",
 });
-const { CaptionOnce, skisPillShown, skisPillLabel, stowLabel } = await import(
+const { CaptionOnce, skisPillShown, skisPillLabel, rackCaption, stowLabel } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -65,4 +69,6 @@ frames(quick, "put down", 41050, 60000, false);
 ok(!quick.read(), "nor does time out of sight");
 frames(quick, "put skis away", 60050, 60200);
 ok(!quick.settled(60200) && quick.settled(60600), "a double tap does not do what the button turned into");
+ok(rackCaption("stash skis in the rack", true) === "Hold: stash skis in the rack", "beside a rack the skis button says what holding it does");
+ok(rackCaption("stash skis in the rack", false) === "" && rackCaption("put skis away", true) === "", "not without the button, nor away from a rack");
 process.exit(failed ? 1 : 0);

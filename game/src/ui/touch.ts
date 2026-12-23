@@ -1,6 +1,6 @@
 import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
-import { CaptionOnce, skisPillLabel, skisPillShown, stowLabel } from "./skisPill";
+import { CaptionOnce, rackCaption, skisPillLabel, skisPillShown, stowLabel } from "./skisPill";
 import { equipShown } from "../equip/slot";
 import { PromptHider } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
@@ -551,6 +551,7 @@ export class TouchControls {
       // worn skis keep the button, and its last words, while they are too fast to take off
       const picture = cKind === "getUp" ? "getUp" : cKind === "skisOn" ? "skisOn" : "skisOff";
       if (skis) setPicture(this.cBtn, picture, skis);
+      this.setRackCaption(rackCaption(this.cHold, skisShown), !c.camera && !this.menuOpen);
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
       const dup = !!pr && this.hider.update((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
@@ -822,6 +823,18 @@ export class TouchControls {
     if (this.stowBtn.ariaLabel === name) return;
     setPicture(this.stowBtn, what === "skis" ? "stow" : "putDown", name);
     div("cap", this.stowBtn).textContent = name;
+  }
+
+  private rackCaptionOnce = new CaptionOnce(CAPTION_MS);
+  private rackCap = document.createElement("div");
+  private setRackCaption(text: string, inSight: boolean): void {
+    if (this.rackCaptionOnce.set(text, performance.now(), inSight)) {
+      this.rackCap.className = "cap";
+      this.rackCap.textContent = text;
+    }
+    this.cBtn.classList.toggle("read", this.rackCaptionOnce.read());
+    if (!text) this.rackCap.remove();
+    else if (this.rackCap.parentElement !== this.cBtn) this.cBtn.append(this.rackCap);
   }
 
   private hSig = "";

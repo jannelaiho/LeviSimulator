@@ -10,7 +10,8 @@ import type { InteriorSystem } from "../interiors";
 export const BEAM_FEE = 60;
 const NOT_NOW_S = 600;
 const TAXI_MIN = 120;
-const BEAM_MIN = 40;
+const BEAM_MIN = 200;
+const NEAR = "close enough to walk";
 const ROAD_NOTE = 25;
 const ROAD_MAX = 1500;
 const FOLLOW_S = 0.5;
@@ -80,7 +81,7 @@ export class Meetup {
     const rp = this.roadPoint(w.x, w.z);
     if (lt) out.taxiWhy = lt;
     else if (!rp || rp.d > ROAD_MAX) out.taxiWhy = "no road near them";
-    else if (Math.hypot(rp.x - p.x, rp.z - p.z) < TAXI_MIN) out.taxiWhy = "close enough to walk";
+    else if (Math.hypot(rp.x - p.x, rp.z - p.z) < TAXI_MIN) out.taxiWhy = NEAR;
     else {
       const fee = taxiFee(s, p.x, p.z, rp.x, rp.z);
       if (money < fee) out.taxiWhy = `taxi €${fee}: not enough cash`;
@@ -94,7 +95,7 @@ export class Meetup {
     }
     const lb = this.localWhy(s, true) || busy;
     if (lb) out.beamWhy = lb;
-    else if (out.dist < BEAM_MIN) out.beamWhy = "close enough to walk";
+    else if (out.dist < BEAM_MIN) out.beamWhy = NEAR;
     else if (w.mode === "lift") out.beamWhy = "they're on a lift";
     else if (w.vehicle) out.beamWhy = "they're in a vehicle";
     else if (money < BEAM_FEE) out.beamWhy = `beam €${BEAM_FEE}: not enough cash`;
@@ -109,8 +110,8 @@ export class Meetup {
   offerNote(m: MeetPlan): string {
     const notes: string[] = [];
     if (m.taxi?.note) notes.push(m.taxi.note);
-    if (!m.taxi) notes.push(`no taxi: ${m.taxiWhy}`);
-    if (!m.beam) notes.push(`no beam: ${m.beamWhy}`);
+    if (!m.taxi && m.taxiWhy !== NEAR) notes.push(`no taxi: ${m.taxiWhy}`);
+    if (!m.beam && m.beamWhy !== NEAR) notes.push(`no beam: ${m.beamWhy}`);
     return notes.join(" · ");
   }
 

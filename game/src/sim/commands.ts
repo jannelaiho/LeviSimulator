@@ -14,7 +14,7 @@ import { applyThingsCommand } from "../things/sim";
 import { wx } from "../weather/state";
 import { applyClimbCommand } from "./climb";
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
-import { clamp, pick, toast, quip, skipTime } from "./state";
+import { clamp, day, pick, toast, quip, skipTime } from "./state";
 import { sleep } from "./stats";
 import { applyDriveCommand } from "./vehicle";
 import { applyBrawlCommand, bannedAt, thrownOutOf } from "./brawl";
@@ -48,6 +48,15 @@ export function buttSlope(w: Pick<SimWorld, "heightAt" | "pisteAt" | "isOnRoad">
   const gx = (w.heightAt(x + 1.5, z) - w.heightAt(x - 1.5, z)) / 3;
   const gz = (w.heightAt(x, z + 1.5) - w.heightAt(x, z - 1.5)) / 3;
   return Math.hypot(gx, gz) > 0.1;
+}
+
+/** A place says its line once a game day, and again when the line itself has changed. */
+function greet(s: SimState, id: string, line: string): void {
+  const today = day(s);
+  if (s.greeted?.day !== today) s.greeted = { day: today, lines: {} };
+  if (s.greeted.lines[id] === line) return;
+  s.greeted.lines[id] = line;
+  toast(s, line);
 }
 
 function enterVenue(s: SimState, cmd: Extract<Command, { type: "enter" }>, w: SimWorld): void {
@@ -89,7 +98,7 @@ function enterVenue(s: SimState, cmd: Extract<Command, { type: "enter" }>, w: Si
   if (iw) {
     s.interior = { id: cmd.venueId, x: iw.spawn.x, y: iw.floorAt(iw.spawn.x, iw.spawn.z), z: iw.spawn.z, yaw: iw.spawn.yaw, seat: -1 };
     p.stumbleX = p.stumbleZ = 0;
-    toast(s, iw.greeting);
+    greet(s, cmd.venueId, iw.greeting);
   }
   return;
 }

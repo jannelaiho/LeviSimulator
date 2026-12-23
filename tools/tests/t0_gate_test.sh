@@ -86,7 +86,9 @@ slept 1
 gate 3 'failed for abc, and its new run is still in_progress' "$(runs "$(part 6 completed failure 1805)" "$(part 7 completed success 1800)")"
 gate 3 'failed for abc' "$(runs "$(part 6 completed cancelled 1805)" "$(part 7 completed success 1800)")"
 gate 0 'going on without it' "$(runs "$(part 6 completed success 1805)" "$(part 7 queued '' null)")"
+gate 3 'failed for abc' "$(runs "$(check 5 completed cancelled 1900)" "$(part 6 completed success 1805)")"
 gate 75 'could not read the T0 check' '{"total_count":101,"check_runs":[]}'
+gate 75 'could not read the T0 check' "$(runs "$(part 6 completed success 90)" | jq -c '.total_count = 101')"
 gate 0 'passed for abc' "$(runs "$passed" | jq -c '.total_count = 101')"
 
 # A check that never starts or never finishes does not hold the merge for ever.

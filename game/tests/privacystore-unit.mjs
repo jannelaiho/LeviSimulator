@@ -4,12 +4,18 @@ import { loadWorker } from "./helpers/worker.mjs";
 const HELP = `
 What the server stores and the list in tests/privacystore-unit.mjs differ. For anything new, read game/public/privacy.html: when it
 does not already tell players about it and how long it is kept, change the page in this pull request. Then put it on the
-list, under the part of the page that tells about it, or under NOT_ABOUT_PLAYERS.`;
+list, under the part of the page that tells about it, or under NOT_ABOUT_PLAYERS. A moved call or a renamed variable needs only
+the list changed.`;
 const NOT_ABOUT_PLAYERS = "not about players";
 
 // a table or record and its fields, or the key of a stored value
 const LISTED = {
-  "What others see": { "roster entry": "tok id nick look jt pk", 'room.ts "roster"': "" },
+  "What others see": {
+    "kept with a connection": "room id nick look s rx out tok v cl fx ft jt pk sp dp w cam",
+    "roster entry": "tok id nick look jt pk",
+    'room.ts "roster"': "",
+  },
+  "What you leave in the village": { 'room.ts "parked"': "", 'room.ts "drops"': "", 'room.ts "snowmen"': "", 'room.ts "cannonheaps"': "" },
   "Your progress": { "table saves": "id rev at sum data" },
   Chat: { 'room.ts "chat"': "" },
   Frostagram: {
@@ -53,10 +59,6 @@ const LISTED = {
     'voice.ts "voiceRealT"': "",
     'voice.ts "voiceBudget"': "",
     "liveWeather.ts key, res.clone()": "",
-    'room.ts "parked"': "",
-    'room.ts "drops"': "",
-    'room.ts "snowmen"': "",
-    'room.ts "cannonheaps"': "",
     'room.ts "roofs"': "",
   },
 };
@@ -110,7 +112,10 @@ function storedIn(files) {
       unread.push(`${file}: ${src.slice(m.index, m.index + 60)}`);
     for (const m of src.matchAll(/(?<!\bthis)\.put(?:<[^()]*>)?\(/g)) {
       const { text, parts } = inside(src, m.index + m[0].length - 1);
-      found[`${file} ${/^"[^"]*"$/.test(parts[0]) ? parts[0] : text}`] = "";
+      const fixedKey = /^"[^"]*"$/.test(parts[0]);
+      const name = `${file} ${fixedKey ? parts[0] : text}`;
+      if (!fixedKey && name in found) unread.push(`${name} (twice: give one of them other names)`);
+      found[name] = "";
     }
   }
   for (const [table, column] of added) found[table] += ` ${column}`;
@@ -129,6 +134,9 @@ export { parseFeedback } from "./worker/stats.ts";
 export { addErr, emptyAgg } from "./worker/statsAgg.ts";
 `);
 const fields = (o) => Object.keys(o).join(" ");
+const room = files.find((f) => f.file === "room.ts").src;
+const attachment = room.match(/^interface Attachment \{\n([\s\S]*?)^\}/m)[1];
+found["kept with a connection"] = [...attachment.matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1]).join(" ");
 const errors = {};
 addErr(errors, { k: "error", h: "h", m: "m", b: "b", d: "desktop", p: "p" }, 1);
 found["visit counts"] = fields(emptyAgg());
@@ -139,10 +147,10 @@ found["roster entry"] = fields(rosterOf([{ tok: "t", id: 1, nick: "n" }], { map:
 const listed = Object.assign({}, ...Object.values(LISTED));
 for (const name of new Set([...Object.keys(found), ...Object.keys(listed)])) {
   if (!(name in listed)) ok(false, `${name} (${found[name]}) is stored but not on the list`);
-  else if (!(name in found)) ok(false, `${name} is on the list but no longer stored: take it off, and off the page`);
+  else if (!(name in found)) ok(false, `${name} is on the list but not found in the code`);
   else ok(found[name] === listed[name], `${name}: stores "${found[name]}", the list says "${listed[name]}"`);
 }
-ok(unread.length === 0, `every table and column is written so that this test can read it ${unread.join("; ")}`);
+ok(unread.length === 0, `every table, column and stored value is written so that this test can read it ${unread.join("; ")}`);
 
 if (bad) console.log(HELP);
 const page = readFileSync(new URL("../public/privacy.html", import.meta.url), "utf8");
@@ -151,7 +159,7 @@ for (const part of Object.keys(LISTED)) if (part !== NOT_ABOUT_PLAYERS) ok(page.
 const sample = storedIn([
   {
     file: "a.ts",
-    src: 'exec(`CREATE TABLE IF NOT EXISTS mail(\n who TEXT, email TEXT DEFAULT (1), PRIMARY KEY(who, email))`); addColumn(exec, "mail", "ip"); storage.put("seen", [a, b]); kv.put(who, x)',
+    src: 'exec(`CREATE TABLE IF NOT EXISTS mail(\n who TEXT, email TEXT DEFAULT (1), PRIMARY KEY(who, email))`); addColumn(exec, "mail", "ip"); storage.put("seen", [a, b]); kv.put(who, x); kv.put(who, x)',
   },
   { file: "b.ts", src: "exec(`CREATE TABLE $" + "{name}(id)`); exec(`ALTER TABLE mail ADD COLUMN age`); addColumn(exec, name, column)" },
 ]);
@@ -159,7 +167,7 @@ ok(
   JSON.stringify(sample.found) === JSON.stringify({ "table mail": "who email ip", 'a.ts "seen"': "", "a.ts who, x": "" }),
   "finds a new table, column and stored value",
 );
-ok(sample.unread.length === 3, "says so when it cannot read a table or column");
+ok(sample.unread.length === 4, "says so when it cannot read a table, column or stored value");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

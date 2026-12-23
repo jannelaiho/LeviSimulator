@@ -59,7 +59,8 @@ Loaded only for code work. Read it before touching the game or the worker;
   piste by piste goes through `PerPiste` (`ghost/perPiste.ts`).
 - **The privacy page stays true.** A change that stores, counts or sends something new about a player, keeps it for another time, or changes when
   the microphone sends, changes `game/public/privacy.html` in the same pull request. `privacystore-unit` fails for a server table, column or stored
-  value that is not on its list, and `privacytext-unit` for a time limit; what is sent, counted under a new name or heard by others has no test, so read the page.
+  value that is not on its list, and `privacytext-unit` when a time limit it knows no longer matches the page. What is sent, counted under a new name,
+  heard by others or put inside a value stored already has no test, so read the page.
 - **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
   other players. Append; never renumber.
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).

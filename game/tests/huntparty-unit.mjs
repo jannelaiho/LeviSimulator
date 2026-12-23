@@ -3,6 +3,7 @@ import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 import { installBeasts } from "./helpers/beasts.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
+import { friendState } from "./helpers/friend.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
 const out = await build({
@@ -16,7 +17,7 @@ export { ForestLife } from "./src/npc/forestLife.ts";
 export { MooseHerd } from "./src/npc/moose.ts";
 export { Bears } from "./src/npc/bear.ts";
 export { NpcSystem } from "./src/npc/index.ts";
-export { NPC_KIND, validQuest, validNpcEntries, npcInRange, MODES, FX_NPCS, FX_CROWD, FX_BEARS, FX_ANIMALS, FX_HUNTERS } from "./src/net/protocol.ts";
+export { NPC_KIND, validQuest, validNpcEntries, npcInRange, FX_NPCS, FX_CROWD, FX_BEARS, FX_ANIMALS, FX_HUNTERS } from "./src/net/protocol.ts";
 export { weaponFromBits } from "./src/combat/weapons.ts";
 export { BEASTS } from "./src/npc/beast/list.ts";
 export { installBeast } from "./src/npc/beast/data.ts";
@@ -167,7 +168,7 @@ class Room {
 
   wire(p) {
     const s = p.state.player;
-    return [s.x * 100, 0, s.z * 100, 0, m.MODES.indexOf(s.mode), 0, 0, 0, 0, 0, 0, p.state.interior ? "v1" : ""];
+    return friendState({ mode: s.mode, x: s.x, z: s.z, interior: p.state.interior ? "v1" : "" });
   }
 
   quest(p, op, qid, data) {

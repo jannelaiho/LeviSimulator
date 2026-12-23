@@ -1,5 +1,5 @@
 import { type HandPose, type Pose, SHIN, THIGH } from "../npc/rig";
-import { armsHand, BEND_GRIP_S, bitesOf, drinkTilt, heldAt, type Act, type DrinkTilt } from "./timing";
+import { armsHand, BEND_GRIP_S, bitesOf, drinkTilt, heldAt, REACH_GRIP_S, stands, type Act, type DrinkTilt } from "./timing";
 import { VESSEL } from "./proto";
 import { clamp } from "../math.ts";
 
@@ -17,6 +17,9 @@ const READY: Arm = { sh: 0.6, el: 1.75, out: 0.15, tw: 0.35 };
 const DOWN: Arm = { sh: 1.12, el: 0.12, out: 0.02, tw: 0 };
 /** Keeps what the hand holds level with the ground. */
 const DOWN_ARMED: Arm = { sh: 1, el: 0.5, out: 0.02, tw: 0 };
+/** At what stands on the ground beside a wall: the shaft of a shovel, the back of a chair. */
+const ACROSS: Arm = { sh: 1.12, el: 0.06, out: 0.04, tw: 0 };
+const ACROSS_LEAN = 0.46;
 const BEND_CROUCH = 0.44;
 const BEND_LEAN = 1.08;
 const STRIDE = 0.2;
@@ -44,9 +47,16 @@ function leg(crouch: number, ahead: number): { hip: number; knee: number } {
 const FRONT = leg(BEND_CROUCH, STRIDE);
 const BACK = leg(BEND_CROUCH, -STRIDE);
 
-/** 0 upright, 1 with the hand at the ground. */
-function bendAt(a: Act): number {
-  return a.t < BEND_GRIP_S + 0.08 ? smooth(a.t / (BEND_GRIP_S - 0.04)) : 1 - smooth((a.t - BEND_GRIP_S - 0.08) / (a.dur - BEND_GRIP_S - 0.08));
+/** 0 at rest, 1 with the hand at the thing. */
+function fetchAt(a: Act, grip: number): number {
+  const back = grip + 0.08;
+  return a.t < back ? smooth(a.t / (grip - 0.04)) : 1 - smooth((a.t - back) / (a.dur - back));
+}
+
+function reachOut(p: Pose, a: Act): Arm {
+  const k = fetchAt(a, REACH_GRIP_S);
+  p.torsoPitch += ACROSS_LEAN * k;
+  return mix(_a, _rest, ACROSS, k);
 }
 
 function bend(p: Pose, k: number, left: boolean): void {
@@ -92,6 +102,10 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       break;
     }
     case "give": {
+      if (stands(a.kind, a.vessel)) {
+        arm = reachOut(p, a);
+        break;
+      }
       // reach out (unless the hand is already out from an offer), hold a beat, let go with a little push, back
       const r = u < 0.6 ? (a.out ? 1 : smooth(u / 0.35)) : 1 - smooth((u - 0.6) / 0.4);
       arm = mix(_a, _rest, REACH, r);
@@ -100,6 +114,10 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       break;
     }
     case "take": {
+      if (stands(a.kind, a.vessel)) {
+        arm = reachOut(p, a);
+        break;
+      }
       if (u < 0.55) arm = mix(_a, _rest, REACH, smooth(u / 0.35));
       else if (u < 0.78) arm = mix(_a, REACH, CHEST, smooth((u - 0.55) / 0.23));
       else if (a.pocket && u < 0.9) arm = mix(_a, CHEST, POCKET, smooth((u - 0.78) / 0.12));
@@ -110,7 +128,7 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
     }
     case "pickup":
     case "putdown": {
-      const k = bendAt(a);
+      const k = fetchAt(a, BEND_GRIP_S);
       bend(p, k, L);
       arm = mix(_a, _rest, armsHand(a) ? DOWN_ARMED : DOWN, k);
       head = 0.1 * k;

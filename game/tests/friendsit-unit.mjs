@@ -1,5 +1,6 @@
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
+import { friendState } from "./helpers/friend.mjs";
 
 let bad = 0;
 const ok = (condition, message) => {
@@ -12,7 +13,7 @@ globalThis.matchMedia ??= () => ({ matches: false });
 const out = await buildArt({
   contents: `
     export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts";
-    export { F, MODES, yawToWire } from "./src/net/protocol.ts";
+    export { F } from "./src/net/protocol.ts";
     export { InteriorSystem } from "./src/interiors/index.ts";
     export { RoomSitter } from "./src/interiors/roomSitter.ts";
     export { JK, joinToWire } from "./src/bus/wire.ts";
@@ -21,7 +22,7 @@ const out = await buildArt({
     export * as THREE from "three";`,
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { F, InteriorSystem, JK, MODES, RemotePlayer, RoomSitter, THREE, joinToWire, newPose, sampleFrom, yawToWire } = M;
+const { F, InteriorSystem, JK, RemotePlayer, RoomSitter, THREE, joinToWire, newPose, sampleFrom } = M;
 
 const LOOK = [1, 1, 1, 1, 1, 0, 0];
 const FRAME_S = 1 / 60;
@@ -73,9 +74,9 @@ function watch(tell, { inside = false, gapMs = 100, flags = () => 0, vcol = 0, s
     if (t >= nextSend) {
       nextSend += gapMs;
       const s = tell(t);
-      const mode = MODES.indexOf(inside ? "inside" : "walk");
-      const wire = [Math.round(s.x * 100), Math.round((s.y ?? floor) * 100), Math.round(s.z * 100), yawToWire(s.yaw), mode, (s.speed ?? 0) * 100, 0];
-      mail.push({ at: t + LAG_MS, t, wire: [...wire, (s.flags | F.grounded | flags(t)) & ~(s.off ?? 0), 0, 0, vcol, inside ? "v1" : ""] });
+      const { x, z, yaw, y = floor, speed = 0, off = 0 } = s;
+      const place = inside ? { mode: "inside", interior: "v1" } : { mode: "walk" };
+      mail.push({ at: t + LAG_MS, t, wire: friendState({ ...place, x, y, z, yaw, speed, flags: (s.flags | F.grounded | flags(t)) & ~off, vcol }) });
     }
     while (mail.length && mail[0].at <= t) {
       const m = mail.shift();

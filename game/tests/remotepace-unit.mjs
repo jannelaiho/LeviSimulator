@@ -1,6 +1,7 @@
 import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 import { installStorageStub } from "./helpers/browser.mjs";
+import { FriendScreen, friendClock, friendState } from "./helpers/friend.mjs";
 
 let bad = 0;
 const ok = (condition, message) => {
@@ -40,7 +41,6 @@ const { RemotePlayer, RemotePlayers, sampleFrom } = M;
 const LOOK = { jacket: 1, pants: 1, hat: 1, skin: 1, gear: 1, scale: 1 };
 const LAG_MS = 60;
 const FRAME_MS = 20;
-const MODE = { walk: 0, drive: 5 };
 
 /** Plays a player whose place at `t` ms is `path(t)`, sending every `gapAt(t)` ms, and returns the drawn x of every frame. */
 function play({ path, gapAt, ms, speed, mode = "drive", take = "hear" }) {
@@ -56,7 +56,7 @@ function play({ path, gapAt, ms, speed, mode = "drive", take = "hear" }) {
     }
     while (mail.length && mail[0].at <= t) {
       const m = mail.shift();
-      r[take](sampleFrom(m.t, [Math.round(m.x * 100), 0, 0, 0, MODE[mode], speed * 100, 0, 0, 0, 0, 0, ""]), t);
+      r[take](sampleFrom(m.t, friendState({ mode, x: m.x, speed })), t);
     }
     const s = r.sampleAt(r.renderTime(t, FRAME_MS / 1000));
     if (s) frames.push({ t, x: s.x, late: path(t) === null ? 0 : ((path(t) - s.x) / speed) * 1000 });
@@ -128,7 +128,7 @@ ok(
 const heard = [];
 const remotes = new RemotePlayers({ add: noop }, {});
 Object.assign(remotes.add(2, "x", LOOK), { hear: (s) => heard.push(s.x) });
-remotes.ingest(1000, [[2, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""]], 1);
+new FriendScreen(remotes, null, friendClock()).hear([{ id: 2, mode: "walk", x: 7 }]);
 ok(heard.join() === "7", "poses from the room go through the pace check");
 
 if (bad) process.exit(1);

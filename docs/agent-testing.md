@@ -27,6 +27,9 @@ their data. Everything else is checked by unit tests, or not at all. The critica
   adding a script when a critical flow changes. A unit test that imports feature files takes its browser stand-ins
   from `game/tests/helpers/browser.mjs` and, to place the real world, `game/tests/helpers/world.mjs`; do not paste
   them into the test.
+- A unit test about friends makes what they send with `game/tests/helpers/friend.mjs` (`friendState`, or `FriendScreen`
+  to draw them), never as a bare array: a value in the wrong place, or a clock that stands still, leaves the friend
+  walking and the checks pass without checking anything.
 - **A test that covers no critical flow is deleted**, not fixed, when it fails or flakes. Do not add it back.
 - Unit tests stay unless they are slow or flaky.
 

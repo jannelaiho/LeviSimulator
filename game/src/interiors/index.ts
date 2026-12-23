@@ -139,11 +139,6 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   ],
   window: ["Snow, the fell and, if you lean out far enough, the sky.", "Somewhere out there, your skis are judging you."],
   dryer: ["Your boots smell like a reindeer's armpit, but a WARM reindeer's armpit.", "Tomorrow your feet will be toasty for the first eleven seconds."],
-  vip: [
-    'Bouncer: "VIP only. You are a VIP: a Very Intoxicated Person. Still no."',
-    'Bouncer: "Name?" You say your name. "Not on the list." There is no list.',
-    "The VIPs are three retired dentists from Espoo sharing one bottle of cava.",
-  ],
   rack: ["You pick up a ski. It's 190 cm. You are not.", 'A ski with a sticker: "PROPERTY OF THE RENTAL. DO NOT LICK IN THE COLD."'],
   boots: ["Every boot on the wall is either size 38 or 47. There is no in-between.", "Never smell a rental boot."],
   salmiakki: [

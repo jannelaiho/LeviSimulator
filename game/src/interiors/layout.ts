@@ -1,4 +1,4 @@
-import { hashStr, Rand, FACE, L, STOOL_Y, exitDoor, CLUB_ROOM, LOG_ROOM, PAINTED_ROOM, PANELLED_ROOM, PLASTERED_ROOM, TILED_ROOM, YARD } from "./layoutKit";
+import { hashStr, Rand, FACE, L, STOOL_Y, exitDoor, LOG_ROOM, PAINTED_ROOM, PANELLED_ROOM, PLASTERED_ROOM, TILED_ROOM, YARD } from "./layoutKit";
 export { hashStr, Rand, FACE, L, LOG_ROOM, PAINTED_ROOM, STOOL_Y, exitDoor };
 const PI = Math.PI;
 const H_PI = PI / 2;
@@ -54,15 +54,13 @@ function makeLayoutKind(inp: LayoutInput): InteriorLayout {
   switch (inp.kind) {
     case "bar":
       return bar(inp, r, seed, sz(12, 17, 0.6), sz(9.5, 12.5, 0.45));
-    case "club":
+    case "club": {
       if (venueHasTag(inp.id, "arena")) return arena(inp, r, seed);
-      if (CLUB_BUILDERS) {
-        const concept = clubConcept(inp.name, inp.id);
-        const lay = CLUB_BUILDERS[concept](inp, r, seed);
-        lay.concept = concept;
-        return lay;
-      }
-      return club(inp, r, seed, sz(15, 19, 0.55), sz(12, 14, 0.45));
+      const concept = clubConcept(inp.name, inp.id);
+      const lay = CLUB_BUILDERS[concept](inp, r, seed);
+      lay.concept = concept;
+      return lay;
+    }
     case "restaurant":
       if (inp.style === "karaoke") return bar(inp, r, seed, sz(13, 17, 0.6), sz(10, 12.5, 0.45));
       if (inp.style === "fastfood") return fastfood(inp, r, seed, sz(10, 13, 0.5), sz(8.5, 10, 0.4), false);
@@ -401,122 +399,6 @@ function gamesRoom(l: L, W: number, D: number, wood: string): void {
   l.prop("pendant", tx, tz, { y: h, c: "#ffb347" });
   l.prop("antlers", x0 + 0.06, z0 + 3.2, { y: 2.2, yaw: FACE.west });
   l.prop("pelt", x0 + 2.6, z1 - 0.05, { y: 1.9, yaw: 0 });
-}
-
-function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): InteriorLayout {
-  const l = new L(r);
-  const h = 4.2;
-  l.room("Club", -W / 2, -D / 2, W / 2, D / 2, h, "#17141c", "#1d1826", "#0d0b10", CLUB_ROOM);
-  const doorX = -W / 2 + 3.5;
-  exitDoor(l, doorX, D, 1.6, "#202020");
-  l.prop("neon", doorX, D / 2 - 0.07, { y: 2.9, s: "EXIT → SNOW", c: "#36ff7a", w: 1.6, h: 0.35, yaw: 0 });
-
-  const fx0 = -3,
-    fx1 = 3,
-    fz0 = -D / 2 + 3.2,
-    fz1 = fz0 + 5;
-  l.prop("ledFloor", (fx0 + fx1) / 2, (fz0 + fz1) / 2, { w: fx1 - fx0, d: fz1 - fz0 });
-  l.point("dance", 0, (fz0 + fz1) / 2, 2.6, "Hit the dance floor");
-  for (let i = 0; i < 16; i++)
-    l.spot(r.range(fx0 + 0.4, fx1 - 0.4), r.range(fz0 + 0.4, fz1 - 0.4), r.range(-PI, PI), "dance", i < 3 ? 0.1 + i * 0.1 : 0.25 + i * 0.045, "dancer", {
-      outfit: r.chance(0.5) ? "street" : "ski",
-    });
-  l.prop("mirrorBall", 0, (fz0 + fz1) / 2, { y: h - 0.6 });
-  l.prop("beams", 0, (fz0 + fz1) / 2, { y: h - 0.15, n: 6 });
-  l.prop("lasers", 0, -D / 2 + 0.6, { y: h - 0.4, yaw: PI, n: 12 });
-
-  l.platforms.push({ x0: -2.6, z0: -D / 2, x1: 2.6, z1: -D / 2 + 2.2, h: 0.5 });
-  l.solid(0, -D / 2 + 1.1, 5.2, 2.2);
-  l.prop("djBooth", 0, -D / 2 + 1.1, { w: 5.2, d: 2.2 });
-  l.prop("ledWall", 0, -D / 2 + 0.06, { y: 1.0, w: 6.5, h: 2.8 });
-  l.spot(0, -D / 2 + 1.0, PI, "dj", 0, "DJ", { deck: { ahead: 0.8, up: 1.03 }, y: 0.5, outfit: "dark" });
-  l.point("dj", 0, -D / 2 + 2.8, 1.2, "Request a song from the DJ");
-  for (const s of [-1, 1]) l.prop("speaker", s * 3.5, -D / 2 + 0.5, { h: 2.0, yaw: PI });
-
-  const bx = -W / 2 + 2.0;
-  const bz0 = -D / 2 + 2.5,
-    bz1 = D / 2 - 3.6;
-  l.prop("counter", bx, (bz0 + bz1) / 2, { w: bz1 - bz0, d: 0.7, h: 1.1, yaw: H_PI, c: "#24202c", c2: "#ff2fae" });
-  l.solid(bx, (bz0 + bz1) / 2, 0.75, bz1 - bz0);
-  l.solid((-W / 2 + bx) / 2, bz0 - 0.2, bx + W / 2, 0.4);
-  l.solid((-W / 2 + bx) / 2, bz1 + 0.2, bx + W / 2, 0.4);
-  l.prop("backbar", -W / 2 + 0.25, (bz0 + bz1) / 2, { w: bz1 - bz0 - 0.6, h: 2.4, yaw: FACE.west, c: "#4e1a48", c2: "#3a1d4a" });
-  l.prop("neon", -W / 2 + 0.07, (bz0 + bz1) / 2, { y: 3.1, s: "SHOTS SHOTS", c: "#ff3b3b", w: 2.6, h: 0.5, yaw: FACE.west });
-  const nSt = Math.floor((bz1 - bz0 - 0.6) / 0.85);
-  for (let i = 0; i < nSt; i++) {
-    const sz = bz0 + 0.5 + i * 0.85;
-    l.prop("stool", bx + 0.75, sz, { c: "#c0c0c8" });
-    l.seatNpc(bx + 0.75, sz, FACE.east, STOOL_Y, "stool", 0.1 + r.next() * 0.8, "clubber");
-  }
-  l.point("bar", bx + 0.9, (bz0 + bz1) / 2, (bz1 - bz0) / 2, "Order at the bar");
-  l.spot(-W / 2 + 1.1, (bz0 + bz1) / 2, -H_PI, "staff", 0, "bartender", { outfit: "staff" });
-  l.spot(-W / 2 + 1.1, bz0 + 1.2, -H_PI, "staff", 0.5, "bartender", { outfit: "staff" });
-
-  const vx0 = W / 2 - 4.6,
-    vz1 = -D / 2 + 4.4;
-  l.platforms.push({ x0: vx0, z0: -D / 2, x1: W / 2, z1: vz1, h: 0.3 });
-  l.solid((vx0 + W / 2) / 2, (-D / 2 + vz1) / 2, W / 2 - vx0 + 0.3, vz1 + D / 2 + 0.3);
-  l.prop("vipArea", (vx0 + W / 2) / 2, (-D / 2 + vz1) / 2, { w: W / 2 - vx0, d: vz1 + D / 2, h: 0.3 });
-  l.prop("sofa", W / 2 - 0.55, -D / 2 + 2.2, { yaw: FACE.east, w: 3.0, c: "#5a1030", y: 0.3 });
-  for (let i = 0; i < 3; i++) l.seatNpc(W / 2 - 0.6, -D / 2 + 1.2 + i, FACE.east, 0.75, "sofa", 0.15 + i * 0.25, "VIP", "sit");
-  l.prop("champagne", W / 2 - 1.7, -D / 2 + 2.2, { y: 0.3 });
-  l.prop("neon", W / 2 - 0.07, -D / 2 + 2.2, { y: 2.7, s: "VIP", c: "#ffd700", w: 1.2, h: 0.5, yaw: FACE.east });
-  l.point("vip", vx0 - 0.5, -D / 2 + 2.6, 1.2, "Try to get into the VIP area");
-  l.point("vip", W / 2 - 2.4, vz1 + 0.5, 1.2, "Try to get into the VIP area");
-  l.spot(vx0 - 0.5, vz1 + 0.4, PI * 0.75, "stand", 0, "bouncer", { outfit: "dark" });
-
-  const tx0 = W / 2,
-    tx1 = W / 2 + 3.2,
-    tz0 = D / 2 - 6.2,
-    tz1 = D / 2 - 0.6;
-  l.room("Toilets", tx0, tz0, tx1, tz1, 3.0, "#2a2a30", "#3a3f48", "#202024", TILED_ROOM);
-  l.door(tx0, tz1 - 1.0, "z", 1.0, "#303030");
-  l.prop("sign", tx0 - 0.06, tz1 - 2.0, { y: 2.0, yaw: FACE.east, s: "WC", c: "#ffffff", c2: "#222", w: 0.5, h: 0.3 });
-  for (let i = 0; i < 2; i++) {
-    const sz = tz0 + 0.7 + i * 1.3;
-    l.prop("stall", tx1 - 0.8, sz, { yaw: FACE.east, s: i === 0 ? "OCCUPIED" : "OUT OF ORDER" });
-    l.solid(tx1 - 0.8, sz, 1.6, 1.25);
-  }
-  l.point("toilet", tx0 + 1.1, tz0 + 1.3, 1.1, "Knock on the toilet door");
-  l.point("toilet", tx0 + 1.1, tz1 - 1.0, 0.9, "Join the toilet queue");
-  for (let i = 0; i < 6; i++)
-    l.spot(tx0 + 1.0 + (i % 2) * 0.15, tz0 + 2.1 + i * 0.6, 0, "queue", i < 2 ? 0 : 0.1 + i * 0.13, "toilet queue", {
-      outfit: r.chance(0.5) ? "street" : "ski",
-    });
-  l.prop("mirror", tx0 + 0.03, tz0 + 0.8, { y: 1.5, yaw: FACE.west });
-  l.prop("tubeLights", (tx0 + tx1) / 2, (tz0 + tz1) / 2, { y: 2.98, w: 2.4, d: tz1 - tz0, n: 2 });
-
-  for (let i = 0; i < 3; i++) {
-    const x = 1.0 + i * 2.6;
-    const z = D / 2 - 2.2;
-    l.prop("highTable", x, z, {});
-    l.solid(x, z, 0.6, 0.6);
-    l.spot(x + 0.5, z + 0.2, H_PI + 0.3, "drink", 0.2 + i * 0.2, "clubber", { outfit: "street" });
-    l.spot(x - 0.5, z - 0.1, -H_PI, "talk", 0.3 + i * 0.2, "clubber", { outfit: "ski" });
-  }
-  l.spot(-W / 2 + 4.0, D / 2 - 1.5, PI * 0.3, "phone", 0.3, "clubber", { outfit: "street" });
-
-  const ccx = -W / 2 + 1.45,
-    ccz0 = D / 2 - 3.0,
-    ccz1 = D / 2 - 0.5;
-  l.prop("counter", ccx, (ccz0 + ccz1) / 2, { w: ccz1 - ccz0, d: 0.6, h: 1.05, yaw: H_PI, c: "#24202c", c2: "#ffd23a" });
-  l.solid(ccx, (ccz0 + ccz1) / 2, 0.65, ccz1 - ccz0);
-  l.solid((-W / 2 + ccx) / 2, ccz0 - 0.15, ccx + W / 2, 0.3);
-  l.prop("coatRack", -W / 2 + 0.15, (ccz0 + ccz1) / 2, { yaw: FACE.west, n: 6 });
-  l.prop("neon", -W / 2 + 0.07, (ccz0 + ccz1) / 2, { y: 2.6, s: "NARIKKA €3", c: "#ffd23a", w: 1.8, h: 0.4, yaw: FACE.west });
-  l.spot(-W / 2 + 0.75, (ccz0 + ccz1) / 2 - 0.3, -H_PI, "stand", 0, "coat check", { outfit: "dark" });
-  l.point("coat", ccx + 0.75, (ccz0 + ccz1) / 2, 1.0, "Hand in your jacket");
-
-  l.light(-4, h - 0.3, -1, "#ff2fae", 6, 12, "disco");
-  l.light(4, h - 0.3, -1, "#2fd6ff", 6, 12, "disco");
-  l.light(0, h - 0.5, 2.5, "#9a4bff", 5, 12, "pulse");
-  l.light(bx, 2.6, (bz0 + bz1) / 2, "#ff9ad8", 3, 7);
-  return l.build("club", inp.id, inp.name, "Bass so loud the snow outside is vibrating.", seed, {
-    hemi: { sky: "#6a4c9a", ground: "#100818", i: 0.45 },
-    background: "#050308",
-    spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
-    music: "techno",
-  });
 }
 
 const SOUP_QUEUE = 5;

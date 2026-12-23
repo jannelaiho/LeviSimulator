@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { installBody } from "./helpers/body.mjs";
 import { buildArt } from "./helpers/art.mjs";
 
 const out = await buildArt({
@@ -12,13 +13,13 @@ const out = await buildArt({
     `let drawn, parts;`,
     `hooks.useArtStyle({ setup: patchChunks, materials: { ...airPaint, body: (m) => (drawBody(m), (drawn = m)) }, values: { peopleParts: (p) => (parts = printParts(p)) } });`,
     `export const { flagSimGroup, setFlagSimMaterial } = await import("./src/render/flagSim.ts");`,
-    `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
+    `const { BodyMeshes, installBody, parseBody } = await import("./src/npc/body/mesh.ts");`,
     `const { ShaderLib } = await import("three");`,
     `export * as air from "./src/art/kunta/air.ts";`,
     `export { Heavens } from "./src/world/heavens.ts";`,
     `export { AIR, Backdrop } from "./src/art/kunta/hour.ts";`,
     `export * as THREE from "three";`,
-    `export { BodyMeshes, CharacterBatch, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, Rng, crowdMaterial, drawCrowd, lookToWire, makeLook, newPose, ownJacket, snowMaster, ShaderLib, drawBody, flattenBuilding, glsl, parseBody };`,
+    `export { BodyMeshes, CharacterBatch, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, Rng, crowdMaterial, drawCrowd, lookToWire, makeLook, newPose, ownJacket, snowMaster, ShaderLib, drawBody, flattenBuilding, glsl, installBody, parseBody };`,
     `const { Snowfall } = await import("./src/world/snowfall.ts");`,
     `const { Plumes } = await import("./src/world/plumes.ts");`,
     `const { Spindrift } = await import("./src/fx/spindrift.ts");`,
@@ -50,6 +51,7 @@ Object.assign(globalThis, {
   document: { createElement: () => ({ getContext: () => pen }) },
 });
 const K = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBody(K);
 const { AIR, Backdrop, BodyMeshes, DYES, INKS, PART, PRINTED, ROOF_SNOW_M, ShaderLib, THREE, air, body, drawBody, flattenBuilding, glsl, parseBody } = K;
 
 let bad = 0;

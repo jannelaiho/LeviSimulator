@@ -1,9 +1,11 @@
+import { installBody } from "./helpers/body.mjs";
 import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 installStorageStub();
 installBrowserStubs();
 const { bundleWorld } = await import("./helpers/world.mjs");
 const { FriendScreen, friendClock } = await import("./helpers/friend.mjs");
 const M = await bundleWorld(`
+export { installBody } from "./src/npc/body/mesh.ts";
 export { cutPart, geometryOf } from "./src/drive/doorCut.ts";
 export { carAt } from "./src/drive/carSeat.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
@@ -23,6 +25,7 @@ export { RemotePlayers, remoteCarModel, remoteDoors } from "./src/net/remotes.ts
 export { F, rideCode } from "./src/net/protocol.ts";
 export * as THREE from "three";
 `);
+installBody(M);
 let bad = 0;
 const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);

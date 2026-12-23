@@ -1,3 +1,4 @@
+import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 import { anything, loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
@@ -120,8 +121,9 @@ check(
 check(m.ghostSpeed({ ...moving, d: [] }, 0) === 0, "an empty run does not move");
 
 const { M: F, storage } = await loadFeature(
-  `export { default as ghost } from "./src/ghost/ghost.feature.ts"; export { PerPiste } from "./src/ghost/perPiste.ts";`,
+  `export { installBody } from "./src/npc/body/mesh.ts"; export { default as ghost } from "./src/ghost/ghost.feature.ts"; export { PerPiste } from "./src/ghost/perPiste.ts";`,
 );
+installBody(F);
 const plates = [];
 document.createElement = () => {
   const on = new Set();

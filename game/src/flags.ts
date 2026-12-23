@@ -19,8 +19,5 @@
  * the server half of a flag.
  */
 
-/** People are drawn with the seamless character body and its movement (src/npc/body) instead of the jointed parts. */
-export const CHARACTER_BODY_ENABLED: boolean = true;
-
 /** One course a day for everyone, the first finished run counts, and a result to send to friends (src/dayrun). */
 export const DAY_RUN_ENABLED: boolean = true;

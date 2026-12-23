@@ -1,6 +1,5 @@
 import { configureRenderer } from "../render/configure";
 import { loadBody } from "../npc/body/mesh";
-import { CHARACTER_BODY_ENABLED } from "../flags";
 import { quality } from "../render/quality";
 import { VillageLightMap } from "./villageLight";
 import { power } from "./power";
@@ -532,7 +531,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   await reportLoad(downloading, onProgress);
   const [{ meta, features, heightBuf, terrainImg, forestBuf }] = await Promise.all([
     fetchWorldAssets((amount) => onProgress?.(downloading, amount)),
-    CHARACTER_BODY_ENABLED ? loadBody() : null,
+    loadBody(),
   ]);
   const stationBuildings = stationBuildingIds(features);
   features.buildings = features.buildings.filter((b) => !stationBuildings.has(b.id));

@@ -1,10 +1,12 @@
+import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
     contents: [
+      `export { BONE, installBody } from "./src/npc/body/mesh.ts";`,
       `import "./src/render/flagSim.ts";`,
-      `export { CharacterBatch, PART, newPose, NUMERIC_POSE_KEYS } from "./src/npc/rig.ts";`,
+      `export { CharacterBatch, newPose, NUMERIC_POSE_KEYS } from "./src/npc/rig.ts";`,
       `export * from "./src/npc/skeleton.ts";`,
       `export { limbTip } from "./src/combat/hit.ts";`,
       `export { makeLook } from "./src/npc/look.ts";`,
@@ -22,6 +24,7 @@ const out = await build({
 });
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, location: { search: "", hash: "", href: "http://x/" } });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBody(M);
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -37,10 +40,10 @@ for (const k of M.NUMERIC_POSE_KEYS)
 
 const drawn = [];
 const batch = new M.CharacterBatch(2, "t");
-const put = batch.put.bind(batch);
-batch.put = (part, m, ...rest) => {
-  if (part === M.PART.Glove) drawn.push(m.clone());
-  put(part, m, ...rest);
+const set = batch.body.set.bind(batch.body);
+batch.body.set = (bone, m, ...rest) => {
+  if (M.BONE.foreArm.includes(bone)) drawn[M.BONE.foreArm.indexOf(bone)] = m.clone();
+  set(bone, m, ...rest);
 };
 batch.begin();
 batch.add(12, 3, -7, 0.8, pose, look, 0);
@@ -49,16 +52,16 @@ batch.end();
 const body = M.newBodyFrame();
 const arm = M.newArmFrame();
 const apart = (m, n) => Math.max(...m.elements.map((e, i) => Math.abs(e - n.elements[i])));
-M.placeFigure(body, 12, 3, -7, 0.8, pose, look);
+const motion = M.placeFigure(body, 12, 3, -7, 0.8, pose, look);
 for (const [i, left] of [true, false].entries()) {
-  M.placeArm(arm, body.torso, pose, left, look.bulk);
+  M.placeArm(arm, body.torso, motion.pose, left, look.bulk, motion);
   ok(apart(arm.fore, drawn[i]) < 1e-6, `the ${left ? "left" : "right"} hand used by held items is the drawn hand, with the whole body turned and shifted`);
 }
 
-pose.rootYaw = pose.rootX = pose.rootZ = 0;
-M.placeFigure(body, 12, 3, -7, 0.8, pose, { scale: 1.07 });
-M.placeArm(arm, body.torso, pose, false, 1);
+const level = { ...pose, rootYaw: 0, rootX: 0, rootZ: 0 };
+M.placeFigure(body, 12, 3, -7, 0.8, level, { scale: 1.07 });
+M.placeArm(arm, body.torso, level, false, 1);
 const hand = new M.Vector3(0, -M.FARM - 0.04, 0).applyMatrix4(arm.fore);
-ok(M.limbTip(new M.Vector3(), pose, 12, 3, -7, 0.8, "handR", 1.07, 1).distanceTo(hand) < 1e-6, "a punch lands from the hand of the same skeleton");
+ok(M.limbTip(new M.Vector3(), level, 12, 3, -7, 0.8, "handR", 1.07, 1).distanceTo(hand) < 1e-6, "a punch lands from the hand of the same skeleton");
 
 process.exit(failed ? 1 : 0);

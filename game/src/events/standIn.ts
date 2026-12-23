@@ -51,6 +51,11 @@ export class StandIn {
     this.o = { ...this.o, pose };
   };
 
+  get look(): Look {
+    const { key, outfit, tweak } = this.o;
+    return this.actors.get(key, outfit, "tourist", tweak).look;
+  }
+
   /** Somebody else takes this place. */
   recast(key: string, tweak: StandInOpts["tweak"]): void {
     this.actors.remove(this.o.key);

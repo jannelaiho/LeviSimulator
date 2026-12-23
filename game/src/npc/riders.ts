@@ -21,6 +21,23 @@ interface CarrierSet {
   own: (Look[] | null)[];
 }
 
+/** One seat of an emptied chair, for a rider somebody else draws. */
+export interface TakenSeat {
+  x: number;
+  y: number;
+  z: number;
+  /** the way the lift goes */
+  yaw: number;
+  /** the rider goes on up as one of the lift's own */
+  giveBack(look: Look): void;
+}
+
+const SEAT_Y = -2.52;
+const SEAT_Z = -0.02;
+const NEXT_CHAIR_M = 5;
+const BESIDE_LINE_M = 8;
+const BEHIND_COST = 4;
+
 interface Dismount {
   x: number;
   y: number;
@@ -153,7 +170,7 @@ export class LiftRiders {
           for (let k = 0; k < riders; k++) {
             const look = set.own[i]?.[k] ?? this.looks[(i * 7 + k * 13) % LOOKS];
             const sx = chairSeatOffset(k, riders);
-            seat.set(sx, -2.52, -0.02).applyMatrix4(m);
+            seat.set(sx, SEAT_Y, SEAT_Z).applyMatrix4(m);
             const lod = lodFor(c, seat.x, seat.y - 1, seat.z, FAR);
             if (lod < 0) continue;
             seatedPose(pose, c.time, i * 3.1 + k, true);
@@ -185,6 +202,43 @@ export class LiftRiders {
     this.renderDismounts(c);
     this.drawn += this.boarding?.drawn ?? 0;
     this.primed = true;
+  }
+
+  /** Empties the next chair up the line from x, z (fx, fz is the way up), or the last one behind when none is ahead. */
+  takeSeat(x: number, z: number, fx: number, fz: number, reach: number): TakenSeat | null {
+    let best: CarrierSet | null = null;
+    let at = -1;
+    let cost = reach;
+    for (const set of this.sets) {
+      if (set.kind !== "chair") continue;
+      const a = set.mesh.instanceMatrix.array;
+      const up = set.mesh.userData.up as Uint8Array | undefined;
+      for (let i = 0; i < set.mesh.count; i++) {
+        if (up && up[i] !== 1) continue;
+        const dx = a[i * 16 + 12] - x;
+        const dz = a[i * 16 + 14] - z;
+        const along = dx * fx + dz * fz;
+        if (Math.abs(dx * fz - dz * fx) > BESIDE_LINE_M || Math.abs(along) < NEXT_CHAIR_M) continue;
+        const c = along > 0 ? along : -along * BEHIND_COST;
+        if (c < cost) [best, at, cost] = [set, i, c];
+      }
+    }
+    if (!best) return null;
+    const { mesh, load, own } = best;
+    load[at] = 0;
+    own[at] = null;
+    m.fromArray(mesh.instanceMatrix.array, at * 16);
+    seat.set(chairSeatOffset(0, 1), SEAT_Y, SEAT_Z).applyMatrix4(m);
+    return {
+      x: seat.x,
+      y: seat.y,
+      z: seat.z,
+      yaw: Math.atan2(m.elements[8], m.elements[10]),
+      giveBack(look) {
+        load[at] = 1;
+        own[at] = [look];
+      },
+    };
   }
 
   private remember(set: CarrierSet, a: Float32Array, i: number): void {

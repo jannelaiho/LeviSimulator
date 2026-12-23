@@ -7,10 +7,11 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { hash01 } from "../npc/rng";
 import type { SimState } from "../sim";
 import { LIFTSTOP_QID, validLiftStop } from "./proto";
-import { AHEAD_M, HOLD_S, MIN_GAP_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, onLine, stallAt, stalls, talk, tip } from "./rules";
+import { HOLD_S, MIN_GAP_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, onLine, stallAt, stalls, talk, tip } from "./rules";
 import { LiftStops } from "./stops";
 import { person } from "../airporterrands/tourist";
-import { seatedChair } from "../world/liftShapes";
+import type { StandIn } from "../events/standIn";
+import type { TakenSeat } from "../npc/riders";
 import { crashPose, seatedPose } from "../npc/anim";
 import type { Pose } from "../npc/rig";
 
@@ -29,27 +30,19 @@ const STATION_M = 20;
 const BESIDE_M = 60;
 const SAME_LINE_M = 10;
 const CHAIR_AHEAD_M = 10;
+const REACH_M = 60;
 const SEAT_DROP = 0.85;
 
 type StallSt = ReturnType<typeof createState>;
 
-function buildRider(ctx: AppContext): THREE.Group {
-  const { at, act } = person(ctx, "lift:rider", undefined, "ski");
-  act((pose, a, t) => {
-    const falling = at.rotation.x > 0;
+function buildRider(ctx: AppContext): StandIn {
+  const rider = person(ctx, "lift:rider", undefined, "ski");
+  rider.act((pose, a, t) => {
+    const falling = rider.at.rotation.x > 0;
     if (falling) crashPose(pose, 0, t, 1);
     else hangOn(pose, t, a.seed);
   });
-  return at;
-}
-
-function buildChair(ctx: AppContext): THREE.Object3D {
-  const chair = seatedChair();
-  chair.name = "liftstall-chair";
-  chair.visible = false;
-  ctx.scene.add(chair);
-  ctx.onDispose(() => ctx.scene.remove(chair));
-  return chair;
+  return rider;
 }
 
 function hangOn(pose: Pose, t: number, seed: number): void {
@@ -63,7 +56,6 @@ function hangOn(pose: Pose, t: number, seed: number): void {
 
 function createState(ctx: AppContext) {
   const rider = buildRider(ctx);
-  const chair = buildChair(ctx);
   return {
     ctx,
     net: ctx.get("net"),
@@ -76,7 +68,7 @@ function createState(ctx: AppContext) {
     sayDone: null as string | null,
     hanging: null as string | null,
     rider,
-    chair,
+    seat: null as TakenSeat | null,
     active: false,
     panic: 0,
     clock: 0,
@@ -86,7 +78,6 @@ function createState(ctx: AppContext) {
     forced: false,
     lastState: null as SimState | null,
     at: new THREE.Vector3(),
-    spot: { x: 0, y: 0, z: 0, yaw: 0 },
     fallY: 0,
     fallV: 0,
     fallT: 0,
@@ -94,25 +85,25 @@ function createState(ctx: AppContext) {
   };
 }
 
-function riderSpot(st: StallSt, s: SimState, ahead: number): typeof st.spot | null {
-  const path = s.player.liftId ? st.ctx.simWorld.liftPath(s.player.liftId) : null;
-  if (!path) return null;
-  const d = Math.min(path.total - 1, s.player.liftS + ahead);
+/** Sits the rider in one of the lift's own chairs, near the player. */
+function sitDown(st: StallSt, lift: string): void {
+  const path = st.ctx.simWorld.liftPath(lift);
+  const p = st.ctx.state().player;
+  if (!path) return;
   let i = 0;
-  while (i < path.points.length - 2 && path.cum[i + 1] < d) i++;
-  const a = path.points[i];
-  const b = path.points[i + 1];
-  const len = path.cum[i + 1] - path.cum[i] || 1;
-  const f = Math.min(1, Math.max(0, (d - path.cum[i]) / len));
-  st.spot.x = a.x + (b.x - a.x) * f;
-  st.spot.y = a.y + (b.y - a.y) * f - 2.5;
-  st.spot.z = a.z + (b.z - a.z) * f;
-  st.spot.yaw = Math.atan2(b.x - a.x, b.z - a.z);
-  return st.spot;
+  while (i < path.points.length - 2 && path.cum[i + 1] < p.liftS) i++;
+  const dx = path.points[i + 1].x - path.points[i].x;
+  const dz = path.points[i + 1].z - path.points[i].z;
+  const d = Math.hypot(dx, dz) || 1;
+  st.seat = st.ctx.npcs.riders.takeSeat(p.x, p.z, dx / d, dz / d, REACH_M);
+  if (!st.seat) return;
+  st.rider.at.position.set(st.seat.x, st.seat.y, st.seat.z);
+  st.rider.at.rotation.set(0, st.seat.yaw, 0);
+  st.rider.at.visible = true;
 }
 
 function riderSound(st: StallSt, name: string, gain: number, pitch: number): void {
-  const p = st.rider.position;
+  const p = st.rider.at.position;
   audio.playOutdoors(name, p.x, p.y + 0.9, p.z, { gain, pitch });
 }
 
@@ -123,11 +114,15 @@ function jolt(p: SimState["player"]): void {
 
 function endEncounter(st: StallSt, bail = false) {
   st.active = false;
-  if (bail && st.rider.visible) {
+  if (bail && st.rider.at.visible) {
     st.fallT = 5;
     st.fallV = 0;
-    st.fallY = st.rider.position.y;
-  } else st.rider.visible = false;
+    st.fallY = st.rider.at.position.y;
+  } else {
+    if (st.rider.at.visible) st.seat?.giveBack(st.rider.look);
+    st.rider.at.visible = false;
+  }
+  st.seat = null;
 }
 
 function sinceSeen(st: StallSt): number {
@@ -187,6 +182,7 @@ function hang(st: StallSt, s: SimState, lift: string): void {
   st.panic = START_PANIC;
   st.lastTalk = st.clock - MIN_GAP_S;
   st.moan = 6;
+  sitDown(st, lift);
   st.ctx.toast(LINES.stop, "info");
 }
 
@@ -232,7 +228,7 @@ function installFrame(st: StallSt): void {
       st.sayDone = null;
       st.stops.clear();
       st.toldStop = toldStops();
-      st.rider.visible = false;
+      st.rider.at.visible = false;
     }
     const p = s.player;
     const riding = p.mode === "lift" ? p.liftId : null;
@@ -245,18 +241,17 @@ function installFrame(st: StallSt): void {
     tellOthers(st, riding, passed);
     if (f.paused || !f.playing) return;
     st.clock += f.dt;
-    st.chair.visible = st.rider.visible;
     if (st.fallT > 0 && !st.active) {
       st.fallT -= f.dt;
-      const ground = st.ctx.world.heightAt(st.rider.position.x, st.rider.position.z) + 0.25;
+      const ground = st.ctx.world.heightAt(st.rider.at.position.x, st.rider.at.position.z) + 0.25;
       if (st.fallY > ground) {
         st.fallV += 9.8 * f.dt;
         st.fallY = Math.max(ground, st.fallY - st.fallV * f.dt);
-        st.rider.rotation.x = Math.min(1.4, st.rider.rotation.x + f.dt * 2);
-        if (st.fallY <= ground) audio.playOutdoors("land", st.rider.position.x, ground, st.rider.position.z);
+        st.rider.at.rotation.x = Math.min(1.4, st.rider.at.rotation.x + f.dt * 2);
+        if (st.fallY <= ground) audio.playOutdoors("land", st.rider.at.position.x, ground, st.rider.at.position.z);
       }
-      st.rider.position.y = st.fallY;
-      if (st.fallT <= 0) st.rider.visible = false;
+      st.rider.at.position.y = st.fallY;
+      if (st.fallT <= 0) st.rider.at.visible = false;
     }
     if (st.hanging && riding !== st.hanging) st.hanging = null;
     if (riding && stopped && !st.hanging) hang(st, s, riding);
@@ -274,19 +269,12 @@ function installFrame(st: StallSt): void {
       return;
     }
     st.panic = Math.min(100, st.panic + PANIC_PER_S * f.dt);
-    const sp = riderSpot(st, s, AHEAD_M);
-    if (sp) {
-      st.rider.visible = true;
-      const shake = (st.panic / 100) * 0.12;
-      st.rider.position.set(st.spot.x, st.spot.y, st.spot.z);
-      st.rider.rotation.set(0, st.spot.yaw, 0);
-      st.chair.position.copy(st.rider.position);
-      st.chair.rotation.set(0, st.spot.yaw + Math.PI, Math.sin(st.clock * 9) * shake);
+    if (st.seat) {
       if (st.sway.tick(f.dt)) riderSound(st, "creak", 0.7, 1.2);
       if ((st.moan -= f.dt) <= 0) {
         riderSound(st, "groan", 0.5, 1.4);
         st.moan = 9 + Math.random() * 5;
-        st.ctx.npcs.bubbles.say(LINES.moan[Math.floor(Math.random() * LINES.moan.length)], st.at.set(st.spot.x, st.spot.y + 2.2, st.spot.z), { who: "Rider" });
+        st.ctx.npcs.bubbles.say(LINES.moan[Math.floor(Math.random() * LINES.moan.length)], st.at.set(st.seat.x, st.seat.y + 1.2, st.seat.z), { who: "Rider" });
       }
     }
     if (st.panic >= 100) {
@@ -324,11 +312,8 @@ function installTalk(st: StallSt): void {
         const before = st.panic;
         st.panic = talk(st.panic, since);
         if (st.panic > before) riderSound(st, "groan", 0.7, 1.6);
-        const sp = riderSpot(st, s, AHEAD_M);
-        if (sp) {
-          const line = st.panic > before ? LINES.rush : LINES.talk[Math.floor(Math.random() * LINES.talk.length)];
-          st.ctx.npcs.bubbles.say(line, st.at.set(sp.x, sp.y + 2.2, sp.z), { who: "You" });
-        }
+        const line = st.panic > before ? LINES.rush : LINES.talk[Math.floor(Math.random() * LINES.talk.length)];
+        st.ctx.npcs.bubbles.say(line, st.at.set(s.player.x, s.player.y + 1.6, s.player.z), { who: "You" });
         if (st.panic < 20 && before >= 20) st.ctx.toast(LINES.calmed, "info");
       },
     }),

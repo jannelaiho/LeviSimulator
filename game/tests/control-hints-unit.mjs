@@ -61,6 +61,11 @@ check(
   "Q tap and hold actions become side-guide rows",
 );
 check(
+  JSON.stringify(actionHintRows("<b>Hold Q</b>: throw it · <b>C</b>: Skis on · <b>Hold C</b>: stash skis in the rack", "Q").map((r) => r.key)) ===
+    JSON.stringify(["Hold Q", "C", "Hold C"]),
+  "each key gets a row of its own",
+);
+check(
   JSON.stringify(actionHintRows("<b>E</b>/<b>WASD</b>: Stand up", "E")) === JSON.stringify([{ key: "E / WASD", label: "Stand up" }]),
   "compound E bindings remain intact in the side guide",
 );

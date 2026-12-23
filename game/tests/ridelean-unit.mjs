@@ -93,7 +93,7 @@ for (const [slope, tilt] of Object.entries(SLOPES)) {
     let worst = 0;
     for (const scale of [0.9, 1, 1.1]) {
       const pose = g.newPose();
-      if (kind === "snowmobile") g.sledRidePose(pose, { role: 0, scale, bulk: 1, speed: 0, steer: 0, time: 1 });
+      if (kind === "snowmobile") g.sledRidePose(pose, 1, 0, 0, scale, 0);
       else if (kind === "kicksled") g.kickSledPose(pose, 0, 1, scale, 1);
       else g.carRidePose(pose, 1, 0, 0, scale, kind, 1);
       const figure = new Object3D();
@@ -107,7 +107,7 @@ for (const [slope, tilt] of Object.entries(SLOPES)) {
     ok(worst < 0.03, `own screen, ${kind}, ${slope}: hands within ${cm(worst)} of the ${seatUp === undefined ? "grips" : "wheel"}`);
   }
   const pose = g.newPose();
-  g.sledRidePose(pose, { role: 1, scale: 1, bulk: 1, speed: 0, steer: 0, time: 1 });
+  g.sledRidePose(pose, 1, 0, 1, 1, 0);
   const figure = new Object3D();
   g.seatFigure(figure, { ...car, kind: "snowmobile" }, 1, 0.7);
   figure.updateMatrixWorld();

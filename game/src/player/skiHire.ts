@@ -1052,7 +1052,7 @@ export class SkiHire {
       const y = w.heightAt(x, z);
       const lod = lodFor(c, x, y, z);
       if (lod < 0) return;
-      sledRidePose(this.riderPose, { role: 0, scale: look.scale, bulk: look.bulk, speed, steer: 0, time: c.time, seed: 3 });
+      sledRidePose(this.riderPose, c.time, 3, 0, look.scale, speed, 0, look.bulk);
       COURIER_SLED.x = x;
       COURIER_SLED.y = y;
       COURIER_SLED.z = z;

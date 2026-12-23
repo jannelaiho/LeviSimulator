@@ -26,8 +26,6 @@ export class PopupsGlue {
   readonly wallet = new THREE.Group();
   private readonly spark = sparkle();
   private live: Happening | null = null;
-  forceCut: number | null = null;
-  private forcedWallet: Happening | null = null;
   private readonly claim = new Claim(CLAIMED_KEY);
 
   constructor(
@@ -46,9 +44,9 @@ export class PopupsGlue {
 
   update(time: number, clock: number): void {
     const cut = this.o.active(time, "blackout");
-    power.cut = this.forceCut ?? (cut ? blackoutLevel(cut, time) : 0);
+    power.cut = cut ? blackoutLevel(cut, time) : 0;
 
-    const h = this.forcedWallet ?? this.o.active(time, "wallet");
+    const h = this.o.active(time, "wallet");
     this.live = h && !this.claim.has(h.id) ? h : null;
     this.wallet.visible = !!this.live;
     if (!this.live) return;
@@ -56,24 +54,6 @@ export class PopupsGlue {
     this.wallet.position.set(this.live.x, Number.isFinite(g) ? g : 0, this.live.z);
     this.wallet.rotation.y = this.live.start * 0.37;
     (this.spark.material as THREE.SpriteMaterial).opacity = 0.35 + 0.35 * Math.sin(clock * 3);
-  }
-
-  spawnWallet(x: number, z: number): void {
-    this.claim.forget();
-    this.forcedWallet = {
-      id: "debug:wallet",
-      kind: "wallet",
-      icon: "",
-      title: "",
-      place: "",
-      blurb: "",
-      x,
-      z,
-      start: 0,
-      end: 1e9,
-      announce: -1,
-      surprise: true,
-    };
   }
 
   canPick(px: number, pz: number): boolean {
@@ -84,7 +64,6 @@ export class PopupsGlue {
     const h = this.live;
     if (!h) return null;
     this.claim.set(h.id);
-    this.forcedWallet = null;
     this.live = null;
     this.wallet.visible = false;
     return { eur: walletReward(h), owner: walletOwner(h) };

@@ -211,10 +211,6 @@ export class ReindeerRide {
     return !!this.ride;
   }
 
-  setGait(g: number | null): void {
-    this.touchGait = g === null || !Number.isFinite(g) ? null : clamp(Math.round(g), 0, 3);
-  }
-
   gaitState(): { mounted: boolean; v: number; gait: "stand" | "walk" | "trot" | "gallop" | "back"; stam: number; held: number | null; bucking: boolean } {
     const r = this.ride;
     const v = r ? r.v : 0;
@@ -1296,9 +1292,5 @@ export class ReindeerRide {
       stats: this.stats,
       ...(r ? { x: r.x, z: r.z, yaw: r.yaw, v: r.v, stam: r.stam, temper: r.temper, buckT: r.buckT, herded: r.herded, dist: r.dist, ds: r.ds } : {}),
     };
-  }
-
-  forceBuck(): void {
-    if (this.ride) this.startBuck(this.ride);
   }
 }

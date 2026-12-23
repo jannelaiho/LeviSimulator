@@ -7,7 +7,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { FOG_A, SUN_DISC } from "./atmosphere";
 import { capFog, distanceCull, restoreCull } from "./budget";
 import { beginLowGrade, endLowGrade, GRADE_GLSL } from "./lowGrade";
-import { quality, TIERS, type TierSpec } from "./quality";
+import { quality, type TierSpec } from "./quality";
 import { nightNow, weather } from "./weather";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, STYLE_SUN, stylePrefs } from "./style";
@@ -103,7 +103,6 @@ export class Graphics {
   private renderPass: RenderPass | null = null;
   bloom: SlimBloomPass | null = null;
   style: StylePass | null = null;
-  readonly styleDebug = { prefs: stylePrefs, tiers: TIERS };
   private grade: GradeKey = [0, [...NIGHT_KEY[1]], [...NIGHT_KEY[2]], 1.1, [...NIGHT_KEY[4]]];
   final: ShaderPass | null = null;
   private light: THREE.DirectionalLight | null = null;

@@ -545,10 +545,6 @@ export class Tracks {
     this.push(x, z, fx, fz, 0.09 * size, 0.2 * size, T.Posthole, false, 0.05 + 0.03 * size, 0.7, TIER[quality.tier].life, 0, 0);
   }
 
-  softAt(x: number, z: number): number {
-    return snowSoftness(x, z);
-  }
-
   get count(): number {
     return this.filled;
   }

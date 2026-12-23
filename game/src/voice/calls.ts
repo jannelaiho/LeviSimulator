@@ -215,21 +215,9 @@ export class CallManager {
     setInterval(() => this.tick(), 500);
   }
 
-  get videoFrames(): number {
-    return this.video?.frames ?? 0;
-  }
-
-  get hasVideo(): boolean {
-    return !!this.video;
-  }
-
   /** a call is on, or waits for a lost connection to come back */
   get going(): boolean {
     return this.st === "live" || this.st === "back";
-  }
-
-  get livePeer(): number {
-    return this.st === "live" ? this.peer : 0;
   }
 
   get livePeers(): ReadonlySet<number> {

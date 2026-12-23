@@ -69,10 +69,6 @@ export class L {
   solid(cx: number, cz: number, w: number, d: number): void {
     this.solids.push({ x0: cx - w / 2, z0: cz - d / 2, x1: cx + w / 2, z1: cz + d / 2 });
   }
-  solidYaw(cx: number, cz: number, w: number, d: number, yaw: number): void {
-    const q = Math.round(yaw / H_PI) & 1;
-    this.solid(cx, cz, q ? d : w, q ? w : d);
-  }
   prop(t: string, x: number, z: number, o: Partial<Prop> = {}): Prop {
     const p: Prop = { t, x, z, ...o };
     this.props.push(p);

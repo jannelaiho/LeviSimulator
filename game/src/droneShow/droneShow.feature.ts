@@ -45,6 +45,7 @@ declare module "../features/context" {
       phase: Phase | null;
       held: "whole" | "wreck" | null;
       rogue: [number, number, number];
+      sky: [number, number, number];
       time: number | null;
       force(): void;
       skip(t: number): void;
@@ -495,6 +496,9 @@ export default defineFeature("droneShow", {
       },
       get rogue() {
         return k.rogue;
+      },
+      get sky() {
+        return k.sky;
       },
       get collector() {
         return { x: k.collectorAt[0], z: k.collectorAt[1] };

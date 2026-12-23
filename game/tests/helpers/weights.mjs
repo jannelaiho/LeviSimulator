@@ -53,15 +53,27 @@ export const loose = (limits, counts) =>
 
 const n = (v) => v.toLocaleString("en-US");
 
+export function measured(name, { limits, counts, main }) {
+  const before = main ? `, on main ${n(main[name])}` : "";
+  return `${name.slice(0, name.lastIndexOf(":"))}: ${n(counts[name])} ${kindOf(name).says}, the limit is ${n(limits[name])}${before}`;
+}
+
 /** `text` is the limits file as it stands, one limit to a line. */
 export function explain(name, { limits, counts, main, text, file }) {
   const line = text.split("\n").findIndex((l) => l.trim().startsWith(`${JSON.stringify(name)}:`)) + 1;
-  const place = name.slice(0, name.lastIndexOf(":"));
-  const before = main ? `, on main ${n(main[name])}` : "";
   return [
-    `${place}: ${n(counts[name])} ${kindOf(name).says}, the limit is ${n(limits[name])}${before}`,
+    measured(name, { limits, counts, main }),
     `  if the game is worth it, line ${line} of ${file} becomes  ${JSON.stringify(name)}: ${limitFor(name, counts[name])},  and the pull request says why`,
   ].join("\n");
+}
+
+/** Why a count broke off, on one line: `late` says that the time ran out, `errors` are those of the page. Empty when neither explains it. */
+export function whyBroken({ errors, late }) {
+  const threw = errors.length ? `the game threw errors, so it cannot be weighed: ${[...new Set(errors)].slice(0, 5).join("; ")}` : "";
+  return [late, threw]
+    .filter(Boolean)
+    .join("; ")
+    .replace(/\s*\n\s*/g, " ");
 }
 
 export function table(limits, counts) {
@@ -72,7 +84,7 @@ export function table(limits, counts) {
 }
 
 const COUNTED =
-  /^(game\/(src|public)\/|game\/(index\.html|package-lock\.json|[^/]+\.ts)$|places\/levi\/|game\/tests\/weight-limits\.json$|game\/tests\/e2e\/weight\.mjs$|game\/tests\/helpers\/(weights|packed)\.mjs$|game\/tests\/e2e\/helpers\/(gpuHeld|seededPage|seededTrip|shaderWatch|softwareOnly|venueStop)\.mjs$)/;
+  /^(game\/(src|public)\/|game\/(index\.html|package-lock\.json|[^/]+\.ts)$|places\/levi\/|game\/tests\/weight-limits\.json$|game\/tests\/e2e\/weight\.mjs$|game\/tests\/helpers\/(weights|packed)\.mjs$|game\/tests\/e2e\/helpers\/(gpuHeld|holdDraws|seededPage|seededTrip|shaderWatch|softwareOnly|venueStop)\.mjs$)/;
 
 /** Whether a changed file can change a count. */
 export const canWeigh = (file) => COUNTED.test(file) && !/\.(md|html)$/.test(file.replace("game/index.html", ""));

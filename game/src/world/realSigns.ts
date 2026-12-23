@@ -2,6 +2,7 @@ import type { LiftData, PisteData, WorldFeatures } from "../types";
 import signs from "../../../places/levi/signs.json" with { type: "json" };
 import { runLabel } from "./runLabels";
 import type { SignLabels } from "./signs";
+import { WALKWAY_SIGN, walkways } from "./walkways";
 
 export interface DirTarget {
   text: string;
@@ -74,6 +75,7 @@ export function realSignLabels(f: WorldFeatures, village: [number, number]): Sig
     const [x0, z0] = r.points[0];
     for (const b of dirBoards(x0, z0, i)) dirs.push({ text: b.label, brown: b.brown });
   });
+  if (walkways(f).length) dirs.push({ text: WALKWAY_SIGN, brown: false });
   const pistes: SignLabels["pistes"] = [];
   const lifts: string[] = [];
   for (const l of f.lifts) {

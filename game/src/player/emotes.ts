@@ -386,6 +386,7 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   if (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE) return tourEmotePose(p, id, at);
   const def = emoteDef(id);
   if (!def) return 14;
+  if (p.skis === 2 || p.boardCarry) p.fistR = 0;
   switch (id) {
     case 1:
       return wavePose(p, at);

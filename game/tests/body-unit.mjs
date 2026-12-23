@@ -277,6 +277,9 @@ ok(
   }),
   "every punch, the guard and the stance between blows are made with fists",
 );
+const shoving = Object.assign(M.newPose(), { fistL: 1, fistR: 1 });
+M.movePose(shoving, "shove", 0.1);
+ok(shoving.fistL === 0 && shoving.fistR === 0, "a shove is made with open hands, also by somebody angry");
 const thrown = [M.newPose(), M.newPose()];
 M.throwPose(thrown[0], 0);
 M.throwPose(thrown[1], M.THROW_RELEASE);

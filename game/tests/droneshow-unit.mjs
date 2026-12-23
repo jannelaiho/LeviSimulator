@@ -48,6 +48,10 @@ for (let t = M.GLITCH_S; t < M.GLITCH_S + M.FALL_S; t += 0.5) {
 ok(mono, "it never climbs while falling");
 ok(M.payout("sell", false) > M.payout("return", false), "selling pays more than returning");
 ok(M.payout("sell", true) < M.payout("sell", false) && M.payout("return", true) < M.payout("return", false), "a wreck pays less than a whole drone");
+const DEG = 180 / Math.PI;
+const lowest = Math.atan((M.SHOW_ALT - M.SPAN * 0.8) / M.SHOW_OFF) * DEG;
+const highest = Math.atan((M.SHOW_ALT + M.SPAN * 0.8) / M.SHOW_OFF) * DEG;
+ok(lowest > 8 && highest < 30, "from the square the whole show is above the roofs and a small look up away");
 ok(M.LAND_MIN > M.TRIGGER_R && M.LAND_MAX > M.LAND_MIN, "the landing is further out than the trigger ring");
 ok(M.LINES.sold(100).includes("100") && M.LINES.returned(80).includes("80"), "the payout lines name the amount");
 
@@ -59,7 +63,7 @@ const { M: F } = await loadFeature(
   let mark = null;
   const show = { id: "620000:drone:0", kind: "drone", start: 1190, end: 1300 };
   const events = anything({
-    places: { square: [0, 0] },
+    places: { square: [0, 0], torch: { path: { total: 100, at: () => [-200, 0] } } },
     rules: { active: (t) => (t >= show.start && t < show.end ? show : null) },
     setErrand: (_owner, target, uninvited) => (mark = target && { ...target, uninvited }),
   });
@@ -89,7 +93,7 @@ const { M: F } = await loadFeature(
   let mark = null;
   const show = { id: "620001:drone:0", kind: "drone", start: 1190, end: 1300 };
   const events = anything({
-    places: { square: [0, 0] },
+    places: { square: [0, 0], torch: { path: { total: 100, at: () => [-200, 0] } } },
     rules: { active: (t) => (t < show.end ? show : null) },
     setErrand: (_owner, target) => (mark = target),
   });

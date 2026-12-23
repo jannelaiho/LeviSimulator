@@ -1,15 +1,36 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 
-/** A step's result as text. A picture, such as what lib.shot returns, becomes its size instead of a list of its bytes. */
-export const formatResult = (result) =>
+const PICTURES = [
+  ["png", [0x89, 0x50, 0x4e, 0x47]],
+  ["jpg", [0xff, 0xd8, 0xff]],
+];
+
+/** A step's result as text. A picture, such as what lib.shot returns, goes to `save(bytes, extension)`, which answers with its file; other bytes become their size. */
+export const formatResult = (result, save) =>
   JSON.stringify(
     result ?? "done",
     function (key, value) {
       const raw = this[key]; // a Buffer's toJSON has already run on `value`
-      return ArrayBuffer.isView(raw) || raw instanceof ArrayBuffer ? `[picture, ${Math.round(raw.byteLength / 1024)} kB]` : value;
+      if (!ArrayBuffer.isView(raw) && !(raw instanceof ArrayBuffer)) return value;
+      const bytes = ArrayBuffer.isView(raw) ? Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength) : Buffer.from(raw);
+      const size = `${Math.round(bytes.length / 1024)} kB`;
+      const kind = PICTURES.find(([, magic]) => magic.every((b, i) => bytes[i] === b))?.[0];
+      return kind ? `[picture, ${size}: ${save(bytes, kind)}]` : `[bytes, ${size}]`;
     },
     1,
   );
+
+/** Saves the pictures of one step as `<name>-<n>.<extension>` in `dir`. */
+export function pictureSaver(dir, name) {
+  let n = 0;
+  return (bytes, extension) => {
+    const file = path.join(dir, `${name}-${++n}.${extension}`);
+    writeFileSync(file, bytes);
+    return file;
+  };
+}
 
 /** The console warnings and errors of the pages that carry an Error, each text once, since the last `take`. */
 export function pageFaults() {
@@ -51,8 +72,9 @@ export function stepLimit(ms) {
 /**
  * Runs steps and reports each under its name. From here on an error that no one awaited goes into the report of the step
  * that caused it, also when that has ended, and does not end the process. `warn` gives a line to add after the step, or null.
+ * The pictures a step returns are saved in `dir`.
  */
-export function stepRunner(report) {
+export function stepRunner(report, dir) {
   const running = new AsyncLocalStorage();
   const latest = new Map();
   let last = null;
@@ -76,7 +98,7 @@ export function stepRunner(report) {
     latest.set(name, step);
     step.result = await running.run(step, async () => {
       try {
-        return formatResult(await work());
+        return formatResult(await work(), pictureSaver(dir, name));
       } catch (e) {
         return `ERROR ${e?.stack ?? e}`;
       }

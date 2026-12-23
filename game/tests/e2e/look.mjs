@@ -7,6 +7,7 @@ import { findLoneTree, holdCamera, readTree, TREE_KINDS } from "./helpers/loneTr
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
 import { enterSeeded, readSeed, SEED_STEP_MS, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
+import { doorFadeOver, enterVenue, leaveVenue } from "./helpers/venueStop.mjs";
 import {
   debugQuery,
   GPU_ARGS,
@@ -349,28 +350,6 @@ async function profileFrames(page, ctx, stop, target) {
   };
 }
 
-async function leaveVenue(page) {
-  if (!(await page.evaluate(() => !!window.__levi.state.interior))) return true;
-  await page.evaluate(() => window.__levi.commands.push({ type: "leave" }));
-  return untilTrue(page, () => !window.__levi.state.interior, null, 10000);
-}
-
-// the game gives up on a door after 450 ms, which one slow software-WebGL frame can use up, so a shut door gets a second try
-async function enterVenue(page, where) {
-  const [id, point = ""] = where.split(":");
-  let result;
-  for (let i = 0; i < 2; i++) {
-    result = await page.evaluate(([id, point]) => (window.__seed?.during ?? ((p) => p))(window.__levi.setup.interior(id, point)), [id, point]);
-    if (result === true || !/door would not open/.test(result)) break;
-  }
-  return result;
-}
-
-// the picture would show the black fade of a door instead of the world
-async function doorFadeOver(page) {
-  if (!(await untilTrue(page, () => !window.__levi.interiors.busy, null, 10000))) throw new Error("a door's black fade never ended");
-}
-
 const PUSHED_OUT_M = 40;
 
 async function goToTree(page, stop, target) {
@@ -637,7 +616,7 @@ try {
   for (const stop of stops) {
     const target = { x: 0, z: 0 };
     watch.at(`going to ${stop.where}`);
-    if (!(await leaveVenue(page))) throw new Error(`could not leave the venue before ${stop.where}`);
+    if (!(await leaveVenue(page, untilTrue))) throw new Error(`could not leave the venue before ${stop.where}`);
     let tree = null;
     await page.evaluate(`(${holdCamera})(window.__levi, null)`);
     if (stop.tree) tree = await goToTree(page, stop, target);
@@ -650,7 +629,7 @@ try {
       }
       Object.assign(target, await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z })));
     } else await goOutdoors(page, stop, target);
-    await doorFadeOver(page);
+    await doorFadeOver(page, untilTrue);
     if (!tree) await aimCamera(page, stop, home);
     let line;
     for (const picture of pictures) {

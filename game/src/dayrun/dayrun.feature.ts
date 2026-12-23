@@ -1,6 +1,5 @@
 import { dayOf } from "../daily/clock";
 import { defineFeature, type AppContext, type FrameInfo } from "../features/context";
-import { DAY_RUN_ENABLED } from "../flags";
 import { flagsOf, GhostBodies, leanOf } from "../ghost/bodies";
 import { buildCourse, fmtTime, ghostAt, ghostSpeed, ghostTimeAt, project, Recorder, START_R, type Hit, type Run } from "../ghost/model";
 import { packRun, unpackRun } from "../ghost/proto";
@@ -518,25 +517,22 @@ function dayCourses(ctx: AppContext): Map<string, RaceCourse> {
   return out;
 }
 
-export default defineFeature(
-  "dayrun",
-  DAY_RUN_ENABLED && {
-    after: ["profiles", "scores", "events", "race", "ghost"],
-    mount(ctx) {
-      const style = document.createElement("style");
-      style.textContent = CARD_CSS;
-      document.head.append(style);
-      const run = new DayRun(ctx, dayCourses(ctx));
-      const offs = run.actions();
-      offs.push(addTodayLine({ id: "dayrun", order: 10, text: () => run.line() }));
-      ctx.onFrame("afterNpcs", (f) => run.frame(f));
-      ctx.debug("dayrun", { get: () => run.debug(), today: () => run.today(), showResult: () => run.showResult() });
-      ctx.onDispose(() => {
-        for (const off of offs) off();
-        run.dispose();
-        style.remove();
-      });
-      return { busy: () => run.phase !== "idle", today: () => run.today(), ran: (who, day) => run.ran(who, day), showResult: () => run.showResult() };
-    },
+export default defineFeature("dayrun", {
+  after: ["profiles", "scores", "events", "race", "ghost"],
+  mount(ctx) {
+    const style = document.createElement("style");
+    style.textContent = CARD_CSS;
+    document.head.append(style);
+    const run = new DayRun(ctx, dayCourses(ctx));
+    const offs = run.actions();
+    offs.push(addTodayLine({ id: "dayrun", order: 10, text: () => run.line() }));
+    ctx.onFrame("afterNpcs", (f) => run.frame(f));
+    ctx.debug("dayrun", { get: () => run.debug(), today: () => run.today(), showResult: () => run.showResult() });
+    ctx.onDispose(() => {
+      for (const off of offs) off();
+      run.dispose();
+      style.remove();
+    });
+    return { busy: () => run.phase !== "idle", today: () => run.today(), ran: (who, day) => run.ran(who, day), showResult: () => run.showResult() };
   },
-);
+});

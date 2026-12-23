@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
 
@@ -103,6 +104,8 @@ export function flagsOverride(): Plugin {
       flagsFile = path.resolve(config.root, "src/flags.ts");
       serve = config.command === "serve";
       log = (msg) => config.logger.info(msg);
+      // With no flag imported anywhere, `transform` never runs, and an unknown name would pass unnoticed.
+      if (envList) transformFlags(readFileSync(flagsFile, "utf8"), serve, envList);
     },
     transform(code, id) {
       if (id.split("?")[0] !== flagsFile) return null;

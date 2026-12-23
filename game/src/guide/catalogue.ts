@@ -8,7 +8,6 @@ import { xcNet } from "../sim/xcTrack";
 import { T as SLED_HILL } from "../sledhill/site";
 import { SKIS_KEY } from "../sim/keyNames";
 import { BUY_PRICE, RENT_NIGHTS, RENT_PRICE } from "../cabins/catalogue";
-import { DAY_RUN_ENABLED } from "../flags";
 import { season } from "../season";
 import { lightNight } from "../season/evening";
 import { FARE, FLY_FARE } from "../heli/fares";
@@ -242,7 +241,6 @@ export const ENTRIES: GuideEntry[] = [
     pitch: "One course, one odd rule, one try that counts.",
     when: "New course at midnight, Finnish time",
     how: "E at the start, standing still on your skis · on a kick sled: hold E",
-    on: DAY_RUN_ENABLED,
     daily: true,
     at: (c) => c.dayRun(),
     done: (c) => !!c.dayRun()?.result,

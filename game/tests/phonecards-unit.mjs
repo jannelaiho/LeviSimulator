@@ -31,7 +31,8 @@ const ok = (c, m) => {
 
 globalThis.addEventListener = () => {};
 globalThis.window = globalThis;
-const fakeCard = () => ({ addEventListener() {}, replaceChildren() {}, classList: { add() {}, remove() {} } });
+const fakeCard = () => ({ addEventListener() {}, replaceChildren: () => emptied++, classList: { toggle() {} } });
+let emptied = 0;
 const { popCard, askedCardOpen, closePopCard } = await load(`export * from "./src/ui/popCard.ts";`);
 
 const a = popCard(fakeCard(), 5);
@@ -46,5 +47,19 @@ b.show(false);
 a.show(true);
 ok(a.isOpen() && !b.isOpen() && !askedCardOpen(), "a card that replaces it by itself gives them back too");
 closePopCard();
+
+await new Promise((r) => setTimeout(r, 300));
+emptied = 0;
+const c = fakeCard();
+const last = popCard(c, 5);
+last.show(false);
+last.hide();
+ok(emptied === 0 && c.inert, "a closed card keeps its text while it leaves, and takes no more presses");
+last.show(false);
+await new Promise((r) => setTimeout(r, 300));
+ok(emptied === 0 && !c.inert, "one that is opened again on its way out keeps its text");
+last.hide();
+await new Promise((r) => setTimeout(r, 300));
+ok(emptied === 1, "a card that has left is emptied");
 
 process.exit(failed ? 1 : 0);

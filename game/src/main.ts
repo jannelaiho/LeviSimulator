@@ -1,5 +1,6 @@
 import { markWorldLoaded } from "./telemetry/errorsEarly";
 import "./ui/style.css";
+import "./ui/motion.css";
 import { debugAction, debugTargets } from "./player/actions";
 import { takeCarryOn, takeStyleNotice } from "./art/styles";
 import { frameCap } from "./render/frameCap";

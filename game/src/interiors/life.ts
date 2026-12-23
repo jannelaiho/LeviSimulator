@@ -2,7 +2,7 @@ import { wx } from "../weather/state";
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, NUMERIC_POSE_KEYS, type BlendPose, type Look, type Pose } from "../npc/rig";
 import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "../npc/skeleton";
-import { benchLegs, SEAT_FRONT } from "../player/sit";
+import { benchLegs, SEAT_FRONT, SEAT_HIP } from "../player/sit";
 import { SEAT_H_MAX } from "../world/seats";
 import { clearHeld } from "../hands/pose";
 import { roomBusy } from "../hands/timing";
@@ -304,8 +304,9 @@ function saunaPose(p: Pose, t: number, seed: number, stoop: number, way: number)
   p.headYaw *= 0.5;
   if (way === BENT) {
     p.torsoPitch = 0.75 - stoop + breath;
-    p.shL = 1.12 + breath;
-    p.shR = 1.16 + breath;
+    const kneesLower = (SEAT_HIP - p.hipL) / 3;
+    p.shL = 1.12 + breath - kneesLower;
+    p.shR = 1.16 + breath - kneesLower;
     p.elbowL = 0.6;
     p.elbowR = 0.7;
     p.armOutL = p.armOutR = 0;
@@ -332,7 +333,7 @@ export function sitOn(p: Pose, t: number, seed: number, seat: Seat | null | unde
   const swayL = 0.5 + 0.5 * Math.sin(t * 0.9 + seed);
   const swayR = 0.5 + 0.5 * Math.sin(t * 0.9 + seed + 1.3);
   if (h <= SEAT_H_MAX) benchLegs(p, h, look.scale, swayL, swayR, room, SEAT_FRONT - forward);
-  else p.kneeL = p.kneeR = 1.71 + Math.max(0, look.scale - 1) * 1.4;
+  else p.kneeL = p.kneeR = 1.71 + (look.scale - 1) * (look.scale > 1 ? 1.4 : 0.5);
   const stoop = look.stoop ?? 0;
   if (seat?.lauteet !== undefined && !drink) saunaPose(p, t, seed, stoop, seat.lauteet);
   else {

@@ -37,7 +37,7 @@ interface Cand {
 
 export const HIP_ON_SEAT = 0.1;
 const ANKLE_H = HIP_H - THIGH - SHIN;
-const SEAT_HIP = 1.45;
+export const SEAT_HIP = 1.45;
 export const SEAT_FRONT = 0.27;
 export const THIGH_MIN = Math.atan2(SEAT_FRONT, HIP_ON_SEAT);
 const FEET_SWAY = 0.14;

@@ -61,7 +61,7 @@ const doubleSided = new M.THREE.MeshBasicMaterial({ side: M.THREE.DoubleSide });
 const each = (seats, see) => {
   for (const [i, seat] of seats.entries()) {
     if (seat.type === "bed") continue;
-    for (const scale of [0.9, 1, 1.1]) for (const t of [0, 2, 4]) for (const left of [true, false]) see(seat, i, scale, limbs(seat, i, scale, t, left));
+    for (const scale of [0.88, 0.9, 1, 1.1]) for (const t of [0, 2, 4]) for (const left of [true, false]) see(seat, i, scale, limbs(seat, i, scale, t, left));
   }
 };
 

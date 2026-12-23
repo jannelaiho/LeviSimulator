@@ -63,8 +63,7 @@ export class ScoreStore extends KeptJson<Data> {
         const o = e as Partial<Pb> | null;
         if (o && typeof o.v === "number" && Number.isFinite(o.v) && typeof o.d === "string" && typeof o.t === "number") pb[b] = { v: o.v, d: o.d, t: o.t };
       }
-    this.of(char).pb = pb;
-    this.flush(true);
+    this.bringIn(() => (this.of(char).pb = pb));
   }
 
   keepOnly(ids: readonly string[]): void {

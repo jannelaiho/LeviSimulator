@@ -36,6 +36,9 @@ const load = async (contents) => {
 const M = await load(`
   export { CharStore, packBody } from "./src/profiles/store";
   export { Profiles } from "./src/profiles";
+  export { AchStore } from "./src/achievements/store";
+  export { ScoreStore } from "./src/scores/store";
+  export { KeptJson, pageMemory } from "./src/profiles/keptJson";
   export { Achievements } from "./src/achievements";
   export { AchEngine, freshChar } from "./src/achievements/engine";
   export { newState } from "./src/sim/state";
@@ -627,6 +630,210 @@ for (const how of ["beforePlay", "restore"]) {
   other.playing = null;
   Object.defineProperty(navigator, "locks", { value: locks, configurable: true });
   ok(got.id === c.id && saves() === "99", "a browser that cannot tell its tabs apart still plays and restores");
+}
+
+const twoTabs = async () => {
+  disk.clear();
+  const tabs = [new M.CharStore()];
+  const c = tabs[0].create("Aino", look);
+  tabs[0].writeSave(c.id, `{"money":1}`);
+  tabs.push(new M.CharStore());
+  const taken = [];
+  tabs.forEach((t, i) => (t.onTaken = () => (taken.push(i), (t.playing = null))));
+  return { a: tabs[0], b: tabs[1], id: c.id, taken };
+};
+const money = (id) => JSON.parse(disk.get(`levisim.char.${id}.save`)).money;
+
+{
+  const { a, b, id, taken } = await twoTabs();
+  a.onAsked = () => a.writeSave(id, `{"money":60}`);
+  a.playing = id;
+  await turn();
+  ok(!b.playedElsewhere(id), "a trip nobody saved since the page opened needs no new page");
+  const from = Date.now();
+  await b.askOtherTabs(id);
+  ok(
+    money(id) === 60 && taken.join() === "0" && Date.now() - from < 1000,
+    "the tab that plays saves once more, lets go, and the asking tab need not wait long",
+  );
+  ok(b.playedElsewhere(id), "and the asking page knows that what it remembers is old");
+  b.playing = id;
+  b.writeSave(id, `{"money":500}`);
+  ok(!a.writeSave(id, `{"money":61}`) && !a.isKept(id) && a.taken && money(id) === 500, "the first tab never saves over the second one");
+  ok(!b.taken && b.writeSave(id, `{"money":501}`), "the second one saves on");
+  b.playing = null;
+}
+
+for (const closed of [false, true]) {
+  const { a, b, id, taken } = await twoTabs();
+  const Line = globalThis.BroadcastChannel;
+  globalThis.BroadcastChannel = undefined;
+  a.playing = id;
+  globalThis.BroadcastChannel = Line;
+  await turn();
+  const from = Date.now();
+  await b.askOtherTabs(id);
+  const waited = Date.now() - from;
+  ok(waited > 1500 && waited < 3500, "a tab that does not answer keeps the player waiting two seconds at most");
+  b.playing = id;
+  b.writeSave(id, `{"money":500}`);
+  if (closed) b.playing = null;
+  ok(
+    !a.writeSave(id, `{"money":2}`) && money(id) === 500,
+    `a tab that wakes ${closed ? "after the other one closed" : "beside the other one"} leaves the newer trip alone`,
+  );
+  await turn();
+  ok(taken.join() === "0", "and stops playing, once");
+  b.playing = null;
+}
+
+{
+  const { a, b, id, taken } = await twoTabs();
+  const bertta = b.create("Bertta", look);
+  a.playing = id;
+  b.playing = bertta.id;
+  await turn();
+  ok(a.writeSave(id, `{"money":3}`) && b.writeSave(bertta.id, `{"money":4}`) && !taken.length, "two characters in two tabs do not disturb each other");
+  a.playing = b.playing = null;
+  await turn();
+  const from = Date.now();
+  await b.askOtherTabs(id);
+  ok(Date.now() - from < 1000, "with nobody else playing nobody waits");
+}
+
+{
+  const { a, b, id } = await twoTabs();
+  a.playing = id;
+  await turn();
+  full = true;
+  b.playing = id;
+  ok(!b.taken, "full storage does not shut the newer tab out");
+  full = false;
+  ok(b.writeSave(id, `{"money":7}`) && money(id) === 7, "and it saves as soon as there is room");
+  a.playing = b.playing = null;
+  await turn();
+  a.playing = id;
+  disk.clear();
+  ok(a.writeSave(id, `{"money":8}`) && !a.taken, "storage emptied by hand does not end the trip");
+  a.playing = null;
+}
+
+{
+  const page = (store, o) => {
+    const p = Object.create(M.Profiles.prototype);
+    Object.assign(p, { store, o, cloud: null, toldCodes: [], cameBack: false });
+    p.shareWithTabs();
+    return p;
+  };
+  const { a, b, id } = await twoTabs();
+  const seen = [];
+  const first = page(a, { lastSave: () => a.writeSave(id, `{"money":60}`), taken: (_id, name, saved) => seen.push(name, saved) });
+  a.playing = id;
+  await turn();
+  const opened = [];
+  const second = page(b, { openNewPage: (how, who) => opened.push(how, who) > 0 });
+  const stale = new M.KeptJson("notes", { old: true });
+  stale.touch();
+  ok(!b.outdated, "a title page nobody played past keeps its notes");
+  ok((await second.beforeStart("play")) && opened.join() === `play,${id}`, "Continue asks the other tab first, then loads the page again");
+  await turn();
+  ok(seen.join() === "Aino,true" && first.store.taken, "and the other tab says who is played elsewhere");
+  stale.flush(true);
+  ok(b.outdated && !disk.has("notes"), "the page that leaves for the new one does not write its old notes over the newer ones");
+  second.cameBack = true;
+  opened.length = 0;
+  ok(!(await second.beforeStart("play")) && !opened.length, "one new page is enough");
+  M.pageMemory.old = () => false;
+  M.pageMemory.writers.clear();
+}
+
+{
+  const { a, b, id } = await twoTabs();
+  const seen = [];
+  a.onAsked = () => false;
+  a.onTaken = (_id, saved) => (seen.push(saved), (a.playing = null));
+  a.playing = id;
+  await turn();
+  await b.askOtherTabs(id);
+  ok(seen.join() === "false", "a last save that did not fit is told");
+}
+
+{
+  const { a, b, id } = await twoTabs();
+  const seen = [];
+  a.onTaken = (_id, saved) => seen.push(saved);
+  a.playing = id;
+  a.onAsked = () => {
+    throw new Error("broken");
+  };
+  try {
+    a.handOver();
+  } catch {}
+  await turn();
+  ok(a.taken && seen.join() === "false", "a last save that breaks still lets the other tab have the character");
+  a.playing = null;
+
+  const [ach, pb] = [new M.AchStore(), new M.ScoreStore()];
+  const theirs = new M.AchStore();
+  theirs.put(id, { v: 1, mine: "theirs" });
+  M.pageMemory.old = () => b.outdated;
+  new M.CharStore().writeSave(id, `{"money":9}`);
+  ok(b.outdated, "a title page another tab played past is old");
+  ach.put("bertta", { v: 1, mine: "imported" });
+  pb.adoptPb("bertta", { run: { v: 5, d: "", t: 1 } });
+  const kept = JSON.parse(disk.get("levisim.achv.v1")).chars;
+  ok(kept.bertta?.mine === "imported" && kept[id]?.mine === "theirs", "achievements imported there are kept, beside what the other tab wrote");
+  ok(JSON.parse(disk.get("levisim.scores.v1")).chars.bertta.pb.run.v === 5, "and so are the bests");
+
+  const played = Object.create(M.Achievements.prototype);
+  const store = new M.AchStore();
+  store.put(id, M.freshChar());
+  Object.assign(played, { store, engines: new Map(), env: { t: { lifts: 1, venues: 1 } }, o: { char: () => ({ id }) }, playingId: "" });
+  played.engine();
+  played.adopt("cecilia", {});
+  M.pageMemory.old = () => false;
+  played.engine().c.pts = 99;
+  store.flush(true);
+  ok(JSON.parse(disk.get("levisim.achv.v1")).chars[id].pts === 99, "what the character here earns after such an import is kept too");
+  M.pageMemory.old = () => false;
+  M.pageMemory.writers.clear();
+}
+
+{
+  const { a, id } = await twoTabs();
+  const p = Object.create(M.Profiles.prototype);
+  Object.assign(p, { store: a, o: {}, playing: a.list[0], preview: { restore() {} }, render() {} });
+  p.shareWithTabs();
+  a.playing = id;
+  const other = a.create("Bertta", look);
+  new M.CharStore().writeSave(other.id, `{"money":5}`);
+  const notes = new M.KeptJson("notes", { mine: 1 });
+  notes.touch();
+  p.toTitle();
+  ok(disk.has("notes"), "what the page remembers of a trip is written when the trip ends, also with another character played elsewhere");
+  M.pageMemory.old = () => false;
+  M.pageMemory.writers.clear();
+}
+
+{
+  const { a, b, id, taken } = await twoTabs();
+  a.playing = id;
+  b.playing = id;
+  await new Promise((r) => setTimeout(r, 700));
+  ok(taken.join() === "0", "a tab that saves nothing hears of the newer one too");
+  b.playing = null;
+}
+
+{
+  const { store, c, cloud } = await olderHere();
+  store.writeSave(c.id, `{"money":2}`);
+  const newer = { ...link(4), sum: "theirs" };
+  globalThis.fetch = async () => {
+    new M.CharStore().update(c.id, { cloud: newer });
+    return new Response(JSON.stringify({ rev: 2, at: 2 }));
+  };
+  await cloud.push(c);
+  ok(new M.CharStore().list[0].cloud.rev === 4 && c.cloud.key === newer.key, "a late reply does not put an older backup link over another tab's");
 }
 
 {

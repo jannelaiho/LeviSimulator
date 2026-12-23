@@ -1,3 +1,4 @@
+import { pageMemory } from "../profiles/keptJson";
 import { inAirport } from "../airport/model";
 import { phoneRoute } from "../ui/hints";
 import type { Command, SimState, Toast } from "../sim/types";
@@ -118,6 +119,7 @@ export class Daily {
     this.engine = new AchEngine(this.data.ach, { lifts: 0, venues: 0 }, { keys: DAILY_KEYS, stamp: "daily" });
     this.env = this.makeEnv();
     addEventListener("pagehide", () => this.flush(true));
+    pageMemory.writers.add(() => this.flush(true));
     document.addEventListener("visibilitychange", () => document.hidden && this.flush(true));
     onScore((r) => this.live && this.engine.report(r.board, r.value));
     onFeedStat((e) => this.live && this.playingNow() && this.engine.feedStat(e));
@@ -300,6 +302,7 @@ export class Daily {
   }
 
   private write(key: string, v: unknown): boolean {
+    if (pageMemory.old()) return false;
     try {
       localStorage.setItem(key, JSON.stringify(v));
       this.refused = false;

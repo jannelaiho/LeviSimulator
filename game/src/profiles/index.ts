@@ -20,6 +20,7 @@ import { nameTrouble } from "../net/protocol";
 import type { Net } from "../net";
 import type { Avatar } from "../player/avatar";
 import { effectiveLook, toRigLook, toWire, type CharLook } from "./look";
+import { pageMemory } from "./keptJson";
 import { CharStore, MAX_CHARS, type CharMeta } from "./store";
 import { LookPreview } from "./preview";
 import { CodeDialog, Creator, guard, toggleWear } from "./ui";
@@ -46,6 +47,10 @@ export interface ProfilesOptions {
   net: Net;
   start: (fresh: boolean) => void;
   unsaved?: () => void;
+  /** Another tab is about to play this character: the last chance to save. */
+  lastSave?: () => boolean;
+  /** Another tab plays this character now; nothing of this page is saved any more. */
+  taken?: (id: string, name: string, saved: boolean) => void;
   needsNewPage?: (how: StartHow) => boolean;
   /** Leaves for a page that starts this trip by itself; false when it cannot. */
   openNewPage?: (how: StartHow, id: string) => boolean;
@@ -82,6 +87,7 @@ export class Profiles {
   private warned = false;
   /** The next start asked to fly in to the airport. */
   flyIn = false;
+  private cameBack = false;
 
   constructor(private o: ProfilesOptions) {
     this.titleEl = o.titleSlot.closest(".title") ?? o.titleSlot.parentElement!;
@@ -94,11 +100,23 @@ export class Profiles {
     this.creator = new Creator(document.body, this.preview);
     this.codes = new CodeDialog(document.body);
     this.cloud = new CloudSync({ store: this.store, extra: (id) => this.extra(id), adopt: (id, x) => this.adopt(id, x), noted: () => this.noted() });
+    this.shareWithTabs();
     this.online = o.titleSlot.querySelector<HTMLElement>(".net-title");
     this.wireTitleKeys();
     this.render();
     o.net.onOwnNick = (name) => this.ownNick(name);
     if (location.search.includes("debug")) Object.assign(window, { __leviProfiles: this });
+  }
+
+  private shareWithTabs(): void {
+    const { o, store } = this;
+    pageMemory.old = () => store.outdated;
+    store.onAsked = () => {
+      const saved = o.lastSave?.() ?? true;
+      pageMemory.write();
+      return saved;
+    };
+    store.onTaken = (id, saved) => o.taken?.(id, store.list.find((c) => c.id === id)?.name ?? "This character", saved);
   }
 
   carry(name: string, c: Carry): void {
@@ -226,7 +244,7 @@ export class Profiles {
     const c = this.playing;
     if (!c) return false;
     const kept = this.store.writeSave(c.id, json ?? JSON.stringify({ ...state, events: [] }));
-    if (!kept && !this.warned) this.o.unsaved?.();
+    if (!kept && !this.warned && !this.store.taken) this.o.unsaved?.();
     this.warned = !kept;
     if (!kept) return false;
     const p = progOf(state);
@@ -273,6 +291,7 @@ export class Profiles {
     if (!c) return false;
     this.cloud?.told(this.toldCodes);
     this.toldCodes = [];
+    await this.store.askOtherTabs(c.id);
     if (await this.toNewPage(how, c)) return true;
     if (!this.cloud) return false;
     await this.cloud.beforePlay(c).catch((e) => console.warn("[cloudsave] check before play failed", e));
@@ -284,7 +303,9 @@ export class Profiles {
   private async toNewPage(how: StartHow, c: CharMeta): Promise<boolean> {
     const o = this.o;
     // a character that storage would not take lives in this page only
-    if (!o.needsNewPage?.(how) || !this.store.isStored(c.id)) return false;
+    // one reload is enough even beside a tab of an older version, which goes on saving
+    const old = !this.cameBack && this.store.playedElsewhere(c.id);
+    if ((!old && !o.needsNewPage?.(how)) || !this.store.isStored(c.id)) return false;
     await this.cloud?.settled(LEAVE_WAIT_MS);
     return !!o.openNewPage?.(how, c.id);
   }
@@ -304,7 +325,9 @@ export class Profiles {
   }
 
   toTitle(): void {
+    if (this.playing) pageMemory.write();
     this.playing = null;
+    this.cameBack = false;
     this.named = "";
     this.flyIn = false;
     this.store.playing = null;
@@ -608,6 +631,7 @@ export class Profiles {
   /** The player has not seen this title screen, so nothing on it counts as told. */
   playBehindCover(how?: StartHow): void {
     this.toldCodes = [];
+    this.cameBack = true;
     this.playActive(how);
   }
 
@@ -658,7 +682,7 @@ export class Profiles {
       !this.playing &&
       !this.starting &&
       !this.creator.isOpen &&
-      !document.querySelector(".pf-code.show, .overlay.help.show, .air-invite, .snd-panel.show");
+      !document.querySelector(".pf-code.show, .overlay.help.show, .air-invite, .snd-panel.show, .loading.show");
     addEventListener(
       "keydown",
       (e) => {

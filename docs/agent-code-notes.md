@@ -51,6 +51,9 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **Saves and server tables only gain fields.** After a bad release the version before it runs with what the newer one wrote: never
   rename, drop or give a new meaning to a saved field, a stored key or a column. A new Durable Object class (a migration in
   `wrangler.jsonc`) cuts the way back to every version before it, so ship it alone, in a release of its own.
+- **One character, several tabs.** The tab that started a character last plays it; the one before saves, stops and says so
+  (`game/src/profiles/playingTabs.ts`). Save through `profiles.save`, which refuses in a tab that lost its character. A store that keeps
+  its data in the page and writes it by itself (on a timer, on `pagehide`) asks `pageMemory.old()` first and adds its writer to `pageMemory.writers`.
 - **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
   other players. Append; never renumber.
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).

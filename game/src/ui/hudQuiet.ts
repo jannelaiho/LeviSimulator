@@ -48,8 +48,13 @@ const S = String.raw;
 const Z = 0.66;
 const px = (n: number): string => `${(n / Z).toFixed(1)}px`;
 
-/** Trouble that builds up stays in sight while the plate is folded. */
-const WARNING = `:is(.hud-heat,.hud-chill):not([style*="display: none"])`;
+/** Trouble that builds up stays in sight while the plate is folded. Never name [style] inside :has(): the browser then checks the whole HUD again at every style change on the page. */
+const WARNING = ".hud-warns";
+export function showWarning(bar: HTMLElement, on: boolean): void {
+  if (bar.classList.contains("hud-warns") === on) return;
+  bar.classList.toggle("hud-warns", on);
+  bar.style.display = on ? "" : "none";
+}
 
 export const QUIET_CSS = S`
 html.phone.hud-quiet .hud-tl{top:${px(8)};left:${px(116)}}

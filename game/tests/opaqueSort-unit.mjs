@@ -49,6 +49,10 @@ const early = item(material(9), 0, 0, 1);
 check("render order wins over program", [late, early].sort(sorter)[0] === early);
 check("group order wins over render order", [item(material(1), 0, 1, 0), item(material(1), 0, 0, 9)].sort(sorter)[0].groupOrder === 0);
 
+const solid = item(Object.assign(material(9), { depthWrite: true }), 0, 0, 901);
+const painted = item(Object.assign(material(1), { depthWrite: false }), 0, 0, 1);
+check("what leaves no depth comes after the ground that would cover it", [painted, solid].sort(sorter)[0] === solid);
+
 const fresh = item(material(undefined), 0);
 const known = item(material(2), 0);
 check("a material with no program yet sorts first and does not throw", [known, fresh].sort(sorter)[0] === fresh);

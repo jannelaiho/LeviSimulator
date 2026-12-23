@@ -33,7 +33,7 @@ ends with one of:
 
 Each test declares itself in the leading `//` comment lines of its script (read by [jobs.mjs](jobs.mjs)): `// e2e: <name> <low|full>`
 (its job name and graphics tier), one `// covers: <path>` line per file it covers (a path ending in `/` covers the
-folder), `// flag: <name>` for a flag whose turning on runs it and `// shared: <path>` for a shared file it is one of
+folder), `// needs: relay` when it needs the local TURN relay, `// flag: <name>` for a flag whose turning on runs it and `// shared: <path>` for a shared file it is one of
 the few tests for. [covers.json](covers.json) keeps only what is common: the smoke set, the cap, the lists of files that
 mean the full suite or are shared, and the ignore patterns. Because every test's facts live in its own file, branches
 that each add a test do not conflict. The shared files (`main.ts`, `net/index.ts`, `ui/screens.ts`, `worker/room.ts` and a few more) get the smoke set plus the tests that name them in a `// shared:` line, a flag turned on in `src/flags.ts` gets the

@@ -28,7 +28,9 @@ their data. Everything else is checked by unit tests, or not at all. The critica
   critical. Test its logic with a unit test (`game/tests/*-unit.mjs`); when a critical flow changes, extend its E2E
   test. A unit test that imports feature files takes its browser stand-ins
   from `game/tests/helpers/browser.mjs` and, to place the real world, `game/tests/helpers/world.mjs`; do not paste
-  them into the test.
+  them into the test. A test that only reads the built village takes it from `readVillage()` (`game/tests/helpers/village.mjs`):
+  `unit.mjs` builds it once for all of them (about 6 s) and fails a test that changes it. `buildWorld` is for a test that
+  changes the village or calls game functions that keep what the build told them (seats, taken spots, thin solids, heat).
 - **A useful test has been seen to fail.** When a change adds or alters a rule, break it before the review (turn a
   condition round, or return at once), see a unit test fail, and write what you broke and what failed under Checks.
   Check what the player or the other player gets, not how the code is written. Extend a test before adding a file.

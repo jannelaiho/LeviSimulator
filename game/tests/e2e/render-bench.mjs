@@ -76,7 +76,7 @@ const SEEDED_FRAMES = seed === null ? null : held ? 12 : Math.ceil(seconds * 60)
 const waitFor = seed === null ? until : untilSeeded;
 
 // on software WebGL nothing works while every frame is drawn, so frames are drawn only while a stop is measured
-const drawFrames = (page, on) => (held ? page.evaluate((n) => void (window.__e2eDraw = n), on ? 1e9 : 0) : null);
+const drawFrames = (page, on) => (held ? page.evaluate((n) => void (window.__e2eDraw = n), on ? Number.POSITIVE_INFINITY : 0) : null);
 
 async function picture(page, file) {
   if (undrawn) return;

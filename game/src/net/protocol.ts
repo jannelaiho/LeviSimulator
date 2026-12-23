@@ -38,7 +38,7 @@
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes); sent before or after the hello
  *   ["j", id, nick, look]                    player joined
  *   ["l", id]                                player left
- *   ["S", serverMs, [[id, ageMs, ...WireState], ...]]   state batch (~10 Hz, only changed players)
+ *   ["S", serverMs, [[id, ageMs, ...WireState], ...]]   state batch (only changed players; ~10 Hz, in a small room one for each state as it arrives)
  *   ["c", id, nick, text, ts]                chat line (also echoed to the sender)
  *   ["n", id, nick]                          player renamed
  *   ["O", id, look]                          a player changed outfit (not echoed; old clients ignore it)
@@ -581,9 +581,10 @@ export const wireToYaw = (q: number): number => (q / 4096) * Math.PI * 2;
  *                                            except (only with FX_INVITE_EXCEPT, to = 0) = ids of players it is not for.
  *                                            One per INVITE_MIN_MS; room-wide one per INVITE_ALL_MS; same invitee one per INVITE_PAIR_MS.
  *   ["y", inviterId, ok]                     answer an invite (1 = on my way, 0 = no thanks), once, within INVITE_TTL_MS
- *   ["u", act]                               withdraw my open invites for act (slots filled / activity over); <= 1 per s
+ *   ["u", act]                               withdraw my open invites for act (slots filled / activity over)
  * Server -> client (old clients ignore unknown tags, so PROTO stays 1)
- *   ["V", fromId, nick, act, x, z, interior, label, need]   relayed invite (not echoed to the sender)
+ *   ["V", fromId, nick, act, x, z, interior, label, need]   relayed invite (not echoed to the sender);
+ *                                            again to a player back from a lost connection, within INVITE_SHOWN_MS
  *   ["Y", fromId, nick, ok]                  (to the inviter only) the invitee's answer
  *   ["U", fromId, act]                       (to players holding an invite from fromId) that invite is withdrawn
  */
@@ -591,6 +592,7 @@ export const INVITE_MIN_MS = 8_000;
 export const INVITE_ALL_MS = 45_000;
 export const INVITE_PAIR_MS = 30_000;
 export const INVITE_TTL_MS = 90_000;
+export const INVITE_SHOWN_MS = 30_000;
 export const INVITE_LABEL_MAX = 40;
 export const INVITE_RANGE_CM = 300_000;
 

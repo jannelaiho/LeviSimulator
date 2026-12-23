@@ -14,6 +14,7 @@ import { StylePass, STYLE_L, STYLE_RIM, STYLE_SUN, stylePrefs } from "./style";
 import { setShadowReach } from "./outOfSight";
 import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
+import { shadowTarget } from "./shadowTarget";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
 import { TERRAIN_SHADE_P } from "./next/terrainShade";
 
@@ -189,6 +190,8 @@ export class Graphics {
       this.final.uniforms.tBloom3.value = this.bloom.mip(2);
       artMaterial("picture", this.final.material as THREE.ShaderMaterial);
       this.composer.addPass(this.final);
+      // the last pass draws to the screen, so without a swap the first of the two pictures is never used and never made
+      this.final.needsSwap = false;
     } else if (!s.post && this.composer) {
       this.composer.dispose();
       this.bloom?.dispose();
@@ -203,10 +206,10 @@ export class Graphics {
     const L = this.findLight();
     if (L) {
       L.castShadow = s.shadow > 0;
+      L.shadow.map?.dispose();
+      L.shadow.map = null;
       if (s.shadow > 0) {
         L.shadow.mapSize.set(s.shadow, s.shadow);
-        L.shadow.map?.dispose();
-        L.shadow.map = null;
         const c = L.shadow.camera;
         c.left = c.bottom = -s.shadowRange;
         c.right = c.top = s.shadowRange;
@@ -216,7 +219,8 @@ export class Graphics {
         L.shadow.bias = -0.0004;
         L.shadow.normalBias = 0.05;
         L.shadow.radius = s.shadowRadius;
-        L.shadow.needsUpdate = true;
+        // update() starts every shadow pass, as it makes the map first
+        L.shadow.autoUpdate = L.shadow.needsUpdate = false;
         this.shadowCadence.reset();
       }
     }
@@ -252,11 +256,13 @@ export class Graphics {
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
     const samples = want ? 0 : s.msaa;
-    if (c && c.renderTarget1.samples !== samples) {
-      c.renderTarget1.dispose();
-      c.renderTarget2.dispose();
-      c.renderTarget1.samples = c.renderTarget2.samples = samples;
-    }
+    if (c && (c.renderTarget1.samples !== samples || c.renderTarget1.depthBuffer === want))
+      for (const target of [c.renderTarget1, c.renderTarget2]) {
+        target.dispose();
+        target.samples = samples;
+        // the style pass has a depth picture of its own
+        target.depthBuffer = !want;
+      }
     if (!c && this.style) {
       this.style.dispose();
       this.style = null;
@@ -390,6 +396,7 @@ export class Graphics {
     L.shadow.intensity = 0.85;
     L.shadow.autoUpdate = s.shadow >= 2048 ? this.shadowCadence.due(dt, idle ? SHADOW_IDLE_INTERVAL_S : SHADOW_INTERVAL_S) : ++this.mediumShadowFrame % 2 === 0;
     if (!L.shadow.autoUpdate) L.shadow.needsUpdate = false;
+    else if (L.castShadow) L.shadow.map ??= shadowTarget(this.renderer, s.shadow);
   }
 
   /** Builds the shaders of everything in the scene ahead of its first picture. Three builds other ones for a picture that goes to the screen by way of a target. */

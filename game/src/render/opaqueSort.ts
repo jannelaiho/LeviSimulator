@@ -23,6 +23,8 @@ export function installOpaqueSort(renderer: WebGLRenderer): void {
   };
   renderer.setOpaqueSort((a: RenderItem, b: RenderItem) => {
     if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
+    // what leaves no depth, such as Comic strip's paths and ski trails, is lost under any ground drawn after it
+    if (a.material.depthWrite !== b.material.depthWrite) return a.material.depthWrite ? -1 : 1;
     if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
     if (a.material !== b.material) {
       const pa = programOf(a.material);

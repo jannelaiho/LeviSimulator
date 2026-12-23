@@ -19,6 +19,7 @@ cat >"$repo/tools/run-e2e.sh" <<'EOF'
 #!/bin/sh
 echo "e2e $*" >>"$STAGES"
 echo "lots of browser output"
+[ -z "${SKIPPED:-}" ] || printf '%s\n' "$SKIPPED"
 if [ "${E2E_RC:-0}" = 0 ]; then echo "SUITE OK: tests: 2 passed, 0 failed, 0 skipped${FLAKY:+; flaky: $FLAKY}"
 else echo "SUITE FAILED: tests: 1 passed, 1 failed, 0 skipped; failed checks: lift-ride; crashed: none; no verdict: none"; fi
 exit "${E2E_RC:-0}"
@@ -111,6 +112,19 @@ posted
 run 0 'record: not posted (--no-record)' --no-record --force
 unposted
 
+# What the browser tests skipped is in the summary and in the record, and a run that skips nothing replaces that record.
+! grep -q 'NOT TESTED' "$tmp/out" || { echo 'FAIL a run without skips says NOT TESTED' >&2; exit 1; }
+SKIPPED=$(printf 'skipped: voice: no relay\nskipped part: touch: no deer\nskipped part: touch: no deer') run 0 'NOT TESTED (skipped): voice: no relay | touch: no deer' --force
+posted
+grep -Fxq -- '- Not tested: voice: no relay | touch: no deer' "$POSTED"
+! grep -q 'Passed on retry' "$POSTED" || { echo 'FAIL a skip is recorded as passed on retry' >&2; exit 1; }
+run 0 'PASSED earlier on this patch with the same selection (https://example.invalid/c/1); skipped'
+grep -Fxq 'test:pr: NOT TESTED in that run: voice: no relay | touch: no deer' "$tmp/out"
+cp "$POSTED" "$tmp/skipped-record"
+run 0 'test:pr: PASSED (T0 full, E2E: smoke)' --force
+posted
+! grep -q 'Not tested' "$POSTED" || { echo 'FAIL a run without skips keeps the old "Not tested" line' >&2; exit 1; }
+
 # A blocking-review fix: test:fix posts on top of the full run's record, and only then.
 reviewed=$(git -C "$repo" rev-parse HEAD)
 cp "$POSTED" "$tmp/reviewed-record"
@@ -120,6 +134,10 @@ posted
 grep -Fxq -- "- Selection: \`smoke, then fix since $(git -C "$repo" rev-parse --short "$reviewed"): lift\`" "$POSTED"
 grep -Fxq -- '- Passed on retry: lift-ride' "$POSTED"
 ! grep -q '^test:pr: PASSED ON RETRY' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the summary says PASSED ON RETRY' >&2; exit 1; }
+cp "$tmp/skipped-record" "$POSTED"
+SKIPPED='skipped: ghost: no deer' SELECTION=lift run 0 'test:pr: PASSED' --fix "$reviewed"
+grep -Fxq -- "- Selection: \`smoke, then fix since $(git -C "$repo" rev-parse --short "$reviewed"): lift\`" "$POSTED"
+grep -Fxq -- '- Not tested: ghost: no deer | before the fix: voice: no relay | touch: no deer' "$POSTED"
 SELECTION=lift run 0 "the newest test:pr record is not for $reviewed's patch" --fix "$reviewed"
 unposted
 # An amend that changes the reviewed patch is not a delta on top of it, even with the reviewed patch's record newest.

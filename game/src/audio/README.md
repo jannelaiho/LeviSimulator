@@ -139,6 +139,11 @@ players (one inside, or the two nearest venues outside), each capped at 56 simul
 one buffer source (+ one gain for pitched notes), disconnected when it ends. The crowd babble is pre-rendered
 once with an OfflineAudioContext; the ~45 instrument samples (~4 MB) are synthesised lazily / a few per second.
 
+A silent branch costs as much as a loud one: browsers work out every sample behind a gain of 0. So every looping sound
+goes through a `Fader` (`engine.ts`), which unplugs the branch once it has faded and plugs it in when it sounds again.
+Call its `set` every frame. While the sound is off the loops and the reverb are unplugged too; music and radio notes are
+not, because an unplugged note has no end and would sound when it is plugged in again.
+
 ## Reading other systems (read-only)
 
 Traffic, honks, the police van and nearby pedestrians are read from the NPC system's internals

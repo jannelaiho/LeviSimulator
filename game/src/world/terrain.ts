@@ -240,8 +240,10 @@ if (uHiDetail > 0.5 && dist < 320.0) {
 }
 `;
 
+/** Metres of the detail mesh's rim that the coarse ground still lies under. */
+const DISCARD_EDGE = 1.5;
 const SURFACE_F = `
-if (uIsBase > 0.5 && uDetailR > 0.0 && max(abs(vWPos.x - uOff.x), abs(vWPos.z - uOff.y)) < uDetailR - 1.5) discard;
+if (uIsBase > 0.5 && uDetailR > 0.0 && max(abs(vWPos.x - uOff.x), abs(vWPos.z - uOff.y)) < uDetailR - ${DISCARD_EDGE}) discard;
 vec2 wp = vWPos.xz;
 vec2 suv = (wp + uHalf) / (2.0 * uHalf);
 vec4 sm = texture2D(uSurf, suv);
@@ -536,6 +538,17 @@ if (uHiDetail > 0.5) {
 #endif
 `;
 
+/**
+ * The surface discards the coarse ground under the detail mesh, but a graphics card works out its whole colour first.
+ * Sunk this deep, no spot of it lies in front of the detail mesh, so it is never worked out. Only triangles discarded whole may sink.
+ */
+const SINK_M = 30;
+const sinkUnderDetail = (quad: number): string =>
+  `if (max(abs(transformed.x - uOff.x), abs(transformed.z - uOff.y)) < uDetailR - ${(DISCARD_EDGE + quad).toFixed(3)}) transformed.y -= ${SINK_M.toFixed(1)};`;
+
+/** The aerial photo only shows from 450 m on. */
+const FAR_MAP_F = "if (distance(vWPos.xz, cameraPosition.xz) > 449.0) diffuseColor *= texture2D(map, vMapUv);";
+
 function terrainMaterial(
   texture: THREE.Texture,
   u: TerrainUniforms,
@@ -543,6 +556,7 @@ function terrainMaterial(
   half: number,
   hf: Heightfield | null,
   heightTex: THREE.Texture | null,
+  quad: number,
 ): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ map: texture });
   const isDetail = !!hf;
@@ -573,7 +587,10 @@ function terrainMaterial(
     });
     let vs = shader.vertexShader.replace("#include <common>", "#include <common>\n" + COMMON_V);
     if (!isDetail) {
-      vs = vs.replace("#include <project_vertex>", "#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normal;");
+      vs = vs
+        .replace("#include <common>", "#include <common>\nuniform vec2 uOff;\nuniform float uDetailR;")
+        .replace("#include <begin_vertex>", `#include <begin_vertex>\n${sinkUnderDetail(quad)}`)
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normal;");
     } else {
       shader.uniforms.uHeight = { value: heightTex };
       shader.uniforms.uN = { value: hf!.n };
@@ -613,7 +630,7 @@ vWN = objectNormal;`,
     shader.vertexShader = vs;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\n" + COMMON_F)
-      .replace("#include <map_fragment>", "#include <map_fragment>\n" + artShader("snow", SURFACE_F))
+      .replace("#include <map_fragment>", `${FAR_MAP_F}\n${artShader("snow", SURFACE_F)}`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + artShader("snowNormal", NORMAL_F))
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + artShader("snowGlow", EMISSIVE_F));
   };
@@ -696,8 +713,9 @@ export function buildTerrain(
   };
   quality.onChange(() => (uniforms.uHiDetail.value = hiDetail() ? 1 : 0));
   const detailTex = makeDetailTexture();
-  const mesh = new THREE.Mesh(geo, terrainMaterial(texture, uniforms, detailTex, hf.half, null, null));
+  const mesh = new THREE.Mesh(geo, terrainMaterial(texture, uniforms, detailTex, hf.half, null, null, step * hf.cell));
   mesh.name = "terrain";
+  mesh.renderOrder = GROUND_ORDER + 1;
   mesh.matrixAutoUpdate = false;
 
   const heightTex = new THREE.DataTexture(hf.h, n, n, THREE.RedFormat, THREE.FloatType);
@@ -705,12 +723,13 @@ export function buildTerrain(
   heightTex.needsUpdate = true;
   const R = DETAIL_R;
   const dgeo = new THREE.PlaneGeometry(2 * R, 2 * R, 2 * R, 2 * R).rotateX(-Math.PI / 2);
-  const dmat = terrainMaterial(texture, uniforms, detailTex, hf.half, hf, heightTex);
+  const dmat = terrainMaterial(texture, uniforms, detailTex, hf.half, hf, heightTex, 0);
   dmat.polygonOffset = true;
   dmat.polygonOffsetFactor = -1;
   dmat.polygonOffsetUnits = -2;
   const detail = new THREE.Mesh(dgeo, dmat);
   detail.name = "terrain-detail";
+  detail.renderOrder = GROUND_ORDER;
   detail.frustumCulled = false;
   detail.matrixAutoUpdate = false;
   const cull: TileCull[] = [];
@@ -719,6 +738,8 @@ export function buildTerrain(
   return { mesh, detail, uniforms, heightTex, detailTex, cull };
 }
 
+/** After everything that stands on the ground and hides it, before the sky (1000): the ground is the costliest surface to colour. */
+const GROUND_ORDER = 900;
 export const DETAIL_R = 100;
 const TILE_QUADS = 32;
 const DETAIL_TILE_QUADS = 20;

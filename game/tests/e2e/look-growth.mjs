@@ -5,7 +5,20 @@
 import { parseArgs } from "node:util";
 import { chromium, devices } from "playwright";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
-import { GPU_ARGS, leaveAirport, neutralQuery, realErrors, resumeGame, seedCharacter, SLACK, SOFTWARE, suppressDraws, until, waitTitle, watchErrors } from "./lib.mjs";
+import {
+  GPU_ARGS,
+  leaveAirport,
+  neutralQuery,
+  realErrors,
+  resumeGame,
+  seedCharacter,
+  SLACK,
+  SOFTWARE,
+  suppressDraws,
+  until,
+  waitTitle,
+  watchErrors,
+} from "./lib.mjs";
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,

@@ -143,13 +143,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-  # No verdict, or a pass whose release job broke before it could start the release. A failed check never comes here. It starts
+  # No verdict, or a pass whose release job broke before it could start the release. A failed test never comes here, not even when
+  # the job that joins the parts broke. It starts
   # a new run and does not repeat this one: that would check an old commit, and throw out the newer one that waits.
   # This job and the next name no action: a runner downloads every named one before the first step, and that may be what fails.
   again:
-    needs: [join, check, report, release]
+    needs: [part, join, check, report, release]
     if: >-
-      ${{ !cancelled() && needs.join.result != 'skipped' && (needs.join.outputs.result == '' ||
+      ${{ !cancelled() && needs.join.result != 'skipped' && ((needs.join.outputs.result == '' &&
+      !contains(toJSON(needs.part.outputs), '"fail')) ||
       (needs.join.outputs.result == 'pass' && needs.check.result == 'success' &&
       needs.release.outputs.start != 'success' && needs.release.outputs.start != 'failure')) }}
     runs-on: ubuntu-latest
@@ -179,7 +181,7 @@ jobs:
     needs: [join, check, report, release, again]
     if: >-
       ${{ !cancelled() && needs.join.result != 'skipped' && (
-      (needs.again.result != 'success' && needs.again.result != 'skipped') ||
+      (needs.again.result != 'success' && (needs.again.result != 'skipped' || needs.join.outputs.result == '')) ||
       (needs.join.outputs.result == 'fail' && needs.report.result != 'success') ||
       (needs.join.outputs.result == 'pass' && needs.check.result != 'success') ||
       (needs.release.outputs.start == 'failure' && needs.release.outputs.told != 'success')) }}
@@ -192,10 +194,11 @@ jobs:
         run: |
           marker='<!-- main not released -->'
           body=$(printf '%s\n' "$marker" '## Problem' '' \
-            'The check of `main` ended without a release and without another report: downloads kept failing, or GitHub did. Nothing new goes live until a check of `main` ends.' '' \
+            'The check of `main` ended without a release, and the job that should say why may have broken too. Mostly downloads kept failing. Nothing new goes live until a check of `main` passes.' '' \
             "[Run log]($RUN_URL) for $GITHUB_SHA" '' '## Spec' '' \
             '- **Goal:** `main` is checked and released again.' \
-            '- Read in the log which job broke. Once downloads work, start the check: `gh workflow run main-check.yml --ref main`.' \
+            '- Read in the log which job broke. If a test failed, fix `main`.' \
+            "- Else run the failed jobs again once downloads work: \`gh api -X POST repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/rerun-failed-jobs\`." \
             '- This issue closes itself when a check of `main` has a result.')
           open_issue() {
             gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \

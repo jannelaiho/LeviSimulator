@@ -10,7 +10,8 @@ Usage:
 
 The "Check main" workflow runs it after the checks. fail files one urgent bug that names the failing checks (TEXT, the failure
 lines of tools/check.sh) and the merges since main last passed; while that issue is open it files no other. pass closes it.
-Both close the issue "main was not released", which the workflow files itself when a run ends without a result.
+Both close the issue "main was not released", which the workflow files itself when a run
+ends without a result, or when the job that reports it or starts the release broke.
 EOF
 }
 

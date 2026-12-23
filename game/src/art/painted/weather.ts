@@ -324,9 +324,6 @@ export const weather = {
   eventFlames(m) {
     paintLight(m, "varying vec4 vC;", "vC.rgb * vC.a");
   },
-  fireworks(m) {
-    paintLight(m, "varying vec3 vC; varying float vA;", "vC * vA * 1.2");
-  },
   /** Dabs that all lean the same way, as one hand would lay them. The show moves its sparks about in its list, so a dab cannot be turned by its number. */
   rocketSparks(m) {
     flatSparks(

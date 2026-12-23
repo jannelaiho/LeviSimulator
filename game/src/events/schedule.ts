@@ -174,7 +174,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
     "Lumisota: snowball fight",
     "at the village square",
     "Red vs Blue, forts and flags; walk up and join (E), locals fill the teams",
-    P.square,
+    P.snowfight,
     12.5,
     17,
     30,

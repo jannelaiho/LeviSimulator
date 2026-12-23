@@ -75,8 +75,7 @@ export interface ArtMaterials {
   foam: THREE.MeshLambertMaterial;
   eventPuffs: THREE.ShaderMaterial;
   eventVeil: THREE.MeshBasicMaterial;
-  fireworks: THREE.ShaderMaterial;
-  /** The sparks of the New Year show and of players' own rockets; `fireworks` is the village event. See `art/burst.ts`. */
+  /** The sparks of the New Year show and of players' own rockets, and of the village fireworks. See `art/burst.ts`. */
   rocketSparks: THREE.ShaderMaterial;
   /** The line behind each of those sparks, not drawn on Low graphics. */
   rocketStreaks: THREE.LineBasicMaterial;

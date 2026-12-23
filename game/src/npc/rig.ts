@@ -1685,6 +1685,12 @@ const HELD: (HeldLook | undefined)[] = [
   held(PART.Small, 0x1c1c1e, 0.05, 0.045, 0.05),
   held(PART.Rocket, 0xb8282c),
 ];
+/** Kept far from the wire's vessel codes above, which grow at the end of the list. */
+export const HELD_TORCH = 100;
+const TORCH_WOOD = new THREE.Color(0x6b4a2e);
+const TORCH_LONG = 0.62;
+/** The burning end of the torch drawn last. */
+export const torchTip = new THREE.Vector3();
 
 export class CharacterBatch {
   readonly group = new THREE.Group();
@@ -2135,7 +2141,16 @@ export class CharacterBatch {
     // (pose.counter is drawn by addCounter at a fixed spot: it must not follow the bartender around)
   }
 
+  private torch(pitch: number, hand: number): void {
+    loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
+    loc(Xm, Ym, 0, TORCH_LONG * 0.3, 0, 0, 0, 0, "XYZ");
+    torchTip.set(0, TORCH_LONG * 0.5, 0).applyMatrix4(Xm);
+    Xm.scale(_s.set(0.045, TORCH_LONG, 0.045));
+    this.put(PART.Small, Xm, TORCH_WOOD);
+  }
+
   private held(code: number, pitch: number, hand: number): void {
+    if (code === HELD_TORCH) return this.torch(pitch, hand);
     const h = HELD[code];
     if (!h) return;
     loc(Xm, Em, 0, -hand - 0.03, -0.04, pitch, 0, 0, "XYZ");

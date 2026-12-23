@@ -76,7 +76,7 @@ others=$(pulls_with_head "$repo" $others) || exit $?
 # git reads and prints paths relative to the current directory, and npm run test:pr calls this from game/.
 cd "$(git rev-parse --show-toplevel)"
 refs=refs/merge-order/$$
-trap 'status=$?; rm -f "${github_err:-}"; git for-each-ref --format="delete %(refname)" "$refs" | git update-ref --stdin || :; exit "$status"' EXIT
+trap 'status=$?; git for-each-ref --format="delete %(refname)" "$refs" | git update-ref --stdin || :; exit "$status"' EXIT
 trap '' PIPE
 trap 'exit 129' HUP
 trap 'exit 130' INT

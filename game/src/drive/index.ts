@@ -31,7 +31,7 @@ import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
 import { wantedOf } from "../sim/wanted";
 import { Cockpit, cabinOf } from "./cockpit";
-import { chaseHeight, chaseLook, chaseRoom, chaseTight, keepOutside, NEAR_LOOK_H } from "./chaseCamera";
+import { chaseHeight, chaseLook, ChaseBoom, chaseTight, keepOutside, NEAR_LOOK_H } from "./chaseCamera";
 import { drivingFov, rollsOver } from "./fov";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
@@ -204,6 +204,7 @@ export class DriveSystem {
   private idle = 0;
   private camPos = new THREE.Vector3();
   private camInit = false;
+  private boom = new ChaseBoom();
   private sirenT = 0;
   private readonly nearCars: NpcCar[] = [];
   private bubbleT = 0;
@@ -1388,10 +1389,11 @@ export class DriveSystem {
     const v = currentVehicle(s);
     const ride = !v && d.ride ? d.ride : null;
     const m = v ? this.models.get(v.id) : ride ? this.rideCam : this.taxi;
-    const yaw = v ? v.yaw + this.turnLag - THREE.MathUtils.clamp((v.slip ?? 0) * 0.5, -0.45, 0.45) : ride ? ride.yaw : (d.taxi?.yaw ?? p.yaw) + this.turnLag;
+    const slide = this.boom.slideTo(THREE.MathUtils.clamp((v?.slip ?? 0) * 0.5, -0.45, 0.45), dt);
+    const yaw = v ? v.yaw + this.turnLag - slide : ride ? ride.yaw : (d.taxi?.yaw ?? p.yaw) + this.turnLag;
     const speed = v ? v.speed : ride ? ride.speed : (d.taxi?.speed ?? 0);
     if (!m) return false;
-    if (!this.wasDriving) {
+    if (!this.wasDriving || this.boom.jumped(pos.x, pos.z)) {
       this.wasDriving = true;
       this.camYaw = yaw;
       this.orbit = 0;
@@ -1414,15 +1416,17 @@ export class DriveSystem {
       cam.updateProjectionMatrix();
     }
     const drunk = swayOn() ? s.stats.intox / 100 : 0;
-    if (this.atWheel) this.lookFromWheel(cam, m, dt);
-    else {
+    if (this.atWheel) {
+      this.boom.snap();
+      this.lookFromWheel(cam, m, dt);
+    } else {
       const [baseDist, baseH] = m.cam;
-      let dist = baseDist * this.zoom;
       const cy = this.camYaw + this.orbit;
       const sx = Math.sin(cy),
         sz = Math.cos(cy);
       const by = m.root.position.y;
-      if (blocked) dist = chaseRoom(pos.x, by, pos.z, sx, sz, dist, blocked);
+      if (!this.camInit) this.boom.snap();
+      const dist = this.boom.step(pos.x, by, pos.z, cy, baseDist * this.zoom, dt, blocked);
       const tight = chaseTight(dist, baseDist);
       let cx = pos.x + sx * dist;
       let cz = pos.z + sz * dist;

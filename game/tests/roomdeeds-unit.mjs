@@ -16,7 +16,7 @@ const is = (got, want, message) => {
   if (g !== w) bad++;
 };
 
-const NICKS = ["Aino", "Bertta", "Cilla", "Daavid"];
+const NICKS = ["Aino", "Bertta", "Cilla", "Daavid", "Eila"];
 /** Players 1, 2, 3… of a fresh room, each `{ fx, watch, …friendState }`. `heard(tag)` gives what each heard since the last call. */
 async function scene(...people) {
   const { room, enter } = openRoom(Room, new HeldSlots(), PROTO);
@@ -87,8 +87,11 @@ for (const [what, me, other, hit, want] of [
   ["a shot at 160 m", {}, { x: 160 }, [6, 11], [6, 0, 0, 11]],
   ["a punch in a bar at 4 m", bar(0), bar(4), [0], [0, 0, 0]],
   ["a throw in a bar at 18 m", bar(0), bar(18), [5, 1], [5, 0, 0, 1]],
-])
-  is(await last([me, other, {}], "X", "x", 2, ...hit), [["X", 1, 2, ...want]], `everybody hears of ${what}`);
+]) {
+  const s = await scene(me, other, {});
+  await s.say(1, "x", 2, ...hit);
+  is(s.heard("X"), Array(3).fill([["X", 1, 2, ...want]]), `everybody hears of ${what}`);
+}
 for (const [what, me, other, ...hit] of [
   ["a punch further off", {}, { x: 7.01 }, 0],
   ["a car further off", { mode: "drive", vehicle: "car" }, { x: 9.01 }, 3, 50],
@@ -219,11 +222,11 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
 
 {
   const villager = (x, kind = NPC_KIND.person) => [1, kind, x * 100, 0, 0, 0, 0, 0];
-  const s = await scene({}, { x: 500 }, { x: 500.01 }, { x: 1, fx: FX_NPCS });
+  const s = await scene({}, { x: 500 }, { x: 500.01 }, { x: 1, fx: FX_NPCS }, { fx: SERVER_FX & ~FX_NPCS });
   const [near, skier] = [villager(150), villager(400, NPC_KIND.skier)];
   await s.say(1, "l", near, villager(150.01), skier, villager(400.01, NPC_KIND.skier));
   const told = ["L", 1, Date.now()];
-  is(s.heard("L"), [[], [[...told, near, skier]], [], [[...told, near]]], "players within 500 m see the villagers near the sender that their game knows");
+  is(s.heard("L"), [[], [[...told, near, skier]], [], [[...told, near]], []], "players within 500 m see the villagers near the sender that their game knows");
   await s.say(1, "l", villager(150.01));
   is(s.heard("L").flat(), [], "nobody hears of only villagers too far off");
   await s.say(1, "l", near.slice(1));
@@ -239,6 +242,11 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
   await s.say(3, "v", "no camera");
   pass(1000);
   is(s.heard("W"), [[], [["W", { square: 1 }]], [["W", { square: 1 }]]], "webcam watchers hear how many watch each camera");
+  await s.say(2, "v", "no camera");
+  await s.say(2, "n", "fell");
+  await s.say(3, "v", "fell");
+  pass(1000);
+  is(s.heard("W")[1], [["W", { square: 1, fell: 1 }]], "only a camera that exists takes a watcher off the last one");
   await s.say(2, "c", "moi");
   is(s.heard("c")[0][0]?.slice(2, 4), ["Bertta 📷", "moi"], "a watcher's chat is marked");
   await s.say(2, "p", 0, 0, "");

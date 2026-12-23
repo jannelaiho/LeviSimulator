@@ -292,6 +292,7 @@ differs is the change. The random numbers come from the seed and every frame is 
 - `--profile` runs for real seconds, so its numbers and any stop after it are not repeatable.
 - Frame times on a real GPU: `render-bench.mjs … --seed 1` starts the same way, so two builds draw the same scene and one round of
   each is a fair pair. Standing stops only, not `ski` or `drive`.
+  A room is a stop too: `--at square --venue v39` measures the square and then the shop (`--venue v12:bar` stands at the bar).
 - A change that itself draws random numbers, or adds or removes a character, can still move the others.
 
 ## Output

@@ -432,6 +432,9 @@ ok(
   M.cueBend("pickup", "axe", at, "weapon");
   ok(local.q.cur.side === 1 && local.reachingForWeapon, "a new weapon comes up in the hand that will hold it");
   right.weapon = false;
+  M.cueBend("pickup", "wallet", at, "pocket");
+  ok(local.q.cur.side === -1, "and what comes right after it goes in the other hand");
+  right.weapon = false;
   local.q.clear();
   ok(!M.cueBend("pickup", "beer", { x: 0, y: 1, z: -0.6 }, "glass"), "nobody kneels for what lies high up");
   M.cueHand({ kind: "eat", item: "makkara" });

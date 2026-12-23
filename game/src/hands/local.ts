@@ -183,7 +183,7 @@ export class LocalHands {
   private sideFor(right: boolean): number {
     if (right) return 1;
     const r = this.d.rightHand(RIGHT);
-    return r.weapon || r.cup ? -1 : 1;
+    return r.weapon || r.cup || this.reachingForWeapon ? -1 : 1;
   }
 
   private announce(a: Act): void {

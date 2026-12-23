@@ -46,7 +46,7 @@ interface Puff {
 export class CarryView {
   readonly group = new THREE.Group();
   private items = new Map<number, THREE.Object3D>();
-  private readonly late: { o: THREE.Object3D; reached: Reached; stays: boolean }[] = [];
+  private readonly late: { o: THREE.Object3D; reached: Reached; puts: number | null }[] = [];
   private cig = new THREE.Group();
   private tip: THREE.Mesh;
   private flyer: THREE.Group;
@@ -241,7 +241,7 @@ export class CarryView {
     const settled = this.silentGround;
     this.silentGround = false;
     for (const [, o] of this.items) {
-      if (lift && o === lifted?.o) this.late.push({ o, reached: lift, stays: false });
+      if (lift && o === lifted?.o) this.late.push({ o, reached: lift, puts: null });
       else this.group.remove(o);
     }
     this.items.clear();
@@ -259,11 +259,16 @@ export class CarryView {
       }
       o.visible = !(this.flyT >= 0 && this.flyId === g.id);
       if (g.kind === "drink") o.userData.drink = g.item ?? "beer";
+      for (const l of this.late)
+        if (l.puts === g.id) {
+          l.o = o;
+          o.visible = false;
+        }
       if (!settled && !had.has(g.id) && s.carry?.put === g.id) {
         const reached = cueBend("putdown", g.item ?? "beer", g, "glass");
         if (reached) {
           o.visible = false;
-          this.late.push({ o, reached, stays: true });
+          this.late.push({ o, reached, puts: g.id });
         }
       }
       this.items.set(g.id, o);
@@ -287,7 +292,7 @@ export class CarryView {
     for (let i = this.late.length - 1; i >= 0; i--) {
       const l = this.late[i];
       if (!l.reached()) continue;
-      if (l.stays) l.o.visible = true;
+      if (l.puts !== null) l.o.visible = true;
       else this.group.remove(l.o);
       this.late.splice(i, 1);
     }

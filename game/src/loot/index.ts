@@ -222,7 +222,6 @@ export class LootGlue {
     sh.spark.material.dispose();
   }
 
-  /** The player bends down for it, and it comes along when the hand is there. */
   private lift(id: string, item: string, at: { x: number; y: number; z: number }): void {
     const sh = this.shown.get(id);
     const reached = sh ? cueBend("pickup", item, at, isWeaponId(item) && !isGun(item) ? "weapon" : "pocket") : null;

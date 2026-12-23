@@ -54,8 +54,8 @@ const BLUE_HOUR = mood(
     sun: "#c3cfc4",
     glow: "#3c3a1e",
   },
-  1.35,
-  0.6,
+  1.75,
+  0.75,
 );
 const SUNRISE = mood(
   {
@@ -365,10 +365,9 @@ void main() {
   vec3 flat_ = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-4));
   float toSun = max(dot(flat_.xz, normalize(uSunDir.xz + vec2(1e-4))), 0.0);
   col += uGlow * pow(toSun, 2.0) * exp(-el * 7.0);
-  float sm = dot(d, uSunDir);
-  col = mix(col, vec3(1.35, 1.28, 1.0), uSunAmt * smoothstep(0.9994, 0.9996, sm));
+  mat3 eye = mat3(viewMatrix);
+  if (uSunAmt > 0.01) col = mix(col, vec3(1.35, 1.28, 1.0), uSunAmt * (1.0 - smoothstep(0.0285, 0.0325, offDisc(eye * d, eye * uSunDir))));
   if (uMoonAmt > 0.01) {
-    mat3 eye = mat3(viewMatrix);
     vec4 disc = moonDisc(eye * d, eye * uMoonDir, eye * uMoonSun, 0.021);
     float rim = length(disc.xy), w = max(fwidth(rim), 1e-3);
     float seas = 1.0 - smoothstep(-0.05, 0.07, moonSeas(disc.xy) + (vnoise(disc.xy * 5.0 + 3.0) - 0.5) * 0.16);

@@ -21,6 +21,8 @@ const {
   worldX,
   worldZ,
   zoomAt,
+  glide,
+  flickSpeed,
   panBy,
   clampView,
   fitMpp,
@@ -75,6 +77,30 @@ ok(near(worldX(v, screenX(v, 37.5)), 37.5) && near(worldZ(v, screenY(v, 812)), 8
   const p = { ...v };
   panBy(p, 10, -20);
   ok(p.cx === 80 && p.cz === -10, "a drag moves the map with the finger (the centre the other way)");
+}
+
+{
+  const now = { ...v };
+  const aim = { ...v };
+  const wx = worldX(now, 50),
+    wz = worldZ(now, 260);
+  zoomAt(aim, 1 / 1.6, 50, 260, 0.1, 10);
+  let steps = 0,
+    off = 0;
+  do {
+    off = Math.max(off, Math.hypot(screenX(now, wx) - 50, screenY(now, wz) - 260));
+    steps++;
+  } while (glide(now, aim, 1 / 60, 0.055) && steps < 1000);
+  ok(off < 1e-6, `the point zoomed at never leaves the cursor on the way (${off} px)`);
+  ok(steps > 6 && steps < 30, `a zoom step takes a moment, not long (${steps} frames of 60 a second)`);
+  ok(now.mpp === aim.mpp && now.cx === aim.cx && now.cz === aim.cz, "and ends exactly where it aimed");
+}
+
+{
+  let speed = 0;
+  for (let i = 0; i < 12; i++) speed = flickSpeed(speed, 12, 8);
+  ok(speed > 1.3 && speed <= 1.5, `a quick drag is let go with its speed (${speed.toFixed(2)} px/ms)`);
+  ok(flickSpeed(speed, 1, 1800) === 0, "a finger that rested first throws nothing with its last twitch");
 }
 
 {

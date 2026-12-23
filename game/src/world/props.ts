@@ -1497,17 +1497,17 @@ export class Props {
       this.flame(x, g + 0.95, z, 0.3, 0.6 + seed * 0.25, seed);
       this.q.addCircle(x, z, 0.45);
       this.avoid.push(x, z, 1.5);
-      this.glow.add(x, z, 6, 0.42);
+      this.glow.add(x, z, 6, 0.42, { ownPower: true });
       if (light) this.lights.push({ x, y: g + 1.6, z, color: new THREE.Color("#ff8a3a"), intensity: 45, distance: 14, flicker: true });
       registerHeat({ id: `basket:${Math.round(x * 10)}:${Math.round(z * 10)}`, kind: "basket", x, z, r: 3.6, power: 1, flame: true });
     } else if (kind === "candle") {
       this.put(P.candle(), x, z, seed * 6);
       this.flame(x, g + 0.76, z, 0.17, 0.55 + seed * 0.2, seed);
-      this.glow.add(x, z, 4, 0.4);
+      this.glow.add(x, z, 4, 0.4, { ownPower: true });
     } else {
       this.put(P.torch(), x, z, seed * 6);
       this.flame(x, g + 1.4, z, 0.09, 0.38, seed);
-      this.glow.add(x, z, 3.5, 0.35);
+      this.glow.add(x, z, 3.5, 0.35, { ownPower: true });
     }
     this.occ.add(x, z, kind === "basket" ? 0.8 : 0.4);
     this.count(kind === "basket" ? "fireBaskets" : kind === "candle" ? "logCandles" : "torches");

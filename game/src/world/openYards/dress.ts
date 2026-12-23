@@ -816,7 +816,7 @@ class Dresser {
     const [lx, lz] = this.at(x, z, yaw, 1.6, 1.6);
     k.put(Q.lantern, lx, lz, r() * 6);
     this.circle(lx, lz, 0.4, 0.6);
-    k.glow.add(lx, lz, 2.2, 0.3);
+    k.glow.add(lx, lz, 2.2, 0.3, { ownPower: true });
     const [sx, sz] = this.at(x, z, yaw, -1.5, 1.5);
     k.put(Q.stool0, sx, sz, yaw);
     this.circle(sx, sz, 0.26, 0.5);
@@ -1041,7 +1041,7 @@ class Dresser {
     k.put(this.P2.lanternGlow, x, z, yaw, { layer: "candle" });
     this.circle(x, z, 0.4, 0.6);
     this.mark(x, z, 0.5);
-    k.glow.add(x, z, 2.2, 0.3);
+    k.glow.add(x, z, 2.2, 0.3, { ownPower: true });
     this.count("lanterns");
     return true;
   }

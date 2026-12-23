@@ -95,6 +95,7 @@ export default defineFeature("today", {
         happening: nextHappening(plan, s.time),
         quest: q,
         run: ctx.maybe("dayrun")?.today() ?? null,
+        evening: st?.all ? guide.tonight() : null,
       };
     }
 
@@ -108,7 +109,11 @@ export default defineFeature("today", {
             `<div class="rw${g.done ? " locked" : ""}"><span class="n">${g.done ? "✓ " : ""}${escapeHtml(g.name)}<br><small>${escapeHtml(g.desc)}${g.done ? "" : ` · ${g.v}/${g.n}`}</small></span></div>`,
         )
         .join("");
-      return `<div class="ph-sec">Today's goals${m.streak ? ` · ${m.streak}` : ""}</div>${rows}`;
+      const e = m.evening;
+      const tonight = e
+        ? `<div class="rw"><span class="n">Tonight: ${escapeHtml(e.title)}<br><small>${escapeHtml(e.line)}${e.n ? ` · ${e.v}/${e.n}` : ""}</small></span></div>`
+        : "";
+      return `<div class="ph-sec">Today's goals${m.streak ? ` · ${m.streak}` : ""}</div>${rows}${tonight}`;
     };
     quests.sections.push(goalsHtml);
     ctx.onDispose(() => {
@@ -147,6 +152,7 @@ export default defineFeature("today", {
           icon: m.happening.icon,
         });
       if (m.quest) spots.set(m.quest.id, { s: m.quest, name: m.quest.name, icon: "!" });
+      if (m.evening) spots.set(m.evening.id, { s: m.evening, name: m.evening.name, icon: m.evening.icon });
       if (m.run) spots.set(m.run.id, { s: m.run, name: m.run.title, icon: "🏁" });
       card.innerHTML = renderToday(m, {
         fare,

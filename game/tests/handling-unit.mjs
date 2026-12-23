@@ -85,7 +85,7 @@ for (const kind of [...CARS, "snowmobile", "snowcat"]) {
 const drop = (hip, knee) => g.THIGH * Math.cos(hip) + g.SHIN * Math.cos(hip - knee);
 for (const scale of [0.9, 1, 1.1]) {
   const p = g.newPose();
-  g.carRidePose(p, 0, 0, true, scale);
+  g.carRidePose(p, 0, 0, 0, scale, "car");
   const hipOverSeat = (g.HIP_H - p.crouch) * scale + 0.25 - 0.97;
   let low = 9;
   let gap = 9;

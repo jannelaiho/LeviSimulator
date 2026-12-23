@@ -12,8 +12,10 @@ await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { ENTRIES, GROUPS, atMark, atNight } from "./src/guide/catalogue.ts";`,
-      `export { tipTurn, tipBeats, TipPace } from "./src/guide/tipRules.ts";`,
+      `export { ENTRIES, GROUPS, atMark } from "./src/guide/catalogue.ts";`,
+      `export { atNight, tipTurn, tipBeats, TipPace } from "./src/guide/tipRules.ts";`,
+      `export { seasonFrame } from "./src/season/index.ts";`,
+      `export { pickTonight, minutesLeft } from "./src/guide/evening.ts";`,
       `export { touchText, namesKey } from "./src/ui/touchTexts.ts";`,
       `export { ACH_BY_ID } from "./src/achievements/catalogue.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
@@ -55,7 +57,10 @@ const ctx = (over = {}) => ({
   hut: () => ({ x: 3, z: 4 }),
   dayRun: () => null,
   downhillM: () => 0,
+  crawlBest: () => 0,
+  coldNight: () => false,
   ach: (id) => (asked.add(id), false),
+  pb: () => false,
   ...over,
 });
 const row = (id) => g.ENTRIES.find((e) => e.id === id);
@@ -67,7 +72,7 @@ ok(
   "every row is in a group",
 );
 
-for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin", "hut"]) {
+for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin", "hut", "crawl", "shift"]) {
   const e = row(id);
   ok(!!e, `${id} is in the guide`);
   if (!e) continue;
@@ -93,7 +98,7 @@ ok(row("dayrun").done(ctx({ dayRun: () => ({ ...run, result: "1:02.3" }) })), "a
 
 const venues = (over) => ctx({ live: () => true, places: { karaoke: { door: [1, 2], name: "Bar" }, arena: { door: [3, 4] } }, ...over });
 const night = g.ENTRIES.filter((e) => e.night);
-ok(night.map((e) => e.id).join() === "tour.aurora,karaoke,club,gig", "four things are pointed out at night");
+ok(night.map((e) => e.id).join() === "tour.aurora,crawl,karaoke,club,gig", "five things are pointed out at night");
 const openAt = (hour) => night.filter((e) => e.open(venues({ hour, live: (k) => (k === "karaoke" ? hour >= 19 && hour < 22.5 : hour >= 21 || hour < 2) })));
 for (const hour of [19.5, 22, 1, 3, 5]) ok(openAt(hour).length > 0, `one of them is open at ${hour}`);
 ok(
@@ -104,13 +109,86 @@ ok(g.tipTurn(true, true, 240, 1) === "night" && g.tipTurn(true, true, 600, 1) ==
 ok(g.tipTurn(false, true, 599, 1) === "none" && g.tipTurn(true, false, 599, 1) === "none", "others, and a newcomer by day, wait ten");
 ok(g.tipTurn(false, true, 600, 3) === "none" && g.tipTurn(true, true, 600, 6) === "none", "there is an end to the tips");
 const [far, close] = [
-  { night: true, d: 900 },
-  { night: false, d: 50 },
+  { job: false, night: true, d: 900 },
+  { job: false, night: false, d: 50 },
 ];
+ok(g.tipBeats(far, close) && !g.tipBeats(close, far) && g.tipBeats({ ...far, d: 100 }, far), "a night tip beats a nearer other one, then the nearest wins");
+const work = { job: true, night: false, d: 2000 };
+ok(g.tipBeats(work, far) && !g.tipBeats(far, work) && g.tipBeats({ ...work, d: 90 }, work), "paid work beats both, the nearest first");
 ok(
-  g.tipBeats(far, close) && !g.tipBeats(close, far) && g.tipBeats({ night: true, d: 100 }, far),
-  "a night tip beats a nearer other one, then the nearest wins",
+  g.ENTRIES.filter((e) => e.job)
+    .map((e) => e.id)
+    .join() === "lesson,shift",
+  "the two jobs nobody finds are the ones pushed",
 );
+{
+  const at = (hour, bars = [], over = {}) => {
+    const s = g.newState();
+    s.time = (hour < 6 ? 2880 : 1440) + hour * 60;
+    s.stats.money = 500;
+    [s.player.x, s.player.z] = square;
+    s.achv = { v: 1, seen: {}, night: { g: 1, bars } };
+    return ctx({ s, hour, tourSpot: () => ({ x: 7, z: 8 }), coldPost: () => ({ x: 1, z: 1 }), ...over });
+  };
+  const crawl = (c) => row("crawl").evening(c)?.n ?? null;
+  const been = (n) => features.venues.slice(0, n).map((v) => v.id);
+  ok(g.minutesLeft(18) === 720 && g.minutesLeft(3) === 180 && g.minutesLeft(6) === 1440, "a night ends at six");
+  ok(crawl(at(18)) === 10 && crawl(at(23.5)) === 6 && crawl(at(3)) === 3 && crawl(at(5)) === null, "the bar crawl asks for what the night has time for");
+  ok(crawl(at(2, been(7))) === 10 && crawl(at(20, been(10))) === null, "places already visited count, and ten is the end of it");
+  const stale = at(18, been(9));
+  stale.s.achv.night.g = 0;
+  ok(row("crawl").evening(stale).v === 0, "last night's places do not count");
+  const poor = at(18);
+  poor.s.stats.money = 5;
+  ok(crawl(poor) === null && row("tour.aurora").evening(poor) === null, "nothing that cannot be paid is asked for");
+  const spot = (c) => row("crawl").at(c);
+  const old = features.venues.find((v) => v.id === "v28");
+  const by = (hour, bars, v) => {
+    const c = at(hour, bars);
+    [c.s.player.x, c.s.player.z] = v.door;
+    return c;
+  };
+  ok(spot(by(20, [], old)).x === old.door[0] && spot(by(20, ["v28"], old)).x !== old.door[0], "the marker goes on to a place not visited tonight");
+  const disco = features.venues.find((v) => v.id === "v18");
+  ok(spot(by(3, [], disco)).x === disco.door[0] && spot(by(4, [], disco)).x !== disco.door[0], "and to no club after closing time");
+  ok(row("cold").evening(at(20)) === null && !!row("cold").evening(at(20, [], { coldNight: () => true })), "the cold hollow only on a still night");
+  ok(row("tour.aurora").evening(at(23)) && !row("tour.aurora").evening(at(12)), "the aurora hunt only while it runs");
+  const tonight = (c) => g.pickTonight(g.ENTRIES, c, (e) => e.at(c))?.id ?? null;
+  const still = { coldNight: () => true };
+  const on = (day, over) => {
+    const c = at(20, [], over);
+    c.s.time += day * 1440;
+    return tonight(c);
+  };
+  const didAll = { crawlBest: () => 10, pb: (b) => b === "town.cold", ach: () => true };
+  ok(new Set([on(0, still), on(1, still), on(2, still)]).size === 3, "another thing comes first every night");
+  ok(new Set([0, 1, 2].map((d) => on(d, { ...still, ...didAll }))).size === 3, "also when all have been done before");
+  const noCold = { crawlBest: () => 10, ach: () => true };
+  ok(
+    [0, 1, 2].every((d) => on(d, { ...noCold, ...still }) === "cold"),
+    "what was never done comes before the rest",
+  );
+  ok(
+    [0, 1, 2].every((d) => ["crawl", "tour.aurora"].includes(on(d, noCold))),
+    "but not when it cannot be done tonight",
+  );
+  ok(tonight(at(23, [], still)) !== null && tonight(at(23, [], still)) === tonight(at(1, [], still)), "midnight does not change the goal");
+  ok(tonight(at(17.9)) === null && tonight(at(18)) !== null && tonight(at(12)) === null, "there is no evening goal by day");
+  const sledMoney = at(20);
+  sledMoney.s.stats.money = 30;
+  ok(
+    row("tour.aurora").evening(sledMoney) === null && row("tour.aurora").evening(at(20)).line.includes("€35"),
+    "the aurora hunt asks what the marked sled costs",
+  );
+  ok(row("crawl").tip(at(20), "x") && row("crawl").tip(at(12), "x") === null, "the bar crawl is tipped at night only");
+  g.seasonFrame(Date.UTC(2026, 11, 24, 10), 1);
+  ok(crawl(at(18)) === null && row("crawl").open(at(18)) === false, "no bar crawl on Christmas Eve");
+  g.seasonFrame(Date.UTC(2027, 0, 20, 10), 1);
+  ok(
+    row("shift").done(ctx({ s: { crime: { taken: { "bar:v28": 5 } } } })) && !row("shift").done(ctx({ s: { crime: { taken: { "wallet:1": 5 } } } })),
+    "a worked bar shift counts",
+  );
+}
 {
   const pace = new g.TipPace();
   const [fresh, old] = [{}, {}];

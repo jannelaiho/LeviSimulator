@@ -26,7 +26,7 @@ import type { Command, SimState, ToastKind } from "../sim";
 import { bannedAt, type SwingKind } from "../sim/brawl";
 import { REACH_UP } from "../sim/carry";
 import { clubsClosed } from "../sim/closing";
-import { spawnTaken, type CrimeCommand, type PoliceChoice } from "../sim/crime";
+import { spawnTaken, shiftKey, type CrimeCommand, type PoliceChoice } from "../sim/crime";
 import type { MenuEntry } from "../sim/items";
 import { wantedOf } from "../sim/wanted";
 import type { World } from "../types";
@@ -957,7 +957,7 @@ export class CrimeGlue implements StrikeHooks {
       audio.play("cash", null, { gain: 0.8 });
     } else if (e.id === "crime:shift") {
       if (bannedAt(s, id)) this.o.hooks.toast('The manager remembers your last visit. "You? Behind MY bar? Ei."', "bad");
-      else if (spawnTaken(s, `bar:${id}`)) this.o.hooks.toast('"Shift\'s covered, thanks. Come back later."', "info");
+      else if (spawnTaken(s, shiftKey(id))) this.o.hooks.toast('"Shift\'s covered, thanks. Come back later."', "info");
       else {
         this.shift = { left: 5, tips: 0, name: title, id, room: this.venueId(s), order: BAR_DRINKS[0], t0: 0, good: 0 };
         this.nextOrder();
@@ -1034,7 +1034,7 @@ export class CrimeGlue implements StrikeHooks {
     this.cmd({
       a: "gain",
       amount: pay,
-      key: `bar:${sh.id}`,
+      key: shiftKey(sh.id),
       respawn: 120,
       text: `${how}: ${sh.good}/5 orders right. €15 wage + €${sh.tips} tips${sh.good === 5 ? ' + €5 "employee of the hour" bonus' : ""}. The manager offers you a job. You decline. You're on holiday.`,
     });

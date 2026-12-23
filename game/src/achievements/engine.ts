@@ -69,6 +69,14 @@ interface Stamp {
   night?: { g: number; bars: string[] };
 }
 type SS = SimState & { achv?: Stamp; daily?: Stamp };
+
+const nightStamp = (s: SimState): number => Math.floor((s.time - 360) / 1440);
+
+/** The places the player has had a drink in since 06:00. */
+export function drunkAt(s: SimState): readonly string[] {
+  const night = (s as SS).achv?.night;
+  return night && night.g === nightStamp(s) ? night.bars : [];
+}
 type ExtendedState = DeedState & {
   cabins?: { owned?: string[] };
   style?: { best: number };
@@ -207,7 +215,7 @@ export class AchEngine {
     const p = s.player;
     const dr = this.delta("drinks", s.record.drinks);
     this.add("drinks", dr);
-    const g = Math.floor((s.time - 360) / 1440);
+    const g = nightStamp(s);
     if (!stamp.night || stamp.night.g !== g) stamp.night = { g, bars: [] };
     if (dr > 0) {
       const v = s.interior ? s.interior.id.split(":")[0] : p.mode === "inside" ? p.venueId : null;

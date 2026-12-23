@@ -136,6 +136,7 @@ export class Avatar {
 
   rideKind: string | null = null;
   rideRole = 0;
+  rideSeat = 0;
   rideSteer = 0;
   rideSpeed = 0;
   xc: { tech: number; phase: number; sink: number; tired: number } | null = null;
@@ -322,10 +323,10 @@ export class Avatar {
       if (this.rideKind === "kicksled") {
         seatedPose(t, time, 0.9, false);
         t.crouch = 0.5;
-      } else carRidePose(t, time, 0.9, false, this.look.scale);
+      } else carRidePose(t, time, 0.9, this.rideSeat, this.look.scale, this.rideKind);
       rate = 10;
     } else if (mode === "drive" && this.rideRole === 0 && (this.rideKind === "car" || this.rideKind === "taxi" || this.rideKind === "pickup")) {
-      carRidePose(t, time, 0.9, true, this.look.scale);
+      carRidePose(t, time, 0.9, 0, this.look.scale, this.rideKind);
       rate = 10;
     } else if (mode === "drive" && this.rideKind === "kicksled") {
       kickSledPose(t, this.rideSpeed || p.speed, time, this.look.scale, this.look.bulk);

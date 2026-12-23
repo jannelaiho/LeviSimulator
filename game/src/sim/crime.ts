@@ -39,6 +39,10 @@ export function spawnTaken(s: SimState, key: string): boolean {
   return t !== undefined && s.time < t;
 }
 
+const SHIFT_KEY = "bar:";
+export const shiftKey = (venue: string): string => SHIFT_KEY + venue;
+export const workedBar = (s: SimState): boolean => Object.keys(s.crime?.taken ?? {}).some((k) => k.startsWith(SHIFT_KEY));
+
 const handsFull = (s: SimState): boolean => {
   const h = s.carry?.hand;
   return !!h && h.sips > 0;

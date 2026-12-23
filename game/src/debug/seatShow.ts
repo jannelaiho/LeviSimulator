@@ -68,7 +68,7 @@ export function showSeats(scene: THREE.Scene, q: URLSearchParams): void {
         else if (k === "kicksled") {
           seatedPose(pose, 1, seat, false);
           pose.crouch = 0.5;
-        } else carRidePose(pose, 1, seat, seat === 0, look.scale);
+        } else carRidePose(pose, 1, seat, seat, look.scale, k);
         carSeat(car, seat, at);
         batch.add(at.x, car.y + at.y + seatLift(k), at.z, yaw, pose, look, 0);
       });

@@ -26,6 +26,8 @@ import { namedKeys } from "../ui/wheelKeys";
 import { IOS, TOUCH } from "../ui/device";
 import { onTouch } from "../ui/touchTexts";
 import { drawFiltered } from "../canvasFilter";
+import { turnPage } from "./pageTurn";
+import { setShown } from "../ui/shown";
 
 export interface PhoneOptions {
   hudRoot: HTMLElement;
@@ -54,7 +56,8 @@ const CSS = `
 .ph.short .ph-home.many .ph-app b{white-space:normal}
 .ph-top{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 8px;font:600 13px/1 var(--f-display);color:var(--muted)}
 .ph-top .brand{color:var(--paper)}
-.ph-scr{flex:1;min-height:0;background:#eef1f4;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.ph-scr{position:relative;flex:1;min-height:0;background:#eef1f4;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.ph-was{position:absolute;inset:0;display:flex;flex-direction:column}
 .ph-head{display:flex;align-items:center;gap:8px;padding:12px 12px 9px;background:#fff;color:#232a33;border-bottom:1px solid var(--pline);font:600 17px/1 var(--f-display);letter-spacing:-.005em}
 .ph-head button{all:unset;cursor:pointer;padding:5px 10px;border-radius:999px;background:rgba(35,42,51,.08);color:#232a33;font:500 13px/1 var(--f-display)}
 .ph-head button:focus-visible{outline:2px solid var(--sign)}
@@ -396,7 +399,7 @@ export class Phone {
     if (this.app === "feed") this.feed.teardown();
     this.feed.closeSheet(false);
     this.app = null;
-    this.el.classList.remove("show");
+    setShown(this.el, false);
     this.sf.classList.remove("show");
     this.o.controls.enabled = true;
     this.o.controls.lock();
@@ -407,13 +410,15 @@ export class Phone {
     if (this.app === "selfie" && app !== "selfie") this.feed.closeSheet(false);
     if (this.app === "feed") this.feed.teardown();
     if (app === "selfie" && !this.enterSelfie()) app = "home";
+    const from = this.app;
     this.app = app;
-    this.el.classList.toggle("show", app !== "selfie");
+    setShown(this.el, app !== "selfie");
     this.sf.classList.toggle("show", app === "selfie");
     this.refreshT = 0;
     if (app !== "home") this.onShow?.(app === "selfie" ? "feed" : app === "friends" ? "calls" : app);
     this.fit();
-    this.render(true);
+    if (from && from !== "selfie" && from !== app && app !== "selfie") turnPage(this.scr, app === "home" ? -1 : 1, () => this.render(true));
+    else this.render(true);
   }
 
   private fit(): void {

@@ -1,3 +1,4 @@
+import { StepMark } from "./stepMark";
 import { stripEmoji } from "../ui/theme";
 import { escapeHtml } from "../ui/hud";
 import { onTouch } from "../ui/touchTexts";
@@ -28,7 +29,7 @@ export interface TrackerView {
 export class QuestTracker {
   readonly el: HTMLDivElement;
   private html = "";
-  private task = "";
+  private mark: StepMark;
   onClick: (() => void) | null = null;
   onQuit: (() => void) | null = null;
 
@@ -47,7 +48,7 @@ export class QuestTracker {
       if ((e.target as HTMLElement).closest(".qt-x")) this.onQuit?.();
       else this.onClick?.();
     });
-    this.el.addEventListener("animationend", () => this.el.classList.remove("new"));
+    this.mark = new StepMark(this.el);
     const tl = hudRoot.querySelector(".hud-tl");
     (tl ?? hudRoot).append(this.el);
   }
@@ -60,9 +61,6 @@ export class QuestTracker {
     this.html = html;
     this.el.innerHTML = html;
     this.el.classList.toggle("show", !!v);
-    // counters inside a step run on without writing it anew
-    const task = v ? `${v.title}|${v.step}`.replace(/\d+/g, "") : "";
-    if (task !== this.task) this.el.classList.toggle("new", !!task);
-    this.task = task;
+    this.mark.check();
   }
 }

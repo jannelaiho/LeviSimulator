@@ -185,7 +185,9 @@ export class Net {
           this.resumed = !!w.re;
           clearTimeout(this.forgetT);
           if (!back) this.clearRemotes();
-          if (typeof w.t === "number") this.remotes.clock(w.t, true);
+          const welcomedAt = typeof w.t === "number" ? w.t : 0;
+          if (welcomedAt) this.remotes.clock(welcomedAt, true);
+          this.remotes.seats.back(welcomedAt, this.resumed);
           const renames = missedRenames(w.players, this.remotes.map);
           for (const [from, to] of renames) this.onRename?.(from, to);
           const here = new Set<number>();
@@ -199,7 +201,10 @@ export class Net {
             const r = had?.nick === p.nick ? had : this.remotes.add(p.id, p.nick, p.look);
             if (r === had) (r.look = toLook(p.look)), r.retitle(p.look);
             r.muted = this.mutes.has(p.id, p.nick);
-            if (p.s) r.push(sampleFrom(r === had && typeof w.t === "number" ? w.t : 0, p.s));
+            if (p.s) {
+              r.push(sampleFrom(r === had ? welcomedAt : 0, p.s));
+              this.remotes.seats.hear(p.id, w.id, welcomedAt, p.s, true);
+            }
           }
           for (const id of [...this.remotes.map.keys()]) if (!here.has(id)) this.leaveRemote(id);
           if (w.nick !== this.id.nick && !this.client.watch) {
@@ -827,10 +832,7 @@ export class Net {
 
   seatLost(driver: number, seat: number): boolean {
     const code = rideCode(driver, seat);
-    for (const r of this.remotes.list) {
-      const last = r.samples[r.samples.length - 1];
-      if (r.id < this.selfId && last?.mode === "ride" && last.vcol === code) return true;
-    }
+    for (const r of this.remotes.list) if (this.remotes.seats.lostTo(r.id, this.selfId, code)) return true;
     return false;
   }
 
@@ -900,6 +902,7 @@ export class Net {
     }
     let flags = 0;
     if (taxiRide) flags |= F.taxiRide;
+    if (rideSpeed >= 0 && !s.interior) flags |= F.seatByTime;
     if (p.grounded) flags |= F.grounded;
     if (p.tuck || (p.mode === "ski" && p.jumpCharge)) flags |= F.tuck;
     if (p.plough) flags |= F.plough;

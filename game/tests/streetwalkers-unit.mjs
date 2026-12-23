@@ -220,10 +220,11 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
 
 {
   const p = new Pedestrians(makeWorld({ roads: [street], venues: [] }), 9);
-  const reach = (car) => {
+  const reach = (car, room = 4.3) => {
     const all = Vehicles.prototype.reachPast.call(
       { list: [], props: [{ active: true, box: [0.9, 2.2, 2.4], v: 6, ...car }] },
       2,
+      room,
       X + 20,
       Z,
       0,
@@ -241,6 +242,9 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
   check(reach({ x: X + 60, z: Z + 1.5, yaw: along }) === 0, "nor one far away");
   check(reach({ x: X + 18, z: Z + 1.5, yaw: 0 }) === 0, "nor one that crosses");
   check(reach({ x: X + 14, z: Z + 4.5, yaw: along }) === 0, "nor one on the street beside my path");
+  check(reach({ x: X + 14, z: Z + 2.7, yaw: along }, 2.55) === 0, "nor one a narrow path leaves no room to get round");
+  check(Math.abs(reach({ x: X + 14, z: Z + 1.5, yaw: along }, 2.75) - 2.75) < 0.01, "a car is cleared with a little less room than usual");
+  check(Math.abs(reach({ x: X + 14, z: Z + 1.9, yaw: along }, 2.55) - 2.55) < 0.01, "a walker on its far side already steps as far as there is room");
   const c = ctx({ px: X, pz: Z + 60 });
   p.lastCtx = c;
   const ped = p.adopt(X, Z + 2, Math.atan2(-1, 0), p.peds[0].look);

@@ -119,7 +119,7 @@ const BLACK = C("#121316"),
 
 export interface PassingCars {
   /** How far out along (nx, nz) from (x, z) the side of a car reaches that is about to pass (px, pz) on the way (dx, dz); 0 when none comes as close as `side`. */
-  reachPast(side: number, x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number;
+  reachPast(side: number, room: number, x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number;
 }
 
 export class Pedestrians {
@@ -749,8 +749,8 @@ export class Pedestrians {
     const side = Math.max(0, road.width / 2 - p.inset);
     let past = 0;
     if (!special && this.cars && dPl < 120) {
-      const reach = this.cars.reachPast(side, tmp[0], tmp[1], -tmp[3] * p.edge, tmp[2] * p.edge, p.x, p.z, tmp[2], tmp[3]);
-      if (reach > side) past = Math.min(reach, road.width / 2 + 1.3) - side;
+      const reach = this.cars.reachPast(side, road.width / 2 + 1.3, tmp[0], tmp[1], -tmp[3] * p.edge, tmp[2] * p.edge, p.x, p.z, tmp[2], tmp[3]);
+      if (reach > side) past = reach - side;
     }
     p.carLat = past > p.carLat ? past : Math.max(past, p.carLat - dt * 0.8);
     const lat = special ? 0.3 * p.edge : (side + p.carLat) * p.edge + p.dodge * -p.edge;

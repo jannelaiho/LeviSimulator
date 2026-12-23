@@ -188,6 +188,7 @@ export class CloudSync {
       this.host.store.update(c.id, { cloud: { ...link, rev: 0, sum: "", full: "" } });
       return;
     }
+    const was = this.host.store.readSave(c.id);
     const now = await this.payload(c.id);
     if (!now) return;
     if (this.mine(link, head.v, now.sum)) return this.adoptHead(c, link, head.v);
@@ -197,10 +198,17 @@ export class CloudSync {
     try {
       const d = await unpackBody(full.v.data);
       if (await this.host.store.isPlayed(c.id)) return this.fork(c);
+      if (!this.untouched(c, link, was)) return;
       await this.apply(c, link.key, full.v, d);
     } catch (e) {
       console.warn("[cloudsave] the backup could not be read", e);
     }
+  }
+
+  /** Another tab may have saved, backed up or split this character while this one waited. */
+  private untouched(c: CharMeta, link: CloudLink, save: string | null): boolean {
+    this.host.store.refresh();
+    return c.cloud?.key === link.key && c.cloud.rev === link.rev && this.host.store.readSave(c.id) === save;
   }
 
   private async apply(c: CharMeta, key: string, head: GetReply, d: Packed): Promise<void> {
@@ -233,6 +241,8 @@ export class CloudSync {
         store.setActive(have.id);
         return have;
       }
+      const link = have.cloud;
+      const was = store.readSave(have.id);
       const now = await this.payload(have.id);
       if (have.cloud.rev === r.v.rev || (now && this.mine(have.cloud, r.v, now.sum))) {
         if (have.cloud.rev !== r.v.rev) this.adoptHead(have, have.cloud, r.v);
@@ -242,6 +252,7 @@ export class CloudSync {
       // a trip that is being played would save itself over the newer one
       played = await store.isPlayed(have.id);
       if (now && now.sum === have.cloud.sum && !played) {
+        if (!this.untouched(have, link, was)) throw new Error(`${have.name} was just saved in another tab. Try again in a moment.`);
         await this.apply(have, key, r.v, d);
         store.setActive(have.id);
         return have;
@@ -250,7 +261,7 @@ export class CloudSync {
     if (store.full)
       throw new Error(
         played
-          ? `${have?.name} is being played in another tab. Go back to the title there, then try again.`
+          ? `${have?.name} is being played in another tab, so this trip needs a slot of its own, and all are taken.`
           : "All character slots are taken. Delete one first.",
       );
     if (have) {

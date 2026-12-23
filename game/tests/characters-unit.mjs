@@ -592,6 +592,19 @@ for (const during of [false, true]) {
   );
 }
 
+for (const how of ["beforePlay", "restore"]) {
+  const { store, c, cloud, saves } = await olderHere();
+  const other = new M.CharStore();
+  store.isPlayed = async () => {
+    other.writeSave(c.id, `{"money":50}`);
+    other.update(c.id, { cloud: { ...link(1), key: "WXYZABCDEFGHJKMNPQRS" } });
+    return false;
+  };
+  const why = await (how === "restore" ? cloud.restore(CODE) : cloud.beforePlay(c)).catch((e) => e.message);
+  ok(saves() === "50" && c.cloud.key.startsWith("WXYZ"), `a trip another tab saves and splits at the last moment is not written over (${how})`);
+  if (how === "restore") ok(/another tab/.test(why), "and the player is asked to try again");
+}
+
 {
   const { store, c, cloud, saves } = await olderHere();
   for (const n of ["B", "C", "D"]) store.writeSave(store.create(n, look).id, `{"money":0}`);
@@ -599,7 +612,7 @@ for (const during of [false, true]) {
   other.playing = c.id;
   await turn();
   const why = await cloud.restore(CODE).catch((e) => e.message);
-  ok(/another tab/.test(why) && saves() === "0,0,0,1", "with every slot taken the player is sent to the other tab, not told to delete somebody");
+  ok(/another tab/.test(why) && saves() === "0,0,0,1", "with every slot taken the player hears that the other tab is why another slot is needed");
   other.playing = null;
   await turn();
 }

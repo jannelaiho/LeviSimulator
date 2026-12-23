@@ -11,6 +11,10 @@ Run the browser-test gate for a pull request.
 Usage:
   tools/pr.sh [--full-selection REGEX] [--force] [--no-record] [--ignore-order] [--log FILE]
   tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX] [--log FILE]
+  tools/pr.sh --stop
+
+--stop ends the run going in this checkout or worktree, with everything it started, and no other run. A second run here
+is refused while one is going.
 
 The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; --force runs it) and the affected E2E tests plus smoke once for the pull request.
 Between them it compiles every art style's shaders in a browser, when a changed file can affect them (game/tests/e2e/art-shaders.mjs, about 40 seconds).
@@ -41,6 +45,7 @@ force=false
 record=true
 ignore_order=false
 log=
+stop=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --fix)
@@ -80,6 +85,10 @@ while [ "$#" -gt 0 ]; do
       log=$2
       shift 2
       ;;
+    --stop)
+      stop=true
+      shift
+      ;;
     -h|--help)
       usage
       exit 0
@@ -90,6 +99,79 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+# The start time tells a run from a later process that got the same number.
+# Linux's /proc value holds when the clock is stepped; macOS ps pads lstart with spaces, which read would drop.
+started() {
+  if [ -r "/proc/$1/stat" ]; then
+    sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20
+  else
+    LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null | sed 's/ *$//'
+  fi
+}
+run_file=$(git rev-parse --absolute-git-dir)/test-pr.pid
+running=
+if [ -f "$run_file" ]; then
+  { read -r run_pid && read -r run_started; } <"$run_file" || run_pid=
+  [ -z "$run_pid" ] || [ "$(started "$run_pid")" != "$run_started" ] || running=$run_pid
+fi
+
+# Freezes each process before looking for its children, so none can start another or go on to its next stage.
+freeze() {
+  kill -STOP "$1" 2>/dev/null || return 0
+  printf '%s\n' "$1"
+  for child in $(pgrep -P "$1"); do
+    freeze "$child"
+  done
+}
+# A zombie has ended, though kill -0 still finds it.
+alive() {
+  for one in "$@"; do
+    case $(ps -o stat= -p "$one" 2>/dev/null) in
+      '' | Z*) ;;
+      *) printf '%s\n' "$one" ;;
+    esac
+  done
+}
+if [ "$stop" = true ]; then
+  if [ -z "$running" ]; then
+    printf 'test:pr: no run is going in this checkout\n'
+    exit 0
+  fi
+  command -v pgrep >/dev/null || { printf 'test:pr: pgrep is needed to find what the run started\n' >&2; exit 2; }
+  tree=$(freeze "$running")
+  kill $tree 2>/dev/null || true
+  kill -CONT $tree 2>/dev/null || true
+  left=$tree
+  tries=0
+  while [ -n "$left" ] && [ "$tries" -lt 20 ]; do
+    sleep 1
+    left=$(alive $left)
+    tries=$((tries + 1))
+  done
+  if [ -n "$left" ]; then
+    kill -9 $left 2>/dev/null || true
+    sleep 1
+    left=$(alive $left)
+  fi
+  if [ -n "$left" ]; then
+    printf 'test:pr: could not stop these processes of the run: %s\n' "$(echo $left)" >&2
+    exit 1
+  fi
+  printf 'test:pr: stopped the run (pid %s) and everything it started\n' "$running"
+  exit 0
+fi
+if [ -n "$running" ]; then
+  printf 'test:pr: a run is already going in this checkout (pid %s); wait for it, or stop it with --stop\n' "$running" >&2
+  exit 2
+fi
+printf '%s\n%s\n' "$$" "$(started "$$")" >"$run_file"
+# A signal to this shell alone waits for the running stage, so --stop can still find it; EXIT traps then run in dash too.
+# INT does not wait for the background unit tests: background jobs ignore it, so Ctrl-C would hang.
+wait_unit='[ -z "${unit_pid:-}" ] || wait "$unit_pid" || true'
+trap "$wait_unit; exit 129" HUP
+trap 'exit 130' INT
+trap "$wait_unit; exit 143" TERM
 
 # say prints a line that belongs on the terminal; with --log everything else goes only to the log.
 exec 3>&1

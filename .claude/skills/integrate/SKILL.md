@@ -29,8 +29,8 @@ Merge only when all of these hold:
    rebase with the same patch, keeps the existing review; verify that the patch is unchanged and do not launch
    another reviewer. A fix after the review that only adds, removes or rewords whole-line comments or blank lines
    in `.ts`/`.mjs`/`.js` files (or edits existing Markdown other than CLAUDE.md, AGENTS.md and `.claude/`) also keeps the review, but not the
-   `test:pr` record, which also checks formatting (tools/comment-only-delta.sh checks it mechanically; `/* */`, a
-   trailing comment, a directive such as `@ts-ignore` or a line inside a template literal does not count). Any other patch change needs a delta review. A pull request made only of documents and
+   `test:pr` record, which also checks formatting (tools/comment-only-delta.sh checks it mechanically; a `/* */` over several
+   lines, a trailing comment, a directive such as `@ts-ignore` or a line inside a template literal does not count). Any other patch change needs a delta review. A pull request made only of documents and
    agent rules (`*.md`, `.claude/skills/`, `docs/`) needs none.
    A blocking finding must have a follow-up review of its fix; unrelated non-blocking findings do not hold
    the merge unless the owner asked for them to be fixed.

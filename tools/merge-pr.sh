@@ -314,7 +314,10 @@ same_patch() {
   docs_delta "${replayed%%"$NL"*}" "$head_tree" && return 0
   [ "$delta_kind" = lists ] && union_order_delta "${replayed%%"$NL"*}" "$head_tree" "$1" "$old_base" && return 0
   # Only a review survives a comment-only fix: test:pr also checks formatting, which a comment can break.
-  [ "$comment_fix_ok" = true ] && sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || return 2
+  [ "$comment_fix_ok" = true ] || return 2
+  delta_status=0
+  sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || delta_status=$?
+  case "$delta_status" in 0|3) return "$delta_status" ;; *) return 2 ;; esac
 }
 # stack_base OLD: the base the clean review of OLD was posted against, when tools/review-pr.sh recorded one other than main.
 stack_base() {
@@ -387,6 +390,8 @@ elif [ "$head_sha" != "$reviewed_sha" ]; then
     fi
   fi
   same_patch "$reviewed_sha" "$compare_base" || same=$?
+  [ "$same" != 3 ] ||
+    refuse "npm could not install esbuild, which proves that only comments changed after the review; nothing needs fixing, run tools/ship-pr.sh again in a few minutes"
   [ "$same" != 1 ] ||
     refuse "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
   [ "$same" = 0 ] ||

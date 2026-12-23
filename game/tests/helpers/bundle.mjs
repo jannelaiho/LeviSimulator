@@ -1,3 +1,4 @@
+import "./shortStacks.mjs";
 import { build } from "esbuild";
 
 /** Game code in Node: `contents` is a module that exports what the test needs, with paths from `game/`. */

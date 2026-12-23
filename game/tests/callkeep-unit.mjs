@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { fileURLToPath } from "node:url";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 

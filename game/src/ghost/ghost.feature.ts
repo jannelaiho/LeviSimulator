@@ -67,22 +67,33 @@ const readMap = <T>(raw: string): Record<string, T> => {
   }
 };
 
+const readRivals = (raw: string): Record<string, Rival> =>
+  Object.fromEntries(Object.entries(readMap<Rival>(raw)).filter(([, r]) => r && typeof r === "object"));
+
 type Scores = Handles["scores"];
 type Skier = { x: number; z: number; yaw: number; tuck: boolean; plough: boolean; steer: number; speed: number };
 
 function createStore(scores: Scores) {
   // which character recorded each saved best: the book is per device, so a second character must not upload the first one's run
   const owner = new PerPiste<string>({ key: OWNER_KEY, read: readMap, text: JSON.stringify });
+  // held back until the run itself is stored: an owner without it would claim the older run still on disk
+  const unsaved = new Map<string, string>();
+  const ownerOf = (id: string): string | undefined => unsaved.get(id) ?? owner.get(id);
   const book = new PerPiste<Run>({
     key: KEY,
     read: parseBook,
     text: stringifyBook,
     max: MAX_COURSES_KEPT,
-    beats: (mine, theirs) => mine.time < theirs.time,
-    onBeaten: (id) => owner.forget(id),
+    // to the hundredth, as they are stored
+    beats: (mine, theirs) => Math.round(mine.time * 100) < Math.round(theirs.time * 100),
+    onBeaten: (id) => void unsaved.delete(id),
+    onOverwritten: (id) => {
+      const who = owner.get(id);
+      if (who !== undefined) unsaved.set(id, who);
+    },
   });
   // another player's run chosen for a piste, and the best time already sent per character and piste
-  const rivals = new PerPiste<Rival>({ key: RIVAL_KEY, read: readMap, text: JSON.stringify, max: MAX_RIVALS });
+  const rivals = new PerPiste<Rival>({ key: RIVAL_KEY, read: readRivals, text: JSON.stringify, max: MAX_RIVALS });
   const sent = new PerPiste<number>({ key: SENT_KEY, read: readMap, text: JSON.stringify, beats: (mine, theirs) => mine < theirs });
   const refresh = (): void => {
     book.refresh();
@@ -116,11 +127,11 @@ function createStore(scores: Scores) {
     const mine = book.get(id);
     if (!scores.link.uploads || !ch || !mine || !scores.link.online() || syncing.has(id)) return;
     // a best from before owners were recorded goes to the first character that asks
-    if (owner.get(id) === undefined) {
+    if (ownerOf(id) === undefined) {
       owner.set(id, ch.id);
       owner.write();
     }
-    if (owner.get(id) !== ch.id) return;
+    if (ownerOf(id) !== ch.id) return;
     const k = `${ch.id}/${id}`;
     if ((sent.get(k) ?? Infinity) <= mine.time) return;
     syncing.add(id);
@@ -154,9 +165,12 @@ function createStore(scores: Scores) {
   const keepBest = (id: string, run: Run): void => {
     book.set(id, run);
     const who = scores.link.char();
-    if (who) owner.set(id, who.id);
-    // an owner without the run would claim the older run still on disk
-    if (book.write()) owner.write();
+    if (who) unsaved.set(id, who.id);
+    if (book.write()) {
+      for (const [piste, char] of unsaved) owner.set(piste, char);
+      unsaved.clear();
+      owner.write();
+    }
     void sync(id);
   };
   return { book, refresh, ghostFor, rivalOf, versusOf, sync, choose, keepBest };

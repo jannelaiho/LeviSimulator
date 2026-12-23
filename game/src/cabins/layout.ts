@@ -1,4 +1,5 @@
 import { exitDoor, FACE, hashStr, L, LOG_ROOM, Rand, type InteriorLayout } from "../interiors/layout";
+import { ADMIRE } from "../interiors/knots";
 import type { FindId } from "../fishnet/finds";
 import type { DecorId } from "./catalogue";
 
@@ -98,6 +99,11 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
     l.prop("findShelf", SHELF_AT.x, D / 2 - 0.13, { yaw: FACE.north, s: finds.join(" ") });
     l.solid(SHELF_AT.x, D / 2 - 0.13, 1.55, 0.26);
   }
+
+  const knotsX = SX0 + 0.49;
+  l.prop("benchKnots", knotsX, SZ0 + 0.62, { y: 0.46 });
+  l.point("knots", knotsX, SZ0 + 1.42, 0.65, ADMIRE);
+  l.points[l.points.length - 1].along = { x0: SX0, x1: SX0 + 0.9, r: 0.8, once: true };
 
   return l.build("hotel", id, name, `${guest ? "Your friend's" : "Your"} cabin. Quiet, warm, and it smells of pine and old sauna.`, seed, {
     hemi: { sky: "#ffd6a8", ground: "#3a2416", i: 0.85 },

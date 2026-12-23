@@ -164,7 +164,7 @@ export async function bootCore(g: Game): Promise<void> {
   scene.add(flagSimGroup);
   g.npcs = new NpcSystem(scene, world, app);
   g.rig = new CameraRig(camera);
-  g.drive = new DriveSystem({ scene, world, npcs: g.npcs, hudRoot: g.hud.root, camera, rig: g.rig });
+  g.drive = new DriveSystem({ scene, world, npcs: g.npcs, hudRoot: g.hud.root, camera, rig: g.rig, avatar: g.avatar });
 
   g.run = {
     state: newState(g.spawn.x, g.spawn.z),

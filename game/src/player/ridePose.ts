@@ -10,7 +10,9 @@ import { RIDE_SEATS } from "../sim/vehicle";
 const HAND = FARM + 0.025;
 
 const BAR_PIVOT = [0, 0.95, -0.3] as const;
-const GRIP = [0.36, 1.0, -0.28] as const;
+const GRIP = [0.38, 1.0, -0.13] as const;
+/** shorter people lean forward to reach the bar */
+const FULL_REACH_SCALE = 1.04;
 const SEAT_TOP = 0.91;
 const BOARD_X = 0.34;
 const BOARD_Y = 0.395;
@@ -162,7 +164,7 @@ export function sledRidePose(t: Pose, o: RideOpts): Pose {
   t.footPitch = 0;
   t.footL = t.footR = 0;
   if (role === 0) {
-    t.torsoPitch = 0.3 + 0.12 * spd;
+    t.torsoPitch = 0.3 + 0.12 * spd + Math.max(0, FULL_REACH_SCALE - sc) * 1.2;
     t.torsoRoll = lean;
     t.headPitch = -t.torsoPitch * 0.75;
     t.headYaw = steer * 0.25;

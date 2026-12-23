@@ -107,7 +107,8 @@ function countGpu() {
       if (c) pixels += c.width * c.height * 4;
       else canvases.delete(ref);
     }
-    return { tex: total(held.tex, (m) => total(m)), buf: total(held.buf) + total(held.rb), canvas: pixels };
+    // three.js never deletes the buffers of a shape that was not disposed, so their number shows a small leak
+    return { tex: total(held.tex, (m) => total(m)), buf: total(held.buf) + total(held.rb), canvas: pixels, buffers: held.buf.size };
   };
 }
 
@@ -161,6 +162,49 @@ async function visit(page, place) {
   }
 }
 
+const THROWN = ["bottle", "chair", "pan", "shovel"];
+const THROW_WARMUP = 2;
+const THROW_AGAIN = 3;
+// room for what else is first drawn meanwhile, such as a passer-by
+const THROW_BUFFERS = 40;
+
+// by frames, not time: a slow machine would otherwise let a thing fly past without ever drawing it
+const drawn = (page, frames) =>
+  page.evaluate(
+    (n) =>
+      new Promise((done) => {
+        const next = () => (n-- > 0 ? requestAnimationFrame(next) : done());
+        next();
+      }),
+    frames,
+  );
+
+async function throwThings(page) {
+  // the same shapes are drawn into a small picture, many times faster without a graphics card
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 180 });
+  await page.evaluate(() => (window.__e2eDraw = 1e6));
+  for (const weapon of THROWN) {
+    await page.evaluate((w) => {
+      const L = window.__levi;
+      if (L.state.crime) L.state.crime.heat = 0;
+      L.commands.push({ type: "crime", cmd: { a: "take", w } });
+    }, weapon);
+    await drawn(page, 2);
+    await page.evaluate(() => window.__levi.commands.push({ type: "crime", cmd: { a: "toss" } }));
+    await drawn(page, 5);
+  }
+  await page.evaluate(() => {
+    const s = window.__levi.state;
+    if (!s.crime) throw new Error("throw: nothing was taken in hand");
+    s.crime.ground = [];
+    s.crime.heat = 0;
+  });
+  await drawn(page, 2);
+  await page.evaluate(() => (window.__e2eDraw = 0));
+  await page.setViewportSize(size);
+}
+
 async function run(device) {
   const browser = await chromium.launch({ args: [...GPU_ARGS, "--enable-precise-memory-info"] });
   const page = watchErrors(await (await browser.newContext({ ...DEVICES[device] })).newPage());
@@ -182,16 +226,25 @@ async function run(device) {
     await visit(page, "square");
     rows.push(await measure(page, cdp, `round ${round}`));
   }
-  console.log(`\n${device}: MB held`);
+  // standing still on the square, so that nothing but the throws changes
+  // the first few draw each kind of thing for the first time
+  for (let i = 0; i < THROW_WARMUP; i++) await throwThings(page);
+  const once = await measure(page, cdp, "thrown");
+  for (let i = 0; i < THROW_AGAIN; i++) await throwThings(page);
+  const again = await measure(page, cdp, "thrown more");
+  rows.push(once, again);
+  console.log(`\n${device}: MB held, and the number of GPU buffers`);
   console.table(Object.fromEntries(rows.map(({ label, ...row }) => [label, row])));
   const total = (row) => COLUMNS.reduce((sum, c) => sum + row[c], 0);
-  const grew = total(rows.at(-1)) - total(rows[1]);
+  const grew = total(rows[ROUNDS]) - total(rows[1]);
   console.log(`${device}: grew ${grew} MB from round 1 to round ${ROUNDS} (limit ${LIMIT} MB)`);
+  const left = again.buffers - once.buffers;
+  console.log(`${device}: ${left} more GPU buffers after ${THROW_AGAIN * THROWN.length} more throws (limit ${THROW_BUFFERS})`);
   // without a Worker behind the build every api call fails
   const errors = realErrors(page, /Failed to load resource/);
   if (errors.length) console.log(JSON.stringify({ errors: errors.slice(0, 5) }));
   await browser.close();
-  return grew <= LIMIT && !errors.length;
+  return grew <= LIMIT && left <= THROW_BUFFERS && !errors.length;
 }
 
 let ok = true;

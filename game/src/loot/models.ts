@@ -26,7 +26,7 @@ export function disposeLootGeometries(root: THREE.Object3D): void {
   const done = new Set<THREE.BufferGeometry>();
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || !m.geometry || done.has(m.geometry)) return;
+    if (!m.isMesh || !m.geometry || m.geometry.userData?.shared || done.has(m.geometry)) return;
     done.add(m.geometry);
     m.geometry.dispose();
   });

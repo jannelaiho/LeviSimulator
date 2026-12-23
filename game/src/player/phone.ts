@@ -300,13 +300,10 @@ export class Phone {
         this.sf.classList.remove("sheetonly");
         if (this.app !== "selfie") {
           this.sf.classList.remove("show");
-          if (!this.opening && this.o.controls.enabled) this.o.controls.lock();
+          if (!this.opening) this.o.controls.lock();
         }
       },
     });
-
-    // a photo still waiting to be posted needs the mouse
-    o.controls.mouseNeeded = () => this.feed.sheetOpen && !sceneTaken();
 
     new MutationObserver((recs) => {
       for (const r of recs)

@@ -1,3 +1,4 @@
+import { sceneTaken } from "../cutscene/holdSkip";
 import { installOpaqueSort } from "../render/opaqueSort";
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
@@ -239,8 +240,10 @@ export function bootUi(g: Game): void {
 
   renderer.domElement.addEventListener("click", () => {
     const phone = host.get("phone");
-    if (g.run.playing && !choice.isOpen && !map.isOpen && (!phone.isOpen || phone.selfie)) controls.lock();
+    if (g.run.playing && (!phone.isOpen || phone.selfie)) controls.lock();
   });
+  // a photo still waiting to be posted needs the mouse
+  controls.mouseNeeded = () => choice.isOpen || map.isOpen || (host.get("phone").feed.sheetOpen && !sceneTaken());
 
   g.keys = new ActionKeys(commands);
   const applyHoldToggle = () => {

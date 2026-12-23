@@ -11,6 +11,7 @@ import { FEAT, type Look } from "./rigTypes";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import { moved, seated, unmoved, type Motion } from "./body/motion";
+import { boardOnSnow, footOnSnow, reach, snowPlane, type LegAngles } from "./skiFeet";
 import { FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
@@ -117,6 +118,11 @@ export interface Pose {
   kneeL: number;
   kneeR: number;
   footPitch: number;
+  footRoll: number;
+  /** how far skis or a board are tipped on edge */
+  edge: number;
+  /** 1 when the legs bend by themselves to keep skis or a board on the snow */
+  stand: number;
   footL: number;
   footR: number;
   shL: number;
@@ -183,6 +189,9 @@ export const NUMERIC_POSE_KEYS = [
   "kneeL",
   "kneeR",
   "footPitch",
+  "footRoll",
+  "edge",
+  "stand",
   "footL",
   "footR",
   "shL",
@@ -233,6 +242,9 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
   kneeL: 0.05,
   kneeR: 0.05,
   footPitch: 0,
+  footRoll: 0,
+  edge: 0,
+  stand: 0,
   footL: 0,
   footR: 0,
   shL: 0,
@@ -1117,7 +1129,7 @@ function skiGeo(): THREE.BufferGeometry {
     .rotateX(-0.25)
     .translate(0, -0.1, 0.765);
   const binding = fixed(roundBox(0.07, 0.03, 0.34), 0x333333).translate(0, -0.095, -0.05);
-  const deco = fixed(roundBox(0.087, 0.024, 0.3), 0xf0f0f0).translate(0, -0.117, -0.55);
+  const deco = fixed(roundBox(0.087, 0.024, 0.3), 0x2a3038).translate(0, -0.117, -0.55);
   const flames = flameRow(
     [-0.02, 0.02, -0.02, 0.02],
     [0.3, 0.36, 0.3, 0.36],
@@ -1672,6 +1684,25 @@ const Lm = new THREE.Matrix4();
 const Km = new THREE.Matrix4();
 const Am = new THREE.Matrix4();
 const Bm = new THREE.Matrix4();
+const Gm = new THREE.Matrix4();
+const Dm = new THREE.Matrix4();
+const Fm = new THREE.Matrix4();
+const BENT: LegAngles = { hip: 0, out: 0, knee: 0 };
+const _p1 = new THREE.Vector3(),
+  _p2 = new THREE.Vector3(),
+  _s2 = new THREE.Vector3();
+const _q1 = new THREE.Quaternion(),
+  _q2 = new THREE.Quaternion();
+
+function blendTo(out: THREE.Matrix4, goal: THREE.Matrix4, k: number): void {
+  if (k > 0.999) {
+    out.copy(goal);
+    return;
+  }
+  out.decompose(_p1, _q1, _s2);
+  goal.decompose(_p2, _q2, _s2);
+  out.compose(_p1.lerp(_p2, k), _q1.slerp(_q2, k), _s2);
+}
 const Ym = new THREE.Matrix4();
 
 interface HeldLook {
@@ -1966,8 +1997,10 @@ export class CharacterBatch {
       loc(Xm, R0, 0, 0, 2.7, 0, 0, 0, "XYZ");
       this.put(PART.Akja, Xm, look.gear);
     }
-    if (pose.board) this.put(PART.Board, R, look.gear);
-    else if (pose.boardCarry) {
+    if (pose.board) {
+      if (pose.stand > 0) this.ground(pose);
+      this.put(PART.Board, pose.stand > 0 ? Dm : R, look.gear);
+    } else if (pose.boardCarry) {
       loc(Xm, R, 0.2, 0.9, 0.05, 0, 0, 1.25, "XYZ");
       this.put(PART.Board, Xm, look.gear);
     }
@@ -1990,6 +2023,7 @@ export class CharacterBatch {
     const pose = m?.pose ?? src;
     this.setRoot(x, y, z, yaw, pose, look.scale);
     placeBody(BODY, pose, look.stoop ?? 0, m);
+    if (pose.stand > 0) this.ground(pose);
     this.blob(x, ground, z, yaw, pose, look.scale);
     if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
     body.set(BONE.pelvis, Pm, look.bulk);
@@ -2018,6 +2052,11 @@ export class CharacterBatch {
     this.addGear(pose, look);
   }
 
+  private ground(pose: Pose): void {
+    snowPlane(Gm, R0, R, pose);
+    if (pose.board) boardOnSnow(Dm, Gm, pose);
+  }
+
   private bodyArm(body: BodyMeshes, i: number, x: number, y: number, z: number, pose: Pose, look: Look, m: Motion | undefined): void {
     const L = i === 0;
     placeArm(ARM, Tm, pose, L, look.bulk, m);
@@ -2035,11 +2074,24 @@ export class CharacterBatch {
     const knee = L ? pose.kneeL : pose.kneeR;
     const out = side * (L ? pose.legOutL : pose.legOutR);
     const back = m ? m.hipX / LEG : 0;
-    loc(Lm, Pm, side * HIP_X, 0, 0, hip, 0, out - (m?.hipRoll ?? 0) - back, "ZXY");
+    const swing = out - (m?.hipRoll ?? 0) - back;
+    const stand = pose.skis === 1 || pose.board ? pose.stand : 0;
+    BENT.hip = hip;
+    BENT.knee = knee;
+    BENT.out = swing;
+    if (stand > 0) {
+      footOnSnow(Fm, pose.board ? Dm : Gm, pose, L);
+      reach(BENT, Pm, Fm, L);
+      BENT.hip = hip + (BENT.hip - hip) * stand;
+      BENT.knee = knee + (BENT.knee - knee) * stand;
+      BENT.out = swing + (BENT.out - swing) * stand;
+    }
+    loc(Lm, Pm, side * HIP_X, 0, 0, BENT.hip, 0, BENT.out, "ZXY");
     body.set(BONE.thigh[i], Lm, look.limb);
-    loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
+    loc(Km, Lm, 0, -THIGH, 0, -BENT.knee, 0, 0, "XYZ");
     body.set(BONE.shin[i], Km, look.limb);
-    loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, back - out, "ZYX");
+    loc(Am, Km, 0, -SHIN, 0, -(BENT.hip - BENT.knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, back - out, "ZYX");
+    if (stand > 0) blendTo(Am, Fm, stand);
     body.set(BONE.foot[i], Am);
     this.addSki(pose, look, L);
   }
@@ -2154,7 +2206,8 @@ export class CharacterBatch {
       this.put(PART.Ski, Xm, look.gear);
     }
     if (pose.board) {
-      loc(Xm, R, 0, 0.0, 0, 0, 0, 0, "XYZ");
+      Xm.copy(R);
+      if (pose.stand > 0) blendTo(Xm, Dm, pose.stand);
       this.put(PART.Board, Xm, look.gear);
     } else if (pose.boardCarry) {
       loc(Xm, Tm, 0.15 * look.bulk, 0.57, 0.04, 0.08, 0.05, 1.25, "XYZ");

@@ -1,4 +1,5 @@
 import { newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose, type RestPose } from "./rig";
+import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "./skeleton";
 import { armsAt } from "./arms";
 import { HIP_H, LEG, SHIN, THIGH } from "./skeleton";
 import { smooth, clamp01 } from "../math.ts";
@@ -569,71 +570,102 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
   return p;
 }
 
-export function skiPose(p: Pose, lean: number, tuck: number, plough: number, slopePitch: number, t: number, seed: number): Pose {
+const finite = (x: number, lo: number, hi: number): number => (Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : 0);
+const between = (a: number, b: number, k: number): number => a + (b - a) * k;
+
+/** From the hand to the tip. */
+const POLE = 1.08;
+const SHOULDER = HIP_H + TORSO_Y;
+
+/** The swing of a pole whose tip is `clear` over the snow behind a hand, for an arm with the given angles from straight down. */
+function poleBehind(crouch: number, fold: number, upper: number, fore: number, clear: number): number {
+  const hand = SHOULDER - crouch + SHOULDER_Y * Math.cos(fold) - UARM * Math.cos(upper) - (FARM + 0.02) * Math.cos(fore);
+  return -Math.acos(Math.max(0.05, Math.min(0.98, (hand - clear) / POLE))) - fore;
+}
+
+/** `slopePitch` is the rise ahead and `across` the rise to the right; `speed` in m/s sets whether the skier stands or glides. */
+export function skiPose(p: Pose, lean: number, tuck: number, plough: number, slopePitch: number, t: number, seed: number, speed = 7, across = 0): Pose {
   resetPose(p);
-  lean = Number.isFinite(lean) ? Math.max(-0.65, Math.min(0.65, lean)) : 0;
-  tuck = Number.isFinite(tuck) ? clamp01(tuck) : 0;
-  plough = Number.isFinite(plough) ? clamp01(plough) : 0;
+  lean = finite(lean, -0.65, 0.65);
+  tuck = finite(tuck, 0, 1);
+  plough = finite(plough, 0, 1) * (1 - tuck);
+  const glide = smooth(clamp01(finite(speed, 0, 40) / 3.5));
+  const load = smooth(clamp01(Math.abs(lean) / 0.55));
   p.skis = 1;
   p.poles = true;
+  p.stand = 1;
+  p.footPitch = slopePitch;
+  p.footRoll = across;
+  p.edge = lean;
   p.rootY = 0.03;
   p.rootRoll = lean;
-  const flex = 0.42 + tuck * 0.55 + Math.sin(t * 2.3 + seed) * 0.03;
-  const turnLoad = smooth(clamp01(Math.abs(lean) / 0.5));
-  const insideL = Math.max(0, lean),
-    insideR = Math.max(0, -lean);
-  const loadL = insideL > 0 ? turnLoad : -turnLoad * 0.14;
-  const loadR = insideR > 0 ? turnLoad : -turnLoad * 0.14;
-  p.hipL = flex + loadL * 0.19;
-  p.hipR = flex + loadR * 0.19;
-  p.kneeL = flex * 1.6 + loadL * 0.3;
-  p.kneeR = flex * 1.6 + loadR * 0.3;
-  p.crouch = 0.04 + flex * 0.14 + tuck * 0.12 + turnLoad * 0.025;
-  p.torsoPitch = 0.12 + flex * 0.35 + tuck * 0.55;
-  p.torsoRoll = -lean * 0.45;
-  p.headPitch = -0.15 - tuck * 0.5;
-  p.legOutL = p.legOutR = 0.04 + plough * 0.16;
-  p.footPitch = slopePitch;
-  const armBase = 0.45 + tuck * 0.5 - plough * 0.2;
-  p.shL = armBase + lean * 0.35;
-  p.shR = armBase - lean * 0.35;
-  p.elbowL = p.elbowR = 0.6 + tuck * 0.5 - plough * 0.2;
-  p.armOutL = p.armOutR = 0.22 - tuck * 0.12 + plough * 0.2;
-  p.poleL = -1.35 - tuck * 0.5 - lean * 0.22;
-  p.poleR = -1.35 - tuck * 0.5 + lean * 0.22;
-  if (plough > 0) {
-    p.skiYawL = -0.32 * plough;
-    p.skiYawR = 0.32 * plough;
-    p.kneeL += 0.1;
-    p.kneeR += 0.1;
-  }
+  p.rootPitch = slopePitch * 0.55 * glide;
+  p.crouch = between(0.045, 0.1, glide) + tuck * 0.24 + load * 0.06 + plough * 0.07 + Math.sin(t * 2.3 + seed) * 0.004;
+  const fold = between(0.14, 0.42, glide) + tuck * 0.62 + load * 0.08 + plough * 0.02;
+  p.torsoPitch = fold + p.rootPitch;
+  p.torsoRoll = -lean * 0.8;
+  p.torsoYaw = -lean * 0.5;
+  p.headPitch = -0.05 - p.torsoPitch * 0.62;
+  p.headYaw = lean * 0.9;
+  p.legOutL = p.legOutR = 0.04 + plough * 0.2 + load * 0.05;
+  const insideL = Math.max(0, lean) / 0.6,
+    insideR = Math.max(0, -lean) / 0.6;
+  p.hipL = 0.45 + tuck * 0.4 + insideL * 0.3;
+  p.hipR = 0.45 + tuck * 0.4 + insideR * 0.3;
+  p.kneeL = 0.85 + tuck * 0.75 + insideL * 0.5;
+  p.kneeR = 0.85 + tuck * 0.75 + insideR * 0.5;
+  p.skiYawL = -0.32 * plough;
+  p.skiYawR = 0.32 * plough;
+  const upper = between(0.22, 0.42, glide) + tuck * 0.15;
+  const fore = between(0.95, 1.2, glide) + tuck * 0.5;
+  p.shL = fold + upper + lean * 0.3;
+  p.shR = fold + upper - lean * 0.3;
+  p.elbowL = p.elbowR = fore - upper;
+  p.armOutL = between(0.3, 0.46, glide) - tuck * 0.36 + plough * 0.1 - lean * 0.2;
+  p.armOutR = between(0.3, 0.46, glide) - tuck * 0.36 + plough * 0.1 + lean * 0.2;
+  p.poleL = p.poleR = between(poleBehind(p.crouch, fold, upper, fore, between(0.02, 0.3, glide)), -1.5 - fore, tuck);
   return p;
 }
 
-export function boardPose(p: Pose, edge: number, slopePitch: number, t: number, seed: number, tuck = 0, speed = 0): Pose {
+/** The body of somebody riding sideways: they face to the right of the way they go, and `turned` is how far the board has swung from it. */
+export function boardPose(p: Pose, edge: number, slopePitch: number, t: number, seed: number, tuck = 0, speed = 7, across = 0, turned = 0): Pose {
   resetPose(p);
-  edge = Number.isFinite(edge) ? Math.max(-0.7, Math.min(0.7, edge)) : 0;
-  tuck = Number.isFinite(tuck) ? clamp01(tuck) : 0;
-  speed = Number.isFinite(speed) ? clamp01(speed / 18) : 0;
+  edge = finite(edge, -0.7, 0.7);
+  tuck = finite(tuck, 0, 1);
+  speed = finite(speed, 0, 40);
+  const glide = smooth(clamp01(speed / 3.5));
+  const fast = clamp01(speed / 18);
   const load = smooth(clamp01(Math.abs(edge) / 0.5));
-  const flex = 0.65 + speed * 0.1 + tuck * 0.5 + load * 0.12 + Math.sin(t * 2.1 + seed) * 0.025;
+  const heel = Math.max(0, -edge),
+    toe = Math.max(0, edge);
+  const nose = slopePitch * Math.cos(turned) - across * Math.sin(turned);
   p.board = true;
-  p.rootY = 0.06;
-  p.legOutL = p.legOutR = 0.24;
-  p.hipL = p.hipR = flex * 0.54;
-  p.kneeL = p.kneeR = flex;
-  p.crouch = 0.12 + tuck * 0.1 + load * 0.03;
-  p.rootPitch = -edge * 0.5 + slopePitch * 0;
-  p.torsoPitch = 0.15 + Math.max(0, edge) * 0.25 + tuck * 0.35 + speed * 0.08;
-  p.torsoYaw = 0.5;
-  p.headYaw = 0.95;
-  p.headPitch = -tuck * 0.3;
-  p.shL = 0.3 + tuck * 0.2;
-  p.armOutL = 0.6 + Math.sin(t * 1.3 + seed) * 0.1 + edge * 0.45 - tuck * 0.25;
-  p.armOutR = 0.5 - edge * 0.45 - tuck * 0.2;
-  p.shR = -0.2 + tuck * 0.5;
-  p.elbowL = 0.5 + tuck * 0.5;
-  p.elbowR = 0.4 + tuck * 0.5;
+  p.stand = 1;
+  p.footPitch = across * Math.cos(turned) + slopePitch * Math.sin(turned);
+  p.footRoll = -nose;
+  p.edge = -edge * 0.75;
+  p.rootY = 0.01;
+  p.rootPitch = -edge * 0.55;
+  p.rootRoll = -nose * 0.6 * glide;
+  p.crouch = 0.12 + fast * 0.05 + tuck * 0.16 + load * 0.08 + Math.sin(t * 2.1 + seed) * 0.005;
+  p.legOutL = p.legOutR = 0.2;
+  p.hipL = p.hipR = 0.4 + fast * 0.08 + tuck * 0.3 + load * 0.1;
+  p.kneeL = p.kneeR = 0.8 + fast * 0.15 + tuck * 0.5 + load * 0.2;
+  p.skiYawL = 0.3;
+  p.skiYawR = -0.12;
+  const fold = 0.24 + tuck * 0.4 + fast * 0.1 + heel * 0.75 + toe * 0.1;
+  p.torsoPitch = fold;
+  p.torsoRoll = -p.rootRoll * 0.35;
+  p.torsoYaw = 0.42 + edge * 0.3;
+  p.headYaw = 0.95 - edge * 0.2;
+  p.headPitch = -0.04 - fold * 0.4;
+  const sway = Math.sin(t * 1.3 + seed) * 0.04;
+  p.shL = fold * 0.7 + 0.32 + tuck * 0.2;
+  p.elbowL = 0.6 + tuck * 0.5;
+  p.armOutL = 0.52 + sway + edge * 0.35 - tuck * 0.25;
+  p.shR = fold * 0.7 + 0.02 + heel * 0.5 + tuck * 0.3;
+  p.elbowR = 0.75 + tuck * 0.4;
+  p.armOutR = 0.4 - sway - edge * 0.35 - tuck * 0.15;
   return p;
 }
 

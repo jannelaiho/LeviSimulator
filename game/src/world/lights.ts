@@ -116,7 +116,6 @@ export class GlowMap {
     this.ctx = this.canvas.getContext("2d", { willReadFrequently: true })!;
     this.ctx.fillStyle = "#000";
     this.ctx.fillRect(0, 0, res, res);
-    this.ctx.globalCompositeOperation = "lighter";
     this.s = res / (half * 2);
   }
   add(x: number, z: number, radius: number, strength: number, { flood = false, ownPower = flood }: { flood?: boolean; ownPower?: boolean } = {}): void {
@@ -124,6 +123,8 @@ export class GlowMap {
     const px = (x + this.half) * this.s,
       pz = (z + this.half) * this.s;
     const r = Math.max(1.5, radius * this.s);
+    // a pool widened to fit a coarse map would pile up with its neighbours into more light than they give
+    this.ctx.globalCompositeOperation = r > radius * this.s ? "lighten" : "lighter";
     const g = this.ctx.createRadialGradient(px, pz, 0, px, pz, r);
     const v = Math.round(255 * strength);
     const w = Math.round(v * 0.45);

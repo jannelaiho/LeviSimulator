@@ -37,7 +37,7 @@ vFlameAt = vec2( ( color.r * 2.0 - 1.0 ) * ${WIDE.toFixed(2)}, color.g * ${TALL.
 // a wide fire pulses slower than a narrow one: about 1.5 / sqrt( width in metres ) times a second
 float flameWide = length( modelMatrix[ 0 ].xyz ), flameTall = length( modelMatrix[ 1 ].xyz );
 vFlameKind = vec3( color.b * 10.0 * flameTall / flameWide, aExtra.w * 37.0, 1.5 / sqrt( max( 2.0 * flameR * flameWide, 0.04 ) ) );
-vFlameLean = clamp( dot( uFlameWind, flameRight.xz ) * ${LEAN_PER_MS}, -${LEAN_MOST}, ${LEAN_MOST} );
+vFlameLean = aExtra.w < 0.0 ? 0.0 : clamp( dot( uFlameWind, flameRight.xz ) * ${LEAN_PER_MS}, -${LEAN_MOST}, ${LEAN_MOST} );
 vec4 mvPosition = viewMatrix * vec4( flameBase + flameRight * flameAt.x * flameWide + flameUp * flameAt.y * flameTall, 1.0 );
 mvPosition.z += 0.15 * flameR * flameWide; // a fire that was fed burns in front of the one it grew from
 gl_Position = projectionMatrix * mvPosition;`;
@@ -87,7 +87,7 @@ export function flameQuad(r: number, h: number): THREE.BufferGeometry {
 
 let shared: THREE.MeshBasicMaterial | null = null;
 
-/** The one material of every fire outdoors. Never dispose of it: others still burn with it. */
+/** The one material of every fire. Never dispose of it: others still burn with it. */
 export function flameMaterial(): THREE.MeshBasicMaterial {
   if (shared) return shared;
   const m = new THREE.MeshBasicMaterial({
@@ -116,7 +116,7 @@ export function flameMaterial(): THREE.MeshBasicMaterial {
   return m;
 }
 
-/** A fire of its own, for a feature that lights, moves or hides it. */
+/** A fire of its own, for a feature that lights, moves or hides it. A `seed` below 0 keeps the wind off it. */
 export function flameMesh(r: number, h: number, seed = 0): THREE.Mesh {
   const g = flameQuad(r, h);
   g.setAttribute("aExtra", new THREE.Float32BufferAttribute([0, 0, 0, seed, 0, 0, 0, seed, 0, 0, 0, seed, 0, 0, 0, seed], 4));

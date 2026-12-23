@@ -693,6 +693,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     },
     updateIndoors(dt) {
       parts.lifts.advance(dt, liftClock);
+      parts.props.tick(dt);
     },
   };
 }

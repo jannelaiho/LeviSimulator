@@ -751,7 +751,7 @@ export class Profiles {
       const ok = await cloud.push(c);
       const now = c.cloud;
       if (!now || !this.codes.open) return;
-      if (now.key !== link.key) return this.codes.show(c.name, long, { key: now.key, backedUp: now.rev > 0 ? now.at : 0 });
+      if (now.key !== link.key) this.codes.show(c.name, long, { key: now.key, backedUp: now.rev > 0 ? now.at : 0 });
       this.codes.status(cloud.tooLarge(c) ? -2 : ok || now.rev ? now.at || Date.now() : -1);
     } catch (e) {
       console.warn("[profiles] export failed", e);

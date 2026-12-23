@@ -41,9 +41,13 @@ export class CloudSync {
 
   ensureLink(c: CharMeta): CloudLink {
     if (c.cloud) return c.cloud;
-    const link: CloudLink = { key: newCloudKey(crypto.getRandomValues(new Uint8Array(20))), rev: 0, at: 0, sum: "", sent: [], full: "" };
+    const link = this.newLink();
     this.host.store.update(c.id, { cloud: link });
     return link;
+  }
+
+  private newLink(): CloudLink {
+    return { key: newCloudKey(crypto.getRandomValues(new Uint8Array(20))), rev: 0, at: 0, sum: "", sent: [], full: "" };
   }
 
   isBusy(c: CharMeta): boolean {
@@ -147,6 +151,7 @@ export class CloudSync {
           this.host.store.update(c.id, { cloud: { key: link.key, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: [], full: p.full } });
           this.retryAt.delete(c.id);
           this.retryMs.delete(c.id);
+          if (link.untold) this.tellNewCode(c);
           return true;
         }
         // an earlier write of this device's landed though its reply was lost: write again on top of it
@@ -162,8 +167,10 @@ export class CloudSync {
   }
 
   private fork(c: CharMeta): void {
-    this.host.store.update(c.id, { cloud: undefined });
-    this.ensureLink(c);
+    this.host.store.update(c.id, { cloud: { ...this.newLink(), untold: true } });
+  }
+
+  private tellNewCode(c: CharMeta): void {
     this.note = `${c.name} was also played on another device. This device's progress now has its own recovery code (Save code in the ⋯ menu); the old code keeps the other device's.`;
     this.host.noted?.();
   }
@@ -228,7 +235,10 @@ export class CloudSync {
     }
     store.refresh();
     if (store.full) throw new Error("All character slots are taken. Delete one first.");
-    if (have) this.fork(have);
+    if (have) {
+      this.fork(have);
+      void this.push(have);
+    }
     const c = store.add(d);
     this.host.adopt(c.id, d.extra);
     const p = await this.payload(c.id);

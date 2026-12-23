@@ -30,6 +30,8 @@ export interface CloudLink {
   sum: string;
   sent: string[];
   full: string;
+  /** a new code after a split from another device, not told to the player until a backup is stored under it */
+  untold?: true;
 }
 
 export interface Packed {
@@ -303,6 +305,7 @@ function cleanLink(x: unknown): CloudLink | undefined {
     sum: str(o.sum),
     sent: Array.isArray(o.sent) ? o.sent.filter((x): x is string => typeof x === "string").slice(0, SENT_KEEP) : [],
     full: str(o.full),
+    ...(o.untold === true ? { untold: true as const } : {}),
   };
 }
 

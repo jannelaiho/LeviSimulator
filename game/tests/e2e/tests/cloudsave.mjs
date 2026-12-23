@@ -134,9 +134,11 @@ try {
     return { key: P.playing.cloud.key, rev: P.playing.cloud.rev, note: P.cloud.note };
   });
   check(fork.key !== K && fork.rev === 0, "A's diverged progress moved to a new code");
-  check(/another device/.test(fork.note), `and the title screen will say why: ${fork.note}`);
+  check(!fork.note, "nothing is said of the new code while nothing is stored under it");
   const a3 = await backup(A);
   check(a3.ok && a3.key === fork.key && a3.rev === 1, "A backs up under its new code");
+  const told = await A.evaluate(() => window.__leviProfiles.cloud.note);
+  check(/another device/.test(told), `and the title screen will say why: ${told}`);
 
   const api = (key, init = {}) =>
     A.evaluate(

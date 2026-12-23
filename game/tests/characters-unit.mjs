@@ -262,12 +262,56 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   await new Promise((r) => setTimeout(r, 50));
   ok(puts.length === 2, "nothing is sent when nothing changed");
 
-  globalThis.fetch = async () => new Response(JSON.stringify({ rev: 9, at: 9, sum: "other", stale: true }));
+  const oldKey = c.cloud.key;
+  const keyOf = (init) => init.headers["x-save-key"];
+  const theirs = () => new Response(JSON.stringify({ rev: 9, at: 9, sum: "other", stale: true }));
+  const full = () => new Response(`{"error":"Backups are full right now."}`, { status: 507, headers: { "content-type": "application/json" } });
+  const kept = () => new Response(JSON.stringify({ rev: 1, at: 1 }));
+  globalThis.fetch = async (_url, init) => (keyOf(init) === oldKey ? theirs() : full());
   store.writeSave(c.id, `{"money":3}`);
   cloud.leave(c);
-  await until(() => told > 0);
   await cloud.settled(3000);
-  ok(told > 0 && /another device/.test(cloud.note), "the title hears at once that another device played on");
+  const newKey = c.cloud.key;
+  ok(newKey !== oldKey && c.cloud.rev === 0, "progress another device never saw moves to a new code");
+  ok(told === 0 && cloud.note === "", "the new code is not told while nothing could be stored under it");
+
+  const later = new M.CharStore();
+  const again = later.list[0];
+  const next = new M.CloudSync({ store: later, extra: () => ({}), adopt: () => {}, noted: () => told++ });
+  globalThis.fetch = async () => kept();
+  next.leave(again);
+  await next.settled(3000);
+  ok(again.cloud.key === newKey && again.cloud.rev === 1, "after a reload the first backup lands under the new code");
+  ok(told === 1 && /another device/.test(next.note), "and now the title hears that another device played on");
+  next.note = "";
+  later.writeSave(again.id, `{"money":4}`);
+  next.leave(again);
+  await next.settled(3000);
+  ok(told === 1 && next.note === "", "once only");
+}
+
+{
+  disk.clear();
+  const store = new M.CharStore();
+  const c = store.create("Aino", look);
+  store.writeSave(c.id, `{"money":1}`);
+  const theirs = { v: 1, name: "Aino", look, save: `{"money":9}`, extra: {} };
+  const code = link(5).key;
+  store.update(c.id, { cloud: link(5) });
+  const data = await M.packBody(JSON.stringify(theirs));
+  const puts = [];
+  globalThis.fetch = async (_url, init) => {
+    if (init.method === "GET") return new Response(JSON.stringify({ rev: 7, at: 7, sum: "other", data }));
+    puts.push(init.headers["x-save-key"]);
+    return new Response(JSON.stringify({ rev: 1, at: 1 }));
+  };
+  const cloud = new M.CloudSync({ store, extra: () => ({}), adopt: () => {} });
+  const got = await cloud.restore(code);
+  await cloud.settled(3000);
+  const mine = store.list.find((x) => x.id === c.id).cloud;
+  ok(got.id !== c.id && got.cloud.key === code, "a code entered where the trip went its own way gives a second character");
+  ok(mine.key !== code && mine.rev === 1 && puts.join() === mine.key, "the one that was here is backed up under its new code at once");
+  ok(/another device/.test(cloud.note), "and its player is told");
 }
 
 {

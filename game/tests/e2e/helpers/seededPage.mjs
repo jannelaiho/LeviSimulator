@@ -130,6 +130,7 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
   let left = 0;
   let stopWhen = null;
   let stopped = null;
+  let busyMs = 0;
   const pause = () => {
     running = false;
     stopped?.();
@@ -149,6 +150,7 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
     if (left <= 0 || stopWhen?.()) return pause();
     left--;
     clock += stepMs;
+    const from = realNow();
     fireTimers();
     due = queue;
     queue = new Map();
@@ -156,6 +158,7 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
       due.delete(n);
       guarded(() => fn(clock));
     }
+    busyMs += realNow() - from;
   };
   nativeRaf(frame);
 
@@ -163,6 +166,10 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
     // of its own: how much was drawn from Math.random before the skiers are made changes with the build
     skiers: seed >>> 0,
     realNow,
+    /** the real time all frames run so far have spent in script */
+    get busyMs() {
+      return busyMs;
+    },
     reseed,
     idsDrawn: () => idsDrawn,
     run,

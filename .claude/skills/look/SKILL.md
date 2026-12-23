@@ -64,6 +64,8 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--live` | Leaves today's season and the game's own weather on, as players have them (with `--seed`, today's date in the seeded world). Without it a run has neither, so the Christmas market costs nothing (`--date` alone brings back the season) |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30, or 120 with `--seed`) |
 | `--seed <n>` | Same characters, positions, clock and draw counts on every run with the same options: use it for every before and after pair (see below) |
+| `--crowd <people>` | With `--seed`: up to 39 made-up players walk, ski and drive near the stop, without a server, the same way in every run |
+| `--against <url>` | Compares the script time of two builds side by side, see "Does it cost more?" below. `--switch <name>` compares two ways inside one build, `--turns <n>` sets how long |
 
 **What one feature costs:** `tools/profile-frame.sh --at square --venue v39 --profile 10 --heap --draws --live --gfx high --size 640x360 --seed 1`
 (just over a minute). A ski run is measured on its own, with `tools/profile-frame.sh --ski`: with no `--at` it skis down piste 5.3 at about 9 m/s with `--seed 1`. In `profile.costs`, `features` lists each feature's hooks (`ctx.onFrame`, `ctx.onTick`), dearest first,
@@ -320,6 +322,28 @@ differs is the change. The random numbers come from the seed and every frame is 
   each is a fair pair. Standing stops only, not `ski` or `drive`.
   A room is a stop too: `--at square --venue v39` measures the square and then the shop (`--venue v12:bar` stands at the bar).
 - A change that itself draws random numbers, or adds or removes a character, can still move the others.
+
+## Does it cost more? Two builds side by side
+
+Two separate runs of one build differ by up to a fifth in script time, more than most changes. `--against` opens both builds in one browser,
+where they play the same seeded frames and take turns every ten of them. Serve each build with `look-serve.sh` on a port of its own, the new one first:
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --seed 1 --gfx high --crowd 39 --at square --against http://127.0.0.1:8896
+```
+
+One line per stop: `after` (the first address) and `before` (`--against`), each with `ms` of script per frame, `calls` and `triangles`; `changePct`, with
+the `range` another run would most likely give; `perRoundPct`; and a `verdict`. A stop takes about four minutes in the cloud. Read it like this:
+
+- **Under 2% is no difference.** A build against itself came out 0.4 to 1.3% apart in four runs. `--turns 270` (default 90) narrows the range; under 60 there is no verdict.
+- It is measured in two rounds in fresh pages, because the page opened first runs 1 to 2% faster; `perRoundPct` shows both.
+- `calls` and `triangles` barely move between equal builds, so look there first. Not at all is too much to ask: sound stays on, and its loading can shift a few random numbers. Drawing is left out: on a real graphics card use `render-bench.mjs`.
+- Only what runs inside a frame counts: work moved behind an `await` or into a worker's answer drops out of `ms` without being saved.
+- A `--venue` that only one build has ends that stop with an `error`, and puts the builds out of step for the stops after it: measure those in a run of their own.
+- Turn the camera to what changed (`--at x,z@yaw=…`): a crowd behind the player costs little.
+- `--do`, `--time`, `--weather`, `--style` and `--low` count for both sides. The builds need not be unminified.
+- Two ways inside one build: let the code read a name on `window` (not committed) and give `--switch __newWay` instead of `--against`.
+  It is `true` in the turns of `after`. Both sides are one page here, so they play frames next to each other, not the same ones.
 
 ## Output
 

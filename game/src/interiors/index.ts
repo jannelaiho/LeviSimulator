@@ -610,7 +610,7 @@ export class InteriorSystem {
     return this.buildLoad;
   }
 
-  /** The shaders nearly all rooms share, so the first door does not wait for them. */
+  /** The shaders many rooms share, so the first door does not wait for them. */
   private async warmRooms(roomSample: () => THREE.Group): Promise<void> {
     try {
       const sample = roomSample();

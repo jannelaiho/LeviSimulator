@@ -26,6 +26,7 @@ type Rect = Pick<Room, "x0" | "x1" | "z0" | "z1">;
 const WALL_T = 0.12;
 const LINING_T = 0.02;
 const POST_W = 0.08;
+import { flameMesh } from "../world/flame";
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
 import { PANEL, LOG_COURSE, type Finish } from "./surfaces";
 import type { BuiltInterior, SwingDoor } from "./buildTypes";
@@ -1674,14 +1675,14 @@ function lamps(root: THREE.Group, plan: InteriorLayout["lights"]): BuiltInterior
   return lights;
 }
 
-/** One small piece of every kind that nearly all rooms are made of, to build their shaders before the first door. Never dispose of it: three drops a shader with its last material. */
+/** One small piece of everything that many rooms are made of, to build their shaders before the first door. Never dispose of it: three drops a shader with its last material. */
 export function roomSample(): THREE.Group {
   const root = new THREE.Group();
   const bag = new GeoBag();
-  for (const kind of ["solid", "glow", "glass", "additive", "shade"] as const) bag.box(0, 0, 0, 1, 1, 1, "#ffffff", kind);
-  root.add(bag.build(mats()));
+  for (const kind of ["solid", "glow", "glass", "shade"] as const) bag.box(0, 0, 0, 1, 1, 1, "#ffffff", kind);
+  root.add(bag.build(mats()), flameMesh(1, 1));
   const c = { root, textures: [], materials: [], geos: [] };
-  for (const look of [{}, { transparent: true }, { transparent: true, lit: true }]) plane(c, new THREE.Texture(), 0, 0, 0, 0, 1, 1, look);
+  for (const transparent of [false, true]) plane(c, new THREE.Texture(), 0, 0, 0, 0, 1, 1, { transparent });
   lamps(root, []);
   root.add(new THREE.HemisphereLight());
   return root;

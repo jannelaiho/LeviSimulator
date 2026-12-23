@@ -5,8 +5,9 @@ import type { Brawl } from "./fight";
 import type { Ped } from "./pedestrians";
 import type { RoadNet } from "./roads";
 import type { TrafficCar } from "./vehicles";
-import type { BlendPose, Pose } from "./rig";
-import { newPose, NUMERIC_POSE_KEYS } from "./rig";
+import type { Pose } from "./rig";
+import { newPose } from "./rig";
+import { mixPose } from "./mixPose";
 import { idlePose } from "./anim";
 import { angDiff, clamp, hash01, type Rng } from "./rng";
 import { slideMove, type Walls } from "./walls";
@@ -93,14 +94,9 @@ function pulse(t: number, seed: number, per: number, salt: number, dur: number, 
   return f < dur ? Math.sin((Math.PI * f) / dur) : 0;
 }
 
-function mixPose(a: Pose, b: Pose, k: number): void {
-  const A = a as BlendPose,
-    B = b as BlendPose;
-  for (const key of NUMERIC_POSE_KEYS) {
-    const from = A[key];
-    const to = B[key];
-    if (typeof from === "number" && typeof to === "number") A[key] = from + (to - from) * k;
-  }
+/** The cup and the phone change halfway. */
+function turnInto(a: Pose, b: Pose, k: number): void {
+  mixPose(a, b, k);
   if (k > 0.5) {
     a.cup = b.cup;
     a.phone = b.phone;
@@ -852,7 +848,7 @@ export class Sitters {
     const k = st.phase === 1 ? smooth01((st.t / st.td - 0.25) / 0.75) : 1 - smooth01(st.t / st.td / 0.85);
     if (k <= 0) return;
     this.seatedPose(p, st, this.sitPose, c, 1);
-    mixPose(out, this.sitPose, k);
+    turnInto(out, this.sitPose, k);
     out.torsoPitch += Math.sin(Math.PI * k) * 0.35;
   }
 
@@ -868,7 +864,7 @@ export class Sitters {
     const keep = newPoseCache;
     Object.assign(keep, out);
     Object.assign(out, this.sitPose);
-    mixPose(out, keep, 1 - k);
+    turnInto(out, keep, 1 - k);
     return k;
   }
 

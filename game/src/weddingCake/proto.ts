@@ -1,4 +1,5 @@
 import type { WireState } from "../net/protocol";
+import { isInt } from "../net/checks.ts";
 
 /**
  * The long wedding cake two players carry rides on the quest relay with quest id "weddingcake". Whoever took it out of the shop
@@ -22,7 +23,7 @@ const MAX_RUINED = 99;
 const OWNER_RANGE_CM = 16_000;
 
 export function validCake(op: string, d: readonly unknown[], s?: WireState | null, lastOut?: readonly [number, number] | null): boolean {
-  const n = (i: number, lo: number, hi: number): boolean => Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number): boolean => isInt(d[i], lo, hi);
   if (!n(0, 0, MAX_ID)) return false;
   if (op === "join") return d.length === 2 && n(1, 1, MAX_ID);
   if (op === "leave") return d.length === 3 && n(1, 1, MAX_ID) && n(2, 0, 2);

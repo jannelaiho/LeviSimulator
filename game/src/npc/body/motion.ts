@@ -2,6 +2,7 @@ import type { HandPose, Pose, RestPose, SmokePose } from "../rig";
 import { armsAt } from "../arms";
 import { castOf, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
+import { clamp } from "../../math.ts";
 
 export interface Motion {
   pose: Pose;
@@ -33,7 +34,6 @@ const RELAXED = { hipX: 0, hipRoll: 0, headRoll: 0, shrug: 0, armOut: 0, wristL:
 /** One per batch: the same look can be drawn by two batches in a frame. */
 export type Motions = WeakMap<Look, State>;
 const drawn = new WeakMap<Pose, State>();
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 function spring(s: Spring, target: number, stiffness: number, damping: number, dt: number): void {
   const steps = Math.max(1, Math.ceil(dt / 0.017));

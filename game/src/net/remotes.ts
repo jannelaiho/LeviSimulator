@@ -781,7 +781,6 @@ export class RemotePlayer {
   private poseWalk(fr: UpdFrame): void {
     const { s, flags, time, dt, y, grounded, drunk, hasSkis } = fr;
     const tp = this.target;
-    // no skating when the wire speed and the interpolated motion disagree, no jitter from packet timing, and a
     const soft = Math.max(0, (snowSoftness(s.x, s.z) - 0.45) / 0.5);
     gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12);
     locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);

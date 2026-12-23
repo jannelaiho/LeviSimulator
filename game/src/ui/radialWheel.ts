@@ -2,6 +2,7 @@ import { fitFont } from "./choiceLayout";
 import { stripEmoji } from "./theme";
 import { arcEdges, slotAtEdges } from "./wheelArc";
 import { keyIndex, slotKey, stepDir, stepSlot } from "./wheelKeys";
+import { escapeHtml } from "./escapeHtml";
 
 export interface WheelSlot {
   icon: string;
@@ -189,7 +190,7 @@ export class RadialWheel {
         const x = g.w / 2 + Math.sin(a) * g.rx,
           y = g.h / 2 - Math.cos(a) * g.ry;
         const key = s.key ?? slotKey(i);
-        return `<div class="slot${s.disabled ? " off" : ""}${s.held ? " held" : ""}${Math.abs(Math.sin(a)) > SIDE_SIN ? " side" : ""}${LONG_WORD.test(s.label) ? " long" : ""}" data-i="${i}" style="left:${x}px;top:${y}px">${key ? `<span class="n">${key}</span>` : ""}${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}${s.stack ? `<span class="mk"><b class="cy" data-d="-1">‹</b>${s.stack.at}/${s.stack.of}<b class="cy" data-d="1">›</b></span>` : ""}</div>`;
+        return `<div class="slot${s.disabled ? " off" : ""}${s.held ? " held" : ""}${Math.abs(Math.sin(a)) > SIDE_SIN ? " side" : ""}${LONG_WORD.test(s.label) ? " long" : ""}" data-i="${i}" style="left:${x}px;top:${y}px">${key ? `<span class="n">${key}</span>` : ""}${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${escapeHtml(s.label)}</span>${s.sub ? `<span class="sb">${escapeHtml(s.sub)}</span>` : ""}${s.stack ? `<span class="mk"><b class="cy" data-d="-1">‹</b>${s.stack.at}/${s.stack.of}<b class="cy" data-d="1">›</b></span>` : ""}</div>`;
       })
       .join("");
     if (this.opts.fitLabels) this.fitLabels();
@@ -410,14 +411,10 @@ export class RadialWheel {
     this.stick.style.transform = `translate(${this.vx * 0.55}px, ${this.vy * 0.55}px)`;
     const s = this.sel >= 0 ? this.slots[this.sel] : null;
     const big = s ? (s.full ?? s.label) : this.idle || this.title;
-    const small = s || this.idle ? `<div class="t">${esc(this.title)}</div>` : "";
-    const sub = s && this.opts.hover && s.sub ? `<div class="s">${esc(s.sub)}</div>` : "";
-    const alt = s?.alt ? `<div class="w"><span class="k">${esc(s.alt.key)}</span>${esc(s.alt.text)}</div>` : "";
-    const foot = this.foot ? `<div class="w">${esc(this.foot)}</div>` : "";
-    this.mid.innerHTML = `${small}<div class="c">${esc(big)}</div>${sub}${alt}${foot}<div class="h">${esc(this.hint)}</div>`;
+    const small = s || this.idle ? `<div class="t">${escapeHtml(this.title)}</div>` : "";
+    const sub = s && this.opts.hover && s.sub ? `<div class="s">${escapeHtml(s.sub)}</div>` : "";
+    const alt = s?.alt ? `<div class="w"><span class="k">${escapeHtml(s.alt.key)}</span>${escapeHtml(s.alt.text)}</div>` : "";
+    const foot = this.foot ? `<div class="w">${escapeHtml(this.foot)}</div>` : "";
+    this.mid.innerHTML = `${small}<div class="c">${escapeHtml(big)}</div>${sub}${alt}${foot}<div class="h">${escapeHtml(this.hint)}</div>`;
   }
-}
-
-function esc(s: string): string {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }

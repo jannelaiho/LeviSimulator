@@ -7,6 +7,7 @@ import { CALL_MAX } from "./proto";
 import type { CallVideo } from "./video";
 import { VIDEO_H, VIDEO_W } from "./selfie";
 import { CallKeep, KEEP_MS } from "./callKeep";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 
 export interface PhoneLike {
   open(): void;
@@ -85,8 +86,6 @@ const videoCanvas = (cls: string): HTMLCanvasElement => {
 };
 
 const NONE: ReadonlySet<number> = new Set();
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** The clock is written apart from the buttons beside it: a button replaced while it is being pressed gets no click. */
 const setStatus = (el: Element, text: string) => {
@@ -661,7 +660,7 @@ export class CallManager {
     const buttons = `<button data-c="answer" aria-label="Answer">✓</button><button data-c="hangup" aria-label="Decline">✕</button>`;
     const clock = `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`;
     const status = ring ? this.line : this.st === "back" ? "Waiting…" : this.muted ? "muted" : clock;
-    const html = `<b>${esc(this.nick)}</b><span></span>${ring ? buttons : `<button data-c="hangup" aria-label="Hang up">✕</button>`}`;
+    const html = `<b>${escapeHtml(this.nick)}</b><span></span>${ring ? buttons : `<button data-c="hangup" aria-label="Hang up">✕</button>`}`;
     if (html !== this.pipHtml) line.innerHTML = this.pipHtml = html;
     setStatus(line.querySelector("span")!, status);
   }
@@ -709,8 +708,8 @@ export class CallManager {
         ? `<div class="warn">No microphone: they can't hear you (you can still listen).</div>`
         : "";
     const group = this.st === "live" && this.members.size > 1;
-    const note = this.st === "live" && this.note ? `<div class="note">${esc(this.note)}</div>` : "";
-    const html = `<div class="who">${esc(group ? this.names() : this.nick)}</div><div class="st"></div>${warn}${note}<div class="btns${this.st === "live" || this.st === "back" ? " live" : ""}">${btns}</div><div class="keys">${keys}</div>`;
+    const note = this.st === "live" && this.note ? `<div class="note">${escapeHtml(this.note)}</div>` : "";
+    const html = `<div class="who">${escapeHtml(group ? this.names() : this.nick)}</div><div class="st"></div>${warn}${note}<div class="btns${this.st === "live" || this.st === "back" ? " live" : ""}">${btns}</div><div class="keys">${keys}</div>`;
     if (html !== this.infoHtml) this.info.innerHTML = this.infoHtml = html;
     setStatus(this.info.querySelector(".st")!, st);
   }
@@ -728,7 +727,7 @@ export class CallManager {
     const rows = [...this.v.net.remotes.map.values()]
       .filter((r) => !this.members.has(r.id) && !this.v.isMuted(r.id))
       .sort((a, b) => a.nick.localeCompare(b.nick))
-      .map((r) => `<button data-c="invite" data-id="${r.id}">${esc(r.nick)}</button>`)
+      .map((r) => `<button data-c="invite" data-id="${r.id}">${escapeHtml(r.nick)}</button>`)
       .join("");
     return rows || `<div class="note">Nobody else in this room.</div>`;
   }
@@ -742,7 +741,7 @@ export class CallManager {
         .sort((a, b) => a.nick.localeCompare(b.nick))
         .map((r) => {
           const can = !v.isMuted(r.id) && this.st === "idle";
-          return `<button class="ph-row" data-call="${r.id}" ${can ? "" : "disabled"}><span class="n"><b>${esc(r.nick)}</b></span><span class="m">${v.isMuted(r.id) ? "muted" : v.voiceOn.has(r.id) ? "Call" : "Call (voice off)"}</span></button>`;
+          return `<button class="ph-row" data-call="${r.id}" ${can ? "" : "disabled"}><span class="n"><b>${escapeHtml(r.nick)}</b></span><span class="m">${v.isMuted(r.id) ? "muted" : v.voiceOn.has(r.id) ? "Call" : "Call (voice off)"}</span></button>`;
         })
         .join("");
       html += rows || `<div class="ph-card">Nobody to call in this room yet.</div>`;

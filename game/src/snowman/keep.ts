@@ -3,6 +3,7 @@ import { worldMinutes } from "../net/worldMinutes";
 import { baseTemp } from "../weather/events";
 import { seasonAt } from "../season/calendar";
 import { FortKeep, type FortKeepSave } from "./fortKeep";
+import { isInt } from "../net/checks.ts";
 
 export const KNOCK_QID = "knock";
 export const SNOW_ROOM_ID = -1;
@@ -35,7 +36,6 @@ export interface SnowKeepSave {
 
 export type SnowOut = [id: number, data: number[]];
 
-const int = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export function meltPerHour(tempC: number): number {
@@ -57,12 +57,12 @@ export function snowTempAt(ms: number): number {
 export function validSnowmanPose(d: readonly unknown[]): boolean {
   return (
     d.length === 6 &&
-    int(d[1], 1, 1e9) &&
-    int(d[2], -5e6, 5e6) &&
-    int(d[3], -5e6, 5e6) &&
-    int(d[4], 1, 101 * 64 - 1) &&
+    isInt(d[1], 1, 1e9) &&
+    isInt(d[2], -5e6, 5e6) &&
+    isInt(d[3], -5e6, 5e6) &&
+    isInt(d[4], 1, 101 * 64 - 1) &&
     ((d[4] as number) & 3) > 0 &&
-    int(d[5], 50, 130)
+    isInt(d[5], 50, 130)
   );
 }
 
@@ -87,8 +87,8 @@ export class SnowKeep {
   load(s: SnowKeepSave | undefined | null): void {
     this.forts.load(s?.forts);
     if (!s || !Array.isArray(s.list)) return;
-    this.next = int(s.next, 1, 1e9) ? s.next : 1;
-    this.list = s.list.filter((e) => e && int(e.sid, 1, 1e9) && typeof e.x === "number" && typeof e.z === "number").slice(-SNOW_ROOM_CAP);
+    this.next = isInt(s.next, 1, 1e9) ? s.next : 1;
+    this.list = s.list.filter((e) => e && isInt(e.sid, 1, 1e9) && typeof e.x === "number" && typeof e.z === "number").slice(-SNOW_ROOM_CAP);
   }
 
   save(): SnowKeepSave {
@@ -143,7 +143,8 @@ export class SnowKeep {
       return { relay: true, out };
     }
     if (d[0] === 3) {
-      if (d.length < 5 || !int(d[1], SNOW_ROOM_ID, 1e9) || !int(d[2], 1, 1e9) || !int(d[3], -1e4, 1e4) || !int(d[4], 0, 2999)) return { relay: false, out };
+      if (d.length < 5 || !isInt(d[1], SNOW_ROOM_ID, 1e9) || !isInt(d[2], 1, 1e9) || !isInt(d[3], -1e4, 1e4) || !isInt(d[4], 0, 2999))
+        return { relay: false, out };
       const e = this.find(d[1] as number, d[2] as number);
       if (!e) return { relay: true, out };
       if (far(e.x, e.z, SNOW_KNOCK_RANGE_CM)) return { relay: false, out };
@@ -155,7 +156,7 @@ export class SnowKeep {
       return { relay: true, out };
     }
     if (d[0] === 4) {
-      if (d.length < 2 || !int(d[1], 1, 1e9)) return { relay: false, out };
+      if (d.length < 2 || !isInt(d[1], 1, 1e9)) return { relay: false, out };
       const e = this.find(id, d[1] as number);
       if (e) this.remove(e);
       return { relay: true, out };

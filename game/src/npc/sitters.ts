@@ -22,6 +22,7 @@ import { quality } from "../render/quality";
 
 import { keyHash, kindOf, visitId, visitsFor, WIN, type SeatKind, type SitAct, type Visit, type WxSample } from "./sitSchedule";
 import { spawnHidden, unseen } from "./common";
+import { smooth01 } from "../math.ts";
 export type { SeatKind, SitAct } from "./sitSchedule";
 
 export interface SitState {
@@ -76,14 +77,13 @@ const MY_SEAT = ["Oh. Sorry, all yours.", "Right… I'll just go then.", "*gets 
 const MISSED = ["It didn't even STOP!", "Seriously?! That was my bus!", "Fine. I'll walk. In ski boots."];
 const SLOT_TAKEN = ["…or not.", "Hey, I was going to sit there."];
 
-const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 function hold(t: number, seed: number, per: number, salt: number): number {
   const x = t / per + seed * 0.37;
   const k = Math.floor(x);
   const s = Math.floor(seed * 1000);
   const a = hash01(s, k - 1, salt) * 2 - 1,
     b = hash01(s, k, salt) * 2 - 1;
-  return a + (b - a) * smooth(((x - k) * per) / 0.8);
+  return a + (b - a) * smooth01(((x - k) * per) / 0.8);
 }
 function pulse(t: number, seed: number, per: number, salt: number, dur: number, p: number): number {
   const x = t / per + seed * 0.61;
@@ -438,8 +438,8 @@ export class Sitters {
       if (st.phase === 0) this.walkTo(p, st, c);
       else if (st.phase === 1) {
         const k = st.t / st.td;
-        const turn = smooth(Math.min(1, k / 0.45)),
-          u = smooth((k - 0.3) / 0.7);
+        const turn = smooth01(Math.min(1, k / 0.45)),
+          u = smooth01((k - 0.3) / 0.7);
         p.yaw = st.syaw + angDiff(st.syaw, st.yaw) * turn;
         p.x = st.sx + (st.hx - st.sx) * u;
         p.z = st.sz + (st.hz - st.sz) * u;
@@ -456,7 +456,7 @@ export class Sitters {
       } else if (st.phase === 2) this.seated(p, st, c);
       else {
         const k = st.t / st.td,
-          u = smooth((k - 0.15) / 0.85);
+          u = smooth01((k - 0.15) / 0.85);
         p.x = st.hx + (st.ax - st.hx) * u;
         p.z = st.hz + (st.az - st.hz) * u;
         p.y = this.world.heightAt(p.x, p.z);
@@ -736,7 +736,7 @@ export class Sitters {
     const seated = st.phase >= 1;
     if (seated) {
       standSpot(st.hx, st.hz, st.yaw, this.sw, V);
-      p.stUp = { ox: p.x - V.x, oz: p.z - V.z, yaw: p.yaw, h: st.h, t: 0, k0: st.phase === 2 ? 1 : smooth(st.t / st.td) };
+      p.stUp = { ox: p.x - V.x, oz: p.z - V.z, yaw: p.yaw, h: st.h, t: 0, k0: st.phase === 2 ? 1 : smooth01(st.t / st.td) };
       p.x = V.x;
       p.z = V.z;
       p.y = this.world.heightAt(p.x, p.z);
@@ -1088,7 +1088,7 @@ export class Sitters {
       return;
     }
     idlePose(out, c.time, 5, p.seed);
-    const k = st.phase === 1 ? smooth((st.t / st.td - 0.25) / 0.75) : 1 - smooth(st.t / st.td / 0.85);
+    const k = st.phase === 1 ? smooth01((st.t / st.td - 0.25) / 0.75) : 1 - smooth01(st.t / st.td / 0.85);
     if (k <= 0) return;
     this.seatedPose(p, st, this.sitPose, c, 1);
     mixPose(out, this.sitPose, k);
@@ -1098,7 +1098,7 @@ export class Sitters {
   upBlend(p: Ped, out: Pose, c: Ctx): number {
     const u = p.stUp!;
     u.t += c.dt;
-    const k = u.k0 * (1 - smooth(u.t / 0.35));
+    const k = u.k0 * (1 - smooth01(u.t / 0.35));
     if (k <= 0) {
       p.stUp = null;
       return 0;

@@ -1,10 +1,8 @@
+import { clamp } from "../math.ts";
+
 export const SKI_CREST_MIN_SPEED = 7.5;
 export const SKI_CREST_GAP_M = 0.25;
 const G = 9.81;
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
 
 export function skiCrestLaunch(nextHeight: number, groundHeight: number, speed: number, dt: number): boolean {
   const gap = nextHeight - groundHeight;

@@ -1,4 +1,5 @@
 import type { WireState } from "../net/protocol";
+import { isInt } from "../net/checks.ts";
 
 /**
  * A shared injured skier rides on the quest relay with quest id "rescue". `day` is the world day of the happening; `step` goes up
@@ -24,7 +25,7 @@ const MAX_POS_DM = 1e6;
 const SLED_RANGE_CM = 6000;
 
 export function validRescue(op: string, d: readonly unknown[], s?: WireState | null): boolean {
-  const n = (i: number, lo: number, hi: number): boolean => Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number): boolean => isInt(d[i], lo, hi);
   // validQuest clamps at 1e7, so a clamped number names no day
   if (!n(0, 0, MAX_ID - 1) || !n(1, 0, MAX_STEP)) return false;
   if (op === "mark") return d.length === 3 && n(2, 0, MAX_ASK);

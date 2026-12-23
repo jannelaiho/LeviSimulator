@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { HIP_H, resetPose, type Pose } from "./rig";
+import { smooth01, angleDiff } from "../math.ts";
 
 const Y = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion();
@@ -219,8 +220,6 @@ const STAND = (() => {
   return p;
 })();
 
-const smooth = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const fin = (x: number, d = 0): number => (Number.isFinite(x) ? x : d);
 
 export class FallAnim {
@@ -319,7 +318,7 @@ export class FallAnim {
     if (this.nVec.lengthSq() < 1e-6) this.nVec.set(0, 1, 0);
     this.nVec.normalize();
     this.ny = this.nVec.y;
-    if (speed > 0.4) this.heading += angDiff(this.heading, Math.atan2(-vx, -vz)) * Math.min(1, dt * 6);
+    if (speed > 0.4) this.heading += angleDiff(this.heading, Math.atan2(-vx, -vz)) * Math.min(1, dt * 6);
     this.prevQ.copy(this.q);
     const upY = _v.copy(Y).applyQuaternion(this.q).y;
     const landed = this.lastAir > 0.15 && inp.air <= 0.15;
@@ -433,7 +432,7 @@ export class FallAnim {
     const b = keys[i];
     const a = i > 0 ? keys[i - 1] : null;
     const ua = a ? a.u : u0;
-    const f = smooth(b.u > ua ? (uu - ua) / (b.u - ua) : 1);
+    const f = smooth01(b.u > ua ? (uu - ua) / (b.u - ua) : 1);
     const qa = a ? this.keyQ(a, _q) : st.q;
     const qb = this.keyQ(b, _qa);
     this.q.copy(qa).slerp(qb, f);
@@ -478,7 +477,7 @@ export class FallAnim {
     p.torsoRoll += this.lagR * 0.5;
     p.headYaw += this.lagR * 0.4;
     if (this.skiFall && this.phaseBlendT < 1) {
-      const blend = smooth(this.phaseBlendT);
+      const blend = smooth01(this.phaseBlendT);
       for (const k of KEYS) {
         const previous = this.last[k] ?? p[k];
         p[k] = previous + (p[k] - previous) * blend;
@@ -493,7 +492,7 @@ export class FallAnim {
     const pel = (HIP_H - p.crouch) * sc;
     _v.set(0, pel, 0).applyQuaternion(_q);
     const ph = this.ph * sc;
-    p.rootYaw = fin(angDiff(baseYaw, _e.y));
+    p.rootYaw = fin(angleDiff(baseYaw, _e.y));
     p.rootPitch = fin(_e.x);
     p.rootRoll = fin(_e.z);
     p.rootX = fin(-_v.x);
@@ -584,7 +583,7 @@ export class FallAnim {
   }
 
   private applySkiFall(p: Pose, lying: number): void {
-    const brace = 1 - smooth((this.t - 0.04) / 0.3);
+    const brace = 1 - smooth01((this.t - 0.04) / 0.3);
     const impact = this.impactPulse;
     const slide = Math.min(1, this.speed / 7) * lying;
     const braceWeight = brace * (this.phase === "air" ? 0.7 : 1);

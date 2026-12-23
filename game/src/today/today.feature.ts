@@ -6,6 +6,7 @@ import { driveOf, taxiFee } from "../sim/vehicle";
 import { popCard } from "../ui/popCard";
 import { inAirport } from "../airport/model";
 import { nextHappening, renderToday, type Spot, type TodayModel } from "./model";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 
 declare module "../features/context" {
   interface Handles {
@@ -98,14 +99,13 @@ export default defineFeature("today", {
     }
 
     // today's goals also sit in the phone's Quests app, so every task is in one list
-    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
     const goalsHtml = (): string => {
       const m = model();
       if (!m.haveGoals) return "";
       const rows = m.goals
         .map(
           (g) =>
-            `<div class="rw${g.done ? " locked" : ""}"><span class="n">${g.done ? "✓ " : ""}${esc(g.name)}<br><small>${esc(g.desc)}${g.done ? "" : ` · ${g.v}/${g.n}`}</small></span></div>`,
+            `<div class="rw${g.done ? " locked" : ""}"><span class="n">${g.done ? "✓ " : ""}${escapeHtml(g.name)}<br><small>${escapeHtml(g.desc)}${g.done ? "" : ` · ${g.v}/${g.n}`}</small></span></div>`,
         )
         .join("");
       return `<div class="ph-sec">Today's goals${m.streak ? ` · ${m.streak}` : ""}</div>${rows}`;

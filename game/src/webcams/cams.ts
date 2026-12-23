@@ -91,7 +91,7 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
     add("village", "liftBase", along(foot, express[1], -38, 10), 8, foot, 1.5, 54, 0.1);
   }
 
-  if (glacier) add("slopes", "frontTop", along(glacier[1], glacier[0], 110, 30), 18, glacier[1], 3, 52, 0.1);
+  if (glacier) add("slopes", "frontTop", along(glacier[1], glacier[0], 80, 26), 18, glacier[1], 3, 52, 0.1);
   const wc = piste(featureAnchor("piste.worldCup"));
   const wcMid = piste(featureAnchor("piste.worldCupMid"));
   if (wc && wcMid) add("slopes", "worldcup", along(wc[0], wcMid[1], 95, 24), 14, wc[0], 2, 50, 0.08);

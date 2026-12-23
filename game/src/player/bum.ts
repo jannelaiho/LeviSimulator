@@ -8,6 +8,7 @@ import { actionById, aimAt, PRIORITY, registerAction } from "./actions";
 import { isSmoker, smokeClock, smokingPose } from "../npc/smoking";
 import { cueHand } from "../hands/cue";
 import { dist2 } from "../sim/dist";
+import { pick } from "../math.ts";
 
 const ASKABLE = new Set<Role>([
   "local",
@@ -97,17 +98,14 @@ export class Bum {
         c.push({ type: "carry", cmd: { a: "giveCig" } });
         cueHand({ kind: "give", item: "cig", body: a });
         this.asker = null;
-        this.say(
-          a,
-          pickOne(['"Kiitos! You\'re a legend."', "\"Oh, thank you. Next one's on me. (It won't be.)\"", '"Kiitos. Smoking area friends for life."']),
-        );
+        this.say(a, pick(['"Kiitos! You\'re a legend."', "\"Oh, thank you. Next one's on me. (It won't be.)\"", '"Kiitos. Smoking area friends for life."']));
       },
       holdLabel: (s) => (this.asking(s) ? "say no" : null),
       hold: (s) => {
         const a = this.asking(s);
         if (!a) return;
         this.asker = null;
-        this.say(a, pickOne(['"Fair enough. Eleven euros a pack, I get it."', '"No worries." They ask the next person.', '"Ok, ok."']));
+        this.say(a, pick(['"Fair enough. Eleven euros a pack, I get it."', '"No worries." They ask the next person.', '"Ok, ok."']));
       },
       aim: (s) => {
         const a = this.asking(s);
@@ -188,11 +186,7 @@ export class Bum {
     best.onTalk?.(p.x, p.z);
     this.say(
       best,
-      pickOne([
-        '"Hey… could I bum one off you?"',
-        '"Sorry, do you have a spare cigarette? I\'ll pay you back. In spirit."',
-        '"Psst. One cigarette? Mine froze."',
-      ]),
+      pick(['"Hey… could I bum one off you?"', '"Sorry, do you have a spare cigarette? I\'ll pay you back. In spirit."', '"Psst. One cigarette? Mine froze."']),
     );
     return true;
   }
@@ -216,8 +210,4 @@ export class Bum {
       if (Math.random() < 0.15 && this.npcAsksPlayer(s)) this.askCd = ASK_CD + Math.random() * 180;
     }
   }
-}
-
-function pickOne(a: string[]): string {
-  return a[Math.floor(Math.random() * a.length)];
 }

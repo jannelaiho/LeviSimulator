@@ -1,4 +1,3 @@
-// Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
 import * as THREE from "three";
 import { type ArtBend, artMaterial, artModel, artValue } from "../art/hooks";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";

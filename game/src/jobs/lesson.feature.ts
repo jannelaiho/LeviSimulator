@@ -29,6 +29,7 @@ import {
   SkiClass,
 } from "./lesson";
 import { SharedLesson, type WaitingClass } from "./lessonShare";
+import { pick } from "../math.ts";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -191,7 +192,6 @@ function speak(st: LessonSt, p: Place, i: number, text: string): void {
   const k = p.cls.pupils[i];
   st.ctx.npcs.bubbles.say(text, st.mouth.set(k.x, st.ctx.world.heightAt(k.x, k.z) + 1.5, k.z), { who: p.names[i] });
 }
-const anyOf = (list: readonly string[]): string => list[Math.floor(Math.random() * list.length)];
 
 function soupTalk(st: LessonSt, p: Place): void {
   const loud = Math.floor(Math.random() * PUPILS);
@@ -258,7 +258,7 @@ function installActions(st: LessonSt): void {
         const i = fallen(s);
         if (i < 0 || !st.job) return false;
         st.job.cls.pullUp(i);
-        speak(st, st.job, i, anyOf(LINES.up));
+        speak(st, st.job, i, pick(LINES.up));
       },
     }),
   );
@@ -281,7 +281,7 @@ function lead(st: LessonSt, s: SimState, p: Place, dt: number): void {
   const fell = cls.step(dt, pl.x, pl.z, Math.hypot(pl.vx, pl.vz), onSkis(s), crashed);
   if (fell) {
     if (crashed) st.ctx.toast(LINES.copied, "bad");
-    else speak(st, p, Math.log2(fell & -fell), anyOf(LINES.fell));
+    else speak(st, p, Math.log2(fell & -fell), pick(LINES.fell));
   }
   st.scaredT -= dt;
   if (st.scaredT <= 0 && cls.full) {
@@ -291,7 +291,7 @@ function lead(st: LessonSt, s: SimState, p: Place, dt: number): void {
     for (let i = 0; i < PUPILS; i++)
       if (cls.pupils[i].fear > SCARED_AT) {
         st.scaredT = SCARED_EVERY_S;
-        speak(st, p, i, anyOf(LINES.scared));
+        speak(st, p, i, pick(LINES.scared));
         break;
       }
   if (cls.arrived(pl.x, pl.z)) pay(st, s, p);

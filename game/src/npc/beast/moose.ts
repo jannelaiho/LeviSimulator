@@ -1,12 +1,12 @@
 import { strideLeg } from "../deerGait";
 import { coat } from "./coats";
 import { resetBeastPose, type BeastPose } from "./pose";
+import { clamp01 } from "../../math.ts";
 
 const TAU = Math.PI * 2;
 const WALK = [0.25, 0.75, 0, 0.5];
 const TROT = [0, 0.5, 0.5, 0];
 const LEG = { a: 0, l: 0 };
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export const MOOSE_COAT = coat("#231a15", "#3f3128", "#a3968a", "#473528", "#857b71", "#14100d", "#a8926c", "#0f0c0a");
 /** Calves are redder. */

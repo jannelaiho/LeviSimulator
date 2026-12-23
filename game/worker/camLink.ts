@@ -1,7 +1,6 @@
 import { place } from "../src/place/index.ts";
 import { CAM_NAMES, camFromPath } from "../src/webcams/names";
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+import { escapeHtml } from "../src/ui/escapeHtml";
 
 export async function camLink(req: Request, assets: Fetcher): Promise<Response | null> {
   const url = new URL(req.url);
@@ -21,7 +20,7 @@ export async function camLink(req: Request, assets: Fetcher): Promise<Response |
     ["og:image:width", "1200"],
     ["og:image:height", "630"],
   ]
-    .map(([k, v]) => `<meta property="${k}" content="${esc(v)}" />`)
+    .map(([k, v]) => `<meta property="${k}" content="${escapeHtml(v)}" />`)
     .join("");
   const out = new HTMLRewriter()
     .on("title", { element: (e) => void e.setInnerContent(title) })

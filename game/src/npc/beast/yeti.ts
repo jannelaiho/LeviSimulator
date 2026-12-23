@@ -2,6 +2,7 @@ import { Color, Euler, Matrix4, Vector3 } from "three";
 import type { Coat } from "./coats";
 import { BONE, BONES, type BeastData } from "./data";
 import { resetBeastPose, type BeastPose, type LegPose } from "./pose";
+import { clamp, smoothstep } from "../../math.ts";
 
 const coat = (...hex: string[]): Coat => hex.map((h) => new Color(h));
 /** Loaded white from the open fell, and the thinner, darker coat of one that lives among the trees. */
@@ -15,11 +16,6 @@ const E = new Euler();
 const R = new Matrix4();
 const HIP = new Vector3();
 const KNEE = new Vector3();
-const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
-const smooth = (a: number, b: number, v: number): number => {
-  const t = clamp((v - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-};
 const ORIGIN = new Vector3();
 const IDENTITY = new Matrix4();
 export const YETI_LIFT = 0.3;
@@ -141,7 +137,7 @@ function step(L: LegPose, at: number, duty: number, a: number, lift: number): vo
     return;
   }
   const s = (u - duty) / (1 - duty);
-  L.a = a * (2 * smooth(0, 1, s) - 1);
+  L.a = a * (2 * smoothstep(0, 1, s) - 1);
   L.l = Math.sin(Math.PI * s) * lift;
 }
 
@@ -149,8 +145,8 @@ function step(L: LegPose, at: number, duty: number, a: number, lift: number): vo
 export function yetiPose(p: BeastPose, m: YetiMood): BeastPose {
   resetBeastPose(p);
   const [armL, armR, legL, legR] = p.legs;
-  const go = smooth(0, 1, m.v);
-  const run = smooth(2.4, 6, m.v);
+  const go = smoothstep(0, 1, m.v);
+  const run = smoothstep(2.4, 6, m.v);
   const still = (1 - go) * (1 - m.wave);
   const duty = 0.63 - 0.25 * run;
   const a = Math.asin(Math.min(0.5, (yetiStride(m.v) * duty) / 2) / 0.8) * go;

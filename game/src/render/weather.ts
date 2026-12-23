@@ -5,6 +5,7 @@ import { stillNightNow, wxFrame, wx } from "../weather/runtime";
 import { liveNow, liveWx } from "../weather/live";
 import { place } from "../place";
 import { twilightAt } from "../season/solar";
+import { smooth01, clamp01 } from "../math.ts";
 
 const NO_SUN_ELEV = -0.03;
 
@@ -58,18 +59,15 @@ function hash(n: number, salt: number): number {
   return (h >>> 0) / 4294967296;
 }
 
-const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
-
 function slotted(t: number, slotMs: number, f: (slot: number) => number): number {
   const x = t / slotMs;
   const k = Math.floor(x);
   const fr = x - k;
   const cur = f(k);
-  if (fr > 1 - BLEND / 2) return cur + (f(k + 1) - cur) * smooth((fr - (1 - BLEND / 2)) / BLEND);
+  if (fr > 1 - BLEND / 2) return cur + (f(k + 1) - cur) * smooth01((fr - (1 - BLEND / 2)) / BLEND);
   if (fr < BLEND / 2) {
     const prev = f(k - 1);
-    return prev + (cur - prev) * smooth((fr + BLEND / 2) / BLEND);
+    return prev + (cur - prev) * smooth01((fr + BLEND / 2) / BLEND);
   }
   return cur;
 }
@@ -98,7 +96,7 @@ export function weatherAt(tMs: number): { snow: number; cloud: number; activity:
   const s = t / 1000;
   const wob = 0.5 + 0.5 * Math.sin(s * 0.11 + Math.sin(s * 0.037) * 2.0);
   if (snow > 0.01) snow = clamp01(snow * (0.65 + 0.35 * wob + 0.25 * snow * (1 - wob)));
-  const cloud = clamp01(Math.max(slotted(t, SNOW_SLOT, hazeOf), smooth(snow * 3.0) * (0.75 + 0.25 * snow)));
+  const cloud = clamp01(Math.max(slotted(t, SNOW_SLOT, hazeOf), smooth01(snow * 3.0) * (0.75 + 0.25 * snow)));
   const activity = slotted(t, AURORA_SLOT, activityOf);
   const dir = slotted(t, SNOW_SLOT * 2, (k) => hash(k, 41) * Math.PI * 2) + Math.sin(s * 0.013) * 0.4;
   const speed = 0.4 + 2.4 * snow + 0.6 * wob * snow;

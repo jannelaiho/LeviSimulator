@@ -1,3 +1,5 @@
+import { pickAt } from "../math.ts";
+
 export type BribeOutcome = "coffee" | "refused" | "arrest";
 
 export const BRIBE_CHARGE = 50;
@@ -36,7 +38,6 @@ export interface BribeOut {
   line: string;
 }
 
-const pick = <T>(a: T[], r: number): T => a[Math.min(a.length - 1, Math.floor(r * a.length))];
 const REFUSED = [
   'The officer looks at the money. Then at you. Then writes for a long time. "Lahjonnan yritys." (Attempted bribery.)',
   '"We have a word for this in Finland," he says. "It is a long word. It is on your fine now."',
@@ -56,15 +57,15 @@ const ARREST = [
 export function bribeOutcome(b: BribeIn): BribeOut {
   const amounts = bribeAmounts(b.stars);
   const base = 40 + Math.round(b.roll2 * 4) * 10;
-  if (isSerious(b.reason, b.stars)) return { outcome: "arrest", fine: 0, paid: 0, line: pick(ARREST, b.roll) };
+  if (isSerious(b.reason, b.stars)) return { outcome: "arrest", fine: 0, paid: 0, line: pickAt(ARREST, b.roll) };
   const tired = b.forceTired ?? (Number.isFinite(b.officer) && tiredOfficer(b.officer));
   const h = ((b.hour % 24) + 24) % 24;
   const minor = b.knockdowns < 2;
   if (tired && h >= 3 && h < 5 && minor) {
-    if (b.amount <= amounts[0] && b.roll < COFFEE_P) return { outcome: "coffee", fine: 0, paid: b.amount, line: pick(COFFEE, b.roll2) };
+    if (b.amount <= amounts[0] && b.roll < COFFEE_P) return { outcome: "coffee", fine: 0, paid: b.amount, line: pickAt(COFFEE, b.roll2) };
     if (b.amount > amounts[0]) return { outcome: "refused", fine: base + BRIBE_CHARGE + b.amount, paid: 0, line: TOO_MUCH };
   }
-  return { outcome: "refused", fine: base + BRIBE_CHARGE + b.amount, paid: 0, line: pick(REFUSED, b.roll) };
+  return { outcome: "refused", fine: base + BRIBE_CHARGE + b.amount, paid: 0, line: pickAt(REFUSED, b.roll) };
 }
 
 export function nearestOfficerSeed(police: unknown, x: number, z: number): number {

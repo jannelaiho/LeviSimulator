@@ -1,6 +1,8 @@
 // No new message tag: an old server relays it unchecked, so the receiver check alone must stop strangers pushing you.
 import { F, MODES, wireToYaw, type QuestData, type WireState } from "../net/protocol";
 import { sledFromWire } from "./wire";
+import { clamp01 } from "../math.ts";
+import { isInt } from "../net/checks.ts";
 
 export const SLED_QID = "sled";
 export const SLED_R = [0.45, 0.62] as const;
@@ -13,8 +15,7 @@ export const BUMP_LAG_M = 2.5;
 export const BUMP_LEAD_MAX_M = 6;
 
 const SKI = MODES.indexOf("ski");
-const int = (d: QuestData, i: number, lo: number, hi: number) =>
-  typeof d[i] === "number" && Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi;
+const int = (d: QuestData, i: number, lo: number, hi: number) => isInt(d[i], lo, hi);
 
 export function onSled(mode: number | string, flags: number, vcol: number, interior: string): boolean {
   if ((mode !== SKI && mode !== "ski") || interior || !(flags & F.seated)) return false;
@@ -30,7 +31,6 @@ export function pushedAway(px: number, pz: number, sx: number, sz: number, yaw: 
 }
 
 export const SEG = [0, 0, 0, 0];
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 export function segGap(a0x: number, a0z: number, a1x: number, a1z: number, b0x: number, b0z: number, b1x: number, b1z: number): number {
   const d1x = a1x - a0x,
     d1z = a1z - a0z,

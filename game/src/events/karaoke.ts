@@ -6,6 +6,7 @@ import type { VenueData, World } from "../types";
 import type { Song } from "./schedule";
 import { onTouch } from "../ui/touchTexts";
 import { ease } from "../comfort/timing";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 
 export interface KaraokeResult {
   score: number;
@@ -312,7 +313,7 @@ export class KaraokeGame {
     const ly =
       t < COUNT_IN * this.beat
         ? `${Math.max(1, Math.ceil(COUNT_IN - t / this.beat))}…`
-        : words.map((w, i) => (i < sung ? `<span class="on">${esc(w)}</span>` : esc(w))).join(" ");
+        : words.map((w, i) => (i < sung ? `<span class="on">${escapeHtml(w)}</span>` : escapeHtml(w))).join(" ");
     if (ly !== this.lastLy) {
       this.lastLy = ly;
       this.lyEl.innerHTML = ly;
@@ -481,8 +482,4 @@ export class KaraokeGame {
     if (!b) return;
     this.tone(b.c, b.out, "square", 233 + Math.random() * 40, b.c.currentTime + 0.005, 0.22, 0.06, 30);
   }
-}
-
-function esc(s: string): string {
-  return s.replace(/[&<>]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;"));
 }

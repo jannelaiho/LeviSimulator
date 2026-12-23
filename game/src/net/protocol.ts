@@ -67,6 +67,7 @@
  */
 import { place } from "../place/index.ts";
 import { badName } from "./badNames.ts";
+import { isInt } from "./checks.ts";
 
 export const PROTO = 1;
 /** the 8th element of a hello: this connection only watches (src/webcams). An older server ignores it and shows a player with no state. */
@@ -449,8 +450,6 @@ export function nextRoom(room: string): string {
   return m ? `${m[1]}-${Number(m[2]) + 1}` : `${room.slice(0, 29)}-2`;
 }
 
-const isInt = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
-
 export function validLook(v: unknown): WireLook | null {
   if (!Array.isArray(v) || (v.length !== 7 && v.length !== 12)) return null;
   for (let i = 0; i < 5; i++) if (!isInt(v[i], 0, 0xffffff)) return null;
@@ -628,8 +627,7 @@ export const HUNT_KINDS = 10;
 export const HUNT_RANGE_CM = 20000;
 export function validHunt(op: string, data: QuestData, s: WireState | null): boolean {
   if (!s || s[11] || op !== "mark" || data.length !== 3) return false;
-  const n = (i: number, lo: number, hi: number) =>
-    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number) => isInt(data[i], lo, hi);
   if (!n(0, -1e7, 1e7) || !n(1, -1e7, 1e7) || !n(2, 0, HUNT_KINDS - 1)) return false;
   return Math.hypot((data[0] as number) - s[0], (data[1] as number) - s[2]) <= HUNT_RANGE_CM;
 }
@@ -644,8 +642,7 @@ export function validHunt(op: string, data: QuestData, s: WireState | null): boo
 export const TOURS_QID = "tours";
 export function validTours(op: string, data: QuestData, s: WireState | null): boolean {
   if (!s || s[11]) return false;
-  const n = (i: number, lo: number, hi: number) =>
-    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number) => isInt(data[i], lo, hi);
   if (op === "leave") return data.length === 1 && (n(0, 10, 15) || n(0, 40, 40));
   if (op !== "prog") return false;
   if (n(0, 40, 40)) return data.length === 2 && n(1, 0, 1);
@@ -730,8 +727,7 @@ export const RACE_MAX = 6;
 export const RACE_OPEN_RANGE_CM = 6000;
 export const RACE_MAX_MS = 900_000;
 export function validRace(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
-  const n = (i: number, lo: number, hi: number) =>
-    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number) => isInt(data[i], lo, hi);
   if (!n(0, 1, 1e7) || !n(1, 1, 1e7)) return false;
   const host = data[0] === sender;
   switch (op) {
@@ -765,8 +761,7 @@ export const MOLKKY_QID = "molkky";
 export const ICEFISH_QID = "icefish";
 export const MINIGAME_NEAR_CM = 3000;
 export function validMinigame(qid: string, op: string, data: QuestData, sender: number, s: WireState | null): boolean {
-  const n = (i: number, lo: number, hi: number) =>
-    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number) => isInt(data[i], lo, hi);
   const near = (i: number) =>
     !!s && !s[11] && n(i, -1e7, 1e7) && n(i + 1, -1e7, 1e7) && Math.hypot((data[i] as number) - s[0], (data[i + 1] as number) - s[2]) <= MINIGAME_NEAR_CM;
   const str = (i: number) => typeof data[i] === "string" && (data[i] as string).length > 0;
@@ -823,8 +818,7 @@ export function validHeapMark(op: string, data: QuestData): boolean {
 export const FISHNET_QID = "fishnet";
 export const NET_NEAR_CM = 1000;
 export function validNetLift(op: string, data: QuestData, s: WireState | null): boolean {
-  const n = (i: number, lo: number, hi: number) =>
-    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number) => isInt(data[i], lo, hi);
   if (!s || s[11] || !n(0, -1e7, 1e7) || !n(1, -1e7, 1e7)) return false;
   if (Math.hypot((data[0] as number) - s[0], (data[1] as number) - s[2]) > NET_NEAR_CM) return false;
   if (op === "mark") return data.length === 3 && n(2, 0, 63);
@@ -846,8 +840,7 @@ export function validHutCall(op: string, data: QuestData, s: WireState | null): 
  */
 export const BARGAME_QID = "bargame";
 export function validBarGame(op: string, data: QuestData, s: WireState | null): boolean {
-  const n = (i: number, lo: number, hi: number) =>
-    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number) => isInt(data[i], lo, hi);
   if (!s || !s[11]) return false;
   switch (op) {
     case "mark":
@@ -873,8 +866,7 @@ export function validBarGame(op: string, data: QuestData, s: WireState | null): 
  */
 export const ARM_QID = "armduel";
 export function validArmDuel(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
-  const n = (i: number, lo: number, hi: number) =>
-    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number) => isInt(data[i], lo, hi);
   if (!s || !n(0, 1, 1e7) || !n(1, 1, 1e7)) return false;
   const host = data[0] === sender;
   const indoors = !!s[11];
@@ -901,8 +893,7 @@ export function validArmDuel(op: string, data: QuestData, sender: number, s: Wir
 export const AVANTO_QID = "avanto";
 export const AVANTO_DONE_MAX = 1500;
 export function validAvanto(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
-  const n = (i: number, lo: number, hi: number) =>
-    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number) => isInt(data[i], lo, hi);
   if (!s || !s[11] || !n(0, 1, 1e7) || !n(1, 0, 1e7)) return false;
   const host = data[0] === sender;
   switch (op) {

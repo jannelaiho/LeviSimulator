@@ -1,3 +1,4 @@
+import { sceneTaken } from "../cutscene/holdSkip";
 import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { defineFeature } from "../features/context";
 import { MENU } from "./names";
@@ -66,7 +67,7 @@ export default defineFeature("gameMenu", {
       }
       b.addEventListener("click", () => {
         close();
-        if (e.label === "Resume") ctx.controls.lock();
+        if (e.label === "Resume") resume();
         e.run();
       });
       root.append(b);
@@ -83,6 +84,10 @@ export default defineFeature("gameMenu", {
       open = false;
       root.classList.remove("show");
       ctx.controls.enabled = true;
+    }
+    function resume(): void {
+      // a photo still waiting to be posted needs the mouse
+      if (!ctx.get("phone").feed.sheetOpen || sceneTaken()) ctx.controls.lock();
     }
     function show(): boolean {
       if (open || !ctx.controls.enabled || ctx.ui.overlayOpen()) return false;
@@ -104,7 +109,7 @@ export default defineFeature("gameMenu", {
         e.stopImmediatePropagation();
         e.preventDefault();
         if (e.repeat) return;
-        if (e.code === "Escape") close(), ctx.controls.lock();
+        if (e.code === "Escape") close(), resume();
         else if (e.code === "ArrowDown" || e.code === "KeyS" || (e.code === "Tab" && !e.shiftKey)) (sel = (sel + 1) % btns.length), mark();
         else if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Tab") (sel = (sel + btns.length - 1) % btns.length), mark();
         else if (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") btns[sel].click();

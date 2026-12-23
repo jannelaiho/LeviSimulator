@@ -1,3 +1,5 @@
+import { smooth } from "../math.ts";
+
 export const DRONES = 40;
 export const SHOW_ALT = 38;
 export const SHOW_OFF = 110;
@@ -48,7 +50,6 @@ export function shapePoint(shape: number, k: number, n: number, out: [number, nu
   }
 }
 
-const smooth = (u: number) => u * u * (3 - 2 * u);
 const P0: [number, number] = [0, 0];
 const P1: [number, number] = [0, 0];
 

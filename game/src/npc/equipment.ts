@@ -1,7 +1,5 @@
 import type { Pose } from "./rig";
-
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const smooth = (v: number) => v * v * (3 - 2 * v);
+import { clamp01, smooth } from "../math.ts";
 
 export function skisOnShoulder(p: Pose): void {
   p.skis = 2;

@@ -81,6 +81,7 @@ import { racePanel } from "../ui/racePanel";
 import { escapeHtml } from "../ui/hud";
 import { raceActions } from "./raceActions";
 import { nightNow } from "../render/weather";
+import { smooth01 } from "../math.ts";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
 
@@ -156,7 +157,6 @@ const starLook = (l: Look) => {
   l.scale = 1.05;
 };
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
-const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
 interface Linger {
   h: Happening;
@@ -635,11 +635,11 @@ export class EventSystem {
           if (d < NEAR) this.spectators(h.id, 16, this.P.square[0], this.P.square[1], 9, 20, now - h.start, "point", this.showAt);
           break;
         case "aurora":
-          auroraOn = smooth((now - h.start) / 6) * smooth((h.end - now) / 6);
+          auroraOn = smooth01((now - h.start) / 6) * smooth01((h.end - now) / 6);
           if (!indoors) this.auroraWatchers(h, p.x, p.z, camera);
           break;
         case "storm":
-          stormOn = smooth((now - h.start) / 8) * smooth((h.end - now) / 8);
+          stormOn = smooth01((now - h.start) / 8) * smooth01((h.end - now) / 8);
           break;
         case "torch":
           this.torch(h, now, cam);
@@ -1056,7 +1056,7 @@ export class EventSystem {
       const sx = cx + Math.cos(ang + 0.3) * rOut,
         sz = cz + Math.sin(ang + 0.3) * rOut;
       const arrive = 2 + (i % 7) * 0.8;
-      const f = smooth(age / arrive);
+      const f = smooth01(age / arrive);
       const x = sx + (tx - sx) * f,
         z = sz + (tz - sz) * f;
       const fx = face ? face[0] : cx,
@@ -1285,7 +1285,7 @@ export class EventSystem {
     const v = this.P.foam!;
     const [cx, cz] = doorFront(v, 6);
     const y0 = this.y(cx, cz);
-    const grow = smooth((now - h.start) / 10) * smooth((h.end - now) / 6);
+    const grow = smooth01((now - h.start) / 10) * smooth01((h.end - now) / 6);
     const n = Math.round(110 * grow);
     for (let i = 0; i < n; i++) {
       const a = i * 2.399,

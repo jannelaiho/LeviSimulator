@@ -10,6 +10,7 @@ import { addHeat } from "./wanted";
 import { VEHICLE_SPECS } from "./vehicleBase";
 import type { DriveState } from "./driveTypes";
 import type { ClimbAct, ClimbCommand } from "./climbTypes";
+import { smooth } from "../math.ts";
 export type { ClimbAct, ClimbCommand, Perch } from "./climbTypes";
 
 export const CA = { vault: 0, onto: 1, hang: 2, pull: 3, slap: 4, leap: 5, slip: 6, ladder: 7 } as const;
@@ -377,10 +378,6 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
   return false;
 }
 
-function ease(u: number): number {
-  return u * u * (3 - 2 * u);
-}
-
 function end(s: SimState): void {
   const p = s.player;
   p.clm = null;
@@ -427,7 +424,7 @@ function setPerch(s: SimState, w: SimWorld): void {
 
 function actVault(s: SimState, a: NonNullable<SimState["player"]["clm"]>, w: SimWorld, u: number): void {
   const p = s.player;
-  const e = ease(u);
+  const e = smooth(u);
   p.x = a.x0 + (a.x1 - a.x0) * e;
   p.z = a.z0 + (a.z1 - a.z0) * e;
   const base = a.y0 + (a.y1 - a.y0) * u;
@@ -463,12 +460,12 @@ function actClimbOnto(s: SimState, a: NonNullable<SimState["player"]["clm"]>, w:
   const split = a.k === CA.pull ? 0.55 : 0.45;
   const sy = Math.max(a.y0, a.ey - (a.k === CA.pull ? 1.05 : 0.7));
   if (u < split) {
-    const k = ease(u / split);
+    const k = smooth(u / split);
     p.x = a.x0 + (a.fx - a.x0) * k;
     p.z = a.z0 + (a.fz - a.z0) * k;
     p.y = a.y0 + (sy - a.y0) * k;
   } else {
-    const k = ease((u - split) / (1 - split));
+    const k = smooth((u - split) / (1 - split));
     p.x = a.fx + (a.x1 - a.fx) * k;
     p.z = a.fz + (a.z1 - a.fz) * k;
     p.y = sy + (a.y1 - sy) * Math.min(1, k * 1.4);
@@ -485,7 +482,7 @@ function actClimbOnto(s: SimState, a: NonNullable<SimState["player"]["clm"]>, w:
 
 function actLeap(s: SimState, a: NonNullable<SimState["player"]["clm"]>, u: number): void {
   const p = s.player;
-  const k = ease(u);
+  const k = smooth(u);
   p.x = a.x0 + (a.x1 - a.x0) * k;
   p.z = a.z0 + (a.z1 - a.z0) * k;
   p.y = a.y0 + (a.y1 - a.y0) * Math.sin((Math.PI / 2) * u) + 0.25 * Math.sin(Math.PI * u);
@@ -603,7 +600,7 @@ function actLadder(s: SimState, a: NonNullable<SimState["player"]["clm"]>, inp: 
       return;
     }
   }
-  const k = ease(Math.min(1, u * 4));
+  const k = smooth(Math.min(1, u * 4));
   p.x = a.x0 + (a.x1 - a.x0) * k;
   p.z = a.z0 + (a.z1 - a.z0) * k;
   p.y = a.y0 + (a.y1 - a.y0) * u;
@@ -643,7 +640,7 @@ function actLadder(s: SimState, a: NonNullable<SimState["player"]["clm"]>, inp: 
 
 function actSlip(s: SimState, a: NonNullable<SimState["player"]["clm"]>, u: number): void {
   const p = s.player;
-  const k = ease(u);
+  const k = smooth(u);
   p.x = a.x0 + (a.x1 - a.x0) * k;
   p.z = a.z0 + (a.z1 - a.z0) * k;
   p.y = a.y0 + (a.y1 - a.y0) * k;

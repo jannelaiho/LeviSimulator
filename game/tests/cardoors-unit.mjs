@@ -617,21 +617,20 @@ for (const [kind, seats] of [
   for (let t = 0; t < 0.9; t += DT) tick();
   ok(d.taxi.x === x && d.taxi.z === z, "and the taxi waits for the door to shut");
 
-  const letOut = (side, collide) => {
-    const w = { ...world, collide };
+  const sideOf = (t, p) => Math.sign((p.x - t.x) * Math.cos(t.yaw) - (p.z - t.z) * Math.sin(t.yaw));
+  const letOut = (side, wallAt = 0) => {
     const s = M.newState();
     const d = M.driveOf(s);
+    const w = { ...world, collide: (p, r) => r === 0.4 && sideOf(d.taxi, p) === wallAt };
     s.stats.money = 100;
     Object.assign(s.player, { mode: "walk", x: side * 2, z: 0, yaw: 0 });
     d.taxi = { phase: "waiting", x: 0, z: 0, yaw: 0, speed: 0, t: 0, dest: { name: "Hotel", x: 0, z: -900 }, fee: 10 };
     M.applyDriveCommand(s, { a: "boardTaxi" }, w);
     for (let t = 0; t < 8 && s.player.mode !== "walk"; t += DT) M.tickDrive(s, { forward: 0, right: 0 }, w, DT);
-    const t = d.taxi;
-    return Math.sign((s.player.x - t.x) * Math.cos(t.yaw) - (s.player.z - t.z) * Math.sin(t.yaw));
+    return sideOf(d.taxi, s.player);
   };
-  ok(letOut(1, () => false) === 1 && letOut(-1, () => false) === -1, "one gets out of a taxi on the side one got in by");
-  const wallOnTheRight = (p) => p.x > 0.5;
-  ok(letOut(1, wallOnTheRight) === -1, "or on the other one when a wall is in the way");
+  ok(letOut(1) === 1 && letOut(-1) === -1, "one gets out of a taxi on the side one got in by");
+  ok(letOut(1, 1) === -1, "or on the other one when a wall is in the way");
 }
 
 process.exit(bad ? 1 : 0);

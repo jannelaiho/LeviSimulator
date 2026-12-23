@@ -31,7 +31,7 @@ Loaded only for code work. Read it before touching the game or the worker;
   by cost: distance (minus `at().r`, so a big thing such as a door or vehicle is reached from its edge) divided by
   how squarely the player faces it; the lowest wins. A faced door has its cost cut to a fifth, so a new E action
   at or beside a venue door loses to the door unless it sets `blocks: true` (the first fitting action in
-  `PRIORITY` order stops the search) or a wide `r`. People (talk, pickpocket, give) are pushed behind a door,
+  `PRIORITY` order stops the search) or a wide `r`. An action that goes before others names them in `beats` where it is registered (`waitsFor` is the other way round); add no new rule to `arbitrate`. People (talk, pickpocket, give) are pushed behind a door,
   an encounter or a conga. The action already on the prompt keeps a small bonus, so it does not flicker.
   `debugTargets(s)` lists each action's cost and distance; check it before you reach for an E2E run.
 - **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients

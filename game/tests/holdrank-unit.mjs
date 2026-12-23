@@ -4,7 +4,7 @@ import { build } from "./helpers/build.mjs";
 const out = await build({
   stdin: {
     contents: [
-      `export { ActionKeys, registerAction, promptFor, PRIORITY, HOLD_S } from "./src/player/actions.ts";`,
+      `export { ActionKeys, registerAction, promptFor, PEOPLE, PRIORITY, HOLD_S } from "./src/player/actions.ts";`,
       `export { addHoldVariant } from "./src/crime/holdVariant.ts";`,
     ].join("\n"),
     resolveDir: process.cwd(),
@@ -15,7 +15,7 @@ const out = await build({
   platform: "node",
   write: false,
 });
-const { ActionKeys, registerAction, promptFor, PRIORITY, HOLD_S, addHoldVariant } = await import(
+const { ActionKeys, registerAction, promptFor, PEOPLE, PRIORITY, HOLD_S, addHoldVariant } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -172,7 +172,15 @@ scene([lie, pp], () => {
   ok(press(HOLD_S + 0.2) === "snatch", "behind a carrier: holding E snatches the skis");
 });
 
-const ride = { id: "lift", priority: PRIORITY.lift, focus: "static", label: () => "Ride Express gondoli", run: tapOf("ride"), at: () => ({ x: 0, z: -4 }) };
+const ride = {
+  id: "lift",
+  priority: PRIORITY.lift,
+  beats: PEOPLE,
+  focus: "static",
+  label: () => "Ride Express gondoli",
+  run: tapOf("ride"),
+  at: () => ({ x: 0, z: -4 }),
+};
 scene([ride, pp], () => {
   const p = prompt();
   ok(p.startsWith("E: Ride Express gondoli"), `in a lift queue: E rides, it does not rob the skier in front (${p})`);
@@ -313,6 +321,22 @@ for (const [file, id, flag] of [
 ]) {
   ok(new RegExp(`\\b${flag}:\\s*true\\b`).test(topLevelOf(file, id)), `${id} (${file}) is flagged ${flag}`);
 }
+
+for (const [file, id, beats] of [
+  ["src/player/builtinActions.ts", "lift", "PEOPLE"],
+  ["src/bus/line.ts", "join:bus-board", "PEOPLE"],
+  ["src/player/conga.ts", "conga:join", "PEOPLE"],
+  ["src/encounters/glue.ts", "encounter", "PEOPLE"],
+  ["src/quests/index.ts", "quest", '[...PEOPLE, "crime:busk"]'],
+  ["src/player/bum.ts", "bum", '["talk"]'],
+])
+  ok(topLevelOf(file, id).includes(`beats: ${beats},`), `${id} (${file}) goes before ${beats}`);
+ok(
+  /id: "talk",(?:(?!registerAction)[\s\S])*waitsFor: \{\s*ids: \["ride:mount"\],[\s\S]{0,200}role === "reindeer" \|\| role === "herder"/.test(
+    readFileSync("src/player/builtinActions.ts", "utf8"),
+  ),
+  "talking to a reindeer or its herder waits while the reindeer can be ridden",
+);
 
 console.log(failed ? "SOME FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

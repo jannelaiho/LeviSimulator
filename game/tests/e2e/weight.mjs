@@ -70,7 +70,9 @@ if (opt.since) {
 }
 
 const temp = mkdtempSync(path.join(tmpdir(), "levi-weight-"));
+const children = new Set();
 const cleanUp = () => {
+  for (const child of children) child.kill("SIGKILL");
   rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   git("worktree", "prune");
 };
@@ -80,15 +82,28 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
     process.exit(130);
   });
 
-function build(root, dist) {
+function run(command, args, cwd, what) {
   return new Promise((resolve, reject) => {
-    const args = ["node_modules/vite/bin/vite.js", "build", "--bypass-lock", "--sourcemap", "hidden", "--logLevel", "warn", "--outDir", dist, "--emptyOutDir"];
-    const child = spawn(process.execPath, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(command, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    children.add(child);
     let text = "";
     for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (text += chunk));
-    child.on("close", (status) => (status === 0 ? resolve() : reject(new Error(`the build failed:\n${text.slice(-2000)}`))));
+    child.on("error", reject);
+    child.on("close", (status) => {
+      children.delete(child);
+      if (status === 0) resolve();
+      else reject(new Error(`${what} failed:\n${text.slice(-2000)}`));
+    });
   });
 }
+
+const build = (root, dist) =>
+  run(
+    process.execPath,
+    ["node_modules/vite/bin/vite.js", "build", "--bypass-lock", "--sourcemap", "hidden", "--logLevel", "warn", "--outDir", dist, "--emptyOutDir"],
+    root,
+    "the build",
+  );
 
 // runs in the page: `frames` frames of looking round in `turns` steps, and what was drawn in them
 async function lookRound({ frames, turns }) {
@@ -163,6 +178,10 @@ async function driveAlong(page, name) {
       { x, z, yaw: Math.atan2(-(nx - x), -(nz - z)) },
     );
   }, name);
+  // what a car loads when it is first used arrives in real time, while the page's own clock stands still
+  await page.evaluate(() => window.__seed.run(30));
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.__seed.run(30));
   await page.keyboard.down("KeyW");
 }
 
@@ -189,12 +208,18 @@ async function visit(page, { at, room, road, time, turns = TURNS }) {
 async function countOn(device, url, dist) {
   const { page: screen, level, style, scenes } = DEVICES[device];
   const browser = await chromium.launch({ args: [...GPU_ARGS, "--js-flags=--expose-gc"], channel: "chromium" });
-  const late = setTimeout(() => void browser.close(), LONGEST_MS);
+  let tooLong = false;
+  const late = setTimeout(() => {
+    tooLong = true;
+    void browser.close();
+  }, LONGEST_MS);
   try {
     const context = await browser.newContext(screen);
     await context.addInitScript((level) => localStorage.setItem("levisim.gfx", level), level);
     const page = await context.newPage();
     page.setDefaultTimeout(LONGEST_MS);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
     const asked = new Set();
     page.on("response", (r) => r.ok() && asked.add(new URL(r.url()).pathname));
     await page.addInitScript(fakePointerLock);
@@ -237,7 +262,12 @@ async function countOn(device, url, dist) {
     const held = await page.evaluate(() => window.__held());
     counts[`${device}, after all scenes: textures`] = Math.round(held.tex / 1e6);
     counts[`${device}, after all scenes: shapes`] = Math.round(held.buf / 1e6);
+    if (errors.length) throw new Error(`the game threw errors, so its counts mean nothing: ${[...new Set(errors)].slice(0, 5).join("; ")}`);
+    const none = Object.keys(counts).filter((name) => !(counts[name] > 0));
+    if (none.length) throw new Error(`nothing was counted for ${none.join(", ")}`);
     return { counts, lines };
+  } catch (e) {
+    throw tooLong ? new Error(`${device}: not done after ${LONGEST_MS / 1000} s`, { cause: e }) : e;
   } finally {
     clearTimeout(late);
     await browser.close();
@@ -274,7 +304,11 @@ async function countMain() {
   const tree = path.join(temp, "main-tree");
   git("worktree", "add", "--quiet", "--detach", tree, sha);
   const root = path.join(tree, "game");
-  symlinkSync(path.join(GAME, "node_modules"), path.join(root, "node_modules"));
+  // With the packages of this change, main would hold what an upgrade adds. Vite's preview has set NODE_ENV to production by now,
+  // and npm then leaves out Vite itself unless told.
+  const lock = (dir) => readFileSync(path.join(dir, "package-lock.json"), "utf8");
+  if (lock(root) === lock(GAME)) symlinkSync(path.join(GAME, "node_modules"), path.join(root, "node_modules"));
+  else await run("npm", ["ci", "--include=dev", "--ignore-scripts", "--no-audit", "--no-fund"], root, "npm ci for main");
   return countBuild(root, "main");
 }
 

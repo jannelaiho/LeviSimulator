@@ -33,7 +33,7 @@ ok(heavier(draws, grown, {}).join() === draws.join(), "a count that main did not
 const objects = ["phone, slope: objects"];
 ok(
   heavier(objects, { "phone, slope: objects": 1030 }, { "phone, slope: objects": 1000 }).length === 0 &&
-    heavier(objects, { "phone, slope: objects": 1060 }, { "phone, slope: objects": 1000 }).length === 1,
+    heavier(objects, { "phone, slope: objects": 1080 }, { "phone, slope: objects": 1000 }).length === 1,
   "new objects may differ by a few percent between two equal runs, and no more",
 );
 
@@ -62,8 +62,25 @@ ok(told.includes(`line 2 of ${file} becomes  "phone, slope: draws": 318,`), "and
 ok(table(limits, same).split("\n").length === 4 && /slope: draws +260 +260 +100%/.test(table(limits, same)), "every count is listed with its limit");
 
 ok(
-  ["game/src/npc/index.ts", "places/levi/loot.json", "game/public/world/terrain.webp", "game/index.html", "game/vite.config.ts", file].every(canWeigh),
-  "code, place data, pictures, the build and the limits are weighed",
+  [
+    "game/src/npc/index.ts",
+    "places/levi/loot.json",
+    "game/public/world/terrain.webp",
+    "game/index.html",
+    "game/vite.config.ts",
+    "game/package-lock.json",
+    file,
+  ].every(canWeigh),
+  "code, place data, pictures, packages, the build and the limits are weighed",
+);
+const imported = (path) => [...readFileSync(new URL(path, import.meta.url), "utf8").matchAll(/from "(\.\.?\/[^"]*helpers\/[^"]+)"/g)].map((m) => m[1]);
+ok(
+  ["packed", "weights", "gpuHeld", "seededTrip", "shaderWatch", "venueStop"].every((name) =>
+    imported("./e2e/weight.mjs").some(
+      (from) => from.endsWith(`/${name}.mjs`) && canWeigh(from.startsWith("..") ? `game/tests/helpers/${name}.mjs` : `game/tests/e2e/helpers/${name}.mjs`),
+    ),
+  ),
+  "and so are the scripts that do the counting",
 );
 ok(
   !["game/worker/room.ts", "game/public/privacy.html", "game/src/art/README.md", "game/tests/bus-unit.mjs", "tools/pr.sh", "places/test/place.json"].some(

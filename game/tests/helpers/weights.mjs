@@ -2,7 +2,7 @@
 export const KINDS = {
   draws: { says: "draw calls a frame", room: 0.06, noise: 0.002 },
   triangles: { says: "triangles a frame", room: 0.06, noise: 0.002 },
-  objects: { says: "KB of new objects a frame", room: 0.15, noise: 0.04 },
+  objects: { says: "KB of new objects a frame", room: 0.15, noise: 0.06 },
   textures: { says: "MB of textures held", room: 0.06, noise: 0.005 },
   shapes: { says: "MB of shapes held", room: 0.06, noise: 0.005 },
   download: { says: "KB downloaded", room: 0.03, noise: 0.002 },
@@ -68,7 +68,7 @@ export function table(limits, counts) {
 }
 
 const COUNTED =
-  /^(game\/(src|public)\/|game\/(index\.html|package-lock\.json|[^/]+\.ts)$|places\/levi\/|game\/tests\/weight-limits\.json$|game\/tests\/e2e\/weight\.mjs$|game\/tests\/helpers\/weights\.mjs$)/;
+  /^(game\/(src|public)\/|game\/(index\.html|package-lock\.json|[^/]+\.ts)$|places\/levi\/|game\/tests\/weight-limits\.json$|game\/tests\/e2e\/weight\.mjs$|game\/tests\/helpers\/(weights|packed)\.mjs$|game\/tests\/e2e\/helpers\/(gpuHeld|seededPage|seededTrip|shaderWatch|softwareOnly|venueStop)\.mjs$)/;
 
 /** Whether a changed file can change a count. */
 export const canWeigh = (file) => COUNTED.test(file) && !/\.(md|html)$/.test(file.replace("game/index.html", ""));

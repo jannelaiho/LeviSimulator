@@ -2,13 +2,14 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
-const { bundleWorld, buildWorld } = await import("./helpers/world.mjs");
+const { bundleWorld } = await import("./helpers/world.mjs");
+const { readVillage } = await import("./helpers/village.mjs");
 const M = await bundleWorld(`
 export { CameraRig } from "./src/player/cameraRig.ts";
 export { stepOutside } from "./src/sim/doorstep.ts";
 export { PerspectiveCamera, Vector3 } from "three";
 `);
-const { world } = buildWorld(M);
+const { world } = await readVillage();
 const DEG = 180 / Math.PI;
 const probe = new M.Vector3();
 const blocked = (x, z, y) => world.collide(probe.set(x, 0, z), 0.3, y === undefined ? undefined : y - 0.75, 0.15);

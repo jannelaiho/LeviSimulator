@@ -82,7 +82,7 @@ for (const id of [null, ...ART_STYLES.map((s) => s.id)]) {
   const flat = new game.Heightfield({ heightGrid: 3, heightMin: 0, heightMax: 1, size: 8 }, new Uint16Array(9).buffer);
   const sh = { uniforms: {}, ...THREE.ShaderLib.lambert };
   game.buildTerrain(flat, new THREE.Texture(), 1).mesh.material.onBeforeCompile(sh, null);
-  const own = sh.fragmentShader.split("#include <map_fragment>")[1];
+  const own = sh.fragmentShader.split("diffuseColor *= texture2D(map, vMapUv);")[1];
   const reads = /\bmap\b|\bsampledDiffuseColor\b/.test(own) || own.search(/diffuseColor\.rgb = /) !== own.indexOf("diffuseColor");
   const wants = game.artValue("groundPicture", true);
   ok(reads === wants, `${id ?? "no style"}: ${wants ? "downloads the ground picture and reads it" : "neither downloads the ground picture nor reads it"}`);

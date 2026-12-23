@@ -8,6 +8,11 @@ export { liftEntrySpot } from "./src/world/spots.ts";
 export { MARKET_R } from "./src/world/marketArea.ts";
 export { distToWalkway, walkways, walkwayLines, WALKWAY_HALF_W } from "./src/world/walkways.ts";
 export { treesShown } from "./src/season/mount.ts";
+export { marketLoop } from "./src/season/marketLoop.ts";
+export { marketSolids } from "./src/season/marketSolids.ts";
+export { elfStep, ELF_MPS } from "./src/season/elfWalk.ts";
+export { Path } from "./src/events/path.ts";
+export { setThinSolids } from "./src/world/thinSolids.ts";
 export { signSpot, signViewLast, showSites } from "./src/season/newYear.ts";
 export { thinPoles } from "./src/world/thinSolids.ts";
 export { findPitch } from "./src/minigames/molkkyPitch.ts";
@@ -117,6 +122,60 @@ for (const line of M.walkwayLines) {
   );
   ok(d < 18, `a walkway ends at a lift's queue (${d.toFixed(1)} m)`);
 }
+
+const { elfLoop } = season;
+ok(elfLoop.length > 60 && far(elfLoop[0], elfLoop.at(-1)) < 0.01, `the elves have a way all round the market (${elfLoop.length} points)`);
+const steps = elfLoop
+  .slice(1)
+  .flatMap((b, i) => [0.25, 0.5, 0.75, 1].map((k) => [elfLoop[i][0] + (b[0] - elfLoop[i][0]) * k, elfLoop[i][1] + (b[1] - elfLoop[i][1]) * k]));
+ok(
+  steps.every(
+    (p) => nearest(p, stalls) > STALL_R + 0.3 && nearest(p, trees) > TREE_R + 0.3 && far(p, places.santa) > 6 && nearest(p, places.sculptures) > SCULPTURE_R,
+  ),
+  "no elf walks through a stall, a tree, the sleigh or a sculpture",
+);
+ok(
+  steps.every(([x, z]) => !q.collide(new M.WorldVector3(x, 0, z), 0.3)),
+  "no elf walks through a bench, a fire or the ice bar",
+);
+ok(M.marketLoop([0, 0], (x, z) => !(z > 0 && Math.abs(x) < 3)).length === 0, "no way round when something bars it");
+const bent = M.marketLoop([0, 0], (x, z) => Math.hypot(x - 12, z) > 3);
+ok(bent.length > 60 && bent.every((p) => far(p, [12, 0]) > 3), "the way bends round what stands on it");
+
+const elfLoopPath = new M.Path(elfLoop);
+let [slow, backwards, turnedAway] = [0, 0, 0];
+let closest = Infinity;
+for (let t = 0; t < 200; t += 0.5)
+  for (let i = 0; i < 4; i++) {
+    const a = M.elfStep(elfLoopPath, 1.8e9 + t, i, places.square, {});
+    const b = M.elfStep(elfLoopPath, 1.8e9 + t + 0.5, i, places.square, {});
+    for (let j = 0; j < i; j++)
+      closest = Math.min(closest, far([a.x, a.z], Object.values(M.elfStep(elfLoopPath, 1.8e9 + t, j, places.square, {})).slice(0, 2)));
+    const [fx, fz] = [-Math.sin(a.yaw), -Math.cos(a.yaw)];
+    if (a.walking && b.walking) {
+      const pace = far([a.x, a.z], [b.x, b.z]) / 0.5;
+      if (pace < M.ELF_MPS * 0.7 || pace > M.ELF_MPS * 1.05) slow++;
+      if (fx * (b.x - a.x) + fz * (b.z - a.z) <= 0) backwards++;
+    } else if (!a.walking && fx * (places.square[0] - a.x) + fz * (places.square[1] - a.z) <= 0) turnedAway++;
+  }
+ok(!slow && !backwards && !turnedAway, `the elves walk forwards at their pace and wave to the square (${slow}, ${backwards}, ${turnedAway})`);
+ok(closest > 5, `no elf walks through another (${closest.toFixed(1)} m)`);
+
+const putUp = (withStalls, withTrees) => {
+  const solids = M.marketSolids(stand, withStalls ? stalls : [], withTrees ? trees : [], (x, z) => world.heightAt(x, z));
+  M.setThinSolids("season-market", solids.list, solids.heights);
+};
+const stops = ([x, z], up = 0) => M.collideDyn({ x, z }, 0.3, world.heightAt(x, z) + up);
+putUp(true, true);
+ok(
+  [stand, ...stalls, ...trees].every((p) => stops(p)),
+  "every stall, tree and the fireworks hut stops who walks into it",
+);
+ok(![stand, ...stalls, ...trees].some((p) => stops(p, 6)), "nothing stops what flies over them");
+const front = ([x, z, yaw]) => [x + Math.sin(yaw) * 1.6, z + Math.cos(yaw) * 1.6];
+ok(![stand, ...stalls].some((p) => stops(front(p))), "there is room to stand in front of every counter");
+putUp(false, false);
+ok(stops(stand) && ![...stalls, ...trees].some((p) => stops(p)), "stalls and trees that are put away stop nobody");
 
 const jobs = M.crimeSpots(world).driveways;
 ok(jobs.length >= 10, `there is snow to shovel (${jobs.length})`);

@@ -112,6 +112,7 @@ export function deserialize(json: string): SimState | null {
     s.events = [];
     s.blackout = null;
     s.clockShared = false;
+    if (s.brawl) s.brawl.guardHeld = false;
     return s;
   } catch {
     return null;

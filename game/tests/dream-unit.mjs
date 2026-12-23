@@ -1,4 +1,7 @@
 import { build } from "./helpers/build.mjs";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
 
 const out = await build({
   stdin: {
@@ -6,6 +9,7 @@ const out = await build({
       `export { newState, serialize, deserialize } from "./src/sim/state.ts";`,
       `export { BLACKOUT_FADE, stepBlackout } from "./src/sim/stats.ts";`,
       `export { startDream, stepDream, tickDream, canDream, dreaming, watched, chaseSpeed, DREAM_LEN, HOME_R, CAUGHT_R } from "./src/sim/dream.ts";`,
+      `export { DreamView } from "./src/dream/view.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -13,6 +17,8 @@ const out = await build({
   bundle: true,
   format: "esm",
   platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
+  define: { "import.meta.env": '{"DEV":false}' },
   write: false,
   logLevel: "silent",
 });
@@ -175,6 +181,27 @@ const runOut = (s, pre) => {
   }
   ok(dreams > 70 && dreams < 130, `about half the walking blackouts dream (${dreams} of 200)`);
   ok(skiDreams === 0, "a blackout on skis never dreams");
+}
+
+{
+  const shown = [];
+  document.documentElement = { classList: { toggle: (_name, on) => shown.push(on ? "hidden" : "shown") } };
+  const at = () => ({ position: { set() {} }, rotation: {}, scale: { setScalar() {} } });
+  const view = Object.assign(Object.create(M.DreamView.prototype), {
+    o: { scene: { fog: null }, heightAt: () => 0 },
+    thing: at(),
+    light: at(),
+    away: [],
+    on: true,
+    hudHidden: true,
+    remotes: () => null,
+  });
+  const s = { player: { x: 0, z: 0 }, blackout: { dream: { lx: 0, lz: 0, rx: 1, rz: 1 } } };
+  view.frame(s, true, true);
+  view.frame(s, true, true);
+  ok(shown.join() === "shown", "a menu opened in the dream can be seen");
+  view.frame(s, true, false);
+  ok(shown.join() === "shown,hidden", "and closing it hides the buttons again");
 }
 
 if (bad) {

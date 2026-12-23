@@ -118,6 +118,8 @@ export interface Point {
   label: string;
   to?: { x: number; z: number; yaw: number };
   leaves?: boolean;
+  /** Until it has been used, the point reaches `r` metres from this whole line and goes before seats and guests; with `once` it is then gone until the next visit. */
+  along?: { x0: number; x1: number; r: number; once?: boolean };
   spot?: InteractionSpot;
 }
 

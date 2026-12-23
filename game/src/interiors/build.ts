@@ -17,6 +17,7 @@ import { BENCH_KNOTS } from "./knots";
 import { isFind } from "../fishnet/finds";
 import { drawShelf } from "../fishnet/models";
 
+type Rect = Pick<Room, "x0" | "x1" | "z0" | "z1">;
 const WALL_T = 0.12;
 const LINING_T = 0.02;
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
@@ -50,6 +51,34 @@ function linesWallOf(lay: InteriorLayout, rm: Room, axis: "x" | "z", at: number)
   });
 }
 
+function footprint(lay: InteriorLayout, rm: Room): Rect {
+  const reach = (axis: "x" | "z", at: number, out: number) => at + out * (linesWallOf(lay, rm, axis, at) ? -WALL_T : WALL_T);
+  return { x0: reach("z", rm.x0, -1), x1: reach("z", rm.x1, 1), z0: reach("x", rm.z0, -1), z1: reach("x", rm.z1, 1) };
+}
+
+/** A yard's snow lies at floor height, so under a house it would flicker through the gaps between the boards. */
+function groundAround(area: Rect, houses: Rect[], put: (r: Rect) => void): void {
+  const cuts = (from: number, to: number, at: number[]) =>
+    [from, ...at.filter((v) => v > from && v < to), to].sort((p, q) => p - q).filter((v, i, all) => !i || v - all[i - 1] > 1e-6);
+  const xs = cuts(
+    area.x0,
+    area.x1,
+    houses.flatMap((h) => [h.x0, h.x1]),
+  );
+  const zs = cuts(
+    area.z0,
+    area.z1,
+    houses.flatMap((h) => [h.z0, h.z1]),
+  );
+  for (let i = 1; i < xs.length; i++)
+    for (let j = 1; j < zs.length; j++) {
+      const r = { x0: xs[i - 1], x1: xs[i], z0: zs[j - 1], z1: zs[j] };
+      const x = (r.x0 + r.x1) / 2;
+      const z = (r.z0 + r.z1) / 2;
+      if (!houses.some((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1)) put(r);
+    }
+}
+
 function shell(c: Ctx, rm: Room): void {
   const b = c.b;
   const { x0, z0, x1, z1, h, built } = rm;
@@ -59,8 +88,12 @@ function shell(c: Ctx, rm: Room): void {
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
   if (rm.outdoor) {
-    b.as({ surface: "none" }, () => b.box(cx, -0.3, cz, w + 30, 0.3, d + 30, rm.floor));
     const indoors = c.lay.rooms.filter((r) => !r.outdoor);
+    groundAround(
+      { x0: x0 - 15, x1: x1 + 15, z0: z0 - 15, z1: z1 + 15 },
+      indoors.map((r) => footprint(c.lay, r)),
+      (r) => b.as({ surface: "none" }, () => b.box((r.x0 + r.x1) / 2, -0.3, (r.z0 + r.z1) / 2, r.x1 - r.x0, 0.3, r.z1 - r.z0, rm.floor)),
+    );
     for (let i = 0; i < 26; i++) {
       const x = x0 - 8 + c.r.next() * (w + 16),
         z = z0 - 8 + c.r.next() * (d + 16),
@@ -70,11 +103,7 @@ function shell(c: Ctx, rm: Room): void {
     }
     return;
   }
-  const reach = (axis: "x" | "z", at: number, out: number) => at + out * (linesWallOf(c.lay, rm, axis, at) ? -WALL_T : WALL_T);
-  const ox0 = reach("z", x0, -1),
-    ox1 = reach("z", x1, 1),
-    oz0 = reach("x", z0, -1),
-    oz1 = reach("x", z1, 1);
+  const { x0: ox0, x1: ox1, z0: oz0, z1: oz1 } = footprint(c.lay, rm);
   const slab = (y: number, thick: number, color: string) => b.box((ox0 + ox1) / 2, y, (oz0 + oz1) / 2, ox1 - ox0, thick, oz1 - oz0, color);
   slab(-0.12, 0.12, shade(rm.floor, 0.8));
   if (built.floor === "tiles" || built.floor === "slabs") {

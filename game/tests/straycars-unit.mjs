@@ -14,10 +14,10 @@ const ok = (c, m) => {
 };
 
 const { q, props } = buildWorld(M);
-const CAR_ROADS = new Set(["main", "street", "service"]);
+const CAR_ROADS = new Set(["main", "street", "service", "track"]);
 const place = {
   carRoadEdge: (x, z) => q.nearestRoad(x, z, -1, CAR_ROADS)?.edge ?? Infinity,
-  onPath: (x, z) => q.isOnPath(x, z),
+  pathEdge: (x, z) => q.nearestRoad(x, z, -1, new Set(["path"]))?.edge ?? Infinity,
   nearBuilding: (x, z, m) => q.nearBuilding(x, z, m),
 };
 const homes = props.takeables();
@@ -29,6 +29,11 @@ const parked = homes.filter((t) => ["car", "van", "pickup"].includes(t.kind));
 const wrong = parked.filter((t) => M.outOfPlace({ ...t, yaw: t.yaw + Math.PI }, place));
 console.log(`${wrong.length} of ${parked.length} parked cars stand where a left one would be cleared`);
 ok(M.outOfPlace({ ...WALKWAY, yaw: 1, kind: "car" }, place), "a car on the walkway by the restaurant is out of place");
+ok(M.outOfPlace({ x: -1382, z: -1741, yaw: -1, kind: "car" }, place), "so is one with its nose in the porch beside it");
+ok(
+  !M.outOfPlace({ x: 0, z: 0, yaw: 0, kind: "car" }, { ...place, pathEdge: () => Infinity, carRoadEdge: () => Infinity, nearBuilding: () => false }),
+  "one out on the open snow is not",
+);
 
 function game(propId, at = WALKWAY) {
   const s = M.newState();

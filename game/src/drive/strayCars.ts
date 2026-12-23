@@ -4,6 +4,7 @@ import { canClear } from "../sim/vehicle";
 import { isMoving, VEHICLE_SPECS } from "../sim/vehicleBase";
 
 const ROAD_M = 4;
+const PATH_M = 6;
 const WALL_M = 1.2;
 const UNSEEN_M = 120;
 const HOME_M = 1;
@@ -11,20 +12,20 @@ const BAY_FREE_M = 5;
 
 export interface StrayPlace {
   carRoadEdge(x: number, z: number): number;
-  onPath(x: number, z: number): boolean;
+  pathEdge(x: number, z: number): number;
   nearBuilding(x: number, z: number, margin: number): boolean;
 }
 
 type Spot = { x: number; z: number };
 
-/** On a footpath or with its side against a house, away from every road for cars. */
+/** By a footpath or with its side against a house, away from every road for cars. */
 export function outOfPlace(v: Pick<VehicleState, "x" | "z" | "yaw" | "kind">, place: StrayPlace): boolean {
   if (place.carRoadEdge(v.x, v.z) <= ROAD_M) return false;
   const reach = VEHICLE_SPECS[v.kind].len / 2 - 0.3;
   for (let k = -1; k <= 1; k++) {
     const x = v.x - Math.sin(v.yaw) * reach * k;
     const z = v.z - Math.cos(v.yaw) * reach * k;
-    if (place.onPath(x, z) || place.nearBuilding(x, z, WALL_M)) return true;
+    if (place.pathEdge(x, z) < PATH_M || place.nearBuilding(x, z, WALL_M)) return true;
   }
   return false;
 }

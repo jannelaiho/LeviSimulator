@@ -18,6 +18,7 @@ import { type ActionKind, needsConfirm } from "../player/actionKind";
 import { TouchModes, driveActionOf, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
 import { audio } from "../audio";
 import { runTimedHold } from "./holdLoop";
+import { pinchNotch } from "./pinch";
 import type { TouchCtx } from "./touchTypes";
 export type { TouchCtx } from "./touchTypes";
 
@@ -1051,6 +1052,7 @@ export class TouchControls {
       l.y = t.clientY;
       if (Math.abs(l.x - l.x0) + Math.abs(l.y - l.y0) > 10) l.moved = true;
     }
+    this.pinchZoom();
     if (!dx && !dy) return;
     if (this.c.game) mouse("mousemove", document, 0, 0, { movementX: dx * GAME_AIM, movementY: dy * GAME_AIM });
     else {
@@ -1060,8 +1062,25 @@ export class TouchControls {
     }
   };
 
+  private spread = 0;
+  /** Two fingers on the picture zoom it, one notch of the mouse wheel for every tenth they part or close. */
+  private pinchZoom(): void {
+    if (this.looks.size !== 2 || this.c.game) {
+      this.spread = 0;
+      return;
+    }
+    const [a, b] = this.looks.values();
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (this.spread === 0) this.spread = d;
+    const notch = pinchNotch(this.spread, d);
+    if (notch === 0) return;
+    this.o.controls.wheel += notch;
+    this.spread = d;
+  }
+
   private onEnd = (e: TouchEvent): void => {
     e.preventDefault();
+    this.spread = 0;
     for (const t of e.changedTouches) {
       if (this.stick && t.identifier === this.stick.id) {
         this.endStick();

@@ -395,7 +395,7 @@ export class Avatar {
       kickSledPose(t, this.rideSpeed || p.speed, time, this.look.scale, this.look.bulk);
       rate = 10;
     } else if (mode === "drive") {
-      sledRidePose(t, { role: this.rideRole, scale: this.look.scale, bulk: this.look.bulk, speed: this.rideSpeed, steer: this.rideSteer, time });
+      sledRidePose(t, time, 0, this.rideRole, this.look.scale, this.rideSpeed, this.rideSteer, this.look.bulk);
       rate = 14;
     } else {
       idlePose(t, time, 5, 0);

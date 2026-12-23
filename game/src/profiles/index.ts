@@ -259,10 +259,10 @@ export class Profiles {
   private async beforeStart(how: StartHow): Promise<boolean> {
     const c = this.store.active;
     if (!c) return false;
+    this.cloud?.told(this.toldCodes);
+    this.toldCodes = [];
     if (await this.toNewPage(how, c)) return true;
     if (!this.cloud) return false;
-    this.cloud.told(this.toldCodes);
-    this.toldCodes = [];
     await this.cloud.beforePlay(c).catch((e) => console.warn("[cloudsave] check before play failed", e));
     this.refreshSummary(c);
     // the check may have brought a newer trip from another device

@@ -7,7 +7,7 @@ import { IDLE_CHAT, idlePose, stridePhase, walkPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { dancePose, danceSway, SILENT_BPM } from "../interiors/dance";
-import { bustle, sitPose } from "../interiors/life";
+import { bustle, fullBodyRange, sitPose } from "../interiors/life";
 import { gigOn } from "../../../places/levi/content/interiors/band";
 import type { InteriorLayout } from "../interiors/layout";
 import type { RemoteLike } from "../interiors";
@@ -480,6 +480,8 @@ void main() {
     if (Math.abs(cp.x - this.cutX) + Math.abs(cp.z - this.cutZ) > 1 || Math.abs(hour - this.cutHour) > 0.01) this.selectCut(cp.x, cp.z, hour);
 
     const b = this.batch;
+    b.cam.copy(cp);
+    b.liteR2 = fullBodyRange() ** 2;
     b.begin();
     this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.pv);

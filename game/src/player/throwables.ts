@@ -713,10 +713,11 @@ export class ThrowGlue {
     }
     if (this.net) {
       const room = s.interior?.id ?? "";
-      for (const [, r] of this.net.remotes.map) {
+      for (const [id, r] of this.net.remotes.map) {
         const c = r.cur;
         if (!c || (c.interior || "") !== room || (!room && !r.visible)) continue;
-        consider(c.x, c.y + 1.2, c.z);
+        const at = room ? (this.o.interiors.remoteAt(id) ?? c) : r.held;
+        consider(at.x, c.y + 1.2, at.z);
       }
     }
     return best;
@@ -1251,10 +1252,11 @@ export class ThrowGlue {
         const c = r.cur;
         if (!c || f.hitP.has(id) || (c.interior || "") !== room) continue;
         if (!room && (!r.visible || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed"))) continue;
-        if (Math.hypot(c.x - p.x, c.z - p.z) > 0.4 + rad || p.y < c.y - 0.1 || p.y > c.y + 2.0) continue;
+        const at = room ? (this.o.interiors.remoteAt(id) ?? c) : r.held;
+        if (Math.hypot(at.x - p.x, at.z - p.z) > 0.4 + rad || p.y < c.y - 0.1 || p.y > c.y + 2.0) continue;
         f.hitP.add(id);
         this.net.throwHit(id, hitWeapon(f.kind));
-        this.o.npcs.pow(mod.burst, c.x, c.y + 1.9, c.z, f.def.mass >= 1.5);
+        this.o.npcs.pow(mod.burst, at.x, c.y + 1.9, at.z, f.def.mass >= 1.5);
         if (room) this.o.interiors.fight.thrownIn();
         this.stats.playerHits++;
         hitAny = true;

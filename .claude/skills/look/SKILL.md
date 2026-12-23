@@ -194,25 +194,30 @@ preview silently opens the game at those addresses instead.
 
 ## How people move: use `movement.mjs` first
 
-For walking, running, stopping, turning, slopes and stairs, `movement.mjs` runs the game's own simulation steps and draws the
+For walking, running, skiing, snowboarding, stairs, jumps, crashes and lift rides, `movement.mjs` runs the game's own simulation steps and draws the
 player's body on made-up snow, without starting the game: about a second a strip of eight pictures. Nothing has to be built first.
 
 ```sh
-sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves                                              # every case in Painted and Comic strip, about half a minute
+sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves                                              # every case in Painted and Comic strip, about a minute and a half
 sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --case stop --case "up@deg=30&every=2" --style kunta
-sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --before origin/main                         # each strip of that commit above the one of this tree
+sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --case flip --before origin/main                         # the strip of that commit above the one of this tree
 ```
 
-- It saves one strip a case, with the time and speed over each picture, and `sheet-<style>.jpg` with them all. There is a mark across the snow
+- It saves one strip a case, with the time and speed over each picture, and `sheet-<style>.jpg` with them all (`sheet-<style>-2.jpg` for those that do not fit). There is a mark across the snow
   every half metre: a foot that stands must stay beside its mark.
 - Cases (`CASES` in `game/src/debug/movement.ts`; add one there): `walk`, `front`, `run`, `start`, `stop`, `runstop`, `turn`, `runturn`,
-  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`, `ride`.
-- After `@`, any of: `keys` (held keys by step, 60 steps a second: `0:W+Shift,90:` runs and lets go after 1.5 s; W, A, S, D, Shift), `ground`
-  (`flat`, `up`, `down`, `across`, `stairsup`, `stairsdown`, `bumps`), `deg` (slope, 20), `from`, `every` and `frames` (first step, steps between
-  pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`, `skis=1` or `board=1` (carried), `act` (from the first picture on: `wave`, `shrug`, `toss`, `pickup`, `gun`, or `ride` a reindeer), `drunk` (0 to 100), `gfx`.
+  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`, `hop`, `deer` (on a reindeer). On skis: `ski` and `skifront` (linked turns), `plough`, `tuck`, `pole`,
+  `skijump`, `kicker`, `flip`, `spin`, `crash`, `puton`. On a snowboard: `board`, `boardskid`, `boardkicker`. On a lift: `tbar`, `platter`,
+  `chair`, `chairoff` (jumping off), `gondola`.
+- After `@`, any of: `keys` (held keys by step, 60 steps a second: `0:W+Shift,90:` runs and lets go after 1.5 s; W, A, S, D, Shift, Space;
+  C puts skis on or off, E leaves a lift), `ride` (`walk`, `ski`, `chair_lift`, `gondola`, `t-bar`, `platter`), `gear` (`none`, `skis`, `board`; carried on foot), `speed`
+  (at the start of `ride=ski`, m/s), `ground` (`flat`, `up`, `down`, `across`, `stairsup`, `stairsdown`, `bumps`, `kicker`), `deg` (slope, 20), `from`, `every` and `frames` (first step, steps between
+  pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`,
+  `act` (from the first picture on: `wave`, `shrug`, `toss`, `pickup`, `gun`, or `deer` to sit on a reindeer), `drunk` (0 to 100), `gfx`.
 - The same command gives the same strips, so a difference between before and after is the change.
 - By hand: `npm run dev`, then `/movement.html?case=stop&style=kunta`; without `case` it shows them all.
-- It leaves out villagers and friends, skiing, jumps, footprints, and how deep a foot sinks into the snow. Check the final result once in the game.
+- Space jumps when it is let go: `80:Space,133:` crouches and then jumps. A trick needs a moment without keys in the air first (see `LEAP`).
+- It leaves out villagers and friends, cross-country skis, vehicles, footprints and ski tracks, the empty chair and the puff of snow after a jump off a lift, and how deep a foot sinks into the snow. Check the final result once in the game.
 
 ## A whole day in one style: `style-day.mjs`
 
@@ -228,7 +233,7 @@ A group that has all its pictures is not shot again, so a stopped run goes on wh
 
 ## Moving pictures
 
-A person on foot: `movement.mjs` above. To picture other movement at speed in the game, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
+A person on foot, on skis, on a board or on a lift: `movement.mjs` above. To picture other movement at speed in the game, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
 
 ```sh
 --do "L.setup.ski()" --do wait:2000 --do "void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))" --do frames:40 --shot moving

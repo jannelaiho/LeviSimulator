@@ -30,22 +30,8 @@ import { jumpBlocked, tickHolds } from "./input";
 import { openVenueCounter, overlayOpen } from "./overlays";
 import type { PromptLine } from "./promptLine";
 import { Settle } from "../player/settle";
+import { applyTrickRotation } from "../player/trickTurn";
 import { isHotTubSeat } from "../world/seats";
-
-const _tq = new THREE.Quaternion(),
-  _tq2 = new THREE.Quaternion(),
-  _tv = new THREE.Vector3(),
-  _tc = new THREE.Vector3();
-const _UP = new THREE.Vector3(0, 1, 0);
-function applyTrickRotation(root: THREE.Object3D, p: PlayerState): void {
-  const t = p.trick;
-  if (!t || p.grounded || (p.mode !== "ski" && p.mode !== "walk") || (Math.abs(t.flip) < 1e-3 && Math.abs(t.spin) < 1e-3)) return;
-  _tv.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
-  _tq.setFromAxisAngle(_UP, t.spin).multiply(_tq2.setFromAxisAngle(_tv, t.flip));
-  root.quaternion.copy(_tq);
-  _tc.set(0, 0.95, 0);
-  root.position.add(_tc).sub(_tc.clone().applyQuaternion(_tq));
-}
 
 const CAM_MIN_POST = 0.15;
 const TURN_SNAP = 0.3;
@@ -295,7 +281,7 @@ export class FrameLoop {
       const gh = world.heightAt(pos.x, pos.z);
       const onSnow = !state.interior && p.grounded && pos.y < gh + 0.3 && pos.y > gh - 0.3 && (p.mode === "walk" || p.mode === "crashed" || p.mode === "ski");
       const inBank = (world.snowBankAt?.(pos.x, pos.z) ?? 0) > 0.05;
-      const onSkis = p.mode === "ski" && !p.butt;
+      const onSkis = (p.mode === "ski" && !p.butt) || (p.mode === "walk" && avatar.onSnowGear);
       avatar.root.position.y -= this.playerSink.update(
         onSnow && !inBank ? (onSkis ? skiSinkAt(pos.x, pos.z, p.yaw, !!state.stats.xcSkis) : snowSinkAt(pos.x, pos.z)) : 0,
         dt,
@@ -335,6 +321,7 @@ export class FrameLoop {
     drive.chooseView(state, phone.selfie);
     avatar.headless = eyes.on || drive.fromDriversEyes;
     avatar.paused = paused;
+    avatar.climbing = drive.climb(state, paused ? 0 : dt, p.mode === "drive" ? null : avatar.root.position);
     avatar.update(p, state.stats, dt, this.pitch, this.clock);
     applyTrickRotation(avatar.root, p);
     host.frame("player", fi);

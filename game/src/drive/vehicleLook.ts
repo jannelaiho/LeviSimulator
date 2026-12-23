@@ -67,6 +67,27 @@ export interface VPart {
   role: Role;
   tag?: string;
   pivot?: [number, number, number];
+  /** What an open door does to it: "floor" is left out inside the doorway, "keep" stays whole. Anything else is cut, and the piece goes with the door. */
+  atDoor?: "floor" | "keep";
+}
+
+/** A door of a car, by the seat it is for: driver, front passenger, and the two behind them. */
+export interface Doorway {
+  side: -1 | 1;
+  /** Its edge as [back, up], going round one way with no hollow corner. */
+  edge: readonly (readonly [number, number])[];
+  /** The hinged end and the other one, metres back. */
+  front: number;
+  back: number;
+  /** metres from the middle line */
+  outside: number;
+  skin: { low: number; high: number };
+  floorY: number;
+  /** Where the window starts. */
+  belt: number;
+  /** The windows are painted on, so the doorway needs its own ceiling. */
+  solid: boolean;
+  seat: number;
 }
 
 const PARKED_PART_MIN_VOLUME_M3 = 0.04;
@@ -106,6 +127,7 @@ export interface VShape {
   foot?: [number, number, number];
   seatY?: number;
   seatZ?: readonly [number, number];
+  doors?: Doorway[];
   /** car-like kinds: the side profile the body was extruded from, for things that must follow the body */
   body?: BodyProfile;
 }
@@ -295,6 +317,9 @@ class B {
     this.parts.push({ geo, role, tag, pivot });
     return geo;
   }
+  addAtDoor(atDoor: "floor" | "keep", role: Role, geo: THREE.BufferGeometry, tag?: string): void {
+    this.parts.push({ geo, role, tag, atDoor });
+  }
 }
 
 function finish(
@@ -399,12 +424,12 @@ function bottomWithArches(s: Pick<CarSpec, "r" | "wzF" | "wzR" | "yb" | "top">):
 function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
   const W = s.W;
   const lower = [...s.top, ...bottomWithArches(s)];
-  b.add("paint", extrude(lower, W, 0.07, [], 2), "body");
-  b.add("black", bx(W - 0.42, UNDER_TRAY + 0.29, s.L - 0.5, 0, s.yb + (0.29 - UNDER_TRAY) / 2, 0));
+  b.addAtDoor("floor", "paint", extrude(lower, W, 0.07, [], 2), "body");
+  b.addAtDoor("floor", "black", bx(W - 0.42, UNDER_TRAY + 0.29, s.L - 0.5, 0, s.yb + (0.29 - UNDER_TRAY) / 2, 0));
   for (const sx of [-1, 1])
     for (const wz of [s.wzF, s.wzR]) {
       const g = new THREE.CylinderGeometry(s.r + 0.07, s.r + 0.07, 0.3, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
-      b.add("black", g.translate(sx * (W / 2 - 0.27), s.r, wz));
+      b.addAtDoor("keep", "black", g.translate(sx * (W / 2 - 0.27), s.r, wz));
     }
   const hollow = !lowDetail && (kind === "car" || kind === "taxi" || kind === "pickup");
   if (!hollow) b.add("paint", extrude(s.cabin, s.cabinW, 0.08, [], 2), "cabin");
@@ -601,24 +626,26 @@ function hollowCabin(b: B, s: CarSpec, kind: ShapeKind): void {
     );
   const belt = A[1];
   const zr = (C ? s.rearWin![1][0] : zEnd) - 0.08;
-  b.add("black", new THREE.BoxGeometry(s.cabinW - 0.1, 0.02, zr - A[0]).translate(0, belt + 0.01, (A[0] + zr) / 2));
-  b.add("black", bx(s.cabinW - 0.14, 0.13, 0.42, 0, belt + 0.06, A[0] + 0.32));
+  b.addAtDoor("floor", "black", new THREE.BoxGeometry(s.cabinW - 0.1, 0.02, zr - A[0]).translate(0, belt + 0.01, (A[0] + zr) / 2));
+  b.addAtDoor("keep", "black", bx(s.cabinW - 0.14, 0.13, 0.42, 0, belt + 0.06, A[0] + 0.32));
   const seatZ = A[0] + 0.95;
   const rearZ = Math.min(seatZ + 0.85, zr - 0.12);
   const sy = belt + Math.min(0, Bp[1] - 0.1 - (belt + 0.69));
   const wheel = new THREE.TorusGeometry(STEERING_WHEEL.r, 0.018, 5, 14).rotateX(-STEERING_WHEEL.tilt);
-  b.add("trim", wheel.translate(STEERING_WHEEL.x, sy + STEERING_WHEEL.up, seatZ - STEERING_WHEEL.ahead));
+  b.addAtDoor("keep", "trim", wheel.translate(STEERING_WHEEL.x, sy + STEERING_WHEEL.up, seatZ - STEERING_WHEEL.ahead));
   for (const sx of [-0.4, 0.4]) {
-    b.add(
+    b.addAtDoor(
+      "keep",
       "seat",
       bx(0.46, 0.55, 0.12, 0, 0, 0)
         .rotateX(-0.2)
         .translate(sx, sy + 0.25, seatZ),
     );
-    b.add("seat", bx(0.24, 0.17, 0.1, sx, sy + 0.6, seatZ + 0.1));
-    b.add("seat", bx(0.24, 0.15, 0.1, sx, sy + 0.5, rearZ + 0.08));
+    b.addAtDoor("keep", "seat", bx(0.24, 0.17, 0.1, sx, sy + 0.6, seatZ + 0.1));
+    b.addAtDoor("keep", "seat", bx(0.24, 0.15, 0.1, sx, sy + 0.5, rearZ + 0.08));
   }
-  b.add(
+  b.addAtDoor(
+    "keep",
     "seat",
     bx(s.cabinW - 0.22, 0.5, 0.12, 0, 0, 0)
       .rotateX(-0.2)
@@ -1903,6 +1930,44 @@ export function vehicleShape(kind: ShapeKind, variant = 1, low = false): VShape 
     lowDetail = false;
   }
 }
+/** metres: how far the front edge of a door stays behind the slope of the windscreen */
+const BEHIND_POST = 0.12;
+
+function doorsOf(s: CarSpec, solid: boolean): Doorway[] {
+  const [A, B2] = s.screen;
+  const low = s.yb + 0.05;
+  const high = s.pillarY[1] + 0.005;
+  const belt = A[1];
+  const post = (y: number) => A[0] + ((y - A[1]) / (B2[1] - A[1])) * (B2[0] - A[0]) + BEHIND_POST;
+  const out: Doorway[] = [];
+  const rows = s.dlo.length > 1 && s.seams.length > 2 && !solid ? 2 : 1;
+  for (let row = 0; row < rows; row++)
+    for (const side of [-1, 1] as const) {
+      const front = s.seams[row],
+        back = s.seams[row + 1];
+      const up = row ? front : Math.max(front, post(high));
+      out.push({
+        side,
+        edge: [
+          [front, low],
+          [front, belt],
+          [up, high],
+          [back, high],
+          [back, low],
+        ],
+        front,
+        back,
+        outside: s.W / 2,
+        skin: { low: s.cabinW / 2 - 0.07, high: (s.cabinW / 2) * (1 - s.tumble[2]) - 0.12 },
+        floorY: s.yb - UNDER_TRAY + 0.02,
+        belt,
+        solid,
+        seat: A[0] + 0.95 + row * 0.85,
+      });
+    }
+  return out;
+}
+
 function carVShape(kind: ShapeKind, v: number): VShape {
   const { b, s } = carShape(kind, v);
   const parts = finish(b, { L: s.L, W: s.W, plan: kind === "van" || kind === "police" ? 0.06 : 0.1, tumble: s.tumble, dirtTop: s.yb + 0.5, dirtBot: s.yb });
@@ -1950,6 +2015,7 @@ function carVShape(kind: ShapeKind, v: number): VShape {
     beacons: [],
     lamps: [],
   };
+  if (!lowDetail) out.doors = doorsOf(s, van);
   if (!lowDetail && (kind === "car" || kind === "taxi" || kind === "pickup")) {
     out.seatY = Math.min(A[1], Bp[1] - 0.79);
     const zEnd = Math.max(...s.cabin.map((q) => q[0])),

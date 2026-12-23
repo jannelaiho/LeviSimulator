@@ -15,6 +15,7 @@ export {
   equipmentBoardYaw,
   equipmentPose,
   freeHandBusy,
+  onSnowGear,
   skisOnShoulder,
   swapFooting,
 } from "./equipment";

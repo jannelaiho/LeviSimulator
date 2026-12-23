@@ -440,7 +440,7 @@ export class SnowballGlue {
   private finishScoop(s: SimState, big: boolean): void {
     this.scoop = null;
     const how = TOUCH ? "Throw button: throw it." : "Q: throw it (hold for power).";
-    const text = this.firstScoop ? (big ? `It could knock over a drunk. ${how}` : `A handful of Lapland. ${how}`) : undefined;
+    const text = this.firstScoop ? (big ? `It could knock over a drunk. ${how}` : `A handful of snow. ${how}`) : undefined;
     this.firstScoop = false;
     if (!text && s.crime && !s.crime.weapon && !s.carry?.hand) s.crime.weapon = { id: "snowball", dur: WEAPONS.snowball.dur };
     else this.o.commands.push({ type: "crime", cmd: { a: "take", w: "snowball", ...(text ? { text } : {}) } });

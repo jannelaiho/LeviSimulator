@@ -460,7 +460,7 @@ export class IceFishing implements Minigame {
         else
           this.pekkaSay(
             pickR([
-              "Tap on the beat. Like Finnish tango.",
+              "Tap on the beat.",
               "Small twitch is a nibble. Big dip — STRIKE!",
               "When the line screams, let go. When it's slack, reel.",
               "Ice is thinner near the shore and the river mouth.",

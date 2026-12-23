@@ -317,6 +317,26 @@ ok(
 
 {
   const solids = new M.RoofSolids(plan.list);
+  let missed = 0;
+  let level = 0;
+  for (const f of solids.flights)
+    for (const share of [0.02, 0.5, 0.98]) {
+      const x = f.x + f.ux * f.run * share;
+      const z = f.z + f.uz * f.run * share;
+      const y = f.foot + f.rise * share;
+      if (solids.flightAt(x, y, z) !== f) missed++;
+      if (share === 0.5 && solids.flightAt(x, y + 1, z) === f) level++;
+    }
+  ok(
+    solids.flights.length >= stairs.length && missed === 0 && level === 0,
+    `feet find every one of ${solids.flights.length} flights, and only at its own height`,
+  );
+  const f = solids.flights[0];
+  ok(solids.flightAt(f.x - f.uz * (f.half + 0.2), f.foot, f.z + f.ux * (f.half + 0.2)) !== f, "beside a flight is not on it");
+}
+
+{
+  const solids = new M.RoofSolids(plan.list);
   const st = stairs[0],
     l = ladders[0];
   const [tx, tz] = P.toWorld(st, P.towerLength(st) / 2, st.gap + st.lane);

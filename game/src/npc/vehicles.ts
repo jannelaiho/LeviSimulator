@@ -31,7 +31,7 @@ import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { copyCursor, RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
-import { Fleet, hourTraffic, junctionWeight, type FleetEnv, type Slot } from "./trafficFleet";
+import { CORNER_BRAKE, Fleet, hourTraffic, junctionWeight, nextCorner, LOOK_STEP_M, PULL_AWAY, type Corner, type FleetEnv, type Slot } from "./trafficFleet";
 import { trafficCrowdAt, trafficSpeedAt, wxCrowd } from "../weather/runtime";
 import { wx } from "../weather/state";
 import { TIME_SCALE } from "../sim/state";
@@ -321,6 +321,7 @@ const PAINTS = [
 const tmp = [0, 0, 0, 0];
 const scout: Cursor = { r: 0, i: 0, dir: 1, t: 0 };
 const scoutRng = new Rng(1);
+const corner: Corner = { m: 0, turn: 0, v: 0 };
 const HERD_LOOK_M = 40;
 const HERD_STEP_M = 1;
 const HERD_SIDE_M = 1.8;
@@ -371,12 +372,7 @@ const BODY_MATRIX = new THREE.Matrix4();
 const TIP_Y = 0.35;
 const LONG_SOFTNESS = 0.6;
 const LOOK_EVERY_S = 0.3;
-const LOOK_STEP_M = 5;
 const LOOK_FAR_M = 40;
-const CORNER_ANGLE = 0.45;
-const CORNER_V = 10;
-const SLOWEST_CORNER_V = 4.5;
-const CORNER_BRAKE = 2.2;
 const ROUND_ANGLE = 0.12;
 const DRIVER_SEEN_M = 60;
 const BLUE_ON = new THREE.Color(0.3, 0.5, 4),
@@ -1139,11 +1135,11 @@ export class Vehicles {
     let easing = false;
     if (v.cornerV !== undefined) {
       v.cornerM = Math.max(0, v.cornerM! - v.v * dt);
-      const corner = Math.sqrt(v.cornerV ** 2 + 2 * CORNER_BRAKE * v.cornerM);
-      easing = corner <= want && corner < v.v + 0.1 && v.v > v.cornerV + 0.5;
-      want = Math.min(want, corner);
+      const limit = Math.sqrt(v.cornerV ** 2 + 2 * CORNER_BRAKE * v.cornerM);
+      easing = limit <= want && limit < v.v + 0.1 && v.v > v.cornerV + 0.5;
+      want = Math.min(want, limit);
     }
-    const acc = want < v.v ? 6 : 2;
+    const acc = want < v.v ? 6 : PULL_AWAY;
     v.braking = easing || want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);
     v.v += clamp(want - v.v, -acc * dt, acc * dt);
     if (v.v < 0.3 && free < 10) {
@@ -1202,22 +1198,11 @@ export class Vehicles {
     v.cornerV = undefined;
     copyCursor(scout, v.cur);
     scoutRng.copy(this.turnsOf(v));
-    net.sample(scout, tmp);
-    let yaw = Math.atan2(-tmp[2], -tmp[3]);
-    for (let m = LOOK_STEP_M; m <= LOOK_FAR_M; m += LOOK_STEP_M) {
-      net.advance(scout, LOOK_STEP_M, scoutRng, junctionWeight);
-      net.sample(scout, tmp);
-      const next = Math.atan2(-tmp[2], -tmp[3]);
-      const turn = angDiff(yaw, next);
-      yaw = next;
-      if (Math.abs(turn) < CORNER_ANGLE) continue;
-      const near = m - LOOK_STEP_M;
-      // a look finds the corner to within one step only: counting down from the first find brakes evenly
-      v.cornerM = expected !== null && Math.abs(near - expected) <= LOOK_STEP_M ? expected : near;
-      v.cornerV = clamp(CORNER_V - 4 * Math.abs(turn), SLOWEST_CORNER_V, CORNER_V);
-      if (scout.r !== v.cur.r) v.blink = turn > 0 ? -1 : 1;
-      return;
-    }
+    if (!nextCorner(net, scout, scoutRng, LOOK_FAR_M, corner)) return;
+    // a look finds the corner to within one step only: counting down from the first find brakes evenly
+    v.cornerM = expected !== null && Math.abs(corner.m - expected) <= LOOK_STEP_M ? expected : corner.m;
+    v.cornerV = corner.v;
+    if (scout.r !== v.cur.r) v.blink = corner.turn > 0 ? -1 : 1;
   }
 
   private updateShared(c: Ctx, t: number): void {
@@ -1469,15 +1454,7 @@ export class Vehicles {
       beacon(M, t, 0);
       if (t === 6) beacon(M, t, 1);
       if (t === 3 && v.look) {
-        sledRidePose(this.riderPose, {
-          role: 0,
-          scale: v.look.scale,
-          bulk: v.look.bulk,
-          speed: v.wreck ? 0 : v.v,
-          steer: 0,
-          time: c.time,
-          seed: v.color.r * 7,
-        });
+        sledRidePose(this.riderPose, c.time, v.color.r * 7, 0, v.look.scale, v.wreck ? 0 : v.v, 0, v.look.bulk);
         P.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]).applyMatrix4(M);
         this.riderPose.rootPitch = v.pitch;
         this.riderPose.rootRoll = tip;

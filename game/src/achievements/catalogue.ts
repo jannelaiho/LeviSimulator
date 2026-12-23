@@ -199,7 +199,7 @@ const DEFS: AchDef[] = [
   {
     id: "xc_km",
     group: "Cross-country",
-    name: "Sisu Mileage",
+    name: "The Long Way Round",
     desc: "Cover {n} on cross-country skis. Nobody is watching.",
     m: "km_xc",
     n: [3000, 15000, 50000],
@@ -255,7 +255,7 @@ const DEFS: AchDef[] = [
     id: "contest",
     group: "Après-ski",
     name: "Honorary Local",
-    desc: "Win a drinking contest against a Finn.",
+    desc: "Win a drinking contest against a local.",
     m: "party:contest",
     n: [1],
     pts: [25],
@@ -419,7 +419,7 @@ const DEFS: AchDef[] = [
     pts: [5],
     rw: [E],
   },
-  { id: "broke", group: "Village life", name: "Lapland Prices", desc: "Get down to your last euro.", m: "broke", n: [1], pts: [5], rw: [{ money: 30 }] },
+  { id: "broke", group: "Village life", name: "Down to the Coins", desc: "Get down to your last euro.", m: "broke", n: [1], pts: [5], rw: [{ money: 30 }] },
   { id: "skills", group: "Village life", name: "Renaissance Tourist", desc: "Reach level 3 in every skill.", m: "skill_min", n: [3], pts: [25], rw: [X] },
 
   {

@@ -14,7 +14,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
   renders on the CPU.
 - Use `&lowgfx=1` unless you are judging looks. One browser per script; a multiplayer look opens its two or
   three clients in that one browser. Always close it, and check nothing of yours is left running.
-- Test a frozen build (`npx vite build --outDir <your own directory>`), never a hot-reloading dev server and
+- Test a frozen build (`npx vite build --bypass-lock --outDir <your own directory>`), never a hot-reloading dev server and
   never another checkout's `dist`.
 - To stop a `npx vite preview` you started, kill the node process it spawned (find it with `pgrep -P <npx pid>`),
   not the `npx` wrapper: the wrapper dies and the server keeps the port.

@@ -35,7 +35,7 @@ const MOUNT_OK = ["The reindeer accepts this, for now.", "Your ancestors are eit
 const MOUNT_HERD = "The herder has not agreed to any of this.";
 const BOLT = [
   "The reindeer has other plans. They do not include you.",
-  "It leaves, with a snort that sounds like Finnish swearing.",
+  "It leaves, with a snort that sounds like swearing.",
   "It looks you up and down and trots off.",
 ];
 const RODEO = ["Something about the ears says this is a trap.", "You're on! The reindeer goes very still. Too still."];
@@ -485,7 +485,7 @@ export class ReindeerRide {
                 : pick(MOUNT_OK),
       "good",
     );
-    if (s.stats.hasSkis && !rodeo) this.o.toast("Nobody has ever looked this Lappish.", "info");
+    if (s.stats.hasSkis && !rodeo) this.o.toast("You kept your skis. The reindeer has questions.", "info");
     if (!this.told) {
       this.told = true;
       this.o.toast(

@@ -64,7 +64,9 @@ ok(
   "people get a drawn face and flat colours",
 );
 ok(
-  ["vec3 drawnN = normal;", "p = h * HEAD * 0.86", "|| mat == 11 ||", "vDirectionalShadowCoord[0].z -= 0.0012;"].every((s) => figure.vertexShader.includes(s)),
+  ["vec3 drawnN = posedNormal;", "p = h * HEAD * 0.86", "|| mat == 11 ||", "vDirectionalShadowCoord[0].z -= 0.0012;"].every((s) =>
+    figure.vertexShader.includes(s),
+  ),
   "heads get the drawn proportions and do not shade themselves",
 );
 ok(

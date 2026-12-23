@@ -127,6 +127,9 @@ export interface Pose {
   elbowR: number;
   twistL: number;
   twistR: number;
+  /** 0 is an open hand, 1 a fist; poles, a shovel, a flag, a phone and whatever is drunk or eaten close it anyway */
+  fistL: number;
+  fistR: number;
   poleL: number;
   poleR: number;
   skiYawL: number;
@@ -190,6 +193,8 @@ export const NUMERIC_POSE_KEYS = [
   "elbowR",
   "twistL",
   "twistR",
+  "fistL",
+  "fistR",
   "poleL",
   "poleR",
   "skiYawL",
@@ -238,6 +243,8 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
   elbowR: 0.15,
   twistL: 0,
   twistR: 0,
+  fistL: 0,
+  fistR: 0,
   poleL: -1.2,
   poleR: -1.2,
   skiYawL: 0,
@@ -1645,6 +1652,14 @@ const _s = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const XC_POLE = 1.33;
+const POLE_FIST = 0.95;
+const VESSEL_FIST = 0.5;
+function fist(p: Pose & HandPose, left: boolean): number {
+  const own = left ? p.fistL : p.fistR;
+  if (p.poles || p.shovel || (!left && p.flag)) return Math.max(own, POLE_FIST);
+  if ((!left && (p.cup || p.phone)) || (p.held && !!p.heldL === left)) return Math.max(own, VESSEL_FIST);
+  return own;
+}
 const BODY_GRIP = FARM + 0.03;
 const R0 = new THREE.Matrix4();
 const CM = new THREE.Matrix4();
@@ -1984,7 +1999,18 @@ export class CharacterBatch {
       this.bodyArm(body, i, x, y, z, pose, look, m);
       this.bodyLeg(body, i, pose, look, m);
     }
-    body.commit(level, look, this.bits, pose.expr, (this.bits & FEAT.FLAMES) !== 0, this.sway, seated(pose), pose.underRoof);
+    body.commit(
+      level,
+      look,
+      this.bits,
+      pose.expr,
+      (this.bits & FEAT.FLAMES) !== 0,
+      this.sway,
+      seated(pose),
+      pose.underRoof,
+      fist(pose, true),
+      fist(pose, false),
+    );
     if (pose.badge) {
       loc(Xm, Tm, 0, 0, -0.012, 0, 0, 0, "XYZ");
       this.put(PART.Badge, Xm, WHITE);

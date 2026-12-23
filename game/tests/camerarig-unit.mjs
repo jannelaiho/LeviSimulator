@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { CameraRig, overHead } from "./src/player/cameraRig.ts"; import * as THREE from "three"; export { THREE };`,
+    contents: `export { CameraRig, overHead, pastHead } from "./src/player/cameraRig.ts"; import * as THREE from "three"; export { THREE };`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -12,7 +12,12 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { CameraRig, overHead: roomHeight, THREE } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const {
+  CameraRig,
+  overHead: roomHeight,
+  pastHead,
+  THREE,
+} = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 const heightAt = () => 0;
 const wall = (_x, z) => z >= 0.8;
@@ -198,6 +203,9 @@ const mouse = { dx: 0, dy: 0, wheel: 0 };
   const smooth = swing(true);
   check(smooth < shaken / 2, `a heading between two ticks steadies the view in a turn (${smooth.toFixed(4)} against ${shaken.toFixed(4)})`);
 }
+
+check(pastHead(1) === 0 && pastHead(3) === 0, "with room behind the player a room's camera looks at them");
+check(pastHead(0.35) > 1.5 && pastHead(0.35) > pastHead(0.7), "the closer the wall behind, the further past them it looks");
 
 if (bad) process.exit(1);
 console.log("camerarig-unit ok");

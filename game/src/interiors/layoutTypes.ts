@@ -59,6 +59,8 @@ export interface Seat {
   feet?: number;
   /** Which way of sitting in the heat this place on a sauna bench has. */
   lauteet?: number;
+  /** Below 1, E prefers this place to nearer ones: an upper bench stands behind the lower one. */
+  pull?: number;
   /** Metres from the seat to a low table in front of it, when the feet of tall people would reach into it. */
   legroom?: number;
 }
@@ -118,6 +120,8 @@ export interface Point {
   label: string;
   to?: { x: number; z: number; yaw: number };
   leaves?: boolean;
+  /** Until it has been used, the point reaches `r` metres from this whole line and goes before seats and guests; with `once` it is then gone until the next visit. */
+  along?: { x0: number; x1: number; r: number; once?: boolean };
   spot?: InteractionSpot;
 }
 

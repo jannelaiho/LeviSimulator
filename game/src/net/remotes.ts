@@ -899,6 +899,7 @@ export class RemotePlayer {
     const armed = !!wb.id && (mode === "walk" || mode === "ski") && !(flags & F.down);
     fr.armed = armed;
     if (armed && !wb.throwing && !(flags & F.cup)) {
+      tp.fistR = 0.85;
       tp.shR = 0.45;
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;

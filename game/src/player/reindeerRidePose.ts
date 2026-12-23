@@ -150,6 +150,7 @@ export function astridePose(t: Pose, o: AstrideOpts): number {
     hz = -0.42 * ds * u;
   rideArmIK(t, -1, -hx, hy, hz, o.bulk);
   rideArmIK(t, 1, hx, hy, hz, o.bulk);
+  t.fistL = t.fistR = 0.9;
   if (b > 0.3) {
     t.shR = 2.7 + Math.sin(o.time * 9) * 0.25;
     t.armOutR = 0.45;

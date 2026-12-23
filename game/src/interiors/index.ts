@@ -23,7 +23,7 @@ import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SONG_TIP } from "../sim/party";
 import { SIPS } from "../sim/carry";
-import { type CameraRig, overHead } from "../player/cameraRig";
+import { type CameraRig, overHead, pastHead } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { remoteHands, type RemoteHandGate } from "../net/remotes";
 import { clearHeld } from "../hands/pose";
@@ -34,6 +34,7 @@ import { audio } from "../audio";
 import type { BuiltInterior } from "./build";
 import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Seat, type Spot } from "./layout";
 import { pointReach } from "./counterFaces";
+import { BENCH_BUILDER } from "./knots";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
 import { InteriorLife, dancePose, fullBodyRange, sitForward, sitOn } from "./life";
 import { remoteEmote } from "../player/emotes";
@@ -54,7 +55,7 @@ import { season } from "../season";
 import { MEET_SITES, meetDoor, meetMarker } from "./meetroom";
 import { AvantoWater } from "./avantoWater";
 import type { RemoteLike } from "./indexTypes";
-import { driftSteam, makeSteam, steamFog } from "./steam";
+import { driftSteam, inSaunaRoom, makeSteam, steamFog, undressedAt } from "./steam";
 export type { RemoteLike } from "./indexTypes";
 
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
@@ -220,6 +221,8 @@ const INDOOR_GATE: RemoteHandGate = {
   cup: false,
 };
 
+type Standing = Pick<NonNullable<SimState["interior"]>, "x" | "z" | "seat">;
+
 export class InteriorSystem {
   collider(id: string): Collider | null {
     return this.entries.get(id)?.col ?? null;
@@ -241,6 +244,7 @@ export class InteriorSystem {
   private camPos = new THREE.Vector3();
   private camTgt = new THREE.Vector3();
   private snapCam = true;
+  private camPast = 0;
   private anim = { kind: "", t: 0, dur: 0 };
   private hasCup = 0;
   private bandMode = "";
@@ -284,7 +288,7 @@ export class InteriorSystem {
   coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
   dareHook: { label(p: Point): string | null; use(p: Point, s: SimState): boolean; begin(s: SimState): void } | null = null;
   plungeHold = false;
-  knotsHook: { label(): string; use(p: Point): void } | null = null;
+  knotsHook: { label(): string; use(from: { x: number; z: number }): void; fresh(): boolean; talks(): boolean } | null = null;
   meetHook: { label(p: Point, s: SimState): string | null; use(p: Point, s: SimState): boolean } | null = null;
   private figs: IndoorFigure[] = [];
   private remotes: () => Iterable<RemoteLike> = () => [];
@@ -699,8 +703,26 @@ export class InteriorSystem {
 
   private inDoorway = false;
 
-  private reaches(e: { col: Collider }, p: Point, x: number, z: number, slack = 0): boolean {
-    return pointReach(p, x, z, slack) || (p.kind === "exit" && inExitZone(e.col, x, z));
+  private pickedKey = "";
+
+  private goesFirst(p: Point, it: Standing): boolean {
+    return !!p.along && it.seat < 0 && !!this.knotsHook?.fresh();
+  }
+
+  private pointDist(p: Point, it: Standing): number {
+    if (!p.along || !this.goesFirst(p, it)) return Math.hypot(p.x - it.x, p.z - it.z);
+    return Math.hypot(Math.max(p.along.x0 - it.x, 0, it.x - p.along.x1), p.z - it.z);
+  }
+
+  private pointScore(p: Point, it: Standing, facing: (x: number, z: number) => number): number {
+    const d = this.pointDist(p, it);
+    return p.along && this.goesFirst(p, it) ? d / p.along.r : (d / p.r) * facing(p.x, p.z);
+  }
+
+  private reaches(e: { col: Collider }, p: Point, it: Standing, slack = 0): boolean {
+    if (p.along && this.goesFirst(p, it)) return this.pointDist(p, it) <= p.along.r;
+    if (p.along?.once) return false;
+    return pointReach(p, it.x, it.z, slack) || (p.kind === "exit" && inExitZone(e.col, it.x, it.z));
   }
 
   exit(): void {
@@ -725,11 +747,10 @@ export class InteriorSystem {
     let best: { kind: "point"; p: Point } | { kind: "seat"; i: number; budge?: boolean } | null = null;
     let bs = Infinity;
     for (const p of e.lay.points) {
-      const d = Math.hypot(p.x - it.x, p.z - it.z);
-      if (!this.reaches(e, p, it.x, it.z)) continue;
+      if (!this.reaches(e, p, it)) continue;
       if (it.seat >= 0 && p.kind === "exit") continue;
       if (p.kind === "bed" && this.inBed(it, e)) continue;
-      const sc = (d / p.r) * fac(p.x, p.z);
+      const sc = this.pointScore(p, it, fac);
       if (sc < bs) {
         bs = sc;
         best = { kind: "point", p };
@@ -737,12 +758,14 @@ export class InteriorSystem {
     }
     const key = (b: typeof best) => (b === null ? "" : b.kind === "seat" ? `s${b.i}` : `p${e.lay.points.indexOf(b.p)}`);
     if (it.seat >= 0) return best ? { t: best, key: key(best), score: bs } : { t: { kind: "stand" }, key: "stand", score: 0 };
+    if (best && this.goesFirst(best.p, it)) return { t: best, key: key(best), score: bs };
     const order = best !== null && (best.p.kind === "bar" || best.p.kind === "counter");
     let bud = -1,
       budS = Infinity,
       freeNear = false;
+    const inSauna = inSaunaRoom(e.lay, it.x, it.z);
     e.lay.seats.forEach((st, i) => {
-      if (this.life.playerSeats.has(i)) return;
+      if (this.life.playerSeats.has(i) || inSaunaRoom(e.lay, st.x, st.z) !== inSauna) return;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       if (this.life.seatsTaken.has(i)) {
@@ -755,7 +778,7 @@ export class InteriorSystem {
       if (st.type !== "bed" && d < 3) freeNear = true;
       if (order && d > 0.45) return; // …unless you're standing right at the stool
       if (d > r) return;
-      const sc = (d / r) * 0.5 * fac(st.x, st.z);
+      const sc = (d / r) * 0.5 * (st.pull ?? 1) * fac(st.x, st.z);
       if (sc < bs) {
         bs = sc;
         best = { kind: "seat", i };
@@ -790,18 +813,18 @@ export class InteriorSystem {
     const fac = (x: number, z: number) => 1 + 0.6 * (1 - aimAt(it.x, it.z, it.yaw, x, z));
     if (t.kind === "stand") return it.seat >= 0 ? 0 : null;
     if (t.kind === "point") {
-      const d = Math.hypot(t.p.x - it.x, t.p.z - it.z);
-      if (!this.reaches(this.entry(it.id)!, t.p, it.x, it.z, SPOT_SLACK) || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e)))
+      if (!this.reaches(this.entry(it.id)!, t.p, it, SPOT_SLACK) || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e)))
         return null;
-      return (d / t.p.r) * fac(t.p.x, t.p.z);
+      return this.pointScore(t.p, it, fac);
     }
     if (it.seat >= 0) return null;
     if (t.kind === "seat") {
       const st = e.lay.seats[t.i];
       if (!st || this.life.playerSeats.has(t.i) || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null;
+      if (inSaunaRoom(e.lay, st.x, st.z) !== inSaunaRoom(e.lay, it.x, it.z)) return null;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
-      return d > r ? null : (d / r) * 0.5 * fac(st.x, st.z);
+      return d > r ? null : (d / r) * 0.5 * (st.pull ?? 1) * fac(st.x, st.z);
     }
     if (!this.life.activeSpots.some((q) => q.x === t.x && q.z === t.z)) return null;
     const d = Math.hypot(t.x - it.x, t.z - it.z);
@@ -817,7 +840,8 @@ export class InteriorSystem {
     const raw = this.rawTarget(s);
     const f = this.focus;
     this.shownAt = now;
-    if (f && f.room === it.id) {
+    const first = raw?.t.kind === "point" && this.goesFirst(raw.t.p, it) && f?.key !== this.pickedKey;
+    if (f && f.room === it.id && !first) {
       const cur = raw && raw.key === f.key ? raw.score : this.rescore(s, f.t);
       if (cur !== null) {
         if (!raw || raw.key === f.key) {
@@ -835,6 +859,7 @@ export class InteriorSystem {
         if (!better || now - f.since < SWITCH_S) return f.t;
       }
     }
+    this.pickedKey = "";
     this.focus = raw ? { key: raw.key, room: it.id, t: raw.t, chal: null, since: now } : null;
     return raw ? raw.t : null;
   }
@@ -884,8 +909,8 @@ export class InteriorSystem {
     const fk = this.focus && this.focus.room === it.id ? this.focus.key : "";
     const y = this.lastLocal.y;
     e.lay.points.forEach((p, i) => {
-      const d = Math.hypot(p.x - it.x, p.z - it.z);
-      if (!this.reaches(e, p, it.x, it.z) || (it.seat >= 0 && p.kind === "exit")) return;
+      const d = this.pointDist(p, it);
+      if (!this.reaches(e, p, it) || (it.seat >= 0 && p.kind === "exit")) return;
       out.push({
         key: `p${i}`,
         label: p.kind === "exit" ? "Leave" : (this.dareHook?.label(p) ?? this.pointLabel(p, s)),
@@ -933,6 +958,7 @@ export class InteriorSystem {
           ? { kind: "seat", i, budge: this.life.seatsTaken.has(i) }
           : null;
     if (!t || this.rescore(s, t) === null) return false;
+    this.pickedKey = key;
     this.focus = { key, room: it.id, t, chal: null, since: performance.now() / 1000 };
     this.shownAt = performance.now() / 1000;
     return true;
@@ -958,6 +984,7 @@ export class InteriorSystem {
     const H = this.o.hooks;
     if (!t) return;
     if (t.kind === "stand") return H.push({ type: "sit", seat: -1 });
+    if (t.kind === "npc" && t.label === BENCH_BUILDER && this.knotsHook?.talks()) return this.knotsHook.use({ x: s.interior.x, z: s.interior.z });
     if (t.kind === "npc")
       return this.bubbles.say(
         t.say(() => this.rnd.next()),
@@ -1070,7 +1097,8 @@ export class InteriorSystem {
         if (this.coatHook) return this.coatHook.use(s);
         return say("coat");
       case "knots":
-        return this.knotsHook?.use(p);
+        this.focus = null;
+        return this.knotsHook?.use({ x: s.interior.x, z: s.interior.z });
       default:
         if (this.clubFx.interact(p, lay, s)) return;
         return say(p.kind);
@@ -1395,8 +1423,7 @@ export class InteriorSystem {
     const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1;
     lampFrame(b.lights, t, dt, beat, bar, house, pace);
     this.swingDoors(dt, b, e.lay);
-    const sr = e.lay.rooms.find((r) => r.name === "Sauna");
-    this.inSauna = !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1;
+    this.inSauna = inSaunaRoom(e.lay, fp.x, fp.z);
     this.updateSteam(dt);
     this.avantoWater?.update(dt);
 
@@ -1412,10 +1439,10 @@ export class InteriorSystem {
     const p = s.player;
     const pl = this.o.playerLook?.();
     if (pl) this.life.pLook = pl;
-    const bare = e.lay.kind === "sauna";
+    const bare = undressedAt(e.lay, fp.x, fp.z);
     this.life.pBare = bare;
     this.life.pHidden = !!this.watchCam;
-    const hole = bare ? e.lay.props.find((q) => q.t === "iceHole") : undefined;
+    const hole = e.lay.kind === "sauna" ? e.lay.props.find((q) => q.t === "iceHole") : undefined;
     this.life.pPlungeAt = hole ? { x: hole.x, z: hole.z } : null;
     this.life.updatePlayer(
       fp.x,
@@ -1455,7 +1482,7 @@ export class InteriorSystem {
           bare,
         });
       for (const [id, rp] of this.remotePoses)
-        if (rp.tag.visible) f.push({ id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pose: rp.pose, look: rp.look, flags: rp.flags, bare });
+        if (rp.tag.visible) f.push({ id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pose: rp.pose, look: rp.look, flags: rp.flags, bare: !!rp.look.bare });
       for (const draw of this.afterDraw) draw(f);
     }
 
@@ -1511,12 +1538,14 @@ export class InteriorSystem {
       sz = Math.cos(rig.yaw) * Math.cos(pitch),
       sy = Math.sin(pitch);
     if (sy > 0.01 && Number.isFinite(ceil)) dist = Math.min(dist, Math.max(0.6, (ceil - 0.25 - eyeY) / sy));
+    let past = 0;
     for (let i = 1; i <= 12; i++) {
       const d = (dist * i) / 12;
       const x = tgt.x + sx * d,
         z = tgt.z + sz * d;
       if (!e.col.open(x, z, 0.16)) {
         dist = Math.max(0.35, d - dist / 12);
+        past = pastHead(dist) * Math.cos(pitch);
         break;
       }
     }
@@ -1534,14 +1563,18 @@ export class InteriorSystem {
     }
     if (this.snapCam) {
       this.camPos.set(cx, cy, cz);
+      this.camPast = past;
       this.snapCam = false;
     } else {
       const k = 1 - Math.exp(-14 * dt);
       this.camPos.x += (cx - this.camPos.x) * k;
       this.camPos.y += (cy - this.camPos.y) * k;
       this.camPos.z += (cz - this.camPos.z) * k;
+      this.camPast += (past - this.camPast) * k;
     }
     camera.position.copy(this.camPos);
+    tgt.x -= Math.sin(rig.yaw) * this.camPast;
+    tgt.z -= Math.cos(rig.yaw) * this.camPast;
     camera.lookAt(tgt);
     if (dr > 0.1) camera.rotateZ((Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4) * (dr - 0.1) * 0.25);
   }
@@ -1628,9 +1661,7 @@ export class InteriorSystem {
   private updateRemotes(dt: number, time: number, beat: number, lay: InteriorLayout): void {
     const rb = this.remoteBatch;
     rb.begin();
-    // remote players in the same sauna are undressed too (their interior id is on the wire already);
-    const bare = lay.kind === "sauna";
-    const hole = bare ? lay.props.find((q) => q.t === "iceHole") : undefined;
+    const hole = lay.kind === "sauna" ? lay.props.find((q) => q.t === "iceHole") : undefined;
     const seen = new Set<number>();
     for (const r of this.remotes()) {
       const c = r.cur;
@@ -1678,7 +1709,7 @@ export class InteriorSystem {
           }
         }
         sitOn(p, time, r.id, on, (c.flags & NF.cup) !== 0, r.look);
-        y = c.y - (on?.y ?? 0.46) + (on?.feet ?? 0);
+        y = on ? (on.feet ?? 0) : c.y - 0.46;
         forward = sitForward(on?.type);
       } else if (c.speed > 0.25) {
         rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200);
@@ -1697,7 +1728,7 @@ export class InteriorSystem {
           y = c.y - 1.25;
         }
       }
-      const look = bare ? bareLook(r.look) : r.look;
+      const look = undressedAt(lay, c.x, c.z) ? bareLook(r.look) : r.look;
       drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
       const busy = (c.flags & (NF.seated | NF.dance | NF.sing | NF.sleep | NF.plunge)) !== 0;
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);

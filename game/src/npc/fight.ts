@@ -952,6 +952,7 @@ export class Brawl {
         return false;
       case "angry": {
         walkPose(p, f.wph ?? seed, f.wsp ?? 0);
+        p.fistL = p.fistR = f.nmove === "shove" && (f.mt ?? -1) >= 0 ? 0 : 1;
         p.shL = p.shR = 1.25;
         p.elbowL = p.elbowR = 1.9;
         p.armOutL = p.armOutR = 0.1;

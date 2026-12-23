@@ -11,7 +11,7 @@ import { PEOPLE, registerAction, PRIORITY, aimAt, currentViewYaw } from "./actio
 import { ARRIVING_SPEED, interactionSpots, liftEntrySpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { driveOf, visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules";
-import { stashCommand, stashLabel } from "./skiStash";
+import { holdSkis, skisHoldLabel } from "./skiHold";
 import { DOOR_REACH } from "./reach";
 import { sledSim } from "../sledhill/simHook";
 import { onBoard } from "../sim/board";
@@ -260,18 +260,8 @@ function registerRideKeyActions(d: BuiltinDeps): void {
       return p.mode === "walk" && s.stats.hasSkis && (p.onRoad === false || p.onPath) ? "skisOn" : null;
     },
     run: (s, c) => void c.push({ type: "toggleSkis" }),
-    holdLabel: (s) => {
-      const p = s.player;
-      if (p.butt || (p.mode === "ski" && p.speed > 1.5)) return null;
-      const stash = stashLabel(s);
-      if (stash) return stash;
-      return null;
-    },
-    hold: (s, c) => {
-      const stash = stashCommand(s);
-      if (stash) return void c.push(stash);
-      c.push({ type: "toggleSkis" });
-    },
+    holdLabel: skisHoldLabel,
+    hold: holdSkis,
   });
 }
 

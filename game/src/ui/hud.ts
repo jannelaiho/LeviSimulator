@@ -222,7 +222,7 @@ export class Hud {
       if (this.toasts.style.top !== tts) this.toasts.style.top = tts;
     }
     if (PHONE) {
-      this.holdForSong(!!document.querySelector(".kar.show:not(.board)"));
+      this.holdForSong(!!document.querySelector(".kar.show"));
       const panel = document.querySelector(".bg-hud.show,.mg.show")?.getBoundingClientRect();
       const spot = toastSpot(panel?.width ? panel : null, innerWidth);
       if (this.toasts.style.width !== spot.width) this.toasts.style.width = spot.width;
@@ -287,7 +287,7 @@ export class Hud {
     this.hold(on || this.singing);
   }
 
-  /** On a phone the song's notes fill the middle, so messages wait for the last one. */
+  /** On a phone the song and its score board fill the middle, so messages wait until both are gone. */
   holdForSong(on: boolean): void {
     if (on === this.singing) return;
     this.singing = on;
@@ -298,7 +298,9 @@ export class Hud {
   private hold(on: boolean): void {
     const waiting = this.held ?? [];
     this.held = on ? waiting : null;
-    if (!on) for (const t of waiting) this.place(t);
+    if (on) return;
+    for (const t of waiting) if (!this.repeats(t)) this.queue.push(t);
+    this.pump();
   }
 
   toast(t: Toast): void {
@@ -306,10 +308,14 @@ export class Hud {
     this.place(t);
   }
 
-  private place(t: Toast): void {
+  private repeats(t: Toast): boolean {
     if (t.series) this.queue = this.queue.filter((q) => q.series !== t.series);
     const text = stripEmoji(t.text);
-    if ((this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
+    return (!!this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text);
+  }
+
+  private place(t: Toast): void {
+    if (this.repeats(t)) return;
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);
     if (this.cur && isBeat(t)) {
       if (isBeat(this.cur.t)) this.hideCur(0);

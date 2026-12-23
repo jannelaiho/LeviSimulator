@@ -307,7 +307,7 @@ export class Sky {
           float up = (mat3(modelMatrix) * position).y / 90.0;
           gl_PointSize = 1.5 + 2.6 * shine;
           vB = (0.25 + 1.1 * shine) * (1.0 + (0.12 + 0.3 * smoothstep(0.5, 0.0, up)) * sin(uTime * (1.5 + seed * 4.0) + seed * 40.0));
-          vB *= smoothstep(0.0, mix(0.4, 0.08, smoothstep(0.35, 0.6, shine)), up);
+          vB *= smoothstep(0.075, mix(0.4, 0.13, smoothstep(0.35, 0.6, shine)), up);
         }`,
       fragmentShader: `
         uniform float uAlpha;

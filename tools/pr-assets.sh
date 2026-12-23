@@ -1,6 +1,7 @@
 #!/bin/sh
 # usage: tools/pr-assets.sh --confirm <branch> <file>...
-# Puts screenshots on the pr-assets branch under pr/<branch>/ and pushes that branch (never the code branch).
+# Puts screenshots on the pr-assets branch under pr/<branch>/ (a <branch> that already starts with pr/ is not
+# nested twice) and pushes that branch (never the code branch).
 # Prints a ready Markdown image link for each file at the end, also for one that was already there.
 set -e
 usage() {
@@ -20,7 +21,7 @@ if [ "$#" -lt 2 ]; then
   usage
   exit 2
 fi
-branch=$1
+branch=${1#pr/}
 shift
 for f in "$@"; do
   [ -f "$f" ] || {

@@ -7,7 +7,7 @@ import type { DriveSystem } from "../drive";
 import type { EventSystem } from "../events";
 import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
-import { registerAction, PRIORITY, aimAt, currentViewYaw } from "./actions";
+import { PEOPLE, registerAction, PRIORITY, aimAt, currentViewYaw } from "./actions";
 import { ARRIVING_SPEED, interactionSpots, liftEntrySpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { driveOf, visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules";
@@ -84,6 +84,9 @@ function registerEntryActions(d: BuiltinDeps): void {
   });
 }
 
+const MOUNT_FIRST = ["ride:mount"];
+const NOBODY: readonly string[] = [];
+
 function registerPeopleActions(d: BuiltinDeps): void {
   const { world, npcs, events, interiors } = d;
 
@@ -112,6 +115,10 @@ function registerPeopleActions(d: BuiltinDeps): void {
       return n ? `Talk to the ${escapeHtml(n.label)}` : null;
     },
     run: (s) => !!npcs.talk(s.player.x, s.player.z, s.player.yaw),
+    waitsFor: (s) => {
+      const role = npcs.talkTarget(s.player.x, s.player.z, s.player.yaw)?.role;
+      return role === "reindeer" || role === "herder" ? MOUNT_FIRST : NOBODY;
+    },
     // walking NPCs don't steal the prompt from doors / lifts / minigames unless you look right at them
     focus: "mobile",
     aim: (s) => {
@@ -172,6 +179,7 @@ function registerLiftActions(d: BuiltinDeps): void {
     id: "lift",
     priority: PRIORITY.lift,
     focus: "static",
+    beats: PEOPLE,
     label: (s) => {
       const lift = liftHere(s);
       return lift

@@ -19,6 +19,7 @@ import { DailyUi } from "./ui";
 import { streakResult, type Credit, type StreakStore, type StreakView } from "./streak";
 import { applyCrimeCommand } from "../sim/crime";
 import { onFeedStat } from "../player/frostafeed";
+import { metresRidden, THROWN } from "../player/rideLines";
 import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash";
 
 const KEY = "levisim.daily.v1";
@@ -75,9 +76,6 @@ function readCash(): CashRec {
 interface Kept extends Credit {
   milestone: DailyOwed | null;
 }
-
-export const RIDE_THROWN = ["you leave it, upwards", "watches you land and looks smug", "part ways, mid-air"];
-export const RIDE_OFF = /You slide off after (\d+) m\./;
 
 export class Daily {
   readonly live = mayEarn();
@@ -235,9 +233,9 @@ export class Daily {
   private onToast(text: string): void {
     if (!this.playingNow()) return;
     this.engine.toast(text);
-    const m = RIDE_OFF.exec(text);
-    if (m) this.engine.max("deer_m", Number(m[1]));
-    if (RIDE_THROWN.some((k) => text.includes(k))) this.engine.add("deer_thrown", 1);
+    const metres = metresRidden(text);
+    if (metres !== null) this.engine.max("deer_m", metres);
+    if (THROWN.includes(text)) this.engine.add("deer_thrown", 1);
   }
 
   update(dt: number, state: SimState, playing: boolean): void {

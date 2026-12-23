@@ -5,7 +5,7 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
 import { roleName, type Role } from "../npc/talk";
-import { aimAt, focusEAction, PRIORITY, registerAction } from "../player/actions";
+import { PEOPLE, aimAt, focusEAction, PRIORITY, registerAction } from "../player/actions";
 import { COIN_BET, ENCOUNTER_KINDS, type EncounterKind } from "./sim";
 
 const FIRST: [number, number] = [75, 150];
@@ -96,6 +96,7 @@ export class Encounters {
     this.dispose = registerAction({
       id: "encounter",
       priority: PRIORITY.talk + 8,
+      beats: PEOPLE,
       focus: "mobile",
       label: (s) => {
         const e = this.asking(s);

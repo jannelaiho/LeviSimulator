@@ -110,6 +110,7 @@ export function openVersions({ names, here, base, data, log, turn }) {
     }
     if (!(await settle(false, 20))) throw new Error(`another server still answers on ${base}`);
     const args = ["wrangler", "dev", "--port", port, "--ip", host, "--persist-to", data, "--var", "FEED_DEBUG:1"];
+    if (process.env.E2E_REAL_HOLD === "1") args.push("--var", "REAL_RESUME_HOLD:1");
     if (turn) args.push("--var", `VOICE_DEV_TURN:${turn}`);
     worker = spawn("npx", args, { cwd: files, detached: true, stdio: ["ignore", output, output] });
     if (!(await settle(true, 60))) throw new Error(`the server of ${version} did not start, see ${log}`);

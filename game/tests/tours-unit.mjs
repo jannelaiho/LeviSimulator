@@ -53,7 +53,7 @@ function open(s = g.newState(), hour = 10) {
   const shared = {
     scene: new g.Scene(),
     world,
-    net: { ...questNet(), selfId: 1, emoteBits: null, remotes: { map: new Map() }, sendQuest: () => true },
+    net: { ...questNet(), selfId: 1, emoteBits: null, remotes: { map: new Map(), list: [] }, sendQuest: () => true },
     npcs: { bubbles: { say: () => {} }, forest: null, rideDeer: { mountable: () => null } },
     avatar,
     commands,

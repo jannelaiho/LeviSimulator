@@ -57,6 +57,7 @@ import { benchPose, mushPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
 import { REKI, SLED, SLEIGH } from "./dims";
 import type { ToursView } from "./view";
 import { PADDOCK_R, stepHome } from "./paddock";
+import { StartQueue } from "./startQueue";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import type { AuroraAct, SleighAct } from "./indexTypes";
@@ -149,6 +150,7 @@ export class ToursGlue {
   leftSled: { x: number; z: number; yaw: number } | null = null;
   readonly log: { id: TourId; board: string; value: number | null; detail: string }[] = [];
   readonly remotes = new TourRemotes();
+  private readonly queue: StartQueue;
   private sentCode = 0;
   private sendT = 0;
   private inp: HuskyInput = { steer: 0, brake: false, kick: false, run: false, go: false };
@@ -163,6 +165,7 @@ export class ToursGlue {
   constructor(private o: ToursOptions) {
     const w = o.world;
     this.sites = tourSites(w.features);
+    this.queue = new StartQueue({ husky: this.startOf("husky"), reindeer: this.startOf("reindeer"), aurora: this.startOf("aurora") });
     this.desk = this.placeDesk();
     if (this.desk) takeSpot(this.desk.x, this.desk.z, DESK_CLEAR_M);
     if (this.desk) {
@@ -474,10 +477,17 @@ export class ToursGlue {
     const d = TOURS[id];
     if (id === "safari" && (b?.id === id || !b) && isOpen(s, id) && this.remotes.startBusy())
       return `${d.name}: ${GUIDE} is busy with another group. One moment.`;
+    if (this.friendSetsOff(s, id)) return `${d.name}: a friend is just setting off. One moment.`;
     if (b?.id === id) return isOpen(s, id) ? `Start the ${d.name.toLowerCase()}` : `${d.name}: closed until ${String(d.from).padStart(2, "0")}:00`;
     if (b) return null;
     const sled = id === "aurora";
     return isOpen(s, id) ? `${d.name} · €${priceOf(id, sled)}` : `${d.name}: runs ${hoursText(d)}`;
+  }
+
+  private friendSetsOff(s: SimState, id: TourId): boolean {
+    const b = toursOf(s).booked;
+    if (b && (b.id !== id || (id === "aurora" && b.sled === false))) return false;
+    return isOpen(s, id) && this.queue.busy(id);
   }
 
   private startHere(s: SimState, id: TourId): void {
@@ -485,6 +495,7 @@ export class ToursGlue {
     if (this.engaged) return;
     if (!isOpen(s, id)) return;
     if (id === "safari" && this.remotes.startBusy()) return;
+    if (this.friendSetsOff(s, id)) return;
     if (t.booked?.id !== id) {
       if (t.booked || !this.buy(s, id, id === "aurora")) return;
     }
@@ -767,6 +778,7 @@ export class ToursGlue {
     this.playedState = s;
     const a = this.active;
     this.cleanT -= dt;
+    this.queue.update(dt, this.o.net.remotes.list);
     if (!a) {
       if (toursOf(s).riding) this.handBackTicket(s);
       if (this.cleanT <= 0) (this.cleanT = 2), this.cleanup(s);

@@ -704,18 +704,23 @@ export class Room extends DurableObject<Env> {
     const msg = ["V", c.a.id, c.a.nick, v.act, v.x, v.z, v.interior, v.label, v.need];
     const out = JSON.stringify(msg);
     let sent = 0;
-    for (const [w2, o] of this.conns) {
-      if (o === c || !o.a.id || o.a.w || (v.to && o.a.id !== v.to) || v.except?.includes(o.a.id)) continue;
-      if (now - (pair.get(o.a.id) ?? -Infinity) < INVITE_PAIR_MS) continue;
-      pair.set(o.a.id, now);
+    const note = (id: number, o: { invBy?: InvitedBy }): boolean => {
+      if ((v.to && id !== v.to) || v.except?.includes(id)) return false;
+      if (now - (pair.get(id) ?? -Infinity) < INVITE_PAIR_MS) return false;
+      pair.set(id, now);
       const by = (o.invBy ??= new Map());
-      by.set(c.a.id, { t: now, act: v.act, nick: c.a.nick, msg });
+      by.set(c.a.id, { t: now, act: v.act, msg });
       if (by.size > 16) for (const [k, i] of by) if (now - i.t > INVITE_TTL_MS) by.delete(k);
+      return true;
+    };
+    for (const [w2, o] of this.conns) {
+      if (o === c || !o.a.id || o.a.w || !note(o.a.id, o)) continue;
       try {
         w2.send(out);
         sent++;
       } catch {}
     }
+    for (const h of this.held.map.values()) if (note(h.id, h)) sent++;
     if (pair.size > 64) for (const [k, t] of pair) if (now - t > INVITE_PAIR_MS) pair.delete(k);
     if (!sent && v.to) this.send(ws, ["e", "rate", "You already invited them. Give them a moment."]);
     return;
@@ -755,7 +760,9 @@ export class Room extends DurableObject<Env> {
     const invite = c.invBy?.get(iid);
     if (!invite || now - invite.t > INVITE_TTL_MS) return;
     c.invBy!.delete(iid);
-    for (const [w2, o] of this.conns) if (o.a.id === iid) this.send(w2, ["Y", c.a.id, c.a.nick, ok]);
+    const answer = ["Y", c.a.id, c.a.nick, ok];
+    for (const [w2, o] of this.conns) if (o.a.id === iid) this.send(w2, answer);
+    for (const h of this.held.map.values()) if (h.id === iid) (h.answers ??= []).push(answer);
     return;
   }
 
@@ -861,8 +868,17 @@ export class Room extends DurableObject<Env> {
     this.expireHeld(); // a slot past its time is announced as gone before this hello could take it
     const others = [...this.conns].filter(([w]) => w !== ws).map(([, o]) => o.a);
     if (!hasPlace(tok, others, this.held)) return this.turnAway(ws, c.a.room);
-    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[]; invBy?: InvitedBy } | null =
-      this.held.take(tok, Date.now());
+    let ghost: {
+      id: number;
+      nick: string;
+      s: WireState | null;
+      rx: number;
+      jt?: number;
+      out?: [number, number];
+      pk?: number[];
+      invBy?: InvitedBy;
+      answers?: unknown[][];
+    } | null = this.held.take(tok, Date.now());
     if (tok)
       for (const [w2, o] of this.conns)
         if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
@@ -926,8 +942,8 @@ export class Room extends DurableObject<Env> {
     if (c.a.fx & FX_AUDIENCE && watchers) welcome.wt = watchers;
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked);
     this.send(ws, ["w", welcome]);
-    for (const [from, inv] of c.invBy ?? [])
-      if (Date.now() - inv.t < INVITE_SHOWN_MS && players.some((p) => p.id === from && p.nick === inv.nick)) this.send(ws, inv.msg);
+    for (const inv of c.invBy?.values() ?? []) if (Date.now() - inv.t < INVITE_SHOWN_MS) this.send(ws, inv.msg);
+    if (welcome.re) for (const answer of ghost?.answers ?? []) this.send(ws, answer);
     if (!watch) {
       this.snowSweep(Date.now());
       for (const [by, d] of this.snow.joinMessages()) {
@@ -1052,7 +1068,7 @@ export class Room extends DurableObject<Env> {
     }
     if (c?.a.id && c.a.tok) this.saveRoster();
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false, keep);
-    if (c && c.a.id > 0 && !keep && !c.a.w) this.broadcast(["l", c.a.id]);
+    if (c && c.a.id > 0 && !keep && !c.a.w) this.gone(c.a.id);
     if (c?.a.w && c.a.cam) this.viewersSoon();
     if (c?.a.w) this.tellAudience();
     if (c && c.a.id > 0 && !keep && !c.a.w) this.st.leave(c.a.jt, c.a.tok);
@@ -1062,6 +1078,12 @@ export class Room extends DurableObject<Env> {
       this.dropsStash();
     }
     this.statsTick(true);
+  }
+
+  private gone(id: number): void {
+    for (const o of this.conns.values()) o.invBy?.delete(id);
+    for (const h of this.held.map.values()) h.invBy?.delete(id);
+    this.broadcast(["l", id]);
   }
 
   private releaseCars(pk: number[], by: number): void {
@@ -1091,7 +1113,7 @@ export class Room extends DurableObject<Env> {
     const gone: Held[] = this.held.expire(Date.now());
     for (const h of gone) {
       this.st.f("heldOut");
-      this.broadcast(["l", h.id]);
+      this.gone(h.id);
       this.st.leave(h.jt, h.tok);
       this.releaseCars(h.pk ?? [], h.id);
       this.snowSent(this.snow.leave(h.id, Date.now()), Date.now());

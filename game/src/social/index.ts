@@ -152,6 +152,7 @@ html.phone .so-line.meet{max-width:470px} /* three keys: end left of the thumb b
 `;
 
 const BEAM_ASK_S = 5;
+const INVITE_LAG_MS = 1000;
 
 const T = {
   first: 40,
@@ -351,14 +352,16 @@ export class SocialSystem {
     return true;
   }
 
-  /** ms until the server passes on another invitation to the same player */
+  /** ms until the server passes on another invitation to the same player; it counts from when the last one arrived there */
   private pairWait(id: number, t: number): number {
-    return INVITE_PAIR_MS - (t - (this.invitedAt.get(id) ?? -Infinity));
+    return INVITE_PAIR_MS + INVITE_LAG_MS - (t - (this.invitedAt.get(id) ?? -Infinity));
   }
 
   withdraw(act: string): void {
-    if (!this.outgoing.delete(act)) return;
-    this.o.net.withdrawInvite(act);
+    const o = this.outgoing.get(act);
+    if (!o) return;
+    if (this.o.net.withdrawInvite(act)) this.outgoing.delete(act);
+    else o.seen = true; // housekeeping tries again once back online
   }
 
   clearInvites(act?: string, from?: number): void {

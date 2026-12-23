@@ -49,7 +49,7 @@ export function keepsSlot(code: number): boolean {
 }
 
 /** the newest invitation from each player: the only one of theirs that the invitee's game shows */
-export type InvitedBy = Map<number, { t: number; act: string; nick: string; msg: unknown[] }>;
+export type InvitedBy = Map<number, { t: number; act: string; msg: unknown[] }>;
 
 export interface Held {
   tok: string;
@@ -62,6 +62,8 @@ export interface Held {
   out?: [number, number];
   pk?: number[];
   invBy?: InvitedBy;
+  /** answers to their own invitations that came while they were away */
+  answers?: unknown[][];
   until: number;
 }
 

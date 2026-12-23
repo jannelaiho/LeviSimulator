@@ -35,7 +35,7 @@ const net = {
   },
   sendInvite: (to, act, _x, _z, interior) => (sent.push(`${to} ${act} ${interior}`), true),
   onMute() {},
-  withdrawInvite: (act) => (withdrawn.push(act), true),
+  withdrawInvite: (act) => net.client.isOnline && (withdrawn.push(act), true),
 };
 const said = [];
 const social = new SocialSystem({ net, events: {}, hudRoot: element(), toast: (text) => said.push(text) });
@@ -61,12 +61,14 @@ sent.length = 0;
 ask("race", 2);
 clock += INVITE_MIN_MS;
 said.length = 0;
-ok(!ask("darts", 2) && sent.length === 1 && said.join() === "Invite again in 22 s.", `the same friend is not invited again at once (${said.join()})`);
+ok(!ask("darts", 2) && sent.length === 1 && said.join() === "Invite again in 23 s.", `the same friend is not invited again at once (${said.join()})`);
 ok(ask("darts", 0) && sent.length === 2, "everyone is");
 ok(heard(2) === "Anna is on the way: race.", "who had just been invited to a race said yes to the race");
 ok(heard(3) === "Pekka is on the way: darts.", "and the other one to darts");
 clock += INVITE_PAIR_MS - INVITE_MIN_MS;
-ok(ask("sauna", 2) && heard(2) === "Anna is on the way: sauna.", "half a minute later the friend can be invited to something else");
+ok(!ask("sauna", 2), "nor right at the half minute, which the server may count a little later");
+clock += 1000;
+ok(ask("sauna", 2) && heard(2) === "Anna is on the way: sauna.", "a moment later the friend can be invited to something else");
 clock += INVITE_ALL_MS;
 net.remotes.map.get(2).muted = true;
 ask("race", 0);
@@ -75,9 +77,25 @@ net.remotes.map.get(2).muted = false;
 ok(ask("darts", 2) && heard(2) === "Anna is on the way: darts.", "a friend who was muted then can be invited at once");
 clock += INVITE_MIN_MS;
 net.client.isOnline = false;
-social.update(0, { player: {} }, false, false);
+const frame = () => social.update(0, { player: {} }, false, false);
+withdrawn.length = 0;
+social.withdraw("darts");
+frame();
 net.client.isOnline = true;
 ok(ask("race", 2) && heard(2) === "Anna is on the way: race.", "and so can anyone after a lost connection");
+
+frame();
+frame();
+ok(withdrawn.join() === "darts", `an activity that ended while the connection was away is taken back once it returns (${withdrawn.join()})`);
+
+const others = [...net.remotes.map.values()];
+clock += INVITE_ALL_MS;
+ask("sauna", 2);
+for (const r of others) r.muted = true;
+frame();
+for (const r of others) r.muted = false;
+clock += INVITE_MIN_MS;
+ok(!ask("darts", 2), "muting everyone for a moment does not let the same friend be invited again");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

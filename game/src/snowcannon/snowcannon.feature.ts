@@ -4,12 +4,14 @@ import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { type AppContext, defineFeature } from "../features/context";
 import { JobBoards } from "../jobs/board";
-import { idlePose } from "../npc/anim";
-import type { Pose } from "../npc/rig";
+import { TOOL } from "../npc/loads";
 import { featureAnchor } from "../place/anchors";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
 import { onFoot } from "../player/onFoot";
+import { emoteToBits } from "../player/emotes";
+import { rightTaken } from "../player/loadPose";
 import { BOARD_REACH } from "../player/reach";
+import { standFree, takenByFriend } from "../player/workSpot";
 import { deed } from "../sim/deeds";
 import { hourOfDay } from "../sim/state";
 import type { SimState } from "../sim/types";
@@ -35,6 +37,7 @@ import {
 } from "./rules";
 import { type HeapTimes, SharedHeaps } from "./share";
 import { type CannonRow, cannonRow, type Ground, heapPlace, pickSick } from "./sites";
+import { KNOCK_EMOTE, KNOCK_STANDS, knockPose, SWING_S } from "./pose";
 import { CannonIce } from "./view";
 
 declare module "../sim/deeds" {
@@ -49,8 +52,7 @@ const EAR_REACH_M = 3.2;
 const HUMS = 2;
 const KNOCK_REF_M = 14;
 const SAVE_EVERY_S = 10;
-const SWING_S = 0.45;
-const POSE_BLEND = 18;
+const AT_SPOT_M = 0.3;
 const NOZZLE_Y = 2;
 const LISTEN = "Listen to the snow cannon";
 const EVEN = "It hums evenly.";
@@ -244,6 +246,7 @@ function useCannon(st: CannonSt, s: SimState): boolean {
       st.target.x = c.x;
       st.target.z = c.z;
       st.target.label = "The cannon with ice in its fan";
+      standAtFan(st, s, c);
     }
     return true;
   }
@@ -253,6 +256,7 @@ function useCannon(st: CannonSt, s: SimState): boolean {
   const r = job.knock(coughs, st.clock, ease());
   if (r === "none") return true;
   st.swingT = SWING_S;
+  standAtFan(st, s, c);
   if (r === "slip") {
     st.slipUntil = st.clock + 1.5;
     sound(st, "clack", c, 0.6, 0.8);
@@ -370,17 +374,38 @@ function work(st: CannonSt, dt: number, s: SimState): void {
   }
 }
 
-function swingPose(st: CannonSt, t: Pose, time: number): number {
-  idlePose(t, time, 5, 0);
-  const k = 1 - st.swingT / SWING_S;
-  const lift = k < 0.35 ? k / 0.35 : Math.max(0, 1 - (k - 0.35) / 0.2);
-  t.shR = 1.3 + lift * 1.35;
-  t.elbowR = 0.35 + lift * 0.9;
-  t.torsoYaw = -0.3 * lift + 0.15;
-  t.torsoPitch = 0.12 - 0.15 * lift;
-  t.shL = 0.5;
-  t.elbowL = 0.6;
-  return POSE_BLEND;
+const inHand = (st: CannonSt, s: SimState): boolean => !!st.job?.found && !st.job.thawed && cannonAt(st, s) === st.job.sick;
+
+/** Steps the player before the sick cannon's fan, unless something is in the way there. */
+function standAtFan(st: CannonSt, s: SimState, c: CannonPose): void {
+  const sin = Math.sin(c.yaw);
+  const cos = Math.cos(c.yaw);
+  const p = s.player;
+  const { world } = st.ctx;
+  for (const at of KNOCK_STANDS) {
+    const x = c.x + at.x * cos + at.z * sin;
+    const z = c.z - at.x * sin + at.z * cos;
+    if (takenByFriend(st.ctx.get("net").remotes.map.values(), x, z) || !standFree((q, r) => world.collide(q, r), s, x, world.heightAt(x, z), z)) continue;
+    if (Math.hypot(p.x - x, p.z - z) > AT_SPOT_M || Math.cos(p.yaw - c.yaw) < 0.9) st.ctx.push({ type: "teleport", x, z, yaw: c.yaw });
+    return;
+  }
+}
+
+function installPose(st: CannonSt): void {
+  const { avatar } = st.ctx;
+  const prev = avatar.emote;
+  avatar.emote = (t, mode, time) => {
+    if (st.swingT > 0 && mode === "walk") {
+      avatar.hold.tool = TOOL.mallet;
+      return knockPose(t, time, SWING_S - st.swingT);
+    }
+    const rate = prev?.(t, mode, time) ?? null;
+    if (rate == null && mode === "walk" && !rightTaken(t) && inHand(st, st.ctx.state())) avatar.hold.tool = TOOL.mallet;
+    return rate;
+  };
+  const net = st.ctx.get("net");
+  const prevBits = net.emoteBits;
+  net.emoteBits = () => (st.swingT > 0 && st.ctx.state().player.mode === "walk" ? emoteToBits(KNOCK_EMOTE) : (prevBits?.() ?? 0));
 }
 
 function installActions(st: CannonSt): void {
@@ -415,9 +440,7 @@ function installActions(st: CannonSt): void {
       run: (s) => useCannon(st, s),
     }),
   );
-  const { avatar } = ctx;
-  const prev = avatar.emote;
-  avatar.emote = (t, mode, time) => (st.swingT > 0 && mode === "walk" ? swingPose(st, t, time) : prev ? prev(t, mode, time) : null);
+  installPose(st);
 }
 
 export default defineFeature("snowcannon", {

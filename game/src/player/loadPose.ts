@@ -9,11 +9,16 @@ export const loadOfEmote = (id: number): Load | null => (id === 24 ? "pizzas" : 
 
 /** the bent elbow's twist would lean the drill away from the body */
 const AUGER_UPRIGHT = -0.17;
+/** the mallet lies forward from a low hand and tips back over the shoulder with a raised one */
+const MALLET_AHEAD = -1.35;
+const MALLET_BACK = 0.6;
+const MALLET_LOW = 1.45;
+const MALLET_HIGH = 2.65;
 const BAG_FIST = 0.9;
 const PALM_FIST = 0.25;
 const UNDER_BOXES = { x: 0.13, y: CHEST_LOAD.y - 0.05, z: CHEST_LOAD.z + 0.07 };
 
-const rightTaken = (p: Pose): boolean => p.cup || p.phone || p.skis === 2 || p.boardCarry || p.fistR > 0.8;
+export const rightTaken = (p: Pose): boolean => p.cup || p.phone || p.skis === 2 || p.boardCarry || p.fistR > 0.8;
 
 function underBoxes(p: Pose, side: number, x: number, bulk: number): void {
   const { y, z } = UNDER_BOXES;
@@ -77,4 +82,8 @@ export function holdTool(p: Pose, code: number): void {
   h.held = code;
   h.heldL = code === TOOL.auger;
   h.heldTilt = h.heldL ? AUGER_UPRIGHT : 0;
+  if (code !== TOOL.mallet) return;
+  const up = Math.min(1, Math.max(0, (p.shR - MALLET_LOW) / (MALLET_HIGH - MALLET_LOW)));
+  h.heldTilt = MALLET_AHEAD + (MALLET_BACK - MALLET_AHEAD) * up;
+  p.fistR = BAG_FIST;
 }

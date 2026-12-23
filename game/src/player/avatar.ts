@@ -228,6 +228,7 @@ export class Avatar {
         this.armsUsed = true;
       }
     }
+    h.tool = 0;
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
     const ht = t as HandPose;

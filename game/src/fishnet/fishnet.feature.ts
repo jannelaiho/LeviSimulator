@@ -9,15 +9,16 @@ import { type EvMarker, eventMarkers } from "../events/markers";
 import { type AppContext, defineFeature } from "../features/context";
 import { addTodayLine } from "../menu/todayLines";
 import { FISHNET_QID } from "../net/protocol";
-import { idlePose } from "../npc/anim";
+import { TOOL } from "../npc/loads";
 import { PRIORITY, registerAction } from "../player/actions";
 import { emoteToBits } from "../player/emotes";
+import { standFree, takenByFriend } from "../player/workSpot";
 import { fishName } from "../sim/minigames";
 import type { SimState } from "../sim/types";
 import { findDef, FINDS, NETTED, PHONE_CALLS, type FindId } from "./finds";
 import { findModel, freeModel, type NetSite, netSite } from "./models";
 import { NET_LENGTH_M, type NetPlace, netPlace } from "./place";
-import { NET_EMOTE, netPose, PULL_RATE } from "./pose";
+import { NET_EMOTE, NET_STAND, netPose, PULL_RATE } from "./pose";
 import { ShownFinds } from "./shownFinds";
 import { cleanFishnet, findsOf, holdsCatch, netLine, netPhase, type NetPhase } from "./rules";
 import { heardLift, liftMessage } from "./wire";
@@ -41,6 +42,7 @@ const FRIEND_FIND_BACK_M = 1.05;
 const BUBBLE_UP_M = 0.15;
 const SET_RATE = 3.4;
 const CLEAR_M = 1.5;
+const AT_SPOT_M = 0.3;
 
 interface FishnetFeature {
   ctx: AppContext;
@@ -92,6 +94,21 @@ function atNet(st: FishnetFeature, s: SimState): boolean {
   return p.mode === "walk" && p.grounded && !s.ice?.swim && Math.hypot(p.x - st.place.near.x, p.z - st.place.near.z) < REACH_M;
 }
 
+/** Steps the player to the edge of the hole, facing it: to the side away from the net, or across when a friend works there. */
+function standAtHole(st: FishnetFeature, s: SimState): void {
+  const { near, yaw } = st.place;
+  const { world } = st.ctx;
+  const p = s.player;
+  for (const side of [-1, 1]) {
+    const x = near.x + Math.sin(yaw) * NET_STAND * side;
+    const z = near.z + Math.cos(yaw) * NET_STAND * side;
+    if (takenByFriend(st.ctx.get("net").remotes.map.values(), x, z) || !standFree((at, r) => world.collide(at, r), s, x, p.y, z)) continue;
+    const facing = side < 0 ? yaw + Math.PI : yaw;
+    if (Math.hypot(p.x - x, p.z - z) > AT_SPOT_M || Math.cos(p.yaw - facing) < 0.9) st.ctx.push({ type: "teleport", x, z, yaw: facing });
+    return;
+  }
+}
+
 function useNet(st: FishnetFeature, s: SimState): void {
   if (st.busyT > 0) return;
   const { near } = st.place;
@@ -102,12 +119,14 @@ function useNet(st: FishnetFeature, s: SimState): void {
     case "none":
       st.ctx.push({ type: "fishnet", cmd: { a: "set", today: st.today } });
       st.setting = true;
+      standAtHole(st, s);
       st.busyT = SET_S;
       audio.play("splash", { x: near.x, y: st.place.y, z: near.z }, { gain: 0.35 });
       return say(st, "Come back tomorrow. The net waits, however long you take.", LINE_S + SET_S);
     default:
       st.ctx.push({ type: "fishnet", cmd: { a: "pull", today: st.today } });
       st.setting = false;
+      standAtHole(st, s);
       st.busyT = PULL_S;
       audio.play("scrape", { x: near.x, y: st.place.y, z: near.z }, { gain: 0.4 });
   }
@@ -227,8 +246,8 @@ function installPose(st: FishnetFeature): void {
   const prev = avatar.emote;
   avatar.emote = (t, mode, time) => {
     if (st.busyT <= 0 || mode !== "walk") return prev ? prev(t, mode, time) : null;
-    idlePose(t, time, 5, 0);
-    return netPose(t, time, st.setting ? SET_RATE : PULL_RATE);
+    avatar.hold.tool = TOOL.fishnet;
+    return netPose(t, time, st.setting ? SET_RATE : PULL_RATE, avatar.look.scale, avatar.look.bulk);
   };
   const net = st.ctx.get("net");
   const prevBits = net.emoteBits;

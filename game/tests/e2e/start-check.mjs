@@ -1,5 +1,6 @@
 // Starts the built game as a new player would, on its own Worker: into the village, a few steps, a picture, and on again after a reload.
 //   npm run build && node tests/e2e/start-check.mjs
+//   npm run build && node tests/e2e/start-check.mjs --at https://<name>-levi-simulator.rotsi.workers.dev   the same build where it is deployed
 // No debug address and no debug handles: position and money are read from the save the game itself writes.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -7,6 +8,7 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
+import { servedFile } from "../helpers/servedFile.mjs";
 import { GPU_ARGS } from "./lib.mjs";
 
 const game = path.resolve(import.meta.dirname, "../..");
@@ -16,15 +18,23 @@ const WALK_M = 1;
 const WALK_MS = 40_000;
 const FRAME_GAP_MS = 250;
 const TRY_MS = 240_000;
+const ARRIVE_MS = 90_000;
+
+const [option, address, ...rest] = process.argv.slice(2);
+if (option !== undefined && (option !== "--at" || rest.length || !/^https?:\/\/[^/]+\/?$/.test(address ?? ""))) {
+  console.log("start-check: FAILED: usage: start-check.mjs [--at https://host]");
+  process.exit(2);
+}
+const deployed = address?.replace(/\/$/, "");
 
 if (!existsSync(path.join(game, "dist/index.html"))) {
   console.log("start-check: FAILED: no build in game/dist, run `npm run build` first");
   process.exit(1);
 }
 
-// tools/auto-release.sh tells by this text which release the live page is
+// tools/auto-release.sh tells by this text which release the live page is; a branch preview names its branch instead
 const first = readFileSync(path.join(game, "dist/index.html"), "utf8").match(/(?<= (?:src|href)=")\/assets\/[^"]+\.js/g) ?? [];
-if (!first.some((file) => /Unreleased build|Version v\d/.test(readFileSync(path.join(game, "dist", file), "utf8")))) {
+if (!deployed && !first.some((file) => /Unreleased build|Version v\d/.test(readFileSync(path.join(game, "dist", file), "utf8")))) {
   console.log("start-check: FAILED: no script that the page loads at once names the release (audioSettings.ts)");
   process.exit(1);
 }
@@ -55,6 +65,29 @@ async function startWorker() {
   });
   for (const stream of [worker.stdout, worker.stderr]) stream.on("data", (text) => (said = (said + text).slice(-3000)));
   await workerAnswers();
+}
+
+/** A fresh deploy is not everywhere at once: waits until the address serves this very build. */
+async function buildArrives() {
+  let last;
+  for (const end = Date.now() + ARRIVE_MS; Date.now() < end; await sleep(3000)) {
+    last = await fetch(deployed, { signal: AbortSignal.timeout(10_000) }).then(
+      async (r) => ((await r.text()).includes(`"${first[0]}"`) ? "" : `${r.status}, a page without ${first[0]}`),
+      (e) => e.cause?.message ?? e.message,
+    );
+    if (!last) return;
+  }
+  throw new Error(`${deployed} does not serve this build: ${last}`);
+}
+
+async function lookAtDeployed() {
+  await buildArrives();
+  base = deployed;
+  const [file, built] = first.map((name) => [name, readFileSync(path.join(game, "dist", name))]).sort((a, b) => b[1].length - a[1].length)[0];
+  console.log(`start-check: ${base}${file}, ${built.length} bytes as built`);
+  const answers = await servedFile(base + file, built);
+  for (const { line } of answers) console.log(`start-check:   ${line}`);
+  return answers.filter((a) => !a.good).map((a) => `${file}: ${a.line}`);
 }
 
 async function stopWorker() {
@@ -207,6 +240,13 @@ async function play() {
 }
 
 async function attempt() {
+  if (deployed) {
+    try {
+      return [...(await lookAtDeployed()), ...(await play())];
+    } catch (e) {
+      return [e.message.split("\n")[0]];
+    }
+  }
   try {
     await startWorker();
     return await play();
@@ -220,10 +260,11 @@ async function attempt() {
 let errors = await attempt();
 if (errors.length) {
   for (const e of errors) console.log(`start-check: first try: ${e}`);
-  console.log(`start-check: the server said:\n${said}`);
+  if (!deployed) console.log(`start-check: the server said:\n${said}`);
   errors = await attempt();
   if (!errors.length && process.env.GITHUB_ACTIONS) console.log("::warning::The built game started only on the second try; the log says what failed first");
 }
 for (const e of errors) console.log(`start-check: FAILED: ${e}`);
-console.log(errors.length ? `start-check: the server said:\n${said}` : "start-check: OK");
+if (!errors.length) console.log("start-check: OK");
+else if (!deployed) console.log(`start-check: the server said:\n${said}`);
 process.exit(errors.length ? 1 : 0);

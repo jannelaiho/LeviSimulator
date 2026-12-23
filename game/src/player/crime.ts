@@ -162,7 +162,7 @@ export class CrimeGlue implements StrikeHooks {
   private group = new THREE.Group();
   private spawnObjs = new Map<string, THREE.Object3D>();
   private groundObjs = new Map<number, THREE.Object3D>();
-  private groundKey = "";
+  private groundKey: string | null = null;
   private readonly lifting = new Lifting();
   private putting: { id: number; w: WeaponId; reached: Reached } | null = null;
   private litterObjs = new Map<string, THREE.Object3D>();
@@ -811,7 +811,7 @@ export class CrimeGlue implements StrikeHooks {
       this.putting = null;
     }
     if (this.lifting.step()) {
-      this.groundKey = "";
+      this.groundKey = null;
       this.syncT = 0;
     }
   }
@@ -1190,7 +1190,7 @@ export class CrimeGlue implements StrikeHooks {
       this.seen.put = c?.put ?? -1;
       this.lifting.clear();
       this.putting = null;
-      this.groundKey = "";
+      this.groundKey = null;
       this.blood.clear();
       for (const key of Object.keys(c?.taken ?? {})) {
         const m = /^w:sign:(\d+)$/.exec(key);

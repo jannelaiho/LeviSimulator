@@ -43,7 +43,7 @@ export function cabinOf(shape: VShape | undefined, kind: VehicleKind): Cabin | n
   return { foot, top: [z + back, y + up], wide: w + 0.2, seat: { y: foot[1], z: foot[0] + SEAT_BEHIND_SCREEN }, behind: 0.35, backSeat: false, bonnet: 0 };
 }
 
-const DASH = 0x5d5f63;
+const DASH = 0x6e6b67;
 const LOWER = 0x474441;
 const CLOTH = 0x5f5a53;
 const RUBBER = 0x25272a;

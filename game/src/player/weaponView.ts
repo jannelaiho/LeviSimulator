@@ -196,7 +196,25 @@ function signModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
   return { obj: g, grip: new THREE.Vector3(0, 0.12, 0), axis: Y, rest: "lean" };
 }
 
+export function shareShapes(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const g = (o as THREE.Mesh).geometry;
+    if (g) g.userData.shared = true;
+  });
+}
+
+const built = new Map<WeaponId, WeaponModel>();
+
 export function weaponModel(id: WeaponId): WeaponModel {
+  let t = built.get(id);
+  if (!t) {
+    built.set(id, (t = buildWeapon(id)));
+    shareShapes(t.obj);
+  }
+  return { ...t, obj: t.obj.clone() };
+}
+
+function buildWeapon(id: WeaponId): WeaponModel {
   const g = new THREE.Group();
   const Y = new THREE.Vector3(0, 1, 0);
   switch (id) {

@@ -79,6 +79,7 @@ interface HoleView {
   r: number;
   group: THREE.Group;
   chunks: THREE.Mesh[];
+  rim: THREE.BufferGeometry;
 }
 interface WreckView {
   wreck: IceWreck;
@@ -172,6 +173,7 @@ export class IceView {
     opacity: 0.92,
   });
   private chunkGeo = new THREE.BoxGeometry(1, 0.14, 1);
+  private holeGeo = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
   private steamT = 0;
   private steamRemainingS = 0;
   private creakT = 0;
@@ -297,7 +299,7 @@ export class IceView {
   private holeView(h: IceHole): HoleView {
     const g = new THREE.Group();
     g.position.set(h.x, h.level, h.z);
-    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), this.waterMat);
+    const water = new THREE.Mesh(this.holeGeo, this.waterMat);
     water.position.y = 0.09;
     water.scale.setScalar(h.r);
     water.renderOrder = 4;
@@ -334,7 +336,7 @@ export class IceView {
       chunks.push(c);
     }
     this.group.add(g);
-    return { r: h.r, group: g, chunks };
+    return { r: h.r, group: g, chunks, rim: rim.geometry };
   }
 
   private crack(x: number, z: number, hard: number, level: number): void {
@@ -499,7 +501,7 @@ export class IceView {
       live.add(h.id);
       let v = this.holes.get(h.id);
       if (!v || v.r !== h.r) {
-        if (v) v.group.removeFromParent();
+        if (v) this.dropHole(v);
         v = this.holeView(h);
         this.holes.set(h.id, v);
       }
@@ -514,9 +516,14 @@ export class IceView {
     }
     for (const [id, v] of this.holes)
       if (!live.has(id)) {
-        v.group.removeFromParent();
+        this.dropHole(v);
         this.holes.delete(id);
       }
+  }
+
+  private dropHole(v: HoleView): void {
+    v.group.removeFromParent();
+    v.rim.dispose();
   }
 
   private syncWrecks(s: SimState, ice: NonNullable<SimState["ice"]>, time: number, dt: number): void {

@@ -44,6 +44,9 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
     };
   }
 
+  // without this the game sends no backup of the save: each one fails in real time and then reads the characters again, which draws random numbers
+  win.CompressionStream = undefined;
+
   let clock = 0;
   let dateFrom = null;
   const today = () => epoch + (dateFrom === null ? 0 : clock - dateFrom);
@@ -73,19 +76,38 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
   // once the trip has begun timers follow the page clock too; the title screen needs the browser's own, as its frames are held
   const native = { setTimeout: win.setTimeout.bind(win), setInterval: win.setInterval.bind(win), clear: win.clearTimeout.bind(win) };
   const timers = new Map();
+  const early = new Map();
   let timerId = 1e9;
   const timer = (nativeSet, repeat) => {
     return (fn, ms = 0, ...args) => {
-      if (dateFrom === null) return nativeSet(fn, ms, ...args);
+      const n = ++timerId;
       const every = Math.max(0, Number(ms) || 0);
-      timers.set(++timerId, { at: clock + every, every: repeat ? Math.max(1, every) : null, call: () => fn(...args) });
-      return timerId;
+      const start = () => timers.set(n, { at: clock + every, every: repeat ? Math.max(1, every) : null, call: () => fn(...args) });
+      if (dateFrom !== null) start();
+      else {
+        const call = () => {
+          if (!repeat) early.delete(n);
+          fn(...args);
+        };
+        early.set(n, { start, native: nativeSet(call, ms) });
+      }
+      return n;
     };
+  };
+  // one that was set before the trip and still waits begins its whole wait again: how much of it was over differs each run
+  const takeOverTimers = () => {
+    for (const { start, native: n } of early.values()) {
+      native.clear(n);
+      start();
+    }
+    early.clear();
   };
   win.setTimeout = timer(native.setTimeout, false);
   win.setInterval = timer(native.setInterval, true);
   win.clearTimeout = win.clearInterval = (n) => {
-    if (!timers.delete(n)) native.clear(n);
+    if (timers.delete(n)) return;
+    native.clear(early.get(n)?.native ?? n);
+    early.delete(n);
   };
   const guarded = (fn) => {
     try {
@@ -108,6 +130,7 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
   let left = 0;
   let stopWhen = null;
   let stopped = null;
+  let busyMs = 0;
   const pause = () => {
     running = false;
     stopped?.();
@@ -127,6 +150,7 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
     if (left <= 0 || stopWhen?.()) return pause();
     left--;
     clock += stepMs;
+    const from = realNow();
     fireTimers();
     due = queue;
     queue = new Map();
@@ -134,6 +158,7 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
       due.delete(n);
       guarded(() => fn(clock));
     }
+    busyMs += realNow() - from;
   };
   nativeRaf(frame);
 
@@ -141,6 +166,10 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
     // of its own: how much was drawn from Math.random before the skiers are made changes with the build
     skiers: seed >>> 0,
     realNow,
+    /** the real time all frames run so far have spent in script */
+    get busyMs() {
+      return busyMs;
+    },
     reseed,
     idsDrawn: () => idsDrawn,
     run,
@@ -158,6 +187,7 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
     restart(atMs) {
       if (clock > atMs) throw new Error(`the page ran past ${atMs} ms before the seeded start`);
       clock = dateFrom = atMs;
+      takeOverTimers();
       reseed();
     },
     // loading takes a different number of frames each run, and where the clock stands decides by rounding if the film gets one more

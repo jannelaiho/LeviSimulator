@@ -8,25 +8,34 @@ const ok = (c, m) => {
 };
 
 const STEP = 1000 / 60;
+let real = 5;
 function page(seed, options) {
   let native = [];
   const clicks = [];
+  const waiting = new Map();
+  let set = 0;
+  const nativeTimer = (fn, ms) => {
+    waiting.set(++set, { fn, ms });
+    return set;
+  };
   const win = {
     Math: Object.create(Math),
     Date,
-    performance: { now: () => 5 },
+    performance: { now: () => real },
     requestAnimationFrame: (fn) => native.push(fn),
-    setTimeout: () => 1,
-    setInterval: () => 2,
-    clearTimeout: () => {},
+    setTimeout: nativeTimer,
+    setInterval: nativeTimer,
+    clearTimeout: (n) => waiting.delete(n),
     addEventListener: (type, fn) => type === "click" && clicks.push(fn),
     reportError: (e) => win.errors.push(e.message),
     errors: [],
     AudioContext: class {},
+    CompressionStream: class {},
   };
   installSeed(win, { seed, stepMs: STEP, date: "2026-01-15T12:00:00+02:00", ...options });
   return {
     win,
+    waiting,
     click: () => clicks.forEach((f) => f()),
     tick(n = 1) {
       for (let i = 0; i < n; i++) {
@@ -143,6 +152,25 @@ for (const minify of [false, true]) {
   ok(new Set(uuids).size === uuids.length, `their ids stay apart after the random numbers start again (${kind})`);
   ok(make(Object.create(Math))().length === 36, `ids work without the seed, as in a worker (${kind})`);
 }
+const e = page(1);
+const rang = [];
+const ring = (name) => () => rang.push(name);
+e.win.setTimeout(ring("over"), 10);
+[...e.waiting.values()].find((t) => t.ms === 10).fn();
+e.win.setTimeout(ring("toast"), 100);
+const beat = e.win.setInterval(ring("beat"), 60);
+e.win.clearTimeout(e.win.setTimeout(ring("cancelled"), 20));
+ok(rang.join() === "over" && e.waiting.size === 3, "before the trip timers keep the browser's clock");
+e.win.__seed.restart(1000);
+ok(e.waiting.size === 1, "the trip takes over the timers that still wait");
+void e.win.__seed.run(8);
+e.tick(9);
+ok(rang.join() === "over,beat,toast,beat", `and each waits its whole time again on the page clock (${rang.join()})`);
+e.win.clearInterval(beat);
+void e.win.__seed.run(8);
+e.tick(9);
+ok(rang.length === 4, "one of them can still be stopped");
+
 const starts = ({ win }) => {
   try {
     return !!new win.AudioContext();
@@ -151,6 +179,14 @@ const starts = ({ win }) => {
   }
 };
 ok(starts(page(1)) && !starts(page(1, { silent: true })), "sound starts, but not in a page for pictures");
+ok(page(1).win.CompressionStream === undefined, "the game makes no backup, which would end in real time");
 ok(!page(1).win.__seed.idsDrawn(), "a page that made no ids says so");
+
+const timed = page(1);
+timed.win.requestAnimationFrame(() => (real += 7));
+timed.tick();
+real += 100;
+timed.tick(3);
+ok(timed.win.__seed.busyMs === 7, `the script time counts what the frames took, not the time between them (${timed.win.__seed.busyMs})`);
 
 process.exit(bad ? 1 : 0);

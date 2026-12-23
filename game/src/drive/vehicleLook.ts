@@ -69,6 +69,8 @@ export interface VPart {
   pivot?: [number, number, number];
   /** What an open door does to it: "floor" is left out inside the doorway, "keep" stays whole. Anything else is cut, and the piece goes with the door. */
   atDoor?: "floor" | "keep";
+  /** Thin, but the shape is not itself without it: drawn on parked ones on every graphics level. */
+  outline?: true;
 }
 
 /** A door of a car, by the seat it is for: driver, front passenger, and the two behind them. */
@@ -110,7 +112,7 @@ function volumeOf(p: VPart): number {
 
 /** Parked meshes keep their readable silhouette, but do not need loose trim and badges from the drivable model. */
 function keepParkedPart(p: VPart): boolean {
-  return p.role === "tyre" || p.role === "rim" || !!p.tag || PARKED_VISIBLE_ROLES.has(p.role) || volumeOf(p) >= PARKED_PART_MIN_VOLUME_M3;
+  return p.role === "tyre" || p.role === "rim" || !!p.outline || !!p.tag || PARKED_VISIBLE_ROLES.has(p.role) || volumeOf(p) >= PARKED_PART_MIN_VOLUME_M3;
 }
 
 /** The triangles that face `toward` by more than `least` (the cosine of the angle), and their area in square metres. */
@@ -157,7 +159,7 @@ function outward(g: THREE.BufferGeometry): THREE.Vector3 {
 }
 
 function lowParkedPart(p: VPart): VPart | null {
-  if (p.role === "tyre") return p;
+  if (p.role === "tyre" || p.outline) return p;
   if (p.role === "rim") {
     p.geo.computeBoundingBox();
     const side = new THREE.Vector3(Math.sign(p.geo.boundingBox!.min.x + p.geo.boundingBox!.max.x), 0, 0);
@@ -170,10 +172,22 @@ function lowParkedPart(p: VPart): VPart | null {
   return volumeOf(p) > PARKED_LOW_MIN_VOLUME_M3 ? p : null;
 }
 
+/** Parked things are drawn from their outer side alone, and a sheet of glass has two: this is the other one. */
+function innerSide(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const inner = g.clone();
+  for (const name of Object.keys(g.attributes)) {
+    const from = g.getAttribute(name);
+    const to = inner.getAttribute(name);
+    const sign = name === "normal" ? -1 : 1;
+    for (let i = 0; i < from.count; i++) for (let k = 0; k < from.itemSize; k++) to.setComponent(i, k, sign * from.getComponent(i + 2 - 2 * (i % 3), k));
+  }
+  return inner;
+}
+
 /** What is drawn of a car that only stands there. On low graphics windows, lamps and hubs are their outer faces alone. */
 export function parkedParts(parts: readonly VPart[], lowEnd: boolean): VPart[] {
-  if (!lowEnd) return parts.filter(keepParkedPart);
-  return parts.map(lowParkedPart).filter((p) => p !== null);
+  const kept = lowEnd ? parts.map(lowParkedPart).filter((p) => p !== null) : parts.filter(keepParkedPart);
+  return kept.flatMap((p) => (p.role === "glass" ? [p, { ...p, geo: innerSide(p.geo) }] : [p]));
 }
 
 export interface WheelSpec {
@@ -390,6 +404,9 @@ class B {
   add(role: Role, geo: THREE.BufferGeometry, tag?: string, pivot?: [number, number, number]): THREE.BufferGeometry {
     this.parts.push({ geo, role, tag, pivot });
     return geo;
+  }
+  addOutline(role: Role, geo: THREE.BufferGeometry, tag?: string, pivot?: [number, number, number]): void {
+    this.parts.push({ geo, role, tag, pivot, outline: true });
   }
   addAtDoor(atDoor: "floor" | "keep", role: Role, geo: THREE.BufferGeometry, tag?: string): void {
     this.parts.push({ geo, role, tag, atDoor });
@@ -1491,9 +1508,9 @@ function snowmobileShape(): { b: B; L: number; W: number } {
       [],
       1,
     );
-    b.add("black", ski.translate(sx * 0.46, 0, 0), "ski" + sx, piv);
+    b.addOutline("black", ski.translate(sx * 0.46, 0, 0), "ski" + sx, piv);
     b.add("steel", new THREE.BoxGeometry(0.06, 0.08, 0.1).translate(sx * 0.46, 0.07, -0.9), "ski" + sx, piv);
-    b.add("steel", rod(sx * 0.46, 0.1, -0.9, sx * 0.42, 0.42, -0.86, 0.025), "ski" + sx, piv);
+    b.addOutline("steel", rod(sx * 0.46, 0.1, -0.9, sx * 0.42, 0.42, -0.86, 0.025), "ski" + sx, piv);
     b.add("trim", rod(sx * 0.42, 0.36, -0.88, sx * 0.12, 0.38, -0.7, 0.018));
     b.add("trim", rod(sx * 0.42, 0.26, -0.9, sx * 0.12, 0.28, -1.0, 0.018));
     b.add("yellow", rod(sx * 0.4, 0.3, -0.88, sx * 0.18, 0.6, -0.72, 0.03));
@@ -1519,7 +1536,7 @@ function snowmobileShape(): { b: B; L: number; W: number } {
     v.x *= 0.55 + 0.45 * smoothstep(-1.45, -0.7, v.z);
   });
   b.add("paint", hood, "hood");
-  for (const sx of [-1, 1]) b.add("paint", bx(0.05, 0.3, 0.9, sx * 0.4, 0.5, -0.1));
+  for (const sx of [-1, 1]) b.addOutline("paint", bx(0.05, 0.3, 0.9, sx * 0.4, 0.5, -0.1));
   b.add("black", bx(0.74, 0.14, 1.1, 0, 0.26, -0.8));
   for (const sx of [-1, 1]) {
     b.add("trim", bx(0.2, 0.15, 0.06, sx * 0.17, 0.55, -1.36));
@@ -1535,10 +1552,10 @@ function snowmobileShape(): { b: B; L: number; W: number } {
   for (const sx of [-1, 1]) b.add("black", new THREE.BoxGeometry(0.008, 0.05, 0.22).translate(sx * 0.34, 0.66, -0.95));
   const ws = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 12, 1, true, Math.PI - 0.85, 1.7);
   ws.rotateX(0.5).translate(0, 0.86, -0.22);
-  b.add("glass", ws);
+  b.addOutline("glass", ws);
   const bp: [number, number, number] = [0, 0.95, -0.3];
-  b.add("trim", rod(-0.38, 1.0, -0.28, 0.38, 1.0, -0.28, 0.018), "bar", bp);
-  b.add("black", rod(0, 0.86, -0.32, 0, 1.0, -0.28, 0.03), "bar", bp);
+  b.addOutline("trim", rod(-0.38, 1.0, -0.28, 0.38, 1.0, -0.28, 0.018), "bar", bp);
+  b.addOutline("black", rod(0, 0.86, -0.32, 0, 1.0, -0.28, 0.03), "bar", bp);
   for (const sx of [-1, 1]) {
     b.add("black", rod(sx * 0.3, 1.0, -0.28, sx * 0.42, 1.0, -0.28, 0.024), "bar", bp);
     b.add("paint", bx(0.08, 0.1, 0.16, sx * 0.41, 1.03, -0.36), "bar", bp);
@@ -1557,15 +1574,15 @@ function snowmobileShape(): { b: B; L: number; W: number } {
     [],
     2,
   );
-  b.add("seat", seat);
+  b.addOutline("seat", seat);
   b.add("trim", rod(-0.2, 0.92, 1.12, 0.2, 0.92, 1.12, 0.02));
   for (const sx of [-1, 1]) b.add("trim", rod(sx * 0.2, 0.7, 1.05, sx * 0.2, 0.92, 1.12, 0.02));
   b.add("black", bx(0.52, 0.2, 1.75, 0, 0.55, 0.55));
   const trk = extrude([...arc(-0.38, 0.17, 0.17, Math.PI / 2, Math.PI * 1.5, 5), ...arc(1.3, 0.17, 0.17, -Math.PI / 2, Math.PI / 2, 5)], 0.4, 0.02, [], 1);
-  b.add("rubber", trk);
+  b.addOutline("rubber", trk);
   for (let i = 0; i < 10; i++) b.add("black", new THREE.BoxGeometry(0.4, 0.03, 0.04).translate(0, 0.005, -0.3 + i * 0.17));
   for (const sx of [-1, 1]) {
-    b.add("steel", bx(0.2, 0.03, 1.15, sx * 0.36, 0.38, 0.35));
+    b.addOutline("steel", bx(0.2, 0.03, 1.15, sx * 0.36, 0.38, 0.35));
     b.add("trim", new THREE.BoxGeometry(0.02, 0.1, 1.2).translate(sx * 0.46, 0.4, 0.35));
   }
   b.add("black", new THREE.BoxGeometry(0.48, 0.24, 0.015).translate(0, 0.26, 1.46).rotateX(-0.1));

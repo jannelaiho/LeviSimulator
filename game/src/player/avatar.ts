@@ -1,4 +1,4 @@
-import { holdLoad, loadPose } from "./loadPose";
+import { holdLoad, holdTool, loadPose } from "./loadPose";
 import type { Load } from "../npc/loads";
 import { localFightPose } from "../combat/localPose";
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
@@ -113,6 +113,8 @@ export class Avatar {
     legYaw: 0,
     pitchAdj: 0,
     load: null as Load | null,
+    /** a TOOL in the hand while an activity poses the body */
+    tool: 0,
   };
 
   constructor(features?: WorldFeatures) {
@@ -241,6 +243,7 @@ export class Avatar {
     }
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
     if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
+    if (h.tool && !this.armsUsed) holdTool(t, h.tool);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);

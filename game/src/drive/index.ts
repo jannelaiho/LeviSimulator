@@ -29,19 +29,20 @@ import { drawnWhole, RemoteCars, viewZoom } from "./remoteCars";
 import { quality } from "../render/quality";
 import { propsRegistry, type Takeable } from "../world/props";
 import { calmMotion, swayOn } from "../comfort/motion";
+import { flashBeacons } from "./beacons";
 import { horn, siren, stealSound } from "./audio";
 import { wantedOf } from "../sim/wanted";
 import { Cockpit, cabinOf } from "./cockpit";
 import { chaseHeight, chaseLook, ChaseBoom, chaseTight, keepOutside, NEAR_LOOK_H } from "./chaseCamera";
 import { drivingFov, rollsOver } from "./fov";
 import { DriveHud } from "./hud";
-import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
+import { disposeModel, fitModelDetail, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
 import { CarPuffs } from "./puffs";
 import { type Runner, Runners } from "./runner";
 import { vehicleLighting } from "./vehicleLook";
 import { groundShade } from "./groundShade";
 import { kindToTake, npcBodies, npcCars, npcCarsToTake, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
-import { applyDamageLook } from "./crash";
+import { applyDamageLook, looksSound } from "./crash";
 import { vehicleAir } from "../fx/vehicleAir";
 import { stepMotion } from "./bodyMotion";
 import { applySink } from "./sink";
@@ -211,6 +212,7 @@ export class DriveSystem {
   private boom = new ChaseBoom();
   private sirenT = 0;
   private readonly nearCars: NpcCar[] = [];
+  private readonly blockCars: NpcCar[] = [];
   private bubbleT = 0;
   private dodgeT = 0;
   private time = 0;
@@ -933,8 +935,9 @@ export class DriveSystem {
         m.root.localToWorld(V3);
         this.puffs.blownOff(V3, v.vx, v.vz);
       }
-      for (const b of m.blue) b.color.setHex(isCur && Math.sin(time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
+      flashBeacons(m.blue, v.kind, isCur, time);
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
+      fitModelDetail(m, looksSound(m, v));
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
       m.doors?.update(m.body, m.paint);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puffs.snow(at, vx, vy, vz, life));
@@ -964,13 +967,12 @@ export class DriveSystem {
         this.group.add(this.police.root);
       }
       const c = d.police;
+      fitModelDetail(this.police, true);
       this.place(this.police, c.x, c.z, c.yaw, "police", 0, c.speed, dt);
       this.shadeUnder(this.police, "police");
       vehicleAir.run("police", c.x, this.police.root.position.y, c.z, c.yaw, c.speed, false, dt);
       setModelLights(this.police, true, dark);
-      const on = Math.sin(time * (calmMotion() ? 3 : 14)) > 0;
-      this.police.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30);
-      this.police.blue[1].color.setHex(on ? 0x0a0f30 : 0x2a4cff);
+      flashBeacons(this.police.blue, "police", true, time);
       if (this.police.beam) {
         this.police.beam.visible = dark > 0.05;
         (this.police.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
@@ -1034,6 +1036,7 @@ export class DriveSystem {
     cab.yaw = rotation.y;
     cab.pitch = rotation.x + m.motion.dive;
     cab.roll = rotation.z + m.motion.lean;
+    fitModelDetail(m, true);
     m.doors?.update(m.body, m.paint);
     if (!this.cabby) {
       this.cabby = new CharacterBatch(1, "taxi-driver");
@@ -1337,7 +1340,7 @@ export class DriveSystem {
     if (this.trafficHandled) return;
     const r = sp.wid / 2;
     const off = Math.max(0, sp.len / 2 - r);
-    for (const c of npcCars(this.d.npcs)) {
+    for (const c of npcCars(this.d.npcs, this.blockCars)) {
       const cdx = c.x - v.x,
         cdz = c.z - v.z;
       if (Math.abs(cdx) > 15 || Math.abs(cdz) > 15) continue;

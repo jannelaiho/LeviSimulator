@@ -9,7 +9,9 @@ export function readPictures(steps) {
   const pictures = [];
   let next = { do: [] };
   let trailing = "";
-  for (const [k, v] of steps) {
+  for (const [option, value] of steps) {
+    // a print is a step among the --do steps, so it keeps its place in their order
+    const [k, v] = option === "print" ? ["do", `print:${value}`] : [option, value];
     if (k === "shot") {
       if (pictures.some((p) => p.shot === v)) throw new Error(`two pictures are called ${v}`);
       pictures.push({ ...next, shot: v });
@@ -18,7 +20,7 @@ export function readPictures(steps) {
       trailing = "";
       continue;
     }
-    trailing = k;
+    trailing = option;
     if (LISTS.has(k)) next[k] = [...(next[k] ?? []), v];
     else next[k] = v;
   }

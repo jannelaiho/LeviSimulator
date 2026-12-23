@@ -170,10 +170,10 @@ ok([21, 23, 0.5].every(M.gigOn) && !M.gigOn(15), "the band is back on the 25th")
 const sharedDay = Math.floor(M.worldMinutes(Date.now()) / 1440) + 1;
 const happening = (day) => ({ id: `${day}:lastparcels:0`, kind: "lastparcels", start: 14 * 60, shift: day - 1, x: from.x, z: from.z });
 let today = happening(sharedDay);
-const events = { rules: { active: () => today }, places: { santa: [from.x, from.z] }, setErrand() {} };
+const events = { rules: { active: () => today }, places: { santa: [from.x, from.z], square: [from.x, from.z - 5] }, setErrand() {} };
 const parcels = new M.LastParcels({
   get: () => events,
-  npcs: { extras: [] },
+  npcs: { extras: [], bubbles: { say() {} } },
   scene: { add() {}, remove() {} },
   world: { doors, heightAt: () => 0, collide: () => false },
 });
@@ -217,6 +217,27 @@ const c = { ...trip(true), interior: null, lastParcels: { ...saved, delivered: 0
 frame(c, sharedNow);
 frame(c, sharedNow);
 ok(c.deeds?.parcels === 1 && c.lastParcels.paid && pushed.length === 1, "an emptied sack pays once and counts towards the achievement once");
+
+const stops = () => M.collideDyn({ x: from.x + 0.1, z: from.z + 0.1 }, 0.35, 0);
+const out = (x, more) => ({ ...trip(true), interior: null, player: { mode: "walk", x, y: 0, z: from.z, grounded: true }, ...more });
+const tick = (s) => parcels.update(0.016, s);
+M.wx.now = sharedNow;
+tick(out(from.x));
+ok(!stops(), "a sled that arrives on top of the player stays open");
+tick(out(from.x + 6, { drive: { current: -1, vehicles: [{ id: 1, kind: "car", x: from.x, z: from.z, yaw: 0 }] } }));
+ok(!stops(), "and on top of a parked car");
+tick(out(from.x + 6));
+ok(stops(), "it is solid once they are clear");
+today = null;
+tick({ ...out(from.x + 6), time: 901 });
+ok(stops(), "it stays solid while still on the square");
+ok(M.collideDyn({ x: from.x + 0.1, z: from.z + 0.1 }, 0.35, 1.2), "nobody hops over it into Joulupukki's lap");
+tick({ ...out(from.x + 6, { drive: { current: -1, vehicles: [{ id: 1, kind: "car", x: from.x, z: from.z, yaw: 0 }] } }), time: 901 });
+ok(!stops(), "after the round it still opens for a vehicle that is deep in it");
+tick({ ...out(from.x + 6), time: 901 });
+ok(stops(), "and closes when that has gone");
+tick({ ...out(from.x + 200), time: 901 });
+ok(!stops(), "a sled that has left stops nobody");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

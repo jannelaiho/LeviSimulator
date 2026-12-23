@@ -10,7 +10,8 @@ const out = await build({
       `export * from "./src/npc/skeleton.ts";`,
       `export { installBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
-      `export { idlePose, mixPose, seatedPose, skiPose, walkPose } from "./src/npc/anim.ts";`,
+      `export { idlePose, seatedPose, skiPose, walkPose } from "./src/npc/anim.ts";`,
+      `export { mixPose } from "./src/npc/mixPose.ts";`,
       `export { cleanCharLook, randomCharLook, toRigLook, toWire } from "./src/profiles/look.ts";`,
       `export { toLook } from "./src/net/identity.ts";`,
       `export { guardArms, movePose } from "./src/combat/poses.ts";`,
@@ -386,8 +387,7 @@ looks.forEach((l, i) => {
 });
 ok(worst < 1e-4, `a held item sits where the hand is drawn, for a crowd that outgrew the first texture (${worst.toExponential(1)} m)`);
 
-const scene = { traverse: (f) => batch.group.traverse(f) };
-M.Graphics.prototype.flagShadows.call({ scene }, new M.Vector3(5000, 0, 5000), true);
+batch.group.traverse((o) => M.Graphics.prototype.flagShadow(o, new M.Vector3(5000, 0, 5000), true));
 ok(
   batch.body.meshes.every((m) => m.castShadow),
   "people cast a sun shadow in every level of detail",

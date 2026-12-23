@@ -97,8 +97,12 @@ export class Reticle {
     this.hitDur = this.hitT = 0.5;
   }
 
+  private gone = false;
   update(v: ReticleView, dt: number): void {
     this.hitT = Math.max(0, this.hitT - dt);
+    const gone = !v.on && this.hitT === 0;
+    if (gone && this.gone) return;
+    this.gone = gone;
     const scoped = v.scope > 0.5;
     this.scopeEl.style.display = v.on && v.scope > 0.01 ? "block" : "none";
     if (v.on && v.scope > 0.01) this.scopeEl.style.opacity = String(Math.min(1, v.scope * 1.4));

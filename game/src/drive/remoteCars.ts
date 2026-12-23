@@ -4,7 +4,8 @@ import type { VehicleKind, VehicleState } from "../sim/driveTypes";
 import { VEHICLE_SPECS } from "../sim/vehicle";
 import { F } from "../net/protocol";
 import type { RemoteCarView } from "../net/remotes";
-import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, setModelDetail, type VehicleModel } from "./models";
+import { flashBeacons } from "./beacons";
+import { disposeModel, fitModelDetail, makeVehicleModel, setModelLights, setModelSnow, type VehicleModel } from "./models";
 import { applyDamageLook } from "./crash";
 import { vehicleAir } from "../fx/vehicleAir";
 import { GroundShade } from "./groundShade";
@@ -142,7 +143,7 @@ export class RemoteCars {
     v.flip = e.roll > 0.001 ? { roll: e.roll, pitch: 0, rest: e.roll >= Math.PI - 0.01 } : null;
     e.whole = drawnWhole(dist, e.whole, quality.tier, this.zoom);
     e.sound = !tier && !v.flip && !m.root.userData.crash;
-    this.fit(e);
+    fitModelDetail(e.m, e.sound, e.whole);
     applyDamageLook(m, e.v, y, dt);
     m.doors?.update(m.body, m.paint, m.detail === "whole");
     const lit = this.dark > 0.05 && !flipped;
@@ -166,11 +167,6 @@ export class RemoteCars {
     return !lit || outOfSight(frustum, x - Math.sin(yaw) * BEAM_MID_M, y, z - Math.cos(yaw) * BEAM_MID_M, BEAM_SEEN_M, dist);
   }
 
-  private fit({ m, whole, sound }: Entry): void {
-    const joined = m.doors?.shut ?? true;
-    setModelDetail(m, !sound ? "parts" : whole ? "whole" : joined ? "joined" : "parts");
-  }
-
   private dress(e: Entry, lit: boolean): void {
     const m = e.m;
     m.tail.color.setHex(e.brake > 0 ? 0xff1a10 : 0xb01010);
@@ -180,7 +176,7 @@ export class RemoteCars {
       m.beam.visible = lit;
       (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * this.dark;
     }
-    for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
+    flashBeacons(m.blue, e.v.kind, true, this.time);
   }
 
   at(x: number, z: number, within: number): VehicleModel | null {
@@ -231,7 +227,7 @@ export class RemoteCars {
         continue;
       }
       e.seen = this.frame;
-      this.fit(e);
+      fitModelDetail(e.m, e.sound, e.whole);
       e.m.doors?.update(e.m.body, e.m.paint, e.m.detail === "whole");
       this.shadeUnder(e, e.v.kind);
     }

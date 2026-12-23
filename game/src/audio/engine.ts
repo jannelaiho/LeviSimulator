@@ -139,6 +139,10 @@ const REST_AFTER_S = 4;
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export { clamp01 };
 
+const ECHO = { out: [2.2, 2.6], small: [0.6, 3.2], room: [1.0, 3], hall: [1.7, 2.6] } as const;
+type Space = keyof typeof ECHO;
+const SPACES = Object.keys(ECHO) as Space[];
+
 export class Engine {
   readonly master: GainNode;
   readonly music: GainNode;
@@ -166,8 +170,9 @@ export class Engine {
   private offSince = NaN;
   /** The sound has been off long enough to have faded out. */
   resting = false;
-  private space = "out";
-  private irs = new Map<string, AudioBuffer>();
+  private space: Space = "out";
+  private echoes = new Map<Space, ConvolverNode>();
+  private tailTimer: ReturnType<typeof setTimeout> | undefined;
   readonly white: AudioBuffer;
   readonly brown: AudioBuffer;
   private voices: number[] = [];
@@ -235,13 +240,12 @@ export class Engine {
     this.stage = bus(this.master);
     this.post = bus(this.master);
 
-    const conv = c.createConvolver();
-    conv.buffer = impulse(c, 2.2, 2.6);
-    this.irs.set("out", conv.buffer);
+    const conv = this.echo("out");
+    conv.connect(this.pre);
     this.conv = conv;
     this.reverbIn = c.createGain();
     this.convIn = c.createGain();
-    this.convIn.connect(conv).connect(this.pre);
+    this.convIn.connect(conv);
     this.reverbValve = new Valve(this.reverbIn, this.convIn, 0.1);
     this.musicSend = c.createGain();
     this.musicSend.gain.value = 0.05;
@@ -278,25 +282,40 @@ export class Engine {
     this.reverbValve.flow(!this.resting);
   }
 
-  setSpace(space: "out" | "small" | "room" | "hall"): void {
+  /** The echo of a place is slow to make (10 to 20 ms), so each is made once and kept. */
+  private echo(space: Space): ConvolverNode {
+    let conv = this.echoes.get(space);
+    if (!conv) {
+      const [seconds, decay] = ECHO[space];
+      conv = this.ctx.createConvolver();
+      conv.buffer = impulse(this.ctx, seconds, decay, space === "small" || space === "room");
+      this.echoes.set(space, conv);
+    }
+    return conv;
+  }
+
+  /** Makes the echo of one more room size; false while some are left. */
+  prepareEcho(): boolean {
+    for (const space of SPACES) {
+      if (this.echoes.has(space)) continue;
+      this.echo(space);
+      break;
+    }
+    return this.echoes.size === SPACES.length;
+  }
+
+  setSpace(space: Space): void {
     if (space === this.space) return;
     this.space = space;
-    let ir = this.irs.get(space);
-    if (!ir) {
-      const [sec, decay] = space === "small" ? [0.6, 3.2] : space === "room" ? [1.0, 3] : [1.7, 2.6];
-      ir = impulse(this.ctx, sec, decay, space !== "hall");
-      this.irs.set(space, ir);
-    }
     const old = this.conv;
-    const conv = this.ctx.createConvolver();
-    conv.buffer = ir;
+    const conv = this.echo(space);
     this.convIn.disconnect(old);
-    this.convIn.connect(conv).connect(this.pre);
+    this.convIn.connect(conv);
+    conv.connect(this.pre);
     this.conv = conv;
-    setTimeout(() => {
-      try {
-        old.disconnect();
-      } catch {}
+    clearTimeout(this.tailTimer);
+    this.tailTimer = setTimeout(() => {
+      for (const e of this.echoes.values()) if (e !== this.conv) e.disconnect();
     }, 3000);
   }
 

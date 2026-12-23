@@ -120,6 +120,7 @@ const opt = {
   title: false,
   gfx: "",
   do: null,
+  print: null,
   dpr: "",
   size: "",
   freeze: false,
@@ -149,6 +150,7 @@ const WITH_VALUE = new Set([
   "settle",
   "seed",
   "do",
+  "print",
   "gfx",
   "dpr",
   "size",
@@ -160,7 +162,7 @@ const WITH_VALUE = new Set([
 const stops = [];
 let place = null;
 const steps = [];
-const STEPS = new Set(["do", "shot", "date", "time", "weather", "cam", "hide", "only", "crop"]);
+const STEPS = new Set(["do", "print", "shot", "date", "time", "weather", "cam", "hide", "only", "crop"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z-]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -190,7 +192,7 @@ if (!base || !outDir) {
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--print js]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
   );
   console.error("       --seed plays offline: no other players, and every answer of the server is a 502");
   process.exit(2);
@@ -493,8 +495,23 @@ async function setScene(page, { date, time, weather }) {
 }
 
 const WAIT = /^(wait|frames):(\d+)$/;
+const PRINT = /^print:/;
 
-async function runSteps(page, codes) {
+async function drawForPrint(page) {
+  const held = await page.evaluate(() => "__e2eDraw" in window && ((window.__e2eDraw = 1), true));
+  // where the game draws by itself, the first frame waited for may run before the game's own
+  if (!held) return frames(page, 2);
+  // an open menu or phone halves the game's frame rate, so one seeded frame may be skipped
+  if (!(await untilTrue(page, () => window.__e2eDraw === 0, null, 120000))) throw new Error("--print: no frame was drawn");
+}
+
+const evaluateStep = (page, code) =>
+  page.evaluate(async (c) => {
+    const result = new Function("L", `return (${c});`)(window.__levi);
+    return await (window.__seed ? window.__seed.during(result) : result);
+  }, code);
+
+async function runSteps(page, codes, stop) {
   const results = [];
   for (const code of codes) {
     const wait = WAIT.exec(code);
@@ -505,10 +522,13 @@ async function runSteps(page, codes) {
       else await frames(page, Math.round(n / SEED_STEP_MS));
       continue;
     }
-    const r = await page.evaluate(async (c) => {
-      const result = new Function("L", `return (${c});`)(window.__levi);
-      return await (window.__seed ? window.__seed.during(result) : result);
-    }, code);
+    if (PRINT.test(code)) {
+      await drawForPrint(page);
+      const value = await evaluateStep(page, code.replace(PRINT, ""));
+      console.log(JSON.stringify({ print: value ?? null, stop: stop.label }));
+      continue;
+    }
+    const r = await evaluateStep(page, code);
     if (r !== undefined && r !== null) results.push(r);
   }
   return results;
@@ -640,7 +660,7 @@ try {
   if (Number(opt.profile) > 0) await page.addInitScript(`(${watchHooks})(window)`);
   // without a limit software WebGL would draw the title screen without a pause, and the page would hear no click
   if (SEED !== null || opt.uncapped || (!opt.perf && !opt.roots)) await suppressDraws(page);
-  if (SEED !== null) await seedPage(page, SEED);
+  if (SEED !== null) await seedPage(page, SEED, { silent: !(opt.perf || opt.profile) });
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
   await page.goto(url);
@@ -678,9 +698,9 @@ try {
       watch.at(`${picture.shot ? `preparing picture ${picture.shot}` : "settling"} at ${stop.where}`);
       await setScene(page, picture);
       const codes = [...picture.do];
-      const instant = opt.freeze && picture.shot && SETTLE === 0 && codes.length > 0 && !WAIT.test(codes.at(-1));
+      const instant = opt.freeze && picture.shot && SETTLE === 0 && codes.length > 0 && !WAIT.test(codes.at(-1)) && !PRINT.test(codes.at(-1));
       const last = instant ? codes.pop() : null;
-      const done = await runSteps(page, codes);
+      const done = await runSteps(page, codes, stop);
       await frames(page, instant ? 2 : SETTLE);
       if (SEED !== null) await settleShade(page);
       const seen = await page.evaluate((tree) => {

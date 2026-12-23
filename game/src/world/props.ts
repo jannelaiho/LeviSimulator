@@ -5,6 +5,7 @@ import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { flameMaterial, flameQuad, tickFlames } from "./flame";
 import { type ArtSquare, artMaterial, artModel, artValue } from "../art/hooks";
 import { litSpruces } from "./litSpruces";
@@ -39,10 +40,10 @@ import { runLabel } from "./runLabels";
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
 import {
   carVariant,
-  keepParkedPart,
   N_CAR_STYLES,
   N_CAR_VARIANTS,
   paintForVariant,
+  parkedParts,
   placedWheelParts,
   ROLE_HEX,
   vehicleShape,
@@ -118,12 +119,20 @@ const STYLE_W = [0.17, 0.3, 0.5, 0.63, 0.73, 0.83, 0.94, 1];
 const STYLE_W_HOTEL = [0.12, 0.2, 0.28, 0.75, 0.87, 0.97, 0.99, 1];
 const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2bb673", "#ff4fa3", "#7b3fbf", "#ff8a00", "#14b8c8"];
 
+/** A copy whose triangles share their equal corners: the same picture in half the memory. */
+function sharedCorners(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const bare = new THREE.BufferGeometry();
+  for (const name of ["position", "normal"]) bare.setAttribute(name, g.getAttribute(name));
+  return mergeVertices(bare);
+}
+
 function shapeProto(kind: ShapeKind, variant = 1, detailed = false): Proto {
   const sh = vehicleShape(kind, variant, true);
-  const src = [...sh.parts, ...placedWheelParts(sh, 0)].filter((p) => detailed || keepParkedPart(p, BUDGET.on));
+  const all = [...sh.parts, ...placedWheelParts(sh, 0)];
+  const src = detailed ? all : parkedParts(all, BUDGET.on);
   const parts: Part[] = src.map((p) =>
     artValue("parkedPart", {
-      geo: p.geo.clone().rotateY(Math.PI),
+      geo: (BUDGET.on ? sharedCorners(p.geo) : p.geo.clone()).rotateY(Math.PI),
       color: p.role === "paint" ? PAINT : new THREE.Color(ROLE_HEX[p.role]),
       role: p.role,
     }),

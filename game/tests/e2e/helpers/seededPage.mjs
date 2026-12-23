@@ -1,23 +1,48 @@
+/** Gives the ids of three.js objects random numbers of their own: how many objects a build makes must not decide the others. A worker has no `randomForIds`. */
+export const separateIds = (script) =>
+  script.replace(/\bMath\.random\(\)(?=\s*\*\s*(?:0xffffffff|4294967295)\s*\|\s*0)/g, 'Math[Math.randomForIds ? "randomForIds" : "random"]()');
+
 // Runs in the page before any game code. Playwright sends it as source, so it may use nothing from this module's scope.
-export function installSeed(win, { seed, stepMs, date }) {
+export function installSeed(win, { seed, stepMs, date, silent = false }) {
   const nativeRaf = win.requestAnimationFrame.bind(win);
   const realNow = win.performance.now.bind(win.performance);
   const NativeDate = win.Date;
   const epoch = new NativeDate(date).getTime();
 
-  let state = 0;
-  const reseed = () => {
-    state = seed >>> 0;
+  const stream = () => {
+    let state = seed >>> 0;
+    return {
+      reseed() {
+        state = seed >>> 0;
+      },
+      next() {
+        state = (state + 0x6d2b79f5) | 0;
+        let t = Math.imul(state ^ (state >>> 15), state | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      },
+    };
   };
-  reseed();
+  const { reseed, next } = stream();
   // audio starts on the first touch and draws many random numbers, before or after a click rolls the player's look
   win.addEventListener("click", reseed, true);
-  win.Math.random = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), state | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  win.Math.random = next;
+  // never started again: two objects must not get the same id
+  const ids = stream();
+  let idsDrawn = false;
+  win.Math.randomForIds = () => {
+    idsDrawn = true;
+    return ids.next();
   };
+
+  // sounds load and end on the browser's own clock and draw from the same random numbers as smoke and sparks
+  if (silent) {
+    win.AudioContext = class {
+      constructor() {
+        throw new Error("a seeded picture has no sound");
+      }
+    };
+  }
 
   let clock = 0;
   let dateFrom = null;
@@ -117,6 +142,7 @@ export function installSeed(win, { seed, stepMs, date }) {
     skiers: seed >>> 0,
     realNow,
     reseed,
+    idsDrawn: () => idsDrawn,
     run,
     pause,
     // frames run only while the promise is pending

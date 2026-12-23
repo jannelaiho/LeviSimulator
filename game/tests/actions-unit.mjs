@@ -1,3 +1,4 @@
+import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
 
 const out = await build({
@@ -12,9 +13,8 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { ActionKeys, available, debugAction, PEOPLE, promptFor, registerAction, HOLD_S } = await import(
-  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
-);
+const code = `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`;
+const { ActionKeys, available, debugAction, PEOPLE, promptFor, registerAction, HOLD_S } = await import(code);
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -44,6 +44,12 @@ const q = registerAction({
   run: () => void log.push("Q"),
 });
 const keys = new ActionKeys([]);
+/** A punch ends the pause after another action, so the next check starts afresh. */
+const punch = () => {
+  state.brawl = { swing: {} };
+  available("E", state);
+  state.brawl = undefined;
+};
 
 try {
   ok(
@@ -287,12 +293,14 @@ try {
       log.length = 0;
     };
     const tapped = () => {
+      punch();
       promptFor("E", state, ++now);
       keys.press("E", state, ++now);
       keys.release("E", state);
       return log.at(-1);
     };
     const held = () => {
+      punch();
       promptFor("E", state, ++now);
       keys.press("E", state, ++now);
       keys.tick(state, now + HOLD_S + 0.1);
@@ -353,6 +361,7 @@ try {
       offer("vehicle", 800, { label: () => "Steal the car anyway", kind: () => "theft", at: () => ({ x: 0, z: -2.5, r: 2 }), ...brush });
       ok(tapped() === "vehicle", `at a car door with a friend at your side, E is the car (${log.at(-1)})`);
       ok(held() === "give", `and Hold E gives, also when the car is snowy (${log.at(-1)})`);
+      punch();
       ok(/Hold E<\/b>: give/.test(promptFor("E", state, ++now)), "and the prompt says so");
       offer("talk", 650, { at: () => ({ x: 0.6, z: -0.6 }) });
       ok(held() === "give", `a passer-by nearer than the friend does not change that (${log.at(-1)})`);
@@ -373,6 +382,7 @@ try {
       offer("give", 648, { yields: true, at: () => spot.friend });
       offer("vehicle", 800, { label: () => "Steal the car anyway", kind: () => "theft", at: () => spot.car, ...brush });
       const turn = (to) => {
+        punch();
         Object.assign(spot, to);
         const seen = new Set();
         for (let t = 0; t < 0.6; t += 0.05) seen.add(promptFor("E", state, (now += 0.05)));
@@ -420,6 +430,164 @@ try {
       clear();
     }
   }
+
+  {
+    const realNow = performance.now;
+    let ms = 1e6;
+    performance.now = () => ms;
+    let there = true;
+    const offers = [];
+    const offer = (id, priority, more) => offers.push(registerAction({ id, priority, label: () => id, run: () => void log.push(id), ...more }));
+    const tap = () => {
+      log.length = 0;
+      keys.press("E", state);
+      keys.release("E", state);
+      return log.join();
+    };
+    const wait = (seconds) => (ms += seconds * 1000);
+    try {
+      state.interior = null;
+      state.player.x = state.player.z = 0;
+      wait(60);
+      state.player.x = 10;
+      offer("crime", 670, { afterPause: true });
+      ok(tap() === "crime" && tap() === "crime", "a crime is on offer when nothing else has used the button, and does not hold back the next");
+      offer("parcels", 740, { label: () => (there ? "parcels" : null), run: () => ((there = false), void log.push("parcels")) });
+      ok(tap() === "parcels", "a friendly action runs");
+      wait(0.3);
+      ok(!promptFor("E", state).includes("crime"), "the prompt does not turn into the crime");
+      ok(tap() !== "crime", "a second tap is not the crime");
+      state.player.x += 2;
+      wait(1.4);
+      ok(tap() !== "crime", "nor is a tap before the pause is over, though the player has walked on");
+      wait(1.4);
+      ok(tap() !== "crime", "and every tap starts the pause again");
+      wait(1.6);
+      ok(tap() === "crime", "after the pause the crime is back");
+      there = true;
+      tap();
+      wait(30);
+      ok(tap() !== "crime", "a player who has not moved since is not offered the crime");
+      state.player.z += 0.6;
+      wait(1.6);
+      ok(tap() === "crime", "one step later it is back");
+
+      there = true;
+      log.length = 0;
+      keys.press("E", state);
+      for (let i = 0; i < 20; i++) {
+        state.player.x += 0.2;
+        wait(0.1);
+        keys.tick(state);
+      }
+      ok(log.join() === "parcels" && !promptFor("E", state).includes("crime"), "a thumb resting on the button after the action is not offered the crime");
+      keys.release("E", state);
+      wait(0.1);
+      ok(tap() !== "crime", "nor is the tap after it lifts");
+      wait(1.6);
+
+      let working = true;
+      offer("work", 740, { label: () => (working ? "work" : null), holdLabel: () => (working ? "work" : null), hold: () => void log.push("hold") });
+      keys.press("E", state);
+      wait(HOLD_S + 0.1);
+      keys.tick(state);
+      state.player.x += 3;
+      wait(5);
+      keys.tick(state);
+      available("E", state);
+      working = false;
+      keys.release("E", state);
+      ok(tap() !== "crime", "a tap right after a long hold is not the crime");
+      wait(1.6);
+      ok(tap() === "crime", "and the crime is back after the pause");
+
+      const friendly = (more) =>
+        offer("friendly", 760, { label: () => (there ? "friendly" : null), run: () => ((there = false), void log.push("friendly")), ...more });
+      const doFriendly = () => {
+        there = true;
+        tap();
+        wait(0.3);
+      };
+      const rest = () => {
+        state.player.x += 2;
+        wait(2);
+      };
+      friendly();
+      offer("vehicle", 800, { label: () => (there ? null : "vehicle"), kind: () => parked });
+      let parked = "theft";
+      doFriendly();
+      ok(tap() !== "vehicle", "stealing a vehicle waits after a friendly action, by its kind");
+      rest();
+      ok(tap() === "vehicle", "and is back after the pause");
+      doFriendly();
+      parked = null;
+      ok(tap() === "vehicle", "your own vehicle does not wait");
+      parked = "taxi";
+      doFriendly();
+      ok(tap() === "vehicle", "nor does a taxi");
+      parked = "theft";
+      rest();
+      doFriendly();
+      state.brawl = { heat: 30 };
+      ok(tap() === "vehicle", "nor does a theft with the police after the player");
+      state.brawl = undefined;
+      rest();
+      tap();
+      ok(tap() === "vehicle", "and a theft does not hold back the next");
+      const hidden = registerAction({ id: "vehicle", priority: 1, label: () => null, run: () => false });
+      ok(tap() !== "crime", "but picking a pocket waits after it");
+      hidden();
+      offer("vehicle", 800, { label: () => (there ? null : "vehicle"), kind: () => parked });
+      parked = "theft";
+      rest();
+      state.player.mode = "drive";
+      doFriendly();
+      state.player.mode = "walk";
+      ok(tap() === "vehicle", "nor does a theft on getting out of another vehicle");
+      rest();
+      friendly({ kind: () => "skisOff" });
+      doFriendly();
+      ok(!available("E", state).some(({ a }) => a.id === "crime"), "picking a pocket waits after taking the skis off");
+      ok(tap() === "vehicle", "but a theft does not");
+      friendly();
+      rest();
+      doFriendly();
+      friendly({ kind: () => "skisOff" });
+      doFriendly();
+      ok(tap() === "vehicle", "nor when the pause of an earlier action was still running");
+      friendly();
+      parked = null;
+      offers.pop();
+      const nothing = registerAction({ id: "vehicle", priority: 1, label: () => null, run: () => false });
+      rest();
+      doFriendly();
+      ok(tap() !== "crime", "robbing waits after a friendly action");
+      punch();
+      ok(tap() === "crime", "but not once the player has thrown a punch");
+      state.brawl = { swing: {} };
+      available("E", state);
+      doFriendly();
+      ok(tap() !== "crime", "a friendly action during the punch makes it wait again");
+      state.brawl = undefined;
+      nothing();
+    } finally {
+      for (const off of offers) off();
+      performance.now = realNow;
+    }
+  }
+
+  installBrowserStubs();
+  globalThis.document.documentElement = { classList: { add: noop } };
+  globalThis.location = { search: "?touch" };
+  globalThis.screen = { width: 844, height: 390 };
+  const touch = await import(`${code}#touch`);
+  let car = null;
+  touch.registerAction({ id: "parcels", priority: 740, label: () => (car ? null : "parcels"), run: () => void (car = "car") });
+  touch.registerAction({ id: "vehicle", priority: 800, label: () => car, kind: () => "theft", run: noop });
+  const thumb = new touch.ActionKeys([]);
+  thumb.press("E", state);
+  thumb.release("E", state);
+  ok(touch.available("E", state)[0]?.label === "car", "on touch stealing a vehicle does not wait: it asks for a held button");
 } finally {
   e();
   q();

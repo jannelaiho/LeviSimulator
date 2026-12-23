@@ -32,7 +32,19 @@ import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { copyCursor, RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
-import { CORNER_BRAKE, Fleet, hourTraffic, junctionWeight, nextCorner, LOOK_STEP_M, PULL_AWAY, type Corner, type FleetEnv, type Slot } from "./trafficFleet";
+import {
+  CORNER_BRAKE,
+  Fleet,
+  hourTraffic,
+  junctionWeight,
+  nextCorner,
+  LOOK_STEP_M,
+  PULL_AWAY,
+  type Corner,
+  type FleetEnv,
+  type Near,
+  type Slot,
+} from "./trafficFleet";
 import { trafficCrowdAt, trafficSpeedAt, wxCrowd } from "../weather/runtime";
 import { wx } from "../weather/state";
 import { TIME_SCALE } from "../sim/state";
@@ -453,11 +465,13 @@ export class Vehicles {
   }
 
   activeTrafficCars(out: NpcTrafficCar[] = []): NpcTrafficCar[] {
-    out.length = 0;
-    for (const car of this.list) if (car.active) out.push(car);
-    for (const car of this.groomers) if (car.active) out.push(car);
-    if (this.police) out.push(this.police);
-    for (const car of this.props) if (car.active) out.push(car);
+    // cut only at the end: a list emptied first gives its memory back, and needs new memory in every frame
+    let n = 0;
+    for (const car of this.list) if (car.active) out[n++] = car;
+    for (const car of this.groomers) if (car.active) out[n++] = car;
+    if (this.police) out[n++] = this.police;
+    for (const car of this.props) if (car.active) out[n++] = car;
+    out.length = n;
     return out;
   }
 
@@ -504,6 +518,7 @@ export class Vehicles {
   readonly warned: number[] = [];
   private fleet: Fleet | null = null;
   private fleetT = 0;
+  private readonly nearPlayer: Near = { x: 0, z: 0, reach: SPAWN_R };
   private readonly lookRng = new Rng(1);
   private readonly typeCount = [0, 0, 0, 0, 0, 0, 0];
   private readonly fleetEnv: FleetEnv = {
@@ -1135,7 +1150,9 @@ export class Vehicles {
   private updateShared(c: Ctx, t: number): void {
     const f = (this.fleet ??= new Fleet(this.net, this.snowNet, FLEET_SEED));
     this.fleetT = t;
-    f.tick(t, this.fleetEnv, this.endTrip);
+    this.nearPlayer.x = c.px;
+    this.nearPlayer.z = c.pz;
+    f.tick(t, this.fleetEnv, this.endTrip, this.nearPlayer);
     const tc = this.typeCount;
     tc.fill(0);
     let free: Vehicle | null = null;

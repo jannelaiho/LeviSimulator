@@ -84,7 +84,7 @@ The rules agents break most often:
 - **Minimal HUD.** No new panels, toasts, chat clutter or Help rows without the owner's say-so; reuse the prompt line (standing prompts show a few seconds and fade).
 - **Effects are realistic,** not cartoonish: the humour is in what happens.
 - **Touch is a first-class input.** Anything reachable by key needs a touch route; touch buttons step aside when a menu or the phone is open.
-- **Picture every change to looks** before the review: `node tests/e2e/look-pairs.mjs /tmp/pairs` from `game/` (4 minutes, before and
+- **Picture every change to looks** before the review: `node tests/e2e/look-pairs.mjs /tmp/pairs` from `game/` (about 4.5 minutes, before and
   after in both styles). Look at every row and put both sheets in the pull request (docs/agent-pull-requests.md).
 - **Low graphics is a real tier.** Say what a visual change costs there (triangles, draw calls, texture memory).
 

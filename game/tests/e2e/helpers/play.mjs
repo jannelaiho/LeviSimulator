@@ -571,6 +571,117 @@ export async function counter(page) {
   return ids.map((id, i) => ({ id, label: labels[i], sub: subs[i], off: off[i] }));
 }
 
+// Runs in the page: the free seats of the room, or the free places to sit outdoors, nearest to `from` first.
+function freeSeats({ type, near }) {
+  const L = window.__levi;
+  const room = L.state.interior;
+  const from = near ?? room ?? L.state.player;
+  const far = (s) => Math.hypot(s.x - from.x, s.z - from.z);
+  if (room) {
+    const { seatsTaken, playerSeats } = L.interiors.life;
+    return L.interiors
+      .layout(room.id)
+      .seats.map(({ x, z, yaw, type }, i) => ({ i, x, z, yaw, type }))
+      .filter((s) => s.type !== "bed" && (!type || s.type === type) && !seatsTaken.has(s.i) && !playerSeats.has(s.i))
+      .sort((a, b) => far(a) - far(b));
+  }
+  const { seatsNear, slotsOf, slotAt, slotHeight, sittable, npcSeated } = window.__seats;
+  const found = [];
+  for (const seat of seatsNear(from.x, from.z, 250)) {
+    for (let i = 0; i < slotsOf(seat); i++) {
+      const { x, z } = slotAt(seat, i);
+      const key = `${seat.key}:${i}`;
+      if (!npcSeated(key) && sittable(slotHeight(seat, L.world.heightAt(x, z))))
+        found.push({ key, x, z, yaw: seat.yaw, type: seat.key.startsWith("y:hotTubs:") ? "hotTub" : "bench" });
+    }
+  }
+  for (const c of L.crime.spots.weapons) {
+    if (c.w === "chair" && !(L.state.crime?.taken[c.key] > L.state.time) && !npcSeated(c.key))
+      found.push({ key: c.key, x: c.x, z: c.z, yaw: c.yaw, type: "chair" });
+  }
+  return found.filter((s) => !type || s.type === type).sort((a, b) => far(a) - far(b));
+}
+
+// Runs in the page: whether a press of E would now sit the player on this very seat.
+function seatOffered({ i, key }) {
+  const L = window.__levi;
+  const { offered } = window.__leviAction();
+  if (key !== undefined) return !!offered?.startsWith("sit:") && window.__sit.find(L.state)?.key === key;
+  const t = L.interiors.focus?.room === L.state.interior?.id ? L.interiors.focus.t : null;
+  if (t?.kind !== "seat" || t.i !== i || t.budge) return false;
+  if (offered !== "barfight:chair") return offered === "interior";
+  return !L.interiors.fight.fighting && L.interiors.bar.prompt(L.state) === null;
+}
+
+const seated = () => (window.__levi.state.interior?.seat ?? -1) >= 0 || !!window.__levi.state.player.bench;
+
+/**
+ * Walks to the nearest free seat (to `near` as { x, z }, else to the player), turns to it, waits until E offers it and
+ * presses E. `type` indoors is "chair", "stool", "bench" or "sofa" (a bed is `point(page, "bed")`); outdoors "bench"
+ * (any fixed seat), "chair" (a café's) or "hotTub". Returns { type, x, z, yaw } with `i`, the seat's number in the room,
+ * or `key` outdoors. Throws with where the player stood and what E offered at each seat tried.
+ */
+export async function sit(page, { type = null, near = null, tries = 4 } = {}) {
+  await ready(page);
+  await closeWheel(page);
+  if (await page.evaluate(seated)) throw new Error("sit: the player is sitting already; stand(page) first");
+  await wearSkis(page, false);
+  const found = await page.evaluate(freeSeats, { type, near });
+  const tried = [];
+  for (const seat of found.slice(0, tries)) {
+    // the side the sitter faces: the other one is often a backrest or a wall
+    const front = { x: seat.x - Math.sin(seat.yaw) * 0.7, z: seat.z - Math.cos(seat.yaw) * 0.7 };
+    const here = await place(page);
+    if (!(await inside(page)) && Math.hypot(here.x - seat.x, here.z - seat.z) > 60) await goNear(page, seat);
+    let offered = false;
+    let short = "";
+    for (const [goal, stop] of [
+      [front, 0.35],
+      [seat, 0.6],
+    ]) {
+      // a seat sits in its own furniture: from as near as one gets, E may still reach it
+      await walk(page, goal, { stop, run: false, max: 40 }).catch((e) => {
+        short = ` (${e.message})`;
+      });
+      await face(page, seat);
+      offered = await until(page, seatOffered, seat, 1000);
+      if (!offered) {
+        // indoors the player turns only by walking, so a short step towards it
+        await page.keyboard.press("KeyW", { delay: 80 });
+        offered = await until(page, seatOffered, seat, 1000);
+      }
+      if (offered) break;
+    }
+    if (offered) {
+      await page.keyboard.press("KeyE", { delay: 90 });
+      const down = ({ i, key }) => (key === undefined ? window.__levi.state.interior?.seat === i : window.__levi.state.player.bench?.key === key);
+      if (await until(page, down, seat, 3000)) {
+        await simWait(page, 1);
+        return seat;
+      }
+    }
+    const e = await page.evaluate(() => `${window.__leviAction().offered ?? "nothing"} ("${window.__leviPromptAll()}")`);
+    tried.push(`${seat.type} at ${seat.x.toFixed(1)}, ${seat.z.toFixed(1)}: from ${at(await place(page))} E offered ${e}${short}`);
+  }
+  throw new Error(`sit: ${tried.length ? `could not sit down; ${tried.join("; ")}` : `no free ${type ?? "seat"} here`}`);
+}
+
+/** Gets up from a seat with E, or with W where E is busy with something else in reach. */
+export async function stand(page) {
+  await ready(page);
+  await closeWheel(page);
+  if (!(await page.evaluate(seated))) throw new Error("stand: the player is not sitting");
+  const byE = await page.evaluate(() => {
+    const L = window.__levi;
+    const { offered } = window.__leviAction();
+    return L.state.interior ? offered === "interior" && L.interiors.focus?.t?.kind === "stand" : offered === "sit:stand";
+  });
+  await page.keyboard.press(byE ? "KeyE" : "KeyW", { delay: 90 });
+  if (!(await until(page, () => (window.__levi.state.interior?.seat ?? -1) < 0 && !window.__levi.state.player.bench, null, 3000)))
+    throw new Error(`stand: still sitting: ${await page.evaluate(() => window.__leviPromptAll())}`);
+  await simWait(page, 1);
+}
+
 // not "€15 + tips" (a bar shift) or "2 × €20" (selling pelts), which bring money in
 const PRICE = /^€[\d.,]+( · .*)?$/;
 

@@ -4,7 +4,7 @@
 //   [--style painted|kunta|today] ("today" is no style) [--dpr 2] the screen's pixel ratio (a MacBook has 2); each stop reports the ratio and size drawn, which the tier limits
 //   --at also takes "ski" (or "ski:<piste id>") and, as the last stop, "drive" (or "drive:<road name>"): measured while moving, with the metres covered in movedM
 //   --seed 1 draws the same scene every run (offline, standing stops only), so two builds differ only by their code; its frames are 1/60 s of game time each, and --seconds counts 60 of them
-//   Each stop lists under "shaders" those built during it, the thing that asked for each and the length of that frame; on a ski run that is a fault (exit 1), except for shadows and phones
+//   Each stop lists under "shaders" those built during it, the thing that asked for each and, once the measuring has begun, the length of that frame; on a ski run that is a fault (exit 1), except for shadows and phones
 //   --shaders leaves out the drawing, so that check works without a graphics card (frame times mean nothing then): --shaders --at ski --style kunta --seconds 45
 import fs from "node:fs";
 import os from "node:os";

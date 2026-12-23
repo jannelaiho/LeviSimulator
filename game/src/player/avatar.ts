@@ -13,11 +13,12 @@ import {
   BOARD_SKID_EDGE,
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
-  boardOnShoulder,
+  boardUnderArm,
   bootsOnly,
   boardPose,
   equipmentBoardYaw,
   equipmentPose,
+  freeHandBusy,
   gaitAir,
   gaitReset,
   gaitTrack,
@@ -246,8 +247,12 @@ export class Avatar {
     ht.heldTilt = 0;
     if (!fallen) {
       const hr = this.hands?.(t, mode, p.yaw, em != null || !!p.clm || !!p.pee || (p.climb ?? 0) > 0.05 || h.busk > 0 || h.throwAt >= 0);
-      if (hr != null) rate = Math.max(rate, hr);
+      if (hr != null) {
+        rate = Math.max(rate, hr);
+        freeHandBusy(t);
+      }
     }
+    if (em != null || h.busk > 0 || h.smoke || h.tool || p.pee || this.armsUsed) freeHandBusy(t);
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
     if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
     if (h.tool && !ht.held && !this.armsUsed && !p.pee) holdTool(t, h.tool);
@@ -424,7 +429,7 @@ export class Avatar {
     jumpPose(t, this.gt);
     rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
     if (st.hasSkis && !this.skisAway) {
-      if (this.board) boardOnShoulder(t);
+      if (this.board) boardUnderArm(t);
       else skisOnShoulder(t);
     }
     drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);

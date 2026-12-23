@@ -93,8 +93,9 @@ merge_check() {
   git update-ref -d "refs/ship-pr/$$/head"
   [ "$branch_head" = "$checked_head" ] && git merge-base --is-ancestor "$checked_main" "$newest_main" 2>/dev/null || checked_main= near=
   [ "$newest_main" != "$checked_main" ] || { near=--near; return 0; }
-  if [ -n "$near" ] && [ "$(git rev-list --count --first-parent "$full_main..$newest_main")" -gt 10 ]; then
-    near= checked_main=$full_main
+  if [ -n "$near" ]; then
+    landed=$(git rev-list --count --first-parent "$full_main..$newest_main") || landed=11
+    [ "$landed" -le 10 ] || near= checked_main=$full_main
   fi
   check_status=0
   node "${MERGE_CHECK_SCRIPT:-$(dirname "$0")/merge-check.mjs}" "$newest_main" "$branch_head" \

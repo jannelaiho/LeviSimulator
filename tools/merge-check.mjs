@@ -30,6 +30,7 @@ const SHOWN = 25;
 
 const importsOf = (text) =>
   [...text.replace(/^\s*(?:import|export) type [^;]*;/gm, "").matchAll(/(?:\bfrom|\bimport|\bURL)\s*\(?\s*["'`]([^"'`\n]+)["'`]/g)].map((m) => m[1]);
+const passedOnBy = (text) => [...text.matchAll(/^\s*export\s+(?:\*|\{[^}]*\})[^;"']*from\s*["']([^"'\n]+)["']/gm)].map((m) => m[1]);
 const quotedIn = (text) => [...text.matchAll(/["'`}]([\w@./-]+)["'`]/g)].map((m) => m[1]);
 const namesIn = (text) =>
   [...text.replace(/^\s*#.*$/gm, "").matchAll(/(?:\$\{?\w+\}?\/)?([\w.-]+(?:\/[\w.-]+)*\.(?:sh|mjs|py|yml|json|txt|md))\b/g)].map((m) => m[1]);
@@ -50,8 +51,8 @@ const TESTING = /^game\/tests\/(?!e2e\/)/;
 /**
  * The tests that depend on a file changed on both sides. `files` lists the merged tree and `read` returns the text of one.
  * `near` leaves out the unit tests that reach the two sides only by separate ways. It keeps those that reach a place where the
- * sides meet (a file both changed, or one that uses a file the other side changed), use both sides themselves, read whole
- * folders or were changed (or a helper of theirs was), and all of them when a side changed what all code depends on.
+ * sides meet (a file both changed, or one that uses a file the other side changed), use both sides themselves or through their
+ * helpers, read whole folders or were changed (or a helper of theirs was), and all of them when a side changed what all code depends on.
  */
 export function testsForBoth(files, read, ours, theirs, near = false) {
   const known = new Set([...files, ...ours, ...theirs]);
@@ -74,25 +75,34 @@ export function testsForBoth(files, read, ours, theirs, near = false) {
     }
     return cache.get(file);
   };
-  const reach = (test) => {
-    const seen = new Set([test]);
-    for (const f of seen) for (const next of uses(f)) seen.add(next);
+  const passedOn = new Map();
+  const follow = (seen, next) => {
+    for (const f of seen) for (const n of next(f)) seen.add(n);
     return seen;
   };
+  // An index file that only passes a file on does not hide who uses it.
+  const passes = (file) => {
+    if (!passedOn.has(file)) {
+      const names = present.has(file) && file.endsWith(".ts") ? passedOnBy(read(file)) : [];
+      passedOn.set(file, names.map((n) => resolve(file, n)).filter(Boolean));
+    }
+    return passedOn.get(file);
+  };
+  const usesThrough = (file) => follow(new Set(uses(file)), passes);
   const changed = [...ours, ...theirs];
   const all = !near || changed.some((f) => FOR_ALL_CODE.test(f));
-  const meeting = (side, other) => side.filter((f) => other.includes(f) || uses(f).some((u) => other.includes(u)));
+  const meeting = (side, other) => side.filter((f) => other.includes(f) || other.some((o) => usesThrough(f).has(o)));
   const meetings = all ? [] : [...meeting(ours, theirs), ...meeting(theirs, ours)];
   return files
     .filter((f) => UNIT.test(f) || TOOLS_TEST.test(f))
     .filter((test) => {
-      const seen = reach(test);
+      const seen = follow(new Set([test]), uses);
       const readsFolders = [...seen].some((f) => f.startsWith("game/tests/") && present.has(f) && read(f).includes("readdirSync"));
       const touched = (side, by = seen) => side.some((f) => by.has(f) || (readsFolders && GAME.test(f)));
       if (!touched(ours) || !touched(theirs)) return false;
       if (all || TOOLS_TEST.test(test) || meetings.some((f) => seen.has(f))) return true;
-      const own = new Set([test, ...uses(test)]);
-      return changed.some((f) => TESTING.test(f) && own.has(f)) || (touched(ours, own) && touched(theirs, own));
+      const own = follow(new Set([test]), (f) => (TESTING.test(f) ? usesThrough(f) : []));
+      return changed.some((f) => TESTING.test(f) && seen.has(f)) || (touched(ours, own) && touched(theirs, own));
     });
 }
 

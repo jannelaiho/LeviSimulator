@@ -122,6 +122,7 @@ ok((await watch()) === "0 filed" && calls().match(/-f title=/g).length === 2, "a
 rmSync(at("notype"));
 ok((await watch({ issues: [mine("open", "dddddddd")] })) === "0 quiet", "not while an earlier one is open");
 ok((await watch({ issues: others, second: [mine("closed", "aaaaaaaa")] })) === "0 quiet", "nor when a closed one, on a later page of the list, told of it");
+ok(!/since=/.test(calls()), "however long ago that was");
 ok((await watch({ issues: [mine("closed", "dddddddd")] })) === "0 filed", "a closed one about something else changes nothing");
 ok((await watch({ key: "wrong" })) === "1 quiet" && (await watch({ down: true })) === "1 quiet", "a refused key or a GitHub that does not answer is a failure");
 answer = { t: Date.now(), errors: [] };

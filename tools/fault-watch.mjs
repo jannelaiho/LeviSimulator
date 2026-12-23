@@ -83,10 +83,10 @@ async function main(args) {
   const gh = (...a) => JSON.parse(execFileSync("gh", ["api", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
   let known = new Set();
   if (file) {
-    const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+    // Every earlier issue, however old: a fault that skips the one day the server keeps longest looks new again.
     const mine = [];
     for (let page = 1; ; page++) {
-      const list = gh(`repos/${repo}/issues?state=all&creator=app%2Fgithub-actions&since=${since}&per_page=100&page=${page}`);
+      const list = gh(`repos/${repo}/issues?state=all&creator=app%2Fgithub-actions&per_page=100&page=${page}`);
       mine.push(...list.filter((i) => i.body?.startsWith(MARKER)));
       if (list.length < 100) break;
     }

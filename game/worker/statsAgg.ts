@@ -198,7 +198,7 @@ export interface ErrTotals {
 }
 
 export interface ErrSummary {
-  /** the most common faults, then every other one in `now`, so that each can be looked up */
+  /** every fault of the week, so that each can be looked up by its number, and the most common of what was caught */
   top: (ErrRow & { h: string; today: number; first: string })[];
   releases: Record<string, ErrTotals>;
   /** faults of the last day, over every row, not only the ones in `top` */
@@ -242,5 +242,5 @@ export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, s
   }
   const sorted = [...all.values()].sort((x, y) => Number(x.k === "caught") - Number(y.k === "caught") || y.n - x.n);
   const now = sorted.filter((a) => lately.has(a.h)).map(({ h, k, first }) => ({ h, k, lately: lately.get(h)!, first }));
-  return { now, top: sorted.filter((a, i) => i < top || lately.has(a.h)), releases, hardToday };
+  return { now, top: sorted.filter((a, i) => i < top || a.k !== "caught"), releases, hardToday };
 }

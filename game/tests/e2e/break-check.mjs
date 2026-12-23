@@ -153,12 +153,12 @@ async function breakOnce(name, { kind, set, act, play, draws, wait = 25_000 }) {
     }
     const found = () => reports.find((r) => r.k === kind);
     for (const end = Date.now() + wait; Date.now() < end && !found(); ) await sleep(500);
-    const lines = reports.map((r) => `    ${r.k} ${r.b ?? RELEASE} ${r.m}${r.p ? ` at ${r.p}` : ""}`);
+    const lines = reports.map((r) => `    ${r.k} ${r.b ?? "(no release)"} ${r.m}${r.p ? ` at ${r.p}` : ""}`);
     let fault = "";
     if (!hits()) fault = "the breakage did not apply";
     else if (kind === null && reports.length) fault = "reported although nothing was broken";
     else if (kind !== null && !found()) fault = `no "${kind}" report`;
-    else if (reports.some((r) => r.b && r.b !== RELEASE)) fault = "a report does not name the release";
+    else if (reports.some((r) => r.b !== RELEASE)) fault = "a report does not name the release";
     else if (reports.some((r) => /Matti|Meikalainen/.test(r.m))) fault = "a player's text is in a report";
     return { name, kind, fault, lines };
   } catch (e) {

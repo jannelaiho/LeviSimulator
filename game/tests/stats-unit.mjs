@@ -223,8 +223,15 @@ const { top, releases, hardToday, now } = mergeErrDays(
   2,
 );
 ok(
-  top.length === 3 && top[0].h === "cccccccc" && top[1].h === "aaaaaaaa" && top[1].n === 7 && top[1].today === 2 && top[1].b.b1 === 5 && top[1].b.b2 === 2,
-  "top errors merge days, count today, sort by total and put what the game carried on from last",
+  top.length === 3 &&
+    top[2].h === "bbbbbbbb" &&
+    top[0].h === "cccccccc" &&
+    top[1].h === "aaaaaaaa" &&
+    top[1].n === 7 &&
+    top[1].today === 2 &&
+    top[1].b.b1 === 5 &&
+    top[1].b.b2 === 2,
+  "errors merge days, count today, sort by total and list every fault of the week, also below the top, but not more of what was caught",
 );
 ok(
   now

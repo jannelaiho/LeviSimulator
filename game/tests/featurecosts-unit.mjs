@@ -57,7 +57,27 @@ const { FeatureHost, defineFeature } = await import("data:text/javascript;base64
     renderer.render(2);
   }
   const { profile } = await session.post("Profiler.stop");
+
+  let kept;
+  const painter = {
+    render() {
+      for (let i = 0; i < 200; i++) kept = [i, { i }];
+    },
+  };
+  __nameHooks(painter);
+  const compose = () => painter.render();
+  for (let i = 0; i < 20_000; i++) compose();
+  await session.post("Profiler.start");
+  const everything = { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true };
+  await session.post("HeapProfiler.startSampling", everything);
+  for (let i = 0; i < 2000; i++) compose();
+  const heap = (await session.post("HeapProfiler.stopSampling")).profile.head;
+  const { profile: painting } = await session.post("Profiler.stop");
   session.disconnect();
+  assert.ok(kept);
+  const bytes = featureCosts({ profile: painting, heap, frames: 1 });
+  assert.ok(bytes.drawing.kbPerFrame > 0.9 * bytes.all.kbPerFrame, "the drawing keeps its bytes once the engine has optimised its caller");
+
   assert.deepEqual(seen, [info, info, info], "a named hook still gets the frame");
   assert.equal(renderer.drawn, 6, "the renderer still draws, as itself");
   const costs = featureCosts({ profile, frames: 3 });

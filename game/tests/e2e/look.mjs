@@ -615,7 +615,8 @@ let failed = false;
 let page;
 try {
   // a seeded page lives on a fixed day in January
-  const date = scene.date || (opt.live && SEED !== null ? new Date().toLocaleDateString("sv", { timeZone: "Europe/Helsinki" }) : "");
+  const date =
+    scene.date || (opt.live && SEED !== null && !/(^|[?&])date=/.test(opt.query) ? new Date().toLocaleDateString("sv", { timeZone: "Europe/Helsinki" }) : "");
   const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${date ? `&date=${encodeURIComponent(date)}` : ""}${debugQuery(opt.query)}`;
   const url = `${base.replace(/\/$/, "")}/?debug${query}${opt.live ? "" : neutralQuery(query)}`;
   if (opt.title) {

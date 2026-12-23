@@ -92,9 +92,10 @@ export async function warmCloseUps(page) {
  * A picture read from the game's canvas, for when `page.screenshot` times out (two players at a large size in a cloud session).
  * No HUD: only the scene. `offset` ([dx, dy, dz] from `at`, the player without it) looks from another side; without it the game
  * camera is used. `when` runs in the page and the frame is drawn in the same task it first returns true, to catch a punch landing.
- * Returns the file, or null when `when` did not come true in `timeout` ms.
+ * Returns the file. Throws when `when` did not come true in `timeout` ms.
  */
 export async function canvasShot(page, label, { at = null, offset = null, fov = 45, when = null, timeout = 15000 } = {}) {
+  if (at && !offset) throw new Error("canvasShot: `at` needs an `offset` to look at it from");
   const url = await page.evaluate(`new Promise((resolve, reject) => {
     const draw = ${drawView};
     const when = ${when ?? "null"};
@@ -110,7 +111,7 @@ export async function canvasShot(page, label, { at = null, offset = null, fov = 
     };
     tick();
   })`);
-  if (!url) return null;
+  if (!url) throw new Error(`canvasShot "${label}": \`when\` did not come true in ${timeout} ms`);
   const file = shotFile(label).replace(/png$/, "jpg");
   fs.writeFileSync(file, url.slice(url.indexOf(",") + 1), "base64");
   return file;

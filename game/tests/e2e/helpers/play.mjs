@@ -241,12 +241,13 @@ export async function face(page, { x, z }) {
 const THINGS = {
   cash: { action: "things:atm", spots: "machine", name: "^Rahaa ATM" },
   vend: { action: "things:vend", spots: "machine", name: "^(?!Rahaa ATM)" },
-  board: { action: "things:board", spots: "board", name: "" },
+  // notice boards have no spot of their own, so only the maps are found
+  board: { action: "things:board", spots: "board", name: "^(Slope map|Ski trail map)" },
   busk: { action: "crime:busk", spots: null, name: "" },
 };
 
 /**
- * Stands the player in front of a cash machine ("cash"), a vending machine ("vend"), a notice board or map ("board") or a
+ * Stands the player in front of a cash machine ("cash"), a vending machine ("vend"), a slope or trail map ("board") or a
  * busking spot ("busk"), facing it, until E offers it. The nearest one to `near` (else to the player) comes first.
  * Returns { x, z } of the thing. Throws with where the player stood and what the game offered at each one tried.
  */

@@ -73,10 +73,17 @@ export default defineFeature("setups", {
         if (ok) phone.revealSheet();
         return ok || "offline or post prompts are switched off";
       },
-      post(caption = ""): Result {
+      async post(caption = ""): Promise<Result> {
         const offered = setup.postSheet(caption);
-        if (offered === true) document.querySelector<HTMLButtonElement>(".fg-sheet [data-a=post]")!.click();
-        return offered;
+        if (offered !== true) return offered;
+        const sheet = document.querySelector(".fg-sheet")!;
+        sheet.querySelector<HTMLButtonElement>("[data-a=post]")!.click();
+        for (let i = 0; i < 100 && sheet.classList.contains("show"); i++) {
+          const refused = sheet.querySelector(".st.bad")?.textContent;
+          if (refused) return refused;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        return sheet.classList.contains("show") ? "the server did not answer in 10 s" : true;
       },
       gun(id: GunId = "rifle", draw = true): Result {
         if (!GUN_IDS.includes(id)) return `unknown gun ${id}`;

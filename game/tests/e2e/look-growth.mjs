@@ -5,7 +5,7 @@
 import { parseArgs } from "node:util";
 import { chromium, devices } from "playwright";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
-import { GPU_ARGS, leaveAirport, neutralQuery, realErrors, resumeGame, seedCharacter, SLACK, SOFTWARE, suppressDraws, waitTitle, watchErrors } from "./lib.mjs";
+import { GPU_ARGS, leaveAirport, neutralQuery, realErrors, resumeGame, seedCharacter, SLACK, SOFTWARE, suppressDraws, until, waitTitle, watchErrors } from "./lib.mjs";
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -115,23 +115,32 @@ async function measure(page, cdp, label) {
 const PLACES = ["square", "frontslope", "summit", "village road", "bar", "restaurant", "phone"];
 
 async function visit(page, place) {
-  await page.evaluate(async (place) => {
+  await page.evaluate(() => {
     const L = window.__levi;
     L.phone.close();
     if (L.state.interior) L.commands.push({ type: "leave" });
+  });
+  // a command runs on the next step of the game
+  if (!(await until(page, () => !window.__levi.state.interior, null, 10000))) throw new Error(`visit ${place}: still indoors`);
+  const failed = await page.evaluate(async (place) => {
+    const L = window.__levi;
     const f = L.world.features;
-    if (place === "phone") return void ["home", "feed", "guide", "tours", "achv"].forEach((app) => L.phone.open(app));
-    const venue = f.venues.find((v) => v.kind === place && v.door);
-    if (venue) return void (await L.setup.interior(venue.id));
+    if (place === "phone") {
+      for (const app of ["home", "feed", "guide", "tours", "achv"]) L.phone.open(app);
+      return L.phone.isOpen ? null : "the phone would not open";
+    }
+    if (place === "bar" || place === "restaurant") {
+      const venue = f.venues.find((v) => v.kind === place && v.door);
+      const entered = venue ? await L.setup.interior(venue.id) : `no ${place} in this world`;
+      return entered === true ? null : entered;
+    }
     const spawn = f.spawns.find((s) => s.id === place);
     const road = f.roads.filter((r) => r.name).sort((a, b) => b.points.length - a.points.length)[0];
-    const [x, z] = spawn
-      ? [spawn.x, spawn.z]
-      : place === "square"
-        ? [L.world.square?.[0] ?? 0, L.world.square?.[1] ?? 0]
-        : road.points[road.points.length >> 1];
+    const [x, z] = spawn ? [spawn.x, spawn.z] : place === "square" ? L.world.stats.square : road.points[road.points.length >> 1];
     L.commands.push({ type: "teleport", x, z });
+    return null;
   }, place);
+  if (failed) throw new Error(`visit ${place}: ${failed}`);
   // frames are drawn only on request, and textures arrive with the first draws of a place
   for (let i = 0; i < 4; i++) {
     await page.evaluate(() => (window.__e2eDraw = 1));

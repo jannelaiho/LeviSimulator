@@ -30,6 +30,7 @@ import { drawnWhole, RemoteCars, viewZoom } from "./remoteCars";
 import { quality } from "../render/quality";
 import { propsRegistry, type Takeable } from "../world/props";
 import { calmMotion, swayOn } from "../comfort/motion";
+import { flashBeacons } from "./beacons";
 import { horn, siren, stealSound } from "./audio";
 import { wantedOf } from "../sim/wanted";
 import { Cockpit, cabinOf } from "./cockpit";
@@ -212,6 +213,7 @@ export class DriveSystem {
   private boom = new ChaseBoom();
   private sirenT = 0;
   private readonly nearCars: NpcCar[] = [];
+  private readonly blockCars: NpcCar[] = [];
   private bubbleT = 0;
   private dodgeT = 0;
   private time = 0;
@@ -938,7 +940,7 @@ export class DriveSystem {
         m.root.localToWorld(V3);
         this.puffs.blownOff(V3, v.vx, v.vz);
       }
-      for (const b of m.blue) b.color.setHex(isCur && Math.sin(time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
+      flashBeacons(m.blue, v.kind, isCur, time);
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       fitModelDetail(m, looksSound(m, v));
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
@@ -975,9 +977,7 @@ export class DriveSystem {
       this.shadeUnder(this.police, "police");
       vehicleAir.run("police", c.x, this.police.root.position.y, c.z, c.yaw, c.speed, false, dt);
       setModelLights(this.police, true, dark);
-      const on = Math.sin(time * (calmMotion() ? 3 : 14)) > 0;
-      this.police.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30);
-      this.police.blue[1].color.setHex(on ? 0x0a0f30 : 0x2a4cff);
+      flashBeacons(this.police.blue, "police", true, time);
       if (this.police.beam) {
         this.police.beam.visible = dark > 0.05;
         (this.police.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
@@ -1345,7 +1345,7 @@ export class DriveSystem {
     if (this.trafficHandled) return;
     const r = sp.wid / 2;
     const off = Math.max(0, sp.len / 2 - r);
-    for (const c of npcCars(this.d.npcs)) {
+    for (const c of npcCars(this.d.npcs, this.blockCars)) {
       const cdx = c.x - v.x,
         cdz = c.z - v.z;
       if (Math.abs(cdx) > 15 || Math.abs(cdz) > 15) continue;

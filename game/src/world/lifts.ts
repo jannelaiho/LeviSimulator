@@ -12,6 +12,7 @@ import { featureAnchor } from "../place/anchors.ts";
 import { artMaterial, artValue } from "../art/hooks";
 import { cableMesh } from "./cableLines";
 import { chairGeo, mergeParts, painted, TOW_LEAN, TOW_REELED_IN, TOW_ROPE, towGeo } from "./liftShapes";
+import type { StationCover } from "./stationCover";
 
 const STEP = 2;
 
@@ -539,6 +540,7 @@ export class Lifts {
   private heading = new THREE.Vector3();
   private one = new THREE.Vector3(1, 1, 1);
   private decks: number[] = [];
+  readonly covers: StationCover[] = [];
   private deckCells = new Map<number, number[]>();
 
   constructor(hf: Heightfield, f: WorldFeatures, glow: GlowMap, lights: LightSource[]) {
@@ -573,6 +575,17 @@ export class Lifts {
             z = centre[end * 3 + 1];
           decks[k] = stationGround(hf, x, z, d.x, d.z, shape);
           this.decks.push(x, z, d.x, d.z, shape.half, shape.width / 2, decks[k] + DECK_TOP);
+          this.covers.push({
+            x,
+            z,
+            dx: d.x,
+            dz: d.z,
+            half: shape.half,
+            side: shape.width / 2,
+            roof: decks[k] + shape.roof,
+            wheel: decks[k] + shape.low,
+            wheelR: shape.gap + 0.18,
+          });
           const reach = Math.hypot(shape.half, shape.width / 2) + DECK_SKIRT;
           const at = this.decks.length - 7;
           for (let cz = Math.floor((z - reach) / DECK_CELL); cz <= Math.floor((z + reach) / DECK_CELL); cz++)

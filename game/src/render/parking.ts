@@ -9,23 +9,32 @@ export class ParkingGroup extends THREE.Group {
       o.visible = true;
       if (!ud.parked) return;
       ud.parked = false;
-      swapRemoveAt(this.parked, this.parked.lastIndexOf(o));
+      this.unpark(o);
       this.children.push(o);
       o.matrixWorldNeedsUpdate = true;
       return;
     }
     o.visible = false;
     if (ud.parked || o.parent !== this) return;
-    if (!swapRemoveAt(this.children, this.children.indexOf(o))) return;
+    if (!swapRemove(this.children, o)) return;
     ud.parked = true;
+    ud.parkedAt = this.parked.length;
     this.parked.push(o);
+  }
+
+  private unpark(o: THREE.Object3D): void {
+    const last = this.parked.pop() as THREE.Object3D;
+    if (last === o) return;
+    const at: number = o.userData.parkedAt;
+    this.parked[at] = last;
+    last.userData.parkedAt = at;
   }
 
   override remove(...objects: THREE.Object3D[]): this {
     for (const o of objects)
       if (o.userData.parked && o.parent === this) {
         o.userData.parked = false;
-        swapRemoveAt(this.parked, this.parked.lastIndexOf(o));
+        this.unpark(o);
         this.children.push(o);
       }
     return super.remove(...objects);
@@ -68,9 +77,10 @@ export function setShown(o: THREE.Object3D, on: boolean): void {
   else o.visible = on;
 }
 
-function swapRemoveAt(list: THREE.Object3D[], i: number): boolean {
+function swapRemove(list: THREE.Object3D[], o: THREE.Object3D): boolean {
+  const i = list.indexOf(o);
   if (i < 0) return false;
   const last = list.pop() as THREE.Object3D;
-  if (i < list.length) list[i] = last;
+  if (last !== o) list[i] = last;
   return true;
 }

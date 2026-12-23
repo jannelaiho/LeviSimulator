@@ -119,6 +119,25 @@ ok(hit > N / 10 && same === N, `small-cell collision matches the big cells (${sa
   ok(gate.stale(cam, 1100) && !gate.stale(cam, 1103) && gate.stale(cam, 1103, 1), "view gate: far and key changes");
 }
 
+{
+  const group = new ParkingGroup();
+  const things = Array.from({ length: 12 }, () => new THREE.Object3D());
+  group.add(...things);
+  let lost = 0;
+  for (let i = 0; i < 5000; i++) {
+    const o = things[Math.floor(rnd() * things.length)];
+    if (o.parent !== group) group.add(o);
+    else if (rnd() < 0.05) group.remove(o);
+    else group.show(o, rnd() < 0.5);
+    for (const t of things) {
+      const drawn = group.children.filter((c) => c === t).length,
+        parked = group.parked.filter((c) => c === t).length;
+      if (drawn + parked !== (t.parent === group ? 1 : 0)) lost++;
+    }
+  }
+  ok(!lost && group.children.length + group.parked.length > 0, "shown, hidden and removed in any order, each thing is in one list only");
+}
+
 if (failed) {
   console.log(`${failed} failed`);
   process.exit(1);

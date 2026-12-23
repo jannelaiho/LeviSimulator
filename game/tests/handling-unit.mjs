@@ -1,0 +1,107 @@
+import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
+installStorageStub();
+installBrowserStubs();
+const { bundleWorld } = await import("./helpers/world.mjs");
+const g = await bundleWorld(`
+export { applyDriveCommand, driveOf, makeVehicle, stepDrive } from "./src/sim/vehicle.ts";
+export { VEHICLE_SPECS } from "./src/sim/vehicleBase.ts";
+export { newState } from "./src/sim/state.ts";
+export { carRidePose, kickSledPose, KICKSLED_ANCHOR } from "./src/player/ridePose.ts";
+export { newPose } from "./src/npc/rig.ts";
+export { HIP_H, SHIN, THIGH } from "./src/npc/skeleton.ts";
+export { vehicleShape, N_CAR_VARIANTS } from "./src/drive/vehicleLook.ts";
+export { makeVehicleModel } from "./src/drive/models.ts";
+export { applyDamageLook } from "./src/drive/crash.ts";
+`);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const DT = 1 / 60;
+const flat = {
+  heightAt: () => 0,
+  normalAt: (_x, _z, n) => Object.assign(n, { x: 0, y: 1, z: 0 }),
+  collide: () => false,
+  isOnRoad: () => true,
+  pisteAt: () => null,
+  venueNear: () => null,
+  features: { spawns: [], lakes: [] },
+};
+const sit = (kind, speed = 0) => {
+  const s = g.newState();
+  g.driveOf(s).seeded = true;
+  const v = g.makeVehicle(s, kind, 0, 0, 0, "#b03020", flat);
+  Object.assign(s.player, { x: 1.8, z: 0, mode: "walk" });
+  g.applyDriveCommand(s, { a: "enterOwn", id: v.id }, flat);
+  Object.assign(v, { snow: 0, screen: 0, frost: 0, vz: -speed, speed });
+  const step = (forward, right, seconds, until = () => false) => {
+    let t = 0;
+    for (; t < seconds && !until(); t += DT) g.stepDrive(s, { forward, right, strafe: 0 }, flat, DT);
+    return t;
+  };
+  return { v, step };
+};
+
+const CARS = ["car", "van", "taxi", "pickup", "police"];
+for (const kind of CARS) {
+  const from = 50 / 3.6;
+  const coast = sit(kind, from);
+  const t = coast.step(0, 0, 60, () => coast.v.speed < 0.2);
+  ok(t > 10 && t < 25, `${kind}: rolls to a stop from 50 km/h with no key held, in ${t.toFixed(0)} s`);
+  const stop = sit(kind, from);
+  stop.step(-1, 0, 10, () => stop.v.speed < 0.2);
+  ok(-stop.v.z < 18, `${kind}: brakes from 50 km/h in ${(-stop.v.z).toFixed(0)} m`);
+  const go = sit(kind);
+  go.step(1, 0, 60);
+  ok(go.v.speed > 0.7 * g.VEHICLE_SPECS[kind].maxV, `${kind}: still reaches ${(go.v.speed * 3.6).toFixed(0)} km/h`);
+}
+{
+  const sled = sit("snowmobile", 50 / 3.6);
+  const t = sled.step(0, 0, 60, () => sled.v.speed < 0.2);
+  ok(t > 5 && t < 20, `snowmobile: stops by itself in ${t.toFixed(0)} s`);
+}
+
+for (const kind of [...CARS, "snowmobile", "snowcat"]) {
+  const ahead = sit(kind);
+  ahead.step(1, 1, 2);
+  const back = sit(kind);
+  back.step(-1, 1, 2);
+  ok(ahead.v.yaw < -0.1 && back.v.yaw > 0.1, `${kind}: D turns it right going ahead, and swings its tail right in reverse`);
+}
+{
+  const cat = sit("snowcat");
+  cat.step(0, 1, 1);
+  ok(cat.v.yaw < -0.3, "snowcat: still turns on the spot");
+}
+
+// how far the ankle hangs below the hip, in metres
+const drop = (hip, knee) => g.THIGH * Math.cos(hip) + g.SHIN * Math.cos(hip - knee);
+{
+  const p = g.newPose();
+  g.carRidePose(p, 0, 0, true);
+  const hipOverSeat = g.HIP_H - p.crouch + 0.25 - 0.97;
+  let low = 9;
+  for (const shape of [...Array(g.N_CAR_VARIANTS).keys()].map((i) => g.vehicleShape("car", i)).concat(g.vehicleShape("taxi"), g.vehicleShape("pickup"))) {
+    low = Math.min(low, shape.seatY + hipOverSeat - drop(p.hipL, p.kneeL));
+  }
+  ok(low > 0.12, `the driver's ankles stay above the floor of every car (lowest ${low.toFixed(2)} m over the road)`);
+}
+{
+  const p = g.newPose();
+  g.kickSledPose(p, 0, 0, 1, 1);
+  ok(p.torsoPitch > 0.2 && p.hipL < 0 && p.shL > 0.5, "whoever pushes a kick sled leans to the bar with the feet behind");
+}
+{
+  const m = g.makeVehicleModel("car", "#b03020");
+  const v = { id: 1, kind: "car", dent: [0.6, 0, 0, 0], bumper: [1, 0], cracked: false, airbag: false, flip: null, air: false };
+  g.applyDamageLook(m, v, 0, 0.016);
+  const lids = m.root.userData.crash.bonnet;
+  const roof = m.shape.eye[1];
+  ok(lids.length === 2 && lids.every((l) => l.position.y < roof), "a buckled bonnet stays below the windscreen's top");
+}
+
+if (bad) process.exit(1);
+console.log("ALL OK");

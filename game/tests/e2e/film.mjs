@@ -29,9 +29,11 @@ const OFFLINE = /Failed to load resource: the server responded with a status of 
 
 const run = (page, frames) => page.evaluate((n) => window.__seed.run(n), frames);
 
-async function start(browser, url, style) {
+async function start(browser, { url, before }, style) {
   const page = watchErrors(await browser.newPage({ viewport: { width: CELL.width * 2, height: CELL.height * 2 } }));
   page.setDefaultTimeout(240000);
+  // the commit before may not know a flag that this tree adds
+  if (!before) page.on("console", (m) => m.text().startsWith("[flags] unknown") && page.errors.push(m.text()));
   if (SOFTWARE) await page.addInitScript(fakePointerLock);
   await page.addInitScript(() => localStorage.setItem("levisim.gfx", "high"));
   await suppressDraws(page);
@@ -39,6 +41,11 @@ async function start(browser, url, style) {
   const query = `&noairport&style=${encodeURIComponent(style)}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}`;
   await page.goto(`${url}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
+  const styles = await page.evaluate(async () => {
+    const { activeStyle, ART_STYLES } = await import("/src/art/styles.ts");
+    return { active: activeStyle(), all: ART_STYLES.map((s) => s.id) };
+  });
+  if (styles.active !== style) throw new Error(`no art style "${style}": ${styles.all.join(", ")} or today`);
   if (!(await enterSeeded(page))) throw new Error("the game never began");
   await page.evaluate(`(${installFilm})(window, ${JSON.stringify(CELL)})`);
   return page;
@@ -90,7 +97,7 @@ async function shoot(page, ask) {
 }
 
 /** Every case of one tree in one style. A case that fails is left out and the rest still taken. */
-async function film(url, style, dir) {
+async function film(side, style, dir) {
   const browser = await chromium.launch({ args: GPU_ARGS });
   mkdirSync(dir, { recursive: true });
   const strips = [];
@@ -103,7 +110,7 @@ async function film(url, style, dir) {
   };
   try {
     for (const [i, ask] of cases.entries()) {
-      page ??= await start(browser, url, style);
+      page ??= await start(browser, side, style);
       try {
         const { jpg, ...info } = await shoot(page, ask);
         strips[i] = path.join(dir, `${i + 1}-${ask.name}-${style}.jpg`);
@@ -134,7 +141,9 @@ try {
   if (opt.before) old = checkOut(opt.before);
   const sides = [...(old ? [{ tree: old, sub: "before" }] : []), { sub: "" }];
   for (const side of sides) servers.push((side.server = await serveTree(side.tree)));
-  const taken = await Promise.all(opt.style.map((style) => Promise.all(sides.map((side) => film(side.server.url, style, path.join(out, side.sub))))));
+  const taken = await Promise.all(
+    opt.style.map((style) => Promise.all(sides.map((side) => film({ url: side.server.url, before: side.sub !== "" }, style, path.join(out, side.sub))))),
+  );
   const browser = await chromium.launch();
   for (const [i, style] of opt.style.entries()) {
     const rows = cases.map(({ spec }, k) => {

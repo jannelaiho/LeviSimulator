@@ -6,4 +6,6 @@ export const WEATHER = {
   snow: { at: 1766411490000, snow: 0.54, cloud: 0.89 },
   heavysnow: { at: 1766404590000, snow: 0.88, cloud: 0.97 },
   storm: { at: 1766404590000, snow: 1, cloud: 1, blizzard: true },
+  // the whiteout errand's weather (src/whiteout), which the schedule never reaches
+  whiteout: { at: 1766404590000, snow: 1, cloud: 1, windX: 9, windZ: 5, forced: true },
 };

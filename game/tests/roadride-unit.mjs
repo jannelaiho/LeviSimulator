@@ -6,7 +6,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/roadride/route.ts"; export { Vehicles } from "./src/npc/vehicles.ts"; export { Frustum, Vector3 } from "three";`,
+    contents: `export * from "./src/roadride/route.ts"; export { busDrive } from "./src/events/busRoute.ts"; export { Vehicles } from "./src/npc/vehicles.ts"; export { Frustum, Vector3 } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -115,14 +115,14 @@ const ride = (lead, dt = 1 / 30) => {
   for (; t < 60; t += dt) {
     const room = lead ? lead(t) - g.m : 40;
     least = Math.min(least, room);
-    if (m.advance(g, 210, 16, Math.min(40, room), dt) >= 1) break;
+    if (m.advance(g, m.FILM.taxi.meters, m.FILM.taxi.seconds, Math.min(40, room), dt) >= 1) break;
   }
   return { t, m: g.m, least };
 };
 const free = ride(null);
-check(Math.abs(free.t - 16) < 0.3 && Math.abs(free.m - 210) < 0.1, "on an empty road the ride keeps its planned length");
+check(Math.abs(free.t - m.FILM.taxi.seconds) < 0.3 && Math.abs(free.m - m.FILM.taxi.meters) < 0.1, "on an empty road the ride keeps its planned length");
 const behind = ride((t) => 32 + 9 * t);
-check(behind.least > 1 && behind.m > 209, `behind a slower car the ride keeps back (${behind.least.toFixed(1)} m) and still arrives`);
+check(behind.least > 1 && behind.m > m.FILM.taxi.meters - 1, `behind a slower car the ride keeps back (${behind.least.toFixed(1)} m) and still arrives`);
 const stuck = ride(() => 60);
 check(stuck.least > 1 && stuck.m < 60, "behind a car that stands still the ride stops");
 
@@ -192,7 +192,59 @@ check(closed(cars(), true) === "false,false,false,false,true", "what comes towar
 const past = [parkedAt(1.6, 208)];
 check(new m.Lanes(north, BUS, past).at(200) !== m.LANE_M, "the bus stops beside a car parked just past the stop, not in it");
 
-const roads = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url))).roads;
+const { roads, spawns } = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url)));
+const beside = (track, s, right, turn = 0) => {
+  const p = { x: 0, z: 0, yaw: 0 };
+  track.at(s, p);
+  const past = s - Math.min(track.total, Math.max(0, s));
+  p.x += Math.cos(p.yaw) * right - Math.sin(p.yaw) * past;
+  p.z -= Math.sin(p.yaw) * right + Math.cos(p.yaw) * past;
+  p.yaw += turn;
+  return p;
+};
+const boxOf = (p, foot) =>
+  [
+    [-1, foot[1]],
+    [1, foot[1]],
+    [1, -foot[2]],
+    [-1, -foot[2]],
+  ].map(([side, ahead]) => [
+    p.x - Math.sin(p.yaw) * ahead + Math.cos(p.yaw) * side * foot[0],
+    p.z - Math.cos(p.yaw) * ahead - Math.sin(p.yaw) * side * foot[0],
+  ]);
+const airBetween = (a, b) => {
+  let air = -Infinity;
+  for (const box of [a, b])
+    for (const i of [0, 1]) {
+      const nx = box[i + 1][0] - box[i][0];
+      const nz = box[i + 1][1] - box[i][1];
+      const on = (q) => (q[0] * nx + q[1] * nz) / Math.hypot(nx, nz);
+      const [pa, pb] = [a.map(on), b.map(on)];
+      air = Math.max(air, Math.min(...pb) - Math.max(...pa), Math.min(...pa) - Math.max(...pb));
+    }
+  return air;
+};
+const village = spawns.find((s) => s.id === "village");
+const drive = m.busDrive(roads, village);
+for (const [kind, foot] of [
+  ["taxi", CAR],
+  ["bus", BUS],
+]) {
+  const track = new m.Track(m.rounded(m.approach(drive.pts, drive.stop, m.FILM[kind].meters), 6));
+  let least = Infinity;
+  for (let s = -10; s <= track.total + 6; s += 2)
+    for (const right of [-2.6, -1.4, -0.2, 1, 1.8, 2.6])
+      for (const turn of [0, 0.15, -0.15]) {
+        const car = { ...beside(track, s, right, turn), foot: CAR };
+        const lanes = new m.Lanes(track, foot, [car]);
+        for (let at = 0; at <= track.total; at += 0.5) {
+          if (Math.abs(at - s) > 14) continue;
+          const steer = -Math.atan(lanes.at(at + 0.5) - lanes.at(at - 0.5));
+          least = Math.min(least, airBetween(boxOf(beside(track, at, lanes.at(at), steer), foot), boxOf(car, CAR)));
+        }
+      }
+  check(least > 0.2, `on its real road the ${kind} touches no parked car that it has room to pass (${least.toFixed(2)} m of air)`);
+}
 const middle = roads.filter((r) => r.kind === "main").flatMap((r) => r.points)[40];
 const near = (v) => Math.hypot(v.x - middle[0], v.z - middle[1]) < 200;
 const villageCars = (shared) => {

@@ -52,6 +52,13 @@ const kept = compile(own, "lambert");
 assert.ok(kept.fragmentShader.startsWith("// kept") && kept.fragmentShader.includes(ALIVE), "a material with its own shader keeps it and gets the line");
 assert.equal(own.customProgramCacheKey(), "painted:own");
 
+const show = new THREE.PointsMaterial({ transparent: true, vertexColors: true });
+m.paintSpark(show);
+assert.match(compile(show, "points").fragmentShader, /gl_PointCoord[\s\S]*#include <opaque_fragment>/, "the lights of the drone show are round, not square");
+const flame = new THREE.MeshBasicMaterial({ transparent: true });
+m.paintSpark(flame);
+assert.ok(!compile(flame, "basic").fragmentShader.includes("gl_PointCoord"), "a flame made of a mesh keeps its shape");
+
 const lamp = new THREE.MeshBasicMaterial();
 m.drawThing(lamp);
 assert.equal(lamp.onBeforeCompile, THREE.Material.prototype.onBeforeCompile, "lamps stay as they are");

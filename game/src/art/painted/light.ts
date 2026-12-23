@@ -56,7 +56,7 @@ const CEL_LIGHTS = `#include <lights_fragment_end>
 #if NUM_POINT_LIGHTS > 0
   float snowL = max(shadeL, ${SHADE_LEAST} + ${(SHADE_LEAST_NIGHT - SHADE_LEAST).toFixed(2)} * uLampNight + 0.35 * sunL);
   vec2 lampAt = cameraPosition.xz - (vec4(vViewPosition, 0.0) * viewMatrix).xz;
-  vec2 lamps = textureLod(uFloodMap, (lampAt + uFlood.x) / (2.0 * uFlood.x), 2.0).rg;
+  vec2 lamps = textureLod(uFloodMap, (lampAt + uFlood.x) / (2.0 * uFlood.x), log2(float(textureSize(uFloodMap, 0).x)) - 10.0).rg;
   vec3 pool = (vec3(1.0, 0.74, 0.46) * lamps.r * lamps.r + ${FLOOD_TINT_GLSL} * lamps.g * lamps.g) * uFlood.y;
   for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
     float off = length(pointLights[i].position + vViewPosition);

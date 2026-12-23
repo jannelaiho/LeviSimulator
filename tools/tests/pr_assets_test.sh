@@ -60,3 +60,7 @@ echo 4 >"$tmp/races"
 if upload feat/beaten; then fail "a push that never succeeds reported success"; fi
 grep -q 'giving up' "$tmp/out" || fail "no message after giving up"
 if remote cat-file -e pr-assets:pr/feat/beaten/mine.png 2>/dev/null; then fail "screenshot pushed after giving up"; fi
+
+echo 0 >"$tmp/races"
+upload pr/feat/prefixed || fail "a name that starts with pr/ was refused"
+[[ $(remote show pr-assets:pr/feat/prefixed/mine.png) == mine ]] || fail "pr/ was nested twice"

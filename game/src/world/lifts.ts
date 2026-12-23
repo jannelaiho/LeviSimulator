@@ -676,7 +676,7 @@ export class Lifts {
             addThinPole(px, pz, 0.25, "liftStation");
             liftTowers.push(px, pz, 0.25);
           }
-        glow.add(x, z, 30, 0.6);
+        glow.add(x, z, 30, 0.6, { ownPower: true });
         lights.push({ x, y: g + shape.roof - 0.5, z, color: new THREE.Color("#ffe2b0"), intensity: 120, distance: 30, ownPower: true });
       }
     }

@@ -198,12 +198,13 @@ export interface ErrTotals {
 }
 
 export interface ErrSummary {
+  /** every fault of the week, so that each can be looked up by its number, and the most common of what was caught */
   top: (ErrRow & { h: string; today: number; first: string })[];
   releases: Record<string, ErrTotals>;
   /** faults of the last day, over every row, not only the ones in `top` */
   hardToday: number;
-  /** every fault of the last day, uncut, for tools/fault-watch.mjs */
-  now: { h: string; k: string; today: number; first: string }[];
+  /** every fault of today and yesterday, uncut, for tools/fault-watch.mjs: two days, so that midnight does not split a count */
+  now: { h: string; k: string; lately: number; first: string }[];
 }
 
 /** `days` run from the oldest to the newest; those before `since` only tell when a fault was first seen. */
@@ -212,6 +213,8 @@ export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, s
   const first = new Map<string, string>();
   const releases: Record<string, ErrTotals> = {};
   let hardToday = 0;
+  const lately = new Map<string, number>();
+  const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   for (const [day, rows] of days) {
     for (const [h, r] of Object.entries(rows)) {
       if (!first.has(h)) first.set(h, day);
@@ -223,6 +226,7 @@ export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, s
         a.p = r.p;
         a.pb = r.pb;
       }
+      if (day >= yesterday && r.k !== "caught") lately.set(h, (lately.get(h) ?? 0) + r.n);
       if (day === today) {
         a.today += r.n;
         if (r.k !== "caught") hardToday += r.n;
@@ -236,6 +240,7 @@ export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, s
       all.set(h, a);
     }
   }
-  const now = [...all.values()].filter((a) => a.today && a.k !== "caught").map(({ h, k, today, first }) => ({ h, k, today, first }));
-  return { now, top: [...all.values()].sort((x, y) => Number(x.k === "caught") - Number(y.k === "caught") || y.n - x.n).slice(0, top), releases, hardToday };
+  const sorted = [...all.values()].sort((x, y) => Number(x.k === "caught") - Number(y.k === "caught") || y.n - x.n);
+  const now = sorted.filter((a) => lately.has(a.h)).map(({ h, k, first }) => ({ h, k, lately: lately.get(h)!, first }));
+  return { now, top: sorted.filter((a, i) => i < top || a.k !== "caught"), releases, hardToday };
 }

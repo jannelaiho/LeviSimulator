@@ -138,11 +138,27 @@ export class GlowMap {
   }
 }
 
+const REACH2 = 300 * 300;
+const SEARCH_S = 0.25;
+const FADE_S = 0.6;
+const KEEP2 = 1.2;
+const JUMP2 = 40 * 40;
+
+interface Slot {
+  light: THREE.PointLight;
+  source: LightSource | null;
+  share: number;
+  leaving: boolean;
+}
+
+/** A few real lights lent to the lamps nearest the camera. A light fades out at one lamp before it fades in at the next. */
 export class LightPool {
-  private lights: THREE.PointLight[] = [];
+  private slots: Slot[] = [];
   private timer = 0;
   private order: number[] = [];
-  private active: (LightSource | null)[] = [];
+  private dist = new Float32Array(0);
+  private readonly nearer = (a: number, b: number): number => this.dist[a] - this.dist[b];
+  private readonly seen = new THREE.Vector3(Number.POSITIVE_INFINITY, 0, 0);
   private time = 0;
   private pinned: LightSource | null = null;
   private pinnedBehind: LightSource | null = null;
@@ -156,10 +172,10 @@ export class LightPool {
     count = 6,
   ) {
     for (let i = 0; i < count; i++) {
-      const l = new THREE.PointLight(0xffffff, 0, 20, 2);
-      l.position.set(0, -9999, 0);
-      scene.add(l);
-      this.lights.push(l);
+      const light = new THREE.PointLight(0xffffff, 0, 20, 2);
+      light.position.set(0, -9999, 0);
+      scene.add(light);
+      this.slots.push({ light, source: null, share: 0, leaving: false });
     }
     this.order = sources.map((_, i) => i);
   }
@@ -174,49 +190,120 @@ export class LightPool {
   }
   update(dt: number, camera: THREE.Camera): void {
     this.time += dt;
-    const last = this.lights.length - 1;
     const pin = this.pinned ?? this.pinnedBehind;
-    if (pin) {
-      const l = this.lights[last];
-      l.position.set(pin.x, pin.y, pin.z);
-      l.color.copy(pin.color);
-      l.distance = pin.distance;
-      l.intensity = pin.intensity;
-      this.active[last] = null;
-    }
-    this.lights.forEach((l, k) => {
-      const s = this.active[k];
-      if (!s || !s.flicker) return;
-      const t = this.time * 9 + k * 3.1;
-      l.intensity = s.intensity * this.strength * (0.78 + 0.14 * Math.sin(t) + 0.08 * Math.sin(t * 2.7 + 1.3));
-    });
+    const free = pin ? this.slots.length - 1 : this.slots.length;
+    const jumped = !(this.seen.distanceToSquared(camera.position) < JUMP2);
+    this.seen.copy(camera.position);
+    if (pin) this.giveUpFarthest(camera.position);
     this.timer -= dt;
-    if (this.timer > 0) return;
-    this.timer = 0.25;
-    const p = camera.position;
-    const d = (i: number) => {
-      const s = this.sources[i];
-      return (s.x - p.x) ** 2 + (s.y - p.y) ** 2 + (s.z - p.z) ** 2;
-    };
-    const dist = new Float32Array(this.sources.length);
-    for (let i = 0; i < dist.length; i++) dist[i] = d(i);
-    this.order.sort((a, b) => dist[a] - dist[b]);
-    const villageNight = hiDetail() ? this.villageNight : 0;
-    this.lights.forEach((l, k) => {
-      if (pin && k === last) return;
-      const i = this.order[k];
-      if (i === undefined || dist[i] > 300 * 300) {
-        l.intensity = 0;
-        this.active[k] = null;
-        return;
+    if (jumped || this.timer <= 0) this.search(camera.position, free);
+    const step = dt / FADE_S;
+    for (let k = 0; k < free; k++) {
+      const slot = this.slots[k];
+      if (slot.leaving) {
+        slot.share = jumped ? 0 : slot.share - step;
+        if (slot.share <= 0) this.empty(slot);
       }
+      if (!slot.source && !this.take(slot, free)) {
+        slot.light.intensity = 0;
+        continue;
+      }
+      if (!slot.leaving) slot.share = jumped ? 1 : Math.min(1, slot.share + step);
+      this.shine(slot, k);
+    }
+    if (pin) this.hold(this.slots[free], pin);
+  }
+
+  private giveUpFarthest(p: THREE.Vector3): void {
+    const last = this.slots[this.slots.length - 1];
+    if (!last.source) return;
+    let far = last;
+    for (const slot of this.slots) {
+      if (!slot.source) {
+        far = slot;
+        break;
+      }
+      if (slot.light.position.distanceToSquared(p) > far.light.position.distanceToSquared(p)) far = slot;
+    }
+    const { source, share, leaving } = last;
+    last.source = far.source;
+    last.share = far.share;
+    last.leaving = far.leaving;
+    far.source = source;
+    far.share = share;
+    far.leaving = leaving;
+    this.timer = 0;
+  }
+
+  private search(p: THREE.Vector3, free: number): void {
+    this.timer = SEARCH_S;
+    const n = this.sources.length;
+    if (this.dist.length !== n) this.dist = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
       const s = this.sources[i];
-      this.active[k] = s;
-      l.position.set(s.x, s.y, s.z);
-      l.color.copy(s.color);
-      l.distance = s.distance;
-      l.intensity = s.intensity * this.strength * (s.flicker || s.ownPower ? 1 : this.mains) * (1 - (1 - (s.highNightScale ?? 1)) * villageNight);
-    });
+      this.dist[i] = (s.x - p.x) ** 2 + (s.y - p.y) ** 2 + (s.z - p.z) ** 2;
+    }
+    this.order.sort(this.nearer);
+    const last = Math.min(free, n) - 1;
+    let edge = Number.POSITIVE_INFINITY;
+    for (let k = 0; k <= last; k++) {
+      const i = this.order[k];
+      if (this.held(this.sources[i])) continue;
+      edge = Math.max(this.dist[i] * KEEP2, this.dist[this.order[last]]);
+      break;
+    }
+    for (const slot of this.slots) {
+      if (!slot.source) continue;
+      const d = (slot.source.x - p.x) ** 2 + (slot.source.y - p.y) ** 2 + (slot.source.z - p.z) ** 2;
+      slot.leaving = d > edge || d > REACH2;
+    }
+  }
+
+  private take(slot: Slot, free: number): boolean {
+    for (let k = 0; k < free && k < this.order.length; k++) {
+      const i = this.order[k];
+      if (this.dist[i] > REACH2) return false;
+      const source = this.sources[i];
+      if (this.held(source)) continue;
+      slot.source = source;
+      return true;
+    }
+    return false;
+  }
+
+  private held(source: LightSource): boolean {
+    for (const slot of this.slots) if (slot.source === source) return true;
+    return false;
+  }
+
+  private empty(slot: Slot): void {
+    slot.source = null;
+    slot.share = 0;
+    slot.leaving = false;
+    slot.light.intensity = 0;
+  }
+
+  private shine(slot: Slot, k: number): void {
+    const s = slot.source as LightSource;
+    const l = slot.light;
+    l.position.set(s.x, s.y, s.z);
+    l.color.copy(s.color);
+    l.distance = s.distance;
+    const villageNight = hiDetail() ? this.villageNight : 0;
+    const power = s.flicker || s.ownPower ? 1 : this.mains;
+    l.intensity = s.intensity * this.strength * power * slot.share * (1 - (1 - (s.highNightScale ?? 1)) * villageNight);
+    if (!s.flicker) return;
+    const t = this.time * 9 + k * 3.1;
+    l.intensity *= 0.78 + 0.14 * Math.sin(t) + 0.08 * Math.sin(t * 2.7 + 1.3);
+  }
+
+  private hold(slot: Slot, pin: LightSource): void {
+    this.empty(slot);
+    const l = slot.light;
+    l.position.set(pin.x, pin.y, pin.z);
+    l.color.copy(pin.color);
+    l.distance = pin.distance;
+    l.intensity = pin.intensity;
   }
 }
 

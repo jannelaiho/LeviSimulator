@@ -204,7 +204,7 @@ function barStage(c: BarCtx): void {
   const { l, W, D, pub, kara, h, sw, sx0, sz1, scx } = c;
   l.platforms.push({ x0: sx0, z0: -D / 2, x1: W / 2, z1: sz1, h: 0.35 });
   l.prop("stage", scx, (-D / 2 + sz1) / 2, { w: W / 2 - sx0, d: sz1 + D / 2, h: 0.35 });
-  l.prop("micStand", scx, sz1 - 0.8, { y: 0.35, s: "empty" });
+  l.prop("micStand", scx, sz1 - 0.8, { y: 0.35 });
   l.prop("speaker", sx0 + 0.4, -D / 2 + 0.45, { y: 0.35, yaw: PI });
   l.prop("speaker", W / 2 - 0.4, -D / 2 + 0.45, { y: 0.35, yaw: PI });
   if (kara) {

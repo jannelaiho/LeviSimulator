@@ -8,11 +8,12 @@ export const PALM = 0.06;
 const TURN = Math.PI * 2;
 const wrap = (a: number): number => a - Math.round(a / TURN) * TURN;
 /** An arm lifted sideways over the head and on goes past half a turn, without a leap to the other side of it. */
-const lifted = (a: number): number => (a < -1.2 ? a + TURN : a);
+const lifted = (a: number): number => (a < -2.2 ? a + TURN : a);
 
 /**
  * Bends an arm so that a point on the forearm's line, `past` metres beyond the wrist, is at x, y, z of the chest: metres
- * to the right of the spine, over its foot and behind it. Out of reach, the arm points there. `twist` turns the elbow.
+ * to the right of the spine, over its foot and behind it. Out of reach, the arm points there.
+ * `twist` turns the elbow out; close to the shoulder a large one leaves the hand some centimetres short.
  */
 export function reachChest(p: Pose, left: boolean, x: number, y: number, z: number, twist: number, bulk = 1, past = PALM): void {
   const side = left ? -1 : 1;

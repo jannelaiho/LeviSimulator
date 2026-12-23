@@ -38,8 +38,12 @@ const cm = (m) => (m * 100).toFixed(1);
 
 const FPS = 60;
 const STEPS_S = 2.1;
+const ARM = /^(sh|elbow|armOut|twist)/;
 const NOT_ANGLES = new Set(["expr", "held", "heldTilt", "rest", "restArms", "cig", "cigPuff"]);
-const ANGLES = M.NUMERIC_POSE_KEYS.filter((k) => !NOT_ANGLES.has(k));
+const ANGLES = M.NUMERIC_POSE_KEYS.filter((k) => !NOT_ANGLES.has(k) && !ARM.test(k));
+/** Hands in the air for four seconds of every six, with the ramp of the DanceClock. */
+const hands = (t) => Math.max(0, Math.min(1, Math.min(t % 6, 4 - (t % 6)) / 0.35));
+/** Arms are compared by where the hand and the elbow are: near the shoulder their angles turn fast without anything to see. */
 function watch(life, seconds, each) {
   const last = new Map();
   for (let f = 0; f < seconds * FPS; f++) {
@@ -48,11 +52,16 @@ function watch(life, seconds, each) {
     for (const n of life.active) {
       if (n.dx === undefined) continue;
       const was = last.get(n);
-      if (was) for (const [i, k] of ANGLES.entries()) ok(Math.abs(n.pose[k] - was[i]) < 0.5, `${n.spot.role}: ${k} leaps at ${t.toFixed(2)}`);
-      last.set(
-        n,
-        ANGLES.map((k) => n.pose[k]),
-      );
+      const now = { angles: ANGLES.map((k) => n.pose[k]), points: [] };
+      for (const left of [true, false]) now.points.push(reachOf(n, left, 0.06), new THREE.Vector3().setFromMatrixPosition(arm.fore));
+      if (was) {
+        for (const [i, k] of ANGLES.entries()) ok(Math.abs(now.angles[i] - was.angles[i]) < 0.5, `${n.spot.role}: ${k} leaps at ${t.toFixed(2)}`);
+        for (const [i, p] of now.points.entries()) {
+          const d = p.distanceTo(was.points[i]);
+          ok(d < 0.1, `${n.spot.role}: ${i < 2 ? "left" : "right"} ${i % 2 ? "elbow" : "hand"} leaps ${cm(d)} cm at ${t.toFixed(2)}`);
+        }
+      }
+      last.set(n, now);
     }
   }
 }
@@ -114,7 +123,7 @@ ok(neck < 0.06, `the left hand is on the neck of the guitar (${cm(neck)} cm)`);
 life.bandPlaying = true;
 watch(life, 20, (t, steps, f) => {
   if (f === 5 * FPS || f === 14 * FPS) life.bandPlaying = !life.bandPlaying;
-  life.update(t, 0, steps, 0);
+  life.update(t, 0, steps, hands(t));
 });
 
 ok(band.guitar.guitar.group.visible, "the guitar hangs on its player");
@@ -136,7 +145,7 @@ for (const [id, name] of [
   let near = 9,
     low = 9;
   watch(inside, 30, (t, steps) => {
-    inside.update(t, 0, steps, 0);
+    inside.update(t, 0, steps, hands(t));
     for (const left of [true, false]) {
       const hand = reachOf(dj, left, 0.06);
       low = Math.min(low, hand.y - dj.spot.y - dj.spot.deck.up);

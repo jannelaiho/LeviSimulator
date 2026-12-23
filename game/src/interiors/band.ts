@@ -49,7 +49,7 @@ export function singPose(p: Pose, steps: number, seed: number, up: number): Pose
   const y = mix(gesture(seed, verse, 1), gesture(seed, verse + 1, 1), into);
   const z = mix(gesture(seed, verse, 2), gesture(seed, verse + 1, 2), into);
   const beat = onStep(steps) * 0.03;
-  reachChest(p, true, mix(x, -0.24, up), mix(y, 0.66, up) - beat, mix(z, -0.12, up), 0.35);
+  reachChest(p, true, mix(x, -0.24, up) - round(up), mix(y, 0.66, up) - beat, mix(z, -0.12, up), 0.35);
   p.fistR = 0.85;
   p.expr = up > 0.5 ? 0 : onStep(steps * 0.5 + 0.2) > 0.3 ? 1 : 0;
   const hand = p as HandPose;
@@ -96,7 +96,7 @@ function strike(p: Pose, left: boolean, from: Drum, to: Drum, k: number, lift: n
   const x = mix(from[0], to[0], k),
     y = mix(from[1], to[1], k),
     ahead = mix(from[2], to[2], k);
-  reachFloor(p, left, x, y - RISER + lift, lift * 0.3 - ahead - DRUM_BACK, left ? 0.25 : 0.15, 1, STICK);
+  reachFloor(p, left, x, y - RISER + lift, lift * 0.3 - ahead - DRUM_BACK, left ? 0.25 : 0, 1, STICK);
 }
 
 function drumPose(p: Pose, t: number, steps: number, seed: number, playing: boolean): void {
@@ -199,8 +199,9 @@ export function djPose(p: Pose, steps: number, seed: number, up: number, deck: D
   const turn = Math.sin(steps * Math.PI) * 0.03;
   const reach = mix(was, now, into);
   floorToChest(p, hand.set(mix(0.05, 0.4, reach) + turn, deck.up + 0.05 + 0.02 * onStep(steps), z + turn));
-  hand.lerp(RAISED, up).x += round(up);
-  reachChest(p, false, hand.x, hand.y + up * onStep(steps) * 0.08, hand.z, mix(0.3, 0, up));
+  const wide = mix(hand.x, RAISED.x, smooth01(up * 2.5)) + round(up);
+  hand.lerp(RAISED, up).x = wide;
+  reachChest(p, false, hand.x, hand.y + up * onStep(steps) * 0.08, hand.z, mix(0.3, 0, up) - Math.sin(up * Math.PI) * 1.0);
   floorToChest(p, hand.set(-0.34 - turn, deck.up + 0.05, z));
   hand.lerp(EAR, listens).x -= round(listens);
   reachChest(p, true, hand.x, hand.y, hand.z, mix(0.3, 0.4, listens));
@@ -210,7 +211,7 @@ export function djPose(p: Pose, steps: number, seed: number, up: number, deck: D
 }
 const hand = new THREE.Vector3();
 /** Takes a hand round the shoulder and not through it. */
-const round = (k: number): number => Math.sin(k * Math.PI) * 0.16;
+const round = (k: number): number => Math.sin(k * Math.PI) * 0.3;
 const RAISED = new THREE.Vector3(0.3, 0.86, -0.16);
 const EAR = new THREE.Vector3(-0.17, 0.62, 0.05);
 

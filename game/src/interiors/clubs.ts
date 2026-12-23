@@ -123,7 +123,7 @@ const disco: Builder = (inp, r, seed) => {
   l.prop("stage", 0, (-D / 2 + sz1) / 2, { w: sx1 - sx0, d: sz1 + D / 2, h: 0.55 });
   l.prop("karaokeScreen", -1.2, -D / 2 + 0.13, { y: 1.15, w: 4.2, h: 2.0, yaw: PI });
   l.prop("lyricScreen", -1.2, -D / 2 + 0.1, { y: 1.15, w: 4.2, h: 2.0, yaw: PI });
-  l.prop("micStand", -1.2, sz1 - 0.6, { y: 0.55, s: "empty" });
+  l.prop("micStand", -1.2, sz1 - 0.6, { y: 0.55 });
   l.spot(-1.2, sz1 - 1.0, PI, "sing", 0.35, "singer", { y: 0.55, outfit: "retro" });
   l.point("stage", -1.2, sz1 + 0.2, 1.3, "Grab the mic (karaoke-disco)");
   l.prop("retroDj", 2.7, -D / 2 + 1.1, { y: 0.55 });

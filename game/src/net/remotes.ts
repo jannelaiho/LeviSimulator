@@ -771,6 +771,7 @@ export class RemotePlayer {
       gaitReset(this.gt);
       this.gY = NaN;
     }
+    if (mode !== "ski") this.slope.onSnow(0, 0);
     if (mode === "walk") this.poseWalk(fr);
     else if (mode === "ski" && flags & F.seated) {
       buttPose(tp, s.speed, s.steer, time);

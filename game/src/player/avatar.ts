@@ -95,6 +95,7 @@ export class Avatar {
   across = 0;
   /** what the skis are laid on, which in a jump is not the snow below */
   readonly slope = new SkiSlope();
+  paused = false;
   rollFor = 0.45;
   private chair = seatedChair();
   private tows = { tbar: heldTow("tbar"), platter: heldTow("platter") };
@@ -204,7 +205,7 @@ export class Avatar {
     this.trackMotion(p, st, mode, previousMode, dt);
     const fallen = this.fallFrame(p, dt, trickQ);
     if (!fallen) this.lastYaw = p.yaw;
-    if (mode === "ski" && !p.grounded && this.heightAt) this.slope.inAir(this.heightAt, p, dt);
+    if (mode === "ski" && !p.grounded && this.heightAt) this.slope.inAir(this.heightAt, p, this.paused ? 0 : dt);
     else this.slope.onSnow(slopePitch, this.across);
 
     const t = this.target;

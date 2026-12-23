@@ -7,6 +7,8 @@ const out = await build({
     contents: [
       `export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts";`,
       `export { F, MODES } from "./src/net/protocol.ts";`,
+      `export { Avatar } from "./src/player/avatar.ts";`,
+      `export { newState } from "./src/sim/state.ts";`,
       `export { CharacterBatch } from "./src/npc/rig.ts";`,
       `export { riseAcross, riseAhead } from "./src/npc/skiFeet.ts";`,
       `export { SkiSlope, secondsToSnow } from "./src/npc/skiSlope.ts";`,
@@ -69,12 +71,17 @@ function run(speed) {
 }
 
 const ticks = run(SPEED);
-const slope = new M.SkiSlope();
-const own = ticks.map((f) => {
-  if (f.grounded) slope.onSnow(M.riseAhead(heightAt, f.x, f.z, f.yaw), 0);
-  else slope.inAir(heightAt, f, TICK);
-  return slope.ahead;
-});
+const state = M.newState(0, 0, 7);
+Object.assign(state.player, { mode: "ski", speed: SPEED });
+state.stats.hasSkis = true;
+const avatar = new M.Avatar();
+avatar.heightAt = heightAt;
+const draw = (f, i) => {
+  Object.assign(state.player, f);
+  avatar.update(state.player, state.stats, TICK, M.riseAhead(heightAt, f.x, f.z, f.yaw), i * TICK);
+  return avatar.slope.ahead;
+};
+const own = ticks.map(draw);
 const off = ticks.findIndex((f) => !f.grounded);
 const down = ticks.findIndex((f, i) => i > off && f.grounded);
 const landing = Math.atan(DOWN);
@@ -90,6 +97,12 @@ check(near(own[down - 1], landing, 0.03) && near(own[down], landing, 0.001), "th
 check(near(M.secondsToSnow(heightAt, ticks[off]), (down - off) * TICK, 0.08), "the time to the landing is foreseen");
 check(M.secondsToSnow(() => 0, { x: 0, y: -1, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0 }) === 0, "somebody below the snow has landed");
 
+ticks.slice(0, off + 20).forEach(draw);
+const stopped = avatar.slope.ahead;
+avatar.paused = true;
+for (let i = 0; i < 120; i++) draw(ticks[off + 19], i);
+check(avatar.slope.ahead === stopped, "the skis wait while the game is paused in mid-air");
+
 const side = new M.SkiSlope();
 side.onSnow(0, 0.2);
 side.inAir((x) => x * 0.5, { x: 0, y: 40, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0 }, TICK);
@@ -100,6 +113,12 @@ const plain = (z) => Math.atan2(smooth(0, z - 1) - smooth(0, z + 1), 2);
 check(
   [0, 0.4, 0.8, 1.2, 1.6].every((z) => near(M.riseAhead(smooth, 0, z, 0), plain(z), 1e-9)),
   "small bumps are followed as before",
+);
+
+const low = new M.RemotePlayer(3, "x", { jacket: 1, pants: 1, hat: 1, skin: 1, gear: 1, scale: 1 });
+check(
+  low.groundY({ mode: "ski", veh: 0, x: 0, y: -0.2, z: 0 }, { heightAt: () => 0 }, false) === 0,
+  "a friend who leaves a round crest is not drawn inside it",
 );
 
 const SEND_MS = 100;

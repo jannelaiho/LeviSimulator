@@ -334,6 +334,7 @@ export class FrameLoop {
     if (!paused) eyes.turnBody(state, dt);
     drive.chooseView(state, phone.selfie);
     avatar.headless = eyes.on || drive.fromDriversEyes;
+    avatar.paused = paused;
     avatar.update(p, state.stats, dt, this.pitch, this.clock);
     applyTrickRotation(avatar.root, p);
     host.frame("player", fi);

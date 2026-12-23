@@ -380,7 +380,18 @@ export class Avatar {
       xcPose(
         t,
         this.xcAnim,
-        { tech: x.tech, phase: x.phase, lean: this.lean * 0.6, slopePitch, speed: p.speed, time, seed: 0.3, sink: x.sink, tired: x.tired },
+        {
+          tech: x.tech,
+          phase: x.phase,
+          lean: this.lean * 0.6,
+          slopePitch,
+          across: this.slope.across,
+          speed: p.speed,
+          time,
+          seed: 0.3,
+          sink: x.sink,
+          tired: x.tired,
+        },
         dt,
       );
       if (p.wobble) {

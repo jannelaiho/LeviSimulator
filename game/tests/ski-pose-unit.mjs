@@ -12,6 +12,8 @@ const out = await build({
       `export { gunPose } from "./src/combat/weapons.ts";`,
       `export { airPose, grabPose } from "./src/player/avatar.ts";`,
       `export { boardOnSnow, footOnSnow, reach, riseAcross, snowPlane, xcSkiUnder } from "./src/npc/skiFeet.ts";`,
+      `export { newXcAnim, xcPose, XC_TECHS } from "./src/npc/xcAnim.ts";`,
+      `export { loc } from "./src/npc/localMatrix.ts";`,
       `export { newBodyFrame, placeBody, placeRoot, HIP_X, SHIN, THIGH } from "./src/npc/skeleton.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -162,6 +164,39 @@ for (const [what, change] of [
   check(busy.left < 0.01 && busy.right < 0.01, `hands that hold ${what} plant no pole`);
 }
 
+/** What a cross-country ski of this pose lies on, as rig.ts works it out. */
+function xcGround(p, body, yaw) {
+  const snow = new THREE.Matrix4();
+  if (p.xcStand > 0.999) M.snowPlane(snow, new THREE.Matrix4().makeRotationY(yaw), body.root, p);
+  else M.loc(snow, body.root, 0, 0, 0, p.footPitch, 0, 0, "XYZ");
+  return snow;
+}
+/** A leg of a cross-country skier as rig.ts draws it: the ski, and how high its binding is above the slope. */
+function xcLeg(p, left, along, across) {
+  const body = M.newBodyFrame(),
+    side = left ? -1 : 1;
+  M.placeRoot(body.root, 0, 0, 0, YAW, p, 1);
+  M.placeBody(body, p, 0);
+  const [thigh, shin, boot, ski] = [0, 0, 0, 0].map(() => new THREE.Matrix4());
+  const [hip, knee, out, foot, turn] = left ? [p.hipL, p.kneeL, p.legOutL, p.footL, p.skiYawL] : [p.hipR, p.kneeR, p.legOutR, p.footR, p.skiYawR];
+  M.loc(thigh, body.pelvis, side * M.HIP_X, 0, 0, hip, 0, side * out, "ZXY");
+  M.loc(shin, thigh, 0, -M.THIGH, 0, -knee, 0, 0, "XYZ");
+  M.loc(boot, shin, 0, -M.SHIN, 0, knee - hip + p.footPitch + foot, turn, p.footRoll * p.xcStand - side * out, "ZYX");
+  if (p.stand > 0) {
+    const snow = stood(p, left).foot;
+    const [at, turned, size] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
+    boot.decompose(at, turned, size);
+    at.lerp(new THREE.Vector3().setFromMatrixPosition(snow), p.stand);
+    turned.slerp(new THREE.Quaternion().setFromRotationMatrix(snow), p.stand);
+    boot.compose(at, turned, size);
+  }
+  M.xcSkiUnder(ski, boot, xcGround(p, body, YAW), p, left);
+  const sole = new THREE.Vector3(0, -0.1, -0.16).applyMatrix4(boot);
+  return { up: new THREE.Vector3().setFromMatrixColumn(ski, 1).normalize(), high: sole.y - surface(sole, along, across) };
+}
+const xcRide = (tech, phase, along, across, lean = 0) =>
+  M.xcPose(newPose(), M.newXcAnim(), { tech, phase, lean, slopePitch: along, across, speed: 4, time: 1, seed: 0.4, sink: 0, tired: 0 }, 1);
+
 /** The pair coming off in the walking pose of the game: the furthest the feet, and what is on them, tilt away from the slope, in degrees. */
 function takeOff(kind, along, across) {
   const states = new WeakMap(),
@@ -170,9 +205,11 @@ function takeOff(kind, along, across) {
     board = kind === "board";
   const rise = (x, z) => surface({ x, z }, along, across);
   const normal = new THREE.Vector3(-rise(1, 0), 1, -rise(0, 1)).normalize();
-  const cur = board ? boardPose(newPose(), 0, along, 0, 0, 0, 0, across) : skiPose(newPose(), 0, 0, 0, along, 0, 0, 0, across);
-  cur.xc = kind === "xc";
-  if (cur.xc) cur.stand = 0;
+  const cur = board
+    ? boardPose(newPose(), 0, along, 0, 0, 0, 0, across)
+    : kind === "xc"
+      ? xcRide(0, 0, along, across)
+      : skiPose(newPose(), 0, 0, 0, along, 0, 0, 0, across);
   let worst = 0,
     onFeet = 0;
   for (let i = 0; i < 70; i++) {
@@ -187,18 +224,16 @@ function takeOff(kind, along, across) {
     const { pose: drawn, footRoll } = M.moved(states, cur, look, 100 + i / 60, { groundAt: rise, x: 0, y: 0, z: 0, yaw });
     if (cur.skis === 1 || cur.board) onFeet++;
     if (cur.skis === 1 && (cur.xc !== (kind === "xc") || (i > 15 && (cur.stand < 0.95 || cur.rootY < 0.025)))) worst = 90;
-    if (cur.xc && cur.stand < 0.95) worst = Math.max(worst, THREE.MathUtils.radToDeg(Math.abs(drawn.footPitch - along)));
-    else {
-      const up = new THREE.Vector3();
-      if (drawn.stand > 0.95 && (cur.skis === 1 || cur.board)) {
-        const { foot, body } = stood(drawn, true, yaw);
-        if (cur.xc) {
-          const ski = new THREE.Matrix4();
-          M.xcSkiUnder(ski, foot, body.root, drawn, true);
-          worst = Math.max(worst, THREE.MathUtils.radToDeg(up.setFromMatrixColumn(ski, 1).angleTo(normal)));
-        }
-        up.setFromMatrixColumn(foot, 1);
-      } else up.set(0, 1, 0).applyEuler(new THREE.Euler(drawn.footPitch, yaw, footRoll, "YXZ"));
+    const up = new THREE.Vector3();
+    if (cur.xc) {
+      const { foot, body } = stood(drawn, true, yaw);
+      const ski = new THREE.Matrix4();
+      M.xcSkiUnder(ski, foot, xcGround(drawn, body, yaw), drawn, true);
+      worst = Math.max(worst, THREE.MathUtils.radToDeg(up.setFromMatrixColumn(ski, 1).angleTo(normal)));
+    }
+    if (!cur.xc || cur.stand > 0.95) {
+      if (drawn.stand > 0.95 && (cur.skis === 1 || cur.board)) up.setFromMatrixColumn(stood(drawn, true, yaw).foot, 1);
+      else up.set(0, 1, 0).applyEuler(new THREE.Euler(drawn.footPitch, yaw, footRoll, "YXZ"));
       worst = Math.max(worst, THREE.MathUtils.radToDeg(up.angleTo(normal)));
     }
   }
@@ -215,6 +250,35 @@ for (const kind of ["skis", "xc", "board"]) {
     ].map(([along, across]) => takeOff(kind, along, across)),
   );
   check(worst < 3, `feet and ${kind} keep to the slope while they come off (worst ${worst.toFixed(1)} degrees)`);
+}
+
+let xcTilt = 0,
+  xcGap = 0;
+for (let tech = 0; tech < M.XC_TECHS; tech++)
+  for (const [along, across] of [
+    [0, STEEP],
+    [0, -STEEP],
+    [STEEP, 0],
+    [-STEEP, 0],
+    [0.2, -0.2],
+  ])
+    for (let i = 0; i < 20; i++)
+      for (const left of [true, false]) {
+        const level = xcLeg(xcRide(tech, i / 20, 0, 0), left, 0, 0);
+        const p = xcRide(tech, i / 20, along, across);
+        const { up, high } = xcLeg(p, left, along, across);
+        const normal = new THREE.Vector3(-surface({ x: 1, z: 0 }, along, across), 1, -surface({ x: 0, z: 1 }, along, across)).normalize();
+        const swung = Math.abs(left ? p.xcSkiL : p.xcSkiR);
+        xcTilt = Math.max(xcTilt, THREE.MathUtils.radToDeg(up.angleTo(normal) - swung));
+        xcGap = Math.max(xcGap, Math.abs(high - level.high));
+      }
+check(xcTilt < 3, `cross-country skis lie on the slope in every technique (worst ${xcTilt.toFixed(1)} degrees)`);
+check(xcGap < 0.07, `cross-country skis are as high above a slope as above level snow (worst ${xcGap.toFixed(3)} m)`);
+const edged = xcLeg(xcRide(0, 0, 0, 0, 0.3), true, 0, 0).up;
+check(Math.abs(edged.angleTo(new THREE.Vector3(0, 1, 0)) - 0.3) < 0.01, "cross-country skis tip on edge in a turn");
+{
+  const lying = Object.assign(newPose(), { skis: 1, xc: true, rootPitch: Math.PI / 2 });
+  check(Math.abs(xcLeg(lying, true, 0, 0).up.y) < 0.1, "the skis of a skier who lies down lie down with them");
 }
 
 /** Boots on a slope while the pair goes on: the steepest they tilt, and the largest step in one frame. */
@@ -246,6 +310,46 @@ for (const slope of [0.44, -0.44]) {
   const seen = ["skis", "xc"].map((kind) => putOn(kind, slope));
   check(Math.max(...seen.map((s) => s.most)) < 0.47 && Math.max(...seen.map((s) => s.step)) < 0.06, "boots keep to the slope while skis go on");
 }
+/** The largest tilt (degrees) and rise (metres) of a cross-country ski in one frame, while the pair goes on or comes off. */
+function xcJump(puttingOn, along, across) {
+  const cur = puttingOn ? newPose() : xcRide(0, 0, along, across);
+  const gait = M.newGait();
+  let last = null,
+    tilt = 0,
+    rise = 0,
+    seen = 0;
+  for (let i = 0; i < 90; i++) {
+    const to = puttingOn ? xcRide(0, 0, along, across) : M.locoPose(newPose(), gait, i / 60, 5, 0.3);
+    if (!puttingOn) M.skisOnShoulder(to);
+    const u = i / 49;
+    if (u < 1) M.equipmentPose(to, false, puttingOn, u, along, across, !puttingOn);
+    for (const key of M.NUM_KEYS) cur[key] += (to[key] - cur[key]) * 0.49;
+    M.swapFooting(cur, to);
+    cur.skis = to.skis;
+    cur.xc = to.xc;
+    if (cur.skis !== 1) {
+      last = null;
+      continue;
+    }
+    const now = xcLeg(cur, true, along, across);
+    if (last) {
+      tilt = Math.max(tilt, THREE.MathUtils.radToDeg(now.up.angleTo(last.up)));
+      rise = Math.max(rise, Math.abs(now.high - last.high));
+    }
+    last = now;
+    seen++;
+  }
+  return seen > 20 ? { tilt, rise } : { tilt: 90, rise: 9 };
+}
+for (const [along, across] of [
+  [0, STEEP],
+  [0, -STEEP],
+  [0.2, -0.2],
+])
+  for (const puttingOn of [true, false]) {
+    const { tilt, rise } = xcJump(puttingOn, along, across);
+    check(tilt < 1 && rise < 0.05, `cross-country skis ${puttingOn ? "go on" : "come off"} without a jump (${tilt.toFixed(1)} degrees, ${rise.toFixed(3)} m)`);
+  }
 const boots = skiPose(newPose(), 0, 0, 0, 0.44, 0, 0);
 M.bootsOnly(boots);
 check(boots.stand === 0 && boots.footPitch === 0 && boots.footRoll === 0, "boots without skis leave the slope to the walking feet");

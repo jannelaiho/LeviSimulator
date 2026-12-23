@@ -1,13 +1,15 @@
 // Starts the built game as a new player would, on its own Worker: into the village, a few steps, a picture, and on again after a reload.
 //   npm run build && node tests/e2e/start-check.mjs
+//   npm run build && node tests/e2e/start-check.mjs --at https://<name>-levi-simulator.rotsi.workers.dev   the same build where it is deployed
 // No debug address and no debug handles: position and money are read from the save the game itself writes.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
-import { pageFault } from "../helpers/builtPage.mjs";
+import { firstScripts, pageFault } from "../helpers/builtPage.mjs";
+import { pageArrives, servedFile } from "../helpers/servedBuild.mjs";
 import { GPU_ARGS } from "./lib.mjs";
 
 const game = path.resolve(import.meta.dirname, "../..");
@@ -18,11 +20,20 @@ const WALK_MS = 40_000;
 const FRAME_GAP_MS = 250;
 const TRY_MS = 240_000;
 
-const fault = pageFault(path.join(game, "dist"));
+const [option, address, ...rest] = process.argv.slice(2);
+if (option !== undefined && (option !== "--at" || rest.length || !/^https?:\/\/[^/]+\/?$/.test(address ?? ""))) {
+  console.log("start-check: FAILED: usage: start-check.mjs [--at https://host]");
+  process.exit(2);
+}
+const deployed = address?.replace(/\/$/, "");
+
+const dist = path.join(game, "dist");
+const fault = pageFault(dist, { preview: !!deployed });
 if (fault) {
   console.log(`start-check: FAILED: ${fault}`);
   process.exit(1);
 }
+const html = readFileSync(path.join(dist, "index.html"), "utf8");
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const freePort = () =>
@@ -50,6 +61,18 @@ async function startWorker() {
   });
   for (const stream of [worker.stdout, worker.stderr]) stream.on("data", (text) => (said = (said + text).slice(-3000)));
   await workerAnswers();
+}
+
+async function lookAtDeployed() {
+  await pageArrives(deployed, html);
+  base = deployed;
+  const [file, built] = firstScripts(dist)
+    .map((name) => [name, readFileSync(path.join(dist, name))])
+    .sort((a, b) => b[1].length - a[1].length)[0];
+  console.log(`start-check: ${base}${file}, ${built.length} bytes as built`);
+  const answers = await servedFile(base + file, built);
+  for (const { line } of answers) console.log(`start-check:   ${line}`);
+  return answers.filter((a) => !a.good).map((a) => `${file}: ${a.line}`);
 }
 
 async function stopWorker() {
@@ -150,7 +173,8 @@ async function play() {
     page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(`${at}: ${m.text().slice(0, 300)}`));
     page.on("websocket", (socket) => socket.on("framereceived", () => answers++));
     const visit = async () => {
-      await page.goto(base);
+      const opened = await page.goto(base);
+      if (deployed && (await opened.text()) !== html) throw new Error("the browser was given the page of another build");
       await page.waitForSelector(".title.show");
       step("making a character");
       await page.click(".pf-acts [data-k=new]");
@@ -202,6 +226,13 @@ async function play() {
 }
 
 async function attempt() {
+  if (deployed) {
+    try {
+      return [...(await lookAtDeployed()), ...(await play())];
+    } catch (e) {
+      return [e.message.split("\n")[0]];
+    }
+  }
   try {
     await startWorker();
     return await play();
@@ -215,10 +246,11 @@ async function attempt() {
 let errors = await attempt();
 if (errors.length) {
   for (const e of errors) console.log(`start-check: first try: ${e}`);
-  console.log(`start-check: the server said:\n${said}`);
+  if (!deployed) console.log(`start-check: the server said:\n${said}`);
   errors = await attempt();
-  if (!errors.length && process.env.GITHUB_ACTIONS) console.log("::warning::The built game started only on the second try; the log says what failed first");
+  if (!errors.length && process.env.GITHUB_ACTIONS) console.log("::warning::The start check passed only on the second try; the log says what failed first");
 }
 for (const e of errors) console.log(`start-check: FAILED: ${e}`);
-console.log(errors.length ? `start-check: the server said:\n${said}` : "start-check: OK");
+if (!errors.length) console.log("start-check: OK");
+else if (!deployed) console.log(`start-check: the server said:\n${said}`);
 process.exit(errors.length ? 1 : 0);

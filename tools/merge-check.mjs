@@ -223,12 +223,14 @@ async function main(argv) {
     const why = (f) => lines(output(f)).filter((l) => l.startsWith("FAIL"));
     return failed.length ? Object.fromEntries(failed.map((f) => [`game/tests/${f}`, why(f).join("\n") || output(f)])) : { "unit tests": out };
   };
+  // as tools/tests/run.sh sets
+  const NO_GIT_CLEANUP = ["GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=gc.auto", "GIT_CONFIG_VALUE_0=0"];
   const toolsTests = (tests) => async () => {
     const found = {};
     const queue = [...tests];
     const worker = async () => {
       for (let t = queue.shift(); t; t = queue.shift()) {
-        const { code, out } = await run("bash", [t], work);
+        const { code, out } = await run("env", [...NO_GIT_CLEANUP, "bash", t], work);
         if (code !== 0) found[t] = out;
       }
     };

@@ -82,6 +82,14 @@ export const ICON = {
 };
 export type IconName = keyof typeof ICON;
 const E_ICONS: [RegExp, IconName][] = [
+  // These go by the verb alone: the name that follows may be any villager's or player's ("ski instructor").
+  [/^join\b.*\brace\b/, "flag"],
+  [/^(talk|ask|join(?! the conga\b))\b/, "talk"],
+  [/^call\b/, "phone"],
+  [/^(pickpocket|rob)\b|^go through\b.*\bpockets$/, "hand"],
+  [/^give (something )?to\b/, "hand"],
+  [/^ride along\b/, "car"],
+  [/^(read|check the|watch(?! the sky))\b/, "eye"],
   [/\b(guest book|notice board)\b/, "eye"],
   [/^get out\b(?! to\b)/, "out"],
   [/^get up$/, "up"],
@@ -89,8 +97,6 @@ const E_ICONS: [RegExp, IconName][] = [
   [/\b(photo|selfie)\b/, "camera"],
   [/^(buy|rent|order|pay|sell|book|hire)\b|\b(atm|vending machine)\b/, "buy"],
   [/\b(jump off|let go|get off|stand up|bail out|step down)\b/, "down"],
-  [/^(talk|ask)\b/, "talk"],
-  [/^call\b/, "phone"],
   [/\bhelicopter\b/, "heli"],
   [/\bhot tub\b/, "bath"],
   [/^(register|sign up)\b|\b(time trial|slalom)\b|^race\b/, "flag"],

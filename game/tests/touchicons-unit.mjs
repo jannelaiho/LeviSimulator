@@ -37,8 +37,36 @@ const PICTURES = {
   "Call ski patrol": "phone",
   "Give Pekka his ring back": "hand",
   "Get up": "up",
+  "Rent skis": "buy",
+  "Pick up skis": "hand",
+  "Put your skis on to lead the class": "ski",
+  "Get on the ski bus (€4)": "car",
+  "Join the conga 💃": "music",
+  "Watch the sky": "rest",
+  "Watch the ski jumping": "eye",
+  "Check the ski-boot dryer": "eye",
+  "Read the beer list": "eye",
+  "Give the ski instructor a cigarette": "smoke",
 };
 for (const [label, icon] of Object.entries(PICTURES)) ok(iconFor(label) === icon, `"${label}" shows ${icon}, got ${iconFor(label)}`);
+
+const WHOEVER = ["local", "ski instructor", "ski patrol", "lift attendant", "Bus Stop", "Sauna Sami", "Beer Bear", "Photo Pia", "Buy Me"];
+const OF_SOMEBODY = {
+  talk: (who) => `Talk to the ${who}`,
+  hand: (who) => `Pickpocket the ${who}`,
+  "hand, robbing": (who) => `Rob the ${who}`,
+  "hand, pockets": (who) => `Go through ${who}'s pockets`,
+  "hand, giving": (who) => `Give something to ${who}`,
+  "flag, a race": (who) => `Join ${who}'s snowmobile race`,
+  "talk, joining": (who) => `Join ${who} in the ice hole: last one in wins`,
+  phone: (who) => `Call ${who}`,
+  car: (who) => `Ride along with ${who}`,
+};
+for (const [want, say] of Object.entries(OF_SOMEBODY)) {
+  const icon = want.split(",")[0];
+  const wrong = WHOEVER.filter((who) => iconFor(say(who)) !== icon);
+  ok(!wrong.length, `"${say("…")}" shows ${icon} whoever it is, got another for ${wrong.join(", ") || "nobody"}`);
+}
 
 ok(handsIcon("hand", "Punch", "") === "punch", "empty hands show a fist, because a tap punches");
 ok(handsIcon("hand", "", "") === "bag" && handsIcon("lift", "", "") === "bag", "with nothing to use the hands button shows the gear it opens");

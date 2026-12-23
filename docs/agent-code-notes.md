@@ -20,6 +20,8 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **Horizon.** The land beyond the map is painted by the sky shader (`game/src/world/skyline.ts`) from three rings of real
   hill heights in `places/<id>/skyline.json`, baked with `tools/build_skyline.py`. Heights are stretched with distance, so do not measure from it.
 - **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.
+  Drawn figures are the exception: on snow they are sunk by `batch.sinkAt`, so clothes or props laid over one
+  (`Actors.onDrawn`, `placeFigure`) float above it unless sunk as much.
 - **Things that fly** land on roofs, crates and the ground through `game/src/world/landing.ts`; `heightAt` alone is only the ground.
 - **Controls** are registered in `game/src/player/actions.ts`. Three rules pick the key: E acts on the world
   (talk, sit, open, ride, get off), Q uses what is in the hand (`game/src/sim/equipped.ts`), C is the skis. Every wheel slot, phone tile and menu entry has
@@ -58,6 +60,8 @@ Loaded only for code work. Read it before touching the game or the worker;
   `console.error`: when you catch a fault and carry on, log it with a fixed text and the error itself (`console.warn("[shop] prices", e)`), never swallow it
   or put a player's text in it. A fault that throws nothing calls `report()` (`telemetry/report.ts`). `node tools/where.mjs v1.0.120 '<where>'` turns a
   report's place into the line of code. Nothing is sent from localhost or with `?debug`.
+  After changing how faults are reported, run `node tests/e2e/break-check.mjs` in the game folder: it breaks a local build in the ways players could
+  meet and fails when one leaves no report. It is run by hand, not by `test:pr`.
 - **Features register themselves.** A new feature is a `*.feature.ts` file in its own folder, found
   automatically ([game/src/features/README.md](../game/src/features/README.md)). It gets the shared services
   through `AppContext`, lists what it must come after, and hooks into the frame, the prompt line and the debug

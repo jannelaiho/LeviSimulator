@@ -15,7 +15,7 @@ import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { lights, lightsFromEvent, moveLights, PAINTED_SKY_MAIN, paintSky } from "./sky";
 import { paintedSnow, PAINTED_SNOW_NORMAL_F, paintedGround } from "./snow";
 import { paintedScenery, sceneryDay } from "./scenery";
-import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
+import { cardAlpha, farCard, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { edit, repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
@@ -106,7 +106,7 @@ export default {
       paintCards(m.map);
       repaint(m, (sh) => {
         sh.vertexShader = cardAlpha(sh.vertexShader);
-        sh.fragmentShader = tagged(sh.fragmentShader, TAG_TREE);
+        sh.fragmentShader = tagged(farCard(sh.fragmentShader), TAG_TREE);
       });
     },
     ground: paintedGround,

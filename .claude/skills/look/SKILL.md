@@ -60,10 +60,14 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--perf <seconds>` | Measures drawn frames at each stop. `limit` in the line says what held them back: normally the display's rate and the game's 60 fps, so on a fast computer 16.7 ms before and after hides what a change costs |
 | `--uncapped` | With `--perf`: turns off the display's rate and the game's own limits, so a frame takes as long as its work and `limit` is `none`. An open menu, map or phone still holds the game to 30 fps: `limit` then says so, and the times are not the frames' own. Use it for every cost comparison on a real graphics card |
 | `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,usPerDraw,steady,top,costs}`. `costs` shares the whole time among the features, the drawing and the rest (see below). `--heap` adds what each allocates. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
+| `--slowest <n>` | With `--profile`: names the n slowest single frames, see "Which frames stutter?" below |
+| `--during <js>` | With `--profile`: steps like `--do` (`wait:` and `frames:` too, not `print:`), run while the profile records and before its seconds are counted. Repeatable |
+| `--raw <file>` | With `--profile`: writes the whole CPU profile, the heap profile (with `--heap`), the number of frames, the draw calls a frame and the start of every frame on the profile's clock (µs) as JSON: `{ profile, heap, frames, calls, frameStarts }`. The part under `profile`, saved as a `.cpuprofile`, opens in Chrome's DevTools. With several stops the stop's name is added to the file's |
+| `--trace <file>` | With `--profile` and `--seed`: writes for every frame the kind, place and heading of the villagers, animals and cars, how many people were drawn, and the sum of their bones. To prove that a faster build moves everybody the same, run both builds with the same options and compare the files with `cmp`; a frame is a line, so `diff` names the first that differs. It plays without sound, as pictures do, and its own work is in the profile: measure the time in a run without it |
 | `--draws` | Draw calls a frame by the names above each mesh (`draws.groups`, at most `--top`), `picture` and `shadow` apart, averaged over four directions; `most` is the worst direction. Quick on software WebGL |
 | `--live` | Leaves today's season and the game's own weather on, as players have them (with `--seed`, today's date in the seeded world). Without it a run has neither, so the Christmas market costs nothing (`--date` alone brings back the season) |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30, or 120 with `--seed`) |
-| `--seed <n>` | Same characters, positions, clock and draw counts on every run with the same options: use it for every before and after pair (see below) |
+| `--seed <n>` | Same characters, positions, clock and draw counts on every run with the same options: use it for every before and after pair (see below). It holds the page's clock, so a time measured in the page (`performance.now()` or `Date.now()` around some work in a `--do`) comes out as 0: leave `--seed` out when timing, or read `window.__seed.realNow()` |
 | `--crowd <people>` | With `--seed`: up to 39 made-up players walk, ski and drive near the stop, without a server, the same way in every run |
 | `--against <url>` | Compares the script time of two builds side by side, see "Does it cost more?" below. `--switch <name>` compares two ways inside one build, `--turns <n>` sets how long |
 
@@ -72,6 +76,16 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 and `topOthers` what the frame loop calls outside them, such as the villagers; with `drawing` they add up to `all`. A feature that
 the frame loop calls directly (`events`), and work in a timer or a callback of another system, is in `topOthers`, not under its name. Milliseconds move by a fifth between runs: compare
 shares, or take the middle of three.
+
+**Which frames stutter?** `profile.top` and `costs` are averages, in which a single slow frame does not show. `--slowest` looks at each frame by itself:
+
+```sh
+../tools/profile-frame.sh --at square --gfx high --size 640x360 --profile 20 --slowest 5 --during 'L.phone.open("home")' --during wait:2000
+```
+
+`profile.slow` has the number of `frames`, `medianMs`, how many took over 25 and 50 ms (`over25`, `over50`) and the `slowest`: when (`atSec`), how long (`ms`), garbage
+collection in it (`gcMs`), and the `functions` that took longer than in the middle frame (`ms` against `usualMs`, each with all it called), so read down to the last that still has most of the time.
+It is script time, with timers between frames; the drawing itself is left out. Counts of slow frames differ up to threefold between equal runs: compare builds in turn, three runs each.
 
 To find which mesh causes a glitch, take one picture per suspect in one run:
 `--crop 600,300,80,45 --shot all --crop 600,300,80,45 --hide roads --shot no-roads --crop 600,300,80,45 --only roads --shot roads`.

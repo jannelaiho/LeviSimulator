@@ -4,11 +4,13 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { crowdScript } from "./helpers/crowd.mjs";
 import { frameLimit, liftGameLimits, NO_DISPLAY_LIMIT } from "./helpers/frameLimits.mjs";
-import { countDraws, featureCosts, sampleTimes, watchHooks } from "./helpers/featureCosts.mjs";
+import { countDraws, featureCosts, placeOf, sampleTimes, watchHooks } from "./helpers/featureCosts.mjs";
 import { combineRounds, leaveOutDraws, measureInTurns, playedFrames } from "./helpers/inTurns.mjs";
 import { findLoneTree, holdCamera, readTree, TREE_KINDS } from "./helpers/loneTree.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
+import { traceFrame, traceText } from "./helpers/moveTrace.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
+import { markProfileClock, onProfileClock, slowFrames } from "./helpers/slowFrames.mjs";
 import { isPerDraw, steadyTime } from "./helpers/steadyTime.mjs";
 import { crowdStillMoving, joinCrowd } from "./helpers/seededCrowd.mjs";
 import { enterSeeded, readSeed, SEED_STEP_MS, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
@@ -46,7 +48,7 @@ function selfTimes(profile, frames, top, calls) {
     const per = spent[i];
     const f = frameOf.get(id);
     if (/^\((idle|program|root|garbage collector)\)$/.test(f.functionName)) continue;
-    const key = `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
+    const key = placeOf(f);
     self.set(key, (self.get(key) ?? 0) + per);
     busy += per;
     if (isPerDraw(f.functionName, callerOf.get(id))) perDraw += per;
@@ -90,6 +92,8 @@ function allocators(head, seconds, frames, top) {
   };
 }
 
+const WAIT = /^(wait|frames):(\d+)$/;
+const PRINT = /^print:/;
 const num = (v) => (v === null || v === "" ? null : Number(v));
 
 const args = process.argv.slice(2);
@@ -111,6 +115,9 @@ const opt = {
   uncapped: false,
   profile: 0,
   heap: false,
+  slowest: 0,
+  raw: null,
+  trace: null,
   draws: false,
   live: false,
   top: 20,
@@ -155,6 +162,9 @@ const WITH_VALUE = new Set([
   "shot",
   "perf",
   "profile",
+  "slowest",
+  "raw",
+  "trace",
   "top",
   "settle",
   "seed",
@@ -175,6 +185,7 @@ const WITH_VALUE = new Set([
 const stops = [];
 let place = null;
 const steps = [];
+const during = [];
 const STEPS = new Set(["do", "print", "shot", "date", "time", "weather", "cam", "hide", "only", "crop"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z-]+)(?:=(.*))?$/.exec(args[i]);
@@ -183,8 +194,8 @@ for (let i = 0; i < args.length; i++) {
     continue;
   }
   const [, k, inline] = m;
-  if (!(k in opt)) throw new Error(`unknown option --${k}`);
-  if (!WITH_VALUE.has(k)) opt[k] = true;
+  if (!(k in opt) && k !== "during") throw new Error(`unknown option --${k}`);
+  if (!WITH_VALUE.has(k) && k !== "during") opt[k] = true;
   else if (k === "at" || k === "venue") {
     place = parseStop(inline ?? args[++i], k === "venue");
     stops.push(place);
@@ -195,7 +206,8 @@ for (let i = 0; i < args.length; i++) {
     // the first tree near a place takes the stop of the place itself
     if (stops.at(-1) === place) stops.pop();
     stops.push(tree);
-  } else if (STEPS.has(k)) steps.push([k, inline ?? args[++i]]);
+  } else if (k === "during") during.push(inline ?? args[++i]);
+  else if (STEPS.has(k)) steps.push([k, inline ?? args[++i]]);
   else opt[k] = inline ?? args[++i];
 }
 const [base, outDir] = pos;
@@ -205,7 +217,7 @@ if (!base || !outDir) {
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--print js]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--print js]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap] [--during js|wait:ms|frames:n]... [--slowest n] [--raw file] [--trace file]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
   );
   console.error("       --seed n [--crowd people] [--against <base url of the build before> | --switch <name on window>] [--turns pairs]");
   console.error("       --seed plays offline: no other players, and every answer of the server is a 502");
@@ -222,6 +234,12 @@ if (stops.some((s) => s.tree) && opt.draws) throw new Error("--draws turns the c
 if (stops.some((s) => s.tree) && SOFTWARE && !opt.gfx && !opt.low && !opt.phone)
   console.error("look: without a graphics card the game picks low graphics, which draws other trees: give --gfx high for a computer's");
 if (stops.some((s) => s.venue) && (opt.ski || opt.roots)) throw new Error("--ski and --roots measure outdoors: leave out --venue");
+const SLOWEST = Number(opt.slowest);
+if (!(Number.isInteger(SLOWEST) && SLOWEST >= 0)) throw new Error("--slowest is how many frames to name, e.g. --slowest 10");
+if ((SLOWEST || opt.raw !== null || opt.trace !== null || during.length) && !(Number(opt.profile) > 0))
+  throw new Error("--slowest, --raw, --trace and --during belong to --profile: give its seconds too");
+if (during.some((code) => PRINT.test(code))) throw new Error("--during takes no print: step, as nothing is drawn during a profile");
+if (opt.trace !== null && opt.seed === null) throw new Error("--trace needs --seed: without it everybody moves differently in every run");
 const CROWD = num(opt.crowd);
 const COMPARES = opt.against !== null || opt.switch !== null;
 const TURNS = Number(opt.turns);
@@ -318,7 +336,15 @@ async function drawsPerGroup(page) {
   return { ...draws, groups: draws.groups.slice(0, Number(opt.top)) };
 }
 
-async function profileFrames(page, ctx, target) {
+function writeForStop(file, stop, text) {
+  const { dir, name, ext } = path.parse(file);
+  const to = path.join(dir, `${name}${stops.length > 1 ? `-${stop.label}` : ""}${ext}`);
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.writeFileSync(to, text);
+  return to;
+}
+
+async function profileFrames(page, ctx, target, stop) {
   const seconds = Number(opt.profile);
   const cdp = await ctx.newCDPSession(page);
   await leaveOutDraws(page);
@@ -345,16 +371,23 @@ async function profileFrames(page, ctx, target) {
       includeObjectsCollectedByMinorGC: true,
     });
   }
+  const mark = await page.evaluate(markProfileClock);
+  if (opt.trace !== null) await page.evaluate(`window.__traceFrame = ${traceFrame}`);
   const t0 = Date.now();
   await page.evaluate(
     ({ from, reset }) => {
+      const now = window.__seed?.realNow ?? (() => performance.now());
+      window.__frameStarts = [];
+      window.__trace = [];
       window.__profileFrames = 0;
       window.__profileCalls = 0;
       window.__profileCounting = true;
       const L = window.__levi;
       const f = () => {
         if (!window.__profileCounting) return;
+        window.__frameStarts.push(now());
         window.__profileFrames++;
+        if (window.__traceFrame) window.__trace.push(window.__traceFrame(L));
         window.__profileCalls += L.renderer.info.render.calls;
         const p = L.state.player;
         // asked in the frame loop, with the first heading: a long seeded run then goes back at the same frame every time
@@ -373,25 +406,37 @@ async function profileFrames(page, ctx, target) {
     });
   const seen = [];
   let over = false;
-  // a seeded profile covers the same frames in every run, however fast the build
-  const seeded = SEED === null ? null : page.evaluate((n) => window.__seed.run(n), Math.ceil(seconds * SEEDED_PROFILE_FPS)).then(() => (over = true));
-  while (seeded ? !over : Date.now() - t0 < seconds * 1000) {
+  const play = async () => {
+    const done = await runSteps(page, during, stop);
+    // a seeded profile covers the same frames in every run, however fast the build
+    if (SEED === null) await page.waitForTimeout(seconds * 1000);
+    else await page.evaluate((n) => window.__seed.run(n), Math.ceil(seconds * SEEDED_PROFILE_FPS));
+    return done;
+  };
+  const playing = play().finally(() => (over = true));
+  // awaited below, after the samples
+  playing.catch(() => {});
+  while (!over) {
     await page.waitForTimeout(500);
     seen.push(await sample());
   }
-  await seeded;
+  const done = await playing;
   const { profile } = await cdp.send("Profiler.stop");
   const heapProfile = opt.heap ? (await cdp.send("HeapProfiler.stopSampling")).profile : null;
+  const { starts, trace } = await page.evaluate(() => {
+    window.__profileCounting = false;
+    window.__drawAgain();
+    return { starts: window.__frameStarts, trace: window.__trace };
+  });
+  const frameStarts = onProfileClock(profile, mark, starts);
+  const framesDrawn = frameStarts.length;
   const last = seen[seen.length - 1];
-  const framesDrawn = last.frames;
+  const callsPerFrame = last.drawn / Math.max(1, last.frames);
   const heap = opt.heap ? allocators(heapProfile.head, (Date.now() - t0) / 1000, Math.max(1, framesDrawn), Number(opt.top)) : {};
   const costs = featureCosts({ profile, heap: heapProfile?.head, frames: Math.max(1, framesDrawn), top: Number(opt.top) });
   if (opt.ski) await page.keyboard.up("KeyW");
-  await page.evaluate(() => {
-    window.__profileCounting = false;
-    window.__drawAgain();
-  });
   await cdp.detach();
+  const raw = { profile, heap: heapProfile?.head ?? null, frames: framesDrawn, calls: callsPerFrame, frameStarts };
   const q = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
   return {
     seconds,
@@ -399,8 +444,12 @@ async function profileFrames(page, ctx, target) {
     calls: q(seen.map((x) => x.calls)),
     triangles: q(seen.map((x) => x.tris)),
     ...(opt.ski ? { medianSpeed: +q(seen.map((x) => x.speed)).toFixed(1) } : {}),
-    ...selfTimes(profile, Math.max(1, framesDrawn), Number(opt.top), last.drawn / Math.max(1, framesDrawn)),
+    ...selfTimes(profile, Math.max(1, framesDrawn), Number(opt.top), callsPerFrame),
     ...heap,
+    ...(done.length ? { during: done } : {}),
+    ...(SLOWEST ? { slow: slowFrames({ profile, starts: frameStarts, top: SLOWEST }) } : {}),
+    ...(opt.raw === null ? {} : { raw: writeForStop(opt.raw, stop, JSON.stringify(raw)) }),
+    ...(opt.trace === null ? {} : { trace: writeForStop(opt.trace, stop, traceText(trace)) }),
     costs,
   };
 }
@@ -517,9 +566,6 @@ async function setScene(page, { date, time, weather }) {
     if (time && !(await page.evaluate(() => window.__levi.state.clockShared))) await setClock(page, time);
   }
 }
-
-const WAIT = /^(wait|frames):(\d+)$/;
-const PRINT = /^print:/;
 
 async function drawForPrint(page) {
   const held = await page.evaluate(() => "__e2eDraw" in window && ((window.__e2eDraw = 1), true));
@@ -666,7 +712,7 @@ async function openGame(url) {
   if (Number(opt.profile) > 0) await page.addInitScript(`(${watchHooks})(window)`);
   // without a limit software WebGL would draw the title screen without a pause, and the page would hear no click
   if (SEED !== null || opt.uncapped || (!opt.perf && !opt.roots)) await suppressDraws(page);
-  if (SEED !== null) await seedPage(page, SEED, { silent: !(opt.perf || opt.profile || COMPARES) });
+  if (SEED !== null) await seedPage(page, SEED, { silent: opt.trace !== null || !(opt.perf || opt.profile || COMPARES) });
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
   await page.goto(url);
@@ -943,7 +989,7 @@ try {
     }
     if (opt.draws) line.draws = await drawsPerGroup(page);
     if (Number(opt.profile) > 0) {
-      line.profile = await profileFrames(page, ctx, target);
+      line.profile = await profileFrames(page, ctx, target, stop);
       await page.evaluate(() => window.__seed?.pause());
     }
     console.log(JSON.stringify(line));

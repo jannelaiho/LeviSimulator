@@ -40,6 +40,7 @@ export const sampleTimes = ({ samples, timeDeltas, endTime, startTime }) => {
   return samples.map((_, i) => Math.max(0, i + 1 < samples.length ? timeDeltas[i + 1] : last) / 1000);
 };
 
+export const placeOf = ({ functionName, url, lineNumber }) => `${functionName || "(anonymous)"}${url ? ` ${url.split("/").pop()}:${lineNumber + 1}` : ""}`;
 const nameOf = ({ functionName, url, lineNumber, columnNumber }) =>
   `${functionName || "(anonymous)"} ${url.split("/").pop()}:${lineNumber + 1}:${columnNumber + 1}`;
 const isOwn = ({ functionName }) => functionName.startsWith(HOOK) || functionName === DRAWING;

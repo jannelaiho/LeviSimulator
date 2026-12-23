@@ -21,7 +21,7 @@ import { Rng } from "../npc/rng";
 import { idlePose, walkPose, skisOnShoulder } from "../npc/anim";
 import { sledRidePose, SLED_ANCHOR } from "./ridePose";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../drive/models";
-import { SKI_POIS, skiCourier } from "../ui/skiPois";
+import { SKI_POIS } from "../ui/skiPois";
 import { heliLanding } from "../heli/landing";
 import { takeSpot } from "../world/takenSpots";
 
@@ -685,7 +685,6 @@ export class SkiHire {
     this.windowMat.color.setRGB(0.16 + 0.84 * dark, 0.19 + 0.64 * dark, 0.22 + 0.38 * dark);
     this.updateRemotes(dt, dark);
     const c = this.courier;
-    skiCourier.on = !!c && c.phase !== "prep";
     if (!c) {
       this.o.events.skiTarget = null;
       return;
@@ -693,12 +692,9 @@ export class SkiHire {
     if (dt > 0) this.step(c, s, dt);
     if (!this.courier) {
       this.o.events.skiTarget = null;
-      skiCourier.on = false;
       this.dropModel();
       return;
     }
-    skiCourier.x = c.x;
-    skiCourier.z = c.z;
     this.o.events.skiTarget = !c.direct && c.phase !== "leave" && c.phase !== "hand" ? { x: c.tx, z: c.tz, label: "SkiBuddy courier", icon: "🎿" } : null;
     if (c.phase !== "prep" && c.shown) {
       if (!this.model) {

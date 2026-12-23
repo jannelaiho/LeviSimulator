@@ -9,8 +9,15 @@ import { fellY } from "../world/fell";
 import { YetiFigure } from "./model";
 import { foundIt, type Held, heldFor, isGoing, NOTICE_M, stepYeti, wayRound, yetiDrop, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
 import type { Lair, Pose, ShareHost } from "./share";
+import { deed } from "../sim/deeds";
 import { progOf } from "../sim/progress";
 import { toast as simToast } from "../sim/state";
+
+declare module "../sim/deeds" {
+  interface Deeds {
+    yeti: true;
+  }
+}
 
 declare module "../features/context" {
   interface Handles {
@@ -573,6 +580,7 @@ export default defineFeature("yeti", {
         run: (s) => {
           if (!yeti.canPhoto()) return false;
           yeti.photo();
+          deed(ctx.state(), "yeti");
           const p = progOf(s);
           const drop = yetiDrop(p.unlocked, Math.random());
           if (drop) {

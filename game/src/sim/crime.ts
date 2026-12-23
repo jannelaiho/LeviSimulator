@@ -1,4 +1,4 @@
-import { GUNS, WEAPONS, isGun, isWeaponId, type GunId, type WeaponId } from "../combat/weapons";
+import { GUNS, WEAPONS, isGun, isWeaponId, type GunId } from "../combat/weapons";
 import { confiscateGuns, loadedRounds } from "./guns";
 import { applyBrawlCommand, brawlState } from "./brawl";
 import { carryOf, noteHand } from "./carryState";
@@ -32,10 +32,6 @@ export function crimeOf(s: SimState): CrimeState {
     };
   }
   return s.crime;
-}
-
-export function heldWeapon(s: SimState): WeaponId | null {
-  return s.crime?.weapon?.id ?? null;
 }
 
 export function spawnTaken(s: SimState, key: string): boolean {

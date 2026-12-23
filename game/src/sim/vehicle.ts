@@ -189,6 +189,31 @@ function freeSpot(w: SimWorld, x: number, z: number, r: number, minD = 0, maxD =
   return null;
 }
 
+const VILLAGE_VEHICLES: readonly { spawn: () => string; kind: VehicleKind; color: string; minD: number }[] = [
+  { spawn: () => "village", kind: "pickup", color: "#9e2020", minD: 14 },
+  { spawn: () => featureAnchor("lift.gondola2000"), kind: "pickup", color: "#ececec", minD: 20 },
+  { spawn: () => featureAnchor("lift.southChair"), kind: "snowcat", color: "#d22020", minD: 30 },
+];
+
+/** A friend's report does not say that a vehicle is the village's, but traffic has no pickup or groomer in these colours. */
+function isVillageVehicle(v: VehicleState): boolean {
+  if (v.propId >= 0) return false;
+  if (v.fixture) return true;
+  for (const q of VILLAGE_VEHICLES) if (q.kind === v.kind && q.color === v.color.toLowerCase()) return true;
+  return false;
+}
+
+/** Every player begins with their own set, so of several alike that friends handed me only the newest stays. `vehicles` has the newest last. */
+export function isKeptForVillage(v: VehicleState, vehicles: readonly VehicleState[]): boolean {
+  if (!isVillageVehicle(v)) return false;
+  for (let i = vehicles.length - 1; i >= 0; i--) {
+    const o = vehicles[i];
+    if (o === v) return true;
+    if (o.entered && !o.leftBy && o.kind === v.kind && o.color === v.color && isVillageVehicle(o)) return false;
+  }
+  return true;
+}
+
 function seed(s: SimState, w: SimWorld): void {
   const d = driveOf(s);
   d.seeded = true;
@@ -203,9 +228,7 @@ function seed(s: SimState, w: SimWorld): void {
     v.snow = v.screen = kind === "snowcat" ? 0.3 : 0.75;
     v.frost = 1;
   };
-  put("village", "pickup", "#9e2020", 14);
-  put(featureAnchor("lift.gondola2000"), "pickup", "#ececec", 20);
-  put(featureAnchor("lift.southChair"), "snowcat", "#d22020", 30);
+  for (const q of VILLAGE_VEHICLES) put(q.spawn(), q.kind, q.color, q.minD);
 }
 
 export function newestLast(d: DriveState, v: VehicleState): void {
@@ -1171,7 +1194,8 @@ const forgettable = (v: VehicleState, d: DriveState): boolean =>
   !v.loose &&
   (!v.flip || v.flip.rest) &&
   v.id !== d.current &&
-  v.id !== d.tow?.id;
+  v.id !== d.tow?.id &&
+  !isKeptForVillage(v, d.vehicles);
 
 /** `vehicles` is in the order they became mine or were last entered. A parked car stays: its prop is gone from the world for good. */
 function forgetHijacked(d: DriveState, p: { x: number; z: number }): void {

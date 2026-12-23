@@ -127,6 +127,20 @@ check(reel(true) && !reel(false), "a fish is reeled in while the key is held");
 m.setPrefs({ holdToggle: true });
 check(reel(true) && reel(false) && !reel(true), "with toggled holds one press starts and the next one stops");
 
+{
+  const random = Math.random;
+  const hook = (toggle) => {
+    m.setPrefs({ holdToggle: toggle });
+    let line = "";
+    Math.random = () => 0.5;
+    const rod2 = { c: { getState: () => ({}) }, giantOdds: 1, giantKg: () => 15, pickSpecies: () => "hauki", depth: 5, say: (t) => (line = t) };
+    m.IceFishing.prototype.strike.call(rod2);
+    Math.random = random;
+    return line;
+  };
+  check(/HUGE.*Hold to reel/.test(hook(false)) && /HUGE.*Press to reel/.test(hook(true)), "a giant fish says how to reel it in, in the way that was chosen");
+}
+
 let said = [];
 let room = true;
 m.subtitles.offer = (text) => (room ? (said.push(text), { ttl: 1 }) : null);

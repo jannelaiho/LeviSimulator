@@ -329,5 +329,52 @@ if (found) {
   ok(!leap, "and drives up to the stop instead of appearing there");
 }
 
+{
+  const away = { ...s, player: { ...s.player, x: 1e6, z: 1e6 } };
+  const pair = (at0, at1, held, secs) => {
+    const view = new BusLine({ world, npcs: { ...npcs, traffic: { ...npcs.traffic, props: [] } }, net: null, getState: () => away, toast() {}, tour: null });
+    view.clock = () => T;
+    view.update(1 / 60, away);
+    view.landing = (c) => c.s;
+    const [a, b, other] = view.coaches;
+    const base = Math.floor(a.s / L.total) * L.total - 2 * L.total;
+    a.s = base + at0;
+    b.s = base + at1;
+    a.onTime = b.onTime = false;
+    a.v = b.v = 0;
+    if (held) b.hit = 1e9;
+    let overlap = 0;
+    for (let t = 0; t < secs; t += 0.05) {
+      T += 0.05;
+      view.update(0.05, away);
+      other.prop.active = false;
+      const inside = [-5, 0, 5].some((u) =>
+        [-5, 0, 5].some((w) => Math.hypot(a.x - Math.sin(a.yaw) * u - b.x + Math.sin(b.yaw) * w, a.z - Math.cos(a.yaw) * u - b.z + Math.cos(b.yaw) * w) < 2),
+      );
+      if (inside) overlap += 0.05;
+    }
+    return { overlap, a: a.s - base - at0, b: b.s - base - at1 };
+  };
+  for (const [from, held] of [
+    [1570, 3732],
+    [3680, 1628],
+    [750, 3724],
+    [380, 4112],
+  ]) {
+    const r = pair(from, held, true, 60);
+    ok(r.overlap === 0, `a coach stops for one that stands across the junction ahead (${from} and ${held}: ${r.overlap.toFixed(1)} s in it)`);
+  }
+  const behind = pair(1700, 1760, true, 40);
+  ok(behind.overlap === 0 && behind.a < 60, "and behind one on its own way");
+  let stuck = 0,
+    n = 0;
+  for (let at = 3399; at <= 3423; at += 4) {
+    const r = pair(1767, at, false, 120);
+    n++;
+    if (r.a < 200 || r.b < 200) stuck++;
+  }
+  ok(!stuck, `two that meet at the bend by Hullu Poro both get through (${n - stuck} of ${n})`);
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

@@ -33,6 +33,7 @@ check(fmtProgress(unitTpl("×"), 1, 2) === "1 / 2 times", "counted goals read as
 const KEY = "levisim.daily.v1";
 const NOW = Date.UTC(2026, 11, 23, 10);
 const NO_SERVER = { map: new Map(), clockKnown: () => false, serverDate: () => NOW };
+let away = false;
 const open = (cardDue, onSave = () => {}, kept = () => true, remotes = NO_SERVER, client = { isOnline: false, status: "offline" }) => {
   const state = newState(0, 0);
   const toasts = [];
@@ -55,6 +56,7 @@ const open = (cardDue, onSave = () => {}, kept = () => true, remotes = NO_SERVER
     save: () => onSave(state),
     kept,
     cardDue: () => cardDue,
+    away: () => away,
     achv: { setToday: () => {} },
   });
   return { daily, state, toasts, step: (dt) => daily.update(dt, state, true) };
@@ -84,6 +86,17 @@ const plain = open(false);
 plain.step(0.3);
 plain.step(0.3);
 check(told(plain.toasts) === 1, "without the card they are announced once");
+
+const landing = open(false);
+const cash = () => landing.toasts.filter((t) => t.includes("allowance")).length + landing.state.events.filter((t) => t.text.includes("allowance")).length;
+away = true;
+for (let i = 0; i < 40; i++) landing.step(0.3);
+check(cash() === 0 && landing.daily.cash.amt === 0, "the allowance waits while the ride from the airport plays");
+away = false;
+for (let i = 0; i < 40; i++) landing.step(0.3);
+check(cash() === 1, "and comes with its message once the player stands in the village");
+storage.removeItem(KEY);
+storage.removeItem("levisim.dailycash.v1");
 
 let saved = 0;
 let owedAtSave = 0;

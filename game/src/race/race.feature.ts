@@ -351,7 +351,7 @@ function registerActions(k: Ctl): (() => void)[] {
       run: (s) => doAct(k, s),
     }),
   );
-  // At the wheel a tap of E stays "Get out" (the seat action, which also drops the driver from a gathering race), so
+  // At the wheel a tap of E stays "Get out" (the seat action, which also drops the driver from a gathering race), so this one is only held.
   offs.push(
     registerAction({
       id: "race.drive",

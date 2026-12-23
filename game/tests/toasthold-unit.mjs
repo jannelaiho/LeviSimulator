@@ -42,13 +42,22 @@ ok(heard.join() === "Beamed,Teleported", "a listener wrapped round toast hears e
 hud.toast({ text: "Next", kind: "info" });
 ok(shown.at(-1) === "Next", "later messages come at once");
 
+const find = document.querySelector;
+document.querySelector = (q) => (q === ".pop-card.show" ? {} : null);
+hud.toast({ text: "First drink", kind: "good" });
+hud.pump();
+ok(shown.at(-1) === "Next", "a message waits while a card covers its place");
+document.querySelector = find;
+hud.pump();
+ok(shown.at(-1) === "First drink", "and comes when the card has gone");
+
 hud.holdForSong(true);
 hud.toast({ text: "During the song", kind: "info" });
 hud.toast({ text: "You flee", kind: "bad" });
 hud.holdToasts(true);
 hud.holdToasts(false);
 hud.pump();
-ok(shown.at(-1) === "Next", "a message waits while the song's notes fall, also after a loading screen");
+ok(shown.at(-1) === "First drink", "a message waits while the song's notes fall, also after a loading screen");
 hud.holdForSong(false);
 ok(shown.at(-1) === "During the song" && hud.queue[0].text === "You flee", "messages come one at a time after the song, so a bad one wipes out none");
 hud.pump();
@@ -78,6 +87,23 @@ ok(shown.at(-1) === "2…" && hud.queue.length === 3, "the next count replaces t
 hud.cur = null;
 hud.toast({ text: "1…", kind: "info", life: 1100 });
 ok(shown.at(-1) === "1…" && hud.queue.length === 3, "a count goes ahead of the messages in line");
+
+const under = (t) => {
+  hud.queue = [];
+  hud.cur = { ...message(t), at: performance.now() };
+  document.querySelector = (q) => (q === ".pop-card.show" ? {} : null);
+  hud.holdUnread();
+};
+under(news);
+ok(!hud.cur && hud.queue[0] === news, "a message a card opens over before it is read waits");
+under({ text: "3…", kind: "info", life: 1100 });
+ok(hud.cur && !hud.queue.length, "a count under a card is not kept for later");
+hud.cur = null;
+hud.queue = [news];
+hud.toast({ text: "You are exhausted", kind: "bad" });
+hud.toast({ text: "You are freezing", kind: "bad" });
+ok(hud.queue.map((t) => t.text).join() === `You are exhausted,You are freezing,${news.text}`, "warnings behind a card come out first, in order");
+document.querySelector = find;
 
 hud.queue = [];
 hud.cur = message({ text: "Round 3", kind: "drunk", series: "contest" });

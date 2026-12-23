@@ -27,7 +27,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     cat: "beer",
     intox: 12,
     fun: 2,
-    lines: ["Cold beer at −20 °C. Bold.", "The foam freezes into a tiny moustache.", "Kippis!"],
+    lines: ["Cold beer in the cold. Bold.", "The foam freezes into a tiny moustache.", "Kippis!"],
   },
   lonkero: {
     name: "Lonkero long drink",

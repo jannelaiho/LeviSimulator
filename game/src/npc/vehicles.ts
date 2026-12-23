@@ -309,10 +309,15 @@ const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
   ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
 
 const PASS_M = 0.65;
+const BODY_M = 0.3;
+const LONG_PASS_M = 0.95;
+const LONG_NOSE_M = 5;
+/** How far out from the middle of their road, `room` at most, a walker steps for a car: 0 when that would put them in its way. */
 function sideReach(
   v: { x: number; z: number; yaw: number; v: number },
   foot: readonly number[],
   side: number,
+  room: number,
   x: number,
   z: number,
   nx: number,
@@ -324,14 +329,19 @@ function sideReach(
 ): number {
   const ax = v.x - px,
     az = v.z - pz;
-  if (Math.abs(ax) > 26 || Math.abs(az) > 26) return 0;
+  if (Math.abs(ax) > 56 || Math.abs(az) > 56) return 0;
+  const long = foot[1] > LONG_NOSE_M;
+  const pass = long ? LONG_PASS_M : PASS_M;
   const along = ax * dx + az * dz;
-  const closing = Math.abs(v.v) * 1.6 + 3 + foot[1];
+  const gone = ax * Math.sin(v.yaw) + az * Math.cos(v.yaw) < 0;
+  const closing = (gone && long ? 0 : Math.abs(v.v) * (long ? 3.5 : 1.6)) + 3 + foot[1];
   if (Math.abs(along) > closing) return 0;
   const heading = Math.abs(-Math.sin(v.yaw) * dx - Math.cos(v.yaw) * dz);
   if (heading < 0.8) return 0;
   const out = (v.x - x) * nx + (v.z - z) * nz;
-  return out > 0 && out - foot[0] - PASS_M < side ? out + foot[0] + PASS_M : 0;
+  if (out <= 0 || out - foot[0] - pass >= side) return 0;
+  const clears = out + foot[0] + BODY_M <= room;
+  return clears || side >= out ? Math.min(out + foot[0] + pass, room) : 0;
 }
 
 export type RoadShut = (x: number, z: number, yaw: number) => boolean;
@@ -813,10 +823,10 @@ export class Vehicles {
     return pushed;
   }
 
-  reachPast(side: number, x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number {
+  reachPast(side: number, room: number, x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number {
     let reach = 0;
-    for (const v of this.list) if (v.active && v.type !== 3) reach = Math.max(reach, sideReach(v, footOf(v), side, x, z, nx, nz, px, pz, dx, dz));
-    for (const v of this.props) if (v.active) reach = Math.max(reach, sideReach(v, v.box, side, x, z, nx, nz, px, pz, dx, dz));
+    for (const v of this.list) if (v.active && v.type !== 3) reach = Math.max(reach, sideReach(v, footOf(v), side, room, x, z, nx, nz, px, pz, dx, dz));
+    for (const v of this.props) if (v.active) reach = Math.max(reach, sideReach(v, v.box, side, room, x, z, nx, nz, px, pz, dx, dz));
     return reach;
   }
 

@@ -56,7 +56,7 @@ export async function shot(page, label, timeout = 30000) {
     .finally(() => sheet(false));
 }
 
-const drawView = ({ at, offset, fov }) => {
+const drawView = ({ at, offset, fov, type = "image/png" }) => {
   const L = window.__levi;
   const indoors = !!L.state.interior;
   // indoors the player's position stays at the door they came in by
@@ -66,8 +66,11 @@ const drawView = ({ at, offset, fov }) => {
   const camera = new L.camera.constructor().copy(L.camera, false);
   camera.fov = fov;
   camera.updateProjectionMatrix();
-  camera.position.set(x + offset[0], y + offset[1], z + offset[2]);
-  camera.lookAt(x, y, z);
+  if (offset) {
+    camera.position.set(x + offset[0], y + offset[1], z + offset[2]);
+    camera.lookAt(x, y, z);
+  } else camera.fov = L.camera.fov;
+  camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   // the sky and the unseen ground follow the camera the game last drew with
   if (!indoors) {
@@ -79,12 +82,41 @@ const drawView = ({ at, offset, fov }) => {
   const room = indoors && L.interiors.layout(L.state.interior.id).rooms.find((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
   const { x: cx, y: cy, z: cz } = camera.position;
   const outside = indoors && !(room && cx > room.x0 && cx < room.x1 && cz > room.z0 && cz < room.z1 && cy > 0 && (room.outdoor || cy < room.h));
-  return { url: window.__gfx.renderer.domElement.toDataURL("image/png"), outside };
+  return { url: window.__gfx.renderer.domElement.toDataURL(type, 0.9), outside };
 };
 /** The first close-up of a page compiles shaders for about half a minute on software WebGL and the page sends nothing meanwhile: call this before the players do anything together. */
 export async function warmCloseUps(page) {
   await page.evaluate(drawView, { offset: [4, 2, 4], fov: 45 });
 }
+/**
+ * A picture read from the game's canvas, for when `page.screenshot` times out (two players at a large size in a cloud session).
+ * No HUD: only the scene. `offset` ([dx, dy, dz] from `at`, the player without it) looks from another side; without it the game
+ * camera is used. `when` runs in the page and the frame is drawn in the same task it first returns true, to catch a punch landing.
+ * Returns the file. Throws when `when` did not come true in `timeout` ms.
+ */
+export async function canvasShot(page, label, { at = null, offset = null, fov = 45, when = null, timeout = 15000 } = {}) {
+  if (at && !offset) throw new Error("canvasShot: `at` needs an `offset` to look at it from");
+  const url = await page.evaluate(`new Promise((resolve, reject) => {
+    const draw = ${drawView};
+    const when = ${when ?? "null"};
+    const end = performance.now() + ${Number(timeout)};
+    const tick = () => {
+      try {
+        if (!when || when()) resolve(draw(${JSON.stringify({ at, offset, fov, type: "image/jpeg" })}).url);
+        else if (performance.now() > end) resolve(null);
+        else requestAnimationFrame(tick);
+      } catch (e) {
+        reject(e);
+      }
+    };
+    tick();
+  })`);
+  if (!url) throw new Error(`canvasShot "${label}": \`when\` did not come true in ${timeout} ms`);
+  const file = shotFile(label).replace(/png$/, "jpg");
+  fs.writeFileSync(file, url.slice(url.indexOf(",") + 1), "base64");
+  return file;
+}
+
 /**
  * Saves a picture of the point `at` ({ x, z, y? }, the floor or ground without y; the player at their height when null) from each camera offset in `views` ({ name: [dx, dy, dz] }),
  * without moving the game camera. Returns { name: file }, and `outside` with the names of the views whose camera stands outside the room of the point.
@@ -159,6 +191,8 @@ export async function finish(browser) {
   console.log(failed ? "SOME FAILED" : "ALL OK");
   process.exit(failed ? 1 : 0);
 }
+
+export const skipPart = (reason) => console.log("SKIPPED PART " + reason);
 
 export async function skip(browser, reason) {
   await closeAll(browser);

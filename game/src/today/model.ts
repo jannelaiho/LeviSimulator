@@ -1,5 +1,6 @@
 import { type Happening, inTodayList } from "../events/schedule";
 import { closeButton } from "../ui/closeButton";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export interface GoalIn {
   name: string;
@@ -75,8 +76,6 @@ export function nextHappening(plan: readonly Happening[], now: number): TodayHap
     when: live ? `on now until ${clock(best.end)}` : mins < 90 ? `in ${mins} min` : `at ${clock(best.start)}`,
   };
 }
-
-const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export interface Acts {
   fare: (p: Spot) => number | null;

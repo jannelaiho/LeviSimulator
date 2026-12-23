@@ -10,7 +10,7 @@ export default defineFeature("iceshare", {
   mount(ctx) {
     const net = ctx.get("net");
     const share = new IceShare(
-      (op, data) => net.sendQuest(op, ICEHOLE_QID, data),
+      (op, data) => net.sendCatchUp(op, ICEHOLE_QID, data),
       (from, x, z) => senderNear(net.remotes.map, from, x, z, MAKER_M),
     );
     const prevWelcome = net.onWelcome;

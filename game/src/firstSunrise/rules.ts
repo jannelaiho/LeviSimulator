@@ -118,7 +118,7 @@ export const LINES = {
     '"It is coming from the south. Everything from the south is late."',
     '"I brought sunglasses. My wife laughed. We will see who laughs."',
   ],
-  edge: ['"There."', '"No niin."', '"THERE! IT IS THERE! HELLO!"', '"Hats off. No, on. It is minus fifteen."'],
+  edge: ['"There."', '"No niin."', '"THERE! IT IS THERE! HELLO!"', '"Hats off. No, on. It is January."'],
   up: [
     '"Warm. I think. No. But nearly."',
     '"Do not look straight at it. Fine, look a little."',

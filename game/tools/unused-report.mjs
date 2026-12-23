@@ -14,14 +14,23 @@ try {
   console.log(`unused-report: knip gave no report (${(r.stderr || "").trim().split("\n").pop() || "no output"}); skipped`);
   process.exit(0);
 }
+// Knip misses two kinds of use: the bundles unit tests write as a string, and the content of a place, which is outside this folder.
+const read = (dir, ext) =>
+  fs
+    .readdirSync(path.join(root, dir), { recursive: true })
+    .filter((f) => f.endsWith(ext))
+    .map((f) => fs.readFileSync(path.join(root, dir, f), "utf8"))
+    .join("\n");
+const elsewhere = `${read("tests", ".mjs")}\n${read("../places", ".ts")}`;
+const usedElsewhere = (name) => new RegExp(`(?<![\\w$])${name.replaceAll("$", "\\$")}(?![\\w$])`).test(elsewhere);
 const found = new Set();
 for (const i of report.issues) {
-  if (i.files?.length) found.add(`${i.file} (unused file)`);
+  if (i.files?.length && !elsewhere.includes(i.file.replace(/\.ts$/, ""))) found.add(`${i.file} (unused file)`);
   for (const kind of ["dependencies", "devDependencies", "unlisted", "unresolved"]) {
     for (const d of i[kind] ?? []) found.add(`${i.file} ${kind}: ${d.name}`);
   }
   for (const kind of ["exports", "types", "enumMembers", "duplicates"]) {
-    for (const e of i[kind] ?? []) found.add(`${i.file} ${kind}: ${e.name ?? JSON.stringify(e)}`);
+    for (const e of i[kind] ?? []) if (!e.name || !usedElsewhere(e.name)) found.add(`${i.file} ${kind}: ${e.name ?? JSON.stringify(e)}`);
   }
 }
 const lines = [...found].sort();

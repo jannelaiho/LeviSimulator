@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { eagerModules } from "./eagerModules.ts";
 import { flagsOverride } from "./flagsOverride.ts";
+import { heightAsset } from "./heightAsset.ts";
 import { linkPreview } from "./linkPreview.ts";
 import { pagePolicy } from "./pagePolicy.ts";
 import { placeId, placeJson as place, root } from "./placeConfig.ts";
@@ -17,6 +18,7 @@ export default defineConfig({
     placePack(root, placeId),
     linkPreview(place),
     flagsOverride(),
+    heightAsset(place.world),
     eager.plugin,
     releaseTag(),
     pagePolicy(),

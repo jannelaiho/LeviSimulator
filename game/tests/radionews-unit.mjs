@@ -5,7 +5,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/radio/surprises.ts"; export * from "./src/radio/scripts.ts"; export * from "./src/events/schedule.ts"; export * from "./src/events/kinds/registry.ts";`,
+    contents: `export * from "./src/radio/surprises.ts"; export * from "./src/radio/scripts.ts"; export * from "./src/events/schedule.ts"; export * from "./src/events/kinds/registry.ts"; export { gatherWorld, watch } from "./src/radio/world.ts"; export { wantedOf } from "./src/sim/wanted.ts"; export { newState } from "./src/sim/state.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -14,7 +14,8 @@ const out = await build({
   platform: "node",
   write: false,
   logLevel: "silent",
-  define: { "import.meta.env": '{"DEV":false}' },
+  define: { "import.meta.env": '{"DEV":false}', "import.meta.glob": "noModules" },
+  banner: { js: "const noModules = () => ({});" },
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
@@ -57,5 +58,30 @@ ok(
   kinds.every((k) => silent.includes(k) || M.SURPRISE_NEWS[k]),
   "every surprise kind has news lines or is left out on purpose",
 );
+
+const trip = M.newState(0, 0);
+const wiring = {};
+const at = (time) => {
+  trip.time = time;
+  M.watch(wiring, trip);
+  const w = M.gatherWorld(wiring, trip, null, 12, 0, "winter");
+  return { crash: w.crashes[0], crime: w.crimes[0] };
+};
+trip.record = { crashes: 0 };
+trip.player.mode = "drive";
+trip.drive = { current: 1, vehicles: [{ id: 1, name: "van", flip: false }] };
+at(1000);
+trip.record.crashes = 1;
+M.wantedOf(trip).reason = "theft";
+ok(at(1000).crash?.ago === 0 && at(1000).crime?.ago === 0, "a crash and a crime are news at once");
+ok(at(999.5).crash && at(1020).crash?.ago === 20, "a small correction of the shared clock keeps the news");
+const back = at(700);
+ok(!back.crash && !back.crime, "a clock set back past the news drops it");
+const later = at(1000);
+ok(!later.crash && !later.crime, "it does not come back as fresh when the clock gets there again");
+trip.record.crashes = 2;
+ok(at(1400).crash?.ago === 0, "a new crash is news again");
+at(1800);
+ok(!at(1410).crash, "an old crash is not fresh on a clock set back to just after it");
 
 process.exit(bad ? 1 : 0);

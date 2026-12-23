@@ -6,7 +6,8 @@ import { defineFeature, type AppContext, type FrameInfo, type Handles } from "..
 import { PRIORITY, registerAction } from "../player/actions";
 import { Claim, keepStarted } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
-import { buildTourist } from "../airporterrands/tourist";
+import { person } from "../airporterrands/tourist";
+import { FEAT, type Look } from "../npc/rig";
 import { hash01 } from "../npc/rng";
 import { onFoot } from "../player/onFoot";
 import {
@@ -69,6 +70,12 @@ function buildDrone(): THREE.Group {
   g.add(arm, arm2, core, light);
   return g;
 }
+
+/** a road worker's yellow, so the chief is found in a crowd */
+const dressCrew = (l: Look): void => {
+  l.jacket = new THREE.Color("#e8b92e");
+  l.feat = (l.feat ?? 0) | FEAT.REFLECT;
+};
 
 type S = ReturnType<AppContext["state"]>;
 type Vec3 = [number, number, number];
@@ -409,10 +416,10 @@ function createShow(ctx: AppContext): Show {
     ctx.world.heightAt(sq[0], sq[1]) + SHOW_ALT,
     sq[1] + ((slope[1] - sq[1]) / away) * SHOW_OFF,
   ];
-  const crew = buildTourist();
-  const collector = buildTourist();
+  const crew = person(ctx, "drone:crew", dressCrew, "local").at;
+  const collector = person(ctx, "drone:collector").at;
   const drone = buildDrone();
-  crew.visible = collector.visible = drone.visible = false;
+  drone.visible = false;
 
   const pos = new Float32Array(DRONES * 3);
   const col = new Float32Array(DRONES * 3);
@@ -428,7 +435,7 @@ function createShow(ctx: AppContext): Show {
   );
   points.frustumCulled = false;
   points.visible = false;
-  ctx.scene.add(points, crew, collector, drone);
+  ctx.scene.add(points, drone);
 
   const crewAt: [number, number] = [sq[0] + 6, sq[1] + 3];
   return {
@@ -502,9 +509,9 @@ export default defineFeature("droneShow", {
     ctx.onDispose(() => {
       reset(k);
       audio.motors.splice(audio.motors.indexOf(k.motor), 1);
-      ctx.scene.remove(k.points, k.crew, k.collector, k.drone);
+      ctx.scene.remove(k.points, k.drone);
       k.geo.dispose();
-      for (const o of [k.crew, k.collector, k.drone]) o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+      k.drone.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     });
     return handle;
   },

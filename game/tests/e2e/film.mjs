@@ -37,7 +37,7 @@ async function start(browser, { url, before }, style) {
   if (SOFTWARE) await page.addInitScript(fakePointerLock);
   await page.addInitScript(() => localStorage.setItem("levisim.gfx", "high"));
   await suppressDraws(page);
-  await seedPage(page, 1);
+  await seedPage(page, 1, { silent: true });
   const query = `&noairport&style=${encodeURIComponent(style)}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}`;
   await page.goto(`${url}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);

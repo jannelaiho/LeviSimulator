@@ -1,4 +1,5 @@
-import { installSeed } from "./e2e/helpers/seededPage.mjs";
+import { installSeed, separateIds } from "./e2e/helpers/seededPage.mjs";
+import { build } from "./helpers/build.mjs";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -7,7 +8,7 @@ const ok = (c, m) => {
 };
 
 const STEP = 1000 / 60;
-function page(seed) {
+function page(seed, options) {
   let native = [];
   const clicks = [];
   const win = {
@@ -21,8 +22,9 @@ function page(seed) {
     addEventListener: (type, fn) => type === "click" && clicks.push(fn),
     reportError: (e) => win.errors.push(e.message),
     errors: [],
+    AudioContext: class {},
   };
-  installSeed(win, { seed, stepMs: STEP, date: "2026-01-15T12:00:00+02:00" });
+  installSeed(win, { seed, stepMs: STEP, date: "2026-01-15T12:00:00+02:00", ...options });
   return {
     win,
     click: () => clicks.forEach((f) => f()),
@@ -120,5 +122,35 @@ second.id = c.win.requestAnimationFrame(() => ran++);
 c.win.requestAnimationFrame(() => (ran += 10));
 c.tick();
 ok(ran === 10 && c.win.errors.join() === "boom", "a cancelled frame is skipped, and one that throws is reported and does not stop the rest");
+
+for (const minify of [false, true]) {
+  const bundle = await build({
+    stdin: { contents: 'export { MeshBasicMaterial } from "three";', resolveDir: import.meta.dirname },
+    bundle: true,
+    write: false,
+    format: "iife",
+    globalName: "three",
+    minify,
+  });
+  const make = new Function("Math", `${separateIds(bundle.outputFiles[0].text)};return () => new three.MeshBasicMaterial().uuid`);
+  const kind = minify ? "minified" : "readable";
+  const d = page(1);
+  const makeOne = make(d.win.Math);
+  const uuids = Array.from({ length: 100 }, makeOne);
+  ok(rolls(d.win) === first && d.win.__seed.idsDrawn(), `objects made by ${kind} three.js leave the other random numbers alone`);
+  d.win.__seed.reseed();
+  uuids.push(makeOne());
+  ok(new Set(uuids).size === uuids.length, `their ids stay apart after the random numbers start again (${kind})`);
+  ok(make(Object.create(Math))().length === 36, `ids work without the seed, as in a worker (${kind})`);
+}
+const starts = ({ win }) => {
+  try {
+    return !!new win.AudioContext();
+  } catch {
+    return false;
+  }
+};
+ok(starts(page(1)) && !starts(page(1, { silent: true })), "sound starts, but not in a page for pictures");
+ok(!page(1).win.__seed.idsDrawn(), "a page that made no ids says so");
 
 process.exit(bad ? 1 : 0);

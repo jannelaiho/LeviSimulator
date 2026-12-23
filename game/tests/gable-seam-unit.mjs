@@ -53,6 +53,19 @@ for (const g of one.info.gables) {
   ok(away > 0 && Math.abs(g.ux * g.nx + g.uz * g.nz) < 1e-9, "a gable faces out of the house");
 }
 
+const pointed = [
+  [0, 0.5],
+  [0.8, 0],
+  [9, 0],
+  [9.8, 0.5],
+  [9, 1],
+  [0.8, 1],
+];
+ok(
+  gableFeet(pointed).info.gables.every((g) => Number.isFinite(g.ux + g.uz + g.nx + g.nz)),
+  "a gable narrower than its reach keeps two ends",
+);
+
 const features = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
 let under = 0;
 let sealed = 0;

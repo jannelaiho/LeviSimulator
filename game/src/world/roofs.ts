@@ -298,7 +298,7 @@ function gableFoot(corners: Pt[], f: Frame, a: number, b0: number, b1: number): 
   const near = corners.filter((p) => Math.abs(alongA(p) - a) < CORNER_REACH_M).sort((p, q) => alongB(p) - alongB(q));
   const end = (b: number): Pt => {
     let best: Pt = [a * f.ax + b * f.bx, a * f.az + b * f.bz],
-      reach = CORNER_REACH_M;
+      reach = Math.min(CORNER_REACH_M, (b1 - b0) / 2);
     for (const p of near) {
       const away = Math.abs(alongB(p) - b);
       if (away < reach) [best, reach] = [p, away];

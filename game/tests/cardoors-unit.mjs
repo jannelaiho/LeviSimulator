@@ -15,7 +15,7 @@ export { applyDamageLook } from "./src/drive/crash.ts";
 export { vehicleShape, N_CAR_VARIANTS } from "./src/drive/vehicleLook.ts";
 export { RemoteCars } from "./src/drive/remoteCars.ts";
 export { ClimbIn, CLIMB_S } from "./src/player/climbIn.ts";
-export { onTilted, seatAt, seatUpOf } from "./src/player/vehicleSeat.ts";
+export { newSeated, onTilted, seatAt, seatUpOf } from "./src/player/vehicleSeat.ts";
 export { idlePose } from "./src/npc/anim.ts";
 export { ridePose } from "./src/player/ridePose.ts";
 export { newPose } from "./src/npc/rig.ts";
@@ -259,6 +259,20 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
   ok(show([driving, riding]) === "1", "and a passenger by the other one");
   ok(show([driving, beside(PASSENGER, 1)]) === "1", "which opens again when the passenger gets out");
   ok(show([beside(DRIVER, -1), beside(PASSENGER, 1)]) === "0", "and the driver's when the driver does");
+
+  {
+    show([driving, beside(PASSENGER, 1)]);
+    const { climb } = remotes.map.get(PASSENGER);
+    screen.keep([driving, riding], 0.4);
+    const first = [climb.moving, climb.seat].join();
+    swung.clear();
+    const seats = new Set();
+    screen.keep([driving, { ...riding, vcol: M.rideCode(DRIVER, 2) }], 3, DT, () => climb.moving && seats.add(climb.seat));
+    ok(
+      first === "true,1" && [...seats].at(-1) === 2 && [...swung].at(-1) === 3,
+      `a friend moved to the back on the way in goes in by the back door (${[...seats]} by ${[...swung]})`,
+    );
+  }
 
   {
     const cab = M.vehicleShape("taxi", 1);
@@ -626,6 +640,65 @@ for (const [kind, seats] of [
   };
   ok(letOut(1) === 1 && letOut(-1) === -1, "one gets out of a taxi on the side one got in by");
   ok(letOut(1, 1) === -1, "or on the other one when a wall is in the way");
+}
+
+{
+  const board = (kind, paused) => {
+    const c = { ...M.carAt(kind, "#b03020", { x: 0, y: 0, z: 0, yaw: 0 }), speed: 0 };
+    const cmds = [];
+    const net = {
+      rideCar: () => c,
+      client: { isOnline: true },
+      remotes: { map: new Map([[2, { nick: "Aino" }]]) },
+      seatsTaken: () => new Set([1]),
+      seatLost: () => false,
+    };
+    const drive = Object.assign(Object.create(M.DriveSystem.prototype), {
+      net,
+      cmds,
+      climbIn: new M.ClimbIn(),
+      patience: { tick: () => false, reset() {} },
+      d: { avatar: {}, world: { collide: () => false } },
+      stood: { x: 1.9, y: 0, z: 0.6, yaw: 0 },
+      rode: { car: M.newSeated(), seat: 0 },
+      rideCamKind: kind,
+      rideLostT: 0,
+      rideOutSent: false,
+      wasAboard: false,
+      place() {},
+      swingDoor() {},
+    });
+    const s = M.newState();
+    s.player.mode = "drive";
+    const d = M.driveOf(s);
+    d.ride = { driver: 2, nick: "Aino", kind, seat: 1, x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
+    const frames = (n, paused = false) => {
+      for (let i = 0; i < n; i++) {
+        drive.updateRide(s, DT, paused);
+        drive.climb(s, DT, null);
+      }
+    };
+    frames(6);
+    net.seatLost = (_driver, seat) => seat === 1;
+    frames(5, paused);
+    return { drive, d, net, cmds, frames };
+  };
+  const full = board("snowmobile", true);
+  ok(!full.cmds.length, "a paused player is not put off a snowmobile");
+  full.frames(5);
+  ok(full.cmds.length === 1 && full.cmds[0].cmd.a === "hopOut" && !!full.cmds[0].cmd.why, "who lost the only seat gets off once, and is told why");
+  const { ride } = full.d;
+  full.d.ride = null;
+  full.frames(1);
+  full.d.ride = ride;
+  full.net.seatLost = () => false;
+  full.net.rideCar = () => null;
+  full.frames(120);
+  ok(full.cmds.length === 2 && full.cmds[1].cmd.a === "hopOut", "and on the next ride still gets off when the driver does");
+  const van = board("van", true);
+  const { climbIn } = van.drive;
+  ok(!van.cmds.length && van.d.ride.seat === 2, "in a van there is another seat, also for a paused player");
+  ok(climbIn.moving && climbIn.seat === 2 && climbIn.door === 3, `which one climbs into by the back door on the same side (${climbIn.door})`);
 }
 
 process.exit(bad ? 1 : 0);

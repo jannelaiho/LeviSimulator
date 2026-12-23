@@ -8,23 +8,28 @@ github_retry() {
   shift
   GITHUB_TRY=1
   github_pause=${GH_RETRY_SECONDS:-5}
-  github_err=$(mktemp "${TMPDIR:-/tmp}/github-retry.XXXXXX") || return 1
   while :; do
-    if github_out=$("$@" 2>"$github_err"); then
-      cat "$github_err" >&2
-      rm -f "$github_err"
+    github_file=$(mktemp "${TMPDIR:-/tmp}/github-retry.XXXXXX") || return 1
+    # The file is removed before the command starts, so a signal cannot leave it. 8 writes it and 9 reads it from its own offset.
+    {
+      rm -f "$github_file"
+      github_status=0
+      github_out=$("$@" 2>&8) || github_status=$?
+      github_said=$(cat <&9)
+    } 8>"$github_file" 9<"$github_file" || return 1
+    if [ "$github_status" = 0 ]; then
+      [ -z "$github_said" ] || printf '%s\n' "$github_said" >&2
       [ -z "$github_out" ] || printf '%s\n' "$github_out"
       return 0
     fi
-    github_why=$(grep -E -m 1 'HTTP [0-9]{3}|returned error|^fatal:' "$github_err" || sed -n '/[^[:space:]]/{p;q;}' "$github_err")
-    if ! github_down "$github_err"; then
-      cat "$github_err" >&2
-      rm -f "$github_err"
+    github_why=$(printf '%s\n' "$github_said" | grep -E -m 1 'HTTP [0-9]{3}|returned error|^fatal:' ||
+      printf '%s\n' "$github_said" | sed -n '/[^[:space:]]/{p;q;}')
+    if ! github_down "$github_said"; then
+      [ -z "$github_said" ] || printf '%s\n' "$github_said" >&2
       printf '%s: could not %s (%s)\n' "${GH_LIST_WHO:-gh-list}" "$github_what" "${github_why:-no reason given}" >&2
       return 1
     fi
     if [ "$GITHUB_TRY" -ge 6 ]; then
-      rm -f "$github_err"
       printf '%s: GitHub was down: could not %s (%s)\n' "${GH_LIST_WHO:-gh-list}" "$github_what" "$github_why" >&2
       return 75
     fi
@@ -35,10 +40,10 @@ github_retry() {
   done
 }
 
-# github_down FILE: whether the error text in FILE is an outage. A 4xx is an answer, whatever else the text says.
+# github_down TEXT: whether the error text is an outage. A 4xx is an answer, whatever else the text says.
 github_down() {
-  ! grep -Eq "HTTP 4[0-9]{2}|returned error: 4[0-9]{2}|find remote ref|not our ref|x509:" "$1" &&
-    grep -Eiq 'HTTP 5[0-9]{2}|(returned error:|response) 5[0-9]{2}|: (Bad Gateway|Service Unavailable|Gateway Timeout)$|error connecting to|could not resolve host|failed to connect|connection (reset|refused|lost|closed)|unreachable|broken pipe|timed out|(i/o|handshake|gateway) timeout|Client\.Timeout|deadline exceeded|(: |unexpected |early )EOF|empty reply from server|SSL_ERROR_SYSCALL|GnuTLS recv error|tls: |hung up unexpectedly|GOAWAY|not closed cleanly|RPC failed|stream error|unexpected end of JSON|looking for beginning of value|did not answer with a list' "$1"
+  ! printf '%s\n' "$1" | grep -Eq "HTTP 4[0-9]{2}|returned error: 4[0-9]{2}|find remote ref|not our ref|x509:" &&
+    printf '%s\n' "$1" | grep -Eiq 'HTTP 5[0-9]{2}|(returned error:|response) 5[0-9]{2}|: (Bad Gateway|Service Unavailable|Gateway Timeout)$|error connecting to|could not resolve host|failed to connect|connection (reset|refused|lost|closed)|unreachable|broken pipe|timed out|(i/o|handshake|gateway) timeout|Client\.Timeout|deadline exceeded|(: |unexpected |early )EOF|empty reply from server|SSL_ERROR_SYSCALL|GnuTLS recv error|tls: |hung up unexpectedly|GOAWAY|not closed cleanly|RPC failed|stream error|unexpected end of JSON|looking for beginning of value|did not answer with a list'
 }
 
 # gh_list URL prints every page of a GitHub list as [[...]].

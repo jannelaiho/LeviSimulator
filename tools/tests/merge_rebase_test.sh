@@ -53,7 +53,7 @@ case "$*" in
   'api -X PUT repos/upstream/project/pulls/42/merge '*) echo "${TEST_PUT_ERROR:-gh: Pull Request is not mergeable (HTTP 405)}" >&2; exit 1 ;;
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end') echo open ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo "$TEST_HEAD" ;;
-  'api repos/upstream/project/commits/'*'/check-runs?check_name=T0&filter=all&per_page=100')
+  'api repos/upstream/project/commits/'*'/check-runs?filter=all&per_page=100')
     jq -n --arg c "${TEST_T0:-success}" '{check_runs: (if $c == "none" then [] else [{id: 1, name: "T0", status: (if $c == "stuck" then "in_progress" else "completed" end), conclusion: $c, app: {slug: "github-actions"}, html_url: "https://example.invalid/t0"}] end)}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac

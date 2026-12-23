@@ -238,8 +238,3 @@ export function remoteClimbPose(
   r.u = Math.min(1, Math.max(r.u + dt / (DUR[w.k] ?? 0.6), w.u));
   return climbPose(t, w.k, r.u, w.rel, time, drunk, w.fail);
 }
-
-export function remoteClimbKind(id: number): number {
-  const r = rem.get(id);
-  return !r ? -1 : r.ladder ? CA.ladder : r.k;
-}

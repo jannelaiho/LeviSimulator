@@ -57,7 +57,7 @@ case "$*" in
     jq -n --arg label "${EVENT_LABEL:-ready to merge}" '[[{event:"labeled",created_at:"2026-01-01T00:00:00Z",label:{name:$label}}],
       [{event:"labeled",created_at:"2026-01-02T00:00:00Z",label:{name:$label}},{event:"labeled",created_at:"2026-01-03T00:00:00Z",label:{name:"bug"}},{event:"closed",created_at:"2026-01-04T00:00:00Z"}]]' ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo head ;;
-  'api repos/upstream/project/commits/head/check-runs?check_name=T0&filter=all&per_page=100')
+  'api repos/upstream/project/commits/head/check-runs?filter=all&per_page=100')
     : >"$T0_READ"
     [ "${T0:-}" != unreadable ] || { echo 'gh: Forbidden (HTTP 403)' >&2; exit 1; }
     jq -n --arg c "${T0:-success}" '{check_runs:[{id:1,name:"T0",status:"completed",conclusion:$c,app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/5/job/6"}]}' ;;

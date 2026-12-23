@@ -1,7 +1,7 @@
 import { fitFont } from "./choiceLayout";
 import { stripEmoji } from "./theme";
 import { arcEdges, slotAtEdges } from "./wheelArc";
-import { keyIndex, slotKey, stepDir, stepSlot } from "./wheelKeys";
+import { keyIndex, slotKey } from "./wheelKeys";
 import { escapeHtml } from "./escapeHtml";
 
 export interface WheelSlot {
@@ -218,19 +218,6 @@ export class RadialWheel {
     this.pickFromStick();
   }
 
-  stepKey(code: string): boolean {
-    const d = stepDir(code);
-    if (!d) return false;
-    const i = stepSlot(this.off, this.sel, d);
-    if (i >= 0) {
-      this.select(i);
-      this.keyed = true;
-      this.kx = this.mx;
-      this.ky = this.my;
-    }
-    return true;
-  }
-
   get keyHighlighted(): boolean {
     return this.keyed && this.sel >= 0;
   }
@@ -256,10 +243,6 @@ export class RadialWheel {
         this.ky = this.my;
       }
     }
-  }
-
-  edgeAngleDeg(k: number): number {
-    return this.edgeDeg(k, this.slots.length || 1);
   }
 
   centreAngle(i: number, n: number): number {

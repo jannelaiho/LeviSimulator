@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { sortIntoCells } from "../render/cells";
 
 export interface FarTier {
   from: number;
@@ -85,6 +86,7 @@ export class FarLod {
         if (builds <= 0) return;
         builds--;
         v = this.variants[i] = thinGeometry(near, this.tiers[i - 1].minArea);
+        if (v) sortIntoCells(v);
       }
       if (v) {
         g = v;

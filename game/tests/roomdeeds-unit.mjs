@@ -340,18 +340,34 @@ for (const [how, cut] of [
   is(s.heard("Y")[0], yes, `an answer comes again when the inviter's old connection ${how}`);
   await cut(s);
   await s.back(1);
-  is(s.heard("Y")[0], yes, "and again, should the new connection die as well");
-  pass(30_000);
-  await invite();
-  await cut(s);
+  is(s.heard("Y")[0], [], "but only once: from then on they may invite the same friend again");
+}
+
+for (const [when, ms, times] of [
+  ["until 30 seconds after the invitation", 29_999, 1],
+  ["no later: a new invitation may have been lost with the connection, and this would count as its answer", 30_000, 0],
+]) {
+  const s = await scene({}, {});
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  await s.say(2, "y", 1, 1);
+  is(s.heard("Y")[0].length, 1, "an answer arrives");
+  pass(ms);
   await s.back(1);
-  is(s.heard("Y")[0], [], "but not once the same friend is invited anew: it would count as the answer to that");
-  await s.say(2, "y", 1, 0);
+  is(s.heard("Y")[0].length, times, `and comes again to a new connection ${when}`);
+}
+
+for (const [how, cut] of [
+  ["left", () => {}],
+  ["left while the inviter was away", (s) => s.drop(1)],
+]) {
+  const s = await scene({}, {});
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  await s.say(2, "y", 1, 1);
   await cut(s);
   await s.leave(2);
   s.heard();
   await s.back(1);
-  is(s.heard("Y")[0], [], "nor from a friend who left");
+  is(s.heard("Y")[0], [], `nor does an answer from a friend who ${how}`);
 }
 
 {
@@ -366,6 +382,11 @@ for (const [how, cut] of [
   is(s.awake(), true, "and its answer as long again");
   pass(1);
   is(s.awake(), false, "then it can sleep");
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  pass(29_000);
+  await s.back(2);
+  pass(29_999);
+  is(s.awake(), true, "an invitation shown again keeps it awake anew");
 }
 
 {

@@ -733,7 +733,6 @@ export class Room extends DurableObject<Env> {
       pair.set(id, now);
       const by = (o.invBy ??= new Map());
       by.set(c.a.id, { t: now, act: v.act, msg });
-      c.answers?.delete(id);
       if (by.size > 16) for (const [k, i] of by) if (now - i.t > INVITE_TTL_MS) by.delete(k);
       return true;
     };
@@ -789,9 +788,9 @@ export class Room extends DurableObject<Env> {
     for (const [w2, o] of this.conns) {
       if (o.a.id !== iid) continue;
       this.send(w2, answer);
-      (o.answers ??= new Map()).set(c.a.id, answer);
+      (o.answers ??= new Map()).set(c.a.id, { until: invite.t + INVITE_PAIR_MS, msg: answer });
     }
-    for (const h of this.held.map.values()) if (h.id === iid) (h.answers ??= new Map()).set(c.a.id, answer);
+    for (const h of this.held.map.values()) if (h.id === iid) (h.answers ??= new Map()).set(c.a.id, { until: Infinity, msg: answer });
     this.stayAwake();
     return;
   }
@@ -955,7 +954,6 @@ export class Room extends DurableObject<Env> {
       c.a.rx = ghost.rx;
       c.a.pk = ghost.pk;
       c.invBy = ghost.invBy;
-      c.answers = ghost.answers;
     } else c.a.pk = [];
     ws.serializeAttachment(c.a);
     this.saveRoster();
@@ -981,8 +979,12 @@ export class Room extends DurableObject<Env> {
     if (c.a.fx & FX_AUDIENCE && watchers) welcome.wt = watchers;
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked);
     this.send(ws, ["w", welcome]);
-    for (const inv of c.invBy?.values() ?? []) if (Date.now() - inv.t < INVITE_SHOWN_MS) this.send(ws, inv.msg);
-    for (const answer of c.answers?.values() ?? []) this.send(ws, answer);
+    for (const inv of c.invBy?.values() ?? []) {
+      if (Date.now() - inv.t >= INVITE_SHOWN_MS) continue;
+      this.send(ws, inv.msg);
+      this.stayAwake();
+    }
+    if (welcome.re) for (const answer of ghost?.answers?.values() ?? []) if (Date.now() < answer.until) this.send(ws, answer.msg);
     if (!watch) {
       this.snowSweep(Date.now());
       for (const [by, d] of this.snow.joinMessages()) {

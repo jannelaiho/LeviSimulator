@@ -19,6 +19,7 @@ html.touch .ev-panel .ev-x kbd{display:none}
 html.phone .ev-panel .ev-x::after{content:"";position:absolute;inset:-4px -6px -20px -18px}
 .ev-panel .row{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--rule);color:var(--muted)}
 .ev-panel .row .t{width:74px;flex:none;font:600 14px/17px var(--f-display);font-variant-numeric:tabular-nums}
+html:not(.touch) .ev-panel .row .t{width:max-content;min-width:88px;white-space:nowrap}
 .ev-panel .row small{color:var(--muted);font-size:11.5px}
 .ev-panel .row.now{color:var(--paper);font-weight:600}
 .ev-panel .row.now .t{color:var(--sign)}

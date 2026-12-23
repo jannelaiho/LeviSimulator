@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { withPreview } from "../linkPreview.ts";
 
 const p = JSON.parse(fs.readFileSync(new URL("../../places/levi/place.json", import.meta.url), "utf8"));
 const fail = (m) => {
@@ -60,6 +61,13 @@ for (const tag of ["playerHotel", "meet:poro", "meet:panodraama", "meet:k6", "me
 }
 const roadNames = new Set(world.roads.map((r) => r.name));
 for (const n of [...venues.streets.wide, venues.streets.square]) if (!roadNames.has(n)) fail(`street ${n} is not in features.json`);
+
+const page = '<head><title>x</title><meta name="description" content="Skis &amp; bars." /></head>';
+const html = withPreview(page, { title: "A & B", url: "https://example.test" });
+if (!html.includes('property="og:title" content="A &amp; B"')) fail("link preview tags");
+if (!html.includes('property="og:description" content="Skis &amp; bars."')) fail("link preview tags");
+if (!html.includes('property="og:image" content="https://example.test/share.jpg"')) fail("link preview tags");
+if (withPreview(page, { title: "A" }).includes("og:")) fail("link preview tags");
 console.log("place unit ok");
 
 for (const name of ["signs", "webcams"]) JSON.parse(fs.readFileSync(new URL(`../../places/levi/${name}.json`, import.meta.url), "utf8"));

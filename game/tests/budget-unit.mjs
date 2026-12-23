@@ -100,6 +100,7 @@ for (let i = 0; i < 30; i++) part.setMatrixAt(i, new THREE.Matrix4().makeTransla
 part.name = "trees-lo";
 part.visible = false;
 part.userData.whole = grove;
+part.userData.start = 30;
 world.add(part);
 M.distanceCull(scene, camera, (now += 2100));
 M.restoreCull();
@@ -133,6 +134,43 @@ grove.visible = false;
 cell.visible = true;
 M.distanceCull(scene, camera, (now += 1000 / 60));
 ok(cell.visible && cell.count >= 29, `and so does a part of a part that was not drawn itself (${cell.count} of 30)`);
+M.restoreCull();
+
+const block = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), mat, 60);
+const halves = [0, 30].map((start) => {
+  const half = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), mat, 30);
+  half.userData.whole = block;
+  half.userData.start = start;
+  return half;
+});
+for (let i = 0; i < 60; i++) {
+  const at = new THREE.Matrix4().makeTranslation(3000, 0, 1300);
+  block.setMatrixAt(i, at);
+  halves[i < 30 ? 0 : 1].setMatrixAt(i % 30, at);
+}
+for (const m of [block, ...halves]) {
+  m.name = "trees-mid";
+  world.add(m);
+}
+for (const half of halves) half.visible = false;
+camera.position.set(3000, 5, 1180);
+M.distanceCull(scene, camera, (now += 2100));
+M.restoreCull();
+camera.position.z = 1205;
+let stood = 0;
+for (let i = 0; i < 20; i++) {
+  M.distanceCull(scene, camera, (now += 1000 / 60));
+  stood = block.count;
+  M.restoreCull();
+}
+block.visible = false;
+for (const half of halves) half.visible = true;
+M.distanceCull(scene, camera, (now += 1000 / 60));
+const shown = halves.map((half) => (half.visible ? half.count : 0));
+ok(
+  stood > 10 && stood < 30 && Math.abs(shown[0] - stood) <= 1 && shown[1] <= 1,
+  `parts of a half-filled forest show the trees that stood there and no others (${stood}, then ${shown.join(" and ")})`,
+);
 M.restoreCull();
 
 process.exit(bad ? 1 : 0);

@@ -33,23 +33,31 @@ let listT = 0;
 const FILL_MS = 1200;
 const JUMP_M = 40;
 
-/** A forest at the edge of the reach comes and goes tree by tree, not all at once. A part drawn in place of its `whole` goes on from there. */
+/** A forest at the edge of the reach comes and goes tree by tree, not all at once. A part drawn in place of its `whole` goes on with the trees that stood there. */
 interface Grove {
   full: number;
   share: number;
   frame: number;
   whole: THREE.Mesh | undefined;
+  /** where the trees of this part begin among those of the whole */
+  start: number;
 }
 const groves = new Map<THREE.Mesh, Grove>();
 const eye = new THREE.Vector3(Number.POSITIVE_INFINITY, 0, 0);
 let frame = 0;
 let lastT = 0;
 
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
 function thinOut(m: THREE.InstancedMesh, g: Grove, near: boolean, step: number): boolean {
   let before: Grove | undefined = g;
-  while (before && before.frame !== frame - 1) before = before.whole && groves.get(before.whole);
+  let start = 0;
+  while (before && before.frame !== frame - 1) {
+    start += before.start;
+    before = before.whole && groves.get(before.whole);
+  }
   g.frame = frame;
-  g.share = before ? Math.min(1, Math.max(0, before.share + (near ? step : -step))) : near ? 1 : 0;
+  g.share = before ? clamp01(clamp01((before.full * before.share - start) / g.full) + (near ? step : -step)) : near ? 1 : 0;
   m.count = Math.ceil(g.full * g.share);
   return g.share > 0;
 }
@@ -78,7 +86,8 @@ function collect(scene: THREE.Scene): void {
       const tree = m.name.startsWith("trees-");
       reach.push(tree ? BUDGET.range * TREE_REACH : BUDGET.range);
       const im = m as THREE.InstancedMesh;
-      if (tree && im.isInstancedMesh && !groves.has(m)) groves.set(m, { full: im.count, share: 0, frame: -9, whole: im.userData.whole });
+      if (tree && im.isInstancedMesh && !groves.has(m))
+        groves.set(m, { full: im.count, share: 0, frame: -9, whole: im.userData.whole, start: im.userData.start ?? 0 });
     });
   }
 }

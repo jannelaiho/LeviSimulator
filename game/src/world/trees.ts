@@ -965,6 +965,7 @@ export class Forest {
               mid.computeBoundingSphere();
               mid.visible = false;
               mid.name = "trees-mid";
+              mid.userData.start = at;
               this.group.add(mid);
               sc0.mid.push(mid);
               bigParts[t].push(mid);
@@ -985,6 +986,7 @@ export class Forest {
                   mesh.visible = false;
                   mesh.name = name;
                   mesh.userData.whole = mid;
+                  mesh.userData.start = from;
                   this.group.add(mesh);
                   this.lodMeshes.push({ m: mesh, t: t as TreeType, lod });
                   return mesh;

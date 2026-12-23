@@ -7,6 +7,7 @@ import { benchLegs, SEAT_FRONT, SEAT_HIP } from "../player/sit";
 import { SEAT_H_MAX } from "../world/seats";
 import { clearHeld } from "../hands/pose";
 import type { Settle } from "../player/settle";
+import { bandPose, DRUM_BACK, DRUM_SEAT, djPose, djStep, Guitar, singPose, stageLook } from "./band";
 import { roomBusy } from "../hands/timing";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim";
 import { bareLook, makeLook, playerLook } from "../npc/look";
@@ -144,6 +145,7 @@ function builderLook(): Look {
 
 function guestLook(lay: InteriorLayout, spot: Spot, i: number, r: Rng): Look {
   const look = lookFor(r, spot.outfit);
+  if (BAND_ROLES.has(spot.role) || spot.act === "dj") return stageLook(look);
   if (spot.role === BENCH_BUILDER) return builderLook();
   return lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(look) : coatOff(lay, spot, i, look);
 }
@@ -154,72 +156,6 @@ function coatOff(lay: InteriorLayout, spot: Spot, i: number, look: Look): Look {
 }
 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
-export function bandPose(p: Pose, act: string, t: number, seed: number, beat: number, playing: boolean): Pose {
-  if (act === "drums") {
-    sitPose(p, t, seed, 0.5, false);
-    if (playing) {
-      const hit = Math.abs(Math.sin(t * Math.PI * 2.3 + seed));
-      p.shR = 0.7 + hit * 0.6;
-      p.elbowR = 1.2 - hit * 0.5;
-      p.shL = 0.7 + (1 - hit) * 0.6;
-      p.elbowL = 1.2 - (1 - hit) * 0.5;
-      p.armOutL = p.armOutR = 0.35;
-      p.headPitch = 0.1 + beat * 0.25;
-      p.kneeR += beat * 0.2;
-    } else {
-      p.shR = 1.9 + Math.sin(t * 3) * 0.3;
-      p.elbowR = 0.6;
-    }
-    return p;
-  }
-  idlePose(p, t, 0, seed);
-  if (!playing) {
-    if (act === "mic") {
-      p.shR = 1.4;
-      p.elbowR = 2.0;
-      p.shL = 1.3 + Math.sin(t * 2.2) * 0.6;
-      p.armOutL = 0.8;
-      p.elbowL = 0.4;
-    } else {
-      p.shL = 2.7;
-      p.armOutL = 0.4 + Math.sin(t * 4 + seed) * 0.3;
-      p.elbowL = 0.3;
-    }
-    return p;
-  }
-  const bob = Math.abs(Math.sin(t * Math.PI * 1.15 + seed));
-  p.crouch = 0.03 + bob * 0.07 + beat * 0.03;
-  p.kneeL = p.kneeR = 0.15 + bob * 0.25;
-  p.headPitch = 0.1 + beat * 0.3;
-  if (act === "mic") {
-    p.shR = 1.35;
-    p.elbowR = 2.15;
-    p.shL = 1.0 + Math.sin(t * 1.6) * 0.9;
-    p.armOutL = 0.9;
-    p.elbowL = 0.3;
-    p.headPitch = -0.2 + Math.sin(t * 0.9) * 0.15;
-    p.torsoRoll = Math.sin(t * 1.7) * 0.12;
-  } else if (act === "guitar" || act === "bass") {
-    p.shL = 0.9;
-    p.elbowL = 1.3;
-    p.armOutL = -0.1;
-    p.shR = 0.5 + Math.sin(t * (act === "bass" ? 9 : 14)) * 0.15;
-    p.elbowR = 1.3;
-    p.armOutR = 0.25;
-    p.torsoPitch = 0.12;
-    if (Math.sin(t * 0.37 + seed) > 0.85) {
-      p.torsoPitch = -0.25;
-      p.headPitch = -0.4;
-    }
-  } else {
-    p.shL = p.shR = 0.8;
-    p.elbowL = 1.0 + Math.sin(t * 11) * 0.2;
-    p.elbowR = 1.0 + Math.sin(t * 13 + 1) * 0.2;
-    p.armOutL = p.armOutR = 0.2;
-    p.torsoPitch = 0.2;
-  }
-  return p;
-}
 
 const WRIST_OVER_THIGH = 0.12;
 
@@ -330,6 +266,8 @@ interface Npc {
   wasT: number;
   moving: Moving;
   mood: Mood;
+  playing: boolean;
+  guitar?: Guitar;
   drinks: boolean;
   dyaw: number;
 }
@@ -578,6 +516,7 @@ export class InteriorLife {
   players = 1;
   readonly playerSeats = new Set<number>();
   private readonly evicted = new Set<Npc>();
+  private readonly guitars: Guitar[] = [];
   bandPlaying = false;
   /** seconds since the band stopped between two songs, or -1 */
   breakS = -1;
@@ -606,9 +545,18 @@ export class InteriorLife {
       wasT: -Infinity,
       moving: "still",
       mood: "dance",
+      playing: false,
       drinks: spot.act === "dance" && i % 5 === 2 && spot.dance !== 3,
       dyaw: 0,
     }));
+    for (const g of this.guitars) g.dispose();
+    this.guitars.length = 0;
+    for (const n of this.npcs) {
+      if (n.spot.act !== "guitar" && n.spot.act !== "bass") continue;
+      n.guitar = new Guitar(n.spot.act);
+      this.guitars.push(n.guitar);
+      this.batch.group.add(n.guitar.group);
+    }
     this.roomGroup = roomGroups(lay.rooms);
     this.playerGroup = -1;
     this.occ = -1;
@@ -930,6 +878,7 @@ export class InteriorLife {
     this.churn(t);
     const b = this.batch;
     b.begin();
+    for (let i = 0; i < this.guitars.length; i++) this.guitars[i].group.visible = false;
     for (const n of this.active) {
       const s = n.spot;
       const p = n.pose,
@@ -979,24 +928,12 @@ export class InteriorLife {
             }
             break;
           case "dj":
-            idlePose(p, t, 0, n.seed);
-            p.shL = 2.5;
-            p.elbowL = 2.4;
-            p.armOutL = 0.6;
-            p.shR = 0.9 + Math.sin(t * 6) * 0.1;
-            p.elbowR = 0.7;
-            p.headPitch = 0.15 + beat * 0.25;
-            p.crouch = 0.03 + beat * 0.04;
+            djPose(p, steps, n.seed, up, s.deck);
+            x -= Math.sin(yaw) * djStep(s.deck);
+            z -= Math.cos(yaw) * djStep(s.deck);
             break;
           case "sing":
-            idlePose(p, t, 0, n.seed);
-            p.shR = 1.3;
-            p.elbowR = 2.1;
-            p.shL = 1.2 + Math.sin(t * 1.3) * 0.5;
-            p.armOutL = 0.9;
-            p.elbowL = 0.3;
-            p.headPitch = -0.25;
-            p.torsoRoll = Math.sin(t * 1.7) * 0.15;
+            singPose(p, steps, n.seed, 0);
             drunkOverlay(p, 0.5, t, n.seed);
             break;
           case "mic":
@@ -1004,10 +941,15 @@ export class InteriorLife {
           case "bass":
           case "drums":
           case "keys":
-            bandPose(p, s.act, t, n.seed, beat, this.bandPlaying);
+            if (this.bandPlaying !== n.playing) {
+              this.keepPose(n, t);
+              n.playing = this.bandPlaying;
+            }
+            if (s.act === "drums") sitPose(p, t, n.seed, DRUM_SEAT, false);
+            bandPose(p, s.act, t, steps, n.seed, up, this.bandPlaying);
             if (s.act === "drums") {
-              x -= Math.sin(yaw) * -0.08;
-              z -= Math.cos(yaw) * -0.08;
+              x += Math.sin(yaw) * DRUM_BACK;
+              z += Math.cos(yaw) * DRUM_BACK;
             }
             break;
           case "queue":
@@ -1073,6 +1015,7 @@ export class InteriorLife {
       if (this.playerGroup >= 0 && this.groupAt(x, z) !== this.playerGroup) continue;
       if (this.inTheWay?.(x, z)) continue;
       b.add(x, y, z, yaw, p, n.look, 0);
+      n.guitar?.hang(x, y, z, yaw, p, n.look);
     }
     b.end();
     const gone = this.active.filter((n) => n.walk?.done);
@@ -1211,13 +1154,7 @@ export class InteriorLife {
       dancePose(p, steps, 0.7, OWN_DANCES[Math.floor(at / 3) % 3]);
       aside = danceSway() * this.pLook.scale;
     } else if (anim === "sing") {
-      idlePose(p, t, 0, 1);
-      p.shR = 1.3;
-      p.elbowR = 2.1;
-      p.shL = 1.6 + Math.sin(t * 2) * 0.6;
-      p.armOutL = 1.0;
-      p.headPitch = -0.3;
-      p.torsoRoll = Math.sin(t * 2.2) * 0.2;
+      singPose(p, steps, 1, 0);
     } else if (anim === "sleep" || seat?.type === "bed") {
       crashPose(p, 0, t, 0);
       p.armOutL = p.armOutR = 0.25;
@@ -1275,7 +1212,7 @@ export class InteriorLife {
     if (anim !== "sleep" && seat?.type !== "bed") drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
     if (this.pHold && !seat && !anim) this.pHold(p);
     if (this.pOverlay && !seat && !anim) this.pOverlay(p);
-    clearHeld(p);
+    if (anim !== "sing") clearHeld(p);
     if (this.pHand && !roomBusy(anim)) this.pHand(p, ryaw, !seat && speed <= 0.25);
     if (this.pGame) {
       const d = this.gd;

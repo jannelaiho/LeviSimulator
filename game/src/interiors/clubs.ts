@@ -128,7 +128,7 @@ const disco: Builder = (inp, r, seed) => {
   l.point("stage", -1.2, sz1 + 0.2, 1.3, "Grab the mic (karaoke-disco)");
   l.prop("retroDj", 2.7, -D / 2 + 1.1, { y: 0.55 });
   l.solid(2.7, -D / 2 + 1.1, 2.2, 1.0);
-  l.spot(2.7, -D / 2 + 0.45, PI, "dj", 0, "DJ", { y: 0.55, outfit: "retro" });
+  l.spot(2.7, -D / 2 + 0.45, PI, "dj", 0, "DJ", { deck: { ahead: 0.65, up: 1.03 }, y: 0.55, outfit: "retro" });
   l.point("dj", 2.7, sz1 + 0.3, 1.0, "Request a song from the DJ");
   for (const s of [-1, 1]) {
     l.prop("speaker", s * 5.0, -D / 2 + 0.6, { h: 2.2, yaw: PI });
@@ -230,7 +230,7 @@ const techno: Builder = (inp, r, seed) => {
   l.prop("scaffold", 0, dz, { w: 5.6, d: 3.0, h: 1.5 });
   l.solid(0, dz, 5.8, 3.2);
   l.prop("technoWall", 0, -D / 2 + 0.07, { y: 1.6, w: 13, h: 4.4 });
-  l.spot(0, dz - 0.5, PI, "dj", 0, "DJ", { y: 1.5, outfit: "black" });
+  l.spot(0, dz - 0.5, PI, "dj", 0, "DJ", { deck: { ahead: 0.85, up: 1.04 }, y: 1.5, outfit: "black" });
   l.point("dj", 0, dz + 2.1, 1.2, "Request a song from the DJ (brave)");
   for (const s of [-1, 1]) {
     l.prop("bassStack", s * 4.6, -D / 2 + 1.0, { h: 3.2 });
@@ -377,7 +377,7 @@ function lodgeGondola(c: LodgeCtx): void {
   const { l, W, D, h } = c;
   l.prop("gondola", 0, -D / 2 + 1.0, { yaw: PI, c: "#d8202a" });
   l.solid(0, -D / 2 + 1.0, 2.8, 1.9);
-  l.spot(0, -D / 2 + 1.05, PI, "dj", 0, "DJ", { y: 0.35, outfit: "ski" });
+  l.spot(0, -D / 2 + 1.05, PI, "dj", 0, "DJ", { deck: { ahead: 0.5, up: 0.98 }, y: 0.35, outfit: "ski" });
   l.point("dj", 0, -D / 2 + 2.5, 1.1, "Request a song from the gondola DJ");
   l.prop("neon", 0, -D / 2 + 0.07, { y: 3.15, s: "HISSI ▲ APRÈS", c: "#ffd23a", w: 3.6, h: 0.5, yaw: 0 });
   l.prop("liftCable", 0, -2.2, { y: h - 0.25, w: W, n: 3 });

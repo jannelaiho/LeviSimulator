@@ -94,6 +94,8 @@ const ROAD = `
   lay = mix(lay, vec3(1.12, 1.09, 1.01), smoothstep(0.55, 0.60, along * 0.8 + broad * 0.2));
   float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
   diffuseColor.rgb = mix(vec3(l) * vec3(1.02, 1.0, 0.965), diffuseColor.rgb, 0.7) * lay;
+  // seen on edge a far road falls apart into dots, so it pales from 8 pixels wide to 3
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.90, 0.92), smoothstep(0.25, 0.6, fwidth(vR.x)));
 }
 #include <color_fragment>`;
 

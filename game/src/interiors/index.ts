@@ -27,6 +27,7 @@ import { type CameraRig, overHead, pastHead } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { remoteHands, type RemoteHandGate } from "../net/remotes";
 import { clearHeld } from "../hands/pose";
+import { singPose } from "./band";
 import { idlePose, walkPose, drunkOverlay, stridePhase } from "../npc/anim";
 import { bareLook } from "../npc/look";
 import { Bubbles } from "../npc/talk";
@@ -1677,11 +1678,7 @@ export class InteriorSystem {
         dancePose(p, steps, r.id * 0.37, OWN_DANCES[Math.floor(time / 3) % 3]);
         aside = danceSway() * r.look.scale;
       } else if (c.flags & NF.sing) {
-        idlePose(p, time, 0, 1);
-        p.shR = 1.3;
-        p.elbowR = 2.1;
-        p.shL = 1.6 + Math.sin(time * 2) * 0.6;
-        p.armOutL = 1.0;
+        singPose(p, steps, r.id * 0.37, 0);
       } else if (c.flags & NF.seated) {
         let best = 1.2;
         let on: Seat | null = null;
@@ -1719,7 +1716,7 @@ export class InteriorSystem {
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
       if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
       if (!busy) remoteSkiPose(r.id, p, time);
-      clearHeld(p);
+      if (!(c.flags & NF.sing)) clearHeld(p);
       if (remoteHands.pose) {
         const g = INDOOR_GATE;
         g.mode = "inside";

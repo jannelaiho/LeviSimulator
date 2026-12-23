@@ -6,7 +6,7 @@ import type { BeastPose } from "./pose";
 const coat = (...hex: string[]): Coat => hex.map((h) => new Color(h));
 /** Blue-black, and a first-winter bird with browner wings. */
 export const RAVEN_COATS: readonly Coat[] = [
-  coat("#1b1d27", "#343a50", "#4a5060", "#171920", "#1c1b1f", "#0a0a0c", "#26262c", "#1a1210"),
+  coat("#1b1d27", "#2f3548", "#363c4c", "#171920", "#1c1b1f", "#0a0a0c", "#26262c", "#1a1210"),
   coat("#1a1818", "#2f2b2d", "#3a3638", "#131214", "#1b191a", "#090808", "#1f1d1e", "#2a2420"),
 ];
 

@@ -9,7 +9,7 @@ const PACE = [0.14, 0.64, 0, 0.5];
 const BOUND = [0.5, 0.6, 0.02, 0.1];
 const LEG = { a: 0, l: 0 };
 
-export const BEAR_COAT = coat("#8a6847", "#523a28", "#a78b6b", "#4a3424", "#33241a", "#120f0d", "#b5a68c", "#0f0d0c");
+export const BEAR_COAT = coat("#8a6847", "#523a28", "#a78b6b", "#4a3424", "#33241a", "#120f0d", "#6e5f4d", "#0f0d0c");
 
 export interface BearMood {
   /** Stride position, 0..1. */

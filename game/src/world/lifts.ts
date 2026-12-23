@@ -8,6 +8,7 @@ import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
 import { featureAnchor } from "../place/anchors.ts";
 import { artMaterial, artValue } from "../art/hooks";
+import { cableMesh } from "./cableLines";
 import { chairGeo, mergeParts, painted, TOW_LEAN, TOW_REELED_IN, TOW_ROPE, towGeo } from "./liftShapes";
 
 const STEP = 2;
@@ -735,10 +736,7 @@ export class Lifts {
     }
     instanced(gateGeo(), gateMats, "lift-gates");
 
-    const cg = new THREE.BufferGeometry();
-    cg.setAttribute("position", new THREE.Float32BufferAttribute(cablePts, 3));
-    const cables = new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: "#1d1f24" }));
-    this.group.add(cables);
+    this.group.add(cableMesh(cablePts, "#1d1f24"));
 
     if (carpetPts.length) {
       const pos: number[] = [];

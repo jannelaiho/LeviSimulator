@@ -340,16 +340,8 @@ const clad =
     c.b.as(finish, () => draw(c, p));
 
 const PROPS: Record<string, PropFn> = {
-  guitar(c, p) {
+  guitarAmp(c, p) {
     const b = c.b;
-    const bass = p.s === "bass";
-    b.push(p.x, p.y ?? 0, p.z, p.yaw ?? 0);
-    b.boxC(0.04, 1.0, -0.21, 0.34, bass ? 0.44 : 0.4, 0.08, p.c ?? "#c8202a", "solid", 0, 0, -0.5);
-    b.boxC(-0.02, 1.0, -0.26, 0.1, 0.1, 0.01, "#111");
-    b.boxC(-0.34, 1.2, -0.23, bass ? 0.8 : 0.62, 0.05, 0.035, "#5a3418", "solid", 0, 0, -0.45);
-    b.boxC(bass ? -0.72 : -0.64, bass ? 1.38 : 1.34, -0.23, 0.14, 0.07, 0.04, "#222", "solid", 0, 0, -0.45);
-    b.box(0.25, 0.55, -0.1, 0.05, 0.7, 0.03, "#222", "solid", 0.3, 0, 0.6);
-    b.pop();
     b.push(p.x, p.y ?? 0, p.z, p.yaw ?? 0);
     b.box(0.2, 0, 0.9, 0.7, 0.65, 0.35, "#1a1a1a");
     b.box(0.2, 0.65, 0.9, 0.7, 0.2, 0.36, "#2a2a2a");
@@ -365,17 +357,18 @@ const PROPS: Record<string, PropFn> = {
     b.box(0, 0, 0.3, 2.2, 0.06, 2.0, "#2a2a30");
     b.cyl(0, 0.36, -0.22, 0.34, 0.45, red, 16, "solid", 1, Math.PI / 2);
     b.cyl(0, 0.36, -0.24, 0.31, 0.02, "#f2f2f2", 16, "solid", 1, Math.PI / 2);
-    for (const sx of [-0.2, 0.2]) b.cyl(sx, 0.78, 0.05, 0.13, 0.17, red, 12);
-    b.cyl(0.4, 0.06, 0.5, 0.015, 0.55, chrome, 5);
-    b.cyl(0.4, 0.6, 0.5, 0.17, 0.13, "#e8e8e8", 12);
-    b.cyl(-0.5, 0.06, 0.45, 0.2, 0.5, red, 14);
-    for (const [cx, cz, ch] of [
-      [0.7, 0.05, 1.2],
-      [-0.65, -0.05, 1.3],
-      [0.55, 0.6, 0.9],
+    for (const sx of [-0.2, 0.2]) b.cyl(sx, 0.69, 0.14, 0.13, 0.17, red, 12, "solid", 1, 0.25);
+    b.cyl(-0.21, 0.06, 0.45, 0.015, 0.52, chrome, 5);
+    b.cyl(-0.21, 0.56, 0.45, 0.17, 0.13, "#e8e8e8", 12);
+    b.cyl(0.52, 0.1, 0.62, 0.2, 0.55, red, 14);
+    for (const [cx, cz, ch, tip] of [
+      [0.56, 0.36, 0.89, 0.12],
+      [-0.6, 0, 1.3, 0.2],
+      [-0.55, 0.42, 0.86, 0],
+      [-0.55, 0.42, 0.9, 0],
     ] as const) {
       b.cyl(cx, 0.06, cz, 0.015, ch, chrome, 5);
-      b.cyl(cx, ch + 0.06, cz, 0.24, 0.012, brass, 14, "solid", 0.2);
+      b.cyl(cx, ch + 0.06, cz, tip ? 0.24 : 0.18, 0.012, brass, 14, "solid", 0.2, tip);
     }
     b.cyl(0, 0.06, 0.88, 0.17, 0.44, "#1a1a1a", 10);
     b.pop();
@@ -502,7 +495,7 @@ const PROPS: Record<string, PropFn> = {
     const y = p.y ?? 0;
     b.cyl(p.x, y, p.z, 0.15, 0.03, "#222", 8);
     b.cyl(p.x, y, p.z, 0.015, 1.5, "#888", 5);
-    b.sphere(p.x, y + 1.55, p.z - 0.05, 0.045, "#333", 6);
+    if (p.s !== "empty") b.sphere(p.x, y + 1.55, p.z - 0.05, 0.045, "#333", 6);
   },
   speaker(c, p) {
     const b = c.b;

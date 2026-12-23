@@ -69,6 +69,28 @@ export function stepLimit(ms) {
   };
 }
 
+export class RunStopped extends Error {
+  constructor() {
+    super("CUT OFF: the run was stopped before this ended");
+  }
+}
+
+/** Looks for a stop all the time, also during work that never ends: `race(work)` then throws RunStopped and `signal` aborts. */
+export function stopWatch(asked, everyMs = 300) {
+  const stop = new AbortController();
+  const stopped = new Promise((_, no) => {
+    const timer = setInterval(() => {
+      if (!asked()) return;
+      clearInterval(timer);
+      no(new RunStopped());
+      stop.abort();
+    }, everyMs);
+    timer.unref();
+  });
+  stopped.catch(() => {});
+  return { signal: stop.signal, race: (work) => Promise.race([work, stopped]) };
+}
+
 /**
  * Runs steps and reports each under its name. From here on an error that no one awaited goes into the report of the step
  * that caused it, also when that has ended, and does not end the process. `warn` gives a line to add after the step, or null.
@@ -78,8 +100,10 @@ export function stepRunner(report, dir) {
   const running = new AsyncLocalStorage();
   const latest = new Map();
   let last = null;
+  let cutOff = false; // what fails after that fails because the browser closes
   const tell = ({ name, errors, result }) => report(name, [...errors, result].join("\n"));
   const late = (e) => {
+    if (cutOff) return;
     const cause = running.getStore();
     const known = cause && latest.get(cause.name) === cause;
     const step = known ? cause : last;
@@ -100,6 +124,10 @@ export function stepRunner(report, dir) {
       try {
         return formatResult(await work(), pictureSaver(dir, name));
       } catch (e) {
+        if (e instanceof RunStopped) {
+          cutOff = true;
+          return e.message;
+        }
         return `ERROR ${e?.stack ?? e}`;
       }
     });

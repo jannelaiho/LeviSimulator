@@ -530,8 +530,13 @@ try {
       doFriendly();
       state.brawl = { heat: 30 };
       ok(tap() === "vehicle", "nor does a theft with the police after the player");
-      ok(tap() === "vehicle", "and a theft does not hold back the next");
       state.brawl = undefined;
+      ok(tap() === "vehicle", "and a theft does not hold back the next");
+      const hidden = registerAction({ id: "vehicle", priority: 1, label: () => null, run: () => false });
+      ok(tap() !== "crime", "but picking a pocket waits after it");
+      hidden();
+      offer("vehicle", 800, { label: () => (there ? null : "vehicle"), kind: () => parked });
+      parked = "theft";
       rest();
       state.player.mode = "drive";
       doFriendly();
@@ -540,7 +545,14 @@ try {
       rest();
       friendly({ kind: () => "skisOff" });
       doFriendly();
-      ok(tap() === "vehicle", "nor does a theft after taking the skis off for it");
+      ok(!available("E", state).some(({ a }) => a.id === "crime"), "picking a pocket waits after taking the skis off");
+      ok(tap() === "vehicle", "but a theft does not");
+      friendly();
+      rest();
+      doFriendly();
+      friendly({ kind: () => "skisOff" });
+      doFriendly();
+      ok(tap() === "vehicle", "nor when the pause of an earlier action was still running");
       friendly();
       parked = null;
       offers.pop();
@@ -550,6 +562,11 @@ try {
       ok(tap() !== "crime", "robbing waits after a friendly action");
       punch();
       ok(tap() === "crime", "but not once the player has thrown a punch");
+      state.brawl = { swing: {} };
+      available("E", state);
+      doFriendly();
+      ok(tap() !== "crime", "a friendly action during the punch makes it wait again");
+      state.brawl = undefined;
       nothing();
     } finally {
       for (const off of offers) off();

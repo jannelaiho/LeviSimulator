@@ -83,26 +83,29 @@ const PAUSE_S = 1.5;
 const PAUSE_M = 0.5;
 let pausing = false;
 let lastTouchE = 0;
-let fromVehicle = false;
+let theftFree = false;
+let lastSwing: object | null = null;
 let usedX = 0;
 let usedZ = 0;
 const seconds = (): number => performance.now() / 1000;
-/** "Skis off" tells the player to press E again for the vehicle, so nothing waits after it. */
+/** Changing cars, trying a theft again and "Skis off (then E again for the car)" must not make the next theft wait. */
 function startPause(a: ContextAction, kind: ActionKind | null | undefined, s: SimState): void {
-  if ((a.key ?? "E") !== "E" || a.afterPause || kind === "theft" || kind === "skisOff") return;
+  if ((a.key ?? "E") !== "E" || a.afterPause) return;
   pausing = true;
-  fromVehicle = s.player.mode === "drive";
+  theftFree = s.player.mode === "drive" || kind === "theft" || kind === "skisOff";
   lastTouchE = seconds();
   usedX = s.player.x;
   usedZ = s.player.z;
 }
 function inPause(s: SimState): boolean {
-  if (s.brawl?.swing) pausing = false;
+  const swing = s.brawl?.swing ?? null;
+  if (swing && swing !== lastSwing) pausing = false;
+  lastSwing = swing;
   if (pausing && seconds() - lastTouchE >= PAUSE_S && Math.hypot(s.player.x - usedX, s.player.z - usedZ) >= PAUSE_M) pausing = false;
   return pausing;
 }
-/** Touch asks for a held button instead. A getaway cannot wait: with the police after the player, or on changing cars. */
-const theftWaits = (s: SimState): boolean => !TOUCH && !fromVehicle && wantedStars(s) === 0;
+/** Touch asks for a held button instead, and with the police after the player a getaway car cannot wait. */
+const theftWaits = (s: SimState): boolean => !TOUCH && !theftFree && wantedStars(s) === 0;
 
 let pass = 0;
 export const actionPass = (): number => pass;

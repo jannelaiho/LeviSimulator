@@ -119,6 +119,20 @@ const BAR_FIST = 0.9;
 export const DRIVER_PLACE = { x: RIDE_SEATS.car[0][0], under: 0.72, ahead: 0.2 } as const;
 const TEN_TO_TWO = Math.PI / 6;
 
+function holdWheel(t: Pose, s: number, turn: number, scale: number, pelvisY: number, bulk: number): void {
+  const { x, up, ahead, r, tilt } = STEERING_WHEEL;
+  const a = turn + (s > 0 ? TEN_TO_TWO : Math.PI - TEN_TO_TWO);
+  const high = r * Math.sin(a);
+  armIK(
+    t,
+    s,
+    (x - DRIVER_PLACE.x + r * Math.cos(a)) / scale,
+    (up + DRIVER_PLACE.under + high * Math.cos(tilt)) / scale - pelvisY,
+    (DRIVER_PLACE.ahead - ahead - high * Math.sin(tilt)) / scale,
+    bulk,
+  );
+}
+
 /** In a car seat the shins reach forward to the pedals: hanging down, the feet came out through the floor. Tall people lean back under the roof. */
 export function carRidePose(t: Pose, time: number, seed: number, seat: number, scale: number, kind: string | null, bulk = 1, steer = 0): Pose {
   seatedPose(t, time, seed, false);
@@ -132,20 +146,9 @@ export function carRidePose(t: Pose, time: number, seed: number, seat: number, s
   t.footPitch = 0;
   if (seat === 0) {
     const pelvisY = HIP_H - t.crouch;
-    const { x, up, ahead, r, tilt } = STEERING_WHEEL;
     const turn = wheelTurn(steer);
-    for (const s of [-1, 1]) {
-      const a = turn + (s > 0 ? TEN_TO_TWO : Math.PI - TEN_TO_TWO);
-      const high = r * Math.sin(a);
-      armIK(
-        t,
-        s,
-        (x - DRIVER_PLACE.x + r * Math.cos(a)) / scale,
-        (up + DRIVER_PLACE.under + high * Math.cos(tilt)) / scale - pelvisY,
-        (DRIVER_PLACE.ahead - ahead - high * Math.sin(tilt)) / scale,
-        bulk,
-      );
-    }
+    holdWheel(t, -1, turn, scale, pelvisY, bulk);
+    holdWheel(t, 1, turn, scale, pelvisY, bulk);
     t.fistL = t.fistR = BAR_FIST;
   }
   return t;

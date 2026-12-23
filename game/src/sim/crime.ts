@@ -404,7 +404,7 @@ function drop(s: SimState, byHand = false): void {
     fz = -Math.cos(p.yaw);
   const id = c.nextId++;
   const ahead = byHand ? PUT_M : 0.9;
-  c.ground.push({ id, w: wp.id, x: p.x + fx * ahead, z: p.z + fz * ahead, yaw: p.yaw + 0.7, dur: wp.dur, t: s.time });
+  c.ground.push({ id, w: wp.id, x: p.x + fx * ahead, z: p.z + fz * ahead, yaw: p.yaw + (byHand ? Math.PI + 0.2 : 0.7), dur: wp.dur, t: s.time });
   if (byHand) c.put = id;
   if (c.ground.length > 16) c.ground.shift();
   toast(s, `You put ${def.a} down in the snow.`, "info");

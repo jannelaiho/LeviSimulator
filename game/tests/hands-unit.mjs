@@ -526,8 +526,8 @@ ok(
   const body = M.newBodyFrame();
   const arm = M.newArmFrame();
   for (const side of [1, -1]) {
-    const reach = (t) => {
-      const a = newAct("pickup", VESSEL.glass);
+    const reach = (t, vessel = VESSEL.glass) => {
+      const a = newAct("pickup", vessel);
       a.t = t;
       a.side = side;
       const p = M.newPose();
@@ -538,6 +538,8 @@ ok(
     };
     const low = reach(M.BEND_GRIP_S);
     ok(low.y > 0.05 && low.y < 0.25 && low.z < -0.3, `the ${side < 0 ? "left" : "right"} hand reaches the ground in front (${low.y.toFixed(2)} m up)`);
+    const armed = reach(M.BEND_GRIP_S, VESSEL.none);
+    ok(armed.y > 0.05 && armed.y < 0.25 && armed.z < -0.3, `also for a weapon (${armed.y.toFixed(2)} m up, ${(-armed.z).toFixed(2)} m ahead)`);
     ok(reach(0.2).held === 0 && low.held === VESSEL.glass, "and the glass is in it only from there on");
     ok(Math.abs(reach(0).y - reach(M.BEND_S).y) < 0.02, "starts and ends upright");
   }

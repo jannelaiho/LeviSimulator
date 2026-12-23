@@ -1,3 +1,4 @@
+import { freeAfterUpload } from "../render/freeAfterUpload";
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { WorldQueries } from "./queries";
@@ -216,6 +217,7 @@ function installWearTexture(out: Uint8Array, RES: number): void {
   tex.generateMipmaps = true;
   tex.anisotropy = quality.spec.aniso;
   tex.needsUpdate = true;
+  freeAfterUpload(tex);
   streetUniforms.uStreetWear.value = tex;
   streetUniforms.uStreetBox.value.w = 1;
 }

@@ -1,3 +1,4 @@
+import { freeAfterUpload } from "../render/freeAfterUpload";
 import * as THREE from "three";
 import type { PisteData } from "../types";
 
@@ -158,11 +159,13 @@ export function bakeSlopes(heightAt: (x: number, z: number) => number, half: num
   const g = runGrid(pistes);
   const run = new THREE.DataTexture(g.data, g.w, g.h);
   run.needsUpdate = true;
+  freeAfterUpload(run);
   slopeUniforms.uRunMap.value = run;
   slopeUniforms.uRunBox.value.set(g.x0, g.z0, g.w, g.h);
   const hill = new THREE.DataTexture(hillPixels(heightAt, half), HILL_N, HILL_N);
   hill.minFilter = hill.magFilter = THREE.LinearFilter;
   hill.needsUpdate = true;
+  freeAfterUpload(hill);
   slopeUniforms.uHillMap.value = hill;
   slopeUniforms.uHillHalf.value = half;
 }

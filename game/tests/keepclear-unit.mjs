@@ -16,6 +16,8 @@ export { pitchGround } from "./src/minigames/molkkyGround.ts";
 export { towKind } from "./src/world/liftShapes.ts";
 export { ForestDressing } from "./src/world/forestDressing.ts";
 export { xcNet } from "./src/sim/xcTrack.ts";
+export { addRoomDoor, inTheWay } from "./src/world/wayFree.ts";
+export { interactionSpots, liftEntrySpot } from "./src/world/spots.ts";
 `);
 const { KeepClear } = M;
 
@@ -318,6 +320,24 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
     const l = bad[what] ?? [];
     ok(l.length === 0, `no open-area prop ${what}${l.length ? ` (${l.length}: ${l.filter((s) => s).join("; ")})` : ""}`);
   }
+}
+
+{
+  const { f, keepClear } = buildWorld(M, {});
+  const world = { keepClear };
+  const spots = f.lifts.filter((l) => l.points.length >= 2).map((l) => M.liftEntrySpot(l));
+  const inQueue = (sp) => [sp.x + sp.nx * 2, sp.z + sp.nz * 2];
+  ok(
+    f.venues.every((v) => M.inTheWay(world, v.door[0], v.door[1], 0.35)),
+    `players' snow stays out of all ${f.venues.length} venue doorways`,
+  );
+  const open = spots.filter((sp) => !M.inTheWay(world, ...inQueue(sp), 0.35));
+  for (const sp of spots) M.interactionSpots.add(sp);
+  ok(open.length > 0 && spots.every((sp) => M.inTheWay(world, ...inQueue(sp), 0.35)), `and out of all ${spots.length} lift queues`);
+  const [x, z] = [f.venues[0].door[0] + 400, f.venues[0].door[1] + 3000];
+  ok(!M.inTheWay(world, x, z, 0.35), "open ground is free to build on");
+  M.addRoomDoor(x, z);
+  ok(M.inTheWay(world, x + 3, z, 0.35) && !M.inTheWay(world, x + 4, z, 0.35), "a meeting room's door is kept free too");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

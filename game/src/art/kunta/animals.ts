@@ -57,7 +57,7 @@ vec3 stripCoat() {
   tone = dot( c, vec3( 0.3, 0.59, 0.11 ) );
   bool warm = c.r > c.b * ( top == 2 ? 1.3 : 1.4 );
   // the nearest ink to tan fur is ochre, and no dog is mustard yellow
-  if ( warm && top != 6 && tone > 0.06 && c.g > c.r * 0.5 ) return tone > 0.2 ? PUTTY_FUR : BARK_FUR;
+  if ( warm && top < 6 && tone > 0.06 && c.g > c.r * 0.5 ) return tone > 0.2 ? PUTTY_FUR : BARK_FUR;
   if ( warm ) return max( mix( vec3( tone ), c, 1.5 ), 0.0 );
   // dark grey fur has no ink of its own, and the nearest one is green
   if ( top == 3 || tone > 0.4 ) return c;

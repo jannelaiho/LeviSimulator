@@ -64,17 +64,38 @@ assert.equal(lay, 1, "some of a resting herd lie down");
 assert.ok(slid < 0.05, `and none of them moves while it lies (${slid.toFixed(2)} m/s)`);
 
 const d = herd.deer[0];
-d.yaw = d.face = 0;
-d.v = 0;
-d.lying = true;
-d.rest = 1;
-d.x = d.z = 9e5;
+const put = (rest) => Object.assign(d, { yaw: 0, face: 0, v: 0, x: 9e5, z: 9e5, spookT: 0, walking: false, graze: 0, t: 99, lying: rest > 0, rest });
+const near = (m, seconds) => {
+  const c = { ...far, px: d.x, pz: d.z - m };
+  let dipped = 0;
+  for (let i = 0; i < seconds * 60; i++) {
+    herd.stepDeer(c, d);
+    if (d.rest > 0.1) dipped = Math.max(dipped, d.graze);
+  }
+  return dipped;
+};
+put(0);
 herd.spook(d, 4);
-const close = { ...far, px: d.x, pz: d.z - 3 };
-for (let i = 0; i < 90; i++) herd.stepDeer(close, d);
-assert.equal(d.rest, 0, "one that lies gets up");
-assert.ok(d.v > 5, `a frightened one is at full speed within a second and a half (${d.v.toFixed(1)})`);
+near(3, 1);
+assert.ok(d.v > 6, `a frightened one is at full speed within a second (${d.v.toFixed(1)})`);
 assert.ok(d.z > 9e5 + 1, "and gets away from what frightened it");
+put(1);
+herd.spook(d, 4);
+near(3, 1.5);
+assert.ok(d.rest === 0 && d.v > 5 && d.z > 9e5 + 1, "one that lies leaps up and gets away as well");
+put(1);
+near(20, 3);
+assert.equal(d.rest, 1, "a resting one minds nobody far away");
+const dipped = near(7, 3);
+assert.equal(d.rest, 0, "but gets up when somebody comes close");
+assert.ok(dipped < 0.01, `without its head in the snow while it rises (${dipped.toFixed(2)})`);
+
+const road = new M.Reindeer({ ...world, isOnRoad: () => true }, 7);
+road.placeHerd(0, 9e5, 9e5, 30);
+assert.ok(
+  road.deer.every((q) => !q.lying),
+  "none lies on a road",
+);
 
 const beast = { yaw: 0 };
 const bend = (rate, seconds) => {

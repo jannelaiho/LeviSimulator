@@ -284,11 +284,11 @@ export class Reindeer {
       d.y = this.world.heightAt(d.x, d.z);
       d.yaw = d.face = r.next() * 6.28;
       d.v = d.pace = 0;
-      d.lying = r.chance(LIE_CHANCE) && !this.world.isOnRoad(d.x, d.z);
+      d.lying = herd !== HERDER && r.chance(LIE_CHANCE) && !this.world.isOnRoad(d.x, d.z);
       d.rest = d.lying ? 1 : 0;
       d.t = r.range(1, 6);
       d.walking = false;
-      d.graze = r.next();
+      d.graze = d.lying ? 0 : r.next();
       d.phase = r.next() * 6;
       d.tint = reindeerTintOf(r.next());
       d.blocker = false;
@@ -573,7 +573,7 @@ export class Reindeer {
     if (d.asideT! > 0) d.asideStuck = (d.x - x0) * d.asideX! + (d.z - z0) * d.asideZ! < 0.2 * d.v * dt ? d.asideStuck! + dt : 0;
     d.y = this.world.heightAt(d.x, d.z);
     d.phase += strideRad(d.v / d.scale) * dt;
-    d.graze += ((d.walking || d.lying ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
+    d.graze += ((d.walking || d.rest > 0 ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
     c.bodies.push(d);
   }
 

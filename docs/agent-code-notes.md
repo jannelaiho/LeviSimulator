@@ -61,6 +61,9 @@ Loaded only for code work. Read it before touching the game or the worker;
   the microphone sends, changes `game/public/privacy.html` in the same pull request. `privacystore-unit` fails for a server table, column or stored
   value that is not on its list, and `privacytext-unit` when a time limit it knows no longer matches the page. What is sent, counted under a new name,
   heard by others or put inside a value stored already has no test, so read the page.
+- **Open snow stays mostly empty.** `Calm` (`game/src/world/openYards/calm.ts`) decides which scenes of the open-area dressing stand: by a wall, a road or
+  a path, with room before the next. A scene that is left out still gets its ids, and its records lie at `OFF_MAP`: code that builds something for
+  every knockable or takeable (a seat, a sign) skips those with `isLeftOut`; a search by distance needs nothing.
 - **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
   other players. Append; never renumber.
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).

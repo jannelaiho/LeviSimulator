@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { build } from "./helpers/build.mjs";
 
 const out = await build({
@@ -37,6 +38,11 @@ ok(!after("", 60_000), "a finished task opens nothing");
 const queue = [{ after: true }, { life: 2000 }];
 ok(nextAt(queue, true) === 1, "while driving an achievement waits and other messages pass it");
 ok(nextAt([{ after: true }], true) === -1 && nextAt([{ after: true }], false) === 0, "it shows once the vehicle is slow");
+
+const slow = fs
+  .globSync("src/**/*.{css,ts}")
+  .flatMap((file) => [...fs.readFileSync(file, "utf8").matchAll(/:has\((?:[^(){}]|\((?:[^(){}]|\([^(){}]*\))*\))*\[style/g)].map(() => file));
+ok(!slow.length, `no rule asks :has() about a style, which is checked again at every style change (${slow.join(", ") || "none"})`);
 
 if (failed) process.exit(1);
 console.log("ALL OK");

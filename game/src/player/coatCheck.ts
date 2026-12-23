@@ -4,6 +4,7 @@ import { jacketOff, COAT_FEE } from "../sim/coat";
 import type { Look } from "../npc/rig";
 import { FEAT } from "../npc/rig";
 import { playerShirt, shirtLook, shirtSource, SHIRT_BIT } from "../npc/shirt";
+import { showWarning } from "../ui/hudQuiet";
 import type { InteriorSystem } from "../interiors";
 import type { Net } from "../net";
 import type { WireLook } from "../net/protocol";
@@ -108,11 +109,11 @@ export class CoatGlue {
     } else if (this.line.style.display !== "none") this.line.style.display = "none";
     const chill = c?.chill ?? 0;
     if (chill > 1) {
-      this.chillBar.style.display = "";
+      showWarning(this.chillBar, true);
       this.chillFill.style.width = `${Math.round(chill)}%`;
       const t = `Freezing ${Math.round(chill)}${chill >= 95 ? " · popsicle" : chill >= 45 ? " · get your jacket" : ""}`;
       if (this.chillLabel.textContent !== t) this.chillLabel.textContent = t;
-    } else if (this.chillBar.style.display !== "none") this.chillBar.style.display = "none";
+    } else showWarning(this.chillBar, false);
   }
 
   private racks(s: SimState): void {

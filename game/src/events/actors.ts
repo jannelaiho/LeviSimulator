@@ -19,6 +19,8 @@ export interface Actor extends Body {
   aim: number;
   variant: number;
   soft?: boolean;
+  /** stands exactly where it was put, also when that is inside a building */
+  pinned?: boolean;
   plough?: number;
   leaving?: number;
   /** another player may be watching: it does not go while only this player looks away */
@@ -277,7 +279,7 @@ export class Actors {
         }
         walkAway(c, a);
       } else if (!a.live && !a.fight) continue;
-      if (!a.fight && a.act !== "ski" && wallsOf(c.world).pushOut(a.x, a.z, 0.3)) {
+      if (!a.fight && !a.pinned && a.act !== "ski" && wallsOf(c.world).pushOut(a.x, a.z, 0.3)) {
         a.x = WALL.x;
         a.z = WALL.z;
         a.y = c.world.heightAt(a.x, a.z);

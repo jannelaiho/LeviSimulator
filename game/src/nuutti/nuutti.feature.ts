@@ -503,7 +503,11 @@ export class NuuttiGoats {
     const arrived = players > this.players;
     this.players = players;
     if (worn === this.saidWorn && !(worn && (arrived || now - this.saidWornAt >= WORN_EVERY_S))) return;
-    if (!players || !this.net.sendQuest("prog", NUUTTI_QID, [worn ? 1 : 0])) return;
+    if (!players) return;
+    if (!this.net.sendCatchUp("prog", NUUTTI_QID, [worn ? 1 : 0])) {
+      this.saidWornAt = -Infinity;
+      return;
+    }
     this.saidWorn = worn;
     this.saidWornAt = now;
   }

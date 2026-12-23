@@ -7,6 +7,7 @@ globalThis.window = {
     for (const fn of handlers[e.type] ?? []) fn(e);
   },
 };
+globalThis.getComputedStyle = (el) => ({ visibility: el.invisible ? "hidden" : "visible" });
 globalThis.location = { search: "" };
 globalThis.localStorage = { getItem: () => null };
 
@@ -26,7 +27,11 @@ class El {
     if (children.length) this.tabIndex = -1;
   }
   checkVisibility() {
-    return this.shown && (this.parent?.checkVisibility() ?? true);
+    return this.shown && !this.invisible && !this.folded && (this.parent?.checkVisibility() ?? true);
+  }
+  // as in Chrome, where the contents of a closed <details> keep their boxes
+  getClientRects() {
+    return this.shown && (this.parent?.getClientRects().length ?? 1) ? [{}] : [];
   }
   matches(s) {
     return s.split(",").includes(this.selector);
@@ -135,6 +140,22 @@ boxes[".map2.show"] = new El("div", [hidden, legend]);
 active = null;
 key("Tab");
 ok(active === legend, "Tab stays in the panel in front and passes hidden buttons by");
+const { checkVisibility } = El.prototype;
+hidden.shown = true;
+hidden.folded = true;
+active = null;
+key("Tab");
+ok(active === legend, "Tab passes by what a closed section hides");
+hidden.folded = false;
+El.prototype.checkVisibility = undefined;
+for (const how of ["shown", "invisible"]) {
+  hidden.shown = how !== "shown";
+  hidden.invisible = how === "invisible";
+  active = null;
+  key("Tab");
+  ok(active === legend, `without checkVisibility (Safari before 17.4) Tab passes hidden buttons by too (${how})`);
+}
+El.prototype.checkVisibility = checkVisibility;
 const space = key("Space");
 ok(!pressed.length && !space.prevented, "Space presses the button Tab went to");
 send("keydown", "Enter", { defaultPrevented: true });

@@ -1,6 +1,7 @@
 // Pictures of rooms, drawn by the game's own render passes without starting the game (about a second each); see the look skill.
-//   node tests/e2e/rooms.mjs <out dir> --room v12 --room "v40@hour=23&from=0,2,2&to=0,2,-7" [--gfx high,low] [--style kunta]... [--empty] [--size 800x450] [--flags a,b]
+//   node tests/e2e/rooms.mjs <out dir> --room v12 --room "v40@hour=23&from=0,2,2&to=0,2,-7" [--gfx high,low] [--phone] [--style kunta]... [--empty] [--size 800x450] [--flags a,b]
 //                            [--before <commit>]: the same rooms from that commit too, beside them in sheet-<style>.png
+//   --phone builds the rooms as a phone does (fewer sides, parts left out), on low graphics unless --gfx says otherwise
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -12,7 +13,8 @@ const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     room: { type: "string", multiple: true },
-    gfx: { type: "string", default: "high" },
+    gfx: { type: "string" },
+    phone: { type: "boolean", default: false },
     style: { type: "string", multiple: true },
     before: { type: "string" },
     size: { type: "string", default: "800x450" },
@@ -23,25 +25,27 @@ const { values: opt, positionals } = parseArgs({
 const [out] = positionals;
 if (!out || !opt.room)
   throw new Error(
-    'usage: node tests/e2e/rooms.mjs <out dir> --room "v12@from=2,1.9,4&to=-1,1.2,-3" [--gfx high,low] [--style kunta]... [--empty] [--size 800x450] [--flags a,b] [--before <commit>]',
+    'usage: node tests/e2e/rooms.mjs <out dir> --room "v12@from=2,1.9,4&to=-1,1.2,-3" [--gfx high,low] [--phone] [--style kunta]... [--empty] [--size 800x450] [--flags a,b] [--before <commit>]',
   );
 const [width, height] = opt.size.split("x").map(Number);
 
 const styles = opt.style ?? [""];
+const tiers = (opt.gfx ?? (opt.phone ? "low" : "high")).split(",");
+const device = opt.phone ? "-phone" : "";
 
 /** Draws every room as the game tree has it (this one without `tree`), in one style; returns the shots' paths. */
 async function shoot(tree, style, dir) {
-  const query = new URLSearchParams({ ...(style && { style }), ...(opt.flags && { flags: opt.flags }) });
+  const query = new URLSearchParams({ ...(style && { style }), ...(opt.flags && { flags: opt.flags }), ...(opt.phone && { lowgfx: "1" }) });
   const { answer, errors } = await withDevPage({ browser, ...tree, url: `rooms.html?${query}`, viewport: { width, height } }, async (page) => {
     const shots = [];
     mkdirSync(dir, { recursive: true });
-    for (const tier of opt.gfx.split(",")) {
+    for (const tier of tiers) {
       for (const [i, spec] of opt.room.entries()) {
         const at = spec.indexOf("@");
         const room = at < 0 ? spec : spec.slice(0, at);
         const ask = `room=${room}&gfx=${tier}${opt.empty ? "&people=0" : ""}${at < 0 ? "" : `&${spec.slice(at + 1)}`}`;
         const { info, png } = await page.evaluate((q) => ({ info: window.__rooms.draw(q), png: window.__rooms.png() }), ask);
-        const shot = path.join(dir, `${i + 1}-${room}-${tier}${styles.length > 1 ? `-${style}` : ""}.png`);
+        const shot = path.join(dir, `${i + 1}-${room}-${tier}${device}${styles.length > 1 ? `-${style}` : ""}.png`);
         writeFileSync(shot, Buffer.from(png.split(",")[1], "base64"));
         shots.push(shot);
         console.log(JSON.stringify({ shot, ...info }));
@@ -75,7 +79,7 @@ try {
   for (const style of styles) {
     const before = old && (await shoot(old, style, path.join(out, "before")));
     const after = await shoot(undefined, style, out);
-    if (before) await sheet(before, after, path.join(out, `sheet-${style || "default"}.png`));
+    if (before) await sheet(before, after, path.join(out, `sheet-${style || "default"}${device}.png`));
   }
 } catch (e) {
   console.log(JSON.stringify({ error: e.message }));

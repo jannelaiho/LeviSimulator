@@ -34,6 +34,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 |---|---|
 | `--at <place or x,z>` | A stop; repeat for more. `square`, `hotel`, `frontslope`, `summit`, `mainroad`, `liftbottom`, or `x,z` in game metres. `@yaw=…,dist=…,pitch=…` after it sets that stop's camera. Where something solid stands at `x,z`, the player stands at the nearest free point and the run says where. Default: `square` |
 | `--venue <id>[:<point>]` | A stop inside a venue, such as `--venue v12:bar --venue v10:bar`; repeat for more, in any order with `--at`. It stands on the first point of that kind, or just inside the door without one. A venue that cannot be entered prints `{"stop": …, "error": …}`, the run goes on and exits 1. Not with `--ski` or `--roots` |
+| `--tree <kind>[@dist=m]` | A stop at the nearest tree of that kind that stands by itself, near the `--at` before it (`square` without one), such as `--at frontslope --tree pine --tree birch@dist=3`; repeat for more. It takes the place of that `--at`, which gets no picture of its own. `spruce`, `snow` (a spruce buried in snow), `pine` or `birch`. The camera stands `dist` metres from the stem (default 4) at eye height, with nothing in between and the player behind it. A tall pine shows only its stem at 4: take 12 or more for the whole tree. The line gives the tree's place, height and the real distance under `tree`. Without a graphics card add `--gfx high`, as the low graphics picked there draws other trees. Not with `--yaw`, `--dist`, `--pitch`, `--front` or `--ski` |
 | `--yaw`, `--dist`, `--pitch` | Camera for every stop. The yaw is the player's: forward is `(-sin yaw, -cos yaw)`, and the camera sits behind. Default yaw 0 |
 | `--date YYYY-MM-DD[THH:MM]` | Day of the year, for the season and the sun (`?date=`; also `MM-DD`). The optional `THH:MM` is the Helsinki wall-clock time on that date for the date parser (default 12:00); the game-world time of day is the separate `--time`. Several pictures may each have their own. Each new date waits about ten seconds of game time for the roads to follow the season; people already dressed keep their clothes |
 | `--time HH:MM` | World time of day. Offline (no Worker) it is set directly instead of waiting for the shared clock |
@@ -55,7 +56,8 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--only <mesh>` | Repeatable. Draws nothing but those meshes, for the next `--shot` only; same names as `--hide`, which can take some out again |
 | `--crop x,y,w,h` | Draws that part of the picture (CSS pixels of the whole one) as large as fits, without the HUD, for the next `--shot` only. It is rendered again at that size, not enlarged. On `--gfx high` the soft corner shading of an off-centre crop is a little off |
 | `--no-hud` | Every picture shows only the 3D view: no HUD, map, prompts, menus or phone |
-| `--perf <seconds>` | Measures drawn frames at each stop |
+| `--perf <seconds>` | Measures drawn frames at each stop. `limit` in the line says what held them back: normally the display's rate and the game's 60 fps, so on a fast computer 16.7 ms before and after hides what a change costs |
+| `--uncapped` | With `--perf`: turns off the display's rate and the game's own limits, so a frame takes as long as its work and `limit` is `none`. An open menu, map or phone still holds the game to 30 fps: `limit` then says so, and the times are not the frames' own. Use it for every cost comparison on a real graphics card |
 | `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,top}`. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30, or 120 with `--seed`) |
 | `--seed <n>` | Same characters, positions, clock and draw counts on every run with the same options: use it for every before and after pair (see below) |
@@ -96,11 +98,13 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --only night --style painted      # som
 node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # any two commits, such as another pull request
 ```
 
-- The stops: `people` (seven outfits from close by), `street` (a car, a sign, houses), `yard` (a village yard
+- The stops: `people` (seven outfits from close by, someone with skis on the shoulder, someone with a snowboard and a backpack), `street` (a car, a sign, houses), `yard` (a village yard
   from above), `chairs` (a chairlift with hoods),
   `track` (snow, forest, the start of a ski track), `night` (the same people, lamp light, an owner who chases a thief),
   `sky` (the square under northern lights), `room` (a bar with guests), `low` (the street again, on low graphics) and `animals`
   (moose, reindeer, sled dog and fox, from the model gallery, not the game). Each stands for a fault that went live unseen.
+- A change to a file in an `interiors` folder or to a style's rooms adds four rooms from close by: `concert`, `club`, `kitchen` and
+  `counter` (from `rooms.html`, not the game; about 40 seconds more). `--only club` asks for one at any time.
 - Every row but `low` is on **high** graphics, what a computer with a graphics card gets; each heading says which. Low is switched on
   in the running game, as in Settings, so what the game leaves out only when it starts on low (Painted's lights under the eaves)
   still shows there.
@@ -251,7 +255,7 @@ differs is the change. The random numbers come from the seed and every frame is 
 
 One line of JSON per stop (per picture with several `--shot`): `stop`, `x`, `z`, `low`, `phone`, `cam` (the camera's real distance from the player
 in metres), `rig` (the distance asked for), `clock` (with `--seed`: the page's time in ms), `shot` (the path, with the `calls` and `triangles` of that picture) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
-`worstMs`, `calls` and `triangles` (medians per frame), `textures` and `geometries` (the renderer's counts).
+`worstMs`, `limit` (what held the frames back), `calls` and `triangles` (medians per frame), `textures` and `geometries` (the renderer's counts).
 On stderr, a run that spends over a minute on one step says which step, and how much memory the browser holds. In the cloud a
 run stops with an `error` that names the step and the memory when under 1.5 GB is left on the machine, instead of hanging or crashing the page.
 A last line `{"errors": …}` or `{"error": …}` and exit code 1 mean page errors or a failed step.
@@ -271,7 +275,7 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 | `L.setup.hold("beer", 5)` | A drink in the hand, with that many sips |
 | `L.setup.gun("rifle", true)` | Owns a loaded gun and draws it (`false` holsters); rifle, shotgun, flaregun, pistol |
 | `L.setup.coop("group_photo", 2)` | Joined co-op group with two fake players standing near (needs the online room; it relays the fake roster, so use a local worker only) |
-| `L.setup.row(5, 0.7)` | Seven villagers in a row that far ahead and that far apart, in fixed outfits and jacket colours, facing the player |
+| `L.setup.row(5, 0.7)` | Seven villagers in a row that far ahead and that far apart, in fixed outfits and jacket colours, facing the player. A third argument `true` adds one with skis on the shoulder and one with a snowboard beside them |
 | `L.setup.chaser(4, 1)` | The owner of stolen skis, arms up, about to run after the player |
 | `L.setup.remote(4, 0, "Testi")` | A fake second player `dist` m ahead and `side` m across; `clearRemotes()` removes them |
 | `L.setup.bear(30)`, `L.setup.moose(30)` | A bear or moose that far away (forest only; a reason string if nothing fits) |

@@ -108,10 +108,15 @@ ok(posed[0].x === -5 && posed[0].z === 6 && posed[0].yaw === 0.3 && posed[1] ===
 S.row(5, 0.7);
 S.row(6, 0.7);
 const drawn = [];
-for (const draw of extras) draw({ batch: { add: (x, y, z) => drawn.push([x, z]) } });
+for (const draw of extras) draw({ batch: { add: (x, y, z, _yaw, pose) => drawn.push([x, z, pose.skis === 2, pose.boardCarry]) } });
 const at = state.player;
 ok(drawn.length === 7 && drawn.every(([, z]) => Math.abs(at.z - 6 - z) < 1e-6), "row: a second one takes the place of the first");
 ok(Math.abs(drawn[3][0] - at.x) < 1e-6 && Math.abs(drawn[6][0] - drawn[0][0] - 4.2) < 1e-6, "row: centred ahead, evenly apart");
+ok(!drawn.some((d) => d[2] || d[3]), "row: nobody carries anything unless asked");
+drawn.length = 0;
+S.row(5, 0.7, true);
+for (const draw of extras) draw({ batch: { add: (x, y, z, _yaw, pose) => drawn.push([x, z, pose.skis === 2, pose.boardCarry]) } });
+ok(drawn.length === 9 && drawn[7][2] && drawn[8][3] && drawn[7][0] > drawn[6][0], "row: one with skis and one with a snowboard stand at its end when asked");
 ok(typeof S.chaser() === "string", "chaser: refused before there is a drive state");
 state.stats = {};
 state.drive = {};

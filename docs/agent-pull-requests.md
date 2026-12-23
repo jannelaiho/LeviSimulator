@@ -26,7 +26,7 @@ would meet in normal play; the rest may become issues, so that the rounds end.
 
 A change to how the world, its people or its things are drawn is pictured before the review, however small it seems:
 `node tests/e2e/look-pairs.mjs /tmp/pairs` from `game/`, about four minutes. It puts eight fixed places on high graphics, one on low and a row of animals in Painted and Comic
-strip side by side, before and after. Look at every row of both sheets, fix what changed without meaning to, and embed
+strip side by side, before and after; a change to rooms adds four of them from close by (40 seconds more). Look at every row of both sheets, fix what changed without meaning to, and embed
 both sheets under **Screenshots** (`tools/pr-assets.sh`). `tools/open-pr.sh` reminds you when the changed lines touch
 materials, colours, shaders, `art/` or `render/`; it cannot see a changed shape or place, so run it for those unasked.
 If the reminder is wrong, as for a pure speed change that draws nothing else, write why there are no sheets. After a review
@@ -82,9 +82,9 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 - Screenshots for anything visible, embedded in the summary: before and after for a visual change, and both sheets of
   `look-pairs.mjs` for a change to looks (above). Commit the
   images to the `pr-assets` branch under `pr/<branch>/` and link them with
-  `https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<file>?raw=true`, written as a Markdown image
+  `https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<name>-<hash>.png?raw=true`, written as a Markdown image
   (`![what it shows](url)`) so the pull request displays it. Run `tools/pr-assets.sh --confirm <branch> <file>`, which prints that image link for each file, to push
-  them; a file path (such as one under `/mnt/project-files`), a bare link or "attached to the thread" is not embedding.
+  them (the hash of the content keeps the pictures of a merged pull request when its branch name is used again); a file path (such as one under `/mnt/project-files`), a bare link or "attached to the thread" is not embedding.
   Never add them to the code branch.
 - Code you point to is a link that opens it: `https://github.com/<owner>/<repo>/blob/<full commit hash>/<path>#L10-L20`,
   with the function or file name as the link text. The same goes for review comments and issues.

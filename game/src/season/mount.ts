@@ -637,7 +637,7 @@ export class SeasonWx {
       ["Woollen socks. Itchy. Perfect.", 6, 0],
       ["A joulutorttu, still warm. The jam is lava.", 8, 0],
       ['A €10 note in a tiny envelope: "for glögi".', 5, 10],
-      ["A reflector shaped like a reindeer. Finnish law approves.", 6, 0],
+      ["A reflector shaped like a reindeer.", 6, 0],
       ["A pipari heart with your name on it. Spelt wrong.", 7, 0],
     ] as const;
     const g = gifts[Math.floor(hash01(e.key.length * 31 + Math.floor(this.time), 2) * gifts.length)];
@@ -744,7 +744,7 @@ export class SeasonWx {
       const key = "sun:" + Math.floor(now / 1440);
       if (this.sunT > 150 && !this.toldKey.has(key)) {
         this.toldKey.add(key);
-        s.events.push({ text: "☀️ A perfect goggle tan. In Lapland. In winter.", kind: "info" });
+        s.events.push({ text: "☀️ A perfect goggle tan. In winter.", kind: "info" });
         s.stats.fun += 4;
       }
     } else if (indoors) this.sunT = 0;

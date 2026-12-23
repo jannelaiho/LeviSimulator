@@ -141,7 +141,7 @@ function trafficLine(r: R, w: RadioWorld): string {
     return `Traffic: there have been ${w.deerHits === 1 ? "a reindeer collision" : `${w.deerHits} reindeer collisions`} today. The reindeer are fine and very offended.`;
   return pick(r, [
     "Traffic: a hire car is on its roof on the main road again. It is not the same one as yesterday. Probably.",
-    "Traffic: the road to Sirkka is slippery, as is every road, as is every surface in Lapland.",
+    "Traffic: the road to Sirkka is slippery. So is the car park. So is the bakery step.",
     `Traffic: ${w.groomers > 0 ? "groomers are working on the fell; " : ""}reindeer are on the road near the village. They have right of way, legally and spiritually.`,
     "Traffic: a tour bus is reversing somewhere. You'll hear it.",
   ]);
@@ -183,7 +183,7 @@ export const SURPRISE_NEWS: Record<string, [now: string, over: string]> = {
     "The reindeer herd has moved off the main road. Drivers may now unclench.",
   ],
   wallet: [
-    "A wallet has been dropped on the village main road. Its owner is patting every pocket in Lapland.",
+    "A wallet has been dropped on the village main road. Its owner is patting every pocket twice.",
     "The lost wallet business on the main road is over. Pockets may stand down.",
   ],
   injured: [
@@ -219,7 +219,7 @@ export const SURPRISE_NEWS: Record<string, [now: string, over: string]> = {
     "The search for the family on the fell has ended. The fell is giving no interviews.",
   ],
   celeb: [
-    "A celebrity has been sighted in the village. Please queue for selfies in an orderly Finnish manner.",
+    "A celebrity has been sighted in the village. Please form one queue for selfies.",
     "The celebrity has left the village streets, taking their sunglasses with them.",
   ],
   bolt: [
@@ -445,7 +445,7 @@ function adLines(it: Item, r: R, w: RadioWorld): Line[] {
       texts.push(
         ...turn(it, [
           ["Sauna this evening? Of course you are.", "Löyly, vihta, a swim in the avanto. Your heart will thank you, after it restarts."],
-          ["Cold? Tired? Slightly bent? There is a room for that and it is ninety degrees.", "The sauna. No phones, no shoes, no small talk."],
+          ["Cold? Tired? Slightly bent? There is a room for that and it is ninety degrees.", "The sauna. No phones, no shoes."],
         ]),
       );
       break;

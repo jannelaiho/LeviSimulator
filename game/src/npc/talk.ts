@@ -89,7 +89,7 @@ const LINES: Record<Role, string[]> = {
     "Don't follow that track. It is mine from yesterday.",
     "That? Fox track. Very straight. Foxes don't drink.",
     "We stop for coffee in two kilometres. Or one. Depends on the complaining.",
-    "Never trust a frozen puddle or a quiet Finn.",
+    "Never trust a frozen puddle.",
   ],
   snowshoer: [
     "My guide says it's 'just over the hill'. It's been three hills.",
@@ -107,10 +107,10 @@ const LINES: Record<Role, string[]> = {
   ],
   camper: [
     "Makkara? It's black on the outside either way.",
-    "This laavu has the best view in Lapland. Of the fire.",
+    "Best view on the fell. Of the fire.",
     "The kuukkeli will steal your sausage. It's tradition.",
     "Coffee from the fire. Strong enough to grow a beard.",
-    "Nobody talks for twenty minutes. That's the Finnish party.",
+    "Nobody has talked for twenty minutes. Good party.",
   ],
   lost: [
     "Is this the way to the village? Everything is a tree.",
@@ -127,7 +127,6 @@ const LINES: Record<Role, string[]> = {
   game: ["(You thank it, quietly, the way the hunters do.)", "(Still warm. The snow is very quiet.)", "(You crouch next to it. The forest waits.)"],
   moose: [
     "*chews a birch twig, slowly, at you*",
-    "The moose looks at you the way a Finn looks at small talk.",
     "*a low huff*",
     "The moose regards you from a great height and goes back to its willow.",
     "Hirvi says nothing. It has said nothing for nine thousand years.",
@@ -142,7 +141,7 @@ const LINES: Record<Role, string[]> = {
     "Poliisi. Just checking. Nice hat.",
     "Have you been drinking? …Everybody has. Carry on.",
     "One rule: don't make us run. Not in these boots.",
-    "Kittilä has the best putka in Lapland. Don't try it.",
+    "The putka in Kittilä has one blanket. Don't try it.",
   ],
   local: [
     "Moi!",
@@ -153,12 +152,10 @@ const LINES: Record<Role, string[]> = {
     "Sauna first, then talk.",
     "The sun? It comes back in January. Probably.",
     "Joo.",
-    "Mm. (This was a long conversation by Finnish standards.)",
     "Reindeer own this place, we just rent.",
     "Perkele, my car doesn't start. Again.",
     "Don't whistle at the northern lights. They take you.",
     "Kiitos, bye.",
-    "Personal space is two metres here.",
   ],
   tourist: [
     "Which way to the gondola? I've been walking for an hour.",
@@ -258,15 +255,10 @@ const AMBIENT = ["Moi!", "Kippis!", "Haha!", "Brrr…", "Joo joo.", "Perkele…"
 
 const MORE: Partial<Record<Role, string[]>> = {
   local: [
-    "We have two seasons. Winter, and the green winter.",
-    "Small talk? We had some in 1987. It was enough.",
     "My neighbour said 'hello' to me. I had to move house.",
-    "Sisu is when you walk to Kittilä. Twice.",
     "This is the city. The reindeer is the mayor.",
-    "Kaamos is not 'dark'. It is 'cosy'. For two months.",
     "My cousin opened a sauna inside his sauna. Business is good.",
     "Ten degrees warmer tomorrow. Barbecue weather.",
-    "You want Finnish happiness? Silence, coffee, and nobody visiting.",
   ],
   tourist: [
     "Kaamos Cola tastes like a forest at night. I love it?",
@@ -274,7 +266,7 @@ const MORE: Partial<Record<Role, string[]>> = {
     "The Husky Feelings™ huskies did not have feelings for me.",
     "I asked a local for the centre. He pointed at a kiosk.",
     "Everyone stands two metres apart at the bus stop. Is it a dance?",
-    "I said 'Moi' to a Finn and now I think we're married.",
+    "I said 'Moi' to a man at the bus stop. I think we're married.",
     "My GPS says 'continue straight for 140 km'. I have a ski pass for 3 days.",
   ],
   drunk: [
@@ -300,7 +292,7 @@ const MORE: Partial<Record<Role, string[]>> = {
     "Hullu Porsas closes at half past three. Not in my head.",
     "Next round is on Mikko. Mikko is in the snowbank.",
   ],
-  police: ["Show me your sisu. And your licence.", "We don't have a reindeer patrol. Yet."],
+  police: ["Your licence, please. No, that's a ski pass.", "We don't have a reindeer patrol. Yet."],
   bartender: ["Kaamos Cola or Pörriäinen mixer? Both taste like poor choices.", "Happy hour 15 to 18. After that, sadder, same price."],
 };
 for (const k of Object.keys(MORE) as Role[]) LINES[k].push(...MORE[k]!);
@@ -320,7 +312,7 @@ const POLAR_NIGHT: Partial<Record<Role, { half: number; line: string }>> = {
   skier: { half: 0, line: "Who needs sleep when the sun doesn't come up anyway?" },
 };
 
-const AMBIENT_MORE = ["Kippis kippis!", "Ihan sama.", "Noh.", "Jaaha.", "Voi ei!", "Kaamos!", "Sisu!", "Hyvä hyvä."];
+const AMBIENT_MORE = ["Kippis kippis!", "Ihan sama.", "Noh.", "Jaaha.", "Voi ei!", "Kaamos!", "Hyvä hyvä."];
 
 const SOUP_DAY: Partial<Record<Role, string[]>> = {
   local: ["Thursday. Soup at eleven, mustard argument at five past.", "I agree to nothing on a Thursday after lunch."],

@@ -64,7 +64,7 @@ const QUIET = [
 ];
 const ANGRY = ["That's protected! Put the gun DOWN.", "Perkele! Do you know what that costs?!", "We'll be calling that in.", "That's a crime with snow on it."];
 const SELFIE_KILL = [
-  "Frostagram: you with your %s. The Finnish uncles comment 'pieni' (small).",
+  "Frostagram: you with your %s. Three uncles comment 'pieni' (small).",
   "Frostagram: trophy shot with the %s. Someone's grandad approves. Not yours.",
   "Frostagram: you and the %s. A vegan cousin has unfollowed you.",
 ];
@@ -284,9 +284,7 @@ export class HuntGlue {
       audio.play("cheer", null, { gain: 0.35 });
     }
     this.say(
-      overkill
-        ? `A ${name}, with a hunting rifle. There's not a lot left to cook.`
-        : `A clean shot: one ${name}.${inHunt ? " The hunters nod. From Finns, that's a standing ovation." : ""}` + how,
+      overkill ? `A ${name}, with a hunting rifle. There's not a lot left to cook.` : `A clean shot: one ${name}.${inHunt ? " The hunters nod." : ""}` + how,
       "good",
       true,
     );

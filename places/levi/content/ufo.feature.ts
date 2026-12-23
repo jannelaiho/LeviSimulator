@@ -41,7 +41,7 @@ const CAPTIONS = [
   "Not a drone. Not a plane. Not a reindeer either.",
   "Over the fell at midnight. I had two beers, not six.",
   "Lights, hum, no landing fee. Typical.",
-  "Lapland has aliens and they too are queueing for the lift.",
+  "The aliens are here and they too are queueing for the lift.",
 ];
 
 const D = new THREE.Vector3();

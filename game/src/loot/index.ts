@@ -706,7 +706,7 @@ export class LootGlue {
 }
 
 const FOUND: Partial<Record<WeaponId, string>> = {
-  hockey: "A hockey stick. Finland's second language.",
+  hockey: "A hockey stick. Slightly chewed.",
   pan: "A cast-iron frying pan. Heavy, honest, unbreakable.",
   pike: "A frozen pike. It is rigid. It is furious.",
   log: "A birch log. Burns well, hits better.",

@@ -149,11 +149,7 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
     b.dignity = clamp(b.dignity - 3, 0, 100);
     toast(
       s,
-      pick(s, [
-        "Someone films it for the group chat.",
-        "Witnesses. Finnish ones, so nobody will ever mention it.",
-        "A family walks past. Nobody makes eye contact.",
-      ]),
+      pick(s, ["Someone films it for the group chat.", "Witnesses. Nobody will ever mention it.", "A family walks past. Nobody makes eye contact."]),
       "bad",
     );
   } else if (st.intox > 40 && rand(s) < 0.3) {

@@ -309,7 +309,7 @@ export const QUESTS: QuestDef[] = [
     id: "butt_slide",
     giver: "instructor",
     title: "Bum boarding 101",
-    pitch: `"Sit down on a slope (Shift+${SKIS_KEY}) and slide 200 metres on your butt. Every Finn learns this before walking."`,
+    pitch: `"Sit down on a slope (Shift+${SKIS_KEY}) and slide 200 metres on your butt."`,
     steps: [`Sit down on any slope (Shift+${SKIS_KEY}) and slide 200 m`],
     reward: { money: 20, fun: 15 },
     tick(r, c) {

@@ -315,11 +315,7 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
         f.roll = Math.atan2(Math.sin(f.roll), Math.cos(f.roll));
         f.pitch = Math.atan2(Math.sin(f.pitch), Math.cos(f.pitch));
         if (mine) {
-          toast(
-            s,
-            u < -0.7 ? "You hang upside down, very calm, very Finnish. E to crawl out." : "It comes to rest on its side. E to climb out through the window.",
-            "bad",
-          );
+          toast(s, u < -0.7 ? "You hang upside down, very calm. E to crawl out." : "It comes to rest on its side. E to climb out through the window.", "bad");
         }
       }
     }

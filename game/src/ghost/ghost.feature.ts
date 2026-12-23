@@ -141,6 +141,7 @@ function createStore(scores: Scores) {
     try {
       const r = await scores.link.call<GhostPutReply>("POST", "/ghost", { p: id, t: mine.time, r: packRun(mine), nick: scores.link.nick() }, { c: ch.id });
       // the server already holding a faster run, or refusing a malformed one, will not change by asking again, so both count as sent; a busy server does not
+      if (r?.status === 400) console.warn("[ghost] the server did not take this run:", r.error);
       if (r && (r.status === 200 || r.status === 400)) {
         sent[k] = mine.time;
         writeJson(SENT_KEY, sent);
@@ -219,6 +220,7 @@ interface Live {
   sample: number;
   locked: boolean;
   resultT: number;
+  resultOf: string;
   lastX: number;
   lastZ: number;
   lastS: number;
@@ -227,11 +229,16 @@ interface Live {
   versus: string;
 }
 
+// the time of the run just finished stays up, also when another piste starts right there
+const clearPlate = (k: Live): void => {
+  if (k.resultT <= 0) k.plate.hide();
+};
+
 const stop = (k: Live): void => {
   k.course = null;
   k.ghost = null;
   k.body.show(false);
-  k.plate.hide();
+  clearPlate(k);
 };
 
 const finish = (k: Live, c: Course, p: Skier): void => {
@@ -252,6 +259,7 @@ const finish = (k: Live, c: Course, p: Skier): void => {
           : `best ${fmtTime(best.time)}`;
   k.plate.set(`<b>${fmtTime(run.time)}</b><i>${c.name ? `${c.name} · ` : ""}${verdict}</i>`);
   k.resultT = RESULT_S;
+  k.resultOf = c.id;
   k.course = null;
   k.ghost = null;
   k.body.show(false);
@@ -262,7 +270,8 @@ const follow = (k: Live, c: Course): void => {
   k.ghost = k.store.ghostFor(c.id);
   k.versus = k.store.versusOf(c.id);
   k.body.show(!!k.ghost);
-  if (!k.ghost) k.plate.hide();
+  if (c.id === k.resultOf) k.resultT = 0;
+  if (!k.ghost) clearPlate(k);
 };
 
 const begin = (k: Live, p: Skier): void => {
@@ -278,7 +287,6 @@ const begin = (k: Live, p: Skier): void => {
   k.lastS = 0;
   k.rec.start();
   k.soupGained = soupSim.gained;
-  k.resultT = 0;
 };
 
 // false when the run ended and the rest of the frame is not wanted
@@ -303,7 +311,7 @@ const sampleRun = (k: Live, p: Skier): boolean => {
   if (k.off > OFF_S) return (void stop(k), false);
   if (k.hit.s > k.lastS) k.lastS = k.hit.s;
   if (k.lastS >= c.len - FINISH_R && k.hit.d < OFF_M) return (void finish(k, c, p), false);
-  if (k.ghost) {
+  if (k.ghost && k.resultT <= 0) {
     const behind = gap(k.ghost, k.t, k.lastS);
     k.plate.set(`<b class="${behind <= 0 ? "ahead" : ""}">${fmtGap(behind)}</b><i>${fmtTime(k.t)}</i>${k.versus}`);
   }
@@ -322,17 +330,18 @@ const onFrame = (k: Live, f: FrameInfo): void => {
   const dt = f.paused || !f.playing ? 0 : f.dt;
   if (f.state !== k.state) {
     k.state = f.state;
-    stop(k);
     k.resultT = 0;
+    stop(k);
   }
   // a live race and the run of the day have their own readout: no ghost alongside them
   if (k.ctx.maybe("race")?.busy() || k.ctx.maybe("dayrun")?.busy()) {
-    if (k.course || k.resultT > 0) stop(k);
+    const shown = k.course || k.resultT > 0;
     k.resultT = 0;
+    if (shown) stop(k);
     return;
   }
   const p = f.state.player;
-  if (k.resultT > 0 && (k.resultT -= dt) <= 0 && !k.course) k.plate.hide();
+  if (k.resultT > 0 && (k.resultT -= dt) <= 0 && !k.ghost) k.plate.hide();
   k.plate.el.classList.toggle("off", f.paused);
 
   if (!k.course) {
@@ -403,6 +412,7 @@ export default defineFeature("ghost", {
       sample: 0,
       locked: false,
       resultT: 0,
+      resultOf: "",
       lastX: 0,
       lastZ: 0,
       lastS: 0,

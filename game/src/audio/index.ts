@@ -113,8 +113,13 @@ export const ROTOR = 9;
 /** a sound further off than this many times its full-volume distance is under a thirtieth of its volume */
 const EARSHOT_REFS = 30;
 
+/** snow under skis and runners: a fast run is about as loud as a bar, not louder than everything */
+const SLIDE_LEVEL = 0.4;
+
 const BAND_SONG_S = 150;
 const BAND_STYLES = /^(bandrock|boogie|humppa|tango|schlager|metal)$/;
+/** brings the talk of a full bar to about 15 dB under its music */
+const ROOM_CHATTER = 4;
 const CHATTER: Partial<Record<VenueKind, number>> = {
   bar: 0.5,
   club: 0.35,
@@ -306,7 +311,11 @@ export class GameAudio {
     this.startBeds();
   }
 
+  /** Told of every named sound, also when the sound itself is off. */
+  heard: ((name: string, pos: Vec3Like | null | undefined, ref: number, pitch: number) => void) | null = null;
+
   play(name: string, pos?: Vec3Like | null, opts: PlayOpts = {}): boolean {
+    this.heard?.(name, pos, opts.ref ?? 5, opts.pitch ?? 1);
     const e = this.e;
     if (!e || !hasSfx(name)) return false;
     if (e.ctx.state !== "running" && !(e.ctx instanceof OfflineAudioContext)) return false;
@@ -340,6 +349,7 @@ export class GameAudio {
   /** Engines that are not traffic. The owner updates its entry in place and clears `active` when it stops. */
   readonly motors: MotorLike[] = [];
   private indoors = false;
+  private still = false;
 
   private analyser: AnalyserNode | null = null;
   private abuf: Float32Array<ArrayBuffer> | null = null;
@@ -419,11 +429,12 @@ export class GameAudio {
     const rushBP = e.filter("bandpass", 1400, 0.5, rushG);
     white.connect(e.filter("highpass", 600, 0.7, rushBP));
 
-    const hissG = g0(e.sfx);
+    const slide = e.gain(SLIDE_LEVEL, e.sfx);
+    const hissG = g0(slide);
     const hissBP = e.filter("bandpass", 1800, 0.6, e.filter("highpass", 350, 0.7, hissG));
     white.connect(hissBP);
 
-    const scrapeG = g0(e.sfx);
+    const scrapeG = g0(slide);
     const scrapeAM = e.gain(1, scrapeG);
     const scrapeBP = e.filter("bandpass", 2800, 2.5, scrapeAM);
     white.connect(scrapeBP);
@@ -434,7 +445,7 @@ export class GameAudio {
     lfo.connect(chatterDepth);
     lfo.start();
 
-    const powderG = g0(e.sfx);
+    const powderG = g0(slide);
     brown.connect(e.filter("lowpass", 800, 0.7, powderG));
 
     const trafficG = g0(e.amb);
@@ -671,6 +682,7 @@ export class GameAudio {
     const inside = p.mode === "inside" || !!state.interior;
     const mode = p.mode;
     this.indoors = inside;
+    this.still = !!info.paused;
 
     const blackFade = this.listenAndDuck(camera, info, state);
 
@@ -710,7 +722,7 @@ export class GameAudio {
 
     this.liftSounds(dt, state, lt);
 
-    this.trafficSounds(dt, state, info.npcs, info.paused);
+    this.trafficSounds(dt, state, info.paused ? undefined : info.npcs);
     this.ambientOneShots(dt, p, mode, inside, hour, night);
 
     this.lastMode = mode;
@@ -777,8 +789,10 @@ export class GameAudio {
     L.windBP.set(inside ? 250 : 380 + 500 * gust * (0.4 + fell) + (wg > 1.2 ? 300 * (wg - 1) * gust : 0));
     L.rumble.set(out * (0.04 + 0.08 * fell * gust));
     const skiRush = mode === "ski" && !p.butt;
-    const rushAmt = skiRush ? Math.pow(clamp01((spd - 4) / 21), 1.3) * 1.15 : Math.pow(clamp01((spd - 3) / 28), 1.5) + (onLift ? 0.06 + 0.1 * fell : 0);
-    L.rush.set(out * 0.32 * rushAmt);
+    const rushAmt = skiRush
+      ? Math.pow(clamp01((spd - 4) / 21), 1.3) * 1.15 * SLIDE_LEVEL
+      : Math.pow(clamp01((spd - 3) / 28), 1.5) + (onLift ? 0.06 + 0.1 * fell : 0);
+    L.rush.set(this.still ? 0 : out * 0.32 * rushAmt);
     L.rushF.set(skiRush ? 650 + spd * 85 : 900 + spd * 50);
     L.musicSend.set(inside ? 0.14 : 0.04);
     L.sfxSend.set(inside ? 0.12 : 0.05 + 0.06 * this.village);
@@ -1051,7 +1065,9 @@ export class GameAudio {
       scrapeF = 2800,
       chatter = 0,
       powder = 0;
-    if (skiing || kicksled) {
+    if (this.still) {
+      this.poleT = 0.2;
+    } else if (skiing || kicksled) {
       const spd = kicksled ? Math.abs(this.playerVehicle(s)?.speed ?? 0) : p.speed;
       const sN = clamp01(spd / 22);
       const turn = Math.abs(p.steer);
@@ -1120,6 +1136,7 @@ export class GameAudio {
   }
 
   private footstepSounds(dt: number, s: SimState, inside: boolean): void {
+    if (this.still) return;
     const p = s.player;
     const mode = p.mode;
     if (mode === "walk" || (inside && mode === "inside")) {
@@ -1328,7 +1345,7 @@ export class GameAudio {
     const kind = ins?.v.kind;
     e.setSpace(ins?.pal?.room ?? (kind === "sauna" ? "small" : "room"));
     const occ = kind ? (ins?.arena && gig ? 1 : occupancy(kind as InteriorKind, hour)) : 0.5;
-    L.crowd.set((CHATTER[kind ?? "hotel"] ?? 0.1) * (0.25 + occ) * 1.3);
+    L.crowd.set((CHATTER[kind ?? "hotel"] ?? 0.1) * (0.25 + occ) * ROOM_CHATTER);
     L.crowdLP.set(3600);
     setPos(L.crowdPan, m[0], m[1], m[2]);
     // sauna stove crackle, otherwise no fire
@@ -1346,21 +1363,21 @@ export class GameAudio {
       if (kind === "bar" || kind === "club" || kind === "restaurant") {
         if (r < 0.45)
           this.play("glass", pos, {
-            gain: 0.3,
+            gain: 0.7,
             ref: 3,
             variant: kind === "restaurant" ? 1 : 0,
           });
         else if (r < 0.7)
           this.play("laugh", pos, {
-            gain: 0.32,
+            gain: 0.75,
             ref: 3,
             pitch: rnd(0.8, 1.25),
           });
-        else if (r < 0.8 && kind === "bar" && occ > 0.5) this.play("kippis", pos, { gain: 0.28, ref: 3 });
-        else if (r < 0.9 && kind === "restaurant") this.play("cutlery", pos, { gain: 0.3, ref: 3 });
+        else if (r < 0.8 && kind === "bar" && occ > 0.5) this.play("kippis", pos, { gain: 0.6, ref: 3 });
+        else if (r < 0.9 && kind === "restaurant") this.play("cutlery", pos, { gain: 0.6, ref: 3 });
       } else if ((kind === "cafe" || kind === "hotel") && r < 0.5)
         this.play(r < 0.25 ? "cutlery" : "glass", pos, {
-          gain: 0.2,
+          gain: 0.4,
           pitch: 0.7,
           ref: 3,
           variant: 1,
@@ -1550,6 +1567,10 @@ export class GameAudio {
 
   private liftSounds(dt: number, s: SimState, lt: LiftType | undefined): void {
     const L = this.L;
+    if (this.still) {
+      L.mach.set(0);
+      return;
+    }
     const p = s.player;
     let best: Station | null = null,
       bd = 80 * 80;
@@ -1600,7 +1621,7 @@ export class GameAudio {
     }
   }
 
-  private trafficSounds(dt: number, s: SimState, npcs: unknown, paused = false): void {
+  private trafficSounds(dt: number, s: SimState, npcs: unknown): void {
     const L = this.L;
     const p = s.player;
     const lx = p.x,
@@ -1619,7 +1640,7 @@ export class GameAudio {
     const groomers = vs?.vehicles?.groomers;
     const police = vs?.vehicles?.police ?? null;
 
-    const own = p.mode === "drive" ? this.playerVehicle(s) : null;
+    const own = p.mode === "drive" && !this.still ? this.playerVehicle(s) : null;
     const want = this.want;
     const wd = this.wd;
     want[0] = want[1] = want[2] = null;
@@ -1658,7 +1679,7 @@ export class GameAudio {
     if (Array.isArray(list)) for (const v of list) consider(v);
     if (Array.isArray(groomers)) for (const v of groomers) if (!list || !list.includes(v)) consider(v);
     if (Array.isArray(vs?.vehicles?.props)) for (const v of vs.vehicles.props) consider(v);
-    if (!this.indoors && !paused) for (const v of this.motors) consider(v);
+    if (!this.indoors && !this.still) for (const v of this.motors) consider(v);
 
     for (let i = 0; i < 3; i++) {
       const slot = this.veh[i];

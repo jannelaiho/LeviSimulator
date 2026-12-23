@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { defineFeature } from "../features/context";
 import { TOUCH } from "../ui/device";
 import { actionHintRows } from "./actionRows";
@@ -121,7 +122,7 @@ export default defineFeature("controlHints", {
                 ? rideGuides[renderedMode as keyof typeof rideGuides]
                 : guides[renderedMode as HintMode];
         actions = "";
-        root.innerHTML = base;
+        root.innerHTML = keyText(base);
         rendered = renderedMode;
       }
       if (visible !== shown) {
@@ -130,7 +131,9 @@ export default defineFeature("controlHints", {
         shown = visible;
       }
     });
+    const forget = withKeyLayout(() => (rendered = null));
     ctx.onDispose(() => {
+      forget();
       root.remove();
       style.remove();
     });
@@ -141,7 +144,7 @@ export default defineFeature("controlHints", {
         const next = actionGuide(eHtml, qHtml);
         if (next.html !== actions) {
           actions = next.html;
-          root.innerHTML = base + actions;
+          root.innerHTML = keyText(base + actions);
         }
         return { e: next.e, q: next.q };
       },

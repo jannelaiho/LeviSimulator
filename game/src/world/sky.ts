@@ -1,6 +1,6 @@
 // Polar-night sky: gradient dome with moon, stars, aurora, lights and fog.
 import * as THREE from "three";
-import { type ArtSkyFrame, artMaterial, artOnSky, artPaintSky, artValue } from "../art/hooks";
+import { type ArtSkyFrame, artMaterial, artOnSky, artValue } from "../art/hooks";
 import { rng } from "./util";
 import { makeSkylineTexture, SKYLINE_GLSL, skylineSlope } from "./skyline";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
@@ -110,27 +110,6 @@ const CLOUD_LIT_SUN = new THREE.Color("#fff4e4");
 const CLOUD_LIT_GREY = new THREE.Color("#8c94a4");
 
 const AURORA_LIGHT = { color: new THREE.Color("#5dffa0"), amount: 0.18 };
-const SKY_PALETTE = {
-  NIGHT,
-  TWILIGHT,
-  POLAR_NOON,
-  SUNNY,
-  LOW_SUN,
-  OVERCAST,
-  DAY_CLOUD,
-  MID_NIGHT,
-  MID_TWI,
-  GLOW_AM,
-  GLOW_PM,
-  GLOW_DUSK,
-  CLOUD_LIT_NIGHT,
-  CLOUD_LIT_TWI,
-  CLOUD_LIT_SUN,
-  CLOUD_LIT_GREY,
-  AURORA_LIGHT,
-};
-export type SkyPalette = typeof SKY_PALETTE;
-artPaintSky(SKY_PALETTE);
 
 export class Sky {
   readonly group = new THREE.Group();
@@ -152,6 +131,7 @@ export class Sky {
   private readonly artSky: ArtSkyFrame;
   twilight = 0;
   sunUp = 0;
+  sunDeg = 0;
   private wisps = 1;
   private inSun = 1;
 
@@ -328,7 +308,6 @@ export class Sky {
       depthWrite: false,
       fog: false,
     });
-    artMaterial("stars", this.starMat);
     const stars = new THREE.Points(sg, this.starMat);
     stars.frustumCulled = false;
     stars.renderOrder = -999;
@@ -372,6 +351,7 @@ export class Sky {
     // Twilight is the sun between 13 and 3 degrees below the horizon, whatever the season's day length.
     const dh0 = ((((h - (weather.sunNoon ?? 12) + 12) % 24) + 24) % 24) - 12;
     const sunDeg = sunAltAz(place.latitude, weather.sunElev ?? -0.03, dh0, _pos).alt / DEG;
+    this.sunDeg = sunDeg;
     const t = twilightOf(sunDeg);
     this.twilight = t;
     const noon0 = t * (1 - THREE.MathUtils.smoothstep(Math.abs(dh0), 1, 3)) * (1 - 0.4 * weather.cloud);

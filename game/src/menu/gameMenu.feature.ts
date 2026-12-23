@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { defineFeature } from "../features/context";
 import { MENU } from "./names";
 
@@ -60,7 +61,7 @@ export default defineFeature("gameMenu", {
       b.append(e.label);
       if (e.hint) {
         const k = document.createElement("kbd");
-        k.textContent = e.hint;
+        ctx.onDispose(withKeyLayout(() => (k.textContent = keyText(e.hint))));
         b.append(k);
       }
       b.addEventListener("click", () => {
@@ -121,7 +122,9 @@ export default defineFeature("gameMenu", {
 
     // the browser drops the mouse capture when the window loses focus too, and that must not open the menu
     let blurAt = -Infinity;
-    addEventListener("blur", () => (blurAt = performance.now()));
+    addEventListener("blur", () => {
+      if (!ctx.controls.lettingGo) blurAt = performance.now();
+    });
 
     // Chrome spends the first Esc on freeing the mouse and never sends the key, so the game plays it back
     document.addEventListener("pointerlockchange", () => {

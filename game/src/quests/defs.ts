@@ -282,7 +282,7 @@ export const QUESTS: QuestDef[] = [
   {
     id: "black_run",
     giver: "instructor",
-    title: "Black diamond, white knuckles",
+    title: "Black run, white knuckles",
     pitch:
       '"You ski like a fridge on ice. Prove me wrong: 400 metres on a black run, no crashing. The black ones are on the far side of the fell, check the map."',
     steps: ["Ski 400 m on a black piste without crashing"],

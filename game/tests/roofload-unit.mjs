@@ -373,6 +373,7 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
 }
 const FAR_DAY = 30_000;
 {
+  let slept = 0;
   let work = null,
     frame = null,
     heard = null;
@@ -395,7 +396,7 @@ const FAR_DAY = 30_000;
     world: { ...world, isOnRoad: () => false, roofs: town.roofInfo, doors: town.doors, roofMaterial: new M.THREE.MeshLambertMaterial(), shapeRoof() {} },
     scene: new M.THREE.Scene(),
     get: (k) => (k === "net" ? net : { plan }),
-    maybe: (k) => (k === "daily" ? { now: () => (FAR_DAY + 0.5) * 86_400_000 } : undefined),
+    maybe: (k) => (k === "daily" ? { now: () => (FAR_DAY + 0.5 + slept) * 86_400_000 } : undefined),
     state: () => s,
     push: (c) => {
       cmds.push(c.cmd);
@@ -506,13 +507,69 @@ const FAR_DAY = 30_000;
     M.seasonFrame(Date.parse(iso), 1);
     run(11);
   };
-  turn("2027-07-15T12:00:00Z");
+  turn("2027-05-25T12:00:00Z");
   ok(
     inWinter > 0 && boards() === 0 && work.sites.every((q) => q.ages.every((a) => a === 0)),
     `without snow the ${inWinter} boards are gone and the roofs are clear`,
   );
   turn("2027-01-15T12:00:00Z");
   ok(boards() === inWinter, "and they are back with the winter");
+
+  const later = work.sites[3];
+  const today = work.day;
+  const fell = Array(24).fill(0);
+  fell[0] = 80;
+  fell[1] = 250;
+  const roster = (day, over = {}) => {
+    const r = { roof: 3, door: 1, fell, ...over };
+    const half = (from) =>
+      r.fell
+        .slice(from, from + 12)
+        .map((n) => n.toString(36).padStart(2, "0"))
+        .join("");
+    return [r.roof, day, r.door, half(0), half(12)];
+  };
+  const before = { sent: sent.length, cmds: cmds.length };
+  const bad = [
+    ["x", today, 1, "", ""],
+    roster(today).slice(0, 4),
+    roster(today, { roof: 32 }),
+    roster(today, { fell: Array(24).fill(251) }),
+    roster(today - 3),
+  ];
+  heard("b", "", "roster", roster(today));
+  for (const b of bad) heard(-1, "", "roster", b);
+  run(0.2);
+  ok(cmds.length === before.cmds, "another player, a broken message and an old day clear no roof");
+  Object.assign(p, { x: later.roof.x + later.roof.reach + 5, z: later.roof.z });
+  heard(-1, "", "roster", roster(today));
+  frame({ playing: false, paused: false, dt: 1 / 20, state: s });
+  ok(cmds.length === before.cmds, "what the room tells waits for the game to run");
+  run(0.2);
+  const rec = s.roofload[later.roof.key];
+  ok(
+    rec.days[0] === today && rec.days[1] === today && !rec.days[2] && rec.door === today && rec.owed === 0,
+    "who joins later has the parts and the door cleared today, unpaid",
+  );
+  ok(
+    later.depths[0] === 0 && later.fell[0] === 0.8 && later.fell[1] === 2.5 && !work.slabs.falling(later.roof) && sent.length === before.sent,
+    "the roof is bare and the heap lies below at once, with nothing sliding and nothing told again",
+  );
+  const known = cmds.length;
+  heard(-1, "", "roster", roster(today));
+  heard(-1, "", "roster", roster(today - 1));
+  run(0.2);
+  ok(cmds.length === known && rec.door === today, "heard again after a reconnect, or from yesterday, it changes nothing");
+  const other = work.sites[5];
+  heard(-1, "", "roster", roster(today - 1, { roof: 5, door: 0 }));
+  run(0.2);
+  ok(s.roofload[other.roof.key].days[0] === today - 1, "what was cleared just before midnight counts for that day");
+  slept = 3;
+  heard(-1, "", "roster", roster(today + 3, { roof: 5, door: 0 }));
+  run(0.2);
+  ok(s.roofload[other.roof.key].days[0] === today + 3, "a device that slept for days takes the news of the day it wakes on");
+  slept = 0;
+  work.setDayShift(work.dayShift);
 
   const [, , torn] = ids;
   const all = work;

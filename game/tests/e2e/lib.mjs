@@ -76,7 +76,10 @@ const drawView = ({ at, offset, fov }) => {
   }
   window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
   window.__gfx.render(indoors ? L.interiors.scene : L.scene, camera, !indoors);
-  return window.__gfx.renderer.domElement.toDataURL("image/png");
+  const room = indoors && L.interiors.layout(L.state.interior.id).rooms.find((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
+  const { x: cx, y: cy, z: cz } = camera.position;
+  const outside = indoors && !(room && cx > room.x0 && cx < room.x1 && cz > room.z0 && cz < room.z1 && cy > 0 && (room.outdoor || cy < room.h));
+  return { url: window.__gfx.renderer.domElement.toDataURL("image/png"), outside };
 };
 /** The first close-up of a page compiles shaders for about half a minute on software WebGL and the page sends nothing meanwhile: call this before the players do anything together. */
 export async function warmCloseUps(page) {
@@ -84,14 +87,16 @@ export async function warmCloseUps(page) {
 }
 /**
  * Saves a picture of the point `at` ({ x, z, y? }, the floor or ground without y; the player at their height when null) from each camera offset in `views` ({ name: [dx, dy, dz] }),
- * without moving the game camera. Returns { name: file }.
+ * without moving the game camera. Returns { name: file }, and `outside` with the names of the views whose camera stands outside the room of the point.
  */
 export async function closeUps(page, label, at, views, { fov = 45 } = {}) {
+  if ("outside" in views) throw new Error("closeUps: a view cannot be called outside, the result uses that name");
   const files = {};
   // one page call per view, so the page can answer the server between two pictures
   for (const [name, offset] of Object.entries(views)) {
     const file = shotFile(`${label}-${name}`);
-    const url = await page.evaluate(drawView, { at, offset, fov });
+    const { url, outside } = await page.evaluate(drawView, { at, offset, fov });
+    if (outside) (files.outside ??= []).push(name);
     fs.writeFileSync(file, url.slice(url.indexOf(",") + 1), "base64");
     files[name] = file;
   }
@@ -212,21 +217,18 @@ const stalled = async (page, t0, seconds) => {
 /** until() with its limit in sim time; the wall-clock limit is only a backstop and throws. */
 export const untilSim = async (page, fn, arg, seconds) => {
   const t0 = await page.evaluate(() => window.__levi.simClock.ticks);
-  const r = await until(
-    page,
-    ({ src, arg, t0, n }) => {
+  // Put together here, not in the page: the page's content security policy allows no eval.
+  const poll = new Function(`return ({ arg, t0, n }) => {
       let v;
       try {
-        v = new Function(`return (${src})`)()(arg);
+        v = (${fn})(arg);
       } catch (e) {
         return { err: String(e?.stack ?? e) };
       }
       if (v) return { v };
       return (window.__levi.simClock.ticks - t0) * window.__levi.simClock.dt > n ? { v: null } : false;
-    },
-    { src: fn.toString(), arg, t0, n: seconds },
-    5000 + seconds * 2000,
-  );
+    }`)();
+  const r = await until(page, poll, { arg, t0, n: seconds }, 5000 + seconds * 2000);
   if (!r) throw new Error(await stalled(page, t0, seconds));
   if (r.err) throw new Error(`untilSim: the condition threw in the page: ${r.err}`);
   return r.v;
@@ -348,7 +350,8 @@ export async function startNew(page) {
 }
 export const hudLive = () => {
   const c = document.querySelector(".hud-clock");
-  return !!c?.textContent && c.offsetParent !== null && !!window.__levi?.state?.player;
+  const plate = document.querySelector(".hud-tl"); // phones fold the clock away, not the plate it is on
+  return !!c?.textContent && plate.offsetParent !== null && !!window.__levi?.state?.player;
 };
 export async function skipIntro(page, { timeoutMs = 45000 * SLACK, synthetic = false } = {}) {
   const t0 = Date.now();

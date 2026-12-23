@@ -1,7 +1,7 @@
 import { defSfx, sfxBurst as burst, sfxTone as tone } from "../audio/sfx";
 import { rnd } from "../audio/engine";
 
-defSfx("fwBoom", 9, 3.2, (e, t, out, g, p, v) => {
+defSfx("fwBoom", 6, 1.8, (e, t, out, g, p, v) => {
   const big = 0.7 + 0.3 * v;
   tone(e, t, out, "sine", 62 * p, 0.95 * g * big, 0.004, 0.55, 28);
   burst(e, t, out, "lowpass", 900 * p, 0.6, 0.75 * g * big, 0.003, 0.18, true);
@@ -18,11 +18,20 @@ defSfx("fwLaunch", 3, 0.8, (e, t, out, g, p) => {
   burst(e, t + 0.03, out, "bandpass", 2400 * p, 1.2, 0.08 * g, 0.01, 0.5);
 });
 
-defSfx("fwCrackle", 24, 2.2, (e, t, out, g, p) => {
-  const n = 22;
-  for (let i = 0; i < n; i++) {
-    const dt = rnd(0, 1.8) * (0.4 + 0.6 * (i / n));
-    burst(e, t + dt, out, "bandpass", rnd(1500, 4200) * p, rnd(2, 5), rnd(0.08, 0.22) * g, 0.001, rnd(0.008, 0.025));
+defSfx("fwCrackle", 3, 2.0, (e, t, out, g, p) => {
+  for (const [f, at] of [
+    [1800, 0],
+    [2700, 0.07],
+    [3900, 0.14],
+  ]) {
+    const pops = e.gain(0, out);
+    pops.gain.setValueAtTime(0.0001, t);
+    for (let i = 0; i < 8; i++) {
+      const s = t + at + i * 0.21 + rnd(0, 0.15);
+      pops.gain.setValueAtTime(rnd(0.3, 0.85) * g, s);
+      pops.gain.exponentialRampToValueAtTime(0.0001, s + rnd(0.015, 0.05));
+    }
+    e.noise(t, 1.9, e.filter("bandpass", f * p, 3, pops));
   }
 });
 

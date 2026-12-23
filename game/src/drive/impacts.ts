@@ -927,7 +927,7 @@ export class Impacts {
       fz = -Math.cos(v.yaw);
     for (const [id, r] of net.remotes.map) {
       const c = r.cur;
-      if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
+      if (r.muted || !r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
       const dx = c.x - v.x,
         dz = c.z - v.z;
       const along = dx * fx + dz * fz,
@@ -1090,7 +1090,7 @@ export class Impacts {
       wid = 0.75 * rb.ds;
     for (const [id, r] of net.remotes.map) {
       const c = r.cur;
-      if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
+      if (r.muted || !r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
       if (c.mode === "walk" && mountFromWire(c.vcol)) continue;
       const dx = c.x - rb.x,
         dz = c.z - rb.z;
@@ -1259,7 +1259,7 @@ export class Impacts {
     if (!net || spd < 0.8) return;
     for (const [id, r] of net.remotes.map) {
       const c = r.cur;
-      if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
+      if (r.muted || !r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
       if (Math.hypot(c.x - p.x, c.z - p.z) > 0.95) continue;
       if (ridesTogether(net.remotes.map, net.selfId, net.sledHost?.() ?? -1, net.towDriver?.() ?? -1, id)) continue;
       const last = this.remoteHitT.get(id);

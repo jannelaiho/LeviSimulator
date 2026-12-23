@@ -1,5 +1,6 @@
 import type { NpcSystem } from "../npc";
 import type { Net } from "../net";
+import { senderAway } from "../net/heard";
 import type { SimState } from "../sim";
 import type { WxSample } from "../npc/sitSchedule";
 import { worldNow } from "../weather/runtime";
@@ -10,6 +11,8 @@ import { WORLD_EPOCH_MIN, worldMinutes } from "../net/worldClock";
 import { TIME_SCALE } from "../sim/state";
 
 const QID = "npcsit";
+/** a rifle reaches 200 m */
+const DISTURB_M = 300;
 
 export function initNpcSitSync(o: { npcs: NpcSystem; net: Net; getState: () => SimState }): void {
   const sit = o.npcs.sitters;
@@ -55,6 +58,6 @@ export function initNpcSitSync(o: { npcs: NpcSystem; net: Net; getState: () => S
 
   o.net.listenQuest(QID, (id, _nick, op, data) => {
     if (id === o.net.selfId || op !== "mark" || !Array.isArray(data)) return;
-    sit.onRemote(data);
+    sit.onRemote(data, (x, z) => senderAway(o.net.remotes.map, id, x, z, DISTURB_M));
   });
 }

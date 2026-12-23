@@ -1,7 +1,8 @@
 // Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
 import * as THREE from "three";
-import { type ArtBend, artMaterial, artModel } from "../art/hooks";
+import { type ArtBend, artMaterial, artModel, artValue } from "../art/hooks";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
+import { KeepClear } from "./keepClear";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
@@ -55,6 +56,8 @@ const APRON_LEAN: [number, number][] = [
   [0.45, 0.32],
   [1, -0.08],
 ];
+const LAMP_ON = new THREE.Color("#ffd9a0");
+const LAMP_OFF = new THREE.Color("#8f9396");
 const APRON_COARSE = TOUCH || LOW_END;
 
 function snowPillow(w: number, d: number, h: number, x: number, y: number, z: number): { geo: THREE.BufferGeometry; color: THREE.Color }[] {
@@ -291,9 +294,9 @@ function protos() {
         { geo: box(0.05, 0.05, 0.12, 0.38, 1.0, 0.14), color: c("#c8b070") },
       ]),
     porch: new Proto([
-      { geo: box(2.4, 0.3, 1.7, 0, 0.0, 0.85), color: c("#4a3626") },
+      { geo: box(2.4, 0.8, 1.7, 0, -0.25, 0.85), color: c("#4a3626") },
       ...snowPillow(2.42, 1.72, 0.18, 0, 0.15, 0.85),
-      { geo: box(2.0, 0.18, 0.4, 0, -0.05, 1.9), color: c("#4a3626") },
+      { geo: box(2.0, 0.6, 0.4, 0, -0.26, 1.9), color: c("#4a3626") },
     ]),
     canopy: new Proto([
       { geo: box(2.8, 0.14, 1.8, 0, 2.75, 0.9), color: c("#3a2a1e") },
@@ -363,6 +366,38 @@ interface DetailChunk {
 
 const TRIM_CHUNK = 120;
 const CHIMNEY_SUNK_M = 0.4;
+
+const CARRIAGEWAYS: ReadonlySet<string> = new Set(["main", "street", "service"]);
+const LAMP_MOVES_M = [0, 4, -4, 8, -8, 12, -12, 16, -16];
+const LAMP_APART_M = 8;
+
+function lampSpot(
+  q: WorldQueries,
+  keep: KeepClear,
+  lamps: readonly number[],
+  self: number,
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+  off: number,
+): { x: number; z: number; side: 1 | -1 } {
+  const offRoad = (lx: number, lz: number) => (q.nearestRoad(lx, lz, -1, CARRIAGEWAYS)?.edge ?? 1) >= 0.3;
+  const alone = (lx: number, lz: number) => {
+    for (let i = 0; i < lamps.length; i += 2) if (i !== self && Math.hypot(lamps[i] - lx, lamps[i + 1] - lz) < LAMP_APART_M) return false;
+    return true;
+  };
+  const dealt = { x: x - dz * off, z: z + dx * off, side: 1 as const };
+  if (offRoad(dealt.x, dealt.z)) return dealt;
+  for (const along of LAMP_MOVES_M)
+    for (const out of [off, off + 2.5])
+      for (const side of [1, -1] as const) {
+        const lx = x + dx * along - dz * out * side,
+          lz = z + dz * along + dx * out * side;
+        if (offRoad(lx, lz) && !q.nearBuilding(lx, lz, 1.5) && !keep.hit(lx, lz, 0.3) && alone(lx, lz)) return { x: lx, z: lz, side };
+      }
+  return dealt;
+}
 
 interface EdgeFrame {
   ax: number;
@@ -552,6 +587,7 @@ export class Town {
   readonly roofMat: THREE.MeshLambertMaterial;
   readonly detailMat: THREE.MeshLambertMaterial;
   readonly lampHeadMat: THREE.MeshBasicMaterial;
+  private readonly lampHaloMat: THREE.PointsMaterial;
   lampCount = 0;
   readonly doors: DoorInfo[] = [];
   readonly venueFronts: VenueFront[] = [];
@@ -559,6 +595,8 @@ export class Town {
   readonly eaves: number[][] = [];
   lampMeshes: { poles: THREE.InstancedMesh; heads: THREE.InstancedMesh; halo: THREE.Points | null; yaw: number[] } | null = null;
   readonly lamps: number[] = [];
+  /** Where the lamps stood before any was moved off a road; numbered things are placed around these, so their ids stay. */
+  readonly dealtLamps: number[] = [];
   readonly roofInfo = new Map<string, RoofInfo>();
   readonly windows = new Map<string, number[]>();
   private details: DetailChunk[] = [];
@@ -679,6 +717,7 @@ export class Town {
 
     const lampPos: number[] = [];
     const lampDir: number[] = [];
+    const lampRoad: number[] = [];
     for (const road of f.roads) {
       if (road.kind !== "main" && road.kind !== "street") continue;
       walkPolyline(road.points, 32, 8 + r() * 10, (x, z, dx, dz) => {
@@ -686,10 +725,20 @@ export class Town {
         const lx = x - dz * side,
           lz = z + dx * side;
         if (q.nearBuilding(lx, lz, 1.5)) return;
-        lampPos.push(lx, hf.heightAt(lx, lz), lz);
-        lampDir.push(dz, -dx);
+        this.dealtLamps.push(lx, lz);
         this.lamps.push(lx, lz);
+        lampRoad.push(x, z, dx, dz, side);
       });
+    }
+    const keep = new KeepClear();
+    keep.doors(this.doors, f.venues);
+    for (let i = 0; i < this.lamps.length / 2; i++) {
+      const [x, z, dx, dz, off] = lampRoad.slice(i * 5, i * 5 + 5);
+      const at = lampSpot(q, keep, this.lamps, i * 2, x, z, dx, dz, off);
+      this.lamps[i * 2] = at.x;
+      this.lamps[i * 2 + 1] = at.z;
+      lampPos.push(at.x, hf.heightAt(at.x, at.z), at.z);
+      lampDir.push(dz * at.side, -dx * at.side);
     }
     const n = lampPos.length / 3;
     this.lampCount = n;
@@ -698,7 +747,7 @@ export class Town {
     const poleMerged = mergeSimple([poleGeo, armGeo]);
     const headGeo = new THREE.BoxGeometry(0.32, 0.08, 0.62).translate(0, 6.33, 0.95);
     const poles = new THREE.InstancedMesh(poleMerged, new THREE.MeshLambertMaterial({ color: "#3b4048" }), n);
-    this.lampHeadMat = new THREE.MeshBasicMaterial({ color: "#ffd9a0", toneMapped: false });
+    this.lampHeadMat = new THREE.MeshBasicMaterial({ color: LAMP_ON, toneMapped: false });
     const heads = new THREE.InstancedMesh(headGeo, this.lampHeadMat, n);
     const m = new THREE.Matrix4();
     const halo: number[] = [];
@@ -723,10 +772,12 @@ export class Town {
     poles.computeBoundingSphere();
     heads.computeBoundingSphere();
     const lampHalo = haloPoints(halo, "#ffcf8a", 3.4);
+    this.lampHaloMat = lampHalo.material as THREE.PointsMaterial;
     this.group.add(poles, heads, lampHalo);
     this.lampMeshes = { poles, heads, halo: lampHalo, yaw: lampYaw };
 
     const signHalo: number[] = [];
+    const warmth = artValue("signLightWarmth", 0.5);
     const venueSigns: VenueSignPlacement[] = [];
     for (const v of f.venues) {
       let dx = v.door[0] - v.x,
@@ -738,7 +789,7 @@ export class Town {
         gz = v.door[1] + dz * 0.4;
       const gy = hf.heightAt(v.door[0], v.door[1]);
       venueSigns.push({ venue: v, x: gx, y: gy + 3.8, z: gz, yaw: Math.atan2(dx, dz) });
-      const c = new THREE.Color(SIGN_COLORS[v.kind] ?? "#ffffff").lerp(warm, 0.5);
+      const c = new THREE.Color(SIGN_COLORS[v.kind] ?? "#ffffff").lerp(warm, warmth);
       lights.push({
         x: gx + dx * 1.5,
         y: gy + 3,
@@ -923,7 +974,7 @@ export class Town {
     if (coreAll && !lm) col.copy(LK.coreColor(bd.id));
     else if (!lm) col.set(wallColorFor(bd.id, bd.kind, bd.logs ?? bd.kind === "cabin") ?? col);
     col.multiplyScalar(0.92 + r() * 0.16);
-    const color = BUILDING_ART.wallColor?.(bd.id, col) ?? col.clone();
+    const color = col.clone();
     const top = ground + height;
     const banded = coreAll || lm === "levintori" || lm === "oldpals";
     if (!banded) addWalls(walls, pts, low - 0.5, top, ground, color);
@@ -1203,7 +1254,6 @@ export class Town {
   ): void {
     const r = t.r;
     const kind = bd.kind;
-    const st = this.cur;
     const { trimC, sillC, plinthC, cornerCL, beltC, logSide, logGrain } = this.facadeColours(bd, color, r);
     const belt = (kind === "apartments" || kind === "hotel" || kind === "commercial") && bd.levels >= 2;
 
@@ -1239,8 +1289,7 @@ export class Town {
             [doorS + doorW, ext1],
           ]
         : [[ext0, ext1]];
-      for (const [s0, s1] of plinthSegs)
-        if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false, Number.POSITIVE_INFINITY);
+      for (const [s0, s1] of plinthSegs) if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false);
 
       if (cornerCL && len > 1) {
         const w = kind === "house" ? 0.2 : 0.32,
@@ -1280,8 +1329,6 @@ export class Town {
         }
       }
 
-      if (BUILDING_ART.trinkets && st?.core.has(i) && len > 1.5)
-        this.facadeSpecks(st.r, t, Fn, F, u0, len, ground, plinthTop, doorY, doorS, doorW, isDoor, store);
       if (kind === "industrial") continue;
       this.facadeWindows(bd, hf, t, Fn, F, i, u0, len, ground, top, doorY, doorS, doorW, isDoor, store, trimC, sillC, ex.glaze);
     }
@@ -1345,43 +1392,10 @@ export class Town {
       plinthC.copy(LK.LOOK.stone);
     }
     if (bd.landmark === "hulluporo") beltC.set("#8e2a22");
-    if (BUILDING_ART.trimColor) for (const c of [trimC, sillC, beltC]) c.copy(BUILDING_ART.trimColor(color));
     const cornerCL = st?.coreAll || bd.landmark === "oldpals" ? LK.LOOK.white : cornerC;
     const logSide = color.clone().multiplyScalar(1.05);
     const logGrain = color.clone().lerp(new THREE.Color("#c9a06a"), 0.55);
     return { trimC, sillC, plinthC, cornerCL, beltC, logSide, logGrain };
-  }
-
-  private facadeSpecks(
-    sr: () => number,
-    t: TrimCtx,
-    Fn: MeshBuilder,
-    F: WallFrame,
-    u0: number,
-    len: number,
-    ground: number,
-    plinthTop: number,
-    doorY: number,
-    doorS: number,
-    doorW: number,
-    isDoor: boolean,
-    store: boolean,
-  ): void {
-    const rects: number[] = [];
-    for (let k = 0; k * CELL_M < len; k++) {
-      const rc = t.rects[(((u0 + k) % ATLAS) + ATLAS) % ATLAS];
-      for (let j = 0; j < rc.length; j += 4) rects.push(k * CELL_M + rc[j], k * CELL_M + rc[j + 1], ground + rc[j + 2], ground + rc[j + 3]);
-    }
-    const nS = Math.min(60, Math.round(len * 1.6));
-    for (let k = 0; k < nS; k++) {
-      const s = 0.3 + sr() * (len - 0.6),
-        y = plinthTop + 0.15 + sr() * (2.55 - 0.15);
-      let hit = isDoor && Math.abs(s - doorS) < doorW + 0.3 && y < doorY + 2.6;
-      if (store && Math.abs(s - doorS) < 8.6) hit = hit || y < doorY + 2.9;
-      for (let j = 0; j < rects.length && !hit; j += 4)
-        if (s > rects[j] - 0.25 && s < rects[j + 1] + 0.25 && y > rects[j + 2] - 0.25 && y < rects[j + 3] + 0.25) hit = true;
-      if (!hit) LK.speck(Fn, F, s, y, 0.11 + sr() * 0.09, sr);
-    }
   }
 
   private facadeWindows(
@@ -1613,7 +1627,9 @@ export class Town {
     glow.add(g.x + g.nx * 3, g.z + g.nz * 3, 7, 0.4);
   }
 
-  setNight(n: number): void {
+  setNight(n: number, streetLamps: number): void {
+    this.lampHeadMat.color.copy(LAMP_OFF).lerp(LAMP_ON, streetLamps);
+    this.lampHaloMat.opacity = streetLamps;
     this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = 0.8 + 1.0 * n;
     this.wallMat.color.setScalar(1.15 + 0.75 * n);
     this.logMat.color.setScalar(1.25 + 0.9 * n);

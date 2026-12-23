@@ -1,3 +1,5 @@
+import { prefs } from "./prefs";
+
 export interface Sub {
   el: HTMLDivElement;
   key: string;
@@ -52,6 +54,7 @@ class Strip {
   private prompt: HTMLElement | null = null;
   private photo: HTMLElement | null = null;
   private placedAt = -1e9;
+  private alone = false;
 
   private mount(): HTMLDivElement {
     if (this.root) return this.root;
@@ -68,7 +71,14 @@ class Strip {
     return NAME_COLORS[hash(who) % NAME_COLORS.length];
   }
 
-  offer(text: string, who: string | undefined, prio: number, seconds: number): Sub | null {
+  /** While a film plays only its own lines show (`offer` with `film`). */
+  solo(on: boolean): void {
+    this.alone = on;
+    if (on) for (const s of [...this.live]) this.drop(s);
+  }
+
+  offer(text: string, who: string | undefined, prio: number, seconds: number, film = false): Sub | null {
+    if (!film && (this.alone || prefs.subtitles === "off")) return null;
     const now = performance.now() / 1000;
     const key = (who ?? "") + "|" + text;
     const same = this.live.find((s) => s.key === key && !s.dying);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
+import { bakeSlopes } from "../slopeMap";
 import { hide, inTheAir, readSky } from "./air";
 import { drawAnimal } from "./animals";
 import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
@@ -37,17 +38,18 @@ export default {
     sky.light.castShadow = false;
     placeSun(sky, SUN_R, AIR.sun);
   },
+  onWorld: (w) => bakeSlopes(w.heightAt, w.groundGlow.half, w.pistes),
   onFrame: minding,
   shaders: { snow: () => SNOW, snowGlow: () => SNOW_GLOW, snowNormal: () => "" },
   values: {
-    flakeShare: () => 0.45,
+    flakeCount: () => (amount, most) => amount ** 0.6 * Math.min(9000, most),
     rocketFlicker: () => false,
     map: townPlan,
     roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
     roomPlan: municipalLayout,
     liftFloor: () => INKS.concrete,
-    squareTree: () => ({ lean: () => 0, starY: 12.5, girth: 0.112 }),
+    squareTree: () => ({ starY: 12.5, girth: 0.112 }),
     peopleParts: printParts,
     snowShoveller: snowMaster,
   },

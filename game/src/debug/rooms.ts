@@ -26,7 +26,7 @@ import { holdStill } from "./holdStill";
 
 type Vec = [number, number, number];
 
-/** One picture, read from an address such as /rooms.html?room=v12&from=2,1.9,4&to=-1,1.2,-3&style=anime */
+/** One picture, read from an address such as /rooms.html?room=v12&from=2,1.9,4&to=-1,1.2,-3&style=kunta */
 interface RoomShot {
   /** A venue id, "airport", "cabin", "hut", "hut-lit", or any other name together with `kind`. */
   room: string;
@@ -140,7 +140,7 @@ function draw(shot: RoomShot) {
   life.see(camera, makeCollider(lay));
   life.update(t, beat);
   life.batch.group.visible = shot.people;
-  for (const a of built.anims) a({ t, dt: 1 / 60, beat, bar });
+  for (const a of built.anims) a({ t, lampT: t, dt: 1 / 60, beat, bar, songBar: bar });
   lampFrame(built.lights, t, 1 / 60, beat, bar, 1);
   scene.updateMatrixWorld(true);
   renderer.info.reset();

@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "./keyLayout";
 import { TOUCH } from "./device";
 import { helpCard } from "./helpCard";
 
@@ -43,7 +44,7 @@ export class LoadingScreen {
 }
 
 export const finePrint = (attribution: string[]): string =>
-  `${attribution.join("<br>")}<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.`;
+  `${attribution.join("<br>")}<br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>, CC BY 4.0<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.`;
 
 export const styleMessage = (name: string): string => `Changing the look to ${name}…`;
 
@@ -72,6 +73,7 @@ export class TitleScreen {
        <div class="fine">${finePrint(attribution)}</div>`,
     );
     this.o.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest("a")) return;
       const a = (e.target as HTMLElement).dataset.a;
       if (a === "new") onStart(true);
       else if (a === "continue" || !hasSave) onStart(!hasSave);
@@ -98,7 +100,8 @@ export class HelpScreen {
   private o: HTMLDivElement;
   isOpen = false;
   constructor(parent: HTMLElement) {
-    this.o = overlay(parent, "help", helpCard(TOUCH));
+    this.o = overlay(parent, "help", "");
+    withKeyLayout(() => (this.o.innerHTML = keyText(helpCard(TOUCH))));
     this.o.addEventListener("click", () => this.toggle(false));
   }
   toggle(on = !this.isOpen): void {

@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import type { World } from "../types";
 import type { RemotePlayer } from "../net/remotes";
 import { eventMarkers } from "../events/markers";
@@ -19,7 +20,21 @@ import {
   zoomAt,
 } from "./mapMath";
 import type { Place, PlaceKind } from "./mapData";
-import { FONT, LOOK, PAL, PLACE_COLOR, PLACE_NAME, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText } from "./mapPaint";
+import {
+  FONT,
+  LOOK,
+  PAL,
+  PLACE_COLOR,
+  PLACE_NAME,
+  TARGET_COLOR,
+  drawMe,
+  drawPlaceIcon,
+  drawPlayerDot,
+  drawRunKey,
+  drawTarget,
+  haloText,
+  traceMark,
+} from "./mapPaint";
 import { drawLabels, LabelFonts } from "./mapLabels";
 import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
@@ -36,6 +51,8 @@ const ICON_MPP = 2.6;
 const NAME_MPP = 1;
 const KEY_PAN = 120;
 const ZOOM_STEP = 1.6;
+const RUN_KEY_W = 30;
+const RUN_KEY_H = 12;
 const PICK_PX = TOUCH ? 24 : 14;
 const MAX_HITS = 320;
 const TAU = Math.PI * 2;
@@ -67,6 +84,9 @@ html.touch .map2 .map2-ctl button,html.touch .map2-keybtn{min-width:48px;height:
 .map2-legend button:focus-visible{outline:2px solid var(--paper);outline-offset:1px}
 .map2-legend .sw{width:16px;height:6px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
 .map2-legend canvas{width:18px;height:18px;flex:none}
+.map2-legend canvas.run{display:none;width:30px;height:12px}
+html.shapes .map2-legend canvas.run{display:block}
+html.shapes .map2-legend .sw.run{display:none}
 .map2-legend .full{grid-column:1 / -1;color:var(--muted)}
 .map2-hint{position:absolute;right:10px;bottom:10px;background:var(--plate);color:var(--paper);border-radius:var(--r-sm);font:600 var(--t-small)/1 var(--f-display);padding:5px 8px;pointer-events:none}
 .map2-hint kbd{display:inline-block;min-width:12px;padding:2px 4px 0;margin:0 2px;background:var(--paper);color:var(--ink);font:600 12px/1 var(--f-display);text-align:center;border-radius:2px}
@@ -304,7 +324,7 @@ export class BigMap {
 
     const hint = document.createElement("div");
     hint.className = "map2-hint";
-    hint.innerHTML = "Drag · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>C</kbd> centre · <kbd>M</kbd> close";
+    withKeyLayout(() => (hint.innerHTML = keyText("Drag · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>C</kbd> centre · <kbd>M</kbd> close")));
 
     const credit = PHONE ? document.createElement("div") : null;
     if (credit) {
@@ -774,8 +794,7 @@ export class BigMap {
       const x = screenX(v, m.x) * pr,
         y = screenY(v, m.z) * pr;
       if (x < -20 || y < -20 || x > this.dyn.width + 20 || y > this.dyn.height + 20) continue;
-      c.beginPath();
-      c.arc(x, y, 5.5 * pr, 0, TAU);
+      traceMark(c, m.kind, x, y, 5.5 * pr);
       c.fillStyle = TARGET_COLOR[m.kind] ?? "#fff";
       c.fill();
       c.lineWidth = 1.5 * pr;
@@ -826,7 +845,7 @@ export class BigMap {
     if (tg) {
       const col = TARGET_COLOR[tg.kind] ?? TARGET_COLOR.quest;
       const e = edgeArrow((tg.x - v.cx) / v.mpp, (tg.z - v.cz) / v.mpp, v.w / 2, v.h / 2, 40, this.edge);
-      if (e.inside) drawTarget(c, screenX(v, tg.x) * pr, screenY(v, tg.z) * pr, col, 7 * pr, t);
+      if (e.inside) drawTarget(c, screenX(v, tg.x) * pr, screenY(v, tg.z) * pr, col, 7 * pr, t, tg.kind);
       else this.edgeTarget(e, col, Math.hypot(tg.x - this.px, tg.z - this.pz));
     }
     const p = this.picked;
@@ -887,7 +906,7 @@ export class BigMap {
       y = screenY(v, this.spot.z) * pr;
     if (x < -30 || y < -30 || x > this.dyn.width + 30 || y > this.dyn.height + 30) return;
     drawPlayerDot(this.dctx, x, y, jacketCss(rp), 6 * pr, this.spot.inside);
-    haloText(this.dctx, rp.nick, x, y - 11 * pr, PAL.text, 3 * pr);
+    if (!rp.muted) haloText(this.dctx, rp.nick, x, y - 11 * pr, PAL.text, 3 * pr);
   };
 
   private updateScale(): void {
@@ -963,7 +982,7 @@ export class BigMap {
 
   private syncWaypoint(): void {
     const p = this.picked;
-    if (p) this.wpBtn.textContent = this.isWaypoint(p) ? "Clear waypoint" : "Set waypoint";
+    if (p) this.wpBtn.textContent = this.isWaypoint(p) ? "Remove marker" : "Set marker";
   }
 
   private toggleWaypoint(): void {
@@ -1072,7 +1091,7 @@ export class BigMap {
   private makeLegend(): HTMLDivElement {
     const el = document.createElement("div");
     el.className = "map2-legend";
-    const row = (content: HTMLElement | string, text: string, kind?: PlaceKind) => {
+    const row = (content: Node | string, text: string, kind?: PlaceKind) => {
       const s = document.createElement(kind ? "button" : "span");
       if (kind) {
         s.setAttribute("type", "button");
@@ -1092,10 +1111,24 @@ export class BigMap {
       s.append(text);
       el.append(s);
     };
-    row(LOOK.runs.novice.swatch, "Novice run");
-    row(LOOK.runs.easy.swatch, "Easy run");
-    row(LOOK.runs.intermediate.swatch, "Intermediate");
-    row(LOOK.runs.advanced.swatch, "Advanced");
+    for (const [difficulty, name] of [
+      ["novice", "Novice run"],
+      ["easy", "Easy run"],
+      ["intermediate", "Intermediate"],
+      ["advanced", "Advanced"],
+    ] as const) {
+      const colour = document.createElement("i");
+      colour.className = "sw run";
+      colour.style.background = LOOK.runs[difficulty].swatch;
+      const shaped = document.createElement("canvas");
+      shaped.className = "run";
+      shaped.width = Math.round(RUN_KEY_W * this.pr);
+      shaped.height = Math.round(RUN_KEY_H * this.pr);
+      drawRunKey(shaped.getContext("2d")!, difficulty, shaped.width, shaped.height);
+      const both = document.createDocumentFragment();
+      both.append(colour, shaped);
+      row(both, name);
+    }
     row(LOOK.liftSwatch || PAL.lift, "Lift");
     const latu = document.createElement("i");
     latu.className = "sw";

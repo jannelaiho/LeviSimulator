@@ -266,6 +266,87 @@ test "$status" = 3
 git -C "$tmp/worktree" reset -q --hard HEAD~1
 TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
 
+# A reviewed line that moved to a place with the same surroundings has the same patch id, and still needs a review.
+twins=$(printf '%s\n' t1 t2 t3 t4 t5 t6 t7)
+printf '%s\nmiddle\n%s\n' "$twins" "$twins" >"$tmp/repo/twins.ts"
+git -C "$tmp/repo" add -A
+git -C "$tmp/repo" commit -q -m "twins"
+git -C "$tmp/worktree" reset -q --hard "$(git -C "$tmp/repo" rev-parse HEAD)"
+twin_line() {
+  sed "$1s/t4/T4/" "$tmp/repo/twins.ts" >"$tmp/worktree/twins.ts"
+  git -C "$tmp/worktree" commit -q -am "$2"
+}
+twin_line 4 "reviewed line"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+main=$(git -C "$tmp/repo" rev-parse HEAD)
+reviewed_patch=$(patch_of "$reviewed")
+git -C "$tmp/repo" commit -q --allow-empty -m "main moves"
+main=$(git -C "$tmp/repo" rev-parse HEAD)
+git -C "$tmp/repo" update-ref refs/remotes/origin/main "$main"
+export TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
+git -C "$tmp/worktree" reset -q --hard "$main"
+twin_line 12 "the line in its twin place"
+TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+test "$reviewed_patch" = "$(patch_of "$TEST_HEAD")"
+status=$(run_merge --rebased-after-review)
+test "$status" = 3
+grep -Fq 'the head changed after the review; post a delta review' "$tmp/output"
+git -C "$tmp/worktree" reset -q --hard "$main"
+twin_line 12 "the line in its twin place"
+TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+status=$(run_tested --tested-sha "$reviewed" --tested-patch "$reviewed_patch")
+test "$status" = 3
+grep -Fq "the head changed after test:pr passed on $reviewed" "$tmp/output"
+git -C "$tmp/worktree" reset -q --hard "$main"
+twin_line 4 "the line in its place"
+TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+status=$(run_merge --rebased-after-review)
+reached_merge
+
+# Two entries added at one place of a merge=union list may stand in either order; nothing else may differ, and only main says which
+# files are such lists.
+echo 'union.ts merge=union' >"$tmp/repo/.gitattributes"
+printf 'a\nz\n' | tee "$tmp/repo/union.ts" >"$tmp/repo/plain.ts"
+git -C "$tmp/repo" add -A
+git -C "$tmp/repo" commit -q -m "union list"
+git -C "$tmp/worktree" reset -q --hard "$(git -C "$tmp/repo" rev-parse HEAD)"
+printf 'a\nfeature\nz\n' | tee "$tmp/worktree/union.ts" >"$tmp/worktree/plain.ts"
+echo 'plain.ts merge=union' >>"$tmp/worktree/.gitattributes"
+git -C "$tmp/worktree" commit -q -am "feature entry"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+printf 'a\nmain\nz\n' | tee "$tmp/repo/union.ts" >"$tmp/repo/plain.ts"
+git -C "$tmp/repo" commit -q -am "main entry"
+main=$(git -C "$tmp/repo" rev-parse HEAD)
+git -C "$tmp/repo" update-ref refs/remotes/origin/main "$main"
+export TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
+union_head() {
+  git -C "$tmp/worktree" reset -q --hard "$reviewed"
+  git -C "$tmp/worktree" merge -q --no-commit "$main" >/dev/null 2>&1
+  printf '%b' "$1" >"$tmp/worktree/union.ts"
+  printf '%b' "${2:-a\nmain\nfeature\nz\n}" >"$tmp/worktree/plain.ts"
+  git -C "$tmp/worktree" commit -q -am "merge main"
+  TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+}
+for order in 'a\nmain\nfeature\nz\n' 'a\nfeature\nmain\nz\n'; do
+  union_head "$order"
+  status=$(run_merge --rebased-after-review)
+  reached_merge
+done
+status=$(run_tested --tested-sha "$reviewed")
+test "$status" = 3
+grep -Fq "the head changed after test:pr passed on $reviewed" "$tmp/output"
+for other in 'a\nfeature\nz\n' 'a\nfeature\nmain\nevil\nz\n' 'z\nfeature\nmain\na\n'; do
+  union_head "$other"
+  status=$(run_merge --rebased-after-review)
+  test "$status" = 3
+  grep -Fq 'the head changed after the review; post a delta review' "$tmp/output"
+done
+union_head 'a\nfeature\nmain\nz\n' 'a\nfeature\nmain\nz\n'
+status=$(run_merge --rebased-after-review)
+test "$status" = 3
+grep -Fq 'the head changed after the review; post a delta review' "$tmp/output"
+union_head 'a\nfeature\nmain\nz\n'
+
 # Only HTTP 405, 409 and 422 on the squash request are refusals; anything else is an error.
 for code in 405 409 422; do
   status=$(TEST_PUT_ERROR="gh: refused (HTTP $code)" run_merge --rebased-after-review)

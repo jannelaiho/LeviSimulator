@@ -18,6 +18,7 @@ import { FOREST_POIS } from "../npc/forestLife";
 import { xcNet } from "../sim/xcTrack";
 import { hasTours, tourSites } from "../../../places/levi/content/tours/sites";
 import { wxReport } from "../weather/report";
+import { fmtTemp } from "../weather/events";
 import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";
 import { FedFlame } from "./fedFlame";
@@ -414,7 +415,7 @@ export class ThingsGlue {
     if (wx && Number.isFinite(wx.tempC))
       lines.push({
         head: "WEATHER",
-        text: [`${wx.tempC} °C, wind ${wx.windMs} m/s`, wx.today, wx.tomorrow ? `Tomorrow: ${wx.tomorrow}` : ""].filter(Boolean).join(". ") + ".",
+        text: [`${fmtTemp(wx.tempC)}, wind ${wx.windMs} m/s`, wx.today, wx.tomorrow ? `Tomorrow: ${wx.tomorrow}` : ""].filter(Boolean).join(". ") + ".",
       });
     else lines.push({ head: "WEATHER", text: "Cold. Tomorrow: also cold." });
     const h = hourOfDay(s);
@@ -553,7 +554,7 @@ export class ThingsGlue {
     yard(
       "things:mail",
       ["mailboxes", "mailboxRacks"],
-      () => "Peek in the mailbox",
+      () => "Peek in the letterbox",
       (s, _q, c) => {
         c.push({ type: "things", cmd: { a: "mail", tag: this.nextTag(s) } });
       },
@@ -588,7 +589,7 @@ export class ThingsGlue {
             w: "shovel",
             key: `things:shovel:${q.id}`,
             respawn: 240,
-            text: 'You "borrow" a snow shovel. Driveways pay €14 a go, they say.',
+            text: 'You "borrow" a snow shovel. Driveways pay €8 to €16 a go, they say.',
           },
         });
         owner(s, c, "borrowing a neighbour's shovel", 0.25);
@@ -749,6 +750,8 @@ function atmChoice(e: MenuEntry): Choice {
   switch (e.id) {
     case "atm:withdraw":
       return { id: e.id, label: e.label.replace(/\s*\(.*$/, ""), full: e.label, sub: aside };
+    case "atm:repay":
+      return { id: e.id, label: "Pay the overdraft", full: e.label, sub: /€\d+/.exec(e.label)?.[0] };
     case "atm:limit":
       return { id: e.id, label: "Withdraw", full: e.label, sub: "limit used up", disabled: true };
     case "atm:parents":

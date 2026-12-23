@@ -88,7 +88,7 @@ function takeWeapon(s: SimState, cmd: Extract<CrimeCommand, { a: "take" }>): voi
   toast(
     s,
     cmd.text ??
-      `You pick up ${WEAPONS[cmd.w].a}. ${WEAPONS[cmd.w].throwOnly ? "LMB: throw." : WEAPONS[cmd.w].throwable ? "LMB: swing · Shift+LMB: throw." : "LMB: swing it."} (Put it down like a drink.)`,
+      `You pick up ${WEAPONS[cmd.w].a}. ${WEAPONS[cmd.w].throwOnly ? "Q: throw." : WEAPONS[cmd.w].throwable ? "Q: swing · hold Q: throw." : "Q: swing it."} (Put it down like a drink.)`,
     "good",
   );
   return;
@@ -236,11 +236,7 @@ function busk(s: SimState, cmd: Extract<CrimeCommand, { a: "busk" }>): void {
   } else if (c.busk) {
     const got = c.busk.coins;
     c.busk = null;
-    toast(
-      s,
-      got > 0 ? `Set over. You made €${got.toFixed(2)} in coins and one button.` : "Set over. Tough crowd. It's −22 °C, to be fair.",
-      got > 0 ? "good" : "info",
-    );
+    toast(s, got > 0 ? `Set over. You made €${got.toFixed(2)} in coins and one button.` : "Set over. Tough crowd.", got > 0 ? "good" : "info");
   }
   return;
 }

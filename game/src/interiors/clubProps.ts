@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { artMaterial, artValue } from "../art/hooks";
+import { artMaterial } from "../art/hooks";
 import { GeoBag } from "./geo";
 import type { Prop } from "./layout";
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
@@ -67,7 +67,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     c.b.box(p.x, 0.0, p.z + d / 2 + 0.08, w + 0.3, 0.05, 0.08, "#c0c0c8");
     const pal = ["#ff2a8a", "#ffd21a", "#2ad6ff", "#9a3aff", "#2aff7a", "#ff7a1a"].map((h) => new THREE.Color(h));
     let acc = 0;
-    c.anims.push(({ t, dt, beat, bar }) => {
+    c.anims.push(({ lampT: t, dt, beat, bar }) => {
       acc += dt;
       if (acc < 1 / 30) return;
       acc = 0;
@@ -142,7 +142,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       x1 = W / 2 - 0.05,
       z0 = -D / 2 + 0.05,
       z1 = D / 2 - 0.05;
-    c.anims.push(({ t, beat }) => {
+    c.anims.push(({ lampT: t, beat }) => {
       const a = t * 0.8;
       const ca = Math.cos(a),
         sa = Math.sin(a);
@@ -209,7 +209,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     c.materials.push(m);
     const o = new THREE.Object3D();
     const techno = p.s === "techno";
-    c.anims.push(({ t, beat, bar }) => {
+    c.anims.push(({ lampT: t, beat, bar }) => {
       const b16 = Math.floor(bar * 4);
       for (let i = 0; i < n; i++) {
         let rx: number,
@@ -247,9 +247,8 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       ["HAALARIT ON AND", "THE FLOOR IS LIT"],
       ["OINK OINK BABY", "THIS IS IT!"],
     ];
-    const strip = artValue("karaokeStrip", false);
     let acc = 1;
-    c.anims.push(({ dt, bar, beat }) => {
+    c.anims.push(({ dt, bar, songBar, beat }) => {
       acc += dt;
       if (acc < 1 / 10) return;
       acc = 0;
@@ -262,7 +261,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
         g.fillStyle = `rgba(255,255,255,${0.2 + ((i * 37 + Math.floor(bar * 4)) % 7) / 10})`;
         g.fillRect((i * 97) % 512, (i * 53) % 150, 2, 2);
       }
-      const bb = Number.isFinite(bar) ? Math.abs(bar) : 0;
+      const bb = Number.isFinite(songBar) ? Math.abs(songBar) : 0;
       const verse = LYR[Math.floor(bb / 2) % LYR.length] ?? LYR[0];
       const f = (bb % 2) / 2;
       g.font = "bold 40px sans-serif";
@@ -280,11 +279,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
           g.rect(x0, y - 44, tw * prog, 56);
           g.clip();
           g.fillStyle = "#ff3aa4";
-          if (strip) {
-            g.fillStyle = "#ffffff";
-            g.fillRect(x0, y - 40, tw, 50);
-            g.fillStyle = "#0a0420";
-          }
           g.fillText(line, x0, y);
           g.restore();
         }
@@ -489,7 +483,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     plane(c, tx, x, (p.y ?? 1) + h / 2, z, p.yaw ?? PI, w, h);
     c.b.box(p.x, (p.y ?? 1) - 0.08, p.z - 0.045, w + 0.2, h + 0.16, 0.03, "#050505");
     let acc = 1;
-    c.anims.push(({ dt, t, bar, beat }) => {
+    c.anims.push(({ dt, lampT: t, bar, beat }) => {
       acc += dt;
       if (acc < 1 / 20) return;
       acc = 0;

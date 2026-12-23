@@ -33,6 +33,7 @@ A branch rewritten since its last push (a rebase) is pushed with --force-with-le
 Nothing is pushed while a commit on the branch has an agent as author or committer, or carries a Co-authored-by or
   Claude-Session trailer or a "generated with" line; tools/agent-commits.sh fix rewrites them. Nothing is pushed either
   while a line the branch adds is a leftover conflict marker (<<<<<<<, ||||||| or >>>>>>>).
+After a push, one line names each open pull request that changes a source file this branch changes too (tools/shared-files.sh).
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
@@ -304,6 +305,9 @@ else
   else
     printf '%s\n' "$existing" | jq -r .html_url
   fi
+fi
+if [ "$base" = main ] && [ "$remote_sha" != "$(git rev-parse HEAD)" ]; then
+  sh "$(dirname "$0")/shared-files.sh" --repo "$repo" >&2 || warn "could not tell which open pull requests change the same files"
 fi
 exit 0
 }

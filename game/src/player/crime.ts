@@ -94,7 +94,7 @@ const LABEL: Record<string, string> = {
 const WALLET_BITS = [
   "a reindeer sticker",
   "a hotel key card",
-  "a Moomin plaster",
+  "a reindeer plaster",
   "three salmiakki",
   "a lift pass from 2009",
   "a photo of a husky",
@@ -106,7 +106,7 @@ const WALLET_BITS = [
   "half a korvapuusti",
 ];
 const VARAS = ["VARAS! (Thief!)", "Hey! My wallet!", "Varas! Poliisi!", "Did you just…?! VARAS!"];
-const BYSTANDER = ["Varas!", "He's robbing them!", "Poliisi! POLIISI!", "Not cool, tourist!"];
+const BYSTANDER = ["Varas!", "That's robbery!", "Poliisi! POLIISI!", "Not cool, tourist!"];
 const FENCE_LINES = [
   "Psst. Got skis? Hot skis? I buy skis.",
   "Skis from the racks, yes? Bring them here. Cash.",
@@ -144,6 +144,10 @@ const V2 = new THREE.Vector3();
 const VIEW_R = 150;
 const BEHIND = 0.5;
 
+/** coins one passer-by gives in a set; without a limit, standing still and singing earns more than any job */
+const BUSK_COINS_EACH = 2;
+const BUSK_CROWD_FORGETS = 90;
+
 export class CrimeGlue implements StrikeHooks {
   readonly blood: BloodFx;
   readonly view: WeaponView;
@@ -165,6 +169,8 @@ export class CrimeGlue implements StrikeHooks {
   private stateRef: SimState | null = null;
   private syncT = 0;
   private buskT = 0;
+  private buskGave = new Map<Body, number>();
+  private buskCrowdT = 0;
   private throwCd = 0;
   private throwing: { w: WeaponId; at: number; fired: boolean } | null = null;
   private otherFired = new Set<number>();
@@ -542,7 +548,7 @@ export class CrimeGlue implements StrikeHooks {
     if (this.net) {
       for (const r of this.net.remotes.list) {
         const c = r.cur;
-        if (!r.visible || !c || c.interior || !(c.flags & F.down)) continue;
+        if (r.muted || !r.visible || !c || c.interior || !(c.flags & F.down)) continue;
         if (dist2(c.x - p.x, c.z - p.z) < 2.8) return { k: "robPlayer", id: r.id, nick: r.nick };
       }
     }
@@ -665,7 +671,8 @@ export class CrimeGlue implements StrikeHooks {
     if (p.mode !== "walk" || s.interior) return "";
     for (const d of this.spots.driveways) {
       if (dist2(d.x - p.x, d.z - p.z) > 2.8 || spawnTaken(s, d.key)) continue;
-      if (s.crime?.weapon?.id === "shovel") return `<b>LMB</b>: Shovel the snow (${Math.round((this.progress.get(d.key) ?? 0) * 100)}% clear)`;
+      if (s.crime?.weapon?.id === "shovel")
+        return `${TOUCH ? "Shovel the snow with the Hands button" : "<b>Q</b>: Shovel the snow"} (${Math.round((this.progress.get(d.key) ?? 0) * 100)}% clear)`;
       return "Odd job: clear this driveway with a snow shovel (they lean by the doors)";
     }
     return "";
@@ -723,7 +730,7 @@ export class CrimeGlue implements StrikeHooks {
           w: "sign",
           key: `w:sign:${t.id}`,
           respawn: 600,
-          text: 'You wrench the bent sign off its broken pole. It now says "ST". LMB: swing it.',
+          text: 'You wrench the bent sign off its broken pole. It now says "ST". Q: swing it.',
         });
         if (propPhysicsRegistry.current?.takeAway(t.id)) this.signsTaken.add(t.id);
         audio.play("clunk", null, { gain: 0.7 });
@@ -748,7 +755,7 @@ export class CrimeGlue implements StrikeHooks {
 
   private pickText(sp: WeaponSpot): string {
     const def = WEAPONS[sp.w];
-    const how = def.throwOnly ? "LMB: throw." : def.throwable ? "LMB: swing · Shift+LMB: throw." : "LMB: swing it.";
+    const how = def.throwOnly ? "Q: throw." : def.throwable ? "Q: swing · hold Q: throw." : "Q: swing it.";
     switch (sp.w) {
       case "shovel":
         return `You borrow a snow shovel from beside the door. Driveways around the village pay for shovelling (orange stakes). ${how}`;
@@ -774,7 +781,7 @@ export class CrimeGlue implements StrikeHooks {
   }
   lowInteract(s: SimState): boolean {
     if (!this.canScoop(s)) return false;
-    this.cmd({ a: "take", w: "snowball", text: "You scoop up a handful of Lapland and pack it tight. LMB: throw it." });
+    this.cmd({ a: "take", w: "snowball", text: "You scoop up a handful of Lapland and pack it tight. Q: throw it." });
     audio.play("step", null, { gain: 0.6, pitch: 0.7 });
     return true;
   }
@@ -792,7 +799,7 @@ export class CrimeGlue implements StrikeHooks {
     const euros = Math.round(amt);
     const bits = r.pick(WALLET_BITS) + (r.chance(0.6) ? ` and ${r.pick(WALLET_BITS)}` : "");
     const text = kid
-      ? `You rob a child. €${euros}, a sticker of a reindeer and a half-eaten candy. Somewhere, your mother feels a disturbance.`
+      ? `You rob a child. €${euros}, a sticker of a reindeer and a half-eaten sweet. Somewhere, your mother feels a disturbance.`
       : `You go through the ${label}'s pockets: a wallet with €${euros}, ${bits}.`;
     this.cmd({ a: "gain", amount: euros, crime: true, wallet: !kid, text, heat: kid ? 22 : 10, reason: `robbing a knocked-out ${label}` });
     audio.play("steal", null, { gain: 0.7 });
@@ -849,6 +856,11 @@ export class CrimeGlue implements StrikeHooks {
   }
 
   private tickBusk(s: SimState, dt: number): void {
+    this.buskCrowdT += dt;
+    if (this.buskCrowdT >= BUSK_CROWD_FORGETS) {
+      this.buskCrowdT = 0;
+      this.buskGave.clear();
+    }
     if (!s.crime?.busk) return;
     this.buskT -= dt;
     if (this.buskT > 0) return;
@@ -869,6 +881,9 @@ export class CrimeGlue implements StrikeHooks {
         near.push(b);
     if (this.rng.next() > Math.min(0.8, 0.25 + near.length * 0.1) || !near.length) return;
     const b = this.rng.pick(near);
+    const gave = this.buskGave.get(b) ?? 0;
+    if (gave >= BUSK_COINS_EACH) return;
+    this.buskGave.set(b, gave + 1);
     const gen = b.role === "tourist" || b.role === "partier" || b.role === "drunk" ? 1.5 : b.kind === "kid" ? 0.4 : 0.9;
     this.cmd({ a: "coin", generous: gen });
     const bad = s.stats.intox > 78;

@@ -1,3 +1,4 @@
+import { calmMotion } from "../comfort/motion";
 import { nightNow } from "../render/weather";
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
@@ -30,11 +31,10 @@ import { trafficCrowdAt, trafficSpeedAt, wxCrowd } from "../weather/runtime";
 import { wx } from "../weather/state";
 import { TIME_SCALE } from "../sim/state";
 import { dist2 } from "../sim/dist";
-import { artMaterial, artModel } from "../art/hooks";
+import { artMaterial } from "../art/hooks";
 
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 const CAP = [34, 8, 4, 10, 2, 6, 2];
-const LAY_HEADLIGHTS = artModel("layHeadlights");
 const MAX_VEHICLES = 36;
 const DRAWN_CAP = [34, 8, 1, 10, 1, 6, 2];
 const MAX_GROOMERS = 5;
@@ -308,6 +308,33 @@ const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
   ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
 
 export class Vehicles {
+  clearAround(x: number, z: number, r: number): void {
+    for (const car of this.list) {
+      if (!car.active || dist2(car.x - x, car.z - z) >= r) continue;
+      if (car.slot! >= 0) {
+        if (this.fleet) this.fleet.slots[car.slot!].held = false;
+        this.detach(car);
+      }
+      car.active = false;
+      car.wreck = null;
+    }
+  }
+
+  roomAhead(v: PropVehicle, reach: number): number {
+    let free = reach;
+    for (const o of this.list) if (o.active) free = Math.min(free, this.roomTo(v, o, footOf(o), reach));
+    for (const o of this.groomers) if (o.active) free = Math.min(free, this.roomTo(v, o, FOOT[5], reach));
+    if (this.police) free = Math.min(free, this.roomTo(v, this.police, FOOT[6], reach));
+    for (const o of this.props) if (o !== v && o.active) free = Math.min(free, this.roomTo(v, o, o.box, reach));
+    return free;
+  }
+
+  private roomTo(v: PropVehicle, o: NpcTrafficCar, foot: [number, number, number], reach: number): number {
+    if (Math.abs(o.x - v.x) > reach + 10 || Math.abs(o.z - v.z) > reach + 10) return reach;
+    if (o.v > 0.3 && Math.abs(angDiff(v.yaw, o.yaw)) > 2.4) return reach;
+    return sweep(v.x, v.z, v.yaw, v.box, o.x, o.z, o.yaw, foot, 0.3);
+  }
+
   activeTrafficCars(out: NpcTrafficCar[] = []): NpcTrafficCar[] {
     out.length = 0;
     for (const car of this.list) if (car.active) out.push(car);
@@ -969,7 +996,7 @@ export class Vehicles {
           v.x,
           v.y + 2,
           v.z,
-          v.type === 4 ? "Out of the way, I'm plowing here!" : this.rng.pick(["TÖÖT!", "Poro! Again!", "*honk honk*", "Liiku nyt! (Move it!)", "Perkele…"]),
+          v.type === 4 ? "Out of the way, I'm ploughing here!" : this.rng.pick(["TÖÖT!", "Poro! Again!", "*honk honk*", "Liiku nyt! (Move it!)", "Perkele…"]),
         );
       }
     } else v.stopT = 0;
@@ -1153,7 +1180,7 @@ export class Vehicles {
     const counts = new Array<number>(NROWS).fill(0);
     let nb = 0;
     let nbc = 0;
-    const flash = Math.floor(c.time * 5) % 2;
+    const flash = Math.floor(c.time * (calmMotion() ? 1 : 5)) % 2;
     const beacon = (m: THREE.Matrix4, t: number, i: number) => {
       const b = BEACON[t];
       if (!b || nbc >= BEACON_CAP) return;
@@ -1272,6 +1299,5 @@ export class Vehicles {
     this.beams.count = nb;
     this.beams.visible = nb > 0;
     this.beams.instanceMatrix.needsUpdate = true;
-    LAY_HEADLIGHTS?.(this.beams, this.world);
   }
 }

@@ -1,22 +1,36 @@
 import { nightNow } from "../render/weather";
 import * as THREE from "three";
-import { artModel } from "../art/hooks";
 import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
+import type { Look } from "../npc/rig";
 import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
-import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
+import {
+  CHASE_AFTER_S,
+  CHASE_MS,
+  currentVehicle,
+  driveOf,
+  licenceBanned,
+  propSnow,
+  registerImpact,
+  RIDE_SEATS,
+  skiLabel,
+  VEHICLE_SPECS,
+  visibilityLoss,
+} from "../sim/vehicle";
 import { NO_OFFERS, type Net, type RideOffer } from "../net";
 import { carSeat, remoteCarModel, type CarPose } from "../net/remotes";
 import { PROP_KIND } from "./propKinds";
 import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { RemoteCars, viewZoom } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
+import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud } from "./hud";
-import { disposeModel, makeVehicleModel, Runner, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
+import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
+import { type Runner, Runners } from "./runner";
 import { vehicleLighting } from "./vehicleLook";
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
@@ -28,6 +42,7 @@ import { SLED_ANCHOR } from "../player/ridePose";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
+import { prefs } from "../ui/prefs";
 
 export interface DriveDeps {
   scene: THREE.Scene;
@@ -49,7 +64,6 @@ type Target =
   | { t: "skisOff"; label: string }
   | { t: "ride"; o: RideOffer; seat: number };
 
-const LAY_HEADLIGHTS = artModel("layHeadlights");
 const PROP_DIMS: Record<string, [number, number]> = {
   mound: [4.6, 2.0],
   car: [4.4, 1.8],
@@ -147,6 +161,7 @@ export class DriveSystem {
   private models = new Map<number, VehicleModel>();
   private police: VehicleModel | null = null;
   private taxi: VehicleModel | null = null;
+  private readonly runners: Runners;
   private chaser: Runner | null = null;
   private chaserKey = -1;
   private chaserShoutT = 0;
@@ -160,6 +175,7 @@ export class DriveSystem {
   readonly netTaken = new Set<number>();
   private hood = false;
   private wasDriving = false;
+  turnLag = 0;
   private camYaw = 0;
   private camPitch = 0.18;
   private orbit = 0;
@@ -190,13 +206,13 @@ export class DriveSystem {
   constructor(private d: DriveDeps) {
     this.group.name = "drive";
     d.scene.add(this.group);
+    this.runners = new Runners(d.npcs);
     this.hud = new DriveHud(d.hudRoot);
     this.roost = new Roost(this.group);
     this.remoteCars = new RemoteCars(
       this.group,
       (m, x, z, yaw, kind, steer, speed, dt) => this.place(m, x, z, yaw, kind, steer, speed, dt),
       (x, z) => !d.world.isOnRoad(x, z) && !d.world.pisteAt(x, z),
-      (beam) => LAY_HEADLIGHTS?.(beam, d.world),
     );
     const mat = new THREE.SpriteMaterial({ map: SPRITE_TEX(), color: 0x55585e, transparent: true, depthWrite: false, opacity: 0 });
     for (let i = 0; i < 36; i++) {
@@ -570,12 +586,11 @@ export class DriveSystem {
   }
 
   private evictDriver(c: NpcCar, lines: string[]): void {
-    const r = new Runner(["#2a3f66", "#7a1820", "#3a4a3a", "#5a4632", "#222"][Math.floor(Math.random() * 5)]);
+    const r = this.runners.add((c.look as Look | null) ?? undefined);
     const rx = Math.cos(c.yaw),
       rz = -Math.sin(c.yaw);
     const x = c.x - rx * 1.8,
       z = c.z - rz * 1.8;
-    this.group.add(r.root);
     const a = Math.random() * 0.8 - 0.4;
     this.fleers.push({ r, x, z, dx: -rx * Math.cos(a) + rz * Math.sin(a), dz: -rz * Math.cos(a) - rx * Math.sin(a), t: 0 });
     this.d.npcs.say(lines[Math.floor(Math.random() * lines.length)], x, this.d.world.heightAt(x, z) + 2.1, z);
@@ -583,9 +598,9 @@ export class DriveSystem {
 
   private evictRider(c: NpcCar, thrown?: boolean): void {
     const rolling = thrown ?? Math.abs(c.v) > 0.6;
-    c.look = null;
     const before = this.fleers.length;
     this.evictDriver(c, rolling ? SLED_THROWN_SHOUTS : SLED_RIDER_SHOUTS);
+    c.look = null;
     const f = this.fleers[before];
     if (!f) return;
     const rx = Math.cos(c.yaw),
@@ -652,7 +667,7 @@ export class DriveSystem {
     this.updateVehicles(d, cur, pos, dt, time, paused, dark);
     this.updatePolice(d, p, dt, time, paused, dark);
     this.updateTaxi(d, p, pos, dt, dark);
-    this.updateChaser(d, p, dt, time, paused);
+    this.updateChaser(d, p, dt, paused);
     this.updateFleers(dt, paused);
     this.roost.update(paused ? 0 : dt);
     this.updatePuffs(dt);
@@ -694,7 +709,7 @@ export class DriveSystem {
         m,
         isCur ? pos.x : v.x,
         isCur ? pos.z : v.z,
-        v.yaw,
+        isCur ? v.yaw + this.turnLag : v.yaw,
         v.kind,
         v.steer,
         isCur ? v.speed : 0,
@@ -721,7 +736,6 @@ export class DriveSystem {
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life));
-      if (m.beam?.visible) LAY_HEADLIGHTS?.(m.beam, w);
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }
@@ -747,13 +761,12 @@ export class DriveSystem {
       const c = d.police;
       this.place(this.police, c.x, c.z, c.yaw, "police", 0, c.speed, dt);
       setModelLights(this.police, true, dark);
-      const on = Math.sin(time * 14) > 0;
+      const on = Math.sin(time * (calmMotion() ? 3 : 14)) > 0;
       this.police.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30);
       this.police.blue[1].color.setHex(on ? 0x0a0f30 : 0x2a4cff);
       if (this.police.beam) {
         this.police.beam.visible = dark > 0.05;
         (this.police.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
-        if (dark > 0.05) LAY_HEADLIGHTS?.(this.police.beam, w);
       }
       if (c.phase === "chase" && !paused) {
         const dist = Math.hypot(c.x - p.x, c.z - p.z);
@@ -782,12 +795,11 @@ export class DriveSystem {
       }
       const t = d.taxi;
       const riding = t.phase === "riding" && p.mode === "drive";
-      this.place(this.taxi, riding ? pos.x : t.x, riding ? pos.z : t.z, t.yaw, "taxi", 0, t.speed, dt);
+      this.place(this.taxi, riding ? pos.x : t.x, riding ? pos.z : t.z, riding ? t.yaw + this.turnLag : t.yaw, "taxi", 0, t.speed, dt);
       setModelLights(this.taxi, true, dark);
       if (this.taxi.beam) {
         this.taxi.beam.visible = dark > 0.05;
         (this.taxi.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
-        if (dark > 0.05) LAY_HEADLIGHTS?.(this.taxi.beam, this.d.world);
       }
     } else if (this.taxi) {
       disposeModel(this.taxi);
@@ -795,21 +807,24 @@ export class DriveSystem {
     }
   }
 
-  private updateChaser(d: DriveState, p: Player, dt: number, time: number, paused: boolean): void {
+  private updateChaser(d: DriveState, p: Player, dt: number, paused: boolean): void {
     const w = this.d.world;
     if (d.chaser) {
       const c = d.chaser;
       if (!this.chaser || this.chaserKey !== c.itemId) {
-        if (this.chaser) this.chaser.root.removeFromParent();
-        this.chaser = new Runner("#7a1820");
-        this.group.add(this.chaser.root);
+        if (this.chaser) this.runners.remove(this.chaser);
+        this.chaser = this.runners.add();
         this.chaserKey = c.itemId;
         this.chaserShoutT = 4;
         this.d.npcs.say(c.shout, c.x, w.heightAt(c.x, c.z) + 2.1, c.z);
       }
-      this.chaser.root.position.set(c.x, w.heightAt(c.x, c.z), c.z);
-      this.chaser.root.rotation.y = Math.atan2(-(p.x - c.x), -(p.z - c.z));
-      this.chaser.pose(time * 11, c.t < 0.8 ? 0 : 1, c.t < 0.8);
+      const waiting = c.t < CHASE_AFTER_S;
+      this.chaser.x = c.x;
+      this.chaser.y = w.heightAt(c.x, c.z);
+      this.chaser.z = c.z;
+      this.chaser.yaw = Math.atan2(-(p.x - c.x), -(p.z - c.z));
+      this.chaser.speed = waiting ? 0 : CHASE_MS;
+      this.chaser.armsUp = waiting;
       this.chaserShoutT -= dt;
       if (this.chaserShoutT <= 0 && !paused) {
         this.chaserShoutT = 4.5;
@@ -817,7 +832,7 @@ export class DriveSystem {
         this.d.npcs.say(lines[Math.floor(Math.random() * lines.length)], c.x, w.heightAt(c.x, c.z) + 2.1, c.z);
       }
     } else if (this.chaser) {
-      this.chaser.root.removeFromParent();
+      this.runners.remove(this.chaser);
       this.chaser = null;
       this.chaserKey = -1;
     }
@@ -831,11 +846,14 @@ export class DriveSystem {
       const sp = f.t < 0.6 ? 0 : 4.5;
       f.x += f.dx * sp * dt;
       f.z += f.dz * sp * dt;
-      f.r.root.position.set(f.x, w.heightAt(f.x, f.z), f.z);
-      f.r.root.rotation.y = Math.atan2(-f.dx, -f.dz);
-      f.r.pose(f.t * 11, sp > 0 ? 1 : 0, f.t > 0.6 && f.t < 2.5);
+      f.r.x = f.x;
+      f.r.y = w.heightAt(f.x, f.z);
+      f.r.z = f.z;
+      f.r.yaw = Math.atan2(-f.dx, -f.dz);
+      f.r.speed = sp;
+      f.r.armsUp = f.t > 0.6 && f.t < 2.5;
       if (f.t > 9) {
-        f.r.root.removeFromParent();
+        this.runners.remove(f.r);
         this.fleers.splice(i, 1);
       }
     }
@@ -867,7 +885,7 @@ export class DriveSystem {
             x: om.root.position.x,
             y: om.root.position.y + (seatY !== undefined ? seatY - 0.97 : VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0),
             z: om.root.position.z,
-            yaw: cur.yaw,
+            yaw: cur.yaw + this.turnLag,
             speed: cur.speed,
             kind: cur.kind,
             seatZ: om.shape?.seatZ,
@@ -1146,7 +1164,7 @@ export class DriveSystem {
     if (p.mode !== "drive") {
       if (this.wasDriving) {
         this.wasDriving = false;
-        cam.fov = 65;
+        cam.fov = prefs.fov;
         cam.updateProjectionMatrix();
         this.d.rig.yaw = this.camYaw + this.orbit;
         this.d.rig.snap();
@@ -1156,7 +1174,7 @@ export class DriveSystem {
     const v = currentVehicle(s);
     const ride = !v && d.ride ? d.ride : null;
     const m = v ? this.models.get(v.id) : ride ? this.rideCam : this.taxi;
-    const yaw = v ? v.yaw - THREE.MathUtils.clamp((v.slip ?? 0) * 0.5, -0.45, 0.45) : ride ? ride.yaw : (d.taxi?.yaw ?? p.yaw);
+    const yaw = v ? v.yaw + this.turnLag - THREE.MathUtils.clamp((v.slip ?? 0) * 0.5, -0.45, 0.45) : ride ? ride.yaw : (d.taxi?.yaw ?? p.yaw) + this.turnLag;
     const speed = v ? v.speed : ride ? ride.speed : (d.taxi?.speed ?? 0);
     if (!m) return false;
     if (!this.wasDriving) {
@@ -1176,12 +1194,12 @@ export class DriveSystem {
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.camYaw += dy * Math.min(1, dt * (speed < -1 ? 1.5 : 4));
 
-    const fov = 65 + Math.min(24, Math.abs(speed) * 0.6);
+    const fov = 65 + (calmMotion() ? 0 : Math.min(24, Math.abs(speed) * 0.6));
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
       cam.updateProjectionMatrix();
     }
-    const drunk = s.stats.intox / 100;
+    const drunk = swayOn() ? s.stats.intox / 100 : 0;
     const hood = this.hood && !!v;
     if (hood) {
       m.root.updateMatrixWorld();
@@ -1240,7 +1258,7 @@ export class DriveSystem {
       const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;
       cam.rotateZ(roll * (drunk - 0.1) * 0.3);
     }
-    if (this.shake > 0.005) {
+    if (this.shake > 0.005 && !calmMotion()) {
       const a = this.shake * this.shake;
       cam.position.x += (Math.random() - 0.5) * a * 0.5;
       cam.position.y += (Math.random() - 0.5) * a * 0.35;

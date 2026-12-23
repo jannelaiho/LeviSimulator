@@ -9,7 +9,7 @@ const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
     contents:
-      'export * from "./src/pikefrenzy/rules.ts"; export * from "./src/pikefrenzy/sim.ts"; export { default as feature } from "./src/pikefrenzy/pikefrenzy.feature.ts";',
+      'export * from "./src/pikefrenzy/rules.ts"; export * from "./src/pikefrenzy/sim.ts"; export { openTrip } from "./src/events/done.ts"; export { default as feature } from "./src/pikefrenzy/pikefrenzy.feature.ts";',
     resolveDir: root,
     loader: "ts",
   },
@@ -96,6 +96,19 @@ ok(!c.decided(3) && c.won(4), "another room's winner is forgotten, my own win is
 
 let clock = 1000;
 performance.now = () => clock * 1000;
+const POND = (x) => ({
+  id: `p${x}`,
+  kind: "pond",
+  area: 1000,
+  inlets: [],
+  level: 0,
+  outline: [
+    [x - 100, -100],
+    [x + 100, -100],
+    [x + 100, 100],
+    [x - 100, 100],
+  ],
+});
 const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   const sent = [];
   const paid = [];
@@ -105,6 +118,7 @@ const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   let frame;
   const pf = R.feature.mount({
     get: (k) => handles[k],
+    world: { heightAt: () => 0, features: { lakes: [POND(0), POND(2000)] } },
     push: (q) => paid.push(q),
     toast: noop,
     onFrame: (_stage, fn) => (frame = fn),
@@ -274,6 +288,96 @@ newcomer.tick();
 newcomer.net.hearQuest(9, "Nine", "done", "pike", [DAY, 1, 1]);
 newcomer.tick(R.HOLD_S + 0.1);
 ok(!newcomer.paid.length, "and the newcomer is not paid, whoever has the lower id");
+
+const watcher = ({ sawIt = true, at = 5000, who = 9, inside = "" } = {}) => {
+  const w = player("a");
+  w.ice.camp = { x: 0, z: 0 };
+  const cur = (x) => ({ cur: { x, z: 0, interior: "" } });
+  w.net.remotes.map.set(who, { cur: { x: at, z: 0, interior: inside } });
+  w.pf.win = null;
+  w.pf.forced = { day: DAY, start: sawIt ? 5000 : 4900, end: 5200 };
+  for (let i = 0; i < 20; i++) w.tick(1);
+  w.move = (x) => w.net.remotes.map.set(who, cur(x));
+  w.says = (...data) => w.net.hearQuest(who, "Nine", "done", "pike", data);
+  w.taken = () => w.pf.claims.decided(DAY);
+  return w;
+};
+let W = watcher();
+W.says(DAY);
+W.says(DAY, 1);
+W.says(DAY, 1, 1);
+ok(!W.taken(), "nobody who was on no lake all along can end the frenzy");
+W = watcher({ at: 2050 });
+W.says(DAY);
+ok(W.taken(), "a giant landed on another lake counts");
+W = watcher({ at: 2105 });
+W.says(DAY);
+ok(W.taken(), "also when its winner is seen just off the ice");
+W = watcher({ at: 50 });
+W.says(DAY);
+ok(W.taken(), "a claim from the camp counts");
+W = watcher({ at: 50 });
+W.move(5000);
+W.tick(1);
+W.says(DAY, 1);
+ok(W.taken(), "so does the reminder of a winner who has gone home since");
+W = watcher({ at: 2050 });
+for (let x = 2050; x < 2500; x += 20) {
+  W.move(x);
+  W.tick(1);
+}
+W.says(DAY, 1);
+ok(W.taken(), "also when they were seen walking off the ice all the way");
+W = watcher({ inside: "hut" });
+W.move(5000);
+W.tick(1);
+W.says(DAY, 1);
+ok(W.taken(), "and of one who was indoors until just now");
+W = watcher();
+W.net.remotes.map.delete(9);
+W.says(DAY);
+ok(W.taken(), "and the claim of somebody whose place is not known");
+W = watcher({ sawIt: false });
+W.says(DAY, 1, 1);
+ok(W.taken(), "who came in the middle believes a witness");
+W = watcher();
+W.net.onWelcome("a", true);
+W.says(DAY, 1);
+ok(W.taken(), "and after a lost connection nobody is doubted");
+
+const reopened = (character) => {
+  R.openTrip(character);
+  return player("", 5000, 0, false);
+};
+const TRIP_TIME = 5000;
+const land = (p, character) => {
+  p.ice.onGiant(17);
+  p.tick();
+  p.tick(R.HOLD_S + 0.1);
+  Object.assign(character, { time: TRIP_TIME, stats: { money: 0, fun: 0 } });
+  for (const command of p.paid) R.applyPikeCommand(character, command);
+  return character.stats.money;
+};
+const winAlone = (character) => land(reopened(character), character);
+storage.removeItem("levi.pike.won");
+const anna = {};
+ok(winAlone(anna) === R.PRIZE_EURO && storage.getItem("levi.pike.won") === null, "a pike landed offline is paid and kept out of the browser's own notes");
+const kept = JSON.parse(JSON.stringify(anna));
+ok(winAlone(kept) === 0, "after a reload the same character is not paid again that day");
+ok(winAlone({}) === R.PRIZE_EURO, "another character still gets the pike that day");
+const unpaid = reopened({});
+const closedEarly = {};
+R.openTrip(closedEarly);
+unpaid.ice.onGiant(17);
+unpaid.tick();
+unpaid.tick(R.HOLD_S + 0.1);
+ok(unpaid.paid.length === 1 && !closedEarly.claims, "a page closed before the money is paid leaves no mark, so the pike can be won again");
+const online = {};
+R.openTrip(online);
+const roomFrenzy = Array.from({ length: 200 }, (_, i) => i + 10).find((d) => R.windowAt((d - 1) * 1440 + (TRIP_TIME % 1440)));
+ok(land(player("a", TRIP_TIME, roomFrenzy - DAY), online) === R.PRIZE_EURO, "a pike landed online is paid");
+storage.removeItem("levi.pike.won");
+ok(winAlone(online) === 0, "and is that character's one pike of the trip day, also offline");
 
 const s = { stats: { money: 10, fun: 5 } };
 R.applyPikeCommand(s, { type: "pike", kg: 16 });

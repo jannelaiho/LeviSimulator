@@ -207,7 +207,7 @@ export class Creator {
       f("Colour", sw("jacket", JACKET_COLOURS)) +
       f("Detail", sw("accent", ACCENT_COLOURS)) +
       f("Lift pass", seg("pass", OFF_ON)) +
-      `<div class="pf-sec">Pants</div>` +
+      `<div class="pf-sec">Trousers</div>` +
       f("Outfit", seg("suit", SUIT_STYLES)) +
       f("Style", seg("pantsStyle", PANTS_STYLES)) +
       (L.suit ? "" : f("Colour", sw("pants", PANTS_COLOURS))) +
@@ -387,7 +387,7 @@ export class CodeDialog {
         : at === -2
           ? "This character's save is too large to back up. Use the offline copy below."
           : at < 0
-            ? "Not backed up yet: the server can't be reached. The game keeps trying while you play."
+            ? "Not backed up yet. The game keeps trying while you play, and the offline copy below always works."
             : "Backing up…";
   }
 

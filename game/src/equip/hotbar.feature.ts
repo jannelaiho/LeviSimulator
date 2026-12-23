@@ -1,3 +1,4 @@
+import { keyLayout, keyText } from "../ui/keyLayout";
 import { defineFeature } from "../features/context";
 import { WEAPONS, type WeaponId } from "../combat/weapons";
 import { current } from "../player/actions";
@@ -6,7 +7,7 @@ import { equipped, inHand, type EquipCtx, type Equipped } from "../sim/equipped"
 import type { ItemId } from "../sim/types";
 import { TUBE } from "../sledhill/physics";
 import { TOUCH } from "../ui/device";
-import { ICON } from "../ui/touch";
+import { ICON } from "../ui/touchIcons";
 import { equipShown, skisHint, slotIcon, slotName, slotVerb } from "./slot";
 
 const CSS = `
@@ -57,6 +58,7 @@ export default defineFeature("equipHotbar", {
       });
     }
     let next = 0;
+    let shownLayout = keyLayout();
     let shownIcon = "",
       shownVerb = "\u0000",
       shownName = "",
@@ -89,10 +91,11 @@ export default defineFeature("equipHotbar", {
         shownIcon = equipShown.icon;
         ic!.innerHTML = ICON[equipShown.icon];
       }
-      if (shownVerb !== equipShown.verb) {
+      if (shownVerb !== equipShown.verb || shownLayout !== keyLayout()) {
+        shownLayout = keyLayout();
         shownVerb = equipShown.verb;
         vb!.classList.toggle("none", !shownVerb);
-        vb!.innerHTML = shownVerb ? `<b class="kc">Q</b>` : "";
+        vb!.innerHTML = shownVerb ? `<b class="kc">${keyText("Q")}</b>` : "";
         vb!.append(shownVerb || "nothing to do");
       }
       const name = slotName(

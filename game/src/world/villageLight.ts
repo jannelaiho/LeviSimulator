@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { artShader } from "../art/hooks";
 
 const RESOLUTION = 1024;
 const SPAN = 512;
@@ -64,9 +63,7 @@ export class VillageLightMap {
   }
 }
 
-export const VILLAGE_LIGHT_GLSL = artShader(
-  "villageLight",
-  `
+export const VILLAGE_LIGHT_GLSL = `
 uniform sampler2D uVillageLight;
 uniform vec3 uVillageLightBounds;
 uniform float uVillageLightEnabled;
@@ -78,5 +75,4 @@ vec3 villageLight(vec2 xz, float glow) {
   vec2 spill = texture2D(uVillageLight, uv).rg;
   return (spill.r * vec3(0.86, 0.44, 0.16) + spill.g * vec3(0.58, 0.43, 0.27)) * night;
 }
-`,
-);
+`;

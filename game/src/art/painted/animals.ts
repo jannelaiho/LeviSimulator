@@ -77,5 +77,5 @@ export function drawAnimal(m: THREE.MeshLambertMaterial): void {
     sh.vertexShader = VERTEX.reduce(swap, sh.vertexShader);
     sh.fragmentShader = FRAGMENT.reduce(swap, sh.fragmentShader);
   });
-  drawn(m);
+  drawn(m, true);
 }

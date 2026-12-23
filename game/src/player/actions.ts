@@ -496,7 +496,7 @@ export class ActionKeys {
     hold?: ContextAction["hold"];
     only?: boolean;
   } | null = null;
-  private held: { key: ActionKey; a: ContextAction } | null = null;
+  private held: { key: ActionKey; a: ContextAction; only?: boolean } | null = null;
   latchHolds = false;
   private only = false;
   private latched = false;
@@ -505,6 +505,15 @@ export class ActionKeys {
 
   holding(key: ActionKey): ContextAction | null {
     return this.held && this.held.key === key ? this.held.a : null;
+  }
+
+  /** Still at a hold that began with this key: the key is down, or was let go with "Key holds" on toggle. */
+  goesOn(key: ActionKey, id: string, down: boolean, s: SimState): boolean {
+    const a = this.holding(key);
+    if (a?.id !== id) return false;
+    if (down) return true;
+    if (this.latched && !a.latches?.(s)) this.cancel(s);
+    return this.latched;
   }
 
   /** A press sent during `send` runs what the key does on a hold, at the next tick, and never what it does on a tap. False when the press was refused. */
@@ -565,7 +574,8 @@ export class ActionKeys {
       const i = list.findIndex((q) => q.a === a);
       return i >= 0 && this.runFrom(list.slice(i), s);
     } else if (this.held && this.held.key === key) {
-      if (this.latchHolds && !this.latched && this.held.a.latches?.(s)) {
+      // a touch button keeps such a hold down by itself and says when it is over
+      if (this.latchHolds && !this.latched && !this.held.only && this.held.a.latches?.(s)) {
         this.latched = true;
         return true;
       }
@@ -587,11 +597,11 @@ export class ActionKeys {
     if (p && heldAt - p.t0 >= HOLD_S) {
       this.pending = null;
       if (p.alt && p.altHold && p.alt.hold) {
-        this.held = { key: p.key, a: p.alt };
+        this.held = { key: p.key, a: p.alt, only: p.only };
         return void p.alt.hold.call(p.alt, s, this.commands);
       }
       if (p.alt) return void p.alt.run(s, this.commands);
-      this.held = { key: p.key, a: p.a };
+      this.held = { key: p.key, a: p.a, only: p.only };
       p.hold!.call(p.a, s, this.commands);
     }
   }

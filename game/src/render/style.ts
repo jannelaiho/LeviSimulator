@@ -1,4 +1,3 @@
-// so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
 import * as THREE from "three";
 import { artMaterial, artShader } from "../art/hooks";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
@@ -341,23 +340,21 @@ export class StylePass extends Pass {
 }
 
 const KEY_LINES = "levisim.gfx.outlines";
-const KEY_LIGHT = "levisim.gfx.stylit";
-const read = (k: string) => {
+const saved = (): boolean => {
   try {
-    return localStorage.getItem(k) !== "0";
+    return localStorage.getItem(KEY_LINES) !== "0";
   } catch {
     return true;
   }
 };
 export const stylePrefs = {
-  outlines: read(KEY_LINES),
-  lighting: read(KEY_LIGHT),
+  outlines: saved(),
   listeners: [] as (() => void)[],
-  set(k: "outlines" | "lighting", on: boolean): void {
-    this[k] = on;
+  setOutlines(on: boolean): void {
+    this.outlines = on;
     for (const f of this.listeners) f();
     try {
-      localStorage.setItem(k === "outlines" ? KEY_LINES : KEY_LIGHT, on ? "1" : "0");
+      localStorage.setItem(KEY_LINES, on ? "1" : "0");
     } catch {}
   },
 };

@@ -338,7 +338,9 @@
       inset 0 0 0 4px var(--mitten),
       var(--line);
   }
-  .tc.arc :is(.tc-ph, .tc-items, .tc-menu):not(.dn) {
+  .tc.arc :is(.tc-ph, .tc-menu, .sm):not(.dn, .lit),
+  .tc[data-m="drive"] .b:is(.tc-h, .hb):not(.dn),
+  .tc[data-m="drive"][data-drive-action="exit"] .b.tc-e:not(.dn) {
     border-color: transparent;
     background-color: var(--face);
   }

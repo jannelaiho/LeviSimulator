@@ -1,20 +1,17 @@
 import type * as THREE from "three";
 import type { Role } from "../drive/vehicleLook";
-import type { BodyData } from "../npc/body/mesh";
 import type { Look } from "../npc/rigTypes";
 import type { ClimbShape } from "../sim/climbShapeTypes";
 import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
 import type { Part } from "../world/mesh";
-import type { SkyPalette } from "../world/sky";
 import type { Builder } from "../world/roofs";
-import type { Pt, VenueData } from "../types";
+import type { PisteData, Pt, VenueData } from "../types";
 import type { MatClass } from "../interiors/geo";
 import type { InteriorLayout } from "../interiors/layoutTypes";
 
 export interface ArtMaterials {
   sky: THREE.ShaderMaterial;
-  stars: THREE.ShaderMaterial;
   aurora: THREE.ShaderMaterial;
   eventAurora: THREE.ShaderMaterial;
   ground: THREE.MeshLambertMaterial;
@@ -48,20 +45,14 @@ export interface ArtMaterials {
   things: THREE.Material;
   /** The shaggy coats and masks of the goats on 13 January, after `things`. `lock` runs 0 to 1 down each tuft of wool and is -1 elsewhere; a coat's own colour is its instance colour, which a mask lacks. */
   fleece: THREE.MeshLambertMaterial;
-  /** What stands still but is no building: event huts and poles, fuse cabinets, the sled hill's hut and posts, the helicopter pad. Called for each material. */
-  standing: THREE.Material;
   /** Windows of vehicles, see-through or not. */
   glass: THREE.Material;
   /** The see-through hoods on lift chairs. */
   bubbles: THREE.MeshLambertMaterial;
   /** Additive flames, sparks and small lamps. */
   sparks: THREE.Material;
-  /** Christmas bulbs, one point each: a shader on the small trees round the square, plain points on the big tree, eaves and yards. */
-  fairyLights: THREE.ShaderMaterial | THREE.PointsMaterial;
   /** Headlight beams, halos round lamps and the glow round a fire. */
   lampPools: THREE.Material;
-  /** Everything solid standing about outdoors, parked cars included: one mesh with vertex colours. */
-  props: THREE.MeshLambertMaterial;
   beacons: THREE.ShaderMaterial;
   beaconIcons: THREE.SpriteMaterial;
   /** The light to walk to in a dream. */
@@ -115,14 +106,9 @@ export interface ArtShaders {
   /** `float styleRamp(float x)`: how light falls off across a surface. */
   lightRamp: string;
   rimLight: string;
-  hillShade: string;
   snow: string;
   snowNormal: string;
   snowGlow: string;
-  /** `vec3 villageLight(vec2 xz, float glow)`: light from windows and lamps on the ground and walls at night. */
-  villageLight: string;
-  /** Low graphics only: the lines that turn `gl_FragColor` into finished colour. Pair it with `lowColor`. */
-  lowTone: string;
 }
 
 export interface ArtValues {
@@ -131,26 +117,20 @@ export interface ArtValues {
   /** Each part of a parked car, once per model, before all of them are packed into the shared props mesh. */
   parkedPart: Part & { role: Role };
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
-  shadow: { size: number; bias: number; normalBias: number; radius: number };
   buildings: {
-    /** Null keeps today's paint. */
-    wallColor: ((id: string, today: THREE.Color) => THREE.Color) | null;
-    trimColor: ((wall: THREE.Color) => THREE.Color) | null;
-    /** The longest flat piece fixed to a wall, so that ledges and glass can follow a bent wall. */
-    ledgeM: number;
     /** Icicles, log ends, specks in the plaster and the modelled eaves on the square, which hang on an unbent roof. */
     trinkets: boolean;
     /** How far away window frames and sills are drawn, in metres. */
     trimRangeM: number;
   };
-  /** `renderOrder` of the signs in a room: above 4 draws them after glass, beams and haze. */
-  signOrder: number;
-  /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, where its star sits, and its widest radius per metre of height. */
-  squareTree: { lean(height: number): number; starY: number; girth: number };
+  /** The lit tree on the square, 12 m tall: where its star sits, and its widest radius per metre of height. */
+  squareTree: { starY: number; girth: number };
   /** Whether a postal carrier with a kick sled does a daily round in the village. */
   postRound: boolean;
-  /** How many of today's snowflakes are drawn, 0 to 1. */
-  flakeShare: number;
+  /** How many flakes are drawn when `amount` of 0 to 1 falls and the graphics tier allows `most`. */
+  flakeCount(amount: number, most: number): number;
+  /** How much of the light under a venue's sign is plain warm lamplight, not the colour of its kind, 0 to 1. */
+  signLightWarmth: number;
   /** Whether the sparks of the New Year show and of players' rockets flicker. */
   rocketFlicker: boolean;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
@@ -163,14 +143,8 @@ export interface ArtValues {
   roomPlan: InteriorLayout;
   /** A fixed 0 to 1 beat for every lamp in a room, so none of them jumps with the music. Null follows the music. */
   lampBeat: number | null;
-  /** How far each layer of contact shade reaches out from a wall or a piece of furniture, in metres. */
-  roomShade: number[];
-  /** The new people's meshes, once, as they load. */
-  body: BodyData;
   /** The colours and run lines of both maps. */
   map: MapLook;
-  /** Sung karaoke words as dark letters on a bright strip, for a look that cannot tell them apart by colour. */
-  karaokeStrip: boolean;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
   /** The floor people board a lift from. */
@@ -218,7 +192,7 @@ export interface ArtVillage extends ArtSquare {
   stand(x: number, z: number, yaw: number, halfWidth: number, halfDepth: number, height: number): number;
 }
 
-export interface ArtModels {
+interface ArtModels {
   /** More things for the village, placed once everything of the game's own is up. */
   villageExtras(village: ArtVillage): THREE.Object3D;
   /** The board over a venue's door, 112 pixels high for a sign of 1.1 m. */
@@ -226,14 +200,10 @@ export interface ArtModels {
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
   tree(type: number, lod: number): THREE.BufferGeometry | null;
   treeCards(): THREE.Texture;
-  /** Runs every frame at night with one car's headlight pool, or with the instanced mesh of all traffic's: allocate nothing. */
-  layHeadlights(beam: THREE.Mesh, world: { heightAt(x: number, z: number): number }): void;
   /** What stands up through open snow around the player, about half a metre tall. Set `wind` in the material as x, z and seconds. */
   groundPlant(): { geometry: THREE.BufferGeometry; material: THREE.Material; wind: { value: THREE.Vector3 } };
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;
-  /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
-  playerCarries(): { back: THREE.Object3D; hand: THREE.Object3D };
   /**
    * Called once for each building in the village. The game stands people on today's roof, not on the bent one.
    * Where `climbed` is true there may be a ladder or stairs, so keep the drawn snow at their feet; elsewhere set `feet`.
@@ -305,6 +275,7 @@ export interface ArtWorld {
   people(): readonly ArtPerson[];
   /** Feet of the player while they are on foot or on skis. */
   player(): { readonly x: number; readonly y: number; readonly z: number } | null;
+  pistes: readonly PisteData[];
   /** Points at the sun or the moon. */
   toLight: THREE.Vector3;
 }
@@ -327,13 +298,9 @@ export interface ArtStyle {
   materials?: { [K in keyof ArtMaterials]?: (material: ArtMaterials[K]) => void };
   values?: { [K in keyof ArtValues]?: (today: ArtValues[K]) => ArtValues[K] };
   models?: Partial<ArtModels>;
-  /** Change the colours and strengths in place, once, before the sky is built. */
-  paintSky?(palette: SkyPalette): void;
   screen?(): ArtScreen;
   /** Like `screen`, but only on Low graphics, where the game has no passes of its own. */
   lowScreen?(): ArtScreen;
-  /** `shaders.lowTone` for a colour that reaches the screen without a shader. */
-  lowColor?(from: THREE.Color, exposure: number, out: THREE.Color): THREE.Color;
   onWorld?(world: ArtWorld): void;
   onSky?(sky: ArtSkyFrame): void;
   onFrame?(frame: ArtFrame): void;
@@ -364,15 +331,9 @@ export function artMaterial<K extends keyof ArtMaterials, M extends ArtMaterials
 
 export const artModel = <K extends keyof ArtModels>(slot: K): ArtModels[K] | undefined => ask(slot)?.models?.[slot];
 
-export function artPaintSky(palette: SkyPalette): void {
-  ask("paintSky")?.paintSky?.(palette);
-}
-
 export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? null;
 
 export const artLowScreen = (): ArtScreen | null => ask("lowScreen")?.lowScreen?.() ?? null;
-
-export const artLowColor = (): ArtStyle["lowColor"] => ask("lowColor")?.lowColor;
 
 /** The style draws the final picture itself, so the canvas needs no edge smoothing of its own. */
 export const artOwnsScreen = (low: boolean): boolean => !!(ask("screen")?.screen ?? (low && style?.lowScreen));

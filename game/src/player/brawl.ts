@@ -14,7 +14,7 @@ import { remoteSwingSeen } from "../combat/remotePose";
 import { effortSfx, impactSfx } from "../combat/sfx";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
-import { prefs } from "../ui/prefs";
+import { swayOn } from "../comfort/motion";
 import { COUNTER_PVP_MS, COUNTER_PVP_STRENGTH } from "../combat/tactics";
 
 export interface StrikeInfo {
@@ -428,7 +428,7 @@ export class BrawlGlue {
     if (b && (b.hitSeq ?? 0) !== this.hitSeen) {
       const first = this.hitSeen < 0;
       this.hitSeen = b.hitSeq ?? 0;
-      if (!first && this.rig && prefs.shake && b.react) {
+      if (!first && this.rig && swayOn() && b.react) {
         const k = b.react.blocked ? 0.25 : b.react.k;
         const y = (b.react.side || (Math.random() < 0.5 ? -1 : 1)) * 0.035 * k;
         const pi = (b.react.zone === "head" ? -0.03 : 0.025) * k;

@@ -313,7 +313,7 @@ export class EventProps {
   constructor() {
     this.group.name = "event-props";
     const lam = lambert();
-    const fixed = artMaterial("standing", new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const fixed = new THREE.MeshLambertMaterial({ vertexColors: true });
     const flagMat = new THREE.MeshLambertMaterial({ vertexColors: false, side: THREE.DoubleSide });
     const caseMat = artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));
     const snow = snowMat();
@@ -326,7 +326,7 @@ export class EventProps {
     hookFlagMesh(this.flags.mesh, flagDepthMaterial("gate", gateCloth));
     this.cases = new InstBatch(suitcase(), caseMat, 40, "ev-cases");
     this.huts = new InstBatch(hut(), fixed, 4, "ev-huts");
-    const bannerMat = artMaterial("standing", new THREE.MeshLambertMaterial({ vertexColors: true, map: bannerTexture() }));
+    const bannerMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: bannerTexture() });
     const hang = (use: BannerUse) => new InstBatch(bannerGeo(use), bannerMat, 2, `ev-banner-${use}`);
     this.banners = { race: hang("race"), slalom: hang("slalom"), foam: hang("foam"), air: hang("air"), derby: hang("derby") };
     this.blocks = new InstBatch(snowBlock(), snow, 24, "ev-blocks");

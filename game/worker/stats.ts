@@ -28,6 +28,7 @@ import { VOICE_DAY_GB, VOICE_MONTH_GB, type BudgetState } from "../src/voice/pro
 import { parseEvents, parseUid } from "../src/telemetry/engage";
 import { place } from "../src/place";
 import { parseErrors, type ErrReport } from "../src/telemetry/errors";
+import { Buckets, netOfReq, readCapped } from "./limits";
 import STATS_PAGE from "./stats.html";
 
 export const STATS_ROOM = "~stats";
@@ -264,35 +265,7 @@ let evPend: Record<string, number> = {};
 let evErr = new Map<string, ErrReport & { n: number }>();
 let evUniq: number[] = [];
 let evTimer = false;
-let evRate = new Map<string, { t: number; n: number }>();
-
-async function readCapped(req: Request, max = EV_BODY_MAX): Promise<string | null> {
-  if (Number(req.headers.get("content-length") ?? 0) > max || !req.body) return null;
-  const rd = req.body.getReader();
-  const dec = new TextDecoder();
-  let out = "";
-  let n = 0;
-  for (;;) {
-    const { done, value } = await rd.read();
-    if (done) return out + dec.decode();
-    n += value.byteLength;
-    if (n > max) {
-      void rd.cancel().catch(() => {});
-      return null;
-    }
-    out += dec.decode(value, { stream: true });
-  }
-}
-
-function overRate(ip: string, now: number): boolean {
-  if (evRate.size > 2000) evRate = new Map();
-  const r = evRate.get(ip);
-  if (!r || now - r.t >= 60_000) {
-    evRate.set(ip, { t: now, n: 1 });
-    return false;
-  }
-  return ++r.n > EV_PER_MIN;
-}
+const evRate = new Buckets();
 
 let hmacKey: { k: string; key: CryptoKey } | null = null;
 
@@ -332,8 +305,8 @@ export async function statsEvent(req: Request, env: StatsEnv, ctx: ExecutionCont
   const done = new Response(null, { status: 204 });
   if (!env.STATS_KEY || req.method !== "POST") return done;
   try {
-    if (overRate(req.headers.get("cf-connecting-ip") ?? "?", Date.now())) return done;
-    const text = await readCapped(req);
+    if (!evRate.take(netOfReq(req), EV_PER_MIN, 60_000 / EV_PER_MIN, Date.now())) return done;
+    const text = await readCapped(req, EV_BODY_MAX);
     if (text === null) return done;
     const body = JSON.parse(text);
     for (const k of parseEvents(body)) evPend[k] = (evPend[k] ?? 0) + 1;
@@ -427,12 +400,14 @@ export async function errTop(storage: DurableObjectStorage): Promise<unknown[]> 
 const FB_BODY_MAX = 2048;
 const FB_TEXT_MAX = 400;
 const FB_PER_IP = 3;
-const FB_WINDOW_MS = 10 * 60_000;
+const FB_REFILL_MS = 10 * 60_000;
+const FB_PER_NET_DAY = 12;
 const FB_PER_HOUR = 60;
-const FB_KEEP = 200;
+const FB_KEEP = 500;
 const FB_SHOW = 50;
 const F = "f:";
-let fbRate = new Map<string, { t: number; n: number }>();
+const fbRate = new Buckets();
+const fbDay = new Buckets();
 let fbHour = { t: 0, n: 0 };
 
 export interface Feedback {
@@ -457,15 +432,11 @@ export function parseFeedback(body: unknown, now: number): Feedback | null {
   return { t: now, r, x, v };
 }
 
-function fbOver(ip: string, now: number): boolean {
+export function fbOver(net: string, now: number): boolean {
   if (now - fbHour.t >= 3600_000) fbHour = { t: now, n: 0 };
   if (fbHour.n >= FB_PER_HOUR) return true;
-  if (fbRate.size > 2000) fbRate = new Map();
-  const r = fbRate.get(ip);
-  // the isolate-wide count only grows for an address still under its own limit, so one address cannot use it all up
-  if (r && now - r.t < FB_WINDOW_MS && r.n >= FB_PER_IP) return true;
-  if (!r || now - r.t >= FB_WINDOW_MS) fbRate.set(ip, { t: now, n: 1 });
-  else r.n++;
+  // the isolate-wide count only grows for a network still under its own limits, so one network cannot use it all up
+  if (!fbRate.take(net, FB_PER_IP, FB_REFILL_MS, now) || !fbDay.take(net, FB_PER_NET_DAY, (24 * 3600_000) / FB_PER_NET_DAY, now)) return true;
   fbHour.n++;
   return false;
 }
@@ -475,7 +446,7 @@ export async function statsFeedback(req: Request, env: StatsEnv, ctx: ExecutionC
   if (!env.STATS_KEY || req.method !== "POST") return done;
   try {
     const now = Date.now();
-    if (fbOver(req.headers.get("cf-connecting-ip") ?? "?", now)) return new Response(null, { status: 429 });
+    if (fbOver(netOfReq(req), now)) return new Response(null, { status: 429 });
     const text = await readCapped(req, FB_BODY_MAX);
     const fb = text === null ? null : parseFeedback(JSON.parse(text), now);
     if (!fb) return done;
@@ -513,6 +484,10 @@ export async function fbList(storage: DurableObjectStorage): Promise<Feedback[]>
   return [...(await storage.list<Feedback>({ prefix: F, reverse: true, limit: FB_SHOW })).values()];
 }
 
+const KEY_TRIES = 10;
+const KEY_REFILL_MS = 30_000;
+const keyTries = new Buckets();
+
 const BASE_HEADERS: Record<string, string> = {
   "cache-control": "no-store",
   "x-robots-tag": "noindex, nofollow, noarchive",
@@ -541,9 +516,13 @@ export async function statsRoute(req: Request, env: StatsEnv, path: string): Pro
       },
     });
   }
+  const net = netOfReq(req);
+  if (!keyTries.take(net, KEY_TRIES, KEY_REFILL_MS, Date.now(), 0)) return new Response("Too many tries", { status: 429, headers: BASE_HEADERS });
   const m = /^Bearer\s+(.+)$/.exec(req.headers.get("authorization") ?? "");
-  if (!m || !(await keyOk(m[1].trim(), env.STATS_KEY)))
+  if (!m || !(await keyOk(m[1].trim(), env.STATS_KEY))) {
+    keyTries.take(net, KEY_TRIES, KEY_REFILL_MS, Date.now());
     return new Response("Unauthorized", { status: 401, headers: { ...BASE_HEADERS, "www-authenticate": "Bearer" } });
+  }
   const get = async (room: string, path: string): Promise<unknown> => {
     try {
       const r = await env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(`https://stats${path}`);

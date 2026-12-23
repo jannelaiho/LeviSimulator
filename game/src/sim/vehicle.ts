@@ -14,7 +14,8 @@ import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, roadCheckRate, searchPoints 
 import { MASS, obbContact, resolve, type Body } from "./carPhysics";
 import { vehicleHooks } from "./vehicleHooks";
 import { towAccelScale, towLoad, towSpeedScale } from "./towLoad";
-import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash";
+import { blockLedge } from "./ledge";
+import { CAR_LEDGE_M, callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash";
 import { CAR_IN, carTraits, onLakeIce, stepSnowCar, type CarSpecLike, type CarSurface, type CarTraits } from "./snowCar";
 import { SKIS_KEY } from "./keyNames";
 import { featureAnchor } from "../place/anchors.ts";
@@ -529,16 +530,17 @@ export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
     fz = -Math.cos(v.yaw);
   const rx = Math.cos(v.yaw),
     rz = -Math.sin(v.yaw);
-  let ox = v.x - rx * (spec.wid / 2 + 0.7),
-    oz = v.z - rz * (spec.wid / 2 + 0.7);
+  const side = spec.wid / 2 + (v.kind === "kicksled" || v.kind === "snowmobile" ? 0.5 : 0.7);
+  let ox = v.x - rx * side,
+    oz = v.z - rz * side;
   for (const [a, b] of [
     [-1, 0],
     [1, 0],
     [0, -1],
     [0, 1],
   ] as const) {
-    POS.x = v.x + rx * a * (spec.wid / 2 + 0.7) + fx * b * (spec.len / 2 + 0.8);
-    POS.z = v.z + rz * a * (spec.wid / 2 + 0.7) + fz * b * (spec.len / 2 + 0.8);
+    POS.x = v.x + rx * a * side + fx * b * (spec.len / 2 + 0.8);
+    POS.z = v.z + rz * a * side + fz * b * (spec.len / 2 + 0.8);
     const px = POS.x,
       pz = POS.z;
     if (!w.collide(POS, 0.4)) {
@@ -546,10 +548,6 @@ export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
       oz = pz;
       break;
     }
-  }
-  if (v.kind === "kicksled" || v.kind === "snowmobile") {
-    ox = v.x - rx * (spec.wid / 2 + 0.5);
-    oz = v.z - rz * (spec.wid / 2 + 0.5);
   }
   POS.x = ox;
   POS.z = oz;
@@ -723,10 +721,12 @@ function driveCar(s: SimState, v: VehicleState, sp: CarSpecLike, traits: CarTrai
   finishDrive(s, v, w, v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw), d.depth, dt, d.wrecked);
 }
 
+const FROM = { x: 0, z: 0 };
+
 function finishDrive(s: SimState, v: VehicleState, w: SimWorld, vl: number, depth: number, dt: number, wrecked: boolean): void {
   updateSink(v, depth, vl, dt);
   collideVehicle(s, v, w);
-  groundFollow(s, v, w, dt);
+  groundFollow(s, v, w, dt, FROM.x, FROM.z);
   v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
   if (v.damage >= 100 && !wrecked) toast(s, `The ${v.name} is wrecked. It limps on at walking pace, smoking like a sauna stove.`, "bad");
 }
@@ -735,6 +735,8 @@ function finishDrive(s: SimState, v: VehicleState, w: SimWorld, vl: number, dept
 const TRACKS_HOLD = 2.5;
 
 function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, dt: number): void {
+  FROM.x = v.x;
+  FROM.z = v.z;
   if (crashPre(s, v, w, dt)) return;
   if ((s.coldCrank ?? 0) > 0) {
     s.coldCrank! -= dt;
@@ -1078,9 +1080,12 @@ function stepLoose(s: SimState, v: VehicleState, w: SimWorld, dt: number): void 
   sw = Math.abs(sw) <= dw ? 0 : sw - Math.sign(sw) * dw;
   v.spinV = sw;
   v.yaw += sw * dt;
+  const ox = v.x,
+    oz = v.z;
   v.x += v.vx * dt;
   v.z += v.vz * dt;
   collideVehicle(s, v, w);
+  blockLedge(w, v, ox, oz, CAR_LEDGE_M);
   v.y = w.heightAt(v.x, v.z);
   v.speed = v.vx * fx + v.vz * fz;
   if (Math.hypot(v.vx, v.vz) < 0.03 && Math.abs(v.spinV ?? 0) < 0.02) {
@@ -1103,10 +1108,13 @@ function rollDriverless(s: SimState, v: VehicleState, w: SimWorld, dt: number): 
     nfz = -Math.cos(v.yaw);
   v.vx = nfx * sp;
   v.vz = nfz * sp;
+  const ox = v.x,
+    oz = v.z;
   v.x += v.vx * dt;
   v.z += v.vz * dt;
-  v.y = w.heightAt(v.x, v.z);
   collideVehicle(s, v, w);
+  blockLedge(w, v, ox, oz, CAR_LEDGE_M);
+  v.y = w.heightAt(v.x, v.z);
   v.speed = v.vx * nfx + v.vz * nfz;
   if (Math.abs(v.speed) < 0.05) {
     v.vx = v.vz = v.speed = 0;
@@ -2194,6 +2202,8 @@ function returnSkis(s: SimState, x: number, z: number): void {
   );
 }
 
+export const CHASE_AFTER_S = 0.8;
+export const CHASE_MS = 5.4;
 function stepChaser(s: SimState, dt: number): void {
   const d = driveOf(s);
   const c = d.chaser!;
@@ -2231,7 +2241,7 @@ function stepChaser(s: SimState, dt: number): void {
     d.chaser = null;
     return;
   }
-  const sp = c.t < 0.8 ? 0 : 5.4;
+  const sp = c.t < CHASE_AFTER_S ? 0 : CHASE_MS;
   if (dist > 0.01) {
     c.x += (dx / dist) * Math.min(dist, sp * dt);
     c.z += (dz / dist) * Math.min(dist, sp * dt);
@@ -2296,7 +2306,7 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
           spd > 14
             ? pick(s, [
                 `Wipers on maximum at ${Math.round(spd * 3.6)} km/h, blower on hurricane. Steering: optional.`,
-                "Wipers on maximum, blower on hurricane. Rally Finland would be proud.",
+                "Wipers on maximum, blower on hurricane. A rally driver would be proud.",
               ])
             : pick(s, ["Wipers on max, blower on full. Lapland car wash: drive-through edition.", "Wipers on max. The snow fights back. You win, mostly."]),
           "info",

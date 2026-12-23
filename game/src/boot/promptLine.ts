@@ -13,6 +13,8 @@ const FIGHT_HINT_S = 4,
 const FIGHT_GUIDE_LINGER_S = 5;
 const FIGHT_HINT = "<b>F</b>: Punch · <b>V</b>: Kick · <b>G</b>: Shove · <b>Hold G</b>: Guard";
 
+const withNote = (note: string, action: string): string => (action ? `${note} · ${action}` : note);
+
 export class PromptLine {
   all = "";
   private stillSince = 0;
@@ -34,11 +36,14 @@ export class PromptLine {
     if (choice.isOpen) return state.venueLine ? escapeHtml(stripEmoji(onTouch(state.venueLine))) : "";
     const override = host.promptOverride(state);
     if (override !== null) return override;
+    const note = host.promptNote(state);
+    if (note !== null && ((p.liftDrop && !p.liftDrop.landed) || p.mode === "crashed" || brawl.down)) return note;
     if (p.liftDrop && !p.liftDrop.landed) return "";
     if (p.mode === "crashed") return "Getting up… slowly…";
     if (brawl.down) return "";
     const info = drive.info(state);
-    if (info?.only) return info.text;
+    if (info?.only) return note === null ? info.text : withNote(note, info.text);
+    if (note !== null && TOUCH) return note;
     const sideDrivingGuide = !TOUCH && drive.driving(state) !== null;
     const eLine = promptFor("E", state);
     const ePrompt = sideDrivingGuide && (focusEAction()?.priority ?? 0) <= PRIORITY.seat ? "" : eLine;
@@ -54,6 +59,7 @@ export class PromptLine {
     const standingE = isStandingE(eId, ePrompt) || ambientE;
     const covered = hints?.showActions(standingE, ePrompt, qPrompt);
     if (covered?.e) parts[0] = "";
+    if (note !== null) return withNote(note, ambientE ? "" : parts[0]);
     parts[1] = "";
     const now = performance.now() / 1000;
     if (Math.hypot(p.vx, p.vz) > 0.3 || p.mode !== "walk") this.stillSince = now;

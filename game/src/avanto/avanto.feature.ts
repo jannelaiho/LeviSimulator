@@ -3,7 +3,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { screenExtra } from "../player/effects";
 import { reportScore } from "../scores/report";
 import { TOUCH } from "../ui/device";
-import { prefs } from "../ui/prefs";
+import { swayOn } from "../comfort/motion";
 import { typesIntoField } from "../ui/typing";
 import {
   AVANTO_BOARD,
@@ -258,12 +258,13 @@ function installHook(st: AvantoState): void {
 }
 
 function installPrompt(st: AvantoState): void {
+  st.ctx.onPromptNote((s) => {
+    if (st.dare || !st.afterLine || !s.interior) return null;
+    if (now() < st.afterLine.until) return st.afterLine.text;
+    st.afterLine = null;
+    return null;
+  });
   st.ctx.onPromptOverride((s) => {
-    if (!st.dare && st.afterLine && s.interior) {
-      if (now() < st.afterLine.until) return st.afterLine.text;
-      st.afterLine = null;
-      return null;
-    }
     if (!st.dare || !s.interior) return null;
     const sec = Math.floor(st.dare.t);
     const n = rivalsIn(st.dare);
@@ -317,13 +318,13 @@ function installLate(st: AvantoState): void {
   // after the camera is placed for the frame, so the rig overwrites the shiver again next frame
   st.ctx.onFrame("late", (f) => {
     if (!st.dare) {
-      if (st.wobble > 0 && prefs.shake) st.ctx.camera.rotation.z += wobbleRoll(st.wobble, f.clock);
+      if (st.wobble > 0 && swayOn()) st.ctx.camera.rotation.z += wobbleRoll(st.wobble, f.clock);
       return;
     }
     if (st.jolt > 0) st.jolt -= f.dt;
     const k = Math.min(1, shiver(st.dare) + (st.jolt > 0 ? (st.jolt / JOLT) * 0.5 : 0));
     setBlur(st, Math.round(Math.max(0, (k - BLUR_FROM) / (1 - BLUR_FROM)) * BLUR_STEPS));
-    if (!prefs.shake || k <= 0) return;
+    if (!swayOn() || k <= 0) return;
     const t = f.clock * SHIVER_RATE;
     const a = k * SHIVER_ROT;
     st.ctx.camera.rotation.z += Math.sin(t) * a;
@@ -353,7 +354,7 @@ function installNet(st: AvantoState): void {
   st.net.listenQuest(AVANTO_QID, (id, nick, op, data) => {
     if (id === st.net.selfId) return;
     if (matches(st.party, data)) {
-      if (inRoom(st, id, st.party.room)) hear(st.party, st.net.selfId, id, op, data);
+      if (inRoom(st, id, st.party.room)) hear(st.party, st.net.selfId, id, op, data, now());
       if (st.settle) settleNow(st);
       return;
     }
@@ -367,6 +368,6 @@ function installNet(st: AvantoState): void {
       const who = nick || st.net.remotes.map.get(id)?.nick || "A friend";
       st.joinLabel = `Join ${who} in the ice hole: last one in wins`;
       st.interiors.chatBubble(id, who, "Into the ice hole! Who's in?", false);
-    } else if (matches(st.heard, data)) hear(st.heard, st.net.selfId, id, op, data);
+    } else if (matches(st.heard, data)) hear(st.heard, st.net.selfId, id, op, data, now());
   });
 }

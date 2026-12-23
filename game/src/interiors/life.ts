@@ -261,6 +261,9 @@ export function bandPose(p: Pose, act: string, t: number, seed: number, beat: nu
   return p;
 }
 
+/** Metres in front of the middle of the seat: a chair has a back, and a padded jacket needs room before it. */
+export const sitForward = (type: string | null | undefined): number => (type === "chair" || type === "armchair" ? 0.05 : -0.08);
+
 export function sitPose(p: Pose, t: number, seed: number, seatY: number, drink: boolean): Pose {
   seatedPose(p, t, seed, false);
   p.crouch = HIP_H - seatY - 0.1;
@@ -336,7 +339,7 @@ const ROLE_LINES: Record<string, string[]> = {
   bouncer: ['"VIP only. You are a VIP: a Very Intoxicated Person. Still no."', '"Move along, snowflake."'],
   VIP: ['"We\'re VIPs. Very Important Pensioners. Retired dentists from Espoo."'],
   "toilet queue": [
-    '"Don\'t even think about cutting the line."',
+    '"Don\'t even think about jumping the queue."',
     "\"Someone's been in there for 40 minutes. We think he's living there now.\"",
     '"*crosses legs harder*"',
   ],
@@ -356,7 +359,7 @@ const ROLE_LINES: Record<string, string[]> = {
   "steaming Finn": ['"Water is +1 °C. Practically a jacuzzi."', '"Ahhhh. Now I can feel my soul again."'],
   "rental clerk": ['"Boot size? Doesn\'t matter, we only have 38 and 47."'],
   cashier: ['"Bag? Five cents. Salmiakki? That\'s on the house. Nobody else buys it."'],
-  shopper: ['"Where\'s the normal candy? This is all salty liquorice!"', '"Lonkero, rye bread, sausage. Dinner of champions."'],
+  shopper: ['"Where are the normal sweets? This is all salty liquorice!"', '"Lonkero, rye bread, sausage. Dinner of champions."'],
   "band singer": ['"Thank you, thank you! Autographs are €5, selfies €10, hugs free."', "\"I wrote 'Levi Levi Levi' on a chairlift. It took the whole ride.\""],
   guitarist: ["*plays a solo at you personally*", '"Three chords and the truth. Mostly three chords."'],
   bassist: ['"Nobody notices the bass player. Thanks for noticing."', "*nods to the beat. Says nothing. A true Finnish bassist.*"],
@@ -392,10 +395,10 @@ const ROLE_LINES: Record<string, string[]> = {
     '"Darts are in the back. Kalevi has been winning since 1998."',
     '"The stout pairs well with silence. We have plenty of that."',
   ],
-  "pub:local": ["*raises his stout one centimetre. That's a full Finnish welcome.*", "\"Pub quiz on Thursday. The answer is always 'Kekkonen'.\""],
+  "pub:local": ["*raises his stout one centimetre. That's a full Finnish welcome.*", "\"Pub quiz on Thursday. The answer is always 'the same president'.\""],
   "pub:regular": ['"This booth has my shape in it. Find your own booth."', '"Try the Kaamos IPA. It tastes like the dark. In a good way."'],
   "karaoke:bartender": [
-    "\"I've heard 'My Heart Will Go On' 14 times tonight. My heart will not.\"",
+    '"I\'ve heard the song from the ship film 14 times tonight. My heart will not."',
     '"Liquid courage at the bar, song book on the sofa table."',
   ],
   "karaoke:singer": ['"♪ Levi, Levi, oi Levi, the snow is in my shoes ♪" (It\'s an original.)', '"I\'m warming up. This IS the warm-up."'],
@@ -880,8 +883,9 @@ export class InteriorLife {
               p.headPitch = 0.3 + Math.sin(t * 0.3 + n.seed) * 0.1;
             }
             y = 0;
-            x -= Math.sin(yaw) * -0.08;
-            z -= Math.cos(yaw) * -0.08;
+            const forward = sitForward(seat?.type);
+            x -= Math.sin(yaw) * forward;
+            z -= Math.cos(yaw) * forward;
             break;
           }
           case "dance":
@@ -1148,8 +1152,9 @@ export class InteriorLife {
       p.torsoPitch = 0.2 * k;
     } else if (seatY !== null) {
       sitPose(p, t, 0.3, seatY, hasCup);
-      rx -= Math.sin(yaw) * -0.08;
-      rz -= Math.cos(yaw) * -0.08;
+      const forward = sitForward(seatType);
+      rx -= Math.sin(yaw) * forward;
+      rz -= Math.cos(yaw) * forward;
       ry = y - seatY;
       if (seatType === "bench" && y > 0.8) ry = y - seatY;
     } else if (speed > 0.25) {

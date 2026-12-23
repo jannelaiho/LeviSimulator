@@ -312,10 +312,10 @@ export class EventJoin {
     s.stats.fun += Math.round(pct / 10);
     this.o.toast(
       pct >= 80
-        ? `Torch in hand, ${pct} % in formation. The instructors adopt you. A hot glögi warms your mittens.`
+        ? `Torch in hand, ${pct}% in formation. The instructors adopt you. A hot glögi warms your mittens.`
         : pct >= 40
-          ? `${pct} % in formation. A wobbly ribbon of fire, but yours. Hot glögi at the bottom.`
-          : `${pct} % in formation. You were less "ribbon of light" and more "loose spark". Have a glögi anyway.`,
+          ? `${pct}% in formation. A wobbly ribbon of fire, but yours. Hot glögi at the bottom.`
+          : `${pct}% in formation. You were less "ribbon of light" and more "loose spark". Have a glögi anyway.`,
       "good",
     );
     void h;

@@ -1,5 +1,5 @@
 import { openTrip } from "../events/done";
-import { deserialize, newState, TICK } from "../sim";
+import { deserialize, leaveUnknownRoom, newState, TICK } from "../sim";
 import { hotelStartBlock } from "../sim/hotelStart";
 import { MEET_ID } from "../interiors/meetroom";
 import { TOUCH } from "../ui/device";
@@ -38,6 +38,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   }
   const loaded = !fresh && saved ? deserialize(saved) : null;
   const state = (run.state = loaded ?? newState(spawn.x, spawn.z));
+  leaveUnknownRoom(state, (id) => !!g.host.get("interiors").layout(id));
   openTrip(state);
   run.resumed = !!loaded;
   run.keepPlace &&= run.resumed;
@@ -50,7 +51,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
     state.player.z = meetAt.z - Math.cos(meetAt.yaw) * 1.0;
     state.player.y = world.heightAt(state.player.x, state.player.z);
     state.player.yaw = meetAt.yaw + Math.PI;
-    hud.toast({ text: "Kokoustila Poro is right in front of you: E to go in. Stand-up at the screen.", kind: "good" });
+    hud.toast({ text: "Kokoustila Poro is right in front of you. Go in: the stand-up is at the screen.", kind: "good" });
   }
   run.hotelStart = atHotel && !!loaded && !MEET_START && !hotelStartBlock(state);
   if (run.hotelStart) {

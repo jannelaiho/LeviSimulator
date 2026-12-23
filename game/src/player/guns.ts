@@ -63,7 +63,7 @@ interface Flare {
   landed: boolean;
 }
 
-const SHOUTS = ["AMPUU! (He's shooting!)", "Poliisi! POLIISI!", "Hullu turisti! (Crazy tourist!)", "Get down!", "Mitä helvettiä?!", "Run!"];
+const SHOUTS = ["Joku ampuu! (Someone's shooting!)", "Poliisi! POLIISI!", "Hullu turisti! (Crazy tourist!)", "Get down!", "Mitä helvettiä?!", "Run!"];
 const HIT_LINES = ["Aaargh!", "Perkele!", "I'm hit!", "Ow! OW!"];
 const FLARE_LINES = ["HOT! HOT!", "My jacket!", "Aaah, it burns!", "Is that a flare?!"];
 
@@ -226,7 +226,8 @@ export class GunGlue {
     );
     window.addEventListener("keydown", (e) => {
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = true;
-      if (e.code === "KeyG" && !e.repeat && keysOk() && this.drawn() && !this.keysTaken?.()) this.aimHeld = prefs.aimToggle && !TOUCH ? !this.aimHeld : true;
+      if (e.code === "KeyG" && !e.repeat && !e.metaKey && keysOk() && this.drawn() && !this.keysTaken?.())
+        this.aimHeld = prefs.aimToggle && !TOUCH ? !this.aimHeld : true;
     });
     window.addEventListener("keyup", (e) => {
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = false;

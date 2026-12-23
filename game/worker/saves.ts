@@ -18,28 +18,24 @@ import {
   type GetReply,
   type PutReply,
 } from "../src/cloudsave/proto";
+import { Buckets, localTest, netOfReq, readObject } from "./limits";
+import { Quota } from "./quota";
+import { err, json } from "./reply";
 
 const HOUR = 3_600_000;
 
-const localTest = (env: unknown): boolean => (env as { FEED_DEBUG?: unknown }).FEED_DEBUG === "1";
+export const NEW_PER_DAY = 40;
 const PRUNE_EVERY_MS = 24 * HOUR;
 
-const json = (o: unknown, status = 200) =>
-  new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-const err = (status: number, error: string) => json({ error }, status);
-
 type Row = Record<string, SqlStorageValue>;
-interface Bucket {
-  tok: number;
-  t: number;
-}
 
 export class Saves extends DurableObject<Env> {
   private sql: SqlStorage;
-  private keyRate = new Map<string, Bucket>();
-  private ipWrite = new Map<string, Bucket>();
-  private ipRead = new Map<string, Bucket>();
-  private ipNew = new Map<string, Bucket>();
+  private keyRate = new Buckets();
+  private ipWrite = new Buckets();
+  private ipRead = new Buckets();
+  private ipNew = new Buckets();
+  private quota: Quota;
   private pruned = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -47,6 +43,7 @@ export class Saves extends DurableObject<Env> {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS saves(id TEXT PRIMARY KEY, rev INTEGER NOT NULL, at INTEGER NOT NULL, sum TEXT NOT NULL, data TEXT NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER NOT NULL)`);
+    this.quota = new Quota((q, ...a) => this.sql.exec<Row>(q, ...a).toArray());
     // the object sleeps between players: an in-memory time alone would scan every row after each wake
     this.pruned = Number(this.sql.exec<Row>(`SELECT v FROM meta WHERE k = 'pruned'`).toArray()[0]?.v ?? 0);
   }
@@ -56,7 +53,7 @@ export class Saves extends DurableObject<Env> {
     if (url.pathname !== "/api/save") return err(404, "Not found");
     const key = req.headers.get("x-save-key") ?? "";
     if (!CLOUD_KEY_RE.test(key)) return err(400, "Bad code");
-    const ip = req.headers.get("cf-connecting-ip") ?? "local";
+    const ip = netOfReq(req);
     const now = Date.now();
     if (req.method === "GET") {
       if (!this.take(this.ipRead, ip, CLOUD_IP_READ_BURST, CLOUD_IP_READ_REFILL_MS, now)) return err(429, "Slow down a little.");
@@ -84,23 +81,24 @@ export class Saves extends DurableObject<Env> {
   }
 
   private async write(req: Request, key: string, ip: string, now: number): Promise<Response> {
-    if (Number(req.headers.get("content-length") ?? 0) > CLOUD_MAX_DATA + 200) return err(413, "That save is too large.");
-    if (!this.take(this.keyRate, key, CLOUD_WRITE_BURST, CLOUD_WRITE_REFILL_MS, now)) return err(429, "Saving too often.");
     if (!this.take(this.ipWrite, ip, CLOUD_IP_WRITE_BURST, CLOUD_IP_WRITE_REFILL_MS, now)) return err(429, "Lots of saves from your network.");
-    let body: ReturnType<typeof cleanPutBody>;
-    try {
-      const text = await req.text();
-      if (text.length > CLOUD_MAX_DATA + 200) return err(413, "That save is too large.");
-      body = cleanPutBody(JSON.parse(text));
-    } catch {
-      return err(400, "Bad request");
-    }
+    if (!this.take(this.keyRate, key, CLOUD_WRITE_BURST, CLOUD_WRITE_REFILL_MS, now)) return err(429, "Saving too often.");
+    const got = await readObject(req, CLOUD_MAX_DATA + 200);
+    if (got.status === 413) return err(413, "That save is too large.");
+    const body = got.status === 200 ? cleanPutBody(got.body) : null;
     if (!body) return err(400, "Bad request");
+    const tag = await this.quota.tag(req, "saves");
     const id = await cloudId(key);
     const row = this.head(id);
     if (!row) {
       if (!this.take(this.ipNew, ip, CLOUD_IP_NEW_PER_HOUR, HOUR / CLOUD_IP_NEW_PER_HOUR, now)) return err(429, "Lots of new characters from your network.");
-      if (this.ctx.storage.sql.databaseSize > CLOUD_MAX_DB_BYTES) return err(507, "Backups are full right now.");
+      this.prune(now);
+      const size = this.ctx.storage.sql.databaseSize;
+      if (size > CLOUD_MAX_DB_BYTES) {
+        console.warn(`[saves] no room for a new backup: ${size} bytes`);
+        return err(507, "Backups are full right now.");
+      }
+      if (!localTest(this.env) && !this.quota.spend("saves", tag, NEW_PER_DAY, now)) return err(429, "Lots of new characters from your network today.");
     }
     const d = decidePut(row, body.base);
     if (!d.ok) return json({ ...d.head, stale: true } satisfies PutReply);
@@ -119,19 +117,11 @@ export class Saves extends DurableObject<Env> {
   private prune(now: number): void {
     if (now - this.pruned < PRUNE_EVERY_MS) return;
     this.pruned = now;
-    this.sql.exec(`INSERT INTO meta(k, v) VALUES('pruned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, now);
     this.sql.exec(`DELETE FROM saves WHERE at < ?`, now - CLOUD_KEEP_MS);
+    this.sql.exec(`INSERT INTO meta(k, v) VALUES('pruned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, now);
   }
 
-  private take(map: Map<string, Bucket>, id: string, burst: number, refill: number, now: number): boolean {
-    if (localTest(this.env)) return true;
-    const b = map.get(id) ?? { tok: burst, t: now };
-    b.tok = Math.min(burst, b.tok + Math.max(0, now - b.t) / refill);
-    b.t = now;
-    map.set(id, b);
-    if (map.size > 5000) map.clear();
-    if (b.tok < 1) return false;
-    b.tok -= 1;
-    return true;
+  private take(buckets: Buckets, id: string, burst: number, refillMs: number, now: number): boolean {
+    return localTest(this.env) || buckets.take(id, burst, refillMs, now);
   }
 }

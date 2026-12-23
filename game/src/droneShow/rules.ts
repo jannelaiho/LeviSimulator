@@ -11,6 +11,8 @@ export const FALL_S = 30;
 export const LIMP_S = 15;
 export const CATCH_R = 3;
 export const LIMP_Y = 1.2;
+/** seconds after the glitch began for which the landing place is marked */
+export const MARK_S = 150;
 
 export const PAY = { return: 80, sell: 100, wreckReturn: 35, wreckSell: 50 } as const;
 
@@ -70,6 +72,8 @@ export function phaseAt(t: number): Phase {
 
 export const glitching = (t: number) => t >= GLITCH_S - 1.5;
 
+export const markLost = (t: number): boolean => t >= GLITCH_S && t < MARK_S;
+
 export interface Drop {
   sx: number;
   sy: number;
@@ -104,7 +108,7 @@ export function rogueAt(t: number, d: Drop, out: [number, number, number]): Phas
 export const payout = (take: Take, wreck: boolean): number => (wreck ? (take === "sell" ? PAY.wreckSell : PAY.wreckReturn) : PAY[take]);
 
 export const LINES = {
-  glitch: "Drone 0 lost signal over the square. It is coming down somewhere that way!",
+  glitch: "Drone 0 lost signal over the square and is coming down!",
   caught: "Got it. The crew chief (marked) wants it back, but a collector at the far end of the square is waving more cash.",
   wreck: "It hit the snow and is in pieces. Maybe somebody still wants the parts.",
   pickWreck: "You gather the pieces into your hat.",

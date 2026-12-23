@@ -9,7 +9,7 @@ import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
 import { registerAction, PRIORITY, aimAt, currentViewYaw } from "./actions";
 import { ARRIVING_SPEED, interactionSpots, liftEntrySpot, SpotReach, type InteractionSpot } from "../world/spots";
-import { visibilityLoss } from "../sim/vehicle";
+import { driveOf, visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules";
 import { stashCommand, stashLabel } from "./skiStash";
 import { DOOR_REACH } from "./reach";
@@ -80,6 +80,7 @@ function registerEntryActions(d: BuiltinDeps): void {
     holdLabel: (s) => drive.brushLabel(s),
     at: (s) => drive.targetAt(s),
     hold: (s, c) => drive.startBrush(s, c),
+    latches: (s) => (driveOf(s).brushing ?? -1) >= 0 || drive.brushLabel(s) !== null,
   });
 }
 
@@ -207,6 +208,10 @@ function registerLiftActions(d: BuiltinDeps): void {
 
 function registerRideKeyActions(d: BuiltinDeps): void {
   const { world, drive } = d;
+  const blurred = (s: SimState): boolean => {
+    const v = drive.driving(s);
+    return !!v && visibilityLoss(v) > 0.05;
+  };
 
   registerAction({
     id: "drive",
@@ -215,10 +220,10 @@ function registerRideKeyActions(d: BuiltinDeps): void {
     label: (s) => (drive.driving(s) ? "Horn" : null),
     run: (s) => drive.hornNow(s),
     holdLabel: (s) => {
-      const v = drive.driving(s);
-      return v && visibilityLoss(v) > 0.05 ? "max wipers" : "";
+      return blurred(s) ? "max wipers" : "";
     },
     hold: () => {},
+    latches: blurred,
   });
 
   registerAction({

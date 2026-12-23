@@ -1,3 +1,4 @@
+import { keepTrying } from "./keepTrying";
 import * as THREE from "three";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "../net/nameCrowd";
 import type { World } from "../types";
@@ -9,6 +10,8 @@ import { STYLE_COPY } from "../sim/venueStyle";
 import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
 import { ClubFx } from "./clubFx";
 import { lampFrame } from "./lamps";
+import { CALM_BAR_S, CALM_PACE, CALM_PULSE, LampPulse } from "../comfort/flashes";
+import { calmMotion, swayOn } from "../comfort/motion";
 import { venueHasTag } from "../place/venues";
 import { wx } from "../weather/state";
 import { isTuikku, tuikkuMenu } from "./tuikku";
@@ -17,7 +20,7 @@ import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SONG_TIP } from "../sim/party";
 import { SIPS } from "../sim/carry";
-import type { CameraRig } from "../player/cameraRig";
+import { type CameraRig, overHead } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { remoteHands, type RemoteHandGate } from "../net/remotes";
 import { clearHeld } from "../hands/pose";
@@ -29,7 +32,7 @@ import type { BuiltInterior } from "./build";
 import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Spot } from "./layout";
 import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
-import { InteriorLife, dancePose, sitPose } from "./life";
+import { InteriorLife, dancePose, sitForward, sitPose } from "./life";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { carryPose, weaponFromBits } from "../combat/weapons";
@@ -141,7 +144,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   salmiakki: [
     "You try salmiakki. Your face folds in on itself like a deck chair. A Finn nods with pride.",
     "Salty liquorice: the taste of Finnish resilience. You'll be tasting it until Tuesday.",
-    '"Turkinpippuri" extra strong. Your tongue files for divorce.',
+    '"Tulipippuri" extra strong. Your tongue files for divorce.',
   ],
   shelf: ["You browse. Rye bread, sausage, more rye bread. A fine selection of rye bread.", "Hand warmers: €9. Your hands cost less than that."],
   tv: [
@@ -187,7 +190,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
 const CLUB_DJ: Record<ClubConcept, string[]> = {
   disco: [
     '"Something from 1994? Everything I own is from 1994." The DJ flips the record.',
-    "You request ABBA-but-not-ABBA. The DJ plays a eurodance cover of a humppa classic. The students lose it.",
+    "You request the Swedes. You know the ones. The DJ plays a eurodance cover of a humppa classic. The students lose it.",
   ],
   techno: [
     'You ask for "something with words". The DJ stares at you through sunglasses for 32 bars.',
@@ -290,6 +293,7 @@ export class InteriorSystem {
   readonly bar: BarGames;
   readonly fight: BarFight;
   private clubFx: ClubFx;
+  private lampPulse = new LampPulse();
   private musicBar0 = 0;
   private musicIdle = 99;
 
@@ -302,7 +306,7 @@ export class InteriorSystem {
     this.fadeEl.style.cssText = "position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .17s ease;z-index:40";
     o.parent.append(this.fadeEl);
     // Fetched early so the first door does not wait on the network.
-    window.setTimeout(() => this.loadBuilder().catch(() => {}), 4000);
+    window.setTimeout(this.keepLoading, 4000);
     this.bubbles = new Bubbles();
     this.setupMokki();
     this.setupMeet();
@@ -573,12 +577,14 @@ export class InteriorSystem {
         console.warn("interior builder failed to load", err);
         this.fadeEl.style.opacity = "0";
         this.busy = false;
+        this.o.hooks.toast("The door is frozen shut: the room did not download. Check your connection and try again, or reload the page.", "bad");
       },
     );
   }
 
   private buildFn: ((lay: InteriorLayout) => BuiltInterior) | null = null;
   private buildLoad: Promise<void> | null = null;
+  private readonly keepLoading = keepTrying(() => this.loadBuilder(), 10_000);
 
   loadBuilder(): Promise<void> {
     void this.bar.loadGames().catch((err) => console.warn("bar games failed to load", err));
@@ -650,7 +656,7 @@ export class InteriorSystem {
       this.o.hooks.toast(
         gigOn(hourOfDay(s))
           ? `LIVE TONIGHT: ${BAND_NAME}! The whole hall is jumping.`
-          : `Live tonight 21–01: ${BAND_NAME}. Right now a sound engineer says "yksi, yksi" into a mic.`,
+          : `Live tonight 21:00–01:00: ${BAND_NAME}. Right now a sound engineer says "yksi, yksi" into a mic.`,
         "good",
       );
     if (e.lay.kind === "cabin") this.music.play("humppa", 0.9);
@@ -1015,7 +1021,7 @@ export class InteriorSystem {
         this.music.sfx("bell");
         return say("bell");
       case "band": {
-        if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21–01.", "info");
+        if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21:00–01:00.", "info");
         H.push({ type: "act", action: "request" });
         if (s.stats.money < SONG_TIP) return;
         return H.toast(`Up next: "${bandNow().next.name}". Excellent choice. (They had no choice.)`, "info");
@@ -1065,7 +1071,7 @@ export class InteriorSystem {
         lay.name,
         "reception · ski storage",
         [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })],
-        '"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too."',
+        '"Welcome! Breakfast is 7–10, the sauna is on floor −1. Skis? The ski storage behind me rents them too."',
       );
     if (kind === "rental")
       return H.openCounter(
@@ -1259,7 +1265,7 @@ export class InteriorSystem {
       return true;
     }
     for (const r of this.remotes()) {
-      if (r.id !== id || !r.cur || r.cur.interior !== this.cur) continue;
+      if (r.id !== id || r.muted || !r.cur || r.cur.interior !== this.cur) continue;
       const figure = this.remotePoses.get(id);
       if (!figure) {
         this.pendingRemoteChat.push({ id, remote: r, nick, text, room, generation: roomGeneration });
@@ -1301,7 +1307,7 @@ export class InteriorSystem {
     }
     if (it && this.cur !== it.id && !this.pending && this.entry(it.id)) {
       if (this.buildFn) this.activate(it.id, s, rig);
-      else if (!this.buildLoad) this.loadBuilder().catch(() => {});
+      else this.keepLoading();
     }
     if (!it && this.cur) this.deactivate(rig, s);
     if (!it || !this.cur) return false;
@@ -1346,12 +1352,16 @@ export class InteriorSystem {
     this.musicIdle = mBar !== this.musicBar0 ? 0 : this.musicIdle + dt;
     this.musicBar0 = mBar;
     const live = this.musicIdle < 0.5 && this.music.currentId !== "sauna";
-    const beat = live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5);
-    const bar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // never negative / NaN (count-ins)
-    for (const a of b.anims) a({ t, dt, beat, bar });
+    const calm = calmMotion();
+    const songBar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // never negative / NaN (count-ins)
+    const kick = this.lampPulse.level(live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5), dt);
+    const bar = calm ? clock / CALM_BAR_S : songBar;
+    const beat = calm ? CALM_PULSE : kick;
+    const pace = calm ? CALM_PACE : 1;
+    for (const a of b.anims) a({ t, lampT: t * pace, dt, beat, bar, songBar });
     if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440));
     const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1;
-    lampFrame(b.lights, t, dt, beat, bar, house);
+    lampFrame(b.lights, t, dt, beat, bar, house, pace);
     this.swingDoors(dt, b, e.lay);
     const sr = e.lay.rooms.find((r) => r.name === "Sauna");
     this.inSauna = !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1;
@@ -1477,11 +1487,11 @@ export class InteriorSystem {
       }
     }
     let cx = tgt.x + sx * dist,
-      cy = tgt.y + sy * dist,
+      cy = overHead(tgt.y, sy, dist, ceil),
       cz = tgt.z + sz * dist;
     const floor = e.col.floorAt(cx, cz) + 0.35;
     if (cy < floor) cy = floor;
-    const dr = intox / 100;
+    const dr = swayOn() ? intox / 100 : 0;
     if (dr > 0.15) {
       const a = (dr - 0.15) * 0.4;
       cx += Math.sin(time * 0.9) * a;
@@ -1592,6 +1602,7 @@ export class InteriorSystem {
       const c = r.cur;
       if (!c || c.interior !== this.cur) continue;
       seen.add(r.id);
+      let forward = 0;
       let rp = this.remotePoses.get(r.id);
       if (!rp) {
         rp = {
@@ -1625,23 +1636,26 @@ export class InteriorSystem {
       } else if (c.flags & NF.seated) {
         let sy = 0.46,
           best = 1.2;
+        let on = "";
         for (const st of lay.seats) {
           const d = Math.hypot(st.x - c.x, st.z - c.z);
           if (d < best) {
             best = d;
             sy = st.y;
+            on = st.type;
           }
         }
         sitPose(p, time, r.id, sy, (c.flags & NF.cup) !== 0);
         y = c.y - sy;
+        forward = sitForward(on);
       } else if (c.speed > 0.25) {
         rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200);
         walkPose(p, rp.phase, c.speed);
       } else {
         idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);
       }
-      let cx = c.x,
-        cz = c.z;
+      let cx = c.x - Math.sin(c.yaw) * forward,
+        cz = c.z - Math.cos(c.yaw) * forward;
       if (c.flags & NF.plunge) {
         y -= 1.1;
         if (hole && Math.hypot(hole.x - c.x, hole.z - c.z) < 3.5) {
@@ -1698,8 +1712,8 @@ export class InteriorSystem {
       rp.flags = c.flags;
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
       rp.tag.scale.set(h * 4, h, 1);
-      rp.tag.visible = !hidden;
-      rp.hidden = hidden;
+      rp.tag.visible = !hidden && !r.muted;
+      rp.hidden = hidden || !!r.muted;
       rp.talking = r.talking ?? false;
     }
     rb.end();

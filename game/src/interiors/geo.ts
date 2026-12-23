@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { surfaceAttributes, type Finish } from "./surfaces";
 
+export type Vec3 = readonly [number, number, number];
 export type MatClass = "solid" | "glow" | "glass" | "additive" | "shade";
 
 const _m = new THREE.Matrix4();
@@ -131,6 +132,15 @@ export class GeoBag {
     }
     this.add(cylBase(seg, rTopK), l, color, mat, [r, h, r]);
   }
+  /** A round bar between two points. */
+  rod(from: Vec3, to: Vec3, r: number, color: THREE.ColorRepresentation, seg = 5, mat: MatClass = "solid", rTopK = 1): void {
+    const a = new THREE.Vector3(...from),
+      span = new THREE.Vector3(...to).sub(a);
+    const h = span.length();
+    _q.setFromUnitVectors(_c0.set(0, 1, 0), span.clone().normalize());
+    const l = new THREE.Matrix4().compose(a.addScaledVector(span, 0.5), _q, _s.set(r, h, r));
+    this.add(cylBase(seg, rTopK), l, color, mat, [r, h, r]);
+  }
   sphere(x: number, y: number, z: number, r: number, color: THREE.ColorRepresentation, seg = 8, mat: MatClass = "solid", sy = 1): void {
     let g = sphCache.get(seg);
     if (!g) sphCache.set(seg, (g = new THREE.SphereGeometry(1, seg, Math.max(4, Math.round(seg * 0.6)))));
@@ -176,13 +186,13 @@ export class GeoBag {
   }
 }
 
-function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+export function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   return [c, c.getContext("2d")!];
 }
-function tex(c: HTMLCanvasElement): THREE.CanvasTexture {
+export function tex(c: HTMLCanvasElement): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -374,8 +384,8 @@ export class LedWall {
     this.texture = tex(c);
     this.texture.magFilter = THREE.NearestFilter;
   }
-  update(dt: number, beat: number): void {
-    this.t += dt;
+  update(dt: number, t: number, beat: number): void {
+    this.t = t;
     this.acc += dt;
     if (this.acc < 1 / 15) return;
     this.acc = 0;

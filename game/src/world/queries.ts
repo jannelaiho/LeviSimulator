@@ -224,7 +224,7 @@ export class WorldQueries {
     return false;
   }
 
-  nearestRoad(x: number, z: number, skipOwner = -1, kinds?: Set<string>): RoadHit | null {
+  nearestRoad(x: number, z: number, skipOwner = -1, kinds?: ReadonlySet<string>): RoadHit | null {
     const list = this.nearRoadGrid.at(x, z);
     if (!list) return null;
     let best: RoadHit | null = null;
@@ -240,6 +240,11 @@ export class WorldQueries {
       }
     }
     return best;
+  }
+
+  onCarriageway(x: number, z: number): boolean {
+    const road = this.nearestRoad(x, z);
+    return road !== null && road.edge < 0;
   }
 
   crossingRoad(x: number, z: number, dx: number, dz: number, skipOwner: number, extra: number, kinds?: Set<string>): boolean {
@@ -272,6 +277,19 @@ export class WorldQueries {
     const r = Math.hypot(hw, hd) + MARGIN;
     this.obstacleGrid.insertBox(id, x - r, z - r, x + r, z + r);
     this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
+  }
+
+  moveObstacle(id: number, x: number, z: number): void {
+    const o = this.obstacles[id];
+    o.x = x;
+    o.z = z;
+    const r = (o.circle ? o.hw : Math.hypot(o.hw, o.hd)) + MARGIN;
+    this.obstacleGrid.insertBox(id, x - r, z - r, x + r, z + r);
+    this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
+  }
+
+  dropObstacle(id: number): void {
+    this.obstacles[id].hw = -1;
   }
 
   obstacleNear(x: number, z: number, r: number): boolean {

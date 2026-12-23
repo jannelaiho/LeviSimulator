@@ -272,8 +272,8 @@ export class HuntGlue {
           true,
         );
       else if (k.kind === "jay")
-        this.say("You killed a kuukkeli. The Siberian jay is protected, beloved, and was only ever after your makkara. Shame. Also: heat.", "bad", true);
-      else this.say(`The ${name} is protected in Finland. That was not hunting, that was a crime. (+heat)` + how, "bad", true);
+        this.say("You killed a kuukkeli. The Siberian jay is protected, beloved, and was only ever after your makkara. Shame. The poliisi agree.", "bad", true);
+      else this.say(`The ${name} is protected in Finland. That was not hunting, that was a crime. The poliisi will ask.` + how, "bad", true);
       return;
     }
     if (!GAME.has(k.kind)) return;
@@ -282,7 +282,7 @@ export class HuntGlue {
       this.log.push(`nolicence ${k.kind}`);
       this.hunters("Where's your card? No card, no hunting. That's how it works here.", k.x, k.z);
       this.say(
-        `A ${name}, shot without a hunting licence. That's poaching. Erä-Pöllö (Ski Rental, back counter) sells the metsästyskortti, for next time. (+heat)`,
+        `A ${name}, shot without a hunting licence. That's poaching. Erä-Pöllö (Ski Rental, back counter) sells the metsästyskortti, for next time.`,
         "bad",
         true,
       );
@@ -291,7 +291,7 @@ export class HuntGlue {
     if (gun === "pistol") {
       this.heat(15, "hunting with a handgun");
       this.log.push(`pistol ${k.kind}`);
-      this.say("Handguns aren't legal hunting weapons in Finland. The hare doesn't care any more. The poliisi might. (+heat)", "bad", true);
+      this.say("Handguns aren't legal hunting weapons in Finland. The hare doesn't care any more. The poliisi do.", "bad", true);
       return;
     }
     const overkill = gun === "rifle" && k.kind !== "fox";
@@ -504,8 +504,8 @@ export class HuntGlue {
     this.log.push(this.moosePermit ? "moose nogroup" : "moose poached");
     this.say(
       this.moosePermit
-        ? "A moose permit is for the hunting party, not for you alone in a forest. This is poaching with paperwork. (+heat)"
-        : `You killed a moose without a permit. That's ${Math.round(d.kg) || 450} kg of poaching. The whole village will know by supper. (+heat)`,
+        ? "A moose permit is for the hunting party, not for you alone in a forest. This is poaching with paperwork."
+        : `You killed a moose without a permit. That's ${Math.round(d.kg) || 450} kg of poaching. The whole village will know by supper. The poliisi, sooner.`,
       "bad",
       true,
     );
@@ -763,6 +763,10 @@ export class HuntGlue {
     const key = show ? `${lic}|${this.d.meat}|${inParty ? 1 : 0}` : "";
     if (key !== this.hudKey) {
       this.hudKey = key;
+      this.hud.getAnimations?.().forEach((a) => {
+        a.currentTime = 0;
+        a.play();
+      });
       this.hud.style.display = show && (lic || this.d.meat > 0) ? "block" : "none";
       this.hud.innerHTML = [lic, inParty ? "hunting party" : "", this.d.meat > 0 ? `game ${this.d.meat} kg` : ""].filter(Boolean).join(" · ");
     }

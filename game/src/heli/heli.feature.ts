@@ -3,9 +3,9 @@ import { heliLanding } from "./landing";
 import * as THREE from "three";
 import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
 import { addCounterExtra } from "../ui/counterExtras";
-import { TOUCH } from "../ui/device";
 import { freezeInput } from "../player/freezeInput";
 import { PRIORITY, registerAction } from "../player/actions";
+import { FilmFrame } from "../cutscene/film";
 import { bindHoldSkip } from "../cutscene/holdSkip";
 import { settleOn } from "../sim/hopSpots";
 import type { MenuEntry } from "../sim/items";
@@ -18,7 +18,6 @@ import { findSite, PAD_R, type Probes, type Site } from "./site";
 import { findStand, type Spot3 } from "./padShare";
 import { setCullReachScale } from "../render/budget";
 import { pointAnchor } from "../place/anchors";
-import { artMaterial } from "../art/hooks";
 
 export interface Heli {
   pad: { x: number; z: number } | null;
@@ -43,6 +42,8 @@ declare module "../features/context" {
 const AIR_START: readonly [number, number] = [250, 1700];
 /** the low-end distance cull is sized for a walker; at cruise speed it would reveal scenery a few seconds ahead of the camera */
 const FILM_CULL_SCALE = 8;
+const LINE_S = 8;
+const FILM_LINE = "Helicopter · the forest turns to fell, the fell turns to a very large hill";
 /** seconds at the start in which keys do not skip, so the key that started the ride cannot end it */
 const GRACE_S = 0.6;
 /** seconds the rotors take to wind down after landing */
@@ -105,6 +106,7 @@ interface Hs {
   heli: ReturnType<typeof buildHelicopter>;
   rotor: FlatRotor;
   hold: ReturnType<typeof bindHoldSkip>["hold"];
+  film: FilmFrame;
   pose: Pose;
   eye: Spot;
   look: Spot;
@@ -154,9 +156,9 @@ function buildPad(site: Site, heli: THREE.Object3D): THREE.Group {
   const group = new THREE.Group();
   const base = site.top - site.low + 1.2;
   const slab = new THREE.Mesh(new THREE.CylinderGeometry(PAD_R, PAD_R, base, 28), [
-    artMaterial("standing", new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 })),
+    new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
     new THREE.MeshStandardMaterial({ map: padTexture(), roughness: 0.85 }),
-    artMaterial("standing", new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 })),
+    new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
   ]);
   slab.position.set(site.x, site.top + 0.08 - base / 2, site.z);
   group.add(slab);
@@ -219,12 +221,16 @@ function fly(k: Hs, s: SimState, origin: "pad" | "airport"): boolean {
   };
   k.atHome = false;
   setCullReachScale(FILM_CULL_SCALE);
+  k.film.open();
+  // the airport has just shown it on black
+  if (origin === "pad") k.film.say(FILM_LINE, undefined, LINE_S);
   ctx.push({ type: "teleport", x: to.me[0], z: to.me[1], yaw: headingTo({ x: to.me[0], z: to.me[1] }, end) });
   return true;
 }
 
 function land(k: Hs, done: Run, how: "end" | "skip" | "abort"): void {
   k.run = null;
+  k.film.close();
   setCullReachScale(1);
   if (how === "abort") return;
   put(k, { x: done.to.x, y: done.to.y, z: done.to.z, yaw: done.endYaw });
@@ -249,6 +255,7 @@ const onCamera = (k: Hs, fr: FrameInfo): void => {
     run.t += dt;
     k.hold.frame(dt);
     if (!k.run) return;
+    k.film.frame(dt, k.hold.holding);
     const u = run.u0 + (1 - run.u0) * Math.min(1, run.t / run.dur);
     heliAt(run.from, run.to, run.parkYaw, run.endYaw, u, k.groundAt, pose);
     put(k, pose);
@@ -354,6 +361,7 @@ export default defineFeature("heli", {
       heli,
       rotor: new FlatRotor(),
       hold: bound.hold,
+      film: new FilmFrame(ctx.app),
       pose: { x: 0, y: 0, z: 0, yaw: 0 },
       eye: { x: 0, y: 0, z: 0 },
       look: { x: 0, y: 0, z: 0 },
@@ -392,18 +400,19 @@ export default defineFeature("heli", {
     });
     ctx.onDispose(() => k.rotor.stop());
     ctx.onDispose(() => bound.dispose());
+    ctx.onDispose(() => k.film.dispose());
 
     ctx.onTick("beforeStep", (t) => onBeforeStep(k, t));
     ctx.onFrame("camera", (fr) => onCamera(k, fr));
     ctx.onFrame("sky", (fr) => onSky(k, fr));
-    ctx.onPromptOverride(() => (k.run ? (TOUCH ? "Hold to skip" : "Hold any key to skip") : null));
+    ctx.onPromptOverride(() => (k.run ? "" : null));
     registerCounter(k);
 
     ctx.maybe("airport")?.rides.push({
       id: "helicopter",
       label: "Helicopter to the fell top",
       price: FARE.airport,
-      caption: "Helicopter · the forest turns to fell, the fell turns to a very large hill",
+      caption: FILM_LINE,
       silent: true,
       land: (s) => void fly(k, s, "airport"),
     });

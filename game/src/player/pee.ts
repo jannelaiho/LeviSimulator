@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { bladderOf, canPee, PEE_BURST, PEE_DUR, PEE_URGENT, tempC, type SimState } from "../sim";
+import { bladderOf, canPee, PEE_BURST, PEE_DUR, PEE_URGENT, peeFreezes, type SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
@@ -56,7 +56,7 @@ const BURST_LINES = [
   "Vessa on tuolla. (The loo's over there.)",
   "Pissahätä? (Need to pee?)",
   "Pidätä, pidätä! (Hold it, hold it!)",
-  "Ei se siitä naurata. (Not funny, is it.)",
+  "Ei naurata. (Not funny.)",
   "Kohta tulee… (Any second now…)",
 ];
 
@@ -665,7 +665,7 @@ export class PeeGlue {
   private contest(d: Done): void {
     const me = this.myDone;
     if (!me || Math.abs(me.t - d.t) > CONTEST_S * 1000 || dist2(me.x - d.x, me.z - d.z) > CONTEST_R) return;
-    const key = `${d.id}:${Math.round(d.t)}`;
+    const key = `${d.id}:${Math.round(me.t)}`;
     if (this.contested.has(key)) return;
     this.contested.add(key);
     const cmd: PeeCommand = { type: "pee", vs: { nick: d.nick || "someone", me: me.reach, them: d.reach } };
@@ -694,7 +694,7 @@ export class PeeGlue {
       if (dist2(k.x - gx, k.z - gz) > k.r + 0.18 || props.knockedDown(k.id)) continue;
       this.lampAct = act;
       this.o.push?.({ type: "pee", lamp: true });
-      if (tempC(this.o.getState()) <= -20) this.icicle(k.x, k.y, k.z, gx, gz, k.r);
+      if (peeFreezes()) this.icicle(k.x, k.y, k.z, gx, gz, k.r);
       return;
     }
   }

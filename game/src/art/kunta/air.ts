@@ -15,17 +15,30 @@ const PLATE = {
   uPlate: { value: new THREE.Vector2(1, 1) },
   uReach: { value: 0 },
   uDark: { value: 0 },
+  uClip: { value: new THREE.Vector2(0.1, 1000) },
+  uFall: { value: new THREE.Vector2() },
 };
+
+const FLAKE_ON_PAPER = "#aebabf";
 
 const PARS = `
 uniform sampler2D tGround, tPicture;
-uniform vec2 uPlate;
+uniform vec2 uPlate, uClip;
 uniform float uReach, uDark;
 bool covered() { return gl_FragCoord.z > texture2D( tGround, gl_FragCoord.xy / uPlate ).r; }
 void behind( float reach ) { if ( uReach / gl_FragCoord.w > reach || covered() ) discard; }
 vec3 atNight( vec3 ink ) { return ink * mix( vec3( 1.0 ), vec3( 0.60, 0.70, 0.78 ), uDark ); }
 // what a lamp lights behind a flake, it lights the flake too
 vec3 lampLit( vec3 ink ) { return mix( atNight( ink ), ink, smoothstep( 0.8, 0.88, texture2D( tPicture, gl_FragCoord.xy / uPlate ).a ) ); }
+// on paper a white flake would not be seen, so there it is printed grey
+vec3 flakeInk() {
+  vec2 at = gl_FragCoord.xy / uPlate;
+  vec4 under = texture2D( tPicture, at );
+  float away = uClip.x * uClip.y / ( uClip.y - ( uClip.y - uClip.x ) * texture2D( tGround, at ).r );
+  float lit = smoothstep( 0.8, 0.88, under.a );
+  float white = smoothstep( 0.72, 0.8, min( under.r, min( under.g, under.b ) ) ) * ( 1.0 - smoothstep( 0.25, 0.32, away * uReach ) ) * max( 1.0 - uDark, lit );
+  return mix( lampLit( ${glsl(INKS.paper)} ), ${glsl(FLAKE_ON_PAPER)}, white );
+}
 float inside( float edge ) { float w = max( fwidth( edge ), 1e-4 ); return smoothstep( -0.7 * w, 0.7 * w, edge ); }
 `;
 
@@ -66,6 +79,7 @@ export function redraw(m: THREE.ShaderMaterial, fragment: string): void {
 const lastLine = (m: THREE.ShaderMaterial, code: string) => redraw(m, swap(m.fragmentShader, /gl_FragColor = [^;]*;[\s\S]*$/, `${code}\n}`));
 
 function flakes(m: THREE.ShaderMaterial, size: string): void {
+  m.vertexShader = m.vertexShader.replaceAll("uSnowStyle", "uFall");
   m.vertexShader = swap(swap(m.vertexShader, /gl_PointSize = [^;]*;/, size), "void main() {", "varying float vSeed;\nvoid main() {\nvSeed = seed;");
   const blown = m.vertexShader.includes("vFlakeAxis");
   redraw(
@@ -76,7 +90,7 @@ function flakes(m: THREE.ShaderMaterial, size: string): void {
       behind( 9.0 );
       vec2 c = gl_PointCoord - 0.5;
       ${blown ? "c = vec2( dot( c, vec2( -vFlakeAxis.y, vFlakeAxis.x ) ) * vStretch, dot( c, vFlakeAxis ) );" : ""}
-      ${FLECK(PAPER, "0.4 + 0.05 * sin( atan( c.y, c.x ) * 3.0 + vSeed * 40.0 ) - length( c )")}
+      ${FLECK("flakeInk()", "0.4 + 0.05 * sin( atan( c.y, c.x ) * 3.0 + vSeed * 40.0 ) - length( c )")}
     }`,
   );
   asFleck(m);
@@ -124,21 +138,35 @@ export const hide = (m: THREE.Material): void => void (m.visible = false);
 
 export function readSky(sky: ArtSkyFrame): void {
   const smooth = THREE.MathUtils.smoothstep;
+  const drifting = smooth(sky.snow, 0.6, 1) * smooth(sky.wind, 3.5, 11);
   AIR.hours = sky.hours;
   AIR.cloud = sky.cloud;
   AIR.snow = sky.snow;
-  AIR.storm = Math.max(sky.blizzard, 0.86 * smooth(sky.snow, 0.6, 1) * smooth(sky.wind, 3.5, 11), Math.min(1, whiteout.opacity * 3));
+  AIR.storm = Math.max(sky.blizzard, 0.86 * drifting, Math.min(1, whiteout.opacity * 3));
   AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value));
   AIR.wind = sky.wind;
+  // the strongest live wind reaches 0.65: a real gale is a storm
+  AIR.whiteout = smooth(drifting, 0.7, 0.95) * (1 - sky.blizzard);
+  PLATE.uFall.value.set(sky.snow, AIR.storm * (1 - 0.5 * AIR.whiteout));
 }
 
 export const inTheAir = {
-  snowfall: (m) => flakes(m, "gl_PointSize = vA < 0.12 ? 0.0 : clamp( flakeSize * 1.6 * vStretch, uScale * ( 0.005 + 0.007 * seed * seed ), uScale * 0.032 );"),
+  snowfall: (m) =>
+    flakes(
+      m,
+      `vStretch *= 1.0 + 3.0 * uFall.y;
+          gl_PointSize = vA < 0.12 ? 0.0 : min( max( flakeSize * 1.6 * vStretch, uScale * ( 0.008 + 0.008 * seed * seed ) * mix( 1.0 + 0.2 * uFall.x, vStretch * 0.45, uFall.y ) ), uScale * mix( 0.032, 0.085, uFall.y ) );`,
+    ),
   snowfallNear: (m) =>
     flakes(m, "gl_PointSize = d < 0.9 || seed > uAmt ? 0.0 : clamp( uScale * ( 0.02 + seed * 0.025 ) / max( d, 0.3 ), 1.0, uScale * 0.035 );"),
-  smoke: (m) => lastLine(m, `behind( 0.7 );\n${BODY(`atNight( ${glsl(INKS.paper)} )`, "min( a * vA, 1.0 ) - 0.22")}`),
+  // far off the houses are paler than the pen, and their smoke would hang over the roofs as loose white blobs
+  smoke: (m) =>
+    lastLine(
+      m,
+      `behind( 0.7 );\n${BODY(`atNight( ${glsl(INKS.paper)} )`, "min( a * vA, 1.0 ) - 0.22 - 0.8 * smoothstep( 90.0, 200.0, 1.0 / gl_FragCoord.w )")}`,
+    ),
   cannonSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
-  breath: (m) => redraw(m, puff("smoothstep( 0.0, 0.12, vA )")),
+  breath: (m) => redraw(m, puff("0.5 * smoothstep( 0.0, 0.14, vA )")),
   skiSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
   spindrift(m) {
     // grey on the white snow of the day, white on the blue snow of the night
@@ -255,7 +283,7 @@ export class Air {
   }
 
   /** Returns whether there was anything to draw. */
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, dt: number, reach: number, dark: number): boolean {
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, dt: number, reach: number, dark: number): boolean {
     this.wait -= dt;
     if (scene !== this.from || this.wait <= 0) {
       this.from = scene;
@@ -269,6 +297,7 @@ export class Air {
     if (!cast.length) return false;
     PLATE.uReach.value = reach;
     PLATE.uDark.value = dark;
+    PLATE.uClip.value.set(camera.near, camera.far);
     const eyes = camera.layers.mask;
     camera.layers.set(LAYER);
     renderer.setRenderTarget(this.rt);

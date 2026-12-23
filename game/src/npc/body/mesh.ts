@@ -1,6 +1,6 @@
 import { download } from "../../world/download";
 import * as THREE from "three";
-import { artMaterial, artValue } from "../../art/hooks";
+import { artMaterial } from "../../art/hooks";
 import { FEAT, type Look } from "../rigTypes";
 import { castOf, HAT, ownHat, ownJacket } from "./cast";
 import type { Motions } from "./motion";
@@ -38,7 +38,7 @@ interface Header {
   joints: Joints;
   levels: { verts: number; index: number }[];
 }
-export interface BodyData {
+interface BodyData {
   joints: Joints;
   levels: THREE.BufferGeometry[];
   inverse: THREE.Matrix4[];
@@ -125,9 +125,11 @@ function bindPose(j: Joints): THREE.Matrix4[] {
 
 export async function loadBody(): Promise<void> {
   if (data) return;
-  data = artValue("body", parseBody(await download(new URL("./character.bin", import.meta.url).href)));
+  data = parseBody(await download(new URL("./character.bin", import.meta.url).href));
 }
 
+/** A coat somebody sits on ends at the seat instead of hanging through it. */
+const SAT_ON_HEM = 0.3;
 const NO_COLOR = new THREE.Color("#4a3426");
 
 export class BodyMeshes {
@@ -234,7 +236,7 @@ export class BodyMeshes {
     for (let r = 0; r < 3; r++) e[12 + r] = to[r] * x + to[4 + r] * y + to[12 + r] - (e[r] * x + e[4 + r] * y);
   }
 
-  commit(level: number, look: Look, features: number, expression: number, flames: boolean, sway: number): void {
+  commit(level: number, look: Look, features: number, expression: number, flames: boolean, sway: number, sitting: number): void {
     if (this.n >= this.capacity) return;
     if (this.n >= this.height) this.grow();
     this.joints(level);
@@ -271,8 +273,9 @@ export class BodyMeshes {
     a[o++] = look.bare ? 2 : look.knit ? 1 : 0;
     a[o++] = c.scarf + c.glasses * 2;
     a[o++] = c.belly;
-    a[o++] = dressed ? c.hem : 1;
-    a[o++] = dressed ? c.flare : 0;
+    const hem = dressed ? c.hem : 1;
+    a[o++] = hem + (Math.min(hem, SAT_ON_HEM) - hem) * sitting;
+    a[o++] = dressed ? c.flare * (1 - sitting) : 0;
     a[o++] = c.ears;
     a[o++] = c.headWide;
     a[o++] = c.headLong;

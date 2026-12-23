@@ -61,3 +61,12 @@ links_issue() {
   printf '%s\n' "$1" | jq -e '.user.login == "dependabot[bot]" or ((.body // "")
     | test("(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?|related to|refs):?[ \\t]+#[0-9]+"; "i"))' >/dev/null
 }
+
+# doc_path PATH: a Markdown file that is not an agent rule. Changing one, or resolving a conflict in it, keeps the review and the test:pr record.
+doc_path() {
+  case "$1" in
+    CLAUDE.md|AGENTS.md|*/CLAUDE.md|*/AGENTS.md|.claude/*|*/.claude/*|docs/agent-*.md) return 1 ;;
+    *.md) return 0 ;;
+  esac
+  return 1
+}

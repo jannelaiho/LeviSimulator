@@ -20,6 +20,7 @@ export interface Seated extends Placed {
   seatZ?: readonly [number, number];
   /** How far `y` is above where the model stands. */
   seatUp?: number;
+  /** None on a vehicle that is open all round; undefined where there is no way in now. */
   doors?: readonly Doorway[];
 }
 type Spot = { x: number; y: number; z: number };

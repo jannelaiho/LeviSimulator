@@ -11,14 +11,14 @@ export { setPrefs } from "./src/ui/prefs.ts";
 export { applyDamageLook } from "./src/drive/crash.ts";
 export { vehicleShape, N_CAR_VARIANTS } from "./src/drive/vehicleLook.ts";
 export { ClimbIn, CLIMB_S } from "./src/player/climbIn.ts";
-export { onTilted, seatAt } from "./src/player/vehicleSeat.ts";
+export { onTilted, seatAt, seatUpOf } from "./src/player/vehicleSeat.ts";
 export { idlePose } from "./src/npc/anim.ts";
-export { carRidePose } from "./src/player/ridePose.ts";
+export { ridePose } from "./src/player/ridePose.ts";
 export { newPose } from "./src/npc/rig.ts";
-export { applyDriveCommand, driveOf, makeVehicle, RIDE_SEATS } from "./src/sim/vehicle.ts";
+export { applyDriveCommand, driveOf, makeVehicle, RIDE_SEATS, tickDrive } from "./src/sim/vehicle.ts";
 export { newState } from "./src/sim/state.ts";
 export { RemotePlayers, remoteCarModel, remoteDoors } from "./src/net/remotes.ts";
-export { MODES, VEHICLES, rideCode, yawToWire } from "./src/net/protocol.ts";
+export { F, MODES, VEHICLES, rideCode, yawToWire } from "./src/net/protocol.ts";
 export * as THREE from "three";
 `);
 let bad = 0;
@@ -200,7 +200,7 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
     const p = M.newPose(),
       sat = M.newPose();
     M.idlePose(p, 1, 5, 0);
-    M.carRidePose(sat, 1, 0.9, 0, 1, "car", 1);
+    M.ridePose(sat, "car", 0, 1, 0.9, 1, 1);
     way.pose(p, sat, 1);
     const legs = [p.hipL, p.hipR, p.kneeL, p.kneeR, p.crouch, p.torsoPitch];
     if (!legs.every(Number.isFinite)) wrong++;
@@ -260,6 +260,37 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
   ok(show([driving, riding]) === "1", "and a passenger by the other one");
   ok(show([driving, beside(PASSENGER, 1)]) === "1", "which opens again when the passenger gets out");
   ok(show([beside(DRIVER, -1), beside(PASSENGER, 1)]) === "0", "and the driver's when the driver does");
+
+  {
+    const cab = M.vehicleShape("taxi", 1);
+    const { fn } = M.remoteCarModel;
+    M.remoteCarModel.fn = () => ({ y: 0, pitch: 0, roll: 0, seatY: cab.seatY, seatZ: cab.seatZ, doors: cab.doors });
+    const drawn = [];
+    const { batch } = remotes;
+    const add = batch.add;
+    batch.add = function (x, y, z, ...rest) {
+      drawn.push([x, z]);
+      return add.call(this, x, y, z, ...rest);
+    };
+    const hailed = wire(DRIVER, "drive", 0, 0, M.VEHICLES.indexOf("taxi") + 1, 0x111214);
+    hailed[9] = M.F.taxiRide;
+    const out = wire(PASSENGER, "walk", 30, 0);
+    show([beside(DRIVER, 1), out]);
+    ok(show([hailed, out]) === "3", "a friend's screen: a taxi's passenger gets in behind, by the door they stand at");
+    drawn.length = 0;
+    show([hailed, out]);
+    const near = drawn.slice(-3).filter(([x]) => Math.abs(x) < 2);
+    ok(
+      near.length === 2 && near.some(([x, z]) => x > 0.3 && z > 0.5) && near.some(([x, z]) => x < -0.3 && z < 0.5),
+      `and somebody else drives it ${JSON.stringify(near)}`,
+    );
+    ok(show([beside(DRIVER, -1), out]) === "2", "they get out on the side they are let out");
+    drawn.length = 0;
+    show([beside(DRIVER, -1), out]);
+    ok(drawn.slice(-2).filter(([x]) => Math.abs(x) < 2.5).length === 1, "and the driver goes when the taxi does");
+    delete batch.add;
+    M.remoteCarModel.fn = fn;
+  }
 
   const friend = remotes.map.get(DRIVER);
   const SUNK = 0.2;
@@ -357,6 +388,126 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
     off.push(edgeOf(shell, shell.geometry, corner.applyMatrix4(paint.matrixWorld)));
   }
   ok(Math.max(...off) < 0.03, `and it stays in its doorway (${Math.max(...off).toFixed(3)} m off)`);
+}
+
+for (const [kind, seats] of [
+  ["snowmobile", 2],
+  ["kicksled", 2],
+  ["snowcat", 2],
+])
+  for (let seat = 0; seat < seats; seat++)
+    for (const side of [-1, 1])
+      for (const leaving of [false, true]) {
+        const name = `${kind}, seat ${seat}, ${side < 0 ? "left" : "right"}, ${leaving ? "off" : "on"}`;
+        const c = carHere(kind);
+        const there = M.seatAt(c, seat, spot());
+        const who = beside(c, side * (kind === "snowcat" ? 2.8 : 1.1), M.seatAt({ ...c, x: 0, y: 0, z: 0, yaw: 0 }, seat, spot()).z, c.yaw);
+        const way = new M.ClimbIn();
+        if (!way.start(c, c.doors, seat, who, leaving, free)) {
+          ok(false, `${name}: starts`);
+          continue;
+        }
+        const whoNow = leaving ? who : null;
+        let t = 0,
+          most = 0,
+          snap = 0,
+          broken = 0,
+          before = null;
+        let last = { ...way.place(c, whoNow) };
+        const first = last;
+        while (way.moving && t < 3) {
+          way.step(DT, c, 0, whoNow);
+          t += DT;
+          if (!way.moving) break;
+          const at = way.place(c, whoNow);
+          most = Math.max(most, apart(at, last) / DT);
+          last = { ...at };
+          const p = M.idlePose(M.newPose(), 1, 5, 0);
+          way.pose(p, M.ridePose(M.newPose(), kind, seat, 1, 0.9, 1, 1), 1);
+          const legs = [p.hipL, p.hipR, p.kneeL, p.kneeR, p.legOutL, p.legOutR];
+          if (![...legs, p.shL, p.shR].every(Number.isFinite)) broken++;
+          if (before) snap = Math.max(snap, ...legs.map((v, i) => Math.abs(v - before[i])));
+          before = legs;
+        }
+        const [from, to] = leaving ? [there, who] : [who, there];
+        while (way.active && t < 3) {
+          way.step(DT, c, 0, whoNow);
+          t += DT;
+        }
+        ok(
+          apart(first, from) < 1.2 && apart(last, to) < 0.15,
+          `${name}: from ${apart(first, from).toFixed(2)} m to ${apart(last, to).toFixed(2)} m of where they belong`,
+        );
+        ok(t <= 1 + 2 * DT && most < 13, `${name}: takes ${t.toFixed(2)} s, at most ${most.toFixed(1)} m/s`);
+        ok(!broken && snap < 1.3, `${name}: no joint breaks or snaps (${snap.toFixed(2)} rad in one frame)`);
+      }
+
+{
+  const low = [];
+  for (const scale of [0.9, 1, 1.1])
+    for (const seat of [0, 1])
+      for (const side of [-1, 1]) {
+        const c = M.carAt("snowmobile", "#c8141e", { x: 0, y: 0, z: 0, yaw: 0 });
+        const way = new M.ClimbIn();
+        way.start(c, c.doors, seat, { x: side, y: 0, z: 0.4, yaw: 0 }, false, free);
+        while (way.moving) {
+          way.step(DT, c, 0, null);
+          if (!way.moving) break;
+          const at = way.place(c, null);
+          const p = M.idlePose(M.newPose(), 1, 5, 0);
+          way.pose(p, M.ridePose(M.newPose(), "snowmobile", seat, 1, 0.9, scale, 1), scale);
+          const far = side < 0 ? ["hipR", "kneeR", "legOutR", 1] : ["hipL", "kneeL", "legOutL", -1];
+          const [hip, shin, out] = [p[far[0]], p[far[0]] - p[far[1]], far[3] * p[far[2]]];
+          const down = 0.42 * Math.cos(hip) + 0.42 * Math.cos(shin);
+          const x = at.x + scale * (far[3] * 0.1 + down * Math.sin(out)),
+            y = at.y + scale * (0.92 - p.crouch - down * Math.cos(out));
+          if (Math.abs(x) < 0.15 && y < 0.92) low.push(`${scale} ${seat} ${side}: ${y.toFixed(2)}`);
+        }
+      }
+  ok(!low.length, `the leg goes over the seat of a snowmobile, not through it ${low.slice(0, 4)}`);
+}
+
+{
+  const m = M.makeVehicleModel("snowmobile", "#c8141e");
+  const sled = { id: 1, kind: "snowmobile", x: 0, z: 0, yaw: 0, speed: 0, flip: null };
+  const drive = Object.assign(Object.create(M.DriveSystem.prototype), { models: new Map([[1, m]]), climbIn: new M.ClimbIn(), turnLag: 0, atWheel: false });
+  const wayIn = () => {
+    drive.placeAvatar({ current: 1 }, { mode: "drive", yaw: 0 }, sled, new Vector3(), new M.THREE.Object3D());
+    return drive.climbIn.start(drive.ownPose, drive.ownPose.doors, 0, { x: -1, y: 0, z: 0, yaw: 0 }, true, free);
+  };
+  ok(wayIn(), "one gets off a snowmobile that stands");
+  sled.flip = { roll: Math.PI, pitch: 0 };
+  ok(!wayIn(), "but not upright off one that lies on its side");
+}
+
+{
+  const world = { heightAt: () => 0, collide: () => false, isOnRoad: () => true, pisteAt: () => null, features: { spawns: [] } };
+  const s = M.newState();
+  const d = M.driveOf(s);
+  const tick = () => M.tickDrive(s, { forward: 0, right: 0 }, world, DT);
+  s.stats.money = 100;
+  Object.assign(s.player, { mode: "walk", x: -2, z: 0, yaw: 0 });
+  d.taxi = { phase: "waiting", x: 0, z: 0, yaw: 0, speed: 0, t: 0, dest: { name: "Hotel", x: 900, z: 0 }, fee: 10 };
+  M.applyDriveCommand(s, { a: "boardTaxi" }, world);
+  ok(s.player.mode === "drive" && d.taxi.yaw === 0, "a taxi does not turn round on the spot as its passenger gets in");
+  const run = (until) => {
+    for (let t = 0; t < 8 && !until(); t += DT) tick();
+  };
+  run(() => d.taxi.t > 0.95);
+  ok(Math.hypot(d.taxi.x, d.taxi.z) === 0, "it stands until they sit");
+  run(() => d.taxi.t > 1.9);
+  ok(Math.hypot(d.taxi.x, d.taxi.z) > 0.5, "and drives off before the picture fades");
+  run(() => s.player.mode === "walk");
+  const { x, z, yaw } = d.taxi;
+  const c = M.carAt("taxi", "#111214", { x, y: 0, z, yaw });
+  const door = c.doors[2];
+  const at = M.onTilted({ x: 0, y: 0, z: 0, yaw: -yaw }, s.player.x - x, 0, s.player.z - z, spot());
+  ok(
+    at.x < -door.outside && Math.hypot(at.x + door.outside, at.z - door.front) > door.back - door.front + 0.2,
+    `whoever is let out stands clear of the back door (${at.x.toFixed(2)}, ${at.z.toFixed(2)})`,
+  );
+  for (let t = 0; t < 0.9; t += DT) tick();
+  ok(d.taxi.x === x && d.taxi.z === z, "and the taxi waits for the door to shut");
 }
 
 process.exit(bad ? 1 : 0);

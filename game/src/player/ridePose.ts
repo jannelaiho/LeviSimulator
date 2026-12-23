@@ -5,6 +5,7 @@ import type { Pose } from "../npc/rig";
 import { FARM, HIP_H, HIP_X, SHIN, SHOULDER_X, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "../npc/skeleton";
 import { clamp } from "../math.ts";
 import { STEERING_WHEEL, wheelTurn } from "../drive/steeringWheel";
+import type { VehicleKind } from "../sim/driveTypes";
 import { RIDE_SEATS } from "../sim/vehicle";
 
 const HAND = FARM + 0.025;
@@ -229,6 +230,15 @@ export function kickSledPose(t: Pose, speed: number, time: number, scale: number
   t.fistL = t.fistR = BAR_FIST;
   t.skis = 0;
   t.poles = false;
+  return t;
+}
+/** How somebody rides in or on any vehicle. */
+export function ridePose(t: Pose, kind: VehicleKind, seat: number, time: number, seed: number, scale: number, bulk: number, speed = 0, steer = 0): Pose {
+  if (kind === "snowmobile") return sledRidePose(t, time, seed, seat, scale, speed, steer, bulk);
+  if (kind !== "kicksled") return carRidePose(t, time, seed, seat, scale, kind, bulk, steer);
+  if (seat === 0) return kickSledPose(t, speed, time, scale, bulk);
+  seatedPose(t, time, seed, false);
+  t.crouch = 0.5;
   return t;
 }
 export { legIK as rideLegIK, armIK as rideArmIK };

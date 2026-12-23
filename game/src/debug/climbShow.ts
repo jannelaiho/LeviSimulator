@@ -6,9 +6,9 @@ import { castLook, type RoleName } from "../npc/body/cast";
 import { playerLook } from "../npc/look";
 import { CharacterBatch, type Look, newPose } from "../npc/rig";
 import { ClimbIn } from "../player/climbIn";
-import { carRidePose } from "../player/ridePose";
+import { ridePose } from "../player/ridePose";
 import { onTilted } from "../player/vehicleSeat";
-import { CLEAR_OF_DOOR, RIDE_SEATS } from "../sim/vehicle";
+import { CLEAR_OF_DOOR, RIDE_SEATS, VEHICLE_SPECS } from "../sim/vehicle";
 import type { VehicleKind } from "../sim/driveTypes";
 
 const STEP_S = 1 / 60;
@@ -34,18 +34,21 @@ export function showClimb(scene: THREE.Scene, q: URLSearchParams): void {
     model.root.position.x = x;
     model.root.rotation.y = yaw;
     scene.add(model.root);
-    const car = carAt(kind, color, { x, y: 0, z: 0, yaw })!;
-    const right = seat % 2 ? 1 : -1;
+    const car = carAt(kind, color, { x, y: 0, z: 0, yaw });
+    const right = Number(q.get("side")) || (seat % 2 ? 1 : -1);
     const ground = { ...car, y: 0 };
+    const { wid } = VEHICLE_SPECS[kind];
+    const seatZ = -RIDE_SEATS[kind][seat][1];
+    const back = car.doors?.length && !car.doors[0].steps ? CLEAR_OF_DOOR : 0;
     const stand = {
-      ...onTilted(ground, right * (leaving ? 1.65 : 2.1), 0, leaving ? CLEAR_OF_DOOR - RIDE_SEATS[kind][seat][1] : 0.9, { x: 0, y: 0, z: 0 }),
+      ...onTilted(ground, right * (wid / 2 + (leaving ? 0.7 : 1.2)), 0, leaving ? seatZ + back : seatZ + 0.8, { x: 0, y: 0, z: 0 }),
       yaw: leaving ? yaw : yaw - right * -1.2,
     };
     const climb = new ClimbIn();
     climb.start(car, car.doors, seat, stand, leaving, () => false);
     for (let t = 0; t < until - 1e-6; t += STEP_S) climb.step(STEP_S, car, 0, leaving ? stand : null);
     const pose = idlePose(newPose(), 1, 5, 0) ?? newPose();
-    const sat = carRidePose(newPose(), 1, 0.9, seat, look.scale, kind, look.bulk);
+    const sat = ridePose(newPose(), kind, seat, 1, 0.9, look.scale, look.bulk);
     let at = { ...stand };
     if (climb.active) model.doors?.swing(climb.door, climb.open);
     if (climb.moving) {

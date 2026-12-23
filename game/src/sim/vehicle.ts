@@ -66,8 +66,8 @@ export const RIDE_SEATS: Record<VehicleKind, readonly (readonly [number, number,
     [0, 0.25, -0.1],
   ],
   snowcat: [
-    [-0.6, 0.9, 0.5],
-    [0.6, 0.9, 0.5],
+    [-0.6, 1.1, 1.25],
+    [0.6, 1.1, 1.25],
   ],
 };
 
@@ -109,6 +109,9 @@ function addHeat(s: SimState, n: number, reason = "theft"): void {
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 const TAXI_FADE_S = 2;
+/** seconds a taxi stands while its passenger gets in or out */
+const TAXI_BOARD_S = 1;
+const TAXI_LET_OUT_SEAT = 2;
 const ARRIVE_MAX_S = 14;
 const ARRIVE_STUCK_S = 1.2;
 let LOS_W: SimWorld | null = null;
@@ -412,7 +415,7 @@ function boardTaxi(s: SimState): void {
   s.stats.money -= t.fee;
   t.phase = "riding";
   t.t = 0;
-  t.yaw = Math.atan2(-(t.dest.x - t.x), -(t.dest.z - t.z));
+  t.speed = 0;
   p.mode = "drive";
   d.current = -1;
   toast(
@@ -569,7 +572,7 @@ const st = (s: SimState) => s.stats;
 /** metres: whoever gets out of a car stands this far behind their seat, clear of the door as it shuts */
 export const CLEAR_OF_DOOR = 0.85;
 const besideDoor = (kind: VehicleKind, seat: number): number =>
-  kind === "kicksled" || kind === "snowmobile" || kind === "snowcat" ? 0 : CLEAR_OF_DOOR - (RIDE_SEATS[kind][seat]?.[1] ?? 0);
+  (kind === "kicksled" || kind === "snowmobile" || kind === "snowcat" ? 0 : CLEAR_OF_DOOR) - (RIDE_SEATS[kind][seat]?.[1] ?? 0);
 
 export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
   const d = driveOf(s);
@@ -2090,7 +2093,10 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
           t.t = 3.61;
         } else break;
       }
+      if (t.t < TAXI_BOARD_S) break;
       if (t.t < TAXI_FADE_S) {
+        const da = Math.atan2(-(t.dest.x - t.x), -(t.dest.z - t.z)) - t.yaw;
+        t.yaw += Math.atan2(Math.sin(da), Math.cos(da)) * Math.min(1, 1.2 * dt);
         t.speed = Math.min(t.speed + 4 * dt, 12);
         POS.x = t.x + fx * t.speed * dt;
         POS.z = t.z + fz * t.speed * dt;
@@ -2113,9 +2119,11 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
         p.mode = "walk";
         const rx = Math.cos(t.yaw),
           rz = -Math.sin(t.yaw);
-        POS.x = t.x - rx * 1.8;
-        POS.z = t.z - rz * 1.8;
-        w.collide(POS, 0.4);
+        for (const back of [besideDoor("taxi", TAXI_LET_OUT_SEAT), 0]) {
+          POS.x = t.x - rx * 1.8 + Math.sin(t.yaw) * back;
+          POS.z = t.z - rz * 1.8 + Math.cos(t.yaw) * back;
+          if (!w.collide(POS, 0.4)) break;
+        }
         p.x = POS.x;
         p.z = POS.z;
         p.y = w.heightAt(p.x, p.z);
@@ -2124,11 +2132,12 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
         s.stats.warmth = clamp(s.stats.warmth + 15, 0, 100);
         toast(s, pick(s, [`Arrived at ${t.dest.name}. The driver says "Kiitos."`, `${t.dest.name}. Safe, warm and sober-ish.`]), "good");
         t.phase = "leaving";
-        t.t = 0;
+        t.t = -TAXI_BOARD_S;
       }
       break;
     }
     case "leaving":
+      if (t.t < 0) break;
       t.speed = Math.min(t.speed + 3 * dt, 12);
       POS.x = t.x + fx * t.speed * dt;
       POS.z = t.z + fz * t.speed * dt;

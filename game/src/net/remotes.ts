@@ -35,7 +35,7 @@ import {
   skisOnShoulder,
   swapFooting,
 } from "../npc/anim";
-import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, withPose, type WireLook, type WireState } from "./protocol";
+import { aiTaxiOnWire, F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, withPose, type WireLook, type WireState } from "./protocol";
 import { bathingOnWire, xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
@@ -52,10 +52,11 @@ import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
-import { carRidePose, kickSledPose, sledRidePose, towPose } from "../player/ridePose";
+import { ridePose, towPose } from "../player/ridePose";
+import { drawTaxiDriver } from "../npc/taxiDriver";
 import { calmMotion } from "../comfort/motion";
-import { carAt } from "../drive/carSeat";
-import { ClimbIn } from "../player/climbIn";
+import { CAR_STAYS_S, carAt } from "../drive/carSeat";
+import { ClimbIn, onRight } from "../player/climbIn";
 import { CAR_LIFT, copySeated, leanWith, newSeated, seatAt, type Seated, seatUpOf } from "../player/vehicleSeat";
 import type { VehicleKind } from "../sim/driveTypes";
 import type { FlightAt } from "../npc/body/steps";
@@ -104,6 +105,7 @@ export const remoteCarModel: {
 const readsCold = (flags: number): boolean => emoteFromBits(flags) === COLD_EMOTE;
 const CAR_DETAIL_M = 150;
 const CLIMB_SEEN_M = 60;
+const taxiSeat = (cab: Seated, p: { x: number; z: number }): number => (onRight(cab, p) ? 3 : 2);
 const CLIMB_ROOM_M = 0.25;
 const CLIMB_RATE = 40;
 const CLEAR = new THREE.Vector3();
@@ -551,6 +553,9 @@ export class RemotePlayer {
   private readonly stood = { x: Number.NaN, y: 0, z: 0, yaw: 0 };
   private readonly rode = { car: newSeated(), seat: 0 };
   private hasRode = false;
+  /** Seconds a taxi's driver is still drawn: the car stands that much longer than its passenger sits in it. */
+  private cabT = 0;
+  private cabSeat = 2;
   muted = false;
 
   get renderedLook(): Look {
@@ -832,6 +837,12 @@ export class RemotePlayer {
       if (mode === "ride" && this.host) this.rodeIn(this.host);
       else if (mode === "drive" && !was) this.rodeIn(carAt(VEHICLES[s.veh - 1] ?? "car", carHex(s.vcol), { x: s.x, y, z: s.z, yaw: s.yaw }));
     }
+    const inCab = mode === "drive" && aiTaxiOnWire(VEHICLES[s.veh - 1] ?? "car", s.flags);
+    if (inCab && !was) this.cabSeat = taxiSeat(rode.car, stood);
+    else if (!aboard && was && this.cabT > 0) this.cabSeat = taxiSeat(rode.car, fr.s);
+    if (inCab) this.cabT = CAR_STAYS_S;
+    else this.cabT = isOnFoot(mode) ? Math.max(0, this.cabT - dt) : 0;
+    if (this.cabT > 0) rode.seat = this.cabSeat;
     if (aboard !== was && this.hasRode && fr.dist < CLIMB_SEEN_M && !calmMotion() && (aboard || mode === "walk")) {
       const blocked = (x: number, z: number) => world.collide(CLEAR.set(x, y, z), CLIMB_ROOM_M);
       climb.start(rode.car, rode.car.doors, rode.seat, aboard ? stood : fr.s, !aboard, blocked);
@@ -857,7 +868,7 @@ export class RemotePlayer {
     const { climb, rode, target, satPose } = this;
     if (!climb.moving) return;
     if (isAboard(fr.mode)) idlePose(target, fr.time, 5, this.seed);
-    carRidePose(satPose, fr.time, this.seed, rode.seat, this.look.scale, rode.car.kind, this.look.bulk);
+    ridePose(satPose, rode.car.kind, rode.seat, fr.time, this.seed, this.look.scale, this.look.bulk);
     climb.pose(target, satPose, this.look.scale);
     fr.rate = CLIMB_RATE;
     fr.snap = false;
@@ -1010,23 +1021,12 @@ export class RemotePlayer {
   private poseVehicle(fr: UpdFrame): void {
     const { s, mode, time, drunk, rideKind } = fr;
     const tp = this.target;
-    if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "snowmobile") {
-      sledRidePose(tp, time, this.seed, 0, this.look.scale, s.speed, 0, this.look.bulk);
-      fr.rate = 14;
-    } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
-      kickSledPose(tp, s.speed, time, this.look.scale, this.look.bulk);
-      fr.rate = 10;
-    } else if (mode === "ride" && rideKind === "snowmobile") {
-      sledRidePose(tp, time, this.seed, 1, this.look.scale, s.speed, 0, this.look.bulk);
-      fr.rate = 14;
-    } else if (mode === "drive") {
-      carRidePose(tp, time, this.seed, 0, this.look.scale, VEHICLES[s.veh - 1] ?? null, this.look.bulk);
-    } else if (mode === "ride") {
-      if (rideKind === "kicksled") {
-        seatedPose(tp, time, this.seed, false);
-        tp.crouch = 0.5;
-      } else carRidePose(tp, time, this.seed, rideSeat(s.vcol), this.look.scale, rideKind, this.look.bulk);
-      if (drunk > 0.4) {
+    if (mode === "drive" || mode === "ride") {
+      const kind = (mode === "drive" ? VEHICLES[s.veh - 1] : rideKind) ?? "car";
+      const seat = mode === "ride" ? rideSeat(s.vcol) : this.cabT > 0 ? this.cabSeat : 0;
+      ridePose(tp, kind, seat, time, this.seed, this.look.scale, this.look.bulk, s.speed);
+      if (kind === "kicksled" && mode === "drive") fr.rate = 10;
+      if (drunk > 0.4 && mode === "ride" && kind !== "snowmobile") {
         tp.shR = 2.4 + Math.sin(time * 5 + this.seed) * 0.4;
         tp.elbowR = 0.4;
         tp.headYaw = Math.sin(time * 1.3 + this.seed) * 0.5;
@@ -1313,7 +1313,7 @@ export class RemotePlayer {
         seatUp,
         doors: det?.doors,
       };
-      seatAt(this.car, 0, SEAT);
+      seatAt(this.car, this.cabT > 0 ? this.cabSeat : 0, SEAT);
       cy = SEAT.y;
       leanWith(this.car, this.pose);
       bx = SEAT.x;
@@ -1365,6 +1365,7 @@ export class RemotePlayer {
       const { groundAt } = batch;
       if (mode === "drive" || mode === "ride" || climb.moving) batch.groundAt = null;
       batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
+      if (this.cabT > 0 && dist < CAR_DETAIL_M) drawTaxiDriver(batch, this.car ?? this.rode.car, fr.time, lod);
       batch.groundAt = groundAt;
     } else this.head.set(bx, cy + 1.5, bz);
     this.held.far = lod > 0;

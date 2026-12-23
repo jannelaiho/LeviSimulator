@@ -1458,6 +1458,7 @@ export class ToursGlue {
     const R = PADDOCK_R - 2.2;
     for (const d of herd) {
       if (d.ridden) continue;
+      followBend(d, dt);
       if (d.out && this.walkHome(d, dt)) continue;
       d.t -= dt;
       const dx = p.x - d.x,
@@ -1511,7 +1512,6 @@ export class ToursGlue {
       const rr = Math.hypot(d.x - pd.x, d.z - pd.z);
       if (rr > R + 0.6) (d.x = pd.x + ((d.x - pd.x) / rr) * (R + 0.6)), (d.z = pd.z + ((d.z - pd.z) / rr) * (R + 0.6));
       d.phase += strideRad(d.v / d.scale) * dt;
-      followBend(d, dt);
       const wantGraze = d.v < 0.1 && d.spook <= 0 && !(lichen > 0 && !d.fed && pdist < 6) && Math.sin(d.t * 0.7 + d.phase * 0.1) > 0.2 ? 1 : 0;
       d.graze += (wantGraze - d.graze) * Math.min(1, dt * 1.5);
     }

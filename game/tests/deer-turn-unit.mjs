@@ -12,6 +12,7 @@ const out = await build({
 export { Reindeer } from "./src/npc/reindeer.ts";
 export { bendInto, followBend } from "./src/npc/beast/bend.ts";
 export { newBeastPose } from "./src/npc/beast/pose.ts";
+export { ToursGlue } from "../places/levi/content/tours/index.ts";
 export { BEASTS } from "./src/npc/beast/list.ts";
 export { installBeast } from "./src/npc/beast/data.ts";
 `,
@@ -80,6 +81,13 @@ assert.ok(Math.abs(bend(0, 2)) < 0.01, "and straightens after the turn");
 beast.yaw += 2;
 assert.ok(Math.abs(M.followBend(beast, DT)) < 0.01, "one that is moved elsewhere does not twist");
 assert.equal(M.followBend(beast, 0), M.followBend(beast, 0), "a paused game holds the pose");
+
+const paddock = { sites: { reindeer: { paddock: { x: 0, z: 0 } } } };
+const fed = { x: 0, z: 0, yaw: 0, faced: 0, bend: 1, v: 0, phase: 0, graze: 0, tx: 0, tz: 0, t: 9, fed: true, spook: 0, eatT: 6, scale: 1 };
+const visitor = { player: { x: 2, z: 0, vx: 0, vz: 0, mode: "walk" } };
+for (let i = 0; i < 120; i++) M.ToursGlue.prototype.moveDeer.call(paddock, [fed], DT, visitor, null);
+assert.ok(Math.abs(fed.bend) < 0.01, "a farm reindeer straightens its neck while it eats");
+
 const p = M.bendInto(M.newBeastPose(), 1);
 assert.ok(p.neckYaw > p.chestYaw && p.chestYaw > 0, "the neck leads and the chest follows");
 console.log("deer-turn-unit: ok");

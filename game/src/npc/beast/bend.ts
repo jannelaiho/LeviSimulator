@@ -12,7 +12,6 @@ export interface Bend {
   faced?: number;
 }
 
-/** Follows how fast an animal turns. Returns how far its body bends into the turn. */
 export function followBend(b: Bend, dt: number): number {
   const turned = angleDiff(b.faced ?? b.yaw, b.yaw);
   b.faced = b.yaw;
@@ -23,7 +22,6 @@ export function followBend(b: Bend, dt: number): number {
   return b.bend;
 }
 
-/** The head looks into the turn first, the neck follows and the chest bends a little. */
 export function bendInto(p: BeastPose, bend: number): BeastPose {
   p.neckYaw += bend * 0.42;
   p.headYaw += bend * 0.16;

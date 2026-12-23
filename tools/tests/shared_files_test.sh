@@ -51,6 +51,9 @@ pull request 1 (fix: 1) also changes: one.ts, sp ace.ts
 pull request 4 (fix: 4) also changes: a.ts, b.ts, c.ts, d.ts, one.ts and 1 more
 EXPECTED
 [ -z "$(git for-each-ref refs/shared-files)" ]
+git -C "$hub" update-ref -d refs/pull/2/head
+"$root/tools/shared-files.sh" --repo up/project 2>"$tmp/err" | diff "$tmp/output" -
+grep -Fq 'no head for pull request 2, so it is left out' "$tmp/err"
 mkdir game
 (cd game && "$root/tools/shared-files.sh" --repo up/project) | diff "$tmp/output" -
 git checkout -q -B mine "$base"

@@ -171,7 +171,7 @@ grep -Fq 'git could not try the merge' "$tmp/output"
 rm "$REVIEWS/1"
 order 2 'git could not try the merge'
 git --git-dir="$hub" update-ref -d refs/pull/2/head
-order 1 'could not fetch the open pull requests'
+order 0 'GitHub has no head for pull request 2, so it is left out'
 
 # A conflict in documents alone only warns; an agent rule, or a code file beside them, still stops the run.
 git --git-dir="$hub" update-ref refs/heads/main "$base"

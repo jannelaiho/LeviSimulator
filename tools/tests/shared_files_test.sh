@@ -42,7 +42,8 @@ jq -n '[[{number: 9, title: "mine", head: {ref: "mine", repo: {full_name: "up/pr
   [{number: 3, title: "from a fork", head: {ref: "branch-3", repo: {full_name: "stranger/project"}}}]]'
 MOCK
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" GH_RETRY_SECONDS=0
+REAL_GIT=$(command -v git)
+export REAL_GIT PATH="$tmp/bin:$PATH" GH_RETRY_SECONDS=0
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$tmp/hub/.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/
 
 "$root/tools/shared-files.sh" --repo up/project >"$tmp/output"
@@ -54,6 +55,17 @@ EXPECTED
 git -C "$hub" update-ref -d refs/pull/2/head
 "$root/tools/shared-files.sh" --repo up/project 2>"$tmp/err" | diff "$tmp/output" -
 grep -Fq 'no head for pull request 2, so it is left out' "$tmp/err"
+cat >"$tmp/bin/git" <<'MOCK'
+#!/bin/sh
+[ "$1" != ls-remote ] || [ -z "${LIST_FAILS:-}" ] || { echo "fatal: unable to access: The requested URL returned error: $LIST_FAILS" >&2; exit 128; }
+exec "$REAL_GIT" "$@"
+MOCK
+chmod +x "$tmp/bin/git"
+for case in '503 75' '403 1'; do
+  status=0
+  LIST_FAILS=${case% *} "$root/tools/shared-files.sh" --repo up/project >/dev/null 2>"$tmp/err" || status=$?
+  [ "$status" = "${case#* }" ] && ! grep -Fq 'left out' "$tmp/err" || { cat "$tmp/err" >&2; echo "FAIL a list that fails with $case gave $status" >&2; exit 1; }
+done
 mkdir game
 (cd game && "$root/tools/shared-files.sh" --repo up/project) | diff "$tmp/output" -
 git checkout -q -B mine "$base"

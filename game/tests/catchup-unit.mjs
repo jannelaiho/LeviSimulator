@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { buildArt } from "./helpers/art.mjs";
-import { installNetPage } from "./helpers/netPage.mjs";
+import { installNetPage, stopTimers } from "./helpers/netPage.mjs";
 
 const node = installNetPage({ getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 });
 let clock = 100_000;
@@ -138,4 +138,5 @@ const assertServerTakes = (sent) => {
   loot.flush(1, 0);
   assert.equal(sent.at(-1).qid, "loot", "a thing the player picks up is told at once, also while catching up");
 }
+stopTimers();
 console.log("catchup-unit: ok");

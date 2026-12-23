@@ -74,6 +74,7 @@ recall_check() {
   checked_file=$(git rev-parse --git-common-dir)/ship-pr-checked/$pr
   [ -f "$checked_file" ] || return 0
   read -r checked_main checked_head <"$checked_file" || :
+  printf '%s\n' "$checked_main" | grep -Eqx '[0-9a-f]{40}' || checked_main= checked_head=
 }
 remember_check() {
   mkdir -p "${checked_file%/*}" && printf '%s %s\n' "$checked_main" "$checked_head" >"$checked_file.$$" && mv "$checked_file.$$" "$checked_file" ||

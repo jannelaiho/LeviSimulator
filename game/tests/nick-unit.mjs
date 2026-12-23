@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { buildArt } from "./helpers/art.mjs";
-import { installNetPage } from "./helpers/netPage.mjs";
+import { installNetPage, stopTimers } from "./helpers/netPage.mjs";
 import { loadRoom, standRoom } from "./helpers/room.mjs";
 
 const node = installNetPage({ getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 });
@@ -202,4 +202,5 @@ for (const closing of [false, true]) {
   p.lose();
   assert.deepEqual([p.kept, p.net.id.nick, c.a.nick], [["Aino"], "Aino", "Aino"], "the real room's answers leave nothing open");
 }
+stopTimers();
 console.log("nick-unit: ok");

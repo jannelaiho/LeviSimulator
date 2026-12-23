@@ -15,10 +15,8 @@ const reaches = (file, seen = new Set()) => {
   const names = [...readFileSync(file, "utf8").matchAll(/^(?:import|\} from) ?[^\n]*?"(\.[^"\n]+\.mjs)";/gm)].map((m) => m[1]);
   return names.some((name) => reaches(path.resolve(path.dirname(file), name), seen));
 };
-const bare = readdirSync(here).filter((f) => {
-  const text = f.endsWith("-unit.mjs") && f !== path.basename(import.meta.url) ? readFileSync(path.join(here, f), "utf8") : "";
-  return text.includes("data:text/javascript") && !reaches(path.join(here, f));
-});
+const scripts = readdirSync(here, { recursive: true }).filter((f) => /^(?:helpers\/)?[^/]+\.mjs$/.test(f) && f !== path.basename(import.meta.url));
+const bare = scripts.filter((f) => readFileSync(path.join(here, f), "utf8").includes("data:text/javascript") && !reaches(path.join(here, f)));
 assert.deepEqual(bare, [], "these take build from esbuild; take it from ./helpers/build.mjs, or a crash prints the whole bundle");
 
 const dir = mkdtempSync(path.join(tmpdir(), "shortstacks-"));
@@ -37,7 +35,7 @@ ${body}`,
   };
   for (const body of [
     "m.fall();",
-    "await Promise.reject(m.fall());",
+    "Promise.resolve().then(m.fall);",
     "setTimeout(m.fall);",
     "try { m.fall(); } catch (e) { console.error(e); process.exit(1); }",
   ]) {

@@ -2,6 +2,8 @@
 set -eu
 # Exit 0 when tree B differs from tree A only by blank lines and whole-line comments, // or a one-line /* */, in .ts/.mjs/.js files, or by Markdown files (not new, deleted or mode-changed) other than CLAUDE.md, AGENTS.md and .claude/ (docs/agent-*.md count as ordinary Markdown). merge-pr.sh uses it to keep an independent review after a comment-only fix.
 #
+# Exit 3 when esbuild could not be installed, so nothing was judged; every other doubt is 1.
+#
 # Usage: sh tools/comment-only-delta.sh REPO_DIR TREE_A TREE_B
 #
 # It is deliberately narrow, and it fails closed: any doubt (a git error, an empty diff, another file type, a new,
@@ -33,12 +35,14 @@ unsafe() {
   } END { print bad ? "unsafe" : "ok" }'
 }
 
-game=$(cd "$(dirname "$0")/../game" 2>/dev/null && pwd) || game=
+game=$(dirname "$0")/../game
 # same_code FILE: the merge workflow's checkout has no dependencies until something needs them.
 same_code() {
-  [ -n "$game" ] || return 1
   [ -e "$game/node_modules/esbuild/package.json" ] ||
-    npm ci --prefix "$game" --ignore-scripts --no-audit --no-fund >&2 || return 1
+    npm ci --prefix "$game" --ignore-scripts --no-audit --no-fund >&2 || {
+      printf 'comment-only-delta: could not install esbuild, so the change was not judged\n' >&2
+      return 3
+    }
   node "$(dirname "$0")/comment-only-check.mjs" "$dir" "$a" "$b" "$1" >&2
 }
 
@@ -79,7 +83,7 @@ while IFS= read -r file; do
     }
     END { exit (bad || !seen) ? 1 : 0 }' "$tmp/diff" || exit 1
   if [ "$(unsafe <"$tmp/old")" != ok ] || [ "$(unsafe <"$tmp/new")" != ok ]; then
-    same_code "$file" </dev/null || exit 1
+    same_code "$file" </dev/null || exit $?
   fi
 done <"$tmp/list"
 exit 0

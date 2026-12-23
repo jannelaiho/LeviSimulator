@@ -98,11 +98,20 @@ status=0
   --reviewed-sha "$TEST_HEAD" --tested-sha "$reviewed" --confirm) >"$tmp/output" 2>&1 || status=$?
 test "$status" = 3
 grep -Fq 'the head changed after test:pr passed' "$tmp/output"
+# When esbuild cannot be installed, the refusal asks for another try and not for a review.
+mkdir -p "$tmp/bare" && cp -r "$root/tools" "$tmp/bare/tools"
+printf '#!/bin/sh\nexit 1\n' >"$tmp/bin/npm" && chmod +x "$tmp/bin/npm"
+comment_fix '/* a note */\n'
+status=$(root=$tmp/bare && run_merge --rebased-after-review)
+test "$status" = 3
+grep -Fq 'npm could not install esbuild' "$tmp/output"
+status=$(run_merge --rebased-after-review)
+reached_merge
 comment_fix 'feature /* hides code */\n'
 status=$(run_merge --rebased-after-review)
 test "$status" = 3
 grep -Fq 'the head changed after the review' "$tmp/output"
-git -C "$tmp/worktree" reset -q --hard HEAD~2
+git -C "$tmp/worktree" reset -q --hard HEAD~3
 comment_fix 'feature // trailing\n'
 status=$(run_merge --rebased-after-review)
 test "$status" = 3

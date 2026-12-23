@@ -26,7 +26,8 @@ const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);
   if (!c) failed++;
 };
-const canvas = { addEventListener() {}, requestPointerLock() {} };
+let asked = 0;
+const canvas = { addEventListener() {}, requestPointerLock: () => void asked++ };
 const c = new Controls(canvas);
 const down = (code) => handlers.keydown({ code, repeat: false, target: null, preventDefault() {} });
 const inp = () => c.sample(0, { forward: 0, right: 0, run: false, jump: false, camYaw: 0 });
@@ -39,6 +40,13 @@ down("KeyW");
 ok(inp().forward === 1, "W still walks with arrowLook on");
 c.enabled = false;
 ok(c.held("ArrowUp") && !c.down("ArrowUp"), "held() sees a key while input is off");
+
+c.mouseNeeded = () => true;
+c.lock();
+ok(asked === 0, "the mouse stays free while something on the screen needs it");
+c.mouseNeeded = () => false;
+c.lock();
+ok(asked === 1, "and is taken once nothing does");
 
 const browserGets = (key, { type = "keydown", ...more } = {}) => {
   let gets = true;

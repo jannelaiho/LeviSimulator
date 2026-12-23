@@ -202,6 +202,8 @@ export interface ErrSummary {
   releases: Record<string, ErrTotals>;
   /** faults of the last day, over every row, not only the ones in `top` */
   hardToday: number;
+  /** every fault of the last day, uncut, for tools/fault-watch.mjs */
+  now: { h: string; k: string; today: number; first: string }[];
 }
 
 /** `days` run from the oldest to the newest; those before `since` only tell when a fault was first seen. */
@@ -234,5 +236,6 @@ export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, s
       all.set(h, a);
     }
   }
-  return { top: [...all.values()].sort((x, y) => Number(x.k === "caught") - Number(y.k === "caught") || y.n - x.n).slice(0, top), releases, hardToday };
+  const now = [...all.values()].filter((a) => a.today && a.k !== "caught").map(({ h, k, today, first }) => ({ h, k, today, first }));
+  return { now, top: [...all.values()].sort((x, y) => Number(x.k === "caught") - Number(y.k === "caught") || y.n - x.n).slice(0, top), releases, hardToday };
 }

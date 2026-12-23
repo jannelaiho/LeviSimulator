@@ -33,10 +33,10 @@ export class TreeJob {
     return Math.max(0, this.jamUntil - t);
   }
 
-  press(t: number): Stroke {
+  press(t: number, ease = 1): Stroke {
     if (this.cleared || t < this.jamUntil) return "none";
     const beat = beatAt(t);
-    if (!onBeat(t) || beat === this.lastBeat) {
+    if (!onBeat(t, ease) || beat === this.lastBeat) {
       this.jamUntil = t + JAM;
       return "jam";
     }

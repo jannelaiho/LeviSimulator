@@ -49,10 +49,11 @@ export class ThawJob {
   }
 
   /** `coughs` counts the cannon's coughs, with the fraction telling how long ago the last one began. */
-  knock(coughs: number, now: number): Knock {
+  knock(coughs: number, now: number, ease = 1): Knock {
     if (!this.found || this.thawed || now < this.jamUntil) return "none";
-    const cough = Math.floor(coughs + EARLY);
-    if (coughs + EARLY - cough > EARLY + LATE) {
+    const early = EARLY * ease;
+    const cough = Math.floor(coughs + early);
+    if (coughs + early - cough > early + LATE * ease) {
       this.jamUntil = now + JAM_S;
       this.slips++;
       return "slip";

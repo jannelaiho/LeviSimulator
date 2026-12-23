@@ -41,6 +41,9 @@ export function rowCentre(px: number, pz: number, yaw: number, slots: number, me
   return { x: px - Math.cos(yaw) * o, z: pz + Math.sin(yaw) * o };
 }
 
+/** as friends' games are told it, so they come to the same result */
+export const fairOff = (r: ShotRun): number | null => (r.off === null ? null : r.off / (r.ease ?? 1));
+
 export function outcomeOf(off: number | null): SkiOutcome {
   if (off === null) return 3;
   return Math.abs(off) <= SKI_GOOD ? 1 : off < 0 ? 2 : 3;
@@ -199,6 +202,7 @@ export function applyShotSkiCommand(s: SimState, c: ShotSkiCommand, w: SimWorld)
       const r = S.run;
       if (!r || r.phase !== "count" || r.res[r.me] !== 0 || r.t < SKI_READY) return;
       r.off = r.t - GO_T;
+      r.ease = c.ease === 2 ? 2 : 1;
       resolveMe(s, r, w);
       return;
     }
@@ -218,7 +222,7 @@ function say(s: SimState, text: string, kind: "info" | "good" | "bad" | "drunk")
 }
 
 function resolveMe(s: SimState, r: ShotRun, w: SimWorld): void {
-  const out = outcomeOf(r.off);
+  const out = outcomeOf(fairOff(r));
   r.res[r.me] = out;
   const st = s.stats;
   const k = out === 1 ? 1 : 0.5;

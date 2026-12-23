@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ease } from "../comfort/timing";
 import type { Command, SimInput, SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
@@ -26,6 +27,9 @@ interface TorchRun {
   inLine: number;
   done: boolean;
 }
+
+/** share of a beat before and after it that a clap may miss */
+const CLAP_WIN = 0.16;
 
 export interface JoinOpts {
   scene: THREE.Scene;
@@ -180,7 +184,7 @@ export class EventJoin {
     if (!b.playing) return;
     this.stats.claps++;
     const ph = (b.t % 0.5) / 0.5;
-    const on = ph < 0.16 || ph > 0.84;
+    const on = ph < CLAP_WIN * ease() || ph > 1 - CLAP_WIN * ease();
     if (on) {
       this.stats.onBeat++;
       this.clap.streak++;

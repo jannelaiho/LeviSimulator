@@ -9,6 +9,8 @@ import type { DoorInfo } from "./town";
 import { STREET_GLSL, buildStreetWear, streetUniforms, updateStreets, type StreetStats } from "./streets";
 import { RoadDeck } from "./roadDeck";
 import { RoadOverlap, TUCK } from "./roadOverlap";
+import { xcNet } from "../sim/xcTrack";
+import { pathAtTrackEnds } from "./pathAtTrackEnds";
 
 const KIND: Record<RoadKind, number> = { main: 0, street: 1, service: 2, path: 3, track: 4 };
 const PARK = 5;
@@ -73,13 +75,22 @@ export class RoadSurface {
         return rank <= 2 && r.points.length > 1 ? { points: r.points, hw: r.width / 2 + 0.25, rank, lift: liftOf(rank, i) } : null;
       }),
     );
+    const trackEnds = new Map<string, Pt[]>();
+    for (const t of xcNet(f).trails) {
+      const way = t.id.replace(/^piste|[#~].*$/g, "");
+      const last = t.xs.length - 1;
+      trackEnds.set(way, [...(trackEnds.get(way) ?? []), [t.xs[0], t.zs[0]], [t.xs[last], t.zs[last]]]);
+    }
     f.roads.forEach((r, i) => {
       if (r.points.length < 2) return;
       const k = KIND[r.kind] ?? 2;
       const wide = k === 3 && r.name !== undefined && WIDE_STREETS.has(r.name) && Math.hypot(r.points[0][0] + 1460, r.points[0][1] + 1770) < 330;
       const hw = (wide ? Math.max(r.width, 8) : r.width) / 2 + (k <= 2 ? 0.25 : 0);
       this.self = k <= 2 && this.overlap.touches(i, r.points, hw) ? i : -1;
-      const km = this.ribbon(r.points, k, hw, i) / 1000;
+      const ends = k > 2 ? trackEnds.get(r.id.slice(1)) : undefined;
+      const points = ends ? pathAtTrackEnds(r.points, ends) : r.points;
+      if (points.length < 2) return;
+      const km = this.ribbon(points, k, hw, i) / 1000;
       if (k <= 2) this.counts.roadKm += km;
       else this.counts.pathKm += km;
     });

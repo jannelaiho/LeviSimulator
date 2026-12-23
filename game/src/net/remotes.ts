@@ -504,6 +504,15 @@ export class RemotePlayer {
   aimUntil = 0;
   aimPitch = 0;
   aimYaw = 0;
+  private aimSeen = false;
+  private shotAimed = false;
+  /** a shot is heard at once, my own drawing of the player runs late: whether they aimed is read from the newest state, not the drawn one */
+  shotHeard(yaw: number, pitch: number): void {
+    this.aimUntil = performance.now() / 1000 + 1.6;
+    this.aimYaw = yaw;
+    this.aimPitch = pitch;
+    this.shotAimed = weaponFromBits(this.samples.at(-1)?.flags ?? 0).aiming;
+  }
   private throwT0 = -1;
   private throwSeen = false;
   get drawnPose(): Pose {
@@ -914,11 +923,14 @@ export class RemotePlayer {
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
       if (isGun(wb.id)) {
-        const aiming = performance.now() / 1000 < this.aimUntil;
-        gunPose(tp, wb.id, aiming ? 1 : 0, this.aimPitch);
+        if (this.shotAimed && this.aimSeen && !wb.aiming) this.aimUntil = 0;
+        this.aimSeen = wb.aiming;
+        const shooting = performance.now() / 1000 < this.aimUntil;
+        const aiming = shooting || wb.aiming;
+        gunPose(tp, wb.id, aiming ? 1 : 0, shooting ? this.aimPitch : 0);
         if (aiming) {
           const bodyYaw = s.yaw + (flags & F.board && mode === "ski" && !butt ? BOARD_STANCE_YAW : 0);
-          tp.torsoYaw += lerpAngle(bodyYaw, this.aimYaw, 1) - bodyYaw;
+          tp.torsoYaw += lerpAngle(bodyYaw, wb.aiming ? s.yaw : this.aimYaw, 1) - bodyYaw;
         }
       }
     }

@@ -1,9 +1,9 @@
 import type { Euler, Vector3 } from "three";
 import type { BeastPose } from "./pose";
+import { clamp01, smooth } from "../../math.ts";
 
 export const TAU = Math.PI * 2;
-export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-const smooth = (w: number): number => w * w * (3 - 2 * w);
+export { clamp01 };
 
 type FrontHind = readonly [number, number];
 /** One stride: legs are front left, front right, hind left, hind right. */

@@ -3,6 +3,7 @@ import type { PlayerState } from "../sim";
 import { RAISE_OUT } from "../npc/skeleton";
 import { CA, type ClimbAct } from "../sim/climb";
 import { CK, feetOn, type ClimbShape } from "../sim/climbShape";
+import { smooth, clamp01 } from "../math.ts";
 
 export const CLIMB_TAG = 0x700000;
 export const CLIMB_TAG_MASK = 0xf00000;
@@ -38,9 +39,6 @@ export function climbFromWire(v: number): ClimbWire | null {
 
 const LADDER_CYCLE = Math.PI / 0.3;
 
-const sm = (u: number): number => u * u * (3 - 2 * u);
-const cl = (u: number): number => (u < 0 ? 0 : u > 1 ? 1 : u);
-
 export function climbPose(t: Pose, k: number, u: number, rel: number, time: number, drunk: number, fail: boolean, y = 0): number {
   t.rootX = t.rootZ = 0;
   t.rootYaw = 0;
@@ -48,7 +46,7 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
   t.cup = false;
   switch (k) {
     case CA.vault: {
-      const a = Math.sin(Math.PI * cl(u * 1.1));
+      const a = Math.sin(Math.PI * clamp01(u * 1.1));
       t.torsoPitch = 0.35 * a;
       t.rootRoll = 0.4 * a;
       t.headPitch = 0.15;
@@ -68,7 +66,7 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
       return 28;
     }
     case CA.leap: {
-      const a = sm(cl(u));
+      const a = smooth(clamp01(u));
       t.crouch = 0.18 * (1 - a) * (1 - a);
       t.shL = t.shR = 1.0 + 1.9 * a;
       t.elbowL = t.elbowR = 0.6 * (1 - a) + 0.2;
@@ -103,7 +101,7 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
     case CA.onto: {
       const split = k === CA.pull ? 0.55 : 0.45;
       if (u < split) {
-        const a = sm(u / split);
+        const a = smooth(u / split);
         const high = k === CA.pull ? 2.7 : 1.2 + Math.min(1.2, rel) * 0.6;
         t.shL = t.shR = high + (0.4 - high) * a;
         t.elbowL = t.elbowR = 0.25 + 1.7 * Math.sin(Math.PI * a);
@@ -116,7 +114,7 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
         t.kneeR = 0.4;
         t.crouch = 0;
       } else {
-        const b = sm((u - split) / (1 - split));
+        const b = smooth((u - split) / (1 - split));
         const knee = Math.sin(Math.PI * b);
         t.shL = t.shR = 0.4 - 0.3 * b;
         t.elbowL = t.elbowR = 0.15 + 0.3 * (1 - b);

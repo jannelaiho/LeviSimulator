@@ -32,6 +32,7 @@ export interface Minigame {
 
 import { stripEmoji } from "../ui/theme";
 import { PHONE } from "../ui/device";
+import { clamp, pick as pickR } from "../math.ts";
 
 /** Text on a panel canvas: a phone draws the panel at .66, so 17 px there is 11 px on the glass. */
 export const CANVAS_TEXT_PX = PHONE ? 17 : 11;
@@ -97,11 +98,9 @@ export function mgPanel(
 }
 
 export const TAU = Math.PI * 2;
-export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+export { clamp };
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-export function pickR<T>(a: readonly T[]): T {
-  return a[Math.floor(Math.random() * a.length)];
-}
+export { pickR };
 export function gauss(): number {
   return (Math.random() + Math.random() + Math.random() - 1.5) / 0.5;
 }

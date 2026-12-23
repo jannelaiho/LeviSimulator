@@ -15,9 +15,8 @@ import type { Happening } from "./schedule";
 import { BusLine } from "../bus/line";
 import { JK } from "../bus/wire";
 import { JoinView, type JoinLocal } from "./joinView";
+import { clamp, pick } from "../math.ts";
 
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const o4 = [0, 0, 0, 0];
 
 interface TorchRun {

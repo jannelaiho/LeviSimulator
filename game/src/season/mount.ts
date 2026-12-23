@@ -438,7 +438,7 @@ export class SeasonWx {
     });
     registerAction({
       id: "season:elf-gift",
-      // a walking NPC (demoted unless looked at), only offered right at the tonttu (≤ 1.8 m) while facing it, so a
+      // a walking NPC is demoted unless looked at; only in reach and faced, so a bench or door keeps E, yet it beats talking to the kid on the tonttu
       priority: PRIORITY.talk + 5,
       focus: "mobile",
       aim: (s) => (this.elfNear ? aimAt(s.player.x, s.player.z, s.player.yaw, this.elfNear.x, this.elfNear.z) : 0),

@@ -3,6 +3,7 @@ import { seatedPose, idlePose } from "../npc/anim";
 import { SEAT_DEPTH } from "../npc/body/shader";
 import type { Pose } from "../npc/rig";
 import { FARM, HIP_H, HIP_X, SHIN, SHOULDER_X, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "../npc/skeleton";
+import { clamp } from "../math.ts";
 
 const HAND = FARM + 0.025;
 
@@ -40,8 +41,6 @@ const W = new THREE.Vector3();
 const M = new THREE.Matrix4();
 const EU = new THREE.Euler();
 const POLE = new THREE.Vector3();
-
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 function legIK(t: Pose, s: number, ax: number, ay: number, az: number): void {
   const dx = ax - s * HIP_X,

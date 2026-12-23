@@ -1,4 +1,5 @@
 import { hash01 } from "../npc/rng";
+import { clamp01 } from "../math.ts";
 
 export const STRAY = 2.2;
 export const RIVALS = ["Veikko", "Pirjo", "Matti"] as const;
@@ -56,8 +57,6 @@ export function breathPeriod(cold: number): number {
 export function coldRate(calm: number): number {
   return 1 / (COLD_PANIC + (COLD_CALM - COLD_PANIC) * calm);
 }
-
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export function stepDare(d: Dare, dt: number): boolean {
   d.t += dt;

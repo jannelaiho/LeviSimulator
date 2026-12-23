@@ -1,13 +1,13 @@
 import { strideLeg } from "../deerGait";
 import { coat } from "./coats";
 import { resetBeastPose, type BeastPose } from "./pose";
+import { clamp01 } from "../../math.ts";
 
 const TAU = Math.PI * 2;
 /** The two legs of a side swing almost together, so a walking bear rolls from side to side. */
 const PACE = [0.14, 0.64, 0, 0.5];
 const BOUND = [0.5, 0.6, 0.02, 0.1];
 const LEG = { a: 0, l: 0 };
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export const BEAR_COAT = coat("#8a6847", "#523a28", "#a78b6b", "#4a3424", "#33241a", "#120f0d", "#b5a68c", "#0f0d0c");
 

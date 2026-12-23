@@ -1,3 +1,5 @@
+import { isInt } from "../net/checks.ts";
+
 export const GRIP_S = 2;
 export const PULL_MAX_S = 45;
 export const MARK_EVERY_S = 0.6;
@@ -51,8 +53,6 @@ export interface Bout {
   overAt: number;
   yieldedAt: number;
 }
-
-const int = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 
 /**
  * One arm wrestling bout between two players at the room's table, followed by everyone in the room. The host (who
@@ -197,7 +197,7 @@ export class ArmDuel {
   onMsg(id: number, op: string, data: readonly unknown[], now: number): void {
     const [host, run] = data;
     const self = this.self;
-    if (!self || id === self || !int(host, 1, 1e7) || !int(run, 1, 1e7)) return;
+    if (!self || id === self || !isInt(host, 1, 1e7) || !isInt(run, 1, 1e7)) return;
     if (op === "open") return this.heardOpen(id, host, run, data[2], data[3], now);
     const b = this.bout;
     if (!b || b.host !== host || b.run !== run) return;
@@ -209,7 +209,7 @@ export class ArmDuel {
       this.sendOpen(now);
     } else if (op === "mark") {
       const v = data[2];
-      if (!int(v, 0, 100_000) || b.winner || !b.guest) return;
+      if (!isInt(v, 0, 100_000) || b.winner || !b.guest) return;
       const pulled = b.role === "watch" ? v / 1000 : Math.min(v / 1000, pullLimit(this.pullTime(now)));
       if (id === b.host) b.hostPull = Math.max(b.hostPull, pulled);
       else if (id === b.guest) {
@@ -224,7 +224,7 @@ export class ArmDuel {
       }
     } else if (op === "done") {
       const [, , winner, secs] = data;
-      if (id !== b.host || !b.guest || b.winner || (winner !== b.host && winner !== b.guest) || !int(secs, 0, 60)) return;
+      if (id !== b.host || !b.guest || b.winner || (winner !== b.host && winner !== b.guest) || !isInt(secs, 0, 60)) return;
       this.settle(winner, secs, now);
     }
   }
@@ -272,7 +272,7 @@ export class ArmDuel {
 
   private heardOpen(id: number, host: number, run: number, bet: unknown, guest: unknown, now: number): void {
     const self = this.self;
-    if (id !== host || !int(bet, 0, 20) || !int(guest, 0, 1e7) || guest === host) return;
+    if (id !== host || !isInt(bet, 0, 20) || !isInt(guest, 0, 1e7) || guest === host) return;
     if (this.closed === `${host}:${run}`) return;
     let b = this.bout;
     if (b && (b.host !== host || b.run !== run)) {

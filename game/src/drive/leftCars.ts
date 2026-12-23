@@ -2,6 +2,8 @@ import { HeardLimit } from "../net/heard";
 import type { FlipState, VehicleKind, VehicleState } from "../sim/driveTypes";
 import { isKeptForVillage } from "../sim/vehicle";
 import { isMoving, VEHICLE_SPECS } from "../sim/vehicleBase";
+import { wrapAngle } from "../math.ts";
+import { isInt } from "../net/checks.ts";
 
 /**
  * Vehicles that are not parked world props (hijacked, rented, the groomer) and were left standing by their driver,
@@ -50,7 +52,6 @@ type Data = (number | string)[];
 type Near = (from: number, at: { x: number; z: number } | { mine: number }) => boolean;
 type Send = (op: "join" | "roster" | "mark" | "leave", data: Data) => boolean;
 
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const centi = (n: number): number => Math.round(n * 100);
 
 export function encodeLeft(v: VehicleState): Data {
@@ -62,20 +63,18 @@ export function encodeLeft(v: VehicleState): Data {
     `${v.kind}:${v.color.replace("#", "").toLowerCase()}`,
     centi(v.x),
     centi(v.z),
-    centi(wrap(v.yaw)),
+    centi(wrapAngle(v.yaw)),
     Math.max(0, Math.min(200, Math.round(v.damage))),
     dents,
-    `${v.flip ? centi(wrap(v.flip.roll)) : 0}:${v.flip ? centi(wrap(v.flip.pitch)) : 0}:${look}`,
+    `${v.flip ? centi(wrapAngle(v.flip.roll)) : 0}:${v.flip ? centi(wrapAngle(v.flip.pitch)) : 0}:${look}`,
   ];
 }
-
-const intIn = (n: unknown, lo: number, hi: number): n is number => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;
 
 export function decodeLeft(owner: number, data: unknown): LeftCar | null {
   if (!Array.isArray(data) || data.length < 8) return null;
   const [car, what, x, z, yaw, damage, dents, tail] = data;
-  if (!intIn(car, 1, 1e7) || !intIn(x, -MAX_CM, MAX_CM) || !intIn(z, -MAX_CM, MAX_CM) || !intIn(yaw, -315, 315)) return null;
-  if (!intIn(damage, 0, 200) || !intIn(dents, 0, (DENT_STEPS + 1) ** 4 - 1) || typeof what !== "string" || typeof tail !== "string") return null;
+  if (!isInt(car, 1, 1e7) || !isInt(x, -MAX_CM, MAX_CM) || !isInt(z, -MAX_CM, MAX_CM) || !isInt(yaw, -315, 315)) return null;
+  if (!isInt(damage, 0, 200) || !isInt(dents, 0, (DENT_STEPS + 1) ** 4 - 1) || typeof what !== "string" || typeof tail !== "string") return null;
   const w = /^([a-z]+):([0-9a-f]{6})$/.exec(what);
   const t = /^(-?\d{1,3}):(-?\d{1,3}):(\d{1,3})$/.exec(tail);
   if (!w || !t || !Object.hasOwn(VEHICLE_SPECS, w[1])) return null;
@@ -201,7 +200,7 @@ export class LeftCars {
   }
 
   private heardPage(owner: number, data: unknown): void {
-    const page = Array.isArray(data) && intIn(data[0], 1, MAX_PAGE) ? data[0] : undefined;
+    const page = Array.isArray(data) && isInt(data[0], 1, MAX_PAGE) ? data[0] : undefined;
     const old = this.pages.get(owner);
     if (old !== undefined && old !== page) for (const [k, t] of this.taken) if (t.owner === owner) this.orphan(k);
     if (page === undefined) this.pages.delete(owner);

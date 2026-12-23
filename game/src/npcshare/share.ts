@@ -39,6 +39,7 @@ import { RemotePlayer, sampleFrom } from "../net/remotes";
 import type { SimState } from "../sim";
 import type { World } from "../types";
 import { fightFlags, lookFromWire, lookToWire } from "./wire";
+import { angleDiff } from "../math.ts";
 
 /** seconds between pose messages, and between "I share" heartbeats when there is nothing to send */
 const SEND_S = 0.2;
@@ -1192,7 +1193,7 @@ export class NpcShare {
       v.fresh = false;
       v.x += (tx - v.x) * k;
       v.z += (tz - v.z) * k;
-      v.yaw += angDiff(v.yaw, v.syaw) * k;
+      v.yaw += angleDiff(v.yaw, v.syaw) * k;
       const fx = -Math.sin(v.yaw) * 2.5,
         fz = -Math.cos(v.yaw) * 2.5;
       const fy = w.heightAt(v.x + fx, v.z + fz),
@@ -1750,7 +1751,6 @@ const sameLook = (a: Look, b: Look): boolean =>
   Math.round((a.seed ?? 0) * 65535) === Math.round((b.seed ?? 0) * 65535) && a.jacket.getHex() === b.jacket.getHex() && a.pants.getHex() === b.pants.getHex();
 const spotOf = (e: number[]): Spot => ({ x: e[2] / 100, z: e[4] / 100, yaw: wireToYaw(e[5]) });
 const cm = (m: number): number => Math.round(m * 100);
-const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 /** modes in which a player spawns the crowd and the animals around them */
 const keeps = (mode: string): boolean => mode === "walk" || mode === "ski" || mode === "drive" || mode === "crashed";

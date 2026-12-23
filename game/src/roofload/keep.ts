@@ -2,6 +2,7 @@ import { dayOf } from "../daily/clock";
 import type { QuestData, WireState } from "../net/protocol";
 import { OVERDUE_DAYS } from "./snow";
 import { MAX_CM, MAX_PARTS, MAX_ROOFS, maySay } from "./wire";
+import { isInt } from "../net/checks.ts";
 
 export const ROOF_ROOM_ID = -1;
 const HALF = 12;
@@ -26,9 +27,8 @@ export interface KeptRoof {
   fell: number[];
 }
 
-const within = (v: unknown, from: number, to: number): v is number => Number.isInteger(v) && (v as number) >= from && (v as number) <= to;
-const isDay = (v: unknown): v is number => within(v, 1, 1e6);
-const isDepth = (v: unknown): v is number => within(v, 0, MAX_CM);
+const isDay = (v: unknown): v is number => isInt(v, 1, 1e6);
+const isDepth = (v: unknown): v is number => isInt(v, 0, MAX_CM);
 const pack = (cm: readonly number[]): string => cm.map((n) => n.toString(36).padStart(DIGITS, "0")).join("");
 export const noParts = (): number[] => new Array<number>(MAX_PARTS).fill(0);
 
@@ -39,7 +39,7 @@ export const rosterOf = (c: Cleared): QuestData => [c.roof, c.day, c.door ? 1 : 
 
 export function readRoster(data: readonly unknown[]): Cleared | null {
   const [roof, day, door, ...halves] = data;
-  if (!within(roof, 0, MAX_ROOFS - 1) || !isDay(day) || !within(door, 0, 1) || halves.length !== 2) return null;
+  if (!isInt(roof, 0, MAX_ROOFS - 1) || !isDay(day) || !isInt(door, 0, 1) || halves.length !== 2) return null;
   const fell: number[] = [];
   for (const half of halves) {
     if (typeof half !== "string" || half.length !== HALF * DIGITS) return null;
@@ -61,9 +61,9 @@ export function validTold(data: QuestData, state: WireState | null): boolean {
 }
 
 function readKept(v: Partial<KeptRoof> | null): KeptRoof | null {
-  if (!v || !within(v.roof, 0, MAX_ROOFS - 1) || !within(v.door, 0, 1e6)) return null;
+  if (!v || !isInt(v.roof, 0, MAX_ROOFS - 1) || !isInt(v.door, 0, 1e6)) return null;
   const parts = (list: unknown, good: (n: unknown) => boolean): boolean => Array.isArray(list) && list.length === MAX_PARTS && list.every(good);
-  return parts(v.days, (n) => within(n, 0, 1e6)) && parts(v.fell, isDepth) ? { roof: v.roof, door: v.door, days: v.days!, fell: v.fell! } : null;
+  return parts(v.days, (n) => isInt(n, 0, 1e6)) && parts(v.fell, isDepth) ? { roof: v.roof, door: v.door, days: v.days!, fell: v.fell! } : null;
 }
 
 /** When the snow last came off each roof, for players who join later. */
@@ -80,7 +80,7 @@ export class RoofKeep {
       for (const r of roofs)
         if (
           r &&
-          within(r.roof, 0, MAX_ROOFS - 1) &&
+          isInt(r.roof, 0, MAX_ROOFS - 1) &&
           typeof r.door === "boolean" &&
           Array.isArray(r.fell) &&
           r.fell.length === MAX_PARTS &&

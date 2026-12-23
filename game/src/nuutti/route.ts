@@ -1,6 +1,7 @@
 import { walkRoutes } from "../events/busRoute";
 import type { Pt, RoadData } from "../types";
 import { GOATS } from "./rules";
+import { smooth } from "../math.ts";
 
 export const PACE = 1.9;
 const GAP_M = 1.9;
@@ -305,8 +306,6 @@ function standAt(s: Stop, goat: number, out: { x: number; z: number }): void {
   out.x = s.x - Math.sin(a) * ARC_M;
   out.z = s.z - Math.cos(a) * ARC_M;
 }
-
-const smooth = (k: number): number => k * k * (3 - 2 * k);
 
 export function goatAt(r: GoatRoute, p: Phase, goat: number, out: Spot): Spot {
   const leg = r.legs[p.leg];

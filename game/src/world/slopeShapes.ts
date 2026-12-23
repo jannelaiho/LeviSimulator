@@ -6,6 +6,7 @@ import { at as pointAlong, distToPolyline, nearestDir } from "./polyline";
 import type { SlopeJumps } from "./slopeJumps";
 import { polylineLength } from "./util";
 import { featureAnchor } from "../place/anchors.ts";
+import { smooth01 } from "../math.ts";
 
 export interface Rollers {
   kind: "rollers";
@@ -56,8 +57,6 @@ const ROLLER_W = 9;
 const ROLLER_LANE = 9;
 const ROLLER_UP = 0.6;
 const ROLLER_EDGE = 2.5;
-
-const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
 export class SlopeShapes {
   readonly group = new THREE.Group();
@@ -376,7 +375,7 @@ export function rollerHeight(r: Rollers, x: number, z: number): number {
   const lat = Math.abs(-rx * r.dz + rz * r.dx);
   const hw = r.W / 2;
   if (lat >= hw) return 0;
-  const edge = smooth((hw - lat) / ROLLER_EDGE);
+  const edge = smooth01((hw - lat) / ROLLER_EDGE);
   const q = d % r.P;
   const up = r.P * ROLLER_UP;
   const prof = q < up ? Math.pow(q / up, 1.5) : Math.pow(1 - (q - up) / (r.P - up), 1.5);
@@ -409,9 +408,9 @@ export function bermHeight(b: Berm, x: number, z: number): number {
   const u = Math.sqrt(best);
   if (u <= U0 || u >= U3) return 0;
   const L = b.cum[b.cum.length - 1];
-  const env = smooth(along / BERM_FADE) * smooth((L - along) / BERM_FADE);
+  const env = smooth01(along / BERM_FADE) * smooth01((L - along) / BERM_FADE);
   if (env <= 0) return 0;
-  const prof = u < U1 ? smooth((u - U0) / (U1 - U0)) : u < U2 ? 1 : 1 - smooth((u - U2) / (U3 - U2));
+  const prof = u < U1 ? smooth01((u - U0) / (U1 - U0)) : u < U2 ? 1 : 1 - smooth01((u - U2) / (U3 - U2));
   return b.H * env * prof;
 }
 

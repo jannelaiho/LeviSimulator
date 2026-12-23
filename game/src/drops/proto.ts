@@ -1,3 +1,6 @@
+import { isInt } from "../net/checks.ts";
+import { clamp } from "../math.ts";
+
 export type WireDrop = [number, number, number, number, number, number, number, number, number, number];
 export const DROP_TAG = "m";
 export const OP_DROP = 0;
@@ -63,10 +66,8 @@ export const WALLET_INDEX = 6;
 export const DROP_CIGS = 20;
 export const CIGS_MAX = 60;
 
-const int = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
-
 export function dropCodeOk(code: unknown): code is number {
-  if (!int(code, 100, 699)) return false;
+  if (!isInt(code, 100, 699)) return false;
   const cat = Math.floor(code / 100) * 100,
     i = code - cat;
   switch (cat) {
@@ -91,50 +92,49 @@ export function dataOk(code: number, a: unknown, b: unknown): boolean {
     i = code - cat;
   switch (cat) {
     case CODE_WEAPON:
-      return int(a, 1, WEAPON_DUR[i] ?? 0) && b === 0;
+      return isInt(a, 1, WEAPON_DUR[i] ?? 0) && b === 0;
     case CODE_GUN:
-      return int(a, 0, GUN_ROUNDS[i] ?? 0) && int(b, 0, Math.min(GUN_MAG[i] ?? 0, a as number));
+      return isInt(a, 0, GUN_ROUNDS[i] ?? 0) && isInt(b, 0, Math.min(GUN_MAG[i] ?? 0, a as number));
     case CODE_DRINK:
-      return int(b, 1, DROP_SIPS[i] ?? 0) && int(a, 1, b as number);
+      return isInt(b, 1, DROP_SIPS[i] ?? 0) && isInt(a, 1, b as number);
     case CODE_CIGS:
-      return int(a, 1, DROP_CIGS) && b === 0;
+      return isInt(a, 1, DROP_CIGS) && b === 0;
     case CODE_POCKET:
-      return int(a, 0, POCKET_USES[i] ?? 0) && b === 0;
+      return isInt(a, 0, POCKET_USES[i] ?? 0) && b === 0;
     case CODE_SKIS:
-      return int(a, 0, 1_000_000) && int(b, 0, SKI_MODEL_N - 1);
+      return isInt(a, 0, 1_000_000) && isInt(b, 0, SKI_MODEL_N - 1);
   }
   return false;
 }
 
 export function clampData(code: number, a: unknown, b: unknown): [number, number] | null {
-  if (!dropCodeOk(code) || !int(a, -1e9, 1e9) || !int(b, -1e9, 1e9)) return null;
+  if (!dropCodeOk(code) || !isInt(a, -1e9, 1e9) || !isInt(b, -1e9, 1e9)) return null;
   const cat = Math.floor(code / 100) * 100,
     i = code - cat;
-  const c = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
   let x = a,
     y = b;
   switch (cat) {
     case CODE_WEAPON:
-      (x = c(a, 1, WEAPON_DUR[i])), (y = 0);
+      (x = clamp(a, 1, WEAPON_DUR[i])), (y = 0);
       break;
     case CODE_GUN:
-      x = c(a, 0, GUN_ROUNDS[i]);
-      y = c(b, 0, Math.min(GUN_MAG[i], x));
+      x = clamp(a, 0, GUN_ROUNDS[i]);
+      y = clamp(b, 0, Math.min(GUN_MAG[i], x));
       break;
     case CODE_DRINK:
-      y = c(b, 1, DROP_SIPS[i]);
-      x = c(a, 1, y);
+      y = clamp(b, 1, DROP_SIPS[i]);
+      x = clamp(a, 1, y);
       break;
     case CODE_CIGS:
-      (x = c(a, 1, DROP_CIGS)), (y = 0);
+      (x = clamp(a, 1, DROP_CIGS)), (y = 0);
       break;
     case CODE_POCKET:
-      x = c(a, 0, POCKET_USES[i]);
+      x = clamp(a, 0, POCKET_USES[i]);
       y = 0;
       break;
     case CODE_SKIS:
-      x = c(a, 0, 1_000_000);
-      y = c(b, 0, SKI_MODEL_N - 1);
+      x = clamp(a, 0, 1_000_000);
+      y = clamp(b, 0, SKI_MODEL_N - 1);
       break;
   }
   return dataOk(code, x, y) ? [x, y] : null;
@@ -154,18 +154,18 @@ export interface DropIn {
 export function validDrop(m: readonly unknown[]): DropIn | null {
   if (m.length !== 10 || m[1] !== OP_DROP) return null;
   const [, , nonce, code, x, y, z, yaw, a, b] = m;
-  if (!int(nonce, 1, 0x7fffffff) || !dropCodeOk(code)) return null;
+  if (!isInt(nonce, 1, 0x7fffffff) || !dropCodeOk(code)) return null;
   const ab = clampData(code, a, b);
   if (!ab) return null;
-  if (!int(x, -1e7, 1e7) || !int(y, -1e5, 1e6) || !int(z, -1e7, 1e7) || !int(yaw, 0, 4095)) return null;
+  if (!isInt(x, -1e7, 1e7) || !isInt(y, -1e5, 1e6) || !isInt(z, -1e7, 1e7) || !isInt(yaw, 0, 4095)) return null;
   return { nonce, code, x, y, z, yaw, a: ab[0], b: ab[1] };
 }
 
 export function validWireDrop(v: readonly unknown[], from = 0): WireDrop | null {
   if (v.length - from !== 10) return null;
   const d = v.slice(from) as unknown[];
-  if (!int(d[0], 1, 1e9) || !int(d[1], 0, 1e7) || !dropCodeOk(d[2]) || !dataOk(d[2] as number, d[7], d[8])) return null;
-  if (!int(d[3], -1e7, 1e7) || !int(d[4], -1e5, 1e6) || !int(d[5], -1e7, 1e7) || !int(d[6], 0, 4095) || !int(d[9], 0, 1e9)) return null;
+  if (!isInt(d[0], 1, 1e9) || !isInt(d[1], 0, 1e7) || !dropCodeOk(d[2]) || !dataOk(d[2] as number, d[7], d[8])) return null;
+  if (!isInt(d[3], -1e7, 1e7) || !isInt(d[4], -1e5, 1e6) || !isInt(d[5], -1e7, 1e7) || !isInt(d[6], 0, 4095) || !isInt(d[9], 0, 1e9)) return null;
   return d as WireDrop;
 }
 
@@ -283,20 +283,20 @@ export class DropTable {
 
   restore(snap: unknown): void {
     const v = (snap as DropSnap | null)?.v;
-    if (!Array.isArray(v) || !int(v[0], 0, 2 ** 31) || !int(v[1], 1, 1e9)) return;
+    if (!Array.isArray(v) || !isInt(v[0], 0, 2 ** 31) || !isInt(v[1], 1, 1e9)) return;
     this.ver = v[0];
     this.nextId = v[1];
     this.items = [];
     for (let i = 2; i + 10 <= v.length && this.items.length < DROP_CAP; i += 10) {
       const [id, by, code, x, y, z, yaw, a, b, t] = v.slice(i, i + 10) as number[];
-      if (!int(id, 1, 1e9) || !dropCodeOk(code) || !dataOk(code, a, b) || typeof t !== "number") continue;
+      if (!isInt(id, 1, 1e9) || !dropCodeOk(code) || !dataOk(code, a, b) || typeof t !== "number") continue;
       this.items.push({ id, by, code, x, y, z, yaw, a, b, t });
     }
     this.recs.clear();
     const k = (snap as DropSnap).k;
     if (Array.isArray(k))
       for (const e of k.slice(-REC_TOKENS)) {
-        if (!Array.isArray(e) || typeof e[0] !== "string" || !e.slice(1).every((n) => int(n, 1, 0x7fffffff))) continue;
+        if (!Array.isArray(e) || typeof e[0] !== "string" || !e.slice(1).every((n) => isInt(n, 1, 0x7fffffff))) continue;
         const [lo, hi, ...acc] = e.slice(1) as number[];
         if (lo !== undefined && hi !== undefined && lo <= hi) this.recs.set(e[0], { lo, hi, acc: acc.slice(-REC_ACC) });
       }
@@ -308,7 +308,7 @@ export class DropTable {
     for (let i = 0; i < atts.length; i++) {
       const a = atts[i];
       const v = (a?.dp as DropSnap | undefined)?.v;
-      if (!a || !((a.id ?? 0) > 0) || !Array.isArray(v) || !int(v[0], 0, 2 ** 31)) continue;
+      if (!a || !((a.id ?? 0) > 0) || !Array.isArray(v) || !isInt(v[0], 0, 2 ** 31)) continue;
       if (v[0] > bv) (bv = v[0]), (best = i);
     }
     if (best >= 0) this.restore(atts[best]!.dp);

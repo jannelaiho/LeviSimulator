@@ -1,3 +1,5 @@
+import { clamp, angleDiff as angDiff } from "../math.ts";
+
 export class Rng {
   constructor(private s: number) {
     this.s = s >>> 0 || 1;
@@ -38,11 +40,6 @@ export function hash01(a: number, b = 0, c = 0): number {
   return (h >>> 0) / 4294967296;
 }
 
-export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+export { clamp };
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-export function angDiff(a: number, b: number): number {
-  let d = (b - a) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
+export { angDiff };

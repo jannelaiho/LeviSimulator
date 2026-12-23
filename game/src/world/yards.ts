@@ -1,4 +1,3 @@
-// Yard and courtyard dressing around village buildings: woodpiles, sheds, outhouses, kotas, fire pits with
 import * as THREE from "three";
 import type { BuildingData, BuildingKind, Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";

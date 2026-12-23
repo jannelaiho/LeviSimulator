@@ -45,6 +45,7 @@ import { sledSim } from "../sledhill/simHook";
 import { hangsFrom, ridesTogether } from "../tow/rope";
 import { onXc } from "../sim/xc";
 import { GETUP_GRACE_S, levelWithVehicle, mayHitAgain, playerDown } from "./trafficHit";
+import { pick } from "../math.ts";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -63,8 +64,6 @@ export interface ImpactDeps {
   avatar: Avatar;
   getState: () => SimState;
 }
-
-const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
 const CAR_POW = ["STRIKE!", "KA-BLAM!", "TÖMPS!", "BOINK!", "HUMAN BOWLING!", "YEET!", "VAKUUTUS!", "KAPOW!", "WHUMP!"];
 const DEER_POW = ["BOING!", "PORO!", "KLONK!", "*SNORT*"];

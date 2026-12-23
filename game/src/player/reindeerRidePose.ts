@@ -7,10 +7,10 @@ import { newBeastPose } from "../npc/beast/pose";
 import { gaitW, strideHz } from "../npc/deerGait";
 import { resetPose, HIP_H, type Pose } from "../npc/rig";
 import { rideArmIK, rideLegIK } from "./ridePose";
+import { clamp } from "../math.ts";
 
 export const SADDLE = { y: 1.41, z: -0.3 };
 
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const TAU = Math.PI * 2;
 
 export interface DeerGait {

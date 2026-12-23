@@ -15,6 +15,7 @@ import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layou
 import { BAND_ROLES, gigOn } from "../../../places/levi/content/interiors/band";
 import { FEAT } from "../npc/rig";
 import type { ClubConcept } from "../sim/clubs";
+import { smooth01 } from "../math.ts";
 
 function clubOccupancy(c: ClubConcept, hour: number, o: number): number {
   const h = ((hour % 24) + 24) % 24;
@@ -128,14 +129,10 @@ function coatOff(lay: InteriorLayout, spot: Spot, i: number, look: Look): Look {
 }
 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
-const smooth = (u: number): number => {
-  const k = Math.max(0, Math.min(1, u));
-  return k * k * (3 - 2 * k);
-};
 /** 0 and 1 by turns, one step a beat: a quick move at the start of each, then held. */
 function flip(beats: number): number {
   const step = Math.floor(beats);
-  const k = smooth((beats - step) / 0.35);
+  const k = smooth01((beats - step) / 0.35);
   return step % 2 ? k : 1 - k;
 }
 
@@ -977,7 +974,7 @@ export class InteriorLife {
           case "staff":
             idlePose(p, t, 0, n.seed);
             {
-              const busy = smooth(Math.sin(t * 0.3 + n.seed) / 0.5);
+              const busy = smooth01(Math.sin(t * 0.3 + n.seed) / 0.5);
               p.shR = mix(p.shR, 0.9, busy);
               p.elbowR = mix(p.elbowR, 1.0, busy);
               p.armOutR = mix(p.armOutR, 0.1, busy);
@@ -1043,7 +1040,7 @@ export class InteriorLife {
         }
       const u = (t - n.wasT) / SETTLE_S;
       if (u >= 0 && u < 1) {
-        const k = smooth(u);
+        const k = smooth01(u);
         x = mix(n.wasX, x, k);
         y = mix(n.wasY, y, k);
         z = mix(n.wasZ, z, k);

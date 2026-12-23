@@ -3,6 +3,7 @@ import { allReward, milestoneOf, rewardOf, type DailyBook, type DayRec } from ".
 import { descOf, fmtProgress, TPL_BY_ID, type Tier } from "./templates";
 import type { Pick } from "./gen";
 import { streakRule, streakTag, type StreakView } from "./streak";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 
 export interface DailyUiHost {
   book: DailyBook;
@@ -36,7 +37,6 @@ const CSS = `
 .dl-bar i{position:absolute;left:0;top:0;bottom:0;background:#b8860b}
 `;
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const TIER: Record<Tier, string> = { easy: "Easy", medium: "Medium", spicy: "Spicy", bonus: "Bonus, with others" };
 
 const rw = (r: { money: number }): string => (r.money ? `€${r.money}` : "");
@@ -62,7 +62,7 @@ export class DailyUi {
     const c = this.h.today();
     const s = this.h.streak();
     const streak = s.n;
-    const head = `<div class="dl-h"><b>Today</b><span>new three in ${esc(fmtLeft(this.h.left()))}${streak ? ` · ${streakTag(s)}` : ""}${s.best > Math.max(1, streak) ? ` (best ${s.best})` : ""}</span></div>`;
+    const head = `<div class="dl-h"><b>Today</b><span>new three in ${escapeHtml(fmtLeft(this.h.left()))}${streak ? ` · ${streakTag(s)}` : ""}${s.best > Math.max(1, streak) ? ` (best ${s.best})` : ""}</span></div>`;
     if (!c) return `<div class="dl" id="dl-today">${head}<div class="dl-f">Today's three appear once you are out on the fell.</div></div>`;
     let html = `<div class="dl" id="dl-today">${head}`;
     if (!this.h.live) html += `<div class="dl-f">Debug session: nothing counts here.</div>`;
@@ -71,19 +71,20 @@ export class DailyUi {
       if (!t) return "";
       const v = Math.min(p.n, b.progress(p));
       const pct = Math.max(0, Math.min(100, (v / p.n) * 100));
-      const prog = p.n > 1 && !done ? `<span class="dl-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${esc(fmtProgress(t, v, p.n))}</small>` : "";
-      return `<div class="dl-c${done ? " done" : ""}${bonus ? " bonus" : ""}"><span class="m">${done ? "✓" : "☐"}</span><span class="t"><em>${TIER[t.tier]} · ${esc(rw(rewardOf(t.tier)))}</em><b>${esc(t.name)}</b><span>${esc(descOf(t, p.n))}</span>${prog}</span></div>`;
+      const prog =
+        p.n > 1 && !done ? `<span class="dl-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${escapeHtml(fmtProgress(t, v, p.n))}</small>` : "";
+      return `<div class="dl-c${done ? " done" : ""}${bonus ? " bonus" : ""}"><span class="m">${done ? "✓" : "☐"}</span><span class="t"><em>${TIER[t.tier]} · ${escapeHtml(rw(rewardOf(t.tier)))}</em><b>${escapeHtml(t.name)}</b><span>${escapeHtml(descOf(t, p.n))}</span>${prog}</span></div>`;
     };
     c.picks.forEach((p, i) => (html += row(p, c.done[i], false)));
     if (c.all) {
       const next = [3, 7, 14, 30].find((n) => n > streak) ?? Math.ceil((streak + 1) / 30) * 30;
-      html += `<div class="dl-f all">All three done. Streak: ${streak} day${streak === 1 ? "" : "s"}. Next streak reward at ${next} days: ${esc(rw(milestoneOf(next)!))}. ${esc(streakRule(s, this.h.runs()))}</div>`;
+      html += `<div class="dl-f all">All three done. Streak: ${streak} day${streak === 1 ? "" : "s"}. Next streak reward at ${next} days: ${escapeHtml(rw(milestoneOf(next)!))}. ${escapeHtml(streakRule(s, this.h.runs()))}</div>`;
     } else {
-      html += `<div class="dl-f">All three: ${esc(rw(allReward()))}. ${esc(streakRule(s, this.h.runs()))}</div>`;
+      html += `<div class="dl-f">All three: ${escapeHtml(rw(allReward()))}. ${escapeHtml(streakRule(s, this.h.runs()))}</div>`;
     }
     if (c.bonus) html += row(c.bonus, c.bonusDone, true);
     const cash = this.h.cash?.() ?? "";
-    if (cash) html += `<div class="dl-f">${esc(cash)}</div>`;
+    if (cash) html += `<div class="dl-f">${escapeHtml(cash)}</div>`;
     return html + `</div>`;
   }
 }

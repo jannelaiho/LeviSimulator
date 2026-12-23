@@ -1,4 +1,5 @@
 import { type CakeOp, validCake } from "./proto";
+import { clamp } from "../math.ts";
 
 /** how far apart the two carriers stand when the poles are neither pulled nor pushed */
 export const SPAN_M = 2.6;
@@ -87,8 +88,6 @@ export interface BarrowDeps {
   returned(b: Barrow): void;
   delivered(b: Barrow, mate: number, ruined: number): void;
 }
-
-const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
 export const overStretch = (dist: number): number => {
   const d = dist - SPAN_M;

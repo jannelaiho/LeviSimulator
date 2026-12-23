@@ -850,7 +850,10 @@ export class SnowballGlue {
       if (!predicted && r?.cur && r.visible) {
         this.puffs.spawn(x, z, 0.5, 0, 0, y);
         if (b) this.splats.onFriend(r, y, -b.vx, -b.vz, 0.3);
-        else this.splats.onFriend(r, y, x - r.held.x, z - r.held.z, 0.3);
+        else {
+          const from = slot >= 0 ? null : me ? this.o.getState().player : this.o.net.remotes.map.get(d[1])?.held;
+          this.splats.onFriend(r, y, (from?.x ?? x) - r.held.x, (from?.z ?? z) - r.held.z, 0.3);
+        }
         audio.play("thump", { x, y, z }, { gain: 0.5, pitch: 1.6 });
       }
       if (me) {

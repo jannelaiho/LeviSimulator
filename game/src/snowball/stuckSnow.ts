@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Pose } from "../npc/rig";
-import type { Look } from "../npc/rigTypes";
-import { FARM, NECK_Y, newArmFrame, newBodyFrame, placeArm, placeFigure, UARM } from "../npc/skeleton";
+import { FEAT, type Look } from "../npc/rigTypes";
+import { NECK_Y, newArmFrame, newBodyFrame, placeArm, placeFigure, UARM } from "../npc/skeleton";
 
 /** A drawn person that snow can stick to: another player, as this screen shows them. */
 export interface Wearer {
@@ -19,23 +19,34 @@ export interface StuckAt {
 
 type Part = "torso" | "head" | "armL" | "armR";
 /** Metres from the middle line of the part to its surface: sideways, forwards and backwards, then the lowest and highest place that takes snow. */
-const SURFACE: Record<Part, { side: number; front: number; back: number; low: number; high: number }> = {
-  torso: { side: 0.19, front: 0.175, back: 0.2, low: -0.04, high: 0.46 },
-  head: { side: 0.235, front: 0.225, back: 0.27, low: 0.06, high: 0.27 },
-  armL: { side: 0.085, front: 0.085, back: 0.085, low: -UARM - FARM * 0.4, high: -0.04 },
-  armR: { side: 0.085, front: 0.085, back: 0.085, low: -UARM - FARM * 0.4, high: -0.04 },
-};
+interface Surface {
+  side: number;
+  front: number;
+  back: number;
+  low: number;
+  high: number;
+}
+const TORSO: Surface = { side: 0.19, front: 0.175, back: 0.2, low: -0.04, high: 0.46 };
+const HEAD: Surface = { side: 0.235, front: 0.225, back: 0.27, low: 0.06, high: 0.3 };
+const UPPER_ARM: Surface = { side: 0.085, front: 0.085, back: 0.085, low: -UARM, high: -0.04 };
+const SURFACE: Record<Part, Surface> = { torso: TORSO, head: HEAD, armL: UPPER_ARM, armR: UPPER_ARM };
+const PACK = { back: 0.3, low: 0, high: 0.42 };
+/** The chest slopes in from here up to its top, by this share. */
+const CHEST = { from: 0.2, slope: 0.22 };
+/** The widest place of the head, and how far its round top reaches above it. */
+const CROWN = { from: 0.17, rise: 0.31 };
 /** From this far round to the side the arm is in the way of the chest. */
 const ARM_FROM = 0.8;
 
 const BODY = newBodyFrame();
 const ARM = newArmFrame();
-const OUT = new THREE.Vector3(0, 0, 1);
+const UP = new THREE.Vector3(0, 1, 0);
 const _dir = new THREE.Vector3(),
+  _across = new THREE.Vector3(),
   _size = new THREE.Vector3(),
   _spare = new THREE.Vector3(),
   _turn = new THREE.Quaternion(),
-  _inv = new THREE.Matrix4();
+  _m = new THREE.Matrix4();
 
 function frameOf(w: Wearer, part: Part): THREE.Matrix4 {
   const { held, drawnPose, renderedLook } = w;
@@ -51,8 +62,20 @@ function along(frame: THREE.Matrix4, y: number): number {
   return (y - e[13]) / (Math.abs(e[5]) < 0.3 ? 0.3 * (Math.sign(e[5]) || 1) : e[5]);
 }
 
+/** Which side of the part (`dx`, `dz`) is on; of one that lies down it is the upper side, for the lower one is in the snow. */
+function localSide(frame: THREE.Matrix4, dx: number, dz: number): THREE.Vector3 {
+  const e = frame.elements;
+  const upright = Math.abs(e[5]) / Math.hypot(e[4], e[5], e[6]);
+  _dir.set(dx, 0, dz).normalize();
+  _dir.y = Math.max(0, 1 - upright * 2) * 2;
+  _dir.transformDirection(_m.copy(frame).invert());
+  _dir.y = 0;
+  return _dir.lengthSq() < 1e-6 ? _dir.set(0, 0, -1) : _dir.normalize();
+}
+
 /** The place on the drawn body nearest to a hit at height `y`, on the side that (`dx`, `dz`) points to. */
 export function stickTo(w: Wearer, y: number, dx: number, dz: number): StuckAt {
+  const { bulk, feat = 0 } = w.renderedLook;
   let part: Part = "torso";
   let frame = frameOf(w, part);
   if (along(frame, y) > NECK_Y) frame = frameOf(w, (part = "head"));
@@ -62,22 +85,30 @@ export function stickTo(w: Wearer, y: number, dx: number, dz: number): StuckAt {
   }
   const { x, z } = localSide(frame, dx, dz);
   const s = SURFACE[part];
-  const bulk = part === "torso" ? w.renderedLook.bulk : 1;
-  const a = s.side * bulk,
-    b = (z < 0 ? s.front : s.back) * bulk;
-  const k = 1 / Math.hypot(x / a, z / b);
   const up = Math.min(s.high, Math.max(s.low, along(frame, y)));
-  return {
-    part,
-    at: new THREE.Vector3(x * k, up, z * k),
-    turn: new THREE.Quaternion().setFromUnitVectors(OUT, _dir.set(x / (a * a), 0, z / (b * b)).normalize()),
-  };
-}
-
-function localSide(frame: THREE.Matrix4, dx: number, dz: number): THREE.Vector3 {
-  _dir.set(dx, 0, dz).transformDirection(_inv.copy(frame).invert());
-  _dir.y = 0;
-  return _dir.lengthSq() < 1e-6 ? _dir.set(0, 0, -1) : _dir.normalize();
+  let { side, front, back } = s;
+  let lift = 0;
+  if (part === "torso") {
+    if (feat & FEAT.BACKPACK && up > PACK.low && up < PACK.high) back = PACK.back;
+    front *= 1 - CHEST.slope * Math.max(0, (up - CHEST.from) / (s.high - CHEST.from));
+    side *= bulk;
+    front *= bulk;
+    back *= bulk;
+  } else if (part === "head" && up > CROWN.from) {
+    const rise = (up - CROWN.from) / CROWN.rise;
+    const width = Math.sqrt(1 - rise * rise);
+    lift = rise / CROWN.rise / (width * width);
+    side *= width;
+    front *= width;
+    back *= width;
+  }
+  const b = z < 0 ? front : back;
+  const k = 1 / Math.hypot(x / side, z / b);
+  const at = new THREE.Vector3(x * k, up, z * k);
+  _dir.set(at.x / (side * side), lift, at.z / (b * b)).normalize();
+  _across.crossVectors(UP, _dir).normalize();
+  _spare.crossVectors(_dir, _across);
+  return { part, at, turn: new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(_across, _spare, _dir)) };
 }
 
 export function placeStuck(m: THREE.Object3D, w: Wearer, s: StuckAt): void {

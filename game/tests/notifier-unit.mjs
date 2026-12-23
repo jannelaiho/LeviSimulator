@@ -27,9 +27,10 @@ const mounted = async (search) => {
   globalThis.location = { search, href: "http://localhost/" };
   globalThis.document.documentElement = { classList: { add() {} } };
   const { default: feature } = await import(`data:text/javascript;base64,${Buffer.from(`${out.outputFiles[0].text}\n//${search}`).toString("base64")}`);
-  const parts = { phone: {}, wheels: { isOpen: false }, net: { chat: { isOpen: false } } };
+  const parts = { phone: {}, wheels: { isOpen: false }, net: { chat: { isOpen: false } }, maps: { big: {} } };
   const ctx = { get: (k) => parts[k], hud: { root: {} }, ui: { overlayOpen: () => false }, onFrame() {}, debugGlobal() {} };
-  return { chat: parts.net.chat, covered: feature.mount(ctx).o.covered };
+  const notifier = feature.mount(ctx);
+  return { chat: parts.net.chat, covered: notifier.o.covered, notifier, big: parts.maps.big };
 };
 
 let failed = 0;
@@ -52,5 +53,12 @@ globalThis.cardOpen = false;
 const desktop = await mounted("?notouch");
 desktop.chat.isOpen = true;
 ok(!desktop.covered(), "typing on a desktop holds nothing back: the line is not under the notification there");
+
+const seen = [];
+desktop.notifier.unread = (app) => (app === "maps" ? 1 : 0);
+desktop.notifier.seen = (app) => seen.push(app);
+ok(desktop.big.unread(), "the map knows that it has unread news");
+desktop.big.onOpen();
+ok(seen.join() === "maps", "and opening it, by any key or button, reads them");
 
 process.exit(failed ? 1 : 0);

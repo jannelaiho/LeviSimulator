@@ -128,4 +128,25 @@ const run = (...at) => {
   ok(!shown.length, "nor news read in the phone's list");
 }
 
+{
+  const { n, wait } = run();
+  let going = true;
+  n.push({ app: "maps", key: "moose", text: "A moose", alert: { title: "Moose on the road", still: () => going } });
+  n.push({ app: "maps", key: "tree", text: "A tree", alert: { title: "Fallen tree", still: () => true } });
+  n.push({ app: "feed", key: "like", text: "Somebody liked your photo" });
+  wait(60);
+  ok(n.unread("maps") === 2, "news still going on is counted on the map app until it is read");
+  going = false;
+  wait(1);
+  ok(n.unread("maps") === 1 && n.unread("feed") === 1, "news that is over leaves the count, the rest stays");
+}
+{
+  const { n, shown, wait } = run("racing");
+  let going = true;
+  n.push({ app: "maps", key: "moose", text: "A moose", alert: { title: "Moose on the road", still: () => going } });
+  going = false;
+  wait(1);
+  ok(!shown.length && n.unread("maps") === 0, "and a banner that waits for something over is never shown");
+}
+
 process.exit(failed ? 1 : 0);

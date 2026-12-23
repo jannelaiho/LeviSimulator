@@ -66,7 +66,8 @@ class Leg {
     this.end = end;
     const long = end - s;
     this.from = Math.min(from, Math.sqrt(to * to + 2 * CORNER_BRAKE * long));
-    this.roundS = Math.min(roundS, long / this.from);
+    const toBrake = Math.max(0, this.from ** 2 - to ** 2) / (2 * CORNER_BRAKE);
+    this.roundS = Math.min(roundS, Math.max(0, long - toBrake) / this.from);
     const left = long - this.roundS * this.from;
     this.to = Math.min(to, Math.sqrt(this.from ** 2 + 2 * PULL_AWAY * left));
     const peak = (CORNER_BRAKE * this.from ** 2 + PULL_AWAY * this.to ** 2 + 2 * PULL_AWAY * CORNER_BRAKE * left) / (PULL_AWAY + CORNER_BRAKE);

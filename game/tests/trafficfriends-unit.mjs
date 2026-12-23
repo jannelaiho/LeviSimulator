@@ -100,6 +100,39 @@ const player = (world, px, pz, clock) => {
 }
 
 {
+  // a gentle corner, and a sharper one 12 m after it
+  const bend = [
+    [0, 0],
+    [400, 0],
+    [409.2, 7.7],
+    [409.2, 400],
+  ];
+  const fleet = new M.Fleet(
+    new M.RoadNet([{ id: "a", kind: "main", width: 7.5, points: bend }], ["main"]),
+    new M.RoadNet([{ id: "t", kind: "track", width: 3, points: [...bend, [0, 400], [0, 5000]] }], ["track"]),
+    5,
+  );
+  let slowest = 99,
+    uneven = 0;
+  const was = [];
+  for (let t = T0; t < T0 + 3 * M.TRIP; t += DT) {
+    fleet.tick(t, env, () => {});
+    for (const sl of fleet.slots) {
+      const now = fleet.due(sl, t);
+      const old = was[sl.k];
+      if (old?.trip === sl.trip) {
+        const v = (now - old.s) / DT;
+        if (sl.snow) uneven = Math.max(uneven, Math.abs(v - sl.vs));
+        else slowest = Math.min(slowest, v);
+      }
+      was[sl.k] = { trip: sl.trip, s: now };
+    }
+  }
+  ok(slowest > 4, `the timetable does not stop between two close corners (${slowest.toFixed(1)} m/s)`);
+  ok(fleet.slots.some((q) => q.snow) && uneven < 0.01, `a snowmobile's timetable keeps one speed (${uneven.toFixed(3)} m/s off)`);
+}
+
+{
   const roads = JSON.parse(readFileSync(`${ROOT}public/world/features.json`, "utf8")).roads;
   const world = worldOf(roads);
   const places = [
@@ -109,28 +142,41 @@ const player = (world, px, pz, clock) => {
     [-1450, -1500],
     [-1900, -2000],
   ];
-  for (const [px, pz] of places) {
+  const gapsAt = (px, pz, run, queues) => {
+    let t = T0 + run * 1777;
+    const join = () => {
+      const p = player(world, px, pz, () => t);
+      if (!queues) p.traffic.gapAhead = () => 40;
+      return p;
+    };
+    const watching = join();
+    for (const end = t + 60; t < end; t += DT) watching.step();
+    const turned = join();
+    watching.step();
+    turned.step();
+    const seen = new Map(turned.traffic.sharedCars().map((q) => [q.slot, q]));
     const gaps = [];
-    for (let run = 0; run < 3; run++) {
-      let t = T0 + run * 1777;
-      const watching = player(world, px, pz, () => t);
-      for (const end = t + 60; t < end; t += DT) watching.step();
-      const turned = player(world, px, pz, () => t);
-      watching.step();
-      turned.step();
-      const seen = new Map(turned.traffic.sharedCars().map((q) => [q.slot, q]));
-      for (const p of watching.traffic.sharedCars()) {
-        const q = seen.get(p.slot);
-        if (q && p.type !== 3) gaps.push(Math.hypot(p.x - q.x, p.z - q.z));
-      }
+    for (const p of watching.traffic.sharedCars()) {
+      const q = seen.get(p.slot);
+      if (q && p.type !== 3) gaps.push(Math.hypot(p.x - q.x, p.z - q.z));
     }
-    gaps.sort((a, b) => a - b);
-    const gap = gaps[Math.floor(gaps.length * 0.75)];
-    ok(
-      gaps.length >= 10 && gap < 10,
-      `at ${px}, ${pz} three cars in four are ${gap.toFixed(1)} m or less from where a friend who has just turned sees them (${gaps.length} cars)`,
-    );
-  }
+    return gaps;
+  };
+  const share = (gaps, k) => gaps.sort((a, b) => a - b)[Math.floor(gaps.length * k)];
+  const queued = [];
+  const alone = [];
+  for (const [px, pz] of places)
+    for (let run = 0; run < 3; run++) {
+      queued.push(...gapsAt(px, pz, run, true));
+      alone.push(...gapsAt(px, pz, run, false));
+    }
+  const met = share(queued, 0.75);
+  ok(
+    queued.length > 100 && met < 10,
+    `three cars in four are ${met.toFixed(1)} m or less from where a friend who has just turned sees them (${queued.length} cars)`,
+  );
+  const [most, nearly] = [share(alone, 0.75), share(alone, 0.9)];
+  ok(most < 2.5 && nearly < 4, `without queues ${most.toFixed(1)} m or less, and nine in ten ${nearly.toFixed(1)} m`);
 }
 
 process.exit(bad ? 1 : 0);

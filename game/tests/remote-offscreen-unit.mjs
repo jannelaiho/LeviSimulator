@@ -100,6 +100,19 @@ const feetAt = (mode, x, y, z) => {
   return r.held.y;
 };
 const near = (a, b) => Math.abs(a - b) < 0.35;
+{
+  const add = batch.add;
+  let felt;
+  batch.add = function (...args) {
+    felt = this.groundAt !== null;
+    return add.apply(this, args);
+  };
+  const feels = (mode) => (feetAt(mode, 0, 0, -20), felt);
+  ok(feels("walk"), "the feet of a walking friend follow the ground");
+  ok(!feels("drive") && !feels("ride"), "a friend on a vehicle keeps their feet on it, not on the slope under it");
+  ok(batch.groundAt !== null, "and the next friend in the same batch still feels the ground");
+  batch.add = add;
+}
 for (const mode of ["walk", "ski"]) {
   const real = performance.now;
   let now = performance.now();

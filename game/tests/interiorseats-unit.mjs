@@ -39,5 +39,11 @@ for (const [i, q] of lay.seats.entries()) {
   ok(offered() === i, `the place ${q.x.toFixed(1)} m along on the ${q.y > 0.8 ? "upper" : "lower"} bench can be chosen from the floor in front of it`);
 }
 
+const stove = lay.props.find((q) => q.t === "kiuas");
+for (const back of [0.8, 1.1, 1.4]) {
+  Object.assign(s.interior, { x: stove.x - 0.1, z: stove.z + back });
+  ok(room.rawTarget(s)?.t.p?.kind === "kiuas", `${back} m in front of the stove, facing it, E throws löyly`);
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

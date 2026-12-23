@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { unitPart } from "./helpers/unitPart.mjs";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const LIMIT_MS = 120000;
@@ -16,12 +17,13 @@ try {
 const args = process.argv.slice(2);
 const count = args.find((a) => /^\d+$/.test(a));
 const names = args.filter((a) => a !== count);
-const files = fs
+const found = fs
   .readdirSync(dir)
   .filter((f) => f.endsWith("-unit.mjs") && (!names.length || names.some((n) => f.includes(n))))
-  .sort()
-  .sort((a, b) => (last[b] ?? Infinity) - (last[a] ?? Infinity));
-const unmatched = names.filter((n) => !files.some((f) => f.includes(n)));
+  .sort();
+// UNIT_PART=2/3 runs the second third of them, for checks that are split over several machines
+const files = unitPart(found, process.env.UNIT_PART).sort((a, b) => (last[b] ?? Infinity) - (last[a] ?? Infinity));
+const unmatched = names.filter((n) => !found.some((f) => f.includes(n)));
 if (unmatched.length) {
   console.log(`UNIT FAILED: no test file name contains ${unmatched.join(", ")}`);
   process.exit(2);

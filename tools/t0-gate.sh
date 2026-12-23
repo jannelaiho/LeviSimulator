@@ -41,7 +41,7 @@ T0_REPLY
             "$t0_state" "$t0_age" "$t0_url" >&2
           return 0
         fi
-        t0_say="waiting for the T0 check on GitHub, now $t0_state (it takes about 5 minutes; given up after $t0_finish s): $t0_url"
+        t0_say="waiting for the T0 check on GitHub, now $t0_state (it takes 2 to 6 minutes; given up after $t0_finish s): $t0_url"
         ;;
       *)
         # A push cancels the old head's run, and running that one again would cancel the new head's.
@@ -66,10 +66,15 @@ T0_REPLY
 
 # t0_newest REPO SHA prints "STATE AGE EARLIER URL" of the newest T0 run: its conclusion, or its status while unfinished; its age, "-" when
 # unknown; and "failed" when any run of the commit failed, "-" when none did.
+# T0 may be the last of several jobs, "T0 part (…)", which GitHub lists only once those have ended: parts newer than the newest T0 mean
+# that T0 is still running, also when an older T0 failed and its failed jobs are being run again.
 t0_newest() {
-  t0_checks=$(gh api "repos/$1/commits/$2/check-runs?check_name=T0&filter=all&per_page=100") || return 1
-  printf '%s\n' "$t0_checks" | jq -er '[.check_runs[] | select(.name == "T0" and .app.slug == "github-actions")]
-    | (if any(.[]; .conclusion == "failure" or .conclusion == "timed_out") then "failed" else "-" end) as $earlier | max_by(.id)
+  t0_checks=$(gh api "repos/$1/commits/$2/check-runs?filter=all&per_page=100") || return 1
+  printf '%s\n' "$t0_checks" | jq -er '[.check_runs[] | select(.app.slug == "github-actions")] as $all
+    | [$all[] | select(.name == "T0")] as $runs | ($runs | max_by(.id)) as $newest
+    | [$all[] | select((.name | startswith("T0 part")) and .id > ($newest.id // 0))] as $parts
+    | (if any($runs[], $parts[]; .conclusion == "failure" or .conclusion == "timed_out") then "failed" else "-" end) as $earlier
+    | (if ($parts | length) > 0 then ($parts | min_by(.started_at // "9") | .status = "in_progress") else $newest end)
     | if . == null then "none - - -"
       else "\(if .status == "completed" then .conclusion else .status end) \(
         if .started_at then (now - (.started_at | fromdateiso8601) | floor) else "-" end) \($earlier) \(.html_url)" end' 2>/dev/null || {

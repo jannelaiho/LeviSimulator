@@ -16,7 +16,8 @@ Usage:
 --stop ends the run going in this checkout or worktree, with everything it started, and no other run. A second run here
 is refused while one is going.
 
-The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; --force runs it) and the affected E2E tests plus smoke once for the pull request.
+The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; when it is still running there, its answer is
+read after the browser tests; --force runs it here) and the affected E2E tests plus smoke once for the pull request.
 Between them it compiles every art style's shaders in a browser, when a changed file can affect them (game/tests/e2e/art-shaders.mjs, about 40 seconds).
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke. When a rebase left REVIEWED_SHA
@@ -188,6 +189,9 @@ say() {
 }
 
 root=$(git rev-parse --show-toplevel)
+GH_LIST_WHO=test:pr
+. "$root/tools/gh-list.sh"
+. "$root/tools/t0-gate.sh"
 if [ "$fix" = true ]; then
   git -C "$root" cat-file -e "$reviewed_sha^{commit}"
   if ! git -C "$root" merge-base --is-ancestor "$reviewed_sha" HEAD; then
@@ -335,8 +339,8 @@ summary() {
 
 # The "T0" check of .github/workflows/t0.yml runs tools/check.sh on GitHub's free runners, on exactly the head
 # commit. When its newest run passed for this commit (pushed, clean tree), run neither T0 nor the unit tests again;
-# --force reruns. A change to the workflows or to check.sh itself never skips, since that change could make the check
-# green without running the checks.
+# while it runs, do the browser tests first and read its answer then (ci_t0=later). --force reruns. A change to the
+# workflows or to check.sh itself never skips, since that change could make the check green without running the checks.
 ci_t0=false
 ci_why=
 if [ "$force" = true ]; then
@@ -347,24 +351,28 @@ elif git -C "$root" diff --name-only "$from" | grep -Eq '^(\.github/workflows/|t
   ci_why='the change touches the workflows or tools/check.sh'
 else
   ci_head=$(git -C "$root" rev-parse HEAD)
-  ci_result=$(gh api "repos/{owner}/{repo}/commits/$ci_head/check-runs?check_name=T0&per_page=100" \
-    --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | .conclusion // "none"' 2>&1) ||
-    ci_result="gh failed: $(printf '%s' "$ci_result" | head -n 1)"
-  if [ "$ci_result" = success ]; then
-    ci_t0=true
-  else
-    ci_why="the newest T0 check on GitHub for this commit is: $ci_result"
-  fi
+  ci_result=$(t0_newest '{owner}/{repo}' "$ci_head" 2>&1) || ci_result="unreadable: $(printf '%s' "$ci_result" | head -n 1)"
+  case "$ci_result" in
+    'success '*) ci_t0=true ;;
+    'queued '*|'in_progress '*|'waiting '*|'requested '*|'pending '*) ci_t0=later ;;
+    unreadable*) ci_why="the newest T0 check on GitHub for this commit is $ci_result" ;;
+    *) ci_why="the newest T0 check on GitHub for this commit is: ${ci_result%% *}" ;;
+  esac
 fi
 if [ "$ci_t0" = true ]; then
   t0_kind='T0 (CI)'
   say "test:pr: T0 skipped: the T0 check on GitHub passed for $(git -C "$root" rev-parse --short HEAD), the commit under test. --force runs it here too."
+elif [ "$ci_t0" = later ]; then
+  t0_kind='T0 (CI)'
+  t0_state='still running on GitHub'
+  unit_state='still running on GitHub (T0)'
+  say "test:pr: T0 is running on GitHub for this commit; its answer is read after the browser tests. --force runs it here."
 else
   say "test:pr: T0 runs here ($ci_why)"
 fi
 
 say "test:pr: $t0_kind (format, lint, type-checks, build)"
-if [ "$ci_t0" = true ]; then
+if [ "$ci_t0" != false ]; then
   :
 elif [ "$game_changed" = true ]; then
   sh "$root/tools/check.sh" --build-only || t0_state=FAILED
@@ -377,7 +385,7 @@ if [ "$t0_state" = FAILED ]; then
   summary 'test:pr: T0 FAILED (see above)'
   exit 1
 fi
-[ "$game_changed" = true ] || unit_state='passed (tools tests, in T0)'
+[ "$game_changed" = true ] || [ "$ci_t0" != false ] || unit_state='passed (tools tests, in T0)'
 
 # The unit tests never compile a shader, so a changed one can break an art style unseen.
 say 'test:pr: art style shaders'
@@ -399,7 +407,7 @@ trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc" "$record_err"' EXIT
 unit_pid=
 if [ "$ci_t0" = true ]; then
   unit_state='passed (T0 check on GitHub)'
-elif [ "$game_changed" = true ]; then
+elif [ "$ci_t0" = false ] && [ "$game_changed" = true ]; then
   cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
   if [ "$cores" -ge 8 ]; then
     { rc=0; UNIT_JOBS=$((cores - 2)) sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?; echo "$rc" >"$unit_rc"; } &
@@ -455,6 +463,42 @@ fi
 if [ "$e2e_ok" = false ]; then
   summary 'test:pr: E2E tests FAILED (see above)'
   exit 1
+fi
+if [ "$ci_t0" = later ]; then
+  say 'test:pr: waiting for the T0 check on GitHub'
+  t0_waits=${T0_WAITS:-45}
+  while :; do
+    ci_result=$(github_retry 'read the T0 check' t0_newest '{owner}/{repo}' "$ci_head") || ci_result=unreadable
+    case "$ci_result" in
+      'queued '*|'in_progress '*|'waiting '*|'requested '*|'pending '*) ;;
+      *) break ;;
+    esac
+    [ "$t0_waits" -gt 0 ] || break
+    t0_waits=$((t0_waits - 1))
+    sleep "${T0_POLL_SECONDS:-20}"
+  done
+  t0_state=passed
+  unit_state='passed (T0 check on GitHub)'
+  case "$ci_result" in
+    'success '*) ;;
+    'failure '*|'timed_out '*)
+      t0_state="FAILED on GitHub: ${ci_result##* }"
+      unit_state='see the T0 check'
+      summary 'test:pr: T0 FAILED on GitHub (see the link above)'
+      exit 1
+      ;;
+    *)
+      say "test:pr: GitHub gave no verdict (${ci_result%% *}); T0 runs here"
+      t0_kind='T0 full'
+      if ! sh "$root/tools/check.sh"; then
+        t0_state=FAILED
+        unit_state='see above'
+        summary 'test:pr: T0 FAILED (see above)'
+        exit 1
+      fi
+      unit_state=passed
+      ;;
+  esac
 fi
 if [ -n "$retried" ]; then
   # Passed on retry: counts as passed, but the pull request must say so (see docs/agent-testing-pr.md).

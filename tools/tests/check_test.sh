@@ -70,4 +70,26 @@ fails 'tsc -p worker' 'worker type-check'
 fails 'vite build' 'vite build, vite build of places/test'
 fails '--outDir' 'vite build of places/test'
 fails 'test:unit' 'unit tests (the UNIT FAILED lines above)'
+
+# The parts together run everything once, and a part that is not known runs nothing.
+printf '#!/bin/sh\necho "$* UNIT_PART=${UNIT_PART-unset}" >>"$RAN"\n' >"$tmp/bin/npm"
+printf 'echo tools tests ${CHECK_PART-} >>"$RAN"\n' >"$repo/tools/tests/run.sh"
+export RAN="$tmp/ran"
+ran() {
+  : >"$RAN"
+  (cd "$repo" && PATH="$tmp/bin:$PATH" BREAK=nothing CHECK_PART="$1" UNIT_PART=9/9 sh tools/check.sh >"$tmp/part" 2>&1) || { cat "$tmp/part" >&2; exit 1; }
+  grep -oE 'run check |test:unit UNIT_PART=.*|tools tests' "$RAN" | sort | paste -s -d, -
+}
+expect() { [ "$1" = "$2" ] || { printf 'check_test: expected "%s", got "%s"\n' "$2" "$1" >&2; exit 1; }; }
+expect "$(ran '')" 'run check ,test:unit UNIT_PART=,tools tests'
+expect "$(ran rest)" 'run check ,tools tests'
+expect "$(ran 2/3)" 'test:unit UNIT_PART=2/3'
+expect "$(tail -n 1 "$tmp/part")" 'check.sh: PASS (part 2/3)'
+: >"$RAN"
+for wrong in 'CHECK_PART=units' 'CHECK_PART=rest --no-game'; do
+  status=0
+  (cd "$repo" && PATH="$tmp/bin:$PATH" BREAK=nothing env "${wrong%% *}" sh tools/check.sh $(printf %s "$wrong" | cut -s -d' ' -f2)) >/dev/null 2>&1 || status=$?
+  expect "$status" 2
+done
+expect "$(cat "$RAN")" ''
 printf 'check_test: passed\n'

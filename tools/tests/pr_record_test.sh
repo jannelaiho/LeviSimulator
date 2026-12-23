@@ -10,7 +10,7 @@ repo=$tmp/repo
 git -C "$repo" init -q -b main
 git -C "$repo" config user.name Tester
 git -C "$repo" config user.email test@example.invalid
-cp "$root/tools/pr.sh" "$root/tools/test-record.sh" "$root/tools/gh-list.sh" "$repo/tools/"
+cp "$root/tools/pr.sh" "$root/tools/test-record.sh" "$root/tools/gh-list.sh" "$root/tools/t0-gate.sh" "$repo/tools/"
 printf '#!/bin/sh\nexit 0\n' >"$repo/tools/ensure-game-deps.sh"
 printf '#!/bin/sh\nexit 0\n' >"$repo/tools/sync-main.sh"
 printf '#!/bin/sh\n[ -z "${ORDER_RC:-}" ] || echo "merge-order: pull request 9 goes first"\nexit "${ORDER_RC:-0}"\n' >"$repo/tools/merge-order.sh"
@@ -47,18 +47,25 @@ case "$*" in
     printf '%s' "${2#body=}" >"$POSTED"
     echo posted >>"$STAGES"
     echo https://example.invalid/c/1 ;;
-  'api repos/{owner}/{repo}/commits/'*'/check-runs?check_name=T0&per_page=100 --jq '*) echo "${CI_T0:-none}" ;;
+  'api repos/{owner}/{repo}/commits/'*'/check-runs?filter=all&per_page=100')
+    echo read >>"$T0_READS"
+    now=$(printf '%s\n' ${CI_T0:-none} | sed -n "$(wc -l <"$T0_READS" | tr -d ' ')p")
+    [ -n "$now" ] || now=$(printf '%s\n' ${CI_T0:-none} | tail -n 1)
+    [ "$now" != down ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
+    jq -n --arg c "$now" '{check_runs: (if $c == "none" then [] else [{id: 1, name: "T0", status: (if $c == "in_progress" then $c else "completed" end),
+      conclusion: $c, app: {slug: "github-actions"}, html_url: "https://example.invalid/t0"}] end)}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" POSTED="$tmp/posted" STAGES="$tmp/stages" GH_RETRY_SECONDS=0
+export PATH="$tmp/bin:$PATH" POSTED="$tmp/posted" STAGES="$tmp/stages" T0_READS="$tmp/t0-reads" T0_POLL_SECONDS=0 T0_WAITS=3 GH_RETRY_SECONDS=0
 : >"$POSTED"
 
 run() {
   local expected=$1 message=$2 status=0
   shift 2
   : >"$STAGES"
+  : >"$T0_READS"
   (cd "$repo/game" && sh ../tools/pr.sh "$@") >"$tmp/out" 2>&1 || status=$?
   if [[ $status -ne $expected ]] || ! grep -Fq -- "$message" "$tmp/out"; then
     cat "$tmp/out" >&2
@@ -173,3 +180,28 @@ CI_T0=failure run 0 'T0 runs here (the newest T0 check on GitHub for this commit
 CI_T0=success run 0 'test:pr: PASSED (T0 (CI), E2E: smoke)' --no-record
 grep -Fq 'T0 skipped: the T0 check on GitHub passed' "$tmp/out"
 CI_T0=success run 0 'T0 runs here (--force)' --no-record --force
+
+# While GitHub still runs T0, the browser tests go first and nothing of T0 runs here; only a pass there posts a record.
+no_checks_here() { ! grep '^check' "$STAGES" >&2 || { echo 'FAIL T0 ran here as well' >&2; exit 1; }; }
+: >"$POSTED"
+CI_T0='in_progress in_progress success' run 0 'test:pr: PASSED (T0 (CI), E2E: smoke)'
+no_checks_here
+posted
+[ "$(paste -s -d' ' - <"$STAGES")" = 'e2e --affected posted' ]
+: >"$POSTED"
+CI_T0='in_progress failure' run 1 'T0 (CI): FAILED on GitHub: https://example.invalid/t0'
+no_checks_here
+unposted
+CI_T0='in_progress' E2E_RC=1 run 1 'E2E tests FAILED'
+unposted
+for silent in in_progress 'in_progress cancelled' 'in_progress down' 'in_progress none'; do
+  : >"$POSTED"
+  CI_T0=$silent run 0 'T0 runs here'
+  [ "$(paste -s -d' ' - <"$STAGES")" = 'e2e --affected check  posted' ]
+  : >"$POSTED"
+  CI_T0=$silent CHECK_RC=1 run 1 'test:pr: T0 FAILED (see above)'
+  unposted
+done
+CI_T0=down run 0 'T0 runs here (the newest T0 check on GitHub for this commit is unreadable' --no-record
+grep -q '^check --build-only' "$STAGES"
+printf '%s\n' 'PASS test:pr reads the T0 check that GitHub is still running after the browser tests, and runs it here when GitHub gives no verdict'

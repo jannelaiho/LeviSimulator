@@ -502,7 +502,6 @@ export class TouchControls {
     if (!on) {
       document.documentElement.classList.remove("tc-cov", "hud-quiet", "drive-moving", "task-open");
       if (this.stick) this.endStick();
-      this.setStow(null, "");
       return;
     }
     if (this.wheelKey && !c.wheel) {
@@ -520,7 +519,6 @@ export class TouchControls {
     show(this.pad, !covered && game && !this.m3.padOwned);
     show(this.xBtn, covered && !card);
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise
-    if (covered || game || c.camera) this.setStow(null, "");
     show(this.stickEl, !covered);
     if (covered && this.stick) this.endStick();
     // a minigame pad hides the E / Q / JUMP buttons, so the prompt line no longer repeats them and must show
@@ -547,7 +545,7 @@ export class TouchControls {
       const eSame = !!cKind && !this.cHold && c.eKind === cKind;
       const skisShown = skisPillShown(c.mode, skis, cKind, eSame, mode);
       show(this.cBtn, skisShown);
-      if (!c.camera) this.setStow(c.stow ?? null, stowLabel(c.stow ?? null, this.cHold, skisShown, !!c.fighting, mode));
+      this.setStow(c.stow ?? null, stowLabel(c.stow ?? null, this.cHold, skisShown, !!c.fighting, mode), !c.camera && !this.menuOpen);
       // worn skis keep the button, and its last words, while they are too fast to take off
       const picture = cKind === "getUp" ? "getUp" : cKind === "skisOn" ? "skisOn" : "skisOff";
       if (skis) setPicture(this.cBtn, picture, skis);
@@ -811,8 +809,8 @@ export class TouchControls {
   }
 
   private stowCaption = new CaptionOnce(CAPTION_MS);
-  private setStow(what: Stow | null, label: string): void {
-    const changed = this.stowCaption.set(label, performance.now());
+  private setStow(what: Stow | null, label: string, inSight: boolean): void {
+    const changed = this.stowCaption.set(label, performance.now(), inSight);
     const read = this.stowCaption.read();
     if (this.stowBtn.classList.contains("read") !== read) this.stowBtn.classList.toggle("read", read);
     if (!changed) return;

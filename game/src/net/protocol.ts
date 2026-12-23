@@ -175,6 +175,8 @@ export const FX_HUNTERS = 2048;
 export const FX_TALK = 4096;
 /** the server tells its players how many webcam watchers hear them ("E"); a client sends its state less often in an empty room only after the server announced this bit */
 export const FX_AUDIENCE = 8192;
+/** the server takes the list of players an invite to everyone leaves out; an older one strikes it, so a client sends the list only after the server announced this bit */
+export const FX_INVITE_EXCEPT = 16384;
 export const SERVER_FX =
   FX_LOOT |
   FX_DROPS |
@@ -189,7 +191,8 @@ export const SERVER_FX =
   FX_ANIMALS |
   FX_HUNTERS |
   FX_TALK |
-  FX_AUDIENCE;
+  FX_AUDIENCE |
+  FX_INVITE_EXCEPT;
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;
@@ -542,11 +545,12 @@ export const wireToYaw = (q: number): number => (q / 4096) * Math.PI * 2;
 
 /**
  * Client -> server
- *   ["v", to, act, x, z, interior, label, need]  invite player `to` (0 = everyone else in the room) to an activity:
+ *   ["v", to, act, x, z, interior, label, need, except?]  invite player `to` (0 = everyone else in the room) to an activity:
  *                                            act [a-z]{2,12} (src/social ACTS; unknown ones are shown generically so new
  *                                            activities need no server change), x/z = meeting point (cm, world; within
  *                                            INVITE_RANGE_CM of the sender unless they're inside), interior id or "",
- *                                            label <= INVITE_LABEL_MAX, need = more players wanted 0..9.
+ *                                            label <= INVITE_LABEL_MAX, need = more players wanted 0..9,
+ *                                            except (only with FX_INVITE_EXCEPT, to = 0) = ids of players it is not for.
  *                                            One per INVITE_MIN_MS; room-wide one per INVITE_ALL_MS; same invitee one per INVITE_PAIR_MS.
  *   ["y", inviterId, ok]                     answer an invite (1 = on my way, 0 = no thanks), once, within INVITE_TTL_MS
  *   ["u", act]                               withdraw my open invites for act (slots filled / activity over); <= 1 per s
@@ -570,16 +574,20 @@ export interface WireInvite {
   interior: string;
   label: string;
   need: number;
+  except?: readonly number[];
 }
 
+const validExcept = (v: unknown): v is number[] => Array.isArray(v) && v.length < ROOM_CAP && v.every((id) => isInt(id, 1, 1e6));
+
 export function validInvite(a: unknown[], from = 1): WireInvite | null {
-  if (a.length - from !== 7) return null;
-  const [to, act, x, z, interior, label, need] = a.slice(from);
+  const [to, act, x, z, interior, label, need, except] = a.slice(from);
+  if (a.length - from !== 7 && !(a.length - from === 8 && to === 0 && validExcept(except))) return null;
   if (!isInt(to, 0, 1e6) || typeof act !== "string" || !/^[a-z]{2,12}$/.test(act)) return null;
   if (!isInt(x, -400_000, 400_000) || !isInt(z, -400_000, 400_000) || !isInt(need, 0, 9)) return null;
   if (typeof interior !== "string" || interior.length > 40 || (interior && !/^[\w:.-]+$/.test(interior))) return null;
   if (typeof label !== "string") return null;
-  return { to, act, x, z, interior, label: [...cleanChat(label)].slice(0, INVITE_LABEL_MAX).join(""), need };
+  const invite = { to, act, x, z, interior, label: [...cleanChat(label)].slice(0, INVITE_LABEL_MAX).join(""), need };
+  return validExcept(except) ? { ...invite, except } : invite;
 }
 
 /**

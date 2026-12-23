@@ -93,7 +93,11 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
   let lastGood = LAST_GOOD.get(s);
   if (!lastGood) LAST_GOOD.set(s, (lastGood = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }));
   if (!Number.isFinite(p.x + p.y + p.z + p.vx + p.vy + p.vz + p.yaw)) {
-    console.warn("[sim] non-finite player state, restored", p.mode, JSON.stringify({ x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, yaw: p.yaw }));
+    console.warn(
+      "[sim] non-finite player state, restored",
+      new Error(p.mode),
+      JSON.stringify({ x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, yaw: p.yaw }),
+    );
     p.x = lastGood.x;
     p.y = lastGood.y;
     p.z = lastGood.z;

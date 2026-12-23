@@ -11,15 +11,17 @@ them. If anything below fails, stop and report: do not improvise around it.
 
 ## Automatic releases
 
-1. After a merge the `Check main` workflow runs T0 on `main`. When it passes it starts the `Release` workflow
+1. After a merge the `Check main` workflow runs T0 on `main`, compiles every art style's shaders and starts the built game in a
+   browser (`game/tests/e2e/start-check.mjs`: a new player walks, sees a picture, and goes on after a reload). When it passes it starts the `Release` workflow
    (`.github/workflows/auto-release.yml`) for that commit.
 2. `tools/auto-release.sh` makes the draft release point at that commit, publishes it, starts the deploy workflow on its tag
-   and waits until it is live. It makes no release when only docs, tools or tests changed since the last one. While releases
+   and waits until it is live, then looks at the live page: its scripts and styles arrive, they name the
+   right release, the server answers. A page that stays broken counts as a failed deploy. It makes no release when only docs, tools or tests changed since the last one. While releases
    are on, a run also deploys the newest release when it is not the live one.
 3. Any failure files one urgent issue, "A release failed", which closes itself after a release that works. A deploy that fails
    twice also pauses automatic releases.
 
-No end-to-end tests run on the way: each pull request ran its own before the merge.
+No other end-to-end tests run on the way: each pull request ran its own before the merge.
 
 `R=repos/$(tools/role.sh --print-repo)/actions/workflows` for the commands below; the same buttons are in the Actions tab.
 
@@ -28,8 +30,9 @@ No end-to-end tests run on the way: each pull request ran its own before the mer
   goes live (with nothing new on `main`, that is the version you went back from): `gh api -X POST "$R/auto-release.yml/dispatches" -f ref=main`.
 - **Go back a version:** `gh api -X POST "$R/rollback.yml/dispatches" -f ref=main -f 'inputs[version]=v1.0.49'` ("Go back a
   version"). It pauses first. Name the last good version: without one it takes the version before the live one, which may
-  have the fault too when releases follow each other fast. Players' data is not rolled back, and Cloudflare may refuse a version from
-  before a Durable Object migration; the live version then stays.
+  have the fault too when releases follow each other fast. Players' data is not rolled back; an older
+  game and server run with newer saves and tables as long as changes to both only add. Cloudflare refuses a version from
+  before a Durable Object migration, so the workflow says that at once and changes nothing. Allow two to three minutes.
 
 ## Merging a pull request
 

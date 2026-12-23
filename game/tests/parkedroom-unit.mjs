@@ -50,6 +50,8 @@ const DT = 1 / 20;
 class Game {
   players = [];
   said = 0;
+  /** a server from before it told whose cars it holds */
+  old = false;
   constructor() {
     const disk = new Map();
     const ctx = {
@@ -90,7 +92,7 @@ class Game {
     if (m[0] === "w") {
       p.net.client.isOnline = true;
       p.clock.reset();
-      p.net.onParkedAfresh(m[1].pk ?? []);
+      p.net.onParkedAfresh(this.old && m[1].re ? null : (m[1].pk ?? []));
       for (const k of m[1].parked ?? []) p.net.onParked(0, g.validParked(k));
     } else if (m[0] === "K") p.net.onParked(m[1], g.validParked(m, 2));
     else if (m[0] === "l") p.net.onParkedLeave(m[1]);
@@ -239,6 +241,20 @@ for (const away of [5, 40])
     }
     ok(stands(a) === 60 && stands(b) === 60, `${what}: where the driver left it in the end (${stands(a)}, ${stands(b)})`);
   }
+
+{
+  const { game, a, b } = await start();
+  game.old = true;
+  game.drop(a);
+  drive(a, 60);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(5);
+  game.join(a);
+  game.run(3);
+  b.s.player.x = 60;
+  game.run(3);
+  ok(stands(a) === 60 && stands(b) === 60, `parked while away, on an older server: still told (${stands(a)}, ${stands(b)})`);
+}
 
 for (const early of [false, true]) {
   const { game, a, b } = await start();

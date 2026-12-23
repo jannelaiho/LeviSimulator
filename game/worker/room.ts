@@ -905,7 +905,7 @@ export class Room extends DurableObject<Env> {
     welcome.ft = c.a.ft;
     if (ghost && id === ghost.id) {
       welcome.re = 1;
-      if (ghost.pk?.length) welcome.pk = ghost.pk;
+      welcome.pk = ghost.pk ?? [];
     }
     if (c.a.fx & FX_DROPS) {
       const gone = this.drops.sweep(Date.now());

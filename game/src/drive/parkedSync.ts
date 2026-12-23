@@ -134,16 +134,16 @@ export class ParkedSync {
     }
   }
 
-  /** Another room, or the same one after a break: who drives what is told anew. `mine` are the cars the room holds as driven by me. */
-  private afresh(mine: readonly number[]): void {
+  /** Another room, or the same one after a break: who drives what is told anew. `mine` are the cars the room holds as driven by me, null when it kept my place but does not say. */
+  private afresh(mine: readonly number[] | null): void {
     this.drive.netTaken.clear();
     for (const t of this.tracks.values()) {
       t.owner = undefined;
       t.roomPose = undefined;
-      t.held = false;
+      t.held = !mine && t.driving;
       if (t.driving) t.sayAgain = true;
     }
-    for (const propId of mine) {
+    for (const propId of mine ?? []) {
       const t = this.track(propId);
       t.driving = t.held = true;
     }

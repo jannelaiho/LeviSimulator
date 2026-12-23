@@ -1,0 +1,128 @@
+name: Trial
+on:
+  pull_request:
+    types: [synchronize]
+permissions:
+  contents: read
+  actions: read
+  checks: read
+jobs:
+  part:
+    name: check part (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rest, 1/3, 2/3, 3/3, shaders, start]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    # Each part sets its own output and leaves the others out.
+    outputs:
+      part_rest: ${{ steps.check.outputs.part_rest }}
+      part_1_3: ${{ steps.check.outputs.part_1_3 }}
+      part_2_3: ${{ steps.check.outputs.part_2_3 }}
+      part_3_3: ${{ steps.check.outputs.part_3_3 }}
+      part_shaders: ${{ steps.check.outputs.part_shaders }}
+      part_start: ${{ steps.check.outputs.part_start }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      # tools/main-check.sh gives no verdict when the downloads fail: the run is red, but no issue is filed.
+      - name: Install, then one part of the checks
+        id: check
+        run: bash tools/main-check.sh "$PART"
+        env:
+          PART: ${{ matrix.part }}
+
+  # The verdict of all parts. The Release workflow reads this check run by its name, "check".
+  check:
+    needs: part
+    if: ${{ !cancelled() && needs.part.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      result: ${{ steps.join.outputs.result }}
+      lines: ${{ steps.join.outputs.lines }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+          persist-credentials: false
+      - id: join
+        run: bash tools/main-check.sh join
+        env:
+          PARTS: ${{ toJSON(needs.part.outputs) }}
+          PARTS_RESULT: ${{ needs.part.result }}
+
+  bpart:
+    name: broken part (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rest, 1/3, 2/3, 3/3, shaders, start]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    # Each part sets its own output and leaves the others out.
+    outputs:
+      part_rest: ${{ steps.check.outputs.part_rest }}
+      part_1_3: ${{ steps.check.outputs.part_1_3 }}
+      part_2_3: ${{ steps.check.outputs.part_2_3 }}
+      part_3_3: ${{ steps.check.outputs.part_3_3 }}
+      part_shaders: ${{ steps.check.outputs.part_shaders }}
+      part_start: ${{ steps.check.outputs.part_start }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      # tools/main-check.sh gives no verdict when the downloads fail: the run is red, but no issue is filed.
+      - run: echo 'console.log("FAIL planted"); process.exit(1);' >game/tests/aaa-unit.mjs
+      - name: Install, then one part of the checks
+        id: check
+        run: bash tools/main-check.sh "$PART"
+        env:
+          PART: ${{ matrix.part }}
+
+  # The verdict of all parts. The Release workflow reads this check run by its name, "check".
+  bcheck:
+    name: broken check
+    needs: bpart
+    if: ${{ !cancelled() && needs.bpart.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      result: ${{ steps.join.outputs.result }}
+      lines: ${{ steps.join.outputs.lines }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+          persist-credentials: false
+      - id: join
+        run: bash tools/main-check.sh join
+        env:
+          PARTS: ${{ toJSON(needs.bpart.outputs) }}
+          PARTS_RESULT: ${{ needs.bpart.result }}
+
+
+  pick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - run: |
+          time sh tools/auto-release.sh pick || true
+          time git show origin/main:game/package.json | head -3
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -87,11 +87,17 @@ twin() {
 }
 twin 1 $'Text.\r\nCloses #7\r\n' --issue 7
 twin 1 'Closes #3, fixes: #7 and closes #7' --issue 5 --issue 7
+twin 1 'Fixes #7' --issue 7
+twin 1 'Resolves: #7' --issue 7
 twin 0 'Closes #7' --issue 7 --relation related
 twin 0 'Related to #7' --issue 7
 twin 0 'Closes #77, discloses #7' --issue 7
+cp "$tmp/body.md" "$tmp/kept.md"
+printf '%s\n' 'Refs #7' >>"$tmp/body.md" && twin 0 'Closes #7'
+printf '%s\n' 'This also fixes #7.' >>"$tmp/kept.md" && cp "$tmp/kept.md" "$tmp/body.md" && twin 1 'Closes #7' --issue 5
 down; DOWN=99 DOWN_AT='pulls?state=open&per_page' run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
-grep -Fq 'could not tell whether another open pull request closes the same issue' "$tmp/out" && grep -Fxq created "$tmp/out"
+grep -Fq 'could not tell whether another open pull request closes the same issue' "$tmp/out"
+grep -Fxq created "$tmp/out"
 
 # Updating: a rewritten body without the issue line keeps the open pull request's.
 export EXISTING="{\"number\":5,\"html_url\":\"u\",\"head\":{\"sha\":\"$(git rev-parse HEAD)\"},\"body\":\"x\\r\\nCloses #7\\r\\n\"}"

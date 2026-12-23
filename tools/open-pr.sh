@@ -308,18 +308,15 @@ fi
 
 cd "$root"
 if [ -z "$existing" ]; then
-  closing=$(printf '%s\n' "$refs" | grep -Eiv '^(related to|refs)' | grep -Eo '[0-9]+$' | sort -un || true)
-  if [ -n "$closing" ]; then
-    if open_now=$(gh_list "repos/$repo/pulls?state=open&per_page=100") && same_issue=$(printf '%s\n' "$open_now" | jq -r --arg closing "$closing" '
-      ($closing | split("\n")) as $mine | .[][] | .html_url as $url
-      | [(.body // "") | scan("(?i)(?<![a-z0-9_])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \\t]+#([0-9]+)") | .[0]] | unique[]
-      | select(IN($mine[])) | "\($url) already closes issue #\(.)"'); then
-      [ -z "$same_issue" ] || printf '%s\n' "$same_issue" | while IFS= read -r line; do
-        warn "$line: look at it before you go on, one of the two is probably not needed"
-      done
-    else
-      warn "could not tell whether another open pull request closes the same issue"
-    fi
+  if open_now=$(gh_list "repos/$repo/pulls?state=open&per_page=100") && same_issue=$(printf '%s\n' "$open_now" | jq -r --rawfile body "$body_with_issue" '
+    def closes: [scan("(?i)(?<![a-z0-9_])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \\t]+#([0-9]+)") | .[0]] | unique;
+    ($body | closes) as $mine | .[][] | .html_url as $url | (.body // "") | closes[]
+    | select(IN($mine[])) | "\($url) already closes issue #\(.)"'); then
+    [ -z "$same_issue" ] || printf '%s\n' "$same_issue" | while IFS= read -r line; do
+      warn "$line: look at it before you go on, one of the two is probably not needed"
+    done
+  else
+    warn "could not tell whether another open pull request closes the same issue"
   fi
   gh api "repos/$repo/pulls" -f title="$title" -f head="$head_owner:$branch" -f base="$base" \
     -F body=@"$body_with_issue" -F draft="$draft" --jq .html_url ||

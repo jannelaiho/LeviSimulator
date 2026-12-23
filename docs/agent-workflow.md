@@ -29,6 +29,7 @@ Every model call re-reads the whole context, so the number of calls drives cost 
   `gh api -X POST repos/OWNER/REPO/issues/N/assignees -f 'assignees[]=LOGIN'`.
   If it is taken, leave it and say so. Agents of one person share a login, so an assignee with that person's name is
   another agent unless you assigned it yourself or were told that it was assigned for you.
+  For one slice of an epic, only a pull request for the same slice counts as taken; the epic's assignee does not.
 - File with `tools/create_issue.sh`, adding `--assignee @me` only when you start on the issue now (assigning moves it to
   In Progress on the board; an issue you only file, such as a workflow note, is left unassigned and stays in Todo). It requires a type (Bug, Feature or Task) and a Priority (urgent,
   high, medium or low), sets the issue's Priority field (not a label; change it later with `tools/set_priority.sh`)

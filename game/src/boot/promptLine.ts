@@ -3,7 +3,7 @@ import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
 import { TOUCH } from "../ui/device";
 import { onTouch } from "../ui/touchTexts";
-import { current as currentAction, focusE, focusEAction, isIdleOption, isStanding, PRIORITY, promptFor } from "../player/actions";
+import { current as currentAction, focusE, focusEAction, focusEStanding, isIdleOption, PRIORITY, promptFor } from "../player/actions";
 import { isAmbientE } from "../player/promptFade";
 import type { Game } from "./game";
 
@@ -62,7 +62,7 @@ export class PromptLine {
     this.all = parts.filter(Boolean).join(" · ");
     const eId = focusE()?.id ?? "E";
     const ambientE = isAmbientE(eId) || isIdleOption(focusEAction());
-    const standingE = isStanding(focusEAction(), state) || ambientE;
+    const standingE = focusEStanding() || ambientE;
     const covered = hints?.showActions(standingE, ePrompt, qPrompt);
     if (covered?.e) parts[0] = "";
     if (note !== null) return withNote(note, ambientE ? "" : parts[0]);

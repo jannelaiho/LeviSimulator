@@ -258,6 +258,8 @@ type Avail = { a: ContextAction; label: string };
 let committed: { a: ContextAction; label: string; seen: number; room: string } | null = null;
 let challenger: { a: ContextAction; since: number } | null = null;
 let lastPick: { e: Avail; stale: boolean; hidden?: boolean } | null = null;
+let shownKind: ActionKind | null = null;
+let shownStanding = false;
 
 function ranked(list: Avail[], s: SimState): Avail[] {
   let lastStatic = -1;
@@ -430,13 +432,19 @@ let shownE: { a: ContextAction; t: number } | null = null;
 function pick(key: ActionKey, s: SimState, now = performance.now() / 1000): Avail | null {
   if (key !== "E") return availableThisFrame(key, s)[0] ?? null;
   lastPick = pickE(s, now);
+  // a prompt held on after its target is gone keeps what it was, as it keeps its words
+  if (lastPick && !lastPick.stale) {
+    shownKind = lastPick.e.a.kind?.(s) ?? null;
+    shownStanding = isStanding(lastPick.e.a, s);
+  }
   return lastPick ? lastPick.e : null;
 }
 
 export const focusEId = (): string | null => (lastPick && !lastPick.hidden ? lastPick.e.a.id : null);
 export const focusEAction = (): ContextAction | null => (lastPick && !lastPick.hidden ? lastPick.e.a : null);
 
-export const focusEKind = (s: SimState): ActionKind | null => focusEAction()?.kind?.(s) ?? null;
+export const focusEKind = (): ActionKind | null => (focusEAction() ? shownKind : null);
+export const focusEStanding = (): boolean => !!focusEAction() && shownStanding;
 
 export function focusE(): { id: string; label: string; stale: boolean } | null {
   return lastPick && !lastPick.hidden ? { id: lastPick.e.a.id, label: lastPick.e.label, stale: lastPick.stale } : null;

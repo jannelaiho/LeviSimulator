@@ -38,7 +38,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
       wheel: wheels.isOpen,
       game: host.get("events").karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,
       e: brawl.down || g.run.state.blackout || filmPlaying() ? "" : promptFor("E", g.run.state),
-      eKind: focusEKind(g.run.state),
+      eKind: focusEKind(),
       q: brawl.down || g.run.state.blackout || filmPlaying() ? "" : promptFor("Q", g.run.state),
       c: !brawl.down && !g.run.state.blackout && !filmPlaying() ? promptFor("C", g.run.state) : "",
       gun: !!host.get("crime").guns.drawn(),

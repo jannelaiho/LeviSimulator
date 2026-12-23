@@ -9,7 +9,7 @@ const out = await buildArt({
     export { InteriorSystem } from "./src/interiors/index.ts";
     export { BusLine } from "./src/bus/line.ts";
     export { HOTEL_ROOM_X, makeLayout } from "./src/interiors/layout.ts";
-    export { isStanding } from "./src/player/actions.ts";
+    export { focusEKind, focusEStanding, isStanding, promptFor, registerAction } from "./src/player/actions.ts";
     export { raceActions } from "./src/events/raceActions.ts";
     export { needsConfirm } from "./src/player/actionKind.ts";
     export { newState } from "./src/sim/state.ts";`,
@@ -84,5 +84,48 @@ ok(
 );
 const waysOut = rooms.flatMap(({ points }) => points.filter((p) => p.leaves));
 ok(waysOut.length > 0 && waysOut.every((p) => p.kind === "lift"), `the VIP galleries mark their way out (${waysOut.length})`);
+
+{
+  let near = true;
+  let now = 5_000;
+  performance.now = () => now;
+  const off = M.registerAction({
+    id: "test:car",
+    priority: 500,
+    label: () => (near ? "Steal it" : null),
+    kind: () => (near ? "theft" : null),
+    standing: () => near,
+    run: () => {},
+  });
+  const seen = (ms) => {
+    now += ms;
+    return [M.promptFor("E", s).includes("Steal it"), M.focusEKind(), M.focusEStanding()].join();
+  };
+  seen(0);
+  ok(seen(200) === "true,theft,true", "a prompt on show says what it is");
+  near = false;
+  ok(seen(50) === "true,theft,true", "a prompt held on for a moment after its target is gone keeps its kind, so a held button is not cut off");
+  ok(seen(500) === "false,,false", "and then both are gone");
+  off();
+}
+
+const registered = (file, id) => {
+  const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const start = text.indexOf(`id: "${id}"`);
+  const end = text.indexOf("id: ", start + 4);
+  return start < 0 ? "" : text.slice(start, end < 0 ? undefined : end);
+};
+for (const [file, id, ...fields] of [
+  ["src/player/liftExit.ts", "liftexit", "kind"],
+  ["src/sledhill/index.ts", "sled:off", "kind", "standing"],
+  ["src/player/reindeerRide.ts", "ride:off", "kind", "standing"],
+  ["../places/levi/content/tours/index.ts", "tours:husky", "kind", "standing"],
+  ["src/player/sit.ts", "sit:stand", "standing"],
+  ["src/tow/index.ts", "tow:release", "standing"],
+])
+  ok(
+    fields.every((f) => new RegExp(`\\b${f}: `).test(registered(file, id))),
+    `${id} says its ${fields.join(" and ")}`,
+  );
 
 process.exit(bad ? 1 : 0);

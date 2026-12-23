@@ -16,8 +16,6 @@ const THROWN_SINK_M = 0.3;
 /** The ends stand out 0.3 m, and the picture's near edge reaches half a metre from the camera. */
 const LOG_END_ROOM_M = 0.85;
 const LOG_WALL_LEAST_M = 1.5;
-/** Rounding room: what a box check leaves out must be out of reach by the exact sums too. */
-const SLACK_M = 1e-3;
 
 const hasLogEnds = (b: BuildingData): boolean => b.logs ?? b.kind === "cabin";
 
@@ -135,8 +133,6 @@ export class WorldQueries {
   private obstacles: Obstacle[] = [];
   /** x, z and reach of every obstacle, side by side: looking up the objects themselves is what makes a crowded cell slow. */
   private reaches: number[] = [];
-  /** The box round every building: x0, z0, x1, z1. */
-  private boxes: number[] = [];
   private obstacleGrid: Grid;
   private obstacleFine: Grid;
   private nearRoadGrid: Grid;
@@ -309,7 +305,7 @@ export class WorldQueries {
   addCircle(x: number, z: number, r: number, h?: number, ck = 0): void {
     const id = this.obstacles.length;
     this.obstacles.push({ x, z, hw: r, hd: 0, c: 1, s: 0, circle: true, h, ck });
-    this.reaches.push(x, z, r + SLACK_M);
+    this.reaches.push(x, z, r + ROUNDING_M);
     this.obstacleGrid.insertBox(id, x - r - MARGIN, z - r - MARGIN, x + r + MARGIN, z + r + MARGIN);
     this.obstacleFine.insertBox(id, x - r - MARGIN, z - r - MARGIN, x + r + MARGIN, z + r + MARGIN);
   }
@@ -317,7 +313,7 @@ export class WorldQueries {
   addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck = 0, grid?: TopGrid): void {
     const id = this.obstacles.length;
     this.obstacles.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck, grid });
-    this.reaches.push(x, z, hw + hd + SLACK_M);
+    this.reaches.push(x, z, hw + hd + ROUNDING_M);
     const r = Math.hypot(hw, hd) + MARGIN;
     this.obstacleGrid.insertBox(id, x - r, z - r, x + r, z + r);
     this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
@@ -455,7 +451,7 @@ export class WorldQueries {
   private pastBox(i: number, x: number, z: number, room: number): boolean {
     const b = this.boxes,
       k = i * 4,
-      m = room + SLACK_M;
+      m = room + ROUNDING_M;
     return x < b[k] - m || x > b[k + 2] + m || z < b[k + 1] - m || z > b[k + 3] + m;
   }
   private nearBuildingI(i: number, x: number, z: number, m: number): boolean {

@@ -35,12 +35,22 @@ const HOUSE = {
     [20, 34],
   ],
 };
+const OTHER = {
+  id: "o",
+  kind: "house",
+  points: [
+    [-60, 70],
+    [-50, 70],
+    [-50, 76],
+    [-60, 76],
+  ],
+};
 const world = () => {
-  const q = new WorldQueries({ buildings: [HOUSE], roads: [], pistes: [], lifts: [], venues: [], lakes: [], spawns: [] }, 200);
+  const q = new WorldQueries({ buildings: [OTHER, HOUSE], roads: [], pistes: [], lifts: [], venues: [], lakes: [], spawns: [] }, 200);
   q.groundAt = () => 0;
   return q;
 };
-const BOX = { x: -20, z: 8, hw: 6, hd: 0.4, yaw: 0.7 };
+const BOX = { x: -20, z: 8, hw: 6, hd: 6, yaw: Math.PI / 4 };
 const POST = { x: 3, z: -5, r: 0.5 };
 const boxGap = (x, z) => {
   const c = Math.cos(BOX.yaw),
@@ -84,24 +94,26 @@ const gap = (x, z) => Math.min(boxGap(x, z), Math.max(0, Math.hypot(x - POST.x, 
 
 {
   const q = world();
+  q.addCircle(-40, -40, 1);
   q.addBox(0, 0, 1, 1, 0);
   const at = (x, z) => q.collide({ x, y: 0, z }, 0.4);
   ok(at(1.2, 0), "a solid thing stops people");
-  q.moveObstacle(0, 60, 0);
-  ok(!at(1.2, 0) && at(61.2, 0), "moved, it stops them at its new place only");
-  const o = q.obstacleAt(0);
+  q.moveObstacle(1, 60, 30);
+  ok(!at(1.2, 0) && at(61.2, 30), "moved, it stops them at its new place only");
+  const o = q.obstacleAt(1);
   const [hw, hd] = [o.hw, o.hd];
   o.hw = o.hd = -100;
-  ok(!at(61.2, 0), "taken away, it stops nobody");
+  ok(!at(61.2, 30), "taken away, it stops nobody");
   o.hw = hw;
   o.hd = hd;
-  ok(at(61.2, 0), "put back, it stops them again");
-  q.dropObstacle(0);
-  ok(!at(61.2, 0), "dropped, it is gone");
+  ok(at(61.2, 30), "put back, it stops them again");
+  q.dropObstacle(1);
+  ok(!at(61.2, 30), "dropped, it is gone");
 }
 
 {
   const q = world();
+  q.addCircle(-40, -40, 1);
   q.addBox(0, 0, 2, 0.5, 0.4, 1.2);
   q.addCircle(-9, 4, 0.4, 0.8);
   q.addCircle(9, 4, 2);
@@ -109,13 +121,14 @@ const gap = (x, z) => Math.min(boxGap(x, z), Math.max(0, Math.hypot(x - POST.x, 
   const out = [];
   const found = (x, z, r) => out.slice(0, q.climbShapes(x, z, r, out)).map((s) => (s.poly ? "house" : s.h));
   ok(found(1, 0, 0).join() === "1.2" && found(-9, 4, 0).join() === "0.8" && found(-15, 0, 0).join() === "2", "tops to stand on are found");
+  ok(found(-9, 5.5, 0).length === 0 && found(-9, 5.5, 1.5).join() === "0.8", "a top is found within reach");
   ok(found(9, 4, 0).length === 0, "a tree's crown is no top");
   ok(
     found(25, 25, 0).join() === "house" && found(19, 25, 0).length === 0 && found(19, 25, 1.5).join() === "house",
     "a house is found over it and within reach",
   );
-  q.moveObstacle(0, 60, 0);
-  ok(found(1, 0, 0).length === 0 && found(60, 0, 0).join() === "1.2", "a moved top is found at its new place only");
+  q.moveObstacle(1, 60, 30);
+  ok(found(1, 0, 0).length === 0 && found(60, 30, 0).join() === "1.2", "a moved top is found at its new place only");
 }
 
 {

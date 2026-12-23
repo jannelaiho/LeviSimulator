@@ -55,14 +55,19 @@ grep -Fq 'api repos/upstream/project/pulls/42/reviews' "$GH_CALLS"
 printf '%s\n' '## Independent review of abcdef1234567' '' 'Verdict: no blocking findings, see `run()`' 'Independent agent review: a separate agent' >"$tmp/review.md"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.md" --confirm
 jq -e '.commit_id == "abcdef1234567" and .event == "COMMENT" and (.body | contains("see `run()`"))' "$POSTED" >/dev/null
+refused() {
+  : >"$POSTED"
+  ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$1" --confirm 2>"$tmp/err" || { echo "FAIL posted: $(cat "$1")" >&2; exit 1; }
+  [[ ! -s $POSTED ]]
+}
 printf '%s\n' '{"commit_id": "abcdef1234567", "body": "broken' 'line"}' >"$tmp/broken.json"
-! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/broken.json" --confirm 2>"$tmp/err"
+refused "$tmp/broken.json"
 grep -Fq 'is not valid JSON' "$tmp/err"
 printf '%s\n' 'Verdict: no blocking findings' >"$tmp/bare.md"
-! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/bare.md" --confirm 2>"$tmp/err"
+refused "$tmp/bare.md"
 grep -Fq 'Independent agent review' "$tmp/err"
 printf '%s\n' '## Independent review of 1111111' '' 'Verdict: blocking findings' 'Independent agent review: a separate agent' >"$tmp/stale.md"
-! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale.md" --confirm 2>"$tmp/err"
+refused "$tmp/stale.md"
 grep -Fq 'pull request head is now' "$tmp/err"
 printf '%s\n' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/nohash.md"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/nohash.md" --confirm 2>"$tmp/err"
@@ -73,13 +78,11 @@ jq -e '(.body | startswith("## Independent review of abcdef1234567\n\nVerdict:")
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.json" --confirm
 jq -e '.body | startswith("## Independent review of abcdef1\n\nVerdict:")' "$POSTED" >/dev/null
 printf '%s\n' '## Independent review of <hash>' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/placeholder.md"
-! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/placeholder.md" --confirm 2>"$tmp/err"
+refused "$tmp/placeholder.md"
 grep -Fq 'does not name a commit' "$tmp/err"
 for heading in '## Independent review: 1111111' '## Independent re-review of 1111111' '## Delta review of 1111111' '> ## Independent review of 1111111' 'Reviewed commit 1111111' 'Follow-up review of 1111111' 'Independent review: 1111111' 'Reviewed: `1111111`' '## 1111111' '<h2>Independent review of 1111111</h2>' 'Head: 1111111AB'; do
   printf '%s\n' "$heading" '' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/stale-words.md"
-  : >"$POSTED"
-  ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale-words.md" --confirm 2>"$tmp/err" || { echo "FAIL posted: $heading" >&2; exit 1; }
-  [[ ! -s $POSTED ]]
+  refused "$tmp/stale-words.md"
 done
 { cat "$tmp/nohash.md"; echo '**Checked:** abcdef1'; } >"$tmp/names-head.md"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/names-head.md" --confirm 2>"$tmp/err"
@@ -98,7 +101,7 @@ done
 { cat "$tmp/nohash.md"; printf '<!-- reviewed against: %s -->\n' "$compared"; } >"$tmp/copied.md"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/copied.md" --confirm 2>"$tmp/err"
 jq -e '.body | contains("reviewed against") | not' "$POSTED" >/dev/null
-! BASE_REF=parent-branch "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/nohash.md" --confirm 2>"$tmp/err"
+BASE_REF=parent-branch refused "$tmp/nohash.md"
 grep -Fq 'did not name the commit' "$tmp/err"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale.md" --confirm --force >/dev/null
 # A review of the branch before main was merged in is accepted on the new head, and only then.

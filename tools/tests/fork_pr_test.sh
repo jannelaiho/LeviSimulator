@@ -21,7 +21,7 @@ export PATH="$tmp/bin:$PATH" HEAD_SHA=1111111111111111111111111111111111111111
 out=$(sh "$root/tools/fork-pr.sh" inspect 7 --repo up/stream)
 grep -Fq 'from: stranger/stream at 1111' <<<"$out"
 grep -Fq '"evil\ninjected"' <<<"$out"  # JSON-quoted, one line
-! grep -Fq WARNING <<<"$out"
+! grep -Fq WARNING <<<"$out" || { echo "FAIL inspect warned without a reason: $out" >&2; exit 1; }
 grep -Fq '    ".github/workflows/x.yml"' <<<"$(sed -n '/look hard/,$p' <<<"$out")"
 grep -Fq '    "tools/run-e2e.sh"' <<<"$(sed -n '/look hard/,$p' <<<"$out")"
 if sed -n '/look hard/,$p' <<<"$out" | grep -Fq 'game/src/a.ts'; then echo 'FAIL an ordinary source file was flagged' >&2; exit 1; fi

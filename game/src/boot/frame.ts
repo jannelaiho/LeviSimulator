@@ -281,7 +281,7 @@ export class FrameLoop {
       const gh = world.heightAt(pos.x, pos.z);
       const onSnow = !state.interior && p.grounded && pos.y < gh + 0.3 && pos.y > gh - 0.3 && (p.mode === "walk" || p.mode === "crashed" || p.mode === "ski");
       const inBank = (world.snowBankAt?.(pos.x, pos.z) ?? 0) > 0.05;
-      const onSkis = p.mode === "ski" && !p.butt;
+      const onSkis = (p.mode === "ski" && !p.butt) || (p.mode === "walk" && avatar.onSnowGear);
       avatar.root.position.y -= this.playerSink.update(
         onSnow && !inBank ? (onSkis ? skiSinkAt(pos.x, pos.z, p.yaw, !!state.stats.xcSkis) : snowSinkAt(pos.x, pos.z)) : 0,
         dt,

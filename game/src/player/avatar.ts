@@ -23,6 +23,7 @@ import {
   gaitReset,
   gaitTrack,
   jumpPose,
+  onSnowGear,
   idlePose,
   locoPose,
   locoWeight,
@@ -36,6 +37,7 @@ import {
 import type { FlightAt } from "../npc/body/steps";
 import { wadeAt } from "../fx/snowDepth";
 import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim";
+import { riseAcross, riseAhead } from "../npc/skiFeet";
 import { SkiSlope } from "../npc/skiSlope";
 import { bareLook, playerLook } from "../npc/look";
 import { playerShirt, shirtLook } from "../npc/shirt";
@@ -159,6 +161,11 @@ export class Avatar {
     return { skis: this.pose.skis, poles: this.pose.poles, board: this.pose.board, boardCarry: this.pose.boardCarry };
   }
 
+  /** True until the skis or the board have left the feet, a moment after walking has begun. */
+  get onSnowGear(): boolean {
+    return onSnowGear(this.pose);
+  }
+
   get renderedYaw(): number {
     return this.drawYaw;
   }
@@ -279,7 +286,10 @@ export class Avatar {
     }
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
-      equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);
+      const { x, z } = this.root.position;
+      const { slope, heightAt } = this;
+      if (mode === "walk" && heightAt) slope.onSnow(riseAhead(heightAt, x, z, p.yaw), riseAcross(heightAt, x, z, p.yaw));
+      equipmentPose(t, this.board, this.equipmentOn, this.equipmentT, slope.ahead, slope.across, !this.equipmentOn && !!st.xcSkis);
       this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
     }
 

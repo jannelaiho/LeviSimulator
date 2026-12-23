@@ -1,5 +1,5 @@
 import { calmMotion } from "../comfort/motion";
-import { CAR_LIFT, carSeat } from "../net/remotes";
+import { seatAt, seatUpOf } from "../player/vehicleSeat";
 import { nightNow } from "../render/weather";
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
@@ -21,6 +21,7 @@ import {
   type VPart,
 } from "../drive/vehicleLook";
 import { newMotion, stepMotion, type BodyMotion } from "../drive/bodyMotion";
+import { vehicleAir } from "../fx/vehicleAir";
 import { LAMP_ID, lampStateMaterial } from "../drive/lampState";
 import type { World } from "../types";
 import { carRidePose, sledRidePose, SLED_ANCHOR } from "../player/ridePose";
@@ -183,10 +184,9 @@ let TSHAPES: ReturnType<typeof vehicleShape>[] = [];
 let DRIVER_AT: (THREE.Vector3 | null)[] = [];
 function driverSeat(kind: ShapeKind, { seatY: y, seatZ }: ReturnType<typeof vehicleShape>): THREE.Vector3 | null {
   if (y === undefined || (kind !== "car" && kind !== "taxi" && kind !== "pickup")) return null;
-  const { x, z } = carSeat({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, kind, seatZ }, 0, { x: 0, y: 0, z: 0 });
-  return new THREE.Vector3(x, y - SEAT_FROM_SIT + CAR_LIFT, z);
+  const seatUp = seatUpOf(y);
+  return seatAt({ x: 0, y: seatUp, z: 0, yaw: 0, kind, seatZ, seatUp }, 0, new THREE.Vector3());
 }
-const SEAT_FROM_SIT = 0.97;
 function vehicleGeos(): THREE.BufferGeometry[][] {
   TSHAPES = ROWS.map(([k, v]) => vehicleShape(k, v));
   FOOT = TSHAPES.map((sh) => sh.foot!);
@@ -1457,6 +1457,7 @@ export class Vehicles {
       this.meshes[row][0].setColorAt(i, v.color);
       this.meshes[row][2].setColorAt(i, lampsOf(!!v.braking && !v.wreck, !!v.wreck || v.blink === -1, !!v.wreck || v.blink === 1, blinkOn, dark));
       this.drawDriver(c, v, row, body);
+      if (!v.wreck) vehicleAir.run(ROWS[row][0], v.x, v.y, v.z, v.yaw, v.v, t === 3 || t === 5, c.dt);
       pushLamps(TSHAPES[row], body, true, dark);
       groundShade.add(M, TSHAPES[row].L, TSHAPES[row].W);
       if (dark > 0 && nb < MAX_VEHICLES + MAX_GROOMERS + 3) {

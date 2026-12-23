@@ -38,15 +38,15 @@ import { prefs } from "../ui/prefs";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "./nameCrowd";
 import { titleOfLook } from "../titles/ladder";
 import { COLD_EMOTE } from "../coldspot/pose";
-import { emoteFromBits, remoteEmote } from "../player/emotes";
-import { holdLoad, loadOfEmote, loadPose } from "../player/loadPose";
+import { sledFromWire } from "../sledhill/wire";
+import { emoteFromBits, remoteEmote, toolInHand } from "../player/emotes";
+import { holdLoad, holdTool, loadOfEmote, loadPose } from "../player/loadPose";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
-import { RIDE_SEATS, seatOffset } from "../sim/vehicle";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "../player/ridePose";
-import { isSled, leanWith, sledSeat } from "../player/sledSeat";
+import { CAR_LIFT, leanWith, seatAt, type Seated, seatUpOf } from "../player/vehicleSeat";
 import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
 import { benchPose, cabinRidePose } from "../player/sit";
@@ -58,30 +58,10 @@ import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } fro
 import { bareLook } from "../npc/look";
 import { LOD } from "../npc/common";
 
-export interface CarPose {
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  pitch?: number;
-  roll?: number;
+export interface CarPose extends Seated {
   speed: number;
-  kind: VehicleKind;
-  seatZ?: readonly [number, number];
 }
 const SEAT = { x: 0, y: 0, z: 0 };
-export function carSeat(c: CarPose, seat: number, out: { x: number; y: number; z: number }): typeof out {
-  seatOffset(c.kind, seat, c.x, c.z, c.yaw, out);
-  if (c.seatZ) {
-    const tbl = RIDE_SEATS[c.kind] ?? RIDE_SEATS.car;
-    const r = tbl[Math.max(0, Math.min(tbl.length - 1, seat))][0];
-    const f = -(seat < 2 ? c.seatZ[0] - 0.2 : c.seatZ[1] - 0.4);
-    out.x = c.x + r * Math.cos(c.yaw) - f * Math.sin(c.yaw);
-    out.z = c.z - r * Math.sin(c.yaw) - f * Math.cos(c.yaw);
-    out.y = 0;
-  }
-  return out;
-}
 export interface RemoteCarView {
   y: number;
   pitch: number;
@@ -108,7 +88,6 @@ export const remoteCarModel: {
 } = { fn: null, drop: null };
 const readsCold = (flags: number): boolean => emoteFromBits(flags) === COLD_EMOTE;
 const CAR_DETAIL_M = 150;
-export const CAR_LIFT = 0.25;
 
 export const remoteCarLook: {
   fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null;
@@ -416,6 +395,7 @@ class UpdFrame {
   fightOn = false;
   /** a throw, a drink from the shot-ski or a sled's rope has the arms */
   armsUsed = false;
+  onSled = false;
   equipmentActive = false;
 }
 
@@ -703,13 +683,7 @@ export class RemotePlayer {
     const c = carOf?.(rideDriver(s.vcol));
     if (!c) return null;
     this.host = c;
-    if (isSled(c.kind)) sledSeat(c, rideSeat(s.vcol), s);
-    else {
-      carSeat(c, rideSeat(s.vcol), SEAT);
-      s.x = SEAT.x;
-      s.z = SEAT.z;
-      s.y = c.y + SEAT.y;
-    }
+    seatAt(c, rideSeat(s.vcol), s);
     s.yaw = c.yaw;
     s.speed = Math.abs(c.speed);
     return c.kind;
@@ -955,6 +929,7 @@ export class RemotePlayer {
     const { s, mode, flags, time, dt, world, y, drunk } = fr;
     const tp = this.target;
     fr.armsUsed = false;
+    fr.onSled = false;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
     if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) {
       fr.rate = 14;
@@ -972,6 +947,7 @@ export class RemotePlayer {
       if (sr != null) {
         fr.rate = sr;
         fr.armsUsed = true;
+        fr.onSled = mode === "ski" && sledFromWire(s.vcol) != null;
       }
     }
   }
@@ -1078,6 +1054,8 @@ export class RemotePlayer {
       const hr = remoteHands.pose(this.id, tp, g);
       if (hr != null) fr.rate = Math.max(fr.rate, hr);
     }
+    const tool = mode === "walk" && !fr.fallen && !fr.armsUsed ? toolInHand(this.id) : 0;
+    if (tool) holdTool(tp, tool);
     const handsFree = !fr.fallen && !fr.fightOn && !fr.armsUsed && !fr.armed && !throwing && !climbing && fr.mounted == null;
     const load = mode === "walk" && handsFree && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
     if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
@@ -1158,16 +1136,16 @@ export class RemotePlayer {
   }
 
   private placeBody(fr: UpdFrame, det: RemoteCarView | null, batch: CharacterBatch): void {
-    const { s, mode, flags, dt, world, y, dist, grounded, butt, seated, rideKind, mounted } = fr;
+    const { s, mode, flags, dt, world, y, dist, grounded, butt, seated, mounted } = fr;
     let cy = y;
     let bx = s.x,
       bz = s.z;
     if (mode === "drive" && s.veh > 0) {
       const kind = VEHICLES[s.veh - 1] ?? "car";
-      const cyy = det ? det.y + (det.seatY !== undefined ? det.seatY - 0.97 : 0) : y;
+      const seatUp = det?.seatY !== undefined ? seatUpOf(det.seatY) : 0;
       this.car = {
         x: s.x,
-        y: cyy,
+        y: (det?.y ?? y) + seatUp,
         z: s.z,
         yaw: s.yaw,
         pitch: det?.pitch,
@@ -1175,26 +1153,20 @@ export class RemotePlayer {
         speed: s.speed,
         kind,
         seatZ: det?.seatZ,
+        seatUp,
       };
-      if (isSled(kind)) {
-        sledSeat(this.car, 0, SEAT);
-        cy = SEAT.y;
-        leanWith(this.car, this.pose);
-      } else {
-        carSeat(this.car, 0, SEAT);
-        cy = cyy + CAR_LIFT + SEAT.y;
-      }
+      seatAt(this.car, 0, SEAT);
+      cy = SEAT.y;
+      leanWith(this.car, this.pose);
       bx = SEAT.x;
       bz = SEAT.z;
-    } else if (mode === "drive") cy = y + CAR_LIFT;
-    else if (mode === "ride") {
-      if (this.host && isSled(rideKind)) leanWith(this.host, this.pose);
-      else cy = y + CAR_LIFT;
-    }
+    } else if (mode === "ride" && this.host) leanWith(this.host, this.pose);
+    else if (mode === "drive" || mode === "ride") cy = y + CAR_LIFT;
 
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
     const onSnow =
       mounted == null &&
+      !fr.onSled &&
       (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) &&
       s.veh === 0 &&
       !seated &&

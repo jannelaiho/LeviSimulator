@@ -9,6 +9,8 @@ const LEAN = 0.012;
 const MOST_DIVE = 0.05;
 const MOST_LEAN = 0.065;
 const HARDEST = 12;
+/** Speeds change 60 times a second, which a faster screen sees as jolts with nothing between them. */
+const SMOOTH_S = 0.05;
 const SPRING_STEP = 1 / 60;
 const STEER_EASE = 8;
 const MOST_STEER = 0.55;
@@ -26,16 +28,33 @@ export interface BodyMotion {
   steer: number;
   speed: number;
   yaw: number;
+  /** Smoothed: m/s² ahead, and radians per second to the left. */
+  faster: number;
+  turning: number;
 }
 
-export const newMotion = (speed: number, yaw: number): BodyMotion => ({ dive: 0, diveV: 0, lean: 0, leanV: 0, spin: 0, steer: 0, speed, yaw });
+export const newMotion = (speed: number, yaw: number): BodyMotion => ({
+  dive: 0,
+  diveV: 0,
+  lean: 0,
+  leanV: 0,
+  spin: 0,
+  steer: 0,
+  speed,
+  yaw,
+  faster: 0,
+  turning: 0,
+});
 
 /** `softness` 1 is a family car. */
 export function stepMotion(m: BodyMotion, speed: number, yaw: number, dt: number, wheelR: number, wheelbase: number, softness = 1): void {
   if (dt <= 0) return;
   const turned = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)) / dt;
-  const faster = clamp((speed - m.speed) / dt, -HARDEST, HARDEST);
-  const outwards = clamp(-turned * speed, -HARDEST, HARDEST);
+  const fresh = 1 - Math.exp(-dt / SMOOTH_S);
+  m.faster += ((speed - m.speed) / dt - m.faster) * fresh;
+  m.turning += (turned - m.turning) * fresh;
+  const faster = clamp(m.faster, -HARDEST, HARDEST);
+  const outwards = clamp(-m.turning * speed, -HARDEST, HARDEST);
   m.speed = speed;
   m.yaw = yaw;
   const dive = clamp(faster * DIVE * softness, -MOST_DIVE, MOST_DIVE);
@@ -48,6 +67,6 @@ export function stepMotion(m: BodyMotion, speed: number, yaw: number, dt: number
     m.lean += m.leanV * h;
   }
   if (wheelR > 0) m.spin = (m.spin - (speed / wheelR) * dt) % (Math.PI * 2);
-  const steer = Math.abs(speed) < 0.3 ? m.steer : Math.atan((turned * wheelbase) / (Math.sign(speed) * Math.max(STEER_FROM_MS, Math.abs(speed))));
+  const steer = Math.abs(speed) < 0.3 ? m.steer : Math.atan((m.turning * wheelbase) / (Math.sign(speed) * Math.max(STEER_FROM_MS, Math.abs(speed))));
   m.steer += (clamp(steer, -MOST_STEER, MOST_STEER) - m.steer) * (1 - Math.exp(-STEER_EASE * dt));
 }

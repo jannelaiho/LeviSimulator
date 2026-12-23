@@ -617,7 +617,7 @@ const seated = () => (window.__levi.state.interior?.seat ?? -1) >= 0 || !!window
 
 /**
  * Walks to the nearest free seat (to `near` as { x, z }, else to the player), turns to it, waits until E offers it and
- * presses E. `type` indoors is "chair", "stool", "bench" or "sofa" (a bed is `point(page, "bed")`); outdoors "bench"
+ * presses E. `type` indoors is "chair", "armchair", "stool", "bench" or "sofa" (a bed is `point(page, "bed")`); outdoors "bench"
  * (any fixed seat), "chair" (a café's) or "hotTub". Returns { type, x, z, yaw } with `i`, the seat's number in the room,
  * or `key` outdoors. Throws with where the player stood and what E offered at each seat tried.
  */

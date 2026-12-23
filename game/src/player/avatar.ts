@@ -5,7 +5,7 @@ import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
-import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
+import { CharacterBatch, newPose, type HandPose, type Pose, type RestPose } from "../npc/rig";
 import {
   buttPose,
   crashPose,
@@ -14,6 +14,7 @@ import {
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
   boardOnShoulder,
+  bootsOnly,
   boardPose,
   equipmentBoardYaw,
   equipmentPose,
@@ -28,6 +29,7 @@ import {
   seatedPose,
   skiPose,
   skisOnShoulder,
+  swapFooting,
   type Gait,
 } from "../npc/anim";
 import type { FlightAt } from "../npc/body/steps";
@@ -40,7 +42,7 @@ import { downGetUp } from "../sim/fall";
 import { jumpLevel } from "../sim/jumpCharge";
 import { buskPose, peePose } from "./emotes";
 import { benchPose, cabinRidePose } from "./sit";
-import { NUM_KEYS, ROOT_KEYS, STEP_KEYS } from "./poseKeys";
+import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "./poseKeys";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import type { Settle } from "./settle";
@@ -91,6 +93,8 @@ export class Avatar {
   skisAway = false;
   board = false;
   private skid = 0;
+  /** the rise of the snow to the right, radians */
+  across = 0;
   rollFor = 0.45;
   private chair = seatedChair();
   private tows = { tbar: heldTow("tbar"), platter: heldTow("platter") };
@@ -260,7 +264,11 @@ export class Avatar {
     const a = snap ? 1 : 1 - Math.exp(-rate * dt);
     for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
     for (const key of STEP_KEYS) cur[key] = tgt[key];
+    const free = cur as RestPose;
+    const freeTarget = tgt as RestPose;
+    for (const key of REST_KEYS) free[key] = (free[key] ?? 0) + ((freeTarget[key] ?? 0) - (free[key] ?? 0)) * a;
     if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key];
+    swapFooting(cur, tgt);
     this.pose.skis = t.skis;
     this.pose.poles = t.poles;
     this.pose.board = t.board;
@@ -348,10 +356,21 @@ export class Avatar {
       drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
       rate = 40;
     } else if (mode === "ski") {
-      if (this.board) boardPose(t, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, slopePitch, time, 0.3, this.tuckAmt, p.speed);
-      else skiPose(t, -this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
+      if (this.board)
+        boardPose(
+          t,
+          this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid,
+          slopePitch,
+          time,
+          0.3,
+          this.tuckAmt,
+          p.speed,
+          this.across,
+          this.skid * BOARD_SKID_YAW,
+        );
+      else skiPose(t, -this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3, p.speed, this.across);
       if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
-      if (!p.grounded) airPose(t, p.airTime, time);
+      if (!p.grounded) airPose(t, p.airTime, time, p.vy);
       this.grabAmt += ((p.trick?.grabbing && !p.grounded ? 1 : 0) - this.grabAmt) * (1 - Math.exp(-14 * dt));
       if (this.grabAmt > 0.01) grabPose(t, this.grabAmt, p.trick?.grabKind ?? "mute");
       drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
@@ -446,9 +465,10 @@ export class Avatar {
         t.crouch = 0.85;
       }
     } else {
-      if (this.board && st.hasSkis) boardPose(t, 0, slopePitch, time, 0.5);
-      else skiPose(t, 0, 0, 0, slopePitch, time, 0.5);
+      if (this.board && st.hasSkis) boardPose(t, 0, slopePitch, time, 0.5, 0, undefined, this.across);
+      else skiPose(t, 0, 0, 0, slopePitch, time, 0.5, undefined, this.across);
       if (!st.hasSkis || this.gearOff) {
+        bootsOnly(t);
         t.skis = 0;
         t.poles = false;
         t.board = false;
@@ -503,12 +523,8 @@ export class Avatar {
     let rate = rateIn;
     if (mode === "ski" && this.absorbA > 0.02 && this.absorbT < 1) {
       const c = this.absorbA * Math.min(1, this.absorbT / 0.07) * Math.exp(-Math.max(0, this.absorbT - 0.07) * 5);
-      t.crouch += 0.16 * c;
-      t.kneeL += 0.55 * c;
-      t.kneeR += 0.55 * c;
-      t.hipL += 0.35 * c;
-      t.hipR += 0.35 * c;
-      t.torsoPitch += 0.3 * c;
+      t.crouch += 0.24 * c;
+      t.torsoPitch += 0.4 * c;
       t.shL += 0.35 * c;
       t.shR += 0.35 * c;
       rate = Math.max(rate, 26);
@@ -613,17 +629,20 @@ export function poleStroke(t: Pose, phase: number): void {
   t.crouch += 0.05 * push;
 }
 
-export function airPose(t: Pose, airTime: number, time: number): void {
+/** Legs stretch as the snow falls away, fold on the way up and reach for the landing on the way down. */
+export function airPose(t: Pose, airTime: number, time: number, vy = 0): void {
   const f = Math.min(1, airTime * 3);
-  t.shL += 0.35 * f;
-  t.shR += 0.35 * f;
-  t.armOutL += 0.3 * f;
-  t.armOutR += 0.3 * f;
-  t.hipL += 0.25 * f;
-  t.hipR += 0.25 * f;
-  t.kneeL += 0.35 * f;
-  t.kneeR += 0.35 * f;
-  t.crouch += 0.06 * f;
+  const fold = f * Math.min(1, Math.max(0, 0.75 + vy * 0.12));
+  t.rootY += 0.16 * fold;
+  t.crouch += 0.2 * fold - 0.05 * (f - fold);
+  t.torsoPitch += 0.16 * fold;
+  if (t.board) t.footRoll -= 0.16 * f;
+  else t.footPitch += 0.14 * f;
+  t.edge *= 1 - f;
+  t.shL += 0.2 * f;
+  t.shR += 0.2 * f;
+  t.armOutL += 0.42 * f;
+  t.armOutR += 0.42 * f;
   const big = Math.min(1, Math.max(0, airTime - 1.1) * 1.5);
   if (big > 0) {
     t.shL += Math.sin(time * 4.2) * 0.45 * big;
@@ -634,13 +653,12 @@ export function airPose(t: Pose, airTime: number, time: number): void {
 }
 
 export function grabPose(t: Pose, g: number, kind: GrabKind): void {
-  t.hipL += 0.9 * g;
-  t.hipR += 0.9 * g;
-  t.kneeL += 1.1 * g;
-  t.kneeR += 1.1 * g;
-  t.crouch += 0.1 * g;
+  t.crouch += (0.46 - t.crouch) * g;
+  t.rootY += (0.34 - t.rootY) * g;
   t.torsoPitch += 0.45 * g;
   t.headPitch -= 0.2 * g;
+  t.poleL += 0.6 * g;
+  t.poleR += 0.6 * g;
   if (kind === "mute") reachArm(t, g, true, 0.95, 0.35, 0.15);
   else if (kind === "japan") {
     reachArm(t, g, false, 1.05, -0.1, 0.25);

@@ -2,11 +2,12 @@
 //   npm run build && node tests/e2e/start-check.mjs
 // No debug address and no debug handles: position and money are read from the save the game itself writes.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
+import { pageFault } from "../helpers/builtPage.mjs";
 import { GPU_ARGS } from "./lib.mjs";
 
 const game = path.resolve(import.meta.dirname, "../..");
@@ -17,15 +18,9 @@ const WALK_MS = 40_000;
 const FRAME_GAP_MS = 250;
 const TRY_MS = 240_000;
 
-if (!existsSync(path.join(game, "dist/index.html"))) {
-  console.log("start-check: FAILED: no build in game/dist, run `npm run build` first");
-  process.exit(1);
-}
-
-// tools/auto-release.sh tells by this text which release the live page is
-const first = readFileSync(path.join(game, "dist/index.html"), "utf8").match(/(?<= (?:src|href)=")\/assets\/[^"]+\.js/g) ?? [];
-if (!first.some((file) => /Unreleased build|Version v\d/.test(readFileSync(path.join(game, "dist", file), "utf8")))) {
-  console.log("start-check: FAILED: no script that the page loads at once names the release (audioSettings.ts)");
+const fault = pageFault(path.join(game, "dist"));
+if (fault) {
+  console.log(`start-check: FAILED: ${fault}`);
   process.exit(1);
 }
 

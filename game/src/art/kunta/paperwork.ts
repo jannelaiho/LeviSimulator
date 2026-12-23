@@ -1,3 +1,4 @@
+import { freeAfterUpload } from "../../render/freeAfterUpload";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Pt } from "../../types";
@@ -76,6 +77,7 @@ function lettering(): THREE.CanvasTexture {
   const map = new THREE.CanvasTexture(cv);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
+  freeAfterUpload(map);
   return map;
 }
 

@@ -45,7 +45,9 @@ case "$*" in
     cat "$REVIEWS/${n%%/*}" 2>/dev/null || echo '[[]]' ;;
   'api --paginate --slurp repos/up/project/pulls/9/reviews' | 'api --paginate --slurp repos/up/project/pulls/9/files?per_page=100') echo '[[]]' ;;
   'api repos/up/project/pulls/9') jq -n '{base: {ref: (env.BASE // "main")}, head: {ref: "mine", sha: "abcdef1234567"}, html_url: "u"}' ;;
-  'api --paginate --slurp repos/up/project/issues/1/comments?per_page=100') printf '%s\n' "${COMMENTS:-[[]]}" ;;
+  'api --paginate --slurp repos/up/project/issues/'[123]'/comments?per_page=100')
+    n=${4#*issues/}
+    cat "$REVIEWS/comments-${n%%/*}" 2>/dev/null || printf '%s\n' "${COMMENTS:-[[]]}" ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
@@ -221,6 +223,98 @@ clash notes.md list.ts
 git push -q -f "$hub" "$(git --git-dir="$hub" rev-parse refs/pull/1/head):refs/heads/main"
 order 3 'this branch conflicts with main in:'
 
+# One that waits itself holds nobody up: 2 waits for 1, and 3 for 2. Mine conflicts with 2 alone, then 3 alone, then with 1 and 2.
+git checkout -q --detach "$base"
+seq -f 'line%g.' 20 >chain.ts
+git add -A && git commit -q -m chain
+base=$(git rev-parse HEAD)
+git push -q -f "$hub" HEAD:refs/heads/main
+pull 1 's/line2\./ONE/' chain.ts
+pull 2 's/line2\./TWO/; s/line8\./TWO/' chain.ts
+pull 3 's/line8\./THREE/; s/line14\./THREE/' chain.ts
+chain() {
+  git checkout -q -B mine "$base"
+  sed -i.bak "$1" chain.ts && rm chain.ts.bak
+  git commit -q -am mine
+}
+reviews 1 08:00 'no blocking findings'
+reviews 2 09:00 'no blocking findings'
+reviews 3 10:00 'no blocking findings'
+passes_2='pull/2 was reviewed first and conflicts with this one, but it waits itself for https://github.com/up/project/pull/1, so it stops no test run'
+chain 's/line8\./MINE/'
+order 3 'pull/3 goes first'
+grep -Fq "$passes_2" "$tmp/output"
+rm "$REVIEWS/3"
+order 0 "$passes_2"
+grep -Fxq '  chain.ts' "$tmp/output"
+! grep -Fq 'goes first' "$tmp/output" || exit 1
+reviews 9 09:30 'no blocking findings'
+order 0 "$passes_2"
+reviews 9 08:30 'no blocking findings'
+order 0 ''
+rm "$REVIEWS/9"
+
+# Two that block each other keep the review order, whichever was opened first.
+reviews 1 09:30 'no blocking findings'
+order 3 'pull/2 goes first'
+reviews 1 08:00 'no blocking findings'
+
+# The first of the chain counts by the usual rules: reviewed clean, no draft that stands still, no conflict with main.
+reviews 1 08:00 'blocking findings'
+order 3 'pull/2 goes first'
+reviews 1 08:00 'no blocking findings'
+DRAFT=1 MERGE_ORDER_DRAFT_SECONDS=0 COMMENTS=$(record OWNER) order 0 "$passes_2"
+record OWNER >"$REVIEWS/comments-2"
+DRAFT=1 MERGE_ORDER_DRAFT_SECONDS=0 order 3 'pull/2 goes first'
+rm "$REVIEWS/comments-2"
+git checkout -q --detach "$base"
+sed -i.bak 's/line2\./MAIN/' chain.ts && rm chain.ts.bak
+git commit -q -am main
+blocked_main=$(git rev-parse HEAD)
+pull 2 's/line3\./TWO/; s/line8\./TWO/' chain.ts
+pull 1 's/line2\./ONE/' chain.ts
+git checkout -q mine
+order 0 "$passes_2"
+git push -q "$hub" "$blocked_main:refs/heads/main"
+order 0 ''
+git push -q -f "$hub" "$base:refs/heads/main"
+pull 2 's/line2\./TWO/; s/line8\./TWO/' chain.ts
+git checkout -q mine
+
+# A test:pr record for its head, by commit or by patch, means it can merge at any moment, so it goes first after all.
+head_2=$(git --git-dir="$hub" rev-parse refs/pull/2/head)
+patch_2=$(git diff --binary "$base" "$head_2" | git patch-id --verbatim | cut -d' ' -f1)
+tested() { jq -n --arg by "${BY:-OWNER}" --arg sha "$1" --arg patch "$2" '[[{author_association: $by, body: "<!-- test:pr record -->\r\nx\n\n- Tested: `\($sha)`\r\n- Patch: `\($patch)`\n- T0: x"}]]'; }
+tested "$head_2" other >"$REVIEWS/comments-2"
+order 3 'pull/2 goes first'
+tested other "$patch_2" >"$REVIEWS/comments-2"
+order 3 'pull/2 goes first'
+tested other other >"$REVIEWS/comments-2"
+order 0 "$passes_2"
+BY=NONE tested "$head_2" "$patch_2" >"$REVIEWS/comments-2"
+order 0 "$passes_2"
+{ tested "$head_2" "$patch_2"; tested other other; } | jq -s '[add | add]' >"$REVIEWS/comments-2"
+order 0 "$passes_2"
+rm "$REVIEWS/comments-2"
+
+# When it cannot be told whether the first one waits, it goes first.
+for call in pulls/1/reviews issues/2/comments; do
+  DOWN_AT=$call order 3 'pull/2 goes first'
+  grep -Fq 'could not tell whether the ones below wait for another pull request themselves' "$tmp/output"
+done
+
+# 3 goes before mine because 2, which would hold it up, waits for 1 itself; 1 goes first when mine conflicts with it too.
+reviews 3 10:00 'no blocking findings'
+chain 's/line14\./MINE/'
+order 3 'pull/3 goes first'
+reviews 1 08:00 'blocking findings'
+order 0 'pull/3 was reviewed first and conflicts with this one, but it waits itself for https://github.com/up/project/pull/2,'
+reviews 1 08:00 'no blocking findings'
+rm "$REVIEWS/3"
+chain 's/line2\./MINE/'
+order 3 'pull/1 goes first'
+grep -Fq "$passes_2" "$tmp/output"
+
 # A run stopped by a signal removes its refs too.
 real_git=$(command -v git)
 cat >"$tmp/bin/git" <<MOCK
@@ -236,4 +330,4 @@ done
 rm "$tmp/bin/git"
 hash -r
 
-echo 'PASS merge-order names the conflicting pull requests that were reviewed clean first, those that can merge, and only warns of a draft that stands still'
+echo 'PASS merge-order names the conflicting pull requests that were reviewed clean first, those that can merge, and only warns of a draft that stands still and of one that waits itself'

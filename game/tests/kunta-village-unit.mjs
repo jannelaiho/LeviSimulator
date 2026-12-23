@@ -11,9 +11,10 @@ export { feetDrop, flightDrop, lyingAt, roofDrop } from "./src/world/drawnRoofs.
 export { lootSpots } from "./src/loot/spots.ts";
 export { takeSpot } from "./src/world/takenSpots.ts";
 export { Builder } from "./src/world/roofs.ts";
+export { INKS } from "./src/art/kunta/inks.ts";
 export { artVillage } from "./src/world/artVillage.ts";
 export { flattenBuilding } from "./src/art/kunta/buildings.ts";
-export { venueBoard, villageExtras } from "./src/art/kunta/paperwork.ts";
+export { signPaint, villageExtras } from "./src/art/kunta/paperwork.ts";
 `,
   "./tests/helpers/kuntaRoofs.ts",
 );
@@ -77,26 +78,9 @@ const ok = (c, m) => {
 }
 
 {
-  let width = 0;
-  const drawn = [];
-  const real = document.createElement;
-  document.createElement = (n) => {
-    const cv = real(n);
-    cv.getContext = () =>
-      new Proxy(
-        {},
-        { get: (_, k) => (k === "fillText" ? (t) => drawn.push(t) : k === "measureText" ? (t) => ({ width: t.length * 30 }) : () => {}), set: () => true },
-      );
-    return cv;
-  };
-  const lines = (name) => {
-    drawn.length = 0;
-    width = M.venueBoard({ name, kind: "hotel" }).width;
-    return drawn.join("|");
-  };
-  ok(lines("Bistro") === "Bistro", "a short venue name takes one line");
-  ok(lines("Rinneravintola Pitkänimi Siwakka") === "Rinneravintola|Pitkänimi Siwakka" && width < 700, "a long one breaks at the space nearest the middle");
-  document.createElement = real;
+  const { colors, kelo, tray, tin, flat } = M.signPaint();
+  const inks = new Set(Object.values(M.INKS));
+  ok(flat && [kelo, tray, tin, ...Object.values(colors)].every((c) => inks.has(c)), "the venue signs are printed flat, in the strip's own inks");
 }
 
 const w = buildWorld(M);

@@ -53,6 +53,7 @@ export const installBrowserStubs = ({ noisyPixels = false, storage = { getItem: 
   globalThis.localStorage = storage;
   globalThis.matchMedia = () => ({ matches: false });
   globalThis.Image = class {};
+  globalThis.Path2D = class {};
 };
 
 export const installStorageStub = () => {

@@ -30,6 +30,8 @@ export interface Actor extends Body {
   lx?: number;
   lz?: number;
   gsp?: number;
+  /** how far the vehicle under a rider points up the slope */
+  pitch?: number;
   /** where the torch burns, from the feet */
   flame?: { x: number; y: number; z: number };
 }
@@ -169,6 +171,7 @@ function actPose(pose: Pose, a: Actor, t: number, gsp: number): void {
       break;
     case "ride":
       seatedPose(pose, t, a.seed, false);
+      pose.rootPitch = a.pitch ?? 0;
       pose.crouch = 0.14;
       pose.torsoPitch = 0.28;
       pose.shL = pose.shR = 1.15;

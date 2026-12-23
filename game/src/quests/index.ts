@@ -8,7 +8,7 @@ import type { NpcSystem } from "../npc";
 import type { World } from "../types";
 import type { EventSystem } from "../events";
 import { Actors, type Act, type Actor } from "../events/actors";
-import { eventMarkers } from "../events/markers";
+import { type EvMarker, eventMarkers } from "../events/markers";
 import { doorFront } from "../events/places";
 import { livePos, STAR_AWAY } from "../events/rules";
 import { audio } from "../audio";
@@ -127,9 +127,11 @@ interface GiverSpot {
   mark: string;
   rx: number;
   rz: number;
+  marker: EvMarker;
 }
 
 const MAX_SOLO = 3;
+const OFFERS_S = 0.25;
 export const TALK_R = 3.2;
 const GIVER_ROOM = 2;
 const TAU = Math.PI * 2;
@@ -359,7 +361,18 @@ export class QuestSystem {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex("!"), depthTest: false, depthWrite: false, transparent: true, fog: false }));
       sprite.renderOrder = 49;
       this.group.add(sprite);
-      this.givers.push({ id, x: s.x, z: s.z, yaw: s.yaw, actor: null, sprite, mark: "!", rx: s.x, rz: s.z });
+      this.givers.push({
+        id,
+        x: s.x,
+        z: s.z,
+        yaw: s.yaw,
+        actor: null,
+        sprite,
+        mark: "!",
+        rx: s.x,
+        rz: s.z,
+        marker: { x: s.x, z: s.z, icon: "❗", label: GIVERS[id].label, active: false, kind: "quest" },
+      });
     }
     this.group.add(this.rudolf.group);
     this.boot = makeBoot();
@@ -429,7 +442,7 @@ export class QuestSystem {
       label: (s) => this.label(s),
       at: (s) => {
         const g = this.coop.passTarget(s) ? null : this.nearGiver(s);
-        return g && this.giverNow(g.id, s);
+        return g && this.giverNow(g, s);
       },
       run: (s) => this.interact(s),
     });
@@ -452,13 +465,20 @@ export class QuestSystem {
   }
 
   private giverHome(id: GiverId): Pt2 {
-    const g = this.givers.find((q) => q.id === id)!;
+    const g = this.spotOf(id);
     return { x: g.x, z: g.z };
   }
 
-  private giverNow(id: GiverId, s: SimState): Pt2 {
-    const r = questsOf(s).active.find((q) => QUEST_BY_ID.get(q.id)?.escort && QUEST_BY_ID.get(q.id)?.giver === id);
-    return r ? { x: r.x, z: r.z } : this.giverHome(id);
+  private spotOf(id: GiverId): GiverSpot {
+    return this.givers.find((q) => q.id === id)!;
+  }
+
+  private giverNow(g: GiverSpot, s: SimState): Readonly<Pt2> {
+    for (const r of questsOf(s).active) {
+      const def = QUEST_BY_ID.get(r.id);
+      if (def?.escort && def.giver === g.id) return r;
+    }
+    return g;
   }
 
   private sayAt(x: number, z: number, text: string, who?: string): void {
@@ -628,12 +648,12 @@ export class QuestSystem {
     for (const g of this.givers) {
       const ready = !!this.turnInReady(s, g.id);
       if (!ready && !QUESTS.some((d) => d.giver === g.id && !d.coop && this.offered(s, d))) continue;
-      const at = this.giverNow(g.id, s);
+      const at = this.giverNow(g, s);
       const d = d2(at.x, at.z, p.x, p.z) - (ready ? 1e12 : 0);
       if (!best || d < best.d) best = { g, ready, d };
     }
     if (!best) return null;
-    const at = this.giverNow(best.g.id, s);
+    const at = this.giverNow(best.g, s);
     return { id: `quest:${best.g.id}`, name: GIVERS[best.g.id].name, x: at.x, z: at.z, reach: TALK_R, ready: best.ready };
   }
 
@@ -643,7 +663,7 @@ export class QuestSystem {
     let best: GiverSpot | null = null,
       bd = TALK_R;
     for (const g of this.givers) {
-      const at = this.giverNow(g.id, s);
+      const at = this.giverNow(g, s);
       const d = d2(at.x, at.z, p.x, p.z);
       if (d < bd) {
         bd = d;
@@ -693,7 +713,7 @@ export class QuestSystem {
     if (r) {
       const def = QUEST_BY_ID.get(r.id)!;
       const line = def.onTurnIn?.(r, this.ctx) ?? "";
-      const at = this.giverNow(g.id, s);
+      const at = this.giverNow(g, s);
       if (line) this.sayAt(at.x, at.z, line, GIVERS[g.id].name);
       this.complete(s, r, def);
       return true;
@@ -880,7 +900,7 @@ export class QuestSystem {
     c.s = s;
     const from = s.player;
     const near = (id: GiverId): number => {
-      const at = this.giverNow(id, s);
+      const at = this.giverNow(this.spotOf(id), s);
       return Math.round(d2(at.x, at.z, from.x, from.z) / 10) * 10;
     };
     const active: ActiveRow[] = [];
@@ -910,7 +930,7 @@ export class QuestSystem {
     const offers: OfferRow[] = [];
     for (const def of QUESTS) {
       if (def.coop || !this.offered(s, def)) continue;
-      const at = this.giverNow(def.giver, s);
+      const at = this.giverNow(this.spotOf(def.giver), s);
       offers.push({
         id: def.id,
         title: def.title,
@@ -1028,19 +1048,32 @@ export class QuestSystem {
     );
   }
 
+  private offers: { t: number; of: SimState | null; quests: number; list: GiverSpot[] } = { t: 0, of: null, quests: 0, list: [] };
+  private nearestOffers(dt: number, s: SimState): GiverSpot[] {
+    const o = this.offers;
+    const p = s.player;
+    const quests = questsOf(s).active.length;
+    o.t += dt;
+    if (o.t < OFFERS_S && o.of === s && o.quests === quests) return o.list;
+    o.t = 0;
+    o.of = s;
+    o.quests = quests;
+    o.list = this.givers
+      .filter((g) => QUESTS.some((d) => d.giver === g.id && !d.coop && this.offered(s, d)))
+      .sort((a, b) => d2(p.x, p.z, a.rx, a.rz) - d2(p.x, p.z, b.rx, b.rz))
+      .slice(0, NEAREST_OFFERS);
+    return o.list;
+  }
+
   private updateGivers(dt: number, s: SimState, camera: THREE.Camera, hidden: boolean): void {
     const cam = this.camPos;
     const w = this.o.world;
     const indoors = !!s.interior;
     const p = s.player;
     const mine = this.coop.mine();
-    const offers = this.givers
-      .filter((g) => QUESTS.some((d) => d.giver === g.id && !d.coop && this.offered(s, d)))
-      .sort((a, b) => d2(p.x, p.z, a.rx, a.rz) - d2(p.x, p.z, b.rx, b.rz))
-      .slice(0, NEAREST_OFFERS)
-      .map((g) => g.id);
+    const offers = this.nearestOffers(dt, s);
     for (const g of this.givers) {
-      const at = this.giverNow(g.id, s);
+      const at = this.giverNow(g, s);
       const moving = d2(at.x, at.z, g.rx, g.rz);
       const spd = dt > 0 ? moving / dt : 0;
       const mx = at.x - g.rx,
@@ -1066,7 +1099,7 @@ export class QuestSystem {
       let mark = "";
       if (this.turnInReady(s, g.id)) mark = "?";
       else if (this.coop.joinable(g.id).length) mark = "👥";
-      else if (offers.includes(g.id)) mark = "!";
+      else if (offers.includes(g)) mark = "!";
       const mkm = markerMode();
       const ga = mkm === "all" ? 1 : mkm === "off" ? 0 : fadeBand(dc, MARK.giverNear, MARK.giverFar);
       const show = !!mark && !indoors && !hidden && !this.quiet && !markerCtx.hide && dc < 300 && ga > 0.01;
@@ -1090,15 +1123,14 @@ export class QuestSystem {
           if (this.plates.some((r) => x > r.left - 12 && x < r.right + 12 && y > r.top - 12 && y < r.bottom + 12)) g.sprite.visible = false;
         }
       }
-      if (mark && !hidden)
-        eventMarkers.push({
-          x: g.rx,
-          z: g.rz,
-          icon: mark === "?" ? "❔" : mark === "👥" ? "👥" : "❗",
-          label: GIVERS[g.id].label,
-          active: mark !== "!",
-          kind: "quest",
-        });
+      if (mark && !hidden) {
+        const m = g.marker;
+        m.x = g.rx;
+        m.z = g.rz;
+        m.icon = mark === "?" ? "❔" : mark === "👥" ? "👥" : "❗";
+        m.active = mark !== "!";
+        eventMarkers.push(m);
+      }
     }
   }
 

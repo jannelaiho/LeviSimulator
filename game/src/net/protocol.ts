@@ -182,6 +182,8 @@ export const FX_TALK = 4096;
 export const FX_AUDIENCE = 8192;
 /** the server takes the list of players an invite to everyone leaves out; an older one strikes it, so a client sends the list only after the server announced this bit */
 export const FX_INVITE_EXCEPT = 16384;
+/** the server takes the pick-up and put-down hand moves; an older one strikes them, so a client sends them only after the server announced this bit */
+export const FX_BEND = 32768;
 export const SERVER_FX =
   FX_LOOT |
   FX_DROPS |
@@ -197,7 +199,8 @@ export const SERVER_FX =
   FX_HUNTERS |
   FX_TALK |
   FX_AUDIENCE |
-  FX_INVITE_EXCEPT;
+  FX_INVITE_EXCEPT |
+  FX_BEND;
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;

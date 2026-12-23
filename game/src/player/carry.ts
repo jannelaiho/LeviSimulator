@@ -5,11 +5,13 @@ import { lyingAt } from "../world/drawnRoofs";
 import { FARM, MOUTH, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../npc/skeleton";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { audio } from "../audio";
+import { cueBend } from "../hands/cue";
 import { drinkModel, skiModel } from "./propModels";
 import type { World } from "../types";
 
 const EXHALE = CHARACTER_BODY_ENABLED ? MOUTH : new THREE.Vector3(0, 0.12, -0.14);
 const DRAG_T = 1.6;
+const BY_HAND_M = 2.5;
 
 const _e = new THREE.Euler();
 const _t = new THREE.Matrix4();
@@ -43,6 +45,7 @@ interface Puff {
 export class CarryView {
   readonly group = new THREE.Group();
   private items = new Map<number, THREE.Object3D>();
+  private readonly late: { o: THREE.Object3D; t: number; stays: boolean }[] = [];
   private cig = new THREE.Group();
   private tip: THREE.Mesh;
   private flyer: THREE.Group;
@@ -108,6 +111,7 @@ export class CarryView {
       this.silentGround = true;
     }
     this.sounds(s);
+    this.stepLate(dt);
     this.syncGround(s);
     this.updateFly(s, dt);
 
@@ -220,16 +224,25 @@ export class CarryView {
   private syncGround(s: SimState): void {
     const list = s.carry?.ground ?? [];
     const key = list.map((g) => `${g.id}:${g.sips ?? ""}`).join(",");
-    if (key === this.seen.ground) return;
+    if (key === this.seen.ground) {
+      this.silentGround = false;
+      return;
+    }
     const had = new Set(this.items.keys());
+    const lifted = this.silentGround ? null : this.liftedNow(s);
+    const liftS = lifted ? cueBend("pickup", lifted.item, lifted.o.position, true) : 0;
     if (!this.silentGround) {
       const now = new Set(list.map((g) => g.id));
       for (const g of list) if (!had.has(g.id) && g.kind === "skis") audio.play("clatter", null, { gain: 0.6 });
-      for (const id of had) if (!now.has(id)) audio.play("clack", null, { gain: 0.7 });
+      for (const id of had) if (!now.has(id)) audio.play("clack", null, { gain: 0.7, delay: liftS });
     }
     this.seen.ground = key;
+    const settled = this.silentGround;
     this.silentGround = false;
-    for (const [, o] of this.items) this.group.remove(o);
+    for (const [, o] of this.items) {
+      if (liftS > 0 && o === lifted?.o) this.late.push({ o, t: liftS, stays: false });
+      else this.group.remove(o);
+    }
     this.items.clear();
     for (const g of list) {
       const o = g.kind === "skis" ? this.skiMesh(g) : this.drinkMesh(g.item ?? "beer", g.sips ?? 0, g.total ?? 4);
@@ -244,8 +257,44 @@ export class CarryView {
         o.position.y += 0.035;
       }
       o.visible = !(this.flyT >= 0 && this.flyId === g.id);
+      if (g.kind === "drink") o.userData.drink = g.item ?? "beer";
+      if (!settled && !had.has(g.id) && this.putByHand(s, g)) {
+        const t = cueBend("putdown", g.item ?? "beer", g, true);
+        if (t > 0) {
+          o.visible = false;
+          this.late.push({ o, t, stays: true });
+        }
+      }
       this.items.set(g.id, o);
       this.group.add(o);
+    }
+  }
+
+  private near(s: SimState, x: number, z: number): boolean {
+    return Math.hypot(x - s.player.x, z - s.player.z) < BY_HAND_M;
+  }
+
+  private putByHand(s: SimState, g: GroundItem): boolean {
+    return g.kind === "drink" && s.carry?.fly?.id !== g.id && this.near(s, g.x, g.z);
+  }
+
+  /** The drink that left the ground for the player's hand. */
+  private liftedNow(s: SimState): { o: THREE.Object3D; item: string } | null {
+    const c = s.carry;
+    if (!c?.hand) return null;
+    for (const [id, o] of this.items)
+      if (o.userData.drink === c.hand.item && !c.ground.some((g) => g.id === id) && this.near(s, o.position.x, o.position.z)) return { o, item: c.hand.item };
+    return null;
+  }
+
+  private stepLate(dt: number): void {
+    for (let i = this.late.length - 1; i >= 0; i--) {
+      const l = this.late[i];
+      l.t -= dt;
+      if (l.t > 0) continue;
+      if (l.stays) l.o.visible = true;
+      else this.group.remove(l.o);
+      this.late.splice(i, 1);
     }
   }
 

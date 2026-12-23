@@ -2,11 +2,12 @@ import { isInt } from "../net/checks.ts";
 
 export const HANDS_QID = "hands";
 
-export const ACT = { give: 1, take: 2, eat: 3, drink: 4, light: 5 } as const;
+export const ACT = { give: 1, take: 2, eat: 3, drink: 4, light: 5, pickup: 6, putdown: 7 } as const;
 export type ActKind = keyof typeof ACT;
-export const ACT_MAX = 5;
-export const actName = (code: number): ActKind | null =>
-  code === 1 ? "give" : code === 2 ? "take" : code === 3 ? "eat" : code === 4 ? "drink" : code === 5 ? "light" : null;
+export const ACT_MAX = 7;
+const ACT_NAMES = Object.keys(ACT) as ActKind[];
+export const actName = (code: number): ActKind | null => ACT_NAMES[code - 1] ?? null;
+export const bends = (kind: string): boolean => kind === "pickup" || kind === "putdown";
 
 export const VESSEL = {
   none: 0,
@@ -41,6 +42,7 @@ type St = readonly unknown[] | null;
 export function validHands(op: string, d: readonly unknown[], s: St): boolean {
   if (op !== "pass" || d.length !== 4 || !s || !MODES_OK.has(s[4] as number)) return false;
   if (!isInt(d[0], 1, ACT_MAX) || !isInt(d[1], 0, VESSEL_MAX) || !isInt(d[2], -1, 4095) || !isInt(d[3], 0, HAND_POCKET)) return false;
+  if (d[0] === ACT.pickup || d[0] === ACT.putdown) return s[4] === 0 && d[3] === 0 && (d[1] === VESSEL.none || d[1] === VESSEL.glass);
   if (d[0] === ACT.light) return d[1] === VESSEL.rocket && d[2] === -1 && d[3] === 0 && ((s[4] as number) === 0 || (s[4] as number) === 1);
   return true;
 }

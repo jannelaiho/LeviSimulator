@@ -43,6 +43,7 @@ export const CIGS_PER_PACK = 10;
 const SIP_T = 1.3;
 const DRAG_T = 1.6;
 export const REACH = 2.2;
+const PUT_M = 0.58;
 export const REACH_UP = 2;
 const ON_TOP = 0.05;
 
@@ -344,7 +345,7 @@ function drop(s: SimState, put = false): void {
       toast(s, h.sips ? `You leave your ${drinkName(h.item)} on a table.` : "You leave the empty glass on a table.");
       return;
     }
-    addGround(s, { kind: "drink", x: p.x + fx * 0.8, y: p.y, z: p.z + fz * 0.8, yaw: p.yaw, item: h.item, sips: h.sips, total: h.total });
+    addGround(s, { kind: "drink", x: p.x + fx * PUT_M, y: p.y, z: p.z + fz * PUT_M, yaw: p.yaw, item: h.item, sips: h.sips, total: h.total });
     toast(s, h.sips ? `You plant your ${drinkName(h.item)} in the snow.` : "You put the empty glass on a snowbank.");
     return;
   }

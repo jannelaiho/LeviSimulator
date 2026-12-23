@@ -11,6 +11,7 @@ import type { Wheels, EquipSlot } from "../player/wheels";
 import type { SwingKind } from "../sim/brawl";
 import { WEAPONS, isGun, isWeaponId, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons";
 import { weaponModel, restAt } from "../player/weaponView";
+import { cueBend } from "../hands/cue";
 import { throwVelocity } from "../player/throwArc";
 import { registerAction, PRIORITY } from "../player/actions";
 import { buttSlide } from "../player/builtinActions";
@@ -70,6 +71,7 @@ type Target = { k: "spot"; sp: LootSpot; st: Stocked } | { k: "drop"; d: Drop };
 const SCATTER = ["AAH!", "Mitä?!", "Gunshots?!", "Not again!", "PERKELE!", "Was that a bear?!"];
 const V = new THREE.Vector3();
 const DROPS_EACH = 20;
+const BEND_BELOW_M = 0.45;
 const dropId = (d: Drop) => `d${d.who}:${d.gid}`;
 
 interface LampFx {
@@ -81,6 +83,7 @@ export class LootGlue {
   private spots: LootSpot[] | null = null;
   private group = new THREE.Group();
   private shown = new Map<string, Shown>();
+  private readonly lifting: { sh: Shown; t: number }[] = [];
   private drops: Drop[] = [];
   private dropSeq = 1;
   private scanT = 0;
@@ -210,10 +213,35 @@ export class LootGlue {
   private hide(id: string): void {
     const sh = this.shown.get(id);
     if (!sh) return;
+    this.shown.delete(id);
+    this.clear(sh);
+  }
+
+  private clear(sh: Shown): void {
     this.group.remove(sh.obj, sh.spark);
     disposeLootGeometries(sh.obj);
     sh.spark.material.dispose();
+  }
+
+  /** The player bends down for it, and it comes along when the hand is there. */
+  private lift(id: string, item: string, at: { x: number; y: number; z: number }): void {
+    const sh = this.shown.get(id);
+    const low = at.y - this.o.getState().player.y < BEND_BELOW_M;
+    const t = sh && low ? cueBend("pickup", item, at) : 0;
+    if (!sh || !t) return;
     this.shown.delete(id);
+    sh.spark.visible = false;
+    this.lifting.push({ sh, t });
+  }
+
+  private stepLifting(dt: number): void {
+    for (let i = this.lifting.length - 1; i >= 0; i--) {
+      const l = this.lifting[i];
+      l.t -= dt;
+      if (l.t > 0) continue;
+      this.clear(l.sh);
+      this.lifting.splice(i, 1);
+    }
   }
 
   private scan(s: SimState): void {
@@ -355,6 +383,9 @@ export class LootGlue {
       this.cmd({ a: "pocket", id: kind, owner, ...(t.k === "drop" && kind !== "wallet" ? { left: owner } : {}) });
       audio.play("click", null, { gain: 0.6 });
     }
+    if (t.k === "spot") this.lift(`s${t.sp.i}`, kind, t.sp);
+    else this.lift(dropId(t.d), kind, t.d);
+    this.scanT = Math.max(this.scanT, 0.1);
     if (t.k === "spot") {
       this.cmd({ a: "taken", key: this.key(), idx: [t.sp.i] });
       this.relay.mark(this.day, this.room, [t.sp.i]);
@@ -594,6 +625,7 @@ export class LootGlue {
     this.syncGround(s);
     this.relay.flush(this.day, this.room);
     if (this.drops.length && this.drops.some((d) => this.time - d.t > DROP_LIFE)) this.drops = this.drops.filter((d) => this.time - d.t <= DROP_LIFE);
+    this.stepLifting(step);
     this.scanT -= dt;
     if (this.scanT <= 0) {
       this.scanT = 0.5;

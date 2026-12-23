@@ -1,5 +1,6 @@
 import { defineFeature } from "../features/context";
 import { remoteHands } from "../net/remotes";
+import { FX_BEND } from "../net/protocol";
 import { GIVE_QID } from "../social/give";
 import type { SimState } from "../sim";
 import { handCue } from "./cue";
@@ -44,10 +45,12 @@ export default defineFeature("hands", {
       },
       roomAnim: () => interiors.playerAnim,
       send: (data) => net.sendQuest("pass", HANDS_QID, data),
+      sendsBends: () => !!(net.serverFx & FX_BEND),
     });
     const remote = new RemoteHands();
 
     handCue.fn = (c) => local.cue(c);
+    av.reaching = () => local.reaching;
     av.hands = (t, mode, yaw, busy) => {
       const p = ctx.state().player;
       return local.pose(t, yaw, busy, mode === "walk" && !p.bench && Math.abs(p.speed) < 0.4);
@@ -119,6 +122,7 @@ export default defineFeature("hands", {
       stopGive();
       handCue.fn = null;
       av.hands = null;
+      av.reaching = () => false;
       interiors.playerHand = null;
       remoteHands.pose = null;
     });

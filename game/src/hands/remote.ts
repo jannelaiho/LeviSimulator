@@ -1,7 +1,7 @@
 import type { Pose } from "../npc/rig";
 import type { RemoteHandGate } from "../net/remotes";
 import { handPose, type HandFrame } from "./pose";
-import { ActQueue, canPlay, newAct, type Act } from "./timing";
+import { ActQueue, actPace, canPlay, newAct, type Act } from "./timing";
 import { VESSEL, type HandMsg, type Vessel } from "./proto";
 
 interface Entry {
@@ -44,7 +44,7 @@ export class RemoteHands {
     const now = performance.now() / 1000;
     const dt = Math.min(STALE_S, now - e.last);
     e.last = now;
-    e.q.step(dt, canPlay(g));
+    e.q.step(dt * actPace(e.q.cur, g.speed), canPlay(g));
     const a = e.q.cur;
     if (!a) return null;
     a.side = a.vessel === VESSEL.glass ? 1 : g.armed || g.cup ? -1 : 1;

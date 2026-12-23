@@ -7,7 +7,12 @@ const out = await build({
       `export * from "./src/hands/proto.ts";`,
       `export { handPose, clearHeld } from "./src/hands/pose.ts";`,
       `export { startNpcHand, stepNpcHands, npcHandPose, npcHandCount } from "./src/hands/npcActs.ts";`,
-      `export { validQuest } from "./src/net/protocol.ts";`,
+      `export { validQuest, SERVER_FX, FX_BEND } from "./src/net/protocol.ts";`,
+      `export { LocalHands } from "./src/hands/local.ts";`,
+      `export { cueBend, handCue } from "./src/hands/cue.ts";`,
+      `export { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "./src/npc/skeleton.ts";`,
+      `export { newPose } from "./src/npc/rig.ts";`,
+      `export { Vector3 } from "three";`,
       `export { ITEMS } from "./src/sim/items.ts";`,
       `export { POCKET } from "./src/loot/defs.ts";`,
       `export { GiveNet } from "./src/social/give.ts";`,
@@ -374,12 +379,71 @@ ok(
     !validHands("pass", [1.5, 1, 0, 0], walk),
   "new server: malformed ones refused",
 );
+{
+  const down = handsToWire({ act: "putdown", vessel: VESSEL.glass, face: 1, pocket: false });
+  const up = handsToWire({ act: "pickup", vessel: VESSEL.none, face: 1, pocket: false });
+  ok(validHands("pass", down, walk) && validHands("pass", up, walk) && handsFromWire("pass", down).act === "putdown", "picking up and putting down round trip");
+  ok(
+    !validHands("pass", down, inside) && !validHands("pass", [6, VESSEL.rocket, 0, 0], walk) && !validHands("pass", [7, 1, 0, 1], walk),
+    "and only on foot, with a glass or nothing",
+  );
+  ok(M.SERVER_FX & M.FX_BEND, "the server announces that it takes them");
+}
+{
+  const cues = [];
+  const player = { mode: "walk", bench: null, speed: 0, grounded: true, x: 0, z: 0, yaw: 0 };
+  let known = false;
+  const local = new M.LocalHands({
+    getState: () => ({ player, carry: null, interior: null }),
+    bodies: () => [],
+    rightHand: (o) => Object.assign(o, { cup: false, weapon: false }),
+    fight: (o) => Object.assign(o, { swing: false, down: false }),
+    roomAnim: () => "",
+    send: (d) => cues.push(d),
+    sendsBends: () => known,
+  });
+  M.handCue.fn = (c) => local.cue(c);
+  const at = { x: 0, z: -0.6 };
+  ok(M.cueBend("pickup", "beer", at, true) === M.BEND_GRIP_S && cues.length === 0, "an older server is not sent a move it would strike");
+  known = true;
+  local.q.clear();
+  M.cueBend("putdown", "beer", at, true);
+  ok(cues.length === 1 && cues[0][0] === ACT.putdown, "a newer one is");
+  local.q.clear();
+  player.speed = 3;
+  ok(M.cueBend("pickup", "beer", at) === 0 && !local.q.cur, "nobody bends down at a walk");
+  player.speed = 0;
+  player.mode = "ski";
+  ok(M.cueBend("pickup", "beer", at) === 0, "nor on skis");
+  M.handCue.fn = null;
+}
+{
+  const hand = new M.Vector3();
+  const body = M.newBodyFrame();
+  const arm = M.newArmFrame();
+  for (const side of [1, -1]) {
+    const reach = (t) => {
+      const a = newAct("pickup", VESSEL.glass);
+      a.t = t;
+      a.side = side;
+      const p = M.newPose();
+      handPose(p, a, { yaw: 0, turn: true });
+      M.placeFigure(body, 0, 0, 0, 0, p, null);
+      M.placeArm(arm, body.torso, p, side < 0, 1);
+      return { y: hand.set(0, -M.FARM, 0).applyMatrix4(arm.fore).y, z: hand.z, held: p.held };
+    };
+    const low = reach(M.BEND_GRIP_S);
+    ok(low.y > 0.05 && low.y < 0.25 && low.z < -0.3, `the ${side < 0 ? "left" : "right"} hand reaches the ground in front (${low.y.toFixed(2)} m up)`);
+    ok(reach(0.2).held === 0 && low.held === VESSEL.glass, "and the glass is in it only from there on");
+    ok(Math.abs(reach(0).y - reach(M.BEND_S).y) < 0.02, "starts and ends upright");
+  }
+}
 // new client -> old server: the generic quest check alone relays it unchanged
 const vq = validQuest("pass", HANDS_QID, w);
 ok(!!vq && vq.qid === HANDS_QID && JSON.stringify(vq.data) === JSON.stringify(w), "old server: relays it as a plain quest message");
 // old server relays junk too: the new client drops what it cannot read
 ok(
-  handsFromWire("pass", [7, 1, 0, 0]) === null && handsFromWire("pass", [1, 40, 0, 0]) === null && handsFromWire("open", w) === null,
+  handsFromWire("pass", [8, 1, 0, 0]) === null && handsFromWire("pass", [1, 40, 0, 0]) === null && handsFromWire("open", w) === null,
   "new client: ignores what it does not know",
 );
 // old client <- new client: an unknown quest id falls through its handlers (the give relay ignores it, nothing else reads it)

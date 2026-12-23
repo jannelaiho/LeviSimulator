@@ -3,8 +3,8 @@ import type { Body } from "../npc/common";
 import type { Pose } from "../npc/rig";
 import { HAND_RING } from "../sim/carry";
 import { handPose, type HandFrame } from "./pose";
-import { ActQueue, canPlay, newAct, roomBusy, roomSide, vesselOf, type Act, type GateIn } from "./timing";
-import { VESSEL, handsToWire, type Vessel } from "./proto";
+import { ActQueue, actPace, BEND_GRIP_S, BEND_SPEED_MAX, canPlay, newAct, roomBusy, roomSide, vesselOf, type Act, type GateIn } from "./timing";
+import { bends, VESSEL, handsToWire, type Vessel } from "./proto";
 import { startNpcHand } from "./npcActs";
 import type { HandCue } from "./cue";
 
@@ -24,6 +24,8 @@ export interface LocalHandsDeps {
   fight(out: FightNow): FightNow;
   roomAnim(): string;
   send(data: number[]): boolean;
+  /** Whether the server knows the moves for picking up and putting down. */
+  sendsBends(): boolean;
 }
 
 const PARTNER_R = 3.2;
@@ -52,8 +54,14 @@ export class LocalHands {
     }
     this.hints(s);
     if (paused) return;
-    const next = this.q.step(dt, this.canCue());
+    const next = this.q.step(dt * actPace(this.q.cur, Math.abs(s.player.speed)), this.canCue());
     if (next) this.announce(next);
+  }
+
+  /** On the way down: what the player picks up is still on the ground. */
+  get reaching(): boolean {
+    const a = this.q.cur;
+    return a?.kind === "pickup" && a.t < BEND_GRIP_S;
   }
 
   canCue(): boolean {
@@ -90,11 +98,12 @@ export class LocalHands {
     a.side = side;
   }
 
-  cue(c: HandCue): void {
+  cue(c: HandCue): boolean {
     const s = this.d.getState();
+    if (bends(c.kind) && !(s.player.mode === "walk" && !s.player.bench && Math.abs(s.player.speed) < BEND_SPEED_MAX && this.canCue())) return false;
     const target = c.body ?? ((c.kind === "give" || c.kind === "take") && c.at === undefined ? this.partner(s) : null);
     const at = target ?? c.at ?? null;
-    this.start(c.kind, c.item, at ? this.faceTo(s, at.x, at.z) : NaN, c.pocket, target, !!c.carried);
+    return this.start(c.kind, c.item, at ? this.faceTo(s, at.x, at.z) : NaN, c.pocket, target, !!c.carried);
   }
 
   relay(kind: Act["kind"], vessel: Vessel, face: number, key: string, pocket: boolean): void {
@@ -136,9 +145,9 @@ export class LocalHands {
     }
   }
 
-  private start(kind: HandCue["kind"], item: string, face: number, pocket: boolean | undefined, npc: Body | null, carried: boolean): void {
+  private start(kind: HandCue["kind"], item: string, face: number, pocket: boolean | undefined, npc: Body | null, carried: boolean): boolean {
     const style = vesselOf(item);
-    const vessel = carried ? CUP : style;
+    const vessel = carried ? CUP : bends(kind) ? VESSEL.none : style;
     const pk = pocket ?? (kind === "take" && !carried && (style >= VESSEL.cig || item === "carrot"));
     const a = newAct(kind, vessel, face, pk, "", style);
     a.side = this.sideFor(carried);
@@ -149,6 +158,7 @@ export class LocalHands {
       if (kind === "give" || kind === "take") startNpcHand(npc, newAct(kind === "give" ? "take" : "give", vessel, NaN, true));
     }
     if (started) this.announce(started);
+    return !!started;
   }
 
   private sideFor(carried: boolean): number {
@@ -160,7 +170,7 @@ export class LocalHands {
   private announce(a: Act): void {
     this.log.push(`${a.kind}:${a.vessel}`);
     if (this.log.length > 12) this.log.shift();
-    if (a.key || a.kind === "offer") return;
+    if (a.key || a.kind === "offer" || (bends(a.kind) && !this.d.sendsBends())) return;
     this.d.send(handsToWire({ act: a.kind, vessel: a.vessel, face: a.face, pocket: a.pocket }));
   }
 

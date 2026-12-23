@@ -167,9 +167,11 @@ if [ -n "$running" ]; then
 fi
 printf '%s\n%s\n' "$$" "$(started "$$")" >"$run_file"
 # A signal to this shell alone waits for the running stage, so --stop can still find it; EXIT traps then run in dash too.
-trap 'exit 129' HUP
+# INT does not wait for the background unit tests: background jobs ignore it, so Ctrl-C would hang.
+wait_unit='[ -z "${unit_pid:-}" ] || wait "$unit_pid" || true'
+trap "$wait_unit; exit 129" HUP
 trap 'exit 130' INT
-trap 'exit 143' TERM
+trap "$wait_unit; exit 143" TERM
 
 # say prints a line that belongs on the terminal; with --log everything else goes only to the log.
 exec 3>&1

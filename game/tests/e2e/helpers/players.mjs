@@ -115,7 +115,15 @@ try {
     const others = players.some((page) => !page.isClosed());
     const page = await join({ screen: "phone", style }, version);
     // whoever joins far from the others is driven to them by taxi, which would undo a step's teleport
-    if (others && !(await lib.until(page, () => !window.__leviNet.arrivePending && window.__levi.state.player.mode !== "drive", null, 60_000)))
+    if (
+      others &&
+      !(await lib.until(
+        page,
+        () => !window.__leviNet.arrivePending && !window.__levi.commands.length && window.__levi.state.player.mode !== "drive",
+        null,
+        60_000,
+      ))
+    )
       throw new Error("openPhone: the taxi to the others never stopped");
     return page;
   };

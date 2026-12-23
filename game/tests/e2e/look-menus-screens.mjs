@@ -26,10 +26,15 @@ export function screenStates({ phone, home, press }) {
     await run(page, () => void (window.__levi.state.stats.money = Math.max(window.__levi.state.stats.money, 200)));
     await teleport(page, home);
   };
-  const state = (name, open, close, settle = 800) => ({
+  // a minigame that never started must not get Escape, which would pause the game and spoil the states after it
+  const quit = async (page) => {
+    if (await run(page, () => !!document.querySelector(".mg.show, .bg-hud.show"))) await press(page, "Escape");
+  };
+  const state = (name, is, open, close, settle = 800) => ({
     name: `screen-${name}`,
     world: true,
     settle,
+    is: (page) => run(page, is),
     open,
     close: async (page) => {
       await close?.(page);
@@ -39,6 +44,7 @@ export function screenStates({ phone, home, press }) {
   return [
     state(
       "skis",
+      () => window.__levi.state.player.mode === "ski",
       async (page) => {
         const piste = await run(page, () => window.__levi.world.features.pistes[0].id);
         await play.startRun(page, piste);
@@ -47,6 +53,7 @@ export function screenStates({ phone, home, press }) {
     ),
     state(
       "lift",
+      () => window.__levi.state.player.mode === "lift",
       async (page) => {
         await run(page, () => void (window.__levi.state.stats.money = 500));
         const lift = await run(page, () => window.__levi.world.features.lifts[0].id);
@@ -57,6 +64,7 @@ export function screenStates({ phone, home, press }) {
     ),
     state(
       "gun",
+      () => !!document.querySelector(".gun-ammo")?.checkVisibility(),
       async (page) => {
         await run(page, () => {
           window.__levi.state.stats.hasSkis = false; // carried skis hide the rifle
@@ -75,36 +83,42 @@ export function screenStates({ phone, home, press }) {
     ),
     state(
       "reindeer",
+      () => /get off/i.test(document.body.innerText),
       async (page) => {
         const paddock = await run(page, () => window.__levi.tours.sites.reindeer.paddock);
         await teleport(page, paddock);
         // the herd wanders and is made only once somebody is near
         await need(page, () => window.__levi.tours.herd.length > 0, "no herd at the paddock");
-        const beside = await run(page, () => {
-          const { x, z } = window.__levi.tours.herd[0];
-          return { x, z: z + 1.5, yaw: 0 };
-        });
-        await run(page, (to) => window.__levi.commands.push({ type: "teleport", ...to }), beside);
-        await need(page, () => document.querySelector(".hud-prompt")?.textContent.includes("Ride "), "no reindeer to ride at the paddock");
-        await act(page);
-        await need(page, () => window.__levi.state.player.mode === "walk", "not on the reindeer");
+        // a deer may step away or refuse, so go to one again until somebody is on its back
+        for (let i = 0; i < 4 && !(await run(page, () => /get off/i.test(document.body.innerText))); i++) {
+          const beside = await run(page, () => {
+            const { x, z } = window.__levi.tours.herd[0];
+            return { x, z: z + 1.5, yaw: 0 };
+          });
+          await run(page, (to) => window.__levi.commands.push({ type: "teleport", ...to }), beside);
+          await need(page, () => document.querySelector(".hud-prompt")?.textContent.includes("Ride "), "no reindeer to ride at the paddock");
+          await act(page);
+          await page.waitForTimeout(1000);
+        }
       },
       act,
       2500,
     ),
     state(
       "molkky",
+      () => !!document.querySelector(".mg.show, .bg-hud.show"),
       async (page) => {
         await need(page, () => !!window.__levi.minigames.molkky?.site, "no mölkky pitch");
         const { x, z, dx, dz } = await run(page, () => window.__levi.minigames.molkky.site);
         await teleport(page, { x, z, yaw: Math.atan2(-dx, -dz) });
         await act(page);
       },
-      (page) => press(page, "Escape"),
+      quit,
       1500,
     ),
     state(
       "darts",
+      () => !!document.querySelector(".mg.show, .bg-hud.show"),
       async (page) => {
         const found = await run(page, () => {
           for (const v of window.__levi.world.features.venues) {
@@ -120,7 +134,7 @@ export function screenStates({ phone, home, press }) {
         await act(page);
       },
       async (page) => {
-        await press(page, "Escape");
+        await quit(page);
         await page.waitForTimeout(500);
         await leaveRoom(page);
       },
@@ -128,6 +142,7 @@ export function screenStates({ phone, home, press }) {
     ),
     state(
       "karaoke",
+      () => window.__levi.events.karaoke.active,
       async (page) => {
         const venue = await run(page, () => window.__levi.events.P.karaoke.id);
         await room(page, venue, "stage");
@@ -144,6 +159,7 @@ export function screenStates({ phone, home, press }) {
     ),
     state(
       "race",
+      () => window.__levi.race.busy(),
       async (page) => {
         const start = await run(page, () => {
           const [[x, z], [tx, tz]] = window.__levi.race.courses.find((c) => c.kind === "ski").pts;
@@ -163,27 +179,31 @@ export function screenStates({ phone, home, press }) {
       2000,
     ),
     // last: a punch brings the police
-    state("fight", async (page) => {
-      const target = await run(page, () => {
-        const { x, z } = window.__levi.state.player;
-        const near = window.__levi.npcs.hittables([]).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
-        return near && { x: near.x, z: near.z };
-      });
-      if (!target) throw new Error("nobody to fight");
-      await teleport(page, { x: target.x, z: target.z + 1.1, yaw: 0 });
-      for (let i = 0; i < 2; i++) {
-        await run(
-          page,
-          (at) => {
-            const p = window.__levi.state.player;
-            const body = window.__levi.npcs.hittables([]).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? at;
-            p.yaw = window.__levi.rig.yaw = Math.atan2(-(body.x - p.x), -(body.z - p.z));
-            window.__leviBrawl.press("punch");
-          },
-          target,
-        );
-        await page.waitForTimeout(900);
-      }
-    }),
+    state(
+      "fight",
+      () => performance.now() / 1000 - window.__leviBrawl.fightAt < 4,
+      async (page) => {
+        const target = await run(page, () => {
+          const { x, z } = window.__levi.state.player;
+          const near = window.__levi.npcs.hittables([]).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+          return near && { x: near.x, z: near.z };
+        });
+        if (!target) throw new Error("nobody to fight");
+        await teleport(page, { x: target.x, z: target.z + 1.1, yaw: 0 });
+        for (let i = 0; i < 2; i++) {
+          await run(
+            page,
+            (at) => {
+              const p = window.__levi.state.player;
+              const body = window.__levi.npcs.hittables([]).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? at;
+              p.yaw = window.__levi.rig.yaw = Math.atan2(-(body.x - p.x), -(body.z - p.z));
+              window.__leviBrawl.press("punch");
+            },
+            target,
+          );
+          await page.waitForTimeout(900);
+        }
+      },
+    ),
   ];
 }

@@ -6,6 +6,7 @@
 set -e
 usage() {
   echo "usage: $0 --confirm <branch> <file>..." >&2
+  echo "files go under pr/<branch>/; a <branch> that already starts with pr/ is not nested twice" >&2
 }
 if [ "${1-}" = "-h" ] || [ "${1-}" = "--help" ]; then
   usage

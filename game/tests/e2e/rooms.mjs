@@ -35,6 +35,8 @@ const git = (...args) => execFileSync("git", ["-C", game, ...args], { encoding: 
 
 /** Draws every room as the game tree at `root` has it, in one style; returns the shots' paths. */
 async function shoot(root, style, dir, cacheDir) {
+  // the commit before may not know a flag that this tree adds
+  const fault = (m) => m.type() === "error" || (root === game && m.text().startsWith("[flags] unknown"));
   const server = await createServer({
     root,
     configFile: path.join(root, "vite.config.ts"),
@@ -48,7 +50,7 @@ async function shoot(root, style, dir, cacheDir) {
   try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    page.on("console", (m) => (m.type() === "error" || m.text().startsWith("[flags] unknown")) && errors.push(m.text().slice(0, 600)));
+    page.on("console", (m) => fault(m) && errors.push(m.text().slice(0, 600)));
     const query = new URLSearchParams({ ...(style && { style }), ...(opt.flags && { flags: opt.flags }) });
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/rooms.html?${query}`);
     await Promise.race([

@@ -172,7 +172,7 @@ ok(
     [0, 1, 2].every((d) => ["crawl", "tour.aurora"].includes(on(d, noCold))),
     "but not when it cannot be done tonight",
   );
-  ok(tonight(at(23)) !== null && tonight(at(23)) === tonight(at(1)), "midnight does not change the goal");
+  ok(tonight(at(23, [], still)) !== null && tonight(at(23, [], still)) === tonight(at(1, [], still)), "midnight does not change the goal");
   ok(tonight(at(17.9)) === null && tonight(at(18)) !== null && tonight(at(12)) === null, "there is no evening goal by day");
   const sledMoney = at(20);
   sledMoney.s.stats.money = 30;

@@ -190,8 +190,12 @@ late.ice.onGiant(17);
 late.tick();
 A.sent.length = 0;
 A.net.hearQuest(8, "Eight", "done", "pike", [DAY]);
+ok(
+  JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 2]]]),
+  "a newcomer's claim is answered at once while the winner waits for the money, without a frame",
+);
 A.tick();
-ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 2]]]), "a newcomer's claim is answered at once while the winner waits for the money");
+ok(A.sent.length === 1, "and only once");
 late.net.hearQuest(9, "Nine", "done", "pike", A.sent[0][2]);
 late.tick(R.HOLD_S + 0.1);
 ok(!late.paid.length, "and the newcomer is not paid, also with the lower id");
@@ -206,6 +210,21 @@ friend.sent.length = 0;
 friend.net.hearQuest(8, "Nine again", "done", "pike", [DAY]);
 friend.tick(1);
 ok(!friend.sent.length, "so a friend who heard the win does not turn the winner away after a reload");
+const waiting = {};
+A = player("a", 5000, 0, true, { save: waiting, mapOpen: true });
+landOnline(A);
+A.tick();
+A.sent.length = 0;
+A.net.sendQuest = () => false;
+A.net.hearQuest(8, "Eight", "done", "pike", [DAY]);
+A.net.sendQuest = (...q) => (A.sent.push(q), true);
+A.tick(0.1);
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 2]]]), "an answer that could not be sent goes with the next frame");
+A.sent.length = 0;
+for (const command of A.paid) R.applyPikeCommand(waiting, command);
+A.tick(0.1);
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 1]]]), "and the room hears that it is paid as soon as it is");
+storage.removeItem("levi.pike.won");
 A = player("a", 5000, 0, true, { save });
 ok(landOnline(A) === 1 && save.stats.money === R.PRIZE_EURO, "the page closed there: the pike can be won again, and is paid");
 A.tick();

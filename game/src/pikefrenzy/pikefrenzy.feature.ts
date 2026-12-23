@@ -116,6 +116,7 @@ export default defineFeature("pikefrenzy", {
       const c = ice?.camp;
       if (c) audio.playOutdoors(name, c.x, ctx.world.heightAt(c.x, c.z) + 1, c.z, { gain, delay, ref: 10 });
     };
+    const tellWon = (day: number): boolean => net.sendQuest("done", PIKE_QID, [day, owed ? UNPAID : PAID]);
     const live = (): boolean => !!pf.win && !pf.claims.decided(pf.win.day);
 
     ctx.get("minigames").whenLoaded((_m, i) => {
@@ -161,7 +162,8 @@ export default defineFeature("pikefrenzy", {
           return;
         }
       }
-      if (id !== self() && !final && pf.claims.won(day)) remindAt = 0;
+      // answered here and not in the next frame, because a hidden tab draws none
+      if (id !== self() && !final && pf.claims.won(day)) remindAt = wonHere && tellWon(day) ? nowSec() + REMIND_S : 0;
       if (pf.claims.heard(day, id, self(), final)) {
         if (had) {
           landed = 0;
@@ -218,7 +220,7 @@ export default defineFeature("pikefrenzy", {
       }
       if (w && nowSec() >= remindAt && pf.claims.won(w.day)) {
         const here = net.remotes.map.size > 0 && wonKey === winKey(w.day);
-        if (!here || net.sendQuest("done", PIKE_QID, [w.day, owed ? UNPAID : PAID])) remindAt = nowSec() + REMIND_S;
+        if (!here || tellWon(w.day)) remindAt = nowSec() + REMIND_S;
       }
       if (nowSec() >= vouchAt && (paidDay !== w?.day || net.sendQuest("done", PIKE_QID, [paidDay, PAID, 1]))) vouchAt = Infinity;
       if (unsent && landed && (!net.client.isOnline || net.sendQuest("done", PIKE_QID, [landed]))) {

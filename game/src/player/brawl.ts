@@ -8,13 +8,15 @@ import { pvpStrength, weaponAt, WEAPONS, type AttackMod } from "../combat/weapon
 import type { Body } from "../npc";
 import { WARN_S, type IndoorBrawl } from "../interiors/fight";
 import { punchBonus } from "../sim/progress";
-import { DEFAULT_MOVE, DODGE_SLIP, MOVES, STANCE, isKick, moveCode, sloppiness, type MoveId, type Zone } from "../combat/moves";
+import { DEFAULT_MOVE, MOVES, STANCE, isKick, moveCode, slips, sloppiness, type MoveId, type Zone } from "../combat/moves";
 import { reachOf, sweep, type SweepTarget } from "../combat/hit";
 import { remoteSwingSeen } from "../combat/remotePose";
 import { effortSfx, impactSfx } from "../combat/sfx";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
 import { swayOn } from "../comfort/motion";
+import { ease } from "../comfort/timing";
+import { prefs } from "../ui/prefs";
 import { COUNTER_PVP_MS, COUNTER_PVP_STRENGTH } from "../combat/tactics";
 
 export interface StrikeInfo {
@@ -213,7 +215,7 @@ export class BrawlGlue {
     const b = st.brawl;
     const yaw = st.interior && p.mode === "inside" ? st.interior.yaw : (this.hooks?.attackYaw() ?? p.yaw);
     const front = -(dx * -Math.sin(yaw) + dz * -Math.cos(yaw)) > 0.2;
-    const slipped = !!md && !!b?.dodge && b.dodge.t >= DODGE_SLIP[0] && b.dodge.t <= DODGE_SLIP[1] && strength < 3;
+    const slipped = !!md && slips(b?.dodge) && strength < 3;
     const blocked = !!md && !slipped && (b?.guard ?? 0) > 0.6 && front && !md.breaksGuard && strength < 3;
     this.commands.push({
       type: "brawl",
@@ -271,7 +273,7 @@ export class BrawlGlue {
       const fight = h.by === "person" || h.by === "bouncer" || h.by === "patrol";
       const yaw = s.interior && p.mode === "inside" ? s.interior.yaw : p.yaw;
       const front = -(h.dx * -Math.sin(yaw) + h.dz * -Math.cos(yaw)) > 0.2;
-      const slipped = fight && !!b?.dodge && b.dodge.t >= DODGE_SLIP[0] && b.dodge.t <= DODGE_SLIP[1] && h.strength < 3;
+      const slipped = fight && slips(b?.dodge) && h.strength < 3;
       const blocked = fight && !slipped && (b?.guard ?? 0) > 0.6 && front && !h.breaksGuard && h.strength < 3 && h.by !== "bouncer";
       if (slipped) return void playFx("whoosh", 0.4);
       if (blocked) return void impactSfx(null, h.zone ?? "body", h.strength, true);
@@ -302,6 +304,7 @@ export class BrawlGlue {
         this.kickHold = 0;
         return;
       case "guard":
+        if (this.guardOn) return this.lowerGuard();
         if (this.gunDrawn()) return this.swing("shove");
         this.guardHold = 0;
         return;
@@ -317,8 +320,7 @@ export class BrawlGlue {
     } else if (a === "guard" && this.guardHold >= 0) {
       const tap = !this.guardOn && this.guardHold < HOLD_T;
       this.guardHold = -1;
-      if (this.guardOn) this.commands.push({ type: "brawl", cmd: { a: "guard", on: false } });
-      this.guardOn = false;
+      if (!prefs.holdToggle) this.lowerGuard();
       if (tap) this.swing("shove");
     }
   }
@@ -326,8 +328,18 @@ export class BrawlGlue {
   /** Ends a held guard or kick without the shove or kick a real release gives. */
   letGo(): void {
     this.kickHold = this.guardHold = -1;
+    this.lowerGuard();
+  }
+
+  private lowerGuard(): void {
     if (this.guardOn) this.commands.push({ type: "brawl", cmd: { a: "guard", on: false } });
     this.guardOn = false;
+  }
+
+  /** No key reaches the guard here, so one kept up by "Key holds" would stay for good. */
+  private outOfReach(s: SimState): boolean {
+    const m = s.player.mode;
+    return m === "drive" || m === "lift" || (!!s.interior && !this.indoorOk);
   }
 
   get guarding(): boolean {
@@ -366,7 +378,7 @@ export class BrawlGlue {
         dz = fx * Math.sign(lat) * 0.8 - fz * 0.4;
       }
     }
-    this.commands.push({ type: "brawl", cmd: { a: "dodge", dx, dz } });
+    this.commands.push({ type: "brawl", cmd: { a: "dodge", dx, dz, ease: ease() } });
   }
 
   update(dt: number): void {
@@ -375,19 +387,17 @@ export class BrawlGlue {
     if (this.busy()) {
       this.kickHold = -1;
       this.guardHold = -1;
-      if (this.guardOn) {
-        this.guardOn = false;
-        this.commands.push({ type: "brawl", cmd: { a: "guard", on: false } });
-      }
+      this.lowerGuard();
       this.buffered = null;
     }
+    if (this.guardOn && this.guardHold < 0 && this.outOfReach(s)) this.lowerGuard();
     if (this.kickHold >= 0 && (this.kickHold += dt) >= HOLD_T) {
       this.kickHold = -1;
       this.kick(true);
     }
     if (this.guardHold >= 0 && !this.guardOn && (this.guardHold += dt) >= HOLD_T) {
       this.guardOn = true;
-      this.commands.push({ type: "brawl", cmd: { a: "guard", on: true } });
+      this.commands.push({ type: "brawl", cmd: { a: "guard", on: true, ease: ease() } });
     }
     if (this.buffered && (this.buffered.t -= dt) <= 0) this.buffered = null;
     if (this.buffered && b && !b.swing && b.downT <= 0) {

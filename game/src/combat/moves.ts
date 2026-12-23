@@ -219,3 +219,13 @@ export const GUARD_BROKEN = 0.9;
 export const DODGE_T = 0.42;
 export const DODGE_SLIP = [0.03, 0.32] as const;
 export const DODGE_CD = 0.85;
+
+/** `ease`: how many times slower a player with relaxed timing leans away and stands ready again */
+export interface Dodge {
+  t: number;
+  dx: number;
+  dz: number;
+  ease?: number;
+}
+export const slips = (d: Dodge | null | undefined): boolean => !!d && d.t >= DODGE_SLIP[0] && d.t <= DODGE_SLIP[1] * (d.ease ?? 1);
+export const dodgeTime = (d: Dodge): number => DODGE_T * (d.ease ?? 1);

@@ -32,6 +32,8 @@ export interface FightState {
   guard?: number;
   nmove?: import("../combat/moves").MoveId | null;
   mt?: number;
+  /** how many times slower this swing is, for a player with relaxed timing */
+  ease?: number;
   seenSwing?: number;
   engaged?: boolean;
   flurry?: number;

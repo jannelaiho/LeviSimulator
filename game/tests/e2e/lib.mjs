@@ -405,6 +405,47 @@ export async function enterGame(page, timeoutMs = 45000 * SLACK) {
   await startNew(page);
   if (!(await skipIntro(page, { timeoutMs }))) throw new Error("enterGame: HUD never came up");
 }
+/**
+ * Puts one open player on a slow, uneven line: every message either way waits `delay` ms plus up to `jitter`, and about
+ * every `everyMs` the line stands still for about `stallMs`. Order is kept. `null` makes the line good again. Only the game
+ * socket is slowed, and only against a local server. The first call on a page reloads it (the socket has to be made anew),
+ * so call it before setting the player up.
+ */
+export async function slowLine(page, line) {
+  if (!/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(`${page.url()}/`)) throw new Error("slowLine: only against a local server");
+  const first = !slowLines.has(page);
+  const state = slowLines.get(page) ?? {};
+  state.line = line;
+  slowLines.set(page, state);
+  if (!first) return;
+  await page.routeWebSocket(/\/api\/ws/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage(delayed(state, (m) => server.send(m)));
+    server.onMessage(delayed(state, (m) => ws.send(m)));
+  });
+  await page.reload();
+  await resumeGame(page, { online: true });
+}
+const slowLines = new WeakMap();
+function delayed(state, send) {
+  let last = 0;
+  let stallEnd = 0;
+  let nextStall = 0;
+  const waiting = [];
+  return (message) => {
+    const { delay = 0, jitter = 0, stallMs = 0, everyMs = 8000 } = state.line ?? {};
+    const now = Date.now();
+    if (stallMs && now > nextStall) {
+      if (nextStall) stallEnd = now + stallMs * (0.5 + Math.random());
+      nextStall = now + everyMs * (0.6 + Math.random() * 0.8);
+    }
+    last = Math.max(last, stallEnd, now + delay + Math.random() * jitter);
+    waiting.push(message);
+    // the oldest goes, whichever timer fires: timers due together do not fire in the order they were set
+    setTimeout(() => send(waiting.shift()), last - now);
+  };
+}
+
 /** Back into the game after page.reload(), as the character already made there (enterGame would make a new one). */
 export async function resumeGame(page, { online = false, timeoutMs = 45000 * SLACK } = {}) {
   await waitTitle(page);
@@ -541,10 +582,35 @@ export function tellingPageErrors(start) {
     }
   };
 }
+// Runs in the page before the game. A step's worldTo moves the page's clock, and a reload would lose it: the game reads
+// __leviClock before the room is joined, so it gets the offset back as it is made.
+function keepClock() {
+  let clock;
+  Object.defineProperty(window, "__leviClock", {
+    configurable: true,
+    enumerable: true,
+    get: () => clock,
+    set(made) {
+      clock = made;
+      let offset = Number(sessionStorage.getItem("e2e-clock-offset") ?? 0);
+      Object.defineProperty(made, "debugOffsetMs", {
+        configurable: true,
+        enumerable: true,
+        get: () => offset,
+        set: (ms) => {
+          offset = ms;
+          sessionStorage.setItem("e2e-clock-offset", ms);
+        },
+      });
+    },
+  });
+}
+
 /** Like boot() for ad-hoc flow checks on software WebGL: no chunk build, only shot() frames drawn, so clicks do not time out. */
 export const startQuiet = tellingPageErrors(async function startQuiet(page, { query = "", online = false, airport = false } = {}) {
   query = debugQuery(query);
   page.setDefaultTimeout(120000 * SLOW);
+  await page.addInitScript(keepClock);
   await page.addInitScript(() => {
     try {
       localStorage.setItem("levi.airport.played", "1");

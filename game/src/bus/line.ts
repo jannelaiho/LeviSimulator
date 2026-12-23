@@ -211,6 +211,11 @@ export class BusLine {
     remoteSeat.at = (id, s) => this.seatRemote(id, s);
   }
 
+  private canGetOff(): boolean {
+    const r = this.ride;
+    return !!r && r.ci >= 0 && (this.coaches[r.ci].door >= 0 || !r.want);
+  }
+
   private seatRemote(id: number, s: { x: number; z: number; yaw: number; vcol: number }): void {
     if ((s.vcol & JOIN_TAG_MASK) !== JOIN_TAG || (s.vcol & 15) !== JK.bus || !this.route) return;
     let best: Coach | null = null,
@@ -767,6 +772,7 @@ export class BusLine {
     });
     registerAction({
       id: "join:bus-off",
+      standing: () => this.canGetOff(),
       priority: PRIORITY.seat + 10,
       focus: "static",
       label: (s) => {

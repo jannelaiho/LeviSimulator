@@ -26,7 +26,7 @@ import { slotIcon } from "../ui/touch";
 import { ICON } from "../ui/touchIcons";
 import { touchText } from "../ui/touchTexts";
 import { EMOTES } from "./emotes";
-import { DROP_KEY, emoteIcon, HELD_LABEL, placeWheel, pocketIcon, ringLabel, wheelCss, wheelGeometry, type TabWheelHost, type WheelEntry } from "./wheelParts";
+import { DROP_KEY, emoteIcon, placeWheel, pocketIcon, ringLabel, wheelCss, wheelGeometry, type TabWheelHost, type WheelEntry } from "./wheelParts";
 
 const HUB = 0.6;
 const DESKTOP_MAX = 440;
@@ -403,7 +403,7 @@ export class TabWheel {
       out.push({
         ...g,
         ...m,
-        held: i < fixed ? held[i] : HELD_LABEL.test(g.label),
+        held: i < fixed ? held[i] : !!g.held,
         icon: i < fixed ? ICON[slotIcon(g.label)] : pocketIcon(g.label),
       });
     }
@@ -422,7 +422,7 @@ export class TabWheel {
     for (let i = 0; i < this.emotes.length; i++) {
       const e = this.emotes[i];
       e.icon = emoteIcon(e.label);
-      e.held = (i < EMOTES.length && EMOTES[i].id === playing) || HELD_LABEL.test(e.label);
+      e.held = (i < EMOTES.length && EMOTES[i].id === playing) || !!e.held;
       if (!can) {
         e.disabled = true;
         e.sub = why;

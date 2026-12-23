@@ -152,6 +152,7 @@ export class EventJoin {
     });
     registerAction({
       id: "join:aurora-up",
+      standing: true,
       priority: PRIORITY.seat,
       focus: "static",
       label: () => (this.lie ? "Get up" : null),

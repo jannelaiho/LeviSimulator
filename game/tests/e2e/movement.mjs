@@ -21,6 +21,8 @@ const [out] = positionals;
 if (!out) throw new Error('usage: node tests/e2e/movement.mjs <out dir> [--case "up@deg=30&every=3"]... [--style kunta]... [--flags a,b] [--before <commit>]');
 
 const PAGE_FILES = ["movement.html", "src/debug/movement.ts"];
+/** Game code the page needs that commits before it do not have. */
+const NEWER_FILES = ["src/player/trickTurn.ts", "src/npc/skiFeet.ts"];
 const CELL = { width: 220, height: 290 };
 
 async function shoot(tree, style, dir) {
@@ -53,7 +55,7 @@ const browser = await chromium.launch({ args: GPU_ARGS });
 let failed = false;
 let old;
 try {
-  if (opt.before) old = checkOut(opt.before, PAGE_FILES);
+  if (opt.before) old = checkOut(opt.before, PAGE_FILES, NEWER_FILES);
   for (const style of opt.style) {
     const before = old && (await shoot(old, style, path.join(out, "before")));
     const after = await shoot(undefined, style, out);

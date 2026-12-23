@@ -2,10 +2,16 @@ import * as THREE from "three";
 import { ART_STYLES, FIRST_STYLE } from "../art/styles";
 import { loadBody } from "../npc/body/mesh";
 import { Avatar } from "../player/avatar";
+import { YardSale } from "../player/yardSale";
 import { Graphics } from "../render";
 import { configureRenderer } from "../render/configure";
 import { quality, type Tier } from "../render/quality";
-import { newState, step, TICK, type SimInput, type SimWorld } from "../sim";
+import { SkiSpray } from "../fx/skiSpray";
+import { riseAcross, riseAhead } from "../npc/skiFeet";
+import { applyTrickRotation } from "../player/trickTurn";
+import { newState, step, TICK, type Command, type LiftPath, type SimInput, type SimWorld } from "../sim";
+import { onBoard } from "../sim/board";
+import type { LiftType, WorldFeatures } from "../types";
 import { wx } from "../weather/state";
 import { Sky } from "../world/sky";
 import { holdStill } from "./holdStill";
@@ -14,20 +20,34 @@ type HeightAt = (x: number, z: number) => number;
 
 const STAIR = { run: 0.32, rise: 0.16 };
 const stair = (d: number) => Math.max(0, Math.floor(d / STAIR.run)) * STAIR.rise;
+/** A ramp built on the slope, with a steep back behind its lip. */
+const KICKER = { from: 24, long: 9, rise: 2.5, back: 2.5 };
+const kicker = (d: number) => {
+  const u = (d - KICKER.from) / KICKER.long;
+  if (u <= 0) return 0;
+  return u < 1 ? KICKER.rise * u * u : KICKER.rise * Math.max(0, 1 - ((u - 1) * KICKER.long) / KICKER.back);
+};
 /** The person sets out from 0,0 towards -z. `size` metres across, cut into `across` by `along` pieces. */
 const GROUNDS: Record<string, { height: (tan: number) => HeightAt; size: number; across: number; along: number }> = {
   flat: { height: () => () => 0, size: 400, across: 1, along: 1 },
   up: { height: (tan) => (_x, z) => -z * tan, size: 400, across: 1, along: 1 },
   down: { height: (tan) => (_x, z) => z * tan, size: 400, across: 1, along: 1 },
   across: { height: (tan) => (x) => x * tan, size: 400, across: 1, along: 1 },
+  kicker: { height: (tan) => (_x, z) => z * tan + kicker(-z), size: 400, across: 1, along: 4000 },
   stairsup: { height: () => (_x, z) => stair(-z), size: 64, across: 1, along: 3200 },
   stairsdown: { height: () => (_x, z) => -stair(-z), size: 64, across: 1, along: 3200 },
   bumps: { height: () => (x, z) => 0.12 * Math.sin(z * 2.1) + 0.08 * Math.sin(x * 3 + z), size: 64, across: 320, along: 320 },
 };
 const EDGE_M = 8;
 
+/** The line of a lift with seats: it leaves the station low and climbs to its height within `climb` metres. */
+const LINE = { low: 3, high: 8, climb: 20 };
+const LIFTS: LiftType[] = ["chair_lift", "gondola", "t-bar", "platter"];
+const RIDES = ["walk", "ski", ...LIFTS];
+const GEAR = ["none", "skis", "board"];
+
 const DEFAULTS = {
-  /** Held keys by simulation step: `0:W,60:` presses W at the start and lets go after a second. */
+  /** Held keys by simulation step: `0:W,60:` presses W at the start and lets go after a second. C and E act once, when pressed. */
   keys: "0:W",
   ground: "flat",
   deg: "20",
@@ -39,12 +59,23 @@ const DEFAULTS = {
   angle: "90",
   dist: "7.2",
   road: "0",
-  skis: "0",
+  /** What the person has: carried on foot, worn on a run and on a lift. */
+  gear: "none",
+  /** `walk`, `ski` (down a slope, on the skis or board of `gear`) or a kind of lift. */
+  ride: "walk",
+  /** The speed at the start of a run, in metres a second. */
+  speed: "0",
   drunk: "0",
   gfx: "high",
 };
 type Ask = Record<keyof typeof DEFAULTS, string>;
 
+const RUN: Partial<Ask> = { ride: "ski", gear: "skis", ground: "down", deg: "15", speed: "9", keys: "", angle: "30", dist: "10" };
+const KICK: Partial<Ask> = { ...RUN, ground: "kicker", deg: "20", speed: "14", angle: "90", dist: "12", from: "130", every: "12" };
+const LIFT: Partial<Ask> = { gear: "skis", ground: "up", deg: "15", keys: "", from: "240", every: "20", angle: "60", dist: "10" };
+const TURNS = "10:A,50:D,100:A,150:D";
+/** Crouches before the lip, jumps off it and lets go of every key before the trick, which the game asks for. */
+const LEAP = "80:Space,133:,137:";
 const CASES: Record<string, Partial<Ask>> = {
   walk: {},
   front: { angle: "180" },
@@ -61,6 +92,26 @@ const CASES: Record<string, Partial<Ask>> = {
   runup: { ground: "up", keys: "0:W+Shift", every: "3" },
   rundown: { ground: "down", keys: "0:W+Shift", every: "3" },
   stand: { ground: "up", keys: "", every: "30" },
+  hop: { keys: "0:W+Shift,60:W+Shift+Space,75:W+Shift", from: "58", every: "6", road: "1" },
+  ski: { ...RUN, keys: TURNS, from: "30", every: "12" },
+  skifront: { ...RUN, keys: TURNS, from: "30", every: "12", angle: "180" },
+  plough: { ...RUN, keys: "20:S", from: "10", every: "12", angle: "150" },
+  tuck: { ...RUN, keys: "0:W", speed: "14", from: "30" },
+  pole: { ...RUN, keys: "0:W", ground: "flat", speed: "0", every: "8" },
+  skijump: { ...RUN, keys: "0:Space,40:", from: "30", every: "8" },
+  kicker: { ...KICK, keys: "" },
+  flip: { ...KICK, keys: `${LEAP}S,195:`, from: "140", every: "18" },
+  spin: { ...KICK, keys: `${LEAP}D,195:`, from: "140", every: "18" },
+  crash: { ...KICK, keys: `${LEAP}S,170:`, from: "180", every: "20" },
+  puton: { gear: "skis", keys: "10:C", from: "8", every: "8", angle: "120", dist: "9" },
+  board: { ...RUN, gear: "board", keys: TURNS, from: "30", every: "12" },
+  boardskid: { ...RUN, gear: "board", keys: "20:S", from: "10", every: "12", angle: "150" },
+  boardkicker: { ...KICK, gear: "board", keys: "" },
+  tbar: { ...LIFT, ride: "t-bar" },
+  platter: { ...LIFT, ride: "platter", gear: "board" },
+  chair: { ...LIFT, ride: "chair_lift", angle: "120", dist: "12" },
+  chairoff: { ...LIFT, ride: "chair_lift", angle: "120", dist: "14", keys: "600:E", from: "598", every: "10" },
+  gondola: { ...LIFT, ride: "gondola", dist: "14" },
 };
 
 const KEYS: Record<string, (i: SimInput) => void> = {
@@ -69,7 +120,11 @@ const KEYS: Record<string, (i: SimInput) => void> = {
   A: (i) => (i.right -= 1),
   D: (i) => (i.right += 1),
   Shift: (i) => (i.run = true),
+  Space: (i) => (i.jumpHeld = true),
+  C: () => {},
+  E: () => {},
 };
+const PRESSED: Record<string, Command> = { C: { type: "toggleSkis" }, E: { type: "liftExit" } };
 
 const style = new URLSearchParams(location.search).get("style") ?? FIRST_STYLE;
 if (style !== "today" && !ART_STYLES.some((s) => s.id === style))
@@ -123,10 +178,26 @@ function readKeys(text: string): Map<number, string[]> {
   return script;
 }
 
-function worldOn(heightAt: HeightAt, onRoad: boolean): SimWorld {
+function oneOf<T extends string>(ask: Ask, key: keyof Ask, all: readonly T[]): T {
+  const found = all.find((one) => one === ask[key]);
+  if (!found) throw new Error(`no ${key} "${ask[key]}": ${all.join(", ")}`);
+  return found;
+}
+
+function liftUp(type: LiftType, size: number, heightAt: HeightAt): LiftPath {
+  const line = type === "t-bar" || type === "platter" ? { ...LINE, low: 0, high: 0 } : LINE;
+  const point = (z: number, over: number) => ({ x: 0, y: heightAt(0, z) + over, z });
+  const points = [point(0, line.low), point(-line.climb, line.high), point(-size / 2, line.high)];
+  const cum = [0];
+  for (let i = 1; i < points.length; i++) cum.push(cum[i - 1] + Math.hypot(points[i].y - points[i - 1].y, points[i].z - points[i - 1].z));
+  return { type, name: type, points, cum, total: cum[cum.length - 1] };
+}
+
+function worldOn(heightAt: HeightAt, onRoad: boolean, lift: LiftPath | null): SimWorld {
   const e = 0.3;
+  const lifts: WorldFeatures["lifts"] = lift ? [{ id: lift.type, name: lift.name, type: lift.type, points: lift.points.map((q) => [q.x, q.z]) }] : [];
   return {
-    features: { lifts: [], pistes: [], buildings: [], roads: [], venues: [], spawns: [] },
+    features: { lifts, pistes: [], buildings: [], roads: [], venues: [], spawns: [] },
     heightAt,
     normalAt(x, z, out) {
       const nx = (heightAt(x - e, z) - heightAt(x + e, z)) / (2 * e);
@@ -140,7 +211,7 @@ function worldOn(heightAt: HeightAt, onRoad: boolean): SimWorld {
     pisteAt: () => null,
     isOnRoad: () => onRoad,
     collide: () => false,
-    liftPath: () => null,
+    liftPath: (id) => (lift && id === lift.type ? lift : null),
   };
 }
 
@@ -202,7 +273,14 @@ function film(query: string) {
   const dist = numberOf(ask, "dist", 1, 100);
   const script = readKeys(ask.keys);
   const heightAt = GROUNDS[ask.ground].height(Math.tan((numberOf(ask, "deg", 0, 60) * Math.PI) / 180));
-  const world = worldOn(heightAt, numberOf(ask, "road", 0, 1) === 1);
+  const ride = oneOf(ask, "ride", RIDES);
+  const gear = oneOf(ask, "gear", GEAR);
+  if (ride === "ski" && gear === "none") throw new Error("ride=ski needs gear=skis or gear=board");
+  const speed = numberOf(ask, "speed", 0, 30);
+  if (speed && ride !== "ski") throw new Error("speed is for ride=ski");
+  const liftType = LIFTS.find((type) => type === ride);
+  const lift = liftType ? liftUp(liftType, GROUNDS[ask.ground].size, heightAt) : null;
+  const world = worldOn(heightAt, numberOf(ask, "road", 0, 1) === 1, lift);
 
   let clock = 100;
   holdStill(clock);
@@ -210,14 +288,19 @@ function film(query: string) {
   if (quality.tier !== tier) quality.set(tier as Tier);
   const s = newState(0, 0, 7);
   const p = s.player;
-  Object.assign(p, { x: 0, y: heightAt(0, 0), z: 0, yaw: 0, mode: "walk", grounded: true });
+  Object.assign(p, { x: 0, y: heightAt(0, 0), z: 0, yaw: 0, mode: ride === "ski" ? "ski" : "walk", grounded: true, vz: -speed, speed });
   s.stats.warmth = 90;
-  s.stats.hasSkis = numberOf(ask, "skis", 0, 1) === 1;
+  s.stats.hasSkis = gear !== "none";
+  s.stats.board = gear === "board";
+  s.stats.hasLiftPass = true;
   s.stats.intox = numberOf(ask, "drunk", 0, 100);
-  const avatar = new Avatar();
+  const avatar = new Avatar(world.features);
   avatar.heightAt = heightAt;
+  avatar.board = onBoard(s);
   const ground = groundOf(ask.ground, heightAt);
   scene.add(ground.root, avatar.root);
+  const spray = new SkiSpray(scene, heightAt);
+  const thrownOff = new YardSale(scene, world, avatar);
   wx.now = NOON * 60;
   sky.setTimeOfDay(NOON);
   gfx.setHour(NOON);
@@ -237,26 +320,44 @@ function film(query: string) {
   camera.updateProjectionMatrix();
   const speeds: number[] = [];
   const input: SimInput = { forward: 0, right: 0, run: false, jump: false, camYaw: 0 };
+  const commands: Command[] = lift ? [{ type: "rideLift", liftId: lift.type }] : [];
+  let before: string[] = [];
   const edge = GROUNDS[ask.ground].size / 2 - EDGE_M;
   try {
     for (let at = 0; speeds.length < frames; at++) {
       const held = script.get(at);
       if (held) {
-        Object.assign(input, { forward: 0, right: 0, run: false });
-        for (const key of held) KEYS[key](input);
+        const jumping = input.jumpHeld;
+        Object.assign(input, { forward: 0, right: 0, run: false, jumpHeld: false });
+        for (const key of held) {
+          KEYS[key](input);
+          if (PRESSED[key] && !before.includes(key)) commands.push(PRESSED[key]);
+        }
+        input.jump = !!input.jumpHeld && !jumping;
+        input.jumpRelease = !input.jumpHeld && !!jumping;
+        input.jumpCharge = input.jumpHeld || input.jumpRelease;
+        before = held;
       }
-      step(s, input, [], world, TICK);
+      step(s, input, commands, world, TICK);
+      commands.length = 0;
+      input.jump = input.jumpRelease = false;
+      input.jumpCharge = input.jumpHeld;
       clock += TICK;
-      if (Math.max(Math.abs(p.x), Math.abs(p.z)) > edge) throw new Error(`${name}: walked off the made-up ground after ${at} steps`);
+      if (Math.max(Math.abs(p.x), Math.abs(p.z)) > edge) throw new Error(`${name}: left the made-up ground after ${at} steps`);
+      thrownOff.update(s, TICK, false);
       avatar.root.position.set(p.x, p.y, p.z);
-      avatar.update(p, s.stats, TICK, 0, clock);
-      if (at < from || (at - from) % every) continue;
-      ground.markNear(p.z);
+      const onSlope = p.mode === "ski" || p.mode === "lift";
+      avatar.across = onSlope ? riseAcross(heightAt, p.x, p.z, p.yaw) : 0;
+      avatar.update(p, s.stats, TICK, onSlope ? riseAhead(heightAt, p.x, p.z, p.yaw) : 0, clock);
+      applyTrickRotation(avatar.root, p);
       const x = p.x + Math.sin(angle) * dist;
       const z = p.z + Math.cos(angle) * dist;
       camera.position.set(x, Math.max(p.y + 1, heightAt(x, z) + 0.4), z);
       camera.lookAt(p.x, p.y + 0.98, p.z);
       camera.updateMatrixWorld();
+      spray.update(TICK, s, camera, innerHeight);
+      if (at < from || (at - from) % every) continue;
+      ground.markNear(p.z);
       sky.update(TICK, camera);
       scene.updateMatrixWorld(true);
       gfx.update(1, avatar.root.position, false);
@@ -265,15 +366,22 @@ function film(query: string) {
       renderer.info.reset();
       gfx.render(scene, camera, true);
       const left = speeds.length * CELL.w;
+      const up = p.y - heightAt(p.x, p.z);
       const w = CELL.w * cut;
       const h = CELL.h * cut;
       paper.drawImage(canvas, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h, left, CELL.label, CELL.w - 2, CELL.h);
-      paper.fillText(`${speeds.length ? "" : `${name}  `}${(at * TICK).toFixed(2)} s  ${p.speed.toFixed(1)} m/s`, left + 4, 14);
+      paper.fillText(
+        `${speeds.length ? "" : `${name}  `}${(at * TICK).toFixed(2)} s  ${p.speed.toFixed(1)} m/s${up > 0.05 ? `  ${up.toFixed(1)} m up` : ""}`,
+        left + 4,
+        14,
+      );
       speeds.push(+p.speed.toFixed(2));
     }
   } finally {
     dispose(ground.root);
     avatar.root.removeFromParent();
+    spray.points.removeFromParent();
+    scene.getObjectByName("yard-sale")?.removeFromParent();
   }
   return { case: name, style, gfx: quality.tier, speeds, jpg: sheet.toDataURL("image/jpeg", 0.9) };
 }

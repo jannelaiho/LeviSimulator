@@ -1,6 +1,6 @@
 // The debug pages (rooms.html, movement.html), served from a game tree without building it.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createServer } from "vite";
@@ -8,8 +8,8 @@ import { createServer } from "vite";
 export const GAME = path.resolve(import.meta.dirname, "../../..");
 const git = (...args) => execFileSync("git", ["-C", GAME, ...args], { encoding: "utf8" }).trim();
 
-/** The game folder of a commit in a temporary checkout, with this tree's dependencies. `bring` lists files taken from this tree. */
-export function checkOut(ref, bring = []) {
+/** The game folder of a commit in a temporary checkout, with this tree's dependencies. `bring` lists files taken from this tree, `lend` those taken only when the commit has none. */
+export function checkOut(ref, bring = [], lend = []) {
   const commit = git("rev-parse", "--verify", `${ref}^{commit}`);
   const temp = mkdtempSync(path.join(tmpdir(), "levi-before-"));
   const remove = () => {
@@ -26,7 +26,7 @@ export function checkOut(ref, bring = []) {
     git("worktree", "add", "--quiet", "--detach", tree, commit);
     const root = path.join(tree, path.relative(git("rev-parse", "--show-toplevel"), GAME));
     symlinkSync(path.join(GAME, "node_modules"), path.join(root, "node_modules"));
-    for (const file of bring) copyFileSync(path.join(GAME, file), path.join(root, file));
+    for (const file of [...bring, ...lend.filter((f) => !existsSync(path.join(root, f)))]) copyFileSync(path.join(GAME, file), path.join(root, file));
     return { root, cacheDir: path.join(temp, "vite"), remove };
   } catch (e) {
     remove();

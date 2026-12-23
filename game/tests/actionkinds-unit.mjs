@@ -25,6 +25,7 @@ const as = (Class, fields) => Object.assign(Object.create(Class.prototype), fiel
 
 const s = M.newState(0, 0, 1);
 const at = (target) => as(M.DriveSystem, { time: 1, lastTargetT: 1, lastTarget: target });
+const parked = (v) => ({ t: "own", v: { kind: "car", name: "Lada", damage: 0, propId: 7, ...v } });
 const prop = (kind, pkind = "car") => ({ t: "prop", kind, p: { id: "p1", kind: pkind } });
 for (const [target, kind, what] of [
   [{ t: "taxi", fee: 20 }, "taxi", "the taxi you ordered"],
@@ -33,13 +34,31 @@ for (const [target, kind, what] of [
   [{ t: "npc", kind: "car" }, "theft", "a car somebody drives"],
   [{ t: "steal", p: { id: "r1", kind: "skis" } }, "theft", "skis on a rack"],
   [prop("kicksled", "kicksled"), null, "a borrowed kick sled"],
-  [prop("car", "mound"), null, "a snowed-in car"],
+  [prop("car", "mound"), "unearth", "a snowed-in car"],
   [{ t: "own", v: { kind: "car", name: "Lada", damage: 0 } }, null, "your own car"],
   [{ t: "own", v: { kind: "car", name: "Lada", damage: 0, snow: 1 } }, "danger", "your own car under snow"],
+  [parked({ entered: true }), null, "a parked car you have driven"],
+  [parked({ entered: true, snow: 1 }), "danger", "a parked car you have driven, under new snow"],
+  [parked({}), "theft", "a parked car you only brushed off"],
+  [parked({ snow: 0.5 }), "theft", "a parked car you brushed off half way"],
+  [parked({ buried: true, snow: 1 }), "unearth", "a car you are digging out"],
+  [parked({ flip: { rest: true } }), "unearth", "a parked car on its roof"],
+  [parked({ kind: "kicksled" }), null, "a kick sled that was bumped into"],
   [null, null, "nothing"],
 ]) {
   const drive = at(target);
   ok(drive.eKind(s) === kind, `${what} is ${kind ?? "nothing special"}`);
+}
+for (const [target, label] of [
+  [parked({}), "Steal the car"],
+  [parked({ kind: "pickup" }), "Steal the car"],
+  [parked({ kind: "snowmobile", snow: 0.5 }), "Steal the snowmobile anyway"],
+  [parked({ damage: 100 }), "Steal the car (wrecked)"],
+  [parked({ entered: true }), "Drive the Lada"],
+  [parked({ buried: true, snow: 1 }), ""],
+]) {
+  const said = at(target).eLabel(s);
+  ok(said === label, `E says "${label}" (${said})`);
 }
 
 const wheel = (v, ride) => {

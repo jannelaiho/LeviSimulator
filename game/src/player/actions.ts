@@ -88,11 +88,11 @@ let lastSwing: object | null = null;
 let usedX = 0;
 let usedZ = 0;
 const seconds = (): number => performance.now() / 1000;
-/** Changing cars, trying a theft again and "Skis off (then E again for the car)" must not make the next theft wait. */
+/** Changing cars, trying a theft again, digging out the car first and "Skis off (then E again for the car)" must not make the next theft wait. */
 function startPause(a: ContextAction, kind: ActionKind | null | undefined, s: SimState): void {
   if ((a.key ?? "E") !== "E" || a.afterPause) return;
   pausing = true;
-  theftFree = s.player.mode === "drive" || kind === "theft" || kind === "skisOff";
+  theftFree = s.player.mode === "drive" || kind === "theft" || kind === "skisOff" || kind === "unearth";
   lastTouchE = seconds();
   usedX = s.player.x;
   usedZ = s.player.z;

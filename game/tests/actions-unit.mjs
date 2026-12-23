@@ -555,6 +555,10 @@ try {
       friendly({ kind: () => "skisOff" });
       doFriendly();
       ok(tap() === "vehicle", "nor when the pause of an earlier action was still running");
+      rest();
+      friendly({ kind: () => "unearth" });
+      doFriendly();
+      ok(tap() === "vehicle", "nor does getting into the car you have just dug out");
       friendly();
       parked = null;
       offers.pop();

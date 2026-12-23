@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { WEAPONS, isGun, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons";
 import { LOOT_THROW } from "../loot/defs";
 import type { ThrowDef } from "./throwDef";
-import { weaponModel } from "./weaponView";
+import { shareShapes, weaponModel } from "./weaponView";
 
 export type { ThrowDef };
 export type ThrowKind = WeaponId | "glass" | "can";
@@ -60,7 +60,17 @@ const lam = (c: string, opacity?: number): THREE.Material => {
   return m;
 };
 
+const drinks = new Map<"glass" | "can", THREE.Group>();
 function drinkModel(k: "glass" | "can"): THREE.Group {
+  let t = drinks.get(k);
+  if (!t) {
+    drinks.set(k, (t = buildDrink(k)));
+    shareShapes(t);
+  }
+  return t.clone();
+}
+
+function buildDrink(k: "glass" | "can"): THREE.Group {
   const g = new THREE.Group();
   if (k === "can") {
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 10), lam("#c9ccd2"));

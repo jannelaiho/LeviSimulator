@@ -1334,7 +1334,10 @@ export class CrimeGlue implements StrikeHooks {
       for (const [id, o] of this.groundObjs)
         if (!keep.has(id) && !this.lifting.has(groundKeyOf(id))) {
           this.group.remove(o);
-          o.traverse((part) => (part as THREE.Mesh).geometry?.dispose());
+          o.traverse((part) => {
+            const shape = (part as THREE.Mesh).geometry;
+            if (shape && !shape.userData.shared) shape.dispose();
+          });
           this.groundObjs.delete(id);
         }
       for (const g of list)

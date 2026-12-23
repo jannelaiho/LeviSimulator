@@ -291,6 +291,8 @@ export interface ArtScreen {
   /** `samples` is the edge smoothing of the graphics tier: 0 on Low. */
   setSize(width: number, height: number, samples: number): void;
   render(renderer: THREE.WebGLRenderer, frame: ArtFrame): void;
+  /** Builds ahead of time the shaders of what `render` draws outside the game's own scene. */
+  warm?(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<unknown>;
   /** Another tier took over: free the graphics memory. `render` may be called again later. */
   rest?(): void;
 }

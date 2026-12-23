@@ -62,6 +62,14 @@ export class Splats {
   constructor(scene: THREE.Scene) {
     this.group.name = "snowball-splats";
     scene.add(this.group);
+    this.putShaderInScene();
+  }
+
+  private putShaderInScene(): void {
+    const { m } = this.take();
+    m.visible = false;
+    this.group.add(m);
+    this.next = 0;
   }
 
   private take(): Splat {

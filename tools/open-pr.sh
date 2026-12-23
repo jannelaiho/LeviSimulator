@@ -21,6 +21,7 @@ Opening: --title and --body-file are required, and so is the issue: --issue N, o
   the pull request's "Closes #N" / "Related to #N" lines unless it brings its own or --issue names others.
 The issue lines go below the leading attribution lines (an HTML comment or "_Requested by" line), which stay first.
 --issue may be given more than once; --relation related writes "Related to #N" for a slice of an epic.
+In a shallow clone the full history is fetched first.
 If the branch is behind the base it is rebased onto it first. On a conflict the rebase is aborted, the branch is
   left as it was, and the conflicting files are listed. --no-rebase pushes the branch as it is.
 A run that only changes the title or description (no new commit, no conflict with the base) leaves the branch alone, so its
@@ -163,6 +164,15 @@ fi
 base_url=$(github_retry 'read the repository' gh api "repos/$repo" --jq .clone_url) || exit 2
 github_retry "fetch $base" git -C "$root" fetch -q "$base_url" "$base" || exit 2
 base_sha=$(git -C "$root" rev-parse FETCH_HEAD)
+# A shallow clone can hide the commit the branch and the base share, and git then refuses to merge them. The base's
+# repository may not know a fork's commits, so the remotes are asked too. This depth is what --unshallow means, but it
+# does not fail when another worktree has fetched the history meanwhile.
+shallow() { [ "$(git -C "$root" rev-parse --is-shallow-repository)" = true ]; }
+for source in "$base_url" $(git -C "$root" remote); do
+  shallow || break
+  github_retry "fetch the full history from $source" git -C "$root" fetch -q --depth=2147483647 --no-tags --no-write-fetch-head "$source" HEAD || true
+done
+! shallow || fail "nothing was pushed: this is a shallow clone and no remote gave its full history; run this again if a fetch failed above, add the remote that has the missing commits, or push from a fresh full clone"
 # Keep origin/<base> current: test:pr and reviewers diff against it, and a rebase onto another remote leaves it stale.
 git -C "$root" update-ref "refs/remotes/origin/$base" "$base_sha" 2>/dev/null || true
 # A cloud session that started outside the repository folder missed the SessionStart hook, so its identity is still

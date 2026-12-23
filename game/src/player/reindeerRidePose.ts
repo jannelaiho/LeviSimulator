@@ -136,6 +136,7 @@ export function astridePose(t: Pose, o: AstrideOpts): number {
   t.rootX = o.fig.saddle.x - o.x - wx;
   t.rootZ = o.fig.saddle.z - o.z - wz;
   t.rootY = o.fig.saddle.y - o.y - H * Math.cos(rp);
+  t.aloft = true;
   t.crouch = 0;
   t.torsoPitch =
     0.46 + 0.16 * gw + 0.04 * tw - (o.fig.pitch - bp) * 0.32 + bp * (bp > 0 ? 1.15 : 0.7) - b * 0.1 * sb + (g.hop >= 0 ? 0.25 * Math.sin(Math.PI * g.hop) : 0);

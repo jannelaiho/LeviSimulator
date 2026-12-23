@@ -43,6 +43,7 @@ export function mushPose(t: Pose, o: MushOpts): number {
     return 16;
   }
   idlePose(t, o.time, 5, 0);
+  t.aloft = true;
   const sp = Math.min(1, o.speed / 8);
   t.crouch = 0.06 + 0.05 * sp + 0.07 * o.brake;
   t.hipL = t.hipR = 0.3 + 0.1 * sp;

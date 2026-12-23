@@ -8,6 +8,11 @@ const out = await build({
       `export { moved } from "./src/npc/body/motion.ts";`,
       `export { FOOTFALL, footfall, gaitTrack, idlePose, locoPose, newGait, stepsAt, walkPose } from "./src/npc/anim.ts";`,
       `export { initSnowDepth, snowSinkAt, wadeAt } from "./src/fx/snowDepth.ts";`,
+      `export { astridePose, newGait as newDeerGait } from "./src/player/reindeerRidePose.ts";`,
+      `export { benchPose, mushPose } from "../places/levi/content/tours/pose.ts";`,
+      `export { riderPose } from "./src/sledhill/pose.ts";`,
+      `export { handPose } from "./src/hands/pose.ts";`,
+      `export { newAct } from "./src/hands/timing.ts";`,
       `export { ankleOver, HEEL, SOLE, TOE } from "./src/npc/body/steps.ts";`,
     ].join("\n"),
     resolveDir: process.cwd(),
@@ -183,6 +188,62 @@ for (const [name, speed, yaw, scale, soft] of [
     wildest = Math.max(wildest, Math.abs(p.hipL), Math.abs(p.hipR));
   }
   check(wildest < 1, `somebody moved from a flight to far below keeps their feet down (hips at most ${wildest.toFixed(2)} rad)`);
+}
+
+const LEGS = ["hipL", "hipR", "kneeL", "kneeR", "crouch", "footPitch"];
+/** How much a side slope of `deg` moves the legs of somebody in this pose, in radians or metres. */
+function bentBy(deg, pose) {
+  const tan = Math.tan((deg * Math.PI) / 180);
+  const legs = (groundAt) => {
+    const states = new WeakMap();
+    const look = LOOK();
+    let p;
+    for (let i = 0; i < 30; i++) p = M.moved(states, pose(), look, 10 + i * DT, { groundAt, x: 0, y: 0, z: 0, yaw: 0 }).pose;
+    return LEGS.map((key) => p[key]);
+  };
+  const flat = legs(() => 0);
+  return Math.max(...legs((x) => x * tan).map((v, i) => Math.abs(v - flat[i])));
+}
+const posed = (fill) => () => {
+  const p = M.newPose();
+  fill(p);
+  return p;
+};
+const saddle = { x: 0, y: 1.41, z: -0.3 };
+const astride = (sc) =>
+  posed((p) =>
+    M.astridePose(p, { sc, bulk: 1, ds: 1, x: 0, y: 0, z: 0, yaw: 0, fig: { saddle, pitch: 0, buckP: 0 }, gait: M.newDeerGait(), time: 1, seed: 0 }),
+  );
+const mush = (running) => posed((p) => M.mushPose(p, { lean: 0, brake: 0, kick: -1, running, speed: 5, dist: 0, time: 1 }));
+for (const [name, pose] of [
+  ["a reindeer rider", astride(1)],
+  ["a tall reindeer rider", astride(1.3)],
+  ["somebody on a dog sled", mush(false)],
+  ["somebody on a sleigh's bench", posed((p) => M.benchPose(p, 1, 0, 0.7))],
+  ["somebody on a toboggan", () => M.riderPose(M.newPose(), { kind: 0, speed: 3, lean: 0, brake: 0, flat: false, back: false, time: 1, seed: 0 })],
+  ["somebody on a tube", () => M.riderPose(M.newPose(), { kind: 1, speed: 3, lean: 0, brake: 0, flat: false, back: false, time: 1, seed: 0 })],
+])
+  for (const deg of [17, 24]) check(bentBy(deg, pose) < 1e-6, `${name} keeps their legs as they are over a side slope of ${deg} degrees`);
+check(bentBy(17, () => M.idlePose(M.newPose(), 1, 5, 0.3)) > 0.3, "somebody on foot bends a leg on the same slope");
+check(bentBy(17, mush(true)) > 0.1, "somebody running behind the dog sled does too");
+{
+  const states = new WeakMap();
+  const look = LOOK();
+  const act = M.newAct("pickup", 0);
+  const slope = Math.tan((15 * Math.PI) / 180);
+  let last = null;
+  let worst = 0;
+  let deepest = 0;
+  for (let i = -30; i * DT < act.dur; i++) {
+    const pose = M.idlePose(M.newPose(), 1, 5, 0.3);
+    act.t = Math.max(0, i * DT);
+    M.handPose(pose, act, { yaw: 0, turn: false });
+    deepest = Math.max(deepest, pose.hipL + pose.hipR);
+    const feet = ankles(M.moved(states, pose, look, 10 + i * DT, { groundAt: (x) => x * slope, x: 0, y: 0, z: 0, yaw: 0 }).pose);
+    if (last && i > 0) for (const n of [0, 1]) worst = Math.max(worst, Math.hypot(feet[n].up - last[n].up, feet[n].ahead - last[n].ahead));
+    last = feet;
+  }
+  check(deepest > 1.8 && worst < 0.03, `picking something up on a slope moves no foot at once (at most ${(worst * 100).toFixed(1)} cm a frame)`);
 }
 
 const TWENTY = Math.tan((20 * Math.PI) / 180);

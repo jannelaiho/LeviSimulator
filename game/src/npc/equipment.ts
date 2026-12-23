@@ -3,6 +3,22 @@ import { clamp01, smooth } from "../math.ts";
 
 export const CARRY_FIST = 0.7;
 
+/** Boots without skis: `standOnSlope` tilts them, so the pose must not carry the slope as well. */
+export function bootsOnly(p: Pose): void {
+  p.stand = 0;
+  p.footPitch = 0;
+  p.footRoll = 0;
+}
+
+const onSnow = (p: Pose): boolean => p.skis === 1 || p.board;
+
+/** What tilts the feet changes at once when skis go on or come off, so the tilt cannot be blended. */
+export function swapFooting(from: Pose, to: Pose): void {
+  if (onSnow(from) === onSnow(to)) return;
+  from.footPitch = to.footPitch;
+  from.footRoll = to.footRoll;
+}
+
 export function skisOnShoulder(p: Pose): void {
   p.skis = 2;
   p.poles = false;
@@ -47,6 +63,8 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
   p.kneeL += 0.18 * bend;
   p.kneeR += 0.18 * bend;
   if (carried) {
+    bootsOnly(p);
+    p.xc = false;
     if (board) boardUnderArm(p);
     else skisOnShoulder(p);
   } else if (board) {

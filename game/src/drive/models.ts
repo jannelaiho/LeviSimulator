@@ -4,6 +4,7 @@ import { hiDetail, quality } from "../render/quality";
 import { alpineModel, loadAlpine } from "../world/alpine";
 import { box as roundBox } from "../world/mesh";
 import type { VehicleKind } from "../sim/driveTypes";
+import { type BodyMotion, newMotion } from "./bodyMotion";
 import {
   lampGlow,
   lensOff,
@@ -92,6 +93,7 @@ export interface VehicleModel {
   cam: [number, number];
   engine: THREE.Vector3;
   wheelR: number;
+  motion: BodyMotion;
   snowParts: THREE.Mesh[];
   screenSnow: THREE.Mesh | null;
   bury: THREE.Mesh | null;
@@ -303,7 +305,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
       sphere.radius = Math.max(sphere.radius, Math.hypot(w.x, w.r, w.z) + w.r + w.w);
     });
     m.wheelSets = [...sets.values()];
-    m.wheelState = new Float64Array(shape.wheels.length * 2).fill(NaN);
+    m.wheelState = new Float64Array(shape.wheels.length * 2 + 2).fill(NaN);
     m.wheelFlip = shape.wheels.map((w) => w.x < 0);
     if (shape.rim === "alloy")
       detail(m, () => {
@@ -433,6 +435,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
     cam: [7, 2.6],
     engine: new THREE.Vector3(0, 1, -1.5),
     wheelR: 0.33,
+    motion: newMotion(0, 0),
   };
   if (kind === "kicksled") kicksled(m);
   else fromShape(m, vehicleShape(kind, carVariant(color)), kind);
@@ -472,10 +475,17 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
 
 const WM = new THREE.Matrix4();
 const WR = new THREE.Matrix4();
+/** The wheels stay on the road while the body they hang in dips and leans. */
+const UNTILT = new THREE.Matrix4();
+const TILT = new THREE.Euler();
 export function syncWheels(m: VehicleModel): void {
   if (!m.wheelSets.length) return;
   const st = m.wheelState;
-  let changed = false;
+  const { dive, lean } = m.motion;
+  const n = m.wheels.length * 2;
+  let changed = st[n] !== dive || st[n + 1] !== lean;
+  st[n] = dive;
+  st[n + 1] = lean;
   for (let i = 0; i < m.wheels.length; i++) {
     const steer = m.wheels[i].rotation.y,
       spin = m.wheelSpins[i].rotation.x;
@@ -486,12 +496,13 @@ export function syncWheels(m: VehicleModel): void {
     }
   }
   if (!changed) return;
+  UNTILT.makeRotationFromEuler(TILT.set(dive, 0, lean)).transpose();
   for (const set of m.wheelSets) {
     for (let k = 0; k < set.wheels.length; k++) {
       const wi = set.wheels[k];
       const pivot = m.wheels[wi];
       pivot.updateMatrix();
-      WM.copy(pivot.matrix).multiply(WR.makeRotationX(m.wheelSpins[wi].rotation.x));
+      WM.multiplyMatrices(UNTILT, pivot.matrix).multiply(WR.makeRotationX(m.wheelSpins[wi].rotation.x));
       if (m.wheelFlip[wi]) WM.multiply(WR.makeRotationY(Math.PI));
       set.tyres.setMatrixAt(k, WM);
       set.rims.setMatrixAt(k, WM.multiply(set.rimLocal[k]));

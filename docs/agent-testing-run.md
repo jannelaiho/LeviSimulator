@@ -19,7 +19,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
 - To stop a `npx vite preview` you started, kill the node process it spawned (find it with `pgrep -P <npx pid>`),
   not the `npx` wrapper: the wrapper dies and the server keeps the port.
 - To compare two builds, give each its own server. A second `npx vite preview` refuses to start without
-  `--bypass-lock`: `npx vite preview --outDir <the other build> --port <another port> --strictPort --bypass-lock`.
+  `--bypass-lock`: `npx vite preview --outDir <the other build> --host 127.0.0.1 --port <another port> --strictPort --bypass-lock` (without `--host` a Mac listens on IPv6 only, and `127.0.0.1` is refused).
 - Prove logic with a unit test where that shows the same thing.
 - Memory growth (a leak no unit test sees): `sh tests/e2e/gate.sh node tests/e2e/look-growth.mjs <url>` prints what a phone and a computer hold at the title screen and after each round of places (`--rounds 20` for a long run), and exits 1 when a later round grew by more than `--limit` MB.
 

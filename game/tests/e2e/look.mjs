@@ -6,6 +6,7 @@ import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
 import { enterSeeded, readSeed, SEED_STEP_MS, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
 import {
+  debugQuery,
   GPU_ARGS,
   holdOffHappenings,
   SLACK,
@@ -82,6 +83,7 @@ const opt = {
   at: null,
   venue: null,
   flags: "",
+  query: "",
   style: "",
   weather: null,
   time: null,
@@ -117,6 +119,7 @@ const WITH_VALUE = new Set([
   "at",
   "venue",
   "flags",
+  "query",
   "style",
   "weather",
   "time",
@@ -161,7 +164,7 @@ if (!base || !outDir) {
     "usage: node tests/e2e/look.mjs <base url> <out dir> [--title] [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--venue <id>[:<point>]]... [--yaw r] [--dist m] [--pitch r]",
   );
   console.error(
-    `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--style <id>] [--front] [--gfx low|medium|high]`,
+    `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
     "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
   );
   process.exit(2);
@@ -348,6 +351,8 @@ async function doorFadeOver(page) {
   if (!(await untilTrue(page, () => !window.__levi.interiors.busy, null, 10000))) throw new Error("a door's black fade never ended");
 }
 
+const PUSHED_OUT_M = 40;
+
 async function goOutdoors(page, stop, target) {
   const coords = /^(-?[\d.]+),(-?[\d.]+)$/.exec(stop.where);
   if (coords) [target.x, target.z] = [Number(coords[1]), Number(coords[2])];
@@ -361,7 +366,12 @@ async function goOutdoors(page, stop, target) {
     yaw: stop.yaw ?? num(opt.yaw) ?? 0,
   });
   const arrived = await untilTrue(page, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, target, 10000);
-  if (!arrived) throw new Error(`the player never reached ${stop.where}`);
+  if (arrived) return;
+  const at = await page.evaluate(() => ({ x: +window.__levi.state.player.x.toFixed(1), z: +window.__levi.state.player.z.toFixed(1) }));
+  // whoever lands inside a house or a rock is pushed out of it by the game, to the nearest free point
+  if (Math.hypot(at.x - target.x, at.z - target.z) > PUSHED_OUT_M) throw new Error(`the player never reached ${stop.where}, but stands at ${at.x},${at.z}`);
+  console.error(`look: something solid stands at ${stop.where}, so the player stands at the nearest free point, ${at.x},${at.z}`);
+  Object.assign(target, at);
 }
 
 // without its own numbers a stop gets the game's own camera, never the one the stop before it asked for
@@ -550,7 +560,7 @@ const browser = await chromium.launch({ args: GPU_ARGS });
 let failed = false;
 let page;
 try {
-  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${scene.date ? `&date=${encodeURIComponent(scene.date)}` : ""}`;
+  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${scene.date ? `&date=${encodeURIComponent(scene.date)}` : ""}${debugQuery(opt.query)}`;
   const url = `${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`;
   if (opt.title) {
     const errors = await titlePictures(browser, url, outDir);

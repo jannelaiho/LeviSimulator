@@ -7,7 +7,7 @@ import type { Body, NpcSystem } from "../npc";
 import { hash01, Rng } from "../npc/rng";
 import { makeLook } from "../npc/look";
 import { newPose, type Look, type Pose } from "../npc/rig";
-import { crashPose, idlePose, stridePhase, walkPose } from "../npc/anim";
+import { IDLE_CHAT, crashPose, idlePose, stridePhase, walkPose } from "../npc/anim";
 import { tossPose } from "../player/throwables";
 import type { Places } from "../events/places";
 import { FORT_D, type Forts } from "./forts";
@@ -976,7 +976,7 @@ export class Fight {
           const sp = moved / Math.max(1e-3, c.dt);
           walkPose(p, stridePhase(t * 3.2, Math.min(3.5, sp || 3)), Math.min(3.5, sp || 3));
         } else {
-          idlePose(p, t, slot % 4, slot);
+          idlePose(p, t, slot % 4 || IDLE_CHAT, slot);
           if (st.cover) {
             p.crouch = 0.32;
             p.hipL = p.hipR = 1.0;

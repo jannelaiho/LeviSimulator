@@ -13,6 +13,7 @@ import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import type { Footing, GroundAt } from "./body/footing";
 import { footingOf, moved, seated, unmoved, type Motion, type Spot } from "./body/motion";
+import { boardOnSnow, footOnSnow, reach, snowPlane, type LegAngles } from "./skiFeet";
 import { EYES, FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
@@ -119,6 +120,11 @@ export interface Pose {
   kneeL: number;
   kneeR: number;
   footPitch: number;
+  footRoll: number;
+  /** how far skis or a board are tipped on edge */
+  edge: number;
+  /** 1 when the legs bend by themselves to keep skis or a board on the snow */
+  stand: number;
   footL: number;
   footR: number;
   shL: number;
@@ -185,6 +191,9 @@ export const NUMERIC_POSE_KEYS = [
   "kneeL",
   "kneeR",
   "footPitch",
+  "footRoll",
+  "edge",
+  "stand",
   "footL",
   "footR",
   "shL",
@@ -235,6 +244,9 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
   kneeL: 0.05,
   kneeR: 0.05,
   footPitch: 0,
+  footRoll: 0,
+  edge: 0,
+  stand: 0,
   footL: 0,
   footR: 0,
   shL: 0,
@@ -1119,7 +1131,7 @@ function skiGeo(): THREE.BufferGeometry {
     .rotateX(-0.25)
     .translate(0, -0.1, 0.765);
   const binding = fixed(roundBox(0.07, 0.03, 0.34), 0x333333).translate(0, -0.095, -0.05);
-  const deco = fixed(roundBox(0.087, 0.024, 0.3), 0xf0f0f0).translate(0, -0.117, -0.55);
+  const deco = fixed(roundBox(0.087, 0.024, 0.3), 0x2a3038).translate(0, -0.117, -0.55);
   const flames = flameRow(
     [-0.02, 0.02, -0.02, 0.02],
     [0.3, 0.36, 0.3, 0.36],
@@ -1686,6 +1698,25 @@ const Lm = new THREE.Matrix4();
 const Km = new THREE.Matrix4();
 const Am = new THREE.Matrix4();
 const Bm = new THREE.Matrix4();
+const Gm = new THREE.Matrix4();
+const Dm = new THREE.Matrix4();
+const Fm = new THREE.Matrix4();
+const BENT: LegAngles = { hip: 0, out: 0, knee: 0 };
+const _p1 = new THREE.Vector3(),
+  _p2 = new THREE.Vector3(),
+  _s2 = new THREE.Vector3();
+const _q1 = new THREE.Quaternion(),
+  _q2 = new THREE.Quaternion();
+
+function blendTo(out: THREE.Matrix4, goal: THREE.Matrix4, k: number): void {
+  if (k > 0.999) {
+    out.copy(goal);
+    return;
+  }
+  out.decompose(_p1, _q1, _s2);
+  goal.decompose(_p2, _q2, _s2);
+  out.compose(_p1.lerp(_p2, k), _q1.slerp(_q2, k), _s2);
+}
 const Ym = new THREE.Matrix4();
 
 interface HeldLook {
@@ -1723,6 +1754,14 @@ export const HELD_TORCH = 100;
 /** The codes from 101 on belong to the loads of npc/loads.ts. */
 export const HELD_MIC = 121;
 export const HELD_STICKS = 122;
+export const HELD_CLOTH = 123;
+export const HELD_SPOON = 124;
+export const HELD_POLISH = 125;
+export const HELD_POUR = 126;
+const inBothHands = (code: number): boolean => code === HELD_STICKS || code === HELD_POLISH || code === HELD_POUR || !!LOADS[code]?.both;
+const BOTTLE_CODE = 4;
+const GLASS_TINT = new THREE.Color(0xdfe9ee);
+const CLOTH_WHITE = new THREE.Color(0xe9e6dc);
 const MIC_BLACK = new THREE.Color(0x1c1c20);
 const MIC_GREY = new THREE.Color(0x6a6d73);
 const STICK_WOOD = new THREE.Color(0xd9b27a);
@@ -1998,8 +2037,10 @@ export class CharacterBatch {
       loc(Xm, R0, 0, 0, 2.7, 0, 0, 0, "XYZ");
       this.put(PART.Akja, Xm, look.gear);
     }
-    if (pose.board) this.put(PART.Board, R, look.gear);
-    else if (pose.boardCarry) {
+    if (pose.board) {
+      if (pose.stand > 0) this.ground(pose);
+      this.put(PART.Board, pose.stand > 0 ? Dm : R, look.gear);
+    } else if (pose.boardCarry) {
       this.carriedBoard(look);
     }
   }
@@ -2031,6 +2072,7 @@ export class CharacterBatch {
     const pose = m?.pose ?? src;
     this.setRoot(x, y, z, yaw, pose, look.scale);
     placeBody(BODY, pose, look.stoop ?? 0, m);
+    if (pose.stand > 0) this.ground(pose);
     this.blob(x, ground, z, yaw, pose, look.scale, m && spot ? footingOf(body.motions, look) : undefined);
     if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
     if (this.headless) this.eye.copy(EYES).applyMatrix4(Hm);
@@ -2062,6 +2104,11 @@ export class CharacterBatch {
     this.addGear(pose, look);
   }
 
+  private ground(pose: Pose): void {
+    snowPlane(Gm, R0, R, pose);
+    if (pose.board) boardOnSnow(Dm, Gm, pose);
+  }
+
   private bodyArm(body: BodyMeshes, i: number, x: number, y: number, z: number, pose: Pose, look: Look, m: Motion | undefined): void {
     const L = i === 0;
     placeArm(ARM, Tm, pose, L, look.bulk, m);
@@ -2079,9 +2126,21 @@ export class CharacterBatch {
     const knee = L ? pose.kneeL : pose.kneeR;
     const out = side * (L ? pose.legOutL : pose.legOutR);
     const back = m ? m.hipX / LEG : 0;
-    loc(Lm, Pm, side * HIP_X, 0, 0, hip, 0, out - (m?.hipRoll ?? 0) - back, "ZXY");
+    const swing = out - (m?.hipRoll ?? 0) - back;
+    const stand = pose.skis === 1 || pose.board ? pose.stand : 0;
+    BENT.hip = hip;
+    BENT.knee = knee;
+    BENT.out = swing;
+    if (stand > 0) {
+      footOnSnow(Fm, pose.board ? Dm : Gm, pose, L);
+      reach(BENT, Pm, Fm, L);
+      BENT.hip = hip + (BENT.hip - hip) * stand;
+      BENT.knee = knee + (BENT.knee - knee) * stand;
+      BENT.out = swing + (BENT.out - swing) * stand;
+    }
+    loc(Lm, Pm, side * HIP_X, 0, 0, BENT.hip, 0, BENT.out, "ZXY");
     body.set(BONE.thigh[i], Lm, look.limb);
-    loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
+    loc(Km, Lm, 0, -THIGH, 0, -BENT.knee, 0, 0, "XYZ");
     body.set(BONE.shin[i], Km, look.limb);
     loc(
       Am,
@@ -2089,11 +2148,12 @@ export class CharacterBatch {
       0,
       -SHIN,
       0,
-      -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR),
+      -(BENT.hip - BENT.knee) + pose.footPitch + (L ? pose.footL : pose.footR),
       L ? pose.skiYawL : pose.skiYawR,
       back - out + (m?.footRoll ?? 0),
       "ZYX",
     );
+    if (stand > 0) blendTo(Am, Fm, stand);
     body.set(BONE.foot[i], Am);
     this.addSki(pose, look, L);
   }
@@ -2169,8 +2229,8 @@ export class CharacterBatch {
       this.put(PART.Cup, Xm, WHITE);
     }
     const hp = pose as HandPose;
-    if (hp.held && (!!hp.heldL === L || hp.held === HELD_STICKS || LOADS[hp.held]?.both))
-      this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
+    if (hp.held && (!!hp.heldL === L || inBothHands(hp.held)))
+      this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (L && hp.held === HELD_POUR ? 0 : (hp.heldTilt ?? 0)), hand, L);
   }
 
   private addLegs(pose: Pose, look: Look, lk: number): void {
@@ -2207,7 +2267,8 @@ export class CharacterBatch {
       this.put(PART.Ski, Xm, look.gear);
     }
     if (pose.board) {
-      loc(Xm, R, 0, 0.0, 0, 0, 0, 0, "XYZ");
+      Xm.copy(R);
+      if (pose.stand > 0) blendTo(Xm, Dm, pose.stand);
       this.put(PART.Board, Xm, look.gear);
     } else if (pose.boardCarry) {
       this.carriedBoard(look);
@@ -2283,19 +2344,37 @@ export class CharacterBatch {
   }
 
   private load(l: LoadLook, pitch: number, hand: number): void {
-    if (l.chest) loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
-    else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
-    for (const { size, at, turn, col } of l.pieces) {
+    for (const { size, at, turn, col, on } of l.pieces) {
+      if (on === "chest") loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
+      else if (on === "feet") Ym.copy(R);
+      else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
       loc(Xm, Ym, at[0], at[1], at[2], 0, turn, 0, "XYZ");
       Xm.scale(_s.set(size[0], size[1], size[2]));
       this.put(PART.Small, Xm, col);
     }
   }
 
-  private held(code: number, pitch: number, hand: number): void {
+  private cloth(pitch: number, hand: number): void {
+    loc(Xm, Em, 0, -hand - 0.075, -0.02, pitch, 0.4, 0, "XYZ");
+    Xm.scale(_s.set(0.13, 0.022, 0.15));
+    this.put(PART.Small, Xm, CLOTH_WHITE);
+  }
+
+  private emptyGlass(pitch: number, hand: number): void {
+    loc(Xm, Em, 0, -hand - 0.05, -0.04, pitch, 0, 0, "XYZ");
+    Xm.scale(_s.set(1.5, 1.7, 1.5));
+    this.put(PART.Shot, Xm, GLASS_TINT);
+  }
+
+  private held(code: number, pitch: number, hand: number, left: boolean): void {
     if (code === HELD_TORCH) return this.torch(pitch, hand);
     if (code === HELD_MIC) return this.mic(pitch, hand);
-    if (code === HELD_STICKS) return this.stick(hand);
+    if (code === HELD_STICKS || code === HELD_SPOON) return this.stick(hand);
+    if (code === HELD_POLISH || code === HELD_POUR) {
+      if (left) return this.emptyGlass(pitch, hand);
+      if (code === HELD_POUR) return this.held(BOTTLE_CODE, pitch, hand, false);
+    }
+    if (code === HELD_CLOTH || code === HELD_POLISH) return this.cloth(pitch, hand);
     if (LOADS[code]) return this.load(LOADS[code], pitch, hand);
     const h = HELD[code];
     if (!h) return;

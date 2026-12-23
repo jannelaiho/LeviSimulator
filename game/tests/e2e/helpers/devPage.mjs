@@ -49,13 +49,12 @@ export async function withDevPage({ browser, root = GAME, cacheDir, url, viewpor
   await server.listen();
   const page = await browser.newPage({ viewport });
   try {
+    const broke = new Promise((resolve) => page.once("pageerror", resolve));
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => fault(m) && errors.push(m.text().slice(0, 600)));
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/${url}`);
-    await Promise.race([
-      page.waitForSelector("body[data-ready]", { state: "attached", timeout: 60000 }),
-      page.waitForEvent("pageerror", { timeout: 60000 }).then((e) => Promise.reject(e)),
-    ]);
+    const ready = page.waitForSelector("body[data-ready]", { state: "attached", timeout: 60000 });
+    await Promise.race([ready, broke.then((e) => Promise.reject(e))]).catch((e) => Promise.reject(new Error(errors[0] ?? e.message)));
     return { answer: await use(page), errors };
   } finally {
     await page.close();
@@ -70,6 +69,8 @@ export const imageTag = (file) =>
 export async function saveSheet(browser, file, { width, css, body }) {
   const page = await browser.newPage({ viewport: { width, height: 400 } });
   await page.setContent(`<style>body{margin:0;background:#111;color:#fff;font:16px sans-serif}${css}</style>${body}`);
+  // WebKit can take the screenshot before it has decoded them, and leaves them blank
+  await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode())));
   await page.screenshot({ path: file, fullPage: true });
   await page.close();
   console.log(JSON.stringify({ sheet: file }));

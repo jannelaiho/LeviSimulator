@@ -122,6 +122,7 @@ const SPILL_LINE: Record<string, string[]> = {
   bank: ["Face first. Soft, at least.", "The snow bank eats you whole."],
   person: ["Pile-up!", "Sled meets sled. Everyone loses."],
 };
+const SLED_SINK = 0.02;
 const NAMES = ["toboggan", "snow tube"] as const;
 const HINT_KEY = "levi.sled.hint";
 const POS = new THREE.Vector3();
@@ -1087,6 +1088,8 @@ export class SledHill {
     this.hill.update(dt, hillLife(hour) > 0);
     const hA = (x: number, z: number) => this.o.world.heightAt(x, z);
     const r = this.ride;
+    // a sled spreads the weight: only somebody on skis or on foot sinks into soft snow
+    if (r && p.mode === "ski") root.position.y = Math.max(root.position.y, pos.y - SLED_SINK);
     if (r && p.mode === "ski" && r.behind == null) {
       const b = r.sled;
       const yaw = b.kind === TUBE ? b.spin : b.heading;

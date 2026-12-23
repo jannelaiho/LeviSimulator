@@ -37,12 +37,12 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--yaw`, `--dist`, `--pitch` | Camera for every stop. The yaw is the player's: forward is `(-sin yaw, -cos yaw)`, and the camera sits behind. Default yaw 0 |
 | `--date YYYY-MM-DD[THH:MM]` | Day of the year, for the season and the sun (`?date=`; also `MM-DD`). The optional `THH:MM` is the Helsinki wall-clock time on that date for the date parser (default 12:00); the game-world time of day is the separate `--time`. Several pictures may each have their own. Each new date waits about ten seconds of game time for the roads to follow the season; people already dressed keep their clothes |
 | `--time HH:MM` | World time of day. Offline (no Worker) it is set directly instead of waiting for the shared clock |
-| `--weather <name>` | Holds the game's own weather at one moment, with the daylight and wind that go with it: `clear`, `overcast` (the most cloud the game has without snow, about half), `lightsnow`, `snow`, `heavysnow`, and `storm` (a blizzard at full strength). Village aurora and snowstorm events are left out while it is held; without it a picture taken after a time jump can still show the last event fading |
+| `--weather <name>` | Holds the game's own weather at one moment, with the daylight and wind that go with it: `clear`, `overcast` (the most cloud the game has without snow, about half), `lightsnow`, `snow`, `heavysnow`, `storm` (a blizzard at full strength) and `whiteout` (the whiteout errand's thickest moment). Village aurora and snowstorm events are left out while it is held; without it a picture taken after a time jump can still show the last event fading |
 | `--size WxH` | Viewport in CSS pixels (default 1280x720, phone 844x390). A small viewport makes a normal or high graphics picture cheap on software WebGL |
 | `--dpr n` | Device pixel ratio (default 1, phone 2). `--size 640x360 --dpr 2` gives a readable 1280x720 HUD picture. Under `run.sh` the harness sets it with `E2E_SCALE` instead |
 | `--title` | Only saves the main menu, at desktop and phone size, without the 3D view behind it; places and picture options are ignored |
 | `--freeze` | Renders the picture itself, with the game's own drawing held off. Code around the draw call in `game/src/boot/frame.ts` therefore does not show in the picture. With `--settle 0` the last `--do` and the render share one page call with no frame between, which catches an effect shorter than a software frame (about a second), such as breath or ski spray; a last `wait:` or `frames:` does not count. A `--do` that needs the game to run on (entering a venue, a teleport) wants the default settling. Needs software WebGL: on a Mac put `E2E_RENDER=software` in front of the whole command, `E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. Not with `--perf` or `--roots` |
-| `--cam x,y,z,lx,ly,lz` | With `--freeze`: puts the camera there and looks at the second point, in the world or the room being shown. Frames an exact spot inside a venue, where `@yaw/dist/pitch` stay behind the player and within the room |
+| `--cam x,y,z,lx,ly,lz` | With `--freeze`: puts the camera there and looks at the second point, in the world or the room being shown. Frames an exact spot inside a venue, where `@yaw/dist/pitch` stay behind the player and within the room. People the game's own camera does not see are not drawn, so a `--cam` picture can come out empty of them: turn the player's camera their way too, with `@yaw=` on the stop |
 | `--low` | Low graphics as a weak phone gets it (`&lowgfx=1`). Not the same as `--gfx low`, a computer with the graphics setting on low |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
 | `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
@@ -70,7 +70,9 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 
 For the menus and the HUD, `look-menus.mjs` opens every common state by itself on desktop and phone size, in
 every art style players can pick (`--style <id>` for another, `today` for the world without one): title, creator, HUD, map and legend, Controls, pause menu, Settings (and each of its groups, where it has them), Today, day so
-far, each phone app, the wheel, the touch menu or chat, driving and a bar order. It builds and serves the game itself.
+far, each phone app, the wheel, the touch menu or chat, driving and a bar order. It also pictures the screens a player
+acts in, as `screen-skis`, `screen-lift`, `screen-gun` (aimed), `screen-reindeer`, `screen-molkky`, `screen-darts`,
+`screen-karaoke`, `screen-race` and `screen-fight` (`look-menus-screens.mjs`). It builds and serves the game itself.
 
 ```sh
 sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus                                    # everything
@@ -80,7 +82,8 @@ sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus-safari --webkit --
 ```
 
 - `index.html` shows the pictures with one column a style. `report.md` lists, per state, text under 11 px, text cut off, letters cut off at the bottom,
-  overlapping plates and (phone) tap targets under 40 px. A fault the HUD already has is listed under the HUD only.
+  overlapping plates, (phone) tap targets under 40 px and text under 4.5:1 contrast (3:1 from 24 px). Text on a picture or
+  SVG plate, over the 3D view or fading is only counted, as its contrast cannot be measured: look at it yourself. A fault the HUD already has is listed under the HUD only.
 - Each is a lead to check in the picture, not a verdict: a plate that meant to lie over another is listed too.
 - It exits 1 when a state did not open or the page logged an error. One style on a phone takes about two minutes on
   software WebGL.
@@ -103,8 +106,11 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
   Without a camera it looks in from the door. The JSON line of a picture lists the rooms' extents and the lamps, to place one.
 - The fell restaurant (`v22`) has its view out of the windows upstairs; `hour` picks day or night. The view is painted once, at the
   first tier asked for.
-- `--gfx high,low`, `--style <id>`, `--flags a,b`, `--size 800x450`, `--empty` (no people).
-- The same command (same rooms, same order) gives the same picture, byte for byte on software WebGL, so run it on both commits for a before and after pair.
+- `--gfx high,low`, `--style <id>` (repeat for several), `--flags a,b`, `--size 800x450`, `--empty` (no people).
+- **Before and after in one command:** `--before <commit>` (such as `origin/main`) also draws the same rooms from that
+  commit, in a temporary checkout that is removed afterwards, and saves `sheet-<style>.png` with before on the left and
+  after on the right. The working tree's dependencies are used for both.
+- The same command (same rooms, same order) gives the same picture, byte for byte on software WebGL, so a difference in a before and after pair is the change.
 - By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=kunta` (`people=0` for an empty room).
 - It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
 
@@ -167,6 +173,7 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 | `L.setup.app("feed")` | A phone app by id: home, feed, quests, friends, selfie, taxi, ski, scores, tours, achv, guide, cabins, extra |
 | `L.setup.postSheet()` | The Frostagram post sheet over the game with a test photo (needs the online room) |
 | `L.setup.post("caption")` | Posts that photo to the feed (local worker only) |
+| `L.setup.hold("beer", 5)` | A drink in the hand, with that many sips |
 | `L.setup.gun("rifle", true)` | Owns a loaded gun and draws it (`false` holsters); rifle, shotgun, flaregun, pistol |
 | `L.setup.coop("group_photo", 2)` | Joined co-op group with two fake players standing near (needs the online room; it relays the fake roster, so use a local worker only) |
 | `L.setup.remote(4, 0, "Testi")` | A fake second player `dist` m ahead and `side` m across; `clearRemotes()` removes them |

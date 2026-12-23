@@ -35,6 +35,7 @@ export const NUM_KEYS = [
   "rootZ",
   "xcSkiL",
   "xcSkiR",
+  "underRoof",
 ] as const;
 export const REST_KEYS = ["rest", "restArms"] as const;
 export const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;

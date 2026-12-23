@@ -147,6 +147,8 @@ export interface Pose {
   xc: boolean;
   xcSkiL: number;
   xcSkiR: number;
+  /** 1 in a car, where a tall hat flattens against the ceiling */
+  underRoof: number;
 }
 export type SmokePose = Pose & { cig?: number; cigPuff?: number };
 /** How far the arms are free to rest, and where the idle pose left them: anything that moves an arm afterwards keeps it. */
@@ -196,6 +198,7 @@ export const NUMERIC_POSE_KEYS = [
   "expr",
   "xcSkiL",
   "xcSkiR",
+  "underRoof",
   "cig",
   "cigPuff",
   "held",
@@ -255,6 +258,7 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
   xc: false,
   xcSkiL: 0,
   xcSkiR: 0,
+  underRoof: 0,
 };
 
 export function newPose(): Pose {
@@ -1980,7 +1984,7 @@ export class CharacterBatch {
       this.bodyArm(body, i, x, y, z, pose, look, m);
       this.bodyLeg(body, i, pose, look, m);
     }
-    body.commit(level, look, this.bits, pose.expr, (this.bits & FEAT.FLAMES) !== 0, this.sway, seated(pose));
+    body.commit(level, look, this.bits, pose.expr, (this.bits & FEAT.FLAMES) !== 0, this.sway, seated(pose), pose.underRoof);
     if (pose.badge) {
       loc(Xm, Tm, 0, 0, -0.012, 0, 0, 0, "XYZ");
       this.put(PART.Badge, Xm, WHITE);

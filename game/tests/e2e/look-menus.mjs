@@ -11,6 +11,7 @@ import { chromium, webkit } from "playwright";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { GPU_ARGS, SOFTWARE, realErrors, setClock, skipIntro, startNew, suppressDraws, until, waitTitle, watchErrors } from "./lib.mjs";
 import { auditLayout } from "./look-menus-audit.mjs";
+import { screenStates } from "./look-menus-screens.mjs";
 
 const GAME = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const DEVICES = {
@@ -215,6 +216,7 @@ function playStates(phone) {
         if (!(await until(p, () => !window.__levi.state.interior, null, 10000))) throw new Error("still in the bar");
       },
     },
+    ...screenStates({ phone, home: SQUARE, press }),
   ];
 }
 
@@ -350,7 +352,7 @@ async function run(browser, base, style, device, results) {
     results.push({ style, device, name: "run", error: String(e.message ?? e).split("\n")[0] });
     console.log(`${style} ${device} FAILED: ${e.message}`);
   }
-  const errors = realErrors(page, /Failed to load resource: the server responded with a status of 502/);
+  const errors = realErrors(page, /status of 502|Ignored attempt to cancel a touch/);
   if (errors.length) results.push({ style, device, name: "page errors", error: errors.slice(0, 5).join(" | ") });
   await ctx.close().catch(() => {});
 }
@@ -361,6 +363,8 @@ const KINDS = {
   tails: "letters cut off at the bottom",
   targets: "tap targets under 40 px",
   overlaps: "overlapping plates",
+  contrast: "text under 4.5:1 (3:1 from 24 px)",
+  unmeasured: "texts whose contrast cannot be measured (on a picture plate, over the 3D view or fading)",
 };
 
 function report(results, finished) {
@@ -378,7 +382,7 @@ function report(results, finished) {
     const hud = r.name === "hud" ? null : huds.get(`${r.style}/${r.device}`);
     const lines = Object.entries(KINDS).flatMap(([kind, label]) => {
       const list = r.faults[kind].filter((f) => !hud?.[kind].includes(f));
-      return list.length ? [`- ${label}: ${list.join("; ")}`] : [];
+      return list.length ? [`- ${label}: ${kind === "unmeasured" ? list.length : list.join("; ")}`] : [];
     });
     if (lines.length) md.push("", `## ${r.style} ${r.device} ${r.name}`, "", ...lines);
   }

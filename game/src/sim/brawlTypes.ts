@@ -1,4 +1,4 @@
-import type { MoveId } from "../combat/moves";
+import type { Dodge, MoveId } from "../combat/moves";
 import type { Zone } from "../combat/moves";
 
 export interface BrawlState {
@@ -38,9 +38,10 @@ export interface BrawlState {
   combo?: number;
   sinceSwing?: number;
   guardHeld?: boolean;
+  guardEase?: number;
   guard?: number;
   guardBroken?: number;
-  dodge?: { t: number; dx: number; dz: number } | null;
+  dodge?: Dodge | null;
   dodgeCd?: number;
   stunRecent?: number;
   grace?: number;
@@ -56,8 +57,8 @@ export interface BrawlState {
 
 export type BrawlCommand =
   | { a: "swing"; kind: SwingKind; move?: MoveId; step?: number }
-  | { a: "guard"; on: boolean }
-  | { a: "dodge"; dx: number; dz: number }
+  | { a: "guard"; on: boolean; ease?: number }
+  | { a: "dodge"; dx: number; dz: number; ease?: number }
   | {
       a: "landed";
       hit: boolean;

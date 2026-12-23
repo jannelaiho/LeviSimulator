@@ -22,7 +22,7 @@ import { POCKET, POCKET_IDS, POCKET_MAX, WALLET_OWNERS, isLootWeapon, isPocketId
 import { audit, lootSpots, stock, hashStr, type LootSpot, type Stocked } from "./spots";
 import { disposeLootGeometries, glowDisc, pocketModel, sparkle } from "./models";
 import { LootNet } from "./net";
-import type { LootCommand, LootState } from "./sim";
+import { takenUnder, type LootCommand, type LootState } from "./sim";
 
 export interface LootOptions {
   scene: THREE.Scene;
@@ -130,9 +130,8 @@ export class LootGlue {
   private key(): string {
     return `${this.room}:${this.day}`;
   }
-  private takenList(s: SimState): number[] {
-    const L = s.loot;
-    return L && L.key === this.key() ? L.taken : [];
+  private takenList(s: SimState): readonly number[] {
+    return takenUnder(s.loot, this.key());
   }
   private lampOn(s: SimState): boolean {
     const p = s.player;
@@ -162,7 +161,7 @@ export class LootGlue {
     moved: number;
     dead: number;
     stocked: number;
-    taken: number[];
+    taken: readonly number[];
     room: number;
     day: number;
     drops: number;

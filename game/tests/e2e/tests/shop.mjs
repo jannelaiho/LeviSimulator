@@ -4,30 +4,20 @@
 // covers: game/src/ui/choiceWheel.ts
 // covers: game/src/ui/choiceLayout.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, until, watchErrors, checkNoErrors, boot, shot, waitTitle, hudLive } from "../lib.mjs";
+import { GPU_ARGS, check, finish, teleport, until, watchErrors, checkNoErrors, boot, shot, waitTitle, hudLive } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
 await page.routeWebSocket(/.*/, (ws) => ws.close());
 await boot(page, { query: "&lowgfx=1" });
 
-await page.evaluate(() => {
+const [doorX, doorZ] = await page.evaluate(() => {
   const L = window.__levi;
   L.state.stats.money = 1000;
   L.state.stats.hasLiftPass = false;
-  const v = L.world.features.venues.find((q) => q.id === "v43");
-  L.commands.push({ type: "teleport", x: v.door[0] + 1.5, z: v.door[1] + 1.5 });
+  return L.world.features.venues.find((q) => q.id === "v43").door;
 });
-await until(
-  page,
-  () => {
-    const L = window.__levi;
-    const v = L.world.features.venues.find((q) => q.id === "v43");
-    return Math.hypot(L.state.player.x - v.door[0], L.state.player.z - v.door[1]) < 4;
-  },
-  null,
-  5000,
-);
+await teleport(page, { x: doorX + 1.5, z: doorZ + 1.5 }, { within: 2 });
 await page.evaluate(() => window.__levi.interiors.requestEnter("v43"));
 const inside = await until(page, () => window.__levi.state.interior?.id === "v43" && window.__levi.state.player.mode === "inside", null, 15000);
 check(!!inside, "walked into the ski rental (v43)");

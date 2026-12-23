@@ -20,7 +20,7 @@ interface Left {
   until: number;
 }
 
-type Reachable = (id: number, nick: string) => boolean;
+type Which = (id: number, nick: string) => boolean;
 
 /** Remembers who dropped out of a call when a connection broke, so that the call can go on when they are back. */
 export class CallKeep {
@@ -64,6 +64,13 @@ export class CallKeep {
     this.lost.delete(id);
   }
 
+  /** Stops waiting for these friends, as if the player had hung up on them; says who they were. */
+  leaveAll(which: Which, now: number): number[] {
+    const out: number[] = [];
+    for (const [id, f] of this.lost) if (which(id, f.nick)) this.leave(id, f.nick, now), this.lost.delete(id), out.push(id);
+    return out;
+  }
+
   ringing(id: number, now: number): void {
     const f = this.lost.get(id);
     if (f) f.ringsUntil = now + RING_MS;
@@ -96,7 +103,7 @@ export class CallKeep {
   }
 
   /** Whom to ask into the call now, 0 for nobody. `members`: who is in the call with this player already. */
-  pick(self: number, members: ReadonlySet<number>, reachable: Reachable, now: number): number {
+  pick(self: number, members: ReadonlySet<number>, reachable: Which, now: number): number {
     const here: number[] = [];
     for (const [id, f] of this.lost) if (now >= f.ringsUntil && now < f.until && reachable(id, f.nick)) here.push(id);
     if (!here.length) {

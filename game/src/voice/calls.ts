@@ -118,6 +118,8 @@ export class CallManager {
   private asked = 0;
   /** who rang to go on with the call before the server knew of this player's voice */
   private answers = 0;
+  /** a friend in the other half of a broken group call, whom this player goes over to, until the server says how it went */
+  private moving = 0;
   private home = "";
   private links = 0;
   /** by the wall clock, because performance.now() can stand still while the device sleeps */
@@ -268,12 +270,17 @@ export class CallManager {
 
   /** Ends the call with a player who is now muted; a group call goes on without their voice. */
   part(id: number): void {
-    if (this.st === "back") {
-      if (id === this.asked) this.withdraw();
-      return this.forget(id);
-    }
+    if (this.st === "back") return this.partMuted();
     if (this.st !== "idle" && id === this.peer && this.members.size <= 1) this.hangup();
   }
+
+  /** Nobody waits for a friend who is muted, here now or not. */
+  private partMuted(): void {
+    for (const id of this.keep.leaveAll(this.mutedAs, Date.now())) if (id === this.asked) this.withdraw();
+    if (!this.keep.waiting) this.end("Call ended");
+  }
+
+  private readonly mutedAs = (id: number, nick: string) => this.v.net.isMutedAs(id, nick);
 
   hangup(): void {
     if (this.st === "idle") return;
@@ -301,8 +308,7 @@ export class CallManager {
         const group = m[4] === "g";
         this.noticeBreak();
         if (this.st === "idle" && m[5] === "u" && this.keep.hasLeft(id, nick, Date.now())) return void this.v.net.client.send(["z", "hangup", id]);
-        if (this.st === "back" && this.v.isMuted(id)) this.forget(id);
-        else if (this.st === "back" && this.keep.expects(id, nick, Date.now())) {
+        if (this.st === "back" && this.keep.expects(id, nick, Date.now())) {
           this.asked = this.answers = id;
           return this.answerFriend();
         }
@@ -317,11 +323,16 @@ export class CallManager {
         this.startTone("ring");
         return;
       }
+      case "knock":
+        if (this.st !== "live" || this.moving || this.members.has(id) || this.v.isMuted(id) || !this.keep.expects(id, this.nickOf(id), Date.now())) return;
+        this.moving = id;
+        return void this.v.net.client.send(["z", "accept", id]);
       case "ringing":
         if (id === this.asked) this.keep.ringing(id, Date.now());
         if (this.st === "out" && id === this.peer) (this.line = "Ringing…"), this.startTone("back"), this.render();
         return;
       case "fail": {
+        if (m[3] === "moved") return void (this.moving = 0);
         // 0: the friend is not back yet
         if (this.st === "back" || (this.asked && (id === this.asked || !id))) return void (this.asked = 0);
         const why = String(m[3] ?? "");
@@ -339,6 +350,10 @@ export class CallManager {
       }
       case "accept":
       case "live":
+        if (this.st === "live" && id === this.moving) {
+          this.loseMembers();
+          this.pause();
+        }
         if (this.st === "back" ? this.keep.expects(id, this.nickOf(id), Date.now()) : (this.st === "out" || this.st === "in") && id === this.peer) {
           const again = this.st === "back";
           this.stopTone();
@@ -381,25 +396,27 @@ export class CallManager {
         if (this.st === "in" && id === this.peer) this.end(`Missed call from ${this.nick}`), this.missed();
         return;
       case "hangup":
-        if (this.st === "back") return m[3] === "lost" ? this.lose(id) : this.forget(id);
-        if (this.st === "live") this.leave(id, m[3] === "lost");
+        if (this.st === "back") return m[3] === "lost" ? this.lose(id) : m[3] === "moved" ? undefined : this.forget(id);
+        if (this.st === "live") this.leave(id, m[3] === "lost", m[3] === "moved");
         else if (this.st !== "idle" && id === this.peer) this.end("Call ended");
         return;
     }
   }
 
-  private leave(id: number, lost = false): void {
+  private leave(id: number, lost = false, moved = false): void {
     if (!this.members.has(id)) {
+      if (moved) return;
       if (!lost) this.keep.gone(id);
       else if (this.keep.expects(id, this.nickOf(id), Date.now())) this.lose(id);
       return;
     }
     const nick = this.nicks.get(id) ?? "Someone";
     if (lost) this.lose(id);
+    if (moved) this.keep.lose(id, this.nickOf(id), Date.now());
     this.members.delete(id);
     if (!this.members.size) return this.keep.waiting ? this.pause() : this.end("Call ended");
     if (id === this.peer) this.repoint();
-    this.say(lost ? `${nick} is reconnecting…` : `${nick} left`);
+    this.say(lost || moved ? `${nick} is reconnecting…` : `${nick} left`);
   }
 
   private lose(id: number): void {
@@ -438,10 +455,11 @@ export class CallManager {
   private pause(): void {
     this.stopVideo();
     this.st = "back";
-    this.asked = 0;
+    this.asked = this.moving = 0;
     this.adding = false;
     this.note = "";
     this.line = "Reconnecting…";
+    this.partMuted();
     this.render();
   }
 
@@ -505,7 +523,7 @@ export class CallManager {
   private end(line: string): void {
     this.stopVideo();
     this.keep.quit(Date.now());
-    this.asked = 0;
+    this.asked = this.moving = 0;
     this.v.callEnded();
     this.stopTone();
     this.st = "idle";

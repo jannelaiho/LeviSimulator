@@ -375,6 +375,43 @@ ok(
   r = callOp("hangup", all[1], all[2], (T += 1000), "", find);
   ok(!all[1].s.call && !all[2].s.call, "when the last two part, the call is over");
 }
+{
+  const side = (id) => ({ id, voice: true, group: true, s: {} });
+  const all = {};
+  for (let i = 1; i <= 6; i++) all[i] = side(i);
+  const find = (id) => all[id] ?? null;
+  let T = 9_000_000;
+  const op = (name, a, b, word = "") => callOp(name, all[a], all[b], (T += 3000), word, find);
+  const pair = (a, b) => (op("ring", a, b), op("accept", b, a));
+  const add = (a, b) => (op("invite", a, b), op("accept", b, a));
+  const halves = () => {
+    for (const k of Object.keys(all)) all[k].s = {};
+    pair(1, 2), pair(4, 5), add(4, 6);
+  };
+  const talksWith = (a, ...ids) => ids.every((id) => callLinked(all[a], all[id], T));
+  halves();
+  let r = op("invite", 1, 4);
+  ok(r.toA?.[3] === "busy" && !r.toB && op("accept", 4, 1).toA?.[3] === "moved" && talksWith(4, 5, 6), "a friend added by hand is busy, and nobody is moved");
+  r = op("invite", 4, 1, "u");
+  ok(r.toA?.[3] === "busy" && !r.toB, "the half without the lowest number does not call the other one over");
+  r = op("invite", 1, 5, "u");
+  ok(r.toA?.[3] === "busy" && r.toB?.join() === "Z,knock,1" && talksWith(5, 4, 6), "the half with it knocks, and the call there goes on");
+  r = op("accept", 5, 1);
+  ok(r.toA?.join() === "Z,live,1" && talksWith(5, 1, 2) && !callLinked(all[5], all[4], T) && talksWith(4, 6), "the friend goes over, the others there talk on");
+  const heard = (id) => r.also.filter(([to]) => to === id).map(([, m]) => m.slice(1).join(" "));
+  ok(heard(4).join() === "hangup 5 moved" && heard(6).join() === "hangup 5 moved" && heard(2).join() === "join 5", "and each half hears of it");
+  ok(
+    [1, 2, 4, 6].every((id) => id === 1 || r.touched.includes(id)),
+    "every changed call is saved",
+  );
+  op("invite", 1, 4, "u");
+  op("hangup", 1, 2), op("hangup", 2, 5);
+  ok(op("accept", 4, 1).toA?.[3] === "moved" && talksWith(4, 6), "a call that ended meanwhile takes nobody over");
+  halves();
+  op("invite", 1, 4, "u");
+  T += CALL_RING_MS;
+  ok(op("accept", 4, 1).toA?.[3] === "moved" && talksWith(4, 5, 6), "an old knock is not answered");
+}
 function callOthersCount(side) {
   return side.s.call ? 1 + (side.s.call.grp?.length ?? 0) : 0;
 }

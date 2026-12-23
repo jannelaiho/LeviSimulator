@@ -43,6 +43,9 @@ import { angleDiff } from "../math.ts";
 
 /** seconds between pose messages, and between "I share" heartbeats when there is nothing to send */
 const SEND_S = 0.2;
+const AT_ONCE_S = 1;
+/** how much earlier or later a pose message goes out so that it travels with my own position */
+const PAIR_S = 0.05;
 const BEAT_S = 4;
 /** a sharer not heard from for this long no longer keeps any area */
 const HEARD_MS = 12_000;
@@ -504,7 +507,7 @@ export class NpcShare {
       this.handing.delete(b);
       if ((b as Ped).active && !b.fight && !(b as Ped).soc) this.d.npcs.walkers.handOff(b as Ped);
     }
-    if (playing && this.sendT >= SEND_S) {
+    if (playing && this.sendDue()) {
       this.sendT = 0;
       if (this.hasListener()) this.sendOwned();
       else this.unheard();
@@ -512,6 +515,12 @@ export class NpcShare {
     this.hidden = hidden;
     this.drawCopies(dt, hidden);
     this.drawVans(dt, hidden);
+  }
+
+  private sendDue(): boolean {
+    if (this.sendT >= AT_ONCE_S) return true;
+    const { holdsState, stateSoon } = this.d.net.client;
+    return this.sendT >= (holdsState ? SEND_S - PAIR_S : stateSoon ? SEND_S + PAIR_S : SEND_S);
   }
 
   /** the room passes nothing on to a player who has not sent a position yet, or is too far away */
@@ -531,7 +540,7 @@ export class NpcShare {
   /** the others may have left me out by now, and wait for the children I teach: the next message says I am here and carries them */
   private comeBack(): void {
     this.beatT = BEAT_S;
-    this.sendT = SEND_S;
+    this.sendT = AT_ONCE_S;
     this.crowdLeft = true;
     for (const o of this.owned.values()) o.t = Math.max(o.t, CROWD_S);
   }
@@ -660,7 +669,7 @@ export class NpcShare {
     const msg: unknown[] = ["l"];
     for (let i = 0; i < took; i++) msg.push(this.takes[i]);
     this.takes.splice(0, took);
-    if (this.takes.length) this.sendT = SEND_S;
+    if (this.takes.length) this.sendT = AT_ONCE_S;
     let looks = 0;
     const maxLooks = crowd ? LOOKS_PER_CROWD_MSG : LOOKS_PER_MSG;
     for (let i = 0; i < n; i++) {
@@ -1149,7 +1158,7 @@ export class NpcShare {
       if (q) this.dropCopy(k, q);
       this.taken.set(k, this.time);
     }
-    this.sendT = SEND_S;
+    this.sendT = AT_ONCE_S;
     this.stats.took++;
     return b;
   }
@@ -1158,7 +1167,7 @@ export class NpcShare {
     if (!this.animalsOn) return;
     this.takes.push([key & 255, NPC_KIND.take, cm(x), cm(y), cm(z), yawToWire(yaw), 255, Math.floor(key / 256)]);
     this.taken.set(key, this.time);
-    this.sendT = SEND_S;
+    this.sendT = AT_ONCE_S;
   }
 
   private vanPose(key: number, e: number[], ms: number): void {
@@ -1717,7 +1726,7 @@ export class NpcShare {
     this.dropCopy(key, c);
     this.taken.set(key, this.time);
     // the swap shows on the other screens with the next message: send it now
-    this.sendT = SEND_S;
+    this.sendT = AT_ONCE_S;
     this.stats.took++;
     return p;
   }

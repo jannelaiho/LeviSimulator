@@ -199,6 +199,8 @@ export const FX_INVITE_EXCEPT = 16384;
 export const FX_BEND = 32768;
 /** the server takes the pose id after a state (POSE_FIRST); an older one strikes the whole state, so a client sends the id only after the server announced this bit */
 export const FX_POSES = 65536;
+/** the server takes a state and the NPC poses of the same frame in one message (PAIR); an older one strikes it, so a client joins them only after the server announced this bit */
+export const FX_PAIR = 131072;
 export const SERVER_FX =
   FX_LOOT |
   FX_DROPS |
@@ -216,7 +218,8 @@ export const SERVER_FX =
   FX_AUDIENCE |
   FX_INVITE_EXCEPT |
   FX_BEND |
-  FX_POSES;
+  FX_POSES |
+  FX_PAIR;
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;
@@ -958,6 +961,7 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
  * 4 bits, posture from bit 4 (2 bits), scale in percent from bit 8 (8 bits), height above the ground in decimetres from bit 16.
  * With FX_HUNTERS: a hunter is a member of the sender's hunting party, shown like a walker (flags as a walker's, plus the held rifle in the weapon bits and the throw bit when the sender has joined the party: that party cannot be taken; older senders send neither, and their parties are never taken). A take entry with newSlot 256 names the whole party of that hunter slot within 25 m: the sender ends it; a hunting party's dog is an animal entry, which a client without FX_HUNTERS also receives.
  * With FX_TALK: a say entry is a street encounter's opening line spoken by the sender's walker of that slot; its flags field is the line code (kind * 10000 + line * 1000 + venue index) and the receiver shows it as a speech bubble over that walker's copy.
+ * With FX_PAIR: [PAIR, state, npcs] holds one whole "s" and one whole "l", which the room treats as if they had come one after the other.
  * A take entry with newSlot 255 names one of those animals: the sender shot at its copy, took it over, and its keeper's own one runs off.
  */
 export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6, skier: 7, animal: 8, hunter: 9, say: 10 } as const;
@@ -980,6 +984,8 @@ export const SKI_PUPIL = 1 << 26;
 export const NPC_ENTRIES = 4;
 export const NPC_ENTRIES_MAX = 16;
 export const NPC_MSG_MAX = 2560;
+export const PAIR = "w";
+export const PAIR_MSG_MAX = NPC_MSG_MAX + MAX_MSG_BYTES;
 export const NPC_LOOK_LEN = 18;
 export const NPC_RATE = 6;
 export const NPC_RANGE_CM = 15_000;

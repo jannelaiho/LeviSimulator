@@ -1,5 +1,5 @@
 import { hudLive, SLACK, SOFTWARE, startNew, until } from "../lib.mjs";
-import { installSeed } from "./seededPage.mjs";
+import { installSeed, separateIds } from "./seededPage.mjs";
 
 export const SEED_STEP_MS = 1000 / 60;
 const SEED_START_MS = 600_000;
@@ -13,9 +13,20 @@ export function readSeed(text) {
   return seed;
 }
 
-/** Before the page opens the game. A room's players and clock and the server's answers differ every run, so a seeded run always plays offline. */
-export async function seedPage(page, seed) {
-  await page.addInitScript(`(${installSeed})(window, ${JSON.stringify({ seed, stepMs: SEED_STEP_MS, date: SEED_DATE })})`);
+async function serveScript(route) {
+  try {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: separateIds(await response.text()) });
+  } catch {
+    // the page is closing, or it reports the script as not loaded
+    await route.abort().catch(() => {});
+  }
+}
+
+/** Before the page opens the game. A room's players and clock and the server's answers differ every run, so a seeded run always plays offline. `silent` for pictures: sound makes them differ, but belongs in a measured frame. */
+export async function seedPage(page, seed, { silent = false } = {}) {
+  await page.addInitScript(`(${installSeed})(window, ${JSON.stringify({ seed, stepMs: SEED_STEP_MS, date: SEED_DATE, silent })})`);
+  await page.route((url) => url.pathname.endsWith(".js"), serveScript);
   await page.routeWebSocket(/.*/, (ws) => ws.close());
   await page.route("**/api/**", (route) => route.fulfill({ status: 502 }));
 }
@@ -29,6 +40,7 @@ export async function untilSeeded(page, fn, arg, timeout) {
 /** From the title screen into the game, which then stands still until frames are run. False when the HUD never came up. */
 export async function enterSeeded(page, { phone = false } = {}) {
   await page.evaluate(() => {
+    if (!window.__seed.idsDrawn()) throw new Error("three.js makes its ids in a new way, which separateIds in seededPage.mjs does not find");
     const title = window.__levi.state;
     window.__seedTripBegun = () => window.__levi.state !== title;
   });
@@ -57,7 +69,11 @@ export async function enterSeeded(page, { phone = false } = {}) {
   await page.evaluate(() => window.__seed.pause());
   // two jobs the game starts 3 to 4 s after loading keep the browser's clock: a GPU gets here before them
   if (!SOFTWARE) await page.waitForTimeout(5000);
-  await page.evaluate((ms) => window.__seed.restart(ms), SEED_START_MS);
+  await page.evaluate((ms) => {
+    // each try to reach the server ends in real time and draws a random number
+    window.__leviNet.client.stop();
+    window.__seed.restart(ms);
+  }, SEED_START_MS);
   return untilSeeded(page, hudLive, null, 10000);
 }
 

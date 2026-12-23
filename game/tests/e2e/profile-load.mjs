@@ -1,4 +1,4 @@
-// CPU profile of a page load, from navigation to the title screen. Needs an unminified build: tools/profile-load.sh builds one and runs this.
+// CPU profile of a page load, from navigation to the first full picture behind the title. Needs an unminified build: tools/profile-load.sh builds one and runs this.
 // node tests/e2e/profile-load.mjs <dist dir> [--tier high|medium|low] [--root loadWorld] [--top 25] [--out profile.cpuprofile]
 import fs from "node:fs";
 import http from "node:http";
@@ -17,6 +17,35 @@ const tier = opt("tier", "high");
 const root = opt("root", "loadWorld");
 const top = Number(opt("top", 25));
 const out = opt("out", "");
+
+const FULL_PICTURE_DRAWS = 150;
+// The title element exists long before or after the first picture, depending on how the main thread was split.
+function timeFirstPicture(least) {
+  let draws = 0;
+  let gl = null;
+  const proto = WebGL2RenderingContext.prototype;
+  for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
+    const real = proto[name];
+    proto[name] = function (...args) {
+      draws++;
+      gl = this;
+      return real.apply(this, args);
+    };
+  }
+  const frame = () => {
+    if (draws < least) {
+      draws = 0;
+      return requestAnimationFrame(frame);
+    }
+    const bound = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    // reading a pixel waits until the picture is really drawn
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bound);
+    window.__firstPicture = { ms: performance.now(), draws };
+  };
+  requestAnimationFrame(frame);
+}
 
 const TYPES = {
   ".html": "text/html",
@@ -40,6 +69,7 @@ let profile;
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await ctx.addInitScript((t) => localStorage.setItem("levisim.gfx", t), tier);
+  await ctx.addInitScript(timeFirstPicture, FULL_PICTURE_DRAWS);
   const page = await ctx.newPage();
   page.setDefaultTimeout(180000);
   const cdp = await ctx.newCDPSession(page);
@@ -49,7 +79,9 @@ try {
   const t0 = Date.now();
   await page.goto(`${base}/?debug${neutralQuery("")}`);
   await waitTitle(page);
-  console.log(`title screen after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  console.log(`title element after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  const picture = await page.waitForFunction(() => window.__firstPicture).then((h) => h.jsonValue());
+  console.log(`first full picture after ${(picture.ms / 1000).toFixed(1)} s (${picture.draws} draws)`);
   profile = (await cdp.send("Profiler.stop")).profile;
 } finally {
   await browser.close();

@@ -27,14 +27,18 @@ interface Surface {
   high: number;
 }
 const TORSO: Surface = { side: 0.19, front: 0.175, back: 0.2, low: -0.04, high: 0.46 };
-const HEAD: Surface = { side: 0.235, front: 0.225, back: 0.27, low: 0.06, high: 0.3 };
+const HEAD: Surface = { side: 0.235, front: 0.225, back: 0.27, low: 0.12, high: 0.3 };
 const UPPER_ARM: Surface = { side: 0.085, front: 0.085, back: 0.085, low: -UARM, high: -0.04 };
 const SURFACE: Record<Part, Surface> = { torso: TORSO, head: HEAD, armL: UPPER_ARM, armR: UPPER_ARM };
+/** Below the hood the back is this much flatter. */
+const HOOD = { from: 0.2, to: 0.3, depth: 0.04 };
 const PACK = { back: 0.3, low: 0, high: 0.42 };
 /** The chest slopes in from here up to its top, by this share. */
 const CHEST = { from: 0.2, slope: 0.22 };
 /** The widest place of the head, and how far its round top reaches above it. */
 const CROWN = { from: 0.17, rise: 0.31 };
+/** The patch of a small ball, whose upper edge the top of the head is cut to. */
+const SMALL_PATCH = 0.24;
 /** From this far round to the side the arm is in the way of the chest. */
 const ARM_FROM = 0.8;
 
@@ -73,8 +77,8 @@ function localSide(frame: THREE.Matrix4, dx: number, dz: number): THREE.Vector3 
   return _dir.lengthSq() < 1e-6 ? _dir.set(0, 0, -1) : _dir.normalize();
 }
 
-/** The place on the drawn body nearest to a hit at height `y`, on the side that (`dx`, `dz`) points to. */
-export function stickTo(w: Wearer, y: number, dx: number, dz: number): StuckAt {
+/** The place on the drawn body nearest to a hit at height `y`, on the side that (`dx`, `dz`) points to, for a patch `size` metres high. */
+export function stickTo(w: Wearer, y: number, dx: number, dz: number, size: number): StuckAt {
   const { bulk, feat = 0 } = w.renderedLook;
   let part: Part = "torso";
   let frame = frameOf(w, part);
@@ -85,11 +89,12 @@ export function stickTo(w: Wearer, y: number, dx: number, dz: number): StuckAt {
   }
   const { x, z } = localSide(frame, dx, dz);
   const s = SURFACE[part];
-  const up = Math.min(s.high, Math.max(s.low, along(frame, y)));
+  const up = Math.min(part === "head" ? s.high - Math.max(0, size - SMALL_PATCH) / 2 : s.high, Math.max(s.low, along(frame, y)));
   let { side, front, back } = s;
   let lift = 0;
   if (part === "torso") {
     if (feat & FEAT.BACKPACK && up > PACK.low && up < PACK.high) back = PACK.back;
+    else back -= HOOD.depth * Math.min(1, Math.max(0, (HOOD.to - up) / (HOOD.to - HOOD.from)));
     front *= 1 - CHEST.slope * Math.max(0, (up - CHEST.from) / (s.high - CHEST.from));
     side *= bulk;
     front *= bulk;

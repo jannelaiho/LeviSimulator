@@ -156,7 +156,7 @@ export class Splats {
   /** Snow on another player, at height `y` on the side that (`nx`, `nz`) points to. */
   onFriend(by: Wearer, y: number, nx: number, nz: number, size: number): void {
     const sp = this.take();
-    sp.worn = { by, at: stickTo(by, y, nx, nz) };
+    sp.worn = { by, at: stickTo(by, y, nx, nz, size * 0.8) };
     sp.m.geometry = this.bent;
     sp.m.scale.setScalar(size * 0.8);
     sp.life = LIFE_BODY;

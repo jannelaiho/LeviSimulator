@@ -61,8 +61,8 @@ function start() {
   const hear = Object.values(listeners)[0];
   const marks = () => glue.splats.group.children.filter((m) => m.visible);
   /** The ball as this screen draws it, `side` pointing from the friend to the thrower. */
-  const strike = (side, up = 1.25) => {
-    const ball = { owner: ME, npc: -1, big: false, t0: remotes.now, steps: 30, vx: -side.x * 12, vz: -side.z * 12, mine: true, done: true };
+  const strike = (side, up = 1.25, big = false) => {
+    const ball = { owner: ME, npc: -1, big, t0: remotes.now, steps: 30, vx: -side.x * 12, vz: -side.z * 12, mine: true, done: true };
     ball.hit = { kind: "remote", remote: FRIEND, x: AT.x + side.x * 0.35, y: AT.y + up, z: AT.z + side.z * 0.35, nx: side.x, ny: 0, nz: side.z, head: false };
     glue.balls.onHit(ball, ball.hit);
     return ball;
@@ -159,11 +159,33 @@ for (const [name, side] of [
 }
 
 {
-  const { friend, marks, strike } = start();
+  const { marks, strike } = start();
   strike({ x: 0, z: 1 }, 1.85);
   const [m] = marks();
   ok(facing(m).y > 0.3 && facing(m).z > 0.3, "on the top of the head it leans in with the round of the head");
-  ok(off(m, friend).y < 1.88, "and does not stand above it");
+}
+
+for (const big of [false, true]) {
+  const { friend, marks, strike } = start();
+  strike({ x: 0, z: 1 }, 1.85, big);
+  const [m] = marks();
+  const edge = off(m, friend).y + (m.scale.y / 2) * new THREE.Vector3(0, 1, 0).applyQuaternion(m.quaternion).y;
+  ok(edge < 1.97, `the upper edge of a ${big ? "big" : "small"} ball's snow is no higher than the helmet (${edge.toFixed(2)} m)`);
+}
+
+{
+  const { friend, marks, strike } = start();
+  strike({ x: 0, z: -1 }, 1.4);
+  const o = off(marks()[0], friend);
+  ok(-o.z < 0.16, `high on the chest it lies close, where the chest slopes in (${(-o.z).toFixed(2)} m)`);
+}
+
+{
+  const { friend, marks, strike } = start();
+  friend.drawnPose.elbowR = friend.drawnPose.elbowL = 1.5;
+  strike({ x: 1, z: 0 }, 0.8);
+  const o = off(marks()[0], friend);
+  ok(o.y > 1.08, `with a bent elbow it stays on the upper arm, not in the air below (${o.y.toFixed(2)} m)`);
 }
 
 for (const kind of [0, 1])

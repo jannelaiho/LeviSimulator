@@ -84,7 +84,7 @@ const playedElsewhere = (g: Game, id: string, name: string, saved: boolean): voi
 export async function bootCore(g: Game): Promise<void> {
   const app = document.getElementById("app")!;
   installStaticGroups();
-  const antialias = !artOwnsScreen(quality.tier === "low") && smoothEdgesAtBoot(TOUCH, quality.tier);
+  const antialias = !artOwnsScreen() && smoothEdgesAtBoot(TOUCH, quality.tier);
   if (TOUCH && antialias) watchSmoothRun();
   // Mobile WebKit is sensitive to GPU memory spikes at game start: pixel ratio 1 on touch.
   const renderer = new THREE.WebGLRenderer({ antialias });

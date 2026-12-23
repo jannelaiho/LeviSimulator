@@ -180,6 +180,10 @@ for (const mesh of [ground.mesh, ground.detail]) {
     `${mesh.name || "ground"}: painted snow, no glow or glitter`,
   );
   ok(
+    !["vec2 gw = ", "if (grainF > 0.0) {", "if (open * nearF > 0.0) {"].some((relief) => s.includes(relief)),
+    `${mesh.name || "ground"}: works out no relief that the paint covers`,
+  );
+  ok(
     shader.uniforms.uRunMap &&
       shader.uniforms.uHillMap &&
       s.includes("bool runAt(") &&
@@ -199,7 +203,15 @@ ok(
 const tree = painted.artModel("tree");
 const size = (g) => g.getAttribute("position").count / 3;
 ok(new painted.StylePass(0).compMat.uniforms.tDab.value === brush.uniforms.tDab.value, "one sheet of dabs serves every new pass");
+const lastPass = new T.ShaderMaterial();
+painted.artMaterial("picture", lastPass);
+ok("THIN" in lastPass.defines && lastPass.fragmentShader.includes("like < 1.5"), "the last pass smooths edges and fades loose dots");
 const outline = (allowed) => painted.artValue("outline", { line: 0, lineFar: 110, ao: 0, allowed }).line;
+ok(
+  painted.artValue("outline", { line: 1, lineFar: 110, ao: 0, allowed: true, samples: 4 }).samples === 0 &&
+    today.artValue("outline", { line: 1, lineFar: 110, ao: 0, allowed: true, samples: 4 }).samples === 4,
+  "the scene is drawn without edge smoothing only where the last pass does it",
+);
 ok(outline(true) === 1 && outline(false) > 0 && outline(false) < 0.05, "turning outlines off keeps the brush and drops the lines");
 ok(
   [0, 1, 2, 3].every((t) => size(tree(t, 1)) < 160 && size(tree(t, 2)) < 420),

@@ -29,7 +29,6 @@ vec3 tone(vec3 c) {
   c = mix(c, 1.0 - 0.3 * exp(-(c - 0.7) / 0.3), step(0.7, c));
   return sRGBTransferOETF(vec4(c, 1.0)).rgb;
 }
-vec3 paintAt(vec2 uv) { return tone(texture2D(tColor, uv).rgb); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float viewZ(float d) { return (uProj.z * uProj.w) / ((uProj.w - uProj.z) * d - uProj.w); }
 float zAt(vec2 uv) { return -viewZ(texture2D(tDepth, uv).r); }
@@ -40,14 +39,14 @@ float air(float a) { return step(1.6, a); }
 float veil(float z) { return smoothstep(uFog.x, uFog.y, z); }
 bool open_(float d) { return d >= 0.99999 || -viewZ(d) >= uFog.y; }
 
-vec3 dab(vec2 uv, vec3 P, vec3 T, vec3 B, vec2 q, vec2 size, float z0, float a0, float loose, out vec4 st) {
+vec3 dab(vec3 raw, vec3 P, vec3 T, vec3 B, vec2 q, vec2 size, float z0, float a0, float loose, out vec4 st) {
   st = texture2D(tDab, q / size);
   vec2 off = (st.rg * 2.0 - 1.0) * REACH * size;
   vec4 cp = uViewProj * vec4(P + T * off.x + B * off.y, 1.0);
   vec2 cuv = cp.xy / cp.w * 0.5 + 0.5;
-  float zc = zAt(cuv);
-  if (abs(zc - cp.w) > loose * cp.w + 0.06 || abs(texture2D(tColor, cuv).a - a0) > 0.1 || cuv != clamp(cuv, 0.0, 1.0)) cuv = uv;
-  return paintAt(cuv);
+  if (cuv != clamp(cuv, 0.0, 1.0) || abs(zAt(cuv) - cp.w) > loose * cp.w + 0.06) return raw;
+  vec4 c = texture2D(tColor, cuv);
+  return abs(c.a - a0) > 0.1 ? raw : tone(c.rgb);
 }
 
 vec3 sky(vec2 uv, vec3 raw) {
@@ -61,14 +60,16 @@ vec3 sky(vec2 uv, vec3 raw) {
     vec2 c = q + off;
     vec4 cp = uViewProj * vec4(uCamWorld[3].xyz + vec3(sin(c.x) * cos(c.y), sin(c.y), -cos(c.x) * cos(c.y)) * 1000.0, 1.0);
     vec2 cuv = cp.xy / cp.w * 0.5 + 0.5;
-    if (cuv != clamp(cuv, 0.0, 1.0) || !open_(texture2D(tDepth, cuv).r) || abs(texture2D(tColor, cuv).a - 1.0) > 0.005) continue;
-    vec3 k = paintAt(cuv) * (1.0 + (st.a - 0.5) * 0.035 + (st.b - 0.5) * 0.02);
+    if (cuv != clamp(cuv, 0.0, 1.0) || !open_(texture2D(tDepth, cuv).r)) continue;
+    vec4 c0 = texture2D(tColor, cuv);
+    if (abs(c0.a - 1.0) > 0.005) continue;
+    vec3 k = tone(c0.rgb) * (1.0 + (st.a - 0.5) * 0.035 + (st.b - 0.5) * 0.02);
     best = i == 0 ? k : mix(best, k, smoothstep(0.03, 0.09, abs(lum(best) - lum(raw))));
   }
   return mix(best, raw, smoothstep(0.16, 0.3, abs(lum(best) - lum(raw))));
 }
 
-vec3 drawn(vec2 uv, vec3 raw, float z0) {
+vec3 drawn(vec2 uv, vec3 c0, vec3 raw, float z0) {
   vec2 uRes = 1.0 / uTexel;
   vec2 t = max(1.0, 1.15 * uRes.y / 900.0) / uRes;
   float outside = 0.0, step_ = 0.0, hue = 0.0;
@@ -76,7 +77,6 @@ vec3 drawn(vec2 uv, vec3 raw, float z0) {
   vec2 o[4];
   o[0] = vec2(t.x, 0.0); o[1] = vec2(-t.x, 0.0); o[2] = vec2(0.0, t.y); o[3] = vec2(0.0, -t.y);
   float w[4];
-  vec3 c0 = texture2D(tColor, uv).rgb;
   for (int i = 0; i < 4; i++) {
     vec4 s = texture2D(tColor, uv + o[i]);
     w[i] = 1.0 / zAt(uv + o[i]);
@@ -96,14 +96,15 @@ vec3 drawn(vec2 uv, vec3 raw, float z0) {
 
 void main() {
   vec2 uv = vUv, uRes = 1.0 / uTexel;
-  float d0 = texture2D(tDepth, uv).r;
-  vec3 raw = paintAt(uv);
-  float a0 = texture2D(tColor, uv).a;
+  vec4 here = texture2D(tColor, uv);
+  vec3 raw = tone(here.rgb);
+  float a0 = here.a;
   if (air(a0) > 0.5) { gl_FragColor = vec4(raw, 1.0); return; }
+  float d0 = texture2D(tDepth, uv).r;
   // what the fog has closed over is part of the sky, or its strokes would still show where it stands
   if (open_(d0)) { gl_FragColor = vec4(sky(uv, raw), 1.0); return; }
   float z0 = -viewZ(d0);
-  if (alive(a0) > 0.5) { gl_FragColor = vec4(drawn(uv, raw, z0), 1.0); return; }
+  if (alive(a0) > 0.5) { gl_FragColor = vec4(drawn(uv, here.rgb, raw, z0), 1.0); return; }
   bool tree = a0 > 0.15 && a0 < 0.35;
 
   vec2 px = max(1.0, 1.5 * uRes.y / 900.0) / uRes;
@@ -152,16 +153,20 @@ void main() {
   float size = base * exp2(far > step_ + texture2D(tDab, q / (base * exp2(step_))).a - 0.5 ? step_ : step_ - 1.0);
   vec4 s1, s2;
   float loose = tree ? 0.12 : 0.05;
-  vec3 big = dab(uv, P, T, B, q, vec2(size * pull, size), z0, a0, loose, s1);
-  vec3 small = dab(uv, P, T, B, q + size * 0.31, vec2(size * pull, size) * 0.42, z0, a0, loose, s2);
+  vec3 big = dab(raw, P, T, B, q, vec2(size * pull, size), z0, a0, loose, s1);
   float l0 = lum(raw);
   // broad paint first, then a smaller brush where it missed, and the raw drawing only where even that would lose it
   float miss1 = max(abs(lum(big) - l0), 0.6 * max(abs(big.r - raw.r), abs(big.b - raw.b)));
-  float miss2 = max(abs(lum(small) - l0), 0.6 * max(abs(small.r - raw.r), abs(small.b - raw.b)));
-  float first = smoothstep(0.025, 0.07, miss1);
-  vec3 c = mix(big, small, first);
-  c = mix(c, raw, smoothstep(tree ? 0.2 : 0.07, tree ? 0.5 : 0.2, mix(miss1, miss2, first)) * (tree ? 0.6 : 0.92));
-  vec4 st = first > 0.5 ? s2 : s1;
+  float first = smoothstep(0.025, 0.07, miss1), miss = miss1;
+  vec3 c = big;
+  vec4 st = s1;
+  if (first > 0.0) {
+    vec3 small = dab(raw, P, T, B, q + size * 0.31, vec2(size * pull, size) * 0.42, z0, a0, loose, s2);
+    miss = mix(miss1, max(abs(lum(small) - l0), 0.6 * max(abs(small.r - raw.r), abs(small.b - raw.b))), first);
+    c = mix(big, small, first);
+    if (first > 0.5) st = s2;
+  }
+  c = mix(c, raw, smoothstep(tree ? 0.2 : 0.07, tree ? 0.5 : 0.2, miss) * (tree ? 0.6 : 0.92));
   float mid = 1.0 - abs(lum(c) * 2.0 - 1.0);
   // a white field shows every accident of the brush: there the paint underneath does the talking
   float calm = ground && uRoom < 0.5 ? mix(1.0, 0.45, smoothstep(0.1, 0.3, lum(raw)) * (1.0 - smoothstep(0.1, 0.25, max(raw.r, max(raw.g, raw.b)) - min(raw.r, min(raw.g, raw.b))))) : 1.0;
@@ -172,8 +177,39 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-/** The brush has already chosen every colour, so the last pass only shows them. */
-export const SHOW_FS = `
+/** The brush has already chosen every colour, so the last pass only blends away the steps along slanted edges. Level and upright edges stay sharp. */
+export const EDGES_FS = `
 uniform sampler2D tDiffuse;
 varying vec2 vUv;
-void main() { gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb, 1.0); }`;
+float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+void main() {
+  vec2 texel = 1.0 / vec2(textureSize(tDiffuse, 0));
+  vec3 m = texture2D(tDiffuse, vUv).rgb;
+  float a = lum(texture2D(tDiffuse, vUv + vec2(-0.5, 0.5) * texel).rgb), b = lum(texture2D(tDiffuse, vUv + 0.5 * texel).rgb);
+  float c = lum(texture2D(tDiffuse, vUv - 0.5 * texel).rgb), d = lum(texture2D(tDiffuse, vUv + vec2(0.5, -0.5) * texel).rgb);
+  float lo = min(lum(m), min(min(a, b), min(c, d))), hi = max(lum(m), max(max(a, b), max(c, d)));
+  if (hi - lo > max(0.05, hi * 0.12)) {
+#ifdef THIN
+    // a twig thinner than a pixel is left as loose dark dots: a dot that no more than one neighbour shares fades into them
+    float l0 = lum(m), like = 0.0;
+    vec3 around = vec3(0.0);
+    for (int i = 0; i < 9; i++) {
+      if (i == 4) continue;
+      vec3 n = texture2D(tDiffuse, vUv + vec2(float(i % 3 - 1), float(i / 3 - 1)) * texel).rgb;
+      around += n / 8.0;
+      like += step(lum(n) - l0, 0.4 * (hi - lo));
+    }
+    if (like < 1.5) {
+      gl_FragColor = vec4(mix(m, around, 0.75), 1.0);
+      return;
+    }
+#endif
+    vec2 way = vec2((c + d) - (a + b), (a + c) - (b + d));
+    way = clamp(way / (min(abs(way.x), abs(way.y)) + (a + b + c + d) * 0.03 + 0.004), -6.0, 6.0) * texel;
+    vec3 near = 0.5 * (texture2D(tDiffuse, vUv - way / 6.0).rgb + texture2D(tDiffuse, vUv + way / 6.0).rgb);
+    vec3 wide = 0.5 * near + 0.25 * (texture2D(tDiffuse, vUv - way * 0.5).rgb + texture2D(tDiffuse, vUv + way * 0.5).rgb);
+    float l = lum(wide);
+    m = l < lo || l > hi ? near : wide;
+  }
+  gl_FragColor = vec4(m, 1.0);
+}`;

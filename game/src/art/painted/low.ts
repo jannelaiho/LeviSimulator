@@ -3,7 +3,7 @@ import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { CAST_GLSL, castFrame, castUniforms } from "../castMap";
 import { slopeUniforms } from "../slopeMap";
 import type { ArtFrame, ArtScreen } from "../hooks";
-import { BRUSH_FS, fogReach } from "./brush";
+import { BRUSH_FS, EDGES_FS, fogReach } from "./brush";
 import { dabTexture } from "./dabs";
 
 const C = THREE.ShaderChunk as Record<string, string>;
@@ -38,28 +38,6 @@ export const lowLine = { value: 1 };
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 
-/** A phone shows each of these pixels three times as large, so steps along a slanted edge are blended away. Level and upright edges stay sharp. */
-const EDGES_FS = `
-uniform sampler2D tPaint;
-uniform vec2 uTexel;
-varying vec2 vUv;
-float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-void main() {
-  vec3 m = texture2D(tPaint, vUv).rgb;
-  float a = lum(texture2D(tPaint, vUv + vec2(-0.5, 0.5) * uTexel).rgb), b = lum(texture2D(tPaint, vUv + 0.5 * uTexel).rgb);
-  float c = lum(texture2D(tPaint, vUv - 0.5 * uTexel).rgb), d = lum(texture2D(tPaint, vUv + vec2(0.5, -0.5) * uTexel).rgb);
-  float lo = min(lum(m), min(min(a, b), min(c, d))), hi = max(lum(m), max(max(a, b), max(c, d)));
-  if (hi - lo > max(0.05, hi * 0.12)) {
-    vec2 way = vec2((c + d) - (a + b), (a + c) - (b + d));
-    way = clamp(way / (min(abs(way.x), abs(way.y)) + (a + b + c + d) * 0.03 + 0.004), -6.0, 6.0) * uTexel;
-    vec3 near = 0.5 * (texture2D(tPaint, vUv - way / 6.0).rgb + texture2D(tPaint, vUv + way / 6.0).rgb);
-    vec3 wide = 0.5 * near + 0.25 * (texture2D(tPaint, vUv - way * 0.5).rgb + texture2D(tPaint, vUv + way * 0.5).rgb);
-    float l = lum(wide);
-    m = l < lo || l > hi ? near : wide;
-  }
-  gl_FragColor = vec4(m, 1.0);
-}`;
-
 const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
   new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false });
 
@@ -82,7 +60,7 @@ export class LowBrush implements ArtScreen {
     uFog: { value: new THREE.Vector2(1e6, 2e6) },
     ...slopeUniforms,
   });
-  private edges = pass(EDGES_FS, { tPaint: { value: this.paint.texture }, uTexel: this.texel });
+  private edges = pass(EDGES_FS, { tDiffuse: { value: this.paint.texture } });
   private quad = new FullScreenQuad(this.brush);
 
   setSize(width: number, height: number): void {

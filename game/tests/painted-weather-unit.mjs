@@ -152,7 +152,7 @@ const drawnOver = (mark_, behind) => behind !== 0.5 && mark_ >= 0.38 && mark_ <=
 const thickness = Array.from({ length: 79 }, (_, i) => THINNEST + i / 100);
 const marksAir = (m) => [0.25, 0.5, 1].every((behind) => mark(m, 0.84, behind) > 1.6 && thickness.every((a) => !drawnOver(mark(m, a, behind), behind)));
 const keepsMark = (m) => [0.3, 1].every((a) => mark(m, a, 0.5) === 0.5);
-const NEAR_ONE = Number(/abs\(texture2D\(tColor, cuv\)\.a - 1\.0\) > ([\d.]+)\)/.exec(painted.BRUSH_FS)?.[1] ?? 9);
+const NEAR_ONE = Number(/abs\(c0\.a - 1\.0\) > ([\d.]+)\)/.exec(painted.BRUSH_FS)?.[1] ?? 9);
 const lends = (behind) => thickness.filter((a) => Math.abs(mark(mine.flakes, a, behind) - 1) <= NEAR_ONE).length;
 ok(
   lends(1) === 0 && lends(0.25) <= 1 && lends(0.5) <= 1,

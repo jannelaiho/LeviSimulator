@@ -1,8 +1,10 @@
-import { placeOf, sampleTimes } from "./featureCosts.mjs";
+import { sampleTimes } from "./featureCosts.mjs";
 
 const CLOCK_MARK = "markProfileClock";
 const NOT_SCRIPT = /^\((idle|program|root)\)$/;
 const FUNCTIONS_SHOWN = 12;
+
+export const placeOf = ({ functionName, url, lineNumber }) => `${functionName || "(anonymous)"}${url ? ` ${url.split("/").pop()}:${lineNumber + 1}` : ""}`;
 
 /** Runs in the page once the profile has started: the profile then shows at which of its own moments the page's clock said this. */
 export function markProfileClock() {

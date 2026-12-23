@@ -4,13 +4,13 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { crowdScript } from "./helpers/crowd.mjs";
 import { frameLimit, liftGameLimits, NO_DISPLAY_LIMIT } from "./helpers/frameLimits.mjs";
-import { countDraws, featureCosts, placeOf, sampleTimes, watchHooks } from "./helpers/featureCosts.mjs";
+import { countDraws, featureCosts, sampleTimes, watchHooks } from "./helpers/featureCosts.mjs";
 import { combineRounds, leaveOutDraws, measureInTurns, playedFrames } from "./helpers/inTurns.mjs";
 import { findLoneTree, holdCamera, readTree, TREE_KINDS } from "./helpers/loneTree.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { traceFrame, traceText } from "./helpers/moveTrace.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
-import { markProfileClock, onProfileClock, slowFrames } from "./helpers/slowFrames.mjs";
+import { markProfileClock, onProfileClock, placeOf, slowFrames } from "./helpers/slowFrames.mjs";
 import { isPerDraw, steadyTime } from "./helpers/steadyTime.mjs";
 import { crowdStillMoving, joinCrowd } from "./helpers/seededCrowd.mjs";
 import { enterSeeded, readSeed, SEED_STEP_MS, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
@@ -183,9 +183,9 @@ const WITH_VALUE = new Set([
   "crop",
 ]);
 const stops = [];
+const during = [];
 let place = null;
 const steps = [];
-const during = [];
 const STEPS = new Set(["do", "print", "shot", "date", "time", "weather", "cam", "hide", "only", "crop"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z-]+)(?:=(.*))?$/.exec(args[i]);
@@ -217,8 +217,9 @@ if (!base || !outDir) {
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--print js]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap] [--during js|wait:ms|frames:n]... [--slowest n] [--raw file] [--trace file]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--print js]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
   );
+  console.error("       --profile seconds [--during js|wait:ms|frames:n]... [--slowest n] [--raw file] [--trace file (with --seed)]");
   console.error("       --seed n [--crowd people] [--against <base url of the build before> | --switch <name on window>] [--turns pairs]");
   console.error("       --seed plays offline: no other players, and every answer of the server is a 502");
   process.exit(2);

@@ -27,7 +27,7 @@ status=0; MOCK_FIELDS=fail run
 test "$status" = 2
 grep -Fq 'Bad credentials' "$tmp/out"
 grep -Fq 'could not read the field values' "$tmp/out"
-! grep -Fq 'no issue in this repository has a Priority' "$tmp/out"
+! grep -Fq 'no issue in this repository has a Priority' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL a refused read was called a missing field' >&2; exit 1; }
 
 status=0; MOCK_LIST=fail run
 test "$status" = 2

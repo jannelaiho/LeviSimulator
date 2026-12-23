@@ -67,6 +67,8 @@ run() {
   fi
 }
 posted() { grep -qx posted "$STAGES"; }
+unposted() { ! posted || { cat "$tmp/out" >&2; echo 'FAIL a record was posted' >&2; exit 1; }; }
+no_browser_tests() { ! grep '^e2e' "$STAGES" >&2 || { echo 'FAIL the browser tests ran' >&2; exit 1; }; }
 
 BODY='No issue' run 2 'test:pr: no test was run: the description of pull request 5 links no issue'
 [ ! -s "$STAGES" ]
@@ -80,30 +82,34 @@ ORDER_RC=3 CHECK_RC=1 run 1 'test:pr: T0 FAILED' --ignore-order
 ORDER_RC=75 CHECK_RC=1 run 1 'could not tell whether another pull request goes first, so running anyway: merge-order: pull request 9'
 grep -Fq 'test:pr: T0 FAILED' "$tmp/out"
 CHECK_RC=1 run 1 'test:pr: T0 FAILED'
-! posted && { grep -Fq "record: not posted (the run did not pass)" "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }; }
+unposted
+grep -Fq "record: not posted (the run did not pass)" "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
 ART_RC=1 run 1 'test:pr: art style shaders FAILED'
-! posted && ! grep -q '^e2e' "$STAGES" && grep -Fxq 'art --since origin/main' "$tmp/out"
+unposted
+no_browser_tests
+grep -Fxq 'art --since origin/main' "$tmp/out"
 E2E_RC=1 run 1 'test:pr: E2E tests FAILED'
-! posted && grep -Fq 'E2E (smoke): FAILED: tests: 1 passed, 1 failed' "$tmp/out"
+unposted
+grep -Fq 'E2E (smoke): FAILED: tests: 1 passed, 1 failed' "$tmp/out"
 [ ! -s "$POSTED" ]
 
 run 0 'test:pr: PASSED (T0 full, E2E: smoke)' --log "$tmp/full.log"
 posted
 grep -Fq 'record: posted https://example.invalid/c/1' "$tmp/out"
 grep -Fq "full log: $tmp/full.log" "$tmp/out"
-! grep -q 'lots of browser output' "$tmp/out"
+! grep -q 'lots of browser output' "$tmp/out" || { echo 'FAIL the browser output is in the summary' >&2; exit 1; }
 grep -q 'lots of browser output' "$tmp/full.log"
 grep -Fq 'test:pr: PASSED' "$tmp/full.log"
 grep -Fxq -- "- Tested: \`$(git -C "$repo" rev-parse HEAD)\`" "$POSTED"
 
 run 0 'PASSED earlier on this patch with the same selection (https://example.invalid/c/1); skipped'
-! grep -q '^e2e' "$STAGES"
+no_browser_tests
 SELECTION='smoke|lift' run 0 'test:pr: PASSED (T0 full, E2E: smoke|lift)'
 posted
 run 0 'test:pr: PASSED (T0 full, E2E: smoke)' --force
 posted
 run 0 'record: not posted (--no-record)' --no-record --force
-! posted
+unposted
 
 # A blocking-review fix: test:fix posts on top of the full run's record, and only then.
 reviewed=$(git -C "$repo" rev-parse HEAD)
@@ -113,16 +119,16 @@ FLAKY=lift-ride SELECTION=lift run 0 'test:pr: PASSED' --fix "$reviewed"
 posted
 grep -Fxq -- "- Selection: \`smoke, then fix since $(git -C "$repo" rev-parse --short "$reviewed"): lift\`" "$POSTED"
 grep -Fxq -- '- Passed on retry: lift-ride' "$POSTED"
-! grep -q '^test:pr: PASSED ON RETRY' "$tmp/out"
+! grep -q '^test:pr: PASSED ON RETRY' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the summary says PASSED ON RETRY' >&2; exit 1; }
 SELECTION=lift run 0 "the newest test:pr record is not for $reviewed's patch" --fix "$reviewed"
-! posted
+unposted
 # An amend that changes the reviewed patch is not a delta on top of it, even with the reviewed patch's record newest.
 git -C "$repo" reset -q --hard "$reviewed"
 cp "$tmp/reviewed-record" "$POSTED"
 printf 'amended\n' >>"$repo/game/a.ts"
 git -C "$repo" commit -q --amend -am amended
 SELECTION=lift run 2 "$reviewed is not in HEAD's history and no commit on this branch has its patch" --fix "$reviewed"
-! posted
+unposted
 # A rebase onto a moved main keeps the patch: the rebased twin stands in for the reviewed commit.
 git -C "$repo" reset -q --hard "$reviewed"
 git -C "$repo" checkout -q main
@@ -139,7 +145,7 @@ posted
 
 touch "$repo/stray.txt"
 run 0 'record: not posted: the work tree has uncommitted or untracked files' --force
-! posted
+unposted
 rm "$repo/stray.txt"
 run 2 'is inside the work tree and not ignored' --log inside.log
 [ ! -e "$repo/game/inside.log" ]
@@ -148,7 +154,7 @@ run 2 'is inside the work tree and not ignored' --log inside.log
 git -C "$repo" clean -fdq && git -C "$repo" checkout -q .
 : >"$POSTED"
 DOWN=1 SELECTION='smoke|lift' run 0 'record: not posted: GitHub was down: could not post the record on pull request 5' --force
-! posted
+unposted
 later=$(sed -n 's/.*do not repeat it, post its record later with: //p' "$tmp/out")
 (cd "$repo/game" && sh -c "$later" >/dev/null)
 grep -Fxq -- '- Selection: `smoke|lift`' "$POSTED"

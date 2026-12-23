@@ -1,21 +1,25 @@
 // Keeps online players open in one room and runs step files as they are saved: tools/run-e2e.sh --players N (docs/agent-testing-run.md).
-import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
 import { chromium, devices, firefox, webkit } from "playwright";
-import * as lib from "../lib.mjs";
 // the runner starts a copy of this file from a folder beside helpers/, hence "../helpers/"
-import { firefoxOptions } from "../helpers/firefox.mjs";
-import { shiftedClock } from "../helpers/shiftedClock.mjs";
-import { looksOf, pausedLine } from "../helpers/playerLooks.mjs";
-import { pageFaults, stepLimit, stepRunner } from "../helpers/stepResult.mjs";
-import { openVersions } from "../helpers/versions.mjs";
+import { helperWatch } from "../helpers/helperWatch.mjs";
+
+// before the helpers load: a static import would load them unseen
+const helpers = helperWatch();
+const lib = await import("../lib.mjs");
+const { firefoxOptions } = await import("../helpers/firefox.mjs");
+const { shiftedClock } = await import("../helpers/shiftedClock.mjs");
+const { looksOf, pausedLine } = await import("../helpers/playerLooks.mjs");
+const { pageFaults, RunStopped, stepLimit, stepRunner, stopWatch } = await import("../helpers/stepResult.mjs");
+const { runGroup } = await import("../helpers/runGroup.mjs");
+const { openVersions } = await import("../helpers/versions.mjs");
 
 const IDLE_MS = 30 * 60_000;
 const STEP_MS = 10 * 60_000;
 const WRITTEN_MS = 500;
+const CLOSE_MS = 5000;
 const dir = path.resolve(process.env.E2E_STEPS);
 const versions = process.env.E2E_VERSIONS ? process.env.E2E_VERSIONS.split(",") : [];
 const count = versions.length || Number(process.env.E2E_PLAYERS ?? 2);
@@ -44,7 +48,8 @@ const report = (name, text) => {
 };
 const limit = stepLimit(STEP_MS);
 const faults = pageFaults();
-const run = (command, args, env) => promisify(execFile)(command, args, { cwd: game, env: { ...process.env, ...env }, maxBuffer: 1 << 26 });
+const stopping = stopWatch(() => existsSync(stop));
+const run = (command, args, env) => runGroup(command, args, { cwd: game, env: { ...process.env, ...env } });
 const served = () =>
   fetch(`${lib.BASE}/`, { signal: AbortSignal.timeout(5000) })
     .then((r) => r.text())
@@ -152,7 +157,7 @@ try {
       options.reload ? reload : null,
     );
   };
-  for (let i = 0; i < count; i++) await join(looks[i], versions[i]);
+  for (let i = 0; i < count; i++) await stopping.race(join(looks[i], versions[i]));
   lib.check(players.length === count, `${count} players online`);
   const hold = process.env.E2E_REAL_HOLD === "1" ? "30 s" : "6 s (30 s with E2E_REAL_HOLD=1)";
   report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}; a dropped place is held ${hold}`);
@@ -165,37 +170,48 @@ try {
       rmSync(outFile("rebuild"), { force: true });
       try {
         if (mix) throw new Error("rebuild does not work with --versions: start a new run");
-        await run("npm", ["run", "typecheck"]);
-        await build(); // while the players stay where they are, so a failed build costs nothing
-        const open = players.filter((page) => !page.isClosed());
-        await reload(open);
-        report("rebuild", `done, ${open.length} players reloaded`);
+        const renew = async () => {
+          await run("npm", ["run", "typecheck"]);
+          await build(); // while the players stay where they are, so a failed build costs nothing
+          const open = players.filter((page) => !page.isClosed());
+          await reload(open);
+          return `done, ${open.length} players reloaded`;
+        };
+        report("rebuild", await stopping.race(renew()));
       } catch (e) {
-        report("rebuild", `ERROR ${e?.stdout ?? ""}${e?.stderr ?? ""}${e?.stack ?? e}`);
+        if (e instanceof RunStopped) report("rebuild", e.message);
+        else report("rebuild", `ERROR ${e?.stdout ?? ""}${e?.stderr ?? ""}${e?.stack ?? e}`);
       }
       lastStep = Date.now();
     }
     for (const file of stepFiles()) {
       if (existsSync(stop) || existsSync(rebuild)) break;
       const full = path.join(dir, file);
-      const at = statSync(full, { throwIfNoEntry: false })?.mtimeMs;
-      if (at === undefined || ran.get(file) === at) continue;
+      const written = statSync(full, { throwIfNoEntry: false })?.mtimeMs;
+      const linked = lstatSync(full, { throwIfNoEntry: false })?.mtimeMs;
+      const at = `${written}-${linked}`; // a link made anew to the same file runs again too
+      if (written === undefined || linked === undefined || ran.get(file) === at) continue;
       // still being written, perhaps; the steps after it wait too, so that they run in order
-      if (Math.abs(Date.now() - at) < WRITTEN_MS) break;
+      if (Math.abs(Date.now() - written) < WRITTEN_MS) break;
       ran.set(file, at);
       const name = path.basename(file, ".mjs");
       rmSync(outFile(name), { force: true });
       let before = null;
       await runStep(
         name,
-        async () => {
+        () => {
           before = faults.take();
-          const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
-          const [A, B, C, D] = players;
-          return limit.run(name, step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
+          const play = async () => {
+            const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
+            const [A, B, C, D] = players;
+            return limit.run(name, step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
+          };
+          return stopping.race(play());
         },
-        async () =>
-          [await pausedLine(players), limit.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null,
+        async () => {
+          const pages = stopping.signal.aborted ? [] : [await pausedLine(players), limit.line()];
+          return [...pages, helpers.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null;
+        },
       );
       lastStep = Date.now();
     }
@@ -203,6 +219,11 @@ try {
   }
   lib.check(browser.isConnected(), "the browser stayed open to the end");
 } catch (e) {
-  await lib.exception(e);
+  if (!(e instanceof RunStopped)) await lib.exception(e);
 }
+if (existsSync(stop))
+  setTimeout(() => {
+    console.log(`players: the browser did not close within ${CLOSE_MS / 1000} s of the stop`);
+    process.exit(0);
+  }, CLOSE_MS);
 await lib.finish(browser);

@@ -31,8 +31,9 @@ setsid nohup tools/run-e2e.sh --players 2 --webkit --gfx full --as "phone+painte
 | `5-mixed` | eight minutes of everything | script time and memory, part by part |
 
 Each result lands in `$D/NAME.out`, films and recordings in `$D/out/playtest`, pictures in `$D/out/shots`. A part that
-breaks off says `failed` and keeps what it had. A changed helper needs a new run, a changed step file does not. For a special
-day add `--clock 2026-12-31T21:50:00Z`.
+breaks off says `failed` and keeps what it had. `touch "$D/3-street.mjs"` plays that part
+again. A changed helper needs a new run (the results say so), a changed step file does not. For a special day add
+`--clock 2026-12-31T21:50:00Z`.
 
 ## 3. Look and listen
 
@@ -56,4 +57,4 @@ by teleport.
 - Report the most annoying first, then what was played and found good, then what was not tried.
 - Only a real phone shows heat, battery, how touch feels, its speaker, its memory limit and its graphics speed. Say so.
 
-Stop the run with `touch "$D/stop"`: it holds the machine's only runner slot.
+Stop the run with `touch "$D/stop"`, also in the middle of a part: it holds the machine's only runner slot.

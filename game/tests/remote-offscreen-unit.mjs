@@ -1,3 +1,4 @@
+import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 
 const noop = () => {};
@@ -17,7 +18,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { remoteFooting, remoteHands } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export { weaponToBits } from "./src/combat/weapons.ts"; export * as THREE from "three";`,
+    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { remoteFooting, remoteHands } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export { weaponToBits } from "./src/combat/weapons.ts"; export * as THREE from "three";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -28,6 +29,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+installBody(M);
 
 const { THREE } = M;
 let bad = 0;
@@ -328,8 +330,8 @@ for (const mode of ["ski", "walk"]) {
   };
   const quiet = names();
   ok(quiet === "1011", `a name behind a nearer one is hidden, one with room is not (${quiet})`);
-  const parts = [M.PART.Head, M.PART.LowHead].map((p) => crowd.batch.countOf(p)).join();
-  ok(parts === "3,1", `players far from the camera get the lighter body (${parts})`);
+  const bodies = crowd.batch.body.meshes.map((m) => m.geometry.instanceCount).join();
+  ok(bodies === "3,1,0", `players far from the camera get the lighter body (${bodies})`);
   people[1].talking = true;
   const talk = names();
   ok(talk === "0111", `unless its player is talking, when it comes first (${talk})`);

@@ -9,59 +9,40 @@ import { CHEST_LOAD, LOADS, type LoadLook } from "./loads";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import { FEAT, type Look } from "./rigTypes";
-import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import type { Footing, GroundAt } from "./body/footing";
 import type { FlightAt } from "./body/steps";
 import { footingOf, moved, seated, unmoved, type Motion, type Spot } from "./body/motion";
 import { boardOnSnow, footOnSnow, reach, snowPlane, xcSkiUnder, type LegAngles } from "./skiFeet";
-import { EYES, FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
+import { EYES, FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH } from "./skeleton";
 export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
 
 export const PART = {
-  Pelvis: 0,
-  Torso: 1,
-  Scarf: 2,
-  Head: 3,
-  Beanie: 4,
-  Helmet: 5,
-  Fur: 6,
-  UArm: 7,
-  FArm: 8,
-  Glove: 9,
-  Thigh: 10,
-  Shin: 11,
-  Boot: 12,
-  Ski: 13,
-  Pole: 14,
-  Board: 15,
-  Sled: 16,
-  Cup: 17,
-  Badge: 18,
-  Akja: 19,
-  Shovel: 20,
-  Phone: 21,
-  Flag: 22,
-  Counter: 23,
-  LowBody: 24,
-  LowHead: 25,
-  LowLeg: 26,
-  LowFull: 27,
-  Cig: 28,
-  Bottle: 29,
-  Shot: 30,
-  Mug: 31,
-  Food: 32,
-  Small: 33,
-  Rocket: 34,
+  Ski: 0,
+  Pole: 1,
+  Board: 2,
+  Sled: 3,
+  Cup: 4,
+  Badge: 5,
+  Akja: 6,
+  Shovel: 7,
+  Phone: 8,
+  Flag: 9,
+  Counter: 10,
+  LowFull: 11,
+  Cig: 12,
+  Bottle: 13,
+  Shot: 14,
+  Mug: 15,
+  Food: 16,
+  Small: 17,
+  Rocket: 18,
 } as const;
-const PART_COUNT = 35;
+const PART_COUNT = 19;
 const SHARED_MESH: readonly (readonly number[])[] = [
-  [PART.LowBody, PART.LowHead, PART.LowLeg, PART.LowFull],
-  [PART.Beanie, PART.Helmet, PART.Fur],
   [PART.Ski, PART.Pole, PART.Board, PART.Sled],
   [
     PART.Cup,
@@ -94,9 +75,7 @@ for (let p = 0; p < PART_COUNT; p++) {
   MESH_PARTS.push(parts);
 }
 const MESH_COUNT = MESH_PARTS.length;
-const PER_CHAR = [
-  1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
-];
+const PER_CHAR = [2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05];
 
 export { HIP_H, SHIN, THIGH };
 
@@ -308,22 +287,16 @@ export function resetPose(p: Pose): Pose {
 
 const MOUTHS = FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;
 const DEFAULT_FEAT = FEAT.HAIR | FEAT.MITTEN | FEAT.SMILE | FEAT.LACES;
-const DEFAULT_HAIR = new THREE.Color("#4a3426");
 
 const WHITE = new THREE.Color(1, 1, 1);
 const INST = 0,
   FIXED = 1,
-  ACC = 2,
-  TWO = 3;
-const CLOTH = 31;
-const BLINK = 1,
-  SWAY = 2,
-  WOBBLE = 3;
+  ACC = 2;
 const FLUTTER = 4;
 function bitIndex(f: number): number {
   return f ? Math.round(Math.log2(f)) : 0;
 }
-function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation = WHITE, src = INST, feat = 0, anim = 0, pivot = 0): THREE.BufferGeometry {
+function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation = WHITE, src = INST, feat = 0, anim = 0): THREE.BufferGeometry {
   if (!g.index) {
     const n = g.getAttribute("position").count;
     const idx: number[] = [];
@@ -334,220 +307,27 @@ function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation = WHITE, src
   const col = new THREE.Color(c);
   const n = g.getAttribute("position").count;
   const a = new Float32Array(n * 3);
-  const t = new Float32Array(n * 4);
-  const bare = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) bare[i * 4 + 3] = 1;
-  g.setAttribute("npcBare", new THREE.BufferAttribute(bare, 4));
-  g.setAttribute("npcMat", new THREE.BufferAttribute(new Float32Array(n).fill(-1), 1));
-  g.setAttribute("npcBareN", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  const fb = feat === CLOTH ? CLOTH : bitIndex(feat);
+  const t = new Float32Array(n * 3);
+  const fb = bitIndex(feat);
   for (let i = 0; i < n; i++) {
     a[i * 3] = col.r;
     a[i * 3 + 1] = col.g;
     a[i * 3 + 2] = col.b;
-    t[i * 4] = src;
-    t[i * 4 + 1] = fb;
-    t[i * 4 + 2] = anim;
-    t[i * 4 + 3] = pivot;
+    t[i * 3] = src;
+    t[i * 3 + 1] = fb;
+    t[i * 3 + 2] = anim;
   }
   g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-  g.setAttribute("npcTone", new THREE.BufferAttribute(t, 4));
+  g.setAttribute("npcTone", new THREE.BufferAttribute(t, 3));
   return g;
 }
-const fixed = (g: THREE.BufferGeometry, c: THREE.ColorRepresentation, feat = 0, anim = 0, pivot = 0) => prep(g, c, FIXED, feat, anim, pivot);
+const fixed = (g: THREE.BufferGeometry, c: THREE.ColorRepresentation, feat = 0) => prep(g, c, FIXED, feat);
 function merge(...gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const m = mergeGeometries(gs, false);
   if (!m) throw new Error("npc: geometry merge failed");
   return m;
 }
-interface Ring {
-  y: number;
-  w: number;
-  d: number;
-  p?: number;
-  cx?: number;
-  cz?: number;
-}
-function sel(t: number, p: number): [number, number] {
-  const c = Math.cos(t),
-    s = Math.sin(t);
-  return [Math.sign(c) * Math.pow(Math.abs(c), 2 / p), Math.sign(s) * Math.pow(Math.abs(s), 2 / p)];
-}
-function loft(rings: Ring[], seg: number, botDy: number | null = 0, topDy: number | null = 0): THREE.BufferGeometry {
-  const pos: number[] = [];
-  const idx: number[] = [];
-  for (const r of rings) {
-    for (let j = 0; j < seg; j++) {
-      const [x, z] = sel((j / seg) * Math.PI * 2, r.p ?? 2);
-      pos.push(x * r.w + (r.cx ?? 0), r.y, z * r.d + (r.cz ?? 0));
-    }
-  }
-  for (let i = 0; i < rings.length - 1; i++) {
-    for (let j = 0; j < seg; j++) {
-      const a = i * seg + j,
-        b = i * seg + ((j + 1) % seg),
-        c = a + seg,
-        d = b + seg;
-      idx.push(a, c, b, b, c, d);
-    }
-  }
-  if (botDy !== null) {
-    const r0 = rings[0];
-    const v = pos.length / 3;
-    pos.push(r0.cx ?? 0, r0.y - botDy, r0.cz ?? 0);
-    for (let j = 0; j < seg; j++) idx.push(v, j, (j + 1) % seg);
-  }
-  if (topDy !== null) {
-    const rn = rings[rings.length - 1];
-    const v = pos.length / 3;
-    const o = (rings.length - 1) * seg;
-    pos.push(rn.cx ?? 0, rn.y + topDy, rn.cz ?? 0);
-    for (let j = 0; j < seg; j++) idx.push(v, o + ((j + 1) % seg), o + j);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-function limbRings(len: number, r: (t: number) => number, extTop: number, extBot: number, n: number): { rings: Ring[]; bot: number; top: number } {
-  const rings: Ring[] = [];
-  const cap = 3;
-  const rb = r(1),
-    rt = r(0);
-  for (let k = 1; k < cap; k++) {
-    const a = (k / cap) * (Math.PI / 2);
-    rings.push({ y: -len - extBot * Math.cos(a), w: rb * Math.sin(a), d: rb * Math.sin(a) });
-  }
-  for (let i = 0; i <= n; i++) {
-    const t = 1 - i / n;
-    const rr = r(t);
-    rings.push({ y: -len * t, w: rr, d: rr });
-  }
-  for (let k = cap - 1; k >= 1; k--) {
-    const a = (k / cap) * (Math.PI / 2);
-    rings.push({ y: extTop * Math.cos(a), w: rt * Math.sin(a), d: rt * Math.sin(a) });
-  }
-  const c1 = Math.cos(Math.PI / 2 / cap);
-  return { rings, bot: extBot * (1 - c1), top: extTop * (1 - c1) };
-}
-function clothLimb(
-  len: number,
-  rc: (t: number) => number,
-  rb: (t: number) => number,
-  extTop: number,
-  extBot: number,
-  n: number,
-  src = INST,
-  sh?: (y: number) => number,
-  seg = 12,
-): THREE.BufferGeometry {
-  const C = limbRings(len, rc, extTop, extBot, n);
-  const B = limbRings(len, rb, extTop * 0.8, extBot * 0.8, n);
-  const g = prep(loft(C.rings, seg, C.bot, C.top), WHITE, src);
-  if (sh) shade(g, (_x, y) => sh(y));
-  return setBare(g, loft(B.rings, seg, B.bot, B.top));
-}
-function setBare(g: THREE.BufferGeometry, bare: THREE.BufferGeometry): THREE.BufferGeometry {
-  const p = g.getAttribute("position");
-  const q = bare.getAttribute("position");
-  const col = g.getAttribute("color");
-  const b = g.getAttribute("npcBare") as THREE.BufferAttribute;
-  const bn = g.getAttribute("npcBareN") as THREE.BufferAttribute;
-  const qn = bare.getAttribute("normal");
-  for (let i = 0; i < p.count; i++) {
-    const c = col.getX(i);
-    b.setXYZW(i, q.getX(i) - p.getX(i), q.getY(i) - p.getY(i), q.getZ(i) - p.getZ(i), c > 0.05 ? 1 / c : 1);
-    bn.setXYZ(i, qn.getX(i), qn.getY(i), qn.getZ(i));
-  }
-  return g;
-}
-function shade(g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => number): THREE.BufferGeometry {
-  const p = g.getAttribute("position");
-  const col = g.getAttribute("color") as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const c = col.getX(i) * f(p.getX(i), p.getY(i), p.getZ(i));
-    col.setXYZ(i, c, c, c);
-  }
-  return g;
-}
-/** Roughness for the vertices that don't have one yet (force = overwrite). */
-function rough(g: THREE.BufferGeometry, r: number, force = false): THREE.BufferGeometry {
-  const a = g.getAttribute("npcMat") as THREE.BufferAttribute;
-  for (let i = 0; i < a.count; i++) if (force || a.getX(i) < 0) a.setX(i, r);
-  return g;
-}
-const quilt = (y: number, period: number) => Math.abs(Math.cos((Math.PI * y) / period));
-const quiltShade = (y: number, period: number) => 0.8 + 0.2 * Math.min(1, quilt(y, period) * 2.6);
-
-const TORSO_C: [number, number, number, number][] = [
-  [-0.17, 0.156, 0.116, 2.3],
-  [-0.15, 0.166, 0.126, 2.4],
-  [-0.1, 0.168, 0.128, 2.4],
-  [-0.04, 0.163, 0.123, 2.4],
-  [0.04, 0.164, 0.124, 2.4],
-  [0.12, 0.169, 0.128, 2.4],
-  [0.2, 0.184, 0.139, 2.5],
-  [0.28, 0.195, 0.145, 2.5],
-  [0.35, 0.205, 0.148, 2.6],
-  [0.41, 0.21, 0.144, 2.8],
-  [0.46, 0.205, 0.132, 2.7],
-  [0.5, 0.18, 0.112, 2.5],
-  [0.535, 0.152, 0.097, 2.3],
-  [0.565, 0.115, 0.083, 2.2],
-  [0.585, 0.076, 0.07, 2.1],
-];
-const TORSO_B: [number, number, number, number][] = [
-  [-0.17, 0.138, 0.098, 2.2],
-  [-0.15, 0.147, 0.104, 2.2],
-  [-0.1, 0.149, 0.104, 2.2],
-  [-0.04, 0.137, 0.098, 2.2],
-  [0.04, 0.131, 0.096, 2.2],
-  [0.12, 0.134, 0.099, 2.2],
-  [0.2, 0.144, 0.104, 2.3],
-  [0.28, 0.157, 0.109, 2.3],
-  [0.35, 0.165, 0.107, 2.4],
-  [0.41, 0.171, 0.099, 2.6],
-  [0.46, 0.173, 0.089, 2.8],
-  [0.5, 0.163, 0.079, 2.8],
-  [0.535, 0.133, 0.068, 2.6],
-  [0.565, 0.094, 0.058, 2.3],
-  [0.585, 0.06, 0.05, 2.2],
-];
-const Q_TORSO = 0.088;
-function torsoAt(tab: [number, number, number, number][], y: number): [number, number, number] {
-  if (y <= tab[0][0]) return [tab[0][1], tab[0][2], tab[0][3]];
-  for (let i = 0; i < tab.length - 1; i++) {
-    const a = tab[i],
-      b = tab[i + 1];
-    if (y <= b[0]) {
-      const t = (y - a[0]) / (b[0] - a[0]);
-      return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t];
-    }
-  }
-  const l = tab[tab.length - 1];
-  return [l[1], l[2], l[3]];
-}
-const torsoPuff = (y: number) => (y > -0.13 && y < 0.5 ? 0.007 * quilt(y + 0.13, Q_TORSO) : 0);
-function torsoZ(y: number, x: number, side: -1 | 1, off = 0): number {
-  const [w, d, p] = torsoAt(TORSO_C, y);
-  const pf = torsoPuff(y);
-  const k = Math.min(0.999, Math.abs(x) / (w + pf));
-  return side * ((d + pf) * Math.pow(1 - Math.pow(k, p), 1 / p) + off);
-}
-function torsoYs(): number[] {
-  const ys: number[] = [];
-  for (let y = -0.17; y < 0.5; y += 0.022) ys.push(y);
-  ys.push(0.5, 0.52, 0.535, 0.552, 0.565, 0.577, 0.585);
-  return ys;
-}
-function onJacket(g: THREE.BufferGeometry, x: number, y: number, side: -1 | 1, lift: number): THREE.BufferGeometry {
-  const z0 = torsoZ(y, x, side),
-    z1 = torsoZ(y, x + 0.01, side);
-  return g.rotateY(-Math.atan2(z1 - z0, 0.01)).translate(x, y, z0 + side * lift);
-}
-
-function flameTongue(w: number, h: number, lean: number, bit: number = FEAT.FLAMES): THREE.BufferGeometry[] {
+function flameTongue(w: number, h: number, lean: number): THREE.BufferGeometry[] {
   const shape = (k: number): THREE.Shape => {
     const s = new THREE.Shape();
     const a = (w / 2) * k;
@@ -561,580 +341,19 @@ function flameTongue(w: number, h: number, lean: number, bit: number = FEAT.FLAM
   // flat, front face only: they are on every close character's mesh, so they must stay cheap
   const outline = new THREE.ShapeGeometry(shape(1), 4).translate(0, 0, 0.004);
   const heart = new THREE.ShapeGeometry(shape(0.62), 4).translate(0, h * 0.02, 0.006);
-  return [fixed(outline, 0xffc21a, bit), fixed(heart, 0xe02a12, bit)];
+  return [fixed(outline, 0xffc21a, FEAT.GEAR_FLAMES), fixed(heart, 0xe02a12, FEAT.GEAR_FLAMES)];
 }
 function flameRow(
   xs: number[],
   hs: number[],
   w: number,
   place: (g: THREE.BufferGeometry, x: number, i: number) => THREE.BufferGeometry,
-  bit: number = FEAT.FLAMES,
 ): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
   xs.forEach((x, i) => {
-    for (const g of flameTongue(w, hs[i], (i % 2 ? 1 : -1) * w * 0.35, bit)) out.push(place(g, x, i));
+    for (const g of flameTongue(w, hs[i], (i % 2 ? 1 : -1) * w * 0.35)) out.push(place(g, x, i));
   });
   return out;
-}
-
-function torsoBody(ys: number[]): THREE.BufferGeometry {
-  const ringsC: Ring[] = [];
-  const ringsB: Ring[] = [];
-  for (const y of ys) {
-    const [w, d, p] = torsoAt(TORSO_C, y);
-    const pf = torsoPuff(y);
-    ringsC.push({ y, w: w + pf, d: d + pf, p });
-    const [wb, db, pb] = torsoAt(TORSO_B, y);
-    ringsB.push({ y, w: wb, d: db, p: pb });
-  }
-  const body = prep(loft(ringsC, 22, 0.01, 0.004));
-  shade(body, (_x, y) => (y > -0.13 && y < 0.5 ? quiltShade(y + 0.13, Q_TORSO) : 1) * (y < -0.135 ? 0.86 : 1));
-  {
-    const tone = body.getAttribute("npcTone") as THREE.BufferAttribute;
-    const pos = body.getAttribute("position");
-    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0.43) tone.setX(i, TWO);
-  }
-  setBare(body, loft(ringsB, 22, 0.01, 0.004));
-  return body;
-}
-
-function torsoCollar(): THREE.BufferGeometry[] {
-  const collar = prep(
-    loft(
-      [
-        { y: 0.545, w: 0.084, d: 0.078 },
-        { y: 0.6, w: 0.08, d: 0.075 },
-        { y: 0.655, w: 0.078, d: 0.074 },
-        { y: 0.665, w: 0.072, d: 0.068 },
-      ],
-      14,
-      null,
-      null,
-    ),
-    0xd8d8d8,
-    TWO,
-    CLOTH,
-  ).translate(0, 0, 0.004);
-  const hood = prep(new THREE.SphereGeometry(1, 12, 7), 0xe0e0e0, INST, CLOTH)
-    .scale(0.12, 0.07, 0.065)
-    .translate(0, 0.565, 0.095);
-  const piping = fixed(
-    loft(
-      [0.421, 0.432].map((y) => {
-        const [w, d, p] = torsoAt(TORSO_C, y);
-        const offset = torsoPuff(y) + 0.003;
-        return { y, w: w + offset, d: d + offset, p };
-      }),
-      22,
-      null,
-      null,
-    ),
-    0xd6e0e6,
-    CLOTH,
-  );
-  return [collar, hood, piping];
-}
-
-function torsoZip(ys: number[]): THREE.BufferGeometry[] {
-  const zipPos: number[] = [];
-  const zipIdx: number[] = [];
-  const zys = ys.filter((y) => y > -0.16 && y < 0.56);
-  zys.forEach((y, i) => {
-    const z = torsoZ(y, 0, -1, 0.002);
-    zipPos.push(-0.008, y, z, 0.008, y, z);
-    if (i) zipIdx.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
-  });
-  const zipG = new THREE.BufferGeometry();
-  zipG.setAttribute("position", new THREE.Float32BufferAttribute(zipPos, 3));
-  zipG.setIndex(zipIdx);
-  zipG.computeVertexNormals();
-  const zip = fixed(zipG, 0x262626, CLOTH);
-  const zipTeeth: THREE.BufferGeometry[] = [];
-  for (let y = -0.13; y < 0.53; y += 0.007) {
-    const tooth = new THREE.BufferGeometry();
-    tooth.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute([-0.003, y, torsoZ(y, 0, -1, 0.004), 0.003, y, torsoZ(y, 0, -1, 0.004), 0, y + 0.003, torsoZ(y, 0, -1, 0.004)], 3),
-    );
-    tooth.setIndex([0, 2, 1]);
-    tooth.computeVertexNormals();
-    zipTeeth.push(fixed(tooth, 0x777777, CLOTH));
-  }
-  const pull = fixed(roundBox(0.016, 0.03, 0.01), 0xb8b8b8, CLOTH).translate(0, 0.49, torsoZ(0.49, 0, -1, 0.008));
-  return [zip, ...zipTeeth, pull];
-}
-
-function torsoPockets(): THREE.BufferGeometry[] {
-  const hemRings: Ring[] = [-0.17, -0.155, -0.14].map((y) => {
-    const [w, d, p] = torsoAt(TORSO_C, y);
-    return { y, w: w + 0.004, d: d + 0.004, p };
-  });
-  const hem = prep(loft(hemRings, 22, null, null), 0xa8a8a8, TWO, CLOTH);
-  const chest = onJacket(prep(roundBox(0.085, 0.075, 0.014), 0xc8c8c8, INST, FEAT.POCKETS), -0.085, 0.34, -1, 0.004);
-  const chestZip = onJacket(fixed(roundBox(0.07, 0.007, 0.016), 0x262626, FEAT.POCKETS), -0.085, 0.37, -1, 0.006);
-  const pocketL = onJacket(prep(roundBox(0.09, 0.08, 0.014), 0xc8c8c8, INST, FEAT.POCKETS), -0.1, 0.06, -1, 0.003);
-  const pocketR = onJacket(prep(roundBox(0.09, 0.08, 0.014), 0xc8c8c8, INST, FEAT.POCKETS), 0.1, 0.06, -1, 0.003);
-  const flapL = onJacket(fixed(roundBox(0.085, 0.007, 0.016), 0x262626, FEAT.POCKETS), -0.1, 0.095, -1, 0.006);
-  const flapR = onJacket(fixed(roundBox(0.085, 0.007, 0.016), 0x262626, FEAT.POCKETS), 0.1, 0.095, -1, 0.006);
-  const reflRings: Ring[] = [0.115, 0.145].map((y) => {
-    const [w, d, p] = torsoAt(TORSO_C, y);
-    return { y, w: w + 0.009, d: d + 0.009, p };
-  });
-  const refl = rough(fixed(loft(reflRings, 22, null, null), 0xdde4ec, FEAT.REFLECT), 0.35);
-  const fur = rough(
-    fixed(new THREE.TorusGeometry(0.095, 0.036, 6, 14), 0xb9a88e, FEAT.FUR_TRIM)
-      .rotateX(Math.PI / 2 - 0.45)
-      .translate(0, 0.58, 0.03),
-    1,
-  );
-  return [hem, chest, chestZip, pocketL, pocketR, flapL, flapR, refl, fur];
-}
-
-function torsoBackpack(): THREE.BufferGeometry[] {
-  const bz = torsoZ(0.27, 0, 1);
-  const pack = prep(roundBox(0.26, 0.34, 0.12), WHITE, ACC, FEAT.BACKPACK).translate(0, 0.27, bz + 0.06);
-  const lid = prep(roundBox(0.265, 0.06, 0.135), 0xa8a8a8, ACC, FEAT.BACKPACK).translate(0, 0.45, bz + 0.055);
-  const packPocket = prep(roundBox(0.16, 0.12, 0.03), 0x9a9a9a, ACC, FEAT.BACKPACK).translate(0, 0.2, bz + 0.13);
-  const strapL = fixed(roundBox(0.035, 0.022, 0.26), 0x1c1c1c, FEAT.BACKPACK)
-    .rotateX(-0.2)
-    .translate(-0.085, 0.5, 0.0);
-  const strapR = fixed(roundBox(0.035, 0.022, 0.26), 0x1c1c1c, FEAT.BACKPACK)
-    .rotateX(-0.2)
-    .translate(0.085, 0.5, 0.0);
-  const strapFL = onJacket(fixed(roundBox(0.035, 0.3, 0.012), 0x1c1c1c, FEAT.BACKPACK), -0.085, 0.33, -1, 0.006);
-  const strapFR = onJacket(fixed(roundBox(0.035, 0.3, 0.012), 0x1c1c1c, FEAT.BACKPACK), 0.085, 0.33, -1, 0.006);
-  return [pack, lid, packPocket, strapL, strapR, strapFL, strapFR];
-}
-
-function torsoOveralls(ys: number[]): THREE.BufferGeometry[] {
-  const fxs = [-0.175, -0.125, -0.075, -0.025, 0.025, 0.075, 0.125, 0.175];
-  const fhs = [0.3, 0.46, 0.36, 0.56, 0.56, 0.36, 0.46, 0.3];
-  const flamesF = flameRow(fxs, fhs, 0.066, (g, x) => onJacket(g.rotateY(Math.PI), x, -0.14, -1, 0.004));
-  const flamesB = flameRow(fxs, fhs, 0.066, (g, x) => onJacket(g, x, -0.14, 1, 0.004));
-  // a smooth one-piece skin over the quilted jacket shape, so the overalls do not read as a jacket on trousers
-  const shellRings: Ring[] = ys
-    .filter((y) => y < 0.5)
-    .map((y) => {
-      const [w, d, p] = torsoAt(TORSO_C, y);
-      const pf = torsoPuff(y);
-      return { y, w: w + pf + 0.004, d: d + pf + 0.004, p };
-    });
-  const overallShell = fixed(loft(shellRings, 22, 0.01, 0.004), 0x16110f, FEAT.FLAMES);
-  const flamesB2 = flameRow([-0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15], [0.26, 0.34, 0.3, 0.38, 0.3, 0.34, 0.26], 0.05, (g, x) =>
-    onJacket(g.rotateY(Math.PI), x, 0.08, -1, 0.006),
-  );
-  const flamesBB = flameRow([-0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15], [0.26, 0.34, 0.3, 0.38, 0.3, 0.34, 0.26], 0.05, (g, x) => onJacket(g, x, 0.08, 1, 0.006));
-  return [overallShell, ...flamesF, ...flamesB, ...flamesB2, ...flamesBB];
-}
-
-function torsoPass(): THREE.BufferGeometry[] {
-  const holder = fixed(roundBox(0.06, 0.08, 0.008), 0x2a5a9a, FEAT.PASS)
-    .rotateY(-0.95)
-    .translate(-0.17, 0.04, -0.075);
-  const card = fixed(roundBox(0.048, 0.064, 0.01), 0xe8e8e0, FEAT.PASS)
-    .rotateY(-0.95)
-    .translate(-0.173, 0.04, -0.078);
-  const cord = fixed(roundBox(0.006, 0.08, 0.006), 0x202020, FEAT.PASS).translate(-0.17, 0.11, -0.07);
-  return [holder, card, cord];
-}
-
-function torsoGeo(): THREE.BufferGeometry {
-  const ys = torsoYs();
-  return merge(torsoBody(ys), ...torsoCollar(), ...torsoZip(ys), ...torsoPockets(), ...torsoBackpack(), ...torsoPass(), ...torsoOveralls(ys));
-}
-
-function headGeo(): THREE.BufferGeometry {
-  const skull = shade(prep(new THREE.SphereGeometry(1, 16, 12)), (x, y) => 0.985 + 0.015 * Math.sin(x * 30 + y * 18))
-    .scale(0.08, 0.1, 0.096)
-    .translate(0, 0.132, 0.006);
-  const jaw = prep(new THREE.SphereGeometry(1, 12, 8))
-    .scale(0.064, 0.056, 0.07)
-    .translate(0, 0.078, -0.018);
-  const chin = prep(new THREE.SphereGeometry(0.026, 8, 6))
-    .scale(1.15, 0.9, 0.9)
-    .translate(0, 0.05, -0.062);
-  const bridge = prep(new THREE.CylinderGeometry(0.008, 0.013, 0.042, 6), 0xfff0ea)
-    .rotateX(-0.38)
-    .translate(0, 0.118, -0.091);
-  const tip = prep(new THREE.SphereGeometry(0.009, 8, 5), 0xffe6de)
-    .scale(1.05, 0.9, 0.85)
-    .translate(0, 0.101, -0.095);
-  const wingL = prep(new THREE.SphereGeometry(0.008, 6, 4), 0xf6dcd4).translate(-0.011, 0.096, -0.093);
-  const wingR = wingL.clone().translate(0.022, 0, 0);
-  const earL = prep(new THREE.SphereGeometry(1, 8, 6), 0xf6e2dc)
-    .scale(0.011, 0.028, 0.017)
-    .rotateX(0.18)
-    .translate(-0.08, 0.118, 0.006);
-  const earR = earL.clone().translate(0.16, 0, 0);
-  const eyes: THREE.BufferGeometry[] = [];
-  for (const sx of [-1, 1]) {
-    eyes.push(
-      fixed(new THREE.SphereGeometry(1, 8, 6), 0xe9e4df, 0, BLINK)
-        .scale(0.0115, 0.0072, 0.006)
-        .translate(sx * 0.03, 0.128, -0.0835),
-    );
-    eyes.push(
-      fixed(new THREE.SphereGeometry(1, 7, 5), 0x426069, 0, BLINK)
-        .scale(0.0058, 0.0062, 0.003)
-        .translate(sx * 0.03, 0.128, -0.0893),
-    );
-    eyes.push(
-      fixed(new THREE.SphereGeometry(1, 6, 4), 0x161a21, 0, BLINK)
-        .scale(0.0036, 0.0043, 0.0016)
-        .translate(sx * 0.03, 0.128, -0.0916),
-      fixed(new THREE.SphereGeometry(0.00145, 5, 3), WHITE, 0, BLINK).translate(sx * 0.03 - 0.0016, 0.13, -0.093),
-    );
-    eyes.push(
-      prep(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.42), 0xb98f83)
-        .scale(0.013, 0.0032, 0.004)
-        .translate(sx * 0.03, 0.136, -0.086),
-    );
-  }
-  const browL = prep(new THREE.CapsuleGeometry(0.003, 0.024, 2, 5), WHITE, ACC)
-    .rotateZ(Math.PI / 2 - 0.12)
-    .translate(-0.031, 0.1445, -0.088);
-  const browR = prep(new THREE.CapsuleGeometry(0.003, 0.024, 2, 5), WHITE, ACC)
-    .rotateZ(Math.PI / 2 + 0.12)
-    .translate(0.031, 0.1445, -0.088);
-  const neck = prep(new THREE.CylinderGeometry(0.05, 0.056, 0.11, 10)).translate(0, 0.01, 0.008);
-  const smile = fixed(new THREE.TorusGeometry(0.019, 0.0036, 4, 10, Math.PI * 0.75), 0x7a3a34, FEAT.SMILE)
-    .rotateZ(Math.PI * 1.125)
-    .scale(1, 0.7, 1)
-    .translate(0, 0.084, -0.0855);
-  const oMouth = fixed(new THREE.SphereGeometry(1, 8, 6), 0x3a1612, FEAT.MOUTH_O)
-    .scale(0.011, 0.014, 0.006)
-    .translate(0, 0.075, -0.086);
-  const flat = fixed(new THREE.CapsuleGeometry(0.0034, 0.024, 2, 5), 0x8a4a42, FEAT.FLAT)
-    .rotateZ(Math.PI / 2)
-    .translate(0, 0.077, -0.0865);
-  const beard = prep(new THREE.SphereGeometry(0.09, 12, 6, Math.PI * 1.06, Math.PI * 0.88, Math.PI * 0.55, Math.PI * 0.38), WHITE, ACC, FEAT.BEARD)
-    .scale(0.86, 1.08, 0.96)
-    .translate(0, 0.118, -0.006);
-  const tache = merge(
-    prep(new THREE.SphereGeometry(0.015, 7, 4), WHITE, ACC, FEAT.MUSTACHE)
-      .scale(1.6, 0.55, 0.7)
-      .rotateZ(0.28)
-      .translate(-0.016, 0.089, -0.093),
-    prep(new THREE.SphereGeometry(0.015, 7, 4), WHITE, ACC, FEAT.MUSTACHE)
-      .scale(1.6, 0.55, 0.7)
-      .rotateZ(-0.28)
-      .translate(0.016, 0.089, -0.093),
-  );
-  const hair = merge(
-    shade(prep(new THREE.SphereGeometry(0.084, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), WHITE, ACC, FEAT.HAIR), (_x, y) => (y < 0.02 ? 0.84 : 1))
-      .scale(1, 0.84, 1.08)
-      .translate(0, 0.168, 0.008),
-    ...[-1, 1].map((sx) =>
-      prep(new THREE.SphereGeometry(1, 8, 5), WHITE, ACC, FEAT.HAIR)
-        .scale(0.013, 0.032, 0.016)
-        .rotateZ(sx * -0.12)
-        .translate(sx * 0.072, 0.12, -0.002),
-    ),
-    prep(new THREE.SphereGeometry(1, 9, 5), WHITE, ACC, FEAT.HAIR)
-      .scale(0.046, 0.013, 0.018)
-      .rotateZ(0.08)
-      .translate(-0.018, 0.157, -0.058),
-  );
-  const burnL = prep(new THREE.SphereGeometry(1, 6, 4), WHITE, ACC, FEAT.HAIR)
-    .scale(0.008, 0.022, 0.012)
-    .translate(-0.075, 0.13, -0.022);
-  const burnR = burnL.clone().translate(0.15, 0, 0);
-  const braids: THREE.BufferGeometry[] = [];
-  for (const sx of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      braids.push(
-        prep(new THREE.SphereGeometry(0.018 - i * 0.0015, 7, 5), WHITE, ACC, FEAT.BRAIDS, SWAY, 0.1)
-          .scale(1, 1.35, 1)
-          .translate(sx * 0.072, 0.08 - i * 0.03, 0.03),
-      );
-    }
-    braids.push(fixed(new THREE.SphereGeometry(0.009, 5, 4), 0x3a3a3a, FEAT.BRAIDS, SWAY, 0.1).translate(sx * 0.072, -0.07, 0.03));
-  }
-  const pony = merge(
-    prep(new THREE.SphereGeometry(0.03, 8, 6), WHITE, ACC, FEAT.PONYTAIL, SWAY, 0.13)
-      .scale(0.8, 2.3, 0.8)
-      .rotateX(0.45)
-      .translate(0, 0.05, 0.115),
-    fixed(new THREE.CylinderGeometry(0.016, 0.016, 0.018, 6), 0x2a2a2a, FEAT.PONYTAIL)
-      .rotateX(0.45)
-      .translate(0, 0.12, 0.095),
-  );
-  const g = merge(
-    skull,
-    jaw,
-    chin,
-    bridge,
-    tip,
-    wingL,
-    wingR,
-    earL,
-    earR,
-    ...eyes,
-    browL,
-    browR,
-    neck,
-    smile,
-    oMouth,
-    flat,
-    beard,
-    tache,
-    hair,
-    burnL,
-    burnR,
-    ...braids,
-    pony,
-  );
-  rough(g, 0.62);
-  return g;
-}
-
-function beanieGeo(): THREE.BufferGeometry {
-  const domeGeo = prep(new THREE.SphereGeometry(0.113, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2));
-  const dp = domeGeo.getAttribute("position");
-  for (let i = 0; i < dp.count; i++) {
-    const h = dp.getY(i) / 0.113;
-    dp.setZ(i, dp.getZ(i) + 0.012 * h * h);
-    dp.setY(i, dp.getY(i) * (1 + 0.14 * h));
-  }
-  domeGeo.computeVertexNormals();
-  const dome = shade(domeGeo, (x, y, z) => 0.66 + 0.34 * Math.abs(Math.cos(Math.atan2(x, z) * 6)) * (0.75 + 0.25 * Math.cos(y * 150)))
-    .scale(0.97, 1.02, 1.03)
-    .translate(0, 0.13, 0.004);
-  const cuff = shade(prep(new THREE.CylinderGeometry(0.117, 0.119, 0.05, 36, 1), 0xd8d8d8, TWO), (x, _y, z) => 0.81 + 0.19 * Math.cos(Math.atan2(x, z) * 18))
-    .scale(0.97, 1, 1.03)
-    .translate(0, 0.135, 0.004);
-  const stripe = prep(new THREE.CylinderGeometry(0.103, 0.109, 0.026, 18, 1, true), WHITE, ACC, FEAT.STRIPE)
-    .scale(0.97, 1, 1.03)
-    .translate(0, 0.19, 0.004);
-  const knit = new THREE.CylinderGeometry(0.119, 0.12, 0.009, 36, 1, true);
-  const stitches = knit.getAttribute("position");
-  for (let i = 0; i < stitches.count; i++) {
-    stitches.setY(i, stitches.getY(i) + ((i % 37) % 2 ? 0.007 : -0.007));
-  }
-  knit.computeVertexNormals();
-  const trim = prep(knit, WHITE, ACC, FEAT.STRIPE).scale(0.97, 1, 1.03).translate(0, 0.135, 0.004);
-  const flameBand = fixed(new THREE.CylinderGeometry(0.121, 0.123, 0.045, 24, 1, true), 0xc4210f, FEAT.FLAMES)
-    .scale(0.97, 1, 1.03)
-    .translate(0, 0.135, 0.004);
-  const hatFlames: THREE.BufferGeometry[] = [];
-  [-1.5, -1, -0.5, 0, 0.5, 1, 1.5].forEach((a, i) => {
-    for (const g of flameTongue(0.046, i % 2 ? 0.075 : 0.105, 0.012))
-      hatFlames.push(
-        g
-          .rotateY(Math.PI)
-          .translate(0, 0.158, -0.117)
-          .applyMatrix4(new THREE.Matrix4().makeRotationY(a * 0.62)),
-      );
-  });
-  const pom = rough(prep(new THREE.IcosahedronGeometry(0.038, 2), WHITE, ACC, 0, WOBBLE, 0.248).translate(0, 0.25, 0.01), 1);
-  const gStrap = fixed(new THREE.CylinderGeometry(0.106, 0.11, 0.026, 18, 1, true), 0x1c1c1c, FEAT.GOGGLES_UP)
-    .scale(0.97, 1, 1.03)
-    .translate(0, 0.185, 0.004);
-  const gFrame = fixed(roundBox(0.15, 0.052, 0.03), 0x161616, FEAT.GOGGLES_UP)
-    .rotateX(-0.45)
-    .translate(0, 0.188, -0.1);
-  const gLens = rough(lensShade(fixed(roundBox(0.135, 0.04, 0.01), 0xc07a2a, FEAT.GOGGLES_UP)), 0.12, true)
-    .rotateX(-0.45)
-    .translate(0, 0.186, -0.116);
-  const g = merge(dome, cuff, stripe, trim, pom, gStrap, gFrame, gLens, flameBand, ...hatFlames).translate(0, 0.04, 0);
-  return rough(g.scale(0.84, 1, 0.93), 0.95);
-}
-function lensShade(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const p = g.getAttribute("position");
-  const col = g.getAttribute("color") as THREE.BufferAttribute;
-  let lo = Infinity,
-    hi = -Infinity;
-  for (let i = 0; i < p.count; i++) {
-    lo = Math.min(lo, p.getY(i));
-    hi = Math.max(hi, p.getY(i));
-  }
-  for (let i = 0; i < p.count; i++) {
-    const t = (p.getY(i) - lo) / Math.max(1e-6, hi - lo);
-    const k = 0.55 + 0.75 * (1 - t);
-    col.setXYZ(i, Math.min(1, col.getX(i) * k), Math.min(1, col.getY(i) * k), Math.min(1, col.getZ(i) * k * 1.1));
-  }
-  return g;
-}
-function helmetGeo(): THREE.BufferGeometry {
-  const shell = rough(
-    prep(new THREE.SphereGeometry(0.128, 18, 9, 0, Math.PI * 2, 0, Math.PI * 0.55))
-      .scale(0.95, 1.02, 1.08)
-      .translate(0, 0.105, 0.01),
-    0.38,
-  );
-  const padL = rough(
-    prep(new THREE.SphereGeometry(1, 8, 6), 0x585858)
-      .scale(0.018, 0.045, 0.045)
-      .translate(-0.118, 0.085, 0.01),
-    0.9,
-  );
-  const padR = padL.clone().translate(0.236, 0, 0);
-  const vents = rough(prep(roundBox(0.02, 0.008, 0.15), 0x6a6a6a), 0.6).translate(-0.035, 0.232, 0.02);
-  const vents2 = vents.clone().translate(0.07, 0, 0);
-  const goggles = rough(fixed(new THREE.CylinderGeometry(0.123, 0.123, 0.064, 18, 1, true, Math.PI * 0.62, Math.PI * 0.76), 0x161616), 0.7)
-    .scale(0.97, 1, 1.03)
-    .translate(0, 0.115, 0.0);
-  const lens = rough(lensShade(fixed(new THREE.CylinderGeometry(0.125, 0.125, 0.05, 18, 1, true, Math.PI * 0.68, Math.PI * 0.64), 0xc07a2a)), 0.1, true)
-    .scale(0.97, 1, 1.03)
-    .translate(0, 0.115, 0.0);
-  const strap = rough(fixed(new THREE.CylinderGeometry(0.121, 0.121, 0.025, 14, 1, true), 0x1e1e1e), 0.9)
-    .scale(0.97, 1, 1.03)
-    .translate(0, 0.115, 0);
-  const st1 = fixed(roundBox(0.035, 0.035, 0.01), 0xd8b020, FEAT.STICKERS)
-    .rotateZ(0.6)
-    .rotateY(-1.1)
-    .translate(0.112, 0.17, 0.02);
-  const st2 = fixed(roundBox(0.05, 0.016, 0.01), 0x3a9a60, FEAT.STICKERS)
-    .rotateY(1.2)
-    .translate(-0.11, 0.175, 0.04);
-  const st3 = fixed(new THREE.CylinderGeometry(0.018, 0.018, 0.01, 8), 0xc04070, FEAT.STICKERS)
-    .rotateX(Math.PI / 2 + 0.7)
-    .translate(0, 0.2, 0.105);
-  return rough(merge(shell, padL, padR, vents, vents2, goggles, lens, strap, st1, st2, st3).scale(0.9, 1, 0.97), 0.4);
-}
-function furGeo(): THREE.BufferGeometry {
-  const crown = prep(new THREE.CylinderGeometry(0.112, 0.124, 0.12, 16, 2)).translate(0, 0.212, 0);
-  const top = prep(new THREE.SphereGeometry(0.112, 16, 4, 0, Math.PI * 2, 0, Math.PI / 2))
-    .scale(1, 0.25, 1)
-    .translate(0, 0.272, 0);
-  const brim = prep(new THREE.TorusGeometry(0.122, 0.034, 7, 18))
-    .rotateX(Math.PI / 2)
-    .translate(0, 0.165, 0);
-  const flapL = prep(new THREE.SphereGeometry(1, 8, 8))
-    .scale(0.026, 0.065, 0.055)
-    .translate(-0.113, 0.1, 0.0);
-  const flapR = flapL.clone().translate(0.226, 0, 0);
-  const tie = fixed(new THREE.SphereGeometry(0.012, 5, 3), 0x303030).translate(0, 0.282, -0.04);
-  return rough(merge(crown, top, brim, flapL, flapR, tie).scale(0.86, 1, 0.95), 1);
-}
-function scarfGeo(): THREE.BufferGeometry {
-  const wrap = (r: number, tube: number, y: number, k: number) =>
-    shade(prep(new THREE.TorusGeometry(r, tube, 8, 20)), (x, yy) => 0.86 + 0.14 * Math.abs(Math.cos(Math.atan2(yy, x) * k)))
-      .rotateX(Math.PI / 2)
-      .scale(1.05, 1.35, 1)
-      .translate(0, y, -0.005);
-  const ring = merge(wrap(0.076, 0.028, 0.578, 14), wrap(0.082, 0.02, 0.552, 18).rotateZ(0.05));
-  const knot = prep(new THREE.SphereGeometry(0.036, 8, 6))
-    .scale(1, 0.9, 0.8)
-    .translate(0.04, 0.55, -0.098);
-  const parts: THREE.BufferGeometry[] = [ring, knot];
-  for (let i = 0; i < 4; i++) {
-    const src = i % 2 ? TWO : INST;
-    parts.push(
-      prep(new THREE.SphereGeometry(1, 8, 5), WHITE, src, 0, SWAY, 0.57)
-        .scale(0.031, 0.044, 0.01)
-        .rotateZ(0.15)
-        .translate(0.05 + i * 0.008, 0.52 - i * 0.052, -0.137 + i * 0.004),
-    );
-  }
-  for (let i = 0; i < 3; i++) {
-    const src = i % 2 ? TWO : INST;
-    parts.push(
-      prep(new THREE.SphereGeometry(1, 8, 5), WHITE, src, 0, SWAY, 0.57)
-        .scale(0.029, 0.04, 0.01)
-        .rotateZ(-0.1)
-        .translate(0.0 - i * 0.006, 0.5 - i * 0.048, -0.126 + i * 0.004),
-    );
-  }
-  return rough(merge(...parts), 0.95);
-}
-function gloveGeo(): THREE.BufferGeometry {
-  const cuff = prep(new THREE.CylinderGeometry(0.066, 0.06, 0.075, 12), 0xb0b0b0, INST, CLOTH).translate(0, -FARM + 0.035, 0);
-  const mitt = prep(new THREE.SphereGeometry(0.05, 10, 8), WHITE, INST, FEAT.MITTEN)
-    .scale(0.92, 1.45, 1.18)
-    .translate(0, -FARM - 0.03, 0);
-  const thumb = prep(new THREE.SphereGeometry(0.02, 7, 5), WHITE, INST, FEAT.MITTEN)
-    .scale(1.1, 1.7, 1.1)
-    .rotateX(-0.5)
-    .translate(0.004, -FARM - 0.008, -0.055);
-  const palm = prep(new THREE.SphereGeometry(1, 10, 8), WHITE, INST, FEAT.GLOVE)
-    .scale(0.027, 0.05, 0.048)
-    .translate(0, -FARM - 0.014, 0);
-  const fingers: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 4; i++) {
-    const l = 0.04 - Math.abs(i - 1.3) * 0.005;
-    fingers.push(
-      prep(new THREE.CapsuleGeometry(0.011, l * 1.15, 2, 6), WHITE, INST, FEAT.GLOVE).translate(
-        0,
-        -FARM - 0.058 - l * 0.55 + Math.abs(i - 1.5) * 0.003,
-        -0.03 + i * 0.02,
-      ),
-    );
-  }
-  const gThumb = prep(new THREE.CapsuleGeometry(0.012, 0.034, 2, 6), WHITE, INST, FEAT.GLOVE)
-    .rotateX(-0.7)
-    .translate(0.006, -FARM - 0.01, -0.055);
-  return rough(merge(cuff, mitt, thumb, palm, ...fingers, gThumb), 0.75);
-}
-function footLoft(rows: [number, number, number, number, number][]): THREE.BufferGeometry {
-  const rings: Ring[] = rows.map(([s, w, h, cy, p]) => ({ y: s, w, d: h, cz: cy, p }));
-  return loft(rings, 14, 0.012, 0.012).rotateX(-Math.PI / 2);
-}
-function bootGeo(): THREE.BufferGeometry {
-  const shaftC = loft(
-    [
-      { y: -0.075, w: 0.066, d: 0.07 },
-      { y: -0.02, w: 0.067, d: 0.071 },
-      { y: 0.04, w: 0.069, d: 0.072 },
-      { y: 0.075, w: 0.07, d: 0.072 },
-    ],
-    14,
-    0.01,
-    0.005,
-  ).translate(0, 0, 0.008);
-  const shaftB = loft(
-    [
-      { y: -0.075, w: 0.034, d: 0.042 },
-      { y: -0.02, w: 0.032, d: 0.036 },
-      { y: 0.04, w: 0.036, d: 0.04 },
-      { y: 0.075, w: 0.04, d: 0.044 },
-    ],
-    14,
-    0.01,
-    0.005,
-  ).translate(0, 0, 0.008);
-  const shaft = setBare(prep(shaftC), shaftB);
-  const footC = footLoft([
-    [-0.085, 0.036, 0.034, -0.068, 2.4],
-    [-0.075, 0.05, 0.044, -0.066, 2.6],
-    [-0.05, 0.056, 0.05, -0.062, 2.8],
-    [0.0, 0.057, 0.05, -0.062, 2.8],
-    [0.06, 0.058, 0.046, -0.066, 2.8],
-    [0.12, 0.058, 0.04, -0.07, 2.6],
-    [0.165, 0.053, 0.034, -0.074, 2.4],
-    [0.195, 0.04, 0.027, -0.077, 2.2],
-    [0.21, 0.02, 0.016, -0.08, 2],
-  ]);
-  const footB = footLoft([
-    [-0.07, 0.022, 0.022, -0.086, 2],
-    [-0.06, 0.032, 0.03, -0.084, 2],
-    [-0.04, 0.034, 0.034, -0.08, 2.2],
-    [0.0, 0.036, 0.034, -0.08, 2.2],
-    [0.06, 0.042, 0.026, -0.088, 2.2],
-    [0.11, 0.045, 0.02, -0.093, 2.2],
-    [0.145, 0.043, 0.016, -0.096, 2.2],
-    [0.165, 0.034, 0.013, -0.098, 2],
-    [0.175, 0.018, 0.008, -0.1, 2],
-  ]);
-  const foot = setBare(
-    shade(prep(footC), (_x, y) => (y < -0.1 ? 0.7 : 1)),
-    footB,
-  );
-  const sole = rough(fixed(roundBox(0.12, 0.022, 0.3), 0x262626, CLOTH), 0.95).translate(0, -0.097, -0.062);
-  const parts = [shaft, foot, sole];
-  for (let i = 0; i < 3; i++)
-    parts.push(
-      rough(fixed(roundBox(0.1, 0.012, 0.022), 0xb8bcc2, FEAT.BUCKLES), 0.3)
-        .rotateX(-0.2)
-        .translate(0, 0.045 - i * 0.04, -0.072 - i * 0.012),
-    );
-  for (let i = 0; i < 3; i++)
-    parts.push(
-      fixed(roundBox(0.06, 0.008, 0.012), 0xc8c0b0, FEAT.LACES)
-        .rotateY(i % 2 ? 0.4 : -0.4)
-        .translate(0, -0.008, -0.066 - i * 0.033),
-    );
-  return rough(merge(...parts), 0.5);
 }
 
 function skiGeo(): THREE.BufferGeometry {
@@ -1147,12 +366,8 @@ function skiGeo(): THREE.BufferGeometry {
     .translate(0, -0.1, 0.765);
   const binding = fixed(roundBox(0.07, 0.03, 0.34), 0x333333).translate(0, -0.095, -0.05);
   const deco = fixed(roundBox(0.087, 0.024, 0.3), 0x2a3038).translate(0, -0.117, -0.55);
-  const flames = flameRow(
-    [-0.02, 0.02, -0.02, 0.02],
-    [0.3, 0.36, 0.3, 0.36],
-    0.036,
-    (g, x, i) => g.rotateX(-Math.PI / 2).translate(x, -0.1055, [0.72, 0.44, -0.25, -0.58][i]!),
-    FEAT.GEAR_FLAMES,
+  const flames = flameRow([-0.02, 0.02, -0.02, 0.02], [0.3, 0.36, 0.3, 0.36], 0.036, (g, x, i) =>
+    g.rotateX(-Math.PI / 2).translate(x, -0.1055, [0.72, 0.44, -0.25, -0.58][i]!),
   );
   return merge(body, tip, tail, binding, deco, ...flames);
 }
@@ -1196,16 +411,11 @@ function boardGeo(): THREE.BufferGeometry {
   n2.translate(0, -0.04, 0);
   const bL = prep(roundBox(0.15, 0.06, 0.24), 0x202020).translate(-0.25, 0.05, 0);
   const bR = prep(roundBox(0.15, 0.06, 0.24), 0x202020).translate(0.25, 0.05, 0);
-  const flames = flameRow(
-    [-0.5, -0.38, -0.26, 0.26, 0.38, 0.5],
-    [0.2, 0.26, 0.2, 0.2, 0.26, 0.2],
-    0.07,
-    (g, x) =>
-      g
-        .rotateX(-Math.PI / 2)
-        .rotateY(-Math.PI / 2)
-        .translate(x, 0.0262, 0),
-    FEAT.GEAR_FLAMES,
+  const flames = flameRow([-0.5, -0.38, -0.26, 0.26, 0.38, 0.5], [0.2, 0.26, 0.2, 0.2, 0.26, 0.2], 0.07, (g, x) =>
+    g
+      .rotateX(-Math.PI / 2)
+      .rotateY(-Math.PI / 2)
+      .translate(x, 0.0262, 0),
   );
   return merge(deck, n1, n2, bL, bR, ...flames);
 }
@@ -1312,175 +522,22 @@ function counterGeo(): THREE.BufferGeometry {
   const sign = prep(roundBox(1.9, 0.25, 0.04), 0xd02020).translate(0, 0.75, -1.04);
   return merge(body, top, taps, sign);
 }
-function lowBodyGeo(): THREE.BufferGeometry {
-  const rings: Ring[] = [-0.16, -0.05, 0.12, 0.3, 0.44, 0.52, 0.58].map((y) => {
-    const [w, d] = torsoAt(TORSO_C, y);
-    return { y, w: w + 0.004, d: d + 0.004, p: 2.4 };
-  });
-  const t = loft(rings, 8, 0.01, 0.0);
-  const armL = new THREE.CapsuleGeometry(0.064, 0.42, 2, 6).translate(-0.215, 0.255, 0);
-  const armR = new THREE.CapsuleGeometry(0.064, 0.42, 2, 6).translate(0.215, 0.255, 0);
-  return merge(prep(t), prep(armL), prep(armR));
-}
-function lowHeadGeo(): THREE.BufferGeometry {
-  const h = prep(new THREE.SphereGeometry(1, 8, 6))
-    .scale(0.08, 0.1, 0.096)
-    .translate(0, 0.128, 0);
-  const hat = prep(new THREE.SphereGeometry(0.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), WHITE, ACC)
-    .scale(0.9, 1.1, 1)
-    .translate(0, 0.16, 0.004);
-  return merge(h, hat);
-}
-function lowLegGeo(): THREE.BufferGeometry {
-  return prep(new THREE.CapsuleGeometry(0.082, 0.78, 2, 6)).translate(0, -0.45, 0);
-}
 function lowFullGeo(): THREE.BufferGeometry {
   const body = prep(new THREE.CapsuleGeometry(0.19, 0.36, 2, 6))
     .scale(1.1, 1, 0.72)
     .translate(0, 1.3, 0);
   const legL = prep(new THREE.CapsuleGeometry(0.085, 0.76, 1, 5), 0x404040).translate(-0.09, 0.48, 0);
   const legR = prep(new THREE.CapsuleGeometry(0.085, 0.76, 1, 5), 0x404040).translate(0.09, 0.48, 0);
-  const [size, up] = CHARACTER_BODY_ENABLED ? [1.45, 1.78] : [1, 1.73];
   const head = prep(new THREE.SphereGeometry(0.1, 6, 5), 0x999999)
-    .scale(0.85 * size, 1.1 * size, size)
-    .translate(0, up, 0);
+    .scale(0.85 * 1.45, 1.1 * 1.45, 1.45)
+    .translate(0, 1.78, 0);
   return merge(body, legL, legR, head);
-}
-
-function uArmGeo(): THREE.BufferGeometry {
-  const arm = clothLimb(
-    UARM,
-    (t) => 0.075 - 0.013 * t + 0.005 * quilt(t * UARM, 0.075),
-    (t) => 0.05 - 0.01 * t + 0.004 * Math.sin(Math.PI * t),
-    0.05,
-    0.045,
-    12,
-    TWO,
-    (y) => (y < 0 && y > -UARM ? quiltShade(-y, 0.075) : 1),
-  );
-  const band = rough(fixed(new THREE.CylinderGeometry(0.074, 0.074, 0.028, 12, 1, true), 0xdde4ec, FEAT.REFLECT), 0.35).translate(0, -0.2, 0);
-  const sleeve = fixed(new THREE.CylinderGeometry(0.081, 0.066, UARM - 0.02, 12, 1, true), 0x16110f, FEAT.FLAMES).translate(0, -UARM / 2, 0);
-  const sleeveFlames = flameRow([0], [0.2], 0.06, (g) => g.rotateY(Math.PI).translate(0, -UARM + 0.03, -0.084));
-  // A soft shoulder cap overlaps the torso slightly, so the padded sleeve grows out of the parka instead of hinging from a pinched seam.
-  const cap = prep(new THREE.SphereGeometry(1, 10, 7), WHITE, INST, CLOTH)
-    .scale(0.082, 0.088, 0.074)
-    .translate(0, -0.012, 0.004);
-  return rough(merge(arm, cap, band, sleeve, ...sleeveFlames), 0.55);
-}
-function fArmGeo(): THREE.BufferGeometry {
-  const arm = clothLimb(
-    FARM,
-    (t) => 0.065 - 0.009 * t + 0.004 * quilt(t * FARM, 0.07),
-    (t) => 0.041 - 0.011 * t + 0.003 * Math.sin(Math.PI * Math.min(1, t * 1.6)),
-    0.045,
-    0.03,
-    10,
-    TWO,
-    (y) => (y < 0 && y > -FARM + 0.04 ? quiltShade(-y, 0.07) : 1),
-  );
-  const cuff = prep(new THREE.CylinderGeometry(0.062, 0.062, 0.035, 12, 1, true), 0x8a8a8a, TWO, CLOTH).translate(0, -FARM + 0.035, 0);
-  const sleeve = fixed(new THREE.CylinderGeometry(0.07, 0.056, FARM - 0.05, 12, 1, true), 0x16110f, FEAT.FLAMES).translate(0, -FARM / 2 - 0.005, 0);
-  const sleeveFlames = flameRow([0], [0.17], 0.05, (g) => g.rotateY(Math.PI).translate(0, -FARM + 0.06, -0.07));
-  return rough(merge(arm, cuff, sleeve, ...sleeveFlames), 0.55);
-}
-const thighR = (t: number) => 0.104 - 0.026 * t;
-function thighGeo(): THREE.BufferGeometry {
-  const leg = clothLimb(
-    THIGH,
-    thighR,
-    (t) => 0.086 - 0.03 * t,
-    0.07,
-    0.06,
-    10,
-    INST,
-    (y) => (y > -0.06 ? 0.92 : 1),
-  );
-  const parts = [leg];
-  const tilt = Math.atan2(thighR(0) - thighR(1), THIGH);
-  for (const sx of [-1, 1])
-    parts.push(
-      prep(roundBox(0.01, 0.4, 0.028), WHITE, ACC, FEAT.STRIPE)
-        .rotateZ(-sx * tilt)
-        .translate(sx * (thighR(0.52) + 0.0015), -0.22, 0),
-    );
-  parts.push(
-    prep(roundBox(0.08, 0.1, 0.02), 0xbcbcbc, INST, FEAT.CARGO)
-      .rotateX(-tilt)
-      .translate(0, -0.22, -thighR(0.52) - 0.004),
-  );
-  parts.push(
-    fixed(roundBox(0.08, 0.008, 0.024), 0x262626, FEAT.CARGO)
-      .rotateX(-tilt)
-      .translate(0, -0.17, -thighR(0.4) - 0.006),
-  );
-  parts.push(prep(new THREE.CylinderGeometry(0.078, 0.078, 0.01, 12, 1, true), 0x9a9a9a, INST, CLOTH).translate(0, -THIGH + 0.03, 0));
-  parts.push(
-    ...flameRow([-0.04, 0.04], [0.3, 0.36], 0.06, (g, x) =>
-      g
-        .rotateY(Math.PI)
-        .rotateX(-tilt)
-        .translate(x, -THIGH + 0.06, -thighR(0.85) - 0.003),
-    ),
-    fixed(new THREE.CylinderGeometry(thighR(0.93) + 0.004, thighR(1) + 0.004, 0.04, 12, 1, true), 0xc4210f, FEAT.FLAMES).translate(0, -THIGH + 0.03, 0),
-  );
-  return rough(merge(...parts), 0.8);
-}
-function shinGeo(): THREE.BufferGeometry {
-  const rc = (t: number) =>
-    (t < 0.3 ? 0.076 + 0.004 * Math.sin((t / 0.3) * (Math.PI / 2)) : 0.08 - 0.008 * ((t - 0.3) / 0.5)) +
-    (t > 0.8 ? ((t - 0.8) / 0.2) * 0.014 : 0) +
-    (t > 0.62 ? 0.006 * Math.abs(Math.sin(((t - 0.62) / 0.38) * Math.PI * 3)) : 0);
-  const rb = (t: number) => (t < 0.35 ? 0.05 + 0.009 * (t / 0.35) : 0.059 - 0.025 * ((t - 0.35) / 0.65));
-  const leg = clothLimb(SHIN + 0.02, rc, rb, 0.05, 0.02, 16, INST, (y) =>
-    y < -SHIN ? 0.75 : y > -0.07 ? 0.88 + 0.12 * Math.abs(Math.cos(y * 95)) : y < -0.27 ? 0.85 + 0.15 * Math.abs(Math.sin(y * 70)) : 1,
-  );
-  const gaiter = prep(new THREE.CylinderGeometry(0.086, 0.092, 0.16, 12), WHITE, ACC, FEAT.GAITER).translate(0, -SHIN + 0.06, 0);
-  const strap = fixed(new THREE.CylinderGeometry(0.094, 0.094, 0.012, 12, 1, true), 0x1a1a1a, FEAT.GAITER).translate(0, -SHIN + 0.01, 0);
-  const shinFlames = flameRow([-0.03, 0.03], [0.22, 0.28], 0.05, (g, x) => g.rotateY(Math.PI).translate(x, -SHIN + 0.1, -0.086));
-  return rough(merge(leg, gaiter, strap, ...shinFlames), 0.8);
-}
-function pelvisGeo(): THREE.BufferGeometry {
-  const rows: [number, number, number][] = [
-    [-0.13, 0.08, 0.07],
-    [-0.105, 0.135, 0.105],
-    [-0.06, 0.158, 0.118],
-    [0.0, 0.164, 0.121],
-    [0.06, 0.16, 0.12],
-    [0.11, 0.152, 0.114],
-  ];
-  const c = loft(
-    rows.map(([y, w, d]) => ({ y, w, d, p: 2.3 })),
-    16,
-    0.01,
-    0.005,
-  );
-  const b = loft(
-    rows.map(([y, w, d]) => ({ y, w: w * 0.97, d: d * 0.96, p: 2.3 })),
-    16,
-    0.01,
-    0.005,
-  );
-  return rough(setBare(prep(c), b), 0.8);
 }
 
 let GEOS: THREE.BufferGeometry[] | null = null;
 function geometries(): THREE.BufferGeometry[] {
   if (GEOS) return GEOS;
-  const pelvis = pelvisGeo();
-  GEOS = [
-    pelvis,
-    torsoGeo(),
-    scarfGeo(),
-    headGeo(),
-    beanieGeo(),
-    helmetGeo(),
-    furGeo(),
-    uArmGeo(),
-    fArmGeo(),
-    gloveGeo(),
-    thighGeo(),
-    shinGeo(),
-    bootGeo(),
+  GEOS = artValue("peopleParts", [
     skiGeo(),
     poleGeo(),
     boardGeo(),
@@ -1492,9 +549,6 @@ function geometries(): THREE.BufferGeometry[] {
     phoneGeo(),
     flagGeo(),
     counterGeo(),
-    lowBodyGeo(),
-    lowHeadGeo(),
-    lowLegGeo(),
     lowFullGeo(),
     cigGeo(),
     bottleGeo(),
@@ -1503,20 +557,17 @@ function geometries(): THREE.BufferGeometry[] {
     foodGeo(),
     smallGeo(),
     rocketGeo(),
-  ];
-  GEOS = artValue("peopleParts", GEOS);
-  for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
+  ]);
   return GEOS;
 }
 
 const NPC_TIME = { value: 0 };
 
 export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 });
   m.defines = { ...(m.defines ?? {}), STYLE_RIM: "" };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNpcGlow = glow;
-    sh.uniforms.uNpcTime = NPC_TIME;
     sh.uniforms.uFlagTime = flagUniforms.uFlagTime;
     sh.uniforms.uFlagWind = flagUniforms.uFlagWind;
     sh.uniforms.uFlagGusty = flagUniforms.uFlagGusty;
@@ -1525,15 +576,10 @@ export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMateri
       .replace(
         "#include <common>",
         `#include <common>
-attribute vec4 npcTone;
+attribute vec3 npcTone;
 attribute vec4 instanceColor2;
 attribute vec4 iParams;
-attribute vec4 npcBare;
-attribute vec3 npcBareN;
-attribute float npcMat;
-varying float vNpcRough;
 varying vec3 vNpcP;
-uniform float uNpcTime;
 float npcBit(float m, float b) { return float((int(m) >> int(b)) & 1); }
 uniform vec2 uFlagPh;
 ${FLAG_GLSL}`,
@@ -1541,7 +587,6 @@ ${FLAG_GLSL}`,
       .replace(
         "#include <beginnormal_vertex>",
         `vec3 objectNormal = vec3(normal);
-if (iParams.w > 0.99 && dot(npcBareN, npcBareN) > 0.25) objectNormal = npcBareN; // smooth skin, not quilting
 vec3 npcFlagP = vec3(position);
 #ifdef USE_INSTANCING
 if (npcTone.z > 3.5) {
@@ -1568,15 +613,12 @@ if (npcTone.z > 3.5) {
         "#include <color_vertex>",
         `vColor = vec4(1.0);
 vColor.rgb *= color;
-if (iParams.w > 0.99) vColor.rgb *= npcBare.w;
-vNpcRough = npcMat;
 vNpcP = position;
 {
   vec3 ic = instanceColor.rgb;
   float src = mod(npcTone.x, 4.0);
   if (src > 0.5 && src < 1.5) ic = vec3(1.0);
-  else if (src > 1.5 && src < 2.5) ic = instanceColor2.rgb;
-  else if (src > 2.5 && npcBit(iParams.x, 0.0) > 0.5) ic = instanceColor2.rgb;
+  else if (src > 1.5) ic = instanceColor2.rgb;
   // dyed-fabric grade: take the edge off saturated / pure-white palette colours (looks from any module)
   if (src < 0.5 || src > 1.5) {
     float l = dot(ic, vec3(0.299, 0.587, 0.114));
@@ -1588,29 +630,15 @@ vNpcP = position;
       .replace(
         "#include <begin_vertex>",
         `vec3 transformed = npcFlagP;
-if (iParams.w > 0.99) transformed += npcBare.xyz;
 {
   float fid = npcTone.y;
   float featureHidden = 0.0;
-  if (fid > 30.5) { if (iParams.w > 0.99) { transformed = vec3(0.0); featureHidden = 1.0; } }
-  else if (fid > 23.5 && fid < 26.5) { // bits 24..26 (GLASS, FLAMES, GEAR_FLAMES) ride in the fraction of iParams.w as 4/8, 1/8 and 2/8
-    float k = floor(fract(iParams.w) * 8.0 + 0.5);
-    float sel = fid < 24.5 ? 4.0 : fid < 25.5 ? 1.0 : 2.0;
+  if (fid > 23.5 && fid < 26.5) { // bits 24 (GLASS) and 26 (GEAR_FLAMES) ride in iParams.w as 4/8 and 2/8
+    float k = floor(iParams.w * 8.0 + 0.5);
+    float sel = fid < 24.5 ? 4.0 : 2.0;
     if (mod(floor(k / sel), 2.0) < 0.5) { transformed = vec3(0.0); featureHidden = 1.0; }
   }
   else if (fid > 0.5 && npcBit(iParams.x, fid) < 0.5) { transformed = vec3(0.0); featureHidden = 1.0; }
-  float an = npcTone.z;
-  if (an > 0.5 && an < 1.5) {
-    float bl = step(0.955, fract(uNpcTime * 0.29 + iParams.y * 7.0));
-    transformed.y = mix(transformed.y, 0.13, bl * 0.85);
-  } else if (an > 1.5 && an < 3.5) {
-    float wob = an > 2.5 ? 1.0 : 0.0;
-    float ph = uNpcTime * mix(4.2, 7.5, wob) + iParams.y * 40.0;
-    float amp = (0.35 + iParams.z) * mix(0.03, 0.018, wob) * clamp(abs(npcTone.w - transformed.y) * 9.0, 0.0, 1.0);
-    transformed.x += sin(ph) * amp;
-    transformed.z += (cos(ph * 0.83) * 0.6 + 0.4) * amp;
-  }
-  // Feature masks must win after sway/blink; otherwise a hidden braid is moved back into view.
   if (featureHidden > 0.5 || floor(npcTone.x / 4.0 + 0.01) != instanceColor2.w) transformed = vec3(0.0);
 }`,
       );
@@ -1618,7 +646,6 @@ if (iParams.w > 0.99) transformed += npcBare.xyz;
       .replace(
         "void main() {",
         `uniform float uNpcGlow;
-varying float vNpcRough;
 varying vec3 vNpcP;
 float npcHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float npcNoise(vec3 p) {
@@ -1638,7 +665,6 @@ void main() {`,
   diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * 0.11 * fade;
 }`,
       )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
   };
   m.customProgramCacheKey = () => "npc-crowd-5-pbr";
@@ -1797,7 +823,6 @@ export class CharacterBatch {
   private bits = 0;
   private seed = 0;
   private sway = 0.5;
-  private bare = 0;
   private caps: number[] = [];
   private blobs: THREE.InstancedMesh;
   private nBlob = 0;
@@ -1816,7 +841,7 @@ export class CharacterBatch {
   headless = false;
   readonly eye = new THREE.Vector3();
   private appended = false;
-  private body: BodyMeshes | null = null;
+  private readonly body: BodyMeshes;
 
   constructor(
     readonly capacity: number,
@@ -1865,11 +890,8 @@ export class CharacterBatch {
     this.blobs.name = name + "-shadows";
     this.blobs.userData.noShadow = true;
     this.group.add(this.blobs);
-    const body = CHARACTER_BODY_ENABLED ? bodyData() : null;
-    if (body) {
-      this.body = new BodyMeshes(Math.max(1, capacity), name, body, { glow: this.glow, time: NPC_TIME });
-      this.group.add(...this.body.meshes);
-    }
+    this.body = new BodyMeshes(Math.max(1, capacity), name, bodyData(), { glow: this.glow, time: NPC_TIME });
+    this.group.add(...this.body.meshes);
   }
 
   private blob(x: number, y: number, z: number, yaw: number, pose: Pose, sc: number, on?: Footing): void {
@@ -1930,7 +952,7 @@ export class CharacterBatch {
     this.counts.fill(0);
     this.drawn = 0;
     this.nBlob = 0;
-    this.body?.begin();
+    this.body.begin();
     const t = this.prevXZ;
     this.prevXZ = this.curXZ;
     this.curXZ = t;
@@ -1966,12 +988,7 @@ export class CharacterBatch {
 
     q[i * 4 + 1] = this.seed;
     q[i * 4 + 2] = this.sway;
-    q[i * 4 + 3] = this.bare + (this.bits & FEAT.FLAMES ? 0.125 : 0) + (this.bits & FEAT.GEAR_FLAMES ? 0.25 : 0) + (this.bits & FEAT.GLASS ? 0.5 : 0);
-  }
-  private putLimb(part: number, m: THREE.Matrix4, c: THREE.Color, k: number): void {
-    if (k === 1) return this.put(part, m, c);
-    Ym.copy(m).scale(_s.set(k, 1, k));
-    this.put(part, Ym, c);
+    q[i * 4 + 3] = (this.bits & FEAT.GEAR_FLAMES ? 0.25 : 0) + (this.bits & FEAT.GLASS ? 0.5 : 0);
   }
 
   add(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look, lod = 0, head?: THREE.Vector3): void {
@@ -1987,7 +1004,6 @@ export class CharacterBatch {
     const ground = y;
     if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z);
     this.curXZ.push(x, z);
-    const sc = look.scale;
     let bits = (look.feat ?? DEFAULT_FEAT) & ~MOUTHS;
     bits |= pose.expr === 1 ? FEAT.MOUTH_O : pose.expr === 2 ? FEAT.SMILE : (look.mouth ?? FEAT.SMILE);
     if (!(bits & FEAT.CAN)) bits |= FEAT.GLASS;
@@ -1996,24 +1012,13 @@ export class CharacterBatch {
     this.seed = look.seed ?? 0.37;
     this.sway = Math.min(1, Math.abs(pose.hipL - pose.hipR) * 0.8 + Math.abs(pose.rootRoll) + 0.15);
     this.c2 = look.accent ?? look.jacket;
-    this.bare = look.bare ? 1 : 0;
-    if (this.body && lod < 2) {
+    if (lod < 2) {
       const near = lod === 0 && (x - this.cam.x) ** 2 + (z - this.cam.z) ** 2 <= this.liteR2;
-      this.addBody(this.body, x, y, z, yaw, ground, pose, look, head, lod === 1 ? 2 : near ? 0 : 1);
+      this.addBody(x, y, z, yaw, ground, pose, look, head, lod === 1 ? 2 : near ? 0 : 1);
       return;
     }
-    this.setRoot(x, y, z, yaw, pose, sc);
-    if (lod >= 2) {
-      this.addFar(pose, look, head);
-      return;
-    }
-    if (lod === 1) {
-      this.addMid(x, ground, z, yaw, pose, look, head);
-      return;
-    }
-    const dx = x - this.cam.x,
-      dz = z - this.cam.z;
-    this.addNear(x, y, z, yaw, ground, pose, look, head, dx * dx + dz * dz > this.liteR2);
+    this.setRoot(x, y, z, yaw, pose, look.scale);
+    this.addFar(pose, look, head);
   }
 
   private setRoot(x: number, y: number, z: number, yaw: number, pose: Pose, sc: number): void {
@@ -2036,32 +1041,6 @@ export class CharacterBatch {
     }
   }
 
-  private addMid(x: number, ground: number, z: number, yaw: number, pose: Pose, look: Look, head?: THREE.Vector3): void {
-    const sc = look.scale;
-    placeBody(BODY, pose, 0);
-    this.blob(x, ground, z, yaw, pose, sc);
-    Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
-    this.put(PART.LowBody, Xm, look.jacket);
-    this.put(PART.LowHead, Hm, look.skin, look.hat);
-    if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
-    for (let s = -1; s <= 1; s += 2) {
-      const L = s < 0;
-      const hip = (L ? pose.hipL : pose.hipR) - (L ? pose.kneeL : pose.kneeR) * 0.4;
-      loc(Lm, Pm, s * HIP_X, 0.02, 0, hip, 0, s * (L ? pose.legOutL : pose.legOutR), "ZXY");
-      this.put(PART.LowLeg, Lm, look.pants);
-    }
-    if (pose.akja) {
-      loc(Xm, R0, 0, 0, 2.7, 0, 0, 0, "XYZ");
-      this.put(PART.Akja, Xm, look.gear);
-    }
-    if (pose.board) {
-      if (pose.stand > 0) this.ground(pose);
-      this.put(PART.Board, pose.stand > 0 ? Dm : R, look.gear);
-    } else if (pose.boardCarry) {
-      this.carriedBoard(look);
-    }
-  }
-
   private spotAt(groundAt: GroundAt, x: number, y: number, z: number, yaw: number, scale: number): Spot {
     SPOT.groundAt = groundAt;
     SPOT.x = x + this.origin.x;
@@ -2073,18 +1052,8 @@ export class CharacterBatch {
     return SPOT;
   }
 
-  private addBody(
-    body: BodyMeshes,
-    x: number,
-    y: number,
-    z: number,
-    yaw: number,
-    ground: number,
-    src: Pose,
-    look: Look,
-    head: THREE.Vector3 | undefined,
-    level: number,
-  ): void {
+  private addBody(x: number, y: number, z: number, yaw: number, ground: number, src: Pose, look: Look, head: THREE.Vector3 | undefined, level: number): void {
+    const body = this.body;
     const spot = this.groundAt ? this.spotAt(this.groundAt, x, ground, z, yaw, look.scale) : undefined;
     const m = level < 2 ? moved(body.motions, src, look, NPC_TIME.value, spot) : undefined;
     if (!m) unmoved(src);
@@ -2099,8 +1068,8 @@ export class CharacterBatch {
     body.set(BONE.torso, Tm, look.bulk);
     body.set(BONE.head, Hm);
     for (let i = 0; i < 2; i++) {
-      this.bodyArm(body, i, x, y, z, pose, look, m);
-      this.bodyLeg(body, i, pose, look, m);
+      this.bodyArm(i, x, y, z, pose, look, m);
+      this.bodyLeg(i, pose, look, m);
     }
     body.commit(
       level,
@@ -2128,17 +1097,17 @@ export class CharacterBatch {
     if (pose.board) boardOnSnow(Dm, Gm, pose);
   }
 
-  private bodyArm(body: BodyMeshes, i: number, x: number, y: number, z: number, pose: Pose, look: Look, m: Motion | undefined): void {
+  private bodyArm(i: number, x: number, y: number, z: number, pose: Pose, look: Look, m: Motion | undefined): void {
     const L = i === 0;
     placeArm(ARM, Tm, pose, L, look.bulk, m);
-    body.set(BONE.upperArm[i], Sm, look.limb);
-    body.set(BONE.foreArm[i], Em, look.limb);
+    this.body.set(BONE.upperArm[i], Sm, look.limb);
+    this.body.set(BONE.foreArm[i], Em, look.limb);
     loc(Xm, Em, 0, -FARM, 0, m ? (L ? m.wristL : m.wristR) : 0, 0, 0, "XYZ");
-    body.set(BONE.hand[i], Xm);
+    this.body.set(BONE.hand[i], Xm);
     this.addHandGear(x, y, z, pose, look, L, BODY_GRIP);
   }
 
-  private bodyLeg(body: BodyMeshes, i: number, pose: Pose, look: Look, m: Motion | undefined): void {
+  private bodyLeg(i: number, pose: Pose, look: Look, m: Motion | undefined): void {
     const L = i === 0;
     const side = L ? -1 : 1;
     const hip = L ? pose.hipL : pose.hipR;
@@ -2158,9 +1127,9 @@ export class CharacterBatch {
       BENT.out = swing + (BENT.out - swing) * stand;
     }
     loc(Lm, Pm, side * HIP_X, 0, 0, BENT.hip, 0, BENT.out, "ZXY");
-    body.set(BONE.thigh[i], Lm, look.limb);
+    this.body.set(BONE.thigh[i], Lm, look.limb);
     loc(Km, Lm, 0, -THIGH, 0, -BENT.knee, 0, 0, "XYZ");
-    body.set(BONE.shin[i], Km, look.limb);
+    this.body.set(BONE.shin[i], Km, look.limb);
     loc(
       Am,
       Km,
@@ -2173,44 +1142,8 @@ export class CharacterBatch {
       "ZYX",
     );
     if (stand > 0) blendTo(Am, Fm, stand);
-    body.set(BONE.foot[i], Am);
+    this.body.set(BONE.foot[i], Am);
     this.addSki(pose, look, L);
-  }
-
-  private addNear(x: number, y: number, z: number, yaw: number, ground: number, pose: Pose, look: Look, head: THREE.Vector3 | undefined, lite: boolean): void {
-    const sc = look.scale;
-    const lk = look.limb ?? 1;
-    placeBody(BODY, pose, look.stoop ?? 0);
-    this.blob(x, ground, z, yaw, pose, sc);
-    this.put(PART.Pelvis, Pm, look.pants);
-    Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
-    const knit = look.knit && !look.bare ? 1 : 0;
-    if (knit) this.bare = 1;
-    this.put(PART.Torso, Xm, look.jacket);
-    if (knit) this.bare = 0;
-    if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf);
-    if (pose.badge) this.put(PART.Badge, Xm, WHITE);
-    if (lite) this.put(PART.LowHead, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
-    else this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
-    if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
-    if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
-
-    this.addArms(x, y, z, pose, look, knit, lk, lite);
-    this.addLegs(pose, look, lk);
-    this.addGear(pose, look);
-  }
-
-  private addArms(x: number, y: number, z: number, pose: Pose, look: Look, knit: number, lk: number, lite: boolean): void {
-    for (let s = -1; s <= 1; s += 2) {
-      const L = s < 0;
-      placeArm(ARM, Tm, pose, L, look.bulk);
-      if (knit) this.bare = 1;
-      this.putLimb(PART.UArm, Sm, look.jacket, lk);
-      this.putLimb(PART.FArm, Em, look.jacket, lk);
-      if (knit) this.bare = 0;
-      if (!lite) this.put(PART.Glove, Em, look.glove);
-      this.addHandGear(x, y, z, pose, look, L, FARM);
-    }
   }
 
   private addHandGear(x: number, y: number, z: number, pose: Pose, look: Look, L: boolean, hand: number): void {
@@ -2250,24 +1183,6 @@ export class CharacterBatch {
     const hp = pose as HandPose;
     if (hp.held && (!!hp.heldL === L || inBothHands(hp.held)))
       this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (L && hp.held === HELD_POUR ? 0 : (hp.heldTilt ?? 0)), hand, L);
-  }
-
-  private addLegs(pose: Pose, look: Look, lk: number): void {
-    for (let s = -1; s <= 1; s += 2) {
-      const L = s < 0;
-      const hip = L ? pose.hipL : pose.hipR;
-      const knee = L ? pose.kneeL : pose.kneeR;
-      const out = L ? pose.legOutL : pose.legOutR;
-      loc(Lm, Pm, s * HIP_X, 0, 0, hip, 0, s * out, "ZXY");
-      this.putLimb(PART.Thigh, Lm, look.pants, lk);
-      loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
-      this.putLimb(PART.Shin, Km, look.bare ? look.skin : look.pants, lk);
-      {
-        loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
-        this.put(PART.Boot, Am, look.boot);
-        this.addSki(pose, look, L);
-      }
-    }
   }
 
   private addSki(pose: Pose, look: Look, L: boolean): void {
@@ -2421,7 +1336,7 @@ export class CharacterBatch {
   }
 
   end(): void {
-    this.body?.end();
+    this.body.end();
     const b = this.blobs;
     b.count = this.nBlob;
     b.visible = this.nBlob > 0;

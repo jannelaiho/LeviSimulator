@@ -1,3 +1,4 @@
+import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
@@ -5,6 +6,7 @@ installBrowserStubs();
 const out = await build({
   stdin: {
     contents: [
+      `export { installBody } from "./src/npc/body/mesh.ts";`,
       `export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts";`,
       `export { F, MODES } from "./src/net/protocol.ts";`,
       `export { Avatar } from "./src/player/avatar.ts";`,
@@ -24,6 +26,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+installBody(M);
 let failed = 0;
 const check = (condition, name) => {
   console.log(`${condition ? "PASS" : "FAIL"} ${name}`);

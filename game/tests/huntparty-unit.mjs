@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 import { installBeasts } from "./helpers/beasts.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
@@ -7,6 +8,7 @@ import { questNet } from "./helpers/questNet.mjs";
 const out = await build({
   stdin: {
     contents: `
+export { installBody } from "./src/npc/body/mesh.ts";
 export { default as huntFeature } from "./src/player/hunting.feature.ts";
 export { PARTY_QID, validParty, partyAllowed } from "./src/player/huntPartyWire.ts";
 export { NpcShare } from "./src/npcshare/share.ts";
@@ -35,6 +37,7 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFile
   console.log(`FAIL load: ${String(e).slice(0, 300)}`);
   process.exit(1);
 });
+installBody(m);
 installBeasts(m);
 
 let failures = 0;

@@ -1,9 +1,11 @@
+import { installBody } from "./helpers/body.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
 const M = await bundleWorld(
   `
+export { installBody } from "./src/npc/body/mesh.ts";
 export * as THREE from "three";
 export { buildingClimb, surfaceAt } from "./src/sim/climbShape.ts";
 export { picked } from "./src/roofstairs/plan.ts";
@@ -18,6 +20,7 @@ export { signPaint, villageExtras } from "./src/art/kunta/paperwork.ts";
 `,
   "./tests/helpers/kuntaRoofs.ts",
 );
+installBody(M);
 
 let bad = 0;
 const ok = (c, m) => {

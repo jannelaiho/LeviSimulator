@@ -54,7 +54,7 @@ export const FEAT = {
   GLOVE: 1 << 22,
   LACES: 1 << 23,
   GLASS: 1 << 24,
-  /** hot-rod flame decals; local-only, set from the look (the wire feat holds 24 bits) and carried to the shader in the fraction of iParams.w */
+  /** hot-rod flame decals; local-only, set from the look (the wire feat holds 24 bits) */
   FLAMES: 1 << 25,
   GEAR_FLAMES: 1 << 26,
 } as const;

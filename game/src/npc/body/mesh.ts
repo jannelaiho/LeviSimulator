@@ -64,7 +64,10 @@ const HALF = { shoulder: [13, 14], elbow: [15, 16], hip: [17, 18], knee: [19, 20
 const BESIDE_HALF_BONES = [BONE.pelvis, BONE.torso, BONE.head, ...BONE.upperArm, ...BONE.foreArm, ...BONE.thigh, ...BONE.shin];
 
 let data: BodyData | null = null;
-export const bodyData = (): BodyData | null => data;
+export function bodyData(): BodyData {
+  if (!data) throw new Error("character body: not loaded yet");
+  return data;
+}
 
 export function parseBody(file: ArrayBuffer): BodyData {
   const bytes = new DataView(file);
@@ -126,9 +129,12 @@ function bindPose(j: Joints): THREE.Matrix4[] {
   return b;
 }
 
+export function installBody(file: ArrayBuffer): void {
+  data = parseBody(file);
+}
+
 export async function loadBody(): Promise<void> {
-  if (data) return;
-  data = parseBody(await download(new URL("./character.bin", import.meta.url).href));
+  if (!data) installBody(await download(new URL("./character.bin", import.meta.url).href));
 }
 
 const NO_COLOR = new THREE.Color("#4a3426");

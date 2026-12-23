@@ -1,3 +1,4 @@
+import type { TiledMask } from "../world/tiledMask";
 import { blurGrey, canvasFilters } from "../canvasFilter";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
@@ -21,6 +22,7 @@ import { initSnowDepth, snowSoftness } from "./snowDepth";
 export interface TrackGround {
   hf: Heightfield;
   uniforms: TerrainUniforms;
+  pistesAndRoads: TiledMask;
   heightTex: THREE.Texture;
   detailTex: THREE.Texture;
 }

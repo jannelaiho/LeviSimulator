@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { helperWatch } from "./e2e/helpers/helperWatch.mjs";
 import { looksOf, pausedLine } from "./e2e/helpers/playerLooks.mjs";
+import { runGroup } from "./e2e/helpers/runGroup.mjs";
 import { shiftedClock } from "./e2e/helpers/shiftedClock.mjs";
 import { dateTogether } from "./e2e/lib.mjs";
 import { formatResult, pageFaults, RunStopped, stepLimit, stepRunner, stopWatch } from "./e2e/helpers/stepResult.mjs";
@@ -152,6 +154,20 @@ closeBrowser();
 await soon(20);
 assert.equal(reports.length, 1, "what fails because the browser closes is not reported");
 await assert.rejects(stopping.race(new Promise(() => {})), RunStopped);
+
+assert.equal((await runGroup("sh", ["-c", "echo built"])).stdout, "built\n");
+await assert.rejects(runGroup("sh", ["-c", "echo a type error; exit 2"]), { stdout: "a type error\n", message: /ended with exit 2$/ });
+await assert.rejects(runGroup("levi-no-such-command", []), { code: "ENOENT" });
+const orphan = path.join(pictures, "orphan");
+writeFileSync(inPictures("inner.sh"), 'touch "$1.started"; sleep 1; touch "$1"\n');
+writeFileSync(inPictures("outer.sh"), 'sh "$(dirname "$0")/inner.sh" "$1"; true\n');
+const { href } = new URL("./e2e/helpers/runGroup.mjs", import.meta.url);
+const leave = `import { runGroup } from "${href}"; void runGroup("sh", process.argv.slice(1)); setTimeout(() => process.exit(0), 400);`;
+const left = spawnSync(process.execPath, ["--input-type=module", "-e", leave, inPictures("outer.sh"), orphan]);
+assert.equal(left.status, 0, String(left.stderr));
+assert.ok(existsSync(`${orphan}.started`));
+await soon(1200);
+assert.equal(existsSync(orphan), false, "what a command started ends with the run");
 
 const helperDir = path.join(pictures, "helpers");
 mkdirSync(path.join(helperDir, "node_modules"), { recursive: true });

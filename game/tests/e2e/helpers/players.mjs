@@ -1,9 +1,7 @@
 // Keeps online players open in one room and runs step files as they are saved: tools/run-e2e.sh --players N (docs/agent-testing-run.md).
-import { execFile } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
 import { chromium, devices, firefox, webkit } from "playwright";
 // the runner starts a copy of this file from a folder beside helpers/, hence "../helpers/"
 import { helperWatch } from "../helpers/helperWatch.mjs";
@@ -15,6 +13,7 @@ const { firefoxOptions } = await import("../helpers/firefox.mjs");
 const { shiftedClock } = await import("../helpers/shiftedClock.mjs");
 const { looksOf, pausedLine } = await import("../helpers/playerLooks.mjs");
 const { pageFaults, RunStopped, stepLimit, stepRunner, stopWatch } = await import("../helpers/stepResult.mjs");
+const { runGroup } = await import("../helpers/runGroup.mjs");
 const { openVersions } = await import("../helpers/versions.mjs");
 
 const IDLE_MS = 30 * 60_000;
@@ -50,8 +49,7 @@ const report = (name, text) => {
 const limit = stepLimit(STEP_MS);
 const faults = pageFaults();
 const stopping = stopWatch(() => existsSync(stop));
-const run = (command, args, env) =>
-  promisify(execFile)(command, args, { cwd: game, env: { ...process.env, ...env }, maxBuffer: 1 << 26, signal: stopping.signal });
+const run = (command, args, env) => runGroup(command, args, { cwd: game, env: { ...process.env, ...env } });
 const served = () =>
   fetch(`${lib.BASE}/`, { signal: AbortSignal.timeout(5000) })
     .then((r) => r.text())

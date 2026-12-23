@@ -2,6 +2,7 @@
 // covers: game/tests/e2e/helpers/players.mjs
 // covers: game/tests/e2e/helpers/helperWatch.mjs
 // covers: game/tests/e2e/helpers/playerLooks.mjs
+// covers: game/tests/e2e/helpers/runGroup.mjs
 // covers: game/tests/e2e/helpers/stepResult.mjs
 // covers: game/tests/e2e/helpers/firefox.mjs
 // covers: tools/run-e2e.sh

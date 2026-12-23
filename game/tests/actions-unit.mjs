@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { ActionKeys, available, debugAction, promptFor, registerAction, HOLD_S } from "./src/player/actions.ts";`,
+    contents: `export { ActionKeys, available, debugAction, PEOPLE, promptFor, registerAction, HOLD_S } from "./src/player/actions.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -12,7 +12,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { ActionKeys, available, debugAction, promptFor, registerAction, HOLD_S } = await import(
+const { ActionKeys, available, debugAction, PEOPLE, promptFor, registerAction, HOLD_S } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -230,7 +230,8 @@ try {
   } finally {
     door();
   }
-  const person = (id, priority, x, z) => registerAction({ id, priority, label: () => id, at: () => ({ x, z }), run: () => void log.push(id) });
+  const person = (id, priority, x, z, extra = {}) =>
+    registerAction({ id, priority, ...extra, label: () => id, at: () => ({ x, z }), run: () => void log.push(id) });
   let now = 200;
   const first = () => {
     for (let i = 0; i < 3; i++) promptFor("E", state, ++now);
@@ -243,7 +244,7 @@ try {
     person("talk", 300, 0, -1),
     person("bum:give", 656, 0, -1),
     person("crime:busk", 200, 0, -0.5),
-    person("quest", 600, 1.5, 0.5),
+    person("quest", 600, 1.5, 0.5, { beats: [...PEOPLE, "crime:busk"] }),
   ];
   try {
     ok(first() === "quest", `a quest giver beside a parked car, a passer-by, someone asking for a cigarette and a busking spot gets E (${first()})`);
@@ -259,13 +260,21 @@ try {
     crowd.push(person("social:give", 300, 0, -1), person("car", 800, 0.5, 0), person("crime:busk", 200, 0, 1));
     ok(first() === "crime:busk", `a friend ahead, a car beside and a busking spot behind: E is busking, not the car (${first()})`);
     for (const off of crowd.splice(0)) off();
-    crowd.push(person("social:give", 300, 0, -0.5), person("join:bus-board", 300, 0, -2.5));
+    crowd.push(person("social:give", 300, 0, -0.5), person("join:bus-board", 300, 0, -2.5, { beats: PEOPLE }));
     ok(first() === "join:bus-board", `boarding the bus gets E with a friend standing nearer (${first()})`);
     for (const off of crowd.splice(0)) off();
     crowd.push(person("cabin:door", 500, 0, -0.5));
     ok(first() === "cabin:door", `a clear cabin door gets E (${first()})`);
     crowd.push(person("roofload:door", 300, 0, -1.5));
     ok(first() === "roofload:door", `a cabin door behind fallen snow is dug free first (${first()})`);
+    for (const off of crowd.splice(0)) off();
+    let shy = true;
+    crowd.push(person("talk", 300, 0, -0.6, { waitsFor: { ids: ["ride:mount"], when: () => shy } }));
+    ok(first() === "talk", `somebody who waits for another action is offered while that is away (${first()})`);
+    crowd.push(person("ride:mount", 300, 0, -2));
+    ok(first() === "ride:mount", `and waits once it is there (${first()})`);
+    shy = false;
+    ok(first() === "talk", `until it no longer has to (${first()})`);
   } finally {
     for (const off of crowd) off();
     log.length = 0;
@@ -398,7 +407,7 @@ try {
       clear();
       offer("give", 648, { yields: true, at: () => ({ x: 1, z: -1 }) });
       offer("vehicle", 800, { label: () => "Steal the car", at: () => ({ x: 2, z: 0 }) });
-      offer("lift", 500, { at: () => ({ x: 0, z: -1 }) });
+      offer("lift", 500, { beats: PEOPLE, at: () => ({ x: 0, z: -1 }) });
       ok(tapped() === "lift", `a lift, a friend and a parked car: E is the lift (${log.at(-1)})`);
       ok(held() === "give", `and Hold E gives, not the car (${log.at(-1)})`);
       clear();

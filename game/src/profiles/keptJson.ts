@@ -38,6 +38,17 @@ export class KeptJson<D> {
 
   flush(force = false): void {
     if ((!this.dirty && !force) || pageMemory.old()) return;
+    this.write();
+  }
+
+  /** What comes with an imported character is new even on an old page: it goes on top of what the other tabs wrote. */
+  protected bringIn(change: () => void): void {
+    if (pageMemory.old()) this.d = { ...this.d, ...(readKept(this.storageKey) as Partial<D> | null) };
+    change();
+    this.write();
+  }
+
+  private write(): void {
     this.dirty = false;
     try {
       localStorage.setItem(this.storageKey, JSON.stringify(this.d));

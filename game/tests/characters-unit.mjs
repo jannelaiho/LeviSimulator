@@ -36,6 +36,8 @@ const load = async (contents) => {
 const M = await load(`
   export { CharStore, packBody } from "./src/profiles/store";
   export { Profiles } from "./src/profiles";
+  export { AchStore } from "./src/achievements/store";
+  export { ScoreStore } from "./src/scores/store";
   export { KeptJson, pageMemory } from "./src/profiles/keptJson";
   export { Achievements } from "./src/achievements";
   export { AchEngine, freshChar } from "./src/achievements/engine";
@@ -754,6 +756,52 @@ for (const closed of [false, true]) {
   await turn();
   await b.askOtherTabs(id);
   ok(seen.join() === "false", "a last save that did not fit is told");
+}
+
+{
+  const { a, b, id } = await twoTabs();
+  const seen = [];
+  a.onTaken = (_id, saved) => seen.push(saved);
+  a.playing = id;
+  a.onAsked = () => {
+    throw new Error("broken");
+  };
+  try {
+    a.handOver();
+  } catch {}
+  await turn();
+  ok(a.taken && seen.join() === "false", "a last save that breaks still lets the other tab have the character");
+  a.playing = null;
+
+  const [ach, pb] = [new M.AchStore(), new M.ScoreStore()];
+  const theirs = new M.AchStore();
+  theirs.put(id, { v: 1, mine: "theirs" });
+  M.pageMemory.old = () => b.outdated;
+  new M.CharStore().writeSave(id, `{"money":9}`);
+  ok(b.outdated, "a title page another tab played past is old");
+  ach.put("bertta", { v: 1, mine: "imported" });
+  pb.adoptPb("bertta", { run: { v: 5, d: "", t: 1 } });
+  const kept = JSON.parse(disk.get("levisim.achv.v1")).chars;
+  ok(kept.bertta?.mine === "imported" && kept[id]?.mine === "theirs", "achievements imported there are kept, beside what the other tab wrote");
+  ok(JSON.parse(disk.get("levisim.scores.v1")).chars.bertta.pb.run.v === 5, "and so are the bests");
+  M.pageMemory.old = () => false;
+  M.pageMemory.writers.clear();
+}
+
+{
+  const { a, id } = await twoTabs();
+  const p = Object.create(M.Profiles.prototype);
+  Object.assign(p, { store: a, o: {}, playing: a.list[0], preview: { restore() {} }, render() {} });
+  p.shareWithTabs();
+  a.playing = id;
+  const other = a.create("Bertta", look);
+  new M.CharStore().writeSave(other.id, `{"money":5}`);
+  const notes = new M.KeptJson("notes", { mine: 1 });
+  notes.touch();
+  p.toTitle();
+  ok(disk.has("notes"), "what the page remembers of a trip is written when the trip ends, also with another character played elsewhere");
+  M.pageMemory.old = () => false;
+  M.pageMemory.writers.clear();
 }
 
 {

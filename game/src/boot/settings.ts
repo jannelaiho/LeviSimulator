@@ -3,6 +3,7 @@ import { finePrint, leaveBehindLoading, styleMessage } from "../ui/screens";
 import { addSettingSelect, addSettingSlider, addSettingToggle } from "../ui/audioSettings";
 import { PHONE, TOUCH } from "../ui/device";
 import { onPrefs, prefs, setPrefs } from "../ui/prefs";
+import { mountComfortSettings } from "../comfort/settings";
 import { mountMarkerSetting } from "../ui/markers";
 import type { Game } from "./game";
 
@@ -115,6 +116,7 @@ export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">)
     (v) => setPrefs({ holdToggle: v === "toggle" }),
   );
   mountMarkerSetting();
+  mountComfortSettings();
   const applyFov = () => {
     if (rig.aim > 0.001) return;
     camera.fov = prefs.fov;

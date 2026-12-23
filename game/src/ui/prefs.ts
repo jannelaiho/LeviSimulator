@@ -1,3 +1,6 @@
+export type CalmChoice = "device" | "on" | "off";
+export type SubtitleChoice = "speech" | "sounds" | "off";
+
 export interface Prefs {
   invertY: boolean;
   invertX: boolean;
@@ -11,6 +14,11 @@ export interface Prefs {
   spawnNear: boolean;
   spawnWho: string;
   cutscenes: boolean;
+  calm: CalmChoice;
+  bigText: boolean;
+  shapes: boolean;
+  subtitles: SubtitleChoice;
+  keepGoing: boolean;
 }
 
 const KEY = "levi.prefs";
@@ -27,6 +35,11 @@ const DEFAULTS: Prefs = {
   spawnNear: false,
   spawnWho: "",
   cutscenes: true,
+  calm: "device",
+  bigText: false,
+  shapes: false,
+  subtitles: "speech",
+  keepGoing: false,
 };
 const subs: ((p: Prefs) => void)[] = [];
 

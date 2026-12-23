@@ -1,3 +1,4 @@
+import { KeepGoing } from "../comfort/keepGoing";
 import { lookDelta } from "../ui/prefs";
 import type { SimInput } from "../sim";
 import { TOUCH } from "../ui/device";
@@ -6,6 +7,7 @@ import { typesIntoField } from "../ui/typing";
 
 export class Controls {
   private keys = new Set<string>();
+  private onward = new KeepGoing();
   private jumpPulse = false;
   private jumpArmed = false;
   private jumpRelease = false;
@@ -18,7 +20,9 @@ export class Controls {
   }
   set enabled(v: boolean) {
     this.on = v;
-    if (!v) this.jumpArmed = false;
+    if (v) return;
+    this.jumpArmed = false;
+    this.onward.stop();
   }
   arrowLook = false;
   onPress: (code: string, e: KeyboardEvent) => void = () => {};
@@ -56,7 +60,9 @@ export class Controls {
         if (this.enabled) this.jumpPulse = true;
       }
       // Ctrl+R, Ctrl+C and the like are the browser's
-      if (!e.ctrlKey) this.onPress(e.code, e);
+      if (e.ctrlKey) return;
+      if (this.enabled && !(this.arrowLook && e.code.startsWith("Arrow"))) this.onward.press(e.code);
+      this.onPress(e.code, e);
     });
     window.addEventListener("keyup", (e) => {
       this.keys.delete(e.code);
@@ -90,6 +96,7 @@ export class Controls {
   }
 
   private lose(): void {
+    this.onward.stop();
     if (!this.keys.size) return;
     this.keys.clear();
     this.jumpArmed = false;
@@ -125,6 +132,10 @@ export class Controls {
     if (this.locked) document.exitPointerLock?.();
   }
 
+  stopGoing(): void {
+    this.onward.stop();
+  }
+
   armJump(): void {
     this.jumpArmed = this.enabled && this.keys.has("Space");
   }
@@ -149,7 +160,7 @@ export class Controls {
 
   sample(camYaw: number, out: SimInput): SimInput {
     const ar = !this.arrowLook;
-    out.forward = (this.down("KeyW") || (ar && this.down("ArrowUp")) ? 1 : 0) - (this.down("KeyS") || (ar && this.down("ArrowDown")) ? 1 : 0);
+    out.forward = (this.onward.on || this.down("KeyW") || (ar && this.down("ArrowUp")) ? 1 : 0) - (this.down("KeyS") || (ar && this.down("ArrowDown")) ? 1 : 0);
     out.right = (this.down("KeyD") || (ar && this.down("ArrowRight")) ? 1 : 0) - (this.down("KeyA") || (ar && this.down("ArrowLeft")) ? 1 : 0);
     out.run = this.down("ShiftLeft") || this.down("ShiftRight");
     const st = this.enabled ? this.stick : null; // joystick, unless keys already steer

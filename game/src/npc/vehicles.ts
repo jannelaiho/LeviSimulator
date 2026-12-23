@@ -1,7 +1,9 @@
+import { calmMotion } from "../comfort/motion";
 import { nightNow } from "../render/weather";
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
 import { quality } from "../render/quality";
+import { groundShade } from "../drive/groundShade";
 import {
   lampGlow,
   paintForVariant,
@@ -452,7 +454,7 @@ export class Vehicles {
     this.beams.count = 0;
     this.beams.renderOrder = 2;
     this.group.add(this.beams);
-    this.group.add(lampGlow.points);
+    this.group.add(lampGlow.points, groundShade.mesh);
     this.beacons = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), BEACON_CAP);
     this.beacons.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BEACON_CAP * 3), 3);
     this.beacons.frustumCulled = false;
@@ -1179,7 +1181,7 @@ export class Vehicles {
     const counts = new Array<number>(NROWS).fill(0);
     let nb = 0;
     let nbc = 0;
-    const flash = Math.floor(c.time * 5) % 2;
+    const flash = Math.floor(c.time * (calmMotion() ? 1 : 5)) % 2;
     const beacon = (m: THREE.Matrix4, t: number, i: number) => {
       const b = BEACON[t];
       if (!b || nbc >= BEACON_CAP) return;
@@ -1211,6 +1213,7 @@ export class Vehicles {
       this.meshes[row][0].setColorAt(i, v.color);
       this.meshes[row][2].setColorAt(i, v.braking && !v.wreck ? BRAKE : LAMP);
       pushLamps(TSHAPES[row], M, true, dark);
+      groundShade.add(M, TSHAPES[row].L, TSHAPES[row].W);
       if (v.wreck) {
         const on = Math.floor(c.time * 2.4) % 2 === 0;
         const hl = LEN[t] / 2 + 0.02;
@@ -1276,6 +1279,7 @@ export class Vehicles {
       this.meshes[e.t][0].setColorAt(i, e.color);
       this.meshes[e.t][2].setColorAt(i, e.lamp ?? LAMP);
       pushLamps(TSHAPES[e.t], e.m, true, dark);
+      groundShade.add(e.m, TSHAPES[e.t].L, TSHAPES[e.t].W);
       if (e.t === 6) {
         beacon(e.m, 6, 0);
         beacon(e.m, 6, 1);
@@ -1283,6 +1287,7 @@ export class Vehicles {
     }
     this.extras.length = 0;
     lampGlow.flush();
+    groundShade.flush();
     this.beacons.count = nbc;
     this.beacons.visible = nbc > 0;
     this.beacons.instanceMatrix.needsUpdate = true;

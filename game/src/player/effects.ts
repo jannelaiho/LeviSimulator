@@ -1,5 +1,6 @@
 import { BLACKOUT_FADE, BLACKOUT_TOTAL, type SimState } from "../sim";
 import { dreaming } from "../sim/dream";
+import { calmMotion } from "../comfort/motion";
 
 const DREAM_IN = 1.2;
 const DREAM_FILTER = "saturate(0.65) contrast(1.15) brightness(0.85)";
@@ -33,14 +34,15 @@ export class ScreenEffects {
     const blur = Math.max(0, d - 0.35) * 4 + h * 0.6 + screenExtra.blur;
     const sat = (1 + d * 0.7) * (1 - h * 0.75) * (1 - screenExtra.drain);
     const bright = 1 - h * 0.15;
-    const hue = d > 0.6 ? Math.sin(time * 0.5) * (d - 0.6) * 40 : 0;
+    const calm = calmMotion();
+    const hue = !calm && d > 0.6 ? Math.sin(time * 0.5) * (d - 0.6) * 40 : 0;
     const f = `blur(${blur.toFixed(1)}px) saturate(${sat.toFixed(2)}) brightness(${bright.toFixed(2)}) hue-rotate(${Math.round(hue)}deg)`;
     if (f !== this.lastFilter) {
       this.gl.style.filter = blur < 0.05 && Math.abs(sat - 1) < 0.02 && bright > 0.99 && hue === 0 ? "" : f;
       this.lastFilter = f;
     }
 
-    const ghostA = Math.min(0.45, Math.max(0, (d - 0.45) * 1.1));
+    const ghostA = calm ? 0 : Math.min(0.45, Math.max(0, (d - 0.45) * 1.1));
     if (ghostA > 0.01) {
       const w = this.gl.width >> 1;
       const hh = this.gl.height >> 1;

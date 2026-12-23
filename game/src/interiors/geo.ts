@@ -384,8 +384,8 @@ export class LedWall {
     this.texture = tex(c);
     this.texture.magFilter = THREE.NearestFilter;
   }
-  update(dt: number, beat: number): void {
-    this.t += dt;
+  update(dt: number, t: number, beat: number): void {
+    this.t = t;
     this.acc += dt;
     if (this.acc < 1 / 15) return;
     this.acc = 0;

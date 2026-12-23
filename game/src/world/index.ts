@@ -361,7 +361,7 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     p.terrain.uniforms.uSunUp.value = p.sky.sunUp;
     // a power cut darkens the buildings, signs and lamp glow only; the sky and the forest keep their light
     const lit = night * (1 - power.cut);
-    p.town.setNight(lit);
+    p.town.setNight(lit, (1 - THREE.MathUtils.smoothstep(p.sky.sunDeg, 0, 3)) * (1 - power.cut));
     p.props.setNight(lit);
     p.yards.setNight(night);
     p.venueWindows.setNight(lit);

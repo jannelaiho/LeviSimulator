@@ -92,12 +92,10 @@ const tapEl = async (page, sel) => {
 };
 const wheelProbe = async (page, W, state) => {
   const res = {};
-  res.bagVisible = await page.evaluate(() => {
-    const e = document.querySelector(".tc-items");
-    return !!e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== "none";
-  });
+  res.bagVisible = await tapEl(page, ".tc-menu");
   if (res.bagVisible) {
-    await tapEl(page, ".tc-items");
+    await page.evaluate(() => [...document.querySelectorAll(".tc-top .b")].find((b) => b.textContent === "Gear and emotes")?.classList.add("e2e-gear"));
+    await tapEl(page, ".e2e-gear");
     await sleep(700);
     res.bagOpens = await page.evaluate(() => !!document.querySelector(".rwheel.show"));
     if (res.bagOpens) await save(page, W, `${state}-wheel`);

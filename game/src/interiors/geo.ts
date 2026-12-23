@@ -11,7 +11,6 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
-const _n = new THREE.Matrix3();
 const _c = new THREE.Color();
 const _c0 = new THREE.Vector3();
 const BARE: Finish = { surface: "none" };
@@ -34,15 +33,17 @@ function seenPart(base: THREE.BufferGeometry, local: THREE.Matrix4, seen: Seen):
   const index = base.getIndex()!.array;
   const pos = base.getAttribute("position");
   const nor = base.getAttribute("normal");
-  _n.getNormalMatrix(local);
   const at = new Map<number, number>();
   const spots: number[] = [];
   const normals: number[] = [];
   const faces: number[] = [];
   for (let i = 0; i < index.length; i += 3) {
-    _p.set(0, 0, 0);
-    for (let k = 0; k < 3; k++) _p.add(_s.fromBufferAttribute(nor, index[i + k]));
-    _p.applyMatrix3(_n).normalize();
+    _p.fromBufferAttribute(pos, index[i]).applyMatrix4(local);
+    _s.fromBufferAttribute(pos, index[i + 1])
+      .applyMatrix4(local)
+      .sub(_p);
+    _p.subVectors(_c0.fromBufferAttribute(pos, index[i + 2]).applyMatrix4(local), _p);
+    _p.crossVectors(_s, _p).normalize();
     if (!seen(_p.x, _p.y, _p.z)) continue;
     for (let k = 0; k < 3; k++) {
       const from = index[i + k];

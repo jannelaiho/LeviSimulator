@@ -104,6 +104,13 @@ face.geometry.computeBoundingBox();
 ok(trianglesOf(face) === 2 && face.geometry.getAttribute("position").count === 4, "only the side that shows is kept, with its own corners");
 ok(face.geometry.boundingBox.max.z < -0.3, "and it is the side that faces that way in the prop's own directions");
 
+const lying = new GeoBag();
+lying.showing(
+  (_, ny) => ny > -0.95,
+  () => lying.rod([0, 0, 0], [1, 0, 0], 0.1, "#fff", 8),
+);
+ok(trianglesOf(solidOf(lying)) === 32, "both halves of a side of something round are kept or left out together");
+
 const fillers = new Set(Object.values(DEPARTMENTS).flatMap((products) => products.map(([, body]) => shade(body, GAP_SHADE))));
 /** Every pack as a whole closed shape, and nothing in the gaps between them. */
 function wholeBag() {

@@ -1,3 +1,4 @@
+import { lapTime } from "../sim/lapTime";
 import { helsinki, msToMidnight } from "../daily/clock";
 import { cleanChat, cleanNick } from "../net/protocol";
 import { boardOf, type BoardDef } from "./boards";
@@ -37,11 +38,7 @@ export function cleanDetail(raw: unknown): string {
 }
 
 export function fmtScore(def: BoardDef, v: number, unit = true): string {
-  if (def.unit === "time") {
-    const m = Math.floor(v / 60),
-      s = v - m * 60;
-    return `${m}:${s < 10 ? "0" : ""}${s.toFixed(def.digits ?? 0)}`;
-  }
+  if (def.unit === "time") return lapTime(v, def.digits ?? 0);
   const n = v.toFixed(def.digits ?? 0);
   return unit ? (def.unit.startsWith("/") ? n + def.unit : `${n} ${def.unit}`) : n;
 }

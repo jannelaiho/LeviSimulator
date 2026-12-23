@@ -116,12 +116,7 @@ export function gap(r: Run, t: number, s: number): number {
   return t - ghostTimeAt(r, s);
 }
 
-export function fmtTime(sec: number): string {
-  const t = Math.max(0, sec);
-  const m = Math.floor(t / 60);
-  const s = t - m * 60;
-  return `${m}:${s < 10 ? "0" : ""}${s.toFixed(1)}`;
-}
+export { lapTime as fmtTime } from "../sim/lapTime";
 
 export function fmtGap(sec: number): string {
   const v = Math.round(sec * 10) / 10;

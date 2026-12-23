@@ -746,6 +746,7 @@ interface TakeableRec extends Takeable {
   vn: number;
   obs: number;
   hidden: boolean;
+  drawn: boolean;
   saved: Float32Array | null;
 }
 export interface Knockable {
@@ -1108,6 +1109,7 @@ export class Props {
       vn: lp.out ? 0 : lp.p.pos.length / 3,
       obs: hasObstacle ? this.q.obstacleCount : -1,
       hidden: false,
+      drawn: true,
       saved: null,
     };
     this.takeRecs[rec.id] = rec;
@@ -1135,6 +1137,7 @@ export class Props {
         vn: lp.out ? 0 : it.vn,
         obs: -1,
         hidden: false,
+        drawn: true,
         saved: null,
       });
     }
@@ -1143,26 +1146,14 @@ export class Props {
     return (this.takePublic ??= this.takeRecs.map(({ id, kind, x, z, yaw, color, rack }) => ({ id, kind, x, z, yaw, color, rack })));
   }
   private takePublic: Takeable[] | null = null;
-  setTakeableHidden(id: number, hidden: boolean): void {
+  /** A hidden one no longer stands in anybody's way; it may still be `drawn` for a loose car far away that nobody has moved. */
+  setTakeableHidden(id: number, hidden: boolean, drawn = !hidden): void {
     const t = this.takeRecs[id];
-    if (!t || t.hidden === hidden) return;
+    if (!t || (t.hidden === hidden && t.drawn === drawn)) return;
     const mesh = this.meshOf.get(t.b);
     if (!mesh) return;
-    deferredMeshes.ensure(mesh);
-    const attr = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
-    const arr = attr.array as Float32Array;
-    const a = t.v0 * 3,
-      n = t.vn * 3;
-    if (hidden) {
-      t.saved = arr.slice(a, a + n);
-      for (let i = 0; i < n; i += 3) {
-        arr[a + i] = t.saved[0];
-        arr[a + i + 1] = t.saved[1] - 50;
-        arr[a + i + 2] = t.saved[2];
-      }
-    } else if (t.saved) arr.set(t.saved, a);
-    attr.needsUpdate = true;
-    deferredMeshes.resetFar(mesh);
+    if (t.drawn !== drawn) this.drawTakeable(t, mesh, drawn);
+    if (t.hidden === hidden) return;
     t.hidden = hidden;
     if (t.obs >= 0) {
       const o = this.q.obstacleAt(t.obs);
@@ -1177,6 +1168,29 @@ export class Props {
         }
       }
     }
+  }
+  /** Every edit of these vertices goes through here: one that names no range would be lost beside one that does. */
+  private sendMoved(mesh: THREE.Mesh, pos: THREE.BufferAttribute, { v0, vn }: { v0: number; vn: number }): void {
+    pos.addUpdateRange(v0 * 3, vn * 3);
+    pos.needsUpdate = true;
+    deferredMeshes.resetFar(mesh);
+  }
+  private drawTakeable(t: TakeableRec, mesh: THREE.Mesh, drawn: boolean): void {
+    deferredMeshes.ensure(mesh);
+    const attr = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+    const arr = attr.array as Float32Array;
+    const a = t.v0 * 3,
+      n = t.vn * 3;
+    if (!drawn) {
+      t.saved = arr.slice(a, a + n);
+      for (let i = 0; i < n; i += 3) {
+        arr[a + i] = t.saved[0];
+        arr[a + i + 1] = t.saved[1] - 50;
+        arr[a + i + 2] = t.saved[2];
+      }
+    } else if (t.saved) arr.set(t.saved, a);
+    this.sendMoved(mesh, attr, t);
+    t.drawn = drawn;
   }
 
   private kBegin(x: number, z: number): void {
@@ -1298,8 +1312,7 @@ export class Props {
           arr[i + 1] = rg.saved[1] - 50;
           arr[i + 2] = rg.saved[2];
         }
-        pos.needsUpdate = true;
-        deferredMeshes.resetFar(mesh);
+        this.sendMoved(mesh, pos, rg);
       }
     }
     if (!parts.length) return null;
@@ -1341,11 +1354,11 @@ export class Props {
       const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
       (pos.array as Float32Array).set(rg.saved, rg.v0 * 3);
       rg.saved = null;
-      pos.needsUpdate = true;
-      deferredMeshes.resetFar(mesh);
+      this.sendMoved(mesh, pos, rg);
       for (const t of this.takeRecs) {
-        if (!t.hidden || t.b !== rg.b || t.v0 < rg.v0 || t.v0 >= rg.v0 + rg.vn) continue;
+        if (t.drawn || t.b !== rg.b || t.v0 < rg.v0 || t.v0 >= rg.v0 + rg.vn) continue;
         t.hidden = false;
+        t.drawn = true;
         t.saved = null;
         this.setTakeableHidden(t.id, true);
       }

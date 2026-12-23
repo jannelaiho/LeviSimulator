@@ -111,7 +111,7 @@ for (const it of town.venueSignsAt) {
   const back = it.hold.reach + M.INTO_WALL_M,
     c = Math.cos(it.yaw),
     s = Math.sin(it.yaw);
-  for (const t of [-1, 1].map((k) => k * it.hold.arm)) if (!q.nearBuilding(it.x + t * c - back * s, it.z - t * s - back * c, 0.1)) loose.push(it.venue.name);
+  for (const t of [-1, 1].map((k) => k * it.hold.arm)) if (!q.nearBuilding(it.x + t * c - back * s, it.z - t * s - back * c, 0)) loose.push(it.venue.name);
 }
 ok(!loose.length, `every arm ends in a wall (${loose.join(", ")})`);
 

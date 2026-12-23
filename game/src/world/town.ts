@@ -851,7 +851,7 @@ export class Town {
         return placeSign(
           { venue, spec, x: gx, y, z: gz, yaw: Math.atan2(dx, dz), out, on },
           (x, z) => !q.nearBuilding(x, z, 0.15),
-          (x, z) => q.nearBuilding(x, z, 0.05),
+          (x, z) => q.nearBuilding(x, z, 0),
         );
       });
   }

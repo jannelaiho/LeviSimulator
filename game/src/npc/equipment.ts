@@ -8,6 +8,7 @@ const SKI_THICK = 0.03;
 /** Boots without skis: `standOnSlope` tilts them, so the pose must not carry the slope as well. */
 export function bootsOnly(p: Pose): void {
   p.stand = 0;
+  p.xcStand = 0;
   p.footPitch = 0;
   p.footRoll = 0;
 }
@@ -28,6 +29,7 @@ export function swapFooting(from: Pose, to: Pose): void {
   from.stand = to.stand;
   from.footPitch = to.footPitch;
   from.footRoll = to.footRoll;
+  from.xcStand = to.xcStand;
 }
 
 export function skisOnShoulder(p: Pose): void {
@@ -115,6 +117,7 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
     p.xc ||= xc;
     p.rootY = Math.max(p.rootY, SKI_THICK);
     p.stand = 1;
+    p.xcStand = p.xc ? 1 : 0;
     footSlope(p, along, across, 0);
     p.skis = 1;
     p.poles = true;

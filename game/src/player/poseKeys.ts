@@ -40,6 +40,7 @@ export const NUM_KEYS = [
   "rootZ",
   "xcSkiL",
   "xcSkiR",
+  "xcStand",
   "underRoof",
 ] as const;
 /** Where a foot is in its step starts over at every landing, so it goes over as it is and is never eased. */

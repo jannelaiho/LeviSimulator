@@ -91,6 +91,9 @@ function iceThick(s: SimState, L: LakeInfo, x: number, z: number): IceSample {
   return SAMPLE;
 }
 
+const HOLE_OPEN_S = 600;
+const LEAD_OPEN_S = 180;
+
 function addHole(s: SimState, x: number, z: number, r: number, level: number, kind: IceHole["kind"]): IceHole {
   const ice = iceOf(s);
   const h: IceHole = { id: ice.nextId++, x, z, r, t0: s.time, level, kind };
@@ -103,7 +106,11 @@ export function stepIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): bo
   const ice = s.ice;
   if (!ice) return false;
   const p = s.player;
-  if (ice.holes.length && ice.holes[0] && (s.time - ice.holes[0].t0) / TIME_SCALE > (ice.holes[0].kind === "lead" ? 180 : 600)) ice.holes.shift();
+  for (let i = 0; i < ice.holes.length; i++)
+    if ((s.time - ice.holes[i].t0) / TIME_SCALE > (ice.holes[i].kind === "lead" ? LEAD_OPEN_S : HOLE_OPEN_S)) {
+      ice.holes.splice(i, 1);
+      break;
+    }
 
   if (ice.rescue) {
     if (!ice.rescue.applied && (!s.blackout || s.blackout.t >= BLACKOUT_FADE)) {

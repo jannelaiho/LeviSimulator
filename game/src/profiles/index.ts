@@ -15,6 +15,7 @@ function peeLine(s: SimState): string {
 }
 import { styleOf } from "../sim/tricks";
 import { saveIdentity } from "../net/identity";
+import { nameTrouble } from "../net/protocol";
 import type { Net } from "../net";
 import type { Avatar } from "../player/avatar";
 import { effectiveLook, toRigLook, toWire, type CharLook } from "./look";
@@ -94,6 +95,7 @@ export class Profiles {
     this.online = o.titleSlot.querySelector<HTMLElement>(".net-title");
     this.wireTitleKeys();
     this.render();
+    o.net.onOwnNick = (name) => this.playing && this.store.update(this.playing.id, { name });
     if (location.search.includes("debug")) Object.assign(window, { __leviProfiles: this });
   }
 
@@ -449,14 +451,24 @@ export class Profiles {
     if (ren) {
       ren.focus();
       ren.select();
+      const typed = () => ren.value.normalize("NFC").trim();
+      const under = ren.parentElement!.querySelector(".sub")!;
+      const about = under.textContent;
+      const judge = () => {
+        const why = nameTrouble(typed());
+        ren.classList.toggle("bad", !!why);
+        under.textContent = why || about;
+        return !why;
+      };
+      ren.addEventListener("input", judge);
       const commit = (ok: boolean) => {
         if (!this.renaming) return;
-        if (ok) this.store.update(this.renaming, { name: ren.value });
+        if (ok) this.store.update(this.renaming, { name: typed() });
         this.renaming = "";
         this.render();
       };
       ren.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") commit(true);
+        if (e.key === "Enter" && judge()) commit(true);
         if (e.key === "Escape") commit(false);
       });
       ren.addEventListener("blur", () => commit(true));

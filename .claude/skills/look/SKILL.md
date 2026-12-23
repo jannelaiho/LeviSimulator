@@ -69,18 +69,22 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 ## A change to looks: `look-pairs.mjs`, always
 
 Before the review of any change to how the world, its people or its things are drawn, take the fixed set of pictures.
-It builds this tree and the commit it left `main` at, takes the same seven seeded pictures of both in Painted and Comic
+It builds this tree and the commit it left `main` at, takes the same eight seeded pictures of both in Painted and Comic
 strip, and saves `sheet-painted.jpg` and `sheet-kunta.jpg`: before, after, and the changed pixels in magenta (amber: changed a little).
 
 ```sh
-node tests/e2e/look-pairs.mjs /tmp/pairs                                  # from game/, about 2 minutes in the cloud; a rerun takes only the new side
+node tests/e2e/look-pairs.mjs /tmp/pairs                                  # from game/, about 4 minutes in the cloud; a rerun takes only the new side
 node tests/e2e/look-pairs.mjs /tmp/pairs --only night --style painted      # some of it, while tuning
 node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # any two commits, such as another pull request
 ```
 
 - The stops: `people` (seven outfits from close by), `street` (a car, a sign, houses), `chairs` (a chairlift with hoods),
   `track` (snow, forest, the start of a ski track), `night` (the same people, lamp light, an owner who chases a thief),
-  `sky` (the square under northern lights) and `room` (a bar with guests). Each stands for a fault that went live unseen.
+  `sky` (the square under northern lights), `room` (a bar with guests) and `low` (the street again, on low graphics). Each stands
+  for a fault that went live unseen.
+- Every row but `low` is on **high** graphics, what a computer with a graphics card gets; each heading says which. Low is switched on
+  in the running game, as in Settings, so what the game leaves out only when it starts on low (Painted's lights under the eaves)
+  still shows there.
 - **Look at every row, not only at the one you worked on.** Something you did not mean to change is a fault of the change:
   fix it before the review. A thing that looks wrong on both sides is an older fault: file it.
 - Under about 1 %, scattered snowflakes, or a chair, a skier or a villager a step further on is no change of looks:
@@ -88,8 +92,8 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # a
 - A row that says it was taken some seconds apart compares two moments, not two looks: run the command again.
 - It exits 1 when a pair is missing. A commit from before 23 December 2026 lacks `L.setup.row` and `L.setup.chaser`, so `people` and `night` fail on it.
 - A new thing that no stop shows gets its own pair with `look.mjs --seed 1` as well. When a fault in looks slips through, move or add a stop
-  (`STOPS`), and keep the whole run near two minutes.
-- It pictures the look a computer gets, at 640x360. Low graphics and phones: `look.mjs --low` or `--phone`. Menus: below.
+  (`STOPS`), and keep the whole run near four minutes.
+- The pictures are 640x360. More of low graphics, and phones: `look.mjs --low` or `--phone`. Menus: below.
 
 ## Menus: use `look-menus.mjs` first
 
@@ -175,6 +179,8 @@ differs is the change. The random numbers come from the seed and every frame is 
 - `wait:<ms>` is counted in frames too. For a short effect use `--freeze --settle 0`, as the default settling is two seconds.
 - Toasts are hidden, and `--perf` measures the same frames each run (12 on software WebGL, whatever the seconds).
 - `--profile` runs for real seconds, so its numbers and any stop after it are not repeatable.
+- Frame times on a real GPU: `render-bench.mjs … --seed 1` starts the same way, so two builds draw the same scene and one round of
+  each is a fair pair. Standing stops only, not `ski` or `drive`.
 - A change that itself draws random numbers, or adds or removes a character, can still move the others.
 
 ## Output

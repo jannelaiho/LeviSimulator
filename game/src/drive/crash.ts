@@ -14,7 +14,7 @@ import { audio } from "../audio";
 import type { Net } from "../net";
 import { F } from "../net/protocol";
 import { remoteCarLook } from "../net/remotes";
-import { propsRegistry } from "../world/props";
+import { propsRegistry, type Takeable } from "../world/props";
 import type { DriveSystem } from ".";
 import { syncWheels, type VehicleModel } from "./models";
 import { type Runner, Runners } from "./runner";
@@ -270,6 +270,9 @@ interface Driver {
 }
 
 const WALK_MS = 1.5;
+const NOTHING: readonly Takeable[] = [];
+type Wakeable = Takeable & { kind: "car" | "van" | "pickup" | "snowmobile" };
+const isWakeable = (t: Takeable): t is Wakeable => t.kind === "car" || t.kind === "van" || t.kind === "pickup" || t.kind === "snowmobile";
 
 export class CrashFx {
   readonly group = new THREE.Group();
@@ -484,21 +487,32 @@ export class CrashFx {
   private woken = new Set<number>();
   private alarmT = new Map<number, number>();
 
+  private wakeables: Wakeable[] = [];
+  private wakeablesOf: readonly Takeable[] = NOTHING;
+  private wakeable(): readonly Wakeable[] {
+    const all = propsRegistry.current?.takeables() ?? NOTHING;
+    if (this.wakeablesOf !== all) {
+      this.wakeablesOf = all;
+      this.wakeables = all.filter(isWakeable);
+    }
+    return this.wakeables;
+  }
+
+  private readonly movers: VehicleState[] = [];
   private wakeProps(s: SimState): void {
     const d = driveOf(s);
-    const movers: VehicleState[] = [];
+    const { movers } = this;
+    movers.length = 0;
     const cur = s.player.mode === "drive" ? currentVehicle(s) : null;
     if (cur && Math.abs(cur.speed) > 0.5) movers.push(cur);
     for (const q of d.vehicles) if (q.loose && q !== cur) movers.push(q);
     if (!movers.length) return;
-    const list = propsRegistry.current?.takeables() ?? [];
-    const taken = new Set(d.taken);
+    const list = this.wakeable();
     for (const m of movers) {
       const reach = Math.hypot(m.vx, m.vz) * 0.6 + 8;
       for (const it of list) {
-        if (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile") continue;
         if (Math.abs(it.x - m.x) > reach || Math.abs(it.z - m.z) > reach) continue;
-        if (taken.has(it.id) || this.woken.has(it.id)) continue;
+        if (this.woken.has(it.id) || d.taken.includes(it.id)) continue;
         this.woken.add(it.id);
         this.d.drive.queueDrive({ a: "wakeProp", propId: it.id, kind: it.kind, x: it.x, z: it.z, yaw: it.yaw + Math.PI, color: it.color });
       }
@@ -954,7 +968,7 @@ function lookOf(m: VehicleModel, v: VehicleState): Look {
     W = sp.wid;
   const base = new Map<THREE.Object3D, Base>();
   for (const o of m.body.children) {
-    if (!(o instanceof THREE.Mesh) || o.userData.base instanceof THREE.Vector3) continue;
+    if (!(o instanceof THREE.Mesh) || o.userData.base instanceof THREE.Vector3 || o.userData.standsFor) continue;
     o.geometry.computeBoundingBox();
     const bb = o.geometry.boundingBox!;
     const dx = (bb.max.x - bb.min.x) * o.scale.x,

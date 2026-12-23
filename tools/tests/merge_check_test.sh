@@ -13,7 +13,7 @@ cd "$repo"
 git init -q -b main
 git config user.name Tester
 git config user.email test@example.invalid
-cp "$root/game/tests/unit.mjs" game/tests/
+mkdir -p game/tests/helpers && cp "$root/game/tests/unit.mjs" game/tests/ && cp "$root/game/tests/helpers/unitPart.mjs" game/tests/helpers/
 cp "$root"/game/tests/helpers/{shortStacks,ordinaryDay}.mjs game/tests/helpers/
 printf 'node_modules\n' >.gitignore
 printf '#!/bin/sh\n' >tools/ensure-game-deps.sh
@@ -270,7 +270,7 @@ const nearCases = [
   ["game/src/leaf.ts", "game/src/right.ts game/src/body.bin", "both folder helped hub"],
   ["game/src/leaf.ts", "game/src/right.ts places/levi/data.json", "both folder helped hub"],
   ["game/src/leaf.ts", "game/src/right.ts game/tests/unit.mjs", "both folder helped hub"],
-  ...[".nvmrc", "game/wrangler.jsonc", "game/placeConfig.ts", "game/wranglerPlace.mjs", "game/worker/tsconfig.json", "game/tests/helpers/shortStacks.mjs", "game/tests/helpers/ordinaryDay.mjs"].map(
+  ...[".nvmrc", "game/wrangler.jsonc", "game/placeConfig.ts", "game/wranglerPlace.mjs", "game/worker/tsconfig.json", "game/tests/helpers/shortStacks.mjs", "game/tests/helpers/ordinaryDay.mjs", "game/tests/helpers/villageRun.mjs", "game/tests/helpers/fingerprint.mjs"].map(
     (f) => ["game/src/leaf.ts", `game/src/right.ts ${f}`, "both folder helped hub"],
   ),
   ["game/src/leaf.ts", "game/src/right.ts places/levi/extra.ts", "folder"],

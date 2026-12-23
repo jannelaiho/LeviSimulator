@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { stepsIn } from "../npc/body/steps";
 import { LOW_END } from "../ui/device";
+import { drawInCells } from "../render/cells";
 import { Chunked, type MeshBuilder, Proto } from "../world/mesh";
 import type { RoofInfo } from "../world/roofs";
 import { LADDER, type LadderPlan, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
@@ -58,7 +59,7 @@ export class RoofStairsView {
       const [cx, cz] = chunks.centre(k);
       // geometry() empties the builder, so count first
       const tris = b.idx.length / 3;
-      const mesh = new THREE.Mesh(b.geometry(), this.material);
+      const mesh = drawInCells(new THREE.Mesh(b.geometry(), this.material));
       mesh.name = "roof-stairs";
       this.group.add(mesh);
       this.chunks.push({ mesh, cx, cz, tris });

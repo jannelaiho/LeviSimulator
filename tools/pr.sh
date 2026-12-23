@@ -16,7 +16,8 @@ Usage:
 --stop ends the run going in this checkout or worktree, with everything it started, and no other run. A second run here
 is refused while one is going.
 
-The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; --force runs it) and the affected E2E tests plus smoke once for the pull request.
+The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; when it is still running there, its answer is
+read after the browser tests; --force runs it here) and the affected E2E tests plus smoke once for the pull request.
 Between them it compiles every art style's shaders in a browser, when a changed file can affect them (game/tests/e2e/art-shaders.mjs, about 40 seconds).
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke. When a rebase left REVIEWED_SHA
@@ -187,7 +188,12 @@ say() {
   [ -z "$log" ] || printf '%s\n' "$*" >&3
 }
 
+# Left over in the shell, these would shrink the checks that a record vouches for.
+unset CHECK_PART UNIT_PART
 root=$(git rev-parse --show-toplevel)
+GH_LIST_WHO=test:pr
+. "$root/tools/gh-list.sh"
+. "$root/tools/t0-gate.sh"
 if [ "$fix" = true ]; then
   git -C "$root" cat-file -e "$reviewed_sha^{commit}"
   if ! git -C "$root" merge-base --is-ancestor "$reviewed_sha" HEAD; then
@@ -224,12 +230,15 @@ stop_if_down() {
 }
 record_note='not posted (--no-record)'
 fixed_selection=
+fixed_untested=
 if [ "$record" = true ] && [ "$fix" = true ]; then
   # Exit 1 means no matching record; any other failure (dirty tree, no pull request) says why on stderr.
   err=$(mktemp)
   rc=0
   fixed_selection=$(sh "$root/tools/test-record.sh" selection-of "$reviewed_sha" 2>"$err") || rc=$?
   stop_if_down "$rc" "$err"
+  fixed_untested=$(printf '%s\n' "$fixed_selection" | sed -n 2p)
+  fixed_selection=$(printf '%s\n' "$fixed_selection" | sed -n 1p)
   if [ "$rc" != 0 ]; then
     record=false
     record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
@@ -276,7 +285,9 @@ if [ "$record" = true ] && [ "$fix" = false ] && [ "$force" = false ]; then
   stop_if_down "$rc" "$err"
   rm -f "$err"
   if [ "$rc" = 0 ]; then
-    say "test:pr: PASSED earlier on this patch with the same selection ($url); skipped. --force runs it again."
+    earlier_untested=$(printf '%s\n' "$url" | sed -n 2p)
+    say "test:pr: PASSED earlier on this patch with the same selection ($(printf '%s\n' "$url" | sed -n 1p)); skipped. --force runs it again."
+    [ -z "$earlier_untested" ] || say "test:pr: NOT TESTED in that run: $earlier_untested"
     exit 0
   fi
 fi
@@ -320,6 +331,7 @@ t0_state=passed
 unit_state='did not run'
 e2e_state='did not run'
 retried=
+untested=
 
 summary() {
   say ''
@@ -328,6 +340,7 @@ summary() {
   say "unit and tools tests: $unit_state"
   say "E2E ($recorded_selection): $e2e_state"
   [ -z "$retried" ] || say "passed on retry: $retried"
+  [ -z "$untested" ] || say "NOT TESTED (skipped): $untested"
   say "record: $record_note"
   [ -z "$log" ] || say "full log: $log"
   say "$1"
@@ -335,8 +348,8 @@ summary() {
 
 # The "T0" check of .github/workflows/t0.yml runs tools/check.sh on GitHub's free runners, on exactly the head
 # commit. When its newest run passed for this commit (pushed, clean tree), run neither T0 nor the unit tests again;
-# --force reruns. A change to the workflows or to check.sh itself never skips, since that change could make the check
-# green without running the checks.
+# while it runs, do the browser tests first and read its answer then (ci_t0=later). --force reruns. A change to the
+# workflows or to check.sh itself never skips, since that change could make the check green without running the checks.
 ci_t0=false
 ci_why=
 if [ "$force" = true ]; then
@@ -347,24 +360,28 @@ elif git -C "$root" diff --name-only "$from" | grep -Eq '^(\.github/workflows/|t
   ci_why='the change touches the workflows or tools/check.sh'
 else
   ci_head=$(git -C "$root" rev-parse HEAD)
-  ci_result=$(gh api "repos/{owner}/{repo}/commits/$ci_head/check-runs?check_name=T0&per_page=100" \
-    --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | .conclusion // "none"' 2>&1) ||
-    ci_result="gh failed: $(printf '%s' "$ci_result" | head -n 1)"
-  if [ "$ci_result" = success ]; then
-    ci_t0=true
-  else
-    ci_why="the newest T0 check on GitHub for this commit is: $ci_result"
-  fi
+  ci_result=$(t0_newest '{owner}/{repo}' "$ci_head" 2>&1) || ci_result="unreadable: $(printf '%s' "$ci_result" | head -n 1)"
+  case "$ci_result" in
+    'success '*) ci_t0=true ;;
+    'queued '*|'in_progress '*|'waiting '*|'requested '*|'pending '*) ci_t0=later ;;
+    unreadable*) ci_why="the newest T0 check on GitHub for this commit is $ci_result" ;;
+    *) ci_why="the newest T0 check on GitHub for this commit is: ${ci_result%% *}" ;;
+  esac
 fi
 if [ "$ci_t0" = true ]; then
   t0_kind='T0 (CI)'
   say "test:pr: T0 skipped: the T0 check on GitHub passed for $(git -C "$root" rev-parse --short HEAD), the commit under test. --force runs it here too."
+elif [ "$ci_t0" = later ]; then
+  t0_kind='T0 (CI)'
+  t0_state='still running on GitHub'
+  unit_state='still running on GitHub (T0)'
+  say "test:pr: T0 is running on GitHub for this commit; its answer is read after the browser tests. --force runs it here."
 else
   say "test:pr: T0 runs here ($ci_why)"
 fi
 
 say "test:pr: $t0_kind (format, lint, type-checks, build)"
-if [ "$ci_t0" = true ]; then
+if [ "$ci_t0" != false ]; then
   :
 elif [ "$game_changed" = true ]; then
   sh "$root/tools/check.sh" --build-only || t0_state=FAILED
@@ -377,7 +394,7 @@ if [ "$t0_state" = FAILED ]; then
   summary 'test:pr: T0 FAILED (see above)'
   exit 1
 fi
-[ "$game_changed" = true ] || unit_state='passed (tools tests, in T0)'
+[ "$game_changed" = true ] || [ "$ci_t0" != false ] || unit_state='passed (tools tests, in T0)'
 
 # The unit tests never compile a shader, so a changed one can break an art style unseen.
 say 'test:pr: art style shaders'
@@ -399,7 +416,7 @@ trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc" "$record_err"' EXIT
 unit_pid=
 if [ "$ci_t0" = true ]; then
   unit_state='passed (T0 check on GitHub)'
-elif [ "$game_changed" = true ]; then
+elif [ "$ci_t0" = false ] && [ "$game_changed" = true ]; then
   cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
   if [ "$cores" -ge 8 ]; then
     { rc=0; UNIT_JOBS=$((cores - 2)) sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?; echo "$rc" >"$unit_rc"; } &
@@ -439,6 +456,10 @@ e2e_ok=true
 e2e_state=$(sed -n -e 's/^SUITE OK: /OK: /p' -e 's/^SUITE FAILED: /FAILED: /p' "$e2e_log" | paste -s -d'|' - | sed 's/|/ | flag pass: /')
 [ -n "$e2e_state" ] || e2e_state=$([ "$e2e_ok" = true ] && echo passed || echo 'FAILED before the suite ran')
 retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | paste -s -d' ' -)
+untested=$(sed -n -e 's/^skipped: //p' -e 's/^skipped part: //p' "$e2e_log" | awk '!seen[$0]++' | paste -s -d'|' - | sed 's/|/ | /g')
+if [ -n "$fixed_untested" ]; then
+  untested="${untested:+$untested | }before the fix: $(printf '%s' "$fixed_untested" | sed 's/before the fix: //g')"
+fi
 if [ -n "$unit_pid" ]; then
   wait "$unit_pid" || true
   printf '\n--- unit tests and tools tests (ran beside the browser tests) ---\n'
@@ -456,6 +477,42 @@ if [ "$e2e_ok" = false ]; then
   summary 'test:pr: E2E tests FAILED (see above)'
   exit 1
 fi
+if [ "$ci_t0" = later ]; then
+  say 'test:pr: waiting for the T0 check on GitHub'
+  t0_waits=${T0_WAITS:-45}
+  while :; do
+    ci_result=$(github_retry 'read the T0 check' t0_newest '{owner}/{repo}' "$ci_head") || ci_result=unreadable
+    case "$ci_result" in
+      'queued '*|'in_progress '*|'waiting '*|'requested '*|'pending '*) ;;
+      *) break ;;
+    esac
+    [ "$t0_waits" -gt 0 ] || break
+    t0_waits=$((t0_waits - 1))
+    sleep "${T0_POLL_SECONDS:-20}"
+  done
+  t0_state=passed
+  unit_state='passed (T0 check on GitHub)'
+  case "$ci_result" in
+    'success '*) ;;
+    'failure '*|'timed_out '*)
+      t0_state="FAILED on GitHub: ${ci_result##* }"
+      unit_state='see the T0 check'
+      summary 'test:pr: T0 FAILED on GitHub (see the link above)'
+      exit 1
+      ;;
+    *)
+      say "test:pr: GitHub gave no verdict (${ci_result%% *}); T0 runs here"
+      t0_kind='T0 full'
+      if ! sh "$root/tools/check.sh"; then
+        t0_state=FAILED
+        unit_state='see above'
+        summary 'test:pr: T0 FAILED (see above)'
+        exit 1
+      fi
+      unit_state=passed
+      ;;
+  esac
+fi
 if [ -n "$retried" ]; then
   # Passed on retry: counts as passed, but the pull request must say so (see docs/agent-testing-pr.md).
   printf 'test:pr: passed on retry: %s failed in the pool and passed or skipped on the one rerun, alone.\n' "$retried"
@@ -464,7 +521,7 @@ fi
 if [ "$record" = true ]; then
   # A fix run's record carries the full run's selection with the delta's, so it stays apart from a full run's.
   [ "$fix" = false ] || recorded_selection="$fixed_selection, then fix since $(git -C "$root" rev-parse --short "$reviewed_sha"): $recorded_selection"
-  if url=$(sh "$root/tools/test-record.sh" post "$tested_sha" "$recorded_selection" "$t0_kind" "$retried" --confirm 2>"$record_err"); then
+  if url=$(sh "$root/tools/test-record.sh" post "$tested_sha" "$recorded_selection" "$t0_kind" "$retried" "$untested" --confirm 2>"$record_err"); then
     record_note="posted $url"
   else
     record_note="not posted: $(record_errors "$record_err")"

@@ -1,6 +1,6 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
-import { pruneChat } from "./chatKeep";
-import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type RosterEntry } from "../src/net/resume";
+import { chatAlarmAt, pruneChat } from "./chatKeep";
+import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type InvitedBy, type RosterEntry, type InviteAnswers } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, shortHold } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
@@ -97,6 +97,8 @@ import {
   FX_NPCS,
   npcKindOk,
   NPC_MSG_MAX,
+  PAIR,
+  PAIR_MSG_MAX,
   NPC_RELAY_CM,
   npcInRange,
   NPC_RATE,
@@ -105,6 +107,7 @@ import {
   INVITE_MIN_MS,
   INVITE_PAIR_MS,
   INVITE_RANGE_CM,
+  INVITE_SHOWN_MS,
   INVITE_TTL_MS,
   validInvite,
   type WireParked,
@@ -173,9 +176,8 @@ interface Conn {
   invAllT?: number;
   invPair?: Map<number, number>;
   lookT?: number;
-  /** the newest invitation from each player: the only one of theirs that the invitee's game shows */
-  invBy?: Map<number, { t: number; act: string }>;
-  invWdT?: number;
+  invBy?: InvitedBy;
+  answers?: InviteAnswers;
   dropTok?: number;
   dropT?: number;
   grabTok?: number;
@@ -186,6 +188,9 @@ interface Conn {
   strikes: number;
   strikeT: number;
   dirty: boolean;
+  passedT?: number;
+  stateGap?: number;
+  gatherTill?: number;
   voice?: VoiceConn;
   born: number;
 }
@@ -193,6 +198,15 @@ interface Conn {
 const STATE_RATE = 15;
 /** a mobile connection that stalls sends everything it held back at once: room for a stall the client itself still waits out */
 const STATE_BURST = 150;
+/** movers times listeners up to which each position is passed on at once: a pending timer is billed as awake time, a sent message is free */
+const AT_ONCE_MAX = 25;
+const MOVER_MS = 1000;
+/** positions that arrive closer together were held up on the way: only the last of them is passed on */
+const HELD_UP_MS = 50;
+/** a longer silence from somebody who was sending steadily is a stall, whose first position is out of date */
+const STALL_MS = 200;
+/** what was held up arrives together: well under HELD_UP_MS, so that the position after it goes at once again */
+const GATHER_MS = 30;
 const STRIKES_FORGIVEN_PER_S = 1;
 const CAM_MIN_MS = 250;
 const VIEWERS_MS = 1000;
@@ -213,6 +227,12 @@ const INSIDE_MODE = MODES.indexOf("inside");
 const INDOOR_HIT_RANGE_CM = 400;
 const BRAWL_MODES = new Set([MODES.indexOf("walk"), MODES.indexOf("ski"), MODES.indexOf("crashed")]);
 
+function sizeAllowed(msg: string): number {
+  if (msg.startsWith('["d",')) return VOICE_MSG_MAX;
+  if (msg.startsWith('["l",')) return NPC_MSG_MAX;
+  return msg.startsWith(`["${PAIR}",`) ? PAIR_MSG_MAX : MAX_MSG_BYTES;
+}
+
 const newConn = (a: Attachment): Conn => ({
   a,
   stateTok: STATE_BURST,
@@ -231,6 +251,7 @@ const newConn = (a: Attachment): Conn => ({
 export class Room extends DurableObject<Env> {
   private conns = new Map<WebSocket, Conn>();
   private history: [string, string, number][] = [];
+  private chatAlarm = false;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private viewersTimer: ReturnType<typeof setTimeout> | null = null;
   private lastFlush = 0;
@@ -256,6 +277,7 @@ export class Room extends DurableObject<Env> {
   private dpHolder: WebSocket | null = null;
   private held: HeldSlots;
   private heldTimer: ReturnType<typeof setTimeout> | null = null;
+  private awakeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -276,6 +298,10 @@ export class Room extends DurableObject<Env> {
     if (dh >= 0) this.dpHolder = socks[dh];
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
+      if (this.history.length) {
+        this.chatAlarm = (await ctx.storage.getAlarm()) !== null;
+        this.armChatAlarm();
+      }
       const pk = (await ctx.storage.get<[number, ...WireParked][]>("parked")) ?? [];
       const live = new Set<number>();
       const owned = new Set<number>();
@@ -308,6 +334,15 @@ export class Room extends DurableObject<Env> {
       this.roofs.load(await ctx.storage.get("roofs"));
       this.snowSweep(Date.now());
     });
+  }
+
+  /** old chat goes even when nobody ever comes back to the room */
+  async alarm(): Promise<void> {
+    this.chatAlarm = false;
+    pruneChat(this.history, Date.now());
+    if (this.history.length) await this.ctx.storage.put("chat", this.history);
+    else await this.ctx.storage.delete("chat");
+    this.armChatAlarm();
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -360,7 +395,7 @@ export class Room extends DurableObject<Env> {
     const c = this.conn(ws);
     if (!c) return;
     if (typeof msg !== "string") return this.strike(ws, c, 5);
-    if (msg.length > MAX_MSG_BYTES && !(msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",')) && !(msg.length <= NPC_MSG_MAX && msg.startsWith('["l",'))) {
+    if (msg.length > sizeAllowed(msg)) {
       if (msg.length > MAX_MSG_BYTES * 8) ws.close(1009, "Message too big");
       return this.strike(ws, c, 5);
     }
@@ -409,13 +444,15 @@ export class Room extends DurableObject<Env> {
       case "o":
         return this.onLook(ws, c, m, now);
       case "u":
-        return this.onInviteWithdraw(ws, c, m, now);
+        return this.onInviteWithdraw(ws, c, m);
       case "y":
         return this.onInviteReply(ws, c, m, now);
       case "m":
         return this.dropMessage(ws, c, m, now);
       case "l":
         return this.onNpcs(ws, c, m, now);
+      case PAIR:
+        return this.onPair(ws, c, m, now);
       case "a":
       case "i":
       case "d":
@@ -439,13 +476,29 @@ export class Room extends DurableObject<Env> {
     const s0 = c.a.s;
     if (s0 && Math.hypot(s[0] - s0[0], s[2] - s0[2]) >= MOVE_MIN_CM) (c.moveX = s[0] - s0[0]), (c.moveZ = s[2] - s0[2]);
     c.a.s = s;
+    const gap = now - c.a.rx;
     c.a.rx = now;
     if (!s[11]) c.a.out = [s[0], s[2]];
     if (!(s[7] & EMOTE_EXT_BIT) && (s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE) c.peeOn = true;
     else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
     c.dirty = true;
-    this.scheduleFlush();
+    const atOnce = this.movers(now) * this.conns.size <= AT_ONCE_MAX;
+    if (atOnce && gap > STALL_MS && (c.stateGap ?? gap) <= STALL_MS) c.gatherTill = now + GATHER_MS;
+    c.stateGap = gap;
+    if (!atOnce) this.scheduleFlush();
+    else {
+      const wait = Math.max((c.gatherTill ?? 0) - now, (c.passedT ?? 0) + HELD_UP_MS - now);
+      if (wait > 0) this.scheduleFlush(wait);
+      else this.flush();
+    }
     return;
+  }
+
+  private onPair(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    const [, state, npcs] = m;
+    if (m.length !== 3 || !Array.isArray(state) || state[0] !== "s" || !Array.isArray(npcs) || npcs[0] !== "l") return this.strike(ws, c, 2);
+    this.onState(ws, c, state, now);
+    this.onNpcs(ws, c, npcs, now);
   }
 
   private onNick(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
@@ -702,22 +755,29 @@ export class Room extends DurableObject<Env> {
     this.st.f("invite");
     if (v.to === 0) c.invAllT = now;
     const pair = (c.invPair ??= new Map());
-    const out = JSON.stringify(["V", c.a.id, c.a.nick, v.act, v.x, v.z, v.interior, v.label, v.need]);
+    const msg = ["V", c.a.id, c.a.nick, v.act, v.x, v.z, v.interior, v.label, v.need];
+    const out = JSON.stringify(msg);
     let sent = 0;
-    for (const [w2, o] of this.conns) {
-      if (o === c || !o.a.id || o.a.w || (v.to && o.a.id !== v.to) || v.except?.includes(o.a.id)) continue;
-      if (now - (pair.get(o.a.id) ?? -Infinity) < INVITE_PAIR_MS) continue;
-      pair.set(o.a.id, now);
+    const note = (id: number, o: { invBy?: InvitedBy }): boolean => {
+      if ((v.to && id !== v.to) || v.except?.includes(id)) return false;
+      if (now - (pair.get(id) ?? -Infinity) < INVITE_PAIR_MS) return false;
+      pair.set(id, now);
       const by = (o.invBy ??= new Map());
-      by.set(c.a.id, { t: now, act: v.act });
+      by.set(c.a.id, { t: now, act: v.act, msg });
       if (by.size > 16) for (const [k, i] of by) if (now - i.t > INVITE_TTL_MS) by.delete(k);
+      return true;
+    };
+    for (const [w2, o] of this.conns) {
+      if (o === c || !o.a.id || o.a.w || !note(o.a.id, o)) continue;
       try {
         w2.send(out);
         sent++;
       } catch {}
     }
+    for (const h of this.held.map.values()) if (note(h.id, h)) sent++;
     if (pair.size > 64) for (const [k, t] of pair) if (now - t > INVITE_PAIR_MS) pair.delete(k);
-    if (!sent && v.to) this.send(ws, ["e", "rate", "You already invited them. Give them a moment."]);
+    if (sent) this.stayAwake();
+    else if (v.to) this.send(ws, ["e", "rate", "You already invited them. Give them a moment."]);
     return;
   }
 
@@ -734,17 +794,18 @@ export class Room extends DurableObject<Env> {
     return;
   }
 
-  private onInviteWithdraw(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+  private onInviteWithdraw(ws: WebSocket, c: Conn, m: unknown[]): void {
     const act = m[1];
     if (typeof act !== "string" || !/^[a-z]{2,12}$/.test(act)) return this.strike(ws, c, 1);
-    if (now - (c.invWdT ?? 0) < 1000) return;
-    c.invWdT = now;
+    const takeBack = (from?: InvitedBy) => from?.get(c.a.id)?.act === act && from.delete(c.a.id);
+    let found = false;
     for (const [w2, o] of this.conns) {
-      if (o === c || o.invBy?.get(c.a.id)?.act !== act) continue;
-      o.invBy.delete(c.a.id);
+      if (!takeBack(o.invBy)) continue;
+      found = true;
       this.send(w2, ["U", c.a.id, act]);
     }
-    return;
+    for (const h of this.held.map.values()) if (takeBack(h.invBy)) found = true;
+    if (!found) this.strike(ws, c, 1);
   }
 
   private onInviteReply(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
@@ -754,8 +815,23 @@ export class Room extends DurableObject<Env> {
     const invite = c.invBy?.get(iid);
     if (!invite || now - invite.t > INVITE_TTL_MS) return;
     c.invBy!.delete(iid);
-    for (const [w2, o] of this.conns) if (o.a.id === iid) this.send(w2, ["Y", c.a.id, c.a.nick, ok]);
+    const answer = ["Y", c.a.id, c.a.nick, ok];
+    for (const [w2, o] of this.conns) {
+      if (o.a.id !== iid) continue;
+      this.send(w2, answer);
+      if (invite.t >= o.born) (o.answers ??= new Map()).set(c.a.id, { until: invite.t + INVITE_PAIR_MS, msg: answer });
+    }
+    for (const h of this.held.map.values()) if (h.id === iid) (h.answers ??= new Map()).set(c.a.id, { until: Infinity, msg: answer });
+    this.stayAwake();
     return;
+  }
+
+  /** open invitations and their answers are only in memory, which hibernation empties; a pending timer keeps the room from it */
+  private stayAwake(): void {
+    if (this.awakeTimer) clearTimeout(this.awakeTimer);
+    this.awakeTimer = setTimeout(() => {
+      this.awakeTimer = null;
+    }, INVITE_SHOWN_MS);
   }
 
   private onNpcs(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
@@ -860,14 +936,21 @@ export class Room extends DurableObject<Env> {
     this.expireHeld(); // a slot past its time is announced as gone before this hello could take it
     const others = [...this.conns].filter(([w]) => w !== ws).map(([, o]) => o.a);
     if (!hasPlace(tok, others, this.held)) return this.turnAway(ws, c.a.room);
-    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[] } | null = this.held.take(
-      tok,
-      Date.now(),
-    );
+    let ghost: {
+      id: number;
+      nick: string;
+      s: WireState | null;
+      rx: number;
+      jt?: number;
+      out?: [number, number];
+      pk?: number[];
+      invBy?: InvitedBy;
+      answers?: InviteAnswers;
+    } | null = this.held.take(tok, Date.now());
     if (tok)
       for (const [w2, o] of this.conns)
         if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
-          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt, out: o.a.out, pk: o.a.pk };
+          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt, out: o.a.out, pk: o.a.pk, invBy: o.invBy, answers: o.answers };
           this.conns.delete(w2);
           if (o.voice || o.a.v) voiceOff(this.voiceRoom(), null, o, false, true);
           if (w2 === this.dpHolder) this.dpHolder = null;
@@ -901,6 +984,7 @@ export class Room extends DurableObject<Env> {
       c.a.out = ghost.out;
       c.a.rx = ghost.rx;
       c.a.pk = ghost.pk;
+      c.invBy = ghost.invBy;
     } else c.a.pk = [];
     ws.serializeAttachment(c.a);
     this.saveRoster();
@@ -926,6 +1010,12 @@ export class Room extends DurableObject<Env> {
     if (c.a.fx & FX_AUDIENCE && watchers) welcome.wt = watchers;
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked);
     this.send(ws, ["w", welcome]);
+    for (const inv of c.invBy?.values() ?? []) {
+      if (Date.now() - inv.t >= INVITE_SHOWN_MS) continue;
+      this.send(ws, inv.msg);
+      this.stayAwake();
+    }
+    if (welcome.re) for (const answer of ghost?.answers?.values() ?? []) if (Date.now() < answer.until) this.send(ws, answer.msg);
     if (!watch) {
       this.snowSweep(Date.now());
       for (const [by, d] of this.snow.joinMessages()) {
@@ -983,7 +1073,15 @@ export class Room extends DurableObject<Env> {
     pruneChat(this.history, now);
     if (this.history.length > CHAT_HISTORY) this.history.splice(0, this.history.length - CHAT_HISTORY);
     void this.ctx.storage.put("chat", this.history);
+    this.armChatAlarm();
     this.broadcast(["c", c.a.id, nick, text, now]);
+  }
+
+  private armChatAlarm(): void {
+    const at = this.chatAlarm ? null : chatAlarmAt(this.history);
+    if (at === null) return;
+    this.chatAlarm = true;
+    void this.ctx.storage.setAlarm(at);
   }
 
   private viewers(): Record<string, number> {
@@ -1038,7 +1136,10 @@ export class Room extends DurableObject<Env> {
     const keep = hold && !!c && c.a.id > 0 && !!c.a.tok && !c.a.w;
     if (keep) {
       const a = c.a;
-      this.held.hold({ tok: a.tok!, id: a.id, nick: a.nick, look: a.look, s: a.s, rx: a.rx, jt: a.jt, out: a.out, pk: a.pk }, Date.now());
+      this.held.hold(
+        { tok: a.tok!, id: a.id, nick: a.nick, look: a.look, s: a.s, rx: a.rx, jt: a.jt, out: a.out, pk: a.pk, invBy: c.invBy, answers: c.answers },
+        Date.now(),
+      );
       this.st.f("held");
       this.armHeld();
       try {
@@ -1050,7 +1151,7 @@ export class Room extends DurableObject<Env> {
     }
     if (c?.a.id && c.a.tok) this.saveRoster();
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false, keep);
-    if (c && c.a.id > 0 && !keep && !c.a.w) this.broadcast(["l", c.a.id]);
+    if (c && c.a.id > 0 && !keep && !c.a.w) this.gone(c.a.id);
     if (c?.a.w && c.a.cam) this.viewersSoon();
     if (c?.a.w) this.tellAudience();
     if (c && c.a.id > 0 && !keep && !c.a.w) this.st.leave(c.a.jt, c.a.tok);
@@ -1060,6 +1161,12 @@ export class Room extends DurableObject<Env> {
       this.dropsStash();
     }
     this.statsTick(true);
+  }
+
+  private gone(id: number): void {
+    for (const o of this.conns.values()) o.invBy?.delete(id), o.answers?.delete(id);
+    for (const h of this.held.map.values()) h.invBy?.delete(id), h.answers?.delete(id);
+    this.broadcast(["l", id]);
   }
 
   private releaseCars(pk: number[], by: number): void {
@@ -1089,7 +1196,7 @@ export class Room extends DurableObject<Env> {
     const gone: Held[] = this.held.expire(Date.now());
     for (const h of gone) {
       this.st.f("heldOut");
-      this.broadcast(["l", h.id]);
+      this.gone(h.id);
       this.st.leave(h.jt, h.tok);
       this.releaseCars(h.pk ?? [], h.id);
       this.snowSent(this.snow.leave(h.id, Date.now()), Date.now());
@@ -1228,26 +1335,39 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  private scheduleFlush(): void {
+  private movers(now: number): number {
+    let n = 0;
+    for (const c of this.conns.values()) if (c.a.s && now - c.a.rx < MOVER_MS) n++;
+    return n;
+  }
+
+  private scheduleFlush(wait = Math.max(0, this.lastFlush + BATCH_MS - Date.now())): void {
     if (this.flushTimer) return;
-    const wait = Math.max(0, this.lastFlush + BATCH_MS - Date.now());
     this.flushTimer = setTimeout(() => this.flush(), wait);
   }
 
   private flush(): void {
+    if (this.flushTimer) clearTimeout(this.flushTimer);
     this.flushTimer = null;
     const now = Date.now();
     this.lastFlush = now;
     const list: unknown[] = [];
+    let gathering = 0;
     for (const [ws, c] of this.conns) {
       if (!c.dirty || !c.a.s) continue;
+      if ((c.gatherTill ?? 0) > now) {
+        gathering = Math.max(gathering, c.gatherTill! - now);
+        continue;
+      }
       c.dirty = false;
+      c.passedT = now;
       list.push([c.a.id, Math.max(0, now - c.a.rx), ...c.a.s]);
       try {
         ws.serializeAttachment(c.a);
       } catch {}
     }
     if (list.length) this.broadcast(["S", now, list]);
+    if (gathering) this.scheduleFlush(gathering);
   }
 
   private saveParked(): void {

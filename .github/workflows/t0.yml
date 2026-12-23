@@ -4,7 +4,7 @@ name: T0 checks
 # agent running them, and the review step can wait for a green check. The browser tests (T1) never run here: the free
 # 2-core runner needs 45+ minutes for them. tools/check.sh is the one list of checks, shared with `npm run test:pr`.
 # The repository is public, so these minutes are free; if it ever goes private they count against the 2,000 min/month
-# Free quota (about 6 min a run).
+# Free quota (about 8 min a run, in four jobs side by side).
 on:
   pull_request:
     types: [opened, reopened, synchronize]
@@ -17,8 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The check run is named "T0"; tools/pr.sh and the review skill read it by that name for the head commit.
-  T0:
+  part:
+    # tools/t0-gate.sh knows the parts by the start of this name.
+    name: T0 part (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rest, 1/3, 2/3, 3/3]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -40,3 +45,21 @@ jobs:
       # biome and the tools tests are cheap. Skipping the job instead would leave no check to read.
       - name: Format, lint, type-checks, build and unit tests
         run: sh tools/check.sh
+        # A branch from before the parts has a check.sh that does not know them: each job then runs everything.
+        env:
+          CHECK_PART: ${{ matrix.part }}
+
+  # The check run is named "T0"; tools/pr.sh, the merge tools and the review skill read it by that name for the head commit.
+  # It must fail, not be skipped, when a part did not pass, so it always runs.
+  T0:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        run: |
+          echo "the parts: $PARTS"
+          [ "$PARTS" = success ]
+        env:
+          PARTS: ${{ needs.part.result }}

@@ -634,24 +634,6 @@ export class PropPhysics {
       f.z = b.p.z;
     }
   }
-
-  get knockedCount(): number {
-    return this.flying.length;
-  }
-
-  debugList(): { id: number; kind: KnockKind; mode: Mode; x: number; y: number; z: number; ground: number; rest: boolean; ang: number }[] {
-    return this.flying.map((f) => ({
-      id: f.id,
-      kind: f.kind,
-      mode: f.mode,
-      x: f.x,
-      y: f.y,
-      z: f.z,
-      ground: this.world.heightAt(f.x, f.z),
-      rest: f.rest,
-      ang: f.ang,
-    }));
-  }
 }
 
 export function knockDist(k: Knockable, x: number, z: number): number {

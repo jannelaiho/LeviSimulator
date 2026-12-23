@@ -902,7 +902,7 @@ export class SeasonWx {
     }
     this.prevWallSec = ws;
     this.prevNow = now;
-    this.fw.update(paused ? 0 : dt, camera, viewportH);
+    this.fw.update(paused ? 0 : dt, camera, viewportH, !indoors);
     this.fw.group.visible = !indoors;
     this.t.fwMs += (performance.now() - t0 - this.t.fwMs) * 0.05;
   }
@@ -1065,12 +1065,6 @@ export class SeasonWx {
       fwMs: +this.t.fwMs.toFixed(3),
       fxMs: +this.t.fxMs.toFixed(3),
     };
-  }
-  get burstLog() {
-    return this.fw.log;
-  }
-  get launchSites() {
-    return this.sites;
   }
   get standAt() {
     return this.standPos;

@@ -33,12 +33,13 @@
  *                                            near my last state; PARK_RATE/s). Sent on change, <= 10/s per car
  *   ["m", op, …]                             a thing dropped for others / picked up (src/drops/proto.ts; only with FX_DROPS)
  *   ["l", entry, …]                          village NPCs I own right now (validNpcEntries; only with FX_NPCS)
+ *   ["w", ["s", …], ["l", …]]                both of one frame, handled one after the other (only with FX_PAIR)
  * Server -> client
  *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes); sent before or after the hello
  *   ["j", id, nick, look]                    player joined
  *   ["l", id]                                player left
- *   ["S", serverMs, [[id, ageMs, ...WireState], ...]]   state batch (~10 Hz, only changed players)
+ *   ["S", serverMs, [[id, ageMs, ...WireState], ...]]   state batch (only changed players; ~10 Hz, in a small room one for each state as it arrives)
  *   ["c", id, nick, text, ts]                chat line (also echoed to the sender)
  *   ["n", id, nick]                          player renamed
  *   ["O", id, look]                          a player changed outfit (not echoed; old clients ignore it)
@@ -199,6 +200,8 @@ export const FX_INVITE_EXCEPT = 16384;
 export const FX_BEND = 32768;
 /** the server takes the pose id after a state (POSE_FIRST); an older one strikes the whole state, so a client sends the id only after the server announced this bit */
 export const FX_POSES = 65536;
+/** the server takes a state and the NPC poses of the same frame in one message (PAIR); an older one strikes it, so a client joins them only after the server announced this bit */
+export const FX_PAIR = 131072;
 export const SERVER_FX =
   FX_LOOT |
   FX_DROPS |
@@ -216,7 +219,8 @@ export const SERVER_FX =
   FX_AUDIENCE |
   FX_INVITE_EXCEPT |
   FX_BEND |
-  FX_POSES;
+  FX_POSES |
+  FX_PAIR;
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;
@@ -581,16 +585,19 @@ export const wireToYaw = (q: number): number => (q / 4096) * Math.PI * 2;
  *                                            except (only with FX_INVITE_EXCEPT, to = 0) = ids of players it is not for.
  *                                            One per INVITE_MIN_MS; room-wide one per INVITE_ALL_MS; same invitee one per INVITE_PAIR_MS.
  *   ["y", inviterId, ok]                     answer an invite (1 = on my way, 0 = no thanks), once, within INVITE_TTL_MS
- *   ["u", act]                               withdraw my open invites for act (slots filled / activity over); <= 1 per s
+ *   ["u", act]                               withdraw my open invites for act (slots filled / activity over)
  * Server -> client (old clients ignore unknown tags, so PROTO stays 1)
- *   ["V", fromId, nick, act, x, z, interior, label, need]   relayed invite (not echoed to the sender)
- *   ["Y", fromId, nick, ok]                  (to the inviter only) the invitee's answer
+ *   ["V", fromId, nick, act, x, z, interior, label, need]   relayed invite (not echoed to the sender);
+ *                                            again to a player back from a lost connection, within INVITE_SHOWN_MS
+ *   ["Y", fromId, nick, ok]                  (to the inviter only) the invitee's answer; again when the inviter's connection is
+ *                                            replaced, within INVITE_PAIR_MS of the invitation
  *   ["U", fromId, act]                       (to players holding an invite from fromId) that invite is withdrawn
  */
 export const INVITE_MIN_MS = 8_000;
 export const INVITE_ALL_MS = 45_000;
 export const INVITE_PAIR_MS = 30_000;
 export const INVITE_TTL_MS = 90_000;
+export const INVITE_SHOWN_MS = 30_000;
 export const INVITE_LABEL_MAX = 40;
 export const INVITE_RANGE_CM = 300_000;
 
@@ -980,6 +987,8 @@ export const SKI_PUPIL = 1 << 26;
 export const NPC_ENTRIES = 4;
 export const NPC_ENTRIES_MAX = 16;
 export const NPC_MSG_MAX = 2560;
+export const PAIR = "w";
+export const PAIR_MSG_MAX = NPC_MSG_MAX + MAX_MSG_BYTES;
 export const NPC_LOOK_LEN = 18;
 export const NPC_RATE = 6;
 export const NPC_RANGE_CM = 15_000;

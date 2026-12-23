@@ -6,7 +6,7 @@ import type { Ped } from "./pedestrians";
 import type { RoadNet } from "./roads";
 import type { TrafficCar } from "./vehicles";
 import type { BlendPose, Pose } from "./rig";
-import { HIP_H, newPose, NUMERIC_POSE_KEYS, SHIN, THIGH } from "./rig";
+import { newPose, NUMERIC_POSE_KEYS } from "./rig";
 import { idlePose } from "./anim";
 import { angDiff, clamp, hash01, type Rng } from "./rng";
 import { slideMove, type Walls } from "./walls";
@@ -20,7 +20,7 @@ import { benchLegs, benchPose } from "../player/sit";
 import { weather } from "../render/weather";
 import { quality } from "../render/quality";
 
-import { keyHash, kindOf, visitId, visitsFor, WIN, type SeatKind, type SitAct, type Visit, type WxSample } from "./sitSchedule";
+import { keyHash, visitId, visitsFor, WIN, type SeatKind, type SitAct, type Visit, type WxSample } from "./sitSchedule";
 import { spawnHidden, unseen } from "./common";
 import { smooth01 } from "../math.ts";
 export type { SeatKind, SitAct } from "./sitSchedule";
@@ -52,7 +52,7 @@ export interface SitState {
   td: number;
   then: "" | "board" | "missed";
   bus: TrafficCar | null;
-  visit: Visit | null;
+  visit: Visit;
 }
 
 const SIDE_LINES = [
@@ -107,19 +107,6 @@ function mixPose(a: Pose, b: Pose, k: number): void {
   }
 }
 
-interface Cand {
-  key: string;
-  slots: string[];
-  x: number[];
-  z: number[];
-  yaw: number;
-  h: number[];
-  y: number;
-  kind: SeatKind;
-  kid: number;
-  w: number;
-}
-
 const V = new THREE.Vector3();
 const tmp4 = [0, 0, 0, 0];
 const SCHED_R = 150;
@@ -129,14 +116,13 @@ export class Sitters {
   readonly list: Ped[] = [];
   enabled = true;
   busNear: ((x: number, z: number, r: number) => TrafficCar | null) | null = null;
-  readonly stats = { chose: 0, sat: 0, stood: 0, gaveUp: 0, tipped: 0, annoyed: 0, bumped: 0, boarded: 0, missed: 0, interrupted: 0, smallTalk: 0 };
+  readonly stats = { sat: 0, stood: 0, gaveUp: 0, tipped: 0, annoyed: 0, bumped: 0, boarded: 0, missed: 0, interrupted: 0, smallTalk: 0 };
   private chairs: { key: string; x: number; z: number; yaw: number }[] | null = null;
   private near: SeatSpot[] = [];
   private pl: { x: number; z: number; key: string | null }[] = [];
   private plN = 0;
   private plT = -1;
   private sitPose = newPose();
-  private legsPose = newPose();
   private lifts: [number, number][] | null = null;
   private sw: Pick<import("../sim/types").SimWorld, "collide" | "collideThin" | "heightAt">;
   clock: (() => number) | null = null;
@@ -206,192 +192,6 @@ export class Sitters {
     return !this.playerAt(c, x, z);
   }
 
-  private stormy(): boolean {
-    const s = weather.snow,
-      wind = Math.hypot(weather.windX, weather.windZ);
-    const w = weather as { wxKind?: string | null; wxK?: number };
-    if (w.wxKind === "blizzard" && (w.wxK ?? 1) > 0.4) return true;
-    return (s > 0.7 && wind > 5) || s > 0.85;
-  }
-
-  consider(p: Ped, c: Ctx, partner: Ped | null, force = false): boolean {
-    if (!force) return false;
-    if (!this.enabled || p.st || p.fight || p.carry || p.sled || p.conga || p.guide || p.talkT > 0 || p.mode !== 0) return false;
-    if (partner && (!partner.active || partner.fight || partner.st || partner.carry || partner.sled || partner.leader !== p)) return false;
-    if (!force && this.list.length >= this.cap(c)) return false;
-    if (!force && Math.abs(p.x - c.px) > 160 && Math.abs(p.z - c.pz) > 160) return false;
-    const fx = -Math.sin(p.yaw),
-      fz = -Math.cos(p.yaw);
-    const need = partner ? 2 : 1;
-    let best: Cand | null = null,
-      sum = 0;
-    const R = force ? 25 : 12;
-    const look = (key: string, kind: SeatKind, xs: number[], zs: number[], slots: string[], yaw: number, hs: number[], y: number, kid: number) => {
-      const a = 1;
-      const mx = xs.reduce((q, v) => q + v, 0) / xs.length,
-        mz = zs.reduce((q, v) => q + v, 0) / zs.length;
-      const dx = mx - p.x,
-        dz = mz - p.z,
-        d = Math.hypot(dx, dz);
-      if (d > R || (!force && dx * fx + dz * fz < -2)) return;
-      let pick: number[] | null = null;
-      const free = xs.map((x, i) => sittable(hs[i]) && this.slotFree(c, slots[i], x, zs[i], null));
-      if (need === 1) {
-        const f: number[] = [];
-        free.forEach((ok, i) => ok && f.push(i));
-        if (f.length) pick = [f[Math.floor(this.rng.next() * f.length)]];
-      } else for (let i = 0; i + 1 < free.length && !pick; i++) if (free[i] && free[i + 1]) pick = [i, i + 1];
-      if (!pick) return;
-      const w = a * (1.2 - d / R);
-      sum += w;
-      if (this.rng.next() * sum < w)
-        best = {
-          key,
-          slots: pick.map((i) => slots[i]),
-          x: pick.map((i) => xs[i]),
-          z: pick.map((i) => zs[i]),
-          yaw,
-          h: pick.map((i) => hs[i]),
-          y,
-          kind,
-          kid,
-          w: a,
-        };
-    };
-    for (const st of seatsNear(p.x, p.z, R, this.near)) {
-      const n = slotsOf(st);
-      const xs: number[] = [],
-        zs: number[] = [],
-        hs: number[] = [],
-        ks: string[] = [];
-      for (let i = 0; i < n; i++) {
-        const q = slotAt(st, i);
-        xs.push(q.x);
-        zs.push(q.z);
-        hs.push(slotHeight(st, this.world.heightAt(q.x, q.z)));
-        ks.push(slotKeyOf(st, i));
-      }
-      look(st.key, kindOf(st.key), xs, zs, ks, st.yaw, hs, st.y, st.kid ?? -1);
-    }
-    this.chairs ??= crimeSpots(this.world)
-      .weapons.filter((w) => w.w === "chair")
-      .map((w) => ({ key: w.key, x: w.x + Math.sin(w.yaw) * 0.03, z: w.z + Math.cos(w.yaw) * 0.03, yaw: w.yaw }));
-    if (!partner)
-      for (const ch of this.chairs) {
-        if (Math.abs(ch.x - p.x) > R || Math.abs(ch.z - p.z) > R || seatUse.gone?.(ch.key)) continue;
-        look(ch.key, "chair", [ch.x], [ch.z], [ch.key], ch.yaw, [0.47], this.world.heightAt(ch.x, ch.z), -1);
-      }
-    const b = best as Cand | null;
-    if (!b) return false;
-    if (!force && !this.rng.chance(clamp(0.24 * b.w, 0, 0.5))) return false;
-    if (!this.start(p, c, b, 0, partner)) return false;
-    if (partner && !this.start(partner, c, b, 1, p)) {
-      this.giveUp(p, c, false);
-      return false;
-    }
-    this.stats.chose++;
-    return true;
-  }
-
-  private start(p: Ped, c: Ctx, b: Cand, i: number, partner: Ped | null): boolean {
-    const hx = b.x[i],
-      hz = b.z[i];
-    standSpot(hx, hz, b.yaw, this.sw, V);
-    const ax = V.x,
-      az = V.z;
-    if (Math.abs(this.world.heightAt(ax, az) - this.world.heightAt(p.x, p.z)) > 1.5) return false;
-    for (let k = 1; k <= 3; k++) {
-      const u = k / 4;
-      if (this.walls.blocked(p.x + (ax - p.x) * u, p.z + (az - p.z) * u, 0.25) >= 0) return false;
-    }
-    if (!claimSlot(b.slots[i], p, false)) return false;
-    const act = this.actFor(p, c, b.kind, !!partner);
-    const st: SitState = {
-      slot: b.slots[i],
-      seat: b.key,
-      kind: b.kind,
-      kid: b.kid,
-      hx,
-      hz,
-      hy: this.world.heightAt(hx, hz),
-      yaw: b.yaw,
-      h: b.h[i],
-      ax,
-      az,
-      phase: 0,
-      t: 0,
-      dur: this.durFor(act, b.kind),
-      act,
-      partner,
-      lead: i === 0,
-      chkT: this.rng.range(0, 0.5),
-      said: false,
-      look: this.lookYaw(hx, hz, b.yaw),
-      sx: 0,
-      sz: 0,
-      syaw: 0,
-      td: 1,
-      then: "",
-      bus: null,
-      visit: null,
-    };
-    if (act === "watch" && Number.isNaN(st.look)) st.act = "rest";
-    p.st = st;
-    this.list.push(p);
-    return true;
-  }
-
-  private actFor(p: Ped, c: Ctx, kind: SeatKind, pair: boolean): SitAct {
-    const h = ((c.hour % 24) + 24) % 24,
-      r = this.rng.next();
-    if (kind === "swing") return "swing";
-    if (kind === "tub") return pair ? "talk" : r < 0.75 ? "rest" : "drink";
-    if ((p.drunk ?? 0) > 0.5 && (h >= 22 || h < 6.5) && r < 0.6) return "slump";
-    if (pair) return "talk";
-    if (kind === "bus") return "wait";
-    if (kind === "chair") return r < 0.6 ? "drink" : r < 0.85 ? "phone" : "rest";
-    const lunch = h >= 11 && h < 14,
-      fika = h >= 14.5 && h < 17.5;
-    if (kind === "picnic") return lunch ? (r < 0.75 ? "snack" : "phone") : r < 0.5 ? "rest" : "phone";
-    if (r < 0.3) return "rest";
-    if (r < 0.5) return "phone";
-    if (r < 0.72) return "watch";
-    return lunch || fika ? "snack" : "rest";
-  }
-  private durFor(act: SitAct, kind: SeatKind): number {
-    const r = this.rng;
-    let d: number;
-    switch (act) {
-      case "rest":
-        d = r.range(15, 55);
-        break;
-      case "phone":
-        d = r.range(25, 80);
-        break;
-      case "snack":
-        d = r.range(50, 140);
-        break;
-      case "drink":
-        d = r.range(80, 220);
-        break;
-      case "watch":
-        d = r.range(35, 110);
-        break;
-      case "talk":
-        d = r.range(50, 160);
-        break;
-      case "slump":
-        d = r.range(90, 260);
-        break;
-      case "wait":
-        d = r.range(90, 240);
-        break;
-      default:
-        d = r.range(20, 60);
-    }
-    if (kind === "log") d *= 1.3;
-    return this.stormy() && act !== "slump" && kind !== "tub" ? Math.min(d * 0.25, 20) : d;
-  }
   private lookYaw(x: number, z: number, yaw: number): number {
     this.lifts ??= this.world.features.lifts.map((l) => l.points[0] as [number, number]).filter((q) => !!q);
     let best = NaN,
@@ -472,9 +272,8 @@ export class Sitters {
     const v = st.visit;
     // somebody (a player) took it, or it is gone (chair picked up, bench knocked over): never mind
     const gone = (st.kind === "chair" && seatUse.gone?.(st.slot)) || (st.kid >= 0 && propsRegistry.current?.knockedDown(st.kid));
-    const late = v ? (this.nowW > v.start + 25 && st.t > 25) || this.nowW >= v.end - 2 : st.t > 25;
+    const late = (this.nowW > v.start + 25 && st.t > 25) || this.nowW >= v.end - 2;
     if (
-      v &&
       late &&
       !gone &&
       this.nowW < v.end - 2 &&
@@ -494,24 +293,22 @@ export class Sitters {
       this.sched.seatedLate++;
       return;
     }
-    if (gone || !this.slotFree(c, st.slot, st.hx, st.hz, p) || late || (!v && st.partner && !st.partner.st)) {
+    if (gone || !this.slotFree(c, st.slot, st.hx, st.hz, p) || late) {
       if (!gone && !late && Math.hypot(p.x - c.px, p.z - c.pz) < 10 && this.rng.chance(0.4)) this.say(c, p, this.rng.pick(SLOT_TAKEN));
-      if (v) {
-        this.done(v);
-        if (gone) this.sched.lostGone++;
-        else if (late) {
-          this.sched.lostLate++;
-          if (this.lostLog.length < 30)
-            this.lostLog.push({
-              id: visitId(v.seat, v.slot, v.k),
-              left: Math.hypot(st.ax - p.x, st.az - p.z),
-              walked: st.t,
-              held: st.td,
-              late: this.nowW - v.start,
-            });
-        } else this.sched.lostTaken++;
-      }
-      this.giveUp(p, c, !v);
+      this.done(v);
+      if (gone) this.sched.lostGone++;
+      else if (late) {
+        this.sched.lostLate++;
+        if (this.lostLog.length < 30)
+          this.lostLog.push({
+            id: visitId(v.seat, v.slot, v.k),
+            left: Math.hypot(st.ax - p.x, st.az - p.z),
+            walked: st.t,
+            held: st.td,
+            late: this.nowW - v.start,
+          });
+      } else this.sched.lostTaken++;
+      this.giveUp(p, c, false);
       return;
     }
     if (p.talkT > 0) {
@@ -527,7 +324,7 @@ export class Sitters {
         this.giveUp(p, c, true);
         return;
       }
-      if (v && this.nowW < v.start - 0.05) {
+      if (this.nowW < v.start - 0.05) {
         p.moving = 0;
         p.yaw += angDiff(p.yaw, st.yaw) * Math.min(1, dt * 3);
         return;
@@ -541,12 +338,12 @@ export class Sitters {
       p.moving = 0;
       return;
     }
-    const spd = v ? clamp(d / Math.max(0.5, v.start - 2.5 - this.nowW), 0.7, 2.4) : p.speed * 0.9;
+    const spd = clamp(d / Math.max(0.5, v.start - 2.5 - this.nowW), 0.7, 2.4);
     const step = Math.min(d, spd * dt);
     const x0 = p.x,
       z0 = p.z;
     slideMove(this.walls, p, (dx / d) * step, (dz / d) * step, 0.3, null, dt);
-    if (d > 1.2 && !(v && st.td > 1)) {
+    if (d > 1.2 && st.td <= 1) {
       V.set(p.x, 0, p.z);
       if (this.world.collide(V, 0.3)) {
         p.x = V.x;
@@ -557,7 +354,7 @@ export class Sitters {
     const m = Math.hypot(p.x - x0, p.z - z0);
     p.moving = dt > 0 ? m / dt : 0;
     if (m > 0.002) p.yaw += angDiff(p.yaw, Math.atan2(-(p.x - x0), -(p.z - z0))) * Math.min(1, dt * 8);
-    if (v) st.td = m < step * 0.3 ? st.td + dt : Math.max(0, st.td - dt * 0.5);
+    st.td = m < step * 0.3 ? st.td + dt : Math.max(0, st.td - dt * 0.5);
   }
 
   private seated(p: Ped, st: SitState, c: Ctx): void {
@@ -582,7 +379,7 @@ export class Sitters {
       // a player sat down on this very slot (a remote one: it never saw this NPC; peds are per client)
       if (this.playerAt(c, st.hx, st.hz)) {
         this.stats.bumped++;
-        if (st.visit) this.done(st.visit);
+        this.done(st.visit);
         if (Math.hypot(p.x - c.px, p.z - c.pz) < 14) this.say(c, p, this.rng.pick(MY_SEAT));
         this.getUp(p, st, 0.7);
         return;
@@ -610,7 +407,7 @@ export class Sitters {
           if (coming) {
             st.then = Math.abs(b.v) < 0.5 ? "board" : "missed";
             st.bus = b;
-            if (st.visit) this.report(st.visit, 4);
+            this.report(st.visit, 4);
             this.getUp(p, st, 0.9);
             return;
           }
@@ -618,21 +415,9 @@ export class Sitters {
       }
     }
     const v = st.visit;
-    if (v) {
-      if (this.nowW >= v.end || this.nowW < v.start - 90 || st.dur < 0) {
-        this.done(v);
-        this.getUp(p, st, 1.0);
-      }
-      return;
-    }
-    if (st.partner && !st.lead) {
-      if (!st.partner.st || st.partner.st.phase === 3 || !st.partner.active) this.getUp(p, st, 1.1 + this.rng.range(0, 0.4));
-      return;
-    }
-    if (st.t >= st.dur) {
+    if (this.nowW >= v.end || this.nowW < v.start - 90) {
+      this.done(v);
       this.getUp(p, st, 1.0);
-      const q = st.partner;
-      if (q?.st && q.st.phase === 2) this.getUp(q, q.st, 1.2);
     }
   }
 
@@ -648,7 +433,7 @@ export class Sitters {
 
   private finish(p: Ped, c: Ctx): void {
     const st = p.st!;
-    if (st.visit) this.done(st.visit);
+    this.done(st.visit);
     this.release(p);
     p.r = 0.35;
     this.stats.stood++;
@@ -714,7 +499,7 @@ export class Sitters {
     this.stats.interrupted++;
     const seated = st.phase >= 1;
     const mode = p.fight?.mode;
-    if (st.visit) this.report(st.visit, mode === "air" || mode === "down" ? 2 : 1);
+    this.report(st.visit, mode === "air" || mode === "down" ? 2 : 1);
     this.release(p);
     if (seated && mode !== "air" && mode !== "down") this.standNow(p, st, 0);
     else {
@@ -728,10 +513,8 @@ export class Sitters {
   }
 
   standNow(p: Ped, st: SitState, reason = 1): void {
-    if (st.visit) {
-      if (reason > 0) this.report(st.visit, reason);
-      else this.done(st.visit);
-    }
+    if (reason > 0) this.report(st.visit, reason);
+    else this.done(st.visit);
     this.release(p);
     const seated = st.phase >= 1;
     if (seated) {
@@ -749,7 +532,7 @@ export class Sitters {
 
   private tip(p: Ped, c: Ctx): void {
     const st = p.st!;
-    if (st.visit) this.report(st.visit, 2);
+    this.report(st.visit, 2);
     this.release(p);
     p.st = null;
     p.r = 0.35;
@@ -841,13 +624,13 @@ export class Sitters {
       if (!Number.isFinite(h) || !Number.isFinite(slot)) continue;
       const id = `${h}|${slot}|${km}`;
       this.sched.received++;
-      const sitter = this.list.find((p) => p.st?.visit && this.cid(p.st.visit) === id);
+      const sitter = this.list.find((p) => p.st && this.cid(p.st.visit) === id);
       if (sitter && away(sitter.x, sitter.z)) continue;
       this.cancelled.set(id, Number.isFinite(this.nowW) ? Math.floor(this.nowW / WIN) : km);
       for (const p of this.list) {
         const st = p.st,
           v = st?.visit;
-        if (!st || !v || this.cid(v) !== id) continue;
+        if (!v || this.cid(v) !== id) continue;
         if (st.phase === 0) {
           this.done(v);
           if (c) this.giveUp(p, c, false);
@@ -1059,28 +842,6 @@ export class Sitters {
     return null;
   }
 
-  visitsNear(x: number, z: number, r = 60, t = this.nowW): (Visit & { id: string; shown: number })[] {
-    const out: (Visit & { id: string; shown: number })[] = [];
-    if (!Number.isFinite(t)) return out;
-    const k = Math.floor(t / WIN);
-    const wx = (t: number) => this.wxAt?.(t) ?? this.liveWx();
-    const add = (key: string, n: number) => {
-      for (const v of visitsFor(key, n, k, wx)) {
-        const id = visitId(v.seat, v.slot, v.k);
-        out.push({ ...v, id, shown: this.vst.get(id)?.s ?? 0 });
-      }
-    };
-    for (const st of seatsNear(x, z, r, [])) add(st.key, slotsOf(st));
-    this.chairs ??= crimeSpots(this.world)
-      .weapons.filter((w) => w.w === "chair")
-      .map((w) => ({ key: w.key, x: w.x + Math.sin(w.yaw) * 0.03, z: w.z + Math.cos(w.yaw) * 0.03, yaw: w.yaw }));
-    for (const ch of this.chairs) if (Math.hypot(ch.x - x, ch.z - z) < r) add(ch.key, 1);
-    return out;
-  }
-  schedInfo(): { now: number; k: number; cancelled: number; memo: number } & Sitters["sched"] {
-    return { ...this.sched, now: this.nowW, k: Math.floor(this.nowW / WIN), cancelled: this.cancelled.size, memo: this.memo.size };
-  }
-
   pose(p: Ped, out: Pose, c: Ctx, lod: number): void {
     const st = p.st!;
     if (st.phase === 2) {
@@ -1112,7 +873,7 @@ export class Sitters {
   }
 
   private seatedPose(p: Ped, st: SitState, o: Pose, c: Ctx, lod: number): void {
-    const t = st.visit && Number.isFinite(this.nowW) ? this.nowW - st.visit.start : c.time,
+    const t = Number.isFinite(this.nowW) ? this.nowW - st.visit.start : c.time,
       s = p.seed;
     benchPose(o, t, s, st.h, p.look.scale);
     benchLegs(o, st.h, p.look.scale, 0.5 + 0.5 * hold(t, s, 9, 1), 0.5 + 0.5 * hold(t, s, 11, 2));
@@ -1308,119 +1069,11 @@ export class Sitters {
     o.torsoYaw = rel * 0.3;
     o.headPitch = -0.05;
   }
-
-  seatedLegs(): { slot: string; x: number; z: number; ground: number; h: number; scale: number; hipY: number; soleY: number }[] {
-    const c = this.lastC;
-    const out: { slot: string; x: number; z: number; ground: number; h: number; scale: number; hipY: number; soleY: number }[] = [];
-    if (!c) return out;
-    const o = this.legsPose;
-    for (const p of this.list) {
-      const st = p.st;
-      if (!st || st.phase !== 2) continue;
-      this.seatedPose(p, st, o, c, 0);
-      const sc = p.look.scale;
-      const hip = HIP_H - o.crouch;
-      const ankle = (a: number, k: number) => hip - THIGH * Math.cos(a) - SHIN * Math.cos(a - k);
-      const sole = Math.min(ankle(o.hipL, o.kneeL), ankle(o.hipR, o.kneeR)) - (HIP_H - THIGH - SHIN);
-      out.push({ slot: st.slot, x: p.x, z: p.z, ground: this.world.heightAt(p.x, p.z), h: st.h, scale: sc, hipY: p.y + hip * sc, soleY: p.y + sole * sc });
-    }
-    return out;
-  }
-
-  goNear(c: Ctx, peds: Ped[], n: number, r = 40): number {
-    let k = 0;
-    for (const p of peds) {
-      if (k >= n) break;
-      if (!p.active || p.leader || p.st || Math.hypot(p.x - c.px, p.z - c.pz) > r) continue;
-      if (p.friends && p.friends.length > 1) continue;
-      if (this.consider(p, c, null, true)) k++;
-    }
-    return k;
-  }
-  plant(
-    c: Ctx,
-    p: Ped,
-    seat: SeatSpot | { key: string; x: number; z: number; yaw: number; h?: number },
-    i = -1,
-    act: SitAct = "rest",
-    dur = 600,
-  ): string | null {
-    const isSeat = "w" in seat;
-    const n = isSeat ? slotsOf(seat as SeatSpot) : 1;
-    for (let k = 0; k < n; k++) {
-      if (i >= 0 && k !== i) continue;
-      const q = isSeat ? slotAt(seat as SeatSpot, k) : { x: seat.x, z: seat.z };
-      const key = isSeat ? slotKeyOf(seat as SeatSpot, k) : seat.key;
-      const hy = this.world.heightAt(q.x, q.z);
-      const seatH = isSeat ? slotHeight(seat as SeatSpot, hy) : (seat.h ?? 0.47);
-      if (!sittable(seatH) || !this.slotFree(c, key, q.x, q.z, null)) continue;
-      if (p.st) this.forget(p);
-      if (p.friends) {
-        const j = p.friends.indexOf(p);
-        if (j >= 0) p.friends.splice(j, 1);
-        p.friends = null;
-      }
-      p.leader = null;
-      claimSlot(key, p, true);
-      standSpot(q.x, q.z, seat.yaw, this.sw, V);
-      p.st = {
-        slot: key,
-        seat: seat.key,
-        kind: kindOf(seat.key),
-        kid: (seat as SeatSpot).kid ?? -1,
-        hx: q.x,
-        hz: q.z,
-        hy,
-        yaw: seat.yaw,
-        h: seatH,
-        ax: V.x,
-        az: V.z,
-        phase: 2,
-        t: 0,
-        dur,
-        act,
-        partner: null,
-        lead: true,
-        chkT: 0.5,
-        said: false,
-        look: this.lookYaw(q.x, q.z, seat.yaw),
-        sx: 0,
-        sz: 0,
-        syaw: 0,
-        td: 1,
-        then: "",
-        bus: null,
-        visit: null,
-      };
-      if (act === "watch" && Number.isNaN(p.st.look)) p.st.act = "rest";
-      p.x = q.x;
-      p.z = q.z;
-      p.y = hy;
-      p.yaw = seat.yaw;
-      p.r = 0.22;
-      p.mode = 0;
-      p.fight = null;
-      this.list.push(p);
-      return key;
-    }
-    return null;
-  }
-  upAll(seat?: string): number {
-    let n = 0;
-    for (const p of this.list)
-      if (p.st && p.st.phase === 2 && (!seat || p.st.seat === seat)) {
-        p.st.t = p.st.dur;
-        if (p.st.visit) p.st.dur = -1;
-        if (p.st.partner) p.st.partner = null;
-        n++;
-      }
-    return n;
-  }
   clear(): void {
     for (const p of [...this.list])
       if (p.st) {
         const st = p.st;
-        if (st.visit) this.done(st.visit);
+        this.done(st.visit);
         this.release(p);
         if (st.phase >= 1) {
           p.x = st.ax;
@@ -1443,7 +1096,7 @@ export class Sitters {
     z: number;
     role: string | null;
     fight: string | null;
-    id: string | null;
+    id: string;
     seed: number;
     vseed: number;
     start: number;
@@ -1465,13 +1118,13 @@ export class Sitters {
         z: p.z,
         role: p.role,
         fight: p.fight?.mode ?? null,
-        id: v ? visitId(v.seat, v.slot, v.k) : null,
+        id: visitId(v.seat, v.slot, v.k),
         seed: p.seed,
-        vseed: v?.seed ?? -1,
-        start: v?.start ?? NaN,
-        end: v?.end ?? NaN,
-        mate: v?.mate ?? -1,
-        sinceStart: v ? this.nowW - v.start : NaN,
+        vseed: v.seed,
+        start: v.start,
+        end: v.end,
+        mate: v.mate,
+        sinceStart: this.nowW - v.start,
       };
     });
   }

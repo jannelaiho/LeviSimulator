@@ -50,3 +50,19 @@ export function distToPolyline(pts: Pt[], x: number, z: number): number {
   }
   return best;
 }
+
+export function boxOf(pts: Pt[], pad: number): [number, number, number, number] {
+  let x0 = Infinity,
+    x1 = -Infinity,
+    z0 = Infinity,
+    z1 = -Infinity;
+  for (const [x, z] of pts) {
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    z0 = Math.min(z0, z);
+    z1 = Math.max(z1, z);
+  }
+  return [x0 - pad, x1 + pad, z0 - pad, z1 + pad];
+}
+
+export const inBox = (b: readonly number[], x: number, z: number) => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3];

@@ -494,9 +494,6 @@ export class Vehicles {
   private posed: Vehicle | null = null;
   private policeLeaving = false;
   policeExternal = false;
-  get policeChasing(): boolean {
-    return !!this.police && !this.policeLeaving;
-  }
   private sirenT = 0;
   onArrest: (() => void) | null = null;
   onHonk: ((x: number, y: number, z: number, text: string) => void) | null = null;

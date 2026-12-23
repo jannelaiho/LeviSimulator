@@ -1,5 +1,6 @@
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality";
 import { alpineModel, loadAlpine } from "../world/alpine";
 import { box as roundBox } from "../world/mesh";
@@ -39,8 +40,6 @@ const MAT = {
   seat: new THREE.MeshLambertMaterial({ color: 0x2a2a2e }),
   head: new THREE.MeshBasicMaterial({ color: 0xfff1cc, toneMapped: false }),
   yellow: new THREE.MeshLambertMaterial({ color: 0xffd21a, emissive: 0x7a5a00 }),
-  blueBand: new THREE.MeshLambertMaterial({ color: 0x1d3f9e }),
-  yellowBand: new THREE.MeshLambertMaterial({ color: 0xf2c200 }),
   orange: new THREE.MeshLambertMaterial({ color: 0xe8701a }),
   screenSnow: new THREE.MeshLambertMaterial({ color: 0xeef3fa }),
 };
@@ -100,7 +99,12 @@ export interface VehicleModel {
   bury: THREE.Mesh | null;
   buryOf: { kind: ShapeKind; color: string; propId: number } | null;
   parts: THREE.Mesh[];
-  whole: THREE.Mesh[] | null;
+  detail: ModelDetail;
+  /** the parts that `joined` stands for */
+  loose: { mesh: THREE.Mesh; mat: BuiltMesh["mat"] | "plate" }[];
+  joined: THREE.Mesh[];
+  joinedLamps: THREE.Mesh | null;
+  whole: THREE.Mesh[];
   doors: DoorSet | null;
 }
 
@@ -190,6 +194,8 @@ function buildShape(shape: VShape) {
 }
 
 const isBodywork = (b: BuiltMesh): boolean => b.mat === "paint" || b.mat === "matte" || b.mat === "shiny" || b.mat === "glass";
+// glass stays apart: its panes are sorted by their distance, and joined ones show through each other in another order
+const isJoined = (b: BuiltMesh): boolean => !b.pivot && b.mat !== "glass" && (isBodywork(b) || b.mat === "light");
 
 const wholeCache = new Map<VShape, { paint: THREE.BufferGeometry | null; rest: THREE.BufferGeometry | null }>();
 function wholeShape(shape: VShape) {
@@ -210,20 +216,71 @@ function wholeShape(shape: VShape) {
   return out;
 }
 
-/** Far away the bodywork, glass and wheels are drawn as two meshes that do not steer, spin or dent. */
-export function setModelWhole(m: VehicleModel, on: boolean): void {
-  if (!m.shape || on === !!m.whole?.[0]?.visible) return;
-  if (!m.whole) {
-    const { paint, rest } = wholeShape(m.shape);
-    m.whole = [];
-    if (paint) m.whole.push(new THREE.Mesh(paint, m.paint));
-    if (rest) m.whole.push(new THREE.Mesh(rest, KIT_MAT));
-    // the sweep that sets these for new meshes comes up to half a second later
-    for (const o of m.whole) o.castShadow = o.receiveShadow = m.parts.some((p) => p.castShadow);
-    if (m.whole.length) m.body.add(...m.whole);
+/** The pieces of the body that share a material, joined: they look the same and are one draw call each. */
+const joinedCache = new Map<VShape, { mat: BuiltMesh["mat"] | "plate"; geo: THREE.BufferGeometry; pos: THREE.Vector3 }[]>();
+function joinedShape(shape: VShape) {
+  const hit = joinedCache.get(shape);
+  if (hit) return hit;
+  const byMat = new Map<BuiltMesh["mat"] | "plate", VPart[]>();
+  const add = (mat: BuiltMesh["mat"] | "plate", geo: THREE.BufferGeometry) => byMat.set(mat, [...(byMat.get(mat) ?? []), { geo, role: "black" }]);
+  for (const b of buildShape(shape).meshes) if (isJoined(b)) add(b.mat, b.geo.clone().translate(b.pos.x, b.pos.y, b.pos.z));
+  for (const p of shape.plates) {
+    const geo = plateGeo.clone();
+    if (p.face < 0) geo.rotateY(Math.PI);
+    add("plate", geo.translate(p.x, p.y, p.z));
   }
-  for (const o of m.whole) o.visible = on;
-  for (const o of m.parts) o.visible = !on;
+  const out = [...byMat].map(([mat, parts]) => {
+    const geo = parts.length === 1 ? parts[0].geo.clone() : mat === "plate" ? mergeGeometries(parts.map((p) => p.geo)) : mergeParts(parts)!;
+    for (const p of parts) p.geo.dispose();
+    geo.computeBoundingBox();
+    const pos = geo.boundingBox!.getCenter(new THREE.Vector3());
+    geo.translate(-pos.x, -pos.y, -pos.z);
+    geo.userData.shared = true;
+    return { mat, geo, pos };
+  });
+  joinedCache.set(shape, out);
+  return out;
+}
+
+/** `joined`: undamaged and shut. `whole`: far away, two meshes that do not steer, spin or dent. */
+export type ModelDetail = "parts" | "joined" | "whole";
+
+function addJoined(m: VehicleModel, shape: VShape): void {
+  for (const { mat, geo, pos } of joinedShape(shape)) {
+    const from = m.loose.filter((l) => l.mat === mat).map((l) => l.mesh);
+    const mesh = new THREE.Mesh(geo, from[0].material);
+    mesh.position.copy(pos);
+    // the sweep that sets these for new meshes comes up to half a second later
+    mesh.castShadow = from.some((p) => p.castShadow);
+    mesh.receiveShadow = from.some((p) => p.receiveShadow);
+    mesh.userData.standsFor = from;
+    if (mat === "light") m.joinedLamps = mesh;
+    else m.joined.push(mesh);
+    m.body.add(mesh);
+  }
+}
+
+function addWhole(m: VehicleModel, shape: VShape): void {
+  const { paint, rest } = wholeShape(shape);
+  if (paint) m.whole.push(new THREE.Mesh(paint, m.paint));
+  if (rest) m.whole.push(new THREE.Mesh(rest, KIT_MAT));
+  for (const o of m.whole) {
+    o.castShadow = o.receiveShadow = m.parts.some((p) => p.castShadow);
+    o.userData.standsFor = m.parts;
+    m.body.add(o);
+  }
+}
+
+export function setModelDetail(m: VehicleModel, detail: ModelDetail): void {
+  if (!m.shape || detail === m.detail) return;
+  if (detail !== "parts" && !m.joinedLamps && !m.joined.length) addJoined(m, m.shape);
+  if (detail === "whole" && !m.whole.length) addWhole(m, m.shape);
+  m.detail = detail;
+  for (const o of m.parts) o.visible = detail !== "whole";
+  for (const { mesh } of m.loose) mesh.visible = detail === "parts";
+  for (const o of m.joined) o.visible = detail === "joined";
+  if (m.joinedLamps) m.joinedLamps.visible = detail !== "parts";
+  for (const o of m.whole) o.visible = detail === "whole";
 }
 
 let modelSeed = 1;
@@ -253,6 +310,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
     const mesh = new THREE.Mesh(bm.geo, mat);
     mesh.position.copy(bm.pos);
     if (isBodywork(bm)) m.parts.push(mesh);
+    if (isJoined(bm)) m.loose.push({ mesh, mat: bm.mat });
     if (isBodywork(bm) || bm.mat === "light") skins.push({ mesh, built: bm });
     if (bm.pivot) {
       let gr = groups.get(bm.pivot);
@@ -337,6 +395,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
     if (p.face < 0) pm.rotation.y = Math.PI;
     g.add(pm);
     m.parts.push(pm);
+    m.loose.push({ mesh: pm, mat: "plate" });
   }
   for (const l of shape.labels) {
     const lm = new THREE.Mesh(new THREE.PlaneGeometry(l.w, l.h), labelMat(l.text, l.bg, l.fg));
@@ -437,7 +496,11 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
     bury: null,
     buryOf: null,
     parts: [],
-    whole: null,
+    detail: "parts",
+    loose: [],
+    joined: [],
+    joinedLamps: null,
+    whole: [],
     doors: null,
     cam: [7, 2.6],
     engine: new THREE.Vector3(0, 1, -1.5),

@@ -64,7 +64,7 @@ npm run check
 npx tsc --noEmit -p .
 npx tsc -p worker --noEmit
 npm run build
-npm run test:unit
+UNIT_PART= npm run test:unit
 
 cd "$wt"
 release_data=$(gh api "repos/{owner}/{repo}/releases?per_page=100")

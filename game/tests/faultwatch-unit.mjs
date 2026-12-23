@@ -51,9 +51,10 @@ const ok = (c, m) => {
 
 // the page's inline script: what stops the game's own scripts from starting
 const inline = readFileSync(new URL("../index.html", import.meta.url), "utf8").match(/<script>([\s\S]*?)<\/script>/)[1];
-function page({ host = "game.example", search = "", optOut = null, resources = [] } = {}) {
+function page({ host = "game.example", search = "", optOut = null, resources = [], opened = "navigate", answers = true } = {}) {
   const sent = [];
   const nodes = {};
+  const reloads = [];
   const node = (k) => (nodes[k] ??= { hidden: true, textContent: "", addEventListener() {} });
   let onError;
   class ErrorEvent {
@@ -75,21 +76,48 @@ function page({ host = "game.example", search = "", optOut = null, resources = [
       getElementById: () => ({ querySelector: node }),
       querySelector: (q) => (q.startsWith("meta") ? { content: "v1.2.3" } : node(q)),
     },
-    location: { hostname: host, origin: `https://${host}`, search, reload() {} },
+    location: { hostname: host, origin: `https://${host}`, search, reload: () => reloads.push(1) },
     localStorage: { getItem: () => optOut },
+    fetch: async () => {
+      if (answers === null) throw new Error("offline");
+      return { ok: answers };
+    },
+    setTimeout: (fn) => fn(),
     navigator: { sendBeacon: (url, blob) => sent.push([url, JSON.parse(blob.text).x[0]]) },
-    performance: { getEntriesByType: () => resources },
+    performance: { getEntriesByType: (type) => (type === "navigation" ? (opened ? [{ type: opened }] : []) : resources) },
   });
-  return { sent, nodes, window, fail: (o) => onError(o), broke: (o) => onError(new ErrorEvent({ target: {}, ...o })) };
+  return { sent, nodes, reloads, window, fail: (o) => onError(o), broke: (o) => onError(new ErrorEvent({ target: {}, ...o })) };
 }
+const scriptFails = (p) => p.fail({ target: { tagName: "SCRIPT", src: "https://game.example/assets/index-Xy12Cd34.js" } });
+const settled = () => new Promise((done) => setTimeout(done, 5));
 {
   const p = page({ resources: [{ name: "https://game.example/assets/sim-Ab12Cd34.js", responseStatus: 404 }] });
-  p.fail({ target: { tagName: "SCRIPT", src: "https://game.example/assets/index-Xy12Cd34.js" } });
+  scriptFails(p);
   ok(
     p.sent.length === 1 && p.sent[0][0] === "/api/ev" && p.sent[0][1].m === "did not load: sim.js" && p.sent[0][1].b === "v1.2.3",
     "a script that did not load is reported by the file that was missing",
   );
   ok(p.nodes.button.hidden === false, "and the player gets the button to try again");
+}
+for (const [what, o, times] of [
+  ["whose files are missing while a release goes out opens itself again", {}, 1],
+  ["that was opened again already does not reload for ever", { opened: "reload" }, 0],
+  ["in a browser that cannot say so (Safari before 15) is left alone", { opened: null }, 0],
+  ["without a network is left alone", { answers: null }, 0],
+  ["whose server is in trouble is left alone", { answers: false }, 0],
+]) {
+  const first = page(o);
+  scriptFails(first);
+  const later = page(o);
+  later.window.firstLoadFailed();
+  await settled();
+  ok(first.reloads.length === times && later.reloads.length === times, `a page ${what}`);
+}
+{
+  const p = page();
+  p.window.firstLoadFailed("This browser could not start the graphics.");
+  await settled();
+  ok(!p.reloads.length, "a fault that no new release mends does not open the page again");
 }
 {
   const p = page();

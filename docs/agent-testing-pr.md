@@ -34,8 +34,9 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   with the earlier review.
 - **T0 also runs on GitHub.** The "T0" check (`.github/workflows/t0.yml`, free runners, `tools/check.sh`, on the head
   commit itself) runs on every pull request, stacked ones included. The independent review starts only once it is green for the head, and
-  `test:pr` prints that T0 was skipped when the newest check already passed for the commit under test (`--force`
-  runs it again; a change to the workflows or `tools/check.sh` never skips). E2E never runs there.
+  `test:pr` prints that T0 was skipped when the newest check already passed for the commit under test, and while it is still
+  running there does the browser tests first and reads its answer after them (`--force`
+  runs it here; a change to the workflows or `tools/check.sh` never skips). E2E never runs there.
 - **The pull request gates run in order:** green T0 check, independent review, then local T1 on the reviewed head. Once
   both pass for the same code, merge immediately. There is no merge-time or batch E2E stage.
 - **The full suite is never run routinely:** not daily, not for the first release of the day, and not when the
@@ -52,6 +53,8 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
 - **A flaky test or check is deleted, not quarantined** (owner's decision, 2026-12-12). When a test or one of its
   checks fails intermittently, delete the test (or only that check, when the rest of the test is sound) and its header lines (they go with the file) in a pull request, and close its flake issue with a note. Do not add it
   to `known-failures.txt` and do not stretch timeouts to keep it. Coverage lost this way is named under Not verified.
+- **A skipped test or part is not a pass.** `test:pr` still ends with `PASSED`, but its summary has a `NOT TESTED` line and its
+  record a `Not tested:` line with the reasons. When your change touches what was skipped, get it to run (`--force` when the patch already has a record); anything left goes under Not verified.
 - **Reviewers do not rerun tests.** They verify the recorded T0/T1 evidence.
 - **Known failures on main** are listed in `game/tests/e2e/known-failures.txt`, each with its issue. The runner
   marks a test that failed only in listed checks as `known:`, and it does not fail the run. Do not rerun `main` to

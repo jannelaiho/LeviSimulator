@@ -508,10 +508,6 @@ export class ArmWrestle implements BarGame {
     if (this.phase === "off" || this.friend) return;
     armPose(p, -this.pos, performance.now() / 1000 + 1.3);
   }
-
-  debugPos(v: number): void {
-    this.pos = v;
-  }
 }
 
 function armPose(p: Pose, lead: number, t: number): void {

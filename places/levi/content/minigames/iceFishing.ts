@@ -855,11 +855,6 @@ export class IceFishing implements Minigame {
     this.startJig();
   }
 
-  forceBite(): void {
-    if (this.phase === "jig") this.eventT = 0;
-    this.forceBiteNext = true;
-  }
-
   update(dt: number, s: SimState, camPos: THREE.Vector3): void {
     this.updateWorld(dt, camPos);
     if (!this.active) return;

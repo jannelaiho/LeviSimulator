@@ -577,6 +577,7 @@ export async function suppressDraws(page) {
         }
       });
     window.__e2eDraw = 0;
+    let drawn = null;
     Object.defineProperty(window, "__gfx", {
       configurable: true,
       get: () => gfx,
@@ -587,9 +588,12 @@ export async function suppressDraws(page) {
         v.render = (scene, camera, outdoor) => {
           if (window.__e2eDraw > 0) {
             window.__e2eDraw--;
-            sendWhole(scene);
+            // where every frame is drawn, as in a measurement, only the first one has parts missing
+            if (Number.isFinite(window.__e2eDraw) || drawn !== scene) sendWhole(scene);
+            drawn = scene;
             return render(scene, camera, outdoor);
           }
+          drawn = null;
           if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
           if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
         };

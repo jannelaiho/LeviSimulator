@@ -1,7 +1,8 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
-const { bundleWorld, buildWorld } = await import("./helpers/world.mjs");
+const { bundleWorld } = await import("./helpers/world.mjs");
+const { readVillage } = await import("./helpers/village.mjs");
 const M = await bundleWorld(`
 export * from "./src/season/christmasEve.ts";
 export { seasonAt } from "./src/season/calendar.ts";
@@ -66,7 +67,7 @@ ok(M.bustle("bar", 23) < 0.3 && M.bustle("bar", 11.5) === M.occupancy("bar", 11.
 M.wx.season = days.usual;
 ok(!M.eveCandles(at(13)) && M.eveCandles(at(14)) && M.eveCandles(at(24.5)) && !M.eveCandles(at(28)), "candles burn from 14:00 into the night");
 
-const r = buildWorld(M);
+const r = await readVillage();
 const plansOn = (mo, d) => {
   M.seasonFrame(helsinki(mo, d, 12), 1);
   return Array.from({ length: 60 }, (_, i) => M.dayPlan(i + 2, r.places));

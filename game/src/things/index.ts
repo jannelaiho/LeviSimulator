@@ -269,19 +269,6 @@ export class ThingsGlue {
   private atmReach = new SpotReach(() => this.atmSpots);
   private vendReach = new SpotReach(() => this.vendSpots);
 
-  machineAt(x: number, z: number, r = 1.2): MachineSpot | null {
-    let best: MachineSpot | null = null,
-      bd = r;
-    for (const m of this.machines) {
-      const d = Math.hypot(m.x - x, m.z - z);
-      if (d < bd) {
-        bd = d;
-        best = m;
-      }
-    }
-    return best;
-  }
-
   kicked(m: MachineSpot): void {
     this.o.commands.push({ type: "things", cmd: { a: "thump", machine: m.id } });
   }
@@ -714,9 +701,6 @@ export class ThingsGlue {
 
   get boardOpen(): boolean {
     return this.overlay.isOpen;
-  }
-  closeBoard(): void {
-    this.overlay.close();
   }
   get placed(): readonly PlacedProp[] {
     return placedList();

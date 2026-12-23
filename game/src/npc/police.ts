@@ -69,8 +69,6 @@ interface Officer extends Body {
   grabT?: number;
   closeD?: number;
   blockT?: number;
-  detT?: number;
-  detDir?: number;
   ex?: number;
   ez?: number;
   delay?: number;
@@ -305,11 +303,6 @@ export class PoliceForce {
 
   get active(): boolean {
     return this.vans.some((v) => v.state !== "leave");
-  }
-  get vanCount(): number {
-    let n = 0;
-    for (const v of this.vans) if (v.state !== "stolen") n++;
-    return n;
   }
   isEmpty(car: object): boolean {
     for (const van of this.vans) if (van.v === car) return this.deserted(van);

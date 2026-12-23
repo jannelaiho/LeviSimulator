@@ -1,3 +1,4 @@
+import type { TiledMask } from "../world/tiledMask";
 import { blurGrey, canvasFilters } from "../canvasFilter";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
@@ -21,6 +22,7 @@ import { initSnowDepth, snowSoftness } from "./snowDepth";
 export interface TrackGround {
   hf: Heightfield;
   uniforms: TerrainUniforms;
+  pistesAndRoads: TiledMask;
   heightTex: THREE.Texture;
   detailTex: THREE.Texture;
 }
@@ -543,10 +545,6 @@ export class Tracks {
   paw(x: number, z: number, fx: number, fz: number, size = 1): void {
     if (snowSoftness(x, z) < 0.2) return;
     this.push(x, z, fx, fz, 0.09 * size, 0.2 * size, T.Posthole, false, 0.05 + 0.03 * size, 0.7, TIER[quality.tier].life, 0, 0);
-  }
-
-  softAt(x: number, z: number): number {
-    return snowSoftness(x, z);
   }
 
   get count(): number {

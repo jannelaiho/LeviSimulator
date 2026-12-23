@@ -26,7 +26,7 @@ try {
   mkdirSync(join(out, "src"));
   writeFileSync(join(out, "index.html"), page);
   writeFileSync(join(out, "src/start.ts"), "document.title = 'x';");
-  await build({ root: out, configFile: false, logLevel: "silent", plugins: [releaseTag("v1.2.3"), pagePolicy()] });
+  await build({ root: out, configFile: false, logLevel: "silent", build: { chunkImportMap: true }, plugins: [releaseTag("v1.2.3"), pagePolicy()] });
   const built = readFileSync(join(out, "dist/index.html"), "utf8");
   const tag = built.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1].replaceAll("&#39;", "'");
   const script = built.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -34,6 +34,8 @@ try {
     tag?.includes(hash(script)) && built.indexOf("Content-Security-Policy") < built.indexOf("<script"),
     "a built page carries the policy, for its own inline script, ahead of every script",
   );
+  const list = built.match(/<script type="importmap">([\s\S]*?)<\/script>/)?.[1];
+  ok(list && tag?.includes(hash(list)), "and for the list of the scripts' real names, without which none of them loads");
   ok(built.includes('<meta name="release" content="v1.2.3">'), "a built page names its release");
 } finally {
   rmSync(out, { recursive: true });

@@ -135,7 +135,7 @@ export class FootKnock {
       const t = setInterval(() => hook() && clearInterval(t), 500);
     }
     const prevToss = o.avatar.toss;
-    o.avatar.toss = (t, mode) => this.snowmen.pose(t, mode) ?? prevToss?.(t, mode) ?? null;
+    o.avatar.toss = (t, mode) => this.snowmen.pose(t, mode, o.avatar.look) ?? prevToss?.(t, mode) ?? null;
     const sb = o.snowball;
     if (sb) {
       const prev = sb.balls.onHit;

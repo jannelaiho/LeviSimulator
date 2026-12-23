@@ -100,6 +100,7 @@ export class Avatar {
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
   toss: ((t: Pose, mode: string) => number | null) | null = null;
   hands: ((t: Pose, mode: string, yaw: number, busy: boolean) => number | null) | null = null;
+  reachingForWeapon: () => boolean = () => false;
   hold = {
     cup: false,
     smoke: false,
@@ -237,6 +238,7 @@ export class Avatar {
         this.armsUsed = true;
       }
     }
+    h.tool = 0;
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
     const ht = t as HandPose;
@@ -248,7 +250,7 @@ export class Avatar {
     }
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
     if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
-    if (h.tool && !this.armsUsed) holdTool(t, h.tool);
+    if (h.tool && !ht.held && !this.armsUsed && !p.pee) holdTool(t, h.tool);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);

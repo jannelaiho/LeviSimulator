@@ -1,5 +1,5 @@
-import type { HandPose, Pose } from "../npc/rig";
-import { bitesOf, drinkTilt, heldAt, type Act, type DrinkTilt } from "./timing";
+import { type HandPose, type Pose, SHIN, THIGH } from "../npc/rig";
+import { BEND_GRIP_S, bitesOf, drinkTilt, heldAt, type Act, type DrinkTilt } from "./timing";
 import { VESSEL } from "./proto";
 import { clamp } from "../math.ts";
 
@@ -14,6 +14,10 @@ const CHEST: Arm = { sh: 0.55, el: 1.6, out: 0.18, tw: 0.3 };
 const POCKET: Arm = { sh: -0.15, el: 0.75, out: 0.3, tw: -0.25 };
 const MOUTH: Arm = { sh: 1.18, el: 2.35, out: 0.05, tw: 0.42 };
 const READY: Arm = { sh: 0.6, el: 1.75, out: 0.15, tw: 0.35 };
+const DOWN: Arm = { sh: 1.12, el: 0.12, out: 0.02, tw: 0 };
+const BEND_CROUCH = 0.44;
+const BEND_LEAN = 1.08;
+const STRIDE = 0.2;
 const _rest: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
 const _a: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
 const _tilt: DrinkTilt = { tilt: 0, head: 0 };
@@ -29,6 +33,31 @@ function mix(out: Arm, a: Arm, b: Arm, k: number): Arm {
   out.tw = a.tw + (b.tw - a.tw) * k;
   return out;
 }
+/** Hip and knee that put the foot `ahead` metres in front of hips lowered by `crouch`. */
+function leg(crouch: number, ahead: number): { hip: number; knee: number } {
+  const down = THIGH + SHIN - crouch;
+  const half = Math.acos(clamp(Math.hypot(down, ahead) / (THIGH + SHIN), -1, 1));
+  return { hip: half + Math.atan2(ahead, down), knee: half * 2 };
+}
+const FRONT = leg(BEND_CROUCH, STRIDE);
+const BACK = leg(BEND_CROUCH, -STRIDE);
+
+/** 0 upright, 1 with the hand at the ground. */
+function bendAt(a: Act): number {
+  return a.t < BEND_GRIP_S + 0.08 ? smooth(a.t / (BEND_GRIP_S - 0.04)) : 1 - smooth((a.t - BEND_GRIP_S - 0.08) / (a.dur - BEND_GRIP_S - 0.08));
+}
+
+function bend(p: Pose, k: number, left: boolean): void {
+  const front = left ? BACK : FRONT;
+  const back = left ? FRONT : BACK;
+  p.crouch += (BEND_CROUCH - p.crouch) * k;
+  p.hipL += (front.hip - p.hipL) * k;
+  p.kneeL += (front.knee - p.kneeL) * k;
+  p.hipR += (back.hip - p.hipR) * k;
+  p.kneeR += (back.knee - p.kneeR) * k;
+  p.torsoPitch += (BEND_LEAN - p.torsoPitch) * k;
+}
+
 const wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
 // Callers keep one HandFrame and fill it per frame, so it must not be allocated per call.
@@ -75,6 +104,14 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       else if (a.pocket) arm = mix(_a, POCKET, _rest, smooth((u - 0.9) / 0.1));
       else arm = mix(_a, CHEST, _rest, smooth((u - 0.78) / 0.22));
       head = 0.15 * (1 - smooth((u - 0.6) / 0.3));
+      break;
+    }
+    case "pickup":
+    case "putdown": {
+      const k = bendAt(a);
+      bend(p, k, L);
+      arm = mix(_a, _rest, DOWN, k);
+      head = 0.1 * k;
       break;
     }
     case "light": {

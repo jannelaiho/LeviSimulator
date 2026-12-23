@@ -172,11 +172,28 @@ function renderShot(opts: PlayIntroOptions, stage: Stage, s: Shot, t: number, dt
   return fx;
 }
 
-export function playIntro(opts: PlayIntroOptions): Promise<void> {
+/** Leaves the game as it found it, also when the film throws. */
+export async function playIntro(opts: PlayIntroOptions): Promise<void> {
+  const putBack: (() => void)[] = [];
+  try {
+    await runIntro(opts, putBack);
+  } finally {
+    for (const undo of putBack) {
+      try {
+        undo();
+      } catch (e) {
+        console.error("[intro] could not clean up", e);
+      }
+    }
+  }
+}
+
+function runIntro(opts: PlayIntroOptions, putBack: (() => void)[]): Promise<void> {
   const { renderer, scene, world, container, gfx } = opts;
   const t0ms = performance.now();
   const stage = new Stage(world, LOW_END, innerWidth / innerHeight);
   const cam = stage.cam;
+  putBack.push(() => stage.dispose(), disposeParticleTextures, disposePropTextures);
   scene.add(stage.root);
   const shots = stage.shots;
   const total = stage.total;
@@ -184,15 +201,25 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   const { hidden, chrome } = hideSceneForIntro(scene, stage.root, opts.hide);
   const savedWx = Object.fromEntries(WX_KEYS.map((k) => [k, weather[k]])) as Record<WxKey, number>;
   const savedExposure = renderer.toneMappingExposure;
+  putBack.push(() => {
+    for (const [o, v] of hidden) o.visible = v;
+    for (const [el, v] of chrome) el.style.visibility = v;
+    Object.assign(weather, savedWx);
+    renderer.toneMappingExposure = savedExposure;
+    world.setTimeOfDay(11);
+  });
 
   const overlay = new Overlay(container, stage.cards, stage.titleAt, TOUCH);
-  let audio = opts.mute ? null : startIntroAudio(stage);
+  putBack.push(() => overlay.dispose());
+  const audio = opts.mute ? null : startIntroAudio(stage);
+  putBack.push(() => audio?.stop(0.3));
   const dbg = location.search.includes("debug") || import.meta.env.DEV;
   const introAudioLog: [number, number, number][] = [];
   const W = window as { __introT?: number; __introSeek?: number };
   if (dbg) exposeIntroDebug(stage, introAudioLog);
   const gl = renderer.domElement;
   const drunk = new DrunkFx(gl, container);
+  putBack.push(() => drunk.dispose());
   if (dbg && stage.info.length) console.info("[intro] " + stage.info.join("; "));
   if (dbg)
     console.info(
@@ -204,7 +231,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       total.toFixed(1),
     );
 
-  return new Promise<void>((resolve) => {
+  return new Promise<void>((resolve, reject) => {
     let raf = 0;
     let T = Math.max(0, opts.startAt ?? 0);
     let last = -1;
@@ -217,34 +244,14 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       if (endAt < 0) endAt = T;
     };
     const { hold, unbind } = bindSkipInput(overlay.root, skip);
+    putBack.push(unbind, () => hold.dispose());
 
     const finish = () => {
-      if (done) return;
       done = true;
       cancelAnimationFrame(raf);
-      unbind();
-      hold.dispose();
-      stage.dispose();
-      disposeParticleTextures();
-      disposePropTextures();
-      drunk.dispose();
-      overlay.dispose();
-      for (const [o, v] of hidden) o.visible = v;
-      for (const [el, v] of chrome) el.style.visibility = v;
-      Object.assign(weather, savedWx);
-      renderer.toneMappingExposure = savedExposure;
-      world.setTimeOfDay(11);
       W.__introT = undefined;
-      if (!opts.replay) {
-        try {
-          localStorage.setItem(INTRO_SEEN_KEY, "1");
-        } catch {}
-      }
-      const a = audio;
-      audio = null;
-      a?.stop(0.3);
-      resolve();
     };
+    putBack.push(finish);
 
     const shotAt = (t: number): Shot => {
       for (const s of shots) if (t < s.start! + s.dur) return s;
@@ -256,6 +263,13 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
     const frame = (now: number) => {
       if (done) return;
       raf = requestAnimationFrame(frame);
+      try {
+        step(now);
+      } catch (e) {
+        reject(e);
+      }
+    };
+    const step = (now: number) => {
       if (!cap.due(now, frameCap.fps)) return;
       const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
@@ -269,7 +283,12 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       W.__introT = T;
       hold.frame(dt);
       if (T >= total + 0.05 || (endAt >= 0 && T - endAt > 0.4)) {
-        finish();
+        if (!opts.replay) {
+          try {
+            localStorage.setItem(INTRO_SEEN_KEY, "1");
+          } catch {}
+        }
+        resolve();
         return;
       }
       const s = shotAt(Math.min(T, total - 1e-3));
@@ -309,6 +328,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
         stage.hideAll();
         if (dbg) console.info("[intro] start after", Math.round(performance.now() - t0ms), "ms; sound", audio ? (audio.running ? "on" : "suspended") : "off");
         raf = requestAnimationFrame(frame);
-      });
+      })
+      .catch(reject);
   });
 }

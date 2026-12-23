@@ -19,6 +19,7 @@ export const spawnYaw = (g: Game): number => facingDoor(g.f.venues, g.spawn);
 
 type IntroModule = Promise<typeof import("../../../places/levi/content/intro") | null>;
 
+const FILM_WAIT_MS = 15_000;
 let introLoad: IntroModule | null = null;
 export const loadIntro = (): IntroModule =>
   (introLoad ??= import("../../../places/levi/content/intro").catch((e) => (console.warn("[intro] failed to load", e), null)));
@@ -27,23 +28,64 @@ export const loadIntro = (): IntroModule =>
 const waitForAnimals = async (g: Game): Promise<boolean> => {
   const { run } = g;
   g.title.hide(); // its keys could pick another character for this trip, or start a second try under the error
-  const screen = new LoadingScreen("Waking the animals…");
   run.introPlaying = true;
   try {
-    await loadOtherBeasts();
-    screen.hide();
-    return true;
-  } catch (e) {
-    screen.error(e instanceof Error ? e.message : String(e));
-    return false;
+    for (;;) {
+      const screen = new LoadingScreen("Waking the animals…");
+      try {
+        await loadOtherBeasts();
+        return true;
+      } catch (e) {
+        console.error("[beasts] not loaded", e);
+        const text = e instanceof Error ? e.message : String(e);
+        const again = await new Promise<boolean>((choose) => screen.error(text, { again: () => choose(true), title: () => choose(false) }));
+        if (!again) return false;
+      } finally {
+        screen.hide();
+      }
+    }
   } finally {
     run.introPlaying = false;
     run.last = performance.now();
   }
 };
 
+/** A film that breaks is logged and left out: nothing after it may wait for it. */
+const showFilm = async (g: Game, replay = false): Promise<void> => {
+  const { run, hud, title } = g;
+  run.introPlaying = true;
+  try {
+    const intro = await Promise.race([loadIntro(), new Promise<null>((r) => setTimeout(r, FILM_WAIT_MS, null))]);
+    if (!intro) return;
+    title.hide();
+    hud.root.style.display = "none";
+    await intro.playIntro({
+      renderer: g.renderer,
+      scene: g.scene,
+      world: g.world,
+      container: document.body,
+      gfx: g.gfx,
+      hide: [g.avatar.root, g.npcs.root],
+      replay,
+    });
+  } catch (e) {
+    console.error("[intro] the film broke off", e);
+  } finally {
+    run.introPlaying = false;
+    hud.root.style.display = "";
+    run.last = performance.now();
+  }
+};
+
+const backToTitle = (g: Game): void => {
+  g.cover.drop();
+  g.run.keepPlace = false;
+  g.profiles.toTitle();
+  g.title.show();
+};
+
 export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promise<void> => {
-  const { run, hud, world, title, profiles, commands, rig, controls, net, renderer, scene, camera, spawn, avatar, npcs, gfx } = g;
+  const { run, hud, world, title, profiles, commands, rig, controls, net, scene, camera, spawn, gfx } = g;
   if (run.playing || run.introPlaying || !profiles.ensure()) return;
   const chosen = profiles.store.active;
   const saved = profiles.activeSave();
@@ -52,19 +94,12 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
     g.cover.drop();
     title.hide();
     hud.root.style.display = "none";
-    run.introPlaying = true;
-    const intro = await loadIntro();
-    if (intro) await intro.playIntro({ renderer, scene, world, container: document.body, gfx, hide: [avatar.root, npcs.root] });
-    run.introPlaying = false;
-    hud.root.style.display = "";
-    run.last = performance.now();
+    await showFilm(g);
   }
-  if (!allBeastsHere() && !(await waitForAnimals(g))) return;
+  if (!allBeastsHere() && !(await waitForAnimals(g))) return backToTitle(g);
   if (profiles.store.active !== chosen || profiles.activeSave() !== saved) {
     // an import that was still loading came in meanwhile: this trip would be written over its save
-    g.cover.drop();
-    profiles.toTitle();
-    return title.show();
+    return backToTitle(g);
   }
   const loaded = !fresh && saved ? deserialize(saved) : null;
   const state = (run.state = loaded ?? newState(spawn.x, spawn.z));
@@ -109,25 +144,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
 };
 
 export const replayIntro = async (g: Game): Promise<void> => {
-  const { run, hud, title } = g;
-  if (run.playing || run.introPlaying) return;
-  run.introPlaying = true;
-  const intro = await loadIntro();
-  if (intro) {
-    title.hide();
-    hud.root.style.display = "none";
-    await intro.playIntro({
-      renderer: g.renderer,
-      scene: g.scene,
-      world: g.world,
-      container: document.body,
-      gfx: g.gfx,
-      hide: [g.avatar.root, g.npcs.root],
-      replay: true,
-    });
-    hud.root.style.display = "";
-    title.show();
-  }
-  run.introPlaying = false;
-  run.last = performance.now();
+  if (g.run.playing || g.run.introPlaying) return;
+  await showFilm(g, true);
+  g.title.show();
 };

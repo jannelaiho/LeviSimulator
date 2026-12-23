@@ -639,6 +639,15 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   max-width: 600px;
   white-space: pre-wrap;
 }
+.loading .ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+.loading .ways .btn {
+  min-height: 44px;
+}
 .loading.failed .plane::after {
   transform: none;
   width: 100%;

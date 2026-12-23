@@ -48,6 +48,7 @@ function parked(x, z, yaw, cam, { zoom = 1, intox = 0, solid = blocked } = {}) {
     models: new Map([[1, { cam, root: { position: at } }]]),
     camPos: new THREE.Vector3(),
     camInit: false,
+    boom: new M.ChaseBoom(),
     camPitch: 0.18,
     zoom,
     idle: 0,
@@ -55,7 +56,7 @@ function parked(x, z, yaw, cam, { zoom = 1, intox = 0, solid = blocked } = {}) {
     turnLag: 0,
     shake: 0,
   });
-  return { camera, frame: (time) => drive.camera(s, at, mouse, 1 / 30, time, solid), drive };
+  return { camera, frame: (time, dt = 1 / 30) => drive.camera(s, at, mouse, dt, time, solid), drive };
 }
 function chase(x, z, yaw, cam) {
   const { camera, frame } = parked(x, z, yaw, cam);
@@ -84,8 +85,9 @@ const pointsOut = (pts, k) => {
     const d = room((_x, z) => z >= wall);
     ok(d < wall && d > wall - 0.4, `a wall ${wall.toFixed(1)} m behind: the camera stands just before it (${d.toFixed(2)} m)`);
   }
-  ok(room((_x, z, y) => z >= 1.9 && z < 2.6 && !(y > 1.8)) === 5 * 0.45, "a fence behind leaves the camera above it, not at the driver's neck");
+  ok(room((_x, z, y) => z >= 1.9 && z < 3.2 && !(y > 1.8)) === 5 * 0.45, "a fence behind leaves the camera above it, not at the driver's neck");
   ok(room((_x, z, y) => z >= 1 && z < 1.4 && y < 1) === 5, "a crate right behind does not pull the camera in");
+  ok(room((_x, z) => z >= 3 && z < 3.9) === 5, "a tree between does not pull the camera in");
   ok(M.chaseHeight(1.3, 2.1, M.chaseTight(0.6, 5)) >= 2.5, "with a wall right behind the camera stands over the rider, zoomed in or not");
   ok(M.chaseHeight(2.6, 2.1, M.chaseTight(4, 5)) === 2.6, "with room behind the height is the usual one");
   const lag = new THREE.Vector3(0, 2, 0);
@@ -144,6 +146,81 @@ for (const b of logs)
   drive.camPos.x = x + 4;
   frame(1 / 30);
   ok(camera.position.x <= x + 1, `a camera that trails through a house comes out at once (${camera.position.x.toFixed(2)} m)`);
+}
+
+{
+  const y = world.heightAt(0, 0);
+  const flat = { ...scene, heightAt: () => y };
+  /** The longest way the camera goes in one frame while `drives` moves the vehicle. */
+  const roughest = (solid, drives, cam = SLED) => {
+    const { camera, frame, drive } = parked(0, 0, 0, cam, { solid });
+    drive.d.world = flat;
+    const at = drive.models.get(1).root.position;
+    const last = new THREE.Vector3();
+    let most = 0;
+    let inWall = 0;
+    for (let i = -60; i < 240; i++) {
+      drives(at, s.drive.vehicles[0], Math.max(0, i) / 60);
+      frame(i / 60, 1 / 60);
+      if (i > 0) most = Math.max(most, camera.position.distanceTo(last));
+      if (solid(camera.position.x, camera.position.z)) inWall++;
+      last.copy(camera.position);
+    }
+    return { most, inWall };
+  };
+  const corner = (x, z) => x > 4 && x < 14 && z > -8 && z < 5;
+  const spin = roughest(corner, (_at, v, t) => (v.yaw = Math.min(1.5, t * 0.7)), [12, 5]);
+  ok(
+    spin.most < 0.5 && !spin.inWall,
+    `a piste machine turns on the spot beside a house's corner: at most ${spin.most.toFixed(2)} m a frame, ${spin.inWall} frames in the wall`,
+  );
+  const yard = (x, z) => x > -8 && x < 1.5 && z > 1 && z < 4;
+  const away = roughest(
+    (_x, z) => z > 1,
+    (at, _v, t) => (at.z = -t * t * 1.5),
+  );
+  ok(away.most < 0.25 && !away.inWall, `driving off from a wall: at most ${away.most.toFixed(2)} m a frame`);
+  const past = roughest(yard, (at, _v, t) => (at.x = 5 - t * 3));
+  ok(
+    past.most < 0.35 && !past.inWall,
+    `a house comes in behind a vehicle that slides sideways: at most ${past.most.toFixed(2)} m a frame, ${past.inWall} frames in the wall`,
+  );
+  const ride = parked(0, 0, 0, SLED, { solid: () => false });
+  ride.drive.d.world = flat;
+  for (let i = 0; i < 30; i++) ride.frame(i / 60, 1 / 60);
+  const cab = ride.drive.models.get(1).root.position;
+  cab.x = 400;
+  s.drive.vehicles[0].yaw = 2;
+  ride.frame(0.5, 1 / 60);
+  ok(ride.camera.position.distanceTo(cab) < 7, "a taxi that is at its goal at once has its camera there in the same frame");
+  Object.defineProperty(ride.drive, "atWheel", { value: true });
+  ride.drive.lookFromWheel = () => {};
+  ride.drive.orbit = 1;
+  for (let i = 0; i < 30; i++) {
+    cab.x += 1;
+    ride.frame(0.6 + i / 60, 1 / 60);
+  }
+  ok(ride.drive.orbit === 1, "a driver who looks aside from the wheel keeps looking there while the car drives on");
+  const look = new THREE.Vector3();
+  const was = new THREE.Vector3();
+  const { camera, frame, drive } = parked(0, 0, 0, SLED, { solid: () => false });
+  drive.d.world = flat;
+  for (let i = 0; i < 30; i++) frame(i / 60, 1 / 60);
+  camera.getWorldDirection(was);
+  s.drive.vehicles[0].slip = 0.5;
+  frame(0.5, 1 / 60);
+  s.drive.vehicles[0].slip = 0;
+  const turned = THREE.MathUtils.radToDeg(camera.getWorldDirection(look).angleTo(was));
+  ok(turned > 0 && turned < 1, `a car that begins to slide turns the view little by little (${turned.toFixed(1)} degrees in the first frame)`);
+  s.drive.vehicles[0].slip = 0.9;
+  for (let i = 0; i < 60; i++) frame(1 + i / 60, 1 / 60);
+  Object.assign(drive, { wasDriving: false, camInit: false });
+  s.drive.vehicles[0].slip = 0;
+  frame(2, 1 / 60);
+  ok(
+    Math.abs(camera.position.x) < 0.01,
+    `after leaping out of a sliding car the next one starts with the camera straight behind (${camera.position.x.toFixed(2)} m aside)`,
+  );
 }
 
 let swayed = 0;

@@ -26,6 +26,8 @@ const out = await buildArt({
     `const { SnowPuffs } = await import("./src/fx/snowPuff.ts");`,
     `const { Sprites } = await import("./src/events/fx.ts");`,
     `const { haloPoints } = await import("./src/world/lights.ts");`,
+    `export const { Graphics } = await import("./src/render/index.ts");`,
+    `export const { Splats } = await import("./src/snowball/splats.ts");`,
     `export { Breath, Plumes, SkiSpray, SnowPuffs, Snowfall, Spindrift, Sprites, haloPoints };`,
     `const { CharacterBatch, crowdMaterial, newPose, PART } = await import("./src/npc/rig.ts");`,
     `const { ownJacket } = await import("./src/npc/body/cast.ts");`,
@@ -283,6 +285,17 @@ const bunting = new THREE.MeshLambertMaterial();
 K.setFlagSimMaterial("station", bunting);
 const standIn = K.flagSimGroup.children.find((o) => o.material === bunting);
 ok(standIn && !standIn.visible && standIn.geometry.hasAttribute("position"), "a flag's cloth is in the scene, unseen, before the first flag comes near");
+
+const splats = new K.Splats(new THREE.Scene());
+const [mark] = splats.group.children;
+ok(mark?.material.isMeshLambertMaterial && !mark.visible, "a snowball's mark is in the scene, unseen, before the first throw");
+splats.surface(0, 0, 0, new THREE.Vector3(0, 1, 0), 1, "wall");
+ok(splats.group.children.length === 1 && splats.group.children[0] === mark && mark.visible, "the first snowball uses that mark");
+
+const warmed = [];
+const early = { getRenderTarget: () => null, setRenderTarget() {}, compileAsync: async () => warmed.push("game") };
+await K.Graphics.prototype.warm.call({ renderer: early, artScreen: () => ({ warm: async () => warmed.push("style") }) }, scene, camera);
+ok(warmed.join() === "game,style", "a style's own passes are built ahead of time, after the game's scene");
 
 const world = new THREE.Scene();
 const flat = () => 0;

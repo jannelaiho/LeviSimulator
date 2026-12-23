@@ -32,6 +32,7 @@ import {
   placeThrown,
   throwCode,
   throwFromCode,
+  THROW_AIM,
   thrownModel,
   thrownName,
   type ThrowDef,
@@ -866,10 +867,14 @@ export class ThrowGlue {
   }
 
   private remoteThrow(id: number, item: number, x: number, y: number, z: number, vx: number, vy: number, vz: number): void {
+    const r = this.net?.remotes.map.get(id);
+    if (item === THROW_AIM) {
+      if (r) Object.assign(r.held, { thrownYaw: Math.atan2(-vx, -vz), thrownAt: performance.now() });
+      return;
+    }
     const k = throwFromCode(item);
     if (!k || !this.net) return;
     const s = this.o.getState();
-    const r = this.net.remotes.map.get(id);
     const room = r?.cur?.interior || "";
     if (room !== (s.interior?.id ?? "")) return;
     const env = this.env(s);

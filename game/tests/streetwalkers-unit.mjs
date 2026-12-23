@@ -248,6 +248,7 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
   const bus = { box: [1.28, 6.5, 6.1], z: Z + 1.5, v: 9 };
   check(Math.abs(reach({ ...bus, x: X - 15, yaw: along }) - 3.73) < 0.01, "people let a bus by from further off, and with more room");
   check(reach({ x: X - 15, z: Z + 1.5, yaw: along, v: 9 }) === 0, "not a car");
+  check(reach({ ...bus, x: X + 45, yaw: along }) === 0 && reach({ ...bus, x: X + 25, yaw: along }) > 3, "and only until it has gone by");
   const c = ctx({ px: X, pz: Z + 60 });
   p.lastCtx = c;
   const ped = p.adopt(X, Z + 2, Math.atan2(-1, 0), p.peds[0].look);
@@ -256,6 +257,25 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
   p.cars = { reachPast: () => 3.05 };
   for (let i = 0; i < 60; i++) p.stepWalker(c, ped, 60, false, 0.05, 12);
   check(Math.abs(Math.abs(ped.z - Z) - 3.05) < 0.2, "a walker steps out to let a car by");
+  const path = { ...street, id: "p", kind: "path", width: 2.5 };
+  const narrow = new Pedestrians(makeWorld({ roads: [path], venues: [] }), 9);
+  narrow.lastCtx = c;
+  const stepped = (z) => {
+    const w = narrow.adopt(X, Z + 0.65, Math.atan2(-1, 0), narrow.peds[0].look);
+    w.edge = 1;
+    w.inset = 0.6;
+    let far = 0;
+    for (let i = 0; i < 60; i++) {
+      const car = { active: true, box: [0.9, 2.2, 2.4], v: 6, yaw: along, x: w.x - 6, z: Z + z };
+      narrow.cars = { reachPast: (...a) => Vehicles.prototype.reachPast.call({ list: [], props: [car] }, ...a) };
+      narrow.stepWalker(c, w, 60, false, 0.05, 12);
+      far = Math.max(far, w.z - Z);
+    }
+    w.active = false;
+    return far;
+  };
+  check(stepped(2) < 0.8, `a walker on a narrow path stays clear of a car they cannot get round (${stepped(2).toFixed(2)} m out)`);
+  check(stepped(0.5) > 1.7, `and steps off it for one they can (${stepped(0.5).toFixed(2)} m out)`);
   p.cars = { reachPast: () => 0 };
   for (let i = 0; i < 120; i++) p.stepWalker(c, ped, 60, false, 0.05, 12);
   check(Math.abs(Math.abs(ped.z - Z) - 2) < 0.2, "and back when it has gone");

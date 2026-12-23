@@ -310,9 +310,8 @@ const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
 
 const PASS_M = 0.65;
 const BODY_M = 0.3;
-/** A bus keeps a timetable: people let it by before it has to brake for them. */
-const BUS_PASS_M = 0.95;
-const BUS_NOSE_M = 5;
+const LONG_PASS_M = 0.95;
+const LONG_NOSE_M = 5;
 /** How far out from the middle of their road, `room` at most, a walker steps for a car: 0 when that would put them in its way. */
 function sideReach(
   v: { x: number; z: number; yaw: number; v: number },
@@ -331,10 +330,11 @@ function sideReach(
   const ax = v.x - px,
     az = v.z - pz;
   if (Math.abs(ax) > 56 || Math.abs(az) > 56) return 0;
-  const bus = foot[1] > BUS_NOSE_M;
-  const pass = bus ? BUS_PASS_M : PASS_M;
+  const long = foot[1] > LONG_NOSE_M;
+  const pass = long ? LONG_PASS_M : PASS_M;
   const along = ax * dx + az * dz;
-  const closing = Math.abs(v.v) * (bus ? 3.5 : 1.6) + 3 + foot[1];
+  const gone = ax * Math.sin(v.yaw) + az * Math.cos(v.yaw) < 0;
+  const closing = (gone && long ? 0 : Math.abs(v.v) * (long ? 3.5 : 1.6)) + 3 + foot[1];
   if (Math.abs(along) > closing) return 0;
   const heading = Math.abs(-Math.sin(v.yaw) * dx - Math.cos(v.yaw) * dz);
   if (heading < 0.8) return 0;

@@ -1188,7 +1188,7 @@ export class SkiHire {
           ? `Your rental <b>${SKI_LABEL[st.skiRental]}</b> went missing. ${st.skiRental === "board" ? "A fresh one" : "A fresh pair"} is €${REISSUE_FEE}.`
           : "No skis yet.";
       const hut = this.nearestHut(p.x, p.z);
-      return `${has}${m.direct ? "" : `<br>📍 Delivery to: <b>${m.where}</b>.`}<br>Nearest hut: ${hut.name.replace(/^Ski hire · /, "")}, ${hut.d < 1000 ? `${Math.round(hut.d)} m` : `${(hut.d / 1000).toFixed(1)} km`} (blue ski sign on the map).`;
+      return `${has}${m.direct ? "" : `<br>📍 Delivery to: <b>${m.where}</b>.`}<br>Nearest hut: ${hut.name.replace(/^Ski hire · /, "")}, ${hut.d < 1000 ? `${Math.round(hut.d)} m` : `${(hut.d / 1000).toFixed(1)} km`}.`;
     }
     const d = Math.round(Math.hypot(c.x - p.x, c.z - p.z));
     switch (c.phase) {

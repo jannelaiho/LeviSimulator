@@ -1,6 +1,4 @@
-import type { DailyData, DailyOwed, DayPart, DayRec } from "./book";
-
-const LATER_KEPT = 5;
+import { DAYS_KEPT, takeDay, type DailyData, type DailyOwed, type DayPart, type DayRec } from "./book";
 
 /** The list without one of its entries for each one in `gone`. */
 export function without(list: readonly DailyOwed[], gone: readonly DailyOwed[]): DailyOwed[] {
@@ -36,38 +34,41 @@ function joinDone(mine: DayRec, theirs: DayRec): boolean {
   return news;
 }
 
-function joinPart(mine: DayPart, theirs: DayPart): boolean {
-  const day = mine.cur?.day ?? -1;
-  mine.top = Math.max(mine.top, theirs.top);
-  if (!theirs.cur || theirs.cur.day < day) return false;
-  if (!mine.cur || theirs.cur.day > day) {
-    mine.cur = theirs.cur;
-    // emptied in place: the counting engine holds on to them
-    for (const counts of [mine.ach.m, mine.ach.s]) for (const k of Object.keys(counts)) delete counts[k];
-    joinCounts(mine, theirs);
-    return true;
-  }
-  joinCounts(mine, theirs);
-  return joinDone(mine.cur, theirs.cur);
+/** Goes to the latest day that has come, or stays when none has. A clock set back finds a day it had begun as it was left. */
+function openDay(mine: DailyData, waiting: DayPart[], today: number): boolean {
+  const day = mine.cur?.day ?? Infinity;
+  const come = waiting.filter((p) => p.cur!.day <= today).sort((a, b) => b.cur!.day - a.cur!.day)[0];
+  if (!come || (day <= today && day > come.cur!.day)) return false;
+  waiting.splice(waiting.indexOf(come), 1);
+  const left = takeDay(mine);
+  if (left.cur) waiting.push(left);
+  mine.top = come.top;
+  mine.cur = come.cur;
+  joinCounts(mine, come);
+  return true;
 }
 
 /** Takes in what another tab did of the day; what is owed is not touched. Returns whether the challenges look different now. */
 export function joinDay(mine: DailyData, theirs: DailyData, today: number): boolean {
   mine.hist = [...new Set([...mine.hist, ...theirs.hist])].sort((a, b) => a - b).slice(-60);
-  // a tab without a connection may go by a device clock that runs ahead: its day waits until it is today here too
-  const reached = Math.max(mine.cur?.day ?? -1, today);
-  const later: DayPart[] = [];
+  const waiting = [...mine.earlier, ...mine.later];
   let news = false;
-  for (const { top, cur, ach } of [theirs, ...theirs.later, ...mine.later]) {
-    const part = { top, cur, ach };
-    if (!cur || cur.day <= reached) {
-      if (joinPart(mine, part)) news = true;
+  for (const { top, cur, ach } of [theirs, ...theirs.earlier, ...theirs.later]) {
+    if (!cur) continue;
+    const same = cur.day === mine.cur?.day ? mine : waiting.find((p) => p.cur?.day === cur.day);
+    if (!same?.cur) {
+      waiting.push({ top, cur, ach });
       continue;
     }
-    const same = later.find((l) => l.cur?.day === cur.day);
-    if (same) joinPart(same, part);
-    else later.push(part);
+    same.top = Math.max(same.top, top);
+    joinCounts(same, { top, cur, ach });
+    if (joinDone(same.cur, cur) && same === mine) news = true;
   }
-  mine.later = later.sort((a, b) => (a.cur?.day ?? 0) - (b.cur?.day ?? 0)).slice(0, LATER_KEPT);
+  // a tab without a connection may go by a device clock that runs ahead: its day waits until it is today here too
+  if (openDay(mine, waiting, today)) news = true;
+  const day = mine.cur?.day ?? -1;
+  waiting.sort((a, b) => a.cur!.day - b.cur!.day);
+  mine.earlier = waiting.filter((p) => p.cur!.day < day).slice(-DAYS_KEPT);
+  mine.later = waiting.filter((p) => p.cur!.day > day).slice(0, DAYS_KEPT);
   return news;
 }

@@ -608,6 +608,106 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
     );
   }
 
+  const days = (list) => list.map((p) => p.cur.day);
+  {
+    const [a, b] = start();
+    const { day } = a.daily.data.cur;
+    finish(a, 0);
+    a.step(0.3);
+    const { m } = a.daily.data.ach;
+    m.x = 4;
+    a.daily.flush(true);
+    b.daily.offset = DAY;
+    b.step(0.3);
+    b.daily.flush(true);
+    check(stored().cur.day === day + 1 && days(stored().earlier).join() === `${day}`, "a tab whose clock is a day ahead keeps the day before beside its own");
+    const reloaded = open(true);
+    const { ach } = reloaded.daily.data;
+    reloaded.step(0.3);
+    check(
+      reloaded.daily.data.cur.day === day && reloaded.daily.data.cur.done.join() === "true,false,false" && reloaded.daily.status().list[0].done,
+      "a page opened then is still in today, with its challenge done",
+    );
+    check(reloaded.daily.data.ach === ach && ach.m.x === 4, "and with today's counts, which go on being counted");
+    for (let i = 0; i < 40; i++) reloaded.step(0.3);
+    check(paidFor(reloaded) === 0 && told(reloaded.toasts) === 0, "nothing of it is paid or announced again");
+    b.step(0.3);
+    b.daily.flush(true);
+    check(
+      b.daily.data.cur.day === day + 1 && !b.daily.data.cur.done.some(Boolean) && !b.daily.data.ach.m.x,
+      "the tab ahead stays in its own day, without today's marks",
+    );
+  }
+
+  {
+    const [a, b] = start();
+    const { day } = a.daily.data.cur;
+    b.daily.offset = DAY;
+    b.step(0.3);
+    finish(b, 0);
+    b.step(0.3);
+    b.daily.offset = 2 * DAY;
+    b.step(0.3);
+    b.daily.flush(true);
+    check(stored().cur.day === day + 2 && days(stored().earlier).join() === `${day},${day + 1}`, "the tab ahead moves on another day and keeps both before it");
+    a.daily.offset = DAY;
+    a.step(0.3);
+    check(a.daily.data.cur.day === day + 1 && a.daily.data.cur.done[0], "a tab that slept meanwhile wakes in the day between and finds the challenge done");
+    finish(a, 0);
+    for (let i = 0; i < 40; i++) a.step(0.3);
+    check(paidFor(b) === 1 && paidFor(a) === 0, "and is not paid for it again");
+  }
+
+  {
+    const [a] = start();
+    const { day } = a.daily.data.cur;
+    for (const i of [0, 1, 2]) finish(a, i);
+    a.step(0.3);
+    const once = a.daily.log.filter((l) => l.startsWith("done:") || l === "all").length;
+    const { money } = a.state.stats;
+    a.daily.offset = DAY;
+    a.step(0.3);
+    a.daily.offset = 0;
+    a.step(0.3);
+    check(a.daily.data.cur.day === day && a.daily.data.cur.all, "with the clock set back the day is there as it was left");
+    for (const i of [0, 1, 2]) finish(a, i);
+    a.step(0.3);
+    check(a.daily.log.filter((l) => l.startsWith("done:") || l === "all").length === once && a.state.stats.money === money, "and pays nothing a second time");
+    a.daily.offset = DAY;
+    a.step(0.3);
+    check(
+      a.daily.data.cur.day === day + 1 && a.daily.log.filter((l) => l.startsWith("day:")).length === 2,
+      "forward again, the next day is not opened twice either",
+    );
+    for (let n = 2; n < 9; n++) {
+      a.daily.offset = n * DAY;
+      a.step(0.3);
+    }
+    a.daily.flush(true);
+    check(days(stored().earlier).join() === [3, 4, 5, 6, 7].map((n) => day + n).join(), "only the last five days are kept");
+    a.daily.offset = 0;
+    a.step(0.3);
+    check(a.daily.data.cur.day === day + 8, "a clock set back past them opens no old day anew");
+  }
+
+  {
+    const [a] = start();
+    finish(a, 1);
+    a.step(0.3);
+    a.daily.flush(true);
+    const { earlier: _, later: __, ...old } = stored();
+    storage.setItem(KEY, JSON.stringify(old));
+    const page = open(true);
+    page.step(0.3);
+    page.daily.flush(true);
+    check(done() === "false,true,false" && !stored().earlier.length, "a block saved before days were kept opens as it was");
+    storage.setItem(KEY, JSON.stringify({ ...old, earlier: [null, 3, { cur: { day: "x" } }, { cur: { ...old.cur, day: old.cur.day - 1, picks: [null] } }] }));
+    const bent = open(true);
+    bent.step(0.3);
+    bent.daily.flush(true);
+    check(done() === "false,true,false" && !stored().earlier.length, "and broken earlier days are dropped");
+  }
+
   {
     storage.setItem(KEY, JSON.stringify({ v: 1, owed: [{ why: "test", money: 70 }] }));
     const a = open(

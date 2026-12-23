@@ -267,8 +267,9 @@ export class Daily {
     this.t = 0;
     const day = dayOf(this.now());
     if (day !== this.data.cur?.day && this.askingServer()) return this.tick(dt);
-    // another tab may have begun this day already, by a clock ahead of this one
-    if (day > (this.data.cur?.day ?? -1)) this.join();
+    // another tab may have begun this day already, or have left it by a clock ahead of this one
+    const open = this.data.cur?.day ?? -1;
+    if (day > open || (day < open && this.data.earlier.some((p) => p.cur!.day <= day))) this.join();
     if (this.book.roll(day)) {
       this.dirty = true;
       this.log.push(`day:${this.data.cur!.day}`);

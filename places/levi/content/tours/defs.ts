@@ -8,7 +8,6 @@ export const COMPANY_SLOGAN = '"Nature guarantees nothing. Neither do we."';
 export interface TourDef {
   id: TourId;
   name: string;
-  blurb: string;
   price: number;
   from: number;
   to: number;
@@ -20,7 +19,6 @@ export const TOURS: Record<TourId, TourDef> = {
   husky: {
     id: "husky",
     name: "Husky safari",
-    blurb: "drive your own dog team round the forest loop, timed",
     price: 30,
     from: 8,
     to: 20,
@@ -30,7 +28,6 @@ export const TOURS: Record<TourId, TourDef> = {
   safari: {
     id: "safari",
     name: "Snowmobile safari",
-    blurb: "guided convoy to the lean-to on the lake shore, sausage included",
     price: 40,
     from: 8,
     to: 23,
@@ -40,7 +37,6 @@ export const TOURS: Record<TourId, TourDef> = {
   reindeer: {
     id: "reindeer",
     name: "Reindeer sleigh ride",
-    blurb: "a slow lap in a sleigh, lichen for the herd, hot juice in the kota",
     price: 20,
     from: 9,
     to: 21,
@@ -50,7 +46,6 @@ export const TOURS: Record<TourId, TourDef> = {
   aurora: {
     id: "aurora",
     name: "Aurora hunt",
-    blurb: "out to the dark lake shore to wait for the northern lights",
     price: 25,
     from: 17,
     to: 6,

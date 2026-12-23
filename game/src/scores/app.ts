@@ -2,7 +2,6 @@ import { keyText } from "../ui/keyLayout";
 import { BOARDS, boardOf, type BoardDef } from "./boards";
 import { fmtScore, PERIOD_NAME, PERIODS, type BoardReply, type Period, type SummaryReply } from "./proto";
 import type { Pb } from "./store";
-import { TOUCH } from "../ui/device";
 import { onTouch } from "../ui/touchTexts";
 import { escapeHtml } from "../ui/escapeHtml.ts";
 
@@ -11,7 +10,7 @@ export interface PhoneScoresApp {
   sub: string;
   color: string;
   title: string;
-  foot: string;
+  foot?: string;
   render: (body: HTMLElement) => void;
   back: () => boolean;
   key: (code: string) => boolean;
@@ -77,12 +76,7 @@ html.touch .sc-b.dim{min-height:44px}
 .sc-empty{padding:16px 12px;border-radius:12px;border:1px dashed rgba(35,42,51,.3);text-align:center;line-height:1.4}
 `;
 
-const EMPTY = [
-  "Nobody yet. It is yours for the taking.",
-  "Empty. Even the reindeer haven't tried.",
-  "No entries. Be the first.",
-  "Blank, like a fresh piste at 09:00.",
-];
+const EMPTY = ["Nobody yet.", "Empty. Even the reindeer haven't tried.", "No entries. Be the first.", "Blank, like a fresh piste at 09:00."];
 const HEADLINE = ["ski.speed", "ski.jump", "ski.trick", "hunt.moose", "fish.big", "town.karaoke", "town.crawl", "town.fun", "tours.husky", "ski.slalom"];
 const RECORDS = 5;
 const MINE = 6;
@@ -119,7 +113,6 @@ export class ScoresApp {
       sub: "records · rivals",
       color: "#b8860b",
       title: "Kunniataulu",
-      foot: TOUCH ? "" : "↑/↓ Enter · ←/→ period · Esc back",
       render: (body) => {
         if (!document.getElementById("scores-css")) {
           const st = document.createElement("style");
@@ -227,7 +220,7 @@ export class ScoresApp {
     const loading = online && !s && !down;
     let html = "";
     if (!online) html += `<div class="ph-card">Offline: your bests only.</div>`;
-    else if (down) html += `<div class="ph-card">The scorekeeper is in the sauna. Your bests are safe; try again in a moment.</div>`;
+    else if (down) html += `<div class="ph-card">The scorekeeper is in the sauna. Your bests are safe.</div>`;
     if (!this.h.uploads) html += `<div class="ph-card">Practice session: scores stay on this device.</div>`;
     if (news.length) html += `<div class="sc-news">${news.map((n) => `<span>${escapeHtml(n)}</span>`).join("")}</div>`;
     const mine = BOARDS.map((def) => ({ def, rank: this.rankOf(s, def.id), pb: pbs[def.id] }))

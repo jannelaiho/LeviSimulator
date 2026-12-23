@@ -78,7 +78,7 @@ export class DailyUi {
     c.picks.forEach((p, i) => (html += row(p, c.done[i], false)));
     if (c.all) {
       const next = [3, 7, 14, 30].find((n) => n > streak) ?? Math.ceil((streak + 1) / 30) * 30;
-      html += `<div class="dl-f all">All three done. Streak: ${streak} day${streak === 1 ? "" : "s"}. Next streak reward at ${next} days: ${escapeHtml(rw(milestoneOf(next)!))}. ${escapeHtml(streakRule(s, this.h.runs()))}</div>`;
+      html += `<div class="dl-f all">All three done. Next streak reward at ${next} days: ${escapeHtml(rw(milestoneOf(next)!))}. ${escapeHtml(streakRule(s, this.h.runs()))}</div>`;
     } else {
       html += `<div class="dl-f">All three: ${escapeHtml(rw(allReward()))}. ${escapeHtml(streakRule(s, this.h.runs()))}</div>`;
     }

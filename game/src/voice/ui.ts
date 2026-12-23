@@ -43,7 +43,7 @@ const STATUS: Record<string, string> = {
   off: "",
   starting: "Connecting…",
   on: "",
-  unavailable: "Voice chat isn't available on this server right now.",
+  unavailable: "Voice chat isn't available on this server.",
   resting: "Voice is resting for today (free allowance used up). Back later.",
   nomic: "No microphone (blocked or missing). Try Listen only.",
   offline: "Voice works when you are online with other players.",
@@ -86,9 +86,7 @@ function mountShareBadge(v: VoiceSystem, hint: VoiceUi["hint"]): HTMLDivElement 
     if (sh.sharing) return sh.stop();
     if (!sh.canStart)
       return void hint(
-        v.settings.on
-          ? "Voice chat isn't connected right now, so there is nobody to share with. Try again in a moment."
-          : "Turn on voice chat in Settings, under Online, to share your screen.",
+        v.settings.on ? "Voice chat isn't connected. Try again in a moment." : "Turn on voice chat in Settings, under Online, to share your screen.",
         true,
       );
     const done = () => badge.classList.toggle("show", shareBadgeState(v) !== "");

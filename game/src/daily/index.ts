@@ -221,9 +221,9 @@ export class Daily {
 
   private tileSub(): string {
     const c = this.data.cur;
-    if (!c || c.day !== dayOf(this.now())) return "today's three · trophies";
+    if (!c || c.day !== dayOf(this.now())) return "today's three";
     const n = c.done.filter(Boolean).length;
-    return n >= c.picks.length ? "today ✓ · trophies" : `today ${n}/${c.picks.length} · trophies`;
+    return n >= c.picks.length ? "today ✓" : `today ${n}/${c.picks.length}`;
   }
 
   private playingNow(): boolean {

@@ -345,7 +345,7 @@ export class FrostaFeed {
     if (r?.post) {
       this.recordPost(r.post.id, p.subject, p.moments);
       this.closeSheet(false);
-      this.o.toast("Posted to Frostagram. Fame is one reindeer away.", "good");
+      this.o.toast("Posted. Fame is one reindeer away.", "good");
       this.o.onPosted?.();
       return;
     }
@@ -465,7 +465,7 @@ export class FrostaFeed {
     head.append(tabs);
     body.style.gap = "0";
     if (!this.o.net.client.isOnline) {
-      body.innerHTML = `<div class="ph-card">Offline — the feed needs a connection.<br><br>Private snaps still work: Camera, then Space.</div>`;
+      body.innerHTML = `<div class="ph-card">Offline. Private snaps still work.</div>`;
       return;
     }
     body.innerHTML = `<div class="fg-pill">New posts ↑</div><div class="fg-list"></div><div class="fg-end">Loading…</div>`;
@@ -549,11 +549,7 @@ export class FrostaFeed {
       }
     }
     if (fresh && this.newest > this.st.seen) (this.st.seen = this.newest), this.save();
-    v.end.textContent = this.hasMore
-      ? "Loading…"
-      : v.list.children.length
-        ? "That's all. Go make memories."
-        : `No posts yet. Be the first: Camera, ${TOUCH ? "Snap" : "Space"}, Post.`;
+    v.end.textContent = this.hasMore ? "Loading…" : v.list.children.length ? "That's all. Go make memories." : "No posts yet. Be the first.";
     if (this.hasMore)
       requestAnimationFrame(() => {
         if (this.view !== v || gen !== this.gen) return;

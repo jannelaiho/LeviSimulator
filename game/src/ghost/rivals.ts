@@ -69,14 +69,14 @@ export class RivalsView {
     const online = this.h.online();
     const paint = (data: GhostIndex | null, down: boolean): void => {
       body.replaceChildren(this.head("Piste ghosts", "Race another player's best run down a long piste."));
-      if (!online) body.append(el("div", "ph-card", "Offline: only your own ghosts, nobody else's."));
+      if (!online) body.append(el("div", "ph-card", "Offline: only your own ghosts."));
       else if (down) body.append(el("div", "ph-card", "The ghost keeper is in the sauna. Try again in a moment."));
       else if (!this.h.uploads) body.append(el("div", "ph-card", "Practice session: your runs stay on this device."));
       const rows = this.h.courses
         .map((c) => ({ c, g: data?.pistes[c.id], mine: this.h.myBest(c.id) }))
         .filter((r) => r.g || r.mine)
         .sort((a, b) => (b.g?.[2] ?? 0) - (a.g?.[2] ?? 0) || a.c.name.localeCompare(b.c.name));
-      if (!rows.length) body.append(el("div", "sc-empty", data ? "No ghosts yet. Ski a long piste from its top to the bottom and yours is the first." : "…"));
+      if (!rows.length) body.append(el("div", "sc-empty", data ? "No ghosts yet. Ski a long piste top to bottom and yours is the first." : "…"));
       for (const { c, g, mine } of rows) {
         const b = el("button", "sc-b") as HTMLButtonElement;
         const n = el("span", "n");

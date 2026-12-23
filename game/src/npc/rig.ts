@@ -1890,14 +1890,14 @@ export class CharacterBatch {
     this.sway = Math.min(1, Math.abs(pose.hipL - pose.hipR) * 0.8 + Math.abs(pose.rootRoll) + 0.15);
     this.c2 = look.accent ?? look.jacket;
     this.bare = look.bare ? 1 : 0;
+    if (this.body && lod < 2) {
+      const near = lod === 0 && (x - this.cam.x) ** 2 + (z - this.cam.z) ** 2 <= this.liteR2;
+      this.addBody(this.body, x, y, z, yaw, ground, pose, look, head, lod === 1 ? 2 : near ? 0 : 1);
+      return;
+    }
     this.setRoot(x, y, z, yaw, pose, sc);
     if (lod >= 2) {
       this.addFar(pose, look, head);
-      return;
-    }
-    if (this.body) {
-      const near = lod === 0 && (x - this.cam.x) ** 2 + (z - this.cam.z) ** 2 <= this.liteR2;
-      this.addBody(this.body, x, y, z, yaw, ground, pose, look, head, lod === 1 ? 2 : near ? 0 : 1);
       return;
     }
     if (lod === 1) {

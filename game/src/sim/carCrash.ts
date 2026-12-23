@@ -158,6 +158,16 @@ function stopAtLedge(v: VehicleState, w: SimWorld, dt: number, ox: number, oz: n
   v.vz *= -0.2;
 }
 
+const LIP_S = 0.1;
+const LIP_DROP_M = 0.3;
+
+/** Looks a fixed time ahead, not one frame, so that the same lip throws a snowmobile at every frame rate. */
+function leavesLip(v: VehicleState, w: SimWorld, vy: number, dt: number): boolean {
+  const rest = Math.max(0, LIP_S - dt);
+  const t = dt + rest;
+  return w.heightAt(v.x + v.vx * rest, v.z + v.vz * rest) < v.y + vy * t - 0.5 * G * t * t - LIP_DROP_M;
+}
+
 export function groundFollow(s: SimState, v: VehicleState, w: SimWorld, dt: number, ox: number, oz: number): void {
   stopAtLedge(v, w, dt, ox, oz);
   const br = vehicleBankRide(v.kind, bankAt(w, v.x, v.z));
@@ -180,7 +190,8 @@ export function groundFollow(s: SimState, v: VehicleState, w: SimWorld, dt: numb
     }
   }
   const yb = v.y + vy * dt - 0.5 * G * dt * dt;
-  if (g < yb - 0.12 && hs > 7 && vy > -2 && v.kind !== "snowcat" && v.kind !== "kicksled") {
+  const over = v.kind === "snowmobile" ? g < yb && leavesLip(v, w, vy, dt) : g < yb - 0.12;
+  if (over && hs > 7 && vy > -2 && v.kind !== "snowcat" && v.kind !== "kicksled") {
     v.air = true;
     v.vy = vy - G * dt;
     v.y = yb;

@@ -306,6 +306,12 @@ await whileFull(async () => {
 });
 check(stored("owner.v1").p0 === "bertta" && stored("owner.v1").p7 === "aino", "nor does it claim the older run that is still stored");
 
+await whileFull(async () => {
+  a.ski(0, 4);
+  await settle();
+});
+check(stored("owner.v1").p0 === "bertta" && a.sent.filter((x) => x.startsWith("p0 ")).length === 2, "but it is sent as this character's");
+
 fresh();
 const forty = Object.fromEntries(pistes.slice(0, 40).map((p) => [p.id, best]));
 storage.setItem("levisim.ghost.v1", m.stringifyBook(forty));

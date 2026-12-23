@@ -72,6 +72,7 @@ import { seatHeightAt } from "../world/seats";
 import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
 import { LOD } from "../npc/common";
+import { SeatRuns } from "./seatRuns";
 
 export interface CarPose extends Seated {
   speed: number;
@@ -1510,6 +1511,7 @@ export class RemotePlayers {
   readonly root = new THREE.Group();
   readonly map = new Map<number, RemotePlayer>();
   readonly list: RemotePlayer[] = [];
+  readonly seats = new SeatRuns();
   private batch = new CharacterBatch(ROOM_CAP + 4, "remote-players");
   private offset: number | null = null;
   private readonly wall = new ServerWall();
@@ -1551,6 +1553,7 @@ export class RemotePlayers {
     const r = this.map.get(id);
     if (!r) return;
     r.dispose();
+    this.seats.forget(id);
     this.map.delete(id);
     this.list.splice(this.list.indexOf(r), 1);
   }
@@ -1593,10 +1596,12 @@ export class RemotePlayers {
     this.selfId = selfId;
     for (const e of list) {
       const id = e[0] as number;
-      if (id === selfId) continue;
-      const r = this.map.get(id);
-      if (!r) continue;
-      r.hear(sampleFrom(serverMs - (e[1] as number), e.slice(2) as WireState), this.serverNow());
+      const r = id === selfId ? null : this.map.get(id);
+      if (r === undefined) continue;
+      const at = serverMs - (e[1] as number);
+      const state = e.slice(2) as WireState;
+      this.seats.hear(id, selfId, at, state);
+      r?.hear(sampleFrom(at, state), this.serverNow());
     }
   }
 

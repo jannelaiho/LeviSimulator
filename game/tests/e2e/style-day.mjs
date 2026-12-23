@@ -18,7 +18,7 @@ const SEE = `void (window.__see=(x,z,yaw=0,back=5,dist=5,pitch=0.25,left=Math.mi
 const OK = `void (window.__ok=(r)=>{if(r!==true)throw new Error("setup: "+r)})`;
 const HAP = `void (window.__hap=(kind,into=0.4)=>{for(let d=0;d<30;d++)for(const h of L.events.rules.plan(d))if(h.kind===kind){L.state.time=h.start+(h.end-h.start)*into;return window.__h=h;}throw new Error("no "+kind)})`;
 // both shows are over the front slope, seen from the foot of it
-const SHOW = `void (window.__show=(x,z)=>{const t=L.events.places.torch.path,[tx,tz]=t.at(t.total/2);__go(x,z,Math.atan2(x-tx,z-tz),7,-0.3)})`;
+const SHOW = `void (window.__show=(x,z,over)=>{const t=L.events.places.torch.path,[tx,tz]=over?[(over[0][0]+over[1][0])/2,(over[0][1]+over[1][1])/2]:t.at(t.total/2);__go(x,z,Math.atan2(x-tx,z-tz),7,-0.3)})`;
 // a happening can move: a stop must fail rather than picture the empty place it left
 const VIEW = `void (window.__inView=(x,y,z,far=1000)=>{const d=L.camera.position.distanceTo({x,y,z});const v=L.camera.position.clone().set(x,y,z).project(L.camera);if(v.z>1||Math.abs(v.x)>0.9||Math.abs(v.y)>0.9||d>far)throw new Error("out of view: "+[v.x,v.y,v.z,d].map((n)=>n.toFixed(2)))})`;
 const foamInView = `__inView(__h.x,L.world.heightAt(__h.x,__h.z)+1,__h.z)`;
@@ -135,9 +135,9 @@ const G = {
         [],
         [
           `__hap("fireworks",0.5)`,
-          `__show(-1290,-1560)`,
+          `__show(-1290,-1560,__leviSeasonFx.sites.main)`,
           "frames:530",
-          `(()=>{const t=L.events.places.torch.path,[x,z]=t.at(t.total/2);__inView(x,L.world.heightAt(x,z)+40,z)})()`,
+          `(()=>{const F=__leviSeasonFx;__ok(F.fw.active>0||"no fireworks in the air");for(const [x,z] of F.sites.main)__inView(x,L.world.heightAt(x,z)+40,z)})()`,
         ],
       ],
       ["drones", [], [`L.droneShow.force()`, `__show(-1325,-1625)`, "frames:300", `(()=>{const [x,y,z]=L.droneShow.sky;__inView(x,y,z)})()`]],
@@ -149,7 +149,7 @@ const G = {
           `void (window.__torch=(off=0)=>{const t=L.events.places.torch.path,u=Math.min(1,(L.state.time-__h.start)/((__h.end-__h.start)*0.75));return t.at(Math.max(0,Math.min(t.total,t.total*u+off)))})`,
           `(()=>{const [x,z]=__torch(25),[tx,tz]=__torch(-30);__go(x,z,Math.atan2(x-tx,z-tz),7,0.1)})()`,
           "frames:120",
-          `(()=>{const [x,z]=__torch();__inView(x,L.world.heightAt(x,z)+1,z,60)})()`,
+          `(()=>{const [x,z]=L.events.rules.at(__h,L.state.time);__inView(x,L.world.heightAt(x,z)+1,z,60)})()`,
         ],
       ],
     ],

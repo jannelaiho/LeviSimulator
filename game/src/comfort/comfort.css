@@ -40,3 +40,6 @@ html.big-text:not(.touch) .rwheel.one {
 html.big-text .ev-panel .row .t {
   line-height: 1.25;
 }
+html.big-text:not(.touch) .drv-heat {
+  left: 400px;
+}

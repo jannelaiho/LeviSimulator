@@ -7,7 +7,7 @@ globalThis.document.getElementById = () => null;
 globalThis.location.search = "?dailytest";
 const out = await build({
   stdin: {
-    contents: `export { Daily } from "./src/daily/index.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three";`,
+    contents: `export { Daily } from "./src/daily/index.ts"; export { TPL_BY_ID, fmtProgress } from "./src/daily/templates.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,7 +17,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { Daily, StreakStore, oldStreak, newState, RemotePlayers, Scene } = await import(
+const { Daily, TPL_BY_ID, fmtProgress, StreakStore, oldStreak, newState, RemotePlayers, Scene } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 let failures = 0;
@@ -25,6 +25,10 @@ const check = (c, name) => {
   console.log(`${c ? "PASS" : "FAIL"} ${name}`);
   if (!c) failures++;
 };
+
+const unitTpl = (u) => [...TPL_BY_ID.values()].find((t) => t.unit === u);
+check(fmtProgress(unitTpl("bars"), 1, 2) === "1 / 2 different bars", "a goal's progress names its unit once");
+check(fmtProgress(unitTpl("×"), 1, 2) === "1 / 2 times", "counted goals read as numbers");
 
 const KEY = "levisim.daily.v1";
 const NOW = Date.UTC(2026, 11, 23, 10);

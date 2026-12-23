@@ -1131,7 +1131,7 @@ export class BigMap {
     }
     row(LOOK.liftSwatch || PAL.lift, "Lift");
     const latu = document.createElement("i");
-    latu.className = "sw";
+    latu.className = "sw track";
     latu.style.background = LOOK.trackSwatch || `repeating-linear-gradient(90deg,${PAL.latu} 0 4px,transparent 4px 7px)`;
     row(latu, "Ski track");
     for (const k of ["home", "hop", "bar", "food", "shop", "rental", "hotel", "sauna", "atm", "cabin", "bus", "taxi", "heli", "activity"] as const) {
@@ -1146,7 +1146,7 @@ export class BigMap {
     row(you, "You");
     const tgt = document.createElement("canvas");
     tgt.width = tgt.height = Math.round(18 * this.pr);
-    drawTarget(tgt.getContext("2d")!, tgt.width / 2, tgt.height * 0.92, TARGET_COLOR.quest, tgt.width * 0.22, 0.99);
+    drawTarget(tgt.getContext("2d")!, tgt.width / 2, tgt.height * 0.95, TARGET_COLOR.quest, tgt.width * 0.33, 0.83);
     row(tgt, "Your target");
     return el;
   }

@@ -901,7 +901,10 @@ export class Room extends DurableObject<Env> {
     if (pruneChat(this.history, Date.now())) void this.ctx.storage.put("chat", this.history); // old lines are not replayed; write only if something expired
     const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now(), fx: SERVER_FX };
     welcome.ft = c.a.ft;
-    if (ghost && id === ghost.id) welcome.re = 1;
+    if (ghost && id === ghost.id) {
+      welcome.re = 1;
+      if (ghost.pk?.length) welcome.pk = ghost.pk;
+    }
     if (c.a.fx & FX_DROPS) {
       const gone = this.drops.sweep(Date.now());
       if (gone.length) this.dropsChanged(gone);

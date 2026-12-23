@@ -24,6 +24,8 @@ interface Track {
   wakeAt: number;
   owner?: number;
   driving?: boolean;
+  /** what I last said of it may be unknown to the room, or overruled by now */
+  sayAgain?: boolean;
 }
 
 const keyOf = (p: WireParked): string => `${p.slice(0, 8).join(",")},${p[8] & ~PK.alarm}`;
@@ -69,6 +71,7 @@ export class ParkedSync {
   ) {
     net.onParked = (id, p) => this.receive(id, id === 0 ? (p.map((n, i) => (i === 8 ? n & ~PK.alarm : n)) as WireParked) : p);
     net.onParkedLeave = (id) => this.release(id);
+    net.onParkedAfresh = (mine) => this.afresh(mine);
   }
 
   private track(propId: number): Track {
@@ -86,8 +89,11 @@ export class ParkedSync {
     this.stats.recv++;
     if (owner && !this.free(owner, p)) return;
     const t = this.track(p[0]);
+    const taken = !!(p[8] & PK.taken);
+    if (t.driving && taken && !owner) return;
+    if (t.driving && !taken) t.sayAgain = true;
     t.key = keyOf(p);
-    if (p[8] & PK.taken) {
+    if (taken) {
       this.drive.netTaken.add(p[0]);
       t.owner = owner || undefined;
       t.target = null;
@@ -112,6 +118,16 @@ export class ParkedSync {
       t.target = null;
       t.key = "";
     }
+  }
+
+  /** Another room, or the same one after a break: who drives what is told anew. `mine` are the cars the room holds as driven by me. */
+  private afresh(mine: readonly number[]): void {
+    this.drive.netTaken.clear();
+    for (const t of this.tracks.values()) {
+      t.owner = undefined;
+      if (t.driving) t.sayAgain = true;
+    }
+    for (const propId of mine) this.track(propId).driving = true;
   }
 
   update(s: SimState, dt: number): void {
@@ -183,7 +199,7 @@ export class ParkedSync {
   private sendTaken(v: VehicleState, driving: boolean, online: boolean): void {
     const t = this.track(v.propId);
     if (!online || this.tok < 1 || this.time - t.sentAt < SEND_MS / 1000) return;
-    if (driving === !!t.driving) return;
+    if (driving === !!t.driving && !(driving && t.sayAgain)) return;
     if (!driving && isMoving(v)) return;
     const w = wireOf(v.propId, v);
     w[8] &= ~(PK.moving | PK.alarm);
@@ -195,6 +211,9 @@ export class ParkedSync {
     t.key = keyOf(w);
     t.target = null;
     t.driving = driving;
+    t.sayAgain = false;
+    t.owner = undefined;
+    this.drive.netTaken.delete(v.propId);
   }
 
   private follow(v: VehicleState, r: WireParked, dt: number): void {

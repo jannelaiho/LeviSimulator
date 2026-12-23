@@ -192,6 +192,7 @@ export class Net {
           }
           this.sendClock.reset();
           if (this.client.watch && this.watchCam) this.client.send(["v", this.watchCam]);
+          this.onParkedAfresh?.((w.pk ?? []).filter((n) => Number.isInteger(n)));
           for (const pk of w.parked ?? []) {
             const v = validParked(pk);
             if (v) this.onParked?.(0, v);
@@ -437,6 +438,7 @@ export class Net {
 
   private clearRemotes(): void {
     this.remotes.clear();
+    this.onParkedAfresh?.([]);
     this.mutes.forgetIds();
   }
 
@@ -683,6 +685,7 @@ export class Net {
   onWelcome?: (room: string, resumed: boolean) => void;
   onParked?: (id: number, p: WireParked) => void;
   onParkedLeave?: (id: number) => void;
+  onParkedAfresh?: (mine: readonly number[]) => void;
   sendParked(p: WireParked): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["k", ...p]);

@@ -60,6 +60,8 @@ function resident(id: number, at: { x: number; z: number }, slot: number): Resid
     fed: true,
     spook: 0,
     eatT: 0,
+    lying: false,
+    rest: 0,
     name: "",
     tint: 0,
     scale: 1,

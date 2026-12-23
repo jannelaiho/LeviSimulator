@@ -212,16 +212,17 @@ run 0 --no-rebase
 
 # A file of the game that the branch changes and Biome would rewrite stops the push; without Biome the check is skipped aloud.
 mkdir -p game/src places/levi/content && printf 'export const x = 1\n' >game/src/new.ts && cp game/src/new.ts places/levi/content/deer.ts && cp game/src/new.ts loose.ts
+mkdir -p tools && cp game/src/new.ts tools/new.mjs && printf 'echo  x\n' >tools/new.sh && printf 'export const = ;\n' >game/src/broken.ts
 printf 'node_modules\n' >.gitignore && printf 'not code\n' >game/notes.md
 printf '{ "vcs": { "enabled": false } }\n' >game/biome.json
 g add -A && g commit -qm 'feat: new files'
 pushed=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
 mkdir -p game/node_modules && ln -s "$root/game/node_modules/.bin" game/node_modules/.bin
 run 2 --no-rebase
-[[ $(sed -n '/not formatted:/,/nothing was pushed/p' "$tmp/out" | grep '^  ' | paste -sd' ') = '  game/src/new.ts   places/levi/content/deer.ts' ]] ||
+[[ $(sed -n '/not formatted:/,/nothing was pushed/p' "$tmp/out" | grep '^  ' | paste -sd' ') = '  game/src/new.ts   places/levi/content/deer.ts   tools/new.mjs' ]] && grep -q '^::error title=parse.*broken.ts' "$tmp/out" ||
   { cat "$tmp/out" >&2; echo 'FAIL the unformatted files are not named' >&2; exit 1; }
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$pushed" ]] || { echo 'FAIL an unformatted file was pushed' >&2; exit 1; }
-printf 'export const x = 1;\n' | tee game/src/new.ts >places/levi/content/deer.ts
+printf 'export const x = 1;\n' | tee game/src/new.ts game/src/broken.ts tools/new.mjs >places/levi/content/deer.ts
 printf 'broken\n' >game/biome.json && g commit -qam 'fix: format'
 run 2 --no-rebase
 grep -Fq 'the format check failed' "$tmp/out"

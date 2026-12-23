@@ -18,7 +18,7 @@ import type { Pose } from "../npc/rig";
 import { crashPose } from "../npc/anim";
 import { tossPose } from "../player/throwables";
 import { senderNear } from "../net/heard";
-import { remoteToss } from "../net/remotes";
+import { remoteToss, type RemotePlayer } from "../net/remotes";
 import { audio } from "../audio";
 import { PUFF_UP_M, SnowPuffs } from "../fx/snowPuff";
 import { weather, weatherAt } from "../render/weather";
@@ -36,6 +36,7 @@ import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
 import { BIG, Balls, H, SMALL, qPos, qVel, stepBall, type Ball, type BallHit } from "./balls";
 import { CamSnow, Splats } from "./splats";
+import type { Wearer } from "./stuckSnow";
 import { Reactions } from "./reactions";
 import { Forts } from "./forts";
 import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight";
@@ -52,6 +53,7 @@ const THROW_EARLY_MS = 1500;
 const THROW_LATE_MS = 5000;
 const HIT_LATE_MS = 20_000;
 const THROWS_EACH = 12;
+const STRUCK_KEPT = 32;
 
 export interface SnowballOptions {
   scene: THREE.Scene;
@@ -116,6 +118,8 @@ export class SnowballGlue {
   private lastThrow = -1e9;
   private paused = false;
   private remoteAnim = new Map<number, { scoop: number; scoopFrom: number; thr: number }>();
+  /** Balls that hit a friend on this screen, before the friend's own word of the hit came. */
+  private struck: Ball[] = [];
   private hud: HTMLDivElement | null = null;
   private hudHtml = "";
   private arcDots: THREE.InstancedMesh;
@@ -686,7 +690,14 @@ export class SnowballGlue {
       case "remote": {
         const r = this.o.net.remotes.map.get(h.remote!);
         this.puffs.spawn(h.x, h.z, 0.45, fx * 1.5, fz * 1.5, h.y);
-        if (r?.cur) this.splats.body(r.group, h.x - r.cur.x, h.y - r.cur.y, h.z - r.cur.z, h.nx, h.nz, size * 0.8, null);
+        if (r?.cur) {
+          const dx = h.x - r.held.x,
+            dz = h.z - r.held.z,
+            d = Math.hypot(dx, dz) || 1;
+          this.splats.onFriend(r, h.y, dx / d + h.nx, dz / d + h.nz, size * 0.8);
+        }
+        this.struck.push(b);
+        if (this.struck.length > STRUCK_KEPT) this.struck.shift();
         soft(0.55);
         break;
       }
@@ -833,12 +844,13 @@ export class SnowballGlue {
       const x = d[4] / 100,
         y = d[5] / 100,
         z = d[6] / 100;
-      const predicted = b?.hit?.kind === "remote" && b.hit.remote === id;
+      const predicted = this.struck.some((q) => q.hit?.remote === id && q.owner === d[1] && Math.abs(q.t0 - t0) <= 2 && (slot < 0 || q.npc === slot));
       if (b && !b.done) b.done = true;
       const r = this.o.net.remotes.map.get(id);
       if (!predicted && r?.cur && r.visible) {
         this.puffs.spawn(x, z, 0.5, 0, 0, y);
-        this.splats.body(r.group, x - r.cur.x, y - r.cur.y, z - r.cur.z, (b?.vx ?? 0) * -1, (b?.vz ?? 0) * -1, 0.3, null);
+        if (b) this.splats.onFriend(r, y, -b.vx, -b.vz, 0.3);
+        else this.splats.onFriend(r, y, x - r.held.x, z - r.held.z, 0.3);
         audio.play("thump", { x, y, z }, { gain: 0.5, pitch: 1.6 });
       }
       if (me) {
@@ -1049,6 +1061,15 @@ export class SnowballGlue {
         },
       });
     this.o.getState().stats.fun += won ? 25 : 15;
+  }
+
+  private readonly outside = (w: Wearer): boolean => {
+    const r = w as RemotePlayer;
+    return this.o.net.remotes.map.get(r.id) === r && !!r.cur && !r.cur.interior && r.cur.mode !== "inside";
+  };
+
+  followFriends(): void {
+    this.splats.followFriends(this.outside);
   }
 
   private hudPanel(s: SimState): void {

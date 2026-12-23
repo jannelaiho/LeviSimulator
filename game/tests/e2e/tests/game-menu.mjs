@@ -120,6 +120,14 @@ if (await relock()) {
     check(!(await isUp()) && !(await up()), `an Esc the browser kept closes ${name}, not opening the menu`);
   };
   await kept(() => page.keyboard.press("KeyH"), helpUp, "the controls card");
+  await page.waitForTimeout(1200);
+  check(await relock(), "a click grabs the mouse before a click helper frees it");
+  await page.waitForTimeout(1500);
+  await page.keyboard.press("KeyJ");
+  await page.click(".ev-panel.show h3");
+  await page.waitForTimeout(1000);
+  check((await listUp()) && !(await up()), "a test's click with the mouse grabbed closes nothing and opens no menu");
+  await page.keyboard.press("KeyJ");
   await kept(
     () => page.evaluate(() => window.__levi.today.show()),
     () => page.evaluate(() => document.querySelector(".today").classList.contains("show")),

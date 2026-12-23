@@ -308,7 +308,10 @@ function tapInOneTask(page) {
   return page;
 }
 
-/** A locked pointer sends every mouse event to the canvas, so press Esc before clicking a button. */
+/**
+ * A locked pointer sends every mouse event to the canvas, so free it before clicking a button. The game itself lets go of
+ * it, as when a panel opens: one lost in any other way counts as Esc, which closes what is open or brings up the menu.
+ */
 function releasePointerForClicks(page) {
   if (page.__releasePointer) return page;
   page.__releasePointer = true;
@@ -317,7 +320,9 @@ function releasePointerForClicks(page) {
     const freed = await page
       .evaluate(() => {
         if (!document.pointerLockElement) return false;
-        document.exitPointerLock();
+        const menu = window.__levi?.gameMenu;
+        if (menu?.freeMouse) menu.freeMouse();
+        else document.exitPointerLock();
         return true;
       })
       .catch(() => false);

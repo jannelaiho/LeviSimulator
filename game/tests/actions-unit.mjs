@@ -420,6 +420,81 @@ try {
       clear();
     }
   }
+
+  {
+    const realNow = performance.now;
+    let ms = 1e6;
+    performance.now = () => ms;
+    let there = true;
+    const offers = [];
+    const offer = (id, priority, more) => offers.push(registerAction({ id, priority, label: () => id, run: () => void log.push(id), ...more }));
+    const tap = () => {
+      log.length = 0;
+      keys.press("E", state);
+      keys.release("E", state);
+      return log.join();
+    };
+    const wait = (seconds) => (ms += seconds * 1000);
+    try {
+      state.interior = null;
+      state.player.x = state.player.z = 0;
+      wait(60);
+      state.player.x = 10;
+      offer("crime", 670, { afterPause: true });
+      ok(tap() === "crime" && tap() === "crime", "a crime is on offer when nothing else has used the button, and does not hold back the next");
+      offer("parcels", 740, { label: () => (there ? "parcels" : null), run: () => ((there = false), void log.push("parcels")) });
+      ok(tap() === "parcels", "a friendly action runs");
+      wait(0.3);
+      ok(!promptFor("E", state).includes("crime"), "the prompt does not turn into the crime");
+      ok(tap() !== "crime", "a second tap is not the crime");
+      state.player.x += 2;
+      wait(1.4);
+      ok(tap() !== "crime", "nor is a tap before the pause is over, though the player has walked on");
+      wait(1.4);
+      ok(tap() !== "crime", "and every tap starts the pause again");
+      wait(1.6);
+      ok(tap() === "crime", "after the pause the crime is back");
+      there = true;
+      tap();
+      wait(30);
+      ok(tap() !== "crime", "a player who has not moved since is not offered the crime");
+      state.player.z += 0.6;
+      wait(1.6);
+      ok(tap() === "crime", "one step later it is back");
+
+      there = true;
+      log.length = 0;
+      keys.press("E", state);
+      for (let i = 0; i < 20; i++) {
+        state.player.x += 0.2;
+        wait(0.1);
+        keys.tick(state);
+      }
+      ok(log.join() === "parcels" && !promptFor("E", state).includes("crime"), "a thumb resting on the button after the action is not offered the crime");
+      keys.release("E", state);
+      wait(0.1);
+      ok(tap() !== "crime", "nor is the tap after it lifts");
+      wait(1.6);
+
+      let working = true;
+      offer("work", 740, { label: () => (working ? "work" : null), holdLabel: () => (working ? "work" : null), hold: () => void log.push("hold") });
+      keys.press("E", state);
+      wait(HOLD_S + 0.1);
+      keys.tick(state);
+      state.player.x += 3;
+      wait(5);
+      keys.tick(state);
+      available("E", state);
+      working = false;
+      keys.release("E", state);
+      ok(tap() !== "crime", "a tap right after a long hold is not the crime");
+      wait(1.6);
+      ok(tap() === "crime", "and the crime is back after the pause");
+    } finally {
+      for (const off of offers) off();
+      performance.now = realNow;
+    }
+  }
 } finally {
   e();
   q();

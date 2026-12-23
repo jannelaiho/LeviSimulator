@@ -62,7 +62,7 @@ export class RadioSystem {
   private w: RadioWiring = {};
   private world: World | null = null;
   private car!: {
-    g: Smooth;
+    g: Fader;
     cut: GainNode;
     stat: Smooth;
     statSrc: AudioBufferSourceNode | null;
@@ -71,9 +71,9 @@ export class RadioSystem {
     bleedG: Smooth;
     bleedOn: boolean;
   };
-  private ven!: { g: Smooth; lp: Smooth; pan: PannerNode };
-  private hut!: { g: Smooth; pan: PannerNode };
-  private rem!: { g: Smooth; pan: PannerNode };
+  private ven!: { g: Fader; lp: Smooth; pan: PannerNode };
+  private hut!: { g: Fader; pan: PannerNode };
+  private rem!: { g: Fader; pan: PannerNode };
   private built = false;
   private idle = 0;
   private readonly mix = { car: 0, ven: 0, hut: 0, rem: 0, hear: 0 };
@@ -322,7 +322,8 @@ export class RadioSystem {
     const any = m.car + m.ven + m.hut + m.rem > 0.001;
     if (any) this.idle = 0;
     else this.idle += dt;
-    if (!any && this.idle > 2) {
+    const plugged = this.car.g.plugged || this.ven.g.plugged || this.hut.g.plugged || this.rem.g.plugged;
+    if (!any && (this.idle > 2 || !plugged)) {
       if (this.feed) this.stopFeed();
       this.car.g.set(0);
       this.ven.g.set(0);

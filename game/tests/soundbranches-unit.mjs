@@ -4,7 +4,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { Fader, Valve } from "./src/audio/engine.ts";`,
+    contents: `export { DEFAULT_SETTINGS, Engine, Fader, Smooth, Valve } from "./src/audio/engine.ts";`,
     resolveDir: fileURLToPath(new URL("..", import.meta.url)),
     loader: "ts",
   },
@@ -14,7 +14,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { Fader, Valve } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { DEFAULT_SETTINGS, Engine, Fader, Smooth, Valve } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -28,7 +30,15 @@ function branch() {
     context: ctx,
     plugged: 0,
     target: 0,
-    gain: { setTargetAtTime: (v) => (node.target = v) },
+    writes: 0,
+    gain: {
+      setTargetAtTime: (v) => {
+        node.target = v;
+        node.writes++;
+      },
+      cancelScheduledValues() {},
+      setValueAtTime: (v) => (node.target = v),
+    },
     connect: () => node.plugged++,
     disconnect: () => node.plugged--,
   };
@@ -83,6 +93,66 @@ for (const timed of [false, true]) {
   ok(node.plugged === 1, "a valve waits for its linger time");
   frames(ctx, 0.3, () => v.flow(false));
   ok(node.plugged === 0, "and then shuts");
+}
+
+{
+  const { ctx, node } = branch();
+  const e = { ctx, resting: false };
+  const f = new Fader(e, node, {}, 0.1);
+  const shape = branch().node;
+  const s = new Smooth(ctx, shape.gain, 0.1, f);
+  let v = 1;
+  const frame = () => {
+    f.set(++v);
+    s.set(v);
+  };
+  frames(ctx, 1, frame);
+  ok(shape.writes > 50, "a plugged branch follows its values");
+  e.resting = true;
+  frames(ctx, 2, frame);
+  const [level, colour] = [node.writes, shape.writes];
+  frames(ctx, 60, frame);
+  ok(node.writes === level && shape.writes === colour, "nothing piles up in a branch while the sound is off");
+  e.resting = false;
+  frame();
+  ok(node.target === v && shape.target === v, "and both are right in the first frame after");
+}
+
+{
+  const param = () => ({ value: 0, setTargetAtTime() {}, setValueAtTime() {}, cancelScheduledValues() {} });
+  const made = [];
+  const node = (kind) => {
+    const n = { kind, outs: new Set(), start() {} };
+    for (const k of ["gain", "frequency", "Q", "pan", "delayTime", "threshold", "knee", "ratio", "attack", "release"]) n[k] = param();
+    n.context = ctx;
+    n.connect = (to) => (n.outs.add(to), to);
+    n.disconnect = (to) => n.outs.delete(to);
+    made.push(n);
+    return n;
+  };
+  const ctx = new Proxy(
+    { currentTime: 0, sampleRate: 100, destination: {}, createBuffer: (_n, len) => ({ getChannelData: () => new Float32Array(len) }) },
+    { get: (o, k) => o[k] ?? (String(k).startsWith("create") ? () => node(k) : undefined) },
+  );
+  const e = new Engine(ctx, { ...DEFAULT_SETTINGS });
+  const set = (s) => {
+    e.settings = { ...DEFAULT_SETTINGS, ...s };
+    e.applySettings();
+  };
+  const run = (seconds) => frames(ctx, seconds, () => e.setDuck(1));
+  run(1);
+  ok(!e.resting && e.reverbIn.outs.size === 1, "the engine and its reverb are awake");
+  for (const off of [{ muted: true }, { master: 0 }]) {
+    set(off);
+    run(2);
+    ok(!e.resting, "the engine stays awake while the sound fades out");
+    run(3);
+    ok(e.resting && e.reverbIn.outs.size === 0, `it rests with ${JSON.stringify(off)}`);
+    e.setSpace("room");
+    set({});
+    run(0.1);
+    ok(!e.resting && e.reverbIn.outs.size === 1, "and is awake again when the sound is on");
+  }
 }
 
 console.log(bad ? `FAILED ${bad}` : "PASSED");

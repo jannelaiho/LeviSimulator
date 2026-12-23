@@ -37,13 +37,27 @@ export function saveSettings(s: AudioSettings): void {
 
 export class Smooth {
   private last = NaN;
+  private missed = true;
+  /** @param branch what the parameter shapes; writes to an unplugged branch are never used up, so they are left out */
   constructor(
     private ctx: BaseAudioContext,
     readonly param: AudioParam,
     private tc = 0.08,
+    private branch: Fader | null = null,
     private eps = 0.002,
   ) {}
   set(v: number, tc = this.tc): void {
+    if (this.branch) {
+      if (!this.branch.plugged) {
+        this.missed = true;
+        return;
+      }
+      if (this.missed) {
+        this.missed = false;
+        this.now(v);
+        return;
+      }
+    }
     const settles = v === 0 && this.last !== 0;
     if (!settles && Math.abs(v - this.last) <= this.eps * Math.max(1, Math.abs(v))) return;
     this.last = v;
@@ -58,7 +72,7 @@ export class Smooth {
 
 /** Unplugs a silent branch: browsers work out every sample of a branch whose gain is 0. */
 export class Valve {
-  private open = false;
+  open = false;
   private shutAt = 0;
   constructor(
     private from: AudioNode,
@@ -92,6 +106,7 @@ const SETTLED_TCS = 10;
  */
 export class Fader extends Smooth {
   private valve: Valve;
+  private held = false;
   constructor(
     private e: Engine,
     g: GainNode,
@@ -102,9 +117,20 @@ export class Fader extends Smooth {
     super(e.ctx, g.gain, tc);
     this.valve = new Valve(g, to, tc * SETTLED_TCS);
   }
+  get plugged(): boolean {
+    return this.valve.open;
+  }
   override set(v: number, tc?: number): void {
-    super.set(v, tc);
-    this.valve.flow(v !== 0 && (this.timed || !this.e.resting));
+    if (this.e.resting && !this.timed) {
+      this.valve.flow(false);
+      this.held = true;
+      return;
+    }
+    if (this.held) {
+      this.held = false;
+      this.now(v);
+    } else super.set(v, tc);
+    this.valve.flow(v !== 0);
   }
 }
 

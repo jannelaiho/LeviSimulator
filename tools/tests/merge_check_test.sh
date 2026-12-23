@@ -270,7 +270,7 @@ const nearCases = [
   ["game/src/leaf.ts", "game/src/right.ts game/src/body.bin", "both folder helped hub"],
   ["game/src/leaf.ts", "game/src/right.ts places/levi/data.json", "both folder helped hub"],
   ["game/src/leaf.ts", "game/src/right.ts game/tests/unit.mjs", "both folder helped hub"],
-  ...[".nvmrc", "game/wrangler.jsonc", "game/placeConfig.ts", "game/wranglerPlace.mjs", "game/worker/tsconfig.json", "game/tests/helpers/shortStacks.mjs", "game/tests/helpers/ordinaryDay.mjs"].map(
+  ...[".nvmrc", "game/wrangler.jsonc", "game/placeConfig.ts", "game/wranglerPlace.mjs", "game/worker/tsconfig.json", "game/tests/helpers/shortStacks.mjs", "game/tests/helpers/ordinaryDay.mjs", "game/tests/helpers/villageRun.mjs", "game/tests/helpers/fingerprint.mjs"].map(
     (f) => ["game/src/leaf.ts", `game/src/right.ts ${f}`, "both folder helped hub"],
   ),
   ["game/src/leaf.ts", "game/src/right.ts places/levi/extra.ts", "folder"],

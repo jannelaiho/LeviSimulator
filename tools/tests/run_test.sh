@@ -27,6 +27,11 @@ run 'one passing test'
 exits 0
 prints 'Running a_test.sh'
 
+echo '[ "$(git config gc.auto)" = 0 ]' >"$tmp/tools/tests/a_test.sh"
+run 'a test in which git may start its clean-up in the background'
+exits 0
+echo 'echo fine' >"$tmp/tools/tests/a_test.sh"
+
 echo 'echo the reason; exit 3' >"$tmp/tools/tests/b_test.sh"
 run 'one passing and one failing test'
 exits 1

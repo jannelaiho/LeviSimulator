@@ -8,7 +8,7 @@ export const anything = (own = {}) =>
       k in own
         ? own[k]
         : k === Symbol.iterator
-          ? () => [0, 0, 0, 0][Symbol.iterator]()
+          ? () => [anything(), anything(), anything(), anything()][Symbol.iterator]()
           : k === Symbol.toPrimitive
             ? () => 0
             : k === "then"

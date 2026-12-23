@@ -191,6 +191,7 @@ export type DriveCommand =
   | { a: "tow" }
   | { a: "returnSkis"; x: number; z: number }
   | { a: "policeGone" }
-  | { a: "towed"; id: number };
+  | { a: "towed"; id: number }
+  | { a: "clearStray"; id: number; home?: { x: number; z: number; yaw: number } };
 
 export const heatStars = (heat: number): number => (heat < 8 ? 0 : Math.ceil(heat / 20));

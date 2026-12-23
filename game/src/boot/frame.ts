@@ -1,3 +1,5 @@
+import { sceneTaken } from "../cutscene/holdSkip";
+import { eyesFit, OwnEyes, setNear } from "../player/ownEyes";
 import { feetDrop } from "../world/drawnRoofs";
 import * as THREE from "three";
 import { hourOfDay, step, TICK, type PlayerState } from "../sim";
@@ -22,6 +24,7 @@ import type { Phone } from "../player/phone";
 import type { BrawlGlue } from "../player/brawl";
 import type { InteriorSystem } from "../interiors";
 import type { Game } from "./game";
+import { riseAcross } from "../npc/skiFeet";
 import { staysPut } from "./trip";
 import { jumpBlocked, tickHolds } from "./input";
 import { openVenueCounter, overlayOpen } from "./overlays";
@@ -76,6 +79,7 @@ export class FrameLoop {
   private readonly frameInfo: FrameInfo;
   private readonly tickInfo: TickInfo;
   private readonly phone: Phone;
+  private readonly eyes: OwnEyes;
   private readonly brawl: BrawlGlue;
   private readonly interiors: InteriorSystem;
 
@@ -86,6 +90,7 @@ export class FrameLoop {
   ) {
     this.frameInfo = { dt: 0, playing: false, paused: true, active: false, clock: 0, bg: false, state: g.run.state, pos: this.pos };
     this.phone = g.host.get("phone");
+    this.eyes = new OwnEyes(g.camera, g.rig);
     this.brawl = g.host.get("brawl");
     this.interiors = g.host.get("interiors");
     this.tickInfo = { dt: TICK, state: g.run.state, input: g.input };
@@ -238,6 +243,21 @@ export class FrameLoop {
     }
   }
 
+  private eyesBusy(): boolean {
+    const { host, choice } = this.g;
+    return (
+      sceneTaken() ||
+      this.phone.selfie ||
+      !!host.get("ride").riding ||
+      host.get("tours").riding ||
+      !!host.get("heliFly").flight ||
+      !!host.get("join").busy ||
+      !!host.get("minigames").current ||
+      choice.isOpen ||
+      host.get("events").karaoke.active
+    );
+  }
+
   private brushHeld(): boolean {
     const { keys, controls, run } = this.g;
     const { state } = run;
@@ -283,7 +303,9 @@ export class FrameLoop {
     }
     const fx = -Math.sin(p.yaw);
     const fz = -Math.cos(p.yaw);
-    this.pitch = p.mode === "ski" ? Math.atan2(world.heightAt(pos.x + fx, pos.z + fz) - world.heightAt(pos.x - fx, pos.z - fz), 2) : 0;
+    const onSnow = p.mode === "ski" || p.mode === "lift";
+    this.pitch = onSnow ? Math.atan2(world.heightAt(pos.x + fx, pos.z + fz) - world.heightAt(pos.x - fx, pos.z - fz), 2) : 0;
+    avatar.across = onSnow ? riseAcross(world.heightAt, pos.x, pos.z, p.yaw) : 0;
     avatar.fight = state.brawl ?? null;
     wheels.update(paused ? 0 : dt);
     if (!paused) brawl.update(dt);
@@ -309,8 +331,11 @@ export class FrameLoop {
     host.frame("beforeAvatar", fi);
     avatar.skisAway = skisAway(state);
     avatar.board = onBoard(state);
+    const { eyes } = this;
+    eyes.step(eyesFit(state, rig, this.eyesBusy()));
+    if (!paused) eyes.turnBody(state, dt);
     drive.chooseView(state, phone.selfie);
-    avatar.headless = drive.fromDriversEyes;
+    avatar.headless = eyes.on || drive.fromDriversEyes;
     avatar.update(p, state.stats, dt, this.pitch, this.clock);
     applyTrickRotation(avatar.root, p);
     host.frame("player", fi);
@@ -320,6 +345,7 @@ export class FrameLoop {
     if (phone.backCamera && p.mode === "drive") avatar.root.visible = false;
     host.frame("afterVehicles", fi);
     const mouse = wheels.filterMouse(controls.consumeMouse());
+    eyes.zoom(mouse, dt);
     if (phone.selfie && state.player.mode === "drive" && this.g.camera.fov !== prefs.fov) {
       this.g.camera.fov = prefs.fov;
       this.g.camera.updateProjectionMatrix();
@@ -338,6 +364,8 @@ export class FrameLoop {
         this.camBlocked,
         p.yaw + this.turnLag,
       );
+    eyes.look(avatar, p.mode === "ski" ? this.pitch : null, dt);
+    setNear(this.g.camera, avatar.headless);
     host.frame("camera", fi);
   }
 

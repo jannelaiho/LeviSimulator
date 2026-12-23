@@ -106,6 +106,8 @@ export interface WorldInternals {
     obstacleNear(x: number, z: number, r: number): boolean;
     nearBuilding(x: number, z: number, margin: number): boolean;
     roadEdge(x: number, z: number): number;
+    carRoadEdge(x: number, z: number): number;
+    pathEdge(x: number, z: number): number;
     addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck?: number): void;
   };
   keepClear: KeepClear;
@@ -435,6 +437,9 @@ function updateWorld(p: UpdateParts, dt: number, camera: THREE.Camera, liftClock
   deferredMeshes.update(camera.position.x, camera.position.z);
 }
 
+const CAR_ROADS: ReadonlySet<string> = new Set(["main", "street", "service", "track"]);
+const FOOTPATHS: ReadonlySet<string> = new Set(["path"]);
+
 function makePlacement(props: Props, queries: WorldQueries, extras: ExtraSolids[]): NonNullable<WorldInternals["placement"]> {
   const extrasNear = (x: number, z: number, r: number): boolean => {
     for (let i = 0; i < extras.length; i++) if (extras[i].near(x, z, r)) return true;
@@ -445,6 +450,8 @@ function makePlacement(props: Props, queries: WorldQueries, extras: ExtraSolids[
     obstacleNear: (x, z, r) => queries.obstacleNear(x, z, r) || extrasNear(x, z, r),
     nearBuilding: (x, z, m) => queries.nearBuilding(x, z, m),
     roadEdge: (x, z) => queries.nearestRoad(x, z)?.edge ?? Infinity,
+    carRoadEdge: (x, z) => queries.nearestRoad(x, z, -1, CAR_ROADS)?.edge ?? Infinity,
+    pathEdge: (x, z) => queries.nearestRoad(x, z, -1, FOOTPATHS)?.edge ?? Infinity,
     addBox: (x, z, hw, hd, yaw, h, ck) => queries.addBox(x, z, hw, hd, yaw, h, ck),
   };
 }

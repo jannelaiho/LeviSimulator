@@ -26,13 +26,15 @@ export interface DayPart {
 
 export interface DailyData extends DayPart {
   v: 1;
+  /** The last days before this one, for a tab that is still in one of them. */
+  earlier: DayPart[];
   /** Days that tabs with a clock ahead of this one have begun. */
   later: DayPart[];
   hist: number[];
   owed: DailyOwed[];
 }
 
-export const freshData = (): DailyData => ({ v: 1, top: 0, cur: null, ach: freshChar(), later: [], hist: [], owed: [] });
+export const freshData = (): DailyData => ({ v: 1, top: 0, cur: null, ach: freshChar(), earlier: [], later: [], hist: [], owed: [] });
 
 function cleanDay(x: unknown): DayPart {
   const d = (x && typeof x === "object" ? x : {}) as Partial<DayPart>;
@@ -42,16 +44,29 @@ function cleanDay(x: unknown): DayPart {
   return { top: typeof d.top === "number" && Number.isFinite(d.top) ? d.top : 0, cur, ach: cleanChar(d.ach) };
 }
 
+const cleanDays = (x: unknown): DayPart[] => (Array.isArray(x) ? x.map(cleanDay).filter((p) => p.cur) : []);
+
 export function cleanData(x: unknown): DailyData {
   const d = (x && typeof x === "object" ? x : {}) as Partial<DailyData>;
   const f = freshData();
   return {
     v: 1,
     ...cleanDay(d),
-    later: Array.isArray(d.later) ? d.later.map(cleanDay).filter((l) => l.cur) : f.later,
+    earlier: cleanDays(d.earlier),
+    later: cleanDays(d.later),
     hist: Array.isArray(d.hist) ? d.hist.filter((n) => typeof n === "number").slice(-60) : [],
     owed: Array.isArray(d.owed) ? d.owed.filter((o) => o && typeof o.why === "string") : f.owed,
   };
+}
+
+export const DAYS_KEPT = 5;
+
+/** The current day as a record of its own. The counts are emptied in place: the counting engine holds on to them. */
+export function takeDay(d: DailyData): DayPart {
+  const { top, cur, ach } = d;
+  const part = { top, cur, ach: { ...ach, m: { ...ach.m }, s: { ...ach.s } } };
+  for (const counts of [ach.m, ach.s]) for (const k of Object.keys(counts)) delete counts[k];
+  return part;
 }
 
 export function rewardOf(tier: Tier): { money: number } {
@@ -79,6 +94,8 @@ export class DailyBook {
     if (!Number.isFinite(day)) return false;
     if (d.cur && day <= d.cur.day) return false;
     if (day < d.top) return false;
+    const left = takeDay(d);
+    if (left.cur) d.earlier = [...d.earlier, left].slice(-DAYS_KEPT);
     d.top = day;
     const plan = this.gen.plan(day);
     d.cur = {
@@ -90,8 +107,6 @@ export class DailyBook {
       all: false,
       told: false,
     };
-    for (const k of Object.keys(d.ach.m)) delete d.ach.m[k];
-    for (const k of Object.keys(d.ach.s)) delete d.ach.s[k];
     return true;
   }
 

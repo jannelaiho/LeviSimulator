@@ -4,6 +4,7 @@ import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { ActionKind } from "../player/actionKind";
+import { theftIsMeant } from "../player/actions";
 import type { Avatar } from "../player/avatar";
 import type { CameraRig } from "../player/cameraRig";
 import { swayRoom } from "../player/swayRoom";
@@ -15,6 +16,7 @@ import {
   currentVehicle,
   driveOf,
   licenceBanned,
+  notYetStolen,
   propSnow,
   registerImpact,
   skiLabel,
@@ -399,15 +401,14 @@ export class DriveSystem {
         if (t.v.buried) return "";
         if (t.v.flip) return "";
         if (t.v.kind === "kicksled") return "Take the kick sled (potkukelkka)";
+        if (notYetStolen(t.v)) return stealLabel(s, t.v.kind, dirtOn(t.v), t.v.damage >= 100);
         if (dirtOn(t.v) > 0.15) return `Get ${t.v.kind === "snowmobile" ? "on" : "in"} the ${esc(t.v.name)} anyway`;
         return `Drive the ${esc(t.v.name)}${t.v.damage >= 100 ? " (wrecked)" : ""}`;
       }
       case "prop": {
         if (t.p.kind === "mound") return "";
-        const what = t.kind === "snowmobile" ? "snowmobile" : t.kind === "van" ? "van" : "car";
-        if (propSnow(t.p.id, t.p.kind) > 0.15 && t.kind !== "kicksled") return `Steal the ${what} anyway`;
         if (t.kind === "kicksled") return "Borrow the kick sled (potkukelkka)";
-        return `Steal the ${what}${licenceBanned(s) ? " (no licence today!)" : ""}`;
+        return stealLabel(s, t.kind, propSnow(t.p.id, t.p.kind));
       }
       case "npc":
         if (!t.kind) return null;
@@ -481,8 +482,13 @@ export class DriveSystem {
     const t = this.findTarget(s);
     if (t?.t === "taxi") return "taxi";
     if (t?.t === "skisOff") return "skisOff";
-    if (t?.t === "own") return !t.v.buried && !t.v.flip && t.v.kind !== "kicksled" && dirtOn(t.v) > 0.15 ? "danger" : null;
-    if (t?.t === "prop") return t.p.kind === "mound" || t.kind === "kicksled" ? null : "theft";
+    if (t?.t === "own") {
+      const theirs = notYetStolen(t.v);
+      if (t.v.buried || t.v.flip) return theirs ? "unearth" : null;
+      if (theirs) return "theft";
+      return t.v.kind !== "kicksled" && dirtOn(t.v) > 0.15 ? "danger" : null;
+    }
+    if (t?.t === "prop") return t.p.kind === "mound" ? "unearth" : t.kind === "kicksled" ? null : "theft";
     return t?.t === "steal" || (t?.t === "npc" && t.kind) ? "theft" : null;
   }
 
@@ -515,6 +521,7 @@ export class DriveSystem {
 
   startBrush(s: SimState, commands: Command[]): void {
     const t = this.findTarget(s);
+    if ((t?.t === "prop" || (t?.t === "own" && notYetStolen(t.v))) && this.brushLabel(s) !== null) theftIsMeant();
     if (t?.t === "prop")
       commands.push({
         type: "drive",
@@ -1513,6 +1520,12 @@ const EYE_PITCH = 1.3;
 const EYE_RATE = 8;
 const EYE_RATE_CALM = 1;
 const LEAN = new THREE.Euler();
+
+function stealLabel(s: SimState, kind: VehicleKind, snow: number, wrecked = false): string {
+  const what = kind === "snowmobile" || kind === "van" ? kind : "car";
+  if (snow > 0.15) return `Steal the ${what} anyway`;
+  return `Steal the ${what}${wrecked ? " (wrecked)" : ""}${licenceBanned(s) ? " (no licence today!)" : ""}`;
+}
 
 function rideName(kind: VehicleKind): string {
   return kind === "kicksled"

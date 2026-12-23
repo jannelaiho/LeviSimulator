@@ -1,31 +1,20 @@
-import * as THREE from "three";
+import type * as THREE from "three";
 import { registerAction, PRIORITY } from "./actions";
 import { liftExitLabel } from "../sim/liftExit";
 import { liftSpeed } from "../sim/physics";
 import type { SimState, SimWorld } from "../sim";
 import type { NpcSystem } from "../npc";
 import { audio } from "../audio";
+import { seatedChair } from "../world/liftShapes";
 
-function emptyChair(): THREE.Group {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: "#c0392b" });
-  const metal = new THREE.MeshLambertMaterial({ color: "#3a3d42" });
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.55), mat);
-  seat.position.set(0, -0.02, 0);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.65, 0.08), mat);
-  back.position.set(0, 0.33, 0.3);
-  const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.5, 0.07), metal);
-  hanger.position.set(0, 1.3, 0.3);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.05), metal);
-  bar.position.set(0, 0.6, -0.45);
-  bar.rotation.x = -0.9;
-  g.add(seat, back, hanger, bar);
+function emptyChair(): THREE.Object3D {
+  const g = seatedChair();
   g.name = "liftexit-chair";
   return g;
 }
 
 export class LiftExitGlue {
-  private chair: THREE.Group | null = null;
+  private chair: THREE.Object3D | null = null;
   private chairS = 0;
   private chairLift = "";
   private seen: object | null = null;

@@ -86,7 +86,7 @@ export { eventMarkers, drawEventMarkers } from "./markers";
 export interface EventsNet {
   selfId: number;
   readonly remotes: {
-    readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string } | null }>;
+    readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string; vcol: number } | null }>;
     readonly list: readonly {
       readonly visible: boolean;
       readonly velocityX: number;
@@ -243,7 +243,7 @@ export class EventSystem {
     this.rules.starAt = (h, out) => this.starAt(h, out);
     const net = o.net;
     if (net) this.rules.clock = () => (net.client.isOnline && net.remotes.clockKnown() ? net.remotes.serverNow() : Date.now()) / 1000;
-    if (net) this.rules.startSlot = (places) => this.startSlot(net, places);
+    if (net) this.rules.startSlot = (places, sleighs) => this.startSlot(net, places, sleighs);
     this.storm = new Storm(o.scene);
     const g = new THREE.Group();
     g.name = "events";
@@ -301,11 +301,11 @@ export class EventSystem {
     addEventListener("blur", () => this.held.clear());
   }
 
-  private startSlot(net: EventsNet, places: readonly (readonly number[])[]): number {
+  private startSlot(net: EventsNet, places: readonly (readonly number[])[], sleighs = false): number {
     const me = this.lastState?.player;
     if (!me || !net.client.isOnline) return 0;
-    const outside: { id: number; x: number; z: number }[] = [];
-    for (const [id, { cur }] of net.remotes.map) if (cur && !cur.interior) outside.push({ id, x: cur.x, z: cur.z });
+    const outside: { id: number; x: number; z: number; ready: boolean }[] = [];
+    for (const [id, { cur }] of net.remotes.map) if (cur && !cur.interior) outside.push({ id, x: cur.x, z: cur.z, ready: !sleighs || derbyOf(cur) >= 0 });
     return startPlace(places, { id: net.selfId, x: me.x, z: me.z }, outside);
   }
 

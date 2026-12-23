@@ -14,7 +14,7 @@ git init -q -b main
 git config user.name Tester
 git config user.email test@example.invalid
 cp "$root/game/tests/unit.mjs" game/tests/
-cp "$root/game/tests/helpers/shortStacks.mjs" game/tests/helpers/
+cp "$root"/game/tests/helpers/{shortStacks,ordinaryDay}.mjs game/tests/helpers/
 printf 'node_modules\n' >.gitignore
 printf '#!/bin/sh\n' >tools/ensure-game-deps.sh
 printf 'import fs from "node:fs";\nif (fs.readFileSync("game/src/c.ts", "utf8").includes("road12345")) process.exit(1);\n' >tools/check-place-ids.mjs

@@ -43,6 +43,7 @@ export default defineFeature("join", {
     ctx.onTick("afterStep", (t) => join.tick(t.state, t.dt));
     ctx.onFrame("sky", (f) => join.update(f.paused ? 0 : f.dt, f.state));
     ctx.onFrame("afterRemotes", (f) => join.frame(f.paused ? 0 : f.dt, f.pos, f.state.player.yaw, ctx.avatar));
+    ctx.debug("join", join);
     return join;
   },
 });

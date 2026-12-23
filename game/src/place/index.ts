@@ -14,6 +14,8 @@ export interface Place {
   longitude: number;
   zoneMeridian: number;
   snow: boolean;
+  /** the roofs with snow to clear, in the order of `anchors/roofs.json`: middle and reach in metres */
+  roofs?: number[][];
 }
 
 declare const __PLACE__:

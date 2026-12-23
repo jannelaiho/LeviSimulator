@@ -931,7 +931,7 @@ export class RemotePlayer {
       {
         tech,
         phase: xcAdvance(an, tech, xw.period, dt),
-        lean: this.lean * 0.6,
+        lean: -this.lean * 0.6,
         slopePitch: this.slope.ahead,
         across: this.slope.across,
         speed: s.speed,

@@ -383,7 +383,7 @@ export class Avatar {
         {
           tech: x.tech,
           phase: x.phase,
-          lean: this.lean * 0.6,
+          lean: -this.lean * 0.6,
           slopePitch,
           across: this.slope.across,
           speed: p.speed,

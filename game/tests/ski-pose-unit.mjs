@@ -274,8 +274,14 @@ for (let tech = 0; tech < M.XC_TECHS; tech++)
       }
 check(xcTilt < 3, `cross-country skis lie on the slope in every technique (worst ${xcTilt.toFixed(1)} degrees)`);
 check(xcGap < 0.07, `cross-country skis are as high above a slope as above level snow (worst ${xcGap.toFixed(3)} m)`);
-const edged = xcLeg(xcRide(0, 0, 0, 0, 0.3), true, 0, 0).up;
-check(Math.abs(edged.angleTo(new THREE.Vector3(0, 1, 0)) - 0.3) < 0.01, "cross-country skis tip on edge in a turn");
+for (const lean of [0.3, -0.3]) {
+  const p = xcRide(0, 0, 0, 0, lean),
+    downhill = skiPose(newPose(), lean, 0, 0, 0, 0, 0);
+  const { up } = xcLeg(p, true, 0, 0);
+  const right = up.x * Math.cos(YAW) - up.z * Math.sin(YAW);
+  check(Math.abs(right + Math.sin(lean)) < 0.01, `cross-country skis tip on edge into a ${lean > 0 ? "left" : "right"} turn`);
+  check(Math.sign(p.rootRoll) === Math.sign(downhill.rootRoll), "cross-country and downhill skiers lean the same way in a turn");
+}
 {
   const lying = Object.assign(newPose(), { skis: 1, xc: true, rootPitch: Math.PI / 2 });
   check(Math.abs(xcLeg(lying, true, 0, 0).up.y) < 0.1, "the skis of a skier who lies down lie down with them");

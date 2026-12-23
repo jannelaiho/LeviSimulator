@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { lyingAt } from "../world/drawnRoofs";
+import { placeStuck, stickTo, type StuckAt, type Wearer } from "./stuckSnow";
 
 const POOL = 72;
 const LIFE_WALL = 60,
@@ -45,6 +46,16 @@ interface Splat {
   t: number;
   life: number;
   follow: ((m: THREE.Object3D) => boolean) | null;
+  worn: { by: Wearer; at: StuckAt } | null;
+}
+
+/** A patch bent round a body, so that its sides do not stand out in the air. */
+function bentPatch(): THREE.PlaneGeometry {
+  const g = new THREE.PlaneGeometry(1, 1, 6, 1);
+  const p = g.getAttribute("position");
+  for (let i = 0; i < p.count; i++) p.setZ(i, -0.6 * p.getX(i) ** 2);
+  g.computeVertexNormals();
+  return g;
 }
 
 const _n = new THREE.Vector3(),
@@ -56,6 +67,7 @@ export class Splats {
   private list: Splat[] = [];
   private next = 0;
   private geo = new THREE.PlaneGeometry(1, 1);
+  private bent = bentPatch();
   private tex = splatTexture();
   readonly stats = { made: 0, walls: 0, bodies: 0, cars: 0, ground: 0 };
 
@@ -84,7 +96,7 @@ export class Splats {
         polygonOffsetUnits: -2,
         emissive: new THREE.Color("#30384a"),
       });
-      sp = { m: new THREE.Mesh(this.geo, mat), mat, t: 0, life: 1, follow: null };
+      sp = { m: new THREE.Mesh(this.geo, mat), mat, t: 0, life: 1, follow: null, worn: null };
       sp.m.renderOrder = 2;
       sp.m.frustumCulled = true;
       this.list.push(sp);
@@ -93,6 +105,8 @@ export class Splats {
     if (sp.m.parent) sp.m.removeFromParent();
     sp.t = 0;
     sp.follow = null;
+    sp.worn = null;
+    sp.m.geometry = this.geo;
     sp.mat.opacity = 1;
     sp.m.visible = true;
     sp.m.position.set(0, 0, 0);
@@ -137,6 +151,31 @@ export class Splats {
     (parent ?? this.group).add(sp.m);
     this.stats.made++;
     this.stats.bodies++;
+  }
+
+  /** Snow on another player, at height `y` on the side that (`nx`, `nz`) points to. */
+  onFriend(by: Wearer, y: number, nx: number, nz: number, size: number): void {
+    const sp = this.take();
+    sp.worn = { by, at: stickTo(by, y, nx, nz, size * 0.8) };
+    sp.m.geometry = this.bent;
+    sp.m.scale.setScalar(size * 0.8);
+    sp.life = LIFE_BODY;
+    placeStuck(sp.m, by, sp.worn.at);
+    this.group.add(sp.m);
+    this.stats.made++;
+    this.stats.bodies++;
+  }
+
+  /** Call once the other players are drawn; `outside` is false for those who are gone or went in, and their snow with them. */
+  followFriends(outside: (w: Wearer) => boolean): void {
+    for (const sp of this.list) {
+      if (!sp.worn || !sp.m.visible) continue;
+      if (outside(sp.worn.by)) placeStuck(sp.m, sp.worn.by, sp.worn.at);
+      else {
+        sp.m.visible = false;
+        sp.m.removeFromParent();
+      }
+    }
   }
 
   update(dt: number): void {

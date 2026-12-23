@@ -566,6 +566,16 @@ export async function suppressDraws(page) {
   if (!SOFTWARE) return;
   await page.addInitScript(() => {
     let gfx;
+    // a buffer that is sent in parts keeps only the part of its last frame: the frames not drawn were never sent
+    const sendWhole = (scene) =>
+      scene.traverse((o) => {
+        for (const a of [o.instanceMatrix, o.instanceColor, ...Object.values(o.geometry?.attributes ?? {})]) {
+          const buffer = a?.data ?? a;
+          if (!buffer?.updateRanges?.length) continue;
+          buffer.clearUpdateRanges();
+          buffer.needsUpdate = true;
+        }
+      });
     window.__e2eDraw = 0;
     Object.defineProperty(window, "__gfx", {
       configurable: true,
@@ -577,6 +587,7 @@ export async function suppressDraws(page) {
         v.render = (scene, camera, outdoor) => {
           if (window.__e2eDraw > 0) {
             window.__e2eDraw--;
+            sendWhole(scene);
             return render(scene, camera, outdoor);
           }
           if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();

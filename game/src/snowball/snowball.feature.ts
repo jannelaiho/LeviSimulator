@@ -40,6 +40,7 @@ export default defineFeature("snowball", {
     }
     ctx.onTick("steer", (t) => snowball.steer(t.input), { after: ["conga"] });
     ctx.onFrame("beforeDrive", (f) => snowball.update(f.dt, f.paused));
+    ctx.onFrame("afterRemotes", () => snowball.followFriends());
     ctx.debugGlobal("__leviSnow", snowball);
     return snowball;
   },

@@ -1,3 +1,4 @@
+import { installBeasts } from "./helpers/beasts.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -189,7 +190,7 @@ const first = `?style=${ART_STYLES[0].id}`;
 
 {
   const bundle = await buildArt({
-    contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts"; export { Claim } from "./src/events/done.ts";`,
+    contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts"; export { Claim } from "./src/events/done.ts"; export { installBeast } from "./src/npc/beast/data.ts"; export { BEASTS } from "./src/npc/beast/list.ts";`,
     plugins: [
       {
         name: "no-rooms",
@@ -202,9 +203,11 @@ const first = `?style=${ART_STYLES[0].id}`;
   });
   const start = async (keepPlace, search, saved = true, room = null) => {
     globalThis.location = { href: `https://x.fi/${search}`, search };
-    const { startTrip, staysPut, newState, serialize, Claim } = await import(
+    const game = await import(
       `data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${keepPlace}${search}${saved}${room}`).toString("base64")}`
     );
+    installBeasts(game);
+    const { startTrip, staysPut, newState, serialize, Claim } = game;
     const calls = [];
     const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
     const parts = {

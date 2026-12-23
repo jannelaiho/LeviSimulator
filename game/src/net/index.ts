@@ -13,7 +13,7 @@ import { RESUME_GRACE_MS } from "./resume";
 import { isPersonalQuest, Mutes } from "./mutes";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
-import { FX_EMOTE_EXT, FX_LOOT, FX_WATCH_CHAT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire, withoutExtEmote } from "./protocol";
+import { FX_EMOTE_EXT, FX_INVITE_EXCEPT, FX_LOOT, FX_WATCH_CHAT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire, withoutExtEmote } from "./protocol";
 
 const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weapon), weapon] : [weapon]);
 import type { WireInvite } from "./protocol";
@@ -404,6 +404,12 @@ export class Net {
     return this.remotes.map.get(id)?.muted ?? false;
   }
 
+  /** Also for a player who is not here now. */
+  isMutedAs(id: number, nick: string): boolean {
+    return this.mutes.has(id, nick);
+  }
+
+  /** `id` is 0 for a player who is not here now. */
   onMute(fn: (id: number, on: boolean) => void): void {
     this.muteFns.push(fn);
   }
@@ -692,7 +698,9 @@ export class Net {
   sendInvite(to: number, act: string, x: number, z: number, interior: string, label: string, need: number): boolean {
     if (!this.client.isOnline) return false;
     const it = interior.slice(0, 40).replace(/[^\w:.-]/g, "_");
-    return this.client.send(["v", to, act, Math.round(x * 100), Math.round(z * 100), it, label.slice(0, 40), Math.max(0, Math.min(9, Math.round(need)))]);
+    const invite = ["v", to, act, Math.round(x * 100), Math.round(z * 100), it, label.slice(0, 40), Math.max(0, Math.min(9, Math.round(need)))];
+    const muted = to === 0 && this.serverFx & FX_INVITE_EXCEPT ? this.remotes.list.filter((r) => r.muted).map((r) => r.id) : [];
+    return this.client.send(muted.length ? [...invite, muted] : invite);
   }
   onInviteWithdrawn?: (id: number, act: string) => void;
   withdrawInvite(act: string): boolean {

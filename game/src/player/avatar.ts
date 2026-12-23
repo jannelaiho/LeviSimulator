@@ -42,6 +42,7 @@ import { benchPose, cabinRidePose } from "./sit";
 import { NUM_KEYS, ROOT_KEYS } from "./poseKeys";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
+import type { Settle } from "./settle";
 import { heldTow, seatedCabin, seatedChair, towKind } from "../world/liftShapes";
 import { isHotTubSeat } from "../world/seats";
 import type { GrabKind } from "../sim/tricks";
@@ -168,6 +169,10 @@ export class Avatar {
     out.copy(this.renderedHead);
     return this.root.localToWorld(out);
   }
+
+  settle: Settle | null = null;
+  private readonly sat = newPose();
+  private benchH = 0.45;
 
   update(p: PlayerState, st: Stats, dt: number, slopePitch: number, time: number): void {
     const mode = p.mode;
@@ -375,7 +380,12 @@ export class Avatar {
     } else {
       idlePose(t, time, 5, 0);
     }
-    if (mode === "walk" && p.bench) {
+    if (mode === "walk" && p.bench) this.benchH = p.bench.h;
+    if (mode === "walk" && this.settle) {
+      benchPose(this.sat, time, 0.3, this.benchH, this.look.scale);
+      this.settle.pose(t, this.sat);
+      rate = 30;
+    } else if (mode === "walk" && p.bench) {
       benchPose(t, time, 0.3, p.bench.h, this.look.scale);
       rate = 9;
     }

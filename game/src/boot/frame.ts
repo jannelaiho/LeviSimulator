@@ -26,6 +26,8 @@ import { staysPut } from "./trip";
 import { jumpBlocked, tickHolds } from "./input";
 import { openVenueCounter, overlayOpen } from "./overlays";
 import type { PromptLine } from "./promptLine";
+import { Settle } from "../player/settle";
+import { isHotTubSeat } from "../world/seats";
 
 const _tq = new THREE.Quaternion(),
   _tq2 = new THREE.Quaternion(),
@@ -69,6 +71,7 @@ export class FrameLoop {
     this.g.world.collide(this.pushProbe, 0.4);
     return this.pushProbe;
   };
+  private readonly settle = new Settle();
   private readonly playerSink = new SinkSmoother();
   private readonly frameInfo: FrameInfo;
   private readonly tickInfo: TickInfo;
@@ -255,6 +258,14 @@ export class FrameLoop {
     else pos.set(prev.x + (p.x - prev.x) * a, prev.y + (p.y - prev.y) * a, prev.z + (p.z - prev.z) * a);
     const turn = Math.atan2(Math.sin(p.yaw - prev.yaw), Math.cos(p.yaw - prev.yaw));
     this.turnLag = this.g.rig.aim <= 0 && Math.abs(turn) < TURN_SNAP ? turn * (a - 1) : 0;
+    avatar.settle = null;
+    if (p.mode !== "walk" || !p.grounded || p.jumpWind || (p.bench && isHotTubSeat(p.bench.key))) this.settle.reset();
+    else if (this.settle.step(paused ? 0 : dt, !!p.bench, p.x, p.z, p.yaw)) {
+      const { at } = this.settle;
+      pos.set(at.x, world.heightAt(at.x, at.z), at.z);
+      this.turnLag = Math.atan2(Math.sin(at.yaw - p.yaw), Math.cos(at.yaw - p.yaw));
+      avatar.settle = this.settle;
+    }
     avatar.turnLag = this.turnLag;
 
     if (!state.interior) pos.y -= feetDrop(p.mode, pos.x, pos.y, pos.z);

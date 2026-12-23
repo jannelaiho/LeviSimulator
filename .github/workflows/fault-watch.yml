@@ -1,0 +1,36 @@
+name: Watch for faults
+
+# Once an hour the statistics are read, and one issue is opened when players have begun to meet a new fault (tools/fault-watch.mjs).
+# A run that cannot read them is red, and GitHub mails a failed scheduled run to whoever last changed the schedule.
+# Needs the repository secret STATS_KEY: the key of the game's /stats page. Minutes are free while the repository is public.
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: fault-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    if: github.repository == 'jannelaiho/LeviSimulator' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Look for new faults
+        run: node tools/fault-watch.mjs --file --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATS_KEY: ${{ secrets.STATS_KEY }}

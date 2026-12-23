@@ -342,4 +342,20 @@ printf '%s\n' 'Text.' >"$tmp/body.md"
 EXISTING= run 0 --title 'feat: next' --body-file "$tmp/body.md" --issue 7
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]] || { cat "$tmp/out" >&2; echo 'FAIL a restarted branch was not pushed' >&2; exit 1; }
 
-printf '%s\n' 'PASS open-pr opens or updates, names another pull request for the same issue, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits, leftover conflict markers and unformatted files'
+# A shallow clone in which the branch and a newer main share no commit gets the full history, whether main is merged in or rebased onto.
+(cd "$tmp/other" && g fetch -q origin main && g checkout -q -B m FETCH_HEAD && printf 'moved\n' >moved.txt && g add moved.txt && g commit -qm 'chore: moved' && g push -q origin m:main)
+main_sha=$(git ls-remote "$REMOTE" refs/heads/main | cut -f1)
+for way in --merge-main --title; do
+  g clone -q --depth 1 --no-single-branch -b feature "file://$REMOTE" "$tmp/shallow$way" && cd "$tmp/shallow$way"
+  printf 'cut\n' >"cut$way.txt" && g add . && g commit -qm 'feat: cut'
+  if git merge-base HEAD origin/main; then echo 'FAIL the shallow clone still has a common commit' >&2; exit 1; fi
+  before=$(git rev-parse HEAD)
+  if [[ $way = --merge-main ]]; then run 0 --merge-main; else run 0 --title 'feat: next'; fi
+  [[ $(git rev-parse --is-shallow-repository) = false && -f moved.txt && $(git rev-parse HEAD) != "$before" ]] ||
+    { cat "$tmp/out" >&2; echo "FAIL $way did not take main in from a shallow clone" >&2; exit 1; }
+  [[ $(git merge-base HEAD "$main_sha") = "$main_sha" && $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]
+  (cd "$tmp/other" && printf '%s\n' "$way" >>moved.txt && g commit -qam 'chore: moved on' && g push -q origin m:main)
+  main_sha=$(git ls-remote "$REMOTE" refs/heads/main | cut -f1)
+done
+
+printf '%s\n' 'PASS open-pr opens or updates, names another pull request for the same issue, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, works from a shallow clone, never drops a remote commit and refuses agent commits, leftover conflict markers and unformatted files'

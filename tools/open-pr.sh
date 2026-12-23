@@ -21,6 +21,7 @@ Opening: --title and --body-file are required, and so is the issue: --issue N, o
   the pull request's "Closes #N" / "Related to #N" lines unless it brings its own or --issue names others.
 The issue lines go below the leading attribution lines (an HTML comment or "_Requested by" line), which stay first.
 --issue may be given more than once; --relation related writes "Related to #N" for a slice of an epic.
+In a shallow clone the full history is fetched first.
 If the branch is behind the base it is rebased onto it first. On a conflict the rebase is aborted, the branch is
   left as it was, and the conflicting files are listed. --no-rebase pushes the branch as it is.
 A run that only changes the title or description (no new commit, no conflict with the base) leaves the branch alone, so its
@@ -161,7 +162,10 @@ if [ -z "$existing" ]; then
 fi
 
 base_url=$(github_retry 'read the repository' gh api "repos/$repo" --jq .clone_url) || exit 2
-github_retry "fetch $base" git -C "$root" fetch -q "$base_url" "$base" || exit 2
+# A shallow clone can hide the commit the branch and the base share, and git then refuses to merge them.
+full_history=
+[ "$(git -C "$root" rev-parse --is-shallow-repository)" != true ] || full_history=--unshallow
+github_retry "fetch $base" git -C "$root" fetch -q $full_history "$base_url" "$base" || exit 2
 base_sha=$(git -C "$root" rev-parse FETCH_HEAD)
 # Keep origin/<base> current: test:pr and reviewers diff against it, and a rebase onto another remote leaves it stale.
 git -C "$root" update-ref "refs/remotes/origin/$base" "$base_sha" 2>/dev/null || true

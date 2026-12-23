@@ -8,7 +8,7 @@ const here = import.meta.dirname;
 const root = mkdtempSync(path.join(tmpdir(), "villagerun-"));
 const tests = path.join(root, "tests");
 mkdirSync(path.join(tests, "helpers"), { recursive: true });
-for (const f of ["unit", "helpers/browser", "helpers/fingerprint", "helpers/ordinaryDay", "helpers/shortStacks", "helpers/villageRun"])
+for (const f of ["unit", "helpers/browser", "helpers/fingerprint", "helpers/ordinaryDay", "helpers/shortStacks", "helpers/unitPart", "helpers/villageRun"])
   cpSync(path.join(here, `${f}.mjs`), path.join(tests, `${f}.mjs`));
 writeFileSync(
   path.join(tests, "helpers/village.mjs"),

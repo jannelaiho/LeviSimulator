@@ -13,6 +13,7 @@ import { closeAudioSettings } from "../ui/audioSettings";
 import { markerCtx } from "../ui/markers";
 import { adaptiveQuiet } from "../render/adaptiveQuiet";
 import { COVERED_MS, frameCap } from "../render/frameCap";
+import { quality } from "../render/quality";
 import { runFrameTasks } from "../render/frameTasks";
 import { weatherFrame } from "../render/weather";
 import { updateFlagSims } from "../render/flagSim";
@@ -102,6 +103,7 @@ export class FrameLoop {
       runFrameTasks(now);
       if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || !document.hasFocus()))) return;
       workStart = performance.now();
+      this.judgePace(now);
       g.cover.frame(workStart);
       if (run.timeScale > 1 && !run.introPlaying) {
         const d = now + run.virtMs - run.last;
@@ -158,20 +160,36 @@ export class FrameLoop {
     this.updateWorld(dt, paused, live, scaled, p);
     this.render(dt, bg);
     if (!bg) this.updateHud(dt, p);
-    if (workStart > 0)
-      this.sampleQuiet(workStart, run.playing, run.playing && !paused && !g.cover.active && run.timeScale <= 1 && !jumpBlocked(g) && document.hasFocus());
+    if (workStart > 0) {
+      const end = performance.now();
+      this.frameMs = end - this.frameEnd;
+      this.workMs = end - workStart;
+      this.frameEnd = end;
+      this.paceActive = run.playing && !paused && !g.cover.active && run.timeScale <= 1 && !jumpBlocked(g) && document.hasFocus();
+    }
   };
 
   private hiddenDt = 0;
-  private quietLast = 0;
+  private frameEnd = 0;
+  private shownAt = 0;
+  private frameMs = 0;
+  private workMs = 0;
+  private paceActive = false;
 
-  private sampleQuiet(workStart: number, playing: boolean, active: boolean): void {
-    if (!playing) adaptiveQuiet.reset();
-    const end = performance.now();
-    const elapsed = end - this.quietLast;
-    this.quietLast = end;
-    if (!active || elapsed > 250) return adaptiveQuiet.pause();
-    adaptiveQuiet.sample(elapsed, end - workStart);
+  /** Judges the frame before this one: a new size empties the canvas, so it has to change before a picture is drawn, not after. */
+  private judgePace(now: number): void {
+    const { run, cover } = this.g;
+    if (!run.playing) adaptiveQuiet.reset();
+    if (!run.playing || cover.blind) quality.raiseUnseen();
+    const active = this.paceActive;
+    const ms = this.frameMs;
+    this.paceActive = false;
+    this.frameMs = 0;
+    quality.watchPace(now - this.shownAt, active, frameCap.limit(false));
+    this.shownAt = now;
+    if (ms === 0) return;
+    if (!active || ms > 250) return adaptiveQuiet.pause();
+    adaptiveQuiet.sample(ms, this.workMs);
   }
 
   private simulate(dt: number, p: PlayerState): void {
@@ -439,7 +457,7 @@ export class FrameLoop {
     const { indoors, pos } = this;
     const paused = !run.playing || help.isOpen || map.isOpen;
     gfx.setHour(this.skyHour);
-    if (!bg) gfx.update(dt, pos, frameCap.timesWork && !map.isOpen); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
+    if (!bg) gfx.update(dt, pos);
     if (!bg && !this.g.cover.blind) {
       if (!indoors) capFog(scene), distanceCull(scene, camera);
       if (!indoors) world.cullTerrain(camera);

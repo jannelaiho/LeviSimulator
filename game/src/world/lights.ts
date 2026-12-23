@@ -1,4 +1,5 @@
-import { hiDetail } from "../render/quality";
+import { hiDetail, quality } from "../render/quality";
+import { LOW_END } from "../ui/device";
 import { FLOOD_TINT_GLSL } from "./floodTint";
 import { VILLAGE_LIGHT_GLSL, type VillageLightMap, type VillageLightUniforms } from "./villageLight";
 // Cheap night lighting: a baked "glow map" for light pools on the terrain,
@@ -21,8 +22,9 @@ export interface LightSource {
   highNightScale?: number;
 }
 
-/** A coarse map holds these wide pools. Shaders that read a blurred level of it pick the level by the size of the map. */
-const OWN_POWER_RES = 1024;
+/** A coarser map holds what stays lit in a power cut. Shaders that read a blurred level of it pick the level by the size of the map. */
+const OWN_POWER_RES = 2048;
+const OWN_POWER_RES_LOW = 1024;
 
 export interface GlowUniforms {
   villageLight?: VillageLightUniforms;
@@ -102,7 +104,12 @@ export class GlowMap {
     private res = 4096,
     readonly village?: VillageLightMap,
     /** what still shines in a power cut */
-    readonly ownPower: GlowMap | null = new GlowMap(half, Math.min(res, OWN_POWER_RES), undefined, null),
+    readonly ownPower: GlowMap | null = new GlowMap(
+      half,
+      Math.min(res, quality.tier === "low" || LOW_END ? OWN_POWER_RES_LOW : OWN_POWER_RES),
+      undefined,
+      null,
+    ),
   ) {
     this.canvas = document.createElement("canvas");
     this.canvas.width = this.canvas.height = res;

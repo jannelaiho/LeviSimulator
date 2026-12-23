@@ -26,6 +26,8 @@ export const streetUniforms = {
   uStreetBox: { value: new THREE.Vector4(WEAR_X0, WEAR_Z0, 1 / WEAR_SIZE, 0) },
   uStreetWx: { value: new THREE.Vector4(0, 0, 0.25, 0) },
   uStreetTier: { value: 1 },
+  /** the lamps as they are with the power on: the road is as damp in a power cut */
+  uStreetLamps: { value: null as THREE.Texture | null },
 };
 
 let forced: string | null = null;
@@ -299,6 +301,7 @@ export function updateStreets(dt = 1 / 60): void {
 
 const COMMON = `
 uniform sampler2D uStreetWear;
+uniform sampler2D uStreetLamps;
 uniform vec4 uStreetBox, uStreetWx;
 uniform float uStreetTier;
 `;
@@ -316,7 +319,7 @@ if (uStreetBox.w > 0.5 && kind != 4) {
   float trD = kind == 0 ? 0.52 : kind == 1 ? 0.34 : 0.19;
   float tr = mix(trD, sw.a > 0.03 ? sw.a : trD, edgeK);
   sw.rgb *= edgeK;
-  float glw = texture2D(uGlowMap, (wp + uHalf) / (2.0 * uHalf)).r;
+  float glw = texture2D(uStreetLamps, (wp + uHalf) / (2.0 * uHalf)).r;
   // the village (VILLAGE_X / VILLAGE_Z in streetWear.ts): sanded pavements and manholes stop at its edge
   float inV = 1.0 - smoothstep(500.0, 800.0, length(wp - vec2(${VILLAGE_X.toFixed(1)}, ${VILLAGE_Z.toFixed(1)})));
   // long stretches differ: slow noise along the road and across the map

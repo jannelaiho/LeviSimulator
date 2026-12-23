@@ -1,7 +1,9 @@
 import type { HandPose, Pose, RestPose, SmokePose } from "../rig";
 import { type Arm, type Arms, armsAt, CROSSED, setArms } from "../arms";
+import { offSnow, overSnow } from "./ride";
 import { castOf, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
+import { spring, type Spring } from "./spring";
 import { clamp } from "../../math.ts";
 import { feelGround, newFooting, standOnSlope, type Footing, type GroundAt } from "./footing";
 
@@ -20,10 +22,6 @@ export interface Motion {
   /** How far loose things trail to the side and bounce: a scarf's end, a coat's hem, a backpack. */
   sway: number;
   bounce: number;
-}
-interface Spring {
-  x: number;
-  v: number;
 }
 interface State extends Motion {
   time: number;
@@ -55,15 +53,6 @@ const RELAXED = {
 /** One per batch: the same look can be drawn by two batches in a frame. */
 export type Motions = WeakMap<Look, State>;
 const drawn = new WeakMap<Pose, State>();
-
-function spring(s: Spring, target: number, stiffness: number, damping: number, dt: number): void {
-  const steps = Math.max(1, Math.ceil(dt / 0.017));
-  const h = dt / steps;
-  for (let i = 0; i < steps; i++) {
-    s.v += (stiffness * stiffness * (target - s.x) - 2 * damping * stiffness * s.v) * h;
-    s.x += s.v * h;
-  }
-}
 
 function stateOf(states: Motions, look: Look, src: Pose, time: number): State {
   let s = states.get(look);
@@ -109,8 +98,11 @@ export function moved(states: Motions, src: Pose, look: Look, time: number, spot
   s.raiseR = raised(p.shR);
 
   const seed = look.seed ?? 0.37;
-  const upright = Math.abs(p.rootPitch) < 0.6 && Math.abs(p.rootRoll) < 0.9 && p.hipL + p.hipR < 1.8 && !p.board && !p.xc;
+  const riding = p.stand > 0.5 && (p.board || p.skis === 1);
+  const upright = Math.abs(p.rootPitch) < 0.6 && Math.abs(p.rootRoll) < 0.9 && !p.xc && (riding ? !p.board : p.hipL + p.hipR < 1.8 && !p.board);
   const skiing = upright && p.skis === 1;
+  if (riding) overSnow(s, p, dt);
+  else offSnow(s);
   const stride = Math.max(Math.abs(p.hipL - p.hipR), Math.abs(p.kneeL - p.kneeR) * 0.6);
   const walking = upright && !skiing ? clamp(stride * 1.6, 0, 1) : 0;
   const armsBusy = clamp(Math.max(Math.abs(p.shL), Math.abs(p.shR)) * 1.4 - 0.7, 0, 1);
@@ -241,19 +233,9 @@ function stand(s: State, p: Pose, k: number, time: number, seed: number): void {
 
 function ski(s: State, p: Pose, time: number, seed: number): void {
   const lean = p.rootRoll;
-  const chatter = Math.sin(time * 7 + seed) * 0.012 + Math.sin(time * 11.3) * 0.008;
-  p.crouch += chatter;
-  p.kneeL += chatter * 3;
-  p.kneeR += chatter * 3;
-  p.hipL += chatter * 1.5;
-  p.hipR += chatter * 1.5;
-  p.torsoRoll -= lean * 0.42;
-  p.torsoYaw -= lean * 0.4;
-  p.armOutL += 0.22;
-  p.armOutR += 0.22;
-  p.shL += 0.1;
-  p.shR += 0.1;
-  s.hipX = -lean * 0.1;
+  p.crouch += Math.sin(time * 7 + seed) * 0.005 + Math.sin(time * 11.3) * 0.003;
+  s.hipX = -lean * 0.16;
+  s.hipRoll = -lean * 0.2;
   s.headRoll = -(p.rootRoll + p.torsoRoll) * 0.8;
 }
 

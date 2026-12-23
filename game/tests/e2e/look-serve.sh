@@ -34,5 +34,5 @@ vite() {
   child=
 }
 port=${1:-$(node -e 'const s=require("net").createServer().listen(0,()=>{console.log(s.address().port);s.close()})')}
-[ -n "$dist" ] || vite build --outDir "$dir" --emptyOutDir >&2
+[ -n "$dist" ] || vite build --bypass-lock --outDir "$dir" --emptyOutDir >&2
 vite preview --outDir "${dist:-$dir}" --host 127.0.0.1 --port "$port" --strictPort --bypass-lock

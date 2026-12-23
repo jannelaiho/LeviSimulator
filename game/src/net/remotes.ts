@@ -13,6 +13,7 @@ import {
   BOARD_STANCE_YAW,
   buttPose,
   boardOnShoulder,
+  bootsOnly,
   boardPose,
   crashPose,
   drunkOverlay,
@@ -29,6 +30,7 @@ import {
   seatedPose,
   skiPose,
   skisOnShoulder,
+  swapFooting,
 } from "../npc/anim";
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { bathingOnWire, xcFromWire } from "./protocol";
@@ -41,6 +43,7 @@ import { COLD_EMOTE } from "../coldspot/pose";
 import { sledFromWire } from "../sledhill/wire";
 import { emoteFromBits, remoteEmote, toolInHand } from "../player/emotes";
 import { holdLoad, holdTool, loadOfEmote, loadPose } from "../player/loadPose";
+import { riseAcross, riseAhead } from "../npc/skiFeet";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -824,11 +827,11 @@ export class RemotePlayer {
   private poseSki(fr: UpdFrame): void {
     const { s, flags, time, dt, world, grounded, drunk } = fr;
     const tp = this.target;
-    const fx = -Math.sin(s.yaw),
-      fz = -Math.cos(s.yaw);
-    const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
-    if (flags & F.board) boardPose(tp, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, pitch, time, this.seed, this.tuck);
-    else skiPose(tp, -this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
+    const pitch = riseAhead(world.heightAt, s.x, s.z, s.yaw);
+    const across = riseAcross(world.heightAt, s.x, s.z, s.yaw);
+    if (flags & F.board)
+      boardPose(tp, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, pitch, time, this.seed, this.tuck, s.speed, across, this.skid * BOARD_SKID_YAW);
+    else skiPose(tp, -this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed, s.speed, across);
     if (!(flags & F.board) && flags & F.pole && grounded) {
       // double-poling: the stroke runs on our own clock (only the on/off flag is on the wire)
       this.polePhase = (this.polePhase + dt * 1.45) % 1;
@@ -840,7 +843,7 @@ export class RemotePlayer {
   }
 
   private poseLift(fr: UpdFrame): void {
-    const { flags, time, hasSkis, seated, gondola } = fr;
+    const { s, world, flags, time, hasSkis, seated, gondola } = fr;
     const tp = this.target;
     if (gondola) cabinRidePose(tp, time, this.seed, this.look.scale);
     else if (seated) {
@@ -848,9 +851,12 @@ export class RemotePlayer {
       if (hasSkis && flags & F.board) tp.board = true;
       tp.crouch = 0.85;
     } else {
-      if (flags & F.board && hasSkis) boardPose(tp, 0, 0, time, this.seed);
-      else skiPose(tp, 0, 0, 0, 0, time, this.seed);
+      const pitch = riseAhead(world.heightAt, s.x, s.z, s.yaw),
+        across = riseAcross(world.heightAt, s.x, s.z, s.yaw);
+      if (flags & F.board && hasSkis) boardPose(tp, 0, pitch, time, this.seed, 0, undefined, across);
+      else skiPose(tp, 0, 0, 0, pitch, time, this.seed, undefined, across);
       if (!hasSkis) {
+        bootsOnly(tp);
         tp.skis = 0;
         tp.poles = false;
         tp.board = false;
@@ -1074,6 +1080,7 @@ export class RemotePlayer {
     const a = fr.snap ? 1 : 1 - Math.exp(-fr.rate * fr.dt);
     for (const key of NUM_KEYS) cur[key] += (tp[key] - cur[key]) * a;
     if (fr.fallen) for (const key of ROOT_KEYS) cur[key] = tp[key];
+    swapFooting(cur, tp);
     this.pose.skis = tp.skis;
     this.pose.poles = tp.poles;
     this.pose.board = tp.board;

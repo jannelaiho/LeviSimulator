@@ -434,11 +434,11 @@ async function setScene(page, { date, time, weather }) {
   if (weather && weather !== scene.weather) {
     // the storm starts from the game's own minute, which the weather reads once a frame
     if (WEATHER[weather].blizzard) await frames(page, 2);
-    await page.evaluate(({ at, snow, cloud, blizzard }) => {
+    await page.evaluate(({ at, snow, cloud, blizzard, windX, windZ }) => {
       const w = window.__leviWeather;
       // the game adds offsetMs to the clock, so this holds its schedule at one moment; daylight and wind follow from it
       Object.defineProperty(w, "offsetMs", { configurable: true, get: () => at - Date.now() });
-      w.force = { snow, cloud };
+      w.force = { snow, cloud, windX, windZ };
       const wx = window.__leviWx;
       // begun an hour ago, so it is at full strength
       if (blizzard) wx.force("blizzard", -60);

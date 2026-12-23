@@ -1,11 +1,11 @@
 import type { Animal } from "../forestLife";
 import { coat } from "./coats";
 import type { ForestBeast } from "./forest";
-import { addGait, arch, beat, carry, clamp01, flight, lay, limp, TAU, type Gait } from "./paws";
+import { addGait, arch, beat, carry, clamp01, covers, flight, lay, limp, TAU, type Gait } from "./paws";
 import type { BeastPose } from "./pose";
 
 /** Both front feet, then both hind feet outside and ahead of them, then a long flat jump. */
-const BOUND: Gait = { lands: [0, 0.05, 0.3, 0.32], duty: [0.17, 0.25], ahead: [0.6, 0.95], behind: [0.65, 0.9], lift: [0.7, 0.45], free: 0.95 };
+const BOUND: Gait = { lands: [0, 0.05, 0.3, 0.32], duty: [0.055, 0.13], ahead: [0.6, 0.95], behind: [0.65, 0.9], lift: [0.7, 0.45], free: 0.95 };
 const COATS = [
   coat("#5d4538", "#7d6250", "#ece5da", "#7a4a31", "#83492b", "#1a1210", "#7c4a30", "#2c1f1c"),
   coat("#55473f", "#76685d", "#eee9e0", "#6e4a38", "#7a4c33", "#181210", "#63483a", "#2a201d"),
@@ -15,11 +15,15 @@ export const SQUIRREL_COATS = COATS;
 const UP_A_TREE = 1.45;
 const climbing = (a: Animal): boolean => a.state === "climb" || (a.state === "" && a.alt > 0.05);
 
+const going = (v: number): number => clamp01((v - 0.1) / 0.8);
+const LEG_M = 0.038;
+const BOUND_M = LEG_M * covers(BOUND);
+
 function squirrelPose(p: BeastPose, a: Animal, time: number): void {
   if (a.state === "dead") return limp(p, a.seed);
   const t = time + a.seed * 40;
   const ph = a.phase / TAU;
-  const go = clamp01((a.v - 0.1) / 0.8);
+  const go = going(a.v);
   const still = 1 - go;
   const up = climbing(a) ? 0 : clamp01(a.pitch / 0.8) * still;
   const crouch = still - up;
@@ -28,7 +32,7 @@ function squirrelPose(p: BeastPose, a: Animal, time: number): void {
   const tuck = arch(beat(ph, 0.3)) * go;
   p.hips = 0.26 * tuck + 0.24 * beat(ph, 0.6) * go;
   p.chest = -0.5 * tuck;
-  p.lower = 0.012 * go * (0.5 + 0.5 * tuck) - 0.05 * flight(ph, 0.56) * go + 0.012 * crouch;
+  p.lower = 0.012 * go * (0.5 + 0.5 * tuck) - 0.07 * flight(ph, 0.46) * go + 0.012 * crouch;
   p.hips += 0.12 * crouch;
   let neck = -0.1 * go + 0.1 * crouch;
   let head = 0.05 * go + 0.06 * crouch * Math.sin(t * 2.3);
@@ -84,6 +88,7 @@ function scurry(p: BeastPose, a: Animal, t: number): void {
 export const SQUIRREL: ForestBeast = {
   body: "squirrel",
   pose: squirrelPose,
+  stride: (v) => BOUND_M * going(v),
   coat: (a) => COATS[Math.floor(a.seed * 97) % COATS.length],
   place(a, at, lean) {
     if (a.state === "dead") return lay(at, lean, 0.03 * a.scale);

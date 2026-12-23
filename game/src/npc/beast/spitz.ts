@@ -2,7 +2,7 @@ import type { Animal } from "../forestLife";
 import { coat } from "./coats";
 import { GALLOP, gallopBack, PROWL, TROT } from "./fox";
 import type { ForestBeast } from "./forest";
-import { addGait, carry, clamp01, flick, TAU } from "./paws";
+import { addGait, carry, covers, clamp01, flick, TAU } from "./paws";
 import type { BeastPose } from "./pose";
 
 export const SPITZ_COATS = [
@@ -10,13 +10,20 @@ export const SPITZ_COATS = [
   coat("#80401b", "#aa5e27", "#dbb07a", "#a65b28", "#b97a40", "#17100d", "#cb9152", "#110e0d"),
 ];
 
+const running = (v: number): number => clamp01((v - 3) / 1.2);
+const trotting = (v: number): number => clamp01((v - 0.9) / 0.6) * (1 - running(v));
+const LEG_M = 0.35;
+const PROWL_M = LEG_M * covers(PROWL);
+const TROT_M = LEG_M * covers(TROT);
+const GALLOP_M = 0.3 * covers(GALLOP);
+
 function spitzPose(p: BeastPose, a: Animal, time: number): void {
   const t = time + a.seed * 40;
   const ph = a.phase / TAU;
   const moving = clamp01(a.v / 0.7);
   const still = 1 - moving;
-  const run = clamp01((a.v - 3) / 1.2);
-  const trot = clamp01((a.v - 0.9) / 0.6) * (1 - run);
+  const run = running(a.v);
+  const trot = trotting(a.v);
   addGait(p, PROWL, ph, moving * (1 - trot - run));
   addGait(p, TROT, ph, trot);
   addGait(p, GALLOP, ph, run);
@@ -70,6 +77,11 @@ function spitzPose(p: BeastPose, a: Animal, time: number): void {
 export const SPITZ: ForestBeast = {
   body: "spitz",
   pose: spitzPose,
+  stride(v) {
+    const run = running(v),
+      trot = trotting(v);
+    return PROWL_M * clamp01(v / 0.7) * (1 - trot - run) + TROT_M * trot + GALLOP_M * run;
+  },
   coat: (a) => SPITZ_COATS[a.seed > 0.5 ? 1 : 0],
   place(_a, _at, lean) {
     lean.x = 0;

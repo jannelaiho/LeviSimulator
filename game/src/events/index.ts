@@ -521,7 +521,7 @@ export class EventSystem {
 
     this.actors.begin();
     this.props.setViewer(cam);
-    this.props.begin();
+    this.props.begin(this.dt);
     this.flames.begin();
     this.puffs.begin();
     this.beacons.begin(dt);
@@ -1010,8 +1010,7 @@ export class EventSystem {
     const y = this.y(x, z) + lift;
     this.props.sleighs.add(x, y, z, yaw, 1.3, 1.3, 1.3, -Math.min(0.35, lift * 0.02));
     if (!this.props.sleighs.ok) return;
-    for (const lat of [-0.7, 0.7])
-      this.props.reindeer(x + fx * 4 + Math.cos(yaw) * lat, y + lift * 0.15, z + fz * 4 - Math.sin(yaw) * lat, yaw, this.time * 10, go > 0 ? 1 : 0);
+    for (const lat of [-0.7, 0.7]) this.props.reindeer(x + fx * 4 + Math.cos(yaw) * lat, y + lift * 0.15, z + fz * 4 - Math.sin(yaw) * lat, yaw);
     this.actors.ghost = false;
     const s = this.actors.get(`${L.h.id}:santa`, "local", "local");
     this.actors.set(s, x - fx * 0.3, y + 0.55, z - fz * 0.3, yaw, k < 1.5 ? "wave" : "sit");
@@ -1168,19 +1167,17 @@ export class EventSystem {
     for (let i = 0; i < REINDEER.length; i++) {
       const lane = (i - 2.5) * 3.4;
       let s = 0;
-      let run = 0;
       if (t >= RACE_BETS) {
         const T = 10 + rank[i] * 1.4 + (i % 2) * 0.3;
         const k = (t - RACE_BETS) / T;
         s = Math.min(1, k * k * (1.6 - 0.6 * k) + Math.sin(k * 9 + i) * 0.015 * (1 - k)) * (L - 8);
-        run = k < 1 ? 1 : 0;
         if (t >= RACE_END) s = L - 8;
       }
       s = Math.max(0, s);
       const x = a[0] + ux * s + lx * lane,
         z = a[1] + uz * s + lz * lane;
       const y = this.y(x, z);
-      this.props.reindeer(x + ux * 2.2, y, z + uz * 2.2, yaw, this.time * 9 + i, run, i);
+      this.props.reindeer(x + ux * 2.2, y, z + uz * 2.2, yaw, i);
       this.props.sleighs.add(x - ux * 0.8, y, z - uz * 0.8, yaw);
       const drv = this.actors.get(`${h.id}:d${i}`, "local", "local", (l) => (l.hat = C(["#e0302a", "#2a62e0", "#ffd21a", "#29a84a", "#9a3ae0", "#ff8a1a"][i])));
       this.actors.set(drv, x - ux * 0.6, y + 0.45, z - uz * 0.6, yaw, "sit");
@@ -1396,7 +1393,7 @@ export class EventSystem {
       z = 0;
     for (let i = 0; i < HERD_SIZE; i++) {
       const m = this.herdWalk.place(this.P, h, now, i, o6, this.dt, fresh, traffic);
-      if (this.props.reindeer(m[0], this.y(m[0], m[1]), m[1], yawOf(m[2], m[3]), this.time * 3 + i * 1.7, 0.45, i)) this.herdWalk.block(i, traffic.herd);
+      if (this.props.reindeer(m[0], this.y(m[0], m[1]), m[1], yawOf(m[2], m[3]), i)) this.herdWalk.block(i, traffic.herd);
       if (i === 0) {
         x = m[0];
         z = m[1];
@@ -1576,7 +1573,7 @@ export class EventSystem {
     for (const lat of [-0.7, 0.7]) {
       const rx = Math.cos(yaw) * lat,
         rz = -Math.sin(yaw) * lat;
-      this.props.reindeer(x + fx * 4 + rx, y, z + fz * 4 + rz, yaw, this.time, 0);
+      this.props.reindeer(x + fx * 4 + rx, y, z + fz * 4 + rz, yaw);
     }
     const s = this.actors.get(`${h.id}:santa`, "local", "local", (l) => {
       l.jacket = C("#c8141c");
@@ -1771,7 +1768,7 @@ export class EventSystem {
     const hx = tx + (sx - tx) * DERBY_HERDER,
       hz = tz + (sz - tz) * DERBY_HERDER;
     this.actors.set(herder, hx, this.y(hx, hz), hz, yawOf(sx - hx, sz - hz), "wave");
-    this.props.reindeer(hx + 2.2, this.y(hx + 2.2, hz), hz, yawOf(sx - hx, sz - hz) + 0.8, this.time, 0);
+    this.props.reindeer(hx + 2.2, this.y(hx + 2.2, hz), hz, yawOf(sx - hx, sz - hz) + 0.8);
     this.chant(
       `${h.id}:herder`,
       ["Sign up here! (E)", "Pertti bites. Only a little.", "Hold the reins, not the antlers!", "Next heat soon!"],
@@ -1790,10 +1787,7 @@ export class EventSystem {
     const total = lap * DERBY_LAPS;
     derbyHeat(heat, lap).forEach((nn, i) => {
       const lane = DERBY_LANES[i + 1];
-      let x: number,
-        z: number,
-        yaw: number,
-        run = 0;
+      let x: number, z: number, yaw: number;
       if (t <= 0) {
         x = sx - dx * 4 - dz * lane;
         z = sz - dz * 4 + dx * lane;
@@ -1807,15 +1801,14 @@ export class EventSystem {
         x = o4[0] - o4[3] * ll;
         z = o4[1] + o4[2] * ll;
         yaw = yawOf(o4[2], o4[3]);
-        run = fin ? 0 : nn.stopAt > 0 && t > nn.stopAt * nn.T && t < nn.stopAt * nn.T + 3 ? 0 : 1;
-        if (!fin && run === 0) this.chant(`${h.id}:lichen${i}`, ["…munch…", "LICHEN!", "Not now!!"], x, this.y(x, z) + 2.3, z, 2);
+        const eats = !fin && nn.stopAt > 0 && t > nn.stopAt * nn.T && t < nn.stopAt * nn.T + 3;
+        if (eats) this.chant(`${h.id}:lichen${i}`, ["…munch…", "LICHEN!", "Not now!!"], x, this.y(x, z) + 2.3, z, 2);
       }
-      this.sled(`${h.id}:npc${i}`, x, z, yaw, run, i);
+      this.sled(`${h.id}:npc${i}`, x, z, yaw, i);
     });
     const r = this.rules.sledStatus(this.lastState!);
     if (r) {
-      const sp = Math.hypot(r.vx, r.vz);
-      this.playerSled(this.at ? this.at.x : r.x, this.at ? this.at.z : r.z, r.yaw, sp, grazing(r.stop), 0);
+      this.playerSled(this.at ? this.at.x : r.x, this.at ? this.at.z : r.z, r.yaw, grazing(r.stop), 0);
     }
     if (t > 0 && t < 70)
       this.chant(`${h.id}:fans`, ["PORO! PORO!", "Go left! LEFT!", "Hyvä poro!", "That one's eating the course!"], tx, this.y(tx, tz) + 2.4, tz, 3.5);
@@ -1830,25 +1823,24 @@ export class EventSystem {
       if (!c || !f.visible) continue;
       const graze = derbyOf(c);
       // friends move on after this in the frame, so the sleigh is put where its driver is about to be
-      if (graze >= 0) this.playerSled(c.x + f.velocityX * dt, c.z + f.velocityZ * dt, c.yaw, Math.hypot(f.velocityX, f.velocityZ), graze, i + 1);
+      if (graze >= 0) this.playerSled(c.x + f.velocityX * dt, c.z + f.velocityZ * dt, c.yaw, graze, i + 1);
     }
   }
 
-  private playerSled(x: number, z: number, yaw: number, speed: number, graze: number, who: number): void {
+  private playerSled(x: number, z: number, yaw: number, graze: number, who: number): void {
     const y = this.y(x, z);
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
     this.props.sleighs.add(x + fx * 0.5, y, z + fz * 0.5, yaw);
-    const run = speed > 0.5 && graze <= 0 ? Math.min(1, speed / 4) : 0;
-    this.props.reindeer(x + fx * 3.3, y, z + fz * 3.3, yaw, this.time * 11 + who, run, who, graze);
+    this.props.reindeer(x + fx * 3.3, y, z + fz * 3.3, yaw, who, graze);
   }
 
-  private sled(key: string, x: number, z: number, yaw: number, run: number, i: number): void {
+  private sled(key: string, x: number, z: number, yaw: number, i: number): void {
     const y = this.y(x, z);
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
     this.props.sleighs.add(x, y, z, yaw);
-    this.props.reindeer(x + fx * 3.0, y, z + fz * 3.0, yaw, this.time * 11 + i, run, i);
+    this.props.reindeer(x + fx * 3.0, y, z + fz * 3.0, yaw, i);
     const drv = this.actors.get(key, "local", "local", (l) => (l.hat = C(["#e0302a", "#2a62e0", "#29a84a"][i % 3])));
     this.actors.set(drv, x - fx * 0.3, y + 0.45, z - fz * 0.3, yaw, "sit");
   }

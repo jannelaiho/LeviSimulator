@@ -489,6 +489,8 @@ export class RemotePlayer {
     z: 0,
     yaw: 0,
     aimYaw: 0,
+    thrownYaw: 0,
+    thrownAt: -Infinity,
   };
   get climbKind(): number {
     return remoteClimbKind(this.id);

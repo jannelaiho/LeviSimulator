@@ -116,6 +116,7 @@ export class CloudSync {
     this.busy.add(c.id);
     try {
       for (let tries = 0; tries < 3; tries++) {
+        this.host.store.refresh(); // another tab may have backed up since
         const link = this.ensureLink(c);
         const p = await this.payload(c.id);
         if (!p) return false;

@@ -629,6 +629,92 @@ for (const how of ["beforePlay", "restore"]) {
   ok(got.id === c.id && saves() === "99", "a browser that cannot tell its tabs apart still plays and restores");
 }
 
+const twoTabs = async () => {
+  disk.clear();
+  const tabs = [new M.CharStore()];
+  const c = tabs[0].create("Aino", look);
+  tabs[0].writeSave(c.id, `{"money":1}`);
+  tabs.push(new M.CharStore());
+  const taken = [];
+  tabs.forEach((t, i) => (t.onTaken = () => (taken.push(i), (t.playing = null))));
+  return { a: tabs[0], b: tabs[1], id: c.id, taken };
+};
+const money = (id) => JSON.parse(disk.get(`levisim.char.${id}.save`)).money;
+
+{
+  const { a, b, id, taken } = await twoTabs();
+  a.onAsked = () => a.writeSave(id, `{"money":60}`);
+  a.playing = id;
+  await turn();
+  ok(!b.playedElsewhere(id), "a trip nobody saved since the page opened needs no new page");
+  const from = Date.now();
+  await b.askOtherTabs(id);
+  ok(
+    money(id) === 60 && taken.join() === "0" && Date.now() - from < 1000,
+    "the tab that plays saves once more, lets go, and the asking tab need not wait long",
+  );
+  ok(b.playedElsewhere(id), "and the asking page knows that what it remembers is old");
+  b.playing = id;
+  b.writeSave(id, `{"money":500}`);
+  ok(!a.writeSave(id, `{"money":61}`) && !a.isKept(id) && a.taken && money(id) === 500, "the first tab never saves over the second one");
+  ok(!b.taken && b.writeSave(id, `{"money":501}`), "the second one saves on");
+  b.playing = null;
+}
+
+for (const closed of [false, true]) {
+  const { a, b, id, taken } = await twoTabs();
+  const Line = globalThis.BroadcastChannel;
+  globalThis.BroadcastChannel = undefined;
+  a.playing = id;
+  globalThis.BroadcastChannel = Line;
+  await turn();
+  const from = Date.now();
+  await b.askOtherTabs(id);
+  const waited = Date.now() - from;
+  ok(waited > 1500 && waited < 3500, "a tab that does not answer keeps the player waiting two seconds at most");
+  b.playing = id;
+  b.writeSave(id, `{"money":500}`);
+  if (closed) b.playing = null;
+  ok(
+    !a.writeSave(id, `{"money":2}`) && money(id) === 500,
+    `a tab that wakes ${closed ? "after the other one closed" : "beside the other one"} leaves the newer trip alone`,
+  );
+  await turn();
+  ok(taken.join() === "0", "and stops playing, once");
+  b.playing = null;
+}
+
+{
+  const { a, b, id, taken } = await twoTabs();
+  const bertta = b.create("Bertta", look);
+  a.playing = id;
+  b.playing = bertta.id;
+  await turn();
+  ok(a.writeSave(id, `{"money":3}`) && b.writeSave(bertta.id, `{"money":4}`) && !taken.length, "two characters in two tabs do not disturb each other");
+  a.playing = b.playing = null;
+  await turn();
+  const from = Date.now();
+  await b.askOtherTabs(id);
+  ok(Date.now() - from < 100, "with nobody else playing nobody waits");
+}
+
+{
+  const { a, b, id } = await twoTabs();
+  a.playing = id;
+  await turn();
+  full = true;
+  b.playing = id;
+  ok(!b.taken, "full storage does not shut the newer tab out");
+  full = false;
+  ok(b.writeSave(id, `{"money":7}`) && money(id) === 7, "and it saves as soon as there is room");
+  a.playing = b.playing = null;
+  await turn();
+  a.playing = id;
+  disk.clear();
+  ok(a.writeSave(id, `{"money":8}`) && !a.taken, "storage emptied by hand does not end the trip");
+  a.playing = null;
+}
+
 {
   const p = Object.create(M.Profiles.prototype);
   Object.assign(p, { store: new M.CharStore(), preview: { restore() {} }, render() {}, flyIn: true });

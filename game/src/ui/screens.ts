@@ -37,6 +37,15 @@ export class LoadingScreen {
     this.o.querySelector(".msg")!.textContent = "Flight diverted to Rovaniemi. (Failed to load.)";
     this.o.querySelector(".status")!.textContent = "The trip could not be prepared.";
     this.o.querySelector(".err")!.textContent = msg;
+    this.ways("Try again", on);
+  }
+  playedElsewhere(name: string, on: { again(): void; title(): void }): void {
+    this.o.classList.add("failed");
+    this.o.querySelector(".msg")!.textContent = `${name} is being played in another tab.`;
+    this.o.querySelector(".status")!.textContent = "The trip goes on there.";
+    this.ways("Play here instead", on);
+  }
+  private ways(first: string, on: { again(): void; title?(): void }): void {
     const row = document.createElement("div");
     row.className = "ways";
     const button = (kind: string, text: string, run: () => void): HTMLButtonElement => {
@@ -47,7 +56,7 @@ export class LoadingScreen {
       row.append(b);
       return b;
     };
-    const again = button("btn primary", "Try again", on.again);
+    const again = button("btn primary", first, on.again);
     if (on.title) button("btn", "Back to the title", on.title);
     this.o.append(row);
     again.focus();

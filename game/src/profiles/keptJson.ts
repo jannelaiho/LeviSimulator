@@ -6,6 +6,12 @@ export function readKept(key: string): unknown {
   }
 }
 
+/** What the page remembers beside the saves: written once more before another tab takes over, and never after. */
+export const pageMemory = {
+  old: (): boolean => false,
+  writers: new Set<() => void>(),
+};
+
 export class KeptJson<D> {
   protected dirty = false;
 
@@ -14,6 +20,7 @@ export class KeptJson<D> {
     protected d: D,
   ) {
     addEventListener("pagehide", () => this.flush());
+    pageMemory.writers.add(() => this.flush());
   }
 
   touch(): void {
@@ -21,7 +28,7 @@ export class KeptJson<D> {
   }
 
   flush(force = false): void {
-    if (!this.dirty && !force) return;
+    if ((!this.dirty && !force) || pageMemory.old()) return;
     this.dirty = false;
     try {
       localStorage.setItem(this.storageKey, JSON.stringify(this.d));

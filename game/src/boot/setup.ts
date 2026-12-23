@@ -50,6 +50,37 @@ import { replayIntro, startTrip } from "./trip";
 
 export const saveGame = (g: Game): boolean => !g.run.playing || g.profiles.save(g.run.state, serialize(g.run.state));
 
+const leaveTrip = (g: Game): void => {
+  const { host, choice, map, help, controls, hud } = g;
+  g.run.left = playedSave(g.profiles);
+  host.get("phone").close();
+  closeAudioSettings();
+  choice.close();
+  if (map.isOpen) toggleMap(g, false);
+  if (help.isOpen) help.toggle(false);
+  g.run.playing = g.run.keepPlace = false;
+  controls.unlock();
+  controls.enabled = true;
+  host.get("brawl").resetSequence();
+  hud.root.classList.add("pregame");
+  g.profiles.toTitle();
+  g.title.show();
+};
+
+/** The other tab has the newer trip by now, so both ways on load the page again. */
+const playedElsewhere = (g: Game, id: string, name: string): void => {
+  leaveTrip(g);
+  g.net.client.stop();
+  new LoadingScreen("").playedElsewhere(name, {
+    again: async () => {
+      new LoadingScreen();
+      await g.profiles.store.askOtherTabs(id);
+      if (!openNewPage("play", id)) location.reload();
+    },
+    title: () => location.reload(),
+  });
+};
+
 export async function bootCore(g: Game): Promise<void> {
   const app = document.getElementById("app")!;
   installStaticGroups();
@@ -210,6 +241,8 @@ export function bootSystems(g: Game): void {
         text: "This browser won't save your trip: its storage is full or blocked. Free some space and saving goes on by itself.",
         kind: "bad",
       }),
+    lastSave: () => saveGame(g),
+    taken: (id, name) => playedElsewhere(g, id, name),
     needsNewPage: (how) => needsNewPage(g.run, g.profiles.activeSave(), how),
     openNewPage,
     controls,
@@ -233,7 +266,7 @@ export function bootSystems(g: Game): void {
 }
 
 export function bootUi(g: Game): void {
-  const { world, npcs, hud, net, commands, choice, map, help, controls, renderer, host, drive, rig, avatar, police } = g;
+  const { world, npcs, hud, net, commands, choice, map, controls, renderer, host, drive, rig, avatar, police } = g;
   mountPlaySettings(g);
   mountCredits(world.meta.attribution);
   const events = host.get("events");
@@ -282,19 +315,7 @@ export function bootUi(g: Game): void {
   g.profiles.onQuit = () => {
     if (!g.run.playing) return;
     saveGame(g);
-    g.run.left = playedSave(g.profiles);
     if (g.profiles.playing) g.profiles.cloud?.leave(g.profiles.playing);
-    host.get("phone").close();
-    closeAudioSettings();
-    choice.close();
-    if (map.isOpen) toggleMap(g, false);
-    if (help.isOpen) help.toggle(false);
-    g.run.playing = g.run.keepPlace = false;
-    controls.unlock();
-    controls.enabled = true;
-    host.get("brawl").resetSequence();
-    hud.root.classList.add("pregame");
-    g.profiles.toTitle();
-    g.title.show();
+    leaveTrip(g);
   };
 }

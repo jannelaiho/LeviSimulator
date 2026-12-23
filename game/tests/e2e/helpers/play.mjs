@@ -238,6 +238,89 @@ export async function face(page, { x, z }) {
   await simWait(page, 0.4);
 }
 
+const THINGS = {
+  cash: { action: "things:atm", spots: "machine", name: "^Rahaa ATM" },
+  vend: { action: "things:vend", spots: "machine", name: "^(?!Rahaa ATM)" },
+  board: { action: "things:board", spots: "board", name: "" },
+  busk: { action: "crime:busk", spots: null, name: "" },
+};
+
+/**
+ * Stands the player in front of a cash machine ("cash"), a vending machine ("vend"), a notice board or map ("board") or a
+ * busking spot ("busk"), facing it, until E offers it. The nearest one to `near` (else to the player) comes first.
+ * Returns { x, z } of the thing. Throws with where the player stood and what the game offered at each one tried.
+ */
+export async function standAt(page, kind, { near = null, tries = 5 } = {}) {
+  await outdoors(page, "standAt");
+  const thing = THINGS[kind];
+  if (!thing) throw new Error(`standAt: no such thing as ${kind}, only ${Object.keys(THINGS).join(", ")}`);
+  await closeWheel(page);
+  await wearSkis(page, false);
+  const found = await page.evaluate(
+    ({ thing, near }) => {
+      const L = window.__levi;
+      const from = near ?? L.state.player;
+      const all = thing.spots
+        ? L.spots
+            .all()
+            .filter((s) => s.kind === thing.spots && !s.room && new RegExp(thing.name).test(s.name))
+            .map((s) => ({ x: s.x, z: s.z, stand: L.spots.stand(s.id, 0.8) }))
+        : L.crime.spots.busk.map((s) => ({ x: s.x, z: s.z, stand: { x: s.x, z: s.z } }));
+      return all.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
+    },
+    { thing, near },
+  );
+  const tried = [];
+  for (const { x, z, stand } of found.slice(0, tries)) {
+    await page.evaluate((to) => window.__levi.commands.push({ type: "teleport", x: to.x, z: to.z }), stand);
+    await until(page, (to) => Math.hypot(window.__levi.state.player.x - to.x, window.__levi.state.player.z - to.z) < 1, stand, 5000);
+    await face(page, { x, z });
+    if (await until(page, (id) => window.__leviAction().offered === id, thing.action, 4000)) return { x, z };
+    const offered = await page.evaluate(() => window.__leviAction().offered ?? "nothing");
+    tried.push(`at ${at(await place(page))} E offered ${offered}`);
+  }
+  throw new Error(`standAt: no ${kind} offered itself; ${tried.join("; ") || "there is none in this world"}`);
+}
+
+/**
+ * The line of the longest road of this name as [x, z] points every `step` m, `side` m right of its middle, cut to the part
+ * inside the map. Give it to `drive`. `reverse` runs it the other way.
+ */
+export async function roadLine(page, name, { side = 1.5, step = 6, reverse = false } = {}) {
+  const line = await page.evaluate(
+    async ({ name, side, step, reverse }) => {
+      const L = window.__levi;
+      const length = (pts) => pts.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]), 0);
+      const road = L.world.features.roads.filter((r) => r.name === name && r.kind !== "path").sort((a, b) => length(b.points) - length(a.points))[0];
+      if (!road) return null;
+      const points = reverse ? [...road.points].reverse() : road.points;
+      const dense = [points[0]];
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]];
+        const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+        for (let k = 1; k <= n; k++) dense.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+      }
+      // the game puts a vehicle that leaves the map back inside this
+      const edge = (await (await fetch("/world/meta.json")).json()).size / 2 - 30;
+      let best = [];
+      let run = [];
+      dense.forEach(([x, z], i) => {
+        const [ax, az] = dense[Math.max(0, i - 1)];
+        const [bx, bz] = dense[Math.min(dense.length - 1, i + 1)];
+        const len = Math.hypot(bx - ax, bz - az) || 1;
+        const q = [x - ((bz - az) / len) * side, z + ((bx - ax) / len) * side];
+        if (Math.abs(q[0]) > edge || Math.abs(q[1]) > edge) run = [];
+        else run.push(q);
+        if (run.length > best.length) best = run;
+      });
+      return best;
+    },
+    { name, side, step, reverse },
+  );
+  if (!line?.length) throw new Error(`roadLine: ${line ? "none of" : "no road called"} ${name}${line ? " is inside the map" : ""}`);
+  return line;
+}
+
 /**
  * Takes the skis off and walks with W (and Shift) to within `stop` metres of a point, outdoors or in a room, round walls and people.
  * `cond` runs in the page and ends the walk early when it is true. Returns { end: "there" | "cond", seconds }; throws,

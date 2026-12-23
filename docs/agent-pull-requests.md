@@ -10,6 +10,11 @@ A new head SHA is not by itself a new review trigger. If the reviewed patch is u
 only in commit metadata or ancestry (for example, a base-only rebase), keep the existing review and do not
 launch another reviewer. Review the delta only when the patch actually changed, and recheck unresolved
 blocking findings.
+After a review, a change to comments in `.ts`, `.mjs` or `.js` files or to the text of an existing Markdown file
+keeps it (`tools/comment-only-delta.sh` decides). **A change to anything under `.claude/` (skills too), CLAUDE.md or
+AGENTS.md needs a new review**, and so does a Markdown file added, removed or renamed, so make those before the
+review. A `test:pr` record is stricter: after it, a comment or a `docs/agent-*.md` edit needs a new run too.
+
 **An open pull request always has active work:** local checks running, a review in progress, a fix underway, or a
 named blocker written in the pull request. Opening it is not a stopping point. Before ending a session or
 reply, list the open pull requests (`gh api 'repos/{owner}/{repo}/pulls?state=open'`) and act on any

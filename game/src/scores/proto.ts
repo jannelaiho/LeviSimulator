@@ -93,5 +93,3 @@ export interface SubmitResult {
 export interface SubmitReply {
   res: SubmitResult[];
 }
-
-export type ScorePush = ["s", string, string, number, Period];

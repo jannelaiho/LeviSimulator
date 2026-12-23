@@ -1,4 +1,5 @@
 import type { CabinCard } from "./phoneModel";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export interface CabinsAppHost {
   cards: () => CabinCard[];
@@ -29,7 +30,6 @@ html.touch .cb-btn{min-height:44px}
 `;
 
 let cssDone = false;
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export function cabinsPhoneApp(host: CabinsAppHost) {
   let sure: string | null = null;

@@ -712,7 +712,7 @@ export class VoiceSystem {
       if (this.isMuted(id) || !needsLink(!!talker, this.talkers.has(id))) continue;
       cands.push(this.cand(st, id));
     }
-    // a group call's extra players come out of the proximity allowance, so a client never holds more than the
+    // a group call's extra players come out of the proximity allowance, so a client never holds more than the limit
     const cps = this.calls.livePeers;
     const near = pickPeers(
       cands.filter((c) => !cps.has(c.id)),

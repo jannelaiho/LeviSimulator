@@ -739,7 +739,7 @@ export class Pedestrians {
       }
     }
     const ok = this.net.advance(p.cur, far ? 0 : spd * dt, this.rng, kindWeight);
-    // (Never flip p.cur.dir again here: on a 2-point dead-end road that points the cursor past the last vertex,
+    // Never flip p.cur.dir again here: on a 2-point dead-end road that points the cursor past the last vertex and the position goes NaN.
     if (!ok && dPl > 80 && !special && this.rng.chance(0.5) && unseen(c, p.x, p.y, p.z)) {
       this.deactivate(p);
       return false;
@@ -865,7 +865,7 @@ export class Pedestrians {
       mz *= cap / fm;
     }
     if (L === this.pcLead) {
-      // and recruits never through a wall
+      // a conga's recruits never go through a wall
       POS.set(p.x + mx, 0, p.z + mz);
       if (this.world.collide(POS, 0.3)) {
         mx = POS.x - p.x;

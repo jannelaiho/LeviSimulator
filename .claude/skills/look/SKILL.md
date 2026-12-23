@@ -151,6 +151,21 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
 - By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=kunta` (`people=0` for an empty room).
 - It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
 
+## What a room costs: `room-cost.mjs`
+
+`rooms.mjs` counts only the rooms it draws. A thing used in many rooms costs most in one you did not picture, so count them all, in seconds and without a browser:
+
+```sh
+node tests/e2e/room-cost.mjs                          # every room with a door, heaviest first
+node tests/e2e/room-cost.mjs --before origin/main     # only the rooms that changed, the largest change first
+```
+
+- `--after <commit>` compares two commits instead of the working tree. `--style kunta` counts the other look (default `painted`); for a commit from before
+  that look use `--style today`.
+- `low` is a phone or another weak device, which loads fewer shapes. A strong computer set to low graphics draws the `high` count.
+- It counts the whole empty room: no people, no steam, nothing a feature adds at run time, and no second pass for shadows or post effects.
+- A room marked `(after only)` is new in that comparison, not grown. State the largest growth, not the pictured rooms', in the pull request.
+
 `gallery.html` (every person and animal in a row), `rooms.html` and `movement.html` exist only on the dev server (`npm run dev`). A built
 preview silently opens the game at those addresses instead.
 

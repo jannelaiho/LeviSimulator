@@ -967,12 +967,14 @@ export class InteriorSystem {
     if (!t) return;
     if (t.kind === "stand") return H.push({ type: "sit", seat: -1 });
     if (t.kind === "npc" && t.label === BENCH_BUILDER && this.knotsHook?.talks()) return this.knotsHook.use({ x: s.interior.x, z: s.interior.z });
-    if (t.kind === "npc")
+    if (t.kind === "npc") {
+      this.life.heed(t.x, t.z);
       return this.bubbles.say(
         t.say(() => this.rnd.next()),
         new THREE.Vector3(t.x, this.lastLocal.y + 1.9, t.z),
         { who: cap(t.label), worldBubble: true, speaker: t },
       );
+    }
     if (t.kind === "seat") {
       this.anim.kind = "";
       if (this.life.seatsTaken.has(t.i)) return this.makeRoom(s, t.i);
@@ -1694,7 +1696,7 @@ export class InteriorSystem {
         rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200);
         walkPose(p, rp.phase, c.speed);
       } else {
-        idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);
+        idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 5, r.id);
       }
       aside = rp.aside = c.flags & NF.dance ? aside : rp.aside * (1 - POSE_EASE);
       let cx = c.x - Math.sin(c.yaw) * forward + Math.cos(c.yaw) * aside,

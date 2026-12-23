@@ -29,6 +29,7 @@ export interface WeatherState {
   sunNoon?: number;
   sunHalf?: number;
   sunElev?: number;
+  dateKey?: string;
 }
 
 // Defaults (intro / debug pages that never call weatherFrame): a clear night, light flurries, aurora.
@@ -147,6 +148,7 @@ export function weatherFrame(s: SimState, dt: number, serverNow: number, active:
   weather.sunNoon = wx.sunNoon;
   weather.sunHalf = wx.sunHalf;
   weather.sunElev = wx.sunElev;
+  weather.dateKey = wx.season?.dateKey;
   const f = weather.force;
   weather.snow = f.snow ?? w.snow;
   weather.cloud = f.cloud ?? (f.snow !== undefined ? clamp01(Math.max(f.snow * 2.5, 0)) : w.cloud);

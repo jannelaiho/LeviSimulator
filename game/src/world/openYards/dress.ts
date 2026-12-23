@@ -13,6 +13,7 @@ import { addSeat } from "../seats";
 import { addThinPole } from "../thinSolids";
 import { yardProtoKit as Y } from "../yards";
 import { carVariant, N_CAR_STYLES, paintForVariant, vehicleShape } from "../../drive/vehicleLook";
+import { Calm } from "./calm";
 import { CELL, CircleSet, areasOf, buildGrids, cellXZ, markEmpty, type Area, type FindInput, type Grid } from "./find";
 import * as N from "./protos";
 import { reservedSpots } from "./arenas";
@@ -145,6 +146,7 @@ const PLAZA_R = 130,
   BANK_STEP = 4.5;
 const WALL_STEP = 3.6;
 const FILL_R = 4.5;
+const LEFT_OUT = "left out";
 /** From the middle of a drag lift to past the rider on its way up. */
 const TOW_CLEAR_M = 2.5;
 /** Scenes that own things saves name, or that light lamps and smoke of their own. */
@@ -236,8 +238,9 @@ class Dresser {
   private centreVenues: [number, number][] = [];
   private kiosks: number[] = [];
   private lastSink = 0;
-  /** Plans a scene without building it: a scene that is left out must not renumber the cars and sleds after it, which saves name. */
-  private planOnly = false;
+  /** The scene is planned but left out: it must not renumber the cars and sleds after it, which saves name. */
+  private absent = false;
+  private calm: Calm;
   private lastPut = [0, 0, -1];
   private recent = new Map<string, number[]>();
   private reach = new Map<Proto, number>();
@@ -245,6 +248,7 @@ class Dresser {
 
   constructor(private k: YardKit) {
     this.k = this.levelled(k);
+    this.calm = new Calm(k.q);
     const ko: number[] = [...k.keepOut];
     ko.push(...sledClear());
     ko.push(...tourSites(k.f).clear);
@@ -368,7 +372,22 @@ class Dresser {
     return {
       ...k,
       fire: (x, z, seed) => {
-        if (!this.planOnly) k.fire(x, z, seed);
+        if (this.absent) this.circle(x, z, 0.45, 1);
+        else k.fire(x, z, seed);
+      },
+      sign: (...args) => {
+        if (!this.absent) k.sign(...args);
+      },
+      lights: (...args) => {
+        if (!this.absent) k.lights(...args);
+      },
+      glow: {
+        add: (...args) => {
+          if (!this.absent) k.glow.add(...args);
+        },
+      },
+      count: (name, n) => {
+        if (!this.absent) k.count(name, n);
       },
       kBegin: (x, z) => {
         knock = true;
@@ -379,8 +398,8 @@ class Dresser {
         k.kEnd(kind, r, yaw, hw);
       },
       put: (p, x, z, yaw, o = {}) => {
-        if (this.planOnly && !knock) return;
         if (!place.snow && p === k.P.snowPile) return;
+        if (this.absent) return k.put(p, x, z, yaw, o);
         openYardStats.items.push(x, z, this.reachOf(p) * (o.s ?? 1));
         const own = o.dy !== undefined || o.layer === "bank" || knock;
         this.lastSink = own ? 0 : this.sink(p, x, z, o.s ?? 1);
@@ -524,12 +543,14 @@ class Dresser {
     const r = this.r;
     const dv = Math.hypot(a.cx - VX, a.cz - VZ);
     const done: Vig[] = [];
+    const stood: string[] = [];
     const slots: [number, number][] = [];
     const per = dv < 300 ? 170 : dv < 700 ? 300 : 700;
     let n = Math.max(1, Math.min(dv < 700 ? 10 : theme === "cabin" ? 3 : 4, Math.round(a.area / per)));
     const cars = (theme === "carpark" || theme === "apartments" || theme === "hotel" || theme === "square") && dv < 1400 ? this.carRow(a, theme) : 0;
     if (cars) {
       done.push("pile");
+      stood.push("pile");
       n = Math.max(1, n - 2);
     }
     const cand: number[] = [];
@@ -575,15 +596,16 @@ class Dresser {
         if (!this.ok(x, z, need)) continue;
         let yaw = Math.atan2(a.inX - x, a.inZ - z);
         if (Math.hypot(a.inX - x, a.inZ - z) < 2) yaw = Math.atan2(a.ax, a.az) + (r() < 0.5 ? 0 : Math.PI / 2);
-        this.planOnly = !BUILT_WHOLE.has(v) && onTowLine(this.k.f.lifts, x, z, NEED[v] + TOW_CLEAR_M);
-        const fits = this.vignette(v, x, z, yaw, a, theme);
-        this.planOnly = false;
-        if (fits) {
+        const onTow = !BUILT_WHOLE.has(v) && onTowLine(this.k.f.lifts, x, z, need + TOW_CLEAR_M);
+        const there = !onTow && (theme === "cabin" || this.calm.allows(v, x, z, need));
+        if (this.stand(there, () => this.vignette(v, x, z, yaw, a, theme))) {
           slots.push([x, z]);
           done.push(v);
+          stood.push(there ? v : LEFT_OUT);
+          if (there) this.calm.stands(v, x, z);
           this.remember(v === "barFire" ? "fire" : v, x, z);
           placed++;
-          openYardStats.vignettes[v] = (openYardStats.vignettes[v] ?? 0) + 1;
+          if (there) openYardStats.vignettes[v] = (openYardStats.vignettes[v] ?? 0) + 1;
           if (v === "rink") this.rinkDone = true;
           break;
         }
@@ -595,10 +617,15 @@ class Dresser {
         if (left <= 0) break;
         const [x, z] = cellXZ(g, a.cells[ci]);
         if (slots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 3.5)) continue;
-        if (this.canopy(x + (r() - 0.5), z + (r() - 0.5))) {
+        const there = this.calm.allows("canopy", x, z, 0.6);
+        const [px, pz] = [x + (r() - 0.5), z + (r() - 0.5)];
+        if (this.stand(there, () => this.canopy(px, pz))) {
           left--;
           slots.push([x, z]);
           done.push("lights");
+          stood.push(there ? "lights" : LEFT_OUT);
+          if (!there) continue;
+          this.calm.stands("canopy", x, z);
           openYardStats.vignettes.canopy = (openYardStats.vignettes.canopy ?? 0) + 1;
         }
       }
@@ -613,7 +640,7 @@ class Dresser {
         x: Math.round(a.cx),
         z: Math.round(a.cz),
         area: a.area,
-        vig: cars ? [`cars${cars}`, ...done] : done,
+        vig: cars ? [`cars${cars}`, ...stood] : stood,
         at: slots.flatMap(([x, z]) => [Math.round(x), Math.round(z)]),
       });
     }
@@ -632,14 +659,35 @@ class Dresser {
     return Math.hypot(x - px, z - pz) <= r ? this.lastSink : 0;
   }
   private box(x: number, z: number, hw: number, hd: number, yaw: number, h: number): void {
-    if (this.planOnly) return;
     this.k.q.addBox(x, z, hw, hd, yaw, h + this.sunkTop(x, z));
     this.hits.push(x, z, Math.hypot(hw, hd));
+    this.solidOrNot();
   }
   private circle(x: number, z: number, r: number, h: number): void {
-    if (this.planOnly) return;
     this.k.q.addCircle(x, z, r, h + this.sunkTop(x, z));
     this.hits.push(x, z, r);
+    this.solidOrNot();
+  }
+  /** What is left out holds its place until everything is numbered. */
+  private solidOrNot(): void {
+    if (!this.absent) return;
+    const o = this.k.q.obstacleAt(this.k.q.obstacleCount - 1)!;
+    this.k.afterDressing(() => {
+      o.hw = o.hd = -100;
+    });
+  }
+  private pole(x: number, z: number, r: number, tag?: string, all?: boolean): void {
+    if (!this.absent) addThinPole(x, z, r, tag, all);
+    else if (all) this.circle(x, z, r, 1);
+  }
+  /** Runs what stands something up. When it is not to stand, only its numbers and its empty place are kept. */
+  private stand<T>(there: boolean, build: () => T): T {
+    this.absent = !there;
+    this.k.leaveOut(this.absent);
+    const done = build();
+    this.absent = false;
+    this.k.leaveOut(false);
+    return done;
   }
   // Also reported to placers that run after load (the mölkky pitch), which do not see the occupancy.
   private mark(x: number, z: number, r: number): void {
@@ -653,7 +701,7 @@ class Dresser {
     const y = this.y(px, pz) + this.sink(prop, px, pz, 1);
     const coords = `${Math.round(x * 10)}:${Math.round(z * 10)}`;
     const id = name === "tub" ? `${pre}:oy:${coords}` : `${pre}:oy${this.seatN++}:${coords}`;
-    if (!this.planOnly) addSeat(id, x, z, y, yaw, h, w, true);
+    if (!this.absent) addSeat(id, x, z, y, yaw, h, w, true);
   }
   private count(name: string, n = 1): void {
     this.k.count("yard:" + name, n);
@@ -811,7 +859,7 @@ class Dresser {
       this.seat("tub", sx, sz, yaw + a, 0.55, 0.5, Q.tub, x, z);
     }
     const gy = this.y(x, z);
-    k.chimneys.push(x, gy + 0.9, z);
+    if (!this.absent) k.chimneys.push(x, gy + 0.9, z);
     k.glow.add(x, z, 3, 0.18);
     const [lx, lz] = this.at(x, z, yaw, 1.6, 1.6);
     k.put(Q.lantern, lx, lz, r() * 6);
@@ -838,7 +886,7 @@ class Dresser {
     for (const px of [-1.62, 1.62])
       for (const pz of [-0.85, 0.85]) {
         const [qx, qz] = this.at(sx, sz, yaw, px, pz);
-        addThinPole(qx, qz, 0.05);
+        this.pole(qx, qz, 0.05);
       }
     for (const px of [-0.6, 0.6]) {
       const [qx, qz] = this.at(sx, sz, yaw, px, 0);
@@ -1007,7 +1055,7 @@ class Dresser {
     if (!best) return false;
     const gy = this.y(x, z);
     k.put(this.P2.post, x, z, 0);
-    addThinPole(x, z, 0.09, "yardLightPost", true);
+    this.pole(x, z, 0.09, "yardLightPost", true);
     k.occ.add(x, z, 0.6);
     const wy = Math.max(gy, this.y(best[0], best[1])) + 3.3;
     k.lights(new THREE.Vector3(x, gy + 2.95, z), new THREE.Vector3(best[0], wy, best[1]), true);
@@ -1021,7 +1069,7 @@ class Dresser {
     const k = this.k;
     for (const [px, pz] of pts) {
       k.put(this.P2.post, px, pz, 0);
-      addThinPole(px, pz, 0.09, "yardLightPost", true);
+      this.pole(px, pz, 0.09, "yardLightPost", true);
       k.occ.add(px, pz, 0.6);
     }
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -1078,7 +1126,7 @@ class Dresser {
       }
       case "dryer": {
         k.put(r() < 0.5 ? Q.dryer0 : Q.dryer1, x, z, r() * 6);
-        addThinPole(x, z, 0.04, "yardDryer", true);
+        this.pole(x, z, 0.04, "yardDryer", true);
         this.circle(x, z, 1.3, 1.9);
         this.mark(x, z, 1.6);
         this.count("clothesDryers");
@@ -1095,7 +1143,7 @@ class Dresser {
       }
       case "feeder": {
         k.put(Q.feeder, x, z, yaw);
-        addThinPole(x, z, 0.05, "yardFeeder", true);
+        this.pole(x, z, 0.05, "yardFeeder", true);
         this.circle(x, z, 0.3, 2.0);
         this.mark(x, z, 0.8);
         this.count("birdFeeders");
@@ -1371,7 +1419,10 @@ class Dresser {
             const bx = px - uz * side * off,
               bz = pz + ux * side * off;
             if ((slot + (side > 0 ? 1 : 0)) % 4 === 0) {
-              if (this.lantern(bx, bz)) fill.pathLantern = (fill.pathLantern ?? 0) + 1;
+              if (this.lantern(bx, bz)) {
+                this.calm.lanternStands(bx, bz);
+                fill.pathLantern = (fill.pathLantern ?? 0) + 1;
+              }
               continue;
             }
             const gap = PATH_GAP;
@@ -1476,40 +1527,46 @@ class Dresser {
           const yaw = Math.atan2(nx, nz);
           const at = (lx: number, off: number): [number, number] => [wx + ux * lx + nx * off, wz + uz * lx + nz * off];
           const okRow = (half: number, off: number, rr = 0.35) => [-half, 0, half].every((lx) => this.wallOk(...at(lx, off), rr));
-          let what = "";
-          if (u < 0.5 && okRow(0.9, 0.75)) {
-            const [px, pz] = at(0, 0.75);
-            k.kBegin(px, pz);
-            k.put(P.skiRack[Math.floor(r() * P.skiRack.length)], px, pz, yaw);
-            k.takeRack();
-            this.box(px, pz, 0.85, 0.35, yaw, 1.25);
-            k.kEnd("rack", 0.4, yaw, 0.8);
-            what = "wallRack";
-          } else if (u < 0.72 && okRow(1.5, 0.6, 0.3)) {
-            for (const lx of [-0.9, 0.9]) {
-              const [px, pz] = at(lx, 0.6);
-              k.put(P.kickSled, px, pz, Math.atan2(ux, uz) + (r() - 0.5) * 0.1);
-              k.takeable("kicksled", false);
+          const there = this.calm.wallClear(wx, wz);
+          const what = this.stand(there, () => {
+            let kind = "";
+            if (u < 0.5 && okRow(0.9, 0.75)) {
+              const [px, pz] = at(0, 0.75);
+              k.kBegin(px, pz);
+              k.put(P.skiRack[Math.floor(r() * P.skiRack.length)], px, pz, yaw);
+              k.takeRack();
+              this.box(px, pz, 0.85, 0.35, yaw, 1.25);
+              k.kEnd("rack", 0.4, yaw, 0.8);
+              kind = "wallRack";
+            } else if (u < 0.72 && okRow(1.5, 0.6, 0.3)) {
+              for (const lx of [-0.9, 0.9]) {
+                const [px, pz] = at(lx, 0.6);
+                k.put(P.kickSled, px, pz, Math.atan2(ux, uz) + (r() - 0.5) * 0.1);
+                k.takeable("kicksled", false);
+              }
+              kind = "wallSleds";
+            } else if (u < 0.88 && okRow(1.2, 0.7)) {
+              const [px, pz] = at(-0.3, 0.7);
+              k.kBegin(px, pz);
+              k.put(P.benchFur, px, pz, yaw);
+              this.box(px, pz, 0.9, 0.3, yaw, 0.5);
+              k.kEnd("bench", 0.35, yaw, 0.85);
+              const [ix, iz] = at(1.0, 0.6);
+              k.kBegin(ix, iz);
+              k.put(P.bin, ix, iz, yaw);
+              this.circle(ix, iz, 0.3, 1.0);
+              k.kEnd("bin", 0.3);
+              kind = "wallBench";
             }
-            what = "wallSleds";
-          } else if (u < 0.88 && okRow(1.2, 0.7)) {
-            const [px, pz] = at(-0.3, 0.7);
-            k.kBegin(px, pz);
-            k.put(P.benchFur, px, pz, yaw);
-            this.box(px, pz, 0.9, 0.3, yaw, 0.5);
-            k.kEnd("bench", 0.35, yaw, 0.85);
-            const [ix, iz] = at(1.0, 0.6);
-            k.kBegin(ix, iz);
-            k.put(P.bin, ix, iz, yaw);
-            this.circle(ix, iz, 0.3, 1.0);
-            k.kEnd("bin", 0.3);
-            what = "wallBench";
-          }
-          if (!what) continue;
-          for (const lx of [-1, 0, 1]) {
-            const [mx, mz] = at(lx, 0.7);
-            this.mark(mx, mz, 0.6);
-          }
+            if (!kind) return kind;
+            for (const lx of [-1, 0, 1]) {
+              const [mx, mz] = at(lx, 0.7);
+              this.mark(mx, mz, 0.6);
+            }
+            return kind;
+          });
+          if (!what || !there) continue;
+          this.calm.standsAtWall(wx, wz);
           fill[what] = (fill[what] ?? 0) + 1;
         }
       }
@@ -1567,14 +1624,25 @@ class Dresser {
         this.mark(px - rd.dx * 1.1, pz - rd.dz * 1.1, 0.5);
         n++;
       }
-      if (this.lantern(bx + rd.dx * 4 + nx * 0.6, bz + rd.dz * 4 + nz * 0.6)) n++;
+      const lx = bx + rd.dx * 4 + nx * 0.6,
+        lz = bz + rd.dz * 4 + nz * 0.6;
+      const lit = this.calm.lanternClear(lx, lz);
+      if (this.stand(lit, () => this.lantern(lx, lz))) {
+        if (lit) this.calm.lanternStands(lx, lz);
+        n++;
+      }
       if (n) {
         this.count("pathBanks");
         return "pathEdge";
       }
     }
     const w = g.dB[c] < 6.5 ? this.wallNormal(x, z, 6.5) : null;
-    if (w && this.wallRow(x, z, w)) return "wallRow";
+    const atWall = this.calm.wallClear(x, z);
+    if (w && this.stand(atWall, () => this.wallRow(x, z, w))) {
+      if (!atWall) return LEFT_OUT;
+      this.calm.standsAtWall(x, z);
+      return "wallRow";
+    }
     const pool = bare >= 7 ? FILL_BIG : bare >= 5 ? FILL_MID : FILL_SMALL;
     const off = Math.floor(r() * pool.length);
     const yaw0 = w ? Math.atan2(w[0], w[1]) : Math.floor(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.4;
@@ -1593,8 +1661,11 @@ class Dresser {
         const px = x + jx,
           pz = z + jz;
         if (!this.ok(px, pz, need, ROAD_GAP, WALL_BAND)) continue;
-        if (this.vignette(v, px, pz, yaw0, null, "square")) {
+        const there = this.calm.allows(v, px, pz, need);
+        if (this.stand(there, () => this.vignette(v, px, pz, yaw0, null, "square"))) {
           this.remember(v, px, pz);
+          if (!there) return LEFT_OUT;
+          this.calm.stands(v, px, pz);
           openYardStats.vignettes[v] = (openYardStats.vignettes[v] ?? 0) + 1;
           if (v === "board")
             openYardStats.list.push({ id: -1, theme: "square", x: Math.round(px), z: Math.round(pz), area: 0, vig: [v], at: [Math.round(px), Math.round(pz)] });
@@ -1844,11 +1915,7 @@ class Dresser {
     const k = this.k;
     const px = c.x + c.nx * 2.75 + c.dx * 1.35,
       pz = c.z + c.nz * 2.75 + c.dz * 1.35;
-    if (!k.q.nearBuilding(px, pz, 0.3) && !k.occ.hit(px, pz, 0.2)) {
-      k.kBegin(px, pz);
-      k.put(k.P.heaterPost, px, pz, yaw + Math.PI);
-      k.kEnd("heater", 0.15);
-    }
+    if (!k.q.nearBuilding(px, pz, 0.3) && !k.occ.hit(px, pz, 0.2)) k.heaterPost(px, pz, yaw + Math.PI);
   }
 
   private parkCar(c: CarCand, yaw: number, isHotel: boolean): void {

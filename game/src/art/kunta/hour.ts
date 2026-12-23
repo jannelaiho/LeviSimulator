@@ -29,7 +29,21 @@ const NOON_ENDS_H = 13.4;
 const SWAP_S = 1.6;
 
 /** What the sky says, written by `onSky`. */
-export const AIR = { hours: 12, cloud: 0, snow: 0, storm: 0, whiteout: 0, aurora: 0, auroraEvent: 0, wind: 0, fogFar: 5000, sun: new THREE.Vector4() };
+export const AIR = {
+  hours: 12,
+  cloud: 0,
+  snow: 0,
+  storm: 0,
+  whiteout: 0,
+  aurora: 0,
+  auroraEvent: 0,
+  wind: 0,
+  fogFar: 5000,
+  sun: new THREE.Vector4(),
+  moon: new THREE.Vector4(),
+  moonSun: new THREE.Vector3(),
+  turn: new THREE.Matrix3(),
+};
 
 /** How far one can see, in metres. */
 const SIGHT = { cloud: 1500, snow: 150, storm: 58, whiteout: 40 };

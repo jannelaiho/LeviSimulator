@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ArtSkyFrame } from "../hooks";
+import { MOON_GLSL } from "../moonDisc";
 import { eventStrength, NORTHERN_LIGHTS_GLSL, NorthernLights } from "../northernLights";
 
 interface Mood {
@@ -281,32 +282,21 @@ export function paintSky(sky: ArtSkyFrame, storm: number, whiteout: number): voi
 
 export const PAINTED_SKY_MAIN = `
 uniform float uDay, uLid, uDrive, uSunUp;
-vec2 cellAt(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  float a = 9.0, b = 9.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 g = vec2(float(x), float(y));
-    vec2 o = vec2(hash(i + g), hash(i + g + 17.3)) * 0.8 + 0.1;
-    float d = length(g + o - f);
-    if (d < a) { b = a; a = d; } else b = min(b, d);
-  }
-  return vec2(a, b);
+uniform vec3 uMoonSun;
+${MOON_GLSL}// banks of cloud drawn out along the wind: a slow swell says where they lie, finer noise frays them
+float bank(vec2 p) {
+  vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * p;
+  q += (vec2(vnoise(q * 0.8 + 4.0), vnoise(q * 0.8 + 13.0)) - 0.5) * 0.7;
+  float swell = vnoise(q * vec2(0.42, 1.15) + 2.0) * 0.55;
+  return swell + vnoise(q * vec2(1.1, 3.0) + 7.0) * 0.27 + vnoise(q * vec2(3.0, 6.7)) * 0.12 + vnoise(q * vec2(7.3, 14.0) + 5.0) * 0.06;
 }
-// a sheet of altocumulus: small rolls in ranks, torn open in places
-float sheet(vec2 p) {
-  vec2 w = p + (vec2(vnoise(p * 1.7), vnoise(p * 1.7 + 9.0)) - 0.5) * 0.9;
-  vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * w * vec2(1.7, 3.4);
-  vec2 c = cellAt(q);
-  float roll = 1.0 - smoothstep(0.05, 0.75, c.x);
-  float tear = vnoise(p * 0.55 + 3.0) * 0.6 + vnoise(p * 1.3 + 7.0) * 0.4;
-  return roll * 0.62 + (vnoise(q * 3.1) - 0.5) * 0.26 + (tear - 0.5) * 1.9;
-}
-// a closed deck seen from below: long flat rolls lying one behind the other, torn along the wind in a storm
+// a closed deck seen from below: low heaps lying close together, torn along the wind in a storm
 float deck(vec2 p) {
   vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * p;
-  q += (vec2(vnoise(q * 0.9), vnoise(q * 0.9 + 5.0)) - 0.5) * 1.1;
-  float rolls = vnoise(q * mix(vec2(0.55, 1.9), vec2(0.4, 3.4), uDrive)) * 0.62 + vnoise(q * vec2(1.5, 4.6) + 11.0) * 0.38;
-  return rolls + (vnoise(q * vec2(5.0, 13.0)) - 0.5) * 0.14;
+  q += (vec2(vnoise(q * 0.9), vnoise(q * 0.9 + 5.0)) - 0.5) * 0.8;
+  vec2 torn = mix(vec2(1.0), vec2(0.6, 1.9), uDrive);
+  float heaps = vnoise(q * vec2(0.8, 1.5) * torn) * 0.5 + vnoise(mat2(0.8, 0.6, -0.6, 0.8) * q * vec2(1.9, 2.9) * torn + 11.0) * 0.28;
+  return heaps + vnoise(q * vec2(4.1, 7.0) * torn + 3.0) * 0.14 + vnoise(q * vec2(9.0, 15.0) * torn) * 0.08;
 }
 // the real fells: bare white crowns above a dark tree line, paler the further off they stand
 vec3 fells(vec3 col, vec3 d, vec2 way) {
@@ -377,38 +367,41 @@ void main() {
   col += uGlow * pow(toSun, 2.0) * exp(-el * 7.0);
   float sm = dot(d, uSunDir);
   col = mix(col, vec3(1.35, 1.28, 1.0), uSunAmt * smoothstep(0.9994, 0.9996, sm));
+  if (uMoonAmt > 0.01) {
+    mat3 eye = mat3(viewMatrix);
+    vec4 disc = moonDisc(eye * d, eye * uMoonDir, eye * uMoonSun, 0.021);
+    float rim = length(disc.xy), w = max(fwidth(rim), 1e-3);
+    float seas = 1.0 - smoothstep(-0.05, 0.07, moonSeas(disc.xy) + (vnoise(disc.xy * 5.0 + 3.0) - 0.5) * 0.16);
+    vec3 face = mix(vec3(1.0, 0.97, 0.84), vec3(0.72, 0.74, 0.69), seas * 0.75);
+    float shown = (1.0 - smoothstep(1.0 - w, 1.0 + w, rim)) * smoothstep(-0.03, 0.09, disc.z);
+    col = mix(col, max(face, col), shown * uMoonAmt * mix(0.5, 1.0, night));
+  }
   if (d.y > 0.015) {
-    vec2 cp = d.xz / (d.y + 0.10) * 0.92 + uCloudOff * 0.6;
-    float cd = uLid < 0.999 ? sheet(cp) : -9.0;
-    float th = mix(0.44, -0.2, uCover);
-    float low = smoothstep(0.02, 0.12, d.y);
-    float body = smoothstep(th, th + 0.08, cd) * low * mix(uDay, 1.0, uCover);
-    if (body > 0.0) {
+    vec2 cp = d.xz / (d.y + 0.2) * 1.7 + uCloudOff * 0.6;
+    float th = mix(0.66, 0.3, uCover);
+    float cd = uLid < 0.999 ? bank(cp) - th : -9.0;
+    if (cd > 0.0) {
       vec2 away = normalize(uSunDir.xz + vec2(1e-4));
-      float lee = cd - sheet(cp + away * 0.16);
-      float lit = smoothstep(-0.05, 0.03, lee);
-      float bright = smoothstep(0.09, 0.15, lee);
-      vec3 under = mix(uCloudDark, uMid, 0.25);
-      vec3 cc = mix(under, uCloudLit, lit * 0.8 + 0.2 * smoothstep(th + 0.4, th + 0.1, cd));
-      cc = mix(cc, uCloudLit * 1.06, bright);
-      cc += uGlow * (0.35 + 0.4 * lit) * pow(toSun, 2.0) * exp(-el * 2.5) * (1.0 - 0.8 * uSunUp);
-      col = mix(col, cc, body * 0.93);
+      float lee = cd + th - bank(cp + away * 0.3);
+      float lit = smoothstep(-0.09, 0.08, lee) * (1.0 - 0.55 * smoothstep(0.08, 0.3, cd));
+      vec3 cc = mix(mix(uCloudDark, uMid, 0.3), uCloudLit, lit);
+      cc += uGlow * (0.3 + 0.5 * lit) * pow(toSun, 2.0) * exp(-el * 2.5) * (1.0 - 0.8 * uSunUp);
+      float body = smoothstep(0.0, 0.07, cd) * smoothstep(0.015, 0.09, d.y);
+      col = mix(col, cc, body * 0.92 * max(min(uDay * 1.6, 1.0), smoothstep(0.32, 0.6, uCover)));
     }
     if (uLid > 0.0) {
-      vec2 lp = d.xz / (d.y + 0.16) * 0.8 + uCloudOff * 0.6;
+      vec2 lp = d.xz / (d.y + 0.26) * 1.5 + uCloudOff * 0.6;
       float k = deck(lp);
-      vec3 under = mix(uCloudDark, col, 0.35);
-      vec3 cc = mix(under, mix(uCloudDark, uCloudLit, 0.55), smoothstep(0.40, 0.44, k));
-      cc = mix(cc, uCloudLit, smoothstep(0.55, 0.585, k));
+      vec3 under = mix(uCloudDark, col, 0.45);
+      vec3 cc = mix(under, mix(uCloudDark, uCloudLit, 0.55), smoothstep(0.32, 0.5, k));
+      cc = mix(cc, uCloudLit, smoothstep(0.5, 0.72, k) * 0.8);
       cc = mix(uHorizon, cc, smoothstep(mix(0.03, 0.2, uDrive), mix(0.22, 0.6, uDrive), d.y));
-      float closed = smoothstep(-0.06, 0.06, uLid * 1.3 - 0.15 - vnoise(lp * 0.7 + 2.0));
+      float closed = smoothstep(-0.12, 0.12, uLid * 1.4 - 0.2 - mix(k, vnoise(lp * 0.7 + 2.0), 0.6));
       col = mix(col, cc, closed);
     }
   }
   if (uLid < 0.99 && d.y > 0.0) col = revontulet(col, asin(min(d.y, 1.0)), atan(d.x, -d.z), 1.0 - uLid);
   if (uRidge > 0.0 && d.y < SKYLINE_TOP) col = fells(col, d, flat_.xz);
-  float m = dot(d, uMoonDir);
-  col = mix(col, vec3(1.0, 0.98, 0.86), smoothstep(0.99972, 0.99982, m) * uMoonAmt * night);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

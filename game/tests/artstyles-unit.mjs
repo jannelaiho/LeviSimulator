@@ -209,7 +209,10 @@ const first = `?style=${ART_STYLES[0].id}`;
     const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
     const parts = {
       // a friend's cabin is known only once the loaded trip is the running one
-      interiors: { interiorWorld: () => ({ door: { x: 900, z: 900, yaw: 0 } }), layout: (id) => (id === "cabin" && run.state?.interior ? {} : null) },
+      interiors: {
+        interiorWorld: () => ({ door: { x: 900, z: 900, yaw: 0 }, seats: [], collide: () => false }),
+        layout: (id) => (id === "cabin" && run.state?.interior ? {} : null),
+      },
       spawnNear: { begin: () => calls.push("spawnNear") },
       airport: { arrive: () => (calls.push("airport"), false) },
     };

@@ -97,6 +97,7 @@ const E_ICONS: [RegExp, IconName][] = [
   [/\b(coffee|juice|cocoa)\b/, "drink"],
   [/\b(sparkler|rocket|firecracker|torch|on the fire)\b/, "fire"],
   [/\b(toboggan|snow tube)\b/, "sled"],
+  [/^roll\b/, "ball"],
   [/^(pat|take|pick up|grab|collect|carry|give|hand|put|return|feed|keep|calm|load|open|catch|fit|pull|swap)\b/, "hand"],
   [/\bride\b.*\breindeer\b/, "deer"],
   [/\b(bus|coach)\b/, "car"],

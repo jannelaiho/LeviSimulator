@@ -1,8 +1,9 @@
 import { keyText, withKeyLayout } from "./keyLayout";
 import { clockString, type SimState, type Toast } from "../sim";
+import { heatStars } from "../sim/driveTypes";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml } from "./promptHtml";
-import { promptSpot, widthBeside } from "./promptSpot";
+import { promptSpot, toastSpot, widthBeside } from "./promptSpot";
 import { stripEmoji } from "./theme";
 import { onTouch } from "./touchTexts";
 import { PHONE, TOUCH } from "./device";
@@ -111,7 +112,7 @@ export class Hud {
     set("intox", st.intox, `Intoxication ${Math.round(st.intox)} · ${tier}${st.hangover > 10 ? " · hungover" : ""}`);
     const br = s.brawl;
     const heat = br ? br.heat : 0;
-    if (heat > 0.5 || (br && br.policeComing)) {
+    if ((heat > 0.5 && !heatStars(s.drive?.heat ?? 0)) || (br && br.policeComing)) {
       this.heat.style.display = "";
       set("heat", heat, `Poliisi interest ${Math.round(heat)}${br?.policeComing ? " · on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
@@ -218,6 +219,12 @@ export class Hud {
       const tbs = wheel ? "auto" : tb === 128 ? "" : `${tb}px`;
       if (this.toasts.style.bottom !== tbs) this.toasts.style.bottom = tbs;
       if (this.toasts.style.top !== tts) this.toasts.style.top = tts;
+    }
+    if (PHONE) {
+      const panel = document.querySelector(".bg-hud.show,.mg.show")?.getBoundingClientRect();
+      const spot = toastSpot(panel?.width ? panel : null, innerWidth);
+      if (this.toasts.style.width !== spot.width) this.toasts.style.width = spot.width;
+      if (this.toasts.style.top !== spot.top) this.toasts.style.top = spot.top;
     }
     let w = "";
     if (chatUp) {

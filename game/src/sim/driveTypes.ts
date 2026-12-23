@@ -190,3 +190,5 @@ export type DriveCommand =
   | { a: "returnSkis"; x: number; z: number }
   | { a: "policeGone" }
   | { a: "towed"; id: number };
+
+export const heatStars = (heat: number): number => (heat < 8 ? 0 : Math.ceil(heat / 20));

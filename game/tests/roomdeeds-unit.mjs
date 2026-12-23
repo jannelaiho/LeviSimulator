@@ -33,7 +33,7 @@ async function scene(...people) {
   const drop = (id) => room.webSocketClose(sockets[id - 1], 1006, "", false);
   const leave = (id) => room.webSocketClose(sockets[id - 1], 1000, "", true);
   const back = async (id) => (sockets[id - 1] = await enter(`page000${id - 1}`, NICKS[id - 1], SERVER_FX));
-  return { say, heard, heardAll, closed: (id) => sockets[id - 1].closed, enter, drop, leave, back };
+  return { say, heard, heardAll, closed: (id) => sockets[id - 1].closed, awake: () => !!room.awakeTimer, enter, drop, leave, back };
 }
 /** What the last of `people` hears when the first says `m`. */
 const last = async (people, tag, ...m) => {
@@ -323,6 +323,94 @@ for (const [why, meanwhile] of [
   s.heard();
   await s.back(1);
   is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "an answer waits for who is away for a moment");
+}
+
+{
+  const s = await scene({}, {});
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  pass(15_000);
+  await s.drop(1);
+  await s.say(2, "y", 1, 1);
+  pass(20_000);
+  s.heard();
+  await s.back(1);
+  is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "for as long as their place is kept");
+}
+
+{
+  const s = await scene({}, {});
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  pass(2000);
+  await s.back(1);
+  s.heard();
+  await s.say(2, "y", 1, 1);
+  is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "an answer reaches the inviter's new connection");
+  await s.back(1);
+  is(s.heard("Y")[0], [], "but does not come again to a third: a new invitation may have been lost with the second");
+}
+
+for (const [how, cut] of [
+  ["never closed", () => {}],
+  ["closes only after the answer", (s) => s.drop(1)],
+]) {
+  const s = await scene({}, {});
+  const yes = [["Y", 2, "Bertta", 1]];
+  const invite = () => s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  await invite();
+  await s.say(2, "y", 1, 1);
+  s.heard();
+  await cut(s);
+  await s.back(1);
+  is(s.heard("Y")[0], yes, `an answer comes again when the inviter's old connection ${how}`);
+  await cut(s);
+  await s.back(1);
+  is(s.heard("Y")[0], [], "but only once: from then on they may invite the same friend again");
+}
+
+for (const [when, ms, times] of [
+  ["until 30 seconds after the invitation", 29_999, 1],
+  ["no later: a new invitation may have been lost with the connection, and this would count as its answer", 30_000, 0],
+]) {
+  const s = await scene({}, {});
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  await s.say(2, "y", 1, 1);
+  is(s.heard("Y")[0].length, 1, "an answer arrives");
+  pass(ms);
+  await s.back(1);
+  is(s.heard("Y")[0].length, times, `and comes again to a new connection ${when}`);
+}
+
+for (const [how, cut] of [
+  ["left", () => {}],
+  ["left while the inviter was away", (s) => s.drop(1)],
+]) {
+  const s = await scene({}, {});
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  await s.say(2, "y", 1, 1);
+  await cut(s);
+  await s.leave(2);
+  s.heard();
+  await s.back(1);
+  is(s.heard("Y")[0], [], `nor does an answer from a friend who ${how}`);
+}
+
+{
+  const s = await scene({}, {});
+  pass(60_000);
+  is(s.awake(), false, "a room where nothing happens has no timer, so it can sleep");
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  pass(29_999);
+  is(s.awake(), true, "an invitation keeps it awake while it is on the screen");
+  await s.say(2, "y", 1, 1);
+  pass(29_999);
+  is(s.awake(), true, "and its answer as long again");
+  pass(1);
+  is(s.awake(), false, "then it can sleep");
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  pass(29_000);
+  await s.back(2);
+  pass(29_999);
+  is(s.awake(), true, "an invitation shown again keeps it awake anew");
 }
 
 {

@@ -220,8 +220,26 @@ const run = (s, w, yaw, secs, each) => {
   check(drive(oneWall, 1, M.STUCK_AFTER_S * 2).moved === 0, "pushing against an ordinary wall never moves you");
 }
 
-const { world: raw, f } = buildWorld(M);
+const { world: raw, f, hf, megas, shapes } = buildWorld(M);
 const w = M.makeSimWorld({ ...raw, liftPath: () => [] });
+
+{
+  const lips = megas.map((m) => {
+    const x = m.x - m.dx * m.L * 0.25;
+    const z = m.z - m.dz * m.L * 0.25;
+    const climb = (n) => -(n.x * m.dx + n.z * m.dz) / n.y;
+    return { up: raw.heightAt(m.x, m.z) - hf.heightAt(m.x, m.z), kick: climb(raw.normalAt(x, z)) - climb(hf.normalAt(x, z, raw.normalAt(x, z))) };
+  });
+  check(
+    lips.length >= 3 && lips.every((l) => l.up > 1 && l.kick > 0.1),
+    `the fell of the tests has the big jumps, in height and in slope (${lips.map((l) => `${l.up.toFixed(1)} m, ${l.kick.toFixed(2)}`).join("; ")})`,
+  );
+  const tops = shapes.shapes.flatMap((b) => {
+    for (let x = b.x0; x <= b.x1; x += 1) for (let z = b.z0; z <= b.z1; z += 1) if (shapes.bump(x, z) > 0.3) return [[x, z]];
+    return [];
+  });
+  check(tops.length > 5 && tops.every(([x, z]) => raw.heightAt(x, z) - hf.heightAt(x, z) > 0.29), `and its rollers and banked turns (${tops.length})`);
+}
 
 const NEAR = 8;
 const getsAway = (x, z) => {

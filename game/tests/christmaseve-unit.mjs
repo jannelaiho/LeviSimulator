@@ -13,6 +13,8 @@ export { LastParcels } from "./src/lastParcels/lastParcels.feature.ts";
 export { wx } from "./src/weather/state.ts";
 export { worldMinutes } from "./src/net/worldMinutes.ts";
 export * from "./src/season/market.ts";
+export { ENTRIES } from "./src/guide/catalogue.ts";
+export { EMPTY_WORLD, scriptFor } from "./src/radio/scripts.ts";
 export { bustle, occupancy } from "./src/interiors/life.ts";
 export { gigOn } from "../places/levi/content/interiors/band.ts";
 export { Vector3 } from "three";
@@ -46,6 +48,17 @@ ok(news("eve", 14).includes("are open") && news("eve", 16).includes("shut for Ch
 ok(
   news("usual", 16).includes("are open") && news("usual", 22).includes("shut for the night") && news("usual", 3).includes("opens at ten"),
   "and its hours on other days",
+);
+const newsItem = { kind: "news", start: 0, dur: 60, seed: 1, presenter: "unto", block: 0, idx: 0, nth: 0 };
+const said = (market) => M.scriptFor(newsItem, { ...M.EMPTY_WORLD, market }).map((l) => l.text);
+ok(said(news("eve", 16)).includes(news("eve", 16)) && !said("").some((t) => /market/i.test(t)), "and reads out just that");
+const guideTime = (id, day) => {
+  M.seasonFrame(helsinki(12, day, 12), 1);
+  return M.ENTRIES.find((e) => e.id === id).when;
+};
+ok(
+  ["gig", "bigair"].every((id) => guideTime(id, 24) === "Not on Christmas Eve" && /\d\d:00/.test(guideTime(id, 25))),
+  "the phone guide does not promise the gig or the Big Air on the 24th",
 );
 ok(M.bustle("bar", 23) === M.occupancy("bar", 23), "a bar looks and sounds full from the street on a usual night");
 M.wx.season = days.eve;

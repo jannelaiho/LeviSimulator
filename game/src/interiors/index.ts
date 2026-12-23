@@ -654,8 +654,7 @@ export class InteriorSystem {
     this.jukeIdx = -1;
     audio.venueMusicGain = 1;
     this.bandMode = "";
-    if (e.lay.music === "arena" && season().christmasEve) this.o.hooks.toast(NO_GIG, "info");
-    else if (e.lay.music === "arena")
+    if (e.lay.music === "arena" && !season().christmasEve)
       this.o.hooks.toast(
         gigOn(hourOfDay(s))
           ? `LIVE TONIGHT: ${BAND_NAME}! The whole hall is jumping.`
@@ -1173,8 +1172,7 @@ export class InteriorSystem {
       if (this.bandMode !== "off") {
         if (this.bandMode) {
           this.music.stop();
-          if (season().christmasEve)
-            this.o.hooks.toast(`It is Christmas Eve. ${BAND_NAME} stop in the middle of a chorus and go home to their mothers.`, "info");
+          if (season().christmasEve) this.bandSay('"It is Christmas Eve! Hyvää joulua, Levi! We are going home to our mothers!"');
         }
         this.bandMode = "off";
         audio.venueMusicGain = 1;

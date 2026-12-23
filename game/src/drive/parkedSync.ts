@@ -209,15 +209,13 @@ export class ParkedSync {
         nt.key = v.loose ? "" : key;
         continue;
       }
-      if (t.untold && !v.loose) {
-        if (!this.waitedNear(s, v, t)) continue;
-        t.untold = false;
-        t.key = "";
-      }
-      if (key === t.key || !online || this.time - t.sentAt < SEND_MS / 1000 || this.tok < 1) continue;
+      const untold = !!t.untold && !v.loose;
+      if (untold && !this.waitedNear(s, v, t)) continue;
+      if ((key === t.key && !untold) || !online || this.time - t.sentAt < SEND_MS / 1000 || this.tok < 1) continue;
       if (this.net.sendParked(w)) {
         this.tok -= 1;
         this.stats.sent++;
+        if (untold) t.untold = false;
         t.key = key;
         t.sentAt = this.time;
       }
@@ -287,7 +285,7 @@ export class ParkedSync {
     t.key = keyOf(w);
     t.target = null;
     t.driving = driving;
-    t.sayAgain = false;
+    t.sayAgain = t.untold = false;
     t.held = driving;
     t.roomPose = undefined;
     t.owner = undefined;

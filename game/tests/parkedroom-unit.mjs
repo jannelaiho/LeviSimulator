@@ -78,7 +78,7 @@ class Game {
   load(p) {
     p.net = { client: { isOnline: false }, remotes: { map: new Map() } };
     p.clock = new g.SendClock();
-    p.net.sendParked = (w) => p.net.client.isOnline && (p.game.where(p, true), p.game.say(p, ["k", ...w]), true);
+    p.net.sendParked = (w) => p.net.client.isOnline && !p.holdSend && (p.game.where(p, true), p.game.say(p, ["k", ...w]), true);
     p.system = { netTaken: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
     p.sync = new g.ParkedSync(p.net, flat, p.system);
   }
@@ -410,6 +410,56 @@ const parkAt = (game, p, x) => {
   walk(c, 90);
   game.run(3);
   ok(stands(c) === 30 && stands(a) === 30, `a place the room knows is not overruled by one who comes in (${stands(c)})`);
+}
+
+{
+  const game = new Game();
+  await game.ready;
+  const [a, b] = ["Aino", "Boris"].map((n) => game.add(n));
+  game.run(1);
+  game.drop(a);
+  parkAt(game, a, 56);
+  game.load(a);
+  game.run(40);
+  a.holdSend = true;
+  game.join(a);
+  game.run(2);
+  a.holdSend = false;
+  walk(a, 2000);
+  game.run(3);
+  ok(game.said === 0, "a message held back at the start is not sent from the place I was moved to");
+  for (const p of [a, b]) walk(p, 60);
+  game.run(3);
+  ok(stands(a) === 56 && stands(b) === 56, `but once I am back at the car (${stands(a)}, ${stands(b)})`);
+}
+
+{
+  const { game, a, b } = await start();
+  walk(b, 1500);
+  drive(a, 64);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  const other = new Game();
+  await other.ready;
+  game.leave(b);
+  other.players.push(b);
+  other.join(b);
+  walk(b, 60);
+  other.run(3);
+  ok(stands(b) === 0 && other.said === 0, `where a car stood in the old room is forgotten if I never came near it (${stands(b)})`);
+}
+
+for (const [moved, told] of [
+  [0, 0],
+  [3, 1],
+]) {
+  const game = new Game();
+  await game.ready;
+  const a = game.add("Aino");
+  g.applyDriveCommand(a.s, { a: "wakeProp", propId: CAR, kind: "car", x: 0, z: 0, yaw: 0, color: "#ffffff" }, flat);
+  carOf(a).z = moved;
+  game.run(3);
+  ok(game.said === told, `a car ${moved} m from its own place is told of ${told} times (${game.said})`);
 }
 
 console.log(bad ? `${bad} FAILED` : "ALL OK");

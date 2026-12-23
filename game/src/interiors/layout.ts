@@ -321,7 +321,7 @@ function barDecor(c: BarCtx): void {
   if (pub) {
     const mx = (cx1 + sx0) / 2;
     l.prop("menuBoard", mx, -D / 2 + 0.07, { y: 1.45, yaw: FACE.south, w: Math.min(2.0, sx0 - cx1 - 0.4), h: 1.0, s: "pub" });
-    l.point("quiz", mx, -D / 2 + 1.3, 0.9, "Read the beer list (and the pub-quiz board)");
+    l.point("quiz", mx, -D / 2 + 1.3, 0.9, "Read the beer list");
     l.prop("barrel", cx1 + 0.45, -D / 2 + 0.45, {});
     l.prop("barrel", cx1 + 0.45, -D / 2 + 0.45, { y: 0.92 });
     l.solid(cx1 + 0.45, -D / 2 + 0.45, 0.75, 0.75);
@@ -349,10 +349,10 @@ function barFinish(c: BarCtx): InteriorLayout {
   l.light(-1, h - 0.3, 0, kara ? "#c89aff" : pub ? "#ffb070" : "#ffc27a", pub ? 9 : 8, 16);
   l.light((cx0 + cx1) / 2, h - 0.5, cz + 0.5, "#ffc587", 7, 9);
   const greet = kara
-    ? "Karaoke bar! Someone is murdering a power ballad. The crowd is helping."
+    ? "Someone is murdering a power ballad. The crowd is helping."
     : pub
-      ? "A proper pub: dark wood, eight taps, a dartboard and a man who has been 'just leaving' since 1998."
-      : "Après-ski! Someone is dancing on a table in ski boots.";
+      ? "Eight taps, a dartboard and a man who has been 'just leaving' since 1998."
+      : "Someone is dancing on a table in ski boots.";
   return l.build("bar", inp.id, inp.name, greet, seed, {
     hemi: kara
       ? { sky: "#d0a8f0", ground: "#4c3460", i: 1.9 }
@@ -496,13 +496,13 @@ function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   l.prop("coatRack", -W / 2 + 0.15, (ccz0 + ccz1) / 2, { yaw: FACE.west, n: 6 });
   l.prop("neon", -W / 2 + 0.07, (ccz0 + ccz1) / 2, { y: 2.6, s: "NARIKKA €3", c: "#ffd23a", w: 1.8, h: 0.4, yaw: FACE.west });
   l.spot(-W / 2 + 0.75, (ccz0 + ccz1) / 2 - 0.3, -H_PI, "stand", 0, "coat check", { outfit: "dark" });
-  l.point("coat", ccx + 0.75, (ccz0 + ccz1) / 2, 1.0, "Hand in your jacket at the coat check");
+  l.point("coat", ccx + 0.75, (ccz0 + ccz1) / 2, 1.0, "Hand in your jacket");
 
   l.light(-4, h - 0.3, -1, "#ff2fae", 6, 12, "disco");
   l.light(4, h - 0.3, -1, "#2fd6ff", 6, 12, "disco");
   l.light(0, h - 0.5, 2.5, "#9a4bff", 5, 12, "pulse");
   l.light(bx, 2.6, (bz0 + bz1) / 2, "#ff9ad8", 3, 7);
-  return l.build("club", inp.id, inp.name, "Bass so loud the snow outside is vibrating. Someone is wearing sunglasses. Indoors.", seed, {
+  return l.build("club", inp.id, inp.name, "Bass so loud the snow outside is vibrating.", seed, {
     hemi: { sky: "#6a4c9a", ground: "#100818", i: 0.45 },
     background: "#050308",
     spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
@@ -629,11 +629,11 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
     inp.id,
     inp.name,
     cafe
-      ? "Warm, quiet, cinnamon. A Finn is silently reading a newspaper."
+      ? "A Finn is silently reading a newspaper."
       : inp.style === "seafood"
-        ? "Garlic butter and sea air. Three king crabs in the tank are judging your choices."
+        ? "Three king crabs in the tank are judging your choices."
         : inp.style === "asian"
-          ? "Paper lanterns, a ramen steam cloud and a chef who learned sushi from a reindeer herder."
+          ? "Ramen steam and a chef who learned sushi from a reindeer herder."
           : "It smells of reindeer, butter and wet wool socks.",
     seed,
     {
@@ -744,10 +744,10 @@ function fastfood(inp: LayoutInput, r: Rand, seed: number, W: number, D: number,
   l.light(-1, h - 0.3, D / 2 - 2.0, kiosk ? "#f0fff4" : "#ffe0b0", 4, 12);
   l.light(gx, 1.6, -D / 2 + 0.9, "#ffb070", 2.5, 5);
   const greet = kiosk
-    ? "Petrol-station grill: fluorescent lights, slot machines and a meat pie that has seen things."
+    ? "Fluorescent lights and a meat pie that has seen things."
     : pizza
-      ? "The pizza oven roars. A man in ski boots is eating a whole pizza standing up."
-      : "Grill smell, neon, a queue of hungry skiers. Somewhere a fryer sings.";
+      ? "A man in ski boots is eating a whole pizza standing up."
+      : "A queue of hungry skiers. Somewhere a fryer sings.";
   return l.build(kiosk ? "cafe" : "restaurant", inp.id, inp.name, greet, seed, {
     hemi: { sky: "#f4fff8", ground: "#606660", i: 1.15 },
     background: "#0a0c10",
@@ -859,19 +859,12 @@ function hotel(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): I
   l.prop("tv", RX + rw / 2 - 0.07, 1.1, { y: 1.5, yaw: FACE.east, w: 0.9, h: 0.55 });
   l.prop("rug", RX + 0.6, 0.6, { w: 2.0, d: 1.4, c: "#c9b28a", c2: "#8a2a2a", y: 0.005 });
   l.light(RX - 2.0, 1.4, -rd / 2 + 0.5, "#ffcf8a", 3.5, 8);
-  return l.build(
-    "hotel",
-    inp.id,
-    inp.name,
-    inp.own ? "Your hotel. The receptionist has been expecting you, sadly." : "A hotel lobby. Warm, quiet, smells of pine and expensive coffee.",
-    seed,
-    {
-      hemi: { sky: "#ffe6c4", ground: "#6a4e36", i: 1.7 },
-      background: "#100a06",
-      spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
-      music: "lounge",
-    },
-  );
+  return l.build("hotel", inp.id, inp.name, inp.own ? "The receptionist has been expecting you, sadly." : "It smells of pine and expensive coffee.", seed, {
+    hemi: { sky: "#ffe6c4", ground: "#6a4e36", i: 1.7 },
+    background: "#100a06",
+    spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
+    music: "lounge",
+  });
 }
 
 function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
@@ -954,19 +947,12 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.prop("benchKnots", -0.25, sz0 + 1.45, { y: 0.46 });
   l.point("knots", -0.25, sz0 + 1.95, 0.65, ADMIRE);
   l.points[l.points.length - 1].along = { x0: sx0, x1: sx1, r: 1.1 };
-  return l.build(
-    "sauna",
-    inp.id,
-    inp.name,
-    "Changing room. Hot wooden sauna to the north, a hole in the ice to the west. Towel optional (it's Finland).",
-    seed,
-    {
-      hemi: { sky: "#c4d0e6", ground: "#3a3630", i: 0.8 },
-      background: "#16244f",
-      spawn: { x: 1.8, z: D / 2 - 1.2, yaw: 0 },
-      music: "sauna",
-    },
-  );
+  return l.build("sauna", inp.id, inp.name, "Sauna to the north, a hole in the ice to the west. Towel optional.", seed, {
+    hemi: { sky: "#c4d0e6", ground: "#3a3630", i: 0.8 },
+    background: "#16244f",
+    spawn: { x: 1.8, z: D / 2 - 1.2, yaw: 0 },
+    music: "sauna",
+  });
 }
 
 function rental(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): InteriorLayout {
@@ -1005,7 +991,7 @@ function rental(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): 
   l.light(-W / 2 + 2.5, h - 1.0, -D / 2 + 1.5, "#fff4e0", 2.2, 9);
   l.light(1.5, h - 1.0, D / 2 - 2.4, "#f4f8ff", 2.2, 9);
   l.prop("tubeLights", 0, 0, { y: h - 0.05, w: W - 2, d: D - 2, n: 3 });
-  return l.build("rental", inp.id, inp.name, "Rows of skis. A bored teenager asks your boot size without looking up.", seed, {
+  return l.build("rental", inp.id, inp.name, "A bored teenager asks your boot size without looking up.", seed, {
     hemi: { sky: "#e8f0ff", ground: "#40444a", i: 1.1 },
     background: "#0a0c10",
     spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
@@ -1097,7 +1083,7 @@ function cabin(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.spot(-W / 2 + 2.0, 0.3, -H_PI, "talk", 0, "friend", { outfit: "local" });
   l.prop("liftDoor", W / 2 - 0.06, D / 2 - 2.6, { yaw: FACE.east, s: "sauna" });
   l.prop("sign", W / 2 - 0.07, D / 2 - 2.6, { y: 2.3, yaw: FACE.east, s: "SAUNA (LÄMPIÄÄ)", c: "#ffe3b0", c2: "#5a2a10", w: 1.2, h: 0.25 });
-  l.point("kiuas", W / 2 - 0.7, D / 2 - 2.6, 0.9, "Look into the mökki sauna (it's heating up)");
+  l.point("kiuas", W / 2 - 0.7, D / 2 - 2.6, 0.9, "Look into the mökki sauna");
   l.prop("rug", 0.5, 0.6, { w: 3.0, d: 2.0, c: "#c83a3a", c2: "#3a6ac8", y: 0.005 });
   l.prop("antlers", 0.8, -D / 2 + 0.06, { y: 2.2, yaw: FACE.south });
   l.prop("stringLights", 0, 0, { y: h - 0.2, w: W - 0.8, d: D - 0.8, n: 3, c: "#ff9ad8" });
@@ -1105,7 +1091,7 @@ function cabin(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.prop("sign", 0.8, -D / 2 + 0.06, { y: 1.6, yaw: FACE.south, s: "ONNEA TEEMU 30 V!", c: "#ff3fa4", c2: "#fff4c0", w: 2.0, h: 0.35 });
   l.light(0.5, h - 0.4, 0.5, "#ffc28a", 4, 10);
   l.light(2.5, h - 0.4, -1.0, "#ff6fb8", 2.5, 8, "disco");
-  return l.build("cabin", inp.id, inp.name, "Your friend's mökki! \"YOU CAME! Shoes off. Sauna's heating. Beer's in the snowbank.\"", seed, {
+  return l.build("cabin", inp.id, inp.name, "\"YOU CAME! Shoes off. Sauna's heating. Beer's in the snowbank.\"", seed, {
     hemi: { sky: "#ffcf9a", ground: "#3a2416", i: 0.8 },
     background: "#100804",
     spawn: { x: -W / 2 + 1.5, z: D / 2 - 1.2, yaw: 0 },

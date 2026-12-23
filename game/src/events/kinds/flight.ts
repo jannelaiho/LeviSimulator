@@ -10,7 +10,7 @@ declare module "./registry" {
 registerKind({
   kind: "flight",
   inToday: false,
-  alert: { title: "Tourist about to miss a flight", text: "Somebody at the bus stop needs a lift to the airport, fast", at: true },
+  alert: { title: "Tourist about to miss a flight", text: "Get them from the bus stop to the airport, fast", at: true },
   plan: ({ day, P, add, rnd }) => {
     if (day >= 2 && rnd("flight") < 0.3) {
       const f0 = 10 + Math.floor(rnd("flight", 1) * 16) * 0.5;

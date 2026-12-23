@@ -35,12 +35,12 @@ const DRIVER_LINES = [
   "Perkele… my car!",
   "Did you not see me? I have LIGHTS on!",
   "I just had it washed. At minus twenty-five.",
-  "Are you OK? …Good. Now look at my bumper.",
+  "You're OK? …Good. Now look at my bumper.",
   "Ei voi olla totta. (Unbelievable.)",
   "Vakuutusyhtiö is going to love this.",
   "Studded tyres don't help if you don't brake!",
   "Typical holiday driver.",
-  "My father drove this car for thirty years without a scratch.",
+  "Thirty years without a scratch.",
 ];
 const DRIVER_TO_REMOTE = ["Hey! HEY! Watch where you're going!"];
 const BYSTANDERS = ["Oh no!", "Is everyone OK?", "Soitan 112. (Calling 112.)", "Did you see that?", "Voi ei… (Oh no…)", "That was loud."];
@@ -593,7 +593,7 @@ export class CrashFx {
           this.drivers.push({ c, t: 0, r: null, sayT: 0, honked: false, x: c.x, z: c.z, tx: v.x, tz: v.z, angry: Math.min(1, kmh / 50) });
           this.stats.drivers++;
         } else if (!solid && c.type === 2 && kmh > 8) {
-          this.d.npcs.say("The bus driver puts the hazards on and calls the depot. Very slowly.", c.x, c.y + 3.4, c.z);
+          this.d.npcs.say("The bus driver calls the depot. Very slowly.", c.x, c.y + 3.4, c.z);
         }
       }
     }
@@ -739,11 +739,7 @@ export class CrashFx {
       if (d.msgCd <= 0 && imp > 3) {
         d.msgCd = 6;
         const mine = Math.hypot(ax, az) >= Math.abs(car.speed);
-        toast(
-          s,
-          `${mine ? `You crashed into ${rp.nick}'s car` : `${rp.nick} crashed into you`}. Exchanging insurance details is optional in this town.`,
-          "bad",
-        );
+        toast(s, `${mine ? `You crashed into ${rp.nick}'s car` : `${rp.nick} crashed into you`}.`, "bad");
       }
       registerImpact(s, v, Math.max(dv, imp * 0.5), bnx, bnz, ct.cx, ct.cz);
       this.stats.remoteHits++;

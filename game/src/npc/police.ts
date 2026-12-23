@@ -158,19 +158,15 @@ const CARS = ["Katso autojen takaa! (Check behind the cars!)", "Tarkista parkkip
 const WENT_IN = ["Se meni tuonne sisään! (They went in there!)", "Ovelle! (Cover the door!)"];
 const DOOR_BARK: Record<string, string> = {
   bar: "Tarkista baari! (Check the bar!)",
-  club: "Tarkista klubi! (Check the club! …ugh, the bass.)",
+  club: "Tarkista klubi! (Check the club!)",
   restaurant: "Tarkista ravintola! (Check the restaurant!)",
-  cafe: "Tarkista kahvila! (Check the café! …and grab a munkki.)",
+  cafe: "Tarkista kahvila! (Check the café! And a munkki.)",
   hotel: "Tarkista hotellin aula! (Check the hotel lobby!)",
   shop: "Tarkista kauppa! (Check the shop!)",
   rental: "Tarkista vuokraamo! (Check the ski rental!)",
   sauna: "Tarkista sauna! (Check the sauna!) …No, YOU check the sauna.",
 };
-const PHONE = [
-  "*on the phone* Poliisi? Yes, they're RIGHT here!",
-  "*dials 112* Hei, the one you're after just ran past me!",
-  "*whispers into phone* …by the snowbank. Wearing a hat. Yes, a hat.",
-];
+const PHONE = ["*on the phone* Yes, they're RIGHT here!", "*dials 112* They just ran past me!", "*whispers into phone* …wearing a hat. Yes, a hat."];
 const TALK_CALL = ["Hei! Hetkinen!", "Moi! A word, please?", "Ei hätää — just talking!", "Odota vähän! (Wait a sec!)", "Hei, sinä! Ei mitään vakavaa."];
 const TALK_HI = ["Noniin. Mitäs täällä?", "Moi. So… what happened here?", "Iltaa. (Evening.) We had a call about you."];
 const BAIL = ["SEIS! POLIISI!", "Pysähdy! (Stop!)", "Poliisi! Seis!"];

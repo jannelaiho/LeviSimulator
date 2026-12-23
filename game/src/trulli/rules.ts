@@ -51,13 +51,8 @@ export const LINES = {
     '"She is a witch from Oulu. I am a witch from accounting."',
     '"The broom is parked. It had no block heater."',
   ],
-  after: [
-    '"Next!"',
-    '"It works for a year. Then you need a new one."',
-    '"Tell your friends. Not the poor ones."',
-    '"There is coffee in the pot. It is pretend coffee."',
-  ],
-  food: (what: string) => `They split your ${what} four ways with a ruler. You are blessed, and get a twig with a pink feather.`,
-  money: "Beep. You are blessed for a year, and get a twig with a pink feather. No refunds.",
-  credit: "They whisper for a while. You get the twig on credit: one chocolate egg, due next Easter.",
+  after: ['"Next!"', '"It works for a year."', '"Tell your friends. Not the poor ones."', '"There is coffee in the pot. It is pretend coffee."'],
+  food: (what: string) => `They split your ${what} four ways with a ruler. You get a twig with a pink feather.`,
+  money: "Beep. You get a twig with a pink feather. No refunds.",
+  credit: "You get the twig on credit: one chocolate egg, due next Easter.",
 } as const;

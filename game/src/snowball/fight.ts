@@ -761,7 +761,7 @@ export class Fight {
     const [a, b] = m.score;
     const line =
       a === b
-        ? `Lumisota at ${m.spot.name}: a ${a}–${b} draw. Everybody is wet.`
+        ? `Lumisota at ${m.spot.name}: a ${a}–${b} draw.`
         : `Lumisota at ${m.spot.name}: Team ${TEAM_NAMES[a > b ? 0 : 1]} wins ${Math.max(a, b)}–${Math.min(a, b)}!`;
     const me = this.o.me();
     const close = !!me && Math.hypot(me.x - m.spot.x, me.z - m.spot.z) < 80;

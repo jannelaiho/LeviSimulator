@@ -76,7 +76,7 @@ export class XcGlue {
     registerAction({
       id: "xc:course",
       priority: PRIORITY.event - 5,
-      label: (s) => (this.nearStart(s) && !s.xc?.race ? (onXc(s) ? `Start the ${len} time trial` : "Start the time trial (needs XC skis on)") : null),
+      label: (s) => (this.nearStart(s) && !s.xc?.race ? (onXc(s) ? `Start the ${len} time trial` : "Start the time trial (needs XC skis)") : null),
       holdLabel: (s) => (this.nearStart(s) && !s.xc?.race && onXc(s) ? "Race Pappa Pertti (82)" : null),
       at: () => {
         const c = this.net.course;
@@ -84,7 +84,7 @@ export class XcGlue {
       },
       run: (s, cmds: Command[]) => {
         if (!onXc(s)) {
-          s.events.push({ text: "The time trial is for XC skis. Put a pair on first.", kind: "info" });
+          s.events.push({ text: "Put XC skis on first.", kind: "info" });
           return;
         }
         cmds.push({ type: "xc", cmd: { op: "start" } });
@@ -99,7 +99,7 @@ export class XcGlue {
       label: (s) => {
         const k = this.net.kota;
         if (!k || s.player.mode === "drive" || s.player.mode === "inside") return null;
-        return Math.hypot(s.player.x - k.x, s.player.z - k.z) < 7 ? `Hot blueberry juice by the fire (€${KOTA_PRICE})` : null;
+        return Math.hypot(s.player.x - k.x, s.player.z - k.z) < 7 ? `Buy hot blueberry juice (€${KOTA_PRICE})` : null;
       },
       at: () => {
         const k = this.net.kota;

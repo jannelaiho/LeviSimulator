@@ -84,6 +84,18 @@ for (const item of ["rental", "boardrental", "xcclassic", "xcskate"])
     );
   }
 
+{
+  const s = newState(0, 0, 1);
+  s.stats.money = 500;
+  const held = ["beer", "pulla", "lonkero"].map((item) => {
+    s.carry = undefined;
+    const before = s.record.drinks;
+    applyCommand(s, { type: "buy", item }, w);
+    return [!!s.carry?.hand, s.record.drinks - before].join();
+  });
+  ok(held.join(" ") === "true,1 false,0 true,1", `a drink bought to go counts as a drink (${held.join(" ")})`);
+}
+
 for (const [h, days, name] of [
   [23, 1, "an evening"],
   [3, 0, "the small hours"],

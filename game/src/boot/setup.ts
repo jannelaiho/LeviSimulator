@@ -306,7 +306,7 @@ export function bootUi(g: Game): void {
       rig.snap();
     });
     toggleMap(g, false);
-    hud.toast({ text: `Teleported to ${name}. (Dev magic. Don't tell the taxi drivers.)`, kind: "info" });
+    hud.toast({ text: `Teleported to ${name}. Don't tell the taxi drivers.`, kind: "info" });
   };
 
   host.require("pee");

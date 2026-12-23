@@ -199,18 +199,18 @@ export class BrawlGlue {
     const text =
       kind === "shot"
         ? def
-          ? `${nick} shoots you with ${def.a}. Everything goes very quiet for a moment.`
+          ? `${nick} shoots you with ${def.a}.`
           : `${nick} shoots you.`
         : def
           ? `${nick} ${kind === "throw" ? "throws" : "clobbers you with"} ${def.a}${kind === "throw" ? " at you" : ""}.`
           : move === "dropkick"
-            ? `${nick} dropkicks you. Now you're both lying in the snow.`
+            ? `${nick} dropkicks you. Now you're both down.`
             : move && isKick(move)
               ? `${nick} kicks you into the snow.`
               : kind === "haymaker"
                 ? `${nick} lands a haymaker on you.`
                 : countered
-                  ? `${nick} counters. You walked right into it.`
+                  ? `${nick} counters.`
                   : `${nick} sends you into the snow.`;
     const b = st.brawl;
     const yaw = st.interior && p.mode === "inside" ? st.interior.yaw : (this.hooks?.attackYaw() ?? p.yaw);

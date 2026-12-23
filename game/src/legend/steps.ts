@@ -29,8 +29,7 @@ const summitPostcard: QuestDef = {
   id: "summit_postcard",
   giver: "tourist",
   title: "Postcard from the top",
-  pitch:
-    '"I promised Bielefeld a postcard from the summit. The gondola costs more than the postcard. Go up, look at the view, come back and describe it. Slowly. In German if you can."',
+  pitch: '"I promised Bielefeld a postcard from the summit. The gondola costs more than the postcard. Go up, come back and describe the view."',
   steps: ["Get to the summit and look around", "Tell Günther what you saw (E)"],
   reward: { money: 30, fun: 20 },
   turnIn: 1,
@@ -38,20 +37,20 @@ const summitPostcard: QuestDef = {
     const p = c.s.player;
     if (r.step === 0 && !c.s.interior && d2(p.x, p.z, c.places.summit.x, c.places.summit.z) < SUMMIT_R) {
       r.step = 1;
-      c.toast("The whole valley is down there, dark and tiny. Remember it for Günther.", "good");
+      c.toast("Dark and tiny down there. Remember it for Günther.", "good");
     }
   },
   target: (r, c) => (r.step === 0 ? { ...c.places.summit, label: "The summit (the view)", icon: "🏔️" } : giverT(c, "tourist", "✉️")),
   progress: (r) => (r.step === 0 ? "get to the summit" : "tell Günther"),
-  onTurnIn: () => '"Dark. Tiny. Big. Cold." Günther writes it all on the postcard and runs out of room at "Cold".',
-  done: "The postcard is in the post. It will arrive in Bielefeld in March, if the reindeer are cooperative.",
+  onTurnIn: () => '"Dark. Tiny. Big. Cold." Günther runs out of room at "Cold".',
+  done: "The postcard will arrive in Bielefeld in March, if the reindeer are cooperative.",
 };
 
 const stillLife: QuestDef = {
   id: "still_life",
   giver: "sculptor",
   title: "Still life, standing",
-  pitch: `"My next piece is called 'Visitor Contemplating Snow'. I need a visitor. Stand next to me, ${POSE_S} seconds, no moving. Breathing is allowed. Blinking, in moderation."`,
+  pitch: `"My next piece needs a visitor. Stand next to me, ${POSE_S} seconds, no moving. Breathing is allowed. Blinking, in moderation."`,
   steps: [`Stand still next to Veikko for ${POSE_S} s, on foot`],
   reward: { money: 30, fun: 25 },
   tick(r, c) {
@@ -63,7 +62,7 @@ const stillLife: QuestDef = {
       return;
     }
     if (c.moved > 0.03 * Math.max(1, c.dt * 60)) {
-      if (r.n > 2) c.toast("Veikko groans. You moved. The visitor must be still, like a visitor made of snow.", "info");
+      if (r.n > 2) c.toast("Veikko groans. You moved. Again.", "info");
       r.n = 0;
       return;
     }
@@ -83,12 +82,12 @@ const stillLife: QuestDef = {
     const g = c.giver("sculptor");
     return d2(p.x, p.z, g.x, g.z) >= POSE_R ? "stand next to Veikko" : r.n > 0 ? `posing… ${r.n.toFixed(0)} / ${POSE_S} s` : "stand still";
   },
-  done: "Veikko steps back, squints, and writes 'Visitor Contemplating Snow' on a plank. You are now exhibited.",
+  done: "Veikko writes 'Visitor Contemplating Snow' on a plank. You are now exhibited.",
 };
 
 const postSpot = (r: QuestRun, c: QCtx, i: number): Pt2 => ringSpot(c, "herder", r.a, r.b, i, 70, 60, 40);
 const POST_LINES = [
-  '"Post one is fine. It is a post. I do not know what you expected."',
+  '"It is a post. I do not know what you expected."',
   '"The wire is loose here. Rudolf-Pekka was not involved. Probably."',
   '"Counted forty-seven reindeer. Forty-eight. He has a friend now."',
 ];
@@ -97,7 +96,7 @@ const fenceCheck: QuestDef = {
   id: "fence_check",
   giver: "herder",
   title: "The long fence",
-  pitch: `"The fence is long and I am one man. Walk it. ${POSTS} places, my cousins wait at each. Say hello, look at the wire. Come back and tell me what is wrong with it. Something is always wrong with it."`,
+  pitch: `"Walk the fence. ${POSTS} posts, a cousin at each. Come back and tell me what is wrong with it. Something is always wrong with it."`,
   steps: [`Check the ${POSTS} fence posts`, "Report to Jouni (E)"],
   reward: { money: 35, fun: 20 },
   turnIn: 1,
@@ -117,7 +116,7 @@ const fenceCheck: QuestDef = {
       c.sayAt(t.x, t.z, POST_LINES[i], "Jouni's cousin");
       if (r.n >= POSTS) {
         r.step = 1;
-        c.toast("Every post checked. Go and tell Jouni. He will say 'Mm'.", "good");
+        c.toast("Go and tell Jouni. He will say 'Mm'.", "good");
       }
     }
   },
@@ -148,8 +147,8 @@ const fenceCheck: QuestDef = {
     return best;
   },
   progress: (r) => (r.step === 0 ? `${r.n} / ${POSTS} posts checked` : "report to Jouni"),
-  onTurnIn: () => '"Mm." Jouni nods, slowly, three times. "Good wire. Bad wire. Good wire." He seems satisfied.',
-  done: "The fence has been seen by a stranger. Jouni says it is the most attention it has had in years.",
+  onTurnIn: () => '"Mm. Good wire. Bad wire. Good wire."',
+  done: "Jouni says it is the most attention the fence has had in years.",
 };
 
 function onSnow(c: QCtx): boolean {
@@ -165,12 +164,12 @@ const testRide: QuestDef = {
   id: "test_ride",
   giver: "guide",
   title: "Safari test ride",
-  pitch: `"Before I let you near the guests, one test. ${RIDE_M} metres on skis, a snowmobile or a kick sled. If you fall off, we start again. The guests do that part for free."`,
+  pitch: `"${RIDE_M} metres on skis, a snowmobile or a kick sled. If you fall off, we start again. The guests do that part for free."`,
   steps: [`Cover ${RIDE_M} m on skis, a snowmobile or a kick sled without crashing`],
   reward: { money: 40, fun: 25 },
   tick(r, c) {
     if (c.crashed && r.n > 0) {
-      c.toast(`Down at ${Math.round(r.n)} m. Raimo shakes his head from afar. From the start.`, "bad");
+      c.toast(`Down at ${Math.round(r.n)} m. From the start.`, "bad");
       r.n = 0;
       return;
     }

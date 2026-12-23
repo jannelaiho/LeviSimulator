@@ -38,7 +38,8 @@ import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type Interio
 import { pointReach } from "./counterFaces";
 import { BENCH_BUILDER } from "./knots";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
-import { InteriorLife, POSE_EASE, fullBodyRange, sitForward, sitOn } from "./life";
+import { InteriorLife, POSE_EASE, fullBodyRange } from "./life";
+import { RoomSitter, SIT_REACH } from "./roomSitter";
 import { DanceClock, dancePose, danceSway, handsUp, OWN_DANCES, SILENT_BPM } from "./dance";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
@@ -122,11 +123,11 @@ export interface IndoorFigure {
 
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
 const PLUNGE_SPLASH_S = 0.8;
-/** Room to stand in front of a chair: the edge of its table is not far. */
-const SIT_REACH = 0.32;
 const STEAM_S = 5;
 const NO_GIG = `No gig tonight: ${BAND_NAME} are at their mothers' until Christmas Day.`;
-const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
+const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096, carried: 32, down: 32768 };
+/** Whoever does one of these gets on or off a seat in one step. */
+const AT_ONCE = NF.dance | NF.sing | NF.sleep | NF.plunge | NF.carried | NF.down;
 let BOUNCER_LOOK: Look | null = null;
 
 const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
@@ -269,6 +270,7 @@ export class InteriorSystem {
       shown: number;
       /** metres to the right of their spot, while dancing */
       aside: number;
+      sitter: RoomSitter;
       carrier?: { pose: Pose; phase: number; x: number; z: number };
     }
   >();
@@ -397,6 +399,11 @@ export class InteriorSystem {
     e = { lay, col, iw };
     this.entries.set(id, e);
     return e;
+  }
+
+  /** Where a friend in the room is drawn. */
+  remoteAt(id: number): { readonly x: number; readonly z: number } | null {
+    return this.remotePoses.get(id) ?? null;
   }
 
   remoteTag(id: number): THREE.Sprite | null {
@@ -1464,7 +1471,7 @@ export class InteriorSystem {
     this.lastLocal.y = this.settle.active ? floorY : seat ? fp.y - seat.y : fp.y;
     this.lastLocal.z = fp.z;
     this.lastLocalHead.copy(this.life.pHead);
-    this.updateRemotes(dt, clock, steps, e.lay);
+    this.updateRemotes(dt, clock, steps, e);
     this.flushRemoteChat();
     if (this.afterDraw.length) {
       const f = this.figs;
@@ -1665,7 +1672,7 @@ export class InteriorSystem {
     }
   }
 
-  private updateRemotes(dt: number, time: number, steps: number, lay: InteriorLayout): void {
+  private updateRemotes(dt: number, time: number, steps: number, { lay, col }: Pick<Entry, "lay" | "col">): void {
     const rb = this.remoteBatch;
     rb.begin();
     const hole = lay.kind === "sauna" ? lay.props.find((q) => q.t === "iceHole") : undefined;
@@ -1674,7 +1681,6 @@ export class InteriorSystem {
       const c = r.cur;
       if (!c || c.interior !== this.cur) continue;
       seen.add(r.id);
-      let forward = 0;
       let aside = 0;
       let rp = this.remotePoses.get(r.id);
       if (!rp) {
@@ -1693,6 +1699,7 @@ export class InteriorSystem {
           name: newNameBox(),
           shown: 1,
           aside: 0,
+          sitter: new RoomSitter(),
         };
         this.remotePoses.set(r.id, rp);
         this.scene.add(rp.tag);
@@ -1700,33 +1707,29 @@ export class InteriorSystem {
       const p = rp.pose;
       let y = c.y;
       const drunk = c.intox / 100;
+      const idle = c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 5;
+      const { sitter } = rp;
+      if (c.flags & AT_ONCE) sitter.reset();
+      const sitting = !(c.flags & (NF.dance | NF.sing)) && sitter.step(dt, (c.flags & NF.seated) !== 0, c, lay.seats, col);
+      const spot = sitting ? sitter.at : c;
+      const { yaw } = spot;
       if (c.flags & NF.dance) {
         dancePose(p, steps, r.id * 0.37, OWN_DANCES[Math.floor(time / 3) % 3]);
         aside = danceSway() * r.look.scale;
       } else if (c.flags & NF.sing) {
         singPose(p, steps, r.id * 0.37, 0);
-      } else if (c.flags & NF.seated) {
-        let best = 1.2;
-        let on: Seat | null = null;
-        for (const st of lay.seats) {
-          const d = Math.hypot(st.x - c.x, st.z - c.z);
-          if (d < best) {
-            best = d;
-            on = st;
-          }
-        }
-        sitOn(p, time, r.id, on, (c.flags & NF.cup) !== 0, r.look);
-        y = on ? (on.feet ?? 0) : c.y - 0.46;
-        forward = sitForward(on?.type);
+      } else if (sitting) {
+        sitter.pose(p, time, r.id, idle, (c.flags & NF.cup) !== 0, r.look);
+        y = sitter.at.y;
       } else if (c.speed > 0.25) {
         rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200);
         walkPose(p, rp.phase, c.speed);
       } else {
-        idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 5, r.id);
+        idlePose(p, time, idle, r.id);
       }
       aside = rp.aside = c.flags & NF.dance ? aside : rp.aside * (1 - POSE_EASE);
-      let cx = c.x - Math.sin(c.yaw) * forward + Math.cos(c.yaw) * aside,
-        cz = c.z - Math.cos(c.yaw) * forward - Math.sin(c.yaw) * aside;
+      let cx = spot.x + Math.cos(yaw) * aside,
+        cz = spot.z - Math.sin(yaw) * aside;
       if (c.flags & NF.plunge) {
         y -= 1.1;
         if (hole && Math.hypot(hole.x - c.x, hole.z - c.z) < 3.5) {
@@ -1750,7 +1753,7 @@ export class InteriorSystem {
         g.down = (c.flags & 32768) !== 0;
         g.fighting = (c.flags & (8192 | 16384)) !== 0;
         g.busy = (c.flags & (NF.dance | NF.sing | NF.sleep | NF.plunge | 32)) !== 0;
-        g.yaw = c.yaw;
+        g.yaw = yaw;
         g.turn = !(c.flags & NF.seated) && c.speed <= 0.25;
         g.armed = !!weaponFromBits(c.flags).id;
         g.cup = (c.flags & NF.cup) !== 0;
@@ -1758,6 +1761,7 @@ export class InteriorSystem {
       }
       if (c.flags & NF.seated) this.life.remoteGame?.(r.id, p);
       if (c.flags & (32 | 8192 | 16384 | 32768 | 2 | 4 | 64)) this.fight.remoteHook(c.flags, p, time, r.id);
+      sitter.ease(p, dt);
       const hidden = this.life.inTheWay?.(c.x, c.z) ?? false;
       if (c.flags & 32) {
         const k = (rp.carrier ??= { pose: newPose(), phase: 0, x: c.x, z: c.z });
@@ -1774,11 +1778,11 @@ export class InteriorSystem {
         cz += Math.cos(c.yaw) * 0.25;
       } else if (rp.carrier) rp.carrier = undefined;
       if (hidden) rp.tag.position.set(cx, y + 2, cz);
-      else rb.add(cx, y, cz, c.yaw, p, look, 0, rp.tag.position);
+      else rb.add(cx, y, cz, yaw, p, look, 0, rp.tag.position);
       rp.x = cx;
       rp.y = y;
       rp.z = cz;
-      rp.yaw = c.yaw;
+      rp.yaw = yaw;
       rp.look = look;
       rp.flags = c.flags;
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));

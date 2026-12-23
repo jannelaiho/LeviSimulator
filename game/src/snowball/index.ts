@@ -628,7 +628,7 @@ export class SnowballGlue {
       const c = r.cur;
       if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
       if (this.remoteOut(id, now) > 0) continue;
-      this.others.push({ id, x: c.x, y: c.y, z: c.z, h: c.mode === "crashed" ? 0.5 : 1.8 });
+      this.others.push({ id, x: r.held.x, y: c.y, z: r.held.z, h: c.mode === "crashed" ? 0.5 : 1.8 });
     }
   }
 

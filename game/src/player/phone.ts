@@ -305,6 +305,9 @@ export class Phone {
       },
     });
 
+    // a photo still waiting to be posted needs the mouse
+    o.controls.mouseNeeded = () => this.feed.sheetOpen && !sceneTaken();
+
     new MutationObserver((recs) => {
       for (const r of recs)
         for (const n of r.addedNodes) {

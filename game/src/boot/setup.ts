@@ -1,4 +1,3 @@
-import { sceneTaken } from "../cutscene/holdSkip";
 import { installOpaqueSort } from "../render/opaqueSort";
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
@@ -240,7 +239,7 @@ export function bootUi(g: Game): void {
 
   renderer.domElement.addEventListener("click", () => {
     const phone = host.get("phone");
-    if (g.run.playing && !choice.isOpen && !map.isOpen && (!phone.feed.sheetOpen || sceneTaken()) && (!phone.isOpen || phone.selfie)) controls.lock();
+    if (g.run.playing && !choice.isOpen && !map.isOpen && (!phone.isOpen || phone.selfie)) controls.lock();
   });
 
   g.keys = new ActionKeys(commands);

@@ -19,6 +19,8 @@ const PLATE = {
   uFall: { value: new THREE.Vector2() },
 };
 
+/** Half of what the soft puff fills: a solid one that size hides whoever fell into the snow. */
+const PUFF_R = "0.22";
 const FLAKE_ON_PAPER = "#aebabf";
 
 const PARS = `
@@ -173,7 +175,7 @@ export const inTheAir = {
     lastLine(m, `behind( 0.5 );\n${FLECK(DRIFT, "alpha - 0.3")}`);
     asFleck(m);
   },
-  snowPuffs: (m) => patched(m, "kunta-puff", `behind( 0.7 );\n${BODY(PAPER, "0.44 * smoothstep( 0.0, 0.3, opacity ) - length( vMapUv - 0.5 )")}`),
+  snowPuffs: (m) => patched(m, "kunta-puff", `behind( 0.7 );\n${BODY(PAPER, `${PUFF_R} * smoothstep( 0.0, 0.3, opacity ) - length( vMapUv - 0.5 )`)}`),
   looseSnow(m) {
     patched(m, "kunta-loose", `behind( 0.5 );\n${FLECK(DRIFT, "0.35 - length( gl_PointCoord - 0.5 )")}`);
     asFleck(m);

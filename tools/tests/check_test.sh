@@ -10,7 +10,7 @@ git init -q "$repo"
 cp "$root/tools/check.sh" "$repo/tools/check.sh"
 touch "$repo/tools/check-place-ids.mjs" "$repo/tools/ensure-game-deps.sh" "$repo/tools/tests/run.sh"
 
-printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/node"
+printf '#!/bin/sh\ncase "$*" in *"$BREAK"*) exit 1 ;; esac\n' >"$tmp/bin/node"
 printf '#!/bin/sh\ncase "$*" in *"$BREAK"*) printf "%%b" "${BROKEN_OUTPUT:-}"; exit 1 ;; esac\n' >"$tmp/bin/npx"
 cp "$tmp/bin/npx" "$tmp/bin/npm"
 chmod +x "$tmp/bin/node" "$tmp/bin/npm" "$tmp/bin/npx"
@@ -69,6 +69,7 @@ listed "$(annotation old.ts)" 1 'check.sh: not formatted: game/old.ts (the same 
 fails 'tsc -p worker' 'worker type-check'
 fails 'vite build' 'vite build, vite build of places/test'
 fails '--outDir' 'vite build of places/test'
+fails 'builtPage' 'the built page'
 fails 'test:unit' 'unit tests (the UNIT FAILED lines above)'
 
 # The parts together run everything once, and a part that is not known runs nothing.

@@ -66,7 +66,7 @@ const CSS = `
 .ph-home.many .ph-app{padding:6px 2px;gap:4px}
 html:not(.touch) .ph-home.many .ph-k{left:0}
 html.touch .ph-k{display:none} /* a finger needs no key number: it only crowded the names */
-html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a finger; the grid gets the room */
+html.touch .ph-home~.ph-foot{display:none} /* the key hints mean nothing to a finger; the grid gets the room */
 .ph-home.many .ph-app i{width:48px;height:48px;font-size:31px}
 .ph-home.many .ph-app b{font-size:13px}
 .ph-home.many .ph-app small{font-size:10px}

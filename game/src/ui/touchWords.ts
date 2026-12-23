@@ -5,6 +5,11 @@ const KEYHINT = new RegExp(String.raw`^(?:Hold |HOLD )?${KEYTOK}(?:\s*(?:\/|or)\
 const WHERE = ".toast, .hud-prompt, .so-line";
 const HOLDERS = ".toasts, .hud-prompt, .so-line";
 
+export function onlyKeyHints(text: string): boolean {
+  const segs = text.split(" · ");
+  return segs.length > 1 && segs.every((x) => KEYHINT.test(x.trim()));
+}
+
 export function textNodes(el: Node): Text[] {
   const out: Text[] = [];
   const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -22,8 +27,7 @@ function reword(jump: string): void {
   for (const el of document.querySelectorAll<HTMLElement>(WHERE)) {
     const txt = el.textContent ?? "";
     if (el.classList.contains("toast")) {
-      const segs = txt.split(" · ");
-      if (segs.length > 1 && segs.every((x) => KEYHINT.test(x.trim()))) {
+      if (onlyKeyHints(txt)) {
         el.style.display = "none";
         continue;
       }

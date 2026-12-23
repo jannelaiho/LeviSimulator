@@ -12,10 +12,11 @@ await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { ENTRIES, GROUPS, atMark } from "./src/guide/catalogue.ts";`,
+      `export { ENTRIES, GROUPS, arrivedText, atMark } from "./src/guide/catalogue.ts";`,
       `export { atNight, tipTurn, tipBeats, TipPace } from "./src/guide/tipRules.ts";`,
       `export { seasonFrame } from "./src/season/index.ts";`,
       `export { pickTonight, minutesLeft } from "./src/guide/evening.ts";`,
+      `export { onlyKeyHints } from "./src/ui/touchWords.ts";`,
       `export { touchText, namesKey } from "./src/ui/touchTexts.ts";`,
       `export { ACH_BY_ID } from "./src/achievements/catalogue.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
@@ -81,6 +82,8 @@ for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery",
 const onPage = (e) => [e.pitch, e.where, e.when, e.price, e.how].filter(Boolean);
 const keyed = g.ENTRIES.map((e) => g.touchText(e.how ?? "")).filter(g.namesKey);
 ok(!keyed.length, `no row names a keyboard key on a touch screen${keyed.length ? `: ${keyed}` : ""}`);
+const hidden = g.ENTRIES.filter((e) => g.onlyKeyHints(g.arrivedText(e))).map((e) => e.id);
+ok(!hidden.length, `a touch screen shows every arrival message${hidden.length ? `, but not ${hidden}` : ""}`);
 const words = (e) =>
   onPage(e)
     .join(" ")

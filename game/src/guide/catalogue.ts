@@ -152,9 +152,8 @@ const tour = (id: TourId, icon: string, pitch: string): GuideEntry =>
         icon,
         name: TOURS[id].name,
         pitch,
-        when: hoursText(TOURS[id]),
+        when: `${hoursText(TOURS[id])} · free shuttle from the square`,
         price: `€${TOURS[id].price}`,
-        how: "Free shuttle from the kiosk by the square",
         at: (c) => c.tourSpot(id),
         open: (c) => hourOpen(TOURS[id], c.hour),
         done: (c) => !!c.s.tours?.done?.[id] || c.ach(`tour_${id}`),
@@ -201,7 +200,7 @@ export const ENTRIES: GuideEntry[] = [
     group: "slopes",
     icon: "🚩",
     name: "Slalom race",
-    pitch: "€150 and a reindeer for whoever misses the fewest gates.",
+    pitch: "€150 for the fastest through the gates, and a reindeer for your first win.",
     when: "Daily 13:00–15:00",
     how: "Ski through the gates",
     at: (c) => pt(c.places?.slalom.office),
@@ -335,7 +334,7 @@ export const ENTRIES: GuideEntry[] = [
     name: "A net under the ice",
     pitch: "Set it today, lift it tomorrow. Mostly fish.",
     when: "Ready after midnight, Finnish time",
-    how: "Skis off · E at the hole: set the net · E again and again: pull it up",
+    how: "Skis off · E at the hole: set the net · come back tomorrow · E again and again: pull it up",
     at: (c) => c.ice,
     done: (c) => c.ach("net") || (c.s.fishnet?.lifted ?? 0) > 0,
     tip: (c, d) => (c.s.fishnet?.set == null ? `There is a net to borrow by Pilkki-Pekka's hut, ${d}. It fishes while you sleep.` : null),
@@ -783,3 +782,4 @@ export const ENTRIES: GuideEntry[] = [
 ];
 
 export const activeEntries = (): GuideEntry[] => ENTRIES.filter((e) => e.on !== false);
+export const arrivedText = (e: GuideEntry): string => (e.how ? `${e.name}. ${e.how}` : `${e.name}: you're here.`);

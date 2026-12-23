@@ -702,7 +702,7 @@ const DEFS: AchDef[] = [
     id: "fg_posts",
     group: "Frostagram",
     name: "Content Creator",
-    desc: "Post {n} to Frostagram, at least three minutes apart.",
+    desc: "Post {n} to Frostagram. One every three minutes counts.",
     m: "fg_posts",
     n: [1, 10, 50],
     unit: "photos",

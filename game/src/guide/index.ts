@@ -15,7 +15,7 @@ import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type Interaction
 import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
-import { activeEntries, atMark, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
+import { activeEntries, arrivedText, atMark, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
 import { pickTonight, type Tonight } from "./evening";
 import { atNight, tipBeats, TipPace, type TipRank } from "./tipRules";
 import { onTouch } from "../ui/touchTexts";
@@ -410,7 +410,7 @@ export class Guide {
     if (this.wp && atMark(this.wp, s.player, !!s.interior)) {
       const e = activeEntries().find((q) => q.id === this.wp!.id);
       this.unmark();
-      if (e) this.o.toast(e.how ? `${e.name}. ${e.how}` : `${e.name}: you're here.`, "good");
+      if (e) this.o.toast(arrivedText(e), "good");
     }
     if (paused) return;
     this.pace.play(s, dt);

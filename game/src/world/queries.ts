@@ -15,6 +15,8 @@ const THROWN_SINK_M = 0.3;
 /** The ends stand out 0.3 m, and the picture's near edge reaches half a metre from the camera. */
 const LOG_END_ROOM_M = 0.85;
 const LOG_WALL_LEAST_M = 1.5;
+/** Rounding room: what a box check leaves out must be out of reach by the exact sums too. */
+const SLACK_M = 1e-3;
 
 const hasLogEnds = (b: BuildingData): boolean => b.logs ?? b.kind === "cabin";
 
@@ -78,8 +80,9 @@ interface Seg {
 }
 
 interface Obstacle {
-  x: number;
-  z: number;
+  /** Moved only by `moveObstacle`, which keeps `reaches` true. */
+  readonly x: number;
+  readonly z: number;
   hw: number;
   hd: number;
   hw0?: number;
@@ -127,6 +130,10 @@ export class WorldQueries {
 
   private edge: number;
   private obstacles: Obstacle[] = [];
+  /** x, z and reach of every obstacle, side by side: looking up the objects themselves is what makes a crowded cell slow. */
+  private reaches: number[] = [];
+  /** The box round every building: x0, z0, x1, z1. */
+  private boxes: number[] = [];
   private obstacleGrid: Grid;
   private obstacleFine: Grid;
   private nearRoadGrid: Grid;
@@ -160,6 +167,7 @@ export class WorldQueries {
         z0 = Math.min(z0, z);
         z1 = Math.max(z1, z);
       }
+      this.boxes.push(x0, z0, x1, z1);
       this.buildingGrid.insertBox(i, x0 - 3, z0 - 3, x1 + 3, z1 + 3);
     });
     f.roads.forEach((r: RoadData, i) => segmentsOf(r.points, i, r.width / 2 + 1, this.roadSegs, this.roadGrid));
@@ -290,6 +298,7 @@ export class WorldQueries {
   addCircle(x: number, z: number, r: number, h?: number, ck = 0): void {
     const id = this.obstacles.length;
     this.obstacles.push({ x, z, hw: r, hd: 0, c: 1, s: 0, circle: true, h, ck });
+    this.reaches.push(x, z, r + SLACK_M);
     this.obstacleGrid.insertBox(id, x - r - MARGIN, z - r - MARGIN, x + r + MARGIN, z + r + MARGIN);
     this.obstacleFine.insertBox(id, x - r - MARGIN, z - r - MARGIN, x + r + MARGIN, z + r + MARGIN);
   }
@@ -297,15 +306,18 @@ export class WorldQueries {
   addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck = 0, grid?: TopGrid): void {
     const id = this.obstacles.length;
     this.obstacles.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck, grid });
+    this.reaches.push(x, z, hw + hd + SLACK_M);
     const r = Math.hypot(hw, hd) + MARGIN;
     this.obstacleGrid.insertBox(id, x - r, z - r, x + r, z + r);
     this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
   }
 
   moveObstacle(id: number, x: number, z: number): void {
-    const o = this.obstacles[id];
+    const o: { -readonly [K in keyof Obstacle]: Obstacle[K] } = this.obstacles[id];
     o.x = x;
     o.z = z;
+    this.reaches[id * 3] = x;
+    this.reaches[id * 3 + 1] = z;
     const r = (o.circle ? o.hw : Math.hypot(o.hw, o.hd)) + MARGIN;
     this.obstacleGrid.insertBox(id, x - r, z - r, x + r, z + r);
     this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
@@ -479,7 +491,13 @@ export class WorldQueries {
     const list = (radius <= FINE_BODY ? this.obstacleFine : this.obstacleGrid).at(pos.x, pos.z);
     if (!list) return false;
     let hit = false;
-    for (const id of list) {
+    const near = this.reaches,
+      wide = 2 * radius;
+    for (let k = 0; k < list.length; k++) {
+      const id = list[k],
+        at = id * 3;
+      const far = near[at + 2] + wide;
+      if (Math.abs(pos.x - near[at]) >= far || Math.abs(pos.z - near[at + 1]) >= far) continue;
       const o = this.obstacles[id];
       if (o.hw < 0) continue;
       const rx = pos.x - o.x,
@@ -562,7 +580,11 @@ export class WorldQueries {
     if (this.collideObstacles(pos, radius, feetY, thrown)) hit = true;
     const list = this.buildingGrid.at(pos.x, pos.z);
     if (!list) return hit;
+    const boxes = this.boxes,
+      out = radius + SLACK_M;
     for (const i of list) {
+      const box = i * 4;
+      if (pos.x < boxes[box] - out || pos.x > boxes[box + 2] + out || pos.z < boxes[box + 1] - out || pos.z > boxes[box + 3] + out) continue;
       if (feetY !== undefined && this.groundAt && feetY >= this.wallTop(i, pos, thrown)) continue;
       const pts = this.buildings[i].points;
       const px = pos.x,

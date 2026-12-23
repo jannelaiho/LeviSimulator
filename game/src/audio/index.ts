@@ -4,7 +4,7 @@ import type * as THREE from "three";
 import type { SimState } from "../sim/types";
 import { fellY } from "../world/fell";
 import type { LiftType, VenueData, VenueKind, World } from "../types";
-import { clamp01, Engine, loadSettings, rnd, saveSettings, setPos, Smooth, type AudioSettings } from "./engine";
+import { clamp01, Engine, Fader, loadSettings, rnd, saveSettings, setPos, Smooth, Valve, type AudioSettings } from "./engine";
 import { crackleBuffer, renderBabble } from "./music";
 import { Bank } from "./bank";
 import { genreName, makeSong, musicStats, SongPlayer, type GenreId, type Song } from "./songs";
@@ -72,6 +72,7 @@ interface MusicSlot {
   lp: BiquadFilterNode;
   lpS: Smooth;
   g: Smooth;
+  valve: Valve;
   pan: PannerNode;
 }
 
@@ -416,29 +417,30 @@ export class GameAudio {
     const e = this.e!;
     const c = e.ctx;
     const S = (p: AudioParam, tc = 0.12) => new Smooth(c, p, tc);
-    const g0 = (to: AudioNode) => e.gain(0, to);
+    const F = (g: GainNode, to: AudioNode | AudioParam, tc?: number) => new Fader(e, g, to, tc);
+    const g0 = () => e.gain(0);
 
     const white = e.gain(1);
     const brown = e.gain(1);
     this.loopSrc(e.white, white);
     this.loopSrc(e.brown, brown);
 
-    const windG = g0(e.amb);
+    const windG = g0();
     const windBP = e.filter("bandpass", 500, 0.9, windG);
     white.connect(windBP);
-    const rumbleG = g0(e.amb);
+    const rumbleG = g0();
     brown.connect(e.filter("lowpass", 160, 0.7, rumbleG));
 
-    const rushG = g0(e.sfx);
+    const rushG = g0();
     const rushBP = e.filter("bandpass", 1400, 0.5, rushG);
     white.connect(e.filter("highpass", 600, 0.7, rushBP));
 
     const slide = e.gain(SLIDE_LEVEL, e.sfx);
-    const hissG = g0(slide);
+    const hissG = g0();
     const hissBP = e.filter("bandpass", 1800, 0.6, e.filter("highpass", 350, 0.7, hissG));
     white.connect(hissBP);
 
-    const scrapeG = g0(slide);
+    const scrapeG = g0();
     const scrapeAM = e.gain(1, scrapeG);
     const scrapeBP = e.filter("bandpass", 2800, 2.5, scrapeAM);
     white.connect(scrapeBP);
@@ -449,29 +451,29 @@ export class GameAudio {
     lfo.connect(chatterDepth);
     lfo.start();
 
-    const powderG = g0(slide);
+    const powderG = g0();
     brown.connect(e.filter("lowpass", 800, 0.7, powderG));
 
-    const trafficG = g0(e.amb);
+    const trafficG = g0();
     brown.connect(e.filter("lowpass", 110, 0.9, trafficG));
 
-    const villageG = g0(e.amb);
+    const villageG = g0();
     const villageIn = e.gain(1, e.filter("lowpass", 900, 0.7, villageG));
 
     const crowdPan = e.panner(0, 0, 0, 6, 1);
     crowdPan.connect(e.amb);
-    const crowdG = g0(crowdPan);
+    const crowdG = g0();
     const crowdLP = e.filter("lowpass", 3000, 0.7, crowdG);
     const crowdIn = e.gain(1, crowdLP);
 
     const firePan = e.panner(0, 0, 0, 3, 1.2);
     firePan.connect(e.amb);
-    const fireG = g0(firePan);
+    const fireG = g0();
     const fireIn = e.gain(1, e.filter("lowpass", 5000, 0.7, fireG));
 
     const machPan = e.panner(0, 0, 0, 8, 1);
     machPan.connect(e.amb);
-    const machG = g0(machPan);
+    const machG = g0();
     brown.connect(e.filter("lowpass", 90, 4, machG));
     const motor = c.createOscillator();
     motor.type = "sawtooth";
@@ -489,14 +491,14 @@ export class GameAudio {
 
     const sirenPan = e.panner(0, 0, 0, 10, 1);
     sirenPan.connect(e.sfx);
-    const sirenG = g0(sirenPan);
+    const sirenG = g0();
     const sirenOsc = c.createOscillator();
     sirenOsc.type = "square";
     sirenOsc.frequency.value = 440;
     sirenOsc.connect(e.filter("lowpass", 2200, 0.7, sirenG));
     sirenOsc.start();
 
-    const tinG = g0(e.post);
+    const tinG = g0();
     const tin = c.createOscillator();
     tin.frequency.value = 6100;
     tin.connect(tinG);
@@ -504,34 +506,34 @@ export class GameAudio {
 
     this.L = {
       windBP: S(windBP.frequency, 0.5),
-      wind: S(windG.gain, 0.4),
-      rumble: S(rumbleG.gain, 0.5),
-      rush: S(rushG.gain, 0.15),
+      wind: F(windG, e.amb, 0.4),
+      rumble: F(rumbleG, e.amb, 0.5),
+      rush: F(rushG, e.sfx, 0.15),
       rushF: S(rushBP.frequency, 0.2),
-      hiss: S(hissG.gain, 0.06),
+      hiss: F(hissG, slide, 0.06),
       hissF: S(hissBP.frequency, 0.08),
-      scrape: S(scrapeG.gain, 0.06),
+      scrape: F(scrapeG, slide, 0.06),
       scrapeF: S(scrapeBP.frequency, 0.1),
       chatter: S(chatterDepth.gain, 0.1),
-      powder: S(powderG.gain, 0.08),
-      traffic: S(trafficG.gain, 0.6),
-      village: S(villageG.gain, 0.6),
-      crowd: S(crowdG.gain, 0.5),
+      powder: F(powderG, slide, 0.08),
+      traffic: F(trafficG, e.amb, 0.6),
+      village: F(villageG, e.amb, 0.6),
+      crowd: F(crowdG, crowdPan, 0.5),
       crowdLP: S(crowdLP.frequency, 0.3),
       crowdPan,
-      fire: S(fireG.gain, 0.4),
+      fire: F(fireG, firePan, 0.4),
       firePan,
-      mach: S(machG.gain, 0.5),
+      mach: F(machG, machPan, 0.5),
       machPan,
-      siren: S(sirenG.gain, 0.3),
+      siren: F(sirenG, sirenPan, 0.3),
       sirenOsc,
       sirenPan,
-      tin: S(tinG.gain, 0.3),
+      tin: F(tinG, e.post, 0.3),
       drunkLP: S(e.drunkLP.frequency, 0.4),
-      wet: S(e.wet.gain, 0.5),
+      wet: F(e.wet, e.master, 0.5),
       dry: S(e.dry.gain, 0.5),
       wobble: S(e.wobbleDepth.gain, 0.5),
-      sway: S(e.swayDepth.gain, 0.5),
+      sway: F(e.swayDepth, e.sway.pan, 0.5),
       musicSend: S(e.musicSend.gain, 0.5),
       sfxSend: S(e.sfxSend.gain, 0.5),
       babbleSrcs: [],
@@ -550,14 +552,13 @@ export class GameAudio {
     const e = this.e!;
     const c = e.ctx;
     const S = (p: AudioParam, tc = 0.12) => new Smooth(c, p, tc);
-    const g0 = (to: AudioNode) => e.gain(0, to);
 
     this.congaM = new CongaMusic(e, this.bank!);
     this.congaM.hey = (x, y, z, delay, gain) => void this.play("congaHey", { x, y, z }, { gain, delay, pitch: 0.95 + Math.random() * 0.1 });
     for (let i = 0; i < 2; i++) {
       const pan = e.panner(0, 0, 0, 7, 1.1, 2000);
       pan.connect(this.congaM.duckNode);
-      const g = g0(pan);
+      const g = e.gain(0);
       const lp = e.filter("lowpass", 600, 1.2, g);
       const player = new SongPlayer(c, this.bank!);
       player.out.connect(lp);
@@ -570,6 +571,7 @@ export class GameAudio {
         lp,
         lpS: S(lp.frequency, 0.25),
         g: S(g.gain, 0.3),
+        valve: new Valve(g, pan, 3),
         pan,
       };
       player.onEnd = (song, t) => this.songEnded(slot, song, t);
@@ -596,28 +598,27 @@ export class GameAudio {
     const e = this.e!;
     const c = e.ctx;
     const S = (p: AudioParam, tc = 0.12) => new Smooth(c, p, tc);
-    const g0 = (to: AudioNode) => e.gain(0, to);
     for (let i = 0; i < 3; i++) {
       const pan = e.panner(0, 0, 0, 6, 1, 2000);
       pan.connect(e.sfx);
       const sum = e.gain(1, pan);
-      const engG = g0(sum);
+      const engG = e.gain(0);
       const lp = e.filter("lowpass", 400, 2, engG);
       const osc = c.createOscillator();
       osc.type = "sawtooth";
       osc.frequency.value = 40;
       osc.connect(lp);
       osc.start();
-      const tyreG = g0(sum);
+      const tyreG = e.gain(0);
       const tyreBP = e.filter("bandpass", 500, 1, tyreG);
       white.connect(tyreBP);
       this.veh.push({
         osc,
         freq: S(osc.frequency, 0.08),
         lp: S(lp.frequency, 0.1),
-        eng: S(engG.gain, 0.15),
+        eng: new Fader(e, engG, sum, 0.15),
         tyreF: S(tyreBP.frequency, 0.2),
-        tyre: S(tyreG.gain, 0.15),
+        tyre: new Fader(e, tyreG, sum, 0.15),
         pan,
         ref: null,
         kind: -1,
@@ -1311,6 +1312,7 @@ export class GameAudio {
     }
 
     for (const slot of this.music) {
+      slot.valve.flow(!!slot.key);
       if (!slot.key) {
         slot.g.set(0);
         continue;

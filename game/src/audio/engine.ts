@@ -44,7 +44,8 @@ export class Smooth {
     private eps = 0.002,
   ) {}
   set(v: number, tc = this.tc): void {
-    if (Math.abs(v - this.last) <= this.eps * Math.max(1, Math.abs(v))) return;
+    const settles = v === 0 && this.last !== 0;
+    if (!settles && Math.abs(v - this.last) <= this.eps * Math.max(1, Math.abs(v))) return;
     this.last = v;
     this.param.setTargetAtTime(v, this.ctx.currentTime, tc);
   }
@@ -54,6 +55,60 @@ export class Smooth {
     this.param.setValueAtTime(v, this.ctx.currentTime);
   }
 }
+
+/** Unplugs a silent branch: browsers work out every sample of a branch whose gain is 0. */
+export class Valve {
+  private open = false;
+  private shutAt = 0;
+  constructor(
+    private from: AudioNode,
+    private to: AudioNode | AudioParam,
+    private linger: number,
+  ) {}
+  flow(on: boolean): void {
+    if (on) {
+      this.shutAt = 0;
+      if (this.open) return;
+      this.open = true;
+      this.from.connect(this.to as AudioNode);
+      return;
+    }
+    if (!this.open) return;
+    const now = this.from.context.currentTime;
+    if (this.shutAt === 0) this.shutAt = now + this.linger;
+    else if (now >= this.shutAt) {
+      this.open = false;
+      this.from.disconnect(this.to as AudioNode);
+    }
+  }
+}
+
+const SETTLED_TCS = 10;
+
+/**
+ * The gain of a branch that is plugged in only while it is heard. `set` must be called every frame.
+ * An unplugged source without a stop time never ends and would sound late, so what is fed by timed
+ * notes sets `timed` and stays plugged in while the sound is off.
+ */
+export class Fader extends Smooth {
+  private valve: Valve;
+  constructor(
+    private e: Engine,
+    g: GainNode,
+    to: AudioNode | AudioParam,
+    tc = 0.12,
+    private timed = false,
+  ) {
+    super(e.ctx, g.gain, tc);
+    this.valve = new Valve(g, to, tc * SETTLED_TCS);
+  }
+  override set(v: number, tc?: number): void {
+    super.set(v, tc);
+    this.valve.flow(v !== 0 && (this.timed || !this.e.resting));
+  }
+}
+
+const REST_AFTER_S = 4;
 
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export { clamp01 };
@@ -80,6 +135,11 @@ export class Engine {
   readonly limiter: DynamicsCompressorNode;
   readonly clip: WaveShaperNode;
   private conv: ConvolverNode;
+  private convIn: GainNode;
+  private reverbValve: Valve;
+  private offSince = NaN;
+  /** The sound has been off long enough to have faded out. */
+  resting = false;
   private space = "out";
   private irs = new Map<string, AudioBuffer>();
   readonly white: AudioBuffer;
@@ -123,7 +183,7 @@ export class Engine {
     wobble.delayTime.value = 0.018;
     this.pre.connect(this.drunkLP).connect(this.sway);
     this.sway.connect(this.dry).connect(this.master);
-    this.sway.connect(wobble).connect(this.wet).connect(this.master);
+    this.sway.connect(wobble).connect(this.wet);
     const lfo = c.createOscillator();
     lfo.frequency.value = 0.37;
     this.wobbleDepth = c.createGain();
@@ -134,7 +194,7 @@ export class Engine {
     lfo2.frequency.value = 0.11;
     this.swayDepth = c.createGain();
     this.swayDepth.gain.value = 0;
-    lfo2.connect(this.swayDepth).connect(this.sway.pan);
+    lfo2.connect(this.swayDepth);
     lfo2.start();
 
     const bus = (to: AudioNode) => {
@@ -154,7 +214,9 @@ export class Engine {
     this.irs.set("out", conv.buffer);
     this.conv = conv;
     this.reverbIn = c.createGain();
-    this.reverbIn.connect(conv).connect(this.pre);
+    this.convIn = c.createGain();
+    this.convIn.connect(conv).connect(this.pre);
+    this.reverbValve = new Valve(this.reverbIn, this.convIn, 0.1);
     this.musicSend = c.createGain();
     this.musicSend.gain.value = 0.05;
     this.music.connect(this.musicSend).connect(this.reverbIn);
@@ -182,7 +244,12 @@ export class Engine {
   setDuck(v: number, tc = 0.25): void {
     this.duck = v;
     const s = this.settings;
-    this.masterS.set(s.muted ? 0 : s.master * 0.8 * v, tc);
+    const off = s.muted || s.master === 0;
+    this.masterS.set(off ? 0 : s.master * 0.8 * v, tc);
+    if (!off) this.offSince = NaN;
+    else if (Number.isNaN(this.offSince)) this.offSince = this.ctx.currentTime;
+    this.resting = this.ctx.currentTime - this.offSince >= REST_AFTER_S;
+    this.reverbValve.flow(!this.resting);
   }
 
   setSpace(space: "out" | "small" | "room" | "hall"): void {
@@ -197,8 +264,8 @@ export class Engine {
     const old = this.conv;
     const conv = this.ctx.createConvolver();
     conv.buffer = ir;
-    this.reverbIn.disconnect(old);
-    this.reverbIn.connect(conv).connect(this.pre);
+    this.convIn.disconnect(old);
+    this.convIn.connect(conv).connect(this.pre);
     this.conv = conv;
     setTimeout(() => {
       try {

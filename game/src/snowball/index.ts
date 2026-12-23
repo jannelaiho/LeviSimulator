@@ -69,6 +69,8 @@ export interface SnowballOptions {
   hudRoot: HTMLElement;
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
   clockOffset: () => number;
+  /** the id of the character who is playing */
+  character: () => string;
   camera: THREE.Camera;
 }
 
@@ -120,6 +122,7 @@ export class SnowballGlue {
   private arcDots: THREE.InstancedMesh;
   private hitToastT = -1e9;
   private leaveT = 0;
+  private character = "";
   private roundSeen = new Map<number, number>();
   private schedBase = new Map<string, number>();
   private signs: THREE.Group;
@@ -926,6 +929,14 @@ export class SnowballGlue {
     return null;
   }
 
+  private leaveFightOfAnother(): void {
+    const id = this.o.character();
+    if (id === this.character) return;
+    this.character = id;
+    const m = this.myMatch();
+    if (m) this.fight.leave(m);
+  }
+
   private inRound(): boolean {
     const m = this.myMatch();
     return !!m && this.fight.phase(m, this.now()) === "round";
@@ -1200,6 +1211,7 @@ export class SnowballGlue {
     const now = this.now();
     this.flushQueue();
     if (!paused) {
+      this.leaveFightOfAnother();
       this.scheduled(s);
       this.sync.update(step);
       this.fight.update(step);

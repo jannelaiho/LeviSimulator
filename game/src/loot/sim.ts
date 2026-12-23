@@ -15,6 +15,12 @@ export function lootOf(s: SimState): LootState {
   return (s.loot ??= { key: "", taken: [], pocket: [] });
 }
 
+const NONE: readonly number[] = [];
+export function takenUnder(L: LootState | undefined, key: string): readonly number[] {
+  if (L?.key === key) return L.taken;
+  return L?.before?.key === key ? L.before.taken : NONE;
+}
+
 const FOOD_LINES = ["Your knees stop shaking.", "You feel 12% more Finnish.", "Somewhere, a grandmother approves.", "Sisu restored."];
 
 function heal(s: SimState, amount: number): void {
@@ -28,8 +34,10 @@ function markTaken(s: SimState, cmd: Extract<LootCommand, { a: "taken" }>): void
   const L = lootOf(s);
   if (typeof cmd.key !== "string" || !Array.isArray(cmd.idx)) return;
   if (L.key !== cmd.key) {
+    const taken = takenUnder(L, cmd.key).slice();
+    if (L.key) L.before = { key: L.key, taken: L.taken };
     L.key = cmd.key;
-    L.taken = [];
+    L.taken = taken;
   }
   for (const i of cmd.idx) if (Number.isInteger(i) && i >= 0 && i < 512 && !L.taken.includes(i)) L.taken.push(i);
   return;

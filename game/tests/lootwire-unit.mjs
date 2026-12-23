@@ -180,6 +180,21 @@ for (const id of gunKinds) {
   client.isOnline = true;
   shift = 600;
   ok(look(glue) === "3,4", "which does not make the room's items come back");
+  client.isOnline = false;
+  shift = 0;
+  glue = make();
+  look(glue);
+  glue.cmd({ a: "taken", key: glue.key(), idx: [7] });
+  ok(look(glue) === "7", "an item picked up before the room answers is taken");
+  client.isOnline = true;
+  shift = 600;
+  ok(look(glue) === "3,4", "and what was taken in the room before the reload stays taken");
+  glue.cmd({ a: "taken", key: glue.key(), idx: [5] });
+  ok(look(glue) === "3,4,5", "also after the next item");
+  client.isOnline = false;
+  shift = 0;
+  ok(look(glue) === "7", "and the one from before the room answered does not come back alone either");
+  client.isOnline = true;
   shift = 601;
   ok(look(glue) === "", "the next day has new items");
 }

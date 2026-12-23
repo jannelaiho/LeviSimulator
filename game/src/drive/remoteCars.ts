@@ -4,7 +4,7 @@ import type { VehicleKind, VehicleState } from "../sim/driveTypes";
 import { VEHICLE_SPECS } from "../sim/vehicle";
 import { F } from "../net/protocol";
 import type { RemoteCarView } from "../net/remotes";
-import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, setModelDetail, type VehicleModel } from "./models";
+import { disposeModel, fitModelDetail, makeVehicleModel, setModelLights, setModelSnow, type VehicleModel } from "./models";
 import { applyDamageLook } from "./crash";
 import { vehicleAir } from "../fx/vehicleAir";
 import { GroundShade } from "./groundShade";
@@ -142,7 +142,7 @@ export class RemoteCars {
     v.flip = e.roll > 0.001 ? { roll: e.roll, pitch: 0, rest: e.roll >= Math.PI - 0.01 } : null;
     e.whole = drawnWhole(dist, e.whole, quality.tier, this.zoom);
     e.sound = !tier && !v.flip && !m.root.userData.crash;
-    this.fit(e);
+    fitModelDetail(e.m, e.sound, e.whole);
     applyDamageLook(m, e.v, y, dt);
     m.doors?.update(m.body, m.paint, m.detail === "whole");
     const lit = this.dark > 0.05 && !flipped;
@@ -164,11 +164,6 @@ export class RemoteCars {
   private unseen(frustum: THREE.Frustum, x: number, y: number, z: number, yaw: number, dist: number, lit: boolean): boolean {
     if (!outOfSight(frustum, x, y + 1, z, CAR_SEEN_M, dist)) return false;
     return !lit || outOfSight(frustum, x - Math.sin(yaw) * BEAM_MID_M, y, z - Math.cos(yaw) * BEAM_MID_M, BEAM_SEEN_M, dist);
-  }
-
-  private fit({ m, whole, sound }: Entry): void {
-    const joined = m.doors?.shut ?? true;
-    setModelDetail(m, !sound ? "parts" : whole ? "whole" : joined ? "joined" : "parts");
   }
 
   private dress(e: Entry, lit: boolean): void {
@@ -231,7 +226,7 @@ export class RemoteCars {
         continue;
       }
       e.seen = this.frame;
-      this.fit(e);
+      fitModelDetail(e.m, e.sound, e.whole);
       e.m.doors?.update(e.m.body, e.m.paint, e.m.detail === "whole");
       this.shadeUnder(e, e.v.kind);
     }

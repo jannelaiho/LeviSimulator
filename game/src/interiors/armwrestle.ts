@@ -1,3 +1,4 @@
+import { setText } from "../ui/setHtml";
 import * as THREE from "three";
 import type { SimState } from "../sim/types";
 import { armBetsLeft } from "../sim/party";
@@ -425,8 +426,8 @@ export class ArmWrestle implements BarGame {
     ui.meter.classList.add("show");
     const k = (this.pos + 1) / 2;
     ui.knob.style.left = `${k * 100}%`;
-    ui.labs.children[0].textContent = "your knuckles";
-    ui.labs.children[1].textContent = this.friend ? "their knuckles" : "his knuckles";
+    setText(ui.labs.children[0], "your knuckles");
+    setText(ui.labs.children[1], this.friend ? "their knuckles" : "his knuckles");
     const now = performance.now() / 1000;
     const ph = ((((now - this.beat0) % this.beat) + this.beat) % this.beat) / this.beat;
     const live = this.phase === "pull";

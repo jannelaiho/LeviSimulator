@@ -13,6 +13,7 @@ import { MEET_PROPS } from "./meetroom";
 import { AIRPORT_PROPS } from "../airport/props";
 import { HUT_PROPS } from "../hut/props";
 import { KEEPSAKES } from "./keepsakes";
+import { BENCH_KNOTS } from "./knots";
 import { isFind } from "../fishnet/finds";
 import { drawShelf } from "../fishnet/models";
 
@@ -1111,6 +1112,9 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 0, p.z + d / 4 - 0.05, w, 0.42, d / 2 - 0.1, shade(wood, 0.7));
     for (let x = -w / 2 + 0.06; x < w / 2; x += 0.12) b.box(p.x + x + 0.05, 0.42, p.z + d / 4 - 0.05, 0.1, 0.04, d / 2 - 0.1, wood);
     b.box(p.x, 1.2, p.z - d / 2 + 0.03, w, 0.12, 0.05, shade(wood, 0.9));
+  },
+  benchKnots(c, p) {
+    for (const [x, z, r] of BENCH_KNOTS) c.b.cyl(p.x + x, p.y ?? 0, p.z + z, r, 0.004, "#3b2415", 9);
   },
   kiuas(c, p) {
     const b = c.b;

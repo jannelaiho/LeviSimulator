@@ -7,6 +7,7 @@ export { default as sideBySide } from "./src/sideBySide/sideBySide.feature.ts";
 export { TOUCHING_M } from "./src/sideBySide/rules.ts";
 export { heliLanding } from "./src/heli/landing.ts";
 export { settleOn, hopSpots } from "./src/sim/hopSpots.ts";
+export { takeSpot, takenSpots } from "./src/world/takenSpots.ts";
 export { newState } from "./src/sim/state.ts";
 export { joinToWire, JK } from "./src/bus/wire.ts";
 export { StartQueue } from "../places/levi/content/tours/startQueue.ts";
@@ -231,6 +232,18 @@ for (const [name, out] of [
       "and nobody inside it",
     );
   }
+}
+{
+  const before = g.takenSpots().length;
+  g.takeSpot(pad[0], pad[1], 3);
+  const ps = fresh({}, {});
+  const drives = (s) => Object.assign(s.player, { x: pad[0], z: pad[1], y: world.heightAt(...pad), mode: "drive" });
+  for (const p of ps) drives(p.s);
+  run(5);
+  for (const p of ps) Object.assign(p.s.player, { x: pad[0] + 1.6, mode: "walk", grounded: true });
+  run(3);
+  ok(gap(ps) >= g.TOUCHING_M, "two put down between two steps, beside a car parked in its own yard, stand apart");
+  g.takenSpots().length = before;
 }
 {
   const ps = fresh({}, {}, {});

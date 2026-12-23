@@ -2,7 +2,7 @@ import { joinKindOf, JK } from "../bus/wire";
 import { type AppContext, defineFeature } from "../features/context";
 import type { SimState, Vec3 } from "../sim";
 import { isHeliPassenger } from "../heli/seats";
-import { landingFree } from "../sim/hopSpots";
+import { clearOfSolids, inTakenSpot } from "../sim/hopSpots";
 import { driveOf } from "../sim/vehicle";
 import { GAP_M, type Ground, type Place, placeBeside, TIGHT_GAP_M, TOUCHING_M } from "./rules";
 
@@ -42,8 +42,6 @@ export default defineFeature("sideBySide", {
       before.state = t.state;
       before.x = p.x;
       before.z = p.z;
-      before.mode = p.mode;
-      before.room = t.state.interior?.id ?? null;
       before.woken = !!t.state.blackout?.applied;
       named = placed = false;
       for (let i = 0; i < ctx.commands.length; i++) {
@@ -66,6 +64,9 @@ export default defineFeature("sideBySide", {
 
     ctx.onTick("afterStep", (t) => {
       const s = t.state;
+      // kept from here to the next step: a friend's car that goes puts its passengers down between two steps
+      before.mode = s.player.mode;
+      before.room = s.interior?.id ?? null;
       const riding = tours.riding || !!bus.riding || isHeliPassenger(s);
       if (carried && !riding) arrived = true;
       carried = riding;
@@ -172,10 +173,12 @@ function groundOf(ctx: AppContext, s: SimState, from: Place, roadToo: boolean): 
   const helis = ctx.maybe("heliFly")?.remotes;
   const heli = helis?.pose(helis.nearestLanded(from.x, from.z, HELI_NEAR_M));
   if (heli) cars.push({ x: heli.x, z: heli.z });
+  // a parked car's own yard counts as taken, and whoever got out of it stands there
+  const inYard = inTakenSpot(from.x, from.z);
   // whoever has just got out stands within the circle already, and may only move away from the vehicle
   const inCar = (c: Place, x: number, z: number) => Math.hypot(c.x - x, c.z - z) < Math.min(CAR_M, Math.hypot(c.x - from.x, c.z - from.z));
   return {
     heightAt: (x, z) => w.heightAt(x, z),
-    free: (x, z) => landingFree(w, x, z) && (onRoad || !w.isOnRoad(x, z)) && !cars.some((c) => inCar(c, x, z)),
+    free: (x, z) => clearOfSolids(w, x, z) && (inYard || !inTakenSpot(x, z)) && (onRoad || !w.isOnRoad(x, z)) && !cars.some((c) => inCar(c, x, z)),
   };
 }

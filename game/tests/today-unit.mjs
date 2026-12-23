@@ -74,6 +74,7 @@ const model = {
     live: false,
   },
   run: null,
+  evening: null,
   quest: { id: "m", name: "Jonna", x: 0, z: 0, ready: true },
 };
 const html = renderToday(model, acts);
@@ -91,4 +92,14 @@ check(
 );
 const after = renderToday({ ...model, run: { ...run, result: "1:02.3" } }, acts);
 check(after.includes("1:02.3") && after.includes('data-a="run"') && !after.includes('data-id="dayrun"'), "a finished run shows its result instead");
+const evening = { id: "crawl", name: "Bar crawl", icon: "x", title: "Ten <places>", line: "A drink in each.", v: 2, n: 10, x: 9, z: 0 };
+const tonight = renderToday({ ...model, evening }, acts);
+check(tonight.includes("Tonight") && tonight.includes("Ten &lt;places&gt;") && tonight.includes("2 / 10"), "the evening goal shows how far it is");
+check(/data-a="taxi" data-id="crawl"/.test(tonight), "and can be found");
+check(!tonight.includes("Did it") && html.includes("Did it"), "a done goal is only its name once the evening goal is there");
+check(
+  tonight.includes("Nearest quest") && !renderToday({ ...model, evening, quest: { ...model.quest, ready: false } }, acts).includes("Nearest quest"),
+  "the evening goal takes the place of a new quest, not of one to report",
+);
+check(!html.includes("Tonight"), "no evening goal, no section");
 process.exit(failures ? 1 : 0);

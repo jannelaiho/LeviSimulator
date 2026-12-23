@@ -369,6 +369,6 @@ export default defineFeature("coldspot", {
       setThinSolids("coldpost", []);
       wx.hereOffset = 0;
     });
-    return { post: () => (st.post ? st.at : null), night: coldNight };
+    return { post: () => (st.post ? st.at : null), night: () => coldNight() && !doneTonight(ctx.state()) };
   },
 });

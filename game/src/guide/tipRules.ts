@@ -5,6 +5,8 @@ const MAX_TIPS = 3;
 const NEWCOMER_NIGHT_GAP_S = 240;
 const NEWCOMER_MAX_TIPS = 6;
 
+export const atNight = (h: number): boolean => h >= 18 || h < 6;
+
 export type TipTurn = "none" | "night" | "any";
 
 /** Which tips may come now: a newcomer's nights are short of things to do, so something open at night may come sooner. */
@@ -15,11 +17,13 @@ export function tipTurn(newcomer: boolean, night: boolean, sinceTip: number, tip
 }
 
 export interface TipRank {
+  /** paid work the player has had a day to find */
+  job: boolean;
   night: boolean;
   d: number;
 }
 
-export const tipBeats = (a: TipRank, b: TipRank | null): boolean => !b || (a.night === b.night ? a.d < b.d : a.night);
+export const tipBeats = (a: TipRank, b: TipRank | null): boolean => !b || (a.job !== b.job ? a.job : a.night !== b.night ? a.night : a.d < b.d);
 
 /** When the tips of the character being played may come. Another character starts afresh, as after a reload. */
 export class TipPace {

@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { chromium } from "playwright";
-import { createServer } from "vite";
 import { comparePictures, inWords } from "./helpers/comparePictures.mjs";
+import { withDevPage } from "./helpers/devPage.mjs";
 import { leftMainAt } from "./helpers/leftMain.mjs";
 import { GPU_ARGS } from "./lib.mjs";
 
@@ -48,7 +48,7 @@ export const STOPS = {
 /** The row after the stops comes from the model gallery, since no animal of the game stands still at a known place. */
 const ANIMALS = "animals";
 const [WIDTH, HEIGHT] = SIZE.split("x").map(Number);
-const GALLERY = `set=beasts&kind=moose,reindeer,reindeer,husky,fox&act=stand,stand,walk,trot,stand&at=0.3&coat=0,0,1,1,0&yaw=1&gap=1.8&dist=9.6&eye=1.8&look=1.1&w=${WIDTH}&h=${HEIGHT}`;
+const GALLERY = `set=beasts&kind=moose,reindeer,reindeer,husky,fox&act=stand,stand,walk,trot,stand&at=0.3&coat=0,0,1,1,0&yaw=1&gap=1.8&dist=10.6&eye=1.8&look=1.1&w=${WIDTH}&h=${HEIGHT}`;
 const ROWS = [...Object.keys(STOPS), ANIMALS];
 
 const GAME = path.resolve(import.meta.dirname, "../..");
@@ -77,6 +77,28 @@ if (!process.env.LOOK_PAIRS_GATED) {
   });
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.kill(-gated.pid, signal));
   process.exit(await new Promise((resolve) => gated.on("close", (status) => resolve(status ?? 1))));
+}
+const commitOf = (ref) => git("rev-parse", "--verify", `${ref}^{commit}`);
+const canonical = () => {
+  try {
+    return execFileSync("sh", [path.resolve(GAME, "../tools/role.sh"), "--print-repo"], {
+      cwd: GAME,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    console.log("look-pairs: GitHub did not say which repository is the canonical one, so the main of every remote counts");
+    return null;
+  }
+};
+let newer;
+let commit;
+try {
+  newer = opt.after && commitOf(opt.after);
+  commit = opt.before ? commitOf(opt.before) : leftMainAt(GAME, newer ?? "HEAD", canonical());
+} catch (e) {
+  console.error(`look-pairs: FAILED: ${e.message}`);
+  process.exit(2);
 }
 const out = path.resolve(process.env.INIT_CWD ?? process.cwd(), positionals[0]);
 const temp = mkdtempSync(path.join(tmpdir(), "look-pairs-"));
@@ -163,43 +185,30 @@ async function shoot(base, style, dir) {
   return { failed, since, clocks };
 }
 
-/** The gallery is on the dev server only, so each side gets one of its own. Returns why, by style, for a picture that failed. */
+/** The gallery is on the dev server only, so each side gets its own. Returns why, by style, for a picture that failed. */
 async function shootAnimals(root, side, chosen) {
-  const server = await createServer({
-    root,
-    configFile: path.join(root, "vite.config.ts"),
-    cacheDir: path.join(temp, `${side}-vite`),
-    logLevel: "error",
-    server: { host: "127.0.0.1", port: 0, hmr: false },
-  });
   const browser = await chromium.launch({ args: GPU_ARGS, handleSIGINT: false });
   const failed = {};
-  try {
-    await server.listen();
-    for (const style of chosen) {
-      const file = path.join(folder(side), style, `${ANIMALS}.png`);
-      mkdirSync(path.dirname(file), { recursive: true });
-      rmSync(file, { force: true });
-      const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
-      try {
-        const errors = [];
-        const broke = new Promise((resolve) => page.on("pageerror", (e) => resolve(errors.push(e.message))));
-        page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-        await page.addInitScript(() => localStorage.setItem("levisim.gfx", "high"));
-        await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/gallery.html?${GALLERY}&style=${style}`);
-        await Promise.race([page.waitForSelector("body[data-ready]", { state: "attached", timeout: 60000 }), broke]).catch((e) => errors.push(e.message));
-        if (errors.length) throw new Error(errors[0].slice(0, 500));
-        await page.screenshot({ path: file });
-      } catch (e) {
-        failed[style] = e.message;
-      } finally {
-        await page.close();
-      }
+  for (const style of chosen) {
+    const file = path.join(folder(side), style, `${ANIMALS}.png`);
+    mkdirSync(path.dirname(file), { recursive: true });
+    rmSync(file, { force: true });
+    const page = {
+      browser,
+      root,
+      cacheDir: path.join(temp, `${side}-vite`),
+      url: `gallery.html?${GALLERY}&style=${style}`,
+      viewport: { width: WIDTH, height: HEIGHT },
+    };
+    try {
+      const { answer, errors } = await withDevPage(page, (p) => p.screenshot());
+      if (errors.length) throw new Error(errors[0]);
+      writeFileSync(file, answer);
+    } catch (e) {
+      failed[style] = e.message;
     }
-  } finally {
-    await browser.close();
-    await server.close();
   }
+  await browser.close();
   return failed;
 }
 
@@ -256,21 +265,6 @@ async function serveCommit(sha, name) {
   return serve(root, name);
 }
 
-const commitOf = (ref) => git("rev-parse", "--verify", `${ref}^{commit}`);
-const newer = opt.after && commitOf(opt.after);
-const canonical = () => {
-  try {
-    return execFileSync("sh", [path.resolve(GAME, "../tools/role.sh"), "--print-repo"], {
-      cwd: GAME,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    console.log("look-pairs: GitHub did not say which repository is the canonical one, so the main of every remote counts");
-    return null;
-  }
-};
-const commit = opt.before ? commitOf(opt.before) : leftMainAt(GAME, newer ?? "HEAD", canonical());
 console.log(`look-pairs: before is ${git("log", "-1", "--format=%h %s", commit)}`);
 let failed = false;
 let unpaired = 0;
@@ -279,7 +273,16 @@ try {
   const noteFile = path.join(out, "before", "taken.json");
   // pictures taken by another version of the tools may stand a little differently
   const tools = createHash("sha256");
-  for (const f of ["look-pairs.mjs", "look.mjs", "lib.mjs", "look-pictures.mjs", "helpers/pictureView.mjs", "helpers/seededPage.mjs", "helpers/seededTrip.mjs"])
+  for (const f of [
+    "look-pairs.mjs",
+    "look.mjs",
+    "lib.mjs",
+    "look-pictures.mjs",
+    "helpers/devPage.mjs",
+    "helpers/pictureView.mjs",
+    "helpers/seededPage.mjs",
+    "helpers/seededTrip.mjs",
+  ])
     tools.update(readFileSync(path.join(import.meta.dirname, f)));
   const key = `${commit} ${tools.digest("hex")}`;
   let note = existsSync(noteFile) ? JSON.parse(readFileSync(noteFile, "utf8")) : {};

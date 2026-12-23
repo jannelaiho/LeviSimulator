@@ -4,8 +4,8 @@
 //   [--style painted|kunta|today] ("today" is no style) [--dpr 2] the screen's pixel ratio (a MacBook has 2); each stop reports the ratio and size drawn, which the tier limits
 //   --at also takes "ski" (or "ski:<piste id>") and, as the last stop, "drive" (or "drive:<road name>"): measured while moving, with the metres covered in movedM
 //   --seed 1 draws the same scene every run (offline, standing stops only), so two builds differ only by their code; its frames are 1/60 s of game time each, and --seconds counts 60 of them
-//   --aurora holds strong northern lights in a clear sky at 22:00 (or a dark --time) and turns the camera north and up at them; each stop reports their strength, 0 to 1
-//   Each stop lists under "shaders" those built during it, the thing that asked for each and, once the measuring has begun, the length of that frame; on a ski run that is a fault (exit 1), except for shadows and phones
+//   --aurora holds strong northern lights in a clear sky at 22:00 (or a dark --time) and turns the camera north and up at them (standing stops only); each stop reports their strength, 0 to 1
+//   Each stop lists under "shaders" (not on software WebGL without --shaders) those built during it, the thing that asked for each and, once the measuring has begun, the length of that frame; on a ski run that is a fault (exit 1), except for shadows and phones
 //   --shaders leaves out the drawing, so that check works without a graphics card (frame times mean nothing then): --shaders --at ski --style kunta --seconds 45
 import fs from "node:fs";
 import os from "node:os";
@@ -53,7 +53,9 @@ const usageError = !(dpr > 0)
         ? "drive must be the last stop: the player stays in the car"
         : seed !== null && stops.some((s) => MOVING.test(s))
           ? "--seed takes standing stops only: no two runs ski or drive the same line"
-          : null;
+          : aurora && stops.some((s) => MOVING.test(s))
+            ? "--aurora takes standing stops only: a ride keeps its eyes on the way"
+            : null;
 if (usageError) {
   console.error(usageError);
   process.exit(2);

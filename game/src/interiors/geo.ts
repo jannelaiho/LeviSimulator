@@ -1,10 +1,17 @@
 import * as THREE from "three";
 import { paintLines } from "../world/signFace";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { Pile } from "./pile";
 import { surfaceAttributes, type Finish } from "./surfaces";
 
 export type Vec3 = readonly [number, number, number];
 export type MatClass = "solid" | "glow" | "glass" | "additive" | "shade";
+const newPiles = (): Record<MatClass, Pile> => ({
+  solid: new Pile(true),
+  glow: new Pile(),
+  glass: new Pile(),
+  additive: new Pile(),
+  shade: new Pile(),
+});
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -28,15 +35,13 @@ function cylBase(seg: number, rTop: number): THREE.BufferGeometry {
 /** Whether a face pointing this way, in the prop's own directions, can be seen. */
 export type Seen = (nx: number, ny: number, nz: number) => boolean;
 
+const partCache = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
+
 /** The triangles of `base` that point a way that is seen once it is placed by `local`, with only the corners they use. */
 function seenPart(base: THREE.BufferGeometry, local: THREE.Matrix4, seen: Seen): THREE.BufferGeometry {
   const index = base.getIndex()!.array;
   const pos = base.getAttribute("position");
-  const nor = base.getAttribute("normal");
-  const at = new Map<number, number>();
-  const spots: number[] = [];
-  const normals: number[] = [];
-  const faces: number[] = [];
+  let shown = "";
   for (let i = 0; i < index.length; i += 3) {
     _p.fromBufferAttribute(pos, index[i]).applyMatrix4(local);
     _s.fromBufferAttribute(pos, index[i + 1])
@@ -44,17 +49,34 @@ function seenPart(base: THREE.BufferGeometry, local: THREE.Matrix4, seen: Seen):
       .sub(_p);
     _p.subVectors(_c0.fromBufferAttribute(pos, index[i + 2]).applyMatrix4(local), _p);
     _p.crossVectors(_s, _p).normalize();
-    if (!seen(_p.x, _p.y, _p.z)) continue;
-    for (let k = 0; k < 3; k++) {
-      const from = index[i + k];
-      let to = at.get(from);
-      if (to === undefined) {
-        at.set(from, (to = at.size));
-        spots.push(pos.getX(from), pos.getY(from), pos.getZ(from));
-        normals.push(nor.getX(from), nor.getY(from), nor.getZ(from));
-      }
-      faces.push(to);
+    shown += seen(_p.x, _p.y, _p.z) ? "1" : "0";
+  }
+  let parts = partCache.get(base);
+  if (!parts) partCache.set(base, (parts = new Map()));
+  let part = parts.get(shown);
+  if (!part) parts.set(shown, (part = facesOf(base, shown)));
+  return part;
+}
+
+/** The triangles of `base` with a "1" in `shown`. */
+function facesOf(base: THREE.BufferGeometry, shown: string): THREE.BufferGeometry {
+  const index = base.getIndex()!.array;
+  const pos = base.getAttribute("position");
+  const nor = base.getAttribute("normal");
+  const at = new Map<number, number>();
+  const spots: number[] = [];
+  const normals: number[] = [];
+  const faces: number[] = [];
+  for (let i = 0; i < index.length; i++) {
+    if (shown[Math.floor(i / 3)] === "0") continue;
+    const from = index[i];
+    let to = at.get(from);
+    if (to === undefined) {
+      at.set(from, (to = at.size));
+      spots.push(pos.getX(from), pos.getY(from), pos.getZ(from));
+      normals.push(nor.getX(from), nor.getY(from), nor.getZ(from));
     }
+    faces.push(to);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3));
@@ -64,7 +86,7 @@ function seenPart(base: THREE.BufferGeometry, local: THREE.Matrix4, seen: Seen):
 }
 
 export class GeoBag {
-  private lists: Record<MatClass, THREE.BufferGeometry[]> = { solid: [], glow: [], glass: [], additive: [], shade: [] };
+  private piles = newPiles();
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private finish: Finish = {};
   private seen?: Seen;
@@ -105,25 +127,9 @@ export class GeoBag {
     finish: Finish = this.finish,
   ): void {
     const base = this.seen ? seenPart(whole, local, this.seen) : whole;
-    const g = base.clone();
-    g.deleteAttribute("uv");
-    g.applyMatrix4(_m.multiplyMatrices(this.top, local));
-    const n = g.getAttribute("position").count;
-    const a = new Float32Array(n * 3);
-    _c.set(color);
-    for (let i = 0; i < n; i++) {
-      a[i * 3] = _c.r;
-      a[i * 3 + 1] = _c.g;
-      a[i * 3 + 2] = _c.b;
-    }
-    g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-    if (mat === "solid") {
-      const { x, y, z } = _c0.setFromMatrixPosition(local);
-      const s = surfaceAttributes(base, size, [x, y, z], color, finish);
-      g.setAttribute("aGrain", s.grain);
-      g.setAttribute("aSurf", s.surf);
-    }
-    this.lists[mat].push(g);
+    const { x, y, z } = _c0.setFromMatrixPosition(local);
+    const finished = mat === "solid" ? surfaceAttributes(base, size, [x, y, z], color, finish) : undefined;
+    this.piles[mat].add(base, _m.multiplyMatrices(this.top, local), _c.set(color), finished);
   }
 
   box(
@@ -216,11 +222,8 @@ export class GeoBag {
 
   build(mats: Record<MatClass, THREE.Material>): THREE.Group {
     const out = new THREE.Group();
-    for (const k of Object.keys(this.lists) as MatClass[]) {
-      const list = this.lists[k];
-      if (!list.length) continue;
-      const merged = mergeGeometries(list, false);
-      for (const g of list) g.dispose();
+    for (const k of Object.keys(this.piles) as MatClass[]) {
+      const merged = this.piles[k].geometry();
       if (!merged) continue;
       merged.computeBoundingSphere();
       const m = new THREE.Mesh(merged, mats[k]);
@@ -230,7 +233,7 @@ export class GeoBag {
       else if (k === "shade") m.renderOrder = 1;
       out.add(m);
     }
-    this.lists = { solid: [], glow: [], glass: [], additive: [], shade: [] };
+    this.piles = newPiles();
     return out;
   }
 }

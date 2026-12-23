@@ -1,7 +1,7 @@
 import { cleanNick } from "../net/protocol";
 import { cleanCharLook, fromWire, randomCharLook, type CharLook } from "./look";
 import type { WireLook } from "../net/protocol";
-import { CLOUD_KEY_RE, SENT_KEEP } from "../cloudsave/proto";
+import { CLOUD_KEY_RE, OLD_CODES_KEEP, SENT_KEEP } from "../cloudsave/proto";
 import { askTabsToLeave, playedInSomeTab, TAB_KEY, TabSeat } from "./playingTabs";
 
 export const MAX_CHARS = 4;
@@ -33,6 +33,8 @@ export interface CloudLink {
   full: string;
   /** a new code after a split from another device, kept until the title screen has told the player */
   untold?: true;
+  /** the codes this device left at a split, where the other trips still are */
+  old?: string[];
 }
 
 export interface Packed {
@@ -362,6 +364,7 @@ function cleanLink(x: unknown): CloudLink | undefined {
   if (typeof o.key !== "string" || !CLOUD_KEY_RE.test(o.key)) return undefined;
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
   const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const old = Array.isArray(o.old) ? o.old.filter((k): k is string => typeof k === "string" && CLOUD_KEY_RE.test(k)).slice(-OLD_CODES_KEEP) : [];
   return {
     key: o.key,
     rev: n(o.rev),
@@ -370,6 +373,7 @@ function cleanLink(x: unknown): CloudLink | undefined {
     sent: Array.isArray(o.sent) ? o.sent.filter((x): x is string => typeof x === "string").slice(0, SENT_KEEP) : [],
     full: str(o.full),
     ...(o.untold === true ? { untold: true as const } : {}),
+    ...(old.length ? { old } : {}),
   };
 }
 

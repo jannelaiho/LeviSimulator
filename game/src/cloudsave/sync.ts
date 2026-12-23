@@ -1,6 +1,6 @@
 import { apiAddress } from "../net/serverAddress";
 import { packBody, unpackBody, type CharMeta, type CharStore, type CloudLink, type Packed } from "../profiles/store";
-import { cleanCloudKey, CLOUD_MAX_DATA, keepSent, newCloudKey, type CloudHead, type GetReply, type PutReply } from "./proto";
+import { cleanCloudKey, CLOUD_MAX_DATA, keepSent, newCloudKey, OLD_CODES_KEEP, type CloudHead, type GetReply, type PutReply } from "./proto";
 
 const PUSH_EVERY_MS = 4 * 60_000;
 const PUSH_HIDDEN_MS = 10_000;
@@ -169,7 +169,13 @@ export class CloudSync {
   }
 
   private fork(c: CharMeta): void {
-    this.host.store.update(c.id, { cloud: { ...this.newLink(), untold: true } });
+    const old = c.cloud ? [...(c.cloud.old ?? []), c.cloud.key].slice(-OLD_CODES_KEEP) : [];
+    this.host.store.update(c.id, { cloud: { ...this.newLink(), untold: true, old } });
+  }
+
+  /** The codes of the other trips after a split, without those that are characters here already. */
+  otherTrips(c: CharMeta): string[] {
+    return (c.cloud?.old ?? []).filter((key) => !this.host.store.list.some((x) => x.cloud?.key === key));
   }
 
   /** Characters whose new code the player has not heard of, and can use: a backup is stored under it. */

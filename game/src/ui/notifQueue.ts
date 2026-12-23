@@ -6,6 +6,8 @@ export interface NotifAlert {
   own?: boolean;
   /** whether an alert that was held back is still true */
   still: () => boolean;
+  /** whether it has ended, when that is not simply the opposite of `still` */
+  over?: () => boolean;
 }
 
 export interface NotifItem {

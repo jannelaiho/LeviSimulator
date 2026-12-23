@@ -42,10 +42,9 @@ export function applyCoatCommand(s: SimState, cmd: CoatCommand, w: SimWorld): vo
   const iw = w.interior?.(it.id);
   const name = iw?.name ?? "the club";
   if (cmd === "check") {
-    if (c.at === it.id) return void toast(s, `Your jacket is already here. Ticket #${c.ticket}. The attendant points at it, slowly.`);
-    if (c.at) return void toast(s, `Your jacket is still at the narikka of ${c.name}. You're wearing a hoodie. There is nothing left to check.`, "bad");
-    if (st.money < COAT_FEE)
-      return void toast(s, `Narikka: €${COAT_FEE}. You have €${Math.floor(st.money)}. The attendant hands your jacket back without a word.`, "bad");
+    if (c.at === it.id) return void toast(s, `Your jacket is already here. Ticket #${c.ticket}.`);
+    if (c.at) return void toast(s, `Your jacket is still at the narikka (cloakroom) of ${c.name}.`, "bad");
+    if (st.money < COAT_FEE) return void toast(s, `Narikka: €${COAT_FEE}. You have €${Math.floor(st.money)}.`, "bad");
     st.money -= COAT_FEE;
     c.ticket = rand(s) < 0.04 ? 666 : 10 + Math.floor(rand(s) * 290);
     c.at = it.id;
@@ -56,25 +55,22 @@ export function applyCoatCommand(s: SimState, cmd: CoatCommand, w: SimWorld): vo
     toast(
       s,
       pick(s, [
-        `Narikka #${c.ticket}. €${COAT_FEE}. Jacket on a hanger, hat in the sleeve. You are now 40% lighter and 100% more dance-ready.`,
-        `€${COAT_FEE}, ticket #${c.ticket}. The attendant folds your mittens into the sleeve like a Finnish grandmother.`,
-        `Ticket #${c.ticket}. Your jacket joins forty identical black ones. Yours is the ${c.ticket === 666 ? "cursed" : "colourful"} one.`,
+        `Narikka #${c.ticket}. €${COAT_FEE}. You are now 100% more dance-ready.`,
+        `€${COAT_FEE}, ticket #${c.ticket}. Your mittens go into the sleeve.`,
+        `Ticket #${c.ticket}. Your jacket joins forty identical black ones.`,
       ]),
       "good",
     );
     return;
   }
-  if (!c.at) return void toast(s, "You're already wearing your jacket. The attendant offers to take it. €3.");
+  if (!c.at) return void toast(s, "You're already wearing your jacket.");
   if (c.at !== it.id) return void toast(s, `Wrong narikka. Your jacket (#${c.ticket}) is at ${c.name}.`, "bad");
   const overnight = nightOf(s) > c.day;
   toast(
     s,
     overnight
-      ? `Ticket #${c.ticket}: "Ah, the one that spent the night." Your jacket was held after closing. It looks rested. You don't.`
-      : pick(s, [
-          `Ticket #${c.ticket}. The attendant finds it in four seconds. Jacket on, hat on: ${fmtTemp(wx.hereC)}, bring it.`,
-          `#${c.ticket}: your jacket, warm from the radiator. Best feeling in Lapland.`,
-        ]),
+      ? `Ticket #${c.ticket}: "Ah, the one that spent the night." Your jacket looks rested. You don't.`
+      : pick(s, [`Ticket #${c.ticket}. Jacket on, hat on: ${fmtTemp(wx.hereC)}, bring it.`, `#${c.ticket}: your jacket, warm from the radiator.`]),
     "good",
   );
   clearTicket(c);
@@ -101,9 +97,9 @@ export function coatAfterAct(s: SimState, action: string, w: SimWorld): void {
       toast(
         s,
         pick(s, [
-          "Jacket in the narikka, arms free: your dancing is 30% better. (Source: you.)",
-          "No down jacket = full range of motion. You attempt a spin. It works!",
-          "Hoodie mode: you dance without overheating. The Finns nod in silent respect.",
+          "Jacket in the narikka, arms free: your dancing is 30% better.",
+          "No jacket: you attempt a spin. It works!",
+          "Hoodie mode: you dance without overheating.",
         ]),
         "good",
       );
@@ -117,9 +113,9 @@ export function coatAfterAct(s: SimState, action: string, w: SimWorld): void {
     toast(
       s,
       pick(s, [
-        "Dancing in a down jacket. You are now a sauna. A walking, sweating sauna.",
-        "Your jacket is rated to −30 °C. The dance floor is +28 °C. Do the maths. (Narikka: €3, by the door.)",
-        "Sweat runs down your back in a down parka. Someone hands you a napkin. Then another.",
+        "Dancing in a down jacket. You are now a sauna.",
+        "Your jacket is made for the cold. The dance floor isn't. (Narikka: €3, by the door.)",
+        "Sweat runs down your back. Someone hands you a napkin.",
       ]),
       "bad",
     );
@@ -127,11 +123,11 @@ export function coatAfterAct(s: SimState, action: string, w: SimWorld): void {
 }
 
 const CHILL_LINES = [
-  "You step out in your hoodie. The air bites. Your jacket is in the narikka, warm and smug.",
-  "Your ears have gone quiet. Not peaceful. Frozen. (Jacket: still in the narikka.)",
-  "A reindeer looks at your hoodie with pity. Reindeer don't do pity.",
-  "Your nose hairs have frozen into tiny icicles. Each breath is a wind chime.",
-  'You can no longer feel your elbows. A passing local says "No jacket? Brave." It is not a compliment.',
+  "Your jacket is in the narikka, warm and smug.",
+  "Your ears are frozen. (Jacket: still in the narikka.)",
+  "A reindeer looks at your hoodie with pity.",
+  "Your nose hairs have frozen into tiny icicles.",
+  'A local says "No jacket? Brave." It is not a compliment.',
 ];
 
 export function tickCoat(s: SimState, w: SimWorld, dt: number): void {
@@ -141,7 +137,7 @@ export function tickCoat(s: SimState, w: SimWorld, dt: number): void {
   const p = s.player;
   const inId = p.mode === "inside" ? (s.interior?.id ?? p.venueId ?? "?") : null;
   if (c.at && w.interior && !w.interior(c.at) && !w.features.venues.some((v) => v.id === c.at)) {
-    toast(s, `The narikka of ${c.name || "a place that no longer exists"} mailed your jacket back (#${c.ticket}). It's on you again.`, "good");
+    toast(s, `The narikka of ${c.name || "a place that no longer exists"} mailed your jacket back.`, "good");
     c.at = null;
     c.ticket = 0;
   }
@@ -165,9 +161,9 @@ export function tickCoat(s: SimState, w: SimWorld, dt: number): void {
       toast(
         s,
         pick(s, [
-          `You are a popsicle in a hoodie. ${c.name} (and ticket #${c.ticket}) is that way.`,
+          `Your jacket is at ${c.name}, ticket #${c.ticket}.`,
           "Your teeth chatter in Morse code: J-A-C-K-E-T.",
-          "Frost forms on your eyebrows. It's a look. Not a good one.",
+          "Frost forms on your eyebrows. It's a look.",
         ]),
         "bad",
       );
@@ -183,10 +179,7 @@ export function tickCoat(s: SimState, w: SimWorld, dt: number): void {
     c.cd = 60;
     toast(
       s,
-      pick(s, [
-        "You're steaming like a kiuas in your jacket. The narikka is right by the door, €3.",
-        "Your jacket has its own climate now. Tropical. Hand it in at the narikka?",
-      ]),
+      pick(s, ["You're steaming in your jacket. The narikka is by the door, €3.", "Your jacket has its own climate now. Hand it in at the narikka?"]),
       "bad",
     );
   }

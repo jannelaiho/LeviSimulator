@@ -60,10 +60,10 @@ const EDGE_IN = 40;
 const CLEAR_ABOVE_M = 22;
 
 const HINT_SPOOL = "The rotors are winding up…";
-const HINT_LAND_FIRST = "Land first. It is a long way down.";
+const HINT_LAND_FIRST = "Land first.";
 /** seconds the land-first line shows after Get out is pressed in the air */
 const LAND_FIRST_S = 3;
-const HINT_FULL = "There is no room for another helicopter. Come back when one has left.";
+const HINT_FULL = "No room for another helicopter. Come back when one has left.";
 /** one pad for the whole flight: swapping buttons under a held finger would leave its key held */
 const PAD = [
   { code: "Space", label: "Up" },
@@ -177,11 +177,11 @@ function start(k: Fly, s: SimState): boolean {
   if (s.player.mode !== "walk" || s.interior) return false;
   // a carried sled owns the same wire field, so others would see the sled and no helicopter
   if (net.sledBits?.()) {
-    ctx.toast("The pilot eyes your sled. “That stays on the ground.”", "bad");
+    ctx.toast("“That sled stays on the ground.”", "bad");
     return false;
   }
   if (s.stats.intox > SOBER_MAX) {
-    ctx.toast("The pilot sniffs the air. “Not today. The scenic flight has a seat for you.”", "bad");
+    ctx.toast("The pilot sniffs the air. “Come back sober.”", "bad");
     return false;
   }
   if (s.stats.money < FLY_FARE) {
@@ -224,7 +224,7 @@ function leave(k: Fly, s: SimState | null, how: "out" | "crash" | "lost"): void 
     const bill = Math.min(REPAIR_BILL, Math.max(0, s.stats.money));
     s.stats.money -= bill;
     crash(s, "Hard landing.");
-    ctx.toast(`The skids are a new shape now. The company bills you €${bill}.`, "bad");
+    ctx.toast(`The skids are a new shape. The company bills you €${bill}.`, "bad");
   }
   ctx.rig.snap();
 }

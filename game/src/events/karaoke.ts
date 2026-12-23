@@ -54,7 +54,7 @@ const CROWD = [
   { at: 0, face: "😴", line: "The crowd is waiting to be impressed." },
   { at: 0.35, face: "😬", line: "Somebody near the door is filming. Not in a good way." },
   { at: 0.55, face: "🙂", line: "Polite swaying. A lonkero is raised." },
-  { at: 0.72, face: "😃", line: "They're clapping on the beat! (Mostly on 1 and 3. They're Finnish.)" },
+  { at: 0.72, face: "😃", line: "They're clapping on the beat! (Mostly on 1 and 3.)" },
   { at: 0.88, face: "🤩", line: "The whole bar is singing along! A ski instructor is crying." },
 ];
 
@@ -210,7 +210,7 @@ export class KaraokeGame {
   showBoard(rows: { name: string; score: number; me: boolean }[]): void {
     this.boardEl.innerHTML = `<table>${rows.map((r, i) => `<tr class="${r.me ? "me" : ""}"><td>${i + 1}.</td><td>${r.name}</td><td>${r.score}</td></tr>`).join("")}</table>`;
     this.el.classList.add("board");
-    this.helpEl.textContent = onTouch("Karaoke night leaderboard · Esc / E to close");
+    this.helpEl.textContent = onTouch("Leaderboard · Esc / E to close");
     this.closeAt = performance.now() / 1000 + 9;
   }
 

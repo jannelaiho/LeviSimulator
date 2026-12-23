@@ -59,7 +59,7 @@ export class PoliceGlue {
         s,
         car
           ? `A poliisi ${VEHICLE_SPECS[car.kind].enclosed ? "opens the door" : "grabs your arm"}: "KIINNI!" Drive off, or you're booked.`
-          : 'A poliisi grabs your arm: "KIINNI!" Wriggle free — sprint or shove — or you\'re booked.',
+          : 'A poliisi grabs your arm: "KIINNI!" Sprint or shove, or you\'re booked.',
         "bad",
       );
     };

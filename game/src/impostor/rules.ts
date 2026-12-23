@@ -35,21 +35,21 @@ export function layout(seed: number, sq: readonly [number, number], ok: (x: numb
 export const REAL_LINES = [
   '"Ho ho ho! Have you been good this year?" The beard holds. The boots shine.',
   '"Ho ho ho! Merry Christmas." A full, round laugh, and not a hand out of place.',
-  '"Ho ho ho!" He waves a mitten, and the belly waves a second later.',
+  '"Ho ho ho!" The belly waves a second after the mitten.',
   '"Ho ho! Joulupukki is busy, ask the elves." Black boots, straight beard.',
 ];
 export const FAKE_LINES = [
-  '"Ho... ho ho?" His voice cracks. His beard hangs loose at his chin, and instead of boots he wears white trainers.',
+  '"Ho... ho ho?" His beard hangs loose, and instead of boots he wears white trainers.',
   '"Ho ho ho!" The beard has slipped down under his chin. Under the red trousers, white trainers.',
 ];
 export const lineFor = (isFake: boolean, i: number): string => (isFake ? FAKE_LINES[i % FAKE_LINES.length] : REAL_LINES[i % REAL_LINES.length]);
 
 export const WRONG_LINES = [
-  "😳 That was the real Joulupukki. His beard is real and so are his boots. He is very polite about it, and very hurt.",
-  "😳 You accuse a man of fraud on the village square. He turns out to be a retired postman who was Santa in 1988.",
+  "😳 That was the real Joulupukki. He is very polite about it, and very hurt.",
+  "😳 Not him. He is a retired postman who was Santa in 1988.",
 ];
 export const wrongLine = (n: number): string => WRONG_LINES[n % WRONG_LINES.length];
-export const GIVE_UP_LINE = "The fake Santa grins, tips his hat and walks off with the crowd's wallets. Nobody believes you now.";
-export const caughtLine = (eur: number): string => `🎅 Gotcha! The beard comes off, and so do three wallets. The owners pay €${eur}.`;
+export const GIVE_UP_LINE = "The fake Santa walks off with the crowd's wallets. Nobody believes you now.";
+export const caughtLine = (eur: number): string => `🎅 The beard comes off, and so do three wallets. The owners pay €${eur}.`;
 
 export const caughtPay = (): number => CATCH_FEE + LOOT_FEE;

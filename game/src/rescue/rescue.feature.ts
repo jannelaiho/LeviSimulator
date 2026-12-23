@@ -17,6 +17,7 @@ import { RESCUE_QID } from "./proto";
 import { newStoodStill } from "../net/stoodStill";
 import { artMaterial } from "../art/hooks";
 import { hangsFrom } from "../tow/rope";
+import { onTilted, type Placed } from "../player/sledSeat";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -36,6 +37,8 @@ const LIE_YAW = Math.PI;
 const SLIDE_S = 1.2;
 const DRIVER_Z = 0.3;
 const PILLION_Z = 0.95;
+const UNDER: Placed = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+const SEAT = { x: 0, y: 0, z: 0 };
 
 const mats = {
   ski: artMaterial("things", new THREE.MeshLambertMaterial({ color: "#2f6f8f" })),
@@ -210,16 +213,24 @@ export class Rescue {
     this.group.visible = false;
 
     const drv = this.actor("rescue:driver", patrolLook, "local");
-    A.set(drv, f.x + sy * DRIVER_Z, gy, f.z + cy * DRIVER_Z, f.yaw, "ride");
-    const seatX = f.x + sy * PILLION_Z;
-    const seatZ = f.z + cy * PILLION_Z;
+    UNDER.x = f.x;
+    UNDER.y = gy;
+    UNDER.z = f.z;
+    UNDER.yaw = f.yaw;
+    UNDER.pitch = drv.pitch = sm.rotation.x;
+    onTilted(UNDER, 0, 0, DRIVER_Z, SEAT);
+    A.set(drv, SEAT.x, SEAT.y, SEAT.z, f.yaw, "ride");
+    onTilted(UNDER, 0, 0, PILLION_Z, SEAT);
+    const seatX = SEAT.x;
+    const seatZ = SEAT.z;
     const med = this.actor("rescue:medic", patrolLook, "local");
     const run = p.run;
     const kx = p.cx - run.dz * 0.8;
     const kz = p.cz + run.dx * 0.8;
     const t = f.tend;
     if (f.stage === "approach" || f.stage === "leave" || t > 6.9) {
-      A.set(med, seatX, gy, seatZ, f.yaw, "ride");
+      med.pitch = sm.rotation.x;
+      A.set(med, seatX, SEAT.y, seatZ, f.yaw, "ride");
     } else if (t < 1.4) {
       this.walk(med, seatX, seatZ, kx, kz, t / 1.4);
     } else if (t < 5.4) {

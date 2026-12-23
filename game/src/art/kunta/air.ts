@@ -277,15 +277,30 @@ export class Air {
     PLATE.uPlate.value.set(w, h);
   }
 
+  private look(scene: THREE.Scene): void {
+    this.from = scene;
+    this.wait = LOOK_AGAIN_S;
+    this.things.length = 0;
+    scene.traverse(this.note);
+  }
+
+  /** The plate has no lamps, and the number of lamps is part of every shader: those built for the game's own scene do not fit here. */
+  warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<unknown> {
+    this.look(scene);
+    const cast = this.stage.children;
+    cast.length = 0;
+    for (const o of this.things) cast.push(o);
+    try {
+      return renderer.compileAsync(this.stage, camera);
+    } finally {
+      cast.length = 0;
+    }
+  }
+
   /** Returns whether there was anything to draw. */
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, dt: number, reach: number, dark: number): boolean {
     this.wait -= dt;
-    if (scene !== this.from || this.wait <= 0) {
-      this.from = scene;
-      this.wait = LOOK_AGAIN_S;
-      this.things.length = 0;
-      scene.traverse(this.note);
-    }
+    if (scene !== this.from || this.wait <= 0) this.look(scene);
     const cast = this.stage.children;
     cast.length = 0;
     for (let i = 0; i < this.things.length; i++) if (shown(this.things[i])) cast.push(this.things[i]);

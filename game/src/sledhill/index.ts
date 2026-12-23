@@ -102,7 +102,7 @@ interface RemoteSled {
 }
 
 const PATROL = [
-  "SKI PATROL: 'Sledges on a piste? €20, and walk it back up.'",
+  "SKI PATROL: 'Sledges on a piste? €20.'",
   "SKI PATROL: 'This is a ski run, not a toboggan run. €20.'",
   "SKI PATROL: 'Hello. HELLO. That is a snow tube. On a red. €20.'",
 ];
@@ -114,12 +114,12 @@ const SKIER_MAD = [
   "Nearly took my legs out!",
 ];
 const BAIL_SPEED = 3;
-const BAIL = ["You bail out. The sled carries on without you.", "You roll off. Your sled goes on to have a better day than you.", "Abandon ship!"];
+const BAIL = ["The sled carries on without you.", "Your sled goes on to have a better day than you.", "Abandon ship!"];
 const SPILL_LINE: Record<string, string[]> = {
-  slide: ["Too much lean. Over you go, sled on top.", "The sled went sideways. So did you."],
+  slide: ["Too much lean.", "The sled went sideways. So did you."],
   landing: ["Big air, small landing. FLUMP.", "That kicker had other plans for your spine."],
-  hit: ["BONK. The fence wins.", "Straight into it. The sled stops. You don't."],
-  bank: ["Into the snow bank, face first. Soft, at least.", "The snow bank eats you whole."],
+  hit: ["BONK. The fence wins.", "The sled stops. You don't."],
+  bank: ["Face first. Soft, at least.", "The snow bank eats you whole."],
   person: ["Pile-up!", "Sled meets sled. Everyone loses."],
 };
 const NAMES = ["toboggan", "snow tube"] as const;
@@ -466,12 +466,7 @@ export class SledHill {
     try {
       if (!localStorage.getItem(HINT_KEY)) {
         localStorage.setItem(HINT_KEY, "1");
-        this.o.toast(
-          kind === TUBE
-            ? "Snow tube: E sit down · W push off · it steers itself · Space spin · E get up"
-            : "Toboggan: E sit down · W push off · A/D lean · S heels in · Space lie back · E get up",
-          "info",
-        );
+        this.o.toast(kind === TUBE ? "Snow tube: E sit down · W push off · Space spin" : "Toboggan: E sit down · W push off · A/D lean · S heels in", "info");
       }
     } catch {}
   }
@@ -578,7 +573,7 @@ export class SledHill {
     const p = s.player;
     if (r.behind != null) {
       this.ride = null;
-      if (p.speed > 3) crash(s, "You let go and roll off the back. Graceful.");
+      if (p.speed > 3) crash(s, "You roll off the back. Graceful.");
       else this.standUp(s, false);
       return;
     }
@@ -729,7 +724,7 @@ export class SledHill {
         vz = p.vz;
       this.ride = null;
       if (c?.mode === "crashed" || Math.hypot(vx, vz) > 3) {
-        crash(s, c?.mode === "crashed" ? "Your driver crashed. So did you." : "Your driver's gone. You roll off.");
+        crash(s, c?.mode === "crashed" ? "Your driver crashed. So did you." : "Your driver's gone.");
         p.vx = vx * 0.8;
         p.vz = vz * 0.8;
       } else this.standUp(s, false);
@@ -768,7 +763,7 @@ export class SledHill {
     rc.t = 0;
     if (this.ride) this.ride.hold = false;
     this.npc.go(rc.kid);
-    this.o.toast("False start! The kid goes anyway. Shameless.", "bad");
+    this.o.toast("False start!", "bad");
   }
 
   private startRace(s: SimState, lane: number): void {
@@ -776,7 +771,7 @@ export class SledHill {
     const c = this.npc.ctx;
     if (!c || !this.ride) return;
     const kid = this.npc.racer(other, c);
-    if (!kid) return void this.o.toast("No kids free to race right now.", "info");
+    if (!kid) return void this.o.toast("No kids free to race.", "info");
     this.race = { kid, lane, t: -3, go: false, mine: -1, theirs: -1, done: false, falseStart: false };
     this.ride.hold = true;
     this.ride.fromTop = true;
@@ -814,10 +809,9 @@ export class SledHill {
         them = rc.theirs >= 0 ? rc.theirs : Infinity;
       let res: string;
       if (me === Infinity && them === Infinity) res = "Nobody finished. A draw, of sorts.";
-      else if (me < them && !rc.falseStart)
-        res = `You win! ${me.toFixed(2)} s vs ${them === Infinity ? "a spill" : them.toFixed(2) + " s"}. ${rc.kid.name} demands a rematch.`;
+      else if (me < them && !rc.falseStart) res = `You win! ${me.toFixed(2)} s vs ${them === Infinity ? "a spill" : them.toFixed(2) + " s"}.`;
       else if (me < them) res = `First down, but you jumped the start. ${rc.kid.name} is telling everyone.`;
-      else res = `${rc.kid.name} wins: ${them.toFixed(2)} s vs ${me === Infinity ? "your spill" : me.toFixed(2) + " s"}. Beaten by a seven-year-old.`;
+      else res = `${rc.kid.name} wins: ${them.toFixed(2)} s vs ${me === Infinity ? "your spill" : me.toFixed(2) + " s"}.`;
       this.stats.raceResult = res;
       this.o.toast(res, me < them && !rc.falseStart ? "good" : "info");
       if (rc.kid.race) rc.kid.race = null;
@@ -1027,8 +1021,8 @@ export class SledHill {
         sl.vx * 0.55,
         sl.vz * 0.55,
         rider
-          ? pick(["Sledded. Right in the shins.", "A kid on a toboggan takes your legs out. Strike!", "Run over by a snow tube. It didn't even slow down."])
-          : "A runaway sled takes your legs out. Nobody's on it. Nobody's sorry.",
+          ? pick(["Sledded. Right in the shins.", "A kid on a toboggan takes your legs out. Strike!", "The snow tube didn't even slow down."])
+          : "A runaway sled takes your legs out. Nobody's on it.",
       );
       sl.vx *= 0.5;
       sl.vz *= 0.5;
@@ -1067,7 +1061,7 @@ export class SledHill {
     if (this.pisteT > 4 && this.time - this.patrolWarned > 240) {
       this.patrolWarned = this.time;
       this.stats.warns++;
-      this.o.toast("A ski patrol whistle: sledges belong on the sled hill. Next time it's a fine.", "bad");
+      this.o.toast("Ski patrol: sledges belong on the sled hill. Next time it's a fine.", "bad");
       this.pisteT = 4.01;
     } else if (this.pisteT > 22 && s.cooldown.patrol <= 0) {
       this.pisteT = 0;

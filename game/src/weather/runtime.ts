@@ -181,8 +181,8 @@ function announce(s: SimState, live: LiveWx, kind: WxKind | "powder" | null, now
       s.events.push({
         text:
           step === "10"
-            ? "📢 Lift announcement: upper lifts closing in 10 minutes, blizzard incoming. Riders on the lifts will be brought up."
-            : "📢 Blizzard warning: upper lifts close in 30 minutes. The lower lifts keep running for now.",
+            ? "📢 Blizzard: upper lifts close in 10 minutes. Riders will be brought up."
+            : "📢 Blizzard: upper lifts close in 30 minutes. Lower lifts keep running.",
         kind: "info",
       });
     }
@@ -193,10 +193,10 @@ function announce(s: SimState, live: LiveWx, kind: WxKind | "powder" | null, now
       toastKey = key;
       const t =
         kind === "blizzard"
-          ? "🌨️ BLIZZARD. Upper lifts closed, the wind is horizontal and so is the snow. Bars are filling up."
+          ? "🌨️ BLIZZARD. Upper lifts closed. Bars are filling up."
           : kind === "cold"
-            ? "🥶 Cold snap: −30 °C. Your nostrils freeze shut on the first breath. Crystal clear: aurora tonight."
-            : "☀️ Bluebird day! Not a cloud, the sun skims the fells. Everyone is out. Sunscreen is a joke until it isn't.";
+            ? "🥶 Cold snap. Your nostrils freeze shut. Crystal clear: aurora tonight."
+            : "☀️ Bluebird day! Sunscreen is a joke until it isn't.";
       s.events.push({ text: t, kind: kind === "blizzard" ? "bad" : "good" });
     }
   }
@@ -319,9 +319,9 @@ function info(l: LiftData): LiftInfo {
 
 export function liftClosedReason(l: LiftData): string | null {
   const i = info(l);
-  if (wx.upperClosed && i.upper) return `${l.name} is closed: blizzard on the upper fell (wind over 20 m/s at the top). The lower lifts are running.`;
+  if (wx.upperClosed && i.upper) return `${l.name} is closed: blizzard on the upper fell. The lower lifts are running.`;
   if (wx.season.id === "early" && wx.season.snowCover < 0.6 && !i.early)
-    return `${l.name} isn't open yet: early season, not enough snow. The gondola and the main lifts are running.`;
+    return `${l.name} isn't open yet: not enough snow. The gondola and the main lifts are running.`;
   return null;
 }
 export function liftGateNote(l: LiftData): string {
@@ -350,9 +350,9 @@ export function npcLiftClosedAt(x: number, z: number): boolean {
 }
 
 export function tourWeatherBlock(id: string): string | null {
-  if (id === "aurora" && lightNight(wx.season.sun)) return "No aurora hunt now: the nights are too light. Aila is asleep, with the curtains taped shut.";
-  if (wx.kind === "blizzard" && wx.k > 0.2) return "Cancelled: blizzard. The dogs refuse and the guide agrees with the dogs. Come back when it has blown over.";
-  if (wx.phase === "warning" && wx.ev?.kind === "blizzard") return "Not now: a blizzard is coming in. The guides are tying everything down.";
+  if (id === "aurora" && lightNight(wx.season.sun)) return "No aurora hunt now: the nights are too light.";
+  if (wx.kind === "blizzard" && wx.k > 0.2) return "Cancelled: blizzard. Come back when it has blown over.";
+  if (wx.phase === "warning" && wx.ev?.kind === "blizzard") return "Not now: a blizzard is coming in.";
   return null;
 }
 
@@ -380,10 +380,10 @@ export function wxPanelLines(): string[] {
   out.push(`🌡️ Now ${fmtTemp(wx.tempC)} · Today: ${wx.today}`);
   out.push(`Tomorrow: ${wx.tomorrow}`);
   if (wx.season.id !== "kaamos" || wx.season.offSeason) out.push(`📅 ${wx.season.name}`);
-  if (wx.season.id === "nye") out.push("🎆 Every midnight: New Year countdown on the square, fireworks over the front slope (rockets at Raketti-Rasse)");
+  if (wx.season.id === "nye") out.push("🎆 Every midnight: New Year countdown on the square, rockets at Raketti-Rasse");
   else if (wx.season.christmasEve) out.push(`🕯️ Christmas peace from noon, the market shuts at ${EVE_SHUT_H}`);
-  else if (wx.season.xmas >= 0.75) out.push("🎄 Christmas market on the square 10–21, tonttu elves with gifts");
-  if (wx.season.soupDay) out.push(`🥣 Thursday: pea soup and pancake at the lunch places${wx.season.christmasEve ? ` until ${EVE_SHUT_H}` : ""}`);
+  else if (wx.season.xmas >= 0.75) out.push("🎄 Christmas market 10–21, tonttu elves with gifts");
+  if (wx.season.soupDay) out.push(`🥣 Thursday: pea soup at the lunch places${wx.season.christmasEve ? ` until ${EVE_SHUT_H}` : ""}`);
   return out;
 }
 

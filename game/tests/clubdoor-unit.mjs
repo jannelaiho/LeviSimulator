@@ -41,7 +41,7 @@ const arrive = (concept, intox) => {
 
 for (const [concept, door] of Object.entries(CLUB_DOOR)) {
   const drunk = arrive(concept, BLACKOUT_AT - 1);
-  ok(!drunk.inside && drunk.said.includes("turned away"), `the ${concept} club turns away a player who is about to pass out`);
+  ok(!drunk.inside && drunk.said.startsWith("Bouncer at"), `the ${concept} club turns away a player who is about to pass out`);
   ok(arrive(concept, door.maxIntox).inside, `and lets in one at ${door.maxIntox}`);
 }
 ok(

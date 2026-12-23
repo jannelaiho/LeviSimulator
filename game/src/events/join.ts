@@ -91,7 +91,7 @@ export class EventJoin {
         const h = this.torchH(s);
         if (!h || torchS(this.o.rules.P, h, s.time) > 60) return null;
         const [x, z] = this.top();
-        return Math.hypot(s.player.x - x, s.player.z - z) < 30 ? "Take a torch (join the descent)" : null;
+        return Math.hypot(s.player.x - x, s.player.z - z) < 30 ? "Take a torch" : null;
       },
       run: (s) => {
         const h = this.torchH(s);
@@ -100,8 +100,8 @@ export class EventJoin {
         this.stats.torches++;
         this.o.toast(
           s.player.mode === "ski"
-            ? 'An instructor lights your torch. "Stay in the line. Don\'t set anyone on fire."'
-            : 'An instructor lights your torch. "Skis on, stay in the line, don\'t set anyone on fire."',
+            ? 'An instructor lights your torch. "Don\'t set anyone on fire."'
+            : 'An instructor lights your torch. "Skis on, and don\'t set anyone on fire."',
           "good",
         );
       },
@@ -124,13 +124,7 @@ export class EventJoin {
         this.sparkUntil = this.time + 60;
         this.stats.sparklers++;
         s.stats.fun += 3;
-        this.o.toast(
-          pick([
-            "A kid hands you a sparkler from a box of fifty. You write your name in the air. Badly.",
-            "Sparkler lit. You are seven years old again, but with glögi.",
-          ]),
-          "good",
-        );
+        this.o.toast(pick(["You write your name in the air. Badly.", "You are seven years old again, but with glögi."]), "good");
       },
     });
     registerAction({
@@ -146,7 +140,7 @@ export class EventJoin {
         const p = s.player;
         this.lie = { t: 0, x: p.x, z: p.z, yaw: p.yaw, fun: 0, best: 0, shot: this.o.lastShot(), said: false };
         this.stats.lies++;
-        this.o.toast("You lie down in the snow, arms out. The sky is doing something nobody can describe. (Phone camera: take a photo. Move: get up.)", "good");
+        this.o.toast("The sky is doing something nobody can describe. (Phone camera: take a photo.)", "good");
       },
     });
     registerAction({
@@ -189,9 +183,9 @@ export class EventJoin {
       this.stats.onBeat++;
       this.clap.streak++;
       if (this.clap.streak % 4 === 0) s.stats.fun += 1;
-      if (this.clap.streak === 12) this.o.toast("The drummer points his stick at you. You are the rhythm section now.", "good");
+      if (this.clap.streak === 12) this.o.toast("You are the rhythm section now.", "good");
     } else {
-      if (this.clap.streak >= 6) this.o.toast("You clap on the off-beat. A Finnish man nearby nods: that is jazz.", "info");
+      if (this.clap.streak >= 6) this.o.toast("Off the beat. A Finnish man nearby nods: that is jazz.", "info");
       this.clap.streak = 0;
     }
     this.clap.best = Math.max(this.clap.best, this.clap.streak);
@@ -199,7 +193,7 @@ export class EventJoin {
 
   private getUp(): void {
     if (!this.lie) return;
-    if (this.lie.t > 30) this.o.toast("You get up. Your back is now exactly the temperature of Lapland.", "info");
+    if (this.lie.t > 30) this.o.toast("Your back is now exactly the temperature of Lapland.", "info");
     this.lie = null;
   }
 
@@ -226,7 +220,7 @@ export class EventJoin {
       } else if (p.mode === "crashed") {
         T.lit = false;
         this.stats.torchOut++;
-        this.o.toast("Your torch hits the snow with a hiss and goes out. The line skis on without you.", "bad");
+        this.o.toast("Your torch goes out. The line skis on without you.", "bad");
       } else if (s.time >= h.start) {
         const P = this.o.rules.P.torch;
         const lead = torchS(this.o.rules.P, h, s.time);
@@ -247,7 +241,7 @@ export class EventJoin {
     if (L) {
       const moved = Math.hypot(p.x - L.x, p.z - L.z) > 1;
       if (moved || p.mode !== "walk" || s.interior || s.blackout || this.bus.ride || (!this.auroraOn(s) && L.t > 5)) {
-        if (!this.auroraOn(s) && p.mode === "walk") this.o.toast("The sky goes back to plain dark. You get up, slowly, like a pensioner.", "info");
+        if (!this.auroraOn(s) && p.mode === "walk") this.o.toast("The sky goes back to plain dark.", "info");
         this.lie = null;
       } else {
         L.t += dt;
@@ -262,17 +256,15 @@ export class EventJoin {
         }
         if (L.t > 40 && !L.said) {
           L.said = true;
-          this.o.toast("Snow is getting into places snow should not be. Worth it.", "info");
+          this.o.toast("Snow is getting into places snow should not be.", "info");
         }
         this.judgePhoto(s, L);
       }
     }
     const st = this.o.rules.active(s.time, "storm");
     if (st) {
-      if (p.bench?.key.startsWith("bus:") && this.once(st.id + ":shelter"))
-        this.o.toast("You sit out the whiteout in the bus shelter. The glass hums. A timetable flaps past at head height.", "info");
-      if (this.bus.ride && this.once(st.id + ":bus"))
-        this.o.toast("The ski bus crawls through the whiteout. The driver steers by memory and quiet swearing. It's warm in here, at least.", "info");
+      if (p.bench?.key.startsWith("bus:") && this.once(st.id + ":shelter")) this.o.toast("A timetable flaps past at head height.", "info");
+      if (this.bus.ride && this.once(st.id + ":bus")) this.o.toast("The driver steers by memory and quiet swearing.", "info");
     }
   }
 
@@ -300,10 +292,10 @@ export class EventJoin {
     }
     this.o.toast(
       score >= 70
-        ? `Aurora photo: ${score}/100. Lying-down angle. Unbeatable.`
+        ? `Aurora photo: ${score}/100. Unbeatable.`
         : score >= 30
-          ? `Aurora photo: ${score}/100. Green-ish. Your mum will love it.`
-          : `Aurora photo: ${score}/100. Mostly your own nose. North is that way.`,
+          ? `Aurora photo: ${score}/100. Your mum will love it.`
+          : `Aurora photo: ${score}/100. Mostly your own nose. Look north.`,
       score >= 30 ? "good" : "info",
     );
   }
@@ -317,10 +309,10 @@ export class EventJoin {
     s.stats.fun += Math.round(pct / 10);
     this.o.toast(
       pct >= 80
-        ? `Torch in hand, ${pct}% in formation. The instructors adopt you. A hot glögi warms your mittens.`
+        ? `${pct}% in formation. The instructors adopt you.`
         : pct >= 40
-          ? `${pct}% in formation. A wobbly ribbon of fire, but yours. Hot glögi at the bottom.`
-          : `${pct}% in formation. You were less "ribbon of light" and more "loose spark". Have a glögi anyway.`,
+          ? `${pct}% in formation. A wobbly ribbon of fire, but yours.`
+          : `${pct}% in formation. Less "ribbon of light" and more "loose spark".`,
       "good",
     );
     void h;

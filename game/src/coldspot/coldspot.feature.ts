@@ -70,7 +70,7 @@ function say(st: ColdSt, text: string): void {
 
 function weekLine(week: Week): string {
   if (week === undefined) return "";
-  return week ? `Coldest this week: ${degrees(week.c)}, ${week.nick}. ` : "Nobody has written anything down this week. ";
+  return week ? `Coldest this week: ${degrees(week.c)}, ${week.nick}. ` : "Nothing written down this week. ";
 }
 
 function atPost(st: ColdSt, s: SimState): boolean {
@@ -90,13 +90,13 @@ function usePost(st: ColdSt, s: SimState): void {
     st.look = null;
     return say(st, "Back on its nail.");
   }
-  if (doneTonight(s)) return say(st, `${weekLine(st.week)}You have had your one reading tonight.`);
+  if (doneTonight(s)) return say(st, `${weekLine(st.week)}One reading a night.`);
   if (!coldNight()) return say(st, weekLine(st.week) + outlook(wx.now, wx.season.id));
   st.ctx.push({ type: "cold", cmd: { a: "take" } });
   st.shownC = wx.hereC;
   st.lastStop = null;
   audio.play("clack", { x: st.at.x, y: s.player.y + 1.4, z: st.at.z }, { gain: 0.3 });
-  say(st, `One reading a night. Cold air runs downhill and lies in the low, open places. Stop there and look${TOUCH ? "" : " (<b>Q</b>)"}.`);
+  say(st, `One reading a night. Cold air lies in the low, open places. Stop there and look${TOUCH ? "" : " (<b>Q</b>)"}.`);
 }
 
 function mayLook(s: SimState): boolean {
@@ -127,17 +127,17 @@ function useLook(st: ColdSt, s: SimState): void {
   if (!st.settled) return;
   if (!goodReading(st)) return stopLooking(st);
   const { link } = st.ctx.get("scores");
-  if (link.uploads && !link.online()) return say(st, "No connection to the village. Keep the thermometer and write it down in a moment.");
+  if (link.uploads && !link.online()) return say(st, "No connection. Keep the thermometer and try again in a moment.");
   const c = tenth(st.shownC);
   const night = nightOf(wx.now);
   st.look = null;
-  if (doneTonight(s)) return say(st, "You have had your one reading tonight.");
+  if (doneTonight(s)) return say(st, "One reading a night.");
   st.ctx.push({ type: "cold", cmd: { a: "write", night, tempC: c } });
   const where = whereFrom(x, z, st.ctx.world.stats.square);
   reportScore(BOARD, c, where);
   audio.play("cheer", null, { bus: "ui", gain: 0.2 });
   const milder = tenth(wx.tempC - c);
-  say(st, `Written down: ${degrees(c)}, ${where}.${milder >= 1 ? ` In the village it is ${milder.toFixed(1)} milder, and they complain there too.` : ""}`);
+  say(st, `Written down: ${degrees(c)}, ${where}.${milder >= 1 ? ` The village is ${milder.toFixed(1)} milder.` : ""}`);
   st.askAt = Date.now() + AFTER_WRITE_MS;
 }
 
@@ -153,7 +153,7 @@ function lookText(st: ColdSt): string {
   st.textC = c;
   if (!st.settled) return (st.text = `${degrees(c)}, still moving`);
   const than = comparedTo(st.lastStop, c);
-  const write = goodReading(st) ? "Write it down, or walk on" : coldNight() ? "Too mild to write down" : "The air is mixing. Wait for a still, clear sky";
+  const write = goodReading(st) ? "Write it down, or walk on" : coldNight() ? "Too mild to write down" : "Wait for a still, clear sky";
   return (st.text = `${degrees(c)}${than ? `, ${than}` : ""} · ${write}`);
 }
 

@@ -40,7 +40,7 @@ export class QuestTracker {
     }
     this.el = document.createElement("div");
     this.el.className = "qt";
-    this.el.title = "Click to cycle quests";
+    this.el.title = "Next quest";
     this.el.addEventListener("click", (e) => {
       e.stopPropagation();
       if ((e.target as HTMLElement).closest(".qt-x")) this.onQuit?.();

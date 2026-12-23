@@ -45,6 +45,7 @@ import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { RIDE_SEATS, seatOffset } from "../sim/vehicle";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "../player/ridePose";
+import { isSled, leanWith, sledSeat } from "../player/sledSeat";
 import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
 import { benchPose, cabinRidePose } from "../player/sit";
@@ -61,6 +62,8 @@ export interface CarPose {
   y: number;
   z: number;
   yaw: number;
+  pitch?: number;
+  roll?: number;
   speed: number;
   kind: VehicleKind;
   seatZ?: readonly [number, number];
@@ -80,6 +83,8 @@ export function carSeat(c: CarPose, seat: number, out: { x: number; y: number; z
 }
 export interface RemoteCarView {
   y: number;
+  pitch: number;
+  roll: number;
   seatY?: number;
   seatZ?: readonly [number, number];
 }
@@ -102,7 +107,7 @@ export const remoteCarModel: {
 } = { fn: null, drop: null };
 const readsCold = (flags: number): boolean => emoteFromBits(flags) === COLD_EMOTE;
 const CAR_DETAIL_M = 150;
-export const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
+export const CAR_LIFT = 0.25;
 
 export const remoteCarLook: {
   fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null;
@@ -499,6 +504,15 @@ export class RemotePlayer {
   aimUntil = 0;
   aimPitch = 0;
   aimYaw = 0;
+  private aimSeen = false;
+  private shotAimed = false;
+  /** a shot is heard at once, my own drawing of the player runs late: whether they aimed is read from the newest state, not the drawn one */
+  shotHeard(yaw: number, pitch: number): void {
+    this.aimUntil = performance.now() / 1000 + 1.6;
+    this.aimYaw = yaw;
+    this.aimPitch = pitch;
+    this.shotAimed = weaponFromBits(this.samples.at(-1)?.flags ?? 0).aiming;
+  }
   private throwT0 = -1;
   private throwSeen = false;
   get drawnPose(): Pose {
@@ -679,14 +693,20 @@ export class RemotePlayer {
     return now - this.delay;
   }
 
+  private host: CarPose | null = null;
   private seatInHost(s: Sample | null, carOf?: (id: number) => CarPose | null): VehicleKind | null {
+    this.host = null;
     if (!s || s.mode !== "ride") return null;
     const c = carOf?.(rideDriver(s.vcol));
     if (!c) return null;
-    carSeat(c, rideSeat(s.vcol), SEAT);
-    s.x = SEAT.x;
-    s.z = SEAT.z;
-    s.y = c.y + SEAT.y;
+    this.host = c;
+    if (isSled(c.kind)) sledSeat(c, rideSeat(s.vcol), s);
+    else {
+      carSeat(c, rideSeat(s.vcol), SEAT);
+      s.x = SEAT.x;
+      s.z = SEAT.z;
+      s.y = c.y + SEAT.y;
+    }
     s.yaw = c.yaw;
     s.speed = Math.abs(c.speed);
     return c.kind;
@@ -872,7 +892,6 @@ export class RemotePlayer {
       fr.rate = 14;
     } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
       kickSledPose(tp, s.speed, time, this.look.scale, this.look.bulk);
-      tp.rootY = -0.3;
       fr.rate = 10;
     } else if (mode === "ride" && rideKind === "snowmobile") {
       sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
@@ -904,11 +923,14 @@ export class RemotePlayer {
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
       if (isGun(wb.id)) {
-        const aiming = performance.now() / 1000 < this.aimUntil;
-        gunPose(tp, wb.id, aiming ? 1 : 0, this.aimPitch);
+        if (this.shotAimed && this.aimSeen && !wb.aiming) this.aimUntil = 0;
+        this.aimSeen = wb.aiming;
+        const shooting = performance.now() / 1000 < this.aimUntil;
+        const aiming = shooting || wb.aiming;
+        gunPose(tp, wb.id, aiming ? 1 : 0, shooting ? this.aimPitch : 0);
         if (aiming) {
           const bodyYaw = s.yaw + (flags & F.board && mode === "ski" && !butt ? BOARD_STANCE_YAW : 0);
-          tp.torsoYaw += lerpAngle(bodyYaw, this.aimYaw, 1) - bodyYaw;
+          tp.torsoYaw += lerpAngle(bodyYaw, wb.aiming ? s.yaw : this.aimYaw, 1) - bodyYaw;
         }
       }
     }
@@ -1135,16 +1157,27 @@ export class RemotePlayer {
         y: cyy,
         z: s.z,
         yaw: s.yaw,
+        pitch: det?.pitch,
+        roll: det?.roll,
         speed: s.speed,
         kind,
         seatZ: det?.seatZ,
       };
-      carSeat(this.car, 0, SEAT);
+      if (isSled(kind)) {
+        sledSeat(this.car, 0, SEAT);
+        cy = SEAT.y;
+        leanWith(this.car, this.pose);
+      } else {
+        carSeat(this.car, 0, SEAT);
+        cy = cyy + CAR_LIFT + SEAT.y;
+      }
       bx = SEAT.x;
       bz = SEAT.z;
-      cy = cyy + seatLift(kind) + SEAT.y;
-    } else if (mode === "drive") cy = y + 0.25;
-    else if (mode === "ride") cy = y + seatLift(rideKind ?? "car");
+    } else if (mode === "drive") cy = y + CAR_LIFT;
+    else if (mode === "ride") {
+      if (this.host && isSled(rideKind)) leanWith(this.host, this.pose);
+      else cy = y + CAR_LIFT;
+    }
 
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
     const onSnow =

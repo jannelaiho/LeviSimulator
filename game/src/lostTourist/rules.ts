@@ -33,8 +33,8 @@ export const tip = (secs: number, metres: number): number => {
 };
 
 export const LINES = {
-  start: '"I am lost! My hotel is somewhere that way." Walk them there. They will stay close behind you.',
-  win: (eur: number) => `The tourist hugs the doorframe. "Home! Finally!" The doorman hands over €${eur} and a tiny cinnamon bun.`,
-  lost: "You look back. The tourist has wandered into a snowbank and is asking it for directions.",
-  ask: ['"Excuse me? Hotel? It was big. And there was snow."', '"Do you know where the hotel is? It has a door."'],
+  start: '"I am lost! My hotel is somewhere that way." Walk them there.',
+  win: (eur: number) => `The tourist hugs the doorframe. The doorman hands over €${eur} and a tiny cinnamon bun.`,
+  lost: "You lost the tourist. They are asking a snowbank for directions.",
+  ask: ['"Hotel? It was big. And there was snow."', '"Do you know where the hotel is? It has a door."'],
 } as const;

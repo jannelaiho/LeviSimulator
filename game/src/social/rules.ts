@@ -82,43 +82,34 @@ export function rapportAfter(r: number, what: "talk" | "drink" | "cig" | "drinkT
 }
 
 export const ACCEPT: Record<InviteKind, string[]> = {
-  drink: [
-    "One drink. Okay, two. Lead the way!",
-    "You're buying? Then I'm coming.",
-    "Kippis to new friends! Where to?",
-    "Why not. My group went to bed at nine.",
-  ],
+  drink: ["One drink. Okay, two. Lead the way!", "You're buying? Then I'm coming.", "Kippis to new friends! Where to?", "My group went to bed at nine."],
   slopes: ["Sure! I'll try to keep up. I won't.", "Let's go. If I fall, you saw nothing.", "Okay! Which way is up again?"],
-  sauna: ["Sauna? Now you're talking Finnish.", "Yes. Löyly fixes everything.", "I'll bring the beer. You bring the courage."],
+  sauna: ["Sauna? Now you're talking Finnish.", "Yes. Löyly fixes everything.", "I'll bring the beer."],
 };
 export const REFUSE: Record<InviteKind, string[]> = {
   drink: [
     "Thanks, but I'm pacing myself. Since 2019.",
-    "No, my partner is waiting at the hotel. Angrily.",
+    "My partner is waiting at the hotel. Angrily.",
     "Maybe later. Probably not.",
-    "I don't know you. That's very Finnish of me, I know.",
+    "I don't know you. Very Finnish of me, I know.",
   ],
-  slopes: ["No thanks. My legs filed a complaint this morning.", "Maybe tomorrow. Tomorrow-me is very sporty.", "Ski? I came here for the buffet."],
-  sauna: [
-    "With a stranger? Okay, I'm not Finnish enough yet.",
-    "I already did sauna today. Twice. I'm soup.",
-    "No thanks, I'm still recovering from the last one.",
-  ],
+  slopes: ["My legs filed a complaint this morning.", "Maybe tomorrow. Tomorrow-me is very sporty.", "Ski? I came here for the buffet."],
+  sauna: ["With a stranger? I'm not Finnish enough yet.", "Sauna? Twice today. I'm soup.", "No thanks, I'm still recovering from the last one."],
 };
 export const ON_DUTY_NO: Record<string, string> = {
-  police: "\"Kiitos, but I'm on duty. And you know I'm on duty. We both know.\"",
+  police: '"Kiitos, but I\'m on duty. We both know."',
   bouncer: '"I\'m working. Also: no."',
-  bartender: '"I\'m literally at a bar. Working. But nice try."',
+  bartender: '"I\'m literally at a bar. Working."',
   liftop: "\"Can't. Someone has to say 'next chair, please' all day.\"",
 };
 export const WITH_FRIENDS = ["Can't, I'm with my lot.", "My friends would kill me. Another time!", "We're on our way somewhere. Moi moi!"];
-export const CROWDED = "You already have a whole entourage. Nobody likes a fourth wheel.";
+export const CROWDED = "Nobody likes a fourth wheel.";
 export const EXCUSES = [
-  "Oh, look at the time. My sauna is getting cold. Moi moi!",
-  "I have to go, my group is texting me in capitals.",
-  "This was fun! I need to go and lie down in the snow now.",
-  "Okay, I'm going to find my hotel. It's one of these.",
-  "Kiitos, friend! My reindeer-watching tour starts. Somewhere.",
+  "My sauna is getting cold. Moi moi!",
+  "My group is texting me in capitals.",
+  "I need to go and lie down in the snow now.",
+  "I'm going to find my hotel. It's one of these.",
+  "My reindeer-watching tour starts. Somewhere.",
 ];
 export const CONGA = ["CONGA! Obviously.", "Wait for me! Da-da-da-da-da-HEY!"];
 export const CHEER = ["Woo! You're amazing!", "ENCORE!", "That's my friend up there!", "Louder! Louder!"];
@@ -130,11 +121,11 @@ export const KIPPIS = [
   "One more and I'm telling you my life story.",
   "This is the best holiday friendship I've had today.",
 ];
-export const LEAD_START = ["Come, I'll show you. It's just over here.", "Follow me! I know a shortcut. Probably."];
-export const LEAD_DONE = ["Here we are. Have fun!", "Voilà. Tell them I sent you. They won't care.", "There you go. I'll leave you to it."];
+export const LEAD_START = ["Come, I'll show you.", "Follow me! I know a shortcut. Probably."];
+export const LEAD_DONE = ["Here we are. Have fun!", "Tell them I sent you. They won't care.", "There you go."];
 
 export const GIVE_DRINK = {
-  police: '"Kiitos, but no. Not on duty. Not in front of the van."',
+  police: '"Not on duty. Not in front of the van."',
   staff: "\"Not while I'm working. But that's kind.\"",
   ok: [
     "Oh! For me? You're a saint.",
@@ -145,12 +136,8 @@ export const GIVE_DRINK = {
 };
 export const GIVE_CIG = {
   police: '"No thank you. And smoke over there, not here."',
-  quit: ["I quit. This is my third time this winter. Kiitos though.", "No thanks, I only smoke when I'm sad. I'm on holiday!"],
-  ok: [
-    "Ah, kiitos. I left mine in the other jacket.",
-    "You're a lifesaver. Got a light? …Never mind, I have one.",
-    "Thanks! I owe you one. I won't pay it back.",
-  ],
+  quit: ["I quit. Third time this winter.", "I only smoke when I'm sad. I'm on holiday!"],
+  ok: ["Ah, kiitos. I left mine in the other jacket.", "Got a light? …Never mind, I have one.", "I owe you one. I won't pay it back."],
 };
 
 const FROM = [
@@ -183,30 +170,30 @@ export function smallTalk(c: TalkCtx): string | null {
     const t = c.tempC;
     opts.push(() =>
       t <= -25
-        ? `${t} degrees. My eyelashes are frozen together. Is this normal? Don't answer.`
+        ? `${t} degrees. My eyelashes are frozen together.`
         : t <= -15
           ? `${t} °C. The locals call this "fresh".`
           : t <= -5
-            ? `Only ${t}. Practically a heatwave. Unbutton something.`
-            : `${t} degrees. Slushy. The snow is crying.`,
+            ? `Only ${t}. Practically a heatwave.`
+            : `${t} degrees. The snow is crying.`,
     );
   }
-  if (c.wxName) opts.push(() => `${c.wxName}, they said on the radio. I'm staying near the bars, just in case.`);
+  if (c.wxName) opts.push(() => `${c.wxName}. I'm staying near the bars, just in case.`);
   opts.push(() =>
     h < 5
-      ? "It's the middle of the night. Why are we both outside?"
+      ? "Why are we both outside?"
       : h < 10
         ? "Morning! Too early for anything except coffee and regret."
         : h < 15
-          ? "Lunch first, then the slopes. Or the other way. Or a nap."
+          ? "Lunch first, then the slopes. Or a nap."
           : h < 19
-            ? "Après-ski time. The most honest hours of the day."
-            : "The night is young. I am not. Let's go anyway.",
+            ? "The most honest hours of the day."
+            : "The night is young. I am not.",
   );
   if (c.role !== "local" && c.role !== "instructor" && c.role !== "patrol" && c.role !== "bouncer" && c.role !== "bartender" && c.role !== "liftop")
-    opts.push(() => `I'm from ${pickAt(FROM, c.roll2)}. First time this far north. The sun is shy here.`);
-  else opts.push(() => "Born in Kittilä. Lived here all my life. Seen a lot of tourists. You're one of the better ones.");
-  if (c.next) opts.push(() => `Are you going? ${c.next}. Everyone's talking about it. Well, two people.`);
+    opts.push(() => `I'm from ${pickAt(FROM, c.roll2)}. The sun is shy here.`);
+  else opts.push(() => "Seen a lot of tourists. You're one of the better ones.");
+  if (c.next) opts.push(() => `Are you going? ${c.next}. Two people are talking about it.`);
   return pickAt(opts, c.roll)();
 }
 
@@ -222,17 +209,11 @@ export function direction(x: number, z: number, tx: number, tz: number): { text:
   return { text: m, d };
 }
 export function wayLine(name: string, dir: { text: string; d: number }, role: string, r: number): string {
-  if (dir.d < 60) return `${name}? It's right there. Behind you. No, the other behind.`;
+  if (dir.d < 60) return `${name}? Behind you. No, the other behind.`;
   if (role === "local" || role === "police")
-    return pickAt(
-      [
-        `${name}: ${dir.text}. Follow the street, you can't miss it. People miss it.`,
-        `${name}? ${dir.text}. Past the reindeer statue. There is no statue. Just walk.`,
-      ],
-      r,
-    );
-  if (role === "drunk") return `${name}! I love ${name}. It's… ${dir.text}? Or I was there yesterday. Same thing.`;
-  return pickAt([`I think ${name} is ${dir.text}. I think. My phone froze to death.`, `${name}? ${dir.text}, I'm fairly sure. Fairly.`], r);
+    return pickAt([`${name}: ${dir.text}. You can't miss it. People miss it.`, `${name}? ${dir.text}. Past the statue. There is no statue.`], r);
+  if (role === "drunk") return `${name}! I love ${name}. It's… ${dir.text}? Or I was there yesterday.`;
+  return pickAt([`I think ${name} is ${dir.text}. My phone froze to death.`, `${name}? ${dir.text}, I'm fairly sure. Fairly.`], r);
 }
 export function leadChance(role: string, d: number): number {
   if (d > 220 || d < 40 || NEVER.has(role)) return 0;

@@ -126,51 +126,42 @@ let BOUNCER_LOOK: Look | null = null;
 
 const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   toilet: [
-    "You use the toilet. There is a framed photo of a reindeer watching you. You feel judged.",
+    "A framed photo of a reindeer is watching you. You feel judged.",
     "The toilet roll is sandpaper-grade. Character-building, a Finn would say.",
-    'You knock. A voice: "Five more minutes!" It has been five more minutes since 23:10.',
-    "You flush. The whole building hears it. A polite Finnish silence follows.",
+    '"Five more minutes!" It has been five more minutes since 23:10.',
+    "You flush. The whole building hears it.",
   ],
-  window: [
-    "Snow, the fell and, if you lean out far enough, the sky. Worth every euro of the minibar.",
-    "You press your forehead against the cold glass. Somewhere out there, your skis are judging you.",
-  ],
-  dryer: [
-    "Your boots are on the dryer. They smell like a reindeer's armpit, but a WARM reindeer's armpit.",
-    "The boot dryer hums. Tomorrow your feet will be toasty for the first eleven seconds.",
-  ],
+  window: ["Snow, the fell and, if you lean out far enough, the sky.", "Somewhere out there, your skis are judging you."],
+  dryer: ["Your boots smell like a reindeer's armpit, but a WARM reindeer's armpit.", "Tomorrow your feet will be toasty for the first eleven seconds."],
   vip: [
     'Bouncer: "VIP only. You are a VIP: a Very Intoxicated Person. Still no."',
-    'Bouncer: "Name?" You say your name. "Not on the list." There is no list. You checked.',
+    'Bouncer: "Name?" You say your name. "Not on the list." There is no list.',
     "The VIPs are three retired dentists from Espoo sharing one bottle of cava.",
   ],
   rack: ["You pick up a ski. It's 190 cm. You are not.", 'A ski with a sticker: "PROPERTY OF THE RENTAL. DO NOT LICK IN THE COLD."'],
-  boots: ["Every boot on the wall is either size 38 or 47. There is no in-between.", "You smell a boot. Never smell a rental boot."],
+  boots: ["Every boot on the wall is either size 38 or 47. There is no in-between.", "Never smell a rental boot."],
   salmiakki: [
-    "You try salmiakki. Your face folds in on itself like a deck chair. A Finn nods with pride.",
-    "Salty liquorice: the taste of Finnish resilience. You'll be tasting it until Tuesday.",
+    "Your face folds in on itself like a deck chair. A Finn nods with pride.",
+    "Salty liquorice. You'll be tasting it until Tuesday.",
     '"Tulipippuri" extra strong. Your tongue files for divorce.',
   ],
-  shelf: ["You browse. Rye bread, sausage, more rye bread. A fine selection of rye bread.", "Hand warmers: €9. Your hands cost less than that."],
+  shelf: ["Rye bread, sausage, more rye bread.", "Hand warmers: €9. Your hands cost less than that."],
   tv: [
-    "Slalom on TV: a Finn is leading by 0.03 s. The whole bar holds its breath. (Finns can do that for a long time.)",
+    "Slalom on TV: a Finn is leading by 0.03 s. The whole bar holds its breath.",
     'Ski jumping replays. A man in the corner says "I could do that" for the fourth time.',
   ],
-  towel: [
-    "You grab a towel. It is small. It is very, very small.",
-    "You grab a towel to sit on in the sauna. Etiquette: towel under the bum, always. Nothing else is covered.",
-  ],
-  bell: ['Ding! The receptionist looks up slowly. "Yes?" You panic and ask about the weather. "Cold."'],
+  towel: ["The towel is very, very small.", "Etiquette: towel under the bum, always. Nothing else is covered."],
+  bell: ['"Yes?" You panic and ask about the weather. "Cold."'],
 
   coat: [
-    "Coat check: €3. Your jacket gets number 666. The attendant doesn't smile. Neither does the jacket.",
-    '"Narikka is mandatory." You hand over your jacket, two mittens, a buff, a hat and a single ski pole. You get one ticket.',
-    "The coat check is a mountain of identical black jackets. Good luck at 3 a.m.",
+    "Your jacket gets number 666. The attendant doesn't smile. Neither does the jacket.",
+    '"Narikka is mandatory." Two mittens, a hat and a single ski pole. You get one ticket.',
+    "A mountain of identical black jackets. Good luck at 3 a.m.",
   ],
   slots: [
-    "You feed the slot machine a euro. Three lemons. It pays out a euro. Net result: you are older.",
-    "Cherry, cherry, reindeer. So close. The machine spits your euro back out of pity.",
-    "The machine plays a fanfare for nobody. You won €0. The fanfare was free.",
+    "Three lemons. It pays out a euro. Net result: you are older.",
+    "Cherry, cherry, reindeer. The machine spits your euro back out of pity.",
+    "You won €0. The fanfare was free.",
   ],
   quiz: [
     "PUB QUIZ THURSDAY. Q1: how many words do Finns have for slush? A: yes.",
@@ -178,33 +169,24 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
     'Last week\'s quiz winners: "Team Hangover". Runner-up: "Team Still Drunk".',
   ],
   songbook: [
-    "The song book: 4,000 songs. 3,000 of them are Finnish tangos. 999 are power ballads. One is the birthday song.",
+    "4,000 songs. 3,000 of them are Finnish tangos.",
     'Someone has written "NOT AGAIN" next to every ballad about final countdowns.',
-    "You find a song called 'Lumihanki Love'. The request slip already has 6 names on it.",
+    "'Lumihanki Love'. The request slip already has 6 names on it.",
   ],
-  tank: [
-    "Three king crabs stare back at you. One raises a claw. You decide it's a wave.",
-    'A sign on the tank: "PLEASE DO NOT NAME THE CRABS." Someone has named them Pekka, Pirkko and Kalevi.',
-  ],
-  dj: [
-    "You request a song. The DJ nods, keeps playing the same beat. Respect.",
-    '"Can you play something Finnish?" The DJ plays a techno remix of a polka. The floor goes wild.',
-  ],
+  tank: ["One crab raises a claw. You decide it's a wave.", '"PLEASE DO NOT NAME THE CRABS." Someone has named them Pekka, Pirkko and Kalevi.'],
+  dj: ["The DJ nods, keeps playing the same beat.", '"Can you play something Finnish?" The DJ plays a techno remix of a polka.'],
 };
 
 const CLUB_DJ: Record<ClubConcept, string[]> = {
   disco: [
     '"Something from 1994? Everything I own is from 1994." The DJ flips the record.',
-    "You request the Swedes. You know the ones. The DJ plays a eurodance cover of a humppa classic. The students lose it.",
+    "The DJ plays a eurodance cover of a humppa classic. The students lose it.",
   ],
   techno: [
     'You ask for "something with words". The DJ stares at you through sunglasses for 32 bars.',
-    "The DJ nods without looking up. Three minutes later the kick drum changes slightly. That was your request.",
+    "Three minutes later the kick drum changes slightly. That was your request.",
   ],
-  lodge: [
-    'The gondola DJ leans out of the cabin window: "HUMPPA OR HOUSE?" Before you answer: both.',
-    '"Levi, Levi, oi Levi" again? The gondola DJ sighs, then plays it. Everyone climbs on the benches.',
-  ],
+  lodge: ['"HUMPPA OR HOUSE?" Before you answer: both.', '"Levi, Levi, oi Levi" again? The DJ sighs, then plays it.'],
 };
 const CLUB_DJ_STYLES: Record<ClubConcept, [string, string]> = { disco: ["eurodance", "schlager"], techno: ["techno", "house"], lodge: ["humppa", "house"] };
 
@@ -591,7 +573,7 @@ export class InteriorSystem {
         console.warn("interior builder failed to load", err);
         this.fadeEl.style.opacity = "0";
         this.busy = false;
-        this.o.hooks.toast("The door is frozen shut: the room did not download. Check your connection and try again, or reload the page.", "bad");
+        this.o.hooks.toast("The door is frozen shut: the room did not download. Try again, or reload the page.", "bad");
       },
     );
   }
@@ -668,12 +650,7 @@ export class InteriorSystem {
     audio.venueMusicGain = 1;
     this.bandMode = "";
     if (e.lay.music === "arena" && !season().christmasEve)
-      this.o.hooks.toast(
-        gigOn(hourOfDay(s))
-          ? `LIVE TONIGHT: ${BAND_NAME}! The whole hall is jumping.`
-          : `Live tonight 21:00–01:00: ${BAND_NAME}. Right now a sound engineer says "yksi, yksi" into a mic.`,
-        "good",
-      );
+      this.o.hooks.toast(gigOn(hourOfDay(s)) ? `LIVE TONIGHT: ${BAND_NAME}!` : `Live tonight 21:00–01:00: ${BAND_NAME}.`, "good");
     if (e.lay.kind === "cabin") this.music.play("humppa", 0.9);
     else this.music.stop();
     void b;
@@ -895,7 +872,7 @@ export class InteriorSystem {
   }
 
   private pointLabel(p: Point, s: SimState): string {
-    if (p.kind === "bed" && s.clockShared) return "Have a power nap (online: the world never sleeps)";
+    if (p.kind === "bed" && s.clockShared) return "Have a power nap";
     if (p.kind === "coat" && this.coatHook) return this.coatHook.label(s);
     if (p.kind === "knots" && this.knotsHook) return this.knotsHook.label();
     return p.label;
@@ -1019,18 +996,13 @@ export class InteriorSystem {
       case "fridge":
         return this.fridgeMenu(lay, kind);
       case "minibar":
-        return H.openCounter(
-          lay.name,
-          "minibar (hotel prices, sorry)",
-          this.itemsMenu(["beer", "lonkero", "jager", "water"]),
-          "A tiny fridge. A tiny price list. Enormous prices.",
-        );
+        return H.openCounter(lay.name, "minibar", this.itemsMenu(["beer", "lonkero", "jager", "water"]), "A tiny fridge. Enormous prices.");
       case "party":
         return H.openCounter(
           lay.name,
-          "party table (chip in for the beer fund)",
+          "party table",
           this.itemsMenu(["beer", "lonkero", "kossu", "pontikka", "glogi", "water"]),
-          'Teemu: "Help yourself! The beer fund accepts cash, cards and future favours."',
+          'Teemu: "The beer fund accepts cash, cards and future favours."',
         );
       case "dance":
         this.startAnim("dance", 7);
@@ -1042,7 +1014,7 @@ export class InteriorSystem {
       case "bed":
         return this.sleepInBed(lay);
       case "kiuas":
-        if (kind === "cabin") return H.toast('Teemu: "Sauna\'s almost warm! Ten more minutes." He has said this for two hours.', "info");
+        if (kind === "cabin") return H.toast('Teemu: "Sauna\'s almost warm!" He has said this for two hours.', "info");
         this.startAnim("loyly", 1.5);
         this.loyly();
         this.onLoyly?.();
@@ -1073,11 +1045,10 @@ export class InteriorSystem {
         this.music.sfx("bell");
         return say("bell");
       case "band": {
-        if (!gigOn(hourOfDay(s)))
-          return H.toast(season().christmasEve ? NO_GIG : "The stage is empty. A roadie tapes down a setlist: live music 21:00–01:00.", "info");
+        if (!gigOn(hourOfDay(s))) return H.toast(season().christmasEve ? NO_GIG : "The stage is empty. Live music 21:00–01:00.", "info");
         H.push({ type: "act", action: "request" });
         if (s.stats.money < SONG_TIP) return;
-        return H.toast(`Up next: "${bandNow().next.name}". Excellent choice. (They had no choice.)`, "info");
+        return H.toast(`Up next: "${bandNow().next.name}". They had no choice.`, "info");
       }
       case "mosh":
         return this.useMosh(s);
@@ -1127,16 +1098,16 @@ export class InteriorSystem {
         lay.name,
         "reception · ski storage",
         [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })],
-        '"Welcome! Breakfast is 7–10, the sauna is on floor −1. Skis? The ski storage behind me rents them too."',
+        '"Breakfast is 7–10, the sauna is on floor −1."',
       );
     if (kind === "rental")
       return H.openCounter(
         lay.name,
         "rental counter",
         [...skiHireMenu(s).filter((m) => m.kind === "action"), ...venueMenu("rental")],
-        '"Boot size?" the teenager asks, without looking up from a phone.',
+        '"Boot size?" The teenager doesn\'t look up.',
       );
-    if (kind === "shop") return H.openCounter(lay.name, "checkout", styleMenu("shop"), '"Bag? Points card? Salmiakki?" the cashier recites, in one breath.');
+    if (kind === "shop") return H.openCounter(lay.name, "checkout", styleMenu("shop"), '"Bag? Points card? Salmiakki?"');
     const st = lay.style ?? (kind === "cafe" ? "cafe" : "lappish");
     const copy = STYLE_COPY[st];
     return H.openCounter(
@@ -1149,14 +1120,13 @@ export class InteriorSystem {
 
   private fridgeMenu(lay: InteriorLayout, kind: InteriorKind): void {
     const H = this.o.hooks;
-    if (kind === "sauna")
-      return H.openCounter(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "SAUNAOLUT & MAKKARA. Pay in the box. Finland trusts you."');
+    if (kind === "sauna") return H.openCounter(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "Pay in the box. Finland trusts you."');
     if (lay.style === "fastfood" || lay.style === "kiosk")
       return H.openCounter(
         lay.name,
         "drinks fridge",
         this.itemsMenu(["patteri", "water", "beer", "lonkero", "cider"]),
-        'The fridge hums. A sticker says: "NO ALCOHOL AFTER 21 — (except, apparently, here)".',
+        'A sticker says: "NO ALCOHOL AFTER 21 — (except, apparently, here)".',
       );
     return H.openCounter(lay.name, "fridges", this.itemsMenu(["beer", "lonkero", "water"]), "The fridge hums the song of its people.");
   }
@@ -1195,7 +1165,7 @@ export class InteriorSystem {
     this.jukeT = nowMs;
     if (kind !== "cabin" && this.jukeN >= 4 && this.jukeN % 4 === 0)
       return H.toast(`Now playing “${STYLES[id].name}”. ${JUKE_QUIP[(this.jukeN / 4 - 1) % JUKE_QUIP.length]}`, "info");
-    return H.toast(`${kind === "cabin" ? "Stereo" : "Jukebox"} (€0, the coin slot is broken): now playing “${STYLES[id].name}”.`, "good");
+    return H.toast(`Now playing “${STYLES[id].name}”.`, "good");
   }
 
   private useMosh(s: SimState): void {
@@ -1225,7 +1195,7 @@ export class InteriorSystem {
       if (this.bandMode !== "off") {
         if (this.bandMode) {
           this.music.stop();
-          if (season().christmasEve) this.bandSay('"It is Christmas Eve! Hyvää joulua, Levi! We are going home to our mothers!"');
+          if (season().christmasEve) this.bandSay('"It is Christmas Eve! We are going home to our mothers!"');
         }
         this.bandMode = "off";
         audio.venueMusicGain = 1;
@@ -1240,7 +1210,7 @@ export class InteriorSystem {
         this.bandMode = m;
         this.music.play(b.song.style, 1.25);
         if (fresh) this.bandSay(`"This one is called '${b.song.name}'! YKSI, KAKSI, KOLME, NELJÄ!"`);
-        this.o.hooks.toast(`♪ Now playing: "${b.song.name}" by ${BAND_NAME}`, "info");
+        this.o.hooks.toast(`♪ "${b.song.name}" by ${BAND_NAME}`, "info");
       }
       return;
     }

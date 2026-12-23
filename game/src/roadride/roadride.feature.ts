@@ -31,8 +31,8 @@ const keepLane = (p: { x: number; z: number; yaw: number }, lanes: Lanes, m: num
 };
 
 const LINES: Record<Kind, string> = {
-  bus: "Airport bus · one reindeer on the road, a driver who has seen everything",
-  taxi: "Taxi · the driver says one word in 15 km. The word is “cold”",
+  bus: "Airport bus · a driver who has seen everything",
+  taxi: "Taxi · one word in 15 km: “cold”",
 };
 
 interface Run {

@@ -109,12 +109,7 @@ const WALLET_BITS = [
 ];
 const VARAS = ["VARAS! (Thief!)", "Hey! My wallet!", "Varas! Poliisi!", "Did you just…?! VARAS!"];
 const BYSTANDER = ["Varas!", "That's robbery!", "Poliisi! POLIISI!", "Not cool, tourist!"];
-const FENCE_LINES = [
-  "Psst. Got skis? Hot skis? I buy skis.",
-  "Skis from the racks, yes? Bring them here. Cash.",
-  "I am not here. You are not here.",
-  "Nice jacket. Is it… available?",
-];
+const FENCE_LINES = ["Psst. Hot skis? I buy skis.", "Skis from the racks, yes? Cash.", "I am not here. You are not here.", "Nice jacket. Is it… available?"];
 const COIN_LINES = ["*clink*", "Kiitos!", "Encore!", "Bravo!", "*clink clink*", "Hyvä!"];
 const COIN_BAD = ["Please stop.", "*coin* …for you to stop.", "Lopeta! (Stop!)"];
 
@@ -330,7 +325,7 @@ export class CrimeGlue implements StrikeHooks {
     this.guns.connectNet(net);
     net.weaponBits = () => {
       const s = this.o.getState();
-      return this.throwing ? weaponToBits(this.throwing.w, true) : weaponToBits(s.crime?.weapon?.id ?? null, false);
+      return this.throwing ? weaponToBits(this.throwing.w, true) : weaponToBits(s.crime?.weapon?.id ?? null, false, this.guns.raised);
     };
     net.emoteBits = () => (this.o.getState().crime?.busk ? emoteToBits(BUSK_EMOTE) : 0);
     net.remotes.onDrawn = () => this.drawOthers();
@@ -348,7 +343,7 @@ export class CrimeGlue implements StrikeHooks {
         this.cmd({
           a: "pay",
           amount: euros,
-          text: `${nick} went through your pockets while you were seeing stars. −€${euros}. (They left the reindeer sticker.)`,
+          text: `${nick} went through your pockets. −€${euros}.`,
         });
     };
     net.onLoot = (_victim, nick, euros) => {
@@ -359,9 +354,9 @@ export class CrimeGlue implements StrikeHooks {
           crime: true,
           heat: 8,
           reason: `robbing ${nick}`,
-          text: `You go through ${nick}'s pockets: €${euros} and a crumpled lift ticket. Classy.`,
+          text: `You go through ${nick}'s pockets: €${euros} and a crumpled lift ticket.`,
         });
-      else this.o.hooks.toast(`${nick} is already back on their feet — or broke. Either way: nothing.`, "info");
+      else this.o.hooks.toast(`${nick} is back on their feet, or broke.`, "info");
     };
   }
 
@@ -661,7 +656,7 @@ export class CrimeGlue implements StrikeHooks {
 
   prompt(s: SimState): string {
     const t = this.target(s);
-    if (s.crime?.busk) return "Busking… 🎶 (walk away to stop)";
+    if (s.crime?.busk) return "Busking… (walk away to stop)";
     if (!t) return this.jobHint(s);
     switch (t.k) {
       case "robNpc":
@@ -673,19 +668,17 @@ export class CrimeGlue implements StrikeHooks {
           ? `<b>E</b>: Sell the ${escapeHtml(s.drive.skis.label)} to the guy in the tracksuit`
           : "<b>E</b>: Talk to the guy in the tracksuit";
       case "pick":
-        return t.spot.price
-          ? `<b>E</b>: Buy ${WEAPONS[t.spot.w].a} from ${escapeHtml(t.spot.where ?? "the bin")} (€${t.spot.price})`
-          : `<b>E</b>: Pick up ${WEAPONS[t.spot.w].a}`;
+        return t.spot.price ? `<b>E</b>: Buy ${WEAPONS[t.spot.w].a} (€${t.spot.price})` : `<b>E</b>: Pick up ${WEAPONS[t.spot.w].a}`;
       case "ground":
         return `<b>E</b>: Pick up ${WEAPONS[t.w].a}`;
       case "sign":
-        return "<b>E</b>: Rip the knocked-over sign off its pole";
+        return "<b>E</b>: Rip the sign off its pole";
       case "can":
         return `<b>E</b>: Pick up the empty ${t.spot.name} (pantti)`;
       case "pickpocket":
         return `<b>E</b>: Pickpocket the ${escapeHtml(t.label)}`;
       case "busk":
-        return "<b>E</b>: Busk here (sing for coins)";
+        return "<b>E</b>: Busk (sing for coins)";
     }
   }
 
@@ -696,7 +689,7 @@ export class CrimeGlue implements StrikeHooks {
       if (dist2(d.x - p.x, d.z - p.z) > 2.8 || spawnTaken(s, d.key)) continue;
       if (s.crime?.weapon?.id === "shovel")
         return `${TOUCH ? "Shovel the snow with the Hands button" : "<b>Q</b>: Shovel the snow"} (${Math.round((this.progress.get(d.key) ?? 0) * 100)}% clear)`;
-      return "Odd job: clear this driveway with a snow shovel (they lean by the doors)";
+      return "Clear this driveway for pay (snow shovels lean by the doors)";
     }
     return "";
   }
@@ -753,7 +746,7 @@ export class CrimeGlue implements StrikeHooks {
           w: "sign",
           key: `w:sign:${t.id}`,
           respawn: 600,
-          text: 'You wrench the bent sign off its broken pole. It now says "ST". Q: swing it.',
+          text: 'The bent sign now says "ST". Q: swing it.',
         });
         if (propPhysicsRegistry.current?.takeAway(t.id)) this.signsTaken.add(t.id);
         audio.play("clunk", null, { gain: 0.7 });
@@ -767,7 +760,7 @@ export class CrimeGlue implements StrikeHooks {
         return true;
       case "busk":
         if (p.speed > 0.6) {
-          this.o.hooks.toast("Stand still first. Busking at a jog is just shouting.", "info");
+          this.o.hooks.toast("Stand still first. Busking at a jog is shouting.", "info");
           return true;
         }
         this.cmd({ a: "busk", on: true });
@@ -781,21 +774,21 @@ export class CrimeGlue implements StrikeHooks {
     const how = def.throwOnly ? "Q: throw." : def.throwable ? "Q: swing · hold Q: throw." : "Q: swing it.";
     switch (sp.w) {
       case "shovel":
-        return `You borrow a snow shovel from beside the door. Driveways around the village pay for shovelling (orange stakes). ${how}`;
+        return `Driveways with orange stakes pay for shovelling. ${how}`;
       case "chair":
-        return `You pick up a terrace chair. The bouncer narrows his eyes. ${how}`;
+        return `The bouncer narrows his eyes. ${how}`;
       case "fish":
-        return `You pinch a frozen fish from the ice fisherman's bucket. He doesn't look up. He has seen worse. ${how}`;
+        return `The fisherman doesn't look up. He has seen worse. ${how}`;
       case "chicken":
-        return `€4 for a rubber chicken. Best money you've spent all trip. ${how}`;
+        return `Best €4 you've spent all trip. ${how}`;
       case "baguette":
-        return `A day-old baguette from the crate by the door. Frozen solid. ${how}`;
+        return `A day-old baguette. Frozen solid. ${how}`;
       case "pole":
-        return `Someone's ski pole, stuck in the snowbank. Now it's your ski pole. ${how}`;
+        return `Someone's ski pole. Now it's your ski pole. ${how}`;
       case "ski":
-        return `A lost ski. Its partner is somewhere on the fell, grieving. ${how}`;
+        return `A lost ski. Its partner is grieving. ${how}`;
       default:
-        return `You pick up ${def.a}. ${how}`;
+        return how;
     }
   }
 
@@ -804,7 +797,7 @@ export class CrimeGlue implements StrikeHooks {
   }
   lowInteract(s: SimState): boolean {
     if (!this.canScoop(s)) return false;
-    this.cmd({ a: "take", w: "snowball", text: "You scoop up a handful of Lapland and pack it tight. Q: throw it." });
+    this.cmd({ a: "take", w: "snowball", text: "Q: throw it." });
     audio.play("step", null, { gain: 0.6, pitch: 0.7 });
     return true;
   }
@@ -822,8 +815,8 @@ export class CrimeGlue implements StrikeHooks {
     const euros = Math.round(amt);
     const bits = r.pick(WALLET_BITS) + (r.chance(0.6) ? ` and ${r.pick(WALLET_BITS)}` : "");
     const text = kid
-      ? `You rob a child. €${euros}, a sticker of a reindeer and a half-eaten sweet. Somewhere, your mother feels a disturbance.`
-      : `You go through the ${label}'s pockets: a wallet with €${euros}, ${bits}.`;
+      ? `You rob a child: €${euros} and a half-eaten sweet. Somewhere, your mother feels a disturbance.`
+      : `You go through the ${label}'s pockets: €${euros}, ${bits}.`;
     this.cmd({ a: "gain", amount: euros, crime: true, wallet: !kid, text, heat: kid ? 22 : 10, reason: `robbing a knocked-out ${label}` });
     audio.play("steal", null, { gain: 0.7 });
     this.o.npcs.panic(b.x, b.z, 14, BYSTANDER, b);
@@ -843,7 +836,7 @@ export class CrimeGlue implements StrikeHooks {
         wallet: true,
         heat: 3,
         reason: "pickpocketing",
-        text: `Smooth. You lift a wallet from the ${label}'s back pocket: €${euros} and ${r.pick(WALLET_BITS)}. They didn't notice a thing.`,
+        text: `Smooth. €${euros} and ${r.pick(WALLET_BITS)}.`,
       });
       audio.play("steal", null, { gain: 0.5 });
       return;
@@ -851,7 +844,7 @@ export class CrimeGlue implements StrikeHooks {
     this.o.npcs.provoke(b, r.pick(VARAS), 0.55);
     this.o.npcs.panic(b.x, b.z, 10, BYSTANDER, b);
     this.cmd({ a: "heat", amount: 9, reason: "pickpocketing" });
-    this.o.hooks.toast(`Your mitten gets stuck in the ${label}'s pocket. They turn around. "${r.pick(VARAS)}"`, "bad");
+    this.o.hooks.toast(`Your mitten gets stuck in the ${label}'s pocket. "${r.pick(VARAS)}"`, "bad");
   }
 
   private shovel(s: SimState, n: number): void {
@@ -870,7 +863,7 @@ export class CrimeGlue implements StrikeHooks {
           amount: pay,
           key: d.key,
           respawn: 360,
-          text: `Driveway at ${d.name} cleared! The owner hands you €${pay} and says "Kiitos." That's a lot of words for a Finn.`,
+          text: `€${pay} and a "Kiitos." That's a lot of words for a Finn.`,
         });
         audio.play("cash", null, { gain: 0.6 });
       }
@@ -956,8 +949,8 @@ export class CrimeGlue implements StrikeHooks {
       for (let i = 0; i < 4; i++) audio.play("beep", null, { gain: 0.6, delay: 0.3 + i * 0.35, pitch: 1.4 });
       audio.play("cash", null, { gain: 0.8 });
     } else if (e.id === "crime:shift") {
-      if (bannedAt(s, id)) this.o.hooks.toast('The manager remembers your last visit. "You? Behind MY bar? Ei."', "bad");
-      else if (spawnTaken(s, shiftKey(id))) this.o.hooks.toast('"Shift\'s covered, thanks. Come back later."', "info");
+      if (bannedAt(s, id)) this.o.hooks.toast('"You? Behind MY bar? Ei."', "bad");
+      else if (spawnTaken(s, shiftKey(id))) this.o.hooks.toast('"Shift\'s covered. Come back later."', "info");
       else {
         this.shift = { left: 5, tips: 0, name: title, id, room: this.venueId(s), order: BAR_DRINKS[0], t0: 0, good: 0 };
         this.nextOrder();
@@ -995,7 +988,7 @@ export class CrimeGlue implements StrikeHooks {
 
   private walkOut(): void {
     if (!this.shift) return;
-    this.o.hooks.toast("You walk out mid-shift. The manager pays you nothing and tells the whole bar.", "bad");
+    this.o.hooks.toast("You walk out mid-shift. The manager pays you nothing.", "bad");
     this.shift = null;
   }
 
@@ -1009,10 +1002,10 @@ export class CrimeGlue implements StrikeHooks {
       sh.tips += tip;
       sh.good++;
       audio.play("gulp", null, { gain: 0.5 });
-      this.o.hooks.toast(fast ? `Lightning service! +€${tip} tip.` : `Correct. +€${tip} tip. A Finnish nod.`, "good");
+      this.o.hooks.toast(fast ? `Lightning service! +€${tip} tip.` : `A Finnish nod. +€${tip} tip.`, "good");
     } else {
       audio.play("glass", null, { gain: 0.5 });
-      this.o.hooks.toast(`You serve a ${d.n}. They wanted a ${sh.order.n}. They drink it anyway, staring at you in Finnish.`, "bad");
+      this.o.hooks.toast(`They wanted a ${sh.order.n}. They drink it anyway, staring at you in Finnish.`, "bad");
     }
     sh.left--;
     if (sh.left > 0) return this.nextOrder();
@@ -1036,7 +1029,7 @@ export class CrimeGlue implements StrikeHooks {
       amount: pay,
       key: shiftKey(sh.id),
       respawn: 120,
-      text: `${how}: ${sh.good}/5 orders right. €15 wage + €${sh.tips} tips${sh.good === 5 ? ' + €5 "employee of the hour" bonus' : ""}. The manager offers you a job. You decline. You're on holiday.`,
+      text: `${how}: ${sh.good}/5 orders right. €15 wage + €${sh.tips} tips${sh.good === 5 ? ' + €5 "employee of the hour" bonus' : ""}.`,
     });
   }
 
@@ -1045,8 +1038,8 @@ export class CrimeGlue implements StrikeHooks {
     const why = (wq.reason || "a disturbance").toLowerCase();
     const line = this.rng.pick([
       `"Iltaa. We had a call about ${why}. Anything to say?"`,
-      `"Moi. Someone mentioned ${why}. Was that you?" The other officer sips coffee from a thermos lid.`,
-      `"Noniin. ${why[0].toUpperCase()}${why.slice(1)}. In Lapland. At this hour?" He looks more tired than angry.`,
+      `"Moi. Someone mentioned ${why}. Was that you?"`,
+      `"Noniin. ${why[0].toUpperCase()}${why.slice(1)}. At this hour?"`,
     ]);
     this.talkOpen = true;
     this.talkChosen = false;

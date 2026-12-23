@@ -498,15 +498,13 @@ export class Net {
       if (why === "version") {
         clearTimeout(this.offlineT);
         this.offlineToasted = true;
-        this.o.toast({ text: "The game was updated. You can play on alone; reload the page to meet the others again.", kind: "info" });
+        this.o.toast({ text: "The game was updated. Reload the page to meet the others again.", kind: "info" });
       }
       const toast = () => {
         if (this.offlineToasted || this.client.status === "online") return;
         this.offlineToasted = true;
         this.o.toast({
-          text: this.everOnline
-            ? "Lost the connection to Sirkka. Reconnecting in the background…"
-            : "Offline mode: the server is having a sauna break. Carry on solo, we'll keep trying.",
+          text: this.everOnline ? "Lost the connection to Sirkka. Reconnecting…" : "Offline: the server is having a sauna break. We'll keep trying.",
           kind: "info",
         });
       };
@@ -531,7 +529,7 @@ export class Net {
       if (this.offlineToasted)
         this.backT = window.setTimeout(() => {
           this.offlineToasted = false;
-          this.o.toast({ text: "Back online! Other skiers are visible again.", kind: "good" });
+          this.o.toast({ text: "Back online!", kind: "good" });
         }, BACK_TOAST_MS);
     }
   }
@@ -553,7 +551,7 @@ export class Net {
       case "nick": {
         const n = cleanNick(arg);
         if (!n || n !== arg) return this.chat.line("err", arg ? nameTrouble(arg) : "Usage: /nick NewName");
-        if (this.client.watch) return this.chat.line("err", "You can't change your name while watching a webcam. Start playing first.");
+        if (this.client.watch) return this.chat.line("err", "You can't change your name while watching a webcam.");
         if (!this.askNick(n, true)) this.takeNick(n);
         return;
       }
@@ -825,7 +823,7 @@ export class Net {
         const last = r.samples[r.samples.length - 1];
         if (last?.mode === "ride" && rideDriver(last.vcol) === this.selfId) now.set(id, r.nick);
       }
-      for (const [id, nick] of now) if (!this.passengers.has(id)) this.o.toast({ text: `${nick} hopped in. Drive nicely. (Or don't.)`, kind: "good" });
+      for (const [id, nick] of now) if (!this.passengers.has(id)) this.o.toast({ text: `${nick} hopped in. Drive nicely.`, kind: "good" });
       for (const [id, nick] of this.passengers)
         if (!now.has(id)) {
           const fast = Math.abs(d.vehicles.find((q) => q.id === d.current)?.speed ?? 0) > 4.2;

@@ -11,6 +11,7 @@
 # LEVI_E2E_RUNNER_DIR  where the slot locks live (default: a directory under the system temp dir, shared by all
 #                      checkouts and worktrees)
 # LEVI_E2E_RUNNER_POLL seconds between looks at a busy slot (default 5)
+# LEVI_E2E_RUNNER_NOTICE file that says the run waits, removed when the wait is over
 set -u
 
 e2e_lock_slots=${LEVI_E2E_RUNNERS:-1}
@@ -21,9 +22,14 @@ esac
 e2e_lock_dir=${LEVI_E2E_RUNNER_DIR:-${TMPDIR:-/tmp}/levi-e2e-runners}
 mkdir -p "$e2e_lock_dir" || exit 2
 
+# not inherited: a nested run must not write into the outer run's file
+e2e_lock_notice=${LEVI_E2E_RUNNER_NOTICE:-}
+unset LEVI_E2E_RUNNER_NOTICE
+e2e_lock_waiting=false
 e2e_lock_held=
 e2e_lock_child=
 e2e_lock_release() {
+  [ "$e2e_lock_waiting" = false ] || [ -z "$e2e_lock_notice" ] || echo 'ended while waiting for another E2E run' >"$e2e_lock_notice"
   [ "${e2e_lock_in_pass:-false}" = false ] || rm -rf "$e2e_lock_pass"
   e2e_lock_in_pass=false
   [ -z "$e2e_lock_held" ] || rm -rf "$e2e_lock_held"
@@ -107,8 +113,15 @@ while [ -z "$e2e_lock_held" ]; do
     printf 'e2e: another E2E run is using this machine (pid%s); waiting for it to finish\n' "$e2e_lock_owners" >&2
     e2e_lock_said=true
   fi
+  if [ -n "$e2e_lock_notice" ]; then
+    mkdir -p "$(dirname "$e2e_lock_notice")" &&
+      printf 'waiting: another E2E run is using this machine (pid%s)\n' "$e2e_lock_owners" >"$e2e_lock_notice"
+    e2e_lock_waiting=true
+  fi
   sleep "${LEVI_E2E_RUNNER_POLL:-5}"
 done
+[ "$e2e_lock_waiting" = false ] || rm -f "$e2e_lock_notice"
+e2e_lock_waiting=false
 [ "$e2e_lock_said" = false ] ||
   printf 'e2e: waited %s s for an E2E runner slot\n' "$(($(date +%s) - e2e_lock_started))" >&2
 

@@ -12,6 +12,7 @@ import { guardArms, movePose, reactPose } from "../combat/poses";
 import type { SweepHit } from "../combat/hit";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import { bumpReaction } from "./bumpReaction";
+import { ease } from "../comfort/timing";
 import { COUNTER_DMG, COUNTER_PUSH, swingDone, takeTurn, waitVelocity } from "../combat/tactics";
 
 export type AttackKind = "punch" | "haymaker" | "shove";
@@ -703,7 +704,7 @@ export class Brawl {
     if (f.guard) f.guard = Math.max(0, f.guard - dt);
     if (f.nmove && f.mt !== undefined) {
       f.mt += dt;
-      if (f.swing <= 0 && f.mt > MOVES[f.nmove].dur * sk.slow) f.nmove = null;
+      if (f.swing <= 0 && f.mt > MOVES[f.nmove].dur * sk.slow * (f.ease ?? 1)) f.nmove = null;
     }
     if (f.swing < 0) f.swing = Math.min(0, f.swing + dt);
     else if (f.swing > 0) {
@@ -770,8 +771,9 @@ export class Brawl {
       }
       f.nmove = mv;
       f.mt = 0;
-      f.swing = Math.max(0.3, MOVES[mv].hitAt * sk.slow * (mv === "jab" || mv === "cross" ? 1.8 : 1.15));
-      f.mt = -(f.swing - MOVES[mv].hitAt * sk.slow);
+      f.ease = ease();
+      f.swing = Math.max(0.3, MOVES[mv].hitAt * sk.slow * (mv === "jab" || mv === "cross" ? 1.8 : 1.15)) * f.ease;
+      f.mt = -(f.swing - MOVES[mv].hitAt * sk.slow * f.ease);
       this.stats.npcSwings++;
       if (isKick(mv)) this.stats.npcKicks++;
     }
@@ -954,7 +956,7 @@ export class Brawl {
         p.elbowL = p.elbowR = 1.9;
         p.armOutL = p.armOutR = 0.1;
         p.torsoPitch = 0.15;
-        if (f.nmove && (f.mt ?? -1) >= 0) movePose(p, f.nmove, f.mt ?? 0, skillOf(b).slow);
+        if (f.nmove && (f.mt ?? -1) >= 0) movePose(p, f.nmove, f.mt ?? 0, skillOf(b).slow * (f.ease ?? 1));
         else if (f.guard) guardArms(p, Math.min(1, f.guard * 4));
         break;
       }

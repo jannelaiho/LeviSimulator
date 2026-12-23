@@ -57,6 +57,13 @@ s = inside();
 applyCommand(s, { type: "sit", seat: 3 }, W);
 ok(s.interior.seat === -1, "a seat index the room does not have is ignored");
 
+room.seats.push({ ...room.seats[0], x: -6.3 });
+s = inside();
+applyCommand(s, { type: "sit", seat: 0 }, W);
+Object.assign(s.interior, { x: -7.5, z: -4.6 });
+applyCommand(s, { type: "sit", seat: 1 }, W);
+ok(s.interior.seat === 1 && Math.hypot(...fromSeat()) < 0.01, "moving to the next chair does not stand you up beside the first");
+
 s = inside();
 applyCommand(s, { type: "leave" }, W);
 ok(s.interior === null && s.player.mode === "walk" && s.player.venueId === null, "leave puts you outside on foot");

@@ -10,7 +10,7 @@ export { installBody } from "./src/npc/body/mesh.ts";
 export { Net } from "./src/net/index.ts";
 export { F, MODES, rideCode, validState } from "./src/net/protocol.ts";
 export { freeRideSeat, keepSeat } from "./src/drive/rideSeats.ts";
-export { driveOf } from "./src/sim/vehicle.ts";
+export { driveOf, stepDrive } from "./src/sim/vehicle.ts";
 export { newState } from "./src/sim/state.ts";
 `,
 });
@@ -470,6 +470,23 @@ for (const [stays, late] of [
     "a passenger tells the others that the first one keeps the seat",
   );
   ok(M.validState(riding)?.[7] === riding[7], "and the server passes it on");
+}
+for (const yaw of [0, 0.7, 2, -2.5]) {
+  const s = M.newState();
+  s.player.mode = "drive";
+  const from = (seat) => {
+    M.driveOf(s).ride = { driver: DRIVER, nick: "Aino", kind: "car", seat, x: 50, y: 3, z: -20, yaw, speed: 0 };
+    M.stepDrive(s, {}, world, 0.05);
+    const [dx, dz] = [s.player.x - 50, s.player.z + 20];
+    const right = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    const ahead = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+    return `${ahead > 0 ? "front" : "back"} ${right > 0 ? "right" : "left"} ${Math.hypot(dx, dz) < 1}`;
+  };
+  const seats = [1, 2, 3].map(from).join();
+  ok(
+    seats === "front right true,back left true,back right true",
+    `a car turned ${yaw}: beside the driver, then behind them, then behind the front seat (${seats})`,
+  );
 }
 
 if (bad) process.exit(1);

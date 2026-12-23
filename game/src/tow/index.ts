@@ -3,7 +3,6 @@ import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { canGrab, hookBack, hookOf, isReversing, mateSpread, mustRelease, pullYaw, ropePull, towedRiders, type RopePull } from "./rope";
-import { TOW_TANDEM_ENABLED } from "../flags";
 import { currentVehicle } from "../sim/vehicle";
 import { audio } from "../audio";
 import { towToWire, towerOf } from "./wire";
@@ -58,7 +57,7 @@ export class Tow {
     }
     net.towBits = () => (this.towing >= 0 ? towToWire(this.towing) : 0);
     net.towDriver = () => this.towing;
-    net.towYaw = () => (TOW_TANDEM_ENABLED && this.towing >= 0 ? pullYaw(this.pull) : null);
+    net.towYaw = () => (this.towing >= 0 ? pullYaw(this.pull) : null);
     this.registerActions();
   }
 
@@ -151,15 +150,13 @@ export class Tow {
       return;
     }
     hookOf(c.x, c.z, c.yaw, this.hook, hookBack(c.kind));
-    if (TOW_TANDEM_ENABLED) {
-      if (this.tracked !== this.towing) {
-        this.tracked = this.towing;
-        this.reversing = false;
-        this.prevHook.x = this.hook.x;
-        this.prevHook.z = this.hook.z;
-      }
-      this.reversing = isReversing(this.prevHook, this.hook, c.yaw, c.speed, this.reversing);
+    if (this.tracked !== this.towing) {
+      this.tracked = this.towing;
+      this.reversing = false;
+      this.prevHook.x = this.hook.x;
+      this.prevHook.z = this.hook.z;
     }
+    this.reversing = isReversing(this.prevHook, this.hook, c.yaw, c.speed, this.reversing);
     const along = this.reversing ? -c.speed : c.speed;
     ropePull(p.x, p.z, p.vx, p.vz, this.hook.x, this.hook.z, -Math.sin(c.yaw) * along, -Math.cos(c.yaw) * along, this.pull);
     if (mustRelease(c.kind, 0, this.pull.dist)) {
@@ -169,7 +166,7 @@ export class Tow {
     }
     p.vx += this.pull.ax * dt;
     p.vz += this.pull.az * dt;
-    if (TOW_TANDEM_ENABLED) this.spreadFromMates(p, c.yaw, dt);
+    this.spreadFromMates(p, c.yaw, dt);
   }
 
   private spreadFromMates(p: SimState["player"], yaw: number, dt: number): void {
@@ -192,8 +189,7 @@ export class Tow {
     this.ownKind = currentVehicle(this.getState())?.kind ?? "snowmobile";
     const self = this.net.selfId;
     if (self < 0 || !this.net.client.isOnline) towLoad.riders = 0;
-    else if (TOW_TANDEM_ENABLED) towLoad.riders = towedRiders(this.net.remotes.map, self, self, this.towing);
-    else towLoad.riders = this.towedBy(self);
+    else towLoad.riders = towedRiders(this.net.remotes.map, self, self, this.towing);
   }
 
   /**

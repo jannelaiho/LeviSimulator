@@ -153,6 +153,9 @@ export interface Pose {
   poles: boolean;
   board: boolean;
   boardCarry: boolean;
+  boardLeft: boolean;
+  /** Something else carries the body, so the feet leave the slope of the ground alone. */
+  aloft: boolean;
   sled: boolean;
   cup: boolean;
   badge: boolean;
@@ -165,6 +168,8 @@ export interface Pose {
   xc: boolean;
   xcSkiL: number;
   xcSkiR: number;
+  /** 1 when cross-country skis lie on the snow however the body above them leans */
+  xcStand: number;
   /** 1 under a car's roof, where a tall hat flattens; anything over 1 is how many metres lower that roof is */
   underRoof: number;
 }
@@ -225,6 +230,7 @@ export const NUMERIC_POSE_KEYS = [
   "expr",
   "xcSkiL",
   "xcSkiR",
+  "xcStand",
   "underRoof",
   "cig",
   "cigPuff",
@@ -282,6 +288,8 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
   poles: false,
   board: false,
   boardCarry: false,
+  boardLeft: false,
+  aloft: false,
   sled: false,
   cup: false,
   badge: false,
@@ -294,6 +302,7 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
   xc: false,
   xcSkiL: 0,
   xcSkiR: 0,
+  xcStand: 0,
   underRoof: 0,
 };
 
@@ -1701,7 +1710,10 @@ const SKI_HAND = new THREE.Vector3(0.2, 0.47, -0.22);
 const SKI_BASE = -0.13;
 const SKI_REST = -0.4;
 /** A carried snowboard lies along the hip on its edge, with the bindings outwards. */
-const BOARD_ON_EDGE = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0.1, -0.995), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -0.995, -0.1));
+const boardOnEdge = (side: number): THREE.Matrix4 =>
+  new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0.1, -0.995), new THREE.Vector3(side, 0, 0), new THREE.Vector3(0, -0.995 * side, -0.1 * side));
+const BOARD_ON_RIGHT = boardOnEdge(1);
+const BOARD_ON_LEFT = boardOnEdge(-1);
 const R0 = new THREE.Matrix4();
 const CM = new THREE.Matrix4();
 const BODY = newBodyFrame();
@@ -2058,7 +2070,7 @@ export class CharacterBatch {
       if (pose.stand > 0) this.ground(pose);
       this.put(PART.Board, pose.stand > 0 ? Dm : R, look.gear);
     } else if (pose.boardCarry) {
-      this.carriedBoard(look);
+      this.carriedBoard(look, pose.boardLeft);
     }
   }
 
@@ -2091,7 +2103,7 @@ export class CharacterBatch {
     const pose = m?.pose ?? src;
     this.setRoot(x, y, z, yaw, pose, look.scale);
     placeBody(BODY, pose, look.stoop ?? 0, m);
-    if (pose.stand > 0) this.ground(pose);
+    if (pose.stand > 0 || pose.xcStand > 0) this.ground(pose);
     this.blob(x, ground, z, yaw, pose, look.scale, m && spot ? footingOf(body.motions, look) : undefined);
     if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
     if (this.headless) this.eye.copy(EYES).applyMatrix4(Hm);
@@ -2169,7 +2181,7 @@ export class CharacterBatch {
       0,
       -(BENT.hip - BENT.knee) + pose.footPitch + (L ? pose.footL : pose.footR),
       L ? pose.skiYawL : pose.skiYawR,
-      back - out + (m?.footRoll ?? 0),
+      back - out + (m?.footRoll ?? 0) + pose.footRoll * pose.xcStand,
       "ZYX",
     );
     if (stand > 0) blendTo(Am, Fm, stand);
@@ -2253,6 +2265,7 @@ export class CharacterBatch {
   }
 
   private addLegs(pose: Pose, look: Look, lk: number): void {
+    if (pose.xcStand > 0) this.ground(pose);
     for (let s = -1; s <= 1; s += 2) {
       const L = s < 0;
       const hip = L ? pose.hipL : pose.hipR;
@@ -2263,7 +2276,17 @@ export class CharacterBatch {
       loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
       this.putLimb(PART.Shin, Km, look.bare ? look.skin : look.pants, lk);
       {
-        loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
+        loc(
+          Am,
+          Km,
+          0,
+          -SHIN,
+          0,
+          -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR),
+          L ? pose.skiYawL : pose.skiYawR,
+          pose.footRoll * pose.xcStand - s * out,
+          "ZYX",
+        );
         this.put(PART.Boot, Am, look.boot);
         this.addSki(pose, look, L);
       }
@@ -2273,7 +2296,9 @@ export class CharacterBatch {
   private addSki(pose: Pose, look: Look, L: boolean): void {
     if (pose.skis !== 1) return;
     if (pose.xc) {
-      xcSkiUnder(Ym, Am, R, pose, L);
+      loc(Xm, R, 0, 0, 0, pose.footPitch, 0, 0, "XYZ");
+      if (pose.xcStand > 0) blendTo(Xm, Gm, pose.xcStand);
+      xcSkiUnder(Ym, Am, Xm, pose, L);
       this.put(PART.Ski, Ym, look.gear);
     } else this.put(PART.Ski, Am, look.gear);
   }
@@ -2292,7 +2317,7 @@ export class CharacterBatch {
       if (pose.stand > 0) blendTo(Xm, Dm, pose.stand);
       this.put(PART.Board, Xm, look.gear);
     } else if (pose.boardCarry) {
-      this.carriedBoard(look);
+      this.carriedBoard(look, pose.boardLeft);
     }
     if (pose.sled) {
       loc(Xm, R0, 0, 0, 1.75, 0, 0, 0, "XYZ");
@@ -2325,9 +2350,10 @@ export class CharacterBatch {
     this.put(PART.Ski, Xm, look.gear);
   }
 
-  private carriedBoard(look: Look): void {
-    loc(Xm, Tm, 0.205 * look.bulk, 0.075, -0.02, 0, 0, 0.06, "XYZ");
-    Xm.multiply(BOARD_ON_EDGE);
+  private carriedBoard(look: Look, left: boolean): void {
+    const side = left ? -1 : 1;
+    loc(Xm, Tm, side * 0.205 * look.bulk, 0.075, -0.02, 0, 0, side * 0.06, "XYZ");
+    Xm.multiply(left ? BOARD_ON_LEFT : BOARD_ON_RIGHT);
     this.put(PART.Board, Xm, look.gear);
   }
 

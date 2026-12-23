@@ -2,8 +2,6 @@ import * as THREE from "three";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
 import { runIdle } from "../idle";
-import { idlePose } from "../npc/anim";
-import type { Pose } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
 import { emoteFromBits, emoteToBits } from "../player/emotes";
 import type { BoardReply } from "../scores/proto";
@@ -15,7 +13,7 @@ import { wx } from "../weather/state";
 import { setThinSolids } from "../world/thinSolids";
 import { ColdField } from "./field";
 import { outlook } from "./outlook";
-import { COLD_EMOTE, thermometerPose } from "./pose";
+import { COLD_EMOTE, lookPose } from "./pose";
 import { ColdPost, postSolid, smallThermometer, type Week } from "./post";
 import { BOARD, cleanCold, comparedTo, degrees, follow, nightOf, SETTLED_C, STILL_ENOUGH, tenth, WARMEST_C, whereFrom } from "./rules";
 
@@ -155,11 +153,6 @@ function lookText(st: ColdSt): string {
   const than = comparedTo(st.lastStop, c);
   const write = goodReading(st) ? "Write it down, or walk on" : coldNight() ? "Too mild to write down" : "Wait for a still, clear sky";
   return (st.text = `${degrees(c)}${than ? `, ${than}` : ""} · ${write}`);
-}
-
-function lookPose(t: Pose, mode: string, time: number): number {
-  if (mode === "walk") idlePose(t, time, 5, 0);
-  return thermometerPose(t);
 }
 
 function installPose(st: ColdSt): void {

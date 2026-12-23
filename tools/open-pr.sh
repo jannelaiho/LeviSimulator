@@ -41,9 +41,10 @@ After opening, or after a push of new commits of the branch's own, one line name
   file this branch changes too (tools/shared-files.sh), and a warning names the reviewed ones that conflict with it and merge
   first (tools/merge-order.sh). A change that can break an art style's shaders gets a reminder to compile them before the review,
   and one that changes looks a reminder to take the fixed set of pictures (game/tests/e2e/look-pairs.mjs). Neither comes when it
-  is done for the change as it is now: the check passed in this checkout, or both sheets are in the description under the names
-  they were saved with. Commits to tests, tools or documents leave both valid, and so does taking main in, unless
+  is done for the change as it is now: the check passed in this checkout, or both sheets are in the description under the link
+  texts that tools/pr-assets.sh prints. Commits to tests, tools or documents leave both valid, and so does taking main in, unless
   main changed lines right beside the branch's own or the heading of the same function.
+After the description is sent, a warning names each picture whose link GitHub did not store as it was written.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
@@ -344,6 +345,15 @@ else
   git -C "$root" push -q --set-upstream "$remote" "HEAD:refs/heads/$branch"
 fi
 
+# opened ANSWER: prints the address, then names each picture of the sent description that is not in the stored one.
+opened() {
+  printf '%s\n' "$1" | sed -n 1p
+  grep -Eo '!\[[^]]*\]\([^)]+\)' "$body_with_issue" | sort -u | while IFS= read -r picture; do
+    printf '%s\n' "$1" | grep -Fq -- "$picture" ||
+      warn "this picture does not show, its link was changed on the way to GitHub: $picture. Give the file a short plain name, upload it again with tools/pr-assets.sh and use the link it prints"
+  done
+}
+
 cd "$root"
 if [ -z "$existing" ]; then
   if open_now=$(gh_list "repos/$repo/pulls?state=open&per_page=100") && same_issue=$(printf '%s\n' "$open_now" | jq -r --rawfile body "$body_with_issue" '
@@ -356,20 +366,25 @@ if [ -z "$existing" ]; then
   else
     warn "could not tell whether another open pull request closes the same issue"
   fi
-  gh api "repos/$repo/pulls" -f title="$title" -f head="$head_owner:$branch" -f base="$base" \
-    -F body=@"$body_with_issue" -F draft="$draft" --jq .html_url ||
+  answer=$(gh api "repos/$repo/pulls" -f title="$title" -f head="$head_owner:$branch" -f base="$base" \
+    -F body=@"$body_with_issue" -F draft="$draft" --jq '.html_url, .body') || {
+    [ -z "$answer" ] || printf '%s\n' "$answer" >&2
     fail "the branch is pushed, but GitHub did not confirm the pull request; fix the refusal above if there is one, else run the same command again"
+  }
+  opened "$answer"
 else
   number=$(printf '%s\n' "$existing" | jq -r .number)
   update="update the title or description of pull request $number"
   [ "$draft" = false ] || warn "--draft is ignored for an open pull request"
   [ -n "$body_file" ] || [ -z "$issues" ] || warn "--issue is ignored without --body-file; the description is unchanged"
   if [ -n "$title" ] && [ -n "$body_file" ]; then
-    github_retry "$update" gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" -F body=@"$body_with_issue" --jq .html_url
+    answer=$(github_retry "$update" gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" -F body=@"$body_with_issue" --jq '.html_url, .body')
+    opened "$answer"
   elif [ -n "$title" ]; then
     github_retry "$update" gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" --jq .html_url
   elif [ -n "$body_file" ]; then
-    github_retry "$update" gh api -X PATCH "repos/$repo/pulls/$number" -F body=@"$body_with_issue" --jq .html_url
+    answer=$(github_retry "$update" gh api -X PATCH "repos/$repo/pulls/$number" -F body=@"$body_with_issue" --jq '.html_url, .body')
+    opened "$answer"
   else
     printf '%s\n' "$existing" | jq -r .html_url
   fi

@@ -2,6 +2,7 @@ import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 installStorageStub();
 installBrowserStubs();
 const { bundleWorld } = await import("./helpers/world.mjs");
+const { FriendScreen, friendClock } = await import("./helpers/friend.mjs");
 const M = await bundleWorld(`
 export { cutPart, geometryOf } from "./src/drive/doorCut.ts";
 export { carAt } from "./src/drive/carSeat.ts";
@@ -19,7 +20,7 @@ export { newPose } from "./src/npc/rig.ts";
 export { applyDriveCommand, driveOf, makeVehicle, RIDE_SEATS, tickDrive } from "./src/sim/vehicle.ts";
 export { newState } from "./src/sim/state.ts";
 export { RemotePlayers, remoteCarModel, remoteDoors } from "./src/net/remotes.ts";
-export { F, MODES, VEHICLES, rideCode, yawToWire } from "./src/net/protocol.ts";
+export { F, rideCode } from "./src/net/protocol.ts";
 export * as THREE from "three";
 `);
 let bad = 0;
@@ -239,21 +240,15 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
   M.remoteCarModel.fn = () => ({ y: 0, pitch: 0, roll: 0, seatY: 0.9, seatZ, doors });
   const swung = new Set();
   M.remoteDoors.swing = (_c, door) => swung.add(door);
-  const wire = (id, mode, x, z, veh = 0, vcol = 0) => [id, 0, x * 100, 0, z * 100, M.yawToWire(0), M.MODES.indexOf(mode), 0, 0, 0, 0, veh, vcol, ""];
-  const driving = wire(DRIVER, "drive", 0, 0, M.VEHICLES.indexOf("car") + 1, 0xb03020);
-  const riding = wire(PASSENGER, "ride", 0, 0, 0, M.rideCode(DRIVER, 1));
-  const beside = (id, side) => wire(id, "walk", side * 1.9, 0.6);
+  const driving = { id: DRIVER, mode: "drive", vehicle: "car", vcol: 0xb03020 };
+  const riding = { id: PASSENGER, mode: "ride", vcol: M.rideCode(DRIVER, 1) };
+  const beside = (id, side) => ({ id, mode: "walk", x: side * 1.9, z: 0.6 });
   for (const id of [DRIVER, PASSENGER]) remotes.add(id, "x", [0xff0000, 0x0000ff, 0, 0, 0xffffff, 0, 0]);
-  const { now } = performance;
-  let ms = 1e6;
-  performance.now = () => ms;
-  const show = (states) => {
+  const clock = friendClock();
+  const screen = new FriendScreen(remotes, cam, clock);
+  const show = (friends) => {
     swung.clear();
-    for (let i = 0; i < 180; i++) {
-      ms += DT * 1000;
-      if (i % 6 === 0) remotes.ingest(ms, states, 1);
-      remotes.update(DT, 1, cam, 12, false);
-    }
+    screen.keep(friends, 3);
     return [...swung].join();
   };
   show([beside(DRIVER, -1), beside(PASSENGER, 1)]);
@@ -273,9 +268,8 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
       drawn.push([x, z]);
       return add.call(this, x, y, z, ...rest);
     };
-    const hailed = wire(DRIVER, "drive", 0, 0, M.VEHICLES.indexOf("taxi") + 1, 0x111214);
-    hailed[9] = M.F.taxiRide;
-    const out = wire(PASSENGER, "walk", 30, 0);
+    const hailed = { id: DRIVER, mode: "drive", vehicle: "taxi", vcol: 0x111214, flags: M.F.taxiRide };
+    const out = { id: PASSENGER, mode: "walk", x: 30 };
     show([beside(DRIVER, 1), out]);
     ok(show([hailed, out]) === "3", "a friend's screen: a taxi's passenger gets in behind, by the door they stand at");
     drawn.length = 0;
@@ -288,7 +282,7 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
     ok(show([beside(DRIVER, -1), out]) === "2", "they get out on the side they are let out");
     const nearNow = (hide = false) => {
       drawn.length = 0;
-      ms += DT * 1000;
+      clock.pass(DT * 1000);
       remotes.update(DT, 1, cam, 12, hide);
       return drawn.filter(([x]) => Math.abs(x) < 2.5).length;
     };
@@ -297,10 +291,10 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
     show([hailed, out]);
     ok(nearNow() === 2, "a taxi's driver is there while it is");
     for (let i = 0; i < 180; i++) {
-      if (i % 6 === 0) remotes.ingest(ms, [beside(DRIVER, -1), out], 1);
+      if (i % 6 === 0) screen.hear([beside(DRIVER, -1), out]);
       nearNow(true);
     }
-    remotes.ingest(ms, [beside(DRIVER, -1), out], 1);
+    screen.hear([beside(DRIVER, -1), out]);
     ok(nearNow() === 1, "and is not left hanging in the air when the taxi goes while one is indoors");
     delete batch.add;
     M.remoteCarModel.fn = fn;
@@ -322,17 +316,14 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
       return add.call(this, x, y, z, yaw, pose, look, ...rest);
     };
     const side = kind === "snowcat" ? 2.8 : 1.1;
-    const by = (id, s) => wire(id, "walk", s * side, 0.4);
-    const drives = wire(DRIVER, "drive", 0, 0, M.VEHICLES.indexOf(kind) + 1, 0xc8141e);
-    const rides = wire(PASSENGER, "ride", 0, 0, 0, M.rideCode(DRIVER, 1));
-    const climbs = (states) => {
+    const by = (id, s) => ({ id, mode: "walk", x: s * side, z: 0.4 });
+    const drives = { id: DRIVER, mode: "drive", vehicle: kind, vcol: 0xc8141e };
+    const still = new FriendScreen(remotes, cam, clock, { idleTime: 1 });
+    const climbs = (friends) => {
       const seen = new Set();
-      for (let i = 0; i < 180; i++) {
-        ms += DT * 1000;
-        if (i % 6 === 0) remotes.ingest(ms, states, 1);
-        remotes.update(DT, 1, cam, 12, false);
+      still.keep(friends, 3, DT, () => {
         for (const id of [DRIVER, PASSENGER]) if (remotes.map.get(id).climb.moving) seen.add(id);
-      }
+      });
       return [...seen].join();
     };
     const sits = (id, seat) => {
@@ -344,7 +335,7 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
       return Math.max(...legs.map((v, i) => Math.max(Math.abs(v - poses.get(r.look)[i]), Math.abs(v - climbedInto[i]))));
     };
     climbs([by(DRIVER, -1), by(PASSENGER, 1)]);
-    const on = [climbs([drives, by(PASSENGER, 1)]), climbs([drives, rides])];
+    const on = [climbs([drives, by(PASSENGER, 1)]), climbs([drives, riding])];
     const off = [sits(DRIVER, 0), sits(PASSENGER, 1)];
     on.push(climbs([drives, by(PASSENGER, 1)]), climbs([by(DRIVER, -1), by(PASSENGER, 1)]));
     ok(on.join("|") === "2|3|3|2", `a friend's screen: ${kind}, driver and passenger climb on and off (${on.join("|")})`);
@@ -379,17 +370,18 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
   M.setPrefs({ calm: "off" });
   told.length = 0;
   show([driving]);
-  show([wire(DRIVER, "crashed", -1.9, 0.6)]);
+  show([{ ...beside(DRIVER, -1), mode: "crashed" }]);
   ok(told.join() === "drop", `the car of whoever is thrown off does not (${told})`);
   const between = (from, to) => {
-    remotes.ingest((ms += 5000), [wire(DRIVER, from, 0, 0)], 1);
-    remotes.ingest((ms += 100), [wire(DRIVER, to, 1, 0)], 1);
+    clock.pass(5000);
+    screen.hear([{ id: DRIVER, mode: from }]);
+    clock.pass(100);
+    screen.hear([{ id: DRIVER, mode: to, x: 1 }]);
     const { samples } = friend;
     return friend.sampleAt((samples.at(-1).t + samples.at(-2).t) / 2).x;
   };
   ok(between("drive", "walk") === 0, "nobody slides from the seat to the ground");
   ok(Math.abs(between("drive", "crashed") - 0.5) < 0.01, "but whoever is thrown off flies on evenly");
-  performance.now = now;
 }
 
 {

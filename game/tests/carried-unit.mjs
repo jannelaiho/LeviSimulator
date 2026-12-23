@@ -1,4 +1,5 @@
 import { build } from "./helpers/build.mjs";
+import { FriendScreen, friendClock } from "./helpers/friend.mjs";
 
 const noop = () => {};
 const ctx = new Proxy({}, { get: (t, k) => (k === "measureText" ? () => ({ width: 10 }) : k in t ? t[k] : noop), set: (t, k, v) => ((t[k] = v), true) });
@@ -42,8 +43,7 @@ const out = await build({
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { THREE, F } = M;
 
-let clock = 1e6;
-performance.now = () => clock;
+const clock = friendClock();
 
 let bad = 0;
 const is = (got, want, what) => {
@@ -157,25 +157,16 @@ cam.position.set(0, 2, 0);
 cam.lookAt(0, 2, -1);
 cam.updateMatrixWorld(true);
 let id = 2;
-const SKI = 1;
 function friend(flags, changesTo = null) {
   const remotes = new M.RemotePlayers(new THREE.Scene(), { heightAt: () => 0, features: { lifts: [] } });
   const n = id++;
   const r = remotes.add(n, "x", { jacket: 0xff0000, pants: 0x0000ff, hat: 0, skin: 0xffccaa, gear: 0xffffff, scale: 1 });
-  const send = (dt, mode) => remotes.ingest(clock - dt, [[n, 0, 0, 0, -1000, 0, mode, 0, 0, flags | F.grounded | F.hasSkis | F.board, 0, 0, 0, 0, ""]], 1);
-  for (const dt of [1200, 900, 600]) send(dt, changesTo === null ? 0 : SKI - changesTo);
-  const frame = () => {
-    clock += 1000 / 60;
-    remotes.update(1 / 60, 1, cam, 12, false);
-  };
-  for (let i = 0; i < 90; i++) frame();
+  const screen = new FriendScreen(remotes, cam, clock);
+  const doing = (mode) => [{ id: n, mode, z: -10, flags: flags | F.grounded | F.hasSkis | F.board }];
+  screen.keep(doing(changesTo === "walk" ? "ski" : "walk"), 1.5);
   if (changesTo === null) return r.pose;
-  for (const dt of [300, 200, 100, 0]) send(dt, changesTo);
   const spots = new Spots();
-  for (let i = 0; i < 90; i++) {
-    frame();
-    if (r.prevMode === (changesTo === SKI ? "ski" : "walk")) spots.see(r.pose);
-  }
+  screen.keep(doing(changesTo), 1.5, 1 / 60, () => r.prevMode === changesTo && spots.see(r.pose));
   return spots;
 }
 for (const [what, want, flags] of [
@@ -195,8 +186,8 @@ for (const [what, want, flags] of [
   ["a drink", LEFT, F.cup],
   ["a rifle", AWAY, M.weaponToBits("rifle", false, false)],
 ]) {
-  change(friend(flags, 0), false, want, `a friend, the board coming off with ${what}`);
-  change(friend(flags, SKI), true, want, `a friend, the board going on with ${what}`);
+  change(friend(flags, "walk"), false, want, `a friend, the board coming off with ${what}`);
+  change(friend(flags, "ski"), true, want, `a friend, the board going on with ${what}`);
 }
 
 const ride = (t) =>

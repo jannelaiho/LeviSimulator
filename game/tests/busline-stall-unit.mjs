@@ -44,6 +44,8 @@ const npcs = {
   traffic: { props: [], solids: [], herd: [], kindFootprint: () => [1.28, 6.5, 6.1] },
   bodies: [],
   bubbles: { say() {} },
+  rideDeer: { anyNear: () => false, makeWay: () => false },
+  inSight: () => false,
 };
 const s = {
   player: { x: 1e6, y: 0, z: 1e6, yaw: 0, vx: 0, vy: 0, vz: 0, speed: 0, mode: "walk", grounded: true },
@@ -242,6 +244,52 @@ if (found) {
   friend.cur.mode = "walk";
   friend.cur.vcol = JOIN_TAG | JK.bus;
   ok(view.seatOf(17, c) !== alone, "where a friend who rides does take one");
+}
+
+{
+  const away = { ...s, player: { ...s.player, x: 1e6, z: 1e6 } };
+  const late = (over = {}) => {
+    const view = new BusLine({
+      world,
+      npcs: { ...npcs, traffic: { ...npcs.traffic, props: [] }, ...over },
+      net: null,
+      getState: () => away,
+      toast() {},
+      tour: null,
+    });
+    view.clock = () => T;
+    view.update(1 / 60, away);
+    const c = view.coaches[0];
+    c.s -= 600;
+    c.onTime = false;
+    view.pose(c);
+    const from = { s: c.s, x: c.x, z: c.z };
+    pathAt(L.pts, L.cum, (c.s + 600) % L.total, o);
+    return { view, c, from, to: { x: o[0], z: o[1] } };
+  };
+  const moved = ({ view, c, from }, st = away) => {
+    T += 1 / 60;
+    view.update(1 / 60, st);
+    return c.s - from.s > 100;
+  };
+  const at = (p) => ({ ...away, player: { ...away.player, x: p.x + 60, z: p.z } });
+  const looking = (p) => ({ inSight: (x, _y, z) => Math.hypot(x - p.x, z - p.z) < 30 });
+
+  ok(moved(late()), "a late coach nobody sees goes back to its timetable");
+  let q = late();
+  ok(!moved(q, at(q.from)), "one beside the player does not vanish");
+  q = late();
+  ok(!moved(q, at(q.to)), "nor does it appear beside the player");
+  q = late();
+  q.view.o.npcs = { ...q.view.o.npcs, ...looking(q.from) };
+  ok(!moved(q), "one in view from afar does not vanish");
+  q = late();
+  q.view.o.npcs = { ...q.view.o.npcs, ...looking(q.to) };
+  ok(!moved(q), "nor does it appear in view");
+  q = late();
+  q.c.s -= 700;
+  q.view.pose(q.c);
+  ok(moved(q, at(q.to)), "a very late one also returns close by, once the player looks away");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

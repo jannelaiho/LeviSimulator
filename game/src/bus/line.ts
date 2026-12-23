@@ -93,6 +93,12 @@ const byId = (a: number, b: number) => a - b;
 const SEATS = 14;
 const SEAT_SNAP = 25;
 const GAP = 1;
+const LATE_M = 400;
+const VERY_LATE_M = 1200;
+const NEAR_M = 150;
+const DEER_LOOK_M = 96;
+const DEER_STEP_M = 8;
+const DEER_SIDE_M = 2;
 
 const ahead = { fx: 0, fz: 0, hw: 0, nose: 0, x: 0, z: 0, free: 0 };
 
@@ -238,6 +244,11 @@ export class BusLine {
     return { j: 0, at: (cyc + 1) * L.total + L.stops[0].s };
   }
 
+  private at(s: number): void {
+    const L = this.route!;
+    pathAt(L.pts, L.cum, ((s % L.total) + L.total) % L.total, o4);
+  }
+
   private pose(c: Coach): void {
     const L = this.route!,
       w = this.o.world;
@@ -261,6 +272,24 @@ export class BusLine {
       hr = w.heightAt(c.x - dx * AXLE_R, c.z - dz * AXLE_R);
     c.y = hr + (hf - hr) * k;
     c.prop.pitch = Math.atan2(hf - hr, AXLE_F + AXLE_R);
+  }
+
+  /** Reindeer are not shared between players: one that held the bus up would put it in two places. */
+  private shooDeer(c: Coach): void {
+    const deer = this.o.npcs.rideDeer;
+    if (!deer.anyNear(c.x, c.z, DEER_LOOK_M + 16)) return;
+    const half = this.box[0] + DEER_SIDE_M,
+      nose = this.box[1];
+    const fx = -Math.sin(c.yaw),
+      fz = -Math.cos(c.yaw);
+    let noticed = deer.makeWay(c.x - fx * nose, c.z - fz * nose, fx, fz, nose * 2 + 40, half);
+    for (let q = nose; q < DEER_LOOK_M; q += DEER_STEP_M) {
+      this.at(c.s + q);
+      if (deer.makeWay(o4[0], o4[1], o4[2], o4[3], DEER_STEP_M, half)) noticed = true;
+    }
+    if (!noticed || c.prop.honkT > 0) return;
+    c.prop.honkT = 12;
+    this.say("*honk*", c);
   }
 
   private freeAhead(c: Coach, s: SimState): number {
@@ -321,8 +350,7 @@ export class BusLine {
         c.onTime = true;
       }
       const prop = c.prop;
-      const watched = !s.interior && target > c.s && target - c.s < 1200 && Math.hypot(s.player.x - c.x, s.player.z - c.z) < 150;
-      if (jump || (Math.abs(target - c.s) > 400 && !watched)) this.skip(c, target, r.v, s);
+      if (jump || (Math.abs(target - c.s) > LATE_M && !this.watched(c, i, target, s))) this.skip(c, target, r.v, s);
       else if (el > 0) {
         if (prop.active && prop.v === 0 && c.v > 1.2) {
           c.hit = 4;
@@ -332,6 +360,7 @@ export class BusLine {
           this.say("The driver looks at you over his glasses. For a long time.", c);
           if (this.ride?.ci === i) this.o.toast("The driver stands on the brakes. Your face meets the seat in front. Ow.", "bad");
         }
+        this.shooDeer(c);
         const free = this.freeAhead(c, s);
         const diff = target - c.s;
         if (c.hit > 0) {
@@ -396,6 +425,46 @@ export class BusLine {
     }
   }
 
+  private watched(c: Coach, i: number, target: number, s: SimState): boolean {
+    if (s.interior || target <= c.s) return false;
+    const veryLate = target - c.s >= VERY_LATE_M;
+    if (this.ride?.ci === i) return !veryLate;
+    const near = veryLate ? 0 : NEAR_M;
+    if (this.seen(c.x, c.y, c.z, near, s)) return true;
+    this.at(this.clearTo(c.s, target, s));
+    const x = o4[0],
+      z = o4[1];
+    return this.seen(x, this.o.world.heightAt(x, z), z, near, s);
+  }
+
+  private seen(x: number, y: number, z: number, near: number, s: SimState): boolean {
+    return Math.hypot(s.player.x - x, s.player.z - z) < near || this.o.npcs.inSight(x, y, z);
+  }
+
+  /** How far along its route the coach can be moved before it would land on a player. */
+  private clearTo(from: number, target: number, s: SimState): number {
+    const hw = this.box[0] + 0.8,
+      nose = this.box[1] + 2.5;
+    const p = s.player;
+    const me = !this.ride && !s.interior && p.mode !== "inside" && p.mode !== "lift" && !p.perch;
+    for (let q = from + nose; q < target + nose; q += 2) {
+      this.at(q);
+      let hit = me && Math.hypot(p.x - o4[0], p.z - o4[1]) < hw;
+      if (!hit)
+        for (const rp of this.o.net?.remotes.map.values() ?? []) {
+          const o = rp.cur;
+          if (!o || o.interior) continue;
+          if (aboardBus(o)) continue;
+          if (Math.hypot(o.x - o4[0], o.z - o4[1]) < hw) {
+            hit = true;
+            break;
+          }
+        }
+      if (hit) return Math.max(from, q - nose);
+    }
+    return target;
+  }
+
   private skip(c: Coach, target: number, v: number, s: SimState): void {
     const from = c.s;
     c.skipped = -1;
@@ -416,30 +485,7 @@ export class BusLine {
       c.onTime = true;
       return;
     }
-    let to = target;
-    const L = this.route!;
-    const hw = this.box[0] + 0.8,
-      nose = this.box[1] + 2.5;
-    const p = s.player;
-    const me = !this.ride && !s.interior && p.mode !== "inside" && p.mode !== "lift" && !p.perch;
-    for (let q = from + nose; q < target + nose; q += 2) {
-      pathAt(L.pts, L.cum, ((q % L.total) + L.total) % L.total, o4);
-      let hit = me && Math.hypot(p.x - o4[0], p.z - o4[1]) < hw;
-      if (!hit)
-        for (const rp of this.o.net?.remotes.map.values() ?? []) {
-          const o = rp.cur;
-          if (!o || o.interior) continue;
-          if (aboardBus(o)) continue;
-          if (Math.hypot(o.x - o4[0], o.z - o4[1]) < hw) {
-            hit = true;
-            break;
-          }
-        }
-      if (hit) {
-        to = Math.max(from, q - nose);
-        break;
-      }
-    }
+    const to = this.clearTo(from, target, s);
     c.s = to;
     c.v = to === target ? v : 0;
     c.onTime = to === target;

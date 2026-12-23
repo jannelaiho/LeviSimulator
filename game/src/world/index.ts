@@ -33,6 +33,7 @@ import { applyRoofSnow } from "./roofSnow";
 import { Town, type DoorInfo } from "./town";
 import { DrawnViews } from "../render/drawnViews";
 import { Lifts, stationBuildingIds } from "./lifts";
+import { slopeUnderCover } from "./stationCover";
 import { PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks";
 import { tourSites } from "../../../places/levi/content/tours/sites";
@@ -686,6 +687,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     placement: makePlacement(props, queries, extras),
     shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
     clearLogEnds: (pos) => queries.clearLogEnds(pos),
+    slopeUnderCover: (x, y, z, ux, uz, reach, slope) => slopeUnderCover(lifts.covers, x, y, z, ux, uz, reach, slope),
     venueNear: (x, z, maxDist) => venueNear(features, x, z, maxDist),
     liftNear: (x, z, maxDist) => liftNear(features, x, z, maxDist),
     liftPath: (lift) => lifts.path(lift),

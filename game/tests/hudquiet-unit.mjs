@@ -59,7 +59,8 @@ const withConstants = (text) => {
 };
 const askStyle = (css) => asks(withConstants(css)).filter((rule) => rule.includes("[style"));
 ok(
-  askStyle('const W = `:is(.a,.b):not([style*="none"])`;\nconst CSS = S`.p:not(:has(${W})){} .q:has(.r){}`;').length === 1,
+  askStyle(['const W = `:is(.a,.b):not([style*="none"])`;', "const CSS = S`.p:not(:has($", "{W})){} .q:has(.r){}`;"].join("\n").replace("$\n", "$")).length ===
+    1,
   "a style in :has() is found, also behind a constant",
 );
 const sheets = fs.globSync("src/**/*.{css,ts}");

@@ -18,7 +18,7 @@ export default defineFeature("knots", {
         return !!it && it.seat < 0 && Math.hypot(it.x - at.x, it.z - at.z) < NEAR_M;
       },
     });
-    interiors.knotsHook = { label: () => talk.label, use: (p) => talk.look(p) };
+    interiors.knotsHook = { label: () => talk.label, use: (from) => talk.look(from), fresh: () => talk.fresh };
     ctx.onFrame("afterNpcs", (f) => {
       if (!f.paused) talk.update(f.dt, interiors.currentId);
     });

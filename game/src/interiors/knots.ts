@@ -60,6 +60,10 @@ export class KnotTalk<T extends Bather> {
     return this.seen && !this.builder ? AGAIN : ADMIRE;
   }
 
+  get fresh(): boolean {
+    return !this.seen;
+  }
+
   look(at: Bather): void {
     if (this.builder) {
       while (this.turn < TALK.length && !this.speaker(TALK[this.turn])) this.turn++;

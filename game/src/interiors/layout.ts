@@ -944,6 +944,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.light(hx + 1.3, 1.6, hz - 0.6, "#ffb860", 4, 12, "flicker");
   l.prop("benchKnots", -0.25, sz0 + 1.45, { y: 0.46 });
   l.point("knots", -0.25, sz0 + 1.95, 0.65, ADMIRE);
+  l.points[l.points.length - 1].along = { x0: sx0, x1: sx1, r: 1.1 };
   return l.build(
     "sauna",
     inp.id,

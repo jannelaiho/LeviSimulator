@@ -19,9 +19,24 @@ const sampledAt = ({ startTime, timeDeltas }) => {
   return timeDeltas.map((delta) => (at += delta));
 };
 
+function markNodes({ nodes }) {
+  const children = new Map(nodes.map((n) => [n.id, n.children ?? []]));
+  const marks = nodes.filter((n) => n.callFrame.functionName === CLOCK_MARK).map((n) => n.id);
+  // a list that grows while it is walked
+  for (const id of marks) marks.push(...children.get(id));
+  return new Set(marks);
+}
+
+/** The profile without the time the mark itself took, which is not the game's. */
+export function withoutMark(profile) {
+  const marks = markNodes(profile);
+  const root = profile.nodes[0].id;
+  return { ...profile, samples: profile.samples.map((id) => (marks.has(id) ? root : id)) };
+}
+
 /** The page's times `starts` (ms) on the clock of the profile (µs), without those after its end; `mark` is what `markProfileClock` answered. */
 export function onProfileClock(profile, mark, starts) {
-  const marks = new Set(profile.nodes.filter((n) => n.callFrame.functionName === CLOCK_MARK).map((n) => n.id));
+  const marks = markNodes(profile);
   const first = profile.samples.findIndex((id) => marks.has(id));
   if (first < 0) throw new Error("the profile does not show the mark that ties it to the page's clock");
   const from = sampledAt(profile)[first] - mark * 1000;
@@ -31,7 +46,7 @@ export function onProfileClock(profile, mark, starts) {
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 /**
- * The script time of every frame, from one of `starts` (µs, on the profile's clock) to the next, with timers and garbage
+ * The script time of every frame the game drew, from one of `starts` (µs, on the profile's clock) to the next, with timers and garbage
  * collection between them. The functions of a slow frame are those that took longer than in the middle one of all frames,
  * each with everything it called.
  */

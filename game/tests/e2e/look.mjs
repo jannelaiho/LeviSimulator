@@ -10,7 +10,7 @@ import { findLoneTree, holdCamera, readTree, TREE_KINDS } from "./helpers/loneTr
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { traceFrame, traceText } from "./helpers/moveTrace.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
-import { markProfileClock, onProfileClock, placeOf, slowFrames } from "./helpers/slowFrames.mjs";
+import { markProfileClock, onProfileClock, placeOf, slowFrames, withoutMark } from "./helpers/slowFrames.mjs";
 import { isPerDraw, steadyTime } from "./helpers/steadyTime.mjs";
 import { crowdStillMoving, joinCrowd } from "./helpers/seededCrowd.mjs";
 import { enterSeeded, readSeed, SEED_STEP_MS, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
@@ -339,7 +339,7 @@ async function drawsPerGroup(page) {
 
 function writeForStop(file, stop, text) {
   const { dir, name, ext } = path.parse(file);
-  const to = path.join(dir, `${name}${stops.length > 1 ? `-${stop.label}` : ""}${ext}`);
+  const to = path.resolve(dir, `${name}${stops.length > 1 ? `-${stop.label}` : ""}${ext}`);
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.writeFileSync(to, text);
   return to;
@@ -379,6 +379,8 @@ async function profileFrames(page, ctx, target, stop) {
     ({ from, reset }) => {
       const now = window.__seed?.realNow ?? (() => performance.now());
       window.__frameStarts = [];
+      window.__drawnStarts = [];
+      let rendered = window.__levi.renderer.info.render.frame;
       window.__trace = [];
       window.__profileFrames = 0;
       window.__profileCalls = 0;
@@ -386,7 +388,11 @@ async function profileFrames(page, ctx, target, stop) {
       const L = window.__levi;
       const f = () => {
         if (!window.__profileCounting) return;
-        window.__frameStarts.push(now());
+        const at = now();
+        window.__frameStarts.push(at);
+        // under an open menu, map or phone the game leaves out every other frame
+        if (rendered !== L.renderer.info.render.frame) window.__drawnStarts.push(at);
+        rendered = L.renderer.info.render.frame;
         window.__profileFrames++;
         if (window.__traceFrame) window.__trace.push(window.__traceFrame(L));
         window.__profileCalls += L.renderer.info.render.calls;
@@ -422,14 +428,15 @@ async function profileFrames(page, ctx, target, stop) {
     seen.push(await sample());
   }
   const done = await playing;
-  const { profile } = await cdp.send("Profiler.stop");
+  const { profile: marked } = await cdp.send("Profiler.stop");
   const heapProfile = opt.heap ? (await cdp.send("HeapProfiler.stopSampling")).profile : null;
-  const { starts, trace } = await page.evaluate(() => {
+  const { starts, drawn, trace } = await page.evaluate(() => {
     window.__profileCounting = false;
     window.__drawAgain();
-    return { starts: window.__frameStarts, trace: window.__trace };
+    return { starts: window.__frameStarts, drawn: window.__drawnStarts, trace: window.__trace };
   });
-  const frameStarts = onProfileClock(profile, mark, starts);
+  const frameStarts = onProfileClock(marked, mark, starts);
+  const profile = withoutMark(marked);
   const framesDrawn = frameStarts.length;
   const last = seen[seen.length - 1];
   const callsPerFrame = last.drawn / Math.max(1, last.frames);
@@ -448,7 +455,7 @@ async function profileFrames(page, ctx, target, stop) {
     ...selfTimes(profile, Math.max(1, framesDrawn), Number(opt.top), callsPerFrame),
     ...heap,
     ...(done.length ? { during: done } : {}),
-    ...(SLOWEST ? { slow: slowFrames({ profile, starts: frameStarts, top: SLOWEST }) } : {}),
+    ...(SLOWEST ? { slow: slowFrames({ profile, starts: onProfileClock(marked, mark, drawn), top: SLOWEST }) } : {}),
     ...(opt.raw === null ? {} : { raw: writeForStop(opt.raw, stop, JSON.stringify(raw)) }),
     ...(opt.trace === null ? {} : { trace: writeForStop(opt.trace, stop, traceText(trace)) }),
     costs,

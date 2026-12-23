@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { traceFrame, traceText } from "./e2e/helpers/moveTrace.mjs";
-import { onProfileClock, slowFrames } from "./e2e/helpers/slowFrames.mjs";
+import { onProfileClock, slowFrames, withoutMark } from "./e2e/helpers/slowFrames.mjs";
 
 const node = (id, functionName, children = []) => ({ id, callFrame: { functionName, url: id > 3 ? "http://x/app.js" : "", lineNumber: id }, children });
 const nodes = [
@@ -11,8 +11,9 @@ const nodes = [
   node(5, "walk"),
   node(6, "openMap", [7]),
   node(7, "paint"),
-  node(8, "markProfileClock"),
+  node(8, "markProfileClock", [10]),
   node(9, "onTimer"),
+  node(10, "now"),
 ];
 // [function, ms] one after another, from the moment 1,000,000 µs
 const profileOf = (list) => {
@@ -30,7 +31,8 @@ const profileOf = (list) => {
 // the page's clock says 500 where the profile's says 1,010,000 µs; frames of 16, 60, 16, 30 and 16 ms begin 20 ms later
 const profile = profileOf([
   [2, 10],
-  [8, 20],
+  [8, 5],
+  [10, 15],
   [5, 10],
   [2, 6],
   [5, 12],
@@ -47,6 +49,7 @@ const profile = profileOf([
 const starts = onProfileClock(profile, 500, [520, 536, 596, 612, 642, 658, 900]);
 assert.deepEqual(starts, [1_030_000, 1_046_000, 1_106_000, 1_122_000, 1_152_000, 1_168_000]);
 assert.equal(starts.length, 6, "a frame after the end of the profile is left out");
+assert.deepEqual(withoutMark(profile).samples.slice(0, 4), [2, 1, 1, 5], "the mark and what it called are nobody's time");
 assert.throws(() => onProfileClock(profileOf([[5, 1]]), 0, [1]), /does not show the mark/);
 
 const slow = slowFrames({ profile, starts, top: 2 });

@@ -14,7 +14,7 @@ issues and pull requests too, so that nothing is filed twice.
 
 ## 2. Start the round
 
-From the repository root, on the newest `main` (the build and the five parts take about half an hour):
+From the repository root, on the newest `main` (the build and the five parts take about twenty minutes):
 
 ```sh
 D=$(mktemp -d) && ln -s "$PWD"/game/tests/e2e/playtest/*.mjs "$D" && echo "$D"

@@ -19,9 +19,9 @@ const TWIG = c("#6d6462");
 const RIME = c("#9d9d99");
 
 type Strokes = ReturnType<typeof treeStrokes>;
-type Ring = [y: number, x: number, z: number, radius: number, color: THREE.Color];
+export type Ring = [y: number, x: number, z: number, radius: number, color: THREE.Color];
 
-function trunk({ tri }: Strokes, rings: Ring[], sides: number): void {
+export function trunk({ tri }: Strokes, rings: Ring[], sides: number): void {
   const at = ([y, x, z, r]: Ring, s: number) => {
     const a = (s / sides) * Math.PI * 2;
     return [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
@@ -39,7 +39,7 @@ function trunk({ tri }: Strokes, rings: Ring[], sides: number): void {
 const mixed = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
 
 /** Height, direction, reach along it, half width and thickness of each tuft of needles. */
-const TUFTS: readonly (readonly number[])[] = [
+export const TUFTS: readonly (readonly number[])[] = [
   [0.44, 0.4, 0.14, 0.099, 0.055],
   [0.53, 3.5, 0.135, 0.116, 0.061],
   [0.6, 1.4, 0.11, 0.133, 0.067],

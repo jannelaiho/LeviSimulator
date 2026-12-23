@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { World } from "../types";
 import type { Brawl } from "./fight";
 import { BOARD_STANCE_YAW, boardOnShoulder, boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim";
+import { riseAcross } from "./skiFeet";
 import type { QueueLeaver } from "./boarding";
 import { lodFor, slopeLife, spawnHidden, tierDt, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
@@ -1183,7 +1184,7 @@ export class Skiers {
   private lean(sk: Skier, dt: number, extra = 0): void {
     const rate = clamp(sk.yawRate, -1.6, 1.6);
     const fade = clamp((sk.v - 1.5) / 3.5, 0, 1);
-    const want = sk.fallT > 0 || sk.board ? 0 : clamp(Math.atan((rate * sk.v) / 9.8) * fade + extra, -0.6, 0.6);
+    const want = sk.fallT > 0 ? 0 : clamp(Math.atan((rate * sk.v) / 9.8) * fade + extra, -0.6, 0.6);
     sk.leanS += (want - sk.leanS) * Math.min(1, dt * 5);
     if (!Number.isFinite(sk.leanS)) sk.leanS = 0;
   }
@@ -1905,6 +1906,7 @@ export class Skiers {
       const lod = lodFor(c, sk.x, sk.y, sk.z, 760);
       if (lod < 0) continue;
       let yaw = sk.yaw;
+      const across = lod < 2 ? riseAcross(this.world.heightAt, sk.x, sk.z, yaw) : 0;
       if (sk.akja && sk.victim) {
         const bx = sk.x + Math.sin(sk.yaw) * AKJA_BACK,
           bz = sk.z + Math.cos(sk.yaw) * AKJA_BACK;
@@ -1932,18 +1934,12 @@ export class Skiers {
         else pose.skis = 2;
       } else if (sk.board) {
         sk.fa = null;
-        boardPose(pose, sk.v > 1 ? Math.cos(sk.phase) : 0, sk.slope, c.time, sk.seed);
+        boardPose(pose, -sk.leanS, sk.slope, c.time, sk.seed, 0, sk.v, across);
         yaw += BOARD_STANCE_YAW;
       } else {
         sk.fa = null;
-        skiPose(pose, sk.leanS, sk.v > 12 ? 0.6 : 0, sk.plough ? 1 : 0, sk.slope, c.time, sk.seed);
-        if (sk.v < 0.5) {
-          pose.torsoPitch = 0.1;
-          pose.hipL = pose.hipR = 0.15;
-          pose.kneeL = pose.kneeR = 0.3;
-          pose.crouch = 0.03;
-          pose.headYaw = Math.sin(c.time * 0.3 + sk.seed) * 0.6;
-        }
+        skiPose(pose, sk.leanS, sk.v > 12 ? 0.6 : 0, sk.plough ? 1 : 0, sk.slope, c.time, sk.seed, sk.v, across);
+        if (sk.v < 0.5) pose.headYaw = Math.sin(c.time * 0.3 + sk.seed) * 0.6;
       }
       if (sk.patrol) {
         pose.badge = true;

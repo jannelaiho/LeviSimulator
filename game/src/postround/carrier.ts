@@ -89,6 +89,7 @@ function kickingPose(p: Pose, time: number, look: Look, speed: number): void {
   const footZ = THREE.MathUtils.lerp(-0.25 + push * 1.0, 0.72, coast);
   const footY = THREE.MathUtils.lerp(0.09 + lift * 0.12, 0.16, coast);
   rideLegIK(p, 1, THREE.MathUtils.lerp(0.2, 0.34, coast) / s, footY / s - hip, footZ / s);
+  p.fistL = p.fistR = 0.9;
   for (const side of [-1, 1]) rideArmIK(p, side, (side * HANDLE[0]) / s, HANDLE[1] / s - hip, HANDLE[2] / s, look.bulk);
 }
 

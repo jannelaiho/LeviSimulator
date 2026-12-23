@@ -21,6 +21,9 @@ const out = await build({
       `export { idlePose, mixPose, seatedPose, skiPose, walkPose } from "./src/npc/anim.ts";`,
       `export { cleanCharLook, randomCharLook, toRigLook, toWire } from "./src/profiles/look.ts";`,
       `export { toLook } from "./src/net/identity.ts";`,
+      `export { guardArms, movePose } from "./src/combat/poses.ts";`,
+      `export { localFightPose } from "./src/combat/localPose.ts";`,
+      `export { throwPose, THROW_RELEASE } from "./src/combat/weapons.ts";`,
       `export { climbPose } from "./src/player/climbPose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { NUM_KEYS } from "./src/player/poseKeys.ts";`,
@@ -257,6 +260,27 @@ const roofFor = (seat, kind) => {
   batch.end();
   return batch.body.array[ROOF];
 };
+ok(
+  ["fistL", "fistR"].every((k) => M.NUM_KEYS.includes(k)),
+  "how closed the hands are goes over to the player's and a friend's figure with the rest of the pose",
+);
+const inFight = [
+  ...["jab", "cross", "hook", "haymaker"].map((move) => (p) => M.movePose(p, move, 0.1)),
+  (p) => M.guardArms(p, 1),
+  (p) => M.localFightPose(p, { downT: 0, calm: 0 }, 0),
+];
+ok(
+  inFight.every((strike) => {
+    const p = M.newPose();
+    strike(p);
+    return p.fistL === 1 && p.fistR === 1;
+  }),
+  "every punch, the guard and the stance between blows are made with fists",
+);
+const thrown = [M.newPose(), M.newPose()];
+M.throwPose(thrown[0], 0);
+M.throwPose(thrown[1], M.THROW_RELEASE);
+ok(thrown[0].fistR > 0.5 && thrown[1].fistR === 0, "a throwing hand lets go when the thing leaves it");
 ok(M.NUM_KEYS.includes("underRoof"), "how low the roof is goes over to a friend's figure with the rest of the pose");
 ok(
   roofFor(0, "car") === 1 && Math.abs(roofFor(2, "taxi") - 1 - M.BACK_ROOF_DROP) < 1e-5 && roofFor(2, "van") === 0 && roofFor(0, "snowcat") === 0,

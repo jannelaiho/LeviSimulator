@@ -549,6 +549,7 @@ interface ThrowPose {
 export function throwPose(p: ThrowPose, at: number): void {
   if (at < THROW_RELEASE) {
     const k = Math.min(1, at / (THROW_RELEASE * 0.7));
+    p.fistR = 0.85;
     p.shR = 3.3 * k + p.shR * (1 - k);
     p.elbowR = 1.5 * k + p.elbowR * (1 - k);
     p.armOutR = 0.35;
@@ -557,6 +558,7 @@ export function throwPose(p: ThrowPose, at: number): void {
     p.torsoYaw = 0.45 * k;
     p.torsoPitch = -0.12 * k;
   } else {
+    p.fistR = 0;
     p.shR = 1.25;
     p.elbowR = 0.15;
     p.armOutR = 0.1;

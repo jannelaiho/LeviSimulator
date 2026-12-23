@@ -127,7 +127,7 @@ export interface Pose {
   elbowR: number;
   twistL: number;
   twistR: number;
-  /** 0 is an open hand, 1 a fist; what a hand visibly holds closes it anyway */
+  /** 0 is an open hand, 1 a fist; poles, a shovel, a flag, a phone and whatever is drunk or eaten close it anyway */
   fistL: number;
   fistR: number;
   poleL: number;
@@ -1656,7 +1656,7 @@ const POLE_FIST = 0.95;
 const VESSEL_FIST = 0.5;
 function fist(p: Pose & HandPose, left: boolean): number {
   const own = left ? p.fistL : p.fistR;
-  if (p.poles || (!left && (p.shovel || p.flag))) return Math.max(own, POLE_FIST);
+  if (p.poles || p.shovel || (!left && p.flag)) return Math.max(own, POLE_FIST);
   if ((!left && (p.cup || p.phone)) || (p.held && !!p.heldL === left)) return Math.max(own, VESSEL_FIST);
   return own;
 }

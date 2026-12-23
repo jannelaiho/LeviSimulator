@@ -92,6 +92,7 @@ function punchPose(p: Pose, m: MoveId, r: number, ext: number, back: number): nu
 
 function haymakerPose(p: Pose, w: number, s: number, r: number, miss: boolean): number {
   stance(p, 1);
+  p.fistL = p.fistR = 1;
   p.shL = 1.1;
   p.elbowL = 2.0;
   p.armOutL = 0.2;

@@ -22,6 +22,8 @@ export interface ArtMaterials {
   skiTrails: THREE.MeshLambertMaterial;
   /** Heaps standing on the ground: snowbanks, drifts against walls, jumps and shaped turns. */
   snowPiles: THREE.Material;
+  /** What stands about outdoors: stones, bushes, stumps, benches, snow cannons, things in the yards. White vertex colour is snow lying on it. */
+  scenery: THREE.MeshLambertMaterial;
   /** Ski, tyre and foot marks, multiplied onto the snow. */
   tracks: THREE.ShaderMaterial;
   skiSpray: THREE.ShaderMaterial;

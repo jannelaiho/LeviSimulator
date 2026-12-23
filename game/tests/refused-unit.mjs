@@ -61,7 +61,7 @@ globalThis.WebSocket = class {
 
 const out = await build({
   stdin: {
-    contents: `export { NetClient } from "./src/net/client.ts"; export { owe, owedNow, refusedForGood, settle } from "./src/scores/owed.ts"; export { boardOf } from "./src/scores/boards.ts"; export { periodsAt, lateBy, SCORES_LATE_MS } from "./src/scores/proto.ts"; export { Scores } from "./worker/scores.ts";`,
+    contents: `export { NetClient } from "./src/net/client.ts"; export { owe, owedNow, refusedForGood, settle } from "./src/scores/owed.ts"; export { boardOf, BOARDS } from "./src/scores/boards.ts"; export { periodsAt, lateBy, SCORES_LATE_MS } from "./src/scores/proto.ts"; export { Scores } from "./worker/scores.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -97,6 +97,18 @@ const triesIn = (ms) => {
   pass(ms);
   return urls.length - n;
 };
+
+{
+  const now = Date.UTC(2026, 11, 28, 9);
+  const kept = (board, values) => {
+    const c = { pb: {}, sent: {}, owed: {} };
+    for (const v of values) M.owe(c, M.boardOf(board), v, "", now);
+    return M.owedNow(c, now).map((o) => o.v);
+  };
+  const fastest = M.BOARDS.find((b) => b.best === "min").id;
+  ok(kept(fastest, [60, 50, 70]).join() === "50", "of three times the shortest waits for the server");
+  ok(kept("ski.speed", [60, 90, 70]).join() === "90", "of three speeds the highest does");
+}
 
 {
   const { nc } = client();

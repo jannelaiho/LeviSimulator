@@ -2243,7 +2243,6 @@ export function vehicleLighting(dark: number): void {
   VMAT.light.color.setScalar(0.8 + 2.8 * dark);
 }
 
-const plateCache = new Map<string, THREE.MeshLambertMaterial>();
 export function fakePlate(seed: number): string {
   const L = "ABCEFGHIJKLMNOPRSTUVXYZ";
   let s = (seed * 2654435761) >>> 0;
@@ -2252,8 +2251,6 @@ export function fakePlate(seed: number): string {
   return `${a}-${1 + Math.floor(nx() * 999)}`;
 }
 export function plateMaterial(text: string): THREE.MeshLambertMaterial {
-  let m = plateCache.get(text);
-  if (m) return m;
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 64;
@@ -2282,9 +2279,7 @@ export function plateMaterial(text: string): THREE.MeshLambertMaterial {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  m = artMaterial("things", new THREE.MeshLambertMaterial({ map: t }));
-  plateCache.set(text, m);
-  return m;
+  return artMaterial("things", new THREE.MeshLambertMaterial({ map: t }));
 }
 
 class LampGlow {

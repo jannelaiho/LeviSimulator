@@ -46,12 +46,12 @@ const SHAPES: Record<SignMake, Shape> = {
   enamel: { cap: 0.46, gap: 42, weight: 20, side: 0.36, edge: 0.24 },
 };
 const SMALL_CAP = 0.26,
-  SMALL_GAP = 62,
+  SMALL_GAP = 46,
   LINE_GAP = 0.2,
   /** What the dots of Ä need over the capitals, in parts of their height. */
   DOTS = 0.34,
   SLANT = 0.16,
-  WIDEST = 6;
+  WIDEST = 5.6;
 
 export interface SignLayout {
   w: number;
@@ -107,7 +107,6 @@ function frame(g: G, w: number, h: number, inset: number, r: number, line: numbe
   g.stroke();
 }
 
-/** The slab keeps the shape the tree gave it: wavy long edges and ends sawn askew. */
 function slab(g: G, w: number, h: number, r: () => number): void {
   const n = Math.max(3, Math.round(w / 0.7));
   const wave = () => r() * SLAB_WAVE;

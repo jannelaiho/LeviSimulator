@@ -6,8 +6,8 @@ const M = await bundleWorld(`
 export { canWrite, layLetters } from "./src/world/venueSign/letters.ts";
 export { SIGN_PAINT, signLayout } from "./src/world/venueSign/paint.ts";
 export { signSpec } from "./src/world/venueSign/spec.ts";
-export { DEPTH, signFixings } from "./src/world/venueSign/fixings.ts";
-export { placeSign, venueSignMesh } from "./src/world/venueSigns.ts";
+export { DEPTH, INTO_WALL_M, signFixings } from "./src/world/venueSign/fixings.ts";
+export { placeSign } from "./src/world/venueSigns.ts";
 export { VENUE_SIGNS } from "../places/levi/content/venueSigns.ts";
 `);
 
@@ -43,18 +43,18 @@ ok(
 
 const tooBig = specs.filter(({ spec }) => {
   const { w, h, lines } = M.signLayout(spec);
-  return w > 6.05 || h > 1.75 || lines.some((l) => l.x < 0 || l.y < 0 || l.y + l.cap > h);
+  return w > 5.65 || h > 1.75 || lines.some((l) => l.x < 0 || l.y < 0 || l.y + l.cap > h);
 });
 ok(!tooBig.length, `every sign fits its wall and holds its words (${tooBig.map(({ v }) => v.name).join(", ")})`);
 const long = M.signLayout({ make: "kelo", name: "Rinneravintola Pitkänimi Siwakka", ink: "black", ground: "cream" });
-ok(long.w <= 6.01 && long.lines[0].cap < 0.5, `a name too long for a wall is written smaller (${long.w.toFixed(1)} m)`);
+ok(long.w <= 5.61 && long.lines[0].cap < 0.5, `a name too long for a wall is written smaller (${long.w.toFixed(1)} m)`);
 const [flat, dotted] = ["Panimo", "Panimö"].map((name) => M.signLayout({ make: "neon", name, ink: "amber", ground: "black" }));
 ok(dotted.h > flat.h && dotted.lines[0].y - 0.27 * dotted.lines[0].cap > 0.05, "the dots of Ö have room on the sign");
 ok(M.layLetters("Ä", 40).strokes.filter((s) => s.dot).length === 1, "the dots are drawn as points, also with a pen that has cut ends");
 
 const reach = (parts, k) => parts.flatMap(({ geo }) => [...geo.attributes.position.array].filter((_, i) => i % 3 === k));
 for (const make of Object.keys(M.DEPTH)) {
-  const wall = M.signFixings(make, 4, 1, { on: "wall", reach: 1.3 }).solid;
+  const wall = M.signFixings(make, 4, 1, { on: "wall", reach: 1.3, arm: 1.4 }).solid;
   ok(Math.min(...reach(wall, 2)) < -1.3, `${make}: its arms reach the wall behind it`);
   const porch = M.signFixings(make, 4, 1, { on: "porch", doorX: 1.6 }).solid;
   ok(Math.min(...reach(porch, 1)) <= -0.95 && Math.max(...reach(porch, 0)) <= 2.02, `${make}: over a porch it stands on legs`);
@@ -77,16 +77,43 @@ ok(!inWall.length, `every sign is clear of the walls (${inWall.join(", ")})`);
 
 const venue = { id: "x", name: "Baari", kind: "bar" };
 const it = { venue, spec: M.signSpec(venue, {}), x: 0, y: 3, z: 0, yaw: 0, out: 0, on: "wall" };
-const out = M.placeSign(it, (_, z) => z > 0.6);
+const out = M.placeSign(
+  it,
+  (_, z) => z > 0.6,
+  () => true,
+);
 ok(out.hold.reach === 0.4 + 0.75 && out.y - out.h / 2 === 3, "a sign hung further out has longer arms and keeps its lower edge");
-const signs = M.venueSignMesh([out], M.SIGN_PAINT);
-const [lit, lamplit] = signs.meshes.map((m) => m.material.color);
-signs.light(1, 0);
-const dark = [lit.r, lamplit.r];
-signs.light(1, 1);
-ok(dark[0] < 0.3 && dark[1] < 0.3 && lit.r === 1 && lamplit.r > 0.7, "the signs go out in a power cut and come back");
-signs.light(0, 0);
-ok(lit.r === 1 && lamplit.r === 1, "by day a power cut does not darken them");
+const corner = M.placeSign(
+  { ...it, spec: { ...it.spec, name: "Rinneravintola" } },
+  () => true,
+  (x) => x < 0.8,
+);
+ok(corner.x < 0 && corner.x + corner.hold.arm < 0.8, "beside a corner of the house it moves until both arms have a wall");
+
+const [lamplit, lit] = faces.map((m) => m.material.color);
+const at = (night, on) => {
+  town.setNight(night * on, on, on, night);
+  return [lit.r, lamplit.r];
+};
+ok(
+  at(1, 0).every((v) => v < 0.3),
+  "the signs go dark in a power cut at night",
+);
+ok(at(1, 1)[0] === 1 && lamplit.r > 0.7, "and come back with the power");
+ok(
+  at(0, 0).every((v) => v === 1),
+  "by day a power cut does not darken them",
+);
+
+const loose = [];
+for (const it of town.venueSignsAt) {
+  if (it.hold.on !== "wall") continue;
+  const back = it.hold.reach + M.INTO_WALL_M,
+    c = Math.cos(it.yaw),
+    s = Math.sin(it.yaw);
+  for (const t of [-1, 1].map((k) => k * it.hold.arm)) if (!q.nearBuilding(it.x + t * c - back * s, it.z - t * s - back * c, 0.1)) loose.push(it.venue.name);
+}
+ok(!loose.length, `every arm ends in a wall (${loose.join(", ")})`);
 
 if (bad) process.exit(1);
 console.log("ALL OK");

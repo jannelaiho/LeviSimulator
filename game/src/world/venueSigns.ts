@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { VenueData } from "../types";
 import { LOW_END, TOUCH } from "../ui/device";
-import { DEPTH, type SignHold } from "./venueSign/fixings";
+import { armsAt, DEPTH, INTO_WALL_M, type SignHold } from "./venueSign/fixings";
 import { paintSign, type SignPaint, signLayout } from "./venueSign/paint";
 import type { SignMake, VenueSignSpec } from "./venueSign/spec";
 
@@ -39,35 +39,48 @@ const OUT_M = 1.5;
 /** A door's place is this far in front of its wall. */
 export const DOOR_OUT_M = 0.4;
 
-/** The spot nearest the middle of the door where the whole board is clear of walls: along the wall first, then further out. */
+/**
+ * The spot nearest the middle of the door where the whole board is clear of walls: along the wall first, then further out.
+ * One where both arms end in a wall comes before any other; `walled` says whether there is a wall at a point.
+ */
 export function signPlace(
   it: Pick<VenueSignPlacement, "x" | "z" | "yaw" | "out">,
   w: number,
   clear: (x: number, z: number) => boolean,
-): { x: number; z: number } {
+  walled?: (x: number, z: number) => boolean,
+): { x: number; z: number; arm: number } {
   const c = Math.cos(it.yaw),
     s = Math.sin(it.yaw);
-  for (let out = it.out; out <= it.out + OUT_M; out += STEP_M)
-    for (let k = 0; k * STEP_M <= w / 2; k++)
-      for (const side of k ? [k * STEP_M, -k * STEP_M] : [0]) {
-        const x = it.x + side * c + out * s,
-          z = it.z - side * s + out * c;
-        let free = true;
-        for (let t = -w / 2; free && t <= w / 2; t += w / 12) free = clear(x + t * c, z - t * s);
-        if (free) return { x, z };
-      }
-  return { x: it.x + it.out * s, z: it.z + it.out * c };
+  const back = DOOR_OUT_M + INTO_WALL_M;
+  const [wide, narrow] = armsAt(w);
+  const held = (side: number, arm: number) => [side - arm, side + arm].every((t) => walled?.(it.x + t * c - back * s, it.z - t * s - back * c));
+  for (const arm of walled ? [wide, narrow, 0] : [0])
+    for (let out = it.out; out <= it.out + OUT_M; out += STEP_M)
+      for (let k = 0; k * STEP_M <= w / 2; k++)
+        for (const side of k ? [k * STEP_M, -k * STEP_M] : [0]) {
+          if (arm && !held(side, arm)) continue;
+          const x = it.x + side * c + out * s,
+            z = it.z - side * s + out * c;
+          let free = true;
+          for (let t = -w / 2; free && t <= w / 2; t += w / 12) free = clear(x + t * c, z - t * s);
+          if (free) return { x, z, arm: arm || wide };
+        }
+  return { x: it.x + it.out * s, z: it.z + it.out * c, arm: wide };
 }
 
-export function placeSign(it: VenueSignPlacement, clear: (x: number, z: number) => boolean): PlacedSign {
+export function placeSign(it: VenueSignPlacement, clear: (x: number, z: number) => boolean, walled: (x: number, z: number) => boolean): PlacedSign {
   const { w, h } = signLayout(it.spec);
-  const at = signPlace(it, w, clear);
+  const at = signPlace(it, w, clear, it.on === "wall" ? walled : undefined);
   const dx = at.x - it.x,
     dz = at.z - it.z,
     c = Math.cos(it.yaw),
     s = Math.sin(it.yaw);
   const hold: SignHold =
-    it.on === "wall" ? { on: "wall", reach: DOOR_OUT_M + dx * s + dz * c } : it.on === "porch" ? { on: "porch", doorX: dz * s - dx * c } : { on: "posts" };
+    it.on === "wall"
+      ? { on: "wall", reach: DOOR_OUT_M + dx * s + dz * c, arm: at.arm }
+      : it.on === "porch"
+        ? { on: "porch", doorX: dz * s - dx * c }
+        : { on: "posts" };
   return { venue: it.venue, spec: it.spec, yaw: it.yaw, x: at.x, z: at.z, y: it.y + h / 2, w, h, hold };
 }
 
@@ -78,7 +91,7 @@ const NIGHT_LAMP = new THREE.Color("#efd6b4"),
 
 export interface VenueSignMeshes {
   meshes: THREE.Mesh[];
-  /** `night` 0 to 1; `on` is 0 in a power cut. */
+  /** `night` is how dark the sky is, 0 to 1, also in a power cut; `on` is 0 in one. */
   light(night: number, on: number): void;
 }
 

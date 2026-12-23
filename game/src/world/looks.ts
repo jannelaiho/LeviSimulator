@@ -436,7 +436,6 @@ function hangingPlate(kind: VenueKind, round: boolean): SignItem["draw"] {
   return draw;
 }
 
-/** What the place sells, for those who are too cold to read. */
 export function hangingSignItem(kind: VenueKind, round: boolean, at: { x: number; y: number; z: number; yaw: number }) {
   return {
     draw: hangingPlate(kind, round),

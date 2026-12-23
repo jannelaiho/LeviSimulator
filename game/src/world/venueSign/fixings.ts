@@ -18,12 +18,14 @@ export const DEPTH: Record<SignMake, number> = { kelo: 0.12, letters: 0.05, neon
 const INSET: Record<SignMake, number> = { kelo: 0.13, letters: 0, neon: 0.01, box: 0.02, enamel: 0.03 };
 const EDGE: Record<SignMake, THREE.Color> = { kelo: KELO_EDGE, letters: IRON, neon: TRAY_EDGE, box: TIN, enamel: IRON };
 
-/** What holds the sign up: the wall this far behind it, the porch roof it stands on, whose middle is `doorX` along the sign, or its own posts. */
-export type SignHold = { on: "wall"; reach: number } | { on: "porch"; doorX: number } | { on: "posts" };
+/** What holds the sign up: the wall this far behind it, with arms this far left and right of its middle, the porch roof it stands on, whose middle is `doorX` along the sign, or its own posts. */
+export type SignHold = { on: "wall"; reach: number; arm: number } | { on: "porch"; doorX: number } | { on: "posts" };
 
+export const INTO_WALL_M = 0.2;
+/** How far from the sign's middle its arms can be, best first: a house front can be narrower than its sign. */
+export const armsAt = (w: number): number[] => [Math.min(w / 2 - 0.3, Math.max(0.5, w * 0.34)), w * 0.15];
 const PORCH_LEG_M = 0.5,
   PORCH_LEG_X = 0.9,
-  INTO_WALL_M = 0.2,
   POST_X = 0.6;
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -40,7 +42,6 @@ export function signFixings(make: SignMake, w: number, h: number, hold: SignHold
       { geo: box(width, thick * 0.5, deep, 0, y + thick * 0.25, z), color: SNOW_SHADE },
       { geo: box(width - 0.06, thick * 0.6, deep * 0.8, 0.01, y + thick * 0.7, z), color: SNOW },
     );
-  const legs = Math.min(w / 2 - 0.3, Math.max(0.5, w * 0.36));
 
   if (make === "letters") for (const y of [-top + 0.28, -top + 0.68]) iron(new THREE.BoxGeometry(w - 0.3, 0.035, 0.04).translate(0, y, -d - 0.02));
   else {
@@ -50,7 +51,7 @@ export function signFixings(make: SignMake, w: number, h: number, hold: SignHold
 
   if (hold.on === "wall") {
     const back = -hold.reach - INTO_WALL_M;
-    for (const x of [-legs, legs]) {
+    for (const x of [-hold.arm, hold.arm]) {
       iron(rod(v(x, top * 0.35, -d), v(x, top * 0.35, back), 0.028, 4));
       iron(rod(v(x, -top * 0.5, -d), v(x, -top * 0.5, back), 0.028, 4));
     }

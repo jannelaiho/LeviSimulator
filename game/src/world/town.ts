@@ -580,6 +580,7 @@ export class Town {
   private readonly lampHaloMat: THREE.PointsMaterial;
   private readonly lampMat: THREE.MeshBasicMaterial;
   private venueSigns: VenueSignMeshes | null = null;
+  readonly venueSignsAt: PlacedSign[] = [];
   private signGlow: THREE.Points | null = null;
   lampCount = 0;
   readonly doors: DoorInfo[] = [];
@@ -695,7 +696,8 @@ export class Town {
       if (!this.doors.some((d) => d.venue?.id === v.id))
         det.at(v.door[0], v.door[1]).add(P.signPosts, place(v.door[0], hf.heightAt(v.door[0], v.door[1]), v.door[1], 0, 1, 1, 1, m4));
     this.lampMat = glowMat;
-    const signs = this.placeVenueSigns(f.venues, hf, q);
+    const signs = this.venueSignsAt;
+    signs.push(...this.placeVenueSigns(f.venues, hf, q));
     for (const it of signs) {
       const { solid, lit } = signFixings(it.spec.make, it.w, it.h, it.hold);
       place(it.x, it.y, it.z, it.yaw, 1, 1, 1, m4);
@@ -846,7 +848,11 @@ export class Town {
         const y = gy + { posts: POST_SIGN_UP_M, porch: PORCH_SIGN_UP_M, wall: SIGN_UP_M }[on];
         const eave = this.venueFronts.find((d) => d.venue.id === venue.id)?.top ?? Infinity;
         const out = on === "porch" ? PORCH_SIGN_OUT_M : y + signLayout(spec).h > eave - EAVE_M ? EAVE_OUT_M : 0;
-        return placeSign({ venue, spec, x: gx, y, z: gz, yaw: Math.atan2(dx, dz), out, on }, (x, z) => !q.nearBuilding(x, z, 0.15));
+        return placeSign(
+          { venue, spec, x: gx, y, z: gz, yaw: Math.atan2(dx, dz), out, on },
+          (x, z) => !q.nearBuilding(x, z, 0.15),
+          (x, z) => q.nearBuilding(x, z, 0.05),
+        );
       });
   }
 
@@ -1665,13 +1671,13 @@ export class Town {
     glow.add(g.x + g.nx * 3, g.z + g.nz * 3, 7, 0.4);
   }
 
-  /** `on` is 0 in a power cut: the houses and signs go out, whatever the hour. */
-  setNight(n: number, streetLamps: number, on: number): void {
+  /** `on` is 0 in a power cut: the houses and signs go out, whatever the hour. `n` is the lit night, 0 in a cut; `dark` is the sky's. */
+  setNight(n: number, streetLamps: number, on: number, dark: number): void {
     this.lampHeadMat.color.copy(LAMP_OFF).lerp(LAMP_ON, streetLamps);
     this.lampHaloMat.opacity = streetLamps;
     this.lampMat.color.setScalar(DEAD_LIGHT + (1 - DEAD_LIGHT) * on);
     if (this.signGlow) this.signGlow.visible = on > 0.5;
-    this.venueSigns?.light(n, on);
+    this.venueSigns?.light(dark, on);
     this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = (0.8 + 1.0 * n) * on;
     this.wallMat.color.setScalar(1.15 + 0.75 * n);
     this.logMat.color.setScalar(1.25 + 0.9 * n);

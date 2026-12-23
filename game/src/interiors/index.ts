@@ -118,6 +118,7 @@ export interface IndoorFigure {
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
 const PLUNGE_SPLASH_S = 0.8;
 const STEAM_S = 5;
+const NO_GIG = `No gig tonight: ${BAND_NAME} are at their mothers' until Christmas Day.`;
 const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
 let BOUNCER_LOOK: Look | null = null;
 
@@ -1026,7 +1027,8 @@ export class InteriorSystem {
         this.music.sfx("bell");
         return say("bell");
       case "band": {
-        if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21:00–01:00.", "info");
+        if (!gigOn(hourOfDay(s)))
+          return H.toast(season().christmasEve ? NO_GIG : "The stage is empty. A roadie tapes down a setlist: live music 21:00–01:00.", "info");
         H.push({ type: "act", action: "request" });
         if (s.stats.money < SONG_TIP) return;
         return H.toast(`Up next: "${bandNow().next.name}". Excellent choice. (They had no choice.)`, "info");
@@ -1172,7 +1174,10 @@ export class InteriorSystem {
     this.life.bandPlaying = gig && b.playing;
     if (!gig) {
       if (this.bandMode !== "off") {
-        if (this.bandMode) this.music.stop();
+        if (this.bandMode) {
+          this.music.stop();
+          if (season().christmasEve) this.bandSay('"It is Christmas Eve! Hyvää joulua, Levi! We are going home to our mothers!"');
+        }
         this.bandMode = "off";
         audio.venueMusicGain = 1;
       }

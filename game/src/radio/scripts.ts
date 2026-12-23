@@ -17,6 +17,7 @@ export interface RadioWorld {
   closingIn: number | null;
   liftHold: boolean;
   season: string;
+  market: string;
   lifts: string[];
   events: { title: string; place: string; at: string; kind: string }[];
   surprises: Surprise[];
@@ -49,6 +50,7 @@ export const EMPTY_WORLD: RadioWorld = {
   closingIn: null,
   liftHold: false,
   season: "xmas",
+  market: "",
   lifts: ["Gondoli 2000", "Levi Six", "Sunny Express", "Glacier Express"],
   events: [],
   surprises: [],
@@ -276,7 +278,7 @@ export function scriptFor(it: Item, w: RadioWorld): Line[] {
       texts.push(trafficLine(r, w));
       texts.push(policeLine(r, w, it));
       if (w.season === "nye") texts.push("A reminder: fireworks are pointed at the sky, not at the hotel.");
-      else if (w.season === "xmas") texts.push("Christmas markets are open. The glögi is hot and the prices are hotter.");
+      else if (w.market) texts.push(w.market);
       break;
     }
     case "link": {

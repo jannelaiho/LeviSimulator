@@ -6,7 +6,7 @@ import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
-import { dancePose, occupancy, sitPose } from "../interiors/life";
+import { bustle, dancePose, sitPose } from "../interiors/life";
 import { gigOn } from "../../../places/levi/content/interiors/band";
 import type { InteriorLayout } from "../interiors/layout";
 import type { RemoteLike } from "../interiors";
@@ -463,7 +463,7 @@ void main() {
     const cut = this.cut.value;
     for (let i = 0; i < near.length; i++) {
       const w = near[i].w;
-      const occ = occupancy(w.kind, hour);
+      const occ = bustle(w.kind, hour);
       act[w.idx] = 0.45 + 0.55 * Math.min(1, occ * 1.6);
       const o = i * 12;
       cut[o] = w.ax;
@@ -507,7 +507,7 @@ void main() {
       this.sph.radius = w.radius;
       if (!this.frustum.intersectsSphere(this.sph)) continue;
       shown.add(w);
-      const occ = venueHasTag(w.venue.id, "arena") && gigOn(hour) ? 1 : occupancy(w.kind, hour);
+      const occ = venueHasTag(w.venue.id, "arena") && gigOn(hour) ? 1 : bustle(w.kind, hour);
       const lod = d < 32 ? 0 : 1;
       for (const sl of w.slots) {
         if (sl.th >= occ * 0.85) continue;

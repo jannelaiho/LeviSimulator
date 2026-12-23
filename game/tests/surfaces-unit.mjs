@@ -194,4 +194,41 @@ const FRONT = 4;
   }
 }
 
+{
+  const { venues } = JSON.parse(readFileSync(ROOT + "public/world/features.json", "utf8"));
+  const { id, kind, name } = venues.find((v) => v.kind === "sauna");
+  const lay = M.makeLayout({ id, kind, name, area: 200 });
+  const { root, dispose } = M.buildInterior({ ...lay, props: [] });
+  root.updateMatrixWorld(true);
+  const solid = [];
+  root.traverse((o) => o.name === "interior-solid" && solid.push(o));
+  const ray = new THREE.Raycaster();
+  const floorsAt = (x, z) => {
+    ray.set(new THREE.Vector3(x, 0.05, z), new THREE.Vector3(0, -1, 0));
+    const paints = ray
+      .intersectObjects(solid, false)
+      .filter((h) => Math.abs(h.point.y) < 5e-4 && h.face.normal.y > 0.99)
+      .map(({ object, face }) => {
+        const c = object.geometry.getAttribute("color");
+        return [c.getX(face.a), c.getY(face.a), c.getZ(face.a)].map((v) => v.toFixed(3)).join();
+      });
+    return new Set(paints).size;
+  };
+  const yard = lay.rooms.find((r) => r.outdoor);
+  const indoors = lay.rooms.filter((r) => !r.outdoor);
+  const SEAM = 0.22 - 0.006;
+  const seams = indoors.flatMap((r) => [0.31, 0.67].map((k) => [r.x0 + SEAM + 0.44, r.z0 + (r.z1 - r.z0) * k]));
+  const doorway = lay.openings.filter((o) => o.axis === "z" && Math.abs(o.x - yard.x1) < 0.01).map((o) => [o.x - 0.06, o.z + 0.1]);
+  ok(
+    doorway.length === 1 && [...seams, ...doorway].every(([x, z]) => floorsAt(x, z) === 1),
+    "no snow of the yard lies between the floor boards or in the doorway",
+  );
+  const snow = [];
+  for (let x = yard.x0 - 14.9; x < yard.x1 + 15; x += 0.37)
+    for (let z = yard.z0 - 14.9; z < yard.z1 + 15; z += 0.37)
+      if (!indoors.some((r) => x > r.x0 - 0.13 && x < r.x1 + 0.13 && z > r.z0 - 0.13 && z < r.z1 + 0.13)) snow.push([x, z]);
+  ok(snow.length > 1000 && snow.every(([x, z]) => floorsAt(x, z) === 1), "the yard's snow has no hole around the house");
+  dispose();
+}
+
 process.exit(bad ? 1 : 0);

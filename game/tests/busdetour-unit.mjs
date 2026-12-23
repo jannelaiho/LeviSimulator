@@ -224,6 +224,72 @@ for (const [name, thing] of [
   ok(r.c.s < s0 - 8 && r.c.v < 0.1 && !r.c.detour.off, "it waits when the whole road is blocked");
 }
 
+for (const [name, v, lead] of [
+  ["overtakes", 3, -25],
+  ["keeps pace beside", 0, 0],
+]) {
+  const r = rig();
+  ready(r);
+  const s0 = r.c.s + 80;
+  const b = wreck(spot(r.bus, s0));
+  r.bodies.push(b);
+  const me = { mode: "drive", speed: 0, x: 0, z: 0, yaw: 0 };
+  Object.assign(state.player, me);
+  const own = { kind: "car", color: "#fff", speed: 5, x: 0, z: 0, yaw: 0 };
+  r.traffic.solids.push(own);
+  let at = r.c.s + lead,
+    hit = 0;
+  for (let t = 0; t < 40; t += DT) {
+    T += DT;
+    const speed = t < 14 ? r.c.v + v : 15;
+    at += speed * DT;
+    Object.assign(own, spot(r.bus, at, -3.5), { speed });
+    Object.assign(state.player, { x: own.x, z: own.z, yaw: own.yaw, speed });
+    r.step();
+    if (touching(r.c, own, CAR) || touching(r.c, b, CAR)) hit++;
+  }
+  ok(!hit && r.c.s > s0 + 20, `a player who ${name} the bus is not driven into, and it gets round the wreck after (${hit} frames in it)`);
+  Object.assign(state.player, { x: 1e6, z: 1e6, mode: "walk", speed: 0 });
+}
+
+for (const jump of [-1.8, 1.5]) {
+  const r = rig();
+  ready(r);
+  const s0 = r.c.s + 80;
+  const b = wreck(spot(r.bus, s0));
+  r.bodies.push(b);
+  let hit = 0,
+    done = false;
+  for (let t = 0; t < 40; t += DT) {
+    const now = !done && r.c.s > s0 - 14;
+    T += now ? jump : DT;
+    done ||= now;
+    r.step();
+    if (touching(r.c, b, CAR)) hit++;
+  }
+  ok(done && !hit && r.c.s > s0 + 20, `the shared clock jumps ${jump} s beside the wreck: the bus stays out of it (${hit} frames in it)`);
+}
+
+{
+  const r = rig();
+  ready(r);
+  const s0 = r.c.s + 80;
+  const far = spot(r.bus, s0 - 10, 25);
+  r.bodies.push(wreck(spot(r.bus, s0)));
+  for (let i = 0; i < 200; i++) r.bodies.push({ ...far, y: 0, r: 0.3, h: 1.7, role: null });
+  for (let t = 0; t < 30 && !r.c.detour.off; t += DT) {
+    T += DT;
+    r.step();
+  }
+  const someone = { ...spot(r.bus, s0, r.c.detour.off), y: 0, r: 0.3, h: 1.7, role: null };
+  r.bodies.push(someone);
+  for (let t = 0; t < 10; t += DT) {
+    T += DT;
+    r.step();
+  }
+  ok(r.c.detour.off !== 0 && r.c.v < 0.1 && r.c.s < s0 - 6, "in a crowd it still stops for somebody who steps into its way round");
+}
+
 {
   const r = rig();
   let n = 0,

@@ -114,6 +114,7 @@ const COACH_LOOK_M = 80;
 const DEER_LOOK_M = 96;
 const DEER_STEP_M = 8;
 const DEER_SIDE_M = 2;
+const DEER_DETOUR_M = 3;
 
 const LOOK_M = 60;
 const PEOPLE_LOOK_M = 50;
@@ -121,10 +122,12 @@ const ROOM_M = STAND_OFF_M - 2.2;
 const PLAN_S = 0.5;
 const CAR_STANDS_S = 15;
 const ONCOMING_M = 50;
+const OVERTAKE_S = 6;
 const BACK_AFTER_S = 3;
 const BACK_V = 1.2;
 const PERSON_FOOT: Foot = [0.3, 0.3, 0.3];
-const CAR_FOOT: Foot = [1, 1.2, 1.2];
+const CAR_FOOT: Foot = [0.93, 2.38, 2.35];
+const bodyFoot: [number, number, number] = [0, 0, 0];
 const LYING_FOOT: Foot = [0.8, 0.8, 0.8];
 
 interface RoadBody extends Body {
@@ -140,7 +143,7 @@ const standsCar = (b: RoadBody) => (b.wreck ? Math.hypot(b.wreck.vx, b.wreck.vz)
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const oncoming = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 2.2;
 
-const ahead = { fx: 0, fz: 0, hw: 0, nose: 0, x: 0, z: 0, free: 0 };
+const ahead = { fx: 0, fz: 0, hw: 0, nose: 0, x: 0, z: 0, v: 0, free: 0 };
 
 function aheadCheck(x: number, z: number, r: number): void {
   const dx = x - ahead.x,
@@ -334,7 +337,7 @@ export class BusLine {
   private shooDeer(c: Coach): void {
     const deer = this.o.npcs.rideDeer;
     if (!deer.anyNear(c.x, c.z, DEER_LOOK_M + 16)) return;
-    const half = this.box[0] + DEER_SIDE_M,
+    const half = this.box[0] + DEER_SIDE_M + (c.detour.off || c.standing < Infinity ? DEER_DETOUR_M : 0),
       nose = this.box[1];
     const fx = -Math.sin(c.yaw),
       fz = -Math.cos(c.yaw);
@@ -383,6 +386,7 @@ export class BusLine {
     ahead.nose = this.box[1];
     ahead.x = c.x;
     ahead.z = c.z;
+    ahead.v = c.v;
     ahead.free = 60;
     if (!c.detour.off) this.peopleAhead(c, s);
     ahead.free = Math.min(ahead.free, this.laneFree(c, s, el));
@@ -396,9 +400,9 @@ export class BusLine {
     return ahead.free;
   }
 
-  private note(x: number, z: number, yaw: number, foot: Foot, flags: number): void {
+  private note(x: number, z: number, yaw: number, foot: Foot, flags: number, v = 0): void {
     if (Math.abs(x - ahead.x) > LOOK_M + 20 || Math.abs(z - ahead.z) > LOOK_M + 20) return;
-    this.planner!.add(x, z, yaw, foot, flags, (x - ahead.x) * ahead.fx + (z - ahead.z) * ahead.fz - ahead.nose < -1.2);
+    this.planner!.add(x, z, yaw, foot, flags, (x - ahead.x) * ahead.fx + (z - ahead.z) * ahead.fz - ahead.nose < -1.2, v / Math.max(1, ahead.v));
   }
 
   /** Tells the planner of everything the coach could touch. Vehicles go first: its list can fill up. */
@@ -412,42 +416,55 @@ export class BusLine {
       const foot = T.carFoot(b);
       if (foot) {
         if (!swerving && (b.v ?? 0) > 0.3 && oncoming(b.yaw, c.yaw)) continue;
-        this.note(b.x, b.z, b.yaw, foot, standsCar(b) ? STANDS : 0);
+        this.note(b.x, b.z, b.yaw, foot, standsCar(b) ? STANDS : 0, b.v);
       } else if (lies(b)) this.note(b.x, b.z, b.yaw, LYING_FOOT, STANDS);
     }
     for (const q of T.solids) {
       if (Math.abs(q.x - ahead.x) > LOOK_M + 20 || Math.abs(q.z - ahead.z) > LOOK_M + 20) continue;
       const mine = p.mode === "drive" && Math.hypot(q.x - p.x, q.z - p.z) < 2;
-      this.note(q.x, q.z, q.yaw, T.kindFootprint(q.kind, q.color), !mine && Math.abs(q.speed ?? 0) < 0.1 ? STANDS : 0);
+      this.note(q.x, q.z, q.yaw, T.kindFootprint(q.kind, q.color), !mine && Math.abs(q.speed ?? 0) < 0.1 ? STANDS : 0, q.speed);
     }
     for (const q of this.coaches) {
       if (q === c || !q.prop.active) continue;
       if (q.detour.off && oncoming(q.zone.yaw, c.yaw)) this.note(q.zone.x, q.zone.z, q.zone.yaw, q.zone.box, 0);
-      this.note(q.x, q.z, q.yaw, this.box, PERSON);
     }
+    for (const q of this.coaches) if (q !== c && q.prop.active) this.note(q.x, q.z, q.yaw, this.box, PERSON);
     if (!s.interior && !this.ride && p.mode !== "inside" && p.mode !== "lift" && !p.perch) this.note(p.x, p.z, 0, PERSON_FOOT, PERSON);
     for (let i = 0, rl = this.o.net?.remotes.list; rl && i < rl.length; i++) {
       const q = rl[i].cur;
-      if (q && !q.interior && !aboardBus(q)) this.note(q.x, q.z, q.yaw, q.mode === "drive" ? CAR_FOOT : PERSON_FOOT, PERSON);
+      if (q && !q.interior && !aboardBus(q)) this.note(q.x, q.z, q.yaw, q.mode === "drive" ? CAR_FOOT : PERSON_FOOT, PERSON, q.mode === "drive" ? q.speed : 0);
     }
     for (let i = 0; i < T.fixed.length; i += 2) this.note(T.fixed[i], T.fixed[i + 1], 0, LYING_FOOT, PERSON);
     for (let i = 0; i < T.herd.length; i += 2) this.note(T.herd[i], T.herd[i + 1], 0, PERSON_FOOT, PERSON);
-    for (const b of bodies) if (!lies(b) && !T.carFoot(b)) this.note(b.x, b.z, b.yaw, b.r > 1.2 ? LYING_FOOT : PERSON_FOOT, PERSON);
+    for (const b of bodies) {
+      if (lies(b) || T.carFoot(b)) continue;
+      bodyFoot.fill(Math.max(0.3, b.r > 1.2 ? b.r : 0));
+      this.note(b.x, b.z, b.yaw, bodyFoot, PERSON);
+    }
   }
 
   private meets(c: Coach, x: number, z: number, yaw: number, v: number, reach: number): boolean {
     return Math.abs(v) >= 0.3 && this.planner!.meets(c.s + ahead.nose, x, z, yaw, reach);
   }
 
-  private oncomingWithin(c: Coach, s: SimState, reach: number): boolean {
+  /** Somebody drives up beside the coach to overtake it. */
+  private overtakes(c: Coach, x: number, z: number, v: number): boolean {
+    const dx = x - ahead.x,
+      dz = z - ahead.z,
+      along = dx * ahead.fx + dz * ahead.fz,
+      out = Math.abs(dz * ahead.fx - dx * ahead.fz);
+    return v > 0.3 && out > 1.5 && out < 7 && along < ahead.nose + 8 && along > -12 - Math.max(0, v - c.v) * OVERTAKE_S;
+  }
+
+  private roadTaken(c: Coach, s: SimState, reach: number): boolean {
     const T = this.o.npcs.traffic,
       p = s.player;
     for (const b of this.o.npcs.bodies as readonly RoadBody[]) if (T.carFoot(b) && this.meets(c, b.x, b.z, b.yaw, b.v ?? 0, reach)) return true;
     for (const q of this.coaches) if (q !== c && q.prop.active && this.meets(c, q.x, q.z, q.yaw, 1, reach)) return true;
-    if (p.mode === "drive" && this.meets(c, p.x, p.z, p.yaw, p.speed, reach)) return true;
+    if (p.mode === "drive" && (this.meets(c, p.x, p.z, p.yaw, p.speed, reach) || this.overtakes(c, p.x, p.z, p.speed))) return true;
     for (let i = 0, rl = this.o.net?.remotes.list; rl && i < rl.length; i++) {
       const q = rl[i].cur;
-      if (q?.mode === "drive" && !q.interior && this.meets(c, q.x, q.z, q.yaw, q.speed, reach)) return true;
+      if (q?.mode === "drive" && !q.interior && (this.meets(c, q.x, q.z, q.yaw, q.speed, reach) || this.overtakes(c, q.x, q.z, q.speed))) return true;
     }
     return false;
   }
@@ -464,7 +481,7 @@ export class BusLine {
     if (c.detour.off || free > rampFor(c.v) + c.v * 1.5 + ROOM_M) return free;
     if (free >= RAMP_MIN && c.planT <= 0) {
       c.planT = PLAN_S;
-      if (!this.oncomingWithin(c, s, free + ONCOMING_M) && D.plan(c.s, free, c.v, c.detour)) {
+      if (!this.roadTaken(c, s, free + ONCOMING_M) && D.plan(c.s, free, c.v, c.detour)) {
         D.zone(c.detour, c.zone);
         c.prop.passing = c.zone;
         c.backTo = NaN;
@@ -535,8 +552,10 @@ export class BusLine {
       }
       const prop = c.prop;
       const to = jump && (c.onTime || !short) ? this.clearTo(c.s, target, s) : jump || target - c.s > LATE_M ? this.landing(c, target, s) : c.s;
-      if (to !== c.s || (jump && c.onTime)) this.skip(c, target, to, r.v);
-      else if (el > 0) {
+      if (to !== c.s || (jump && c.onTime)) {
+        this.skip(c, target, to, r.v);
+        if (c.s < c.detour.from - LOOK_M || c.s - AXLE_R > c.detour.back + c.detour.rampOut) this.endDetour(c);
+      } else if (el > 0) {
         if (prop.active && prop.v === 0 && c.v > 1.2) {
           c.hit = 4;
           c.v = 0;
@@ -651,7 +670,6 @@ export class BusLine {
 
   private skip(c: Coach, target: number, to: number, v: number): void {
     const from = c.s;
-    if (Math.abs(to - from) > 1 || target < from - 1) this.endDetour(c);
     c.backTo = NaN;
     c.skipped = -1;
     c.hit = 0;

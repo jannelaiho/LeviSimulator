@@ -24,9 +24,12 @@ export const STANDS = 1;
 /** Looked at only during a detour: in its lane the coach looks straight ahead for people itself. */
 export const PERSON = 2;
 const BESIDE = 4;
+const TOUCHED = 8;
 
-const MAX = 128;
+const MAX = 512;
 const MARGIN = 0.25;
+/** Less than when planning, so that a detour once chosen stays open. */
+const DRIVE_MARGIN = 0.1;
 /** The side of the coach may reach this far past the road, into the soft foot of the snowbank. */
 const EDGE = 0.5;
 const RAMP_S = 2.6;
@@ -67,6 +70,7 @@ export class DetourPlanner {
   private readonly fz = new Float64Array(MAX);
   private readonly hw = new Float64Array(MAX);
   private readonly hl = new Float64Array(MAX);
+  private readonly pace = new Float64Array(MAX);
   private readonly flags = new Uint8Array(MAX);
   /** What `free` met first: one that stands. */
   metStanding = false;
@@ -81,7 +85,8 @@ export class DetourPlanner {
     this.n = this.cars = 0;
   }
 
-  add(x: number, z: number, yaw: number, foot: Foot, flags: number, passed: boolean): void {
+  /** Everything without the PERSON flag has to be added first. `pace` is its speed forwards, as a share of the coach's. */
+  add(x: number, z: number, yaw: number, foot: Foot, flags: number, passed: boolean, pace = 0): void {
     if (this.n >= MAX) return;
     if (!(flags & PERSON)) this.cars++;
     const i = this.n++,
@@ -92,6 +97,7 @@ export class DetourPlanner {
     this.z[i] = z + fz * mid;
     this.fx[i] = fx;
     this.fz[i] = fz;
+    this.pace[i] = passed ? pace : 0;
     this.hw[i] = foot[0];
     this.hl[i] = (foot[1] + foot[2]) / 2;
     this.flags[i] = flags | (passed ? BESIDE : 0);
@@ -134,12 +140,13 @@ export class DetourPlanner {
   }
 
   /** Whether the coach, at the pose last asked for, touches thing `i`. */
-  private touches(i: number): boolean {
+  private touches(i: number, margin = MARGIN, driven = 0): boolean {
     const mid = (this.box[1] - this.box[2]) / 2,
       hl = (this.box[1] + this.box[2]) / 2,
-      hw = this.box[0] + MARGIN;
-    const dx = this.x[i] - at.x - at.fx * mid,
-      dz = this.z[i] - at.z - at.fz * mid;
+      hw = this.box[0] + margin;
+    const run = driven * this.pace[i];
+    const dx = this.x[i] + this.fx[i] * run - at.x - at.fx * mid,
+      dz = this.z[i] + this.fz[i] * run - at.z - at.fz * mid;
     const L = this.hl[i],
       W = this.hw[i],
       reach = hl + hw + L + W;
@@ -154,13 +161,21 @@ export class DetourPlanner {
     );
   }
 
-  /** The first thing in the way at the pose last asked for, or -1. */
-  private hit(people: boolean): number {
+  /** Out of its lane the coach also minds what is beside it, unless it touches that already. */
+  private noteTouched(s: number, d: Detour): void {
+    this.pose(s, d);
     for (let i = 0; i < this.n; i++) {
-      const f = this.flags[i];
-      if (f & BESIDE || (f & PERSON && !people)) continue;
-      if (this.touches(i)) return i;
+      if (!(this.flags[i] & BESIDE)) continue;
+      if (this.touches(i, DRIVE_MARGIN)) this.flags[i] |= TOUCHED;
+      else this.flags[i] &= ~TOUCHED;
     }
+  }
+
+  /** The first thing in the way at the pose last asked for, or -1. Without `wide` only vehicles ahead count. */
+  private hit(wide: boolean, margin = MARGIN, driven = 0): number {
+    const n = wide ? this.n : this.cars,
+      skip = wide ? TOUCHED : BESIDE;
+    for (let i = 0; i < n; i++) if (!(this.flags[i] & skip) && this.touches(i, margin, driven)) return i;
     return -1;
   }
 
@@ -168,9 +183,10 @@ export class DetourPlanner {
   free(s: number, d: Detour, reach: number): number {
     this.metStanding = false;
     if (!this.cars && !d.off) return reach;
+    if (d.off) this.noteTouched(s, d);
     for (let q = Math.ceil(s); q < s + reach; q++) {
       this.pose(q, d);
-      const i = this.hit(d.off !== 0);
+      const i = this.hit(d.off !== 0, d.off ? DRIVE_MARGIN : MARGIN, q - s);
       if (i < 0) continue;
       this.metStanding = !!(this.flags[i] & STANDS);
       return Math.max(0, q - 1 - s);
@@ -219,6 +235,7 @@ export class DetourPlanner {
     out.from = Math.max(s, first - rampIn - LEAD_M) + AXLE_F;
     out.rampIn = rampIn;
     out.rampOut = Math.max(RAMP_EASY, rampIn);
+    this.noteTouched(s, plain);
     for (const early of BACK_EARLY) {
       out.back = Math.max(first, last - early) + AXLE_F;
       for (const side of SIDES) {
@@ -247,7 +264,7 @@ export class DetourPlanner {
     const hw = this.box[0] - EDGE;
     for (let q = s; q < d.back + d.rampOut + AXLE_R; q += 0.5) {
       const p = this.pose(q, d);
-      if (this.hit(true) >= 0) return false;
+      if (this.hit(true, MARGIN, q - s) >= 0) return false;
       const side = sideAt(d, q + AXLE_F);
       if (Math.abs(side) < 0.3) continue;
       const out = Math.sign(side) * hw,

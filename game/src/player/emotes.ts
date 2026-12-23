@@ -4,9 +4,8 @@ import { NET_EMOTE, netPose } from "../fishnet/pose";
 import { CHOP_EMOTE, chopPose } from "../hut/pose";
 import { COLD_EMOTE, thermometerPose } from "../coldspot/pose";
 import { isListening, listenPose } from "../cutscene/listen";
-import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../../../places/levi/content/tours/pose";
+import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../../../places/levi/content/tours/pose"; // wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 import { clamp, smooth } from "../math.ts";
-// wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 
 export interface EmoteDef {
   id: number;

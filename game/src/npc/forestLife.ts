@@ -1942,6 +1942,7 @@ export class ForestLife {
       b.y = p.y;
       b.z = p.z;
       b.yaw = p.yaw;
+      b.look = p.look;
       if (Math.hypot(p.x - c.px, p.z - c.pz) < 30) c.bodies.push(b);
     }
     for (const a of this.animals) {

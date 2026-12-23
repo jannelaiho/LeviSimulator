@@ -46,6 +46,7 @@ import { sledFromWire } from "../sledhill/wire";
 import { emoteFromBits, remoteEmote, toolInHand } from "../player/emotes";
 import { holdLoad, holdTool, loadOfEmote, loadPose } from "../player/loadPose";
 import { riseAcross, riseAhead } from "../npc/skiFeet";
+import { SkiSlope, type Flight } from "../npc/skiSlope";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -456,6 +457,10 @@ export class RemotePlayer {
   private lastYaw = 0;
   private velX = 0;
   private velZ = 0;
+  private velY = 0;
+  private lastY = NaN;
+  private readonly slope = new SkiSlope();
+  private readonly flight: Flight = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0 };
   heardWithin(serverNow: number, ms: number): boolean {
     const last = this.samples[this.samples.length - 1];
     return !!last && serverNow - last.t < ms;
@@ -649,6 +654,7 @@ export class RemotePlayer {
       out.yaw = lerpAngle(a.yaw, b.yaw, k);
       out.speed = a.speed + (b.speed - a.speed) * k;
       out.steer = a.steer + (b.steer - a.steer) * k;
+      if (a.mode === "ski" && b.mode === "ski") out.flags &= b.flags | ~F.grounded;
     } else if (i > 0 && t > a.t && (a.mode === "ski" || a.mode === "drive" || a.mode === "lift")) {
       const p = S[i - 1];
       const dt = Math.max(1, a.t - p.t);
@@ -717,6 +723,10 @@ export class RemotePlayer {
       else if (y !== s.y && s.y > gb + 0.3) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z) || !!remoteFooting.onVehicle?.(s.x, s.y, s.z);
       if (this.aloft) y = s.y;
     } else if (s.mode !== "ski") this.aloft = false;
+    else if (s.veh === 0) {
+      const g = world.heightAt(s.x, s.z);
+      if (s.y > g - 0.6) y = Math.max(s.y, g);
+    }
     return s.veh === 0 ? y - feetDrop(s.mode, s.x, y, s.z) : y;
   }
 
@@ -734,7 +744,9 @@ export class RemotePlayer {
         const kv = 1 - Math.exp(-10 * dt);
         this.velX += (jx / dt - this.velX) * kv;
         this.velZ += (jz / dt - this.velZ) * kv;
-      } else this.velX = this.velZ = 0;
+        if (Number.isFinite(this.lastY)) this.velY += ((s.y - this.lastY) / dt - this.velY) * kv;
+      } else this.velX = this.velY = this.velZ = 0;
+      this.lastY = s.y;
       this.lastX = s.x;
       this.lastZ = s.z;
     }
@@ -764,6 +776,7 @@ export class RemotePlayer {
       gaitReset(this.gt);
       this.gY = NaN;
     }
+    if (mode !== "ski") this.slope.onSnow(0, 0);
     if (mode === "walk") this.poseWalk(fr);
     else if (mode === "ski" && flags & F.seated) {
       buttPose(tp, s.speed, s.steer, time);
@@ -804,12 +817,10 @@ export class RemotePlayer {
   }
 
   private poseCrossCountry(fr: UpdFrame): void {
-    const { s, flags, time, dt, world, drunk } = fr;
+    const { s, flags, time, dt, drunk } = fr;
     const xw = xcFromWire(s.vcol)!;
     const an = (this.xcAnim ??= newXcAnim());
-    const fx = -Math.sin(s.yaw),
-      fz = -Math.cos(s.yaw);
-    const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
+    this.trackSlope(fr);
     const tech = flags & F.plough ? 6 : flags & F.tuck ? 5 : xw.tech;
     xcPose(
       this.target,
@@ -818,7 +829,7 @@ export class RemotePlayer {
         tech,
         phase: xcAdvance(an, tech, xw.period, dt),
         lean: this.lean * 0.6,
-        slopePitch: pitch,
+        slopePitch: this.slope.ahead,
         speed: s.speed,
         time,
         seed: this.seed,
@@ -831,11 +842,29 @@ export class RemotePlayer {
     fr.rate = 40;
   }
 
+  private trackSlope(fr: UpdFrame): void {
+    const { s, y, dt, world, grounded } = fr;
+    const { flight, slope } = this;
+    if (grounded) {
+      slope.onSnow(riseAhead(world.heightAt, s.x, s.z, s.yaw), riseAcross(world.heightAt, s.x, s.z, s.yaw));
+      return;
+    }
+    if (flight.x === s.x && flight.y === y && flight.z === s.z) return;
+    flight.x = s.x;
+    flight.y = y;
+    flight.z = s.z;
+    flight.vx = this.velX;
+    flight.vy = this.velY;
+    flight.vz = this.velZ;
+    flight.yaw = s.yaw;
+    slope.inAir(world.heightAt, flight, dt);
+  }
+
   private poseSki(fr: UpdFrame): void {
-    const { s, flags, time, dt, world, grounded, drunk } = fr;
+    const { s, flags, time, dt, grounded, drunk } = fr;
     const tp = this.target;
-    const pitch = riseAhead(world.heightAt, s.x, s.z, s.yaw);
-    const across = riseAcross(world.heightAt, s.x, s.z, s.yaw);
+    this.trackSlope(fr);
+    const { ahead: pitch, across } = this.slope;
     if (flags & F.board)
       boardPose(tp, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, pitch, time, this.seed, this.tuck, s.speed, across, this.skid * BOARD_SKID_YAW);
     else skiPose(tp, -this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed, s.speed, across);

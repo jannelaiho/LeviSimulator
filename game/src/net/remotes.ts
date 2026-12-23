@@ -1072,7 +1072,7 @@ export class RemotePlayer {
     const handsFree = !fr.fallen && !fr.fightOn && !fr.armsUsed && !fr.armed && !throwing && !climbing && fr.mounted == null;
     const load = mode === "walk" && handsFree && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
     if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
-    if (handling || fr.fightOn || fr.armsUsed || throwing || climbing || fr.mounted != null || emoteFromBits(flags) !== 0) freeHandBusy(tp);
+    if (handling || fr.fightOn || fr.armsUsed || throwing || climbing || fr.mounted != null || isEmoting(flags)) freeHandBusy(tp);
     const equipmentActive = this.equipmentT < 1;
     fr.equipmentActive = equipmentActive;
     if (equipmentActive && !fr.fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {

@@ -5,7 +5,16 @@ installNetPage({});
 const M = await loadRoom(`
   export { Net } from "./src/net/index.ts";
   export { sampleFrom } from "./src/net/remotes.ts";
-  export { EMOTES, POSES, emoteDef, emoteFromBits, emoteToBits, isEmoting, remoteEmote, toolInHand } from "./src/player/emotes.ts";
+  export { buskPose, congaClock, congaPose, cuffPose, EMOTES, emoteDef, emoteFromBits, emoteToBits, isEmoting, peePose, POSES, remoteEmote, toolInHand } from "./src/player/emotes.ts";
+  export { tourEmotePose } from "../places/levi/content/tours/pose.ts";
+  export { drillPose, DRILL_DEEP, DRILL_S, DRILL_TURN, fishPose, molkkyAimPose } from "./src/minigames/poses.ts";
+  export { netPose, PULL_RATE } from "./src/fishnet/pose.ts";
+  export { chopPose } from "./src/hut/pose.ts";
+  export { CUT_TOP, GRIP_UP, sawPose, sawSlide } from "./src/fallentree/pose.ts";
+  export { thermometerPose } from "./src/coldspot/pose.ts";
+  export { pushPose } from "./src/frozencar/pose.ts";
+  export { knockPose } from "./src/snowcannon/pose.ts";
+  export { shovelPose, STROKE_S } from "./src/player/shovelPose.ts";
   export { LOAD_EMOTE } from "./src/player/loadPose.ts";
   export { isListening, LISTEN_BITS } from "./src/cutscene/listen.ts";
   export { newState } from "./src/sim/state.ts";
@@ -20,7 +29,7 @@ const ok = (c, m) => {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const NEW = M.POSE_FIRST + 1;
-const PREVIOUS_SERVER = M.SERVER_FX & ~M.FX_POSES;
+const PREVIOUS_SERVER = 65535;
 const wire = (serverFx, bits) => M.Net.prototype.localWire.call({ serverFx, emoteBits: () => bits }, M.newState(12.5, -40));
 const plain = wire(M.SERVER_FX, 0);
 
@@ -37,6 +46,7 @@ ok(same(wire(PREVIOUS_SERVER, M.emoteToBits(NEW)), plain), "the previous server 
   ok(same(M.validState(["s", ...sent], 1), sent), "it keeps the id");
 }
 ok(wire(M.SERVER_FX, M.emoteToBits(31)).length === M.STATE_LEN, "an id that fits in the flags adds nothing");
+ok((M.FX_POSES & PREVIOUS_SERVER) === 0, "with a bit that the previous server does not announce");
 ok((M.SERVER_FX & M.helloFx(M.FX_POSES)) === M.FX_POSES, "the server announces that it takes pose ids");
 
 ok(same(M.validState(plain), plain), "a state of the previous client is taken as it is");
@@ -88,12 +98,46 @@ const relay = async (state) => {
     Object.keys(M.POSES).every((id) => +id > 0 && +id <= M.POSE_LAST && M.isEmoting(M.emoteToBits(+id))),
     "every activity's id can be sent",
   );
-  const p = M.newPose();
-  ok(
-    Object.keys(M.POSES).every((id) => Number.isFinite(M.remoteEmote(2, M.emoteToBits(+id), p, 3, false, +id))) &&
-      Object.values(p).every((v) => typeof v !== "number" || Number.isFinite(v)),
-    "and every one of them has a pose",
-  );
+}
+{
+  const at = 0.4;
+  const real = performance.now;
+  performance.now = () => 1_300_400;
+  M.congaClock.now = () => 1_300_400;
+  const saw = (p, side) => M.sawPose(p, at, M.sawSlide(1300.4), side, M.CUT_TOP + M.GRIP_UP - 0.08, 1, 1);
+  const activities = {
+    9: ["peeing", (p) => M.peePose(p, at)],
+    10: ["being cuffed", (p) => M.cuffPose(p, at)],
+    11: ["a place in the conga line", (p) => M.congaPose(p, false)],
+    12: ["leading the conga", (p) => M.congaPose(p, true)],
+    13: ["driving a dog sled", (p) => M.tourEmotePose(p, 13, at)],
+    14: ["riding in a sleigh", (p) => M.tourEmotePose(p, 14, at)],
+    15: ["ice fishing", (p) => M.fishPose(p, at, 0, 0, "rest", 1, 1)],
+    17: ["pulling a net", (p) => M.netPose(p, at, M.PULL_RATE, 1, 1)],
+    18: ["chopping wood", (p) => M.chopPose(p, at)],
+    19: ["busking", (p) => (M.buskPose(p, at), 3)],
+    20: ["the near end of the saw", (p) => saw(p, 1)],
+    21: ["the far end of the saw", (p) => saw(p, -1)],
+    22: ["reading a thermometer", (p) => M.thermometerPose(p)],
+    23: ["pushing a car", (p) => M.pushPose(p, at, at, 1, 1)],
+    27: ["drilling", (p) => M.drillPose(p, at, M.DRILL_DEEP * Math.min(1, at / M.DRILL_S), at * M.DRILL_TURN, 1, 1)],
+    28: ["aiming at the skittles", (p) => M.molkkyAimPose(p, at, 2, 0.5)],
+    29: ["knocking a snow cannon", (p) => M.knockPose(p, at, at)],
+    30: ["shovelling", (p) => M.shovelPose(p, at / M.STROKE_S, 1, 1)],
+  };
+  ok(same(Object.keys(M.POSES), Object.keys(activities)), "every activity is checked here");
+  const still = JSON.stringify(M.newPose());
+  const seen = new Set([still]);
+  for (const [id, [name, pose]] of Object.entries(activities)) {
+    const own = M.newPose();
+    const friend = M.newPose();
+    const flags = M.emoteToBits(+id);
+    M.remoteEmote(3, flags, M.newPose(), 3, false, 0);
+    const rate = M.remoteEmote(3, flags, friend, 3, false, at);
+    ok(rate === pose(own) && same(friend, own) && !seen.has(JSON.stringify(friend)), `${name} looks like itself on a friend, and like nothing else`);
+    seen.add(JSON.stringify(friend));
+  }
+  performance.now = real;
 }
 ok(M.isListening(M.LISTEN_BITS, "walk") && !M.isListening(M.emoteToBits(31) | M.F.dance, "walk"), "id 31 is not taken for watching a story scene");
 

@@ -9,6 +9,7 @@ import { marketNews, marketStands } from "../season/market";
 import { wantedOf } from "../sim/wanted";
 import { mmToClock, auroraForecast, type Happening } from "../events/schedule";
 import { COMPANY, COMPANY_SLOGAN, TOURS, hoursText } from "../../../places/levi/content/tours/defs";
+import { CUFF_EMOTE, emoteFromBits } from "../player/emotes";
 import { onScore } from "../scores/report";
 import { boardOf } from "../scores/boards";
 import { venueStyle } from "../sim/venueStyle";
@@ -208,8 +209,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
   const rm = w.net?.remotes?.map;
   if (rm)
     for (const rp of rm.values()) {
-      const f = rp.cur?.flags ?? 0;
-      if (((f >>> 20) & 15) === 10) {
+      if (emoteFromBits(rp.cur?.flags ?? 0) === CUFF_EMOTE) {
         const j = rp.look?.jacket?.getHex();
         crimes.unshift({
           what: "a visitor is helping the poliisi with their enquiries",

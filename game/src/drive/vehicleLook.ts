@@ -108,6 +108,8 @@ export interface VShape {
   /** car-like kinds: the side profile the body was extruded from, for things that must follow the body */
   body?: BodyProfile;
 }
+/** metres: how far the black tray under a car hangs below its sills */
+export const UNDER_TRAY = 0.09;
 export interface BodyProfile {
   L: number;
   W: number;
@@ -401,7 +403,7 @@ function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
   const W = s.W;
   const lower = [...s.top, ...bottomWithArches(s)];
   b.add("paint", extrude(lower, W, 0.07, [], 2), "body");
-  b.add("black", bx(W - 0.42, 0.34, s.L - 0.5, 0, s.yb + 0.12, 0));
+  b.add("black", bx(W - 0.42, UNDER_TRAY + 0.29, s.L - 0.5, 0, s.yb + (0.29 - UNDER_TRAY) / 2, 0));
   for (const sx of [-1, 1])
     for (const wz of [s.wzF, s.wzR]) {
       const g = new THREE.CylinderGeometry(s.r + 0.07, s.r + 0.07, 0.3, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
@@ -909,10 +911,10 @@ const STYLE_P: Partial<Record<number, StyleP>> = {
     beltR: 0.92,
     zS: -0.82,
     zA: -0.3,
-    yR: 1.4,
-    zRe: 0.85,
+    yR: 1.42,
+    zRe: 1.08,
     rear: "notch",
-    deckZ: 1.2,
+    deckZ: 1.36,
     deckY: 0.95,
     zB: 0.22,
     doors: 4,
@@ -925,14 +927,14 @@ const STYLE_P: Partial<Record<number, StyleP>> = {
     W: 1.85,
     r: 0.33,
     wb: 2.6,
-    yb: 0.22,
+    yb: 0.2,
     noseY: 0.6,
     beltF: 0.82,
     beltR: 0.9,
     zS: -0.7,
     zA: 0.08,
-    yR: 1.27,
-    zRe: 0.6,
+    yR: 1.35,
+    zRe: 1.05,
     rear: "notch",
     deckZ: 1.72,
     deckY: 0.93,

@@ -4,7 +4,7 @@ import { artMaterial } from "../../art/hooks";
 import { FEAT, type Look } from "../rigTypes";
 import { castOf, HAT, ownHat, ownJacket } from "./cast";
 import type { Motions } from "./motion";
-import { depthPatch, surfacePatch } from "./shader";
+import { depthPatch, SAT_ON_HEM, surfacePatch } from "./shader";
 
 type V3 = readonly [number, number, number];
 export interface Joints {
@@ -129,8 +129,6 @@ export async function loadBody(): Promise<void> {
   data = parseBody(await download(new URL("./character.bin", import.meta.url).href));
 }
 
-/** A coat somebody sits on ends at the seat instead of hanging through it. */
-const SAT_ON_HEM = 0.3;
 const NO_COLOR = new THREE.Color("#4a3426");
 
 export class BodyMeshes {
@@ -239,7 +237,7 @@ export class BodyMeshes {
     for (let r = 0; r < 3; r++) e[12 + r] = to[r] * x + to[4 + r] * y + to[12 + r] - (e[r] * x + e[4 + r] * y);
   }
 
-  commit(level: number, look: Look, features: number, expression: number, flames: boolean, sway: number, sitting: number): void {
+  commit(level: number, look: Look, features: number, expression: number, flames: boolean, sway: number, sitting: number, underRoof: number): void {
     if (this.n >= this.capacity) return;
     if (this.n >= this.height) this.grow();
     this.joints(level);
@@ -262,6 +260,7 @@ export class BodyMeshes {
     o = this.color(o, look.scarf);
     o = this.color(o, look.skin);
     o = this.color(o, look.accent ?? look.jacket);
+    a[o - 1] = underRoof;
     o = this.color(o, look.hair ?? NO_COLOR);
     a[o++] = look.seed ?? 0.37;
     a[o++] = sway;

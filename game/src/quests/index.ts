@@ -600,7 +600,6 @@ export class QuestSystem {
     const story = this.story?.done(s, def) ?? "";
     this.o.toast(`✅ Quest complete: ${def.title}! ${def.done}${extra} +€${money}, +${fun} fun${story}`, "good");
     audio.play("jingle", null, { bus: "ui", gain: 0.7 });
-    this.tracker.flash();
     const solo = QUESTS.filter((d) => !d.coop && !d.story);
     const soloDone = solo.filter((d) => q.done[d.id]).length;
     const coopDone = QUESTS.filter((d) => d.coop && q.done[d.id]).length;
@@ -812,7 +811,6 @@ export class QuestSystem {
         q.focus = q.active.length - 1;
         this.o.choice.close();
         this.o.toast(`📜 New quest: ${def.title}.`, "good");
-        this.tracker.flash();
         return;
       }
       case "drop":

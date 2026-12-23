@@ -10,7 +10,7 @@ import { SnowHeaps } from "./snowHeaps";
 import { SlopeShapes } from "./slopeShapes";
 import { findMegaJumps } from "./megaJumps";
 import * as THREE from "three";
-import { artMaterial } from "../art/hooks";
+import { artMaterial, artValue } from "../art/hooks";
 import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
 import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
 import { fellY } from "./fell";
@@ -50,6 +50,7 @@ import { type PlumeLight, Plumes } from "./plumes";
 import { Snowfall } from "./snowfall";
 import { type Amount, download, Tally } from "./download";
 import { fetchHeights } from "./fetchHeights";
+import { fetchGround, groundPictures } from "./groundPicture";
 import { PACKED_HEIGHTS } from "./packedHeights";
 import { imagePixels, loadImage } from "./util";
 import { TOUCH } from "../ui/device";
@@ -148,11 +149,15 @@ async function loadBytesAsImage(bytes: ArrayBuffer, type: string): Promise<HTMLI
 
 async function fetchWorldAssets(amount?: Amount) {
   const [meta, asked] = [fetchJson<WorldMeta>("meta.json"), fetchJson<WorldFeatures>("features.json")];
-  const { terrainTexture, forestMask } = await meta;
-  const tally = new Tally(PACKED_HEIGHTS ? 2 : 3, amount);
+  const { forestMask } = await meta;
+  const pictures = groundPictures(await meta, TOUCH, artValue("groundPicture", true));
+  const tally = new Tally((PACKED_HEIGHTS ? 1 : 2) + (pictures.length ? 1 : 0), amount);
   const [heightBuf, terrainImg, forestBuf, features] = await Promise.all([
     meta.then((m) => fetchHeights(PACKED_HEIGHTS, BASE + m.heightFile, m.heightGrid, tally)),
-    download(BASE + terrainTexture, tally).then((bytes) => loadBytesAsImage(bytes, "image/webp")),
+    fetchGround(
+      pictures.map((name) => BASE + name),
+      tally,
+    ).then((bytes) => bytes && loadBytesAsImage(bytes, "image/webp")),
     download(BASE + forestMask, tally),
     asked,
   ]);
@@ -285,11 +290,13 @@ function buildGround(
   hf: Heightfield,
   features: WorldFeatures,
   renderer: THREE.WebGLRenderer,
-  terrainImg: HTMLImageElement | ImageBitmap,
+  terrainImg: HTMLImageElement | null,
   forestImg: HTMLImageElement,
   half: number,
 ) {
-  const tex = new THREE.Texture(TOUCH ? downscale(terrainImg, 2048) : terrainImg);
+  const tex = terrainImg
+    ? new THREE.Texture(TOUCH ? downscale(terrainImg, 2048) : terrainImg)
+    : new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(quality.tier === "high" ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate = true;
@@ -687,7 +694,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   };
 }
 
-function downscale(img: HTMLImageElement | ImageBitmap, max: number): HTMLImageElement | ImageBitmap | HTMLCanvasElement {
+function downscale(img: HTMLImageElement, max: number): HTMLImageElement | HTMLCanvasElement {
   const w = img.width,
     h = img.height;
   if (Math.max(w, h) <= max) return img;

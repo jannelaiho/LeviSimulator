@@ -39,7 +39,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | You want to change | Use |
 |---|---|
 | How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, or three's chunks in `setup()` |
-| Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
+| Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow`; `values.groundPicture` false when none of them reads `map`, so that the aerial picture is not downloaded |
 | Rooms indoors | `values.roomPlan` (wall colours, lamps; a room's `built` says what floor, walls and ceiling are made of, so new colours alone never change the construction), `values.lampBeat`, `materials.room`, `materials.roomSign`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze`, `materials.danceFloor`, `materials.panorama` (the view from the fell-top restaurant) |
 | Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `paving`, `skiTrails`, `snowPiles`, `scenery` (stones, bushes, benches and cannons with snow on them), `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
 | Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `rocketSparks` and `rocketStreaks` (New Year, the village event and players' rockets, with [burst.ts](burst.ts)), `signHalo`; `values.stormFogTint`, `values.flakeCount`, `values.signLightWarmth`, `values.rocketFlicker` |

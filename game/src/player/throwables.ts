@@ -19,6 +19,7 @@ import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
 import { VEHICLE_SPECS } from "../sim/vehicle";
 import { PRIORITY, registerAction } from "./actions";
+import { aimDots, aimRing } from "./aimDots";
 import type { Avatar } from "./avatar";
 import type { CameraRig } from "./cameraRig";
 import type { CrimeGlue } from "./crime";
@@ -52,6 +53,7 @@ export interface ThrowOptions {
 const G = 9.81;
 const H = 1 / 120;
 export const REL_T = 0.09;
+const AIM_TURN = 10;
 export const ARC_AFTER_S = 0.15;
 const FOLLOW_T = 0.5;
 const MAX_AGE = 9;
@@ -352,19 +354,13 @@ function drawInFlight(obj: THREE.Object3D): void {
 const ARC_DOTS = 40;
 class Arc {
   readonly group = new THREE.Group();
-  private dots: THREE.InstancedMesh;
+  private dots: ReturnType<typeof aimDots>;
   private ring: THREE.Mesh;
   private mat: THREE.MeshBasicMaterial;
   constructor() {
-    this.mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false });
-    this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), this.mat, ARC_DOTS);
-    this.dots.frustumCulled = false;
-    this.dots.renderOrder = 5;
-    this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.2, 0.27, 24).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }),
-    );
-    this.ring.renderOrder = 5;
+    this.dots = aimDots(ARC_DOTS, 0.045);
+    this.mat = this.dots.material;
+    this.ring = aimRing();
     this.group.add(this.dots, this.ring);
     this.group.visible = false;
   }
@@ -374,7 +370,7 @@ class Arc {
   show(env: Env, p0: THREE.Vector3, v0: THREE.Vector3, k: number, charge: number, time: number): void {
     if (this.group.parent !== env.parent) env.parent.add(this.group);
     this.group.visible = true;
-    this.mat.color.setHSL(0.13 - 0.13 * charge, 0.9, 0.75 + 0.2 * (1 - charge));
+    this.mat.color.setHSL(0.13 - 0.13 * charge, 0.95, 0.95 - 0.35 * charge);
     const P = A_P.copy(p0),
       V = A_V.copy(v0);
     const m = A_M;
@@ -537,7 +533,6 @@ export class ThrowGlue {
     last: null as null | { kind: string; x: number; z: number; dist: number; speed: number },
   };
   private lastFrom = new THREE.Vector3();
-  aimWithCamera = true;
   snowball: {
     velocity: (s: SimState, charge: number, from: THREE.Vector3, yaw: number, out: THREE.Vector3) => THREE.Vector3;
     fire: (s: SimState, from: THREE.Vector3, v: THREE.Vector3, charge: number) => boolean;
@@ -776,9 +771,8 @@ export class ThrowGlue {
   private fire(s: SimState, k: ThrowKind, charge: number): void {
     const env = this.env(s);
     if (!env) return;
-    const m = this.me(s);
     const from = this.launchPoint(s, k, new THREE.Vector3());
-    const v = this.velocity(s, k, charge, from, m.yaw, new THREE.Vector3());
+    const v = this.velocity(s, k, charge, from, this.o.rig.yaw, new THREE.Vector3());
     const wp = s.crime?.weapon;
     const hand = s.carry?.hand;
     const isDrink = k === "glass" || k === "can";
@@ -937,6 +931,12 @@ export class ThrowGlue {
     }
   }
 
+  private faceView(s: SimState, share: number): void {
+    const who = s.interior ?? s.player;
+    const d = this.o.rig.yaw - who.yaw;
+    who.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * share;
+  }
+
   private windUpdate(s: SimState, dt: number): void {
     const w = this.wind;
     if (!w) {
@@ -951,26 +951,19 @@ export class ThrowGlue {
         return;
       }
       w.charge = Math.min(1, w.charge + dt / THROW[w.kind].charge);
-      const target = this.o.rig.yaw;
-      const turn = (y: number) => {
-        let d = target - y;
-        d = Math.atan2(Math.sin(d), Math.cos(d));
-        return y + d * Math.min(1, dt * 10);
-      };
-      if (this.aimWithCamera) {
-        if (s.interior) s.interior.yaw = turn(s.interior.yaw);
-        else s.player.yaw = turn(s.player.yaw);
-      }
+      this.faceView(s, Math.min(1, dt * AIM_TURN));
       const env = this.env(s);
       // with Q a tap throws too, so the arc waits until the press is plainly a hold
       if (env && dt > 0 && w.t >= ARC_AFTER_S) {
         const from = this.launchPoint(s, w.kind, V3);
-        const v = this.velocity(s, w.kind, w.charge, from, this.me(s).yaw, V4);
+        const v = this.velocity(s, w.kind, w.charge, from, this.o.rig.yaw, V4);
         this.arc.show(env, from, v, THROW[w.kind].drag, w.charge, this.clock);
       }
       return;
     }
     this.arc.hide();
+    // a tap is over before the body has turned; on skis a turn would change the run
+    if (!w.fired && s.player.mode !== "ski") this.faceView(s, Math.min(1, w.t / REL_T));
     if (!w.fired && w.t >= REL_T) {
       w.fired = true;
       if (this.held(s) === w.kind) this.fire(s, w.kind, w.charge);

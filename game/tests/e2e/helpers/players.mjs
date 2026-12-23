@@ -10,7 +10,7 @@ import * as lib from "../lib.mjs";
 import { firefoxOptions } from "../helpers/firefox.mjs";
 import { shiftedClock } from "../helpers/shiftedClock.mjs";
 import { looksOf, pausedLine } from "../helpers/playerLooks.mjs";
-import { stepRunner } from "../helpers/stepResult.mjs";
+import { pageFaults, stepLimit, stepRunner } from "../helpers/stepResult.mjs";
 import { openVersions } from "../helpers/versions.mjs";
 
 const IDLE_MS = 30 * 60_000;
@@ -42,13 +42,8 @@ const report = (name, text) => {
   renameSync(`${outFile(name)}.part`, outFile(name));
   console.log(`players: ${name}: ${text}`);
 };
-const timed = (step) => {
-  let timer;
-  const late = new Promise((_, no) => {
-    timer = setTimeout(() => no(new Error("the step took more than 10 minutes")), STEP_MS);
-  });
-  return Promise.race([step, late]).finally(() => clearTimeout(timer));
-};
+const limit = stepLimit(STEP_MS);
+const faults = pageFaults();
 const run = (command, args, env) => promisify(execFile)(command, args, { cwd: game, env: { ...process.env, ...env }, maxBuffer: 1 << 26 });
 const served = () =>
   fetch(`${lib.BASE}/`, { signal: AbortSignal.timeout(5000) })
@@ -92,7 +87,9 @@ if (versions.length) {
   });
   await mix.server(servers[0]);
 }
-const microphone = process.env.E2E_TURN ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] : [];
+const microphone = process.env.E2E_TURN
+  ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--auto-select-desktop-capture-source=Entire screen"]
+  : [];
 const LAUNCH = {
   chromium: () => ({ args: [...lib.GPU_ARGS, ...microphone] }),
   firefox: () => firefoxOptions({ calls: !!process.env.E2E_TURN }),
@@ -106,6 +103,9 @@ try {
     await shifted?.install(context);
     const page = lib.watchErrors(await context.newPage());
     if (mix) await mix.front(page, version);
+    const who = "ABCD"[players.length] ?? `player ${players.length + 1}`;
+    page.on("console", (m) => faults.add(who, m.type(), m.text()));
+    page.on("pageerror", (e) => faults.add(who, "pageerror", String(e)));
     players.push(await lib.startQuiet(page, { online: true, query: style ? `${query}&style=${style}` : query }));
     const shown = style && (await page.evaluate(() => document.documentElement.dataset.art ?? "today"));
     if (style && shown !== style) throw new Error(`--as: asked for the style ${style}, the game shows ${shown}`);
@@ -148,7 +148,8 @@ try {
   };
   for (let i = 0; i < count; i++) await join(looks[i], versions[i]);
   lib.check(players.length === count, `${count} players online`);
-  report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}`);
+  const hold = process.env.E2E_REAL_HOLD === "1" ? "30 s" : "6 s (30 s with E2E_REAL_HOLD=1)";
+  report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}; a dropped place is held ${hold}`);
   const runStep = stepRunner(report);
   const ran = new Map();
   let lastStep = Date.now();
@@ -178,14 +179,17 @@ try {
       ran.set(file, at);
       const name = path.basename(file, ".mjs");
       rmSync(outFile(name), { force: true });
+      let before = null;
       await runStep(
         name,
         async () => {
+          before = faults.take();
           const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
           const [A, B, C, D] = players;
-          return timed(step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
+          return limit.run(name, step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
         },
-        () => pausedLine(players),
+        async () =>
+          [await pausedLine(players), limit.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null,
       );
       lastStep = Date.now();
     }

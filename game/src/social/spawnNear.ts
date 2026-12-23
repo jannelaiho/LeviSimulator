@@ -224,7 +224,7 @@ export class SpawnNear {
     const sp = this.spotNear(r.cur!);
     if (!sp) return this.finish(`No safe spot near ${r.nick}: starting where you left off.`, true);
     this.target = { x: sp.x, z: sp.z };
-    this.o.commands.push({ type: "teleport", x: sp.x, z: sp.z, yaw: sp.yaw });
+    this.o.commands.push({ type: "teleport", x: sp.x, z: sp.z, yaw: sp.yaw, apart: true });
     this.o.onPlaced(sp.yaw);
     this.phase = "place";
     this.t = 0;

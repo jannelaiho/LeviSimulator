@@ -44,4 +44,10 @@ const huts = [
 ];
 check(m.hutNear(huts, 1000, 0)?.name === "top", "a player who lands without skis is sent to the nearest hut");
 check(m.hutNear(huts, 400, 0) === null, "but not to one a long walk away");
+const waiting = { v: 1, step: "room" };
+check(m.remindOutside(waiting) === m.LINES.roomOutside, "a trip resumed after check-in is told of the room");
+check(m.remindOutside(JSON.parse(JSON.stringify(waiting))) === null, "but not again on the next return");
+const unchecked = { v: 1, step: "desk" };
+check(m.remindOutside(unchecked) && m.remindOutside(unchecked) === m.LINES.deskOutside, "check-in is told of on every return");
+check(m.remindOutside({ v: 1, step: "ski" }) === null, "the walk down has its own line");
 if (failures) process.exit(1);

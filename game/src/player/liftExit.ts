@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { registerAction, PRIORITY } from "./actions";
-import { liftExitLabel } from "../sim/liftExit";
+import { liftExitLabel, onChair } from "../sim/liftExit";
 import { liftSpeed } from "../sim/physics";
 import type { SimState, SimWorld } from "../sim";
 import type { NpcSystem } from "../npc";
@@ -23,6 +23,8 @@ export class LiftExitGlue {
   constructor(private o: { scene: THREE.Scene; simWorld: SimWorld; npcs: NpcSystem; getState: () => SimState }) {
     registerAction({
       id: "liftexit",
+      standing: true,
+      kind: (s) => (onChair(s, o.simWorld) ? "danger" : null),
       priority: PRIORITY.seat,
       label: (s) => liftExitLabel(s, o.simWorld),
       run: (s, c) => {

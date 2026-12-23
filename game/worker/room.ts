@@ -1,7 +1,7 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
 import { pruneChat } from "./chatKeep";
 import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type RosterEntry } from "../src/net/resume";
-import { LOCAL_TEST_RESUME_GRACE_MS, feedDebug } from "./feedLimits";
+import { LOCAL_TEST_RESUME_GRACE_MS, shortHold } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
 import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
@@ -258,7 +258,7 @@ export class Room extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.held = new HeldSlots(feedDebug(env as { FEED_DEBUG?: unknown }) ? LOCAL_TEST_RESUME_GRACE_MS : undefined);
+    this.held = new HeldSlots(shortHold(env) ? LOCAL_TEST_RESUME_GRACE_MS : undefined);
     this.st = new StatsPend(env as StatsEnv, ctx);
     this.st.onChange = () => this.stStash();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -457,7 +457,9 @@ export class Room extends DurableObject<Env> {
       return;
     }
     c.nickT = now;
-    c.a.nick = this.uniqueNick(nick, ws);
+    const given = this.uniqueNick(nick, ws);
+    if (given === c.a.nick) return this.send(ws, ["n", c.a.id, given]);
+    c.a.nick = given;
     ws.serializeAttachment(c.a);
     this.saveRoster();
     this.broadcast(["n", c.a.id, c.a.nick]);

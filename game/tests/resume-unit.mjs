@@ -4,7 +4,7 @@ import { installStorageStub } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { HeldSlots, hasPlace, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING, SeatPatience, SEAT_WAIT_S, BACK_WAIT_S, followRide, sameRide } from "./src/net/resume.ts";`,
+    contents: `export { HeldSlots, hasPlace, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING, SeatPatience, SEAT_WAIT_S, BACK_WAIT_S, followRide, sameRide } from "./src/net/resume.ts"; export { shortHold } from "./worker/feedLimits.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -14,9 +14,8 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { HeldSlots, hasPlace, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING, SeatPatience, SEAT_WAIT_S, BACK_WAIT_S, followRide, sameRide } = await import(
-  "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
-);
+const { HeldSlots, hasPlace, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING, SeatPatience, SEAT_WAIT_S, BACK_WAIT_S, followRide, sameRide, shortHold } =
+  await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 
 let bad = 0;
 const ok = (condition, message) => {
@@ -234,6 +233,10 @@ seat.tick(false, 1);
 seat.reset();
 ok(!seat.tick(true, 0), "a new ride starts without the old one's trouble");
 ok(SEAT_WAIT_S * 1000 < RESUME_GRACE_MS, "a seat is given up before the room gives up the player");
+
+ok(shortHold({ FEED_DEBUG: "1" }), "a local test holds a dropped place only briefly");
+ok(!shortHold({ FEED_DEBUG: "1", REAL_RESUME_HOLD: "1" }), "unless the run asks for the real time");
+ok(!shortHold({ REAL_RESUME_HOLD: "1" }) && !shortHold({}), "a live server never shortens the hold");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

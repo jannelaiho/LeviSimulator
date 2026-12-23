@@ -127,6 +127,7 @@ export class Tow {
     }
     registerAction({
       id: "tow:release",
+      standing: true,
       priority: PRIORITY.seat + 5,
       label: (s) => (this.towing >= 0 && this.canSki(s) ? "Let go of the rope" : null),
       run: () => {

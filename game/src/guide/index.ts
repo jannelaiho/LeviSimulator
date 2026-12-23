@@ -49,6 +49,7 @@ export interface GuideOptions {
   dayRun: () => GuideRun | null;
   coldPost: () => Pos | null;
   coldNight: () => boolean;
+  downhillM: () => number;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
   live: (kind: string) => boolean;
@@ -151,6 +152,7 @@ export class Guide {
       dayRun: o.dayRun,
       coldPost: o.coldPost,
       coldNight: o.coldNight,
+      downhillM: o.downhillM,
       crime: this.crime,
       online: o.online(),
       ach: (id) => {

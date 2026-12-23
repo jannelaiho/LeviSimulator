@@ -235,6 +235,7 @@ export class PeeGlue {
 
     registerAction({
       id: "pee:busy",
+      standing: true,
       priority: 135,
       label: (s) => (s.player.pee && !s.interior ? (s.player.pee.auto ? "" : "Zip up · <b>WASD</b>: Write") : null),
       run: (s, c) => void (s.player.pee && !s.player.pee.auto && c.push({ type: "pee", stop: true })),
@@ -251,7 +252,7 @@ export class PeeGlue {
     o.wheels?.emoteExtras.push({
       slot: (s) =>
         s.player.pee && !s.interior
-          ? { icon: "💦", label: "Zip up" }
+          ? { icon: "💦", label: "Zip up", held: true }
           : { icon: "💦", label: "Pee", sub: why(s) ?? (bladderOf(s) >= PEE_URGENT ? "urgently" : "write your name") },
       run: () => {
         const s = o.getState();

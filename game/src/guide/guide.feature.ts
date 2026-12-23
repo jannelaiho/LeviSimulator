@@ -54,6 +54,10 @@ export default defineFeature("guide", {
         const achv = ctx.maybe("achievements");
         return !!(ch && achv && (achv.store.of(ch.id).got[id] ?? 0) > 0);
       },
+      downhillM: () => {
+        const ch = profiles.playing;
+        return (ch && ctx.maybe("achievements")?.store.of(ch.id).m.km_down) || 0;
+      },
       pb: (b) => {
         const ch = profiles.playing;
         return !!(ch && scores.store.of(ch.id).pb[b]);

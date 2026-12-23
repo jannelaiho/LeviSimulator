@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { deferredMeshes } from "../world/mesh";
 import { LOW_END, MIN_GFX_KEY } from "../ui/device";
 import { isSet } from "./crashLog";
+import { setShown } from "./parking";
 
 const minGfx = isSet(MIN_GFX_KEY);
 
@@ -35,31 +36,69 @@ const JUMP_M = 40;
 
 /** A forest at the edge of the reach comes and goes tree by tree, not all at once. A part drawn in place of its `whole` goes on with the trees that stood there. */
 interface Grove {
+  mesh: THREE.InstancedMesh;
   full: number;
   share: number;
   frame: number;
-  whole: THREE.Mesh | undefined;
+  whole: THREE.InstancedMesh | undefined;
   /** where the trees of this part begin among those of the whole */
   start: number;
+  parts: Grove[];
 }
-const groves = new Map<THREE.Mesh, Grove>();
+/** By the matrices, which the levels of detail of one part share. */
+const groves = new Map<THREE.InstancedBufferAttribute, Grove>();
+const standIns: THREE.Object3D[] = [];
 const eye = new THREE.Vector3(Number.POSITIVE_INFINITY, 0, 0);
 let frame = 0;
 let lastT = 0;
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
+function draw(g: Grove, share: number): boolean {
+  g.frame = frame;
+  g.share = share;
+  g.mesh.count = Math.ceil(g.full * share);
+  return share > 0;
+}
+
+/** The share that every part stood at in the last frame, or -1 when they differ or are half filled. */
+function partsShare(g: Grove): number {
+  let all: number | undefined;
+  for (const part of g.parts) {
+    const share = part.frame === frame - 1 ? part.share : partsShare(part);
+    if (all === undefined) all = share;
+    if (share !== all || (share > 0 && share < 1)) return -1;
+  }
+  return all ?? 0;
+}
+
+function drawParts(g: Grove, change: number): void {
+  for (const part of g.parts) {
+    if (part.frame !== frame - 1) drawParts(part, change);
+    else if (draw(part, clamp01(part.share + change))) {
+      setShown(part.mesh, true);
+      standIns.push(part.mesh);
+    }
+  }
+}
+
+const wasDrawn = (g: Grove): boolean => g.frame === frame - 1 || g.parts.some(wasDrawn);
+
 function thinOut(m: THREE.InstancedMesh, g: Grove, near: boolean, step: number): boolean {
+  g.mesh = m;
+  const change = near ? step : -step;
   let before: Grove | undefined = g;
   let start = 0;
   while (before && before.frame !== frame - 1) {
     start += before.start;
-    before = before.whole && groves.get(before.whole);
+    before = before.whole && groves.get(before.whole.instanceMatrix);
   }
-  g.frame = frame;
-  g.share = before ? clamp01(clamp01((before.full * before.share - start) / g.full) + (near ? step : -step)) : near ? 1 : 0;
-  m.count = Math.ceil(g.full * g.share);
-  return g.share > 0;
+  if (before) return draw(g, clamp01(clamp01((before.full * before.share - start) / g.full) + change));
+  if (step === 1 || !wasDrawn(g)) return draw(g, near ? 1 : 0);
+  const share = partsShare(g);
+  if (share >= 0) return draw(g, clamp01(share + change));
+  drawParts(g, change);
+  return false;
 }
 
 function cullSphere(m: THREE.Mesh): THREE.Sphere | null {
@@ -75,6 +114,7 @@ function cullSphere(m: THREE.Mesh): THREE.Sphere | null {
 function collect(scene: THREE.Scene): void {
   list = [];
   reach = [];
+  const found: Grove[] = [];
   for (const root of scene.children) {
     if (!ROOTS.has(root.name)) continue;
     root.traverse((o) => {
@@ -86,10 +126,14 @@ function collect(scene: THREE.Scene): void {
       const tree = m.name.startsWith("trees-");
       reach.push(tree ? BUDGET.range * TREE_REACH : BUDGET.range);
       const im = m as THREE.InstancedMesh;
-      if (tree && im.isInstancedMesh && !groves.has(m))
-        groves.set(m, { full: im.count, share: 0, frame: -9, whole: im.userData.whole, start: im.userData.start ?? 0 });
+      if (!tree || !im.isInstancedMesh || groves.has(im.instanceMatrix)) return;
+      const { whole, start = 0 } = im.userData;
+      const grove: Grove = { mesh: im, full: im.count, share: 0, frame: -9, whole, start, parts: [] };
+      groves.set(im.instanceMatrix, grove);
+      found.push(grove);
     });
   }
+  for (const g of found) if (g.whole) groves.get(g.whole.instanceMatrix)?.parts.push(g);
 }
 
 export function distanceCull(scene: THREE.Scene, camera: THREE.Camera, now = performance.now()): void {
@@ -106,10 +150,11 @@ export function distanceCull(scene: THREE.Scene, camera: THREE.Camera, now = per
   for (let i = 0; i < list.length; i++) {
     const m = list[i];
     if (!m.visible) continue;
+    const grove = groves.get((m as THREE.InstancedMesh).instanceMatrix);
+    if (grove?.frame === frame) continue;
     tmpS.copy(cullSphere(m)!).applyMatrix4(m.matrixWorld);
     const d = tmpS.center.distanceTo(p) - tmpS.radius;
     const near = d <= reach[i] * reachScale;
-    const grove = groves.get(m);
     if (grove ? !thinOut(m as THREE.InstancedMesh, grove, near, step) : !near) {
       m.visible = false;
       hidden.push(m);
@@ -123,6 +168,8 @@ export function restoreCull(): void {
     m.updateWorldMatrix(true, false);
   }
   hidden.length = 0;
+  for (const m of standIns) setShown(m, false);
+  standIns.length = 0;
 }
 
 export function capFog(scene: THREE.Scene): void {

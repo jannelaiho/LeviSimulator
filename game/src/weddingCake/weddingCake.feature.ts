@@ -17,6 +17,7 @@ import { hash01 } from "../npc/rng";
 import { driveOf } from "../sim/vehicle";
 import { CRASH_HIT, DRIVE_WOBBLE_CAP, LINES, payout, REACH, sharedPayout, SHOP_REACH, type Stage, TAXI_HIT, WARN, wobbleRate } from "./rules";
 import { onFoot } from "../player/onFoot";
+import { worldShift } from "../net/worldClock";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -438,7 +439,8 @@ export default defineFeature("weddingCake", {
         st.claimed.forget();
         reset(st);
         st.forced = {
-          id: `debug:wedding:${Math.round(now)}`,
+          id: `debug:wedding:${Math.round(now + worldShift())}`,
+          wofs: worldShift(),
           kind: "wedding",
           icon: "💒",
           title: "",

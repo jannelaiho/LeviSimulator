@@ -31,6 +31,7 @@ import {
   type Take,
 } from "./rules";
 import { artMaterial } from "../art/hooks";
+import { worldShift } from "../net/worldClock";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -389,7 +390,8 @@ const forceShow = (k: Show): void => {
   k.claimed.forget();
   reset(k);
   k.forced = {
-    id: `debug:drone:${Math.round(now)}`,
+    id: `debug:drone:${Math.round(now + worldShift())}`,
+    wofs: worldShift(),
     kind: "drone",
     icon: "🛸",
     title: "",

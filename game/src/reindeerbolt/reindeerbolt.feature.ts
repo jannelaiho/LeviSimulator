@@ -33,6 +33,7 @@ import {
   type Slide,
 } from "./sim";
 import { BoltView } from "./view";
+import { worldShift } from "../net/worldClock";
 
 declare module "../features/context" {
   interface Handles {
@@ -288,7 +289,8 @@ export class BoltGlue {
     this.id = "";
     this.stale = true;
     this.forced = {
-      id: `debug:bolt:${now}`,
+      id: `debug:bolt:${now + worldShift()}`,
+      wofs: worldShift(),
       kind: "bolt",
       icon: "🦌",
       title: "",

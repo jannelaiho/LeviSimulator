@@ -1,4 +1,5 @@
 import { build } from "./helpers/build.mjs";
+import { bodiesNear } from "./helpers/bodiesNear.mjs";
 import { installBeasts } from "./helpers/beasts.mjs";
 
 const out = await build({
@@ -85,7 +86,7 @@ check(
   frame(own2).some((b) => b.role === "game" && b.noTalk),
   "another player's carcass is a kill nobody here is asked to take",
 );
-const prompted = (life) => !!m.NpcSystem.prototype.nearestTalkable.call({ ctx: { bodies: frame(life) } }, 3, 4, 0);
+const prompted = (life) => !!m.NpcSystem.prototype.nearestTalkable.call({ bodiesNear: bodiesNear(frame(life)), close: [] }, 3, 4, 0);
 check(!prompted(own2) && prompted(h), "only the one who shot it is asked to take it");
 h.onTake = (k) => taken.push(k.kind);
 h.take(dead);

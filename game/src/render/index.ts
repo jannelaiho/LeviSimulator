@@ -11,7 +11,9 @@ import { quality, type TierSpec } from "./quality";
 import { nightNow, weather } from "./weather";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, STYLE_SUN, stylePrefs } from "./style";
+import { setShadowReach } from "./outOfSight";
 import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
+import { shareDepth } from "./instancedDepth";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { shadowTarget } from "./shadowTarget";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
@@ -332,6 +334,7 @@ export class Graphics {
         n !== "trees-impostor" &&
         n !== "trees-mid" &&
         (mat as THREE.MeshLambertMaterial).alphaTest === 0;
+      if (m.castShadow) shareDepth(m);
     });
   }
 
@@ -364,7 +367,10 @@ export class Graphics {
     this.artFrame.focus.copy(focus);
     const s = this.spec;
     const L = this.findLight();
-    if (!L || s.shadow <= 0) return;
+    if (!L || s.shadow <= 0) {
+      setShadowReach(0);
+      return;
+    }
     this.flagT -= dt;
     if (this.flagT <= 0) {
       this.flagT = SHADOW_FLAG_INTERVAL_S;
@@ -375,6 +381,7 @@ export class Graphics {
     this.lastFocus.copy(focus);
     const idle = dt > 0 && moved < SHADOW_IDLE_SPEED * dt;
     const range = s.shadowRange;
+    setShadowReach(2 * range, this.sunDir);
     const texel = (2 * range) / L.shadow.mapSize.x;
     const q = _q.setFromUnitVectors(_Z, this.sunDir);
     const inv = _qi.copy(q).invert();

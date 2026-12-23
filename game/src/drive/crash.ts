@@ -968,7 +968,7 @@ function lookOf(m: VehicleModel, v: VehicleState): Look {
     W = sp.wid;
   const base = new Map<THREE.Object3D, Base>();
   for (const o of m.body.children) {
-    if (!(o instanceof THREE.Mesh) || o.userData.base instanceof THREE.Vector3) continue;
+    if (!(o instanceof THREE.Mesh) || o.userData.base instanceof THREE.Vector3 || o.userData.standsFor) continue;
     o.geometry.computeBoundingBox();
     const bb = o.geometry.boundingBox!;
     const dx = (bb.max.x - bb.min.x) * o.scale.x,

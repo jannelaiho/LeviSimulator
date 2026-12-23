@@ -113,6 +113,7 @@ const DEER_SIDE_M = 2;
 const DEER_DETOUR_M = 3;
 
 const LOOK_M = 60;
+const NOTE_M = LOOK_M + 20;
 const PEOPLE_LOOK_M = 50;
 const ROOM_M = STAND_OFF_M - 2.2;
 const PLAN_S = 0.5;
@@ -155,6 +156,7 @@ export class BusLine {
   private built = false;
   private planner: DetourPlanner | null = null;
   private readonly trial = noDetour();
+  private readonly around: RoadBody[] = [];
   readonly coaches: Coach[] = [];
   ride: Ride | null = null;
   private pendingBoard: { ci: number } | null = null;
@@ -369,7 +371,7 @@ export class BusLine {
       if (aboardBus(q)) continue;
       aheadCheck(q.x, q.z, q.mode === "drive" ? 1.2 : 0.45);
     }
-    for (const b of this.o.npcs.bodies as readonly RoadBody[]) {
+    for (const b of this.around) {
       if (Math.abs(b.x - c.x) > PEOPLE_LOOK_M || Math.abs(b.z - c.z) > PEOPLE_LOOK_M || lies(b) || this.o.npcs.traffic.carFoot(b)) continue;
       if (b.r > 1.2 || b.role === "driver") {
         if ((b.v ?? 0) > 0.3 && oncoming(b.yaw, c.yaw)) continue;
@@ -389,6 +391,7 @@ export class BusLine {
     ahead.z = c.z;
     ahead.v = c.v;
     ahead.free = 60;
+    this.o.npcs.bodiesNear(c.x, c.z, NOTE_M, this.around);
     if (!c.detour.off) this.peopleAhead(c, s);
     ahead.free = Math.min(ahead.free, this.laneFree(c, s, el));
     c.waitsFor = null;
@@ -402,7 +405,7 @@ export class BusLine {
   }
 
   private note(x: number, z: number, yaw: number, foot: Foot, flags: number, v = 0): void {
-    if (Math.abs(x - ahead.x) > LOOK_M + 20 || Math.abs(z - ahead.z) > LOOK_M + 20) return;
+    if (Math.abs(x - ahead.x) > NOTE_M || Math.abs(z - ahead.z) > NOTE_M) return;
     this.planner!.add(x, z, yaw, foot, flags, (x - ahead.x) * ahead.fx + (z - ahead.z) * ahead.fz - ahead.nose < -1.2, v / Math.max(1, ahead.v));
   }
 
@@ -410,7 +413,7 @@ export class BusLine {
   private lookAround(c: Coach, s: SimState): void {
     const T = this.o.npcs.traffic,
       p = s.player,
-      bodies = this.o.npcs.bodies as readonly RoadBody[],
+      bodies = this.around,
       swerving = c.detour.off !== 0;
     this.planner!.clear();
     for (const b of bodies) {
@@ -421,7 +424,7 @@ export class BusLine {
       } else if (lies(b)) this.note(b.x, b.z, b.yaw, LYING_FOOT, STANDS);
     }
     for (const q of T.solids) {
-      if (Math.abs(q.x - ahead.x) > LOOK_M + 20 || Math.abs(q.z - ahead.z) > LOOK_M + 20) continue;
+      if (Math.abs(q.x - ahead.x) > NOTE_M || Math.abs(q.z - ahead.z) > NOTE_M) continue;
       const mine = p.mode === "drive" && Math.hypot(q.x - p.x, q.z - p.z) < 2;
       this.note(q.x, q.z, q.yaw, T.kindFootprint(q.kind, q.color), !mine && Math.abs(q.speed ?? 0) < 0.1 ? STANDS : 0, q.speed);
     }

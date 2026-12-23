@@ -19,7 +19,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { F } from "./src/net/protocol.ts"; export { remoteFooting, remoteHands } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export { weaponToBits } from "./src/combat/weapons.ts"; export * as THREE from "three";`,
+    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { F } from "./src/net/protocol.ts"; export { remoteFooting, remoteHands } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export { weaponToBits } from "./src/combat/weapons.ts"; export { setShadowReach } from "./src/render/outOfSight.ts"; export * as THREE from "three";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -60,6 +60,14 @@ ok(drawnAt(0, -120) === 1, "a remote in front of the camera is drawn");
 ok(drawnAt(0, 120) === 0, "a remote behind the camera is not added to the batch");
 ok(drawnAt(0, -20) === 1, "a remote within shadow range in front is drawn");
 ok(drawnAt(0, 20) === 1, "a remote within shadow range behind the camera is still drawn");
+M.setShadowReach(140, new THREE.Vector3(0, 0.1, 1).normalize());
+ok(drawnAt(0, 20) === 1, "with the sun behind the camera too");
+M.setShadowReach(140, new THREE.Vector3(0, 0.1, -1).normalize());
+ok(drawnAt(0, 20) === 0 && drawnAt(0, 3) === 1, "but not when their shadow falls away from the picture");
+M.setShadowReach(0);
+ok(drawnAt(0, 20) === 0 && drawnAt(0, -20) === 1, "nor where there are no shadows");
+M.setShadowReach(Number.POSITIVE_INFINITY);
+
 drawnAt(0, 120);
 ok(r.head.y > 1 && r.head.distanceTo(new THREE.Vector3(0, 1.5, 120)) < 1, "an off-screen remote still has its head placed for the name tag");
 

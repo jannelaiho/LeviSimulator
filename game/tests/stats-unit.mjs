@@ -1,5 +1,5 @@
-import { cleanMsg, hash32, makeReport, parseErrors, loadLoop, topFile, isOwnFile, countLoad } from "../src/telemetry/errors.ts";
-import { addErr, mergeErrDays } from "../worker/statsAgg.ts";
+import { cleanMsg, hash32, makeReport, parseErrors, loadLoop, topFile, placesIn, isOwnFile, countLoad } from "../src/telemetry/errors.ts";
+import { addErr, bumpRelease, mergeErrDays } from "../worker/statsAgg.ts";
 import { cohortOf, visitEvent, cleanData, parseEvents, parseUid, newSteps } from "../src/telemetry/engage.ts";
 import { helloOptOut } from "../worker/statsAgg.ts";
 import { hllSlot, hllAdd, hllEmpty, hllMerge, hllCount } from "../worker/statsAgg.ts";
@@ -111,8 +111,20 @@ ok(
   cleanMsg("fail https://levi.example/play?room=secret&x=1 at 1234567 id deadbeefcafe") === "fail <url> at <n> id <id>",
   "urls, numbers and long ids are removed from messages",
 );
-ok(cleanMsg("x".repeat(500)).length === 100 && cleanMsg(undefined) === "" && cleanMsg("a\nb") === "a b", "messages are capped and cleaned");
+ok(cleanMsg("x".repeat(500)).length === 160 && cleanMsg(undefined) === "" && cleanMsg("a\nb") === "a b", "messages are capped and cleaned");
 ok(cleanMsg(`Unexpected token 'a' in JSON "my secret nick" `) === "Unexpected token <q> in JSON <q>", "quoted text (it may be player input) is removed");
+ok(
+  !/Matti|salainen/.test(cleanMsg(`Unexpected token 'M', ..."{"nick":"Matti","room":"salainen"}"... is not valid JSON`)) &&
+    !/Matti/.test(cleanMsg(`Unexpected end of "nick":"Matti`)) &&
+    !/Matti/.test(cleanMsg("couldn't read 'Matti's hut' again")),
+  "text with quotes inside quotes, cut short or with an apostrophe before it is removed too",
+);
+ok(cleanMsg("couldn't start, can't go on") === "couldn't start, can't go on", "an apostrophe in a word is no quote");
+ok(
+  cleanMsg("Failed to fetch dynamically imported module: https://levi.example/assets/build-DIglXY_9.js") ===
+    "Failed to fetch dynamically imported module: build.js",
+  "a missing file of the game is named, without the address",
+);
 const hA = hash32("abc");
 ok(hA === hash32("ab" + "c") && hash32("a") !== hash32("b") && /^[0-9a-f]{8}$/.test(hash32("")), "hash is stable, 8 hex");
 ok(
@@ -121,6 +133,27 @@ ok(
     topFile("at x (https://a/assets/selfie-CGFjQs-8.js:1:2)") === "selfie.js",
   "top stack frame is the file name without chunk hash, line or column",
 );
+const chrome = "TypeError: x\n at f (https://x/assets/app-Ab12Cd34.js:3:1200)\n at https://x/assets/sim-Ef56Gh78.js:1:98";
+const safari = "f@https://x/assets/app-Ab12Cd34.js:3:1200\nglobal code@https://x/assets/sim-Ef56Gh78.js:1:98";
+ok(
+  placesIn(chrome) === "app-Ab12Cd34.js:3:1200<sim-Ef56Gh78.js:1:98" && placesIn(safari) === placesIn(chrome),
+  "the places in the code come from any browser's stack",
+);
+ok(
+  placesIn("at f (chrome-extension://abc/x.js:1:2)\n at g (https://x/play?room=secret:1:2)") === "" && placesIn(undefined) === "",
+  "only the game's own files are places",
+);
+ok(
+  parseErrors({ x: [makeReport("error", "x", chrome, "v1.2.3", "phone")] })[0].p === placesIn(chrome) &&
+    parseErrors({ x: [{ ...makeReport("error", "x", chrome, "v1.2.3", "phone"), p: "<b>Matti</b>" }] })[0].p === undefined,
+  "the server keeps a place and drops anything else in its field",
+);
+const early = parseErrors({ x: [{ k: "start", m: "did not load: sim.js", b: "v1.2.3" }] });
+ok(
+  early.length === 1 && early[0].h === parseErrors({ x: [{ k: "start", m: "did not load: sim.js", b: "v1.2.4" }] })[0].h && early[0].d === "unknown",
+  "a game that never started is reported without a hash, and gets the same one in every release",
+);
+ok(parseErrors({ x: [{ k: "error", m: "x", b: "v1.2.3" }] }).length === 0, "any other report needs its hash");
 ok(
   makeReport("error", "x", "at https://a/assets/index-AAAAAA11.js:1:99", "b1", "phone").h ===
     makeReport("error", "x", "at https://a/assets/index-BBBBBB22.js:7:3", "b2", "phone").h,
@@ -166,18 +199,38 @@ ok(
   "only the trailing 1 opts a hello out",
 );
 
-const mk = (n, b, d) => ({ k: "error", m: "x", n, b: { [b]: n }, d: { [d]: n } });
-const top = mergeErrDays(
+const crowd = {};
+for (let i = 1; i <= 70; i++) bumpRelease(crowd, `v1.0.${i}`, 1, 60);
+ok(
+  crowd["v1.0.70"] === 1 && crowd["v1.0.1"] === undefined && Object.values(crowd).reduce((a, b) => a + b) === 70,
+  "with many releases in a day the newest keep their own count and the oldest are added together",
+);
+bumpRelease(crowd, "v1.0.70", 2, 60);
+ok(crowd["v1.0.70"] === 3, "a release that is known makes nobody move");
+
+const mk = (n, b, d, more) => ({ k: "error", m: "x", n, b: { [b]: n }, d: { [d]: n }, ...more });
+const { top, releases } = mergeErrDays(
   [
-    ["e:2026-12-17", { aaaaaaaa: mk(5, "b1", "phone"), bbbbbbbb: mk(1, "b1", "phone") }],
-    ["e:2026-12-18", { aaaaaaaa: mk(2, "b2", "desktop"), cccccccc: mk(9, "b2", "desktop") }],
+    ["2026-12-10", { cccccccc: mk(50, "b0", "phone"), dddddddd: mk(9, "b0", "phone") }],
+    ["2026-12-17", { aaaaaaaa: mk(5, "b1", "phone", { p: "a.js:1:1", pb: "b1" }), bbbbbbbb: mk(1, "b1", "phone") }],
+    [
+      "2026-12-18",
+      { aaaaaaaa: mk(2, "b2", "desktop", { p: "a.js:2:2", pb: "b2" }), cccccccc: mk(9, "b2", "desktop"), eeeeeeee: mk(99, "b2", "phone", { k: "caught" }) },
+    ],
   ],
-  "e:2026-12-18",
+  "2026-12-12",
+  "2026-12-18",
   2,
 );
 ok(
   top.length === 2 && top[0].h === "cccccccc" && top[1].h === "aaaaaaaa" && top[1].n === 7 && top[1].today === 2 && top[1].b.b1 === 5 && top[1].b.b2 === 2,
-  "top errors merge days, count today and sort by total",
+  "top errors merge days, count today, sort by total and put what the game carried on from last",
+);
+ok(top[0].n === 9 && top[0].first === "2026-12-10" && top[1].first === "2026-12-17", "a fault from before the week is not counted but keeps its first day");
+ok(top[1].p === "a.js:2:2" && top[1].pb === "b2", "the place is the newest one, with its release");
+ok(
+  releases.b1.hard === 6 && releases.b2.hard === 11 && releases.b2.caught === 99 && !("b0" in releases),
+  "a release counts every fault of the week, also those below the top of the list",
 );
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

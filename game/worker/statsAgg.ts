@@ -4,7 +4,7 @@ import type { ErrReport } from "../src/telemetry/errors.ts";
 
 export const LEN_EDGES_MIN = [1, 5, 15, 30, 60, 120] as const;
 export const LEN_LABELS = ["<1m", "1–5m", "5–15m", "15–30m", "30–60m", "1–2h", "2h+"] as const;
-export const MAP_CAP: Record<"dev" | "gfx" | "ver" | "f", number> = { dev: 8, gfx: 8, ver: 12, f: 64 };
+export const MAP_CAP: Record<"dev" | "gfx" | "ver" | "f", number> = { dev: 8, gfx: 8, ver: 60, f: 64 };
 export const ROOM_STALE_MS = 15 * 60_000;
 export const HOURS_KEEP = 14 * 24;
 export const DAYS_KEEP = 90;
@@ -38,6 +38,18 @@ export function bump(m: Record<string, number>, k: string, n: number, cap: numbe
   m[k] = (m[k] ?? 0) + n;
 }
 
+/** As `bump`, but the release that came first makes room for a new one: there can be a hundred in a day, and the newest matters most. */
+export function bumpRelease(m: Record<string, number>, k: string, n: number, cap: number): void {
+  if (!(k in m) && Object.keys(m).length >= cap) {
+    const oldest = Object.keys(m).find((x) => x !== "other");
+    if (oldest) {
+      m.other = (m.other ?? 0) + m[oldest];
+      delete m[oldest];
+    }
+  }
+  m[k] = (m[k] ?? 0) + n;
+}
+
 export function mergeAgg(dst: Agg, src: Partial<Agg> | null | undefined): Agg {
   if (!src || typeof src !== "object") return dst;
   dst.n += num(src.n);
@@ -49,7 +61,7 @@ export function mergeAgg(dst: Agg, src: Partial<Agg> | null | undefined): Agg {
   for (const k of ["dev", "gfx", "ver", "f"] as const) {
     const s = src[k];
     if (!s || typeof s !== "object") continue;
-    for (const [key, v] of Object.entries(s)) if (/^[\w:.-]{1,40}$/.test(key) && num(v)) bump(dst[k], key, num(v), MAP_CAP[k]);
+    for (const [key, v] of Object.entries(s)) if (/^[\w:.-]{1,40}$/.test(key) && num(v)) (k === "ver" ? bumpRelease : bump)(dst[k], key, num(v), MAP_CAP[k]);
   }
   return dst;
 }
@@ -101,6 +113,7 @@ export function applyReport(cur: Cur, r: Report, now: number): { hk: string; h: 
 }
 
 const ERR_ROWS_PER_DAY = 100;
+const ERR_RELEASES = 12;
 
 export interface ErrRow {
   k: string;
@@ -108,6 +121,9 @@ export interface ErrRow {
   n: number;
   b: Record<string, number>;
   d: Record<string, number>;
+  /** where it broke, and in which release's files */
+  p?: string;
+  pb?: string;
 }
 
 export function addErr(rows: Record<string, ErrRow>, r: ErrReport, n: number): void {
@@ -123,7 +139,11 @@ export function addErr(rows: Record<string, ErrRow>, r: ErrReport, n: number): v
   }
   row.n += n;
   row.m = r.m;
-  bump(row.b, r.b, n, 4);
+  if (r.p) {
+    row.p = r.p;
+    row.pb = r.b;
+  }
+  bumpRelease(row.b, r.b, n, ERR_RELEASES);
   bump(row.d, r.d, n, 4);
 }
 
@@ -172,18 +192,41 @@ export function helloOptOut(v: unknown): boolean {
   return Array.isArray(v) && v[4] === 1;
 }
 
-export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, today: string, top: number): (ErrRow & { h: string; today: number })[] {
-  const all = new Map<string, ErrRow & { h: string; today: number }>();
-  for (const [k, rows] of days) {
+export interface ErrTotals {
+  hard: number;
+  caught: number;
+}
+
+export interface ErrSummary {
+  top: (ErrRow & { h: string; today: number; first: string })[];
+  releases: Record<string, ErrTotals>;
+}
+
+/** `days` run from the oldest to the newest; those before `since` only tell when a fault was first seen. */
+export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, since: string, today: string, top: number): ErrSummary {
+  const all = new Map<string, ErrRow & { h: string; today: number; first: string }>();
+  const first = new Map<string, string>();
+  const releases: Record<string, ErrTotals> = {};
+  for (const [day, rows] of days) {
     for (const [h, r] of Object.entries(rows)) {
-      const a = all.get(h) ?? { ...r, h, n: 0, b: {}, d: {}, today: 0 };
+      if (!first.has(h)) first.set(h, day);
+      if (day < since) continue;
+      const a = all.get(h) ?? { ...r, h, n: 0, b: {}, d: {}, today: 0, first: first.get(h)! };
       a.n += r.n;
       a.m = r.m;
-      if (k === today) a.today += r.n;
-      for (const [x, v] of Object.entries(r.b)) bump(a.b, x, v, 4);
+      if (r.p) {
+        a.p = r.p;
+        a.pb = r.pb;
+      }
+      if (day === today) a.today += r.n;
+      for (const [x, v] of Object.entries(r.b)) {
+        bumpRelease(a.b, x, v, ERR_RELEASES);
+        releases[x] ??= { hard: 0, caught: 0 };
+        releases[x][r.k === "caught" ? "caught" : "hard"] += v;
+      }
       for (const [x, v] of Object.entries(r.d)) bump(a.d, x, v, 4);
       all.set(h, a);
     }
   }
-  return [...all.values()].sort((x, y) => y.n - x.n).slice(0, top);
+  return { top: [...all.values()].sort((x, y) => Number(x.k === "caught") - Number(y.k === "caught") || y.n - x.n).slice(0, top), releases };
 }

@@ -38,7 +38,28 @@
         o.querySelector("button").hidden = false;
       };
       document.querySelector("#first-load button").addEventListener("click", () => location.reload());
-      addEventListener("error", (e) => e.target.tagName === "SCRIPT" && firstLoadFailed(), true);
+      // Faults that stop the game's own scripts from starting: until telemetry/errorsEarly.ts runs, nothing else can report them.
+      const reportStart = (m, p) => {
+        if (/^(localhost|127\.|\[::1\])/.test(location.hostname) || /debug|nostats=1/.test(location.search)) return;
+        try {
+          if (localStorage.getItem("levisim.nostats") === "1") return;
+        } catch {}
+        const b = document.querySelector('meta[name="release"]')?.content ?? "dev";
+        navigator.sendBeacon("/api/ev", new Blob([JSON.stringify({ x: [{ k: "start", m, b, p }] })], { type: "text/plain" }));
+      };
+      const beforeStart = (e) => {
+        if (e.target.tagName === "SCRIPT") {
+          firstLoadFailed();
+          const missing = performance.getEntriesByType("resource").find((r) => r.responseStatus >= 400);
+          const file = (missing?.name ?? e.target.src).split("/").pop();
+          reportStart(`did not load: ${file.replace(/-[\w-]{8}\.js$/, ".js")}`);
+        }
+        if (e instanceof ErrorEvent && !window.faultsWatched && e.filename.startsWith(`${location.origin}/assets/`)) {
+          firstLoadFailed("This browser could not read the game. Update the browser, then try again.");
+          reportStart(e.message, `${e.filename.split("/").pop()}:${e.lineno}:${e.colno}`);
+        }
+      };
+      addEventListener("error", beforeStart, true);
     </script>
     <script type="module" src="/src/start.ts"></script>
   </body>

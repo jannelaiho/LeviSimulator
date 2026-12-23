@@ -594,6 +594,7 @@ export class InteriorSystem {
         this.buildFn = m.buildInterior;
       },
       (err) => {
+        console.warn("the code of the rooms did not load", err);
         this.buildLoad = null;
         throw err;
       },

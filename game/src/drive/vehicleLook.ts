@@ -69,7 +69,7 @@ export interface VPart {
   pivot?: [number, number, number];
   /** What an open door does to it: "floor" is left out inside the doorway, "keep" stays whole. Anything else is cut, and the piece goes with the door. */
   atDoor?: "floor" | "keep";
-  /** Thin, but the shape is not itself without it: drawn on parked ones on low graphics too. */
+  /** Thin, but the shape is not itself without it: drawn on parked ones on every graphics level. */
   outline?: true;
 }
 
@@ -112,7 +112,7 @@ function volumeOf(p: VPart): number {
 
 /** Parked meshes keep their readable silhouette, but do not need loose trim and badges from the drivable model. */
 function keepParkedPart(p: VPart): boolean {
-  return p.role === "tyre" || p.role === "rim" || !!p.tag || PARKED_VISIBLE_ROLES.has(p.role) || volumeOf(p) >= PARKED_PART_MIN_VOLUME_M3;
+  return p.role === "tyre" || p.role === "rim" || !!p.outline || !!p.tag || PARKED_VISIBLE_ROLES.has(p.role) || volumeOf(p) >= PARKED_PART_MIN_VOLUME_M3;
 }
 
 /** The triangles that face `toward` by more than `least` (the cosine of the angle), and their area in square metres. */

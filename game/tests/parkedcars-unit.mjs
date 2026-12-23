@@ -99,6 +99,18 @@ for (const [side, tag] of [
   const [, [bottom, top], [tip, tail]] = ski.length ? reach(ski) : [[], [], []];
   check(bottom < 0.01 && top > 0.4 && tail - tip > 1.1, `snowmobile: low keeps the ${side} ski and the leg up to the hood`);
 }
+const across = (parts, role) => {
+  const found = parts.filter((p) => p.role === role && !p.tag && triangles([p]) === 12);
+  return found.length ? reach(found)[0] : [0, 0];
+};
+for (const [level, parts] of [
+  ["low", lowSled],
+  ["high", M.parkedParts(sled, false)],
+]) {
+  const [panels, boards] = [across(parts, "paint"), across(parts, "steel")];
+  check(panels[0] < -0.4 && panels[1] > 0.4, `snowmobile: ${level} keeps the side panels`);
+  check(boards[0] < -0.4 && boards[1] > 0.4, `snowmobile: ${level} keeps the running boards`);
+}
 check(lowSled.filter((p) => p.role === "seat").length === 1, "snowmobile: low keeps the seat");
 check(
   lowSled.some((p) => p.role === "rubber"),

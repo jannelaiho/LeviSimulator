@@ -31,7 +31,7 @@ Loaded only for code work. Read it before touching the game or the worker;
   by cost: distance (minus `at().r`, so a big thing such as a door or vehicle is reached from its edge) divided by
   how squarely the player faces it; the lowest wins. A faced door has its cost cut to a fifth, so a new E action
   at or beside a venue door loses to the door unless it sets `blocks: true` (the first fitting action in
-  `PRIORITY` order stops the search) or a wide `r`. People (talk, pickpocket, give) are pushed behind a door,
+  `PRIORITY` order stops the search) or a wide `r`. An action that goes before others names them in `beats` where it is registered (`waitsFor` is the other way round); add no new rule to `arbitrate`. People (talk, pickpocket, give) are pushed behind a door,
   an encounter or a conga. The action already on the prompt keeps a small bonus, so it does not flicker.
   `debugTargets(s)` lists each action's cost and distance; check it before you reach for an E2E run.
 - **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
@@ -43,6 +43,9 @@ Loaded only for code work. Read it before touching the game or the worker;
   `tests/questchecks-unit.mjs`; do not add checks to `room.ts`.
 - **A remote player's slot stays held for 30 s after they drop** and nothing announces it, so their last state keeps being drawn. A feature that needs
   to know the player is still live asks `RemotePlayer.heardWithin(serverNow, ms)` and sends its own heartbeat bit (state is otherwise sent only on change, keepalive 20 s).
+- **Saves and server tables only gain fields.** After a bad release the version before it runs with what the newer one wrote: never
+  rename, drop or give a new meaning to a saved field, a stored key or a column. A new Durable Object class (a migration in
+  `wrangler.jsonc`) cuts the way back to every version before it, so ship it alone, in a release of its own.
 - **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
   other players. Append; never renumber.
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).

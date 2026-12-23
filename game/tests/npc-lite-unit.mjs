@@ -4,7 +4,7 @@ const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { CharacterBatch, PART, newPose } from "./src/npc/rig.ts";`,
+      `export { CharacterBatch, HELD_TORCH, PART, newPose, torchTip } from "./src/npc/rig.ts";`,
       `export { makeLook } from "./src/npc/look.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
     ].join("\n"),
@@ -18,7 +18,9 @@ const out = await build({
   logLevel: "silent",
 });
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, location: { search: "", hash: "", href: "http://x/" } });
-const { CharacterBatch, PART, newPose, makeLook, Rng } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { CharacterBatch, HELD_TORCH, PART, newPose, torchTip, makeLook, Rng } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -54,6 +56,22 @@ ok(batch.resume() === true && batch.resume() === false, "a batch can be appended
 batch.add(10, 0, 0, 0, pose, look, 0);
 batch.end();
 ok(count(batch, PART.Torso) === 1, "an appended figure is drawn with the others");
+
+const bearer = newPose();
+bearer.shR = 2.7;
+bearer.elbowR = 0.2;
+bearer.held = HELD_TORCH;
+for (const yaw of [0, 1.8, -2.5]) {
+  torchTip.set(0, 0, 0);
+  batch.begin();
+  batch.add(12, 5, -7, yaw, bearer, look, 0);
+  batch.end();
+  const aside = Math.hypot(torchTip.x - 12, torchTip.z + 7);
+  ok(
+    aside < 0.8 && torchTip.y - 5 > 1.9 && torchTip.y - 5 < 3,
+    `a raised torch burns over the bearer's own hand, turned ${yaw} (${aside.toFixed(2)} m aside, ${(torchTip.y - 5).toFixed(2)} m up)`,
+  );
+}
 
 const plain = new CharacterBatch(20, "p");
 plain.begin();

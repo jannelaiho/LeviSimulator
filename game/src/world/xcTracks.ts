@@ -443,7 +443,7 @@ export class XcTracks {
         hz = l.z + Math.cos(l.yaw) * 0.95;
       halo.push(hx, l.y + 5.85, hz);
       glow.add(hx, hz, 17, 0.55);
-      if (i % 3 === 0) lights.push({ x: hx, y: l.y + 5, z: hz, color: warm, intensity: 140, distance: 26 });
+      if (i % 3 === 0) lights.push({ x: hx, y: l.y + 5, z: hz, color: warm, intensity: 140, distance: 26, ownPower: true });
     });
     heads.count = lamps.length;
     heads.computeBoundingSphere();

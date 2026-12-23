@@ -5,6 +5,9 @@ import { VILLAGE_LIGHT_GLSL, type VillageLightMap, type VillageLightUniforms } f
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 
+/** what a lamp's glass still reflects in a power cut */
+export const DEAD_LIGHT = 0.12;
+
 export interface LightSource {
   x: number;
   y: number;
@@ -13,6 +16,8 @@ export interface LightSource {
   intensity: number;
   distance: number;
   flicker?: boolean;
+  /** has its own supply, so a power cut in the village leaves it on */
+  ownPower?: boolean;
   highNightScale?: number;
 }
 
@@ -20,6 +25,7 @@ export interface GlowUniforms {
   villageLight?: VillageLightUniforms;
   uGlowMap: { value: THREE.Texture | null };
   uGlowStrength: { value: number };
+  uFloodStrength: { value: number };
 }
 
 export function applyGlow(mat: THREE.Material, u: GlowUniforms, half: number, opts: { groundAttr?: boolean; scale?: number; fade?: number } = {}): void {
@@ -30,6 +36,7 @@ export function applyGlow(mat: THREE.Material, u: GlowUniforms, half: number, op
     Object.assign(shader.uniforms, spill);
     shader.uniforms.uGlowMap = u.uGlowMap;
     shader.uniforms.uGlowStrength = u.uGlowStrength;
+    shader.uniforms.uFloodStrength = u.uFloodStrength;
     shader.uniforms.uGlowScale = uScale;
     shader.uniforms.uGlowFade = uFade;
     shader.vertexShader = shader.vertexShader
@@ -61,6 +68,7 @@ varying vec3 vGWPos;
 varying float vGH;
 uniform sampler2D uGlowMap;
 uniform float uGlowStrength;
+uniform float uFloodStrength;
 uniform float uGlowScale;
 uniform float uGlowFade;
 ${spill ? VILLAGE_LIGHT_GLSL : ""}`,
@@ -75,7 +83,7 @@ ${spill ? VILLAGE_LIGHT_GLSL : ""}`,
   ${opts.groundAttr ? "diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.0, 0.45, vGH));\n  totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 2.2 * (1.0 - 0.6 * smoothstep(0.3, 9.0, vGH));" : ""}
   ${spill ? "totalEmissiveRadiance += diffuseColor.rgb * villageLight(vGWPos.xz, uGlowStrength) * (1.0 - smoothstep(0.1, 2.8, vGH));" : ""}
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength * uGlowScale * fall;
-  totalEmissiveRadiance += diffuseColor.rgb * ${FLOOD_TINT_GLSL} * gl2.g * gl2.g * uGlowStrength * uGlowScale * fall;
+  totalEmissiveRadiance += diffuseColor.rgb * ${FLOOD_TINT_GLSL} * gl2.g * gl2.g * uFloodStrength * uGlowScale * fall;
 }`,
       );
   };
@@ -140,6 +148,8 @@ export class LightPool {
   private pinnedBehind: LightSource | null = null;
   strength = 1;
   villageNight = 0;
+  /** 0 in a power cut: only fires, which flicker, and lamps with their own power still give light */
+  mains = 1;
   constructor(
     scene: THREE.Scene,
     private sources: LightSource[],
@@ -205,7 +215,7 @@ export class LightPool {
       l.position.set(s.x, s.y, s.z);
       l.color.copy(s.color);
       l.distance = s.distance;
-      l.intensity = s.intensity * this.strength * (1 - (1 - (s.highNightScale ?? 1)) * villageNight);
+      l.intensity = s.intensity * this.strength * (s.flicker || s.ownPower ? 1 : this.mains) * (1 - (1 - (s.highNightScale ?? 1)) * villageNight);
     });
   }
 }

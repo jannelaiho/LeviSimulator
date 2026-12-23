@@ -119,6 +119,6 @@ diffuseColor.rgb = vec3( 0.93 );
 export const SNOW_GLOW = `
 {
   vec2 lamp = texture2D( uGlowMap, suv ).rg;
-  totalEmissiveRadiance += diffuseColor.rgb * ( villageLight( wp, uGlowStrength ) + vec3( 1.0, 0.68, 0.36 ) * dot( lamp, lamp ) * uGlowStrength );
+  totalEmissiveRadiance += diffuseColor.rgb * ( villageLight( wp, uGlowStrength ) + vec3( 1.0, 0.68, 0.36 ) * ( lamp.r * lamp.r * uGlowStrength + lamp.g * lamp.g * uFloodStrength ) );
 }
 `;

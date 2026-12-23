@@ -23,6 +23,7 @@ const DEFAULT: Season = {
   nuutti: false,
   firstSunrise: false,
   soupDay: false,
+  easter: null,
 };
 
 function tellSunDay(): void {

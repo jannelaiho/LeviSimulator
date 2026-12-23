@@ -371,44 +371,51 @@ export class WorldQueries {
     const r = Math.hypot(hw, hd) + 2;
     (this.topGrid ??= new Grid(this.edge + 25)).insertBox(id, x - r, z - r, x + r, z + r);
   }
+  private putShape(o: Obstacle, x: number, z: number, r: number, out: ClimbShape[], n: number): number {
+    if (o.hw <= 0) return n;
+    const wall = o.h === undefined;
+    if (wall && o.circle && o.hw > 0.5) return n;
+    const ext = (o.circle ? o.hw : Math.hypot(o.hw, o.hd)) + r;
+    if (Math.abs(o.x - x) > ext || Math.abs(o.z - z) > ext) return n;
+    const sh = (out[n] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
+    sh.id = -1;
+    sh.x = o.x;
+    sh.z = o.z;
+    sh.c = o.c;
+    sh.s = o.s;
+    sh.hw = o.hw;
+    sh.hd = o.hd;
+    sh.circle = o.circle;
+    sh.base = this.obsBase(o);
+    sh.h = wall ? 2.5 : o.h!;
+    sh.ck = wall ? 7 : (o.ck ?? 0);
+    sh.poly = null;
+    sh.pitch = 0;
+    sh.rise = 0;
+    sh.slick = o.ck === 5 ? 0.7 : 0;
+    sh.cop = false;
+    sh.grid = o.grid ?? null;
+    sh.gable = null;
+    return n + 1;
+  }
   climbShapes(x: number, z: number, r: number, out: ClimbShape[]): number {
     let n = 0;
     if (!this.groundAt) return 0;
-    const put = (o: Obstacle): void => {
-      if (o.hw <= 0) return;
-      const wall = o.h === undefined;
-      if (wall && o.circle && o.hw > 0.5) return;
-      const ext = (o.circle ? o.hw : Math.hypot(o.hw, o.hd)) + r;
-      if (Math.abs(o.x - x) > ext || Math.abs(o.z - z) > ext) return;
-      const sh = (out[n] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
-      n++;
-      sh.id = -1;
-      sh.x = o.x;
-      sh.z = o.z;
-      sh.c = o.c;
-      sh.s = o.s;
-      sh.hw = o.hw;
-      sh.hd = o.hd;
-      sh.circle = o.circle;
-      sh.base = this.obsBase(o);
-      sh.h = wall ? 2.5 : o.h!;
-      sh.ck = wall ? 7 : (o.ck ?? 0);
-      sh.poly = null;
-      sh.pitch = 0;
-      sh.rise = 0;
-      sh.slick = o.ck === 5 ? 0.7 : 0;
-      sh.cop = false;
-      sh.grid = o.grid ?? null;
-      sh.gable = null;
-    };
     const ol = this.obstacleGrid.at(x, z);
-    if (ol) for (const id of ol) put(this.obstacles[id]);
+    const near = this.reaches;
+    if (ol)
+      for (let k = 0; k < ol.length; k++) {
+        const at = ol[k] * 3;
+        const far = near[at + 2] + r;
+        if (Math.abs(near[at] - x) > far || Math.abs(near[at + 1] - z) > far) continue;
+        n = this.putShape(this.obstacles[ol[k]], x, z, r, out, n);
+      }
     const tl = this.topGrid?.at(x, z);
-    if (tl) for (const id of tl) put(this.tops[id]);
+    if (tl) for (const id of tl) n = this.putShape(this.tops[id], x, z, r, out, n);
     const bl = this.buildingGrid.at(x, z);
     if (bl)
       for (const i of bl) {
-        if (!this.nearBuildingI(i, x, z, r)) continue;
+        if (this.pastBox(i, x, z, r) || !this.nearBuildingI(i, x, z, r)) continue;
         const b = this.bClimb(i);
         const sh = (out[n] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
         n++;
@@ -432,6 +439,12 @@ export class WorldQueries {
         sh.gable = this.gables.get(i) ?? null;
       }
     return n;
+  }
+  private pastBox(i: number, x: number, z: number, room: number): boolean {
+    const b = this.boxes,
+      k = i * 4,
+      m = room + SLACK_M;
+    return x < b[k] - m || x > b[k + 2] + m || z < b[k + 1] - m || z > b[k + 3] + m;
   }
   private nearBuildingI(i: number, x: number, z: number, m: number): boolean {
     const pts = this.buildings[i].points;
@@ -580,11 +593,8 @@ export class WorldQueries {
     if (this.collideObstacles(pos, radius, feetY, thrown)) hit = true;
     const list = this.buildingGrid.at(pos.x, pos.z);
     if (!list) return hit;
-    const boxes = this.boxes,
-      out = radius + SLACK_M;
     for (const i of list) {
-      const box = i * 4;
-      if (pos.x < boxes[box] - out || pos.x > boxes[box + 2] + out || pos.z < boxes[box + 1] - out || pos.z > boxes[box + 3] + out) continue;
+      if (this.pastBox(i, pos.x, pos.z, radius)) continue;
       if (feetY !== undefined && this.groundAt && feetY >= this.wallTop(i, pos, thrown)) continue;
       const pts = this.buildings[i].points;
       const px = pos.x,

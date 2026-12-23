@@ -101,6 +101,24 @@ const gap = (x, z) => Math.min(boxGap(x, z), Math.max(0, Math.hypot(x - POST.x, 
 }
 
 {
+  const q = world();
+  q.addBox(0, 0, 2, 0.5, 0.4, 1.2);
+  q.addCircle(-9, 4, 0.4, 0.8);
+  q.addCircle(9, 4, 2);
+  q.addTop(-15, 0, 1, 1, 0, 2);
+  const out = [];
+  const found = (x, z, r) => out.slice(0, q.climbShapes(x, z, r, out)).map((s) => (s.poly ? "house" : s.h));
+  ok(found(1, 0, 0).join() === "1.2" && found(-9, 4, 0).join() === "0.8" && found(-15, 0, 0).join() === "2", "tops to stand on are found");
+  ok(found(9, 4, 0).length === 0, "a tree's crown is no top");
+  ok(
+    found(25, 25, 0).join() === "house" && found(19, 25, 0).length === 0 && found(19, 25, 1.5).join() === "house",
+    "a house is found over it and within reach",
+  );
+  q.moveObstacle(0, 60, 0);
+  ok(found(1, 0, 0).length === 0 && found(60, 0, 0).join() === "1.2", "a moved top is found at its new place only");
+}
+
+{
   const deck = new RoadDeck(200);
   const roads = Array.from({ length: 60 }, () => [
     rnd() * 380 - 190,

@@ -5,9 +5,22 @@ import { FISH, GEAR_PRICE, coolerValue, minigamesOf, type FishSpecies } from "..
 import type { SimState } from "../../../../game/src/sim";
 import { currentViewYaw, PRIORITY, registerAction } from "../../../../game/src/player/actions";
 import { type CharacterBatch, newPose, type Look, type Pose } from "../../../../game/src/npc/rig";
-import { idlePose, seatedPose } from "../../../../game/src/npc/anim";
+import { idlePose } from "../../../../game/src/npc/anim";
 import { makeLook } from "../../../../game/src/npc/look";
 import { Rng } from "../../../../game/src/npc/rng";
+import {
+  DRILL_CRANK,
+  DRILL_DEEP,
+  DRILL_EMOTE,
+  DRILL_PAD,
+  DRILL_S,
+  DRILL_STAND,
+  DRILL_TURN,
+  drillPose,
+  fishPose,
+  ROD_AT,
+} from "../../../../game/src/minigames/poses";
+import { GAME_EMOTE } from "../../../../game/src/player/emotes";
 import { CANVAS_TEXT_PX, clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
 import { biteMul } from "../../../../game/src/sim/progress";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
@@ -141,6 +154,8 @@ function fishMesh(sp: FishSpecies, kg: number): THREE.Group {
   g.rotation.x = Math.PI / 2;
   return g;
 }
+
+const jigOf = (f: { seed: number }, time: number): number => Math.max(0, Math.sin(time * 6.5 + f.seed)) ** 6;
 
 export class IceFishing implements Minigame {
   phase: Phase = "idle";
@@ -398,14 +413,14 @@ export class IceFishing implements Minigame {
     const g = new THREE.Group();
     const steel = new THREE.MeshLambertMaterial({ color: 0x9aa4ae });
     const red = new THREE.MeshLambertMaterial({ color: 0xc8281e });
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.05, 6), steel);
-    shaft.position.y = 0.55;
-    const crank = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.32), red);
-    crank.position.set(0, 1.05, 0.14);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, DRILL_PAD, 6), steel);
+    shaft.position.y = DRILL_PAD / 2;
+    const crank = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, DRILL_CRANK + 0.03), red);
+    crank.position.set(0, 1.05, DRILL_CRANK / 2);
     const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.12, 6), red);
-    knob.position.set(0, 1.1, 0.29);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 6).rotateX(Math.PI / 2), red);
-    top.position.set(0, 1.08, 0);
+    knob.position.set(0, 1.11, DRILL_CRANK);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.04, 10), red);
+    top.position.set(0, DRILL_PAD - 0.02, 0);
     const spiral = new THREE.Group();
     for (let i = 0; i < 10; i++) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.008, 0.035), steel);
@@ -600,7 +615,10 @@ export class IceFishing implements Minigame {
     this.hole = h;
     this.phase = "drill";
     this.drillT = 0;
-    this.auger.position.set(x, y + 0.05, z);
+    const p = s.player;
+    this.c.commands.push({ type: "teleport", x: x + Math.sin(p.yaw) * DRILL_STAND, z: z + Math.cos(p.yaw) * DRILL_STAND, yaw: p.yaw });
+    this.auger.position.set(x, y, z);
+    this.auger.rotation.y = p.yaw;
     this.auger.visible = true;
     this.begin(s);
     this.say("Drilling…");
@@ -853,10 +871,10 @@ export class IceFishing implements Minigame {
     switch (this.phase) {
       case "drill": {
         this.drillT += dt;
-        const k = this.drillT / 2.6;
+        const k = this.drillT / DRILL_S;
         const h = this.hole!;
-        this.auger.rotation.y += dt * 14;
-        this.auger.position.y = h.y + 0.05 - Math.min(1, k) * 0.38;
+        this.auger.rotation.y += dt * DRILL_TURN;
+        this.auger.position.y = h.y - this.drillDeep();
         if (Math.random() < dt * 30) this.shaving(h.x, h.y, h.z);
         if (Math.floor(this.drillT / 0.32) !== Math.floor((this.drillT - dt) / 0.32)) audio.play("scrape", { x: h.x, y: h.y, z: h.z }, { gain: 0.5 });
         if (k >= 1) {
@@ -869,6 +887,7 @@ export class IceFishing implements Minigame {
           this.holes.push(h);
           this.trimHoles();
           this.say("Through! Sit down on the bucket…", 1.6);
+          this.c.commands.push({ type: "teleport", x: h.x + Math.sin(p.yaw) * SIT_DIST, z: h.z + Math.cos(p.yaw) * SIT_DIST, yaw: p.yaw });
           this.startJig();
         }
         break;
@@ -977,9 +996,13 @@ export class IceFishing implements Minigame {
     for (const f of this.fishers) {
       const fx = -Math.sin(f.yaw),
         fz = -Math.cos(f.yaw);
-      f.rod.position.set(f.x + fx * 0.36 + Math.cos(f.yaw) * 0.08, f.y + 0.6, f.z + fz * 0.36 - Math.sin(f.yaw) * 0.08);
+      const jig = jigOf(f, time);
+      f.rod.position.set(
+        f.x + fx * ROD_AT.ahead + Math.cos(f.yaw) * ROD_AT.right,
+        f.y + ROD_AT.up + 0.06 * jig,
+        f.z + fz * ROD_AT.ahead - Math.sin(f.yaw) * ROD_AT.right,
+      );
       f.rod.rotation.y = f.yaw;
-      const jig = Math.max(0, Math.sin(time * 6.5 + f.seed)) ** 6;
       f.rod.rotation.x = -0.75 + jig * 0.25;
     }
     this.chatT -= dt;
@@ -1001,7 +1024,11 @@ export class IceFishing implements Minigame {
     this.bucket.visible = this.phase !== "drill";
     this.rod.visible = this.lineObj.visible = this.phase !== "drill";
     if (this.phase === "drill") return;
-    this.rod.position.set(p.x + fx * 0.38 + rx * 0.1, y + 0.66, p.z + fz * 0.38 + rz * 0.1);
+    this.rod.position.set(
+      p.x + fx * ROD_AT.ahead + rx * ROD_AT.right,
+      y + ROD_AT.up + 0.06 * Math.max(0, 1 - this.hopT / 0.25),
+      p.z + fz * ROD_AT.ahead + rz * ROD_AT.right,
+    );
     this.rod.rotation.y = p.yaw;
     this.hopT += 1 / 60;
     let pitch = -0.55;
@@ -1020,51 +1047,32 @@ export class IceFishing implements Minigame {
     a.needsUpdate = true;
   }
 
-  pose(t: Pose, time: number): number | null {
+  get emote(): number {
+    return this.phase === "drill" ? DRILL_EMOTE : GAME_EMOTE;
+  }
+
+  readonly tool = 0;
+
+  pose(t: Pose, time: number, look: { scale: number; bulk: number }): number | null {
     if (!this.active) return null;
     if (this.phase === "drill") {
-      idlePose(t, time, 5, 0);
-      t.torsoPitch = 0.45;
-      t.shL = t.shR = 1.0 + Math.sin(time * 14) * 0.25;
-      t.elbowL = t.elbowR = 0.6;
-      t.armOutL = 0.1 + Math.cos(time * 14) * 0.12;
-      t.armOutR = 0.1 - Math.cos(time * 14) * 0.12;
-      t.kneeL = t.kneeR = 0.35;
-      t.crouch = 0.1;
-      return 18;
+      const turn = this.auger.rotation.y - this.c.getState().player.yaw;
+      return drillPose(t, time, this.drillDeep(), turn, look.scale, look.bulk);
     }
-    seatedPose(t, time, 0.2, false);
-    t.crouch = 0.4;
-    t.torsoPitch = 0.28;
-    t.headPitch = 0.45;
-    t.headYaw = 0;
-    t.shR = 0.75 + Math.max(0, 1 - this.hopT / 0.25) * 0.3;
-    t.elbowR = 0.55;
-    t.armOutR = 0.05;
-    t.shL = this.phase === "reel" ? 0.8 + Math.sin(time * 18) * (this.reeling ? 0.25 : 0) : 0.4;
-    t.elbowL = this.phase === "reel" ? 0.9 : 1.1;
-    t.armOutL = 0.15;
-    if (this.phase === "show") {
-      t.shR = t.shL = 2.4;
-      t.elbowL = t.elbowR = 0.3;
-      t.expr = 2;
-    }
-    return 12;
+    const left = this.phase === "show" ? "cheer" : this.phase === "reel" && this.reeling ? "reel" : "rest";
+    return fishPose(t, time, 0.2, Math.max(0, 1 - this.hopT / 0.25), left, look.scale, look.bulk);
+  }
+
+  private drillDeep(): number {
+    return Math.min(1, this.drillT / DRILL_S) * DRILL_DEEP;
   }
 
   figures(b: CharacterBatch, time: number, camPos: THREE.Vector3): void {
     if (!this.hut || Math.hypot(this.hut.x - camPos.x, this.hut.z - camPos.z) > 220) return;
     const pose = FIG_POSE;
     for (const f of this.fishers) {
-      seatedPose(pose, time, f.seed, false);
-      pose.crouch = 0.4;
-      pose.torsoPitch = 0.3;
-      pose.headPitch = 0.4;
+      fishPose(pose, time, f.seed, jigOf(f, time), "rest", f.look.scale, f.look.bulk);
       pose.headYaw = Math.sin(time * 0.15 + f.seed) * 0.4;
-      pose.shR = 0.8 + Math.max(0, Math.sin(time * 6.5 + f.seed)) ** 6 * 0.3;
-      pose.elbowR = 0.55;
-      pose.shL = 0.4;
-      pose.elbowL = 1.1;
       b.add(f.x, f.y, f.z, f.yaw, pose, f.look, Math.hypot(f.x - camPos.x, f.z - camPos.z) > 60 ? 1 : 0);
     }
     if (this.pekka) {

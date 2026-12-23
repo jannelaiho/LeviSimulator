@@ -183,6 +183,9 @@ function after(renderer: THREE.WebGLRenderer, geometry: THREE.BufferGeometry): v
 const beforeRender: THREE.Object3D["onBeforeRender"] = function (this: THREE.Object3D, renderer, _scene, camera, geometry, material) {
   before(renderer, camera, geometry, this.matrixWorld, sightIn(material));
 };
+const beforeGround: THREE.Object3D["onBeforeRender"] = function (this: THREE.Object3D, renderer, _scene, camera, geometry) {
+  before(renderer, camera, geometry, this.matrixWorld);
+};
 const afterRender: THREE.Object3D["onAfterRender"] = (renderer, _scene, _camera, geometry) => after(renderer, geometry);
 const beforeShadow: THREE.Object3D["onBeforeShadow"] = function (this: THREE.Object3D, renderer, _object, _camera, shadowCamera, geometry) {
   before(renderer, shadowCamera, geometry, this.matrixWorld);
@@ -199,5 +202,12 @@ export function drawInCells<T extends THREE.Mesh>(mesh: T, metres = CELL_M): T {
   mesh.onAfterRender = afterRender;
   mesh.onBeforeShadow = beforeShadow;
   mesh.onAfterShadow = afterShadow;
+  return mesh;
+}
+
+/** The ground stays whole in falling snow: without it, a chair's hood or a window in front of it would be painted as if against the sky. */
+export function drawGroundInCells<T extends THREE.Mesh>(mesh: T, metres: number): T {
+  drawInCells(mesh, metres);
+  mesh.onBeforeRender = beforeGround;
   return mesh;
 }

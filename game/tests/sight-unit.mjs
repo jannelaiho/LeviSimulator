@@ -5,7 +5,7 @@ import { build } from "./helpers/build.mjs";
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export * from "./src/render/sight.ts"; export { drawInCells } from "./src/render/cells.ts"; export * as THREE from "three";`,
+    contents: `export * from "./src/render/sight.ts"; export { drawGroundInCells, drawInCells } from "./src/render/cells.ts"; export * as THREE from "three";`,
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -15,7 +15,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { limitSight, endSight, shadeWhole, installSight, drawInCells, THREE } = await import(
+const { limitSight, endSight, shadeWhole, installSight, drawGroundInCells, drawInCells, THREE } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 installSight();
@@ -132,4 +132,6 @@ test("a large piece of the village is drawn as far as the snow lets one see", ()
   }
   assert.equal(corners(STORM_M, new THREE.MeshBasicMaterial({ fog: false })).size, clear.size);
   assert.equal(corners(STORM_M, mesh.material, true).size, clear.size, "its shadow is whole");
+  drawGroundInCells(mesh, 32);
+  assert.equal(corners(STORM_M).size, clear.size, "the ground stays behind whatever is seen through glass");
 });

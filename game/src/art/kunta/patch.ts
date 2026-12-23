@@ -7,6 +7,7 @@ const WALL_LAMP = 0.05;
  * Materials write one flat ink and no shading. Alpha says whether a lamp reaches the spot: 1 lit, 0.4 not, which only
  * matters at night. KUNTA_RAW is printed matter: it keeps its own colours, stays readable at night (0.9) and gets no pen line inside.
  * KUNTA_GROUND lies on the snow and draws its own lines: its marks are 0.96 lit and 0.34 not, and colours meeting there get no pen line.
+ * KUNTA_SCENERY stands about outdoors: the light of lamps on it is not its own.
  * KUNTA_FIT is what is fixed to a house, in the same lighter tint. KUNTA_WALL prints a lighter tint, so that people and things stand out in front of the houses. styleL.w is 1 only
  * while the strip is drawn: portraits and video keep normal shading.
  * Both hold the strength the game gives the paint by day: it brightens houses at night, which would change their ink.
@@ -32,10 +33,16 @@ if ( styleL.w > 0.5 ) {
     kLamp *= ${WALL_LAMP}; // the circle stays about as wide as the sign it lights, not as wide as the house
   #endif
   vec3 kEm = totalEmissiveRadiance / kAlb;
-  kLamp += max( 0.0, kEm.r - kEm.b );
+  #ifdef KUNTA_SCENERY
+    kLamp += 0.64 * kEm.r; // the lamps on the ground, counted as the ground counts them
+  #else
+    kLamp += max( 0.0, kEm.r - kEm.b );
+  #endif
   float kGlow = max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) );
   #ifdef KUNTA_FIT
     kGlow = 0.0;
+  #elif defined( KUNTA_SCENERY )
+    kGlow = max( emissive.r, max( emissive.g, emissive.b ) );
   #elif defined( KUNTA_WALL ) && defined( USE_EMISSIVEMAP )
     vec3 kPane = emissive * texture2D( emissiveMap, vEmissiveMapUv ).rgb; // only a window glows, not a pale wall under a lamp
     kGlow = max( kPane.r, max( kPane.g, kPane.b ) );

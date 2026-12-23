@@ -13,6 +13,7 @@ export { decodeGrayPng } from "./src/world/grayPng.ts";
 export { setOpenYardForest, openYardStats } from "./src/world/openYards/dress.ts";
 export { findPitch } from "./src/minigames/molkkyPitch.ts";
 export { pitchGround } from "./src/minigames/molkkyGround.ts";
+export { towKind } from "./src/world/liftShapes.ts";
 export { ForestDressing } from "./src/world/forestDressing.ts";
 export { xcNet } from "./src/sim/xcTrack.ts";
 `);
@@ -279,6 +280,31 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   }
   ok(it.length / 3 > 3000, `the open areas are dressed (${it.length / 3} props in ${M.openYardStats.dressed} areas)`);
   ok(!!pitch, "the mölkky pitch is placed");
+
+  const inTheWay = [];
+  let towed = 0;
+  for (const l of f.lifts) {
+    const kind = M.towKind(l.type);
+    if (!kind && l.type !== "magic_carpet") continue;
+    const side = { tbar: 1.6, platter: 1.2 }[kind] ?? 0;
+    for (let i = 1; i < l.points.length; i++) {
+      const [ax, az] = l.points[i - 1],
+        [bx, bz] = l.points[i];
+      const len = Math.hypot(bx - ax, bz - az),
+        ux = (bx - ax) / len,
+        uz = (bz - az) / len;
+      towed += len;
+      for (let s = 0; s < len; s += 0.5) {
+        const at = { x: ax + ux * s - uz * side, y: 0, z: az + uz * s + ux * side };
+        const [x, z] = [at.x, at.z];
+        if (q.collide(at, 0.3)) inTheWay.push(`${l.name} ${x.toFixed(0)}, ${z.toFixed(0)}`);
+      }
+    }
+  }
+  ok(
+    towed > 9000 && !inTheWay.length,
+    `nothing stands in the way of people on the drag lifts (${(towed / 1000).toFixed(1)} km${inTheWay.length ? `: ${[...new Set(inTheWay)].join("; ")}` : ""})`,
+  );
   for (const what of [
     "in a building",
     "on a road or path",

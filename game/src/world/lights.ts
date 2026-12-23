@@ -21,6 +21,9 @@ export interface LightSource {
   highNightScale?: number;
 }
 
+/** The pools of lamps with their own power, of floodlights and of fires are wide, so a coarse map holds them. */
+const OWN_POWER_RES = 1024;
+
 export interface GlowUniforms {
   villageLight?: VillageLightUniforms;
   uGlowMap: { value: THREE.Texture | null };
@@ -98,6 +101,8 @@ export class GlowMap {
     private half: number,
     private res = 4096,
     readonly village?: VillageLightMap,
+    /** what still shines in a power cut */
+    readonly ownPower: GlowMap | null = new GlowMap(half, Math.min(res, OWN_POWER_RES), undefined, null),
   ) {
     this.canvas = document.createElement("canvas");
     this.canvas.width = this.canvas.height = res;
@@ -107,7 +112,8 @@ export class GlowMap {
     this.ctx.globalCompositeOperation = "lighter";
     this.s = res / (half * 2);
   }
-  add(x: number, z: number, radius: number, strength: number, flood = false): void {
+  add(x: number, z: number, radius: number, strength: number, { flood = false, ownPower = flood }: { flood?: boolean; ownPower?: boolean } = {}): void {
+    if (ownPower) this.ownPower?.add(x, z, radius, strength, { flood });
     const px = (x + this.half) * this.s,
       pz = (z + this.half) * this.s;
     const r = Math.max(1.5, radius * this.s);

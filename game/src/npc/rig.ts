@@ -1709,6 +1709,13 @@ const HELD: (HeldLook | undefined)[] = [
 ];
 /** Kept far from the wire's vessel codes above, which grow at the end of the list. */
 export const HELD_TORCH = 100;
+/** The codes from 101 on belong to the loads of npc/loads.ts. */
+export const HELD_MIC = 121;
+export const HELD_STICKS = 122;
+const MIC_BLACK = new THREE.Color(0x1c1c20);
+const MIC_GREY = new THREE.Color(0x6a6d73);
+const STICK_WOOD = new THREE.Color(0xd9b27a);
+const STICK_LONG = 0.4;
 const TORCH_WOOD = new THREE.Color(0x6b4a2e);
 const TORCH_LONG = 0.62;
 /** The burning end of the torch drawn last. */
@@ -2146,7 +2153,7 @@ export class CharacterBatch {
       this.put(PART.Cup, Xm, WHITE);
     }
     const hp = pose as HandPose;
-    if (hp.held && (!!hp.heldL === L || LOADS[hp.held]?.both))
+    if (hp.held && (!!hp.heldL === L || hp.held === HELD_STICKS || LOADS[hp.held]?.both))
       this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
   }
 
@@ -2212,6 +2219,22 @@ export class CharacterBatch {
     this.put(PART.Small, Xm, TORCH_WOOD);
   }
 
+  private mic(pitch: number, hand: number): void {
+    loc(Ym, Em, 0, -hand - 0.055, -0.015, pitch, 0, 0, "XYZ");
+    loc(Xm, Ym, 0, 0.03, 0, 0, 0, 0, "XYZ");
+    Xm.scale(_s.set(0.03, 0.2, 0.03));
+    this.put(PART.Small, Xm, MIC_BLACK);
+    loc(Xm, Ym, 0, 0.145, 0, 0, 0, 0, "XYZ");
+    Xm.scale(_s.set(0.052, 0.062, 0.052));
+    this.put(PART.Small, Xm, MIC_GREY);
+  }
+
+  private stick(hand: number): void {
+    loc(Xm, Em, 0, -hand - 0.3 + STICK_LONG / 2, 0, 0, 0, 0, "XYZ");
+    Xm.scale(_s.set(0.018, STICK_LONG, 0.018));
+    this.put(PART.Small, Xm, STICK_WOOD);
+  }
+
   private load(l: LoadLook, pitch: number, hand: number): void {
     if (l.chest) loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
     else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
@@ -2224,6 +2247,8 @@ export class CharacterBatch {
 
   private held(code: number, pitch: number, hand: number): void {
     if (code === HELD_TORCH) return this.torch(pitch, hand);
+    if (code === HELD_MIC) return this.mic(pitch, hand);
+    if (code === HELD_STICKS) return this.stick(hand);
     if (LOADS[code]) return this.load(LOADS[code], pitch, hand);
     const h = HELD[code];
     if (!h) return;

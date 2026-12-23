@@ -152,8 +152,30 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
 - By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=kunta` (`people=0` for an empty room).
 - It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
 
-`gallery.html` (every person and animal in a row) and `rooms.html` exist only on the dev server (`npm run dev`). A built
+`gallery.html` (every person and animal in a row), `rooms.html` and `movement.html` exist only on the dev server (`npm run dev`). A built
 preview silently opens the game at those addresses instead.
+
+## How people move: use `movement.mjs` first
+
+For walking, running, stopping, turning and slopes, `movement.mjs` runs the game's own simulation steps and draws the
+player's body on made-up snow, without starting the game: about a second a strip of eight pictures. Nothing has to be built first.
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves                                              # every case in Painted and Comic strip, about half a minute
+sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --case stop --case "up@deg=30&every=2" --style kunta
+sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --before origin/main                         # each strip of that commit above the one of this tree
+```
+
+- It saves one strip a case, with the time and speed over each picture, and `sheet-<style>.jpg` with them all. There is a mark across the snow
+  every half metre: a foot that stands must stay beside its mark.
+- Cases (`CASES` in `game/src/debug/movement.ts`; add one there): `walk`, `front`, `run`, `start`, `stop`, `runstop`, `turn`, `runturn`,
+  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stand`.
+- After `@`, any of: `keys` (held keys by step, 60 steps a second: `0:W+Shift,90:` runs and lets go after 1.5 s; W, A, S, D, Shift), `ground`
+  (`flat`, `up`, `down`, `across`, `stairsup`, `stairsdown`, `bumps`), `deg` (slope, 20), `from`, `every` and `frames` (first step, steps between
+  pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`, `skis=1` (carried), `drunk` (0 to 100), `gfx`.
+- The same command gives the same strips, so a difference between before and after is the change.
+- By hand: `npm run dev`, then `/movement.html?case=stop&style=kunta`; without `case` it shows them all.
+- It leaves out villagers and friends, skiing, jumps, footprints, and how deep a foot sinks into the snow. Check the final result once in the game.
 
 ## A whole day in one style: `style-day.mjs`
 
@@ -169,7 +191,7 @@ A group that has all its pictures is not shot again, so a stopped run goes on wh
 
 ## Moving pictures
 
-To picture movement at speed, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
+A person on foot: `movement.mjs` above. To picture other movement at speed in the game, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
 
 ```sh
 --do "L.setup.ski()" --do wait:2000 --do "void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))" --do frames:40 --shot moving

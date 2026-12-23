@@ -18,6 +18,7 @@ import { FAR_PROPS } from "./farTris";
 import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadCols, quadN, windowKit } from "./buildingTrim";
 import type { SnowFoot } from "./wallFoot";
+import { type VenueFront, baseAround, shopOpening } from "./shopOpening";
 import { ATLAS, deeperSnow, Builder, CELL_M, type RoofInfo, SNOW, SNOW_SHADE, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
@@ -258,16 +259,6 @@ function addWalls(b: Builder, pts: Pt[], y0: number, y1: number, ground: number,
       [u0, v1],
     ]);
   }
-}
-
-export interface VenueFront {
-  venue: VenueData;
-  pts: Pt[];
-  edge: number;
-  doorS: number;
-  base: number;
-  top: number;
-  kind: BuildingKind;
 }
 
 function protos() {
@@ -1271,7 +1262,11 @@ export class Town {
             [doorS + doorW, ext1],
           ]
         : [[ext0, ext1]];
-      for (const [s0, s1] of plinthSegs) if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false);
+      const opening = store ? shopOpening({ pts, edge: i, doorS, base: doorY, top }) : null;
+      for (const [s0, s1] of plinthSegs)
+        if (s1 - s0 > 0.2)
+          for (const [a, b, y0, y1] of baseAround(s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, opening))
+            ledge(D, F, a, b, y0, y1, 0.09, plinthC, false);
 
       if (cornerCL && len > 1) {
         const w = kind === "house" ? 0.2 : 0.32,

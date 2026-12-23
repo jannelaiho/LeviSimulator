@@ -1,6 +1,9 @@
 import { sceneTaken } from "../cutscene/holdSkip";
 import { closeAudioSettings } from "./audioSettings";
 import { focusFirst } from "./panelKeys";
+import { setShown } from "./shown";
+
+const GONE_MS = 200;
 
 export interface PopCard {
   isOpen(): boolean;
@@ -17,6 +20,7 @@ export const closePopCard = (): void => hideShown?.();
 export function popCard(card: HTMLElement, showS: number): PopCard {
   let open = false;
   let fadeT = 0;
+  let goneT = 0;
   let hover = false;
   card.addEventListener("pointerenter", () => (hover = true));
   card.addEventListener("pointerleave", () => (hover = false));
@@ -25,8 +29,10 @@ export function popCard(card: HTMLElement, showS: number): PopCard {
     if (hideShown === hide) (hideShown = null), (asked = false);
     open = false;
     clearTimeout(fadeT);
-    card.classList.remove("show");
-    card.replaceChildren();
+    clearTimeout(goneT);
+    setShown(card, false);
+    // the text leaves with the card
+    goneT = window.setTimeout(() => card.replaceChildren(), GONE_MS);
   }
 
   function show(auto: boolean): void {
@@ -36,7 +42,8 @@ export function popCard(card: HTMLElement, showS: number): PopCard {
     asked = !auto;
     open = true;
     hover = false;
-    card.classList.add("show");
+    setShown(card, true);
+    clearTimeout(goneT);
     clearTimeout(fadeT);
     if (!auto) return focusFirst(card);
     const wait = (): void => {

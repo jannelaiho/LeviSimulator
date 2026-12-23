@@ -121,6 +121,9 @@ vec3 sparkInk( vec3 hue ) {
 }
 `;
 
+/** Far off the pen is thicker than the puffs it goes round, and a cannon's spray would be a black scribble on the slope. */
+const PEN_TOO_THICK = "smoothstep( 70.0, 150.0, 1.0 / gl_FragCoord.w )";
+
 const puff = (worn: string) => `
     varying float vA;
     void main() {
@@ -188,19 +191,25 @@ export const inTheAir = {
       m,
       `behind( 0.7 );\n${BODY(`atNight( ${glsl(INKS.paper)} )`, "min( a * vA, 1.0 ) - 0.22 - 0.8 * smoothstep( 90.0, 200.0, 1.0 / gl_FragCoord.w )")}`,
     ),
-  cannonSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
-  breath: (m) => redraw(m, puff("0.5 * smoothstep( 0.0, 0.14, vA )")),
+  cannonSpray: (m) => redraw(m, puff(`( smoothstep( 0.0, 0.5, vA ) - 3.0 * ${PEN_TOO_THICK} )`)),
+  breath: (m) => redraw(m, puff("0.4 * smoothstep( 0.0, 0.14, vA )")),
   skiSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
   spindrift(m) {
     // grey on the white snow of the day, white on the blue snow of the night
     lastLine(m, `behind( 0.5 );\n${FLECK(DRIFT, "alpha - 0.3")}`);
     asFleck(m);
   },
-  snowPuffs: (m) => patched(m, "kunta-puff", `behind( 0.7 );\n${BODY(PAPER, `${PUFF_R} * smoothstep( 0.0, 0.3, opacity ) - length( vMapUv - 0.5 )`)}`),
+  snowPuffs: (m) =>
+    patched(
+      m,
+      "kunta-puff",
+      `behind( 0.7 );\n${BODY(PAPER, `${PUFF_R} * smoothstep( 0.0, 0.3, opacity ) * ( 1.0 + 0.13 * sin( atan( vMapUv.y - 0.5, vMapUv.x - 0.5 ) * 3.0 ) ) - length( vMapUv - 0.5 )`)}`,
+    ),
   looseSnow(m) {
     patched(m, "kunta-loose", `behind( 0.5 );\n${FLECK(DRIFT, "0.35 - length( gl_PointCoord - 0.5 )")}`);
     asFleck(m);
   },
+  waterDrops: (m) => patched(m, "kunta-drops", `behind( 0.7 );\n${BODY(`atNight( ${glsl(INKS.workBlue)} )`, "0.42 - length( gl_PointCoord - 0.5 )")}`),
   coldBreath: hide,
   aurora: hide,
   eventAurora(m) {

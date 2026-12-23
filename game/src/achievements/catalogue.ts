@@ -946,7 +946,7 @@ const DEFS: AchDef[] = [
     id: "fake_santa",
     group: "Village life",
     name: "Beard Inspector",
-    desc: "Unmask the fake Santa on the village square.",
+    desc: "Unmask the fake Santa on the village square. They come around Christmas.",
     m: "deed:santa",
     n: [1],
     pts: [10],

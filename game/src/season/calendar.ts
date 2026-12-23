@@ -1,4 +1,4 @@
-// Periods are real-date windows in Europe/Helsinki; offSeason (Jun 1 - Sep 30) falls back to the default kaamos look.
+// Periods are real-date windows in Europe/Helsinki; offSeason (Jun 1 - Sep 30) keeps the kaamos winter, snow included.
 import { place } from "../place/index.ts";
 import pack from "../../../places/levi/seasons.json" with { type: "json" };
 import { dayStrength, summerTime, sunOn, type Sun } from "./solar";
@@ -66,9 +66,6 @@ function idOf(mo: number, d: number): { id: SeasonId; off: boolean } {
   return { id: pack.offSeason.id as SeasonId, off: true };
 }
 
-const REGROW = 0.1;
-const EARLY_START = 0.3;
-
 const MELT: [number, number][] = [
   [5.8, 1],
   [6.3, 0.85],
@@ -80,8 +77,7 @@ const MELT: [number, number][] = [
 
 export function meltCover(mo: number, d: number): number {
   const t = ((mo + 2) % 12) + (d - 1) / 31;
-  if (t > 8) return t >= 11 ? REGROW + (EARLY_START - REGROW) * (t - 11) : REGROW;
-  if (t <= MELT[0][0]) return 1;
+  if (t <= MELT[0][0] || t >= 8) return 1;
   for (let i = 1; i < MELT.length; i++) {
     const [t1, v1] = MELT[i];
     if (t <= t1) {

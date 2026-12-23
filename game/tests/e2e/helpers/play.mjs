@@ -566,6 +566,51 @@ export async function drive(page, line, { top = 12, max = 240, cond = null } = {
   return follow(page, line, { top, push: top, max, cond, what: "drive" });
 }
 
+/**
+ * Walks up to the nearest parked vehicle of a kind ("car", "van", "pickup", "snowmobile", "kicksled") and gets in with E.
+ * `near` ({ x, z }) picks the one nearest to a point instead. The car keeps its snow; `clean` takes it off by script.
+ * Returns { x, z, yaw, kind, name }. Throws when there is none left or the player did not get in.
+ */
+export async function takeCar(page, { kind = "car", near = null, clean = false } = {}) {
+  await outdoors(page, "takeCar");
+  const tried = [];
+  for (let i = 0; i < 4; i++) {
+    const car = await page.evaluate(
+      ([kind, near, tried]) => {
+        const { state, drive } = window.__levi;
+        const from = near ?? state.player;
+        const gone = (id) => state.drive.taken.includes(id) || drive.netTaken.has(id) || tried.includes(id);
+        const free = drive.takeables().filter((t) => t.kind === kind && !gone(t.id));
+        const far = (t) => Math.hypot(t.x - from.x, t.z - from.z);
+        const best = free.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+        return best && { id: best.id, x: best.x, z: best.z };
+      },
+      [kind, near, tried],
+    );
+    if (!car) throw new Error(`takeCar: no ${kind} left to take${tried.length ? ` (${tried.length} could not be reached)` : ""}`);
+    tried.push(car.id);
+    const reach = () => page.evaluate(() => window.__leviAction().offered === "vehicle");
+    try {
+      const here = await place(page);
+      if (Math.hypot(here.x - car.x, here.z - car.z) > 60) await goNear(page, car);
+      if (!(await reach())) await walk(page, car, { stop: 1, run: false, max: 60, cond: () => window.__leviAction().offered === "vehicle" });
+    } catch (e) {
+      if (i === 3) throw e;
+      continue;
+    }
+    await face(page, car);
+    await pressAction(page, "vehicle");
+    if (!(await until(page, () => window.__levi.state.player.mode === "drive", null, 4000)))
+      throw new Error(`takeCar: E did not put the player in the ${kind} at ${car.x.toFixed(1)}, ${car.z.toFixed(1)}`);
+    return page.evaluate((clean) => {
+      const { vehicles, current } = window.__levi.state.drive;
+      const v = vehicles.find((o) => o.id === current);
+      if (clean) Object.assign(v, { snow: 0, screen: 0, frost: 0 });
+      return { x: v.x, z: v.z, yaw: v.yaw, kind: v.kind, name: v.name };
+    }, clean);
+  }
+}
+
 /** Holds a key for some seconds of game time: E for the second offer, C to plant the skis. It does not check what came of it. */
 export async function holdKey(page, code, seconds = 0.7) {
   await page.keyboard.down(code);

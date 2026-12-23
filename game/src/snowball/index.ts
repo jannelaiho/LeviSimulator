@@ -1,4 +1,6 @@
 import { keyText } from "../ui/keyLayout";
+import { artMaterial } from "../art/hooks";
+import { boardGeometry } from "../world/signFace";
 import * as THREE from "three";
 import { flightDrop, lyingAt } from "../world/drawnRoofs";
 import { landingY } from "../world/landing";
@@ -1139,10 +1141,10 @@ export class SnowballGlue {
     x.textAlign = "center";
     x.fillText("LUMISOTA", 128, 66);
     x.font = "22px sans-serif";
-    x.fillText("snowball fight · E", 128, 104);
+    x.fillText("snowball fight", 128, 104);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const board = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 });
+    const board = artMaterial("signs", new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 }));
     const wood = new THREE.MeshLambertMaterial({ color: "#6b4a2e" });
     for (const sp of this.fight.spots) {
       const s = new THREE.Group();
@@ -1152,7 +1154,7 @@ export class SnowballGlue {
       s.rotation.y = Math.atan2(sp.az, -sp.ax) + Math.PI / 2;
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1), wood);
       post.position.y = 0.8;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 0.05), board);
+      const b = new THREE.Mesh(boardGeometry(1.2, 0.6, 0.12), board);
       b.position.y = 1.55;
       s.add(post, b);
       g.add(s);

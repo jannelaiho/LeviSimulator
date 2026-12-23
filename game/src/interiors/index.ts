@@ -1,3 +1,4 @@
+import { boardGeometry } from "../world/signFace";
 import { keepTrying } from "./keepTrying";
 import * as THREE from "three";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "../net/nameCrowd";
@@ -529,8 +530,8 @@ export class InteriorSystem {
     cg.fillText("(party, shoes off)", 128, 80);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-    sign.position.set(0, 1.2, 0.06);
+    const sign = new THREE.Mesh(boardGeometry(1.1, 0.42, 0.12), new THREE.MeshBasicMaterial({ map: tex }));
+    sign.position.y = 1.2;
     g.add(post, lamp, halo, sign);
     g.position.set(dx + Math.cos(yaw) * 1.2, y, dz - Math.sin(yaw) * 1.2);
     g.rotation.y = yaw + Math.PI;

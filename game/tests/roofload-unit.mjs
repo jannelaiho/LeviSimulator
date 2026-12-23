@@ -539,7 +539,7 @@ const FAR_DAY = 30_000;
     M.seasonFrame(Date.parse(iso), 1);
     run(11);
   };
-  turn("2027-07-15T12:00:00Z");
+  turn("2027-05-25T12:00:00Z");
   ok(
     inWinter > 0 && boards() === 0 && work.sites.every((q) => q.ages.every((a) => a === 0)),
     `without snow the ${inWinter} boards are gone and the roofs are clear`,

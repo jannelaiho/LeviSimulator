@@ -221,13 +221,12 @@ export function villageExtras(village: ArtVillage): THREE.Group {
 }
 
 const BOARD_H = 112,
+  LINE_H = 62,
   LONG_NAME = 24;
 const boardFont = (px: number) => `bold ${px}px ${FONT}`;
-/** A long name goes on two lines, broken before a bracket or at the space nearest the middle, so that the board fits its wall. */
+/** A long name goes on two lines, broken at the space nearest the middle, so that the board fits its wall. */
 function linesOf(name: string): string[] {
   if (name.length < LONG_NAME) return [name];
-  const aside = name.indexOf(" (");
-  if (aside > 0) return [name.slice(0, aside), name.slice(aside + 1)];
   const words = name.split(" ");
   const uneven = (k: number) => Math.abs(words.slice(0, k).join(" ").length - words.slice(k).join(" ").length);
   let cut = 1;
@@ -249,20 +248,21 @@ export function venueBoard({ name, kind }: VenueData): HTMLCanvasElement {
   const cv = document.createElement("canvas");
   const x = cv.getContext("2d")!;
   const lines = linesOf(name);
-  const font = boardFont(lines.length > 1 ? 46 : 70);
+  const font = boardFont(lines.length > 1 ? 62 : 70);
+  const height = BOARD_H + (lines.length - 1) * LINE_H;
   x.font = font;
   cv.width = Math.ceil(Math.max(...lines.map((t) => x.measureText(t).width))) + 72;
-  cv.height = BOARD_H;
+  cv.height = height;
   const [ground, letters] = BOARDS[kind] ?? BOARDS.hotel;
   x.fillStyle = ground;
-  x.fillRect(0, 0, cv.width, BOARD_H);
+  x.fillRect(0, 0, cv.width, height);
   x.strokeStyle = INKS.line;
   x.lineWidth = 6;
-  x.strokeRect(3, 3, cv.width - 6, BOARD_H - 6);
+  x.strokeRect(3, 3, cv.width - 6, height - 6);
   x.font = font;
   x.textAlign = "center";
   x.textBaseline = "middle";
   x.fillStyle = letters;
-  for (const [i, t] of lines.entries()) x.fillText(t, cv.width / 2, BOARD_H / 2 + 4 + (i - (lines.length - 1) / 2) * 46);
+  for (const [i, t] of lines.entries()) x.fillText(t, cv.width / 2, height / 2 + 4 + (i - (lines.length - 1) / 2) * LINE_H);
   return cv;
 }

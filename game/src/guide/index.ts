@@ -1,4 +1,6 @@
 import { keyText } from "../ui/keyLayout";
+import { artMaterial } from "../art/hooks";
+import { boardGeometry, paintLines } from "../world/signFace";
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim/state";
@@ -494,22 +496,18 @@ export class Guide {
     const wood = new THREE.MeshLambertMaterial({ color: "#6b4a2e" });
     const mat = (lines: [string, string, string, string]) => {
       const c = document.createElement("canvas");
-      c.width = 256;
-      c.height = 160;
+      c.width = 512;
+      c.height = 320;
       const x = c.getContext("2d")!;
       x.fillStyle = lines[2];
-      x.fillRect(0, 0, 256, 160);
-      x.fillStyle = lines[3];
-      x.textAlign = "center";
-      x.font = "bold 40px sans-serif";
-      x.fillText(lines[0], 128, 62);
-      x.font = "22px sans-serif";
-      x.fillText(lines[1], 128, 104);
-      x.font = "bold 20px sans-serif";
-      x.fillText("E", 128, 140);
+      x.fillRect(0, 0, 512, 320);
+      paintLines(x, { x: 28, y: 24, w: 456, h: 272 }, [
+        { text: lines[0], px: 80, color: lines[3], bold: true },
+        { text: lines[1], px: 54, color: lines[3] },
+      ]);
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
-      return new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 });
+      return artMaterial("signs", new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 }));
     };
     const rackM = mat(["VISIT SIRKKA", "things to do · brochures", "#8a3b2a", "#fff4e0"]);
     const huntM = mat(["ERÄ-PÖLLÖ", "hunting licences · back counter", "#2f4a2a", "#f2e6c0"]);
@@ -520,8 +518,8 @@ export class Guide {
       s.rotation.y = Math.atan2(sp.x - sp.fx, sp.z - sp.fz);
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.1), wood);
       post.position.y = 0.85;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.62, 0.05), sp.kind === "rack" ? rackM : huntM);
-      b.position.set(0, 1.6, 0.06);
+      const b = new THREE.Mesh(boardGeometry(1.0, 0.62, 0.12), sp.kind === "rack" ? rackM : huntM);
+      b.position.y = 1.6;
       s.add(post, b);
       if (sp.kind === "rack") {
         const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.18), wood);

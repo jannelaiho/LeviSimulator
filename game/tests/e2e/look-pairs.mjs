@@ -68,16 +68,17 @@ const children = new Set();
 // a picture depends on the stops before it, so those of another choice of stops are no pair
 const folder = (side) => path.join(out, side, opt.only ? stops.join("-") : "all");
 
-function cleanUp() {
-  for (const c of children) c.kill();
-  rmSync(temp, { recursive: true, force: true });
-  git("worktree", "prune");
-}
-for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
-  process.on(signal, () => {
-    cleanUp();
-    process.exit(130);
-  });
+let cleaning = null;
+/** Waits for the builds and servers to end: one that still writes would leave its folder behind. */
+const cleanUp = () =>
+  (cleaning ??= (async () => {
+    const ended = [...children].map((c) => new Promise((resolve) => c.once("close", resolve)));
+    for (const c of children) c.kill();
+    await Promise.race([Promise.all(ended), new Promise((resolve) => setTimeout(resolve, 10000))]);
+    rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    git("worktree", "prune");
+  })());
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => void cleanUp().finally(() => process.exit(130)));
 
 function run(command, args, cwd, onLine = () => {}, env = process.env) {
   return new Promise((resolve) => {
@@ -92,7 +93,8 @@ function run(command, args, cwd, onLine = () => {}, env = process.env) {
     child.stderr.on("data", take);
     child.on("close", (status) => {
       children.delete(child);
-      resolve({ status, text });
+      // the rest of the run stands still while it is being stopped
+      if (!cleaning) resolve({ status, text });
     });
   });
 }
@@ -114,7 +116,7 @@ async function serve(root, name) {
           resolve(url);
         }
       },
-      { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
+      { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0", TMPDIR: temp },
     ).then(({ text }) => reject(new Error(`the ${name} server ended:\n${text.slice(-1000)}`)));
   });
 }
@@ -255,6 +257,6 @@ try {
   console.error(`look-pairs: FAILED: ${e.message}`);
   failed = true;
 } finally {
-  cleanUp();
+  await cleanUp();
 }
 process.exit(failed ? 1 : 0);

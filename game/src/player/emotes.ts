@@ -1,8 +1,9 @@
 import { CARRY_FIST } from "../npc/equipment";
 import type { Pose } from "../npc/rig";
-import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
+import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT, POSE_FIRST, poseOf, withPose } from "../net/protocol";
 import { CUT_TOP, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, sawPose, sawSlide } from "../fallentree/pose";
 import { NET_EMOTE, netPose, PULL_RATE } from "../fishnet/pose";
+import { loadOfEmote } from "./loadPose";
 import { SHOVEL_EMOTE, shovelPose, STROKE_S } from "./shovelPose";
 import { KNOCK_EMOTE, knockPose } from "../snowcannon/pose";
 import { PUSH_EMOTE, pushPose } from "../frozencar/pose";
@@ -185,8 +186,12 @@ export function emoteDef(id: number): EmoteDef | null {
   return null;
 }
 
-export const emoteToBits = (id: number): number => (id > 15 ? EMOTE_EXT_BIT | (((id - 16) & 15) << EMOTE_SHIFT) : (id & 15) << EMOTE_SHIFT);
-export const emoteFromBits = (flags: number): number => ((flags & EMOTE_MASK) >>> EMOTE_SHIFT) + (flags & EMOTE_EXT_BIT ? 16 : 0);
+/** What a feature gives to net.emoteBits. An id from POSE_FIRST up does not survive `|`: return the result as it is. */
+export function emoteToBits(id: number): number {
+  if (id >= POSE_FIRST) return withPose(0, id);
+  return id > 15 ? EMOTE_EXT_BIT | ((id - 16) << EMOTE_SHIFT) : id << EMOTE_SHIFT;
+}
+export const emoteFromBits = (flags: number): number => poseOf(flags) || ((flags & EMOTE_MASK) >>> EMOTE_SHIFT) + (flags & EMOTE_EXT_BIT ? 16 : 0);
 
 export function buskPose(p: Pose, at: number): void {
   p.shL = p.shR = 1.0 + 0.25 * Math.sin(at * 3);
@@ -381,22 +386,55 @@ function wormPose(p: Pose, at: number, dur: number): number {
   return 14;
 }
 
-export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
-  if (id === GAME_EMOTE) return fishPose(p, at, 0, 0, "rest", 1, 1);
-  if (id === DRILL_EMOTE) return drillPose(p, at, DRILL_DEEP * Math.min(1, at / DRILL_S), at * DRILL_TURN, 1, 1);
-  if (id === MOLKKY_EMOTE) return molkkyAimPose(p, at, 2, 0.5);
-  if (id === NET_EMOTE) return netPose(p, at, PULL_RATE, 1, 1);
-  if (id === KNOCK_EMOTE) return knockPose(p, at, at);
-  if (id === SHOVEL_EMOTE) return shovelPose(p, (at / STROKE_S) % 1, 1, 1);
-  if (id === CHOP_EMOTE) return chopPose(p, at);
-  if (id === SAW_EMOTE || id === SAW_FAR_EMOTE)
-    return sawPose(p, at, sawSlide(performance.now() / 1000), id === SAW_EMOTE ? 1 : -1, CUT_TOP + GRIP_UP - 0.08, 1, 1);
-  if (id === PUSH_EMOTE) return pushPose(p, at, at % 1.1, 1, 1);
-  if (id === COLD_EMOTE) return thermometerPose(p);
-  if (id === PEE_EMOTE) return peePose(p, at);
-  if (id === CUFF_EMOTE) return cuffPose(p, at);
-  if (id === CONGA_EMOTE || id === CONGA_HEAD_EMOTE) return congaPose(p, id === CONGA_HEAD_EMOTE);
-  if (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE) return tourEmotePose(p, id, at);
+interface SharedPose {
+  /** `rate`: how fast the body was moving into its pose; returns how fast it moves into this one */
+  pose: (p: Pose, at: number, rate: number) => number;
+  /** the TOOL held meanwhile */
+  tool?: number;
+}
+/**
+ * What a player is seen doing, by emote id, apart from the wheel's EMOTES and the loads they carry (loadPose.ts).
+ * A new activity takes the next free id: 31, then POSE_FIRST and up. Ids are never reused.
+ */
+export const POSES: Readonly<Record<number, SharedPose>> = {
+  [PEE_EMOTE]: { pose: peePose },
+  [CUFF_EMOTE]: { pose: cuffPose },
+  [CONGA_EMOTE]: { pose: (p) => congaPose(p, false) },
+  [CONGA_HEAD_EMOTE]: { pose: (p) => congaPose(p, true) },
+  [TOUR_MUSH_EMOTE]: { pose: (p, at) => tourEmotePose(p, TOUR_MUSH_EMOTE, at) },
+  [TOUR_SEAT_EMOTE]: { pose: (p, at) => tourEmotePose(p, TOUR_SEAT_EMOTE, at) },
+  [GAME_EMOTE]: { pose: (p, at) => fishPose(p, at, 0, 0, "rest", 1, 1), tool: TOOL.fishingRod },
+  [NET_EMOTE]: { pose: (p, at) => netPose(p, at, PULL_RATE, 1, 1), tool: TOOL.fishnet },
+  [CHOP_EMOTE]: { pose: chopPose },
+  [BUSK_EMOTE]: {
+    pose: (p, at, rate) => {
+      buskPose(p, at);
+      return rate;
+    },
+  },
+  [SAW_EMOTE]: { pose: (p, at) => sawingPose(p, at, 1) },
+  [SAW_FAR_EMOTE]: { pose: (p, at) => sawingPose(p, at, -1) },
+  [COLD_EMOTE]: { pose: thermometerPose },
+  [PUSH_EMOTE]: { pose: (p, at) => pushPose(p, at, at % 1.1, 1, 1) },
+  [DRILL_EMOTE]: { pose: (p, at) => drillPose(p, at, DRILL_DEEP * Math.min(1, at / DRILL_S), at * DRILL_TURN, 1, 1), tool: TOOL.auger },
+  [MOLKKY_EMOTE]: { pose: (p, at) => molkkyAimPose(p, at, 2, 0.5), tool: TOOL.molkkyStick },
+  [KNOCK_EMOTE]: { pose: (p, at) => knockPose(p, at, at), tool: TOOL.mallet },
+  [SHOVEL_EMOTE]: { pose: (p, at) => shovelPose(p, (at / STROKE_S) % 1, 1, 1) },
+};
+
+const sawingPose = (p: Pose, at: number, side: 1 | -1): number => sawPose(p, at, sawSlide(performance.now() / 1000), side, CUT_TOP + GRIP_UP - 0.08, 1, 1);
+
+const isShown = (id: number): boolean => id in POSES || emoteDef(id) !== null;
+
+/** Whether somebody is seen doing something. An id from a newer version of the game says nothing: they stand or walk as usual. */
+export function isEmoting(flags: number): boolean {
+  const id = emoteFromBits(flags);
+  return id !== 0 && (isShown(id) || loadOfEmote(id) !== null);
+}
+
+export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0, rate = 14): number {
+  const shared = POSES[id];
+  if (shared) return shared.pose(p, at, rate);
   const def = emoteDef(id);
   if (!def) return 14;
   if (p.fistR === CARRY_FIST) p.fistR = 0;
@@ -432,40 +470,12 @@ export function remoteEmoteFor(playerId: number, id: number, now = performance.n
 }
 /** The TOOL a friend holds in the activity they are seen at. */
 export const toolInHand = (playerId: number): number => remoteEm.get(playerId)?.tool ?? 0;
-const TOOLS: Readonly<Record<number, number>> = {
-  [DRILL_EMOTE]: TOOL.auger,
-  [MOLKKY_EMOTE]: TOOL.molkkyStick,
-  [GAME_EMOTE]: TOOL.fishingRod,
-  [NET_EMOTE]: TOOL.fishnet,
-  [KNOCK_EMOTE]: TOOL.mallet,
-};
-const toolOf = (id: number): number => TOOLS[id] ?? 0;
 export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void) | null } = { onRemote: null };
 
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
   const id = emoteFromBits(flags);
   let e = remoteEm.get(playerId);
-  if (
-    !id ||
-    (!emoteDef(id) &&
-      id !== PEE_EMOTE &&
-      id !== CUFF_EMOTE &&
-      id !== CONGA_EMOTE &&
-      id !== CONGA_HEAD_EMOTE &&
-      id !== GAME_EMOTE &&
-      id !== NET_EMOTE &&
-      id !== KNOCK_EMOTE &&
-      id !== SHOVEL_EMOTE &&
-      id !== BUSK_EMOTE &&
-      id !== CHOP_EMOTE &&
-      id !== SAW_EMOTE &&
-      id !== SAW_FAR_EMOTE &&
-      id !== PUSH_EMOTE &&
-      id !== COLD_EMOTE &&
-      id !== DRILL_EMOTE &&
-      id !== MOLKKY_EMOTE &&
-      !(id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE))
-  ) {
+  if (!id || !isShown(id)) {
     if (!e) return rate;
     if (e.id === MOLKKY_EMOTE && now - e.seen < MOLKKY_SWING_S) e.threw = now;
     e.id = e.tool = 0;
@@ -483,11 +493,7 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
   }
   e.seen = now;
   e.tool = 0;
-  if (id === BUSK_EMOTE) {
-    buskPose(p, now - e.t0);
-    return rate;
-  }
   if (isListening(flags, "walk")) return listenPose(p, now - e.t0);
-  e.tool = toolOf(id);
-  return applyEmote(p, id, now - e.t0, cup, 0.1);
+  e.tool = POSES[id]?.tool ?? 0;
+  return applyEmote(p, id, now - e.t0, cup, 0.1, rate);
 }

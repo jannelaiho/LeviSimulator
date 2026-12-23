@@ -82,7 +82,7 @@ const player = (x, z, money = 50, more = {}) => ({
   ...more,
 });
 const trulli = new M.Trulli(ctx);
-const sight = { dt: 0, cam: { x: hx, y: 0, z: hz }, frustum: { intersectsSphere: () => true }, world: W, fill: false };
+const sight = { dt: 0, cam: { x: hx, y: W.heightAt(hx, hz), z: hz }, frustum: { intersectsSphere: () => true }, world: W, fill: false };
 const run = (s, secs, watched = false) => {
   state = s;
   for (let t = 0; t < secs; t += 0.1) {

@@ -1,5 +1,6 @@
 export const DRONES = 40;
-export const SHOW_ALT = 55;
+export const SHOW_ALT = 38;
+export const SHOW_OFF = 110;
 export const SPAN = 22;
 export const SHAPE_S = 12;
 export const MORPH_S = 3;

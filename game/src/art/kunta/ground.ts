@@ -66,7 +66,7 @@ diffuseColor = vec4( vec3( 0.93 ), 1.0 );
 const ROADS_GLOW = `
 {
   vec2 lamp = texture2D( uGlowMap, ( vRW.xz + uHalf ) / ( 2.0 * uHalf ) ).rg;
-  totalEmissiveRadiance += diffuseColor.rgb * ( villageLight( vRW.xz, uGlowStrength ) + vec3( 1.0, 0.68, 0.36 ) * dot( lamp, lamp ) * uGlowStrength );
+  totalEmissiveRadiance += diffuseColor.rgb * ( villageLight( vRW.xz, uGlowStrength ) + vec3( 1.0, 0.68, 0.36 ) * ( lamp.r * lamp.r * uGlowStrength + lamp.g * lamp.g * uFloodStrength ) );
 }
 `;
 

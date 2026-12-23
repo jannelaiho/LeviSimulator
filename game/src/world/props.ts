@@ -13,7 +13,7 @@ import type { WorldQueries } from "./queries";
 import type { DoorInfo, Town } from "./town";
 import type { KeepClear } from "./keepClear";
 import { VILLAGE } from "./town";
-import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } from "./lights";
+import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, DEAD_LIGHT, haloTexture } from "./lights";
 import {
   C,
   Chunked,
@@ -3017,13 +3017,14 @@ float bankNoise(vec2 p) {
       }
   }
 
-  setNight(n: number): void {
-    this.signMat.emissiveIntensity = 0.18 + 0.35 * n;
+  setNight(n: number, on: number): void {
+    this.signMat.emissiveIntensity = (0.18 + 0.35 * n) * on;
     this.flagMat.emissiveIntensity = this.signMat.emissiveIntensity;
     this.mapMat.emissiveIntensity = this.pinMat.emissiveIntensity = 0.22 + 0.45 * n;
     this.solidMat.color.setScalar(1 + 0.25 * n);
     this.bankMat.color.copy(this.solidMat.color);
-    if (this.xmasMat) this.xmasMat.opacity = 0.55 + 0.45 * n;
+    this.glowMat.color.setScalar(DEAD_LIGHT + (1 - DEAD_LIGHT) * on);
+    if (this.xmasMat) this.xmasMat.opacity = (0.55 + 0.45 * n) * on;
   }
 
   tick(dt: number): void {

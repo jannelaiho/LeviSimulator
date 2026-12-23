@@ -24,9 +24,9 @@ const out = await buildArt({
     `const { Breath } = await import("./src/fx/breath.ts");`,
     `const { SkiSpray } = await import("./src/fx/skiSpray.ts");`,
     `const { SnowPuffs } = await import("./src/fx/snowPuff.ts");`,
-    `const { Fireworks, Sprites } = await import("./src/events/fx.ts");`,
+    `const { Sprites } = await import("./src/events/fx.ts");`,
     `const { haloPoints } = await import("./src/world/lights.ts");`,
-    `export { Breath, Fireworks, Plumes, SkiSpray, SnowPuffs, Snowfall, Spindrift, Sprites, haloPoints };`,
+    `export { Breath, Plumes, SkiSpray, SnowPuffs, Snowfall, Spindrift, Sprites, haloPoints };`,
     `const { CharacterBatch, crowdMaterial, newPose, PART } = await import("./src/npc/rig.ts");`,
     `const { ownJacket } = await import("./src/npc/body/cast.ts");`,
     `const { makeLook } = await import("./src/npc/look.ts");`,
@@ -272,7 +272,7 @@ new K.Breath(world);
 new K.SkiSpray(world, flat);
 new K.SnowPuffs(world, flat);
 world.add(new K.Snowfall(10).points, new K.Plumes([0, 5, 0], [0, 1, 0, 1, 0]).group, new K.Spindrift(new THREE.Texture(), flat, flat).mesh);
-world.add(new K.Fireworks().points, new K.Sprites(4, true, "flames").points, new K.Sprites(4, false, "puffs").points, K.haloPoints([0, 4, 0], "#fff", 1.4));
+world.add(new K.Sprites(4, true, "flames").points, new K.Sprites(4, false, "puffs").points, K.haloPoints([0, 4, 0], "#fff", 1.4));
 let painted = 0;
 world.traverse((o) => {
   const m = o.material;

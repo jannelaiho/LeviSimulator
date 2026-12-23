@@ -55,6 +55,10 @@ export interface Seat {
   yaw: number;
   y: number;
   type: "stool" | "chair" | "sofa" | "bench" | "bed" | "armchair";
+  /** Height of what the feet rest on, when that is not the floor of the room. */
+  feet?: number;
+  /** Which way of sitting in the heat this place on a sauna bench has. */
+  lauteet?: number;
 }
 
 export type PointKind =

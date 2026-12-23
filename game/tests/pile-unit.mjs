@@ -5,6 +5,7 @@ const out = await build({
     contents: `
 export * as THREE from "three";
 export { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+export { GeoBag } from "./src/interiors/geo.ts";
 export { Pile } from "./src/interiors/pile.ts";
 export { surfaceAttributes } from "./src/interiors/surfaces.ts";
 `,
@@ -17,7 +18,7 @@ export { surfaceAttributes } from "./src/interiors/surfaces.ts";
   write: false,
   logLevel: "silent",
 });
-const { THREE, mergeGeometries, Pile, surfaceAttributes } = await import(
+const { THREE, mergeGeometries, GeoBag, Pile, surfaceAttributes } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 let bad = 0;
@@ -87,4 +88,11 @@ compare("pieces with a surface", 40, true);
 const large = compare("more corners than a short number counts", 2500, false);
 ok(large.index.array instanceof Uint32Array, "a large pile counts its corners in long numbers");
 ok(new Pile().geometry() === null, "an empty pile is no mesh");
+
+const bag = new GeoBag();
+const corners = () => {
+  bag.box(0, 0, 0, 1, 1, 1, "#ffffff", "glow");
+  return bag.build({ glow: new THREE.MeshBasicMaterial() }).children[0].geometry.getAttribute("position").count;
+};
+ok(corners() === 24 && corners() === 24, "a bag built twice does not bring the first pieces again");
 process.exit(bad ? 1 : 0);

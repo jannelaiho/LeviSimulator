@@ -142,7 +142,7 @@ export class Graphics {
       picture: null,
     };
     this.spec = quality.spec;
-    this.shadowSweep = new SceneSweep(scene, SHADOW_FLAG_INTERVAL_S, this.flagShadow);
+    this.shadowSweep = new SceneSweep(scene, SHADOW_FLAG_INTERVAL_S, (o) => this.flagShadow(o, this.artFrame.focus, this.spec.shadowRange > 45));
     this.applyTier();
     quality.onChange(() => {
       this.spec = quality.spec;
@@ -300,7 +300,7 @@ export class Graphics {
     this.bloom?.setSize(Math.round(innerWidth * pr * 0.5), Math.round(innerHeight * pr * 0.5));
   }
 
-  private readonly flagShadow = (o: THREE.Object3D): void => {
+  private flagShadow(o: THREE.Object3D, focus: THREE.Vector3, cullFar: boolean): void {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const mat = m.material as THREE.Material;
@@ -319,10 +319,10 @@ export class Graphics {
     const big = !crowd && m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
     const bs = m.geometry.boundingSphere;
     let far = false;
-    if (this.spec.shadowRange > 45 && bs && !crowd && !(m as THREE.InstancedMesh).isInstancedMesh) {
+    if (cullFar && bs && !crowd && !(m as THREE.InstancedMesh).isInstancedMesh) {
       _c.copy(bs.center).applyMatrix4(m.matrixWorld);
-      const dx = _c.x - this.artFrame.focus.x;
-      const dz = _c.z - this.artFrame.focus.z;
+      const dx = _c.x - focus.x;
+      const dz = _c.z - focus.z;
       far = dropsFromShadowPass(dx * dx + dz * dz, bs.radius * m.matrixWorld.getMaxScaleOnAxis(), m.castShadow);
     }
     m.castShadow =
@@ -336,7 +336,7 @@ export class Graphics {
       n !== "trees-mid" &&
       (mat as THREE.MeshLambertMaterial).alphaTest === 0;
     if (m.castShadow) shareDepth(m);
-  };
+  }
 
   setHour(hours: number): void {
     this.night = nightNow(hours);

@@ -115,8 +115,10 @@ export class Achievements {
   engine(): AchEngine | null {
     const c = this.o.char();
     if (!c) return null;
+    const kept = this.store.of(c.id);
     let e = this.engines.get(c.id);
-    if (!e) this.engines.set(c.id, (e = new AchEngine(this.store.of(c.id), this.env.t)));
+    // an import may have read the store again, and the engine writes into what it was given
+    if (e?.c !== kept) this.engines.set(c.id, (e = new AchEngine(kept, this.env.t)));
     return e;
   }
 

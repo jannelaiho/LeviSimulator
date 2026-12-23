@@ -2,7 +2,7 @@ import { cleanNick } from "../net/protocol";
 import { cleanCharLook, fromWire, randomCharLook, type CharLook } from "./look";
 import type { WireLook } from "../net/protocol";
 import { CLOUD_KEY_RE, SENT_KEEP } from "../cloudsave/proto";
-import { playedInSomeTab, tellTabsPlaying } from "./playingTabs";
+import { askTabsToLeave, playedInSomeTab, TAB_KEY, TabSeat } from "./playingTabs";
 
 export const MAX_CHARS = 4;
 const INDEX = "levisim.chars.v1";
@@ -11,7 +11,7 @@ const OLD_ID = "levisim.net.v1";
 const NO_ROOM = "This browser has no room left for the character. Free some space and try again.";
 const GONE_KEEP = 20;
 const SLOTS_TAKEN = `All ${MAX_CHARS} character slots are taken. Delete one first.`;
-const PER_CHAR_KEYS = ["levi.race.results.", "levi.recap.mark.", "levi.voice.dnd.", "levi.tokkatutka.lies."];
+const PER_CHAR_KEYS = ["levi.race.results.", "levi.recap.mark.", "levi.voice.dnd.", "levi.tokkatutka.lies.", TAB_KEY];
 const saveKey = (id: string) => `levisim.char.${id}.save`;
 
 export interface CharMeta {
@@ -98,11 +98,18 @@ export class CharStore {
   private removed = new Set<string>();
   private unkept = new Set<string>();
   private here: string | null = null;
-  private stopTelling = (): void => {};
+  private seat: TabSeat | null = null;
+  private over = false;
+  /** Each character's save as this page last read or wrote it. */
+  private known = new Map<string, string | null>();
+  /** Returns whether the last save was kept. */
+  onAsked: (() => boolean) | null = null;
+  onTaken: ((id: string, saved: boolean) => void) | null = null;
   migrated = false;
 
   constructor() {
     this.idx = this.load();
+    for (const c of this.idx.list) this.known.set(c.id, this.readSave(c.id));
   }
 
   /** The character on the slopes in this tab, who outlives a delete in another one. */
@@ -111,9 +118,44 @@ export class CharStore {
   }
   set playing(id: string | null) {
     if (id === this.here) return;
-    this.stopTelling();
+    this.seat?.leave();
     this.here = id;
-    this.stopTelling = id ? tellTabsPlaying(id) : () => {};
+    this.seat = id ? new TabSeat(id, { asked: () => this.handOver(), lost: () => this.giveUp() }) : null;
+  }
+  /** Another tab started the character of this one, so everything this page remembers is old. */
+  get taken(): boolean {
+    if (!this.over && this.seat && !this.seat.mine) this.giveUp();
+    return this.over;
+  }
+  private handOver(): void {
+    if (this.taken) return;
+    let saved = false;
+    try {
+      saved = this.onAsked?.() ?? true;
+    } finally {
+      this.giveUp(saved);
+    }
+  }
+  private giveUp(saved = true): void {
+    const id = this.here;
+    if (this.over || !id) return;
+    this.over = true;
+    this.seat?.leave();
+    // a save in the middle of a step may be what noticed it
+    queueMicrotask(() => this.onTaken?.(id, saved));
+  }
+  askOtherTabs(id: string): Promise<void> {
+    return askTabsToLeave(id);
+  }
+  /** Whether what this page remembers beside the saves is older than what another tab wrote. */
+  get outdated(): boolean {
+    if (this.taken) return true;
+    if (this.here) return false;
+    this.refresh();
+    return this.idx.list.some((c) => this.playedElsewhere(c.id));
+  }
+  playedElsewhere(id: string): boolean {
+    return this.readSave(id) !== (this.known.get(id) ?? null);
   }
   async isPlayed(id: string): Promise<boolean> {
     return id === this.here || playedInSomeTab(id);
@@ -225,9 +267,11 @@ export class CharStore {
     return ls.get(saveKey(id));
   }
   writeSave(id: string, json: string): boolean {
-    const kept = ls.set(saveKey(id), json);
-    if (kept) this.unkept.delete(id);
-    else this.unkept.add(id);
+    const kept = !this.taken && ls.set(saveKey(id), json);
+    if (kept) {
+      this.unkept.delete(id);
+      this.known.set(id, json);
+    } else this.unkept.add(id);
     return kept;
   }
   /** Whether the last save of that character reached the disk. */
@@ -236,6 +280,7 @@ export class CharStore {
   }
   clearSave(id: string): void {
     this.unkept.delete(id);
+    this.known.delete(id);
     ls.del(saveKey(id));
   }
 

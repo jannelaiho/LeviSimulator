@@ -116,6 +116,7 @@ export class CloudSync {
     this.busy.add(c.id);
     try {
       for (let tries = 0; tries < 3; tries++) {
+        this.host.store.refresh(); // another tab may have backed up since
         const link = this.ensureLink(c);
         const p = await this.payload(c.id);
         if (!p) return false;
@@ -139,7 +140,9 @@ export class CloudSync {
           keepalive && data.length < KEEPALIVE_MAX,
         );
         // the code may have been replaced while the request was out (a restore); that write is the newer one
-        if (c.cloud?.key !== link.key) return false;
+        this.host.store.refresh();
+        // so may another tab that took over have written since: this older reply says nothing about its backup
+        if (c.cloud?.key !== link.key || c.cloud.rev !== link.rev || this.host.store.taken) return false;
         if (!r.ok) {
           const wait = this.retryMs.get(c.id) ?? RETRY_MS;
           this.retryAt.set(c.id, Date.now() + wait);

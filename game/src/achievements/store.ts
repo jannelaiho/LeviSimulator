@@ -37,9 +37,7 @@ export class AchStore extends KeptJson<Data> {
   }
 
   put(char: string, c: CharAch): void {
-    this.d.chars[char] = c;
-    this.dirty = true;
-    this.flush();
+    this.bringIn(() => (this.d.chars[char] = c));
   }
 
   keepOnly(ids: readonly string[]): void {

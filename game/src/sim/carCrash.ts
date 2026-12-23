@@ -165,7 +165,9 @@ const LIP_DROP_M = 0.3;
 function leavesLip(v: VehicleState, w: SimWorld, vy: number, dt: number): boolean {
   const rest = Math.max(0, LIP_S - dt);
   const t = dt + rest;
-  return w.heightAt(v.x + v.vx * rest, v.z + v.vz * rest) < v.y + vy * t - 0.5 * G * t * t - LIP_DROP_M;
+  const x = v.x + v.vx * rest,
+    z = v.z + v.vz * rest;
+  return w.heightAt(x, z) + vehicleBankRide(v.kind, bankAt(w, x, z)) < v.y + vy * t - 0.5 * G * t * t - LIP_DROP_M;
 }
 
 export function groundFollow(s: SimState, v: VehicleState, w: SimWorld, dt: number, ox: number, oz: number): void {
@@ -190,7 +192,7 @@ export function groundFollow(s: SimState, v: VehicleState, w: SimWorld, dt: numb
     }
   }
   const yb = v.y + vy * dt - 0.5 * G * dt * dt;
-  const over = v.kind === "snowmobile" ? g < yb && leavesLip(v, w, vy, dt) : g < yb - 0.12;
+  const over = g < yb - 0.12 || (v.kind === "snowmobile" && g < yb && leavesLip(v, w, vy, dt) && !!w.pisteAt(v.x, v.z));
   if (over && hs > 7 && vy > -2 && v.kind !== "snowcat" && v.kind !== "kicksled") {
     v.air = true;
     v.vy = vy - G * dt;

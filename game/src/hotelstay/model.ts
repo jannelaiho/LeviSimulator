@@ -58,7 +58,6 @@ export function next(st: StayState, at: { inHotel: boolean; distToHotel: number;
 
 export const checkInPending = (st: StayState | undefined): boolean => st?.step === "ski" || st?.step === "desk";
 
-/** The line for a player who resumes away from the hotel: check-in every time, the room only once. */
 export function remindOutside(st: StayState): string | null {
   if (st.step === "desk") return LINES.deskOutside;
   if (st.step !== "room" || st.told) return null;

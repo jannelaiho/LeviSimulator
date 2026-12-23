@@ -21,8 +21,8 @@ const jump = (z) => (z <= -RAMP_M ? 0 : z < 0 ? 3.5 * ((z + RAMP_M) / RAMP_M) **
 const bumps = (z) => 0.25 * Math.sin(z / 4);
 
 /** Metres past the lip at which the vehicle leaves the snow, or null when it never does. */
-function leaves(kind, speed, fps, height) {
-  const w = { heightAt: (_x, z) => height(-z) };
+function leaves(kind, speed, fps, height, { bank = () => 0, piste = true } = {}) {
+  const w = { heightAt: (_x, z) => height(-z), snowBankAt: (_x, z) => bank(-z), pisteAt: () => (piste ? { id: "p" } : null) };
   const v = { id: 1, kind, x: 0, z: 40, yaw: 0, vx: 0, vz: -speed, speed, steer: 0, vy: 0, y: height(-40) };
   const s = { stats: { fun: 0 }, drive: { current: 1, vehicles: [v] }, seed: 1 };
   const dt = 1 / fps;
@@ -47,6 +47,12 @@ check(
   FPS.every((fps) => leaves("snowmobile", 17, fps, bumps) === null),
   "small bumps do not throw it",
 );
+const alongBank = (z) => 0.8 + 0.05 * Math.sin(z * 2);
+check(
+  FPS.every((fps) => leaves("snowmobile", 17, fps, () => 0, { bank: alongBank }) === null),
+  "riding along a deep, rippled roadside bank does not throw it",
+);
+check(leaves("snowmobile", 17, 60, jump, { piste: false }) === null, "off the pistes a snowmobile keeps the old rule");
 check(leaves("car", 17, 60, jump) === null, "a car on the road keeps its wheels down as before");
 check(leaves("snowcat", 17, 60, jump) === null && leaves("kicksled", 17, 60, jump) === null, "groomers and kick sleds never fly");
 if (failures) process.exit(1);

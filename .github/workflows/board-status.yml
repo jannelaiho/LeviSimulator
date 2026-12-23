@@ -30,8 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the tools from the default branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
+          persist-credentials: false
           sparse-checkout: tools/sync-board.sh
 
       - name: Sync the board

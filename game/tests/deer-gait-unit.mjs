@@ -3,7 +3,7 @@ import { gaitW, sampleDeerLeg, strideHz } from "../src/npc/deerGait.ts";
 
 const pose = { a: 0, l: 0 };
 const swing = (phase, leg, speed) => {
-  sampleDeerLeg(phase, leg, gaitW(speed), pose);
+  sampleDeerLeg(phase, leg, speed, gaitW(speed), pose);
   return [pose.a, pose.l];
 };
 

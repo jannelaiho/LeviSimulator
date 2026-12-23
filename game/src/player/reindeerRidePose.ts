@@ -29,9 +29,9 @@ export const newGait = (): DeerGait => ({ phase: Math.random(), v: 0, buck: 0, b
 export const jumpHeight = (v: number): number => Math.min(1.2, Math.max(0.25, 0.22 + Math.max(0, v) * 0.085));
 export const jumpTime = (h: number): number => 2 * Math.sqrt((2 * h) / 12);
 
-export function advanceGait(g: DeerGait, v: number, bucking: boolean, graze: boolean, turn: number, dt: number): void {
+export function advanceGait(g: DeerGait, v: number, bucking: boolean, graze: boolean, turn: number, dt: number, size: number): void {
   g.v += (v - g.v) * (1 - Math.exp(-6 * dt));
-  g.phase = (g.phase + strideHz(g.v) * Math.sign(g.v || 1) * dt) % 1;
+  g.phase = (g.phase + strideHz(g.v / size) * Math.sign(g.v || 1) * dt) % 1;
   if (g.phase < 0) g.phase += 1;
   g.buck += ((bucking ? 1 : 0) - g.buck) * (1 - Math.exp(-(bucking ? 9 : 4) * dt));
   g.bt = g.buck > 0.01 ? g.bt + dt * TAU * 1.7 : 0;
@@ -79,7 +79,7 @@ export class DeerFigure {
     E.set(lean, yaw, -g.turn * 0.08 * Math.min(1, Math.abs(g.v) / 6), "YXZ");
     M.compose(P, Q.setFromEuler(E), S.setScalar(s));
     MOOD.phase = g.phase;
-    MOOD.v = g.v;
+    MOOD.v = g.v / s;
     MOOD.time = time;
     MOOD.seed = this.tint + s * 40;
     MOOD.graze = ridden ? 0 : g.graze;

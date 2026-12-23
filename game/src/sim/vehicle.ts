@@ -1187,6 +1187,7 @@ const forgettable = (v: VehicleState, d: DriveState): boolean =>
   v.propId < 0 &&
   !!v.entered &&
   !v.own &&
+  !v.fixture &&
   !v.leftBy &&
   !v.impounded &&
   !v.rolling &&

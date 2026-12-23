@@ -766,7 +766,15 @@ for (const [kind, color, spawn] of [
     `${kind}: a friend sees the car I just left, however many of the village's I was handed`,
   );
   for (let i = 1; i <= 9; i++) hijack(A, -i * 500);
-  ok(A.d.vehicles.length <= 10, `${kind}: those handed to me do not pile up (${A.d.vehicles.length})`);
+  ok(A.d.vehicles.length <= 11, `${kind}: those handed to me do not pile up (${A.d.vehicles.length})`);
+  B.d.vehicles = [];
+  const own = seed(A);
+  move(A, own, 1000);
+  const other = seed(B);
+  move(B, other, 2000);
+  move(A, A.d.vehicles.find((o) => o.leftBy), 3000);
+  for (let i = 1; i <= 9; i++) hijack(A, -i * 500);
+  ok(A.d.vehicles.includes(own), `${kind}: my own is not forgotten for a newer one from a friend`);
 }
 
 for (const speed of [0.2, 0.3, 0.38, 0.6, 2]) {

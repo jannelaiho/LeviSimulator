@@ -10,6 +10,7 @@ export interface Skin {
 }
 
 const WIDE_OPEN = 1.1;
+const SLIDES_OUT = 0.09;
 const LINING = 0.07;
 const SILL_UP = 0.06;
 
@@ -38,7 +39,8 @@ const block = (role: Role, w: number, h: number, d: number, x: number, y: number
 function hollow(d: Doorway): THREE.BufferGeometry {
   const out = d.side * (d.outside - 0.03),
     mid = -d.side * 0.05;
-  const [, , [topFront, high]] = d.edge;
+  const high = Math.max(...d.edge.map(([, y]) => y));
+  const topFront = Math.min(...d.edge.filter(([, y]) => y === high).map(([z]) => z));
   const ceiling = d.solid ? high : d.belt + 0.012;
   const ring: [number, number][] = [
     [d.front, d.floorY],
@@ -148,7 +150,7 @@ export class DoorSet {
   private which = 0;
   private group: THREE.Group | null = null;
   private readonly shell: Skin;
-  private readonly leaves: { index: number; side: number; hinge: THREE.Group }[] = [];
+  private readonly leaves: { index: number; door: Doorway; hinge: THREE.Group }[] = [];
 
   constructor(
     private readonly shape: VShape,
@@ -178,7 +180,13 @@ export class DoorSet {
       this.group.scale.copy(mesh.scale);
       this.group.position.copy(built.pos).multiply(mesh.scale).negate().add(mesh.position);
     }
-    for (const l of this.leaves) l.hinge.rotation.y = l.side * WIDE_OPEN * this.asked[l.index];
+    for (const { index: i, door, hinge } of this.leaves) {
+      const open = this.asked[i];
+      if (door.slides) {
+        hinge.position.x = hingeX(door) + door.side * SLIDES_OUT * Math.min(1, open * 5);
+        hinge.position.z = door.front + (door.back - door.front) * 0.92 * open;
+      } else hinge.rotation.y = door.side * WIDE_OPEN * open;
+    }
     for (let i = 0; i < this.asked.length; i++) this.asked[i] = 0;
   }
 
@@ -203,7 +211,7 @@ export class DoorSet {
       hinge.position.set(hingeX(door), 0, door.front);
       for (const p of pieces) add(hinge, p.geo, p.mat === "paint" ? paint : VMAT[p.mat]);
       group.add(hinge);
-      this.leaves.push({ index, side: door.side, hinge });
+      this.leaves.push({ index, door, hinge });
     }
     body.add(group);
     this.group = group;

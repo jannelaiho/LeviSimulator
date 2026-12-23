@@ -1,22 +1,14 @@
 import fs from "node:fs";
+import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 
-const flagOn = {
-  name: "flag-on",
-  setup(b) {
-    b.onLoad({ filter: /[\\/]src[\\/]flags\.ts$/ }, ({ path }) => ({
-      contents: fs.readFileSync(path, "utf8").replace("CHARACTER_BODY_ENABLED: boolean = false", "CHARACTER_BODY_ENABLED: boolean = true"),
-      loader: "ts",
-    }));
-  },
-};
 const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
       `export { CharacterBatch, FEAT, newPose, PART } from "./src/npc/rig.ts";`,
       `export * from "./src/npc/skeleton.ts";`,
-      `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
+      `export { installBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
       `export { idlePose, mixPose, seatedPose, skiPose, walkPose } from "./src/npc/anim.ts";`,
       `export { cleanCharLook, randomCharLook, toRigLook, toWire } from "./src/profiles/look.ts";`,
@@ -48,14 +40,10 @@ const out = await build({
   platform: "node",
   write: false,
   logLevel: "silent",
-  define: { "import.meta.url": '"file:///"' },
-  plugins: [flagOn],
 });
-const file = fs.readFileSync(new URL("../src/npc/body/character.bin", import.meta.url));
 Object.assign(globalThis, {
   localStorage: { getItem: () => null, setItem() {} },
   location: { search: "", hash: "", href: "http://x/" },
-  fetch: async () => new Response(file),
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
@@ -65,7 +53,7 @@ const ok = (condition, message) => {
   if (!condition) failed++;
 };
 
-await M.loadBody();
+installBody(M);
 const { joints, levels } = M.bodyData();
 const sizes = [
   [joints.hipY, M.HIP_H],

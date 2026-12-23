@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
+import { installBody } from "./helpers/body.mjs";
 import { buildArt } from "./helpers/art.mjs";
 import { installNetPage, stopTimers } from "./helpers/netPage.mjs";
 import { loadRoom, standRoom } from "./helpers/room.mjs";
 
 const node = installNetPage({ getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 });
 const out = await buildArt({
-  contents: `export { Net } from "./src/net/index.ts"; export { grants } from "./src/net/nickAsks.ts"; export { Profiles } from "./src/profiles/index.ts"; export { randomCharLook } from "./src/profiles/look.ts"; export { Scene } from "three";`,
+  contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Net } from "./src/net/index.ts"; export { grants } from "./src/net/nickAsks.ts"; export { Profiles } from "./src/profiles/index.ts"; export { randomCharLook } from "./src/profiles/look.ts"; export { Scene } from "three";`,
 });
-const { Net, grants, Profiles, randomCharLook, Scene } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBody(M);
+const { Net, grants, Profiles, randomCharLook, Scene } = M;
 
 const COOLDOWN = ["e", "nick", "You just changed your name. Give it a few seconds."];
 

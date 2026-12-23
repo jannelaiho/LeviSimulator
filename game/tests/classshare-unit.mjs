@@ -1,10 +1,11 @@
+import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { friendState } from "./helpers/friend.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { Skiers } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire } from "./src/npcshare/wire.ts"; export { SharedLesson } from "./src/jobs/lessonShare.ts"; export { SkiClass } from "./src/jobs/lesson.ts"; export { Actors } from "./src/events/actors.ts"; export * from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts"; export { PerspectiveCamera } from "three";`,
+    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Skiers } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire } from "./src/npcshare/wire.ts"; export { SharedLesson } from "./src/jobs/lessonShare.ts"; export { SkiClass } from "./src/jobs/lesson.ts"; export { Actors } from "./src/events/actors.ts"; export * from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts"; export { PerspectiveCamera } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -21,6 +22,7 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFile
   console.log(`FAIL load: ${String(e).slice(0, 300)}`);
   process.exit(1);
 });
+installBody(m);
 
 let failures = 0;
 const check = (c, name) => {

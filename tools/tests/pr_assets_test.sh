@@ -20,6 +20,7 @@ git -C "$tmp/mine" push -q origin HEAD:pr-assets
 git clone -q -b pr-assets "$tmp/origin.git" "$tmp/other"
 mkdir "$tmp/bin" "$tmp/shots"
 printf 'mine\n' >"$tmp/shots/mine.png"
+hash=$(git hash-object "$tmp/shots/mine.png" | cut -c1-10)
 
 # The hook runs after the script has fetched and committed, so another push here makes its push lose the race.
 git -C "$tmp/mine" config core.hooksPath "$tmp/hooks"
@@ -53,7 +54,7 @@ config=$(cat "$tmp/mine/.git/config")
 
 echo 3 >"$tmp/races"
 upload feat/retried || fail "three lost races were not retried"
-[[ $(remote show pr-assets:pr/feat/retried/mine.png) == mine ]] || fail "screenshot missing after retry"
+[[ $(remote show pr-assets:pr/feat/retried/mine-$hash.png) == mine ]] || fail "screenshot missing after retry"
 [[ $(remote log --format=%s pr-assets | grep -c 'for other') == 3 ]] || fail "another thread's commit was lost"
 [[ $(remote show pr-assets:pr/old/old.png) == old ]] || fail "an older picture was dropped"
 [[ -s $tmp/held ]] || fail "the hook saw no objects"
@@ -69,18 +70,31 @@ git -C "$tmp/mine" config remote.origin.url https://github.com/someone/game.git
 cp "$tmp/shots/mine.png" "$tmp/shots/bar at night.png"
 link=$(cd "$tmp/mine" && sh "$root/tools/pr-assets.sh" --confirm feat/retried "$tmp/shots/mine.png" "$tmp/shots/bar at night.png" 2>"$tmp/out" | grep '^!')
 at=https://github.com/someone/game/blob/pr-assets/pr/feat/retried
-[[ $link == "![mine]($at/mine.png?raw=true)"$'\n'"![bar at night]($at/bar%20at%20night.png?raw=true)" ]] || fail "wrong image links: $link"
+[[ $link == "![mine]($at/mine-$hash.png?raw=true)"$'\n'"![bar at night]($at/bar%20at%20night-$hash.png?raw=true)" ]] || fail "wrong image links: $link"
+
+printf 'next\n' >"$tmp/shots/mine.png"
+next=$(git hash-object "$tmp/shots/mine.png" | cut -c1-10)
+git -C "$tmp/mine" config remote.origin.url "$tmp/origin.git"
+echo 0 >"$tmp/races"
+upload feat/retried || fail "uploading other content under the same name failed"
+[[ $(remote show "pr-assets:pr/feat/retried/mine-$hash.png") == mine ]] || fail "the picture of an earlier pull request was replaced"
+[[ $(remote show "pr-assets:pr/feat/retried/mine-$next.png") == next ]] || fail "the new picture is missing"
+grep -q "/mine-$next.png?raw=true)" "$tmp/out" || fail "the new picture has no link of its own"
+printf 'mine\n' >"$tmp/shots/mine.png"
+cp "$tmp/shots/mine.png" "$tmp/shots/plain"
+(cd "$tmp/mine" && sh "$root/tools/pr-assets.sh" --confirm feat/plain "$tmp/shots/plain") >"$tmp/out" 2>&1 || fail "a name without an ending was refused"
+[[ $(remote show "pr-assets:pr/feat/plain/plain-$hash") == mine ]] || fail "a name without an ending was stored wrong"
 
 echo 4 >"$tmp/races"
 if upload feat/beaten; then fail "a push that never succeeds reported success"; fi
 grep -q 'giving up' "$tmp/out" || fail "no message after giving up"
-if remote cat-file -e pr-assets:pr/feat/beaten/mine.png 2>/dev/null; then fail "screenshot pushed after giving up"; fi
+if remote cat-file -e pr-assets:pr/feat/beaten/mine-$hash.png 2>/dev/null; then fail "screenshot pushed after giving up"; fi
 
 echo 0 >"$tmp/races"
 upload pr/feat/prefixed || fail "a name that starts with pr/ was refused"
-[[ $(remote show pr-assets:pr/feat/prefixed/mine.png) == mine ]] || fail "pr/ was nested twice"
+[[ $(remote show pr-assets:pr/feat/prefixed/mine-$hash.png) == mine ]] || fail "pr/ was nested twice"
 
 git -C "$tmp/mine" worktree add -q --detach "$tmp/linked"
 (cd "$tmp/linked" && sh "$root/tools/pr-assets.sh" --confirm feat/linked "$tmp/shots/mine.png") >"$tmp/out" 2>&1 ||
   fail "upload from a linked worktree failed"
-[[ $(remote show pr-assets:pr/feat/linked/mine.png) == mine ]] || fail "screenshot from a linked worktree missing"
+[[ $(remote show pr-assets:pr/feat/linked/mine-$hash.png) == mine ]] || fail "screenshot from a linked worktree missing"

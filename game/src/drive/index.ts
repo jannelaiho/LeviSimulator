@@ -26,6 +26,7 @@ import { PROP_KIND } from "./propKinds";
 import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { RemoteCars, viewZoom } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
+import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
@@ -760,7 +761,7 @@ export class DriveSystem {
       const c = d.police;
       this.place(this.police, c.x, c.z, c.yaw, "police", 0, c.speed, dt);
       setModelLights(this.police, true, dark);
-      const on = Math.sin(time * 14) > 0;
+      const on = Math.sin(time * (calmMotion() ? 3 : 14)) > 0;
       this.police.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30);
       this.police.blue[1].color.setHex(on ? 0x0a0f30 : 0x2a4cff);
       if (this.police.beam) {
@@ -1193,12 +1194,12 @@ export class DriveSystem {
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.camYaw += dy * Math.min(1, dt * (speed < -1 ? 1.5 : 4));
 
-    const fov = 65 + Math.min(24, Math.abs(speed) * 0.6);
+    const fov = 65 + (calmMotion() ? 0 : Math.min(24, Math.abs(speed) * 0.6));
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
       cam.updateProjectionMatrix();
     }
-    const drunk = s.stats.intox / 100;
+    const drunk = swayOn() ? s.stats.intox / 100 : 0;
     const hood = this.hood && !!v;
     if (hood) {
       m.root.updateMatrixWorld();
@@ -1257,7 +1258,7 @@ export class DriveSystem {
       const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;
       cam.rotateZ(roll * (drunk - 0.1) * 0.3);
     }
-    if (this.shake > 0.005) {
+    if (this.shake > 0.005 && !calmMotion()) {
       const a = this.shake * this.shake;
       cam.position.x += (Math.random() - 0.5) * a * 0.5;
       cam.position.y += (Math.random() - 0.5) * a * 0.35;

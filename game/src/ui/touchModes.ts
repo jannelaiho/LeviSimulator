@@ -217,7 +217,7 @@ export function padFor(mg: string): PadBtn[] | null {
       ];
     case "ice":
       return [
-        { code: "Space", label: "Jig", sub: "hold: reel", pos: "r1", kind: "hold", big: true },
+        { code: "Space", label: "Jig", pos: "r1", kind: "hold", big: true },
         { code: "Escape", label: "Stand up", pos: "quit", kind: "tap" },
       ];
     case "karaoke":

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Reads the game's statistics and says which faults are new; with --file it opens one issue about them.
 //   STATS_KEY=… node tools/fault-watch.mjs [--url https://…] [--file --repo OWNER/REPO]
-// The issue is public and anyone can send the game a made-up report, so it holds no text from a report: only the kind, the
-// release, the place in the code and the fault's number, each checked for its form. The message is on the statistics page.
+// The issue is public and anyone can send the game a made-up report, so nothing free-form from a report goes in it, a place in the
+// code or a release included: only the kind, from a fixed list, the count and the fault's number. The rest is on the statistics page.
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 export const MARKER = "<!-- fault watch -->";
 const ENOUGH = 3;
-const SHOWN = 10;
+const WEEK_BACK = 6;
 const KINDS = {
   error: "an error stops something",
   reject: "a step fails",
@@ -20,33 +20,26 @@ const KINDS = {
   died: "the page dies",
 };
 
-const dayBefore = (day) => new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const daysBefore = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
-/** Faults first seen today or yesterday that have come at least three times today; `known` holds the numbers already in an issue. */
+/** Faults first seen in the last seven days that came at least three times today; `known` holds the numbers already in an issue. */
 export function newFaults(stats, today, known = new Set()) {
-  return (stats.errors ?? [])
-    .filter((e) => Object.hasOwn(KINDS, e.k) && /^[0-9a-f]{8}$/.test(e.h) && e.today >= ENOUGH && e.first >= dayBefore(today) && !known.has(e.h))
-    .sort((a, b) => b.today - a.today)
-    .slice(0, SHOWN)
-    .map((e) => ({
-      kind: KINDS[e.k],
-      hash: e.h,
-      today: Math.min(9999, Math.floor(e.today)),
-      release: /^v\d+\.\d+\.\d+$/.test(e.pb ?? "") ? e.pb : (Object.keys(e.b ?? {}).findLast((b) => /^v\d+\.\d+\.\d+$/.test(b)) ?? ""),
-      place: /^[\w.-]+:\d+:\d+(<[\w.-]+:\d+:\d+){0,2}$/.test(e.p ?? "") ? e.p : "",
-    }));
+  const rows = stats.faultsNow;
+  if (!Array.isArray(rows) || rows.some((e) => !Number.isFinite(e?.today) || !/^\d{4}-\d{2}-\d{2}$/.test(e.first)))
+    throw new Error("the statistics came without today's faults");
+  return rows
+    .filter((e) => Object.hasOwn(KINDS, e.k) && /^[0-9a-f]{8}$/.test(e.h) && e.today >= ENOUGH && e.first >= daysBefore(today, WEEK_BACK) && !known.has(e.h))
+    .sort((x, y) => y.today - x.today)
+    .map((e) => ({ kind: KINDS[e.k], hash: e.h, today: Math.floor(e.today), first: e.first }));
 }
 
 export const knownIn = (issues) => new Set(issues.flatMap((i) => [...(i.body ?? "").matchAll(/\bfault ([0-9a-f]{8})\b/g)].map((m) => m[1])));
 
 export function issueText(faults) {
-  const rows = faults.map((f) => {
-    const where = f.release && f.place ? ` Find the line: \`node tools/where.mjs ${f.release} '${f.place}'\`` : "";
-    return `- **${f.kind}**: ${f.today} times today${f.release ? `, in ${f.release}` : ""} (fault ${f.hash}).${where}`;
-  });
+  const rows = faults.map((f) => `- **${f.kind}**: ${f.today} times today, first seen ${f.first} (fault ${f.hash})`);
   return {
     title: `Players meet a new fault: ${faults[0].kind}`,
-    body: `${MARKER}\n## Problem\n\nThe game reported faults that were first seen today or yesterday:\n\n${rows.join("\n")}\n\nThe messages, devices and all releases are on the statistics page. Reports can be made up by anyone, so check that the fault is real before changing anything.\n\n## Spec\n\n- **Goal:** the fault no longer happens, or it is known to be harmless.\n- **Done when:** the cause is fixed and released, or this issue says why nothing needs to change. While this issue is open no other is filed.\n`,
+    body: `${MARKER}\n## Problem\n\nThe game reported faults that are new this week:\n\n${rows.join("\n")}\n\nThe messages, releases and places in the code are on the statistics page, under the same numbers. Reports can be made up by anyone, so check that the fault is real before changing anything.\n\n## Spec\n\n- **Goal:** the fault no longer happens, or it is known to be harmless.\n- **Done when:** the cause is fixed and released, or this issue says why nothing needs to change. While this issue is open no other is filed.\n`,
   };
 }
 
@@ -57,7 +50,6 @@ async function main(args) {
   const res = await fetch(new URL("/api/stats", url), { headers: { authorization: `Bearer ${process.env.STATS_KEY}` }, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`the statistics answered ${res.status}`);
   const stats = await res.json();
-  if (!Array.isArray(stats.errors)) throw new Error("the statistics came without their errors");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Helsinki", year: "numeric", month: "2-digit", day: "2-digit" }).format(stats.t);
   const repo = value("--repo");
   const file = args.includes("--file");

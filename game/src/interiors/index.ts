@@ -763,8 +763,9 @@ export class InteriorSystem {
     let bud = -1,
       budS = Infinity,
       freeNear = false;
+    const inSauna = inSaunaRoom(e.lay, it.x, it.z);
     e.lay.seats.forEach((st, i) => {
-      if (this.life.playerSeats.has(i)) return;
+      if (this.life.playerSeats.has(i) || inSaunaRoom(e.lay, st.x, st.z) !== inSauna) return;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       if (this.life.seatsTaken.has(i)) {
@@ -820,6 +821,7 @@ export class InteriorSystem {
     if (t.kind === "seat") {
       const st = e.lay.seats[t.i];
       if (!st || this.life.playerSeats.has(t.i) || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null;
+      if (inSaunaRoom(e.lay, st.x, st.z) !== inSaunaRoom(e.lay, it.x, it.z)) return null;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       return d > r ? null : (d / r) * 0.5 * (st.pull ?? 1) * fac(st.x, st.z);

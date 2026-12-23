@@ -334,12 +334,11 @@ const shoot = (p, kind, dmg = 6) => {
   room.run(4);
   talk(fourth);
   room.run(1);
-  check(!s.moose && fourth.toasts.some((t) => /had their moose today/.test(t)), "and whoever joins when it is down is told so");
+  check(!s.moose && fourth.toasts.some((t) => /Only hares left today/.test(t)), "and whoever joins when it is down is told so");
   lead.npcs.forest.onEvent("huntMoose", X + 60, Z);
   room.run(0.5);
   check(
-    [friend, third].every((p) => p.toasts.some((t) => /The dog has a moose moving! A bull/.test(t))) &&
-      lead.toasts.some((t) => /no moose permit, so leave/.test(t)),
+    [friend, third].every((p) => p.toasts.some((t) => /A bull is coming across/.test(t))) && lead.toasts.some((t) => /no moose permit: leave/.test(t)),
     "everybody hears that the dog has a moose, and who may not shoot it",
   );
 }
@@ -348,7 +347,10 @@ const shoot = (p, kind, dmg = 6) => {
   const { room, friend } = together({}, { card: false, permit: false });
   talk(friend);
   room.run(1);
-  check(!friend.hunt.party.in && friend.toasts.some((t) => /you need a hunting licence/.test(t)), "without a hunting card there is no joining");
+  check(
+    !friend.hunt.party.in && friend.toasts.some((t) => /You need a metsästyskortti \(hunting licence\)/.test(t)),
+    "without a hunting card there is no joining",
+  );
 }
 
 {
@@ -381,7 +383,7 @@ const shoot = (p, kind, dmg = 6) => {
   room.run(1);
   lead.npcs.forest.joinHunt(X, Z, false);
   room.run(1);
-  check(!friend.hunt.party.in && friend.toasts.some((t) => /no longer walking with the hunters/.test(t)), "the leader leaving ends the party");
+  check(!friend.hunt.party.in && friend.toasts.some((t) => /has left the hunt/.test(t)), "the leader leaving ends the party");
 }
 
 {
@@ -759,7 +761,7 @@ const joined = (opts, friendOpts) => {
   const { room, lead, friend } = joined();
   lead.old = true;
   room.run(75);
-  check(!friend.hunt.party.in && friend.toasts.some((t) => /no longer walking/.test(t)), "a leader who is there but never answers ends it");
+  check(!friend.hunt.party.in && friend.toasts.some((t) => /has left the hunt/.test(t)), "a leader who is there but never answers ends it");
 }
 
 {

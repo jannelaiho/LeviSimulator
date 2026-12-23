@@ -208,7 +208,6 @@ export class NpcSocial {
     this.menuFor = b;
     this.d.choice.open({
       title: cap(ROLE_LABEL[role]),
-      line: `The ${ROLE_LABEL[role]} looks at you, waiting.`,
       choices: entries,
       onPick: (e) => this.pick(e.id),
     });

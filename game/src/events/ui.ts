@@ -128,7 +128,7 @@ export class EventsUi {
       .join("");
     const html = keyText(
       onTouch(
-        `<h3>Today in Levi · ${weekdayName(wday)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`,
+        `<h3>Today in Levi · ${weekdayName(wday)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div>`,
       ),
     );
     if (html !== this.html) {

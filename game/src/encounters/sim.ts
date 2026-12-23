@@ -11,35 +11,32 @@ export const TIPSY = 45;
 
 const PHOTO = [
   '"Perfect! You got the whole fell in. And most of us."',
-  "\"Oh, that's lovely. Kiitos! We'll send it to the whole family chat.\"",
-  "\"Wonderful. Did you… did you take a video by accident? It's fine. It's art.\"",
+  "\"Oh, that's lovely. We'll send it to the whole family chat.\"",
+  "\"Did you… take a video by accident? It's fine. It's art.\"",
 ];
-const PHOTO_TIPSY = ['"That\'s… mostly sky. And your thumb. Kiitos anyway."', '"You cut off everyone\'s head. But the reindeer sign looks great."'];
-const DIRECTIONS = ['"That way? Kiitos! You\'re a lifesaver."', '"Ah, past the shop and left. Thank you so much!"'];
-const DIRECTIONS_TIP = ['"Thank you! Here, two euros. For the karma."', '"Kiitos! Have a coin, buy yourself a coffee."'];
-const DIRECTIONS_TIPSY = [
-  '"That way. Into the forest. Are you sure?" You are very sure. They leave, less sure.',
-  '"Up the fell? It\'s a bar, not a lift." They go the way you pointed anyway.',
-];
-const COIN_WIN = ['"Kruuna! Ugh. Fine, here\'s your fiver."', '"Klaava again?! You\'re a witch. Take it."'];
-const COIN_LOSE = ['"Kruuna! Your fiver, my friend. Lapland giveth, Lapland taketh."', '"Ha! Klaava. Pay up." You pay up.'];
-const COIN_BROKE = ['"No fiver? Then no bet. I respect that. Principles and no money."', '"Broke? Same. We\'re both broke."'];
+const PHOTO_TIPSY = ['"That\'s… mostly sky. And your thumb."', '"You cut off everyone\'s head. Nice reindeer sign."'];
+const DIRECTIONS = ['"That way? Kiitos! You\'re a lifesaver."', '"Past the shop and left. Thank you!"'];
+const DIRECTIONS_TIP = ['"Here, two euros. For the karma."', '"Kiitos! Buy yourself a coffee."'];
+const DIRECTIONS_TIPSY = ['"Into the forest. Are you sure?" You are very sure.', '"Up the fell? It\'s a bar, not a lift."'];
+const COIN_WIN = ['"Kruuna! Ugh. Fine, here\'s your fiver."', '"Klaava again?! Take it."'];
+const COIN_LOSE = ['"Kruuna! Lapland giveth, Lapland taketh."', '"Ha! Klaava. Pay up." You pay up.'];
+const COIN_BROKE = ['"No fiver? Then no bet."', '"Broke? Same. We\'re both broke."'];
 const FLASK = [
-  "Salmiakki kossu. It tastes like a liquorice tyre on fire. It's wonderful.",
+  "Salmiakki kossu. It tastes like a liquorice tyre on fire.",
   '"Good, eh? My uncle makes it." You can feel your eyebrows.',
-  '"That\'s the Lapland handshake." It warms you from the inside out. Mostly inside.',
+  '"That\'s the Lapland handshake."',
 ];
 const SURVEY = [
-  '"From one to ten, how is your stay?" You say nine. "And the missing point?" You point at the wind.',
-  '"How did you hear about Levi?" You say a reindeer told you. They write it down.',
-  '"Would you recommend Lapland to a friend?" You say yes, but not the frozen part. "There is only the frozen part."',
+  '"From one to ten?" You say nine and point at the wind.',
+  '"How did you hear about Levi?" You say a reindeer told you.',
+  '"Would you recommend Lapland?" Yes, but not the frozen part.',
 ];
 const NO: Record<EncounterKind, string[]> = {
   photo: ['"Oh. No worries, we\'ll ask the reindeer."', '"Ok! Selfie stick it is."'],
-  directions: ["\"No problem, I'll ask the map app. The map app also doesn't know.\"", '"Ok, thanks anyway."'],
+  directions: ["\"I'll ask the map app. The map app also doesn't know.\"", '"Ok, thanks anyway."'],
   coin: ['"Coward. Respect, though."', '"Smart. I cheat."'],
-  flask: ['"More for me." A long sip. Then another.', '"Suit yourself. It was going to be a beautiful friendship."'],
-  survey: ['"Of course. Have a lovely day!" They go and ask a reindeer.', '"No problem!" They tick "unfriendly" anyway.'],
+  flask: ['"More for me."', '"It was going to be a beautiful friendship."'],
+  survey: ['"Of course. Have a lovely day!"', 'They tick "unfriendly".'],
 };
 
 export function encountersOf(s: SimState): EncounterState {

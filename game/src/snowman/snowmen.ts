@@ -236,7 +236,7 @@ export class Snowmen {
     if (!c) {
       const [x, z] = this.front(s, 0.95);
       if (!this.spotFree(x, z, 0.5, null)) {
-        toast(s, "No room for a snowman right here.", "info");
+        toast(s, "No room for a snowman.", "info");
         return;
       }
       if (this.cur && this.cur.stage === 0) this.drop(this.cur, false);
@@ -313,7 +313,7 @@ export class Snowmen {
       this.rolling = false;
       audio.play("thump", { x: c.x, y: c.y + 1, z: c.z }, { gain: 0.5, pitch: 0.7 });
       if (c.stage >= 3) this.finish(s, c);
-      else toast(s, c.stage === 1 ? "The base is done. Hold E again: the middle." : "Middle on. Hold E once more: the head.", "info");
+      else toast(s, c.stage === 1 ? "Hold E again: the middle." : "Hold E once more: the head.", "info");
       this.announce(c);
     }
   }
@@ -336,10 +336,10 @@ export class Snowmen {
     toast(
       s,
       lop
-        ? "Your snowman leans like it has had a few too. Close enough."
+        ? "Your snowman leans like it has had a few too."
         : c.decor & 1
-          ? "A snowman, with your carrot for a nose. He looks like he has seen things."
-          : "A snowman. Stick nose, stone eyes. He looks like he has seen things.",
+          ? "Your carrot for a nose. He looks like he has seen things."
+          : "Stick nose, stone eyes. He looks like he has seen things.",
       "good",
     );
     this.capMine();

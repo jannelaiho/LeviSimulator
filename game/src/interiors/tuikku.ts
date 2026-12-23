@@ -17,14 +17,14 @@ export const isTuikku = (venueId: string): boolean => venueHasTag(venueId, "tuik
 
 const it = (id: ItemId, label: string): MenuEntry => ({ kind: "item", id, label, price: ITEMS[id].price });
 const COUNTER_LINES = [
-  "Tray, cutlery, a doughnut still warm from the fryer. The queue moves at exactly ski-boot speed.",
-  '"Soup\'s on, burgers in five, munkki fresh out." Behind you, the whole of western Lapland in the window.',
-  'The cashier nods at the window: "Pallas is out today. You picked a good day."',
+  "The queue moves at exactly ski-boot speed.",
+  '"Soup\'s on, burgers in five, munkki fresh out."',
+  'The cashier nods at the window: "Pallas is out today."',
 ];
 const BAR_LINES = [
-  'The bartender over the après-ski bass: "Glögi, hot chocolate or the coffee with the green stuff in it?"',
+  '"Glögi, hot chocolate or the coffee with the green stuff in it?"',
   '"Après-ski starts when the sun goes behind the fell. In December that\'s 13:00. Ish."',
-  "Someone in ski boots is standing on a bench conducting the DJ. The bartender doesn't even look up.",
+  "Someone in ski boots is on a bench, conducting the DJ.",
 ];
 export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number, hour?: number): { sub: string; items: MenuEntry[]; line: string } {
   if (kind === "counter") {
@@ -33,10 +33,10 @@ export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number,
       sub: "self-service line",
       items: [
         ...(soup ? [soupEntry()] : []),
-        it("munkki", "Fresh munkki (sugar doughnut), still warm"),
+        it("munkki", "Fresh munkki (sugar doughnut)"),
         it("coffee", "Coffee & a cinnamon bun"),
         it("kaakao", "Hot chocolate with whipped cream"),
-        { ...it("lohikeitto", "Soup lunch: today salmon soup & rye bread"), short: "Salmon soup" },
+        { ...it("lohikeitto", "Salmon soup & rye bread"), short: "Salmon soup" },
         it("burger", "Fell-top burger & fries"),
         it("poropizza", "Pizza (reindeer & chanterelle)"),
         it("makkaraperunat", "Loaded fries with sausage"),
@@ -54,13 +54,13 @@ export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number,
       it("lonkero", "Long drink (lonkero)"),
       it("cider", "Cider"),
       it("teraglogi", "Hot spiked glögi"),
-      it("minttu", "Après-ski coffee kicker (Mynttu shot)"),
+      it("minttu", "Coffee kicker (Mynttu shot)"),
       it("kossu", "Shot of Finnish vodka"),
       it("jager", "Jägerhirvi shot"),
       it("kuohari", "Sparkling wine"),
       it("kaakao", "Hot chocolate"),
       it("water", ITEMS.water.name),
-      { kind: "action", id: "kippis", label: "Round for the whole terrace! (€40)", short: "Round for the terrace", price: 40 },
+      { kind: "action", id: "kippis", label: "Round for the whole terrace", short: "Round for the terrace", price: 40 },
     ],
     line: BAR_LINES[pick(BAR_LINES.length)],
   };
@@ -304,19 +304,12 @@ function fellBuffet(c: TuikkuLayoutCtx): void {
 
 function tuikkuFinish(c: TuikkuLayoutCtx): InteriorLayout {
   const { l, inp, seed, D, doorX } = c;
-  return l.build(
-    "restaurant",
-    inp.id,
-    inp.name,
-    "Warm air, steamed-up goggles and a wall of glass: the fells of western Lapland to the horizon, Pallas far off on the right. Someone at the window is on their third munkki.",
-    seed,
-    {
-      hemi: { sky: "#ffdcb0", ground: "#3a2818", i: 0.85 },
-      background: "#0b1224",
-      spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
-      music: "schlager",
-    },
-  );
+  return l.build("restaurant", inp.id, inp.name, "Fells to the horizon, Pallas far off on the right. Someone is on their third munkki.", seed, {
+    hemi: { sky: "#ffdcb0", ground: "#3a2818", i: 0.85 },
+    background: "#0b1224",
+    spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
+    music: "schlager",
+  });
 }
 
 type PropFn = (c: Ctx, p: Prop) => void;

@@ -162,23 +162,13 @@ export function dayPlan(day: number, P: Places): Happening[] {
     "🛷",
     "Reindeer sled derby",
     `on the ice of ${P.derby.name}`,
-    "drive a reindeer yourself! Sign up at the herders' tent (E), a new heat every couple of minutes",
+    "sign up at the herders' tent (E), a new heat every couple of minutes",
     P.derby.tent,
     10.5,
     12,
     45,
   );
-  add(
-    "snowfight",
-    "❄️",
-    "Lumisota: snowball fight",
-    "at the village square",
-    "Red vs Blue, forts and flags; walk up and join (E), locals fill the teams",
-    P.snowfight,
-    12.5,
-    17,
-    30,
-  );
+  add("snowfight", "❄️", "Lumisota: snowball fight", "at the village square", "Red vs Blue, forts and flags; join in (E)", P.snowfight, 12.5, 17, 30);
   {
     const xm = season().xmas;
     if (xm > 0) add("santa", "🎅", "Joulupukki visits", "at the village square", "kids queue, adults get judged", P.santa, 12, 13.5, 40);
@@ -186,7 +176,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
       add("santa", "🎅", "Joulupukki's evening round", "at the village square", "elves with gifts, the naughty list is out", P.santa, 17, 18.25, 40);
     if (xm >= 1) add("santa", "🎅", "Joulupukki's late round", "at the village square", "one more lap before the sleigh goes home", P.santa, 20, 21, 30);
   }
-  add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (E), €150 and a reindeer for the winner", P.slalom.office, 13, 15, 45);
+  add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (E), win €150 and a reindeer", P.slalom.office, 13, 15, 45);
   if (r(day, "reindeer") < 0.75 || day === 1)
     add("reindeer", "🦌", "Reindeer race", "at the reindeer field", "bets at the stand (E) until 14:20", P.field.stand, 14, 15, 45);
   if (P.sauna && (day === 2 || r(day, "sauna") < 0.5))
@@ -195,11 +185,10 @@ export function dayPlan(day: number, P: Places): Happening[] {
   if (P.foam) add("foam", "🫧", "Foam party & ski-boot disco", `at ${P.foam.name}`, "foam cannons at the door, boots on", doorFront(P.foam, 5), 16, 17.5, 40);
   const torch = onceDark(sun, 18, TORCH_DARK_DEG, 23);
   add("torch", "🔥", "Torchlight descent", `on the ${P.torch.name}`, "free glögi at the bottom!", P.torch.base, torch, torch + 2, 50);
-  if (P.karaoke)
-    add("karaoke", "🎤", "Après-ski karaoke night", `at ${P.karaoke.name}`, "sign up on stage (E), the crowd is the jury", P.karaoke.door, 19, 22.5, 40);
+  if (P.karaoke) add("karaoke", "🎤", "Après-ski karaoke night", `at ${P.karaoke.name}`, "sign up on stage (E)", P.karaoke.door, 19, 22.5, 40);
   if (P.arena) add("live", "🎸", `Live tonight at ${P.arena.name}`, `at ${P.arena.name}`, "doors 21:00, queue starts early", doorFront(P.arena, 4), 21, 26, 60);
   if (wd === 4 || wd === 5 || r(day, "polttarit") < 0.35)
-    add("polttarit", "👰", "Polttarit on the loose", "around the village bars", "a bachelor party in costumes; they have dares (E)", P.barRoute[0], 20, 25, 30);
+    add("polttarit", "👰", "Polttarit on the loose", "around the village bars", "a bachelor party with dares (E)", P.barRoute[0], 20, 25, 30);
   const rockets = onceDark(sun, 22, FIREWORKS_DARK_DEG, 24);
   if (day === 1 || wd === 4 || wd === 5)
     add(

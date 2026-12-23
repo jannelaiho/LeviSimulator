@@ -14,7 +14,7 @@ export const JOB_BOARDS: readonly JobBoard[] = [
     what: "pizzas",
     icon: "🍕",
     sign: "PIZZA DRIVERS WANTED",
-    pickup: "Three boxes, still steaming. The cook taps the clock on the wall.",
+    pickup: "Three boxes, still steaming.",
   },
   {
     venue: taggedVenueId("job:groceries"),

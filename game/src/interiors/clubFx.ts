@@ -25,24 +25,21 @@ export interface ClubFxHooks {
 }
 
 const DANCEOFF_WIN = [
-  "DANCE-OFF: you do the running man, the worm and something with your elbows nobody can name. The ring goes wild. You win!",
-  "DANCE-OFF: your opponent pulls the splits. You answer with the Finnish tango in ski socks. The judges (drunk students) give it to you.",
-  "DANCE-OFF: one perfect moonwalk on a sticky floor. Physically impossible. You did it. Champion!",
+  "You do something with your elbows nobody can name. The ring goes wild. You win!",
+  "Your opponent does the splits. You answer with a Finnish tango in ski socks. You win!",
+  "One perfect moonwalk on a sticky floor. Physically impossible. Champion!",
 ];
 const DANCEOFF_LOSE = [
-  "DANCE-OFF: a girl in yellow overalls dances you off the floor with a broom. You bow. Respect.",
-  "DANCE-OFF: you go for the worm. The floor wins. The crowd chants your name anyway.",
-  "DANCE-OFF: a 60-year-old in a 1994 tracksuit destroys you. He's done this every Friday since 1994.",
+  "A girl in yellow overalls dances you off the floor with a broom.",
+  "You go for the worm. The floor wins.",
+  "A 60-year-old in a tracksuit destroys you. He's done this every Friday since 1994.",
 ];
 const PHOTO = [
   ["Four flashes. Four faces: confident, confused, cross-eyed, gone.", "photo booth vibes #hulluporsas #1994forever"],
-  ["Someone in pink overalls photobombs every frame. You are friends now.", "new bestie?? #haalaribombed"],
-  ["The booth prints your strip. In all four you're mid-blink. Art.", "eyes closed, heart open #disco"],
+  ["Someone in pink overalls photobombs every frame.", "new bestie?? #haalaribombed"],
+  ["In all four you're mid-blink. Art.", "eyes closed, heart open #disco"],
 ];
-const BASSBIN = [
-  "You hug the bass bin. Your ribs become a subwoofer. A man in black nods: you are one of them now.",
-  "You lean on the bass bin. Your fillings hum along. Your soul gets a deep-tissue massage.",
-];
+const BASSBIN = ["Your ribs become a subwoofer. A man in black nods.", "Your fillings hum along."];
 
 export class ClubFx {
   private lastSongDay = -1;
@@ -64,7 +61,7 @@ export class ClubFx {
         H.startAnim("dance", 6);
         H.push({ type: "act", action: "dance" });
         audio.play("cheer", null, { gain: 0.6 });
-        H.toast("DANCE-OFF! The ring clears. A challenger steps up. The DJ drops the beat...", "info");
+        H.toast("DANCE-OFF! A challenger steps up.", "info");
         this.dancing = 6;
         const intox = s.stats.intox;
         const win = Math.random() < (intox > 25 && intox < 75 ? 0.65 : 0.35);
@@ -91,7 +88,7 @@ export class ClubFx {
         flash();
         const [line, cap] = PHOTO[Math.floor(Math.random() * PHOTO.length)];
         const likes = 12 + Math.floor(Math.random() * 180);
-        window.setTimeout(() => H.toast(`${line} Frostagram: "${cap}" (${likes} likes, one is your mum)`, "good"), 2200);
+        window.setTimeout(() => H.toast(`${line} "${cap}" (${likes} likes, one is your mum)`, "good"), 2200);
         return true;
       }
       case "roundbell": {
@@ -109,10 +106,7 @@ export class ClubFx {
         if (!pours) return true;
         audio.play("glass", null, { gain: 0.6 });
         audio.play("gulp", null, { gain: 0.7, delay: 0.7 });
-        H.toast(
-          "The ice bartender pours kossu into the top of the luge. It slides down the ice, round a curve, into your mouth. Your teeth file a complaint.",
-          "info",
-        );
+        H.toast("The kossu slides down the ice into your mouth. Your teeth file a complaint.", "info");
         return true;
       }
       case "bassbin":
@@ -123,7 +117,7 @@ export class ClubFx {
       case "bottle": {
         const g = lay.points.find((q) => q.kind === "lift");
         if (s.stats.money < 120) {
-          H.toast('The VIP bouncer looks at your wallet. Then at you. "Bottle service is €120. The dance floor is free."', "bad");
+          H.toast('"Bottle service is €120. The dance floor is free."', "bad");
           return true;
         }
         if (s.stats.intox > 70) {
@@ -140,10 +134,7 @@ export class ClubFx {
             z = plat ? (plat.z0 + plat.z1) / 2 + 0.8 : g.z - 2;
           window.setTimeout(() => H.push({ type: "interiorWarp", x, z, yaw: -Math.PI / 2 }), 400);
         }
-        H.toast(
-          "The rope opens. A waitress marches a magnum with sparklers up to the VIP gallery. Everyone looks. You are a VIP now (Very Indebted Person).",
-          "good",
-        );
+        H.toast("The rope opens. You are a VIP now (Very Indebted Person).", "good");
         return true;
       }
     }

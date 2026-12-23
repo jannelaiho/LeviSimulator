@@ -228,7 +228,7 @@ async function shootPages(root, side, chosen) {
     try {
       const { answer, errors } = await withDevPage(page, use);
       if (errors.length) throw new Error(errors[0]);
-      for (const row of taken) writeFileSync(file(row), answer[row]);
+      for (const row of taken) if (answer[row]) writeFileSync(file(row), answer[row]);
     } catch (e) {
       for (const row of taken) (failed[style] ??= {})[row] = e.message;
     }
@@ -237,9 +237,14 @@ async function shootPages(root, side, chosen) {
   for (const style of chosen) {
     if (pageRows.includes(ANIMALS)) await take(style, `gallery.html?${GALLERY}`, [ANIMALS], async (p) => ({ [ANIMALS]: await p.screenshot() }));
     if (rooms.length)
-      await take(style, "rooms.html?", rooms, async (p) => {
+      await take(style, "rooms.html?", rooms, async (p, errors) => {
         const shots = {};
-        for (const row of rooms) shots[row] = Buffer.from((await p.evaluate(drawRoom, `${ROOMS[row]}&gfx=high`)).split(",")[1], "base64");
+        for (const row of rooms) {
+          const png = await p.evaluate(drawRoom, `${ROOMS[row]}&gfx=high`).catch((e) => void errors.push(e.message));
+          const [why] = errors.splice(0);
+          if (why) (failed[style] ??= {})[row] = why;
+          else shots[row] = Buffer.from(png.split(",")[1], "base64");
+        }
         return shots;
       });
   }

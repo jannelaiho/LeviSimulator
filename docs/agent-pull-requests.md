@@ -26,7 +26,7 @@ would meet in normal play; the rest may become issues, so that the rounds end.
 
 A change to how the world, its people or its things are drawn is pictured before the review, however small it seems:
 `node tests/e2e/look-pairs.mjs /tmp/pairs` from `game/`, about four minutes. It puts eight fixed places on high graphics, one on low and a row of animals in Painted and Comic
-strip side by side, before and after. Look at every row of both sheets, fix what changed without meaning to, and embed
+strip side by side, before and after; a change to rooms adds four of them from close by (40 seconds more). Look at every row of both sheets, fix what changed without meaning to, and embed
 both sheets under **Screenshots** (`tools/pr-assets.sh`). `tools/open-pr.sh` reminds you when the changed lines touch
 materials, colours, shaders, `art/` or `render/`; it cannot see a changed shape or place, so run it for those unasked.
 If the reminder is wrong, as for a pure speed change that draws nothing else, write why there are no sheets. After a review

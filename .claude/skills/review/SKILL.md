@@ -68,6 +68,8 @@ prints the delta command. Pass `--previous-reviewed-sha <sha>` when a specific r
    - ids in world data are appended, never renumbered;
    - nothing unfinished is reachable with its flag off, and no other feature's flag is flipped;
    - parody names only, CC0 assets only with their source stated, no secrets, no new costs, no stored voice;
+   - `game/public/privacy.html` is still true, sentence by sentence, when the diff touches what the Worker stores, `game/src/telemetry`,
+     `game/src/voice` or the list in `game/tests/privacystore-unit.mjs`;
    - no new HUD panels, toasts or Help rows, and a touch route exists for anything reachable by key.
 3. **Tests.** Does a test cover the new behaviour? Were tests weakened, deleted or given retries and sleeps
    to pass? Do the tests the summary lists exist, and would they fail without the change?

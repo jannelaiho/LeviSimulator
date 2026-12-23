@@ -1,4 +1,4 @@
-import { type IUniform, MathUtils, Matrix4, Vector2 } from "three";
+import { MathUtils, Matrix4, Vector2 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle, ArtWorld } from "../hooks";
 import { drawAnimal } from "./animals";
 import { BRUSH_FS, SHOW_FS, UNLINED, fogReach } from "./brush";
@@ -12,7 +12,7 @@ import { LowBrush, lowLine, patchLowShadows } from "./low";
 import { paintedMap } from "./map";
 import { drawnPeople, drawnPeopleVertex } from "./people";
 import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
-import { PAINTED_SKY_MAIN, paintSky } from "./sky";
+import { lights, lightsFromEvent, moveLights, PAINTED_SKY_MAIN, paintSky } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F, paintedGround } from "./snow";
 import { paintedScenery, sceneryDay } from "./scenery";
 import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
@@ -33,12 +33,12 @@ const eye = {
   uRoom: { value: 0 },
   uFog: { value: new Vector2(1e6, 2e6) },
 };
-let skyUniforms: Record<string, IUniform> | null = null;
 let stormVeil = { opacity: 0 };
 let world: ArtWorld | null = null;
 
 function onFrame(f: ArtFrame): void {
   f.lightSteps.fill(0);
+  moveLights(f.dt, f.outdoor);
   if (world && f.outdoor) weatherOverGround(f.camera, world);
   uLampNight.value = f.outdoor ? f.night : 0;
   if (!f.picture) return;
@@ -81,20 +81,17 @@ export default {
       if (at < 0) throw new Error("painted: the sky has no main");
       m.fragmentShader = m.fragmentShader.slice(0, at) + PAINTED_SKY_MAIN;
       m.uniforms.uDay = { value: 0 };
-      m.uniforms.uAur = { value: 0 };
-      m.uniforms.uAurEvent = { value: 0 };
+      Object.assign(m.uniforms, lights.uniforms);
       m.uniforms.uLid = { value: 0 };
       m.uniforms.uDrive = { value: 0 };
       m.uniforms.uSunUp = { value: 0 };
-      skyUniforms = m.uniforms;
     },
     aurora(m) {
       m.visible = false;
-      if (skyUniforms) skyUniforms.uAur = m.uniforms.uStrength;
     },
     eventAurora(m) {
       m.visible = false;
-      if (skyUniforms) skyUniforms.uAurEvent = m.uniforms.uAmt;
+      lightsFromEvent(m.uniforms.uAmt);
     },
     ...weather,
     signHalo(m) {

@@ -10,6 +10,9 @@ export { distToWalkway, walkways, walkwayLines, WALKWAY_HALF_W } from "./src/wor
 export { treesShown } from "./src/season/mount.ts";
 export { marketLoop } from "./src/season/marketLoop.ts";
 export { marketSolids } from "./src/season/marketSolids.ts";
+export { Rng } from "./src/npc/rng.ts";
+export { watcherPlaces } from "./src/events/watchers.ts";
+export { MARKET_SOLIDS } from "./src/season/marketSolids.ts";
 export { elfStep, ELF_MPS } from "./src/season/elfWalk.ts";
 export { Path } from "./src/events/path.ts";
 export { setThinSolids } from "./src/world/thinSolids.ts";
@@ -163,7 +166,7 @@ ok(closest > 5, `no elf walks through another (${closest.toFixed(1)} m)`);
 
 const putUp = (withStalls, withTrees) => {
   const solids = M.marketSolids(stand, withStalls ? stalls : [], withTrees ? trees : [], (x, z) => world.heightAt(x, z));
-  M.setThinSolids("season-market", solids.list, solids.heights);
+  M.setThinSolids(M.MARKET_SOLIDS, solids.list, solids.heights);
 };
 const stops = ([x, z], up = 0) => M.collideDyn({ x, z }, 0.3, world.heightAt(x, z) + up);
 putUp(true, true);
@@ -174,6 +177,40 @@ ok(
 ok(![stand, ...stalls, ...trees].some((p) => stops(p, 6)), "nothing stops what flies over them");
 const front = ([x, z, yaw]) => [x + Math.sin(yaw) * 1.6, z + Math.cos(yaw) * 1.6];
 ok(![stand, ...stalls].some((p) => stops(front(p))), "there is room to stand in front of every counter");
+
+const WATCHERS = 16;
+const ring = (crowd) => {
+  const out = [];
+  M.watcherPlaces(crowd, WATCHERS, ...places.square, 9, world.placement.obstacleNear, out);
+  return out;
+};
+const watchers = (night) => {
+  const r = new M.Rng(night + 1);
+  return ring(Array.from({ length: WATCHERS }, () => ({ seed: r.next() * 100 }))).map((p) => [p.x, p.z]);
+};
+const nights = Array.from({ length: 200 }, (_, n) => n);
+const withMarket = nights.map(watchers);
+ok(!withMarket.flat().some((p) => stops(p)), "no fireworks watcher stands in a stall, a tree or the fireworks hut");
+M.setThinSolids(M.MARKET_SOLIDS, []);
+const bare = nights.map(watchers);
+const alone = ring(new Array(WATCHERS).fill({ seed: 42.5 }))[3];
+ok(alone.ang === (3 / WATCHERS) * Math.PI * 2 + 42.5, "with nothing up a watcher keeps their own place on the ring");
+putUp(true, true);
+const inTheWay = bare.flat().filter((p) => stops(p)).length;
+const moved = bare.flat().filter((p, i) => far(p, withMarket.flat()[i]) > 0.01);
+ok(inTheWay > 100, `without the market some would stand there (${inTheWay} of ${bare.flat().length})`);
+ok(
+  moved.every((p) => [stand, ...stalls, ...trees].some((s) => far(p, s) < 2.6)),
+  `only those in the way move along the ring (${moved.length})`,
+);
+ok(
+  withMarket.flat().every((p, i) => far(p, bare.flat()[i]) < 0.01 || !q.collide(new M.WorldVector3(p[0], 0, p[1]), 0.38)),
+  "none of them moves into a bench, a fire or the ice bar",
+);
+ok(
+  withMarket.every((night, n) => night.every((p, i) => far(p, bare[n][i]) < 0.01 || night.every((o, j) => i === j || far(p, o) > 0.75))),
+  "none of them moves into another watcher",
+);
 putUp(false, false);
 ok(stops(stand) && ![...stalls, ...trees].some((p) => stops(p)), "stalls and trees that are put away stop nobody");
 

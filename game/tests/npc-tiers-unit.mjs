@@ -11,7 +11,7 @@ const gameDir = fileURLToPath(new URL("../", import.meta.url));
 try {
   await build({
     stdin: {
-      contents: `export { lodFor, tierDt, STEP_NEAR, STEP_FAR_AT } from "./src/npc/common.ts"; export { Frustum, Vector3 } from "three";`,
+      contents: `export { lodAhead, lodFor, tierDt, STEP_NEAR, STEP_FAR_AT } from "./src/npc/common.ts"; export { Frustum, Vector3 } from "three";`,
       resolveDir: gameDir,
       loader: "ts",
     },
@@ -21,7 +21,7 @@ try {
     outfile,
     write: true,
   });
-  const { lodFor, tierDt, STEP_NEAR, STEP_FAR_AT, Frustum, Vector3 } = await import(pathToFileURL(outfile));
+  const { lodAhead, lodFor, tierDt, STEP_NEAR, STEP_FAR_AT, Frustum, Vector3 } = await import(pathToFileURL(outfile));
   const dt = 1 / 60;
   const run = (dist, farDt, seconds) => {
     const b = { stepAcc: 0 };
@@ -49,6 +49,7 @@ try {
   const seen = { cam: new Vector3(), frustum };
   assert.equal(lodFor(seen, 5, 0, 5), 0, "somebody close by is posed in full");
   assert.equal(lodFor({ ...seen, outOfView: true }, 5, 0, 5), -1, "nobody outside is posed while the player is in a room");
+  assert.equal(lodAhead({ ...seen, outOfView: true }, 5, 0, 5, 380), 0, "an animal ahead keeps its mark on the map while the player is in a room");
   console.log("ALL OK");
 } finally {
   rmSync(dir, { recursive: true, force: true });

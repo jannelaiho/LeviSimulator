@@ -1,5 +1,5 @@
 import type { Bank } from "./bank";
-import { type Engine, setPos, Smooth, clamp01 } from "./engine";
+import { type Engine, setPos, Smooth, Valve, clamp01 } from "./engine";
 import { hashStr, makeSong, SongPlayer, type Song } from "./songs";
 import { CONGA_BPS, congaClock } from "../player/emotes";
 
@@ -19,6 +19,7 @@ interface CSlot {
   song: Song | null;
   g: Smooth;
   gain: GainNode;
+  valve: Valve;
   lp: Smooth;
   pan: PannerNode;
   idle: number;
@@ -59,7 +60,7 @@ export class CongaMusic {
     for (let i = 0; i < SLOTS; i++) {
       const pan = e.panner(0, 0, 0, 8, 1.1, 2000);
       pan.connect(e.music);
-      const gain = e.gain(0, pan);
+      const gain = e.gain(0);
       const lp = e.filter("lowpass", 7000, 0.7, gain);
       const hp = e.filter("highpass", 110, 0.7, lp);
       const player = new SongPlayer(c, bank);
@@ -71,6 +72,7 @@ export class CongaMusic {
         song: null,
         g: new Smooth(c, gain.gain, 0.4),
         gain,
+        valve: new Valve(gain, pan, 1),
         lp: new Smooth(c, lp.frequency, 0.3),
         pan,
         idle: 0,
@@ -156,6 +158,7 @@ export class CongaMusic {
 
     const heard = this.heardNow();
     for (const s of this.slots) {
+      s.valve.flow(!!s.id);
       if (!s.id) continue;
       const l = s.line;
       if (l) {

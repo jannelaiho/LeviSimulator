@@ -3,6 +3,7 @@ import { keyText, withKeyLayout } from "../ui/keyLayout";
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
 import { carTraits } from "../sim/snowCar";
+import { setHTML, setText } from "../ui/setHtml";
 import { interestStars } from "../ui/policeInterest";
 
 const CSS = `
@@ -262,11 +263,11 @@ export class DriveHud {
       if (s.stats.intox > 15 && VEHICLE_SPECS[v.kind].licence) tags.push("Rattijuoppo!");
       key = `${kmh}|${gear}|${v.name}|${Math.round(Math.min(100, v.damage))}|${tags.join(",")}`;
       if (key !== this.last) {
-        this.speed.innerHTML = `<span class="drv-gear">${gear}</span>${kmh}<small>km/h</small>`;
+        setHTML(this.speed, `<span class="drv-gear">${gear}</span>${kmh}<small>km/h</small>`);
         const tr = carTraits(v);
-        this.name.textContent = tr ? `${v.name} · ${tr.tag}` : v.name;
+        setText(this.name, tr ? `${v.name} · ${tr.tag}` : v.name);
         this.dmg.style.width = `${Math.min(100, v.damage)}%`;
-        this.tag.textContent = tags.join(" · ");
+        setText(this.tag, tags.join(" · "));
         this.look(kmh === 0 && !tags.length, gear !== "R", v.damage < 1);
       }
       this.panel.style.display = "block";
@@ -274,21 +275,21 @@ export class DriveHud {
       const kmh = this.kmh.value(Math.round(Math.abs(d.ride.speed) * 3.6), performance.now());
       key = `ride|${kmh}|${d.ride.nick}|${d.ride.kind}|${d.ride.seat}`;
       if (key !== this.last) {
-        this.speed.innerHTML = `${kmh}<small>km/h</small>`;
-        this.name.textContent = `Passenger · ${d.ride.nick} drives`;
+        setHTML(this.speed, `${kmh}<small>km/h</small>`);
+        setText(this.name, `Passenger · ${d.ride.nick} drives`);
         this.dmg.style.width = "0%";
         const behind = d.ride.kind === "snowmobile";
-        this.tag.textContent = behind ? "On the back" : d.ride.seat === 1 ? "Front seat" : "Back seat";
+        setText(this.tag, behind ? "On the back" : d.ride.seat === 1 ? "Front seat" : "Back seat");
         this.look(kmh === 0, true, true);
       }
       this.panel.style.display = "block";
     } else if (s.player.mode === "drive" && d.taxi?.phase === "riding") {
       key = "taxi";
       if (key !== this.last) {
-        this.speed.innerHTML = `Taxi`;
-        this.name.textContent = `→ ${d.taxi.dest.name}`;
+        setHTML(this.speed, `Taxi`);
+        setText(this.name, `→ ${d.taxi.dest.name}`);
         this.dmg.style.width = "0%";
-        this.tag.textContent = `€${d.taxi.fee}`;
+        setText(this.tag, `€${d.taxi.fee}`);
         this.look(false, true, true);
       }
       this.panel.style.display = "block";

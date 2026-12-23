@@ -6,6 +6,7 @@ import { frameLimit, liftGameLimits, NO_DISPLAY_LIMIT } from "./helpers/frameLim
 import { findLoneTree, holdCamera, readTree, TREE_KINDS } from "./helpers/loneTree.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
+import { isPerDraw, steadyTime } from "./helpers/steadyTime.mjs";
 import { enterSeeded, readSeed, SEED_STEP_MS, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
 import { doorFadeOver, enterVenue, leaveVenue } from "./helpers/venueStop.mjs";
 import {
@@ -30,21 +31,25 @@ import { checkScenes, readCrop, readPictures } from "./look-pictures.mjs";
 import { titlePictures } from "./look-title.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
-function selfTimes(profile, frames, top) {
+function selfTimes(profile, frames, top, calls) {
   const per = (profile.endTime - profile.startTime) / 1000 / profile.samples.length;
   const frameOf = new Map(profile.nodes.map((n) => [n.id, n.callFrame]));
+  const callerOf = new Map(profile.nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.callFrame.functionName])));
   const self = new Map();
   let busy = 0;
+  let perDraw = 0;
   for (const id of profile.samples) {
     const f = frameOf.get(id);
     if (/^\((idle|program|root|garbage collector)\)$/.test(f.functionName)) continue;
     const key = `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
     self.set(key, (self.get(key) ?? 0) + per);
     busy += per;
+    if (isPerDraw(f.functionName, callerOf.get(id))) perDraw += per;
   }
   const r = (v) => +(v / frames).toFixed(3);
   return {
     cpuMsPerFrame: r(busy),
+    ...steadyTime({ busyMs: busy / frames, perDrawMs: perDraw / frames, calls }),
     top: [...self]
       .sort((a, b) => b[1] - a[1])
       .slice(0, top)
@@ -183,6 +188,7 @@ if (!base || !outDir) {
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
     "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
   );
+  console.error("       --seed plays offline: no other players, and every answer of the server is a 502");
   process.exit(2);
 }
 if (!stops.length) stops.push(parseStop("square"));
@@ -254,6 +260,7 @@ const frames = (page, n) =>
     n,
   );
 
+const SEEDED_PROFILE_FPS = 30;
 const untilTrue = SEED === null ? until : untilSeeded;
 
 // Runs the real render path with the GL draw calls turned into no-ops, so the CPU time is the game's JS plus three's
@@ -283,11 +290,8 @@ async function profileFrames(page, ctx, stop, target) {
     },
     { ski: opt.ski },
   );
-  const resume = () => page.evaluate(() => void window.__seed?.run(Number.POSITIVE_INFINITY));
-  await resume();
-  if (opt.ski && !(await until(page, () => window.__levi.state.player.mode === "ski", null, 10000))) throw new Error("the skis never went on");
+  if (opt.ski && !(await untilTrue(page, () => window.__levi.state.player.mode === "ski", null, 10000))) throw new Error("the skis never went on");
   await frames(page, Number(opt.settle ?? 30));
-  await resume();
   if (opt.ski) await page.keyboard.down("KeyW");
   await cdp.send("Profiler.enable");
   await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
@@ -303,10 +307,12 @@ async function profileFrames(page, ctx, stop, target) {
   const from = { x: target.x, z: target.z };
   await page.evaluate(() => {
     window.__profileFrames = 0;
+    window.__profileCalls = 0;
     window.__profileCounting = true;
     const f = () => {
       if (!window.__profileCounting) return;
       window.__profileFrames++;
+      window.__profileCalls += window.__levi.renderer.info.render.calls;
       requestAnimationFrame(f);
     };
     requestAnimationFrame(f);
@@ -318,15 +324,19 @@ async function profileFrames(page, ctx, stop, target) {
         const p = L.state.player;
         if (reset && Math.hypot(p.x - from.x, p.z - from.z) > 250) L.commands.push({ type: "teleport", x: from.x, z: from.z, yaw: p.yaw });
         const r = L.renderer.info.render;
-        return { calls: r.calls, tris: r.triangles, frames: window.__profileFrames, speed: p.speed };
+        return { calls: r.calls, tris: r.triangles, frames: window.__profileFrames, drawn: window.__profileCalls, speed: p.speed };
       },
       { from, reset: opt.ski },
     );
   const seen = [];
-  while (Date.now() - t0 < seconds * 1000) {
+  let over = false;
+  // a seeded profile covers the same frames in every run, however fast the build
+  const seeded = SEED === null ? null : page.evaluate((n) => window.__seed.run(n), Math.ceil(seconds * SEEDED_PROFILE_FPS)).then(() => (over = true));
+  while (seeded ? !over : Date.now() - t0 < seconds * 1000) {
     await page.waitForTimeout(500);
     seen.push(await sample());
   }
+  await seeded;
   const { profile } = await cdp.send("Profiler.stop");
   const heapProfile = opt.heap ? (await cdp.send("HeapProfiler.stopSampling")).profile : null;
   const last = seen[seen.length - 1];
@@ -345,7 +355,7 @@ async function profileFrames(page, ctx, stop, target) {
     calls: q(seen.map((x) => x.calls)),
     triangles: q(seen.map((x) => x.tris)),
     ...(opt.ski ? { medianSpeed: +q(seen.map((x) => x.speed)).toFixed(1) } : {}),
-    ...selfTimes(profile, Math.max(1, framesDrawn), Number(opt.top)),
+    ...selfTimes(profile, Math.max(1, framesDrawn), Number(opt.top), last.drawn / Math.max(1, framesDrawn)),
     ...heap,
   };
 }

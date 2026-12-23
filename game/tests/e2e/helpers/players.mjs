@@ -92,7 +92,9 @@ if (versions.length) {
   });
   await mix.server(servers[0]);
 }
-const microphone = process.env.E2E_TURN ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] : [];
+const microphone = process.env.E2E_TURN
+  ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--auto-select-desktop-capture-source=Entire screen"]
+  : [];
 const LAUNCH = {
   chromium: () => ({ args: [...lib.GPU_ARGS, ...microphone] }),
   firefox: () => firefoxOptions({ calls: !!process.env.E2E_TURN }),
@@ -148,7 +150,8 @@ try {
   };
   for (let i = 0; i < count; i++) await join(looks[i], versions[i]);
   lib.check(players.length === count, `${count} players online`);
-  report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}`);
+  const hold = process.env.E2E_REAL_HOLD === "1" ? "30 s" : "6 s (30 s with E2E_REAL_HOLD=1)";
+  report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}; a dropped place is held ${hold}`);
   const runStep = stepRunner(report);
   const ran = new Map();
   let lastStep = Date.now();

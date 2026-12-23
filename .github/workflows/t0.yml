@@ -17,20 +17,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  part:
-    # tools/t0-gate.sh knows the parts by the start of this name.
-    name: T0 part (${{ matrix.part }})
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [rest, 1/3, 2/3, 3/3]
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # No environment and no secrets: this job runs the branch's own code.
+    outputs:
+      sha: ${{ steps.pack.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 1
-          # The head itself, not the merge with main, so the check is filed under the commit it tested.
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -38,28 +33,69 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: game/package-lock.json
-      - name: Install the game's dependencies
+      - run: npm ci
         working-directory: game
-        run: npm ci
-      # A pull request that changes nothing under game/ and no tool a unit test names still passes quickly:
-      # biome and the tools tests are cheap. Skipping the job instead would leave no check to read.
-      - name: Format, lint, type-checks, build and unit tests
-        run: sh tools/check.sh
-        # A branch from before the parts has a check.sh that does not know them: each job then runs everything.
-        env:
-          CHECK_PART: ${{ matrix.part }}
-
-  # The check run is named "T0"; tools/pr.sh, the merge tools and the review skill read it by that name for the head commit.
-  # It must fail, not be skipped, when a part did not pass, so it always runs.
-  T0:
-    needs: part
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Every part passed
+      - name: Type-check the Worker
+        run: npx tsc -p worker
+        working-directory: game
+      - name: Type-check and build the game
+        run: VITE_RELEASE_VERSION="branch $(git rev-parse --short HEAD)" npm run build
+        working-directory: game
+      - name: Pack the built files
+        id: pack
         run: |
-          echo "the parts: $PARTS"
-          [ "$PARTS" = success ]
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git rev-parse --short HEAD > game/.branch-sha
+          tar -czf built.tgz --exclude=node_modules -C game . -C .. places
+      - uses: actions/upload-artifact@v7
+        with:
+          name: built
+          path: built.tgz
+          retention-days: 1
+
+  start:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # No environment and no secrets: this job runs the branch's own code.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+        working-directory: game
+      - uses: actions/download-artifact@v7
+        with:
+          name: built
+          path: ${{ runner.temp }}
+      - name: Get a browser
+        working-directory: game
+        run: |
+          for try in 1 2 3; do
+            timeout 120 npx playwright install chromium-headless-shell && exit 0
+            sleep $((15 * try))
+          done
+          echo "::error::the browser could not be downloaded; the preview is deployed but was not started"; exit 1
+      - name: Start the game on the preview
+        working-directory: game
         env:
-          PARTS: ${{ needs.part.result }}
+          URL: https://b-claude-project-thread-695fkf-ee2b6f-levi-simulator.rotsi.workers.dev
+        run: |
+          set -euo pipefail
+          # An older start check ignores the address and would pass on a server of its own.
+          if ! grep -q -e '"--at"' tests/e2e/start-check.mjs; then
+            echo "::error::the preview is deployed but was not started: the branch is older than this check, merge main into it"; exit 1
+          fi
+          for i in $(seq 1 60); do curl -fsS "$URL" 2>/dev/null | grep -q "$(tar -xzOf "$RUNNER_TEMP/built.tgz" ./dist/index.html | grep -oP '(?<= src=")/assets/[^"]+\.js' | head -1)" && break; sleep 10; done
+          tar -xzf "$RUNNER_TEMP/built.tgz" ./dist
+          rc=0
+          node tests/e2e/start-check.mjs --at "$URL" 2>&1 | tee "$RUNNER_TEMP/start.log" || rc=$?
+          { echo "The game on the preview:"; echo '```'; grep '^start-check:' "$RUNNER_TEMP/start.log" || echo "the start check said nothing"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+

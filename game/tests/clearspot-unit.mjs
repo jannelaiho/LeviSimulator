@@ -144,6 +144,10 @@ for (const [vw, vh] of [
   ok(!seen.boxes.hits(label.x, label.y, 268, 23), "a label pushed off the small map does not land on the ammunition above it");
   seen.update(root);
   ok(asked === 1, "the page is not measured again at once");
+  const other = new PlateBoxes();
+  other.update({ getBoundingClientRect: () => ({ left: 0, top: 0 }) });
+  ok(asked === 1 && other.boxes.n === 3, "a second layer uses the same reading of the page");
+  ok(other.boxes.at[0] === 1088 && seen.boxes.at[0] === 1078, "each layer counts from its own corner");
 }
 if (failed) process.exit(1);
 console.log("ALL OK");

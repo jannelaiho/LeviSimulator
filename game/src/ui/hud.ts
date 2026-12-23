@@ -2,7 +2,7 @@ import { keyText, withKeyLayout } from "./keyLayout";
 import { clockString, type SimState, type Toast } from "../sim";
 import { interestBar } from "./policeInterest";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
-import { promptHtml } from "./promptHtml";
+import { promptHtml, promptText } from "./promptHtml";
 import { promptSpot, toastSpot, widthBeside } from "./promptSpot";
 import { stripEmoji } from "./theme";
 import { onTouch } from "./touchTexts";
@@ -273,7 +273,7 @@ export class Hud {
     this.echoCur = this.cur;
     this.echoLine = line;
     this.echoWheel = wheel;
-    this.cur?.e.classList.toggle("echo", wheel && this.prompt.textContent === keyText(stripEmoji(onTouch(this.cur.t.text))));
+    this.cur?.e.classList.toggle("echo", wheel && this.prompt.textContent === promptText(onTouch(this.cur.t.text), !TOUCH));
   }
   chatOpen = false;
   private placedWheel = false;

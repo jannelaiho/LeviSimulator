@@ -24,17 +24,23 @@ const has = (k) => a.includes(`--${k}`);
 const tier = opt("tier", "high");
 const phone = has("phone");
 const seconds = Number(opt("seconds", 5));
-const stops = opt("at", "square;front").split(";");
+const stops = opt("at", "square;front")
+  .split(";")
+  .map((s) => s.trim());
 const style = opt("style", "");
 const dpr = Number(opt("dpr", phone ? devices["iPhone 13 landscape"].deviceScaleFactor : 1));
 const MOVING = /^(ski|drive)(?::(.+))?$/;
+const STANDING = /^(square|front|summit|-?[\d.]+\/-?[\d.]+)(,-?[\d.]+){0,3}$/;
+const unknownStop = stops.find((s) => !MOVING.test(s) && !STANDING.test(s));
 const usageError = !(dpr > 0)
   ? "--dpr is a number above 0, e.g. --dpr 2"
   : has("style") && !/^\w+$/.test(style)
     ? "--style needs a style id"
-    : stops.slice(0, -1).some((s) => MOVING.exec(s)?.[1] === "drive")
-      ? "drive must be the last stop: the player stays in the car"
-      : null;
+    : unknownStop !== undefined
+      ? `--at does not know "${unknownStop}": square, front, summit, x/z, ski or drive`
+      : stops.slice(0, -1).some((s) => MOVING.exec(s)?.[1] === "drive")
+        ? "drive must be the last stop: the player stays in the car"
+        : null;
 if (usageError) {
   console.error(usageError);
   process.exit(2);
@@ -256,10 +262,10 @@ try {
       [Number(yaw), Number(dist), Number(pitch)],
     );
     await page.waitForTimeout(3000);
-    await picture(page, shot);
     await drawFrames(page, true);
     const { movedM, ...perf } = (await measure(page)).perf;
     await drawFrames(page, false);
+    await picture(page, shot);
     res.stops.push({ where, shot, ...perf });
     await checkStyle(page);
   }

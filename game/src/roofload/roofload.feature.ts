@@ -24,7 +24,7 @@ import { type Slab, Slabs, slideSeconds } from "./slabs";
 import { type Cleared, isRecent, noParts, ROOF_ROOM_ID, RoofKeep, readRoster, readTold, rosterOf } from "./keep";
 import { fellToday, isHeavy, isOverdue, snowAge, snowDepth } from "./snow";
 import type { RoofCommand, RoofRecord } from "./simTypes";
-import { ROOF_QID } from "./wire";
+import { isAtRoof, ROOF_QID } from "./wire";
 
 const STROKES = 4;
 const STROKE_S = 0.55;
@@ -37,7 +37,9 @@ const MAX_LIFT_M = 0.4;
 const NEAR_M = 450;
 const DAY_EVERY_S = 10;
 const TELL_NEAR_M = 60;
-const AT_ROOF_M = 5;
+/** Time for the room to repeat what I told it, and how often I tell again. */
+const ANSWER_S = 4;
+const TELL_TIMES = 3;
 const GOES_NEAR_M = 40;
 const GOES_EVERY_S = [35, 80] as const;
 const WARNING_S = 2.6;
@@ -66,6 +68,8 @@ interface Site {
   goes: number;
   warned: number;
   toldDoor: boolean;
+  tellIn: number;
+  tells: number;
 }
 
 class RoofWork {
@@ -138,6 +142,8 @@ class RoofWork {
       goes: GOES_EVERY_S[0],
       warned: -1,
       toldDoor: false,
+      tellIn: 0,
+      tells: 0,
     };
     world.shapeRoof(
       roof.building,
@@ -253,6 +259,7 @@ class RoofWork {
   }
 
   private letGo(site: Site, part: number, depth: number, mine: boolean, tell: boolean): void {
+    this.readDay();
     const { roof } = site;
     const { world } = this.ctx;
     const s = this.ctx.state();
@@ -269,8 +276,9 @@ class RoofWork {
     this.cmd({ a: "clear", roof: roof.key, part, day: this.day, cm, paid: mine });
     audio.playOutdoors("treeCrack", x, f.eaveY, z, CRACK);
     audio.playOutdoors("whoosh", x, f.eaveY, z, CRACK);
-    if (!tell || this.net.sendQuest("mark", ROOF_QID, [roof.index, part, cm, Math.round(x * 100), Math.round(z * 100)]))
-      this.room.clear(roof.index, part, this.day, cm);
+    if (!tell) return;
+    this.net.sendQuest("mark", ROOF_QID, [roof.index, part, cm, Math.round(x * 100), Math.round(z * 100)]);
+    this.awaitAnswer(site);
   }
 
   /** kept until the game runs: the room sends it while the player is still joining */
@@ -279,11 +287,16 @@ class RoofWork {
     if (roster) this.told.push(roster);
   }
 
-  /** Another room knows nothing of what this one was told. */
-  joined(resumed: boolean): void {
-    if (resumed) return;
+  /** The room tells all it knows after every welcome, and may have missed what I told before it. */
+  joined(): void {
     this.room = new RoofKeep();
     this.told.length = 0;
+    for (const site of this.sites) site.tells = 0;
+  }
+
+  private awaitAnswer(site: Site): void {
+    site.tellIn = ANSWER_S;
+    site.tells = 0;
   }
 
   private takeTold(): void {
@@ -291,6 +304,11 @@ class RoofWork {
     for (const c of this.told) if (c.day <= this.day + 1 && isRecent(c.day, this.day)) this.room.put(c);
     this.told.length = 0;
     this.catchUp();
+  }
+
+  /** A day from a clock that ran ahead counts for nothing. */
+  private pastDay(day = 0): number {
+    return day > this.day + 1 ? 0 : day;
   }
 
   /** My roofs get what was cleared in this room later than I know. */
@@ -302,9 +320,9 @@ class RoofWork {
       const rec = this.record(site);
       for (let part = 0; part < parts; part++) {
         const day = kept.days[part];
-        if (day > (rec?.days[part] ?? 0)) this.cmd({ a: "clear", roof: key, part, day, cm: kept.fell[part], paid: false });
+        if (day > this.pastDay(rec?.days[part])) this.cmd({ a: "clear", roof: key, part, day, cm: kept.fell[part], paid: false });
       }
-      if (kept.door > (rec?.door ?? 0)) this.cmd({ a: "door", roof: key, day: kept.door });
+      if (kept.door > this.pastDay(rec?.door)) this.cmd({ a: "door", roof: key, day: kept.door });
     }
   }
 
@@ -312,7 +330,7 @@ class RoofWork {
   private tellRoom(site: Site): void {
     const { roof } = site;
     const rec = this.record(site);
-    if (!rec || !this.net.client.isOnline) return;
+    if (!rec || site.tells >= TELL_TIMES || !this.net.client.isOnline) return;
     const kept = this.room.known(roof.index);
     const isNews = (day: number, known = 0): boolean => day > known && day <= this.day && isRecent(day, this.day);
     let day = isNews(rec.door, kept?.door) ? rec.door : 0;
@@ -321,15 +339,20 @@ class RoofWork {
     const fell = noParts();
     for (let p = 0; p < roof.parts; p++) if (rec.days[p] === day) fell[p] = Math.max(1, rec.fell[p] ?? 0);
     const c = { roof: roof.index, day, door: rec.door === day, fell };
-    if (this.net.sendQuest("prog", ROOF_QID, [...rosterOf(c), Math.round(roof.x * 100), Math.round(roof.z * 100)])) this.room.put(c);
+    this.net.sendQuest("prog", ROOF_QID, [...rosterOf(c), Math.round(roof.x * 100), Math.round(roof.z * 100)]);
+    site.tellIn = ANSWER_S;
+    site.tells++;
   }
 
-  hear(op: string, data: readonly unknown[]): void {
+  /** The room repeats my own message to me, so what I hear back it has kept. */
+  hear(op: string, data: readonly unknown[], mine = false): void {
     const site = this.sites.find((q) => q.roof.index === data[0]);
     if (!site) return;
     const { roof } = site;
     const [x, z] = data.slice(-2) as number[];
-    if (Math.hypot(roof.x - x / 100, roof.z - z / 100) > roof.reach + AT_ROOF_M) return;
+    if (!isAtRoof(roof.index, x, z)) return;
+    this.readDay();
+    if (mine) site.tells = 0;
     if (op === "prog") {
       const c = readTold(data);
       if (c) this.told.push(c);
@@ -343,7 +366,7 @@ class RoofWork {
       cm = data[2] as number;
     if (op !== "mark" || !(part >= 0 && part < roof.parts) || !(cm > 0)) return;
     this.room.clear(roof.index, part, this.day, cm);
-    if (this.record(site)?.days[part] === this.day) return;
+    if (mine || this.record(site)?.days[part] === this.day) return;
     this.letGo(site, part, cm / 100, false, false);
   }
 
@@ -415,9 +438,10 @@ class RoofWork {
     this.ctx.npcs.snowPuff(door.x, door.z, 0.8);
     if (++this.doorStrokes < DOOR_STROKES) return true;
     this.doorStrokes = 0;
+    this.readDay();
     this.cmd({ a: "door", roof: site.roof.key, day: this.day });
-    if (this.net.sendQuest("done", ROOF_QID, [site.roof.index, Math.round(door.x * 100), Math.round(door.z * 100)]))
-      this.room.put({ roof: site.roof.index, day: this.day, door: true, fell: [] });
+    this.net.sendQuest("done", ROOF_QID, [site.roof.index, Math.round(door.x * 100), Math.round(door.z * 100)]);
+    this.awaitAnswer(site);
     audio.playOutdoors("door", door.x, s.player.y + 1, door.z);
     this.ctx.npcs.say('"Kiitos."', door.x, s.player.y + 2.1, door.z);
     return true;
@@ -495,7 +519,8 @@ class RoofWork {
       this.refresh(site);
       if (away < GOES_NEAR_M) this.goByItself(site, dt, s);
       if (settle) this.settle(site);
-      if (settle && away < TELL_NEAR_M) this.tellRoom(site);
+      site.tellIn -= dt;
+      if (settle && site.tellIn <= 0 && away < TELL_NEAR_M) this.tellRoom(site);
       if (knock && roof.door && Math.hypot(roof.door.x - x, roof.door.z - z) < KNOCK_NEAR_M && this.buried(site))
         this.ctx.npcs.say("*knock knock*", roof.door.x, this.ctx.world.heightAt(roof.door.x, roof.door.z) + 1.8, roof.door.z);
     }
@@ -558,13 +583,13 @@ export default defineFeature("roofload", {
     ctx.onDispose(
       net.listenQuest(ROOF_QID, (id, _nick, op, data) => {
         if (id === ROOF_ROOM_ID) work.hearRoom(op, data);
-        else if (id !== net.selfId) work.hear(op, data);
+        else work.hear(op, data, id === net.selfId);
       }),
     );
     const prevWelcome = net.onWelcome;
     net.onWelcome = (room, resumed) => {
       prevWelcome?.(room, resumed);
-      work.joined(resumed);
+      work.joined();
     };
     ctx.onDispose(() => {
       net.onWelcome = prevWelcome;

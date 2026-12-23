@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import { loadRoom, questRoom } from "./helpers/room.mjs";
 
-const { Room, checkQuest, checkedQuests, MODES } = await loadRoom(
-  `export { checkQuest, checkedQuests } from "./worker/questChecks/registry.ts"; export { MODES } from "./src/net/protocol.ts";`,
+const { Room, checkQuest, checkedQuests, MODES, place } = await loadRoom(
+  `export { checkQuest, checkedQuests } from "./worker/questChecks/registry.ts"; export { MODES } from "./src/net/protocol.ts"; export { place } from "./src/place/index.ts";`,
 );
 
 let bad = 0;
@@ -19,6 +19,10 @@ const far = { a: { id: ME, nick: "Aino", tok: 1, s: at(9e6) } };
 const unseen = { a: { id: ME, nick: "Aino", tok: 1 } };
 const driving = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, 5, "", 1) } };
 const onLift = { a: { id: ME, nick: "Aino", tok: 1, s: at(0, MODES.indexOf("lift")) } };
+const ROOF = place.roofs[2].slice(0, 2).map((n) => n * 100);
+const ROSTER = [2, 20_000, 1, "0".repeat(24), "0".repeat(24)];
+const roofAt = (interior) => ({ a: { ...outdoors.a, s: Object.assign(at(ROOF[0], 0, interior), { 2: ROOF[1] }) } });
+const [byRoof, inRoofBar] = [roofAt(""), roofAt("v1")];
 const LONG_AGO = { born: 1e6 - 6e5 };
 
 // [quest id, op, data, the sender it is allowed for, senders or data it is refused for]
@@ -94,19 +98,9 @@ const CASES = [
   ["weddingcake", "done", [600, 8, 900, 400, 0], outdoors, [600, 0, 900, 400, 0], [600, 8, 0, 400, 0]],
   ["weddingcake", "leave", [600, 8, 2], outdoors, [600, 8], [600, 8, 3]],
   ["weddingcake", "join", [600, 8], outdoors, [600], [600, 0]],
-  ["roofload", "mark", [2, 5, 80, 1000, 2000], outdoors, inBar, far, unseen, [2, 5, 0, 1000, 2000]],
-  ["roofload", "done", [2, 1000, 2000], outdoors, inBar, far, unseen, [32, 1000, 2000]],
-  [
-    "roofload",
-    "prog",
-    [2, 20_000, 1, "0".repeat(24), "0".repeat(24), 1000, 2000],
-    outdoors,
-    inBar,
-    far,
-    unseen,
-    [2, 20_000, 1, "0".repeat(24), "0".repeat(24)],
-    [32, 20_000, 1, "0".repeat(24), "0".repeat(24), 1000, 2000],
-  ],
+  ["roofload", "mark", [2, 5, 80, ...ROOF], byRoof, outdoors, unseen, inRoofBar, [2, 5, 0, ...ROOF], [3, 5, 80, ...ROOF]],
+  ["roofload", "done", [2, ...ROOF], byRoof, outdoors, unseen, inRoofBar, [32, ...ROOF], [3, ...ROOF]],
+  ["roofload", "prog", [...ROSTER, ...ROOF], byRoof, outdoors, unseen, inRoofBar, ROSTER, [32, ...ROSTER.slice(1), ...ROOF], [3, ...ROSTER.slice(1), ...ROOF]],
   [
     "icehole",
     "prog",

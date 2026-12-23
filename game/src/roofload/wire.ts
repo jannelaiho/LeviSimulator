@@ -1,4 +1,5 @@
 import type { QuestData, WireState } from "../net/protocol";
+import { place } from "../place";
 
 export const MAX_PARTS = 24;
 export const MAX_CM = 250;
@@ -15,8 +16,16 @@ export const MAX_CM = 250;
 export const ROOF_QID = "roofload";
 export const MAX_ROOFS = 32;
 const NEAR_CM = 8000;
+const AT_ROOF_M = 5;
 
-export const isNearCm = (state: WireState | null, x: number, z: number): boolean => !!state && !state[11] && Math.hypot(state[0] - x, state[2] - z) < NEAR_CM;
+export function isAtRoof(roof: number, xCm: number, zCm: number): boolean {
+  const at = place.roofs?.[roof];
+  return !!at && Math.hypot(at[0] - xCm / 100, at[1] - zCm / 100) < at[2] + AT_ROOF_M;
+}
+
+/** The place told belongs to that roof, and the player who tells is near. */
+export const maySay = (state: WireState | null, roof: number, xCm: number, zCm: number): boolean =>
+  !!state && !state[11] && isAtRoof(roof, xCm, zCm) && Math.hypot(state[0] - xCm, state[2] - zCm) < NEAR_CM;
 
 export function validRoof(op: string, data: QuestData, state: WireState | null): boolean {
   const mark = op === "mark";
@@ -24,5 +33,5 @@ export function validRoof(op: string, data: QuestData, state: WireState | null):
   const [roof, part, cm] = data as number[];
   if (roof < 0 || roof >= MAX_ROOFS || (mark && (part < 0 || part >= MAX_PARTS || cm < 1 || cm > MAX_CM))) return false;
   const [x, z] = data.slice(-2) as number[];
-  return isNearCm(state, x, z);
+  return maySay(state, roof, x, z);
 }

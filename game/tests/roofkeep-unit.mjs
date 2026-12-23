@@ -5,8 +5,8 @@ const ok = (c, name) => {
   console.log(`${c ? "PASS" : "FAIL"} ${name}`);
   if (!c) bad++;
 };
-const { Room, RoofKeep, readRoster, rosterOf, validQuest } = await loadRoom(
-  `export { RoofKeep, readRoster, rosterOf } from "./src/roofload/keep.ts"; export { validQuest } from "./src/net/protocol.ts";`,
+const { Room, place, RoofKeep, readRoster, rosterOf, validQuest } = await loadRoom(
+  `export { RoofKeep, readRoster, rosterOf } from "./src/roofload/keep.ts"; export { validQuest } from "./src/net/protocol.ts"; export { place } from "./src/place/index.ts";`,
 );
 const NOON = Date.parse("2026-12-22T10:00:00Z");
 const DAY_MS = 86_400_000;
@@ -49,16 +49,12 @@ const told = (keep, now = NOON) => keep.joinMarks(now).map(readRoster);
     mixed.hear("prog", [...rosterOf(yesterday), 0, 0], NOON) && !mixed.hear("prog", [...rosterOf(yesterday), 0, 0], NOON),
     "what a player cleared elsewhere is news once",
   );
+  mixed.hear("done", [2, 0, 0], NOON);
+  mixed.hear("prog", [...rosterOf({ ...yesterday, day: day - 2 }), 0, 0], NOON);
+  ok(told(mixed).at(-1).door && !told(mixed)[0].door, "an older day does not bury a door again");
   const days = told(mixed);
   ok(
-    days.length === 2 &&
-      days[0].day === day - 1 &&
-      days[0].door &&
-      !days[0].fell[0] &&
-      days[0].fell[1] === 60 &&
-      days[1].day === day &&
-      days[1].fell[0] === 80 &&
-      !days[1].door,
+    days.length === 2 && days[0].day === day - 1 && !days[0].fell[0] && days[0].fell[1] === 60 && days[1].day === day && days[1].fell[0] === 80 && days[1].door,
     "each day is told by itself, and an older one hides nothing newer",
   );
   ok(
@@ -80,21 +76,23 @@ const told = (keep, now = NOON) => keep.joinMarks(now).map(readRoster);
   ok(!told(woken).length, "a broken save is dropped");
 }
 {
-  const at = [0, 20000, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  const [[x, z], [x3, z3]] = place.roofs.slice(2).map((r) => r.map((n) => n * 100));
+  const at = [x, 20000, z, 0, 0, 0, 0, 0, 0, 0, 0, ""];
   const q = questRoom(Room, { a: { id: 7, nick: "Aino", tok: "one", s: at } });
   let saves = 0;
   Object.assign(q.room, { roofs: new RoofKeep(), saveRoofs: () => saves++ });
-  const mark = [2, 5, 80, 0, 0];
+  const mark = [2, 5, 80, x, z];
   q.say("mark", "roofload", mark, NOON);
   ok(q.sent.length === 1 && saves === 1 && told(q.room.roofs)[0].fell[5] === 80, "the room passes a cleared part on and saves it");
   q.say("mark", "roofload", mark, NOON);
   ok(q.sent.length === 2 && saves === 1, "told again it is passed on, as before, and not saved");
-  const kept = [...rosterOf({ ...told(q.room.roofs)[0], roof: 3 }), 0, 0];
+  const kept = [...rosterOf({ ...told(q.room.roofs)[0], roof: 3 }), x3, z3];
   q.say("prog", "roofload", kept, NOON);
   ok(q.sent.length === 3 && saves === 2 && told(q.room.roofs).length === 2, "it passes on and saves what somebody cleared elsewhere");
   q.sent.length = saves = 0;
-  q.say("prog", "roofload", [...kept.slice(0, 5), 9e5, 0], NOON);
-  q.say("mark", "roofload", [2, 6, 80, 9e5, 0], NOON);
-  ok(!q.sent.length && !saves, "one sent from far away is neither");
+  q.say("prog", "roofload", [...kept.slice(0, 5), x, z], NOON);
+  q.say("mark", "roofload", [2, 6, 80, x3, z3], NOON);
+  q.say("mark", "roofload", [5, 6, 80, ...place.roofs[5].slice(0, 2).map((n) => n * 100)], NOON);
+  ok(!q.sent.length && !saves, "one for a place where that roof is not, or from far away, is neither");
 }
 if (bad) process.exit(1);

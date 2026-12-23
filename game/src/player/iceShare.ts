@@ -77,7 +77,10 @@ export class IceShare {
       const r = (d[2] as number) / 100;
       const known = ice.holes.find((h) => cm(h.x) === d[0] && cm(h.z) === d[1]);
       if (known) {
-        if (trusted) known.r = Math.max(known.r, r);
+        if (trusted) {
+          known.r = Math.max(known.r, r);
+          if (known.kind === "lead") known.kind = d[4] ? "vehicle" : "player";
+        }
         if (cm(known.r) <= (d[2] as number)) this.told.set(`${d[0]}:${d[1]}`, d[2] as number);
       } else if (trusted && ice.holes.filter((h) => h.kind !== "lead").length < MAX_HOLES && (catchingUp || this.news.ok(from, now / 1000))) {
         this.told.set(`${d[0]}:${d[1]}`, d[2] as number);

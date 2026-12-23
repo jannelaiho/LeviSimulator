@@ -10,6 +10,7 @@ const out = await build({
       `export { slalomField, bigairField, raceOrder, raceOrderOn, REINDEER_ODDS } from "./src/events/schedule.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
       `export { EventJoin } from "./src/events/join.ts";`,
+      `export { EventSystem } from "./src/events/index.ts";`,
       `export { derbyFromWire, derbyOf, JK, joinFromWire, joinToWire } from "./src/bus/wire.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -197,9 +198,11 @@ const DAY3 = 2 * 1440;
   const s = g.newState();
   s.time = h.end - 1;
   s.player.mode = "walk";
-  rules.startSlot = () => 1;
+  let sleighs = null;
+  rules.startSlot = (_places, only) => ((sleighs = only), 1);
   s.player.x = 14;
   rules.actDerby(s, h, rules.state(s), []);
+  ok(sleighs === true, "the derby asks for a place no sleigh holds");
   rules.stepSled(s, 0.1);
   ok(!!rules.state(s).sled, "signing up far from the start line does not let go of the reins");
   s.time = h.end + 20;
@@ -225,11 +228,21 @@ const DAY3 = 2 * 1440;
   ok(place(on([0, 0], [1.4, 0], [-1.4, 0])) === 0, "a full start still gives a place");
   ok(place([...on([0, 0]), { id: 2, x: 61, z: 0 }], { id: 7, x: 60, z: 0 }) === 2, "friends who sign up in the same moment part, also when a place is taken");
   ok(place([{ id: 2, x: 61, z: 0 }], { id: 7, x: 60, z: 0 }) === 1, "the second of two friends takes the second place");
-  const early = { id: 2, x: 0, z: 0, ready: false };
+  const early = { id: 7, x: 0, z: 0, ready: false };
   ok(
-    place([early], { id: 7, x: 5, z: 0 }) === 1 && place([{ id: 7, x: 5, z: 0, ready: false }], early) === 0,
-    "one who stands on a place, but signs up only now, gets it and the friend the next",
+    place([early], { id: 2, x: 5, z: 0 }) === 0 && place([{ id: 2, x: 5, z: 0, ready: false }], early) === 1,
+    "one who stands on a place, but signs up only now, and a friend part",
   );
+  const friend = (vcol) => new Map([[9, { cur: { x: 0, z: 0, interior: "", mode: "walk", vcol } }]]);
+  const slot = (vcol, sleighs) =>
+    g.EventSystem.prototype.startSlot.call(
+      { lastState: { player: { x: 5, z: 0 } } },
+      { selfId: 1, client: { isOnline: true }, remotes: { map: friend(vcol) } },
+      places,
+      sleighs,
+    );
+  const reins = g.joinToWire(g.JK.derby);
+  ok(slot(0, true) === 0 && slot(reins, true) === 1 && slot(0, false) === 1, "only a sleigh holds a place in the derby, a skier holds one elsewhere");
   ok(place([{ ...early, ready: true }], { id: 7, x: 5, z: 0 }) === 1, "a sleigh on a place holds it");
 }
 

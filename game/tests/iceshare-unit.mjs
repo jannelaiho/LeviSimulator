@@ -154,26 +154,45 @@ run(2);
 ok(sent === 3 && trail(c).length === 22 && lined(b, c) && trail(c).every((h) => h.r === 1.4 && h.level === 5), `a 50 m skim takes three messages (${sent})`);
 const age = (p) => p.s.time - trail(p)[0].t0;
 ok(Math.abs(age(b) - age(c)) < 2 * g.TIME_SCALE, "and is as old for both");
+Object.assign(b.s.player, { x: 90, z: 60 });
+skim(b, 90, 60);
+skim(b, 90, 62.3);
+skim(b, 110, 60);
+skim(b, 110, 62.3);
+sent = 0;
+run(2);
+ok(sent === 2 && lined(b, c) && !trail(c).some((h) => h.x > 92 && h.x < 108), "two skims are told apart, with the ice between them whole");
+const [shared] = trail(b);
+Object.assign(b.s.player, { x: shared.x, z: shared.z });
+g.iceOf(b.s).grace = 0;
+g.tickIce(b.s, idle, w, 0.01);
+run(2);
+ok(
+  b.s.ice.swim?.holeId === shared.id && holes(c).some((h) => h.kind !== "lead" && Math.hypot(h.x - shared.x, h.z - shared.z) < 0.02),
+  "a patch of a told trail that somebody falls into is a hole for all",
+);
+b.s.ice.swim = null;
+const whole = trail(b).length;
 const e = enter(5, 250);
 run(8);
-ok(trail(e).length === 22 && trail(c).length === 22, "who comes later sees it too, and nobody twice");
+ok(trail(e).length === whole && trail(c).length === whole, "who comes later sees it too, and nobody twice");
 leave(e);
 const lied = [0, 8, -10000, 0, -10000, 700, -10000, 1400];
 c.share.receive(c.s, w.features, 4, "prog", lied, now);
-ok(trail(c).length === 22, "a trail somebody claims from far away is not believed");
+ok(trail(c).length === whole, "a trail somebody claims from far away is not believed");
 run(180);
 ok(!trail(b).length && !trail(c).length, "it freezes over after three minutes for both");
 Object.assign(b.s.player, { x: 70, z: 0 });
 skim(b, 70, 0);
 breakIn(b, 70, "car");
 run(2);
-ok(real(c).length === 3 && real(c)[2].r === real(b)[2].r && wrecks(c).length === 2, "a patch somebody falls into is a hole for all, with the car");
+ok(real(c).length === 4 && real(c)[3].r === real(b)[3].r && wrecks(c).length === 2, "a patch somebody falls into is a hole for all, with the car");
 
 d.share.receive(d.s, w.features, 3, "open", [-10000, 0, 300, 0, 1], now);
 d.share.receive(d.s, w.features, 3, "mark", [-10000, 0, 0, 0, "car:334455"], now);
-ok(holes(d).length === 3 && wrecks(d).length === 2, "a hole somebody claims from far away is not believed");
+ok(real(d).length === 4 && wrecks(d).length === 2, "a hole somebody claims from far away is not believed");
 d.share.receive(d.s, w.features, 3, "open", [25000, 40000, 300, 0, 1], now);
-ok(holes(d).length === 3, "nor one on dry land");
+ok(real(d).length === 4, "nor one on dry land");
 sent = 0;
 for (let i = 0; i < 100; i++) {
   d.share.receive(d.s, w.features, 9, "join", [], now);
@@ -199,4 +218,12 @@ ok(
 b.share.welcome(b.s, true, now);
 run(10);
 ok(room.every((p) => holes(p).length === 0) && !refused.length, "and stay so");
+run(70);
+Object.assign(b.s.player, { x: 0, z: 0 });
+const flood = (from, z, x) => c.share.receive(c.s, w.features, from, "prog", [0, 8, x * 100, z * 100, x * 100, z * 100 + 700, x * 100, z * 100 + 1400], now);
+for (let i = 0; i < 30; i++) flood(2, -50, i * 2);
+ok(trail(c).length === 40, `one player cannot open the whole lake (${trail(c).length} patches)`);
+c.s.ice.holes.length = 0;
+for (let i = 0; i < 30; i++) flood(2, -50, i * 2);
+ok(!trail(c).length, "nor again within the minute");
 process.exit(bad ? 1 : 0);

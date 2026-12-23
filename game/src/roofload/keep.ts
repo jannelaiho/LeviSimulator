@@ -1,7 +1,7 @@
 import { dayOf } from "../daily/clock";
 import type { QuestData, WireState } from "../net/protocol";
 import { OVERDUE_DAYS } from "./snow";
-import { isNearCm, MAX_CM, MAX_PARTS, MAX_ROOFS } from "./wire";
+import { MAX_CM, MAX_PARTS, MAX_ROOFS, maySay } from "./wire";
 
 export const ROOF_ROOM_ID = -1;
 const HALF = 12;
@@ -52,12 +52,12 @@ export function readRoster(data: readonly unknown[]): Cleared | null {
 export function readTold(data: readonly unknown[]): (Cleared & { x: number; z: number }) | null {
   const [x, z, ...more] = data.slice(ROSTER_LENGTH);
   const c = readRoster(data.slice(0, ROSTER_LENGTH));
-  return c && Number.isInteger(x) && Number.isInteger(z) && !more.length ? { ...c, x: (x as number) / 100, z: (z as number) / 100 } : null;
+  return c && Number.isInteger(x) && Number.isInteger(z) && !more.length ? { ...c, x: x as number, z: z as number } : null;
 }
 
 export function validTold(data: QuestData, state: WireState | null): boolean {
   const c = readTold(data);
-  return !!c && isNearCm(state, c.x * 100, c.z * 100);
+  return !!c && maySay(state, c.roof, c.x, c.z);
 }
 
 function readKept(v: Partial<KeptRoof> | null): KeptRoof | null {

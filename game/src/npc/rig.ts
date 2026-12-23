@@ -12,6 +12,7 @@ import { FEAT, type Look } from "./rigTypes";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import type { Footing, GroundAt } from "./body/footing";
+import type { FlightAt } from "./body/steps";
 import { footingOf, moved, seated, unmoved, type Motion, type Spot } from "./body/motion";
 import { EYES, FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export { FEAT } from "./rigTypes";
@@ -121,6 +122,12 @@ export interface Pose {
   footPitch: number;
   footL: number;
   footR: number;
+  /** How far a foot in the air has come on its way to the next step, 0 to 1; 0 for one that stands. */
+  swingL: number;
+  swingR: number;
+  /** How far ahead of the hips, as they are now, that foot will stand. */
+  plantL: number;
+  plantR: number;
   shL: number;
   shR: number;
   armOutL: number;
@@ -187,6 +194,10 @@ export const NUMERIC_POSE_KEYS = [
   "footPitch",
   "footL",
   "footR",
+  "swingL",
+  "swingR",
+  "plantL",
+  "plantR",
   "shL",
   "shR",
   "armOutL",
@@ -237,6 +248,10 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
   footPitch: 0,
   footL: 0,
   footR: 0,
+  swingL: 0,
+  swingR: 0,
+  plantL: 0,
+  plantR: 0,
   shL: 0,
   shR: 0,
   armOutL: 0.12,
@@ -1619,7 +1634,7 @@ void main() {`,
   return m;
 }
 
-const SPOT: Spot = { groundAt: () => 0, x: 0, y: 0, z: 0, yaw: 0 };
+const SPOT: Spot = { groundAt: () => 0, x: 0, y: 0, z: 0, yaw: 0, flightAt: null, scale: 1 };
 let BLOB_GEO: THREE.BufferGeometry | null = null;
 function blobMaterial(): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
@@ -1748,6 +1763,8 @@ export class CharacterBatch {
   sinkAt: ((x: number, y: number, z: number) => number) | null = null;
   /** Set where people stand on open ground: feet and shadows then follow its slope. */
   groundAt: GroundAt | null = null;
+  /** The stairs at a spot, for people who may climb them. */
+  flightAt: FlightAt | null = null;
   /** Where the group itself stands in the world, for a batch that is moved as a whole. */
   readonly origin = new THREE.Vector3();
   readonly cam = new THREE.Vector3();
@@ -2002,12 +2019,14 @@ export class CharacterBatch {
     }
   }
 
-  private spotAt(groundAt: GroundAt, x: number, y: number, z: number, yaw: number): Spot {
+  private spotAt(groundAt: GroundAt, x: number, y: number, z: number, yaw: number, scale: number): Spot {
     SPOT.groundAt = groundAt;
     SPOT.x = x + this.origin.x;
     SPOT.y = y + this.origin.y;
     SPOT.z = z + this.origin.z;
     SPOT.yaw = yaw;
+    SPOT.flightAt = this.flightAt;
+    SPOT.scale = scale;
     return SPOT;
   }
 
@@ -2023,7 +2042,7 @@ export class CharacterBatch {
     head: THREE.Vector3 | undefined,
     level: number,
   ): void {
-    const spot = this.groundAt ? this.spotAt(this.groundAt, x, ground, z, yaw) : undefined;
+    const spot = this.groundAt ? this.spotAt(this.groundAt, x, ground, z, yaw, look.scale) : undefined;
     const m = level < 2 ? moved(body.motions, src, look, NPC_TIME.value, spot) : undefined;
     if (!m) unmoved(src);
     const pose = m?.pose ?? src;

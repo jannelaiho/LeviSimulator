@@ -1,6 +1,5 @@
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
-import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
 import type { Net } from "../net";

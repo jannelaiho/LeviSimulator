@@ -57,7 +57,7 @@ The rules agents break most often:
 
 ## How work flows
 
-1. **One issue, one task, one branch, one pull request.** Search for an open issue, else file one with
+1. **One issue, one task, one branch, one pull request.** Search for an open issue and claim it before any work (unassigned, no open pull request for it: assign it; taken, for an epic the same slice: leave it), else file one with
    `tools/create_issue.sh` (type and Priority required; `--assignee @me` only if you start on it now, since assigning moves it to In Progress, and an issue you merely file stays in Todo). The pull request closes it with `Closes #N`
    (`--relation related` for one slice of an epic); never open one without a linked issue. Branch from the canonical
    remote's latest `main` as `feat/…`, `fix/…`, `test/…`, `docs/…` or `chore/…` (a cloud session that may push only
@@ -96,8 +96,9 @@ The rules agents break most often:
 - **E2E covers only critical player flows;** a new feature gets unit tests, not a new E2E script. Tests press the
   real keys or touch controls. Update a test your change affects in the same pull request. **Flaky tests are deleted, not quarantined,** in their own pull request. A test
   failing for an unrelated reason: say so with the output; never delete, weaken or retry it in your pull request.
-- Anything not tried by hand goes under the pull request's "Not verified", one bullet per item. A **known** fault or
-  left-out part gets its own issue, linked from the pull request, before the merge.
+- Anything not tried by hand goes under the pull request's "Not verified", one bullet per item. A **known**
+  fault the change itself causes is fixed before the merge, small ones too; an older fault, a large one or a left-out part
+  gets its own issue, linked from the pull request (docs/agent-pull-requests.md).
 
 ## Installed plugins
 

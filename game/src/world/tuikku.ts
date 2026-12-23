@@ -118,11 +118,11 @@ class G {
 }
 
 // Generated textures, so CC0 by construction.
-function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function canvas(w: number, h: number, readBack = false): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  return [c, c.getContext("2d")!];
+  return [c, c.getContext("2d", { willReadFrequently: readBack })!];
 }
 function texOf(c: HTMLCanvasElement, repeat = true): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
@@ -136,7 +136,7 @@ function lcg(seed: number): () => number {
   return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 function stoneTexture(): THREE.CanvasTexture {
-  const [c, g] = canvas(256, 256);
+  const [c, g] = canvas(256, 256, true);
   g.fillStyle = "#3e3a36";
   g.fillRect(0, 0, 256, 256);
   const r = lcg(77);

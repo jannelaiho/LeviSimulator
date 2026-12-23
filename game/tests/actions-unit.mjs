@@ -533,6 +533,11 @@ try {
       ok(tap() === "vehicle", "and a theft does not hold back the next");
       state.brawl = undefined;
       rest();
+      state.player.mode = "drive";
+      doFriendly();
+      state.player.mode = "walk";
+      ok(tap() === "vehicle", "nor does a theft on getting out of another vehicle");
+      rest();
       friendly({ kind: () => "skisOff" });
       doFriendly();
       ok(tap() === "vehicle", "nor does a theft after taking the skis off for it");

@@ -83,6 +83,7 @@ const PAUSE_S = 1.5;
 const PAUSE_M = 0.5;
 let pausing = false;
 let lastTouchE = 0;
+let fromVehicle = false;
 let usedX = 0;
 let usedZ = 0;
 const seconds = (): number => performance.now() / 1000;
@@ -90,6 +91,7 @@ const seconds = (): number => performance.now() / 1000;
 function startPause(a: ContextAction, kind: ActionKind | null | undefined, s: SimState): void {
   if ((a.key ?? "E") !== "E" || a.afterPause || kind === "theft" || kind === "skisOff") return;
   pausing = true;
+  fromVehicle = s.player.mode === "drive";
   lastTouchE = seconds();
   usedX = s.player.x;
   usedZ = s.player.z;
@@ -99,8 +101,8 @@ function inPause(s: SimState): boolean {
   if (pausing && seconds() - lastTouchE >= PAUSE_S && Math.hypot(s.player.x - usedX, s.player.z - usedZ) >= PAUSE_M) pausing = false;
   return pausing;
 }
-/** Touch asks for a held button instead, and with the police after the player a getaway car cannot wait. */
-const theftWaits = (s: SimState): boolean => !TOUCH && wantedStars(s) === 0;
+/** Touch asks for a held button instead. A getaway cannot wait: with the police after the player, or on changing cars. */
+const theftWaits = (s: SimState): boolean => !TOUCH && !fromVehicle && wantedStars(s) === 0;
 
 let pass = 0;
 export const actionPass = (): number => pass;

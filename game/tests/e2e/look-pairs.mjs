@@ -4,18 +4,18 @@
 //   the "after" pictures again while the commit before stays the same.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { chromium } from "playwright";
 import { touchesRooms } from "../helpers/changesLooks.mjs";
+import { looksMark, STYLES, sheetName } from "../helpers/doneFor.mjs";
 import { comparePictures, inWords } from "./helpers/comparePictures.mjs";
 import { withDevPage } from "./helpers/devPage.mjs";
 import { leftMainAt } from "./helpers/leftMain.mjs";
 import { GPU_ARGS } from "./lib.mjs";
 
-const STYLES = ["painted", "kunta"];
 const SIZE = "640x360";
 // the game picks low graphics by itself on software WebGL
 const LOOK = `--gfx high --seed 1 --size ${SIZE} --freeze --no-hud --settle 30 --at square`.split(" ");
@@ -120,6 +120,17 @@ const changed = [
   ...git("diff", "--name-only", "--no-renames", commit, ...(newer ? [newer] : [])).split("\n"),
   ...(newer ? [] : git("ls-files", "--others", "--exclude-standard", "--full-name", ":/").split("\n")),
 ];
+const repo = git("rev-parse", "--show-toplevel");
+/** What the change says about looks now, so that tools/open-pr.sh can tell whether a sheet shows it. */
+const markNow = () => {
+  try {
+    return looksMark(repo, commit, newer);
+  } catch (e) {
+    console.log(`look-pairs: tools/open-pr.sh will not know these sheets: ${e.message}`);
+    return "";
+  }
+};
+const mark = opt.only ? "" : markNow();
 const roomFile = changed.find(touchesRooms);
 const rows = ROWS.filter((s) => (opt.only ? opt.only.includes(s) : roomFile || !(s in ROOMS)));
 const stops = rows.filter((s) => s in STOPS);
@@ -256,16 +267,20 @@ const data = (file) => `data:image/png;base64,${readFileSync(file).toString("bas
 const esc = (x) => String(x).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Before, after and what moved between them, one row a stop. Says whether a pair was taken at two different moments. */
-async function sheet(browser, style, faults) {
+async function sheet(browser, style, faults, shownMark) {
   const page = await browser.newPage({ viewport: { width: WIDTH * 3 + 16, height: 400 } });
   const shown = [];
   let apart = false;
+  let whole = [faults.before, faults.after].every(({ failed: broken }) => !Object.keys(broken).length);
   for (const s of rows) {
     const files = ["before", "after"].map((side) => path.join(folder(side), style, `${s}.png`));
     const [before, after] = files.map((f) => (existsSync(f) ? data(f) : null));
     const pair = before && after ? await page.evaluate(comparePictures, { before, after }) : null;
     const share = pair ? inWords(pair) : "no pair";
-    if (!pair) unpaired++;
+    if (!pair) {
+      unpaired++;
+      whole = false;
+    }
     const restarted = pair && faults.before.since[s] !== faults.after.since[s];
     const late = Math.abs(faults.before.clocks[s] - faults.after.clocks[s]) / 1000;
     let says = share;
@@ -283,7 +298,7 @@ async function sheet(browser, style, faults) {
   await page.setContent(
     `<style>body{margin:0;background:#111;color:#fff;font:16px sans-serif}div{display:flex;gap:8px}h1,h2{font-size:18px;margin:6px 8px}h1{width:${WIDTH - 16}px}img,.none{width:${WIDTH}px}.none{margin:0;padding:8px;box-sizing:border-box}</style><div><h1>${esc(style)}, before (${commit.slice(0, 8)})</h1><h1>after (${newer ? newer.slice(0, 8) : `${git("rev-parse", "HEAD").slice(0, 8)}${git("status", "--porcelain", "--", ".") ? " and files not committed" : ""}`})</h1><h1>what changed</h1></div>${shown.join("")}`,
   );
-  const file = path.join(out, `sheet-${style}.jpg`);
+  const file = path.join(out, sheetName(style, whole && !apart && shownMark));
   await page.screenshot({ path: file, type: "jpeg", quality: 88, fullPage: true });
   await page.close();
   console.log(`look-pairs: sheet ${file}`);
@@ -294,7 +309,7 @@ async function sheet(browser, style, faults) {
 async function serveCommit(sha, name) {
   const tree = path.join(temp, `${name}-tree`);
   git("worktree", "add", "--quiet", "--detach", tree, sha);
-  const root = path.join(tree, path.relative(git("rev-parse", "--show-toplevel"), GAME));
+  const root = path.join(tree, path.relative(repo, GAME));
   const lock = (dir) => readFileSync(path.join(dir, "package-lock.json"), "utf8");
   if (lock(root) === lock(GAME)) symlinkSync(path.join(GAME, "node_modules"), path.join(root, "node_modules"));
   else {
@@ -309,7 +324,8 @@ console.log(`look-pairs: before is ${git("log", "-1", "--format=%h %s", commit)}
 if (roomFile && !opt.only) console.log(`look-pairs: ${roomFile} changed, so ${Object.keys(ROOMS).join(", ")} are pictured too`);
 let failed = false;
 let unpaired = 0;
-for (const style of styles) rmSync(path.join(out, `sheet-${style}.jpg`), { force: true });
+const oldSheet = new RegExp(`^sheet-(${styles.join("|")})(-of-[0-9a-f]+)?\\.jpg$`);
+for (const name of existsSync(out) ? readdirSync(out) : []) if (oldSheet.test(name)) rmSync(path.join(out, name));
 try {
   const noteFile = path.join(out, "before", "taken.json");
   // pictures taken by another version of the tools may stand a little differently
@@ -370,8 +386,10 @@ try {
       }
     }
   const browser = await chromium.launch({ handleSIGINT: false });
+  const same = !mark || markNow() === mark;
+  if (!same) console.log("look-pairs: files changed during the run, so tools/open-pr.sh will ask for new sheets");
   for (const style of styles) {
-    const { apart } = await sheet(browser, style, faults[style]);
+    const { apart } = await sheet(browser, style, faults[style], same && mark);
     const { failed: broken, clocks } = faults[style].before;
     // the next run takes a side again that may be the odd one out
     if (apart || Object.keys(broken).length) delete note.clocks[slot(style)];

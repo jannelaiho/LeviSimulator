@@ -1,0 +1,103 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { changedArtShader, OWN, touchesArtShaders } from "./artShaders.mjs";
+import { changedLooks, UNDRAWN } from "./changesLooks.mjs";
+
+/** The looks that look-pairs.mjs pictures, one sheet each. */
+export const STYLES = ["painted", "kunta"];
+
+const DRAWABLE = /^(game\/(src|public)|places)\/.*(?<!\.(md|css|html))$/;
+const drawn = (file) => (DRAWABLE.test(file) && !UNDRAWN.test(file)) || file === "game/package-lock.json";
+
+const gitIn =
+  (repo, env = {}) =>
+  (...args) =>
+    execFileSync("git", ["-C", repo, "-c", "core.quotePath=false", "--literal-pathspecs", ...args], {
+      encoding: "utf8",
+      maxBuffer: 1 << 28,
+      env: { ...process.env, ...env },
+    });
+
+/** The tree of the files as they lie in the checkout, committed or not. */
+function filesAsTree(repo) {
+  const temp = mkdtempSync(path.join(tmpdir(), "done-for-"));
+  try {
+    const index = path.join(temp, "index");
+    copyFileSync(gitIn(repo)("rev-parse", "--path-format=absolute", "--git-path", "index").trim(), index);
+    const git = gitIn(repo, { GIT_INDEX_FILE: index });
+    git("add", "-A", ".");
+    return git("write-tree").trim();
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+/**
+ * A short name for what the lines and files that `counts` picks say between two commits, or "" when there are none. It stays the
+ * same when main is merged in and when other files change. Without `to` it is about the files as they lie in the checkout.
+ */
+function mark(repo, from, to, counts) {
+  const git = gitIn(repo);
+  const after = to ?? filesAsTree(repo);
+  const names = git("diff", "--name-only", "--no-renames", from, after).split("\n");
+  const files = names.filter((file) => file && counts(file, after));
+  if (!files.length) return "";
+  const how = "-U0 --inter-hunk-context=0 --diff-algorithm=myers --indent-heuristic --binary --no-renames --no-ext-diff --no-textconv --no-color";
+  const diff = git("diff", ...how.split(" "), "--src-prefix=a/", "--dst-prefix=b/", from, after, "--", ...files);
+  const said = diff.split("\n").filter((line) => !/^(@@|index )/.test(line));
+  return createHash("sha256").update(said.join("\n")).digest("hex").slice(0, 12);
+}
+
+export const looksMark = (repo, from, to) => mark(repo, from, to, drawn);
+
+export function shadersMark(repo, from, to) {
+  const read = (file, tree) => {
+    const git = gitIn(repo);
+    return git("ls-tree", tree, "--", file) ? git("show", `${tree}:${file}`) : "";
+  };
+  return mark(repo, from, to, (file, tree) => drawn(file) || OWN.includes(file) || touchesArtShaders(file, () => read(file, tree)));
+}
+
+/** The file name of a sheet; a sheet that does not show the whole change gets no mark. */
+export const sheetName = (style, looks) => `sheet-${style}${looks ? `-of-${looks}` : ""}.jpg`;
+
+/** Whether a description shows a sheet of every style: "none" or "old" when one is missing, "" when all show the change marked `looks`. */
+export function sheetsMissing(description, looks) {
+  const shown = description.replace(/<!--[\s\S]*?-->/g, "").match(/\/pr-assets\/[^\s)"']+/g) ?? [];
+  const lacks = (name) => STYLES.some((style) => !shown.some((link) => link.includes(`/sheet-${style}${name}-`)));
+  if (!lacks(`-of-${looks}`)) return "";
+  return lacks("") ? "none" : "old";
+}
+
+const passedFile = (repo) => path.join(gitIn(repo)("rev-parse", "--path-format=absolute", "--git-common-dir").trim(), "art-shaders-passed");
+
+export const noteShadersPassed = (repo, shaders) => appendFileSync(passedFile(repo), `${shaders}\n`);
+
+export function shadersPassed(repo, shaders) {
+  const file = passedFile(repo);
+  return shaders !== "" && existsSync(file) && readFileSync(file, "utf8").split("\n").includes(shaders);
+}
+
+/** What is still to be done before the review for the change between main and HEAD, or "" when nothing is. */
+const TO_DO = {
+  shaders(repo, base) {
+    const file = changedArtShader(repo, base);
+    if (!file || shadersPassed(repo, shadersMark(repo, base, "HEAD"))) return "";
+    return `${file} can change an art style's shaders, which no unit test compiles, and this checkout has no passed check of the change as it is now: run node tests/e2e/art-shaders.mjs from game/ (about 45 seconds) before the review`;
+  },
+  looks(repo, base, descriptionFile) {
+    const file = changedLooks(repo, base);
+    const missing = file && sheetsMissing(readFileSync(descriptionFile, "utf8"), looksMark(repo, base, "HEAD"));
+    if (!missing) return "";
+    const why = missing === "old" ? ", and the sheets in the description are not of the change as it is now" : "";
+    return `${file} changes how the game looks${why}: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4 minutes), look at both sheets and put them in the description under the names they were saved with (tools/pr-assets.sh)`;
+  },
+};
+
+if (import.meta.main) {
+  const [what, repo, since, ...rest] = process.argv.slice(2);
+  console.log(TO_DO[what](repo, gitIn(repo)("merge-base", since, "HEAD").trim(), ...rest));
+}

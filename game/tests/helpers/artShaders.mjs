@@ -2,7 +2,13 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-const OWN = ["game/shaders.html", "game/src/debug/shaders.ts", "game/src/debug/shaderWorld.ts", "game/tests/e2e/art-shaders.mjs", "game/package-lock.json"];
+export const OWN = [
+  "game/shaders.html",
+  "game/src/debug/shaders.ts",
+  "game/src/debug/shaderWorld.ts",
+  "game/tests/e2e/art-shaders.mjs",
+  "game/package-lock.json",
+];
 const GLSL = /art\/hooks|\bvec[234] |ShaderChunk|\bvarying |gl_[A-Z]|onBeforeCompile/;
 
 /** Whether a changed file can break a shader of an art style. `read` returns its text, "" when it was deleted. */
@@ -19,5 +25,3 @@ export function changedArtShader(repo, since) {
   const read = (file) => (existsSync(path.join(repo, file)) ? readFileSync(path.join(repo, file), "utf8") : "");
   return names.split("\n").find((file) => file && touchesArtShaders(file, () => read(file)));
 }
-
-if (import.meta.main) console.log(changedArtShader(process.argv[2], process.argv[3]) ?? "");

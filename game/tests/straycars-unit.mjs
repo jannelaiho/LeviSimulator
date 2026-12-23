@@ -85,9 +85,14 @@ const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false 
   ok(!next(g, nearHome, { friends: [player(0, 0, "v28")] }), "a friend indoors may have just left the village car there");
   ok(!next(g, nearHome, { friends: [{ cur: null }] }), "and so may one whose place is not known yet");
   ok(!next(g, nearHome, { heardAt: (x) => x === home.x }), "it waits while a car I only heard of stands in its place");
-  const beside = M.makeVehicle(g.s, "car", home.x + 2.7, home.z, 0, "#ffffff", flat);
-  ok(next(g, nearHome), "a car in the next bay is not in the way");
-  g.d.vehicles.splice(g.d.vehicles.indexOf(beside), 1);
+  const pair = parked.flatMap((a) => parked.filter((b) => b !== a && Math.hypot(b.x - a.x, b.z - a.z) < 4).map((b) => [a, b]))[0];
+  const n = game(pair[0].id);
+  const beside = M.makeVehicle(n.s, "car", pair[1].x, pair[1].z, 0, "#ffffff", flat, pair[1].id);
+  const nearPair = { x: pair[0].x + 150, z: pair[0].z + 150 };
+  ok(next(n, nearPair), "a car standing in the next bay, its own, is not in the way");
+  beside.x = pair[0].x + Math.sin(pair[0].yaw) * 3;
+  beside.z = pair[0].z + Math.cos(pair[0].yaw) * 3;
+  ok(!next(n, nearPair), "but one that sticks half out of the free bay is");
   const other = M.makeVehicle(g.s, "car", home.x, home.z, 0, "#ffffff", flat);
   ok(!next(g, nearHome), "it waits while another car stands in its place");
   g.d.vehicles.splice(g.d.vehicles.indexOf(other), 1);

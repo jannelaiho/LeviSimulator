@@ -466,8 +466,14 @@ for (const [moved, told] of [
   const net = { remotes: { map: new Map() }, client: { isOnline: true } };
   const sync = new g.ParkedSync(net, flat, { netTaken: new Set() });
   net.onParked(0, [CAR, 5000, -3000, 0, 0, 0, 0, 0, 0]);
-  ok(sync.heardAt(50.5, -30, 2, 7), "a car that others moved is known to stand there before my game puts it up");
-  ok(!sync.heardAt(60, -30, 2, 7) && !sync.heardAt(50.5, -30, 2, CAR), "but not 10 m away, nor in its own way");
+  ok(
+    sync.heardAt(50.5, -30, 2, () => false),
+    "a car that others moved is known to stand there before my game puts it up",
+  );
+  ok(
+    !sync.heardAt(60, -30, 2, () => false) && !sync.heardAt(50.5, -30, 2, (id, x, z) => id === CAR && x === 50 && z === -30),
+    "but not 10 m away, nor when it may be ignored",
+  );
 }
 
 console.log(bad ? `${bad} FAILED` : "ALL OK");

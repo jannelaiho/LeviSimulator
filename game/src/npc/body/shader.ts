@@ -1,7 +1,5 @@
 import type { Joints } from "./mesh";
 
-/** The material number of a body whose colours come from a picture instead of this shader. */
-export const PICTURED = 20;
 const TEXEL = 25 * 3;
 const f = (n: number): string => n.toFixed(4);
 
@@ -34,10 +32,6 @@ attribute vec4 aBone;
 attribute vec4 aWeight;
 attribute vec4 aMeta;
 attribute float aRow;
-#ifdef PICTURED
-attribute vec2 aPictureAt;
-varying vec2 vPictureAt;
-#endif
 uniform highp sampler2D uBones;
 uniform float uNpcTime;
 varying vec4 vBody;
@@ -171,12 +165,7 @@ if (aWeight.y > 0.0) skin += boneAt(aBone.y) * aWeight.y;
 if (aWeight.z > 0.0) skin += boneAt(aBone.z) * aWeight.z;
 if (aWeight.w > 0.0) skin += boneAt(aBone.w) * aWeight.w;
 vec3 posed = position, posedNormal = normal;
-#ifdef PICTURED
-bool isHand = aMeta.w > 0.5;
-#else
-bool isHand = int(aMeta.x + 0.5) == 2;
-#endif
-if (isHand) {
+if (int(aMeta.x + 0.5) == 2) {
   float fist = cell(${TEXEL} + (position.x < 0.0 ? 3 : 4)).a;
   if (fist > 0.0) closeHand(posed, posedNormal, int(aMeta.y + 0.5) == 15, fist);
 }
@@ -246,10 +235,6 @@ if (outfit > 0) {
 bool onHead = mat == 4 || mat == 5 || mat == 6 || mat == 7 || mat == 8 || mat == 11 || mat == 14 || mat == 10 && show != 12 || mat == 9 && show != 13;
 if (onHead) shapeHead(rest, mat, show, skull, build.w);
 else shapeTrunk(rest, mat, show, build, int(vWorn.w));
-#ifdef PICTURED
-rest = posed;
-vPictureAt = aPictureAt;
-#endif
 vBody = vec4(position, ao);
 vTint = vec4(tint, float(mat));
 bool pomless = mat == 14 && hat == 4;
@@ -271,10 +256,6 @@ if (accent.a > 0.0) {
 `;
 
 const fragmentHead = (j: Joints): string => `
-#ifdef PICTURED
-uniform sampler2D uPicture;
-varying vec2 vPictureAt;
-#endif
 varying vec4 vBody;
 varying vec3 vBN;
 flat varying vec4 vTint;
@@ -638,10 +619,7 @@ export function surfacePatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
     .replace("#include <begin_vertex>", POSITION);
   sh.fragmentShader = sh.fragmentShader
     .replace("void main() {", `${fragmentHead(j)}\nvoid main() {\nfloat bodyRoughness = 0.8;`)
-    .replace(
-      "#include <color_fragment>",
-      "shadeCharacter(diffuseColor.rgb, bodyRoughness);\n#ifdef PICTURED\ndiffuseColor.rgb = texture2D(uPicture, vPictureAt).rgb;\n#endif",
-    )
+    .replace("#include <color_fragment>", "shadeCharacter(diffuseColor.rgb, bodyRoughness);")
     .replace("#include <roughnessmap_fragment>", "float roughnessFactor = bodyRoughness;")
     .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
 }

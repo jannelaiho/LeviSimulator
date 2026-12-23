@@ -178,8 +178,7 @@ export function drawBody(material: THREE.MeshStandardMaterial): void {
     const consts = `vec3 KEYE = (vec3(${eye}) - vec3(0.0, NECK_Y, 0.0)) / HEAD;\nfloat KSHOULDER = ${shoulder};`;
     sh.vertexShader = VARY + insert(sh.vertexShader, "if (onHead) shapeHead(", `${consts}\n${SHAPE}\nif (onHead) shapeHead(`);
     const shade = "shadeCharacter(diffuseColor.rgb, bodyRoughness);";
-    const skin =
-      "bool kSkin = vMat == 20 || vMat == 4 || vMat == 16 || vMat == 11 || vMat == 2 && (vBits.z > 0 || vC1.r > vC1.b * 1.8) || vBits.z == 2 && vMat == 15;";
+    const skin = "bool kSkin = vMat == 4 || vMat == 16 || vMat == 11 || vMat == 2 && (vBits.z > 0 || vC1.r > vC1.b * 1.8) || vBits.z == 2 && vMat == 15;";
     let fragment = insert(sh.fragmentShader, "void main() {", `${DRAW}\nvoid main() {\nvec2 kAcross = fwidth(vB.xy);`);
     fragment = insert(fragment, shade, `${shade}\nif (styleL.w > 0.5) drawPerson(diffuseColor.rgb, kAcross);\n${skin}`);
     sh.fragmentShader = VARY + insert(fragment, "#include <opaque_fragment>", `#include <opaque_fragment>${PRINT}`);

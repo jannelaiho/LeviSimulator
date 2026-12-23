@@ -13,7 +13,6 @@ import { showBeasts } from "./beastShow";
 import { showSeats } from "./seatShow";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "../npc/body/cast";
-import { loadRacer, racer } from "./racer";
 import { loadBody } from "../npc/body/mesh";
 import { idlePose, walkPose, skiPose, seatedPose, boardPose, buttPose, crashPose } from "../npc/anim";
 import { kickSledPose, sledRidePose } from "../player/ridePose";
@@ -34,7 +33,6 @@ import { sitOn } from "../interiors/life";
 import { Heavens } from "../world/heavens";
 const q = new URLSearchParams(location.search);
 if (CHARACTER_BODY_ENABLED) await loadBody();
-if (q.get("racer")?.includes("new")) await loadRacer();
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const width = Number(q.get("w")) || 1400;
 const height = Number(q.get("h")) || 600;
@@ -95,8 +93,6 @@ if (set === "beasts") {
     if (q.get("player")) looks[i] = l = playerLook();
     const role = pick("role", i);
     if (role) l = castLook(l, "street", role as RoleName);
-    if (q.has("racer")) l = racer(pick("racer", i) === "new");
-    if (q.has("racer")) document.body.dataset.look = JSON.stringify(l, (_, v) => (v?.isColor ? v.getHexString() : v));
     const worn = dressed(l, pick("wear", i));
     const pose: RestPose = newPose();
     if (walk) {

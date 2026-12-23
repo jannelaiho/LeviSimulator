@@ -4,7 +4,7 @@ import { artMaterial } from "../../art/hooks";
 import { FEAT, type Look } from "../rigTypes";
 import { castOf, HAT, ownHat, ownJacket } from "./cast";
 import type { Motion, Motions } from "./motion";
-import { depthPatch, PICTURED, SAT_ON_HEM, surfacePatch } from "./shader";
+import { depthPatch, SAT_ON_HEM, surfacePatch } from "./shader";
 
 type V3 = readonly [number, number, number];
 export interface Joints {
@@ -131,57 +131,6 @@ export async function loadBody(): Promise<void> {
   data = parseBody(await download(new URL("./character.bin", import.meta.url).href));
 }
 
-/** The Blender-made racer: 28 bytes a vertex, its own picture, and a second shape for Comic strip. */
-const PICTURED_VERTEX = 28;
-let pictured: (BodyData & { picture: THREE.Texture }) | null = null;
-export const picturedData = (): typeof pictured => pictured;
-export async function loadPictured(comic: boolean): Promise<void> {
-  if (pictured || !data) return;
-  const url = comic ? new URL("./racer-comic.webp", import.meta.url) : new URL("./racer-painted.webp", import.meta.url);
-  const [file, picture] = await Promise.all([download(new URL("./racer.bin", import.meta.url).href), new THREE.TextureLoader().loadAsync(url.href)]);
-  picture.colorSpace = THREE.SRGBColorSpace;
-  picture.flipY = false;
-  picture.anisotropy = 4;
-  const bytes = new DataView(file);
-  const headLength = bytes.getUint32(0, true);
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, headLength))) as Header;
-  let at = 4 + headLength;
-  const levels = head.levels.map(({ verts, index }) => {
-    const position = new Float32Array(verts * 3);
-    const normal = new Int8Array(verts * 4);
-    const meta = new Uint8Array(verts * 4);
-    const bone = new Uint8Array(verts * 4);
-    const weight = new Uint8Array(verts * 4);
-    const uv = new Uint16Array(verts * 2);
-    for (let v = 0; v < verts; v++, at += PICTURED_VERTEX) {
-      for (let k = 0; k < 3; k++) {
-        position[v * 3 + k] = bytes.getInt16(at + (comic ? 20 : 0) + k * 2, true) / head.scale;
-        normal[v * 4 + k] = bytes.getInt8(at + 6 + k);
-      }
-      meta.set([PICTURED, 0, 255, bytes.getUint8(at + 9)], v * 4);
-      for (let k = 0; k < 4; k++) {
-        bone[v * 4 + k] = bytes.getUint8(at + 10 + k);
-        weight[v * 4 + k] = bytes.getUint8(at + 14 + k);
-      }
-    }
-    for (let v = 0; v < verts; v++, at += 4) {
-      uv[v * 2] = bytes.getUint16(at, true);
-      uv[v * 2 + 1] = bytes.getUint16(at + 2, true);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(position, 3));
-    g.setAttribute("normal", new THREE.BufferAttribute(normal, 4, true));
-    g.setAttribute("aMeta", new THREE.BufferAttribute(meta, 4));
-    g.setAttribute("aBone", new THREE.BufferAttribute(bone, 4));
-    g.setAttribute("aWeight", new THREE.BufferAttribute(weight, 4, true));
-    g.setAttribute("aPictureAt", new THREE.BufferAttribute(uv, 2, true));
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(file.slice(at, at + index * 2)), 1));
-    at += Math.ceil(index / 2) * 4;
-    return g;
-  });
-  pictured = { joints: data.joints, inverse: data.inverse, levels, picture };
-}
-
 const NO_COLOR = new THREE.Color("#4a3426");
 
 export class BodyMeshes {
@@ -202,19 +151,17 @@ export class BodyMeshes {
     name: string,
     private readonly body: BodyData,
     uniforms: { glow: { value: number }; time: { value: number } },
-    picture: THREE.Texture | null = null,
   ) {
     this.height = Math.min(16, capacity);
     this.array = new Float32Array(TEXELS * this.height * 4);
     this.bones = { value: this.newTexture() };
-    const shared = { ...(picture && { uPicture: { value: picture } }), uBones: this.bones, uNpcGlow: uniforms.glow, uNpcTime: uniforms.time };
+    const shared = { uBones: this.bones, uNpcGlow: uniforms.glow, uNpcTime: uniforms.time };
     const surface = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
-    surface.defines = { ...(surface.defines ?? {}), STYLE_RIM: "", ...(picture && { PICTURED: "" }) };
+    surface.defines = { ...(surface.defines ?? {}), STYLE_RIM: "" };
     surface.onBeforeCompile = (sh) => surfacePatch(sh, shared, body.joints);
     surface.customProgramCacheKey = () => "character-body";
     artMaterial("body", surface);
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-    if (picture) depth.defines = { ...(depth.defines ?? {}), PICTURED: "" };
     depth.onBeforeCompile = (sh) => depthPatch(sh, shared, body.joints);
     depth.customProgramCacheKey = () => "character-body-depth";
     artMaterial("bodyShadow", depth);

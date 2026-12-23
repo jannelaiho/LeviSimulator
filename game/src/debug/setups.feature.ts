@@ -1,9 +1,8 @@
 import { defineFeature } from "../features/context";
 import type { AppContext } from "../features/context";
 import * as THREE from "three";
-import { idlePose, walkPose } from "../npc/anim";
+import { idlePose } from "../npc/anim";
 import { makeLook, type Outfit } from "../npc/look";
-import { racer } from "./racer";
 import { FEAT, newPose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import { GUN_IDS, type GunId } from "../combat/weapons";
@@ -141,26 +140,6 @@ export default defineFeature("setups", {
             const p = people[i];
             idlePose(p.pose, 2 + i, 0, i);
             c.batch.add(p.x, p.y, p.z, mid.yaw + Math.PI, p.pose, p.look, 0);
-          }
-        };
-        extras.push(drawRow);
-        return true;
-      },
-      racers(dist = 3, gap = 0.95, act = "idle", only = ""): Result {
-        const mid = ahead(ctx, dist);
-        const people = ["old", "new"]
-          .filter((who) => !only || who === only)
-          .map((who, i, all) => {
-            const p = ahead(ctx, dist, (i - (all.length - 1) / 2) * gap);
-            return { ...p, y: ctx.simWorld.heightAt(p.x, p.z), pose: newPose(), look: racer(who === "new") };
-          });
-        const { extras } = ctx.npcs;
-        if (drawRow) extras.splice(extras.indexOf(drawRow), 1);
-        drawRow = (c) => {
-          for (const p of people) {
-            if (act === "walk") walkPose(p.pose, performance.now() / 160, 1.5);
-            else idlePose(p.pose, 2, 0, 2);
-            c.batch.add(p.x, p.y, p.z, mid.yaw + Math.PI + 0.35, p.pose, p.look, 0);
           }
         };
         extras.push(drawRow);

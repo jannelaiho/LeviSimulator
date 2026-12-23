@@ -488,6 +488,13 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
 }
 
 {
+  const p = Object.create(M.Profiles.prototype);
+  Object.assign(p, { store: new M.CharStore(), preview: { restore() {} }, render() {}, flyIn: true });
+  p.toTitle();
+  ok(p.flyIn === false, "a start that ends back at the title does not leave its flight to the next character");
+}
+
+{
   const engine = new M.AchEngine(M.freshChar(), { lifts: 1, venues: 1 });
   const trip = M.newState(0, 0, 1);
   const owe = () => [{ id: "quests", tier: 0, money: 50, pass: true, look: "gold_suit" }];

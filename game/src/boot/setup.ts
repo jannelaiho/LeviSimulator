@@ -287,8 +287,9 @@ export function bootUi(g: Game): void {
   g.profiles.onQuit = () => {
     if (!g.run.playing) return;
     saveGame(g);
-    g.run.left = g.profiles.activeSave() ?? "";
-    if (g.profiles.playing) g.profiles.cloud?.leave(g.profiles.playing);
+    const { playing, store, cloud } = g.profiles;
+    g.run.left = (playing && store.readSave(playing.id)) ?? "";
+    if (playing) cloud?.leave(playing);
     host.get("phone").close();
     closeAudioSettings();
     choice.close();

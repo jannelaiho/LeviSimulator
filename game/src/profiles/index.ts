@@ -293,6 +293,7 @@ export class Profiles {
 
   toTitle(): void {
     this.playing = null;
+    this.flyIn = false;
     this.store.playing = null;
     this.preview.restore();
     this.menuOpen = false;

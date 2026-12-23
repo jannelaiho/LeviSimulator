@@ -1,5 +1,6 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { bundleWorld, buildWorld } from "./helpers/world.mjs";
+import { bundleWorld } from "./helpers/world.mjs";
+import { readVillage } from "./helpers/village.mjs";
 
 installBrowserStubs();
 const M = await bundleWorld(`
@@ -17,8 +18,7 @@ const check = (c, name) => {
   if (!c) failures++;
 };
 
-const { world } = buildWorld(M);
-world.liftNear = world.venueNear = () => null;
+const world = { ...(await readVillage()).world, liftNear: () => null, venueNear: () => null };
 const courses = world.features.pistes.map((p) => M.buildCourse(p, world.heightAt)).filter(Boolean);
 const DT = 1 / 20;
 

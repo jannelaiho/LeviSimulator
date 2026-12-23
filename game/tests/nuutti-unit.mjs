@@ -1,7 +1,8 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
-const { bundleWorld, buildWorld } = await import("./helpers/world.mjs");
+const { bundleWorld } = await import("./helpers/world.mjs");
+const { readVillage } = await import("./helpers/village.mjs");
 const M = await bundleWorld(`
 export { seasonAt } from "./src/season/calendar.ts";
 export { seasonFrame, onSeasonChange } from "./src/season/index.ts";
@@ -38,8 +39,8 @@ M.seasonFrame(helsinki(13, 0), 1);
 M.seasonFrame(helsinki(14, 0), 1);
 ok(changes === 2, "a game left running makes new plans when the day begins and when it ends");
 
-const r = buildWorld(M);
-const W = Object.assign(r.world, { doors: r.town.doors });
+const r = await readVillage();
+const W = { ...r.world, doors: r.town.doors };
 const goatsOn = (d) => {
   M.seasonFrame(helsinki(d, 12), 1);
   return Array.from({ length: 40 }, (_, i) => M.dayPlan(i + 2, r.places).filter((h) => h.kind === "nuutti"));

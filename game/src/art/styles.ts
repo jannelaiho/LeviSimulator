@@ -1,5 +1,6 @@
 import { readNote, writeNote } from "../deviceNote";
 import { addCrash, diedOnScreen, isSet, LOST_KEY, mark, watchRun } from "../render/crashLog";
+import { report } from "../telemetry/report";
 import { LOW_END, MIN_GFX_KEY } from "../ui/device";
 import { type ArtStyle, useArtStyle } from "./hooks";
 
@@ -115,6 +116,7 @@ export function takeStyleNotice(): string | null {
 /** False when the page is about to reload instead. */
 export async function loadArtStyle(touch: boolean): Promise<boolean> {
   const died = touch && diedOnScreen(RUNNING);
+  if (died) report("died", "the page ended while on screen");
   let choice = pickStyle(location.search, readSaved());
   if (choice && died && addCrash(CRASHES) >= MAX_CRASHES) {
     const wasLight = LOW_END || isSet(MIN_GFX_KEY);

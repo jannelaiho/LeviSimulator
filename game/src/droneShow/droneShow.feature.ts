@@ -22,6 +22,7 @@ import {
   payout,
   rogueAt,
   SHOW_ALT,
+  SHOW_OFF,
   SPAN,
   TRIGGER_R,
   type Drop,
@@ -76,6 +77,7 @@ interface Show {
   ctx: AppContext;
   events: Handles["events"];
   sq: readonly number[];
+  sky: Vec3;
   crew: THREE.Group;
   collector: THREE.Group;
   drone: THREE.Group;
@@ -140,12 +142,12 @@ const reset = (k: Show): void => {
 };
 
 const slotPos = (k: Show, i: number, t: number, px: number, pz: number, out: Vec3): void => {
-  const { sq, slot } = k;
+  const { sky, slot } = k;
   formation(t, i, DRONES, slot);
-  const a = Math.atan2(pz - sq[1], px - sq[0]) + Math.PI / 2;
-  out[0] = sq[0] + Math.cos(a) * slot[0] * SPAN;
-  out[2] = sq[1] + Math.sin(a) * slot[0] * SPAN;
-  out[1] = k.ctx.world.heightAt(sq[0], sq[1]) + SHOW_ALT + slot[1] * SPAN * 0.8;
+  const a = Math.atan2(pz - sky[2], px - sky[0]) + Math.PI / 2;
+  out[0] = sky[0] + Math.cos(a) * slot[0] * SPAN;
+  out[2] = sky[2] + Math.sin(a) * slot[0] * SPAN;
+  out[1] = sky[1] + slot[1] * SPAN * 0.8;
 };
 
 const begin = (k: Show, h: Happening): void => {
@@ -290,7 +292,7 @@ const onFrame = (k: Show, f: FrameInfo): void => {
   if (!f.paused && f.playing) {
     if (h && k.tR === null && onFoot(s) && dist(s, k.sq[0], k.sq[1]) < TRIGGER_R) begin(k, h);
     if (k.tR !== null) k.tR += f.dt;
-    if (k.hum.tick(f.dt)) audio.playOutdoors("droneHum", k.sq[0], k.ctx.world.heightAt(k.sq[0], k.sq[1]) + SHOW_ALT, k.sq[1], { gain: 0.6, ref: 25 });
+    if (k.hum.tick(f.dt)) audio.playOutdoors("droneHum", k.sky[0], k.sky[1], k.sky[2], { gain: 0.6, ref: 25 });
   }
 
   fillFormation(k, f.clock, p);
@@ -399,6 +401,14 @@ const forceShow = (k: Show): void => {
 function createShow(ctx: AppContext): Show {
   const events = ctx.get("events");
   const sq = events.places.square;
+  const { path } = events.places.torch;
+  const slope = path.at(path.total / 2);
+  const away = Math.hypot(slope[0] - sq[0], slope[1] - sq[1]) || 1;
+  const sky: Vec3 = [
+    sq[0] + ((slope[0] - sq[0]) / away) * SHOW_OFF,
+    ctx.world.heightAt(sq[0], sq[1]) + SHOW_ALT,
+    sq[1] + ((slope[1] - sq[1]) / away) * SHOW_OFF,
+  ];
   const crew = buildTourist();
   const collector = buildTourist();
   const drone = buildDrone();
@@ -425,6 +435,7 @@ function createShow(ctx: AppContext): Show {
     ctx,
     events,
     sq,
+    sky,
     crew,
     collector,
     drone,

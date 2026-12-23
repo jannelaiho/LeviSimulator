@@ -57,7 +57,7 @@ export function weatherOverGround(camera: THREE.Camera, world: ArtWorld): void {
   }
   uRise.value = rise;
   flood.uFloodMap.value = world.groundGlow.map.value;
-  flood.uFlood.value.set(world.groundGlow.half, world.groundGlow.strength.value);
+  flood.uFlood.value.set(world.groundGlow.half, world.groundGlow.flood.value);
 }
 
 const FLOOD_V = `
@@ -323,9 +323,6 @@ export const weather = {
   eventPuffs: paintPuffs,
   eventFlames(m) {
     paintLight(m, "varying vec4 vC;", "vC.rgb * vC.a");
-  },
-  fireworks(m) {
-    paintLight(m, "varying vec3 vC; varying float vA;", "vC * vA * 1.2");
   },
   /** Dabs that all lean the same way, as one hand would lay them. The show moves its sparks about in its list, so a dab cannot be turned by its number. */
   rocketSparks(m) {

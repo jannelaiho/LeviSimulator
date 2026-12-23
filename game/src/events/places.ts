@@ -32,6 +32,8 @@ export interface Places {
   hotels: Pt[];
   shops: Pt[];
   santa: Pt;
+  /** the field of the snowball fight, which the snowball feature finds once the world is built */
+  snowfight: Pt;
   airport: Pt;
   sculptures: Pt[];
   kicker: { path: Path; name: string; s: number; lip: Pt; dir: Pt; start: Pt; table: Pt; land: Pt };
@@ -401,6 +403,7 @@ export function buildPlaces(w: World): Places {
     hotels: hotels.length ? hotels : [[village.x, village.z]],
     shops: shops.length ? shops : [[village.x, village.z]],
     santa,
+    snowfight: sq,
     airport: airportSpot(w, village),
     sculptures,
     kicker,

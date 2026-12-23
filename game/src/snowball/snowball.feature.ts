@@ -31,6 +31,11 @@ export default defineFeature("snowball", {
       toast: (text, kind = "info") => ctx.toast(text, kind),
       clockOffset: () => worldClock.debugOffsetMs,
     });
+    const field = snowball.field;
+    if (field) {
+      events.places.snowfight = [field.x, field.z];
+      events.rules.clearPlans();
+    }
     ctx.onTick("steer", (t) => snowball.steer(t.input), { after: ["conga"] });
     ctx.onFrame("beforeDrive", (f) => snowball.update(f.dt, f.paused));
     ctx.debugGlobal("__leviSnow", snowball);

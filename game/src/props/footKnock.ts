@@ -1,6 +1,5 @@
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
-import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
 import type { Net } from "../net";
@@ -17,6 +16,7 @@ import { toast } from "../sim/state";
 import { audio } from "../audio";
 import { KnockNet, HOW_NAME, dirOf } from "./knockNet";
 import { Snowmen, type Snowman } from "../snowman/snowmen";
+import type { WayWorld } from "../world/wayFree";
 import { RoundSolids } from "../world/thinSolids";
 import type { SnowballGlue } from "../snowball";
 import type { BuiltForts } from "../snowfort/builtForts";
@@ -86,7 +86,7 @@ const TGT: SweepTarget[] = [];
 
 export interface FootKnockOptions {
   scene: THREE.Scene;
-  world: World;
+  world: WayWorld;
   npcs: NpcSystem;
   getState: () => SimState;
   commands: Command[];

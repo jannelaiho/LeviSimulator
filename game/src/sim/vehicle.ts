@@ -1,5 +1,5 @@
 import { aboveVehicle } from "./climb";
-import { driveOf, isMoving, newDriveState, VEHICLE_SPECS } from "./vehicleBase";
+import { driveOf, isMoving, newDriveState, pushOffVehicle, VEHICLE_PAD_M, VEHICLE_SPECS } from "./vehicleBase";
 export { driveOf, newDriveState, VEHICLE_SPECS };
 export type { VehicleSpec } from "./vehicleBase";
 import { wx } from "../weather/state";
@@ -1236,27 +1236,9 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
 
   if (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed") {
     for (const q of d.vehicles) {
-      const qs = VEHICLE_SPECS[q.kind];
-      const dx = p.x - q.x,
-        dz = p.z - q.z;
-      if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
+      if (Math.abs(p.x - q.x) > 5 || Math.abs(p.z - q.z) > 5) continue;
       if (aboveVehicle(s, q.y, q.kind)) continue;
-      const fx = -Math.sin(q.yaw),
-        fz = -Math.cos(q.yaw);
-      const lf = dx * fx + dz * fz;
-      const lr = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw);
-      const hl = qs.len / 2 + 0.35,
-        hw = qs.wid / 2 + 0.35;
-      if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
-      if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
-        const push = (hl - Math.abs(lf)) * Math.sign(lf || 1);
-        p.x += fx * push;
-        p.z += fz * push;
-      } else {
-        const push = (hw - Math.abs(lr)) * Math.sign(lr || 1);
-        p.x += Math.cos(q.yaw) * push;
-        p.z += -Math.sin(q.yaw) * push;
-      }
+      if (!pushOffVehicle(q, p, VEHICLE_PAD_M)) continue;
       if (p.mode === "ski" && p.speed > 8) p.vx = p.vz = 0;
     }
     const pc = d.police;

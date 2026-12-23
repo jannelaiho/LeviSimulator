@@ -48,6 +48,8 @@ interface Index {
   gone?: string[];
 }
 
+let refusalSaid = false;
+
 const ls = {
   get: (k: string): string | null => {
     try {
@@ -60,7 +62,9 @@ const ls = {
     try {
       localStorage.setItem(k, v);
       return true;
-    } catch {
+    } catch (e) {
+      if (!refusalSaid) console.warn("[profiles] the browser refused to save", e);
+      refusalSaid = true;
       return false;
     }
   },

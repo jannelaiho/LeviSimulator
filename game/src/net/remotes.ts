@@ -1047,6 +1047,7 @@ export class RemotePlayer {
     tph.heldTilt = 0;
     const throwing = this.held.at >= 0 && this.held.at < THROW_TOTAL;
     const climbing = mode === "walk" && climbFromWire(s.vcol) != null;
+    let handling = false;
     if (remoteHands.pose) {
       const g = HAND_GATE;
       g.mode = mode;
@@ -1060,17 +1061,15 @@ export class RemotePlayer {
       g.armed = fr.armed;
       g.cup = (flags & F.cup) !== 0;
       const hr = remoteHands.pose(this.id, tp, g);
-      if (hr != null) {
-        fr.rate = Math.max(fr.rate, hr);
-        freeHandBusy(tp);
-      }
+      handling = hr != null;
+      if (hr != null) fr.rate = Math.max(fr.rate, hr);
     }
     const tool = mode === "walk" && !fr.fallen && !fr.armsUsed ? toolInHand(this.id) : 0;
     if (tool) holdTool(tp, tool);
     const handsFree = !fr.fallen && !fr.fightOn && !fr.armsUsed && !fr.armed && !throwing && !climbing && fr.mounted == null;
     const load = mode === "walk" && handsFree && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
     if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
-    if (fr.fightOn || fr.armsUsed || throwing || climbing || fr.mounted != null || emoteFromBits(flags) !== 0) freeHandBusy(tp);
+    if (handling || fr.fightOn || fr.armsUsed || throwing || climbing || fr.mounted != null || emoteFromBits(flags) !== 0) freeHandBusy(tp);
     const equipmentActive = this.equipmentT < 1;
     fr.equipmentActive = equipmentActive;
     if (equipmentActive && !fr.fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {

@@ -75,7 +75,7 @@ info = { text: "<b>POLIISI!</b> Stop the vehicle", only: true };
 ok(line.text() === info.text, "the next chase says it again");
 
 registerAction({ id: "seat", priority: PRIORITY.talk, label: () => "Get out", run: () => true });
-info = { text: "Riding with Testi" };
+info = { text: "Riding with Testi", standing: true };
 shownFor(1);
 ok(line.text() === "<b>E</b>: Get out", `a passenger's line holds only what the button says, so it hides (${line.text()})`);
 

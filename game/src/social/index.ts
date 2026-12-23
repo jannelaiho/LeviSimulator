@@ -12,7 +12,7 @@ import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
 import { audio } from "../audio";
 import type { Meetup, MeetDest } from "./meetup";
-import { BEAM_FEE } from "./meetup";
+import { BEAM_FEE, tooFarToWalk } from "./meetup";
 import { pingPlace } from "./pingPlace";
 import { keyHint } from "./keyHint";
 import { TOUCH } from "../ui/device";
@@ -474,10 +474,11 @@ export class SocialSystem {
       const d = Math.hypot(l.target.x - p.x, l.target.z - p.z);
       if (
         this.meetup &&
+        tooFarToWalk(d) &&
         (l.kind === "sugg" || l.kind === "invite") &&
         this.showMeet(
           { label: l.target.label, follow: l.target.follow, who: l.ids, x: l.target.x, z: l.target.z, interior: l.target.interior },
-          `Arrow set → ${l.target.label}, ${km(d)}`,
+          "Too far to walk?",
           "walk",
         )
       )
@@ -489,14 +490,14 @@ export class SocialSystem {
         this.show({
           kind: "taxi",
           key: "taxi",
-          html: `Arrow set → ${escapeHtml(l.target.label)}, ${km(d)}<em> · taxi there for €${fee}?</em>`,
+          html: `Taxi there for €${fee}?`,
           until: now() + 10,
           ids: [],
           target: l.target,
         });
         return;
       }
-      this.o.toast(`Arrow → ${l.target.label} (${km(d)}). Follow the beacon.`, "info");
+      if (s.interior) this.o.toast(`Arrow → ${l.target.label} (${km(d)}). Follow the beacon.`, "info");
     }
     this.hide(T.goGap);
   }

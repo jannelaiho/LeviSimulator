@@ -520,6 +520,13 @@
   max-width: 560px;
   background: radial-gradient(ellipse at 50% 35%, #34404d 0%, #1a2028 70%);
 }
+.pf-view {
+  position: absolute;
+  inset: 0 0 32px;
+}
+.pf-empty .spawnsel {
+  display: none !important;
+}
 .pf-stage .pf-canvas {
   position: absolute;
   inset: 0;

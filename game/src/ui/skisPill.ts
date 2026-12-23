@@ -19,6 +19,8 @@ export function stowLabel(stow: Stow | null, skisHold: string, skisShown: boolea
   return stow === "down" ? "put down" : skisHold;
 }
 
+export const rackCaption = (skisHold: string): string => (skisHold.endsWith("in the rack") ? `Hold: ${skisHold}` : "");
+
 const SETTLE_MS = 500;
 /** A longer gap between frames is a menu, another app or a locked phone. */
 const LONGEST_FRAME_MS = 250;

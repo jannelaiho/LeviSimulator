@@ -20,7 +20,7 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { shortLabel, layoutChoices, refusal, choiceKey, stepSlot, LABEL_MAX, FLAT_MAX, RING_MAX, slotKey } = M;
-const { fitFont, joinAt, backAt, nextAt, takeTurn } = M;
+const { fitFont, insideOval, meetsOval, joinAt, backAt, nextAt, takeTurn } = M;
 const { counterChoices, leavesCounter, COUNTER_GROUPS, COUNTER_REST, ITEMS, venueMenu, styleMenu } = M;
 
 let bad = 0;
@@ -45,6 +45,23 @@ ok(fitFont(15, 90, 110) === 0, "a word that fits keeps its size");
 ok(fitFont(15, 113, 98) === 13, "a word too wide for its slot gets smaller instead of breaking");
 ok(fitFont(15, 400, 72) === 10.5, "but never too small to read");
 ok(fitFont(15, 100, 0) === 0, "a wheel that is not laid out yet is left alone");
+
+{
+  const wheel = { left: 100, top: 50, width: 400, height: 200 };
+  const line = (width, y) => ({ left: 300 - width / 2, top: y - 8, width, height: 16 });
+  ok(insideOval([line(120, 120), line(180, 150)], wheel, 0.5, 0.5), "short lines round the middle lie inside it");
+  ok(!insideOval([line(120, 150), line(120, 195)], wheel, 0.5, 0.5), "a line on the slice below the middle does not");
+  ok(!insideOval([line(190, 175)], wheel, 0.5, 0.5), "nor a long one where the oval narrows");
+  const label = { left: 380, top: 142, width: 90, height: 16 };
+  ok(meetsOval([label], wheel, 0.5, 0.5), "a label that starts in the middle meets it");
+  ok(!meetsOval([{ ...label, left: 405 }], wheel, 0.5, 0.5), "one beside it does not");
+}
+
+for (const e of [
+  ...Object.values(ITEMS).map((i) => ({ label: i.short ?? shortLabel(i.name), of: i.name })),
+  { label: "Helicopter to the fell", of: "the helicopter" },
+])
+  if (e.label.length > LABEL_MAX || /…$/.test(e.label)) ok(false, `"${e.label}" of ${e.of} is cut`);
 
 const G = [
   { id: "beer", label: "Beer & cider" },

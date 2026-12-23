@@ -3,7 +3,8 @@ import { mountFeature } from "./helpers/featureCtx.mjs";
 import { buildStage, bundleFeatures, installPage } from "./helpers/featureStage.mjs";
 
 const FRAME_S = 0.1;
-const FRAMES = 4;
+const FRAMES = 25;
+const LONGEST_TIMER_MS = 3600_000;
 
 const page = installPage();
 let bad = 0;
@@ -51,6 +52,8 @@ async function start(feature, newStage, M) {
   doing = "at the start";
   attempt(() => mountFeature(feature, state, { own }));
   await chunksLoaded();
+  const offered = () => ["E", "Q", "C"].flatMap((key) => attempt(() => M.available(key, state)) ?? []).map((offer) => offer.a);
+  const ran = new Set();
   let clock = 0;
   const input = { forward: 1, right: 0, run: false, jump: false, camYaw: 0 };
   for (const [name, enter] of Object.entries(scenes)) {
@@ -63,13 +66,23 @@ async function start(feature, newStage, M) {
       const frame = { dt: FRAME_S, clock, state, pos, playing: true, paused: false, active: true, bg: false, ...over };
       for (const fn of hooks.frame) attempt(fn, frame);
       for (const fn of hooks.ask) attempt(fn, state);
-      for (const key of ["E", "Q", "C"]) attempt(() => M.available(key, state));
+      for (const a of offered()) for (const ask of [a.at, a.holdLabel]) if (ask) attempt(ask.bind(a), state);
+    }
+    for (const a of offered()) {
+      if (ran.has(a)) continue;
+      ran.add(a);
+      doing = `${name}, doing ${a.id}`;
+      for (const act of ["pressed", "run", "hold", "release"]) attempt(() => a[act]?.(state, own.commands));
     }
     await chunksLoaded();
   }
+  doing = "in a slow timer";
+  attempt(page.pass, LONGEST_TIMER_MS);
+  await chunksLoaded();
   doing = "when taken away";
   for (const fn of hooks.dispose) attempt(fn);
   page.clear();
+  M.registered.length = 0;
   return [...faults].map(([text, when]) => `${[...when].join(", ")}: ${text}`);
 }
 

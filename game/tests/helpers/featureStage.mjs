@@ -8,6 +8,8 @@ import { anything } from "./featureCtx.mjs";
 import { globs } from "./globs.mjs";
 import { ROOT, WORLD_DIR } from "./world.mjs";
 
+const BUNDLE = "features-bundle.js";
+
 const STAGE_EXPORTS = `
 export * as THREE from "three";
 export { FEATURES } from "./src/features/registry.ts";
@@ -15,7 +17,7 @@ export { newState } from "./src/sim/state.ts";
 export { driveOf } from "./src/sim/vehicleBase.ts";
 export { makeVehicle } from "./src/sim/vehicle.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
-export { available } from "./src/player/actions.ts";
+export { available, registered } from "./src/player/actions.ts";
 export { Heightfield } from "./src/world/terrain.ts";
 export { WorldQueries } from "./src/world/queries.ts";
 export { installBody } from "./src/npc/body/mesh.ts";
@@ -40,13 +42,18 @@ export async function bundleFeatures(style) {
         name: "style-first",
         setup(b) {
           b.onResolve({ filter: /^first$/ }, () => ({ path: "first", namespace: "stage" }));
+          b.onLoad({ filter: /\/src\/player\/actions\.ts$/ }, ({ path }) => ({
+            contents: `${readFileSync(path, "utf8")}\nexport const registered = actions;`,
+            loader: "ts",
+          }));
           b.onLoad({ filter: /.*/, namespace: "stage" }, () => ({ contents: first, resolveDir: ROOT, loader: "ts" }));
         },
       },
     ],
     define: { "import.meta.env": '{"DEV":false}', "import.meta.url": '"http://localhost/"' },
   });
-  const code = out.outputFiles[0].text;
+  // the name keeps the whole bundle out of every line of an error's stack
+  const code = `${out.outputFiles[0].text}\n//# sourceURL=${BUNDLE}`;
   const sourceOf = sourceFinder(code.split("\n"));
   const M = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`).catch((e) => {
     throw new Error(`the features did not load: ${e.message} (${sourceOf(e)})`);
@@ -58,7 +65,7 @@ export async function bundleFeatures(style) {
 
 /** The source file and line of code where an error was thrown, read from the file names that the bundler leaves in the bundle. */
 const sourceFinder = (lines) => (error) => {
-  const at = /base64,[^:)]*:(\d+):\d+/.exec(error?.stack ?? "");
+  const at = new RegExp(`${BUNDLE}:(\\d+)`).exec(error?.stack ?? "");
   if (!at) return "";
   let i = Number(at[1]) - 1;
   const code = lines[i].trim().slice(0, 120);
@@ -134,6 +141,8 @@ export function installPage() {
   globalThis.setTimeout = start(false);
   globalThis.setInterval = start(true);
   globalThis.clearTimeout = globalThis.clearInterval = (id) => timers.delete(id);
+  globalThis.requestAnimationFrame = (fn) => globalThis.setTimeout(() => fn(now), 16);
+  globalThis.cancelAnimationFrame = globalThis.clearTimeout;
   let seed = 1;
   Math.random = () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646;
   return {
@@ -186,6 +195,7 @@ export function buildStage(M) {
     p.y = hf.heightAt(x, z);
     const simWorld = M.makeSimWorld(world);
     let happening = true;
+    let playing = false;
     const active = (now, kind = "market") =>
       happening
         ? { id: `1:${kind}:0`, kind, icon: "", title: "Happening", place: venue.name, blurb: "", x, z, start: now - 5, end: now + 60, announce: now - 30 }
@@ -208,13 +218,17 @@ export function buildStage(M) {
       app: document.body,
       commands: [],
       npcs: anything({ extras: [] }),
+      playing: () => playing,
+      active: () => playing,
       get: handle,
       maybe: handle,
     };
     const onFoot = () => Object.assign(p, { mode: "walk", venueId: null });
     const scenes = {
       "on the title screen": () => ({ playing: false, paused: true, active: false }),
-      "on foot": noop,
+      "on foot"() {
+        playing = true;
+      },
       inside() {
         Object.assign(p, { mode: "inside", venueId: venue.id });
         state.interior = { id: venue.id, x: 0, y: 0, z: 0, yaw: 0, seat: -1 };

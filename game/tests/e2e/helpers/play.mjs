@@ -506,13 +506,13 @@ export async function walkToPoint(page, kinds, { stop = 0.5 } = {}) {
   return point;
 }
 
-// Runs in the page. `interiors.focus` is what the room's E acts on; the prompt line says whether E still belongs to the room.
+// Runs in the page. `interiors.focus` is the room's own choice; the action says whether a press of E goes to the room.
+// "barfight:chair" passes the room's E on while nobody fights. The prompt text is not read: phones have none.
 function pointOffered({ x, z, kind }) {
   const L = window.__levi;
   const t = L.interiors.focus?.room === L.state.interior?.id ? L.interiors.focus.t : null;
   if (t?.kind !== "point" || t.p.kind !== kind || t.p.x !== x || t.p.z !== z) return false;
-  const label = L.interiors.meetHook?.label(t.p, L.state) ?? L.interiors.dareHook?.label(t.p) ?? L.interiors.pointLabel(t.p, L.state);
-  return window.__leviPromptAll().includes(new Option(label).innerHTML);
+  return ["interior", "barfight:chair"].includes(window.__leviAction().offered);
 }
 
 /**
@@ -537,6 +537,8 @@ export async function point(page, kind, { near = null } = {}) {
     { kind, near },
   );
   if (!found?.length) await walkToPoint(page, kind);
+  const cover = await covered(page);
+  if (cover) throw new Error(`point: ${cover}`);
   const [goal] = found;
   // close first: somebody or a seat beside the player can take E at the edge of the point's reach
   let short = "";
@@ -551,7 +553,8 @@ export async function point(page, kind, { near = null } = {}) {
     await page.keyboard.press("KeyW", { delay: 80 });
     if (await until(page, pointOffered, goal, 1000)) return goal;
   }
-  throw new Error(`point: no E for ${kind} at ${at(await place(page))}; the prompt says "${await page.evaluate(() => window.__leviPromptAll())}"${short}`);
+  const offers = await page.evaluate(() => `${window.__leviAction().offered ?? "nothing"} ("${window.__leviPromptAll()}")`);
+  throw new Error(`point: no E for ${kind} at ${at(await place(page))}; E offers ${offers}${short}`);
 }
 
 /** Walks to the counter and opens its wheel with E. Returns [{ id, label, sub, off }]. */

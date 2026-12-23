@@ -2015,6 +2015,7 @@ export class CharacterBatch {
       fist(pose, true),
       fist(pose, false),
       this.headless,
+      m,
     );
     if (pose.badge) {
       loc(Xm, Tm, 0, 0, -0.012, 0, 0, 0, "XYZ");

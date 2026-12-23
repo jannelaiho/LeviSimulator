@@ -2,6 +2,9 @@ import { hashStr, Rand, FACE, L, STOOL_Y, exitDoor, CLUB_ROOM, LOG_ROOM, PAINTED
 export { hashStr, Rand, FACE, L, LOG_ROOM, PAINTED_ROOM, STOOL_Y, exitDoor };
 const PI = Math.PI;
 const H_PI = PI / 2;
+/** Short enough that a lamp over the bar hangs clear of the name behind it, in metres. */
+const BAR_CORD = 0.35;
+const PUB_SHADE = "#2c5a40";
 import { faceCounters } from "./counterFaces";
 import { arena } from "./arena";
 import { giveElbowRoom } from "./elbowRoom";
@@ -177,7 +180,13 @@ function barCounter(c: BarCtx): void {
     c2: kara ? "#1a0e24" : "#2a1608",
     yaw: FACE.south,
   });
-  for (let i = 0; i < 3; i++) l.prop("pendant", cx0 + 1.3 + (i * (L_ - 2)) / 2, cz, { y: h, c: pub ? "#9adf8a" : kara ? "#ff9ad8" : "#ffb347" });
+  for (let i = 0; i < 3; i++)
+    l.prop("pendant", cx0 + 1.3 + (i * (L_ - 2)) / 2, cz, {
+      y: h,
+      h: BAR_CORD,
+      c2: pub ? PUB_SHADE : undefined,
+      c: pub ? "#ffd89a" : kara ? "#ff9ad8" : "#ffb347",
+    });
   const nStools = Math.max(4, Math.floor((L_ - 1.2) / 0.85));
   for (let i = 0; i < nStools; i++) {
     const sx = cx0 + 1.0 + i * ((L_ - 1.6) / (nStools - 1));
@@ -222,7 +231,7 @@ function barDanceFloor(c: BarCtx): void {
       l.seatNpc(bx, dz + 0.62, 0, 0.45, "bench", 0.3 + r.next() * 0.6, "regular");
       l.prop("candle", bx, dz, { y: 0.76 });
     }
-    l.prop("pendant", dx, dz, { y: h, c: "#9adf8a" });
+    l.prop("pendant", dx, dz, { y: h, c: "#ffd89a", c2: PUB_SHADE });
   } else {
     l.prop("rug", dx, dz, { w: kara ? 3.8 : 3.4, d: kara ? 2.6 : 3.2, c: kara ? "#2a1a3a" : "#3a2b2b", c2: kara ? "#ff3fa4" : "#c49a5a", y: 0.005 });
     l.point("dance", dx, dz, 1.7, kara ? "Dance like nobody's filming" : "Dance in ski boots");
@@ -576,7 +585,7 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
     for (const z of rows) {
       const bx = -W / 2 + 0.75;
       l.prop("booth", bx, z, { w: 1.2, c: "#6b4428", c2: "#8a6a4a" });
-      l.prop("fur", bx, z - 0.62, { yaw: PI, y: 0.42 });
+      l.prop("fur", bx, z - 0.62, { yaw: PI, y: 0.42, s: "bench" });
       l.solid(bx, z, 1.2, 0.7);
       l.solid(bx, z - 0.95, 1.2, 0.2);
       l.solid(bx, z + 0.95, 1.2, 0.2);

@@ -47,6 +47,7 @@ const KID_KIND = "3.0";
 const SHAPE = `
 vKunta = vec3(skull.w, vWorn.x, step(abs(vPar.w - ${KID_KIND}), 0.5));
 bool kid = KID;
+if (show == 48 && hat != 1) rest.xz *= 1.07;
 if (onHead) {
   vec3 h = (rest - vec3(0.0, NECK_Y, 0.0)) / HEAD;
   if (mat == 4) {
@@ -141,10 +142,13 @@ void drawPerson(inout vec3 col, vec2 across) {
     bool beard = h.y < 0.075 && h.z < 0.0 && kPx < 0.005;
     if (beard && abs(fract(tuft.x) - 0.5) < 0.09 && abs(fract(tuft.y) - 0.5) < 0.24) col = vec3(0.013);
   }
-  else if (vMat == 3 && vB.y > 0.026) col = vC1;
+  else if (vMat == 3 && vB.y > 0.026) {
+    bool buckle = on(17) && vBN.z < -0.15 && kPx < 0.012 && min(abs(vB.y - 0.056), abs(vB.y - 0.086)) < 0.004;
+    col = buckle ? vec3(0.013) : vC1;
+  }
   else if (vMat == 8) {
     vec2 q = vec2(vB.x, vB.y - EYE.y) / HEAD;
-    bool lens = abs(q.y - 0.004) < 0.03 - 0.12 * max(0.0, abs(q.x) - 0.055) && h.z < -0.045;
+    bool lens = max(abs(q.y - 0.004) - 0.03 + 0.12 * max(0.0, abs(q.x) - 0.055), NOSE_ROOM(q)) < 0.0 && h.z < -0.045;
     float glare = abs(q.x + q.y * 0.7 + 0.03);
     col = !lens ? vec3(0.013) : glare < 0.007 ? vec3(0.93) : vec3(0.68, 0.36, 0.04);
   } else if (vMat != 9) drawCloth(col);

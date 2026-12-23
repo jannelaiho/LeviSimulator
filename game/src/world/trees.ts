@@ -1035,6 +1035,11 @@ export class Forest {
     this.group.userData.hdTrees = (on?: boolean) => this.applyHd(on);
   }
 
+  /** A spruce one unit tall in the look of the forest around it, for small trees that others place. Its mesh needs an instance colour. */
+  youngSpruce(far: boolean): { geometry: THREE.BufferGeometry; material: THREE.Material } {
+    return { geometry: this.geos[0][far ? 1 : 2], material: this.material };
+  }
+
   private applyHd(force?: boolean): void {
     const on = !this.styled && (force ?? hiDetail());
     this.hdActive = on;

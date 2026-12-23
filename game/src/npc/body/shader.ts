@@ -22,6 +22,7 @@ const vertexHead = (j: Joints): string => `
 #define SEAT_DEPTH ${f(SEAT_DEPTH)}
 #define CAR_HEADROOM ${f(CAR_HEADROOM)}
 #define HAT_GIVE 0.05
+#define ANKLE_X ${f(j.ankle[0])}
 const vec2 WRIST = vec2(${f(j.wrist[0])}, ${f(j.wrist[1])});
 const vec2 ALONG_ARM = vec2(${f(Math.sin(j.arm))}, ${f(-Math.cos(j.arm))});
 const vec2 KNUCKLE = vec2(${f(j.fingers.knuckle)}, 0.003);
@@ -98,16 +99,31 @@ void closeHand(inout vec3 p, inout vec3 n, bool mitten, float fist) {
   p.xy = WRIST * vec2(side, 1.0) + vec2(q.x * side, q.y);
   n.xy = vec2(m.x * side, m.y);
 }
+void skiBoot(inout vec3 p, int m) {
+  float side = sign(p.x);
+  if (m == 1) {
+    vec2 leg = vec2(side * (ANKLE_X - (p.y - 0.083) * 0.09), 0.0);
+    float low = smoothstep(0.24, 0.08, p.y);
+    p.xz = leg + (p.xz - leg) * (1.0 + 0.16 * low);
+    p.y += 0.045 * low;
+    return;
+  }
+  float upper = smoothstep(0.02, 0.05, p.y);
+  p.x = side * ANKLE_X + (p.x - side * ANKLE_X) * 1.17;
+  p.z *= 1.05;
+  p.y += upper * (0.016 + 0.014 * smoothstep(-0.03, -0.1, p.z));
+}
 float satOn(float hem) { return clamp((SHORTEST_COAT - hem) / (SHORTEST_COAT - SAT_ON_HEM), 0.0, 1.0); }
 void shapeTrunk(inout vec3 p, int mat, int show, vec4 build, int cloth) {
   float y = p.y - TORSO_Y;
   float trunk = 1.0 - smoothstep(0.2, 0.26, abs(p.x) - 0.12 * smoothstep(-0.02, -0.12, y));
-  if (show == 13) trunk *= step(p.z, 0.0);
+  if (show == 13) trunk *= mat == 9 ? smoothstep(0.03, -0.03, p.z) : 0.0;
   float up = (y - 0.05) / (y > 0.05 ? 0.2 : 0.15);
   float round = exp(-up * up * up * up) * trunk;
   p.x *= 1.0 + build.x * 0.13 * round;
   p.z -= build.x * 0.09 * round * smoothstep(0.06, -0.1, p.z);
   float sat = satOn(build.y) * trunk * smoothstep(0.04, -0.06, y);
+  if (show == 13 && cloth == 4) p += mat == 13 ? vec3(0.0, 0.0, 0.02) : 0.022 * normalize((p - vec3(0.0, TORSO_Y + 0.24, 0.0)) * vec3(1.6, 1.0, 1.6));
   if (show != 44) {
     if (mat == 1) p.z = mix(p.z, min(p.z, 0.07), sat);
     return;
@@ -177,6 +193,10 @@ if (show == 5 && hat != 3 && hat < 6) {
   vec3 h = (rest - vec3(0.0, NECK_Y, 0.0)) / HEAD;
   rest = mix(rest, vec3(0.0, NECK_Y + 0.11 * HEAD, 0.012 * HEAD), 0.22 * smoothstep(0.137, 0.169, h.y + h.z * 0.16));
 }
+if (show == 5 && (hat < 3 || hat == 4)) {
+  vec3 h = (rest - vec3(0.0, NECK_Y, 0.0)) / HEAD;
+  rest.z += 0.05 * HEAD * smoothstep(-0.03, -0.07, h.z);
+}
 if (mat == 4 && hat != 3 && hat < 6) {
   vec3 centre = vec3(0.0, NECK_Y + 0.12 * HEAD, 0.01 * HEAD);
   rest = mix(rest, centre, 0.12 * smoothstep(0.165, 0.19, (rest.y - NECK_Y) / HEAD));
@@ -188,6 +208,17 @@ if (show == 3 || show == 4 || mat == 14) {
   rest.x += sin(ph) * 0.014 * loose * (0.4 + vPar.y);
   rest.z += abs(cos(ph)) * 0.016 * loose * (0.2 + vPar.y);
 }
+vec2 swing = vec2(cell(${TEXEL + 5}).a, cell(${TEXEL + 6}).a) - 1.0;
+if (mat == 12) {
+  float hang = max(0.0, TORSO_Y + 0.47 - rest.y) * smoothstep(-0.07, -0.1, rest.z);
+  mat4 trunk = boneAt(1.0);
+  vec3 down = -normalize(vec3(trunk[0].y, trunk[1].y, trunk[2].y));
+  rest.x += hang * clamp(down.x + swing.x, -0.6, 0.6);
+  rest.z += hang * min(0.0, down.z - abs(swing.y));
+}
+if (show == 13) rest.y += 0.02 * swing.y;
+if (show == 44) rest.x += 0.25 * swing.x * max(0.0, HIP_Y + 0.05 - rest.y);
+if (bit(bits, 17) && (mat == 3 || show == 46 && rest.y < 0.24)) skiBoot(rest, mat);
 if (outfit > 0) {
   float below = TORSO_Y - rest.y;
   if (show == 45 && outfit == 1) rest += normal * 0.024 * smoothstep(-0.04, 0.03, below);
@@ -260,6 +291,7 @@ const float ARM = ${f(j.ua + j.fa)};
 const vec3 EYE = vec3(${j.eye.map(f).join(", ")});
 const float EYE_R = ${f(j.eyeR)};
 const float ANKLE_X = ${f(j.ankle[0])};
+#define NOSE_ROOM(q) (0.026 - length(vec2(q.x, (q.y + 0.032) * 0.75)))
 float gPx = 1e-3;
 float gFine = 1.0;
 float hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -426,7 +458,7 @@ void boots(inout vec3 col, inout float ro) {
   ro = on(17) ? 0.32 : 0.7;
   if (vB.y < soleTop) { col = vec3(0.045); ro = 0.9; return; }
   if (on(17)) {
-    float b = line(min(abs(vB.y - 0.062), abs(vB.y - 0.1)), 0.0055) * step(vBN.z, -0.15) * step(0.045, vB.y);
+    float b = line(min(abs(vB.y - 0.056), abs(vB.y - 0.086)), 0.0055) * step(vBN.z, -0.15) * step(0.045, vB.y);
     col = mix(col, vec3(0.72), b);
     ro = mix(ro, 0.25, b);
     return;
@@ -529,7 +561,7 @@ void helmet(inout vec3 col, inout float ro) {
 
 void goggles(inout vec3 col, inout float ro) {
   vec2 q = vec2(vB.x, vB.y - EYE.y) / HEAD;
-  float lens = 1.0 - smoothstep(-0.001, 0.0015, abs(q.y - 0.004) - 0.03 + 0.12 * max(0.0, abs(q.x) - 0.055));
+  float lens = 1.0 - smoothstep(-0.001, 0.0015, max(abs(q.y - 0.004) - 0.03 + 0.12 * max(0.0, abs(q.x) - 0.055), NOSE_ROOM(q)));
   lens *= step(vB.z, -0.045 * HEAD);
   float sky = clamp((q.y + 0.03) / 0.06, 0.0, 1.0) + abs(q.x) * 2.0;
   col = mix(vec3(0.05), mix(vec3(0.95, 0.42, 0.08), vec3(0.32, 0.12, 0.42), sky), lens);

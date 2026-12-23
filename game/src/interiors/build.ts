@@ -13,6 +13,8 @@ import { MEET_PROPS } from "./meetroom";
 import { AIRPORT_PROPS } from "../airport/props";
 import { HUT_PROPS } from "../hut/props";
 import { KEEPSAKES } from "./keepsakes";
+import { fireplace } from "./fireplace";
+import { drawHide, hideAt } from "./hides";
 import { BENCH_KNOTS } from "./knots";
 import { isFind } from "../fishnet/finds";
 import { drawShelf } from "../fishnet/models";
@@ -306,7 +308,7 @@ type PropFn = (c: Ctx, p: Prop) => void;
 const BOTTLES = ["#2f6b2a", "#8a5a1a", "#c8d8e0", "#6a1a1a", "#1a3a6a", "#d8b040", "#3a3a3a"];
 const BRIGHT = ["#e8412c", "#ff7a1a", "#ffd23a", "#2fb3e8", "#1d5fd6", "#3ac46a", "#c42a7a", "#7a3ad6", "#f2f2f2", "#16a6a0", "#ff4f8b"];
 
-function chairGeo(b: GeoBag, color: string, fur: boolean, arm = false): void {
+function chairGeo(b: GeoBag, color: string, arm = false): void {
   const leg = shade(color, 0.7);
   for (const [lx, lz] of [
     [-0.19, -0.19],
@@ -318,10 +320,12 @@ function chairGeo(b: GeoBag, color: string, fur: boolean, arm = false): void {
   b.box(0, 0.43, 0, 0.46, 0.05, 0.46, color);
   b.box(0, 0.45, 0.21, 0.46, 0.5, 0.05, color);
   if (arm) for (const s of [-1, 1]) b.box(s * 0.24, 0.45, 0, 0.06, 0.22, 0.44, color);
-  if (fur) {
-    b.sphere(0, 0.5, 0.0, 0.25, "#ece6da", 7, "solid", 0.25);
-    b.sphere(0, 0.74, 0.19, 0.24, "#ddd5c6", 7, "solid", 0.9);
-  }
+}
+
+function drink(b: GeoBag, x: number, y: number, z: number, color: string, r: number, h: number): void {
+  b.cyl(x, y, z, r * 0.92, 0.014, "#dfeaee", 8);
+  b.cyl(x, y + 0.014, z, r, h * 0.74, color, 8);
+  b.cyl(x, y + 0.014 + h * 0.74, z, r * 0.97, h * 0.14, "#f6efdc", 8);
 }
 
 const STONE: Finish = { surface: "plaster" };
@@ -434,7 +438,10 @@ const PROPS: Record<string, PropFn> = {
         b.cyl(x, y + 0.04 + bh * 0.7, 0.02, 0.015, bh * 0.3, col, 5);
       }
     }
-    for (let x = -w / 2 + 0.2; x < w / 2 - 0.2; x += 0.16) b.cyl(x, 0.95, -0.05, 0.035, 0.12, "#cfe6f0", 6, "glass");
+    for (let x = -w / 2 + 0.2; x < w / 2 - 0.2; x += 0.16) {
+      b.cyl(x, 0.95, -0.05, 0.042, 0.13, "#cfe6f0", 8, "glass", 0.75);
+      b.cyl(x, 1.068, -0.05, 0.034, 0.014, "#dfeaee", 8);
+    }
     b.pop();
   },
   taps(c, p) {
@@ -464,10 +471,11 @@ const PROPS: Record<string, PropFn> = {
   },
   pendant(c, p) {
     const b = c.b;
-    const top = p.y ?? 3;
-    b.box(p.x, top - 0.9, p.z, 0.01, 0.9, 0.01, "#222");
-    b.cyl(p.x, top - 1.05, p.z, 0.2, 0.18, "#2a2a2a", 10, "solid", 0.25);
-    b.sphere(p.x, top - 1.05, p.z, 0.07, p.c ?? "#ffcf80", 6, "glow");
+    const cord = p.h ?? 0.9;
+    const y = (p.y ?? 3) - cord - 0.15;
+    b.box(p.x, y + 0.15, p.z, 0.01, cord, 0.01, "#222");
+    b.cyl(p.x, y, p.z, 0.2, 0.18, p.c2 ?? "#2a2a2a", 12, "solid", 0.25);
+    b.sphere(p.x, y, p.z, 0.07, p.c ?? "#ffcf80", 8, "glow");
   },
   stool(c, p) {
     const b = c.b;
@@ -510,47 +518,7 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 0.002, p.z, w - 0.5, 0.017, d - 0.5, p.c ?? "#7a2a22");
     for (let i = 0; i < 4; i++) b.box(p.x, 0.003, p.z - d / 2 + 0.45 + i * ((d - 0.9) / 3), w - 0.7, 0.018, 0.05, p.c2 ?? "#e8c27a");
   }),
-  fireplace(c, p) {
-    const b = c.b;
-    b.push(p.x, 0, p.z, p.yaw);
-    const stone = ["#8a8580", "#6f6a66", "#9c968f", "#7c7670"];
-    for (let y = 0; y < 1.3; y += 0.22)
-      for (let x = -0.9; x < 0.9; x += 0.3) {
-        if (y < 0.85 && Math.abs(x + 0.15) < 0.5) continue;
-        b.as(STONE, () => b.box(x + 0.15 + ((y * 10) % 2 ? 0.07 : 0), y, 0.1, 0.29, 0.21, 0.7, c.r.pick(stone)));
-      }
-    b.box(0, 1.3, 0.05, 2.0, 0.12, 0.85, "#4a2e1a");
-    b.as(STONE, () => b.box(0, 1.42, 0.3, 1.1, 2.0, 0.4, "#77716b"));
-    b.box(0, 0, 0.25, 0.9, 0.85, 0.3, "#141010");
-    b.box(0, 0, -0.1, 1.6, 0.06, 0.5, "#5a5550");
-    b.cyl(-0.15, 0.08, 0.05, 0.06, 0.6, "#5a3a22", 6, "solid", 1, 0, Math.PI / 2);
-    b.cyl(0.15, 0.14, 0.0, 0.06, 0.5, "#4a2e1a", 6, "solid", 1, 0.5, Math.PI / 2);
-    b.box(0, 0.05, 0.05, 0.5, 0.06, 0.3, "#ff5a1a", "glow");
-    b.cyl(-0.7, 1.42, 0, 0.03, 0.15, "#f4f0e0", 6);
-    b.cyl(0.7, 1.42, 0, 0.03, 0.2, "#f4f0e0", 6);
-    b.box(0.25, 1.42, 0, 0.18, 0.1, 0.06, "#8a6a4a");
-    b.pop();
-    const g = new THREE.ConeGeometry(0.09, 0.45, 5);
-    g.translate(0, 0.22, 0);
-    const m = new THREE.MeshBasicMaterial({ color: "#ffa030", transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
-    const flames: THREE.Mesh[] = [];
-    for (let i = 0; i < 5; i++) {
-      const f = new THREE.Mesh(g, m);
-      const [fx, fz] = wpos(p, -0.25 + i * 0.12, 0.05);
-      f.position.set(fx, 0.12, fz);
-      f.scale.setScalar(0.7 + (i % 3) * 0.2);
-      c.root.add(f);
-      flames.push(f);
-    }
-    c.geos.push(g);
-    c.materials.push(m);
-    c.anims.push(({ t }) => {
-      flames.forEach((f, i) => {
-        f.scale.y = 0.8 + 0.4 * Math.sin(t * (9 + i * 1.7) + i) * Math.sin(t * 4.3 + i * 2);
-        f.rotation.y = t * (1 + i * 0.3);
-      });
-    });
-  },
+  fireplace,
   antlers(c, p) {
     const b = c.b;
     b.push(p.x, p.y ?? 2.5, p.z, p.yaw);
@@ -565,13 +533,12 @@ const PROPS: Record<string, PropFn> = {
   },
   armchair: clad(WOOL, (c, p) => {
     c.b.push(p.x, 0, p.z, p.yaw);
-    chairGeo(c.b, p.c ?? "#6b2f2a", false, true);
+    chairGeo(c.b, p.c ?? "#6b2f2a", true);
     c.b.pop();
   }),
   fur(c, p) {
     c.b.push(p.x, p.y ?? 0.45, p.z, p.yaw);
-    c.b.sphere(0, 0.05, 0, 0.27, "#e8e0d0", 7, "solid", 0.25);
-    c.b.sphere(0, 0.32, 0.2, 0.25, "#d8cfbe", 7, "solid", 0.9);
+    drawHide(c.b, hideAt(p.x, p.z), p.s === "bench" ? "bench" : "chair");
     c.b.pop();
   },
   roundTable(c, p) {
@@ -602,7 +569,7 @@ const PROPS: Record<string, PropFn> = {
     for (let i = 0; i < n; i++) {
       const a = c.r.next() * 6.28;
       const rr = 0.15 + c.r.next() * 0.15;
-      if (c.r.chance(0.5)) b.cyl(p.x + Math.cos(a) * rr, 0.76, p.z + Math.sin(a) * rr, 0.04, 0.16, "#e8b830", 6, "glass");
+      if (c.r.chance(0.5)) drink(b, p.x + Math.cos(a) * rr, 0.76, p.z + Math.sin(a) * rr, "#d8921e", 0.042, 0.16);
       else b.cyl(p.x + Math.cos(a) * rr, 0.76, p.z + Math.sin(a) * rr, 0.12, 0.015, "#f4f4f0", 10);
     }
   },
@@ -614,8 +581,9 @@ const PROPS: Record<string, PropFn> = {
   },
   chair(c, p) {
     c.b.push(p.x, 0, p.z, p.yaw);
-    chairGeo(c.b, p.c ?? "#5b3b22", p.s === "fur");
+    chairGeo(c.b, p.c ?? "#5b3b22");
     c.b.pop();
+    if (p.s === "fur") PROPS.fur(c, { ...p, s: undefined });
   },
   tv(c, p) {
     const w = p.w ?? 1.4,
@@ -841,12 +809,30 @@ const PROPS: Record<string, PropFn> = {
   sofa: clad(WOOL, (c, p) => {
     const b = c.b;
     const w = p.w ?? 2;
+    const cloth = p.c ?? "#5a3a2a";
+    const inside = w - 0.36;
+    const n = Math.max(1, Math.round(inside / 0.7));
+    const each = inside / n;
     b.push(p.x, p.y ?? 0, p.z, p.yaw);
-    b.box(0, 0.05, 0, w, 0.4, 0.8, p.c ?? "#5a3a2a");
-    b.box(0, 0.45, 0.3, w, 0.45, 0.2, p.c ?? "#5a3a2a");
-    for (const s of [-1, 1]) b.box(s * (w / 2 - 0.08), 0.05, 0, 0.16, 0.6, 0.8, shade(p.c ?? "#5a3a2a", 0.85));
-    for (let x = -w / 2 + 0.5; x < w / 2 - 0.3; x += 0.7) b.box(x, 0.45, -0.02, 0.6, 0.08, 0.6, shade(p.c ?? "#5a3a2a", 1.15));
-    b.box(-w / 2 + 0.45, 0.5, 0.15, 0.35, 0.35, 0.12, c.r.pick(["#e8c27a", "#c83a3a", "#f0f0f0"]), "solid", 0.3);
+    b.as(PLAIN, () => {
+      for (const x of [-1, 1]) for (const z of [-0.3, 0.32]) b.cyl(x * (w / 2 - 0.12), 0, z, 0.03, 0.1, "#2c2019", 6);
+    });
+    b.box(0, 0.09, 0.02, inside, 0.23, 0.74, shade(cloth, 0.7));
+    b.box(0, 0.09, 0.34, inside, 0.7, 0.12, shade(cloth, 0.8));
+    for (const s of [-1, 1]) {
+      const x = s * (w / 2 - 0.09);
+      b.box(x, 0.09, 0, 0.17, 0.45, 0.78, shade(cloth, 0.85));
+      b.rod([x, 0.54, -0.4], [x, 0.54, 0.4], 0.1, shade(cloth, 0.95), 10);
+    }
+    for (let i = 0; i < n; i++) {
+      const x = -inside / 2 + (i + 0.5) * each;
+      const half = each / 2 - 0.015;
+      b.box(x, 0.325, -0.05, half * 2, 0.2, 0.5, cloth);
+      b.rod([x - half, 0.425, -0.31], [x + half, 0.425, -0.31], 0.1, cloth, 10);
+      b.box(x, 0.525, 0.22, half * 2, 0.3, 0.13, shade(cloth, 1.12), "solid", 0.12);
+      b.rod([x - half, 0.83, 0.25], [x + half, 0.83, 0.25], 0.068, shade(cloth, 1.12), 8);
+    }
+    b.box(-w / 2 + 0.42, 0.53, 0.06, 0.35, 0.33, 0.1, c.r.pick(["#e8c27a", "#c83a3a", "#f0f0f0"]), "solid", 0.3);
     b.pop();
   }),
   champagne(c, p) {
@@ -871,8 +857,8 @@ const PROPS: Record<string, PropFn> = {
     b.cyl(p.x, 0, p.z, 0.25, 0.03, "#222", 10);
     b.cyl(p.x, 0, p.z, 0.04, 1.08, "#888", 6);
     b.cyl(p.x, 1.08, p.z, 0.32, 0.04, "#2a2a30", 14);
-    b.cyl(p.x + 0.1, 1.12, p.z, 0.035, 0.14, "#e8b830", 6, "glass");
-    b.cyl(p.x - 0.12, 1.12, p.z + 0.05, 0.03, 0.2, "#e84a8a", 6, "glass");
+    drink(b, p.x + 0.1, 1.12, p.z, "#d8921e", 0.038, 0.15);
+    drink(b, p.x - 0.12, 1.12, p.z + 0.05, "#d8508a", 0.032, 0.19);
   },
   pass(c, p) {
     const b = c.b;
@@ -972,9 +958,18 @@ const PROPS: Record<string, PropFn> = {
   },
   coffeeTable(c, p) {
     const b = c.b;
-    b.box(p.x, 0, p.z, (p.w ?? 1.2) - 0.1, 0.35, (p.d ?? 0.7) - 0.1, "#3a2416");
-    b.box(p.x, 0.35, p.z, p.w ?? 1.2, 0.05, p.d ?? 0.7, "#6a4428");
-    b.box(p.x + 0.2, 0.4, p.z, 0.3, 0.03, 0.22, "#c83a3a");
+    const w = p.w ?? 1.2,
+      d = p.d ?? 0.7;
+    for (const x of [-1, 1]) for (const z of [-1, 1]) b.box(p.x + x * (w / 2 - 0.05), 0, p.z + z * (d / 2 - 0.05), 0.05, 0.35, 0.05, "#4a2e1a");
+    b.box(p.x, 0.12, p.z, w - 0.12, 0.025, d - 0.12, "#5a3a22");
+    b.box(p.x, 0.35, p.z, w, 0.05, d, "#6a4428");
+    const near = p.z + Math.min(d * 0.2, d / 2 - 0.14);
+    b.as(PLAIN, () => {
+      b.box(p.x + w * 0.18, 0.4, near, 0.3, 0.012, 0.22, "#e4dfd0", "solid", 0, 0.25);
+      b.box(p.x + w * 0.18, 0.412, near - 0.065, 0.24, 0.003, 0.045, "#a8322a", "solid", 0, 0.25);
+      b.cyl(p.x - w * 0.2, 0.4, near, 0.042, 0.09, "#3f6484", 10);
+      b.cyl(p.x - w * 0.2, 0.478, near, 0.035, 0.013, "#3a2114", 10);
+    });
   },
   liftDoor(c, p) {
     const b = c.b;

@@ -64,9 +64,9 @@ export class BoltView {
   show(x: number, z: number, yaw: number, v: number, graze: number, dt: number, cam: THREE.Vector3, hand: THREE.Vector3 | null): void {
     const y = this.heightAt(x, z);
     const md = this.mood;
-    md.v = v;
+    md.v = v / SIZE;
     md.time += dt;
-    md.phase = (md.phase + strideHz(v) * dt) % 1;
+    md.phase = (md.phase + strideHz(md.v) * dt) % 1;
     md.graze += (graze - md.graze) * Math.min(1, dt * 2);
     this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e.set(0, yaw, 0)), this.k.setScalar(SIZE));
     this.muzzle.copy(beastData("reindeer").pivots[BONE.jaw]);

@@ -22,7 +22,8 @@ import {
   type WheelTab,
 } from "../ui/tabWheelLayout";
 import { keysHint, stepSlot } from "../ui/wheelKeys";
-import { ICON, slotIcon } from "../ui/touch";
+import { slotIcon } from "../ui/touch";
+import { ICON } from "../ui/touchIcons";
 import { touchText } from "../ui/touchTexts";
 import { EMOTES } from "./emotes";
 import { DROP_KEY, emoteIcon, HELD_LABEL, placeWheel, pocketIcon, ringLabel, wheelCss, wheelGeometry, type TabWheelHost, type WheelEntry } from "./wheelParts";

@@ -43,7 +43,7 @@ import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { RIDE_SEATS, seatOffset } from "../sim/vehicle";
-import { kickSledPose, sledRidePose, towPose } from "../player/ridePose";
+import { carRidePose, kickSledPose, sledRidePose, towPose } from "../player/ridePose";
 import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
 import { benchPose } from "../player/sit";
@@ -877,20 +877,19 @@ export class RemotePlayer {
       sledRidePose(tp, { role: 0, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
       fr.rate = 14;
     } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
-      kickSledPose(tp, s.speed, time);
+      kickSledPose(tp, s.speed, time, this.look.scale, this.look.bulk);
       tp.rootY = -0.3;
       fr.rate = 10;
     } else if (mode === "ride" && rideKind === "snowmobile") {
       sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
       fr.rate = 14;
     } else if (mode === "drive") {
-      seatedPose(tp, time, this.seed, false);
-      tp.crouch = 0.5;
-      tp.shL = tp.shR = 0.45;
-      tp.elbowL = tp.elbowR = 1.7;
+      carRidePose(tp, time, this.seed, true);
     } else if (mode === "ride") {
-      seatedPose(tp, time, this.seed, false);
-      tp.crouch = 0.5;
+      if (rideKind === "kicksled") {
+        seatedPose(tp, time, this.seed, false);
+        tp.crouch = 0.5;
+      } else carRidePose(tp, time, this.seed, false);
       if (drunk > 0.4) {
         tp.shR = 2.4 + Math.sin(time * 5 + this.seed) * 0.4;
         tp.elbowR = 0.4;

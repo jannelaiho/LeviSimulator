@@ -34,6 +34,7 @@ export class RoadNet {
   readonly segZ: number[] = [];
   readonly segL: number[] = [];
   private grid = new Map<number, number[]>();
+  private crossed = new Map<number, number[]>();
 
   constructor(data: RoadData[], kinds: RoadKind[]) {
     const keep = new Set(kinds);
@@ -80,6 +81,13 @@ export class RoadNet {
         let c = this.grid.get(ck);
         if (!c) this.grid.set(ck, (c = []));
         c.push(s);
+        for (let cx = Math.floor(Math.min(ax, bx) / CELL); cx <= Math.floor(Math.max(ax, bx) / CELL); cx++)
+          for (let cz = Math.floor(Math.min(az, bz) / CELL); cz <= Math.floor(Math.max(az, bz) / CELL); cz++) {
+            const k = cx * 100000 + cz;
+            const l = this.crossed.get(k);
+            if (l) l.push(s);
+            else this.crossed.set(k, [s]);
+          }
       }
     }
   }
@@ -195,27 +203,35 @@ export class RoadNet {
   }
 
   nearest(x: number, z: number, radius: number): Cursor | null {
-    const segs = this.segmentsNear(x, z, radius + 50);
-    let best: Cursor | null = null,
-      bd = radius * radius;
-    for (const s of segs) {
-      const r = this.segR[s],
-        i = this.segI[s];
-      const p = this.roads[r].pts;
-      const ax = p[i * 2],
-        az = p[i * 2 + 1],
-        bx = p[i * 2 + 2],
-        bz = p[i * 2 + 3];
-      const dx = bx - ax,
-        dz = bz - az;
-      const l2 = dx * dx + dz * dz || 1;
-      const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-      const d = (ax + dx * f - x) ** 2 + (az + dz * f - z) ** 2;
-      if (d < bd) {
-        bd = d;
-        best = { r, i, dir: 1, t: f * Math.sqrt(l2) };
+    let bd = radius * radius,
+      br = -1,
+      bi = 0,
+      bt = 0;
+    const c1 = Math.floor((x + radius) / CELL),
+      d1 = Math.floor((z + radius) / CELL);
+    for (let cx = Math.floor((x - radius) / CELL); cx <= c1; cx++)
+      for (let cz = Math.floor((z - radius) / CELL); cz <= d1; cz++) {
+        const segs = this.crossed.get(cx * 100000 + cz);
+        if (!segs) continue;
+        for (const s of segs) {
+          const r = this.segR[s],
+            i = this.segI[s];
+          const p = this.roads[r].pts;
+          const ax = p[i * 2],
+            az = p[i * 2 + 1],
+            dx = p[i * 2 + 2] - ax,
+            dz = p[i * 2 + 3] - az;
+          const l2 = dx * dx + dz * dz || 1;
+          const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+          const d = (ax + dx * f - x) ** 2 + (az + dz * f - z) ** 2;
+          if (d < bd) {
+            bd = d;
+            br = r;
+            bi = i;
+            bt = f * Math.sqrt(l2);
+          }
+        }
       }
-    }
-    return best;
+    return br < 0 ? null : { r: br, i: bi, dir: 1, t: bt };
   }
 }

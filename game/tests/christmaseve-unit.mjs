@@ -53,6 +53,17 @@ ok(
   "the loud happenings are off on the 24th",
 );
 ok(count(usual, "santa") === 180 && count(eve, "santa") === 60, "Joulupukki keeps only his midday visit to the square");
+const [before, first, last, nuutti] = [plansOn(11, 22), plansOn(11, 23), plansOn(1, 6), plansOn(1, 7)];
+const april = plansOn(4, 10);
+const july = plansOn(7, 1);
+const santas = (plans) => count(plans, "santa");
+ok(
+  [before, nuutti, april, july].every((p) => santas(p) === 0 && count(p, "impostor") === 0),
+  "no Joulupukki and no fake ones on 22 November, 7 January, 10 April and 1 July",
+);
+ok(santas(first) === 60 && santas(last) === 60 && count(first, "impostor") > 0 && count(last, "impostor") > 0, "he comes from 23 November to 6 January");
+const without = (plans) => JSON.stringify(plans.map((p) => p.filter((h) => h.kind !== "santa" && h.kind !== "impostor")));
+ok(without(last) === without(nuutti) && without(before) === without(first), "nothing else in the programme moves when he comes or goes");
 ok(JSON.stringify(after) === JSON.stringify(usual), "the 25th has the same plan as the 23rd");
 const quietKeys = new Set(eve.flat().map((h) => `${h.id}:${h.start}`));
 ok(

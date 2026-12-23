@@ -520,7 +520,7 @@ export const ENTRIES: GuideEntry[] = [
     group: "village",
     icon: "★",
     name: "Today in Levi",
-    pitch: "Reindeer races, Santa, ice sculptures, a torch run, fireworks. The schedule is on the map.",
+    pitch: "Reindeer races, ice sculptures, a torch run, fireworks. The schedule is on the map.",
     where: "Gold stars on the map (M).",
     when: "All day, different every day",
     price: "Mostly free",

@@ -26,18 +26,20 @@ import { PROP_KIND } from "./propKinds";
 import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { RemoteCars, viewZoom } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
+import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
 import { type Runner, Runners } from "./runner";
 import { vehicleLighting } from "./vehicleLook";
+import { groundShade } from "./groundShade";
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
 import { Roost } from "../fx/roost";
 import { carTraits } from "../sim/snowCar";
 import { lakeAt } from "../sim/iceField";
-import { SLED_ANCHOR } from "../player/ridePose";
+import { KICKSLED_ANCHOR, SLED_ANCHOR } from "../player/ridePose";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
@@ -718,7 +720,7 @@ export class DriveSystem {
       );
       m.tail.color.setHex(v.braking && isCur ? 0xff1a10 : isCur ? 0xb01010 : 0x5a0a0a);
       if ((v.alarm ?? 0) > 0 && Math.floor(v.alarm! * 2.5) % 2 === 0) m.tail.color.setHex(0xff6a18);
-      setModelLights(m, isCur, dark);
+      setModelLights(m, isCur, dark, isCur && this.hood);
       setModelSnow(m, v.snow ?? 0, v.screen ?? 0, !!v.buried);
       if (m.beam) {
         m.beam.visible = isCur && dark > 0.05;
@@ -735,6 +737,7 @@ export class DriveSystem {
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life));
+      if (!v.flip && !v.air && !(isCur && this.hood)) this.shadeUnder(m, v.kind, v.sink ?? 0);
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }
@@ -759,8 +762,9 @@ export class DriveSystem {
       }
       const c = d.police;
       this.place(this.police, c.x, c.z, c.yaw, "police", 0, c.speed, dt);
+      this.shadeUnder(this.police, "police");
       setModelLights(this.police, true, dark);
-      const on = Math.sin(time * 14) > 0;
+      const on = Math.sin(time * (calmMotion() ? 3 : 14)) > 0;
       this.police.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30);
       this.police.blue[1].color.setHex(on ? 0x0a0f30 : 0x2a4cff);
       if (this.police.beam) {
@@ -796,6 +800,7 @@ export class DriveSystem {
       const riding = t.phase === "riding" && p.mode === "drive";
       this.place(this.taxi, riding ? pos.x : t.x, riding ? pos.z : t.z, riding ? t.yaw + this.turnLag : t.yaw, "taxi", 0, t.speed, dt);
       setModelLights(this.taxi, true, dark);
+      this.shadeUnder(this.taxi, "taxi");
       if (this.taxi.beam) {
         this.taxi.beam.visible = dark > 0.05;
         (this.taxi.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
@@ -912,7 +917,7 @@ export class DriveSystem {
         const m = this.models.get(cur.id);
         if (m) {
           if (cur.kind === "snowmobile") V3.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]);
-          else V3.set(0, 0.05, cur.kind === "kicksled" ? 0.95 : 0.45);
+          else V3.set(0, KICKSLED_ANCHOR[0], cur.kind === "kicksled" ? KICKSLED_ANCHOR[1] : 0.45);
           m.root.localToWorld(V3);
           avatar.position.copy(V3);
           avatar.rotation.y = cur.yaw - p.yaw;
@@ -1033,6 +1038,11 @@ export class DriveSystem {
         m.wheelSpins[i].rotation.x -= ((speed + ws) / m.wheelR) * dt;
       }
     syncWheels(m);
+  }
+
+  private shadeUnder(m: VehicleModel, kind: VehicleKind, sunk = 0): void {
+    m.root.updateMatrixWorld();
+    groundShade.add(m.root.matrixWorld, VEHICLE_SPECS[kind].len, VEHICLE_SPECS[kind].wid, sunk);
   }
 
   private puff(at: THREE.Vector3, vx: number, vy: number, vz: number, life: number): void {
@@ -1193,12 +1203,12 @@ export class DriveSystem {
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.camYaw += dy * Math.min(1, dt * (speed < -1 ? 1.5 : 4));
 
-    const fov = 65 + Math.min(24, Math.abs(speed) * 0.6);
+    const fov = 65 + (calmMotion() ? 0 : Math.min(24, Math.abs(speed) * 0.6));
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
       cam.updateProjectionMatrix();
     }
-    const drunk = s.stats.intox / 100;
+    const drunk = swayOn() ? s.stats.intox / 100 : 0;
     const hood = this.hood && !!v;
     if (hood) {
       m.root.updateMatrixWorld();
@@ -1257,7 +1267,7 @@ export class DriveSystem {
       const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;
       cam.rotateZ(roll * (drunk - 0.1) * 0.3);
     }
-    if (this.shake > 0.005) {
+    if (this.shake > 0.005 && !calmMotion()) {
       const a = this.shake * this.shake;
       cam.position.x += (Math.random() - 0.5) * a * 0.5;
       cam.position.y += (Math.random() - 0.5) * a * 0.35;

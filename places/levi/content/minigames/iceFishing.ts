@@ -12,6 +12,7 @@ import { CANVAS_TEXT_PX, clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minig
 import { biteMul } from "../../../../game/src/sim/progress";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import { setThinSolids } from "../../../../game/src/world/thinSolids";
+import { prefs } from "../../../../game/src/ui/prefs";
 import { onTouch } from "../../../../game/src/ui/touchTexts";
 import { newFight, stepFight } from "./lineFight";
 
@@ -622,7 +623,9 @@ export class IceFishing implements Minigame {
   private begin(_s: SimState): void {
     this.ui.el.classList.add("show");
     this.ui.help.innerHTML = onTouch(
-      "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · hold to reel, release when it strains · <b>Esc</b> stand up",
+      "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · " +
+        (prefs.holdToggle ? "press to reel, press again when it strains" : "hold to reel, release when it strains") +
+        " · <b>Esc</b> stand up",
     );
     this.c.rig.dist = 3.4;
   }
@@ -670,7 +673,8 @@ export class IceFishing implements Minigame {
     const act = code === "KeyW" || code === "Space" || code === "ArrowUp" || code === "Mouse0";
     if (!act) return;
     if (this.phase === "reel") {
-      this.reeling = down;
+      if (!prefs.holdToggle) this.reeling = down;
+      else if (down) this.reeling = !this.reeling;
       return;
     }
     if (!down) return;
@@ -721,7 +725,14 @@ export class IceFishing implements Minigame {
     this.phase = "reel";
     this.fight = newFight(this.depth);
     this.reeling = false;
-    this.say(this.hooked.giant ? "HOOKED! Something HUGE is on the line!" : "HOOKED! Hold to reel, let go when the line strains!", 1.6);
+    this.say(
+      this.hooked.giant
+        ? "HOOKED! Something HUGE is on the line!"
+        : prefs.holdToggle
+          ? "HOOKED! Press to reel, press again when the line strains!"
+          : "HOOKED! Hold to reel, let go when the line strains!",
+      1.6,
+    );
     audio.play("thump", null, { bus: "ui", gain: 0.5 });
     void s;
   }

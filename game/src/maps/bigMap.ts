@@ -227,6 +227,12 @@ export class BigMap {
   private view: MapView = { cx: 0, cz: 0, mpp: OPEN_MPP, w: 600, h: 400 };
   private maxMpp = 8;
   private aim: MapView = { cx: 0, cz: 0, mpp: OPEN_MPP, w: 600, h: 400 };
+  private raf = 0;
+  /** The game tells it where the player is only ten times a second, too seldom to draw a moving map by. */
+  private run = (): void => {
+    this.raf = requestAnimationFrame(this.run);
+    this.frame();
+  };
   private gliding = false;
   private glideAt = 0;
   private settleS = STEP_S;
@@ -482,6 +488,8 @@ export class BigMap {
     this.baseAt = 0;
     this.dirty = true;
     this.frame();
+    cancelAnimationFrame(this.raf);
+    this.raf = requestAnimationFrame(this.run);
     this.onOpen();
   }
 
@@ -535,6 +543,7 @@ export class BigMap {
 
   close(): void {
     this.isOpen = false;
+    cancelAnimationFrame(this.raf);
     setShown(this.overlay, false);
     this.drop(-1);
     this.tiles.trim();
@@ -546,7 +555,6 @@ export class BigMap {
     this.px = px;
     this.pz = pz;
     this.pyaw = yaw;
-    this.frame();
   }
 
   zoomBy(f: number, sx = this.view.w / 2, sy = this.view.h / 2, settleS = 0): void {

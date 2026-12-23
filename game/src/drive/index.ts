@@ -521,7 +521,7 @@ export class DriveSystem {
 
   startBrush(s: SimState, commands: Command[]): void {
     const t = this.findTarget(s);
-    if (this.brushLabel(s) !== null) theftIsMeant();
+    if ((t?.t === "prop" || (t?.t === "own" && notYetStolen(t.v))) && this.brushLabel(s) !== null) theftIsMeant();
     if (t?.t === "prop")
       commands.push({
         type: "drive",

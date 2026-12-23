@@ -9,7 +9,7 @@ const out = await buildArt({
     export { InteriorSystem } from "./src/interiors/index.ts";
     export { BusLine } from "./src/bus/line.ts";
     export { HOTEL_ROOM_X, makeLayout } from "./src/interiors/layout.ts";
-    export { focusEKind, focusEStanding, isStanding, promptFor, registerAction } from "./src/player/actions.ts";
+    export { ActionKeys, focusEKind, focusEStanding, isStanding, promptFor, registerAction } from "./src/player/actions.ts";
     export { raceActions } from "./src/events/raceActions.ts";
     export { needsConfirm } from "./src/player/actionKind.ts";
     export { newState } from "./src/sim/state.ts";`,
@@ -168,5 +168,38 @@ for (const [file, id, ...fields] of [
     fields.every((f) => new RegExp(`\\b${f}: `).test(registered(file, id))),
     `${id} says its ${fields.join(" and ")}`,
   );
+
+{
+  const realNow = performance.now;
+  let ms = 1e6;
+  performance.now = () => ms;
+  const keys = new M.ActionKeys([]);
+  let done = "";
+  let friendly = true;
+  const offs = [
+    M.registerAction({ id: "test:friendly", priority: 900, label: () => (friendly ? "Chat" : null), run: () => void ((friendly = false), (done = "chat")) }),
+    M.registerAction({ id: "test:steal", priority: 800, label: () => "Steal it", kind: () => "theft", run: () => void (done = "steal") }),
+  ];
+  const tap = () => {
+    done = "";
+    ms += 400;
+    keys.press("E", s);
+    keys.release("E", s);
+    return done;
+  };
+  const afterB = (target) => {
+    friendly = true;
+    const first = tap();
+    at(target).onKey("KeyB", s, []);
+    return `${first}, ${tap()}`;
+  };
+  s.player.mode = "walk";
+  ok(afterB(parked({ snow: 1 })) === "chat, steal", "brushing a parked car with B, then getting in, does not wait");
+  ok(afterB(parked({ buried: true, snow: 1 })) === "chat, steal", "nor does digging one out");
+  ok(afterB(parked({ entered: true, snow: 1 })) === "chat, ", "brushing your own car does not free the theft of another");
+  ok(afterB(parked({})) === "chat, " && afterB(null) === "chat, ", "nor does B with nothing to brush");
+  for (const off of offs) off();
+  performance.now = realNow;
+}
 
 process.exit(bad ? 1 : 0);

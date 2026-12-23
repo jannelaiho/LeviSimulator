@@ -137,7 +137,13 @@ export function available(key: ActionKey, s: SimState): Avail[] {
     }
     if (a.blocks) break;
   }
-  if (waiting) out.push(waiting);
+  if (waiting) {
+    const { priority } = waiting.a;
+    const quiet = out.filter((e) => !e.label && e.a.priority < priority);
+    const rest = out.filter((e) => !quiet.includes(e));
+    out.length = 0;
+    out.push(...rest, waiting, ...quiet);
+  }
   if (key === "E" && actions.some((a) => a.mutesPeople?.(s))) for (let i = out.length - 1; i >= 0; i--) if (isPerson(out[i].a.id)) out.splice(i, 1);
   // a hold-only action with no label never outranks a labelled real target: a tap does what the prompt shows
   if (TOUCH && key === "E" && out.length > 1 && out[0].label === "" && out.some((e) => e.label && !e.a.minor)) {

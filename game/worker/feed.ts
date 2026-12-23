@@ -12,6 +12,7 @@ import {
   postFromRow,
   UNCOUNTED,
 } from "./feedDb";
+import { hiddenAfter, modPage, type ModPage, modSet } from "./feedMod";
 import { feedDebug, netLimits } from "./feedLimits";
 import { Buckets, netOfReq, readObject } from "./limits";
 import { Quota } from "./quota";
@@ -194,7 +195,7 @@ export class Feed extends DurableObject<Env> {
   private async flag(req: Request, who: string, now: number, id: number): Promise<Response> {
     const got = await readObject(req, FLAG_BODY_MAX);
     const from = await this.reporter(req, who, `post:${id}`);
-    const p = this.sql.exec<Row>(`SELECT who, hidden FROM posts WHERE id = ?`, id).toArray()[0];
+    const p = this.sql.exec<Row>(`SELECT who, hidden, own FROM posts WHERE id = ?`, id).toArray()[0];
     if (!p) return err(404, "That post is gone");
     if (p.who === who) return err(400, "That's your own post: delete it instead.");
     const prev = this.sql.exec<Row>(`SELECT kind FROM flags WHERE post = ? AND who = ?`, id, who).toArray()[0];
@@ -205,10 +206,23 @@ export class Feed extends DurableObject<Env> {
     let hidden = Number(p.hidden) === 1;
     if (kind) {
       const reports = Number(this.run(POST_REPORTS_SQL, id)[0].n);
-      hidden ||= reports >= FEED_REPORT_HIDE;
+      hidden = hiddenAfter(p.own, hidden, reports, FEED_REPORT_HIDE);
       this.sql.exec(`UPDATE posts SET reports = ?, hidden = ? WHERE id = ?`, reports, hidden ? 1 : 0, id);
     }
     return json({ ok: true, hidden });
+  }
+
+  modPage(before: number, reported: boolean): ModPage {
+    return modPage(this.run, before, reported);
+  }
+
+  modImage(id: number): ArrayBuffer | null {
+    const r = this.sql.exec<Row>(`SELECT img FROM posts WHERE id = ?`, id).toArray()[0];
+    return r ? (r.img as ArrayBuffer) : null;
+  }
+
+  modSet(post: number, comment: number, hide: boolean): boolean {
+    return modSet(this.run, post, comment, hide);
   }
 
   private commentCount(post: number): number {
@@ -236,7 +250,7 @@ export class Feed extends DurableObject<Env> {
     }
     if (cid && flag && req.method === "POST") {
       const from = await this.reporter(req, who, `comment:${cid}`);
-      const c = this.sql.exec<Row>(`SELECT who FROM comments WHERE id = ? AND post = ?`, cid, post).toArray()[0];
+      const c = this.sql.exec<Row>(`SELECT who, own FROM comments WHERE id = ? AND post = ?`, cid, post).toArray()[0];
       if (!c) return err(404, "That comment is gone");
       if (c.who === who) return err(400, "That's your own comment: delete it instead.");
       const had = this.run(`SELECT 1 FROM cflags WHERE comment = ? AND who = ? AND net <> ?`, cid, who, UNCOUNTED).length > 0;
@@ -244,7 +258,7 @@ export class Feed extends DurableObject<Env> {
       if (!had) {
         this.sql.exec(`INSERT OR REPLACE INTO cflags(comment, who, net) VALUES(?, ?, ?)`, cid, who, this.mayReport(from.day, now) ? from.net : UNCOUNTED);
         const reports = Number(this.run(COMMENT_REPORTS_SQL, cid)[0].n);
-        hidden = reports >= FEED_REPORT_HIDE;
+        hidden = hiddenAfter(c.own, false, reports, FEED_REPORT_HIDE);
         this.sql.exec(`UPDATE comments SET reports = ?, hidden = ? WHERE id = ?`, reports, hidden ? 1 : 0, cid);
       }
       return json({ ok: true, hidden });

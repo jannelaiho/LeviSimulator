@@ -31,6 +31,7 @@ import { parseEvents, parseUid } from "../src/telemetry/engage";
 import { place } from "../src/place";
 import { parseErrors, type ErrReport } from "../src/telemetry/errors";
 import { Buckets, netOfReq, readCapped } from "./limits";
+import { OWNER_HEADERS, ownerLock } from "./ownerLock";
 import STATS_PAGE from "./stats.html";
 
 export const STATS_ROOM = "~stats";
@@ -43,6 +44,7 @@ const HEARTBEAT_MS = 5 * 60_000;
 export interface StatsEnv {
   ROOMS: DurableObjectNamespace;
   STATS_KEY?: string;
+  MODERATION_KEY?: string;
   VOICE_MONTH_GB?: string;
   VOICE_DAY_GB?: string;
 }
@@ -491,45 +493,24 @@ export async function fbList(storage: DurableObjectStorage): Promise<Feedback[]>
   return [...(await storage.list<Feedback>({ prefix: F, reverse: true, limit: FB_SHOW })).values()];
 }
 
-const KEY_TRIES = 10;
-const KEY_REFILL_MS = 30_000;
 const keyTries = new Buckets();
-
-const BASE_HEADERS: Record<string, string> = {
-  "cache-control": "no-store",
-  "x-robots-tag": "noindex, nofollow, noarchive",
-  "x-content-type-options": "nosniff",
-  "referrer-policy": "no-referrer",
-  "x-frame-options": "DENY",
-};
-
-async function keyOk(given: string, want: string): Promise<boolean> {
-  const enc = new TextEncoder();
-  const [a, b] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(given)), crypto.subtle.digest("SHA-256", enc.encode(want))]);
-  return crypto.subtle.timingSafeEqual(a, b);
-}
 
 export async function statsRoute(req: Request, env: StatsEnv, path: string): Promise<Response | null> {
   if (path !== "/stats" && path !== "/api/stats") return null;
-  if (!env.STATS_KEY) return new Response("Not found", { status: 404, headers: BASE_HEADERS });
-  if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { ...BASE_HEADERS, allow: "GET" } });
+  if (!env.STATS_KEY) return new Response("Not found", { status: 404, headers: OWNER_HEADERS });
+  if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { ...OWNER_HEADERS, allow: "GET" } });
   if (path === "/stats") {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
     return new Response(STATS_PAGE.replaceAll("__NONCE__", nonce).replaceAll("__TIMEZONE__", place.timeZone), {
       headers: {
-        ...BASE_HEADERS,
+        ...OWNER_HEADERS,
         "content-type": "text/html; charset=utf-8",
         "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
       },
     });
   }
-  const net = netOfReq(req);
-  if (!keyTries.take(net, KEY_TRIES, KEY_REFILL_MS, Date.now(), 0)) return new Response("Too many tries", { status: 429, headers: BASE_HEADERS });
-  const m = /^Bearer\s+(.+)$/.exec(req.headers.get("authorization") ?? "");
-  if (!m || !(await keyOk(m[1].trim(), env.STATS_KEY))) {
-    keyTries.take(net, KEY_TRIES, KEY_REFILL_MS, Date.now());
-    return new Response("Unauthorized", { status: 401, headers: { ...BASE_HEADERS, "www-authenticate": "Bearer" } });
-  }
+  const no = await ownerLock(req, env.STATS_KEY, keyTries);
+  if (no) return no;
   const get = async (room: string, path: string): Promise<unknown> => {
     try {
       const r = await env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(`https://stats${path}`);
@@ -539,5 +520,8 @@ export async function statsRoute(req: Request, env: StatsEnv, path: string): Pro
     }
   };
   const [stats, voice] = await Promise.all([get(STATS_ROOM, "/stats-get"), get(STATS_BUDGET_ROOM, "/stats-voice")]);
-  return Response.json({ ...((stats as object | null) ?? { error: "stats unavailable" }), voice }, { headers: BASE_HEADERS });
+  return Response.json(
+    { ...((stats as object | null) ?? { error: "stats unavailable" }), voice, moderation: !!env.MODERATION_KEY },
+    { headers: OWNER_HEADERS },
+  );
 }

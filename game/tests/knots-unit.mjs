@@ -166,6 +166,14 @@ for (const [name, taken] of [
   );
 }
 const stove = lay.points.find((p) => p.kind === "kiuas");
+room.focus = null;
+ok(offered(stove.x, stove.z - 0.3, 3.1) === "kiuas", "and where both are in reach, the nearer stove keeps E");
+const seated = seatsOnBench.map((seat) => {
+  Object.assign(inside.interior, { x: lay.seats[seat].x, z: lay.seats[seat].z, yaw: lay.seats[seat].yaw, seat });
+  return room.target(inside)?.kind;
+});
+inside.interior.seat = -1;
+ok(seated.length === 6 && seated.every((kind) => kind === "stand"), "from every place on the benches E stands up");
 ok(offered(stove.x, stove.z) === "kiuas", "at the stove E still throws löyly");
 life.seatsTaken = new Set();
 const free = lay.seats.find((q) => q.z > -5.2 && q.z < -4 && q.x > 0);

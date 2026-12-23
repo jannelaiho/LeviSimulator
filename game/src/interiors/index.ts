@@ -220,6 +220,8 @@ const INDOOR_GATE: RemoteHandGate = {
   cup: false,
 };
 
+type Standing = Pick<NonNullable<SimState["interior"]>, "x" | "z" | "seat">;
+
 export class InteriorSystem {
   collider(id: string): Collider | null {
     return this.entries.get(id)?.col ?? null;
@@ -701,22 +703,23 @@ export class InteriorSystem {
 
   private pickedKey = "";
 
-  private goesFirst(p: Point): boolean {
-    return !!p.along && !!this.knotsHook?.fresh();
+  private goesFirst(p: Point, it: Standing): boolean {
+    return !!p.along && it.seat < 0 && !!this.knotsHook?.fresh();
   }
 
-  private pointDist(p: Point, x: number, z: number): number {
-    return p.along && this.goesFirst(p) ? Math.hypot(Math.max(p.along.x0 - x, 0, x - p.along.x1), p.z - z) : Math.hypot(p.x - x, p.z - z);
+  private pointDist(p: Point, it: Standing): number {
+    if (!p.along || !this.goesFirst(p, it)) return Math.hypot(p.x - it.x, p.z - it.z);
+    return Math.hypot(Math.max(p.along.x0 - it.x, 0, it.x - p.along.x1), p.z - it.z);
   }
 
-  private pointScore(p: Point, x: number, z: number, facing: (x: number, z: number) => number): number {
-    const d = this.pointDist(p, x, z);
-    return p.along && this.goesFirst(p) ? d / p.along.r : (d / p.r) * facing(p.x, p.z);
+  private pointScore(p: Point, it: Standing, facing: (x: number, z: number) => number): number {
+    const d = this.pointDist(p, it);
+    return p.along && this.goesFirst(p, it) ? d / p.along.r : (d / p.r) * facing(p.x, p.z);
   }
 
-  private reaches(e: { col: Collider }, p: Point, x: number, z: number, slack = 0): boolean {
-    if (p.along && this.goesFirst(p)) return this.pointDist(p, x, z) <= p.along.r;
-    return pointReach(p, x, z, slack) || (p.kind === "exit" && inExitZone(e.col, x, z));
+  private reaches(e: { col: Collider }, p: Point, it: Standing, slack = 0): boolean {
+    if (p.along && this.goesFirst(p, it)) return this.pointDist(p, it) <= p.along.r;
+    return pointReach(p, it.x, it.z, slack) || (p.kind === "exit" && inExitZone(e.col, it.x, it.z));
   }
 
   exit(): void {
@@ -741,10 +744,10 @@ export class InteriorSystem {
     let best: { kind: "point"; p: Point } | { kind: "seat"; i: number; budge?: boolean } | null = null;
     let bs = Infinity;
     for (const p of e.lay.points) {
-      if (!this.reaches(e, p, it.x, it.z)) continue;
+      if (!this.reaches(e, p, it)) continue;
       if (it.seat >= 0 && p.kind === "exit") continue;
       if (p.kind === "bed" && this.inBed(it, e)) continue;
-      const sc = this.pointScore(p, it.x, it.z, fac);
+      const sc = this.pointScore(p, it, fac);
       if (sc < bs) {
         bs = sc;
         best = { kind: "point", p };
@@ -752,7 +755,7 @@ export class InteriorSystem {
     }
     const key = (b: typeof best) => (b === null ? "" : b.kind === "seat" ? `s${b.i}` : `p${e.lay.points.indexOf(b.p)}`);
     if (it.seat >= 0) return best ? { t: best, key: key(best), score: bs } : { t: { kind: "stand" }, key: "stand", score: 0 };
-    if (best && this.goesFirst(best.p)) return { t: best, key: key(best), score: bs };
+    if (best && this.goesFirst(best.p, it)) return { t: best, key: key(best), score: bs };
     const order = best !== null && (best.p.kind === "bar" || best.p.kind === "counter");
     let bud = -1,
       budS = Infinity,
@@ -806,9 +809,9 @@ export class InteriorSystem {
     const fac = (x: number, z: number) => 1 + 0.6 * (1 - aimAt(it.x, it.z, it.yaw, x, z));
     if (t.kind === "stand") return it.seat >= 0 ? 0 : null;
     if (t.kind === "point") {
-      if (!this.reaches(this.entry(it.id)!, t.p, it.x, it.z, SPOT_SLACK) || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e)))
+      if (!this.reaches(this.entry(it.id)!, t.p, it, SPOT_SLACK) || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e)))
         return null;
-      return this.pointScore(t.p, it.x, it.z, fac);
+      return this.pointScore(t.p, it, fac);
     }
     if (it.seat >= 0) return null;
     if (t.kind === "seat") {
@@ -832,7 +835,7 @@ export class InteriorSystem {
     const raw = this.rawTarget(s);
     const f = this.focus;
     this.shownAt = now;
-    const first = raw?.t.kind === "point" && this.goesFirst(raw.t.p) && f?.key !== this.pickedKey;
+    const first = raw?.t.kind === "point" && this.goesFirst(raw.t.p, it) && f?.key !== this.pickedKey;
     if (f && f.room === it.id && !first) {
       const cur = raw && raw.key === f.key ? raw.score : this.rescore(s, f.t);
       if (cur !== null) {
@@ -901,8 +904,8 @@ export class InteriorSystem {
     const fk = this.focus && this.focus.room === it.id ? this.focus.key : "";
     const y = this.lastLocal.y;
     e.lay.points.forEach((p, i) => {
-      const d = this.pointDist(p, it.x, it.z);
-      if (!this.reaches(e, p, it.x, it.z) || (it.seat >= 0 && p.kind === "exit")) return;
+      const d = this.pointDist(p, it);
+      if (!this.reaches(e, p, it) || (it.seat >= 0 && p.kind === "exit")) return;
       out.push({
         key: `p${i}`,
         label: p.kind === "exit" ? "Leave" : (this.dareHook?.label(p) ?? this.pointLabel(p, s)),

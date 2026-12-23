@@ -146,8 +146,8 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
           dressing.buildNear(cx, cz).forEach((placed) => {
             for (let i = 0; i < placed.length; i += 16) {
               const [x, z, ex, ez] = [placed[i + 12], placed[i + 14], placed[i] / 2, placed[i + 2] / 2];
-              // only a log is this long, and it lies along its x axis
-              const spots = Math.hypot(ex, ez) > 1.4 ? [-1, 0, 1].map((k) => [x + ex * k, z + ez * k]) : [[x, z]];
+              // only a log is longer than it is thick, along its x axis; the last few centimetres depend on the slope it lies on
+              const spots = Math.hypot(ex, ez) > placed[i + 5] ? [-0.9, 0, 0.9].map((k) => [x + ex * k, z + ez * k]) : [[x, z]];
               if (spots.some((p) => M.lakeAt(f, ...p))) onIce.push([x, z]);
               else ashore++;
             }

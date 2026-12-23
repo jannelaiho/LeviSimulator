@@ -192,6 +192,7 @@ export class NuuttiGoats {
         continue;
       }
       const a = this.actors.get(KEYS[i], "local", "local", DRESS[i]);
+      a.noTalk = true;
       const yaw = fresh ? p.yaw : a.yaw + angDiff(a.yaw, p.yaw) * Math.min(1, c.dt * TURN_RATE);
       const act = this.dance > 0 ? "dance" : p.walking ? "walk" : i === 0 && this.knockLeft > 0 ? "point" : "idle";
       this.actors.set(a, p.x, y, p.z, yaw, act, p.walking ? PACE : 0);
@@ -632,7 +633,6 @@ export default defineFeature("nuutti", {
       registerAction({
         id: "nuutti.meet",
         priority: PRIORITY.event - 12,
-        beats: ["talk"],
         label: (s) => goats.meetLabel(s),
         run: (s) => goats.meet(s),
         at: (s) => goats.nearestGoat(s),

@@ -31,7 +31,7 @@ const ASKS: Record<EncounterKind, Ask> = {
     who: ["tourist"],
     hours: [9, 20],
     label: "Take their photo",
-    open: () => ['"Excuse me! Could you take our photo? With the fell behind us?"', '"Sorry, one photo? Just press the big button."'],
+    open: () => ['"Could you take our photo? With the fell behind us?"', '"Sorry, one photo? Just press the big button."'],
   },
   directions: {
     who: ["tourist", "snowshoer"],
@@ -43,19 +43,19 @@ const ASKS: Record<EncounterKind, Ask> = {
     who: ["partier", "drunk"],
     hours: [15, 3],
     label: `Bet €${COIN_BET} on the coin`,
-    open: () => [`"Hey! Kruuna vai klaava? €${COIN_BET} says I win."`, `"Coin toss! Heads or tails, €${COIN_BET}. Come on, it's Lapland."`],
+    open: () => [`"Hey! Kruuna vai klaava? €${COIN_BET} says I win."`, `"Coin toss! Heads or tails, €${COIN_BET}."`],
   },
   flask: {
     who: ["local", "drunk"],
     hours: [16, 2],
     label: "Take a sip",
-    open: () => ['"Cold, eh? Here. Salmiakki. For the cold."', '"Psst. A sip from the flask? Medicinal."'],
+    open: () => ['"Salmiakki. For the cold."', '"Psst. A sip from the flask? Medicinal."'],
   },
   survey: {
     who: ["local", "tourist"],
     hours: [10, 18],
     label: "Answer the survey",
-    open: () => ['"Hi! Thirty seconds, a quick survey for the tourist office?"', '"Excuse me, do you have a moment for Lapland?"'],
+    open: () => ['"A quick survey for the tourist office?"', '"Excuse me, do you have a moment for Lapland?"'],
   },
 };
 const PLACES = new Set(["bar", "club", "restaurant", "cafe", "hotel"]);

@@ -116,7 +116,7 @@ export function applyShotSkiCommand(s: SimState, c: ShotSkiCommand, w: SimWorld)
         if (!S.inv) return;
         S.inv = null;
       } else {
-        if (bannedAt(s, p.venueId)) return say(s, '"You\'re the one who was punching people. No ski for you."', "bad");
+        if (bannedAt(s, p.venueId)) return say(s, '"You were punching people. No ski for you."', "bad");
         const price = glassPrice(s, w) * slots;
         if (s.stats.money < price) return say(s, `A shot ski is €${price}. Your card says "ei".`, "bad");
         s.stats.money -= price;
@@ -210,7 +210,7 @@ export function applyShotSkiCommand(s: SimState, c: ShotSkiCommand, w: SimWorld)
       const r = S.run;
       if (!r || r.phase === "count") return;
       S.run = null;
-      if (r.phase === "gather") toast(s, r.buyer ? "You wander off. The others drink your ski without you. Kippis anyway." : "You let go of the ski.", "info");
+      if (r.phase === "gather") toast(s, r.buyer ? "You wander off. The others drink your ski without you." : "You let go of the ski.", "info");
       return;
     }
   }

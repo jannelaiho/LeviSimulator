@@ -25,12 +25,12 @@ const PET_FUN = 2;
 const PET_FUN_GAP_S = 60;
 
 const ASK = `A name for your reindeer${TOUCH ? "" : "  (Enter done · Esc cancel)"}`;
-const WON = "And you won a reindeer. It lives at the safari farm, and it needs a name.";
+const WON = "And you won a reindeer. Name it at the safari farm.";
 
 const PETTED = [
   "leans on you. That is ninety kilos of leaning.",
-  "checks your pockets for lichen, finds none, and lets you stay anyway.",
-  "closes its eyes. A little snow falls off its back and into your sleeve.",
+  "checks your pockets for lichen and finds none.",
+  "closes its eyes.",
   "breathes on your glove. It smells of moss and old hay.",
 ];
 
@@ -173,15 +173,11 @@ function mountPrizeDeer(ctx: AppContext) {
   const rename = (s: SimState): void => {
     net.ask(ASK, s.prizeDeer?.name ?? "", NICK_MAX, (text) => {
       const name = cleanDeerName(text);
-      if (!name) return say("A name needs two letters or more. Even a reindeer has standards.");
+      if (!name) return say("A name needs two letters or more.");
       const first = !ctx.state().prizeDeer?.name;
       ctx.push({ type: "prizeDeer", cmd: { a: "name", name } });
       audio.play("thump", { ...paddock, y: ctx.world.heightAt(paddock.x, paddock.z) }, { gain: 0.5, pitch: 1.6 });
-      say(
-        first
-          ? `${HERDER} burns "${name}" into the board, one letter at a time. ${name} tries to eat the board.`
-          : `${HERDER} turns the board over and burns "${name}" on the other side.`,
-      );
+      say(first ? `${HERDER} burns "${name}" into the board. ${name} tries to eat it.` : `${HERDER} burns "${name}" on the other side of the board.`);
     });
   };
 

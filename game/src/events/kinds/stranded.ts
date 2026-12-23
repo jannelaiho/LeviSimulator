@@ -9,7 +9,7 @@ declare module "./registry" {
 registerKind({
   kind: "stranded",
   inToday: false,
-  alert: { title: "Broken-down snowmobile", text: "A guide is stuck beside the main road and needs a spare part", at: true },
+  alert: { title: "Broken-down snowmobile", text: "A guide beside the main road needs a spark plug", at: true },
   plan: ({ day, P, add, rnd, has }) => {
     if (day >= 2 && rnd("stranded") < 0.25 && !has("lost")) {
       const g0 = 10 + Math.floor(rnd("stranded", 1) * 16) * 0.5;

@@ -17,7 +17,7 @@ const ok = (c, m) => {
 };
 const plain = (t) => t.replace(/<[^>]*>/g, "");
 const known = [
-  ["The base is done. Hold E again: the middle.", "The base is done. Hold the action button again: the middle."],
+  ["Hold E again: the middle.", "Hold the action button again: the middle."],
   ["Your taxi is here. E to get in.", "Your taxi is here. Tap the action button to get in."],
   ["Right in front of you: E to go in.", "Right in front of you: tap the action button to go in."],
   ["€20 on Pertti (2:1). Press E again to switch.", "€20 on Pertti (2:1). Tap the action button again to switch."],
@@ -41,7 +41,7 @@ const known = [
   ["LMB: swing · Shift+LMB: throw.", "HIT: swing · THROW: throw."],
   ["Pekka punched you! Hit back with F.", "Pekka punched you! Hit back with the Hands button."],
   ["Walk up to the sign and press <b>E</b> to sing.", "Walk up to the sign and tap the action button to sing."],
-  ["<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · mashing barely helps · <b>Esc</b> give up", "PULL on the pulse · mashing barely helps"],
+  ["<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · <b>Esc</b> give up", "PULL on the pulse"],
   ["<b>Esc</b> get up", ""],
   ["<b>1</b>–<b>5</b> choose · <b>Esc</b> never mind", "Tap one to choose"],
   ["<b>1</b> choose · <b>Esc</b> never mind", "Tap one to choose"],

@@ -5,35 +5,32 @@ import type { BarGameCommand } from "./bargamesTypes";
 export type { BarGameCommand } from "./bargamesTypes";
 
 const DARTS_WIN = [
-  "{vs} shakes your hand without a word. In Finland that's a standing ovation.",
-  '{vs} pays up. "Beginner\'s luck." That is the third time tonight.',
-  "Game shot! {vs} stares at the board as if it owed somebody money. It does: you.",
+  "{vs} shakes your hand without a word.",
+  '{vs} pays up. "Beginner\'s luck."',
+  "Game shot! {vs} stares at the board as if it owed somebody money.",
 ];
 const DARTS_LOSE = [
-  '{vs} checks out and pockets the bet. "Again?" It is not a question, it\'s a business plan.',
-  '{vs} wins. "The board leans a bit to the left." Kindly meant. It doesn\'t.',
+  '{vs} checks out and pockets the bet. "Again?"',
+  '{vs} wins. "The board leans a bit to the left."',
   "Game to {vs}, who has been practising since the Winter War.",
 ];
-const DARTS_QUIT = ["You hand the darts back mid-game. {vs} nods. Respect for knowing your limits, or something."];
-const DARTS_PRACTICE = ["{n} points of practice. The wall around the board has been practising too.", "Practice over: {n} points. The board survived. Mostly."];
+const DARTS_QUIT = ["You hand the darts back mid-game. {vs} nods."];
+const DARTS_PRACTICE = ["{n} points of practice. The wall around the board has been practising too.", "Practice over: {n} points. The board survived."];
 const ARM_WIN = [
-  'His hand hits the table. {vs} flexes his fingers: "Hm." That\'s a whole compliment.',
+  'His hand hits the table. {vs} flexes his fingers: "Hm."',
   "You win! {vs} orders you a beer with his other, still-working arm.",
   'Down he goes. {vs}: "I let you win." He did not let you win.',
 ];
 const ARM_LOSE = [
   'Your knuckles kiss the table. {vs}: "Good try. For a tourist."',
-  "{vs} wins without spilling his beer. He was holding it in the other hand the whole time.",
+  "{vs} wins without spilling the beer in his other hand.",
   'Slam. {vs} wipes the table where your hand was. "Next."',
 ];
-const ARM_SPRAIN = ['Slam! Something in your wrist goes "pling". {vs}: "Snow on it. Snow fixes everything."'];
-const ARM_QUIT = ['You let go. {vs} shrugs: "Smart. My cousin tried to finish once. He writes left-handed now."'];
-const FRIEND_WIN = [
-  "{vs}'s knuckles hit the wood. The local nods once. In here that is a trophy.",
-  "You put {vs} down. The referee checks the table for cracks first, then {vs}.",
-];
-const FRIEND_LOSE = ["{vs} puts your hand on the table. You were just resting it there. Sure.", "Down you go. {vs} is already telling the whole bar."];
-const FRIEND_QUIT = ['You let go. {vs} wins. The referee: "Wise. You need that hand for the ski poles."'];
+const ARM_SPRAIN = ['Slam! Something in your wrist goes "pling". {vs}: "Snow fixes everything."'];
+const ARM_QUIT = ['You let go. {vs} shrugs: "Smart. My cousin writes left-handed now."'];
+const FRIEND_WIN = ["{vs}'s knuckles hit the wood. The local nods once.", "You put {vs} down. The referee checks the table for cracks."];
+const FRIEND_LOSE = ["{vs} puts your hand on the table. You were just resting it there.", "Down you go. {vs} is already telling the whole bar."];
+const FRIEND_QUIT = ['You let go. {vs} wins. The referee: "Wise. You need that hand."'];
 
 function line(s: SimState, arr: string[], c: BarGameCommand): string {
   return pick(s, arr)

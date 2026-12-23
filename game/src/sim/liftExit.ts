@@ -13,45 +13,35 @@ const GONDOLA_STATION = 14;
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 
 const GONDOLA_NO = [
-  "The doors are locked. This is a gondola, not a choose-your-own-adventure.",
-  "You rattle the door. The Finnish family across the cabin stops talking. They weren't talking anyway.",
-  'You pull the red emergency handle. A speaker crackles: "Ei." The cabin keeps going.',
-  "You press your face to the glass and wave at the skiers below. That's the only exit you're getting.",
-  "Still locked. Hold Space to fast-forward: the closest thing this cabin has to an escape hatch.",
-  'You pull the emergency handle again. The speaker: "Still ei." Somebody\'s baby claps.',
+  "The doors are locked.",
+  "The family across the cabin stops talking. They weren't talking anyway.",
+  'You pull the emergency handle. A speaker crackles: "Ei."',
+  "You wave at the skiers below. That's the only exit you're getting.",
+  "Still locked. Hold Space to fast-forward.",
+  'You pull the emergency handle again. The speaker: "Still ei."',
 ];
 const TBAR_GO = [
-  "You let go of the T-bar. It swings off up the hill without you, relieved.",
-  "Let go! The bar boings away. You wobble like a newborn reindeer.",
-  "You bail off the drag lift. The lift attendant at the top will never know. (They know.)",
+  "The T-bar swings off up the hill without you, relieved.",
+  "You wobble like a newborn reindeer.",
+  "The lift attendant at the top will never know. (They know.)",
 ];
-const TBAR_SIT = ["You let go and immediately sit down. Very controlled. Very deliberate.", "Letting go: easy. Staying upright: apparently optional."];
-const CHAIR_JUMP = [
-  "You lift the safety bar and push off. Gravity takes it from here.",
-  "Bold exit. The chair carries on without you, unbothered.",
-  'You shout "YOLO" in Finnish ("JOLO") and jump.',
-];
-const CHAIR_HOP_LAND = ["You hop off the chair and stick the landing. Mostly.", "Off the chair, onto the snow, still upright. Nobody saw. Probably."];
+const TBAR_SIT = ["You immediately sit down. Very deliberate.", "Letting go: easy. Staying upright: apparently optional."];
+const CHAIR_JUMP = ["Gravity takes it from here.", "The chair carries on without you, unbothered.", 'You shout "YOLO" in Finnish ("JOLO") and jump.'];
+const CHAIR_HOP_LAND = ["You stick the landing. Mostly.", "Still upright. Nobody saw. Probably."];
 const CHAIR_FALL_LAND = [
-  "THUD. The snow is less soft than it looked from up there.",
+  "The snow is less soft than it looked from up there.",
   "You land like a sack of potatoes in a ski jacket.",
-  "Chairlift dismount: 2/10. The Finnish judge gives it a 0.",
-  "You hit the snow, bounce once, and lie there reconsidering your choices.",
+  "Chairlift dismount: 2/10.",
+  "You lie there reconsidering your choices.",
 ];
-const HUGE_LAND = [
-  "FACEPLANT. A perfect snow angel, except face down and involuntary.",
-  "You fold into the snow like a deck chair. Everything still works. Probably.",
-];
-const LOST_POLE = [
-  "One ski pole stays behind, stuck upright in the snow somewhere up the line. Forever.",
-  "You've lost a pole. It's up there somewhere, marking the spot of your greatest mistake.",
-];
+const HUGE_LAND = ["A perfect snow angel, except face down and involuntary.", "You fold into the snow like a deck chair."];
+const LOST_POLE = ["One ski pole stays behind, somewhere up the line. Forever.", "You've lost a pole. It marks the spot of your greatest mistake."];
 const PATROL = [
-  'Ski patrol, over the radio: "We saw that. Please use the top station like a normal person."',
-  "A ski patrol snowmobile slows down, looks at you for a long moment, and drives off shaking its head.",
+  'Ski patrol, over the radio: "We saw that."',
+  "A ski patroller looks at you for a long moment and drives off.",
   'Ski patrol: "Lift pass stays. Dignity, not so much."',
 ];
-const DEEP = ["You vanish into waist-deep powder. Only your hat shows.", "Off-piste powder catches you like a giant cold marshmallow."];
+const DEEP = ["You vanish into waist-deep powder.", "The powder catches you like a giant cold marshmallow."];
 
 export function onChair(s: SimState, w: SimWorld): boolean {
   const p = s.player;
@@ -186,11 +176,11 @@ export function exitLift(s: SimState, w: SimWorld): void {
     if (p.mode === "walk") p.vx = p.vz = 0;
     p.speed = Math.hypot(p.vx, p.vz);
     if (type === "gondola") {
-      toast(s, "You squeeze out before the doors close. The attendant sighs in Finnish.", "info");
+      toast(s, "You squeeze out before the doors close.", "info");
       return;
     }
     if (type === "magic_carpet") {
-      toast(s, "You step off the magic carpet. The children behind you cheer.", "info");
+      toast(s, "The children behind you cheer.", "info");
       return;
     }
     if (p.mode === "ski") p.wobble = 0.9 + drunk * 0.5;
@@ -220,7 +210,7 @@ export function exitLift(s: SimState, w: SimWorld): void {
   p.mode = kind === 0 ? (st.hasSkis ? "ski" : "walk") : "crashed";
   if (p.mode === "crashed") p.crashT = 9;
   p.liftDrop = { h, kind, t: 0, landed: false, lt: 0, impact: 0, deep: false, liftId, liftType: type, liftS: leftS };
-  toast(s, kind === 2 ? "That's... quite high. You realise this mid-air. Oh no." : pick(s, CHAIR_JUMP), kind === 2 ? "bad" : "info");
+  toast(s, kind === 2 ? "That's… quite high. Oh no." : pick(s, CHAIR_JUMP), kind === 2 ? "bad" : "info");
 }
 
 export function stepLiftDrop(s: SimState, w: SimWorld, dt: number): boolean {
@@ -292,7 +282,7 @@ export function stepLiftDrop(s: SimState, w: SimWorld, dt: number): boolean {
       p.wobble = clamp(0.6 + d.impact * 0.08 + drunk * 0.4, 0.4, 1.3);
       if (rand(s) < 0.05 + drunk * 0.45) {
         crash(s, "hopped off the chair");
-        toast(s, "You hop off the chair, land, and keep going straight down onto your bum.", "drunk");
+        toast(s, "You land and keep going straight down onto your bum.", "drunk");
         return true;
       }
     } else {

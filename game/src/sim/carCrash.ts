@@ -60,11 +60,8 @@ export function repairVehicle(v: VehicleState): void {
   v.spinV = 0;
 }
 
-const AIRBAG_LINES = [
-  "The airbag goes off with a bang. Your face now smells of talcum powder.",
-  "Airbag deployed. You're fine. Your pride and the bonnet are not.",
-];
-const ROLL_LINES = ["The car goes over. Sky, snow, sky, snow…", "Rollover! Everything loose in the car is now on the ceiling. So are you."];
+const AIRBAG_LINES = ["The airbag goes off. Your face smells of talcum powder.", "You're fine. The bonnet is not."];
+const ROLL_LINES = ["Sky, snow, sky, snow…", "Everything loose in the car is now on the ceiling. So are you."];
 
 export function crashHit(s: SimState, v: VehicleState, speed: number, nx: number, nz: number, cx?: number, cz?: number): void {
   if (speed < 2.5 || v.kind === "snowcat") return;
@@ -141,7 +138,7 @@ export function crashPre(s: SimState, v: VehicleState, w: SimWorld, dt: number):
     if (Math.abs(vs) > 7.5) {
       emit({ vid: v.id, kind: "trip", x: v.x, y: v.y, z: v.z, nx: -Math.sign(vs) * rx, nz: -Math.sign(vs) * rz, speed: Math.abs(vs), zone: vs > 0 ? 3 : 2 });
       startFlip(s, v, Math.sign(vs) * (2.6 + Math.abs(vs) * 0.25), 0);
-      if (driveOf(s).current === v.id) toast(s, "The wheels dig into the deep snow while the car is still going sideways. Over it goes.", "bad");
+      if (driveOf(s).current === v.id) toast(s, "The wheels dig into the deep snow. Over it goes.", "bad");
     }
   }
   return false;
@@ -310,7 +307,7 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
       const mine = driveOf(s).current === v.id;
       if (u > 0.7) {
         landUpright(s, v);
-        if (mine) toast(s, "…and it lands back on its wheels. Somehow. The engine is still running.", "good");
+        if (mine) toast(s, "…and it lands back on its wheels. Somehow.", "good");
       } else {
         f.rest = true;
         v.vx = v.vz = v.speed = 0;
@@ -320,9 +317,7 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
         if (mine) {
           toast(
             s,
-            u < -0.7
-              ? "On the roof. You hang in the seatbelt, upside down, very calm, very Finnish. E to crawl out."
-              : "It comes to rest on its side. You climb out through the window like a submarine captain. E to get out.",
+            u < -0.7 ? "You hang upside down, very calm, very Finnish. E to crawl out." : "It comes to rest on its side. E to climb out through the window.",
             "bad",
           );
         }
@@ -349,7 +344,7 @@ function land(s: SimState, v: VehicleState, f: FlipState, g: number): void {
       emit({ vid: v.id, kind: "land", x: v.x, y: v.y, z: v.z, nx: 0, nz: 0, speed: impact, zone: f.pitch < -0.2 ? 0 : 4 });
       if (driveOf(s).current === v.id && impact > 7 && driveOf(s).msgCd <= 0) {
         driveOf(s).msgCd = 6;
-        toast(s, "Hard landing. The suspension makes a noise it has never made before.", "bad");
+        toast(s, "The suspension makes a noise it has never made before.", "bad");
       }
     }
     v.vx *= 0.85;
@@ -368,10 +363,7 @@ function land(s: SimState, v: VehicleState, f: FlipState, g: number): void {
   emit({ vid: v.id, kind: "land", x: v.x, y: v.y, z: v.z, nx: -fx, nz: -fz, speed: Math.max(impact, hs * 0.4), zone, airbag: v.airbag });
 }
 
-const THROWN = [
-  "The snowmobile goes one way, you go the other. You land in a metre of powder.",
-  "You are thrown off the sled and plough a long furrow through the snow with your face.",
-];
+const THROWN = ["The snowmobile goes one way, you go the other.", "You plough a long furrow through the snow with your face."];
 
 export function tickCrash(s: SimState, w: SimWorld, dt: number): void {
   const d = driveOf(s);
@@ -425,11 +417,7 @@ export function tickCrash(s: SimState, w: SimWorld, dt: number): void {
       v.vx = v.vz = v.speed = 0;
       v.rolling = false;
       emit({ vid: v.id, kind: "tow", x: v.x, y: v.y, z: v.z, nx: 0, nz: 0, speed: 0, zone: 4 });
-      toast(
-        s,
-        `Hinaus-Pertti's tow truck rumbles off. Your ${v.name} is on its wheels, bumpers zip-tied back on, airbag stuffed back in. €${t.fee}. "Älä kerro kenellekään." (Don't tell anyone.)`,
-        "good",
-      );
+      toast(s, `Your ${v.name} is back on its wheels, bumpers zip-tied on. €${t.fee}. Pertti: "Don't tell anyone."`, "good");
     }
   }
 }
@@ -470,10 +458,10 @@ export function pushFlipped(s: SimState, inp: SimInput, dt: number): boolean {
     toast(
       s,
       helpers > 0
-        ? `"Yksi, kaksi, KOLME!" Together you roll the ${best.name} back onto its wheels. Teamwork.`
+        ? `"Yksi, kaksi, KOLME!" The ${best.name} is back on its wheels.`
         : sled(best)
           ? `You heave the ${best.name} back upright.`
-          : `With a lot of grunting you rock the ${best.name} back onto its wheels. It lands with a heavy bounce.`,
+          : `With a lot of grunting, the ${best.name} is back on its wheels.`,
       "good",
     );
     d.pushing = -1;
@@ -491,11 +479,8 @@ export function npcCarCrash(s: SimState, kmh: number): void {
     toast(
       s,
       kmh > 45
-        ? "You hit a local's car right in the side. The other driver is out of the car and already on the phone to the vakuutusyhtiö (insurance)."
-        : pick(s, [
-            "A bent bumper. The other driver gets out to inspect the damage, slowly, in silence.",
-            "Kolari! A small one. Somebody's Saturday just got worse.",
-          ]),
+        ? "You hit a local's car. The driver is already on the phone to the insurance."
+        : pick(s, ["The other driver inspects the damage, slowly, in silence.", "A small crash. Somebody's Saturday just got worse."]),
       "bad",
     );
   }
@@ -525,12 +510,12 @@ export function towTarget(s: SimState): VehicleState | null {
 
 export function callTow(s: SimState): void {
   const d = driveOf(s);
-  if (d.tow) return toast(s, "Pertti is already on his way. He says ten minutes. He always says ten minutes.", "info");
+  if (d.tow) return toast(s, "Pertti is already on his way. He always says ten minutes.", "info");
   const v = towTarget(s);
-  if (!v) return toast(s, "Nothing to tow: none of your vehicles is damaged. Yet.", "info");
+  if (!v) return toast(s, "Nothing to tow: none of your vehicles is damaged.", "info");
   const fee = towFee(v);
   if (s.stats.money < fee) return toast(s, `Hinaus-Pertti wants €${fee} up front. You have €${Math.floor(s.stats.money)}.`, "bad");
   s.stats.money -= fee;
   d.tow = { id: v.id, t: 25, fee };
-  toast(s, `Hinaus-Pertti: "Joo. Ten minutes." (€${fee}) He'll fix your ${v.name} wherever it is${v.flip ? ", wheels down" : ""}.`, "info");
+  toast(s, `Hinaus-Pertti: "Joo. Ten minutes." (€${fee})`, "info");
 }

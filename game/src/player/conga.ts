@@ -76,7 +76,7 @@ const LEAVE_STOP = [
   "My hips will remember this.",
 ];
 const WELCOME = ["Tervetuloa! Hands here!", "New recruit! Grab on!", "Hold on tight, we're doing a lap!", "Shoulders, not the hood!"];
-const START = ["CONGA! Who's in?", "Everybody! Conga line! Now!", "Grab my shoulders, strangers!", "Conga time. This is not a drill."];
+const START = ["CONGA! Who's in?", "Everybody! Conga line! Now!", "Grab my shoulders, strangers!", "Conga! This is not a drill."];
 
 interface Trail {
   a: Float32Array;
@@ -243,7 +243,7 @@ export class CongaGlue {
       priority: PRIORITY.interior + 50,
       where: "both",
       label: () => (this.mode >= 2 ? "Leave the conga" : null),
-      run: () => void this.leave("You let go of the shoulders in front. Freedom. Slightly sad freedom."),
+      run: () => void this.leave("Freedom. Slightly sad freedom."),
     });
     registerAction({
       id: "conga:stop",
@@ -270,7 +270,7 @@ export class CongaGlue {
       run: () => {
         const s = o.getState();
         if (this.mode === 1) return this.stop("stop");
-        if (this.mode >= 2) return void this.leave("You let go of the shoulders in front.");
+        if (this.mode >= 2) return void this.leave("Freedom. Slightly sad freedom.");
         const why = this.whyNot(s);
         if (why) o.toast(`💃 No conga here: ${why}.`);
         else this.start(s);
@@ -353,7 +353,7 @@ export class CongaGlue {
     if (!this.onFoot(s)) return false;
     if (code === "Escape") {
       if (this.mode === 1) this.stop("stop");
-      else this.leave("You let go of the shoulders in front.");
+      else this.leave("Freedom. Slightly sad freedom.");
       return true;
     }
     if (code !== "Space") return false;
@@ -414,12 +414,12 @@ export class CongaGlue {
       else this.offT = Math.max(0, this.offT - TICK);
     } else this.offT = Math.max(0, this.offT - TICK);
     if (this.offT > 0.35) {
-      this.leave("You break away from the conga line. Bold. Independent. A bit lonely.");
+      this.leave("You break away from the conga line. Bold. A bit lonely.");
       return;
     }
     this.lostT = dist > 8 ? this.lostT + TICK : 0;
     if (this.lostT > 2.5) {
-      this.leave("You lost the conga line. It goes on without you.");
+      this.leave("You lost the conga line.");
       return;
     }
     const tv = Math.hypot(this.tvx, this.tvz);
@@ -467,7 +467,7 @@ export class CongaGlue {
     }
     if (!this.onFoot(s) || room !== this.room || s.blackout) {
       if (this.mode === 1) this.stop(s.blackout ? "stop" : "door");
-      else this.leave(room !== this.room ? "The conga line stays behind as you go through the door." : "You drop out of the conga line.");
+      else this.leave(room !== this.room ? "The conga line stays behind." : "You drop out of the conga line.");
       this.showCue(false);
       return;
     }
@@ -505,7 +505,7 @@ export class CongaGlue {
     } else if (this.mode === 3) {
       const h = this.heads.get(this.host);
       if (!h) this.leave("The conga line you were in is gone.");
-      else if (!this.confirmed && now > this.pendingT) this.leave("The head of the line didn't let you in. Rude.");
+      else if (!this.confirmed && now > this.pendingT) this.leave("The conga leader didn't let you in. Rude.");
       else if (h.trail.room !== room) this.leave("The conga leader went somewhere else.");
       else this.maxLen = Math.max(this.maxLen, 1 + h.members.length);
     }
@@ -612,11 +612,11 @@ export class CongaGlue {
 
   private whyNot(s: SimState): string | null {
     if (this.mode !== 0) return "you're already in one";
-    if (!this.onFoot(s)) return s.interior ? "stand up first" : "on your own two feet, please";
+    if (!this.onFoot(s)) return s.interior ? "stand up first" : "on your own two feet";
     if (this.canStart(s)) return null;
     if (s.interior) return "not much of a party in here";
     const hh = ((hourOfDay(s) % 24) + 24) % 24;
-    return hh >= 4 && hh < 14 ? "too early, find a bar this afternoon" : "go to a bar, a club or a crowd";
+    return hh >= 4 && hh < 14 ? "too early, try this afternoon" : "go to a bar, a club or a crowd";
   }
 
   private moveRoom(s: SimState, room: string): void {
@@ -644,12 +644,7 @@ export class CongaGlue {
       peds.leadConga(true);
     }
     this.inT = 1;
-    this.o.toast(
-      room
-        ? "💃 You conga through the door. The line outside waves goodbye; the dance floor looks at you hopefully."
-        : "💃 Out into the snow, still conga-ing. New recruits wanted.",
-      "good",
-    );
+    this.o.toast(room ? "💃 The dance floor looks at you hopefully." : "💃 New recruits wanted.", "good");
   }
 
   private start(s: SimState): void {
@@ -739,7 +734,7 @@ export class CongaGlue {
       this.pendingT = performance.now() + 4000;
       this.sendLine("join", [c.host, c.run]);
       const nick = this.o.net.remotes.map.get(c.host)?.nick ?? "them";
-      this.o.toast(`💃 You join ${nick}'s conga line. Hands on shoulders. Space on the kick.`);
+      this.o.toast(`💃 You join ${nick}'s conga line.`);
     }
   }
 
@@ -775,8 +770,8 @@ export class CongaGlue {
       void spot;
     }
     this.o.commands.push({ type: "conga", a: "end", led: true, len: this.maxLen, secs: (performance.now() - this.t0) / 1000 });
-    if (why === "still") this.o.toast("💃 The conga line fizzles out. Everybody stands around awkwardly, then goes back to their drinks.");
-    else if (why === "door") this.o.toast("💃 You go through the door. The conga line does not. It's over.");
+    if (why === "still") this.o.toast("💃 The conga line fizzles out.");
+    else if (why === "door") this.o.toast("💃 You go through the door. The conga line does not.");
   }
 
   private target(out: number[]): boolean {
@@ -846,8 +841,7 @@ export class CongaGlue {
     if (op === "leave") {
       if (host === id) {
         this.heads.delete(id);
-        if (this.mode === 3 && this.host === id)
-          this.leave("The conga leader called it (or went through a door: follow and join again). High-fives all round.");
+        if (this.mode === 3 && this.host === id) this.leave("The conga leader called it, or went through a door: follow and join again.");
       } else if (this.mode === 1 && host === net.selfId && run === this.run) {
         const i = this.roster.indexOf(id);
         if (i >= 0) {

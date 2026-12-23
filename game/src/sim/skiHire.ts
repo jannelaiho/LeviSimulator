@@ -73,19 +73,19 @@ export function applySkiHireCommand(s: SimState, c: SkiHireCommand, _w: SimWorld
   const st = s.stats;
   if (c.a === "stash" || c.a === "fetchStash" || c.a === "shopStash" || c.a === "away") return applySkiStashCommand(s, c);
   if (c.a === "reissue") {
-    if (!st.skiRental) return toast(s, "No rental on file. The clerk checks twice, then shrugs.", "bad");
-    if (st.hasSkis) return toast(s, "You've still got a pair. Two pairs would be greedy.", "info");
+    if (!st.skiRental) return toast(s, "No rental on file.", "bad");
+    if (st.hasSkis) return toast(s, "You've still got a pair.", "info");
     if (st.money < REISSUE_FEE) return toast(s, `A fresh pair is €${REISSUE_FEE}. Your wallet says no.`, "bad");
     st.money -= REISSUE_FEE;
     give(s, st.skiRental);
     return toast(
       s,
-      `"Lost them? Happens every day." ${capital(freshOne(st.skiRental))}, same contract, €${REISSUE_FEE}. ${SKIS_KEY} to put ${st.skiRental === "board" ? "it" : "them"} on.`,
+      `${capital(freshOne(st.skiRental))}, same contract, €${REISSUE_FEE}. ${SKIS_KEY} to put ${st.skiRental === "board" ? "it" : "them"} on.`,
       "good",
     );
   }
   const q = deliveryQuote(s, c.kind, c.pass, c.fee);
-  if (st.money < q.total) return toast(s, `Card declined (€${q.total}). The courier sighs, zips the bag shut and leaves.`, "bad");
+  if (st.money < q.total) return toast(s, `Card declined (€${q.total}). The courier zips the bag shut and leaves.`, "bad");
   st.money -= q.total;
   const bits: string[] = [];
   if (q.skis > 0 || !st.hasSkis) {

@@ -182,17 +182,17 @@ function describeGroup(d0: Doing, n: number, who: string, dist: number, evening:
     follow = 0;
   switch (d0.act) {
     case "sauna":
-      text = `${who} ${are(n)} in the sauna at ${d0.venueName}: löyly for ${n + 1}?`;
+      text = `${who} ${are(n)} in the sauna at ${d0.venueName}`;
       score = evening ? 2.6 : 1.8;
       label = `Sauna at ${d0.venueName}`;
       break;
     case "darts":
-      text = `${who} ${are(n)} at the dartboard in ${d0.venueName}: challenge ${n > 1 ? "them" : "them to a leg"}`;
+      text = `${who} ${are(n)} at the dartboard in ${d0.venueName}`;
       score = 2.5;
       label = `Darts at ${d0.venueName}`;
       break;
     case "arm":
-      text = `${who} ${are(n)} arm wrestling in ${d0.venueName}: you're next`;
+      text = `${who} ${are(n)} arm wrestling in ${d0.venueName}`;
       score = 2.4;
       label = `Arm wrestling at ${d0.venueName}`;
       break;
@@ -204,7 +204,7 @@ function describeGroup(d0: Doing, n: number, who: string, dist: number, evening:
       break;
     case "molkky":
     case "icefish":
-      text = d0.act === "molkky" ? `Mölkky at the village green: ${who} ${are(n)} playing, join in` : `${who} ${are(n)} ice fishing at the hut: bring snacks`;
+      text = d0.act === "molkky" ? `${who} ${are(n)} playing mölkky at the village green` : `${who} ${are(n)} ice fishing at the hut`;
       score = 2.5;
       label = d0.act === "molkky" ? "Mölkky" : "Ice fishing hut";
       break;
@@ -221,7 +221,7 @@ function describeGroup(d0: Doing, n: number, who: string, dist: number, evening:
       break;
     case "ski":
       if (n > 1) {
-        text = `${n} players are ${d0.what}: race them to the bottom`;
+        text = `${n} players are ${d0.what}: race them`;
         score = evening ? 1.4 : 2.3;
         label = d0.meet?.label ?? d0.what;
       } else {
@@ -237,7 +237,7 @@ function describeGroup(d0: Doing, n: number, who: string, dist: number, evening:
         label = d0.venueName;
       } else if (d0.what === "lying in the snow") {
         if (dist > 400) return null;
-        text = `${who} wiped out nearby: help them up (or film it)`;
+        text = `${who} wiped out nearby: help them up`;
         score = 1;
         follow = d0.id;
       } else if (n > 1 && !d0.group.startsWith("car:")) {
@@ -331,7 +331,7 @@ export class SocialSystem {
     const to = opts.to ?? 0;
     const wait = Math.max(INVITE_MIN_MS - (t - this.lastInviteT), to ? 0 : INVITE_ALL_MS - (t - this.lastInviteAllT));
     if (wait > 0) {
-      if (!opts.quiet) this.o.toast(`Invite sent a moment ago. Again in ${Math.ceil(wait / 1000)} s.`, "info");
+      if (!opts.quiet) this.o.toast(`Invite again in ${Math.ceil(wait / 1000)} s.`, "info");
       return false;
     }
     const a = /^[a-z]{2,12}$/.test(act) ? act : "meet";
@@ -494,7 +494,7 @@ export class SocialSystem {
         });
         return;
       }
-      this.o.toast(`Arrow → ${l.target.label} (${km(d)}). Follow the cyan beacon.`, "info");
+      this.o.toast(`Arrow → ${l.target.label} (${km(d)}). Follow the beacon.`, "info");
     }
     this.hide(T.goGap);
   }
@@ -907,7 +907,7 @@ export class SocialSystem {
       const inside = g.interior && s.interior && s.interior.id.split(":")[0] === g.interior.split(":")[0];
       if (inside || (!s.interior && Math.hypot(g.x - p.x, g.z - p.z) < (g.follow ? 12 : 15))) {
         this.target = null;
-        this.o.toast(`You made it: ${g.label}. Now do something together.`, "good");
+        this.o.toast(`You made it: ${g.label}.`, "good");
       } else if (g.until < t) this.target = null;
     }
     const cur = this.target;

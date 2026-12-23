@@ -146,7 +146,7 @@ function raise(s: SimState, amount: number, reason: string | undefined, bumpDriv
     if (amount >= 4 && w.talk) w.talk = false;
   } else if (heatStars(b.heat) === 1 && before === 0 && w.msgCd <= 0) {
     w.msgCd = 12;
-    toast(s, `★ Someone is on the phone, pointing at you${reason ? ` (${reason})` : ""}. Probably not ordering a taxi.`, "bad");
+    toast(s, `★ Someone is on the phone, pointing at you${reason ? ` (${reason})` : ""}.`, "bad");
   }
 }
 
@@ -162,7 +162,7 @@ export function escalate(s: SimState, reason: string, text?: string): void {
     w.level = 3;
     w.unseen = Math.min(w.unseen, 2);
   }
-  if (was < 3) toast(s, text ?? `★★★ ${reason}! Every poliisi in Kittilä municipality (all of them) wants a word.`, "bad");
+  if (was < 3) toast(s, text ?? `★★★ ${reason}! Every poliisi in Kittilä (all of them) wants a word.`, "bad");
 }
 
 export function seen(s: SimState, x: number, z: number): void {
@@ -182,7 +182,7 @@ export function seen(s: SimState, x: number, z: number): void {
 export function fledOnFoot(s: SimState, x: number, z: number, yaw: number): void {
   const w = wantedOf(s);
   w.handoff = { x, z, yaw };
-  escalate(s, "Ran from the poliisi", '★★★ You bail out and run! "SEIS! POLIISI!" The doors of the poliisi car fly open.');
+  escalate(s, "Ran from the poliisi", '★★★ You bail out and run! "SEIS! POLIISI!"');
   startChase(s);
   w.level = 3;
   seen(s, s.player.x, s.player.z);
@@ -296,18 +296,13 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
       }
       if (!busy && p.mode !== "inside" && heatStars(b.heat) >= 2) {
         startChase(s);
-        if (w.talk)
-          toast(
-            s,
-            `★★ A poliisi van pulls up${w.reason ? ` (${w.reason})` : ""}. Two officers stroll over. They look like they just want a word. (Or run…)`,
-            "bad",
-          );
+        if (w.talk) toast(s, `★★ A poliisi van pulls up${w.reason ? ` (${w.reason})` : ""}. They look like they just want a word. (Or run…)`, "bad");
         else
           toast(
             s,
             p.mode === "drive"
-              ? `★★ NII-NAU NII-NAU! The poliisi are after you${w.reason ? ` (${w.reason})` : ""}. Lose them — or pull over and face the music.`
-              : `★★ NII-NAU NII-NAU! A poliisi van is coming${w.reason ? ` (${w.reason})` : ""}. Run, hide indoors, or ride a lift up the fell.`,
+              ? `★★ The poliisi are after you${w.reason ? ` (${w.reason})` : ""}. Lose them, or pull over.`
+              : `★★ A poliisi van is coming${w.reason ? ` (${w.reason})` : ""}. Run, hide indoors, or ride a lift up the fell.`,
             "bad",
           );
       }
@@ -328,7 +323,7 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
           s,
           p.mode === "inside"
             ? w.level >= 3
-              ? "Searching… Two officers take up position outside the door with a thermos. They can wait. Can you?"
+              ? "Searching… Two officers wait outside the door with a thermos."
               : "Searching… The poliisi lost sight of you. Stay put and look innocent."
             : pick(s, SEARCH_LINES),
           "info",
@@ -370,24 +365,20 @@ function lost(s: SimState, world: SimWorld): void {
   s.stats.fun += 6;
 }
 
-const SPOTTED = [
-  '"SIELLÄ SE ON!" (There they are!) — they spotted you again.',
-  '"Seis! Poliisi!" They found you. Run!',
-  'A torch beam lands on your face. "Hei! Sinä siellä!"',
-];
+const SPOTTED = ['"SIELLÄ SE ON!" They spotted you again.', "They found you. Run!", "A torch beam lands on your face. Run!"];
 const SEARCH_LINES = [
   "Searching… The poliisi lost sight of you. Keep your head down.",
-  'Searching… Somewhere behind you an officer says "Missä se on?" (Where did they go?)',
+  'Searching… Behind you an officer says "Missä se on?" (Where did they go?)',
   "Searching… They are checking behind the snowbanks. You ARE the snowbank now.",
 ];
 const LIFT_LINES = [
-  "The poliisi stop at the lift gate. No lift pass, no pursuit. Rules are rules.",
-  "An officer shakes a fist at your chairlift. Nobody in the Finnish police rides a lift on duty.",
-  '"Ei hissillä!" The poliisi won\'t ride the lift. You wave from the chair. Bold.',
+  "The poliisi stop at the lift gate. No lift pass, no pursuit.",
+  "Nobody in the Finnish police rides a lift on duty.",
+  "The poliisi won't ride the lift. You wave from the chair.",
 ];
 const LOST_AT = [
   "You lost them behind {place}. Sirkka's finest go back to their coffee.",
-  'Lost them! Last seen near {place}, the poliisi file it under "tourists, again" and go for a munkki.',
-  "The sirens fade somewhere past {place}. You got away with it. Probably. They know your hat.",
+  'Lost them near {place}! The poliisi file it under "tourists, again".',
+  "The sirens fade past {place}. You got away with it. They know your hat.",
 ];
 const LOST = ["You lost them. Sirkka's finest go back to their coffee.", "The poliisi give up. There is a thermos waiting in the car."];

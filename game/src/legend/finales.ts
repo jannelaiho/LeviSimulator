@@ -36,7 +36,7 @@ function judgeSpot(c: QCtx, i: number): Pt2 | null {
 }
 
 const JUDGE_LINES = [
-  '"A judge? Me? I suppose I am. Is there a free drink involved?"',
+  '"A judge? Me? Is there a free drink involved?"',
   '"I have judged eleven Golden Lonkeros. I remember four."',
   '"Jonna\'s place? Fine. But if the music is jazz, I leave."',
 ];
@@ -45,8 +45,7 @@ const awardNight: QuestDef = {
   id: "award_night",
   giver: "bartender",
   title: "Award night",
-  pitch:
-    '"Three Golden Lonkero judges are loose in the other bars. Fetch them, then get through the tasting at mine without falling over. The club next door is watching."',
+  pitch: '"Three Golden Lonkero judges are loose in the other bars. Fetch them, then get through the tasting at mine without falling over."',
   steps: ["Find the 3 judges outside the other bars", "Get to Jonna's bar", "Stay upright through the tasting"],
   reward: { money: 80, fun: 40 },
   story: true,
@@ -63,7 +62,7 @@ const awardNight: QuestDef = {
         c.sayAt(t.x, t.z, JUDGE_LINES[i], "Judge");
         if (r.n >= JUDGES) {
           r.step = 1;
-          c.toast("All three judges are on their way to Jonna's. Get there before they get lost in another bar.", "good");
+          c.toast("All three judges are on their way to Jonna's. Get there too.", "good");
         }
       }
       return;
@@ -75,17 +74,17 @@ const awardNight: QuestDef = {
       if (!there) return;
       r.step = 2;
       r.t = TASTING_S;
-      c.toast("The tasting begins. Stay on your feet and near the bar until the judges have voted.", "info");
+      c.toast("Stay on your feet and near the bar until the judges have voted.", "info");
       return;
     }
     if (c.blackout || c.crashed) {
       r.t = TASTING_S;
-      c.toast("You went down mid-tasting. The judges pretend not to notice and start the round again.", "bad");
+      c.toast("You went down. The judges pretend not to notice and start the round again.", "bad");
       return;
     }
     if (!there) {
       r.step = 1;
-      c.toast("You left the tasting. The judges are confused. Come back to Jonna's bar.", "bad");
+      c.toast("The judges are confused. Come back to Jonna's bar.", "bad");
       return;
     }
     if (r.t <= 0) return "done";
@@ -123,18 +122,18 @@ const awardNight: QuestDef = {
     return best;
   },
   progress: (r) => (r.step === 0 ? `${r.n} / ${JUDGES} judges found` : r.step === 1 ? "get to Jonna's bar" : `tasting · ${Math.ceil(r.t)} s left`),
-  done: "The Golden Lonkero goes to Jonna's. The club next door turns its music down out of respect, or spite.",
+  done: "The club next door turns its music down out of respect, or spite.",
 };
 
 const demoDay: QuestDef = {
   id: "demo_day",
   giver: "instructor",
   title: "Demo day",
-  pitch: `"Tourists are choosing a ski school at the top of the gondola. Meet them there, then ski ${DEMO_M} metres of my line without crashing. No pressure. All the pressure."`,
+  pitch: `"Meet the tourists at the top of the gondola, then ski ${DEMO_M} metres without crashing. No pressure. All the pressure."`,
   steps: ["Meet the crowd at the top of the gondola", `Ski ${DEMO_M} m without crashing`],
   reward: { money: 80, fun: 40 },
   story: true,
-  blocked: (c) => (c.s.stats.hasSkis ? null : '"A ski demo. Without skis. Rental is behind me, I\'ll wait."'),
+  blocked: (c) => (c.s.stats.hasSkis ? null : '"A ski demo. Without skis. Rental is behind me."'),
   tick(r, c) {
     const p = c.s.player;
     if (r.step === 0) {
@@ -142,12 +141,12 @@ const demoDay: QuestDef = {
       if (!c.s.interior && d2(p.x, p.z, top.x, top.z) < CROWD_R) {
         r.step = 1;
         r.n = 0;
-        c.toast(`The crowd is watching. Ski ${DEMO_M} m of Pirjo's line, no crashing.`, "info");
+        c.toast("The crowd is watching. No crashing.", "info");
       }
       return;
     }
     if (c.crashed && r.n > 20) {
-      c.toast(`Crash at ${Math.round(r.n)} m. The crowd winces. Pirjo signals: from the top again.`, "bad");
+      c.toast(`Crash at ${Math.round(r.n)} m. Pirjo signals: again.`, "bad");
       r.n = 0;
       r.step = 0;
       return;
@@ -165,7 +164,7 @@ const demoDay: QuestDef = {
   },
   target: (r, c) => (r.step === 0 ? { ...c.places.gondolaTop, label: "Demo day crowd (gondola top)", icon: "🎿" } : null),
   progress: (r) => (r.step === 0 ? "meet the crowd at the gondola top" : `${Math.floor(r.n)} / ${DEMO_M} m clean`),
-  done: "Clean run in front of the whole crowd. Half of them sign up with Pirjo on the spot.",
+  done: "Half of the crowd sign up with Pirjo on the spot.",
 };
 
 const SAUNA_GUESTS = 3;
@@ -174,13 +173,8 @@ const saunaNight: QuestDef = {
   id: "sauna_night",
   giver: "teemu",
   title: "Sauna night",
-  pitch:
-    '"Tonight is sauna night. A proper one: first a dip in the ice hole, then a cold lonkero for the host, to go, in your hand. Then bring it to me. The guests are already here. They are very cold."',
-  steps: [
-    "Take an ice-hole dip: the avanto behind the public sauna (or a lake…)",
-    "Buy a lonkero to go at a bar (it stays in your hand)",
-    "Bring it to Teemu at the mökki (E)",
-  ],
+  pitch: '"First a dip in the ice hole, then a cold lonkero to go for the host. The guests are already here. They are very cold."',
+  steps: ["Dip in the ice hole behind the public sauna (or a lake…)", "Buy a lonkero to go at a bar", "Bring it to Teemu at the mökki (E)"],
   reward: { money: 80, fun: 40 },
   turnIn: 2,
   story: true,
@@ -189,13 +183,13 @@ const saunaNight: QuestDef = {
     const has = !!h && h.item === "lonkero" && h.sips > 0;
     if (r.step === 0 && c.plunged) {
       r.step = 1;
-      c.toast("The ice hole took your complaints and kept them. Now a lonkero for the host.", "good");
+      c.toast("Now a lonkero for the host.", "good");
     } else if (r.step === 1 && has) {
       r.step = 2;
-      c.toast("Lonkero in hand. Carry it to Teemu's mökki without drinking it.", "good");
+      c.toast("Carry it to Teemu's mökki without drinking it.", "good");
     } else if (r.step === 2 && !has) {
       r.step = 1;
-      c.toast("The lonkero is gone. Teemu's guests start to look at the sauna door.", "bad");
+      c.toast("The lonkero is gone. You need another.", "bad");
     }
   },
   extras: (r, c) => {
@@ -220,9 +214,9 @@ const saunaNight: QuestDef = {
   progress: (r, c) => (r.step === 1 ? handsFull(c) : ""),
   onTurnIn(r, c) {
     if (c.s.carry) c.s.carry.hand = null;
-    return '"A host\'s lonkero!" Teemu opens the sauna door. The guests cheer. The sauna is, for once, hot.';
+    return '"A host\'s lonkero!" The sauna is, for once, hot.';
   },
-  done: "Sauna night is a success. Eleven guests, one sauna, nobody stuck to the benches.",
+  done: "Eleven guests, one sauna, nobody stuck to the benches.",
 };
 
 const SIGHTS = 3;
@@ -238,18 +232,14 @@ function markSight(r: QuestRun, c: QCtx, i: number, seen: boolean): void {
   if (!seen || r.k & (1 << i)) return;
   r.k |= 1 << i;
   r.n++;
-  c.toast(
-    r.n >= SIGHTS ? "The inspector has seen enough. Go and tell Sanna." : `The inspector writes something down (${r.n}/${SIGHTS}).`,
-    r.n >= SIGHTS ? "good" : "info",
-  );
+  c.toast(r.n >= SIGHTS ? "Go and tell Sanna." : `The inspector writes something down (${r.n}/${SIGHTS}).`, r.n >= SIGHTS ? "good" : "info");
 }
 
 const hotelInspection: QuestDef = {
   id: "hotel_inspection",
   giver: "reception",
   title: "Hotel inspection",
-  pitch:
-    '"The inspector wants the village, not the hotel. Stand at the summit café, the public sauna and a bar, and they take notes at each from afar. Then tell me how it went."',
+  pitch: '"Visit the summit café, the public sauna and a bar, and the inspector takes notes from afar. Then tell me how it went."',
   steps: ["Visit the summit café, the public sauna and a bar", "Tell Sanna (E)"],
   reward: { money: 80, fun: 40 },
   turnIn: 1,
@@ -283,7 +273,7 @@ const hotelInspection: QuestDef = {
     return best;
   },
   progress: (r) => (r.step === 0 ? `${r.n} / ${SIGHTS} places shown` : "tell Sanna"),
-  onTurnIn: () => '"They loved the sauna. They hated the bar. They loved that they hated it." Sanna pins the review above the desk.',
+  onTurnIn: () => '"They loved the sauna. They hated the bar. They loved that they hated it."',
   done: "The inspector's review is five stars and one sentence about reindeer.",
 };
 

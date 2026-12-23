@@ -167,8 +167,8 @@ function point(st: LessonSt, at: readonly [number, number], label: string): void
 }
 
 function take(st: LessonSt, s: SimState, p: Place): void {
-  if (st.events.jobTarget) return st.ctx.toast("Finish the job you have first. The kids want your full attention.", "info");
-  if (!lessonsOpen(s.time)) return st.ctx.toast(`The ski school is closed. Lessons run from ${OPENS_H}:00 to ${CLOSES_H}:00.`, "info");
+  if (st.events.jobTarget) return st.ctx.toast("Finish the job you have first.", "info");
+  if (!lessonsOpen(s.time)) return st.ctx.toast(`Lessons run from ${OPENS_H}:00 to ${CLOSES_H}:00.`, "info");
   if (!s.stats.hasSkis) return st.ctx.toast(LINES.noSkis, "info");
   st.job = p;
   st.jobState = s;

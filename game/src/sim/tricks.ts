@@ -70,11 +70,8 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   if (!t) return null;
   if (t.grabbing && (t.grab ?? 0) >= GRAB_MIN)
     return onBoard(s)
-      ? "You landed still holding your board. The board was not ready to land. YARD SALE!"
-      : pick(s, [
-          "You landed still holding your skis. Your skis were not ready to land. YARD SALE!",
-          "Never stopped grabbing. Grabbed the snow with your face instead.",
-        ]);
+      ? "The board was not ready to land. YARD SALE!"
+      : pick(s, ["Your skis were not ready to land. YARD SALE!", "You never stopped grabbing. YARD SALE!"]);
   const flipRes = t.flip - Math.round(t.flip / TAU) * TAU;
   const spinRes = t.spin - Math.round(t.spin / Math.PI) * Math.PI;
   const flips = Math.round(Math.abs(t.flip) / TAU);
@@ -84,11 +81,10 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   const spinTol = onSkis ? 1.3 : 1.7;
   if (Math.abs(flipRes) > flipTol) {
     return flipRes * Math.sign(t.flip || 1) > 0
-      ? pick(s, ["Over-rotated. You land on your back and keep going. YARD SALE!", "Too much flip. The mountain catches you with your face."])
-      : pick(s, ["Under-rotated. You land on your head like a lawn dart.", "Half a flip short. The snow thanks you for the headbutt."]);
+      ? pick(s, ["Over-rotated. YARD SALE!", "Too much flip. The mountain catches you."])
+      : pick(s, ["Under-rotated, like a lawn dart.", "Half a flip short. The snow thanks you for the headbutt."]);
   }
-  if (Math.abs(spinRes) > spinTol)
-    return pick(s, ["You landed sideways. Skis and knees disagree. YARD SALE!", "Spin not finished. Neither are you, apparently."]);
+  if (Math.abs(spinRes) > spinTol) return pick(s, ["You landed sideways. YARD SALE!", "Spin not finished. Neither are you, apparently."]);
   const grab = (t.grab ?? 0) >= GRAB_MIN && t.grabKind && p.airTime >= GRAB_AIR ? t.grab! : 0;
   if (!grab && (!tried || (flips === 0 && halfSpins === 0))) return null;
 
@@ -110,11 +106,7 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   const sc = styleScore(s, Math.round((base + grabPts) * (onSkis ? 1 : 0.7) * (1 + drunk)));
   const cheer =
     drunk > 0.5
-      ? pick(s, [
-          " Nobody believes you were drunk. Everyone believes you were drunk.",
-          " The terrace goes wild.",
-          " Your liver files a complaint, your legs don't.",
-        ])
+      ? pick(s, [" Everyone believes you were drunk.", " The terrace goes wild.", " Your liver files a complaint, your legs don't."])
       : rand(s) < 0.5
         ? pick(s, [" Clean!", " Stomped it!", " Send it!", " The lift queue saw that."])
         : "";

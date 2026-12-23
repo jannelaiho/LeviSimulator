@@ -146,8 +146,9 @@ function draw(query: string) {
   advance(seconds);
   // again: the style reads how strong the happening is now
   sky.setTimeOfDay(shot.h);
-  // once, after the light has its final place, or the shadows are not drawn again
-  if (seconds > 0) gfx.update(seconds, camera.position, false);
+  gfx.update(seconds, camera.position, false);
+  // the game spaces out shadow redraws over frames, and this picture is a single one
+  sky.dir.shadow.needsUpdate = true;
   gfx.render(scene, camera, true);
 }
 

@@ -1,10 +1,17 @@
 import * as THREE from "three";
 import { paintLines } from "../world/signFace";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { Pile } from "./pile";
 import { surfaceAttributes, type Finish } from "./surfaces";
 
 export type Vec3 = readonly [number, number, number];
 export type MatClass = "solid" | "glow" | "glass" | "additive" | "shade";
+const newPiles = (): Record<MatClass, Pile> => ({
+  solid: new Pile(true),
+  glow: new Pile(),
+  glass: new Pile(),
+  additive: new Pile(),
+  shade: new Pile(),
+});
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -64,7 +71,7 @@ function seenPart(base: THREE.BufferGeometry, local: THREE.Matrix4, seen: Seen):
 }
 
 export class GeoBag {
-  private lists: Record<MatClass, THREE.BufferGeometry[]> = { solid: [], glow: [], glass: [], additive: [], shade: [] };
+  private piles = newPiles();
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private finish: Finish = {};
   private seen?: Seen;
@@ -105,25 +112,9 @@ export class GeoBag {
     finish: Finish = this.finish,
   ): void {
     const base = this.seen ? seenPart(whole, local, this.seen) : whole;
-    const g = base.clone();
-    g.deleteAttribute("uv");
-    g.applyMatrix4(_m.multiplyMatrices(this.top, local));
-    const n = g.getAttribute("position").count;
-    const a = new Float32Array(n * 3);
-    _c.set(color);
-    for (let i = 0; i < n; i++) {
-      a[i * 3] = _c.r;
-      a[i * 3 + 1] = _c.g;
-      a[i * 3 + 2] = _c.b;
-    }
-    g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-    if (mat === "solid") {
-      const { x, y, z } = _c0.setFromMatrixPosition(local);
-      const s = surfaceAttributes(base, size, [x, y, z], color, finish);
-      g.setAttribute("aGrain", s.grain);
-      g.setAttribute("aSurf", s.surf);
-    }
-    this.lists[mat].push(g);
+    const { x, y, z } = _c0.setFromMatrixPosition(local);
+    const finished = mat === "solid" ? surfaceAttributes(base, size, [x, y, z], color, finish) : undefined;
+    this.piles[mat].add(base, _m.multiplyMatrices(this.top, local), _c.set(color), finished);
   }
 
   box(
@@ -216,11 +207,8 @@ export class GeoBag {
 
   build(mats: Record<MatClass, THREE.Material>): THREE.Group {
     const out = new THREE.Group();
-    for (const k of Object.keys(this.lists) as MatClass[]) {
-      const list = this.lists[k];
-      if (!list.length) continue;
-      const merged = mergeGeometries(list, false);
-      for (const g of list) g.dispose();
+    for (const k of Object.keys(this.piles) as MatClass[]) {
+      const merged = this.piles[k].geometry();
       if (!merged) continue;
       merged.computeBoundingSphere();
       const m = new THREE.Mesh(merged, mats[k]);
@@ -230,7 +218,7 @@ export class GeoBag {
       else if (k === "shade") m.renderOrder = 1;
       out.add(m);
     }
-    this.lists = { solid: [], glow: [], glass: [], additive: [], shade: [] };
+    this.piles = newPiles();
     return out;
   }
 }

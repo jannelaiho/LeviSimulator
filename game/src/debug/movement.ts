@@ -440,7 +440,7 @@ function film(query: string) {
       ground.markNear(p.z);
       sky.update(TICK, camera);
       scene.updateMatrixWorld(true);
-      gfx.update(1, avatar.root.position, false);
+      gfx.update(1, avatar.root.position);
       // the game skips the shadow on some frames, but every picture here needs its own
       sky.dir.shadow.autoUpdate = true;
       renderer.info.reset();

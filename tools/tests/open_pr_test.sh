@@ -34,7 +34,7 @@ case "$*" in
       {number: 5, title: "mine", head: {ref: "feature", repo: {full_name: "o/r"}}, updated_at: (now | todate)}]]' ;;
   'api --paginate --slurp repos/o/r/pulls?state=open&per_page=100')
     jq -n --arg body "${OTHER_BODY:-}" '[[{number: 8, html_url: "https://github.com/o/r/pull/8", body: null}], [{number: 9, html_url: "https://github.com/o/r/pull/9", body: $body}]]' ;;
-  'api --paginate --slurp repos/o/r/pulls/5/reviews?per_page=100') echo '[[]]' ;;
+  'api --paginate --slurp repos/o/r/pulls/5/reviews?per_page=100') printf '%s\n' "${REVIEWS:-[[]]}" ;;
   'api --paginate --slurp repos/o/r/pulls/6/reviews?per_page=100')
     echo '[[{"submitted_at": "2026-12-22T10:00:00Z", "author_association": "OWNER", "body": "Verdict: no blocking findings"}]]' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
@@ -156,6 +156,24 @@ run 0
   { cat "$tmp/out" >&2; echo 'FAIL a clean rebase with new context was not pushed' >&2; exit 1; }
 run 0 --no-rebase --issue 9
 grep -Fq -- '--issue is ignored without --body-file' "$tmp/out"
+
+# A push that changes the agent rules after a clean review says that the review is gone; other changes do not.
+export EXISTING='{"number":5,"html_url":"u","head":{"sha":"HEADSHA"},"body":"Closes #7"}'
+clean='[[{"author_association":"OWNER","body":"Verdict: no blocking findings"}]]'
+left_behind() {
+  local expected=$1 reviews=$2 file=$3
+  mkdir -p "$(dirname "$file")" && printf '%s\n' "$RANDOM $file" >>"$file" && g add -f "$file" && g commit -qm 'docs: a note'
+  REVIEWS=$reviews run 0 --no-rebase
+  [[ $(grep -c 'the review no longer counts' "$tmp/out") = "$expected" ]] ||
+    { cat "$tmp/out" >&2; echo "FAIL expected $expected warnings after a change to $file" >&2; exit 1; }
+}
+left_behind 1 "$clean" .claude/skills/look/SKILL.md
+left_behind 1 "$clean" CLAUDE.md
+left_behind 1 "$clean" game/AGENTS.md
+left_behind 0 "$clean" docs/notes.md
+left_behind 0 '[[]]' CLAUDE.md
+
+unset REVIEWS
 
 # --merge-main merges the base in with a plain push and never rewrites the branch; a conflict aborts and names the file.
 (cd "$tmp/other" && printf 'x\n' >other.txt && g add other.txt && g commit -qm 'chore: other' && g push -q -f origin m:main)

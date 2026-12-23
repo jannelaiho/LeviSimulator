@@ -22,6 +22,16 @@ when the review calls it non-blocking or it is rare. Fix all findings of a revie
 have caught them, and get one review of that delta before `test:pr`. If the delta review finds more small faults, fix those a player
 would meet in normal play; the rest may become issues, so that the rounds end.
 
+## Picture every change to looks
+
+A change to how the world, its people or its things are drawn is pictured before the review, however small it seems:
+`node tests/e2e/look-pairs.mjs /tmp/pairs` from `game/`, about two minutes. It puts seven fixed places in Painted and Comic
+strip side by side, before and after. Look at every row of both sheets, fix what changed without meaning to, and embed
+both sheets under **Screenshots** (`tools/pr-assets.sh`). `tools/open-pr.sh` reminds you when the changed lines touch
+materials, colours, shaders, `art/` or `render/`; it cannot see a changed shape or place, so run it for those unasked.
+If the reminder is wrong, as for a pure speed change that draws nothing else, write why there are no sheets. After a review
+fix that touches looks, run it again and replace the sheets. How to read them: the `look` skill.
+
 ## Other leftovers become issues
 
 These get their own issue instead: a fault that was there before the change, a part left out on purpose, and a fault whose
@@ -69,7 +79,8 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 
 - What changed, in plain language a player would understand.
 - What you ran: the T0 checks, which e2e tests, and their results.
-- Screenshots for anything visible, embedded in the summary: before and after for a visual change. Commit the
+- Screenshots for anything visible, embedded in the summary: before and after for a visual change, and both sheets of
+  `look-pairs.mjs` for a change to looks (above). Commit the
   images to the `pr-assets` branch under `pr/<branch>/` and link them with
   `https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<file>?raw=true`, written as a Markdown image
   (`![what it shows](url)`) so the pull request displays it. Run `tools/pr-assets.sh --confirm <branch> <file>`, which prints that image link for each file, to push

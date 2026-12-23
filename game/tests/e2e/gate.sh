@@ -36,7 +36,7 @@ if [ "$suite" = 1 ]; then
 fi
 # software WebGL draws on the processor and takes several GB: two look runs at once time out or run out of memory
 case " $* " in
-  *" look.mjs "* | *"/look.mjs "* | *look-menus.mjs* | *profile-frame.sh*)
+  *" look.mjs "* | *"/look.mjs "* | *look-menus.mjs* | *look-pairs.mjs* | *profile-frame.sh*)
     render=${E2E_RENDER:-}
     [ -n "$render" ] || { [ "$(uname)" = Darwin ] && render=gpu || render=software; }
     [ "$render" = software ] && need=$SLOTS

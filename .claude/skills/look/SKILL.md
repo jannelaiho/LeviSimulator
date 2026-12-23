@@ -66,6 +66,31 @@ On software WebGL (cloud containers) it draws only the frames a picture needs (a
 `--roots` need every frame and are slow there. Normal or `--gfx high` pictures: use `--size 640x360` (or smaller), one `--at` stop and `--freeze` or a small `--settle`; a normal run on the fell takes minutes and a lot of memory in the cloud, so try low first. Don't write a `run.sh --one` script just to get past the character
 creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [--dist DIR] [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints vite's "Local:" URL line when ready (`--dist DIR` serves a build you already have instead, and `VITE_FLAGS=<name>` in front goes into the build it makes); stop it by its process id, and its server stops with it. A port that is already in use is refused before the build, so an old server cannot answer in place of yours. A second serve is refused by vite's command lock unless `--bypass-lock` is passed; the script passes it, as each serve has its own directory and port.
 
+## A change to looks: `look-pairs.mjs`, always
+
+Before the review of any change to how the world, its people or its things are drawn, take the fixed set of pictures.
+It builds this tree and the commit it left `main` at, takes the same seven seeded pictures of both in Painted and Comic
+strip, and saves `sheet-painted.jpg` and `sheet-kunta.jpg`: before, after, and the changed pixels in magenta (amber: changed a little).
+
+```sh
+node tests/e2e/look-pairs.mjs /tmp/pairs                                  # from game/, about 2 minutes in the cloud; a rerun takes only the new side
+node tests/e2e/look-pairs.mjs /tmp/pairs --only night --style painted      # some of it, while tuning
+node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # any two commits, such as another pull request
+```
+
+- The stops: `people` (seven outfits from close by), `street` (a car, a sign, houses), `chairs` (a chairlift with hoods),
+  `track` (snow, forest, the start of a ski track), `night` (the same people, lamp light, an owner who chases a thief),
+  `sky` (the square under northern lights) and `room` (a bar with guests). Each stands for a fault that went live unseen.
+- **Look at every row, not only at the one you worked on.** Something you did not mean to change is a fault of the change:
+  fix it before the review. A thing that looks wrong on both sides is an older fault: file it.
+- Under about 1 %, scattered snowflakes, or a chair, a skier or a villager a step further on is no change of looks:
+  the clocks of two builds can be a frame apart. More than that has a reason; find it.
+- A row that says it was taken some seconds apart compares two moments, not two looks: run the command again.
+- It exits 1 when a pair is missing. A commit from before 23 December 2026 lacks `L.setup.row` and `L.setup.chaser`, so `people` and `night` fail on it.
+- A new thing that no stop shows gets its own pair with `look.mjs --seed 1` as well. When a fault in looks slips through, move or add a stop
+  (`STOPS`), and keep the whole run near two minutes.
+- It pictures the look a computer gets, at 640x360. Low graphics and phones: `look.mjs --low` or `--phone`. Menus: below.
+
 ## Menus: use `look-menus.mjs` first
 
 For the menus and the HUD, `look-menus.mjs` opens every common state by itself on desktop and phone size, in
@@ -155,7 +180,7 @@ differs is the change. The random numbers come from the seed and every frame is 
 ## Output
 
 One line of JSON per stop (per picture with several `--shot`): `stop`, `x`, `z`, `low`, `phone`, `cam` (the camera's real distance from the player
-in metres), `rig` (the distance asked for), `shot` (the path, with the `calls` and `triangles` of that picture) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
+in metres), `rig` (the distance asked for), `clock` (with `--seed`: the page's time in ms), `shot` (the path, with the `calls` and `triangles` of that picture) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
 `worstMs`, `calls` and `triangles` (medians per frame), `textures` and `geometries` (the renderer's counts).
 On stderr, a run that spends over a minute on one step says which step, and how much memory the browser holds. In the cloud a
 run stops with an `error` that names the step and the memory when under 1.5 GB is left on the machine, instead of hanging or crashing the page.
@@ -176,6 +201,8 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 | `L.setup.hold("beer", 5)` | A drink in the hand, with that many sips |
 | `L.setup.gun("rifle", true)` | Owns a loaded gun and draws it (`false` holsters); rifle, shotgun, flaregun, pistol |
 | `L.setup.coop("group_photo", 2)` | Joined co-op group with two fake players standing near (needs the online room; it relays the fake roster, so use a local worker only) |
+| `L.setup.row(5, 0.7)` | Seven villagers in a row that far ahead and that far apart, in fixed outfits and jacket colours, facing the player |
+| `L.setup.chaser(4, 1)` | The owner of stolen skis, arms up, about to run after the player |
 | `L.setup.remote(4, 0, "Testi")` | A fake second player `dist` m ahead and `side` m across; `clearRemotes()` removes them |
 | `L.setup.bear(30)`, `L.setup.moose(30)` | A bear or moose that far away (forest only; a reason string if nothing fits) |
 | `await L.setup.interior("v12", "bar")` | Walks through a venue's door and stands on its first interaction point of that kind (bar, bed, stage, …), so E starts the action; without the kind it just goes inside. Venue ids are in `L.world.features.venues` |

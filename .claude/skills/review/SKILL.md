@@ -77,7 +77,8 @@ prints the delta command. Pass `--previous-reviewed-sha <sha>` when a specific r
    that a full-PR `npm run test:pr` ran the `test:affected` selection plus smoke, or that a review follow-up
    used `npm run test:fix -- <previous-reviewed-sha>` for only the fix delta. Missing evidence is not a finding before the review is clean; stale evidence on a PR marked ready is. Also check that new tests press the real input (keys, touch, prompt) and do not call feature code directly.
 5. **The summary.** Is "Not verified" honest and complete given what you now know? Are screenshots present
-   for visible changes? Do the release-note lines match what the change does?
+   for visible changes? A change to looks needs both sheets of `look-pairs.mjs`, or a reason why not; missing ones are a blocking finding.
+   Open the sheets and look at every row: a changed place that the summary does not explain is a finding. Do the release-note lines match what the change does?
 
 ## The verdict
 

@@ -1,0 +1,262 @@
+// The fixed set of pictures for a change to looks: this tree beside the commit it left main at, in every art style; see the look skill.
+//   node tests/e2e/look-pairs.mjs <out dir> [--before <commit>] [--after <commit>] [--style kunta]... [--only people]...
+//   Without --after it is the files as they lie here, committed or not. A second run into the same folder takes only
+//   the "after" pictures again while the commit before stays the same.
+import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { parseArgs, stripVTControlCharacters } from "node:util";
+import { chromium } from "playwright";
+import { comparePictures, inWords } from "./helpers/comparePictures.mjs";
+
+const STYLES = ["painted", "kunta"];
+const SIZE = "640x360";
+// each holds about 3 GB on software WebGL
+const BROWSERS = Number(process.env.LOOK_PAIRS_BROWSERS) || 4;
+const go = (x, z, yaw = 0) => ["--do", `L.commands.push({type:"teleport",x:${x},z:${z},yaw:${yaw}})`, "--do", "frames:20"];
+// L.setup answers with a reason instead of throwing, which would leave a picture of the wrong thing
+const setup = (call) => ["--do", `Promise.resolve(L.setup.${call}).then((r)=>{if(r!==true)throw new Error("setup: "+r)})`];
+
+const AURORA = `(()=>{for(let d=0;d<30;d++)for(const h of L.events.rules.plan(d))if(h.kind==="aurora")return void (L.state.time=(h.start+h.end)/2);throw new Error("no northern lights in 30 days")})()`;
+
+// outfits and the like come from one row of random numbers: how many were drawn before must not decide them
+const RESEED = ["--do", "window.__seed.reseed()"];
+const ROW = [...go(-1351.2, -1651.2, 0.8), ...setup("row(5, 0.7)")];
+
+/** Each stop stands for something that changed unseen before. They are taken in this order, and each works without the others. */
+export const STOPS = {
+  people: ["--time", "12:00", ...ROW, "--cam", "-1352.6,204.7,-1652.6,-1355,204.2,-1655"],
+  street: ["--time", "12:00", ...go(-1345, -1645), ...setup("traffic(-1352, -1657, 2.4)"), "--cam", "-1349.5,205.2,-1651.5,-1358,205.8,-1660"],
+  chairs: ["--time", "12:00", ...go(-100, 1280), "--cam", "-70,303,1262,-110,286,1290", "--crop", "240,190,240,135"],
+  track: ["--time", "12:00", ...go(-2538, 158), "--cam", "-2540,201.5,156,-2547,197.4,153"],
+  night: ["--time", "21:00", ...ROW, ...setup("traffic(null)"), ...RESEED, ...setup("chaser(4.9, 2.8)"), "--cam", "-1352.1,204.8,-1652.1,-1355,204.2,-1655"],
+  sky: ["--time", "21:00", ...go(-1336, -1648), "--do", AURORA, "--do", "frames:120", "--cam", "-1336,206,-1648,-1336,205,-1680"],
+  room: ["--time", "21:00", ...setup('interior("v12", "bar")'), "--cam", "2,1.9,4,-1,1.2,-3"],
+};
+
+const GAME = path.resolve(import.meta.dirname, "../..");
+const git = (...args) => execFileSync("git", ["-C", GAME, ...args], { encoding: "utf8" }).trim();
+
+const { values: opt, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { before: { type: "string" }, after: { type: "string" }, style: { type: "string", multiple: true }, only: { type: "string", multiple: true } },
+});
+const styles = opt.style ?? STYLES;
+const stops = Object.keys(STOPS).filter((s) => !opt.only || opt.only.includes(s));
+const unknown = [...styles.filter((s) => !STYLES.includes(s)), ...(opt.only ?? []).filter((s) => !Object.hasOwn(STOPS, s))];
+const usage = `usage: node tests/e2e/look-pairs.mjs <out dir> [--before <commit>] [--after <commit>] [--style ${STYLES.join("|")}]... [--only ${Object.keys(STOPS).join("|")}]...`;
+if (positionals.length !== 1 || unknown.length) {
+  console.error(unknown.length ? `look-pairs: unknown: ${unknown.join(", ")}\n${usage}` : usage);
+  process.exit(2);
+}
+if (!process.env.LOOK_PAIRS_GATED) {
+  const gated = spawn("sh", ["tests/e2e/gate.sh", process.execPath, ...process.argv.slice(1)], {
+    cwd: GAME,
+    stdio: "inherit",
+    detached: true,
+    // --freeze needs software WebGL, also on a computer with a graphics card
+    env: { ...process.env, LOOK_PAIRS_GATED: "1", E2E_RENDER: "software" },
+  });
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.kill(-gated.pid, signal));
+  process.exit(await new Promise((resolve) => gated.on("close", (status) => resolve(status ?? 1))));
+}
+const out = path.resolve(process.env.INIT_CWD ?? process.cwd(), positionals[0]);
+const temp = mkdtempSync(path.join(tmpdir(), "look-pairs-"));
+const children = new Set();
+// a picture depends on the stops before it, so those of another choice of stops are no pair
+const folder = (side) => path.join(out, side, opt.only ? stops.join("-") : "all");
+
+let cleaning = null;
+/** Waits for the builds and servers to end: one that still writes would leave its folder behind. */
+const cleanUp = () =>
+  (cleaning ??= (async () => {
+    const ended = [...children].map((c) => new Promise((resolve) => c.once("close", resolve)));
+    for (const c of children) c.kill();
+    await Promise.race([Promise.all(ended), new Promise((resolve) => setTimeout(resolve, 10000))]);
+    rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    git("worktree", "prune");
+  })());
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => void cleanUp().finally(() => process.exit(130)));
+
+function run(command, args, cwd, onLine = () => {}, env = process.env) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+    children.add(child);
+    let text = "";
+    const take = (chunk) => {
+      text += chunk;
+      onLine(text);
+    };
+    child.stdout.on("data", take);
+    child.stderr.on("data", take);
+    child.on("close", (status) => {
+      children.delete(child);
+      // the rest of the run stands still while it is being stopped
+      if (!cleaning) resolve({ status, text });
+    });
+  });
+}
+
+async function serve(root, name) {
+  const dist = path.join(temp, name);
+  const built = await run(process.execPath, ["node_modules/vite/bin/vite.js", "build", "--outDir", dist, "--emptyOutDir"], root);
+  if (built.status !== 0) throw new Error(`the ${name} build failed:\n${built.text.slice(-2000)}`);
+  return new Promise((resolve, reject) => {
+    const late = setTimeout(() => reject(new Error(`the ${name} server did not say its address in 60 s`)), 60000);
+    run(
+      "sh",
+      ["tests/e2e/look-serve.sh", "--dist", dist],
+      GAME,
+      (text) => {
+        const url = /Local:\s+(http:\S+?)\/?\s/.exec(stripVTControlCharacters(text))?.[1];
+        if (url) {
+          clearTimeout(late);
+          resolve(url);
+        }
+      },
+      { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0", TMPDIR: temp },
+    ).then(({ text }) => reject(new Error(`the ${name} server ended:\n${text.slice(-1000)}`)));
+  });
+}
+
+/** Takes the pictures of one build in one style. A stop that fails is left out and the rest still taken; returns why, by stop, for each stop the failed one that its browser was started after, and the page's clock at each picture. */
+async function shoot(base, style, dir) {
+  mkdirSync(dir, { recursive: true });
+  for (const s of stops) rmSync(path.join(dir, `${s}.png`), { force: true });
+  const failed = {};
+  const since = {};
+  const clocks = {};
+  let left = stops;
+  while (left.length) {
+    const args = left.flatMap((s) => [...RESEED, ...STOPS[s], "--shot", s]);
+    const { status, text } = await run(
+      process.execPath,
+      ["tests/e2e/look.mjs", base, dir, "--style", style, "--seed", "1", "--size", SIZE, "--freeze", "--no-hud", "--settle", "30", "--at", "square", ...args],
+      GAME,
+    );
+    for (const [, clock, shot] of text.matchAll(/"clock":(\d+),"shot":"([^"]+)"/g)) clocks[path.basename(shot, ".png")] = Number(clock);
+    if (status === 0) return { failed, since, clocks };
+    const why = /"errors?":\s*(\[?".*)/.exec(text)?.[1] ?? text.slice(-500);
+    const at = left.findIndex((s) => !existsSync(path.join(dir, `${s}.png`)));
+    // every picture is there, so the page itself reported a fault such as a broken shader
+    if (at < 0) return { failed: { ...failed, page: why }, since, clocks };
+    const failedStop = left[at];
+    failed[failedStop] = why;
+    left = left.slice(at + 1);
+    for (const s of left) since[s] = failedStop;
+  }
+  return { failed, since, clocks };
+}
+
+const data = (file) => `data:image/png;base64,${readFileSync(file).toString("base64")}`;
+const esc = (x) => String(x).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Before, after and what moved between them, one row a stop. Says whether a pair was taken at two different moments. */
+async function sheet(browser, style, faults) {
+  const [width] = SIZE.split("x").map(Number);
+  const page = await browser.newPage({ viewport: { width: width * 3 + 16, height: 400 } });
+  const rows = [];
+  let apart = false;
+  for (const s of stops) {
+    const files = ["before", "after"].map((side) => path.join(folder(side), style, `${s}.png`));
+    const [before, after] = files.map((f) => (existsSync(f) ? data(f) : null));
+    const pair = before && after ? await page.evaluate(comparePictures, { before, after }) : null;
+    const share = pair ? inWords(pair) : "no pair";
+    if (!pair) unpaired++;
+    const restarted = pair && faults.before.since[s] !== faults.after.since[s];
+    const late = Math.abs(faults.before.clocks[s] - faults.after.clocks[s]) / 1000;
+    let says = share;
+    if (restarted) says += ", but one side was started again after a stop that failed, so people and clouds stand elsewhere";
+    // a frame or two is normal between two builds
+    else if (pair && !(late < 0.1)) {
+      says += `, but taken ${late.toFixed(1)} s apart, so what moves stands elsewhere: take them again`;
+      apart = true;
+    }
+    console.log(`look-pairs: ${style} ${s}: ${says}`);
+    const cell = (url, side) => (url ? `<img src="${url}">` : `<p class="none">no picture: ${esc(faults[side].failed[s] ?? "see the log")}</p>`);
+    rows.push(`<h2>${s}: ${says}</h2><div>${cell(before, "before")}${cell(after, "after")}${pair ? `<img src="${pair.marked}">` : ""}</div>`);
+  }
+  await page.setContent(
+    `<style>body{margin:0;background:#111;color:#fff;font:16px sans-serif}div{display:flex;gap:8px}h1,h2{font-size:18px;margin:6px 8px}h1{width:${width - 16}px}img,.none{width:${width}px}.none{margin:0;padding:8px;box-sizing:border-box}</style><div><h1>${esc(style)}, before (${commit.slice(0, 8)})</h1><h1>after (${newer ? newer.slice(0, 8) : `${git("rev-parse", "HEAD").slice(0, 8)}${git("status", "--porcelain", "--", ".") ? " and files not committed" : ""}`})</h1><h1>what changed</h1></div>${rows.join("")}`,
+  );
+  const file = path.join(out, `sheet-${style}.jpg`);
+  await page.screenshot({ path: file, type: "jpeg", quality: 88, fullPage: true });
+  await page.close();
+  console.log(`look-pairs: sheet ${file}`);
+  return { apart };
+}
+
+/** A commit, built from a tree of its own. */
+async function serveCommit(sha, name) {
+  const tree = path.join(temp, `${name}-tree`);
+  git("worktree", "add", "--quiet", "--detach", tree, sha);
+  const root = path.join(tree, path.relative(git("rev-parse", "--show-toplevel"), GAME));
+  const lock = (dir) => readFileSync(path.join(dir, "package-lock.json"), "utf8");
+  if (lock(root) === lock(GAME)) symlinkSync(path.join(GAME, "node_modules"), path.join(root, "node_modules"));
+  else {
+    console.log(`look-pairs: the ${name} side has other packages, installing them`);
+    const { status, text } = await run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], root);
+    if (status !== 0) throw new Error(`npm ci failed for the ${name} side:\n${text.slice(-1000)}`);
+  }
+  return serve(root, name);
+}
+
+const commitOf = (ref) => git("rev-parse", "--verify", `${ref}^{commit}`);
+const newer = opt.after && commitOf(opt.after);
+const commit = commitOf(opt.before ?? git("merge-base", "origin/main", newer ?? "HEAD"));
+let failed = false;
+let unpaired = 0;
+for (const style of styles) rmSync(path.join(out, `sheet-${style}.jpg`), { force: true });
+try {
+  const noteFile = path.join(out, "before", "taken.json");
+  // pictures taken by another version of the tools may stand a little differently
+  const tools = createHash("sha256");
+  for (const f of ["look-pairs.mjs", "look.mjs", "lib.mjs", "look-pictures.mjs", "helpers/pictureView.mjs", "helpers/seededPage.mjs"])
+    tools.update(readFileSync(path.join(import.meta.dirname, f)));
+  const key = `${commit} ${tools.digest("hex")}`;
+  let note = existsSync(noteFile) ? JSON.parse(readFileSync(noteFile, "utf8")) : {};
+  const fresh = note.key === key;
+  if (!fresh) rmSync(path.join(out, "before"), { recursive: true, force: true });
+  if (!fresh) note = { key, clocks: {} };
+  const slot = (style) => path.relative(out, path.join(folder("before"), style));
+  const missing = styles.filter((style) => !(note.clocks[slot(style)] && stops.every((s) => existsSync(path.join(folder("before"), style, `${s}.png`)))));
+  const [after, before] = await Promise.all([
+    newer ? serveCommit(newer, "after") : serve(GAME, "after"),
+    missing.length ? serveCommit(commit, "before") : null,
+  ]);
+  const faults = Object.fromEntries(
+    styles.map((s) => [s, { before: { failed: {}, since: {}, clocks: note.clocks[slot(s)] ?? {} }, after: { failed: {}, since: {}, clocks: {} } }]),
+  );
+  const jobs = [...styles.map((s) => ["after", s, after]), ...missing.map((s) => ["before", s, before])];
+  const worker = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const [side, style, base] = job;
+      const t = Date.now();
+      faults[style][side] = await shoot(base, style, path.join(folder(side), style));
+      console.log(`look-pairs: ${side} ${style}: ${Math.round((Date.now() - t) / 1000)} s`);
+      const broken = Object.entries(faults[style][side].failed);
+      for (const [stop, why] of broken) console.log(`look-pairs: ${side} ${style} ${stop} FAILED: ${why}`);
+      if (broken.length) failed = true;
+    }
+  };
+  await Promise.all(Array.from({ length: BROWSERS }, worker));
+  const browser = await chromium.launch({ handleSIGINT: false });
+  for (const style of styles) {
+    const { apart } = await sheet(browser, style, faults[style]);
+    const { failed: broken, clocks } = faults[style].before;
+    // the next run takes a side again that may be the odd one out
+    if (apart || Object.keys(broken).length) delete note.clocks[slot(style)];
+    else note.clocks[slot(style)] = clocks;
+  }
+  writeFileSync(noteFile, JSON.stringify(note));
+  await browser.close();
+  if (unpaired) console.log(`look-pairs: ${unpaired} of ${styles.length * stops.length} pairs are missing`);
+} catch (e) {
+  console.error(`look-pairs: FAILED: ${e.message}`);
+  failed = true;
+} finally {
+  await cleanUp();
+}
+process.exit(failed ? 1 : 0);

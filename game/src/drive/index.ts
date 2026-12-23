@@ -33,6 +33,7 @@ import { wantedOf } from "../sim/wanted";
 import { drivingFov } from "./fov";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
+import { CarPuffs } from "./puffs";
 import { type Runner, Runners } from "./runner";
 import { vehicleLighting } from "./vehicleLook";
 import { groundShade } from "./groundShade";
@@ -103,23 +104,6 @@ const SLED_THROWN_SHOUTS = [
 ];
 const TAXI_DRIVER_SHOUTS = ["My TAXI?! Who drives the drunk people home now?!", "Taksi on varattu! (The taxi is taken!)", "Meter's still running, you know!"];
 const DODGE_LINES = ["Hullu!", "Whoa!", "Varo! (Watch out!)", "Perkele!", "*dives into snowbank*", "Get off the pavement!"];
-const SPRITE_TEX = (() => {
-  let t: THREE.Texture | null = null;
-  return () => {
-    if (t) return t;
-    const c = document.createElement("canvas");
-    c.width = c.height = 64;
-    const g = c.getContext("2d")!;
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, "rgba(255,255,255,0.9)");
-    gr.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 64, 64);
-    t = new THREE.CanvasTexture(c);
-    return t;
-  };
-})();
-
 const V3 = new THREE.Vector3();
 const V3b = new THREE.Vector3();
 const RIDER = { x: 0, y: 0, z: 0 };
@@ -154,15 +138,6 @@ interface Taking {
   commands: readonly Command[];
   queued: Command;
 }
-interface Puff {
-  s: THREE.Sprite;
-  t: number;
-  life: number;
-  vx: number;
-  vy: number;
-  vz: number;
-}
-
 type DriveState = ReturnType<typeof driveOf>;
 type Vehicle = NonNullable<ReturnType<typeof currentVehicle>>;
 type Player = SimState["player"];
@@ -182,9 +157,8 @@ export class DriveSystem {
   private chaserShoutT = 0;
   private fleers: Fleer[] = [];
   private taking: Taking | null = null;
-  private puffs: Puff[] = [];
+  private readonly puffs: CarPuffs;
   private roost: Roost;
-  private puffI = 0;
   private hidden = new Set<number>();
   private hiddenNext = new Set<number>();
   private liveIds = new Set<number>();
@@ -231,13 +205,7 @@ export class DriveSystem {
       (m, x, z, yaw, kind, steer, speed, dt) => this.place(m, x, z, yaw, kind, steer, speed, dt),
       (x, z) => !d.world.isOnRoad(x, z) && !d.world.pisteAt(x, z),
     );
-    const mat = new THREE.SpriteMaterial({ map: SPRITE_TEX(), color: 0x55585e, transparent: true, depthWrite: false, opacity: 0 });
-    for (let i = 0; i < 36; i++) {
-      const s = new THREE.Sprite(mat.clone());
-      s.visible = false;
-      this.group.add(s);
-      this.puffs.push({ s, t: 0, life: 0, vx: 0, vy: 0, vz: 0 });
-    }
+    this.puffs = new CarPuffs(this.group);
   }
 
   queueDrive(cmd: Extract<Command, { type: "drive" }>["cmd"]): void {
@@ -724,7 +692,7 @@ export class DriveSystem {
     this.updateChaser(d, p, dt, paused);
     this.updateFleers(dt, paused);
     this.roost.update(paused ? 0 : dt);
-    this.updatePuffs(dt);
+    this.puffs.update(dt);
     this.placeAvatar(d, p, cur, pos, avatar);
     this.updateBrushing(d, p, pos, dt, time, paused, avatar);
     const vis = cur && VEHICLE_SPECS[cur.kind].enclosed ? cur : null;
@@ -781,15 +749,15 @@ export class DriveSystem {
         (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark * (1 - 0.75 * loss);
         m.beam.scale.set(1, 1, 1 - 0.55 * (v.snow ?? 0));
       }
-      if (!paused && isCur && Math.abs(v.speed) > 11 && (v.snow ?? 0) > 0.05 && Math.random() < dt * 25 * (v.snow ?? 0)) {
-        V3.set((Math.random() - 0.5) * 1.4, 1.6, 1 + Math.random());
+      if (!paused && isCur && Math.abs(v.speed) > 11 && (v.snow ?? 0) > 0.05 && Math.random() < dt * 3 * Math.abs(v.speed) * (v.snow ?? 0)) {
+        V3.set((Math.random() - 0.5) * 1.4, 1.6, 0.4 + Math.random() * 1.4);
         m.root.localToWorld(V3);
-        this.puff(V3, v.vx * 0.3, 0.6, v.vz * 0.3, 1.2);
+        this.puffs.blownOff(V3, v.vx, v.vz);
       }
       for (const b of m.blue) b.color.setHex(isCur && Math.sin(time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
-      applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life));
+      applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puffs.snow(at, vx, vy, vz, life));
       if (!v.flip && !v.air && !(isCur && this.hood)) this.shadeUnder(m, v.kind, v.sink ?? 0);
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
@@ -916,23 +884,6 @@ export class DriveSystem {
     }
   }
 
-  private updatePuffs(dt: number): void {
-    for (const pf of this.puffs) {
-      if (!pf.s.visible) continue;
-      pf.t += dt;
-      const k = pf.t / pf.life;
-      if (k >= 1) {
-        pf.s.visible = false;
-        continue;
-      }
-      pf.s.position.x += pf.vx * dt;
-      pf.s.position.y += pf.vy * dt;
-      pf.s.position.z += pf.vz * dt;
-      pf.s.scale.setScalar(0.6 + k * 2.8);
-      (pf.s.material as THREE.SpriteMaterial).opacity = 0.55 * (1 - k);
-    }
-  }
-
   private placeAvatar(d: DriveState, p: Player, cur: Vehicle | null, pos: THREE.Vector3, avatar: THREE.Object3D): void {
     const om = cur ? this.models.get(cur.id) : undefined;
     const seatY = om?.shape?.seatY;
@@ -998,7 +949,7 @@ export class DriveSystem {
         const sp = VEHICLE_SPECS[bv.kind];
         V3.set((Math.random() - 0.5) * sp.wid, bv.buried ? 1.2 : 1.4, (Math.random() - 0.5) * sp.len * 0.6);
         bm.root.localToWorld(V3);
-        this.puff(V3, (Math.random() - 0.5) * 2.5, 1.2 + Math.random(), (Math.random() - 0.5) * 2.5, 0.9);
+        this.puffs.snow(V3, (Math.random() - 0.5) * 2.5, 1.2 + Math.random(), (Math.random() - 0.5) * 2.5, 0.9);
       }
       const dirty = bv.buried ? Math.max(0, ((bv.snow ?? 0) - 0.35) / 0.65) : Math.max(bv.snow ?? 0, bv.screen ?? 0, bv.frost ?? 0);
       this.hud.setBrush(1 - dirty, bv.buried ? "Digging…" : (bv.screen ?? 0) > 0.05 || (bv.snow ?? 0) > 0.05 ? "Brushing…" : "Scraping the ice…");
@@ -1098,32 +1049,12 @@ export class DriveSystem {
     groundShade.add(m.root.matrixWorld, VEHICLE_SPECS[kind].len, VEHICLE_SPECS[kind].wid, sunk);
   }
 
-  private puff(at: THREE.Vector3, vx: number, vy: number, vz: number, life: number): void {
-    const pf = this.puffs[this.puffI++ % this.puffs.length];
-    pf.s.position.copy(at);
-    pf.s.visible = true;
-    pf.t = 0;
-    pf.life = life * (0.7 + Math.random() * 0.6);
-    pf.vx = vx;
-    pf.vy = vy;
-    pf.vz = vz;
-    (pf.s.material as THREE.SpriteMaterial).color.setHex(0xf4f8ff);
-  }
-
   private smoke(m: VehicleModel, damage: number, dt: number): void {
     const rate = damage >= 100 ? 14 : 3 + (damage - 50) * 0.15;
     if (Math.random() > rate * dt) return;
-    const pf = this.puffs[this.puffI++ % this.puffs.length];
     V3.copy(m.engine);
     m.root.localToWorld(V3);
-    pf.s.position.copy(V3);
-    pf.s.visible = true;
-    pf.t = 0;
-    pf.life = 1.6 + Math.random();
-    pf.vx = (Math.random() - 0.5) * 0.6;
-    pf.vz = (Math.random() - 0.5) * 0.6;
-    pf.vy = 1.1 + Math.random() * 0.6;
-    (pf.s.material as THREE.SpriteMaterial).color.setHex(damage >= 100 ? 0x2a2b2e : 0x6a6d72);
+    this.puffs.smoke(V3, damage >= 100 ? 0x2a2b2e : 0x6a6d72);
   }
 
   private pushNpcs(s: SimState, v: VehicleState, dt: number): void {

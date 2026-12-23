@@ -15,6 +15,17 @@ const DAY = 86_400_000;
 const time = clock(Date.UTC(2026, 11, 28, 9));
 const KEY = "the-owner's-own-key";
 const at = surroundings();
+at.ctx.storage.transactionSync = (fn) => {
+  at.db.exec("BEGIN");
+  try {
+    const out = fn();
+    at.db.exec("COMMIT");
+    return out;
+  } catch (e) {
+    at.db.exec("ROLLBACK");
+    throw e;
+  }
+};
 const scores = new W.Scores(at.ctx, at.env);
 const env = (key) => ({ ...at.env, MODERATION_KEY: key, SCORES: { idFromName: (n) => n, get: () => scores } });
 
@@ -101,7 +112,12 @@ ok((await found("?hidden=1")).length === 0 && (await set(cheat, false)) === 404,
   await set(it, true);
   ok((await found("?hidden=1")).length === 2 && (await names("a")) === "Aino1 90,Aino3 80", "hiding a result takes the player's better ones on that list too");
   await set(it, false);
-  ok(/^Renamed 229/.test(await names("a")) && (await names("d")) === "Renamed 85", "each comes back to its own list");
+  ok((await names("d")) === "Renamed 85" && !/229/.test(await names("a")), "shown again, it comes back alone: the better one stays hidden");
+  await set((await found("?hidden=1"))[0], false);
+  ok(/^Renamed 229/.test(await names("a")) && (await names("d")) === "Renamed 85", "until that one is shown too");
+  await set(cheat, true);
+  ok((await names("a")) === "Aino1 90,Renamed 85,Aino3 80", "hidden once more, the player's lesser result is there again");
+  await set(cheat, false);
 }
 {
   await send(5, 200, "Twice");
@@ -113,8 +129,15 @@ ok((await found("?hidden=1")).length === 0 && (await set(cheat, false)) === 404,
   );
   await send(5, 150, "Twice");
   ok(!/Twice/.test(await names("a")), "a lesser false one can be hidden after the first");
-  await set((await found("?name=twice"))[0], false);
-  ok(/Twice 200/.test(await names("a")), "and the best of them is the one that comes back");
+  const lesser = (await found("?name=twice")).find((i) => i.value === 150);
+  await set(lesser, false);
+  ok(/Twice 150/.test(await names("a")) && (await found("?hidden=1")).some((i) => i.value === 200), "showing the lesser one leaves the better one hidden");
+  await set(lesser, true);
+  await set(
+    (await found("?name=twice")).find((i) => i.value === 200),
+    false,
+  );
+  ok(/Twice 200/.test(await names("a")), "showing the best one brings the best one back");
 }
 {
   await send(6, 20, "Quick", "ski.slalom");
@@ -150,6 +173,11 @@ const LEN = W.pistes[PISTE];
   ok(
     (await rows())[0][1] === "Rocket" && (await play("GET", "/ghost/run", 90, null, `&p=${PISTE}&id=${id}`)).run === ride(LEN, LEN / 40).r,
     "shown again, the run is whole",
+  );
+  await set(it, true);
+  ok(
+    (await rows()).map((x) => x[2]).join() === [LEN / 20, LEN / 10].map((t) => Math.round(t * 100) / 100).join(),
+    "hidden once more, the slower run is there again",
   );
 }
 {
@@ -192,6 +220,40 @@ const LEN = W.pistes[PISTE];
     !(await kinds()).includes("day") && (await found("?hidden=1")).find((i) => i.nick === "Aino3").when.join() === "all time",
     "hidden ones are thrown away when their list is",
   );
+}
+{
+  await send(9, 220, "Bygone");
+  time.pass(7 * DAY);
+  await send(9, 150, "Bygone");
+  await set(
+    (await found("?name=bygone")).find((i) => i.value === 150),
+    true,
+  );
+  time.pass(20 * DAY);
+  await send(8, 61);
+  await send(9, 150, "Bygone");
+  ok(!/Bygone/.test(await names("a")) && !/Bygone/.test(await names("d")), "a hidden result stays out also when its day and week are over");
+  await set((await found("?name=bygone"))[0], false);
+  await send(9, 150, "Bygone");
+  ok(/Bygone 220/.test(await names("a")) && /Bygone 150/.test(await names("d")), "until it is shown again");
+}
+{
+  const { exec } = at.sql;
+  const it = (await found("?name=bygone")).find((i) => i.value === 220);
+  const all = () => JSON.stringify([exec("SELECT * FROM scores").toArray(), exec("SELECT * FROM hidden").toArray()]);
+  const before = all();
+  for (const hurt of [/^DELETE FROM scores/, /^INSERT INTO scores/]) {
+    at.sql.exec = (q, ...args) => {
+      if (hurt.test(q)) throw new Error("the disk is full");
+      return exec(q, ...args);
+    };
+    const failed = await set(it, true).then(
+      () => false,
+      () => true,
+    );
+    at.sql.exec = exec;
+    ok(failed && all() === before, `a fault half-way leaves everything as it was (${hurt.source})`);
+  }
 }
 {
   const it = { kind: "score", place: "ski.speed", who: "0".repeat(24), value: 1 };

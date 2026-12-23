@@ -5,7 +5,7 @@ interface __BaseEnv_Env {
 	ASSETS: Fetcher;
 	ROOMS: DurableObjectNamespace /* Room */;
 	FEED: DurableObjectNamespace<import("./feed").Feed>; // hand-typed, so worker/moderate.ts can call its methods
-	SCORES: DurableObjectNamespace<import("./scores").Scores>; // (scores) hand-added; `wrangler types` regenerates the same line
+	SCORES: DurableObjectNamespace<import("./scores").Scores>; // hand-typed, so worker/moderate.ts can call its methods
 	SAVES: DurableObjectNamespace /* Saves */; // hand-added; `wrangler types` regenerates the same line
 }
 declare namespace Cloudflare {

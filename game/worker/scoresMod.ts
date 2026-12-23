@@ -61,7 +61,7 @@ const dayPlace = (place: string): [number, string] => {
 
 /** What the owner hid, and anything better, stays out when it is sent again. A lesser result is a new one. */
 export function keptOut(exec: DayExec, kind: ResultKind, place: string, who: string, rv: number): boolean {
-  const worst = exec(`SELECT MAX(rv) AS rv FROM hidden WHERE kind = ? AND place = ? AND who = ?`, kind, place, who)[0]?.rv;
+  const worst = exec(`SELECT MAX(rv) AS rv FROM hidden WHERE kind IN (?1, ?1 || '.bar') AND place = ?2 AND who = ?3`, kind, place, who)[0]?.rv;
   return typeof worst === "number" && rv <= worst;
 }
 
@@ -71,36 +71,48 @@ export function hiddenDay(exec: DayExec, day: number, course: string, who: strin
 }
 
 export function pruneHidden(exec: DayExec, now: number, today: number): void {
-  exec(`DELETE FROM hidden WHERE kind = 'score' AND period >= 'd' AND period < ?`, periodsAt(now - 2 * DAY).d);
-  exec(`DELETE FROM hidden WHERE kind = 'score' AND period >= 'w' AND period < ?`, periodsAt(now - 14 * DAY).w);
-  exec(`DELETE FROM hidden WHERE kind = 'day' AND CAST(place AS INTEGER) < ?`, today - DAY_KEEP_DAYS);
+  exec(`DELETE FROM hidden WHERE kind IN ('score', 'score.under') AND period >= 'd' AND period < ?`, periodsAt(now - 2 * DAY).d);
+  exec(`DELETE FROM hidden WHERE kind IN ('score', 'score.under') AND period >= 'w' AND period < ?`, periodsAt(now - 14 * DAY).w);
+  exec(`DELETE FROM hidden WHERE kind IN ('day', 'day.under') AND CAST(place AS INTEGER) < ?`, today - DAY_KEEP_DAYS);
+  exec(
+    `DELETE FROM hidden WHERE kind = 'score.bar' AND NOT EXISTS(SELECT 1 FROM hidden h WHERE h.kind = 'score' AND h.place = hidden.place AND h.who = hidden.who)`,
+  );
 }
 
-/** False when it is gone. Run it in a transaction. */
+/** A player's own row in each table, as the columns of `hidden` from `place` on. */
+const LIVE: Record<ResultKind, { row: string; cols: string; rv: string }> = {
+  score: { row: `FROM scores WHERE board = ?1 AND who = ?2`, cols: `board, who, period, rv, value, nick, detail, 0, NULL, ts`, rv: "rv" },
+  ghost: { row: `FROM ghosts WHERE piste = ?1 AND who = ?2`, cols: `piste, who, '', time, time, nick, '', time, run, ts`, rv: "time" },
+  day: { row: `FROM dayruns WHERE day || '/' || course = ?1 AND who = ?2`, cols: `?1, who, '', score, score, nick, '', time, run, ts`, rv: "score" },
+};
+const INTO = `INSERT OR REPLACE INTO hidden(kind, place, who, period, rv, value, nick, detail, time, run, ts)`;
+const THEIRS = `WHERE place = ?1 AND who = ?2`;
+
+/**
+ * False when it is gone. Run it in a transaction.
+ * Beside the hidden rows the table holds two more kinds: "score.under" is a lesser result that a better one covers, for when the
+ * better one is hidden again; "score.bar" remembers what was hidden after the day or week it was on is over.
+ */
 export function setResult(exec: DayExec, { kind, place, who, value }: ResultKey, hide: boolean): boolean {
-  return hide ? hideResult(exec, kind, place, who, rvOf(kind, place, value)) : showResult(exec, kind, place, who);
+  const rv = rvOf(kind, place, value);
+  const { row, cols, rv: best } = LIVE[kind];
+  if (hide) {
+    exec(`${INTO} SELECT '${kind}', ${cols} ${row} AND ${best} <= ?3`, place, who, rv);
+    if (!exec(`DELETE ${row} AND ${best} <= ?3 RETURNING who`, place, who, rv).length) return false;
+    exec(`UPDATE OR REPLACE hidden SET kind = '${kind}' ${THEIRS} AND kind = '${kind}.under' AND rv <= ?3`, place, who, rv);
+    if (kind === "score") exec(`${INTO} VALUES('score.bar', ?1, ?2, '', ?3, ?4, '', '', 0, NULL, 0)`, place, who, rv, value);
+  } else {
+    if (!exec(`UPDATE OR REPLACE hidden SET kind = '${kind}.under' ${THEIRS} AND kind = '${kind}' AND rv >= ?3 RETURNING who`, place, who, rv).length)
+      return false;
+    exec(`${INTO} SELECT '${kind}.under', ${cols} ${row}`, place, who);
+    exec(`DELETE FROM hidden ${THEIRS} AND kind = '${kind}.bar' AND rv >= ?3`, place, who, rv);
+  }
+  bringBack(exec, kind, place, who);
+  return true;
 }
 
-function hideResult(exec: DayExec, kind: ResultKind, place: string, who: string, rv: number): boolean {
-  const into = `INSERT OR REPLACE INTO hidden(kind, place, who, period, rv, value, nick, detail, time, run, ts)`;
-  if (kind === "score") {
-    const rows = `FROM scores WHERE board = ? AND who = ? AND rv <= ?`;
-    exec(`${into} SELECT 'score', board, who, period, rv, value, nick, detail, 0, NULL, ts ${rows}`, place, who, rv);
-    return exec(`DELETE ${rows} RETURNING period`, place, who, rv).length > 0;
-  }
-  if (kind === "ghost") {
-    const rows = `FROM ghosts WHERE piste = ? AND who = ? AND time <= ?`;
-    exec(`${into} SELECT 'ghost', piste, who, '', time, time, nick, '', time, run, ts ${rows}`, place, who, rv);
-    return exec(`DELETE ${rows} RETURNING piste`, place, who, rv).length > 0;
-  }
-  const rows = `FROM dayruns WHERE day = ? AND course = ? AND who = ? AND score <= ?`;
-  const [day, course] = dayPlace(place);
-  exec(`${into} SELECT 'day', ?, who, '', score, score, nick, '', time, run, ts ${rows}`, place, day, course, who, rv);
-  return exec(`DELETE ${rows} RETURNING day`, day, course, who, rv).length > 0;
-}
-
-function showResult(exec: DayExec, kind: ResultKind, place: string, who: string): boolean {
-  const from = `FROM hidden WHERE kind = '${kind}' AND place = ? AND who = ?`;
+function bringBack(exec: DayExec, kind: ResultKind, place: string, who: string): void {
+  const from = `FROM hidden ${THEIRS} AND kind = '${kind}.under'`;
   if (kind === "score")
     exec(
       `INSERT INTO scores(board, period, who, nick, value, rv, detail, ts) SELECT place, period, who, nick, value, rv, detail, ts ${from}
@@ -117,19 +129,18 @@ function showResult(exec: DayExec, kind: ResultKind, place: string, who: string)
     );
   else
     exec(
-      `INSERT INTO dayruns(day, course, who, nick, score, time, run, ts) SELECT ?, ?, who, nick, value, time, run, ts ${from}
+      `INSERT INTO dayruns(day, course, who, nick, score, time, run, ts) SELECT ?3, ?4, who, nick, value, time, run, ts ${from}
        ON CONFLICT(day, course, who) DO UPDATE SET score = excluded.score, time = excluded.time, run = excluded.run, ts = excluded.ts WHERE excluded.score < score`,
-      ...dayPlace(place),
       place,
       who,
+      ...dayPlace(place),
     );
-  return exec(`DELETE ${from} RETURNING who`, place, who).length > 0;
 }
 
 const SCORE_SQL = `SELECT 'score' AS kind, board AS place, who, period, value, rv, nick, detail, ts, 0 AS off FROM scores`;
 const GHOST_SQL = `SELECT 'ghost' AS kind, piste AS place, who, '' AS period, time AS value, time AS rv, nick, '' AS detail, ts, 0 AS off FROM ghosts`;
 const DAY_SQL = `SELECT 'day' AS kind, day || '/' || course AS place, who, '' AS period, score AS value, score AS rv, nick, '' AS detail, ts, 0 AS off FROM dayruns`;
-const HIDDEN_SQL = `SELECT kind, place, who, period, value, rv, nick, detail, ts, 1 AS off FROM hidden`;
+const HIDDEN_SQL = `SELECT kind, place, who, period, value, rv, nick, detail, ts, 1 AS off FROM hidden WHERE kind IN ('score', 'ghost', 'day')`;
 
 const dayName = (day: number): string => new Date(day * DAY).toISOString().slice(0, 10);
 
@@ -184,7 +195,7 @@ function items(rows: Row[], now: number): ResultItem[] {
 }
 
 function listed(exec: DayExec, kind: ResultKind, place: string, now: number): Row[] {
-  const hidden = exec(`${HIDDEN_SQL} WHERE kind = ? AND place = ?`, kind, place);
+  const hidden = exec(`${HIDDEN_SQL} AND kind = ? AND place = ?`, kind, place);
   if (kind === "ghost") return [...exec(`${GHOST_SQL} WHERE piste = ? ORDER BY time, ts`, place), ...hidden];
   if (kind === "day") return [...exec(`${DAY_SQL} WHERE day = ? AND course = ? ORDER BY score, ts LIMIT ?`, ...dayPlace(place), RESULTS_MAX + 1), ...hidden];
   const P = periodsAt(now);

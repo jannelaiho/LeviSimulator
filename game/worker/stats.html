@@ -96,7 +96,7 @@
       <form id="modlogin" autocomplete="off" style="padding:12px 0"><input id="modkey" type="password" placeholder="Moderation key" aria-label="Moderation key" autocomplete="off" required><button type="submit">Open</button></form>
       <div id="modbar" class="hidden"><button id="modnew" type="button">Newest</button> <button id="modrep" type="button">Reported or hidden</button> <button id="modout" type="button">Forget key</button></div>
       <p class="err" id="moderr" style="padding:0"></p><div class="shots" id="shots"></div><p><button id="modmore" class="hidden" type="button">Older</button></p></section>
-    <section class="card wide hidden" id="res"><h2>Results and ghosts</h2><div class="sub">Hiding a result takes it off that list for everybody, with any better one by the same player there, and it stays out if it is sent again. Lesser results still count. Show again puts it back. A player who has already chosen to race a ghost keeps their copy of it.</div>
+    <section class="card wide hidden" id="res"><h2>Results and ghosts</h2><div class="sub">Hiding a result takes it off that list for everybody, with any better one by the same player there, and it stays out if it is sent again. A lesser one sent later counts. Show again puts it back; better ones by that player stay hidden until you show them too. A player who has already chosen to race a ghost keeps their copy of it.</div>
       <form id="resfind" autocomplete="off" style="padding:12px 0"><input id="resname" type="search" maxlength="32" placeholder="Player name" aria-label="Player name" required><button type="submit">Find</button></form>
       <div><select id="reslist" aria-label="List"></select> <button id="reshid" type="button">Hidden</button></div>
       <p class="err" id="reserr" style="padding:0"></p><div id="resrows"></div></section>
@@ -465,30 +465,31 @@ function modLoad(more) {
     $("modmore").classList.toggle("hidden", !j.more);
   }).catch(function (e) { modFail(e); if (more && run === modRun) $("modmore").classList.remove("hidden"); });
 }
-var resView = "", resRun = 0, pistes = {};
-function resForget() { resRun++; resView = ""; $("resrows").textContent = $("reserr").textContent = $("reslist").textContent = $("resname").value = ""; }
+var resView = "", resRun = 0, resListRun = 0, pistes = {};
+function resForget() { resRun++; resListRun++; resView = ""; $("resrows").textContent = $("reserr").textContent = $("reslist").textContent = $("resname").value = ""; }
 function resFail(e) { $("reserr").textContent = e.message; }
 function resTitle(it) { return it.kind === "ghost" ? "Ghost, " + (pistes[it.place] || it.place) : it.title; }
 function resLists() {
   if (!sessionStorage.getItem(MOD)) return;
-  var run = ++resRun;
+  var run = ++resListRun;
   $("reserr").textContent = "";
   // the server knows a piste by its id alone; its name is in the game's own map
   var names = fetch("/__WORLD__/features.json").then(function (r) { return r.json(); }).then(function (f) {
     f.pistes.forEach(function (p) { pistes[p.id] = [p.ref, p.name].filter(Boolean).join(" ") || p.id; });
   }).catch(function (e) { console.warn("[stats] piste names", e); });
   Promise.all([modAsk("/results").then(function (r) { return r.json(); }), names]).then(function (got) {
-    if (run !== resRun) return;
+    if (run !== resListRun) return;
     $("reslist").replaceChildren(new Option(got[0].length ? "Choose a list" : "No results yet", ""));
     got[0].forEach(function (l) { $("reslist").append(new Option(resTitle(l), "?kind=" + l.kind + "&place=" + encodeURIComponent(l.place))); });
-  }).catch(resFail);
+  }).catch(function (e) { if (run === resListRun) resFail(e); });
 }
 function resRow(it) {
   var row = make("div", "row"), words = make("span", it.hidden ? "off" : ""), btn = make("button", "", it.hidden ? "Show again" : "Hide");
   btn.type = "button";
   btn.addEventListener("click", function () {
+    var run = resRun;
     btn.disabled = true;
-    modAsk("/results", { kind: it.kind, place: it.place, who: it.who, value: it.value, hide: !it.hidden }).then(function () { resLoad(resView); }).catch(function (e) { resFail(e); btn.disabled = false; });
+    modAsk("/results", { kind: it.kind, place: it.place, who: it.who, value: it.value, hide: !it.hidden }).then(function () { if (run === resRun) resLoad(resView); }).catch(function (e) { if (run === resRun) { resFail(e); btn.disabled = false; } });
   });
   words.append(make("div", "", it.nick + ": " + it.text), make("div", "sub", [resTitle(it), it.when.join(", "), it.detail, new Date(it.ts).toLocaleString(), it.hidden ? "hidden" : ""].filter(Boolean).join(" · ")));
   row.append(words, btn);
@@ -501,7 +502,7 @@ function resLoad(view) {
   modAsk("/results" + view).then(function (r) { return r.json(); }).then(function (j) {
     if (run !== resRun) return;
     $("resrows").replaceChildren.apply($("resrows"), j.items.length ? j.items.map(resRow) : [make("p", "sub", "Nothing here.")]);
-    if (j.more) $("resrows").append(make("p", "sub", "Only the first " + j.items.length + " are here. Give more of the name."));
+    if (j.more) $("resrows").append(make("p", "sub", "Only the first " + j.items.length + " are here. " + (/^\?name=/.test(view) ? "Give more of the name." : "Find the others by player name.")));
   }).catch(function (e) { if (run === resRun) { $("resrows").textContent = ""; resFail(e); } });
 }
 $("resfind").addEventListener("submit", function (e) { e.preventDefault(); $("reslist").value = ""; resLoad("?name=" + encodeURIComponent($("resname").value.trim())); });

@@ -397,10 +397,10 @@ export class Scores extends DurableObject<Env> {
     if (!run) return err(400, "That run is not readable");
     if (!plausibleRun(run) || !onCourse(run, metres)) return err(400, "That does not look like a run");
     const who = await hashWho(key, char);
-    if (keptOut(this.exec, "ghost", piste, who, time)) return json({ ok: false, rank: 0 } satisfies GhostPutReply);
     const nick = cleanNick(body.nick) || "Tourist";
     const ghosts = await this.today(req, "ghosts", NET_GHOSTS_PER_DAY);
     const here = await this.today(req, `ghosts:${piste}`, NET_GHOSTS_PER_PISTE);
+    if (keptOut(this.exec, "ghost", piste, who, time)) return json({ ok: false, rank: 0 } satisfies GhostPutReply);
     const have = this.sql.exec<Row>(`SELECT time FROM ghosts WHERE piste = ? AND who = ?`, piste, who).toArray()[0];
     const last = this.sql.exec<Row>(`SELECT time FROM ghosts WHERE piste = ? ORDER BY time, ts LIMIT 1 OFFSET ?`, piste, GHOST_KEEP - 1).toArray()[0];
     const improved = have ? time < Number(have.time) : !last || time < Number(last.time);
@@ -468,8 +468,8 @@ export class Scores extends DurableObject<Env> {
     const run = unpackRun(body.r, time);
     if (!run || !plausibleRun(run) || !onCourse(run, course.m) || !plausibleScore(course.rule, time, score)) return err(400, "That does not look like a run");
     const who = await hashWho(key, char);
-    if (hiddenDay(this.exec, day, course.id, who)) return json(this.dayReply(day, course.id, who, false));
     const runs = await this.today(req, "dayruns", NET_DAYRUNS_PER_DAY);
+    if (hiddenDay(this.exec, day, course.id, who)) return json(this.dayReply(day, course.id, who, false));
     if (!hasDayRun(this.exec, day, course.id, who) && !runs.fits()) return err(429, "Lots of runs from your network today. Try again tomorrow.");
     const put = putDayRun(this.exec, { day, id: course.id, who, nick: cleanNick(body.nick) || "Tourist", score, time, run: body.r as string, ts: now });
     if (put === "full") return err(409, "Today's table is full.");

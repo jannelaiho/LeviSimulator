@@ -4,6 +4,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { crowdScript } from "./helpers/crowd.mjs";
 import { frameLimit, liftGameLimits, NO_DISPLAY_LIMIT } from "./helpers/frameLimits.mjs";
+import { filmCamera } from "./helpers/cameraFilm.mjs";
 import { countDraws, featureCosts, sampleTimes, watchHooks } from "./helpers/featureCosts.mjs";
 import { combineRounds, leaveOutDraws, measureInTurns, playedFrames } from "./helpers/inTurns.mjs";
 import { findLoneTree, holdCamera, readTree, TREE_KINDS } from "./helpers/loneTree.mjs";
@@ -33,7 +34,7 @@ import {
   watchErrors,
 } from "./lib.mjs";
 import { watchRun } from "./look-memory.mjs";
-import { checkScenes, readCrop, readPictures } from "./look-pictures.mjs";
+import { checkScenes, readCrop, readFilm, readPictures } from "./look-pictures.mjs";
 import { titlePictures } from "./look-title.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
@@ -144,6 +145,7 @@ const opt = {
   hide: null,
   only: null,
   crop: null,
+  film: null,
   "no-hud": false,
 };
 const WITH_VALUE = new Set([
@@ -181,12 +183,13 @@ const WITH_VALUE = new Set([
   "hide",
   "only",
   "crop",
+  "film",
 ]);
 const stops = [];
 const during = [];
 let place = null;
 const steps = [];
-const STEPS = new Set(["do", "print", "shot", "date", "time", "weather", "cam", "hide", "only", "crop"]);
+const STEPS = new Set(["do", "print", "shot", "date", "time", "weather", "cam", "hide", "only", "crop", "film"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z-]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -217,7 +220,7 @@ if (!base || !outDir) {
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--print js]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--print js]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--film every[xpictures]] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
   );
   console.error("       --profile seconds [--during js|wait:ms|frames:n]... [--slowest n] [--raw file] [--trace file (with --seed)]");
   console.error("       --seed n [--crowd people] [--against <base url of the build before> | --switch <name on window>] [--turns pairs]");
@@ -304,6 +307,11 @@ if (opt.freeze && (opt.perf || opt.roots)) throw new Error("--freeze does not go
 if (opt["no-hud"] && !pictures.some((p) => p.shot)) throw new Error("--no-hud changes a picture: give a --shot too");
 if (cams.length && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
 const SEED = readSeed(opt.seed);
+for (const p of pictures) if (p.film) p.film = readFilm(p.film);
+const filmed = pictures.some((p) => p.film);
+if (filmed && SEED === null) throw new Error("--film steps the game's clock frame by frame: give --seed 1 too");
+if (filmed && (opt.freeze || stops.some((s) => s.tree))) throw new Error("--film shows the game's own camera: leave out --freeze, --cam and --tree");
+if (pictures.some((p) => p.film && p.crop)) throw new Error("--film shows the whole screen: leave out --crop");
 // a seeded frame is always 1/60 s, where a software frame is about 1/10 s, so the crowd needs more of them to fill in
 const SETTLE = Number(opt.settle ?? (SEED === null ? 30 : 120));
 
@@ -527,6 +535,11 @@ function aimCamera(page, stop, home) {
 
 class NoEntry extends Error {}
 
+const followPlayer = (page, on) =>
+  page.evaluate((on) => {
+    window.__levi.rig.autoFollow = on;
+  }, on);
+
 const ROADS_SETTLE_MS = 10_000;
 const FIRST_DATE = pictures[0].date;
 const pages = [];
@@ -639,7 +652,19 @@ function singleColour(page, png) {
   }, png.toString("base64"));
 }
 
-async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) {
+async function meshesLeftOut(page, stop) {
+  const view = await page.evaluate(() => window.__pictureView.report());
+  if (view.missing.length) throw new Error(`no mesh called ${view.missing.join(", ")} at ${stop.where}; names there: ${view.names.join(", ")}`);
+  return view.hidden ? { hidden: view.hidden } : {};
+}
+
+async function drawPicture(page, { shot, crop, film, cam = null, last = null }, stop) {
+  const name = `${shot}${stops.length > 1 ? `-${stop.label}` : ""}`;
+  if (film) {
+    const file = path.join(outDir, `${name}.jpg`);
+    const camera = await filmCamera(page, file, film);
+    return { line: { film: file, ...(await meshesLeftOut(page, stop)), ...camera }, result: null };
+  }
   let result = null;
   if (opt.freeze) {
     // the last step and the render share one page call: a frame between them would lose a short effect
@@ -689,9 +714,8 @@ async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) 
     );
   }
   if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
-  const file = path.join(outDir, `${shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
-  const view = await page.evaluate(() => window.__pictureView?.report());
-  if (view?.missing.length) throw new Error(`no mesh called ${view.missing.join(", ")} at ${stop.where}; names there: ${view.names.join(", ")}`);
+  const file = path.join(outDir, `${name}.png`);
+  const hidden = await meshesLeftOut(page, stop);
   const png = await page.screenshot({ path: file, timeout: 30000 * SLACK, ...(crop ? { clip: crop.clip } : {}) });
   // a crop may rightly be one flat wall
   const flat = crop ? null : await singleColour(page, png);
@@ -699,7 +723,7 @@ async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) 
   const drawn = await page.evaluate(() => (({ calls, triangles }) => ({ calls, triangles }))(window.__levi.renderer.info.render));
   if (flat) failed = true;
   const error = flat ? { error: `the picture is a single colour (rgb ${flat}), camera at ${blank}` } : {};
-  return { line: { shot: file, ...(view?.hidden ? { hidden: view.hidden } : {}), ...drawn, ...error }, result };
+  return { line: { shot: file, ...hidden, ...drawn, ...error }, result };
 }
 
 async function openGame(url) {
@@ -836,9 +860,17 @@ try {
       const codes = [...picture.do];
       const instant = opt.freeze && picture.shot && SETTLE === 0 && codes.length > 0 && !WAIT.test(codes.at(-1)) && !PRINT.test(codes.at(-1));
       const last = instant ? codes.pop() : null;
+      const settle = async () => {
+        await frames(page, instant ? 2 : SETTLE);
+        if (SEED !== null) await settleShade(page);
+      };
+      // a film begins with what the steps set off
+      if (picture.film) {
+        await settle();
+        await followPlayer(page, true);
+      }
       const done = await runSteps(page, codes, stop);
-      await frames(page, instant ? 2 : SETTLE);
-      if (SEED !== null) await settleShade(page);
+      if (!picture.film) await settle();
       const seen = await page.evaluate((tree) => {
         const { camera, state, rig } = window.__levi;
         const r = (v) => +v.toFixed(1);
@@ -852,6 +884,7 @@ try {
       }, tree?.tree);
       if (picture.shot) watch.at(`drawing picture ${picture.shot} at ${stop.where}`);
       const taken = picture.shot ? await takePicture(page, { ...picture, last }, stop) : null;
+      if (picture.film) await followPlayer(page, false);
       if (taken && taken.result !== undefined && taken.result !== null) done.push(taken.result);
       line = {
         ...seen,

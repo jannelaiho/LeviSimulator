@@ -21,7 +21,8 @@ const SIZE = "640x360";
 const LOOK = `--gfx high --seed 1 --size ${SIZE} --freeze --no-hud --settle 30 --at square`.split(" ");
 // each holds about 3 GB on software WebGL
 const BROWSERS = Number(process.env.LOOK_PAIRS_BROWSERS) || 4;
-const go = (x, z, yaw = 0) => ["--do", `L.commands.push({type:"teleport",x:${x},z:${z},yaw:${yaw}})`, "--do", "frames:20"];
+// people outside the view of the game's own camera are not drawn, so it has to look about where --cam does
+const go = (x, z, yaw = 0, view = 0) => ["--do", `L.rig.yaw=${view},L.commands.push({type:"teleport",x:${x},z:${z},yaw:${yaw}})`, "--do", "frames:20"];
 // L.setup answers with a reason instead of throwing, which would leave a picture of the wrong thing
 const setup = (call) => ["--do", `Promise.resolve(L.setup.${call}).then((r)=>{if(r!==true)throw new Error("setup: "+r)})`];
 
@@ -33,13 +34,8 @@ const LOW = `(()=>{const s=document.querySelector(".gfx-q select");s.value="low"
 const row = (carriers) => [...go(-1351.2, -1651.2, 0.8), ...setup(`row(5, 0.7, ${carriers})`)];
 const STREET = ["--time", "12:00", ...go(-1345, -1645), ...setup("traffic(-1352, -1657, 2.4)"), "--cam", "-1349.5,205.2,-1651.5,-1358,205.8,-1660"];
 
-/** Each stop stands for something that changed unseen before. They are taken in this order, and each works without the others. All are on high graphics but `low`, which stays last because nothing switches back. */
+/** Each stop stands for something that changed unseen before. They are taken in this order, night before day because each change of the hour costs ten seconds, and each works without the others. All are on high graphics but `low`, a computer switched to low, which stays last because nothing switches back. */
 export const STOPS = {
-  people: ["--time", "12:00", ...row(true), "--cam", "-1351.6,204.8,-1652.2,-1354.1,204.2,-1655.3"],
-  street: STREET,
-  yard: ["--time", "12:00", ...go(-1468, -1838, 2.8), "--cam", "-1468,226,-1838,-1482,200,-1795"],
-  chairs: ["--time", "12:00", ...go(-100, 1280), "--cam", "-70,303,1262,-110,286,1290", "--crop", "240,190,240,135"],
-  track: ["--time", "12:00", ...go(-2538, 158), "--cam", "-2540,201.5,156,-2547,197.4,153"],
   night: [
     "--time",
     "21:00",
@@ -52,11 +48,23 @@ export const STOPS = {
   ],
   sky: ["--time", "21:00", ...go(-1336, -1648), "--do", AURORA, "--do", "frames:120", "--cam", "-1336,206,-1648,-1336,205,-1680"],
   room: ["--time", "21:00", ...setup('interior("v12", "bar")'), "--cam", "2,1.9,4,-1,1.2,-3"],
-  low: ["--do", LOW, "--do", 'L.commands.push({type:"leave"})', "--do", "frames:60", ...STREET],
+  track: ["--do", 'L.commands.push({type:"leave"})', "--do", "frames:60", "--time", "12:00", ...go(-2538, 158), "--cam", "-2540,201.5,156,-2547,197.4,153"],
+  chairs: ["--time", "12:00", ...go(-60, 1262, 2.18, 2.18), "--cam", "-70,303,1262,-110,286,1290", "--crop", "240,190,240,135"],
+  yard: ["--time", "12:00", ...go(-1468, -1838, 2.8), "--cam", "-1468,226,-1838,-1482,200,-1795"],
+  people: ["--time", "12:00", ...row(true), "--cam", "-1351.6,204.8,-1652.2,-1354.1,204.2,-1655.3"],
+  street: STREET,
+  low: ["--do", LOW, ...STREET],
 };
 
-const PHONE_SIZE = "844x390";
-const PHONE_LOOK = `--phone --seed 1 --size ${PHONE_SIZE} --freeze --settle 6 --at square`.split(" ");
+/** Started as a phone, which leaves out and simplifies things that a computer switched to low keeps. One game of its own for all of them. */
+export const PHONES = {
+  "phone-cars": ["--time", "21:00", ...go(-1322, -1655, -0.9), "--cam", "-1320,204.5,-1657,-1310,203.6,-1664"],
+  "phone-yard": ["--time", "21:00", ...go(-1468, -1838, 2.8), "--cam", "-1468,226,-1838,-1482,200,-1795"],
+};
+const PHONE_LOOK = `--phone --low --dpr 1 --seed 1 --size ${SIZE} --freeze --no-hud --settle 30 --at square`.split(" ");
+
+const BUTTON_SIZE = "844x390";
+const BUTTON_LOOK = `--phone --seed 1 --size ${BUTTON_SIZE} --freeze --settle 6 --at square`.split(" ");
 // frames come from the seeded clock, which runs while a step's promise is awaited
 const FRAMES = "const frames=(n)=>new Promise((r)=>{const f=()=>n--?requestAnimationFrame(f):r();f()});";
 /** Puts the player by the nearest villager who stands still and is offered this action: `ahead` is metres in front of them, negative behind. */
@@ -91,7 +99,7 @@ export const ROOMS = {
 const ANIMALS = "animals";
 const [WIDTH, HEIGHT] = SIZE.split("x").map(Number);
 const GALLERY = `set=beasts&kind=moose,reindeer,reindeer,husky,fox&act=stand,stand,walk,trot,stand&at=0.3&coat=0,0,1,1,0&yaw=1&gap=1.8&dist=10.6&eye=1.8&look=1.1&w=${WIDTH}&h=${HEIGHT}`;
-const ROWS = [...Object.keys(STOPS), ANIMALS, ...Object.keys(ROOMS), ...Object.keys(BUTTONS)];
+const ROWS = [...Object.keys(STOPS), ...Object.keys(PHONES), ANIMALS, ...Object.keys(ROOMS), ...Object.keys(BUTTONS)];
 
 const GAME = path.resolve(import.meta.dirname, "../..");
 const git = (...args) => execFileSync("git", ["-C", GAME, ...args], { encoding: "utf8" }).trim();
@@ -157,11 +165,12 @@ const markNow = () => {
 const mark = opt.only ? "" : markNow();
 const roomFile = changed.find(touchesRooms);
 const rows = ROWS.filter((s) => (opt.only ? opt.only.includes(s) : !(s in BUTTONS) && (roomFile || !(s in ROOMS))));
-const stops = rows.filter((s) => s in STOPS || s in BUTTONS);
+const PLACES = { ...STOPS, ...PHONES, ...BUTTONS };
+const stops = rows.filter((s) => s in PLACES);
 const pageRows = rows.filter((s) => !stops.includes(s));
 // a button's row leaves the villager or the room it needed behind, so it shares its game with no other
-const games = [stops.filter((s) => s in STOPS), ...stops.filter((s) => s in BUTTONS).map((s) => [s])].filter((g) => g.length);
-const column = stops.some((s) => s in BUTTONS) ? Number(PHONE_SIZE.split("x")[0]) : WIDTH;
+const games = [stops.filter((s) => s in STOPS), stops.filter((s) => s in PHONES), ...stops.filter((s) => s in BUTTONS).map((s) => [s])].filter((g) => g.length);
+const column = stops.some((s) => s in BUTTONS) ? Number(BUTTON_SIZE.split("x")[0]) : WIDTH;
 const out = path.resolve(process.env.INIT_CWD ?? process.cwd(), positionals[0]);
 const temp = mkdtempSync(path.join(tmpdir(), "look-pairs-"));
 const children = new Set();
@@ -234,8 +243,8 @@ async function shoot(base, style, dir) {
   const captions = {};
   for (let left of games) {
     while (left.length) {
-      const look = left[0] in BUTTONS ? PHONE_LOOK : LOOK;
-      const args = left.flatMap((s) => [...RESEED, ...(STOPS[s] ?? BUTTONS[s]), "--shot", s]);
+      const look = left[0] in BUTTONS ? BUTTON_LOOK : left[0] in PHONES ? PHONE_LOOK : LOOK;
+      const args = left.flatMap((s) => [...RESEED, ...PLACES[s], "--shot", s]);
       const { status, text } = await run(process.execPath, ["tests/e2e/look.mjs", base, dir, "--style", style, ...look, ...args], GAME);
       for (const [, clock, shot] of text.matchAll(/"clock":(\d+),"shot":"([^"]+)"/g)) clocks[path.basename(shot, ".png")] = Number(clock);
       const caption = /"button: ((?:[^"\\]|\\.)*)"/.exec(text)?.[1];
@@ -326,7 +335,7 @@ async function sheet(browser, style, faults, shownMark) {
       apart = true;
     }
     const [was, is] = ["before", "after"].map((side) => faults[side].captions?.[s]);
-    const what = s in BUTTONS ? "a phone" : `${s === "low" ? "the street on low" : "high"} graphics`;
+    const what = s in BUTTONS || s in PHONES ? "a phone" : `${s === "low" ? "the street on low" : "high"} graphics`;
     const words = is === undefined ? "" : was === undefined || was === is ? `, "${is}"` : `, "${was}" before and "${is}" after`;
     const row = `${s} (${what}${words}): ${says}`;
     console.log(`look-pairs: ${style} ${row}`);

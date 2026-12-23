@@ -103,7 +103,7 @@ const TO_DO = {
       missing === "old"
         ? ", and the sheets in the description are not of the change as it is now, or their link texts do not say so (keep the text that tools/pr-assets.sh prints)"
         : "";
-    return `${file} changes how the game looks${why}: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4 minutes), look at both sheets and put them in the description with the links that tools/pr-assets.sh prints, text and all`;
+    return `${file} changes how the game looks${why}: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4.5 minutes), look at both sheets and put them in the description with the links that tools/pr-assets.sh prints, text and all`;
   },
 };
 

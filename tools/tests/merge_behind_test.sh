@@ -58,6 +58,11 @@ case "$*" in
     first=false
     [ "$(wc -l <"$TEST_PUTS")" -gt 1 ] || first=true
     outage() { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
+    if [ -n "${TEST_BASE_MOVES:-}" ] && [ "$(wc -l <"$TEST_PUTS")" -le "$TEST_BASE_MOVES" ]; then
+      bash "$LAND_DURING" >&2
+      echo 'gh: Base branch was modified. Review and try the merge again. (HTTP 405)' >&2
+      exit 1
+    fi
     case "${TEST_OUTAGE:-}:$first" in
       long:*|short:true) outage ;;
       closed:true) : >"$TEST_MERGED.closed"; outage ;;
@@ -235,5 +240,22 @@ labelled 3 'shared.ts (commit' 'the same file during the checks of the merge its
 [[ ! -e $LAND_LATE ]] || { echo 'FAIL the late commit never landed' >&2; exit 1; }
 unset LAND_LATE
 printf '%s\n' 'PASS merge refuses a branch when main changed the same code file after the label'
+
+# GitHub refuses a merge while another one lands. The merge asks again, unless the other one changed the same file.
+export LAND_DURING="$tmp/during.sh"
+# during MOVES FILE EXPECTED PUTS MESSAGE CASE: FILE changes on main at each of the first MOVES merge requests.
+during() {
+  setup feature_shared
+  { declare -f as_person land; declare -p tmp T; echo "land \$((T + 5)) $2 \"\$(date +%s%N)\""; } >"$LAND_DURING"
+  status=$(TEST_BASE_MOVES=$1 LABELLED_AT=${LABELLED-$T} run_merge)
+  [[ $status == "$3" && $(wc -l <"$TEST_PUTS") -eq $4 ]] && grep -Fq -- "$5" "$tmp/output" || {
+    cat "$tmp/output" >&2; echo "FAIL main moved during the merge: $6 (status $status, $(wc -l <"$TEST_PUTS") merge requests)" >&2; exit 1; }
+}
+during 1 other.ts 0 2 'Squash-merged PR #42' 'once'
+during 3 other.ts 0 4 'Squash-merged PR #42' 'three times'
+during 4 other.ts 3 4 'GitHub refused the squash merge' 'again and again'
+during 1 shared.ts 3 1 'main changed the same files during the merge: shared.ts (commit' 'the same file'
+LABELLED= during 1 shared.ts 3 1 'main changed the same files during the merge: shared.ts (commit' 'the same file, merged by hand'
+printf '%s\n' 'PASS merge asks again when main moved during the merge'
 
 printf '%s\n' 'PASS merge squashes a branch that is only behind main and refuses one that conflicts'

@@ -99,8 +99,10 @@ const said = () => globalThis.said.join();
   await settled();
   t.lose();
   await settled();
+  t.g.run.keepPlace = true;
   globalThis.ways.title();
   await t.over;
+  ok(!t.g.run.keepPlace, "a trip that was to be carried on in place is forgotten on the way to the title");
   ok(
     said().endsWith("error no line,hide,title") && !t.g.run.playing && !t.g.run.introPlaying && t.g.title.shown,
     "or the player goes back to the title, where a start works again",

@@ -19,6 +19,7 @@ export const spawnYaw = (g: Game): number => facingDoor(g.f.venues, g.spawn);
 
 type IntroModule = Promise<typeof import("../../../places/levi/content/intro") | null>;
 
+const FILM_WAIT_MS = 15_000;
 let introLoad: IntroModule | null = null;
 export const loadIntro = (): IntroModule =>
   (introLoad ??= import("../../../places/levi/content/intro").catch((e) => (console.warn("[intro] failed to load", e), null)));
@@ -35,6 +36,7 @@ const waitForAnimals = async (g: Game): Promise<boolean> => {
         await loadOtherBeasts();
         return true;
       } catch (e) {
+        console.error("[beasts] not loaded", e);
         const text = e instanceof Error ? e.message : String(e);
         const again = await new Promise<boolean>((choose) => screen.error(text, { again: () => choose(true), title: () => choose(false) }));
         if (!again) return false;
@@ -53,7 +55,7 @@ const showFilm = async (g: Game, replay = false): Promise<void> => {
   const { run, hud, title } = g;
   run.introPlaying = true;
   try {
-    const intro = await loadIntro();
+    const intro = await Promise.race([loadIntro(), new Promise<null>((r) => setTimeout(r, FILM_WAIT_MS, null))]);
     if (!intro) return;
     title.hide();
     hud.root.style.display = "none";
@@ -77,6 +79,7 @@ const showFilm = async (g: Game, replay = false): Promise<void> => {
 
 const backToTitle = (g: Game): void => {
   g.cover.drop();
+  g.run.keepPlace = false;
   g.profiles.toTitle();
   g.title.show();
 };

@@ -77,15 +77,9 @@ export async function bootCore(g: Game): Promise<void> {
 
   const switched = switchedStyle();
   const loading = (g.loading = new LoadingScreen(switched ? styleMessage(switched) : undefined));
-  let world: Awaited<ReturnType<typeof loadWorld>>;
-  try {
-    const beasts = loadBeasts(TITLE_BEASTS);
-    world = await loadWorld(scene, renderer, (message, amount) => loading.progress(message, amount));
-    await beasts;
-  } catch (e) {
-    loading.error(e instanceof Error ? e.message : String(e), { again: () => location.reload() });
-    throw e;
-  }
+  const beasts = loadBeasts(TITLE_BEASTS);
+  const world = await loadWorld(scene, renderer, (message, amount) => loading.progress(message, amount));
+  await beasts;
   g.world = world;
   g.gfx = new Graphics(renderer, scene);
 

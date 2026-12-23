@@ -92,8 +92,7 @@ export async function download(
       return await once(url, silentMs, tally);
     } catch (e) {
       if (e instanceof Refused || e instanceof RangeError) throw e;
-      if (n >= tries)
-        throw new Error(`Failed to load ${url} (${e instanceof Error ? e.message : e}). Check your connection and try again.`, { cause: e });
+      if (n >= tries) throw new Error(`Failed to load ${url} (${e instanceof Error ? e.message : e}). Check your connection and try again.`, { cause: e });
       await new Promise((resolve) => setTimeout(resolve, waitMs * n));
     }
   }

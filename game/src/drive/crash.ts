@@ -989,11 +989,16 @@ function lookOf(m: VehicleModel, v: VehicleState): Look {
 
 const carLike = (k: string) => k !== "snowmobile" && k !== "kicksled" && k !== "snowcat";
 
+const bent = (n: number): boolean => n > 0;
+const unharmed = (v: VehicleState): boolean => !v.dent?.some(bent) && !v.bumper?.some(bent) && !v.airbag && !v.cracked && !v.flip && !v.air;
+
+/** Nothing about it has been bent, broken or tipped over, so its pieces stand where they were built. */
+export const looksSound = (m: VehicleModel, v: VehicleState): boolean => !m.root.userData.crash && unharmed(v);
+
 export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt: number): void {
   const dent = v.dent;
   const flip = v.flip;
-  const anyDamage = !!dent || !!v.bumper || v.airbag || v.cracked;
-  if (!anyDamage && !flip && !v.air && !m.root.userData.crash) return;
+  if (looksSound(m, v)) return;
   const lk = lookOf(m, v);
   const cf = dent?.[0] ?? 0,
     cr = dent?.[1] ?? 0,
@@ -1122,4 +1127,6 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
     m.body.position.set(0, 0, 0);
   }
   if (v.air || (flip && !flip.rest)) m.root.position.y = Math.max(m.root.position.y, y);
+  const added = lk.bonnet.length > 0 || lk.crack || lk.airbag;
+  if (!added && lk.roll === 0 && lk.pitch === 0 && unharmed(v)) m.root.userData.crash = undefined;
 }

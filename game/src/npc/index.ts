@@ -190,7 +190,6 @@ export class NpcSystem {
       this.bubbles.say(ambientLine(this.rng), v.set(x, y + 0.2, z), { small: true, seconds: 2.2, ambient: true, who: roleName(role) });
     };
     this.vehicles.onHonk = (x, y, z, text) => this.bubbles.say(text, v.set(x, y, z), { small: true, seconds: 2.5 });
-    this.vehicles.onArrest = () => this.onArrest?.();
     this.police = new PoliceForce(world, this.vehicles, this.brawl, seed * 606);
     this.police.onCaught = (x, z) => this.onArrest?.(x, z);
     this.brawl.onPlayerHit = (h) => {
@@ -444,7 +443,6 @@ export class NpcSystem {
     return this.brawl.angry;
   }
 
-  callPolice(): void {}
   dismissPolice(): void {}
   get policeComing(): boolean {
     return this.police.active;

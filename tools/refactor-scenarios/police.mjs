@@ -1,6 +1,6 @@
 const stub = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : () => 0) });
 const world = stub({ features: { roads: [], venues: [] }, isOnRoad: () => false, pisteAt: () => null, collide: () => false, isWater: () => false });
-const vehicles = stub({ net: { roads: [], nearest: () => null }, policeExternal: false, police: null, trafficAt: () => null });
+const vehicles = stub({ net: { roads: [], nearest: () => null }, police: null, trafficAt: () => null });
 const brawl = stub({ pose: () => false });
 
 export default (M, seed, THREE) => {

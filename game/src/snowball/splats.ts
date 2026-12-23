@@ -66,7 +66,9 @@ interface VillagerSnow {
 }
 
 const DRAWN = { held: { x: 0, y: 0, z: 0, yaw: 0 }, drawnPose: newPose(), renderedLook: playerLook() } satisfies Wearer;
-const samePerson = (a: Look, b: Look): boolean => a === b || (a.seed !== undefined && a.seed === b.seed);
+/** A look that came from another player has its seed in 16 bits. */
+const wireSeed = (look: Look): number => Math.round((look.seed ?? -1) * 65535);
+const samePerson = (a: Look, b: Look): boolean => a === b || (a.seed !== undefined && wireSeed(a) === wireSeed(b));
 
 /** A patch bent round a body, so that its sides do not stand out in the air. */
 function bentPatch(): THREE.PlaneGeometry {
@@ -152,7 +154,6 @@ export class Splats {
     else this.stats.ground++;
   }
 
-  /** Snow on an animal; `follow` keeps it there. */
   animal(size: number, follow: (m: THREE.Object3D) => boolean): void {
     const sp = this.take();
     sp.m.scale.set(size * 0.8, size * 0.8, 1);

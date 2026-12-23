@@ -13,6 +13,7 @@ const { M } = await loadFeature(
   export { loadBody } from "./src/npc/body/mesh.ts";
   export { CharacterBatch } from "./src/npc/rig.ts";
   export { Avatar } from "./src/player/avatar.ts";
+  export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";
   export { makeLook } from "./src/npc/look.ts";
   export { Rng } from "./src/npc/rng.ts";
   export { FEAT } from "./src/npc/rigTypes.ts";
@@ -20,7 +21,25 @@ const { M } = await loadFeature(
   export * as THREE from "three";`,
   { define: { "import.meta.url": '"file:///"' } },
 );
-const { Avatar, CharacterBatch, FEAT, Rng, SnowballGlue, THREE, benchPose, crashPose, feature, loadBody, makeLook, modT, newPose, newState, toLook } = M;
+const {
+  Avatar,
+  CharacterBatch,
+  FEAT,
+  Rng,
+  SnowballGlue,
+  THREE,
+  benchPose,
+  crashPose,
+  feature,
+  loadBody,
+  lookFromWire,
+  lookToWire,
+  makeLook,
+  modT,
+  newPose,
+  newState,
+  toLook,
+} = M;
 
 const file = fs.readFileSync(new URL("../src/npc/body/character.bin", import.meta.url));
 globalThis.fetch = async () => new Response(file);
@@ -344,9 +363,11 @@ function villagers() {
   ok(at(m).y < 0.7, `it comes down with the villager who falls (${at(m).y.toFixed(2)} m)`);
   draw(other);
   ok(marks().length === 0, "it does not stay in the air when the villager is not drawn");
-  const taken = { ...hit, look: { ...hit.look } };
+  const sent = [];
+  lookToWire(hit.look, sent);
+  const taken = { ...hit, look: lookFromWire(sent, 0) };
   draw(other, taken);
-  ok(marks().length === 1, "and is back when another body with the same person in it is drawn");
+  ok(marks().length === 1, "and is back when another player takes the villager over");
 }
 
 {

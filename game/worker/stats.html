@@ -342,6 +342,11 @@ function fbDraw() {
     : '<p class="sub">No feedback yet.</p>';
   $("fbmore").classList.toggle("hidden", !fbOlder);
 }
+function fbLoaded(j) {
+  var ok = !!j.feedback && j.feedback.every(function (f) { return f.id; });
+  if (ok) { fbNewest(j.feedback, !!j.feedbackMore); fbDraw(); }
+  $("fberr").textContent = ok ? "" : "Feedback is unavailable right now. Reload the page.";
+}
 $("fbmore").addEventListener("click", function () {
   var btn = $("fbmore"), run = fbRun, last = Object.keys(fbRows).sort()[0];
   btn.disabled = true;
@@ -376,8 +381,7 @@ function load() {
     $("dash").classList.remove("hidden");
     lastJson = j;
     render(j);
-    if (j.feedback) { fbNewest(j.feedback, j.feedbackMore); fbDraw(); }
-    $("fberr").textContent = j.feedback ? "" : "Feedback is unavailable right now.";
+    fbLoaded(j);
     $("mod").classList.toggle("hidden", !j.moderation);
   }).catch(function (e) { $("err").textContent = "Could not load stats: " + e.message; });
 }

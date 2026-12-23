@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { clock, loadWorker } from "./helpers/worker.mjs";
 
 const W = await loadWorker(`export { FB_KEEP, FB_SHOW, parseFeedback } from "./worker/stats.ts"; export { default as worker, Room } from "./worker/index.ts";`);
@@ -66,7 +68,6 @@ for (let n = FB_SHOW + 2; n <= SENT; n++) await send(n);
   let p = await read();
   seen.push(...p.feedback);
   while (p.feedbackMore) {
-    // new messages keep coming while the owner reads
     if (seen.length === FB_SHOW)
       await room.fetch(new Request("https://stats/stats-fb", { method: "POST", body: JSON.stringify({ r: 5, x: "late", v: "v1.0.1" }) }));
     p = await read(`?before=${seen.at(-1).id}`);
@@ -77,5 +78,63 @@ for (let n = FB_SHOW + 2; n <= SENT; n++) await send(n);
 }
 ok((await ask("?before=", KEY)).status === 400 && (await ask("?before=f:1", KEY)).status === 400, "only the id of a message is taken");
 ok((await ask("?before=00000000000000000", "wrong")).status === 401, "older pages need the key too");
+{
+  const list = storage.list;
+  storage.list = async () => {
+    throw new Error("storage is down");
+  };
+  const all = await read();
+  ok((await ask("?before=00000000000000000")).status === 503 && all.error && !("feedback" in all), "a list that can't be read is an error, not an empty list");
+  storage.list = list;
+}
 time.stop();
+
+{
+  const html = readFileSync(new URL("../worker/stats.html", import.meta.url), "utf8");
+  const code = html.slice(html.indexOf("var fbRows = {}"), html.indexOf("var lastJson = null"));
+  const els = {};
+  const $ = (id) =>
+    (els[id] ??= {
+      hidden: true,
+      classList: { add: () => (els[id].hidden = true), toggle: (_, on) => (els[id].hidden = on) },
+      addEventListener: (_, fn) => (els[id].click = fn),
+    });
+  let answer;
+  const asked = [];
+  const page = vm.createContext({
+    $,
+    KEY: "k",
+    esc: String,
+    sessionStorage: { getItem: () => "" },
+    fetch: (url) => {
+      asked.push(url);
+      return new Promise((done) => (answer = (j) => done({ ok: true, json: async () => j })));
+    },
+  });
+  vm.runInContext(code, page);
+  const id = (n) => String(n).padStart(17, "0");
+  const upTo = (n) => {
+    const from = Math.max(1, n - FB_SHOW + 1);
+    return { feedback: Array.from({ length: n - from + 1 }, (_, i) => ({ id: id(n - i), t: 0, r: 5, x: `<${n - i}>`, v: "" })), feedbackMore: from > 1 };
+  };
+  const shown = () => [...(els.fb.innerHTML.matchAll(/<(\d+)>/g) ?? [])].map((m) => Number(m[1]));
+  const run = (hi, lo) => Array.from({ length: hi - lo + 1 }, (_, i) => hi - i).join();
+  const settle = () => new Promise((r) => setTimeout(r));
+  page.fbLoaded(upTo(200));
+  ok(shown().join() === run(200, 151) && !els.fbmore.hidden, "the page shows the newest and offers older ones");
+  els.fbmore.click();
+  page.fbLoaded(upTo(203));
+  answer(upTo(150));
+  await settle();
+  ok(asked[0].endsWith(id(151)) && shown().join() === run(203, 101), "a refresh while older ones load keeps both, without a gap");
+  els.fbmore.click();
+  page.fbLoaded(upTo(300));
+  answer(upTo(100));
+  await settle();
+  ok(shown().join() === run(300, 251) && !els.fbmore.hidden, "more new ones than a page: the list starts again and leaves no hole");
+  page.fbLoaded({ error: "stats unavailable" });
+  ok(shown().length === FB_SHOW && els.fberr.textContent, "a failed refresh keeps the list and says so");
+  page.fbLoaded({ feedback: [{ t: 0, r: 5, x: "<1>", v: "" }] });
+  ok(shown().length === FB_SHOW && els.fberr.textContent, "so does an answer from a server without ids");
+}
 process.exit(bad ? 1 : 0);

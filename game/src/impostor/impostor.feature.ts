@@ -6,7 +6,8 @@ import { Repeat } from "../audio/repeat";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { seedT } from "../events/schedule";
-import { santaGeometry, santaMaterial } from "./model";
+import { StandIn } from "../events/standIn";
+import { dressSanta, slippedBeard } from "./model";
 import {
   FLEE_S,
   FLEE_SPEED,
@@ -53,7 +54,8 @@ const BULKS = [1.15, 1.0, 1.3, 1.08];
 
 export class Impostor {
   readonly group = new THREE.Group();
-  private readonly mesh: THREE.Mesh[] = [];
+  private readonly cast: StandIn[] = [];
+  private readonly beard = slippedBeard();
   santas: SantaState[] = [];
   id = "";
   mistakes = 0;
@@ -67,17 +69,16 @@ export class Impostor {
     private o: {
       heightAt: (x: number, z: number) => number;
       square: () => readonly [number, number];
+      npcs: ConstructorParameters<typeof StandIn>[0];
       free: (x: number, z: number) => boolean;
       pay: (eur: number, text: string) => void;
       say: (text: string, kind: "good" | "bad" | "info") => void;
     },
   ) {
     for (let i = 0; i < SANTA_COUNT; i++) {
-      const m = new THREE.Mesh(new THREE.BufferGeometry(), santaMaterial);
-      m.castShadow = true;
-      m.visible = false;
-      this.mesh.push(m);
-      this.group.add(m);
+      const p = new StandIn(o.npcs, { key: `santa:${i}`, outfit: "local" });
+      this.cast.push(p);
+      this.group.add(p.at);
     }
   }
 
@@ -98,17 +99,17 @@ export class Impostor {
     const fake = impostorOf(seed);
     this.santas = spots.map((p, i) => ({ x: p.x, z: p.z, fake: i === fake, wrong: false, talked: false }));
     for (let i = 0; i < SANTA_COUNT; i++) {
-      const m = this.mesh[i];
-      m.geometry.dispose();
-      m.geometry = santaGeometry(i === fake, BULKS[i]);
-      m.visible = false;
+      const p = this.cast[i];
+      p.recast(`santa:${seed}:${i}`, (l) => dressSanta(l, i === fake, BULKS[i]));
+      p.at.visible = false;
+      if (i === fake) p.at.add(this.beard);
     }
   }
 
   private reset(): void {
     this.santas = [];
     this.id = "";
-    this.mesh.forEach((m) => (m.visible = false));
+    for (const p of this.cast) p.at.visible = false;
   }
 
   private sound(name: string, s: SantaState, h: number, opts: PlayOpts): void {
@@ -130,11 +131,11 @@ export class Impostor {
     return best;
   }
 
-  update(dt: number, clock: number, px: number, pz: number): void {
+  update(dt: number, px: number, pz: number): void {
     const near = this.flee > 0 ? -1 : this.nearestIn(px, pz, TALK_M);
     for (let i = 0; i < this.santas.length; i++) {
       const s = this.santas[i];
-      const m = this.mesh[i];
+      const m = this.cast[i].at;
       if (s.gone) continue;
       if (this.flee > 0 && i === this.fleeFrom) {
         this.flee -= dt;
@@ -155,7 +156,6 @@ export class Impostor {
       m.position.set(s.x, Number.isFinite(g) ? g : 0, s.z);
       const toP = Math.atan2(-(px - s.x), -(pz - s.z));
       m.rotation.y = i === near ? toP : s.x * 0.37;
-      m.rotation.z = Math.sin(clock * 1.7 + i) * 0.025;
       if (i === near && !s.talked) {
         s.talked = true;
         this.sound("hoho", s, 1.7, { gain: 0.9, pitch: 1.12 - i * 0.07, variant: s.fake ? 1 : 0 });
@@ -213,6 +213,12 @@ export class Impostor {
     }
   }
 
+  dispose(): void {
+    this.group.removeFromParent();
+    this.beard.geometry.dispose();
+    for (const p of this.cast) p.dispose();
+  }
+
   force(x: number, z: number): void {
     this.claim.forget();
     this.flee = 0;
@@ -240,13 +246,14 @@ export default defineFeature("impostor", {
         deed(ctx.state(), "santa");
         ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } });
       },
+      npcs: ctx.npcs,
       say: (text, kind) => ctx.toast(text, kind),
     });
     ctx.scene.add(im.group);
     ctx.onFrame("afterNpcs", (f) => {
       im.sync(events.rules.active(f.state.time, "impostor"));
       const p = f.state.player;
-      im.update(f.paused ? 0 : f.dt, f.clock, p.x, p.z);
+      im.update(f.paused ? 0 : f.dt, p.x, p.z);
     });
     const pick = (s: { player: { x: number; z: number }; interior?: unknown }): number => (s.interior ? -1 : im.nearest(s.player.x, s.player.z));
     registerAction({
@@ -266,7 +273,7 @@ export default defineFeature("impostor", {
       },
     });
     ctx.debug("impostor", im);
-    ctx.onDispose(() => ctx.scene.remove(im.group));
+    ctx.onDispose(() => im.dispose());
     return im;
   },
 });

@@ -10,6 +10,9 @@ import { LIFTSTOP_QID, validLiftStop } from "./proto";
 import { AHEAD_M, HOLD_S, MIN_GAP_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, onLine, stallAt, stalls, talk, tip } from "./rules";
 import { LiftStops } from "./stops";
 import { artMaterial } from "../art/hooks";
+import { person } from "../airporterrands/tourist";
+import { crashPose, seatedPose } from "../npc/anim";
+import type { Pose } from "../npc/rig";
 
 declare module "../features/context" {
   interface Handles {
@@ -26,29 +29,35 @@ const STATION_M = 20;
 const BESIDE_M = 60;
 const SAME_LINE_M = 10;
 const CHAIR_AHEAD_M = 10;
+const SEAT_DROP = 0.85;
 
 type StallSt = ReturnType<typeof createState>;
 
-function buildRider(): THREE.Group {
-  const rider = new THREE.Group();
-  const part = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(geo, artMaterial("things", new THREE.MeshLambertMaterial({ color })));
-    m.position.set(x, y, z);
-    rider.add(m);
-  };
-  part(new THREE.BoxGeometry(1.2, 0.1, 0.5), "#c0392b", 0, -0.05, 0);
-  part(new THREE.BoxGeometry(0.5, 0.7, 0.3), "#2f7d6b", 0, 0.4, 0);
-  part(new THREE.BoxGeometry(0.4, 0.2, 0.7), "#2f7d6b", 0, 0.1, 0.3);
-  part(new THREE.BoxGeometry(0.4, 0.6, 0.2), "#2f7d6b", 0, -0.3, 0.6);
-  part(new THREE.SphereGeometry(0.15, 10, 8), "#e0ac8a", 0, 0.95, 0);
-  part(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#d94f3a", 0, 0.99, 0);
-  rider.visible = false;
-  return rider;
+function buildRider(ctx: AppContext): THREE.Group {
+  const { at, act } = person(ctx, "lift:rider", undefined, "ski");
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.5), artMaterial("things", new THREE.MeshLambertMaterial({ color: "#c0392b" })));
+  bench.position.y = -0.05;
+  at.add(bench);
+  act((pose, a, t) => {
+    const falling = at.rotation.x > 0;
+    bench.visible = !falling;
+    if (falling) crashPose(pose, 0, t, 1);
+    else hangOn(pose, t, a.seed);
+  });
+  return at;
+}
+
+function hangOn(pose: Pose, t: number, seed: number): void {
+  seatedPose(pose, t * 2, seed, true);
+  pose.poles = false;
+  pose.rootY = -SEAT_DROP;
+  pose.shR = 2.5 + Math.sin(t * 6 + seed) * 0.3;
+  pose.elbowR = 0.3;
+  pose.expr = 1;
 }
 
 function createState(ctx: AppContext) {
-  const rider = buildRider();
-  ctx.scene.add(rider);
+  const rider = buildRider(ctx);
   return {
     ctx,
     net: ctx.get("net"),
@@ -327,8 +336,6 @@ export default defineFeature("liftStall", {
       const s = ctx.state();
       s.liftStall = false;
       st.stops.clear();
-      ctx.scene.remove(st.rider);
-      st.rider.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     });
     const handle = {
       get panic() {

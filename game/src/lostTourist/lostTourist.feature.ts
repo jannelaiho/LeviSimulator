@@ -4,7 +4,7 @@ import { audio } from "../audio";
 import { PRIORITY, registerAction } from "../player/actions";
 import { Claim, keepStarted } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
-import { buildTourist } from "../airporterrands/tourist";
+import { dressTourist, person } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
 import { arrived, FEE, LINES, lostThem, pickFar, REACH, tip, trail } from "./rules";
 import { onFoot } from "../player/onFoot";
@@ -22,9 +22,7 @@ export default defineFeature("lostTourist", {
   mount(ctx) {
     const events = ctx.get("events");
     const P = events.places;
-    const tourist = buildTourist();
-    tourist.visible = false;
-    ctx.scene.add(tourist);
+    const tourist = person(ctx, "lost", dressTourist).at;
     const claimed = new Claim(CLAIMED_KEY);
     let forced: Happening | null = null;
     let today: Happening | null = null;
@@ -142,8 +140,6 @@ export default defineFeature("lostTourist", {
     ctx.debug("lostTourist", handle);
     ctx.onDispose(() => {
       stop();
-      ctx.scene.remove(tourist);
-      tourist.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     });
     return handle;
   },

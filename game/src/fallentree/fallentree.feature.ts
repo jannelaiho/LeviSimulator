@@ -10,8 +10,9 @@ import { seedDay, seedT, type Happening } from "../events/schedule";
 import { Witness } from "../net/witness";
 import { TreeJob } from "./job";
 import { TREE_QID, validTree } from "./proto";
-import { blockers, bonus, fee, REACH, sawPhase, TRUNK, trunkDistance, trunkEnds } from "./rules";
+import { blockers, bonus, fee, REACH, sawPhase, trunkDistance, trunkEnds } from "./rules";
 import { artMaterial } from "../art/hooks";
+import { crownPieces, logGeometry, trunkGeometry } from "./model";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -106,37 +107,24 @@ export class FallenTree {
 
   private build(): void {
     const bark = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0x4a3626, flatShading: true }));
-    const needles = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0x1f3d2a, flatShading: true }));
-    const snow = new THREE.MeshLambertMaterial({ color: 0xf2f6fa, flatShading: true });
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, TRUNK, 8), bark);
-    trunk.rotation.z = Math.PI / 2;
-    trunk.position.y = 0.7;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(TRUNK * 0.7, 0.12, 0.5), snow);
-    cap.position.y = 1.3;
-    const roots = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.4, 7), bark);
-    roots.rotation.z = Math.PI / 2;
-    roots.position.set(-TRUNK / 2 - 0.1, 1.5, 0);
-    this.standing.add(trunk, cap, roots);
-    for (let i = 0; i < 6; i++) {
-      const b = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.2, 6), needles);
-      const side = i % 2 ? 1 : -1;
-      b.position.set(-1 + i * 1.5, 0.9, side * 0.9);
-      b.rotation.x = side * 1.2;
-      b.scale.setScalar(1.2 - i * 0.1);
+    const wood = artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    const mesh = (g: THREE.BufferGeometry) => {
+      const m = new THREE.Mesh(g, wood);
+      m.castShadow = true;
+      return m;
+    };
+    this.standing.add(mesh(trunkGeometry()));
+    for (const g of crownPieces()) {
+      const b = mesh(g);
       this.branches.push(b);
       this.standing.add(b);
     }
-    for (let i = 0; i < 3; i++) {
-      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.3, 7), bark);
-      log.rotation.z = Math.PI / 2;
-      log.position.set(-4 + (i % 2) * 0.3, 0.3 + (i === 2 ? 0.5 : 0), 5.4 + (i % 2) * 0.7);
-      this.logs.add(log);
-    }
+    this.logs.add(mesh(logGeometry()));
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 1.7), this.sawMat);
     const grip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.5), bark);
     grip.position.set(0, 0.22, 0.6);
     this.blade.add(blade, grip);
-    this.blade.position.set(1.6, 1.55, 0);
+    this.blade.position.set(-1.9, 1.15, 0);
     this.logs.visible = false;
     this.group.add(this.standing, this.logs, this.blade);
   }

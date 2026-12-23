@@ -300,7 +300,7 @@ export class Phone {
         this.sf.classList.remove("sheetonly");
         if (this.app !== "selfie") {
           this.sf.classList.remove("show");
-          if (!this.opening) this.o.controls.lock();
+          if (!this.opening && this.o.controls.enabled) this.o.controls.lock();
         }
       },
     });

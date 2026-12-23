@@ -635,10 +635,11 @@ function spruceProto(h: number, seed: number): Proto {
   return new Proto(parts);
 }
 
+const SCULPTURE_BASE = { w: 6.5, d: 8.5 };
 function reindeerSculptureProto(): Proto {
   const s = C("#e6eef8");
   const parts: Part[] = [
-    { geo: deform(box(6.5, 1.0, 8.5, 0, 0.45, 0), (v) => v.set(v.x, v.y, v.z)), color: SNOW2 },
+    { geo: deform(box(SCULPTURE_BASE.w, 1.0, SCULPTURE_BASE.d, 0, 0.45, 0), (v) => v.set(v.x, v.y, v.z)), color: SNOW2 },
     { geo: deform(sphere(1, 14, 10), (v) => v.set(v.x * 1.5, v.y * 1.15, v.z * 2.6)).translate(0, 3.4, 0), color: s },
     { geo: rod(new THREE.Vector3(0, 3.8, 1.8), new THREE.Vector3(0, 5.6, 3.0), 0.55, 10), color: s },
     { geo: deform(sphere(1, 12, 8), (v) => v.set(v.x * 0.6, v.y * 0.6, v.z * 1.15)).translate(0, 5.9, 3.7), color: s },
@@ -1731,7 +1732,7 @@ export class Props {
         if (kind === "sculpture") {
           this.put(P.reindeer, sx, sz, yaw + Math.PI / 2, { dy: -0.2, builder: this.far });
           this.squareSpots.sculpture = [sx, sz];
-          this.q.addCircle(sx, sz, 3.2);
+          this.q.addBox(sx, sz, SCULPTURE_BASE.w / 2, SCULPTURE_BASE.d / 2, yaw + Math.PI / 2);
           this.signQuad("sculpture", 2.4, 0.6, sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, gy + 0.9, yaw, false);
           this.q.addBox(sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, 1.2, 0.06, yaw, 1.0);
           this.glowB

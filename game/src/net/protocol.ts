@@ -134,6 +134,17 @@ export const EMOTE_MAX = 15; // 15 = playing a minigame (mölkky, ice fishing; G
  */
 export const EMOTE_EXT_BIT = 1 << 30;
 export const FLAGS_MAX = 0x7fffffff;
+/**
+ * Pose ids from POSE_FIRST up (the flags hold only 0..31): the optional 13th element of WireState, sent only to a server
+ * that announced FX_POSES; an older one refuses a state that long. An older client never reads it and shows a plain
+ * player, because the flags then carry no emote. In the game the id sits above the 32 bits that `flags & BIT` reads
+ * (withPose), so one number still says everything; the result of a bitwise operation has lost the id.
+ */
+export const POSE_FIRST = 32;
+export const POSE_LAST = 255;
+const POSE_STEP = 2 ** 32;
+export const withPose = (flags: number, pose: number): number => flags + pose * POSE_STEP;
+export const poseOf = (flags: number): number => Math.trunc(flags / POSE_STEP);
 export const withoutExtEmote = (flags: number): number => (flags & EMOTE_EXT_BIT ? flags & ~(EMOTE_EXT_BIT | EMOTE_MASK) : flags);
 
 /**
@@ -184,6 +195,8 @@ export const FX_AUDIENCE = 8192;
 export const FX_INVITE_EXCEPT = 16384;
 /** the server takes the pick-up and put-down hand moves; an older one drops them, so a client sends them only after the server announced this bit */
 export const FX_BEND = 32768;
+/** the server takes the pose id after a state (POSE_FIRST); an older one strikes the whole state, so a client sends the id only after the server announced this bit */
+export const FX_POSES = 65536;
 export const SERVER_FX =
   FX_LOOT |
   FX_DROPS |
@@ -200,7 +213,8 @@ export const SERVER_FX =
   FX_TALK |
   FX_AUDIENCE |
   FX_INVITE_EXCEPT |
-  FX_BEND;
+  FX_BEND |
+  FX_POSES;
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;
@@ -341,8 +355,9 @@ export function validShotski(op: string, data: QuestData, sender: number, s: Wir
  * mode is "inside" and flags may carry F.seated / F.dance / F.sing / F.sleep / F.plunge / F.cup.
  * mode "ride" = passenger in another player's vehicle: veh = 0, vcol = rideCode(driverId, seat), x/y/z = own seat
  * (receivers draw the passenger at the driver's car instead; old clients fall back to a walker at the seat).
+ * The last element is a pose id, only when there is one (POSE_FIRST).
  */
-export type WireState = [number, number, number, number, number, number, number, number, number, number, number, string];
+export type WireState = [number, number, number, number, number, number, number, number, number, number, number, string, number?];
 export const STATE_LEN = 12;
 
 export type WireLook = [number, number, number, number, number, number, number, number?, number?, number?, number?, number?];
@@ -497,11 +512,13 @@ export function xcSafe(mode: number, veh: number, vcol: number): number {
 }
 
 export function validState(a: unknown[], from = 0): WireState | null {
-  if (a.length - from !== STATE_LEN) return null;
+  const len = a.length - from;
+  if (len !== STATE_LEN && len !== STATE_LEN + 1) return null;
   for (let i = 0; i < STATE_LEN - 1; i++) if (typeof a[from + i] !== "number" || !Number.isFinite(a[from + i])) return null;
   const interior = a[from + 11];
   if (typeof interior !== "string" || interior.length > 40 || (interior && !/^[\w:.-]+$/.test(interior))) return null;
-  return [
+  const pose = a[from + STATE_LEN];
+  const state: WireState = [
     clampInt(a[from], -1e7, 1e7),
     clampInt(a[from + 1], -1e5, 1e6),
     clampInt(a[from + 2], -1e7, 1e7),
@@ -515,6 +532,8 @@ export function validState(a: unknown[], from = 0): WireState | null {
     xcSafe(clampInt(a[from + 4], 0, MODES.length - 1), clampInt(a[from + 9], 0, VEHICLES.length), clampInt(a[from + 10], 0, 0xffffff)),
     interior,
   ];
+  if (isInt(pose, POSE_FIRST, POSE_LAST)) state.push(pose);
+  return state;
 }
 
 export const rideCode = (driver: number, seat: number): number => driver * 4 + (seat & 3);

@@ -174,10 +174,10 @@ export function rideInto(s: SimState, what: HitWhat, k: number): void {
   b.calm = 0;
 }
 
-export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text?: string): void {
+export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text?: string): boolean {
   const p = s.player;
   const b = brawlState(s);
-  if (p.mode === "inside" || p.mode === "lift" || p.mode === "drive" || s.blackout) return;
+  if (p.mode === "inside" || p.mode === "lift" || p.mode === "drive" || s.blackout) return false;
   const sp = Math.hypot(vx, vz) || 1;
   const line = text ?? pick(s, FLATTENED);
   if (p.mode === "ski" || p.mode === "crashed") {
@@ -185,13 +185,14 @@ export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text
     p.crashT = Math.max(p.crashT, 4.5);
     b.dignity = clamp(b.dignity - 12, 0, 100);
   } else {
-    if (b.downT > 0) return;
+    if (b.downT > 0) return false;
     applyBrawlCommand(s, { a: "getHit", strength: 3, dx: vx / sp, dz: vz / sp, by: "car", text: line }, w);
     b.downT = b.downTotal = Math.max(b.downT, 3.5);
   }
   p.vx = vx;
   p.vz = vz;
   s.stats.fun += 3;
+  return true;
 }
 
 export type DeerOutcome = "nudge" | "down" | "bonnet" | "thrown" | "kick";

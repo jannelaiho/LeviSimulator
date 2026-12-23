@@ -2,7 +2,7 @@ import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import type { Town, VenueFront } from "./town";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
-import { idlePose, stridePhase, walkPose } from "../npc/anim";
+import { IDLE_CHAT, idlePose, stridePhase, walkPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { bustle, dancePose, sitPose } from "../interiors/life";
@@ -516,7 +516,7 @@ void main() {
         if (dance) sit = false;
         if (sit) sitPose(p, t, sl.seed, w.kind === "bar" ? 0.76 : 0.46, true);
         else if (dance) dancePose(p, t, sl.seed, Math.floor(sl.seed) % 3, 0);
-        else idlePose(p, t, sl.th < occ * 0.4 ? 1 : 0, sl.seed);
+        else idlePose(p, t, sl.th < occ * 0.4 ? 1 : IDLE_CHAT, sl.seed);
         const s = sl.s + (sit ? 0 : Math.sin(t * 0.07 + sl.seed) * 0.25);
         const x = w.ax + w.ux * s - w.nx * sl.d,
           z = w.az + w.uz * s - w.nz * sl.d;
@@ -556,7 +556,7 @@ void main() {
         else if (c.speed > 0.25) {
           rp.phase = (rp.phase + stridePhase(fdt * c.speed, c.speed)) % (Math.PI * 200);
           walkPose(p, rp.phase, c.speed);
-        } else idlePose(p, t, c.flags & NF.cup ? 1 : 0, r.id);
+        } else idlePose(p, t, c.flags & NF.cup ? 1 : 5, r.id);
         const ix = -Math.sin(c.yaw),
           iz = -Math.cos(c.yaw);
         const fx = ix * w.ux + iz * w.nx,

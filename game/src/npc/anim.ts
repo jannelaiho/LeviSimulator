@@ -470,6 +470,11 @@ export function jumpPose(p: Pose, g: Gait): void {
 }
 
 export const IDLE_WARM_HANDS = 6;
+export const IDLE_PHONE = 4;
+/** Stands and at times says something. */
+export const IDLE_CHAT = 7;
+/** Only a body to start from, with the right forearm up: for a pose that puts both arms somewhere itself. */
+const IDLE_BODY = 0;
 
 export function idlePose(p: Pose, t: number, variant: number, seed: number): Pose {
   resetPose(p);
@@ -524,7 +529,14 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.headYaw *= 0.45;
       break;
     }
-    case 0:
+    case IDLE_BODY:
+      p.shR = 0.3;
+      p.elbowR = 0.9;
+      p.armOutR = 0.2;
+      p.shL = 0.1;
+      p.elbowL = 0.4;
+      break;
+    case IDLE_CHAT:
     case 5: {
       const br = Math.sin(t * 1.5 + seed * 2);
       p.torsoPitch = -0.012 * br;
@@ -535,7 +547,7 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.elbowL = 0.32 + 0.03 * br;
       p.elbowR = 0.28 + 0.03 * br;
       p.twistL = p.twistR = 0.35;
-      if (variant === 0) {
+      if (variant === IDLE_CHAT) {
         (p as RestPose).rest = 1;
         (p as RestPose).restArms = armsAt(p);
         chat(p, t, seed);

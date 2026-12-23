@@ -965,7 +965,7 @@ export class CongaGlue {
     if (f.speed > 0.2) {
       f.phase = (f.phase + stridePhase(f.speed * dt, f.speed)) % (Math.PI * 200);
       walkPose(p, f.phase, f.speed);
-    } else idlePose(p, t, 0, f.seed);
+    } else idlePose(p, t, 5, f.seed);
     if (!f.back) congaPose(p, false);
     p.cup = false;
     d.x = f.x;

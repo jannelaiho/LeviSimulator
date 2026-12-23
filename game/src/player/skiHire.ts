@@ -18,7 +18,7 @@ import { spawnHidden, unseen, lodFor, type Ctx } from "../npc/common";
 import { makeLook } from "../npc/look";
 import { newPose, type Look, type Pose } from "../npc/rig";
 import { Rng } from "../npc/rng";
-import { idlePose, walkPose, skisOnShoulder } from "../npc/anim";
+import { IDLE_CHAT, IDLE_PHONE, idlePose, walkPose, skisOnShoulder } from "../npc/anim";
 import { sledRidePose, SLED_ANCHOR } from "./ridePose";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../drive/models";
 import { SKI_POIS } from "../ui/skiPois";
@@ -1005,8 +1005,8 @@ export class SkiHire {
       const y = this.o.world.heightAt(x, z);
       const lod = lodFor(c, x, y, z, 120);
       if (lod < 0) continue;
-      idlePose(this.clerkPose, time, i % 3, i * 1.7);
-      if (i % 2 === 0) this.clerkPose.phone = Math.sin(time * 0.2 + i) > 0.2;
+      const onPhone = i % 2 === 0 && Math.sin(time * 0.2 + i) > 0.2;
+      idlePose(this.clerkPose, time, onPhone ? IDLE_PHONE : i % 3 || IDLE_CHAT, i * 1.7);
       c.batch.add(x, y, z, h.yaw + Math.PI + 0.5, this.clerkPose, this.clerkLooks[i], lod);
     }
     const k = this.courier;

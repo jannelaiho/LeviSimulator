@@ -4,7 +4,7 @@ installBrowserStubs?.();
 const { bundleWorld } = await import("./helpers/world.mjs");
 const g = await bundleWorld(`
 export { drawnWhole, RemoteCars, viewZoom } from "./src/drive/remoteCars.ts";
-export { makeVehicleModel, setModelSnow, setModelWhole } from "./src/drive/models.ts";
+export { disposeModel, makeVehicleModel, setModelSnow, setModelWhole } from "./src/drive/models.ts";
 export { F } from "./src/net/protocol.ts";
 export { Box3, DoubleSide, Group } from "three";
 `);
@@ -80,6 +80,17 @@ for (const kind of ["car", "van", "pickup", "taxi", "police", "snowcat", "snowmo
   cars.zoom = 1;
   ok(draw(140) && !draw(10), "every part is back when it comes near");
   ok(!draw(140, g.F.carDmgA) && !draw(140), "a dented car keeps its parts from then on");
+}
+
+for (const kind of ["car", "van", "snowmobile", "taxi"]) {
+  const m = g.makeVehicleModel(kind, "#aa3322");
+  const used = new Set();
+  m.root.traverse((o) => o.material?.map && used.add(o.material.map));
+  const plates = [...used].filter((t) => t === m.plate?.map);
+  let gone = 0;
+  for (const t of plates) t.addEventListener("dispose", () => gone++);
+  g.disposeModel(m);
+  ok(plates.length === 1 && gone === 1, `${kind}: its number plate picture goes with it`);
 }
 
 {

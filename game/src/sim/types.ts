@@ -164,6 +164,7 @@ export interface SimState {
   claims?: Record<string, string>;
   sunExcuse?: boolean;
   sunSeen?: string;
+  twig?: string;
   soup?: import("../peasoup/simTypes").SoupState;
   ice?: import("./iceTypes").IceState;
   dips?: number;

@@ -45,7 +45,7 @@ import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { BUSK_EMOTE, emoteToBits } from "./emotes";
-import { actionPass, BUSK_NEAR, PRIORITY, registerAction } from "./actions";
+import { actionPass, BUSK_NEAR, type ContextAction, PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns";
 import { isLootWeapon } from "../loot/defs";
 import { dist2 } from "../sim/dist";
@@ -268,11 +268,11 @@ export class CrimeGlue implements StrikeHooks {
 
   private registerActions(): void {
     const plain = (h: string) => h.replace(/^<b>E<\/b>: /, "");
-    const band = (id: string, priority: number, kinds: Target["k"][], minor = false) =>
+    const band = (id: string, priority: number, kinds: Target["k"][], more: Pick<ContextAction, "minor" | "afterPause"> = {}) =>
       registerAction({
         id,
         priority,
-        minor,
+        ...more,
         label: (s) => {
           const t = this.bandTarget(s);
           return t && kinds.includes(t.k) ? plain(this.prompt(s)) : null;
@@ -289,9 +289,9 @@ export class CrimeGlue implements StrikeHooks {
         },
       });
     band("crime:rob", PRIORITY.pickUp - 10, ["robNpc", "robPlayer"]);
-    band("crime:pick", PRIORITY.pickUp - 20, ["pick", "ground", "sign", "can"], true);
+    band("crime:pick", PRIORITY.pickUp - 20, ["pick", "ground", "sign", "can"], { minor: true });
     band("crime:fence", PRIORITY.quest - 10, ["fence"]);
-    band("crime:pickpocket", PRIORITY.talk + 20, ["pickpocket"]);
+    band("crime:pickpocket", PRIORITY.talk + 20, ["pickpocket"], { afterPause: true });
     band("crime:busk", PRIORITY.talk + 10, ["busk"]);
     registerAction({
       id: "crime:buskStop",

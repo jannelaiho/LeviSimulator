@@ -22,6 +22,8 @@ Every model call re-reads the whole context, so the number of calls drives cost 
 
 - Every piece of work has an issue before it starts, including work asked for in a chat message and work that never
   becomes a pull request (a release, a plan). Search for an open one first; otherwise file it yourself, unasked.
+- **For a failing test,** search the open issues for the test file's name (such as `skiershare-unit`) before filing, and put
+  that name in the new issue's title: two agents rarely word the same fault alike.
 - **Claim an issue before you start on it,** also when it is one of several in a list you were given. Check that it is
   unassigned and that no open pull request closes it or is related to it (a mere mention does not count), then assign it at once, before you read any code:
   `gh api repos/OWNER/REPO/issues/N --jq '.assignees[].login'` and

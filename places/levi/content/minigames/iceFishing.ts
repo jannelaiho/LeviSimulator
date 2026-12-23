@@ -27,6 +27,7 @@ import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach,
 import { setThinSolids } from "../../../../game/src/world/thinSolids";
 import { prefs } from "../../../../game/src/ui/prefs";
 import { EASIER, ease } from "../../../../game/src/comfort/timing";
+import { setHTML, setText } from "../../../../game/src/ui/setHtml";
 import { onTouch } from "../../../../game/src/ui/touchTexts";
 import { newFight, stepFight } from "./lineFight";
 
@@ -642,10 +643,13 @@ export class IceFishing implements Minigame {
 
   private begin(_s: SimState): void {
     this.ui.el.classList.add("show");
-    this.ui.help.innerHTML = onTouch(
-      "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · " +
-        (prefs.holdToggle ? "press to reel, press again when it strains" : "hold to reel, release when it strains") +
-        " · <b>Esc</b> stand up",
+    setHTML(
+      this.ui.help,
+      onTouch(
+        "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · " +
+          (prefs.holdToggle ? "press to reel, press again when it strains" : "hold to reel, release when it strains") +
+          " · <b>Esc</b> stand up",
+      ),
     );
     this.c.rig.dist = 3.4;
   }
@@ -1184,7 +1188,8 @@ export class IceFishing implements Minigame {
       g.fillText("nibble…", rx + 50, 170);
     }
     const m = this.c.getState().minigames;
-    this.ui.msg.textContent =
+    setText(
+      this.ui.msg,
       this.flashT > 0
         ? this.flash
         : this.phase === "reel"
@@ -1193,7 +1198,8 @@ export class IceFishing implements Minigame {
             : "Let it run…"
           : this.phase === "drill"
             ? "Drilling…"
-            : `Cooler: ${m?.cooler.length ?? 0} fish${m?.cooler.length ? ` (€${coolerValue(m, "kitchen")} at a restaurant)` : ""}`;
+            : `Cooler: ${m?.cooler.length ?? 0} fish${m?.cooler.length ? ` (€${coolerValue(m, "kitchen")} at a restaurant)` : ""}`,
+    );
   }
 
   private fishGlyph(g: CanvasRenderingContext2D, x: number, y: number, dir: number, s: number, col: string): void {

@@ -3,15 +3,17 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** What would keep the build in this folder from being released, or "". */
-export function pageFault(dist) {
-  const page = path.join(dist, "index.html");
-  if (!existsSync(page)) return "no build in game/dist, run `npm run build` first";
-  // tools/auto-release.sh tells by this text which release the live page is
-  const first = readFileSync(page, "utf8").match(/(?<= (?:src|href)=")\/assets\/[^"]+\.js/g) ?? [];
+export const firstScripts = (dist) => readFileSync(path.join(dist, "index.html"), "utf8").match(/(?<= (?:src|href)=")\/assets\/[^"]+\.js/g) ?? [];
+
+/** What would keep the build in this folder from being released, or "". A branch preview names its branch, not a release. */
+export function pageFault(dist, { preview = false } = {}) {
+  if (!existsSync(path.join(dist, "index.html"))) return "no build in game/dist, run `npm run build` first";
+  const first = firstScripts(dist);
+  if (!first.length) return "the page loads no script";
   const lost = first.find((file) => !existsSync(path.join(dist, file)));
   if (lost) return `the page asks for ${lost}, which was not built`;
-  if (first.some((file) => /Unreleased build|Version v\d/.test(readFileSync(path.join(dist, file), "utf8")))) return "";
+  // tools/auto-release.sh tells by this text which release the live page is
+  if (preview || first.some((file) => /Unreleased build|Version v\d/.test(readFileSync(path.join(dist, file), "utf8")))) return "";
   return "no script that the page loads at once names the release (audioSettings.ts)";
 }
 

@@ -142,6 +142,13 @@ const CUSTOMERS = [
 const V = new THREE.Vector3();
 const V2 = new THREE.Vector3();
 const VIEW_R = 150;
+/** a can is about two pixels wide from here */
+const LITTER_VIEW_R = 80;
+const CAN_GEO = new THREE.CylinderGeometry(0.033, 0.033, 0.12, 8).rotateZ(Math.PI / 2);
+const CAN_BLUE = new THREE.MeshLambertMaterial({ color: "#3a7bd5" });
+const CAN_GREY = new THREE.MeshLambertMaterial({ color: "#c9c9c9" });
+const BOTTLE_GEO = new THREE.CylinderGeometry(0.032, 0.032, 0.24, 8).rotateZ(Math.PI / 2);
+const BOTTLE = new THREE.MeshLambertMaterial({ color: "#5a3a1a", transparent: true, opacity: 0.85 });
 const BEHIND = 0.5;
 /** Held by its back, which stands at hand height: reached for, never knelt for. */
 const STANDS: WeaponId = "chair";
@@ -1299,7 +1306,7 @@ export class CrimeGlue implements StrikeHooks {
   private syncWorld(s: SimState): void {
     const p = s.player;
     const w = this.o.world;
-    const near = (x: number, z: number) => Math.abs(x - p.x) < VIEW_R && Math.abs(z - p.z) < VIEW_R;
+    const near = (x: number, z: number, r = VIEW_R) => Math.abs(x - p.x) < r && Math.abs(z - p.z) < r;
     for (const sp of this.spots.weapons) {
       let o = this.spawnObjs.get(sp.key);
       const show = near(sp.x, sp.z) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));
@@ -1345,18 +1352,9 @@ export class CrimeGlue implements StrikeHooks {
     }
     for (const sp of this.spots.litter) {
       let o = this.litterObjs.get(sp.key);
-      const show = near(sp.x, sp.z) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));
+      const show = near(sp.x, sp.z, LITTER_VIEW_R) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));
       if (!o && show) {
-        o =
-          sp.name === "can"
-            ? new THREE.Mesh(
-                new THREE.CylinderGeometry(0.033, 0.033, 0.12, 8).rotateZ(Math.PI / 2),
-                new THREE.MeshLambertMaterial({ color: sp.key.length % 2 ? "#3a7bd5" : "#c9c9c9" }),
-              )
-            : new THREE.Mesh(
-                new THREE.CylinderGeometry(0.032, 0.032, 0.24, 8).rotateZ(Math.PI / 2),
-                new THREE.MeshLambertMaterial({ color: "#5a3a1a", transparent: true, opacity: 0.85 }),
-              );
+        o = sp.name === "can" ? new THREE.Mesh(CAN_GEO, sp.key.length % 2 ? CAN_BLUE : CAN_GREY) : new THREE.Mesh(BOTTLE_GEO, BOTTLE);
         o.position.set(sp.x, w.heightAt(sp.x, sp.z) + 0.035, sp.z);
         o.rotation.y = sp.yaw;
         o.scale.setScalar(1.4);

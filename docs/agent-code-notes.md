@@ -57,6 +57,10 @@ Loaded only for code work. Read it before touching the game or the worker;
   Two tabs may also play two characters: never write a block they share from the page's own copy. `KeptChars` (`profiles/keptJson.ts`) puts in only the
   characters this tab changed (`touch(id)`); what belongs to the whole browser is joined with the disk first (`daily/join.ts`); what lies
   piste by piste goes through `PerPiste` (`ghost/perPiste.ts`).
+- **Rewording a player text.** `game/src/ui/touchTexts.ts` matches texts word for word, and `onlyKeyHints()` in `ui/touchWords.ts` hides a
+  touch message that is only key hints (a leading "A " reads as the key A): check both (`touchtexts-unit` fails only for a line of
+  `PHRASES` that no text matches any more). A text edit can delete the statement beside it with every
+  check passing, so after a large one read the removed lines that are not text.
 - **The privacy page stays true.** A change that stores, counts or sends something new about a player, keeps it for another time, or changes when
   the microphone sends, changes `game/public/privacy.html` in the same pull request. `privacystore-unit` fails for a server table, column or stored
   value that is not on its list, and `privacytext-unit` when a time limit it knows no longer matches the page. What is sent, counted under a new name,

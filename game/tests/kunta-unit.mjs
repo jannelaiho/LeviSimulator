@@ -11,7 +11,7 @@ const out = await buildArt({
     `import { inTheAir as airPaint } from "./src/art/kunta/air.ts";`,
     `let drawn, parts;`,
     `hooks.useArtStyle({ setup: patchChunks, materials: { ...airPaint, body: (m) => (drawBody(m), (drawn = m)) }, values: { peopleParts: (p) => (parts = printParts(p)) } });`,
-    `await import("./src/render/flagSim.ts");`,
+    `export const { flagSimGroup, setFlagSimMaterial } = await import("./src/render/flagSim.ts");`,
     `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
     `const { ShaderLib } = await import("three");`,
     `export * as air from "./src/art/kunta/air.ts";`,
@@ -26,6 +26,8 @@ const out = await buildArt({
     `const { SnowPuffs } = await import("./src/fx/snowPuff.ts");`,
     `const { Sprites } = await import("./src/events/fx.ts");`,
     `const { haloPoints } = await import("./src/world/lights.ts");`,
+    `export const { Graphics } = await import("./src/render/index.ts");`,
+    `export const { Splats } = await import("./src/snowball/splats.ts");`,
     `export { Breath, Plumes, SkiSpray, SnowPuffs, Snowfall, Spindrift, Sprites, haloPoints };`,
     `const { CharacterBatch, crowdMaterial, newPose, PART } = await import("./src/npc/rig.ts");`,
     `const { ownJacket } = await import("./src/npc/body/cast.ts");`,
@@ -251,12 +253,19 @@ scene.add(group.add(parent.add(child), other));
 const camera = new THREE.PerspectiveCamera();
 let cast = [];
 let eyes = 0;
+let built = [];
+let lamps = 0;
 const renderer = {
   setRenderTarget() {},
   clear() {},
   render(stage, cam) {
     cast = [...stage.children];
     eyes = cam.layers.mask;
+  },
+  compileAsync(stage) {
+    built = [...stage.children];
+    stage.traverse((o) => o.isLight && lamps++);
+    return Promise.resolve(stage);
   },
 };
 const plate = new air.Air(new THREE.WebGLRenderTarget(1, 1, { depthTexture: new THREE.DepthTexture(1, 1) }));
@@ -266,6 +275,27 @@ ok(!camera.layers.test(parent.layers) && other.layers.test(camera.layers), "the 
 ok(eyes === parent.layers.mask, "the air's plate shows the snow");
 group.visible = false;
 ok(!plate.render(renderer, scene, camera, 0.1, 0, 0), "snow in a hidden group is not drawn");
+scene.add(new THREE.PointLight());
+await plate.warm(renderer, scene, camera);
+ok(built.length === 1 && built[0] === parent, "the shader of snow that is still hidden is built ahead of time");
+ok(lamps === 0, "it is built for the plate, which has no lamps");
+ok(!plate.render(renderer, scene, camera, 0.1, 0, 0), "building shaders shows nothing");
+
+const bunting = new THREE.MeshLambertMaterial();
+K.setFlagSimMaterial("station", bunting);
+const standIn = K.flagSimGroup.children.find((o) => o.material === bunting);
+ok(standIn && !standIn.visible && standIn.geometry.hasAttribute("position"), "a flag's cloth is in the scene, unseen, before the first flag comes near");
+
+const splats = new K.Splats(new THREE.Scene());
+const [mark] = splats.group.children;
+ok(mark?.material.isMeshLambertMaterial && !mark.visible, "a snowball's mark is in the scene, unseen, before the first throw");
+splats.surface(0, 0, 0, new THREE.Vector3(0, 1, 0), 1, "wall");
+ok(splats.group.children.length === 1 && splats.group.children[0] === mark && mark.visible, "the first snowball uses that mark");
+
+const warmed = [];
+const early = { getRenderTarget: () => null, setRenderTarget() {}, compileAsync: async () => warmed.push("game") };
+await K.Graphics.prototype.warm.call({ renderer: early, artScreen: () => ({ warm: async () => warmed.push("style") }) }, scene, camera);
+ok(warmed.join() === "game,style", "a style's own passes are built ahead of time, after the game's scene");
 
 const world = new THREE.Scene();
 const flat = () => 0;

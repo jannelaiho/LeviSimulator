@@ -30,6 +30,7 @@ import { gunPose, isGun, type WeaponId } from "../combat/weapons";
 import { WeaponView } from "../player/weaponView";
 import { benchPose } from "../player/sit";
 import { sitOn } from "../interiors/life";
+import { Heavens } from "../world/heavens";
 const q = new URLSearchParams(location.search);
 if (CHARACTER_BODY_ENABLED) await loadBody();
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -202,6 +203,7 @@ if (screen) {
     haze: new Float32Array(4),
     uniforms: {},
     stars: {},
+    heavens: new Heavens(),
     hemi: new THREE.HemisphereLight(),
     light: sun,
     fog: new THREE.Fog(0),

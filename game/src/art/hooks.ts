@@ -4,6 +4,7 @@ import type { Look } from "../npc/rigTypes";
 import type { ClimbShape } from "../sim/climbShapeTypes";
 import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
+import type { Heavens } from "../world/heavens";
 import type { Part } from "../world/mesh";
 import type { Builder } from "../world/roofs";
 import type { SignPaint } from "../world/venueSign/paint";
@@ -139,6 +140,8 @@ export interface ArtValues {
   rocketFlicker: boolean;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
   sunLift: number;
+  /** What lamps and fires keep of their strength by day: their pools on the ground, and the nearest ones on everything round them. */
+  lampsByDay: { ground: number; near: number };
   /** How many reads the noise of the ground, roads, roof snow and log walls may take where it is seen at a slant. The ground asks for it some twenty times a pixel. */
   groundNoiseAniso: number;
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines, `samples` is the scene's edge smoothing. */
@@ -235,6 +238,7 @@ export interface ArtSkyFrame {
   blizzard: number;
   uniforms: Record<string, THREE.IUniform>;
   stars: Record<string, THREE.IUniform>;
+  heavens: Heavens;
   hemi: THREE.HemisphereLight;
   light: THREE.DirectionalLight;
   fog: THREE.Fog;

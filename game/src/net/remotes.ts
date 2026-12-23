@@ -40,6 +40,7 @@ import { titleOfLook } from "../titles/ladder";
 import { COLD_EMOTE } from "../coldspot/pose";
 import { emoteFromBits, remoteEmote } from "../player/emotes";
 import { riseAcross, riseAhead } from "../npc/skiFeet";
+import { holdLoad, loadOfEmote, loadPose } from "../player/loadPose";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -414,6 +415,8 @@ class UpdFrame {
   mounted: number | null = null;
   fallen = false;
   fightOn = false;
+  /** a throw, a drink from the shot-ski or a sled's rope has the arms */
+  armsUsed = false;
   equipmentActive = false;
 }
 
@@ -954,8 +957,12 @@ export class RemotePlayer {
   private poseFeatures(fr: UpdFrame): void {
     const { s, mode, flags, time, dt, world, y, drunk } = fr;
     const tp = this.target;
+    fr.armsUsed = false;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
-    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) fr.rate = 14;
+    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) {
+      fr.rate = 14;
+      fr.armsUsed = true;
+    }
     const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null;
     fr.mounted = mounted;
     if (mounted != null) fr.rate = mounted;
@@ -965,7 +972,10 @@ export class RemotePlayer {
     }
     if (s.veh === 0 && !s.interior && (mode === "ski" || mode === "walk")) {
       const sr = remoteSled.pose?.(this.id, s, mode, (flags & F.down) !== 0, tp, y, time, dt) ?? null;
-      if (sr != null) fr.rate = sr;
+      if (sr != null) {
+        fr.rate = sr;
+        fr.armsUsed = true;
+      }
     }
   }
 
@@ -1042,7 +1052,10 @@ export class RemotePlayer {
       fr.rate = 24;
     }
     const tr = remoteToss.pose?.(this.id, tp);
-    if (tr != null) fr.rate = tr;
+    if (tr != null) {
+      fr.rate = tr;
+      fr.armsUsed = true;
+    }
   }
 
   private poseHands(fr: UpdFrame): void {
@@ -1051,6 +1064,8 @@ export class RemotePlayer {
     const tph = tp as HandPose;
     tph.held = 0;
     tph.heldTilt = 0;
+    const throwing = this.held.at >= 0 && this.held.at < THROW_TOTAL;
+    const climbing = mode === "walk" && climbFromWire(s.vcol) != null;
     if (remoteHands.pose) {
       const g = HAND_GATE;
       g.mode = mode;
@@ -1058,12 +1073,7 @@ export class RemotePlayer {
       g.grounded = grounded || mode === "lift";
       g.down = fr.fallen;
       g.fighting = fr.fightOn;
-      g.busy =
-        fr.mounted != null ||
-        (this.held.at >= 0 && this.held.at < THROW_TOTAL) ||
-        (mode === "walk" && climbFromWire(s.vcol) != null) ||
-        (mode === "walk" && emoteFromBits(flags) !== 0) ||
-        readsCold(flags);
+      g.busy = fr.mounted != null || throwing || climbing || (mode === "walk" && emoteFromBits(flags) !== 0) || readsCold(flags);
       g.yaw = s.yaw;
       g.turn = mode === "walk" && s.speed < 0.4 && !(flags & F.seated);
       g.armed = fr.armed;
@@ -1071,6 +1081,9 @@ export class RemotePlayer {
       const hr = remoteHands.pose(this.id, tp, g);
       if (hr != null) fr.rate = Math.max(fr.rate, hr);
     }
+    const handsFree = !fr.fallen && !fr.fightOn && !fr.armsUsed && !fr.armed && !throwing && !climbing && fr.mounted == null;
+    const load = mode === "walk" && handsFree && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
+    if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
     const equipmentActive = this.equipmentT < 1;
     fr.equipmentActive = equipmentActive;
     if (equipmentActive && !fr.fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {

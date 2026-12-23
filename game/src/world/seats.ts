@@ -1,3 +1,4 @@
+import { isLeftOut } from "./propsTypes";
 import { propsRegistry } from "./propsRegistry";
 
 export interface SeatSpot {
@@ -38,7 +39,7 @@ function benches(): void {
   if (!props) return;
   benchesIn = true;
   for (const k of props.knockables()) {
-    if (k.kind !== "bench") continue;
+    if (k.kind !== "bench" || isLeftOut(k)) continue;
     const fx = Math.sin(k.yaw),
       fz = Math.cos(k.yaw);
     insert({

@@ -272,7 +272,7 @@ export class DriveHud {
       this.panel.style.display = "block";
     } else if (s.player.mode === "drive" && d.ride) {
       const kmh = this.kmh.value(Math.round(Math.abs(d.ride.speed) * 3.6), performance.now());
-      key = `ride|${kmh}|${d.ride.nick}|${d.ride.kind}`;
+      key = `ride|${kmh}|${d.ride.nick}|${d.ride.kind}|${d.ride.seat}`;
       if (key !== this.last) {
         this.speed.innerHTML = `${kmh}<small>km/h</small>`;
         this.name.textContent = `Passenger · ${d.ride.nick} drives`;

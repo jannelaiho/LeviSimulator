@@ -16,7 +16,6 @@ import {
   licenceBanned,
   propSnow,
   registerImpact,
-  RIDE_SEATS,
   skiLabel,
   VEHICLE_SPECS,
   visibilityLoss,
@@ -52,6 +51,7 @@ import { CharacterBatch } from "../npc/rig";
 import { drawTaxiDriver } from "../npc/taxiDriver";
 import { copySeated, newSeated, type Seated, seatFigure, seatUpOf } from "../player/vehicleSeat";
 import { carAt, doorsOf } from "./carSeat";
+import { freeRideSeat, keepSeat } from "./rideSeats";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
@@ -328,14 +328,8 @@ export class DriveSystem {
       const sp = VEHICLE_SPECS[o.car.kind];
       const dist = boxDist(p.x, p.z, o.car.x, o.car.z, o.car.yaw, sp.len, sp.wid);
       if (dist >= brd) continue;
-      let seat = 0;
-      for (let i = 1; i < RIDE_SEATS[o.car.kind].length; i++)
-        if (!o.used.has(i)) {
-          seat = i;
-          break;
-        }
       brd = dist;
-      bestRide = { t: "ride", o, seat };
+      bestRide = { t: "ride", o, seat: freeRideSeat(o.car.kind, o.used) };
     }
     const ghostProp = bestRide?.t === "ride" && bestVeh?.t === "prop" && Math.hypot(bestVeh.p.x - bestRide.o.car.x, bestVeh.p.z - bestRide.o.car.z) < 4;
     if (bestRide && (!bestVeh || ghostProp || brd < bv + 0.3)) {
@@ -803,7 +797,7 @@ export class DriveSystem {
       rode.seat = ride?.seat ?? 0;
       this.leftCab = !!cab;
     }
-    if (aboard !== was) {
+    if (aboard !== was || (ride && way.intoOther(rode.seat))) {
       if (this.leftCab) rode.seat = this.cabSeat = onRight(rode.car, aboard ? stood : p) ? 3 : 2;
       const seen = this.hasRode && !calmMotion() && !this.d.avatar.headless && !v?.flip && (aboard || p.mode === "walk");
       const blocked = (x: number, z: number) => this.d.world.collide(V3.set(x, p.y, z), CLIMB_ROOM_M);
@@ -1207,6 +1201,10 @@ export class DriveSystem {
     const shaky = this.patience.tick(!!this.net?.client.isOnline, paused ? 0 : dt);
     if (c && followRide(r, c, this.net?.remotes.map.get(r.driver)?.nick)) {
       this.rideLostT = 0;
+      if (this.net && !this.rideOutSent && this.cmds && !keepSeat(r, this.net) && !paused) {
+        this.rideOutSent = true;
+        this.cmds.push({ type: "drive", cmd: { a: "hopOut", why: "Somebody else got the seat first." } });
+      }
     } else if (!paused) {
       if (!c) r.speed = 0;
       this.rideLostT += dt;

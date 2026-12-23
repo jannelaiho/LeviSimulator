@@ -33,6 +33,7 @@
  *                                            near my last state; PARK_RATE/s). Sent on change, <= 10/s per car
  *   ["m", op, …]                             a thing dropped for others / picked up (src/drops/proto.ts; only with FX_DROPS)
  *   ["l", entry, …]                          village NPCs I own right now (validNpcEntries; only with FX_NPCS)
+ *   ["w", ["s", …], ["l", …]]                both of one frame, handled one after the other (only with FX_PAIR)
  * Server -> client
  *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes); sent before or after the hello
@@ -961,7 +962,6 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
  * 4 bits, posture from bit 4 (2 bits), scale in percent from bit 8 (8 bits), height above the ground in decimetres from bit 16.
  * With FX_HUNTERS: a hunter is a member of the sender's hunting party, shown like a walker (flags as a walker's, plus the held rifle in the weapon bits and the throw bit when the sender has joined the party: that party cannot be taken; older senders send neither, and their parties are never taken). A take entry with newSlot 256 names the whole party of that hunter slot within 25 m: the sender ends it; a hunting party's dog is an animal entry, which a client without FX_HUNTERS also receives.
  * With FX_TALK: a say entry is a street encounter's opening line spoken by the sender's walker of that slot; its flags field is the line code (kind * 10000 + line * 1000 + venue index) and the receiver shows it as a speech bubble over that walker's copy.
- * With FX_PAIR: [PAIR, state, npcs] holds one whole "s" and one whole "l", which the room treats as if they had come one after the other.
  * A take entry with newSlot 255 names one of those animals: the sender shot at its copy, took it over, and its keeper's own one runs off.
  */
 export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6, skier: 7, animal: 8, hunter: 9, say: 10 } as const;

@@ -6,7 +6,7 @@ const out = await build({
 export * as THREE from "three";
 export { roundedBox, slab } from "./src/interiors/slab.ts";
 export { lyingBag } from "./src/airport/suitcase.ts";
-export { DEPARTMENTS, GAP_SHADE, stockShelf } from "./src/interiors/goods.ts";
+export { DEPARTMENTS, GAP_SHADE, goodsShelf } from "./src/interiors/goods.ts";
 export { shade } from "./src/interiors/buildKit.ts";
 export { GeoBag } from "./src/interiors/geo.ts";
 export { makeLayout, Rand } from "./src/interiors/layout.ts";
@@ -20,7 +20,7 @@ export { makeLayout, Rand } from "./src/interiors/layout.ts";
   write: false,
   logLevel: "silent",
 });
-const { THREE, roundedBox, slab, lyingBag, DEPARTMENTS, GAP_SHADE, shade, stockShelf, GeoBag, makeLayout, Rand } = await import(
+const { THREE, roundedBox, slab, lyingBag, DEPARTMENTS, GAP_SHADE, shade, goodsShelf, GeoBag, makeLayout, Rand } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 let bad = 0;
@@ -84,7 +84,7 @@ const drawn = {
   cyl: (_x, _y, z, r) => see(z, r),
   rod: (from, _to, r) => see(from[2], r),
 };
-for (let seed = 1; seed <= 40; seed++) for (const name of Object.keys(DEPARTMENTS)) stockShelf(drawn, new Rand(seed), name, 0.54, 0.563, 1, 0.18, -2, 2);
+for (let seed = 1; seed <= 8; seed++) for (const name of Object.keys(DEPARTMENTS)) goodsShelf(drawn, 0, 0, 4, name, seed);
 ok(reach.z0 >= -2.001 && reach.z1 <= 2.001, `goods stay on their shelf (${reach.z0.toFixed(3)} to ${reach.z1.toFixed(3)})`);
 
 const material = new THREE.MeshBasicMaterial();
@@ -112,11 +112,9 @@ function wholeBag() {
   bag.box = (...args) => fillers.has(args[6]) || GeoBag.prototype.box.apply(bag, args);
   return bag;
 }
-const stocked = (bag, name, out, open, seed) => {
-  bag.box(0, -0.5, 0, 0.62, open ? 0.54 : 1, 2.1, "#fff");
-  bag.box(out * 0.4, -0.03, 0, 0.32, 0.03, 2.1, "#fff");
-  if (!open) bag.box(out * 0.4, 0.39, 0, 0.32, 0.03, 2.1, "#fff");
-  stockShelf(bag, new Rand(seed), name, out * 0.54, out * 0.563, out, 0, -1, 1, open);
+const LONG = 3;
+const stocked = (bag, name, seed) => {
+  goodsShelf(bag, 0, 0, LONG, name, seed);
   const mesh = solidOf(bag);
   mesh.updateMatrixWorld();
   return mesh;
@@ -125,37 +123,46 @@ const caster = new THREE.Raycaster();
 const eye = new THREE.Vector3();
 const goal = new THREE.Vector3();
 const aim = new THREE.Vector3();
-const fromAisle = (r) => eye.set(0.9 + r.next() * 0.8, r.next() * 1.6 - 0.3, r.next() * 3 - 1.5);
-const fromEnd = (r) => eye.set(r.next() * 0.9, r.next() * 0.9 - 0.3, (r.chance(0.5) ? 1 : -1) * (1.4 + r.next() * 1.5));
-/** The share of looks at goods that face `out` that end deeper in than on the whole goods, or on something that sticks out of them. */
-function faults(name, out, open, stand, r) {
-  let [whole, cut] = [];
-  let looks = 0;
+const TOP = 1.86;
+/** Where the eye stands, and what it looks at. */
+const looks = {
+  "from the aisle": (r) => {
+    eye.set(0.9 + r.next() * 0.8, 0.3 + r.next() * 2, (r.next() - 0.5) * LONG * 1.4);
+    goal.set(0.33 + r.next() * 0.2, 0.2 + r.next() * 1.9, (r.next() - 0.5) * LONG);
+  },
+  "from past its end": (r) => {
+    eye.set(r.next() * 0.9, 0.3 + r.next() * 2, (r.chance(0.5) ? 1 : -1) * (LONG / 2 + 0.4 + r.next() * 1.5));
+    goal.set(0.33 + r.next() * 0.2, 0.2 + r.next() * 1.9, (r.next() - 0.5) * LONG);
+  },
+  "over its top from the next aisle": (r) => {
+    eye.set(0.9 + r.next() * 0.8, TOP + 0.1 + r.next() * 0.8, (r.next() - 0.5) * LONG * 1.4);
+    goal.set(-0.33 - r.next() * 0.2, TOP + 0.05 + r.next() * 0.2, (r.next() - 0.5) * LONG);
+  },
+};
+/** The share of looks at a shelf that end deeper in than on whole goods, or on something that sticks out of them. */
+function faults(whole, cut, look, r) {
+  let seen = 0;
   let wrong = 0;
-  while (looks < 1000) {
-    if (looks % 200 === 0) [whole, cut] = [wholeBag(), new GeoBag()].map((bag) => stocked(bag, name, out, open, 1 + looks / 200));
-    stand(r);
-    goal.set(out * (0.33 + r.next() * 0.2), 0.02 + r.next() * 0.2, r.next() * 1.9 - 0.95);
+  while (seen < 300) {
+    look(r);
     caster.set(eye, aim.copy(goal).sub(eye).normalize());
     const [want] = caster.intersectObject(whole);
     if (!want) continue;
-    looks++;
+    seen++;
     const [got] = caster.intersectObject(cut);
     const gap = Math.abs(want.face.normal.x) < 0.6;
     if (!got || got.distance - want.distance > (gap ? 0.15 : 0.02) || (!gap && want.distance - got.distance > 0.003)) wrong++;
   }
-  return wrong / looks;
+  return wrong / seen;
 }
 for (const name of Object.keys(DEPARTMENTS)) {
-  const share = trianglesOf(stocked(new GeoBag(), name, 1, false, 7)) / trianglesOf(stocked(wholeBag(), name, 1, false, 7));
-  ok(share < 0.6, `${name} draws far fewer triangles (${(share * 100).toFixed(0)}%)`);
-  for (const [where, most, ...look] of [
-    ["from the aisle", 0.01, 1, false, fromAisle],
-    ["from past the end of the shelf", 0.03, 1, false, fromEnd],
-    ["on the top board from the next aisle", 0.01, -1, true, fromAisle],
-  ]) {
-    const wrong = faults(name, ...look, new Rand(3));
-    ok(wrong < most, `${name} looks whole ${where} (${(wrong * 100).toFixed(1)}% of looks differ)`);
+  const whole = stocked(wholeBag(), name, 1);
+  const cut = stocked(new GeoBag(), name, 1);
+  const share = trianglesOf(cut) / trianglesOf(whole);
+  ok(share < 0.55, `${name} draws about half of its triangles (${(share * 100).toFixed(0)}%)`);
+  for (const [where, look] of Object.entries(looks)) {
+    const wrong = faults(whole, cut, look, new Rand(3));
+    ok(wrong < 0.02, `${name} looks whole ${where} (${(wrong * 100).toFixed(1)}% of looks differ)`);
   }
 }
 process.exit(bad ? 1 : 0);

@@ -1,6 +1,6 @@
 import type { GeoBag, Seen } from "./geo";
 import { shade } from "./buildKit";
-import type { Rand } from "./layout";
+import { Rand } from "./layout";
 import type { Finish } from "./surfaces";
 import { LOW_END } from "../ui/device";
 
@@ -40,15 +40,17 @@ export const DEPARTMENTS: Record<string, readonly Product[]> = {
     ["bag", "#8a6139", "#3f6b4b", 0.16, 0.21],
   ],
 };
+const SPINE_TOP = 1.9;
+const BOARD_APART = 0.42;
 const SHELF_DEEP = 0.22;
 /** How far in from the ends of a shelf the backs of its goods can be seen, looking in past its spine: round ones stand at the front, with room behind. */
-const END_VIEW: Record<Pack, number> = { carton: 0.3, bag: 0.3, loaf: 0.3, tin: 0.8, jar: 0.8 };
+const END_VIEW: Record<Pack, number> = { carton: 0.3, bag: 0.3, loaf: 0.3, tin: 1.4, jar: 1.4 };
 export const GAP_SHADE = 0.55;
 const ROUND = LOW_END ? 6 : 8;
 
 type Beside = readonly [before: boolean, after: boolean];
 
-/** `x` is the front of the shelf's goods and `out` the way they face; `open` goods can be seen from behind too. */
+/** `x` is the front of the shelf's goods and `out` the way they face; `open` goods can be seen from behind too, and those near an `end` of the shelf from that side. */
 function pack(
   b: GeoBag,
   [kind, body, label, w, h]: Product,
@@ -58,13 +60,14 @@ function pack(
   z: number,
   diamond: boolean,
   open: boolean,
+  end: -1 | 0 | 1,
   beside: Beside,
 ): void {
   const mid = x - (out * SHELF_DEEP) / 2;
   const along = w - 0.012;
-  const back: Seen = (nx, _, nz) => open || nx * out > (LOW_END && beside[nz < 0 ? 0 : 1] ? -0.1 : -0.6);
+  const back: Seen = (nx, _, nz) => open || (end !== 0 && nz * end > -0.1) || nx * out > (LOW_END && beside[nz < 0 ? 0 : 1] ? -0.1 : -0.6);
   const front: Seen = (nx) => nx * out > 0.6;
-  const standing: Seen = (nx, ny, nz) => ny > -0.9 && back(nx, ny, nz);
+  const standing: Seen = (nx, ny, nz) => ny > -0.95 && back(nx, ny, nz);
   const wall: Seen = (nx, ny, nz) => Math.abs(ny) < 0.6 && back(nx, ny, nz);
   const packed: Seen = (nx, ny, nz) => standing(nx, ny, nz) && !(Math.abs(nz) > 0.6 && beside[nz < 0 ? 0 : 1]);
   if (kind === "carton") {
@@ -115,18 +118,7 @@ function gapShade(b: GeoBag, [kind, body, , w, h]: Product, x: number, out: numb
 }
 
 /** One shelf board of goods from z0 to z1: each product stands in a row of its own, with its price on the edge below. */
-export function stockShelf(
-  b: GeoBag,
-  r: Rand,
-  department: string,
-  x: number,
-  edge: number,
-  out: number,
-  y: number,
-  z0: number,
-  z1: number,
-  open: boolean,
-): void {
+function stockShelf(b: GeoBag, r: Rand, department: string, x: number, edge: number, out: number, y: number, z0: number, z1: number, open: boolean): void {
   const products = DEPARTMENTS[department] ?? DEPARTMENTS.SNACKS;
   let last = -1;
   b.as(PLAIN, () => {
@@ -149,10 +141,22 @@ export function stockShelf(
       stands.forEach((here, i) => {
         if (!here) return;
         const at = z + (i + 0.5) * w;
-        const backShows = open || Math.min(at - z0, z1 - at) < END_VIEW[product[0]];
-        pack(b, product, x, out, y, at, department === "SALMIAKKI", backShows, [!!stands[i - 1], !!stands[i + 1]]);
+        const near = Math.min(at - z0, z1 - at) < END_VIEW[product[0]];
+        const end = near ? (at - z0 < z1 - at ? -1 : 1) : 0;
+        pack(b, product, x, out, y, at, department === "SALMIAKKI", open, end, [!!stands[i - 1], !!stands[i + 1]]);
       });
       z += n * w + 0.03;
     }
   });
+}
+
+/** A free-standing shelf along z with goods on both sides of its middle wall; goods on the top boards stand above it. */
+export function goodsShelf(b: GeoBag, x: number, z: number, long: number, department: string, seed: number): void {
+  const r = new Rand(seed);
+  b.box(x, 0, z, 0.62, SPINE_TOP, long, "#d8dcdf");
+  for (const s of [-1, 1])
+    for (let y = 0.15; y < SPINE_TOP; y += BOARD_APART) {
+      b.box(x + s * 0.435, y, z, 0.25, 0.03, long, "#c0c4c8");
+      stockShelf(b, r, department, x + s * 0.54, x + s * 0.563, s, y + 0.03, z - long / 2 + 0.05, z + long / 2 - 0.05, y + BOARD_APART > SPINE_TOP);
+    }
 }

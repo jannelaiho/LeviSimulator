@@ -15,7 +15,7 @@ import { HUT_PROPS } from "../hut/props";
 import { KEEPSAKES } from "./keepsakes";
 import { fireplace } from "./fireplace";
 import { drawHide, hideAt } from "./hides";
-import { stockShelf } from "./goods";
+import { goodsShelf } from "./goods";
 import { BOARD_MODELS, BOOT_SHELLS, leanBoard, leanSkis, SKI_MODELS, skiBoot } from "./rentalGear";
 import { standingCase } from "../airport/suitcase";
 import { BENCH_KNOTS } from "./knots";
@@ -1358,16 +1358,7 @@ const PROPS: Record<string, PropFn> = {
     b.pop();
   },
   shelf(c, p) {
-    const b = c.b;
-    const d = p.d ?? 6;
-    const rr = new Rand(p.n ?? 1);
-    const spineTop = 1.9;
-    b.box(p.x, 0, p.z, 0.62, spineTop, d, "#d8dcdf");
-    for (const s of [-1, 1])
-      for (let y = 0.15; y < spineTop; y += 0.42) {
-        b.box(p.x + s * 0.435, y, p.z, 0.25, 0.03, d, "#c0c4c8");
-        stockShelf(b, rr, p.s ?? "", p.x + s * 0.54, p.x + s * 0.563, s, y + 0.03, p.z - d / 2 + 0.05, p.z + d / 2 - 0.05, y + 0.42 > spineTop);
-      }
+    goodsShelf(c.b, p.x, p.z, p.d ?? 6, p.s ?? "", p.n ?? 1);
   },
   fridges(c, p) {
     const b = c.b;

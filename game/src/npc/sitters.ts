@@ -52,7 +52,7 @@ export interface SitState {
   td: number;
   then: "" | "board" | "missed";
   bus: TrafficCar | null;
-  visit: Visit | null;
+  visit: Visit;
 }
 
 const SIDE_LINES = [
@@ -272,9 +272,8 @@ export class Sitters {
     const v = st.visit;
     // somebody (a player) took it, or it is gone (chair picked up, bench knocked over): never mind
     const gone = (st.kind === "chair" && seatUse.gone?.(st.slot)) || (st.kid >= 0 && propsRegistry.current?.knockedDown(st.kid));
-    const late = v ? (this.nowW > v.start + 25 && st.t > 25) || this.nowW >= v.end - 2 : st.t > 25;
+    const late = (this.nowW > v.start + 25 && st.t > 25) || this.nowW >= v.end - 2;
     if (
-      v &&
       late &&
       !gone &&
       this.nowW < v.end - 2 &&
@@ -294,24 +293,22 @@ export class Sitters {
       this.sched.seatedLate++;
       return;
     }
-    if (gone || !this.slotFree(c, st.slot, st.hx, st.hz, p) || late || (!v && st.partner && !st.partner.st)) {
+    if (gone || !this.slotFree(c, st.slot, st.hx, st.hz, p) || late) {
       if (!gone && !late && Math.hypot(p.x - c.px, p.z - c.pz) < 10 && this.rng.chance(0.4)) this.say(c, p, this.rng.pick(SLOT_TAKEN));
-      if (v) {
-        this.done(v);
-        if (gone) this.sched.lostGone++;
-        else if (late) {
-          this.sched.lostLate++;
-          if (this.lostLog.length < 30)
-            this.lostLog.push({
-              id: visitId(v.seat, v.slot, v.k),
-              left: Math.hypot(st.ax - p.x, st.az - p.z),
-              walked: st.t,
-              held: st.td,
-              late: this.nowW - v.start,
-            });
-        } else this.sched.lostTaken++;
-      }
-      this.giveUp(p, c, !v);
+      this.done(v);
+      if (gone) this.sched.lostGone++;
+      else if (late) {
+        this.sched.lostLate++;
+        if (this.lostLog.length < 30)
+          this.lostLog.push({
+            id: visitId(v.seat, v.slot, v.k),
+            left: Math.hypot(st.ax - p.x, st.az - p.z),
+            walked: st.t,
+            held: st.td,
+            late: this.nowW - v.start,
+          });
+      } else this.sched.lostTaken++;
+      this.giveUp(p, c, false);
       return;
     }
     if (p.talkT > 0) {
@@ -327,7 +324,7 @@ export class Sitters {
         this.giveUp(p, c, true);
         return;
       }
-      if (v && this.nowW < v.start - 0.05) {
+      if (this.nowW < v.start - 0.05) {
         p.moving = 0;
         p.yaw += angDiff(p.yaw, st.yaw) * Math.min(1, dt * 3);
         return;
@@ -341,12 +338,12 @@ export class Sitters {
       p.moving = 0;
       return;
     }
-    const spd = v ? clamp(d / Math.max(0.5, v.start - 2.5 - this.nowW), 0.7, 2.4) : p.speed * 0.9;
+    const spd = clamp(d / Math.max(0.5, v.start - 2.5 - this.nowW), 0.7, 2.4);
     const step = Math.min(d, spd * dt);
     const x0 = p.x,
       z0 = p.z;
     slideMove(this.walls, p, (dx / d) * step, (dz / d) * step, 0.3, null, dt);
-    if (d > 1.2 && !(v && st.td > 1)) {
+    if (d > 1.2 && st.td <= 1) {
       V.set(p.x, 0, p.z);
       if (this.world.collide(V, 0.3)) {
         p.x = V.x;
@@ -357,7 +354,7 @@ export class Sitters {
     const m = Math.hypot(p.x - x0, p.z - z0);
     p.moving = dt > 0 ? m / dt : 0;
     if (m > 0.002) p.yaw += angDiff(p.yaw, Math.atan2(-(p.x - x0), -(p.z - z0))) * Math.min(1, dt * 8);
-    if (v) st.td = m < step * 0.3 ? st.td + dt : Math.max(0, st.td - dt * 0.5);
+    st.td = m < step * 0.3 ? st.td + dt : Math.max(0, st.td - dt * 0.5);
   }
 
   private seated(p: Ped, st: SitState, c: Ctx): void {
@@ -382,7 +379,7 @@ export class Sitters {
       // a player sat down on this very slot (a remote one: it never saw this NPC; peds are per client)
       if (this.playerAt(c, st.hx, st.hz)) {
         this.stats.bumped++;
-        if (st.visit) this.done(st.visit);
+        this.done(st.visit);
         if (Math.hypot(p.x - c.px, p.z - c.pz) < 14) this.say(c, p, this.rng.pick(MY_SEAT));
         this.getUp(p, st, 0.7);
         return;
@@ -410,7 +407,7 @@ export class Sitters {
           if (coming) {
             st.then = Math.abs(b.v) < 0.5 ? "board" : "missed";
             st.bus = b;
-            if (st.visit) this.report(st.visit, 4);
+            this.report(st.visit, 4);
             this.getUp(p, st, 0.9);
             return;
           }
@@ -418,21 +415,9 @@ export class Sitters {
       }
     }
     const v = st.visit;
-    if (v) {
-      if (this.nowW >= v.end || this.nowW < v.start - 90 || st.dur < 0) {
-        this.done(v);
-        this.getUp(p, st, 1.0);
-      }
-      return;
-    }
-    if (st.partner && !st.lead) {
-      if (!st.partner.st || st.partner.st.phase === 3 || !st.partner.active) this.getUp(p, st, 1.1 + this.rng.range(0, 0.4));
-      return;
-    }
-    if (st.t >= st.dur) {
+    if (this.nowW >= v.end || this.nowW < v.start - 90) {
+      this.done(v);
       this.getUp(p, st, 1.0);
-      const q = st.partner;
-      if (q?.st && q.st.phase === 2) this.getUp(q, q.st, 1.2);
     }
   }
 
@@ -448,7 +433,7 @@ export class Sitters {
 
   private finish(p: Ped, c: Ctx): void {
     const st = p.st!;
-    if (st.visit) this.done(st.visit);
+    this.done(st.visit);
     this.release(p);
     p.r = 0.35;
     this.stats.stood++;
@@ -514,7 +499,7 @@ export class Sitters {
     this.stats.interrupted++;
     const seated = st.phase >= 1;
     const mode = p.fight?.mode;
-    if (st.visit) this.report(st.visit, mode === "air" || mode === "down" ? 2 : 1);
+    this.report(st.visit, mode === "air" || mode === "down" ? 2 : 1);
     this.release(p);
     if (seated && mode !== "air" && mode !== "down") this.standNow(p, st, 0);
     else {
@@ -528,10 +513,8 @@ export class Sitters {
   }
 
   standNow(p: Ped, st: SitState, reason = 1): void {
-    if (st.visit) {
-      if (reason > 0) this.report(st.visit, reason);
-      else this.done(st.visit);
-    }
+    if (reason > 0) this.report(st.visit, reason);
+    else this.done(st.visit);
     this.release(p);
     const seated = st.phase >= 1;
     if (seated) {
@@ -549,7 +532,7 @@ export class Sitters {
 
   private tip(p: Ped, c: Ctx): void {
     const st = p.st!;
-    if (st.visit) this.report(st.visit, 2);
+    this.report(st.visit, 2);
     this.release(p);
     p.st = null;
     p.r = 0.35;
@@ -641,13 +624,13 @@ export class Sitters {
       if (!Number.isFinite(h) || !Number.isFinite(slot)) continue;
       const id = `${h}|${slot}|${km}`;
       this.sched.received++;
-      const sitter = this.list.find((p) => p.st?.visit && this.cid(p.st.visit) === id);
+      const sitter = this.list.find((p) => p.st && this.cid(p.st.visit) === id);
       if (sitter && away(sitter.x, sitter.z)) continue;
       this.cancelled.set(id, Number.isFinite(this.nowW) ? Math.floor(this.nowW / WIN) : km);
       for (const p of this.list) {
         const st = p.st,
           v = st?.visit;
-        if (!st || !v || this.cid(v) !== id) continue;
+        if (!v || this.cid(v) !== id) continue;
         if (st.phase === 0) {
           this.done(v);
           if (c) this.giveUp(p, c, false);
@@ -890,7 +873,7 @@ export class Sitters {
   }
 
   private seatedPose(p: Ped, st: SitState, o: Pose, c: Ctx, lod: number): void {
-    const t = st.visit && Number.isFinite(this.nowW) ? this.nowW - st.visit.start : c.time,
+    const t = Number.isFinite(this.nowW) ? this.nowW - st.visit.start : c.time,
       s = p.seed;
     benchPose(o, t, s, st.h, p.look.scale);
     benchLegs(o, st.h, p.look.scale, 0.5 + 0.5 * hold(t, s, 9, 1), 0.5 + 0.5 * hold(t, s, 11, 2));
@@ -1090,7 +1073,7 @@ export class Sitters {
     for (const p of [...this.list])
       if (p.st) {
         const st = p.st;
-        if (st.visit) this.done(st.visit);
+        this.done(st.visit);
         this.release(p);
         if (st.phase >= 1) {
           p.x = st.ax;
@@ -1113,7 +1096,7 @@ export class Sitters {
     z: number;
     role: string | null;
     fight: string | null;
-    id: string | null;
+    id: string;
     seed: number;
     vseed: number;
     start: number;
@@ -1135,13 +1118,13 @@ export class Sitters {
         z: p.z,
         role: p.role,
         fight: p.fight?.mode ?? null,
-        id: v ? visitId(v.seat, v.slot, v.k) : null,
+        id: visitId(v.seat, v.slot, v.k),
         seed: p.seed,
-        vseed: v?.seed ?? -1,
-        start: v?.start ?? NaN,
-        end: v?.end ?? NaN,
-        mate: v?.mate ?? -1,
-        sinceStart: v ? this.nowW - v.start : NaN,
+        vseed: v.seed,
+        start: v.start,
+        end: v.end,
+        mate: v.mate,
+        sinceStart: this.nowW - v.start,
       };
     });
   }

@@ -14,6 +14,7 @@ import type { ItemId } from "../sim/itemTypes";
 import { QUEST_BY_ID } from "../quests/defs";
 import type { Group } from "../quests/coop";
 import type { VehicleKind } from "../sim/driveTypes";
+import { currentVehicle } from "../sim/vehicle";
 import { sampleFrom, type RemotePlayer } from "../net/remotes";
 import { yawToWire } from "../net/protocol";
 
@@ -49,6 +50,11 @@ const CARRIERS: readonly [Outfit, string, number, (p: Pose) => void][] = [
 ];
 const CARRIER_GAP = 1.15;
 const CARRIER_TURN = 1.2;
+
+async function until(ok: () => boolean, ms: number): Promise<boolean> {
+  for (const t0 = performance.now(); !ok(); await new Promise((r) => setTimeout(r, 50))) if (performance.now() - t0 > ms) return false;
+  return true;
+}
 
 function ahead(ctx: AppContext, dist: number, side = 0): { x: number; z: number; yaw: number } {
   const p = ctx.state().player;
@@ -227,9 +233,23 @@ export default defineFeature("setups", {
         if (on !== skiing && (s.player.mode === "walk" || skiing)) ctx.push({ type: "toggleSkis" });
         return s.player.mode === "walk" || skiing || `cannot change skis while ${s.player.mode}`;
       },
-      vehicle(kind: VehicleKind = "car", dist = 0): Result {
+      async vehicle(kind: VehicleKind = "car", dist = 0): Promise<Result> {
+        const s = ctx.state();
         const p = ahead(ctx, dist);
+        const before = currentVehicle(s);
+        if (before) {
+          before.speed = before.vx = before.vz = 0;
+          ctx.push({ type: "drive", cmd: { a: "exit" } });
+          if (!(await until(() => s.player.mode === "walk", 5000))) throw new Error(`could not get out of the ${before.kind}`);
+          s.drive!.vehicles.splice(s.drive!.vehicles.indexOf(before), 1);
+        }
+        const mode = s.player.mode;
         ctx.push({ type: "drive", cmd: { a: "enterNpc", kind, x: p.x, z: p.z, yaw: p.yaw, color: "#b02a2a" } });
+        const seated = () => {
+          const v = currentVehicle(s);
+          return s.player.mode === "drive" && v?.kind === kind && v !== before;
+        };
+        if (!(await until(seated, 5000))) throw new Error(`could not get into the ${kind} ${dist} m ahead (player mode: ${mode})`);
         return true;
       },
       traffic(x: number | null, z = 0, yaw = 0): Result {
@@ -239,10 +259,6 @@ export default defineFeature("setups", {
       async interior(venueId: string, pointKind = ""): Promise<Result> {
         const door = ctx.simWorld.features.venues.find((v) => v.id === venueId)?.door ?? null;
         if (!door) return `unknown venue ${venueId}`;
-        const until = async (ok: () => boolean, ms: number) => {
-          for (const t0 = performance.now(); !ok(); await new Promise((r) => setTimeout(r, 50))) if (performance.now() - t0 > ms) return false;
-          return true;
-        };
         const inside = ctx.state().interior?.id;
         if (inside && inside !== venueId) return `already inside ${inside}; leave first`;
         if (!inside) {

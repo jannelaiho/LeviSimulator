@@ -326,9 +326,9 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 | `await L.setup.interior("v12", "bar")` | Walks through a venue's door and stands on its first interaction point of that kind (bar, bed, stage, …), so E starts the action; without the kind it just goes inside. Venue ids are in `L.world.features.venues` |
 | `L.setup.ski()` | Gives skis and puts them on (`ski(false)` takes them off); only from walking |
 | `L.setup.traffic(x, z, yaw)` | A standing traffic car at that spot, pitched to the road, with its lamps and headlight pool when dark; `traffic(null)` takes it away. Nothing collides with it |
-| `L.setup.vehicle("car", 0)` | Climb into a car, van, taxi, pickup, snowmobile, kicksled or snowcat that far ahead |
+| `L.setup.vehicle("car", 0)` | Climb into a car, van, taxi, pickup, police van, snowmobile, kicksled or snowcat that far ahead (up to 5 m). The vehicle you already sit in is taken away for it. Throws with the reason when you do not get in |
 
-Example: `--do "L.setup.remote(4); L.setup.vehicle('car')"`. A frame of a short effect: `--do "L.setup.ski()" --do wait:2000 --do "<js that starts the effect>" --freeze --settle 0 --shot fx`.
+Example: `--do "L.setup.remote(4)" --do "L.setup.vehicle('car')"`. A frame of a short effect: `--do "L.setup.ski()" --do wait:2000 --do "<js that starts the effect>" --freeze --settle 0 --shot fx`.
 
 ## Reading it
 

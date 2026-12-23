@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pageFault } from "./helpers/builtPage.mjs";
 
 const dist = mkdtempSync(path.join(tmpdir(), "built-page-"));
 const page = (body) => writeFileSync(path.join(dist, "index.html"), body);
@@ -23,6 +24,7 @@ try {
   writeFileSync(path.join(dist, "assets/b.js"), "start()");
   writeFileSync(path.join(dist, "assets/later.js"), '"Unreleased build"');
   refused("only a script that comes later names the release");
+  assert.equal(pageFault(dist, { preview: true }), "", "a branch preview names no release");
   for (const text of ["Unreleased build", "Version v1.0.99"]) {
     writeFileSync(path.join(dist, "assets/b.js"), `say("${text}")`);
     assert.equal(look().status, 0, text);
@@ -31,6 +33,7 @@ try {
   refused("a script that was not built");
   page("<p>no script</p>");
   refused("a page without scripts");
+  assert.notEqual(pageFault(dist, { preview: true }), "", "a preview without scripts");
 } finally {
   rmSync(dist, { recursive: true, force: true });
 }

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { canWeigh, explain, heavier, limitFor, loose, over, table, unwatched } from "./helpers/weights.mjs";
+import { canWeigh, explain, heavier, limitFor, loose, measured, over, table, unwatched, whyBroken } from "./helpers/weights.mjs";
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -66,6 +66,10 @@ const limitText = `${JSON.stringify(limits, null, 2)}\n`;
 const told = explain("phone, slope: draws", { limits, counts: { ...same, "phone, slope: draws": 300 }, main: same, text: limitText, file });
 ok(/^phone, slope: 300 draw calls a frame, the limit is 260, on main 260\n/.test(told), "the message says what grew, how much and from what");
 ok(told.includes(`line 2 of ${file} becomes  "phone, slope: draws": 318,`), "and gives the one line that would allow it");
+ok(
+  measured("phone, slope: draws", { limits, counts: grown, main: grown }) === "phone, slope: 261 draw calls a frame, the limit is 260, on main 261",
+  "a count that main is over as well fits on one line of the summary",
+);
 ok(table(limits, same).split("\n").length === 4 && /slope: draws +260 +260 +100%/.test(table(limits, same)), "every count is listed with its limit");
 
 ok(
@@ -80,6 +84,13 @@ ok(
   ].every(canWeigh),
   "code, place data, pictures, packages, the build and the limits are weighed",
 );
+ok(
+  whyBroken({ errors: ["no texture", "no texture", "lost\n  context"], late: "phone: not done after 240 s" }) ===
+    "phone: not done after 240 s; the game threw errors, so it cannot be weighed: no texture; lost context",
+  "a count that ran out of time tells the errors of the page seen before it",
+);
+ok(whyBroken({ errors: [], late: "phone: not done after 240 s" }) === "phone: not done after 240 s", "and only the time when there were none");
+ok(whyBroken({ errors: [], late: false }) === "", "a count that broke for another reason keeps its own message");
 const imported = (path) => [...readFileSync(new URL(path, import.meta.url), "utf8").matchAll(/from "(\.\.?\/[^"]*helpers\/[^"]+)"/g)].map((m) => m[1]);
 ok(
   ["packed", "weights", "gpuHeld", "seededTrip", "shaderWatch", "venueStop"].every((name) =>
@@ -88,6 +99,10 @@ ok(
     ),
   ),
   "and so are the scripts that do the counting",
+);
+ok(
+  imported("./e2e/lib.mjs").includes("./helpers/holdDraws.mjs") && canWeigh("game/tests/e2e/helpers/holdDraws.mjs"),
+  "and the one that decides which frames are drawn, which they get through lib.mjs",
 );
 ok(
   !["game/worker/room.ts", "game/public/privacy.html", "game/src/art/README.md", "game/tests/bus-unit.mjs", "tools/pr.sh", "places/test/place.json"].some(

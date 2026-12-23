@@ -26,7 +26,7 @@ exit "${E2E_RC:-0}"
 EOF
 printf '#!/bin/sh\necho "${SELECTION:-smoke}"\n' >"$repo/game/tests/e2e/affected.sh"
 printf 'console.log("art " + process.argv.slice(2).join(" "));\nprocess.exit(Number(process.env.ART_RC ?? 0));\n' >"$repo/game/tests/e2e/art-shaders.mjs"
-printf 'console.log("weight " + process.argv.slice(2).join(" "));\nprocess.exit(Number(process.env.WEIGHT_RC ?? 0));\n' >"$repo/game/tests/e2e/weight.mjs"
+printf 'const [since, base, , file] = process.argv.slice(2);\nconsole.log("weight", since, base);\nif (process.env.NOT_MINE) process.getBuiltinModule("node:fs").writeFileSync(file, process.env.NOT_MINE);\nprocess.exit(Number(process.env.WEIGHT_RC ?? 0));\n' >"$repo/game/tests/e2e/weight.mjs"
 printf 'one\n' >"$repo/game/a.ts"
 chmod +x "$repo/tools/"*.sh "$repo/game/tests/e2e/affected.sh"
 git -C "$repo" add . && git -C "$repo" commit -q -m initial
@@ -101,6 +101,10 @@ WEIGHT_RC=1 run 1 'test:pr: weight of the game FAILED'
 unposted
 no_browser_tests
 grep -Fxq 'weight --since origin/main' "$tmp/out"
+over='OVER A WEIGHT LIMIT (not held against this change; see docs/agent-testing.md): '
+! grep -Fq "$over" "$tmp/out" || { echo 'FAIL a run within the limits says OVER A WEIGHT LIMIT' >&2; exit 1; }
+NOT_MINE=$'phone: 208 MB\nbar: 30 draws\n' run 0 "${over}phone: 208 MB | bar: 30 draws" --no-record --log "$tmp/full.log"
+NOT_MINE=$'phone: 208 MB\n' WEIGHT_RC=1 run 1 "${over}phone: 208 MB"
 E2E_RC=1 run 1 'test:pr: E2E tests FAILED'
 unposted
 grep -Fq 'E2E (smoke): FAILED: tests: 1 passed, 1 failed' "$tmp/out"

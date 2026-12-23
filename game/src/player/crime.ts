@@ -799,17 +799,25 @@ export class CrimeGlue implements StrikeHooks {
     if (!g || g.w === STANDS) return;
     const reached = cueBend("putdown", g.w, { x: g.x, y: this.o.world.heightAt(g.x, g.z), z: g.z }, "weapon");
     if (!reached) return;
+    this.layDown();
     this.putting = { id: g.id, w: g.w, reached };
     this.syncT = 0;
   }
 
+  private layDown(): void {
+    const o = this.putting && this.groundObjs.get(this.putting.id);
+    if (o) o.visible = true;
+    this.putting = null;
+  }
+
+  /** On its way to the ground: still in the hand, for friends too. */
+  stillInHand(id: number): boolean {
+    return this.putting?.id === id;
+  }
+
   private stepHands(s: SimState): void {
     this.startPutting(s);
-    if (this.putting?.reached()) {
-      const o = this.groundObjs.get(this.putting.id);
-      if (o) o.visible = true;
-      this.putting = null;
-    }
+    if (this.putting?.reached()) this.layDown();
     if (this.lifting.step()) {
       this.groundKey = null;
       this.syncT = 0;

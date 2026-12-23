@@ -9,8 +9,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const [release, where] = process.argv.slice(2);
-if (!release || !/^[\w.-]+:\d+:\d+(<[\w.-]+:\d+:\d+)*$/.test(where ?? "")) {
+const [release = "", ...rest] = process.argv.slice(2);
+const where = rest
+  .join(" ")
+  .trim()
+  .split(/[\s<]+/)
+  .join("<");
+if (!/^\w[\w.-]*$/.test(release) || !/^[\w.-]+:\d+:\d+(<[\w.-]+:\d+:\d+)*$/.test(where)) {
   console.error("Usage: node tools/where.mjs RELEASE 'FILE.js:LINE:COLUMN<FILE.js:LINE:COLUMN'");
   process.exit(2);
 }
@@ -19,8 +24,14 @@ const git = (...a) =>
   execFileSync("git", ["-C", repo, ...a], { stdio: ["ignore", "pipe", "pipe"] })
     .toString()
     .trim();
-const commit = release.replace(/^(preview|branch)-/, "");
-if (/^v\d/.test(release)) git("fetch", "-q", "origin", "tag", release, "--no-tags");
+const name = release.replace(/^(preview|branch)-/, "");
+if (/^v\d/.test(release)) spawnSync("git", ["-C", repo, "fetch", "-q", "origin", "tag", release, "--no-tags"], { stdio: "ignore" });
+const found = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "--quiet", `${name}^{commit}`]);
+if (found.status !== 0) {
+  console.error(`where: no release or commit "${name}" in this checkout; fetch it first (git fetch origin)`);
+  process.exit(1);
+}
+const commit = found.stdout.toString().trim();
 const dir = mkdtempSync(join(tmpdir(), "levi-where-"));
 const tree = join(dir, "release");
 let missing = 0;
@@ -33,7 +44,7 @@ try {
     return spawnSync("cp", [how, from, to], { stdio: "ignore" }).status === 0;
   });
   if (!copied) throw new Error("could not copy node_modules");
-  const version = commit === release && !/^v\d/.test(release) ? "" : release.replace(/^(preview|branch)-/, "$1 ");
+  const version = name === release && !/^v\d/.test(release) ? "" : release.replace(/^(preview|branch)-/, "$1 ");
   execFileSync("node", ["node_modules/vite/bin/vite.js", "build", "--sourcemap", "hidden", "--logLevel", "error"], {
     cwd: join(tree, "game"),
     env: { ...process.env, VITE_RELEASE_VERSION: version },
@@ -53,7 +64,8 @@ try {
     console.log(path ? `${path.slice(tree.length + 1)}:${o.lineNumber}  ${text.slice(0, 160)}` : `${at}  no source for this place`);
   }
 } finally {
-  git("worktree", "remove", "--force", tree);
+  spawnSync("git", ["-C", repo, "worktree", "remove", "--force", tree], { stdio: "ignore" });
   rmSync(dir, { recursive: true, force: true });
+  spawnSync("git", ["-C", repo, "worktree", "prune"], { stdio: "ignore" });
 }
 process.exit(missing ? 1 : 0);

@@ -101,6 +101,13 @@ function page({ host = "game.example", search = "", optOut = null, resources = [
 }
 {
   const p = page();
+  p.fail({ target: { tagName: "SCRIPT", src: "https://wallet.example/inject.js" } });
+  p.window.faultsWatched = true;
+  p.fail({ target: { tagName: "SCRIPT", src: "https://game.example/assets/index-Xy12Cd34.js" } });
+  ok(p.sent.length === 0 && !p.nodes.p, "nor is a script that an extension put in the page, or one refused in the middle of a game");
+}
+{
+  const p = page();
   p.broke({ message: "x", filename: "chrome-extension://abc/x.js", lineno: 1, colno: 9 });
   p.window.faultsWatched = true;
   p.broke({ message: "x", filename: "https://game.example/assets/sim-Ab12Cd34.js", lineno: 1, colno: 9 });
@@ -113,7 +120,7 @@ for (const [why, o] of [
   ["when asked in the address not to", { search: "?nostats=1" }],
 ]) {
   const p = page(o);
-  p.fail({ target: { tagName: "SCRIPT", src: "https://game.example/assets/index-Xy12Cd34.js" } });
+  p.fail({ target: { tagName: "SCRIPT", src: `https://${o.host ?? "game.example"}/assets/index-Xy12Cd34.js` } });
   ok(p.sent.length === 0 && p.nodes.button.hidden === false, `nothing is sent ${why}, but the player is still told`);
 }
 

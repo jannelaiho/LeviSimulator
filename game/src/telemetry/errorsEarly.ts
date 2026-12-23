@@ -13,6 +13,8 @@ export function markWorldLoaded(): void {
   } catch {}
 }
 
+const FOREIGN = /-extension:\/\//;
+
 const named = (e: Error): string => (e.name && e.name !== "Error" ? `${e.name}: ${e.message}` : e.message);
 
 declare global {
@@ -40,13 +42,16 @@ function start(): void {
     } catch {}
   };
   reportTo(send);
+  const told = new WeakSet<Error>();
   // what the game catches and carries on from goes to the console with its error, so that is where to hear of it
   for (const level of ["error", "warn"] as const) {
     const write = console[level];
     console[level] = (...said: unknown[]): void => {
       write.apply(console, said);
       const err = said.find((x) => x instanceof Error);
-      if (err) send("caught", `${typeof said[0] === "string" ? said[0] : ""} ${named(err)}`, err.stack);
+      if (!err || told.has(err) || FOREIGN.test(err.stack ?? "")) return;
+      told.add(err);
+      send("caught", `${typeof said[0] === "string" ? said[0] : ""} ${named(err)}`, err.stack);
     };
   }
   window.addEventListener("error", (e) => {
@@ -56,7 +61,7 @@ function start(): void {
   window.addEventListener("unhandledrejection", (e) => {
     const why = e.reason as { message?: unknown; stack?: unknown } | string | undefined;
     const stack = typeof why === "object" ? why?.stack : "";
-    if (typeof stack === "string" && /-extension:\/\//.test(stack)) return;
+    if (typeof stack === "string" && FOREIGN.test(stack)) return;
     send("reject", why instanceof Error ? named(why) : typeof why === "string" ? why : (why?.message ?? "rejected"), stack);
   });
   window.addEventListener("webglcontextlost", () => send("gl", "webgl context lost"), true);

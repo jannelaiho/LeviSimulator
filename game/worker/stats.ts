@@ -237,6 +237,7 @@ export async function statsGet(storage: DurableObjectStorage): Promise<Response>
     uniq: await uniqGet(storage, now),
     errors: errs.top,
     releaseErrors: errs.releases,
+    faultsToday: errs.hardToday,
     feedback: await fbList(storage),
   });
 }

@@ -14,7 +14,7 @@ export default defineFeature("faults", {
     const watch = new FaultWatch(report);
     const timer = window.setInterval(() => {
       if (!document.hidden) watch.shaders(ctx.renderer.getContext() as WebGL2RenderingContext, ctx.renderer.info.programs ?? []);
-      watch.room(!document.hidden && ctx.playing() && net.id.online && navigator.onLine, net.client.status, performance.now());
+      watch.room(!document.hidden && ctx.playing() && net.id.online && !net.client.outdated && navigator.onLine, net.client.status, performance.now());
     }, CHECK_MS);
     ctx.onDispose(() => clearInterval(timer));
   },

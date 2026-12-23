@@ -48,7 +48,7 @@
         navigator.sendBeacon("/api/ev", new Blob([JSON.stringify({ x: [{ k: "start", m, b, p }] })], { type: "text/plain" }));
       };
       const beforeStart = (e) => {
-        if (e.target.tagName === "SCRIPT") {
+        if (e.target.tagName === "SCRIPT" && e.target.src.startsWith(`${location.origin}/`) && !window.faultsWatched) {
           firstLoadFailed();
           const missing = performance.getEntriesByType("resource").find((r) => r.responseStatus >= 400);
           const file = (missing?.name ?? e.target.src).split("/").pop();

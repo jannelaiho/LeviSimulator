@@ -200,6 +200,8 @@ export interface ErrTotals {
 export interface ErrSummary {
   top: (ErrRow & { h: string; today: number; first: string })[];
   releases: Record<string, ErrTotals>;
+  /** faults of the last day, over every row, not only the ones in `top` */
+  hardToday: number;
 }
 
 /** `days` run from the oldest to the newest; those before `since` only tell when a fault was first seen. */
@@ -207,6 +209,7 @@ export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, s
   const all = new Map<string, ErrRow & { h: string; today: number; first: string }>();
   const first = new Map<string, string>();
   const releases: Record<string, ErrTotals> = {};
+  let hardToday = 0;
   for (const [day, rows] of days) {
     for (const [h, r] of Object.entries(rows)) {
       if (!first.has(h)) first.set(h, day);
@@ -218,7 +221,10 @@ export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, s
         a.p = r.p;
         a.pb = r.pb;
       }
-      if (day === today) a.today += r.n;
+      if (day === today) {
+        a.today += r.n;
+        if (r.k !== "caught") hardToday += r.n;
+      }
       for (const [x, v] of Object.entries(r.b)) {
         bumpRelease(a.b, x, v, ERR_RELEASES);
         releases[x] ??= { hard: 0, caught: 0 };
@@ -228,5 +234,5 @@ export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, s
       all.set(h, a);
     }
   }
-  return { top: [...all.values()].sort((x, y) => Number(x.k === "caught") - Number(y.k === "caught") || y.n - x.n).slice(0, top), releases };
+  return { top: [...all.values()].sort((x, y) => Number(x.k === "caught") - Number(y.k === "caught") || y.n - x.n).slice(0, top), releases, hardToday };
 }

@@ -255,7 +255,7 @@ function render(j) {
     ["Unique players, 7 days", u ? "~" + fmt(u.d7) : "–"],
     ["Unique players, all time" + (u ? " (since " + u.since + ")" : ""), u ? "~" + fmt(u.all) : "–"],
     ["Online now", fmt(j.online || 0)],
-    ["Faults today", fmt((j.errors || []).reduce(function (a, e) { return a + (e.k === "caught" ? 0 : e.today || 0); }, 0))],
+    ["Faults today", fmt(j.faultsToday || 0)],
     ["Peak today", fmt(today.pk || 0)],
     ["Sessions today", fmt(sess(today))],
     ["Avg session today", fin ? dur(today.sec / fin) : "–"],

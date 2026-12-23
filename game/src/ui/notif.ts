@@ -55,13 +55,14 @@ const CSS = `
 .nt-ban .tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nt-ban .tx small{font:600 11px/1 var(--f-display);color:var(--muted);margin-top:3px}
 .nt-ban kbd{font:700 11px/1 var(--f-body);padding:1px 4px;border:1.5px solid currentColor;border-radius:3px}
-html.touch .nt-ban{position:fixed;top:8px;left:50%;margin:0;transform:translate(-50%,-12px);z-index:71}
+html.touch .nt-ban{position:fixed;top:max(8px,calc(var(--clock-b,0px) + 6px));left:50%;margin:0;transform:translate(-50%,-12px);z-index:71}
 html.touch .nt-ban.show{transform:translate(-50%,0)}
-.nt-ban.nt-alert{position:fixed;top:14px;left:50%;margin:0;width:min(420px,calc(100vw - 24px));max-width:none;min-height:0;padding:10px 14px 10px 12px;gap:12px;border-left-width:5px;
+.nt-ban.nt-alert{position:fixed;top:max(14px,calc(var(--clock-b,0px) + 6px));left:50%;margin:0;width:min(420px,calc(100vw - 24px));max-width:none;min-height:0;padding:10px 14px 10px 12px;gap:12px;border-left-width:5px;
   transform:translate(-50%,-14px);z-index:71}
 .nt-ban.nt-alert.show{transform:translate(-50%,0)}
 /* the smallest phones: between the map and the Menu button, and beside a running clock (.clock-plate in style.css) */
 @media (max-width:620px){
+html.phone .nt-ban{top:8px}
 html.phone .nt-ban.nt-alert{left:calc(50% + 6px);width:calc(100vw - 220px)}
 html.phone:has(.clock-plate.on:not(.off)) .nt-ban.nt-alert{left:calc(50% - 47px);width:calc(100vw - 326px)}
 }
@@ -229,9 +230,11 @@ export class Notifier {
     this.o.open(s.it.app, s.it.item);
   }
 
-  /** Messages on a touch screen sit below the banner, which grows when a clock starts beside it. */
-  private tellBottom(): void {
-    this.o.hudRoot.style.setProperty("--ban-b", `${this.ban.offsetTop + this.ban.offsetHeight}px`);
+  /** The banner goes below a running clock and, on a touch screen, messages below the banner. */
+  private stack(): void {
+    const clock = document.querySelector(".clock-plate.on:not(.off)");
+    this.ban.style.setProperty("--clock-b", `${clock?.getBoundingClientRect().bottom ?? 0}px`);
+    if (document.documentElement.classList.contains("touch")) this.o.hudRoot.style.setProperty("--ban-b", `${this.ban.offsetTop + this.ban.offsetHeight}px`);
   }
 
   private hide(): void {
@@ -276,7 +279,7 @@ export class Notifier {
     }
     if ((this.t += dt) < 0.25) return;
     this.t = 0;
-    if (this.shown && document.documentElement.classList.contains("touch")) this.tellBottom();
+    if (this.shown) this.stack();
     if (this.listed.size && !document.querySelector(".nt-list")) {
       for (let i = this.items.length - 1; i >= 0; i--) {
         if (!this.listed.has(this.items[i].id)) continue;
@@ -339,7 +342,7 @@ export class Notifier {
     // on touch it sits over the touch controls' top row (the menu button): any tap on it must open it
     const tl = this.o.hudRoot.querySelector(".hud-tl");
     (touch || alert ? document.body : (tl ?? this.o.hudRoot)).append(this.ban);
-    if (touch) this.tellBottom();
+    this.stack();
     requestAnimationFrame(() => this.ban.classList.add("show"));
     this.shown = { it, until: now + (alert ? ALERT_MS : BANNER_MS) };
     this.log.push(alert ? `${alert.title}: ${it.text}` : it.text);

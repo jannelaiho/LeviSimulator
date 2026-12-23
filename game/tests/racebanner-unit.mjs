@@ -42,7 +42,7 @@ const run = (...at) => {
     covered: () => false,
   });
   const shown = [];
-  n.badges = () => {};
+  n.badges = n.stack = () => {};
   n.show = (it) => {
     shown.push(it.key);
     n.shown = { it, until: clock + 7000 };
@@ -156,13 +156,14 @@ const run = (...at) => {
 
 {
   const styles = new Map();
+  const banStyles = new Map();
   const root = { ...document.createElement("div"), querySelector: () => null };
   root.style = { setProperty: (k, v) => styles.set(k, v), removeProperty: (k) => styles.delete(k) };
   const showOn = (touch) => {
     document.documentElement = { classList: { contains: (c) => touch && c === "touch" } };
     document.body.append = root.append;
     const n = new Notifier({ hudRoot: root, open() {}, phoneOpen: () => false, covered: () => false });
-    Object.assign(n.ban, { offsetTop: 8, offsetHeight: 94, querySelector: () => ({}) });
+    Object.assign(n.ban, { offsetTop: 8, offsetHeight: 94, querySelector: () => ({}), style: { setProperty: (k, v) => banStyles.set(k, v) } });
     n.show({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } }, 0);
     return n;
   };
@@ -178,6 +179,13 @@ const run = (...at) => {
   n.ban.offsetHeight = 131;
   n.update(1, null, false);
   ok(styles.get("--ban-b") === "139px", "and told again when it grows beside a clock");
+  ok(banStyles.get("--clock-b") === "0px", "with no clock the banner keeps its place");
+  document.querySelector = (q) => (q.startsWith(".clock-plate") ? { getBoundingClientRect: () => ({ bottom: 64 }) } : null);
+  n.update(1, null, false);
+  ok(banStyles.get("--clock-b") === "64px", "a clock that starts while a banner is up moves it below");
+  document.querySelector = () => null;
+  n.update(1, null, false);
+  ok(banStyles.get("--clock-b") === "0px", "and the banner goes back up when the clock stops");
   n.hide();
   ok(styles.has("--ban-b"), "they stay below it while it fades");
   later.pop()();

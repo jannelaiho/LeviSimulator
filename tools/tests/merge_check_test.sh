@@ -92,6 +92,18 @@ change first "$cent" "echo '// remark' >>game/src/a.ts"
 change second "$first" "printf 'export const c = 3;\n' >game/src/c.ts"
 check 0 '2 unit and 0 tools tests' "$second" "$branch"
 check 0 '1 unit and 0 tools tests' "$second" "$branch" --since "$first"
+check 0 '1 unit and 0 tools tests' "$second" "$branch" --since "$first" --near
+refute 'left to Check main'
+change split "$base" "printf 'import { c } from \"./c.ts\";\nexport const e = c;\n' >game/src/e.ts; printf 'import { e } from \"../src/e.ts\";\nimport { twice } from \"../src/b.ts\";\nif (e + twice > 9) process.exit(1);\n' >game/tests/eb-unit.mjs"
+change ahead "$split" "printf 'export const c = 3;\n' >game/src/c.ts"
+change behind "$split" "printf 'import { speed } from \"./a.ts\";\nexport const twice = speed + speed;\n' >game/src/b.ts"
+check 0 'types, lint, 1 unit and 0 tools tests' "$ahead" "$behind" --since "$split"
+check 0 '0 unit and 0 tools tests; 1 that main and the branch reach only by separate ways' "$ahead" "$behind" --since "$split" --near
+check 3 'game/tests/b-unit.mjs' "$faster" "$triple" --since "$base" --near
+check 3 'game/src/d.ts: error TS' "$removes" "$uses" --since "$base" --near
+for wrong in --near "--since $base --far" "--since $base --near more"; do
+  check 2 'Usage:' "$faster" "$triple" $wrong
+done
 
 change tighter "$base" "echo limit=1 >tools/limit.sh"
 change grow "$base" "echo used=2 >tools/used.sh"
@@ -186,6 +198,54 @@ for (const [ours, theirs, want] of cases) {
     process.exitCode = 1;
   }
 }
+
+const hub = {
+  "game/src/hub.ts": 'import "./left.ts"; import "./right.ts";',
+  "game/src/left.ts": 'import "./leaf.ts";',
+  "game/src/right.ts": "",
+  "game/src/leaf.ts": "",
+  "game/src/body.bin": "",
+  "game/src/hub.css": "",
+  "places/levi/extra.ts": "",
+  "places/levi/data.json": "",
+  "game/public/world/map.json": "",
+  "game/package.json": "",
+  "game/tests/hub-unit.mjs": 'import "../src/hub.ts"; read("hub.css", "extra.ts"); read("../../places/levi/extra.ts");',
+  "game/tests/both-unit.mjs": 'import "../src/left.ts"; import "../src/right.ts";',
+  "game/tests/helped-unit.mjs": 'import "./helpers/setup.mjs"; import "../src/hub.ts";',
+  "game/tests/helpers/setup.mjs": "",
+  "game/tests/folder-unit.mjs": "fs.readdirSync(dir)",
+  "tools/a.sh": "",
+  "tools/b.sh": "",
+  "tools/both.sh": 'sh "$here/a.sh"\nsh "$here/b.sh"',
+  "tools/tests/both_test.sh": '"$root/tools/both.sh"',
+};
+const nearCases = [
+  ["game/src/left.ts", "game/src/right.ts", "both folder"],
+  ["game/src/leaf.ts", "game/src/right.ts", "folder"],
+  ["game/src/right.ts", "game/src/right.ts", "both folder helped hub"],
+  ["game/src/left.ts", "game/src/leaf.ts", "both folder helped hub"],
+  ["game/src/hub.ts", "game/src/right.ts", "folder helped hub"],
+  ["game/tests/hub-unit.mjs", "game/src/leaf.ts", "folder hub"],
+  ["game/tests/helpers/setup.mjs", "game/src/leaf.ts", "folder helped"],
+  ["tools/a.sh", "tools/b.sh", "both"],
+  ["game/src/leaf.ts", "game/src/right.ts game/package.json", "both folder helped hub"],
+  ["game/src/leaf.ts", "game/src/right.ts game/public/world/map.json", "both folder helped hub"],
+  ["game/src/leaf.ts", "game/src/right.ts game/src/body.bin", "both folder helped hub"],
+  ["game/src/leaf.ts", "game/src/right.ts places/levi/data.json", "both folder helped hub"],
+  ["game/src/leaf.ts", "game/src/right.ts game/tests/unit.mjs", "both folder helped hub"],
+  ["game/src/leaf.ts", "game/src/right.ts places/levi/extra.ts", "folder"],
+  ["game/src/leaf.ts", "game/src/right.ts game/src/hub.css", "folder"],
+];
+for (const [ours, theirs, want] of nearCases)
+  for (const [one, other] of [[ours, theirs], [theirs, ours]]) {
+    const tests = testsForBoth(Object.keys(hub), (f) => hub[f], one.split(" "), other.split(" "), true);
+    const got = tests.map((t) => t.split("/").pop().replace(/[-_](unit|test)\..*/, "")).sort().join(" ");
+    if (got !== want) {
+      console.error(`FAIL near: ${one} and ${other} select "${got}", not "${want}"`);
+      process.exitCode = 1;
+    }
+  }
 EOF
 node "$tmp/select.mjs" "$root/tools/merge-check.mjs"
 

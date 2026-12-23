@@ -113,7 +113,7 @@ CHECK_RC=3 ship 1 'NOT MERGED: the branch does not work with the newest main' --
 CHECK_RC=2 ship 2 'could not be checked (see above); run the same command again: tools/ship-pr.sh 7' --confirm
 [ "$(paste -sd' ' "$CALLS")" = ready ]
 MOVES="git -C $hub update-ref refs/heads/main $second_main" ship 0 'MERGED' --confirm
-[ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main" ]
+[ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main --near" ]
 git -C "$hub" update-ref refs/heads/main "$first_main"
 newer=$first_main
 for n in 1 2 3 4 5 6 7 8 9 10 11; do
@@ -122,15 +122,14 @@ for n in 1 2 3 4 5 6 7 8 9 10 11; do
 done
 MOVES="[ CHECK -gt 3 ] || git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 0 'MERGED' --confirm
 [ "$(wc -l <"$CHECKS")" -eq 4 ]
-tail -1 "$CHECKS" | grep -q "^$(git -C "$hub" rev-parse refs/next/3) "
+[ "$(tail -1 "$CHECKS")" = "$(git -C "$hub" rev-parse refs/next/3) $branch_head --since $(git -C "$hub" rev-parse refs/next/2) --near" ]
 git -C "$hub" update-ref refs/heads/main "$first_main"
 MOVES="git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 1 'NOT MERGED: main moved during each of 10 checks in a row' --confirm
 [ "$(paste -sd' ' "$CALLS")" = ready ]
-# Another run goes on from the last check that passed, for the same head only.
-last_checked=$(git -C "$hub" rev-parse refs/next/10)
+# Another run goes on from the last check that left nothing out, for the same head only.
 newer_main=$(git -C "$hub" rev-parse refs/heads/main)
 KEEP=1 ship 0 'MERGED' --confirm
-[ "$(paste -sd' ' "$CHECKS")" = "$newer_main $branch_head --since $last_checked" ]
+[ "$(paste -sd' ' "$CHECKS")" = "$newer_main $branch_head --since $first_main" ] || { cat "$CHECKS" >&2; echo 'FAIL a check with --near was kept as a whole one' >&2; exit 1; }
 KEEP=1 ship 0 'MERGED' --confirm
 [ ! -s "$CHECKS" ]
 CHECK_RC=3 ship 1 'NOT MERGED' --confirm
@@ -146,6 +145,24 @@ for kept in "$second_main $branch_head" "012345678901234567890123456789012345678
   KEEP=1 ship 0 'MERGED' --confirm
   [ "$(paste -sd' ' "$CHECKS")" = "$newer_main $branch_head" ] || { echo "FAIL the kept check \"$kept\" was used" >&2; exit 1; }
 done
+# With the kept check as the newest main, a commit that lands before the label is still checked with --near.
+printf '%s\n' "$first_main $branch_head" >.git/ship-pr-checked/7
+git -C "$hub" update-ref refs/heads/main "$first_main"
+MOVES_AFTER_LABEL=1 OUTCOME=refuse REFUSALS=1 REFUSAL='Not merged: because main kept moving' KEEP=1 ship 0 'MERGED' --confirm
+[ "$(paste -sd' ' "$CHECKS")" = "$second_main $branch_head --since $first_main --near" ]
+[ "$(cat .git/ship-pr-checked/7)" = "$first_main $branch_head" ]
+# More than 10 commits since the last whole check need another one, from where that one ended.
+for landed in 10:--near 11:; do
+  git -C "$hub" update-ref refs/heads/main "$first_main"
+  MOVES="[ CHECK = 1 ] && git -C $hub update-ref refs/heads/main refs/next/${landed%:*}; true" ship 0 'MERGED' --confirm
+  last=$(git -C "$hub" rev-parse "refs/next/${landed%:*}")
+  flag=${landed#*:}
+  [ "$(tail -1 "$CHECKS")" = "$last $branch_head --since $first_main${flag:+ $flag}" ] || { cat "$CHECKS" >&2; echo "FAIL the check after ${landed%:*} commits" >&2; exit 1; }
+done
+[ "$(cat .git/ship-pr-checked/7)" = "$last $branch_head" ]
+git -C "$hub" update-ref refs/heads/main "$first_main"
+MOVES="case CHECK in 1) n=5 ;; 2) n=11 ;; *) exit 0 ;; esac; git -C $hub update-ref refs/heads/main refs/next/\$n" ship 0 'MERGED' --confirm
+[ "$(tail -1 "$CHECKS")" = "$last $branch_head --since $first_main" ] || { cat "$CHECKS" >&2; echo 'FAIL the whole check left out what --near had left out' >&2; exit 1; }
 git -C "$hub" update-ref refs/heads/main "$first_main"
 # Somebody's earlier label may have merged it during the last check, or may still do so.
 for case in 'MERGED_SINCE=true|0|MERGED pull request 7: the merge workflow did it meanwhile' \
@@ -185,7 +202,7 @@ same_files='Not merged: merge-pr: main changed the same files after the label wa
 OUTCOME=refuse REFUSALS=1 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'ready label label' ]
 MOVES_AFTER_LABEL=1 OUTCOME=refuse REFUSALS=1 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
-[ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main" ]
+[ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main --near" ]
 git -C "$hub" update-ref refs/heads/main "$first_main"
 rm -f "$CALLS.looks"
 SLOW=1 OUTCOME=refuse REFUSALS=2 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm

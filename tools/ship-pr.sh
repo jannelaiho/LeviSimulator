@@ -10,8 +10,8 @@ Usage:
 
 It refuses at the start a pull request whose description links no issue (`Closes #N` or `Related to #N`).
 It marks the pull request ready for review, checks that its merge with the newest main still type-checks and passes the tests that both sides touch
-(tools/merge-check.mjs: 10 to 90 seconds for most changes, about 3 minutes for one that many tests depend on; nothing when the branch holds the newest main; when main moves meanwhile, or in a later run for the same head, only what both the
-branch and main's new commits touch), waits for the T0 check on GitHub and stops when that did not pass (when GitHub
+(tools/merge-check.mjs: 10 to 90 seconds for most changes, about 3 minutes for one that many tests depend on; nothing when the branch holds the newest main; in a later run for the same head, only what both the
+branch and main's new commits touch; when main moves meanwhile, only what the new commits have close to the branch, about 20 seconds when they are unrelated), waits for the T0 check on GitHub and stops when that did not pass (when GitHub
 starts none within 3 minutes, or leaves it unfinished for 30, it goes on with the recorded local run), adds the `ready to merge` label once (taking an old one off first,
 since only a new label starts the workflow; when main changed one of the same files right after that, it checks and labels again, three times at most), waits for the workflow's answer and prints it with the pull
 request's newest test:pr record. It warns up front when a pull request that changes more than documents or comments has no
@@ -67,17 +67,21 @@ wait_for_t0() {
 }
 
 # merge_check runs before the wait for T0, which hides its time, and again after it, for what main gained meanwhile.
-# The last merge that passed is kept in the checkout, so a later run of this script checks only what main gained since.
+# After a check that passed, commits that land on main are checked with --near, so that steady merging does not repeat it all.
+# That holds for 10 commits; then, and in a later run (the checkout keeps full_main), everything since full_main is checked.
 checked_main=
 checked_head=
+full_main=
+near=
 recall_check() {
   checked_file=$(git rev-parse --git-common-dir)/ship-pr-checked/$pr
   [ -f "$checked_file" ] || return 0
   read -r checked_main checked_head <"$checked_file" || :
   printf '%s\n' "$checked_main" | grep -Eqx '[0-9a-f]{40}' || checked_main= checked_head=
+  full_main=$checked_main
 }
 remember_check() {
-  mkdir -p "${checked_file%/*}" && printf '%s %s\n' "$checked_main" "$checked_head" >"$checked_file.$$" && mv "$checked_file.$$" "$checked_file" ||
+  mkdir -p "${checked_file%/*}" && printf '%s %s\n' "$full_main" "$checked_head" >"$checked_file.$$" && mv "$checked_file.$$" "$checked_file" ||
     printf 'ship-pr: could not note the passed check in %s; another run starts from the beginning\n' "$checked_file" >&2
 }
 merge_check() {
@@ -87,18 +91,23 @@ merge_check() {
   branch_head=$(git rev-parse "refs/ship-pr/$$/head")
   git update-ref -d "refs/ship-pr/$$/main"
   git update-ref -d "refs/ship-pr/$$/head"
-  [ "$branch_head" = "$checked_head" ] && git merge-base --is-ancestor "$checked_main" "$newest_main" 2>/dev/null || checked_main=
-  [ "$newest_main" != "$checked_main" ] || return 0
+  [ "$branch_head" = "$checked_head" ] && git merge-base --is-ancestor "$checked_main" "$newest_main" 2>/dev/null || checked_main= near=
+  [ "$newest_main" != "$checked_main" ] || { near=--near; return 0; }
+  if [ -n "$near" ] && [ "$(git rev-list --count --first-parent "$full_main..$newest_main")" -gt 10 ]; then
+    near= checked_main=$full_main
+  fi
   check_status=0
   node "${MERGE_CHECK_SCRIPT:-$(dirname "$0")/merge-check.mjs}" "$newest_main" "$branch_head" \
-    ${checked_main:+--since "$checked_main"} || check_status=$?
+    ${checked_main:+--since "$checked_main"} $near || check_status=$?
   case "$check_status" in
-    0) checked_main=$newest_main checked_head=$branch_head; remember_check ;;
+    0) checked_main=$newest_main checked_head=$branch_head
+      [ -n "$near" ] || { full_main=$checked_main; remember_check; }
+      near=--near ;;
     3) not_merged "the branch does not work with the newest main (see above); merge main in (tools/open-pr.sh --confirm --merge-main, or by hand after a conflict), fix it, have the fix reviewed and run ship-pr again" 1 ;;
     *) not_merged "the merge with the newest main could not be checked (see above); run the same command again: $again" 2 ;;
   esac
 }
-# main may move during a check that takes a minute, so repeat it until a check found nothing new.
+# main may move during a check, so look again until there is nothing new.
 merge_check_until_current() {
   rounds=0
   while [ "$rounds" -lt 10 ]; do

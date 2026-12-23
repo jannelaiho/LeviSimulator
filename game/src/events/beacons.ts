@@ -3,6 +3,8 @@ import { artMaterial } from "../art/hooks";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 
 const POOL = 8;
+const BEAM_FROM = 12;
+const BEAM_FULL = 45;
 const COLORS = { event: new THREE.Color("#ffc23a"), ping: new THREE.Color("#3fd8ff"), hotspot: new THREE.Color("#ff5ad8"), quest: new THREE.Color("#7dff6a") };
 export type BeaconKind = keyof typeof COLORS;
 
@@ -101,7 +103,7 @@ export class Beacons {
     if (this.n >= POOL) return;
     const s = this.slots[this.n++];
     s.imat.depthFunc = THREE.AlwaysDepth;
-    const near = THREE.MathUtils.smoothstep(d, 25, 90);
+    const near = THREE.MathUtils.smoothstep(d, BEAM_FROM, BEAM_FULL);
     const H = 220;
     s.beam.visible = near > 0.01;
     s.beam.position.set(x, y, z);
@@ -143,7 +145,7 @@ export class Beacons {
       for (const k of keep.slice(0, MARK.maxBeams)) {
         const r = k.r;
         const s = this.slots[this.n++];
-        const near = THREE.MathUtils.smoothstep(r.d, 25, 90);
+        const near = THREE.MathUtils.smoothstep(r.d, BEAM_FROM, BEAM_FULL);
         const H = 220;
         s.beam.visible = near * k.beam > 0.01;
         s.beam.position.set(r.x, r.y, r.z);
@@ -152,7 +154,7 @@ export class Beacons {
         s.mat.uniforms.uA.value = near * k.beam * (r.strong ? 0.75 : 0.35);
         s.mat.uniforms.uT.value = this.time;
         s.icon.visible = k.icon > 0.01;
-        const sc = Math.max(1.2, r.d * 0.016) * (r.strong ? 1 : 0.8);
+        const sc = Math.max(1.3, r.d * 0.028) * (r.strong ? 1 : 0.8);
         s.icon.scale.set(sc, sc, 1);
         s.icon.position.set(r.x, r.y + 6 + r.d * 0.04, r.z);
         const tex = iconTex(r.icon);

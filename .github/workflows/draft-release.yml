@@ -11,13 +11,15 @@ permissions:
   issues: read
   pull-requests: read
 
+# The Release workflow publishes in the same queue, and must not lose its place to a newer draft update.
 concurrency:
   group: update-draft-release
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:

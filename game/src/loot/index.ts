@@ -462,11 +462,12 @@ export class LootGlue {
       const left = def.uses > 1 ? ` · ${it.n} left` : "";
       const group = it.id === "thermos" || it.id === "sausage" || it.id === "pulla" ? "food" : it.id === "sled" ? "skis" : undefined;
       if (it.id === "headlamp")
-        out.push({ icon: def.icon, label: L?.lamp ? "Headlamp off" : "Headlamp on", sub: "pocket", run: () => this.cmd({ a: "lamp" }) });
+        out.push({ icon: def.icon, label: L?.lamp ? "Headlamp off" : "Headlamp on", held: !!L?.lamp, sub: "pocket", run: () => this.cmd({ a: "lamp" }) });
       else if (it.id === "binoculars")
         out.push({
           icon: def.icon,
           label: this.binoc ? "Lower the binoculars" : "Binoculars",
+          held: this.binoc,
           sub: "zoom · walk to stop",
           disabled: busy || !!s.interior,
           run: () => (this.binoc = !this.binoc),

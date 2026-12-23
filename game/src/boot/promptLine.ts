@@ -3,8 +3,8 @@ import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
 import { TOUCH } from "../ui/device";
 import { onTouch } from "../ui/touchTexts";
-import { current as currentAction, focusE, focusEAction, isIdleOption, PRIORITY, promptFor } from "../player/actions";
-import { isAmbientE, isStandingE } from "../player/promptFade";
+import { current as currentAction, focusE, focusEAction, isIdleOption, isStanding, PRIORITY, promptFor } from "../player/actions";
+import { isAmbientE } from "../player/promptFade";
 import type { Game } from "./game";
 
 const FIGHT_HINT_S = 4,
@@ -58,7 +58,7 @@ export class PromptLine {
     this.all = parts.filter(Boolean).join(" · ");
     const eId = focusE()?.id ?? "E";
     const ambientE = isAmbientE(eId) || isIdleOption(focusEAction());
-    const standingE = isStandingE(eId, ePrompt) || ambientE;
+    const standingE = isStanding(focusEAction(), state) || ambientE;
     const covered = hints?.showActions(standingE, ePrompt, qPrompt);
     if (covered?.e) parts[0] = "";
     if (note !== null) return withNote(note, ambientE ? "" : parts[0]);
@@ -84,7 +84,7 @@ export class PromptLine {
       [
         { id: eId, html: parts[0], standing: standingE, ambient: ambientE },
         { id: "Q:" + (currentAction("Q", state)?.id ?? ""), html: parts[1], standing: true },
-        { id: "info", html: parts[2], standing: /^Riding with/.test(parts[2]) },
+        { id: "info", html: parts[2], standing: !!info?.standing },
         { id: "lift:ff", html: parts[3] ?? "", standing: true },
         { id: "fight", html: fightHint, standing: false },
       ],

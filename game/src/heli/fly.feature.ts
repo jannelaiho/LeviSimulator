@@ -324,6 +324,7 @@ function registerActions(k: Fly): void {
     ctx.onDispose(
       registerAction({
         id: `heliFly:${key}`,
+        standing: true,
         key,
         priority: PRIORITY.interior + 100,
         blocks: true,

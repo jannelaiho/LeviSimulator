@@ -552,6 +552,7 @@ export class ToursGlue {
     const gs = () => this.o.getState();
     registerAction({
       id: "tours:husky",
+      standing: true,
       priority: PRIORITY.seat,
       // both hands are on the handlebar: on the runners E does nothing else (no snowballs, no doors)
       blocks: true,

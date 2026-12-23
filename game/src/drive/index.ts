@@ -4,6 +4,7 @@ import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Look } from "../npc/rig";
+import type { ActionKind } from "../player/actions";
 import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
@@ -443,6 +444,14 @@ export class DriveSystem {
     }
   }
 
+  eKind(s: SimState): ActionKind | null {
+    if (s.blackout || s.player.mode === "drive") return null;
+    const t = this.findTarget(s);
+    if (t?.t === "taxi") return "taxi";
+    if (t?.t === "prop") return t.p.kind === "mound" || t.kind === "kicksled" ? null : "theft";
+    return t?.t === "steal" || (t?.t === "npc" && t.kind) ? "theft" : null;
+  }
+
   brushLabel(s: SimState): string | null {
     const p = s.player;
     if (s.blackout || (p.mode !== "walk" && p.mode !== "ski")) return null;
@@ -484,11 +493,11 @@ export class DriveSystem {
     if (v) this.honk(v);
   }
 
-  info(s: SimState): { text: string; only?: boolean } | null {
+  info(s: SimState): { text: string; only?: boolean; standing?: boolean } | null {
     const d = driveOf(s);
     const p = s.player;
     if (p.mode !== "drive" || s.blackout) return null;
-    if (d.ride && d.current < 0) return { text: `Riding with ${esc(d.ride.nick)}` };
+    if (d.ride && d.current < 0) return { text: `Riding with ${esc(d.ride.nick)}`, standing: true };
     const v = d.current >= 0 ? currentVehicle(s) : null;
     if (!v) return { text: "" };
     if (d.police && d.police.phase === "chase")

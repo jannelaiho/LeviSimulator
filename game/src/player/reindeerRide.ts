@@ -362,6 +362,7 @@ export class ReindeerRide {
     });
     registerAction({
       id: "ride:off",
+      standing: true,
       priority: PRIORITY.seat + 5,
       label: (s) =>
         this.ride && s.player.mode === "walk" ? (Math.abs(this.ride.v) > 3 || this.ride.buckT > 0 ? "Jump off the reindeer" : "Get off the reindeer") : null,

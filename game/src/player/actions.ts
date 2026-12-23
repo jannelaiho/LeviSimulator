@@ -4,6 +4,9 @@ import { TOUCH } from "../ui/device";
 
 export type ActionKey = "E" | "Q" | "C";
 
+/** What pressing the key amounts to. Rules ask this and never read the label. */
+export type ActionKind = "theft" | "taxi";
+
 export interface ContextAction {
   id: string;
   key?: ActionKey;
@@ -22,6 +25,9 @@ export interface ContextAction {
   aim?(s: SimState): number;
   minor?: boolean;
   ambient?: boolean;
+  kind?(s: SimState): ActionKind | null;
+  /** A way out that stays on offer: its prompt fades and gives way to others. */
+  standing?: boolean | ((s: SimState) => boolean);
   yields?: boolean;
   /** Ids that wait behind this one while both have an `at()` and are on offer. */
   beats?: readonly string[];
@@ -129,11 +135,10 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
   return out;
 }
 const NEVER_BEFORE_GIVING = new Set(["voice-mute", "pee", "pee:urgent"]);
-export const THEFT = /^(Steal|Hijack)\b/;
 const TAXI_NEAR = 4;
-const isTheft = ({ a, label }: Avail): boolean => a.id === "vehicle" && THEFT.test(label);
-function beatsGiving(e: Avail, faced: boolean): boolean {
-  if (!e.label || isPerson(e.a.id) || isTheft(e)) return false;
+const isKind = (a: ContextAction, kind: ActionKind, s: SimState): boolean => a.kind?.(s) === kind;
+function beatsGiving(e: Avail, faced: boolean, s: SimState): boolean {
+  if (!e.label || isPerson(e.a.id) || isKind(e.a, "theft", s)) return false;
   return e.a.ambient ? !faced : !e.a.minor;
 }
 function firstWithout(rest: Avail[], s: SimState): Avail | undefined {
@@ -148,7 +153,7 @@ function giveWay(out: Avail[], s: SimState): void {
   if (!giving) return;
   const rest = out.filter((e) => e !== giving && !NEVER_BEFORE_GIVING.has(e.a.id));
   const next = firstWithout(rest, s);
-  if (!next || !beatsGiving(next, (giving.a.aim?.(s) ?? 0) >= AIM_STEAL)) return;
+  if (!next || !beatsGiving(next, (giving.a.aim?.(s) ?? 0) >= AIM_STEAL, s)) return;
   yieldAlt = giving;
   out.length = 0;
   out.push(...rest);
@@ -220,6 +225,10 @@ function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: stri
 
 export function actionById(id: string): ContextAction | null {
   return actions.find((a) => a.id === id) ?? null;
+}
+
+export function isStanding(a: ContextAction | null | undefined, s: SimState): boolean {
+  return typeof a?.standing === "function" ? a.standing(s) : !!a?.standing;
 }
 
 export function isIdleOption(a: ContextAction | null | undefined): boolean {
@@ -336,7 +345,7 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   }
   const purse = cand.find((q) => q.e.a.id === "crime:pickpocket");
   if (purse) for (const q of cand) if (q.e.a.id === "talk" && Math.hypot(q.x - purse.x, q.z - purse.z) < 0.3) q.c += 2e3;
-  for (const q of cand) if (q.d < TAXI_NEAR && q.e.a.id === "vehicle" && q.e.label.startsWith("Get in the taxi")) q.c = -2;
+  for (const q of cand) if (q.d < TAXI_NEAR && isKind(q.e.a, "taxi", s)) q.c = -2;
   if (hasAction(cand, SNOWED_IN)) for (const q of cand) if (q.e.a.id === "door" || q.e.a.id === "cabin:door") q.c += 1e3;
   const stage = cand.find((q) => q.e.a.id === "crime:busk" && q.d < BUSK_NEAR);
   if (stage) for (const q of cand) if (isPerson(q.e.a.id)) stage.c = Math.min(stage.c, q.c - 0.01);
@@ -348,7 +357,7 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   const w = cand[0],
     win = w.e;
   // the runner-up: a different thing (two bands of one seat, same spot or label, don't count)
-  const friend = isTheft(win) ? cand.find((q) => q.e.a.yields && q.d <= RIVAL_NEAR) : undefined;
+  const friend = isKind(win.a, "theft", s) ? cand.find((q) => q.e.a.yields && q.d <= RIVAL_NEAR) : undefined;
   const run = friend ?? cand.find((q, k) => k > 0 && q.d <= RIVAL_NEAR && q.e.label !== win.label && Math.hypot(q.x - w.x, q.z - w.z) > 0.3);
   if (run && (friend || !(win.a.hold && win.a.holdLabel && win.a.holdLabel(s)))) {
     const label = run.e.a.raw ? rawLabel(run.e.label) : run.e.label;
@@ -395,7 +404,7 @@ function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: b
       if (shows(mine, s)) {
         if (!challenger || challenger.a !== top.a) challenger = { a: top.a, since: now };
         if (now - challenger.since < SWITCH_S) {
-          if (top.a.yields && isTheft(mine)) givingNext = { for: mine.a, alt: top };
+          if (top.a.yields && isKind(mine.a, "theft", s)) givingNext = { for: mine.a, alt: top };
           return { e: mine, stale: false };
         }
       }

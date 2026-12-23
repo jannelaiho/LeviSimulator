@@ -7,7 +7,7 @@ import type { DriveSystem } from "../drive";
 import type { EventSystem } from "../events";
 import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
-import { PEOPLE, registerAction, PRIORITY, THEFT, aimAt, currentViewYaw } from "./actions";
+import { PEOPLE, registerAction, PRIORITY, aimAt, currentViewYaw } from "./actions";
 import { ARRIVING_SPEED, interactionSpots, liftEntrySpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { driveOf, visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules";
@@ -40,6 +40,7 @@ function registerEntryActions(d: BuiltinDeps): void {
 
   registerAction({
     id: "interior",
+    standing: (s) => interiors.standing(s),
     priority: PRIORITY.interior,
     where: "indoors",
     raw: true,
@@ -53,6 +54,7 @@ function registerEntryActions(d: BuiltinDeps): void {
 
   registerAction({
     id: "seat",
+    standing: true,
     priority: PRIORITY.seat,
     label: (s) => (s.player.mode === "drive" ? drive.eLabel(s) : null),
     run: (s, c) => drive.eRun(s, c),
@@ -76,10 +78,11 @@ function registerEntryActions(d: BuiltinDeps): void {
       const e = drive.eLabel(s);
       return e === null && drive.brushLabel(s) !== null ? "" : e;
     },
+    kind: (s) => drive.eKind(s),
     run: (s, c) => drive.eRun(s, c),
     holdLabel: (s) => drive.brushLabel(s),
     at: (s) => drive.targetAt(s),
-    waitsFor: { ids: ["nuutti.meet"], when: (s) => THEFT.test(drive.eLabel(s) ?? "") },
+    waitsFor: { ids: ["nuutti.meet"], when: (s) => drive.eKind(s) === "theft" },
     hold: (s, c) => drive.startBrush(s, c),
     latches: (s) => (driveOf(s).brushing ?? -1) >= 0 || drive.brushLabel(s) !== null,
   });

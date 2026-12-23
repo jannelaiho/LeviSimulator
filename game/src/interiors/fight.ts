@@ -82,6 +82,7 @@ export interface BarFightHooks {
   say(text: string, x: number, y: number, z: number, who?: string, speaker?: Body): void;
   seatTaken(i: number): boolean;
   basePrompt?(s: SimState): string;
+  baseStanding?(s: SimState): boolean;
   busy?(): boolean;
 }
 
@@ -166,6 +167,7 @@ export class BarFight implements IndoorBrawl {
     };
     registerAction({
       id: "barfight:chair",
+      standing: (s) => !this.fighting && !!this.o.baseStanding?.(s),
       priority: PRIORITY.interior + 20,
       where: "indoors",
       raw: true,

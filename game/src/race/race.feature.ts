@@ -330,6 +330,7 @@ function registerActions(k: Ctl): (() => void)[] {
         id,
         key: "E",
         priority,
+        standing: leaves,
         label: (s) => {
           if (s.player.mode === "drive") return null;
           const l = pick(k, s);

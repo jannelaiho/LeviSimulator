@@ -23,6 +23,7 @@ export class LiftExitGlue {
   constructor(private o: { scene: THREE.Scene; simWorld: SimWorld; npcs: NpcSystem; getState: () => SimState }) {
     registerAction({
       id: "liftexit",
+      standing: true,
       priority: PRIORITY.seat,
       label: (s) => liftExitLabel(s, o.simWorld),
       run: (s, c) => {

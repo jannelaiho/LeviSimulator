@@ -330,6 +330,7 @@ export class InteriorSystem {
       },
       seatTaken: (i) => this.life.seatsTaken.has(i),
       basePrompt: (s) => this.bar.prompt(s) ?? this.prompt(s),
+      baseStanding: (s) => this.bar.prompt(s) === null && this.standing(s),
       busy: () => this.bar.busy,
     });
     this.scene.add(this.fight.group);
@@ -852,6 +853,12 @@ export class InteriorSystem {
     if (this.dareHook) label = this.dareHook.label(t.p) ?? label;
     if (this.meetHook) label = this.meetHook.label(t.p, s) ?? label;
     return `<b>E</b>: ${esc(label)}${tail}`;
+  }
+
+  standing(s: SimState): boolean {
+    if (this.busy || !s.interior) return false;
+    const t = this.target(s);
+    return t ? t.kind === "point" && !!t.p.leaves : s.interior.seat >= 0;
   }
 
   private pointLabel(p: Point, s: SimState): string {

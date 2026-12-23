@@ -1,0 +1,68 @@
+import { readFileSync } from "node:fs";
+import { buildArt } from "./helpers/art.mjs";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
+const out = await buildArt({
+  contents: `
+    export { DriveSystem } from "./src/drive/index.ts";
+    export { InteriorSystem } from "./src/interiors/index.ts";
+    export { BusLine } from "./src/bus/line.ts";
+    export { HOTEL_ROOM_X, makeLayout } from "./src/interiors/layout.ts";
+    export { isStanding } from "./src/player/actions.ts";
+    export { raceActions } from "./src/events/raceActions.ts";
+    export { newState } from "./src/sim/state.ts";`,
+});
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+const as = (Class, fields) => Object.assign(Object.create(Class.prototype), fields);
+
+const s = M.newState(0, 0, 1);
+const at = (target) => as(M.DriveSystem, { time: 1, lastTargetT: 1, lastTarget: target });
+const prop = (kind, pkind = "car") => ({ t: "prop", kind, p: { id: "p1", kind: pkind } });
+for (const [target, kind, what] of [
+  [{ t: "taxi", fee: 20 }, "taxi", "the taxi you ordered"],
+  [prop("car"), "theft", "a parked car"],
+  [prop("snowmobile", "snowmobile"), "theft", "a parked snowmobile"],
+  [{ t: "npc", kind: "car" }, "theft", "a car somebody drives"],
+  [{ t: "steal", p: { id: "r1", kind: "skis" } }, "theft", "skis on a rack"],
+  [prop("kicksled", "kicksled"), null, "a borrowed kick sled"],
+  [prop("car", "mound"), null, "a snowed-in car"],
+  [{ t: "own", v: { kind: "car", name: "Lada", damage: 0 } }, null, "your own car"],
+  [null, null, "nothing"],
+]) {
+  const drive = at(target);
+  ok(drive.eKind(s) === kind, `${what} is ${kind ?? "neither theft nor a taxi"}`);
+}
+s.player.mode = "drive";
+ok(at({ t: "exit" }).eKind(s) === null, "getting out is no theft");
+s.player.mode = "walk";
+
+const giveUp = M.raceActions({ giveUpLabel: () => "anything", giveUp: () => {}, sledding: () => true });
+ok(M.isStanding(giveUp[0], s) && !M.isStanding(giveUp[1], s) && !M.isStanding(null, s), "giving up a race stands on the prompt line, whatever its words");
+
+const bus = (ride, door = -1) => as(M.BusLine, { ride, coaches: [{ door }] }).canGetOff();
+ok(bus({ ci: 0, want: false }) && bus({ ci: 0, want: true }, 2), "getting off the bus stands");
+ok(!bus({ ci: 0, want: true }) && !bus({ ci: -1, want: false }) && !bus(null), "staying on, or asking the driver to stop, does not");
+
+const room = (seat, target) => as(M.InteriorSystem, { busy: false, target: () => target }).standing({ interior: { id: "v1", seat } });
+ok(room(-1, { kind: "point", p: { leaves: true } }), "the way out of the VIP gallery stands");
+ok(!room(-1, { kind: "point", p: {} }) && !room(-1, null) && !room(2, { kind: "stand" }), "other things in a room do not");
+ok(room(2, null), "the reminder that a seated player can walk off stands");
+
+const { venues } = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
+const rooms = venues.map((v) => ({ v, points: M.makeLayout({ id: v.id, kind: v.kind, name: v.name, area: 200, own: /your hotel/i.test(v.name) }).points }));
+const upstairs = (points) => points.filter((p) => p.kind === "lift" && p.to?.x === M.HOTEL_ROOM_X);
+ok(
+  rooms.some(({ v }) => v.kind === "hotel") && rooms.every(({ v, points }) => upstairs(points).length === (v.kind === "hotel" ? 1 : 0)),
+  "each hotel has one lift up to the room, and no other place has one",
+);
+const waysOut = rooms.flatMap(({ points }) => points.filter((p) => p.leaves));
+ok(waysOut.length > 0 && waysOut.every((p) => p.kind === "lift"), `the VIP galleries mark their way out (${waysOut.length})`);
+
+process.exit(bad ? 1 : 0);

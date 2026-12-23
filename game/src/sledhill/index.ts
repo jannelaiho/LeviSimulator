@@ -390,6 +390,7 @@ export class SledHill {
     });
     registerAction({
       id: "sled:off",
+      standing: true,
       priority: PRIORITY.seat + 4,
       label: (s) => (this.ride && s.player.mode === "ski" ? (s.player.speed > 3 ? "Bail out" : "Get up") : null),
       run: (s) => {

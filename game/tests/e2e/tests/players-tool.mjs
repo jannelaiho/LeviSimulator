@@ -9,7 +9,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { check, finish, SLOW, untilNode } from "../lib.mjs";
+import { check, exception, finish, SLOW, untilNode } from "../lib.mjs";
 
 const e2e = path.resolve(import.meta.dirname, "..");
 const dir = mkdtempSync(path.join(tmpdir(), "levi-players-"));
@@ -30,6 +30,8 @@ try {
   writeFileSync(path.join(dir, "stop"), "");
   const code = await Promise.race([ended, new Promise((res) => setTimeout(res, 30000 * SLOW, "still running"))]);
   check(code === 0, `the tool ended by itself: ${code}`);
+} catch (e) {
+  await exception(e);
 } finally {
   tool.kill();
   rmSync(dir, { recursive: true, force: true });

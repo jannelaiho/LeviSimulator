@@ -40,6 +40,21 @@ export class TiledMask {
     const tile = this.at[((z / SIDE) | 0) * this.across + ((x / SIDE) | 0)];
     return this.bytes[(tile * AREA + (z % SIDE) * SIDE + (x % SIDE)) * 4 + channel];
   }
+
+  /** From 0 to 1 at a place in a world that reaches `half` metres each way, blended between the four nearest pixels as the graphics card does. */
+  smooth(x: number, z: number, half: number, channel: number): number {
+    const last = this.res - 1.001;
+    const gx = Math.min(last, Math.max(0, ((x + half) / (2 * half)) * this.res - 0.5));
+    const gz = Math.min(last, Math.max(0, ((z + half) / (2 * half)) * this.res - 0.5));
+    const ix = gx | 0,
+      iz = gz | 0,
+      fx = gx - ix;
+    const near = this.get(ix, iz, channel),
+      far = this.get(ix, iz + 1, channel);
+    const a = near + (this.get(ix + 1, iz, channel) - near) * fx;
+    const b = far + (this.get(ix + 1, iz + 1, channel) - far) * fx;
+    return (a + (b - a) * (gz - iz)) / 255;
+  }
 }
 
 function isFlat(px: Uint32Array, res: number, first: number): boolean {

@@ -58,21 +58,6 @@ function bil(d: Uint8Array, res: number, stride: number, c: number, x: number, z
   return (a + (b - a) * fz) / 255;
 }
 
-/** `bil` for the map of pistes, roads and paths. */
-function surfAt(m: TiledMask, c: number, x: number, z: number, half: number): number {
-  const last = m.res - 1.001;
-  const gx = Math.min(last, Math.max(0, ((x + half) / (2 * half)) * m.res - 0.5));
-  const gz = Math.min(last, Math.max(0, ((z + half) / (2 * half)) * m.res - 0.5));
-  const ix = gx | 0,
-    iz = gz | 0,
-    fx = gx - ix;
-  const near = m.get(ix, iz, c),
-    far = m.get(ix, iz + 1, c);
-  const a = near + (m.get(ix + 1, iz, c) - near) * fx;
-  const b = far + (m.get(ix + 1, iz + 1, c) - far) * fx;
-  return (a + (b - a) * (gz - iz)) / 255;
-}
-
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function vnoise(x: number, z: number): number {
@@ -101,10 +86,10 @@ const lakeShare = (m: NonNullable<typeof M>, x: number, z: number): number => sm
 export function snowSoftness(x: number, z: number): number {
   const m = M;
   if (!m) return 0.5;
-  const r = surfAt(m.surf, 0, x, z, m.half) * 2 - 1;
-  const g = surfAt(m.surf, 1, x, z, m.half) * 2 - 1;
-  const road = smoothstep(0, 0.14, surfAt(m.surf, 2, x, z, m.half));
-  const path = smoothstep(0, 0.3, surfAt(m.surf, 3, x, z, m.half));
+  const r = m.surf.smooth(x, z, m.half, 0) * 2 - 1;
+  const g = m.surf.smooth(x, z, m.half, 1) * 2 - 1;
+  const road = smoothstep(0, 0.14, m.surf.smooth(x, z, m.half, 2));
+  const path = smoothstep(0, 0.3, m.surf.smooth(x, z, m.half, 3));
   const pcov = smoothstep(0.45, 0.6, Math.hypot(r, g));
   const lake = lakeShare(m, x, z);
   const yard = smoothstep(0.08, 0.45, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
@@ -147,7 +132,7 @@ export function snowReliefAt(x: number, z: number): number {
   const m = M;
   if (!m || !D || D.detailR.value <= 0) return 0;
   let micro = (detailR(x / 6, z / 6) - 0.5) * 0.12 + (detailR(x / 1.7, z / 1.7) - 0.5) * 0.04;
-  micro *= 1 - smoothstep(0, 0.05, Math.max(surfAt(m.surf, 2, x, z, m.half), surfAt(m.surf, 3, x, z, m.half)));
+  micro *= 1 - smoothstep(0, 0.05, Math.max(m.surf.smooth(x, z, m.half, 2), m.surf.smooth(x, z, m.half, 3)));
   micro *= 1 - smoothstep(0.05, 0.4, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
   micro *= 1 - lakeShare(m, x, z);
   if (groomedAt) micro *= 1 - groomedAt(x, z);

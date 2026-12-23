@@ -16,6 +16,16 @@ for (let z = 0; z < RES; z++) for (let x = 0; x < RES; x++) for (let c = 0; c < 
 assert.equal(wrong, 0, "the map kept in squares gives back every pixel of the whole one");
 assert.ok(mask.byteLength < picture.byteLength / 2, "squares of one colour are stored once");
 
+const at = (col, row, c) => mask.smooth(((col + 0.5) / RES) * 200 - 100, ((row + 0.5) / RES) * 200 - 100, 100, c) * 255;
+const near = (got, wanted, why) => assert.ok(Math.abs(got - wanted) < 0.1, `${why}: ${got}, not ${wanted}`);
+near(at(21, 15, 0), 21, "east and west are not mixed up");
+near(at(21, 15, 1), 15, "nor north and south");
+near(at(20.25, 15, 0), 20.25, "between two pixels lies a value between them");
+near(at(21, 15.75, 1), 15.75, "also from north to south");
+near(at(19.5, 15, 2), 127.5, "and at the edge of a road");
+near(at(-5, -5, 0), 128, "outside the map the nearest corner counts");
+near(at(RES + 5, RES + 5, 3), 9, "in the far corner too");
+
 const strip = [0, 10, 0, 1, 4, 10, 0, 1, 100, 0, 7, 0, 100, 0, 7, 0, 4, 10, 0, 1, 8, 10, 0, 1, 100, 0, 7, 0, 101, 0, 9, 0];
 assert.deepEqual(
   [...new Uint8Array(halved(new Uint32Array(Uint8Array.from(strip).buffer), 4).buffer)],
@@ -36,13 +46,29 @@ texture.onUpdate(texture);
 assert.deepEqual(texture.image, { width: 4, height: 2, data: null }, "then only its size is kept");
 assert.equal(texture.source.dataReady, false, "and nothing is sent again");
 
-const RED = 10,
-  GREEN = 20;
-const painted = (n) => new Uint8ClampedArray(n * 4).map((_, i) => [RED, GREEN, 30, 255][i % 4]);
+let down = 0;
 const brush = new Proxy(
   {},
-  { get: (_, k) => (k === "getImageData" ? (_x, _y, w, h) => ({ data: painted(w * h) }) : () => ({ addColorStop() {} })), set: () => true },
+  {
+    get: (_, k) => {
+      if (k === "setTransform") return (_a, _b, _c, _d, _e, f) => (down = f);
+      if (k === "getImageData") return (x, y, w, h) => ({ data: placed(x, y - down, w, h) });
+      return () => ({ addColorStop() {} });
+    },
+    set: () => true,
+  },
 );
+/** Red tells the pair of rows, green the pair of columns. */
+function placed(left, top, w, h) {
+  const d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0, o = 0; i < w * h; i++, o += 4) {
+    d[o] = ((top + Math.floor(i / w)) >> 1) & 255;
+    d[o + 1] = ((left + (i % w)) >> 1) & 255;
+    d[o + 2] = 30;
+    d[o + 3] = 255;
+  }
+  return d;
+}
 globalThis.document = { createElement: () => ({ getContext: () => brush }) };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 const out = await build({
@@ -57,11 +83,38 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { buildSurfaceMask, GlowMap } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { map, mask: walked } = buildSurfaceMask({ pistes: [], roads: [] }, 2700);
-const all = (data, pixel) => data.every((v, i) => v === pixel[i % pixel.length]);
-assert.ok(all(map.image.data, [RED, GREEN, RED, GREEN]), "the way of the pistes and the roads and paths share a pixel, two channels each");
-assert.equal(walked.get(4095, 4095, 3), GREEN, "what the feet feel is the same map");
-assert.ok(all(new GlowMap(2700, 512).build().image.data, [RED, GREEN]), "the lamp map keeps lamps and floodlights only");
+const code = "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64");
+
+/** Counts the pixels that do not hold their own place; `pixels` is how many pixels of the map share one place. */
+function misplaced({ data, width }, channels, pixels) {
+  let n = 0;
+  for (let i = 0; i < data.length; i++) {
+    const at = Math.floor(i / channels);
+    const place = i % 2 ? at % width : Math.floor(at / width);
+    if (data[i] !== (Math.floor(place / pixels) & 255)) n++;
+  }
+  return n;
+}
+async function maps(part) {
+  const { buildSurfaceMask, GlowMap } = await import(code + part);
+  return { ...buildSurfaceMask({ pistes: [], roads: [] }, 2700), lamps: new GlowMap(2700, 512).build() };
+}
+
+const full = await maps("#computer");
+assert.equal(full.map.image.width, 4096);
+assert.equal(misplaced(full.map.image, 4, 2), 0, "every strip lands in its place; the pistes and the roads and paths share a pixel, two channels each");
+assert.equal(full.mask.get(4095, 100, 2), 50, "what the feet feel is the same map");
+assert.equal(full.mask.get(4095, 100, 3), 2047 & 255);
+assert.equal(full.lamps.image.width, 512);
+assert.equal(misplaced(full.lamps.image, 2, 2), 0, "the lamp map keeps lamps and floodlights only");
+
+globalThis.window = globalThis;
+globalThis.location = { search: "?lowgfx" };
+const phone = await maps("#phone");
+assert.equal(phone.map.image.width, 2048, "a phone gets the maps at half size");
+assert.equal(misplaced(phone.map.image, 4, 1), 0, "with everything in the same place");
+assert.equal(phone.mask.res, 4096, "and feels the ground as finely as before");
+assert.equal(phone.lamps.image.width, 256);
+assert.equal(misplaced(phone.lamps.image, 2, 1), 0, "the lamps too");
 
 console.log("GROUND MAPS PASSED");

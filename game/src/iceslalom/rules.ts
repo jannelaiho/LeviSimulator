@@ -53,7 +53,8 @@ export function safeAt(L: LakeInfo, x: number, z: number): boolean {
   return pointInPoly(x, z, L.lake.outline) && shoreDist(x, z, L.lake.outline).d >= SHORE_M && thicknessAt(L, x, z).t >= SAFE_CM;
 }
 
-export function layout(L: LakeInfo, near: { x: number; z: number }): Course | null {
+/** Looks for the course a small step at a time: the whole search is too long for one frame. */
+export function* layoutSteps(L: LakeInfo, near: { x: number; z: number }): Generator<undefined, Course | null> {
   let found: { c: Course; d: number } | null = null;
   const N = 9;
   for (let i = 0; i <= N; i++) {
@@ -62,6 +63,7 @@ export function layout(L: LakeInfo, near: { x: number; z: number }): Course | nu
       const oz = L.minZ + ((L.maxZ - L.minZ) * (j + 0.5)) / (N + 1);
       const d = Math.hypot(ox - near.x, oz - near.z);
       if (found && d >= found.d) continue;
+      yield;
       for (let k = 0; k < 16; k++) {
         const a = (k / 16) * Math.PI * 2;
         const dx = Math.cos(a),
@@ -75,6 +77,14 @@ export function layout(L: LakeInfo, near: { x: number; z: number }): Course | nu
     }
   }
   return found?.c ?? null;
+}
+
+export function layout(L: LakeInfo, near: { x: number; z: number }): Course | null {
+  const steps = layoutSteps(L, near);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
 }
 
 function tryCourse(L: LakeInfo, ox: number, oz: number, dx: number, dz: number): Course | null {

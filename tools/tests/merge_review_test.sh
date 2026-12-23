@@ -59,7 +59,7 @@ Related to #8, fixes #9, still unresolved #10}" \
     count=$((count + 1))
     echo "$count" > "$STATE_COUNT"
     if [ "$count" -le "$OPEN_CHECKS" ]; then echo open; else echo merged; fi ;;
-  'api repos/upstream/project/commits/'*'/check-runs?check_name=T0&filter=all&per_page=100')
+  'api repos/upstream/project/commits/'*'/check-runs?filter=all&per_page=100')
     [ "${T0:-}" != unreadable ] || { echo 'gh: Forbidden (HTTP 403)' >&2; exit 1; }
     jq -n --arg c "${T0:-success}" '{check_runs:[{id:1,name:"T0",status:"completed",conclusion:$c,app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/5/job/6"}]}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;

@@ -34,6 +34,7 @@ let builtAt: ((x: number, z: number) => boolean) | null = null;
 
 export function initSnowDepth(ground: Ground, built: ((x: number, z: number) => boolean) | null = null): void {
   builtAt = built;
+  keptX.fill(Number.NaN);
   const l = dataOf(ground.uniforms.uLake.value),
     y = dataOf(ground.uniforms.uYard.value);
   if (!l || !y) return;
@@ -79,13 +80,28 @@ function vnoise(x: number, z: number): number {
 let groomedAt: ((x: number, z: number) => number) | null = null;
 export function setGroomedHook(fn: ((x: number, z: number) => number) | null): void {
   groomedAt = fn;
+  keptX.fill(Number.NaN);
 }
 
 const lakeShare = (m: NonNullable<typeof M>, x: number, z: number): number => smoothstep(0.3, 0.7, bil(m.lake, m.lRes, 1, 0, x, z, m.half, false));
 
+// Two people in one slot only cost a second sum: the answer is always the one for exactly this place.
+const SLOTS = 1024;
+const keptX = new Float64Array(SLOTS).fill(Number.NaN);
+const keptZ = new Float64Array(SLOTS);
+const keptSoft = new Float64Array(SLOTS);
+
 export function snowSoftness(x: number, z: number): number {
-  const m = M;
-  if (!m) return 0.5;
+  if (!M) return 0.5;
+  const i = (Math.imul(x * 256, 73856093) ^ Math.imul(z * 256, 19349663)) >>> 22;
+  if (keptX[i] === x && keptZ[i] === z) return keptSoft[i];
+  keptX[i] = x;
+  keptZ[i] = z;
+  keptSoft[i] = softnessOf(M, x, z);
+  return keptSoft[i];
+}
+
+function softnessOf(m: Masks, x: number, z: number): number {
   const r = m.surf.smooth(x, z, m.half, 0) * 2 - 1;
   const g = m.surf.smooth(x, z, m.half, 1) * 2 - 1;
   const road = smoothstep(0, 0.14, m.surf.smooth(x, z, m.half, 2));

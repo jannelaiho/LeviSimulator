@@ -29,7 +29,7 @@ ended() {
 # A checkout whose run stays in its first stage, two processes deep, and would leave a mark if it ever went on.
 checkout() {
   mkdir -p "$tmp/$1/tools"
-  cp "$root/tools/pr.sh" "$tmp/$1/tools/pr.sh"
+  cp "$root/tools/pr.sh" "$root/tools/gh-list.sh" "$root/tools/t0-gate.sh" "$tmp/$1/tools/"
   cat >"$tmp/$1/tools/ensure-game-deps.sh" <<'STUB'
 sh -c 'sleep 60 & echo $! >deep; wait'
 touch went-on

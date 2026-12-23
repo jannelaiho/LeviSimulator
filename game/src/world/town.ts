@@ -2,6 +2,7 @@ import { freeAfterUpload } from "../render/freeAfterUpload";
 import * as THREE from "three";
 import { type ArtBend, artMaterial, artModel, artValue } from "../art/hooks";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
+import { drawInCells } from "../render/cells";
 import { KeepClear } from "./keepClear";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -611,9 +612,9 @@ export class Town {
     applyGlow(this.logMat, glowU, hf.half, { groundAttr: true, fade: 8, scale: 1.4 });
     this.roofMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.roofMat, glowU, hf.half, { scale: 0.5 });
-    const wallMesh = new THREE.Mesh(walls.geometry(), this.wallMat);
-    const logMesh = new THREE.Mesh(logs.geometry(), this.logMat);
-    const roofMesh = new THREE.Mesh(roofs.geometry(), this.roofMat);
+    const wallMesh = drawInCells(new THREE.Mesh(walls.geometry(), this.wallMat));
+    const logMesh = drawInCells(new THREE.Mesh(logs.geometry(), this.logMat));
+    const roofMesh = drawInCells(new THREE.Mesh(roofs.geometry(), this.roofMat));
     wallMesh.name = "buildings";
     logMesh.name = "log-cabins";
     roofMesh.name = "roofs";
@@ -644,7 +645,7 @@ export class Town {
     }
     for (const [k, b] of trim.fine.map) {
       const [cx, cz] = trim.fine.centre(k);
-      const m = new THREE.Mesh(b.geometry(), this.detailMat);
+      const m = drawInCells(new THREE.Mesh(b.geometry(), this.detailMat));
       m.name = "building-trim";
       m.userData.noShadow = true;
       this.group.add(m);

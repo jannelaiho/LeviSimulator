@@ -33,6 +33,7 @@
  *                                            near my last state; PARK_RATE/s). Sent on change, <= 10/s per car
  *   ["m", op, …]                             a thing dropped for others / picked up (src/drops/proto.ts; only with FX_DROPS)
  *   ["l", entry, …]                          village NPCs I own right now (validNpcEntries; only with FX_NPCS)
+ *   ["w", ["s", …], ["l", …]]                both of one frame, handled one after the other (only with FX_PAIR)
  * Server -> client
  *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes); sent before or after the hello
@@ -199,6 +200,8 @@ export const FX_INVITE_EXCEPT = 16384;
 export const FX_BEND = 32768;
 /** the server takes the pose id after a state (POSE_FIRST); an older one strikes the whole state, so a client sends the id only after the server announced this bit */
 export const FX_POSES = 65536;
+/** the server takes a state and the NPC poses of the same frame in one message (PAIR); an older one strikes it, so a client joins them only after the server announced this bit */
+export const FX_PAIR = 131072;
 export const SERVER_FX =
   FX_LOOT |
   FX_DROPS |
@@ -216,7 +219,8 @@ export const SERVER_FX =
   FX_AUDIENCE |
   FX_INVITE_EXCEPT |
   FX_BEND |
-  FX_POSES;
+  FX_POSES |
+  FX_PAIR;
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;
@@ -982,6 +986,8 @@ export const SKI_PUPIL = 1 << 26;
 export const NPC_ENTRIES = 4;
 export const NPC_ENTRIES_MAX = 16;
 export const NPC_MSG_MAX = 2560;
+export const PAIR = "w";
+export const PAIR_MSG_MAX = NPC_MSG_MAX + MAX_MSG_BYTES;
 export const NPC_LOOK_LEN = 18;
 export const NPC_RATE = 6;
 export const NPC_RANGE_CM = 15_000;

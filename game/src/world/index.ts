@@ -702,7 +702,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     },
     cullTerrain(camera) {
       updateTerrainDetail(parts.terrain.uniforms, parts.terrain.detail, parts.hf, camera);
-      for (const c of parts.terrain.cull) c.update(camera);
+      parts.terrain.cull.update(camera);
     },
     updateIndoors(dt) {
       parts.lifts.advance(dt, liftClock);

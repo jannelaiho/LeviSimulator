@@ -82,7 +82,7 @@ export function micChipMuted(c: MicChip): boolean {
   return c === "open-muted" || c === "call-muted";
 }
 export function talkPill(roomMic: boolean, mode: string, hasMic: boolean, muted: boolean): "talk" | "mute" | "unmute" {
-  if (roomMic || !hasMic) return "talk";
+  if (roomMic || (mode === "open" && !hasMic)) return "talk";
   if (muted) return "unmute";
   return mode === "open" ? "mute" : "talk";
 }

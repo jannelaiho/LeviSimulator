@@ -539,6 +539,7 @@ function callOthersCount(side) {
   ok(talkPill(false, "open", true, false) === "mute" && talkPill(false, "open", true, true) === "unmute", "touch Talk with open mic: Mute / Unmute");
   ok(talkPill(false, "open", false, false) === "talk", "touch Talk with open mic before the microphone is open: Talk (asks for it)");
   ok(talkPill(false, "ptt", true, true) === "unmute", "push-to-talk, muted on a call: Unmute");
+  ok(talkPill(false, "ptt", false, true) === "unmute", "push-to-talk, muted on a call with the microphone closed: Unmute");
   ok(talkPill(true, "open", true, true) === "talk" && talkPill(false, "ptt", true, false) === "talk", "meeting room and push-to-talk: Talk");
 }
 

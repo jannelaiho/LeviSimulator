@@ -257,7 +257,6 @@ export class VoiceSystem {
   }
   toggleMic(): void {
     this.micMuted = !this.micMuted;
-    this.openMuted = false;
     this.applyMute();
     this.calls.render();
   }
@@ -268,7 +267,7 @@ export class VoiceSystem {
   }
   /** Push to talk has nothing left to mute once no call and no open room mic is on. */
   private endMute(): void {
-    if (!this.micMuted || this.settings.mode === "open" || this.meetOpenHere || this.calls.going) return;
+    if (!this.micMuted || this.settings.mode !== "ptt" || this.meetOpenHere || this.calls.going) return;
     this.ptt = this.touchTalk = false;
     this.micMuted = false;
     this.applyMute();
@@ -463,6 +462,7 @@ export class VoiceSystem {
     if (this.settings.mode === "open") this.openMuted = this.micMuted;
     if (mode === "open" && this.openMuted) this.micMuted = true;
     this.applyMute();
+    this.calls.render();
     this.settings.mode = mode;
     this.save();
     if (!this.settings.on) return;

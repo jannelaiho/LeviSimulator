@@ -362,6 +362,50 @@ for (const other of ["listen", "ptt"]) {
   is(p, "", "idle, chip muted", `back from ${other}: the open mic is still muted`);
 }
 {
+  const p = await player({ mode: "open" });
+  T(p);
+  await p.v.setMode("ptt");
+  await p.run();
+  await p.call();
+  M(p);
+  await p.hangup();
+  await p.v.setMode("open");
+  await p.run(3);
+  is(p, "", "idle, chip muted", "open mic muted, a push-to-talk call muted too, back to open mic: still muted");
+  await p.v.setMode("ptt");
+  await p.run();
+  await p.call();
+  is(p, `${PARTNER}`, "live, chip", "push to talk in between: the call hears");
+  await p.v.setMode("open");
+  ok(!p.heardBy() && p.says().startsWith("live muted"), "back to the muted open mic in the call: silent, and the call screen says so at once");
+}
+{
+  const p = await player({ meetOpen: true });
+  await p.room(true);
+  T(p);
+  await p.run();
+  for (const mode of ["listen", "ptt"]) {
+    await p.v.setMode(mode);
+    await p.run(3);
+    ok(!p.heardBy(), `the room mic muted, then ${mode}: silent`);
+  }
+  T(p);
+  await p.run(3);
+  is(p, `${NEAR}`, "idle, chip", "T opens the room mic again");
+}
+{
+  const p = await player({ mode: "open" });
+  T(p);
+  let allow;
+  prompt = new Promise((done) => (allow = done));
+  p.v.setDevice("slow");
+  T(p);
+  allow();
+  prompt = null;
+  await p.run();
+  is(p, "", "idle, chip muted", "T while the browser still opens the microphone does not unmute it unseen");
+}
+{
   let allow;
   prompt = new Promise((done) => (allow = done));
   const p = await player();

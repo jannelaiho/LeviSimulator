@@ -13,6 +13,9 @@ const BIG_AIR_T = 0.35;
 const BIG_AIR_SWING = 0.85;
 const BIG_AIR_BACK = 0.35;
 
+/** metres: as near behind the player as the zoom goes */
+export const CLOSEST = 2.5;
+
 const _eye = new THREE.Vector3();
 
 const TIGHT_FREE = 1.8;
@@ -103,6 +106,9 @@ export class CameraRig {
 
   autoFollow = true;
   indoors = false;
+  /** The picture is taken from the player's own eyes, and only `yaw`, `pitch` and `tipsy` are used of this camera. */
+  ownEyes = false;
+  tipsy = 0;
   private lastX = NaN;
   private lastZ = 0;
   private moveSpeed = 0;
@@ -212,10 +218,8 @@ export class CameraRig {
     this.rollAndShake(p, skiing, sk, dt, time);
     this.updateFov(sk, dt);
     const d = intox / 100;
-    if (d > 0.1 && swayOn()) {
-      const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;
-      this.camera.rotateZ(roll * (d - 0.1) * 0.25);
-    }
+    this.tipsy = d > 0.1 && swayOn() ? (Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4) * (d - 0.1) * 0.25 : 0;
+    if (this.tipsy !== 0) this.camera.rotateZ(this.tipsy);
   }
 
   private readMouse(p: PlayerState, heading: number, px: number, pz: number, mouse: { dx: number; dy: number; wheel: number }, dt: number): void {
@@ -229,10 +233,10 @@ export class CameraRig {
     }
     this.yaw -= mouse.dx * 0.0025 * sm;
     this.pitch = THREE.MathUtils.clamp(this.pitch + mouse.dy * 0.0022 * sm, -0.25 - aim * 0.5, 1.3);
-    if (aim <= 0) this.dist = THREE.MathUtils.clamp(this.dist * (1 + mouse.wheel * 0.12), 2.5, 40);
+    if (aim <= 0) this.dist = THREE.MathUtils.clamp(this.dist * (1 + mouse.wheel * 0.12), CLOSEST, 40);
 
     this.idle = mouse.dx !== 0 || mouse.dy !== 0 ? 0 : this.idle + dt;
-    if (!this.indoors && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift")) this.follow(heading, px, pz, dt, p.mode === "lift");
+    if (!this.indoors && ((p.mode === "walk" && !this.ownEyes) || p.mode === "ski" || p.mode === "lift")) this.follow(heading, px, pz, dt, p.mode === "lift");
   }
 
   private shoulderOffset(px: number, py: number, pz: number, dt: number, blocked?: (x: number, z: number, y?: number) => boolean): number {

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -30,7 +30,6 @@ const out = await build({
   format: "esm",
   platform: "neutral",
   mainFields: ["module", "main"],
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });

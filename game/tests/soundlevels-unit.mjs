@@ -1,7 +1,7 @@
 // Renders every sound effect and holds its loudness, its peak and its end. `node tests/soundlevels-unit.mjs --table` prints them.
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { ending, loudness } from "./helpers/loudness.mjs";
 import { MiniContext, Param } from "./helpers/miniAudio.mjs";

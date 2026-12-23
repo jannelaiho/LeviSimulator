@@ -364,6 +364,19 @@ export class VoiceSystem {
   linkNow(id: number): void {
     this.backoff.delete(id);
   }
+  private get session(): string {
+    const { client, selfId } = this.o.net;
+    return `${client.room}:${selfId}:${client.links}`;
+  }
+  /** Both have told the server about their voice since the last break, so a call between them can start. */
+  callable(id: number): boolean {
+    return this.announcedFor === this.session && this.voiceOn.has(id) && !this.isMuted(id);
+  }
+  /** Their connection broke: they announce their voice again when they are back. */
+  lostTouch(id: number): void {
+    this.voiceOn.delete(id);
+    this.drop(id, false);
+  }
   private heardAt = -1e9;
   private heardNow = false;
   /** whether somebody would hear the player: in a call, or near enough with their voice on */
@@ -666,7 +679,7 @@ export class VoiceSystem {
       this.announcedFor = "";
       return;
     }
-    const sess = `${net.client.room}:${net.selfId}`;
+    const sess = this.session;
     if (this.announcedFor !== sess) {
       if (now - this.announcedT < ANNOUNCE_GAP_MS) return;
       this.announcedT = now;

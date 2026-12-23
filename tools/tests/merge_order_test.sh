@@ -91,6 +91,8 @@ reviews 2 10:00 'blocking findings' 11:00 'no blocking findings' 12:00 'no block
 order 3 'pull/2 goes first (reviewed clean at 2026-12-22T11:00:00Z)'
 BY=NONE reviews 2 08:00 'no blocking findings'
 order 0 ''
+reviews 2 08:00 'blocking findings: it lacks "Verdict: no blocking findings"'
+order 0 ''
 
 # One that conflicts with main cannot merge yet, so it holds nobody up.
 reviews 1 08:00 'no blocking findings'

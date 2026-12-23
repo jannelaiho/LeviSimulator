@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: { contents: `export { NEUTRAL_POSE, newPose } from "./src/npc/rig.ts";`, resolveDir: process.cwd(), loader: "ts" },

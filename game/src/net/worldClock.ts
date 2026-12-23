@@ -1,5 +1,6 @@
 import { TIME_SCALE } from "../sim/state";
 import type { SimState } from "../sim";
+import { turnClockBack } from "./clockBack";
 import { worldMinutes } from "./worldMinutes";
 
 export { WORLD_EPOCH_MIN, worldMinutes } from "./worldMinutes";
@@ -46,7 +47,8 @@ export class WorldClock {
         lag = wrap(lag + 12, 24) - 12;
         this.skyLag += lag;
       }
-      s.time += d;
+      if (d < -1) turnClockBack(s, -d);
+      else s.time += d;
     }
     s.clockShared = true;
     this.shared = true;

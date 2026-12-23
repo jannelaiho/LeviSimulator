@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
 const saved = new Map();
@@ -11,7 +11,6 @@ const out = await build({
     loader: "ts",
   },
   bundle: true,
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   format: "esm",
   platform: "neutral",
   mainFields: ["module", "main"],

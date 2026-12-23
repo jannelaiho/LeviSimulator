@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({ entryPoints: [new URL("../src/interiors/keepTrying.ts", import.meta.url).pathname], bundle: true, write: false, format: "esm" });
 const { keepTrying } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));

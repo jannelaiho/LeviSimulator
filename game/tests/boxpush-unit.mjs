@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: { contents: `export { boxPush } from "./src/npc/boxPush.ts";`, resolveDir: process.cwd(), loader: "ts" },

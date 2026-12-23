@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   entryPoints: [new URL("../src/world/download.ts", import.meta.url).pathname],

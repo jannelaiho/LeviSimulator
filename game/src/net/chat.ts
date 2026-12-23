@@ -2,7 +2,7 @@ import { CHAT_MAX } from "./protocol";
 import { TOUCH } from "../ui/device";
 
 const CSS = `
-.net-chat{position:absolute;left:16px;bottom:132px;width:min(440px,46vw);display:flex;flex-direction:column;gap:2px;pointer-events:none;font:400 13.5px/1.3 var(--f-body)}
+.net-chat{position:absolute;left:60px;bottom:132px;width:min(440px,46vw);display:flex;flex-direction:column;gap:2px;pointer-events:none;font:400 13.5px/1.3 var(--f-body)}
 .net-chat .ln{padding:4px 9px;border-radius:var(--r-sm);background:var(--plate);color:var(--paper);transition:opacity .6s;word-wrap:break-word;align-self:flex-start;max-width:100%;flex:none}
 .net-chat .ln.fade{opacity:0}
 .net-chat .ln.gone{display:none} /* faded lines leave the layout; the open log shows them again */

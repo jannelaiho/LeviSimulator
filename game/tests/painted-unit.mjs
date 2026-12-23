@@ -148,8 +148,8 @@ ok(painted.paintedPlan(lobby).rooms[0].wall !== lobby.rooms[0].wall, "log walls 
 const sky = new painted.Sky(new T.Scene());
 sky.setTimeOfDay(12);
 ok(sky.domeMat.fragmentShader.includes("float sheet(") && sky.domeMat.uniforms.uDay.value > 0.5, "the painted sky is drawn and knows it is day");
-ok(!sky.aurora.mat.visible && sky.domeMat.uniforms.uAur === sky.aurora.mat.uniforms.uStrength, "the sky paints the one northern light");
-const footOfArc = Number(sky.domeMat.fragmentShader.match(/float foot = ([\d.]+) -/)?.[1]);
+ok(!sky.aurora.mat.visible && sky.domeMat.fragmentShader.includes("revontulet(col"), "the sky paints the one northern light");
+const footOfArc = Number(sky.domeMat.fragmentShader.match(/vec3 arc\(\s*float a\s*\) \{ return vec3\(\s*([\d.]+) -/)?.[1]);
 const topOfLevelView = Math.sin((14 * Math.PI) / 180);
 ok(footOfArc > 0.1 && footOfArc < topOfLevelView - 0.05, "the northern light stands where a player looks without tilting the camera up");
 

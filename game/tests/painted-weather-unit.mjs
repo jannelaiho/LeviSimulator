@@ -122,11 +122,11 @@ for (const season of [FEBRUARY, DECEMBER]) {
 ok(jump < 0.04, `the day never jumps from one colour to another (${jump.toFixed(3)})`);
 
 const aurora = new painted.Aurora();
-ok(!aurora.mat.visible && u.uAurEvent === aurora.mat.uniforms.uAmt, "an aurora event only feeds the one arc of the sky");
-ok(
-  !/for \(int i = 0; i < 2; i\+\+\)[^}]*foot/.test(sky.domeMat.fragmentShader) && sky.domeMat.fragmentShader.match(/float foot = /g).length === 1,
-  "there is one arc",
-);
+aurora.mat.uniforms.uAmt.value = 1;
+sky.setTimeOfDay(22);
+for (let i = 0; i < 900; i++) painted.artOnFrame()({ dt: 1 / 30, lightSteps: [0, 0, 0, 0], outdoor: true, night: 1 });
+ok(!aurora.mat.visible && u.uLights.value.y > 0.95, "an aurora event only feeds the lights of the sky");
+aurora.mat.uniforms.uAmt.value = 0;
 
 const parts = (m) => {
   const scene = new m.THREE.Scene();

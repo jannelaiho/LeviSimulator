@@ -1178,8 +1178,9 @@ export class CrimeGlue implements StrikeHooks {
       propPhysicsRegistry.current?.giveBack(id);
       this.signsTaken.delete(id);
     }
-    this.view.updateHeld(wid, outdoors, this.o.avatar.renderedYaw);
-    this.o.avatar.hold.weapon = !!wid && outdoors;
+    const inHand = outdoors && !this.o.avatar.reachingForWeapon();
+    this.view.updateHeld(wid, inHand, this.o.avatar.renderedYaw);
+    this.o.avatar.hold.weapon = !!wid && inHand;
     this.o.avatar.hold.busk = c?.busk ? 1 : 0;
     if (c) {
       if (c.pop.seq !== this.seen.pop) {

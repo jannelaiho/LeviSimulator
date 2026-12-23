@@ -11,6 +11,7 @@ import type { Wheels, EquipSlot } from "../player/wheels";
 import type { SwingKind } from "../sim/brawl";
 import { WEAPONS, isGun, isWeaponId, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons";
 import { weaponModel, restAt } from "../player/weaponView";
+import { cueBend, type Reached } from "../hands/cue";
 import { throwVelocity } from "../player/throwArc";
 import { registerAction, PRIORITY } from "../player/actions";
 import { buttSlide } from "../player/builtinActions";
@@ -81,6 +82,7 @@ export class LootGlue {
   private spots: LootSpot[] | null = null;
   private group = new THREE.Group();
   private shown = new Map<string, Shown>();
+  private readonly lifting: { sh: Shown; reached: Reached }[] = [];
   private drops: Drop[] = [];
   private dropSeq = 1;
   private scanT = 0;
@@ -210,10 +212,32 @@ export class LootGlue {
   private hide(id: string): void {
     const sh = this.shown.get(id);
     if (!sh) return;
+    this.shown.delete(id);
+    this.clear(sh);
+  }
+
+  private clear(sh: Shown): void {
     this.group.remove(sh.obj, sh.spark);
     disposeLootGeometries(sh.obj);
     sh.spark.material.dispose();
+  }
+
+  private lift(id: string, item: string, at: { x: number; y: number; z: number }): void {
+    const sh = this.shown.get(id);
+    const reached = sh ? cueBend("pickup", item, at, isWeaponId(item) && !isGun(item) ? "weapon" : "pocket") : null;
+    if (!sh || !reached) return;
     this.shown.delete(id);
+    sh.spark.visible = false;
+    this.lifting.push({ sh, reached });
+  }
+
+  private stepLifting(): void {
+    for (let i = this.lifting.length - 1; i >= 0; i--) {
+      const l = this.lifting[i];
+      if (!l.reached()) continue;
+      this.clear(l.sh);
+      this.lifting.splice(i, 1);
+    }
   }
 
   private scan(s: SimState): void {
@@ -355,6 +379,9 @@ export class LootGlue {
       this.cmd({ a: "pocket", id: kind, owner, ...(t.k === "drop" && kind !== "wallet" ? { left: owner } : {}) });
       audio.play("click", null, { gain: 0.6 });
     }
+    if (t.k === "spot") this.lift(`s${t.sp.i}`, kind, t.sp);
+    else this.lift(dropId(t.d), kind, t.d);
+    this.scanT = Math.max(this.scanT, 0.1);
     if (t.k === "spot") {
       this.cmd({ a: "taken", key: this.key(), idx: [t.sp.i] });
       this.relay.mark(this.day, this.room, [t.sp.i]);
@@ -594,6 +621,7 @@ export class LootGlue {
     this.syncGround(s);
     this.relay.flush(this.day, this.room);
     if (this.drops.length && this.drops.some((d) => this.time - d.t > DROP_LIFE)) this.drops = this.drops.filter((d) => this.time - d.t <= DROP_LIFE);
+    this.stepLifting();
     this.scanT -= dt;
     if (this.scanT <= 0) {
       this.scanT = 0.5;

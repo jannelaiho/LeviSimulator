@@ -358,15 +358,7 @@ function floorMarks(W: number, L: number, gap: number): THREE.BufferGeometry[] {
           THREE.MathUtils.clamp(along + Math.sin(a) * d * rz, -L / 2 + 0.05, L / 2 - 0.05),
         );
       });
-      parts.push(
-        painted(
-          new THREE.ShapeGeometry(new THREE.Shape(edge))
-            .rotateX(Math.PI / 2)
-            .scale(1, -1, 1)
-            .translate(0, top + 0.036, 0),
-          "#eef3fa",
-        ),
-      );
+      parts.push(painted(new THREE.ShapeGeometry(new THREE.Shape(edge)).rotateX(-Math.PI / 2).translate(0, top + 0.036, 0), "#eef3fa"));
     }
   }
   return parts;

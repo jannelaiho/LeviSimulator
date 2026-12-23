@@ -244,6 +244,24 @@ ok(stop(10, { from: 0, shared: false }).after === 0, "offline the chairs catch u
     const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
     ok(box(g).max.y > 3.5 && box(g).min.z < -1.5 && box(g).max.z > 0.1, `a rider's ${kind} reaches up and forwards to the rope`);
   }
+  const facingDown = [];
+  let snowOnFloor = 0;
+  lifts.group.traverse((o) => {
+    if (o.name !== "lift-stations" && o.name !== "gondoli-stations") return;
+    const p = o.geometry.getAttribute("position").array;
+    for (let i = 0; i < p.length; i += 9) {
+      const y = p[i + 1];
+      if (Math.abs(y - 0.186) > 0.001 || p[i + 4] !== y || p[i + 7] !== y) continue;
+      const up = (p[i + 5] - p[i + 2]) * (p[i + 6] - p[i]) - (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]);
+      snowOnFloor++;
+      if (up <= 0) facingDown.push(o.name);
+    }
+  });
+  ok(
+    snowOnFloor > 50 && !facingDown.length,
+    `the snow trodden into the stations is seen from above (${snowOnFloor} triangles, ${facingDown.length} face down)`,
+  );
+
   const drags = f.lifts.filter((l) => M.towKind(l.type) && l.points.length >= 2);
   ok(
     drags.length > 10 && drags.every((l) => M.towAt(f.lifts, l.points[0][0], l.points[0][1]) === M.towKind(l.type)),

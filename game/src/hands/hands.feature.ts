@@ -1,5 +1,6 @@
 import { defineFeature } from "../features/context";
 import { remoteHands } from "../net/remotes";
+import { FX_BEND } from "../net/protocol";
 import { GIVE_QID } from "../social/give";
 import type { SimState } from "../sim";
 import { handCue } from "./cue";
@@ -44,16 +45,19 @@ export default defineFeature("hands", {
       },
       roomAnim: () => interiors.playerAnim,
       send: (data) => net.sendQuest("pass", HANDS_QID, data),
+      sendsBends: () => !!(net.serverFx & FX_BEND),
     });
     const remote = new RemoteHands();
 
     handCue.fn = (c) => local.cue(c);
+    av.reachingForWeapon = () => local.reachingForWeapon;
     av.hands = (t, mode, yaw, busy) => {
       const p = ctx.state().player;
       return local.pose(t, yaw, busy, mode === "walk" && !p.bench && Math.abs(p.speed) < 0.4);
     };
     interiors.playerHand = (p, yaw, turn) => local.roomPose(p, yaw, turn);
     remoteHands.pose = (id, p, g) => remote.pose(id, p, g);
+    remoteHands.reachingForWeapon = (id) => remote.reachingForWeapon(id);
 
     const at = (s: SimState, id: number): { x: number; z: number } | null => {
       if (id === net.selfId) return s.interior ? { x: s.interior.x, z: s.interior.z } : { x: s.player.x, z: s.player.z };
@@ -119,8 +123,10 @@ export default defineFeature("hands", {
       stopGive();
       handCue.fn = null;
       av.hands = null;
+      av.reachingForWeapon = () => false;
       interiors.playerHand = null;
       remoteHands.pose = null;
+      remoteHands.reachingForWeapon = null;
     });
     return handle;
   },

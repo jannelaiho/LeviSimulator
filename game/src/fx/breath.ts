@@ -18,6 +18,8 @@ const THICK_FROM_C = -25;
 const THICK_TO_C = -48;
 const THICKER = 0.8;
 const LIFE_S = 1.5;
+/** m/s²: breath sinks from the mouth and then lifts, being warmer than the air. */
+const WARM_RISE = 0.3;
 
 export class Breath {
   readonly points: THREE.Points;
@@ -123,16 +125,18 @@ export class Breath {
   exhale(x: number, y: number, z: number, yaw: number, vx: number, vz: number, exertion: number, cold: number): void {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
+    const off = (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.1);
     for (let n = 0; n < PUFFS; n++) {
       const i = this.next;
       this.next = (this.next + 1) % N;
-      const speed = 0.25 + n * 0.12 + Math.random() * 0.2 + exertion * 0.4;
+      const speed = 0.2 + n * 0.2 + Math.random() * 0.1 + exertion * 0.4;
+      const side = off * (0.5 + n * 0.55);
       this.pos[i * 3] = x + fx * 0.28 + (Math.random() - 0.5) * 0.06;
       this.pos[i * 3 + 1] = y + (Math.random() - 0.5) * 0.04;
       this.pos[i * 3 + 2] = z + fz * 0.28 + (Math.random() - 0.5) * 0.06;
-      this.vel[i * 3] = fx * speed + vx * 0.5;
-      this.vel[i * 3 + 1] = 0.1 + Math.random() * 0.12;
-      this.vel[i * 3 + 2] = fz * speed + vz * 0.5;
+      this.vel[i * 3] = fx * speed - fz * side + vx * 0.5;
+      this.vel[i * 3 + 1] = -0.12 + n * 0.09 + Math.random() * 0.05;
+      this.vel[i * 3 + 2] = fz * speed + fx * side + vz * 0.5;
       this.age[i] = 0;
       this.peak[i] = (0.32 + Math.random() * 0.16) * (0.4 + 0.6 * cold);
     }
@@ -152,7 +156,7 @@ export class Breath {
       this.age[i] = age + dt;
       const k = age / LIFE_S;
       this.vel[i * 3] = this.vel[i * 3] * damp + wx.windX * drift * dt;
-      this.vel[i * 3 + 1] = this.vel[i * 3 + 1] * damp + 0.05 * dt;
+      this.vel[i * 3 + 1] = this.vel[i * 3 + 1] * damp + WARM_RISE * dt;
       this.vel[i * 3 + 2] = this.vel[i * 3 + 2] * damp + wx.windZ * drift * dt;
       this.pos[i * 3] += this.vel[i * 3] * dt;
       this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt;

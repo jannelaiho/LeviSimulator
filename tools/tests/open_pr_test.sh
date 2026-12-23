@@ -358,4 +358,20 @@ for way in --merge-main --title; do
   main_sha=$(git ls-remote "$REMOTE" refs/heads/main | cut -f1)
 done
 
+# A fork's own commits are unknown to the base's repository, so the cut is filled from the fork; a clone that stays shallow stops before the merge.
+g clone -q --bare "$REMOTE" "$tmp/fork.git"
+g clone -q -b feature "$tmp/fork.git" "$tmp/forker" && cd "$tmp/forker"
+for name in one two; do printf '%s\n' "$name" >"$name.txt" && g add . && g commit -qm "feat: $name"; done
+g push -q origin feature
+g clone -q --depth 1 --no-single-branch -b feature "file://$tmp/fork.git" "$tmp/cut" && g clone -q "file://$tmp/cut" "$tmp/still" && cd "$tmp/still"
+[[ $(git rev-parse --is-shallow-repository) = true ]]
+before=$(git rev-parse HEAD)
+EXISTING= run 2 --merge-main --title 'feat: next' --body-file "$tmp/body.md" --issue 7
+grep -Fq 'its full history could not be fetched' "$tmp/out"
+[[ $(git rev-parse HEAD) = "$before" && -z $(git status --porcelain) ]]
+cd "$tmp/cut"
+EXISTING= run 0 --merge-main --title 'feat: next' --body-file "$tmp/body.md" --issue 7
+[[ $(git rev-parse --is-shallow-repository) = false && $(git merge-base HEAD "$main_sha") = "$main_sha" && $(git rev-parse HEAD^1) = "$before" ]] ||
+  { cat "$tmp/out" >&2; echo 'FAIL the cut in a fork was not filled from the fork' >&2; exit 1; }
+
 printf '%s\n' 'PASS open-pr opens or updates, names another pull request for the same issue, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, works from a shallow clone, never drops a remote commit and refuses agent commits, leftover conflict markers and unformatted files'

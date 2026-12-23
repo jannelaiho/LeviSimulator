@@ -162,11 +162,17 @@ if [ -z "$existing" ]; then
 fi
 
 base_url=$(github_retry 'read the repository' gh api "repos/$repo" --jq .clone_url) || exit 2
-# A shallow clone can hide the commit the branch and the base share, and git then refuses to merge them.
-full_history=
-[ "$(git -C "$root" rev-parse --is-shallow-repository)" != true ] || full_history=--unshallow
-github_retry "fetch $base" git -C "$root" fetch -q $full_history "$base_url" "$base" || exit 2
+github_retry "fetch $base" git -C "$root" fetch -q "$base_url" "$base" || exit 2
 base_sha=$(git -C "$root" rev-parse FETCH_HEAD)
+# A shallow clone can hide the commit the branch and the base share, and git then refuses to merge them. The base's
+# repository may not know a fork's commits, so the remotes are asked too. This depth is what --unshallow means, but it
+# does not fail when another worktree has fetched the history meanwhile.
+shallow() { [ "$(git -C "$root" rev-parse --is-shallow-repository)" = true ]; }
+for source in "$base_url" $(git -C "$root" remote); do
+  shallow || break
+  github_retry "fetch the full history from $source" git -C "$root" fetch -q --depth=2147483647 --no-tags --no-write-fetch-head "$source" HEAD || true
+done
+! shallow || fail "nothing was pushed: this is a shallow clone and its full history could not be fetched (see above); run this again, or git fetch --unshallow REMOTE with the remote that has this branch"
 # Keep origin/<base> current: test:pr and reviewers diff against it, and a rebase onto another remote leaves it stale.
 git -C "$root" update-ref "refs/remotes/origin/$base" "$base_sha" 2>/dev/null || true
 # A cloud session that started outside the repository folder missed the SessionStart hook, so its identity is still

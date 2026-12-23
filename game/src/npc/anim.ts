@@ -9,6 +9,7 @@ export {
   BOARD_SKID_EDGE,
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
+  boardNotOnYet,
   boardUnderArm,
   holdBoard,
   bootsOnly,

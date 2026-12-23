@@ -13,6 +13,7 @@ import {
   BOARD_SKID_EDGE,
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
+  boardNotOnYet,
   boardUnderArm,
   bootsOnly,
   boardPose,
@@ -232,6 +233,7 @@ export class Avatar {
     this.tows.platter.visible = tow === "platter";
     if (mode !== "walk") gaitReset(this.gt);
     let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, this.slope.ahead, dt, time);
+    if (this.board && this.equipmentOn && this.equipmentT < 1 && st.hasSkis && mode === "ski" && !p.butt) boardNotOnYet(t, this.equipmentT);
     this.loadCode = 0;
     const h = this.hold;
     rate = this.holdPose(t, p, mode, time, rate);
@@ -279,7 +281,8 @@ export class Avatar {
     }
     if (em != null || h.busk > 0 || h.smoke || h.tool || p.pee || this.armsUsed) freeHandBusy(t);
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
-    if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
+    const loaded = this.loadCode !== 0 && em == null && !this.armsUsed && !p.pee;
+    if (loaded) holdLoad(t, this.loadCode);
     if (h.tool && !ht.held && !this.armsUsed && !p.pee) holdTool(t, h.tool);
     if (mode === "drive") this.satKind = this.rideKind;
     if (this.climbing?.moving && !fallen) {
@@ -290,7 +293,7 @@ export class Avatar {
       rate = 40;
     }
     if ((em != null && !t.boardLeft) || h.busk > 0 || p.pee) t.boardCarry = false;
-    holdBoard(t, h.cup || h.weapon || h.throwAt >= 0 || handAt > 0, h.smoke || this.loadCode !== 0 || handAt < 0);
+    holdBoard(t, h.cup || h.weapon || h.throwAt >= 0 || handAt > 0, h.smoke || loaded || handAt < 0);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       const { x, z } = this.root.position;

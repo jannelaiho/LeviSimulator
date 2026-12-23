@@ -24,6 +24,7 @@ const out = await build({
       `export { applyEmote, emoteToBits } from "./src/player/emotes.ts";`,
       `export { tossPose } from "./src/player/throwables.ts";`,
       `export { weaponToBits } from "./src/combat/weapons.ts";`,
+      `export { COLD_EMOTE, lookPose } from "./src/coldspot/pose.ts";`,
       `export { handPose } from "./src/hands/pose.ts";`,
       `export { newAct } from "./src/hands/timing.ts";`,
       `export { astridePose, newGait } from "./src/player/reindeerRidePose.ts";`,
@@ -53,14 +54,26 @@ const where = (p) => (!p.boardCarry ? AWAY : p.boardLeft ? LEFT : RIGHT);
 const WAVE = 1;
 const SHRUG = 6;
 
-function own(change) {
+function figure() {
   const s = M.newState(0, 0, 7);
   Object.assign(s.player, { mode: "walk", grounded: true });
   s.stats.hasSkis = true;
   const avatar = new M.Avatar();
   avatar.board = true;
+  const seen = new Set();
+  const frames = (n) => {
+    for (let i = 0; i < n; i++) {
+      avatar.update(s.player, s.stats, 1 / 60, 0, 10 + i / 60);
+      if (avatar.pose.boardCarry) seen.add(where(avatar.pose));
+    }
+    return [...seen].join(" and ") || AWAY;
+  };
+  return { s, avatar, frames };
+}
+function own(change) {
+  const { s, avatar, frames } = figure();
   change(avatar, s);
-  for (let i = 0; i < 40; i++) avatar.update(s.player, s.stats, 1 / 60, 0, 10 + i / 60);
+  frames(40);
   return avatar.pose;
 }
 const act = (side) => {
@@ -86,6 +99,8 @@ for (const [what, want, change] of [
   ["the left hand giving", RIGHT, (a) => (a.hands = act(-1))],
   ["the left hand giving, a stick in the right", AWAY, (a) => ((a.hold.weapon = true), (a.hands = act(-1)))],
   ["groceries", RIGHT, (a) => (a.hold.load = "groceries")],
+  ["a wave with groceries", LEFT, (a) => ((a.hold.load = "groceries"), (a.emote = (t) => M.applyEmote(t, WAVE, 1)))],
+  ["the thermometer", LEFT, (a) => (a.emote = M.lookPose)],
   ["fists up", AWAY, (_a, s) => (s.brawl = { ...s.brawl, downT: 0, calm: 0, guard: 1 })],
 ])
   is(
@@ -99,30 +114,66 @@ for (const [what, want, change] of [
     `own figure, ${what}`,
   );
 
+for (const [what, want, hold] of [
+  ["empty hands", RIGHT, {}],
+  ["a drink", LEFT, { cup: true }],
+  ["a rifle", AWAY, { weapon: true, gun: "rifle" }],
+])
+  for (const [from, to, how] of [
+    ["ski", "walk", "coming off"],
+    ["walk", "ski", "going on"],
+  ]) {
+    const { s, avatar, frames } = figure();
+    Object.assign(avatar.hold, hold);
+    s.player.mode = from;
+    frames(1);
+    s.player.mode = to;
+    is(frames(60), want, `own figure, the board ${how} with ${what}`);
+  }
+
 const cam = new THREE.PerspectiveCamera(60, 1.6, 0.1, 3000);
 cam.position.set(0, 2, 0);
 cam.lookAt(0, 2, -1);
 cam.updateMatrixWorld(true);
 let id = 2;
-function friend(flags) {
+const SKI = 1;
+function friend(flags, changesTo = null) {
   const remotes = new M.RemotePlayers(new THREE.Scene(), { heightAt: () => 0, features: { lifts: [] } });
   const n = id++;
   const r = remotes.add(n, "x", { jacket: 0xff0000, pants: 0x0000ff, hat: 0, skin: 0xffccaa, gear: 0xffffff, scale: 1 });
   const t = performance.now();
-  for (const dt of [1200, 900, 600]) remotes.ingest(t - dt, [[n, 0, 0, 0, -1000, 0, 0, 0, 0, flags | F.grounded | F.hasSkis | F.board, 0, 0, 0, 0, ""]], 1);
+  const send = (dt, mode) => remotes.ingest(t - dt, [[n, 0, 0, 0, -1000, 0, 0, 0, mode, flags | F.grounded | F.hasSkis | F.board, 0, 0, 0, 0, ""]], 1);
+  for (const dt of [1200, 900, 600]) send(dt, changesTo === null ? 0 : SKI - changesTo);
   for (let i = 0; i < 90; i++) remotes.update(1 / 60, 1, cam, 12, false);
-  return r.pose;
+  if (changesTo === null) return r.pose;
+  send(500, changesTo);
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) {
+    remotes.update(1 / 60, 1, cam, 12, false);
+    if (r.pose.boardCarry) seen.add(where(r.pose));
+  }
+  return [...seen].join(" and ") || AWAY;
 }
 for (const [what, want, flags] of [
   ["walking", RIGHT, 0],
   ["a wave", LEFT, M.emoteToBits(WAVE)],
   ["a shrug", AWAY, M.emoteToBits(SHRUG)],
   ["groceries", RIGHT, M.emoteToBits(25)],
+  ["the thermometer", LEFT, M.emoteToBits(M.COLD_EMOTE)],
   ["a drink", LEFT, F.cup],
   ["a pistol held", LEFT, M.weaponToBits("pistol", false, false)],
   ["a rifle held", AWAY, M.weaponToBits("rifle", false, false)],
 ])
   is(where(friend(flags)), want, `a friend, ${what}`);
+
+for (const [what, want, flags] of [
+  ["empty hands", RIGHT, 0],
+  ["a drink", LEFT, F.cup],
+  ["a rifle", AWAY, M.weaponToBits("rifle", false, false)],
+]) {
+  is(friend(flags, 0), want, `a friend, the board coming off with ${what}`);
+  is(friend(flags, SKI), want, `a friend, the board going on with ${what}`);
+}
 
 const ride = (t) =>
   M.astridePose(t, {
@@ -139,7 +190,12 @@ const ride = (t) =>
     seed: 0,
   });
 is(own((a) => (a.emote = ride)).aloft, true, "own figure on a reindeer, off the ground");
-is(own(() => {}).aloft, false, "own figure on foot, off the ground");
+const rider = figure();
+rider.avatar.emote = ride;
+rider.frames(5);
+rider.avatar.emote = null;
+rider.frames(5);
+is(rider.avatar.pose.aloft, false, "own figure back on foot, off the ground");
 M.remoteMount.pose = (_id, _s, _on, tp) => ride(tp);
 is(friend(0).aloft, true, "a friend on a reindeer, off the ground");
 M.remoteMount.pose = null;

@@ -83,10 +83,16 @@ export function holdBoard(p: Pose, rightBusy: boolean, leftBusy: boolean): void 
   else boardUnderLeftArm(p);
 }
 
-/** `along` and `across` are the rise of the snow ahead and to the right; `xc` is true while cross-country skis come off. */
+const inHand = (puttingOn: boolean, u: number): boolean => (puttingOn ? clamp01(u) < 0.38 : clamp01(u) > 0.52);
+
+/** The riding pose has the board on the feet from the start. Call this before the poses that need an arm. */
+export function boardNotOnYet(p: Pose, u: number): void {
+  if (inHand(true, u)) boardUnderArm(p);
+}
+
+/** A board in the hands is already placed, by the walking pose or `boardNotOnYet`. `along` and `across` are the rise of the snow ahead and to the right; `xc` is true while cross-country skis come off. */
 export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: number, along: number, across: number, xc: boolean): void {
   const phase = clamp01(u);
-  const carried = puttingOn ? phase < 0.38 : phase > 0.52;
   const bend = Math.sin(phase * Math.PI);
   p.crouch += (board ? 0.18 : 0.24) * bend;
   p.torsoPitch += 0.42 * bend;
@@ -94,11 +100,10 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
   p.shL += 0.16 * bend;
   p.kneeL += 0.18 * bend;
   p.kneeR += 0.18 * bend;
-  if (carried) {
+  if (inHand(puttingOn, u)) {
     bootsOnly(p);
     p.xc = false;
-    if (board) boardUnderArm(p);
-    else skisOnShoulder(p);
+    if (!board) skisOnShoulder(p);
   } else if (board) {
     p.skis = 0;
     p.poles = false;

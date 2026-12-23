@@ -12,6 +12,7 @@ import {
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
   buttPose,
+  boardNotOnYet,
   boardUnderArm,
   holdBoard,
   bootsOnly,
@@ -885,6 +886,7 @@ export class RemotePlayer {
     else if (mode === "crashed") crashPose(tp, 0, time, 0.15);
     else if (mode === "lift") this.poseLift(fr);
     else this.poseVehicle(fr);
+    if (flags & F.board && this.equipmentOn && this.equipmentT < 1 && fr.hasSkis && mode === "ski" && !fr.butt) boardNotOnYet(tp, this.equipmentT);
     const onBench = mode === "walk" && (flags & F.seated) !== 0;
     if (onBench && this.cur) this.benchH = seatHeightAt(this.cur.x, this.cur.z, fr.y);
     if (this.sitting.active) {

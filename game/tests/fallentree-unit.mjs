@@ -178,6 +178,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
       say: () => rec.said++,
       pay: (e) => rec.paid.push(e),
       move: (...to) => rec.moved.push(to),
+      free: () => true,
     });
     return { tree, rec };
   };
@@ -469,6 +470,34 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     clock = Math.ceil(clock / 1000 / STROKE) * STROKE * 1000;
     x.tree.saw(third);
     ok(x.tree.job.work === 1 && !x.tree.sawing(third), "with both ends taken a third player still counts, standing where they are");
+    {
+      const stuck = walk(99, 48);
+      const c = mk();
+      let steps = 0;
+      c.tree.o.free = () => false;
+      c.tree.o.move = () => steps++;
+      c.tree.update(1, h, 610, stuck);
+      const had = c.tree.job.work;
+      c.tree.saw(stuck);
+      ok(steps === 0 && c.tree.job.work === had + 1, "with a car parked over both ends the press counts where the player stands");
+      const shoved = mk();
+      shoved.tree.o.move = () => steps++;
+      shoved.tree.update(1, h, 610, stuck);
+      shoved.tree.saw(stuck);
+      clock += STROKE * 1000;
+      const held = shoved.tree.job.work;
+      shoved.tree.saw(stuck);
+      ok(steps === 1 && shoved.tree.job.work === held + 1, "somebody pushed off their end still saws with the next press");
+    }
+    {
+      const gone = mk(new Map([[7, { cur: { x: h.x, z: h.z, mode: "ski" } }]]));
+      gone.tree.update(1, h, 610, walk(300, 300));
+      ok(!gone.tree.othersSawing(), "a friend on skis moves no saw");
+    }
+    const before = clock;
+    clock += 60_000;
+    ok(!g.tree.sawing(me), "somebody who stops sawing lets go after a while");
+    clock = before;
     me.player.x += 1;
     ok(!g.tree.sawing(me) && g.tree.emote(me) === 0, "stepping away lets go");
   }

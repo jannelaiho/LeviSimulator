@@ -1049,6 +1049,8 @@ export class RemotePlayer {
     const tph = tp as HandPose;
     tph.held = 0;
     tph.heldTilt = 0;
+    const throwing = this.held.at >= 0 && this.held.at < THROW_TOTAL;
+    const climbing = mode === "walk" && climbFromWire(s.vcol) != null;
     if (remoteHands.pose) {
       const g = HAND_GATE;
       g.mode = mode;
@@ -1056,12 +1058,7 @@ export class RemotePlayer {
       g.grounded = grounded || mode === "lift";
       g.down = fr.fallen;
       g.fighting = fr.fightOn;
-      g.busy =
-        fr.mounted != null ||
-        (this.held.at >= 0 && this.held.at < THROW_TOTAL) ||
-        (mode === "walk" && climbFromWire(s.vcol) != null) ||
-        (mode === "walk" && emoteFromBits(flags) !== 0) ||
-        readsCold(flags);
+      g.busy = fr.mounted != null || throwing || climbing || (mode === "walk" && emoteFromBits(flags) !== 0) || readsCold(flags);
       g.yaw = s.yaw;
       g.turn = mode === "walk" && s.speed < 0.4 && !(flags & F.seated);
       g.armed = fr.armed;
@@ -1069,7 +1066,8 @@ export class RemotePlayer {
       const hr = remoteHands.pose(this.id, tp, g);
       if (hr != null) fr.rate = Math.max(fr.rate, hr);
     }
-    const load = mode === "walk" && !fr.fallen && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
+    const handsFree = !fr.fallen && !fr.fightOn && !fr.armed && !throwing && !climbing && fr.mounted == null;
+    const load = mode === "walk" && handsFree && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
     if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
     const equipmentActive = this.equipmentT < 1;
     fr.equipmentActive = equipmentActive;

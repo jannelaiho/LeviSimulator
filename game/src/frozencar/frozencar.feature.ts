@@ -33,6 +33,7 @@ import {
 import { pick } from "../math.ts";
 import { emoteToBits } from "../player/emotes";
 import type { Avatar } from "../player/avatar";
+import { inFight, standFree } from "../player/workSpot";
 import { PUSH_EMOTE, pushPose, pushSpot } from "./pose";
 
 declare module "../features/context" {
@@ -80,7 +81,7 @@ export class FrozenCar {
       target: (t: { x: number; z: number; label: string; icon: string } | null) => void;
       pay: (eur: number, text: string) => void;
       height: (x: number, z: number) => number;
-      blocked: (at: THREE.Vector3) => boolean;
+      free: (s: SimState, x: number, z: number) => boolean;
       move: (x: number, z: number, yaw: number) => void;
     },
   ) {
@@ -160,7 +161,7 @@ export class FrozenCar {
     }
     for (const side of [false, true]) {
       const at = pushSpot(c, p.x, p.z, side);
-      if (this.o.blocked(this.v.set(at.x, this.o.height(at.x, at.z), at.z))) continue;
+      if (!this.o.free(s, at.x, at.z)) continue;
       this.stand.x = at.x;
       this.stand.z = at.z;
       this.leanUntil = this.clock + LEAN_S;
@@ -290,15 +291,15 @@ export default defineFeature("frozencar", {
       target: (t) => (events.carTarget = t),
       pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
       height: (x, z) => ctx.world.heightAt(x, z),
-      blocked: (at) => ctx.world.collide(at, 0.3),
+      free: (s, x, z) => standFree((at, r) => ctx.world.collide(at, r), s, x, ctx.world.heightAt(x, z), z),
       move: (x, z, yaw) => ctx.push({ type: "teleport", x, z, yaw }),
     });
     const { avatar } = ctx;
     const prevEmote = avatar.emote;
-    avatar.emote = (t, mode, time) => fc.pose(t, ctx.state(), time, avatar.look) ?? prevEmote?.(t, mode, time) ?? null;
+    avatar.emote = (t, mode, time) => prevEmote?.(t, mode, time) ?? (inFight(avatar) ? null : fc.pose(t, ctx.state(), time, avatar.look));
     const net = ctx.get("net");
     const prevBits = net.emoteBits;
-    net.emoteBits = () => (fc.leaning(ctx.state()) ? emoteToBits(PUSH_EMOTE) : (prevBits?.() ?? 0));
+    net.emoteBits = () => prevBits?.() || (fc.leaning(ctx.state()) && !inFight(avatar) ? emoteToBits(PUSH_EMOTE) : 0);
     ctx.onFrame("player", (f) => fc.update(f.dt, f.state, f.paused || !f.playing));
     ctx.debug("frozencar", fc);
     ctx.onDispose(fc.dispose);

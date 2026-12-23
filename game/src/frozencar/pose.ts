@@ -29,7 +29,8 @@ export function pushPose(p: Pose, time: number, at: number, scale: number, bulk:
   rideLegIK(p, -1, -0.12, 0.085 - hip, 0.02);
   rideLegIK(p, 1, 0.14, 0.1 - hip, 0.52 + 0.06 * k);
   p.footR = -0.35;
-  for (const side of [-1, 1]) rideArmIK(p, side, side * 0.24, HANDS_UP / s - hip, -PUSH_STAND / s, bulk);
+  rideArmIK(p, -1, -0.24, HANDS_UP / s - hip, -PUSH_STAND / s, bulk);
+  rideArmIK(p, 1, 0.24, HANDS_UP / s - hip, -PUSH_STAND / s, bulk);
   p.fistL = p.fistR = 0;
   p.skis = 0;
   p.poles = p.boardCarry = false;

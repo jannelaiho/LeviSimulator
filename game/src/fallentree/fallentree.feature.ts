@@ -18,6 +18,7 @@ import { cutAt, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, SAW_STAND, sawPose, sawSlide 
 import type { Pose } from "../npc/rig";
 import type { Avatar } from "../player/avatar";
 import { emoteToBits, remoteEmoteFor } from "../player/emotes";
+import { inFight, standFree } from "../player/workSpot";
 import { worldShift } from "../net/worldClock";
 
 declare module "../sim/deeds" {
@@ -38,6 +39,9 @@ const MINE_KEY = "levi.fallentree.mine";
 const KEEP = 2;
 const LEFT_M = 0.4;
 const TAKEN_M = 0.9;
+const SAWYER_M = 4;
+const REST_S = 6;
+const RETAKE_S = 2;
 export const TREE_LINE = (eur: number) => `🌲 The road is open again. The drivers chip in €${eur}.`;
 const THANKS = ['"Kiitos! Finally!"', '"Thank you, strong people!"', '"I almost drove around it. Through the forest."'];
 
@@ -63,7 +67,7 @@ export class FallenTree {
   private readonly standing = new THREE.Group();
   private readonly logs = new THREE.Group();
   private readonly blade = new THREE.Group();
-  private readonly stand = { x: 0, z: 0, far: 0 };
+  private readonly stand = { x: 0, z: 0, far: 0, takenAt: -Infinity, pressedAt: -Infinity };
   private slide = 0;
   private shown = -1;
   private pressedAt = -1;
@@ -79,11 +83,12 @@ export class FallenTree {
       height: (x: number, z: number) => number;
       tangent: (x: number, z: number) => [number, number];
       fixed: number[];
-      players: Parameters<Witness["watch"]>[0];
+      players: ReadonlyMap<number, { cur: { x: number; z: number; mode?: string } | null }>;
       send: (op: "prog" | "done", data: number[]) => boolean;
       say: (text: string, at: THREE.Vector3) => void;
       pay: (eur: number, text: string) => void;
       move: (x: number, z: number, yaw: number) => void;
+      free: (s: SimState, x: number, z: number) => boolean;
     },
   ) {
     this.group.visible = false;
@@ -148,11 +153,14 @@ export class FallenTree {
   private saw(s: SimState): boolean {
     const j = this.near(s);
     if (!j || !this.spot) return false;
-    if (!this.sawing(s) && this.takeHold(s)) {
+    const now = performance.now() / 1000;
+    this.stand.pressedAt = now;
+    if (!this.sawing(s) && now - this.stand.takenAt > RETAKE_S && this.takeHold(s)) {
+      this.stand.takenAt = now;
       this.pressedAt = -1;
       return true;
     }
-    const r = j.press(this.pressedAt >= 0 ? this.pressedAt : performance.now() / 1000, ease());
+    const r = j.press(this.pressedAt >= 0 ? this.pressedAt : now, ease());
     this.pressedAt = -1;
     if (r === "jam") this.sound("creak", { pitch: 1.8 });
     if (r === "hit") {
@@ -163,7 +171,7 @@ export class FallenTree {
     return true;
   }
 
-  /** Steps the player to a free end of the saw, the nearer one first. False when friends hold both. */
+  /** Steps the player to a free end of the saw, the nearer one first. False when neither is free. */
   private takeHold(s: SimState): boolean {
     const sp = this.spot!;
     const p = s.player;
@@ -171,7 +179,7 @@ export class FallenTree {
     for (const far of [near, -near]) {
       const x = sp.x - sp.tz * SAW_X - sp.tx * SAW_STAND * far;
       const z = sp.z + sp.tx * SAW_X - sp.tz * SAW_STAND * far;
-      let taken = false;
+      let taken = !this.o.free(s, x, z);
       for (const r of this.o.players.values()) taken ||= !!r.cur && Math.hypot(r.cur.x - x, r.cur.z - z) < TAKEN_M;
       if (taken) continue;
       this.stand.x = x;
@@ -185,11 +193,17 @@ export class FallenTree {
 
   sawing(s: SimState): boolean {
     const { stand } = this;
+    if (performance.now() / 1000 - stand.pressedAt > REST_S * ease()) return false;
     return !!stand.far && !!this.near(s) && Math.hypot(s.player.x - stand.x, s.player.z - stand.z) < LEFT_M;
   }
 
   private othersSawing(): boolean {
-    for (const id of this.o.players.keys()) if (remoteEmoteFor(id, SAW_EMOTE) >= 0 || remoteEmoteFor(id, SAW_FAR_EMOTE) >= 0) return true;
+    const sp = this.spot;
+    if (!sp) return false;
+    for (const [id, { cur }] of this.o.players) {
+      if (cur?.mode !== "walk" || Math.hypot(cur.x - sp.x, cur.z - sp.z) > SAWYER_M) continue;
+      if (remoteEmoteFor(id, SAW_EMOTE) >= 0 || remoteEmoteFor(id, SAW_FAR_EMOTE) >= 0) return true;
+    }
     return false;
   }
 
@@ -396,14 +410,16 @@ export default defineFeature("fallenTree", {
         ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } });
       },
       move: (x, z, yaw) => ctx.push({ type: "teleport", x, z, yaw }),
+      free: (s, x, z) => standFree((at, r) => ctx.world.collide(at, r), s, x, ctx.world.heightAt(x, z), z),
     });
     const { avatar } = ctx;
     const prevEmote = avatar.emote;
-    avatar.emote = (t, mode, time) => tree.pose(t, ctx.state(), time, avatar.look) ?? prevEmote?.(t, mode, time) ?? null;
+    avatar.emote = (t, mode, time) => prevEmote?.(t, mode, time) ?? (inFight(avatar) ? null : tree.pose(t, ctx.state(), time, avatar.look));
     const prevBits = net.emoteBits;
     net.emoteBits = () => {
-      const id = tree.emote(ctx.state());
-      return id ? emoteToBits(id) : (prevBits?.() ?? 0);
+      const other = prevBits?.() ?? 0;
+      const id = other || inFight(avatar) ? 0 : tree.emote(ctx.state());
+      return id ? emoteToBits(id) : other;
     };
     const findTree = (now: number): Happening | null => events.rules.active(now, "tree");
     const stopListening = net.listenQuest(TREE_QID, (id, nick, op, data) => {

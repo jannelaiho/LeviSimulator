@@ -69,6 +69,7 @@ export function countGpu() {
       if (c) pixels += c.width * c.height * 4;
       else canvases.delete(ref);
     }
-    return { tex: total(held.tex, (m) => total(m)), buf: total(held.buf) + total(held.rb), canvas: pixels };
+    // three.js never deletes the buffers of a shape that was not disposed, so their number shows a small leak
+    return { tex: total(held.tex, (m) => total(m)), buf: total(held.buf) + total(held.rb), canvas: pixels, buffers: held.buf.size };
   };
 }

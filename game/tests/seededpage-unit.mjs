@@ -8,6 +8,7 @@ const ok = (c, m) => {
 };
 
 const STEP = 1000 / 60;
+let real = 5;
 function page(seed, options) {
   let native = [];
   const clicks = [];
@@ -20,7 +21,7 @@ function page(seed, options) {
   const win = {
     Math: Object.create(Math),
     Date,
-    performance: { now: () => 5 },
+    performance: { now: () => real },
     requestAnimationFrame: (fn) => native.push(fn),
     setTimeout: nativeTimer,
     setInterval: nativeTimer,
@@ -180,5 +181,12 @@ const starts = ({ win }) => {
 ok(starts(page(1)) && !starts(page(1, { silent: true })), "sound starts, but not in a page for pictures");
 ok(page(1).win.CompressionStream === undefined, "the game makes no backup, which would end in real time");
 ok(!page(1).win.__seed.idsDrawn(), "a page that made no ids says so");
+
+const timed = page(1);
+timed.win.requestAnimationFrame(() => (real += 7));
+timed.tick();
+real += 100;
+timed.tick(3);
+ok(timed.win.__seed.busyMs === 7, `the script time counts what the frames took, not the time between them (${timed.win.__seed.busyMs})`);
 
 process.exit(bad ? 1 : 0);

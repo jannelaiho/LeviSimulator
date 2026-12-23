@@ -2,13 +2,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { crowdScript } from "./helpers/crowd.mjs";
 import { frameLimit, liftGameLimits, NO_DISPLAY_LIMIT } from "./helpers/frameLimits.mjs";
 import { filmCamera } from "./helpers/cameraFilm.mjs";
 import { countDraws, featureCosts, sampleTimes, watchHooks } from "./helpers/featureCosts.mjs";
+import { combineRounds, leaveOutDraws, measureInTurns, playedFrames } from "./helpers/inTurns.mjs";
 import { findLoneTree, holdCamera, readTree, TREE_KINDS } from "./helpers/loneTree.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
 import { isPerDraw, steadyTime } from "./helpers/steadyTime.mjs";
+import { crowdStillMoving, joinCrowd } from "./helpers/seededCrowd.mjs";
 import { enterSeeded, readSeed, SEED_STEP_MS, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
 import { doorFadeOver, enterVenue, leaveVenue } from "./helpers/venueStop.mjs";
 import {
@@ -88,6 +91,8 @@ function allocators(head, seconds, frames, top) {
   };
 }
 
+const num = (v) => (v === null || v === "" ? null : Number(v));
+
 const args = process.argv.slice(2);
 const pos = [];
 const opt = {
@@ -113,6 +118,10 @@ const opt = {
   ski: false,
   settle: null,
   seed: null,
+  crowd: null,
+  against: null,
+  switch: null,
+  turns: 90,
   low: false,
   date: null,
   phone: false,
@@ -151,6 +160,10 @@ const WITH_VALUE = new Set([
   "top",
   "settle",
   "seed",
+  "crowd",
+  "against",
+  "switch",
+  "turns",
   "do",
   "print",
   "gfx",
@@ -197,6 +210,7 @@ if (!base || !outDir) {
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
     "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--print js]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--film every[xpictures]] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
   );
+  console.error("       --seed n [--crowd people] [--against <base url of the build before> | --switch <name on window>] [--turns pairs]");
   console.error("       --seed plays offline: no other players, and every answer of the server is a 502");
   process.exit(2);
 }
@@ -211,6 +225,27 @@ if (stops.some((s) => s.tree) && opt.draws) throw new Error("--draws turns the c
 if (stops.some((s) => s.tree) && SOFTWARE && !opt.gfx && !opt.low && !opt.phone)
   console.error("look: without a graphics card the game picks low graphics, which draws other trees: give --gfx high for a computer's");
 if (stops.some((s) => s.venue) && (opt.ski || opt.roots)) throw new Error("--ski and --roots measure outdoors: leave out --venue");
+const CROWD = num(opt.crowd);
+const COMPARES = opt.against !== null || opt.switch !== null;
+const TURNS = Number(opt.turns);
+if (CROWD !== null && opt.seed === null) throw new Error("--crowd needs --seed: without it the people walk differently in every run");
+if (CROWD !== null && stops.some((s) => s.venue)) throw new Error("--crowd walks, skis and drives outdoors: leave out --venue");
+if (opt.against !== null && opt.switch !== null) throw new Error("--against compares two builds and --switch two ways inside one: give one of them");
+if (COMPARES && opt.seed === null) throw new Error("--against and --switch need --seed, so that both sides play the same frames");
+if (
+  COMPARES &&
+  (pictures.some((p) => p.shot) ||
+    opt.title ||
+    opt.perf ||
+    opt.profile ||
+    opt.roots ||
+    opt.draws ||
+    opt.freeze ||
+    opt.ski ||
+    steps.some(([k]) => k === "print"))
+)
+  throw new Error("--against and --switch only measure: leave out --shot, --title, --freeze, --perf, --profile, --ski, --roots, --draws and --print");
+if (COMPARES && !(Number.isInteger(TURNS) && TURNS >= 2)) throw new Error("--turns is how often each side has its turn in a round, 2 or more");
 fs.mkdirSync(outDir, { recursive: true });
 
 const PLACES = {
@@ -260,7 +295,6 @@ if (filmed && (opt.freeze || stops.some((s) => s.tree))) throw new Error("--film
 if (pictures.some((p) => p.film && p.crop)) throw new Error("--film shows the whole screen: leave out --crop");
 // a seeded frame is always 1/60 s, where a software frame is about 1/10 s, so the crowd needs more of them to fill in
 const SETTLE = Number(opt.settle ?? (SEED === null ? 30 : 120));
-const num = (v) => (v === null || v === "" ? null : Number(v));
 
 const frames = (page, n) =>
   page.evaluate(
@@ -277,26 +311,6 @@ const frames = (page, n) =>
 
 const SEEDED_PROFILE_FPS = 30;
 const untilTrue = SEED === null ? until : untilSeeded;
-
-// Runs the real render path with the GL draw calls turned into no-ops, so the CPU time is the game's JS plus three's
-// traversal and state setup, not rasterisation (which software WebGL would drown it in).
-const leaveOutDraws = (page) =>
-  page.evaluate(() => {
-    const gl = window.__levi.renderer.getContext();
-    const kept = {};
-    for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements"]) {
-      kept[k] = gl[k];
-      gl[k] = () => {};
-    }
-    const several = gl.getExtension("WEBGL_multi_draw");
-    if (several) several.multiDrawElementsWEBGL = () => {};
-    window.__drawAgain = () => {
-      if (several) delete several.multiDrawElementsWEBGL;
-      for (const k in kept) gl[k] = kept[k];
-      if ("__e2eDraw" in window) window.__e2eDraw = 0;
-    };
-    if ("__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
-  });
 
 // whole rounds of the shadows, which are drawn every second or third frame
 const DRAW_FRAMES = 12;
@@ -462,14 +476,22 @@ function aimCamera(page, stop, home) {
   );
 }
 
+class NoEntry extends Error {}
+
 const followPlayer = (page, on) =>
   page.evaluate((on) => {
     window.__levi.rig.autoFollow = on;
   }, on);
 
 const ROADS_SETTLE_MS = 10_000;
-const scene = { date: pictures[0].date, roadsAt: undefined, time: null, weather: null };
+const FIRST_DATE = pictures[0].date;
+const pages = [];
+const homes = new WeakMap();
+// the turns of both sides, which one page plays with --switch, and two minutes for the steps before
+const CROWD_SECONDS = 120 + (playedFrames(TURNS) * SEED_STEP_MS) / 1000;
+const scenes = new WeakMap();
 async function setScene(page, { date, time, weather }) {
+  const scene = scenes.get(page);
   if (date && date !== scene.date) {
     if (!(await page.evaluate((d) => window.__leviSeason.setDate(d), date))) throw new Error(`--date ${date} is not YYYY-MM-DD[THH:MM] or MM-DD`);
     scene.date = date;
@@ -650,33 +672,15 @@ async function drawPicture(page, { shot, crop, film, cam = null, last = null }, 
   return { line: { shot: file, ...hidden, ...drawn, ...error }, result };
 }
 
-const watch = watchRun((error) => {
-  console.log(JSON.stringify({ error }));
-  // Playwright kills its browser when this process ends; a browser out of memory may never answer close()
-  process.exit(1);
-});
-// the small headless browser hears no click while frames come without a pause; the full one does
-const browser = await chromium.launch(opt.uncapped ? { args: [...GPU_ARGS, ...NO_DISPLAY_LIMIT], channel: "chromium" } : { args: GPU_ARGS });
-let failed = false;
-let page;
-try {
-  // a seeded page lives on a fixed day in January
-  const date =
-    scene.date || (opt.live && SEED !== null && !/(^|[?&])date=/.test(opt.query) ? new Date().toLocaleDateString("sv", { timeZone: "Europe/Helsinki" }) : "");
-  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${date ? `&date=${encodeURIComponent(date)}` : ""}${debugQuery(opt.query)}`;
-  const url = `${base.replace(/\/$/, "")}/?debug${query}${opt.live ? "" : neutralQuery(query)}`;
-  if (opt.title) {
-    const errors = await titlePictures(browser, url, outDir);
-    if (errors.length) console.log(JSON.stringify({ errors }));
-    await browser.close();
-    process.exit(errors.length ? 1 : 0);
-  }
+async function openGame(url) {
   const ctx = await browser.newContext(
     opt.phone
       ? { viewport: view, deviceScaleFactor: Number(opt.dpr || 2), isMobile: true, hasTouch: true }
       : { viewport: view, deviceScaleFactor: Number(opt.dpr || 1) },
   );
-  page = watchErrors(await ctx.newPage());
+  const page = watchErrors(await ctx.newPage());
+  pages.push(page);
+  scenes.set(page, { date: FIRST_DATE, roadsAt: undefined, time: null, weather: null });
   // software WebGL keeps the page busy for tens of seconds at a time; Playwright's 30 s click limit then fails at Create
   page.setDefaultTimeout(120000 * SLOW);
   if (SOFTWARE && process.env.E2E_POINTER_LOCK !== "real") await page.addInitScript(fakePointerLock);
@@ -686,7 +690,7 @@ try {
   if (Number(opt.profile) > 0) await page.addInitScript(`(${watchHooks})(window)`);
   // without a limit software WebGL would draw the title screen without a pause, and the page would hear no click
   if (SEED !== null || opt.uncapped || (!opt.perf && !opt.roots)) await suppressDraws(page);
-  if (SEED !== null) await seedPage(page, SEED, { silent: !(opt.perf || opt.profile) });
+  if (SEED !== null) await seedPage(page, SEED, { silent: !(opt.perf || opt.profile || COMPARES) });
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
   await page.goto(url);
@@ -699,25 +703,101 @@ try {
 
   if (pictures.some((p) => p.weather)) await holdOffHappenings(page, ["aurora", "storm"]);
   await setScene(page, pictures[0]);
-  const home = await page.evaluate(() => ({ dist: window.__levi.rig.dist, pitch: window.__levi.rig.pitch }));
-  for (const stop of stops) {
-    const target = { x: 0, z: 0 };
-    watch.at(`going to ${stop.where}`);
-    if (!(await leaveVenue(page, untilTrue))) throw new Error(`could not leave the venue before ${stop.where}`);
-    let tree = null;
-    await page.evaluate(`(${holdCamera})(window.__levi, null)`);
-    if (stop.tree) tree = await goToTree(page, stop, target);
-    else if (stop.venue) {
-      const entered = await enterVenue(page, stop.where);
-      if (entered !== true) {
+  homes.set(page, await page.evaluate(() => ({ dist: window.__levi.rig.dist, pitch: window.__levi.rig.pitch })));
+  return { ctx, page };
+}
+
+/** The lone tree the player stands at, if the stop asks for one; throws a `NoEntry` for a venue that lets nobody in. */
+async function goToStop(page, stop, target) {
+  if (!(await leaveVenue(page, untilTrue))) throw new Error(`could not leave the venue before ${stop.where}`);
+  let tree = null;
+  await page.evaluate(`(${holdCamera})(window.__levi, null)`);
+  if (stop.tree) tree = await goToTree(page, stop, target);
+  else if (stop.venue) {
+    const entered = await enterVenue(page, stop.where);
+    if (entered !== true) throw new NoEntry(entered);
+    Object.assign(target, await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z })));
+  } else await goOutdoors(page, stop, target);
+  await doorFadeOver(page, untilTrue);
+  if (!tree) await aimCamera(page, stop, homes.get(page));
+  if (CROWD !== null) await joinCrowd(page, crowdScript({ count: CROWD, centre: target, seconds: CROWD_SECONDS }));
+  return tree;
+}
+
+async function settleAt(page, stop, target) {
+  await goToStop(page, stop, target);
+  for (const picture of pictures) {
+    await setScene(page, picture);
+    await runSteps(page, picture.do, stop);
+    await frames(page, SETTLE);
+    await settleShade(page);
+  }
+}
+
+/** Two rounds in fresh pages: whichever page is opened first runs a little faster, so each side is first once. */
+async function compareSides(address) {
+  const urls = opt.switch === null ? { after: address(base), before: address(opt.against) } : { both: address(base) };
+  const lines = stops.map((stop) => ({ stop: stop.label, x: 0, z: 0, low: opt.low, phone: opt.phone, rounds: [] }));
+  for (const order of [Object.keys(urls), Object.keys(urls).reverse()]) {
+    const opened = {};
+    for (const side of order) opened[side] = await openGame(urls[side]);
+    for (const [i, stop] of stops.entries()) {
+      const target = { x: 0, z: 0 };
+      watch.at(`going to ${stop.where} on both sides`);
+      try {
+        for (const side of order) await settleAt(opened[side].page, stop, target);
+      } catch (e) {
+        if (!(e instanceof NoEntry)) throw e;
         failed = true;
-        console.log(JSON.stringify({ stop: stop.label, error: entered }));
+        lines[i].error = e.message;
         continue;
       }
-      Object.assign(target, await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z })));
-    } else await goOutdoors(page, stop, target);
-    await doorFadeOver(page, untilTrue);
-    if (!tree) await aimCamera(page, stop, home);
+      Object.assign(lines[i], { x: +target.x.toFixed(1), z: +target.z.toFixed(1) });
+      watch.at(`measuring ${stop.where} by turns`);
+      const { page: only } = opened.both ?? {};
+      lines[i].rounds.push(await measureInTurns({ after: only ?? opened.after.page, before: only ?? opened.before.page }, { pairs: TURNS, name: opt.switch }));
+      if (CROWD !== null) for (const { page } of Object.values(opened)) await crowdStillMoving(page);
+    }
+    // the page errors are read at the end, from what was heard while it was open
+    for (const { ctx } of Object.values(opened)) await ctx.close();
+  }
+  for (const { rounds, ...line } of lines) console.log(JSON.stringify(line.error ? line : { ...line, ...combineRounds(rounds) }));
+}
+
+const watch = watchRun((error) => {
+  console.log(JSON.stringify({ error }));
+  // Playwright kills its browser when this process ends; a browser out of memory may never answer close()
+  process.exit(1);
+});
+// the small headless browser hears no click while frames come without a pause; the full one does
+const browser = await chromium.launch(opt.uncapped ? { args: [...GPU_ARGS, ...NO_DISPLAY_LIMIT], channel: "chromium" } : { args: GPU_ARGS });
+let failed = false;
+try {
+  // a seeded page lives on a fixed day in January
+  const date =
+    FIRST_DATE || (opt.live && SEED !== null && !/(^|[?&])date=/.test(opt.query) ? new Date().toLocaleDateString("sv", { timeZone: "Europe/Helsinki" }) : "");
+  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${date ? `&date=${encodeURIComponent(date)}` : ""}${debugQuery(opt.query)}`;
+  const address = (from) => `${from.replace(/\/$/, "")}/?debug${query}${opt.live ? "" : neutralQuery(query)}`;
+  if (opt.title) {
+    const errors = await titlePictures(browser, address(base), outDir);
+    if (errors.length) console.log(JSON.stringify({ errors }));
+    await browser.close();
+    process.exit(errors.length ? 1 : 0);
+  }
+  if (COMPARES) await compareSides(address);
+  const { ctx, page } = COMPARES ? {} : await openGame(address(base));
+  for (const stop of COMPARES ? [] : stops) {
+    const target = { x: 0, z: 0 };
+    watch.at(`going to ${stop.where}`);
+    let tree;
+    try {
+      tree = await goToStop(page, stop, target);
+    } catch (e) {
+      if (!(e instanceof NoEntry)) throw e;
+      failed = true;
+      console.log(JSON.stringify({ stop: stop.label, error: e.message }));
+      continue;
+    }
     let line;
     for (const picture of pictures) {
       if (line) console.log(JSON.stringify(line));
@@ -900,15 +980,16 @@ try {
       await page.evaluate(() => window.__seed?.pause());
     }
     console.log(JSON.stringify(line));
+    if (CROWD !== null) await crowdStillMoving(page);
   }
-  if (!pictures.some((p) => p.shot || p.do.length) && !Number(opt.perf) && !Number(opt.profile) && !opt.roots && !opt.draws)
+  if (!pictures.some((p) => p.shot || p.do.length) && !Number(opt.perf) && !Number(opt.profile) && !opt.roots && !opt.draws && !COMPARES)
     console.error("no picture was saved: add --shot NAME");
 } catch (e) {
   failed = true;
   console.log(JSON.stringify({ error: String(e.message ?? e) }));
 } finally {
   // an offline preview has no Worker, so its API calls fail with 502
-  const errs = page ? realErrors(page, /Failed to load resource: the server responded with a status of 502/) : [];
+  const errs = pages.flatMap((page) => realErrors(page, /Failed to load resource: the server responded with a status of 502/));
   if (errs.length) {
     failed = true;
     const isShader = (e) => /THREE\.WebGLProgram/.test(e);

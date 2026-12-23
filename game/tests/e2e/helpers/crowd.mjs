@@ -236,14 +236,14 @@ export class CrowdPlayer {
     this.ws.send(data);
   }
 
-  state() {
+  state(seconds = (performance.now() - this.t0) / 1000) {
     // indoors a place is counted in metres of that room
     if (this.interior)
       return [this.x, this.y ?? 0, this.z]
         .map((v) => Math.round(v * 100))
         .concat(yawToWire(this.yaw ?? 0), MODES.indexOf("inside"), 0, 0, F.grounded, 0, 0, 0, this.interior);
     const speed = this.moving ? PACE[this.job] : 0;
-    const at = along(this.path, this.from + ((performance.now() - this.t0) / 1000) * speed, this.side);
+    const at = along(this.path, this.from + seconds * speed, this.side);
     const driving = this.job === "drive";
     return [
       Math.round(at.x * 100),
@@ -334,6 +334,24 @@ export async function fillRoom({
   }
   tally.reset();
   return crowd;
+}
+
+/** What the server of a full room would send, written down beforehand: the same people on the same lines in every run. The player of the page is number 1. */
+export function crowdScript({ count = ROOM_CAP - 1, mix = MIX, centre = SQUARE, seconds }) {
+  if (!(Number.isInteger(count) && count > 0 && count < ROOM_CAP)) throw new Error(`crowd: from 1 to ${ROOM_CAP - 1} others fit in a room, not ${count}`);
+  const jobs = mixJobs(mix);
+  const heightAt = loadHeights();
+  const paths = loadPaths(centre, false);
+  const people = Array.from({ length: count }, (_, i) => {
+    const job = pick(jobs, i);
+    return new CrowdPlayer(i, job, pick(paths[job], i), { heightAt, moving: true });
+  });
+  const idOf = (p) => p.i + 2;
+  const players = people.map((p) => ({ id: idOf(p), nick: p.nick, look: p.look, s: p.state(0) }));
+  const batches = Array.from({ length: Math.ceil((seconds * 1000) / SEND_MS) }, (_, k) =>
+    people.map((p) => [idOf(p), 0, ...p.state(((k + 1) * SEND_MS) / 1000)]),
+  );
+  return { welcome: { id: 1, nick: "Tester", room: "crowd", cap: ROOM_CAP, players, chat: [], fx: SERVER_FX }, batches, everyMs: SEND_MS };
 }
 
 export function summary(crowd) {

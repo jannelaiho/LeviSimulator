@@ -80,7 +80,59 @@ async function visit(page, place) {
     return null;
   }, place);
   if (failed) throw new Error(`visit ${place}: ${failed}`);
-  // frames are drawn only on request, and textures arrive with the first draws of a place
+  await visitSettled(page);
+}
+
+const THROWN = ["bottle", "chair", "pan", "shovel"];
+const THROW_WARMUP = 2;
+const THROW_AGAIN = 3;
+// room for what else is first drawn meanwhile, such as a passer-by
+const THROW_BUFFERS = 40;
+
+// by frames, not time: a slow machine would otherwise let a thing fly past without ever drawing it
+const drawn = (page, frames) =>
+  page.evaluate(
+    (n) =>
+      new Promise((done) => {
+        const next = () => (n-- > 0 ? requestAnimationFrame(next) : done());
+        next();
+      }),
+    frames,
+  );
+
+async function throwThings(page) {
+  // the same shapes are drawn into a small picture, many times faster without a graphics card
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 180 });
+  await page.evaluate(() => (window.__e2eDraw = 1e6));
+  for (const weapon of THROWN) {
+    await page.evaluate((w) => {
+      const L = window.__levi;
+      if (L.state.crime) L.state.crime.heat = 0;
+      L.commands.push({ type: "crime", cmd: { a: "take", w } });
+    }, weapon);
+    const ready = await until(page, (w) => window.__levi.state.crime?.weapon?.id === w && window.__leviThrow.debug().wind === null, weapon, 60000);
+    if (!ready) throw new Error(`throw: the ${weapon} never came to hand`);
+    await drawn(page, 2);
+    const before = await page.evaluate(() => window.__leviThrow.stats.thrown);
+    await page.keyboard.down("KeyR");
+    await drawn(page, 2);
+    await page.keyboard.up("KeyR");
+    if (!(await until(page, (n) => window.__leviThrow.stats.thrown > n, before, 60000))) throw new Error(`throw: the ${weapon} never left the hand`);
+    await drawn(page, 5);
+  }
+  await page.evaluate(() => {
+    const s = window.__levi.state;
+    s.crime.ground = [];
+    s.crime.heat = 0;
+  });
+  await drawn(page, 2);
+  await page.evaluate(() => (window.__e2eDraw = 0));
+  await page.setViewportSize(size);
+}
+
+// frames are drawn only on request, and textures arrive with the first draws of a place
+async function visitSettled(page) {
   for (let i = 0; i < 4; i++) {
     await page.evaluate(() => (window.__e2eDraw = 1));
     await page.waitForTimeout(1500);
@@ -108,16 +160,31 @@ async function run(device) {
     await visit(page, "square");
     rows.push(await measure(page, cdp, `round ${round}`));
   }
-  console.log(`\n${device}: MB held`);
+  // standing still beside the square, away from people who would fight back, so that only the throws change
+  await page.evaluate(() => {
+    const L = window.__levi;
+    const [x, z] = L.world.stats.square;
+    L.commands.push({ type: "teleport", x: x + 20, z: z + 20, yaw: 1 });
+  });
+  await visitSettled(page);
+  // the first few draw each kind of thing for the first time
+  for (let i = 0; i < THROW_WARMUP; i++) await throwThings(page);
+  const once = await measure(page, cdp, "thrown");
+  for (let i = 0; i < THROW_AGAIN; i++) await throwThings(page);
+  const again = await measure(page, cdp, "thrown more");
+  rows.push(once, again);
+  console.log(`\n${device}: MB held, and the number of GPU buffers`);
   console.table(Object.fromEntries(rows.map(({ label, ...row }) => [label, row])));
   const total = (row) => COLUMNS.reduce((sum, c) => sum + row[c], 0);
-  const grew = total(rows.at(-1)) - total(rows[1]);
+  const grew = total(rows[ROUNDS]) - total(rows[1]);
   console.log(`${device}: grew ${grew} MB from round 1 to round ${ROUNDS} (limit ${LIMIT} MB)`);
+  const left = again.buffers - once.buffers;
+  console.log(`${device}: ${left} more GPU buffers after ${THROW_AGAIN * THROWN.length} more throws (limit ${THROW_BUFFERS})`);
   // without a Worker behind the build every api call fails
   const errors = realErrors(page, /Failed to load resource/);
   if (errors.length) console.log(JSON.stringify({ errors: errors.slice(0, 5) }));
   await browser.close();
-  return grew <= LIMIT && !errors.length;
+  return grew <= LIMIT && left <= THROW_BUFFERS && !errors.length;
 }
 
 let ok = true;

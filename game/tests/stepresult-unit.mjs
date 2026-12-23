@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { helperWatch } from "./e2e/helpers/helperWatch.mjs";
 import { looksOf, pausedLine } from "./e2e/helpers/playerLooks.mjs";
+import { runGroup } from "./e2e/helpers/runGroup.mjs";
 import { shiftedClock } from "./e2e/helpers/shiftedClock.mjs";
 import { dateTogether } from "./e2e/lib.mjs";
-import { formatResult, pageFaults, stepLimit, stepRunner } from "./e2e/helpers/stepResult.mjs";
+import { formatResult, pageFaults, RunStopped, stepLimit, stepRunner, stopWatch } from "./e2e/helpers/stepResult.mjs";
 
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 const JPG = [0xff, 0xd8, 0xff];
@@ -19,8 +23,13 @@ assert.deepEqual(JSON.parse(formatResult({ a: [1, 2] })), { a: [1, 2] });
 
 // tools/run-e2e.sh --players starts a copy of players.mjs from a folder beside helpers/, so its imports must resolve there
 const players = readFileSync(new URL("./e2e/helpers/players.mjs", import.meta.url), "utf8");
-for (const [, from] of players.matchAll(/ from "(\.[^"]+)";/g)) assert.ok(existsSync(new URL(from, new URL("./e2e/copy/", import.meta.url))), from);
+const imports = [...players.matchAll(/(?: from |import\()"(\.[^"]+)"/g)];
+assert.ok(imports.length > 5, "the imports are found");
+for (const [, from] of imports) assert.ok(existsSync(new URL(from, new URL("./e2e/copy/", import.meta.url))), from);
 const reports = [];
+// from here on the runner takes every uncaught error, a failed check of this test included, as a report
+process.exitCode = 1;
+process.on("exit", (code) => code && console.log("FAIL the test did not reach its end; reports left:", reports));
 const runStep = stepRunner((name, text) => reports.push([name, text]), pictures);
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 await runStep("good", async () => 7);
@@ -120,8 +129,69 @@ end();
 await soon(1);
 assert.equal(limit.line(), null);
 
+let stopAsked = false;
+const stopping = stopWatch(() => stopAsked, 5);
+assert.equal(await stopping.race(soon(1).then(() => "ended")), "ended");
+let closeBrowser;
+const endless = runStep("endless", () =>
+  stopping.race(
+    new Promise((_, no) => {
+      closeBrowser = () => {
+        no(new Error("the browser has been closed"));
+        void Promise.reject(new Error("a forgotten click"));
+      };
+    }),
+  ),
+);
+await soon(20);
+assert.deepEqual(reports, []);
+assert.equal(stopping.signal.aborted, false);
+stopAsked = true;
+await Promise.race([endless, soon(2000)]);
+assert.deepEqual(reports, [["endless", "CUT OFF: the run was stopped before this ended"]]);
+assert.equal(stopping.signal.aborted, true);
+closeBrowser();
+await soon(20);
+assert.equal(reports.length, 1, "what fails because the browser closes is not reported");
+await assert.rejects(stopping.race(new Promise(() => {})), RunStopped);
+
+assert.equal((await runGroup("sh", ["-c", "echo built"])).stdout, "built\n");
+await assert.rejects(runGroup("sh", ["-c", "echo a type error; exit 2"]), { stdout: "a type error\n", message: /ended with exit 2$/ });
+await assert.rejects(runGroup("levi-no-such-command", []), { code: "ENOENT" });
+const orphan = path.join(pictures, "orphan");
+writeFileSync(inPictures("inner.sh"), 'touch "$1.started"; sleep 1; touch "$1"\n');
+writeFileSync(inPictures("outer.sh"), 'sh "$(dirname "$0")/inner.sh" "$1"; true\n');
+const { href } = new URL("./e2e/helpers/runGroup.mjs", import.meta.url);
+const leave = `import { runGroup } from "${href}"; void runGroup("sh", process.argv.slice(1)); setTimeout(() => process.exit(0), 400);`;
+const left = spawnSync(process.execPath, ["--input-type=module", "-e", leave, inPictures("outer.sh"), orphan]);
+assert.equal(left.status, 0, String(left.stderr));
+assert.ok(existsSync(`${orphan}.started`));
+await soon(1200);
+assert.equal(existsSync(orphan), false, "what a command started ends with the run");
+
+const helperDir = path.join(pictures, "helpers");
+mkdirSync(path.join(helperDir, "node_modules"), { recursive: true });
+const inHelpers = (file) => path.join(helperDir, file);
+writeFileSync(inHelpers("inner.mjs"), "export const n = 1;\n");
+writeFileSync(inHelpers("outer.mjs"), 'export { n } from "./inner.mjs";\n');
+writeFileSync(inHelpers("step.mjs"), 'export { n } from "./outer.mjs";\n');
+writeFileSync(inHelpers("node_modules/package.mjs"), "export const n = 1;\n");
+const helpers = helperWatch();
+const load = (file, query = "") => import(pathToFileURL(inHelpers(file)).href + query);
+await load("step.mjs", "?at=1");
+await load("node_modules/package.mjs");
+assert.equal(helpers.line(), null);
+for (const file of ["inner.mjs", "step.mjs", "node_modules/package.mjs"]) writeFileSync(inHelpers(file), "export const n = 2;\n");
+writeFileSync(inHelpers("step.mjs"), 'export { n } from "./inner.mjs";\n');
+assert.equal((await load("step.mjs", "?at=2")).n, 1, "a step run again gets the helper as it was first loaded");
+assert.match(helpers.line(), /since this run loaded it: \S*inner\.mjs\. The run keeps/);
+writeFileSync(inHelpers("inner.mjs"), "export const n = 1;\n");
+assert.equal(helpers.line(), null, "a helper put back as it was is no trouble");
+
 const clockDir = mkdtempSync(path.join(tmpdir(), "levi-clock-"));
-process.on("exit", () => rmSync(clockDir, { recursive: true, force: true }));
+process.on("exit", () => {
+  for (const made of [clockDir, pictures]) rmSync(made, { recursive: true, force: true });
+});
 const clockFile = path.join(clockDir, "clock");
 writeFileSync(clockFile, "0\n");
 const clock = shiftedClock(clockFile);
@@ -133,4 +203,5 @@ assert.equal(readFileSync(clockFile, "utf8"), "0\n", "a refused jump moves nothi
 await assert.rejects(dateTogether([{ evaluate: async () => false }], "2026-12-31T23:59:00"), /cannot read/);
 await dateTogether([{ evaluate: async () => true }], "2026-12-31T23:59");
 
+process.exitCode = 0;
 console.log("step result unit: ALL OK");

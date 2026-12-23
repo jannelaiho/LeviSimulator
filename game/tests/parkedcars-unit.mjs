@@ -81,6 +81,52 @@ for (const [kind, variant] of variants) {
     check(kept.filter((p) => p.role === role).length === parts.filter((p) => p.role === role).length, `${kind} ${variant}: every ${role} part remains`);
   }
 }
+const sled = M.vehicleShape("snowmobile", 1, true).parts;
+const lowSled = M.parkedParts(sled, true);
+const reach = (parts) => {
+  const all = parts.flatMap((p) => {
+    const at = p.geo.getAttribute("position");
+    return Array.from({ length: at.count }, (_, i) => [at.getX(i), at.getY(i), at.getZ(i)]);
+  });
+  return [0, 1, 2].map((k) => [Math.min(...all.map((v) => v[k])), Math.max(...all.map((v) => v[k]))]);
+};
+check(triangles(lowSled) <= 600, `snowmobile: low parked geometry stays under 600 triangles (${triangles(lowSled)})`);
+for (const [side, tag] of [
+  ["left", "ski-1"],
+  ["right", "ski1"],
+]) {
+  const ski = lowSled.filter((p) => p.tag === tag);
+  const [, [bottom, top], [tip, tail]] = ski.length ? reach(ski) : [[], [], []];
+  check(bottom < 0.01 && top > 0.4 && tail - tip > 1.1, `snowmobile: low keeps the ${side} ski and the leg up to the hood`);
+}
+const across = (parts, role) => {
+  const found = parts.filter((p) => p.role === role && !p.tag && triangles([p]) === 12);
+  return found.length ? reach(found)[0] : [0, 0];
+};
+for (const [level, parts] of [
+  ["low", lowSled],
+  ["high", M.parkedParts(sled, false)],
+]) {
+  const [panels, boards] = [across(parts, "paint"), across(parts, "steel")];
+  check(panels[0] < -0.4 && panels[1] > 0.4, `snowmobile: ${level} keeps the side panels`);
+  check(boards[0] < -0.4 && boards[1] > 0.4, `snowmobile: ${level} keeps the running boards`);
+}
+check(lowSled.filter((p) => p.role === "seat").length === 1, "snowmobile: low keeps the seat");
+check(
+  lowSled.some((p) => p.role === "rubber"),
+  "snowmobile: low keeps the track",
+);
+const bar = lowSled.filter((p) => p.tag === "bar");
+check(bar.length > 0 && reach(bar)[0][1] - reach(bar)[0][0] > 0.7 && reach(bar)[1][0] < 0.9, "snowmobile: low keeps the handlebars and what holds them");
+for (const [level, parts] of [
+  ["low", lowSled],
+  ["high", M.parkedParts(sled, false)],
+])
+  for (const [from, way] of [
+    ["ahead", ({ n }) => n[2] < 0],
+    ["the seat", ({ n }) => n[2] > 0],
+  ])
+    check(onlyFaces(parts, "glass", way) === 1, `snowmobile: ${level} shows the windscreen from ${from}`);
 check(worst <= 1400, `simplified parked vehicles stay under 1400 triangles (worst ${worst})`);
 const saved = Math.round((fullTriangles - parkedTriangles) / variants.length);
 check(saved >= 200, `parked filtering saves at least 200 triangles per vehicle (average ${saved})`);

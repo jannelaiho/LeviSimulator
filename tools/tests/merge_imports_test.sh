@@ -74,6 +74,29 @@ join 1 "$i"'/*\n*/\n' "$i"'/*\nimport { m } from "./m";\n*/\n' "$i"'/*\nimport {
 join 1 'import d from "./x";\n' 'import m from "./x";\n' 'import b from "./x";\n'
 file=a.txt join 1 "$i$code" "$i"'import { m } from "./m";\n'"$code" "$i"'import { b } from "./b";\n'"$code"
 
+join 1 "$i$code" "$i"'import { m } from "./m";\nimport { n } from "./m";\n'"$code" "$i"'import { b } from "./b";\n'"$code"
+join 1 "$i"'\nconst s = "\344";\n' "$i"'import { m } from "./m";\n\nconst s = "\344";\n' "$i"'import { b } from "./b";\n\nconst s = "\344";\n'
+
+# Every file is judged before one is written, and an executable is left to a person.
+git checkout -q --orphan several
+printf '%b' "$i$code" | tee a.ts >b.ts
+base=$(commit base "$i$code")
+printf '%b' "$i"'\nexport const a = 2;\n' >b.ts
+main=$(commit main "$i"'import { m } from "./m";\n'"$code")
+git checkout -q --detach "$base"
+printf '%b' "$i"'\nexport const a = 3;\n' >b.ts
+branch=$(commit branch "$i"'import { b } from "./b";\n'"$code")
+status=0
+node "$root/tools/merge-imports.mjs" . "$base" "$main" "$branch" --write a.ts b.ts || status=$?
+[ "$status" = 1 ]
+[ -z "$(git status --porcelain)" ]
+node "$root/tools/merge-imports.mjs" . "$base" "$main" "$branch" a.ts
+chmod +x a.ts
+branch=$(commit executable "$i"'import { b } from "./b";\n'"$code")
+status=0
+node "$root/tools/merge-imports.mjs" . "$base" "$main" "$branch" a.ts || status=$?
+[ "$status" = 1 ]
+
 # A file that one side lacks, and a commit that does not exist.
 base=$(git rev-parse HEAD)
 main=$(commit one 'import { m } from "./m";\n')

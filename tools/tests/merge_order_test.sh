@@ -403,6 +403,10 @@ imports mine "$(name mine)" -B mine
 joined='pull/1 was reviewed first and conflicts with this one in import lines, which stops no test run'
 order 0 "$joined"
 grep -Fxq '  game/imports.ts' "$tmp/output"
+mv "$REVIEWS/1" "$tmp/review-1"
+order 0 'no head for pull request 3'
+! grep -Fq 'pull/1' "$tmp/output" || { echo 'FAIL the note names a clash in import lines' >&2; exit 1; }
+mv "$tmp/review-1" "$REVIEWS/1"
 DIR=game order 0 "$joined"
 (cd game && ln -s "$root/tools" ../linked && sh ../linked/merge-order.sh --repo up/project) >"$tmp/output" 2>&1
 rm linked
@@ -429,6 +433,31 @@ git push -q -f "$hub" "$base:refs/heads/main"
 chain 's/line8\./MINE/'
 
 # When it cannot be told whether the first one waits, it goes first.
+git checkout -q --detach "$base"
+printf 'import { x } from "./x";\n\nexport const a = x;\n' >game/imports.ts
+git add -A && git commit -q -m imports
+imports_base=$(git rev-parse HEAD)
+git push -q "$hub" "$imports_base:refs/heads/main"
+kept_1=$(git --git-dir="$hub" rev-parse refs/pull/1/head)
+kept_2=$(git --git-dir="$hub" rev-parse refs/pull/2/head)
+base=$imports_base
+imports 'pull 1' "$(name one)" --detach
+git -c push.negotiate=false push -q -f "$hub" HEAD:refs/pull/1/head
+imports 'pull 2' "$(name two)" --detach
+sed -i.bak 's/line8\./TWO/' game/chain.ts && rm game/chain.ts.bak && git commit -q -am chain
+git -c push.negotiate=false push -q -f "$hub" HEAD:refs/pull/2/head
+chain 's/line8\./MINE/'
+order 3 'pull/2 goes first'
+printf '#!/bin/sh\necho "node is broken" >&2\nexit 2\n' >"$tmp/bin/node" && chmod +x "$tmp/bin/node"
+order 3 'pull/2 goes first'
+grep -Fq 'could not tell whether the ones below wait' "$tmp/output"
+rm "$tmp/bin/node"
+hash -r
+git --git-dir="$hub" update-ref refs/pull/1/head "$kept_1"
+git --git-dir="$hub" update-ref refs/pull/2/head "$kept_2"
+base=$chain_base
+git push -q -f "$hub" "$base:refs/heads/main"
+chain 's/line8\./MINE/'
 for call in pulls/1/reviews issues/2/comments; do
   DOWN_AT=$call order 3 'pull/2 goes first'
   grep -Fq 'could not tell whether the ones below wait for another pull request themselves' "$tmp/output"

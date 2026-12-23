@@ -54,7 +54,7 @@ case "$*" in
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end') echo open ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo "$TEST_HEAD" ;;
   'api repos/upstream/project/commits/'*'/check-runs?check_name=T0&filter=all&per_page=100')
-    jq -n --arg c "${TEST_T0:-success}" '{check_runs: (if $c == "none" then [] else [{id: 1, name: "T0", status: "completed", conclusion: $c, app: {slug: "github-actions"}, html_url: "https://example.invalid/t0"}] end)}' ;;
+    jq -n --arg c "${TEST_T0:-success}" '{check_runs: (if $c == "none" then [] else [{id: 1, name: "T0", status: (if $c == "stuck" then "in_progress" else "completed" end), conclusion: $c, app: {slug: "github-actions"}, html_url: "https://example.invalid/t0"}] end)}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF
@@ -387,6 +387,9 @@ reached_merge
 status=$(TEST_T0=none T0_APPEAR_SECONDS=0 run_merge --rebased-after-review)
 test "$status" = 3
 grep -Fq "only with a passed T0 check on $TEST_HEAD" "$tmp/output"
+status=$(TEST_T0=stuck T0_FINISH_SECONDS=0 run_merge --rebased-after-review)
+test "$status" = 3
+grep -Fq 'its state is "in_progress"' "$tmp/output"
 status=$(TEST_T0=none T0_APPEAR_SECONDS=0 run_tested --tested-sha "$reviewed")
 test "$status" = 3
 grep -Fq "only with a passed T0 check on $TEST_HEAD" "$tmp/output"

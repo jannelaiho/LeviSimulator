@@ -439,7 +439,7 @@ if [ "$imports_joined" = true ]; then
   t0_reply=$(github_retry 'read the T0 check' t0_newest "$repo" "$head_sha") || exit 2
   case "$t0_reply" in
     'success '*) ;;
-    *) refuse "import lines were joined after the review, which keeps it only with a passed T0 check on $head_sha; wait for that check, or post a delta review on the new head (tools/review-pr.sh handoff $pr --repo $repo)" ;;
+    *) refuse "import lines were joined after the review, which keeps it only with a passed T0 check on $head_sha, and its state is \"${t0_reply%% *}\"; add the label again when it has passed, or post a delta review on the new head (tools/review-pr.sh handoff $pr --repo $repo)" ;;
   esac
 fi
 [ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"

@@ -158,10 +158,13 @@ function main([dir, base, mainSide, branch, ...rest]) {
   const tree = rest[0] === "--same-as" ? rest[1] : null;
   const files = rest.slice(write ? 1 : tree ? 2 : 0);
   if (!files.length || files.some((f) => f.startsWith("--"))) throw new Error(USAGE);
-  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 1 << 28 });
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { maxBuffer: 1 << 28 });
   const read = (commit, file) => {
-    const [mode, , blob] = git("--literal-pathspecs", "ls-tree", "--full-tree", commit, "--", file).split(/\s/);
-    return mode === "100644" ? git("cat-file", "blob", blob) : null;
+    const [mode, , blob] = git("--literal-pathspecs", "ls-tree", "--full-tree", commit, "--", file).toString().split(/\s/);
+    if (mode !== "100644") return null;
+    const bytes = git("cat-file", "blob", blob);
+    const text = bytes.toString();
+    return Buffer.from(text).equals(bytes) ? text : null;
   };
   const tried = spawnSync("git", ["-C", dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", `--merge-base=${base}`, mainSide, branch], {
     encoding: "utf8",

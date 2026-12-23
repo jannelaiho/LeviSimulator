@@ -141,7 +141,9 @@ async function main(argv) {
   } catch (e) {
     if (e.status !== 1) throw e;
     const files = [...new Set(lines(e.stdout).slice(1))];
-    const { status } = spawnSync(process.execPath, [path.join(import.meta.dirname, "merge-imports.mjs"), root, base, mainSha, headSha, ...files]);
+    const { status } = spawnSync(process.execPath, [path.join(import.meta.dirname, "merge-imports.mjs"), root, base, mainSha, headSha, ...files], {
+      stdio: ["ignore", "ignore", "inherit"],
+    });
     say(`the branch conflicts with the newest main${status === 0 ? ", only in import lines," : ""} in:\n${files.map((f) => `  ${f}`).join("\n")}`);
     return status === 0 ? 4 : 3;
   }

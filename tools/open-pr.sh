@@ -191,14 +191,19 @@ join_imports() {
   IFS=$old_ifs
   joined_base=$1
   shift
+  # With several common ancestors a clash can be missing against one of them.
+  [ "$(printf '%s\n' "$joined_base" | wc -l)" -eq 1 ] || return 1
   node "$tools/merge-imports.mjs" "$root" "$joined_base" "$base_sha" "$start_head" --write "$@" || return 1
-  git -C "$root" --literal-pathspecs add -- "$@" && git -C "$root" commit -q --no-edit || return 1
+  git -C "$root" --literal-pathspecs add -- "$@" && git -C "$root" -c commit.cleanup=strip commit -q --no-edit || {
+    printf 'open-pr: the import lines were joined, but the merge could not be committed (see above)\n' >&2
+    return 1
+  }
   printf 'open-pr: joined the import lines of both sides, which keeps the review once the T0 check passes, in:\n%s\n' "$(printf '  %s\n' "$@")" >&2
 }
 if [ "$merge_main" = true ] && [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
   printf 'open-pr: merging %s/%s into the branch\n' "$repo" "$base" >&2
   if ! merge_err=$(git -C "$root" merge -q --no-ff --no-edit "$base_sha" 2>&1) &&
-    ! join_imports "$(git -C "$root" merge-base "$base_sha" "$start_head")"; then
+    ! join_imports "$(git -C "$root" merge-base --all "$base_sha" "$start_head")"; then
     conflicts=$(git -C "$root" diff --name-only --diff-filter=U | sed 's/^/  /')
     [ -n "$conflicts" ] || conflicts="  (no file listed; git said: $merge_err)"
     git -C "$root" merge --abort >/dev/null 2>&1 || true

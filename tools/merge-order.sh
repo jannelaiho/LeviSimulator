@@ -131,7 +131,7 @@ waiting_draft() {
 }
 
 # keeps_review FILES A B: resolving the conflict of A and B in these files keeps the review and the test:pr record. Sets where to
-# what it is in: documents, import lines, or both.
+# what it is in: documents, import lines, or both. 1: it does not, 2: could not tell.
 keeps_review() {
   keeps_a=$2
   keeps_b=$3
@@ -140,7 +140,8 @@ keeps_review() {
   [ -n "$scripts" ] || return 0
   where='import lines'
   [ "$scripts" = "$1" ] || where='documents and import lines'
-  keeps_base=$(git merge-base "$keeps_a" "$keeps_b") || return 1
+  keeps_base=$(git merge-base --all "$keeps_a" "$keeps_b") || return 2
+  [ "$(printf '%s\n' "$keeps_base" | wc -l)" -eq 1 ] || return 1
   old_ifs=$IFS
   IFS='
 '
@@ -148,8 +149,12 @@ keeps_review() {
   set -- $scripts
   set +f
   IFS=$old_ifs
-  without=$(git --literal-pathspecs grep -L '^import ' "$keeps_a" -- "$@") || [ $? = 1 ] || return 1
-  [ -z "$without" ] && node "$tools/merge-imports.mjs" . "$keeps_base" "$keeps_a" "$keeps_b" "$@"
+  without=$(git --literal-pathspecs grep -L '^import ' "$keeps_a" -- "$@") || [ $? = 1 ] || return 2
+  [ -z "$without" ] || return 1
+  keeps_status=0
+  node "$tools/merge-imports.mjs" . "$keeps_base" "$keeps_a" "$keeps_b" "$@" || keeps_status=$?
+  [ "$keeps_status" -le 1 ] || return 2
+  return "$keeps_status"
 }
 
 # unstoppable PR: it can merge at any moment, whoever goes first: tested already, or without browser tests to stop. 2: could not tell.
@@ -203,7 +208,13 @@ goes_first() {
 # clash A B: whether two other pull requests conflict in more than documents and import lines. 2: could not tell.
 clash() {
   clash_files=$(conflicts "$refs/$1" "$refs/$2") || return $?
-  ! keeps_review "$clash_files" "$refs/$1" "$refs/$2"
+  clash_status=0
+  keeps_review "$clash_files" "$refs/$1" "$refs/$2" || clash_status=$?
+  case "$clash_status" in
+    0) return 1 ;;
+    1) return 0 ;;
+    *) return 2 ;;
+  esac
 }
 
 # contender PR prints "TIME NUMBER", which sorts in review order, when others may have to wait for it. 1: nobody has to, 2: could not tell.

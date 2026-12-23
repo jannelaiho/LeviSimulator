@@ -186,12 +186,17 @@ GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid run 0 --merge-main
 printf 'import { x } from "./x";\nimport { f } from "./f";\n\nexport const a = x;\n' >imp.ts && g commit -qam 'feat: import'
 (cd "$tmp/other" && printf 'import { x } from "./x";\nimport { m } from "./m";\n\nexport const a = x;\n' >imp.ts && g commit -qam 'feat: other import' && g push -q -f origin m:main)
 before=$(git rev-parse HEAD)
+printf '#!/bin/sh\nexit 1\n' >.git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid run 2 --merge-main
+grep -Fq 'joined, but the merge could not be committed' "$tmp/out"
+[[ $(git rev-parse HEAD) = "$before" && ! -f .git/MERGE_HEAD && -z $(git status --porcelain) ]]
+rm .git/hooks/pre-commit
 mkdir -p game
 (cd game && GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid run 0 --merge-main)
 grep -Fq 'joined the import lines of both sides' "$tmp/out"
 grep -Fxq '  imp.ts' "$tmp/out"
 printf 'import { x } from "./x";\nimport { m } from "./m";\nimport { f } from "./f";\n\nexport const a = x;\n' | diff - imp.ts
-[[ $(git rev-parse HEAD^1) = "$before" && $(git cat-file -p HEAD | grep -c '^parent') = 2 && ! -f .git/MERGE_HEAD && -z $(git status --porcelain) ]]
+[[ $(git rev-parse HEAD^1) = "$before" && $(git cat-file -p HEAD | grep -c '^parent') = 2 && $(git log -1 --format=%B) != *'#'* && ! -f .git/MERGE_HEAD && -z $(git status --porcelain) ]]
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]
 g reset -q --hard "$start"
 (cd "$tmp/other" && g reset -q --hard "$main_before" && g push -q -f origin m:main)

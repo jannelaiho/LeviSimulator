@@ -24,7 +24,7 @@ const CSS = `
 html.touch .context-guide{display:none!important}
 `;
 const capital = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
-const SKIS_ROW = /^C .*(Skis|Snowboard) (on|off)$/;
+const SKIS_ROW = /^C .*(Skis|Snowboard) (on|off)$/i;
 const row = (key: string, label: string) => `<div class="context-guide-row"><kbd>${key}</kbd>${label}</div>`;
 const guide = (title: string, rows: string) => `<div class="context-guide-title">${title}</div>${rows}`;
 const actionGuide = (e: string, q: string) => {

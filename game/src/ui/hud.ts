@@ -248,7 +248,7 @@ export class Hud {
     if (this.toasts.style.right !== right) this.toasts.style.right = right;
     if (this.prompt.style.left !== pleft) this.prompt.style.left = pleft;
     if (wheel && this.cur?.t.after) this.holdCur();
-    if (this.cur && cardUp() && performance.now() - this.cur.at < UNREAD_MS) this.holdCur();
+    this.holdUnread();
     this.pump();
     const ci = document.querySelector<HTMLElement>(".net-chat-in");
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
@@ -288,7 +288,7 @@ export class Hud {
     const text = stripEmoji(t.text);
     if ((this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);
-    if (cardUp() && !isBeat(t)) return void this.queue.splice(joinAt(this.queue, t), 0, t);
+    if (cardUp() && !isBeat(t)) return void this.queue.splice(t.kind === "bad" && !t.after ? 0 : joinAt(this.queue, t), 0, t);
     if (this.cur && isBeat(t)) {
       if (isBeat(this.cur.t)) this.hideCur(0);
       else this.holdCur();
@@ -324,6 +324,10 @@ export class Hud {
     if (this.cur || cardUp()) return;
     const i = nextAt(this.queue, lesserWait());
     if (i >= 0) this.show(this.queue.splice(i, 1)[0]);
+  }
+
+  private holdUnread(): void {
+    if (this.cur && !isBeat(this.cur.t) && performance.now() - this.cur.at < UNREAD_MS && cardUp()) this.holdCur();
   }
 
   private holdCur(): void {

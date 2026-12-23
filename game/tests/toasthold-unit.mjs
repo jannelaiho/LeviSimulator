@@ -66,6 +66,22 @@ hud.cur = null;
 hud.toast({ text: "1…", kind: "info", life: 1100 });
 ok(shown.at(-1) === "1…" && hud.queue.length === 3, "a count goes ahead of the messages in line");
 
+const under = (t) => {
+  hud.queue = [];
+  hud.cur = { ...message(t), at: performance.now() };
+  document.querySelector = (q) => (q === ".pop-card.show" ? {} : null);
+  hud.holdUnread();
+};
+under(news);
+ok(!hud.cur && hud.queue[0] === news, "a message a card opens over before it is read waits");
+under({ text: "3…", kind: "info", life: 1100 });
+ok(hud.cur && !hud.queue.length, "a count under a card is not kept for later");
+hud.cur = null;
+hud.queue = [news];
+hud.toast({ text: "You are exhausted", kind: "bad" });
+ok(hud.queue[0].kind === "bad" && hud.queue[1] === news, "a warning behind a card is the first to come out");
+document.querySelector = find;
+
 hud.queue = [];
 hud.cur = message({ text: "Round 3", kind: "drunk", series: "contest" });
 hud.toast({ text: "Other news", kind: "info" });

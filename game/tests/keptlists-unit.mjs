@@ -1,4 +1,5 @@
 import { build } from "./helpers/build.mjs";
+import { bodiesNear } from "./helpers/bodiesNear.mjs";
 import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 
 const out = await build({
@@ -30,6 +31,7 @@ const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);
   if (!c) bad++;
 };
+const at = (id, x) => ({ id, x, z: 0, r: 0.3 });
 const ids = (list) => list.map((e) => e.id).join();
 
 {
@@ -97,6 +99,15 @@ const ids = (list) => list.map((e) => e.id).join();
   ok(ids(npcs.hittables(mine)) === "a,b,s", "people who can be hit, and skiers after them");
   npcs.ctx.bodies.length = 1;
   ok(ids(npcs.hittables(mine)) === "a,s", "a kept list forgets those that left");
+  const seen = (reach) => ids(near.hittablesNear(0, 0, reach, mine));
+  const near = Object.assign(Object.create(M.NpcSystem.prototype), {
+    enabled: true,
+    close: [],
+    ctx: { bodies: [at("far", 40), at("near", 3), { ...at("driver", 1), role: "driver" }, at("next", 2)] },
+    skiers: { moving: (l) => l.push({ id: "s" }) },
+  });
+  near.bodiesNear = bodiesNear(near.ctx.bodies);
+  ok(seen(4) === "near,next,s" && seen(50) === "far,near,next,s", "or only those near a point, in the same order");
   npcs.enabled = false;
   ok(npcs.hittables(mine).length === 0, "and is empty without people");
 }

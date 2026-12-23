@@ -145,6 +145,7 @@ const HIT_BY_SKIER = [
   "A snowboarder cleans you up like a bowling pin.",
 ];
 const PEOPLE_SKI = 7;
+const SKI_HIT_M = 4;
 const CAR_HIT = 5;
 
 export interface RideHitter {
@@ -1139,10 +1140,10 @@ export class Impacts {
     const qx = p.x + (p.vx / spd) * look,
       qz = p.z + (p.vz / spd) * look;
     const xc = onXc(s) ? this.d.npcs.xcPlayerCollision : null;
-    for (const b of this.d.npcs.hittables(this.bodies)) {
+    for (const b of this.d.npcs.hittablesNear(p.x, p.z, SKI_HIT_M, this.bodies)) {
       const m = b.fight?.mode;
       if (m === "air" || m === "down") continue;
-      if (Math.abs(b.x - p.x) > 4 || Math.abs(b.z - p.z) > 4) continue;
+      if (Math.abs(b.x - p.x) > SKI_HIT_M || Math.abs(b.z - p.z) > SKI_HIT_M) continue;
       if (xc?.owns(b)) continue;
       // small birds, squirrels and carcasses (src/npc/forestLife.ts hit bodies) don't take a skier down: they get out of the way
       if (b.kind === "wild" && (b.h <= 0.3 || b.r < 0.29)) continue;

@@ -470,6 +470,16 @@ export class NpcSystem {
     return out;
   }
 
+  /** The `hittables` that may be within `reach` metres on both axes, and every moving skier. */
+  hittablesNear(x: number, z: number, reach: number, out: Body[]): Body[] {
+    out.length = 0;
+    if (!this.enabled) return out;
+    for (const b of this.bodiesNear(x, z, reach, this.close)) if (b.r <= 1.2 && b.role !== "driver") out.push(b);
+    this.skiers.moving(out);
+    this.xcPlayers?.moving(out);
+    return out;
+  }
+
   /** what a bullet can hit: the hittables and the copies of other players' moose and bears */
   shootable(out: Body[] = []): Body[] {
     this.hittables(out);

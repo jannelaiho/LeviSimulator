@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import { runIdle } from "../idle";
 import type { World } from "../types";
-import type { NpcSystem } from "../npc";
+import type { Body, NpcSystem } from "../npc";
 import { footfall, stepsAt, type Gait } from "../npc/anim";
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
@@ -14,7 +14,7 @@ import { HEIGHT_GLSL, SNOW_MICRO_GLSL, type TerrainUniforms, type Heightfield } 
 import { VEHICLE_SPECS, vehicleSink } from "../sim/vehicle";
 import { onBoard } from "../sim/board";
 import type { VehicleKind } from "../sim/driveTypes";
-import { npcBodies, type NpcCar, npcCars } from "../drive/npcBridge";
+import { type NpcCar, npcCars } from "../drive/npcBridge";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { quality, type Tier } from "../render/quality";
 import { initSnowDepth, snowSoftness } from "./snowDepth";
@@ -386,6 +386,7 @@ const TIER: Record<Tier, { cap: number; life: number; npc: boolean; range: numbe
   high: { cap: 8000, life: 420, npc: true, range: 150 },
 };
 const MAX_CAP = 8000;
+const WALKERS_M = 75;
 
 const nearCam = (cam: THREE.Vector3, x: number, z: number, r2: number) => (x - cam.x) ** 2 + (z - cam.z) ** 2 < r2;
 const STRIP_MAX = 1.5;
@@ -433,6 +434,7 @@ export class Tracks {
   private aD: THREE.InstancedBufferAttribute;
   private uni: Record<string, THREE.IUniform>;
   private readonly cars: NpcCar[] = [];
+  private readonly walkers: Body[] = [];
   private head = 0;
   private filled = 0;
   private cap: number;
@@ -920,12 +922,13 @@ export class Tracks {
       else if (s.mode === "crashed" && s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
     }
     if (tier.npc && !state.interior) {
-      const NR2 = 75 * 75;
-      for (const b of npcBodies(this.d.npcs)) {
-        if (b.r > 0.7 || b.role === "driver" || "fallT" in b || !nearCam(cam, b.x, b.z, NR2)) continue;
+      const NR2 = WALKERS_M * WALKERS_M;
+      for (const b of this.d.npcs.bodiesNear(cam.x, cam.z, WALKERS_M, this.walkers)) {
+        if (b.r > 0.7 || b.role === "driver" || "fallT" in b) continue;
         if (b.kind && b.kind !== "person" && b.kind !== "kid" && b.kind !== "patrol" && b.kind !== "bouncer") continue;
-        if (Math.abs(b.y - this.world.heightAt(b.x, b.z)) > 0.4) continue;
-        this.walk(b, b.x, b.z, 1.4, life * 0.6, true, b.gait, b.look?.scale, b.gaitUnit);
+        const { x, z } = b;
+        if (!nearCam(cam, x, z, NR2) || Math.abs(b.y - this.world.heightAt(x, z)) > 0.4) continue;
+        this.walk(b, x, z, 1.4, life * 0.6, true, b.gait, b.look?.scale, b.gaitUnit);
       }
       const CR2 = 120 * 120;
       for (const c of npcCars(this.d.npcs, this.cars)) {

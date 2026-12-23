@@ -6,6 +6,8 @@ const M = await bundleWorld(`
 export { cutPart, geometryOf } from "./src/drive/doorCut.ts";
 export { carAt } from "./src/drive/carSeat.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
+export { DriveSystem } from "./src/drive/index.ts";
+export { setPrefs } from "./src/ui/prefs.ts";
 export { applyDamageLook } from "./src/drive/crash.ts";
 export { vehicleShape, N_CAR_VARIANTS } from "./src/drive/vehicleLook.ts";
 export { ClimbIn, CLIMB_S } from "./src/player/climbIn.ts";
@@ -260,6 +262,33 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
   ok(show([beside(DRIVER, -1), beside(PASSENGER, 1)]) === "0", "and the driver's when the driver does");
 
   const friend = remotes.map.get(DRIVER);
+  const SUNK = 0.2;
+  let lowest = 0;
+  const { batch } = remotes;
+  const add = batch.add;
+  batch.add = function (x, y, ...rest) {
+    if (friend.climb.moving && friend.climb.k < 0.05) lowest = Math.min(lowest, y);
+    return add.call(this, x, y, ...rest);
+  };
+  friend.sink.update = () => SUNK;
+  show([driving]);
+  lowest = 0;
+  show([beside(DRIVER, -1)]);
+  ok(Math.abs(lowest + SUNK) < 0.02, `whoever gets out in deep snow stands in it, not on it (${lowest.toFixed(2)} m)`);
+  batch.add = add;
+
+  const told = [];
+  M.remoteCarModel.leave = () => told.push("leave");
+  M.remoteCarModel.drop = () => told.push("drop");
+  M.setPrefs({ calm: "on" });
+  show([driving]);
+  show([beside(DRIVER, -1)]);
+  ok(told.join() === "leave", `with calmer motion the car still waits for the message about it (${told})`);
+  M.setPrefs({ calm: "off" });
+  told.length = 0;
+  show([driving]);
+  show([wire(DRIVER, "crashed", -1.9, 0.6)]);
+  ok(told.join() === "drop", `the car of whoever is thrown off does not (${told})`);
   const between = (from, to) => {
     remotes.ingest((ms += 5000), [wire(DRIVER, from, 0, 0)], 1);
     remotes.ingest((ms += 100), [wire(DRIVER, to, 1, 0)], 1);
@@ -269,6 +298,19 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
   ok(between("drive", "walk") === 0, "nobody slides from the seat to the ground");
   ok(Math.abs(between("drive", "crashed") - 0.5) < 0.01, "but whoever is thrown off flies on evenly");
   performance.now = now;
+}
+
+{
+  const m = M.makeVehicleModel("car", "#b03020");
+  const car = { id: 1, kind: "car", x: 0, z: 0, yaw: 0, speed: 0, flip: null };
+  const drive = Object.assign(Object.create(M.DriveSystem.prototype), { models: new Map([[1, m]]), climbIn: new M.ClimbIn(), turnLag: 0, atWheel: false });
+  const doorsOf = () => {
+    drive.placeAvatar({ current: 1 }, { mode: "drive", yaw: 0 }, car, new Vector3(), new M.THREE.Object3D());
+    return drive.ownPose.doors;
+  };
+  ok(doorsOf()?.length === 4, "my own car has doors to climb through");
+  car.flip = { roll: Math.PI, pitch: 0 };
+  ok(!doorsOf(), "but not while it lies on its roof");
 }
 
 {

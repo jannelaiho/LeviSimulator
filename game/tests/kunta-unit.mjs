@@ -251,12 +251,19 @@ scene.add(group.add(parent.add(child), other));
 const camera = new THREE.PerspectiveCamera();
 let cast = [];
 let eyes = 0;
+let built = [];
+let lamps = 0;
 const renderer = {
   setRenderTarget() {},
   clear() {},
   render(stage, cam) {
     cast = [...stage.children];
     eyes = cam.layers.mask;
+  },
+  compileAsync(stage) {
+    built = [...stage.children];
+    stage.traverse((o) => o.isLight && lamps++);
+    return Promise.resolve(stage);
   },
 };
 const plate = new air.Air(new THREE.WebGLRenderTarget(1, 1, { depthTexture: new THREE.DepthTexture(1, 1) }));
@@ -266,6 +273,11 @@ ok(!camera.layers.test(parent.layers) && other.layers.test(camera.layers), "the 
 ok(eyes === parent.layers.mask, "the air's plate shows the snow");
 group.visible = false;
 ok(!plate.render(renderer, scene, camera, 0.1, 0, 0), "snow in a hidden group is not drawn");
+scene.add(new THREE.PointLight());
+await plate.warm(renderer, scene, camera);
+ok(built.length === 1 && built[0] === parent, "the shader of snow that is still hidden is built ahead of time");
+ok(lamps === 0, "it is built for the plate, which has no lamps");
+ok(!plate.render(renderer, scene, camera, 0.1, 0, 0), "building shaders shows nothing");
 
 const world = new THREE.Scene();
 const flat = () => 0;

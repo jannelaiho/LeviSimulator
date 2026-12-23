@@ -21,12 +21,14 @@ export class BodyIndex {
   /** The bodies that may touch the square `reach` metres round a point, in the order of the list, and a few just outside it. */
   near(bodies: readonly Body[], x: number, z: number, reach: number, out: Body[]): Body[] {
     if (this.n !== bodies.length) this.read(bodies);
-    out.length = 0;
     const within = reach + MOVED_M;
+    let found = 0;
     for (let i = 0; i < this.n; i++) {
       const far = within + this.r[i];
-      if (Math.abs(this.x[i] - x) <= far && Math.abs(this.z[i] - z) <= far) out.push(bodies[i]);
+      if (Math.abs(this.x[i] - x) <= far && Math.abs(this.z[i] - z) <= far) out[found++] = bodies[i];
     }
+    // cut only at the end: a list emptied first gives its memory back, and needs new memory in every frame
+    out.length = found;
     return out;
   }
 

@@ -67,6 +67,11 @@ said=$(cd "$tmp/mine" && sh tools/pr.sh --no-record --log "$tmp/mine/log" 2>&1) 
 case $said in *'already going'*) ;; *) fail "the refusal said: $said" ;; esac
 [ "$(cat "$tmp/mine/log")" = kept ] || fail "the refused run emptied the log"
 
+# npm passes a TERM on to the run's shell, which must not leave its stage behind out of reach of --stop.
+kill "$run"
+sleep 0.3
+ended "$run" && fail "a TERM to the run's shell ended it while its stage still ran"
+
 said=$(cd "$tmp/mine" && sh tools/pr.sh --stop)
 case $said in *"stopped the run (pid $run)"*) ;; *) fail "stop said: $said" ;; esac
 ended "$run" || fail "the run is still going"

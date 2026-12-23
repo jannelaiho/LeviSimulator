@@ -101,7 +101,14 @@ while [ "$#" -gt 0 ]; do
 done
 
 # The start time tells a run from a later process that got the same number.
-started() { LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null; }
+# Linux's /proc value holds when the clock is stepped; macOS ps pads lstart with spaces, which read would drop.
+started() {
+  if [ -r "/proc/$1/stat" ]; then
+    sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20
+  else
+    LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null | sed 's/ *$//'
+  fi
+}
 run_file=$(git rev-parse --absolute-git-dir)/test-pr.pid
 running=
 if [ -f "$run_file" ]; then
@@ -131,6 +138,7 @@ if [ "$stop" = true ]; then
     printf 'test:pr: no run is going in this checkout\n'
     exit 0
   fi
+  command -v pgrep >/dev/null || { printf 'test:pr: pgrep is needed to find what the run started\n' >&2; exit 2; }
   tree=$(freeze "$running")
   kill $tree 2>/dev/null || true
   kill -CONT $tree 2>/dev/null || true
@@ -141,7 +149,15 @@ if [ "$stop" = true ]; then
     left=$(alive $left)
     tries=$((tries + 1))
   done
-  [ -z "$left" ] || kill -9 $left 2>/dev/null || true
+  if [ -n "$left" ]; then
+    kill -9 $left 2>/dev/null || true
+    sleep 1
+    left=$(alive $left)
+  fi
+  if [ -n "$left" ]; then
+    printf 'test:pr: could not stop these processes of the run: %s\n' "$(echo $left)" >&2
+    exit 1
+  fi
   printf 'test:pr: stopped the run (pid %s) and everything it started\n' "$running"
   exit 0
 fi
@@ -150,6 +166,10 @@ if [ -n "$running" ]; then
   exit 2
 fi
 printf '%s\n%s\n' "$$" "$(started "$$")" >"$run_file"
+# A signal to this shell alone waits for the running stage, so --stop can still find it; EXIT traps then run in dash too.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # say prints a line that belongs on the terminal; with --log everything else goes only to the log.
 exec 3>&1

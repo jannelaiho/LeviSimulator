@@ -21,6 +21,7 @@ import {
   type VPart,
 } from "../drive/vehicleLook";
 import { newMotion, stepMotion, type BodyMotion } from "../drive/bodyMotion";
+import { vehicleAir } from "../fx/vehicleAir";
 import { LAMP_ID, lampStateMaterial } from "../drive/lampState";
 import type { World } from "../types";
 import { carRidePose, sledRidePose, SLED_ANCHOR } from "../player/ridePose";
@@ -1456,6 +1457,7 @@ export class Vehicles {
       this.meshes[row][0].setColorAt(i, v.color);
       this.meshes[row][2].setColorAt(i, lampsOf(!!v.braking && !v.wreck, !!v.wreck || v.blink === -1, !!v.wreck || v.blink === 1, blinkOn, dark));
       this.drawDriver(c, v, row, body);
+      if (!v.wreck) vehicleAir.run(ROWS[row][0], v.x, v.y, v.z, v.yaw, v.v, t === 3 || t === 5, c.dt);
       pushLamps(TSHAPES[row], body, true, dark);
       groundShade.add(M, TSHAPES[row].L, TSHAPES[row].W);
       if (dark > 0 && nb < MAX_VEHICLES + MAX_GROOMERS + 3) {

@@ -38,6 +38,7 @@ import { vehicleLighting } from "./vehicleLook";
 import { groundShade } from "./groundShade";
 import { kindToTake, npcBodies, npcCars, npcCarsToTake, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
+import { vehicleAir } from "../fx/vehicleAir";
 import { stepMotion } from "./bodyMotion";
 import { applySink } from "./sink";
 import { Roost } from "../fx/roost";
@@ -763,6 +764,8 @@ export class DriveSystem {
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puffs.snow(at, vx, vy, vz, life));
       if (!v.flip && !v.air && !(isCur && this.hood)) this.shadeUnder(m, v.kind, v.sink ?? 0);
+      const at = m.root.position;
+      if (isCur && !v.flip && !v.air) vehicleAir.run(v.kind, at.x, at.y, at.z, v.yaw, v.speed, !w.isOnRoad(v.x, v.z), dt);
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }
@@ -788,6 +791,7 @@ export class DriveSystem {
       const c = d.police;
       this.place(this.police, c.x, c.z, c.yaw, "police", 0, c.speed, dt);
       this.shadeUnder(this.police, "police");
+      vehicleAir.run("police", c.x, this.police.root.position.y, c.z, c.yaw, c.speed, false, dt);
       setModelLights(this.police, true, dark);
       const on = Math.sin(time * (calmMotion() ? 3 : 14)) > 0;
       this.police.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30);
@@ -826,6 +830,8 @@ export class DriveSystem {
       this.place(this.taxi, riding ? pos.x : t.x, riding ? pos.z : t.z, riding ? t.yaw + this.turnLag : t.yaw, "taxi", 0, t.speed, dt);
       setModelLights(this.taxi, true, dark);
       this.shadeUnder(this.taxi, "taxi");
+      const { x, y, z } = this.taxi.root.position;
+      vehicleAir.run("taxi", x, y, z, t.yaw, t.speed, false, dt);
       if (this.taxi.beam) {
         this.taxi.beam.visible = dark > 0.05;
         (this.taxi.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;

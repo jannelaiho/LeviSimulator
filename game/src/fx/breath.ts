@@ -19,6 +19,49 @@ const THICK_TO_C = -48;
 const THICKER = 0.8;
 const LIFE_S = 1.5;
 
+/** Soft white air, `maxPx` pixels wide at most. Every art style draws it in its own way. */
+export function breathMaterial(maxPx: number): THREE.ShaderMaterial {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, lowGradeUniforms(), { uScale: { value: 400 } }]),
+    vertexShader: `
+      attribute float aSize;
+      attribute float aAlpha;
+      uniform float uScale;
+      varying float vA;
+      #include <fog_pars_vertex>
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        float d = max(-mvPosition.z, 0.3);
+        gl_PointSize = clamp(uScale * aSize / d, 0.0, ${maxPx.toFixed(1)});
+        vA = aAlpha * smoothstep(0.8, 2.5, d);
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      varying float vA;
+      #include <fog_pars_fragment>
+      void main() {
+        float r = length(gl_PointCoord - 0.5) * 2.0;
+        float a = smoothstep(1.0, 0.15, r);
+        gl_FragColor = vec4(vec3(0.94, 0.96, 0.99), a * a * vA);
+        #include <fog_linear_fragment>
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+  });
+  artMaterial("breath", mat);
+  return mat;
+}
+
+/** 0 while breath is not seen, 1 from hard frost, a little more in the hardest. */
+export function frost(): number {
+  const c = wx.hereC;
+  return THREE.MathUtils.clamp((COLD_FROM_C - c) / (COLD_FROM_C - COLD_FULL_C), 0, 1) + THICKER * THREE.MathUtils.smoothstep(-c, -THICK_FROM_C, -THICK_TO_C);
+}
+
 export class Breath {
   readonly points: THREE.Points;
   private pos = new Float32Array(N * 3);
@@ -38,38 +81,7 @@ export class Breath {
     g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("aAlpha", new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
-    this.mat = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, lowGradeUniforms(), { uScale: { value: 400 } }]),
-      vertexShader: `
-        attribute float aSize;
-        attribute float aAlpha;
-        uniform float uScale;
-        varying float vA;
-        #include <fog_pars_vertex>
-        void main() {
-          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mvPosition;
-          float d = max(-mvPosition.z, 0.3);
-          gl_PointSize = clamp(uScale * aSize / d, 0.0, 64.0);
-          vA = aAlpha * smoothstep(0.8, 2.5, d);
-          #include <fog_vertex>
-        }`,
-      fragmentShader: `
-        varying float vA;
-        #include <fog_pars_fragment>
-        void main() {
-          float r = length(gl_PointCoord - 0.5) * 2.0;
-          float a = smoothstep(1.0, 0.15, r);
-          gl_FragColor = vec4(vec3(0.94, 0.96, 0.99), a * a * vA);
-          #include <fog_linear_fragment>
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`,
-      transparent: true,
-      depthWrite: false,
-      fog: true,
-    });
-    artMaterial("breath", this.mat);
+    this.mat = breathMaterial(64);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 14;
@@ -78,15 +90,10 @@ export class Breath {
     scene.add(this.points);
   }
 
-  private cold(): number {
-    const c = wx.hereC;
-    return THREE.MathUtils.clamp((COLD_FROM_C - c) / (COLD_FROM_C - COLD_FULL_C), 0, 1) + THICKER * THREE.MathUtils.smoothstep(-c, -THICK_FROM_C, -THICK_TO_C);
-  }
-
   update(dt: number, s: SimState, camera: THREE.PerspectiveCamera, viewportH: number, remotes?: Iterable<RemotePlayer>): void {
     if (dt <= 0) return;
     const p = s.player;
-    const cold = this.cold();
+    const cold = frost();
     if (cold > 0 && !s.interior && (p.mode === "walk" || p.mode === "ski") && !p.butt) {
       const exertion = THREE.MathUtils.clamp(Math.hypot(p.vx, p.vz) / 7, 0, 1);
       this.clock -= dt;

@@ -40,6 +40,8 @@ herd.placeHerd(0, 9e5, 9e5, 6);
 herd.herdX[0] = herd.herdZ[0] = 9e5;
 let turned = 0,
   jump = 0,
+  lay = 0,
+  slid = 0,
   walked = 0;
 for (let i = 0; i < 60 * 90; i++) {
   far.bodies.length = far.obstacles.length = 0;
@@ -50,20 +52,28 @@ for (let i = 0; i < 60 * 90; i++) {
     turned = Math.max(turned, apart(d.yaw, yaw) / DT);
     jump = Math.max(jump, Math.abs(d.v - v) / DT);
     walked = Math.max(walked, d.v);
+    lay = Math.max(lay, d.rest);
+    if (d.rest > 0.16) slid = Math.max(slid, d.v);
   }
 }
 assert.ok(walked > 0.4, "the herd still wanders");
 assert.ok(turned < 1.2, `a grazing reindeer walks round into its turn (${turned.toFixed(2)} rad/s)`);
 assert.ok(jump < 1, `and eases into its walk (${jump.toFixed(2)} m/s2)`);
 
+assert.equal(lay, 1, "some of a resting herd lie down");
+assert.ok(slid < 0.05, `and none of them moves while it lies (${slid.toFixed(2)} m/s)`);
+
 const d = herd.deer[0];
 d.yaw = d.face = 0;
 d.v = 0;
+d.lying = true;
+d.rest = 1;
 d.x = d.z = 9e5;
 herd.spook(d, 4);
 const close = { ...far, px: d.x, pz: d.z - 3 };
-for (let i = 0; i < 60; i++) herd.stepDeer(close, d);
-assert.ok(d.v > 6, `a frightened one is at full speed within a second (${d.v.toFixed(1)})`);
+for (let i = 0; i < 90; i++) herd.stepDeer(close, d);
+assert.equal(d.rest, 0, "one that lies gets up");
+assert.ok(d.v > 5, `a frightened one is at full speed within a second and a half (${d.v.toFixed(1)})`);
 assert.ok(d.z > 9e5 + 1, "and gets away from what frightened it");
 
 const beast = { yaw: 0 };

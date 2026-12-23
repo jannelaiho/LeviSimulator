@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { BONES } from "../../npc/beast/data";
 import { replaced } from "./edit";
+import { glsl, INKS } from "./inks";
 
 const VARYINGS = `
 varying vec4 vSlotsA;
@@ -40,6 +41,8 @@ const FRAGMENT_GLSL = `uniform highp sampler2D uBones;
 ${VARYINGS}
 ${COAT_GLSL}
 const vec3 YETI_FUR = vec3( 0.17, 0.08, 0.042 );
+const vec3 PUTTY_FUR = pow( ${glsl(INKS.putty)}, vec3( 2.2 ) );
+const vec3 BARK_FUR = pow( ${glsl(INKS.bark)}, vec3( 2.2 ) );
 const vec3 WHITE_FUR = vec3( 0.62, 0.65, 0.62 );
 vec3 stripCoat() {
   float share[ 8 ] = float[ 8 ]( vSlotsA.x, vSlotsA.y, vSlotsA.z, vSlotsA.w, vSlotsB.x, vSlotsB.y, vSlotsB.z, vSlotsB.w );
@@ -52,7 +55,10 @@ vec3 stripCoat() {
   if ( tone > 0.5 && ( top == 0 || vFur.y < 0.3 ) && c.r < c.b * 1.3 ) return WHITE_FUR;
   if ( top == 0 && c.r > c.b * 1.5 ) c *= max( 1.0, 0.075 / tone );
   tone = dot( c, vec3( 0.3, 0.59, 0.11 ) );
-  if ( c.r > c.b * ( top == 2 ? 1.3 : 1.4 ) ) return max( mix( vec3( tone ), c, 1.5 ), 0.0 );
+  bool warm = c.r > c.b * ( top == 2 ? 1.3 : 1.4 );
+  // the nearest ink to tan fur is ochre, and no dog is mustard yellow
+  if ( warm && top != 6 && tone > 0.06 && c.g > c.r * 0.5 ) return tone > 0.2 ? PUTTY_FUR : BARK_FUR;
+  if ( warm ) return max( mix( vec3( tone ), c, 1.5 ), 0.0 );
   // dark grey fur has no ink of its own, and the nearest one is green
   if ( top == 3 || tone > 0.4 ) return c;
   return tone < 0.07 ? vec3( 0.013 ) : vec3( 0.3, 0.33, 0.31 );

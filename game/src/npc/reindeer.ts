@@ -24,11 +24,17 @@ import { smoothstep } from "../math.ts";
 
 const MAX_DEER = 36;
 const POSE = newBeastPose();
-const MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
+const MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0, rest: 0 };
 const FALL = { time: 0, seed: 0, flail: 0, head: 0, foldF: 0, foldH: 0, slack: false };
 const TAU = Math.PI * 2;
 const HERDS = 4;
 const HERDER = 4;
+const LIE_CHANCE = 0.35;
+const LIE_S: [number, number] = [40, 110];
+const LIE_DOWN_S = 2.6;
+const GET_UP_S = 1.6;
+const LEAP_UP_S = 0.5;
+const WAKE_M = 9;
 const STEP_OFF_V = 1.2;
 const HURRY_V = 1.5;
 const HURRY_ACCEL = 9;
@@ -54,6 +60,9 @@ interface Deer extends Body, Bend {
   /** Where it means to head and how fast; `yaw` and `v` follow. */
   face: number;
   pace: number;
+  lying: boolean;
+  /** 0 on its feet, 1 lying down. */
+  rest: number;
   v: number;
   phase: number;
   graze: number;
@@ -186,6 +195,8 @@ export class Reindeer {
         yaw: 0,
         face: 0,
         pace: 0,
+        lying: false,
+        rest: 0,
         v: 0,
         phase: 0,
         graze: 0,
@@ -273,6 +284,8 @@ export class Reindeer {
       d.y = this.world.heightAt(d.x, d.z);
       d.yaw = d.face = r.next() * 6.28;
       d.v = d.pace = 0;
+      d.lying = r.chance(LIE_CHANCE) && !this.world.isOnRoad(d.x, d.z);
+      d.rest = d.lying ? 1 : 0;
       d.t = r.range(1, 6);
       d.walking = false;
       d.graze = r.next();
@@ -478,6 +491,8 @@ export class Reindeer {
     if (d.fight) {
       d.v = d.pace = 6;
       d.face = d.yaw;
+      d.lying = false;
+      d.rest = 0;
       d.walking = true;
       d.phase += strideRad(d.v / d.scale) * dt;
       d.graze += ((d.fight.mode === "charge" ? 0.55 : 0) - d.graze) * Math.min(1, dt * 4);
@@ -514,6 +529,8 @@ export class Reindeer {
         d.face = Math.atan2(-(tx - d.x), -(tz - d.z)) + this.rng.range(-0.5, 0.5);
       } else if (d.walking) d.face = d.yaw + this.rng.range(-1.5, 1.5);
       if (d.walking) d.pace = this.rng.range(0.5, 0.9);
+      d.lying = !d.walking && d.herd !== HERDER && this.rng.chance(LIE_CHANCE) && !this.world.isOnRoad(d.x, d.z);
+      if (d.lying) d.t = this.rng.range(...LIE_S);
     }
     const pd = dist2(d.x - c.px, d.z - c.pz);
     if (d.spookT && d.spookT > 0) {
@@ -530,6 +547,10 @@ export class Reindeer {
       d.t = 2;
     }
     if (d.asideWait! > 0) this.stepAside(d, dt);
+    if (d.lying && (d.walking || d.blocker || pd < WAKE_M)) {
+      d.lying = false;
+      d.t = Math.min(d.t, 4);
+    }
     this.steer(d, dt);
     const x0 = d.x,
       z0 = d.z;
@@ -552,7 +573,7 @@ export class Reindeer {
     if (d.asideT! > 0) d.asideStuck = (d.x - x0) * d.asideX! + (d.z - z0) * d.asideZ! < 0.2 * d.v * dt ? d.asideStuck! + dt : 0;
     d.y = this.world.heightAt(d.x, d.z);
     d.phase += strideRad(d.v / d.scale) * dt;
-    d.graze += ((d.walking ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
+    d.graze += ((d.walking || d.lying ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
     c.bodies.push(d);
   }
 
@@ -573,11 +594,14 @@ export class Reindeer {
   }
 
   private steer(d: Deer, dt: number): void {
-    const pace = d.walking ? d.pace : 0;
+    const flees = d.walking && d.pace > HURRY_V;
+    if (!d.lying) d.rest = Math.max(0, d.rest - dt / (flees ? LEAP_UP_S : GET_UP_S));
+    else if (d.v < 0.02) d.rest = Math.min(1, d.rest + dt / LIE_DOWN_S);
+    const pace = d.walking && d.rest < 0.15 ? d.pace : 0;
     const rush = Math.max(pace, d.v) > HURRY_V;
     const change = (rush ? HURRY_ACCEL : CALM_ACCEL) * dt;
     d.v += clamp(pace - d.v, -change, change);
-    if (!d.walking) return;
+    if (!d.walking || d.rest > 0.15) return;
     const most = (rush ? HURRY_TURN : CALM_TURN) * dt;
     d.yaw += clamp(angDiff(d.yaw, d.face) * Math.min(1, dt * (rush ? 8 : 3)), -most, most);
   }
@@ -659,6 +683,8 @@ export class Reindeer {
       res.vz = cr.vz;
     }
     d.crash = cr;
+    d.lying = false;
+    d.rest = 0;
     d.fight = downFight();
     d.walking = true;
     d.blocker = false;
@@ -726,6 +752,8 @@ export class Reindeer {
     d.z = z;
     d.y = this.world.heightAt(x, z);
     d.yaw = d.face = yaw;
+    d.lying = false;
+    d.rest = 0;
     d.v = d.pace = Math.max(0, v);
     d.walking = d.v > 0.2;
     d.t = 3;
@@ -1151,6 +1179,7 @@ export class Reindeer {
       MOOD.seed = d.scale * 40 + d.tint;
       MOOD.graze = d.graze;
       MOOD.slope = pitch;
+      MOOD.rest = d.rest;
       deerPose(POSE, MOOD);
       if (limp) {
         POSE.legs[2].a *= 0.35;

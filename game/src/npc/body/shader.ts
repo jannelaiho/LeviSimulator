@@ -180,8 +180,9 @@ if (accent.a > 0.0) {
   mat4 hips = boneAt(0.0);
   float tall = length(hips[1].xyz);
   vec3 up = hips[1].xyz / tall;
-  float over = dot(transformed - (hips * vec4(0.0, HIP_Y, 0.0, 1.0)).xyz, up) + SEAT_DEPTH * tall - CAR_HEADROOM + HAT_GIVE;
-  if (over > 0.0) transformed -= up * (over - HAT_GIVE * (1.0 - exp(-over / HAT_GIVE))) * accent.a;
+  float drop = max(accent.a - 1.0, 0.0);
+  float over = dot(transformed - (hips * vec4(0.0, HIP_Y, 0.0, 1.0)).xyz, up) + SEAT_DEPTH * tall - CAR_HEADROOM + drop + HAT_GIVE;
+  if (over > 0.0) transformed -= up * (over - HAT_GIVE * (1.0 - exp(-over / HAT_GIVE))) * min(accent.a, 1.0);
 }
 `;
 

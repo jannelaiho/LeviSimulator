@@ -23,6 +23,8 @@ const out = await build({
       `export { toLook } from "./src/net/identity.ts";`,
       `export { climbPose } from "./src/player/climbPose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
+      `export { NUM_KEYS } from "./src/player/poseKeys.ts";`,
+      `export { carRidePose, BACK_ROOF_DROP } from "./src/player/ridePose.ts";`,
       `export { shirtLook } from "./src/npc/shirt.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
       `export { castLook, castOf, HAT, ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
@@ -180,6 +182,18 @@ const committed = (l) => {
   const [feat, hat] = batch.body.bones.value.image.data.slice(OUTFIT - 2, OUTFIT);
   return { hat, ponytail: (feat & M.FEAT.PONYTAIL) !== 0 };
 };
+const ROOF = (M.BONES * 3 + 7) * 4 + 3;
+const roofFor = (seat, kind) => {
+  batch.begin();
+  batch.add(0, 0, 0, 0, M.carRidePose(M.newPose(), 1, 1, seat, 1.1, kind), looks[0]);
+  batch.end();
+  return batch.body.array[ROOF];
+};
+ok(M.NUM_KEYS.includes("underRoof"), "how low the roof is goes over to a friend's figure with the rest of the pose");
+ok(
+  roofFor(0, "car") === 1 && Math.abs(roofFor(2, "taxi") - 1 - M.BACK_ROOF_DROP) < 1e-5 && roofFor(2, "van") === 0 && roofFor(0, "snowcat") === 0,
+  "the shader hears that the roof is lower over a back seat, and that a van's is out of a hat's reach",
+);
 const HEM = (M.BONES * 3 + 11) * 4 + 1;
 const coat = M.castLook(M.makeLook(new M.Rng(5), "street", null), "street", "pensioner");
 const hemIn = (pose) => {

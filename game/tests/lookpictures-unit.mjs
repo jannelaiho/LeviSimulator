@@ -19,6 +19,25 @@ test("the order does not matter with one --shot", () =>
     ]),
     [{ do: ["a", "b"], time: "12:00", shot: "x" }],
   ));
+test("a --print keeps its place among the --do steps, also on both sides of one --shot", () => {
+  const steps = [
+    ["do", "a"],
+    ["print", "b"],
+    ["shot", "x"],
+    ["do", "c"],
+    ["print", "d"],
+  ];
+  assert.deepEqual(readPictures(steps), [{ do: ["a", "print:b", "c", "print:d"], shot: "x" }]);
+  assert.throws(
+    () =>
+      readPictures([
+        ["shot", "x"],
+        ["shot", "y"],
+        ["print", "a"],
+      ]),
+    /--print after the last --shot/,
+  );
+});
 test("a date holds for the pictures after it, and several stops need it from the start", () => {
   const pictures = readPictures([
     ["shot", "a"],

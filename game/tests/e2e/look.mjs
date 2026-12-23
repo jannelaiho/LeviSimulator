@@ -120,6 +120,7 @@ const opt = {
   title: false,
   gfx: "",
   do: null,
+  print: null,
   dpr: "",
   size: "",
   freeze: false,
@@ -149,6 +150,7 @@ const WITH_VALUE = new Set([
   "settle",
   "seed",
   "do",
+  "print",
   "gfx",
   "dpr",
   "size",
@@ -160,7 +162,7 @@ const WITH_VALUE = new Set([
 const stops = [];
 let place = null;
 const steps = [];
-const STEPS = new Set(["do", "shot", "date", "time", "weather", "cam", "hide", "only", "crop"]);
+const STEPS = new Set(["do", "print", "shot", "date", "time", "weather", "cam", "hide", "only", "crop"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z-]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -190,7 +192,7 @@ if (!base || !outDir) {
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--print js]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap]] [--draws] [--top n] [--live] [--settle frames] [--seed n] [--roots]",
   );
   console.error("       --seed plays offline: no other players, and every answer of the server is a 502");
   process.exit(2);
@@ -493,8 +495,35 @@ async function setScene(page, { date, time, weather }) {
 }
 
 const WAIT = /^(wait|frames):(\d+)$/;
+const PRINT = /^print:/;
 
-async function runSteps(page, codes) {
+// software WebGL draws only the frames asked for, so this asks for them and waits until they are drawn
+async function drawFrames(page, n) {
+  if (SEED !== null)
+    return page.evaluate((n) => {
+      if ("__e2eDraw" in window) window.__e2eDraw = n;
+      return window.__seed.run(n);
+    }, n);
+  await page.evaluate(
+    (n) =>
+      new Promise((res) => {
+        if (!("__e2eDraw" in window)) return res();
+        window.__e2eDraw = n;
+        const t0 = performance.now();
+        const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 120000 ? res() : setTimeout(f, 50));
+        f();
+      }),
+    n,
+  );
+}
+
+const evaluateStep = (page, code) =>
+  page.evaluate(async (c) => {
+    const result = new Function("L", `return (${c});`)(window.__levi);
+    return await (window.__seed ? window.__seed.during(result) : result);
+  }, code);
+
+async function runSteps(page, codes, stop) {
   const results = [];
   for (const code of codes) {
     const wait = WAIT.exec(code);
@@ -505,10 +534,15 @@ async function runSteps(page, codes) {
       else await frames(page, Math.round(n / SEED_STEP_MS));
       continue;
     }
-    const r = await page.evaluate(async (c) => {
-      const result = new Function("L", `return (${c});`)(window.__levi);
-      return await (window.__seed ? window.__seed.during(result) : result);
-    }, code);
+    if (PRINT.test(code)) {
+      await drawFrames(page, 1);
+      // a graphics card draws by itself, and the first frame asked for here may run before the game's own
+      if (!SOFTWARE && SEED === null) await frames(page, 2);
+      const value = await evaluateStep(page, code.replace(PRINT, ""));
+      console.log(JSON.stringify({ print: value ?? null, stop: stop.label }));
+      continue;
+    }
+    const r = await evaluateStep(page, code);
     if (r !== undefined && r !== null) results.push(r);
   }
   return results;
@@ -573,23 +607,7 @@ async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) 
       },
       { cam, last },
     );
-  } else if (SEED !== null) {
-    await page.evaluate(() => {
-      if ("__e2eDraw" in window) window.__e2eDraw = 2;
-      return window.__seed.run(2);
-    });
-  } else {
-    await page.evaluate(
-      () =>
-        new Promise((res) => {
-          if (!("__e2eDraw" in window)) return res();
-          window.__e2eDraw = 2;
-          const t0 = performance.now();
-          const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 120000 ? res() : setTimeout(f, 50));
-          f();
-        }),
-    );
-  }
+  } else await drawFrames(page, 2);
   if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
   const file = path.join(outDir, `${shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
   const view = await page.evaluate(() => window.__pictureView?.report());
@@ -678,9 +696,9 @@ try {
       watch.at(`${picture.shot ? `preparing picture ${picture.shot}` : "settling"} at ${stop.where}`);
       await setScene(page, picture);
       const codes = [...picture.do];
-      const instant = opt.freeze && picture.shot && SETTLE === 0 && codes.length > 0 && !WAIT.test(codes.at(-1));
+      const instant = opt.freeze && picture.shot && SETTLE === 0 && codes.length > 0 && !WAIT.test(codes.at(-1)) && !PRINT.test(codes.at(-1));
       const last = instant ? codes.pop() : null;
-      const done = await runSteps(page, codes);
+      const done = await runSteps(page, codes, stop);
       await frames(page, instant ? 2 : SETTLE);
       if (SEED !== null) await settleShade(page);
       const seen = await page.evaluate((tree) => {

@@ -60,7 +60,7 @@ for (const [kind, variant] of variants) {
   const expectedTyres = parts.filter((p) => p.role === "tyre").length;
   const expectedRims = parts.filter((p) => p.role === "rim").length;
   check(tyres === expectedTyres && rims === expectedRims, `${kind} ${variant}: all tyres and rims remain`);
-  check(triangles(low) <= 650, `${kind} ${variant}: low parked geometry stays under 650 triangles`);
+  check(triangles(low) <= 680, `${kind} ${variant}: low parked geometry stays under 680 triangles`);
   const windows = {
     windscreen: ({ mid, n }) => mid[2] < 0 && n[2] < -0.3 && n[1] > 0.1,
     left: ({ mid, n }) => mid[0] < 0 && n[0] < -0.9,
@@ -72,6 +72,11 @@ for (const [kind, variant] of variants) {
   check(onlyFaces(low, "head", ({ mid, n }) => mid[2] < 0 && n[2] < -0.9) === 2, `${kind} ${variant}: low keeps two headlights that face forward`);
   check(onlyFaces(low, "tail", ({ mid, n }) => mid[2] > 0 && n[2] > 0.9) === 2, `${kind} ${variant}: low keeps two tail lights that face back`);
   check(onlyFaces(low, "rim", ({ mid, n }) => mid[0] * n[0] > 0) === 4, `${kind} ${variant}: low keeps the outer side of every hub`);
+  const lowTyres = low.filter((p) => p.role === "tyre");
+  check(
+    lowTyres.length === expectedTyres && triangles(lowTyres) === triangles(parts.filter((p) => p.role === "tyre")),
+    `${kind} ${variant}: low keeps every tyre whole, as the far ones show their inner side`,
+  );
   for (const role of ["plate", "plateBlue", "plateText", "head", "tail", "amber", "white"]) {
     check(kept.filter((p) => p.role === role).length === parts.filter((p) => p.role === role).length, `${kind} ${variant}: every ${role} part remains`);
   }

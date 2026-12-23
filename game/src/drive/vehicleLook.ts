@@ -157,10 +157,11 @@ function outward(g: THREE.BufferGeometry): THREE.Vector3 {
 }
 
 function lowParkedPart(p: VPart): VPart | null {
-  if (p.role === "tyre" || p.role === "rim") {
+  if (p.role === "tyre") return p;
+  if (p.role === "rim") {
     p.geo.computeBoundingBox();
     const side = new THREE.Vector3(Math.sign(p.geo.boundingBox!.min.x + p.geo.boundingBox!.max.x), 0, 0);
-    return { ...p, geo: facing(p.geo, side, p.role === "rim" ? 0.5 : -0.5).geo };
+    return { ...p, geo: facing(p.geo, side, 0.5).geo };
   }
   if (PARKED_LOW_FACE_ROLES.has(p.role)) {
     const { geo, area } = facing(p.geo, outward(p.geo), 0.9);

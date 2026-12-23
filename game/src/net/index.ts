@@ -135,6 +135,8 @@ export class Net {
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
   onRename?: (from: string, to: string) => void;
   onOwnNick?: (nick: string) => void;
+  /** typed after /nick and not yet accepted: the server may refuse it, or add a number when it is taken */
+  private askedNick = "";
   private questListeners = new QuestListeners();
   readonly listenQuest: ListenQuest = (qid, handler) => this.questListeners.listen(qid, handler);
   onFeed?: (m: unknown[]) => void;
@@ -256,6 +258,8 @@ export class Net {
             this.chat.line("sys", `You are now known as ${nick}`);
             this.id.nick = nick;
             saveIdentity(this.id);
+            if (this.askedNick) this.onOwnNick?.(this.askedNick);
+            this.askedNick = "";
             return;
           }
           const r = this.remotes.map.get(id);
@@ -353,6 +357,7 @@ export class Net {
   }
 
   sendNick(nick: string): void {
+    this.askedNick = "";
     this.id.nick = nick;
     if (this.client.isOnline) this.client.send(["n", nick]);
   }
@@ -505,11 +510,15 @@ export class Net {
       case "nick": {
         const n = cleanNick(arg);
         if (!n || n !== arg) return this.chat.line("err", arg ? nameTrouble(arg) : "Usage: /nick NewName");
+        if (this.client.isOnline) {
+          this.askedNick = n;
+          this.client.send(["n", n]);
+          return;
+        }
         this.id.nick = n;
-        this.onOwnNick?.(n);
         saveIdentity(this.id);
-        if (this.client.isOnline) this.client.send(["n", n]);
-        else this.chat.line("sys", `Nickname set to ${n}.`);
+        this.onOwnNick?.(n);
+        this.chat.line("sys", `Nickname set to ${n}.`);
         return;
       }
       case "who": {

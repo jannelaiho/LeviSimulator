@@ -456,7 +456,7 @@ export class Profiles {
       ren.addEventListener("input", judge);
       const commit = (ok: boolean) => {
         if (!this.renaming) return;
-        if (ok && !nameTrouble(typed())) this.store.update(this.renaming, { name: typed() });
+        if (ok) this.store.update(this.renaming, { name: typed() });
         this.renaming = "";
         this.render();
       };

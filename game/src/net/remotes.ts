@@ -914,13 +914,13 @@ export class RemotePlayer {
     const { s, mode, time, drunk, rideKind } = fr;
     const tp = this.target;
     if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "snowmobile") {
-      sledRidePose(tp, { role: 0, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
+      sledRidePose(tp, time, this.seed, 0, this.look.scale, s.speed, 0, this.look.bulk);
       fr.rate = 14;
     } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
       kickSledPose(tp, s.speed, time, this.look.scale, this.look.bulk);
       fr.rate = 10;
     } else if (mode === "ride" && rideKind === "snowmobile") {
-      sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
+      sledRidePose(tp, time, this.seed, 1, this.look.scale, s.speed, 0, this.look.bulk);
       fr.rate = 14;
     } else if (mode === "drive") {
       carRidePose(tp, time, this.seed, 0, this.look.scale, VEHICLES[s.veh - 1] ?? null, this.look.bulk);

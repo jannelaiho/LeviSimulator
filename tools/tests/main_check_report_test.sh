@@ -15,27 +15,30 @@ case "$*" in
 esac
 case "$*" in
   'api --paginate --slurp repos/up/project/issues?state=open&per_page=100')
-    if [ -s "$FILED" ]; then
-      jq -n --rawfile b "$FILED" --arg who "${WHO:-github-actions[bot]}" '[[{number:3,user:{login:"me"},body:"other"}],[{number:9,user:{login:$who},body:$b}]]'
-    else echo '[[]]'; fi ;;
+    jq -n --rawfile b "$FILED" --rawfile u "$UNCHECKED" --arg who "${WHO:-github-actions[bot]}" \
+      '[[{number:3,user:{login:"me"},body:"other"}],[{number:9,user:{login:$who},body:$b},{number:8,user:{login:$who},body:$u}]]' ;;
   'api repos/up/project/actions/workflows/main-check.yml/runs?branch=main&status=success&per_page=1 --jq '*) echo "${GOOD-aaa}" ;;
   'api repos/up/project/compare/aaa...bbb --jq '*) printf '%s\n' '- feat: two (#2)' '- feat: one (#1)' ;;
   'api repos/up/project/issues -f title='*)
     case "$*" in *'type=Bug'*) [ -z "${NO_TYPE:-}" ] || { echo 'gh: Resource not accessible by integration (HTTP 403)' >&2; exit 1; } ;; esac
     echo file >>"$CALLS"
     printf '%s' "${4#title=}" >"$TITLE"
-    for a; do case $a in body=*) printf '%s' "${a#body=}" >"$FILED" ;; esac; done
+    to=$FILED id=9
+    case "$4" in *'not checked'*) to=$UNCHECKED id=8 ;; esac
+    for a; do case $a in body=*) printf '%s' "${a#body=}" >"$to" ;; esac; done
     [ -z "${LOST:-}" ] || [ "$(grep -c '^file$' "$CALLS")" -gt 1 ] || { echo 'gh: HTTP 502' >&2; exit 1; }
-    echo 9 ;;
+    echo $id ;;
   'api repos/up/project/issues/9/comments -f body='*) echo comment >>"$CALLS" ;;
   'api -X PATCH repos/up/project/issues/9 -f state=closed '*) echo close >>"$CALLS"; : >"$FILED" ;;
-  'api -X POST repos/{owner}/{repo}/issues/9/issue-field-values '*) echo "priority on $GH_REPO" >>"$CALLS"; echo Urgent ;;
+  'api repos/up/project/issues/8/comments -f body='*) echo 'comment 8' >>"$CALLS" ;;
+  'api -X PATCH repos/up/project/issues/8 -f state=closed '*) echo 'close 8' >>"$CALLS"; : >"$UNCHECKED" ;;
+  'api -X POST repos/{owner}/{repo}/issues/'[89]'/issue-field-values '*) echo "priority on $GH_REPO" >>"$CALLS"; echo Urgent ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" FILED="$tmp/filed" TITLE="$tmp/title" DOWN_COUNT="$tmp/down" GH_RETRY_SECONDS=0 PRIORITY_FIELD_ID=1
-: >"$FILED"
+export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" FILED="$tmp/filed" UNCHECKED="$tmp/unchecked" TITLE="$tmp/title" DOWN_COUNT="$tmp/down" GH_RETRY_SECONDS=0 PRIORITY_FIELD_ID=1
+: >"$FILED"; : >"$UNCHECKED"
 
 report() {
   local expected=$1 status=0
@@ -81,4 +84,17 @@ DOWN=99 DOWN_AT='-f title=' EXPECT=2 report '' fail
 printf '<!-- main check -->' >"$FILED"
 # A person's issue that quotes the marker is neither counted nor closed.
 WHO=someone report '' pass
-printf '%s\n' 'PASS main-check files one issue when main breaks, names the check and the merges, and closes it when main passes'
+# A check that never got to a verdict has an issue of its own, which any verdict closes.
+: >"$FILED"
+LOST=1 report 'file priority on up/project' unchecked
+[ "$(cat "$TITLE")" = 'main was not checked' ]
+grep -Fq 'https://run.invalid' "$UNCHECKED"
+grep -Fxq -- '- feat: one (#1)' "$UNCHECKED"
+[ ! -s "$FILED" ]
+report '' unchecked
+DOWN=99 DOWN_AT='issues/8 ' EXPECT=2 report 'comment 8 file priority on up/project' fail
+report 'comment 8 close 8' fail
+[ -s "$FILED" ]
+report 'file priority on up/project' unchecked
+report 'comment 8 close 8 comment close' pass
+printf '%s\n' 'PASS main-check files one issue when main breaks, names the check and the merges, and closes it when main passes; another when main could not be checked'

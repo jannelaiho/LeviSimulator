@@ -2,7 +2,8 @@ name: Check main
 
 # Two pull requests that each passed T0 alone can fail together, so the same checks run on main after a merge. When they
 # fail, tools/main-check-report.sh files one urgent issue naming the check and the merges since main last passed, and closes
-# it when main passes again.
+# it when main passes again. A run without a verdict, because a download failed, starts a new check by itself: three in all, and
+# then an issue says that main was not checked.
 # The merge workflow dispatches this after a label merge: a push made with the workflow token starts no workflow.
 # The repository is public, so these minutes are free (about 14 min a run, in six jobs side by side); if it ever goes private they count against the
 # 2,000 min/month Free quota.
@@ -10,6 +11,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      try:
+        description: Which try this is, when the one before gave no verdict
+        default: "1"
 
 permissions:
   contents: read
@@ -46,15 +51,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: game/package-lock.json
-      # tools/main-check.sh gives no verdict when the downloads fail: the run is red, but no issue is filed.
+      # tools/main-check.sh gives no verdict when the downloads fail: the run is red, and the job "again" starts a new one.
       - name: Install, then one part of the checks
         id: check
         run: bash tools/main-check.sh "$PART"
         env:
           PART: ${{ matrix.part }}
 
-  # The verdict of all parts. The Release workflow reads this check run by its name, "check".
-  check:
+  # The verdict of all parts, or none.
+  join:
     needs: part
     if: ${{ !cancelled() && needs.part.result != 'skipped' }}
     runs-on: ubuntu-latest
@@ -73,10 +78,22 @@ jobs:
           PARTS: ${{ toJSON(needs.part.outputs) }}
           PARTS_RESULT: ${{ needs.part.result }}
 
+  # The Release workflow reads this check run by its name, "check", and one failure outweighs every pass on the same commit. So
+  # without a verdict it is skipped, not failed, and the next try can still release the commit.
+  check:
+    needs: join
+    if: ${{ !cancelled() && needs.join.outputs.result != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: '[ "$RESULT" = pass ]'
+        env:
+          RESULT: ${{ needs.join.outputs.result }}
+
   # Its own job, so that the code under test never runs with a token that may write issues.
   report:
-    needs: check
-    if: ${{ !cancelled() && needs.check.outputs.result != '' }}
+    needs: join
+    if: ${{ !cancelled() && needs.join.outputs.result != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -94,25 +111,28 @@ jobs:
           --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --lines "$LINES_FOUND" --confirm
         env:
           GH_TOKEN: ${{ github.token }}
-          RESULT: ${{ needs.check.outputs.result }}
-          LINES_FOUND: ${{ needs.check.outputs.lines }}
+          RESULT: ${{ needs.join.outputs.result }}
+          LINES_FOUND: ${{ needs.join.outputs.lines }}
 
   # Starts the release of the checked commit, unless automatic releases are paused (the Release workflow is disabled).
   release:
-    needs: check
-    if: needs.check.outputs.result == 'pass'
+    needs: [join, check]
+    if: needs.join.outputs.result == 'pass'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       actions: write
       issues: write
+    outputs:
+      start: ${{ steps.start.outcome }}
     steps:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: tools
           persist-credentials: false
-      - run: sh tools/auto-release.sh start "$GITHUB_SHA" --confirm
+      - id: start
+        run: sh tools/auto-release.sh start "$GITHUB_SHA" --confirm
         env:
           GH_TOKEN: ${{ github.token }}
       - if: failure()
@@ -120,3 +140,41 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  # No verdict, or a pass whose release job broke before it could start the release. A failed check never comes here. It starts
+  # a new run and does not repeat this one: that would check an old commit, and throw out the newer one that waits.
+  again:
+    needs: [join, report, release]
+    if: >-
+      ${{ !cancelled() && needs.join.result != 'skipped' && (needs.join.outputs.result == '' ||
+      (needs.join.outputs.result == 'pass' && needs.release.outputs.start != 'success' && needs.release.outputs.start != 'failure')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TRY: ${{ inputs.try || '1' }}
+    steps:
+      # Without a checkout, which may be the very download that fails.
+      - name: Wait, then check main again
+        if: env.TRY < 3
+        run: |
+          [ "$TRY" = 1 ] && sleep 60 || sleep 300
+          for pause in 15 30 60 0; do
+            gh workflow run main-check.yml --repo "$GITHUB_REPOSITORY" --ref main -f try="$((TRY + 1))" && exit 0
+            sleep "$pause"
+          done
+          exit 1
+      - if: ${{ !cancelled() && (failure() || !(env.TRY < 3)) }}
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+          persist-credentials: false
+      - name: File an issue that main was not checked
+        if: ${{ !cancelled() && (failure() || !(env.TRY < 3)) }}
+        run: >-
+          sh tools/main-check-report.sh unchecked --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
+          --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --confirm

@@ -1,0 +1,33 @@
+import type { VenueSignSpec } from "../../../game/src/world/venueSign/spec";
+
+/** By venue id: what a sign has of its own. The rest comes from the kind of place. */
+export const VENUE_SIGNS: Record<string, Partial<VenueSignSpec>> = {
+  v0: { above: "Ravintola", name: "W'inkkari", ink: "ice" },
+  v2: { make: "letters", ink: "red", ground: "cream" },
+  v3: { ink: "pink" },
+  v5: { above: "Ravintola", name: "Kraivi" },
+  v6: { above: "Rinneravintola", name: "Siwakka" },
+  v7: { make: "box", ink: "blue", ground: "cream" },
+  v9: { make: "letters", ink: "cream", ground: "green" },
+  v11: { make: "enamel", ink: "cream", ground: "green" },
+  v12: { ink: "amber" },
+  v13: { make: "enamel", above: "Ravintola", name: "Taiwas", ink: "cream", ground: "blue" },
+  v14: { above: "Lapland Hotellit", name: "Sirkkatähti" },
+  v15: { name: "K6 Levi" },
+  v17: { make: "box", ink: "red", ground: "cream" },
+  v18: { ink: "ice" },
+  v20: { make: "box", ink: "cream", ground: "red" },
+  v21: { make: "box", ink: "black", ground: "yellow" },
+  v23: { make: "box", ink: "yellow", ground: "brown" },
+  v24: { make: "enamel", above: "Kahvet", name: "Food & Café", ink: "brown", ground: "cream" },
+  v26: { ink: "pink" },
+  v27: { make: "enamel", ink: "cream", ground: "red" },
+  v29: { make: "box", ink: "yellow", ground: "green" },
+  v30: { name: "Bonefull Levi", below: "South Point" },
+  v31: { make: "enamel", ink: "black", ground: "cream" },
+  v33: { ink: "ice" },
+  v34: { name: "Hissi", below: "Après Ski & Night Club", ink: "amber" },
+  v37: { above: "Hotel Levi", name: "Panodraama" },
+  v40: { name: "Hullu Porsas", below: "Areena", ink: "pink" },
+  v42: { above: "Hotel", name: "Lost in Lappi" },
+};

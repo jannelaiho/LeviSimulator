@@ -6,7 +6,8 @@ import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
 import type { Part } from "../world/mesh";
 import type { Builder } from "../world/roofs";
-import type { PisteData, Pt, VenueData } from "../types";
+import type { SignPaint } from "../world/venueSign/paint";
+import type { PisteData, Pt } from "../types";
 import type { MatClass } from "../interiors/geo";
 import type { InteriorLayout } from "../interiors/layoutTypes";
 
@@ -198,8 +199,8 @@ export interface ArtVillage extends ArtSquare {
 interface ArtModels {
   /** More things for the village, placed once everything of the game's own is up. */
   villageExtras(village: ArtVillage): THREE.Object3D;
-  /** The board over a venue's door, 112 pixels high for a sign of 1.1 m. */
-  venueBoard(venue: VenueData): HTMLCanvasElement;
+  /** The colours of the signs over the venues' doors, and whether they are printed flat. */
+  signPaint(): SignPaint;
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
   tree(type: number, lod: number): THREE.BufferGeometry | null;
   treeCards(): THREE.Texture;

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
-import type { BuildingData, Pt, RoadData, VenueData } from "../types";
+import type { BuildingData, Pt, RoadData, VenueData, VenueKind } from "../types";
+import { iconStrokes, stroke } from "./venueSign/letters";
+import { KIND_ICON } from "./venueSign/spec";
 import { type MeshBuilder, Proto, box, cyl, place, rod } from "./mesh";
 import { WallFrame, board, quadN } from "./buildingTrim";
 import { ATLAS, type Builder, CELL_M, type RoofInfo, SNOW, gableSection } from "./roofs";
@@ -398,39 +400,45 @@ export function hangingBracket(c: LookCtx, up: number): { x: number; y: number; 
   return { x: F.ax + F.ux * s + F.nx * 0.72, y: y + 0.02, z: F.az + F.uz * s + F.nz * 0.72, yaw: yawOf(F) + Math.PI / 2 };
 }
 
-export function hangingSignItem(name: string, round: boolean, at: { x: number; y: number; z: number; yaw: number }) {
+const PLATE_COLORS: Record<VenueKind, [ground: string, picture: string]> = {
+  bar: ["#7a2a22", "#f3ecda"],
+  club: ["#2a2d44", "#f3ecda"],
+  restaurant: ["#f0e8d4", "#2a211c"],
+  cafe: ["#23487c", "#f3ecda"],
+  hotel: ["#24573f", "#f3ecda"],
+  shop: ["#f0bd3c", "#2a211c"],
+  rental: ["#f0e8d4", "#23487c"],
+  sauna: ["#5a3823", "#f3ecda"],
+};
+const hangingPlates = new Map<string, SignItem["draw"]>();
+/** One function for each kind and shape, as signs drawn alike share a picture. */
+function hangingPlate(kind: VenueKind, round: boolean): SignItem["draw"] {
+  const key = `${kind} ${round}`;
+  const had = hangingPlates.get(key);
+  if (had) return had;
+  const [ground, color] = PLATE_COLORS[kind] ?? PLATE_COLORS.restaurant;
+  const draw: SignItem["draw"] = (g, w, h) => {
+    const rim = h * 0.05;
+    for (const [inset, fill] of [
+      [1, color],
+      [1 + rim, ground],
+    ] as const) {
+      g.fillStyle = fill;
+      g.beginPath();
+      g.roundRect(inset, inset, w - inset * 2, h - inset * 2, round ? h / 2 : h * 0.12);
+      g.fill();
+    }
+    const size = h * (round ? 0.6 : 0.72);
+    stroke(g, iconStrokes(KIND_ICON[kind] ?? "fork").strokes, (w - size) / 2, (h - size) / 2, size, [{ color, weight: 8 }]);
+  };
+  hangingPlates.set(key, draw);
+  return draw;
+}
+
+/** What the place sells, for those who are too cold to read. */
+export function hangingSignItem(kind: VenueKind, round: boolean, at: { x: number; y: number; z: number; yaw: number }) {
   return {
-    draw: (g: CanvasRenderingContext2D, w: number, h: number) => {
-      g.fillStyle = "#16130f";
-      if (round) {
-        g.beginPath();
-        g.arc(w / 2, h / 2, h / 2 - 2, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = "#d9b45a";
-        g.lineWidth = 6;
-        g.stroke();
-      } else {
-        g.fillRect(0, 0, w, h);
-        g.strokeStyle = "#d9b45a";
-        g.lineWidth = 8;
-        g.strokeRect(6, 6, w - 12, h - 12);
-      }
-      const words = name
-        .replace(/\(.*\)/, "")
-        .trim()
-        .split(/\s+/)
-        .slice(0, 3);
-      g.fillStyle = "#f3e2b0";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      const lh = (h * (round ? 0.62 : 0.8)) / words.length;
-      words.forEach((wd, i) => {
-        let px = Math.floor(lh * 0.8);
-        g.font = font(px);
-        while (g.measureText(wd).width > w * (round ? 0.66 : 0.86) && px > 8) g.font = font(--px);
-        g.fillText(wd, w / 2, h / 2 + (i - (words.length - 1) / 2) * lh);
-      });
-    },
+    draw: hangingPlate(kind, round),
     px: 0,
     x: at.x,
     y: at.y - 0.45,

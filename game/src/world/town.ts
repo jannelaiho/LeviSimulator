@@ -8,7 +8,11 @@ import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, DEAD_LIGH
 import { hotelBuilding, picked } from "../roofstairs/plan";
 import { buildingClimb } from "../sim/climbShape";
 import { drawRoofLower } from "./drawnRoofs";
-import { SIGN_H, type VenueSignPlacement, venueSignMesh } from "./venueSigns";
+import { type PlacedSign, placeSign, venueSignMesh, type VenueSignMeshes } from "./venueSigns";
+import { signFixings } from "./venueSign/fixings";
+import { SIGN_PAINT, signLayout } from "./venueSign/paint";
+import { signSpec } from "./venueSign/spec";
+import { VENUE_SIGNS } from "../../../places/levi/content/venueSigns";
 import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { FAR_PROPS } from "./farTris";
 import { rng, signedArea, walkPolyline } from "./util";
@@ -292,7 +296,7 @@ function protos() {
         { geo: box(1.0, 2.05, 0.12, 0, 1.03, 0.06), color: leaf },
         { geo: box(0.05, 0.05, 0.12, 0.38, 1.0, 0.14), color: c("#c8b070") },
       ]),
-    signPosts: new Proto([-0.6, 0.6].map((x) => ({ geo: cyl(0.06, 0.06, POST_SIGN_UP_M, 6, x, POST_SIGN_UP_M / 2 - SIGN_H / 2, 0), color: c("#3a2a1e") }))),
+    signPosts: new Proto([-0.6, 0.6].map((x) => ({ geo: cyl(0.06, 0.06, POST_SIGN_UP_M, 6, x, POST_SIGN_UP_M / 2, 0), color: c("#3a2a1e") }))),
     porch: new Proto([
       { geo: box(2.4, 0.8, 1.7, 0, -0.25, 0.85), color: c("#4a3626") },
       ...snowPillow(2.42, 1.72, 0.18, 0, 0.15, 0.85),
@@ -329,33 +333,6 @@ const SIGN_COLORS: Record<VenueKind, string> = {
   sauna: "#ff7a3a",
 };
 
-function signBoard(v: VenueData): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  const ctx = c.getContext("2d")!;
-  const font = "bold 64px 'Trebuchet MS', 'Segoe UI', sans-serif";
-  ctx.font = font;
-  const tw = Math.ceil(ctx.measureText(v.name).width);
-  c.width = tw + 80;
-  c.height = 112;
-  const color = SIGN_COLORS[v.kind] ?? "#ffffff";
-  ctx.fillStyle = "#1a1410";
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 5;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 14;
-  ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
-  ctx.font = font;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = color;
-  ctx.fillText(v.name, c.width / 2, c.height / 2 + 3);
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = "rgba(255,255,255,0.75)";
-  ctx.fillText(v.name, c.width / 2, c.height / 2 + 3);
-  return c;
-}
-
 interface DetailChunk {
   mesh: THREE.Object3D;
   cx: number;
@@ -366,15 +343,16 @@ interface DetailChunk {
 
 const TRIM_CHUNK = 120;
 const CHIMNEY_SUNK_M = 0.4;
-const SIGN_UP_M = 4.1;
-/** A board that would run into balconies stands on the front edge of the porch roof. */
-const PORCH_SIGN_UP_M = 3.7,
+/** Up to the lower edge of a sign. */
+const SIGN_UP_M = 3.55;
+/** A sign that would run into balconies stands on the front edge of the porch roof. */
+const PORCH_SIGN_UP_M = 3.3,
   PORCH_SIGN_OUT_M = 1.5;
 const HANG_UNDER_BOARD_M = 3.55;
 /** With no board over the door the hanging sign can clear the snow on the porch. */
 const HANG_OWN_M = 4;
 /** A venue the map puts out in the open, with no house, has its sign on two posts. */
-const POST_SIGN_UP_M = 2.1;
+const POST_SIGN_UP_M = 1.55;
 /** How far below the top of the wall a roof edge can hang, and how far out it reaches past a sign on the wall. */
 const EAVE_M = 0.5,
   EAVE_OUT_M = 0.9;
@@ -601,6 +579,7 @@ export class Town {
   readonly lampHeadMat: THREE.MeshBasicMaterial;
   private readonly lampHaloMat: THREE.PointsMaterial;
   private readonly lampMat: THREE.MeshBasicMaterial;
+  private venueSigns: VenueSignMeshes | null = null;
   private signGlow: THREE.Points | null = null;
   lampCount = 0;
   readonly doors: DoorInfo[] = [];
@@ -681,6 +660,8 @@ export class Town {
       );
       if (tk) {
         this.chimneys.length = n0;
+        const inside = venueByBuilding.get(bd.id);
+        if (inside) this.ownSigns.add(inside.id);
         this.venueFronts.length = f0;
       }
     }
@@ -714,6 +695,13 @@ export class Town {
       if (!this.doors.some((d) => d.venue?.id === v.id))
         det.at(v.door[0], v.door[1]).add(P.signPosts, place(v.door[0], hf.heightAt(v.door[0], v.door[1]), v.door[1], 0, 1, 1, 1, m4));
     this.lampMat = glowMat;
+    const signs = this.placeVenueSigns(f.venues, hf, q);
+    for (const it of signs) {
+      const { solid, lit } = signFixings(it.spec.make, it.w, it.h, it.hold);
+      place(it.x, it.y, it.z, it.yaw, 1, 1, 1, m4);
+      det.at(it.x, it.z).add(new Proto(solid), m4);
+      if (lit.length) glo.at(it.x, it.z).add(new Proto(lit), m4);
+    }
     for (const k of det.map.keys()) {
       const [cx, cz] = det.centre(k);
       const m = deferredMeshes.mesh(det, k, this.detailMat, 1500, FAR_PROPS);
@@ -800,22 +788,8 @@ export class Town {
 
     const signHalo: number[] = [];
     const warmth = artValue("signLightWarmth", 0.5);
-    const venueSigns: VenueSignPlacement[] = [];
     for (const v of f.venues) {
-      const front = this.doors.find((d) => d.venue?.id === v.id);
-      let dx = front?.nx ?? v.door[0] - v.x,
-        dz = front?.nz ?? v.door[1] - v.z;
-      const dl = Math.hypot(dx, dz) || 1;
-      dx /= dl;
-      dz /= dl;
-      const gx = front?.x ?? v.door[0] + dx * 0.4,
-        gz = front?.z ?? v.door[1] + dz * 0.4;
-      const gy = front?.y ?? hf.heightAt(v.door[0], v.door[1]);
-      const eave = this.venueFronts.find((d) => d.venue.id === v.id)?.top ?? Infinity;
-      const onPorch = this.porchSigns.has(v.id);
-      const up = onPorch ? PORCH_SIGN_UP_M : front ? SIGN_UP_M : POST_SIGN_UP_M;
-      const out = onPorch ? PORCH_SIGN_OUT_M : gy + up + SIGN_H / 2 > eave - EAVE_M ? EAVE_OUT_M : 0;
-      if (!this.ownSigns.has(v.id)) venueSigns.push({ venue: v, x: gx, y: gy + up, z: gz, yaw: Math.atan2(dx, dz), out });
+      const { gx, gy, gz, dx, dz } = this.venueFront(v, hf);
       const c = new THREE.Color(SIGN_COLORS[v.kind] ?? "#ffffff").lerp(warm, warmth);
       lights.push({
         x: gx + dx * 1.5,
@@ -830,7 +804,10 @@ export class Town {
       glow.village?.add(gx, gz, dx, dz, 8, 3.7, 0.55);
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
-    if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, artModel("venueBoard") ?? signBoard, (x, z) => !q.nearBuilding(x, z, 0.15)));
+    if (signs.length) {
+      this.venueSigns = venueSignMesh(signs, artModel("signPaint")?.() ?? SIGN_PAINT);
+      this.group.add(...this.venueSigns.meshes);
+    }
     const signGlow = haloPoints(signHalo, "#ffb070", 5);
     artMaterial("signHalo", signGlow.material as THREE.PointsMaterial);
     this.group.add(signGlow);
@@ -840,6 +817,37 @@ export class Town {
       this.group.add(sm);
       this.signs.push(sm);
     }
+  }
+
+  private venueFront(v: VenueData, hf: Heightfield) {
+    const front = this.doors.find((d) => d.venue?.id === v.id);
+    let dx = front?.nx ?? v.door[0] - v.x,
+      dz = front?.nz ?? v.door[1] - v.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    dx /= dl;
+    dz /= dl;
+    return {
+      house: !!front,
+      gx: front?.x ?? v.door[0] + dx * 0.4,
+      gy: front?.y ?? hf.heightAt(v.door[0], v.door[1]),
+      gz: front?.z ?? v.door[1] + dz * 0.4,
+      dx,
+      dz,
+    };
+  }
+
+  private placeVenueSigns(venues: VenueData[], hf: Heightfield, q: WorldQueries): PlacedSign[] {
+    return venues
+      .filter((v) => !this.ownSigns.has(v.id))
+      .map((venue) => {
+        const { house, gx, gy, gz, dx, dz } = this.venueFront(venue, hf);
+        const spec = signSpec(venue, VENUE_SIGNS);
+        const on = !house ? "posts" : this.porchSigns.has(venue.id) ? "porch" : "wall";
+        const y = gy + { posts: POST_SIGN_UP_M, porch: PORCH_SIGN_UP_M, wall: SIGN_UP_M }[on];
+        const eave = this.venueFronts.find((d) => d.venue.id === venue.id)?.top ?? Infinity;
+        const out = on === "porch" ? PORCH_SIGN_OUT_M : y + signLayout(spec).h > eave - EAVE_M ? EAVE_OUT_M : 0;
+        return placeSign({ venue, spec, x: gx, y, z: gz, yaw: Math.atan2(dx, dz), out, on }, (x, z) => !q.nearBuilding(x, z, 0.15));
+      });
   }
 
   private addRebuilt(
@@ -1219,7 +1227,7 @@ export class Town {
     }
     if (venue && (coreAll || lm === "oldpals") && lm !== "iihku" && !this.sinking) {
       const at = LK.hangingBracket(lc, this.ownSigns.has(venue.id) ? HANG_OWN_M : HANG_UNDER_BOARD_M);
-      if (at) this.hanging.push(LK.hangingSignItem(venue.name, LK.hashStr(bd.id, 5) % 2 === 0, at));
+      if (at) this.hanging.push(LK.hangingSignItem(venue.kind, LK.hashStr(bd.id, 5) % 2 === 0, at));
     }
   }
 
@@ -1663,6 +1671,7 @@ export class Town {
     this.lampHaloMat.opacity = streetLamps;
     this.lampMat.color.setScalar(DEAD_LIGHT + (1 - DEAD_LIGHT) * on);
     if (this.signGlow) this.signGlow.visible = on > 0.5;
+    this.venueSigns?.light(n, on);
     this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = (0.8 + 1.0 * n) * on;
     this.wallMat.color.setScalar(1.15 + 0.75 * n);
     this.logMat.color.setScalar(1.25 + 0.9 * n);

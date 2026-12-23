@@ -8,6 +8,7 @@ import { Graphics } from "../render";
 import { configureRenderer } from "../render/configure";
 import { quality, type Tier } from "../render/quality";
 import { SkiSpray } from "../fx/skiSpray";
+import { Rng } from "../npc/rng";
 import { riseAcross, riseAhead } from "../npc/skiFeet";
 import { applyTrickRotation } from "../player/trickTurn";
 import { newState, step, TICK, type Command, type LiftPath, type SimInput, type SimWorld } from "../sim";
@@ -303,6 +304,8 @@ function film(query: string) {
   let clock = 100;
   holdStill(clock);
   performance.now = () => clock * 1000;
+  const random = new Rng(1);
+  Math.random = () => random.next();
   if (quality.tier !== tier) quality.set(tier as Tier);
   const s = newState(0, 0, 7);
   const p = s.player;
@@ -345,6 +348,8 @@ function film(query: string) {
   const edge = GROUNDS[ask.ground].size / 2 - EDGE_M;
   try {
     for (let at = 0; speeds.length < frames; at++) {
+      // three.js takes the ids of its objects from the same numbers: without this, one object more changes how a body falls
+      random.reset(at + 1);
       const held = script.get(at);
       if (held) {
         const jumping = input.jumpHeld;
@@ -375,7 +380,7 @@ function film(query: string) {
       camera.position.set(x, Math.max(p.y + 1, heightAt(x, z) + 0.4), z);
       camera.lookAt(p.x, p.y + 0.98, p.z);
       camera.updateMatrixWorld();
-      spray.update(TICK, s, camera, innerHeight);
+      spray.update(TICK, s, camera, canvas.height);
       if (at < from || (at - from) % every) continue;
       ground.markNear(p.z);
       sky.update(TICK, camera);

@@ -199,7 +199,7 @@ sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --case stop --case "
 sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --case flip --before origin/main                         # the strip of that commit above the one of this tree
 ```
 
-- It saves one strip a case, with the time and speed over each picture, and `sheet-<style>.jpg` with them all. There is a mark across the snow
+- It saves one strip a case, with the time and speed over each picture, and `sheet-<style>.jpg` with them all (`sheet-<style>-2.jpg` for those that do not fit). There is a mark across the snow
   every half metre: a foot that stands must stay beside its mark.
 - Cases (`CASES` in `game/src/debug/movement.ts`; add one there): `walk`, `front`, `run`, `start`, `stop`, `runstop`, `turn`, `runturn`,
   `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`, `hop`. On skis: `ski` and `skifront` (linked turns), `plough`, `tuck`, `pole`,
@@ -212,7 +212,7 @@ sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --case flip --before
 - The same command gives the same strips, so a difference between before and after is the change.
 - By hand: `npm run dev`, then `/movement.html?case=stop&style=kunta`; without `case` it shows them all.
 - Space jumps when it is let go: `80:Space,133:` crouches and then jumps. A trick needs a moment without keys in the air first (see `LEAP`).
-- It leaves out villagers and friends, cross-country skis, vehicles, footprints and ski tracks, and how deep a foot sinks into the snow. Check the final result once in the game.
+- It leaves out villagers and friends, cross-country skis, vehicles, footprints and ski tracks, the empty chair and the puff of snow after a jump off a lift, and how deep a foot sinks into the snow. Check the final result once in the game.
 
 ## A whole day in one style: `style-day.mjs`
 

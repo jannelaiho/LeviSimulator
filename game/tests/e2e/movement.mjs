@@ -67,7 +67,7 @@ try {
     await saveSheet(browser, path.join(out, `sheet-${style}.jpg`), {
       width: CELL.width * Math.max(...after.map((s) => s.wide)),
       css: "p{margin:8px}img{display:block;margin-bottom:4px}",
-      body: rows.join(""),
+      rows,
     });
   }
 } catch (e) {

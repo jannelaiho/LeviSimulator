@@ -62,7 +62,8 @@ async function sheet(before, after, file) {
   await saveSheet(browser, file, {
     width: width * 2 + 8,
     css: `div{display:flex;gap:8px}p,h2{margin:6px 8px}h2{width:${width - 16}px}img{width:${width}px}`,
-    body: `<div><h2>before (${opt.before.replace(/[<&]/g, "")})</h2><h2>after</h2></div>${rows.join("")}`,
+    head: `<div><h2>before (${opt.before.replace(/[<&]/g, "")})</h2><h2>after</h2></div>`,
+    rows,
   });
 }
 

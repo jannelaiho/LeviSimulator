@@ -189,7 +189,7 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
 }
 
 {
-  const s = await scene({}, {}, {});
+  const s = await scene({}, {}, {}, {});
   const invite = (to, act = "darts") => s.say(1, "v", to, act, 0, 0, "", "Come", 1);
   await s.say(2, "y", 1, 1);
   is(s.heard("Y").flat(), [], "nobody answers an invitation they did not get");
@@ -197,7 +197,7 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
   await s.say(2, "y", 1, 2);
   is(s.heard("Y").flat(), [], "an answer is yes or no");
   await s.say(2, "y", 1, 1);
-  is(s.heard("Y"), [[["Y", 2, "Bertta", 1]], [], []], "only the inviter hears the answer");
+  is(s.heard("Y"), [[["Y", 2, "Bertta", 1]], [], [], []], "only the inviter hears the answer");
   await s.say(2, "y", 1, 0);
   is(s.heard("Y").flat(), [], "and only one");
   pass(30_000);
@@ -215,7 +215,7 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
   await s.say(1, "u", "DARTS");
   is(s.heard("U").flat(), [], "taking back something that is no activity does nothing");
   await s.say(1, "u", "darts");
-  is(s.heard("U"), [[], [["U", 1, "darts"]], []], "who was invited hears that the invitation is taken back");
+  is(s.heard("U"), [[], [["U", 1, "darts"]], [], []], "who was invited hears that the invitation is taken back");
   await s.say(2, "y", 1, 1);
   is(s.heard("Y").flat(), [], "and can no longer answer it");
 
@@ -229,10 +229,11 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
   await s.say(2, "y", 1, 1);
   is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "which can still be answered");
   pass(30_000);
-  await invite(2, "race");
+  await invite(0, "race");
   pass(30_000);
   await invite(2);
   await s.say(1, "u", "race");
+  is(s.heard("U"), [[], [], [["U", 1, "race"]], [["U", 1, "race"]]], "a race for everyone is taken back only from who got nothing newer");
   pass(1000);
   await s.say(1, "u", "darts");
   is(s.heard("U")[1], [["U", 1, "darts"]], "or taken back itself");

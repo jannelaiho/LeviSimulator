@@ -25,18 +25,6 @@ export const SLED_ANCHOR: readonly (readonly [number, number])[] = [
   [0.35, 0.82],
 ];
 
-export interface RideOpts {
-  role: number;
-  rootY?: number;
-  rootZ?: number;
-  scale: number;
-  bulk: number;
-  speed: number;
-  steer: number;
-  time: number;
-  seed?: number;
-}
-
 const V = new THREE.Vector3();
 const D = new THREE.Vector3();
 const U = new THREE.Vector3();
@@ -164,19 +152,17 @@ function holdBar(t: Pose, s: number, turn: number, scale: number, gripY: number,
   armIK(t, s, x / scale, gripY, (z - rootZ) / scale, bulk);
 }
 
-export function sledRidePose(t: Pose, o: RideOpts): Pose {
-  seatedPose(t, o.time, o.seed ?? 0, false);
-  const role = o.role > 0 ? 1 : 0;
-  const rootY = o.rootY ?? SLED_ANCHOR[role][0];
-  const rootZ = o.rootZ ?? SLED_ANCHOR[role][1];
-  const sc = o.scale > 0.2 ? o.scale : 1;
-  const spd = Math.min(1, Math.abs(o.speed) / 12);
-  const steer = clamp(o.steer, -1, 1);
-  const seed = o.seed ?? 0;
-  const bounce = (Math.sin(o.time * 13 + seed * 5) * 0.6 + Math.sin(o.time * 7.3 + seed)) * 0.012 * spd;
+export function sledRidePose(t: Pose, time: number, seed: number, seat: number, scale: number, speed: number, steer = 0, bulk = 1): Pose {
+  seatedPose(t, time, seed, false);
+  const role = seat > 0 ? 1 : 0;
+  const [rootY, rootZ] = SLED_ANCHOR[role];
+  const sc = scale > 0.2 ? scale : 1;
+  const spd = Math.min(1, Math.abs(speed) / 12);
+  const turned = clamp(steer, -1, 1);
+  const bounce = (Math.sin(time * 13 + seed * 5) * 0.6 + Math.sin(time * 7.3 + seed)) * 0.012 * spd;
   const pelvisY = (SEAT_TOP + 0.1 + bounce - rootY) / sc;
   t.crouch = HIP_H - pelvisY;
-  const lean = -steer * (0.06 + 0.16 * spd);
+  const lean = -turned * (0.06 + 0.16 * spd);
   t.rootPitch = t.rootRoll = 0;
   t.pelvisYaw = 0;
   t.torsoYaw = 0;
@@ -186,12 +172,12 @@ export function sledRidePose(t: Pose, o: RideOpts): Pose {
     t.torsoPitch = 0.3 + 0.12 * spd + Math.max(0, FULL_REACH_SCALE - sc) * 1.2;
     t.torsoRoll = lean;
     t.headPitch = -t.torsoPitch * 0.75;
-    t.headYaw = steer * 0.25;
+    t.headYaw = turned * 0.25;
   } else {
     t.torsoPitch = 0.16 + 0.06 * spd;
     t.torsoRoll = lean * 0.7;
     t.headPitch = -0.05;
-    t.headYaw = Math.sin(o.time * 0.4 + seed * 3) * 0.35;
+    t.headYaw = Math.sin(time * 0.4 + seed * 3) * 0.35;
   }
   const footX = BOARD_X / sc;
   const footY = (BOARD_Y + ANKLE_UP - rootY) / sc - pelvisY;
@@ -200,16 +186,16 @@ export function sledRidePose(t: Pose, o: RideOpts): Pose {
   legIK(t, 1, footX, footY, footZ);
   if (role === 0) {
     t.fistL = t.fistR = BAR_FIST;
-    const turn = -steer * 0.5;
+    const turn = -turned * 0.5;
     const gripY = (GRIP[1] - rootY) / sc - pelvisY;
-    holdBar(t, -1, turn, sc, gripY, rootZ, o.bulk);
-    holdBar(t, 1, turn, sc, gripY, rootZ, o.bulk);
+    holdBar(t, -1, turn, sc, gripY, rootZ, bulk);
+    holdBar(t, 1, turn, sc, gripY, rootZ, bulk);
   } else {
     const handX = 0.2 / sc;
     const handY = (SEAT_TOP + 0.3 - rootY) / sc - pelvisY;
     const handZ = (SLED_ANCHOR[0][1] + 0.1 - rootZ) / sc;
-    armIK(t, -1, -handX, handY, handZ, o.bulk);
-    armIK(t, 1, handX, handY, handZ, o.bulk);
+    armIK(t, -1, -handX, handY, handZ, bulk);
+    armIK(t, 1, handX, handY, handZ, bulk);
   }
   t.skis = 0;
   t.poles = false;

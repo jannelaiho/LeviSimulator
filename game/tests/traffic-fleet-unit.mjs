@@ -82,9 +82,10 @@ check(
   let seen = 0,
     off = 0,
     slept = 0;
-  const same = (t) => {
+  const same = (t, compared) => {
     all.tick(t, env, none);
     waits.tick(t, env, none, near);
+    if (!compared) return;
     all.slots.forEach((p, k) => {
       const q = waits.slots[k];
       if (!p.on || p.held) return;
@@ -103,7 +104,9 @@ check(
     if (i === 4000) for (const f of [all, waits]) for (const p of f.slots) p.held = p.k % 3 === 0;
     if (i === 6000) for (const f of [all, waits]) for (const p of f.slots) p.held = false;
     if (i === 8000) for (const f of [all, waits]) f.restart();
-    same(T0 + i / 30 + (i > 7000 ? 45 : 0) - (i >= 8000 ? 20 : 0));
+    // after the clock steps back, a car that did not wait stands still until its time has come again
+    const steppedBack = i % 1000 >= 500 && i % 1000 < 805;
+    same(T0 + i / 30 - 10 * Math.floor((i + 500) / 1000) + (i > 7000 ? 45 : 0) - (i >= 8000 ? 20 : 0), !steppedBack);
   }
   check(seen > 10000 && slept > 100000, `cars near the player ${seen}, cars left waiting ${slept}`);
   check(off < 1e-6, `every car within reach of the player is where it would be without the waiting: ${off} m`);

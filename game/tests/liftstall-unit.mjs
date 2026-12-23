@@ -104,10 +104,10 @@ const chairs = (alongs, side = 3) => {
   const scene = new M.Group().add(lifts);
   return { mesh, riders: new M.LiftRiders(scene, { heightAt: () => 0 }, 1) };
 };
-const drawnAt = (riders) => {
+const drawnAt = (riders, camZ = 0) => {
   const seats = [];
   riders.render({
-    cam: { x: 0, y: 5, z: 0 },
+    cam: { x: 0, y: 5, z: camZ },
     hour: 12,
     time: 0,
     dt: 0,
@@ -127,5 +127,16 @@ line.mesh.userData.up[2] = 0;
 ok(line.riders.takeSeat(0, 0, 0, 1, 60).z > 45, "a chair on its way down is not taken");
 ok(chairs([-10, 1]).riders.takeSeat(0, 0, 0, 1, 60).z < -9, "with no chair ahead the one behind is taken");
 ok(chairs([24], 40).riders.takeSeat(0, 0, 0, 1, 60) === null, "a chair of another lift is not taken");
+
+const all = Array.from({ length: 12 }, (_, i) => i * 20);
+const fromAfar = chairs(all);
+ok(drawnAt(fromAfar.riders, 900) === 0, "nobody is drawn on chairs far away");
+const rows = drawnAt(fromAfar.riders, 0);
+ok(rows > 0 && rows === drawnAt(chairs(all).riders), "chairs that come nearer in full view already have their riders");
+fromAfar.mesh.userData.up.fill(0);
+ok(drawnAt(fromAfar.riders) === rows, "riders of a chair that turns round at the top get off in view");
+drawnAt(line.riders, 900);
+line.mesh.userData.up.fill(0);
+ok(drawnAt(line.riders) === 0, "nobody gets off a chair that was far away a moment ago");
 
 process.exit(bad ? 1 : 0);

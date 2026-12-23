@@ -22,6 +22,13 @@ Every model call re-reads the whole context, so the number of calls drives cost 
 
 - Every piece of work has an issue before it starts, including work asked for in a chat message and work that never
   becomes a pull request (a release, a plan). Search for an open one first; otherwise file it yourself, unasked.
+- **Claim an issue before you start on it,** also when it is one of several in a list you were given. Check that it is
+  unassigned and that no open pull request names it, then assign it at once, before you read any code:
+  `gh api repos/OWNER/REPO/issues/N --jq '.assignees[].login'` and
+  `gh api 'repos/OWNER/REPO/pulls?state=open&per_page=100' --jq '.[] | select(.body // "" | test("#N\\b")) | .html_url'`, then
+  `gh api -X POST repos/OWNER/REPO/issues/N/assignees -f 'assignees[]=LOGIN'`.
+  If it is taken, leave it and say so. Agents of one person share a login, so an assignee with that person's name is
+  another agent unless you assigned it yourself or were told that it was assigned for you.
 - File with `tools/create_issue.sh`, adding `--assignee @me` only when you start on the issue now (assigning moves it to
   In Progress on the board; an issue you only file, such as a workflow note, is left unassigned and stays in Todo). It requires a type (Bug, Feature or Task) and a Priority (urgent,
   high, medium or low), sets the issue's Priority field (not a label; change it later with `tools/set_priority.sh`)

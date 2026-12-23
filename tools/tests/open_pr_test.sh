@@ -32,6 +32,8 @@ case "$*" in
   'api --paginate --slurp repos/o/r/pulls?state=open&base=main&per_page=100')
     jq -n '[[{number: 6, title: "fix: other", head: {ref: "other", repo: {full_name: "o/r"}}, updated_at: (now | todate)},
       {number: 5, title: "mine", head: {ref: "feature", repo: {full_name: "o/r"}}, updated_at: (now | todate)}]]' ;;
+  'api --paginate --slurp repos/o/r/pulls?state=open&per_page=100')
+    jq -n --arg body "${OTHER_BODY:-}" '[[{number: 8, html_url: "https://github.com/o/r/pull/8", body: null}], [{number: 9, html_url: "https://github.com/o/r/pull/9", body: $body}]]' ;;
   'api --paginate --slurp repos/o/r/pulls/5/reviews?per_page=100') echo '[[]]' ;;
   'api --paginate --slurp repos/o/r/pulls/6/reviews?per_page=100')
     echo '[[{"submitted_at": "2026-12-22T10:00:00Z", "author_association": "OWNER", "body": "Verdict: no blocking findings"}]]' ;;
@@ -74,6 +76,28 @@ down; DOWN=2 DOWN_AT=issues/7 run 0 --title 'feat: a change' --body-file "$tmp/b
 [[ $(sed -n 4p "$POSTED") = 'Closes #7' && $(sed -n 1p "$POSTED") = '<!-- claude-projects-attribution: {} -->' ]] ||
   { cat "$POSTED" >&2; echo 'FAIL the issue line is not right below the attribution' >&2; exit 1; }
 [[ $(git rev-parse origin/feature 2>/dev/null || git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]
+
+# Another open pull request that closes the same issue is named, and this one still opens. A slice on either side, or another issue, is not.
+twin() {
+  local expected=$1 other=$2
+  shift 2
+  OTHER_BODY=$other run 0 --title 'feat: a change' --body-file "$tmp/body.md" "$@"
+  [[ $(grep -c 'pull/9 already closes issue #7' "$tmp/out") = "$expected" && $(grep -c 'already closes' "$tmp/out") = "$expected" ]] && grep -Fxq created "$tmp/out" ||
+    { cat "$tmp/out" >&2; echo "FAIL expected $expected warnings for: $other" >&2; exit 1; }
+}
+twin 1 $'Text.\r\nCloses #7\r\n' --issue 7
+twin 1 'Closes #3, fixes: #7 and closes #7' --issue 5 --issue 7
+twin 1 'Fixes #7' --issue 7
+twin 1 'Resolves: #7' --issue 7
+twin 0 'Closes #7' --issue 7 --relation related
+twin 0 'Related to #7' --issue 7
+twin 0 'Closes #77, discloses #7' --issue 7
+cp "$tmp/body.md" "$tmp/kept.md"
+printf '%s\n' 'Refs #7' >>"$tmp/body.md" && twin 0 'Closes #7'
+printf '%s\n' 'This also fixes #7.' >>"$tmp/kept.md" && cp "$tmp/kept.md" "$tmp/body.md" && twin 1 'Closes #7' --issue 5
+down; DOWN=99 DOWN_AT='pulls?state=open&per_page' run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+grep -Fq 'could not tell whether another open pull request closes the same issue' "$tmp/out"
+grep -Fxq created "$tmp/out"
 
 # Updating: a rewritten body without the issue line keeps the open pull request's.
 export EXISTING="{\"number\":5,\"html_url\":\"u\",\"head\":{\"sha\":\"$(git rev-parse HEAD)\"},\"body\":\"x\\r\\nCloses #7\\r\\n\"}"
@@ -285,4 +309,4 @@ printf '%s\n' 'Text.' >"$tmp/body.md"
 EXISTING= run 0 --title 'feat: next' --body-file "$tmp/body.md" --issue 7
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]] || { cat "$tmp/out" >&2; echo 'FAIL a restarted branch was not pushed' >&2; exit 1; }
 
-printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits, leftover conflict markers and unformatted files'
+printf '%s\n' 'PASS open-pr opens or updates, names another pull request for the same issue, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits, leftover conflict markers and unformatted files'

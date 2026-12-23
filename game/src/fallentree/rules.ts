@@ -40,4 +40,4 @@ export const sawPhase = (t: number): number => {
   return p < 1 ? p : 2 - p;
 };
 
-export const onBeat = (t: number): boolean => Math.abs(t - beatAt(t) * STROKE) <= WINDOW;
+export const onBeat = (t: number, ease = 1): boolean => Math.abs(t - beatAt(t) * STROKE) <= WINDOW * ease;

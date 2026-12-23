@@ -1,5 +1,6 @@
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, memStorage, noop } from "./helpers/browser.mjs";
+import { fakeContext } from "./helpers/featureCtx.mjs";
 
 const storage = memStorage();
 installBrowserStubs({ storage });
@@ -140,16 +141,15 @@ const visit = (character, { online = false, tripDay = 5 } = {}) => {
     stats: { money: 0, fun: 0 },
     drive: { current: 1, vehicles: [sled] },
   };
-  const slalom = R.feature.mount({
-    get: (k) => handles[k],
-    scene: { add: noop },
-    world: { features, heightAt: () => 0 },
-    onFrame: (_stage, fn) => (frame = fn),
-    onPromptOverride: noop,
-    onPromptNote: noop,
-    onDispose: noop,
-    debug: noop,
-  });
+  const slalom = R.feature.mount(
+    fakeContext({
+      get: (k) => handles[k],
+      scene: { add: noop },
+      world: { features, heightAt: () => 0 },
+      onFrame: (_stage, fn) => (frame = fn),
+      debug: noop,
+    }),
+  );
   slalom.force(state.time + dayShift * 1440);
   const tick = () => frame({ playing: true, paused: false, dt: 1, state });
   tick();

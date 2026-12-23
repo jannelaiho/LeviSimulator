@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { findTagged } from "../../../../game/src/place/venues";
-import { season } from "../../../../game/src/season";
+import { onSeasonChange, season } from "../../../../game/src/season";
 import type { World } from "../../../../game/src/types";
 
 export const BAND_NAME = "Pertti Pontikka & the Lumihanki Express";
@@ -81,15 +81,17 @@ export function addBandPoster(world: World, outdoor: THREE.Scene): void {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const grp = new THREE.Group();
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.4), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.4), new THREE.MeshBasicMaterial({ map: tex }));
   board.position.y = 1.5;
+  const back = board.clone();
+  back.rotation.y = Math.PI;
   const legMat = new THREE.MeshLambertMaterial({ color: "#222" });
   for (const s of [-1, 1]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.6, 0.05), legMat);
     leg.position.set(s * 0.45, 0.8, -0.05);
     grp.add(leg);
   }
-  grp.add(board);
+  grp.add(board, back);
   const dx = v.door[0] - v.x,
     dz = v.door[1] - v.z;
   const l = Math.hypot(dx, dz) || 1;
@@ -100,5 +102,10 @@ export function addBandPoster(world: World, outdoor: THREE.Scene): void {
   grp.position.set(px, world.heightAt(px, pz), pz);
   grp.rotation.y = Math.atan2(ox, oz);
   grp.name = "band-poster";
+  const hangOut = (): void => {
+    grp.visible = !season().christmasEve;
+  };
+  hangOut();
+  onSeasonChange(hangOut);
   outdoor.add(grp);
 }

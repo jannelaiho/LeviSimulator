@@ -40,6 +40,12 @@ export function mountComfortSettings(): void {
     () => prefs.shapes,
     (on) => setPrefs({ shapes: on }),
   );
+  addSettingToggle(
+    "controls",
+    "Relaxed timing, no shared records",
+    () => prefs.relaxed,
+    (on) => setPrefs({ relaxed: on }),
+  );
   if (!TOUCH)
     addSettingToggle(
       "controls",

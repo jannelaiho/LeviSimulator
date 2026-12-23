@@ -25,13 +25,15 @@ export interface Dare {
   beat: number;
   prev: number;
   tapped: boolean;
+  /** seconds before and after the beat that still count */
+  window: number;
   misses: number;
   limits: number[];
   x: number;
   z: number;
 }
 
-export function startDare(seed: number, x: number, z: number, t0 = 0): Dare {
+export function startDare(seed: number, x: number, z: number, t0 = 0, ease = 1): Dare {
   return {
     t: t0,
     cold: clamp01(t0 * coldRate(CALM_START)),
@@ -39,6 +41,7 @@ export function startDare(seed: number, x: number, z: number, t0 = 0): Dare {
     beat: t0 + FIRST_BEAT,
     prev: t0,
     tapped: false,
+    window: WINDOW * ease,
     misses: 0,
     limits: RIVALS.map((_, i) => RIVAL_MIN + hash01(seed, i + 1, 77) * RIVAL_SPAN),
     x,
@@ -59,7 +62,7 @@ const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export function stepDare(d: Dare, dt: number): boolean {
   d.t += dt;
   d.cold = clamp01(d.cold + dt * coldRate(d.calm));
-  if (d.t > d.beat + WINDOW) {
+  if (d.t > d.beat + d.window) {
     if (!d.tapped) {
       d.calm = clamp01(d.calm - CALM_MISS);
       d.misses++;
@@ -72,7 +75,7 @@ export function stepDare(d: Dare, dt: number): boolean {
 }
 
 export function breathe(d: Dare): Breath {
-  if (!d.tapped && Math.abs(d.t - d.beat) <= WINDOW) {
+  if (!d.tapped && Math.abs(d.t - d.beat) <= d.window) {
     d.tapped = true;
     d.calm = clamp01(d.calm + CALM_GOOD);
     return "good";
@@ -82,11 +85,11 @@ export function breathe(d: Dare): Breath {
 }
 
 export function cueFill(d: Dare): number {
-  return clamp01((d.t - d.prev - WINDOW) / Math.max(0.1, d.beat - d.prev - 2 * WINDOW));
+  return clamp01((d.t - d.prev - d.window) / Math.max(0.1, d.beat - d.prev - 2 * d.window));
 }
 
 export function inWindow(d: Dare): boolean {
-  return !d.tapped && Math.abs(d.t - d.beat) <= WINDOW;
+  return !d.tapped && Math.abs(d.t - d.beat) <= d.window;
 }
 
 export function rivalsIn(d: Dare): number {

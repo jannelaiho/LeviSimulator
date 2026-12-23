@@ -404,6 +404,12 @@ export class Net {
     return this.remotes.map.get(id)?.muted ?? false;
   }
 
+  /** Also for a player who is not here now. */
+  isMutedAs(id: number, nick: string): boolean {
+    return this.mutes.has(id, nick);
+  }
+
+  /** `id` is 0 for a player who is not here now. */
   onMute(fn: (id: number, on: boolean) => void): void {
     this.muteFns.push(fn);
   }

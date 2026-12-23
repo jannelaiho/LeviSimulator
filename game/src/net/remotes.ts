@@ -71,7 +71,7 @@ export function carSeat(c: CarPose, seat: number, out: { x: number; y: number; z
   if (c.seatZ) {
     const tbl = RIDE_SEATS[c.kind] ?? RIDE_SEATS.car;
     const r = tbl[Math.max(0, Math.min(tbl.length - 1, seat))][0];
-    const f = -(seat < 2 ? c.seatZ[0] - 0.2 : c.seatZ[1] - 0.26);
+    const f = -(seat < 2 ? c.seatZ[0] - 0.2 : c.seatZ[1] - 0.4);
     out.x = c.x + r * Math.cos(c.yaw) - f * Math.sin(c.yaw);
     out.z = c.z - r * Math.sin(c.yaw) - f * Math.cos(c.yaw);
     out.y = 0;
@@ -877,12 +877,12 @@ export class RemotePlayer {
       sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
       fr.rate = 14;
     } else if (mode === "drive") {
-      carRidePose(tp, time, this.seed, true);
+      carRidePose(tp, time, this.seed, true, this.look.scale);
     } else if (mode === "ride") {
       if (rideKind === "kicksled") {
         seatedPose(tp, time, this.seed, false);
         tp.crouch = 0.5;
-      } else carRidePose(tp, time, this.seed, false);
+      } else carRidePose(tp, time, this.seed, false, this.look.scale);
       if (drunk > 0.4) {
         tp.shR = 2.4 + Math.sin(time * 5 + this.seed) * 0.4;
         tp.elbowR = 0.4;

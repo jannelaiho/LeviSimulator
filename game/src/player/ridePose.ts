@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { seatedPose, idlePose } from "../npc/anim";
+import { SEAT_DEPTH } from "../npc/body/shader";
 import type { Pose } from "../npc/rig";
 import { FARM, HIP_H, HIP_X, SHIN, SHOULDER_X, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "../npc/skeleton";
 
@@ -103,12 +104,16 @@ function armIK(t: Pose, s: number, tx: number, ty: number, tz: number, bulk: num
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
-/** In a car seat the shins reach forward to the pedals: hanging down, the feet came out through the floor. */
-export function carRidePose(t: Pose, time: number, seed: number, atWheel: boolean): Pose {
+/** metres: the seat of the trousers over a car rider's place */
+const CAR_SEAT = 0.32;
+
+/** In a car seat the shins reach forward to the pedals: hanging down, the feet came out through the floor. Tall people lean back under the roof. */
+export function carRidePose(t: Pose, time: number, seed: number, atWheel: boolean, scale: number): Pose {
   seatedPose(t, time, seed, false);
-  t.crouch = 0.52;
-  t.torsoPitch = -0.28;
-  t.headPitch = 0.26;
+  const tall = Math.max(0, scale - 1);
+  t.crouch = HIP_H - CAR_SEAT / scale - SEAT_DEPTH;
+  t.torsoPitch = -0.28 - 2 * tall;
+  t.headPitch = 0.26 + 2 * tall;
   t.hipL = t.hipR = 1.82;
   t.kneeL = t.kneeR = 0.3;
   t.footPitch = 0;

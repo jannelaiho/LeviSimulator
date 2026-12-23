@@ -5,6 +5,7 @@ import { FLOOR_M, SEATS } from "../heli/seats";
 import { carSeat, seatLift } from "../net/remotes";
 import { castLook, type RoleName } from "../npc/body/cast";
 import { seatedPose } from "../npc/anim";
+import { shirtLook } from "../npc/shirt";
 import { playerLook } from "../npc/look";
 import { CharacterBatch, type Look, newPose } from "../npc/rig";
 import { carRidePose, kickSledPose, sledRidePose } from "../player/ridePose";
@@ -30,6 +31,7 @@ export function showSeats(scene: THREE.Scene, q: URLSearchParams): void {
   const next = (): Look => {
     const name = who[n++ % who.length];
     const look: Look = { ...playerLook(), scale, seed: 0.61 + n * 0.07 };
+    if (name === "shirt") return shirtLook(look);
     if (name === "helmet") return { ...look, hatType: 1 };
     return name === "me" ? look : castLook(look, "street", name as RoleName);
   };
@@ -65,7 +67,7 @@ export function showSeats(scene: THREE.Scene, q: URLSearchParams): void {
         else if (k === "kicksled") {
           seatedPose(pose, 1, seat, false);
           pose.crouch = 0.5;
-        } else carRidePose(pose, 1, seat, seat === 0);
+        } else carRidePose(pose, 1, seat, seat === 0, look.scale);
         carSeat(car, seat, at);
         batch.add(at.x, car.y + at.y + seatLift(k), at.z, yaw, pose, look, 0);
       });

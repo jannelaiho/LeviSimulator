@@ -322,10 +322,10 @@ export class Avatar {
       if (this.rideKind === "kicksled") {
         seatedPose(t, time, 0.9, false);
         t.crouch = 0.5;
-      } else carRidePose(t, time, 0.9, false);
+      } else carRidePose(t, time, 0.9, false, this.look.scale);
       rate = 10;
     } else if (mode === "drive" && this.rideRole === 0 && (this.rideKind === "car" || this.rideKind === "taxi" || this.rideKind === "pickup")) {
-      carRidePose(t, time, 0.9, true);
+      carRidePose(t, time, 0.9, true, this.look.scale);
       rate = 10;
     } else if (mode === "drive" && this.rideKind === "kicksled") {
       kickSledPose(t, this.rideSpeed || p.speed, time, this.look.scale, this.look.bulk);

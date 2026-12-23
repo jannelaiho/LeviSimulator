@@ -83,19 +83,19 @@ for (const kind of [...CARS, "snowmobile", "snowcat"]) {
 
 // how far the ankle hangs below the hip, in metres
 const drop = (hip, knee) => g.THIGH * Math.cos(hip) + g.SHIN * Math.cos(hip - knee);
-{
+for (const scale of [0.9, 1, 1.1]) {
   const p = g.newPose();
-  g.carRidePose(p, 0, 0, true);
-  const hipOverSeat = g.HIP_H - p.crouch + 0.25 - 0.97;
+  g.carRidePose(p, 0, 0, true, scale);
+  const hipOverSeat = (g.HIP_H - p.crouch) * scale + 0.25 - 0.97;
   let low = 9;
   let gap = 9;
   for (const shape of [...Array(g.N_CAR_VARIANTS).keys()].map((i) => g.vehicleShape("car", i)).concat(g.vehicleShape("taxi"), g.vehicleShape("pickup"))) {
-    low = Math.min(low, shape.seatY + hipOverSeat - drop(p.hipL, p.kneeL));
+    low = Math.min(low, shape.seatY + hipOverSeat - drop(p.hipL, p.kneeL) * scale);
     const tray = Math.min(...shape.body.top.map(([, y]) => y)) - g.UNDER_TRAY;
-    gap = Math.min(gap, shape.seatY + hipOverSeat - g.SEAT_DEPTH - tray);
+    gap = Math.min(gap, shape.seatY + hipOverSeat - g.SEAT_DEPTH * scale - tray);
   }
-  ok(gap >= -0.001, `nobody sits lower than the tray under the car (${gap.toFixed(3)} m to spare in the lowest)`);
-  ok(low > 0.12, `the driver's ankles stay above the floor of every car (lowest ${low.toFixed(2)} m over the road)`);
+  ok(gap >= -0.001, `size ${scale}: nobody sits lower than the tray under the car (${gap.toFixed(3)} m to spare in the lowest)`);
+  ok(low > 0.12, `size ${scale}: the driver's ankles stay above the floor of every car (lowest ${low.toFixed(2)} m over the road)`);
 }
 for (const scale of [0.9, 1, 1.1]) {
   const p = g.newPose();

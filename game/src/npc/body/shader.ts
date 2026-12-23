@@ -165,7 +165,7 @@ vBody = vec4(position, ao);
 vTint = vec4(tint, float(mat));
 bool pomless = mat == 14 && hat == 4;
 vec3 transformed = !pomless && shown(show, bits, hat, outfit, extras) ? (skin * vec4(rest, 1.0)).xyz : vec3(0.0);
-if (mat == 1 || show == 44) {
+if (mat == 1 || show == 44 || show == 45) {
   mat4 hips = boneAt(0.0);
   vec3 up = hips[1].xyz;
   float under = -SEAT_DEPTH - dot(transformed - (hips * vec4(0.0, HIP_Y, 0.0, 1.0)).xyz, up) / dot(up, up);

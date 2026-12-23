@@ -6,6 +6,7 @@ const out = await buildArt({
   define: { "import.meta.env": '{"DEV":false}' },
   contents: `
 export * from "./src/interiors/band.ts";
+export { buildInterior } from "./src/interiors/build.ts";
 export { makeLayout } from "./src/interiors/layout.ts";
 export { InteriorLife } from "./src/interiors/life.ts";
 export { NUMERIC_POSE_KEYS, HELD_MIC, HELD_STICKS } from "./src/npc/rig.ts";
@@ -131,12 +132,13 @@ life.active = [];
 life.update(61, 0, 130, 0);
 ok(!band.guitar.guitar.group.visible, "and leaves the stage with them");
 
-for (const [id, name] of [
+for (const [id, name, kind] of [
   ["v3", "Hullu Porsas"],
   ["v18", "Taiga"],
   ["v34", "Hissi"],
+  ["v22", "Tuikku", "restaurant"],
 ]) {
-  const club = M.makeLayout({ id, kind: "club", name, area: 0 });
+  const club = M.makeLayout({ id, kind: kind ?? "club", name, area: 0 });
   const inside = new M.InteriorLife();
   inside.setLayout(club);
   inside.setHour(23.5);
@@ -154,6 +156,28 @@ for (const [id, name] of [
     }
   });
   ok(near < 0.16 && low > 0, `${name}: the DJ's hands are on the decks (${cm(near)} cm, ${cm(low)} over)`);
+  const { spot } = dj;
+  const floor = club.points.find((p) => p.kind === "dance");
+  const toDecks = { x: -Math.sin(spot.yaw), z: -Math.cos(spot.yaw) };
+  ok((floor.x - spot.x) * toDecks.x + (floor.z - spot.z) * toDecks.z > spot.deck.ahead, `${name}: the DJ faces the dance floor`);
+  const booth = club.props.find((p) => p.t === "djBooth");
+  if (booth) {
+    const drawn = M.buildInterior({ ...club, props: [booth] });
+    const records = new THREE.Box3();
+    const v = new THREE.Vector3();
+    drawn.root.updateMatrixWorld(true);
+    drawn.root.traverse((m) => {
+      const at = m.geometry?.getAttribute("position");
+      for (let i = 0; i < (at?.count ?? 0); i++) {
+        v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
+        const high = v.y - spot.y - spot.deck.up;
+        if (high > -0.04 && high < 0.03 && Math.abs(v.x - booth.x) < 1 && Math.abs(v.z - booth.z) < booth.d / 2) records.expandByPoint(v);
+      }
+    });
+    records.getCenter(v);
+    const ahead = (v.x - spot.x) * toDecks.x + (v.z - spot.z) * toDecks.z;
+    ok(Math.abs(ahead - spot.deck.ahead) < 0.1, `${name}: the records are drawn where the DJ reaches for them (${cm(ahead)} cm ahead)`);
+  }
 }
 
 console.log(bad ? `band: ${bad} FAILED` : "band: ok");

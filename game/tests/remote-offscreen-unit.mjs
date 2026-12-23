@@ -17,7 +17,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { remoteFooting } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export { weaponToBits } from "./src/combat/weapons.ts"; export * as THREE from "three";`,
+    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { remoteFooting, remoteHands } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export { weaponToBits } from "./src/combat/weapons.ts"; export * as THREE from "three";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -112,6 +112,26 @@ const near = (a, b) => Math.abs(a - b) < 0.35;
   ok(!feels("drive") && !feels("ride"), "a friend on a vehicle keeps their feet on it, not on the slope under it");
   ok(batch.groundAt !== null, "and the next friend in the same batch still feels the ground");
   batch.add = add;
+}
+{
+  const { pose } = M.remoteHands;
+  let busy;
+  M.remoteHands.pose = (_id, _p, g) => ((busy = g.busy), null);
+  const walk = (emote) => {
+    r = remotes.add(2, "x", look);
+    const t = performance.now();
+    const bits = M.emoteToBits(emote);
+    const flags = F_GROUNDED | M.F.hasSkis | bits;
+    const e = [2, 0, 0, 0, -1000, 0, M.MODES.indexOf("walk"), 0, 0, flags, 0, 0, 0, "", ...(emote > 31 ? [emote] : [])];
+    for (const dt of [1200, 900, 600]) remotes.ingest(t - dt, [e], 1);
+    for (let i = 0; i < 40; i++) remotes.update(0.05, 1, cam, 12, false);
+    return { busy, poles: r.drawnPose.skis === 2 && r.drawnPose.fistL < 0.05 };
+  };
+  const [idle, later, waving] = [0, 255, 1].map(walk);
+  ok(!idle.busy && idle.poles, "a friend with skis on the shoulder has the poles in the free hand");
+  ok(!later.busy && later.poles, "and keeps them while doing something only a later version of the game knows");
+  ok(waving.busy && !waving.poles, "but not while waving");
+  M.remoteHands.pose = pose;
 }
 for (const mode of ["walk", "ski"]) {
   const real = performance.now;

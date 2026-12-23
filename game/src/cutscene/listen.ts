@@ -1,11 +1,11 @@
 import type { Pose } from "../npc/rig";
-import { EMOTE_MASK, EMOTE_SHIFT, F } from "../net/protocol";
+import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT, F } from "../net/protocol";
 
 const LISTEN_EMOTE = 15;
 
 export const LISTEN_BITS = (LISTEN_EMOTE << EMOTE_SHIFT) | F.dance;
 
-export const isListening = (flags: number, mode: string): boolean => mode === "walk" && (flags & (EMOTE_MASK | F.dance)) === LISTEN_BITS;
+export const isListening = (flags: number, mode: string): boolean => mode === "walk" && (flags & (EMOTE_EXT_BIT | EMOTE_MASK | F.dance)) === LISTEN_BITS;
 
 export function listenPose(p: Pose, at: number): number {
   p.shL = p.shR = 0.55;

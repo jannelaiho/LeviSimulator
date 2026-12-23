@@ -1,0 +1,362 @@
+import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
+installStorageStub();
+installBrowserStubs();
+const { bundleWorld } = await import("./helpers/world.mjs");
+const M = await bundleWorld(`
+export { cutPart, geometryOf } from "./src/drive/doorCut.ts";
+export { carAt } from "./src/drive/carSeat.ts";
+export { makeVehicleModel } from "./src/drive/models.ts";
+export { DriveSystem } from "./src/drive/index.ts";
+export { setPrefs } from "./src/ui/prefs.ts";
+export { applyDamageLook } from "./src/drive/crash.ts";
+export { vehicleShape, N_CAR_VARIANTS } from "./src/drive/vehicleLook.ts";
+export { ClimbIn, CLIMB_S } from "./src/player/climbIn.ts";
+export { onTilted, seatAt } from "./src/player/vehicleSeat.ts";
+export { idlePose } from "./src/npc/anim.ts";
+export { carRidePose } from "./src/player/ridePose.ts";
+export { newPose } from "./src/npc/rig.ts";
+export { applyDriveCommand, driveOf, makeVehicle, RIDE_SEATS } from "./src/sim/vehicle.ts";
+export { newState } from "./src/sim/state.ts";
+export { RemotePlayers, remoteCarModel, remoteDoors } from "./src/net/remotes.ts";
+export { MODES, VEHICLES, rideCode, yawToWire } from "./src/net/protocol.ts";
+export * as THREE from "three";
+`);
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+const DT = 1 / 60;
+const { Vector3 } = M.THREE;
+
+const area = (g) => {
+  const p = g.getAttribute("position");
+  let sum = 0;
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i);
+    b.fromBufferAttribute(p, i + 1).sub(a);
+    c.fromBufferAttribute(p, i + 2).sub(a);
+    sum += b.cross(c).length() / 2;
+  }
+  return sum;
+};
+const areaOf = (faces) => {
+  const g = M.geometryOf(faces);
+  return g ? area(g) : 0;
+};
+
+const shapes = [...Array.from({ length: M.N_CAR_VARIANTS }, (_, v) => ["car", v]), ["taxi", 1], ["van", 1], ["police", 1], ["pickup", 1]].map(([kind, v]) => ({
+  name: `${kind} ${v}`,
+  shape: M.vehicleShape(kind, v),
+}));
+
+{
+  const lost = [],
+    empty = [],
+    crossing = [];
+  for (const { name, shape } of shapes) {
+    let gone = 0;
+    const skin = shape.doors.map(() => 0);
+    for (const part of shape.parts) {
+      const { stays, pieces } = M.cutPart(part, shape.doors);
+      if (part.atDoor !== "floor") {
+        const whole = area(part.geo.index ? part.geo.toNonIndexed() : part.geo);
+        gone += Math.abs(whole - areaOf(stays) - pieces.reduce((n, p) => n + areaOf(p), 0));
+      }
+      pieces.forEach((p, i) => {
+        if (part.role === "paint") skin[i] += areaOf(p);
+        for (const f of p) for (const c of f) if (c[0] * shape.doors[i].side < 0.5) crossing.push(name);
+      });
+    }
+    if (gone > 1e-3) lost.push(`${name} ${gone.toFixed(4)}`);
+    if (skin.some((a) => a < 0.4)) empty.push(`${name} ${skin.map((a) => a.toFixed(2))}`);
+  }
+  ok(!lost.length, `cutting a door out loses nothing of the body ${lost.slice(0, 3)}`);
+  ok(!empty.length, `every door has a painted skin of its own ${empty.slice(0, 3)}`);
+  ok(!crossing.length, `no door takes a piece from the middle of the car ${crossing.slice(0, 3)}`);
+}
+
+{
+  const m = M.makeVehicleModel("car", "#b02a2a");
+  const drawn = () => {
+    let n = 0;
+    m.root.traverse((o) => {
+      if (o.isMesh) n++;
+    });
+    return n;
+  };
+  const geos = m.parts.map((p) => p.geometry);
+  const shut = drawn();
+  m.doors.update(m.body, m.paint);
+  ok(drawn() === shut, "a car with its doors shut draws nothing more");
+  m.doors.swing(0, 0.5);
+  m.doors.update(m.body, m.paint);
+  const open = drawn();
+  ok(open > shut && open <= shut + 5, `an open door costs at most five draws (${open - shut})`);
+  m.doors.swing(0, 1);
+  m.doors.update(m.body, m.paint, true);
+  ok(drawn() === shut, "a car far away keeps its door shut");
+  m.doors.update(m.body, m.paint);
+  ok(drawn() === shut && m.parts.every((p, i) => p.geometry === geos[i]), "a door nobody holds is shut again, and the body is whole");
+}
+
+const free = () => false;
+const spot = () => ({ x: 0, y: 0, z: 0 });
+function carHere(kind = "car", yaw = 0.7) {
+  return M.carAt(kind, "#b02a2a", { x: 100, y: 5, z: -40, yaw });
+}
+const beside = (c, right, back, yaw = 0) => ({ ...M.onTilted({ ...c, y: 5 }, right, 0, back, spot()), yaw });
+const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+for (const kind of ["car", "taxi", "van", "police", "pickup"])
+  for (const seat of [0, 1, 2, 3]) {
+    const c = carHere(kind);
+    const who = beside(c, seat % 2 ? 1.6 : -1.6, 0.4);
+    const way = new M.ClimbIn();
+    if (!way.start(c, c.doors, seat, who, false, free)) {
+      ok(false, `${kind}, seat ${seat}: the door opens`);
+      continue;
+    }
+    let widest = 0,
+      most = 0,
+      t = 0;
+    let last = { ...way.place(c, null) };
+    const first = apart(last, who);
+    while (way.moving && t < 3) {
+      way.step(DT, c, 0, null);
+      t += DT;
+      widest = Math.max(widest, way.open);
+      const at = way.place(c, null);
+      most = Math.max(most, apart(at, last) / DT);
+      last = { ...at };
+    }
+    const seatThere = M.seatAt(c, seat, spot());
+    const doorShutsAfter = way.open;
+    while (way.active && t < 3) {
+      way.step(DT, c, 0, null);
+      t += DT;
+    }
+    ok(first < 1.2, `${kind}, seat ${seat}: starts beside where they stood (${first.toFixed(2)} m)`);
+    ok(apart(last, seatThere) < 0.02 && Math.abs(last.yaw - c.yaw) < 0.02, `${kind}, seat ${seat}: ends in the seat, facing ahead`);
+    ok(
+      widest > 0.98 && doorShutsAfter > 0.5 && t <= M.CLIMB_S + 2 * DT && way.open === 0,
+      `${kind}, seat ${seat}: the door opens wide and shuts within ${t.toFixed(2)} s`,
+    );
+    ok(most < 9, `${kind}, seat ${seat}: nobody flies (${most.toFixed(1)} m/s)`);
+  }
+
+{
+  const c = carHere();
+  const time = (speed) => {
+    const way = new M.ClimbIn();
+    way.start(c, c.doors, 0, beside(c, -1.6, 0.4), false, free);
+    let t = 0;
+    while (way.active && t < 3) {
+      way.step(DT, c, speed, null);
+      t += DT;
+    }
+    return t;
+  };
+  ok(time(8) < 0.5, `a car that drives off at once shuts its door in a hurry (${time(8).toFixed(2)} s)`);
+  const way = new M.ClimbIn();
+  ok(!way.start(c, c.doors, 0, beside(c, -30, 0), false, free) && !way.active, "somebody put into a car from afar opens no door");
+  ok(!way.start(c, c.doors, 0, { x: Number.NaN, y: 0, z: 0, yaw: 0 }, false, free), "nor does somebody who never stood anywhere");
+  ok(!way.start(c, c.doors, 0, beside(c, -1.6, 0.4), false, () => true), "nor is a door opened into a wall");
+  way.start(c, c.doors, 0, beside(c, 1.6, 0.4), false, free);
+  ok(way.door === 1, "from the other side they use the door they stand at");
+}
+
+{
+  const c = carHere();
+  const way = new M.ClimbIn();
+  const who = beside(c, -1.6, 0.75, c.yaw);
+  way.start(c, c.doors, 0, who, true, free);
+  way.step(0, c, 0, who);
+  ok(apart(way.place(c, who), M.seatAt(c, 0, spot())) < 0.02, "getting out starts in the seat");
+  let jump = 0,
+    last = { ...way.at };
+  while (way.moving) {
+    who.x += 5 * DT;
+    way.step(DT, c, 0, who);
+    const at = way.place(c, who);
+    jump = Math.max(jump, apart(at, last));
+    last = { ...at };
+  }
+  ok(apart(last, who) < 0.05, `whoever runs off is caught up with (${apart(last, who).toFixed(2)} m)`);
+  ok(jump < 0.4, `without a jump (${jump.toFixed(2)} m in one frame)`);
+}
+
+{
+  const c = carHere();
+  const way = new M.ClimbIn();
+  way.start(c, c.doors, 0, beside(c, -1.6, 0.4), false, free);
+  let wrong = 0,
+    biggest = 0,
+    before = null;
+  while (way.moving) {
+    way.step(DT, c, 0, null);
+    if (!way.moving) break;
+    const p = M.newPose(),
+      sat = M.newPose();
+    M.idlePose(p, 1, 5, 0);
+    M.carRidePose(sat, 1, 0.9, 0, 1, "car", 1);
+    way.pose(p, sat, 1);
+    const legs = [p.hipL, p.hipR, p.kneeL, p.kneeR, p.crouch, p.torsoPitch];
+    if (!legs.every(Number.isFinite)) wrong++;
+    if (before) biggest = Math.max(biggest, ...legs.map((v, i) => Math.abs(v - before[i])));
+    before = legs;
+  }
+  ok(!wrong, "the body never gets a broken joint");
+  ok(biggest < 0.6, `and no joint snaps (${biggest.toFixed(2)} rad in one frame)`);
+}
+
+{
+  const world = { heightAt: () => 0, collide: () => false, isOnRoad: () => true, features: {} };
+  const crowded = [];
+  for (const kind of ["car", "taxi", "van", "police", "pickup"]) {
+    const s = M.newState();
+    const v = M.makeVehicle(s, kind, 0, 0, 0, "#b02a2a", world, -1);
+    Object.assign(s.player, { mode: "drive", x: 0, z: 0, yaw: 0 });
+    M.driveOf(s).current = v.id;
+    M.applyDriveCommand(s, { a: "exit" }, world);
+    const c = M.carAt(kind, "#b02a2a", { x: 0, y: 0, z: 0, yaw: 0 });
+    const d = c.doors[0];
+    const reach = Math.hypot(s.player.x + d.outside, s.player.z - d.front);
+    if (s.player.mode !== "walk" || s.player.x > -d.outside || reach < d.back - d.front + 0.2) crowded.push(`${kind} ${reach.toFixed(2)}`);
+  }
+  ok(!crowded.length, `whoever gets out stands clear of the door as it shuts ${crowded}`);
+}
+
+{
+  const remotes = new M.RemotePlayers(new M.THREE.Scene(), { heightAt: () => 0, collide: () => false });
+  const cam = new M.THREE.PerspectiveCamera(60, 1.6, 0.1, 3000);
+  cam.position.set(0, 2, 10);
+  cam.updateMatrixWorld(true);
+  const [DRIVER, PASSENGER] = [2, 3];
+  const { doors, seatZ } = M.vehicleShape("car", 1);
+  M.remoteCarModel.fn = () => ({ y: 0, pitch: 0, roll: 0, seatY: 0.9, seatZ, doors });
+  const swung = new Set();
+  M.remoteDoors.swing = (_c, door) => swung.add(door);
+  const wire = (id, mode, x, z, veh = 0, vcol = 0) => [id, 0, x * 100, 0, z * 100, M.yawToWire(0), M.MODES.indexOf(mode), 0, 0, 0, 0, veh, vcol, ""];
+  const driving = wire(DRIVER, "drive", 0, 0, M.VEHICLES.indexOf("car") + 1, 0xb03020);
+  const riding = wire(PASSENGER, "ride", 0, 0, 0, M.rideCode(DRIVER, 1));
+  const beside = (id, side) => wire(id, "walk", side * 1.9, 0.6);
+  for (const id of [DRIVER, PASSENGER]) remotes.add(id, "x", [0xff0000, 0x0000ff, 0, 0, 0xffffff, 0, 0]);
+  const { now } = performance;
+  let ms = 1e6;
+  performance.now = () => ms;
+  const show = (states) => {
+    swung.clear();
+    for (let i = 0; i < 180; i++) {
+      ms += DT * 1000;
+      if (i % 6 === 0) remotes.ingest(ms, states, 1);
+      remotes.update(DT, 1, cam, 12, false);
+    }
+    return [...swung].join();
+  };
+  show([beside(DRIVER, -1), beside(PASSENGER, 1)]);
+  ok(show([driving, beside(PASSENGER, 1)]) === "0", "a friend's screen: the driver goes in by the driver's door");
+  ok(show([driving, riding]) === "1", "and a passenger by the other one");
+  ok(show([driving, beside(PASSENGER, 1)]) === "1", "which opens again when the passenger gets out");
+  ok(show([beside(DRIVER, -1), beside(PASSENGER, 1)]) === "0", "and the driver's when the driver does");
+
+  const friend = remotes.map.get(DRIVER);
+  const SUNK = 0.2;
+  let lowest = 0;
+  const { batch } = remotes;
+  const add = batch.add;
+  batch.add = function (x, y, ...rest) {
+    if (friend.climb.moving && friend.climb.k < 0.05) lowest = Math.min(lowest, y);
+    return add.call(this, x, y, ...rest);
+  };
+  friend.sink.update = () => SUNK;
+  show([driving]);
+  lowest = 0;
+  show([beside(DRIVER, -1)]);
+  ok(Math.abs(lowest + SUNK) < 0.02, `whoever gets out in deep snow stands in it, not on it (${lowest.toFixed(2)} m)`);
+  batch.add = add;
+
+  const told = [];
+  M.remoteCarModel.leave = () => told.push("leave");
+  M.remoteCarModel.drop = () => told.push("drop");
+  M.setPrefs({ calm: "on" });
+  show([driving]);
+  show([beside(DRIVER, -1)]);
+  ok(told.join() === "leave", `with calmer motion the car still waits for the message about it (${told})`);
+  M.setPrefs({ calm: "off" });
+  told.length = 0;
+  show([driving]);
+  show([wire(DRIVER, "crashed", -1.9, 0.6)]);
+  ok(told.join() === "drop", `the car of whoever is thrown off does not (${told})`);
+  const between = (from, to) => {
+    remotes.ingest((ms += 5000), [wire(DRIVER, from, 0, 0)], 1);
+    remotes.ingest((ms += 100), [wire(DRIVER, to, 1, 0)], 1);
+    const { samples } = friend;
+    return friend.sampleAt((samples.at(-1).t + samples.at(-2).t) / 2).x;
+  };
+  ok(between("drive", "walk") === 0, "nobody slides from the seat to the ground");
+  ok(Math.abs(between("drive", "crashed") - 0.5) < 0.01, "but whoever is thrown off flies on evenly");
+  performance.now = now;
+}
+
+{
+  const m = M.makeVehicleModel("car", "#b03020");
+  const car = { id: 1, kind: "car", x: 0, z: 0, yaw: 0, speed: 0, flip: null };
+  const drive = Object.assign(Object.create(M.DriveSystem.prototype), { models: new Map([[1, m]]), climbIn: new M.ClimbIn(), turnLag: 0, atWheel: false });
+  const doorsOf = () => {
+    drive.placeAvatar({ current: 1 }, { mode: "drive", yaw: 0 }, car, new Vector3(), new M.THREE.Object3D());
+    return drive.ownPose.doors;
+  };
+  ok(doorsOf()?.length === 4, "my own car has doors to climb through");
+  car.flip = { roll: Math.PI, pitch: 0 };
+  ok(!doorsOf(), "but not while it lies on its roof");
+}
+
+{
+  const off = [];
+  for (const dent of [
+    [1, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0.4, 0.2, 1, 0],
+  ]) {
+    const m = M.makeVehicleModel("car", "#b03020");
+    const shut = m.body.children.length;
+    M.applyDamageLook(m, { id: 1, kind: "car", dent, bumper: null, flip: null }, 0, DT);
+    const meshes = m.body.children.filter((o) => o.isMesh && o.material === m.paint);
+    const long = (o) => {
+      o.geometry.computeBoundingBox();
+      return o.geometry.boundingBox.max.z - o.geometry.boundingBox.min.z;
+    };
+    const shell = meshes.reduce((a, b) => (long(b) > long(a) ? b : a));
+    const whole = shell.geometry;
+    m.doors.swing(0, 0.02);
+    m.doors.update(m.body, m.paint);
+    ok(m.body.children.length > shut && shell.geometry !== whole, `dent ${dent}: the door of a dented car opens`);
+    const group = m.body.children.at(-1);
+    m.root.updateMatrixWorld(true);
+    const edgeOf = (o, geo, x) => {
+      const p = geo.getAttribute("position"),
+        v = new Vector3();
+      let best = Infinity;
+      for (let i = 0; i < p.count; i++) best = Math.min(best, v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).distanceTo(x));
+      return best;
+    };
+    const hinge = group.children.find((c) => !c.isMesh);
+    const paint = hinge.children.find((c) => c.material === m.paint);
+    const corner = new Vector3();
+    const pos = paint.geometry.getAttribute("position");
+    let lowest = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const v = new Vector3().fromBufferAttribute(pos, i);
+      if (v.z + v.y < lowest) {
+        lowest = v.z + v.y;
+        corner.copy(v);
+      }
+    }
+    off.push(edgeOf(shell, shell.geometry, corner.applyMatrix4(paint.matrixWorld)));
+  }
+  ok(Math.max(...off) < 0.03, `and it stays in its doorway (${Math.max(...off).toFixed(3)} m off)`);
+}
+
+process.exit(bad ? 1 : 0);

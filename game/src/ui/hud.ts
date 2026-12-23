@@ -1,8 +1,9 @@
 import { keyText, withKeyLayout } from "./keyLayout";
 import { clockString, type SimState, type Toast } from "../sim";
+import { heatStars } from "../sim/driveTypes";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml } from "./promptHtml";
-import { promptSpot, widthBeside } from "./promptSpot";
+import { promptSpot, toastSpot, widthBeside } from "./promptSpot";
 import { stripEmoji } from "./theme";
 import { onTouch } from "./touchTexts";
 import { PHONE, TOUCH } from "./device";
@@ -111,7 +112,8 @@ export class Hud {
     set("intox", st.intox, `Intoxication ${Math.round(st.intox)} · ${tier}${st.hangover > 10 ? " · hungover" : ""}`);
     const br = s.brawl;
     const heat = br ? br.heat : 0;
-    if (heat > 0.5 || (br && br.policeComing)) {
+    const stars = heatStars(s.drive?.heat ?? 0);
+    if ((heat > 0.5 && (!stars || heatStars(heat) > stars)) || (br && br.policeComing)) {
       this.heat.style.display = "";
       set("heat", heat, `Poliisi interest ${Math.round(heat)}${br?.policeComing ? " · on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
@@ -219,6 +221,13 @@ export class Hud {
       if (this.toasts.style.bottom !== tbs) this.toasts.style.bottom = tbs;
       if (this.toasts.style.top !== tts) this.toasts.style.top = tts;
     }
+    if (PHONE) {
+      this.holdForSong(!!document.querySelector(".kar.show"));
+      const panel = document.querySelector(".bg-hud.show,.mg.show")?.getBoundingClientRect();
+      const spot = toastSpot(panel?.width ? panel : null, innerWidth);
+      if (this.toasts.style.width !== spot.width) this.toasts.style.width = spot.width;
+      if (this.toasts.style.top !== spot.top) this.toasts.style.top = spot.top;
+    }
     let w = "";
     if (chatUp) {
       const free = innerWidth - 2 * (chatRight + 12);
@@ -248,6 +257,7 @@ export class Hud {
     if (this.toasts.style.right !== right) this.toasts.style.right = right;
     if (this.prompt.style.left !== pleft) this.prompt.style.left = pleft;
     if (wheel && this.cur?.t.after) this.holdCur();
+    this.holdUnread();
     this.pump();
     const ci = document.querySelector<HTMLElement>(".net-chat-in");
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
@@ -270,11 +280,28 @@ export class Hud {
   private cur: { e: HTMLDivElement; t: Toast; at: number; outT: number } | null = null;
 
   private held: Toast[] | null = null;
+  private covered = false;
+  private singing = false;
 
   holdToasts(on: boolean): void {
+    this.covered = on;
+    this.hold(on || this.singing);
+  }
+
+  /** On a phone the song and its score board fill the middle, so messages wait until both are gone. */
+  holdForSong(on: boolean): void {
+    if (on === this.singing) return;
+    this.singing = on;
+    if (on) this.holdCur();
+    this.hold(on || this.covered);
+  }
+
+  private hold(on: boolean): void {
     const waiting = this.held ?? [];
     this.held = on ? waiting : null;
-    if (!on) for (const t of waiting) this.place(t);
+    if (on) return;
+    for (const t of waiting) if (!isBeat(t) && !this.repeats(t)) this.queue.splice(joinAt(this.queue, t), 0, t);
+    this.pump();
   }
 
   toast(t: Toast): void {
@@ -282,11 +309,21 @@ export class Hud {
     this.place(t);
   }
 
-  private place(t: Toast): void {
+  private repeats(t: Toast): boolean {
     if (t.series) this.queue = this.queue.filter((q) => q.series !== t.series);
     const text = stripEmoji(t.text);
-    if ((this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
+    return (!!this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text);
+  }
+
+  private wait(t: Toast): void {
+    const calm = t.kind === "bad" && !t.after ? this.queue.findIndex((q) => q.kind !== "bad") : -1;
+    this.queue.splice(calm < 0 ? joinAt(this.queue, t) : calm, 0, t);
+  }
+
+  private place(t: Toast): void {
+    if (this.repeats(t)) return;
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);
+    if (cardUp() && !isBeat(t)) return this.wait(t);
     if (this.cur && isBeat(t)) {
       if (isBeat(this.cur.t)) this.hideCur(0);
       else this.holdCur();
@@ -319,9 +356,13 @@ export class Hud {
   }
 
   private pump(): void {
-    if (this.cur) return;
+    if (this.cur || this.held || cardUp()) return;
     const i = nextAt(this.queue, lesserWait());
     if (i >= 0) this.show(this.queue.splice(i, 1)[0]);
+  }
+
+  private holdUnread(): void {
+    if (this.cur && !isBeat(this.cur.t) && performance.now() - this.cur.at < UNREAD_MS && cardUp()) this.holdCur();
   }
 
   private holdCur(): void {
@@ -350,7 +391,10 @@ export class Hud {
   }
 }
 
+/** a message a card covers sooner than this comes back when the card has gone */
+const UNREAD_MS = 1500;
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
+const cardUp = (): boolean => !!document.querySelector(".pop-card.show");
 const lesserWait = (): boolean => choiceUp() || document.documentElement.classList.contains("drive-moving") || !!document.querySelector(".ph.show");
 
 export function escapeHtml(s: string): string {

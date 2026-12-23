@@ -1,6 +1,7 @@
 import { build } from "./helpers/build.mjs";
 import { installBeasts } from "./helpers/beasts.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { fakeContext } from "./helpers/featureCtx.mjs";
 
 installBrowserStubs();
 const store = new Map();
@@ -255,6 +256,7 @@ const { THREE } = M;
   const services = {
     net: {
       sendQuest: (op, _id, data) => services.net.open && (sent.push([op, ...data]), true),
+      sendCatchUp: (...m) => services.net.sendQuest(...m),
       open: true,
       listenQuest: (_id, hear) => ((services.net.hear = hear), () => {}),
       client: { isOnline: true },
@@ -265,17 +267,16 @@ const { THREE } = M;
   };
   let frame;
   let debug;
-  M.feature.mount({
-    get: (id) => services[id],
-    npcs: { rideDeer: { nearest: near(herds), called: [] }, forest: { nearestDeer: near(wild) }, traffic },
-    world: { features: { roads: [{ kind: "main", points: road }] } },
-    drive,
-    onDispose() {},
-    onPromptOverride() {},
-    onPromptNote() {},
-    onFrame: (_at, f) => (frame = f),
-    debug: (_id, d) => (debug = d),
-  });
+  M.feature.mount(
+    fakeContext({
+      get: (id) => services[id],
+      npcs: { rideDeer: { nearest: near(herds), called: [] }, forest: { nearestDeer: near(wild) }, traffic },
+      world: { features: { roads: [{ kind: "main", points: road }] } },
+      drive,
+      onFrame: (_at, f) => (frame = f),
+      debug: (_id, d) => (debug = d),
+    }),
+  );
   const state = { time: 0, player: { x: 9e5, z: 9e5, mode: "drive" } };
   const later = () => frame({ paused: false, dt: 6, state });
   const honk = (z) => {

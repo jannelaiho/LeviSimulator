@@ -25,6 +25,7 @@ export async function camLink(req: Request, assets: Fetcher): Promise<Response |
     .join("");
   const out = new HTMLRewriter()
     .on("title", { element: (e) => void e.setInnerContent(title) })
+    .on('meta[property^="og:"],meta[name="twitter:card"]', { element: (e) => void e.remove() })
     .on("head", { element: (e) => void e.append(`${tags}<meta name="twitter:card" content="summary_large_image" />`, { html: true }) })
     .transform(page);
   const res = new Response(out.body, out);

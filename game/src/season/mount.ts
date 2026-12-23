@@ -32,7 +32,7 @@ import { crowdSize, midnightShow, type ShowSites, showSites, signSpot, signStep,
 import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
 import { power } from "../world/power";
 import { pointAnchor } from "../place/anchors";
-import { EVE_SHUT_H } from "./christmasEve";
+import { marketOpen, marketStands } from "./market";
 
 export interface SeasonDeps {
   scene: THREE.Scene;
@@ -53,8 +53,6 @@ const RED = C("#c8141c"),
   WHITE = C("#f4f2ec"),
   ELF = C("#2f7d3a"),
   BLACK = C("#141414");
-const MARKET_OPENS_H = 10;
-const MARKET_CLOSES_H = 21;
 const hh = (now: number) => (((now % 1440) + 1440) % 1440) / 60;
 
 export interface SeasonSpots {
@@ -607,9 +605,9 @@ export class SeasonWx {
     tlm.uniforms.uOn.value = 1 - power.cut;
     tlm.uniforms.uCandles.value = sea.christmasEve ? 1 : 0;
     tlm.uniforms.uScale.value = viewportH * 0.9;
-    const marketOpen = xm >= 0.75 && h >= MARKET_OPENS_H && h < (sea.christmasEve ? EVE_SHUT_H : MARKET_CLOSES_H);
-    this.stallBase.visible = this.stallRoof.visible = xm >= 0.75 && !indoors;
-    if (marketOpen && !indoors)
+    const selling = marketOpen(sea, h);
+    this.stallBase.visible = this.stallRoof.visible = marketStands(sea) && !indoors;
+    if (selling && !indoors)
       this.stallSpots.forEach(([x, z, yaw], i) => {
         const a = this.actors.get(`mk:${i}`, "local", "local", (l) => {
           if (i % 2) l.hat = RED.clone();
@@ -619,7 +617,7 @@ export class SeasonWx {
         this.actors.set(a, bx, W.heightAt(bx, bz), bz, yaw + Math.PI, (Math.floor(this.time / 4) + i) % 3 ? "idle" : "wave");
       });
     this.elfNear = null;
-    if (marketOpen && !indoors) {
+    if (selling && !indoors) {
       const P = this.o.places;
       for (let i = 0; i < 4; i++) {
         const key = `elf:${Math.floor(now / 1440)}:${i}`;

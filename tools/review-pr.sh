@@ -31,6 +31,8 @@ A review whose heading names a commit other than the head is rechecked up to 3 t
 (default 4) apart, in case a push has not shown yet, before it is refused.
 For a follow-up, the handoff identifies the previous reviewed commit and limits
 the review scope to that delta while requiring the old blocking findings to be rechecked.
+The handoff warns when the pull request conflicts with main or with a reviewed one that merges first (tools/merge-order.sh):
+settle that before the review, since resolving the conflict afterwards needs another one.
 EOF
 }
 
@@ -128,6 +130,15 @@ case "$mode" in
         "$(printf '%s\n' "$pr_json" | jq -r '.url | sub("/pull/[0-9]+$"; "") + ".git"')" "$(printf '%s\n' "$pr_json" | jq -r .baseRefName)" \
         "$(printf '%s\n' "$pr_json" | jq -r .baseRefName)" "$head_sha"
       printf '\nInitial independent review of %s; review the full PR diff.\n' "$head_sha"
+    fi
+    if [ "$(printf '%s\n' "$pr_json" | jq -r .baseRefName)" = main ]; then
+      status=0
+      sh "$(dirname "$0")/merge-order.sh" --repo "$repo" --pr "$pr" >&2 || status=$?
+      case "$status" in
+        0) ;;
+        3) echo 'review-pr: warning: settle this before the review: resolving the conflict afterwards needs another one' >&2 ;;
+        *) echo 'review-pr: warning: could not tell whether another pull request goes first' >&2 ;;
+      esac
     fi
     ;;
   post)

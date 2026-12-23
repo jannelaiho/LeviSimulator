@@ -126,6 +126,8 @@ ok(
 ok(!clock.take(me(9998, 0), 120_030, APART, false) && clock.take(me(3, 3, { interior: "v12" }), 120_040, APART, false), "going through a door is told at once");
 clock.reset();
 ok(clock.take(me(3, 3, { interior: "v12" }), 120_050, 3000, false), "after a reconnect the room gets a position at once");
+clock.reset();
+ok(clock.take(me(9999, 0), 120_060, 0, true), "and before any message it checks against that position, also near others");
 
 ok(watchersIn({ wt: 2 }) === 2 && watchersIn({}) === 0 && watchersIn({ wt: "2" }) === 0, "a welcome without a watcher count means none");
 

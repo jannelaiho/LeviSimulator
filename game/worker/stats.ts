@@ -238,6 +238,7 @@ export async function statsGet(storage: DurableObjectStorage): Promise<Response>
     errors: errs.top,
     releaseErrors: errs.releases,
     faultsToday: errs.hardToday,
+    faultsNow: errs.now,
     feedback: await fbList(storage),
   });
 }

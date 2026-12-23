@@ -5,6 +5,7 @@ import { makeLayout } from "../interiors/layout";
 import type { VenueData, World } from "../types";
 import type { Song } from "./schedule";
 import { onTouch } from "../ui/touchTexts";
+import { ease } from "../comfort/timing";
 
 export interface KaraokeResult {
   score: number;
@@ -12,6 +13,7 @@ export interface KaraokeResult {
   combo: number;
   song: string;
   quit: boolean;
+  relaxed: boolean;
 }
 
 interface Note {
@@ -121,6 +123,7 @@ export class KaraokeGame {
   private combo = 0;
   private maxCombo = 0;
   private hits = 0;
+  private ease = 1;
   private flash: { lane: number; q: number; at: number }[] = [];
   private judgeTxt = "";
   private judgeAt = -9;
@@ -170,6 +173,7 @@ export class KaraokeGame {
     this.song = song;
     this.onDone = onDone;
     this.beat = 60 / song.bpm;
+    this.ease = ease();
     this.notes = [];
     song.lyrics.forEach((line, li) => {
       const words = line.split(" ");
@@ -238,7 +242,7 @@ export class KaraokeGame {
   press(lane: number): void {
     const t = this.now() - this.t0;
     let best: Note | null = null,
-      bd = WIN;
+      bd = WIN * this.ease;
     for (const n of this.notes) {
       if (n.hit !== 0 || n.lane !== lane) continue;
       const d = Math.abs(n.t - t);
@@ -254,7 +258,7 @@ export class KaraokeGame {
       this.squeak();
       return;
     }
-    best.hit = bd < 0.055 ? 3 : bd < 0.11 ? 2 : 1;
+    best.hit = bd < 0.055 * this.ease ? 3 : bd < 0.11 * this.ease ? 2 : 1;
     this.combo++;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.hits++;
@@ -272,8 +276,9 @@ export class KaraokeGame {
   }
 
   private accNow(t: number): number {
-    const due = this.notes.filter((n) => n.t < t - WIN).length;
-    return due ? this.notes.filter((n) => n.t < t - WIN && n.hit > 0).length / due : 0.6;
+    const win = WIN * this.ease;
+    const due = this.notes.filter((n) => n.t < t - win).length;
+    return due ? this.notes.filter((n) => n.t < t - win && n.hit > 0).length / due : 0.6;
   }
 
   frame(): void {
@@ -285,7 +290,7 @@ export class KaraokeGame {
     const song = this.song!;
     const t = this.now() - this.t0;
     for (const n of this.notes)
-      if (n.hit === 0 && t - n.t > WIN) {
+      if (n.hit === 0 && t - n.t > WIN * this.ease) {
         n.hit = -1;
         this.combo = 0;
         this.missRow++;
@@ -382,7 +387,7 @@ export class KaraokeGame {
     if (!quit) this.scoreEl.innerHTML = `Final score <b>${score}</b> / 1000 · ${Math.round(acc * 100)}% on beat · best combo <b>${this.maxCombo}</b>`;
     if (quit) this.closeAt = performance.now() / 1000 + 2;
     if (!quit) audio.play(acc > 0.5 ? "cheer" : "groan", null, { bus: "ui", gain: 0.7 });
-    const res = { score, acc, combo: this.maxCombo, song: song.title, quit };
+    const res = { score, acc, combo: this.maxCombo, song: song.title, quit, relaxed: this.ease > 1 };
     if (!quit) this.onSung?.(res);
     this.onDone?.(res);
     this.onDone = null;

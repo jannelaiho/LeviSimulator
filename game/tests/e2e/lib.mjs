@@ -160,6 +160,8 @@ export async function finish(browser) {
   process.exit(failed ? 1 : 0);
 }
 
+export const skipPart = (reason) => console.log("SKIPPED PART " + reason);
+
 export async function skip(browser, reason) {
   await closeAll(browser);
   console.log("SKIP " + reason);

@@ -1,5 +1,6 @@
 // The "LEVI · RINNEKARTTA / SLOPE MAP" info board: an illustrated oblique panorama of the real
 import * as THREE from "three";
+import { RUN_SHAPE, traceShape } from "../comfort/shapes";
 import type { Heightfield } from "./terrain";
 import { DIFFICULTY_COLOR, type Difficulty, type LiftData, type PisteData, type Pt, type WorldFeatures } from "../types";
 
@@ -104,6 +105,8 @@ export interface SlopeMapInput {
   forest: (x: number, z: number) => number;
   xc: XcLine[];
   scale: number;
+  /** each grade has its own shape as well as its colour */
+  shapes: boolean;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -147,6 +150,19 @@ const LEG = { x: 26, y: MAP_BOT - 290, w: 520, h: 270 };
 const NA = { x: SM_W - 96, y: MAP_TOP + 84 };
 const scaleBarMetres = (S: number) => (S * 1000 > 420 ? 500 : 1000);
 const col = (d: Difficulty) => DIFFICULTY_COLOR[d] ?? "#888";
+/** The plate a run number stands on. */
+function numberPlate(g: CanvasRenderingContext2D, d: Difficulty, x: number, y: number, shapes: boolean): void {
+  const shape = shapes ? RUN_SHAPE[d].shape : "circle";
+  g.beginPath();
+  traceShape(g, shape, x, y, shape === "circle" ? 12 : 14);
+  g.fillStyle = col(d);
+  g.fill();
+  g.lineWidth = 2.4;
+  g.strokeStyle = "#fff";
+  g.stroke();
+}
+/** Digits fit where a triangle is wide. */
+const digitDy = (d: Difficulty, shapes: boolean) => (!shapes ? 1 : RUN_SHAPE[d].shape === "triangle" ? 4 : RUN_SHAPE[d].shape === "drop" ? -3 : 1);
 const transfer = (p: PisteData) => /siirtym/i.test(p.name);
 const isBig = (l: LiftData) => l.type === "gondola" || l.type === "chair_lift";
 
@@ -277,7 +293,7 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   drawHeader(g);
   drawFooter(g);
   drawCompassAndScale(c, ink, lay);
-  drawLegend(g);
+  drawLegend(g, inp.shapes);
   drawLiftList(g, liftNo);
   drawBorder(g);
   stage("deco");
@@ -1027,18 +1043,12 @@ function drawPisteLabels(c: Base, ink: Ink, lay: Layout, downhill: PisteData[]):
       if (!visible(sx, sy, t) || !free(sx - 13, sy - 13, sx + 13, sy + 13)) continue;
       reserve(sx - 13, sy - 13, sx + 13, sy + 13);
       num++;
-      g.beginPath();
-      g.arc(sx, sy, 12, 0, Math.PI * 2);
-      g.fillStyle = col(p.difficulty);
-      g.fill();
-      g.lineWidth = 2.4;
-      g.strokeStyle = "#fff";
-      g.stroke();
+      numberPlate(g, p.difficulty, sx, sy, c.inp.shapes);
       g.font = font(num > 9 ? 13 : 15);
       g.fillStyle = "#fff";
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText(String(num), sx, sy + 1);
+      g.fillText(String(num), sx, sy + digitDy(p.difficulty, c.inp.shapes));
       if (p.name) named.push({ s: p.name, p });
       placed = true;
       break;
@@ -1201,7 +1211,7 @@ function drawLegendFrame(g: CanvasRenderingContext2D): void {
   g.fillText("SELITE · LEGEND", x + 16, y + 19);
 }
 
-function drawLegendDifficulties(g: CanvasRenderingContext2D): number {
+function drawLegendDifficulties(g: CanvasRenderingContext2D, shapes: boolean): number {
   const { x, y } = LEG;
   let yy = y + 58;
   g.textBaseline = "middle";
@@ -1219,6 +1229,7 @@ function drawLegendDifficulties(g: CanvasRenderingContext2D): number {
     g.moveTo(x + 20, yy);
     g.lineTo(x + 66, yy);
     g.stroke();
+    if (shapes) numberPlate(g, d, x + 43, yy, true);
     g.font = font(17);
     g.fillStyle = "#13233f";
     g.fillText(fi, x + 80, yy);
@@ -1359,9 +1370,9 @@ function drawLegendKeys(g: CanvasRenderingContext2D, yStart: number): void {
   g.fillText("You are here", x + 80, yy + 9);
 }
 
-function drawLegend(g: CanvasRenderingContext2D): void {
+function drawLegend(g: CanvasRenderingContext2D, shapes: boolean): void {
   drawLegendFrame(g);
-  const yy = drawLegendDifficulties(g);
+  const yy = drawLegendDifficulties(g, shapes);
   drawLegendSymbols(g);
   drawLegendKeys(g, yy);
 }

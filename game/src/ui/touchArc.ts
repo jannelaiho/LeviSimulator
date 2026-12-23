@@ -88,8 +88,8 @@ ${GUN} .b.x3.sid{${at(R_OUT, 112)};${SIZE}}
 .tc.arc :is(.tc-x,.b.x3.talk)::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 .tc.arc .tc-x{left:12px;top:8px;font-size:20px!important}
 .tc.arc .b.x3.talk .ic{width:20px;height:20px}
-html.phone.touch .gun-ammo{right:calc(196px + env(safe-area-inset-right));bottom:24px}
-html.phone.touch .hunt-lic{right:calc(196px + env(safe-area-inset-right));bottom:58px}
+html.phone.touch .gun-ammo,html.touch:not(.phone):has(.tc.arc) .gun-ammo{right:calc(196px + env(safe-area-inset-right));bottom:24px}
+html.phone.touch .hunt-lic,html.touch:not(.phone):has(.tc.arc) .hunt-lic{right:calc(196px + env(safe-area-inset-right));bottom:58px}
 html.phone.touch:has(.tc[data-m=gun]) .hunt-lic{animation:tc-read 6s forwards}
 @keyframes tc-read{90%{opacity:1}to{opacity:0}}
 /* Menu: round, top-right beside the phone button (placePhone sets its right); the items drop down as a list.

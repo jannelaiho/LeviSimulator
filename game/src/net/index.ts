@@ -40,6 +40,7 @@ import {
   type WireLook,
   type WireState,
 } from "./protocol";
+import { QuestAllowance } from "./questAllowance";
 import { type ListenQuest, QuestListeners } from "./questListeners";
 import { missedRenames } from "./renames";
 import { type DoorOf, SEND_MS, SendClock, sendGap, watchersIn } from "./sendRule";
@@ -192,6 +193,7 @@ export class Net {
           }
           this.sendClock.reset();
           if (this.client.watch && this.watchCam) this.client.send(["v", this.watchCam]);
+          this.onParkedAfresh?.(w.pk?.filter((n) => Number.isInteger(n)) ?? (w.re ? null : []));
           for (const pk of w.parked ?? []) {
             const v = validParked(pk);
             if (v) this.onParked?.(0, v);
@@ -443,6 +445,7 @@ export class Net {
 
   private clearRemotes(): void {
     this.remotes.clear();
+    this.onParkedAfresh?.([]);
     this.mutes.forgetIds();
   }
 
@@ -675,22 +678,21 @@ export class Net {
   }
 
   sendQuest(op: string, qid: string, data: (number | string)[]): boolean {
-    if (!this.client.isOnline) return false;
-    const t = performance.now();
-    this.questTok = Math.min(5.5, this.questTok + ((t - (this.questT || t)) / 1000) * 2.9);
-    this.questT = t;
-    if (this.questTok < 1) return false;
-    this.questTok -= 1;
-    return this.client.send(["q", op, qid, data]);
+    return this.client.isOnline && this.questAllowance.take(performance.now()) && this.client.send(["q", op, qid, data]);
   }
-  private questTok = 5.5;
-  private questT = 0;
+
+  /** For asking the room what it knows and answering those who ask: refused sooner than the player's own actions, so the caller must try again. */
+  sendCatchUp(op: string, qid: string, data: (number | string)[]): boolean {
+    return this.client.isOnline && this.questAllowance.take(performance.now(), true) && this.client.send(["q", op, qid, data]);
+  }
+  private readonly questAllowance = new QuestAllowance();
 
   onWelcome?: (room: string, resumed: boolean) => void;
   onParked?: (id: number, p: WireParked) => void;
   onParkedLeave?: (id: number) => void;
+  onParkedAfresh?: (mine: readonly number[] | null) => void;
   sendParked(p: WireParked): boolean {
-    if (!this.client.isOnline) return false;
+    if (!this.sends) return false;
     return this.client.send(["k", ...p]);
   }
 

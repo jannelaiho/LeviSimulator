@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
 import { build } from "vite";
 import { heightAsset } from "../heightAsset.ts";
+import { build as bundle } from "./helpers/build.mjs";
 import { placeJson } from "../placeConfig.ts";
 import { packHeights, unpackHeights, WrongSize } from "../src/world/heightPack.ts";
 
@@ -42,6 +43,41 @@ ok(
   thrown(() => packHeights(raw.subarray(2), meta.heightGrid)),
   "the build refuses a height map that does not fit its grid",
 );
+
+{
+  const js = await bundle({
+    entryPoints: [new URL("../src/world/fetchHeights.ts", import.meta.url).pathname],
+    bundle: true,
+    format: "esm",
+    write: false,
+    logLevel: "silent",
+  });
+  const { fetchHeights } = await import(`data:text/javascript;base64,${Buffer.from(js.outputFiles[0].text).toString("base64")}`);
+  const plain = bytesOf(noise);
+  const small = packHeights(plain, 33);
+  const warn = console.warn;
+  const load = async (packedAnswer, url = "/assets/height-x.bin") => {
+    const asked = [];
+    globalThis.fetch = async (u) => {
+      asked.push(u);
+      return u === "/world/height.bin" ? new Response(plain) : packedAnswer();
+    };
+    console.warn = () => {};
+    const got = await fetchHeights(url, "/world/height.bin", 33, undefined, { tries: 1, waitMs: 1 }).catch((e) => e);
+    console.warn = warn;
+    return { asked: asked.length, right: got instanceof ArrayBuffer && same(got, plain), failed: got instanceof Error };
+  };
+  const good = await load(() => new Response(small));
+  ok(good.right && good.asked === 1, "the game takes the packed map and nothing more");
+  const gone = await load(() => new Response("", { status: 404 }));
+  ok(gone.right && gone.asked === 2, "a packed map that a release took away is replaced by the plain file");
+  const odd = await load(() => new Response(small.subarray(9)));
+  ok(odd.right && odd.asked === 2, "so is one of the wrong size");
+  const down = await load(() => Promise.reject(new TypeError("Failed to fetch")));
+  ok(down.failed && down.asked === 1, "with no network the player is told, without waiting for a second file");
+  const dev = await load(null, null);
+  ok(dev.right && dev.asked === 1, "without a packed map the plain file is used");
+}
 
 const out = mkdtempSync(join(tmpdir(), "height-asset-"));
 try {

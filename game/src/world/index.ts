@@ -48,8 +48,8 @@ import { TuikkuSite } from "./tuikku";
 import { place } from "../place";
 import { type PlumeLight, Plumes } from "./plumes";
 import { Snowfall } from "./snowfall";
-import { type Amount, download, Refused, Tally } from "./download";
-import { unpackHeights, WrongSize } from "./heightPack";
+import { type Amount, download, Tally } from "./download";
+import { fetchHeights } from "./fetchHeights";
 import { PACKED_HEIGHTS } from "./packedHeights";
 import { imagePixels, loadImage } from "./util";
 import { TOUCH } from "../ui/device";
@@ -146,25 +146,12 @@ async function loadBytesAsImage(bytes: ArrayBuffer, type: string): Promise<HTMLI
   return loadImage(url).finally(() => URL.revokeObjectURL(url));
 }
 
-async function fetchHeights({ heightFile, heightGrid }: WorldMeta, tally: Tally): Promise<ArrayBuffer> {
-  if (PACKED_HEIGHTS) {
-    try {
-      return unpackHeights(new Uint8Array(await download(PACKED_HEIGHTS, tally)), heightGrid);
-    } catch (e) {
-      // A release while this page loads takes its hashed files away; the plain file is always there.
-      if (!(e instanceof Refused || e instanceof WrongSize)) throw e;
-      console.warn("[world] packed heights", e);
-    }
-  }
-  return download(BASE + heightFile, tally);
-}
-
 async function fetchWorldAssets(amount?: Amount) {
   const [meta, asked] = [fetchJson<WorldMeta>("meta.json"), fetchJson<WorldFeatures>("features.json")];
   const { terrainTexture, forestMask } = await meta;
   const tally = new Tally(PACKED_HEIGHTS ? 2 : 3, amount);
   const [heightBuf, terrainImg, forestBuf, features] = await Promise.all([
-    meta.then((m) => fetchHeights(m, tally)),
+    meta.then((m) => fetchHeights(PACKED_HEIGHTS, BASE + m.heightFile, m.heightGrid, tally)),
     download(BASE + terrainTexture, tally).then((bytes) => loadBytesAsImage(bytes, "image/jpeg")),
     download(BASE + forestMask, tally),
     asked,

@@ -1,3 +1,4 @@
+import type { Load } from "../npc/loads";
 import { taggedVenueId } from "../place/venues";
 
 export interface JobBoard {
@@ -6,6 +7,7 @@ export interface JobBoard {
   icon: string;
   sign: string;
   pickup: string;
+  load: Load;
 }
 
 export const JOB_BOARDS: readonly JobBoard[] = [
@@ -15,6 +17,7 @@ export const JOB_BOARDS: readonly JobBoard[] = [
     icon: "🍕",
     sign: "PIZZA DRIVERS WANTED",
     pickup: "Three boxes, still steaming. The cook taps the clock on the wall.",
+    load: "pizzas",
   },
   {
     venue: taggedVenueId("job:groceries"),
@@ -22,6 +25,7 @@ export const JOB_BOARDS: readonly JobBoard[] = [
     icon: "🛒",
     sign: "DELIVERY HELP WANTED",
     pickup: "Two bags: salmiakki, rye bread, eleven bottles of lonkero.",
+    load: "groceries",
   },
   {
     venue: taggedVenueId("job:skiBag"),
@@ -29,6 +33,7 @@ export const JOB_BOARDS: readonly JobBoard[] = [
     icon: "🎿",
     sign: "SKI BAG COURIER",
     pickup: "A guest left their skis behind. The bag weighs more than you.",
+    load: "skiBag",
   },
 ];
 

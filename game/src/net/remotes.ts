@@ -39,6 +39,7 @@ import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, t
 import { titleOfLook } from "../titles/ladder";
 import { COLD_EMOTE } from "../coldspot/pose";
 import { emoteFromBits, remoteEmote } from "../player/emotes";
+import { holdLoad, loadOfEmote, loadPose } from "../player/loadPose";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -1046,6 +1047,8 @@ export class RemotePlayer {
       const hr = remoteHands.pose(this.id, tp, g);
       if (hr != null) fr.rate = Math.max(fr.rate, hr);
     }
+    const load = mode === "walk" && !fr.fallen && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
+    if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
     const equipmentActive = this.equipmentT < 1;
     fr.equipmentActive = equipmentActive;
     if (equipmentActive && !fr.fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {

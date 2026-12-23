@@ -1,3 +1,5 @@
+import { holdLoad, loadPose } from "./loadPose";
+import type { Load } from "../npc/loads";
 import { localFightPose } from "../combat/localPose";
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
@@ -70,6 +72,7 @@ export class Avatar {
   private fallKey = "";
   private fallT = 0;
   private prevDownT = 0;
+  private loadCode = 0;
   private lastYaw = 0;
   private airVy = 0;
   private wasGrounded = true;
@@ -103,6 +106,7 @@ export class Avatar {
     twist: 0,
     legYaw: 0,
     pitchAdj: 0,
+    load: null as Load | null,
   };
 
   constructor(features?: WorldFeatures) {
@@ -177,6 +181,7 @@ export class Avatar {
     this.tows.platter.visible = tow === "platter";
     if (mode !== "walk") gaitReset(this.gt);
     let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, slopePitch, dt, time);
+    this.loadCode = 0;
     const h = this.hold;
     rate = this.holdPose(t, p, mode, time, rate);
     const fr = this.fight;
@@ -205,6 +210,7 @@ export class Avatar {
       if (hr != null) rate = Math.max(rate, hr);
     }
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
+    if (em == null && !fallen && !p.pee) holdLoad(t, this.loadCode);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);
@@ -442,6 +448,7 @@ export class Avatar {
     if (h.busk > 0 && mode === "walk") {
       buskPose(t, time);
     }
+    if (h.load && mode === "walk" && !p.bench && !p.clm && !h.gun && !h.busk && h.throwAt < 0) this.loadCode = loadPose(t, h.load, this.look.bulk);
     return rate;
   }
 

@@ -2,6 +2,7 @@ import { Matrix4, type Vector3 } from "three";
 import type { Animal } from "../forestLife";
 import { BONE, BONES, type BeastData } from "./data";
 import { solveBeast, type BeastPose } from "./pose";
+import { smoothstep } from "../../math.ts";
 
 /**
  * How a species' wing lies when it is folded. A body is sculpted with its wings open. Its front leg and ear bones carry
@@ -174,10 +175,6 @@ export interface BirdHabit {
 
 const TAU = Math.PI * 2;
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-const ease = (a: number, b: number, v: number): number => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 const roll = (n: number): number => {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return (s - Math.floor(s)) * 2 - 1;
@@ -186,7 +183,7 @@ const roll = (n: number): number => {
 export function glance(t: number, seed: number, pace = 0.9): number {
   const k = t * pace + seed * 17;
   const n = Math.floor(k);
-  return mix(roll(n), roll(n + 1), ease(0.86, 1, k - n));
+  return mix(roll(n), roll(n + 1), smoothstep(0.86, 1, k - n));
 }
 export const airborne = (a: Pick<Animal, "kind" | "state" | "alt" | "flap">): boolean =>
   a.state !== "dead" && (a.kind === "owl" ? a.state === "fly" || a.state === "glide" : a.alt > 0.03 || a.flap > 0.3);
@@ -253,11 +250,11 @@ function fly(p: BeastPose, a: BirdState, t: number, h: BirdHabit): void {
   const swing = h.swing * beat * open;
   const lift = (h.glide * (1 - beat) + h.middle * beat) * open + swing * c;
   const flex = Math.max(0, -s) * 0.42 * beat;
-  const near = a.state === "glide" ? 1 - ease(0.4, 3.5, Math.hypot(a.tx - a.x, a.tz - a.z)) : a.vy < 0 ? 1 - ease(0.1, 1.4, a.alt) : 0;
+  const near = a.state === "glide" ? 1 - smoothstep(0.4, 3.5, Math.hypot(a.tx - a.x, a.tz - a.z)) : a.vy < 0 ? 1 - smoothstep(0.1, 1.4, a.alt) : 0;
   const landing = near * open;
   setWings(
     p,
-    1 - ease(0, 0.9, open) * (1 - flex),
+    1 - smoothstep(0, 0.9, open) * (1 - flex),
     lift + landing * 0.25,
     (0.06 * (1 - beat) + 0.75 * h.swing * s * beat) * open,
     (0.1 * beat * -c + 0.06) * open,
@@ -275,7 +272,7 @@ function fly(p: BeastPose, a: BirdState, t: number, h: BirdHabit): void {
   setTail(p, mix(p.legs[0].plant, mix(h.tailFly, 1, landing), open));
   for (let i = 2; i < 4; i++) {
     const L = p.legs[i];
-    L.plant = mix(L.plant, 0, ease(0, 0.5, open));
+    L.plant = mix(L.plant, 0, smoothstep(0, 0.5, open));
     L.a = mix(L.a, mix(-1.25, 0.75, landing), open);
     L.l = mix(L.l, mix(1, 0.15, landing), open);
   }

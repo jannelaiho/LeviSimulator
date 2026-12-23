@@ -29,6 +29,7 @@ import {
   thanks,
   type StallCar,
 } from "./rules";
+import { pick } from "../math.ts";
 
 declare module "../features/context" {
   interface Handles {
@@ -139,7 +140,7 @@ export class FrozenCar {
     this.o.pay(eur, `The tourist presses €${eur} into your hand. Kiitos!`);
     s.stats.fun += jump ? 3 : 2;
     this.sound("engine", c, 1);
-    this.o.say(pickOne(jump ? JUMP : PUSH), this.at(c, 2.2));
+    this.o.say(pick(jump ? JUMP : PUSH), this.at(c, 2.2));
     this.release(c);
     return true;
   }
@@ -157,7 +158,7 @@ export class FrozenCar {
     if (this.sparks >= MAX_SPARKS) {
       this.o.say(BLOWN, this.at(c, 2.2));
       this.release(c);
-    } else this.o.say(pickOne(ZAP), this.at(c, 2.2));
+    } else this.o.say(pick(ZAP), this.at(c, 2.2));
     return false;
   }
 
@@ -229,7 +230,7 @@ export class FrozenCar {
         this.release(c);
       } else if (d < 14 && this.asked <= 0 && !s.interior) {
         this.asked = 25;
-        this.o.say(pickOne(ASK), this.at(c, 2.2));
+        this.o.say(pick(ASK), this.at(c, 2.2));
       }
       return;
     }
@@ -243,10 +244,6 @@ export class FrozenCar {
 
 function between([a, b]: [number, number]): number {
   return a + Math.random() * (b - a);
-}
-
-function pickOne(a: string[]): string {
-  return a[Math.floor(Math.random() * a.length)];
 }
 
 export default defineFeature("frozencar", {

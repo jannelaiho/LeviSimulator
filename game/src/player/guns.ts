@@ -23,6 +23,7 @@ import { Reticle } from "./reticle";
 import { ASSIST_RANGE, ASSIST_SPREAD, assistCone, pickAssist, type AssistCandidate } from "./aimAssist";
 import { prefs } from "../ui/prefs";
 import { dist2 } from "../sim/dist";
+import { wrapAngle } from "../math.ts";
 
 export interface GunOptions {
   scene: THREE.Scene;
@@ -79,7 +80,6 @@ const HITTABLE: Body[] = [];
 const CAMP = new THREE.Vector3();
 const BM = new THREE.Vector3();
 const BH = new THREE.Vector3();
-const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const CAMD = new THREE.Vector3();
 
 export interface ShotSolve {
@@ -620,13 +620,13 @@ export class GunGlue {
     let leg = 0;
     const sp = dist2(p.vx, p.vz);
     if (id && p.mode === "walk" && sp > 0.6 && k > 0) {
-      let rel = wrapA(Math.atan2(-p.vx, -p.vz) - p.yaw);
-      if (Math.abs(rel) > Math.PI / 2) rel = wrapA(rel + Math.PI);
+      let rel = wrapAngle(Math.atan2(-p.vx, -p.vz) - p.yaw);
+      if (Math.abs(rel) > Math.PI / 2) rel = wrapAngle(rel + Math.PI);
       leg = Math.max(-1, Math.min(1, rel)) * k;
     }
     this.legYaw += (leg - this.legYaw) * (1 - Math.exp(-dt / 0.15));
     av.legYaw = this.legYaw;
-    const ff = id && rig ? wrapA(rig.yaw - this.o.avatar.renderedYaw) * k : 0;
+    const ff = id && rig ? wrapAngle(rig.yaw - this.o.avatar.renderedYaw) * k : 0;
     if (id && !paused && dt > 0 && this.aim > 0.6 && this.lowK < 0.2 && this.probeSol) {
       const m = this.o.view.muzzlePos(BM);
       const bd = m && this.o.view.barrelDir(BH);
@@ -641,7 +641,7 @@ export class GunGlue {
           wz = at.z - m.z,
           wl = Math.hypot(wx, wy, wz);
         if (bl > 1e-3 && wl > 1.5) {
-          const ey = wrapA(Math.atan2(-wx, -wz) - Math.atan2(-bx, -bz));
+          const ey = wrapAngle(Math.atan2(-wx, -wz) - Math.atan2(-bx, -bz));
           const ep = Math.asin(wy / wl) - Math.asin(by / bl);
           const g = Math.min(1, dt * 16);
           this.adjY = Math.max(-0.6, Math.min(0.6, this.adjY + ey * g));
@@ -1262,7 +1262,7 @@ export class GunGlue {
       if (this.scopeMag) rig.scopeMag = this.scopeMag;
       rig.gunOut = id ? 1 : 0;
       if (id) rig.aimFov = GUNS[id].aimFov;
-      if (id && this.aim > 0.02 && !paused) s.player.yaw += wrapA(rig.yaw - s.player.yaw) * (1 - Math.exp(-dt / 0.1));
+      if (id && this.aim > 0.02 && !paused) s.player.yaw += wrapAngle(rig.yaw - s.player.yaw) * (1 - Math.exp(-dt / 0.1));
     }
     const av = this.o.avatar.hold;
     av.gun = id;

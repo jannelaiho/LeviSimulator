@@ -14,6 +14,7 @@ import { bounceSleds, groundAt, newCtl, newEvents, newSled, stepSled, TOBOGGAN, 
 import { CARPET, GATE_S, LANES, PATH_U, RUNOUT_U0, sOf, toWorld, TRAP_S, uOf, YAW_DOWN, D, laneAt } from "./site";
 import { riderPose, towPose, SEAT_Y } from "./pose";
 import { TOBOGGAN_COLORS, TUBE_COLORS, groundTilt, type SledPool } from "./models";
+import { clamp } from "../math.ts";
 
 type St = "walk" | "carpet" | "queue" | "gate" | "ride" | "sit" | "fetch" | "leave" | "passenger";
 
@@ -68,7 +69,6 @@ const FIRST = ["Aino", "Eetu", "Onni", "Venla", "Leevi", "Siiri", "Elias", "Lumi
 const POSE = newPose();
 const EV: SledEvents = newEvents();
 const V = new THREE.Vector3();
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 // hour is game hour.
 export function hillLife(hour: number): number {

@@ -1,4 +1,5 @@
 import { AXLE_F, AXLE_R, pathAt, type BusLineRoute } from "./route";
+import { smooth } from "../math.ts";
 
 /** Half width, nose and tail, in metres from the origin of a vehicle. */
 export type Foot = readonly [number, number, number];
@@ -49,16 +50,15 @@ const BACK_EARLY = [0, 4, 8];
 const SIDES = [0.4, -0.4, 0.7, -0.8, -1.2, -1.6, -2, -2.4, -2.8, -3.2, -3.6, -4, -4.4, -4.8];
 
 export const rampFor = (v: number) => Math.min(RAMP_MAX, Math.max(RAMP_EASY, v * RAMP_S));
-const ease = (k: number) => k * k * (3 - 2 * k);
 const p4 = [0, 0, 0, 0];
 const at = { x: 0, z: 0, fx: 0, fz: 0 };
 const plain = noDetour();
 
 export function sideAt(d: Detour, q: number): number {
   if (!d.off || q <= d.from) return 0;
-  if (q < d.from + d.rampIn) return d.off * ease((q - d.from) / d.rampIn);
+  if (q < d.from + d.rampIn) return d.off * smooth((q - d.from) / d.rampIn);
   if (q <= d.back) return d.off;
-  return q < d.back + d.rampOut ? d.off * (1 - ease((q - d.back) / d.rampOut)) : 0;
+  return q < d.back + d.rampOut ? d.off * (1 - smooth((q - d.back) / d.rampOut)) : 0;
 }
 
 export class DetourPlanner {

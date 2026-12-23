@@ -1,5 +1,6 @@
 import type { QuestData, WireState } from "../net/protocol";
 import { MODES } from "../net/protocol";
+import { isInt } from "../net/checks.ts";
 
 /**
  * Reindeer warnings between drivers, on the quest relay with questId "tokkatutka". Old clients ignore the id and old
@@ -33,18 +34,16 @@ export const encodeTold = (w: Told): number[] => [
   (w.real ? REAL : 0) | (w.doubted ? DOUBTED : 0),
 ];
 
-const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
-
 export function decodeTold(data: readonly unknown[]): Told | null {
   const [x, z, age, bits] = data;
-  if (data.length !== 4 || !whole(x, -MAX_CM, MAX_CM) || !whole(z, -MAX_CM, MAX_CM)) return null;
-  if (!whole(age, 0, LIFE_S) || !whole(bits, 0, REAL | DOUBTED)) return null;
+  if (data.length !== 4 || !isInt(x, -MAX_CM, MAX_CM) || !isInt(z, -MAX_CM, MAX_CM)) return null;
+  if (!isInt(age, 0, LIFE_S) || !isInt(bits, 0, REAL | DOUBTED)) return null;
   return { x: x / 100, z: z / 100, ageS: age, real: (bits & REAL) !== 0, doubted: (bits & DOUBTED) !== 0 };
 }
 
 export function validTokka(op: string, d: QuestData, s: WireState | null): boolean {
   if (op === "join") return d.length === 0;
-  if (op === "done") return d.length === 2 && whole(d[0], 1, 1e7) && whole(d[1], 0, 1);
+  if (op === "done") return d.length === 2 && isInt(d[0], 1, 1e7) && isInt(d[1], 0, 1);
   if (!s || !decodeTold(d)) return false;
   if (op === "prog") return true;
   if (op !== "mark" || d[2] !== 0 || s[11] || s[4] !== DRIVE || s[9] <= 0) return false;

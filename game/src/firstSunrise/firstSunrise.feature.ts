@@ -22,6 +22,7 @@ import { TIME_SCALE } from "../sim/timeScale";
 import type { SimState } from "../sim/types";
 import { CoffeeFire } from "./fire";
 import { type Climber, climbers, COFFEE_REACH_M, drinkCoffee, LINES, newStep, SEEN_AFTER_S, SEEN_WITHIN_M, viewSpots, WALK, whereIs } from "./rules";
+import { pick } from "../math.ts";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -67,8 +68,6 @@ function dressPensioner(l: Look): void {
   l.scale = 0.92;
   l.feat = ((l.feat ?? 0) | FEAT.HAIR | FEAT.MITTEN | FEAT.GLASS) & ~FEAT.BACKPACK;
 }
-
-const pickLine = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)];
 
 export class FirstSunrise {
   today: Happening | null = null;
@@ -222,7 +221,7 @@ export class FirstSunrise {
     const after = !up && sinceEdge > 0;
     if (i === NORTH) return this.say(after ? LINES.northAfter : LINES.northWait, "Pensioner on a kick sled");
     const lines = after ? LINES.gone : !up ? LINES.wait : sinceEdge / TIME_SCALE < CHEER_S ? LINES.edge : LINES.up;
-    this.say(pickLine(lines), i === HOST ? "The one with the coffee" : NAMES[i % 3]);
+    this.say(pick(lines), i === HOST ? "The one with the coffee" : NAMES[i % 3]);
   }
 
   private say(text: string, who: string): void {

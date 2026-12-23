@@ -1,3 +1,5 @@
+import { clamp01 } from "../math.ts";
+
 export interface AudioSettings {
   master: number;
   music: number;
@@ -54,7 +56,7 @@ export class Smooth {
 }
 
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+export { clamp01 };
 
 export class Engine {
   readonly master: GainNode;

@@ -35,6 +35,7 @@ import { SledNpcs, hillLife, hillLit, type LooseSled, type Sledder } from "./npc
 import { sledFromWire, sledToWire } from "./wire";
 import { BUMP_MAX, bumpPush, SLED_QID } from "./proto";
 import { sledSim } from "./simHook";
+import { pick, clamp } from "../math.ts";
 
 // a little over a second, so no waiting message slips in between two counts
 const COUNT_MS = 1100;
@@ -126,8 +127,6 @@ const HINT_KEY = "levi.sled.hint";
 const POS = new THREE.Vector3();
 const EV = newEvents();
 const NEAR: Sledder[] = [];
-const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const BUMP_SAME_S = 0.6;
 const colorOf = (kind: SledKind, i: number): THREE.Color => (kind === TUBE ? TUBE_COLORS[i % TUBE_COLORS.length] : TOBOGGAN_COLORS[i % TOBOGGAN_COLORS.length]);
 

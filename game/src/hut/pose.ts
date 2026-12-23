@@ -1,10 +1,9 @@
 import type { Pose } from "../npc/rig";
+import { smooth } from "../math.ts";
 
 export const CHOP_EMOTE = 18;
 export const CHOP_S = 1.05;
 export const HIT_AT = 0.56;
-
-const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 /** 0 with the axe down on the block, 1 with it over the head, `at` seconds into a swing. */
 export function lifted(at: number): number {

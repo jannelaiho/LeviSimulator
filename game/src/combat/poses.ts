@@ -1,15 +1,15 @@
 import type { Pose } from "../npc/rig";
 import { MOVES, type MoveId, type Zone } from "./moves";
+import { smooth01 } from "../math.ts";
 
-const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 function phases(m: MoveId, t: number, slow = 1): { w: number; s: number; r: number } {
   const d = MOVES[m];
   const hitAt = d.hitAt * slow,
     dur = d.dur * slow;
   const strikeStart = hitAt - Math.min(hitAt * 0.45, 0.09 * slow);
-  const w = ease(t / Math.max(1e-3, strikeStart));
-  const s = ease((t - strikeStart) / Math.max(1e-3, hitAt - strikeStart));
-  const r = ease((t - hitAt - d.post * slow) / Math.max(1e-3, dur - hitAt - d.post * slow));
+  const w = smooth01(t / Math.max(1e-3, strikeStart));
+  const s = smooth01((t - strikeStart) / Math.max(1e-3, hitAt - strikeStart));
+  const r = smooth01((t - hitAt - d.post * slow) / Math.max(1e-3, dur - hitAt - d.post * slow));
   return { w, s, r };
 }
 

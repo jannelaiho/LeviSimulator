@@ -1,9 +1,9 @@
 import type { Vector3 } from "three";
 import { coat, type Coat } from "./coats";
 import { resetDogPose, type DogPose } from "./dogSolve";
+import { clamp01 } from "../../math.ts";
 
 const TAU = Math.PI * 2;
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 const RED = "#a3262b";
 const TONGUE = "#c4626a";

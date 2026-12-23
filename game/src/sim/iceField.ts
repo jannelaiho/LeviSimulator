@@ -1,4 +1,5 @@
 import type { LakeData, WorldFeatures } from "../types";
+import { smoothstep } from "../math.ts";
 
 export interface ThinSpot {
   x: number;
@@ -164,11 +165,6 @@ export function lakeAt(f: WorldFeatures, x: number, z: number): LakeInfo | null 
   return null;
 }
 
-const smooth = (e0: number, e1: number, v: number) => {
-  const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
-  return t * t * (3 - 2 * t);
-};
-
 export interface IceSample {
   t: number;
   why: ThinSpot["why"] | "reeds" | "solid";
@@ -180,7 +176,7 @@ export function thicknessAt(L: LakeInfo, x: number, z: number, out: IceSample = 
   for (const s of L.spots) {
     const d = Math.hypot(x - s.x, z - s.z);
     if (d >= s.r) continue;
-    const v = s.t + (t - s.t) * smooth(0.15, 1, d / s.r);
+    const v = s.t + (t - s.t) * smoothstep(0.15, 1, d / s.r);
     if (v < t) {
       t = v;
       why = s.why;
@@ -188,7 +184,7 @@ export function thicknessAt(L: LakeInfo, x: number, z: number, out: IceSample = 
   }
   const sd = shoreDist(x, z, L.lake.outline);
   if (sd.d < 5 && L.reeds[sd.seg]) {
-    const v = 8 + (t - 8) * smooth(1.5, 5, sd.d);
+    const v = 8 + (t - 8) * smoothstep(1.5, 5, sd.d);
     if (v < t) {
       t = v;
       why = "reeds";

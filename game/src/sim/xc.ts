@@ -11,6 +11,7 @@ import { xcNet, type XcHit } from "./xcTrack";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { SKIS_KEY } from "./keyNames";
 import type { XcCommand, XcState, XcStyle } from "./xcTypes";
+import { angleDiff } from "../math.ts";
 export type { XcCommand, XcRace, XcState, XcStyle } from "./xcTypes";
 
 export const XT = { glide: 0, stride: 1, dpole: 2, skate: 3, herring: 4, tuck: 5, plough: 6, deep: 7 } as const;
@@ -67,13 +68,6 @@ export function pappaAt(t: number, total: number): number {
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const HIT: XcHit = { trail: -1, seg: 0, u: 0, s: 0, tx: 1, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
 const G = 9.81;
-
-function angleDiff(a: number, b: number): number {
-  let d = b - a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
 
 /** Seconds: longer than any beat, so a long push in rhythm never counts as only holding W. */
 const HELD_FOR = 2.5;

@@ -318,7 +318,7 @@ export class Rules {
   plan(day: number): Happening[] {
     let p = this.plans.get(day);
     if (!p) {
-      // the world day must exist, not the trip day: online, trip day 1's "yesterday" (0) is world day shift,
+      // the world day, not the trip day: online, trip day 1's "yesterday" still has late happenings running just after world midnight
       p = day + this.shift >= 1 ? dayPlan(day + this.shift, this.P) : [];
       if (this.shift) {
         const k = this.shift * 1440;

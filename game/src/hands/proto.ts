@@ -1,3 +1,5 @@
+import { isInt } from "../net/checks.ts";
+
 export const HANDS_QID = "hands";
 
 export const ACT = { give: 1, take: 2, eat: 3, drink: 4, light: 5 } as const;
@@ -35,7 +37,6 @@ export const HAND_POCKET = 1;
 const MODES_OK = new Set([0, 1, 2, 3]);
 
 type St = readonly unknown[] | null;
-const isInt = (v: unknown, lo: number, hi: number): boolean => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 
 export function validHands(op: string, d: readonly unknown[], s: St): boolean {
   if (op !== "pass" || d.length !== 4 || !s || !MODES_OK.has(s[4] as number)) return false;

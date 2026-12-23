@@ -13,6 +13,7 @@ import { season } from "../season";
 import type { SimState } from "../sim/types";
 import { WitchGear } from "./gear";
 import { dealFor, FEE, HEARD_M, labelFor, LINES, REACH_M, RHYME, RHYME_GAP_S, type Spot, standing, TALK_EVERY_S, treatOf, WITCHES } from "./rules";
+import { pick, angleDiff } from "../math.ts";
 
 declare module "../features/context" {
   interface Handles {
@@ -35,9 +36,6 @@ const dress = (i: number) => (l: Look) => {
   l.feat = ((l.feat ?? 0) | FEAT.HAIR | FEAT.MITTEN | FEAT.SMILE) & ~(FEAT.BACKPACK | FEAT.GOGGLES_UP | FEAT.FUR_TRIM);
 };
 const DRESS = KEYS.map((_, i) => dress(i));
-
-const pick = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)];
-const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export class Trulli {
   today: Happening | null = null;
@@ -96,7 +94,7 @@ export class Trulli {
       const a = this.actors.get(KEYS[i], "kid", "kid", DRESS[i]);
       const close = Math.hypot(p.x - x, p.z - z) < HEARD_M;
       const want = close ? Math.atan2(x - p.x, z - p.z) : this.facing + (i - 1.5) * 0.12;
-      const yaw = fresh ? want : a.yaw + angDiff(a.yaw, want) * Math.min(1, c.dt * TURN_RATE);
+      const yaw = fresh ? want : a.yaw + angleDiff(a.yaw, want) * Math.min(1, c.dt * TURN_RATE);
       this.actors.set(a, x, c.world.heightAt(x, z), z, yaw, close && this.line > 0 && this.line <= WITCHES && this.line - 1 === i ? "wave" : "idle");
     }
     const h = this.today!;

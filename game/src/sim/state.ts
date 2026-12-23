@@ -1,4 +1,5 @@
 import type { SimState, ToastKind } from "./types";
+import { clamp } from "../math.ts";
 
 export const TICK = 1 / 60; // seconds per sim step
 export { TIME_SCALE } from "./timeScale";
@@ -89,8 +90,7 @@ export function clockString(s: SimState): string {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
-export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-
+export { clamp };
 export function serialize(s: SimState): string {
   return JSON.stringify({ ...s, events: [] });
 }

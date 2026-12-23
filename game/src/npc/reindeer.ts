@@ -19,6 +19,7 @@ import { animalMove, NAV } from "./animalNav";
 import { OUT as WALL, wallsOf } from "./walls";
 import { place } from "../place/index.ts";
 import { dist2 } from "../sim/dist";
+import { smoothstep } from "../math.ts";
 
 const MAX_DEER = 36;
 const POSE = newBeastPose();
@@ -128,10 +129,6 @@ const downFight = (): FightState => ({ mode: "down", t: 1e9, hp: 99, swing: 0, v
 const TRAFFIC_MASS = [1400, 1600, 12000, 320, 15000, 8500, 2300];
 const TRAFFIC_KIND = ["car", "car", "flat", "snowmobile", "flat", "flat", "van"];
 const SNORT = ["*snort*", "*angry snort*", "*stomps*"];
-const smooth = (a: number, b: number, x: number) => {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-};
 
 const M = new THREE.Matrix4();
 const E = new THREE.Euler();
@@ -970,7 +967,7 @@ export class Reindeer {
     cr.foldF = cr.foldH = side ? 0.15 : 1;
     const kick = Math.max(0, Math.sin(c.time * 2.3 + cr.seed) - 0.85) * 4;
     cr.foldH = Math.min(1, cr.foldH + kick * 0.3);
-    cr.head = d.dead ? -0.35 : -0.3 + smooth(cr.dur - 1.2, cr.dur, cr.t) * 0.6;
+    cr.head = d.dead ? -0.35 : -0.3 + smoothstep(cr.dur - 1.2, cr.dur, cr.t) * 0.6;
     if (d.dead) cr.foldH = side ? 0.15 : 1;
     d.phase += dt * 0.5;
     if (cr.t >= cr.dur && !d.dead) {
@@ -989,8 +986,8 @@ export class Reindeer {
     const s = d.scale;
     const w = this.world;
     const u = cr.t / cr.dur;
-    const u1 = smooth(0, 0.45, u),
-      u2 = smooth(0.45, 1, u);
+    const u1 = smoothstep(0, 0.45, u),
+      u2 = smoothstep(0.45, 1, u);
     Q.setFromEuler(E.set(0.35 * Math.sin(Math.PI * u2), cr.yawT, 0, "YXZ"));
     if (u2 > 0) cr.q.copy(Q);
     else cr.q.copy(cr.q0).slerp(Q, u1);
@@ -999,8 +996,8 @@ export class Reindeer {
       hU = COM_H * s;
     const hh = u2 > 0 ? hS + (hU - hS) * u2 : cr.h0 + (hS - cr.h0) * u1;
     cr.p.set(d.x, g + hh, d.z);
-    cr.foldF = 1 - smooth(0.45, 0.75, u);
-    cr.foldH = 1 - smooth(0.65, 1, u);
+    cr.foldF = 1 - smoothstep(0.45, 0.75, u);
+    cr.foldH = 1 - smoothstep(0.65, 1, u);
     cr.flail = 0;
     cr.head = -0.3 + u * 0.3;
     d.y = g;
@@ -1029,7 +1026,7 @@ export class Reindeer {
     if (dist2(tx, tz) < 1e-3) (tx = -Math.sin(d.yaw)), (tz = -Math.cos(d.yaw));
     d.yaw += angDiff(d.yaw, Math.atan2(-tx, -tz)) * Math.min(1, dt * 2.5);
     const k = cr.t / cr.dur;
-    d.v = (cr.vx || 3.6) * (1 - 0.6 * smooth(0.5, 1, k));
+    d.v = (cr.vx || 3.6) * (1 - 0.6 * smoothstep(0.5, 1, k));
     d.walking = true;
     P.set(d.x - Math.sin(d.yaw) * d.v * dt, 0, d.z - Math.cos(d.yaw) * d.v * dt);
     w.collide(P, 0.6 * s);

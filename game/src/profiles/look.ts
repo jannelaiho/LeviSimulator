@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { FEAT, type Look } from "../npc/rig";
 import type { WireLook } from "../net/protocol";
 import { FIRE_PANTS, FOUNDER_GEAR } from "../gift/gift";
+import { pick } from "../math.ts";
 
 export const SKIN_TONES = [0xf3d2bd, 0xeac0a2, 0xdca587, 0xc68863, 0xa8704c, 0x7d4f33, 0xf6dccb, 0xe3b48e, 0xb57d55, 0x8f5b3a, 0x5e3a26, 0x3f2618];
 export const SKIN_ORDER = [6, 0, 1, 7, 2, 3, 8, 4, 9, 5, 10, 11];
@@ -59,7 +60,6 @@ export interface CharLook {
   wear: string[];
 }
 
-const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 export function randomCharLook(): CharLook {
   const jacket = pick(JACKET_COLOURS);
   const hatType = (Math.random() < 0.35 ? 1 : 0) as 0 | 1;

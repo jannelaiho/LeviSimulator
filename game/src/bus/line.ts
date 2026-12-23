@@ -13,6 +13,7 @@ import { isVirtualStop, stopKerb } from "../world/busStopKerb";
 import { aboardBus, joinKindOf, JK, JOIN_TAG, JOIN_TAG_MASK } from "./wire";
 import { remoteSeat } from "../net/remotes";
 import { stopShown } from "./stopNames";
+import { clamp, pick } from "../math.ts";
 
 export const FARE = 4;
 export const BUS_FLOOR = 0.42;
@@ -21,8 +22,6 @@ const COLOR = new THREE.Color("#2f8f4e");
 const REACH = 6;
 const COACHES = 3;
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const o4 = [0, 0, 0, 0];
 
 const BOARD_LINES = [

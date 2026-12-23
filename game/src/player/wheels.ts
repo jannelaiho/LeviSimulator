@@ -22,6 +22,7 @@ import { TabWheel } from "./tabWheel";
 import { openTab } from "../ui/tabWheelLayout";
 import { SKIS_KEY } from "../sim/keyNames";
 import { onBoard } from "../sim/board";
+import { pick } from "../math.ts";
 
 export interface WheelsOptions {
   hudRoot: HTMLElement;
@@ -41,7 +42,6 @@ export interface WheelsOptions {
 }
 
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
-const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
 export interface EquipSlot extends WheelSlot {
   run?: () => void;

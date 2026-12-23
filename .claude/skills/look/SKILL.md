@@ -311,7 +311,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8901 /tmp/film --s
 The line gives the largest `step` (metres) and `turn` (degrees) the camera made in one frame, and `at` which second of the film, counted in every frame and not only in the
 pictured ones: a jump that lasts one frame shows there. Film that second again with a small number, such as `--film 2x20`, after `--do frames:<n>`. The camera follows the player
 as in play. Walking: `--do "void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))"` last. Fades of the HUD run on the browser's clock and may
-look unfinished. Not with `--freeze`, `--cam`, `--crop` or `--tree`.
+look unfinished. Not with `--freeze`, `--cam`, `--crop` or `--tree`. A film's name may not end in `-2` or another number: those are the further sheets of a long one.
 
 To picture other movement at speed in the game, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
 

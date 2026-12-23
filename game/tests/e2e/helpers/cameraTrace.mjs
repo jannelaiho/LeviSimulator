@@ -1,14 +1,12 @@
 // Runs in the page. Playwright sends it as source, so it may use nothing from this module's scope.
 /** Runs seeded frames one by one and keeps the largest move and turn of the game's camera in a single one. */
 export function installCameraTrace(win) {
-  const { camera, rig } = win.__levi;
-  const followed = rig.autoFollow;
+  const { camera } = win.__levi;
   const at = camera.position.clone();
   const facing = camera.quaternion.clone();
   const step = { m: 0, frame: 0 };
   const turn = { deg: 0, frame: 0 };
   let frame = 0;
-  rig.autoFollow = true;
   win.__cameraTrace = {
     async run(frames) {
       for (let i = 0; i < frames; i++) {
@@ -32,7 +30,6 @@ export function installCameraTrace(win) {
     },
     frame: () => frame,
     stop() {
-      rig.autoFollow = followed;
       delete win.__cameraTrace;
       return { step, turn };
     },

@@ -462,6 +462,11 @@ function aimCamera(page, stop, home) {
   );
 }
 
+const followPlayer = (page, on) =>
+  page.evaluate((on) => {
+    window.__levi.rig.autoFollow = on;
+  }, on);
+
 const ROADS_SETTLE_MS = 10_000;
 const scene = { date: pictures[0].date, roadsAt: undefined, time: null, weather: null };
 async function setScene(page, { date, time, weather }) {
@@ -726,7 +731,10 @@ try {
         if (SEED !== null) await settleShade(page);
       };
       // a film begins with what the steps set off
-      if (picture.film) await settle();
+      if (picture.film) {
+        await settle();
+        await followPlayer(page, true);
+      }
       const done = await runSteps(page, codes, stop);
       if (!picture.film) await settle();
       const seen = await page.evaluate((tree) => {
@@ -742,6 +750,7 @@ try {
       }, tree?.tree);
       if (picture.shot) watch.at(`drawing picture ${picture.shot} at ${stop.where}`);
       const taken = picture.shot ? await takePicture(page, { ...picture, last }, stop) : null;
+      if (picture.film) await followPlayer(page, false);
       if (taken && taken.result !== undefined && taken.result !== null) done.push(taken.result);
       line = {
         ...seen,

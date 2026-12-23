@@ -6,6 +6,14 @@ const ONE_PICTURE = ["hide", "only", "crop", "film"];
  * it, and only --date, --time, --weather and --cam hold until they are given again. With one --shot the order does not matter.
  */
 export function readPictures(steps) {
+  const pictures = groupPictures(steps);
+  // the second sheet of a long film called ride is ride-2, and a new film clears those
+  const taken = pictures.find((p) => p.film && /-\d+$/.test(p.shot));
+  if (taken) throw new Error(`a film cannot be called ${taken.shot}: a name that ends in -<number> is for the further sheets of a long film`);
+  return pictures;
+}
+
+function groupPictures(steps) {
   const pictures = [];
   let next = { do: [] };
   let trailing = "";

@@ -241,9 +241,8 @@ test("a film belongs to one picture, and needs its frames and may name its pictu
 /** A camera that rides 0.1 m a frame; `act(frame)` may move it further, and `draws(frame)` says which frames the game draws. */
 function ride({ act = () => {}, draws = () => true } = {}) {
   const camera = new THREE.PerspectiveCamera();
-  const rig = { autoFollow: false };
   let frame = 0;
-  const win = { __levi: { camera, rig }, __e2eDraw: 0 };
+  const win = { __levi: { camera }, __e2eDraw: 0 };
   win.__seed = {
     async run(frames) {
       for (let i = 0; i < frames; i++) {
@@ -256,22 +255,21 @@ function ride({ act = () => {}, draws = () => true } = {}) {
     },
   };
   installCameraTrace(win);
-  return { win, rig, film: win.__cameraTrace };
+  return { win, film: win.__cameraTrace };
 }
 {
   const jump = (frame, camera) => {
     if (frame === 7) camera.position.y = 9;
     if (frame === 12) camera.rotation.y = Math.PI / 2;
   };
-  const { win, rig, film } = ride({ act: jump });
-  assert.equal(rig.autoFollow, true);
+  const { win, film } = ride({ act: jump });
   await film.run(9);
   assert.equal(await film.draw(), 10);
   await film.run(9);
   const { step, turn } = film.stop();
   assert.ok(Math.abs(step.m - 9) < 0.01 && step.frame === 7);
   assert.ok(Math.abs(turn.deg - 90) < 0.01 && turn.frame === 12);
-  assert.deepEqual([rig.autoFollow, "__cameraTrace" in win], [false, false]);
+  assert.equal("__cameraTrace" in win, false);
   console.log("PASS a jump of the camera that lasts one frame shows, though no picture was taken of it");
 }
 {

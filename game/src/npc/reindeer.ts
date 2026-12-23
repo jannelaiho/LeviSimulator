@@ -11,6 +11,7 @@ import { reindeerTintOf } from "./beast/tints";
 import { antlersOf, deerPose, fallenDeerPose } from "./beast/deer";
 import { newBeastPose } from "./beast/pose";
 import { bendInto, followBend, type Bend } from "./beast/bend";
+import { followRest, LIE_CHANCE, LIE_S, RISEN, type Resting } from "./beast/rest";
 import { strideRad } from "./deerGait";
 import { carProfile, COM_H, DeerBody, type CarProxy } from "./deerTumble";
 import type { FightState } from "./common";
@@ -29,11 +30,6 @@ const FALL = { time: 0, seed: 0, flail: 0, head: 0, foldF: 0, foldH: 0, slack: f
 const TAU = Math.PI * 2;
 const HERDS = 4;
 const HERDER = 4;
-const LIE_CHANCE = 0.35;
-const LIE_S: [number, number] = [40, 110];
-const LIE_DOWN_S = 2.6;
-const GET_UP_S = 1.6;
-const LEAP_UP_S = 0.5;
 const WAKE_M = 9;
 const STEP_OFF_V = 1.2;
 const HURRY_V = 1.5;
@@ -53,16 +49,13 @@ const CALL_THERE_M = 50;
 const CALL_TAKE_M = 90;
 const VILLAGE = { ...place.core, r: 380 };
 
-interface Deer extends Body, Bend {
+interface Deer extends Body, Bend, Resting {
   active: boolean;
   herd: number;
   yaw: number;
   /** Where it means to head and how fast; `yaw` and `v` follow. */
   face: number;
   pace: number;
-  lying: boolean;
-  /** 0 on its feet, 1 lying down. */
-  rest: number;
   v: number;
   phase: number;
   graze: number;
@@ -595,13 +588,12 @@ export class Reindeer {
 
   private steer(d: Deer, dt: number): void {
     const flees = d.walking && d.pace > HURRY_V;
-    if (!d.lying) d.rest = Math.max(0, d.rest - dt / (flees ? LEAP_UP_S : GET_UP_S));
-    else if (d.v < 0.02) d.rest = Math.min(1, d.rest + dt / LIE_DOWN_S);
-    const pace = d.walking && d.rest < 0.15 ? d.pace : 0;
+    followRest(d, dt, d.v < 0.02, flees);
+    const pace = d.walking && d.rest < RISEN ? d.pace : 0;
     const rush = Math.max(pace, d.v) > HURRY_V;
     const change = (rush ? HURRY_ACCEL : CALM_ACCEL) * dt;
     d.v += clamp(pace - d.v, -change, change);
-    if (!d.walking || d.rest > 0.15) return;
+    if (!d.walking || d.rest > RISEN) return;
     const most = (rush ? HURRY_TURN : CALM_TURN) * dt;
     d.yaw += clamp(angDiff(d.yaw, d.face) * Math.min(1, dt * (rush ? 8 : 3)), -most, most);
   }

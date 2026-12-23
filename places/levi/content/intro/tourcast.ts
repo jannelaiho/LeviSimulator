@@ -4,8 +4,9 @@ import { BeastBatch } from "../../../../game/src/npc/beast/batch";
 import { BONE } from "../../../../game/src/npc/beast/data";
 import { newDogPose, solveDog } from "../../../../game/src/npc/beast/dogSolve";
 import { huskyCoat, huskyPose, huskySize, huskyStride, huskyWears, newDogMood, tugClip } from "../../../../game/src/npc/beast/husky";
+import { bendInto } from "../../../../game/src/npc/beast/bend";
 import * as MD from "../tours/models";
-import { pathAt, type PathPt, type TPath } from "../tours/path";
+import { dogBend, pathAt, type PathPt, type TPath } from "../tours/path";
 
 const M = new THREE.Matrix4(),
   M2 = new THREE.Matrix4();
@@ -88,7 +89,9 @@ export class DogTeam {
       lz = z + fz * 1.3,
       ly = y + 0.3;
     for (let k = 0; k < 3; k++) {
-      pathAt(path, s + 1.3 + PAIR_S[k], P);
+      const at = s + 1.3 + PAIR_S[k];
+      pathAt(path, at, P);
+      const bend = dogBend(path, at, v);
       const py = gy(P.x, P.z);
       const dyaw = Math.atan2(-P.tx, -P.tz);
       const slope = Math.atan2(gy(P.x + P.tx * 0.4, P.z + P.tz * 0.4) - gy(P.x - P.tx * 0.4, P.z - P.tz * 0.4), 0.8);
@@ -100,7 +103,7 @@ export class DogTeam {
         const i = k * 2 + (side > 0 ? 1 : 0);
         const dx = P.x - P.tz * PAIR_X * side,
           dz = P.z + P.tx * PAIR_X * side;
-        this.dog(dx, gy(dx, dz), dz, dyaw, slope, v, dist, i);
+        this.dog(dx, gy(dx, dz), dz, dyaw, slope, v, dist, i, bend);
         this.line(P.x - P.tx * TUG_BACK, py + 0.36, P.z - P.tz * TUG_BACK, this.tug.x, this.tug.y, this.tug.z, 0.008);
       }
     }
@@ -115,14 +118,14 @@ export class DogTeam {
     if (L < 0.02) return;
     this.lines.push(mat((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)), 0, r * 2, r * 2, L));
   }
-  private dog(x: number, y: number, z: number, yaw: number, slope: number, v: number, dist: number, i: number): void {
+  private dog(x: number, y: number, z: number, yaw: number, slope: number, v: number, dist: number, i: number, bend: number): void {
     const m = DOG_MOOD;
     m.v = Math.max(0.2, v);
     m.strides = dist / huskyStride(FILM_SPEED);
     m.time = dist / FILM_SPEED;
     m.seed = i * 1.37;
     mat(x, y, z, yaw, slope, 0, huskySize(i), undefined, undefined, M2);
-    this.dogs.add(M2, huskyPose(DOG_POSE, m), huskyCoat(i), huskyWears(i, true, true), BeastBatch.level(0), BONE.hips, tugClip(this.tug));
+    this.dogs.add(M2, bendInto(huskyPose(DOG_POSE, m), bend), huskyCoat(i), huskyWears(i, true, true), BeastBatch.level(0), BONE.hips, tugClip(this.tug));
   }
   hide(): void {
     this.group.visible = false;

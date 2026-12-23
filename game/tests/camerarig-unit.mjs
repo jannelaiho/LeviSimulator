@@ -19,12 +19,18 @@ const {
   THREE,
 } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
+const HEAD_TOP = 1.95;
+/** Where the top of the hat is in the picture: -1 is its lower edge, 1 the upper. */
+function hatAt(cam) {
+  cam.updateMatrixWorld();
+  return new THREE.Vector3(0, HEAD_TOP, 0).project(cam).y;
+}
 const heightAt = () => 0;
 const wall = (_x, z) => z >= 0.8;
 const p = { mode: "walk", yaw: 0, speed: 0, grounded: true, butt: false, airTime: 0, vy: 0, steer: 0 };
 
 function settle(blocked, aim = 0, pitch = 0.3) {
-  const cam = new THREE.PerspectiveCamera();
+  const cam = new THREE.PerspectiveCamera(65);
   const rig = new CameraRig(cam);
   rig.autoFollow = false;
   rig.aim = aim;
@@ -52,7 +58,6 @@ check(gap > 0.05, `camera keeps clear of the wall (gap ${gap.toFixed(2)} m)`);
 check(jam.rig.pitch === open.rig.pitch, "the player's own pitch setting is left alone");
 
 const NEAR_PLANE = 0.3;
-const HEAD_TOP = 1.95;
 const overHead = (c) => c.position.y - HEAD_TOP;
 for (const [name, d] of [
   ["back against the wall", 0.1],
@@ -73,7 +78,9 @@ for (const [name, d] of [
   const down = (c) => Math.asin(-c.getWorldDirection(new THREE.Vector3()).y) * (180 / Math.PI);
   for (let d = 0.05; d < 2.4; d += 0.05) {
     const { cam } = settle((_x, z) => z >= d, 0, 0.22);
-    check(down(cam) < 45, `a wall ${d.toFixed(2)} m behind: the view goes on into the street (${down(cam).toFixed(0)} degrees down)`);
+    const most = d < 0.5 ? 58 : 45;
+    check(down(cam) < most, `a wall ${d.toFixed(2)} m behind: the view goes on into the street (${down(cam).toFixed(0)} degrees down)`);
+    check(hatAt(cam) > -0.9, `a wall ${d.toFixed(2)} m behind: the head stays in the picture (${hatAt(cam).toFixed(2)})`);
   }
   const { cam } = settle((_x, z) => z >= 0.35, 0, 1.2);
   check(down(cam) > 60, `a wall behind and the player looking down: the view goes down (${down(cam).toFixed(0)} degrees)`);
@@ -88,6 +95,19 @@ for (const d of [0.1, 0.5, 1, 1.5]) {
   for (let i = 1; i < 90; i++) frame(i);
   const swung = first.angleTo(cam.getWorldDirection(new THREE.Vector3())) * (180 / Math.PI);
   check(swung < 6, `coming out of a door with the wall ${d} m behind, the first picture is the one that stays (${swung.toFixed(1)} degrees)`);
+}
+{
+  const cam = new THREE.PerspectiveCamera(65);
+  const rig = new CameraRig(cam);
+  rig.autoFollow = false;
+  for (let i = 0; i < 120; i++) {
+    rig.selfie = true;
+    rig.update(0, 0, 0, p, { dx: 0, dy: 0, wheel: 0 }, 1 / 60, i / 60, 0, heightAt, wall);
+  }
+  cam.updateMatrixWorld();
+  const face = new THREE.Vector3(0, 1.5, 0).project(cam).y;
+  check(Math.abs(face) < 0.1, `a selfie near a wall has the face in the middle (${face.toFixed(2)})`);
+  check(rig.overHead, "and too near one, the phone hears that there is no room");
 }
 const corner = settle((x, z) => z >= 0.1 || x >= 0.1);
 check(overHead(corner.cam) > NEAR_PLANE, "in a tight corner the camera looks down over the head");

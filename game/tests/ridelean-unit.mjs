@@ -143,8 +143,10 @@ for (const kind of ["snowmobile", "kicksled", ...CARS])
       { id: DRIVER, mode: "drive", vehicle: kind, ...there },
       { id: PASSENGER, mode: "ride", vcol: g.rideCode(DRIVER, 1), ...there },
     ];
-    screen.keep(friends, 2, 0.05, () => drawn.splice(0, drawn.length - 2));
-    const [driver, passenger] = drawn;
+    let lastFrame = [];
+    drawn.length = 0;
+    screen.keep(friends, 2, 0.05, () => (lastFrame = drawn.splice(0)));
+    const [driver, passenger] = lastFrame;
     const settle = (who) => {
       g.placeRoot(body.root, who.x, who.y, who.z, who.yaw, who.pose, who.look.scale);
       g.placeBody(body, who.pose, 0);

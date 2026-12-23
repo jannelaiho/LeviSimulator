@@ -22,7 +22,10 @@ for (const [wrong, why] of [
   [{ mode: "drive", vehicle: "tank" }, /vehicle "tank"/],
   [{ mode: "walk", stear: 1 }, /no "stear"/],
   [{ mode: "walk", flags: F.skis }, /"flags" is undefined/],
-  [{ mode: "walk", x: Number.NaN }, /would not pass on/],
+  [{ mode: "walk", x: Number.NaN }, /"x" is NaN/],
+  [{ mode: "walk", yaw: Number.NaN }, /"yaw" is NaN/],
+  [{ mode: "walk", speed: null }, /"speed" is null/],
+  [{ mode: "walk", z: "5" }, /"z" is 5/],
   [{ mode: "walk", steer: 3 }, /would not pass on/],
   [{ mode: "walk", pose: 3 }, /would not pass on/],
 ])

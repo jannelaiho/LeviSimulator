@@ -19,7 +19,7 @@ const codeOf = (what, names, name) => {
 export function friendState({ mode, ...given }) {
   for (const [name, value] of Object.entries(given)) {
     if (!(name in NOTHING)) throw new Error(`a friend's state has no "${name}", only mode, ${Object.keys(NOTHING).join(", ")}`);
-    if (value === undefined) throw new Error(`a friend's "${name}" is undefined`);
+    if (value === undefined || (typeof NOTHING[name] === "number" && !Number.isFinite(value))) throw new Error(`a friend's "${name}" is ${value}`);
   }
   const s = { ...NOTHING, ...given };
   const state = [

@@ -15,6 +15,7 @@ import type { ThrowGlue } from "../player/throwables";
 import type { CameraRig } from "../player/cameraRig";
 import type { Places } from "../events/places";
 import type { Pose } from "../npc/rig";
+import type { Look } from "../npc/rigTypes";
 import { crashPose } from "../npc/anim";
 import { tossPose } from "../player/throwables";
 import { senderNear } from "../net/heard";
@@ -100,7 +101,37 @@ const _v = new THREE.Vector3(),
   _v2 = new THREE.Vector3();
 const DOTS = 36;
 
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Which side of somebody at `who` a ball struck: where it is, and where it came from. */
+function struckSide(h: BallHit, who: { x: number; z: number }): { x: number; z: number } {
+  const dx = h.x - who.x,
+    dz = h.z - who.z,
+    d = Math.hypot(dx, dz) || 1;
+  return { x: dx / d + h.nx, z: dz / d + h.nz };
+}
+
+/** The player's own figure, in the space of the avatar's root. */
+class OwnFigure implements Wearer {
+  private readonly at = { x: 0, y: 0, z: 0, yaw: 0 };
+  constructor(private avatar: Avatar) {}
+  get held() {
+    this.at.yaw = this.avatar.renderedYaw;
+    return this.at;
+  }
+  get drawnPose() {
+    return this.avatar.pose;
+  }
+  get renderedLook() {
+    return this.avatar.renderedLook;
+  }
+  get headless() {
+    return this.avatar.headless;
+  }
+}
+
 export class SnowballGlue {
+  private readonly me: OwnFigure;
   readonly balls: Balls;
   readonly splats: Splats;
   readonly fight: Fight;
@@ -137,7 +168,9 @@ export class SnowballGlue {
   }
 
   constructor(private o: SnowballOptions) {
+    this.me = new OwnFigure(o.avatar);
     this.splats = new Splats(o.scene);
+    o.npcs.setOnDrawn(this.splats.drawnVillager);
     this.puffs = new SnowPuffs(o.scene, (x, z) => o.world.heightAt(x, z));
     this.camSnow = new CamSnow(o.hudRoot);
     this.forts = new Forts(o.scene, o.world);
@@ -671,7 +704,7 @@ export class SnowballGlue {
       case "body": {
         const bd = h.body!;
         this.puffs.spawn(h.x, h.z, 0.4, fx * 1.5, fz * 1.5, h.y);
-        this.splatBody(bd, h, size);
+        this.splatBody(bd, bd.look, h, size);
         soft(0.5);
         if (b.npc !== -2) this.reactions.hit(bd, h.head, fx, fz, b.mine, b.big);
         break;
@@ -680,7 +713,7 @@ export class SnowballGlue {
         const m = this.fight.matchOfFighter(h.x, h.z);
         this.puffs.spawn(h.x, h.z, 0.4, fx * 1.5, fz * 1.5, h.y);
         if (m && h.slot !== undefined) {
-          this.splatBody(m.bodies[h.slot], h, size);
+          this.splatBody(m.bodies[h.slot], m.looks[h.slot], h, size);
           if (b.mine) this.fight.npcHit(m, h.slot, this.selfId(), h.head, b.t0 + b.steps * H * 1000, true);
           this.fight.fighterSays(m, h.slot);
         }
@@ -691,10 +724,8 @@ export class SnowballGlue {
         const r = this.o.net.remotes.map.get(h.remote!);
         this.puffs.spawn(h.x, h.z, 0.45, fx * 1.5, fz * 1.5, h.y);
         if (r?.cur) {
-          const dx = h.x - r.held.x,
-            dz = h.z - r.held.z,
-            d = Math.hypot(dx, dz) || 1;
-          this.splats.onFriend(r, h.y, dx / d + h.nx, dz / d + h.nz, size * 0.8);
+          const side = struckSide(h, r.held);
+          this.splats.onPlayer(r, h.y, side.x, side.z, size * 0.8);
         }
         this.struck.push(b);
         if (this.struck.length > STRUCK_KEPT) this.struck.shift();
@@ -707,27 +738,23 @@ export class SnowballGlue {
     }
   }
 
-  private splatBody(bd: Body, h: BallHit, size: number): void {
-    const ly = h.y - bd.y,
-      yaw0 = bd.yaw;
-    const dx = h.x - bd.x,
-      dz = h.z - bd.z;
-    const c = Math.cos(-yaw0),
-      s = Math.sin(-yaw0);
-    const lx = dx * c - dz * s,
-      lz = dx * s + dz * c;
-    const ln = Math.hypot(h.nx, h.nz) || 1;
-    const nlx = (h.nx / ln) * c - (h.nz / ln) * s,
-      nlz = (h.nx / ln) * s + (h.nz / ln) * c;
-    this.splats.body(null, 0, 0, 0, h.nx, h.nz, size * 0.75, (m) => {
-      if (!this.o.npcs.bodies.includes(bd) && !(bd as { slot?: number }).slot === undefined) return false;
-      const cy = Math.cos(bd.yaw),
-        sy = Math.sin(bd.yaw);
-      const down = bd.fight && (bd.fight.mode === "down" || bd.fight.mode === "air");
-      m.position.set(bd.x + lx * cy - lz * sy, bd.y + (down ? 0.3 : ly), bd.z + lx * sy + lz * cy);
-      _v2.set(nlx * cy - nlz * sy, 0, nlx * sy + nlz * cy);
-      m.lookAt(m.position.x + _v2.x, m.position.y, m.position.z + _v2.z);
-      return Math.hypot(bd.x - m.position.x, bd.z - m.position.z) < 3;
+  private splatBody(bd: Body, look: Look | null | undefined, h: BallHit, size: number): void {
+    if (look) {
+      const side = struckSide(h, bd);
+      this.splats.onVillager(look, h.y - bd.y, side.x, side.z, size * 0.8);
+      return;
+    }
+    const up = h.y - bd.y;
+    const at = new THREE.Vector3(h.x - bd.x, 0, h.z - bd.z).applyAxisAngle(UP, -bd.yaw);
+    const out = new THREE.Vector3(h.nx, 0, h.nz).applyAxisAngle(UP, -bd.yaw);
+    this.splats.animal(size * 0.75, (m) => {
+      m.position.copy(at).applyAxisAngle(UP, bd.yaw);
+      m.position.x += bd.x;
+      m.position.y = bd.y + up;
+      m.position.z += bd.z;
+      _v2.copy(out).applyAxisAngle(UP, bd.yaw).add(m.position);
+      m.lookAt(_v2);
+      return this.o.npcs.bodies.includes(bd);
     });
   }
 
@@ -743,8 +770,9 @@ export class SnowballGlue {
     if (this.lastHits.length > 20) this.lastHits.shift();
     audio.play("thump", at, { gain: 0.8, pitch: b.big ? 1.1 : 1.5 });
     this.puffs.spawn(h.x, h.z, b.big ? 0.8 : 0.55, fx * 2, fz * 2, h.y);
-    const r = this.o.avatar.root.position;
-    this.splats.body(this.o.avatar.root, h.x - r.x, Math.min(1.75, Math.max(0.5, h.y - p.y)), h.z - r.z, h.nx, h.nz, b.big ? 0.42 : 0.3, null);
+    const { root } = this.o.avatar;
+    const side = struckSide(h, root.position);
+    this.splats.onPlayer(this.me, h.y - root.position.y, side.x, side.z, b.big ? 0.44 : 0.29, root);
     if (h.head) this.camSnow.hit(b.big ? 1.4 : 1);
     const fast = p.mode === "ski" && p.speed > 8;
     const drunk = s.stats.intox > 55;
@@ -849,10 +877,10 @@ export class SnowballGlue {
       const r = this.o.net.remotes.map.get(id);
       if (!predicted && r?.cur && r.visible) {
         this.puffs.spawn(x, z, 0.5, 0, 0, y);
-        if (b) this.splats.onFriend(r, y, -b.vx, -b.vz, 0.3);
+        if (b) this.splats.onPlayer(r, y, -b.vx, -b.vz, 0.3);
         else {
           const from = slot >= 0 ? null : me ? this.o.getState().player : this.o.net.remotes.map.get(d[1])?.held;
-          this.splats.onFriend(r, y, (from?.x ?? x) - r.held.x, (from?.z ?? z) - r.held.z, 0.3);
+          this.splats.onPlayer(r, y, (from?.x ?? x) - r.held.x, (from?.z ?? z) - r.held.z, 0.3);
         }
         audio.play("thump", { x, y, z }, { gain: 0.5, pitch: 1.6 });
       }
@@ -1068,12 +1096,13 @@ export class SnowballGlue {
   }
 
   private readonly outside = (w: Wearer): boolean => {
+    if (w === this.me) return true;
     const r = w as RemotePlayer;
     return this.o.net.remotes.map.get(r.id) === r && !!r.cur && !r.cur.interior && r.cur.mode !== "inside";
   };
 
-  followFriends(): void {
-    this.splats.followFriends(this.outside);
+  followPlayers(): void {
+    this.splats.followPlayers(this.outside);
   }
 
   private hudPanel(s: SimState): void {
@@ -1287,6 +1316,7 @@ export class SnowballGlue {
     const me = this.selfBody();
     this.reactions.update(step, s.player.x, s.player.y, s.player.z, !!me);
     this.splats.update(step);
+    this.splats.beforeCrowd();
     this.puffs.update(step);
     this.camSnow.update(dt);
     this.previewArc(s);

@@ -1,4 +1,7 @@
 import * as THREE from "three";
+import { playerLook } from "../npc/look";
+import { newPose, type Pose } from "../npc/rig";
+import type { Look } from "../npc/rigTypes";
 import { lyingAt } from "../world/drawnRoofs";
 import { placeStuck, stickTo, type StuckAt, type Wearer } from "./stuckSnow";
 
@@ -47,7 +50,23 @@ interface Splat {
   life: number;
   follow: ((m: THREE.Object3D) => boolean) | null;
   worn: { by: Wearer; at: StuckAt } | null;
+  villager: VillagerSnow | null;
+  /** False once it has melted or its wearer is gone: free to be used again. */
+  on: boolean;
 }
+
+/** Snow on somebody of the crowd. They are known by their look, for another player may take them over and then a new body wears it. */
+interface VillagerSnow {
+  look: Look;
+  up: number;
+  nx: number;
+  nz: number;
+  /** Null until they are first drawn with the snow on. */
+  at: StuckAt | null;
+}
+
+const DRAWN = { held: { x: 0, y: 0, z: 0, yaw: 0 }, drawnPose: newPose(), renderedLook: playerLook() } satisfies Wearer;
+const samePerson = (a: Look, b: Look): boolean => a === b || (a.seed !== undefined && a.seed === b.seed);
 
 /** A patch bent round a body, so that its sides do not stand out in the air. */
 function bentPatch(): THREE.PlaneGeometry {
@@ -66,6 +85,7 @@ export class Splats {
   readonly group = new THREE.Group();
   private list: Splat[] = [];
   private next = 0;
+  private villagers = 0;
   private geo = new THREE.PlaneGeometry(1, 1);
   private bent = bentPatch();
   private tex = splatTexture();
@@ -80,6 +100,7 @@ export class Splats {
   private putShaderInScene(): void {
     const { m } = this.take();
     m.visible = false;
+    this.list[0].on = false;
     this.group.add(m);
     this.next = 0;
   }
@@ -96,7 +117,7 @@ export class Splats {
         polygonOffsetUnits: -2,
         emissive: new THREE.Color("#30384a"),
       });
-      sp = { m: new THREE.Mesh(this.geo, mat), mat, t: 0, life: 1, follow: null, worn: null };
+      sp = { m: new THREE.Mesh(this.geo, mat), mat, t: 0, life: 1, follow: null, worn: null, villager: null, on: true };
       sp.m.renderOrder = 2;
       sp.m.frustumCulled = true;
       this.list.push(sp);
@@ -106,6 +127,8 @@ export class Splats {
     sp.t = 0;
     sp.follow = null;
     sp.worn = null;
+    sp.villager = null;
+    sp.on = true;
     sp.m.geometry = this.geo;
     sp.mat.opacity = 1;
     sp.m.visible = true;
@@ -129,62 +152,89 @@ export class Splats {
     else this.stats.ground++;
   }
 
-  body(
-    parent: THREE.Object3D | null,
-    lx: number,
-    ly: number,
-    lz: number,
-    nx: number,
-    nz: number,
-    size: number,
-    follow: ((m: THREE.Object3D) => boolean) | null = null,
-  ): void {
+  /** Snow on an animal; `follow` keeps it there. */
+  animal(size: number, follow: (m: THREE.Object3D) => boolean): void {
     const sp = this.take();
-    _n.set(nx, 0, nz);
-    if (_n.lengthSq() < 1e-6) _n.set(0, 0, 1);
-    _n.normalize();
-    sp.m.quaternion.setFromUnitVectors(_z, _n);
-    sp.m.position.set(lx, ly, lz);
     sp.m.scale.set(size * 0.8, size * 0.8, 1);
-    sp.life = LIFE_BODY;
     sp.follow = follow;
-    (parent ?? this.group).add(sp.m);
+    this.addToBody(sp);
+  }
+
+  private addToBody(sp: Splat, parent: THREE.Object3D = this.group): void {
+    sp.life = LIFE_BODY;
+    parent.add(sp.m);
     this.stats.made++;
     this.stats.bodies++;
   }
 
-  /** Snow on another player, at height `y` on the side that (`nx`, `nz`) points to. */
-  onFriend(by: Wearer, y: number, nx: number, nz: number, size: number): void {
+  /** Snow on somebody of the crowd, `up` metres above their feet on the side that (`nx`, `nz`) points to. It shows once they are drawn. */
+  onVillager(look: Look, up: number, nx: number, nz: number, size: number): void {
+    const sp = this.take();
+    sp.villager = { look, up, nx, nz, at: null };
+    sp.m.geometry = this.bent;
+    sp.m.scale.setScalar(size * 0.8);
+    sp.m.visible = false;
+    this.addToBody(sp);
+  }
+
+  /** Call before the crowd is drawn: the snow of those who are not drawn stays hidden. */
+  beforeCrowd(): void {
+    this.villagers = 0;
+    for (const sp of this.list) {
+      if (!sp.on || !sp.villager) continue;
+      sp.m.visible = false;
+      this.villagers++;
+    }
+  }
+
+  readonly drawnVillager = (x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): void => {
+    if (!this.villagers) return;
+    for (const sp of this.list) {
+      const v = sp.villager;
+      if (!sp.on || !v || !samePerson(v.look, look)) continue;
+      const { held } = DRAWN;
+      held.x = x;
+      held.y = y;
+      held.z = z;
+      held.yaw = yaw;
+      DRAWN.drawnPose = pose;
+      DRAWN.renderedLook = look;
+      v.at ??= stickTo(DRAWN, y + v.up, v.nx, v.nz, sp.m.scale.y);
+      placeStuck(sp.m, DRAWN, v.at);
+    }
+  };
+
+  /** Snow on a player, at height `y` on the side that (`nx`, `nz`) points to, both measured in `parent`. */
+  onPlayer(by: Wearer, y: number, nx: number, nz: number, size: number, parent?: THREE.Object3D): void {
     const sp = this.take();
     sp.worn = { by, at: stickTo(by, y, nx, nz, size * 0.8) };
     sp.m.geometry = this.bent;
     sp.m.scale.setScalar(size * 0.8);
-    sp.life = LIFE_BODY;
     placeStuck(sp.m, by, sp.worn.at);
-    this.group.add(sp.m);
-    this.stats.made++;
-    this.stats.bodies++;
+    this.addToBody(sp, parent);
   }
 
-  /** Call once the other players are drawn; `outside` is false for those who are gone or went in, and their snow with them. */
-  followFriends(outside: (w: Wearer) => boolean): void {
+  /** Call once the players are drawn; `outside` is false for those who are gone or went in, and their snow with them. */
+  followPlayers(outside: (w: Wearer) => boolean): void {
     for (const sp of this.list) {
-      if (!sp.worn || !sp.m.visible) continue;
+      if (!sp.worn || !sp.on) continue;
       if (outside(sp.worn.by)) placeStuck(sp.m, sp.worn.by, sp.worn.at);
-      else {
-        sp.m.visible = false;
-        sp.m.removeFromParent();
-      }
+      else this.takeOff(sp);
     }
+  }
+
+  private takeOff(sp: Splat): void {
+    sp.on = false;
+    sp.m.visible = false;
+    sp.m.removeFromParent();
   }
 
   update(dt: number): void {
     for (const sp of this.list) {
-      if (!sp.m.visible) continue;
+      if (!sp.on) continue;
       sp.t += dt;
       if (sp.t >= sp.life || (sp.follow && !sp.follow(sp.m))) {
-        sp.m.visible = false;
-        sp.m.removeFromParent();
+        this.takeOff(sp);
         continue;
       }
       const left = sp.life - sp.t;
@@ -194,15 +244,12 @@ export class Splats {
 
   get active(): number {
     let n = 0;
-    for (const sp of this.list) if (sp.m.visible) n++;
+    for (const sp of this.list) if (sp.on) n++;
     return n;
   }
 
   clear(): void {
-    for (const sp of this.list) {
-      sp.m.visible = false;
-      sp.m.removeFromParent();
-    }
+    for (const sp of this.list) this.takeOff(sp);
   }
 }
 

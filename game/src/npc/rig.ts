@@ -1798,6 +1798,8 @@ const TORCH_LONG = 0.62;
 /** The burning end of the torch drawn last. */
 export const torchTip = new THREE.Vector3();
 
+export type OnDrawn = (x: number, y: number, z: number, yaw: number, pose: Pose, look: Look) => void;
+
 export class CharacterBatch {
   readonly group = new THREE.Group();
   readonly glow = { value: 0 };
@@ -1826,6 +1828,8 @@ export class CharacterBatch {
   reserve = 0;
   /** Seen from the person's own eyes: the head is left out, but not out of the shadow. */
   headless = false;
+  /** Hears of everybody drawn near enough to have a whole body, right after they are drawn. */
+  onDrawn: OnDrawn | null = null;
   readonly eye = new THREE.Vector3();
   private appended = false;
   private body: BodyMeshes | null = null;
@@ -2133,6 +2137,7 @@ export class CharacterBatch {
       this.put(PART.Badge, Xm, WHITE);
     }
     this.addGear(pose, look);
+    this.onDrawn?.(x, y, z, yaw, src, look);
   }
 
   private ground(pose: Pose): void {

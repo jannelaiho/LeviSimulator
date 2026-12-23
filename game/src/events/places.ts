@@ -38,7 +38,7 @@ export interface Places {
   sculptures: Pt[];
   kicker: { path: Path; name: string; s: number; lip: Pt; dir: Pt; start: Pt; table: Pt; land: Pt };
   derby: { name: string; loop: Path; tent: Pt; start: Pt; dir: Pt; lake: boolean };
-  karaoke: { id: string; name: string; door: Pt; venue: VenueData } | null;
+  karaoke: { id: string; name: string; door: Pt; crowd: Pt; venue: VenueData } | null;
 }
 
 const v3 = new THREE.Vector3();
@@ -54,6 +54,26 @@ function clearLine(w: World, a: Pt, b: Pt, step = 3): boolean {
 function free(w: World, x: number, z: number, r: number): boolean {
   v3.set(x, 0, z);
   return !w.collide(v3, r) && !w.isOnRoad(x, z);
+}
+export const CROWD_R = 2.6;
+/** Leaves out a sculpture that would stand against the ice bar or a wall. */
+const SCULPTURE_ROOM_M = 3.5;
+const DOOR_WAY_M = 3;
+
+/** The nearest open ground beside `at` where a small crowd blocks neither a door nor the way through. */
+function besideDoors(w: World, at: Pt): Pt {
+  const clear = (x: number, z: number) =>
+    free(w, x, z, CROWD_R) &&
+    [0, 1, 2, 3].every((k) => !w.isOnRoad(x + Math.cos((k * Math.PI) / 2) * CROWD_R, z + Math.sin((k * Math.PI) / 2) * CROWD_R)) &&
+    w.features.venues.every((v) => Math.hypot(v.door[0] - x, v.door[1] - z) > CROWD_R + DOOR_WAY_M);
+  for (let r = 4; r <= 10; r++)
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = at[0] + Math.cos(a) * r,
+        z = at[1] + Math.sin(a) * r;
+      if (clear(x, z)) return [x, z];
+    }
+  return at;
 }
 function outside(v: VenueData, d: number): Pt {
   const ox = v.door[0] - v.x,
@@ -405,9 +425,9 @@ export function buildPlaces(w: World): Places {
     santa,
     snowfight: sq,
     airport: airportSpot(w, village),
-    sculptures,
+    sculptures: sculptures.filter(([x, z]) => free(w, x, z, SCULPTURE_ROOM_M)),
     kicker,
     derby,
-    karaoke: kBar ? { id: kBar.id, name: kBar.name, door: outside(kBar, 3), venue: kBar } : null,
+    karaoke: kBar ? { id: kBar.id, name: kBar.name, door: outside(kBar, 3), crowd: besideDoors(w, outside(kBar, 3)), venue: kBar } : null,
   };
 }

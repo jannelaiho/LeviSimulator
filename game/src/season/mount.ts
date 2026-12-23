@@ -6,8 +6,9 @@ import type { SimState } from "../sim/types";
 import type { World } from "../types";
 import type { KeepClear } from "../world/keepClear";
 import { takeSpot } from "../world/takenSpots";
+import { distToWalkway, WALKWAY_HALF_W, walkways } from "../world/walkways";
 import { Actors, type Actor } from "../events/actors";
-import type { Places } from "../events/places";
+import { CROWD_R, type Places } from "../events/places";
 import { setLookTweak, type Outfit } from "../npc/look";
 import { FEAT, type Look } from "../npc/rig";
 import { hash01 } from "../npc/rng";
@@ -81,6 +82,16 @@ const GREET_REAL_MIN = 5;
 const SIGN_DIGIT_PX = 190;
 const SIGN_LINE_PX = 100;
 
+const SLEIGH_CLEAR_M = 6.5;
+const SCULPTURE_CLEAR_M = 3;
+const ENOUGH_STALLS = 5;
+const MARKET_TREES = 6;
+const MARKET_TREE_RINGS_M = [24, 27, 21];
+const MARKET_TREE_ANGLES = 24;
+const MARKET_TREE_APART_M = 13;
+/** Room round a tree, so that it never stands against a lamp, a wall or a stall. */
+const TREE_ROOM_M = 2.2;
+
 const _free = new THREE.Vector3();
 function freeGround(W: World & { keepClear: KeepClear }, x: number, z: number, r: number): boolean {
   _free.set(x, 0, z);
@@ -90,13 +101,20 @@ function freeGround(W: World & { keepClear: KeepClear }, x: number, z: number, r
 export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): SeasonSpots {
   const keep = W.keepClear;
   const free = (x: number, z: number, r: number) => freeGround(W, x, z, r);
+  const ways = walkways(W.features);
+  const uncrowded = (x: number, z: number, r: number) =>
+    free(x, z, r) &&
+    Math.hypot(P.santa[0] - x, P.santa[1] - z) > SLEIGH_CLEAR_M + r &&
+    P.sculptures.every((p) => Math.hypot(p[0] - x, p[1] - z) > SCULPTURE_CLEAR_M + r) &&
+    (!P.karaoke || Math.hypot(P.karaoke.crowd[0] - x, P.karaoke.crowd[1] - z) > CROWD_R + r) &&
+    distToWalkway(ways, x, z) > WALKWAY_HALF_W + r;
   const ring = (cx: number, cz: number, r0: number, r1: number, n: number, rad: number, salt: number, out: [number, number, number][], max: number) => {
     for (let i = 0; i < n && out.length < max; i++) {
       const a = hash01(i, salt, 7) * Math.PI * 2,
         r = r0 + (r1 - r0) * hash01(i, salt, 8);
       const x = cx + Math.cos(a) * r,
         z = cz + Math.sin(a) * r;
-      if (!free(x, z, rad) || out.some((p) => Math.hypot(p[0] - x, p[1] - z) < rad * 2.6)) continue;
+      if (!uncrowded(x, z, rad) || out.some((p) => Math.hypot(p[0] - x, p[1] - z) < rad * 2.6)) continue;
       out.push([x, z, Math.atan2(cx - x, cz - z) + Math.PI]);
     }
   };
@@ -119,10 +137,10 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
         const t = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 3.3;
         const x = sx + dx * t + nx * off,
           z = sz + dz * t + nz * off;
-        if (!free(x, z, 1.7) || stalls.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.1)) continue;
+        if (!uncrowded(x, z, STALL_R) || stalls.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.1)) continue;
         stalls.push([x, z, Math.atan2(-nx, -nz)]);
       }
-      if (stalls.length >= 8) break;
+      if (stalls.length >= ENOUGH_STALLS) break;
     }
   }
   if (stalls.length < 4) ring(sx, sz, 11, 24, 80, 1.8, 1, stalls, 6);
@@ -131,10 +149,30 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
   const stand: [number, number, number] = sp[0] ? [sp[0][0], sp[0][1], Math.atan2(sx - sp[0][0], sz - sp[0][1])] : [sx + 18, sz, -Math.PI / 2];
   for (const [x, z, yaw] of stalls) keep.counter(x, z, yaw, STALL_FRONT_M, STALL_HALF_W);
   keep.counter(stand[0], stand[1], stand[2], STAND_FRONT_M, STAND_HALF_W);
-  for (const d of P.barRoute) ring(d[0], d[1], 3.5, 7, 12, 1.3, 2 + Math.round(d[0]), trees, 18);
-  ring(sx, sz, 8, 30, 60, 1.3, 3, trees, 26);
+  for (const d of P.barRoute) ring(d[0], d[1], 3.5, 10, 40, TREE_ROOM_M, 2 + Math.round(d[0]), trees, trees.length + 1);
+  const framing: [number, number, number][] = [];
+  const taken = [...stalls, stand];
+  for (const r of MARKET_TREE_RINGS_M)
+    for (let i = 0; i < MARKET_TREE_ANGLES && framing.length < MARKET_TREES; i++) {
+      const a = ((i * 7) / MARKET_TREE_ANGLES) * Math.PI * 2;
+      const x = sx + Math.cos(a) * r,
+        z = sz + Math.sin(a) * r;
+      if (!uncrowded(x, z, TREE_ROOM_M)) continue;
+      if (taken.some((p) => Math.hypot(p[0] - x, p[1] - z) < STALL_R + TREE_ROOM_M)) continue;
+      if (framing.some((p) => Math.hypot(p[0] - x, p[1] - z) < MARKET_TREE_APART_M)) continue;
+      framing.push([x, z, Math.atan2(sx - x, sz - z) + Math.PI]);
+    }
+  trees.unshift(...framing);
   for (const d of P.barRoute) ring(d[0], d[1], 3, 8, 14, 0.9, 40 + Math.round(d[1]), chairs, 24);
   return { stalls, trees, chairs, stand };
+}
+
+const NEW_YEAR_XMAS = 0.6;
+
+/** New Year leaves out the last trees: they would hide the year's sign (signViewLast). */
+export function treesShown(n: number, xmas: number): number {
+  if (xmas > NEW_YEAR_XMAS) return n;
+  return xmas === NEW_YEAR_XMAS ? Math.ceil(n * 0.6) : 0;
 }
 
 export class SeasonWx {
@@ -602,7 +640,7 @@ export class SeasonWx {
 
     const xm = sea.xmas;
     if (this.xmasLights) this.xmasLights.visible = !(sea.offSeason || sea.id === "spring" || sea.id === "vappu" || (sea.id === "early" && sea.xmas === 0));
-    const nTrees = xm >= 1 ? this.treeSpots.length : xm >= 0.6 ? Math.ceil(this.treeSpots.length * 0.6) : 0;
+    const nTrees = treesShown(this.treeSpots.length, xm);
     this.trees.count = nTrees;
     this.trees.visible = this.treeLights.visible = nTrees > 0 && !indoors;
     (this.treeLights.geometry as THREE.BufferGeometry).setDrawRange(0, nTrees * TREE_LIGHTS);

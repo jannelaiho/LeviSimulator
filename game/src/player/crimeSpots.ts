@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { WeaponId } from "../combat/weapons";
 import { iceField } from "../sim/iceField";
 import type { VenueData, World } from "../types";
+import { distToWalkway, WALKWAY_HALF_W, walkways } from "../world/walkways";
 
 export interface WeaponSpot {
   key: string;
@@ -32,6 +33,12 @@ export interface CrimeSpots {
 }
 
 const RANGE = 1400;
+const HEAP_R = 1.8;
+const HEAP_NUDGE_M = 0.5;
+/** Metres along the wall and out from the door: beside the way in, never on it. */
+const HEAP_BESIDE: readonly (readonly [number, number])[] = [4.5, 6, 7.5, 9].flatMap((side) =>
+  [3, 4.5].flatMap((out) => [[side, out] as const, [-side, out] as const]),
+);
 
 export function crimeSpots(world: World): CrimeSpots {
   const f = world.features;
@@ -135,12 +142,25 @@ export function crimeSpots(world: World): CrimeSpots {
     }
   }
 
+  const ways = walkways(f);
+  const besideDoor = (v: VenueData, fr: ReturnType<typeof frame>): [number, number] | null => {
+    for (const [side, out] of HEAP_BESIDE) {
+      const x = v.door[0] + fr.sx * side + fr.ox * out,
+        z = v.door[1] + fr.sz * side + fr.oz * out;
+      const q = free(x, z, HEAP_R);
+      if (!q || Math.hypot(q[0] - x, q[1] - z) > HEAP_NUDGE_M) continue;
+      if (world.isOnRoad(q[0], q[1]) || world.keepClear?.hit(q[0], q[1], HEAP_R)) continue;
+      if (distToWalkway(ways, q[0], q[1]) < WALKWAY_HALF_W + HEAP_R) continue;
+      return q;
+    }
+    return null;
+  };
   const driveways: Spot[] = [];
   for (const v of venues) {
     if (driveways.length >= 14) break;
     if (v.kind !== "hotel" && v.kind !== "restaurant" && v.kind !== "cafe") continue;
     const fr = frame(v);
-    const q = free(v.door[0] + fr.ox * 4.5, v.door[1] + fr.oz * 4.5, 1.2);
+    const q = besideDoor(v, fr);
     if (!q) continue;
     if (driveways.some((d) => Math.hypot(d.x - q[0], d.z - q[1]) < 12)) continue;
     driveways.push({ key: `drive:${v.id}`, x: q[0], z: q[1], yaw: Math.atan2(-fr.ox, -fr.oz), name: v.name });

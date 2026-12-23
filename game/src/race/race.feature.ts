@@ -47,8 +47,6 @@ const COME_NONE_S = 45;
 
 /** a line judge is heard over the whole start area and a little beyond */
 const LINE_REF = 8;
-/** a tab that wakes up in the middle of a race does not blow the start it missed */
-const LATE_S = 2;
 
 const CSS = `.race-plate .me{color:var(--sign)}`;
 
@@ -376,23 +374,24 @@ const atLine = (k: Ctl, p: Pt, pitch: number): void =>
 
 const listen = (k: Ctl, t: number, paused: boolean): void => {
   const r = k.book.race;
-  const heard = k.ear.hear(r);
+  const heard = k.ear.hear(r, t);
   const c = r && k.byId.get(r.course);
   if (!heard || !r || !c || paused) return;
   if (heard === "finish") atLine(k, c.pts[c.pts.length - 1], 0.8);
-  else if (t - r.goAt < LATE_S) atLine(k, c.pts[0], 1);
+  else atLine(k, c.pts[0], 1);
 };
 
 const aim = (k: Ctl, c: RaceCourse | null, s: number, paused = false): void => {
   const { target, events } = k;
   if (!c || !c.gates.length) {
+    k.ear.passed(-1);
     k.shownGate = -1;
     if (events.raceTarget === target) events.raceTarget = null;
     return;
   }
   const g = Math.min(nextGate(c, s), c.gates.length - 1);
+  if (k.ear.passed(g) && !paused) audio.play("beep", null, { gain: 0.6 });
   if (g !== k.shownGate) {
-    if (k.shownGate >= 0 && g > k.shownGate && !paused) audio.play("beep", null, { gain: 0.6 });
     k.shownGate = g;
     pointAt(c, c.gates[g], k.gateAt);
     target.x = k.gateAt[0];

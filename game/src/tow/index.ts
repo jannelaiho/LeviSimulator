@@ -5,14 +5,14 @@ import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { canGrab, hookBack, hookOf, isReversing, mateSpread, mustRelease, pullYaw, ropePull, towedRiders, type RopePull } from "./rope";
 import { TOW_TANDEM_ENABLED } from "../flags";
 import { currentVehicle } from "../sim/vehicle";
-import { RopeEar } from "./ropeEar";
 import { audio } from "../audio";
 import { towToWire, towerOf } from "./wire";
 import { towLoad } from "../sim/towLoad";
 
 const MAX_ROPES = 6;
 const DRAW_RANGE = 160;
-const MYSELF = -1;
+
+const hooked = (at: { x: number; y: number; z: number }): void => void audio.playOutdoors("clack", at.x, at.y + 1, at.z, { gain: 0.7, pitch: 1.3 });
 
 interface Candidate {
   id: number;
@@ -29,7 +29,10 @@ export class Tow {
   private readonly ropes: THREE.Line[] = [];
   private readonly ends: Float32Array[] = [];
   private readonly prevHook = { x: 0, z: 0 };
-  private readonly ear = new RopeEar();
+  private snapped = false;
+  private heldBefore = -1;
+  /** who each friend held on to when last looked at */
+  private readonly holds = new Map<number, number>();
   private reversing = false;
   private tracked = -1;
   private loadT = 0;
@@ -159,6 +162,7 @@ export class Tow {
     const along = this.reversing ? -c.speed : c.speed;
     ropePull(p.x, p.z, p.vx, p.vz, this.hook.x, this.hook.z, -Math.sin(c.yaw) * along, -Math.cos(c.yaw) * along, this.pull);
     if (mustRelease(c.kind, 0, this.pull.dist)) {
+      this.snapped = true;
       this.towing = -1;
       return;
     }
@@ -191,33 +195,25 @@ export class Tow {
     else towLoad.riders = this.towedBy(self);
   }
 
-  /** The rope is heard where the rider stands. While `quiet` the changes pass unheard, so they do not all sound afterwards. */
-  private listen(rider: number, driver: number, length: number, at: { x: number; y: number; z: number }, quiet: boolean): void {
-    const heard = this.ear.hear(rider, driver, length);
-    if (!heard || quiet) return;
-    if (heard === "hook") audio.playOutdoors("clack", at.x, at.y + 1, at.z, { gain: 0.7, pitch: 1.3 });
-    else audio.playOutdoors("treeCrack", at.x, at.y + 1, at.z, { gain: 0.6 });
-  }
-
-  private ropeLength(driver: number, x: number, z: number): number {
-    const p = this.getState().player;
-    const car = this.net.remotes.map.get(driver)?.car;
-    if (driver === this.net.selfId) hookOf(p.x, p.z, p.yaw, this.hook, hookBack(this.ownKind));
-    else if (car) hookOf(car.x, car.z, car.yaw, this.hook, hookBack(car.kind));
-    else return 0;
-    return Math.hypot(this.hook.x - x, this.hook.z - z);
-  }
-
+  /**
+   * Taking hold is heard from every rider, the snap only from one's own rope: a friend's rope is drawn metres too long at speed, so
+   * there a snap and letting go look the same. While `paused` the changes pass unheard, so they do not all sound afterwards.
+   */
   sounds(paused: boolean): void {
-    this.listen(MYSELF, this.towing, this.pull.dist, this.getState().player, paused);
+    const me = this.getState().player;
+    if (this.towing >= 0 && this.heldBefore < 0 && !paused) hooked(me);
+    this.heldBefore = this.towing;
+    if (this.snapped && !paused) audio.playOutdoors("treeCrack", me.x, me.y + 1, me.z, { gain: 0.6 });
+    this.snapped = false;
     for (const [id, r] of this.net.remotes.map) {
       const cur = r.visible ? r.cur : null;
       if (!cur) {
-        this.ear.forget(id);
+        this.holds.delete(id);
         continue;
       }
       const driver = cur.mode === "ski" ? towerOf(cur.vcol) : -1;
-      this.listen(id, driver, driver >= 0 ? this.ropeLength(driver, cur.x, cur.z) : 0, cur, paused);
+      if (driver >= 0 && this.holds.get(id) === -1 && !paused) hooked(cur);
+      this.holds.set(id, driver);
     }
   }
 

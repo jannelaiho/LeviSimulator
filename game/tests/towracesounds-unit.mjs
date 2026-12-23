@@ -75,11 +75,11 @@ const take = () => heard.splice(0).map((h) => h.name);
   friend.cur.vcol = M.towToWire(7);
   tick();
   ok(heard[0]?.x === 2 && heard[0]?.z === 5 && take().join() === "clack", "a friend who takes hold is heard where they stand");
-  friend.cur.z = 11;
+  friend.cur.z = 14;
   tick();
   friend.cur.vcol = 0;
   tick();
-  ok(take().join() === "treeCrack", "and so is their rope when it snaps");
+  ok(!take().length, "a friend who lets go at speed, drawn far behind, makes no snap");
   friend.cur.vcol = M.towToWire(7);
   tick(true);
   tick();
@@ -98,7 +98,7 @@ const take = () => heard.splice(0).map((h) => h.name);
     for (const end = t + seconds; t < end; ) {
       t += 0.25;
       book.tick(t);
-      const h = ear.hear(book.race);
+      const h = ear.hear(book.race, t);
       if (h) all.push(h);
     }
     return all.join();
@@ -116,6 +116,18 @@ const take = () => heard.splice(0).map((h) => h.name);
   book.against(["Rauni"], "piste1", 0, 0, t);
   book.start(t);
   ok(listen(M.COUNT_S + 1) === "start", "the next race is heard again");
+  book.leave(t);
+  book.leave(t);
+  book.race = null;
+  listen(1);
+  book.against(["Rauni"], "piste1", 0, 0, t);
+  book.start(t);
+  listen(1);
+  t += 30;
+  ok(listen(1) === "", "a start slept through in the background is not whistled late");
+
+  const gates = [-1, 0, 0, 1, 1, 2, -1, 0, 3].map((g) => ear.passed(g));
+  ok(gates.map(Number).join("") === "000101001", "each gate beeps once when it is passed, and the first one to head for does not");
 }
 
 console.log(bad ? `${bad} FAILED` : "ALL PASSED");

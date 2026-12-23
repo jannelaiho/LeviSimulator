@@ -20,7 +20,7 @@ float strokes( float up, float s, float spread, float tall, float px ) {
   float h = up / tall;
   return h < clear ? 2.0 : h < faint ? 1.0 : 0.0;
 }
-vec3 revontulet( vec3 c, float el, float az, float px, float seen ) {
+float revontulet( float el, float az, float px, float seen ) {
   float ink = 0.0, out1 = uLights.x * seen, out2 = uLights.y * seen;
   float a = lightAz( az, uLights.w - 0.2 );
   if ( out1 > 0.01 && abs( a ) < 1.7 ) {
@@ -35,6 +35,9 @@ vec3 revontulet( vec3 c, float el, float az, float px, float seen ) {
     float tall = 0.66 * out2 * ( 1.0 - 0.8 * turning( at.z ) ) * smoothstep( 1.6, 0.6, abs( a ) ) * ( 0.12 + 0.88 * lightNoise( at.y * 0.7 + uDrift * 0.03 ) );
     ink = max( ink, strokes( el - at.x, at.y + uDrift * 0.012, at.z, tall, px ) );
   }
+  return ink;
+}
+vec3 lightInk( vec3 c, float ink ) {
   return ink > 2.5 ? ${glsl(FOOT)} : ink > 1.5 ? ${glsl(CLEAR)} : ink > 0.5 ? ${glsl(FAINT)} : c;
 }
 `;

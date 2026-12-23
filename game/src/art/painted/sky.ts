@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { ArtSkyFrame } from "../hooks";
-import { NORTHERN_LIGHTS_GLSL, NorthernLights } from "../northernLights";
+import { eventStrength, NORTHERN_LIGHTS_GLSL, NorthernLights } from "../northernLights";
 
 interface Mood {
   zenith: THREE.Color;
@@ -183,13 +183,13 @@ const step = THREE.MathUtils.smoothstep;
 
 export const lights = new NorthernLights();
 let eventLights: THREE.IUniform = { value: 0 };
-let lightsNow = 0;
+const tonight = { weather: 0, event: 0 };
 
 export function lightsFromEvent(amount: THREE.IUniform): void {
   eventLights = amount;
 }
 
-export const moveLights = (dt: number): void => lights.update(dt, lightsNow);
+export const moveLights = (dt: number, outdoor: boolean): void => lights.update(dt, tonight.weather, tonight.event, outdoor);
 
 /** Every sky is mixed from the seven moods above; nothing of the game's own sky colours is left. */
 export function paintSky(sky: ArtSkyFrame, storm: number, whiteout: number): void {
@@ -198,9 +198,9 @@ export function paintSky(sky: ArtSkyFrame, storm: number, whiteout: number): voi
   const rise = step(sky.sunDeg, -5, 1);
   const day = Math.max(step(sky.sunDeg, 1, 10), step(sky.sun, 0.7, 1));
   const falling = step(sky.snow, 0, 0.65);
-  const strength = Math.max(sky.aurora, Math.min(1, eventLights.value));
-  lightsNow = strength;
-  const parted = step(strength, 0.05, 0.35) * (1 - falling);
+  tonight.weather = sky.aurora;
+  tonight.event = eventStrength(eventLights.value);
+  const parted = step(Math.max(tonight.weather, tonight.event), 0.05, 0.35) * (1 - falling);
   const closed = step(sky.cloud, 0.2, 0.46) * (1 - 0.92 * parted);
 
   towards(open, NIGHT, 1);
@@ -344,7 +344,7 @@ vec2 strokes(float up, float s, float spread, float tall) {
   float dry = smoothstep(0.0, 0.55, h) * (hair * 0.55 + ray * 0.45);
   foot *= 1.0 - turning(spread) * mix(0.35, 0.95, smoothstep(0.0, 0.3, h));
   float body = exp(-2.3 * max(h, 0.0)) * (1.0 - 0.75 * dry);
-  return vec2(foot * body, foot * exp(-max(up, 0.0) * 34.0));
+  return vec2(foot * body, foot * exp(-max(up, 0.0) * 34.0)) * smoothstep(0.004, 0.05, tall);
 }
 vec3 revontulet(vec3 col, float el, float az, float open) {
   float out1 = uLights.x * open, out2 = uLights.y * open;

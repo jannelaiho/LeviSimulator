@@ -8,17 +8,32 @@ const DAY_S = 86400;
 
 const smooth = THREE.MathUtils.smoothstep;
 
-/** Where the northern lights hang now. Friends start from the same clock, so they see nearly the same sky. */
+/** The event's own light breathes between this and 1. */
+const EVENT_BREATH = 0.6;
+const THERE = 0.05;
+
+/** How much a northern lights event adds, without the breathing: here it would make the whole band shrink and grow. */
+export const eventStrength = (amount: number): number => Math.min(1, amount / EVENT_BREATH);
+
+/** Where the northern lights hang now. They start from the clock, so every evening has its own sky. */
 export class NorthernLights {
   /** How far the low arc is out, how far the folded band is out, how tightly that band is folded, and the way it stands. */
   private readonly shape = new THREE.Vector4();
   readonly uniforms = { uLights: { value: this.shape }, uDrift: { value: (Date.now() / 1000) % DAY_S } };
   private strength = 0;
+  private outside = false;
 
-  update(dt: number, strength: number, cut = false): void {
+  /** `weather` is how strongly tonight's sky shows them, `event` what an event adds. */
+  update(dt: number, weather: number, event: number, outdoor: boolean): void {
     const drift = this.uniforms.uDrift;
     drift.value += dt * (calmMotion() ? CALM_LIGHTS : 1);
-    this.strength += (strength - this.strength) * (cut ? 1 : 1 - Math.exp(-dt / RISE_S));
+    if (outdoor) {
+      const to = Math.max(weather, event);
+      // an event starts again from nothing at every door, so the lights stay as they were left while the sky still has any
+      if (!this.outside) this.strength = weather > THERE ? Math.max(to, this.strength) : to;
+      this.strength += (to - this.strength) * (1 - Math.exp(-dt / RISE_S));
+    }
+    this.outside = outdoor;
     const t = drift.value;
     this.shape.set(
       smooth(this.strength, 0.03, 0.3),

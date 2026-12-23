@@ -38,7 +38,7 @@ let world: ArtWorld | null = null;
 
 function onFrame(f: ArtFrame): void {
   f.lightSteps.fill(0);
-  moveLights(f.dt);
+  moveLights(f.dt, f.outdoor);
   if (world && f.outdoor) weatherOverGround(f.camera, world);
   uLampNight.value = f.outdoor ? f.night : 0;
   if (!f.picture) return;

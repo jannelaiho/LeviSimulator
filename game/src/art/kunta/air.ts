@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { flatSparks, flatStreak } from "../burst";
 import type { ArtSkyFrame, ArtStyle } from "../hooks";
+import { eventStrength } from "../northernLights";
 import { AIR } from "./hour";
 import { glsl, INKS } from "./inks";
 
@@ -147,7 +148,8 @@ export function readSky(sky: ArtSkyFrame): void {
   AIR.cloud = sky.cloud;
   AIR.snow = sky.snow;
   AIR.storm = Math.max(sky.blizzard, 0.86 * drifting, Math.min(1, whiteout.opacity * 3));
-  AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value));
+  AIR.aurora = sky.aurora;
+  AIR.auroraEvent = eventStrength(eventAurora.value);
   AIR.wind = sky.wind;
   // the strongest live wind reaches 0.65: a real gale is a storm
   AIR.whiteout = smooth(drifting, 0.7, 0.95) * (1 - sky.blizzard);

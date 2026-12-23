@@ -195,7 +195,7 @@ flash("nightfall", () => (AIR.night = 1));
 Object.assign(AIR, { cloud: 1, snow: 0, storm: 0, aurora: 1, fogFar: 5000 });
 still(cloth, 1, 30);
 const northern = cloth.lights.uniforms.uLights.value;
-ok(cloth.lid > 0.99, "no aurora is drawn under a lid of cloud");
+ok(northern.x < 0.01 && northern.y < 0.01, "no aurora is drawn under a lid of cloud");
 AIR.cloud = 0;
 still(cloth, 1, 30);
 ok(northern.x > 0.95 && northern.y > 0.95 && cloth.lid < 0.01, "a clear sky draws the aurora");

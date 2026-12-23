@@ -29,7 +29,7 @@ const NOON_ENDS_H = 13.4;
 const SWAP_S = 1.6;
 
 /** What the sky says, written by `onSky`. */
-export const AIR = { hours: 12, cloud: 0, snow: 0, storm: 0, whiteout: 0, aurora: 0, wind: 0, fogFar: 5000, sun: new THREE.Vector4() };
+export const AIR = { hours: 12, cloud: 0, snow: 0, storm: 0, whiteout: 0, aurora: 0, auroraEvent: 0, wind: 0, fogFar: 5000, sun: new THREE.Vector4() };
 
 /** How far one can see, in metres. */
 const SIGHT = { cloud: 1500, snow: 150, storm: 58, whiteout: 40 };
@@ -88,7 +88,7 @@ export class Backdrop {
         )
       : 0;
     this.reach += (haze - this.reach) * k;
-    this.lights.update(dt, AIR.aurora, cut);
+    this.lights.update(dt, AIR.aurora * (1 - this.lid), AIR.auroraEvent * (1 - this.lid), outdoor);
     this.slide = (this.slide + dt * (0.0012 + 0.0004 * AIR.wind)) % (Math.PI * 2);
   }
 

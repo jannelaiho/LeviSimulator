@@ -52,9 +52,10 @@ vec3 backcloth( vec3 d, float px ) {
   vec3 c = uSky;
   float open = 1.0 - uWeather.x;
   if ( uNight > 0.01 ) {
-    c = revontulet( c, el, az, px, uNight * open );
+    float lit = revontulet( el, az, px, uNight * open );
+    c = lightInk( c, lit );
     vec2 g = vec2( az, el ) * 9.0, id = floor( g ), f = fract( g ) - 0.2 - 0.6 * vec2( hash( id ), hash( id + 3.7 ) );
-    if ( hash( id + 9.1 ) > 0.72 && el > 0.12 ) c = mix( c, ${glsl(INKS.paper)}, uNight * open * ( 1.0 - smoothstep( 1.0 * uS, 1.0 * uS + 1.0, length( f ) / 9.0 / px ) ) );
+    if ( hash( id + 9.1 ) > 0.72 && el > 0.12 && lit < 0.5 ) c = mix( c, ${glsl(INKS.paper)}, uNight * open * ( 1.0 - smoothstep( 1.0 * uS, 1.0 * uS + 1.0, length( f ) / 9.0 / px ) ) );
     float moon = acos( clamp( dot( d, vec3( 0.6352, 0.4388, 0.6352 ) ), -1.0, 1.0 ) ) - 0.04;
     c = mix( c, mix( moon < 0.0 ? ${glsl(INKS.paper)} : c, LINE, pen( moon, px, 1.1 * uS ) ), uNight * open );
   }

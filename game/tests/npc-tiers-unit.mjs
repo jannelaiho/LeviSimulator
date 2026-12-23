@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

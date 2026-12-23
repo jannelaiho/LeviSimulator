@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({ entryPoints: ["src/boot/holdKey.ts"], bundle: true, format: "esm", write: false, logLevel: "silent" });
 const { HoldKey } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);

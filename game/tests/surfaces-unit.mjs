@@ -1,5 +1,5 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -24,7 +24,6 @@ export { cabinLayout } from "./src/cabins/layout.ts";
   platform: "node",
   write: false,
   logLevel: "silent",
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { THREE } = M;

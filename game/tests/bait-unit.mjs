@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
 const out = await build({

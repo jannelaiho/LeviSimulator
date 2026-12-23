@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   entryPoints: [new URL("../src/render/shadowCull.ts", import.meta.url).pathname],

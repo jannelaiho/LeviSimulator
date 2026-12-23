@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({

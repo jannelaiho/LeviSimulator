@@ -73,9 +73,7 @@ conflicts() {
 # clean_since PR prints when its first clean review was posted, or nothing when its latest review is not clean.
 clean_since() {
   reviews=$(gh_list "repos/$repo/pulls/$1/reviews?per_page=100") || return $?
-  printf '%s\n' "$reviews" | jq -r '[.[][] | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
-      | {at: .submitted_at, text: ((.body // "") | gsub("[*_]"; ""))} | select(.text | contains("Verdict:"))
-      | .clean = (.text | contains("Verdict: no blocking findings"))]
+  printf '%s\n' "$reviews" | jq -r "$REVIEW_JQ"'[.[][] | select(by_maintainer and verdict != null) | {at: .submitted_at, clean: (verdict == "clean")}]
     | if length > 0 and .[-1].clean then [.[] | select(.clean)][0].at else "" end'
 }
 

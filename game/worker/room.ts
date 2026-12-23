@@ -859,6 +859,7 @@ export class Room extends DurableObject<Env> {
         if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
           ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt, out: o.a.out, pk: o.a.pk };
           this.conns.delete(w2);
+          if (o.voice || o.a.v) voiceOff(this.voiceRoom(), null, o, false, true);
           if (w2 === this.dpHolder) this.dpHolder = null;
           try {
             w2.serializeAttachment({ ...o.a, id: 0, dp: undefined }); // its late close event must not announce a "leave"
@@ -1035,7 +1036,7 @@ export class Room extends DurableObject<Env> {
       this.releaseCars(c?.a.pk ?? [], c?.a.id ?? 0);
     }
     if (c?.a.id && c.a.tok) this.saveRoster();
-    if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false);
+    if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false, keep);
     if (c && c.a.id > 0 && !keep && !c.a.w) this.broadcast(["l", c.a.id]);
     if (c?.a.w && c.a.cam) this.viewersSoon();
     if (c?.a.w) this.tellAudience();

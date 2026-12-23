@@ -1,5 +1,5 @@
 import { BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "../src/npc/equipment.ts";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

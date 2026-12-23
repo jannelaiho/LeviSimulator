@@ -15,7 +15,7 @@ import {
   streetWeather,
   wearPixel,
 } from "../src/world/streetWear.ts";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { readFileSync } from "node:fs";
 
 let bad = 0;

@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const disk = new Map();
 let full = false;
@@ -25,7 +25,6 @@ const load = async (contents) => {
     bundle: true,
     format: "esm",
     platform: "neutral",
-    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
     mainFields: ["module", "main"],
     define: { "import.meta.env": "{}" },
     loader: { ".css": "empty" },

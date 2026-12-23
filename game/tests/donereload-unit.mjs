@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
 
 const SAVED = {
@@ -32,7 +32,6 @@ const out = await build({
   format: "esm",
   platform: "neutral",
   mainFields: ["module", "main"],
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   loader: { ".glsl": "text", ".css": "text" },
   write: false,
   logLevel: "silent",

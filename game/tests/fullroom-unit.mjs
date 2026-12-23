@@ -1,4 +1,4 @@
-import { loadRoom } from "./helpers/room.mjs";
+import { loadRoom, standRoom } from "./helpers/room.mjs";
 
 const { Room, HeldSlots, ROOM_CAP, PROTO } = await loadRoom(
   `export { HeldSlots } from "./src/net/resume.ts"; export { ROOM_CAP, PROTO } from "./src/net/protocol.ts";`,
@@ -39,23 +39,15 @@ const token = (i) => `page${String(i).padStart(4, "0")}`;
 function fullRoom() {
   const sockets = [];
   const nothing = () => {};
-  const room = Object.assign(Object.create(Room.prototype), {
+  const room = standRoom(Room, {
     ctx: { acceptWebSocket: (ws) => sockets.push(ws), getWebSockets: () => sockets, getWebSocketAutoResponseTimestamp: () => null, storage: { put: nothing } },
-    conns: new Map(),
     held: new HeldSlots(),
-    parked: new Map(),
-    history: [],
-    st: { f: nothing, tick: nothing, join: nothing, leave: nothing },
-    snow: { joinMessages: () => [], sweep: () => [], leave: () => [] },
-    heaps: { joinMarks: () => [] },
-    roofs: { joinMarks: () => [] },
-    drops: { empty: true, items: [], sweep: () => [], list: () => [], vouch: () => null },
   });
   room.armHeld = nothing;
-  const enter = async (tok) => {
+  const enter = async (tok, nick = "Aino") => {
     await room.fetch({ method: "GET", url: "https://levi.test/api/ws?room=levi-1", headers: { get: () => "websocket" } });
     const ws = sockets.at(-1);
-    await room.webSocketMessage(ws, JSON.stringify(["h", PROTO, "Aino", LOOK, tok, [0, 0, 0, "t", 1], 0]));
+    await room.webSocketMessage(ws, JSON.stringify(["h", PROTO, nick, LOOK, tok, [0, 0, 0, "t", 1], 0]));
     return ws;
   };
   return { room, enter };
@@ -84,6 +76,38 @@ ok(back.first("w")?.[1].id === 3 && back.first("w")[1].players.length === ROOM_C
 
 await room.webSocketClose(players[4], 1000, "");
 ok(!!(await enter(token(97))).first("w"), "a player who leaves makes room for a new one");
+
+{
+  const { room, enter } = fullRoom();
+  const say = (ws, ...m) => room.webSocketMessage(ws, JSON.stringify(m));
+  const inCall = async (i) => {
+    const pair = [await enter(token(i), `Bert${i}`), await enter(token(i + 1), `Cilla${i}`)];
+    const [a, b] = pair.map((ws) => ws.first("w")[1].id);
+    for (const ws of pair) await say(ws, "a", 1, 0, 0);
+    await say(pair[0], "z", "ring", b);
+    await say(pair[1], "z", "accept", a);
+    return { pair, a, b };
+  };
+  const heard = (ws) => ws.sent.filter((m) => m[0] === "Z" && m[1] === "hangup").join(" ");
+
+  const broken = await inCall(1);
+  await room.webSocketClose(broken.pair[0], 1006, "");
+  ok(heard(broken.pair[1]) === `Z,hangup,${broken.a},lost`, `a friend in a call hears that the connection was lost (${heard(broken.pair[1])})`);
+
+  const left = await inCall(3);
+  await room.webSocketClose(left.pair[0], 1000, "");
+  ok(heard(left.pair[1]) === `Z,hangup,${left.a}`, `and an ordinary hang-up when the player leaves (${heard(left.pair[1])})`);
+
+  const replaced = await inCall(5);
+  const back = await enter(token(5), "Bert5");
+  ok(heard(replaced.pair[1]) === `Z,hangup,${replaced.a},lost`, "a player back before the old connection was missed is taken out of the call too");
+  await say(back, "a", 1, 0, 0);
+  await say(back, "z", "ring", replaced.b);
+  ok(
+    back.sent.some((m) => m[1] === "ringing"),
+    "so the friend is not busy",
+  );
+}
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

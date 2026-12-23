@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import * as THREE from "three";
 import { installBeasts } from "./helpers/beasts.mjs";
 

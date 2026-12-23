@@ -1,3 +1,4 @@
+import { freeAfterUpload } from "../render/freeAfterUpload";
 import { addThinPole, thinPoles } from "./thinSolids";
 import { addSeat } from "./seats";
 import * as THREE from "three";
@@ -266,6 +267,7 @@ export class XcTracks {
     const atlasTex = new THREE.CanvasTexture(atlas);
     atlasTex.colorSpace = THREE.SRGBColorSpace;
     atlasTex.anisotropy = 4;
+    freeAfterUpload(atlasTex);
     const uvRect = (x0: number, y0: number, w: number, h: number, W = 1024, H = 512) => [x0 / W, 1 - (y0 + h) / H, (x0 + w) / W, 1 - y0 / H];
 
     const tex = new MeshBuilder(true);
@@ -400,6 +402,7 @@ export class XcTracks {
     const boardTex = new THREE.CanvasTexture(boardCv);
     boardTex.colorSpace = THREE.SRGBColorSpace;
     boardTex.anisotropy = 4;
+    freeAfterUpload(boardTex);
     const btex = new MeshBuilder(true);
     const LEG = cyl(0.06, 0.06, 2.2, 6, "#5a4330");
     net.boards.forEach((b, i) => {

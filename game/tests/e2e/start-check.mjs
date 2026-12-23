@@ -3,11 +3,12 @@
 //   npm run build && node tests/e2e/start-check.mjs --at https://<name>-levi-simulator.rotsi.workers.dev   the same build where it is deployed
 // No debug address and no debug handles: position and money are read from the save the game itself writes.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
+import { firstScripts, pageFault } from "../helpers/builtPage.mjs";
 import { servedFile } from "../helpers/servedFile.mjs";
 import { GPU_ARGS } from "./lib.mjs";
 
@@ -27,17 +28,13 @@ if (option !== undefined && (option !== "--at" || rest.length || !/^https?:\/\/[
 }
 const deployed = address?.replace(/\/$/, "");
 
-if (!existsSync(path.join(game, "dist/index.html"))) {
-  console.log("start-check: FAILED: no build in game/dist, run `npm run build` first");
+const dist = path.join(game, "dist");
+const fault = pageFault(dist, { preview: !!deployed });
+if (fault) {
+  console.log(`start-check: FAILED: ${fault}`);
   process.exit(1);
 }
-
-// tools/auto-release.sh tells by this text which release the live page is; a branch preview names its branch instead
-const first = readFileSync(path.join(game, "dist/index.html"), "utf8").match(/(?<= (?:src|href)=")\/assets\/[^"]+\.js/g) ?? [];
-if (!deployed && !first.some((file) => /Unreleased build|Version v\d/.test(readFileSync(path.join(game, "dist", file), "utf8")))) {
-  console.log("start-check: FAILED: no script that the page loads at once names the release (audioSettings.ts)");
-  process.exit(1);
-}
+const first = firstScripts(dist);
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const freePort = () =>
@@ -83,7 +80,7 @@ async function buildArrives() {
 async function lookAtDeployed() {
   await buildArrives();
   base = deployed;
-  const [file, built] = first.map((name) => [name, readFileSync(path.join(game, "dist", name))]).sort((a, b) => b[1].length - a[1].length)[0];
+  const [file, built] = first.map((name) => [name, readFileSync(path.join(dist, name))]).sort((a, b) => b[1].length - a[1].length)[0];
   console.log(`start-check: ${base}${file}, ${built.length} bytes as built`);
   const answers = await servedFile(base + file, built);
   for (const { line } of answers) console.log(`start-check:   ${line}`);

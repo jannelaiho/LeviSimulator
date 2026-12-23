@@ -46,11 +46,22 @@ function strobe({ FireworksShow, THREE }) {
   return { show, least: Math.min(...seen), most: Math.max(...seen), stars: seen.length };
 }
 
-const compiled = (line) => {
-  const sh = { uniforms: {}, vertexShader: "", fragmentShader: "void main() {\n#include <opaque_fragment>\n}" };
-  line.onBeforeCompile(sh, null);
-  return sh.fragmentShader;
-};
+/** The longest stroke must start at the burst while it is young, and hang down when it is old. */
+function trails({ FireworksShow, THREE }) {
+  const show = new FireworksShow(() => 0, false);
+  const camera = new THREE.PerspectiveCamera();
+  show.launch({ t: 0, x: 0, z: -300, kind: "willow", size: 1, seed: 11 }, 0, camera.position);
+  while (!show.log.length) show.update(1 / 60, camera, 720);
+  const { x, y, z } = show.log[0];
+  const { position, aTrail, aSize } = show.group.children[1].geometry.attributes;
+  const stars = () => Array.from({ length: show.live }, (_, i) => i).filter((i) => aSize.array[i] === 2.5);
+  const at = (a, i) => new THREE.Vector3().fromArray(a.array, i * 3);
+  show.update(1 / 60, camera, 720);
+  const past = stars().every((i) => at(aTrail, i).length() <= at(position, i).distanceTo(new THREE.Vector3(x, y, z)) + 0.5);
+  for (let i = 0; i < 180; i++) show.update(1 / 60, camera, 720);
+  return { past, droop: stars().length > 0 && stars().every((i) => aTrail.array[i * 3 + 1] < 0) };
+}
+
 const parts = ({ show }) => show.group.children.map((o) => o.material);
 
 const plain = await load("");
@@ -65,10 +76,14 @@ for (const [style, game] of styles) {
   const steady = strobe(game);
   ok(steady.stars > 0 && steady.most < steady.least * 1.01, `${style}: a burst does not blink`);
   const [streak, spark] = parts(steady);
+  const { past, droop } = trails(game);
+  ok(past, `${style}: a stroke does not begin behind the middle of the burst`);
+  ok(droop, `${style}: a willow hangs down`);
   ok(steady.show.group.children.length === 2, `${style}: no extra draws`);
   ok(/aSize > 20\.0 \? 0\.0/.test(spark.vertexShader), `${style}: the white flash of a burst is left out`);
   ok(!spark.fragmentShader.includes("exp(-d"), `${style}: sparks have no soft glow`);
-  ok(compiled(streak).includes("if ( strong < 0.8 ) discard;"), `${style}: streaks are drawn in the style`);
+  ok(!streak.visible, `${style}: the stroke is the spark itself, so the thin lines are not drawn as well`);
+  ok(spark.vertexShader.includes("0.5 * aTrail"), `${style}: a stroke lies behind its spark`);
 }
 
 console.log(bad ? `rocket-art: ${bad} failed` : "rocket-art: ok");

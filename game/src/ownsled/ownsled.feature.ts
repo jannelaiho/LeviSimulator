@@ -164,7 +164,7 @@ function shareSled(ctx: AppContext): { refresh(s: SimState): void; block(s: SimS
     parked.dispose();
     solids.dispose();
   });
-  const share = new SledShare((op, data) => net.sendQuest(op, OWNSLED_QID, data));
+  const share = new SledShare((op, data) => net.sendCatchUp(op, OWNSLED_QID, data));
   const prevWelcome = net.onWelcome;
   net.onWelcome = (room, resumed) => {
     prevWelcome?.(room, resumed);

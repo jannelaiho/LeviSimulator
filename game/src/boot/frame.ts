@@ -438,6 +438,7 @@ export class FrameLoop {
       dreaming(state);
     host.get("tours").update(idle ? 0 : dt, state, pos, camera, idle);
     host.get("events").update(paused ? 0 : dt, state, camera, idle, pos);
+    npcs.outOfView = this.indoors && !!state.interior;
     npcs.update(paused && !live ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     const fi = this.frameInfo;
     host.frame("afterNpcs", fi);

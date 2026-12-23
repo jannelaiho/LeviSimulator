@@ -2,6 +2,8 @@ import type { Pose } from "./rig";
 import { clamp01, smooth } from "../math.ts";
 
 export const CARRY_FIST = 0.7;
+/** How far skis lift somebody, as in the riding poses. */
+const SKI_THICK = 0.03;
 
 /** Boots without skis: `standOnSlope` tilts them, so the pose must not carry the slope as well. */
 export function bootsOnly(p: Pose): void {
@@ -10,11 +12,20 @@ export function bootsOnly(p: Pose): void {
   p.footRoll = 0;
 }
 
-const onSnow = (p: Pose): boolean => p.skis === 1 || p.board;
+export const onSnowGear = (p: Pose): boolean => p.skis === 1 || p.board;
+
+/** The slope under somebody whose body is turned by `turn` from the way `along` and `across` were measured. */
+function footSlope(p: Pose, along: number, across: number, turn: number): void {
+  const ahead = Math.tan(along),
+    side = Math.tan(across);
+  p.footPitch = Math.atan(ahead * Math.cos(turn) - side * Math.sin(turn));
+  p.footRoll = Math.atan(side * Math.cos(turn) + ahead * Math.sin(turn));
+}
 
 /** What tilts the feet changes at once when skis go on or come off, so the tilt cannot be blended. */
 export function swapFooting(from: Pose, to: Pose): void {
-  if (onSnow(from) === onSnow(to)) return;
+  if (onSnowGear(from) === onSnowGear(to)) return;
+  from.stand = to.stand;
   from.footPitch = to.footPitch;
   from.footRoll = to.footRoll;
 }
@@ -52,7 +63,8 @@ export function boardUnderArm(p: Pose): void {
   p.fistR = CARRY_FIST;
 }
 
-export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: number): void {
+/** `along` and `across` are the rise of the snow ahead and to the right; `xc` is true while cross-country skis come off. */
+export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: number, along: number, across: number, xc: boolean): void {
   const phase = clamp01(u);
   const carried = puttingOn ? phase < 0.38 : phase > 0.52;
   const bend = Math.sin(phase * Math.PI);
@@ -72,7 +84,13 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
     p.poles = false;
     p.board = true;
     p.boardCarry = false;
+    p.stand = 1;
+    footSlope(p, along, across, equipmentBoardYaw(puttingOn, u));
   } else {
+    p.xc ||= xc;
+    p.rootY = Math.max(p.rootY, SKI_THICK);
+    p.stand = 1;
+    footSlope(p, along, across, 0);
     p.skis = 1;
     p.poles = true;
     p.board = false;

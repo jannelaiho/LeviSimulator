@@ -14,7 +14,7 @@ import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import type { Footing, GroundAt } from "./body/footing";
 import type { FlightAt } from "./body/steps";
 import { footingOf, moved, seated, unmoved, type Motion, type Spot } from "./body/motion";
-import { boardOnSnow, footOnSnow, reach, snowPlane, type LegAngles } from "./skiFeet";
+import { boardOnSnow, footOnSnow, reach, snowPlane, xcSkiUnder, type LegAngles } from "./skiFeet";
 import { EYES, FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
@@ -2272,8 +2272,10 @@ export class CharacterBatch {
 
   private addSki(pose: Pose, look: Look, L: boolean): void {
     if (pose.skis !== 1) return;
-    if (pose.xc) this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear);
-    else this.put(PART.Ski, Am, look.gear);
+    if (pose.xc) {
+      xcSkiUnder(Ym, Am, R, pose, L);
+      this.put(PART.Ski, Ym, look.gear);
+    } else this.put(PART.Ski, Am, look.gear);
   }
 
   private addGear(pose: Pose, look: Look): void {
@@ -2407,18 +2409,6 @@ export class CharacterBatch {
       return;
     }
     this.put(h.part, Xm, h.col);
-  }
-
-  private xcSki(boot: THREE.Matrix4, root: THREE.Matrix4, yaw: number, pitch: number, c: THREE.Color): void {
-    _v.set(0, -0.1, -0.16).applyMatrix4(boot);
-    loc(Ym, root, 0, 0, 0, pitch, yaw, 0, "YXZ");
-    Ym.elements[12] = Ym.elements[13] = Ym.elements[14] = 0;
-    Ym.scale(_s.set(0.62, 1, 1.27));
-    _v2.set(0, -0.1, -0.16 / 1.27).applyMatrix4(Ym);
-    Ym.elements[12] = _v.x - _v2.x;
-    Ym.elements[13] = _v.y - _v2.y;
-    Ym.elements[14] = _v.z - _v2.z;
-    this.put(PART.Ski, Ym, c);
   }
 
   addCounter(x: number, y: number, z: number, yaw: number): void {

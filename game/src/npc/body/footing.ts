@@ -40,6 +40,7 @@ export function feelGround(
   const first = Number.isNaN(f.x);
   const here = groundAt(x, z);
   if (first || Math.abs(x - f.x) + Math.abs(z - f.z) > 0.01 || Math.abs(yaw - f.yaw) > 0.02) {
+    if (!first) turnFooting(f, yaw - f.yaw);
     f.x = x;
     f.z = z;
     f.yaw = yaw;
@@ -51,6 +52,13 @@ export function feelGround(
   f.ahead += (f.goalAhead * on - f.ahead) * k;
   f.right += (f.goalRight * on - f.right) * k;
   feelSteps(f.treads, flightAt, x, y, z, yaw, scale, first ? 1 : dt);
+}
+
+/** The slope stays where it is when somebody turns on it. */
+function turnFooting(f: Footing, turn: number): void {
+  const { ahead, right } = f;
+  f.ahead = ahead * Math.cos(turn) - right * Math.sin(turn);
+  f.right = right * Math.cos(turn) + ahead * Math.sin(turn);
 }
 
 function sample(f: Footing, groundAt: GroundAt, here: number, x: number, z: number, yaw: number): void {

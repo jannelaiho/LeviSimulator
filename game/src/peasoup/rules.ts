@@ -23,8 +23,8 @@ export const soupQueue = (day: SoupDay, hour: number): boolean => day.soupDay &&
 export const fullOfSoup = (day: SoupDay, hour: number): boolean => day.soupDay && hour >= HEAVY_FROM_H && hour < HEAVY_TO_H;
 
 export const COUNTER_LINES = [
-  '"It\'s Thursday." The ladle is already in the pot. Apparently that was your order.',
-  '"Pea soup, pancake after. Mustard is on the table. Do not ask me where it goes."',
+  '"It\'s Thursday." Apparently that was your order.',
+  '"Pea soup, pancake after. Mustard is on the table."',
   '"It has been on since six. So have I."',
 ];
 

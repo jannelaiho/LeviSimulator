@@ -66,9 +66,8 @@ export function giveables(s: SimState, money = true): GiveItem[] {
 }
 
 export function canHold(s: SimState, it: GiveItem): string | null {
-  if (it.kind === "drink") return s.carry?.hand && s.carry.hand.sips > 0 ? "Your hands are full: finish or put down your drink first." : null;
-  if (it.kind === "eur")
-    return giftOf(s).inEur + it.n > EUR_DAY_IN ? `You've been handed €${EUR_DAY_IN} today already. The tax office would like a word.` : null;
+  if (it.kind === "drink") return s.carry?.hand && s.carry.hand.sips > 0 ? "Finish or put down your drink first." : null;
+  if (it.kind === "eur") return giftOf(s).inEur + it.n > EUR_DAY_IN ? `You've been handed €${EUR_DAY_IN} today already.` : null;
   return null;
 }
 
@@ -181,7 +180,7 @@ export class GiveNet {
     const t = this.now();
     if (this.out) return "You're already holding something out.";
     if (t - this.lastOffer < OFFER_CD_S) return "One thing at a time.";
-    if (t - (this.declinedBy.get(to) ?? -1e9) < DECLINED_CD_S) return "They just said no. Give it a moment.";
+    if (t - (this.declinedBy.get(to) ?? -1e9) < DECLINED_CD_S) return "They just said no.";
     return null;
   }
 
@@ -272,7 +271,7 @@ export class GiveNet {
           g.outEur -= o.it.n;
           g.inEur -= o.it.n;
         }
-        this.h.toast("The connection hiccupped. You keep it.", "bad");
+        this.h.toast("Couldn't reach the server. You keep it.", "bad");
         return true;
       }
       giftOf(s).given++;
@@ -306,14 +305,7 @@ export class GiveNet {
       if (this.out && this.out.to === id && this.out.oid === oid) {
         this.out = null;
         if (why === "declined") this.declinedBy.set(id, this.now());
-        this.h.toast(
-          why === "busy"
-            ? `${nick} is busy with someone else's offer.`
-            : why === "full"
-              ? `${nick}'s hands are full.`
-              : `${nick} doesn't take it. You keep it.`,
-          "info",
-        );
+        this.h.toast(why === "busy" ? `${nick} is busy.` : why === "full" ? `${nick}'s hands are full.` : `${nick} doesn't take it.`, "info");
         this.log.push(`back ${why}`);
       }
       if (this.inc && this.inc.from === id && this.inc.oid === oid) {
@@ -328,7 +320,7 @@ export class GiveNet {
   update(): void {
     const t = this.now();
     if (this.out && t - this.out.t > GIVER_S) {
-      this.h.toast(`${this.out.nick} didn't take it. You keep ${describe(this.out.it)}.`, "info");
+      this.h.toast(`${this.out.nick} didn't take it.`, "info");
       this.log.push(`expired ${this.out.oid}`);
       this.out = null;
     }

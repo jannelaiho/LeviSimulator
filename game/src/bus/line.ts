@@ -25,23 +25,20 @@ const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const o4 = [0, 0, 0, 0];
 
 const BOARD_LINES = [
-  "The driver nods at your lift pass like it personally owes him money.",
+  "Your lift pass gets a nod.",
   '"Sit down, hold on, no singing."',
   "The bus smells of wet wool and ambition.",
-  "Someone's ski pole is in your seat. You sit carefully.",
+  "Someone's ski pole is in your seat.",
 ];
-const PAY_LINES = ["You pay €4 in coins, slowly. The queue behind you ages visibly.", "€4. The driver gives change in Finnish."];
-const BROKE_LINE = '"No money? Sit down. Don\'t tell anyone."';
-const OFF_LINES = ['"Kiitos!" The doors hiss shut behind you.', "You step off the bus like a returning astronaut."];
-const SLEEP_LINES = ["Zzz… you wake up as the doors close. That WAS your stop.", "You nod off against the window and dream of glögi. Your stop waves goodbye."];
+const PAY_LINES = ["€4 in coins. The queue behind you ages visibly.", "€4. The driver gives change in Finnish."];
+const BROKE_LINE = '"No money? Don\'t tell anyone."';
+const OFF_LINES = ['"Kiitos!"', "You step off the bus like a returning astronaut."];
+const SLEEP_LINES = ["You wake up as the doors close. That WAS your stop.", "You nod off. Your stop waves goodbye."];
 const COACH_LINES = [
-  'Driver: "This coach goes back to the airport. You have no suitcase. Sit down, I\'ll put you off at the edge of town."',
+  'Driver: "You have no suitcase. I\'ll put you off at the edge of town."',
   "Driver: \"Group 'Santa Experience Deluxe'? No? Sit at the back.\"",
 ];
-const COACH_OFF = [
-  'Driver: "Wrong day. Out you get." The coach rolls on to the airport without you.',
-  'The coach stops at the roadside. "Holiday not over yet. Walk."',
-];
+const COACH_OFF = ['Driver: "Wrong day. Out you get."', 'Driver: "Holiday not over yet. Walk."'];
 
 interface Coach {
   prop: PropVehicle;
@@ -565,8 +562,8 @@ export class BusLine {
           c.v = 0;
           c.onTime = false;
           this.stats.hits++;
-          this.say("The driver looks at you over his glasses. For a long time.", c);
-          if (this.ride?.ci === i) this.o.toast("The driver stands on the brakes. Your face meets the seat in front. Ow.", "bad");
+          this.say("The driver looks at you. For a long time.", c);
+          if (this.ride?.ci === i) this.o.toast("The driver brakes. Your face meets the seat in front.", "bad");
         }
         this.shooDeer(c);
         const free = this.freeAhead(c, s, el);
@@ -751,7 +748,7 @@ export class BusLine {
         if (i === null) return null;
         if (i < 0) return "Step aboard the tour coach";
         const pass = s.stats.hasLiftPass;
-        return `Get on the ski bus${s.player.mode === "ski" ? ", skis off" : ""} (${pass ? "free with your lift pass" : `€${FARE}`})`;
+        return `Get on the ski bus${s.player.mode === "ski" ? ", skis off" : ""} (${pass ? "free" : `€${FARE}`})`;
       },
       run: (s, commands) => {
         const i = this.boardable(s);
@@ -781,14 +778,14 @@ export class BusLine {
         const c = this.coaches[r.ci];
         if (c.door >= 0) return `Get off here (${this.stopName(c.door)})`;
         const ns = this.nextStop(c.s + 0.7);
-        return r.want ? `Stay on the bus (getting off at ${this.stopName(ns.j)})` : `Get off at the next stop (${this.stopName(ns.j)})`;
+        return r.want ? "Stay on the bus" : `Get off at the next stop (${this.stopName(ns.j)})`;
       },
       run: (s) => {
         const r = this.ride;
         if (!r) return false;
         if (r.ci < 0) {
           const t = this.tourCoach();
-          if (t && t.v < 0.5) this.alight(s, "You climb back out. The driver did not even look up.");
+          if (t && t.v < 0.5) this.alight(s, "The driver did not even look up.");
           else this.o.toast('Driver: "Next stop: the airport. Or the roadside. Sit."', "info");
           return;
         }
@@ -819,7 +816,7 @@ export class BusLine {
     if (!r) return;
     r.t += 1 / 60;
     if (s.blackout || p.mode !== "walk" || s.interior || (s.brawl?.downT ?? 0) > 0 || p.bench) {
-      this.alight(s, s.blackout ? "" : "You're off the bus. Not how you planned it.");
+      this.alight(s, s.blackout ? "" : "You're off the bus.");
       return;
     }
     let cx: number, cy: number, cz: number, yaw: number;
@@ -899,7 +896,7 @@ export class BusLine {
   private board(s: SimState, ci: number): void {
     const p = s.player;
     const t = ci < 0 ? this.tourCoach() : null;
-    if (ci >= 0 ? this.coaches[ci].door < 0 : !t) return void this.o.toast("The doors close in your face. Next one.", "info");
+    if (ci >= 0 ? this.coaches[ci].door < 0 : !t) return void this.o.toast("The doors close in your face.", "info");
     const c = ci >= 0 ? this.coaches[ci] : t!;
     let seat: number;
     if (ci >= 0) {

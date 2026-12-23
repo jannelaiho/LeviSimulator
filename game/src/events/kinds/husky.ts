@@ -11,7 +11,7 @@ declare module "./registry" {
 registerKind({
   kind: "husky",
   hideBeaconWhenDone: true,
-  alert: { title: "Runaway husky team", text: "A sled team has slipped its stake on the main road", at: true },
+  alert: { title: "Runaway husky team", text: "Catch the dogs on the main road and calm them", at: true },
   pos: (P, h, now, out) => {
     dogAt(P.bus.path, P.bus.stop, realSecs(now - h.start), realSecs(h.end - h.start), 0, out);
     return out;
@@ -24,7 +24,7 @@ registerKind({
         "🐕",
         "Runaway husky team",
         "on the village main road",
-        "a sled team slipped its stake, catch the dogs and calm them",
+        "catch the dogs and calm them",
         P.bus.path.at(P.bus.stop) as Pt,
         k0,
         k0 + 3,

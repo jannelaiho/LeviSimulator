@@ -18,7 +18,7 @@ registerKind({
   hideBeaconWhenDone: true,
   alert: {
     title: "Goats have got off the bus",
-    text: "Four of them, from Ostrobothnia, going from cabin to cabin. They want what is left of Christmas.",
+    text: "Goats are going from cabin to cabin. They want what is left of Christmas.",
     at: true,
   },
   pos: (_P, h, now, out) => {
@@ -37,7 +37,7 @@ registerKind({
       "🐐",
       "Goats at the door",
       "from cabin to cabin",
-      "Christmas ends today: bring them something to eat or drink (E), or see what they take",
+      "bring them something to eat or drink (E), or see what they take",
       [x, z],
       START_H,
       END_H,

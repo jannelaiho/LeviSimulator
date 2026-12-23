@@ -108,37 +108,30 @@ const PROP_POW: Record<KnockKind, string[]> = {
 const SKI_BUS = 2,
   GROOMER = 5;
 const TRAFFIC_TEXT: Record<number, string> = {
-  0: "A local in a rusty estate car flattens you. He waves. Apologetically. Ish.",
-  1: "A taxi runs you over. The meter was running. It still is.",
+  0: "A local in a rusty estate car flattens you. He waves.",
+  1: "A taxi runs you over. The meter is still running.",
   [SKI_BUS]: "You got hit by the ski bus. Technically you're on it now.",
-  3: "A snowmobile runs you over. Two-stroke smoke and humiliation.",
-  4: "The snowplough buries you in a perfect windrow. Very efficient.",
+  3: "A snowmobile runs you over.",
+  4: "The snowplough buries you in a perfect windrow.",
   [GROOMER]: "A piste groomer rolls over you. You're now corduroy.",
   6: 'The poliisi van knocks you over. "Oho. Sorry. …Are you drunk?"',
 };
-const LONE_CAR = ["A parked car comes sliding at you. Nobody at the wheel. You lose.", "Hit by a parked car. Parked! Explain that to the insurance."];
+const LONE_CAR = ["A parked car slides into you. Nobody at the wheel.", "Hit by a parked car. Explain that to the insurance."];
 const DRIVER_SHOUT = ["Katso eteesi! (Look where you're going!)", "PERKELE!", "Are you OK?! …OK good. IDIOT!", "Turisti…", "*honks angrily*"];
 const EDGE = [
   "You caught an edge. The edge caught you back. YARD SALE!",
-  "Faceplant! You now know exactly how cold Levi's snow is.",
+  "Faceplant! You now know how cold the snow is.",
   "Your ski tips crossed. Physics did the rest.",
-  "Too much carving, not enough talent. You cartwheel down the piste.",
+  "Too much carving, not enough talent.",
 ];
-const DEEP = [
-  "Deep powder grabs your ski tips. A perfect forward somersault. Splat.",
-  "Off-piste powder: 1, you: 0. You're buried up to the goggles.",
-  "The snow here is waist-deep. Your skis stop. You don't.",
-];
-const DRUNK_EDGE = [
-  "Your skis went left. You went right. Alcohol went everywhere. YARD SALE!",
-  "You were skiing beautifully. In your head. Out here you're upside down.",
-];
+const DEEP = ["Deep powder grabs your ski tips. A perfect forward somersault.", "Off-piste powder: 1, you: 0.", "Waist-deep snow. Your skis stop. You don't."];
+const DRUNK_EDGE = ["Your skis went left. You went right. YARD SALE!", "You were skiing beautifully. In your head."];
 
 const N = new THREE.Vector3();
 const HIT_BY_SKIER = [
   "A skier ploughs straight into you. Yard sale for two!",
-  "Somebody on rental skis takes you out from behind. STRIKE!",
-  "Hit by a skier! Skis, poles and apologies everywhere.",
+  "Rental skis take you out from behind. STRIKE!",
+  "Hit by a skier! Skis and apologies everywhere.",
   "A snowboarder cleans you up like a bowling pin.",
 ];
 const PEOPLE_SKI = 7;
@@ -1296,7 +1289,7 @@ export class Impacts {
         this.d.npcs.pow(pick(SKI_POW), c.x, r.head.y, c.z, true);
         audio.play("thump", p, { gain: 0.9 });
         const fell = this.skiCrash(s, "person", p.vx * 0.4, p.vz * 0.4, true);
-        toast(s, fell ? `You skied into ${r.nick}. Yard sale for two!` : `You skied into ${r.nick}. You somehow stayed on your skis.`, "bad");
+        toast(s, fell ? `You skied into ${r.nick}. Yard sale for two!` : `You skied into ${r.nick}.`, "bad");
         this.stats.remote++;
       }
       return;
@@ -1371,16 +1364,15 @@ export class Impacts {
       p.vx += dx * (1 + v * 0.15);
       p.vz += dz * (1 + v * 0.15);
       staggerFromBump(s, dx, dz, v);
-      toast(s, `${nick} skied into you. You wobble, but you stay up.`, "info");
+      toast(s, `${nick} skied into you.`, "info");
       audio.play("thump", null, { gain: 0.6 });
       this.stats.staggered++;
       return;
     }
     if (kind === HIT_CAR) {
-      const line = `${nick} ran you over! You do a lovely triple axel into the snow.`;
+      const line = `${nick} ran you over!`;
       if (this.flattened(s, this.d.simWorld, dx * (4 + v * 0.6), dz * (4 + v * 0.6), line)) deed(s, "runover");
-    } else if (this.ridingNick(nick))
-      this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} rode you down on a reindeer. Hoofprints on your jacket.`);
+    } else if (this.ridingNick(nick)) this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} rode you down on a reindeer.`);
     else this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} skied into you. Yard sale for two!`);
     this.d.npcs.pow(kind === HIT_CAR ? pick(CAR_POW) : pick(SKI_POW), p.x, p.y + 1.4, p.z, true);
     audio.play("thump", null, { gain: 1 });

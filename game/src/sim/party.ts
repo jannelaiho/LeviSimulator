@@ -64,14 +64,14 @@ export function countDrink(s: SimState, shot: boolean, venueId: string | null, v
   if (venueId) {
     const n = (P.regular[venueId] = (P.regular[venueId] ?? 0) + 1);
     const nm = venueName ?? "this place";
-    if (n === 5) award(s, "reg5:" + venueId, `Regular at ${nm}: the bartender learns your name. 10% off from now on.`, 3);
+    if (n === 5) award(s, "reg5:" + venueId, `Regular at ${nm}: 10% off from now on.`, 3);
     if (n === 12) award(s, "reg12:" + venueId, `Part of the furniture at ${nm}: they named a stool after you. 20% off.`, 6);
   }
-  award(s, "first", "Kippis! First drink of the trip. Lapland approves.", 2);
-  if (P.today === 5) award(s, "d5:" + d, "Après Pro: 5 drinks today. Your ski boots are now dancing shoes.");
-  if (P.today === 10) award(s, "d10:" + d, "Certified Lapland Legend: 10 drinks in one day! The locals whisper your name.", 20);
+  award(s, "first", "Kippis! First drink of the trip.", 2);
+  if (P.today === 5) award(s, "d5:" + d, "Après Pro: 5 drinks today.");
+  if (P.today === 10) award(s, "d10:" + d, "Certified Lapland Legend: 10 drinks in one day!", 20);
   if (P.today === 15) award(s, "d15:" + d, "Liver of Steel (pending review): 15 drinks today. Tomorrow-you has questions.", 10);
-  if (P.shotsToday === 5) award(s, "s5:" + d, "Shot o'Clock: 5 shots today. Kippis kippis kippis!", 6);
+  if (P.shotsToday === 5) award(s, "s5:" + d, "Shot o'Clock: 5 shots today.", 6);
 }
 
 export function onBought(s: SimState, id: ItemId, w: SimWorld): void {
@@ -98,7 +98,7 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
   };
   switch (a) {
     case "kippis": {
-      if (st.money < ROUND_PRICE) return say(`You reach for your wallet. Your wallet reaches for the exit. (€${ROUND_PRICE} needed)`, "bad");
+      if (st.money < ROUND_PRICE) return say(`A round is €${ROUND_PRICE}. Your wallet reaches for the exit.`, "bad");
       st.money -= ROUND_PRICE;
       st.intox = clamp(st.intox + 6, 0, 100);
       st.fun += 12 + 6 * sweet(st.intox);
@@ -107,42 +107,33 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
       countDrink(s, true, v?.id ?? null, v?.name);
       return say(
         pick(s, [
-          "You buy a round for the house! The whole bar shouts KIPPIS! A stranger hugs you. You have 14 new best friends.",
-          '"A ROUND FOR EVERYONE!" The room erupts. A Finn smiles. Visibly. Historians will write about this.',
-          "KIPPIS! Thirty glasses go up. Someone starts a conga line. It's you. You started it.",
+          "The whole bar shouts KIPPIS! You have 14 new best friends.",
+          "A Finn smiles. Visibly. Historians will write about this.",
+          "KIPPIS! Someone starts a conga line. It's you.",
         ]),
         "good",
       );
     }
     case "slots": {
-      if (st.money < 1) return say("You pat your pockets for a euro. The slot machine waits. It has all night.", "bad");
+      if (st.money < 1) return say("No euro. The slot machine waits. It has all night.", "bad");
       st.money -= 1;
       st.fun += 1;
       const r = rand(s);
       if (r < 0.04) {
         st.money += 10;
         st.fun += 4;
-        return say("Reindeer, reindeer, REINDEER! The machine coughs up €10 in coins. Everyone in the bar now knows you have €10.", "good");
+        return say("Reindeer, reindeer, REINDEER! €10. Everyone in the bar now knows you have €10.", "good");
       }
       if (r < 0.2) {
         st.money += 1;
-        return say(
-          pick(s, [
-            "You feed the slot machine a euro. Three lemons. It pays out a euro. Net result: you are older.",
-            "Cherry, cherry, reindeer. So close. The machine spits your euro back out of pity.",
-          ]),
-        );
+        return say(pick(s, ["Three lemons: a euro. Net result: you are older.", "Cherry, cherry, reindeer. You get your euro back out of pity."]));
       }
       return say(
-        pick(s, [
-          "You feed the slot machine a euro. The machine plays a fanfare for nobody. You won €0. The fanfare was free.",
-          "One euro in. Lemon, bell, moose. The machine thanks you for your donation.",
-          "The reels spin. Nothing. The euro is gone. The machine glows smugly.",
-        ]),
+        pick(s, ["You won €0. The fanfare was free.", "Lemon, bell, moose. The machine thanks you for your donation.", "Nothing. The machine glows smugly."]),
       );
     }
     case "roulette": {
-      if (st.money < 12) return say("Shot roulette costs €12. Your wallet spins and lands on 'no'.", "bad");
+      if (st.money < 12) return say("Shot roulette costs €12. Your wallet lands on 'no'.", "bad");
       st.money -= 12;
       st.intox = clamp(st.intox + 10, 0, 100);
       countDrink(s, true, v?.id ?? null, v?.name);
@@ -150,65 +141,58 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
       const r = rand(s);
       if (r < 1 / 6) {
         st.fun += 12;
-        return say("BANG! You got the evil one: chilli-salmiakki-fisu. Your face is a sauna. The bar applauds your suffering.", "drunk");
+        return say("The evil one: chilli-salmiakki-fisu. The bar applauds your suffering.", "drunk");
       }
       st.fun += 4 + 3 * sweet(st.intox);
-      return say(
-        pick(s, [
-          "Click... safe! Just kossu. You live to drink another day.",
-          "Safe! It was salmari. You stare down the remaining five glasses like a gunslinger.",
-          "Safe. The guy next to you got the evil one. He is making a noise like a kettle.",
-        ]),
-        "drunk",
-      );
+      return say(pick(s, ["Safe! Just kossu.", "Safe! It was salmari.", "Safe. The guy next to you is making a noise like a kettle."]), "drunk");
     }
     case "contest": {
-      if (P.contest) return say("You're already in a drinking contest. Focus. Blink less.", "bad");
-      if (st.money < 20) return say("The stake is €20. The local looks at your wallet and laughs in Finnish.", "bad");
+      if (P.contest) return say("You're already in a drinking contest. Focus.", "bad");
+      if (st.money < 20) return say("The stake is €20.", "bad");
       st.money -= 20;
       const opp = pick(s, LOCALS);
       P.contest = { t: 1.5, round: 0, opp, oppIntox: 10 + rand(s) * 25, oppTol: 65 + rand(s) * 45, venue: s.player.venueId ?? "" };
-      return say(`Drinking contest vs. ${opp}! €20 each in the pot. Kossu shots, alternating, last one on the stool wins. Leaving = forfeit.`, "drunk");
+      return say(`You vs. ${opp}, €20 each. Last one on the stool wins. Leaving = forfeit.`, "drunk");
     }
     case "mosh": {
       st.fun += 6 + 8 * sweet(st.intox);
       return say(
         pick(s, [
-          "You storm the front and jump with 200 strangers in ski boots. The floor jumps back.",
-          "Mosh pit! Someone's elbow, someone's beer, someone's grandma. Pure joy.",
+          "200 strangers jump in ski boots. The floor jumps back.",
+          "Someone's elbow, someone's beer, someone's grandma. Pure joy.",
           "You headbang so hard your beanie achieves orbit.",
         ]),
         "good",
       );
     }
     case "surf": {
-      if (st.intox < 50) return say("You're too sober to trust 200 strangers with your body. (Needs some liquid courage.)", "bad");
+      if (st.intox < 50) return say("You're too sober to trust 200 strangers with your body.", "bad");
       P.surfSeq++;
       const drop = rand(s) < 0.25 + st.intox * 0.003;
       if (drop) {
         st.fun += 12;
-        return say("You crowd-surf majestically for three metres. Then the crowd parts like the Red Sea. The floor is sticky. Legend anyway.", "bad");
+        return say("Three majestic metres. Then the crowd parts like the Red Sea.", "bad");
       }
       st.fun += 20;
-      award(s, "surf", "Crowd Surfer of the Fells: carried by Lapland itself.", 8);
-      return say("You crowd-surf all the way to the stage! The singer high-fives you. The bassist tries to steal your beanie.", "good");
+      award(s, "surf", "Crowd Surfer of the Fells", 8);
+      return say("All the way to the stage! The singer high-fives you.", "good");
     }
     case "request": {
-      if (st.money < SONG_TIP) return say("A song request is a €20 tip. You offer a lint ball. The band declines.", "bad");
+      if (st.money < SONG_TIP) return say("A song request is a €20 tip. The band declines your lint ball.", "bad");
       st.money -= SONG_TIP;
       st.fun += 4;
-      return say("You slip the singer €20. She winks: \"This one's next!\" (It was next anyway. Rock'n'roll.)", "good");
+      return say('The singer winks: "This one\'s next!" (It was next anyway.)', "good");
     }
   }
 }
 
 const DJ_SHOUTS: { text: string; free?: boolean; fun?: number }[] = [
-  { text: 'DJ: "SHOTS FOR EVERYONE WEARING SKI BOOTS!" You are wearing ski boots. A shot appears in your hand.', free: true },
-  { text: 'Bartender rings the bell: "Next round of kossu is on the birthday boy!" Nobody knows the birthday boy. Kippis!', free: true },
-  { text: 'DJ: "Everybody who fell on the slopes today, put your hands UP!" The whole room raises a hand. You raise two.', fun: 3 },
-  { text: 'DJ: "Make some noise for the people from Helsinki!" Polite silence. "...and for everyone else!" CHAOS.', fun: 2 },
-  { text: 'DJ: "This one goes out to the reindeer! They work so hard!" Someone moos. That\'s not even the right animal.', fun: 2 },
-  { text: 'Bartender: "Happy hour! Everything is 30% cheaper and 100% louder!"', fun: 1 },
+  { text: 'DJ: "SHOTS FOR EVERYONE WEARING SKI BOOTS!" You are wearing ski boots.', free: true },
+  { text: 'Bartender: "Kossu is on the birthday boy!" Nobody knows the birthday boy.', free: true },
+  { text: 'DJ: "Hands UP if you fell on the slopes today!" You raise two.', fun: 3 },
+  { text: 'DJ: "Make some noise for the people from Helsinki!" Polite silence.', fun: 2 },
+  { text: 'DJ: "This one goes out to the reindeer!" Someone moos.', fun: 2 },
+  { text: 'Bartender: "Happy hour! 30% cheaper, 100% louder!"', fun: 1 },
 ];
 
 export function tickParty(s: SimState, w: SimWorld, dt: number): void {
@@ -222,7 +206,7 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
     st.fun += dt * 0.03 * sw * social;
     if (sw === 1 && P.sweetDay !== P.day) {
       P.sweetDay = P.day;
-      toast(s, "You've hit the après sweet spot: everything is hilarious and you can almost ski. Fun ×2 from here to about 75%.", "good");
+      toast(s, "The après sweet spot: fun ×2 until about 75%.", "good");
     }
   }
 
@@ -250,7 +234,7 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
   if (c) {
     if (p.mode !== "inside" || p.venueId !== c.venue) {
       P.contest = null;
-      contestToast(s, `You left the contest. ${c.opp} wins by forfeit and buys a celebratory shot with your €20.`, "bad");
+      contestToast(s, `You left the contest. ${c.opp} keeps your €20.`, "bad");
       return;
     }
     c.t -= dt;
@@ -267,20 +251,12 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
       P.contest = null;
       st.money += 40;
       st.fun += 15;
-      contestToast(
-        s,
-        `Round ${c.round}: ${c.opp} slowly slides off the stool, still holding the glass upright. YOU WIN €40! The bar chants your name (badly).`,
-        "good",
-      );
-      award(s, "contest", "Drank a Finn under the table. Officially an honorary local.", 10);
+      contestToast(s, `Round ${c.round}: ${c.opp} slides off the stool, still holding the glass upright. YOU WIN €40!`, "good");
+      award(s, "contest", "Drank a Finn under the table", 10);
     } else if (youOut) {
       P.contest = null;
       st.fun += 6;
-      contestToast(
-        s,
-        `Round ${c.round}: the bar starts rotating. You concede by face-planting gently onto the counter. ${c.opp} pockets the €40 and pats your head.`,
-        "bad",
-      );
+      contestToast(s, `Round ${c.round}: the bar starts rotating. ${c.opp} pockets the €40 and pats your head.`, "bad");
     } else {
       const looks = c.oppIntox / c.oppTol;
       const tell =
@@ -291,11 +267,7 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
             : looks < 0.9
               ? "is now speaking only in vowels"
               : "is holding the counter like a lifeboat";
-      contestToast(
-        s,
-        `Round ${c.round}: you and ${c.opp} slam another kossu. ${c.opp} ${tell}. You: ${st.intox < 45 ? "fine" : st.intox < 65 ? "fine-ish" : "seeing two of them"}.`,
-        "drunk",
-      );
+      contestToast(s, `Round ${c.round}: ${c.opp} ${tell}. You: ${st.intox < 45 ? "fine" : st.intox < 65 ? "fine-ish" : "seeing two of them"}.`, "drunk");
     }
   }
 }

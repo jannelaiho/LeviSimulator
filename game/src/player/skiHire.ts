@@ -58,16 +58,16 @@ const PHASES = ["prep", "drive", "wait", "hand", "leave"] as const;
 type Phase = (typeof PHASES)[number];
 
 const CLERK_LINES = [
-  "\"Boot size? Don't say 'big'. Everyone says 'big'.\"",
-  '"Skis, poles, pass. The holy trinity. Card or card?"',
-  "\"Rental's for the whole trip. Lose them, we'll give you another pair. We're used to it.\"",
-  '"You smell like glögi. That\'s fine. Everyone smells like glögi."',
+  "\"Boot size? Everyone says 'big'.\"",
+  '"Skis, poles, pass. Card or card?"',
+  '"Rental\'s for the whole trip. Lose them, get another pair."',
+  '"Everyone smells like glögi."',
 ];
 const COURIER_LINES = [
-  '"SkiBuddy! Skis, poles, the works. Sign with your mitten."',
+  '"SkiBuddy! Sign with your mitten."',
   '"Delivery! Try not to lose these ones, yeah?"',
-  '"Here you go. Five stars, or I tell everyone about your boots."',
-  '"Fresh from the hut. Still cold. Everything is still cold."',
+  '"Five stars, or I tell everyone about your boots."',
+  '"Fresh from the hut. Still cold."',
 ];
 
 const _v = new THREE.Vector3();
@@ -596,7 +596,7 @@ export class SkiHire {
   }
 
   canOrder(s: SimState, kind: SkiKind, pass: boolean): string | null {
-    if (this.courier) return "One courier at a time. They're all called Jari.";
+    if (this.courier) return "One courier at a time.";
     if (s.blackout) return "Not now.";
     const q = deliveryQuote(s, kind, pass, this.deliveryFee(s));
     if (q.nothing)
@@ -659,17 +659,14 @@ export class SkiHire {
     };
     this.riderLook = this.courierLook(1 + Math.floor(Math.random() * 1000));
     const q = deliveryQuote(s, kind, pass, fee);
-    this.o.toast(
-      `SkiBuddy: courier here in about ${Math.round(prep + 12)} s. €${q.total} on delivery.${m.direct ? "" : ` Meeting point: ${m.where}.`}`,
-      "good",
-    );
+    this.o.toast(`SkiBuddy: courier in about ${Math.round(prep + 12)} s, €${q.total} on delivery.${m.direct ? "" : ` Meeting point: ${m.where}.`}`, "good");
     return true;
   }
 
   cancel(): void {
     const c = this.courier;
     if (!c || c.phase === "hand" || c.phase === "leave") return;
-    this.o.toast("SkiBuddy order cancelled. The courier sighs into his helmet.", "info");
+    this.o.toast("SkiBuddy order cancelled.", "info");
     if (c.phase === "prep") this.courier = null;
     else this.toLeave(c);
   }
@@ -852,7 +849,7 @@ export class SkiHire {
       c.tx = m.x;
       c.tz = m.z;
       if (c.direct !== m.direct && c.phase !== "prep")
-        this.o.toast(m.direct ? "SkiBuddy: the courier is coming straight to you." : `SkiBuddy: the courier will wait ${m.where}.`, "info");
+        this.o.toast(m.direct ? "SkiBuddy: the courier is coming to you." : `SkiBuddy: the courier will wait ${m.where}.`, "info");
       c.direct = m.direct;
       c.where = m.where;
     }
@@ -913,7 +910,7 @@ export class SkiHire {
           c.phase = "drive";
           c.t = 0;
         } else if (c.t > 120) {
-          this.o.toast("SkiBuddy: the courier gave up waiting. No charge, but you've been rated 1 star.", "bad");
+          this.o.toast("SkiBuddy: the courier gave up. No charge, but you've been rated 1 star.", "bad");
           this.toLeave(c);
         }
         break;

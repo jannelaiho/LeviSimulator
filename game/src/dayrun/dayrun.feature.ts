@@ -274,12 +274,12 @@ class DayRun {
 
   private giveUp(): void {
     this.stop();
-    this.set("<b>Not counted</b><i>You left the course. You can start again.</i>");
+    this.set("<b>Not counted</b><i>You left the course.</i>");
     this.outT = OUT_S;
   }
 
   private notFirst(): void {
-    this.set("<b>Not counted</b><i>Your first run of the day is the one that counts.</i>");
+    this.set("<b>Not counted</b><i>Your first run of the day counts.</i>");
     this.outT = OUT_S;
     this.showResult(true);
   }

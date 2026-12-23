@@ -671,11 +671,12 @@ export async function drive(page, line, { top = 12, max = 240, cond = null } = {
   return follow(page, line, { top, push: top, max, cond, what: "drive" });
 }
 
-// a car that E could not take still offers itself, so the offer counts only beside the wanted one
+// a snow mound or another car in the next bay offers the same action
 const besideCar = () => {
   const { car } = window.__play;
-  const p = window.__levi.state.player;
-  return window.__leviAction().offered === "vehicle" && Math.hypot(p.x - car.x, p.z - car.z) < 4;
+  const { drive, state } = window.__levi;
+  const target = drive.targetAt(state);
+  return window.__leviAction().offered === "vehicle" && !!target && Math.hypot(target.x - car.x, target.z - car.z) < 0.5;
 };
 
 /**

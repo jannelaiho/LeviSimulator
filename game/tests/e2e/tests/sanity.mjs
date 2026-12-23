@@ -13,7 +13,7 @@
 // covers: tools/e2e-runner-lock.sh
 // covers: tools/ensure-game-deps.sh
 import { chromium } from "playwright";
-import { GPU_ARGS, SLOW, check, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, SLOW, check, finish, teleport, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
 await boot(page, { seed: true });
@@ -46,18 +46,9 @@ const start = await page.evaluate(() => {
   const pi = L.world.features.pistes.filter((p) => p.points.length > 20)[0];
   const pt = pi.points[3],
     nx = pi.points[6];
-  L.commands.push({ type: "teleport", x: pt[0], z: pt[1], yaw: Math.atan2(-(nx[0] - pt[0]), -(nx[1] - pt[1])) });
-  return { x: pt[0], z: pt[1] };
+  return { x: pt[0], z: pt[1], yaw: Math.atan2(-(nx[0] - pt[0]), -(nx[1] - pt[1])) };
 });
-await until(
-  page,
-  ({ x, z }) => {
-    const p = window.__levi.state.player;
-    return Math.hypot(p.x - x, p.z - z) < 3;
-  },
-  start,
-  5000,
-);
+await teleport(page, start, { within: 3 });
 await page.evaluate(() => window.__levi.commands.push({ type: "toggleSkis" }));
 check(!!(await until(page, () => window.__levi.state.player.mode === "ski", null, 5000)), "skis on at the top of the piste");
 const kmh = () => page.evaluate(() => window.__levi.state.player.speed * 3.6);

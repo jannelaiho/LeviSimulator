@@ -56,6 +56,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--hide <mesh>` | Repeatable. Leaves out every mesh under objects of that name, for the next `--shot` only. `*` stands for any letters (`"tuikku*"`), and `roads#2` is the second mesh under `roads`, for one without a name. Shadows go too. The line gets `hidden`, the number of meshes left out; a name that is not there stops the run and lists the names that are |
 | `--only <mesh>` | Repeatable. Draws nothing but those meshes, for the next `--shot` only; same names as `--hide`, which can take some out again |
 | `--crop x,y,w,h` | Draws that part of the picture (CSS pixels of the whole one) as large as fits, without the HUD, for the next `--shot` only. It is rendered again at that size, not enlarged. On `--gfx high` the soft corner shading of an off-centre crop is a little off |
+| `--film <every>[x<pictures>]` | With `--seed`: the next `--shot` becomes one sheet, `<name>.jpg`, of a picture every so many frames (60 a second; 12 pictures without a number), with the game's own camera and HUD. See "Moving pictures" |
 | `--no-hud` | Every picture shows only the 3D view: no HUD, map, prompts, menus or phone |
 | `--perf <seconds>` | Measures drawn frames at each stop. `limit` in the line says what held them back: normally the display's rate and the game's 60 fps, so on a fast computer 16.7 ms before and after hides what a change costs |
 | `--uncapped` | With `--perf`: turns off the display's rate and the game's own limits, so a frame takes as long as its work and `limit` is `none`. An open menu, map or phone still holds the game to 30 fps: `limit` then says so, and the times are not the frames' own. Use it for every cost comparison on a real graphics card |
@@ -299,7 +300,22 @@ A group that has all its pictures is not shot again, so a stopped run goes on wh
 
 ## Moving pictures
 
-A person on foot, on skis, on a board or on a lift: `movement.mjs` or `film.mjs` above. To picture other movement at speed in the game, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
+A person on foot, on skis, on a board or on a lift: `movement.mjs` or `film.mjs` above, with a camera of their own.
+
+**How the game's own camera moves** (a lift ride, a walk round a corner, a drive), as the player sees it: `look.mjs --film`. It settles first, runs the
+`--do` steps and films from the next frame on, so the last step is what sets the movement off:
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8901 /tmp/film --seed 1 --phone --style painted --at=-1339,-1611 \
+  --do "void (L.state.stats.hasLiftPass = true)" --do "void L.commands.push({ type: 'rideLift', liftId: 'lift23483657' })" --film 15x20 --shot board
+```
+
+The line gives the largest `step` (metres) and `turn` (degrees) the camera made in one frame, and `at` which second of the film, counted in every frame and not only in the
+pictured ones: a jump that lasts one frame shows there. Film that second again with a small number, such as `--film 2x20`, after `--do frames:<n>`. The camera follows the player
+as in play. Walking: `--do "void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))"` last. Fades of the HUD run on the browser's clock and may
+look unfinished. Not with `--freeze`, `--cam`, `--crop` or `--tree`. A film's name may not end in `-2` or another number: those are the further sheets of a long one.
+
+To picture other movement at speed in the game, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
 
 ```sh
 --do "L.setup.ski()" --do wait:2000 --do "void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))" --do frames:40 --shot moving

@@ -13,7 +13,7 @@ export function holdDraws() {
     });
   const photoDue = () => {
     const phone = window.__levi?.phone;
-    return !!phone && (phone.wantShot || phone.sceneCap !== null);
+    return !!phone && (phone.wantShot || typeof phone.sceneCap === "string");
   };
   window.__e2eDraw = 0;
   let drawn = null;

@@ -108,12 +108,18 @@ phone.wantShot = false;
 phone.sceneCap = "";
 console.log("DRAWN offered", drawnIn(1), window.__e2eDraw);
 phone.sceneCap = null;
-console.log("DRAWN after", drawnIn(3));`,
+console.log("DRAWN after", drawnIn(3));
+delete phone.sceneCap;
+console.log("DRAWN old build", drawnIn(3));`,
   [],
   { E2E_RENDER: "software" },
 );
 ok(
-  has(held, /^DRAWN before the game 0$/) && has(held, /^DRAWN idle 0$/) && has(held, /^DRAWN asked 2 0$/) && has(held, /^DRAWN after 0$/),
+  has(held, /^DRAWN before the game 0$/) &&
+    has(held, /^DRAWN idle 0$/) &&
+    has(held, /^DRAWN asked 2 0$/) &&
+    has(held, /^DRAWN after 0$/) &&
+    has(held, /^DRAWN old build 0$/),
   "held draws draw only the frames asked for",
 );
 ok(has(held, /^DRAWN camera 1 0$/) && has(held, /^DRAWN offered 1 0$/), "and the frame that a phone photo is read from");

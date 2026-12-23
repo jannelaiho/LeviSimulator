@@ -46,6 +46,9 @@ The real files are the best examples: `src/player/bear.feature.ts` (publishes a 
   `net.onWelcome` after another), and E / Q actions of equal priority, which tie in registration order. A
   feature that is switched off counts as done. A cycle or a name nobody provides stops the game at startup
   with the names involved, and `tests/features-unit.mjs` checks every feature file for it.
+- **Every feature file is started by `tests/featurestart-unit.mjs`** in both looks, on stand-ins: the title screen, on foot, inside,
+  driving, and with nothing happening. A new file is included by itself. It fails when a feature throws, or logs an error it caught;
+  it does not check that the feature does the right thing.
 - **Flags.** Import the flag from `src/flags.ts` and pass `FLAG && { … }`. With the flag a constant `false`
   the whole spec, and the modules only it imports, are left out of the production build. A `VITE_FLAGS`
   override build (see `src/flags.ts`) turns the feature on with no other change. Load a heavy feature lazily inside `mount()` with

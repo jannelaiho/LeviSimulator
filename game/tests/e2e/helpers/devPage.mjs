@@ -90,9 +90,11 @@ export async function saveSheet(browser, file, { width, css, head = "", rows }) 
     tall += height;
   }
   const { dir, name, ext } = path.parse(file);
+  const sheetAt = (i) => (i ? path.join(dir, `${name}-${i + 1}${ext}`) : file);
+  for (let i = sheets.length; existsSync(sheetAt(i)); i++) rmSync(sheetAt(i));
   for (const [i, shown] of sheets.entries()) {
     await page.$$eval("section", (all, keep) => all.forEach((one, k) => (one.hidden = k > 0 && !keep.includes(k))), shown);
-    const sheet = i ? path.join(dir, `${name}-${i + 1}${ext}`) : file;
+    const sheet = sheetAt(i);
     await page.screenshot({ path: sheet, fullPage: true });
     console.log(JSON.stringify({ sheet }));
   }

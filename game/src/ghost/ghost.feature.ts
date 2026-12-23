@@ -22,6 +22,7 @@ import {
   type Run,
 } from "./model";
 import { packRun, unpackRun, type GhostPutReply, type GhostRow, type GhostRun } from "./proto";
+import { PerPiste } from "./perPiste";
 import { RivalsView } from "./rivals";
 import { soupSim } from "../peasoup/sim";
 import { escapeHtml as esc } from "../ui/escapeHtml";
@@ -57,67 +58,63 @@ interface Rival {
   r: string;
 }
 
-const readJson = <T>(key: string): Record<string, T> => {
+const readMap = <T>(raw: string): Record<string, T> => {
   try {
-    const j = JSON.parse(localStorage.getItem(key) ?? "{}") as unknown;
+    const j = JSON.parse(raw) as unknown;
     return j && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, T>) : {};
   } catch {
     return {};
   }
 };
-const writeJson = (key: string, v: unknown): void => {
-  try {
-    localStorage.setItem(key, JSON.stringify(v));
-  } catch (e) {
-    console.warn("ghost: could not save", key, e);
-  }
-};
+
+const readRivals = (raw: string): Record<string, Rival> =>
+  Object.fromEntries(Object.entries(readMap<Rival>(raw)).filter(([, r]) => r && typeof r === "object"));
 
 type Scores = Handles["scores"];
 type Skier = { x: number; z: number; yaw: number; tuck: boolean; plough: boolean; steer: number; speed: number };
 
-const loadBook = (): Book => {
-  try {
-    return parseBook(localStorage.getItem(KEY));
-  } catch (e) {
-    console.warn("ghost: saved runs unreadable", e);
-    return {};
-  }
-};
-
 function createStore(scores: Scores) {
-  const book = loadBook();
-  const save = (): void => {
-    const ids = Object.keys(book);
-    // the oldest-saved course goes first, which is the first key of the object
-    for (let i = 0; ids.length - i > MAX_COURSES_KEPT; i++) delete book[ids[i]];
-    try {
-      localStorage.setItem(KEY, stringifyBook(book));
-    } catch (e) {
-      console.warn("ghost: could not save the run", e);
-    }
-  };
-
-  // another player's run chosen for a piste, and the best time already sent per character and piste
-  const rivals: Record<string, Rival> = readJson<Rival>(RIVAL_KEY);
-  const sent: Record<string, number> = readJson<number>(SENT_KEY);
   // which character recorded each saved best: the book is per device, so a second character must not upload the first one's run
-  const owner: Record<string, string> = readJson<string>(OWNER_KEY);
-  const rivalRuns = new Map<string, Run>();
+  const owner = new PerPiste<string>({ key: OWNER_KEY, read: readMap, text: JSON.stringify });
+  // held back until the run itself is stored: an owner without it would claim the older run still on disk
+  const unsaved = new Map<string, string>();
+  const ownerOf = (id: string): string | undefined => unsaved.get(id) ?? owner.get(id);
+  const book = new PerPiste<Run>({
+    key: KEY,
+    read: parseBook,
+    text: stringifyBook,
+    max: MAX_COURSES_KEPT,
+    // to the hundredth, as they are stored
+    beats: (mine, theirs) => Math.round(mine.time * 100) < Math.round(theirs.time * 100),
+    onBeaten: (id) => void unsaved.delete(id),
+    onOverwritten: (id) => {
+      const who = owner.get(id);
+      if (who !== undefined) unsaved.set(id, who);
+    },
+  });
+  // another player's run chosen for a piste, and the best time already sent per character and piste
+  const rivals = new PerPiste<Rival>({ key: RIVAL_KEY, read: readRivals, text: JSON.stringify, max: MAX_RIVALS });
+  const sent = new PerPiste<number>({ key: SENT_KEY, read: readMap, text: JSON.stringify, beats: (mine, theirs) => mine < theirs });
+  const refresh = (): void => {
+    book.refresh();
+    owner.refresh();
+    rivals.refresh();
+    sent.refresh();
+  };
+  const rivalRuns = new WeakMap<Rival, Run | null>();
   const rivalRun = (id: string): Run | null => {
-    const r = rivals[id];
+    const r = rivals.get(id);
     if (!r) return null;
-    let run = rivalRuns.get(id) ?? null;
-    if (!run) {
+    let run = rivalRuns.get(r);
+    if (run === undefined) {
       run = unpackRun(r.r, r.time);
-      if (run) rivalRuns.set(id, run);
-      else delete rivals[id];
+      rivalRuns.set(r, run);
     }
     return run;
   };
   // the ghost a start races: the chosen rival's run, else this device's best
-  const ghostFor = (id: string): Run | null => rivalRun(id) ?? book[id] ?? null;
-  const rivalOf = (id: string): Rival | null => (rivalRun(id) ? rivals[id] : null);
+  const ghostFor = (id: string): Run | null => rivalRun(id) ?? book.get(id) ?? null;
+  const rivalOf = (id: string): Rival | null => (rivalRun(id) ? (rivals.get(id) ?? null) : null);
   // the plate's third figure while racing another player: their name, escaped once per start
   const versusOf = (id: string): string => {
     const r = rivalOf(id);
@@ -126,24 +123,25 @@ function createStore(scores: Scores) {
   const syncing = new Set<string>();
   const sync = async (id: string): Promise<void> => {
     const ch = scores.link.char();
-    const mine = book[id];
+    refresh();
+    const mine = book.get(id);
     if (!scores.link.uploads || !ch || !mine || !scores.link.online() || syncing.has(id)) return;
     // a best from before owners were recorded goes to the first character that asks
-    if (owner[id] === undefined) {
-      owner[id] = ch.id;
-      writeJson(OWNER_KEY, owner);
+    if (ownerOf(id) === undefined) {
+      owner.set(id, ch.id);
+      owner.write();
     }
-    if (owner[id] !== ch.id) return;
+    if (ownerOf(id) !== ch.id) return;
     const k = `${ch.id}/${id}`;
-    if (sent[k] !== undefined && sent[k] <= mine.time) return;
+    if ((sent.get(k) ?? Infinity) <= mine.time) return;
     syncing.add(id);
     try {
       const r = await scores.link.call<GhostPutReply>("POST", "/ghost", { p: id, t: mine.time, r: packRun(mine), nick: scores.link.nick() }, { c: ch.id });
       // the server already holding a faster run, or refusing a malformed one, will not change by asking again, so both count as sent; a busy server does not
       if (r?.status === 400) console.warn("[ghost] the server did not take this run:", r.error);
       if (r && (r.status === 200 || r.status === 400)) {
-        sent[k] = mine.time;
-        writeJson(SENT_KEY, sent);
+        sent.set(k, mine.time);
+        sent.write();
       }
     } finally {
       syncing.delete(id);
@@ -151,34 +149,31 @@ function createStore(scores: Scores) {
   };
   const choose = async (id: string, row: GhostRow | null): Promise<boolean> => {
     if (!row) {
-      delete rivals[id];
-      rivalRuns.delete(id);
-      writeJson(RIVAL_KEY, rivals);
+      rivals.set(id, undefined);
+      rivals.write();
       return true;
     }
     const r = await scores.link.call<GhostRun>("GET", "/ghost/run", undefined, { p: id, id: row[3] });
     const run = r?.run ? unpackRun(r.run, r.time) : null;
     if (!r || !run) return false;
-    delete rivals[id];
-    rivals[id] = { id: row[3], nick: r.nick, time: r.time, r: r.run };
-    rivalRuns.set(id, run);
-    const ids = Object.keys(rivals);
-    for (let i = 0; ids.length - i > MAX_RIVALS; i++) delete rivals[ids[i]], rivalRuns.delete(ids[i]);
-    writeJson(RIVAL_KEY, rivals);
+    const rival: Rival = { id: row[3], nick: r.nick, time: r.time, r: r.run };
+    rivalRuns.set(rival, run);
+    rivals.set(id, rival);
+    rivals.write();
     return true;
   };
   const keepBest = (id: string, run: Run): void => {
-    delete book[id];
-    book[id] = run;
-    save();
+    book.set(id, run);
     const who = scores.link.char();
-    if (who) {
-      owner[id] = who.id;
-      writeJson(OWNER_KEY, owner);
+    if (who) unsaved.set(id, who.id);
+    if (book.write()) {
+      for (const [piste, char] of unsaved) owner.set(piste, char);
+      unsaved.clear();
+      owner.write();
     }
     void sync(id);
   };
-  return { book, ghostFor, rivalOf, versusOf, sync, choose, keepBest };
+  return { book, refresh, ghostFor, rivalOf, versusOf, sync, choose, keepBest };
 }
 type Store = ReturnType<typeof createStore>;
 
@@ -242,7 +237,8 @@ const stop = (k: Live): void => {
 
 const finish = (k: Live, c: Course, p: Skier): void => {
   const run = k.rec.finish(k.t, p.x, p.z, p.yaw, c.len, flagsOf(k.ctx.avatar.board, p), leanOf(p));
-  const best = k.store.book[c.id];
+  k.store.refresh();
+  const best = k.store.book.get(c.id);
   const assisted = soupSim.gained > k.soupGained;
   const faster = !assisted && run.d.length > 0 && (!best || run.time < best.time);
   if (faster) k.store.keepBest(c.id, run);
@@ -276,6 +272,7 @@ const follow = (k: Live, c: Course): void => {
 const begin = (k: Live, p: Skier): void => {
   const c = k.cands[0];
   k.locked = k.cands.length === 1;
+  k.store.refresh();
   follow(k, c);
   void k.store.sync(c.id);
   k.t = 0;
@@ -383,7 +380,7 @@ export default defineFeature("ghost", {
       uploads: scores.link.uploads,
       call: scores.link.call,
       charId: () => scores.link.char()?.id ?? null,
-      myBest: (id) => store.book[id],
+      myBest: (id) => store.book.get(id),
       chosen: (id) => {
         const r = store.rivalOf(id);
         return r ? { id: r.id, nick: r.nick, time: r.time } : null;
@@ -423,7 +420,7 @@ export default defineFeature("ghost", {
 
     const handle = {
       courses,
-      book: () => store.book,
+      book: () => store.book.entries(),
       active: () => (k.course ? { id: k.course.id, t: k.t } : null),
       rival: (id: string) => {
         const r = store.rivalOf(id);

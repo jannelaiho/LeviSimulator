@@ -32,7 +32,6 @@ function spotsIn(poly) {
   return [mid, ...[0.45, 0.9].flatMap((t) => poly.map((p, i) => [0, 1].map((k) => mid[k] + ((p[k] + poly[(i + 1) % poly.length][k]) / 2 - mid[k]) * t)))];
 }
 
-/** Every flat face of a built room, in room metres. */
 function facesOf(THREE, root) {
   const faces = [];
   const v = [0, 1, 2].map(() => new THREE.Vector3());

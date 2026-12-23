@@ -76,6 +76,8 @@ const SKY_FLASH = 0.65;
 const SIGN_W = 512;
 const SIGN_H = 256;
 const SIGN_TEXT_PX = 490;
+const GREET_MIN = 3;
+const GREET_REAL_MIN = 5;
 const SIGN_DIGIT_PX = 190;
 const SIGN_LINE_PX = 100;
 
@@ -769,15 +771,16 @@ export class SeasonWx {
     }
     this.sign.visible = step !== 0 && !indoors;
     if (nye && !paused) {
+      const midnight = toMid <= 0 && (real === null ? toMid > -GREET_MIN : real > -GREET_REAL_MIN);
       const key = real === null ? `ny:${k}` : "ny:real";
-      if (indoors && toMid <= 0 && toMid > -3 && !this.toldKey.has(key)) {
+      if (indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
         s.events.push({
           text: "🍾 The whole bar counts down: KYMMENEN… YHDEKSÄN… … HYVÄÄ UUTTA VUOTTA! Strangers hug you. Outside, the sky starts thumping.",
           kind: "good",
         });
         s.stats.fun += 15;
-      } else if (!indoors && toMid <= 0 && toMid > -3 && !this.toldKey.has(key)) {
+      } else if (!indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
         const d = Math.hypot(s.player.x - P.square[0], s.player.z - P.square[1]);
         s.events.push({

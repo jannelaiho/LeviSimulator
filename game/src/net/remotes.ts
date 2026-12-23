@@ -25,6 +25,7 @@ import {
   gaitTrack,
   type Gait,
   jumpPose,
+  onSnowGear,
   idlePose,
   locoPose,
   locoWeight,
@@ -1047,7 +1048,7 @@ export class RemotePlayer {
   }
 
   private poseHands(fr: UpdFrame): void {
-    const { s, mode, flags, dt, grounded, hasSkis, butt } = fr;
+    const { s, mode, flags, dt, world, grounded, hasSkis, butt } = fr;
     const tp = this.target;
     const tph = tp as HandPose;
     tph.held = 0;
@@ -1081,7 +1082,9 @@ export class RemotePlayer {
     const equipmentActive = this.equipmentT < 1;
     fr.equipmentActive = equipmentActive;
     if (equipmentActive && !fr.fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {
-      equipmentPose(tp, (flags & F.board) !== 0, this.equipmentOn, this.equipmentT);
+      const along = riseAhead(world.heightAt, s.x, s.z, s.yaw);
+      const across = riseAcross(world.heightAt, s.x, s.z, s.yaw);
+      equipmentPose(tp, (flags & F.board) !== 0, this.equipmentOn, this.equipmentT, along, across, !this.equipmentOn && this.pose.xc);
       this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
     }
   }
@@ -1194,9 +1197,14 @@ export class RemotePlayer {
       !seated &&
       derbyFromWire(s.vcol) < 0 &&
       y > world.heightAt(s.x, s.z) - 0.3;
-    const onSkis = mode === "ski" && !(flags & F.seated);
+    const comingOff = mode === "walk" && onSnowGear(this.pose);
+    const onSkis = (mode === "ski" && !(flags & F.seated)) || comingOff;
     cy -= this.sink.update(
-      onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? (onSkis ? skiSinkAt(bx, bz, s.yaw, !!xcFromWire(s.vcol)) : snowSinkAt(bx, bz)) : 0,
+      onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05
+        ? onSkis
+          ? skiSinkAt(bx, bz, s.yaw, comingOff ? this.pose.xc : !!xcFromWire(s.vcol))
+          : snowSinkAt(bx, bz)
+        : 0,
       dt,
     );
     let poseYaw = s.yaw;

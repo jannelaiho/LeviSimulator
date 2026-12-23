@@ -23,6 +23,7 @@ import {
   gaitReset,
   gaitTrack,
   jumpPose,
+  onSnowGear,
   idlePose,
   locoPose,
   locoWeight,
@@ -36,6 +37,7 @@ import {
 import type { FlightAt } from "../npc/body/steps";
 import { wadeAt } from "../fx/snowDepth";
 import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim";
+import { riseAcross, riseAhead } from "../npc/skiFeet";
 import { bareLook, playerLook } from "../npc/look";
 import { playerShirt, shirtLook } from "../npc/shirt";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -154,6 +156,11 @@ export class Avatar {
     return { skis: this.pose.skis, poles: this.pose.poles, board: this.pose.board, boardCarry: this.pose.boardCarry };
   }
 
+  /** True until the skis or the board have left the feet, a moment after walking has begun. */
+  get onSnowGear(): boolean {
+    return onSnowGear(this.pose);
+  }
+
   get renderedYaw(): number {
     return this.drawYaw;
   }
@@ -262,7 +269,10 @@ export class Avatar {
     if (h.tool && !ht.held && !this.armsUsed && !p.pee) holdTool(t, h.tool);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
-      equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);
+      const { x, z } = this.root.position;
+      const along = this.heightAt ? riseAhead(this.heightAt, x, z, p.yaw) : 0;
+      const across = this.heightAt ? riseAcross(this.heightAt, x, z, p.yaw) : 0;
+      equipmentPose(t, this.board, this.equipmentOn, this.equipmentT, along, across, !this.equipmentOn && this.pose.xc);
       this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
     }
 

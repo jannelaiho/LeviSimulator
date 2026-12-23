@@ -4,7 +4,7 @@ globalThis.localStorage ??= { getItem: () => null, setItem: () => {} };
 const out = await build({
   stdin: {
     contents: [
-      `export { boardPose, bootsOnly, equipmentPose, skiPose, swapFooting } from "./src/npc/anim.ts";`,
+      `export { boardPose, bootsOnly, equipmentBoardYaw, equipmentPose, locoPose, newGait, skiPose, skisOnShoulder, swapFooting } from "./src/npc/anim.ts";`,
       `export { newPose } from "./src/npc/rig.ts";`,
       `export { NUM_KEYS } from "./src/player/poseKeys.ts";`,
       `export * as THREE from "three";`,
@@ -73,10 +73,10 @@ for (const along of [-0.42, -0.2, 0, 0.2])
     }
 const YAW = 0.7;
 /** Feet, skis and hips of a pose that stands on a plane through the origin, as rig.ts draws them. */
-function stood(p, left) {
+function stood(p, left, yaw = YAW) {
   const body = M.newBodyFrame();
-  const upright = new THREE.Matrix4().makeRotationY(YAW);
-  M.placeRoot(body.root, 0, 0, 0, YAW, p, 1);
+  const upright = new THREE.Matrix4().makeRotationY(yaw);
+  M.placeRoot(body.root, 0, 0, 0, yaw, p, 1);
   M.placeBody(body, p, 0);
   const snow = new THREE.Matrix4();
   M.snowPlane(snow, upright, body.root, p);
@@ -162,6 +162,54 @@ for (const [what, change] of [
   check(busy.left < 0.01 && busy.right < 0.01, `hands that hold ${what} plant no pole`);
 }
 
+/** The pair coming off in the walking pose of the game: the furthest the feet, and what is on them, tilt away from the slope, in degrees. */
+function takeOff(kind, along, across) {
+  const states = new WeakMap(),
+    look = { seed: 0.4 },
+    gait = M.newGait(),
+    board = kind === "board";
+  const rise = (x, z) => surface({ x, z }, along, across);
+  const normal = new THREE.Vector3(-rise(1, 0), 1, -rise(0, 1)).normalize();
+  const cur = board ? boardPose(newPose(), 0, along, 0, 0, 0, 0, across) : skiPose(newPose(), 0, 0, 0, along, 0, 0, 0, across);
+  cur.xc = kind === "xc";
+  if (cur.xc) cur.stand = 0;
+  let worst = 0,
+    onFeet = 0;
+  for (let i = 0; i < 70; i++) {
+    const u = Math.min(1, i / 49);
+    const yaw = YAW + (board && u < 1 ? M.equipmentBoardYaw(false, u) : 0);
+    const to = M.locoPose(newPose(), gait, i / 60, 5, 0.3);
+    M.skisOnShoulder(to);
+    if (u < 1) M.equipmentPose(to, board, false, u, along, across, cur.xc);
+    for (const key of M.NUM_KEYS) cur[key] += (to[key] - cur[key]) * 0.3;
+    M.swapFooting(cur, to);
+    for (const key of ["skis", "poles", "board", "boardCarry", "xc"]) cur[key] = to[key];
+    const { pose: drawn, footRoll } = M.moved(states, cur, look, 100 + i / 60, { groundAt: rise, x: 0, y: 0, z: 0, yaw });
+    if (cur.skis === 1 || cur.board) onFeet++;
+    if (cur.skis === 1 && (cur.xc !== (kind === "xc") || (i > 15 && cur.stand < 0.95))) worst = 90;
+    if (cur.xc && cur.stand < 0.95) worst = Math.max(worst, THREE.MathUtils.radToDeg(Math.abs(drawn.footPitch - along)));
+    else {
+      const up = new THREE.Vector3();
+      if (drawn.stand > 0.95 && (cur.skis === 1 || cur.board)) up.setFromMatrixColumn(stood(drawn, true, yaw).foot, 1);
+      else up.set(0, 1, 0).applyEuler(new THREE.Euler(drawn.footPitch, yaw, footRoll, "YXZ"));
+      worst = Math.max(worst, THREE.MathUtils.radToDeg(up.angleTo(normal)));
+    }
+  }
+  return onFeet > 20 ? worst : 90;
+}
+const STEEP = (17 * Math.PI) / 180;
+for (const kind of ["skis", "xc", "board"]) {
+  const worst = Math.max(
+    ...[
+      [STEEP, 0],
+      [-STEEP, 0],
+      [0, STEEP],
+      [-0.2, -0.2],
+    ].map(([along, across]) => takeOff(kind, along, across)),
+  );
+  check(worst < 3, `feet and ${kind} keep to the slope while they come off (worst ${worst.toFixed(1)} degrees)`);
+}
+
 /** Boots on a slope while the pair goes on: the steepest they tilt, and the largest step in one frame. */
 function putOn(kind, slope) {
   const states = new WeakMap(),
@@ -174,7 +222,7 @@ function putOn(kind, slope) {
   for (let i = 0; i < 90; i++) {
     const to = kind === "board" ? boardPose(newPose(), 0, slope, 0, 0) : skiPose(newPose(), 0, 0, 0, slope, 0, 0);
     to.xc = kind === "xc";
-    M.equipmentPose(to, kind === "board", true, Math.min(1, Math.max(0, i - 20) / 50));
+    M.equipmentPose(to, kind === "board", true, Math.min(1, Math.max(0, i - 20) / 50), slope, 0, false);
     for (const key of M.NUM_KEYS) cur[key] += (to[key] - cur[key]) * (i ? 0.18 : 1);
     M.swapFooting(cur, to);
     cur.skis = to.skis;

@@ -8,7 +8,7 @@ GIT_TERMINAL_PROMPT=0
 export GIT_TERMINAL_PROMPT
 root=$(git rev-parse --show-toplevel) || exit 0
 for r in $(git -C "$root" remote); do
-  git -C "$root" fetch -q "$r" main >/dev/null 2>&1 || true
+  git -C "$root" -c gc.auto=0 fetch -q "$r" main >/dev/null 2>&1 || true
 done
 # Start from origin/main so the ref only ever moves forward, whatever order the remotes sort in.
 newest=

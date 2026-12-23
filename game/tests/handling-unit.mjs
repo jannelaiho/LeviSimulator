@@ -11,6 +11,7 @@ export { newPose } from "./src/npc/rig.ts";
 export { HIP_H, SHIN, THIGH } from "./src/npc/skeleton.ts";
 export { vehicleShape, N_CAR_VARIANTS } from "./src/drive/vehicleLook.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
+export { drivingFov } from "./src/drive/fov.ts";
 export { applyDamageLook } from "./src/drive/crash.ts";
 `);
 
@@ -102,6 +103,13 @@ const drop = (hip, knee) => g.THIGH * Math.cos(hip) + g.SHIN * Math.cos(hip - kn
   const roof = m.shape.eye[1];
   ok(lids.length === 2 && lids.every((l) => l.position.y < roof), "a buckled bonnet stays below the windscreen's top");
 }
+
+for (const chosen of [50, 65, 90]) {
+  ok(g.drivingFov(chosen, 0, false) === chosen, `a parked car keeps the chosen ${chosen} degree view`);
+  ok(g.drivingFov(chosen, 30, true) === chosen, `calm motion keeps ${chosen} degrees at speed`);
+}
+ok(g.drivingFov(65, 30, false) === 83 && g.drivingFov(65, 60, false) === 89, "speed widens the usual view as before");
+ok(g.drivingFov(90, 60, false) === 95, "a wide view stops at 95 degrees");
 
 if (bad) process.exit(1);
 console.log("ALL OK");

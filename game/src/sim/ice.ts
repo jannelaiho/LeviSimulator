@@ -495,7 +495,7 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
       z,
       1.5 + rand(s) * 0.5,
       false,
-      pick(s, ["CRACK! Lapland swallows you whole.", "SPLOOSH. A free avanto. Nobody is impressed.", "The water is so cold it feels hot. That's bad."]),
+      pick(s, ["CRACK! The ice swallows you whole.", "SPLOOSH. A free avanto. Nobody is impressed.", "The water is so cold it feels hot. That's bad."]),
     );
   }
 }

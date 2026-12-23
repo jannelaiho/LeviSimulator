@@ -440,7 +440,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     cat: "drink",
     intox: 10,
     fun: 3,
-    lines: ["A Lappish summer in a tiny glass.", "Your grandma's favourite. Now yours.", "Tastes like jam that learned to party."],
+    lines: ["A whole summer in a tiny glass.", "Your grandma's favourite. Now yours.", "Tastes like jam that learned to party."],
   },
   avec: {
     name: "Kahvi avec (coffee + a cognac)",

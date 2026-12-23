@@ -419,7 +419,7 @@ const DEFS: AchDef[] = [
     pts: [5],
     rw: [E],
   },
-  { id: "broke", group: "Village life", name: "Lapland Prices", desc: "Get down to your last euro.", m: "broke", n: [1], pts: [5], rw: [{ money: 30 }] },
+  { id: "broke", group: "Village life", name: "Down to the Coins", desc: "Get down to your last euro.", m: "broke", n: [1], pts: [5], rw: [{ money: 30 }] },
   { id: "skills", group: "Village life", name: "Renaissance Tourist", desc: "Reach level 3 in every skill.", m: "skill_min", n: [3], pts: [25], rw: [X] },
 
   {

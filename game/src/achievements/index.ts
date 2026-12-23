@@ -172,7 +172,7 @@ export class Achievements {
       this.granted(got, ch.id);
       if (got.length)
         this.o.hud.toast({ text: `★ ${got.length} achievement${got.length > 1 ? "s" : ""} on record. ${phoneRoute("Achievements")}.`, kind: "good" });
-      this.store.touch();
+      this.store.touch(ch.id);
       this.store.flush();
       return this.tick(dt);
     }
@@ -180,7 +180,7 @@ export class Achievements {
     const got = e.evaluate(false);
     if (e.unsaved) {
       e.unsaved = false;
-      this.store.touch();
+      this.store.touch(ch.id);
     }
     if (got.length) this.granted(got, ch.id);
     this.tick(dt);
@@ -206,7 +206,7 @@ export class Achievements {
       c.sent = c.pts;
       reportScore("achv.points", c.pts);
     }
-    this.store.touch();
+    this.store.touch(charId);
     this.store.flush();
     this.app.refresh();
   }
@@ -229,9 +229,10 @@ export class Achievements {
   }
 
   private claim(list: Owed[]): string {
+    const char = this.o.char();
     const e = this.engine();
     const st = this.o.getState();
-    if (!e) return "";
+    if (!char || !e) return "";
     const prog = progOf(st);
     const was = {
       money: st.stats.money,
@@ -265,7 +266,8 @@ export class Achievements {
       e.c.looks = was.looks;
       return "This browser has no room to save it, so your reward waits here.";
     }
-    this.store.flush(true);
+    this.store.touch(char.id);
+    this.store.flush();
     const name = (id: string) => REWARDS.find((r) => r.id === id)?.name ?? id;
     const parts = [rewardText(sum, name), ...looks.map(name)].filter(Boolean).join(" · ");
     if (parts) audio.play("cash", null, { bus: "ui", gain: 0.5 });

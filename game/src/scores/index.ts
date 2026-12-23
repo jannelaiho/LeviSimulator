@@ -108,7 +108,7 @@ export class Scores {
     const old: Pb | undefined = c.pb[def.id];
     if (!old || better(def, value, old.v)) {
       c.pb[def.id] = { v: value, d: detail, t: Date.now() };
-      this.store.touch();
+      this.store.touch(ch.id);
       this.log.push(`pb ${def.id} ${value}`);
       if (!def.quiet && (!old || Math.abs(value - old.v) >= Math.abs(old.v) * REAL)) {
         this.notes.set(def.id, { def, v: value, old: this.notes.get(def.id)?.old ?? old?.v });
@@ -117,7 +117,7 @@ export class Scores {
     }
     if (!this.uploads) return;
     if (!owe(c, def, value, detail, this.now())) return;
-    this.store.touch();
+    this.store.touch(ch.id);
     if (this.flushT <= 0) this.flushT = 2.5;
   }
 
@@ -147,7 +147,7 @@ export class Scores {
       this.lastChar = ch.id;
       if (this.flushT <= 0) this.flushT = 5;
     }
-    this.watch.update(state, dt, this.store.of(ch.id), () => this.store.touch());
+    this.watch.update(state, dt, this.store.of(ch.id), () => this.store.touch(ch.id));
     if ((this.saveT += dt) > 3) {
       this.saveT = 0;
       this.store.flush();
@@ -172,7 +172,7 @@ export class Scores {
     const c = this.store.of(ch.id);
     const done = () => {
       settle(c, items);
-      this.store.touch();
+      this.store.touch(ch.id);
     };
     if (!r || !Array.isArray(r.res)) {
       if (refusedForGood(r)) {
@@ -210,7 +210,7 @@ export class Scores {
       else if (!def.quiet) this.o.toast(`${def.title}, ${fmtScore(def, q.v)}: ${news}`, "good");
     }
     this.announce();
-    this.store.touch();
+    this.store.touch(ch.id);
     this.store.flush();
     if (Object.keys(c.owed).length) this.flushT = 2.5;
   }
@@ -261,8 +261,9 @@ export class Scores {
   }
 
   private news(s: SummaryReply): string[] {
-    const c = this.mine();
-    if (!c) return [];
+    const ch = this.o.char();
+    if (!ch) return [];
+    const c = this.store.of(ch.id);
     const wk = periodsAt(this.now()).w;
     const out: string[] = [];
     for (const def of BOARDS) {
@@ -287,7 +288,7 @@ export class Scores {
         else if (now) (seen.w = now), (seen.wk = wk);
       }
     }
-    this.store.touch();
+    this.store.touch(ch.id);
     return out.slice(0, 4);
   }
 
@@ -302,14 +303,14 @@ export class Scores {
     if (def.quiet) return;
     this.o.net.chat.line("sys", `Kunniataulu: ${nick} takes ${scope} on ${def.title} with ${fmtScore(def, value)}.`);
     if (nick === this.o.net.id.nick) return;
-    const c = this.mine();
-    const seen = c?.seen[def.id];
+    const ch = this.o.char();
+    const seen = ch && this.store.of(ch.id).seen[def.id];
     if (!seen) return;
     const mine = p === "a" ? seen.a === 1 : p === "w" ? seen.w === 1 && seen.wk === periodsAt(this.now()).w : false;
     if (!mine) return;
     if (p === "a") seen.a = 2;
     else seen.w = 2;
-    this.store.touch();
+    this.store.touch(ch.id);
     if (notify({ app: "scores", key: "scores.beat", text: `${nick} took your #1 on ${def.title}`, item: def.id })) return;
     this.o.toast(`${nick} just took your #1 on ${def.title}: ${fmtScore(def, value)}. Are you going to stand for that?`, "bad");
   }

@@ -1,4 +1,4 @@
-import { KeptJson, readKept } from "../profiles/keptJson";
+import { KeptChars, keptChars, readKept } from "../profiles/keptJson";
 import { SCORE_KEY_RE } from "./proto";
 
 const KEY = "levisim.scores.v1";
@@ -30,12 +30,18 @@ interface Data {
 
 const newKey = (): string => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => (b % 36).toString(36)).join("");
 
-export class ScoreStore extends KeptJson<Data> {
+const keyIn = (d: Partial<Data>): string | null => (typeof d.key === "string" && SCORE_KEY_RE.test(d.key) ? d.key : null);
+
+export class ScoreStore extends KeptChars<CharScores, Data> {
   constructor() {
     const d = readKept(KEY) as Partial<Data>;
-    const fresh = !(typeof d.key === "string" && SCORE_KEY_RE.test(d.key));
-    super(KEY, { v: 1, key: fresh ? newKey() : d.key!, chars: d.chars && typeof d.chars === "object" ? d.chars : {} });
-    if (fresh) this.flush(true); // the key must be the same next time
+    const key = keyIn(d);
+    super(KEY, { v: 1, key: key ?? newKey(), chars: keptChars(d) ?? {} });
+    if (!key) this.write(); // the key must be the same next time
+  }
+
+  protected override join(kept: Partial<Data>): void {
+    this.d.key = keyIn(kept) ?? this.d.key;
   }
 
   get key(): string {
@@ -52,7 +58,7 @@ export class ScoreStore extends KeptJson<Data> {
   }
 
   peekPb(char: string): Record<string, Pb> | undefined {
-    const pb = this.d.chars[char]?.pb;
+    const pb = this.latest(char)?.pb;
     return pb && Object.keys(pb).length ? pb : undefined;
   }
 
@@ -63,10 +69,6 @@ export class ScoreStore extends KeptJson<Data> {
         const o = e as Partial<Pb> | null;
         if (o && typeof o.v === "number" && Number.isFinite(o.v) && typeof o.d === "string" && typeof o.t === "number") pb[b] = { v: o.v, d: o.d, t: o.t };
       }
-    this.bringIn(() => (this.of(char).pb = pb));
-  }
-
-  keepOnly(ids: readonly string[]): void {
-    for (const id of Object.keys(this.d.chars)) if (!ids.includes(id)) delete this.d.chars[id], (this.dirty = true);
+    this.bringIn(char, () => (this.of(char).pb = pb));
   }
 }

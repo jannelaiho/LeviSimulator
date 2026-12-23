@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mats, plane, wpos, type Ctx } from "./buildKit";
 import { GeoBag, type Vec3 } from "./geo";
+import { loafRow, necktie } from "./hangings";
 import type { Prop } from "./layoutTypes";
 import type { Finish } from "./surfaces";
 import { dishBoard, sleepingFell, steerChart } from "./keepsakeArt";
@@ -11,7 +12,6 @@ const PLAIN: Finish = { surface: "none" };
 const STONE: Finish = { surface: "plaster" };
 const SACKING: Finish = { surface: "weave" };
 const CRAB = "#c4392a";
-const ring = new THREE.TorusGeometry(1, 0.36, 6, 12);
 const rim = new THREE.TorusGeometry(1, 0.07, 6, 36);
 
 const shellShape = new THREE.SphereGeometry(1, 14, 9);
@@ -30,12 +30,13 @@ const breadPole: Draw = (c, p) => {
     top = p.h ?? 3.2;
   b.rod([p.x - w / 2, y, p.z], [p.x + w / 2, y, p.z], 0.028, "#c9a878", 6);
   for (const s of [-1, 1]) b.box(p.x + s * (w / 2 - 0.25), y, p.z, 0.025, top - y, 0.025, "#6b5136");
-  b.as(PLAIN, () => {
-    for (let x = -w / 2 + 0.4, i = 0; x < w / 2 - 0.35; x += i % 7 === 6 ? 0.34 : 0.105, i++) {
-      const loaf = ["#7a4a26", "#8c5a30", "#6a3f22"][i % 3];
-      b.geo(ring, p.x + x, y - 0.11, p.z, loaf, "solid", Math.PI / 2 + ((i * 5) % 3) * 0.08, 0.135, 0.135, 0.1);
-    }
-  });
+  const [step, gap, perRow] = [0.105, 0.34, 7];
+  const room = w - 0.75;
+  const pitch = step * (perRow - 1) + gap;
+  for (let row = 0; row * pitch < room; row++) {
+    const count = Math.min(perRow, Math.ceil((room - row * pitch) / step));
+    loafRow(b, p.x - w / 2 + 0.4 + row * pitch, y - 0.11, p.z, step, count, row * perRow);
+  }
 };
 
 /** A long rag rug, woven in stripes. `n` moves the pattern on. */
@@ -79,19 +80,14 @@ const ties: Draw = (c, p) => {
     y = p.y ?? 3;
   const silks = ["#8c2f2f", "#2f4f74", "#d2a03a", "#e3dccb", "#3d6b50", "#5b3550", "#20242a", "#b8683f"];
   const n = Math.floor(w / 0.17);
-  b.as(PLAIN, () => {
-    for (let i = 0; i < n; i++) {
-      const x = p.x - w / 2 + (i + 0.5) * (w / n);
-      const silk = silks[(i * 5 + (i >> 3)) % silks.length],
-        stripe = silks[(i * 3 + 2) % silks.length];
-      const long = 0.36 + 0.06 * ((i * 7) % 4);
-      const lean = (((i * 11) % 5) - 2) * 0.03;
-      b.box(x, y - 0.07, p.z, 0.055, 0.07, 0.035, silk);
-      b.boxC(x, y - 0.07 - long / 2, p.z, 0.085, long, 0.014, silk, "solid", 0, 0, lean);
-      b.boxC(x + lean * long, y - 0.09 - long, p.z, 0.06, 0.06, 0.013, silk, "solid", 0, 0, Math.PI / 4);
-      if (i % 2) for (const k of [0.3, 0.55, 0.8]) b.boxC(x, y - 0.07 - long * k, p.z, 0.087, 0.03, 0.018, stripe, "solid", 0, 0, 0.5);
-    }
-  });
+  for (let i = 0; i < n; i++) {
+    const silk = silks[(i * 5 + (i >> 3)) % silks.length],
+      stripe = silks[(i * 3 + 2) % silks.length];
+    const long = 0.36 + 0.06 * ((i * 7) % 4);
+    const lean = (((i * 11) % 5) - 2) * 0.03;
+    const twist = (i % 2 ? 1 : -1) * (0.14 + 0.06 * (i % 3));
+    necktie(b, p.x - w / 2 + (i + 0.5) * (w / n), y, p.z, long, lean, twist, silk, i % 2 ? stripe : undefined);
+  }
 };
 
 /** The old return wheel of a drag lift, stood on its concrete block, and the T-bars still on the rope. */

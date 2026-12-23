@@ -53,6 +53,6 @@ bool band( int i, float a, out vec3 at ) {
   return true;
 }
 // where the band turns back it is seen edge-on, and dips, or the turn would stand in the sky as a straight upright edge
-float turning( float spread ) { return smoothstep( 4.0, 36.0, spread ); }
+float turning( float spread ) { return smoothstep( 2.5, 18.0, spread ); }
 vec3 arc( float a ) { return vec3( 0.185 - 0.05 * a * a + 0.012 * sin( a * 4.0 + uDrift * 0.03 ), a * 3.0 + 40.0, 3.0 ); }
 `;

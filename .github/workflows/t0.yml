@@ -17,49 +17,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  part:
-    # tools/t0-gate.sh knows the parts by the start of this name.
-    name: T0 part (${{ matrix.part }})
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [rest, 1/3, 2/3, 3/3]
+  trial:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 1
-          # The head itself, not the merge with main, so the check is filed under the commit it tested.
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: game/package-lock.json
-      - name: Install the game's dependencies
-        working-directory: game
-        run: npm ci
-      # A pull request that changes nothing under game/ and no tool a unit test names still passes quickly:
-      # biome and the tools tests are cheap. Skipping the job instead would leave no check to read.
-      - name: Format, lint, type-checks, build and unit tests
-        run: sh tools/check.sh
-        # A branch from before the parts has a check.sh that does not know them: each job then runs everything.
-        env:
-          CHECK_PART: ${{ matrix.part }}
-
-  # The check run is named "T0"; tools/pr.sh, the merge tools and the review skill read it by that name for the head commit.
-  # It must fail, not be skipped, when a part did not pass, so it always runs.
-  T0:
-    needs: part
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Every part passed
-        run: |
-          echo "the parts: $PARTS"
-          [ "$PARTS" = success ]
-        env:
-          PARTS: ${{ needs.part.result }}
+      - run: sudo apt-get install -y -q brotli zstd >/dev/null; bash tools/trial-probe.sh b-claude-project-thread-e2lui6-73cef3

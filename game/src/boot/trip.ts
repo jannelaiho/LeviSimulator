@@ -45,6 +45,7 @@ const waitForAnimals = async (g: Game): Promise<boolean> => {
 export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promise<void> => {
   const { run, hud, world, title, profiles, commands, rig, controls, net, renderer, scene, camera, spawn, avatar, npcs, gfx } = g;
   if (run.playing || run.introPlaying || !profiles.ensure()) return;
+  const chosen = profiles.store.active;
   const saved = profiles.activeSave();
   if (!saved || !deserialize(saved)) fresh = true;
   if (fresh && !MEET_START) {
@@ -58,9 +59,12 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
     hud.root.style.display = "";
     run.last = performance.now();
   }
-  if (!allBeastsHere()) {
-    if (!(await waitForAnimals(g))) return;
-    if (profiles.activeSave() !== saved) return title.show(); // another character came in meanwhile, by an import
+  if (!allBeastsHere() && !(await waitForAnimals(g))) return;
+  if (profiles.store.active !== chosen || profiles.activeSave() !== saved) {
+    // an import that was still loading came in meanwhile: this trip would be written over its save
+    g.cover.drop();
+    profiles.toTitle();
+    return title.show();
   }
   const loaded = !fresh && saved ? deserialize(saved) : null;
   const state = (run.state = loaded ?? newState(spawn.x, spawn.z));

@@ -6,10 +6,11 @@ globalThis.location = { href: "https://x.fi/", search: "" };
 const swap = {
   "npc/beast/data.ts": `export const allBeastsHere = () => globalThis.beasts.here; export const loadOtherBeasts = () => globalThis.beasts.load();`,
   "ui/screens.ts": `export class LoadingScreen { constructor(m) { globalThis.said.push(m); } hide() { globalThis.said.push("hide"); } error(m) { globalThis.said.push("error " + m); } }`,
-  "content/intro/index.ts": `export const playIntro = async () => globalThis.said.push("intro");`,
+  "content/intro/index.ts": `export const playIntro = async () => { globalThis.said.push("intro"); await globalThis.film?.(); };`,
   "interiors/meetroom.ts": `export const MEET_ID = "meet";`,
 };
 const out = await buildArt({
+  define: { "import.meta.env": "{}" },
   contents: `export { startTrip } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
   plugins: [
     {
@@ -44,15 +45,21 @@ const game = (saved) => {
     rig: { snap: () => {} },
     renderer: {},
     gfx: { warm: async () => {} },
-    profiles: { ensure: () => true, activeSave: () => (saved ? trip : null), begin: () => globalThis.said.push("begin") },
+    profiles: {
+      ensure: () => true,
+      store: { active: { id: "own" } },
+      activeSave: () => (saved ? trip : null),
+      begin: () => globalThis.said.push("begin"),
+      toTitle: () => globalThis.said.push("title"),
+    },
     host: { get: () => any(), maybe: () => null },
   };
 };
 
-const begin = (saved) => {
+const begin = (saved, here = false) => {
   let done, fail;
   globalThis.said = [];
-  globalThis.beasts = { here: false, load: () => new Promise((yes, no) => ((done = yes), (fail = no))) };
+  globalThis.beasts = { here, load: () => new Promise((yes, no) => ((done = yes), (fail = no))) };
   const g = game(saved);
   const over = startTrip(g, !saved);
   return { g, over, arrive: () => done(), lose: () => fail(new Error("no line")) };
@@ -85,5 +92,37 @@ const said = () => globalThis.said.join();
   t.arrive();
   await t.over;
   ok(!said().includes("begin") && !t.g.run.playing && t.g.title.shown, "a character imported meanwhile does not get this trip: back to the title screen");
+}
+
+const duringFilm = async (change) => {
+  let end;
+  globalThis.film = () => new Promise((r) => (end = r));
+  const t = begin(false, true);
+  await settled();
+  change?.(t.g.profiles);
+  end();
+  await t.over;
+  globalThis.film = undefined;
+  return t.g;
+};
+const backAtTitle = (g) => said() === "intro,title" && !g.run.playing && !g.run.introPlaying && g.title.shown;
+{
+  const g = await duringFilm();
+  ok(said() === "intro,begin" && g.run.playing, "a new trip begins after its film when the animals are here");
+}
+{
+  const g = await duringFilm((p) => {
+    p.store.active = { id: "imported" };
+    p.activeSave = () => serialize(newState(1, 2));
+  });
+  ok(backAtTitle(g), "a character imported during the film keeps its save: back to the title screen, with the start forgotten");
+}
+{
+  const g = await duringFilm((p) => (p.store.active = { id: "imported" }));
+  ok(backAtTitle(g), "nor does one imported without a save get the new trip");
+}
+{
+  const g = await duringFilm((p) => (p.activeSave = () => serialize(newState(1, 2))));
+  ok(backAtTitle(g), "a newer trip brought to the same character during the film is kept");
 }
 process.exit(failed ? 1 : 0);

@@ -145,6 +145,8 @@ rm -f "$CALLS.looks"
 SLOW=1 OUTCOME=refuse REFUSALS=2 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'ready label label label' ]
 [ "$(wc -l <"$CALLS.looks")" -ge 2 ]
+OUTCOME=refuse REFUSALS=1 REFUSAL='Not merged: merge-pr: GitHub refused the squash merge (HTTP 405) because main kept moving; nothing conflicts' ship 0 'MERGED pull request 7' --confirm
+[ "$(paste -sd' ' "$CALLS")" = 'ready label label' ]
 # An old run's refusal that arrives during the check is not the answer to the new label.
 MOVES='touch "$CALLS.old"' OLD_ANSWER=1 OUTCOME=silent ship 1 'no answer from the merge workflow within 0 s' --confirm --timeout 0
 rm -f "$CALLS.old"

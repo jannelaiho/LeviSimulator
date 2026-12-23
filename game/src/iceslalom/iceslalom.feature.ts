@@ -114,7 +114,7 @@ function installFrame(st: SlalomSt): void {
     if (!f.playing) return;
     const s = f.state;
     // the room's day, not the trip's, so two players on different trip days still see the same course
-    const t = s.time + (st.net.client.isOnline ? st.worldClock.dayShift * 1440 : 0);
+    const t = s.time + st.worldClock.dayShift * 1440;
     st.nowT = t;
     const cur = st.sl.win;
     if (!cur || t < cur.start || t >= cur.end) st.sl.win = st.sl.forced && t >= st.sl.forced.start && t < st.sl.forced.end ? st.sl.forced : windowAt(t);

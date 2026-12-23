@@ -241,7 +241,7 @@ const first = `?style=${ART_STYLES[0].id}`;
       rig: { snap: () => {} },
       renderer: {},
       gfx: { warm: async () => {} },
-      profiles: { ensure: () => true, activeSave: () => (saved ? serialize(trip) : null), begin: () => {} },
+      profiles: { ensure: () => true, store: { active: null }, activeSave: () => (saved ? serialize(trip) : null), begin: () => {} },
       host: { get: (k) => parts[k], maybe: (k) => parts[k] },
     };
 

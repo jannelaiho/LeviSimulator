@@ -41,6 +41,8 @@ main gets one commit per pull request: the pull request title plus " (#N)", with
 GitHub makes it, so a branch that is only behind main needs no rebase; one that conflicts with main is refused.
 --labelled-at SECONDS (Unix time at which the "ready to merge" label was added) refuses the merge when main has since changed one of
 the same files, documents aside: the branch was checked with an older main then.
+When GitHub refuses because main moved at that moment, the merge is asked for again, up to 3 times, unless what main gained changed
+one of the same files.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
 their branches are left for the fork owner to clean up.
 Exit codes: 0 merged, 3 refused (a requirement is unmet or the pull request moved), 2 any other error.
@@ -459,13 +461,11 @@ files_changed() {
   touched=$(git -C "$worktree" -c core.quotePath=false diff --name-only --no-renames "$1" "$2") || return 1
   printf '%s\n' "$touched" | grep -Ev '^$|\.md$|^\.claude/skills/|^docs/' || [ $? = 1 ]
 }
-if [ -n "$labelled_at" ]; then
-  github_retry 'fetch main' git -C "$worktree" fetch -q origin || exit 2
+# refuse_same_files COMMITS: refuse when one of these commits of main changed a file that the branch changes too.
+# ship-pr.sh, also an older copy on a branch, knows this refusal by its words and labels again.
+refuse_same_files() {
   own_files=$(files_changed "$head_base" "$head_sha") || fail "git could not list the files of the branch"
-  # ship-pr.sh looks at main a few seconds before it adds the label.
-  landed_since=$(git -C "$worktree" log --first-parent --since-as-filter="@$((labelled_at - 10))" --format=%H origin/main "^$head_sha") ||
-    fail "git could not list what main gained since the label"
-  for landed in $landed_since; do
+  for landed in $1; do
     landed_files=$(files_changed "$landed^" "$landed") || fail "git could not list the files of $landed"
     [ -n "$own_files" ] && [ -n "$landed_files" ] || continue
     same_status=0
@@ -474,6 +474,15 @@ if [ -n "$labelled_at" ]; then
     [ "$same_status" = 0 ] || fail "could not compare the files of the branch with those of $landed (exit $same_status, see above)"
     refuse "main changed the same files after the label was added: $(printf '%s\n' "$same_files" | paste -sd ' ' -) (commit $landed); run tools/ship-pr.sh, which checks the branch with the newest main and adds the label again"
   done
+}
+checked_main=$main_sha
+if [ -n "$labelled_at" ]; then
+  github_retry 'fetch main' git -C "$worktree" fetch -q origin || exit 2
+  checked_main=$(git -C "$worktree" rev-parse origin/main) || fail "git could not read main"
+  # ship-pr.sh looks at main a few seconds before it adds the label.
+  landed_since=$(git -C "$worktree" log --first-parent --since-as-filter="@$((labelled_at - 10))" --format=%H "$checked_main" "^$head_sha") ||
+    fail "git could not list what main gained since the label"
+  refuse_same_files "$landed_since"
 fi
 
 # One commit on main per pull request. GitHub builds it, so it cannot be a fast-forward: the sha makes it
@@ -497,7 +506,8 @@ merge_once() {
   gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$head_sha" \
     -f commit_title="$title" -f commit_message= >/dev/null
 }
-if ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); then
+base_moves=0
+while ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); do
   tries=1
   case "$put_error" in *'trying again in'*) tries=6 ;; esac
   put_error=$(printf '%s\n' "$put_error" | sed -n '$s/^merge-pr: //p')
@@ -508,14 +518,31 @@ if ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); then
     [ "$now_merged" = open ] && [ "$tries" -gt 0 ] || break
     sleep "${GH_RETRY_SECONDS:-5}"
   done
-  if [ "$now_merged" != merged ]; then
-    case "$put_error" in
-      *'HTTP 405'*|*'HTTP 409'*|*'HTTP 422'*)
-        refuse "GitHub refused the squash merge ($put_error); the branch may conflict with main or have moved, so rebase it, push and add the label again" ;;
-    esac
-    fail "the squash merge request failed: $put_error"
-  fi
-fi
+  [ "$now_merged" != merged ] || break
+  case "$put_error" in
+    *'Base branch was modified'*'HTTP 405'*)
+      # Another merge landed at the same moment. Nothing is wrong with this branch unless that one changed its files.
+      if [ "$now_merged" = open ] && [ "$base_moves" -lt 3 ]; then
+        base_moves=$((base_moves + 1))
+        printf 'merge-pr: main moved during the merge; checking what it gained and trying again\n' >&2
+        sleep "${GH_RETRY_SECONDS:-5}"
+        github_retry 'fetch main' git -C "$worktree" fetch -q origin || exit 2
+        newest_main=$(git -C "$worktree" rev-parse origin/main) || fail "git could not read main"
+        landed_since=$(git -C "$worktree" log --first-parent --format=%H "$newest_main" "^$checked_main" "^$head_sha") ||
+          fail "git could not list what main gained during the merge"
+        refuse_same_files "$landed_since"
+        checked_main=$newest_main
+        continue
+      fi
+      [ "$now_merged" != open ] ||
+        refuse "GitHub refused the squash merge ($put_error) because main kept moving; nothing conflicts, so run tools/ship-pr.sh again, or add the label again" ;;
+  esac
+  case "$put_error" in
+    *'HTTP 405'*|*'HTTP 409'*|*'HTTP 422'*)
+      refuse "GitHub refused the squash merge ($put_error); the branch may conflict with main or have moved, so rebase it, push and add the label again" ;;
+  esac
+  fail "the squash merge request failed: $put_error"
+done
 attempt=0
 while :; do
   merged_state=$(github_retry 'read the pull request state after the merge' gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end') || exit 2

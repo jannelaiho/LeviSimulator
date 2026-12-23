@@ -308,7 +308,7 @@ const techno: Builder = (inp, r, seed) => {
     l.prop("vipBooth", x, z, { y: gh, yaw: FACE.east, c: i ? "#1a1a1a" : "#2a0a14" });
     for (let k = 0; k < 3; k++) {
       const sz = z - 0.8 + k * 0.8;
-      l.seat(W / 2 - 0.75, sz, FACE.east, gh + 0.45, "sofa");
+      l.seats[l.seat(W / 2 - 0.75, sz, FACE.east, gh + 0.45, "sofa")].legroom = 0.73;
       l.spot(W / 2 - 0.75, sz, FACE.east, "sit", 0.12 + r.next() * 0.6, "VIP", { seat: l.seats.length - 1, outfit: "glam", y: gh });
     }
     l.solid(W / 2 - 0.65, z, 0.9, 2.6);

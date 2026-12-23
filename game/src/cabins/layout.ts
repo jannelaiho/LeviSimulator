@@ -36,8 +36,8 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
 
   l.prop("sofa", 0.5, -D / 2 + 0.5, { yaw: PI, w: 2.2, c: "#5a4a3a" });
   l.solid(0.5, -D / 2 + 0.5, 2.2, 0.8);
-  for (let i = 0; i < 3; i++) l.seat(-0.25 + i * 0.75, -D / 2 + 0.75, PI, 0.45, "sofa");
-  l.prop("coffeeTable", 0.5, -1.6, { w: 1.1, d: 0.6 });
+  for (let i = 0; i < 3; i++) l.seats[l.seat(-0.25 + i * 0.75, -D / 2 + 0.75, PI, 0.45, "sofa")].legroom = 0.6;
+  l.prop("coffeeTable", 0.5, -1.42, { w: 1.1, d: 0.46 });
   l.solid(0.5, -1.6, 1.1, 0.6);
 
   l.prop("fireplace", W / 2 - 0.45, 0.6, { yaw: FACE.east });

@@ -186,6 +186,9 @@ interface Conn {
   strikes: number;
   strikeT: number;
   dirty: boolean;
+  passedT?: number;
+  stateGap?: number;
+  gatherTill?: number;
   voice?: VoiceConn;
   born: number;
 }
@@ -193,6 +196,15 @@ interface Conn {
 const STATE_RATE = 15;
 /** a mobile connection that stalls sends everything it held back at once: room for a stall the client itself still waits out */
 const STATE_BURST = 150;
+/** movers times listeners up to which each position is passed on at once: a pending timer is billed as awake time, a sent message is free */
+const AT_ONCE_MAX = 25;
+const MOVER_MS = 1000;
+/** positions that arrive closer together were held up on the way: only the last of them is passed on */
+const HELD_UP_MS = 50;
+/** a longer silence from somebody who was sending steadily is a stall, whose first position is out of date */
+const STALL_MS = 200;
+/** what was held up arrives together: well under HELD_UP_MS, so that the position after it goes at once again */
+const GATHER_MS = 30;
 const STRIKES_FORGIVEN_PER_S = 1;
 const CAM_MIN_MS = 250;
 const VIEWERS_MS = 1000;
@@ -439,12 +451,21 @@ export class Room extends DurableObject<Env> {
     const s0 = c.a.s;
     if (s0 && Math.hypot(s[0] - s0[0], s[2] - s0[2]) >= MOVE_MIN_CM) (c.moveX = s[0] - s0[0]), (c.moveZ = s[2] - s0[2]);
     c.a.s = s;
+    const gap = now - c.a.rx;
     c.a.rx = now;
     if (!s[11]) c.a.out = [s[0], s[2]];
     if (!(s[7] & EMOTE_EXT_BIT) && (s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE) c.peeOn = true;
     else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
     c.dirty = true;
-    this.scheduleFlush();
+    const atOnce = this.movers(now) * this.conns.size <= AT_ONCE_MAX;
+    if (atOnce && gap > STALL_MS && (c.stateGap ?? gap) <= STALL_MS) c.gatherTill = now + GATHER_MS;
+    c.stateGap = gap;
+    if (!atOnce) this.scheduleFlush();
+    else {
+      const wait = Math.max((c.gatherTill ?? 0) - now, (c.passedT ?? 0) + HELD_UP_MS - now);
+      if (wait > 0) this.scheduleFlush(wait);
+      else this.flush();
+    }
     return;
   }
 
@@ -1228,26 +1249,39 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  private scheduleFlush(): void {
+  private movers(now: number): number {
+    let n = 0;
+    for (const c of this.conns.values()) if (c.a.s && now - c.a.rx < MOVER_MS) n++;
+    return n;
+  }
+
+  private scheduleFlush(wait = Math.max(0, this.lastFlush + BATCH_MS - Date.now())): void {
     if (this.flushTimer) return;
-    const wait = Math.max(0, this.lastFlush + BATCH_MS - Date.now());
     this.flushTimer = setTimeout(() => this.flush(), wait);
   }
 
   private flush(): void {
+    if (this.flushTimer) clearTimeout(this.flushTimer);
     this.flushTimer = null;
     const now = Date.now();
     this.lastFlush = now;
     const list: unknown[] = [];
+    let gathering = 0;
     for (const [ws, c] of this.conns) {
       if (!c.dirty || !c.a.s) continue;
+      if ((c.gatherTill ?? 0) > now) {
+        gathering = Math.max(gathering, c.gatherTill! - now);
+        continue;
+      }
       c.dirty = false;
+      c.passedT = now;
       list.push([c.a.id, Math.max(0, now - c.a.rx), ...c.a.s]);
       try {
         ws.serializeAttachment(c.a);
       } catch {}
     }
     if (list.length) this.broadcast(["S", now, list]);
+    if (gathering) this.scheduleFlush(gathering);
   }
 
   private saveParked(): void {

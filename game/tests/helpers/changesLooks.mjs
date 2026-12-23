@@ -3,11 +3,12 @@ import { execFileSync } from "node:child_process";
 const DRAWN = /^game\/src\/(art|render)\//;
 const UNDRAWN = /^game\/src\/(audio|debug|net|phone|sim|ui)\//;
 const PAINTS =
-  /\bart[A-Z]\w*\(|THREE\.\w*(Material|Geometry|Light|Color)\b|["'`]#[0-9a-f]{6}\b|\b0x[0-9a-f]{6}\b|\bvec[234] |\bgl_[A-Z]|ShaderChunk|\.(emissive|opacity|castShadow|vertexColors)\b/i;
+  /\bart[A-Z]\w*\(|THREE\.\w*(Material|Geometry|Light|Color)\b|["'`]#(?:[0-9a-f]{3}|[0-9a-f]{6})\b|\b0x[0-9a-f]{6}\b|\bvec[234] |\bgl_[A-Z]|ShaderChunk|\b(emissive\w*|opacity|roughness|metalness|castShadow|vertexColors|flatShading|intensity)\b\s*[:=]|\.color\.\w+\(/i;
 const NO_CODE = /^\s*(import\b|\/\/|\*|\/\*|$)/;
 
 /** Whether a changed line of `file` can change how the world, its people or its things are drawn. */
 export function changesLook(file, line) {
+  if (file === "game/package-lock.json") return line.includes("/three/-/three-");
   if (!/^(game\/src|places)\/.*\.(ts|glsl)$/.test(file) || UNDRAWN.test(file) || NO_CODE.test(line)) return false;
   return DRAWN.test(file) || PAINTS.test(line);
 }
@@ -30,7 +31,21 @@ if (import.meta.main) {
   const base = git("merge-base", since, "HEAD").trim();
   console.log(
     fileThatChangesLooks(
-      git("diff", "-U0", "--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", base, "HEAD", "--", "game/src", "places"),
+      git(
+        "diff",
+        "-U0",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-color",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        base,
+        "HEAD",
+        "--",
+        "game/src",
+        "places",
+        "game/package-lock.json",
+      ),
     ) ?? "",
   );
 }

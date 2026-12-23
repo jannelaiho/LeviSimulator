@@ -136,10 +136,11 @@ export default defineFeature("setups", {
         const { extras } = ctx.npcs;
         if (drawRow) extras.splice(extras.indexOf(drawRow), 1);
         drawRow = (c) => {
-          people.forEach((p, i) => {
+          for (let i = 0; i < people.length; i++) {
+            const p = people[i];
             idlePose(p.pose, 2 + i, 0, i);
             c.batch.add(p.x, p.y, p.z, mid.yaw + Math.PI, p.pose, p.look, 0);
-          });
+          }
         };
         extras.push(drawRow);
         return true;

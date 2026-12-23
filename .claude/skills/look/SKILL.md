@@ -58,9 +58,17 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--no-hud` | Every picture shows only the 3D view: no HUD, map, prompts, menus or phone |
 | `--perf <seconds>` | Measures drawn frames at each stop. `limit` in the line says what held them back: normally the display's rate and the game's 60 fps, so on a fast computer 16.7 ms before and after hides what a change costs |
 | `--uncapped` | With `--perf`: turns off the display's rate and the game's own limits, so a frame takes as long as its work and `limit` is `none`. An open menu, map or phone still holds the game to 30 fps: `limit` then says so, and the times are not the frames' own. Use it for every cost comparison on a real graphics card |
-| `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,usPerDraw,steady,top}`. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
+| `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,usPerDraw,steady,top,costs}`. `costs` shares the whole time among the features, the drawing and the rest (see below). `--heap` adds what each allocates. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
+| `--draws` | Draw calls a frame by the names above each mesh (`draws.groups`, at most `--top`), `picture` and `shadow` apart, averaged over four directions; `most` is the worst direction. Quick on software WebGL |
+| `--live` | Leaves today's season and the game's own weather on, as players have them. Without it a run has neither, so the Christmas market costs nothing (`--date` alone brings back the season) |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30, or 120 with `--seed`) |
 | `--seed <n>` | Same characters, positions, clock and draw counts on every run with the same options: use it for every before and after pair (see below) |
+
+**What one feature costs:** `tools/profile-frame.sh --at square --venue v39 --profile 10 --heap --draws --live --gfx high --size 640x360 --seed 1`
+(just over a minute; `--ski` on its own run). In `profile.costs`, `features` lists each feature's hooks (`ctx.onFrame`, `ctx.onTick`), dearest first,
+and `topOthers` what the frame loop calls outside them, such as the villagers; with `drawing` they add up to `all`. Work a feature does
+in a timer, an event or a callback of another system is in `topOthers`, not under its name. Milliseconds move by a fifth between runs: compare
+shares, or take the middle of three.
 
 To find which mesh causes a glitch, take one picture per suspect in one run:
 `--crop 600,300,80,45 --shot all --crop 600,300,80,45 --hide roads --shot no-roads --crop 600,300,80,45 --only roads --shot roads`.

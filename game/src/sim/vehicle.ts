@@ -238,6 +238,9 @@ export function newestLast(d: DriveState, v: VehicleState): void {
   d.vehicles.push(d.vehicles.splice(d.vehicles.indexOf(v), 1)[0]);
 }
 
+/** A parked car somebody brushed off, dug out or bumped into is still not theirs until they have sat in it. */
+export const notYetStolen = (v: VehicleState): boolean => !v.entered && v.propId >= 0 && v.kind !== "kicksled";
+
 function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "enterNpc" | "enterOwn" }>, w: SimWorld): void {
   if (wantedOf(s).bust) return;
   const d = driveOf(s);
@@ -302,7 +305,7 @@ function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "
       "bad",
     );
   if (v.buried) return toast(s, "It's still a snow sculpture. Hold E next to it to dig it out first.", "bad");
-  if (!v.entered && c.a === "enterOwn" && v.propId >= 0 && v.kind !== "kicksled") {
+  if (c.a === "enterOwn" && notYetStolen(v)) {
     addHeat(s, 8, "car theft");
     toast(s, "Unlocked, keys in the ignition. You are now a car thief.");
   }

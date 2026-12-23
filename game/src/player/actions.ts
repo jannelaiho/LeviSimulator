@@ -88,11 +88,11 @@ let lastSwing: object | null = null;
 let usedX = 0;
 let usedZ = 0;
 const seconds = (): number => performance.now() / 1000;
-/** Changing cars, trying a theft again and "Skis off (then E again for the car)" must not make the next theft wait. */
+/** Changing cars, trying a theft again, digging out the car first and "Skis off (then E again for the car)" must not make the next theft wait. */
 function startPause(a: ContextAction, kind: ActionKind | null | undefined, s: SimState): void {
   if ((a.key ?? "E") !== "E" || a.afterPause) return;
   pausing = true;
-  theftFree = s.player.mode === "drive" || kind === "theft" || kind === "skisOff";
+  theftFree = s.player.mode === "drive" || kind === "theft" || kind === "skisOff" || kind === "unearth";
   lastTouchE = seconds();
   usedX = s.player.x;
   usedZ = s.player.z;
@@ -106,6 +106,10 @@ function inPause(s: SimState): boolean {
 }
 /** Touch asks for a held button instead, and with the police after the player a getaway car cannot wait. */
 const theftWaits = (s: SimState): boolean => !TOUCH && !theftFree && wantedStars(s) === 0;
+/** Working on somebody else's car without the E button: getting in afterwards is on purpose. */
+export function theftIsMeant(): void {
+  theftFree = true;
+}
 
 let pass = 0;
 export const actionPass = (): number => pass;
@@ -115,19 +119,30 @@ export function available(key: ActionKey, s: SimState): Avail[] {
   const out: Avail[] = [];
   if (s.blackout) return out;
   const paused = key === "E" && inPause(s);
+  let waiting: Avail | null = null;
   for (const a of actions) {
     if (!fits(a, key, s) || (paused && a.afterPause)) continue;
     try {
       const label = a.label(s);
       if (label === null) continue;
       const kind = a.kind?.(s) ?? null;
-      if (paused && kind === "theft" && theftWaits(s)) continue;
+      if (paused && kind === "theft" && theftWaits(s)) {
+        if (a.hold && a.holdLabel?.(s)) waiting = { a, label: "", kind, waits: true };
+        continue;
+      }
       out.push({ a, label, kind, standing: isStanding(a, s) });
     } catch (e) {
       console.warn(`action ${a.id}:`, e);
       continue;
     }
     if (a.blocks) break;
+  }
+  if (waiting) {
+    const { priority } = waiting.a;
+    const quiet = out.filter((e) => !e.label && e.a.priority < priority);
+    const rest = out.filter((e) => !quiet.includes(e));
+    out.length = 0;
+    out.push(...rest, waiting, ...quiet);
   }
   if (key === "E" && actions.some((a) => a.mutesPeople?.(s))) for (let i = out.length - 1; i >= 0; i--) if (isPerson(out[i].a.id)) out.splice(i, 1);
   // a hold-only action with no label never outranks a labelled real target: a tap does what the prompt shows
@@ -290,7 +305,8 @@ export function aimAt(x: number, z: number, yaw: number, tx: number, tz: number)
 }
 
 /** What an action is, taken when its label is, so the two never disagree. */
-type Avail = { a: ContextAction; label: string; kind?: ActionKind | null; standing?: boolean };
+/** `waits`: only its hold (brushing the snow off) is on offer, a tap does nothing. */
+type Avail = { a: ContextAction; label: string; kind?: ActionKind | null; standing?: boolean; waits?: boolean };
 let committed: { e: Avail; seen: number; room: string } | null = null;
 let challenger: { a: ContextAction; since: number } | null = null;
 let lastPick: { e: Avail; stale: boolean; hidden?: boolean } | null = null;
@@ -687,8 +703,9 @@ export class ActionKeys {
     this.held = null;
   }
 
-  private runFrom(list: { a: ContextAction }[], s: SimState): boolean {
-    for (const { a } of list) {
+  private runFrom(list: Avail[], s: SimState): boolean {
+    for (const { a, waits } of list) {
+      if (waits) continue;
       const kind = a.kind?.(s);
       if (a.run(s, this.commands) !== false) {
         ran = a.id;

@@ -144,10 +144,13 @@ ok(bent.length > 60 && bent.every((p) => far(p, [12, 0]) > 3), "the way bends ro
 
 const elfLoopPath = new M.Path(elfLoop);
 let [slow, backwards, turnedAway] = [0, 0, 0];
+let closest = Infinity;
 for (let t = 0; t < 200; t += 0.5)
   for (let i = 0; i < 4; i++) {
     const a = M.elfStep(elfLoopPath, 1.8e9 + t, i, places.square, {});
     const b = M.elfStep(elfLoopPath, 1.8e9 + t + 0.5, i, places.square, {});
+    for (let j = 0; j < i; j++)
+      closest = Math.min(closest, far([a.x, a.z], Object.values(M.elfStep(elfLoopPath, 1.8e9 + t, j, places.square, {})).slice(0, 2)));
     const [fx, fz] = [-Math.sin(a.yaw), -Math.cos(a.yaw)];
     if (a.walking && b.walking) {
       const pace = far([a.x, a.z], [b.x, b.z]) / 0.5;
@@ -156,6 +159,7 @@ for (let t = 0; t < 200; t += 0.5)
     } else if (!a.walking && fx * (places.square[0] - a.x) + fz * (places.square[1] - a.z) <= 0) turnedAway++;
   }
 ok(!slow && !backwards && !turnedAway, `the elves walk forwards at their pace and wave to the square (${slow}, ${backwards}, ${turnedAway})`);
+ok(closest > 5, `no elf walks through another (${closest.toFixed(1)} m)`);
 
 const putUp = (withStalls, withTrees) => {
   const solids = M.marketSolids(stand, withStalls ? stalls : [], withTrees ? trees : [], (x, z) => world.heightAt(x, z));

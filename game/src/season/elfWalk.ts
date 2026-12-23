@@ -6,6 +6,7 @@ export const ELF_MPS = 1.1;
 const WALK_S = 20;
 const WAVE_S = 8;
 const APART_S = 7;
+const APART_M = (APART_S / (WALK_S + WAVE_S)) * WALK_S * ELF_MPS;
 const LOOK_M = 1.2;
 
 export interface ElfStep {
@@ -22,7 +23,7 @@ const ahead = [0, 0, 0, 0];
 export function elfStep(loop: Path, seconds: number, i: number, middle: Pt, out: ElfStep): ElfStep {
   const turns = (seconds + i * APART_S) / (WALK_S + WAVE_S);
   const walked = Math.min(1, (turns % 1) * (1 + WAVE_S / WALK_S));
-  const along = (Math.floor(turns) + walked) * WALK_S * ELF_MPS + (i / ELVES) * loop.total;
+  const along = (Math.floor(turns) + walked) * WALK_S * ELF_MPS + i * (loop.total / ELVES - APART_M);
   loop.at(along % loop.total, here);
   loop.at((along + LOOK_M) % loop.total, ahead);
   out.x = here[0];

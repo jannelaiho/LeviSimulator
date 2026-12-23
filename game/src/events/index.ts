@@ -573,7 +573,7 @@ export class EventSystem {
   ): void {
     const gy = this.o.world.heightAt(t.x, t.z);
     eventMarkers.push(
-      news ? this.news.at(`${key}:${t.label}`, kind, t.icon, t.label, t.x, t.z, t.end) : { x: t.x, z: t.z, icon: t.icon, label: t.label, active: true, kind },
+      news ? this.news.at(t.label, kind, t.icon, t.label, t.x, t.z, t.end) : { x: t.x, z: t.z, icon: t.icon, label: t.label, active: true, kind },
     );
     this.beacons.add(t.x, gy, t.z, t.icon, kind, this.camPos, true);
     const arrow: ArrowTarget = { key, x: t.x, y: gy, z: t.z, label, kind };

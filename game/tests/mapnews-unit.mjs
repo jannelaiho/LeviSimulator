@@ -77,6 +77,18 @@ doneEncounters.add("w1");
 ok(frame(842).length === 0 && notifier.unread("maps") === 0, "both go when it is solved");
 doneEncounters.delete("w1");
 
+eventMarkers.length = 0;
+const box = { x: 5, z: 6, label: "Power cut: fuse box", icon: "🔌", end: 1170 };
+events.pinTarget(box, "errand", "ping", true, undefined, true);
+ok(eventMarkers[0].news && eventMarkers[0].label === "Power cut: fuse box · until 19:30", "an errand's mark is named with its end too");
+ok(events.targets[0].label === "🔌 Power cut: fuse box", "and the arrow keeps the short name");
+
+const banner = { app: "maps", key: "late", text: "t", alert: { title: "Late", still: () => false, over: () => false } };
+notifier.push(banner);
+notifier.update(1, null, true);
+ok(notifier.unread("maps") === 1 && !notifier.queue.has("late"), "news in its last minutes stays on the phone, but no banner comes up for it any more");
+notifier.clear();
+
 const open = (unread, legendRight = 0) => {
   const map = Object.assign(Object.create(BigMap.prototype), {
     view: { cx: 0, cz: 0, mpp: 0.9, w: 740, h: 540 },

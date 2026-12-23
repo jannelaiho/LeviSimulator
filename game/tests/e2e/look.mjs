@@ -2,6 +2,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { frameLimit, liftGameLimits, NO_DISPLAY_LIMIT } from "./helpers/frameLimits.mjs";
+import { findLoneTree, holdCamera, readTree, TREE_KINDS } from "./helpers/loneTree.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
 import { enterSeeded, readSeed, SEED_STEP_MS, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
@@ -82,6 +84,7 @@ const pos = [];
 const opt = {
   at: null,
   venue: null,
+  tree: null,
   flags: "",
   query: "",
   style: "",
@@ -92,6 +95,7 @@ const opt = {
   pitch: null,
   shot: null,
   perf: 0,
+  uncapped: false,
   profile: 0,
   heap: false,
   top: 20,
@@ -118,6 +122,7 @@ const opt = {
 const WITH_VALUE = new Set([
   "at",
   "venue",
+  "tree",
   "flags",
   "query",
   "style",
@@ -143,6 +148,7 @@ const WITH_VALUE = new Set([
   "crop",
 ]);
 const stops = [];
+let place = null;
 const steps = [];
 const STEPS = new Set(["do", "shot", "date", "time", "weather", "cam", "hide", "only", "crop"]);
 for (let i = 0; i < args.length; i++) {
@@ -154,18 +160,27 @@ for (let i = 0; i < args.length; i++) {
   const [, k, inline] = m;
   if (!(k in opt)) throw new Error(`unknown option --${k}`);
   if (!WITH_VALUE.has(k)) opt[k] = true;
-  else if (k === "at" || k === "venue") stops.push(parseStop(inline ?? args[++i], k === "venue"));
-  else if (STEPS.has(k)) steps.push([k, inline ?? args[++i]]);
+  else if (k === "at" || k === "venue") {
+    place = parseStop(inline ?? args[++i], k === "venue");
+    stops.push(place);
+  } else if (k === "tree") {
+    place ??= parseStop("square");
+    if (place.venue) throw new Error("--tree looks for a tree near the --at before it, not near a --venue");
+    const tree = readTree(inline ?? args[++i], place);
+    // the first tree near a place takes the stop of the place itself
+    if (stops.at(-1) === place) stops.pop();
+    stops.push(tree);
+  } else if (STEPS.has(k)) steps.push([k, inline ?? args[++i]]);
   else opt[k] = inline ?? args[++i];
 }
 const [base, outDir] = pos;
 if (!base || !outDir) {
   console.error(
-    "usage: node tests/e2e/look.mjs <base url> <out dir> [--title] [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--venue <id>[:<point>]]... [--yaw r] [--dist m] [--pitch r]",
+    "usage: node tests/e2e/look.mjs <base url> <out dir> [--title] [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--venue <id>[:<point>]]... [--tree spruce|snow|pine|birch[@dist=m]]... [--yaw r] [--dist m] [--pitch r]",
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds [--uncapped]] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
   );
   process.exit(2);
 }
@@ -173,6 +188,11 @@ if (!stops.length) stops.push(parseStop("square"));
 const pictures = readPictures(steps);
 checkScenes(pictures, stops.length);
 if (pictures.some((p) => p.weather && !Object.hasOwn(WEATHER, p.weather))) throw new Error(`--weather is one of ${Object.keys(WEATHER).join(", ")}`);
+if (opt.uncapped && !(Number(opt.perf) > 0)) throw new Error("--uncapped is for --perf: give its seconds too");
+if (stops.some((s) => s.tree) && (opt.ski || opt.front || ["yaw", "dist", "pitch"].some((k) => opt[k] !== null)))
+  throw new Error("--tree places the camera itself, @dist= away: leave out --yaw, --dist, --pitch, --front and --ski");
+if (stops.some((s) => s.tree) && SOFTWARE && !opt.gfx && !opt.low && !opt.phone)
+  console.error("look: without a graphics card the game picks low graphics, which draws other trees: give --gfx high for a computer's");
 if (stops.some((s) => s.venue) && (opt.ski || opt.roots)) throw new Error("--ski and --roots measure outdoors: leave out --venue");
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -353,7 +373,19 @@ async function doorFadeOver(page) {
 
 const PUSHED_OUT_M = 40;
 
-async function goOutdoors(page, stop, target) {
+async function goToTree(page, stop, target) {
+  const { kind, dist } = stop.tree;
+  await findPlace(page, stop, target);
+  const at = { type: TREE_KINDS.indexOf(kind), x: target.x, z: target.z, dist };
+  const view = await page.evaluate(`(${findLoneTree})(window.__levi, ${JSON.stringify(at)})`);
+  if (!view) throw new Error(`no lone ${kind} tree with room for a camera near ${stop.where}: try another --at or a smaller @dist=`);
+  Object.assign(target, { x: view.player.x, z: view.player.z });
+  await teleport(page, stop, target, view.player.yaw);
+  await page.evaluate(`(${holdCamera})(window.__levi, ${JSON.stringify(view)})`);
+  return view;
+}
+
+async function findPlace(page, stop, target) {
   const coords = /^(-?[\d.]+),(-?[\d.]+)$/.exec(stop.where);
   if (coords) [target.x, target.z] = [Number(coords[1]), Number(coords[2])];
   else {
@@ -361,10 +393,15 @@ async function goOutdoors(page, stop, target) {
     const p = await page.evaluate(`(${PLACES[stop.where]})(window.__levi)`);
     [target.x, target.z] = Array.isArray(p) ? p : [p.x, p.z];
   }
-  await page.evaluate(({ x, z, yaw }) => window.__levi.commands.push({ type: "teleport", x, z, yaw }), {
-    ...target,
-    yaw: stop.yaw ?? num(opt.yaw) ?? 0,
-  });
+}
+
+async function goOutdoors(page, stop, target) {
+  await findPlace(page, stop, target);
+  await teleport(page, stop, target, stop.yaw ?? num(opt.yaw) ?? 0);
+}
+
+async function teleport(page, stop, target, yaw) {
+  await page.evaluate(({ x, z, yaw }) => window.__levi.commands.push({ type: "teleport", x, z, yaw }), { ...target, yaw });
   const arrived = await untilTrue(page, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, target, 10000);
   if (arrived) return;
   const at = await page.evaluate(() => ({ x: +window.__levi.state.player.x.toFixed(1), z: +window.__levi.state.player.z.toFixed(1) }));
@@ -556,7 +593,8 @@ const watch = watchRun((error) => {
   // Playwright kills its browser when this process ends; a browser out of memory may never answer close()
   process.exit(1);
 });
-const browser = await chromium.launch({ args: GPU_ARGS });
+// the small headless browser hears no click while frames come without a pause; the full one does
+const browser = await chromium.launch(opt.uncapped ? { args: [...GPU_ARGS, ...NO_DISPLAY_LIMIT], channel: "chromium" } : { args: GPU_ARGS });
 let failed = false;
 let page;
 try {
@@ -579,7 +617,9 @@ try {
   if (SOFTWARE && process.env.E2E_POINTER_LOCK !== "real") await page.addInitScript(fakePointerLock);
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
-  if (SEED !== null || (!opt.perf && !opt.roots)) await suppressDraws(page);
+  if (opt.uncapped) await page.addInitScript(liftGameLimits);
+  // without a limit software WebGL would draw the title screen without a pause, and the page would hear no click
+  if (SEED !== null || opt.uncapped || (!opt.perf && !opt.roots)) await suppressDraws(page);
   if (SEED !== null) await seedPage(page, SEED);
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
@@ -598,7 +638,10 @@ try {
     const target = { x: 0, z: 0 };
     watch.at(`going to ${stop.where}`);
     if (!(await leaveVenue(page))) throw new Error(`could not leave the venue before ${stop.where}`);
-    if (stop.venue) {
+    let tree = null;
+    await page.evaluate(`(${holdCamera})(window.__levi, null)`);
+    if (stop.tree) tree = await goToTree(page, stop, target);
+    else if (stop.venue) {
       const entered = await enterVenue(page, stop.where);
       if (entered !== true) {
         failed = true;
@@ -608,7 +651,7 @@ try {
       Object.assign(target, await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z })));
     } else await goOutdoors(page, stop, target);
     await doorFadeOver(page);
-    await aimCamera(page, stop, home);
+    if (!tree) await aimCamera(page, stop, home);
     let line;
     for (const picture of pictures) {
       if (line) console.log(JSON.stringify(line));
@@ -620,12 +663,17 @@ try {
       const done = await runSteps(page, codes);
       await frames(page, instant ? 2 : SETTLE);
       if (SEED !== null) await settleShade(page);
-      const seen = await page.evaluate(() => {
+      const seen = await page.evaluate((tree) => {
         const { camera, state, rig } = window.__levi;
+        const r = (v) => +v.toFixed(1);
+        if (tree) {
+          const { x, z, height } = tree;
+          return { tree: { x: r(x), z: r(z), height: r(height), dist: r(Math.hypot(camera.position.x - x, camera.position.z - z)) } };
+        }
         const p = state.player;
         if (state.interior) return {};
         return { cam: +Math.hypot(camera.position.x - p.x, camera.position.z - p.z).toFixed(1), rig: +rig.dist.toFixed(1) };
-      });
+      }, tree?.tree);
       if (picture.shot) watch.at(`drawing picture ${picture.shot} at ${stop.where}`);
       const taken = picture.shot ? await takePicture(page, { ...picture, last }, stop) : null;
       if (taken && taken.result !== undefined && taken.result !== null) done.push(taken.result);
@@ -644,11 +692,13 @@ try {
     if (Number(opt.perf) > 0 || opt.roots || Number(opt.profile) > 0) watch.at(`measuring ${stop.where}`);
     if (Number(opt.perf) > 0) {
       // the frames before were not drawn: keep shader compiles and uploads out of the measured ones
-      if (SEED !== null && SOFTWARE)
+      if ((SEED !== null || opt.uncapped) && SOFTWARE) {
         await page.evaluate(() => {
           window.__e2eDraw = 2;
-          return window.__seed.run(2);
+          return window.__seed?.run(2);
         });
+        if (SEED === null) await until(page, () => window.__e2eDraw === 0, null, 30000);
+      }
       Object.assign(
         line,
         await page.evaluate(
@@ -661,7 +711,7 @@ try {
               const realNow = window.__seed?.realNow ?? (() => performance.now());
               let last = realNow();
               const t0 = last;
-              if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
+              if ("__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
               void window.__seed?.run(Number.POSITIVE_INFINITY);
               const f = () => {
                 const now = realNow();
@@ -673,9 +723,10 @@ try {
                 const q = (a, p) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];
                 const r = (v) => +v.toFixed(2);
                 window.__seed?.pause();
-                if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = 0;
+                if ("__e2eDraw" in window) window.__e2eDraw = 0;
                 res({
                   frames: dt.length,
+                  limit: window.__levi.frameCap?.limit(!document.hasFocus()) ?? null,
                   medianMs: r(q(dt, 0.5)),
                   p90Ms: r(q(dt, 0.9)),
                   worstMs: r(Math.max(...dt)),
@@ -691,6 +742,7 @@ try {
           { ms: Number(opt.perf) * 1000, seededFrames: SOFTWARE ? 12 : Math.ceil(Number(opt.perf) * 60) },
         ),
       );
+      line.limit = frameLimit(opt.uncapped, line.limit);
     }
     if (opt.roots) {
       line.roots = await page.evaluate(
@@ -725,13 +777,13 @@ try {
               requestAnimationFrame(frame);
             };
             let all = null;
-            if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
+            if ("__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
             void window.__seed?.run(Number.POSITIVE_INFINITY);
             const next = () => {
               const entry = roots.shift();
               if (!entry) {
                 window.__seed?.pause();
-                if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = 0;
+                if ("__e2eDraw" in window) window.__e2eDraw = 0;
                 resolve(result);
                 return;
               }

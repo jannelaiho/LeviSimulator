@@ -140,7 +140,9 @@ function run(command, args, cwd, onLine = () => {}, env = process.env) {
 async function serve(root, name) {
   if (!stops.length) return { root };
   const dist = path.join(temp, name);
-  const built = await run(process.execPath, ["node_modules/vite/bin/vite.js", "build", "--outDir", dist, "--emptyOutDir"], root);
+  // tools/check.sh may be building this tree too. A commit's tree is its own, and an old commit's vite may not know the option.
+  const beside = root === GAME ? ["--bypass-lock"] : [];
+  const built = await run(process.execPath, ["node_modules/vite/bin/vite.js", "build", ...beside, "--outDir", dist, "--emptyOutDir"], root);
   if (built.status !== 0) throw new Error(`the ${name} build failed:\n${built.text.slice(-2000)}`);
   return new Promise((resolve, reject) => {
     const late = setTimeout(() => reject(new Error(`the ${name} server did not say its address in 60 s`)), 60000);

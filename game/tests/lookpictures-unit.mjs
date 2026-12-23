@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { installPictureView } from "./e2e/helpers/pictureView.mjs";
-import { checkScenes, readCrop, readPictures } from "./e2e/look-pictures.mjs";
+import { installCameraTrace } from "./e2e/helpers/cameraTrace.mjs";
+import { checkScenes, readCrop, readFilm, readPictures } from "./e2e/look-pictures.mjs";
 
 const test = (name, f) => {
   f();
@@ -215,3 +216,69 @@ test("a bare picture has only the game's canvas until it is taken, and others ke
   w.win.__pictureView.remove();
   assert.deepEqual([w.head.length, "lookBare" in canvas.dataset], [0, false]);
 });
+
+test("a film belongs to one picture, and needs its frames and may name its pictures", () => {
+  const steps = [
+    ["film", "15"],
+    ["shot", "ride"],
+    ["shot", "after"],
+  ];
+  assert.deepEqual(readPictures(steps), [
+    { do: [], film: "15", shot: "ride" },
+    { do: [], shot: "after" },
+  ]);
+  assert.throws(() => readPictures([["film", "15"]]), /--shot/);
+  assert.deepEqual(
+    [readFilm("15"), readFilm("30x20")],
+    [
+      { every: 15, pictures: 12 },
+      { every: 30, pictures: 20 },
+    ],
+  );
+  for (const bad of ["1", "0", "15x0", "x20", "1.5", ""]) assert.throws(() => readFilm(bad), /--film is/);
+});
+
+/** A camera that rides 0.1 m a frame; `act(frame)` may move it further, and `draws(frame)` says which frames the game draws. */
+function ride({ act = () => {}, draws = () => true } = {}) {
+  const camera = new THREE.PerspectiveCamera();
+  const rig = { autoFollow: false };
+  let frame = 0;
+  const win = { __levi: { camera, rig }, __e2eDraw: 0 };
+  win.__seed = {
+    async run(frames) {
+      for (let i = 0; i < frames; i++) {
+        frame++;
+        camera.position.set(frame * 0.1, 0, 0);
+        camera.quaternion.identity();
+        act(frame, camera);
+        if (win.__e2eDraw && draws(frame)) win.__e2eDraw--;
+      }
+    },
+  };
+  installCameraTrace(win);
+  return { win, rig, film: win.__cameraTrace };
+}
+{
+  const jump = (frame, camera) => {
+    if (frame === 7) camera.position.y = 9;
+    if (frame === 12) camera.rotation.y = Math.PI / 2;
+  };
+  const { win, rig, film } = ride({ act: jump });
+  assert.equal(rig.autoFollow, true);
+  await film.run(9);
+  assert.equal(await film.draw(), 10);
+  await film.run(9);
+  const { step, turn } = film.stop();
+  assert.ok(Math.abs(step.m - 9) < 0.01 && step.frame === 7);
+  assert.ok(Math.abs(turn.deg - 90) < 0.01 && turn.frame === 12);
+  assert.deepEqual([rig.autoFollow, "__cameraTrace" in win], [false, false]);
+  console.log("PASS a jump of the camera that lasts one frame shows, though no picture was taken of it");
+}
+{
+  const { film } = ride({ draws: (frame) => frame % 2 === 0 });
+  assert.equal(await film.draw(), 2);
+  await film.run(1);
+  assert.equal(await film.draw(), 4);
+  await assert.rejects(ride({ draws: () => false }).film.draw(), /no frame was drawn/);
+  console.log("PASS a film goes on to the next frame where the game leaves one out, as with a menu open");
+}

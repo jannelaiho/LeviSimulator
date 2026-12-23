@@ -1,5 +1,5 @@
 const LISTS = new Set(["do", "hide", "only"]);
-const ONE_PICTURE = ["hide", "only", "crop"];
+const ONE_PICTURE = ["hide", "only", "crop", "film"];
 
 /**
  * Groups look.mjs's ordered steps ([option, value]) into pictures: each --shot takes the steps given since the one before
@@ -50,6 +50,16 @@ export function readCrop(text, view) {
     offset: [view.width, view.height, x - left, y - top, width, height],
     clip: { x: left * scale, y: top * scale, width: w * scale, height: h * scale },
   };
+}
+
+const FEWEST_EVERY = 2;
+
+/** `--film 15` or `--film 15x20`: a picture every so many frames, and how many of them. */
+export function readFilm(text) {
+  const [, every, pictures = "12"] = /^(\d+)(?:x([1-9]\d*))?$/.exec(text) ?? [];
+  if (!(Number(every) >= FEWEST_EVERY))
+    throw new Error(`--film is the frames from one picture to the next, ${FEWEST_EVERY} or more, and how many pictures: --film 15 or --film 15x20`);
+  return { every: Number(every), pictures: Number(pictures) };
 }
 
 /** At the next stop the first picture would inherit a date, time or weather that only a later one sets. */

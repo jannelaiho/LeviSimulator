@@ -81,3 +81,26 @@ export function fitFont(size: number, wordW: number, slotW: number): number {
   if (!slotW || wordW <= slotW) return 0;
   return Math.max(MIN_LABEL_PX, Math.floor((size * slotW * 2) / wordW) / 2);
 }
+
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const LETTERS = 0.6;
+
+/** How far out the farthest (`far`) or nearest letter of a text lies in the oval that takes up the shares `sw` and `sh` of the wheel: 1 is its edge. */
+function reach(t: Box, wheel: Box, sw: number, sh: number, far: boolean): number {
+  const a = t.left - wheel.left - wheel.width / 2;
+  const b = a + t.width;
+  const mid = Math.abs(t.top + t.height / 2 - wheel.top - wheel.height / 2);
+  const half = (t.height / 2) * LETTERS;
+  const x = far ? Math.max(Math.abs(a), Math.abs(b)) : a < 0 && b > 0 ? 0 : Math.min(Math.abs(a), Math.abs(b));
+  const y = far ? mid + half : Math.max(0, mid - half);
+  return Math.hypot((2 * x) / (wheel.width * sw), (2 * y) / (wheel.height * sh));
+}
+
+export const insideOval = (texts: readonly Box[], wheel: Box, sw: number, sh: number): boolean => texts.every((t) => reach(t, wheel, sw, sh, true) <= 1);
+export const meetsOval = (texts: readonly Box[], wheel: Box, sw: number, sh: number): boolean => texts.some((t) => reach(t, wheel, sw, sh, false) < 1);

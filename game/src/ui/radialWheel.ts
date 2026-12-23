@@ -1,4 +1,4 @@
-import { fitFont } from "./choiceLayout";
+import { fitFont, insideOval, meetsOval } from "./choiceLayout";
 import { stripEmoji } from "./theme";
 import { arcEdges, slotAtEdges } from "./wheelArc";
 import { keyIndex, slotKey } from "./wheelKeys";
@@ -59,6 +59,7 @@ const CSS = `
 .rwheel .mid .s{font:600 13px/1.2 var(--f-body);color:var(--paper);margin-top:4px}
 .rwheel .mid .w{font:600 12px/1.2 var(--f-body);color:var(--wheel-soft);margin-top:4px}
 .rwheel .mid .k{text-shadow:none;display:inline-block;min-width:14px;padding:1px 3px 0;margin-right:4px;background:var(--paper);color:var(--ink);border-radius:2px;font:700 11px/12px var(--f-body)}
+.rwheel .mid.no-price .s,.rwheel .mid.no-title .t,.rwheel .mid.no-hint .h{display:none}
 .rwheel .mid .h{font-size:12px;line-height:1.2;color:var(--wheel-soft);margin-top:5px}
 .rwheel .stick{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;background:var(--sign);box-shadow:0 0 0 1px var(--ink)}
 `;
@@ -70,11 +71,19 @@ const DEAD = 24;
 const SPOKE_DEG = 0.4;
 const SIDE_SIN = 0.9;
 const LONG_WORD = /[^\s-]{12}/;
+const FIT_STEPS = ["no-price", "small", "no-title", "smaller", "no-hint"];
 const AT_OFF_SLOT = -1;
 export const AT_HUB = -2;
 export const AT_OUTSIDE = -3;
 
 const NO_HOVER = matchMedia("(hover: none)");
+
+const textBoxes = (el: Element): DOMRect[] => {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return [...range.getClientRects()];
+};
+const tooTall = (el: Element): boolean => el.scrollHeight > el.clientHeight + 2;
 
 export class RadialWheel {
   isOpen = false;
@@ -93,6 +102,7 @@ export class RadialWheel {
   private pressed = AT_OUTSIDE;
   private off: boolean[] = [];
   private keyed = false;
+  private midHtml = "";
   private edges: number[] | null = null;
   private mx = Number.NaN;
   private my = Number.NaN;
@@ -173,6 +183,7 @@ export class RadialWheel {
     const mid = this.mid.style;
     mid.width = `${Math.round(g.hubW * 0.74)}px`;
     mid.marginLeft = `${-Math.round(g.hubW * 0.37)}px`;
+    this.midHtml = "";
     if (this.slots.length) this.setSlots(this.slots);
   }
 
@@ -198,12 +209,37 @@ export class RadialWheel {
     this.paint();
   }
 
+  /** Text that would leave the middle gets shorter and smaller, the least needed first: the slice shows the price as well. */
+  private fitMid(): void {
+    this.mid.className = "mid";
+    for (const step of FIT_STEPS) {
+      if (this.midFits()) return;
+      this.mid.classList.add(step);
+    }
+    const s = this.slots[this.sel];
+    if (s && !this.midFits()) this.mid.querySelector(".c")!.textContent = s.label;
+  }
+
+  private midFits(): boolean {
+    const g = this.g;
+    if (tooTall(this.mid.querySelector(".c")!)) return false;
+    return insideOval([...this.mid.children].flatMap(textBoxes), this.el.getBoundingClientRect(), g.hubW / g.w, g.hubH / g.h);
+  }
+
   private fitLabels(): void {
+    const g = this.g;
     const labels = [...this.slotsEl.querySelectorAll<HTMLElement>(".lb")];
+    const wheel = this.el.getBoundingClientRect();
+    const spills = labels.map(textBoxes).map((b) => !insideOval(b, wheel, 1, 1) || meetsOval(b, wheel, g.hubW / g.w, g.hubH / g.h));
+    labels.forEach((el, i) => el.classList.toggle("wrap", spills[i]));
+    const split = labels.map((el, i) => spills[i] && (el.scrollWidth > el.clientWidth || tooTall(el)));
+    labels.forEach((el, i) => split[i] && el.classList.remove("wrap"));
     const fits = labels.map((el) => fitFont(parseFloat(getComputedStyle(el).fontSize), el.scrollWidth, el.clientWidth));
     labels.forEach((el, i) => {
       if (fits[i]) el.style.fontSize = `${fits[i]}px`;
     });
+    const cut = labels.map((el, i) => !fits[i] && (split[i] || tooTall(el)));
+    labels.forEach((el, i) => el.classList.toggle("tight", cut[i]));
   }
 
   move(dx: number, dy: number): void {
@@ -398,6 +434,10 @@ export class RadialWheel {
     const sub = s && this.opts.hover && s.sub ? `<div class="s">${escapeHtml(s.sub)}</div>` : "";
     const alt = s?.alt ? `<div class="w"><span class="k">${escapeHtml(s.alt.key)}</span>${escapeHtml(s.alt.text)}</div>` : "";
     const foot = this.foot ? `<div class="w">${escapeHtml(this.foot)}</div>` : "";
-    this.mid.innerHTML = `${small}<div class="c">${escapeHtml(big)}</div>${sub}${alt}${foot}<div class="h">${escapeHtml(this.hint)}</div>`;
+    const html = `${small}<div class="c">${escapeHtml(big)}</div>${sub}${alt}${foot}<div class="h">${escapeHtml(this.hint)}</div>`;
+    if (html === this.midHtml) return;
+    this.midHtml = html;
+    this.mid.innerHTML = html;
+    if (this.opts.fitLabels) this.fitMid();
   }
 }

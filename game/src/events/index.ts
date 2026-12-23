@@ -585,7 +585,7 @@ export class EventSystem {
     else this.targets.push(arrow);
   }
 
-  private scanHappenings(list: Happening[], s: SimState, camera: THREE.Camera, now: number, indoors: boolean): void {
+  private scanHappenings(list: readonly Happening[], s: SimState, camera: THREE.Camera, now: number, indoors: boolean): void {
     const cam = this.camPos;
     const w = this.o.world;
     const p = s.player;

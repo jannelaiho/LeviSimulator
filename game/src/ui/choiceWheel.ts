@@ -53,15 +53,20 @@ const CSS = `
 .rwheel.choice .slot.side{width:var(--side);margin-left:calc(var(--side) / -2)}
 html.touch .rwheel.choice .slot.side.long{width:var(--sw,110px);margin-left:calc(var(--sw,110px) / -2)}
 .rwheel.choice .slot .lb{font:600 15px/1.05 var(--f-display);padding-top:1px;padding-bottom:.15em;margin-bottom:-.15em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rwheel.choice .slot .lb.wrap{width:72%;margin-inline:auto}
 .rwheel.choice .slot .sb{font:600 12px/1.15 var(--f-body);color:var(--sign);margin-top:3px}
 .rwheel.choice .slot.sel .sb{color:var(--ink)}
 .rwheel.choice .slot.off .sb{color:inherit}
 .rwheel.choice .stick{display:none}
 .rwheel.choice .mid .t{line-height:1.15}
 .rwheel.choice .mid .c{font:600 19px/1.05 var(--f-display);max-height:3.2em;overflow:hidden;min-height:0}
+.rwheel.choice .mid.small .c{font-size:17px}
+.rwheel.choice .mid.smaller .c{font-size:15px}
 html.touch .rwheel.choice .slot .n{display:none}
 html.touch .rwheel.choice .slot .lb{font-size:14px}
 @container (max-width:85px){.rwheel.choice .slot.side .lb,html.touch .rwheel.choice .slot.side .lb{font-size:12.5px}}
+.rwheel.choice .slot .lb.tight.lb{font-size:12px}
+html.touch .rwheel.choice .slot.side .lb.tight{font-size:11.5px}
 html.touch.choice-open .ui .hud-prompt{bottom:6px!important;max-width:calc(100vw - 120px)}
 html.phone.choice-open .ui .hud-prompt{zoom:.8}
 html.tc-dup.choice-open .ui .hud-prompt{visibility:visible}

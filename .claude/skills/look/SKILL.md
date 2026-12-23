@@ -66,7 +66,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--seed <n>` | Same characters, positions, clock and draw counts on every run with the same options: use it for every before and after pair (see below) |
 
 **What one feature costs:** `tools/profile-frame.sh --at square --venue v39 --profile 10 --heap --draws --live --gfx high --size 640x360 --seed 1`
-(just over a minute; `--ski` on its own run). In `profile.costs`, `features` lists each feature's hooks (`ctx.onFrame`, `ctx.onTick`), dearest first,
+(just over a minute). A ski run is measured on its own, with `tools/profile-frame.sh --ski`: with no `--at` it skis down piste 5.3 at about 9 m/s with `--seed 1`. In `profile.costs`, `features` lists each feature's hooks (`ctx.onFrame`, `ctx.onTick`), dearest first,
 and `topOthers` what the frame loop calls outside them, such as the villagers; with `drawing` they add up to `all`. A feature that
 the frame loop calls directly (`events`), and work in a timer or a callback of another system, is in `topOthers`, not under its name. Milliseconds move by a fifth between runs: compare
 shares, or take the middle of three.

@@ -1,5 +1,5 @@
 // How a menu opens and closes, for look-menus.mjs. A frame on software WebGL takes longer than the motion itself, so the
-// page's animations are held as they start and set to each time by hand. Motion that code steps itself is not held.
+// page's animations and timers are held as they start and set to each time by hand. Motion that code steps itself is not held.
 import { rmSync } from "node:fs";
 import { saveSheet } from "./helpers/devPage.mjs";
 
@@ -22,6 +22,33 @@ function holdMotion(longest) {
       held.set(a, now);
     }
   };
+  const { setTimeout: start, clearTimeout: stop } = window;
+  const timers = new Map();
+  let lastId = 0;
+  window.setTimeout = (run, ms, ...args) => {
+    if (typeof run !== "function" || !(ms > 0 && ms <= longest)) return start.call(window, run, ms, ...args);
+    // below zero, where the browser's own ids never are
+    timers.set(--lastId, { due: now + ms, run: () => run(...args) });
+    return lastId;
+  };
+  window.clearTimeout = (id) => {
+    if (!timers.delete(id)) stop.call(window, id);
+  };
+  const runTimers = (until) => {
+    for (;;) {
+      const [next] = [...timers].filter(([, t]) => t.due <= until).sort(([, a], [, b]) => a.due - b.due);
+      if (!next) return;
+      const [id, { due, run }] = next;
+      timers.delete(id);
+      now = due;
+      try {
+        run();
+      } catch (e) {
+        reportError(e);
+      }
+      hold();
+    }
+  };
   const everyFrame = () => {
     hold();
     frame = requestAnimationFrame(everyFrame);
@@ -37,12 +64,15 @@ function holdMotion(longest) {
   window.__film = {
     to(ms) {
       hold();
+      runTimers(ms);
       now = ms;
       each((a, from) => {
         a.currentTime = ms - from;
       });
     },
     end() {
+      Object.assign(window, { setTimeout: start, clearTimeout: stop });
+      runTimers(Number.POSITIVE_INFINITY);
       changes.disconnect();
       cancelAnimationFrame(frame);
       each((a) => a.finish());
@@ -78,7 +108,7 @@ const row = (title, { pictures, moved }) => {
   return `<h2>${title}</h2><p>${moved.join(", ") || "nothing moves"}</p><div>${cells.join("")}</div>`;
 };
 
-/** Saves one strip with a row of opening and a row of closing. `opened` is what `is` said at the end of the opening, `moved` whether anything was held. */
+/** Saves one strip with a row of opening and a row of closing. Returns what `is` said at the end of the opening. */
 export async function filmMenu(browser, page, { file, title, open, is, close }) {
   rmSync(file, { force: true });
   await page.waitForTimeout(500);
@@ -91,5 +121,5 @@ export async function filmMenu(browser, page, { file, title, open, is, close }) 
     css: `div{display:flex}figure{margin:0;width:${WIDTH}px}img{width:100%;display:block}h2,p,figcaption{margin:8px}`,
     body: row(`${title}, opening`, opening) + row(`${title}, closing`, closing),
   });
-  return { opened, moved: opening.moved.length + closing.moved.length > 0 };
+  return opened;
 }

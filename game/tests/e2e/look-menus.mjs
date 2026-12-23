@@ -180,6 +180,8 @@ function playStates(phone) {
       before: async (p) => {
         const opened = await p.evaluate(() => window.__levi.setup.app("guide"));
         if (opened !== true) throw new Error(opened);
+        // the guide opens at the entry it was left at
+        if (await shown(".gd-acts")(p)) await click(p, ".ph.show [data-back]");
       },
       open: (p) => click(p, '[data-g="lesson"]'),
       is: shown(".ph.show .gd-acts"),
@@ -289,7 +291,6 @@ async function run(browser, base, style, device, results) {
     const result = { style, device, name: `${name}-film` };
     results.push(result);
     let closed = false;
-    let still = false;
     try {
       const up = await openMenus(page);
       if (up) result.error = `${up} still open from before`;
@@ -297,7 +298,7 @@ async function run(browser, base, style, device, results) {
       drawn = true;
       await before?.(page);
       result.file = `${dir}-${name}-film.jpg`;
-      const { opened, moved } = await filmMenu(browser, page, {
+      const opened = await filmMenu(browser, page, {
         file: path.join(out, result.file),
         title: `${style} ${device} ${name}${opt.webkit ? " (WebKit)" : ""}`,
         open,
@@ -308,7 +309,6 @@ async function run(browser, base, style, device, results) {
         },
       });
       if (!opened) result.error ??= "did not open";
-      still = !moved;
     } catch (e) {
       result.error ??= String(e.message ?? e).split("\n")[0];
       if (result.file && !fs.existsSync(path.join(out, result.file))) delete result.file;
@@ -321,7 +321,7 @@ async function run(browser, base, style, device, results) {
     } catch (e) {
       result.error ??= `did not close: ${String(e.message ?? e).split("\n")[0]}`;
     }
-    console.log(`${style} ${device} ${name} film${result.error ? ` FAILED: ${result.error}` : still ? ": nothing moves" : ""}`);
+    console.log(`${style} ${device} ${name} film${result.error ? ` FAILED: ${result.error}` : ""}`);
   };
   const take = async (state) => {
     if (opt.film.includes(state.name)) await filmed(state);

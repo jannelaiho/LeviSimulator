@@ -3,7 +3,14 @@ import { build } from "./helpers/build.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
-  stdin: { contents: `export { default } from "./src/debug/setups.feature.ts";`, resolveDir: ROOT, loader: "ts" },
+  stdin: {
+    contents: `
+export { default } from "./src/debug/setups.feature.ts";
+export { applyDriveCommand, currentVehicle } from "./src/sim/vehicle.ts";
+export { newState } from "./src/sim/state.ts";`,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
@@ -17,7 +24,12 @@ globalThis.document ??= {
     toDataURL: () => "data:image/jpeg;base64,AA",
   }),
 };
-const { default: feature } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")).catch((e) => {
+const {
+  default: feature,
+  applyDriveCommand,
+  currentVehicle,
+  newState,
+} = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")).catch((e) => {
   console.log("IMPORT FAIL", String(e.message).slice(0, 300));
   process.exit(1);
 });
@@ -88,10 +100,32 @@ ok(typeof S.gun("nonsense") === "string", "gun: an unknown id is refused with a 
 S.gun("rifle", false);
 ok(pushed.at(-1).cmd.op === "holster", "gun: holsters");
 
-pushed.length = 0;
-S.vehicle("pickup", 5);
-const d = pushed[0].cmd;
-ok(d.a === "enterNpc" && d.kind === "pickup" && Math.abs(d.z - 195) < 1e-6, "vehicle: enters one ahead (forward is -z at yaw 0)");
+{
+  const sim = newState();
+  Object.assign(sim.player, { x: 100, z: 200, yaw: 0, mode: "walk" });
+  const world = { collide: () => false, heightAt: () => 0, features: { spawns: [], venues: [] } };
+  const drive = {};
+  const lab = mk(true);
+  lab.state = () => sim;
+  lab.push = (c) => applyDriveCommand(sim, c.cmd, world);
+  lab.debug = (_k, v) => Object.assign(drive, v);
+  feature.mount(lab);
+  const sitsIn = () => sim.player.mode === "drive" && currentVehicle(sim)?.kind;
+  ok(
+    (await drive.vehicle("pickup", 5)) === true && sitsIn() === "pickup" && Math.abs(currentVehicle(sim).z - 195) < 1e-6,
+    "vehicle: enters one ahead (forward is -z at yaw 0)",
+  );
+  const first = currentVehicle(sim);
+  first.speed = 12;
+  ok((await drive.vehicle("van")) === true && sitsIn() === "van", "vehicle: from a moving pickup into a van");
+  ok(
+    !sim.drive.vehicles.includes(first) && Math.hypot(currentVehicle(sim).x - first.x, currentVehicle(sim).z - first.z) < 1e-6,
+    "vehicle: the van takes the pickup's place",
+  );
+  ok((await drive.vehicle("van")) === true && sitsIn() === "van", "vehicle: the same kind again gives a fresh one");
+  const reason = await drive.vehicle("car", 40).catch((e) => e.message);
+  ok(/could not get into the car/.test(reason), `vehicle: too far away throws the reason (${reason})`);
+}
 
 ok(typeof S.coop("group_photo") === "string", "coop: refused without a self id");
 selfId = 7;

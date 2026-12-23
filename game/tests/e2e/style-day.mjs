@@ -95,19 +95,7 @@ const G = {
   trouble: {
     args: phone,
     stops: [
-      [
-        "nightcar",
-        ["--time", "22:00"],
-        [
-          `__go(-1533,-1884,1.2,7)`,
-          "frames:20",
-          `__ok(L.setup.vehicle("car"))`,
-          "frames:30",
-          `__ok(L.state.player.mode==="drive"||"not in the car")`,
-          key("KeyW"),
-          "frames:40",
-        ],
-      ],
+      ["nightcar", ["--time", "22:00"], [`__go(-1533,-1884,1.2,7)`, "frames:20", `L.setup.vehicle("car").then(__ok)`, "frames:30", key("KeyW"), "frames:40"]],
       [
         "chase",
         [],

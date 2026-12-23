@@ -98,13 +98,81 @@ export interface Doorway {
 const PARKED_PART_MIN_VOLUME_M3 = 0.04;
 const PARKED_VISIBLE_ROLES = new Set<Role>(["paint", "tint", "head", "tail", "snow", "plate", "plateBlue", "plateText", "amber", "white"]);
 
-/** Parked meshes keep their readable silhouette, but do not need loose trim and badges from the drivable model. */
-export function keepParkedPart(p: VPart, lowEnd: boolean): boolean {
+const PARKED_LOW_FACE_ROLES = new Set<Role>(["tint", "head", "tail", "plate"]);
+const PARKED_LOW_MIN_VOLUME_M3 = 0.15;
+const PARKED_LOW_MIN_FACE_M2 = 0.01;
+
+function volumeOf(p: VPart): number {
   p.geo.computeBoundingBox();
   const b = p.geo.boundingBox!;
-  const volume = (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z);
-  if (lowEnd) return p.role === "tyre" || volume > 0.15;
-  return p.role === "tyre" || p.role === "rim" || !!p.tag || PARKED_VISIBLE_ROLES.has(p.role) || volume >= PARKED_PART_MIN_VOLUME_M3;
+  return (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z);
+}
+
+/** Parked meshes keep their readable silhouette, but do not need loose trim and badges from the drivable model. */
+function keepParkedPart(p: VPart): boolean {
+  return p.role === "tyre" || p.role === "rim" || !!p.tag || PARKED_VISIBLE_ROLES.has(p.role) || volumeOf(p) >= PARKED_PART_MIN_VOLUME_M3;
+}
+
+/** The triangles that face `toward` by more than `least` (the cosine of the angle), and their area in square metres. */
+function facing(g: THREE.BufferGeometry, toward: THREE.Vector3, least: number): { geo: THREE.BufferGeometry; area: number } {
+  const pos = g.getAttribute("position");
+  const tri = new THREE.Triangle();
+  const n = new THREE.Vector3();
+  const corners: number[] = [];
+  let area = 0;
+  for (let i = 0; i < pos.count; i += 3) {
+    tri.setFromAttributeAndIndices(pos, i, i + 1, i + 2);
+    if (tri.getNormal(n).dot(toward) <= least) continue;
+    corners.push(i, i + 1, i + 2);
+    area += tri.getArea();
+  }
+  const geo = new THREE.BufferGeometry();
+  for (const name of Object.keys(g.attributes)) {
+    const from = g.getAttribute(name);
+    const to = new THREE.BufferAttribute(new Float32Array(corners.length * from.itemSize), from.itemSize);
+    corners.forEach((c, i) => {
+      for (let k = 0; k < from.itemSize; k++) to.setComponent(i, k, from.getComponent(c, k));
+    });
+    geo.setAttribute(name, to);
+  }
+  return { geo, area };
+}
+
+/** The way a flat piece on the outside of a car faces. */
+function outward(g: THREE.BufferGeometry): THREE.Vector3 {
+  const pos = g.getAttribute("position");
+  const tri = new THREE.Triangle();
+  const n = new THREE.Vector3();
+  let largest = 0;
+  for (let i = 0; i < pos.count; i += 3) {
+    tri.setFromAttributeAndIndices(pos, i, i + 1, i + 2);
+    if (tri.getArea() <= largest) continue;
+    largest = tri.getArea();
+    tri.getNormal(n);
+  }
+  g.computeBoundingBox();
+  const at = g.boundingBox!.getCenter(new THREE.Vector3());
+  at.y = 0;
+  return at.dot(n) < 0 ? n.negate() : n;
+}
+
+function lowParkedPart(p: VPart): VPart | null {
+  if (p.role === "tyre" || p.role === "rim") {
+    p.geo.computeBoundingBox();
+    const side = new THREE.Vector3(Math.sign(p.geo.boundingBox!.min.x + p.geo.boundingBox!.max.x), 0, 0);
+    return { ...p, geo: facing(p.geo, side, p.role === "rim" ? 0.5 : -0.5).geo };
+  }
+  if (PARKED_LOW_FACE_ROLES.has(p.role)) {
+    const { geo, area } = facing(p.geo, outward(p.geo), 0.9);
+    return area < PARKED_LOW_MIN_FACE_M2 ? null : { ...p, geo };
+  }
+  return volumeOf(p) > PARKED_LOW_MIN_VOLUME_M3 ? p : null;
+}
+
+/** What is drawn of a car that only stands there. On low graphics windows, lamps and hubs are their outer faces alone. */
+export function parkedParts(parts: readonly VPart[], lowEnd: boolean): VPart[] {
+  if (!lowEnd) return parts.filter(keepParkedPart);
+  return parts.map(lowParkedPart).filter((p) => p !== null);
 }
 
 export interface WheelSpec {

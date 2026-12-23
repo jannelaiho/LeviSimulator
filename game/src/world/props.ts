@@ -39,10 +39,10 @@ import { runLabel } from "./runLabels";
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
 import {
   carVariant,
-  keepParkedPart,
   N_CAR_STYLES,
   N_CAR_VARIANTS,
   paintForVariant,
+  parkedParts,
   placedWheelParts,
   ROLE_HEX,
   vehicleShape,
@@ -120,7 +120,8 @@ const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2b
 
 function shapeProto(kind: ShapeKind, variant = 1, detailed = false): Proto {
   const sh = vehicleShape(kind, variant, true);
-  const src = [...sh.parts, ...placedWheelParts(sh, 0)].filter((p) => detailed || keepParkedPart(p, BUDGET.on));
+  const all = [...sh.parts, ...placedWheelParts(sh, 0)];
+  const src = detailed ? all : parkedParts(all, BUDGET.on);
   const parts: Part[] = src.map((p) =>
     artValue("parkedPart", {
       geo: p.geo.clone().rotateY(Math.PI),

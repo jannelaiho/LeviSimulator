@@ -71,6 +71,7 @@ function village(...nicks) {
         return p.id;
       },
       remotes: { map },
+      isMutedAs: (id) => p.muted.has(id),
       client: {
         room: "levi",
         links: 0,
@@ -115,7 +116,9 @@ function village(...nicks) {
     send(ws, m) {
       const p = ws.p;
       if (p.tok !== ws) return;
+      if (p.held && m[0] === "Z") return void p.held.push(m);
       if (m[0] === "A" && m[1] !== p.id) m[2] ? p.voiceOn.add(m[1]) : p.voiceOn.delete(m[1]);
+      if (m[0] === "Z" && p.previous && (m[1] === "knock" || m[3] === "moved")) m = m[1] === "knock" ? ["Z", "none", 0] : m.slice(0, 3);
       if (m[0] === "Z") p.calls.onMessage(p.old && m[1] === "hangup" ? m.slice(0, 3) : m);
     },
     save() {},
@@ -575,6 +578,269 @@ for (const n of [4, 5, 6]) {
     v.players.every((p) => p.calls.livePeers.size === n - 1),
     `${n} friends, the two lowest numbers back last: one call, not two (${v.states()})`,
   );
+}
+
+const NAMES = ["Aino", "Bert", "Cilla", "Daavid", "Eeva", "Frans"];
+const whole = (v) => v.players.every((p) => p.calls.livePeers.size === v.players.length - 1);
+/** `back`: the second in which each player returns after a restart */
+function comeBack(v, back, seconds = 30) {
+  v.restart();
+  for (let t = 0; t < seconds; t += 0.5) {
+    v.players.forEach((p, i) => back[i] === t && v.join(p));
+    v.run(0.5);
+  }
+}
+const orders = (xs) => (xs.length < 2 ? [xs] : xs.flatMap((x, i) => orders([...xs.slice(0, i), ...xs.slice(i + 1)]).map((o) => [x, ...o])));
+
+{
+  const v = village(...NAMES);
+  talk(v);
+  const [a, b, c, d, e, f] = v.players;
+  comeBack(v, [6, 6.5, 0, 1, 1, 7], 7.5);
+  let split = false;
+  for (let t = 0; t < 40 && !whole(v); t++) {
+    v.run(0.5);
+    split ||= a.calls.livePeers.has(b.id) && d.calls.livePeers.has(e.id) && !a.calls.livePeers.has(d.id);
+  }
+  ok(split && whole(v), `two halves of a call of six find each other (split ${split}, ${v.states()})`);
+  ok(
+    v.players.every((p) => !p.phoneOpened && !p.micClosed),
+    "without a ring or a closed microphone",
+  );
+  ok(!v.log.some((m) => m[1] === "STRIKE"), "and the server has nothing to complain about");
+  a.calls.hangup();
+  v.run(5);
+  ok(!a.calls.livePeers.size && [b, c, d, e, f].every((p) => p.calls.livePeers.size === 4), `hanging up afterwards is for good (${v.states()})`);
+}
+
+const flush = (p, but = () => false) => {
+  const { held } = p;
+  p.held = null;
+  for (const m of held) if (!but(m)) p.calls.onMessage(m);
+};
+/** Aino with Bert and Cilla with Daavid, each waiting for the other two */
+function twoHalves() {
+  const v = village(...NAMES.slice(0, 4));
+  talk(v);
+  const holdBack = (p, mates) => {
+    const { callable } = p.voice;
+    p.voice.callable = (id) => mates.includes(id) && callable(id);
+    return () => (p.voice.callable = callable);
+  };
+  const free = v.players.map((p, i) => holdBack(p, [[2], [1], [4], [3]][i]));
+  comeBack(v, [1, 1, 1, 1], 12);
+  return { v, meet: () => free.forEach((f) => f()) };
+}
+
+{
+  const { v, meet } = twoHalves();
+  const [, , c, d] = v.players;
+  ok(v.states() === "live2 live1 live4 live3", `two halves (${v.states()})`);
+  c.held = [];
+  d.held = [];
+  meet();
+  v.run(3);
+  flush(c, () => true);
+  flush(d, () => true);
+  v.run(20);
+  ok(whole(v), `a lost knock is followed by another (${v.states()})`);
+}
+
+{
+  const { v, meet } = twoHalves();
+  const [a, , c, d] = v.players;
+  for (const p of [c, d]) {
+    const { send } = p.net.client;
+    let lost = false;
+    p.net.client.send = (m) => (m[1] === "accept" && !lost ? (lost = true) : send(m));
+  }
+  meet();
+  v.run(25);
+  ok(whole(v), `an answer the server never read is given again (${v.states()})`);
+  ok(a.phoneOpened + c.phoneOpened === 0, "and nobody hears a ring");
+}
+
+{
+  const { v, meet } = twoHalves();
+  const [a, b, c] = v.players;
+  c.held = [];
+  const { send } = c.net.client;
+  c.net.client.send = (m) => (m[1] === "accept" ? ((c.held = []), send(m)) : send(m));
+  c.held = null;
+  meet();
+  for (let t = 0; t < 20 && !c.held?.some((m) => m[1] === "live"); t++) v.run(0.5);
+  now += KEEP_MS;
+  c.calls.keep.expire(now);
+  c.net.client.send = send;
+  flush(c);
+  ok(c.calls.livePeers.has(a.id) && c.calls.livePeers.has(b.id), `going over near the end of the half minute still works (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  talk(v);
+  v.drop(c);
+  v.run(1);
+  const { send } = c.net.client;
+  c.net.client.send = (m) => (m[1] === "accept" ? ((c.held = []), send(m)) : send(m));
+  v.join(c);
+  for (let t = 0; t < 20 && !c.held; t++) v.run(0.5);
+  c.net.client.send = send;
+  mute(c, a);
+  flush(c);
+  v.run(5);
+  ok(c.calls.livePeers.has(b.id) && b.calls.livePeers.has(c.id), `muting the friend whose group is just being joined keeps the group (${v.states()})`);
+}
+
+{
+  const { v, meet } = twoHalves();
+  const [a, b, c, d] = v.players;
+  for (const p of [c, d]) mute(p, a);
+  b.voice.callable = () => false;
+  v.players[0].voice.callable = (id) => a.voiceOn.has(id);
+  v.run(4);
+  ok(v.states() === "live2 live1 live4 live3", `the knock of a muted friend is not answered (${v.states()})`);
+  meet();
+  for (const p of [c, d]) p.muted.clear();
+  v.run(20);
+  ok(whole(v), `after unmuting it is (${v.states()})`);
+}
+
+{
+  const { v, meet } = twoHalves();
+  const [a, b, c] = v.players;
+  const { send } = c.net.client;
+  let first = 0;
+  c.net.client.send = (m) => {
+    if (m[1] === "accept" && !first) (first = m[2]), (c.held = []);
+    return send(m);
+  };
+  meet();
+  for (let t = 0; t < 30 && !first; t++) v.run(0.5);
+  v.run(5.5);
+  const { held } = c;
+  c.held = [];
+  c.calls.onMessage(["Z", "knock", first === a.id ? b.id : a.id]);
+  c.held = [...held, ...c.held];
+  flush(c);
+  ok(c.calls.livePeers.has(a.id) && c.calls.livePeers.has(b.id), `a late answer still counts after another friend knocked (${v.states()})`);
+  v.run(20);
+  ok(whole(v), `and everybody ends up together (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  talk(v);
+  v.drop(c);
+  v.run(1);
+  for (const p of [a, b]) p.voiceOn.add(c.id);
+  v.join(c, false);
+  v.run(3);
+  ok(c.calls.st === "back" && c.calls.answers === a.id, "a group asks before the player's voice is announced");
+  mute(c, a);
+  v.announce(c);
+  v.run(10);
+  ok(c.calls.livePeers.has(b.id), `muting that friend then leaves the way open for the others (${v.states()})`);
+}
+
+for (const who of [0, 1, 2, 3, 4, 5]) {
+  const v = village(...NAMES);
+  v.players[who].previous = true;
+  talk(v);
+  comeBack(v, [6, 6.5, 0, 1, 1, 7], 40);
+  ok(whole(v), `the same six, player ${who + 1} with a game that knows nothing of halves (${v.states()})`);
+}
+
+{
+  let seed = 7;
+  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const bad = [];
+  for (let k = 0; k < 300; k++) {
+    const v = village(...NAMES);
+    talk(v);
+    const back = v.players.map(() => Math.round(rnd() * 24) / 2);
+    comeBack(v, back, 40);
+    if (!whole(v)) bad.push(`${back}: ${v.states()}`);
+  }
+  ok(!bad.length, `300 calls of six, back over twelve seconds: ${bad.length} stay apart ${bad.slice(0, 3).join(" | ")}`);
+}
+
+{
+  const v = village(...NAMES.slice(0, 5));
+  const [a, b, c, d, e] = v.players;
+  a.calls.dial(b.id);
+  b.calls.answer();
+  v.run(12);
+  c.calls.dial(d.id);
+  d.calls.answer();
+  v.run(12);
+  a.net.client.send(["z", "invite", c.id, "u"]);
+  c.net.client.send(["z", "accept", e.id]);
+  v.run(5);
+  ok(
+    v.states() === "live2 live1 live4 live3 idle" && c.phoneOpened === 0,
+    `friends who talk with each other are not drawn into a stranger's call (${v.states()})`,
+  );
+}
+
+for (const n of [3, 4, 5]) {
+  const bad = [];
+  let runs = 0;
+  for (const gap of [0.5, 2])
+    for (const order of orders([...Array(n).keys()]))
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n; j++) {
+          if (i === j || (n === 5 && (order[0] + i + j) % 3)) continue;
+          const v = village(...NAMES.slice(0, n));
+          talk(v);
+          mute(v.players[i], v.players[j]);
+          const back = [];
+          order.forEach((who, at) => (back[who] = 1 + at * gap));
+          comeBack(v, back, 35);
+          runs++;
+          if (!whole(v)) bad.push(`${i + 1} muted ${j + 1}, order ${order.map((x) => x + 1)}: ${v.states()}`);
+        }
+  ok(!bad.length, `a call of ${n} with one mute comes back whole in every order (${bad.length} of ${runs} do not) ${bad.slice(0, 3).join(" | ")}`);
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  mute(a, b);
+  a.muted.delete(b.id);
+  a.calls.hangup();
+  c.calls.hangup();
+  v.join(a);
+  v.join(b);
+  v.run(12);
+  ok(a.calls.st === "idle" && a.phoneOpened === 0, `muted and unmuted while reconnecting: their game does not ring by itself (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  a.muted.add(b.id);
+  a.calls.part(0);
+  ok(a.calls.st === "idle" && a.micClosed === 1, "muting a friend by name while they are away ends the wait");
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  talk(v);
+  mute(c, a);
+  b.calls.hangup();
+  v.drop(a);
+  v.run(1);
+  ok(c.calls.st === "idle", `nobody waits for a friend who was muted before the break (${v.states()})`);
 }
 
 {

@@ -182,6 +182,7 @@ const DRAWN = /^(sync|update.|placeAvatar)/;
       remoteCars: { sweep() {} },
       hud: { setVisibility() {}, update() {} },
       roost: { update() {} },
+      puffs: { update() {} },
       nearCars: [],
       netTaken: new Set(),
       time: 1,

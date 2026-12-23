@@ -16,6 +16,7 @@ import {
   vehicleLighting,
   vehicleShape,
   VMAT,
+  VMAT_ROWS,
   wheelGeos,
   type ShapeKind,
   type VPart,
@@ -542,7 +543,7 @@ export class Vehicles {
     this.snowNet = new RoadNet(world.features.roads, ["track"]);
     const geos = vehicleGeos();
     this.lampMat = lampStateMaterial(VMAT.light);
-    const mats = [paintMaterial(0xffffff, true), VMAT.matte, this.lampMat, VMAT.glass];
+    const mats = [paintMaterial(0xffffff, true), VMAT_ROWS.matte, this.lampMat, VMAT_ROWS.glass];
     for (let t = 0; t < NROWS; t++) {
       const row: THREE.InstancedMesh[] = [];
       for (let k = 0; k < 4; k++) {
@@ -557,7 +558,7 @@ export class Vehicles {
       this.meshes.push(row);
     }
     for (const rim of RIMS) {
-      const im = new THREE.InstancedMesh(unitWheel(rim), VMAT.matte, WHEEL_CAP);
+      const im = new THREE.InstancedMesh(unitWheel(rim), VMAT_ROWS.matte, WHEEL_CAP);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.frustumCulled = false;
       im.count = 0;

@@ -469,7 +469,6 @@ export class BigMap {
     this.onOpen();
   }
 
-  /** The big map opens out of the small one. */
   private openFrom(): void {
     const r = document.querySelector(".minimap.mm2")?.getBoundingClientRect();
     if (r?.width) this.overlay.style.setProperty("--map-from", insetOf(r, innerWidth, innerHeight));

@@ -1,6 +1,7 @@
 import { keyText, withKeyLayout } from "./keyLayout";
 import { TOUCH } from "./device";
 import { helpCard } from "./helpCard";
+import { setShown } from "./shown";
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -133,6 +134,6 @@ export class HelpScreen {
   }
   toggle(on = !this.isOpen): void {
     this.isOpen = on;
-    this.o.classList.toggle("show", on);
+    setShown(this.o, on);
   }
 }

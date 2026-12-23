@@ -585,7 +585,8 @@ export const wireToYaw = (q: number): number => (q / 4096) * Math.PI * 2;
  * Server -> client (old clients ignore unknown tags, so PROTO stays 1)
  *   ["V", fromId, nick, act, x, z, interior, label, need]   relayed invite (not echoed to the sender);
  *                                            again to a player back from a lost connection, within INVITE_SHOWN_MS
- *   ["Y", fromId, nick, ok]                  (to the inviter only) the invitee's answer
+ *   ["Y", fromId, nick, ok]                  (to the inviter only) the invitee's answer; again after each reconnect of the inviter,
+ *                                            until they invite the same player anew
  *   ["U", fromId, act]                       (to players holding an invite from fromId) that invite is withdrawn
  */
 export const INVITE_MIN_MS = 8_000;

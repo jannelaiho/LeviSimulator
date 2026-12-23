@@ -1,6 +1,6 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
 import { pruneChat } from "./chatKeep";
-import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type InvitedBy, type RosterEntry } from "../src/net/resume";
+import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type InvitedBy, type InviteAnswers, type RosterEntry } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, shortHold } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
@@ -175,6 +175,7 @@ interface Conn {
   invPair?: Map<number, number>;
   lookT?: number;
   invBy?: InvitedBy;
+  answers?: InviteAnswers;
   dropTok?: number;
   dropT?: number;
   grabTok?: number;
@@ -267,6 +268,7 @@ export class Room extends DurableObject<Env> {
   private dpHolder: WebSocket | null = null;
   private held: HeldSlots;
   private heldTimer: ReturnType<typeof setTimeout> | null = null;
+  private awakeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -731,6 +733,7 @@ export class Room extends DurableObject<Env> {
       pair.set(id, now);
       const by = (o.invBy ??= new Map());
       by.set(c.a.id, { t: now, act: v.act, msg });
+      c.answers?.delete(id);
       if (by.size > 16) for (const [k, i] of by) if (now - i.t > INVITE_TTL_MS) by.delete(k);
       return true;
     };
@@ -743,7 +746,8 @@ export class Room extends DurableObject<Env> {
     }
     for (const h of this.held.map.values()) if (note(h.id, h)) sent++;
     if (pair.size > 64) for (const [k, t] of pair) if (now - t > INVITE_PAIR_MS) pair.delete(k);
-    if (!sent && v.to) this.send(ws, ["e", "rate", "You already invited them. Give them a moment."]);
+    if (sent) this.stayAwake();
+    else if (v.to) this.send(ws, ["e", "rate", "You already invited them. Give them a moment."]);
     return;
   }
 
@@ -782,9 +786,22 @@ export class Room extends DurableObject<Env> {
     if (!invite || now - invite.t > INVITE_TTL_MS) return;
     c.invBy!.delete(iid);
     const answer = ["Y", c.a.id, c.a.nick, ok];
-    for (const [w2, o] of this.conns) if (o.a.id === iid) this.send(w2, answer);
-    for (const h of this.held.map.values()) if (h.id === iid) (h.answers ??= []).push(answer);
+    for (const [w2, o] of this.conns) {
+      if (o.a.id !== iid) continue;
+      this.send(w2, answer);
+      (o.answers ??= new Map()).set(c.a.id, answer);
+    }
+    for (const h of this.held.map.values()) if (h.id === iid) (h.answers ??= new Map()).set(c.a.id, answer);
+    this.stayAwake();
     return;
+  }
+
+  /** open invitations and their answers are only in memory, which hibernation empties; a pending timer keeps the room from it */
+  private stayAwake(): void {
+    if (this.awakeTimer) clearTimeout(this.awakeTimer);
+    this.awakeTimer = setTimeout(() => {
+      this.awakeTimer = null;
+    }, INVITE_SHOWN_MS);
   }
 
   private onNpcs(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
@@ -898,12 +915,12 @@ export class Room extends DurableObject<Env> {
       out?: [number, number];
       pk?: number[];
       invBy?: InvitedBy;
-      answers?: unknown[][];
+      answers?: InviteAnswers;
     } | null = this.held.take(tok, Date.now());
     if (tok)
       for (const [w2, o] of this.conns)
         if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
-          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt, out: o.a.out, pk: o.a.pk, invBy: o.invBy };
+          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt, out: o.a.out, pk: o.a.pk, invBy: o.invBy, answers: o.answers };
           this.conns.delete(w2);
           if (o.voice || o.a.v) voiceOff(this.voiceRoom(), null, o, false, true);
           if (w2 === this.dpHolder) this.dpHolder = null;
@@ -938,6 +955,7 @@ export class Room extends DurableObject<Env> {
       c.a.rx = ghost.rx;
       c.a.pk = ghost.pk;
       c.invBy = ghost.invBy;
+      c.answers = ghost.answers;
     } else c.a.pk = [];
     ws.serializeAttachment(c.a);
     this.saveRoster();
@@ -964,7 +982,7 @@ export class Room extends DurableObject<Env> {
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked);
     this.send(ws, ["w", welcome]);
     for (const inv of c.invBy?.values() ?? []) if (Date.now() - inv.t < INVITE_SHOWN_MS) this.send(ws, inv.msg);
-    if (welcome.re) for (const answer of ghost?.answers ?? []) this.send(ws, answer);
+    for (const answer of c.answers?.values() ?? []) this.send(ws, answer);
     if (!watch) {
       this.snowSweep(Date.now());
       for (const [by, d] of this.snow.joinMessages()) {
@@ -1077,7 +1095,10 @@ export class Room extends DurableObject<Env> {
     const keep = hold && !!c && c.a.id > 0 && !!c.a.tok && !c.a.w;
     if (keep) {
       const a = c.a;
-      this.held.hold({ tok: a.tok!, id: a.id, nick: a.nick, look: a.look, s: a.s, rx: a.rx, jt: a.jt, out: a.out, pk: a.pk, invBy: c.invBy }, Date.now());
+      this.held.hold(
+        { tok: a.tok!, id: a.id, nick: a.nick, look: a.look, s: a.s, rx: a.rx, jt: a.jt, out: a.out, pk: a.pk, invBy: c.invBy, answers: c.answers },
+        Date.now(),
+      );
       this.st.f("held");
       this.armHeld();
       try {
@@ -1102,8 +1123,8 @@ export class Room extends DurableObject<Env> {
   }
 
   private gone(id: number): void {
-    for (const o of this.conns.values()) o.invBy?.delete(id);
-    for (const h of this.held.map.values()) h.invBy?.delete(id);
+    for (const o of this.conns.values()) o.invBy?.delete(id), o.answers?.delete(id);
+    for (const h of this.held.map.values()) h.invBy?.delete(id), h.answers?.delete(id);
     this.broadcast(["l", id]);
   }
 

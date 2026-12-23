@@ -33,7 +33,7 @@ async function scene(...people) {
   const drop = (id) => room.webSocketClose(sockets[id - 1], 1006, "", false);
   const leave = (id) => room.webSocketClose(sockets[id - 1], 1000, "", true);
   const back = async (id) => (sockets[id - 1] = await enter(`page000${id - 1}`, NICKS[id - 1], SERVER_FX));
-  return { say, heard, heardAll, closed: (id) => sockets[id - 1].closed, enter, drop, leave, back };
+  return { say, heard, heardAll, closed: (id) => sockets[id - 1].closed, awake: () => !!room.awakeTimer, enter, drop, leave, back };
 }
 /** What the last of `people` hears when the first says `m`. */
 const last = async (people, tag, ...m) => {
@@ -323,6 +323,49 @@ for (const [why, meanwhile] of [
   s.heard();
   await s.back(1);
   is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "an answer waits for who is away for a moment");
+}
+
+for (const [how, cut] of [
+  ["never closed", () => {}],
+  ["closes only after the answer", (s) => s.drop(1)],
+]) {
+  const s = await scene({}, {});
+  const yes = [["Y", 2, "Bertta", 1]];
+  const invite = () => s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  await invite();
+  await s.say(2, "y", 1, 1);
+  s.heard();
+  await cut(s);
+  await s.back(1);
+  is(s.heard("Y")[0], yes, `an answer comes again when the inviter's old connection ${how}`);
+  await cut(s);
+  await s.back(1);
+  is(s.heard("Y")[0], yes, "and again, should the new connection die as well");
+  pass(30_000);
+  await invite();
+  await cut(s);
+  await s.back(1);
+  is(s.heard("Y")[0], [], "but not once the same friend is invited anew: it would count as the answer to that");
+  await s.say(2, "y", 1, 0);
+  await cut(s);
+  await s.leave(2);
+  s.heard();
+  await s.back(1);
+  is(s.heard("Y")[0], [], "nor from a friend who left");
+}
+
+{
+  const s = await scene({}, {});
+  pass(60_000);
+  is(s.awake(), false, "a room where nothing happens has no timer, so it can sleep");
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  pass(29_999);
+  is(s.awake(), true, "an invitation keeps it awake while it is on the screen");
+  await s.say(2, "y", 1, 1);
+  pass(29_999);
+  is(s.awake(), true, "and its answer as long again");
+  pass(1);
+  is(s.awake(), false, "then it can sleep");
 }
 
 {

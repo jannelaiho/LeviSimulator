@@ -30,7 +30,7 @@ patch_id() {
 }
 
 fail() {
-  printf 'ship-pr: %s\n' "$*" >&2
+  printf 'ship-pr: %s\n' "$1" >&2
   exit "${2:-2}"
 }
 
@@ -39,6 +39,21 @@ gh_failed() {
   [ "$1" = 75 ] || exit 2
   fail "GitHub was down; nothing needs fixing. Run the same command again in a few minutes: $again"
 }
+# not_merged REASON CODE: the last word before giving up. The workflow may have merged it meanwhile, on a label set earlier or by
+# somebody else, so look once more.
+not_merged() {
+  if ! last_look=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr"); then
+    fail "NOT MERGED when last seen, and GitHub did not say whether it has merged since: $1" "$2"
+  fi
+  if [ "$(printf '%s\n' "$last_look" | jq -r .merged)" = true ]; then
+    printf 'ship-pr: MERGED pull request %s: the merge workflow did it meanwhile\n' "$pr"
+    exit 0
+  fi
+  if printf '%s\n' "$last_look" | jq -e --arg l "$label" 'any(.labels[]?; .name == $l)' >/dev/null; then
+    fail "NOT MERGED yet, but the \"$label\" label is on, so the merge workflow may still merge it: $1" "$2"
+  fi
+  fail "NOT MERGED: $1" "$2"
+}
 GH_LIST_WHO=ship-pr
 . "$(dirname "$0")/gh-list.sh"
 . "$(dirname "$0")/t0-gate.sh"
@@ -46,7 +61,7 @@ GH_LIST_WHO=ship-pr
 wait_for_t0() {
   t0_status=0
   t0_gate "$repo" "$pr" "$1" || t0_status=$?
-  [ "$t0_status" != 3 ] || fail "NOT MERGED: no passing T0 check on GitHub (see above)" 1
+  [ "$t0_status" != 3 ] || not_merged "no passing T0 check on GitHub (see above)" 1
   [ "$t0_status" = 0 ] || gh_failed "$t0_status"
 }
 
@@ -67,8 +82,8 @@ merge_check() {
     ${checked_main:+--since "$checked_main"} || check_status=$?
   case "$check_status" in
     0) checked_main=$newest_main checked_head=$branch_head ;;
-    3) fail "NOT MERGED: the branch does not work with the newest main (see above); merge main in (tools/open-pr.sh --confirm --merge-main, or by hand after a conflict), fix it, have the fix reviewed and run ship-pr again" 1 ;;
-    *) fail "NOT MERGED: the merge with the newest main could not be checked (see above); run the same command again: $again" ;;
+    3) not_merged "the branch does not work with the newest main (see above); merge main in (tools/open-pr.sh --confirm --merge-main, or by hand after a conflict), fix it, have the fix reviewed and run ship-pr again" 1 ;;
+    *) not_merged "the merge with the newest main could not be checked (see above); run the same command again: $again" 2 ;;
   esac
 }
 # main may move during a check that takes a minute, so repeat it until a check found nothing new.
@@ -80,7 +95,7 @@ merge_check_until_current() {
     merge_check
     [ "$checked_before" != "$checked_main:$checked_head" ] || return 0
   done
-  fail "NOT MERGED: main moved during each of $rounds checks in a row; nothing needs fixing. Run the same command again: $again" 1
+  not_merged "main moved during each of $rounds checks in a row; nothing needs fixing. Run the same command again: $again" 1
 }
 
 again="tools/ship-pr.sh $*"
@@ -237,7 +252,7 @@ while :; do
     esac
     test_summary
     printf '%s\n' "$answer"
-    case "$answer" in *'GitHub was down'*) fail "NOT MERGED: GitHub was down; nothing needs fixing. Run the same command again in a few minutes: $again" 1 ;; esac
+    case "$answer" in *'GitHub was down'*) not_merged "GitHub was down; nothing needs fixing. Run the same command again in a few minutes: $again" 1 ;; esac
     case "$answer" in *'main changed the same files after the label was added'*|*'because main kept moving'*)
       if [ "$rechecks" -lt 3 ]; then
         rechecks=$((rechecks + 1))
@@ -282,8 +297,8 @@ while :; do
         fi
       fi
     fi
-    fail "NOT MERGED: pull request $pr was refused; fix the reason above and run ship-pr again" 1
+    not_merged "pull request $pr was refused; fix the reason above and run ship-pr again" 1
   fi
   [ "$waited" -lt "$timeout" ] ||
-    fail "NOT MERGED: no answer from the merge workflow within $timeout s; see https://github.com/$repo/actions/workflows/merge.yml" 1
+    not_merged "no answer from the merge workflow within $timeout s; see https://github.com/$repo/actions/workflows/merge.yml" 1
 done

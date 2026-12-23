@@ -25,6 +25,9 @@ const imports = [...players.matchAll(/(?: from |import\()"(\.[^"]+)"/g)];
 assert.ok(imports.length > 5, "the imports are found");
 for (const [, from] of imports) assert.ok(existsSync(new URL(from, new URL("./e2e/copy/", import.meta.url))), from);
 const reports = [];
+// from here on the runner takes every uncaught error, a failed check of this test included, as a report
+process.exitCode = 1;
+process.on("exit", (code) => code && console.log("FAIL the test did not reach its end; reports left:", reports));
 const runStep = stepRunner((name, text) => reports.push([name, text]), pictures);
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 await runStep("good", async () => 7);
@@ -158,11 +161,13 @@ writeFileSync(inHelpers("outer.mjs"), 'export { n } from "./inner.mjs";\n');
 writeFileSync(inHelpers("step.mjs"), 'export { n } from "./outer.mjs";\n');
 writeFileSync(inHelpers("node_modules/package.mjs"), "export const n = 1;\n");
 const helpers = helperWatch();
-const load = (file) => import(pathToFileURL(inHelpers(file)).href);
-await load("step.mjs?at=1");
+const load = (file, query = "") => import(pathToFileURL(inHelpers(file)).href + query);
+await load("step.mjs", "?at=1");
 await load("node_modules/package.mjs");
 assert.equal(helpers.line(), null);
 for (const file of ["inner.mjs", "step.mjs", "node_modules/package.mjs"]) writeFileSync(inHelpers(file), "export const n = 2;\n");
+writeFileSync(inHelpers("step.mjs"), 'export { n } from "./inner.mjs";\n');
+assert.equal((await load("step.mjs", "?at=2")).n, 1, "a step run again gets the helper as it was first loaded");
 assert.match(helpers.line(), /since this run loaded it: \S*inner\.mjs\. The run keeps/);
 writeFileSync(inHelpers("inner.mjs"), "export const n = 1;\n");
 assert.equal(helpers.line(), null, "a helper put back as it was is no trouble");
@@ -182,4 +187,5 @@ assert.equal(readFileSync(clockFile, "utf8"), "0\n", "a refused jump moves nothi
 await assert.rejects(dateTogether([{ evaluate: async () => false }], "2026-12-31T23:59:00"), /cannot read/);
 await dateTogether([{ evaluate: async () => true }], "2026-12-31T23:59");
 
+process.exitCode = 0;
 console.log("step result unit: ALL OK");

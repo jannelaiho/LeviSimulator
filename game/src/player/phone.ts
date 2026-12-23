@@ -236,6 +236,8 @@ export class Phone {
   private wasTaken = false;
   private sceneCap: string | null = null;
   lastShot: string | null = null;
+  private photo: Blob | null = null;
+  private shots = 0;
   together?: (el: HTMLElement) => void;
   /** true when it was just opened and has something at its top the player has not seen */
   calls?: (el: HTMLElement, opened: boolean) => boolean;
@@ -284,7 +286,7 @@ export class Phone {
     const keys = `WASD walk · mouse turn · V flip · Z zoom · 1–${EMOTES.length} emote · F filter · Space snap`;
     withKeyLayout(() => (hint.textContent = keyText(keys)));
     this.sfShot = this.sf.querySelector("img")!;
-    if (IOS) this.sfShot.addEventListener("click", () => this.lastShot && void keepPhoto(this.lastShot));
+    if (IOS) this.sfShot.addEventListener("click", () => this.photo && void keepPhoto(this.photo, this.sfShot.src));
     this.sfFilter = this.sf.querySelector(".fl")!;
     this.sfLens = this.sf.querySelector(".ln")!;
     this.flash = this.sf.querySelector(".flash")!;
@@ -930,6 +932,7 @@ export class Phone {
     r.autoFollow = false;
     this.setLens(this.lens);
     this.lastShot = null;
+    this.photo = null;
     this.sfShot.style.display = "none";
     return true;
   }
@@ -1081,17 +1084,18 @@ export class Phone {
     }
     if (!this.wantShot || this.app !== "selfie") return;
     this.wantShot = false;
-    const url = this.postcard(gl);
-    this.lastShot = url;
-    this.sfShot.src = url;
-    this.sfShot.style.display = "block";
+    const shot = `photo ${++this.shots}`;
+    this.lastShot = shot;
+    this.postcard(gl).toBlob((photo) => {
+      if (photo) this.developed(shot, photo);
+      else this.o.toast("The photo did not come out. Try again.", "bad");
+    }, "image/png");
     this.flash.style.transition = "none";
     this.flash.style.opacity = "0.85";
     requestAnimationFrame(() => {
       this.flash.style.transition = "opacity .45s";
       this.flash.style.opacity = "0";
     });
-    if (!IOS) downloadPhoto(url);
     const F = FILTERS[this.filter];
     const jpeg = this.feed.prompts && this.o.net.client.isOnline ? feedJpeg(gl, F.css, F.tint) : null;
     this.lastFeedShot = jpeg;
@@ -1113,6 +1117,17 @@ export class Phone {
     this.o.toast(`📸 ${IOS ? "Tap the small postcard to keep it" : "Saved as a postcard"}. 47 photos of a snowman and now this.`, "good");
   }
 
+  private developed(shot: string, photo: Blob): void {
+    const url = URL.createObjectURL(photo);
+    if (this.lastShot === shot) {
+      URL.revokeObjectURL(this.sfShot.src);
+      this.photo = photo;
+      this.sfShot.src = url;
+      this.sfShot.style.display = "block";
+    }
+    if (!IOS) downloadPhoto(url);
+  }
+
   private where(): string {
     const s = this.o.getState();
     const p = s.player;
@@ -1121,7 +1136,7 @@ export class Phone {
       : (this.o.world.venueNear(p.x, p.z, 50)?.name ?? this.o.world.pisteAt(p.x, p.z)?.name ?? "Levi fell, Lapland");
   }
 
-  private postcard(gl: HTMLCanvasElement): string {
+  private postcard(gl: HTMLCanvasElement): HTMLCanvasElement {
     const s = this.o.getState();
     const W = 1280;
     const pad = 36;
@@ -1213,6 +1228,6 @@ export class Phone {
     g.fillText("I SURVIVED", 0, -6);
     g.fillText("KAAMOS", 0, 16);
     g.restore();
-    return c.toDataURL("image/png");
+    return c;
   }
 }

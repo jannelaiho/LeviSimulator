@@ -51,7 +51,7 @@ const ok = (c, m) => {
 
 // the page's inline script: what stops the game's own scripts from starting
 const inline = readFileSync(new URL("../index.html", import.meta.url), "utf8").match(/<script>([\s\S]*?)<\/script>/)[1];
-function page({ host = "game.example", search = "", optOut = null, resources = [], opened = "navigate", files = "{a}", live = "<p>{a}" } = {}) {
+function page({ host = "game.example", search = "", optOut = null, resources = [], opened = "navigate", answers = true } = {}) {
   const sent = [];
   const nodes = {};
   const reloads = [];
@@ -74,11 +74,15 @@ function page({ host = "game.example", search = "", optOut = null, resources = [
     addEventListener: (_, fn) => (onError = fn),
     document: {
       getElementById: () => ({ querySelector: node }),
-      querySelector: (q) => (q.startsWith("meta") ? { content: "v1.2.3" } : q.includes("importmap") ? files && { textContent: files } : node(q)),
+      querySelector: (q) => (q.startsWith("meta") ? { content: "v1.2.3" } : node(q)),
     },
     location: { hostname: host, origin: `https://${host}`, search, reload: () => reloads.push(1) },
     localStorage: { getItem: () => optOut },
-    fetch: async () => (live === null ? Promise.reject(new Error("offline")) : { ok: true, text: async () => live }),
+    fetch: async () => {
+      if (answers === null) throw new Error("offline");
+      return { ok: answers };
+    },
+    setTimeout: (fn) => fn(),
     navigator: { sendBeacon: (url, blob) => sent.push([url, JSON.parse(blob.text).x[0]]) },
     performance: { getEntriesByType: (type) => (type === "navigation" ? [{ type: opened }] : resources) },
   });
@@ -96,11 +100,10 @@ const settled = () => new Promise((done) => setTimeout(done, 5));
   ok(p.nodes.button.hidden === false, "and the player gets the button to try again");
 }
 for (const [what, o, times] of [
-  ["whose files a release took away while it loaded opens itself again", { live: "<p>{b}" }, 1],
-  ["that was opened again already does not reload for ever", { live: "<p>{b}", opened: "reload" }, 0],
-  ["that is still the one on the server is left alone", {}, 0],
-  ["without a network is left alone", { live: null }, 0],
-  ["that names no files, as on a dev server, is left alone", { files: null, live: "<p>{b}" }, 0],
+  ["whose files are missing while a release goes out opens itself again", {}, 1],
+  ["that was opened again already does not reload for ever", { opened: "reload" }, 0],
+  ["without a network is left alone", { answers: null }, 0],
+  ["whose server is in trouble is left alone", { answers: false }, 0],
 ]) {
   const first = page(o);
   scriptFails(first);
@@ -110,7 +113,7 @@ for (const [what, o, times] of [
   ok(first.reloads.length === times && later.reloads.length === times, `a page ${what}`);
 }
 {
-  const p = page({ live: "<p>{b}" });
+  const p = page();
   p.window.firstLoadFailed("This browser could not start the graphics.");
   await settled();
   ok(!p.reloads.length, "a fault that no new release mends does not open the page again");

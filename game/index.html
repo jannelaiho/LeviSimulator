@@ -29,15 +29,14 @@
     <div id="app"></div>
     <div id="first-load"><p>Flying to Kittilä…</p><span role="status">Downloading the game…</span><i aria-hidden="true"></i><button type="button" hidden>Try again</button></div>
     <script>
-      // A release takes the files of this page away. Once only: a page that was opened again leaves it to the button.
-      const openNewRelease = async () => {
-        const files = document.querySelector('script[type="importmap"]')?.textContent;
-        if (!files || performance.getEntriesByType("navigation")[0]?.type === "reload") return;
-        const now = await fetch(location.href, { cache: "no-store" });
-        if (now.ok && !(await now.text()).includes(files)) location.reload();
+      // A release takes the old files away, and its own are not everywhere at once. Only a page that was not opened again already, or it would go on for ever.
+      const openAgain = async () => {
+        if (performance.getEntriesByType("navigation")[0]?.type === "reload") return;
+        const page = await fetch(location.href, { cache: "no-store" });
+        if (page.ok) setTimeout(() => location.reload(), 2000);
       };
       window.firstLoadFailed = (why) => {
-        if (!why) openNewRelease().catch(() => {});
+        if (!why) openAgain().catch(() => {});
         const o = document.getElementById("first-load");
         if (!o) return;
         o.querySelector("p").textContent = "Flight diverted to Rovaniemi. (Failed to load.)";

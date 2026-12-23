@@ -390,4 +390,4 @@ const LOST_AT = [
   'Lost them! Last seen near {place}, the poliisi file it under "tourists, again" and go for a munkki.',
   "The sirens fade somewhere past {place}. You got away with it. Probably. They know your hat.",
 ];
-const LOST = ["You lost them. Sirkka's finest go back to their coffee.", "The poliisi give up. It's −22 °C and their thermos is waiting."];
+const LOST = ["You lost them. Sirkka's finest go back to their coffee.", "The poliisi give up. There is a thermos waiting in the car."];

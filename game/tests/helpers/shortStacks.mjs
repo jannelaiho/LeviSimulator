@@ -2,7 +2,7 @@
 // megabytes long: Node's own report of a crash is cut off before the message, and a logged one before the lines after it.
 import { inspect } from "node:util";
 
-const short = (text) => text.replace(/data:text\/javascript;base64,[A-Za-z0-9+/=]+/g, "data:<bundle>");
+export const short = (text) => text.replace(/data:text\/javascript;base64,[A-Za-z0-9+/=]+/g, "data:<bundle>");
 
 for (const stream of [process.stdout, process.stderr]) {
   const write = stream.write;

@@ -1,6 +1,7 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { loadRoom, questRoom } from "./helpers/room.mjs";
-import { bundleWorld, buildWorld } from "./helpers/world.mjs";
+import { bundleWorld } from "./helpers/world.mjs";
+import { readVillage } from "./helpers/village.mjs";
 
 installBrowserStubs();
 const M = await bundleWorld(`
@@ -98,7 +99,7 @@ ok(Math.abs(heaps.bump(-0.01, 0) - M.HEAP.H / 2) < 0.02, "half grown is half as 
   ok(heaps.bump(100, -0.01) === 0 && heaps.bump(-0.01, 0) > 1, "one goes and the other stays");
 }
 
-const w = buildWorld(M);
+const w = await readVillage();
 const g = { features: w.f, hf: w.hf, heightAt: w.heightAt, obstacleNear: (x, z, r) => w.q.obstacleNear(x, z, r) };
 for (const anchor of ["piste.front", "piste.slope8"]) {
   const row = M.cannonRow(

@@ -1,7 +1,8 @@
 import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 installStorageStub();
 installBrowserStubs?.();
-const { bundleWorld, buildWorld } = await import("./helpers/world.mjs");
+const { bundleWorld } = await import("./helpers/world.mjs");
+const { readVillage } = await import("./helpers/village.mjs");
 const g = await bundleWorld(`
 export * from "./src/ownsled/rules.ts";
 export * from "./src/ownsled/paints.ts";
@@ -507,7 +508,7 @@ for (const [what, lose] of [
   ok(meshes(g.SLED_PAINTS[0].hex) === meshes("#d12a2a") + 2, "only an own sled carries it");
 }
 {
-  const { world, f, town } = buildWorld(g);
+  const { world, f, town } = await readVillage();
   const sp = f.spawns.find((q) => q.id === "village");
   for (const c of g.CABINS) {
     const b = f.buildings.find((q) => q.id === c.building);

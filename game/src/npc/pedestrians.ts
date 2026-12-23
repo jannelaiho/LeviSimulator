@@ -7,7 +7,8 @@ import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTr
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, tierDt, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { bareLook, makeLook, type Outfit } from "./look";
-import { newPose, type Look } from "./rig";
+import { speak, takePart } from "./converse";
+import { newPose, type Look, type Pose } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 import { CLUB_DOOR, clubConcept } from "../sim/clubs";
@@ -43,6 +44,10 @@ const STEP_FAR = 0.2;
 const OUTING_S = 240;
 const SHARED_DOOR_M = 9;
 const CHAT_GAP_M = 3.6;
+/** neighbours in a queue who talk with each other */
+const QUEUE_TALK = 3;
+/** m/s under which a walker counts as standing */
+const STOOD = 0.1;
 
 export interface Ped extends Body, WallMem {
   renderedLookBare?: boolean;
@@ -1212,7 +1217,7 @@ export class Pedestrians {
           if (club === "techno" && r.chance(0.85)) look.jacket = look.pants = look.hat = C("#0e0e10");
           out.push(
             this.stander(r, p.x + r.range(-0.1, 0.1), p.z, Math.atan2(tx, tz) + r.range(-0.4, 0.4), look, "queue", r.chance(0.4) ? "drunk" : "partier", {
-              variant: r.pick([0, 2, IDLE_WARM_HANDS, 1]),
+              variant: r.pick([0, 2, IDLE_WARM_HANDS, 1, 4]),
               drunk: r.chance(0.5) ? r.range(0.2, 0.8) : 0,
             }),
           );
@@ -1877,8 +1882,11 @@ export class Pedestrians {
     const g = (p.gait ??= newGait(p.phase));
     // (shoves / separation make a few quick steps, never a sprint: speed capped)
     if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, 0, 2.2, p.y / gsc);
-    if (lod >= 2) idlePose(pose, c.time, 0, p.seed);
-    else locoPose(pose, g, c.time, p.guide ? 0 : dr > 0 ? 1 : 0, p.seed);
+    if (lod >= 2) idlePose(pose, c.time, 5, p.seed);
+    else {
+      locoPose(pose, g, c.time, p.guide ? 0 : dr > 0 ? 1 : 5, p.seed);
+      if (p.talkT > 0 && g.speed < STOOD) speak(pose, c.time, p.seed);
+    }
     if (dr > 0) drunkOverlay(pose, dr * (p.conga ? 0.4 : 1), c.time, p.seed);
     if (p.conga) {
       const beat = c.time * 2.2 + (p.trailD || 0) * 0.3;
@@ -1929,6 +1937,16 @@ export class Pedestrians {
     const hand = npcHandPose(s, pose);
     c.batch.add(s.x, s.y, s.z, yaw, pose, s.look, lod);
     if (hand) clearHeld(pose);
+  }
+
+  private company(s: Stander, pose: Pose, t: number): void {
+    if (s.talkT > 0) speak(pose, t, s.seed);
+    else if (s.friends) {
+      const at = s.friends.indexOf(s);
+      const most = s.sk === "queue" ? QUEUE_TALK : s.friends.length;
+      const from = at - (at % most);
+      takePart(pose, t, (s.friends[from] as Stander).seed, s.friends, from, Math.min(most, s.friends.length - from), at - from, s.talkYaw, s.seed);
+    }
   }
 
   private groupPose(c: Ctx, s: Stander, lod: number): number {
@@ -1990,7 +2008,8 @@ export class Pedestrians {
         break;
       default: {
         const warmingWithGear = s.variant === IDLE_WARM_HANDS && (s.skis || s.look.bare);
-        idlePose(pose, c.time, s.talkT > 0 || warmingWithGear ? 0 : s.variant, s.seed);
+        const calm = warmingWithGear || s.variant === 0 || s.talkT > 0;
+        idlePose(pose, c.time, calm ? 5 : s.variant, s.seed);
         if (s.drunk > 0) drunkOverlay(pose, s.drunk * 0.8, c.time, s.seed);
         if (s.skis) {
           pose.skis = 2;
@@ -1998,7 +2017,9 @@ export class Pedestrians {
           pose.elbowR = 2.2;
           pose.armOutR = 0.25;
           pose.cup = false;
-        } else if (s.sk === "chat" || s.sk === "queue") smokeOverlay(s, pose, c, lod);
+        }
+        if (lod < 2) this.company(s, pose, c.time);
+        if (!s.skis && (s.sk === "chat" || s.sk === "queue")) smokeOverlay(s, pose, c, lod);
       }
     }
     return yaw;

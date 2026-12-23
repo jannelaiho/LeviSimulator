@@ -1,3 +1,4 @@
+import { STEP_MS, StepMark } from "./stepMark";
 import { stripEmoji } from "../ui/theme";
 import { escapeHtml } from "../ui/hud";
 import { onTouch } from "../ui/touchTexts";
@@ -13,8 +14,8 @@ const CSS = `
 .qt-w{color:var(--muted);margin-top:2px;font-size:11.5px}
 .qt-x{color:var(--muted)!important;cursor:pointer;margin-left:auto}
 .qt-x:hover{color:var(--bad)!important}
-.qt.flash{animation:qtFlash 1.2s ease-out}
-@keyframes qtFlash{0%{background:rgba(95,202,126,.35)}100%{background:transparent}}
+html:not(.calm) .qt.new .qt-s{animation:qt-new ${STEP_MS}ms var(--since,0ms)}
+@keyframes qt-new{0%{clip-path:inset(0 100% 0 0);color:var(--sign);animation-timing-function:linear}30%{clip-path:inset(0);color:var(--sign)}75%{clip-path:inset(0);color:var(--sign)}}
 `;
 
 export interface TrackerView {
@@ -28,6 +29,7 @@ export interface TrackerView {
 export class QuestTracker {
   readonly el: HTMLDivElement;
   private html = "";
+  private mark: StepMark;
   onClick: (() => void) | null = null;
   onQuit: (() => void) | null = null;
 
@@ -46,6 +48,7 @@ export class QuestTracker {
       if ((e.target as HTMLElement).closest(".qt-x")) this.onQuit?.();
       else this.onClick?.();
     });
+    this.mark = new StepMark(this.el);
     const tl = hudRoot.querySelector(".hud-tl");
     (tl ?? hudRoot).append(this.el);
   }
@@ -58,11 +61,6 @@ export class QuestTracker {
     this.html = html;
     this.el.innerHTML = html;
     this.el.classList.toggle("show", !!v);
-  }
-
-  flash(): void {
-    this.el.classList.remove("flash");
-    void this.el.offsetWidth;
-    this.el.classList.add("flash");
+    this.mark.check();
   }
 }

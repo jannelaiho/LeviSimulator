@@ -1,5 +1,6 @@
 import { newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose, type RestPose } from "./rig";
-import { armsAt } from "./arms";
+import { armsAt, CROSSED, setArms } from "./arms";
+import { chat } from "./converse";
 import { HIP_H, LEG, legIK } from "./legs";
 import { smooth, clamp01 } from "../math.ts";
 export { BOARD_SKID_EDGE, BOARD_SKID_YAW, BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
@@ -514,6 +515,11 @@ export function jumpPose(p: Pose, g: Gait): void {
 }
 
 export const IDLE_WARM_HANDS = 6;
+export const IDLE_PHONE = 4;
+/** Stands and at times says something. */
+export const IDLE_CHAT = 7;
+/** Only a body to start from, with the right forearm up: for a pose that puts both arms somewhere itself. */
+const IDLE_BODY = 0;
 
 export function idlePose(p: Pose, t: number, variant: number, seed: number): Pose {
   resetPose(p);
@@ -533,17 +539,6 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
   p.headYaw = Math.sin(t * 0.23 + seed * 7) * 0.45;
   p.headPitch = Math.sin(t * 0.31 + seed) * 0.08;
   switch (variant) {
-    case 0: {
-      const g = Math.max(0, Math.sin(t * 0.8 + seed * 5));
-      (p as RestPose).rest = clamp01(1 - g * 2.5);
-      p.shR = 0.3 + g * (0.4 + 0.3 * Math.sin(t * 5.1 + seed));
-      p.elbowR = 0.9 + g * 0.6;
-      p.armOutR = 0.2 + g * 0.2;
-      p.shL = 0.1 + g * 0.15 * Math.sin(t * 3.7);
-      p.elbowL = 0.4;
-      if (g > 0.2 && Math.sin(t * 9.3 + seed * 3) > 0.1) p.expr = 1;
-      break;
-    }
     case 1: {
       const sip = Math.pow(Math.max(0, Math.sin(t * 0.45 + seed * 2)), 12);
       p.cup = true;
@@ -556,11 +551,7 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       break;
     }
     case 2:
-      p.shL = 0.36;
-      p.shR = 0.3;
-      p.armOutL = p.armOutR = 0.2;
-      p.elbowL = p.elbowR = 1.65;
-      p.twistL = p.twistR = 1.2;
+      setArms(p, CROSSED, 1);
       p.crouch += Math.sin(t * 9 + seed) * 0.004;
       break;
     case 3:
@@ -583,6 +574,14 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.headYaw *= 0.45;
       break;
     }
+    case IDLE_BODY:
+      p.shR = 0.3;
+      p.elbowR = 0.9;
+      p.armOutR = 0.2;
+      p.shL = 0.1;
+      p.elbowL = 0.4;
+      break;
+    case IDLE_CHAT:
     case 5: {
       const br = Math.sin(t * 1.5 + seed * 2);
       p.torsoPitch = -0.012 * br;
@@ -593,6 +592,12 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.elbowL = 0.32 + 0.03 * br;
       p.elbowR = 0.28 + 0.03 * br;
       p.twistL = p.twistR = 0.35;
+      if (variant === IDLE_CHAT) {
+        (p as RestPose).rest = 1;
+        (p as RestPose).restArms = armsAt(p);
+        chat(p, t, seed);
+        break;
+      }
       const g = Math.pow(Math.max(0, Math.sin(t * 0.31 + seed * 4)), 24);
       (p as RestPose).rest = clamp01(1 - g * 2.5);
       p.shR += g * 0.55;
@@ -603,10 +608,11 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       break;
     }
     default:
-      p.shR = 0.3;
-      p.elbowR = 1.5;
-      p.armOutR = 0.1;
-      p.twistR = 0.45;
+      p.phone = true;
+      p.shR = 0.32;
+      p.elbowR = 1.95;
+      p.armOutR = 0.08;
+      p.twistR = 0.6;
       p.headPitch = 0.45;
       break;
   }

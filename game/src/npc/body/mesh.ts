@@ -250,6 +250,7 @@ export class BodyMeshes {
     underRoof: number,
     fistL: number,
     fistR: number,
+    headless: boolean,
     motion: Motion | undefined,
   ): void {
     if (this.n >= this.capacity) return;
@@ -291,7 +292,7 @@ export class BodyMeshes {
     const dressed = ownJacket(c, look);
     a[o++] = hat;
     a[o++] = look.bare ? 2 : look.knit ? 1 : 0;
-    a[o++] = c.scarf + c.glasses * 2;
+    a[o++] = c.scarf + c.glasses * 2 + (headless ? 4 : 0);
     a[o++] = c.belly;
     const hem = dressed ? c.hem : 1;
     a[o++] = hem + (Math.min(hem, SAT_ON_HEM) - hem) * sitting;
